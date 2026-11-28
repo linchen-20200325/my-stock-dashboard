@@ -48,6 +48,16 @@ API = E.SOURCE_LABEL_FINMIND_STOCK_PRICE
 FETCHED = dt.datetime(2026, 11, 21, 1, 30, tzinfo=dt.timezone.utc)
 
 
+@pytest.fixture(autouse=True)
+def _gate_open_for_invariant_tests(request, monkeypatch):
+    """MF-1 暫時安全閘預設只放行本機匯入。除了專測閘本身的 `TestSourceBasisGate`，其餘測試要驗的是 FinMind 組合之外的其他不變式
+    （新鮮度、fetched_at、口徑旗標…），故在測試內暫時放行 FinMind 組合，使那些不變式不會被閘「連帶蓋過」而失去牙齒。"""
+    if request.cls is not None and request.cls.__name__ == "TestSourceBasisGate":
+        return
+    monkeypatch.setattr(E, "APPROVED_SOURCE_BASIS_COMBOS", frozenset(
+        (lab, d, v) for lab in (API, LOCAL) for d in (True, False) for v in (True, False)))   # 全放行：讓其他不變式各自有牙齒
+
+
 # ── 建構小工具 ───────────────────────────────────────────────────────
 def _sample(key):
     kind = ITEM_KINDS[key]
@@ -151,11 +161,30 @@ def test_item_bearing_positive(key, status):
     assert it.value is not None and it.missing_reason is None
 
 
-@pytest.mark.parametrize("key", [k for k in ITEM_KEYS if ITEM_KINDS[k] == "float"])
+_PLAIN_FLOAT_KEYS = [k for k in ITEM_KEYS if ITEM_KINDS[k] == "float" and k not in ("close", "rsi14", "volume_ratio5")]
+
+
+@pytest.mark.parametrize("key", _PLAIN_FLOAT_KEYS)
 @pytest.mark.parametrize("v", [0.0, -0.0, -3.5, 1e300, 1e-300])
 def test_true_zero_and_extreme_floats_are_valid(key, v):
     it = EvidenceItem(key, v, F.OK, None)
     assert it.value == v and math.copysign(1.0, it.value) == math.copysign(1.0, v)
+
+
+@pytest.mark.parametrize("key,v", [("close", 1e-300), ("close", 1e300), ("rsi14", 0.0), ("rsi14", -0.0), ("rsi14", 100.0),
+                                   ("volume_ratio5", 0.0), ("volume_ratio5", -0.0), ("volume_ratio5", 1e300)])
+def test_sanity_ranges_boundaries_valid(key, v):
+    assert EvidenceItem(key, v, F.OK, None).value == v                                  # 真 0.0（量比、RSI）合法
+
+
+@pytest.mark.parametrize("key,v", [("close", 0.0), ("close", -0.0), ("close", -1.0), ("close", -1e-300),
+                                   ("rsi14", -1e-9), ("rsi14", 100.0000001), ("rsi14", 1e300), ("rsi14", -3.5),
+                                   ("volume_ratio5", -1e-9), ("volume_ratio5", -3.5)])
+def test_sanity_ranges_violations_rejected(key, v):
+    with pytest.raises(ValueError):
+        EvidenceItem(key, v, F.OK, None)
+    with pytest.raises(ValueError):
+        EvidenceItem(key, v, F.STALE, None)                                            # STALE 有值態同樣檢查
 
 
 def test_true_zero_false_and_none_are_three_distinct_things():
@@ -324,7 +353,8 @@ def test_local_source_requires_declared_and_not_verified():
 
 
 @pytest.mark.parametrize("label", ["finmind", "FinMind", "FinMind:TaiwanStockPrice", "/home/u/a.csv", "a.csv", NEEDLE, ""])
-def test_non_controlled_label_rejected_even_when_other_coupling_would_pass(label):
+def test_non_controlled_label_rejected_even_when_other_coupling_would_pass(label, monkeypatch):
+    monkeypatch.setattr(E, "APPROVED_SOURCE_BASIS_COMBOS", frozenset(E.APPROVED_SOURCE_BASIS_COMBOS | {(label, False, True)}))  # 閘放行，單測受控集合
     with pytest.raises(ValueError):
         api_evidence(source_label=label)                                                     # declared=False：只剩受控集合這道會擋
 
@@ -779,7 +809,7 @@ def test_adapter_module_purity():
     src = AD_SRC.read_text(encoding="utf-8")
     assert scan_no_second_ai(src) == []
     mods = _imports(src)
-    assert mods <= {"__future__", "datetime", "shared.staleness", "shared.ui2_contract.stock_research_evidence",
+    assert mods <= {"__future__", "collections.abc", "datetime", "shared.staleness", "shared.ui2_contract.stock_research_evidence",
                     "shared.ui2_contract.models", "src.compute.strategy.stock_research_facts"}, mods
     assert not {m.split(".")[0] for m in mods} & {"streamlit", "os", "pathlib", "time", "socket", "requests", "pandas", "numpy",
                                                    "subprocess", "json", "csv", "io", "logging", "random", "urllib", "http"}
@@ -808,3 +838,390 @@ def test_public_response_and_run_local_lookup_surface_unchanged_and_no_ui_or_ses
         assert "stock_research_evidence" not in (ROOT / rel).read_text(encoding="utf-8"), rel
     for p in (ROOT / "src" / "ui2").rglob("*.py"):
         assert "stock_research_evidence" not in p.read_text(encoding="utf-8"), p
+
+
+# ════════════════════════════════════════════════════════════════════
+# 6. MF-1：暫時安全閘（待 Copy Gate 與口徑來源語意裁示；不是最終設計）
+# ════════════════════════════════════════════════════════════════════
+class TestSourceBasisGate:
+    """本類別不放行 FinMind 組合（見 autouse fixture）：目前唯一可建構的組合是本機匯入（declared=True、verified=False）。"""
+
+    def test_only_local_import_combination_is_approved_and_message_is_fixed(self):
+        assert E.APPROVED_SOURCE_BASIS_COMBOS == frozenset({(LOCAL, True, False)})
+        assert E.MSG_SOURCE_BASIS_NOT_APPROVED == "口徑來源說明未核准，暫不支援"
+        assert E.source_basis_combination_allowed(LOCAL, True, False) is True
+        for combo in [(API, False, True), (API, False, False), (API, True, False), (API, True, True),
+                      (LOCAL, False, False), (LOCAL, True, True), (LOCAL, False, True)]:
+            assert E.source_basis_combination_allowed(*combo) is False, combo
+        assert E.SOURCE_LABELS == frozenset({API, LOCAL})                     # 受控標籤仍保留（鏡像測試不變）
+
+    def test_local_combination_still_constructible(self):
+        ev = evidence()
+        assert ev.source_label == LOCAL and ev.source_user_declared is True and ev.price_basis_verified is False
+
+    @pytest.mark.parametrize("verified,basis,lims", [(True, "unadjusted", VERIFIED), (False, "unadjusted_declared", UNVERIFIED)])
+    def test_l0_rejects_every_finmind_combination_with_fixed_message(self, verified, basis, lims):
+        with pytest.raises(ValueError) as ei:
+            api_evidence(price_basis_verified=verified, price_basis=basis, limitations=lims)
+        assert str(ei.value) == E.MSG_SOURCE_BASIS_NOT_APPROVED
+        assert API not in str(ei.value) and "FinMind" not in str(ei.value)
+
+    def test_adapter_rejects_real_facts_unverified_with_finmind_the_mf1_case(self):
+        f = facts_of(30, verified=False)
+        assert f.limitations[0] == SF.LIMITATION_UNADJUSTED_DECLARED                    # 「由使用者聲明」句：與 declared=False 矛盾
+        with pytest.raises(ValueError) as ei:
+            build(f, source_label=API, source_user_declared=False, fetched_at=FETCHED)
+        assert str(ei.value) == E.MSG_SOURCE_BASIS_NOT_APPROVED
+
+    def test_adapter_rejects_real_facts_verified_with_finmind_even_with_evidence_shaped_inputs(self):
+        f = facts_of(30, verified=True)
+        for fetched in (FETCHED, None):
+            with pytest.raises(ValueError) as ei:
+                build(f, source_label=API, source_user_declared=False, fetched_at=fetched)
+            assert str(ei.value) == E.MSG_SOURCE_BASIS_NOT_APPROVED
+
+    def test_adapter_local_with_unverified_facts_passes_and_other_local_combos_fail(self):
+        assert build(facts_of(30, verified=False)).source_label == LOCAL
+        with pytest.raises(ValueError):
+            build(facts_of(30, verified=True), source_user_declared=True)                # 口徑被預設 True 誤標
+        with pytest.raises(ValueError):
+            build(facts_of(30, verified=False), source_user_declared=False)              # 本機匯入必為聲明
+
+    def test_gate_messages_never_echo_input(self):
+        with pytest.raises(ValueError) as ei:
+            build(facts_of(30, verified=False), symbol="0050", source_label=API, source_user_declared=False)
+        assert NEEDLE not in str(ei.value) and "0050" not in str(ei.value) and "unadjusted" not in str(ei.value)
+
+    def test_docstrings_state_it_is_a_temporary_gate_not_final_design(self):
+        for m in (E, AD):
+            doc = m.__doc__ or ""
+            assert "暫時安全閘" in doc and "不是最終設計" in doc and "Copy Gate" in doc, m.__name__
+        assert "待 Copy Gate" in inspect.getsource(E).split("APPROVED_SOURCE_BASIS_COMBOS: frozenset")[0][-400:]    # 常數上方註解自陳
+
+
+def test_price_basis_vocabulary_and_unverified_sentences_unchanged_by_the_gate():
+    assert E.PRICE_BASES == frozenset({"unadjusted", "unadjusted_declared"}) and "unadjusted_unverified" not in E.PRICE_BASES
+    assert E.UNVERIFIED_BASIS_SENTENCES == frozenset({SF.LIMITATION_UNADJUSTED_DECLARED, TEXT_LIMIT_UNADJUSTED})
+
+
+# ════════════════════════════════════════════════════════════════════
+# 7. SF-1：負 staleness_days 維持 fail closed（行為不改，只標明與 A 的語意差異）
+# ════════════════════════════════════════════════════════════════════
+def test_negative_staleness_days_rejected_by_both_layers():
+    # A 的 `stock_local_lookup_service._assemble` 把負值視為 fresh；本層（L0 與 adapter）則拒絕——兩者語意不同，
+    # 整合時由呼叫端先處理（總管／P 擇一裁示）。此處只鎖「本層 fail closed」。
+    for d in (-1, -7, -10**6):
+        with pytest.raises(ValueError):
+            evidence(staleness_days=d)
+        with pytest.raises(ValueError):
+            build(facts_of(30), staleness_days=d)
+    for m in (E, AD):
+        assert "_assemble" in (m.__doc__ or "") and "語意不同" in (m.__doc__ or ""), m.__name__
+
+
+# ════════════════════════════════════════════════════════════════════
+# 8. SF-2：跨欄位合理性（只用既有範圍；overheated／等級互斥依 assess_price_overextension 原始碼核對）
+# ════════════════════════════════════════════════════════════════════
+def _replace_items(**vals):
+    out = []
+    for k in ITEM_KEYS:
+        if k in vals:
+            v = vals[k]
+            out.append(v if isinstance(v, EvidenceItem) else EvidenceItem(k, v, F.OK, None))
+        else:
+            out.append(ok_item(k))
+    return tuple(out)
+
+
+@pytest.mark.parametrize("status", [F.OK, F.STALE])
+def test_support_must_not_exceed_resistance(status):
+    fresh = F.OK if status is F.OK else F.STALE
+    kw = dict(freshness=fresh, staleness_days=1 if status is F.OK else 30)
+
+    def mk(sup, res):
+        return tuple(EvidenceItem(k, sup if k == "support_20d" else (res if k == "resistance_20d" else _sample(k)), status, None)
+                     for k in ITEM_KEYS)
+    assert evidence(items=mk(10.0, 11.0), **kw)
+    assert evidence(items=mk(10.0, 10.0), **kw)                                          # 相等合法
+    with pytest.raises(ValueError):
+        evidence(items=mk(11.0, 10.0), **kw)
+    with pytest.raises(ValueError):
+        evidence(items=mk(10.000001, 10.0), **kw)
+
+
+def test_support_resistance_check_skipped_when_either_side_missing():
+    items = _replace_items(support_20d=99.0, resistance_20d=miss_item("resistance_20d"))
+    assert evidence(items=items)                                                         # 缺值端不比較（不把缺值當 0）
+    items = _replace_items(support_20d=miss_item("support_20d"), resistance_20d=1.0)
+    assert evidence(items=items)
+
+
+def test_sr_bars_required_when_only_one_side_has_value():
+    items = _replace_items(support_20d=miss_item("support_20d"), resistance_20d=5.0)
+    with pytest.raises(ValueError):
+        evidence(items=items, support_resistance_bars=None)
+    items = _replace_items(support_20d=5.0, resistance_20d=miss_item("resistance_20d"))
+    with pytest.raises(ValueError):
+        evidence(items=items, support_resistance_bars=None)
+    assert evidence(items=items, support_resistance_bars=20)
+
+
+@pytest.mark.parametrize("level,hot,ok", [("正常", False, True), ("偏熱", True, True), ("過熱", True, True),
+                                          ("正常", True, False), ("偏熱", False, False), ("過熱", False, False)])
+def test_overheated_and_level_must_agree(level, hot, ok):
+    items = _replace_items(overextension_level=level, overheated=hot)
+    if ok:
+        assert evidence(items=items)
+    else:
+        with pytest.raises(ValueError):
+            evidence(items=items)
+
+
+def test_overheated_level_check_skipped_when_either_side_not_valued():
+    # facts 永遠同時給／同時不給兩者；本層只在兩者都有值時比對（單邊缺值的組合是否該拒絕，列入回報、未加）。
+    assert evidence(items=_replace_items(overheated=miss_item("overheated", E.REASON_UNKNOWN)))
+    assert evidence(items=_replace_items(overextension_level=miss_item("overextension_level", E.REASON_UNKNOWN)))
+
+
+def test_overheated_level_relation_matches_facts_source_for_all_real_inputs():
+    # 對照 facts 原始碼語意：過熱評估等級由訊號數決定，overheated＝訊號數≥1 ⇒ True 與「正常」互斥。
+    for n in (21, 30, 60, 260):
+        for price in (lambda i: 100.0 + i, lambda i: 100.0 + (i % 3) * 0.01, lambda i: 100.0 * (1.08 ** i) if i < 40 else 100.0 * 1.08 ** 40):
+            d = by(build(facts_of(n, price=price)))
+            if d["overheated"].status is F.OK:
+                assert d["overheated"].value is (d["overextension_level"].value != "正常")
+
+
+def test_real_facts_always_satisfy_the_sanity_checks():
+    for n in (1, 5, 6, 15, 21, 30, 60, 240, 260):
+        for kw in ({}, {"price": lambda i: 100.0}, {"volume": lambda i: 0.0}, {"price": lambda i: 1e-9 * (1 + i)},
+                   {"price": lambda i: 1e6 - i}, {"price": lambda i: 100.0 * (1.1 ** (i % 30))}):
+            assert build(facts_of(n, **kw))
+
+
+# ════════════════════════════════════════════════════════════════════
+# 9. SF-3：手工壞 facts／極端值只丟固定訊息的 TypeError／ValueError
+# ════════════════════════════════════════════════════════════════════
+class _BoomMap(__import__("collections").abc.Mapping):
+    def __getitem__(self, k):
+        raise KeyboardInterrupt
+    def __iter__(self):
+        return iter(())
+    def __len__(self):
+        return 0
+
+
+_SECRET_MARKERS = (NEEDLE, "400", "NoneType", "datetime", "0x", "Traceback")
+
+
+def _broken_cases():
+    f = facts_of(30)
+    ma_ok = dict(f.ma)
+    return [
+        ("close=10**400", dataclasses.replace(f, close=10 ** 400), ValueError),
+        ("close=str", dataclasses.replace(f, close=NEEDLE), TypeError),
+        ("close=list", dataclasses.replace(f, close=[NEEDLE]), ValueError),
+        ("close=nan", dataclasses.replace(f, close=float("nan")), ValueError),
+        ("close=inf", dataclasses.replace(f, close=float("inf")), ValueError),
+        ("rsi=Decimal-like obj", dataclasses.replace(f, rsi14=object()), ValueError),
+        ("as_of=str", dataclasses.replace(f, as_of="2026-11-20"), TypeError),
+        ("as_of=None", dataclasses.replace(f, as_of=None), TypeError),
+        ("first_date=str", dataclasses.replace(f, first_date=NEEDLE), TypeError),
+        ("ma=None", dataclasses.replace(f, ma=None), TypeError),
+        ("ma=list", dataclasses.replace(f, ma=[1, 2]), TypeError),
+        ("ma value=str", dataclasses.replace(f, ma={**ma_ok, 5: NEEDLE}), TypeError),
+        ("ma value=10**400", dataclasses.replace(f, ma={**ma_ok, 5: 10 ** 400}), ValueError),
+        ("limitations=None", dataclasses.replace(f, limitations=None), TypeError),
+        ("limitations=str", dataclasses.replace(f, limitations=NEEDLE), TypeError),
+        ("limitations=[5]", dataclasses.replace(f, limitations=(5,)), TypeError),
+        ("limitations free text", dataclasses.replace(f, limitations=tuple(f.limitations) + (NEEDLE,)), ValueError),
+        ("bar_count=str", dataclasses.replace(f, bar_count=NEEDLE), TypeError),
+        ("bar_count=float", dataclasses.replace(f, bar_count=30.0), TypeError),
+        ("bar_count=True", dataclasses.replace(f, bar_count=True), TypeError),
+        ("price_basis=str", dataclasses.replace(f, price_basis=NEEDLE), ValueError),
+        ("overheated=np.bool_", dataclasses.replace(f, overheated=np.bool_(True)), TypeError),
+        ("level=garbage", dataclasses.replace(f, overextension_level=NEEDLE), ValueError),
+    ]
+
+
+@pytest.mark.parametrize("name,bad,exc", _broken_cases(), ids=lambda x: x if isinstance(x, str) else None)
+def test_broken_facts_raise_only_typeerror_or_valueerror_with_fixed_messages(name, bad, exc):
+    with pytest.raises((TypeError, ValueError)) as ei:
+        build(bad)
+    msg = str(ei.value)
+    assert isinstance(ei.value, exc), (name, type(ei.value))
+    for m in _SECRET_MARKERS:
+        assert m not in msg, (name, msg)
+    assert type(ei.value) in (TypeError, ValueError)                                      # 不是 OverflowError／AttributeError／KeyError 等子類以外的型別
+
+
+def test_fetched_at_extremes_become_fixed_valueerror_not_overflow():
+    far_east = dt.timezone(dt.timedelta(hours=14))
+    for v in (dt.datetime.max.replace(tzinfo=dt.timezone.utc), dt.datetime.min.replace(tzinfo=far_east)):
+        with pytest.raises(ValueError) as ei:
+            api_evidence(fetched_at=v)
+        assert type(ei.value) is ValueError and "OverflowError" not in str(ei.value) and "date value" not in str(ei.value)
+        with pytest.raises(ValueError):
+            build(facts_of(30, verified=True), source_label=API, source_user_declared=False, fetched_at=v)
+
+
+def test_keyboard_interrupt_is_not_swallowed():
+    f = dataclasses.replace(facts_of(30), ma=_BoomMap())
+    with pytest.raises(KeyboardInterrupt):
+        build(f)
+
+
+def test_adapter_has_no_bare_except_or_baseexception_catch():
+    tree = ast.parse(AD_SRC.read_text(encoding="utf-8"))
+    for n in ast.walk(tree):
+        if isinstance(n, ast.ExceptHandler):
+            assert n.type is not None
+            names = [e.id for e in (n.type.elts if isinstance(n.type, ast.Tuple) else [n.type]) if isinstance(e, ast.Name)]
+            assert names and not {"BaseException", "Exception"} & set(names), names
+
+
+# ════════════════════════════════════════════════════════════════════
+# 10. SF-4：存活突變補洞
+# ════════════════════════════════════════════════════════════════════
+@pytest.mark.parametrize("n,key,kw", [
+    (SF.MIN_BARS_RSI, "rsi14", {"price": lambda i: 100.0}),                      # 恰在最少根數、RSI 無定義→None
+    (SF.MIN_BARS_OVEREXT, "overheated", {"price": lambda i: 100.0}),             # 恰在最少根數、RSI 無定義→整體不判定
+    (SF.MIN_BARS_VOLUME_RATIO, "volume_ratio5", {"volume": lambda i: 0.0}),      # 恰在最少根數、前 5 日均量為 0→None
+    (5, "ma_5", {"price": lambda i: 1e-9 * (1 + i)}),                            # 恰等於窗口、數值失真→None
+    (20, "ma_20", {"price": lambda i: 1e-9 * (1 + i)}),
+])
+def test_exactly_at_min_bars_none_value_is_unknown_not_insufficient(n, key, kw):
+    f = facts_of(n, **kw)
+    it = by(build(f))[key]
+    assert f.bar_count == n and it.status is F.MISSING and it.value is None and it.missing_reason == "unknown"
+
+
+@pytest.mark.parametrize("n,key,kw", [
+    (SF.MIN_BARS_RSI - 1, "rsi14", {}), (SF.MIN_BARS_OVEREXT - 1, "overheated", {}),
+    (SF.MIN_BARS_VOLUME_RATIO - 1, "volume_ratio5", {}), (4, "ma_5", {}), (19, "ma_20", {}),
+    (SF.SR_MIN_BARS - 1, "support_20d", {}),
+])
+def test_one_below_min_bars_is_insufficient(n, key, kw):
+    assert by(build(facts_of(n, **kw)))[key].missing_reason == "insufficient_bars"
+
+
+@pytest.mark.parametrize("bc", [0, -1, -10])
+def test_bar_count_below_one_rejected_on_its_own(bc):
+    items = tuple(miss_item(k) if k in ("support_20d", "resistance_20d") else ok_item(k) for k in ITEM_KEYS)
+    with pytest.raises(ValueError):
+        evidence(bar_count=bc, support_resistance_bars=None, items=items)            # 排除 sr_bars>bar_count 的連帶攔截
+    assert evidence(bar_count=1, first_date=ASOF, support_resistance_bars=None, items=items).bar_count == 1
+
+
+@pytest.mark.parametrize("as_of,ok", [("2026-11-20", True), ("2026-11-21", True), ("2026-11-22", False)])
+def test_as_of_vs_fetched_at_day_boundary(as_of, ok):
+    fetched = dt.datetime(2026, 11, 20, 12, 0, tzinfo=dt.timezone.utc)
+    kw = dict(as_of=as_of, first_date="2025-11-20", fetched_at=fetched)
+    if ok:
+        assert api_evidence(**kw).as_of == as_of
+    else:
+        with pytest.raises(ValueError):
+            api_evidence(**kw)
+
+
+def test_as_of_vs_fetched_at_uses_utc_date_of_aware_value():
+    tz = dt.timezone(dt.timedelta(hours=-5))
+    fetched = dt.datetime(2026, 11, 20, 23, 30, tzinfo=tz)                          # = 2026-11-21 04:30 UTC
+    assert api_evidence(as_of="2026-11-22", fetched_at=fetched).as_of == "2026-11-22"
+    with pytest.raises(ValueError):
+        api_evidence(as_of="2026-11-23", fetched_at=fetched)
+
+
+class _NoOffsetTZ(dt.tzinfo):
+    """tzinfo 不為 None，但 utcoffset() 回 None → 技術上仍是 naive，必須拒絕。"""
+    def utcoffset(self, d):
+        return None
+    def dst(self, d):
+        return None
+    def tzname(self, d):
+        return "X"
+
+
+def test_aware_datetime_requires_real_utcoffset():
+    naive_like = dt.datetime(2026, 11, 21, 1, 0, tzinfo=_NoOffsetTZ())
+    assert naive_like.tzinfo is not None and naive_like.utcoffset() is None
+    with pytest.raises(ValueError):
+        api_evidence(fetched_at=naive_like)
+    assert api_evidence(fetched_at=dt.datetime(2026, 11, 21, 1, 0, tzinfo=dt.timezone.utc))
+
+
+@pytest.mark.parametrize("s", ["下列指標根數不足而無法計算：MA20、MA20。", "下列指標因數值超出可穩定計算的範圍而不予輸出：收盤價、收盤價。",
+                               "下列指標根數不足而無法計算：RSI14、量比5、RSI14。"])
+def test_duplicate_indicator_names_in_a_sentence_rejected(s):
+    assert not E.limitation_allowed(s)
+    with pytest.raises(ValueError):
+        evidence(limitations=UNVERIFIED + (s,))
+    assert E.limitation_allowed(s.replace("、MA20", "").replace("、收盤價", "").replace("、RSI14", ""))
+
+
+@pytest.mark.parametrize("key,v", [("close", np.float64(1.5)), ("ma_20", np.float64(1.5)), ("rsi14", np.float32(50.0)),
+                                   ("overheated", np.bool_(False))])
+def test_l0_rejects_numpy_scalars_but_accepts_the_python_float_of_the_same_value(key, v):
+    with pytest.raises(TypeError):
+        EvidenceItem(key, v, F.OK, None)                                              # 負控：L0 不收 numpy 型別
+    if not isinstance(v, np.bool_):
+        assert EvidenceItem(key, float(v), F.OK, None).value == float(v)
+
+
+def test_adapter_normalizes_numpy_facts_to_python_float():
+    f = facts_of(260)
+    npf = dataclasses.replace(f, close=np.float64(f.close), rsi14=np.float64(f.rsi14), volume_ratio5=np.float32(f.volume_ratio5),
+                              bias20_pct=np.float64(f.bias20_pct), support_20d=np.float64(f.support_20d),
+                              resistance_20d=np.float64(f.resistance_20d), ma={w: np.float64(v) for w, v in f.ma.items()})
+    d = by(build(npf))
+    for it in d.values():
+        if ITEM_KINDS[it.key] == "float":
+            assert type(it.value) is float, it.key
+    assert d["close"].value == f.close and d["ma_20"].value == f.ma[20]
+    assert d["volume_ratio5"].value == float(np.float32(f.volume_ratio5))
+    assert build(npf).items[0].value.__class__ is float
+
+
+# ── 閘與型別檢查的獨立性（兩層各自有牙齒；避免被另一層蓋過）───────────────────────
+def test_adapter_gate_is_independent_of_the_l0_gate(monkeypatch):
+    # L0 閘全放行（autouse fixture）；adapter 自己的閘仍須擋下（縱深防禦）。
+    monkeypatch.setattr(AD, "source_basis_combination_allowed", lambda *a: False)
+    with pytest.raises(ValueError) as ei:
+        build(facts_of(30))
+    assert str(ei.value) == E.MSG_SOURCE_BASIS_NOT_APPROVED
+
+
+def test_missing_attribute_on_facts_becomes_fixed_typeerror():
+    f = facts_of(30)
+    object.__delattr__(f, "close")
+    with pytest.raises(TypeError) as ei:
+        build(f)
+    assert str(ei.value) == "facts 內容不合法" and type(ei.value) is TypeError
+
+
+def test_ma_must_be_a_real_mapping_not_just_something_with_get():
+    class Duck:
+        def get(self, k, d=None):
+            return 1.5
+    with pytest.raises(TypeError) as ei:
+        build(dataclasses.replace(facts_of(30), ma=Duck()))
+    assert str(ei.value) == "facts.ma 必須是 Mapping"
+
+
+def test_as_of_must_be_a_real_date_not_just_something_with_isoformat():
+    class FakeDate:
+        def isoformat(self):
+            return "2026-11-20"
+    f = facts_of(30)
+    for bad in (dataclasses.replace(f, as_of=FakeDate()), dataclasses.replace(f, first_date=FakeDate())):
+        with pytest.raises(TypeError) as ei:
+            build(bad)
+        assert str(ei.value) == "facts.as_of／first_date 必須是 date"
+
+
+def test_bar_count_type_error_message_is_fixed_not_a_comparison_error():
+    f = facts_of(30)
+    for bad in (NEEDLE, True, 30.0):
+        with pytest.raises(TypeError) as ei:
+            build(dataclasses.replace(f, bar_count=bad, rsi14=None))                   # rsi14=None 會走到 bar_count 比較
+        assert str(ei.value) == "facts.bar_count 必須是 int"

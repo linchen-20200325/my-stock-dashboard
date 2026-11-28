@@ -37,6 +37,21 @@ overextension_level＝str（限 `OVEREXTENSION_LEVELS`）、overheated＝bool（
 - `limitations`：只可含 facts 的固定句／固定格式句、既核准文案 `TEXT_LIMIT_UNADJUSTED`、與固定 session-only 字樣
   （`LIMITATION_SESSION_ONLY`，**新增字樣，尚待 Copy Gate**；目前無 UI 顯示）；未驗證口徑必含「系統未驗證」句、不得含把口徑寫成事實的句子。
 
+═══ 暫時安全閘（MF-1；**不是最終設計**）═══
+目前**唯一可建構的來源／口徑組合**是本機匯入（`source_user_declared=True`、`price_basis_verified=False`）。任何 FinMind 來源組合
+（verified 與否皆然）一律 fail closed（固定訊息 `MSG_SOURCE_BASIS_NOT_APPROVED`）：facts 的「系統未驗證」固定句寫的是「**由使用者聲明**」，
+與 API 來源 `source_user_declared=False` 矛盾；而 facts 的 `price_basis_verified` 預設為 True（漏傳風險），證據層又沒有欄位可證明「為何已驗證」。
+**待 Copy Gate 與口徑來源語意裁示（總管）前的安全暫態**——裁示後只需改 `APPROVED_SOURCE_BASIS_COMBOS`（與文案／口徑值集合），不需改其他不變式。
+FinMind 受控標籤仍保留（與 `src/data/stock` 既有常數逐字鏡像不變）。
+
+═══ 負的 staleness_days（SF-1）═══
+本層**拒絕**負天數（fail closed）。注意：A 的本機查詢 service `_assemble` 把負值視為 fresh，**兩者語意不同**；
+整合時由呼叫端先處理（總管／P 擇一裁示），本層不改行為。
+
+═══ 合理性（SF-2；僅用既有範圍，不發明門檻）═══
+有值時：close>0、rsi14∈[0,100]、volume_ratio5≥0、support_20d≤resistance_20d、overheated＝（等級≠「正常」）
+（`assess_price_overextension`：level 由訊號數決定，overheated＝訊號數≥1，故 True 與「正常」互斥）。
+
 ═══ Fail Loud ═══
 `__post_init__` 一律以固定訊息 raise（TypeError／ValueError），**不回顯任何輸入內容**。
 
@@ -113,6 +128,13 @@ LOCAL_SOURCE_LABELS: frozenset[str] = frozenset({SOURCE_LABEL_LOCAL_IMPORT})
 PRICE_BASIS_UNADJUSTED = "unadjusted"
 PRICE_BASIS_UNADJUSTED_DECLARED = "unadjusted_declared"
 PRICE_BASES: frozenset[str] = frozenset({PRICE_BASIS_UNADJUSTED, PRICE_BASIS_UNADJUSTED_DECLARED})
+#: ⚠️ 暫時安全閘（MF-1；待 Copy Gate 與口徑來源語意裁示前的安全暫態，**不是最終設計**）：
+#: 允許的 (source_label, source_user_declared, price_basis_verified) 組合——目前只有本機匯入。FinMind 任何組合皆拒絕。
+APPROVED_SOURCE_BASIS_COMBOS: frozenset = frozenset({(SOURCE_LABEL_LOCAL_IMPORT, True, False)})
+MSG_SOURCE_BASIS_NOT_APPROVED = "口徑來源說明未核准，暫不支援"
+#: 合理性範圍（SF-2；RSI 定義域與既有 §3.2 範圍表，不另設門檻）。
+RSI_MIN = 0.0
+RSI_MAX = 100.0
 
 # ── 限制句（鏡像 `stock_research_facts` 的固定句；測試逐字對照）─────────────────────────
 LIMITATION_VERIFIED_UNADJUSTED = "價格為未調整原始價，除權息日前後指標可能失真。"        # 口徑「已驗證」才可出現
@@ -155,6 +177,11 @@ def _iso_date_ok(x: object) -> bool:
 
 def _aware_datetime_ok(x: object) -> bool:
     return isinstance(x, _dt.datetime) and x.tzinfo is not None and x.utcoffset() is not None
+
+
+def source_basis_combination_allowed(source_label: object, source_user_declared: object, price_basis_verified: object) -> bool:
+    """暫時安全閘：該 (來源, 使用者聲明, 已驗證) 組合是否已核准。未核准＝呼叫端須 fail closed。引數須先通過型別檢查（皆可雜湊）。"""
+    return (source_label, source_user_declared, price_basis_verified) in APPROVED_SOURCE_BASIS_COMBOS
 
 
 def limitation_allowed(sentence: object) -> bool:
@@ -201,6 +228,12 @@ class EvidenceItem:
                     raise TypeError("EvidenceItem 數值項的 value 必須是 float")
                 if not math.isfinite(self.value):
                     raise ValueError("EvidenceItem 數值項的 value 必須是有限值")
+                if self.key == "close" and self.value <= 0.0:
+                    raise ValueError("EvidenceItem close 必須大於 0")
+                if self.key == "rsi14" and not RSI_MIN <= self.value <= RSI_MAX:
+                    raise ValueError("EvidenceItem rsi14 必須介於 0 與 100")
+                if self.key == "volume_ratio5" and self.value < 0.0:
+                    raise ValueError("EvidenceItem volume_ratio5 不得為負")
             elif kind == KIND_FLAG:
                 if type(self.value) is not bool:
                     raise TypeError("EvidenceItem 旗標項的 value 必須是 bool")
@@ -262,7 +295,10 @@ class StockResearchEvidence:
                 raise ValueError("StockResearchEvidence.fetched_at 必須帶時區")
             if self.source_label in LOCAL_SOURCE_LABELS:
                 raise ValueError("本機匯入來源的 fetched_at 必須為 None（不得以匯入時間代替）")
-            limit = (self.fetched_at.astimezone(_dt.timezone.utc) + _dt.timedelta(days=1)).date().isoformat()
+            try:
+                limit = (self.fetched_at.astimezone(_dt.timezone.utc) + _dt.timedelta(days=1)).date().isoformat()
+            except OverflowError:
+                raise ValueError("StockResearchEvidence.fetched_at 超出可處理的範圍") from None
             if self.as_of > limit:
                 raise ValueError("StockResearchEvidence.as_of 不得晚於取得時間")
         if type(self.price_basis_verified) is not bool or type(self.source_user_declared) is not bool:
@@ -275,6 +311,8 @@ class StockResearchEvidence:
             raise ValueError("使用者聲明的口徑不可同時視為系統已驗證")
         if (self.source_label in LOCAL_SOURCE_LABELS) is not self.source_user_declared:
             raise ValueError("source_user_declared 與來源類別不一致")
+        if not source_basis_combination_allowed(self.source_label, self.source_user_declared, self.price_basis_verified):
+            raise ValueError(MSG_SOURCE_BASIS_NOT_APPROVED)               # 暫時安全閘（MF-1）：目前只有本機匯入
         if not isinstance(self.freshness, (FieldState, JudgementState)):
             raise TypeError("StockResearchEvidence.freshness 必須是 FieldState 或 JudgementState")
         if self.freshness not in FRESHNESS_STATES:
@@ -299,6 +337,13 @@ class StockResearchEvidence:
         if tuple(i.key for i in self.items) != ITEM_KEYS:
             raise ValueError("StockResearchEvidence.items 必須恰含固定的項目集合（依固定順序、各一次；缺值也要列出）")
         valued = [i for i in self.items if i.status in VALUE_BEARING_STATES]
+        by_key = {i.key: i for i in self.items}
+        sup, res = by_key["support_20d"], by_key["resistance_20d"]
+        if sup.status in VALUE_BEARING_STATES and res.status in VALUE_BEARING_STATES and sup.value > res.value:
+            raise ValueError("support_20d 不得大於 resistance_20d")
+        lvl, hot = by_key["overextension_level"], by_key["overheated"]
+        if lvl.status in VALUE_BEARING_STATES and hot.status in VALUE_BEARING_STATES and hot.value is not (lvl.value != "正常"):
+            raise ValueError("overheated 與 overextension_level 互相矛盾")
         if self.freshness is FRESHNESS_FRESH and any(i.status is FieldState.STALE for i in self.items):
             raise ValueError("新鮮度為 fresh 時不得有 status=stale 的項目")
         if self.freshness is FRESHNESS_STALE and any(i.status is FieldState.OK for i in self.items):

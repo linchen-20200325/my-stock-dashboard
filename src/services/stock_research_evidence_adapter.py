@@ -16,16 +16,25 @@
   （**不從限制句／格式字串反解原因**，也不猜 no_variation／unrepresentable）。
 - 限制句＝`facts.limitations` ＋ 固定 session-only 字樣（`LIMITATION_SESSION_ONLY`）；其餘文案不新增。
 
-錯誤一律固定訊息、不回顯輸入（TypeError／ValueError）。
+- **暫時安全閘（MF-1；待 Copy Gate 與口徑來源語意裁示（總管）前的安全暫態，不是最終設計）**：目前唯一可建構的來源／口徑組合是本機匯入
+  （`source_user_declared=True`、facts 口徑未驗證）。FinMind 來源的任何組合一律 `ValueError`（固定訊息）——facts 的「系統未驗證」句寫「由使用者聲明」，
+  與 API 來源矛盾；而 facts 的 `price_basis_verified` 預設 True，證據層沒有欄位可證明為何已驗證。**不在本層改寫 facts 的限制句**（脆弱）。
+- **負 `staleness_days`（SF-1）一律 `ValueError`（fail closed）**。A 的 `_assemble` 把負值視為 fresh，**兩者語意不同**；
+  整合時由呼叫端先處理（總管／P 擇一裁示），本層不改行為。
+
+錯誤一律固定訊息、不回顯輸入（TypeError／ValueError）；對手工壞 facts／極端值（超大整數、`as_of` 非日期、`ma=None`、`limitations=None`…）
+只丟 TypeError／ValueError（內部的 OverflowError／AttributeError／KeyError 轉成固定訊息；不吞 KeyboardInterrupt 等 BaseException）。
 """
 from __future__ import annotations
 
-from datetime import datetime
+from collections.abc import Mapping
+from datetime import date, datetime
 
 from shared.staleness import STALE_DAYS_DAILY
 from shared.ui2_contract.stock_research_evidence import (
-    FRESHNESS_FRESH, FRESHNESS_STALE, FRESHNESS_UNDETERMINABLE, LIMITATION_SESSION_ONLY, REASON_INSUFFICIENT_BARS,
-    REASON_NOT_EVALUATED, REASON_UNKNOWN, ITEM_KEYS, EvidenceItem, StockResearchEvidence,
+    FRESHNESS_FRESH, FRESHNESS_STALE, FRESHNESS_UNDETERMINABLE, LIMITATION_SESSION_ONLY, MSG_SOURCE_BASIS_NOT_APPROVED,
+    REASON_INSUFFICIENT_BARS, REASON_NOT_EVALUATED, REASON_UNKNOWN, ITEM_KEYS, EvidenceItem, StockResearchEvidence,
+    source_basis_combination_allowed,
 )
 from shared.ui2_contract.models import FieldState
 from src.compute.strategy.stock_research_facts import (
@@ -43,8 +52,18 @@ _MIN_BARS: dict[str, int] = {
 }
 
 
+def _to_float(raw: object) -> float:
+    """數值正規化為 Python float；任何無法轉換（超大整數、非數值、numpy 以外的怪型別）一律固定訊息。"""
+    try:
+        return float(raw)                                              # type: ignore[arg-type]
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError("facts 數值無法轉為 float") from None
+
+
 def _raw_values(facts: StockResearchFacts) -> dict[str, object]:
     ma = facts.ma
+    if not isinstance(ma, Mapping):
+        raise TypeError("facts.ma 必須是 Mapping")
     out: dict[str, object] = {"close": facts.close}
     for w in MA_WINDOWS:
         out[f"ma_{w}"] = ma.get(w)
@@ -63,7 +82,7 @@ def _to_item(key: str, raw: object, bar_count: int, value_status: FieldState | N
         return EvidenceItem(key, None, FieldState.MISSING, reason)
     if value_status is None:
         return EvidenceItem(key, None, FieldState.NOT_EVALUATED, REASON_NOT_EVALUATED)
-    value = raw if isinstance(raw, (bool, str)) else float(raw)       # bool／等級字串原樣；數值轉 Python float
+    value = raw if isinstance(raw, (bool, str)) else _to_float(raw)   # bool／等級字串原樣；數值轉 Python float
     return EvidenceItem(key, value, value_status, None)
 
 
@@ -88,6 +107,23 @@ def build_stock_research_evidence(facts: StockResearchFacts, *, symbol: str, sou
         freshness, value_status = FRESHNESS_FRESH, FieldState.OK
     else:
         freshness, value_status = FRESHNESS_STALE, FieldState.STALE
+    if not source_basis_combination_allowed(source_label, source_user_declared, verified):
+        raise ValueError(MSG_SOURCE_BASIS_NOT_APPROVED)               # 暫時安全閘（MF-1）
+    try:
+        return _assemble_evidence(facts, symbol, source_label, staleness_days, fetched_at, source_user_declared,
+                                  verified, freshness, value_status)
+    except (AttributeError, KeyError, OverflowError):
+        raise TypeError("facts 內容不合法") from None
+
+
+def _assemble_evidence(facts, symbol, source_label, staleness_days, fetched_at, source_user_declared, verified,
+                       freshness, value_status) -> StockResearchEvidence:
+    if type(facts.bar_count) is not int:
+        raise TypeError("facts.bar_count 必須是 int")
+    if not isinstance(facts.as_of, date) or not isinstance(facts.first_date, date):
+        raise TypeError("facts.as_of／first_date 必須是 date")
+    if not isinstance(facts.limitations, (tuple, list)):
+        raise TypeError("facts.limitations 必須是 tuple 或 list")
     raw = _raw_values(facts)
     items = tuple(_to_item(k, raw[k], facts.bar_count, value_status) for k in ITEM_KEYS)
     return StockResearchEvidence(
