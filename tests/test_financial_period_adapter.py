@@ -10,6 +10,7 @@ company_type）/ 全流程 raw→證據對手算 / 原始異常 vs 重置異常�
 from __future__ import annotations
 
 import ast
+import collections.abc as _abc
 import copy
 import dataclasses
 import datetime as dt
@@ -171,6 +172,263 @@ numbers.Rational.register(_ZeroDenominatorRational)
 for _cls in (_ZeroDivRatioReal, _StrRatioReal, _FloatRuntimeErrorReal, _FloatInterruptReal):
     numbers.Real.register(_cls)
 _PATHOLOGICAL = (_ZeroDenominatorRational, _ZeroDivRatioReal, _StrRatioReal, _FloatRuntimeErrorReal)
+
+
+# ── SF-1 / SF-2 用的病態輸入 ────────────────────────────────────────
+
+class _IterShiftSeq(_abc.Sequence):
+    """每次 __iter__ 內容不同：第 1 次回 first，之後回 later（索引存取也只給 later）。"""
+
+    def __init__(self, first, later):
+        self.first, self.later = list(first), list(later)
+        self.iter_calls = 0
+
+    def __len__(self):
+        return len(self.first)
+
+    def __getitem__(self, i):
+        return self.later[i]
+
+    def __iter__(self):
+        self.iter_calls += 1
+        return iter(self.first if self.iter_calls == 1 else self.later)
+
+
+class _IndexShiftSeq(_abc.Sequence):
+    """只靠 __getitem__（Sequence 混入的 __iter__）：每輪從索引 0 重讀時內容改變。"""
+
+    def __init__(self, first, later):
+        self.first, self.later = list(first), list(later)
+        self.epochs = 0
+
+    def __len__(self):
+        return len(self.first)
+
+    def __getitem__(self, i):
+        if i == 0:
+            self.epochs += 1
+        src = self.first if self.epochs <= 1 else self.later
+        if i >= len(src):
+            raise IndexError(i)
+        return src[i]
+
+
+class _ExplodingSeq(_abc.Sequence):
+    def __len__(self):
+        return 1
+
+    def __getitem__(self, i):
+        raise RuntimeError("boom 424242")
+
+
+class _ShiftyRaw(RawFinancialPeriod):
+    """子類以 property 讓欄位「第 1 次讀」與「之後讀」回不同值；_reads 計次。"""
+
+    def _n(self, name):
+        reads = self.__dict__.setdefault("_reads", {})
+        reads[name] = reads.get(name, 0) + 1
+        return reads[name]
+
+    @property
+    def company_type(self):
+        return "general" if self._n("company_type") == 1 else "financial"
+
+    @property
+    def basis(self):
+        return "single_quarter" if self._n("basis") == 1 else "cumulative"
+
+    @property
+    def published_at(self):
+        return dt.date(2026, 11, 12) if self._n("published_at") == 1 else dt.date(2020, 1, 1)
+
+    @property
+    def currency(self):
+        return "TWD" if self._n("currency") == 1 else "USD"
+
+
+def _shifty_raw(observations) -> _ShiftyRaw:
+    r = object.__new__(_ShiftyRaw)
+    for k, v in dict(period_end=PERIOD_END, source="TEST:SRC", fetched_at=FETCHED, unit="千元",
+                     observations=observations).items():
+        object.__setattr__(r, k, v)
+    return r
+
+
+class _ShiftyObs(RawObservation):
+    @property
+    def item(self):
+        n = self.__dict__.setdefault("_n", {})
+        n["item"] = n.get("item", 0) + 1
+        return "revenue" if n["item"] == 1 else "not_an_item"
+
+    @property
+    def value(self):
+        n = self.__dict__.setdefault("_n", {})
+        n["value"] = n.get("value", 0) + 1
+        return 5.0 if n["value"] == 1 else Decimal(5)
+
+
+def _shifty_obs() -> _ShiftyObs:
+    o = object.__new__(_ShiftyObs)
+    for k, v in dict(evidence="source_reported", source_label="LBL", period_end=None,
+                     unit=None, currency=None).items():
+        object.__setattr__(o, k, v)
+    return o
+
+
+class _SubStr(str):
+    """行為可疑的 str 子類：__eq__ 永遠 False、__hash__ 固定。"""
+    def __eq__(self, other):
+        return False
+
+    def __ne__(self, other):
+        return True
+
+    __hash__ = str.__hash__
+
+
+class _LyingDate(dt.date):
+    """比較運算永遠說「不早於」的 date 子類（想騙過 published_at < period_end 檢查）。"""
+    def __lt__(self, other):
+        return False
+
+
+class _RatioZeroFloatFive:
+    """as_integer_ratio() 說是 0，float() 說是 5.0（互相矛盾）。"""
+    def __float__(self):
+        return 5.0
+
+    def as_integer_ratio(self):
+        return (0, 1)
+
+
+class _RatioFiveFloatNegFive:
+    def __float__(self):
+        return -5.0
+
+    def as_integer_ratio(self):
+        return (5, 1)
+
+
+class _RatioHalfFloatNaN:
+    def __float__(self):
+        return float("nan")
+
+    def as_integer_ratio(self):
+        return (1, 2)
+
+
+class _RatioZeroFloatNegTiny:
+    """零 vs 極小負值：精確值為 0 但 float 非 0。"""
+    def __float__(self):
+        return -1e-300
+
+    def as_integer_ratio(self):
+        return (0, 1)
+
+
+class _ConsistentCustom:
+    def __float__(self):
+        return 0.5
+
+    def as_integer_ratio(self):
+        return (1, 2)
+
+
+class _RatioHalfFloatZero:
+    """精確值非 0、float 為 0.0：與合法的下溢路徑同形，不算矛盾。"""
+    def __float__(self):
+        return 0.0
+
+    def as_integer_ratio(self):
+        return (1, 2)
+
+
+for _cls in (_RatioZeroFloatFive, _RatioFiveFloatNegFive, _RatioHalfFloatNaN,
+             _RatioZeroFloatNegTiny, _ConsistentCustom, _RatioHalfFloatZero):
+    numbers.Real.register(_cls)
+_INCONSISTENT = (_RatioZeroFloatFive, _RatioFiveFloatNegFive, _RatioHalfFloatNaN,
+                 _RatioZeroFloatNegTiny)
+
+
+class _UnstableBase:
+    """每次呼叫回傳不同結果的自訂 Real；計數 __float__ 與 as_integer_ratio 的呼叫次數。"""
+
+    def __init__(self):
+        self.float_calls = 0
+        self.ratio_calls = 0
+
+    def __float__(self):
+        self.float_calls += 1
+        return self._float(self.float_calls)
+
+    def as_integer_ratio(self):
+        self.ratio_calls += 1
+        return self._ratio(self.ratio_calls)
+
+
+class _UnstableRatio(_UnstableBase):
+    """float() 恆 5.0；as_integer_ratio() 第 1 次 (5,1)、之後 (0,1)。"""
+    def _float(self, n):
+        return 5.0
+
+    def _ratio(self, n):
+        return (5, 1) if n == 1 else (0, 1)
+
+
+class _UnstableFloat99(_UnstableBase):
+    """ratio 恆 (5,1)；float() 第 1 次 5.0、之後 99.0。"""
+    def _float(self, n):
+        return 5.0 if n == 1 else 99.0
+
+    def _ratio(self, n):
+        return (5, 1)
+
+
+class _UnstableFloatNeg(_UnstableBase):
+    """ratio 恆 (5,1)；float() 第 1 次 5.0、之後 -5.0。"""
+    def _float(self, n):
+        return 5.0 if n == 1 else -5.0
+
+    def _ratio(self, n):
+        return (5, 1)
+
+
+class _UnstableZeroThenFive(_UnstableBase):
+    """第 1 次讀取是 0（float 0.0、ratio (0,1)），之後變 5。"""
+    def _float(self, n):
+        return 0.0 if n == 1 else 5.0
+
+    def _ratio(self, n):
+        return (0, 1) if n == 1 else (5, 1)
+
+
+for _cls in (_UnstableRatio, _UnstableFloat99, _UnstableFloatNeg, _UnstableZeroThenFive):
+    numbers.Real.register(_cls)
+_UNSTABLE_NONZERO = (_UnstableRatio, _UnstableFloat99, _UnstableFloatNeg)
+
+
+class _NeLyingDate(dt.date):
+    """__eq__ 永遠 True、__ne__ 永遠 False 的 date 子類（想騙過跨期檢查）。"""
+    def __eq__(self, other):
+        return True
+
+    def __ne__(self, other):
+        return False
+
+    __hash__ = dt.date.__hash__
+
+
+class _LyingStr(str):
+    """__eq__ 永遠 True、__hash__ 固定成 "revenue" 的雜湊的 str 子類（想騙過白名單檢查）。"""
+    def __eq__(self, other):
+        return True
+
+    def __ne__(self, other):
+        return False
+
+    def __hash__(self):
+        return hash("revenue")
 
 
 # ── 正常流程 ─────────────────────────────────────────────────────────
@@ -833,6 +1091,312 @@ class TestSubnormalFailClosed:
                 _cash([Fraction(1, 10 ** 310)], ev)
 
 
+class TestSnapshotReadOnce:
+    """SF-1：驗證與使用必須是同一份快照；容器只迭代一次，欄位只讀一次。"""
+
+    GOOD = [ob("revenue", 5.0)]
+
+    @pytest.mark.parametrize("later", [
+        [ob("revenue", Decimal(5))], [ob("revenue", True)], [ob("not_an_item", 1.0)],
+        [ob("revenue", 5.0, "bogus")], [ob("revenue", "5")], [ob("revenue", 9.0)], []],
+        ids=["decimal", "bool", "unknown_item", "bad_evidence", "str", "other_value", "empty"])
+    @pytest.mark.parametrize("seq_cls", [_IterShiftSeq, _IndexShiftSeq])
+    def test_only_the_validated_snapshot_is_consumed(self, seq_cls, later):
+        seq = seq_cls(self.GOOD, later)
+        a = adapt_financial_period(make_raw(seq))
+        assert a.period.items["revenue"] == 5.0
+        assert [k for k, v in a.period.items.items() if v is not None] == ["revenue"]
+        if seq_cls is _IterShiftSeq:
+            assert seq.iter_calls == 1
+        else:
+            assert seq.epochs == 1
+
+    @pytest.mark.parametrize("seq_cls", [_IterShiftSeq, _IndexShiftSeq])
+    def test_build_evidence_path_uses_same_snapshot(self, seq_cls):
+        seq = seq_cls(self.GOOD, [ob("revenue", Decimal(5))])
+        res = build_evidence_from_raw(make_raw(seq))
+        assert res.evidence.items["revenue"] == 5.0
+        assert (seq.iter_calls if seq_cls is _IterShiftSeq else seq.epochs) == 1
+
+    def test_invalid_first_pass_raises_even_if_later_valid(self):
+        seq = _IterShiftSeq([ob("revenue", Decimal(5))], self.GOOD)
+        with pytest.raises(FinancialPeriodAdapterError):
+            adapt_financial_period(make_raw(seq))
+        assert seq.iter_calls == 1
+
+    def test_container_errors_are_converted(self):
+        for bad in (_ExplodingSeq(),):
+            with pytest.raises(Exception) as ei:
+                adapt_financial_period(make_raw(bad))
+            assert type(ei.value) is FinancialPeriodAdapterError
+            assert "424242" not in str(ei.value) and "boom" not in str(ei.value)
+
+    def test_generator_still_rejected(self):
+        with pytest.raises(FinancialPeriodAdapterError):
+            adapt_financial_period(make_raw((o for o in self.GOOD)))
+
+    def test_list_and_tuple_behaviour_unchanged(self):
+        for container in (list(self.GOOD), tuple(self.GOOD)):
+            assert adapt_financial_period(make_raw(container)).period.items["revenue"] == 5.0
+
+    def test_raw_fields_read_exactly_once_and_first_read_wins(self):
+        raw = _shifty_raw(list(self.GOOD))
+        a = adapt_financial_period(raw)
+        assert a.company_type == "general" and a.currency == "TWD"
+        assert a.period.basis == "single_quarter" and a.period.published_at == dt.date(2026, 11, 12)
+        assert raw.__dict__["_reads"] == {"company_type": 1, "basis": 1, "published_at": 1, "currency": 1}
+
+    def test_raw_fields_read_once_through_build_evidence(self):
+        raw = _shifty_raw(list(self.GOOD))
+        res = build_evidence_from_raw(raw)
+        assert res.evidence.company_type == "general" and res.currency == "TWD"
+        assert res.evidence.basis == "single_quarter"
+        assert set(raw.__dict__["_reads"].values()) == {1}
+
+    def test_observation_fields_read_exactly_once(self):
+        o = _shifty_obs()
+        a = adapt_financial_period(make_raw([o]))
+        assert a.period.items["revenue"] == 5.0
+        assert o.__dict__["_n"] == {"item": 1, "value": 1}
+
+    def test_str_subclass_normalised_to_exact_str(self):
+        raw = make_raw([ob("revenue", 1.0, label=_SubStr("LBL"), unit=_SubStr("千元"),
+                           currency=_SubStr("TWD"))],
+                       source=_SubStr("S"), unit=_SubStr("千元"), currency=_SubStr("TWD"),
+                       basis=_SubStr("cumulative"), company_type=_SubStr("general"))
+        a = adapt_financial_period(raw)
+        for v in (a.period.source, a.period.unit, a.currency, a.period.basis, a.company_type):
+            assert type(v) is str
+        assert (a.period.source, a.period.unit, a.currency) == ("S", "千元", "TWD")
+
+    def test_numpy_str_accepted_and_normalised(self):
+        np = pytest.importorskip("numpy")
+        a = adapt_financial_period(make_raw([ob("revenue", 1.0)], source=np.str_("S")))
+        assert a.period.source == "S" and type(a.period.source) is str
+
+    def test_lying_date_subclass_cannot_bypass_published_before_period_end(self):
+        early = _LyingDate(2020, 1, 1)
+        assert not (early < PERIOD_END)                       # 子類確實在說謊
+        with pytest.raises(FinancialPeriodAdapterError):
+            adapt_financial_period(make_raw(published_at=early))
+
+    def test_date_subclass_normalised_to_plain_date(self):
+        a = adapt_financial_period(make_raw(period_end=_LyingDate(2026, 9, 30),
+                                            published_at=_LyingDate(2026, 11, 12)))
+        assert type(a.period.period_end) is dt.date and type(a.period.published_at) is dt.date
+        assert a.period.period_end == PERIOD_END
+
+    def test_field_read_errors_are_converted(self):
+        class Exploding(RawFinancialPeriod):
+            @property
+            def basis(self):
+                raise RuntimeError("boom 777")
+        r = object.__new__(Exploding)
+        for k, v in dict(period_end=PERIOD_END, source="S", fetched_at=FETCHED, unit="u",
+                         currency="TWD", published_at=None, company_type="general",
+                         observations=[]).items():
+            object.__setattr__(r, k, v)
+        with pytest.raises(Exception) as ei:
+            adapt_financial_period(r)
+        assert type(ei.value) is FinancialPeriodAdapterError and "777" not in str(ei.value)
+
+
+class TestInconsistentExactVersusFloat:
+    """SF-2：自訂 Real 的 as_integer_ratio() 與 float() 互相矛盾 → fail closed，不得得到假真 0。"""
+
+    @pytest.mark.parametrize("cls", _INCONSISTENT, ids=lambda c: c.__name__)
+    @pytest.mark.parametrize("ev", list(EVIDENCE_KINDS))
+    def test_contradiction_raises_adapter_error(self, cls, ev):
+        with pytest.raises(Exception) as ei:
+            adapt_financial_period(make_raw([ob("cash", cls(), ev)]))
+        assert type(ei.value) is FinancialPeriodAdapterError
+        assert "cash" in str(ei.value) and cls.__name__ in str(ei.value)
+
+    def test_the_reported_fake_true_zero_is_gone(self):
+        with pytest.raises(FinancialPeriodAdapterError):
+            _cash([_RatioZeroFloatFive()])
+
+    def test_consistent_custom_real_still_works(self):
+        a = _cash([_ConsistentCustom()])
+        assert a.period.items["cash"] == 0.5 and "cash" not in gaps_of(a)
+
+    def test_nonzero_exact_with_zero_float_is_the_known_underflow_path(self):
+        a = _cash([_RatioHalfFloatZero()])
+        assert a.period.items["cash"] is None and gaps_of(a) == {"cash": "unrepresentable_value"}
+
+    def test_normal_types_unaffected(self):
+        np = pytest.importorskip("numpy")
+        vals = [0, 0.0, -0.0, 1, -1, 0.5, -0.5, Fraction(0), Fraction(1, 3), TINY, -TINY,
+                np.int64(0), np.int64(-3), np.float32(0.25), np.float64(-0.0), 5e-324, -5e-324]
+        for v in vals:
+            adapt_financial_period(make_raw([ob("cash", v)]))
+        for bad in (float("nan"), float("inf"), float("-inf"), np.float32("nan")):
+            assert gaps_of(_cash([bad])) == {"cash": "non_finite_value"}
+
+
+class TestValueFrozenAtSnapshot:
+    """D1：value 在快照階段只讀一次（float() 與 as_integer_ratio() 各 1 次），之後只用固化結果。"""
+
+    @pytest.mark.parametrize("cls", _UNSTABLE_NONZERO, ids=lambda c: c.__name__)
+    def test_reported_uses_first_read_and_each_method_called_once(self, cls):
+        v = cls()
+        a = _cash([v])
+        assert a.period.items["cash"] == 5.0 and "cash" not in gaps_of(a)
+        assert (v.float_calls, v.ratio_calls) == (1, 1)
+
+    @pytest.mark.parametrize("cls", _UNSTABLE_NONZERO, ids=lambda c: c.__name__)
+    @pytest.mark.parametrize("ev", ["source_absent", "legacy_default", "legacy_reset"])
+    def test_markers_judge_on_first_read_and_raise_once_read(self, cls, ev):
+        v = cls()
+        with pytest.raises(Exception) as ei:
+            adapt_financial_period(make_raw([ob("cash", v, ev)]))
+        assert type(ei.value) is FinancialPeriodAdapterError
+        assert (v.float_calls, v.ratio_calls) == (1, 1)
+
+    @pytest.mark.parametrize("cls", _UNSTABLE_NONZERO, ids=lambda c: c.__name__)
+    def test_build_evidence_path_same(self, cls):
+        v = cls()
+        res = build_evidence_from_raw(make_raw(full_obs(drop=("cash",)) + [ob("cash", v)]))
+        assert res.evidence.items["cash"] == 5.0
+        assert (v.float_calls, v.ratio_calls) == (1, 1)
+
+    @pytest.mark.parametrize("ev,code", [("source_reported", None), ("legacy_default", "legacy_default_zero"),
+                                         ("legacy_reset", "legacy_anomaly_reset"),
+                                         ("source_absent", None)])
+    def test_first_read_zero_stays_zero_even_if_later_reads_differ(self, ev, code):
+        v = _UnstableZeroThenFive()
+        if ev == "source_absent":                           # 精確 0 搭配 source_absent 一向 raise
+            with pytest.raises(FinancialPeriodAdapterError):
+                adapt_financial_period(make_raw([ob("cash", v, ev)]))
+        else:
+            a = _cash([v], ev)
+            if code is None:
+                assert a.period.items["cash"] == 0.0 and "cash" not in gaps_of(a)
+            else:
+                assert a.period.items["cash"] is None and gaps_of(a) == {"cash": code}
+        assert (v.float_calls, v.ratio_calls) == (1, 1)
+
+    def test_duplicate_same_object_is_read_once_per_observation(self):
+        v = _UnstableRatio()
+        try:                                                # 同一物件兩筆觀測：各自快照一次（共 2 次）
+            _cash([v, v])                                   # 第 2 次讀到矛盾值 → raise 屬正常
+        except FinancialPeriodAdapterError:
+            pass
+        assert (v.float_calls, v.ratio_calls) == (2, 2)
+
+    def test_snapshot_value_is_builtin_frozen_not_original(self):
+        v = _UnstableRatio()
+        raw = make_raw([ob("cash", v)])
+        head = dataclasses.replace(raw)                    # 不動原物件
+        snap = fpa._validate_raw(head)
+        stored = snap.observations[0].value
+        assert stored is not v and isinstance(stored, Fraction) and stored == 5
+        assert float(stored) == 5.0
+
+    def test_non_finite_values_frozen_as_nan_gap(self):
+        np = pytest.importorskip("numpy")
+        for bad in (float("inf"), float("-inf"), float("nan"), np.float32("nan")):
+            assert gaps_of(_cash([bad])) == {"cash": "non_finite_value"}
+
+
+class TestObservationLevelLyingSubclasses:
+    """D2：觀測層級的說謊 date / str 子類，必須在快照時被正規化成精確型別後才驗證。"""
+
+    def test_observation_period_end_ne_liar_cannot_bypass_cross_period_check(self):
+        liar = _NeLyingDate(2026, 6, 30)
+        assert not (liar != PERIOD_END) and liar == PERIOD_END   # 前提：子類確實在說謊
+        with pytest.raises(FinancialPeriodAdapterError):
+            adapt_financial_period(make_raw([ob("cash", 1.0, period_end=liar)]))
+
+    def test_observation_period_end_subclass_matching_is_normalised_and_accepted(self):
+        good = _NeLyingDate(2026, 9, 30)
+        a = adapt_financial_period(make_raw([ob("cash", 1.0, period_end=good)]))
+        assert a.period.items["cash"] == 1.0
+
+    def test_lying_item_cannot_pass_whitelist_then_hit_bare_keyerror(self):
+        liar = _LyingStr("not_an_item")
+        assert liar in ITEM_NAMES                                # 前提：說謊子類會通過 in 檢查
+        with pytest.raises(Exception) as ei:
+            adapt_financial_period(make_raw([RawObservation(liar, 1.0, "source_reported", "L")]))
+        assert type(ei.value) is FinancialPeriodAdapterError
+
+    def test_lying_evidence_cannot_pass_whitelist_then_hit_bare_keyerror(self):
+        liar = _LyingStr("bogus")
+        assert liar in EVIDENCE_KINDS
+        with pytest.raises(Exception) as ei:
+            adapt_financial_period(make_raw([RawObservation("cash", None, liar, "L")]))
+        assert type(ei.value) is FinancialPeriodAdapterError
+
+    def test_lying_but_legitimate_item_is_normalised(self):
+        liar = _LyingStr("cash")
+        a = adapt_financial_period(make_raw([RawObservation(liar, 7.0, "source_reported", "L")]))
+        assert a.period.items["cash"] == 7.0
+
+    def test_source_label_subclass_normalised_to_exact_str(self):
+        snap = fpa._snapshot_observation(make_raw([]), ob("cash", 1.0, label=_SubStr("LBL")))
+        assert type(snap.source_label) is str and snap.source_label == "LBL"
+        assert type(snap.item) is str and type(snap.evidence) is str
+
+    def test_source_label_subclass_deduplicated_in_detail(self):
+        a = adapt_financial_period(make_raw(full_obs(drop=("cash",)) + [
+            ob("cash", 1.0, label=_SubStr("LBL")), ob("cash", 2.0, label=_SubStr("LBL"))]))
+        g = next(x for x in a.gaps if x.item == "cash")
+        assert g.detail.endswith("（LBL）")
+
+
+class TestOuterNetMessageAndBaseException:
+    """D3：外網訊息含原例外型別名、不含值；BaseException 不被吞。"""
+
+    def test_message_has_original_exception_type_without_value(self):
+        with pytest.raises(Exception) as ei:
+            adapt_financial_period(make_raw(_ExplodingSeq()))
+        msg = str(ei.value)
+        assert type(ei.value) is FinancialPeriodAdapterError
+        assert "RuntimeError" in msg and "原例外型別" in msg
+        assert "424242" not in msg and "boom" not in msg
+
+    def test_message_for_property_error(self):
+        class Boom(RawFinancialPeriod):
+            @property
+            def basis(self):
+                raise KeyError("secret-777")
+        r = object.__new__(Boom)
+        for k, v in dict(period_end=PERIOD_END, source="S", fetched_at=FETCHED, unit="u",
+                         currency="TWD", published_at=None, company_type="general",
+                         observations=[]).items():
+            object.__setattr__(r, k, v)
+        with pytest.raises(Exception) as ei:
+            adapt_financial_period(r)
+        msg = str(ei.value)
+        assert type(ei.value) is FinancialPeriodAdapterError
+        assert "KeyError" in msg and "secret" not in msg and "777" not in msg
+
+    @pytest.mark.parametrize("exc", [KeyboardInterrupt, SystemExit, GeneratorExit])
+    def test_base_exceptions_from_container_not_swallowed(self, exc):
+        class Raiser(_abc.Sequence):
+            def __len__(self):
+                return 1
+
+            def __getitem__(self, i):
+                raise exc()
+        with pytest.raises(exc):
+            adapt_financial_period(make_raw(Raiser()))
+
+    @pytest.mark.parametrize("exc", [KeyboardInterrupt, SystemExit, GeneratorExit])
+    def test_base_exceptions_from_field_property_not_swallowed(self, exc):
+        class Raiser(RawFinancialPeriod):
+            @property
+            def basis(self):
+                raise exc()
+        r = object.__new__(Raiser)
+        for k, v in dict(period_end=PERIOD_END, source="S", fetched_at=FETCHED, unit="u",
+                         currency="TWD", published_at=None, company_type="general",
+                         observations=[]).items():
+            object.__setattr__(r, k, v)
+        with pytest.raises(exc):
+            adapt_financial_period(r)
+
+
 class TestAnomalyVersusReset:
     def _obs(self, oi_kind):
         base = full_obs(drop=("operating_income",))
@@ -1456,9 +2020,58 @@ def _assert_subnormal_fail_closed() -> None:
     assert _cash([1e-310]).period.items["cash"] == 1e-310
 
 
+def _assert_snapshot_read_once() -> None:
+    seq = _IterShiftSeq([ob("revenue", 5.0)], [ob("revenue", Decimal(5))])
+    a = adapt_financial_period(make_raw(seq))
+    assert a.period.items["revenue"] == 5.0 and seq.iter_calls == 1
+    seq2 = _IndexShiftSeq([ob("revenue", 5.0)], [ob("revenue", Decimal(5))])
+    adapt_financial_period(make_raw(seq2))
+    assert seq2.epochs == 1
+    raw = _shifty_raw([ob("revenue", 5.0)])
+    a = adapt_financial_period(raw)
+    assert a.company_type == "general" and set(raw.__dict__["_reads"].values()) == {1}
+    o = _shifty_obs()
+    assert adapt_financial_period(make_raw([o])).period.items["revenue"] == 5.0
+    assert o.__dict__["_n"] == {"item": 1, "value": 1}
+
+
+def _assert_inconsistent_real_raises() -> None:
+    for cls in _INCONSISTENT:
+        for ev in EVIDENCE_KINDS:
+            _expect_raises(lambda cls=cls, ev=ev: adapt_financial_period(
+                make_raw([ob("cash", cls(), ev)])))
+
+
+def _assert_value_read_once() -> None:
+    for cls in _UNSTABLE_NONZERO:
+        v = cls()
+        a = _cash([v])
+        assert a.period.items["cash"] == 5.0 and (v.float_calls, v.ratio_calls) == (1, 1)
+    z = _UnstableZeroThenFive()
+    b = _cash([z])
+    assert b.period.items["cash"] == 0.0 and (z.float_calls, z.ratio_calls) == (1, 1)
+
+
+def _assert_observation_liars_blocked() -> None:
+    _expect_raises(lambda: adapt_financial_period(
+        make_raw([ob("cash", 1.0, period_end=_NeLyingDate(2026, 6, 30))])))
+    _expect_raises(lambda: adapt_financial_period(
+        make_raw([RawObservation(_LyingStr("not_an_item"), 1.0, "source_reported", "L")])))
+    _expect_raises(lambda: adapt_financial_period(
+        make_raw([RawObservation("cash", None, _LyingStr("bogus"), "L")])))
+    snap = fpa._snapshot_observation(make_raw([]), ob("cash", 1.0, label=_SubStr("LBL")))
+    assert type(snap.source_label) is str
+
+
 def _assert_currency_paired() -> None:
     res = build_evidence_from_raw(make_raw(currency="USD"))
     assert isinstance(res, AdaptedEvidence) and res.currency == "USD"
+
+
+def _remove_outer_exception_net(monkeypatch) -> None:
+    """快照入口 `_validate_raw` 另有一層「任何 Exception → 適配層例外」的外網（縱深防禦）。
+    要測內層捕捉範圍被縮窄的突變，必須同時拿掉外網，否則洩漏會被外網吸收而看不出來。"""
+    monkeypatch.setattr(fpa, "_validate_raw", lambda raw: fpa._validate_raw_unsafe(raw))
 
 
 class TestMutationGuards:
@@ -1706,6 +2319,7 @@ class TestMutationGuards:
             except OverflowError:
                 raise FinancialPeriodAdapterError("overflow")
         monkeypatch.setattr(fpa, "_validate_value", mutant)
+        _remove_outer_exception_net(monkeypatch)
         with pytest.raises(AssertionError):
             _assert_unconvertible_real_is_adapter_error()
 
@@ -1788,6 +2402,7 @@ class TestMutationGuards:
             except (TypeError, ValueError, OverflowError):
                 raise FinancialPeriodAdapterError("mutant") from None
         monkeypatch.setattr(fpa, "_exact", mutant)
+        _remove_outer_exception_net(monkeypatch)
         with pytest.raises(self._RED):
             _assert_pathological_raise_adapter_error()
 
@@ -1798,6 +2413,7 @@ class TestMutationGuards:
             except (TypeError, ValueError, OverflowError):
                 raise FinancialPeriodAdapterError("mutant") from None
         monkeypatch.setattr(fpa, "_to_float", mutant)
+        _remove_outer_exception_net(monkeypatch)
         with pytest.raises(self._RED):
             _assert_pathological_raise_adapter_error()
 
@@ -1827,6 +2443,81 @@ class TestMutationGuards:
         monkeypatch.setattr(fpa, "_FLOAT_MIN_NORMAL", 0.0)
         with pytest.raises(self._RED):
             _assert_subnormal_fail_closed()
+
+    def test_baseline_sf_guards_pass(self):
+        _assert_snapshot_read_once()
+        _assert_inconsistent_real_raises()
+
+    def test_snapshot_removed_second_read_of_raw_goes_red(self, monkeypatch):
+        orig = fpa._validate_raw
+
+        def mutant(raw):
+            orig(raw)                      # 驗證過了，但回傳 raw 本身 → 之後會再讀一次
+            return raw
+        monkeypatch.setattr(fpa, "_validate_raw", mutant)
+        with pytest.raises(self._RED):
+            _assert_snapshot_read_once()
+
+    def test_container_iterated_twice_goes_red(self, monkeypatch):
+        orig = fpa._validate_raw
+
+        def mutant(raw):
+            orig(raw)
+            return orig(raw)               # 迭代兩次
+        monkeypatch.setattr(fpa, "_validate_raw", mutant)
+        with pytest.raises(self._RED):
+            _assert_snapshot_read_once()
+
+    def test_observation_not_snapshotted_goes_red(self, monkeypatch):
+        orig = fpa._snapshot_observation
+
+        def mutant(raw_period, obs):
+            orig(raw_period, obs)          # 驗證，但回傳原物件 → 後續再讀欄位
+            return obs
+        monkeypatch.setattr(fpa, "_snapshot_observation", mutant)
+        with pytest.raises(self._RED):
+            _assert_snapshot_read_once()
+
+    def test_exact_float_consistency_check_removed_goes_red(self, monkeypatch):
+        monkeypatch.setattr(fpa, "_check_exact_float_consistency", lambda *a, **k: None)
+        with pytest.raises(self._RED):
+            _assert_inconsistent_real_raises()
+
+    def test_baseline_final_guards_pass(self):
+        _assert_value_read_once()
+        _assert_observation_liars_blocked()
+
+    def test_value_snapshot_returns_original_object_goes_red(self, monkeypatch):
+        orig = fpa._validate_value
+
+        def mutant(obs):
+            orig(obs)
+            return obs.value                # 回傳原物件而非固化結果 → _outcome 會再讀一次
+        monkeypatch.setattr(fpa, "_validate_value", mutant)
+        with pytest.raises(self._RED):
+            _assert_value_read_once()
+
+    def test_outcome_rereads_original_goes_red(self, monkeypatch):
+        orig = fpa._snapshot_observation
+        originals = {}
+
+        def mutant(raw_period, obs):
+            snap = orig(raw_period, obs)
+            originals[id(snap)] = obs.value
+            return dataclasses.replace(snap, value=obs.value)    # 把原物件塞回快照
+        monkeypatch.setattr(fpa, "_snapshot_observation", mutant)
+        with pytest.raises(self._RED):
+            _assert_value_read_once()
+
+    def test_plain_date_removed_goes_red(self, monkeypatch):
+        monkeypatch.setattr(fpa, "_plain_date", lambda x: x)
+        with pytest.raises(self._RED):
+            _assert_observation_liars_blocked()
+
+    def test_plain_str_removed_goes_red(self, monkeypatch):
+        monkeypatch.setattr(fpa, "_plain_str", lambda x: x)
+        with pytest.raises(self._RED):
+            _assert_observation_liars_blocked()
 
     def test_currency_dropped_goes_red(self, monkeypatch):
         orig = fpa.adapt_financial_period

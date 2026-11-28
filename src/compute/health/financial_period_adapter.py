@@ -87,6 +87,20 @@ raise ``FinancialPeriodAdapterError``，訊息只含型別名、不回顯值。
 raise ``FinancialPeriodAdapterError``。病態自訂型別（``denominator == 0``、``as_integer_ratio()``
 回傳非數、``__float__`` 丟 ``RuntimeError`` ……）造成的任何 ``Exception`` 也一律收斂成同一個例外
 （不捕捉 ``BaseException``），訊息只含科目名與型別名。
+**讀一次**：``raw`` 的每個欄位與 ``observations`` 容器只讀 / 迭代一次，先固化成快照（精確型別的
+``RawFinancialPeriod`` / ``RawObservation``，str 與 date 的子類一律轉成精確 str / date），驗證與後續
+解析都只用這份快照；容器每次迭代內容不同、欄位 property 每次回不同值，都不會讓未驗證的值進入結果。
+讀取過程中丟出的任何 ``Exception`` 一律收斂成 ``FinancialPeriodAdapterError``。
+自訂 ``numbers.Real`` 的精確表示與 ``float()`` 若互相矛盾（零性、符號、NaN）→ raise；
+精確值非 0 而 float 為 0.0（下溢）不算矛盾，走 ``unrepresentable_value``。
+**數值只讀一次**：觀測的 ``value`` 在快照階段只做一次 ``float()`` 與一次精確表示，結果固化成
+（精確值, float）後存入快照；之後的驗證、解析、合併、輸出都只用這份固化結果，不再碰原物件。
+不穩定的自訂 ``numbers.Real``（每次呼叫回不同值）因此只有第一次讀取的結果生效。
+已知殘餘（不在防線內）：
+- ``fetched_at`` 的 ``tzinfo.utcoffset()`` 若每次回不同值，本層驗證後仍原物件透傳，下游 pack 會再驗一次，
+  並以 ``FinancialEvidenceInputError``（不是轉接層例外）raise。
+- ``datetime`` 子類（``fetched_at``）原樣透傳，由下游 pack 驗證。
+- str / date 子類現已正規化為精確 str / date：對外型別改變、值相等；本層零 production caller，無外部影響。
 **次正規區**：``source_reported`` 的精確值轉 float 後落在次正規區（絕對值小於最小正規 double）
 且被捨入成**不同的**值，與下溢同樣輸出 ``None`` + ``unrepresentable_value``（次正規區相對誤差可達 100%，
 故 fail closed）；本身就是 double 的次正規值（如 ``5e-324``、``1e-310``）精確等於其 float，照常輸出。
@@ -109,6 +123,7 @@ raise ``FinancialPeriodAdapterError``。病態自訂型別（``denominator == 0`
 
 from __future__ import annotations
 
+import dataclasses
 import datetime as _dt
 import math
 import numbers
@@ -322,8 +337,48 @@ def _exact(item: str, v: object) -> Fraction | None:
             f"科目 {item} 值無法取得精確表示（型別 {type(v).__name__}）") from None
 
 
-def _validate_value(obs: RawObservation) -> None:
+def _check_exact_float_consistency(item: str, v: object, exact: Fraction | None, fv: float) -> None:
+    """精確表示與 ``float(v)`` 的零性 / 符號 / 有限性必須一致，矛盾 → fail closed。
+
+    病態自訂 ``numbers.Real`` 的 ``as_integer_ratio()`` 與 ``__float__`` 互相矛盾時（例：前者 ``(0, 1)``、
+    後者 5.0），只信其中一邊會得到假的真 0。本檢查**不**把下溢視為矛盾：精確值非 0 而 float 為 0.0
+    （下溢）或為 inf（超出範圍）是已知會走 ``unrepresentable_value`` 的合法路徑。
+    正常型別（int / float / Fraction / numpy 各型別）的兩個表示必然一致，不受影響。
+    """
+    if exact is None:
+        return          # 非有限：_exact 已確認 float 為非有限，才會回 None
+    if math.isnan(fv):
+        _fail(f"科目 {item} 值的精確表示與 float 不一致（型別 {type(v).__name__}）")
+    if exact == 0:
+        if abs(fv) > 0.0:
+            _fail(f"科目 {item} 值的精確表示與 float 不一致（型別 {type(v).__name__}）")
+        return
+    if fv < 0 and exact > 0 or fv > 0 and exact < 0:
+        _fail(f"科目 {item} 值的精確表示與 float 不一致（型別 {type(v).__name__}）")
+
+
+class _FrozenReal(Fraction):
+    """固化後的數值：精確值（Fraction）+ 第一次讀取的 ``float()`` 結果。
+
+    之後對它做 ``float()`` 一律回傳固化的 float（不再碰原物件），精確值走 Fraction 本身。
+    """
+
+    __slots__ = ("_fv",)
+
+    def __new__(cls, exact: Fraction, fv: float) -> "_FrozenReal":
+        self = super().__new__(cls, exact.numerator, exact.denominator)
+        self._fv = fv
+        return self
+
+    def __float__(self) -> float:
+        return self._fv
+
+
+def _validate_value(obs: RawObservation) -> object:
     """值型別（與 pack 一致：排除 bool、接受 numbers.Real）與「證據種類 ↔ 值」是否矛盾。
+
+    回傳**固化後的值**（None / 非有限值的 NaN / ``_FrozenReal``）：原物件的 ``float()`` 與
+    ``as_integer_ratio()`` 在此各只呼叫一次，之後一律用固化結果。
 
     source_absent / legacy_default / legacy_reset 搭配 NaN 或 ±inf 視同 None，不 raise；
     搭配**精確有限值**：source_absent 任何有限值、legacy_* 的精確非 0 值皆為標記貼錯，raise
@@ -331,19 +386,21 @@ def _validate_value(obs: RawObservation) -> None:
     """
     v = obs.value
     if v is None:
-        return
+        return None
     if isinstance(v, bool) or not isinstance(v, numbers.Real):
         _fail(f"科目 {obs.item} 值型別不合法：{type(v).__name__}（排除 bool，只收 numbers.Real 或 None）")
     # 例：超大 int（OverflowError）、numpy.timedelta64（通過 numbers.Real 但 float() 丟 TypeError）、
     # 病態自訂型別（任何 Exception）。訊息只含型別名，不回顯值。
-    _to_float(obs.item, v)
+    fv = _to_float(obs.item, v)
     exact = _exact(obs.item, v)
+    _check_exact_float_consistency(obs.item, v, exact, fv)
     if exact is None:
-        return          # 非有限值：reported → non_finite_value 缺口；其他標記 → 與 None 同路徑
+        return float("nan")  # 非有限值：reported → non_finite_value 缺口；其他標記 → 與 None 同路徑
     if obs.evidence == EVIDENCE_SOURCE_ABSENT:
         _fail(f"科目 {obs.item} 標為 source_absent 卻帶了值（證據自相矛盾）")
     if obs.evidence in (EVIDENCE_LEGACY_DEFAULT, EVIDENCE_LEGACY_RESET) and exact != 0:
         _fail(f"科目 {obs.item} 標為 {obs.evidence} 卻帶了非 0 值（legacy 只會輸出 0.0；標記貼錯）")
+    return _FrozenReal(exact, fv)
 
 
 def _check_observation_consistency(raw: RawFinancialPeriod, obs: RawObservation) -> None:
@@ -359,9 +416,8 @@ def _check_observation_consistency(raw: RawFinancialPeriod, obs: RawObservation)
         _fail(f"科目 {obs.item} 的 currency {obs.currency!r} 與期間 {raw.currency!r} 不符（混幣別）")
 
 
-def _validate_observation(obs: object) -> None:
-    if not isinstance(obs, RawObservation):
-        _fail(f"observations 的元素必須是 RawObservation，收到 {type(obs).__name__}")
+def _validate_observation(obs: RawObservation) -> object:
+    """驗證「已快照」的觀測（欄位都是讀一次後的值）；回傳固化後的 value。"""
     if not isinstance(obs.item, str) or obs.item not in ITEM_NAMES:
         _fail(f"科目名不在 ITEM_NAMES：{obs.item!r}（允許 {list(ITEM_NAMES)}）")
     if not isinstance(obs.evidence, str) or obs.evidence not in EVIDENCE_KINDS:
@@ -372,35 +428,97 @@ def _validate_observation(obs: object) -> None:
         fv = getattr(obs, fname)
         if fv is not None and not isinstance(fv, str):
             _fail(f"科目 {obs.item} 的 {fname} 必須是字串或 None")
-    _validate_value(obs)
+    return _validate_value(obs)
 
 
-def _validate_raw(raw: object) -> None:
+def _plain_str(x: object) -> object:
+    """str（含子類，如 numpy.str_）→ 內容相同的**精確 str**；非 str 原樣返回（交給後續驗證拒絕）。
+
+    讓子類覆寫的 ``__eq__`` / ``__hash__`` 等無法在驗證後改變行為。
+    """
+    return str.__str__(x) if isinstance(x, str) else x
+
+
+def _plain_date(x: object) -> object:
+    """date（含子類）→ 內容相同的精確 date；datetime 與非 date 原樣返回（交給後續驗證拒絕）。"""
+    if isinstance(x, _dt.date) and not isinstance(x, _dt.datetime):
+        return _dt.date(x.year, x.month, x.day)
+    return x
+
+
+def _snapshot_observation(raw_period: RawFinancialPeriod, obs: object) -> RawObservation:
+    """每個欄位**只讀一次**，建成精確型別的 ``RawObservation`` 快照後驗證；之後只用快照。"""
+    if not isinstance(obs, RawObservation):
+        _fail(f"observations 的元素必須是 RawObservation，收到 {type(obs).__name__}")
+    snap = RawObservation(
+        item=_plain_str(obs.item),
+        value=obs.value,
+        evidence=_plain_str(obs.evidence),
+        source_label=_plain_str(obs.source_label),
+        period_end=_plain_date(obs.period_end),
+        unit=_plain_str(obs.unit),
+        currency=_plain_str(obs.currency),
+    )
+    frozen_value = _validate_observation(snap)
+    _check_observation_consistency(raw_period, snap)
+    return dataclasses.replace(snap, value=frozen_value)    # 快照裡的 value 是固化結果，不是原物件
+
+
+def _validate_raw(raw: object) -> RawFinancialPeriod:
+    """驗證並回傳**快照**：``raw`` 的每個欄位與 ``observations`` 容器都只讀 / 迭代一次，
+    之後的解析一律使用快照，不再回頭讀 ``raw``（防止「驗證時與使用時內容不同」）。
+
+    讀取欄位 / 迭代容器過程中丟出的任何 Exception 一律收斂成 ``FinancialPeriodAdapterError``。
+    """
     if not isinstance(raw, RawFinancialPeriod):
         _fail(f"raw 必須是 RawFinancialPeriod，收到 {type(raw).__name__}")
-    if not _is_plain_date(raw.period_end):
-        _fail("period_end 必須是 datetime.date（不接受 datetime）")
-    for fname in ("source", "unit", "currency"):
-        if not _non_empty_str(getattr(raw, fname)):
-            _fail(f"{fname} 必須是非空字串")
-    if (not isinstance(raw.fetched_at, _dt.datetime) or raw.fetched_at.tzinfo is None
-            or raw.fetched_at.utcoffset() is None):
-        _fail("fetched_at 必須是 tz-aware datetime")
-    if raw.basis is not None and (not isinstance(raw.basis, str) or raw.basis not in BASIS_VALUES):
-        _fail(f"basis 不合法：{raw.basis!r}（允許 {BASIS_VALUES} 或 None）")
-    if raw.published_at is not None:
-        if not _is_plain_date(raw.published_at):
-            _fail("published_at 必須是 date 或 None（不接受 datetime）")
-        if raw.published_at < raw.period_end:
-            _fail(f"published_at {raw.published_at} 早於 period_end {raw.period_end}（不可能）")
-    if not isinstance(raw.company_type, str) or raw.company_type not in COMPANY_TYPES:
-        _fail(f"company_type 不合法：{raw.company_type!r}（允許 {COMPANY_TYPES}；必須顯式，不推斷）")
+    try:
+        return _validate_raw_unsafe(raw)
+    except FinancialPeriodAdapterError:
+        raise
+    except Exception as exc:                               # noqa: BLE001 — 一律 fail closed
+        # 訊息只含型別名（本物件型別與原例外型別），不含值、不含 repr；BaseException 不捕捉。
+        raise FinancialPeriodAdapterError(
+            f"讀取 raw 欄位或 observations 時丟出例外（型別 {type(raw).__name__}；"
+            f"原例外型別：{type(exc).__name__}）") from None
+
+
+def _validate_raw_unsafe(raw: RawFinancialPeriod) -> RawFinancialPeriod:
+    period_end = _plain_date(raw.period_end)
+    source, unit, currency = _plain_str(raw.source), _plain_str(raw.unit), _plain_str(raw.currency)
+    fetched_at = raw.fetched_at
+    basis = _plain_str(raw.basis)
+    published_at = _plain_date(raw.published_at)
+    company_type = _plain_str(raw.company_type)
     obs_seq = raw.observations
+
+    if not _is_plain_date(period_end):
+        _fail("period_end 必須是 datetime.date（不接受 datetime）")
+    for fname, fval in (("source", source), ("unit", unit), ("currency", currency)):
+        if not _non_empty_str(fval):
+            _fail(f"{fname} 必須是非空字串")
+    if (not isinstance(fetched_at, _dt.datetime) or fetched_at.tzinfo is None
+            or fetched_at.utcoffset() is None):
+        _fail("fetched_at 必須是 tz-aware datetime")
+    if basis is not None and (not isinstance(basis, str) or basis not in BASIS_VALUES):
+        _fail(f"basis 不合法：{basis!r}（允許 {BASIS_VALUES} 或 None）")
+    if published_at is not None:
+        if not _is_plain_date(published_at):
+            _fail("published_at 必須是 date 或 None（不接受 datetime）")
+        if published_at < period_end:
+            _fail(f"published_at {published_at} 早於 period_end {period_end}（不可能）")
+    if not isinstance(company_type, str) or company_type not in COMPANY_TYPES:
+        _fail(f"company_type 不合法：{company_type!r}（允許 {COMPANY_TYPES}；必須顯式，不推斷）")
     if (isinstance(obs_seq, (str, bytes, _AbcMapping)) or not isinstance(obs_seq, _AbcSequence)):
         _fail("observations 必須是序列（list / tuple）")
-    for obs in obs_seq:
-        _validate_observation(obs)
-        _check_observation_consistency(raw, obs)
+
+    head = RawFinancialPeriod(
+        period_end=period_end, source=source, fetched_at=fetched_at, unit=unit,
+        currency=currency, basis=basis, published_at=published_at,
+        company_type=company_type, observations=())
+    items = tuple(obs_seq)                                 # 容器只迭代這一次
+    snaps = tuple(_snapshot_observation(head, o) for o in items)
+    return dataclasses.replace(head, observations=snaps)
 
 
 # ── 單科目解析 ───────────────────────────────────────────────────────
@@ -484,9 +602,9 @@ def adapt_financial_period(raw: RawFinancialPeriod) -> AdaptedPeriod:
     Raises:
         FinancialPeriodAdapterError: 輸入結構性錯誤（見模組 docstring）。
     """
-    _validate_raw(raw)
+    snap = _validate_raw(raw)            # 之後一律用快照，不再讀 raw
     by_item: dict[str, list[RawObservation]] = {n: [] for n in ITEM_NAMES}
-    for obs in raw.observations:
+    for obs in snap.observations:
         by_item[obs.item].append(obs)
     items: dict[str, float | None] = {}
     gaps: list[AdapterGap] = []
@@ -496,9 +614,9 @@ def adapt_financial_period(raw: RawFinancialPeriod) -> AdaptedPeriod:
         if gap is not None:
             gaps.append(gap)
     return AdaptedPeriod(
-        period=_to_period_input(raw, items),
-        company_type=raw.company_type,
-        currency=raw.currency,
+        period=_to_period_input(snap, items),
+        company_type=snap.company_type,
+        currency=snap.currency,
         gaps=tuple(gaps),
     )
 
