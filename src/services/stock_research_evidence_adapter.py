@@ -1,0 +1,98 @@
+"""src/services/stock_research_evidence_adapter.py — `StockResearchFacts` → `StockResearchEvidence`（L3 純函式；R23.70～R23.73）。
+
+零 I/O、零時鐘、零 streamlit、零 Provider／網路／檔案／session；不改 facts；同入同出。
+唯一消費者是測試（本切片**不接** `LocalLookupResponse`／UI／Digest／session；無 production caller）。
+
+簽名（鎖定，R23.72）::
+
+    build_stock_research_evidence(facts, *, symbol, source_label, staleness_days, fetched_at, source_user_declared)
+
+- **沒有 `basis_verified` 參數，不存在任何把 False 升格 True 的途徑**：口徑旗標只取 `facts.price_basis_verified` 的實值
+  （缺欄位／非 bool → fail closed，**不預設 True**）。facts 的預設是 True（為向後相容），所以「`price_basis_verified=True` 且
+  `source_user_declared=True`」（使用者聲明的口徑被 facts 預設值誤標為已驗證）由 L0 契約 fail closed。
+- `staleness_days` 由呼叫端用既有 `shared.staleness.staleness_days` 導出（已扣週末與假日）；None→undeterminable；已知天數與既有
+  `STALE_DAYS_DAILY` 比較，**不另設門檻**。undeterminable 時不產生任何有值項：原本會有值的項改為 `not_evaluated`。
+- 缺值原因只用**結構性證據**：`facts.bar_count` 小於該指標的最少根數（facts 模組的具名常數）→ `insufficient_bars`；其餘一律 `unknown`
+  （**不從限制句／格式字串反解原因**，也不猜 no_variation／unrepresentable）。
+- 限制句＝`facts.limitations` ＋ 固定 session-only 字樣（`LIMITATION_SESSION_ONLY`）；其餘文案不新增。
+
+錯誤一律固定訊息、不回顯輸入（TypeError／ValueError）。
+"""
+from __future__ import annotations
+
+from datetime import datetime
+
+from shared.staleness import STALE_DAYS_DAILY
+from shared.ui2_contract.stock_research_evidence import (
+    FRESHNESS_FRESH, FRESHNESS_STALE, FRESHNESS_UNDETERMINABLE, LIMITATION_SESSION_ONLY, REASON_INSUFFICIENT_BARS,
+    REASON_NOT_EVALUATED, REASON_UNKNOWN, ITEM_KEYS, EvidenceItem, StockResearchEvidence,
+)
+from shared.ui2_contract.models import FieldState
+from src.compute.strategy.stock_research_facts import (
+    MA_WINDOWS, MIN_BARS_OVEREXT, MIN_BARS_RSI, MIN_BARS_VOLUME_RATIO, SR_MIN_BARS, StockResearchFacts,
+)
+
+__all__ = ["build_stock_research_evidence"]
+
+#: 各指標的最少根數（facts 模組的具名常數）；`bar_count` 小於它＝根數不足（結構性證據）。
+_MIN_BARS: dict[str, int] = {
+    **{f"ma_{w}": w for w in MA_WINDOWS},
+    "rsi14": MIN_BARS_RSI, "volume_ratio5": MIN_BARS_VOLUME_RATIO, "bias20_pct": MIN_BARS_OVEREXT,
+    "support_20d": SR_MIN_BARS, "resistance_20d": SR_MIN_BARS,
+    "overextension_level": MIN_BARS_OVEREXT, "overheated": MIN_BARS_OVEREXT,
+}
+
+
+def _raw_values(facts: StockResearchFacts) -> dict[str, object]:
+    ma = facts.ma
+    out: dict[str, object] = {"close": facts.close}
+    for w in MA_WINDOWS:
+        out[f"ma_{w}"] = ma.get(w)
+    out.update({
+        "rsi14": facts.rsi14, "volume_ratio5": facts.volume_ratio5, "bias20_pct": facts.bias20_pct,
+        "support_20d": facts.support_20d, "resistance_20d": facts.resistance_20d,
+        "overextension_level": facts.overextension_level, "overheated": facts.overheated})
+    return out
+
+
+def _to_item(key: str, raw: object, bar_count: int, value_status: FieldState | None) -> EvidenceItem:
+    """`raw` 非 None：有值態（`value_status`）；undeterminable 時 `value_status=None`→not_evaluated。`raw` 為 None：missing＋結構性原因。"""
+    if raw is None:
+        need = _MIN_BARS.get(key)
+        reason = REASON_INSUFFICIENT_BARS if (need is not None and bar_count < need) else REASON_UNKNOWN
+        return EvidenceItem(key, None, FieldState.MISSING, reason)
+    if value_status is None:
+        return EvidenceItem(key, None, FieldState.NOT_EVALUATED, REASON_NOT_EVALUATED)
+    value = raw if isinstance(raw, (bool, str)) else float(raw)       # bool／等級字串原樣；數值轉 Python float
+    return EvidenceItem(key, value, value_status, None)
+
+
+def build_stock_research_evidence(facts: StockResearchFacts, *, symbol: str, source_label: str,
+                                  staleness_days: int | None, fetched_at: datetime | None,
+                                  source_user_declared: bool) -> StockResearchEvidence:
+    """由 facts 與呼叫端已知的 provenance 組出研究證據。見模組 docstring。"""
+    if not isinstance(facts, StockResearchFacts):
+        raise TypeError("facts 必須是 StockResearchFacts")
+    if type(source_user_declared) is not bool:
+        raise TypeError("source_user_declared 必須是 bool")
+    if staleness_days is not None and (not isinstance(staleness_days, int) or isinstance(staleness_days, bool)):
+        raise TypeError("staleness_days 必須是 int 或 None")
+    verified = getattr(facts, "price_basis_verified", None)          # 缺欄位→None→下一行 fail closed（絕不預設 True）
+    if type(verified) is not bool:
+        raise TypeError("facts.price_basis_verified 必須是 bool（缺旗標不得預設為已驗證）")
+    if staleness_days is None:
+        freshness, value_status = FRESHNESS_UNDETERMINABLE, None
+    elif staleness_days < 0:
+        raise ValueError("staleness_days 不得為負")
+    elif staleness_days <= STALE_DAYS_DAILY:
+        freshness, value_status = FRESHNESS_FRESH, FieldState.OK
+    else:
+        freshness, value_status = FRESHNESS_STALE, FieldState.STALE
+    raw = _raw_values(facts)
+    items = tuple(_to_item(k, raw[k], facts.bar_count, value_status) for k in ITEM_KEYS)
+    return StockResearchEvidence(
+        symbol=symbol, as_of=facts.as_of.isoformat(), bar_count=facts.bar_count, first_date=facts.first_date.isoformat(),
+        source_label=source_label, fetched_at=fetched_at, price_basis=facts.price_basis, price_basis_verified=verified,
+        source_user_declared=source_user_declared, freshness=freshness, staleness_days=staleness_days, items=items,
+        support_resistance_bars=facts.support_resistance_bars,
+        limitations=tuple(facts.limitations) + (LIMITATION_SESSION_ONLY,))
