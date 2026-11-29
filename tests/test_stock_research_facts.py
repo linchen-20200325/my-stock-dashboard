@@ -25,11 +25,17 @@ import pytest
 import src.compute.strategy.stock_research_facts as srf
 from src.compute.strategy.overextension import assess_price_overextension
 from src.compute.strategy.stock_research_facts import (
+    BASIS_SOURCE_UNVERIFIED,
+    BASIS_SOURCE_USER_DECLARED,
+    BASIS_SOURCE_VERIFIED,
+    LIMITATION_BASIS_UNVERIFIED,
+    LIMITATION_EVIDENCE_NOT_PERSISTED,
     LIMITATION_EX_RIGHTS_DISTORTION,
     LIMITATION_MA_REFERENCE,
     LIMITATION_UNADJUSTED,
     LIMITATION_UNADJUSTED_DECLARED,
     PRICE_BASIS_UNADJUSTED_DECLARED,
+    PRICE_BASIS_UNVERIFIED,
     StockResearchFacts,
     StockResearchFactsInputError,
     build_stock_research_facts,
@@ -718,6 +724,413 @@ class TestBasisVerifiedMutations:
         f = facts_unverified(make_bars(30))
         with pytest.raises(AssertionError):
             assert f.price_basis == "unadjusted_declared"
+
+
+# ── basis_source（來源口徑語意：verified / user_declared / unverified）────────
+
+_UNV1 = "價格口徑尚未經系統驗證；除權息日前後指標可能失真。"
+_NOTPERSIST = "此研究證據僅供本次查詢使用，不跨 session 保存。"
+_REAL_BUILD = srf.build_stock_research_facts
+
+
+def _flat40() -> pd.DataFrame:
+    c = np.full(40, 50.0)
+    return pd.DataFrame({"open": c, "high": c + 1, "low": c - 1, "close": c,
+                         "volume": np.full(40, 100)},
+                        index=pd.bdate_range(_START, periods=40))
+
+
+def _ma(**kw):
+    return {5: kw.get("m5"), 20: kw.get("m20"), 60: kw.get("m60"),
+            120: kw.get("m120"), 240: kw.get("m240")}
+
+
+# 以下凍結快照由 origin/main（2b1d2a1）舊模組實際輸出產生（basis_source 新增前的行為）。
+_LEGACY_SNAP = {
+    "n300": dict(
+        bar_count=300, first_date=dt.date(2025, 1, 1), as_of=dt.date(2026, 2, 24),
+        close=60.4408,
+        ma=_ma(m5=60.5772, m20=58.5844, m60=59.1137, m120=64.4312, m240=71.9367),
+        rsi14=58.4, volume_ratio5=0.89, bias20_pct=3.1687,
+        overextension_level="正常", overheated=False,
+        support_20d=55.48, resistance_20d=61.85, support_resistance_bars=20,
+        tail=()),
+    "n12": dict(
+        bar_count=12, first_date=dt.date(2025, 1, 1), as_of=dt.date(2025, 1, 16),
+        close=98.8233, ma=_ma(m5=98.5906),
+        rsi14=None, volume_ratio5=0.96, bias20_pct=None,
+        overextension_level=None, overheated=None,
+        support_20d=96.62, resistance_20d=100.86, support_resistance_bars=12,
+        tail=("下列指標根數不足而無法計算：MA20、MA60、MA120、MA240、RSI14、乖離20與過熱評估。",
+              "支撐與壓力實際僅涵蓋 12 根日K，少於標準 20 根。")),
+    "flat40": dict(
+        bar_count=40, first_date=dt.date(2025, 1, 1), as_of=dt.date(2025, 2, 25),
+        close=50.0, ma=_ma(m5=50.0, m20=50.0),
+        rsi14=None, volume_ratio5=1.0, bias20_pct=0.0,
+        overextension_level=None, overheated=None,
+        support_20d=49.0, resistance_20d=51.0, support_resistance_bars=20,
+        tail=("下列指標根數不足而無法計算：MA60、MA120、MA240。",
+              "RSI14 因整段收盤價完全沒有變動而無定義。",
+              "過熱評估缺 RSI 項而不予判定（乖離值仍照實列出）。")),
+}
+_LEGACY_DFS = {"n300": lambda: make_bars(300), "n12": lambda: make_bars(12), "flat40": _flat40}
+_VALUE_FIELDS = ("bar_count", "first_date", "as_of", "close", "rsi14", "volume_ratio5",
+                 "bias20_pct", "overextension_level", "overheated", "support_20d",
+                 "resistance_20d", "support_resistance_bars")
+
+
+def _build(df: pd.DataFrame, **kw) -> StockResearchFacts:
+    return _REAL_BUILD(df, as_of=df.index[-1].date(), **kw)
+
+
+def _assert_value_fields_match_snapshot(f: StockResearchFacts, key: str) -> None:
+    snap = _LEGACY_SNAP[key]
+    for name in _VALUE_FIELDS:
+        assert getattr(f, name) == snap[name], name
+    assert dict(f.ma) == snap["ma"]
+
+
+def _is_rejected(build, df, **kw) -> bool:
+    try:
+        build(df, as_of=df.index[-1].date(), **kw)
+    except StockResearchFactsInputError:
+        return True
+    return False
+
+
+# ── 可被突變的契約斷言（傳入 builder；突變 builder 必須使其 raise AssertionError）──
+
+def _assert_unverified_contract(build) -> None:
+    df = make_bars(300)
+    f = build(df, as_of=df.index[-1].date(), basis_verified=False, basis_source="unverified")
+    assert f.price_basis == "unverified"
+    assert f.price_basis_verified is False
+    assert f.limitations[:3] == (_UNV1, _MA, _NOTPERSIST)
+    for s in f.limitations:
+        assert "聲明" not in s and "使用者" not in s
+    assert _OLD1 not in f.limitations and _DECL not in f.limitations and _DIST not in f.limitations
+
+
+def _assert_not_persisted_only_in_unverified(build) -> None:
+    df = make_bars(300)
+    asof = df.index[-1].date()
+    for kw in ({}, {"basis_verified": True}, {"basis_verified": False},
+               {"basis_verified": True, "basis_source": "verified"},
+               {"basis_verified": False, "basis_source": "user_declared"}):
+        assert _NOTPERSIST not in build(df, as_of=asof, **kw).limitations, kw
+    u = build(df, as_of=asof, basis_verified=False, basis_source="unverified")
+    assert _NOTPERSIST in u.limitations
+
+
+def _assert_none_default_unchanged(build) -> None:
+    df = make_bars(300)
+    asof = df.index[-1].date()
+    d = build(df, as_of=asof)
+    assert d.price_basis == "unadjusted" and d.price_basis_verified is True
+    assert d.limitations == (_OLD1, _MA)
+    f = build(df, as_of=asof, basis_verified=False)
+    assert f.price_basis == "unadjusted_declared" and f.price_basis_verified is False
+    assert f.limitations == (_DECL, _DIST, _MA)
+
+
+def _assert_rejections(build) -> None:
+    df = make_bars(30)
+    for kw in ({"basis_source": "verified", "basis_verified": False},
+               {"basis_source": "user_declared", "basis_verified": True},
+               {"basis_source": "unverified", "basis_verified": True},
+               {"basis_source": "unverified"},
+               {"basis_source": "user_declared"},
+               {"basis_source": "Unverified", "basis_verified": False},
+               {"basis_source": " unverified", "basis_verified": False},
+               {"basis_source": "", "basis_verified": False},
+               {"basis_source": np.str_("unverified"), "basis_verified": False}):
+        assert _is_rejected(build, df, **kw), kw
+
+
+class TestBasisSourceNoneIsLegacy:
+    """basis_source=None（含省略）必須與 origin/main 舊行為逐欄相同（凍結快照）。"""
+
+    @pytest.mark.parametrize("key", sorted(_LEGACY_SNAP))
+    @pytest.mark.parametrize("kw", [{}, {"basis_source": None},
+                                    {"basis_verified": True},
+                                    {"basis_verified": True, "basis_source": None},
+                                    {"basis_verified": True, "basis_source": "verified"}])
+    def test_verified_paths_match_snapshot(self, key, kw):
+        f = _build(_LEGACY_DFS[key](), **kw)
+        _assert_value_fields_match_snapshot(f, key)
+        assert f.price_basis == "unadjusted"
+        assert f.price_basis_verified is True
+        assert f.limitations == (_OLD1, _MA, *_LEGACY_SNAP[key]["tail"])
+
+    @pytest.mark.parametrize("key", sorted(_LEGACY_SNAP))
+    @pytest.mark.parametrize("kw", [{"basis_verified": False},
+                                    {"basis_verified": False, "basis_source": None},
+                                    {"basis_verified": False, "basis_source": "user_declared"}])
+    def test_declared_paths_match_snapshot(self, key, kw):
+        f = _build(_LEGACY_DFS[key](), **kw)
+        _assert_value_fields_match_snapshot(f, key)
+        assert f.price_basis == "unadjusted_declared"
+        assert f.price_basis_verified is False
+        assert f.limitations == (_DECL, _DIST, _MA, *_LEGACY_SNAP[key]["tail"])
+
+    @pytest.mark.parametrize("key", sorted(_LEGACY_SNAP))
+    def test_user_declared_equals_legacy_false(self, key):
+        df = _LEGACY_DFS[key]()
+        a = _build(df, basis_verified=False)
+        b = _build(df, basis_verified=False, basis_source="user_declared")
+        assert a == b
+        assert b.price_basis == PRICE_BASIS_UNADJUSTED_DECLARED
+
+    @pytest.mark.parametrize("key", sorted(_LEGACY_SNAP))
+    def test_verified_source_equals_default(self, key):
+        df = _LEGACY_DFS[key]()
+        assert _build(df) == _build(df, basis_verified=True, basis_source="verified")
+
+
+class TestBasisSourceUnverified:
+    def test_constants(self):
+        assert PRICE_BASIS_UNVERIFIED == "unverified"
+        assert BASIS_SOURCE_VERIFIED == "verified"
+        assert BASIS_SOURCE_USER_DECLARED == "user_declared"
+        assert BASIS_SOURCE_UNVERIFIED == "unverified"
+        assert LIMITATION_BASIS_UNVERIFIED == _UNV1
+        assert LIMITATION_EVIDENCE_NOT_PERSISTED == _NOTPERSIST
+        # 既有常數值不變
+        assert srf.PRICE_BASIS_UNADJUSTED == "unadjusted"
+        assert PRICE_BASIS_UNADJUSTED_DECLARED == "unadjusted_declared"
+
+    def test_all_exports_present_and_existing_kept(self):
+        for name in ("StockResearchFacts", "StockResearchFactsInputError",
+                     "build_stock_research_facts"):
+            assert name in srf.__all__
+        for name in ("PRICE_BASIS_UNVERIFIED", "BASIS_SOURCE_VERIFIED",
+                     "BASIS_SOURCE_USER_DECLARED", "BASIS_SOURCE_UNVERIFIED",
+                     "LIMITATION_BASIS_UNVERIFIED", "LIMITATION_EVIDENCE_NOT_PERSISTED"):
+            assert name in srf.__all__ and hasattr(srf, name)
+
+    def test_basis_source_keyword_only_after_basis_verified(self):
+        params = list(inspect.signature(build_stock_research_facts).parameters.values())
+        names = [p.name for p in params]
+        assert names == ["bars", "as_of", "basis_verified", "basis_source"]
+        assert params[3].kind is inspect.Parameter.KEYWORD_ONLY
+        assert params[3].default is None
+
+    def test_fields_and_limitations_verbatim(self):
+        f = _build(make_bars(300), basis_verified=False, basis_source="unverified")
+        assert f.price_basis == "unverified"
+        assert f.price_basis_verified is False
+        assert f.limitations == (_UNV1, _MA, _NOTPERSIST)
+        assert isinstance(f.limitations, tuple)
+
+    @pytest.mark.parametrize("key", sorted(_LEGACY_SNAP))
+    def test_tail_sentences_keep_order_after_three_fixed(self, key):
+        f = _build(_LEGACY_DFS[key](), basis_verified=False, basis_source="unverified")
+        assert f.limitations == (_UNV1, _MA, _NOTPERSIST, *_LEGACY_SNAP[key]["tail"])
+        _assert_value_fields_match_snapshot(f, key)
+
+    @pytest.mark.parametrize("key", sorted(_LEGACY_SNAP))
+    def test_other_fields_equal_verified_path(self, key):
+        df = _LEGACY_DFS[key]()
+        a, b = _build(df), _build(df, basis_verified=False, basis_source="unverified")
+        for fld in dataclasses.fields(StockResearchFacts):
+            if fld.name in ("price_basis", "price_basis_verified", "limitations"):
+                continue
+            assert getattr(a, fld.name) == getattr(b, fld.name), fld.name
+
+    @pytest.mark.parametrize("n", [1, 5, 12, 21, 100, 300])
+    def test_no_forbidden_words_nor_declared_wording(self, n):
+        f = _build(make_bars(n), basis_verified=False, basis_source="unverified")
+        for s in _all_strings(f):
+            for w in _FORBIDDEN:
+                assert w not in s, f"禁字 {w!r} 出現在 {s!r}"
+        for s in f.limitations:
+            assert "聲明" not in s and "使用者" not in s
+        for banned in (LIMITATION_UNADJUSTED, LIMITATION_UNADJUSTED_DECLARED,
+                       LIMITATION_EX_RIGHTS_DISTORTION):
+            assert banned not in f.limitations
+
+    def test_not_persisted_only_in_unverified(self):
+        _assert_not_persisted_only_in_unverified(_REAL_BUILD)
+        for n in (1, 12, 300):
+            df = make_bars(n)
+            for kw in ({}, {"basis_verified": False},
+                       {"basis_verified": False, "basis_source": "user_declared"}):
+                assert _NOTPERSIST not in _build(df, **kw).limitations
+
+    def test_result_frozen_and_types_unchanged(self):
+        f = _build(make_bars(300), basis_verified=False, basis_source="unverified")
+        with pytest.raises(dataclasses.FrozenInstanceError):
+            f.price_basis = "x"  # type: ignore[misc]
+        with pytest.raises(TypeError):
+            f.ma[5] = 1.0  # type: ignore[index]
+        assert isinstance(f.ma, MappingProxyType)
+        assert isinstance(f.price_basis, str) and isinstance(f.price_basis_verified, bool)
+        assert [x.name for x in dataclasses.fields(StockResearchFacts)][-1] == "price_basis_verified"
+        # 欄位名稱與順序與 origin/main（2b1d2a1）一致：不新增、不改序
+        assert [x.name for x in dataclasses.fields(StockResearchFacts)] == [
+            "as_of", "bar_count", "first_date", "price_basis", "close", "ma", "rsi14",
+            "volume_ratio5", "bias20_pct", "overextension_level", "overheated",
+            "support_20d", "resistance_20d", "support_resistance_bars", "limitations",
+            "price_basis_verified"]
+
+    def test_positional_construction_still_works(self):
+        base = _build(make_bars(30))
+        vals = [getattr(base, fld.name) for fld in dataclasses.fields(StockResearchFacts)]
+        assert StockResearchFacts(*vals) == base
+
+
+class TestBasisSourceRejections:
+    @pytest.mark.parametrize("source,verified", [("verified", False),
+                                                 ("user_declared", True),
+                                                 ("unverified", True)])
+    def test_contradictions_raise(self, source, verified):
+        df = make_bars(30)
+        with pytest.raises(StockResearchFactsInputError, match="basis_source") as ei:
+            _REAL_BUILD(df, as_of=df.index[-1].date(),
+                        basis_source=source, basis_verified=verified)
+        assert "basis_verified" in str(ei.value)
+
+    @pytest.mark.parametrize("source", ["unverified", "user_declared"])
+    def test_omitted_basis_verified_is_contradiction(self, source):
+        df = make_bars(30)   # basis_verified 預設 True：新來源不得預設被當 verified
+        with pytest.raises(StockResearchFactsInputError, match="basis_source") as ei:
+            _REAL_BUILD(df, as_of=df.index[-1].date(), basis_source=source)
+        assert "basis_verified" in str(ei.value)
+
+    @pytest.mark.parametrize("bad", ["Unverified", " unverified", "unverified ", "",
+                                     "UNVERIFIED", "declared", "unadjusted", 1, 0, True, False,
+                                     b"unverified", np.str_("unverified"), ["unverified"]])
+    @pytest.mark.parametrize("verified", [True, False])
+    def test_invalid_values_raise(self, bad, verified):
+        df = make_bars(30)
+        with pytest.raises(StockResearchFactsInputError, match="basis_source"):
+            _REAL_BUILD(df, as_of=df.index[-1].date(), basis_verified=verified,
+                        basis_source=bad)  # type: ignore[arg-type]
+
+    def test_str_subclass_rejected_explicitly(self):
+        class S(str):
+            pass
+        df = make_bars(30)
+        with pytest.raises(StockResearchFactsInputError, match="basis_source"):
+            _REAL_BUILD(df, as_of=df.index[-1].date(), basis_verified=False,
+                        basis_source=S("unverified"))
+
+    @pytest.mark.parametrize("bad", [1, 0, None, np.True_, np.False_, "False", "True"])
+    @pytest.mark.parametrize("source", [None, "verified", "user_declared", "unverified"])
+    def test_basis_verified_strictness_kept_with_basis_source(self, bad, source):
+        df = make_bars(30)
+        with pytest.raises(StockResearchFactsInputError, match="basis_verified"):
+            _REAL_BUILD(df, as_of=df.index[-1].date(), basis_verified=bad,
+                        basis_source=source)  # type: ignore[arg-type]
+
+    def test_helper_rejections_pass_on_real(self):
+        _assert_rejections(_REAL_BUILD)
+        _assert_unverified_contract(_REAL_BUILD)
+        _assert_none_default_unchanged(_REAL_BUILD)
+
+
+class TestBasisSourceMutations:
+    """改壞實作 → 契約斷言必紅（monkeypatch / 包裝 builder 模擬突變）。"""
+
+    def test_mutation_unverified_reports_user_declared_goes_red(self, monkeypatch):
+        monkeypatch.setattr(srf, "PRICE_BASIS_UNVERIFIED", srf.PRICE_BASIS_UNADJUSTED_DECLARED)
+        with pytest.raises(AssertionError):
+            _assert_unverified_contract(srf.build_stock_research_facts)
+
+    def test_mutation_unverified_uses_declared_sentences_goes_red(self, monkeypatch):
+        monkeypatch.setattr(srf, "LIMITATION_BASIS_UNVERIFIED", srf.LIMITATION_UNADJUSTED_DECLARED)
+        with pytest.raises(AssertionError):
+            _assert_unverified_contract(srf.build_stock_research_facts)
+
+    def test_mutation_unverified_treated_as_verified_goes_red(self):
+        def mutant(df, *, as_of, **kw):
+            if kw.get("basis_source") == "unverified":
+                return _REAL_BUILD(df, as_of=as_of)   # 當成 verified
+            return _REAL_BUILD(df, as_of=as_of, **kw)
+        with pytest.raises(AssertionError):
+            _assert_unverified_contract(mutant)
+
+    def test_mutation_unverified_treated_as_user_declared_goes_red(self):
+        def mutant(df, *, as_of, **kw):
+            if kw.get("basis_source") == "unverified":
+                kw = dict(kw, basis_source="user_declared")
+            return _REAL_BUILD(df, as_of=as_of, **kw)
+        with pytest.raises(AssertionError):
+            _assert_unverified_contract(mutant)
+
+    def test_mutation_not_persisted_sentence_removed_goes_red(self, monkeypatch):
+        def mutant(df, *, as_of, **kw):
+            f = _REAL_BUILD(df, as_of=as_of, **kw)
+            return dataclasses.replace(
+                f, limitations=tuple(s for s in f.limitations if s != _NOTPERSIST))
+        with pytest.raises(AssertionError):
+            _assert_unverified_contract(mutant)
+        with pytest.raises(AssertionError):
+            _assert_not_persisted_only_in_unverified(mutant)
+        monkeypatch.setattr(srf, "LIMITATION_EVIDENCE_NOT_PERSISTED", "")
+        with pytest.raises(AssertionError):
+            _assert_unverified_contract(srf.build_stock_research_facts)
+
+    def test_mutation_not_persisted_leaks_to_other_paths_goes_red(self):
+        def mutant(df, *, as_of, **kw):
+            f = _REAL_BUILD(df, as_of=as_of, **kw)
+            return dataclasses.replace(f, limitations=f.limitations + (_NOTPERSIST,))
+        with pytest.raises(AssertionError):
+            _assert_not_persisted_only_in_unverified(mutant)
+        with pytest.raises(AssertionError):
+            _assert_none_default_unchanged(mutant)
+
+    def test_mutation_none_default_becomes_unverified_goes_red(self):
+        def mutant(df, *, as_of, **kw):
+            if kw.get("basis_source") is None and "basis_verified" not in kw:
+                return _REAL_BUILD(df, as_of=as_of, basis_verified=False,
+                                   basis_source="unverified")
+            return _REAL_BUILD(df, as_of=as_of, **kw)
+        with pytest.raises(AssertionError):
+            _assert_none_default_unchanged(mutant)
+
+    def test_mutation_none_with_false_becomes_unverified_goes_red(self):
+        def mutant(df, *, as_of, **kw):
+            if kw.get("basis_source") is None and kw.get("basis_verified") is False:
+                return _REAL_BUILD(df, as_of=as_of, basis_verified=False,
+                                   basis_source="unverified")
+            return _REAL_BUILD(df, as_of=as_of, **kw)
+        with pytest.raises(AssertionError):
+            _assert_none_default_unchanged(mutant)
+
+    def test_mutation_contradiction_check_removed_goes_red(self):
+        def mutant(df, *, as_of, **kw):   # 忽略 basis_verified 與 basis_source 的矛盾
+            if kw.get("basis_source") is not None:
+                kw = dict(kw, basis_verified=(kw["basis_source"] == "verified"))
+            return _REAL_BUILD(df, as_of=as_of, **kw)
+        with pytest.raises(AssertionError):
+            _assert_rejections(mutant)
+
+    def test_mutation_lenient_normalisation_goes_red(self):
+        def mutant(df, *, as_of, **kw):   # 大小寫 / 空白寬鬆轉換、str 子類放行
+            bs = kw.get("basis_source")
+            if isinstance(bs, str):
+                kw = dict(kw, basis_source=str(bs).strip().lower())
+            return _REAL_BUILD(df, as_of=as_of, **kw)
+        with pytest.raises(AssertionError):
+            _assert_rejections(mutant)
+
+    def test_mutation_unverified_default_verified_goes_red(self):
+        def mutant(df, *, as_of, **kw):   # 'unverified' 時缺省 basis_verified 就自動補 False
+            if kw.get("basis_source") == "unverified" and "basis_verified" not in kw:
+                kw = dict(kw, basis_verified=False)
+            return _REAL_BUILD(df, as_of=as_of, **kw)
+        with pytest.raises(AssertionError):
+            _assert_rejections(mutant)
+
+    def test_mutation_basis_verified_leaks_true_on_unverified_goes_red(self):
+        def mutant(df, *, as_of, **kw):
+            f = _REAL_BUILD(df, as_of=as_of, **kw)
+            if kw.get("basis_source") == "unverified":
+                return dataclasses.replace(f, price_basis_verified=True)
+            return f
+        with pytest.raises(AssertionError):
+            _assert_unverified_contract(mutant)
 
 
 # ════════════════════════════════════════════════════════════════════
