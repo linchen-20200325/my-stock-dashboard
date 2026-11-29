@@ -19,16 +19,23 @@
 - **暫時安全閘（MF-1；待 Copy Gate 與口徑來源語意裁示（總管）前的安全暫態，不是最終設計）**：目前唯一可建構的來源／口徑組合是本機匯入
   （`source_user_declared=True`、facts 口徑未驗證）。FinMind 來源的任何組合一律 `ValueError`（固定訊息）——facts 的「系統未驗證」句寫「由使用者聲明」，
   與 API 來源矛盾；而 facts 的 `price_basis_verified` 預設 True，證據層沒有欄位可證明為何已驗證。**不在本層改寫 facts 的限制句**（脆弱）。
-- **負 `staleness_days`（SF-1）一律 `ValueError`（fail closed）**。A 的 `_assemble` 把負值視為 fresh，**兩者語意不同**；
-  整合時由呼叫端先處理（總管／P 擇一裁示），本層不改行為。
+- **負 `staleness_days`（R23.78）**：`shared/staleness` 明載資料比預期新時可為負；A 的 `_assemble` 把負值視為 fresh。證據層**不強制 0、不當 fresh**：
+  來源原值的負值映成 `freshness=undeterminable`、`staleness_days=None`（日期晚於 today 不得 fresh；有值項一律 NOT_EVALUATED）。
+  **不改舊本機／全站門檻**。非 int／bool 仍拒絕。
+
+- 數值欄位只收 int／float／numpy 數值（`numbers.Real` 且非 bool）；bytes／bytearray／str 等一律拒絕（`float(b"1")` 不得通過）。
+- 等級與 overheated 在 facts 永遠成對：單邊有值（或單邊為 None）＝不完整→固定拒絕，不推定另一值。
+- `facts.ma` 的視窗集合必須恰為 `MA_WINDOWS`（視窗與值一一對應）。
 
 錯誤一律固定訊息、不回顯輸入（TypeError／ValueError）；對手工壞 facts／極端值（超大整數、`as_of` 非日期、`ma=None`、`limitations=None`…）
-只丟 TypeError／ValueError（內部的 OverflowError／AttributeError／KeyError 轉成固定訊息；不吞 KeyboardInterrupt 等 BaseException）。
+只丟 TypeError／ValueError。**只有「讀 facts 欄位」那一段**把 AttributeError／KeyError／OverflowError 轉成固定 TypeError；
+L0 建構段不包寬泛 except（L0 內部的程式錯誤原樣浮現，不改寫成輸入錯誤）；不吞 KeyboardInterrupt 等 BaseException。
 """
 from __future__ import annotations
 
 from collections.abc import Mapping
 from datetime import date, datetime
+from numbers import Real
 
 from shared.staleness import STALE_DAYS_DAILY
 from shared.ui2_contract.stock_research_evidence import (
@@ -53,9 +60,11 @@ _MIN_BARS: dict[str, int] = {
 
 
 def _to_float(raw: object) -> float:
-    """數值正規化為 Python float；任何無法轉換（超大整數、非數值、numpy 以外的怪型別）一律固定訊息。"""
+    """數值正規化為 Python float。白名單：`numbers.Real` 且非 bool（int／float／numpy 數值）；bytes／str／其他型別一律固定 TypeError。"""
+    if isinstance(raw, bool) or not isinstance(raw, Real):
+        raise TypeError("facts 數值必須是 int／float／numpy 數值")
     try:
-        return float(raw)                                              # type: ignore[arg-type]
+        return float(raw)
     except (TypeError, ValueError, OverflowError):
         raise ValueError("facts 數值無法轉為 float") from None
 
@@ -64,6 +73,8 @@ def _raw_values(facts: StockResearchFacts) -> dict[str, object]:
     ma = facts.ma
     if not isinstance(ma, Mapping):
         raise TypeError("facts.ma 必須是 Mapping")
+    if set(ma.keys()) != set(MA_WINDOWS):
+        raise ValueError("facts.ma 的視窗集合不符")
     out: dict[str, object] = {"close": facts.close}
     for w in MA_WINDOWS:
         out[f"ma_{w}"] = ma.get(w)
@@ -82,8 +93,27 @@ def _to_item(key: str, raw: object, bar_count: int, value_status: FieldState | N
         return EvidenceItem(key, None, FieldState.MISSING, reason)
     if value_status is None:
         return EvidenceItem(key, None, FieldState.NOT_EVALUATED, REASON_NOT_EVALUATED)
-    value = raw if isinstance(raw, (bool, str)) else _to_float(raw)   # bool／等級字串原樣；數值轉 Python float
+    value = raw if isinstance(raw, (bool, str)) else _to_float(raw)   # bool／等級字串原樣（L0 驗型別）；數值轉 Python float
     return EvidenceItem(key, value, value_status, None)
+
+
+def _read_facts(facts: StockResearchFacts) -> dict[str, object]:
+    """讀取並驗證 facts 欄位（**唯一**包寬泛例外轉換的區段；不含任何 L0 建構）。"""
+    try:
+        if type(facts.bar_count) is not int:
+            raise TypeError("facts.bar_count 必須是 int")
+        if not isinstance(facts.as_of, date) or not isinstance(facts.first_date, date):
+            raise TypeError("facts.as_of／first_date 必須是 date")
+        if not isinstance(facts.limitations, (tuple, list)):
+            raise TypeError("facts.limitations 必須是 tuple 或 list")
+        if (facts.overextension_level is None) is not (facts.overheated is None):
+            raise ValueError("facts 的 overextension_level 與 overheated 必須成對（單邊有值＝不完整）")
+        return {
+            "raw": _raw_values(facts), "bar_count": facts.bar_count, "as_of": facts.as_of.isoformat(),
+            "first_date": facts.first_date.isoformat(), "price_basis": facts.price_basis,
+            "support_resistance_bars": facts.support_resistance_bars, "limitations": tuple(facts.limitations)}
+    except (AttributeError, KeyError, OverflowError):
+        raise TypeError("facts 內容不合法") from None
 
 
 def build_stock_research_evidence(facts: StockResearchFacts, *, symbol: str, source_label: str,
@@ -94,41 +124,27 @@ def build_stock_research_evidence(facts: StockResearchFacts, *, symbol: str, sou
         raise TypeError("facts 必須是 StockResearchFacts")
     if type(source_user_declared) is not bool:
         raise TypeError("source_user_declared 必須是 bool")
+    if not isinstance(source_label, str):
+        raise TypeError("source_label 必須是 str")
     if staleness_days is not None and (not isinstance(staleness_days, int) or isinstance(staleness_days, bool)):
         raise TypeError("staleness_days 必須是 int 或 None")
     verified = getattr(facts, "price_basis_verified", None)          # 缺欄位→None→下一行 fail closed（絕不預設 True）
     if type(verified) is not bool:
         raise TypeError("facts.price_basis_verified 必須是 bool（缺旗標不得預設為已驗證）")
-    if staleness_days is None:
-        freshness, value_status = FRESHNESS_UNDETERMINABLE, None
-    elif staleness_days < 0:
-        raise ValueError("staleness_days 不得為負")
-    elif staleness_days <= STALE_DAYS_DAILY:
-        freshness, value_status = FRESHNESS_FRESH, FieldState.OK
-    else:
-        freshness, value_status = FRESHNESS_STALE, FieldState.STALE
     if not source_basis_combination_allowed(source_label, source_user_declared, verified):
         raise ValueError(MSG_SOURCE_BASIS_NOT_APPROVED)               # 暫時安全閘（MF-1）
-    try:
-        return _assemble_evidence(facts, symbol, source_label, staleness_days, fetched_at, source_user_declared,
-                                  verified, freshness, value_status)
-    except (AttributeError, KeyError, OverflowError):
-        raise TypeError("facts 內容不合法") from None
-
-
-def _assemble_evidence(facts, symbol, source_label, staleness_days, fetched_at, source_user_declared, verified,
-                       freshness, value_status) -> StockResearchEvidence:
-    if type(facts.bar_count) is not int:
-        raise TypeError("facts.bar_count 必須是 int")
-    if not isinstance(facts.as_of, date) or not isinstance(facts.first_date, date):
-        raise TypeError("facts.as_of／first_date 必須是 date")
-    if not isinstance(facts.limitations, (tuple, list)):
-        raise TypeError("facts.limitations 必須是 tuple 或 list")
-    raw = _raw_values(facts)
-    items = tuple(_to_item(k, raw[k], facts.bar_count, value_status) for k in ITEM_KEYS)
+    if staleness_days is None or staleness_days < 0:                 # 負值＝來源原值（資料比預期新）：不當 fresh、不強制 0
+        freshness, value_status, days_out = FRESHNESS_UNDETERMINABLE, None, None
+    elif staleness_days <= STALE_DAYS_DAILY:
+        freshness, value_status, days_out = FRESHNESS_FRESH, FieldState.OK, staleness_days
+    else:
+        freshness, value_status, days_out = FRESHNESS_STALE, FieldState.STALE, staleness_days
+    r = _read_facts(facts)
+    raw = r["raw"]
+    items = tuple(_to_item(k, raw[k], r["bar_count"], value_status) for k in ITEM_KEYS)
+    # L0 建構段：不包寬泛 except；L0 內部的程式錯誤原樣浮現。
     return StockResearchEvidence(
-        symbol=symbol, as_of=facts.as_of.isoformat(), bar_count=facts.bar_count, first_date=facts.first_date.isoformat(),
-        source_label=source_label, fetched_at=fetched_at, price_basis=facts.price_basis, price_basis_verified=verified,
-        source_user_declared=source_user_declared, freshness=freshness, staleness_days=staleness_days, items=items,
-        support_resistance_bars=facts.support_resistance_bars,
-        limitations=tuple(facts.limitations) + (LIMITATION_SESSION_ONLY,))
+        symbol=symbol, as_of=r["as_of"], bar_count=r["bar_count"], first_date=r["first_date"],
+        source_label=source_label, fetched_at=fetched_at, price_basis=r["price_basis"], price_basis_verified=verified,
+        source_user_declared=source_user_declared, freshness=freshness, staleness_days=days_out, items=items,
+        support_resistance_bars=r["support_resistance_bars"], limitations=r["limitations"] + (LIMITATION_SESSION_ONLY,))

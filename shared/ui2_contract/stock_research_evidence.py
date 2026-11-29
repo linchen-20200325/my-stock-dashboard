@@ -12,7 +12,7 @@
 - `freshness` 三態**對映既有成員**（不新增）：fresh＝`FieldState.OK`、stale＝`FieldState.STALE`、
   undeterminable＝`JudgementState.UNDETERMINABLE`（models.py 既有：「已進入判定流程，但必要輸入不足／不可得 → 無正式結果」）。
   由 `staleness_days` 決定且必須一致：None ⇔ undeterminable（**不得當 fresh**）；已知天數用既有 `shared.staleness.STALE_DAYS_DAILY`（=7，SSOT，
-  不另設門檻）：≤7 ⇒ fresh、>7 ⇒ stale。L0 不計算時鐘；天數由呼叫端傳入（已扣週末與假日；負值視為資料晚於預期交易日＝矛盾，拒絕）。
+  不另設門檻）：≤7 ⇒ fresh、>7 ⇒ stale。L0 不計算時鐘；天數由呼叫端傳入（已扣週末與假日）。
   * fresh ⇒ 有值項一律 OK（不得有 STALE）；stale ⇒ 有值項一律 STALE（**STALE ≠ fresh**，不得有 OK）；
   * undeterminable ⇒ **不得有任何有值項**（未知新鮮度的值不能標 OK，也不能無根據地稱 STALE）；原本會有值的項改為 NOT_EVALUATED。
 
@@ -44,13 +44,17 @@ overextension_level＝str（限 `OVEREXTENSION_LEVELS`）、overheated＝bool（
 **待 Copy Gate 與口徑來源語意裁示（總管）前的安全暫態**——裁示後只需改 `APPROVED_SOURCE_BASIS_COMBOS`（與文案／口徑值集合），不需改其他不變式。
 FinMind 受控標籤仍保留（與 `src/data/stock` 既有常數逐字鏡像不變）。
 
-═══ 負的 staleness_days（SF-1）═══
-本層**拒絕**負天數（fail closed）。注意：A 的本機查詢 service `_assemble` 把負值視為 fresh，**兩者語意不同**；
-整合時由呼叫端先處理（總管／P 擇一裁示），本層不改行為。
+═══ 負的 staleness_days（SF-1／R23.78）═══
+`shared.staleness.staleness_days` 明載「資料比預期新（罕見）」時**可為負**，來源原值如實保留（A 的本機查詢 service `_assemble` 視為 fresh）。
+**證據層不把負值當 fresh、也不強制成 0**：由 L3 adapter 把來源原值的負值映成 `freshness=undeterminable`、`staleness_days=None`（日期晚於 today 不得 fresh）；
+本層記錄欄位自身仍拒絕負值（欄位語意是「已落後幾天」；保留來源原值的呼叫端須先映射）。**不改舊本機／全站門檻**。
 
 ═══ 合理性（SF-2；僅用既有範圍，不發明門檻）═══
-有值時：close>0、rsi14∈[0,100]、volume_ratio5≥0、support_20d≤resistance_20d、overheated＝（等級≠「正常」）
+有值時：close>0、ma_*>0、support_20d>0、resistance_20d>0（facts 驗證 open/high/low/close 皆 >0，故 MA 與支撐壓力必為正；
+facts 另把四捨五入成 0.0 的正值改 None）、rsi14∈[0,100]、volume_ratio5≥0、support_20d≤resistance_20d、overheated＝（等級≠「正常」）
 （`assess_price_overextension`：level 由訊號數決定，overheated＝訊號數≥1，故 True 與「正常」互斥）。
+等級與 overheated 在 facts 永遠**成對**（同一分支同時賦值）：**單邊有值＝不完整→固定拒絕**（不推定另一值、不假正常）。
+**未加**：bias20_pct 範圍（無界）、bar_count 與日期跨度（日K有休市日，無證據不造門檻）。
 
 ═══ Fail Loud ═══
 `__post_init__` 一律以固定訊息 raise（TypeError／ValueError），**不回顯任何輸入內容**。
@@ -133,6 +137,8 @@ PRICE_BASES: frozenset[str] = frozenset({PRICE_BASIS_UNADJUSTED, PRICE_BASIS_UNA
 APPROVED_SOURCE_BASIS_COMBOS: frozenset = frozenset({(SOURCE_LABEL_LOCAL_IMPORT, True, False)})
 MSG_SOURCE_BASIS_NOT_APPROVED = "口徑來源說明未核准，暫不支援"
 #: 合理性範圍（SF-2；RSI 定義域與既有 §3.2 範圍表，不另設門檻）。
+#: facts 驗證 open/high/low/close 皆 >0，故收盤價、各 MA、支撐、壓力有值時必為正（0.0 以下是矛盾）。
+POSITIVE_KEYS: frozenset[str] = frozenset({"close", "ma_5", "ma_20", "ma_60", "ma_120", "ma_240", "support_20d", "resistance_20d"})
 RSI_MIN = 0.0
 RSI_MAX = 100.0
 
@@ -180,7 +186,9 @@ def _aware_datetime_ok(x: object) -> bool:
 
 
 def source_basis_combination_allowed(source_label: object, source_user_declared: object, price_basis_verified: object) -> bool:
-    """暫時安全閘：該 (來源, 使用者聲明, 已驗證) 組合是否已核准。未核准＝呼叫端須 fail closed。引數須先通過型別檢查（皆可雜湊）。"""
+    """暫時安全閘：該 (來源, 使用者聲明, 已驗證) 組合是否已核准。未核准＝呼叫端須 fail closed。型別不符（含不可雜湊）一律視為未核准。"""
+    if not _is_str(source_label) or type(source_user_declared) is not bool or type(price_basis_verified) is not bool:
+        return False
     return (source_label, source_user_declared, price_basis_verified) in APPROVED_SOURCE_BASIS_COMBOS
 
 
@@ -228,8 +236,8 @@ class EvidenceItem:
                     raise TypeError("EvidenceItem 數值項的 value 必須是 float")
                 if not math.isfinite(self.value):
                     raise ValueError("EvidenceItem 數值項的 value 必須是有限值")
-                if self.key == "close" and self.value <= 0.0:
-                    raise ValueError("EvidenceItem close 必須大於 0")
+                if self.key in POSITIVE_KEYS and self.value <= 0.0:
+                    raise ValueError("EvidenceItem 價格類數值必須大於 0")
                 if self.key == "rsi14" and not RSI_MIN <= self.value <= RSI_MAX:
                     raise ValueError("EvidenceItem rsi14 必須介於 0 與 100")
                 if self.key == "volume_ratio5" and self.value < 0.0:
@@ -342,7 +350,9 @@ class StockResearchEvidence:
         if sup.status in VALUE_BEARING_STATES and res.status in VALUE_BEARING_STATES and sup.value > res.value:
             raise ValueError("support_20d 不得大於 resistance_20d")
         lvl, hot = by_key["overextension_level"], by_key["overheated"]
-        if lvl.status in VALUE_BEARING_STATES and hot.status in VALUE_BEARING_STATES and hot.value is not (lvl.value != "正常"):
+        if (lvl.status in VALUE_BEARING_STATES) is not (hot.status in VALUE_BEARING_STATES):
+            raise ValueError("overextension_level 與 overheated 必須成對有值或成對無值（單邊有值＝不完整）")
+        if lvl.status in VALUE_BEARING_STATES and hot.value is not (lvl.value != "正常"):
             raise ValueError("overheated 與 overextension_level 互相矛盾")
         if self.freshness is FRESHNESS_FRESH and any(i.status is FieldState.STALE for i in self.items):
             raise ValueError("新鮮度為 fresh 時不得有 status=stale 的項目")
