@@ -50,12 +50,12 @@ FETCHED = dt.datetime(2026, 11, 21, 1, 30, tzinfo=dt.timezone.utc)
 
 @pytest.fixture(autouse=True)
 def _gate_open_for_invariant_tests(request, monkeypatch):
-    """MF-1 暫時安全閘預設只放行本機匯入。除了專測閘本身的 `TestSourceBasisGate`，其餘測試要驗的是 FinMind 組合之外的其他不變式
-    （新鮮度、fetched_at、口徑旗標…），故在測試內暫時放行 FinMind 組合，使那些不變式不會被閘「連帶蓋過」而失去牙齒。"""
+    """核准組合表（R23.78）只放行兩個（本機匯入／FinMind unverified）。除了專測閘本身的 `TestSourceBasisGate`，其餘測試要驗的是
+    其他不變式（新鮮度、fetched_at、口徑旗標一致性…），故在測試內暫時放行所有組合，使那些不變式不會被閘「連帶蓋過」而失去牙齒。"""
     if request.cls is not None and request.cls.__name__ == "TestSourceBasisGate":
         return
     monkeypatch.setattr(E, "APPROVED_SOURCE_BASIS_COMBOS", frozenset(
-        (lab, d, v) for lab in (API, LOCAL) for d in (True, False) for v in (True, False)))   # 全放行：讓其他不變式各自有牙齒
+        (lab, d, v, pb) for lab in (API, LOCAL) for d in (True, False) for v in (True, False) for pb in E.PRICE_BASES))   # 全放行
 
 
 # ── 建構小工具 ───────────────────────────────────────────────────────
@@ -82,6 +82,7 @@ def items_of(maker):
 
 UNVERIFIED = (E.LIMITATION_UNVERIFIED_DECLARED, E.LIMITATION_EX_RIGHTS_DISTORTION, E.LIMITATION_MA_REFERENCE, E.LIMITATION_SESSION_ONLY)
 VERIFIED = (E.LIMITATION_VERIFIED_UNADJUSTED, E.LIMITATION_MA_REFERENCE, E.LIMITATION_SESSION_ONLY)
+UNV_NEUTRAL = (E.LIMITATION_BASIS_UNVERIFIED, E.LIMITATION_MA_REFERENCE, E.LIMITATION_SESSION_ONLY)
 
 
 def evidence(**kw):
@@ -94,10 +95,18 @@ def evidence(**kw):
 
 
 def api_evidence(**kw):
-    base = dict(source_label=API, source_user_declared=False, price_basis="unadjusted", price_basis_verified=True,
-                limitations=VERIFIED, fetched_at=FETCHED)
+    """核准的 FinMind 離線候選組合：declared=False、verified=False、price_basis='unverified'（中性口徑句）。"""
+    base = dict(source_label=API, source_user_declared=False, price_basis="unverified", price_basis_verified=False,
+                limitations=UNV_NEUTRAL, fetched_at=FETCHED)
     base.update(kw)
     return evidence(**base)
+
+
+def api_verified_evidence(**kw):
+    """已驗證口徑的 FinMind 組合（核准表不收；僅在閘全放行的測試內用來驗其他不變式）。"""
+    base = dict(price_basis="unadjusted", price_basis_verified=True, limitations=VERIFIED)
+    base.update(kw)
+    return api_evidence(**base)
 
 
 # ════════════════════════════════════════════════════════════════════
@@ -114,7 +123,7 @@ def test_item_keys_and_vocab_verbatim():
     assert set(ITEM_UNITS) == set(ITEM_KINDS) == set(ITEM_KEYS)
     assert E.SR_BARS_MIN == 5 and E.SR_BARS_MAX == 20
     assert E.SOURCE_LABELS == frozenset({"FinMind:TaiwanStockPrice:raw_http", "本機匯入（使用者提供檔案）"})
-    assert E.PRICE_BASES == frozenset({"unadjusted", "unadjusted_declared"})
+    assert E.PRICE_BASES == frozenset({"unadjusted", "unadjusted_declared", "unverified"})
 
 
 def test_item_keys_are_existing_facts_fields_and_no_invented_key():
@@ -149,6 +158,18 @@ def test_limitation_mirrors_equal_facts_sentences():
     assert E.LIMITATION_INSUFFICIENT_PREFIX == SF._LIMITATION_INSUFFICIENT_PREFIX and E.LIMITATION_NUMERIC_PREFIX == SF._LIMITATION_NUMERIC_PREFIX
     assert E.PRICE_BASIS_UNADJUSTED == SF.PRICE_BASIS_UNADJUSTED and E.PRICE_BASIS_UNADJUSTED_DECLARED == SF.PRICE_BASIS_UNADJUSTED_DECLARED
     assert TEXT_LIMIT_UNADJUSTED in E.UNVERIFIED_BASIS_SENTENCES and E.LIMITATION_VERIFIED_UNADJUSTED not in E.UNVERIFIED_BASIS_SENTENCES
+
+
+def test_new_basis_constants_mirror_facts_verbatim():
+    assert E.PRICE_BASIS_UNVERIFIED == SF.PRICE_BASIS_UNVERIFIED == "unverified"
+    assert E.LIMITATION_BASIS_UNVERIFIED == SF.LIMITATION_BASIS_UNVERIFIED == "價格口徑尚未經系統驗證；除權息日前後指標可能失真。"
+    assert E.LIMITATION_SESSION_ONLY == SF.LIMITATION_EVIDENCE_NOT_PERSISTED == "此研究證據僅供本次查詢使用，不跨 session 保存。"
+    assert E.PRICE_BASES == frozenset({SF.PRICE_BASIS_UNADJUSTED, SF.PRICE_BASIS_UNADJUSTED_DECLARED, SF.PRICE_BASIS_UNVERIFIED})
+    assert E.LIMITATION_BASIS_UNVERIFIED in E.UNVERIFIED_BASIS_SENTENCES and E.LIMITATION_BASIS_UNVERIFIED in E.FIXED_LIMITATIONS
+    assert E.DECLARED_BASIS_SENTENCES == frozenset({SF.LIMITATION_UNADJUSTED_DECLARED, TEXT_LIMIT_UNADJUSTED})
+    assert E.LIMITATION_BASIS_UNVERIFIED not in E.DECLARED_BASIS_SENTENCES
+    assert all(w not in E.LIMITATION_BASIS_UNVERIFIED and w not in E.LIMITATION_SESSION_ONLY and w not in E.LIMITATION_MA_REFERENCE
+               for w in E.DECLARED_WORDING)                                                    # 中性句／session 句／均線句都不含「聲明」「使用者」
 
 
 # ════════════════════════════════════════════════════════════════════
@@ -373,9 +394,14 @@ def test_non_controlled_label_rejected_even_when_other_coupling_would_pass(label
         api_evidence(source_label=label)                                                     # declared=False：只剩受控集合這道會擋
 
 
-def test_api_source_may_be_unverified_but_never_declared():
-    ev = api_evidence(price_basis="unadjusted_declared", price_basis_verified=False, limitations=UNVERIFIED)
-    assert ev.price_basis_verified is False and ev.source_user_declared is False
+def test_api_source_unverified_basis_is_neutral_and_never_declared():
+    ev = api_evidence()
+    assert ev.price_basis == "unverified" and ev.price_basis_verified is False and ev.source_user_declared is False
+    for bad_basis in ("unadjusted_declared",):                                           # MF-1 矛盾：非聲明來源配「由使用者聲明」口徑
+        with pytest.raises(ValueError):
+            api_evidence(price_basis=bad_basis, price_basis_verified=False, limitations=UNVERIFIED)
+        with pytest.raises(ValueError):
+            api_evidence(price_basis=bad_basis, limitations=UNV_NEUTRAL)
 
 
 def test_unverified_basis_limitations_rules():
@@ -385,9 +411,11 @@ def test_unverified_basis_limitations_rules():
         evidence(limitations=UNVERIFIED + (E.LIMITATION_VERIFIED_UNADJUSTED,))                  # 把口徑寫成事實
     assert evidence(limitations=(TEXT_LIMIT_UNADJUSTED, E.LIMITATION_SESSION_ONLY)).price_basis_verified is False
     with pytest.raises(ValueError):
-        api_evidence(limitations=VERIFIED + (E.LIMITATION_UNVERIFIED_DECLARED,))                # 已驗證卻帶未驗證句
+        api_verified_evidence(limitations=VERIFIED + (E.LIMITATION_UNVERIFIED_DECLARED,))       # 已驗證卻帶未驗證句
     with pytest.raises(ValueError):
-        api_evidence(limitations=VERIFIED + (TEXT_LIMIT_UNADJUSTED,))
+        api_verified_evidence(limitations=VERIFIED + (TEXT_LIMIT_UNADJUSTED,))
+    with pytest.raises(ValueError):
+        api_verified_evidence(limitations=VERIFIED + (E.LIMITATION_BASIS_UNVERIFIED,))          # 已驗證卻帶中性未驗證句
 
 
 # ── fetched_at ──────────────────────────────────────────────────────
@@ -538,10 +566,26 @@ def facts_of(n=30, *, verified=False, **kw):
     return SF.build_stock_research_facts(_bars(n, **kw), as_of="2026-11-20", basis_verified=verified)
 
 
+def facts_src(n, source, **kw):
+    """帶明確 basis_source 的真 facts（C 的 diff）：'user_declared'／'verified'／'unverified'；basis_verified 依語意明確傳入。"""
+    return SF.build_stock_research_facts(_bars(n, **kw), as_of="2026-11-20", basis_verified=(source == "verified"), basis_source=source)
+
+
+def facts_unv(n=30, **kw):
+    return facts_src(n, "unverified", **kw)
+
+
 def build(facts, **kw):
     base = dict(symbol="0050", source_label=LOCAL, staleness_days=1, fetched_at=None, source_user_declared=True)
     base.update(kw)
     return build_stock_research_evidence(facts, **base)
+
+
+def build_api(facts, **kw):
+    """核准的 FinMind 離線候選呼叫形：declared=False；取得時間為 aware。"""
+    base = dict(source_label=API, source_user_declared=False, fetched_at=FETCHED)
+    base.update(kw)
+    return build(facts, **base)
 
 
 def by(ev):
@@ -855,67 +899,199 @@ def test_public_response_and_run_local_lookup_surface_unchanged_and_no_ui_or_ses
 
 
 # ════════════════════════════════════════════════════════════════════
-# 6. MF-1：暫時安全閘（待 Copy Gate 與口徑來源語意裁示；不是最終設計）
+# 6. MF-1／R23.78：來源與口徑互相一致＋核准組合（unverified 口徑）
 # ════════════════════════════════════════════════════════════════════
+_BASIS_LIMS = {"unadjusted": VERIFIED, "unadjusted_declared": UNVERIFIED, "unverified": UNV_NEUTRAL}
+_ALL_COMBOS = [(lab, d, v, pb) for lab in (API, LOCAL) for d in (True, False) for v in (True, False)
+               for pb in ("unadjusted", "unadjusted_declared", "unverified")]
+_APPROVED = {(LOCAL, True, False, "unadjusted_declared"), (API, False, False, "unverified")}
+_INVARIANT_VALID = _APPROVED | {(API, False, True, "unadjusted")}                      # 閘全放行時，僅靠不變式能建構的集合
+
+
+def _combo_evidence(lab, d, v, pb):
+    return evidence(source_label=lab, source_user_declared=d, price_basis_verified=v, price_basis=pb,
+                    limitations=_BASIS_LIMS[pb], fetched_at=None if lab == LOCAL else FETCHED)
+
+
 class TestSourceBasisGate:
-    """本類別不放行 FinMind 組合（見 autouse fixture）：目前唯一可建構的組合是本機匯入（declared=True、verified=False）。"""
+    """本類別使用真實核准表（不放行所有組合；見 autouse fixture）。"""
 
-    def test_only_local_import_combination_is_approved_and_message_is_fixed(self):
-        assert E.APPROVED_SOURCE_BASIS_COMBOS == frozenset({(LOCAL, True, False)})
+    def test_approved_set_is_exactly_two_and_message_is_fixed(self):
+        assert E.APPROVED_SOURCE_BASIS_COMBOS == frozenset(_APPROVED)
         assert E.MSG_SOURCE_BASIS_NOT_APPROVED == "口徑來源說明未核准，暫不支援"
-        assert E.source_basis_combination_allowed(LOCAL, True, False) is True
-        for combo in [(API, False, True), (API, False, False), (API, True, False), (API, True, True),
-                      (LOCAL, False, False), (LOCAL, True, True), (LOCAL, False, True)]:
-            assert E.source_basis_combination_allowed(*combo) is False, combo
-        assert E.SOURCE_LABELS == frozenset({API, LOCAL})                     # 受控標籤仍保留（鏡像測試不變）
+        assert E.SOURCE_LABELS == frozenset({API, LOCAL})                                  # 受控標籤不變（TWSE 11549 待 A 的常數）
+        for combo in _ALL_COMBOS:
+            assert E.source_basis_combination_allowed(*combo) is (combo in _APPROVED), combo
+        assert not [c for c in E.APPROVED_SOURCE_BASIS_COMBOS if c[2] is True]            # 任何 verified=True 都不核准
 
-    def test_local_combination_still_constructible(self):
+    def test_l0_constructs_exactly_the_approved_combinations(self):
+        for combo in _ALL_COMBOS:
+            if combo in _APPROVED:
+                ev = _combo_evidence(*combo)
+                assert (ev.source_label, ev.source_user_declared, ev.price_basis_verified, ev.price_basis) == combo
+            else:
+                with pytest.raises(ValueError):
+                    _combo_evidence(*combo)
+
+    def test_l0_invariants_alone_allow_only_three_combinations_when_gate_open(self, monkeypatch):
+        monkeypatch.setattr(E, "APPROVED_SOURCE_BASIS_COMBOS", frozenset(_ALL_COMBOS))
+        ok = set()
+        for combo in _ALL_COMBOS:
+            try:
+                _combo_evidence(*combo)
+                ok.add(combo)
+            except ValueError:
+                pass
+        assert ok == _INVARIANT_VALID
+
+    def test_verified_true_is_never_approved_for_finmind_or_anything(self):
+        for lab in (API, LOCAL):
+            for d in (True, False):
+                with pytest.raises(ValueError):
+                    _combo_evidence(lab, d, True, "unadjusted")
+
+    def test_mf1_contradiction_finmind_with_user_declared_basis_is_rejected(self):
+        with pytest.raises(ValueError) as ei:
+            api_evidence(price_basis="unadjusted_declared", limitations=UNVERIFIED)
+        assert "口徑" in str(ei.value)
+        f = facts_of(30, verified=False)                                                    # 真 facts：'unadjusted_declared'＋「由使用者聲明」句
+        assert f.price_basis == "unadjusted_declared" and f.limitations[0] == SF.LIMITATION_UNADJUSTED_DECLARED
+        with pytest.raises(ValueError) as ei2:
+            build(f, source_label=API, source_user_declared=False, fetched_at=FETCHED)
+        assert str(ei2.value) == E.MSG_SOURCE_BASIS_NOT_APPROVED
+
+    def test_local_combination_constructible(self):
         ev = evidence()
         assert ev.source_label == LOCAL and ev.source_user_declared is True and ev.price_basis_verified is False
-
-    @pytest.mark.parametrize("verified,basis,lims", [(True, "unadjusted", VERIFIED), (False, "unadjusted_declared", UNVERIFIED)])
-    def test_l0_rejects_every_finmind_combination_with_fixed_message(self, verified, basis, lims):
-        with pytest.raises(ValueError) as ei:
-            api_evidence(price_basis_verified=verified, price_basis=basis, limitations=lims)
-        assert str(ei.value) == E.MSG_SOURCE_BASIS_NOT_APPROVED
-        assert API not in str(ei.value) and "FinMind" not in str(ei.value)
-
-    def test_adapter_rejects_real_facts_unverified_with_finmind_the_mf1_case(self):
-        f = facts_of(30, verified=False)
-        assert f.limitations[0] == SF.LIMITATION_UNADJUSTED_DECLARED                    # 「由使用者聲明」句：與 declared=False 矛盾
-        with pytest.raises(ValueError) as ei:
-            build(f, source_label=API, source_user_declared=False, fetched_at=FETCHED)
-        assert str(ei.value) == E.MSG_SOURCE_BASIS_NOT_APPROVED
-
-    def test_adapter_rejects_real_facts_verified_with_finmind_even_with_evidence_shaped_inputs(self):
-        f = facts_of(30, verified=True)
-        for fetched in (FETCHED, None):
-            with pytest.raises(ValueError) as ei:
-                build(f, source_label=API, source_user_declared=False, fetched_at=fetched)
-            assert str(ei.value) == E.MSG_SOURCE_BASIS_NOT_APPROVED
-
-    def test_adapter_local_with_unverified_facts_passes_and_other_local_combos_fail(self):
-        assert build(facts_of(30, verified=False)).source_label == LOCAL
-        with pytest.raises(ValueError):
-            build(facts_of(30, verified=True), source_user_declared=True)                # 口徑被預設 True 誤標
-        with pytest.raises(ValueError):
-            build(facts_of(30, verified=False), source_user_declared=False)              # 本機匯入必為聲明
 
     def test_gate_messages_never_echo_input(self):
         with pytest.raises(ValueError) as ei:
             build(facts_of(30, verified=False), symbol="0050", source_label=API, source_user_declared=False)
-        assert NEEDLE not in str(ei.value) and "0050" not in str(ei.value) and "unadjusted" not in str(ei.value)
+        assert NEEDLE not in str(ei.value) and "0050" not in str(ei.value) and "unadjusted" not in str(ei.value) and API not in str(ei.value)
 
-    def test_docstrings_state_it_is_a_temporary_gate_not_final_design(self):
+    def test_docstrings_describe_the_consistency_rule_and_pending_items(self):
         for m in (E, AD):
             doc = m.__doc__ or ""
-            assert "暫時安全閘" in doc and "不是最終設計" in doc and "Copy Gate" in doc, m.__name__
-        assert "待 Copy Gate" in inspect.getsource(E).split("APPROVED_SOURCE_BASIS_COMBOS: frozenset")[0][-400:]    # 常數上方註解自陳
+            assert "unverified" in doc and "11549" in doc and "verified=True" in doc, m.__name__
 
+    # ── 真 facts 窮舉（來源 × declared × facts 口徑）──────────────────────────
+    def test_adapter_exhaustive_matrix_with_real_facts_only_approved_pass(self):
+        variants = {
+            "default_verified": facts_of(30, verified=True),
+            "legacy_declared": facts_of(30, verified=False),
+            "user_declared": facts_src(30, "user_declared"),
+            "unverified": facts_unv(30),
+            "verified_source": facts_src(30, "verified"),
+        }
+        assert variants["default_verified"].price_basis == "unadjusted" and variants["verified_source"].price_basis == "unadjusted"
+        assert variants["legacy_declared"].price_basis == variants["user_declared"].price_basis == "unadjusted_declared"
+        assert variants["unverified"].price_basis == "unverified"
+        passed = set()
+        for name, f in variants.items():
+            for lab in (API, LOCAL):
+                for d in (True, False):
+                    for fetched in ((None,) if lab == LOCAL else (None, FETCHED)):
+                        try:
+                            ev = build(f, source_label=lab, source_user_declared=d, fetched_at=fetched)
+                        except ValueError as e:
+                            assert str(e) == E.MSG_SOURCE_BASIS_NOT_APPROVED or "口徑" in str(e) or "取得時間" in str(e) or "fetched_at" in str(e), str(e)
+                            continue
+                        passed.add((name, lab, d))
+                        assert (ev.source_label, ev.source_user_declared, ev.price_basis_verified, ev.price_basis) in _APPROVED
+        assert passed == {("legacy_declared", LOCAL, True), ("user_declared", LOCAL, True), ("unverified", API, False)}
 
-def test_price_basis_vocabulary_and_unverified_sentences_unchanged_by_the_gate():
-    assert E.PRICE_BASES == frozenset({"unadjusted", "unadjusted_declared"}) and "unadjusted_unverified" not in E.PRICE_BASES
-    assert E.UNVERIFIED_BASIS_SENTENCES == frozenset({SF.LIMITATION_UNADJUSTED_DECLARED, TEXT_LIMIT_UNADJUSTED})
+    def test_unverified_facts_with_user_declared_true_is_rejected(self):
+        f = facts_unv(30)
+        for lab in (API, LOCAL):
+            with pytest.raises(ValueError):
+                build(f, source_label=lab, source_user_declared=True, fetched_at=None)
+
+    def test_declared_facts_with_declared_false_is_rejected_both_sources(self):
+        for f in (facts_of(30, verified=False), facts_src(30, "user_declared")):
+            for lab in (API, LOCAL):
+                with pytest.raises(ValueError):
+                    build(f, source_label=lab, source_user_declared=False, fetched_at=None)
+
+    def test_verified_facts_are_rejected_for_every_source_and_declared(self):
+        for f in (facts_of(30, verified=True), facts_src(30, "verified")):
+            for lab in (API, LOCAL):
+                for d in (True, False):
+                    with pytest.raises(ValueError):
+                        build(f, source_label=lab, source_user_declared=d, fetched_at=None)
+
+    def test_unverified_path_output_is_neutral_and_session_sentence_appears_once(self):
+        for n in (1, 12, 30, 260):
+            f = facts_unv(n)
+            ev = build_api(f)
+            assert ev.price_basis == "unverified" and ev.price_basis_verified is False and ev.source_user_declared is False
+            assert ev.limitations[:3] == UNV_NEUTRAL and ev.limitations == tuple(f.limitations)             # facts 已含 → 不重複附加
+            assert ev.limitations.count(E.LIMITATION_SESSION_ONLY) == 1
+            for sentence in ev.limitations:
+                assert "聲明" not in sentence and "使用者" not in sentence
+            assert not set(ev.limitations) & (E.DECLARED_BASIS_SENTENCES | {E.LIMITATION_VERIFIED_UNADJUSTED})
+
+    def test_declared_path_still_appends_the_session_sentence_exactly_once(self):
+        for f in (facts_of(30, verified=False), facts_src(30, "user_declared")):
+            ev = build(f)
+            assert ev.limitations == tuple(f.limitations) + (E.LIMITATION_SESSION_ONLY,)
+            assert ev.limitations.count(E.LIMITATION_SESSION_ONLY) == 1
+            assert E.LIMITATION_BASIS_UNVERIFIED not in ev.limitations
+
+    def test_session_only_dedup_only_when_the_sentence_is_already_present(self):
+        f = facts_unv(30)
+        assert E.LIMITATION_SESSION_ONLY in f.limitations
+        stripped = dataclasses.replace(f, limitations=tuple(x for x in f.limitations if x != E.LIMITATION_SESSION_ONLY))
+        ev = build_api(stripped)
+        assert ev.limitations.count(E.LIMITATION_SESSION_ONLY) == 1 and ev.limitations[-1] == E.LIMITATION_SESSION_ONLY
+        doubled = dataclasses.replace(f, limitations=tuple(f.limitations) + (E.LIMITATION_SESSION_ONLY,))
+        with pytest.raises(ValueError):
+            build_api(doubled)                                                                  # facts 自帶重複句＝矛盾，不默默去重
+
+    def test_unverified_values_match_the_declared_path_values(self):
+        a = build(facts_src(260, "user_declared"))
+        b = build_api(facts_unv(260))
+        assert [(i.key, i.value, i.status, i.missing_reason) for i in a.items] == [(i.key, i.value, i.status, i.missing_reason) for i in b.items]
+        assert (a.bar_count, a.as_of, a.first_date, a.freshness, a.staleness_days) == (b.bar_count, b.as_of, b.first_date, b.freshness, b.staleness_days)
+
+    # ── L0 限制句規則（三種口徑）────────────────────────────────────────
+    def test_unverified_basis_limitations_rules(self):
+        assert api_evidence()
+        for bad in (UNV_NEUTRAL[1:],                                                            # 缺中性句
+                    UNV_NEUTRAL + (E.LIMITATION_UNVERIFIED_DECLARED,),                           # 含「由使用者聲明」句
+                    UNV_NEUTRAL + (TEXT_LIMIT_UNADJUSTED,),
+                    (E.LIMITATION_UNVERIFIED_DECLARED, E.LIMITATION_MA_REFERENCE, E.LIMITATION_SESSION_ONLY),   # 只有聲明句
+                    UNV_NEUTRAL + (E.LIMITATION_VERIFIED_UNADJUSTED,),
+                    UNV_NEUTRAL[:2]):                                                            # 缺 session 句
+            with pytest.raises(ValueError):
+                api_evidence(limitations=bad)
+
+    def test_declared_basis_must_not_use_the_neutral_sentence_alone_or_together(self):
+        with pytest.raises(ValueError):
+            evidence(limitations=UNV_NEUTRAL)                                                    # 聲明口徑只有中性句：缺「由使用者聲明」句
+        with pytest.raises(ValueError):
+            evidence(limitations=UNVERIFIED + (E.LIMITATION_BASIS_UNVERIFIED,))                  # 兩種句子並存
+
+    @pytest.mark.parametrize("extra", ["此為使用者提供之說明。", "此為聲明之說明。"])
+    def test_declared_wording_is_rejected_by_itself_even_if_a_sentence_were_otherwise_allowed(self, monkeypatch, extra):
+        # 字樣檢查的獨立牙齒：假設固定句集合日後混入含「聲明」「使用者」的句子，unverified 口徑仍必須拒絕（不靠固定集合排除）。
+        monkeypatch.setattr(E, "FIXED_LIMITATIONS", frozenset(E.FIXED_LIMITATIONS | {extra}))
+        assert E.limitation_allowed(extra)
+        with pytest.raises(ValueError):
+            api_evidence(limitations=UNV_NEUTRAL + (extra,))
+        assert evidence(limitations=UNVERIFIED + (extra,)).limitations[-1] == extra            # 聲明口徑不受此字樣限制
+
+    def test_hand_made_contradictory_facts_are_rejected(self):
+        f = facts_unv(30)
+        for bad in (dataclasses.replace(f, price_basis_verified=True),                         # unverified 配 verified=True
+                    dataclasses.replace(facts_of(30, verified=True), price_basis="unverified"),
+                    dataclasses.replace(facts_of(30, verified=False), price_basis="unadjusted")):
+            for kw in (dict(source_label=API, source_user_declared=False, fetched_at=FETCHED), dict()):
+                with pytest.raises(ValueError):
+                    build(bad, **kw)
+
+    def test_every_unverified_limitation_sentence_is_free_of_declared_wording(self):
+        ev = api_evidence(limitations=UNV_NEUTRAL + ("下列指標根數不足而無法計算：MA240。", "支撐與壓力實際僅涵蓋 7 根日K，少於標準 20 根。"))
+        assert all(w not in sentence for sentence in ev.limitations for w in E.DECLARED_WORDING)
 
 
 # ════════════════════════════════════════════════════════════════════
@@ -1427,23 +1603,25 @@ def test_only_the_facts_reading_helper_has_an_except_and_l0_construction_is_outs
 def test_adapter_gate_receives_real_values_not_constants(monkeypatch):
     seen = []
 
-    def spy(label, declared, verified):
-        seen.append((label, declared, verified))
+    def spy(label, declared, verified, basis):
+        seen.append((label, declared, verified, basis))
         return True
     monkeypatch.setattr(AD, "source_basis_combination_allowed", spy)
-    for facts_verified in (False, True):
+    for facts, expected_basis, facts_verified in ((facts_of(30, verified=False), "unadjusted_declared", False),
+                                                  (facts_of(30, verified=True), "unadjusted", True),
+                                                  (facts_unv(30), "unverified", False)):
         for declared in (True, False):
             seen.clear()
-            try:                                                                            # 後段 L0 耦合檢查可能拒絕；只看閘收到的引數
-                build(facts_of(30, verified=facts_verified), source_user_declared=declared)
+            try:                                                                            # 後段 L0 檢查可能拒絕；只看閘收到的引數
+                build(facts, source_user_declared=declared)
             except ValueError:
                 pass
-            assert seen == [(LOCAL, declared, facts_verified)], seen
+            assert seen == [(LOCAL, declared, facts_verified, expected_basis)], seen
     seen.clear()
-    build(facts_of(30, verified=True), source_label=API, source_user_declared=False, fetched_at=FETCHED)   # 閘被 spy 放行、L0 測試期全放行
-    assert seen == [(API, False, True)]
+    build_api(facts_of(30, verified=True))                                                  # 閘被 spy 放行、L0 測試期全放行
+    assert seen == [(API, False, True, "unadjusted")]
     build(facts_of(30))                                                                     # 通過組合：正常建出
-    assert seen[-1] == (LOCAL, True, False)
+    assert seen[-1] == (LOCAL, True, False, "unadjusted_declared")
 
 
 @pytest.mark.parametrize("make", [
@@ -1471,9 +1649,12 @@ def test_unhashable_or_wrong_type_source_label_gets_fixed_typeerror_everywhere(b
     with pytest.raises(TypeError) as ei2:
         evidence(source_label=bad)
     assert "unhashable" not in str(ei2.value)
-    assert E.source_basis_combination_allowed(bad, True, False) is False                     # 閘函式本身不丟內建錯誤
+    assert E.source_basis_combination_allowed(bad, True, False, "unadjusted_declared") is False   # 閘函式本身不丟內建錯誤
 
 
-def test_gate_function_rejects_nonbool_flags_without_raising():
+def test_gate_function_rejects_nonbool_flags_and_nonstr_basis_without_raising():
     for d, v in ((1, False), (True, 0), (None, False), ("True", False), (True, None), (np.bool_(True), False)):
-        assert E.source_basis_combination_allowed(LOCAL, d, v) is False
+        assert E.source_basis_combination_allowed(LOCAL, d, v, "unadjusted_declared") is False
+    for pb in (None, 5, ["unverified"], b"unverified", {"a"}):
+        assert E.source_basis_combination_allowed(API, False, False, pb) is False
+        assert E.source_basis_combination_allowed(LOCAL, True, False, pb) is False

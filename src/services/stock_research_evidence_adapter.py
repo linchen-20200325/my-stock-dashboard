@@ -16,9 +16,12 @@
   （**不從限制句／格式字串反解原因**，也不猜 no_variation／unrepresentable）。
 - 限制句＝`facts.limitations` ＋ 固定 session-only 字樣（`LIMITATION_SESSION_ONLY`）；其餘文案不新增。
 
-- **暫時安全閘（MF-1；待 Copy Gate 與口徑來源語意裁示（總管）前的安全暫態，不是最終設計）**：目前唯一可建構的來源／口徑組合是本機匯入
-  （`source_user_declared=True`、facts 口徑未驗證）。FinMind 來源的任何組合一律 `ValueError`（固定訊息）——facts 的「系統未驗證」句寫「由使用者聲明」，
-  與 API 來源矛盾；而 facts 的 `price_basis_verified` 預設 True，證據層沒有欄位可證明為何已驗證。**不在本層改寫 facts 的限制句**（脆弱）。
+- **來源與口徑互相一致（MF-1／R23.78）**：adapter 同時取 `facts.price_basis` 與 `facts.price_basis_verified` 實值，與 `(source_label, source_user_declared)`
+  核對；**不得由 adapter 參數升格**。核准組合只有兩個：本機匯入（declared=True、facts `unadjusted_declared`）、FinMind 離線候選（declared=False、facts `unverified`）。
+  facts 為 `unverified` 但 declared=True 必拒；facts 為 `unadjusted_declared` 但 declared=False 必拒（QA MF-1 的矛盾組合，現由「來源與口徑一致」處理，而非整個關閉）；
+  任何 verified=True 的組合一律拒絕（無證據欄位；facts 預設 True 的漏傳風險）。不符＝固定 ValueError。TWSE 11549 的來源標記待 A 交付來源常數後才加。
+- **session-only 限制句去重**：facts 的 `unverified` 路徑已含 `LIMITATION_EVIDENCE_NOT_PERSISTED`（與本層 `LIMITATION_SESSION_ONLY` 逐字相同）；
+  adapter 只在 facts.limitations 尚未含該句時才附加，確保只出現一次。
 - **負 `staleness_days`（R23.78）**：`shared/staleness` 明載資料比預期新時可為負；A 的 `_assemble` 把負值視為 fresh。證據層**不強制 0、不當 fresh**：
   來源原值的負值映成 `freshness=undeterminable`、`staleness_days=None`（日期晚於 today 不得 fresh；有值項一律 NOT_EVALUATED）。
   **不改舊本機／全站門檻**。非 int／bool 仍拒絕。
@@ -97,6 +100,11 @@ def _to_item(key: str, raw: object, bar_count: int, value_status: FieldState | N
     return EvidenceItem(key, value, value_status, None)
 
 
+def _with_session_only(limitations: tuple) -> tuple:
+    """附加 session-only 句；facts 的 unverified 路徑已含同一句（逐字相同）時不重複。"""
+    return limitations if LIMITATION_SESSION_ONLY in limitations else limitations + (LIMITATION_SESSION_ONLY,)
+
+
 def _read_facts(facts: StockResearchFacts) -> dict[str, object]:
     """讀取並驗證 facts 欄位（**唯一**包寬泛例外轉換的區段；不含任何 L0 建構）。"""
     try:
@@ -131,8 +139,6 @@ def build_stock_research_evidence(facts: StockResearchFacts, *, symbol: str, sou
     verified = getattr(facts, "price_basis_verified", None)          # 缺欄位→None→下一行 fail closed（絕不預設 True）
     if type(verified) is not bool:
         raise TypeError("facts.price_basis_verified 必須是 bool（缺旗標不得預設為已驗證）")
-    if not source_basis_combination_allowed(source_label, source_user_declared, verified):
-        raise ValueError(MSG_SOURCE_BASIS_NOT_APPROVED)               # 暫時安全閘（MF-1）
     if staleness_days is None or staleness_days < 0:                 # 負值＝來源原值（資料比預期新）：不當 fresh、不強制 0
         freshness, value_status, days_out = FRESHNESS_UNDETERMINABLE, None, None
     elif staleness_days <= STALE_DAYS_DAILY:
@@ -140,6 +146,8 @@ def build_stock_research_evidence(facts: StockResearchFacts, *, symbol: str, sou
     else:
         freshness, value_status, days_out = FRESHNESS_STALE, FieldState.STALE, staleness_days
     r = _read_facts(facts)
+    if not source_basis_combination_allowed(source_label, source_user_declared, verified, r["price_basis"]):
+        raise ValueError(MSG_SOURCE_BASIS_NOT_APPROVED)               # 來源與口徑互相一致＋核准組合（R23.78）
     raw = r["raw"]
     items = tuple(_to_item(k, raw[k], r["bar_count"], value_status) for k in ITEM_KEYS)
     # L0 建構段：不包寬泛 except；L0 內部的程式錯誤原樣浮現。
@@ -147,4 +155,4 @@ def build_stock_research_evidence(facts: StockResearchFacts, *, symbol: str, sou
         symbol=symbol, as_of=r["as_of"], bar_count=r["bar_count"], first_date=r["first_date"],
         source_label=source_label, fetched_at=fetched_at, price_basis=r["price_basis"], price_basis_verified=verified,
         source_user_declared=source_user_declared, freshness=freshness, staleness_days=days_out, items=items,
-        support_resistance_bars=r["support_resistance_bars"], limitations=r["limitations"] + (LIMITATION_SESSION_ONLY,))
+        support_resistance_bars=r["support_resistance_bars"], limitations=_with_session_only(r["limitations"]))

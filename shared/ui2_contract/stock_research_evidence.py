@@ -32,17 +32,22 @@ overextension_level＝str（限 `OVEREXTENSION_LEVELS`）、overheated＝bool（
 - `source_label` 只能是**受控已知來源標記**（字串字面值集合；不接受自由文字／路徑／檔名）：`SOURCE_LABEL_FINMIND_STOCK_PRICE`（離線候選，**不構成來源權利授權**）與
   `SOURCE_LABEL_LOCAL_IMPORT`（本機語意保留）。與 `src/data/stock` 既有常數逐字相等由測試斷言（L0 不得 import src.*）。
 - `fetched_at`：aware `datetime` 或 None；**None＝抓取時間未知**，不得以 `as_of` 或匯入時間代替；本機匯入來源恆為 None。
-- `source_user_declared is True ⇒ price_basis_verified is False`（使用者聲明口徑不可同時視為系統已驗證）；`price_basis_verified` 與 `price_basis`
-  （`unadjusted`／`unadjusted_declared`）互為充要；本機匯入來源恆為 declared＝True、verified＝False，API 來源恆為 declared＝False。口徑不可升格。
+- `source_user_declared is True ⇒ price_basis_verified is False`（使用者聲明口徑不可同時視為系統已驗證）；`price_basis_verified` ⇔ `price_basis=='unadjusted'`；
+  `source_user_declared` ⇔ `price_basis=='unadjusted_declared'`；`price_basis=='unverified'` ⇔ declared＝False 且 verified＝False。本機匯入來源恆為 declared＝True，
+  API 來源恆為 declared＝False。口徑不可升格。
 - `limitations`：只可含 facts 的固定句／固定格式句、既核准文案 `TEXT_LIMIT_UNADJUSTED`、與固定 session-only 字樣
-  （`LIMITATION_SESSION_ONLY`，**新增字樣，尚待 Copy Gate**；目前無 UI 顯示）；未驗證口徑必含「系統未驗證」句、不得含把口徑寫成事實的句子。
+  （`LIMITATION_SESSION_ONLY`，與 facts 的 `LIMITATION_EVIDENCE_NOT_PERSISTED` 逐字相同、**只出現一次**；R23.78 已核准其離線契約語意，目前無 UI 顯示）；
+  聲明口徑必含「由使用者聲明…系統未驗證」句；`unverified` 口徑必含中性句 `LIMITATION_BASIS_UNVERIFIED`（R23.78 已核准）且**任何限制句不得含「聲明」「使用者」字樣**；
+  已驗證口徑不得含任何未驗證句；皆不得含把口徑寫成事實的句子（未驗證時）。
 
-═══ 暫時安全閘（MF-1；**不是最終設計**）═══
-目前**唯一可建構的來源／口徑組合**是本機匯入（`source_user_declared=True`、`price_basis_verified=False`）。任何 FinMind 來源組合
-（verified 與否皆然）一律 fail closed（固定訊息 `MSG_SOURCE_BASIS_NOT_APPROVED`）：facts 的「系統未驗證」固定句寫的是「**由使用者聲明**」，
-與 API 來源 `source_user_declared=False` 矛盾；而 facts 的 `price_basis_verified` 預設為 True（漏傳風險），證據層又沒有欄位可證明「為何已驗證」。
-**待 Copy Gate 與口徑來源語意裁示（總管）前的安全暫態**——裁示後只需改 `APPROVED_SOURCE_BASIS_COMBOS`（與文案／口徑值集合），不需改其他不變式。
-FinMind 受控標籤仍保留（與 `src/data/stock` 既有常數逐字鏡像不變）。
+═══ 來源／口徑一致性與核准組合（MF-1／R23.78）═══
+口徑種類（`price_basis`）三值：`unadjusted`（系統已驗證）⇔ `price_basis_verified`；`unadjusted_declared`（**使用者聲明**）⇔ `source_user_declared`；
+`unverified`（**非使用者聲明、系統亦未驗證**；facts 的 `PRICE_BASIS_UNVERIFIED`）⇔ declared=False 且 verified=False。矛盾一律 fail closed
+（例：FinMind 來源配「由使用者聲明」口徑＝MF-1 矛盾組合，必拒）。
+目前**核准的（來源, declared, verified, price_basis）組合只有兩個**（`APPROVED_SOURCE_BASIS_COMBOS`）：本機匯入（True, False, `unadjusted_declared`）、
+FinMind 離線候選（False, False, `unverified`）。**任何 verified=True 的組合一律拒絕**：證據層沒有欄位可證明「為何已驗證」，而 facts 的
+`basis_verified` 預設為 True（漏傳風險）。TWSE 11549 的來源標記待 A 交付其來源常數後才加（受控集合只鏡像既有常數，不寫自由字串）。
+FinMind 受控標籤仍保留（與 `src/data/stock` 既有常數逐字鏡像）。不符核准組合時固定訊息 `MSG_SOURCE_BASIS_NOT_APPROVED`。
 
 ═══ 負的 staleness_days（SF-1／R23.78）═══
 `shared.staleness.staleness_days` 明載「資料比預期新（罕見）」時**可為負**，來源原值如實保留（A 的本機查詢 service `_assemble` 視為 fresh）。
@@ -131,10 +136,13 @@ SOURCE_LABELS: frozenset[str] = frozenset({SOURCE_LABEL_FINMIND_STOCK_PRICE, SOU
 LOCAL_SOURCE_LABELS: frozenset[str] = frozenset({SOURCE_LABEL_LOCAL_IMPORT})
 PRICE_BASIS_UNADJUSTED = "unadjusted"
 PRICE_BASIS_UNADJUSTED_DECLARED = "unadjusted_declared"
-PRICE_BASES: frozenset[str] = frozenset({PRICE_BASIS_UNADJUSTED, PRICE_BASIS_UNADJUSTED_DECLARED})
-#: ⚠️ 暫時安全閘（MF-1；待 Copy Gate 與口徑來源語意裁示前的安全暫態，**不是最終設計**）：
-#: 允許的 (source_label, source_user_declared, price_basis_verified) 組合——目前只有本機匯入。FinMind 任何組合皆拒絕。
-APPROVED_SOURCE_BASIS_COMBOS: frozenset = frozenset({(SOURCE_LABEL_LOCAL_IMPORT, True, False)})
+PRICE_BASIS_UNVERIFIED = "unverified"                       # 鏡像 facts：非使用者聲明、系統亦未驗證
+PRICE_BASES: frozenset[str] = frozenset({PRICE_BASIS_UNADJUSTED, PRICE_BASIS_UNADJUSTED_DECLARED, PRICE_BASIS_UNVERIFIED})
+#: 核准的 (source_label, source_user_declared, price_basis_verified, price_basis) 組合（R23.78）。其餘一律拒絕；verified=True 的組合因無證據欄位一律不核准。
+#: TWSE 11549 的來源標記待 A 交付其來源常數後才加入（不得先寫自由字串）。
+APPROVED_SOURCE_BASIS_COMBOS: frozenset = frozenset({
+    (SOURCE_LABEL_LOCAL_IMPORT, True, False, PRICE_BASIS_UNADJUSTED_DECLARED),
+    (SOURCE_LABEL_FINMIND_STOCK_PRICE, False, False, PRICE_BASIS_UNVERIFIED)})
 MSG_SOURCE_BASIS_NOT_APPROVED = "口徑來源說明未核准，暫不支援"
 #: 合理性範圍（SF-2；RSI 定義域與既有 §3.2 範圍表，不另設門檻）。
 #: facts 驗證 open/high/low/close 皆 >0，故收盤價、各 MA、支撐、壓力有值時必為正（0.0 以下是矛盾）。
@@ -147,15 +155,21 @@ LIMITATION_VERIFIED_UNADJUSTED = "價格為未調整原始價，除權息日前�
 LIMITATION_UNVERIFIED_DECLARED = "價格口徑由使用者聲明為未調整原始價，系統未驗證。"
 LIMITATION_EX_RIGHTS_DISTORTION = "除權息日前後指標可能失真。"
 LIMITATION_MA_REFERENCE = "均線為參考，不等於正式台股趨勢判斷。"
+#: 中性口徑句（R23.78 核准；鏡像 facts `LIMITATION_BASIS_UNVERIFIED`）：不含「聲明」「使用者」。
+LIMITATION_BASIS_UNVERIFIED = "價格口徑尚未經系統驗證；除權息日前後指標可能失真。"
 LIMITATION_RSI_FLAT = "RSI14 因整段收盤價完全沒有變動而無定義。"
 LIMITATION_OVEREXT_NO_RSI = "過熱評估缺 RSI 項而不予判定（乖離值仍照實列出）。"
-#: 固定 session-only 字樣（新增；尚待 Copy Gate；目前無 UI 顯示）。
+#: 固定 session-only 字樣（R23.78 核准；與 facts `LIMITATION_EVIDENCE_NOT_PERSISTED` 逐字相同；目前無 UI 顯示）。
 LIMITATION_SESSION_ONLY = "此研究證據僅供本次查詢使用，不跨 session 保存。"
 #: 「系統未驗證」類固定句（`price_basis_verified=False` 時至少須含其一；`True` 時一律不得出現）。
-UNVERIFIED_BASIS_SENTENCES: frozenset[str] = frozenset({LIMITATION_UNVERIFIED_DECLARED, TEXT_LIMIT_UNADJUSTED})
+DECLARED_BASIS_SENTENCES: frozenset[str] = frozenset({LIMITATION_UNVERIFIED_DECLARED, TEXT_LIMIT_UNADJUSTED})   # 「由使用者聲明」類
+UNVERIFIED_BASIS_SENTENCES: frozenset[str] = DECLARED_BASIS_SENTENCES | {LIMITATION_BASIS_UNVERIFIED}
+#: 「聲明」「使用者」字樣：`unverified` 口徑的任何限制句不得含有。
+DECLARED_WORDING: tuple[str, ...] = ("聲明", "使用者")
 FIXED_LIMITATIONS: frozenset[str] = frozenset({
     LIMITATION_VERIFIED_UNADJUSTED, LIMITATION_UNVERIFIED_DECLARED, LIMITATION_EX_RIGHTS_DISTORTION,
-    LIMITATION_MA_REFERENCE, LIMITATION_RSI_FLAT, LIMITATION_OVEREXT_NO_RSI, LIMITATION_SESSION_ONLY, TEXT_LIMIT_UNADJUSTED})
+    LIMITATION_MA_REFERENCE, LIMITATION_RSI_FLAT, LIMITATION_OVEREXT_NO_RSI, LIMITATION_SESSION_ONLY, TEXT_LIMIT_UNADJUSTED,
+    LIMITATION_BASIS_UNVERIFIED})
 LIMITATION_INSUFFICIENT_PREFIX = "下列指標根數不足而無法計算："
 LIMITATION_NUMERIC_PREFIX = "下列指標因數值超出可穩定計算的範圍而不予輸出："
 #: facts 句內可出現的指標名稱（固定集合；僅名稱，不含數值）。
@@ -185,11 +199,13 @@ def _aware_datetime_ok(x: object) -> bool:
     return isinstance(x, _dt.datetime) and x.tzinfo is not None and x.utcoffset() is not None
 
 
-def source_basis_combination_allowed(source_label: object, source_user_declared: object, price_basis_verified: object) -> bool:
-    """暫時安全閘：該 (來源, 使用者聲明, 已驗證) 組合是否已核准。未核准＝呼叫端須 fail closed。型別不符（含不可雜湊）一律視為未核准。"""
-    if not _is_str(source_label) or type(source_user_declared) is not bool or type(price_basis_verified) is not bool:
+def source_basis_combination_allowed(source_label: object, source_user_declared: object, price_basis_verified: object,
+                                     price_basis: object) -> bool:
+    """該 (來源, 使用者聲明, 已驗證, 口徑種類) 組合是否已核准。未核准＝呼叫端須 fail closed。型別不符（含不可雜湊）一律視為未核准。"""
+    if (not _is_str(source_label) or type(source_user_declared) is not bool or type(price_basis_verified) is not bool
+            or not _is_str(price_basis)):
         return False
-    return (source_label, source_user_declared, price_basis_verified) in APPROVED_SOURCE_BASIS_COMBOS
+    return (source_label, source_user_declared, price_basis_verified, price_basis) in APPROVED_SOURCE_BASIS_COMBOS
 
 
 def limitation_allowed(sentence: object) -> bool:
@@ -317,10 +333,13 @@ class StockResearchEvidence:
             raise ValueError("price_basis 與 price_basis_verified 不一致（未驗證口徑不得升格）")
         if self.source_user_declared and self.price_basis_verified:
             raise ValueError("使用者聲明的口徑不可同時視為系統已驗證")
+        if (self.price_basis == PRICE_BASIS_UNADJUSTED_DECLARED) is not self.source_user_declared:
+            raise ValueError("price_basis 與 source_user_declared 不一致（聲明口徑必為使用者聲明，非聲明來源不得標為聲明）")
         if (self.source_label in LOCAL_SOURCE_LABELS) is not self.source_user_declared:
             raise ValueError("source_user_declared 與來源類別不一致")
-        if not source_basis_combination_allowed(self.source_label, self.source_user_declared, self.price_basis_verified):
-            raise ValueError(MSG_SOURCE_BASIS_NOT_APPROVED)               # 暫時安全閘（MF-1）：目前只有本機匯入
+        if not source_basis_combination_allowed(self.source_label, self.source_user_declared, self.price_basis_verified,
+                                                self.price_basis):
+            raise ValueError(MSG_SOURCE_BASIS_NOT_APPROVED)               # 核准組合（R23.78）：其餘（含任何 verified=True）拒絕
         if not isinstance(self.freshness, (FieldState, JudgementState)):
             raise TypeError("StockResearchEvidence.freshness 必須是 FieldState 或 JudgementState")
         if self.freshness not in FRESHNESS_STATES:
@@ -383,7 +402,15 @@ class StockResearchEvidence:
             if present & UNVERIFIED_BASIS_SENTENCES:
                 raise ValueError("口徑已驗證時不得含「系統未驗證」句")
         else:
-            if not present & UNVERIFIED_BASIS_SENTENCES:
-                raise ValueError("口徑未驗證時 limitations 必須含「系統未驗證」固定句")
             if LIMITATION_VERIFIED_UNADJUSTED in present:
                 raise ValueError("口徑未驗證時不得含把口徑寫成事實的句子")
+            if self.price_basis == PRICE_BASIS_UNVERIFIED:
+                if LIMITATION_BASIS_UNVERIFIED not in present:
+                    raise ValueError("口徑為 unverified 時 limitations 必須含中性未驗證句")
+                if present & DECLARED_BASIS_SENTENCES or any(w in sentence for sentence in self.limitations for w in DECLARED_WORDING):
+                    raise ValueError("口徑為 unverified 時 limitations 不得含「聲明」「使用者」字樣")
+            else:
+                if not present & DECLARED_BASIS_SENTENCES:
+                    raise ValueError("口徑為使用者聲明時 limitations 必須含「由使用者聲明」固定句")
+                if LIMITATION_BASIS_UNVERIFIED in present:
+                    raise ValueError("口徑為使用者聲明時不得含非聲明的中性未驗證句")
