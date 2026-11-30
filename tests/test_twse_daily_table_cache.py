@@ -8,6 +8,7 @@ import ast
 import dataclasses
 import inspect
 import threading
+from collections.abc import Mapping
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
@@ -297,11 +298,19 @@ class TestCooldown:
         c.fetch_and_store(Fetch(), _at(1))                                 # COOLDOWN
         assert c.peek(_at(2)).status == tc.PEEK_HIT
 
-    def test_cooldown_started_by_the_attempt_time_not_by_the_finish(self):
-        c = tc.TwseDailyTableCache()
-        c.fetch_and_store(Fetch(), T0)
-        assert c._last_attempt == T0
+    def test_cooldown_and_fetched_at_use_the_submit_start_now_not_a_later_clock(self):
+        """fetch 進行中假時鐘推進很久：冷卻與 fetched_at 仍以 submit 起始的 now 計（不被 fetch 耗時延後）。"""
+        clock = {"t": T0}
 
+        def slow_fetch():
+            clock["t"] = _at(1000)                                     # fetch 期間時鐘大幅前進
+            return _table()
+
+        c = tc.TwseDailyTableCache()
+        assert c.fetch_and_store(slow_fetch, T0).status == tc.FETCH_STORED
+        assert c._last_attempt == T0 and c.peek(_at(1)).table.fetched_at == T0
+        assert c.fetch_and_store(Fetch(), _at(tc.COOLDOWN_S - 1)).status == tc.FETCH_COOLDOWN
+        assert c.fetch_and_store(Fetch(), _at(tc.COOLDOWN_S)).status == tc.FETCH_STORED
 
 # ═══ 單飛 ═══════════════════════════════════════════════════════════════
 class TestSingleFlight:
@@ -357,15 +366,28 @@ class TestSingleFlight:
         assert len(calls) == 1 and sorted(results).count(tc.FETCH_STORED) == 1
         assert set(results) <= {tc.FETCH_STORED, tc.FETCH_IN_PROGRESS, tc.FETCH_COOLDOWN}
 
-    def test_in_flight_flag_is_cleared_after_failure_exception_and_baseexception(self):
-        for exc in (ValueError("x"), KeyboardInterrupt()):
-            c = tc.TwseDailyTableCache()
-            try:
-                c.fetch_and_store(Fetch(exc=exc), T0)
-            except KeyboardInterrupt:
-                assert isinstance(exc, KeyboardInterrupt)                  # 中斷不被吞
-            assert c._in_flight is False
-            assert c.fetch_and_store(Fetch(), _at(tc.COOLDOWN_S + 1)).status == tc.FETCH_STORED
+    def test_in_flight_flag_is_cleared_after_fetch_exception(self):
+        c = tc.TwseDailyTableCache()
+        assert c.fetch_and_store(Fetch(exc=ValueError("x")), T0).status == tc.FETCH_FAILED
+        assert c._in_flight is False
+        assert c.fetch_and_store(Fetch(), _at(tc.COOLDOWN_S + 1)).status == tc.FETCH_STORED
+
+    def test_keyboard_interrupt_from_fetch_propagates_and_clears_state(self):
+        """中斷不得被吞成 FAILED（拔掉 except Exception→BaseException 必須轉紅）；旗標已清、冷卻已啟動。"""
+        c = tc.TwseDailyTableCache()
+        with pytest.raises(KeyboardInterrupt):
+            c.fetch_and_store(Fetch(exc=KeyboardInterrupt()), T0)
+        assert c._in_flight is False and c._last_attempt == T0
+        assert c.peek(_at(1)).status == tc.PEEK_EMPTY
+        f = Fetch()
+        assert c.fetch_and_store(f, _at(tc.COOLDOWN_S - 1)).status == tc.FETCH_COOLDOWN and f.calls == 0
+        assert c.fetch_and_store(f, _at(tc.COOLDOWN_S)).status == tc.FETCH_STORED
+
+    def test_keyboard_interrupt_during_validation_propagates_and_clears_state(self):
+        c = tc.TwseDailyTableCache()
+        with pytest.raises(KeyboardInterrupt):
+            c.fetch_and_store(Fetch((_HostileMapping(mode="iter", exc=KeyboardInterrupt()), ASOF)), T0)
+        assert c._in_flight is False and c._last_attempt == T0 and c.peek(_at(1)).status == tc.PEEK_EMPTY
 
     def test_in_flight_flag_is_cleared_after_invalid_payload(self):
         c = tc.TwseDailyTableCache()
@@ -397,6 +419,132 @@ class TestTypes:
     def test_constructor_validation(self, kw):
         with pytest.raises(ValueError):
             tc.TwseDailyTableCache(**kw)
+
+
+# ═══ 惡意／說謊的 Mapping（MF-1／MF-2）═════════════════════════════════════
+class _HostileMapping(Mapping):
+    """可指定在 __iter__／__len__／items／__getitem__ 擲例外，或 __len__ 說謊／無限迭代的假表。"""
+
+    def __init__(self, mode="ok", exc: BaseException | None = None, lie_len=None, n=3):
+        self.mode, self.exc, self.lie_len, self.n = mode, exc, lie_len, n
+        self.yielded = 0
+
+    def _boom(self):
+        raise self.exc if self.exc is not None else RuntimeError(SECRET + " https://x?token=abc")
+
+    def __iter__(self):
+        if self.mode == "iter":
+            self._boom()
+        i = 0
+        while self.mode == "endless" or i < self.n:
+            self.yielded += 1
+            yield f"{i:05d}"
+            i += 1
+
+    def __len__(self):
+        if self.mode == "len":
+            self._boom()
+        return self.lie_len if self.lie_len is not None else self.n
+
+    def __getitem__(self, k):
+        if self.mode == "getitem":
+            self._boom()
+        return ("x",)
+
+    def items(self):
+        if self.mode == "items":
+            self._boom()
+        return super().items()
+
+
+class TestHostileMapping:
+    @pytest.mark.parametrize("mode", ["iter", "len", "items", "getitem"])
+    def test_validation_exceptions_become_a_fixed_code_without_the_original_text(self, mode):
+        c, _ = _stored()
+        t1 = _at(tc.COOLDOWN_S + 1)
+        o = c.fetch_and_store(Fetch((_HostileMapping(mode=mode), ASOF)), t1)
+        assert (o.status, o.code) == (tc.FETCH_FAILED, tc.CODE_TABLE_INVALID)
+        assert SECRET not in repr(o) and "http" not in repr(o) and "token" not in repr(o)
+        assert c._in_flight is False and c._last_attempt == t1             # 冷卻狀態一致（上游已被打過）
+        t = c.peek(_at(tc.COOLDOWN_S + 2)).table
+        assert t is not None and t.fetched_at == T0 and "0050" in t.rows   # 舊項未被覆蓋
+        f = Fetch()
+        assert c.fetch_and_store(f, _at(tc.COOLDOWN_S + 3)).status == tc.FETCH_COOLDOWN and f.calls == 0
+
+    @pytest.mark.parametrize("mode", ["iter", "len", "items", "getitem"])
+    def test_validation_exceptions_on_an_empty_store_store_nothing(self, mode):
+        c = tc.TwseDailyTableCache()
+        o = c.fetch_and_store(Fetch((_HostileMapping(mode=mode), ASOF)), T0)
+        assert o.status == tc.FETCH_FAILED and SECRET not in repr(o)
+        assert c.peek(_at(1)).status == tc.PEEK_EMPTY
+
+    def test_lying_len_cannot_bypass_the_row_cap(self):
+        c = tc.TwseDailyTableCache(max_rows=10)
+        m = _HostileMapping(n=50_000, lie_len=1)
+        o = c.fetch_and_store(Fetch((m, ASOF)), T0)
+        assert (o.status, o.code) == (tc.FETCH_FAILED, tc.CODE_TOO_MANY_ROWS)
+        assert c.peek(_at(1)).status == tc.PEEK_EMPTY
+        assert m.yielded <= 11                                             # 超過上限即中止，不把 5 萬列全迭代完
+
+    def test_endless_iteration_is_aborted_at_the_cap(self):
+        c = tc.TwseDailyTableCache(max_rows=10)
+        m = _HostileMapping(mode="endless", lie_len=3)
+        o = c.fetch_and_store(Fetch((m, ASOF)), T0)
+        assert (o.status, o.code) == (tc.FETCH_FAILED, tc.CODE_TOO_MANY_ROWS) and m.yielded <= 11
+
+    def test_lying_len_with_few_rows_is_rejected_not_stored(self):
+        c = tc.TwseDailyTableCache()
+        o = c.fetch_and_store(Fetch((_HostileMapping(n=3, lie_len=1), ASOF)), T0)
+        assert (o.status, o.code) == (tc.FETCH_FAILED, tc.CODE_TABLE_INVALID) and c.peek(_at(1)).status == tc.PEEK_EMPTY
+
+    def test_lying_len_hiding_an_empty_iteration_is_rows_empty(self):
+        c = tc.TwseDailyTableCache()
+        o = c.fetch_and_store(Fetch((_HostileMapping(n=0, lie_len=5), ASOF)), T0)
+        assert (o.status, o.code) == (tc.FETCH_FAILED, tc.CODE_ROWS_EMPTY)
+
+    def test_an_honest_custom_mapping_is_stored(self):
+        c = tc.TwseDailyTableCache()
+        assert c.fetch_and_store(Fetch((_HostileMapping(n=3), ASOF)), T0).status == tc.FETCH_STORED
+        assert set(c.peek(_at(1)).table.rows) == {"00000", "00001", "00002"}
+
+
+# ═══ now 的範圍（SF-4）與建構不變量（SF-2）═══════════════════════════════════
+class TestNowRangeAndInvariants:
+    EXTREME = [datetime(1, 1, 1, tzinfo=timezone(timedelta(hours=8))),
+               datetime(9999, 12, 31, 23, 59, tzinfo=timezone(timedelta(hours=-8)))]
+
+    @pytest.mark.parametrize("bad", EXTREME)
+    def test_fetch_and_store_rejects_out_of_range_now_before_touching_upstream(self, bad):
+        c = tc.TwseDailyTableCache()
+        f = Fetch()
+        with pytest.raises(ValueError) as ei:
+            c.fetch_and_store(f, bad)
+        assert str(ei.value) == tc.MSG_NOW_RANGE
+        assert f.calls == 0 and c._last_attempt is None and c._in_flight is False and c.peek(T0).status == tc.PEEK_EMPTY
+
+    @pytest.mark.parametrize("bad", EXTREME)
+    def test_peek_rejects_out_of_range_now_with_the_fixed_message(self, bad):
+        c, _ = _stored()
+        with pytest.raises(ValueError) as ei:
+            c.peek(bad)
+        assert str(ei.value) == tc.MSG_NOW_RANGE
+
+    def test_a_good_extreme_but_representable_now_still_works(self):
+        c = tc.TwseDailyTableCache()
+        ok = datetime(2000, 1, 1, tzinfo=timezone(timedelta(hours=14)))
+        assert c.fetch_and_store(Fetch(), ok).status == tc.FETCH_STORED and c.peek(ok).status == tc.PEEK_HIT
+
+    def test_default_cooldown_is_shorter_than_default_ttl(self):
+        assert tc.COOLDOWN_S < tc.TABLE_TTL_S
+
+    @pytest.mark.parametrize("kw", [{"ttl_s": 100, "cooldown_s": 100}, {"ttl_s": 100, "cooldown_s": 101}, {"cooldown_s": tc.TABLE_TTL_S},
+                                    {"ttl_s": 10}])
+    def test_constructor_rejects_cooldown_not_shorter_than_ttl(self, kw):
+        with pytest.raises(ValueError):
+            tc.TwseDailyTableCache(**kw)
+
+    def test_constructor_accepts_cooldown_just_below_ttl(self):
+        tc.TwseDailyTableCache(ttl_s=100, cooldown_s=99.9)
 
 
 # ═══ 呼叫端的新鮮度三態（本檔不判；證明 TTL 與 as_of 新鮮度互相獨立）═══════════════════

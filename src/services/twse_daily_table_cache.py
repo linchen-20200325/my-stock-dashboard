@@ -17,11 +17,17 @@
   - **成功才存**：fetch 必須回 `(rows, as_of)`；`rows` 為非空 Mapping（代號 str → 不可變的列值）、`as_of` 為 `date`（**缺→拒存**，`as_of_missing`）。
     解析失敗／缺資料日／無列／列值可變／列數超過 `MAX_TABLE_ROWS` → 不存、**不覆蓋**既有項。刷新失敗保留舊項，**新鮮度仍以原 `fetched_at` 計**。
   - `fetched_at`＝存放當下由注入的 `now`（轉 UTC）記錄；之後的命中、失敗、冷卻都**不改寫**。
+- **`now` 的責任在呼叫端（Fail Loud，無自癒）**：呼叫端若傳入錯誤的（例如未來的）`now`，單槽會被鎖在那個時間點（`fetched_at`／冷卻都以它計）；
+  本檔**不**自行修正或夾住時鐘。復原方式＝建立新實例（丟棄舊實例）。`now` 必須是 aware datetime 且可轉成 UTC，否則在打上游**之前**就拒絕（`TypeError`／`ValueError`）。
+- `fetched_at` 取 **submit 起始時**注入的 `now`（不是 fetch 完成時間）：fetch 越慢，表看起來越舊，是保守方向。
+- **`HIT` ≠ fresh**：`HIT` 只代表「存放後尚未超過 TTL」，**不代表資料日新鮮**；`as_of` 新鮮度必須由呼叫端用 `staleness_days` 另行判定。
 - TTL＝`shared.ttls.TTL_30MIN`（⛔ 不得用 `TTL_1DAY`：隔日會顯示前一日表）。
 - 新鮮度三態（fresh／stale／undeterminable）**由呼叫端**用 `shared.staleness.staleness_days`＋`STALE_DAYS_DAILY` 判定（負天數／`as_of` 晚於 today→undeterminable）；
   本檔只提供 TTL 層的 HIT／EXPIRED，**兩者互相獨立**：TTL 內的表仍可能因 `as_of` 過舊而 stale。
 
 ═══ 限制（據實）═══
+建構子要求 `cooldown_s < ttl_s`（否則 TTL 內永遠無法刷新）。fetch 回傳的 Mapping 不被信任：不信 `len()`、迭代時計數、超過上限即中止；
+驗證階段的任何例外（`__iter__`／`items()`／`__getitem__`／`__len__`）一律回固定碼 `table_invalid`，不帶出原文。
 單槽（容量 1 張表）、`MAX_TABLE_ROWS` 列上限（依據：上市＋ETF 約 1,000～1,500 列，取寬鬆具名上限，待 B／G 確認）；列值只做「不可變」檢查，不驗內容；
 不處理多進程（單進程內的 Lock）。無 production caller。
 """
@@ -62,6 +68,7 @@ CODE_ROWS_INVALID = "rows_invalid"          # 列映射／列值不合法（含�
 CODE_TOO_MANY_ROWS = "too_many_rows"        # 超過容量上限
 
 MSG_NOW_TYPE = "now must be an aware datetime"
+MSG_NOW_RANGE = "now is outside the supported range"
 MSG_FETCH_TYPE = "fetch must be callable"
 
 _IMMUTABLE_SCALARS = (str, int, float, bool, type(None), date, bytes)
@@ -78,8 +85,16 @@ def _immutable_value(v: object, depth: int = 0) -> bool:
     return False
 
 
-def _aware(x: object) -> bool:
-    return isinstance(x, datetime) and x.tzinfo is not None and x.utcoffset() is not None
+def _to_utc(now: object) -> datetime:
+    """驗證 `now`（aware datetime 且可轉 UTC）並轉成 UTC；失敗以**固定訊息**拒絕（呼叫上游之前）。"""
+    if not isinstance(now, datetime):
+        raise TypeError(MSG_NOW_TYPE)
+    try:
+        if now.tzinfo is None or now.utcoffset() is None:
+            raise TypeError(MSG_NOW_TYPE)
+        return now.astimezone(timezone.utc)
+    except (OverflowError, ValueError):
+        raise ValueError(MSG_NOW_RANGE) from None
 
 
 @dataclass(frozen=True)
@@ -115,15 +130,21 @@ def _validate_table(raw: object, max_rows: int) -> tuple[Mapping[str, object] | 
         return None, None, CODE_AS_OF_INVALID
     if not isinstance(rows, Mapping):
         return None, None, CODE_ROWS_INVALID
-    if len(rows) == 0:
-        return None, None, CODE_ROWS_EMPTY
-    if len(rows) > max_rows:
-        return None, None, CODE_TOO_MANY_ROWS
+    # 不信任 Mapping：不先看 len()，迭代時計數，超過上限即中止（防說謊的 __len__／無限迭代）。
+    # 這裡任何例外由呼叫端的 try/except 轉成固定碼，不帶出原文。
     frozen: dict[str, object] = {}
+    n = 0
     for k, v in rows.items():
+        n += 1
+        if n > max_rows:
+            return None, None, CODE_TOO_MANY_ROWS
         if not isinstance(k, str) or not k or not _immutable_value(v):
             return None, None, CODE_ROWS_INVALID
         frozen[k] = v
+    if n == 0:
+        return None, None, CODE_ROWS_EMPTY
+    if len(rows) != n:                                        # 說謊的 __len__（或重複鍵）→ 拒存
+        return None, None, CODE_TABLE_INVALID
     return MappingProxyType(frozen), as_of, None
 
 
@@ -133,6 +154,8 @@ class TwseDailyTableCache:
     def __init__(self, *, ttl_s: float = TABLE_TTL_S, cooldown_s: float = COOLDOWN_S, max_rows: int = MAX_TABLE_ROWS) -> None:
         if not all(isinstance(x, (int, float)) and not isinstance(x, bool) and x > 0 for x in (ttl_s, cooldown_s, max_rows)):
             raise ValueError("ttl_s／cooldown_s／max_rows 必須是正數")
+        if not cooldown_s < ttl_s:
+            raise ValueError("cooldown_s 必須小於 ttl_s")
         self._ttl_s = float(ttl_s)
         self._cooldown_s = float(cooldown_s)
         self._max_rows = int(max_rows)
@@ -143,13 +166,12 @@ class TwseDailyTableCache:
 
     def peek(self, now: datetime) -> PeekResult:
         """只讀：絕不呼叫 fetch、零網路、不改狀態。"""
-        if not _aware(now):
-            raise TypeError(MSG_NOW_TYPE)
+        now_utc = _to_utc(now)
         with self._lock:
             slot = self._slot
         if slot is None:
             return PeekResult(PEEK_EMPTY)
-        age = (now - slot.fetched_at).total_seconds()
+        age = (now_utc - slot.fetched_at).total_seconds()
         if 0 <= age < self._ttl_s:
             return PeekResult(PEEK_HIT, slot)
         return PeekResult(PEEK_EXPIRED)                      # 過期或時鐘倒退：不回資料、不自動重取
@@ -158,27 +180,29 @@ class TwseDailyTableCache:
         """僅 submit 路徑。語意見模組 docstring。"""
         if not callable(fetch):
             raise TypeError(MSG_FETCH_TYPE)
-        if not _aware(now):
-            raise TypeError(MSG_NOW_TYPE)
+        now_utc = _to_utc(now)                                # 打上游之前就驗證 now（含可轉 UTC）
         with self._lock:
             if self._in_flight:
                 return FetchOutcome(FETCH_IN_PROGRESS)
             last = self._last_attempt
             if last is not None:
-                since = (now - last).total_seconds()
+                since = (now_utc - last).total_seconds()
                 if since < 0 or since < self._cooldown_s:     # 時鐘倒退視為仍在冷卻
                     return FetchOutcome(FETCH_COOLDOWN)
             self._in_flight = True
-            self._last_attempt = now                          # 任何一次上游嘗試（成功或失敗）都啟動冷卻
+            self._last_attempt = now_utc                      # 任何一次上游嘗試（成功或失敗）都啟動冷卻
         try:
             try:
                 raw = fetch()
-            except Exception:                                 # noqa: BLE001 — 例外原文不帶出；BaseException（中斷）不吞
+            except Exception:                                 # noqa: BLE001 — fetch 例外原文不帶出；BaseException（中斷）不吞
                 return FetchOutcome(FETCH_FAILED, CODE_FETCH_FAILED)
-            rows, as_of, code = _validate_table(raw, self._max_rows)
+            try:
+                rows, as_of, code = _validate_table(raw, self._max_rows)
+            except Exception:                                 # noqa: BLE001 — 惡意／壞 Mapping 的例外原文不帶出；中斷不吞（驗證）
+                return FetchOutcome(FETCH_FAILED, CODE_TABLE_INVALID)
             if code is not None or rows is None or as_of is None:
                 return FetchOutcome(FETCH_FAILED, code or CODE_TABLE_INVALID)
-            stored = StoredTable(rows=rows, as_of=as_of, fetched_at=now.astimezone(timezone.utc))
+            stored = StoredTable(rows=rows, as_of=as_of, fetched_at=now_utc)
             with self._lock:
                 self._slot = stored                           # 成功才存；單槽直接取代
             return FetchOutcome(FETCH_STORED)
