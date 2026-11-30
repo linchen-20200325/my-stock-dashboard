@@ -892,10 +892,51 @@ def test_digest_v1_surface_is_frozen():
 def test_public_response_and_run_local_lookup_surface_unchanged_and_no_ui_or_session_reference():
     assert [f.name for f in dataclasses.fields(LocalLookupResponse)] == ["op", "ok", "reason_code", "filenames", "vm"]
     assert list(inspect.signature(L3svc.run_local_lookup).parameters) == ["request", "environ", "now", "repo_root", "cwd", "os_name"]
-    for rel in ("src/services/stock_local_lookup_service.py", "app_ui2.py", "src/ui2/views/target.py", "src/ui2/shell/app.py"):
+    # R23.94 U1：唯一例外＝L3 `stock_local_lookup_service`（見下方 test_the_only_l3_caller_is_the_local_lookup_service）；其餘一律維持禁止。
+    for rel in ("app_ui2.py", "src/ui2/views/target.py", "src/ui2/shell/app.py"):
         assert "stock_research_evidence" not in (ROOT / rel).read_text(encoding="utf-8"), rel
     for p in (ROOT / "src" / "ui2").rglob("*.py"):
         assert "stock_research_evidence" not in p.read_text(encoding="utf-8"), p
+
+
+def test_the_only_l3_caller_is_the_local_lookup_service():
+    """R23.94 U1：證據 adapter 的**唯一** production caller＝`stock_local_lookup_service`（只 import `build_stock_research_evidence`，
+    外加 L0 契約型別 `StockResearchEvidence` 作回傳型別標註）；`src/` 其餘檔（含 `src/services/*` 其他 L3、`src/ui*`）與 `app*.py`、`scripts/` 仍零引用。"""
+    own = {"src/services/stock_research_evidence_adapter.py", "src/services/stock_local_lookup_service.py",
+           "shared/ui2_contract/stock_research_evidence.py"}
+    #: 必要的 L0 契約型別使用者（B 的 R23.94 L0 切片）：只可 import 契約模組（型別），**不得** import adapter。
+    contract_type_users = {"shared/ui2_contract/local_lookup_result.py"}
+
+    def imported_modules(path: pathlib.Path) -> list[str]:                                  # 以 AST 找 import（註解／docstring 的字樣不算引用）
+        out: list[str] = []
+        for n in ast.walk(ast.parse(path.read_text(encoding="utf-8", errors="replace"))):
+            if isinstance(n, ast.Import):
+                out += [a.name for a in n.names]
+            elif isinstance(n, ast.ImportFrom):
+                out += [n.module or ""] + [f"{n.module}.{a.name}" for a in n.names]
+        return [m for m in out if "stock_research_evidence" in m]
+
+    files = [p for base in ("src", "shared", "scripts", "infra", "mcp_server", "tools") if (ROOT / base).is_dir()
+             for p in (ROOT / base).rglob("*.py")] + list(ROOT.glob("*.py"))
+    hits = []
+    for p in files:
+        rel = p.relative_to(ROOT).as_posix()
+        if rel in own:
+            continue
+        mods = imported_modules(p)
+        if rel in contract_type_users:
+            mods = [m for m in mods if "stock_research_evidence_adapter" in m]               # 契約型別可用，adapter 不可
+        if mods:
+            hits.append(rel)
+    assert hits == []
+    tree = ast.parse((ROOT / "src/services/stock_local_lookup_service.py").read_text(encoding="utf-8"))
+    imported = {}
+    for n in ast.walk(tree):
+        if isinstance(n, ast.ImportFrom) and n.module and "stock_research_evidence" in n.module:
+            imported.setdefault(n.module, set()).update(a.name for a in n.names)
+    assert imported == {"src.services.stock_research_evidence_adapter": {"build_stock_research_evidence"},
+                        "shared.ui2_contract.stock_research_evidence": {"StockResearchEvidence"}}
+    assert not [n for n in ast.walk(tree) if isinstance(n, ast.Import) and any("stock_research_evidence" in a.name for a in n.names)]
 
 
 # ════════════════════════════════════════════════════════════════════
