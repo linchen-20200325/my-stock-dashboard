@@ -9,7 +9,7 @@
 ⚠️ 傳遞性事實：`stock_latest_ohlcv` 自己 import `src.data.core.finmind_client`（→ `requests`）；本檔**不直接** import
 `finmind_client`／`finmind_get`／`fetch_stock_latest_ohlcv`，也不呼叫任何取數函式。
 ⛔ 不 import B 即將建立的 `shared/ui2_contract/stock_research_evidence.py`、`src/services/stock_research_evidence_adapter.py`，
-也不 import `stock_local_lookup_service`。
+也不 import 本機檔查詢的 L3 服務。
 
 ═══ 規則 ═══
 1. **只有 `state == OK` 才組 facts**。NO_DATA／FETCH_FAILED／INVALID_SYMBOL／INVALID_DATA（含未知狀態字串）一律**不假成功**：
