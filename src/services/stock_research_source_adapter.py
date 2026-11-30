@@ -39,6 +39,11 @@
   單日 1 根→MA／乖離等缺值，不補 0、不複製假歷史。
 - `staleness_days` 保留**來源原值**（`shared.staleness` 明載資料比預期新時可為負）：不強制 0、不在此改寫；`freshness` 沿用既有 `_freshness`
   規則（不改舊行為）；**日期晚於 `today`→UNKNOWN，不得 fresh**。證據層對負值的處置（undeterminable）由 B 負責，本檔不判。
+- **`freshness` 對負 `staleness_days` 值非權威**：負值時 `assembly.freshness` 仍依既有舊規則為 fresh（不改行為）；B 的證據層以 `staleness_days`
+  為準並映 undeterminable，**不得**讀 `assembly.freshness` 當新鮮度結論。
+- **建構不變量只防呆**：`SourceFactsAssembly`／`StockResearchSourcePack` 的 `__post_init__` 擋「明顯不一致」（口徑與旗標、新鮮度與天數、成對欄位、
+  symbol／bar_count 形狀…），**不**重驗 facts 的每個欄位（NaN、空 limitations、嵌套 replace 等需刻意繞過者不再擴大）。
+  **來源與 facts 的綁定（這份 facts 是否真的來自該來源標記）由 B 的整合入口負責**（QA SF-1，歸 B）。
 - `overextension_level`／`overheated` 在 facts 永遠成對：單邊有值（或單邊為 None）＝不完整→組裝邊界固定拒絕，不推定另一值；真 False 與 None 可區分。
 """
 from __future__ import annotations
@@ -48,6 +53,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 
 from shared.staleness import STALE_DAYS_DAILY, staleness_days
+from shared.ui2_contract.target_selection import parse_ticker_input
 from src.compute.strategy.stock_research_facts import (
     BASIS_SOURCE_UNVERIFIED,
     PRICE_BASIS_UNADJUSTED,
@@ -197,6 +203,8 @@ class StockResearchSourcePack:
             raise TypeError(MSG_PACK_TYPE)
         if self.overextension_level is not None and not isinstance(self.overextension_level, str):
             raise TypeError(MSG_PACK_TYPE)
+        if (self.overextension_level is None) is not (self.overheated is None):
+            raise ValueError(MSG_PACK_VALUE)                            # 等級與 overheated 在 facts 永遠成對：單邊有值＝不完整
         # ma：((視窗, 值|None), ...)，視窗為嚴格遞增的 int
         prev = 0
         for pair in self.ma:
@@ -235,6 +243,8 @@ class SourceFactsAssembly:
             raise TypeError(MSG_ASSEMBLY_TYPE)
         if not isinstance(self.symbol, str) or not isinstance(self.source, str) or not self.symbol or not self.source:
             raise TypeError(MSG_ASSEMBLY_TYPE)
+        if parse_ticker_input(self.symbol).symbol != self.symbol:      # 形狀以既有公開驗證路徑（L0 `parse_ticker_input`）為準；不複製規則
+            raise ValueError(MSG_ASSEMBLY_VALUE)
         if not isinstance(self.as_of, date) or isinstance(self.as_of, datetime) or not _aware_or_none(self.fetched_at):
             raise TypeError(MSG_ASSEMBLY_TYPE)
         if self.staleness_days is not None and not _int_ok(self.staleness_days):
@@ -242,6 +252,8 @@ class SourceFactsAssembly:
         if self.freshness not in FRESHNESS_STATES:
             raise ValueError(MSG_ASSEMBLY_VALUE)
         if self.facts.as_of != self.as_of:
+            raise ValueError(MSG_ASSEMBLY_VALUE)
+        if not _int_ok(self.facts.bar_count) or self.facts.bar_count < 1:
             raise ValueError(MSG_ASSEMBLY_VALUE)
         if self.facts.price_basis not in _BASIS_VALUES or type(self.facts.price_basis_verified) is not bool or (
                 self.facts.price_basis_verified != (self.facts.price_basis == PRICE_BASIS_UNADJUSTED)):

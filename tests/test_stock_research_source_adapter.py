@@ -1005,6 +1005,100 @@ class TestAssemblyTwse:
         assert p.close == 130.0 and p.bar_count == 1
 
 
+# ═══ 盲審 SF-2／SF-3／SF-4：pack 成對檢查、assembly 形狀、docstring 釘住 ═══════════════════════════
+def _normal_ok(n: int = 60) -> StockLatestOhlcv:
+    """收盤價小幅上下震盪 → 乖離小、RSI 中性：facts 為 level「正常」、overheated 為**真 False**。"""
+    rows = tuple(OhlcvRow(END - timedelta(days=n - 1 - i), 100.0, 102.0, 98.0, 100.0 + (0.5 if i % 2 else -0.5), 1000.0 + i)
+                 for i in range(n))
+    return StockLatestOhlcv(state=STATE_OK, symbol="0050", rows=rows, latest=rows[-1], as_of=rows[-1].date, fetched_at=FETCHED,
+                            source=SRC, authenticated=False, error_code=None, reasons=(), n_rows=n)
+
+
+class TestPackOverextensionPairing:
+    def test_real_false_survives_the_pack_and_is_not_turned_into_none(self):
+        p = _pack(_normal_ok())
+        assert (p.overextension_level, p.overheated) == ("正常", False)
+        assert p.overheated is not None and p.overheated is False
+
+    def test_assembly_and_pack_agree_on_the_same_facts_values(self):
+        a = ad.assemble_source_facts(_normal_ok(), today=TODAY)
+        p = _pack(_normal_ok())
+        assert (a.facts.overextension_level, a.facts.overheated) == (p.overextension_level, p.overheated) == ("正常", False)
+
+    def test_short_series_keep_both_none(self):
+        p = _pack(_ok(5))
+        assert p.overextension_level is None and p.overheated is None
+
+    @pytest.mark.parametrize("kw", [{"overheated": None}, {"overextension_level": None}])
+    def test_replace_with_one_side_missing_is_a_fixed_value_error(self, kw):
+        with pytest.raises(ValueError) as ei:
+            _rp(_pack(_normal_ok()), **kw)
+        assert str(ei.value) == ad.MSG_PACK_VALUE
+
+    def test_replace_of_the_missing_side_on_a_short_pack_is_also_rejected(self):
+        short = _pack(_ok(5))
+        for kw in ({"overheated": False}, {"overextension_level": "正常"}, {"overheated": True}):
+            with pytest.raises(ValueError):
+                _rp(short, **kw)
+
+    def test_both_sides_none_or_both_set_are_valid(self):
+        p = _pack(_normal_ok())
+        assert _rp(p, overheated=None, overextension_level=None).overheated is None
+        assert _rp(p, overheated=True, overextension_level="偏熱").overheated is True
+
+
+class TestAssemblyShapeInvariants:
+    def _kw(self):
+        a = ad.assemble_source_facts(_ok(30), today=TODAY)
+        return a, {f.name: getattr(a, f.name) for f in dataclasses.fields(a)}
+
+    @pytest.mark.parametrize("symbol", ["12", "abc", "0050.TW", "00 50", "0050\n", " 0050", "００５０", "A050", "1234567", "0050\x00", "\t"])
+    def test_symbol_shape_is_checked_with_the_public_ticker_rule(self, symbol):
+        a, kw = self._kw()
+        with pytest.raises(ValueError) as ei:
+            ad.SourceFactsAssembly(**{**kw, "symbol": symbol})
+        assert str(ei.value) == ad.MSG_ASSEMBLY_VALUE
+
+    @pytest.mark.parametrize("symbol", ["0050", "00631L", "2330", "00980A"])
+    def test_valid_symbols_are_accepted(self, symbol):
+        a, kw = self._kw()
+        assert ad.SourceFactsAssembly(**{**kw, "symbol": symbol}).symbol == symbol
+
+    def test_symbol_must_already_be_canonical(self):
+        a, kw = self._kw()
+        with pytest.raises(ValueError):
+            ad.SourceFactsAssembly(**{**kw, "symbol": "00631l"})                 # 小寫＝非正規化形
+
+    @pytest.mark.parametrize("bad", [0, -1])
+    def test_bar_count_must_be_at_least_one(self, bad):
+        a, kw = self._kw()
+        with pytest.raises(ValueError) as ei:
+            ad.SourceFactsAssembly(**{**kw, "facts": dataclasses.replace(a.facts, bar_count=bad)})
+        assert str(ei.value) == ad.MSG_ASSEMBLY_VALUE
+
+    @pytest.mark.parametrize("bad", [True, 1.0, "5", None])
+    def test_bar_count_type(self, bad):
+        a, kw = self._kw()
+        with pytest.raises(ValueError):
+            ad.SourceFactsAssembly(**{**kw, "facts": dataclasses.replace(a.facts, bar_count=bad)})
+
+    def test_one_bar_is_valid(self):
+        a, kw = self._kw()
+        assert ad.SourceFactsAssembly(**{**kw, "facts": dataclasses.replace(a.facts, bar_count=1)}).facts.bar_count == 1
+
+
+class TestDocstringPins:
+    def test_freshness_is_non_authoritative_for_negative_days_and_binding_is_b_s_job(self):
+        doc = ad.__doc__ or ""
+        assert "非權威" in doc and "以 `staleness_days`" in doc and "undeterminable" in doc
+        assert "只防呆" in doc and "由 B 的整合入口負責" in doc
+
+    def test_behaviour_of_negative_freshness_is_unchanged(self):
+        sat = date(2026, 6, 27)
+        a = ad.assemble_source_facts(_ok(30, end=sat), today=sat)
+        assert (a.staleness_days, a.freshness) == (-1, ad.FRESHNESS_FRESH)
+
+
 # ═══ 靜態守衛（AST／grep）═══════════════════════════════════════════════════
 def _tree() -> ast.Module:
     return ast.parse(AD_PATH.read_text(encoding="utf-8"))
@@ -1012,7 +1106,7 @@ def _tree() -> ast.Module:
 
 class TestStaticGuards:
     ALLOWED_IMPORTS = {
-        "__future__", "dataclasses", "datetime", "math", "shared.staleness",
+        "__future__", "dataclasses", "datetime", "math", "shared.staleness", "shared.ui2_contract.target_selection",
         "src.compute.strategy.stock_research_facts", "src.data.stock.stock_latest_ohlcv", "src.data.stock.twse_daily_ohlcv"}
 
     def _imports(self):
