@@ -9,7 +9,8 @@
 ════════════════════════════════════════════════════════════════════
 介面
 ════════════════════════════════════════════════════════════════════
-    build_stock_research_facts(bars, *, as_of, basis_verified=True) -> StockResearchFacts
+    build_stock_research_facts(bars, *, as_of, basis_verified=True, basis_source=None)
+        -> StockResearchFacts
 
 - ``bars``：DataFrame，**小寫欄** open / high / low / close / volume；
   index 為日期（DatetimeIndex，或可無歧義轉成日期的 str / date 索引），
@@ -29,6 +30,21 @@
   「除權息日前後指標可能失真。」兩句（不把未驗證口徑當事實）；其他事實值不變。
   非 ``bool``（含 int 0/1、None、numpy.bool_、字串）一律 raise —— 口徑未知不可當 verified，
   也不做 truthy 轉型。
+- ``basis_source``（keyword-only，放在 ``basis_verified`` 之後，預設 None）：口徑**來源語意**。
+  * None：完全沿用舊行為（basis_verified True → 'unadjusted'；False → 'unadjusted_declared'）。
+  * 非 None 時型別必須**精確為 str**（``type(x) is str``，str 子類如 np.str_ 亦拒）且為下列三值之一，
+    不做大小寫 / 空白寬鬆轉換：
+    - ``'verified'``：要求 ``basis_verified is True``；輸出同預設路徑。
+    - ``'user_declared'``：要求 ``basis_verified is False``；輸出與舊 basis_verified=False 完全相同
+      （price_basis='unadjusted_declared'，語意為「使用者聲明」）。
+    - ``'unverified'``：要求 ``basis_verified is False``；price_basis='unverified'、
+      price_basis_verified=False；limitations 前三句固定為「價格口徑尚未經系統驗證…」＋
+      均線參考句＋「此研究證據僅供本次查詢使用，不跨 session 保存。」，**不含**「聲明」「使用者」字樣。
+      用於資料來源既非使用者聲明、系統亦尚未驗證其是否為未調整價的情形。
+  **新來源不得預設 verified**：``basis_verified`` 預設為 True，故傳 'unverified' 卻忘了
+  ``basis_verified=False`` 會被視為矛盾而 raise（刻意設計）。**unverified ≠ 使用者聲明**：
+  不得把非使用者聲明的來源標成 'user_declared'。矛盾組合一律 raise。
+  不跨 session 句（LIMITATION_EVIDENCE_NOT_PERSISTED）只出現在 unverified 路徑。
 
 ════════════════════════════════════════════════════════════════════
 §1 Fail Loud / missing ≠ 0
@@ -126,11 +142,24 @@ __all__ = [
     "StockResearchFacts",
     "StockResearchFactsInputError",
     "build_stock_research_facts",
+    "PRICE_BASIS_UNVERIFIED",
+    "BASIS_SOURCE_VERIFIED",
+    "BASIS_SOURCE_USER_DECLARED",
+    "BASIS_SOURCE_UNVERIFIED",
+    "LIMITATION_BASIS_UNVERIFIED",
+    "LIMITATION_EVIDENCE_NOT_PERSISTED",
 ]
 
 # ── 具名常數（見模組 docstring「最少根數」）──────────────────────────
 PRICE_BASIS_UNADJUSTED = "unadjusted"
 PRICE_BASIS_UNADJUSTED_DECLARED = "unadjusted_declared"   # 使用者聲明、系統未驗證
+PRICE_BASIS_UNVERIFIED = "unverified"                     # 非使用者聲明、系統亦未驗證
+# basis_source 允許值（見模組 docstring「basis_source」）
+BASIS_SOURCE_VERIFIED = "verified"
+BASIS_SOURCE_USER_DECLARED = "user_declared"
+BASIS_SOURCE_UNVERIFIED = "unverified"
+_BASIS_SOURCES: frozenset[str] = frozenset(
+    {BASIS_SOURCE_VERIFIED, BASIS_SOURCE_USER_DECLARED, BASIS_SOURCE_UNVERIFIED})
 REQUIRED_COLUMNS: tuple[str, ...] = ("open", "high", "low", "close", "volume")
 MA_WINDOWS: tuple[int, ...] = (5, 20, 60, 120, 240)
 RSI_PERIOD = 14
@@ -147,6 +176,8 @@ LIMITATION_UNADJUSTED = "價格為未調整原始價，除權息日前後指標�
 LIMITATION_UNADJUSTED_DECLARED = "價格口徑由使用者聲明為未調整原始價，系統未驗證。"
 LIMITATION_EX_RIGHTS_DISTORTION = "除權息日前後指標可能失真。"
 LIMITATION_MA_REFERENCE = "均線為參考，不等於正式台股趨勢判斷。"
+LIMITATION_BASIS_UNVERIFIED = "價格口徑尚未經系統驗證；除權息日前後指標可能失真。"
+LIMITATION_EVIDENCE_NOT_PERSISTED = "此研究證據僅供本次查詢使用，不跨 session 保存。"
 _LIMITATION_INSUFFICIENT_PREFIX = "下列指標根數不足而無法計算："
 _LIMITATION_OVEREXT_NO_RSI = "過熱評估缺 RSI 項而不予判定（乖離值仍照實列出）。"
 _LIMITATION_RSI_FLAT = "RSI14 因整段收盤價完全沒有變動而無定義。"
@@ -352,20 +383,39 @@ def _rsi_valid(legacy: float | None, exact: float | None) -> bool:
 
 def build_stock_research_facts(bars: pd.DataFrame, *,
                                as_of: str | _dt.date,
-                               basis_verified: bool = True) -> StockResearchFacts:
+                               basis_verified: bool = True,
+                               basis_source: str | None = None) -> StockResearchFacts:
     """由單檔日K建立 ``StockResearchFacts``。純函式、不改輸入、不讀時鐘。
 
     ``basis_verified``：價格口徑（未調整原始價）是否已被驗證。本機使用者匯入的日K
     （口徑僅為使用者聲明）必須傳 False；僅當呼叫端有可驗證證據時才可用預設 True。
     預設 True 保持既有行為不變。詳見模組 docstring。
 
+    ``basis_source``：口徑來源語意（None / 'verified' / 'user_declared' / 'unverified'）。
+    None 沿用舊行為；'unverified' 表示來源既非使用者聲明、系統亦未驗證，
+    須同時明確傳 ``basis_verified=False``（預設 True 會被視為矛盾而 raise）。
+
     Raises:
         StockResearchFactsInputError: 輸入結構性錯誤、as_of 與最後一列日期不符，
-            或 basis_verified 不是 bool。
+            basis_verified 不是 bool，或 basis_source 非法 / 與 basis_verified 矛盾。
     """
     if not isinstance(basis_verified, bool):   # 不 truthy 轉型；np.bool_ / int / None / str 皆拒
         raise StockResearchFactsInputError(
             f"basis_verified 必須是 bool，收到 {type(basis_verified).__name__}")
+    if basis_source is not None:
+        if type(basis_source) is not str:       # 精確 str：拒 str 子類（np.str_）、bytes、bool、int
+            raise StockResearchFactsInputError(
+                f"basis_source 必須是 None 或精確型別 str，收到 {type(basis_source).__name__}")
+        if basis_source not in _BASIS_SOURCES:  # 不做大小寫 / 空白寬鬆轉換
+            raise StockResearchFactsInputError(
+                f"basis_source 必須是 {sorted(_BASIS_SOURCES)} 之一，收到 {basis_source!r}")
+        if basis_source == BASIS_SOURCE_VERIFIED and basis_verified is not True:
+            raise StockResearchFactsInputError(
+                "basis_source='verified' 與 basis_verified=False 矛盾")
+        if basis_source != BASIS_SOURCE_VERIFIED and basis_verified is not False:
+            raise StockResearchFactsInputError(
+                f"basis_source={basis_source!r} 要求明確傳 basis_verified=False"
+                "（與 basis_verified=True 矛盾；新來源不得預設被當成已驗證）")
     as_of_date = _parse_as_of(as_of)
     dates, work = _validate_bars(bars)
     if dates[-1] != as_of_date:
@@ -499,9 +549,15 @@ def build_stock_research_facts(bars: pd.DataFrame, *,
             else:
                 numeric_failed.append("支撐壓力")   # 正價位經 2 位四捨五入落成 0.0 = 偽 0
 
-    if basis_verified:
+    if basis_source == BASIS_SOURCE_UNVERIFIED:
+        price_basis_out = PRICE_BASIS_UNVERIFIED
+        limitations = [LIMITATION_BASIS_UNVERIFIED, LIMITATION_MA_REFERENCE,
+                       LIMITATION_EVIDENCE_NOT_PERSISTED]
+    elif basis_verified:
+        price_basis_out = PRICE_BASIS_UNADJUSTED
         limitations = [LIMITATION_UNADJUSTED, LIMITATION_MA_REFERENCE]
     else:
+        price_basis_out = PRICE_BASIS_UNADJUSTED_DECLARED
         limitations = [LIMITATION_UNADJUSTED_DECLARED, LIMITATION_EX_RIGHTS_DISTORTION,
                        LIMITATION_MA_REFERENCE]
     if insufficient:
@@ -514,8 +570,7 @@ def build_stock_research_facts(bars: pd.DataFrame, *,
         as_of=as_of_date,
         bar_count=n,
         first_date=dates[0],
-        price_basis=(PRICE_BASIS_UNADJUSTED if basis_verified
-                     else PRICE_BASIS_UNADJUSTED_DECLARED),
+        price_basis=price_basis_out,
         close=close_out,
         ma=MappingProxyType(ma),
         rsi14=rsi14,
