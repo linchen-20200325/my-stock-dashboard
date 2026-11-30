@@ -2382,3 +2382,76 @@ class TestResearchEvidenceSideChannel:
                if isinstance(n, ast.ImportFrom) and n.module and "stock_research_evidence" in n.module}
         assert got == {"src.services.stock_research_evidence_adapter": {"build_stock_research_evidence"},
                        "shared.ui2_contract.stock_research_evidence": {"StockResearchEvidence"}}
+
+
+# ═══ 9. 證據失敗範圍（R23.94 SF-1／SF-2：任何 Exception 只讓證據缺席；BaseException 照常傳播；不留舊證據）═══════
+class _CustomEvError(Exception):
+    pass
+
+
+class _CustomInterrupt(KeyboardInterrupt):
+    pass
+
+
+class _CustomBase(BaseException):
+    pass
+
+
+_EV_SECRET = "ZZSECRETMARKZZ https://x.example/?token=abc /tmp/secret"
+_EV_EXCS = [RuntimeError, KeyError, AttributeError, ZeroDivisionError, OverflowError, MemoryError, _CustomEvError, ValueError, TypeError,
+            OSError, AssertionError]
+
+
+class TestEvidenceFailureScope:
+    @pytest.mark.parametrize("exc_type", _EV_EXCS, ids=[e.__name__ for e in _EV_EXCS])
+    def test_any_exception_leaves_the_quote_intact_and_identical(self, world, monkeypatch, caplog, exc_type):
+        _put(world)
+        plain = _run(world, _query())
+        monkeypatch.setattr(svc, "build_stock_research_evidence", lambda *a, **k: (_ for _ in ()).throw(exc_type(_EV_SECRET)))
+        with caplog.at_level(0):
+            resp, ev = _run_ev(world, _query())
+        assert ev is None and resp == plain and resp.ok is True and resp.vm.has_data is True       # 價量回應完整保留，逐位元同預設
+        for bad in ("ZZSECRETMARKZZ", "http", "token", "/tmp"):
+            assert bad not in repr(resp) and bad not in caplog.text, bad                             # 結果與 log 皆不含原文
+
+    @pytest.mark.parametrize("exc", [KeyboardInterrupt(), SystemExit(2), _CustomInterrupt(), _CustomBase(_EV_SECRET), GeneratorExit()],
+                             ids=["KeyboardInterrupt", "SystemExit", "CustomKeyboardInterrupt", "CustomBaseException", "GeneratorExit"])
+    def test_base_exceptions_propagate_and_leave_no_residue(self, world, monkeypatch, exc):
+        _put(world)
+        monkeypatch.setattr(svc, "build_stock_research_evidence", lambda *a, **k: (_ for _ in ()).throw(exc))
+        with pytest.raises(type(exc)):
+            _run_ev(world, _query())
+        assert vars(svc.run_local_lookup_with_evidence) == {} and vars(svc.run_local_lookup) == {}   # 無函式屬性快取
+        monkeypatch.undo()
+        resp, ev = _run_ev(world, _query())                                                          # 之後的呼叫完全正常，且是新組裝的證據
+        assert resp.ok and ev is not None
+
+    def test_second_call_failure_never_shows_the_previous_evidence(self, world, monkeypatch):
+        """自帶「先成功一次」前置（不依賴測試順序）：第一次成功有證據；第二次 adapter 擲例外但原查詢 ok → 證據必為 None，不是上次那一份。"""
+        _put(world)
+        resp1, ev1 = _run_ev(world, _query())
+        assert resp1.ok and ev1 is not None
+        monkeypatch.setattr(svc, "build_stock_research_evidence", lambda *a, **k: (_ for _ in ()).throw(RuntimeError(_EV_SECRET)))
+        resp2, ev2 = _run_ev(world, _query())
+        assert resp2.ok is True and resp2 == resp1 and ev2 is None
+        assert vars(svc.run_local_lookup_with_evidence) == {}
+        monkeypatch.undo()
+        resp3, ev3 = _run_ev(world, _query())
+        assert ev3 == ev1 and ev3 is not ev1                                                         # 恢復後是重新組裝，不是舊物件
+
+    def test_failure_on_a_different_symbol_file_also_leaves_no_old_evidence(self, world, monkeypatch):
+        _put(world, name="a.csv")
+        _put(world, name="b.csv", data=_csv(symbol="2330"))
+        _r, ev_a = _run_ev(world, _query(filename="a.csv", symbol="0050"))
+        assert ev_a is not None
+        monkeypatch.setattr(svc, "build_stock_research_evidence", lambda *a, **k: (_ for _ in ()).throw(KeyError("x")))
+        r2, ev_b = _run_ev(world, _query(filename="b.csv", symbol="2330"))
+        assert r2.ok and ev_b is None
+
+    def test_the_evidence_except_clause_is_exception_not_base_and_not_narrow(self):
+        tree = ast.parse(SVC_PATH.read_text(encoding="utf-8"))
+        fn = next(n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == "_assemble")
+        handlers = [h for t in ast.walk(fn) if isinstance(t, ast.Try) for h in t.handlers
+                    if any(isinstance(c, ast.Call) and getattr(c.func, "id", "") == "build_stock_research_evidence"
+                           for b in t.body for c in ast.walk(b))]
+        assert len(handlers) == 1 and ast.unparse(handlers[0].type) == "Exception" and handlers[0].name is None   # 不取 `as e`：沒有任何路徑能碰原文

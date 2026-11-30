@@ -62,7 +62,8 @@ L3。可 import L0（`shared.*`）、L1（`src.data.stock.*`）、L2（`src.comp
 `run_local_lookup_with_evidence` 回 `(LocalLookupResponse, StockResearchEvidence | None)`：回應與 `run_local_lookup` **逐位元相同**；證據只在**成功的 query**
 由**同一次** `imp`／`facts`／`days`（資料日→`staleness_days`）呼叫既有 `build_stock_research_evidence` 取得（`fetched_at=None`＝未知、`source_user_declared=True`；
 口徑旗標由 facts 的 `basis_verified=False` 決定，adapter 沒有升格途徑）。**不重算 facts、不第二次解析／取數、不手造 assembly**。
-證據組裝失敗（`ValueError`／`TypeError`）→ 證據為 `None`、**不阻原價量查詢**、不帶例外原文；證據只存在於本次回傳值，**不存 session／cache／檔／Sheet**。
+證據組裝失敗（任何 `Exception`，含 RuntimeError／KeyError／OverflowError／MemoryError 等）→ 證據為 `None`、**不阻原價量查詢**（回應與預設逐位元相同）、不帶例外原文、
+不記 log（本檔守衛禁用 logging；失敗值＝`None`）；`BaseException` 不吞；證據只存在於本次回傳值，**不存 session／cache／檔／Sheet**。
 `run_local_lookup` 本身的簽名與行為不變；L0 `LocalLookupResponse`／VM 尚無承載欄位（由 B 後續接 L0／L5），故以回傳 tuple 旁路交付。
 
 ═══ 據實限制（NV）═══
@@ -402,8 +403,8 @@ def _assemble(data: bytes, symbol: str, today: date, evidence_sink: list | None 
             evidence_sink.append(build_stock_research_evidence(
                 facts, symbol=imp.symbol, source_label=imp.source, staleness_days=days, fetched_at=None,
                 source_user_declared=True))
-        except (ValueError, TypeError):
-            pass
+        except Exception:    # noqa: BLE001 — 證據是選用旁路：任何 Exception 都只讓證據缺席（回 None＝固定的失敗值），原價量回應已建好、不得連帶遺失；
+            pass             # 不帶原文；BaseException（KeyboardInterrupt／SystemExit…）照常傳播。本檔靜態守衛禁用 logging，故不記 log（見模組 docstring）
     return response
 
 
