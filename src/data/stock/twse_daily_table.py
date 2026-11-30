@@ -11,10 +11,14 @@
   `parse_twse_daily_ohlcv_csv` 取得該代號的判定（表頭／民國日期／無千分位／缺值標記／無成交價判定／`validate_ohlcv_frame` 全部沿用，一個字不重寫）。
   代價＝每列約 0.4 毫秒（實測 0.42；上限 10,000 列≈4 秒），換得**與單代號解析器逐列同判定**（差分測試鎖定）。
 - 沿用的具名常數（自 `twse_daily_ohlcv`）：`MAX_FILE_BYTES`（2 MiB）、`REQUIRED_COLUMNS`、`COLUMN_*`、`MARKET_TWSE`、`SOURCE_LABEL`、`ATTRIBUTION`、
-  `REASON_*`、`TODAY_TYPE_MESSAGE`、`FETCHED_AT_TYPE_MESSAGE`。B 的 `shared/fetch_wait_limits`／`bounded_fetch` 只管**等待時間與工作緒數**，
+  `REASON_*`、`TODAY_TYPE_MESSAGE`、`FETCHED_AT_TYPE_MESSAGE`。B 另有的「呼叫端有限等待」工具與其常數檔只管**等待時間與工作緒數**，
   與表大小無關，沒有可沿用的大小上限。
 - 新增：`MAX_TABLE_DATA_ROWS`（10,000；**L1 不得 import L3 快取常數**，故自有具名常數並由測試釘住 ≤ 該快取的 `MAX_TABLE_ROWS`）、
   `ROW_ELEMENT_COUNT`（7；測試釘住 ≤ 快取 `MAX_ROW_ELEMENTS`）、`MAX_TABLE_NODES`。`twse_daily_ohlcv.MAX_DATA_ROWS`（50,000）**大於**快取上限，不能用。
+
+═══ 呼叫端契約（CPU 成本）═══
+本檔是同步純 CPU 解析：最壞（10,000 列）約 3.5～4.6 秒（沙箱量測，非保證）。**不得在 Streamlit 主執行緒直接呼叫**；須經「有限等待的工作緒包裝」
+（具體工具由 B 整合決定）或僅離線使用。本檔自身不起執行緒、不計時、不取時鐘。
 
 ═══ 可驗上界（具名常數；超限一律固定去敏碼拒絕，絕不截斷靜默）═══
 - 檔案位元組 ≤ `MAX_FILE_BYTES`（複製前先擋）；資料列數（不含表頭、含代號不合法而略過的列）≤ `MAX_TABLE_DATA_ROWS`，**多 1 列即 `too_many_rows`，不處理超限之後的列**；
