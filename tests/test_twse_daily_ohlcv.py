@@ -874,11 +874,13 @@ class TestNoProductionCaller:
 
     #: 唯一合法引用者（R23.82 橋接）：只能 import `SOURCE_LABEL`、`TwseDailyOhlcv` 兩個符號；不得引用解析函式。
     BRIDGE_REL = "src/services/stock_research_source_adapter.py"
+    #: 第二個合法引用者（R23.91 平表解析器；L1→L1，委派單代號解析器逐列判定；其測試鎖定只 import 公開符號）。
+    TABLE_REL = "src/data/stock/twse_daily_table.py"
     BRIDGE_ALLOWED_NAMES = {"SOURCE_LABEL", "TwseDailyOhlcv"}
 
     def test_no_production_file_references_it(self):
         hits = [p.relative_to(ROOT).as_posix() for p in self._files()
-                if p.resolve() != MOD_PATH and p.relative_to(ROOT).as_posix() != self.BRIDGE_REL
+                if p.resolve() != MOD_PATH and p.relative_to(ROOT).as_posix() not in (self.BRIDGE_REL, self.TABLE_REL)
                 and any(n in p.read_text(encoding="utf-8", errors="replace") for n in self.NAMES)]
         assert hits == []
 
