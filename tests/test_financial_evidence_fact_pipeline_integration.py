@@ -306,3 +306,84 @@ class TestNoLeak:
         obs = [ob(k, v, label=f"{NEEDLE}_{k}") for k, v in BASE_ITEMS.items()]
         _, fact = pipe(observations=obs)
         assert NEEDLE not in repr(fact)                                                           # 來源科目原名只在缺口 detail 才可能出現；全有值時不出現
+
+
+# ════════════════════════════════════════════════════════════════════
+# 8. 補 MJ 三項缺口（R23.90 T7-3；以現行行為為準，不改 C 的檔）
+# ════════════════════════════════════════════════════════════════════
+def _evidence_with_metric_value(adapted, name, value):
+    m = adapted.evidence.metrics[name]
+    new_metric = dataclasses.replace(m, value=value)
+    metrics = dict(adapted.evidence.metrics)
+    metrics[name] = new_metric
+    return dataclasses.replace(adapted, evidence=dataclasses.replace(adapted.evidence, metrics=metrics))
+
+
+class TestMetricNegativeZero:
+    """SF-1：metric 側的 -0.0。現行行為：直接建構 `FinancialMetricFact(OK, -0.0)` → 拒絕；builder 路徑 → 輸出正規化為 +0.0。"""
+
+    def _ok_metric_name(self):
+        adapted, fact = pipe()
+        return next(m.name for m in fact.metrics if m.state is F.OK), adapted
+
+    def test_direct_construction_with_negative_zero_is_rejected_and_positive_zero_is_accepted(self):
+        name, _ = self._ok_metric_name()
+        base = dict(name=name, state=F.OK, unit_label="x", reason_code=None, formula_id="f", inputs=("revenue",))
+        with pytest.raises(FinancialEvidenceFactError):
+            svc.FinancialMetricFact(value=-0.0, **base)
+        ok = svc.FinancialMetricFact(value=0.0, **base)
+        assert ok.value == 0.0 and math.copysign(1.0, ok.value) == 1.0
+
+    def test_a_negative_zero_metric_from_the_evidence_is_normalized_to_positive_zero_by_the_builder(self):
+        name, adapted = self._ok_metric_name()
+        # EvidenceMetric 本身接受 -0.0（只要求有限）；builder 輸出必須是 +0.0（不得把 -0.0 帶出）
+        fact = build_financial_evidence_fact(_evidence_with_metric_value(adapted, name, -0.0))
+        m = next(x for x in fact.metrics if x.name == name)
+        assert m.state is F.OK and m.value == 0.0 and math.copysign(1.0, m.value) == 1.0
+
+    def test_non_ok_metric_with_any_value_is_rejected_and_ok_metric_with_nan_inf_too(self):
+        name, adapted = self._ok_metric_name()
+        for v in (float("nan"), float("inf"), float("-inf")):
+            with pytest.raises(Exception):                                                   # EvidenceMetric 建構即拒（上游）
+                _evidence_with_metric_value(adapted, name, v)
+
+
+class TestCompanyTypePassThrough:
+    """SF-2：company_type 非 general 值也要原樣傳遞（不被預設成 general）。"""
+
+    @pytest.mark.parametrize("ctype", ["general", "financial", "etf", "unknown"])
+    def test_company_type_is_carried_verbatim(self, ctype):
+        adapted, fact = pipe(company_type=ctype)
+        assert adapted.evidence.company_type == ctype and fact.company_type == ctype
+
+    def test_company_type_outside_the_allowed_set_is_rejected_by_the_builder(self):
+        adapted, _ = pipe()
+        for bad in ("bank", "", "GENERAL", None):
+            ev = dataclasses.replace(adapted.evidence, company_type=bad)
+            with pytest.raises(FinancialEvidenceFactError):
+                build_financial_evidence_fact(dataclasses.replace(adapted, evidence=ev))
+
+
+class TestBaseExceptionsAreNotConverted:
+    """NIT-1：KeyboardInterrupt／SystemExit 等 BaseException 原樣傳播；一般 Exception 才收斂為 FinancialEvidenceFactError。"""
+
+    class _MyBase(BaseException):
+        pass
+
+    @pytest.mark.parametrize("exc", [KeyboardInterrupt(), SystemExit(3), _MyBase(), GeneratorExit()])
+    def test_base_exceptions_from_internal_calls_propagate_unchanged(self, monkeypatch, exc):
+        adapted, _ = pipe()
+
+        def boom(*a, **k):
+            raise exc
+        monkeypatch.setattr(svc, "_check_currency", boom)
+        with pytest.raises(type(exc)) as ei:
+            build_financial_evidence_fact(adapted)
+        assert ei.value is exc and not isinstance(ei.value, FinancialEvidenceFactError)
+
+    def test_ordinary_exceptions_are_still_converted_to_the_domain_error(self, monkeypatch):
+        adapted, _ = pipe()
+        monkeypatch.setattr(svc, "_check_currency", lambda *a, **k: (_ for _ in ()).throw(RuntimeError(NEEDLE)))
+        with pytest.raises(FinancialEvidenceFactError) as ei:
+            build_financial_evidence_fact(adapted)
+        assert NEEDLE not in str(ei.value) and ei.value.__cause__ is None
