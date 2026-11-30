@@ -133,7 +133,7 @@ FRESHNESS_STATES: frozenset = frozenset({FRESHNESS_FRESH, FRESHNESS_STALE, FRESH
 #: 鏡像 `src/data/stock/stock_latest_ohlcv.SOURCE_FINMIND_STOCK_PRICE`／`stock_local_ohlcv.SOURCE_LOCAL_IMPORT`（測試逐字對照）。
 SOURCE_LABEL_FINMIND_STOCK_PRICE = "FinMind:TaiwanStockPrice:raw_http"
 SOURCE_LABEL_LOCAL_IMPORT = "本機匯入（使用者提供檔案）"
-#: 鏡像 `src/data/stock/twse_daily_ohlcv.SOURCE_LABEL`（逐字；測試比對）。
+#: 鏡像 A 的 TWSE 11549 單日解析模組之來源顯名常數（逐字；測試比對）。
 SOURCE_LABEL_TWSE_DAILY_11549 = "證交所（TWSE）上市個股日成交資訊｜資料集 11549｜OGDL 第1版"
 SOURCE_LABELS: frozenset[str] = frozenset({SOURCE_LABEL_FINMIND_STOCK_PRICE, SOURCE_LABEL_TWSE_DAILY_11549, SOURCE_LABEL_LOCAL_IMPORT})
 LOCAL_SOURCE_LABELS: frozenset[str] = frozenset({SOURCE_LABEL_LOCAL_IMPORT})
