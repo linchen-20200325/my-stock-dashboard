@@ -40,18 +40,38 @@
     是本檔**硬編碼字樣**，接線時須過 Copy Gate／三軸字樣守衛。
 
 ⚠️ 未驗：本檔以 `build_stock_research_facts` 與 `OhlcvRow` 原始碼為準，**尚未**與真實 FinMind 回應做端對端核對（本批無接線）。
+
+═══ 研究證據呈現（R23.94／R23.95 U1；`with_research_evidence`）═══
+`with_research_evidence(vm, evidence)`：**純函式**，把 `StockResearchEvidence`（L0 契約型別）掛成 VM 的**可選**唯讀「研究證據區」
+（`LocalLookupResultVM.research_evidence`，預設 None；欄位名刻意不叫 `evidence`——A 的 L3 測試以名稱斷言 VM 無 `evidence` 欄位）。VM **只攜帶顯示字串與 tone**；L5 只吃 VM，不引用 adapter／證據模組。
+- **無證據**（`evidence is None`）：**回傳同一個 `vm`（身分相同）**＝輸出與現況逐位元相同。
+- **VM 顯示範圍優先**：證據有值但 VM 格因顯示範圍／驗證而缺值者，格子維持既有「⬜ 資料未備」，**不從證據反補**、不造原因；
+  缺值尾綴原因**只依證據項的實際 `missing_reason` 碼**（`EVIDENCE_REASON_TEXT` 固定短句，不從字串猜）。VM 有值的格不改。
+- **新鮮度三態**：fresh／stale 沿用既有字樣（`資料日在規則內`／`TEXT_STALE_DAYS_FMT`）；**undeterminable（None／負天數）**：卡頭 chip 改為既有未知字樣
+  `TEXT_RISK_CAP_UNDETERMINABLE`、去掉「資料正常／資料過期」宣稱與過期說明，**保留價量**；不改任何正式規則。證據新鮮度與 VM 狀態互相矛盾 → fail closed。
+- **限制句**：證據 `limitations` **逐字**（去重；去掉與既有 notes 重複者）；有證據時既有 notes 內的 `TEXT_LIMIT_UNADJUSTED`（寫死「由使用者聲明」）改由證據口徑句取代，
+  保留「日K非即時」。證據契約的 session-only 正式句（canonical，含英文 session）**不改**；UI 顯示用語意等價的中文候選
+  `TEXT_EVID_SESSION_ONLY_UI`（**候選，待 Copy Gate**）。證據區與「🤖 研究解釋：尚未啟用 ⬜」明確分離（後者不變）。
+- **失敗**：證據／VM 型別錯、代號或資料日與 VM 不符、新鮮度與 VM 狀態矛盾、未知缺值碼 → 丟固定去敏 `LocalLookupEvidenceError`（`ValueError` 子類，
+  訊息只有固定短碼）；呼叫端（L3 薄入口）以 `except Exception` 包住後清掉證據；`BaseException` 原樣傳播。`vm.has_data` 為 False（未載入／失敗／缺資料）→ 回傳原 `vm`（證據不顯示）。
+- 本檔**不 import adapter**；證據契約模組於函式內才 import（證據契約本身 import 本檔的字樣常數，頂層 import 會循環）。
+- ⚠️ 新增字樣（`TEXT_EVID_*`、`EVIDENCE_REASON_TEXT`）皆為**候選，待 Copy Gate**；暫不新增 RSI／過熱列，也不定義「支持／反證」。
 """
 from __future__ import annotations
 
 import math
 import numbers
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from typing import TYPE_CHECKING
 
 from shared.ui2_contract.quote_view import (
-    CHIP_TEXT, CLOSE_DISPLAY_MAX, CLOSE_DISPLAY_MIN, NOTICE_TEXT, VALUE_BEARING, QuoteView, QuoteViewState,
+    CHIP_TEXT, CLOSE_DISPLAY_MAX, CLOSE_DISPLAY_MIN, NOTICE_TEXT, TEXT_FETCHED_AT_UNKNOWN, VALUE_BEARING, QuoteView, QuoteViewState,
 )
-from shared.ui2_contract.text import TEXT_MISSING_NOT_READY
+from shared.ui2_contract.text import TEXT_MISSING_NOT_READY, TEXT_RISK_CAP_UNDETERMINABLE, TEXT_STALE_DAYS_FMT
 from shared.ui2_contract.tones import ChipTone
+
+if TYPE_CHECKING:                                    # 型別標註專用；執行期不 import（證據契約頂層 import 本檔，會循環）
+    from shared.ui2_contract.stock_research_evidence import StockResearchEvidence
 
 # ── 字樣（本檔新增；不改 `text.py`）────────────────────────────────────
 TEXT_MISSING = TEXT_MISSING_NOT_READY                 # 「⬜ 資料未備」（沿用既有字樣，不新造）
@@ -68,6 +88,26 @@ TEXT_LOCAL_NO_FILES = "受控目錄內沒有可選的日K檔"
 TEXT_LOCAL_FAILED_CHIP = CHIP_TEXT[QuoteViewState.FETCH_FAILED]
 TEXT_LOCAL_FAILED_NOTICE = NOTICE_TEXT[QuoteViewState.FETCH_FAILED] or ""
 SOURCE_SEP = "｜"
+
+# ── 研究證據區字樣（⚠️ 皆為候選，待 Copy Gate；重用既有者已標註）──────────────────────────
+TEXT_EVID_FRESHNESS_LABEL = "新鮮度"
+TEXT_EVID_FRESH = "資料日在規則內"                    # 同 `src/services/ui2/data_page` 的 ITEM_TEXT_IN_RULE（測試逐字比對；L0 不得 import L3）
+TEXT_EVID_STALE_FMT = TEXT_STALE_DAYS_FMT            # 既有「⚠ 過期 {n} 天」
+TEXT_EVID_UNDETERMINABLE = TEXT_RISK_CAP_UNDETERMINABLE   # 既有「⬜ 無法判定」
+TEXT_EVID_LIMITATIONS_LABEL = "限制"
+#: 證據契約的 session-only canonical 句含英文「session」（命中 `ENGINEERING_VOCAB`），故 UI 用語意等價的中文候選；canonical 句不改。
+TEXT_EVID_SESSION_ONLY_UI = "此研究證據僅供本次查詢使用，不跨查詢保存。"
+#: 缺值原因碼 → 固定短句（P-M3d 候選）。**只依實際碼**；碼不在表內＝fail closed。
+EVIDENCE_REASON_TEXT = {
+    "insufficient_bars": "根數不足",
+    "no_variation": "收盤價無變動",
+    "unrepresentable": "數值無法穩定計算",
+    "unknown": "原因未知",
+    "not_evaluated": "未評估",
+}
+#: 證據項 key → 本卡指標格 key（其餘證據項本批不顯示）。
+EVIDENCE_TO_CELL_KEY = {"ma_20": "ma20", "ma_240": "ma240", "bias20_pct": "bias20", "volume_ratio5": "vol_ratio5",
+                        "support_20d": "support", "resistance_20d": "resistance"}
 
 # ── 顯示範圍（具名、可調；單位錯誤防線，同 quote_view 的 CLOSE_DISPLAY_*）────────
 PRICE_DISPLAY_MIN = CLOSE_DISPLAY_MIN
@@ -91,6 +131,24 @@ class LocalLookupCell:
 
 
 @dataclass(frozen=True)
+class LocalLookupEvidenceSection:
+    """研究證據區（唯讀、只有顯示字串與 tone；L5 只吃它）。`limitations` 為證據句**逐字**（已去重、不含 session-only canonical 句）。"""
+    source_text: str
+    as_of_text: str
+    fetched_at_text: str
+    freshness_label: str
+    freshness_text: str
+    freshness_tone: ChipTone
+    limitations_label: str
+    limitations: tuple[str, ...]
+    session_text: str
+
+
+class LocalLookupEvidenceError(ValueError):
+    """`with_research_evidence` 的固定去敏錯誤：訊息只有固定短碼（不含任何輸入內容）。"""
+
+
+@dataclass(frozen=True)
 class LocalLookupResultVM:
     state: QuoteViewState
     chip_text: str
@@ -106,6 +164,7 @@ class LocalLookupResultVM:
     indicators: tuple[LocalLookupCell, ...]
     notes: tuple[str, ...]
     research_text: str
+    research_evidence: LocalLookupEvidenceSection | None = None   # 可選唯讀證據區；None＝與現況逐位元相同
 
 
 # ── 數值驗證／格式化（缺值一律明確字樣，不補 0）────────────────────────────
@@ -238,3 +297,93 @@ def build_local_lookup_result(
         has_data=True, close_text=quote.value_text, as_of_text=f"資料日 {fact.trade_date}",
         fetched_at_text=quote.fetched_at_text, source_text=source_text,
         ohlcv=ohlcv, indicators=indicators, notes=(TEXT_LIMIT_UNADJUSTED, TEXT_LIMIT_NOT_REALTIME), **base)
+
+
+# ── 研究證據呈現 ─────────────────────────────────────────────────────────────
+ERR_VM_TYPE = "evidence_vm_type_invalid"
+ERR_EVIDENCE_TYPE = "evidence_type_invalid"
+ERR_ALREADY_ATTACHED = "evidence_already_attached"
+ERR_MISMATCH = "evidence_mismatch"
+ERR_FRESHNESS_CONFLICT = "evidence_freshness_conflict"
+ERR_REASON_UNKNOWN = "evidence_reason_unknown"
+ERR_SHAPE = "evidence_shape_invalid"
+
+
+def _evidence_error(code: str) -> LocalLookupEvidenceError:
+    return LocalLookupEvidenceError(code)
+
+
+def _evidence_cells(cells: tuple[LocalLookupCell, ...], items: dict, missing_status) -> tuple[LocalLookupCell, ...]:
+    """VM 缺值格 ＋ 證據項為 MISSING（實際碼）→ 尾綴原因；其餘格（含 VM 有值者、證據有值但 VM 範圍不符者）一律不變。"""
+    by_cell = {cell_key: items.get(ev_key) for ev_key, cell_key in EVIDENCE_TO_CELL_KEY.items()}
+    out = []
+    for c in cells:
+        it = by_cell.get(c.key)
+        if c.is_missing and it is not None and it.status is missing_status:
+            text = EVIDENCE_REASON_TEXT.get(it.missing_reason)
+            if text is None:
+                raise _evidence_error(ERR_REASON_UNKNOWN)
+            c = replace(c, value_text=f"{TEXT_MISSING}（{text}）")
+        out.append(c)
+    return tuple(out)
+
+
+def with_research_evidence(vm: LocalLookupResultVM, evidence: "StockResearchEvidence | None") -> LocalLookupResultVM:
+    """把研究證據掛到結果 VM（見模組 docstring）。純函式、不改輸入；`evidence is None` → 回傳**同一個** `vm`。"""
+    if evidence is None:
+        return vm
+    from shared.ui2_contract import stock_research_evidence as E                  # 函式內 import：避免與證據契約循環
+    from shared.ui2_contract.models import FieldState, JudgementState
+    if not isinstance(vm, LocalLookupResultVM):
+        raise _evidence_error(ERR_VM_TYPE)
+    if not isinstance(evidence, E.StockResearchEvidence):
+        raise _evidence_error(ERR_EVIDENCE_TYPE)
+    if vm.research_evidence is not None:
+        raise _evidence_error(ERR_ALREADY_ATTACHED)
+    if not vm.has_data:                                                            # 未載入／失敗／缺資料：沒有價量可附證據，不顯示證據
+        return vm
+    broken = False
+    try:
+        if vm.symbol != evidence.symbol or vm.as_of_text != f"資料日 {evidence.as_of}":
+            raise _evidence_error(ERR_MISMATCH)
+        fresh = evidence.freshness
+        if fresh is FieldState.OK:
+            if vm.state is not QuoteViewState.OK:
+                raise _evidence_error(ERR_FRESHNESS_CONFLICT)
+            fresh_text, tone = TEXT_EVID_FRESH, ChipTone.NEUTRAL_INFO
+        elif fresh is FieldState.STALE:
+            if vm.state is not QuoteViewState.STALE or evidence.staleness_days is None:
+                raise _evidence_error(ERR_FRESHNESS_CONFLICT)
+            fresh_text, tone = TEXT_EVID_STALE_FMT.format(n=evidence.staleness_days), ChipTone.WARNING
+        elif fresh is JudgementState.UNDETERMINABLE:
+            fresh_text, tone = TEXT_EVID_UNDETERMINABLE, ChipTone.NEUTRAL_INFO
+        else:
+            raise _evidence_error(ERR_SHAPE)
+        items = {i.key: i for i in evidence.items}
+        indicators = _evidence_cells(vm.indicators, items, FieldState.MISSING)
+        fa = evidence.fetched_at
+        fetched = TEXT_FETCHED_AT_UNKNOWN if fa is None else f"抓取時間 {fa.isoformat()}"
+        source = f"來源 {evidence.source_label}"
+        if evidence.source_user_declared:
+            source = f"{source}{SOURCE_SEP}{TEXT_SOURCE_USER_DECLARED}"
+        notes = tuple(n for n in vm.notes if n != TEXT_LIMIT_UNADJUSTED)            # 口徑句改由證據（逐字）提供
+        seen, lims = set(notes), []
+        for sentence in evidence.limitations:
+            if sentence == E.LIMITATION_SESSION_ONLY or sentence in seen:           # session 句另列（UI 候選）；重複句去重
+                continue
+            seen.add(sentence)
+            lims.append(sentence)
+        section = LocalLookupEvidenceSection(
+            source_text=source, as_of_text=vm.as_of_text, fetched_at_text=fetched,
+            freshness_label=TEXT_EVID_FRESHNESS_LABEL, freshness_text=fresh_text, freshness_tone=tone,
+            limitations_label=TEXT_EVID_LIMITATIONS_LABEL, limitations=tuple(lims), session_text=TEXT_EVID_SESSION_ONLY_UI)
+        head = {}
+        if fresh is JudgementState.UNDETERMINABLE:                                  # 不得宣稱「資料正常」或「資料過期」；保留價量
+            head = dict(chip_text=TEXT_EVID_UNDETERMINABLE, tone=ChipTone.NEUTRAL_INFO, notice_text=None)
+        return replace(vm, indicators=indicators, notes=notes, research_evidence=section, **head)
+    except LocalLookupEvidenceError:
+        raise
+    except Exception:                                                              # noqa: BLE001 — 任何壞形狀都收斂成固定碼；BaseException 傳播
+        broken = True
+    if broken:                                                                     # 在 except 區塊之外拋出：`__context__` 為 None（不帶任何原文）
+        raise _evidence_error(ERR_SHAPE)
