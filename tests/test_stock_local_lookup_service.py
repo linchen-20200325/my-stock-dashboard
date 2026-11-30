@@ -1754,6 +1754,7 @@ class TestStaticGuards:
         "src.compute.strategy.stock_research_facts",
         "src.data.stock.stock_latest_ohlcv",
         "src.data.stock.stock_local_ohlcv",
+        "src.services.stock_research_evidence_adapter",     # R23.94 U1：唯一核准的 L3→L3 引用（證據 adapter；只許 public 符號）
     }
 
     def _imports(self):
@@ -2181,3 +2182,276 @@ def test_module_import_is_side_effect_free_on_filesystem(monkeypatch):
         exec(code, ns)                                              # noqa: S102 — 受測的是頂層無副作用
         assert callable(ns["run_local_lookup"])
     importlib.import_module("src.services.stock_local_lookup_service")
+
+
+# ═══ 8. 研究證據旁路（R23.94 U1：同源同次、預設輸出不變、失敗去敏不阻查詢）═════════════════
+import dataclasses as _dc
+import inspect as _inspect
+
+from shared.ui2_contract import stock_research_evidence as _EV
+
+
+def _run_ev(world, request, *, environ=None, now=NOW, repo_root="__default__", cwd="__default__"):
+    env = {ENV: str(world["data"])} if environ is None else environ
+    return svc.run_local_lookup_with_evidence(
+        request, environ=env, now=now,
+        repo_root=world["repo"] if repo_root == "__default__" else repo_root,
+        cwd=world["cwd"] if cwd == "__default__" else cwd)
+
+
+def _items(ev):
+    return {i.key: i for i in ev.items}
+
+
+class TestResearchEvidenceSideChannel:
+    def test_public_signatures_and_default_output_are_unchanged(self, world):
+        assert list(_inspect.signature(svc.run_local_lookup).parameters) == ["request", "environ", "now", "repo_root", "cwd", "os_name"]
+        assert (list(_inspect.signature(svc.run_local_lookup_with_evidence).parameters)
+                == list(_inspect.signature(svc.run_local_lookup).parameters))
+        _put(world)
+        plain = _run(world, _query())
+        resp, ev = _run_ev(world, _query())
+        assert resp == plain and plain.ok is True and ev is not None                  # 回應逐位元相同；證據只是旁路
+        assert "evidence" not in {f.name for f in _dc.fields(type(plain))} | {f.name for f in _dc.fields(type(plain.vm))}
+        assert plain.vm.research_text == "🤖 研究解釋：尚未啟用 ⬜"                      # AI 解釋字樣不動，證據與它分離
+
+    def test_default_path_never_builds_evidence(self, world, monkeypatch):
+        _put(world)
+        calls = []
+        monkeypatch.setattr(svc, "build_stock_research_evidence", lambda *a, **k: calls.append(1))
+        assert _run(world, _query()).ok is True
+        assert calls == []                                                            # run_local_lookup 零證據呼叫
+
+    def test_same_source_same_pass_facts_computed_once_and_shared(self, world, monkeypatch):
+        _put(world)
+        facts_seen, parse_calls, ev_args = [], [], []
+        real_f, real_p, real_e = svc.build_stock_research_facts, svc.parse_local_ohlcv_csv, svc.build_stock_research_evidence
+
+        def spy_f(*a, **k):
+            f = real_f(*a, **k)
+            facts_seen.append(f)
+            return f
+
+        def spy_p(data, *a, **k):
+            if data:
+                parse_calls.append(1)                                                 # 非空資料的解析（空 bytes 是代號探測）
+            return real_p(data, *a, **k)
+
+        def spy_e(*a, **k):
+            ev_args.append((a, k))
+            return real_e(*a, **k)
+
+        monkeypatch.setattr(svc, "build_stock_research_facts", spy_f)
+        monkeypatch.setattr(svc, "parse_local_ohlcv_csv", spy_p)
+        monkeypatch.setattr(svc, "build_stock_research_evidence", spy_e)
+        resp, ev = _run_ev(world, _query())
+        assert resp.ok and ev is not None
+        assert len(facts_seen) == 1 and parse_calls == [1] and len(ev_args) == 1      # facts 只算一次、只解析一次、證據只組一次
+        (a, k), = ev_args
+        assert a[0] is facts_seen[0]                                                   # 同一個 facts 物件（不重算、不手造）
+        assert k["fetched_at"] is None and k["source_user_declared"] is True
+        assert k["symbol"] == "0050" and k["staleness_days"] == 1                      # 資料日 6/30、台北今日 7/1
+        assert "basis_verified" not in k and set(k) == {"symbol", "source_label", "staleness_days", "fetched_at", "source_user_declared"}
+
+    def test_evidence_fields_come_from_the_same_pass(self, world):
+        _put(world)
+        resp, ev = _run_ev(world, _query())
+        assert isinstance(ev, _EV.StockResearchEvidence)
+        assert ev.symbol == "0050" and ev.as_of == END.isoformat() and ev.bar_count == 30
+        assert END.isoformat() in resp.vm.as_of_text                                   # 卡片的資料日與證據的 as_of 來自同一次
+        assert ev.fetched_at is None                                                   # 未知，不推定
+        assert ev.source_user_declared is True and ev.price_basis_verified is False and ev.price_basis == "unadjusted_declared"
+        assert resp.vm.source_text is not None and ev.source_label in resp.vm.source_text
+        assert ev.freshness == _EV.FRESHNESS_FRESH and ev.staleness_days == 1
+        assert _EV.LIMITATION_SESSION_ONLY in ev.limitations
+        it = _items(ev)
+        assert it["close"].value == 130.0 and it["ma_20"].value is not None           # 收盤 = 101+29；MA20 有值
+
+    def test_evidence_values_equal_the_facts_values(self, world, monkeypatch):
+        _put(world)
+        seen = []
+        real = svc.build_stock_research_facts
+        monkeypatch.setattr(svc, "build_stock_research_facts", lambda *a, **k: (seen.append(real(*a, **k)), seen[-1])[1])
+        _resp, ev = _run_ev(world, _query())
+        f = seen[0]
+        it = _items(ev)
+        assert it["ma_20"].value == float(f.ma[20]) and it["bias20_pct"].value == float(f.bias20_pct)
+        assert it["support_20d"].value == float(f.support_20d) and it["resistance_20d"].value == float(f.resistance_20d)
+        assert it["volume_ratio5"].value == float(f.volume_ratio5)
+
+    def test_missing_values_are_none_with_reason_not_zero(self, world):
+        _put(world, data=_csv(n=5))
+        resp, ev = _run_ev(world, _query())
+        assert resp.ok and ev is not None
+        it = _items(ev)
+        for k in ("ma_240", "rsi14"):
+            assert it[k].value is None and it[k].missing_reason == _EV.REASON_INSUFFICIENT_BARS, k
+        assert not [i for i in ev.items if i.value == 0 and i.value is not None and i.key.startswith(("ma_", "rsi"))]
+        assert all(i.value is None for i in ev.items if i.status == _EV.FieldState.MISSING)
+
+    def test_stale_is_reported_as_stale_not_upgraded(self, world):
+        _put(world, data=_csv(end=date(2026, 6, 1)))
+        resp, ev = _run_ev(world, _query())
+        assert resp.ok and ev.freshness == _EV.FRESHNESS_STALE and ev.staleness_days > STALE_DAYS_DAILY
+        assert {i.status for i in ev.items if i.value is not None} == {_EV.FieldState.STALE}
+
+    @pytest.mark.parametrize("days", [None, -3])
+    def test_unknown_or_negative_staleness_is_undeterminable_never_fresh(self, world, monkeypatch, days):
+        _put(world)
+        monkeypatch.setattr(svc, "staleness_days", lambda *a, **k: days)
+        resp, ev = _run_ev(world, _query())
+        assert resp.ok is True and ev.freshness == _EV.FRESHNESS_UNDETERMINABLE and ev.staleness_days is None
+        assert all(i.value is None for i in ev.items) and all(i.status in (_EV.FieldState.NOT_EVALUATED, _EV.FieldState.MISSING) for i in ev.items)
+        assert resp == _run(world, _query())                                          # 原回應（含既有「視為過期」行為）完全不變
+
+    def test_wrong_symbol_and_every_failure_leave_no_evidence_and_same_response(self, world):
+        _put(world, data=_csv(symbol="2330"))
+        resp, ev = _run_ev(world, _query(symbol="0050"))                              # 檔內是別的代號
+        assert resp == _run(world, _query(symbol="0050")) and resp.ok is False and ev is None
+        for req, env in ((_list(), None), (_query(symbol="ABC"), None), (_query(filename="nope.csv"), None),
+                         (_query(), {})):                                              # list／壞代號／檔不存在／旗標關
+            r, e = _run_ev(world, req, environ=env)
+            assert e is None and r == _run(world, req, environ=env)
+
+    def test_flag_off_or_non_local_paths_have_zero_caller(self, world, monkeypatch):
+        _put(world)
+        calls = []
+        monkeypatch.setattr(svc, "build_stock_research_evidence", lambda *a, **k: calls.append(1))
+        assert _run_ev(world, _query(), environ={})[1] is None
+        assert _run_ev(world, _query(proof=_proof(bind="0.0.0.0")))[1] is None
+        assert _run_ev(world, _query(proof=_proof(proxies=("x-forwarded-for",))))[1] is None
+        assert _run_ev(world, _query(proof=_proof(present=False)))[1] is None
+        assert calls == []                                                             # 隔離判定在前：非本機路徑連證據函式都不碰
+
+    @pytest.mark.parametrize("exc", [ValueError("ZZSECRETMARKZZ https://x?token=abc"), TypeError("ZZSECRETMARKZZ")])
+    def test_evidence_failure_is_desensitised_and_does_not_block_the_quote(self, world, monkeypatch, exc):
+        _put(world)
+        plain = _run(world, _query())
+        monkeypatch.setattr(svc, "build_stock_research_evidence", lambda *a, **k: (_ for _ in ()).throw(exc))
+        resp, ev = _run_ev(world, _query())
+        assert ev is None and resp == plain and resp.ok is True and resp.vm.has_data is True
+        assert "ZZSECRETMARKZZ" not in repr(resp)
+
+    def test_interrupts_from_the_evidence_builder_are_not_swallowed(self, world, monkeypatch):
+        _put(world)
+        monkeypatch.setattr(svc, "build_stock_research_evidence", lambda *a, **k: (_ for _ in ()).throw(KeyboardInterrupt()))
+        with pytest.raises(KeyboardInterrupt):
+            _run_ev(world, _query())
+
+    def test_no_stale_evidence_survives_into_the_next_call(self, world):
+        _put(world)
+        _r1, ev1 = _run_ev(world, _query())
+        assert ev1 is not None
+        _r2, ev2 = _run_ev(world, _query(symbol="2330"))                              # 檔內是 0050：這次必失敗
+        assert ev2 is None
+        _r3, ev3 = _run_ev(world, _query())
+        assert ev3 == ev1 and ev3 is not ev1                                           # 每次重新組裝，不重用舊物件
+
+    def test_nothing_is_persisted_or_cached(self, world):
+        _put(world)
+        before = sorted((p.name, p.stat().st_mtime_ns, p.stat().st_size) for p in world["data"].iterdir())
+        tree_before = sorted(str(p) for p in world["tmp"].rglob("*"))
+        env = {ENV: str(world["data"])}
+        env_before = dict(env)
+        _run_ev(world, _query(), environ=env)
+        assert sorted((p.name, p.stat().st_mtime_ns, p.stat().st_size) for p in world["data"].iterdir()) == before
+        assert sorted(str(p) for p in world["tmp"].rglob("*")) == tree_before
+        assert env == env_before
+        mutable = [n for n, v in vars(svc).items() if not n.startswith("__") and isinstance(v, (list, dict, set, bytearray))]
+        assert mutable == []                                                           # 模組層無可變狀態（無快取／sink 殘留）
+
+    def test_works_without_any_ai_configuration(self, world, monkeypatch):
+        for k in ("GEMINI_API_KEY", "GOOGLE_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY"):
+            monkeypatch.delenv(k, raising=False)
+        _put(world)
+        resp, ev = _run_ev(world, _query())
+        assert resp.ok and ev is not None and resp.vm.research_text == "🤖 研究解釋：尚未啟用 ⬜"
+
+    def test_evidence_is_never_returned_for_a_non_ok_response(self, world, monkeypatch):
+        _put(world)
+        real = svc._assemble
+        monkeypatch.setattr(svc, "_assemble", lambda data, sym, today, sink=None: (sink.append("STALE-EVIDENCE") if sink is not None else None,
+                                                                                 svc._fail(OP_QUERY, REASON_PARSE_FAILED))[1])
+        resp, ev = _run_ev(world, _query())
+        assert resp.ok is False and ev is None                                         # 失敗回應一律不帶證據（即使 sink 被塞了東西）
+        assert real is not None
+
+    def test_the_service_imports_only_the_approved_evidence_symbols(self):
+        tree = ast.parse(SVC_PATH.read_text(encoding="utf-8"))
+        got = {n.module: {a.name for a in n.names} for n in ast.walk(tree)
+               if isinstance(n, ast.ImportFrom) and n.module and "stock_research_evidence" in n.module}
+        assert got == {"src.services.stock_research_evidence_adapter": {"build_stock_research_evidence"},
+                       "shared.ui2_contract.stock_research_evidence": {"StockResearchEvidence"}}
+
+
+# ═══ 9. 證據失敗範圍（R23.94 SF-1／SF-2：任何 Exception 只讓證據缺席；BaseException 照常傳播；不留舊證據）═══════
+class _CustomEvError(Exception):
+    pass
+
+
+class _CustomInterrupt(KeyboardInterrupt):
+    pass
+
+
+class _CustomBase(BaseException):
+    pass
+
+
+_EV_SECRET = "ZZSECRETMARKZZ https://x.example/?token=abc /tmp/secret"
+_EV_EXCS = [RuntimeError, KeyError, AttributeError, ZeroDivisionError, OverflowError, MemoryError, _CustomEvError, ValueError, TypeError,
+            OSError, AssertionError]
+
+
+class TestEvidenceFailureScope:
+    @pytest.mark.parametrize("exc_type", _EV_EXCS, ids=[e.__name__ for e in _EV_EXCS])
+    def test_any_exception_leaves_the_quote_intact_and_identical(self, world, monkeypatch, caplog, exc_type):
+        _put(world)
+        plain = _run(world, _query())
+        monkeypatch.setattr(svc, "build_stock_research_evidence", lambda *a, **k: (_ for _ in ()).throw(exc_type(_EV_SECRET)))
+        with caplog.at_level(0):
+            resp, ev = _run_ev(world, _query())
+        assert ev is None and resp == plain and resp.ok is True and resp.vm.has_data is True       # 價量回應完整保留，逐位元同預設
+        for bad in ("ZZSECRETMARKZZ", "http", "token", "/tmp"):
+            assert bad not in repr(resp) and bad not in caplog.text, bad                             # 結果與 log 皆不含原文
+
+    @pytest.mark.parametrize("exc", [KeyboardInterrupt(), SystemExit(2), _CustomInterrupt(), _CustomBase(_EV_SECRET), GeneratorExit()],
+                             ids=["KeyboardInterrupt", "SystemExit", "CustomKeyboardInterrupt", "CustomBaseException", "GeneratorExit"])
+    def test_base_exceptions_propagate_and_leave_no_residue(self, world, monkeypatch, exc):
+        _put(world)
+        monkeypatch.setattr(svc, "build_stock_research_evidence", lambda *a, **k: (_ for _ in ()).throw(exc))
+        with pytest.raises(type(exc)):
+            _run_ev(world, _query())
+        assert vars(svc.run_local_lookup_with_evidence) == {} and vars(svc.run_local_lookup) == {}   # 無函式屬性快取
+        monkeypatch.undo()
+        resp, ev = _run_ev(world, _query())                                                          # 之後的呼叫完全正常，且是新組裝的證據
+        assert resp.ok and ev is not None
+
+    def test_second_call_failure_never_shows_the_previous_evidence(self, world, monkeypatch):
+        """自帶「先成功一次」前置（不依賴測試順序）：第一次成功有證據；第二次 adapter 擲例外但原查詢 ok → 證據必為 None，不是上次那一份。"""
+        _put(world)
+        resp1, ev1 = _run_ev(world, _query())
+        assert resp1.ok and ev1 is not None
+        monkeypatch.setattr(svc, "build_stock_research_evidence", lambda *a, **k: (_ for _ in ()).throw(RuntimeError(_EV_SECRET)))
+        resp2, ev2 = _run_ev(world, _query())
+        assert resp2.ok is True and resp2 == resp1 and ev2 is None
+        assert vars(svc.run_local_lookup_with_evidence) == {}
+        monkeypatch.undo()
+        resp3, ev3 = _run_ev(world, _query())
+        assert ev3 == ev1 and ev3 is not ev1                                                         # 恢復後是重新組裝，不是舊物件
+
+    def test_failure_on_a_different_symbol_file_also_leaves_no_old_evidence(self, world, monkeypatch):
+        _put(world, name="a.csv")
+        _put(world, name="b.csv", data=_csv(symbol="2330"))
+        _r, ev_a = _run_ev(world, _query(filename="a.csv", symbol="0050"))
+        assert ev_a is not None
+        monkeypatch.setattr(svc, "build_stock_research_evidence", lambda *a, **k: (_ for _ in ()).throw(KeyError("x")))
+        r2, ev_b = _run_ev(world, _query(filename="b.csv", symbol="2330"))
+        assert r2.ok and ev_b is None
+
+    def test_the_evidence_except_clause_is_exception_not_base_and_not_narrow(self):
+        tree = ast.parse(SVC_PATH.read_text(encoding="utf-8"))
+        fn = next(n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == "_assemble")
+        handlers = [h for t in ast.walk(fn) if isinstance(t, ast.Try) for h in t.handlers
+                    if any(isinstance(c, ast.Call) and getattr(c.func, "id", "") == "build_stock_research_evidence"
+                           for b in t.body for c in ast.walk(b))]
+        assert len(handlers) == 1 and ast.unparse(handlers[0].type) == "Exception" and handlers[0].name is None   # 不取 `as e`：沒有任何路徑能碰原文
