@@ -27,7 +27,10 @@
 
 ═══ 限制（據實）═══
 建構子要求 `cooldown_s < ttl_s`（否則 TTL 內永遠無法刷新）。fetch 回傳的 Mapping 不被信任：不信 `len()`、迭代時計數、超過上限即中止；
-驗證階段的任何例外（`__iter__`／`items()`／`__getitem__`／`__len__`）一律回固定碼 `table_invalid`，不帶出原文。
+驗證階段的任何例外（`__iter__`／`items()`／`__getitem__`）一律回固定碼 `table_invalid`，不帶出原文。
+**精確型別**：鍵必須是精確 `str`、`as_of` 必須是精確 `date`、列值只認精確標量與精確 `tuple`／`frozenset`（元素數 ≤ `MAX_ROW_ELEMENTS`、深度 ≤ `MAX_VALUE_DEPTH`），
+子類一律拒（`rows_invalid`／`as_of_invalid`），不執行其 `__iter__`／`__eq__`／`__hash__`，避免以可子類化的容器無限迭代卡死單飛。
+不依賴 `len(rows)`：以自建 dict 的 len 對迭代計數比對，自洽的重複鍵 Mapping → `rows_invalid`。
 單槽（容量 1 張表）、`MAX_TABLE_ROWS` 列上限（依據：上市＋ETF 約 1,000～1,500 列，取寬鬆具名上限，待 B／G 確認）；列值只做「不可變」檢查，不驗內容；
 不處理多進程（單進程內的 Lock）。無 production caller。
 """
@@ -71,16 +74,30 @@ MSG_NOW_TYPE = "now must be an aware datetime"
 MSG_NOW_RANGE = "now is outside the supported range"
 MSG_FETCH_TYPE = "fetch must be callable"
 
-_IMMUTABLE_SCALARS = (str, int, float, bool, type(None), date, bytes)
+#: 單一列值（含巢狀）中單一 tuple／frozenset 的元素數上限；迭代前以內建 len 檢查（精確型別的 len 才可信）。
+MAX_ROW_ELEMENTS: int = 64
+#: 列值巢狀深度上限（外層 tuple 為深度 0；超過即拒）。
+MAX_VALUE_DEPTH: int = 4
+
+# 只認**精確型別**（`type(x) is …`）：子類可覆寫 __iter__／__eq__／__hash__／__len__，一律不信任。
+_EXACT_SCALAR_TYPES = (str, int, float, bool, type(None), date, bytes)
+
+
+def _is_exact_scalar(v: object) -> bool:
+    t = type(v)
+    return any(t is s for s in _EXACT_SCALAR_TYPES)            # 用身分比較，不呼叫（可能被覆寫的）型別 __eq__
 
 
 def _immutable_value(v: object, depth: int = 0) -> bool:
-    """列值必須是不可變（str／數字／bool／None／date／bytes，或由它們組成的 tuple／frozenset）。"""
-    if depth > 4:
+    """列值必須是不可變且**精確型別**：標量（str／int／float／bool／None／date／bytes）或由它們組成的精確 tuple／frozenset。
+    子類（含 str／int／date／tuple／frozenset 子類）一律拒；迭代前先以內建 len 檢查元素數上限（不信任子類的 __iter__／__len__）。"""
+    if depth > MAX_VALUE_DEPTH:
         return False
-    if isinstance(v, _IMMUTABLE_SCALARS):
+    if _is_exact_scalar(v):
         return True
-    if isinstance(v, (tuple, frozenset)):
+    if type(v) is tuple or type(v) is frozenset:
+        if len(v) > MAX_ROW_ELEMENTS:
+            return False
         return all(_immutable_value(x, depth + 1) for x in v)
     return False
 
@@ -126,11 +143,11 @@ def _validate_table(raw: object, max_rows: int) -> tuple[Mapping[str, object] | 
     rows, as_of = raw
     if as_of is None:
         return None, None, CODE_AS_OF_MISSING
-    if not isinstance(as_of, date) or isinstance(as_of, datetime):
+    if type(as_of) is not date:                               # 精確 date：datetime 與任何 date 子類一律拒
         return None, None, CODE_AS_OF_INVALID
     if not isinstance(rows, Mapping):
         return None, None, CODE_ROWS_INVALID
-    # 不信任 Mapping：不先看 len()，迭代時計數，超過上限即中止（防說謊的 __len__／無限迭代）。
+    # 不信任 Mapping：完全不依賴 len(rows)（它可被覆寫／說謊）；迭代時計數，超過上限即中止（防說謊的 __len__／無限迭代）。
     # 這裡任何例外由呼叫端的 try/except 轉成固定碼，不帶出原文。
     frozen: dict[str, object] = {}
     n = 0
@@ -138,13 +155,13 @@ def _validate_table(raw: object, max_rows: int) -> tuple[Mapping[str, object] | 
         n += 1
         if n > max_rows:
             return None, None, CODE_TOO_MANY_ROWS
-        if not isinstance(k, str) or not k or not _immutable_value(v):
+        if type(k) is not str or not k or not _immutable_value(v):      # 鍵必須是精確 str
             return None, None, CODE_ROWS_INVALID
         frozen[k] = v
     if n == 0:
         return None, None, CODE_ROWS_EMPTY
-    if len(rows) != n:                                        # 說謊的 __len__（或重複鍵）→ 拒存
-        return None, None, CODE_TABLE_INVALID
+    if len(frozen) != n:                                      # 自建 dict 的 len 對迭代計數：自洽的重複鍵 Mapping → 拒存
+        return None, None, CODE_ROWS_INVALID
     return MappingProxyType(frozen), as_of, None
 
 

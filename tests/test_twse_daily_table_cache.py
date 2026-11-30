@@ -458,7 +458,7 @@ class _HostileMapping(Mapping):
 
 
 class TestHostileMapping:
-    @pytest.mark.parametrize("mode", ["iter", "len", "items", "getitem"])
+    @pytest.mark.parametrize("mode", ["iter", "items", "getitem"])
     def test_validation_exceptions_become_a_fixed_code_without_the_original_text(self, mode):
         c, _ = _stored()
         t1 = _at(tc.COOLDOWN_S + 1)
@@ -471,7 +471,7 @@ class TestHostileMapping:
         f = Fetch()
         assert c.fetch_and_store(f, _at(tc.COOLDOWN_S + 3)).status == tc.FETCH_COOLDOWN and f.calls == 0
 
-    @pytest.mark.parametrize("mode", ["iter", "len", "items", "getitem"])
+    @pytest.mark.parametrize("mode", ["iter", "items", "getitem"])
     def test_validation_exceptions_on_an_empty_store_store_nothing(self, mode):
         c = tc.TwseDailyTableCache()
         o = c.fetch_and_store(Fetch((_HostileMapping(mode=mode), ASOF)), T0)
@@ -492,10 +492,13 @@ class TestHostileMapping:
         o = c.fetch_and_store(Fetch((m, ASOF)), T0)
         assert (o.status, o.code) == (tc.FETCH_FAILED, tc.CODE_TOO_MANY_ROWS) and m.yielded <= 11
 
-    def test_lying_len_with_few_rows_is_rejected_not_stored(self):
-        c = tc.TwseDailyTableCache()
-        o = c.fetch_and_store(Fetch((_HostileMapping(n=3, lie_len=1), ASOF)), T0)
-        assert (o.status, o.code) == (tc.FETCH_FAILED, tc.CODE_TABLE_INVALID) and c.peek(_at(1)).status == tc.PEEK_EMPTY
+    def test_len_of_the_mapping_is_never_consulted(self):
+        """不再依賴 len(rows)：__len__ 擲例外或說謊的 Mapping，只要迭代結果合法就以迭代結果為準。"""
+        for kw in ({"mode": "len"}, {"n": 3, "lie_len": 1}, {"n": 3, "lie_len": 99999}):
+            c = tc.TwseDailyTableCache()
+            o = c.fetch_and_store(Fetch((_HostileMapping(**kw), ASOF)), T0)
+            assert o.status == tc.FETCH_STORED, kw
+            assert set(c.peek(_at(1)).table.rows) == {"00000", "00001", "00002"}
 
     def test_lying_len_hiding_an_empty_iteration_is_rows_empty(self):
         c = tc.TwseDailyTableCache()
@@ -506,6 +509,247 @@ class TestHostileMapping:
         c = tc.TwseDailyTableCache()
         assert c.fetch_and_store(Fetch((_HostileMapping(n=3), ASOF)), T0).status == tc.FETCH_STORED
         assert set(c.peek(_at(1)).table.rows) == {"00000", "00001", "00002"}
+
+
+# ═══ SF-1：只認精確型別（子類容器無限迭代）／SF-3：自洽重複鍵 ═══════════════════
+N_LIMIT = 1000
+
+
+class _Trap:
+    """子類容器的 __iter__ 計數；數到 N_LIMIT 就擲 AssertionError 模擬『無限迭代』（測試不真卡死）。"""
+    calls = 0
+
+    @classmethod
+    def reset(cls):
+        cls.calls = 0
+
+    def _spin(self):
+        type(self).calls += 1
+        for i in range(N_LIMIT):
+            yield i
+        raise AssertionError("simulated endless iteration reached N")
+
+
+class _TupleSub(_Trap, tuple):
+    def __iter__(self):
+        return self._spin()
+
+
+class _FrozensetSub(_Trap, frozenset):
+    def __iter__(self):
+        return self._spin()
+
+
+class _StrSub(str):
+    hashed = 0
+
+    def __hash__(self):
+        type(self).hashed += 1
+        raise AssertionError("hash must not be reached")
+
+    def __eq__(self, other):
+        raise AssertionError("eq must not be reached")
+
+
+class _IntSub(int):
+    def __eq__(self, other):
+        raise AssertionError("eq must not be reached")
+
+    __hash__ = int.__hash__
+
+
+class _DateSub(date):
+    pass
+
+
+class _StrSubKeyMapping(Mapping):
+    def __iter__(self):
+        yield _StrSub("0050")
+
+    def __len__(self):
+        return 1
+
+    def __getitem__(self, k):
+        return ("x",)
+
+
+class _DupKeyMapping(Mapping):
+    """自洽的重複鍵 Mapping：__len__ 與迭代數一致（2），但鍵重複。"""
+
+    def __iter__(self):
+        yield "0050"
+        yield "0050"
+
+    def __len__(self):
+        return 2
+
+    def __getitem__(self, k):
+        return ("x",)
+
+
+def _after_rejection_is_healthy(c, t_reject):
+    assert c._in_flight is False and c._last_attempt == t_reject         # 單飛已復原、冷卻已啟動
+    t_ok = t_reject + timedelta(seconds=tc.COOLDOWN_S)
+    assert c.fetch_and_store(Fetch(), t_ok).status == tc.FETCH_STORED     # 過冷卻後下一次 submit 可 STORED
+
+
+class TestExactTypesOnly:
+    @pytest.mark.parametrize("make", [
+        lambda: ("0050", _TupleSub(("a", "b"))),
+        lambda: ("0050", ("ok", _TupleSub(("a",)))),                      # 巢狀在精確 tuple 內
+        lambda: ("0050", _FrozensetSub({"a"})),
+        lambda: ("0050", ("ok", _FrozensetSub({"a"}))),
+    ], ids=["tuple_sub", "nested_tuple_sub", "frozenset_sub", "nested_frozenset_sub"])
+    def test_container_subclass_is_rejected_before_any_iteration(self, make):
+        _Trap.reset()
+        key, val = make()
+        c, _ = _stored()
+        t1 = _at(tc.COOLDOWN_S + 1)
+        o = c.fetch_and_store(Fetch(({key: val}, ASOF)), t1)
+        assert (o.status, o.code) == (tc.FETCH_FAILED, tc.CODE_ROWS_INVALID)   # 不是 table_invalid＝沒有進到迭代／例外路徑
+        assert _Trap.calls == 0                                               # 子類的 __iter__ 一次都沒被呼叫
+        t = c.peek(_at(tc.COOLDOWN_S + 2)).table
+        assert t is not None and t.fetched_at == T0 and "2330" in t.rows       # 舊槽保留
+        _after_rejection_is_healthy(c, t1)
+
+    def test_str_subclass_key_is_rejected_without_hashing_or_comparing(self):
+        _StrSub.hashed = 0
+        c, _ = _stored()
+        t1 = _at(tc.COOLDOWN_S + 1)
+        o = c.fetch_and_store(Fetch((_StrSubKeyMapping(), ASOF)), t1)
+        assert (o.status, o.code) == (tc.FETCH_FAILED, tc.CODE_ROWS_INVALID) and _StrSub.hashed == 0
+        assert c.peek(_at(tc.COOLDOWN_S + 2)).table.fetched_at == T0
+        _after_rejection_is_healthy(c, t1)
+
+    def test_str_subclass_value_and_int_subclass_value_are_rejected(self):
+        for val in (_StrSub("x"), ("a", _IntSub(1)), _IntSub(5)):
+            c = tc.TwseDailyTableCache()
+            o = c.fetch_and_store(Fetch(({"0050": val}, ASOF)), T0)
+            assert (o.status, o.code) == (tc.FETCH_FAILED, tc.CODE_ROWS_INVALID), val
+
+    def test_date_subclass_as_of_is_rejected(self):
+        c, _ = _stored()
+        t1 = _at(tc.COOLDOWN_S + 1)
+        o = c.fetch_and_store(Fetch(({"0050": ("a",)}, _DateSub(2026, 6, 30))), t1)
+        assert (o.status, o.code) == (tc.FETCH_FAILED, tc.CODE_AS_OF_INVALID)
+        assert c.peek(_at(tc.COOLDOWN_S + 2)).table.as_of == ASOF
+        _after_rejection_is_healthy(c, t1)
+
+    def test_exact_types_are_still_accepted(self):
+        c = tc.TwseDailyTableCache()
+        row = ("s", 1, 1.5, True, None, date(2026, 6, 30), b"b", ("n", frozenset({1, 2})), frozenset({"x"}))
+        assert c.fetch_and_store(Fetch(({"0050": row}, ASOF)), T0).status == tc.FETCH_STORED
+        assert c.peek(_at(1)).table.rows["0050"] == row
+
+    @pytest.mark.parametrize("kind", [tuple, frozenset])
+    def test_element_count_limit_checked_by_builtin_len_before_iteration(self, kind):
+        ok = kind(range(tc.MAX_ROW_ELEMENTS))
+        over = kind(range(tc.MAX_ROW_ELEMENTS + 1))
+        assert tc.TwseDailyTableCache().fetch_and_store(Fetch(({"0050": ok}, ASOF)), T0).status == tc.FETCH_STORED
+        o = tc.TwseDailyTableCache().fetch_and_store(Fetch(({"0050": over}, ASOF)), T0)
+        assert (o.status, o.code) == (tc.FETCH_FAILED, tc.CODE_ROWS_INVALID)
+        nested_over = ("a", kind(range(tc.MAX_ROW_ELEMENTS + 1)))
+        o = tc.TwseDailyTableCache().fetch_and_store(Fetch(({"0050": nested_over}, ASOF)), T0)
+        assert o.code == tc.CODE_ROWS_INVALID
+
+    def test_nesting_depth_limit_is_kept(self):
+        def nest(k):
+            v = 1
+            for _ in range(k):
+                v = (v,)
+            return v
+        assert tc.MAX_VALUE_DEPTH == 4
+        assert tc.TwseDailyTableCache().fetch_and_store(Fetch(({"0050": nest(4)}, ASOF)), T0).status == tc.FETCH_STORED
+        assert tc.TwseDailyTableCache().fetch_and_store(Fetch(({"0050": nest(5)}, ASOF)), T0).code == tc.CODE_ROWS_INVALID
+
+    def test_limits_are_named_constants(self):
+        assert tc.MAX_ROW_ELEMENTS > 0 and tc.MAX_VALUE_DEPTH > 0
+
+
+class TestSelfConsistentDuplicateKeys:
+    def test_duplicate_keys_with_honest_len_are_rejected_and_state_is_kept(self):
+        c, _ = _stored()
+        t1 = _at(tc.COOLDOWN_S + 1)
+        o = c.fetch_and_store(Fetch((_DupKeyMapping(), ASOF)), t1)
+        assert (o.status, o.code) == (tc.FETCH_FAILED, tc.CODE_ROWS_INVALID)
+        t = c.peek(_at(tc.COOLDOWN_S + 2)).table
+        assert t is not None and t.fetched_at == T0 and set(t.rows) == {"0050", "2330", "00631L"}
+        f = Fetch()
+        assert c.fetch_and_store(f, _at(tc.COOLDOWN_S + 3)).status == tc.FETCH_COOLDOWN and f.calls == 0   # 冷卻照常
+        _after_rejection_is_healthy(c, t1)
+
+    def test_duplicate_keys_on_an_empty_store_store_nothing(self):
+        c = tc.TwseDailyTableCache()
+        assert c.fetch_and_store(Fetch((_DupKeyMapping(), ASOF)), T0).code == tc.CODE_ROWS_INVALID
+        assert c.peek(_at(1)).status == tc.PEEK_EMPTY
+
+
+# ═══ SF-2：fetch 例外範圍矩陣 ═══════════════════════════════════════════════
+class _CustomError(Exception):
+    pass
+
+
+class _CustomInterrupt(KeyboardInterrupt):
+    pass
+
+
+class _CustomBase(BaseException):
+    pass
+
+
+_LEAK = SECRET + " https://x.example/?token=abc /tmp/secret/path"
+FETCH_EXCS = [
+    ("RuntimeError", lambda: RuntimeError(_LEAK)), ("KeyError", lambda: KeyError(_LEAK)),
+    ("OSError", lambda: OSError(_LEAK)), ("ConnectionError", lambda: ConnectionError(_LEAK)),
+    ("UnicodeDecodeError", lambda: UnicodeDecodeError("utf-8", b"\xff", 0, 1, _LEAK)),
+    ("CustomException", lambda: _CustomError(_LEAK)), ("ValueError", lambda: ValueError(_LEAK)),
+    ("AssertionError", lambda: AssertionError(_LEAK)), ("TypeError", lambda: TypeError(_LEAK)),
+]
+
+
+class TestFetchExceptionScope:
+    @pytest.mark.parametrize("name,make", FETCH_EXCS, ids=[n for n, _ in FETCH_EXCS])
+    def test_any_exception_is_fetch_failed_with_no_original_text(self, name, make):
+        c, _ = _stored()
+        t1 = _at(tc.COOLDOWN_S + 1)
+        o = c.fetch_and_store(Fetch(exc=make()), t1)
+        assert (o.status, o.code) == (tc.FETCH_FAILED, tc.CODE_FETCH_FAILED)
+        for bad in (SECRET, "http", "token", "/tmp", "secret"):
+            assert bad not in repr(o)
+        assert c._in_flight is False and c._last_attempt == t1                 # 單飛已復原、冷卻已啟動
+        t = c.peek(_at(tc.COOLDOWN_S + 2)).table
+        assert t is not None and t.fetched_at == T0                            # 舊槽保留
+        f = Fetch()
+        assert c.fetch_and_store(f, _at(tc.COOLDOWN_S + 3)).status == tc.FETCH_COOLDOWN and f.calls == 0
+
+    @pytest.mark.parametrize("mode", ["iter", "items", "getitem"])
+    @pytest.mark.parametrize("name,make", FETCH_EXCS, ids=[n for n, _ in FETCH_EXCS])
+    def test_validation_stage_exception_matrix_is_table_invalid_with_no_original_text(self, name, make, mode):
+        c, _ = _stored()
+        t1 = _at(tc.COOLDOWN_S + 1)
+        o = c.fetch_and_store(Fetch((_HostileMapping(mode=mode, exc=make()), ASOF)), t1)
+        assert (o.status, o.code) == (tc.FETCH_FAILED, tc.CODE_TABLE_INVALID)
+        for bad in (SECRET, "http", "token", "/tmp", "secret"):
+            assert bad not in repr(o)
+        assert c._in_flight is False and c._last_attempt == t1
+        assert c.peek(_at(tc.COOLDOWN_S + 2)).table.fetched_at == T0
+
+    @pytest.mark.parametrize("exc", [_CustomInterrupt(), _CustomBase(_LEAK), SystemExit(1)])
+    def test_base_exceptions_in_validation_propagate_and_the_single_flight_recovers(self, exc):
+        c = tc.TwseDailyTableCache()
+        with pytest.raises(type(exc)):
+            c.fetch_and_store(Fetch((_HostileMapping(mode="iter", exc=exc), ASOF)), T0)
+        assert c._in_flight is False and c._last_attempt == T0 and c.peek(_at(1)).status == tc.PEEK_EMPTY
+        assert c.fetch_and_store(Fetch(), _at(tc.COOLDOWN_S)).status == tc.FETCH_STORED
+
+    @pytest.mark.parametrize("exc", [_CustomInterrupt(), _CustomBase(_LEAK), KeyboardInterrupt(), SystemExit(1)],
+                             ids=["custom_keyboardinterrupt", "custom_baseexception", "keyboardinterrupt", "systemexit"])
+    def test_base_exceptions_propagate_and_the_single_flight_recovers(self, exc):
+        c = tc.TwseDailyTableCache()
+        with pytest.raises(type(exc)):
+            c.fetch_and_store(Fetch(exc=exc), T0)
+        assert c._in_flight is False and c._last_attempt == T0 and c.peek(_at(1)).status == tc.PEEK_EMPTY
+        assert c.fetch_and_store(Fetch(), _at(tc.COOLDOWN_S)).status == tc.FETCH_STORED
 
 
 # ═══ now 的範圍（SF-4）與建構不變量（SF-2）═══════════════════════════════════
