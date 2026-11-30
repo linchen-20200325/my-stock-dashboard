@@ -26,6 +26,12 @@
   來源原值的負值映成 `freshness=undeterminable`、`staleness_days=None`（日期晚於 today 不得 fresh；有值項一律 NOT_EVALUATED）。
   **不改舊本機／全站門檻**。非 int／bool 仍拒絕。
 
+- **來源綁定入口（R23.84）**：`build_stock_research_evidence_from_assembly(assembly, *, source_label, source_user_declared)` 吃 A 的來源橋接模組產生的
+  「單次組裝物」（同一次 `build_stock_research_facts` 的原始 facts＋來源／代號／資料日／取得時間／天數成對；**結構性檢查，不 import A 的模組**——A 的
+  「無 production 引用」守衛禁止，且 L3 不需要）。`source_label` 必須與組裝物所載 `source` **逐字一致**（不容許大小寫／空白差異）；TWSE facts 貼 FinMind 標籤、
+  FinMind facts 貼 TWSE 標籤、本機互換一律固定拒絕（短碼 `source_label_mismatch`，不回顯）。**不由組裝物的平坦欄位重建 facts**；新鮮度只用 `staleness_days`
+  （組裝物自己的 freshness 字串對負值非權威，不讀）。既有 `build_stock_research_evidence(facts, …)` 保留為底層入口（不綁定 facts 來源，整合請用本入口）。
+  ⚠️ 限制：組裝物若被手工偽造（`source` 與 facts 實際來源不符），本層無從得知；來源只能信任 A 的組裝函式（該 dataclass 建構子只防呆）。
 - 數值欄位只收 int／float／numpy 數值（`numbers.Real` 且非 bool）；bytes／bytearray／str 等一律拒絕（`float(b"1")` 不得通過）。
 - 等級與 overheated 在 facts 永遠成對：單邊有值（或單邊為 None）＝不完整→固定拒絕，不推定另一值。
 - `facts.ma` 的視窗集合必須恰為 `MA_WINDOWS`（視窗與值一一對應）。
@@ -51,7 +57,13 @@ from src.compute.strategy.stock_research_facts import (
     MA_WINDOWS, MIN_BARS_OVEREXT, MIN_BARS_RSI, MIN_BARS_VOLUME_RATIO, SR_MIN_BARS, StockResearchFacts,
 )
 
-__all__ = ["build_stock_research_evidence"]
+__all__ = ["build_stock_research_evidence", "build_stock_research_evidence_from_assembly",
+           "MSG_SOURCE_LABEL_MISMATCH", "MSG_ASSEMBLY_SHAPE", "MSG_ASSEMBLY_INCONSISTENT"]
+
+#: 固定短碼（不回顯輸入）。
+MSG_SOURCE_LABEL_MISMATCH = "source_label_mismatch"
+MSG_ASSEMBLY_SHAPE = "assembly_shape_invalid"
+MSG_ASSEMBLY_INCONSISTENT = "assembly_inconsistent"
 
 #: 各指標的最少根數（facts 模組的具名常數）；`bar_count` 小於它＝根數不足（結構性證據）。
 _MIN_BARS: dict[str, int] = {
@@ -156,3 +168,24 @@ def build_stock_research_evidence(facts: StockResearchFacts, *, symbol: str, sou
         source_label=source_label, fetched_at=fetched_at, price_basis=r["price_basis"], price_basis_verified=verified,
         source_user_declared=source_user_declared, freshness=freshness, staleness_days=days_out, items=items,
         support_resistance_bars=r["support_resistance_bars"], limitations=_with_session_only(r["limitations"]))
+
+
+def build_stock_research_evidence_from_assembly(assembly: object, *, source_label: str,
+                                                source_user_declared: bool) -> StockResearchEvidence:
+    """來源綁定入口：`source_label` 必須與組裝物所載 `source` 逐字一致，其餘委派給底層入口（見模組 docstring）。"""
+    try:
+        facts, symbol, source = assembly.facts, assembly.symbol, assembly.source
+        as_of, fetched_at, days = assembly.as_of, assembly.fetched_at, assembly.staleness_days
+    except AttributeError:
+        raise TypeError(MSG_ASSEMBLY_SHAPE) from None
+    if (not isinstance(facts, StockResearchFacts) or not isinstance(symbol, str) or not isinstance(source, str)
+            or not isinstance(as_of, date) or isinstance(as_of, datetime)):
+        raise TypeError(MSG_ASSEMBLY_SHAPE)
+    if not isinstance(source_label, str):
+        raise TypeError("source_label 必須是 str")
+    if source_label != source:                                       # 精確比對：不容許大小寫／空白差異、不做任何正規化
+        raise ValueError(MSG_SOURCE_LABEL_MISMATCH)
+    if facts.as_of != as_of:
+        raise ValueError(MSG_ASSEMBLY_INCONSISTENT)
+    return build_stock_research_evidence(facts, symbol=symbol, source_label=source_label, staleness_days=days,
+                                         fetched_at=fetched_at, source_user_declared=source_user_declared)

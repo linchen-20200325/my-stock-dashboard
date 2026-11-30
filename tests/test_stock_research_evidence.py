@@ -1622,7 +1622,10 @@ def test_only_the_facts_reading_helper_has_an_except_and_l0_construction_is_outs
     tree = ast.parse(AD_SRC.read_text(encoding="utf-8"))
     handlers = [(fn.name, h) for fn in ast.walk(tree) if isinstance(fn, ast.FunctionDef) for h in ast.walk(fn) if isinstance(h, ast.ExceptHandler)]
     owners = {n for n, _ in handlers}
-    assert owners <= {"_to_float", "_read_facts"}, owners
+    assert owners <= {"_to_float", "_read_facts", "build_stock_research_evidence_from_assembly"}, owners
+    asm = next(fn for fn in ast.walk(tree) if isinstance(fn, ast.FunctionDef) and fn.name == "build_stock_research_evidence_from_assembly")
+    for t in [n for n in ast.walk(asm) if isinstance(n, ast.Try)]:
+        assert not [c for stmt in t.body for c in ast.walk(stmt) if isinstance(c, ast.Call)]                       # 例外轉換段只含屬性讀取，不含任何呼叫（含 L0 建構）
     for fn in ast.walk(tree):
         if isinstance(fn, ast.FunctionDef) and fn.name == "_read_facts":
             called = {c.func.id for c in ast.walk(fn) if isinstance(c, ast.Call) and isinstance(c.func, ast.Name)}
