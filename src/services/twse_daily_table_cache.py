@@ -138,7 +138,7 @@ class FetchOutcome:
 
 def _validate_table(raw: object, max_rows: int) -> tuple[Mapping[str, object] | None, date | None, str | None]:
     """fetch 的回傳 → (唯讀 rows, as_of, 失敗碼)。失敗時前兩者為 None。"""
-    if not isinstance(raw, tuple) or len(raw) != 2:
+    if type(raw) is not tuple or len(raw) != 2:               # 精確 tuple 才 len／解包；子類先以 type 擋掉，不呼叫其 __iter__／__len__
         return None, None, CODE_TABLE_INVALID
     rows, as_of = raw
     if as_of is None:
