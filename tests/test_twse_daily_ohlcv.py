@@ -795,10 +795,31 @@ class TestNoProductionCaller:
                 yield from d.rglob("*.py")
         yield from (p for p in ROOT.glob("*.py*") if p.is_file())
 
+    #: 唯一合法引用者（R23.82 橋接）：只能 import `SOURCE_LABEL`、`TwseDailyOhlcv` 兩個符號；不得引用解析函式。
+    BRIDGE_REL = "src/services/stock_research_source_adapter.py"
+    BRIDGE_ALLOWED_NAMES = {"SOURCE_LABEL", "TwseDailyOhlcv"}
+
     def test_no_production_file_references_it(self):
         hits = [p.relative_to(ROOT).as_posix() for p in self._files()
-                if p.resolve() != MOD_PATH and any(n in p.read_text(encoding="utf-8", errors="replace") for n in self.NAMES)]
+                if p.resolve() != MOD_PATH and p.relative_to(ROOT).as_posix() != self.BRIDGE_REL
+                and any(n in p.read_text(encoding="utf-8", errors="replace") for n in self.NAMES)]
         assert hits == []
+
+    def test_the_only_referencer_is_the_source_adapter_and_only_for_the_two_symbols(self):
+        p = ROOT / self.BRIDGE_REL
+        if not p.exists():
+            pytest.skip("橋接檔尚未存在")
+        src = p.read_text(encoding="utf-8")
+        assert "parse_twse_daily_ohlcv_csv" not in src
+        tree = ast.parse(src)
+        imported = []
+        for n in ast.walk(tree):
+            if isinstance(n, ast.ImportFrom) and n.module == "src.data.stock.twse_daily_ohlcv":
+                imported += [a.name for a in n.names]
+            elif isinstance(n, ast.Import):
+                assert not any("twse_daily_ohlcv" in a.name for a in n.names)
+        assert imported and set(imported) <= self.BRIDGE_ALLOWED_NAMES
+        assert len(imported) == len(set(imported))
 
     def test_workflows_and_export_script_do_not_reference_it(self):
         paths = list((ROOT / ".github" / "workflows").glob("*")) + [ROOT / "scripts" / "export_stock_db.py"]

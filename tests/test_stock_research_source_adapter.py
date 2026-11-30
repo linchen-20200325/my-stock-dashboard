@@ -610,7 +610,7 @@ class TestResultFieldTypes:
     def test_ok_result_without_symbol_is_rejected_with_a_fixed_message(self):
         with pytest.raises(TypeError) as ei:
             _pack(dataclasses.replace(_ok(30), symbol=None))
-        assert str(ei.value) in (ad.MSG_PACK_TYPE, ad.MSG_RESULT_FIELD_TYPE)
+        assert str(ei.value) in (ad.MSG_PACK_TYPE, ad.MSG_RESULT_FIELD_TYPE, ad.MSG_ASSEMBLY_TYPE)
 
 
 class TestQaRegressionPins:
@@ -666,6 +666,345 @@ class TestQaRegressionPins:
         assert p.close == pytest.approx(130.0) and p.bar_count == 30
 
 
+# ═══ R23.82：同一次 facts 的私有組裝邊界（SourceFactsAssembly／assemble_*）═════════════════════
+import src.data.stock.twse_daily_ohlcv as _tw                      # noqa: E402
+from src.compute.strategy.stock_research_facts import StockResearchFacts   # noqa: E402
+
+TW_HEADER = "日期,證券代號,證券名稱,成交股數,成交金額,開盤價,最高價,最低價,收盤價,漲跌價差,成交筆數"
+
+
+def _tw_csv(rows: list[str] | None = None) -> bytes:
+    body = rows if rows is not None else ["2026-06-30,0050,元大台灣50,1234567,160000000,130.5,131,129.5,130,0.5,5000"]
+    return ("\n".join([TW_HEADER] + body) + "\n").encode("utf-8")
+
+
+def _tw_ok(day: str = "2026-06-30", code: str = "0050", fetched_at=FETCHED, today: date = TODAY, **kw):
+    row = f"{day},{code},元大,1234567,1,130.5,131,129.5,130,0.5,5000"
+    r = _tw.parse_twse_daily_ohlcv_csv(_tw_csv([row]), code, today=today, fetched_at=fetched_at)
+    assert r.state == "ok", r
+    return r
+
+
+def _spy_facts(monkeypatch):
+    calls, outs = [], []
+    real = ad.build_stock_research_facts
+
+    def spy(*a, **k):
+        calls.append((a, k))
+        out = real(*a, **k)
+        outs.append(out)
+        return out
+
+    monkeypatch.setattr(ad, "build_stock_research_facts", spy)
+    return calls, outs
+
+
+class TestAssemblyFinmind:
+    def test_assembly_wraps_the_very_same_facts_object(self, monkeypatch):
+        calls, outs = _spy_facts(monkeypatch)
+        a = ad.assemble_source_facts(_ok(30), today=TODAY)
+        assert isinstance(a, ad.SourceFactsAssembly) and len(calls) == 1
+        assert a.facts is outs[0]                                       # 同一個物件：非複製、非攤平
+        assert isinstance(a.facts, StockResearchFacts)
+
+    def test_facts_are_computed_exactly_once_for_assembly_and_for_pack(self, monkeypatch):
+        calls, outs = _spy_facts(monkeypatch)
+        ad.assemble_source_facts(_ok(30), today=TODAY)
+        assert len(calls) == 1
+        calls.clear()
+        outs.clear()
+        p = _pack(_ok(30))
+        assert len(calls) == 1 and p.close == outs[0].close
+
+    def test_pack_is_flattened_from_the_assembly_not_recomputed(self, monkeypatch):
+        real = ad.build_stock_research_facts
+
+        def marked(bars, **kw):
+            return dataclasses.replace(real(bars, **kw), close=777.0)
+
+        monkeypatch.setattr(ad, "build_stock_research_facts", marked)
+        assert _pack(_ok(30)).close == 777.0                          # pack 取自同一份 facts，沒有第二次計算
+
+    def test_pack_calls_the_shared_assembly_core(self, monkeypatch):
+        seen = []
+        real = ad._assemble_finmind
+        monkeypatch.setattr(ad, "_assemble_finmind", lambda *a, **k: (seen.append(a), real(*a, **k))[1])
+        _pack()
+        assert len(seen) == 1
+
+    def test_fields_are_paired_with_the_facts(self):
+        a = ad.assemble_source_facts(_ok(30, symbol="00631L", source="X:src"), today=TODAY)
+        assert (a.symbol, a.source, a.as_of, a.fetched_at, a.freshness, a.staleness_days) == (
+            "00631L", "X:src", END, FETCHED, ad.FRESHNESS_FRESH, 1)
+        assert a.facts.as_of == a.as_of and a.facts.bar_count == 30 and a.fetched_at is FETCHED
+
+    def test_fetched_at_none_stays_none(self):
+        assert ad.assemble_source_facts(_ok(30, fetched_at=None), today=TODAY).fetched_at is None
+
+    def test_default_path_is_bit_identical_to_the_saved_behaviour(self, monkeypatch):
+        """basis_source=None → 呼叫 facts 時**沒有** basis_source 這個關鍵字；結果與直接呼叫 facts 逐位相同。"""
+        from src.compute.strategy.stock_research_facts import build_stock_research_facts
+        from src.data.stock.stock_latest_ohlcv import to_bars_frame
+        calls, _ = _spy_facts(monkeypatch)
+        r = _ok(60)
+        a = ad.assemble_source_facts(r, today=TODAY)
+        (args, kw), = calls
+        assert len(args) == 1 and set(kw) == {"as_of", "basis_verified"} and kw["basis_verified"] is False
+        direct = build_stock_research_facts(to_bars_frame(r), as_of=r.as_of, basis_verified=False)
+        assert a.facts == direct and repr(a.facts) == repr(direct)
+
+    def test_basis_source_unverified_is_forwarded_as_a_keyword(self, monkeypatch):
+        calls, _ = _spy_facts(monkeypatch)
+        a = ad.assemble_source_facts(_ok(30), today=TODAY, basis_verified=False, basis_source="unverified")
+        (args, kw), = calls
+        assert kw == {"as_of": END, "basis_verified": False, "basis_source": "unverified"} and len(args) == 1
+        assert a.facts.price_basis == "unverified" and a.facts.price_basis_verified is False
+        assert not any("使用者聲明" in s for s in a.facts.limitations)
+
+    @pytest.mark.parametrize("bad", ["x", "", "VERIFIED", " unverified", 5, b"unverified", True, ["unverified"]])
+    def test_invalid_basis_source_fails_closed_with_a_fixed_message(self, bad):
+        with pytest.raises(ValueError) as ei:
+            ad.assemble_source_facts(_ok(30), today=TODAY, basis_source=bad)
+        assert str(ei.value) == ad.MSG_FACTS_FAILED and ei.value.__cause__ is None
+
+    def test_basis_source_verified_with_default_flag_is_a_contradiction(self):
+        with pytest.raises(ValueError) as ei:
+            ad.assemble_source_facts(_ok(30), today=TODAY, basis_source="verified")
+        assert str(ei.value) == ad.MSG_FACTS_FAILED
+
+    def test_basis_source_user_declared_is_forwarded_and_pack_stays_compatible(self):
+        a = ad.assemble_source_facts(_ok(30), today=TODAY, basis_source="user_declared")
+        assert a.facts.price_basis == "unadjusted_declared"
+
+    def test_signature(self):
+        sig = inspect.signature(ad.assemble_source_facts)
+        assert list(sig.parameters) == ["result", "today", "basis_verified", "basis_source"]
+        for n in ("today", "basis_verified", "basis_source"):
+            assert sig.parameters[n].kind is inspect.Parameter.KEYWORD_ONLY
+        assert sig.parameters["basis_verified"].default is False and sig.parameters["basis_source"].default is None
+        assert list(inspect.signature(ad.build_stock_research_source_pack).parameters) == ["result", "today", "basis_verified"]
+
+    @pytest.mark.parametrize("state,code,reasons,symbol", NOT_OK_CASES)
+    def test_not_ok_is_none_and_never_computes_facts(self, monkeypatch, state, code, reasons, symbol):
+        monkeypatch.setattr(ad, "build_stock_research_facts", lambda *a, **k: pytest.fail("facts built for non-OK"))
+        monkeypatch.setattr(ad, "to_bars_frame", lambda *a, **k: pytest.fail("bars built for non-OK"))
+        assert ad.assemble_source_facts(_fail(state, code, reasons, symbol), today=TODAY) is None
+        assert ad.assemble_source_facts(dataclasses.replace(_ok(30), state="weird"), today=TODAY) is None
+
+    def test_input_validation_still_applies_before_the_none(self):
+        with pytest.raises(TypeError):
+            ad.assemble_source_facts(_fail(STATE_NO_DATA, ERR_NO_DATA), today="2026-07-01")        # type: ignore[arg-type]
+        with pytest.raises(TypeError):
+            ad.assemble_source_facts(_fail(STATE_NO_DATA, ERR_NO_DATA), today=TODAY, basis_verified=1)   # type: ignore[arg-type]
+        with pytest.raises(TypeError):
+            ad.assemble_source_facts(None, today=TODAY)                                             # type: ignore[arg-type]
+        with pytest.raises(TypeError):
+            ad.assemble_source_facts(dataclasses.replace(_fail(STATE_NO_DATA, ERR_NO_DATA), reasons=None), today=TODAY)
+
+    def test_negative_staleness_days_keep_the_source_value(self):
+        sat = date(2026, 6, 27)
+        a = ad.assemble_source_facts(_ok(30, end=sat), today=sat)
+        assert a.staleness_days == -1 and a.freshness == ad.FRESHNESS_FRESH       # 來源原值；不強制 0（證據層由 B 映 undeterminable）
+        assert ad.build_stock_research_source_pack(_ok(30, end=sat), today=sat).staleness_days == -1
+
+    def test_a_date_after_today_is_never_fresh(self):
+        a = ad.assemble_source_facts(_ok(30, end=TODAY + timedelta(days=1)), today=TODAY)
+        assert (a.freshness, a.staleness_days) == (ad.FRESHNESS_UNKNOWN, None)
+
+    def test_stale_boundary_is_unchanged(self):
+        assert ad.assemble_source_facts(_ok(30, end=TODAY - timedelta(days=STALE_DAYS_DAILY)), today=TODAY).freshness == ad.FRESHNESS_FRESH
+        a = ad.assemble_source_facts(_ok(30, end=TODAY - timedelta(days=STALE_DAYS_DAILY + 1)), today=TODAY)
+        assert (a.freshness, a.staleness_days) == (ad.FRESHNESS_STALE, STALE_DAYS_DAILY + 1)
+
+    def test_short_series_keep_none_and_real_false_is_distinct_from_none(self):
+        short = ad.assemble_source_facts(_ok(5), today=TODAY).facts
+        assert short.overextension_level is None and short.overheated is None and short.bias20_pct is None
+        full = ad.assemble_source_facts(_ok(60), today=TODAY).facts
+        assert (full.overextension_level is None) is (full.overheated is None)
+        real_false = dataclasses.replace(full, overheated=False, overextension_level="正常")
+        a = ad.SourceFactsAssembly(facts=real_false, symbol="0050", source=SRC, as_of=END, fetched_at=None, staleness_days=1,
+                                   freshness=ad.FRESHNESS_FRESH)
+        assert a.facts.overheated is False and a.facts.overheated is not None
+
+    @pytest.mark.parametrize("kw", [{"overheated": None}, {"overextension_level": None}])
+    def test_half_filled_overextension_pair_is_rejected(self, kw):
+        base = ad.assemble_source_facts(_ok(60), today=TODAY)
+        facts = dataclasses.replace(base.facts, overheated=False, overextension_level="正常")
+        with pytest.raises(ValueError) as ei:
+            ad.SourceFactsAssembly(facts=dataclasses.replace(facts, **kw), symbol="0050", source=SRC, as_of=END, fetched_at=None,
+                                   staleness_days=1, freshness=ad.FRESHNESS_FRESH)
+        assert str(ei.value) == ad.MSG_ASSEMBLY_VALUE
+
+    def test_assembly_is_frozen_and_value_equal(self):
+        a, b = ad.assemble_source_facts(_ok(30), today=TODAY), ad.assemble_source_facts(_ok(30), today=TODAY)
+        assert a == b
+        with pytest.raises(dataclasses.FrozenInstanceError):
+            a.symbol = "x"                                                # type: ignore[misc]
+
+    def test_assembly_constructor_invariants(self):
+        a = ad.assemble_source_facts(_ok(30), today=TODAY)
+        kw = {f.name: getattr(a, f.name) for f in dataclasses.fields(a)}
+        for bad, exc in [({"facts": object()}, TypeError), ({"symbol": ""}, TypeError), ({"symbol": 5}, TypeError),
+                         ({"source": None}, TypeError), ({"as_of": datetime(2026, 6, 30)}, TypeError),
+                         ({"fetched_at": datetime(2026, 6, 30)}, TypeError), ({"staleness_days": True}, TypeError),
+                         ({"staleness_days": "1"}, TypeError), ({"freshness": "FRESH"}, ValueError),
+                         ({"freshness": ad.FRESHNESS_UNKNOWN}, ValueError), ({"staleness_days": None}, ValueError),
+                         ({"freshness": ad.FRESHNESS_STALE}, ValueError), ({"as_of": END - timedelta(days=1)}, ValueError),
+                         ({"facts": dataclasses.replace(a.facts, price_basis="adjusted")}, ValueError),
+                         ({"facts": dataclasses.replace(a.facts, price_basis_verified=True)}, ValueError)]:
+            with pytest.raises(exc):
+                ad.SourceFactsAssembly(**{**kw, **bad})
+
+    def test_pack_accepts_the_unverified_basis_label_for_compat(self):
+        p = _pack()
+        assert _rp(p, price_basis="unverified").price_basis == "unverified"
+        with pytest.raises(ValueError):
+            _rp(p, price_basis="unverified", price_basis_verified=True)
+
+    def test_assembly_has_no_io_and_no_clock(self, monkeypatch):
+        import os
+
+        def boom(*a, **k):
+            raise AssertionError("I/O")
+        with monkeypatch.context() as m:
+            for name in ("open", "scandir", "listdir", "stat", "lstat", "getcwd", "readlink"):
+                m.setattr(os, name, boom)
+            assert ad.assemble_source_facts(_ok(40), today=TODAY) is not None
+
+    def test_assembly_does_not_leak_raw_rows_or_token_flags(self):
+        a = ad.assemble_source_facts(_ok(30, authenticated=True), today=TODAY)
+        blob = repr(a)
+        assert "authenticated" not in blob and "OhlcvRow" not in blob and "volume_shares" not in blob
+
+
+class TestAssemblyTwse:
+    def test_constant_is_the_very_same_string_as_the_parser_label(self):
+        assert ad.SOURCE_LABEL_TWSE_11549 is _tw.SOURCE_LABEL and ad.SOURCE_LABEL_TWSE_11549 == _tw.SOURCE_LABEL
+        for forbidden in ("FinMind", "使用者", "已驗證", "即時"):
+            assert forbidden not in ad.SOURCE_LABEL_TWSE_11549
+
+    def test_fields_come_from_the_parsed_result(self):
+        r = _tw_ok()
+        a = ad.assemble_twse_source_facts(r, today=TODAY)
+        assert isinstance(a, ad.SourceFactsAssembly)
+        assert (a.symbol, a.source, a.as_of, a.fetched_at) == ("0050", ad.SOURCE_LABEL_TWSE_11549, r.data_date, FETCHED)
+        assert a.source is r.source and a.fetched_at is FETCHED
+        assert (a.freshness, a.staleness_days) == (ad.FRESHNESS_FRESH, 1)
+
+    def test_basis_is_unverified_and_never_user_declared(self):
+        f = ad.assemble_twse_source_facts(_tw_ok(), today=TODAY).facts
+        assert f.price_basis == "unverified" and f.price_basis_verified is False
+        assert not any("使用者聲明" in s for s in f.limitations) and any("尚未經系統驗證" in s for s in f.limitations)
+
+    def test_spy_proves_keyword_basis_flags_and_single_computation(self, monkeypatch):
+        calls, outs = _spy_facts(monkeypatch)
+        a = ad.assemble_twse_source_facts(_tw_ok(), today=TODAY)
+        (args, kw), = calls
+        assert len(args) == 1 and kw == {"as_of": date(2026, 6, 30), "basis_verified": False, "basis_source": "unverified"}
+        assert a.facts is outs[0]
+        assert len(args[0]) == 1                                         # 單日：bars 恰 1 列
+
+    def test_single_day_only_evidenced_facts_everything_else_missing(self):
+        f = ad.assemble_twse_source_facts(_tw_ok(), today=TODAY).facts
+        assert (f.bar_count, f.first_date, f.as_of, f.close) == (1, date(2026, 6, 30), date(2026, 6, 30), 130.0)
+        assert dict(f.ma) == {5: None, 20: None, 60: None, 120: None, 240: None}
+        for v in (f.bias20_pct, f.volume_ratio5, f.rsi14, f.support_20d, f.resistance_20d, f.support_resistance_bars,
+                  f.overextension_level, f.overheated):
+            assert v is None and v != 0
+
+    @pytest.mark.parametrize("csv_bytes,symbol", [
+        (_tw_csv(["2026-06-30,2330,台積電,1,1,1,1,1,1,0,1"]), "0050"),      # no_data
+        (_tw_csv([]), "0050"),                                              # 表頭無資料列
+        (_tw_csv(["2026-06-30,0050,x,1,1,--,--,--,--,0,1"]), "0050"),       # no_trade_price → invalid_data
+        (_tw_csv(["--,0050,x,1,1,1,1,1,1,0,1"]), "0050"),                   # date_missing → invalid_data
+        (b"", "12")])                                                       # invalid_symbol
+    def test_not_ok_results_are_none_and_never_compute_facts(self, monkeypatch, csv_bytes, symbol):
+        r = _tw.parse_twse_daily_ohlcv_csv(csv_bytes, symbol, today=TODAY)
+        assert r.state != "ok"
+        monkeypatch.setattr(ad, "build_stock_research_facts", lambda *a, **k: pytest.fail("facts built for non-OK"))
+        assert ad.assemble_twse_source_facts(r, today=TODAY) is None
+
+    @pytest.mark.parametrize("today", ["2026-07-01", None, 20260701, datetime(2026, 7, 1, 10, 0), object()])
+    def test_bad_today(self, today):
+        with pytest.raises(TypeError) as ei:
+            ad.assemble_twse_source_facts(_tw_ok(), today=today)          # type: ignore[arg-type]
+        assert str(ei.value) == ad.MSG_TODAY_TYPE
+
+    @pytest.mark.parametrize("bad", [None, {}, "ok", _ok(30), object()])
+    def test_bad_result_type(self, bad):
+        with pytest.raises(TypeError) as ei:
+            ad.assemble_twse_source_facts(bad, today=TODAY)               # type: ignore[arg-type]
+        assert str(ei.value) == ad.MSG_TWSE_RESULT_TYPE
+
+    def test_negative_staleness_keeps_the_source_value(self):
+        sat = date(2026, 6, 27)
+        a = ad.assemble_twse_source_facts(_tw_ok(day="2026-06-27", today=sat), today=sat)
+        assert a.staleness_days == -1 and a.freshness == ad.FRESHNESS_FRESH
+
+    def test_a_data_date_after_today_is_never_fresh(self):
+        r = _tw_ok(day="2026-07-01", today=date(2026, 7, 1))
+        a = ad.assemble_twse_source_facts(r, today=date(2026, 6, 30))
+        assert (a.freshness, a.staleness_days) == (ad.FRESHNESS_UNKNOWN, None)
+
+    def test_stale_by_threshold(self):
+        r = _tw_ok(day="2026-06-30")
+        a = ad.assemble_twse_source_facts(r, today=date(2026, 6, 30) + timedelta(days=STALE_DAYS_DAILY + 1))
+        assert a.freshness == ad.FRESHNESS_STALE and a.staleness_days >= STALE_DAYS_DAILY + 1
+
+    def test_inconsistent_ok_result_has_a_fixed_message(self):
+        r = _tw_ok()
+        object.__setattr__(r, "rows", ())
+        with pytest.raises(ValueError) as ei:
+            ad.assemble_twse_source_facts(r, today=TODAY)
+        assert str(ei.value) == ad.MSG_OK_INCONSISTENT and ei.value.__cause__ is None
+
+    @pytest.mark.parametrize("basis,verified", [("unadjusted", True), ("unadjusted_declared", False), ("unverified", True)])
+    def test_facts_contradicting_the_unverified_contract_fail_closed(self, monkeypatch, basis, verified):
+        real = ad.build_stock_research_facts
+        monkeypatch.setattr(ad, "build_stock_research_facts",
+                            lambda bars, **kw: dataclasses.replace(real(bars, **kw), price_basis=basis, price_basis_verified=verified))
+        with pytest.raises(ValueError) as ei:
+            ad.assemble_twse_source_facts(_tw_ok(), today=TODAY)
+        assert str(ei.value) == ad.MSG_FACTS_FAILED
+
+    def test_facts_error_is_wrapped_without_cause(self, monkeypatch):
+        from src.compute.strategy.stock_research_facts import StockResearchFactsInputError
+
+        def boom(*a, **k):
+            raise StockResearchFactsInputError("SECRETX /tmp/x")
+        monkeypatch.setattr(ad, "build_stock_research_facts", boom)
+        with pytest.raises(ValueError) as ei:
+            ad.assemble_twse_source_facts(_tw_ok(), today=TODAY)
+        assert str(ei.value) == ad.MSG_FACTS_FAILED and "SECRETX" not in repr(ei.value) and ei.value.__suppress_context__ is True
+
+    def test_other_rows_and_unused_columns_do_not_leak_into_the_assembly(self):
+        mark = "ZZSECRETMARKZZ"
+        rows = [f"2026-06-30,2330,{mark},1,1,1,1,1,1,{mark},{mark}", f"2026-06-30,0050,{mark},1234567,1,130.5,131,129.5,130,0.5,5000"]
+        a = ad.assemble_twse_source_facts(_tw.parse_twse_daily_ohlcv_csv(_tw_csv(rows), "0050", today=TODAY, fetched_at=FETCHED), today=TODAY)
+        assert mark not in repr(a)
+
+    def test_twse_assembly_has_no_io_and_no_clock(self, monkeypatch):
+        import os
+        r = _tw_ok()
+
+        def boom(*a, **k):
+            raise AssertionError("I/O")
+        with monkeypatch.context() as m:
+            for name in ("open", "scandir", "listdir", "stat", "lstat", "getcwd", "readlink"):
+                m.setattr(os, name, boom)
+            assert ad.assemble_twse_source_facts(r, today=TODAY) is not None
+
+    def test_signature(self):
+        sig = inspect.signature(ad.assemble_twse_source_facts)
+        assert list(sig.parameters) == ["result", "today"] and sig.parameters["today"].kind is inspect.Parameter.KEYWORD_ONLY
+
+    def test_the_twse_path_never_reaches_the_pack_with_a_user_declared_basis(self):
+        a = ad.assemble_twse_source_facts(_tw_ok(), today=TODAY)
+        p = ad._pack_from_assembly(a)
+        assert p.price_basis == "unverified" and p.price_basis_verified is False and p.source == ad.SOURCE_LABEL_TWSE_11549
+        assert p.close == 130.0 and p.bar_count == 1
+
+
 # ═══ 靜態守衛（AST／grep）═══════════════════════════════════════════════════
 def _tree() -> ast.Module:
     return ast.parse(AD_PATH.read_text(encoding="utf-8"))
@@ -674,7 +1013,7 @@ def _tree() -> ast.Module:
 class TestStaticGuards:
     ALLOWED_IMPORTS = {
         "__future__", "dataclasses", "datetime", "math", "shared.staleness",
-        "src.compute.strategy.stock_research_facts", "src.data.stock.stock_latest_ohlcv"}
+        "src.compute.strategy.stock_research_facts", "src.data.stock.stock_latest_ohlcv", "src.data.stock.twse_daily_ohlcv"}
 
     def _imports(self):
         out = []
@@ -720,7 +1059,7 @@ class TestStaticGuards:
             if isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant):
                 continue
             if isinstance(node, ast.ClassDef):
-                assert node.name == "StockResearchSourcePack"
+                assert node.name in ("StockResearchSourcePack", "SourceFactsAssembly")
                 assert len(node.decorator_list) == 1 and ast.unparse(node.decorator_list[0]) == "dataclass(frozen=True)"
                 continue
             assert isinstance(node, ast.Assign), ast.dump(node)[:80]

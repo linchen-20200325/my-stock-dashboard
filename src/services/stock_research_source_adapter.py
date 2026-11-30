@@ -27,6 +27,19 @@
    例如週末當天有資料）時**仍為 fresh**。`today` 應為**台北日**，由呼叫端負責（本檔不取時鐘、不做時區換算）。
 7. 輸出不含：rows／latest 的原始列、`authenticated`（token 相關布林）、`n_rows`。`symbol`／`source`／`error_code`／`reasons`
    是 L1 已驗證的固定字串／短碼，**原樣**帶出。
+
+═══ 同一次 facts 的私有組裝邊界（R23.78／R23.82；**暫定介面，待 B／P 鎖定後可能改名**）═══
+- `SourceFactsAssembly`（frozen）：**同一個** `StockResearchFacts` 物件（不複製、不攤平）＋成對的來源／資料日／取得時間／新鮮度。
+  供 B 的證據層 `build_stock_research_evidence(facts, …)` 直接消費；**本檔不 import B 的檔案**。
+- `assemble_source_facts(result: StockLatestOhlcv, *, today, basis_verified=False, basis_source=None)`：非 OK→None；OK 才算 facts，
+  **恰算一次**。`basis_source` 只在非 None 時轉送給 `build_stock_research_facts`（None 時呼叫與先前逐位元相同）。
+  `build_stock_research_source_pack` 改為「呼叫同一個內部組裝 → 攤平」，**不由攤平的 pack 重建 facts**。
+- `assemble_twse_source_facts(result: TwseDailyOhlcv, *, today)`：TWSE 11549 單日→`basis_verified=False`＋`basis_source="unverified"`
+  （非使用者聲明、系統亦未驗證）；`source` 取自解析器的顯名常數（匯出為 `SOURCE_LABEL_TWSE_11549`，**同一個字串**，不複製字面值）；
+  單日 1 根→MA／乖離等缺值，不補 0、不複製假歷史。
+- `staleness_days` 保留**來源原值**（`shared.staleness` 明載資料比預期新時可為負）：不強制 0、不在此改寫；`freshness` 沿用既有 `_freshness`
+  規則（不改舊行為）；**日期晚於 `today`→UNKNOWN，不得 fresh**。證據層對負值的處置（undeterminable）由 B 負責，本檔不判。
+- `overextension_level`／`overheated` 在 facts 永遠成對：單邊有值（或單邊為 None）＝不完整→組裝邊界固定拒絕，不推定另一值；真 False 與 None 可區分。
 """
 from __future__ import annotations
 
@@ -36,12 +49,17 @@ from datetime import date, datetime
 
 from shared.staleness import STALE_DAYS_DAILY, staleness_days
 from src.compute.strategy.stock_research_facts import (
+    BASIS_SOURCE_UNVERIFIED,
     PRICE_BASIS_UNADJUSTED,
     PRICE_BASIS_UNADJUSTED_DECLARED,
+    PRICE_BASIS_UNVERIFIED,
+    StockResearchFacts,
     StockResearchFactsInputError,
     build_stock_research_facts,
 )
-from src.data.stock.stock_latest_ohlcv import STATE_OK, StockLatestOhlcv, to_bars_frame
+from src.data.stock.stock_latest_ohlcv import STATE_OK, StockLatestOhlcv, rows_to_bars_frame, to_bars_frame
+from src.data.stock.twse_daily_ohlcv import SOURCE_LABEL as SOURCE_LABEL_TWSE_11549
+from src.data.stock.twse_daily_ohlcv import TwseDailyOhlcv
 
 # ── 具名常數 ────────────────────────────────────────────────────────────
 FRESHNESS_FRESH = "fresh"
@@ -58,8 +76,11 @@ MSG_FACTS_FAILED = "research facts could not be built from the provided bars"
 MSG_RESULT_FIELD_TYPE = "result has a field with an invalid type"
 MSG_PACK_TYPE = "StockResearchSourcePack field has an invalid type"
 MSG_PACK_VALUE = "StockResearchSourcePack invariant violated"
+MSG_TWSE_RESULT_TYPE = "result must be a TwseDailyOhlcv"
+MSG_ASSEMBLY_TYPE = "SourceFactsAssembly field has an invalid type"
+MSG_ASSEMBLY_VALUE = "SourceFactsAssembly invariant violated"
 #: facts 的價格口徑取值集合（以 `stock_research_facts` 實際常數為準）。
-_BASIS_VALUES = (PRICE_BASIS_UNADJUSTED, PRICE_BASIS_UNADJUSTED_DECLARED)
+_BASIS_VALUES = (PRICE_BASIS_UNADJUSTED, PRICE_BASIS_UNADJUSTED_DECLARED, PRICE_BASIS_UNVERIFIED)
 
 
 def _num_ok(x: object) -> bool:
@@ -195,6 +216,46 @@ class StockResearchSourcePack:
         return dict(self.ma).get(240)
 
 
+@dataclass(frozen=True)
+class SourceFactsAssembly:
+    """【暫定介面，待 B／P 鎖定後可能改名】同一次 `build_stock_research_facts` 的原始物件＋成對的來源／資料日／取得時間／新鮮度。
+
+    `facts` 是**同一個物件**（非複製、非攤平）；`staleness_days` 為**來源原值**（可為負，不強制 0）；`freshness` 沿用 `_freshness` 規則。
+    """
+    facts: StockResearchFacts
+    symbol: str
+    source: str
+    as_of: date
+    fetched_at: datetime | None
+    staleness_days: int | None
+    freshness: str
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.facts, StockResearchFacts):
+            raise TypeError(MSG_ASSEMBLY_TYPE)
+        if not isinstance(self.symbol, str) or not isinstance(self.source, str) or not self.symbol or not self.source:
+            raise TypeError(MSG_ASSEMBLY_TYPE)
+        if not isinstance(self.as_of, date) or isinstance(self.as_of, datetime) or not _aware_or_none(self.fetched_at):
+            raise TypeError(MSG_ASSEMBLY_TYPE)
+        if self.staleness_days is not None and not _int_ok(self.staleness_days):
+            raise TypeError(MSG_ASSEMBLY_TYPE)
+        if self.freshness not in FRESHNESS_STATES:
+            raise ValueError(MSG_ASSEMBLY_VALUE)
+        if self.facts.as_of != self.as_of:
+            raise ValueError(MSG_ASSEMBLY_VALUE)
+        if self.facts.price_basis not in _BASIS_VALUES or type(self.facts.price_basis_verified) is not bool or (
+                self.facts.price_basis_verified != (self.facts.price_basis == PRICE_BASIS_UNADJUSTED)):
+            raise ValueError(MSG_ASSEMBLY_VALUE)                       # 口徑與「已驗證」旗標必須一致
+        if (self.facts.overextension_level is None) is not (self.facts.overheated is None):
+            raise ValueError(MSG_ASSEMBLY_VALUE)                       # 等級與 overheated 單邊有值＝不完整→拒絕
+        if self.freshness == FRESHNESS_UNKNOWN:
+            if self.staleness_days is not None:
+                raise ValueError(MSG_ASSEMBLY_VALUE)
+        else:
+            if self.staleness_days is None or (self.freshness == FRESHNESS_STALE) != (self.staleness_days > STALE_DAYS_DAILY):
+                raise ValueError(MSG_ASSEMBLY_VALUE)                   # 負值合法（來源原值）；fresh／stale 與門檻一致
+
+
 def _freshness(as_of: date, today: date) -> tuple[str, int | None]:
     """OK 狀態的新鮮度。UNKNOWN＝無法判定（as_of 晚於 today、或 staleness_days 無解）；不可當 FRESH。"""
     if as_of > today:
@@ -228,39 +289,99 @@ def _not_ok_pack(result: StockLatestOhlcv, reasons: tuple[str, ...]) -> StockRes
         reasons=reasons)
 
 
-def build_stock_research_source_pack(result: StockLatestOhlcv, *, today: date,
-                                     basis_verified: bool = False) -> StockResearchSourcePack:
-    """`StockLatestOhlcv` ＋顯式 `today` → `StockResearchSourcePack`（純函式；規則見模組 docstring）。
-
-    `basis_verified`（keyword-only、預設 False）：價格口徑「未調整原始價」是否已被**具名證據**驗證。
-    目前沒有任何此類證據（FinMind 欄位單位與還原口徑未驗；不得單憑來源名稱判已驗），所有 caller 現應傳 False。
-    """
-    if type(basis_verified) is not bool:
-        raise TypeError(MSG_BASIS_TYPE)
+def _validate_common(today: object) -> None:
     if not isinstance(today, date) or isinstance(today, datetime):
         raise TypeError(MSG_TODAY_TYPE)
+
+
+def _facts_once(bars, as_of: date, basis_verified: bool, basis_source: str | None) -> StockResearchFacts:
+    """恰呼叫一次 `build_stock_research_facts`；`basis_source` 只在非 None 時才轉送（None 時呼叫與先前逐位元相同）。"""
+    try:
+        if basis_source is None:
+            return build_stock_research_facts(bars, as_of=as_of, basis_verified=basis_verified)
+        return build_stock_research_facts(bars, as_of=as_of, basis_verified=basis_verified, basis_source=basis_source)
+    except StockResearchFactsInputError:
+        raise ValueError(MSG_FACTS_FAILED) from None
+
+
+def _assemble_finmind(result: StockLatestOhlcv, today: date, basis_verified: bool,
+                      basis_source: str | None) -> tuple[tuple[str, ...], SourceFactsAssembly | None]:
+    """內部：驗證輸入 → (reasons, assembly|None)。非 OK→assembly 為 None（reasons 供非 OK pack 使用）。"""
+    if type(basis_verified) is not bool:
+        raise TypeError(MSG_BASIS_TYPE)
+    _validate_common(today)
     if not isinstance(result, StockLatestOhlcv):
         raise TypeError(MSG_RESULT_TYPE)
     reasons = _check_result_fields(result)
     if result.state != STATE_OK:
-        return _not_ok_pack(result, reasons)                # 不假成功：不算 facts、不補 0
+        return reasons, None                                # 不假成功：不算 facts、不補 0
     try:
         bars = to_bars_frame(result)
     except ValueError:
         raise ValueError(MSG_OK_INCONSISTENT) from None
-    try:
-        facts = build_stock_research_facts(bars, as_of=result.as_of, basis_verified=basis_verified)
-    except StockResearchFactsInputError:
-        raise ValueError(MSG_FACTS_FAILED) from None
-    if facts.price_basis_verified is not basis_verified:    # facts 與要求的口徑旗標矛盾：fail closed，不讓 pack 悄悄升格／降格
+    facts = _facts_once(bars, result.as_of, basis_verified, basis_source)
+    if facts.price_basis_verified is not basis_verified:    # facts 與要求的口徑旗標矛盾：fail closed，不讓組裝悄悄升格／降格
         raise ValueError(MSG_FACTS_FAILED)
     freshness, days = _freshness(result.as_of, today)
+    return reasons, SourceFactsAssembly(
+        facts=facts, symbol=result.symbol, source=result.source, as_of=result.as_of, fetched_at=result.fetched_at,
+        staleness_days=days, freshness=freshness)
+
+
+def assemble_source_facts(result: StockLatestOhlcv, *, today: date, basis_verified: bool = False,
+                          basis_source: str | None = None) -> SourceFactsAssembly | None:
+    """【暫定介面】`StockLatestOhlcv` → 同一次 facts 的組裝邊界；非 OK→None（不假成功）。純函式，無 I/O、無時鐘。
+
+    `basis_verified`（keyword-only、預設 False）與 `basis_source`（預設 None；非 None 才轉送給 facts）語意同 facts。
+    FinMind 離線候選應以 `basis_verified=False, basis_source="unverified"` 呼叫（非使用者聲明、系統亦未驗證）。"""
+    return _assemble_finmind(result, today, basis_verified, basis_source)[1]
+
+
+def assemble_twse_source_facts(result: TwseDailyOhlcv, *, today: date) -> SourceFactsAssembly | None:
+    """【暫定介面】TWSE 11549 單日結果 → 同一次 facts 的組裝邊界；非 OK（no_data／invalid_*）→None。純函式。
+
+    `basis_verified=False`＋`basis_source="unverified"`；`source`＝解析器的顯名常數（`SOURCE_LABEL_TWSE_11549`），**不得**冒稱使用者聲明或 FinMind；
+    單日 1 根→MA／乖離等缺值（不補 0、不複製假歷史）。"""
+    _validate_common(today)
+    if not isinstance(result, TwseDailyOhlcv):
+        raise TypeError(MSG_TWSE_RESULT_TYPE)
+    if result.state != STATE_OK:
+        return None
+    try:
+        bars = rows_to_bars_frame(result.rows)
+    except ValueError:
+        raise ValueError(MSG_OK_INCONSISTENT) from None
+    facts = _facts_once(bars, result.data_date, False, BASIS_SOURCE_UNVERIFIED)
+    if facts.price_basis_verified is not False or facts.price_basis != PRICE_BASIS_UNVERIFIED:
+        raise ValueError(MSG_FACTS_FAILED)                  # 單日 TWSE 絕不可被標為已驗證／使用者聲明
+    freshness, days = _freshness(result.data_date, today)
+    return SourceFactsAssembly(
+        facts=facts, symbol=result.symbol, source=result.source, as_of=result.data_date, fetched_at=result.fetched_at,
+        staleness_days=days, freshness=freshness)
+
+
+def _pack_from_assembly(a: SourceFactsAssembly) -> StockResearchSourcePack:
+    f = a.facts
     return StockResearchSourcePack(
-        state=result.state, symbol=result.symbol, as_of=result.as_of, fetched_at=result.fetched_at,
-        source=result.source, freshness=freshness, staleness_days=days, price_basis=facts.price_basis,
-        price_basis_verified=facts.price_basis_verified, bar_count=facts.bar_count, first_date=facts.first_date,
-        close=facts.close, ma=tuple(sorted(facts.ma.items())), rsi14=facts.rsi14, volume_ratio5=facts.volume_ratio5,
-        bias20_pct=facts.bias20_pct, overextension_level=facts.overextension_level, overheated=facts.overheated,
-        support_20d=facts.support_20d, resistance_20d=facts.resistance_20d,
-        support_resistance_bars=facts.support_resistance_bars, limitations=tuple(facts.limitations),
+        state=STATE_OK, symbol=a.symbol, as_of=a.as_of, fetched_at=a.fetched_at, source=a.source,
+        freshness=a.freshness, staleness_days=a.staleness_days, price_basis=f.price_basis,
+        price_basis_verified=f.price_basis_verified, bar_count=f.bar_count, first_date=f.first_date,
+        close=f.close, ma=tuple(sorted(f.ma.items())), rsi14=f.rsi14, volume_ratio5=f.volume_ratio5,
+        bias20_pct=f.bias20_pct, overextension_level=f.overextension_level, overheated=f.overheated,
+        support_20d=f.support_20d, resistance_20d=f.resistance_20d,
+        support_resistance_bars=f.support_resistance_bars, limitations=tuple(f.limitations),
         error_code=None, reasons=())
+
+
+def build_stock_research_source_pack(result: StockLatestOhlcv, *, today: date,
+                                     basis_verified: bool = False) -> StockResearchSourcePack:
+    """`StockLatestOhlcv` ＋顯式 `today` → `StockResearchSourcePack`（純函式；規則見模組 docstring）。
+
+    **內部呼叫 `assemble_source_facts` 的同一個組裝後攤平**（facts 恰算一次；不由 pack 重建 facts）。
+    `basis_verified`（keyword-only、預設 False）：價格口徑「未調整原始價」是否已被**具名證據**驗證。
+    目前沒有任何此類證據（FinMind 欄位單位與還原口徑未驗；不得單憑來源名稱判已驗），所有 caller 現應傳 False。
+    """
+    reasons, assembly = _assemble_finmind(result, today, basis_verified, None)
+    if assembly is None:
+        return _not_ok_pack(result, reasons)
+    return _pack_from_assembly(assembly)
