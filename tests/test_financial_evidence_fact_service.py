@@ -1652,6 +1652,57 @@ class TestMutationGuardsSF:
             raise AssertionError("子類未被正規化卻沒有外洩")
 
 
+# ── 殘餘負控（獨立 QA 突變測試 N08／N20／N22 的存活突變）──────────────────
+
+class _LyingFloat(float):
+    """真值由基底 float 儲存；覆寫 __float__ 回別的值（模擬病態手建物件）。"""
+
+    def __float__(self):
+        return 7.0
+
+
+def _with_metric_override(**fields) -> AdaptedEvidence:
+    a = adapt()
+    m = dataclasses.replace(a.evidence.metrics["gross_margin_pct"])
+    for k, v in fields.items():
+        object.__setattr__(m, k, v)
+    return with_evidence(a, metrics=MappingProxyType({**a.evidence.metrics, "gross_margin_pct": m}))
+
+
+class TestResidualNegativeControls:
+    def test_n08_lying_float_metric_value_normalized_to_base_float(self):
+        """N08：metric value 須以 float.__float__ 讀基底值；float(m.value) 會洩出 7.0。"""
+        lf = _LyingFloat(2.5)
+        assert float(lf) == 7.0 and float.__float__(lf) == 2.5       # 前提：子類確實說謊
+        out = metrics_of(build_financial_evidence_fact(_with_metric_override(value=lf)))["gross_margin_pct"]
+        assert out.state is OK
+        assert type(out.value) is float and out.value == 2.5
+        assert out.value != 7.0
+
+    def test_n20_metric_inputs_str_rejected(self):
+        """N20：inputs 為 str（"abc"）不得被拆成 ('a','b','c') 悄悄接受。"""
+        a = _with_metric_override(inputs="abc")
+        _must_raise(lambda: build_financial_evidence_fact(a))
+        with pytest.raises(FinancialEvidenceFactError):
+            build_financial_evidence_fact(a)
+
+    def test_n22_declared_pit_empty_published_at_rejected_by_non_empty_check(self):
+        """N22：pit=declared 且 published_at=""——PIT 一致性檢查看不出問題，只有「非空」檢查能擋。"""
+        f = fact_of()
+        assert f.pit_status == PIT_DECLARED and f.published_at is not None
+        with pytest.raises(FinancialEvidenceFactError, match="published_at 必須是 None 或非空 str"):
+            dataclasses.replace(f, published_at="")
+        with pytest.raises(FinancialEvidenceFactError, match="published_at 必須是 None 或非空 str"):
+            dataclasses.replace(f, published_at="   ")
+
+    def test_n22_unknown_pit_empty_published_at_rejected(self):
+        """對照組：pit=unknown 搭配 ""（空字串不是 None）亦必須被擋（此組合另有 PIT 一致性檢查兜底）。"""
+        f = fact_of(published_at=None)
+        assert f.pit_status == PIT_UNKNOWN
+        with pytest.raises(FinancialEvidenceFactError):
+            dataclasses.replace(f, published_at="")
+
+
 # ── l. 純度（AST）───────────────────────────────────────────────────
 
 _SRC_PATH = pathlib.Path(svc.__file__)
