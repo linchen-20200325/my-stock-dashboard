@@ -4,8 +4,9 @@
 涵蓋：解析器列值（`dataclasses.astuple(OhlcvRow)`，精確 date／float）可存；dataclass／`tuple(rows)` 直接當列值被拒；peek 零網路；過期不回資料；
 成功才存；失敗不覆蓋舊槽；原 `fetched_at` 不改寫；冷卻／單飛復原；P 的 SF-1（子類 `__iter__` 不被呼叫）；缺日／重複鍵拒存且保留舊槽；無 production caller。
 
-已知殘餘（A 於 c7279218364 揭露，本輪不要求 A 修）：R1（全表走訪無總工作量預算）、R2（`fetch` 回傳 tuple 子類的 `__iter__` 仍會被執行）。
-以 `xfail(strict=True)` 釘住「期望行為」：A 日後修了會 XPASS→strict 失敗，提醒同步移除；另有說明性測試證實現況。
+R2（`fetch` 回傳 tuple 子類）已由 A 的窄修（1b6950e4）封閉，本檔以**正常負控**驗證（阻塞型子類不被迭代、單飛復原、`__class__` 偽裝亦拒…）。
+仍屬已知殘餘（r10：列帳、真 cache 啟用前的安全阻塞，不阻本離線切片）：R1（全表走訪無總工作量預算）、R3（`rows` 為 Mapping 子類時其
+`__iter__`／`items()` 仍會被執行）。以 `xfail(strict=True)` 釘住「期望行為」：日後修好會 XPASS→strict 失敗，提醒同步移除；另有說明性測試證實現況。
 """
 from __future__ import annotations
 
@@ -456,28 +457,119 @@ class TestSubclassIterationNeverRuns:
 
 
 # ════════════════════════════════════════════════════════════════════
-# 6. 已知殘餘 R1／R2（A c7279218364 已揭露；本輪不要求 A 修）
+# 6. R2 已封閉（正常負控）；R1／R3 已知殘餘（xfail 追蹤）；數值字面釘住
 # ════════════════════════════════════════════════════════════════════
 class _CountingTuple(tuple):
     calls = 0
+    len_calls = 0
 
     def __iter__(self):
         type(self).calls += 1
         return super().__iter__()
 
+    def __len__(self):
+        type(self).len_calls += 1
+        return super().__len__()
+
+
+class _BlockingTuple(tuple):
+    """若被迭代就阻塞（模擬卡住單飛）；測試以 Event 逾時兜底，不會真的卡住。"""
+    gate = None
+    entered = 0
+
+    def __iter__(self):
+        type(self).entered += 1
+        type(self).gate.wait(2)
+        return super().__iter__()
+
+
+class _SpoofTuple:
+    """`isinstance(x, tuple)` 會是 True 的偽裝物件（`__class__` 說謊），但 `type(x)` 不是 tuple。"""
+    iter_calls = 0
+
+    @property
+    def __class__(self):                                                                  # type: ignore[override]
+        return tuple
+
+    def __iter__(self):
+        type(self).iter_calls += 1
+        return iter((T0, D0))
+
+    def __len__(self):
+        return 2
+
+
+
+class TestFetchReturnMustBeExactTuple:
+    def test_a_blocking_tuple_subclass_is_rejected_without_being_iterated_and_single_flight_recovers(self):
+        _BlockingTuple.gate = threading.Event()
+        _BlockingTuple.entered = 0
+        c = _cache()
+        out = c.fetch_and_store(lambda: _BlockingTuple((T0, D0)), NOW)
+        assert (out.status, out.code) == (FETCH_FAILED, CODE_TABLE_INVALID) and _BlockingTuple.entered == 0
+        assert c.fetch_and_store(_fetch_ok(), _later(FAIL_COOLDOWN_SEC)).status == FETCH_STORED          # 單飛已復原，過冷卻可成功
+
+    def test_a_tuple_subclass_has_neither_iter_nor_len_called(self):
+        _CountingTuple.calls = _CountingTuple.len_calls = 0
+        out = _cache().fetch_and_store(lambda: _CountingTuple((T0, D0)), NOW)
+        assert out.code == CODE_TABLE_INVALID and _CountingTuple.calls == 0 and _CountingTuple.len_calls == 0
+
+    def test_a_spoofed___class__object_is_rejected_and_never_iterated(self):
+        spoof = _SpoofTuple()
+        assert isinstance(spoof, tuple) and type(spoof) is not tuple
+        _SpoofTuple.iter_calls = 0
+        out = _cache().fetch_and_store(lambda: spoof, NOW)
+        assert out.code == CODE_TABLE_INVALID and _SpoofTuple.iter_calls == 0
+
+    @pytest.mark.parametrize("name,make", [
+        ("namedtuple", lambda: __import__("collections").namedtuple("P", "rows as_of")(T0, D0)),
+        ("list", lambda: [T0, D0]), ("dict", lambda: {"rows": T0, "as_of": D0}), ("none", lambda: None),
+        ("generator", lambda: (x for x in (T0, D0))), ("set", lambda: {1, 2}), ("str", lambda: "ab"), ("bytes", lambda: b"ab"),
+        ("len0", lambda: ()), ("len1", lambda: (T0,)), ("len3", lambda: (T0, D0, 1)), ("frozenset", lambda: frozenset({1, 2})),
+    ], ids=lambda x: x if isinstance(x, str) else None)
+    def test_every_non_exact_two_tuple_is_table_invalid(self, name, make):
+        c = _cache()
+        out = c.fetch_and_store(make, NOW)
+        assert (out.status, out.code) == (FETCH_FAILED, CODE_TABLE_INVALID), name
+        assert c.peek(NOW).status == PEEK_EMPTY
+
+    def test_a_rejected_return_starts_the_cooldown_keeps_the_old_slot_and_its_fetched_at(self):
+        c = _cache()
+        c.fetch_and_store(_fetch_ok(), NOW)
+        before = c.peek(NOW).table
+        late = _later(FAIL_COOLDOWN_SEC + 1)
+        assert c.fetch_and_store(lambda: _CountingTuple((T0, D0)), late).code == CODE_TABLE_INVALID
+        probe = _fetch_ok()
+        assert c.fetch_and_store(probe, _later(FAIL_COOLDOWN_SEC + 2)).status == FETCH_COOLDOWN and probe.box["n"] == 0
+        assert c.peek(late).table == before and c.peek(late).table.fetched_at == NOW.astimezone(dt.timezone.utc)
+
+    def test_the_exact_rows_as_of_tuple_is_still_stored(self):
+        c = _cache()
+        out = c.fetch_and_store(lambda: (T0, D0), NOW)
+        assert out.status == FETCH_STORED and set(c.peek(NOW).table.rows) == set(T0)
+
+
+class _DictSub(dict):
+    items_calls = 0
+
+    def items(self):
+        type(self).items_calls += 1
+        return super().items()
+
 
 class TestKnownResiduals:
-    def test_r2_current_behavior_documented_a_tuple_subclass_result_is_iterated_by_the_unpack(self):
-        """說明性：現況 `isinstance(raw, tuple)` 放行子類，解包會執行其 `__iter__`（阻塞型子類可卡住單飛）。"""
-        _CountingTuple.calls = 0
-        out = _cache().fetch_and_store(lambda: _CountingTuple((T0, D0)), NOW)
-        assert out.status == FETCH_STORED and _CountingTuple.calls >= 1
+    """R1／R3：真 cache 啟用前的安全阻塞（r10 列帳，不阻離線切片）；xfail(strict) 釘住期望行為，修好時 XPASS 會失敗以提醒移除。"""
 
-    @pytest.mark.xfail(strict=True, reason="R2（A 已揭露）：fetch 回傳 tuple 子類的 __iter__ 仍會被執行；期望 type(raw) is tuple")
-    def test_r2_desired_a_tuple_subclass_result_is_rejected_without_iterating(self):
-        _CountingTuple.calls = 0
-        out = _cache().fetch_and_store(lambda: _CountingTuple((T0, D0)), NOW)
-        assert out.status == FETCH_FAILED and out.code == CODE_TABLE_INVALID and _CountingTuple.calls == 0
+    def test_r3_current_behavior_documented_a_mapping_subclass_rows_has_its_items_executed(self):
+        _DictSub.items_calls = 0
+        out = _cache().fetch_and_store(lambda: (_DictSub(T0), D0), NOW)
+        assert out.status == FETCH_STORED and _DictSub.items_calls >= 1                   # 現況：子類的 items() 會被執行（阻塞型子類可卡單飛）
+
+    @pytest.mark.xfail(strict=True, reason="R3（#1199 c7281105117／A c7280200285 SF-1）：rows 為 Mapping 子類時其 __iter__／items() 仍被執行；期望限定精確 dict／MappingProxyType 或不呼叫使用者迭代")
+    def test_r3_desired_a_mapping_subclass_rows_is_rejected_without_executing_its_iteration(self):
+        _DictSub.items_calls = 0
+        out = _cache().fetch_and_store(lambda: (_DictSub(T0), D0), NOW)
+        assert out.status == FETCH_FAILED and out.code == CODE_ROWS_INVALID and _DictSub.items_calls == 0
 
     def test_r1_current_behavior_documented_limits_are_per_level_only(self):
         """說明性：單層寬度與深度各有上限，但沒有「整表節點總預算」；共享子物件可讓走訪量隨 寬度^深度 成長（A 實測 64 寬×4 深＝3.96 秒；此處只驗小規模被接受）。"""
@@ -494,6 +586,33 @@ class TestKnownResiduals:
             v = tuple(v for _ in range(64))
         out = _cache().fetch_and_store(lambda: ({"0050": v}, D0), NOW)
         assert out.status == FETCH_FAILED
+
+
+class TestLiteralLimitsAndTimestamps:
+    """QA SF-2：以字面值釘住上限（相對常數的邊界測試抓不到常數本身被改大）；fetched_at 微秒保留（現行行為）。"""
+
+    def test_named_limits_are_pinned_to_literal_values(self):
+        assert C.MAX_ROW_ELEMENTS == 64 and C.MAX_TABLE_ROWS == 10000 and C.MAX_VALUE_DEPTH == 4
+
+    def test_a_row_value_with_64_elements_is_stored_and_65_is_rejected(self):
+        assert _cache().fetch_and_store(lambda: ({"0050": tuple(range(64))}, D0), NOW).status == FETCH_STORED
+        out = _cache().fetch_and_store(lambda: ({"0050": tuple(range(65))}, D0), NOW)
+        assert (out.status, out.code) == (FETCH_FAILED, CODE_ROWS_INVALID)
+
+    def test_a_table_with_10000_rows_is_stored_and_10001_is_rejected(self):
+        ok = {f"{i:05d}": (i,) for i in range(10000)}
+        assert _cache().fetch_and_store(lambda: (ok, D0), NOW).status == FETCH_STORED
+        big = dict(ok)
+        big["99999"] = (1,)
+        out = _cache().fetch_and_store(lambda: (big, D0), NOW)
+        assert (out.status, out.code) == (FETCH_FAILED, CODE_TOO_MANY_ROWS)
+
+    def test_fetched_at_keeps_microseconds_and_the_original_offset_is_converted_to_utc(self):
+        now = dt.datetime(2026, 7, 1, 10, 0, 0, 123456, tzinfo=TZ8)
+        c = _cache()
+        c.fetch_and_store(_fetch_ok(), now)
+        got = c.peek(now).table.fetched_at
+        assert got.microsecond == 123456 and got == now.astimezone(dt.timezone.utc) and got.utcoffset() == dt.timedelta(0)
 
 
 # ════════════════════════════════════════════════════════════════════
