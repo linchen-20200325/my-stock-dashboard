@@ -1,8 +1,9 @@
 """研究證據端到端合成整合（R23.80／R23.81）：TWSE 11549 中文表頭 CSV bytes → A 的解析器 → `OhlcvRow` → `rows_to_bars_frame`
-→ 真 `build_stock_research_facts(basis_verified=False, basis_source='unverified')` → B 的 `build_stock_research_evidence`。
+→ A 的 `assemble_twse_source_facts`（同一次真 `build_stock_research_facts(basis_verified=False, basis_source='unverified')`）
+→ B 的來源綁定入口 `build_stock_research_evidence_from_assembly`（R23.84）。
 
-全離線、純函式、合成資料（沿 A 的合成契約；**不證明官方實檔能被解析**，見 `twse_daily_ohlcv` 的 NV 清單）。串接用公開函式；
-A 的私有橋接（同一次 build 的原始 facts＋來源／as_of／新鮮度成對）交付後再換掉本檔的 `pipeline()`。
+全離線、純函式、合成資料（沿 A 的合成契約；**不證明官方實檔能被解析**，見 `twse_daily_ohlcv` 的 NV 清單）。`pipeline()` 走 A 的橋接
+（同一次 facts＋來源／as_of／fetched_at／天數成對）；`pipeline_manual()` 保留底層入口（直接餵 facts）供「口徑組合」負控使用。
 
 證據層本身不含成交量；原始成交股數不除千改以 facts 前的 bars 核對。
 """
@@ -13,20 +14,26 @@ import dataclasses
 import datetime as dt
 import io
 import sys
+from types import SimpleNamespace
 
 import pandas as pd
 import pytest
 
 import src.data.stock.twse_daily_ohlcv as tw
+import src.services.stock_research_source_adapter as bridge
 from shared.staleness import STALE_DAYS_DAILY, staleness_days
 from shared.ui2_contract import stock_research_evidence as E
 from shared.ui2_contract.models import VALUE_BEARING_STATES, FieldState as F, JudgementState as J
 from src.compute.strategy import stock_research_facts as SF
 from src.data.stock.stock_latest_ohlcv import (
-    SOURCE_FINMIND_STOCK_PRICE, STATE_INVALID_DATA, STATE_INVALID_SYMBOL, STATE_NO_DATA, STATE_OK, rows_to_bars_frame,
+    SOURCE_FINMIND_STOCK_PRICE, STATE_INVALID_DATA, STATE_INVALID_SYMBOL, STATE_NO_DATA, STATE_OK, StockLatestOhlcv,
+    rows_to_bars_frame,
 )
 from src.data.stock.stock_local_ohlcv import SOURCE_LOCAL_IMPORT
-from src.services.stock_research_evidence_adapter import build_stock_research_evidence
+from src.services.stock_research_evidence_adapter import (
+    MSG_ASSEMBLY_INCONSISTENT, MSG_ASSEMBLY_SHAPE, MSG_SOURCE_LABEL_MISMATCH, build_stock_research_evidence,
+    build_stock_research_evidence_from_assembly,
+)
 
 TODAY = dt.date(2026, 7, 1)                   # 週三
 D = dt.date(2026, 6, 30)                      # 週二：預期最新交易日 7/1 → 落後 1 天
@@ -51,11 +58,23 @@ def _csv(rows=None, header=None) -> bytes:
 
 class Out:
     """串接結果：`parsed` 一定有；失敗時其餘為 None（失敗不進 facts、不產證據）。"""
-    def __init__(self, parsed, bars=None, facts=None, evidence=None, days=None):
-        self.parsed, self.bars, self.facts, self.evidence, self.days = parsed, bars, facts, evidence, days
+    def __init__(self, parsed, bars=None, facts=None, evidence=None, days=None, assembly=None):
+        self.parsed, self.bars, self.facts, self.evidence, self.days, self.assembly = parsed, bars, facts, evidence, days, assembly
 
 
-def pipeline(data, symbol="0050", *, today=TODAY, fetched_at=FETCHED, declared=False, label=None, facts_kw=None):
+def pipeline(data, symbol="0050", *, today=TODAY, fetched_at=FETCHED, declared=False, label=None):
+    """A 的橋接（assemble_twse_source_facts）→ B 的來源綁定入口。`label=None`＝用組裝物所載來源。"""
+    parsed = tw.parse_twse_daily_ohlcv_csv(data, symbol, today=today, fetched_at=fetched_at)
+    if parsed.state != STATE_OK:
+        return Out(parsed)
+    asm = bridge.assemble_twse_source_facts(parsed, today=today)
+    ev = build_stock_research_evidence_from_assembly(asm, source_label=asm.source if label is None else label,
+                                                     source_user_declared=declared)
+    return Out(parsed, rows_to_bars_frame(parsed.rows), asm.facts, ev, asm.staleness_days, asm)
+
+
+def pipeline_manual(data, symbol="0050", *, today=TODAY, fetched_at=FETCHED, declared=False, label=None, facts_kw=None):
+    """底層入口：公開函式串接、直接餵 facts（不綁定來源）；供口徑組合負控。"""
     parsed = tw.parse_twse_daily_ohlcv_csv(data, symbol, today=today, fetched_at=fetched_at)
     if parsed.state != STATE_OK:
         return Out(parsed)
@@ -244,23 +263,23 @@ class TestSourceBasisConsistency:
     def test_twse_with_user_declared_facts_and_declared_true_is_rejected(self):
         for kw in (dict(basis_verified=False), dict(basis_verified=False, basis_source="user_declared")):
             with pytest.raises(ValueError):
-                pipeline(_csv(), declared=True, facts_kw=kw)                                 # 本機語意只屬本機匯入來源
+                pipeline_manual(_csv(), declared=True, facts_kw=kw)                                 # 本機語意只屬本機匯入來源
 
     def test_twse_with_legacy_declared_facts_is_rejected(self):
         with pytest.raises(ValueError):
-            pipeline(_csv(), facts_kw=dict(basis_verified=False))                            # 「由使用者聲明」口徑不能掛 TWSE 來源
+            pipeline_manual(_csv(), facts_kw=dict(basis_verified=False))                            # 「由使用者聲明」口徑不能掛 TWSE 來源
 
     def test_twse_with_user_declared_source_facts_is_rejected(self):
         with pytest.raises(ValueError):
-            pipeline(_csv(), facts_kw=dict(basis_verified=False, basis_source="user_declared"))
+            pipeline_manual(_csv(), facts_kw=dict(basis_verified=False, basis_source="user_declared"))
 
     @pytest.mark.parametrize("kw", [dict(), dict(basis_verified=True), dict(basis_verified=True, basis_source="verified")])
     def test_twse_with_verified_facts_is_rejected(self, kw):
         with pytest.raises(ValueError):
-            pipeline(_csv(), facts_kw=kw)                                                    # 沒有證據欄位可證明為何已驗證
+            pipeline_manual(_csv(), facts_kw=kw)                                                    # 沒有證據欄位可證明為何已驗證
 
     def test_finmind_label_with_same_bars_still_works_with_unverified_facts(self):
-        o = pipeline(_csv(), label=SOURCE_FINMIND_STOCK_PRICE)
+        o = pipeline_manual(_csv(), label=SOURCE_FINMIND_STOCK_PRICE)                              # 底層入口：不綁定 facts 來源
         assert o.evidence.source_label == SOURCE_FINMIND_STOCK_PRICE and o.evidence.price_basis == "unverified"
         assert o.evidence.limitations == pipeline(_csv()).evidence.limitations
 
@@ -277,7 +296,7 @@ class TestSourceBasisConsistency:
 
     def test_local_label_with_unverified_facts_is_rejected(self):
         with pytest.raises(ValueError):
-            pipeline(_csv(), label=SOURCE_LOCAL_IMPORT, fetched_at=None)
+            pipeline_manual(_csv(), label=SOURCE_LOCAL_IMPORT, fetched_at=None)
 
     def test_uncontrolled_source_label_is_rejected_end_to_end(self):
         with pytest.raises(ValueError):
@@ -297,3 +316,160 @@ class TestSourceBasisConsistency:
         before = (o.parsed, o.bars.copy())
         pipeline(_csv())
         assert o.parsed == before[0] and o.bars.equals(before[1]) and isinstance(o.bars, pd.DataFrame)
+
+
+# ════════════════════════════════════════════════════════════════════
+# 5. 來源綁定（R23.84；封閉 A SF-1／B SF-3）：標籤必須與組裝物所載來源一致
+# ════════════════════════════════════════════════════════════════════
+def _result_from_rows(source, *, fetched_at=FETCHED):
+    """同一組 TWSE 解析出的 bars，包成 FinMind／本機形狀的 `StockLatestOhlcv`（只為造出另一來源的組裝物）。"""
+    parsed = tw.parse_twse_daily_ohlcv_csv(_csv(), "0050", today=TODAY, fetched_at=None)
+    rows = parsed.rows
+    return StockLatestOhlcv(state=STATE_OK, symbol="0050", rows=rows, latest=rows[-1], as_of=rows[-1].date, fetched_at=fetched_at,
+                            source=source, authenticated=False, error_code=None, reasons=(), n_rows=len(rows))
+
+
+def _asm(source):
+    if source == "twse":
+        return bridge.assemble_twse_source_facts(tw.parse_twse_daily_ohlcv_csv(_csv(), "0050", today=TODAY, fetched_at=FETCHED), today=TODAY)
+    if source == "finmind":
+        return bridge.assemble_source_facts(_result_from_rows(SOURCE_FINMIND_STOCK_PRICE), today=TODAY, basis_verified=False,
+                                            basis_source="unverified")
+    return bridge.assemble_source_facts(_result_from_rows(SOURCE_LOCAL_IMPORT), today=TODAY, basis_verified=False, basis_source="unverified")
+
+
+_LABELS = {"twse": E.SOURCE_LABEL_TWSE_DAILY_11549, "finmind": E.SOURCE_LABEL_FINMIND_STOCK_PRICE, "local": E.SOURCE_LABEL_LOCAL_IMPORT}
+
+
+class TestSourceBinding:
+    def test_labels_mirror_the_bridge_constants_verbatim(self):
+        assert bridge.SOURCE_LABEL_TWSE_11549 == tw.SOURCE_LABEL == E.SOURCE_LABEL_TWSE_DAILY_11549
+        assert E.SOURCE_LABEL_FINMIND_STOCK_PRICE == SOURCE_FINMIND_STOCK_PRICE and E.SOURCE_LABEL_LOCAL_IMPORT == SOURCE_LOCAL_IMPORT
+        for k, a in (("twse", _asm("twse")), ("finmind", _asm("finmind")), ("local", _asm("local"))):
+            assert a.source == _LABELS[k]
+
+    @pytest.mark.parametrize("asm_src", ["twse", "finmind"])
+    def test_matching_label_is_accepted_for_the_two_approved_unverified_sources(self, asm_src):
+        ev = build_stock_research_evidence_from_assembly(_asm(asm_src), source_label=_LABELS[asm_src], source_user_declared=False)
+        assert ev.source_label == _LABELS[asm_src] and ev.price_basis == "unverified" and ev.source_user_declared is False
+
+    @pytest.mark.parametrize("asm_src,label_src", [(a, b) for a in ("twse", "finmind", "local") for b in ("twse", "finmind", "local") if a != b])
+    @pytest.mark.parametrize("declared", [False, True])
+    def test_every_cross_source_label_is_rejected_with_the_fixed_code(self, asm_src, label_src, declared):
+        with pytest.raises(ValueError) as ei:
+            build_stock_research_evidence_from_assembly(_asm(asm_src), source_label=_LABELS[label_src], source_user_declared=declared)
+        assert str(ei.value) == MSG_SOURCE_LABEL_MISMATCH == "source_label_mismatch"
+        assert NEEDLE not in str(ei.value) and "TWSE" not in str(ei.value) and "FinMind" not in str(ei.value)
+
+    def test_twse_facts_with_finmind_label_and_finmind_facts_with_twse_label_are_the_two_headline_cases(self):
+        with pytest.raises(ValueError):
+            pipeline(_csv(), label=E.SOURCE_LABEL_FINMIND_STOCK_PRICE)
+        with pytest.raises(ValueError):
+            build_stock_research_evidence_from_assembly(_asm("finmind"), source_label=E.SOURCE_LABEL_TWSE_DAILY_11549, source_user_declared=False)
+
+    def test_low_level_entry_alone_would_have_accepted_the_mislabel_which_is_why_integration_uses_the_bound_entry(self):
+        a = _asm("twse")
+        ev = build_stock_research_evidence(a.facts, symbol=a.symbol, source_label=E.SOURCE_LABEL_FINMIND_STOCK_PRICE,
+                                           staleness_days=a.staleness_days, fetched_at=a.fetched_at, source_user_declared=False)
+        assert ev.source_label == E.SOURCE_LABEL_FINMIND_STOCK_PRICE                      # 這正是 SF-1／SF-3：底層入口不綁來源
+
+    @pytest.mark.parametrize("mut", [lambda x: x.lower(), lambda x: x.swapcase(), lambda x: x + " ", lambda x: " " + x, lambda x: x + "\n",
+                                     lambda x: x.replace("｜", "|"), lambda x: x.replace("TWSE", "twse"), lambda x: x[:-1], lambda x: "",
+                                     lambda x: x.replace("（", "(").replace("）", ")"), lambda x: x.replace("11549", "１１５４９")])
+    def test_label_must_equal_the_assembly_source_byte_for_byte(self, mut):
+        a = _asm("twse")
+        bad = mut(a.source)
+        assert bad != a.source
+        with pytest.raises(ValueError) as ei:
+            build_stock_research_evidence_from_assembly(a, source_label=bad, source_user_declared=False)
+        assert str(ei.value) == MSG_SOURCE_LABEL_MISMATCH
+
+    @pytest.mark.parametrize("bad", [None, 5, b"x", ["a"], {"a": 1}, ("a",)])
+    def test_non_str_label_is_a_fixed_typeerror(self, bad):
+        with pytest.raises(TypeError) as ei:
+            build_stock_research_evidence_from_assembly(_asm("twse"), source_label=bad, source_user_declared=False)       # type: ignore[arg-type]
+        assert "unhashable" not in str(ei.value)
+
+    @pytest.mark.parametrize("bad", [None, {}, {"facts": 1}, "x", 5, [], object(), SimpleNamespace(),
+                                     SimpleNamespace(facts=1, symbol="0050", source="s", as_of=D, fetched_at=None, staleness_days=1)])
+    def test_bad_assembly_shape_is_a_fixed_typeerror(self, bad):
+        with pytest.raises(TypeError) as ei:
+            build_stock_research_evidence_from_assembly(bad, source_label=E.SOURCE_LABEL_TWSE_DAILY_11549, source_user_declared=False)
+        assert str(ei.value) == MSG_ASSEMBLY_SHAPE
+
+    def test_assembly_with_wrong_attribute_types_is_rejected(self):
+        a = _asm("twse")
+        base = dict(facts=a.facts, symbol=a.symbol, source=a.source, as_of=a.as_of, fetched_at=a.fetched_at, staleness_days=a.staleness_days)
+        for key, val in (("symbol", 50), ("source", None), ("as_of", dt.datetime(2026, 6, 30)), ("as_of", "2026-06-30"), ("facts", a.facts.close)):
+            with pytest.raises(TypeError):
+                build_stock_research_evidence_from_assembly(SimpleNamespace(**{**base, key: val}), source_label=a.source, source_user_declared=False)
+
+    def test_assembly_as_of_must_equal_its_facts_as_of(self):
+        a = _asm("twse")
+        ns = SimpleNamespace(facts=a.facts, symbol=a.symbol, source=a.source, as_of=D - dt.timedelta(days=1), fetched_at=a.fetched_at,
+                             staleness_days=a.staleness_days)
+        with pytest.raises(ValueError) as ei:
+            build_stock_research_evidence_from_assembly(ns, source_label=a.source, source_user_declared=False)
+        assert str(ei.value) == MSG_ASSEMBLY_INCONSISTENT
+
+    def test_evidence_values_come_from_the_assembly_facts_and_facts_are_not_recomputed(self, monkeypatch):
+        a = _asm("twse")
+        monkeypatch.setattr(SF, "build_stock_research_facts", lambda *x, **k: pytest.fail("facts recomputed from flat fields"))
+        ev = build_stock_research_evidence_from_assembly(a, source_label=a.source, source_user_declared=False)
+        assert by(ev)["close"].value == a.facts.close == 130.0
+        assert ev.limitations == tuple(a.facts.limitations) and ev.bar_count == a.facts.bar_count == 1
+
+    def test_pack_flattened_from_the_same_assembly_never_drives_the_evidence(self):
+        a = _asm("twse")
+        pack_fields = {f.name for f in dataclasses.fields(bridge.StockResearchSourcePack)}
+        assert "facts" not in pack_fields                                                   # pack 是攤平，無原 facts：不能當證據入口
+        assert not hasattr(build_stock_research_evidence_from_assembly, "pack")
+        with pytest.raises(TypeError):
+            build_stock_research_evidence_from_assembly(bridge.build_stock_research_source_pack(
+                _result_from_rows(SOURCE_FINMIND_STOCK_PRICE), today=TODAY), source_label=a.source, source_user_declared=False)
+
+    def test_freshness_comes_from_staleness_days_not_the_assemblys_own_freshness_string(self):
+        a = _asm("twse")
+        for fresh_str, days, expect in (("fresh", -1, J.UNDETERMINABLE), ("stale", 1, F.OK), ("fresh", 30, F.STALE), ("unknown", 1, F.OK)):
+            ns = SimpleNamespace(facts=a.facts, symbol=a.symbol, source=a.source, as_of=a.as_of, fetched_at=a.fetched_at,
+                                 staleness_days=days, freshness=fresh_str)
+            ev = build_stock_research_evidence_from_assembly(ns, source_label=a.source, source_user_declared=False)
+            assert ev.freshness is expect, (fresh_str, days)
+            assert ev.staleness_days == (None if days < 0 else days)
+
+    def test_negative_days_from_a_saturday_dated_row_end_up_undeterminable_via_the_bound_entry(self):
+        sat = dt.date(2026, 7, 4)
+        o = pipeline(_csv([_row(date_="2026-07-04")]), today=sat, fetched_at=dt.datetime(2026, 7, 4, 10, 0, tzinfo=dt.timezone.utc))
+        assert o.assembly.staleness_days == -1 and o.evidence.freshness is J.UNDETERMINABLE and o.evidence.staleness_days is None
+
+    def test_assembly_today_earlier_than_the_data_date_is_unknown_and_never_fresh_in_the_evidence(self):
+        parsed = tw.parse_twse_daily_ohlcv_csv(_csv(), "0050", today=TODAY, fetched_at=FETCHED)            # 解析時 today 正常
+        a = bridge.assemble_twse_source_facts(parsed, today=D - dt.timedelta(days=1))                      # 組裝時時鐘不一致：資料日晚於 today
+        assert a.freshness == bridge.FRESHNESS_UNKNOWN and a.staleness_days is None
+        ev = build_stock_research_evidence_from_assembly(a, source_label=a.source, source_user_declared=False)
+        assert ev.freshness is J.UNDETERMINABLE and ev.staleness_days is None and F.OK not in {i.status for i in ev.items}
+
+    def test_unknown_fetched_at_and_dates_are_carried_not_inferred_by_the_bound_entry(self):
+        o = pipeline(_csv(), fetched_at=None)
+        assert o.assembly.fetched_at is None and o.evidence.fetched_at is None and o.evidence.as_of == D.isoformat()
+
+    def test_failed_parse_gives_no_assembly_and_the_bridge_returns_none(self):
+        failed = tw.parse_twse_daily_ohlcv_csv(_csv([_row("2330")]), "0050", today=TODAY, fetched_at=None)
+        assert failed.state == STATE_NO_DATA and bridge.assemble_twse_source_facts(failed, today=TODAY) is None
+        o = pipeline(_csv([_row("2330")]))
+        assert o.assembly is None and o.evidence is None
+
+    def test_leading_zero_and_single_bar_through_the_bound_entry(self):
+        o = pipeline(_csv([_row("00631L")]), "00631L")
+        assert o.evidence.symbol == o.assembly.symbol == "00631L"
+        d = by(o.evidence)
+        assert d["close"].status is F.OK and all(d[k].missing_reason == "insufficient_bars" for k in ("ma_5", "rsi14", "support_20d"))
+
+    def test_bound_entry_does_not_import_the_bridge_module_and_signature_is_stable(self):
+        import inspect
+        import src.services.stock_research_evidence_adapter as AD
+        src_text = inspect.getsource(AD)
+        assert "stock_research_source_adapter" not in src_text and "StockResearchSourcePack" not in src_text
+        assert list(inspect.signature(build_stock_research_evidence).parameters) == [
+            "facts", "symbol", "source_label", "staleness_days", "fetched_at", "source_user_declared"]
+        assert list(inspect.signature(build_stock_research_evidence_from_assembly).parameters) == ["assembly", "source_label", "source_user_declared"]
