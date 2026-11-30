@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import ast
+import collections
 import dataclasses
 import inspect
 import threading
@@ -664,6 +665,82 @@ class TestExactTypesOnly:
 
     def test_limits_are_named_constants(self):
         assert tc.MAX_ROW_ELEMENTS > 0 and tc.MAX_VALUE_DEPTH > 0
+
+
+class _RawTupleSub(tuple):
+    """fetch 回傳值的 tuple 子類：__iter__／__len__ 以計數器模擬阻塞（被呼叫即記錄並擲 AssertionError）。"""
+    iter_calls = 0
+    len_calls = 0
+
+    def __iter__(self):
+        type(self).iter_calls += 1
+        raise AssertionError("raw.__iter__ must not be called")
+
+    def __len__(self):
+        type(self).len_calls += 1
+        raise AssertionError("raw.__len__ must not be called")
+
+
+_Pair = collections.namedtuple("_Pair", "rows as_of")
+
+
+class _NT(_Pair):
+    pass
+
+
+class _NotTuple:
+    def __iter__(self):
+        raise AssertionError("must not be iterated")
+
+
+class TestRawReturnValueIsExactTuple:
+    GOOD_ROWS = {"0050": ("a",)}
+
+    def _cases(self):
+        r = self.GOOD_ROWS
+        return {
+            "tuple_subclass": _RawTupleSub((r, ASOF)),
+            "namedtuple": _Pair(r, ASOF),
+            "namedtuple_subclass": _NT(r, ASOF),
+            "list_len2": [r, ASOF],
+            "tuple_len1": (r,),
+            "tuple_len3": (r, ASOF, "extra"),
+            "tuple_len0": (),
+            "non_tuple_object": _NotTuple(),
+            "dict": {"rows": r, "as_of": ASOF},
+        }
+
+    @pytest.mark.parametrize("name", ["tuple_subclass", "namedtuple", "namedtuple_subclass", "list_len2", "tuple_len1",
+                                      "tuple_len3", "tuple_len0", "non_tuple_object", "dict"])
+    def test_non_exact_or_wrong_length_raw_is_rejected_with_the_existing_fixed_code(self, name):
+        _RawTupleSub.iter_calls = _RawTupleSub.len_calls = 0
+        c, _ = _stored()
+        t1 = _at(tc.COOLDOWN_S + 1)
+        o = c.fetch_and_store(Fetch(self._cases()[name]), t1)
+        assert (o.status, o.code) == (tc.FETCH_FAILED, tc.CODE_TABLE_INVALID)
+        assert _RawTupleSub.iter_calls == 0 and _RawTupleSub.len_calls == 0     # 子類的 __iter__／__len__ 一次都沒被呼叫
+        t = c.peek(_at(tc.COOLDOWN_S + 2)).table
+        assert t is not None and t.fetched_at == T0 and "2330" in t.rows           # 舊槽與 fetched_at 不變
+        assert c._in_flight is False and c._last_attempt == t1                    # 單飛已復原、冷卻已啟動
+        f = Fetch()
+        assert c.fetch_and_store(f, _at(tc.COOLDOWN_S + 2)).status == tc.FETCH_COOLDOWN and f.calls == 0
+        assert c.fetch_and_store(Fetch(), t1 + timedelta(seconds=tc.COOLDOWN_S)).status == tc.FETCH_STORED
+
+    @pytest.mark.parametrize("name", ["tuple_len1", "tuple_len3", "tuple_len0", "list_len2", "tuple_subclass", "namedtuple"])
+    def test_validate_table_itself_returns_the_code_without_raising_or_touching_the_raw(self, name):
+        """直接驗證 `_validate_table`：不靠外層 except 兜底（否則「移除長度檢查」的突變會被外層吞成同一個碼而無法偵測）。"""
+        _RawTupleSub.iter_calls = _RawTupleSub.len_calls = 0
+        assert tc._validate_table(self._cases()[name], tc.MAX_TABLE_ROWS) == (None, None, tc.CODE_TABLE_INVALID)
+        assert _RawTupleSub.iter_calls == 0 and _RawTupleSub.len_calls == 0
+
+    def test_rejection_on_an_empty_store_stores_nothing(self):
+        c = tc.TwseDailyTableCache()
+        o = c.fetch_and_store(Fetch(_Pair(self.GOOD_ROWS, ASOF)), T0)
+        assert o.code == tc.CODE_TABLE_INVALID and c.peek(_at(1)).status == tc.PEEK_EMPTY
+
+    def test_exact_tuple_of_two_is_still_accepted(self):
+        c = tc.TwseDailyTableCache()
+        assert c.fetch_and_store(Fetch((self.GOOD_ROWS, ASOF)), T0).status == tc.FETCH_STORED
 
 
 class TestSelfConsistentDuplicateKeys:
