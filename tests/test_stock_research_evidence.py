@@ -31,6 +31,7 @@ from shared.ui2_contract.stock_research_evidence import (
 from src.compute.strategy import stock_research_facts as SF
 from src.data.stock.stock_latest_ohlcv import SOURCE_FINMIND_STOCK_PRICE
 from src.data.stock.stock_local_ohlcv import SOURCE_LOCAL_IMPORT
+from src.data.stock.twse_daily_ohlcv import SOURCE_LABEL as SOURCE_TWSE_DAILY
 from src.services import stock_local_lookup_service as L3svc
 from src.services import stock_research_evidence_adapter as AD
 from src.services.stock_research_evidence_adapter import build_stock_research_evidence
@@ -45,6 +46,7 @@ ASOF = "2026-11-20"
 NEEDLE = "SECRET_NEEDLE_9X"
 LOCAL = E.SOURCE_LABEL_LOCAL_IMPORT
 API = E.SOURCE_LABEL_FINMIND_STOCK_PRICE
+TWSE = E.SOURCE_LABEL_TWSE_DAILY_11549
 FETCHED = dt.datetime(2026, 11, 21, 1, 30, tzinfo=dt.timezone.utc)
 
 
@@ -55,7 +57,7 @@ def _gate_open_for_invariant_tests(request, monkeypatch):
     if request.cls is not None and request.cls.__name__ == "TestSourceBasisGate":
         return
     monkeypatch.setattr(E, "APPROVED_SOURCE_BASIS_COMBOS", frozenset(
-        (lab, d, v, pb) for lab in (API, LOCAL) for d in (True, False) for v in (True, False) for pb in E.PRICE_BASES))   # 全放行
+        (lab, d, v, pb) for lab in (API, TWSE, LOCAL) for d in (True, False) for v in (True, False) for pb in E.PRICE_BASES))   # 全放行
 
 
 # ── 建構小工具 ───────────────────────────────────────────────────────
@@ -122,7 +124,8 @@ def test_item_keys_and_vocab_verbatim():
     assert E.OVEREXTENSION_LEVELS == frozenset({"正常", "偏熱", "過熱"})
     assert set(ITEM_UNITS) == set(ITEM_KINDS) == set(ITEM_KEYS)
     assert E.SR_BARS_MIN == 5 and E.SR_BARS_MAX == 20
-    assert E.SOURCE_LABELS == frozenset({"FinMind:TaiwanStockPrice:raw_http", "本機匯入（使用者提供檔案）"})
+    assert E.SOURCE_LABELS == frozenset({"FinMind:TaiwanStockPrice:raw_http", "本機匯入（使用者提供檔案）",
+                                         "證交所（TWSE）上市個股日成交資訊｜資料集 11549｜OGDL 第1版"})
     assert E.PRICE_BASES == frozenset({"unadjusted", "unadjusted_declared", "unverified"})
 
 
@@ -902,10 +905,10 @@ def test_public_response_and_run_local_lookup_surface_unchanged_and_no_ui_or_ses
 # 6. MF-1／R23.78：來源與口徑互相一致＋核准組合（unverified 口徑）
 # ════════════════════════════════════════════════════════════════════
 _BASIS_LIMS = {"unadjusted": VERIFIED, "unadjusted_declared": UNVERIFIED, "unverified": UNV_NEUTRAL}
-_ALL_COMBOS = [(lab, d, v, pb) for lab in (API, LOCAL) for d in (True, False) for v in (True, False)
+_ALL_COMBOS = [(lab, d, v, pb) for lab in (API, TWSE, LOCAL) for d in (True, False) for v in (True, False)
                for pb in ("unadjusted", "unadjusted_declared", "unverified")]
-_APPROVED = {(LOCAL, True, False, "unadjusted_declared"), (API, False, False, "unverified")}
-_INVARIANT_VALID = _APPROVED | {(API, False, True, "unadjusted")}                      # 閘全放行時，僅靠不變式能建構的集合
+_APPROVED = {(LOCAL, True, False, "unadjusted_declared"), (API, False, False, "unverified"), (TWSE, False, False, "unverified")}
+_INVARIANT_VALID = _APPROVED | {(API, False, True, "unadjusted"), (TWSE, False, True, "unadjusted")}                      # 閘全放行時，僅靠不變式能建構的集合
 
 
 def _combo_evidence(lab, d, v, pb):
@@ -916,10 +919,10 @@ def _combo_evidence(lab, d, v, pb):
 class TestSourceBasisGate:
     """本類別使用真實核准表（不放行所有組合；見 autouse fixture）。"""
 
-    def test_approved_set_is_exactly_two_and_message_is_fixed(self):
+    def test_approved_set_is_exactly_three_and_message_is_fixed(self):
         assert E.APPROVED_SOURCE_BASIS_COMBOS == frozenset(_APPROVED)
         assert E.MSG_SOURCE_BASIS_NOT_APPROVED == "口徑來源說明未核准，暫不支援"
-        assert E.SOURCE_LABELS == frozenset({API, LOCAL})                                  # 受控標籤不變（TWSE 11549 待 A 的常數）
+        assert E.SOURCE_LABELS == frozenset({API, TWSE, LOCAL})                            # 受控標籤＝三個既有常數的逐字鏡像
         for combo in _ALL_COMBOS:
             assert E.source_basis_combination_allowed(*combo) is (combo in _APPROVED), combo
         assert not [c for c in E.APPROVED_SOURCE_BASIS_COMBOS if c[2] is True]            # 任何 verified=True 都不核准
@@ -933,7 +936,7 @@ class TestSourceBasisGate:
                 with pytest.raises(ValueError):
                     _combo_evidence(*combo)
 
-    def test_l0_invariants_alone_allow_only_three_combinations_when_gate_open(self, monkeypatch):
+    def test_l0_invariants_alone_allow_only_five_combinations_when_gate_open(self, monkeypatch):
         monkeypatch.setattr(E, "APPROVED_SOURCE_BASIS_COMBOS", frozenset(_ALL_COMBOS))
         ok = set()
         for combo in _ALL_COMBOS:
@@ -945,7 +948,7 @@ class TestSourceBasisGate:
         assert ok == _INVARIANT_VALID
 
     def test_verified_true_is_never_approved_for_finmind_or_anything(self):
-        for lab in (API, LOCAL):
+        for lab in (API, TWSE, LOCAL):
             for d in (True, False):
                 with pytest.raises(ValueError):
                     _combo_evidence(lab, d, True, "unadjusted")
@@ -988,7 +991,7 @@ class TestSourceBasisGate:
         assert variants["unverified"].price_basis == "unverified"
         passed = set()
         for name, f in variants.items():
-            for lab in (API, LOCAL):
+            for lab in (API, TWSE, LOCAL):
                 for d in (True, False):
                     for fetched in ((None,) if lab == LOCAL else (None, FETCHED)):
                         try:
@@ -998,23 +1001,52 @@ class TestSourceBasisGate:
                             continue
                         passed.add((name, lab, d))
                         assert (ev.source_label, ev.source_user_declared, ev.price_basis_verified, ev.price_basis) in _APPROVED
-        assert passed == {("legacy_declared", LOCAL, True), ("user_declared", LOCAL, True), ("unverified", API, False)}
+        assert passed == {("legacy_declared", LOCAL, True), ("user_declared", LOCAL, True), ("unverified", API, False),
+                          ("unverified", TWSE, False)}
+
+    def test_twse_source_is_controlled_literal_and_mirrors_a_module_constant(self):
+        assert E.SOURCE_LABEL_TWSE_DAILY_11549 == SOURCE_TWSE_DAILY == "證交所（TWSE）上市個股日成交資訊｜資料集 11549｜OGDL 第1版"
+        for bad in ("已驗證", "即時", "FinMind", "聲明", "使用者"):
+            assert bad not in E.SOURCE_LABEL_TWSE_DAILY_11549
+        assert E.SOURCE_LABEL_TWSE_DAILY_11549 not in E.LOCAL_SOURCE_LABELS
+        for off_by_one in (TWSE + " ", TWSE[:-1], TWSE.replace("11549", "11371"), TWSE.replace("第1版", "第2版")):
+            with pytest.raises(ValueError):
+                api_evidence(source_label=off_by_one)
+
+    def test_twse_fetched_at_is_caller_supplied_none_or_aware_and_never_inferred(self):
+        base = dict(source_label=TWSE)
+        assert api_evidence(fetched_at=None, **base).fetched_at is None                     # 未知＝None，不以 as_of／today 代替
+        assert api_evidence(fetched_at=FETCHED, **base).fetched_at == FETCHED
+        for bad in (dt.datetime(2026, 11, 21, 1, 30), ASOF, dt.date(2026, 11, 21), 0):      # naive／字串／date／數字
+            with pytest.raises((TypeError, ValueError)):
+                api_evidence(fetched_at=bad, **base)
+        with pytest.raises(ValueError):
+            api_evidence(fetched_at=dt.datetime(2026, 11, 18, 1, 30, tzinfo=dt.timezone.utc), **base)   # 資料日晚於取得時間
+        ev = build_api(facts_unv(30), source_label=TWSE, fetched_at=None)
+        assert ev.fetched_at is None and ev.as_of == "2026-11-20"
+
+    def test_twse_never_combines_with_declared_or_verified(self):
+        for kw in (dict(source_user_declared=True, price_basis="unadjusted_declared", limitations=UNVERIFIED),
+                   dict(price_basis="unadjusted", price_basis_verified=True, limitations=VERIFIED),
+                   dict(price_basis="unadjusted_declared", limitations=UNVERIFIED)):
+            with pytest.raises(ValueError):
+                api_evidence(source_label=TWSE, **kw)
 
     def test_unverified_facts_with_user_declared_true_is_rejected(self):
         f = facts_unv(30)
-        for lab in (API, LOCAL):
+        for lab in (API, TWSE, LOCAL):
             with pytest.raises(ValueError):
                 build(f, source_label=lab, source_user_declared=True, fetched_at=None)
 
     def test_declared_facts_with_declared_false_is_rejected_both_sources(self):
         for f in (facts_of(30, verified=False), facts_src(30, "user_declared")):
-            for lab in (API, LOCAL):
+            for lab in (API, TWSE, LOCAL):
                 with pytest.raises(ValueError):
                     build(f, source_label=lab, source_user_declared=False, fetched_at=None)
 
     def test_verified_facts_are_rejected_for_every_source_and_declared(self):
         for f in (facts_of(30, verified=True), facts_src(30, "verified")):
-            for lab in (API, LOCAL):
+            for lab in (API, TWSE, LOCAL):
                 for d in (True, False):
                     with pytest.raises(ValueError):
                         build(f, source_label=lab, source_user_declared=d, fetched_at=None)

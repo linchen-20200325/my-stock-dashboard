@@ -17,9 +17,9 @@
 - 限制句＝`facts.limitations` ＋ 固定 session-only 字樣（`LIMITATION_SESSION_ONLY`）；其餘文案不新增。
 
 - **來源與口徑互相一致（MF-1／R23.78）**：adapter 同時取 `facts.price_basis` 與 `facts.price_basis_verified` 實值，與 `(source_label, source_user_declared)`
-  核對；**不得由 adapter 參數升格**。核准組合只有兩個：本機匯入（declared=True、facts `unadjusted_declared`）、FinMind 離線候選（declared=False、facts `unverified`）。
+  核對；**不得由 adapter 參數升格**。核准組合只有三個：本機匯入（declared=True、facts `unadjusted_declared`）、FinMind 離線候選與 TWSE 11549 上市單日（皆 declared=False、facts `unverified`）。
   facts 為 `unverified` 但 declared=True 必拒；facts 為 `unadjusted_declared` 但 declared=False 必拒（QA MF-1 的矛盾組合，現由「來源與口徑一致」處理，而非整個關閉）；
-  任何 verified=True 的組合一律拒絕（無證據欄位；facts 預設 True 的漏傳風險）。不符＝固定 ValueError。TWSE 11549 的來源標記待 A 交付來源常數後才加。
+  任何 verified=True 的組合一律拒絕（無證據欄位；facts 預設 True 的漏傳風險）。不符＝固定 ValueError。TWSE 來源的 `fetched_at` 由呼叫端傳入（aware 或 None＝未知；不以 as_of／today 推定）。
 - **session-only 限制句去重**：facts 的 `unverified` 路徑已含 `LIMITATION_EVIDENCE_NOT_PERSISTED`（與本層 `LIMITATION_SESSION_ONLY` 逐字相同）；
   adapter 只在 facts.limitations 尚未含該句時才附加，確保只出現一次。
 - **負 `staleness_days`（R23.78）**：`shared/staleness` 明載資料比預期新時可為負；A 的 `_assemble` 把負值視為 fresh。證據層**不強制 0、不當 fresh**：
