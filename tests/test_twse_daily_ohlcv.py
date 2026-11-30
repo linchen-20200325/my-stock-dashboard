@@ -783,6 +783,83 @@ class TestStaticGuards:
             assert token in doc, token
 
 
+_DYNAMIC = frozenset({"importlib", "__import__", "getattr", "import_module", "eval", "exec", "globals", "locals", "vars"})
+_TWSE_MODULE = "src.data.stock.twse_daily_ohlcv"
+_TWSE_ALLOWED_NAMES = {"SOURCE_LABEL", "TwseDailyOhlcv"}
+
+
+def check_twse_bridge_source(source: str) -> list[str]:
+    """橋接檔對 TWSE 解析器的引用只能是「from … import SOURCE_LABEL／TwseDailyOhlcv」兩個符號；任何動態或旁路引入皆為違規。"""
+    tree = ast.parse(source)
+    doc_ids = set()
+    for n in ast.walk(tree):
+        if isinstance(n, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and n.body:
+            f = n.body[0]
+            if isinstance(f, ast.Expr) and isinstance(f.value, ast.Constant) and isinstance(f.value.value, str):
+                doc_ids.add(id(f.value))
+    out: list[str] = []
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Import):
+            for a in n.names:
+                if "twse_daily_ohlcv" in a.name or a.name.split(".")[0] in _DYNAMIC:
+                    out.append(f"import:{a.name}")
+        elif isinstance(n, ast.ImportFrom):
+            mod, names = n.module or "", [a.name for a in n.names]
+            if mod == _TWSE_MODULE:
+                if n.level != 0 or not set(names) <= _TWSE_ALLOWED_NAMES:
+                    out.append("importfrom_names")
+            elif ("twse_daily_ohlcv" in mod or "twse_daily_ohlcv" in "".join(names) or mod.split(".")[0] in _DYNAMIC
+                  or any(x in _DYNAMIC or "parse_twse" in x for x in names)):
+                out.append("importfrom_other")
+        elif isinstance(n, ast.Name) and (n.id in _DYNAMIC or "parse_twse" in n.id or "twse_daily_ohlcv" in n.id):
+            out.append(f"name:{n.id}")
+        elif isinstance(n, ast.Attribute) and (n.attr in _DYNAMIC or "parse_twse" in n.attr or "twse_daily_ohlcv" in n.attr):
+            out.append(f"attr:{n.attr}")
+        elif isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in doc_ids and (
+                "parse_twse" in n.value or "twse_daily_ohlcv" in n.value):
+            out.append("string_constant")
+    return out
+
+
+_BRIDGE_OK = "from src.data.stock.twse_daily_ohlcv import SOURCE_LABEL as L\nfrom src.data.stock.twse_daily_ohlcv import TwseDailyOhlcv\nx = L\n"
+
+
+class TestBridgeImportsAreLockedDown:
+    def test_the_real_bridge_file_has_no_violation(self):
+        p = ROOT / "src" / "services" / "stock_research_source_adapter.py"
+        if p.exists():
+            assert check_twse_bridge_source(p.read_text(encoding="utf-8")) == []
+
+    def test_good_shape_passes(self):
+        assert check_twse_bridge_source(_BRIDGE_OK) == []
+        assert check_twse_bridge_source('"""doc 提到 parse_twse_daily_ohlcv_csv 與 twse_daily_ohlcv 不算引用"""\n' + _BRIDGE_OK) == []
+
+    @pytest.mark.parametrize("label,src", [
+        ("parse_function_imported", "from src.data.stock.twse_daily_ohlcv import parse_twse_daily_ohlcv_csv\n"),
+        ("star_import", "from src.data.stock.twse_daily_ohlcv import *\n"),
+        ("extra_constant_imported", "from src.data.stock.twse_daily_ohlcv import SOURCE_LABEL, MAX_FILE_BYTES\n"),
+        ("relative_import", "from .twse_daily_ohlcv import SOURCE_LABEL\n"),
+        ("module_import", "import src.data.stock.twse_daily_ohlcv as m\nm.parse_twse_daily_ohlcv_csv\n"),
+        ("bare_module_import_only", "import src.data.stock.twse_daily_ohlcv\n"),
+        ("bare_importlib_import_only", "import importlib\n"),
+        ("relative_import_with_the_full_module_text", "from .src.data.stock.twse_daily_ohlcv import SOURCE_LABEL\n"),
+        ("package_import", "from src.data.stock import twse_daily_ohlcv\n"),
+        ("importlib_import_module", "import importlib\nimportlib.import_module('src.data.stock.twse_daily_ohlcv')\n"),
+        ("from_importlib", "from importlib import import_module\n"),
+        ("dunder_import_literal", "__import__('src.data.stock.twse_daily_ohlcv')\n"),
+        ("dunder_import_obfuscated", "__import__('src.data.stock.' + 'twse_' + 'daily_ohlcv')\n"),
+        ("getattr_literal", "getattr(object(), 'parse_twse_daily_ohlcv_csv')\n"),
+        ("getattr_obfuscated", "getattr(object(), 'parse_' + 'twse_daily_ohlcv_csv')\n"),
+        ("attribute_access_only", "x.parse_twse_daily_ohlcv_csv(b'', '0050', today=t)\n"),
+        ("string_constant_names_the_parser", "S = 'parse_twse_daily_ohlcv_csv'\n"),
+        ("string_constant_names_the_module", "S = 'src.data.stock.twse_daily_ohlcv'\n"),
+        ("eval_exec", "eval('1')\nexec('1')\n"),
+        ("globals_lookup", "globals()['x']\n"),
+    ])
+    def test_variants_are_flagged(self, label, src):
+        assert check_twse_bridge_source(_BRIDGE_OK + src) != [], label
+
+
 class TestNoProductionCaller:
     NAMES = ("twse_daily_ohlcv", "parse_twse_daily_ohlcv_csv", "TwseDailyOhlcv")
     DIRS = ("src", "shared", "scripts", "infra", "mcp_server", "tools")
@@ -795,10 +872,31 @@ class TestNoProductionCaller:
                 yield from d.rglob("*.py")
         yield from (p for p in ROOT.glob("*.py*") if p.is_file())
 
+    #: 唯一合法引用者（R23.82 橋接）：只能 import `SOURCE_LABEL`、`TwseDailyOhlcv` 兩個符號；不得引用解析函式。
+    BRIDGE_REL = "src/services/stock_research_source_adapter.py"
+    BRIDGE_ALLOWED_NAMES = {"SOURCE_LABEL", "TwseDailyOhlcv"}
+
     def test_no_production_file_references_it(self):
         hits = [p.relative_to(ROOT).as_posix() for p in self._files()
-                if p.resolve() != MOD_PATH and any(n in p.read_text(encoding="utf-8", errors="replace") for n in self.NAMES)]
+                if p.resolve() != MOD_PATH and p.relative_to(ROOT).as_posix() != self.BRIDGE_REL
+                and any(n in p.read_text(encoding="utf-8", errors="replace") for n in self.NAMES)]
         assert hits == []
+
+    def test_the_only_referencer_is_the_source_adapter_and_only_for_the_two_symbols(self):
+        p = ROOT / self.BRIDGE_REL
+        if not p.exists():
+            pytest.skip("橋接檔尚未存在")
+        src = p.read_text(encoding="utf-8")
+        assert "parse_twse_daily_ohlcv_csv" not in src
+        tree = ast.parse(src)
+        imported = []
+        for n in ast.walk(tree):
+            if isinstance(n, ast.ImportFrom) and n.module == "src.data.stock.twse_daily_ohlcv":
+                imported += [a.name for a in n.names]
+            elif isinstance(n, ast.Import):
+                assert not any("twse_daily_ohlcv" in a.name for a in n.names)
+        assert imported and set(imported) <= self.BRIDGE_ALLOWED_NAMES
+        assert len(imported) == len(set(imported))
 
     def test_workflows_and_export_script_do_not_reference_it(self):
         paths = list((ROOT / ".github" / "workflows").glob("*")) + [ROOT / "scripts" / "export_stock_db.py"]
