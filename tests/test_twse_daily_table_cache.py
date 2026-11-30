@@ -1,0 +1,524 @@
+"""`src/services/twse_daily_table_cache.TwseDailyTableCache` 的離線測試（R23.85）。
+
+全離線：假 fetch＋假時鐘（`now` 一律注入）；不碰網路、不碰檔案、不用真時鐘。
+"""
+from __future__ import annotations
+
+import ast
+import dataclasses
+import inspect
+import threading
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+
+import pytest
+
+import src.services.twse_daily_table_cache as tc
+from shared.fail_cooldown import FAIL_COOLDOWN_SEC
+from shared.staleness import STALE_DAYS_DAILY, staleness_days
+from shared.ttls import TTL_1DAY, TTL_30MIN
+
+ROOT = Path(__file__).resolve().parent.parent
+MOD_PATH = ROOT / "src" / "services" / "twse_daily_table_cache.py"
+T0 = datetime(2026, 7, 1, 2, 0, tzinfo=timezone.utc)
+ASOF = date(2026, 6, 30)
+SECRET = "ZZSECRETMARKZZ"
+
+
+def _table(n: int = 3):
+    rows = {"0050": ("0050", "130"), "2330": ("2330", "900"), "00631L": ("00631L", "20")}
+    for i in range(n - len(rows)):
+        rows[f"9{i:03d}"] = (f"9{i:03d}", "1")
+    return (dict(list(rows.items())[:n]) if n < 3 else rows), ASOF
+
+
+_DEFAULT = object()
+
+
+class Fetch:
+    """假 fetch：計次、可指定回傳或例外。"""
+
+    def __init__(self, result=_DEFAULT, exc: BaseException | None = None):
+        self.result = _table() if result is _DEFAULT else result
+        self.exc = exc
+        self.calls = 0
+
+    def __call__(self):
+        self.calls += 1
+        if self.exc is not None:
+            raise self.exc
+        return self.result
+
+
+def _at(seconds: float) -> datetime:
+    return T0 + timedelta(seconds=seconds)
+
+
+def _stored(cache=None, at=T0):
+    cache = cache or tc.TwseDailyTableCache()
+    f = Fetch()
+    assert cache.fetch_and_store(f, at).status == tc.FETCH_STORED
+    return cache, f
+
+
+# ═══ peek：只讀 ═════════════════════════════════════════════════════════
+class TestPeek:
+    def test_empty(self):
+        r = tc.TwseDailyTableCache().peek(T0)
+        assert (r.status, r.table) == (tc.PEEK_EMPTY, None)
+
+    def test_hit_returns_the_table(self):
+        c, _ = _stored()
+        r = c.peek(_at(60))
+        assert r.status == tc.PEEK_HIT and r.table is not None
+        assert r.table.as_of == ASOF and r.table.fetched_at == T0 and set(r.table.rows) == {"0050", "2330", "00631L"}
+
+    def test_ttl_boundaries(self):
+        c, _ = _stored()
+        assert c.peek(_at(TTL_30MIN - 1)).status == tc.PEEK_HIT
+        assert c.peek(_at(TTL_30MIN)).status == tc.PEEK_EXPIRED
+        assert c.peek(_at(TTL_30MIN + 1)).status == tc.PEEK_EXPIRED
+
+    def test_expired_returns_no_data(self):
+        c, _ = _stored()
+        r = c.peek(_at(TTL_30MIN + 5))
+        assert (r.status, r.table) == (tc.PEEK_EXPIRED, None)
+
+    def test_ttl_is_ttl_30min_and_never_one_day(self):
+        assert tc.TABLE_TTL_S == TTL_30MIN == 1800 and tc.TABLE_TTL_S != TTL_1DAY
+        c, _ = _stored()
+        assert c.peek(_at(TTL_30MIN + 60)).status == tc.PEEK_EXPIRED       # 隔 30 分就不再服務（不是整天）
+
+    def test_clock_going_backwards_is_not_fresh(self):
+        c, _ = _stored(at=_at(1000))
+        assert c.peek(T0).status == tc.PEEK_EXPIRED
+
+    def test_peek_never_fetches_and_never_changes_state(self):
+        c, f = _stored()
+        before = (c._slot, c._last_attempt, c._in_flight)
+        for s in (0, 10, TTL_30MIN - 1, TTL_30MIN, 99999):
+            c.peek(_at(s))
+        assert f.calls == 1 and (c._slot, c._last_attempt, c._in_flight) == before
+
+    def test_rerun_means_zero_network(self):
+        c, f = _stored()
+        for _ in range(50):
+            assert c.peek(_at(30)).status == tc.PEEK_HIT
+        assert f.calls == 1
+
+    def test_expired_is_not_auto_refetched(self):
+        c, f = _stored()
+        for _ in range(10):
+            assert c.peek(_at(TTL_30MIN + 100)).status == tc.PEEK_EXPIRED
+        assert f.calls == 1
+
+    def test_peek_signature_has_no_fetch_and_no_symbol(self):
+        assert list(inspect.signature(tc.TwseDailyTableCache.peek).parameters) == ["self", "now"]
+
+    @pytest.mark.parametrize("bad", [datetime(2026, 7, 1), "2026-07-01", None, 1700000000, T0.date()])
+    def test_peek_requires_an_aware_now(self, bad):
+        with pytest.raises(TypeError) as ei:
+            tc.TwseDailyTableCache().peek(bad)                             # type: ignore[arg-type]
+        assert str(ei.value) == tc.MSG_NOW_TYPE
+
+    def test_fetched_at_is_not_rewritten_by_hits(self):
+        c, _ = _stored()
+        a = c.peek(_at(10)).table
+        b = c.peek(_at(900)).table
+        assert a.fetched_at == b.fetched_at == T0 and a is b
+
+
+# ═══ fetch_and_store：成功才存 ═══════════════════════════════════════════════
+class TestStore:
+    def test_success_stores_and_reports_stored(self):
+        c = tc.TwseDailyTableCache()
+        o = c.fetch_and_store(Fetch(), T0)
+        assert (o.status, o.code) == (tc.FETCH_STORED, None)
+
+    def test_fetched_at_is_the_injected_now_in_utc_and_aware(self):
+        tpe = timezone(timedelta(hours=8))
+        c = tc.TwseDailyTableCache()
+        c.fetch_and_store(Fetch(), datetime(2026, 7, 1, 10, 0, tzinfo=tpe))
+        t = c.peek(datetime(2026, 7, 1, 10, 1, tzinfo=tpe)).table
+        assert t.fetched_at == T0 and t.fetched_at.utcoffset() == timedelta(0)
+
+    def test_same_table_serves_any_symbol(self):
+        c, _ = _stored()
+        rows = c.peek(_at(1)).table.rows
+        assert rows["0050"] == ("0050", "130") and rows["2330"] == ("2330", "900") and rows["00631L"][0] == "00631L"
+        assert "9999" not in rows
+
+    def test_rows_are_immutable(self):
+        c, _ = _stored()
+        t = c.peek(_at(1)).table
+        with pytest.raises(TypeError):
+            t.rows["0050"] = ("x",)                                        # type: ignore[index]
+        with pytest.raises(TypeError):
+            del t.rows["0050"]                                             # type: ignore[attr-defined]
+        with pytest.raises(dataclasses.FrozenInstanceError):
+            t.as_of = date(2020, 1, 1)                                     # type: ignore[misc]
+
+    def test_source_dict_mutation_after_store_does_not_leak_in(self):
+        rows, as_of = _table()
+        c = tc.TwseDailyTableCache()
+        c.fetch_and_store(Fetch((rows, as_of)), T0)
+        rows["0050"] = ("hacked",)
+        rows["EVIL"] = ("x",)
+        t = c.peek(_at(1)).table
+        assert t.rows["0050"] == ("0050", "130") and "EVIL" not in t.rows
+
+    def test_as_of_is_kept_verbatim(self):
+        c = tc.TwseDailyTableCache()
+        c.fetch_and_store(Fetch(({"0050": ("a",)}, date(2026, 6, 26))), T0)
+        assert c.peek(_at(1)).table.as_of == date(2026, 6, 26)
+
+    def test_single_slot_new_table_replaces_old(self):
+        c, _ = _stored()
+        c.fetch_and_store(Fetch(({"2317": ("n",)}, date(2026, 7, 1))), _at(tc.COOLDOWN_S + 1))
+        t = c.peek(_at(tc.COOLDOWN_S + 2)).table
+        assert set(t.rows) == {"2317"} and t.as_of == date(2026, 7, 1) and t.fetched_at == _at(tc.COOLDOWN_S + 1)
+
+    def test_store_has_no_personal_inputs(self):
+        for fn in (tc.TwseDailyTableCache.peek, tc.TwseDailyTableCache.fetch_and_store):
+            assert not {"symbol", "code", "session", "user", "token"} & set(inspect.signature(fn).parameters)
+        assert not {f.name for f in dataclasses.fields(tc.StoredTable)} & {"symbol", "vm", "session", "token", "query"}
+
+
+# ═══ 失敗不入存放 ═══════════════════════════════════════════════════════════
+BAD_RESULTS = [
+    ("not_tuple", ["x"], tc.CODE_TABLE_INVALID), ("wrong_len", ({"a": ("x",)},), tc.CODE_TABLE_INVALID),
+    ("none", None, tc.CODE_TABLE_INVALID),
+    ("as_of_missing", ({"0050": ("a",)}, None), tc.CODE_AS_OF_MISSING),
+    ("as_of_str", ({"0050": ("a",)}, "2026-06-30"), tc.CODE_AS_OF_INVALID),
+    ("as_of_datetime", ({"0050": ("a",)}, datetime(2026, 6, 30)), tc.CODE_AS_OF_INVALID),
+    ("rows_not_mapping", ([("0050", ("a",))], ASOF), tc.CODE_ROWS_INVALID),
+    ("rows_empty", ({}, ASOF), tc.CODE_ROWS_EMPTY),
+    ("mutable_value_list", ({"0050": ["a"]}, ASOF), tc.CODE_ROWS_INVALID),
+    ("mutable_value_dict", ({"0050": {"a": 1}}, ASOF), tc.CODE_ROWS_INVALID),
+    ("nested_mutable", ({"0050": ("a", ["b"])}, ASOF), tc.CODE_ROWS_INVALID),
+    ("object_value", ({"0050": object()}, ASOF), tc.CODE_ROWS_INVALID),
+    ("non_str_key", ({50: ("a",)}, ASOF), tc.CODE_ROWS_INVALID),
+    ("empty_key", ({"": ("a",)}, ASOF), tc.CODE_ROWS_INVALID),
+]
+
+
+class TestFailuresAreNeverStored:
+    @pytest.mark.parametrize("label,result,code", BAD_RESULTS, ids=[b[0] for b in BAD_RESULTS])
+    def test_invalid_payload_is_rejected_with_a_fixed_code(self, label, result, code):
+        c = tc.TwseDailyTableCache()
+        o = c.fetch_and_store(Fetch(result), T0)
+        assert (o.status, o.code) == (tc.FETCH_FAILED, code)
+        assert c.peek(_at(1)).status == tc.PEEK_EMPTY
+
+    @pytest.mark.parametrize("label,result,code", BAD_RESULTS, ids=[b[0] for b in BAD_RESULTS])
+    def test_invalid_payload_does_not_overwrite_an_unexpired_entry(self, label, result, code):
+        c, _ = _stored()
+        o = c.fetch_and_store(Fetch(result), _at(tc.COOLDOWN_S + 1))
+        assert o.status == tc.FETCH_FAILED
+        t = c.peek(_at(tc.COOLDOWN_S + 2)).table
+        assert t is not None and t.fetched_at == T0 and "0050" in t.rows
+
+    def test_fetch_exception_is_a_fixed_code_without_the_message(self):
+        c = tc.TwseDailyTableCache()
+        o = c.fetch_and_store(Fetch(exc=RuntimeError(SECRET + " https://x/?token=abc /tmp/p")), T0)
+        assert (o.status, o.code) == (tc.FETCH_FAILED, tc.CODE_FETCH_FAILED) and SECRET not in repr(o)
+        assert c.peek(_at(1)).status == tc.PEEK_EMPTY
+
+    def test_too_many_rows_is_rejected(self):
+        c = tc.TwseDailyTableCache(max_rows=3)
+        o = c.fetch_and_store(Fetch(({f"{i:04d}": ("x",) for i in range(4)}, ASOF)), T0)
+        assert (o.status, o.code) == (tc.FETCH_FAILED, tc.CODE_TOO_MANY_ROWS) and c.peek(_at(1)).status == tc.PEEK_EMPTY
+        c2 = tc.TwseDailyTableCache(max_rows=3)
+        assert c2.fetch_and_store(Fetch(({f"{i:04d}": ("x",) for i in range(3)}, ASOF)), T0).status == tc.FETCH_STORED
+
+    def test_capacity_constants_are_named_and_positive(self):
+        assert tc.MAX_TABLE_ROWS >= 2000 and tc.TABLE_TTL_S > 0 and tc.COOLDOWN_S > 0
+
+    def test_refresh_failure_keeps_the_old_entry_and_its_original_fetched_at(self):
+        c, _ = _stored()
+        t1 = _at(tc.COOLDOWN_S + 1)
+        assert c.fetch_and_store(Fetch(exc=ValueError("x")), t1).status == tc.FETCH_FAILED
+        t = c.peek(_at(tc.COOLDOWN_S + 2)).table
+        assert t is not None and t.fetched_at == T0                       # 不因失敗而被改寫為較新
+
+    def test_failure_never_fakes_freshness(self):
+        c, _ = _stored()
+        c.fetch_and_store(Fetch(exc=ValueError("x")), _at(TTL_30MIN - 10))     # 在 TTL 邊緣失敗
+        assert c.peek(_at(TTL_30MIN + 1)).status == tc.PEEK_EXPIRED       # 以原 fetched_at 算，過期就是過期
+
+    def test_failure_on_empty_store_stays_empty(self):
+        c = tc.TwseDailyTableCache()
+        c.fetch_and_store(Fetch(exc=ValueError("x")), T0)
+        assert c.peek(_at(1)).status == tc.PEEK_EMPTY
+
+
+# ═══ 冷卻 ═══════════════════════════════════════════════════════════════
+class TestCooldown:
+    def test_cooldown_constant_is_the_shared_ssot_not_an_inline_number(self):
+        assert tc.COOLDOWN_S == FAIL_COOLDOWN_SEC
+        src = _code_only()
+        assert "FAIL_COOLDOWN_SEC" in src and "180" not in src
+
+    def test_after_failure_no_upstream_call_within_cooldown(self):
+        c = tc.TwseDailyTableCache()
+        bad = Fetch(exc=ValueError("x"))
+        assert c.fetch_and_store(bad, T0).status == tc.FETCH_FAILED
+        again = Fetch()
+        for s in (0, 1, tc.COOLDOWN_S - 1):
+            assert c.fetch_and_store(again, _at(s)).status == tc.FETCH_COOLDOWN
+        assert again.calls == 0 and bad.calls == 1
+
+    def test_after_cooldown_the_upstream_is_tried_again(self):
+        c = tc.TwseDailyTableCache()
+        c.fetch_and_store(Fetch(exc=ValueError("x")), T0)
+        f = Fetch()
+        assert c.fetch_and_store(f, _at(tc.COOLDOWN_S)).status == tc.FETCH_STORED and f.calls == 1
+
+    def test_cooldown_is_global_after_a_success_too(self):
+        c, f = _stored()
+        g = Fetch()
+        assert c.fetch_and_store(g, _at(5)).status == tc.FETCH_COOLDOWN and g.calls == 0
+        assert c.fetch_and_store(g, _at(tc.COOLDOWN_S + 1)).status == tc.FETCH_STORED and g.calls == 1
+
+    def test_cooldown_does_not_depend_on_which_fetch_callable(self):
+        c = tc.TwseDailyTableCache()
+        c.fetch_and_store(Fetch(exc=ValueError("x")), T0)
+        assert c.fetch_and_store(Fetch(), _at(1)).status == tc.FETCH_COOLDOWN
+        assert c.fetch_and_store(lambda: _table(), _at(2)).status == tc.FETCH_COOLDOWN
+
+    def test_clock_going_backwards_stays_in_cooldown(self):
+        c = tc.TwseDailyTableCache()
+        c.fetch_and_store(Fetch(exc=ValueError("x")), _at(1000))
+        f = Fetch()
+        assert c.fetch_and_store(f, T0).status == tc.FETCH_COOLDOWN and f.calls == 0
+
+    def test_cooldown_does_not_block_peek(self):
+        c, _ = _stored()
+        c.fetch_and_store(Fetch(), _at(1))                                 # COOLDOWN
+        assert c.peek(_at(2)).status == tc.PEEK_HIT
+
+    def test_cooldown_started_by_the_attempt_time_not_by_the_finish(self):
+        c = tc.TwseDailyTableCache()
+        c.fetch_and_store(Fetch(), T0)
+        assert c._last_attempt == T0
+
+
+# ═══ 單飛 ═══════════════════════════════════════════════════════════════
+class TestSingleFlight:
+    def test_second_caller_gets_in_progress_and_does_not_fetch(self):
+        c = tc.TwseDailyTableCache()
+        started, release = threading.Event(), threading.Event()
+        out = {}
+
+        def slow():
+            started.set()
+            assert release.wait(5)
+            return _table()
+
+        th = threading.Thread(target=lambda: out.setdefault("a", c.fetch_and_store(slow, T0)))
+        th.start()
+        assert started.wait(5)
+        other = Fetch()
+        o = c.fetch_and_store(other, _at(1))
+        assert o.status == tc.FETCH_IN_PROGRESS and other.calls == 0
+        assert c.peek(_at(1)).status == tc.PEEK_EMPTY                       # 進行中不影響 peek
+        release.set()
+        th.join(5)
+        assert out["a"].status == tc.FETCH_STORED and c.peek(_at(2)).status == tc.PEEK_HIT
+
+    def test_many_threads_exactly_one_fetch(self):
+        c = tc.TwseDailyTableCache()
+        gate = threading.Event()
+        calls = []
+
+        def slow():
+            calls.append(1)
+            gate.wait(5)
+            return _table()
+
+        results = []
+        lock = threading.Lock()
+
+        def run():
+            r = c.fetch_and_store(slow, T0)
+            with lock:
+                results.append(r.status)
+
+        ths = [threading.Thread(target=run) for _ in range(8)]
+        for t in ths:
+            t.start()
+        while len(results) < 7 and len(calls) < 2:
+            if len(results) >= 7:
+                break
+            threading.Event().wait(0.01)
+        gate.set()
+        for t in ths:
+            t.join(5)
+        assert len(calls) == 1 and sorted(results).count(tc.FETCH_STORED) == 1
+        assert set(results) <= {tc.FETCH_STORED, tc.FETCH_IN_PROGRESS, tc.FETCH_COOLDOWN}
+
+    def test_in_flight_flag_is_cleared_after_failure_exception_and_baseexception(self):
+        for exc in (ValueError("x"), KeyboardInterrupt()):
+            c = tc.TwseDailyTableCache()
+            try:
+                c.fetch_and_store(Fetch(exc=exc), T0)
+            except KeyboardInterrupt:
+                assert isinstance(exc, KeyboardInterrupt)                  # 中斷不被吞
+            assert c._in_flight is False
+            assert c.fetch_and_store(Fetch(), _at(tc.COOLDOWN_S + 1)).status == tc.FETCH_STORED
+
+    def test_in_flight_flag_is_cleared_after_invalid_payload(self):
+        c = tc.TwseDailyTableCache()
+        c.fetch_and_store(Fetch(({}, ASOF)), T0)
+        assert c._in_flight is False
+
+
+# ═══ 型別與建構 ═══════════════════════════════════════════════════════════
+class TestTypes:
+    @pytest.mark.parametrize("bad", [datetime(2026, 7, 1), "x", None, 5])
+    def test_fetch_and_store_requires_aware_now(self, bad):
+        with pytest.raises(TypeError) as ei:
+            tc.TwseDailyTableCache().fetch_and_store(Fetch(), bad)             # type: ignore[arg-type]
+        assert str(ei.value) == tc.MSG_NOW_TYPE
+
+    @pytest.mark.parametrize("bad", [None, "x", 5, [], object()])
+    def test_fetch_must_be_callable(self, bad):
+        with pytest.raises(TypeError) as ei:
+            tc.TwseDailyTableCache().fetch_and_store(bad, T0)                  # type: ignore[arg-type]
+        assert str(ei.value) == tc.MSG_FETCH_TYPE
+
+    def test_a_type_error_does_not_start_a_cooldown_or_in_flight(self):
+        c = tc.TwseDailyTableCache()
+        with pytest.raises(TypeError):
+            c.fetch_and_store(None, T0)                                        # type: ignore[arg-type]
+        assert c._last_attempt is None and c._in_flight is False
+
+    @pytest.mark.parametrize("kw", [{"ttl_s": 0}, {"ttl_s": -1}, {"cooldown_s": 0}, {"max_rows": 0}, {"ttl_s": True}, {"max_rows": "5"}])
+    def test_constructor_validation(self, kw):
+        with pytest.raises(ValueError):
+            tc.TwseDailyTableCache(**kw)
+
+
+# ═══ 呼叫端的新鮮度三態（本檔不判；證明 TTL 與 as_of 新鮮度互相獨立）═══════════════════
+def _caller_freshness(as_of: date, today: date) -> str:
+    """呼叫端的規則：負天數／as_of 晚於 today→undeterminable；> STALE_DAYS_DAILY→stale。"""
+    if as_of > today:
+        return "undeterminable"
+    days = staleness_days(as_of, today=today)
+    if days is None or days < 0:
+        return "undeterminable"
+    return "stale" if days > STALE_DAYS_DAILY else "fresh"
+
+
+class TestCallerSideFreshnessIsIndependent:
+    def test_hit_inside_ttl_can_still_be_stale_by_as_of(self):
+        c = tc.TwseDailyTableCache()
+        c.fetch_and_store(Fetch(({"0050": ("a",)}, date(2026, 6, 1))), T0)
+        t = c.peek(_at(10)).table
+        assert t is not None and _caller_freshness(t.as_of, date(2026, 7, 1)) == "stale"
+
+    def test_future_as_of_is_undeterminable_not_fresh(self):
+        c = tc.TwseDailyTableCache()
+        c.fetch_and_store(Fetch(({"0050": ("a",)}, date(2026, 7, 2))), T0)
+        t = c.peek(_at(10)).table
+        assert _caller_freshness(t.as_of, date(2026, 7, 1)) == "undeterminable"
+
+    def test_weekend_negative_days_are_undeterminable(self):
+        sat = date(2026, 6, 27)
+        assert _caller_freshness(sat, sat) == "undeterminable"
+        assert _caller_freshness(date(2026, 6, 26), sat) == "fresh"
+
+
+# ═══ 靜態守衛 ═══════════════════════════════════════════════════════════
+def _tree() -> ast.Module:
+    return ast.parse(MOD_PATH.read_text(encoding="utf-8"))
+
+
+def _code_only() -> str:
+    """去掉所有 docstring 後的程式碼文字（docstring 會合法地提到別的模組／函式名）。"""
+    t = _tree()
+    for n in ast.walk(t):
+        if isinstance(n, (ast.Module, ast.ClassDef, ast.FunctionDef)) and n.body and isinstance(n.body[0], ast.Expr) \
+                and isinstance(n.body[0].value, ast.Constant) and isinstance(n.body[0].value.value, str):
+            n.body = n.body[1:] or [ast.Pass()]
+    return ast.unparse(t)
+
+
+class TestStaticGuards:
+    ALLOWED = {"__future__", "threading", "collections.abc", "dataclasses", "datetime", "types", "shared.fail_cooldown", "shared.ttls"}
+
+    def _imports(self):
+        out = []
+        for n in ast.walk(_tree()):
+            if isinstance(n, ast.Import):
+                out += [(a.name, None) for a in n.names]
+            elif isinstance(n, ast.ImportFrom):
+                assert n.level == 0
+                out += [(n.module, a.name) for a in n.names]
+        return out
+
+    def test_imports_are_the_whitelist(self):
+        assert {m for m, _ in self._imports()} <= self.ALLOWED
+        assert all(not (name or "").startswith("_") for _, name in self._imports())
+
+    @pytest.mark.parametrize("banned", ["streamlit", "requests", "os", "time", "logging", "sys", "pathlib", "socket", "urllib", "http",
+                                        "src.data", "src.ui", "src.ui2", "app", "app_ui2", "functools", "asyncio"])
+    def test_banned_modules(self, banned):
+        for mod, _ in self._imports():
+            assert mod != banned and not mod.startswith(banned + "."), mod
+
+    def test_no_clock_io_or_session_names(self):
+        names = {n.id for n in ast.walk(_tree()) if isinstance(n, ast.Name)}
+        attrs = {n.attr for n in ast.walk(_tree()) if isinstance(n, ast.Attribute)}
+        assert not names & {"print", "open", "os", "time", "logging", "session_state", "st"}
+        assert not attrs & {"now", "today", "utcnow", "monotonic", "time", "session_state", "environ", "getenv", "cache_data", "cache_resource"}
+        src = _code_only()
+        for bad in ("datetime.now(", "date.today(", "time.time(", "monotonic(", "st.session_state", "cache_data", "cache_resource"):
+            assert bad not in src, bad
+
+    def test_module_level_has_no_mutable_state(self):
+        for node in _tree().body:
+            if isinstance(node, (ast.Import, ast.ImportFrom, ast.FunctionDef, ast.ClassDef)):
+                continue
+            if isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant):
+                continue
+            assert isinstance(node, (ast.Assign, ast.AnnAssign)), ast.dump(node)[:80]
+            for sub in ast.walk(node):
+                assert not isinstance(sub, (ast.List, ast.Dict, ast.Set, ast.ListComp, ast.DictComp, ast.SetComp)), ast.dump(node)[:80]
+                if isinstance(sub, ast.Call):
+                    assert ast.unparse(sub.func) == "type", ast.dump(sub)[:80]
+        assert not any(isinstance(n, (ast.Global, ast.Nonlocal)) for n in ast.walk(_tree()))
+
+    def test_does_not_import_other_research_or_local_modules(self):
+        for mod, _ in self._imports():
+            assert "stock_local" not in mod and "research" not in mod and "twse_daily_ohlcv" not in mod
+
+    def test_instance_state_is_the_documented_minimum(self):
+        c = tc.TwseDailyTableCache()
+        assert set(vars(c)) == {"_ttl_s", "_cooldown_s", "_max_rows", "_lock", "_slot", "_last_attempt", "_in_flight"}
+
+
+class TestNoProductionCaller:
+    NAMES = ("twse_daily_table_cache", "TwseDailyTableCache")
+    DIRS = ("src", "shared", "scripts", "infra", "mcp_server", "tools")
+
+    @classmethod
+    def _files(cls):
+        for base in cls.DIRS:
+            d = ROOT / base
+            if d.is_dir():
+                yield from d.rglob("*.py")
+        yield from (p for p in ROOT.glob("*.py*") if p.is_file())
+
+    def test_no_production_file_references_the_cache(self):
+        hits = [p.relative_to(ROOT).as_posix() for p in self._files()
+                if p.resolve() != MOD_PATH and any(n in p.read_text(encoding="utf-8", errors="replace") for n in self.NAMES)]
+        assert hits == []
+
+    def test_workflows_and_export_script_do_not_reference_it(self):
+        for p in list((ROOT / ".github" / "workflows").glob("*")) + [ROOT / "scripts" / "export_stock_db.py"]:
+            if p.is_file():
+                assert not any(n in p.read_text(encoding="utf-8", errors="replace") for n in self.NAMES), p.name
+
+    def test_the_module_lives_outside_src_services_ui2(self):
+        assert MOD_PATH.parent.name == "services" and "ui2" not in MOD_PATH.parts
