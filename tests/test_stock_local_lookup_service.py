@@ -1867,8 +1867,10 @@ class TestStaticGuards:
         assert trues == sorted([("_assemble", "build_stock_research_evidence", True), ("_assemble", "build_local_lookup_result", True),
                                 ("_empty_result", "build_local_lookup_result", True)])             # 舊式分支（含失敗空殼）恆為 True
         assert falses == sorted([("_assemble_twse", "build_local_lookup_result", False),
-                                 ("_assemble_twse", "build_stock_research_evidence_from_assembly", False)])   # False 只在 11549 精確分支
-        assert src.count("source_user_declared=False") == 2 and "source_user_declared=True" in src
+                                 ("_assemble_twse", "build_stock_research_evidence_from_assembly", False),    # False 只在 11549 精確分支……
+                                 ("_assemble_finmind", "build_local_lookup_result", False),                    # ……與 R23.136 唯一新增的 FinMind 帳號取得精確分支（VM 與證據兩個站點）
+                                 ("_assemble_finmind", "build_stock_research_evidence", False)])
+        assert src.count("source_user_declared=False") == 4 and "source_user_declared=True" in src
         assert verified_kw and all(v == "False" for _, v in verified_kw)                              # 任何 basis_verified 關鍵字一律字面 False
 
 
@@ -2507,7 +2509,8 @@ class TestResearchEvidenceSideChannel:
         assert got == {"src.services.stock_research_evidence_adapter": {"build_stock_research_evidence",
                                                                         "build_stock_research_evidence_from_assembly"},   # R23.122：TWSE 路徑的來源綁定入口
                        "shared.ui2_contract.stock_research_evidence": {"StockResearchEvidence", "SOURCE_LABEL_USER_SUBMITTED_11549",
-                                                                       "USER_SUBMITTED_11549_LIMITATIONS"}}   # R23.123：L0 新增的兩個封閉常數
+                                                                       "USER_SUBMITTED_11549_LIMITATIONS",   # R23.123：L0 新增的兩個封閉常數
+                                                                       "SOURCE_LABEL_FINMIND_LOCAL_ACCOUNT", "LIMITATION_FINMIND_VOLUME_UNIT"}}   # R23.136：FinMind 帳號取得的兩個封閉常數（唯一新增路徑）
 
 
 # ═══ 9. 證據失敗範圍（R23.94 SF-1／SF-2：任何 Exception 只讓證據缺席；BaseException 照常傳播；不留舊證據）═══════
@@ -3237,6 +3240,8 @@ class TestTwse11549HeaderDispatch:
             ("_assemble", "build_local_lookup_result", True),
             ("_assemble_twse", "build_local_lookup_result", False),                       # VM 層與證據層一致為 False
             ("_assemble_twse", "build_stock_research_evidence_from_assembly", False),
+            ("_assemble_finmind", "build_local_lookup_result", False),                    # R23.136：唯一新增的 False 站點（FinMind 帳號取得精確分支）
+            ("_assemble_finmind", "build_stock_research_evidence", False),
             ("_empty_result", "build_local_lookup_result", True)})
 
     def test_declared_flag_behaviour_positive_and_negative_controls(self, world):

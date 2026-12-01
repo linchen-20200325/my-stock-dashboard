@@ -96,6 +96,24 @@ TWSE 路徑的據實限制（R23.123）：
 - 單日一根：MA／乖離／量比等由 facts 如實缺值（證據層原因碼 `insufficient_bars`），不複製成假歷史、不補 0。四價全空列（無成交價）與部分缺值沿用解析器的 fail-closed
   固定碼 → `parse_failed`（灰色缺值 VM，不是紅色錯誤），**不補 0、不宣稱停牌**。成交金額欄**不讀**、不推定單位。
 
+═══ 本機 FinMind 帳號查一檔：`finmind_query`（#1199 R23.136；**本檔內的私有實作**，public surface 仍恰三個、對 `app_ui2` 的入口仍是薄入口一個）═══
+同一個薄入口收 L0 新操作 `OP_FINMIND_QUERY`（`symbol` 必填、`filename` 必為 None；沒有檔案，不用虛擬檔名）。**沒有**第二個入口、**沒有**新模組、
+**沒有**第二套 `_check_proof`／`_hosted`／loopback 判定——與本機日K檔路徑共用同一組私有 helper。單標的、**手動按需**、本人本機（Linux／loopback／非託管）、
+本人免費 FinMind 帳號、**預設關閉**；每次呼叫恰一次 `fetch_stock_latest_ohlcv(strict=True)`（整個 production 只有這一個取數呼叫點），無 cache／落盤／logging／thread／重試／fallback。
+**三態互斥（關／CSV／FinMind）**：CSV 旗標 `UI2_LOCAL_OHLCV_DIR` 現行不變；FinMind 旗標 `UI2_LOCAL_FINMIND` 必須**精確**等於 `"1"`；**兩者同時設定→fail closed
+（`not_enabled`；不取數、不讀 token；list／query 與 finmind_query 一律拒絕）**。
+判定順序（先失敗者勝）：型別（同上）→ 平台（非 posix→`not_enabled`）→ FinMind 旗標（缺／非 `"1"`→`not_enabled`）→ 互斥（CSV 旗標也已設→`not_enabled`）→ cwd 可取（否則 `hosted_runtime`）→
+loopback 證明（共用 `_check_proof`）→ 託管負向證據（共用 `_hosted`）→ 代號（L0 `parse_ticker_input`；非法→`bad_request`、**不呼叫 fetch**）→
+**token（只讀注入 `environ["FINMIND_TOKEN"]`；缺／空白→`credential_missing`，不發請求；⛔ 不讀 `st.secrets`／`get_finmind_token`／`src.config`；
+此前的任何失敗都不會讀 token）**→ 取數（一次）。
+L1 結果→回應：OK→成功（同一次 facts＝VM＋證據；`fetched_at` 轉台北時間 aware）；`no_data`（HTTP 200＋JSON 200＋空 list）與 `invalid_data`→`parse_failed`＋缺值 vm
+（灰色「資料未備」，**不稱查無／停牌／無成交**，且**不給重試提示**）；`fetch_transient`→`fetch_transient`（逾時／5xx／連線／402／429，可稍後再試）；
+`fetch_rejected`→`fetch_rejected`（對方拒絕：憑證或額度，重試無益）；`fetch_refused`（送出前拒絕：憑證不合法等，**未發請求**）→`credential_missing`；
+`invalid_symbol`→`bad_request`；其餘一切未知（含例外、型別不符）→`parse_failed`＋缺值 vm（fail closed，不假成功、不帶原文）。**不回顯**遠端訊息／token／URL／例外原文。
+口徑與來源：`price_basis_verified=False`、`basis_source='unverified'`；VM 與證據的 `source_user_declared` 一律 False（核准組合 `(SOURCE_LABEL_FINMIND_LOCAL_ACCOUNT, False, False, unverified)`）；
+L0 內建口徑句「由使用者聲明為…」在**所有**成功出口（含證據組裝失敗回退）預先精確換成 `LIMITATION_BASIS_UNVERIFIED`；量單位限制句 `LIMITATION_FINMIND_VOLUME_UNIT` 同時列在 VM `notes`
+與證據 `limitations`（量為原值、單位未驗證）。
+
 ═══ 據實限制（NV）═══
 - **中間目錄元件競態**：檔名以 dir_fd＋O_NOFOLLOW 開啟，fd 取得之後的目錄替換無效。「`Path.resolve()` → `stat(ctrl)`」之間
   的替換會讓 stat 與 open 一起看到被換掉的目錄，inode 比對抓不到，所以**唯一的防線是 Linux `/proc/self/fd` 真實路徑二次檢查**；
@@ -121,15 +139,19 @@ from pathlib import Path
 
 from shared.staleness import STALE_DAYS_DAILY, staleness_days
 from shared.ui2_contract.local_lookup_request import (
+    OP_FINMIND_QUERY,
     OP_LIST,
     OP_QUERY,
     REASON_BAD_REQUEST,
     REASON_BIND_NOT_LOOPBACK,
+    REASON_CREDENTIAL_MISSING,
     REASON_DIR_INSIDE_REPO,
     REASON_DIR_INVALID,
     REASON_FILE_INVALID,
     REASON_FILE_NOT_REGULAR,
     REASON_FILE_TOO_LARGE,
+    REASON_FETCH_REJECTED,
+    REASON_FETCH_TRANSIENT,
     REASON_FILE_UNREADABLE,
     REASON_HOSTED_RUNTIME,
     REASON_HOST_NOT_LOOPBACK,
@@ -148,16 +170,31 @@ from shared.ui2_contract.local_lookup_result import (
 )
 from shared.ui2_contract.quote_view import VALUE_BEARING, build_quote_view
 from shared.ui2_contract.stock_research_evidence import (
+    LIMITATION_FINMIND_VOLUME_UNIT,
+    SOURCE_LABEL_FINMIND_LOCAL_ACCOUNT,
     SOURCE_LABEL_USER_SUBMITTED_11549,
     USER_SUBMITTED_11549_LIMITATIONS,
     StockResearchEvidence,
 )
-from shared.ui2_contract.target_selection import parse_ticker_input
-from src.compute.strategy.stock_research_facts import LIMITATION_BASIS_UNVERIFIED, build_stock_research_facts
+from shared.ui2_contract.target_selection import SelectionStatus, parse_ticker_input
+from src.compute.strategy.stock_research_facts import (
+    BASIS_SOURCE_UNVERIFIED,
+    LIMITATION_BASIS_UNVERIFIED,
+    build_stock_research_facts,
+)
 from src.data.stock.stock_latest_ohlcv import (
+    DEFAULT_LOOKBACK_DAYS,
+    ERR_FETCH_REFUSED,
+    ERR_FETCH_REJECTED,
+    ERR_FETCH_TRANSIENT,
+    SOURCE_FINMIND_STOCK_PRICE,
+    STATE_FETCH_FAILED,
     STATE_INVALID_SYMBOL,
+    STATE_NO_DATA,
     STATE_OK,
     TAIPEI_UTC_OFFSET_HOURS,
+    StockLatestOhlcv,
+    fetch_stock_latest_ohlcv,
     rows_to_bars_frame,
 )
 from src.data.stock.stock_local_ohlcv import MAX_FILE_BYTES, parse_local_ohlcv_csv
@@ -171,6 +208,14 @@ from src.services.stock_research_source_adapter import assemble_twse_source_fact
 # ── 具名常數 ────────────────────────────────────────────────────────────
 #: 啟用開關＋受控資料夾（絕對路徑）的環境變數名。
 ENV_LOCAL_OHLCV_DIR = "UI2_LOCAL_OHLCV_DIR"
+#: R23.136：本機 FinMind 帳號查一檔的啟用旗標（值必須**精確**為 "1"；預設關閉）與本人本機環境憑證的環境變數名（只引用名稱；值只在函式內傳給 fetch，不進任何回傳物件）。
+#: 三態互斥（關／CSV／FinMind）：與 `UI2_LOCAL_OHLCV_DIR` 同時設定→fail closed。
+ENV_LOCAL_FINMIND = "UI2_LOCAL_FINMIND"
+FINMIND_ENABLED_VALUE = "1"
+ENV_FINMIND_TOKEN = "FINMIND_TOKEN"
+#: FinMind 取數視窗（日曆日；沿用 L1 預設，約 13 個月，足夠 240 日均線）與單次請求逾時秒數（L1 嚴格模式另夾上限 30 秒）。
+FINMIND_LOOKBACK_DAYS = DEFAULT_LOOKBACK_DAYS
+FINMIND_TIMEOUT_SECONDS = 15
 #: 視為「本機」的位址／Host（精確比對；`::1:8501` 這類未括號 IPv6 不在其中）。
 LOOPBACK_ADDRESSES: frozenset[str] = frozenset({"127.0.0.1", "localhost", "::1"})
 #: 託管負向證據（NV：推測的最小集，未對真實託管環境驗證；只能多拒，不能單獨當隔離）。
@@ -539,6 +584,121 @@ def _assemble(data: bytes, symbol: str, today: date, evidence_sink: list | None 
     return response
 
 
+# ── E2. 本機 FinMind 帳號查一檔（R23.136；私有實作，共用上面的 `_check_proof`／`_hosted`／`_no_value_vm`）──────────────
+def _taipei_seconds(value: datetime) -> datetime:
+    """UTC（或任一 aware）時刻 → 台北時區（UTC+8）aware、截到秒（顯示用；同一時刻的真值轉換）。"""
+    t = value.astimezone(_TAIPEI_TZ)
+    return datetime(t.year, t.month, t.day, t.hour, t.minute, t.second, tzinfo=_TAIPEI_TZ)
+
+
+def _finmind_missing(symbol: str) -> LocalLookupResponse:
+    """無資料／資料不可信／未知狀態：parse_failed＋缺值 vm（灰色「資料未備」；不稱查無／停牌／無成交；不補 0；不給重試提示）。"""
+    return _fail(OP_FINMIND_QUERY, REASON_PARSE_FAILED, vm=_no_value_vm(symbol, SOURCE_LABEL_FINMIND_LOCAL_ACCOUNT))
+
+
+def _assemble_finmind(result: StockLatestOhlcv, symbol: str, today: date, evidence_sink: list | None) -> LocalLookupResponse:
+    """FinMind 成功結果 → 結果卡 VM（＋證據）。同一次 facts（`build_stock_research_facts` 恰算一次，VM 與證據共用）；口徑 unverified、非使用者聲明。"""
+    try:
+        latest = result.latest
+        if (result.symbol != symbol or result.source != SOURCE_FINMIND_STOCK_PRICE or latest is None
+                or result.as_of is None or not result.rows):
+            return _finmind_missing(symbol)
+        bars = rows_to_bars_frame(result.rows)
+        # 口徑：FinMind 欄位單位與還原口徑未驗、也沒有人聲明 → 明傳 basis_verified=False（關鍵字）＋basis_source='unverified'。
+        facts = build_stock_research_facts(bars, as_of=result.as_of, basis_verified=False, basis_source=BASIS_SOURCE_UNVERIFIED)
+        days = staleness_days(result.as_of, today=today)
+        is_stale = days is None or days > STALE_DAYS_DAILY            # 無法判定新鮮度 → 視為過期（不假裝新鮮）
+        fetched = None if result.fetched_at is None else _taipei_seconds(result.fetched_at)   # 真值轉換：L1 的 UTC 抓取時間 → 台北時間（同一時刻）
+        quote = build_quote_view(
+            parse_ticker_input(symbol), loaded=True, fetch_error=None, close=latest.close,
+            trade_date=result.as_of.isoformat(), fetched_at=None if fetched is None else fetched.isoformat(),
+            source=SOURCE_LABEL_FINMIND_LOCAL_ACCOUNT, is_stale=is_stale)
+        if quote.state not in VALUE_BEARING:                             # 例如收盤超出顯示範圍：不以 ok 呈現
+            return _fail(OP_FINMIND_QUERY, REASON_PARSE_FAILED, vm=_empty_result(quote))
+        vm = build_local_lookup_result(
+            quote, open_=latest.open, high=latest.high, low=latest.low, close=latest.close,
+            volume=latest.volume_shares, as_of=result.as_of.isoformat(),
+            ma20=facts.ma.get(20), ma240=facts.ma.get(240), bias20_pct=facts.bias20_pct,
+            vol_ratio5=facts.volume_ratio5, support=facts.support_20d, resistance=facts.resistance_20d,
+            support_resistance_bars=facts.support_resistance_bars, source_user_declared=False)
+        # L0 內建口徑句「由使用者聲明為…」對本來源不成立（沒有人聲明口徑）→ 在此**一處**精確換成既有未驗字樣（成功與證據組裝失敗回退的 VM 都不含「使用者聲明」）；
+        # 並附量單位限制句（量為原值、單位未驗證）。其餘 notes 與順序不變。
+        vm = replace(vm, notes=tuple(LIMITATION_BASIS_UNVERIFIED if n == TEXT_LIMIT_UNADJUSTED else n for n in vm.notes)
+                     + (LIMITATION_FINMIND_VOLUME_UNIT,))
+    except (ValueError, TypeError, ArithmeticError):
+        return _finmind_missing(symbol)
+    response = LocalLookupResponse(op=OP_FINMIND_QUERY, ok=True, vm=vm)
+    if evidence_sink is not None:
+        try:      # 證據是選用旁路：失敗只讓證據缺席，價量照給；沿用同一次 facts／days，不重算、不第二次取數
+            ev = build_stock_research_evidence(
+                facts, symbol=symbol, source_label=SOURCE_LABEL_FINMIND_LOCAL_ACCOUNT, staleness_days=days,
+                fetched_at=fetched, source_user_declared=False)
+            evidence_sink.append(replace(ev, limitations=ev.limitations + tuple(
+                s for s in (LIMITATION_FINMIND_VOLUME_UNIT,) if s not in ev.limitations)))
+        except Exception:    # noqa: BLE001 — 任何 Exception 都只讓證據缺席；BaseException 照常傳播
+            pass
+    return response
+
+
+def _finmind_from_result(result: object, symbol: str, today: date, evidence_sink: list | None) -> LocalLookupResponse:
+    """L1 結果 → 回應（固定對映；未知一律 fail closed；永不帶遠端文字）。"""
+    if not isinstance(result, StockLatestOhlcv):
+        return _finmind_missing(symbol)
+    state = result.state
+    if state == STATE_OK:
+        return _assemble_finmind(result, symbol, today, evidence_sink)
+    if state == STATE_INVALID_SYMBOL:
+        return _fail(OP_FINMIND_QUERY, REASON_BAD_REQUEST)
+    if state == STATE_FETCH_FAILED:
+        code = result.error_code
+        if code == ERR_FETCH_TRANSIENT:
+            return _fail(OP_FINMIND_QUERY, REASON_FETCH_TRANSIENT)
+        if code == ERR_FETCH_REJECTED:
+            return _fail(OP_FINMIND_QUERY, REASON_FETCH_REJECTED)
+        if code == ERR_FETCH_REFUSED:
+            return _fail(OP_FINMIND_QUERY, REASON_CREDENTIAL_MISSING)   # 送出前就被拒（憑證不合法等）：未發請求，指向憑證設定
+    # STATE_NO_DATA／STATE_INVALID_DATA／其餘 FETCH_FAILED 碼／未知狀態：缺值（不稱查無、不補 0、不給重試提示）
+    return _finmind_missing(symbol)
+
+
+def _finmind_lookup(request: LocalLookupRequest, proof: LocalProof, env: Mapping[str, str], now: datetime | None,
+                    repo_given: str | None, cwd_given: str | None, evidence_sink: list | None) -> LocalLookupResponse:
+    """`finmind_query` 的判定與取數（判定順序見模組 docstring）。呼叫前已通過型別與平台檢查。"""
+    op = OP_FINMIND_QUERY
+    if env.get(ENV_LOCAL_FINMIND) != FINMIND_ENABLED_VALUE:        # 預設關閉；先於 cwd、先於讀 token、先於任何網路
+        return _fail(op, REASON_NOT_ENABLED)
+    csv_dir = env.get(ENV_LOCAL_OHLCV_DIR)
+    if csv_dir is not None and csv_dir != "":                      # 三態互斥：CSV 旗標也設定 → fail closed（不取數、不讀 token）
+        return _fail(op, REASON_NOT_ENABLED)
+    try:
+        cwd_value = os.getcwd() if cwd_given is None else cwd_given
+    except OSError:
+        return _fail(op, REASON_HOSTED_RUNTIME)                    # cwd 不可取＝無法排除託管 → fail closed
+    reason = _check_proof(proof)
+    if reason is not None:
+        return _fail(op, reason)
+    repo = Path(__file__).resolve().parents[2] if repo_given is None else repo_given
+    if _hosted(env, cwd_value, _resolve_roots(repo, cwd_value)):
+        return _fail(op, REASON_HOSTED_RUNTIME)
+    selection = parse_ticker_input(request.symbol)                 # 代號規則只有 L0 一份（SSOT）
+    if selection.status is not SelectionStatus.SELECTED or selection.symbol is None:
+        return _fail(op, REASON_BAD_REQUEST)                       # 非法代號：不讀 token、不呼叫 fetch
+    symbol = selection.symbol
+    raw_token = env.get(ENV_FINMIND_TOKEN)                         # 唯一的 token 讀取點：注入的 environ，且在所有閘門通過之後
+    token = raw_token.strip() if isinstance(raw_token, str) else ""
+    if not token:
+        return _fail(op, REASON_CREDENTIAL_MISSING)                # 缺憑證：先於任何網路；不冒稱「未啟用」
+    now_aware = datetime.now(timezone.utc) if now is None else now
+    today = _taipei_today(now_aware)
+    try:
+        result = fetch_stock_latest_ohlcv(                         # 整個 production 唯一的 FinMind 取數呼叫點；每次查詢恰一次
+            symbol, token=token, lookback_days=FINMIND_LOOKBACK_DAYS, today=today, now=now_aware,
+            timeout=FINMIND_TIMEOUT_SECONDS, strict=True)
+    except Exception:                                              # noqa: BLE001 — 不帶例外原文（也不含 token）
+        return _finmind_missing(symbol)
+    return _finmind_from_result(result, symbol, today, evidence_sink)
+
+
 # ── 公開 API ────────────────────────────────────────────────────────────
 def _taipei_today(now: datetime) -> date:
     return now.astimezone(_TAIPEI_TZ).date()
@@ -575,7 +735,7 @@ def run_local_lookup_with_evidence(
     sink: list = []
     response = _run_local_lookup(request, environ=environ, now=now, repo_root=repo_root, cwd=cwd, os_name=os_name,
                                  evidence_sink=sink)
-    evidence = sink[0] if (sink and response.ok and response.op == OP_QUERY) else None
+    evidence = sink[0] if (sink and response.ok and response.op in (OP_QUERY, OP_FINMIND_QUERY)) else None
     return response, evidence
 
 
@@ -602,7 +762,7 @@ def _run_local_lookup(request: LocalLookupRequest, *, environ: Mapping[str, str]
     if not isinstance(request, LocalLookupRequest):
         raise TypeError("request 必須是 LocalLookupRequest")
     op = getattr(request, "op", None)
-    if op not in (OP_LIST, OP_QUERY):
+    if op not in (OP_LIST, OP_QUERY, OP_FINMIND_QUERY):
         return _fail(OP_LIST, REASON_BAD_REQUEST)
     proof = getattr(request, "proof", None)
     env = os.environ if environ is None else environ
@@ -617,9 +777,13 @@ def _run_local_lookup(request: LocalLookupRequest, *, environ: Mapping[str, str]
     platform = os.name if os_name is None else os_name
     if type(platform) is not str or platform != SUPPORTED_OS_NAME:
         return _fail(op, REASON_NOT_ENABLED)                  # 非 POSIX：尚無路徑安全測試 → 視為未啟用（先於 env 判斷）
+    if op == OP_FINMIND_QUERY:                                # R23.136：本機 FinMind 帳號查一檔（私有實作；與下方 CSV 路徑共用 `_check_proof`／`_hosted`）
+        return _finmind_lookup(request, proof, env, now, repo_given, cwd_given, evidence_sink)
     raw_dir = env.get(ENV_LOCAL_OHLCV_DIR)
     if raw_dir is None or raw_dir == "":
         return _fail(op, REASON_NOT_ENABLED)                  # 此前未碰任何檔案系統
+    if env.get(ENV_LOCAL_FINMIND) == FINMIND_ENABLED_VALUE:
+        return _fail(op, REASON_NOT_ENABLED)                  # R23.136 三態互斥：FinMind 旗標也設定 → fail closed（CSV 路徑同樣拒絕）
     try:
         cwd_value = os.getcwd() if cwd_given is None else cwd_given
     except OSError:

@@ -946,7 +946,8 @@ def test_the_only_l3_caller_is_the_local_lookup_service():
     assert imported == {"src.services.stock_research_evidence_adapter": {"build_stock_research_evidence",
                                                                          "build_stock_research_evidence_from_assembly"},   # R23.122：TWSE 11549 路徑的來源綁定入口
                         "shared.ui2_contract.stock_research_evidence": {"StockResearchEvidence", "SOURCE_LABEL_USER_SUBMITTED_11549",
-                                                                        "USER_SUBMITTED_11549_LIMITATIONS"}}   # R23.123：L0 的兩個封閉常數（別名，見 L0）
+                                                                        "USER_SUBMITTED_11549_LIMITATIONS",   # R23.123：L0 的兩個封閉常數（別名，見 L0）
+                                                                        "SOURCE_LABEL_FINMIND_LOCAL_ACCOUNT", "LIMITATION_FINMIND_VOLUME_UNIT"}}   # R23.136：FinMind 帳號取得路徑的兩個封閉常數（唯一新增的合法路徑）
     assert not [n for n in ast.walk(tree) if isinstance(n, ast.Import) and any("stock_research_evidence" in a.name for a in n.names)]
 
 
