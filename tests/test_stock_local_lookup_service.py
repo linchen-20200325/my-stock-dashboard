@@ -2779,7 +2779,8 @@ class TestThinResearchEvidenceEntry:
         assert called.count("run_local_lookup_with_evidence") == 1 and called.count("with_research_evidence") == 1
         assert not {"run_local_lookup", "_assemble", "_run_local_lookup", "build_stock_research_facts", "parse_local_ohlcv_csv"} & set(called)
         got = {n.module: {a.name for a in n.names} for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.module == "shared.ui2_contract.local_lookup_result"}
-        assert got == {"shared.ui2_contract.local_lookup_result": {"build_local_lookup_result", "with_research_evidence"}}
+        assert got == {"shared.ui2_contract.local_lookup_result": {"build_local_lookup_result", "with_research_evidence",
+                                                                   "TEXT_LIMIT_UNADJUSTED"}}      # R23.125 黃①：僅為 `_assemble_twse` 精確換掉該口徑句（精確相等釘住，不是放寬）
         handlers = [h for h in ast.walk(fn) if isinstance(h, ast.ExceptHandler)]
         assert len(handlers) == 1 and ast.unparse(handlers[0].type) == "Exception" and handlers[0].name is None
 
@@ -2861,8 +2862,8 @@ class TestTwse11549HeaderDispatch:
         assert vm.fetched_at_text == "抓取時間未知"                                        # fetched_at=None；不讀 mtime、不以資料日代替
         assert vm.source_text == f"來源 {_TW_SOURCE}"                                      # 逐字；使用者提交是取得方式，不附「使用者自述，未經系統驗證」
         assert "使用者自述" not in vm.source_text and "官方直抓" not in vm.source_text and "已驗證" not in vm.source_text and "即時" not in vm.source_text
-        # 已知殘留（交 B 的 L0）：L0 內建 notes[0] 的「由使用者聲明」不事後改寫（R23.123 取消換句做法）；薄入口有證據時由 L0 helper 移除（見 test_thin_entry_*）
-        assert vm.notes == (_LR.TEXT_LIMIT_UNADJUSTED, "日K非即時")
+        # R23.125 黃①：L0 內建的「由使用者聲明」口徑句在本分支被換成既有未驗字樣（使用者提交≠口徑聲明）；順序與其他 notes 不變
+        assert vm.notes == (LIMITATION_BASIS_UNVERIFIED, "日K非即時")
 
     def test_name_amount_columns_are_never_read_or_echoed(self, world):
         _tw_world(world, [_tw_row(amount="", name=_TW_NAME_MARK), _tw_row("0050", amount="1,234,567")])   # 金額空白／帶千分位都不影響（欄位不使用）
@@ -3025,6 +3026,49 @@ class TestTwse11549HeaderDispatch:
     def test_header_kind_never_raises_and_classifies(self, data, kind):
         assert svc._header_kind(data) == kind
 
+    # ── R23.125 黃④：首行空白＋混合表頭（英文欄名＋中文欄名）不得漏過 REJECT（舊解析器會略過空白行、把第二行當表頭而放行）──
+    _MIXED = "stock_id,date,open,high,low,close,volume,成交股數"
+    _LEG_ROW = "0050,2026-06-30,10.0,12.0,9.0,11.0,1000"
+
+    @pytest.mark.parametrize("prefix", [b"\n", b"\r\n", b"\r", b"\n\n\r\n", b"\xef\xbb\xbf\n", b"\xef\xbb\xbf\r\n\r\n"])
+    def test_blank_leading_lines_before_a_mixed_header_are_rejected_fail_loud(self, world, prefix):
+        mixed = prefix + (self._MIXED + "\n0050,2026-06-30,10.0,12.0,9.0,11.0,1000,5\n").encode()
+        assert svc._header_kind(mixed) == "reject"
+        _put(world, data=mixed)
+        for fn in (_run, _run_thin):
+            r = fn(world, _query(symbol="0050"))
+            assert _is_parse_failed_missing(r), (prefix, fn.__name__)
+        r, ev = _run_ev(world, _query(symbol="0050"))
+        assert ev is None and _is_parse_failed_missing(r)
+        # 與「無空白行」的同一份表頭結果一致（同為 fail loud，不因前面多一行空白而放行）
+        _put(world, data=(self._MIXED + "\n0050,2026-06-30,10.0,12.0,9.0,11.0,1000,5\n").encode())
+        assert _is_parse_failed_missing(_run(world, _query(symbol="0050")))
+
+    @pytest.mark.parametrize("hdr", [
+        "stock_id,date,open,high,low,close,volume,證券名稱", "成交股數,stock_id,date,open,high,low,close,volume",
+        "stock_id,date,open,max,min,close,Trading_Volume,收盤價", " 日期 ,stock_id,date,open,high,low,close,volume"])
+    def test_blank_leading_lines_before_other_mixed_or_near_headers_are_rejected(self, hdr):
+        assert svc._header_kind(b"\n" + hdr.encode() + b"\n") == "reject"
+        assert svc._header_kind(hdr.encode() + b"\n") == "reject"                                # 無空白行時本來就拒（一致）
+
+    def test_blank_leading_lines_before_the_exact_chinese_header_never_pass_as_twse(self, world):
+        data = b"\n" + _tw_csv([_tw_row()])                                                       # 契約是「第一行」精確吻合；前面有空白行不是精確契約
+        assert svc._header_kind(data) != "twse"
+        _put(world, data=data)
+        assert _is_parse_failed_missing(_run(world, _query(symbol="2330")))
+
+    @pytest.mark.parametrize("prefix", [b"", b"\n", b"\r\n", b"\xef\xbb\xbf", b"\xef\xbb\xbf\n", b"\n\n"])
+    def test_legacy_english_csv_still_works_with_bom_or_blank_leading_lines(self, world, prefix):    # 正控：合法舊格式回歸（含 BOM、空白行）
+        data = prefix + b"stock_id,date,open,high,low,close,volume\n" + self._LEG_ROW.encode() + b"\n"
+        assert svc._header_kind(data) == "legacy"
+        _put(world, data=data)
+        r = _run(world, _query(symbol="0050"))
+        assert r.ok is True and r.vm.close_text == "11.00" and r.vm.source_text == f"來源 {SOURCE_LOCAL_IMPORT}｜使用者自述，未經系統驗證"
+
+    @pytest.mark.parametrize("data", [b"", b"\n", b"\n\n", b"\xef\xbb\xbf\n\r\n", b"  \n", b"\n  \nstock_id,date\n"])
+    def test_blank_only_or_whitespace_files_stay_legacy_and_never_raise(self, data):
+        assert svc._header_kind(data) == "legacy"
+
     # ── 舊英文歷史 CSV：行為不變 ──
     def test_legacy_english_csv_is_unchanged_and_never_touches_the_twse_parser(self, world, monkeypatch):
         _put(world)
@@ -3099,6 +3143,52 @@ class TestTwse11549HeaderDispatch:
         _put(world, name="b.csv", data=_csv())
         _, ev_legacy = _run_ev(world, _query(filename="b.csv"))
         assert not {_TW_LIM_SINGLE, _TW_LIM_VOLUME} & set(ev_legacy.limitations)
+
+    # ── R23.125 黃①：所有 11549 VM（成功／證據失敗回退）都不得殘留「由使用者聲明」口徑句；舊英文歷史路徑不變 ──
+    def test_no_user_declared_basis_sentence_on_any_11549_entry_or_fallback(self, world, monkeypatch):
+        _tw_world(world)
+        plain = _run(world, _query(symbol="2330"))
+        resp, ev = _run_ev(world, _query(symbol="2330"))
+        thin = _run_thin(world, _query(symbol="2330"))
+        assert ev is not None and thin.vm.research_evidence is not None
+        for name, vm in (("plain", plain.vm), ("with_evidence", resp.vm), ("thin", thin.vm)):
+            text = "".join(_all_texts(vm))
+            assert _LR.TEXT_LIMIT_UNADJUSTED not in text and "由使用者聲明" not in text and "使用者聲明" not in text, name
+            assert LIMITATION_BASIS_UNVERIFIED in vm.notes + (vm.research_evidence.limitations if vm.research_evidence else ()), name
+        monkeypatch.setattr(svc, "build_stock_research_evidence_from_assembly", _boom(RuntimeError(_EV_SECRET)))   # 薄入口證據組裝失敗回退
+        for name, fb in (("thin_fallback", _run_thin(world, _query(symbol="2330"))), ("with_evidence_fallback", _run_ev(world, _query(symbol="2330"))[0])):
+            assert fb.ok and fb.vm.research_evidence is None, name
+            text = "".join(_all_texts(fb.vm))
+            assert "使用者聲明" not in text and LIMITATION_BASIS_UNVERIFIED in fb.vm.notes, name
+
+    def test_only_the_unadjusted_declared_sentence_is_swapped_other_notes_untouched(self, world):
+        _tw_world(world)
+        vm = _run(world, _query(symbol="2330")).vm
+        assert vm.notes == (LIMITATION_BASIS_UNVERIFIED, "日K非即時") and _LR.TEXT_LIMIT_NOT_REALTIME in vm.notes
+        assert vm.source_text == f"來源 {_TW_SOURCE}" and "使用者自述" not in vm.source_text          # 來源列不受影響
+
+    def test_legacy_english_path_keeps_the_declared_sentence_positive_control(self, world):
+        _put(world)
+        for vm in (_run(world, _query()).vm, _run_ev(world, _query())[0].vm):
+            assert vm.notes[0] == _LR.TEXT_LIMIT_UNADJUSTED and "由使用者聲明" in "".join(_all_texts(vm))      # 英文歷史路徑一個字不變
+        thin = _run_thin(world, _query())                                                          # 薄入口有證據時由 L0 helper 換成證據口徑句（既有行為）
+        assert thin.ok and thin.vm.research_evidence is not None
+
+    # ── R23.125 黃②：成交金額欄「純數字」也不得被讀／影響任何輸出（原 fixture 只有非數字哨兵／空白／千分位，讀金額欄的突變抓不到）──
+    def test_numeric_amount_column_values_never_change_any_output(self, world):
+        def snap(amount):
+            _tw_world(world, [_tw_row(amount=amount), _tw_row("0050", amount=amount)])
+            return [(sym, _run(world, _query(symbol=sym)), _run_ev(world, _query(symbol=sym)), _run_thin(world, _query(symbol=sym))) for sym in ("2330", "0050")]
+        base = snap("5000")
+        assert all(t[1].ok for t in base)
+        for amount in ("0", "1", "-5", "99999999999999999999", "1e308", "4321", "11.70", "46,787.00", "NaN", "inf"):
+            assert snap(amount) == base, amount
+
+    # ── R23.125 黃③：service 單一入口防護——模組層 public 函式／類別只允許核准的三個入口（再加第二個 public 入口＝紅燈）──
+    def test_service_module_public_surface_is_exactly_the_three_approved_entries(self):
+        tree = ast.parse(SVC_PATH.read_text(encoding="utf-8"))
+        public = sorted(n.name for n in tree.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and not n.name.startswith("_"))
+        assert public == ["run_local_lookup", "run_local_lookup_with_evidence", "run_local_lookup_with_research_evidence"]
 
     def test_failures_never_carry_evidence_or_original_text(self, world):
         _tw_world(world, [_tw_row("2321", o="", h="", low="", c="", shares="4321")])

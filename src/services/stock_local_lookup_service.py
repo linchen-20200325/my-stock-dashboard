@@ -82,16 +82,17 @@ L3。可 import L0（`shared.*`）、L1（`src.data.stock.*`）、L2（`src.comp
   → 走 L1 `parse_twse_daily_ohlcv_csv`（單日、`fetched_at=None`）→ L3 `assemble_twse_source_facts`（`basis_verified=False`＋`basis_source='unverified'`）
   → 結果卡 VM；證據（若有 sink）由 `build_stock_research_evidence_from_assembly` 單次組裝（來源標籤＝組裝物的來源字串，逐字綁定）。
 - **REJECT**（fail loud，回既有 `parse_failed`＋MISSING 態 vm；不兩欄猜格式）：表頭**不是**上述精確 11 欄，但任一欄（去頭尾空白／全形空白／BOM 後）
-  **等於** 11 個中文欄名之一（少一欄、多一欄、欄序互換、英文＋中文混合、全形空白填充、第二個 BOM…）。
+  **等於** 11 個中文欄名之一（少一欄、多一欄、欄序互換、英文＋中文混合、全形空白填充、第二個 BOM…）。與舊解析器一致地**略過開頭的完全空白行**（R23.125 黃④）：
+  空白行之後才出現的混合表頭同樣 REJECT；精確契約是「**第一行**」逐字吻合，故空白行後的精確 11 欄表頭**不**走 TWSE（落入 REJECT，fail loud）。
 - **LEGACY**：其餘一切（英文歷史 CSV、任何與 11 欄名無交集的表頭）照舊走 `parse_local_ohlcv_csv`，行為與先前**逐位元相同**（本檔該段未改一行）。
 TWSE 路徑的據實限制（R23.123）：
 - **來源**：VM 與證據同一個封閉字串 `SOURCE_LABEL_USER_SUBMITTED_11549`（「使用者提交檔｜證交所上市個股日成交資訊（資料集 11549）｜授權 OGDL 第1版｜官方下載路徑未驗證」，≤64 字）。
   「使用者提交」是**取得方式**（非官方直抓、官方下載路徑／發布時間 NV），**不是**價格口徑的使用者聲明：VM 層與證據層的 declared 旗標**一致為 False**，口徑 `unverified`、
   `price_basis_verified` 恆為 False。解析器的既有來源常數與舊 TWSE 組合不動（本分支以 `dataclasses.replace` 只換組裝物的 `source`）。`fetched_at=None`＝抓取時間未知（不讀 mtime）。
 - **兩個固定限制句**（L0 `USER_SUBMITTED_11549_LIMITATIONS`）：由本分支附加在證據的 `limitations`（L0 只許此來源含有）；僅單日一根、不補 0；量為檔內「成交股數」欄原值、單位未驗證。
-- ⚠️ **已知殘留（交 B 的 L0 處理）**：L0 `build_local_lookup_result` 內建的 `notes[0]`（「價格口徑由使用者聲明為…」）對本分支不成立（沒有人聲明口徑）。
-  薄入口（有證據）時由 `with_research_evidence` 移除並改用證據的口徑句，所以對畫面無影響；**證據組裝失敗的回退**與 `run_local_lookup`／`run_local_lookup_with_evidence`
-  的 VM 仍帶那一句。本層不事後改寫 VM（R23.123 取消前一版的換句做法）。
+- **口徑句（R23.125 黃①已修）**：L0 `build_local_lookup_result` 內建的 `notes[0]`（「價格口徑由使用者聲明為…」）對本分支不成立（沒有人聲明口徑）；
+  `_assemble_twse` 在建完 VM 後**精確**把該句換成既有未驗字樣 `LIMITATION_BASIS_UNVERIFIED`（L2 facts 常數，與 L0 逐字相同），因此 `run_local_lookup`／
+  `run_local_lookup_with_evidence`／薄入口成功／**證據組裝失敗回退**的 VM 一律不含「使用者聲明」。舊英文歷史路徑一個字不變（仍寫「由使用者聲明」）。
 - 單日一根：MA／乖離／量比等由 facts 如實缺值（證據層原因碼 `insufficient_bars`），不複製成假歷史、不補 0。四價全空列（無成交價）與部分缺值沿用解析器的 fail-closed
   固定碼 → `parse_failed`（灰色缺值 VM，不是紅色錯誤），**不補 0、不宣稱停牌**。成交金額欄**不讀**、不推定單位。
 
@@ -140,7 +141,11 @@ from shared.ui2_contract.local_lookup_request import (
     LocalLookupResponse,
     LocalProof,
 )
-from shared.ui2_contract.local_lookup_result import build_local_lookup_result, with_research_evidence
+from shared.ui2_contract.local_lookup_result import (
+    TEXT_LIMIT_UNADJUSTED,
+    build_local_lookup_result,
+    with_research_evidence,
+)
 from shared.ui2_contract.quote_view import VALUE_BEARING, build_quote_view
 from shared.ui2_contract.stock_research_evidence import (
     SOURCE_LABEL_USER_SUBMITTED_11549,
@@ -148,7 +153,7 @@ from shared.ui2_contract.stock_research_evidence import (
     StockResearchEvidence,
 )
 from shared.ui2_contract.target_selection import parse_ticker_input
-from src.compute.strategy.stock_research_facts import build_stock_research_facts
+from src.compute.strategy.stock_research_facts import LIMITATION_BASIS_UNVERIFIED, build_stock_research_facts
 from src.data.stock.stock_latest_ohlcv import (
     STATE_INVALID_SYMBOL,
     STATE_OK,
@@ -424,15 +429,23 @@ def _empty_result(quote):
 def _header_kind(data: bytes) -> str:
     """`_HEADER_TWSE`：第一行逐字等於 `TWSE_11549_HEADER`；`_HEADER_REJECT`：不是精確 11 欄、但有欄名等於 11 個中文欄名之一（混合／近似／畸形 → fail loud）；
     `_HEADER_LEGACY`：其餘（交給舊的英文本機日K解析器，行為不變）。只解碼第一行；任何解碼／CSV 錯誤 → LEGACY（讓舊路徑以既有固定碼拒絕）。"""
-    cuts = [i for i in (data.find(b"\n"), data.find(b"\r")) if i >= 0]
-    line = data[:min(cuts)] if cuts else data
-    if line.startswith(_BOM):
-        line = line[len(_BOM):]                                   # 只容許一個 BOM（兩個解析器的共同編碼契約）；第二個 BOM 留在第一欄 → 不吻合
+    blank_lead = False                                            # R23.125 黃④：舊解析器會略過**完全空白的行**、把其後第一個非空行當表頭 → 這裡同步略過，否則混合表頭（英文＋中文欄名）藏在空白行後會漏過 REJECT
+    rest = data
+    if rest.startswith(_BOM):
+        rest = rest[len(_BOM):]                                   # 只容許一個 BOM（兩個解析器的共同編碼契約）；第二個 BOM 留在第一欄 → 不吻合
+    while True:
+        cuts = [i for i in (rest.find(b"\n"), rest.find(b"\r")) if i >= 0]
+        line = rest[:min(cuts)] if cuts else rest
+        if line or not cuts:
+            break
+        blank_lead = True
+        i = min(cuts)
+        rest = rest[i + 2:] if rest[i:i + 2] == b"\r\n" else rest[i + 1:]       # 與 csv 讀行一致：\r\n／\n／\r 各算一個行尾
     try:
         cells = next(csv.reader([line.decode("utf-8")], strict=True), [])
     except (UnicodeDecodeError, csv.Error):
         return _HEADER_LEGACY
-    if tuple(cells) == TWSE_11549_HEADER:
+    if tuple(cells) == TWSE_11549_HEADER and not blank_lead:      # 精確契約是「第一行」逐字吻合；空白行後的精確表頭不當成 TWSE（若含中文欄名則落入下面的 REJECT）
         return _HEADER_TWSE
     if any(c.strip().strip("\ufeff") in TWSE_11549_HEADER for c in cells):
         return _HEADER_REJECT
@@ -465,6 +478,9 @@ def _assemble_twse(data: bytes, symbol: str, today: date, evidence_sink: list | 
             ma20=facts.ma.get(20), ma240=facts.ma.get(240), bias20_pct=facts.bias20_pct,
             vol_ratio5=facts.volume_ratio5, support=facts.support_20d, resistance=facts.resistance_20d,
             support_resistance_bars=facts.support_resistance_bars, source_user_declared=False)
+        # R23.125（黃①）：L0 內建口徑句「由使用者聲明為…」對本分支不成立（使用者提交≠口徑聲明）；在此**一處**換成既有未驗字樣，
+        # 使三個入口與「證據組裝失敗回退」的 VM 一律不含「使用者聲明」。只換該句、其餘 notes 與順序不變；舊英文歷史路徑不經此處。
+        vm = replace(vm, notes=tuple(LIMITATION_BASIS_UNVERIFIED if n == TEXT_LIMIT_UNADJUSTED else n for n in vm.notes))
     except (ValueError, TypeError, ArithmeticError):
         return _fail(OP_QUERY, REASON_PARSE_FAILED, vm=_no_value_vm(res.symbol, SOURCE_LABEL_USER_SUBMITTED_11549))
     response = LocalLookupResponse(op=OP_QUERY, ok=True, vm=vm)
