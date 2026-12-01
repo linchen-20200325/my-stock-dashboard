@@ -465,7 +465,9 @@ class TestStructure:
 
     @pytest.mark.parametrize("order", [("local_lookup_result", "stock_research_evidence"), ("stock_research_evidence", "local_lookup_result")])
     def test_both_import_orders_work_without_a_cycle(self, monkeypatch, order):
+        pkg = importlib.import_module("shared.ui2_contract")
         for name in ("local_lookup_result", "stock_research_evidence"):
+            monkeypatch.setattr(pkg, name, getattr(pkg, name))                          # 套件屬性也要還原：否則後續測試的 isinstance 會比到另一份重新匯入的類別
             monkeypatch.delitem(sys.modules, f"shared.ui2_contract.{name}", raising=False)
         mods = [importlib.import_module(f"shared.ui2_contract.{n}") for n in order]
         assert all(m is not None for m in mods)
