@@ -1183,10 +1183,34 @@ class TestNoProductionCaller:
                 yield from d.rglob("*.py")
         yield from (p for p in ROOT.glob("*.py*") if p.is_file())
 
+    #: 唯一合法引用者（R23.122 方案 B：L3 薄入口內的 TWSE 11549 表頭分流）：只可 `from … import assemble_twse_source_facts`（單一具名符號、無別名）；
+    #: 不得引用 `build_stock_research_source_pack`／`StockResearchSourcePack`；其餘 production 檔一律仍禁止。
+    LOOKUP_REL = "src/services/stock_local_lookup_service.py"
+
     def test_no_production_file_references_the_adapter(self):
         hits = [p.relative_to(ROOT).as_posix() for p in self._files()
-                if p.resolve() != AD_PATH and any(n in p.read_text(encoding="utf-8", errors="replace") for n in self.NAMES)]
+                if p.resolve() != AD_PATH and p.relative_to(ROOT).as_posix() != self.LOOKUP_REL
+                and any(n in p.read_text(encoding="utf-8", errors="replace") for n in self.NAMES)]
         assert hits == []
+
+    def test_the_lookup_service_references_only_assemble_twse_source_facts_by_a_single_named_import(self):
+        p = ROOT / self.LOOKUP_REL
+        if not p.exists():
+            pytest.skip("L3 薄入口檔不存在")
+        src = p.read_text(encoding="utf-8")
+        assert "build_stock_research_source_pack" not in src and "StockResearchSourcePack" not in src
+        imported = []
+        for n in ast.walk(ast.parse(src)):
+            if isinstance(n, ast.ImportFrom):
+                assert n.level == 0
+                if (n.module or "").endswith("stock_research_source_adapter"):
+                    assert n.module == "src.services.stock_research_source_adapter"
+                    imported += [(a.name, a.asname) for a in n.names]
+                else:
+                    assert "stock_research_source_adapter" not in "".join(a.name for a in n.names)
+            elif isinstance(n, ast.Import):
+                assert not any("stock_research_source_adapter" in a.name for a in n.names)
+        assert imported == [("assemble_twse_source_facts", None)]
 
     def test_workflows_and_export_script_do_not_reference_it(self):
         paths = list((ROOT / ".github" / "workflows").glob("*")) + [ROOT / "scripts" / "export_stock_db.py"]

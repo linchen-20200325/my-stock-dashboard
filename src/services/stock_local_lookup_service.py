@@ -76,6 +76,25 @@ L3。可 import L0（`shared.*`）、L1（`src.data.stock.*`）、L2（`src.comp
   不得同時出現「資料正常」「資料過期」（由測試以 helper 實際輸出釘住）。本層不改正式規則。
 - 不把 tuple／證據物件交給 L5／session；無持久化、無模組層可變狀態、無 logging（本檔守衛禁用）。
 
+═══ 表頭分流：英文本機日K契約 vs 使用者提交的 11549 單日表（R23.122 方案 B；**對外簽名不變**）═══
+`_assemble` 在解析前以**位元組級**偵測表頭（只解碼第一行；允許**一個**開頭 UTF-8 BOM，與兩個解析器的編碼契約一致）：
+- **TWSE**：第一行以 `csv.reader(strict=True)` 切欄後，**逐字等於** `TWSE_11549_HEADER` 的 11 個中文欄名且順序相同（不 strip、不模糊、不異體字）
+  → 走 L1 `parse_twse_daily_ohlcv_csv`（單日、`fetched_at=None`）→ L3 `assemble_twse_source_facts`（`basis_verified=False`＋`basis_source='unverified'`）
+  → 結果卡 VM；證據（若有 sink）由 `build_stock_research_evidence_from_assembly` 單次組裝（來源標籤＝組裝物的來源字串，逐字綁定）。
+- **REJECT**（fail loud，回既有 `parse_failed`＋MISSING 態 vm；不兩欄猜格式）：表頭**不是**上述精確 11 欄，但任一欄（去頭尾空白／全形空白／BOM 後）
+  **等於** 11 個中文欄名之一（少一欄、多一欄、欄序互換、英文＋中文混合、全形空白填充、第二個 BOM…）。
+- **LEGACY**：其餘一切（英文歷史 CSV、任何與 11 欄名無交集的表頭）照舊走 `parse_local_ohlcv_csv`，行為與先前**逐位元相同**（本檔該段未改一行）。
+TWSE 路徑的據實限制（R23.123）：
+- **來源**：VM 與證據同一個封閉字串 `SOURCE_LABEL_USER_SUBMITTED_11549`（「使用者提交檔｜證交所上市個股日成交資訊（資料集 11549）｜授權 OGDL 第1版｜官方下載路徑未驗證」，≤64 字）。
+  「使用者提交」是**取得方式**（非官方直抓、官方下載路徑／發布時間 NV），**不是**價格口徑的使用者聲明：VM 層與證據層的 declared 旗標**一致為 False**，口徑 `unverified`、
+  `price_basis_verified` 恆為 False。解析器的既有來源常數與舊 TWSE 組合不動（本分支以 `dataclasses.replace` 只換組裝物的 `source`）。`fetched_at=None`＝抓取時間未知（不讀 mtime）。
+- **兩個固定限制句**（L0 `USER_SUBMITTED_11549_LIMITATIONS`）：由本分支附加在證據的 `limitations`（L0 只許此來源含有）；僅單日一根、不補 0；量為檔內「成交股數」欄原值、單位未驗證。
+- ⚠️ **已知殘留（交 B 的 L0 處理）**：L0 `build_local_lookup_result` 內建的 `notes[0]`（「價格口徑由使用者聲明為…」）對本分支不成立（沒有人聲明口徑）。
+  薄入口（有證據）時由 `with_research_evidence` 移除並改用證據的口徑句，所以對畫面無影響；**證據組裝失敗的回退**與 `run_local_lookup`／`run_local_lookup_with_evidence`
+  的 VM 仍帶那一句。本層不事後改寫 VM（R23.123 取消前一版的換句做法）。
+- 單日一根：MA／乖離／量比等由 facts 如實缺值（證據層原因碼 `insufficient_bars`），不複製成假歷史、不補 0。四價全空列（無成交價）與部分缺值沿用解析器的 fail-closed
+  固定碼 → `parse_failed`（灰色缺值 VM，不是紅色錯誤），**不補 0、不宣稱停牌**。成交金額欄**不讀**、不推定單位。
+
 ═══ 據實限制（NV）═══
 - **中間目錄元件競態**：檔名以 dir_fd＋O_NOFOLLOW 開啟，fd 取得之後的目錄替換無效。「`Path.resolve()` → `stat(ctrl)`」之間
   的替換會讓 stat 與 open 一起看到被換掉的目錄，inode 比對抓不到，所以**唯一的防線是 Linux `/proc/self/fd` 真實路徑二次檢查**；
@@ -91,9 +110,11 @@ L3。可 import L0（`shared.*`）、L1（`src.data.stock.*`）、L2（`src.comp
 """
 from __future__ import annotations
 
+import csv
 import os
 import stat
 from collections.abc import Mapping
+from dataclasses import replace
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
@@ -121,7 +142,11 @@ from shared.ui2_contract.local_lookup_request import (
 )
 from shared.ui2_contract.local_lookup_result import build_local_lookup_result, with_research_evidence
 from shared.ui2_contract.quote_view import VALUE_BEARING, build_quote_view
-from shared.ui2_contract.stock_research_evidence import StockResearchEvidence
+from shared.ui2_contract.stock_research_evidence import (
+    SOURCE_LABEL_USER_SUBMITTED_11549,
+    USER_SUBMITTED_11549_LIMITATIONS,
+    StockResearchEvidence,
+)
 from shared.ui2_contract.target_selection import parse_ticker_input
 from src.compute.strategy.stock_research_facts import build_stock_research_facts
 from src.data.stock.stock_latest_ohlcv import (
@@ -131,7 +156,12 @@ from src.data.stock.stock_latest_ohlcv import (
     rows_to_bars_frame,
 )
 from src.data.stock.stock_local_ohlcv import MAX_FILE_BYTES, parse_local_ohlcv_csv
-from src.services.stock_research_evidence_adapter import build_stock_research_evidence
+from src.data.stock.twse_daily_ohlcv import parse_twse_daily_ohlcv_csv
+from src.services.stock_research_evidence_adapter import (
+    build_stock_research_evidence,
+    build_stock_research_evidence_from_assembly,
+)
+from src.services.stock_research_source_adapter import assemble_twse_source_facts
 
 # ── 具名常數 ────────────────────────────────────────────────────────────
 #: 啟用開關＋受控資料夾（絕對路徑）的環境變數名。
@@ -157,6 +187,15 @@ CSV_SUFFIX = ".csv"
 #: 讀檔分塊大小（bytes）。
 _READ_CHUNK = 64 * 1024
 _TAIPEI_TZ = timezone(timedelta(hours=TAIPEI_UTC_OFFSET_HOURS))
+
+#: 使用者提交的 11549 單日表（資料集指定 CSV）的**精確** 11 欄中文表頭（順序固定；L3 的分流契約。R23.122 裁示：只有逐字吻合才走 TWSE 路徑）。
+TWSE_11549_HEADER: tuple[str, ...] = (
+    "日期", "證券代號", "證券名稱", "成交股數", "成交金額", "開盤價", "最高價", "最低價", "收盤價", "漲跌價差", "成交筆數")
+#: 表頭偵測分類（本檔內部）。
+_HEADER_TWSE = "twse"
+_HEADER_REJECT = "reject"
+_HEADER_LEGACY = "legacy"
+_BOM = b"\xef\xbb\xbf"
 
 #: os.open 旗標（平台沒有的旗標為 0；Windows 無 O_NOFOLLOW／O_NONBLOCK，見模組 docstring）。
 _OPEN_FLAGS = (os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0)
@@ -381,7 +420,73 @@ def _empty_result(quote):
         source_user_declared=True)
 
 
+# ── E1. 表頭分流（位元組級；只看第一行；永不 raise）──────────────────────────────
+def _header_kind(data: bytes) -> str:
+    """`_HEADER_TWSE`：第一行逐字等於 `TWSE_11549_HEADER`；`_HEADER_REJECT`：不是精確 11 欄、但有欄名等於 11 個中文欄名之一（混合／近似／畸形 → fail loud）；
+    `_HEADER_LEGACY`：其餘（交給舊的英文本機日K解析器，行為不變）。只解碼第一行；任何解碼／CSV 錯誤 → LEGACY（讓舊路徑以既有固定碼拒絕）。"""
+    cuts = [i for i in (data.find(b"\n"), data.find(b"\r")) if i >= 0]
+    line = data[:min(cuts)] if cuts else data
+    if line.startswith(_BOM):
+        line = line[len(_BOM):]                                   # 只容許一個 BOM（兩個解析器的共同編碼契約）；第二個 BOM 留在第一欄 → 不吻合
+    try:
+        cells = next(csv.reader([line.decode("utf-8")], strict=True), [])
+    except (UnicodeDecodeError, csv.Error):
+        return _HEADER_LEGACY
+    if tuple(cells) == TWSE_11549_HEADER:
+        return _HEADER_TWSE
+    if any(c.strip().strip("\ufeff") in TWSE_11549_HEADER for c in cells):
+        return _HEADER_REJECT
+    return _HEADER_LEGACY
+
+
+def _assemble_twse(data: bytes, symbol: str, today: date, evidence_sink: list | None) -> LocalLookupResponse:
+    """使用者提交的 11549 單日表（精確 11 欄表頭分支；**本檔唯一**把「使用者聲明」旗標設為 False 的分支）。
+    L1 解析（單日、fetched_at 未知）→ L3 組裝（口徑 unverified）→ 結果卡 VM。失敗一律固定碼、不補 0、不帶原文。"""
+    res = parse_twse_daily_ohlcv_csv(data, symbol, today=today, fetched_at=None)
+    if res.state == STATE_INVALID_SYMBOL:
+        return _fail(OP_QUERY, REASON_BAD_REQUEST)
+    if res.state != STATE_OK or not res.rows or res.data_date is None:          # no_data／invalid_data（含四價全空＝no_trade_price）：不假成功
+        return _fail(OP_QUERY, REASON_PARSE_FAILED, vm=_no_value_vm(res.symbol, SOURCE_LABEL_USER_SUBMITTED_11549))
+    try:
+        assembly = assemble_twse_source_facts(res, today=today)
+        if assembly is None:
+            return _fail(OP_QUERY, REASON_PARSE_FAILED, vm=_no_value_vm(res.symbol, SOURCE_LABEL_USER_SUBMITTED_11549))
+        assembly = replace(assembly, source=SOURCE_LABEL_USER_SUBMITTED_11549)   # 解析器的來源常數保留不動；本分支的來源是「使用者提交檔」（取得方式），VM 與證據同值
+        latest, facts, days = res.rows[0], assembly.facts, assembly.staleness_days
+        is_stale = days is None or days > STALE_DAYS_DAILY            # 無法判定新鮮度 → 視為過期（同舊路徑）
+        quote = build_quote_view(
+            parse_ticker_input(res.symbol), loaded=True, fetch_error=None, close=latest.close,
+            trade_date=res.data_date.isoformat(), fetched_at=None, source=assembly.source, is_stale=is_stale)
+        if quote.state not in VALUE_BEARING:
+            return _fail(OP_QUERY, REASON_PARSE_FAILED, vm=_empty_result(quote))
+        vm = build_local_lookup_result(
+            quote, open_=latest.open, high=latest.high, low=latest.low, close=latest.close,
+            volume=latest.volume_shares, as_of=res.data_date.isoformat(),
+            ma20=facts.ma.get(20), ma240=facts.ma.get(240), bias20_pct=facts.bias20_pct,
+            vol_ratio5=facts.volume_ratio5, support=facts.support_20d, resistance=facts.resistance_20d,
+            support_resistance_bars=facts.support_resistance_bars, source_user_declared=False)
+    except (ValueError, TypeError, ArithmeticError):
+        return _fail(OP_QUERY, REASON_PARSE_FAILED, vm=_no_value_vm(res.symbol, SOURCE_LABEL_USER_SUBMITTED_11549))
+    response = LocalLookupResponse(op=OP_QUERY, ok=True, vm=vm)
+    if evidence_sink is not None:
+        try:      # 同 `_assemble`：證據是選用旁路，失敗只讓證據缺席；不重算 facts／不第二次解析（沿用同一個組裝物）
+            ev = build_stock_research_evidence_from_assembly(
+                assembly, source_label=assembly.source, source_user_declared=False)   # 使用者提交≠口徑使用者聲明：與 VM 層一致為 False（L0 核准組合：unverified）
+            evidence_sink.append(replace(ev, limitations=ev.limitations + tuple(
+                s for s in USER_SUBMITTED_11549_LIMITATIONS if s not in ev.limitations)))   # 兩個固定限制句（L0 只許此來源含有）
+        except Exception:    # noqa: BLE001 — 任何 Exception 都只讓證據缺席（回 None）；BaseException 照常傳播
+            pass
+    return response
+
 def _assemble(data: bytes, symbol: str, today: date, evidence_sink: list | None = None) -> LocalLookupResponse:
+    kind = _header_kind(data)
+    if kind == _HEADER_TWSE:
+        return _assemble_twse(data, symbol, today, evidence_sink)
+    if kind == _HEADER_REJECT:                                # 混合／近似／畸形表頭：fail loud（與舊路徑的壞表頭 parse_failed 同形），不猜格式
+        probe = parse_local_ohlcv_csv(b"", symbol, today=today)
+        if probe.state == STATE_INVALID_SYMBOL:
+            return _fail(OP_QUERY, REASON_BAD_REQUEST)
+        return _fail(OP_QUERY, REASON_PARSE_FAILED, vm=_no_value_vm(probe.symbol, probe.source))
     imp = parse_local_ohlcv_csv(data, symbol, today=today)
     if imp.state == STATE_INVALID_SYMBOL:
         return _fail(OP_QUERY, REASON_BAD_REQUEST)

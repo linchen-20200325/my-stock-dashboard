@@ -939,8 +939,10 @@ def test_the_only_l3_caller_is_the_local_lookup_service():
     for n in ast.walk(tree):
         if isinstance(n, ast.ImportFrom) and n.module and "stock_research_evidence" in n.module:
             imported.setdefault(n.module, set()).update(a.name for a in n.names)
-    assert imported == {"src.services.stock_research_evidence_adapter": {"build_stock_research_evidence"},
-                        "shared.ui2_contract.stock_research_evidence": {"StockResearchEvidence"}}
+    assert imported == {"src.services.stock_research_evidence_adapter": {"build_stock_research_evidence",
+                                                                         "build_stock_research_evidence_from_assembly"},   # R23.122：TWSE 11549 路徑的來源綁定入口
+                        "shared.ui2_contract.stock_research_evidence": {"StockResearchEvidence", "SOURCE_LABEL_USER_SUBMITTED_11549",
+                                                                        "USER_SUBMITTED_11549_LIMITATIONS"}}   # R23.123：L0 的兩個封閉常數（別名，見 L0）
     assert not [n for n in ast.walk(tree) if isinstance(n, ast.Import) and any("stock_research_evidence" in a.name for a in n.names)]
 
 
@@ -1798,6 +1800,13 @@ class TestLocal11549Approval:
             assert E.source_basis_combination_allowed(bad, False, False, "unverified") is False
             with pytest.raises(ValueError):
                 local11549_evidence(source_label=bad)
+
+    def test_l3_alias_names_are_the_same_objects_and_do_not_widen_anything(self):
+        assert E.SOURCE_LABEL_USER_SUBMITTED_11549 is E.SOURCE_LABEL_LOCAL_TWSE_DAILY_11549 and E.SOURCE_LABEL_USER_SUBMITTED_11549 == _L11549_LABEL
+        assert E.USER_SUBMITTED_11549_LIMITATIONS == (_L11549_SINGLE, _L11549_UNIT)             # 有序 tuple：單日句在前
+        assert isinstance(E.USER_SUBMITTED_11549_LIMITATIONS, tuple) and set(E.USER_SUBMITTED_11549_LIMITATIONS) == set(E.LOCAL_11549_LIMITATIONS)
+        assert len([n for n in E.SOURCE_LABELS if "11549" in n]) == 2 and len(E.SOURCE_LABELS) == 4   # 別名沒有新增任何 label
+        assert len(E.APPROVED_SOURCE_BASIS_COMBOS) == 4 and len(E.FIXED_LIMITATIONS) == 11
 
     def test_two_limitations_verbatim_and_closed_set(self):
         assert E.LIMITATION_LOCAL_11549_SINGLE_BAR == _L11549_SINGLE and E.LIMITATION_LOCAL_11549_VOLUME_UNIT == _L11549_UNIT
