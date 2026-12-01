@@ -718,7 +718,7 @@ def _ll_evidence_html(sec: LocalLookupEvidenceSection) -> str:
     fresh = row("freshness", f"{sec.freshness_label}：{sec.freshness_text}", f' data-ll-tone="{escape(sec.freshness_tone.value)}"')
     lims = "".join(f'<div class="ui2-ll__note" data-ll-evid-note="1">{escape(x)}</div>' for x in sec.limitations)
     limits = row("limitations_label", sec.limitations_label) + lims if sec.limitations else ""
-    session = f'<div class="ui2-ll__note" data-ll-evid-field="session">{escape(sec.session_text)}</div>'
+    session = f'<div class="ui2-ll__note" data-ll-evid-field="query_only">{escape(sec.session_text)}</div>'
     return f'<div class="ui2-ll__block ui2-ll__evid" data-ll-block="evidence">{head}{meta}{fresh}{limits}{session}</div>'
 
 
