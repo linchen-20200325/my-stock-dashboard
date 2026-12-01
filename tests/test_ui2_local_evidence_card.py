@@ -177,17 +177,19 @@ class TestFreshnessBranches:
 # 4. 缺值與原因、限制句、session 句
 # ════════════════════════════════════════════════════════════════════
 class TestMissingAndLimitations:
-    def test_missing_cell_shows_not_prepared_with_reason_and_never_zero(self):
+    def test_missing_cell_shows_plain_not_prepared_with_the_reason_in_the_limitations_and_never_zero(self):
         h = render(1, 1)
         for key in ("ma20", "ma240", "bias20", "vol_ratio5", "support", "resistance"):
             m = re.search(rf'data-ll-key="{key}" data-ll-missing="1"><span class="ui2-ll__k">[^<]*</span><span class="ui2-ll__v">([^<]*)</span>', h)
             assert m, key
-            assert m.group(1) == f"{TEXT_MISSING}（根數不足）" and m.group(1).startswith("⬜ 資料未備"), (key, m.group(1))
+            assert m.group(1) == TEXT_MISSING == "⬜ 資料未備", (key, m.group(1))                     # R23.102：格內無尾綴（與 main 原樣）
+        assert "下列指標根數不足而無法計算：" in visible(evid_block(h))                                # 原因改列限制列，不得遺失
         assert not re.search(r'data-ll-missing="1"><span class="ui2-ll__k">[^<]*</span><span class="ui2-ll__v">0(\.0+)?%?<', h)
 
-    def test_only_the_actually_missing_cells_carry_a_reason(self):
+    def test_missing_cells_carry_no_inline_reason_and_the_reason_is_in_the_limitations(self):
         h = render(30, 1)
-        assert h.count("（根數不足）") >= 1
+        assert "（根數不足）" not in h and "（原因未知）" not in h
+        assert "下列指標根數不足而無法計算：MA60、MA120、MA240。" in visible(evid_block(h))
         ma20 = re.search(r'data-ll-key="ma20" data-ll-missing="(\d)"', h)
         assert ma20 and ma20.group(1) == "0"                                                         # 30 根日K：MA20 有值，不加原因
 

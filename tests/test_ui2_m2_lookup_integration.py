@@ -237,8 +237,9 @@ def test_query_ok_shows_all_required_fields_and_copy(world):
     assert "價格為原始未調整價（未還原除權息）" not in h
     assert [c.op for c in world.calls][:1] == [OP_LIST] and OP_QUERY in [c.op for c in world.calls]
     assert cell(h, "volume") == ("0", "1,029")                       # 量為原值，不標股／張
+    assert "下列指標根數不足而無法計算：MA60、MA120、MA240。" in t                              # R23.102：原因不得遺失（限制列）
     assert "股" not in t.replace("使用者", "").replace("正式台股趨勢判斷", "") and "張" not in t      # R23.97：證據限制句逐字含「台股」（非量的單位標註），僅放行該片語
-    assert cell(h, "ma240")[0] == "1" and cell(h, "ma240")[1] == f"{LLR.TEXT_MISSING}（根數不足）"   # R23.97：原因由證據碼補；# 30 根算不出 MA240 → 缺值字樣，不是 0
+    assert cell(h, "ma240")[0] == "1" and cell(h, "ma240")[1] == LLR.TEXT_MISSING   # R23.102：格內回到「⬜ 資料未備」，原因改列限制列（下方斷言）；# 30 根算不出 MA240 → 缺值字樣，不是 0
     assert cell(h, "ma20")[0] == "0"
 
 
@@ -267,7 +268,8 @@ def test_f1_ratio_overflow_is_missing_not_zero(world):
     put(world, data=_csv(volume_all="1.7e308"))
     h = result_html(submit(app()))
     miss, val = cell(h, "vol_ratio5")
-    assert (miss, val) == ("1", f"{LLR.TEXT_MISSING}（原因未知）") and "0.00 倍" not in h       # R23.97：缺值格由研究證據補原因碼（此處為未知，照實顯示）
+    assert (miss, val) == ("1", LLR.TEXT_MISSING) and "0.00 倍" not in h                         # R23.102：格內「⬜ 資料未備」；原因（未知）列在限制列
+    assert "下列指標資料未備（原因未知）：量比5。" in visible(h)
 
 
 def test_wrong_symbol_in_file_gives_missing_not_other_stock(world):

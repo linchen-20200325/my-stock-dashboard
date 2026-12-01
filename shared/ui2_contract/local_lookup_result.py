@@ -46,7 +46,8 @@
 （`LocalLookupResultVM.research_evidence`，預設 None；欄位名刻意不叫 `evidence`——A 的 L3 測試以名稱斷言 VM 無 `evidence` 欄位）。VM **只攜帶顯示字串與 tone**；L5 只吃 VM，不引用 adapter／證據模組。
 - **無證據**（`evidence is None`）：**回傳同一個 `vm`（身分相同）**＝輸出與現況逐位元相同。
 - **VM 顯示範圍優先**：證據有值但 VM 格因顯示範圍／驗證而缺值者，格子維持既有「⬜ 資料未備」，**不從證據反補**、不造原因；
-  缺值尾綴原因**只依證據項的實際 `missing_reason` 碼**（`EVIDENCE_REASON_TEXT` 固定短句，不從字串猜）。VM 有值的格不改。
+  缺值格**格內一律維持「⬜ 資料未備」（無尾綴；R23.102）**，原因改列在限制列：**只依證據項的實際 `missing_reason` 碼**（`EVIDENCE_REASON_TEXT` 固定短句，不從字串猜），
+  每個碼一行「下列指標資料未備（{短句}）：{指標名稱}。」（同碼合併、順序固定、去重；已被證據「根數不足」限制句涵蓋者不重複）。VM 有值的格不改。
 - **新鮮度三態**：fresh／stale 沿用既有字樣（`資料日在規則內`／`TEXT_STALE_DAYS_FMT`）；**undeterminable（None／負天數）**：卡頭 chip 改為既有未知字樣
   `TEXT_RISK_CAP_UNDETERMINABLE`、去掉「資料正常／資料過期」宣稱與過期說明，**保留價量**；不改任何正式規則。證據新鮮度與 VM 狀態互相矛盾 → fail closed。
 - **限制句**：證據 `limitations` **逐字**（去重；去掉與既有 notes 重複者）；有證據時既有 notes 內的 `TEXT_LIMIT_UNADJUSTED`（寫死「由使用者聲明」）改由證據口徑句取代，
@@ -315,19 +316,45 @@ def _evidence_error(code: str) -> LocalLookupEvidenceError:
     return LocalLookupEvidenceError(code)
 
 
-def _evidence_cells(cells: tuple[LocalLookupCell, ...], items: dict, missing_status) -> tuple[LocalLookupCell, ...]:
-    """VM 缺值格 ＋ 證據項為 MISSING（實際碼）→ 尾綴原因；其餘格（含 VM 有值者、證據有值但 VM 範圍不符者）一律不變。"""
+def _evidence_missing_reasons(cells: tuple[LocalLookupCell, ...], items: dict, missing_status) -> list[tuple[LocalLookupCell, str]]:
+    """VM 缺值格 ＋ 證據項為 MISSING（實際 `missing_reason` 碼）→ [(格, 碼)]（依格順序）。**格本身不改**（格內維持「⬜ 資料未備」，無尾綴；R23.102）；
+    原因改由限制列（`_reason_limitation_lines`）逐碼列出。VM 有值格、VM 缺值但證據非 MISSING 者一律不列；碼不在核准表內＝fail closed。"""
     by_cell = {cell_key: items.get(ev_key) for ev_key, cell_key in EVIDENCE_TO_CELL_KEY.items()}
     out = []
     for c in cells:
         it = by_cell.get(c.key)
         if c.is_missing and it is not None and it.status is missing_status:
-            text = EVIDENCE_REASON_TEXT.get(it.missing_reason)
-            if text is None:
+            if it.missing_reason not in EVIDENCE_REASON_TEXT:
                 raise _evidence_error(ERR_REASON_UNKNOWN)
-            c = replace(c, value_text=f"{TEXT_MISSING}（{text}）")
-        out.append(c)
-    return tuple(out)
+            out.append((c, it.missing_reason))
+    return out
+
+
+def _reason_limitation_lines(pairs: list[tuple[LocalLookupCell, str]], existing: tuple[str, ...], insufficient_prefix: str) -> list[str]:
+    """每個原因碼一行（碼順序固定＝`EVIDENCE_REASON_TEXT`；同碼指標合併、依格順序、去重）：「下列指標資料未備（{核准短句}）：{指標名稱}。」。
+    只用已核准的五句原因短句，原因只依碼（不從任何字串猜）。**已被既有限制句涵蓋者不重複**：僅「根數不足」可能已由證據限制句
+    「下列指標根數不足而無法計算：…」列出；該句的指標名稱逐一涵蓋此格才略過（涵蓋判定只讀名稱，不推論原因）。"""
+    covered_names: set[str] = set()
+    for sentence in existing:
+        if sentence.startswith(insufficient_prefix):
+            covered_names.update(x for x in sentence[len(insufficient_prefix):].rstrip("。").split("、"))
+    lines = []
+    for code, text in EVIDENCE_REASON_TEXT.items():
+        names = []
+        for c, r in pairs:
+            if r != code or c.label in names:
+                continue
+            if code == "insufficient_bars" and any(n in covered_names for n in _COVER_ALIASES.get(c.key, (c.label,))):
+                continue
+            names.append(c.label)
+        if names:
+            lines.append(f"下列指標資料未備（{text}）：{'、'.join(names)}。")
+    return lines
+
+
+#: 「根數不足」證據限制句裡可能用來指稱某指標格的名稱（只供涵蓋判定）。
+_COVER_ALIASES = {"ma20": ("MA20",), "ma240": ("MA240",), "bias20": ("乖離20與過熱評估", "乖離20"), "vol_ratio5": ("量比5",),
+                  "support": ("支撐壓力", "支撐"), "resistance": ("支撐壓力", "壓力")}
 
 
 def with_research_evidence(vm: LocalLookupResultVM, evidence: "StockResearchEvidence | None") -> LocalLookupResultVM:
@@ -362,7 +389,7 @@ def with_research_evidence(vm: LocalLookupResultVM, evidence: "StockResearchEvid
         else:
             raise _evidence_error(ERR_SHAPE)
         items = {i.key: i for i in evidence.items}
-        indicators = _evidence_cells(vm.indicators, items, FieldState.MISSING)
+        reason_pairs = _evidence_missing_reasons(vm.indicators, items, FieldState.MISSING)
         fa = evidence.fetched_at
         fetched = TEXT_FETCHED_AT_UNKNOWN if fa is None else f"抓取時間 {fa.isoformat()}"
         source = f"來源 {evidence.source_label}"
@@ -375,6 +402,10 @@ def with_research_evidence(vm: LocalLookupResultVM, evidence: "StockResearchEvid
                 continue
             seen.add(sentence)
             lims.append(sentence)
+        for line in _reason_limitation_lines(reason_pairs, tuple(lims), E.LIMITATION_INSUFFICIENT_PREFIX):   # 缺值原因（依實際碼）改列限制列
+            if line not in seen:
+                seen.add(line)
+                lims.append(line)
         section = LocalLookupEvidenceSection(
             title=TEXT_EVID_TITLE, source_text=source, as_of_text=vm.as_of_text, fetched_at_text=fetched,
             freshness_label=TEXT_EVID_FRESHNESS_LABEL, freshness_text=fresh_text, freshness_tone=tone,
@@ -382,7 +413,7 @@ def with_research_evidence(vm: LocalLookupResultVM, evidence: "StockResearchEvid
         head = {}
         if fresh is JudgementState.UNDETERMINABLE:                                  # 不得宣稱「資料正常」或「資料過期」；保留價量
             head = dict(chip_text=TEXT_EVID_UNDETERMINABLE, tone=ChipTone.NEUTRAL_INFO, notice_text=None)
-        return replace(vm, indicators=indicators, notes=notes, research_evidence=section, **head)
+        return replace(vm, notes=notes, research_evidence=section, **head)           # 指標格原樣（缺值格維持「⬜ 資料未備」）
     except LocalLookupEvidenceError:
         raise
     except Exception:                                                              # noqa: BLE001 — 任何壞形狀都收斂成固定碼；BaseException 傳播

@@ -240,41 +240,90 @@ class TestFreshnessStates:
 # 4. 缺值原因（只依實際碼）與 VM 顯示範圍優先
 # ════════════════════════════════════════════════════════════════════
 class TestMissingReasons:
-    def test_single_bar_every_indicator_is_missing_with_the_insufficient_bars_wording(self):
+    """R23.102：缺值格格內一律維持「⬜ 資料未備」（無尾綴）；原因（只依實際碼）改列限制列，不得遺失。"""
+
+    CELLS = ("ma20", "ma240", "bias20", "vol_ratio5", "support", "resistance")
+    LABEL = {"ma20": "MA20", "ma240": "MA240", "bias20": "乖離20", "vol_ratio5": "量比5", "support": "支撐", "resistance": "壓力"}
+    EV_KEY = {"ma20": "ma_20", "ma240": "ma_240", "bias20": "bias20_pct", "vol_ratio5": "volume_ratio5",
+              "support": "support_20d", "resistance": "resistance_20d"}
+
+    @staticmethod
+    def reason_lines(w):
+        return [x for x in sec(w).limitations if x.startswith("下列指標資料未備（")]
+
+    @staticmethod
+    def line(text, *names):
+        return f"下列指標資料未備（{text}）：{'、'.join(names)}。"
+
+    def test_single_bar_cells_are_plain_missing_and_the_reason_stays_visible_in_the_limitations(self):
         v, ev, _ = world(1)
         w = with_research_evidence(v, ev)
-        for k in ("ma20", "ma240", "bias20", "vol_ratio5", "support", "resistance"):
+        for k in self.CELLS:
             c = cell(w, k)
-            assert c.is_missing and c.value_text == f"{TEXT_MISSING}（根數不足）", k
-        assert not any(c.value_text in ("0", "0.00", "0.00%") for c in w.indicators)         # 缺值不是 0
+            assert c.is_missing and c.value_text == TEXT_MISSING == "⬜ 資料未備" and "（" not in c.value_text, k
+            assert c == cell(v, k), k                                                          # 與 main 原樣逐格相同
+        assert not any(c.value_text in ("0", "0.00", "0.00%") for c in w.indicators)           # 缺值不是 0
+        covering = [x for x in sec(w).limitations if x.startswith(E.LIMITATION_INSUFFICIENT_PREFIX)]
+        assert len(covering) == 1 and all(n in covering[0] for n in ("MA20", "MA240", "量比5", "乖離20", "支撐壓力"))   # 原因由證據限制句逐字承載
+        assert self.reason_lines(w) == []                                                      # 已涵蓋 → 不重複新增
 
-    def test_partial_history_only_the_missing_ones_get_a_reason(self):
+    def test_partial_history_only_the_missing_ones_are_plain_missing_and_the_reason_is_in_the_limitations(self):
         v, ev, _ = world(30)
         w = with_research_evidence(v, ev)
-        assert cell(w, "ma20").value_text == cell(v, "ma20").value_text and not cell(w, "ma20").is_missing
-        assert cell(w, "ma240").value_text == f"{TEXT_MISSING}（根數不足）" and cell(w, "bias20").value_text == cell(v, "bias20").value_text
+        assert cell(w, "ma20") == cell(v, "ma20") and not cell(w, "ma20").is_missing
+        assert cell(w, "ma240") == cell(v, "ma240") and cell(w, "ma240").value_text == TEXT_MISSING
+        assert any(x.startswith(E.LIMITATION_INSUFFICIENT_PREFIX) and "MA240" in x for x in sec(w).limitations)
+        assert self.reason_lines(w) == []
 
-    @pytest.mark.parametrize("code,text", [("insufficient_bars", "根數不足"), ("no_variation", "收盤價無變動"),
-                                           ("unrepresentable", "數值無法穩定計算"), ("unknown", "原因未知")])
-    def test_the_text_depends_only_on_the_item_code_not_on_any_limitation_string(self, code, text):
+    @pytest.mark.parametrize("code,text", [("no_variation", "收盤價無變動"), ("unrepresentable", "數值無法穩定計算"), ("unknown", "原因未知")])
+    @pytest.mark.parametrize("k", CELLS)
+    def test_each_non_structural_reason_code_gets_exactly_one_precise_limitation_line(self, code, text, k):
         v, ev, _ = world(1)
-        tampered = dataclasses.replace(with_items(ev, ma_20=miss("ma_20", code)),
-                                       limitations=ev.limitations + ("下列指標根數不足而無法計算：MA20。",) if False else ev.limitations)
-        w = with_research_evidence(v, tampered)
-        assert cell(w, "ma20").value_text == f"{TEXT_MISSING}（{text}）"
-        assert cell(w, "ma240").value_text == f"{TEXT_MISSING}（根數不足）"                      # 其他格仍依各自的碼
+        w = with_research_evidence(v, with_items(ev, **{self.EV_KEY[k]: miss(self.EV_KEY[k], code)}))
+        assert cell(w, k).value_text == TEXT_MISSING and cell(w, k).is_missing
+        assert self.reason_lines(w) == [self.line(text, self.LABEL[k])]                       # 指標名稱正確對應、只用核准短句
+        for other in self.CELLS:
+            assert cell(w, other).value_text == TEXT_MISSING and "（" not in cell(w, other).value_text
 
-    def test_limitation_sentences_never_change_the_reason(self):
+    @pytest.mark.parametrize("k", CELLS)
+    def test_insufficient_bars_is_listed_when_the_evidence_sentence_does_not_cover_the_indicator(self, k):
         v, ev, _ = world(1)
-        assert any(s.startswith(E.LIMITATION_INSUFFICIENT_PREFIX) for s in ev.limitations)    # 句子說「根數不足」
+        stripped = tuple(x for x in ev.limitations if not x.startswith(E.LIMITATION_INSUFFICIENT_PREFIX))
+        try:
+            ev2 = dataclasses.replace(ev, limitations=stripped)
+        except (TypeError, ValueError):
+            pytest.skip("證據契約要求根數不足限制句同在（本情境不可構造）")
+        w = with_research_evidence(v, ev2)
+        assert self.reason_lines(w) == [self.line("根數不足", *[self.LABEL[x] for x in self.CELLS])]   # 全部缺值格合併為一行、依格順序
+
+    def test_same_code_indicators_merge_into_one_line_in_fixed_cell_order_and_distinct_codes_follow_the_code_table_order(self):
+        v, ev, _ = world(1)
+        ev2 = with_items(ev, ma_240=miss("ma_240", "unknown"), ma_20=miss("ma_20", "unknown"), volume_ratio5=miss("volume_ratio5", "unknown"),
+                         bias20_pct=miss("bias20_pct", "no_variation"))
+        w = with_research_evidence(v, ev2)
+        assert self.reason_lines(w) == [self.line("收盤價無變動", "乖離20"), self.line("原因未知", "MA20", "MA240", "量比5")]
+        assert len(set(self.reason_lines(w))) == len(self.reason_lines(w))
+
+    def test_not_evaluated_is_not_a_cell_level_missing_reason_and_adds_no_line(self):
+        assert E.REASON_NOT_EVALUATED in EVIDENCE_REASON_TEXT and "未評估" == EVIDENCE_REASON_TEXT["not_evaluated"]
+        with pytest.raises((TypeError, ValueError)):                                           # 契約：MISSING 態不接受 not_evaluated
+            E.EvidenceItem("ma_20", None, F.MISSING, "not_evaluated")
+        v, ev, _ = world(30, days=-1, vm_overrides=dict(ma20=None))
+        w = with_research_evidence(v, ev)
+        assert cell(w, "ma20").value_text == TEXT_MISSING and self.reason_lines(w) == []        # 與修正前一樣不顯示原因（不是新遺失）
+
+    def test_the_reason_comes_from_the_code_not_from_any_limitation_string(self):
+        v, ev, _ = world(1)
+        assert any(s.startswith(E.LIMITATION_INSUFFICIENT_PREFIX) and "MA20" in s for s in ev.limitations)   # 句子說 MA20「根數不足」
         w = with_research_evidence(v, with_items(ev, ma_20=miss("ma_20", "unknown")))
-        assert cell(w, "ma20").value_text == f"{TEXT_MISSING}（原因未知）"                       # 碼是 unknown：不被句子「猜」成根數不足
+        assert self.line("原因未知", "MA20") in sec(w).limitations                              # 碼是 unknown：不被句子「猜」成根數不足
 
     def test_vm_display_range_wins_a_value_the_vm_rejected_is_not_back_filled_and_gets_no_invented_reason(self):
         v, ev, facts = world(30, vm_overrides=dict(ma20=1e9))
         assert cell(v, "ma20").is_missing and ev.items[2].key == "ma_20" and ev.items[2].value == facts.ma[20]
         w = with_research_evidence(v, ev)
         assert cell(w, "ma20") == cell(v, "ma20") and cell(w, "ma20").value_text == TEXT_MISSING   # 純「資料未備」，沒有原因尾綴
+        assert not any(x.startswith("下列指標資料未備（") and "MA20" in x for x in sec(w).limitations)       # VM 缺值不從證據反補，也不造原因行
 
     def test_vm_missing_with_a_not_evaluated_item_gets_no_reason_either(self):
         v, ev, _ = world(30, days=-1, vm_overrides=dict(ma20=None))
@@ -286,6 +335,7 @@ class TestMissingReasons:
         v, ev, _ = world(30)
         w = with_research_evidence(v, with_items(ev, ma_20=miss("ma_20", "unknown")))
         assert cell(w, "ma20") == cell(v, "ma20")                                            # VM 顯示範圍優先
+        assert not [x for x in sec(w).limitations if x.startswith("下列指標資料未備（")]      # 有值格不造「資料未備」原因行（R23.102）
 
     def test_the_mapping_and_the_reason_table_mirror_the_evidence_contract(self):
         assert set(EVIDENCE_REASON_TEXT) == set(E.MISSING_REASONS)
@@ -416,11 +466,11 @@ class TestFailClosed:
 
         def boom(*a, **k):
             raise sentinel
-        monkeypatch.setattr(LL, "_evidence_cells", boom)
+        monkeypatch.setattr(LL, "_evidence_missing_reasons", boom)
         with pytest.raises(KeyboardInterrupt) as ei:
             with_research_evidence(v, ev)
         assert ei.value is sentinel
-        monkeypatch.setattr(LL, "_evidence_cells", lambda *a, **k: (_ for _ in ()).throw(RuntimeError(NEEDLE)))
+        monkeypatch.setattr(LL, "_evidence_missing_reasons", lambda *a, **k: (_ for _ in ()).throw(RuntimeError(NEEDLE)))
         with pytest.raises(LocalLookupEvidenceError) as ei2:                                 # 一般 Exception 才收斂成固定碼
             with_research_evidence(v, ev)
         assert str(ei2.value) == LL.ERR_SHAPE and NEEDLE not in repr(ei2.value) and ei2.value.__context__ is None
