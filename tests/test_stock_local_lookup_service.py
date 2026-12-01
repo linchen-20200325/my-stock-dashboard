@@ -1842,14 +1842,34 @@ class TestStaticGuards:
         assert all(sig.parameters[n].kind is inspect.Parameter.KEYWORD_ONLY for n in names[1:])
 
     def test_basis_verified_literal_false_in_source(self):
+        """R23.123 守衛替換：保留「basis_verified 只准 False」；`source_user_declared=True` 鎖定留給舊式（本機英文歷史 CSV）分支；
+        `source_user_declared=False` **只允許**精確 11 欄 11549 分支（`_assemble_twse`）的兩個呼叫點（結果卡 VM、證據），其餘任何位置／變數／表達式一律違規。"""
         src = SVC_PATH.read_text(encoding="utf-8")
         assert "basis_verified=False" in src and "basis_verified=True" not in src
-        # R23.122：本機匯入路徑恆為 True；唯一的 False 字面值是 TWSE 路徑的「證據層」呼叫（L0 只核准 11549 來源搭配非使用者聲明；
-        # 見 TestTwse11549HeaderDispatch::test_the_only_false_literal_is_the_twse_evidence_call）。
-        assert "source_user_declared=True" in src and src.count("source_user_declared=False") == 1
         assert "fetched_at=None" in src
         for bad in ("st_mtime", "getmtime", "date.today(", "datetime.now()", "datetime.utcnow", "time.time"):
             assert bad not in src, bad
+        tree = _tree()
+        fn_of: dict[int, str] = {}
+        for fn in (n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)):
+            for sub in ast.walk(fn):
+                fn_of.setdefault(id(sub), fn.name)
+        sites, verified_kw = [], []
+        for c in (x for x in ast.walk(tree) if isinstance(x, ast.Call)):
+            for kw in c.keywords:
+                if kw.arg == "source_user_declared":
+                    assert isinstance(kw.value, ast.Constant) and type(kw.value.value) is bool, ast.unparse(kw)   # 不接受變數／表達式
+                    sites.append((fn_of.get(id(c)), ast.unparse(c.func), kw.value.value))
+                if kw.arg == "basis_verified":
+                    verified_kw.append((fn_of.get(id(c)), ast.unparse(kw.value)))
+        trues = sorted(s_ for s_ in sites if s_[2] is True)
+        falses = sorted(s_ for s_ in sites if s_[2] is False)
+        assert trues == sorted([("_assemble", "build_stock_research_evidence", True), ("_assemble", "build_local_lookup_result", True),
+                                ("_empty_result", "build_local_lookup_result", True)])             # 舊式分支（含失敗空殼）恆為 True
+        assert falses == sorted([("_assemble_twse", "build_local_lookup_result", False),
+                                 ("_assemble_twse", "build_stock_research_evidence_from_assembly", False)])   # False 只在 11549 精確分支
+        assert src.count("source_user_declared=False") == 2 and "source_user_declared=True" in src
+        assert verified_kw and all(v == "False" for _, v in verified_kw)                              # 任何 basis_verified 關鍵字一律字面 False
 
 
 # ── 「無 production caller」掃描（R23.65）：唯一合法引用＝repo 根的 app_ui2.py，且以 AST 鎖定形狀 ─────────────────────
@@ -2486,7 +2506,8 @@ class TestResearchEvidenceSideChannel:
                if isinstance(n, ast.ImportFrom) and n.module and "stock_research_evidence" in n.module}
         assert got == {"src.services.stock_research_evidence_adapter": {"build_stock_research_evidence",
                                                                         "build_stock_research_evidence_from_assembly"},   # R23.122：TWSE 路徑的來源綁定入口
-                       "shared.ui2_contract.stock_research_evidence": {"StockResearchEvidence"}}
+                       "shared.ui2_contract.stock_research_evidence": {"StockResearchEvidence", "SOURCE_LABEL_USER_SUBMITTED_11549",
+                                                                       "USER_SUBMITTED_11549_LIMITATIONS"}}   # R23.123：L0 新增的兩個封閉常數
 
 
 # ═══ 9. 證據失敗範圍（R23.94 SF-1／SF-2：任何 Exception 只讓證據缺席；BaseException 照常傳播；不留舊證據）═══════
@@ -2763,18 +2784,22 @@ class TestThinResearchEvidenceEntry:
         assert len(handlers) == 1 and ast.unparse(handlers[0].type) == "Exception" and handlers[0].name is None
 
 
-# ═══ 11. R23.122 方案 B：客戶提交的 11549 單日表 —— L3 精確 11 欄表頭分流 ═══════════════════════════════════
+# ═══ 11. R23.122／R23.123 方案 B：使用者提交的 11549 單日表 —— L3 精確 11 欄表頭分流 ═══════════════════════════════════
 # ⚠️ 本節所有資料皆為「合成、非真資料」：代號可借用 2330／0050／00625K 的形狀，但價量全是自創數字，**不得**抄自任何真實 11549 檔。
 import csv as _stdcsv
 import io as _io
 
+from shared.ui2_contract import stock_research_evidence as _E0
 from src.compute.strategy.stock_research_facts import LIMITATION_BASIS_UNVERIFIED
 from src.data.stock.stock_local_ohlcv import SOURCE_LOCAL_IMPORT, parse_local_ohlcv_csv
 
 #: 與 `svc.TWSE_11549_HEADER` **獨立**的字面值（改壞 svc 的常數時此處不跟著變 → 測試轉紅）。
 _TW_HEADER = ("日期", "證券代號", "證券名稱", "成交股數", "成交金額", "開盤價", "最高價", "最低價", "收盤價", "漲跌價差", "成交筆數")
-_TW_SOURCE_LABEL = "證交所（TWSE）上市個股日成交資訊｜資料集 11549｜OGDL 第1版"
-_TW_DISPLAY_SOURCE = "客戶提交之 11549 檔｜" + _TW_SOURCE_LABEL
+_TW_OLD_TWSE_LABEL = "證交所（TWSE）上市個股日成交資訊｜資料集 11549｜OGDL 第1版"           # 解析器既有來源常數（保留不動；本分支不再使用它當顯示來源）
+#: R23.123 總管逐字核准的來源欄值（獨立字面值；UI 另加「來源」前綴）與兩個固定限制句。
+_TW_SOURCE = "使用者提交檔｜證交所上市個股日成交資訊（資料集 11549）｜授權 OGDL 第1版｜官方下載路徑未驗證"
+_TW_LIM_SINGLE = "僅單日一根，均線等指標需更多日資料，未補 0。"
+_TW_LIM_VOLUME = "量為檔內「成交股數」欄原值，單位未經系統驗證。"
 _TW_NAME_MARK = "ZZ合成名稱ZZ"                       # 證券名稱欄的哨兵：不得出現在任何輸出
 _TW_DATE_ROC = "1150630"                              # 民國 115 年 6 月 30 日＝2026-06-30（合成日期，非真實資料日）
 _TW_D = date(2026, 6, 30)
@@ -2813,7 +2838,12 @@ class TestTwse11549HeaderDispatch:
     # ── 契約釘死 ──
     def test_header_constant_is_exactly_the_eleven_names_in_order(self):
         assert svc.TWSE_11549_HEADER == _TW_HEADER and len(set(_TW_HEADER)) == 11
-        assert svc.SOURCE_PREFIX_CUSTOMER_11549 == "客戶提交之 11549 檔"
+
+    def test_l0_constants_the_l3_depends_on_are_the_approved_verbatim_strings(self):
+        assert _E0.SOURCE_LABEL_USER_SUBMITTED_11549 == _TW_SOURCE and len(_TW_SOURCE) == 52 <= 64
+        assert _E0.USER_SUBMITTED_11549_LIMITATIONS == (_TW_LIM_SINGLE, _TW_LIM_VOLUME)
+        assert svc.SOURCE_LABEL_USER_SUBMITTED_11549 is _E0.SOURCE_LABEL_USER_SUBMITTED_11549
+        assert not hasattr(svc, "SOURCE_PREFIX_CUSTOMER_11549")                                   # 上一版的「客戶提交之 11549 檔」前綴已取消
 
     # ── 成功：單日一根、缺值不補 0、來源顯名 ──
     def test_exact_header_succeeds_as_single_day_with_honest_source_and_missing_indicators(self, world):
@@ -2829,10 +2859,10 @@ class TestTwse11549HeaderDispatch:
         # 單日一根：MA／乖離／量比／支撐壓力全部如實缺值（不補 0、不複製成假歷史）
         assert all(c.is_missing and c.value_text == TEXT_MISSING for c in vm.indicators)
         assert vm.fetched_at_text == "抓取時間未知"                                        # fetched_at=None；不讀 mtime、不以資料日代替
-        assert vm.source_text == f"來源 {_TW_DISPLAY_SOURCE}｜使用者自述，未經系統驗證"
-        assert "官方" not in vm.source_text and "已驗證" not in vm.source_text and "即時" not in vm.source_text
-        assert vm.notes == (LIMITATION_BASIS_UNVERIFIED, "日K非即時")                      # 不再寫「由使用者聲明」（沒有人聲明口徑）
-        assert "由使用者聲明" not in "".join(_all_texts(vm))
+        assert vm.source_text == f"來源 {_TW_SOURCE}"                                      # 逐字；使用者提交是取得方式，不附「使用者自述，未經系統驗證」
+        assert "使用者自述" not in vm.source_text and "官方直抓" not in vm.source_text and "已驗證" not in vm.source_text and "即時" not in vm.source_text
+        # 已知殘留（交 B 的 L0）：L0 內建 notes[0] 的「由使用者聲明」不事後改寫（R23.123 取消換句做法）；薄入口有證據時由 L0 helper 移除（見 test_thin_entry_*）
+        assert vm.notes == (_LR.TEXT_LIMIT_UNADJUSTED, "日K非即時")
 
     def test_name_amount_columns_are_never_read_or_echoed(self, world):
         _tw_world(world, [_tw_row(amount="", name=_TW_NAME_MARK), _tw_row("0050", amount="1,234,567")])   # 金額空白／帶千分位都不影響（欄位不使用）
@@ -3032,8 +3062,10 @@ class TestTwse11549HeaderDispatch:
     def test_evidence_values_pin_source_user_declared_and_basis(self, world):
         _tw_world(world)
         resp, ev = _run_ev(world, _query(symbol="2330"))
-        assert ev.source_label == _TW_SOURCE_LABEL
-        assert ev.source_user_declared is False                       # L0 只核准「11549 來源＋非使用者聲明＋unverified」；使用者自述旗標只在 VM 層（見下一個測試）
+        assert ev.source_label == _TW_SOURCE != _TW_OLD_TWSE_LABEL    # 證據來源＝使用者提交檔（不是舊 TWSE 常數）
+        assert ev.source_user_declared is False                       # 與 VM 層一致（使用者提交＝取得方式，不是口徑聲明）
+        assert _TW_LIM_SINGLE in ev.limitations and _TW_LIM_VOLUME in ev.limitations and ev.limitations.count(_E0.LIMITATION_SESSION_ONLY) == 1
+        assert _E0.LIMITATION_BASIS_UNVERIFIED in ev.limitations and not any(w in x for x in ev.limitations for w in ("聲明", "使用者"))
         assert ev.price_basis_verified is False and ev.price_basis == "unverified"
         assert ev.fetched_at is None and ev.bar_count == 1 and ev.is_session_only is True
         items = _items(ev)
@@ -3041,17 +3073,32 @@ class TestTwse11549HeaderDispatch:
             assert items[k].value is None and items[k].missing_reason == "insufficient_bars", k
         assert items["close"].value == pytest.approx(11.70)
 
-    def test_vm_layer_declares_user_submitted_while_evidence_layer_cannot(self, world):
-        """兩層的 declared 值刻意不同（已知限制；見模組 docstring）：VM 主來源行寫「客戶提交…使用者自述」，證據區來源行只有資料集顯名。"""
+    def test_thin_entry_vm_and_evidence_layers_agree_and_carry_the_two_fixed_limitations(self, world):
         _tw_world(world)
         thin = _run_thin(world, _query(symbol="2330"))
-        assert thin.vm.source_text.endswith("｜使用者自述，未經系統驗證") and "客戶提交之 11549 檔" in thin.vm.source_text
         sec = thin.vm.research_evidence
-        assert sec.source_text == f"來源 {_TW_SOURCE_LABEL}" and "客戶提交" not in sec.source_text
+        assert thin.vm.source_text == sec.source_text == f"來源 {_TW_SOURCE}"             # 兩層來源逐字一致，且都沒有「使用者自述」
+        assert "使用者自述" not in "".join(_all_texts(thin.vm))
+        assert "由使用者聲明" not in "".join(_all_texts(thin.vm))                          # L0 內建的聲明句在有證據時被移除
+        shown = thin.vm.notes + sec.limitations
+        assert _TW_LIM_SINGLE in shown and _TW_LIM_VOLUME in shown                        # 兩個固定限制句逐字出現在畫面可見處
+        assert LIMITATION_BASIS_UNVERIFIED in shown and "日K非即時" in shown
         assert sec.fetched_at_text == "抓取時間未知" and sec.freshness_text == _LR.TEXT_EVID_FRESH
-        assert any("下列指標根數不足而無法計算：" in s for s in sec.limitations) and "由使用者聲明" not in "".join(_all_texts(thin.vm))
+        assert any("下列指標根數不足而無法計算：" in x for x in sec.limitations)
         stale = _run_thin(world, _query(symbol="2330"), now=_now_after(16))
         assert stale.vm.research_evidence.freshness_text.startswith("⚠ 過期") and stale.vm.chip_text == "資料過期"
+
+    def test_source_fits_the_existing_quote_limit_without_truncation(self, world):
+        from shared.ui2_contract.quote_view import SOURCE_MAX_LEN
+        assert SOURCE_MAX_LEN == 64 and len(_TW_SOURCE) <= SOURCE_MAX_LEN                  # 不改上限、不截斷
+        _tw_world(world)
+        assert _run(world, _query(symbol="2330")).vm.source_text.removeprefix("來源 ") == _TW_SOURCE
+
+    def test_limitations_only_exist_in_the_user_submitted_evidence(self, world):
+        _tw_world(world)
+        _put(world, name="b.csv", data=_csv())
+        _, ev_legacy = _run_ev(world, _query(filename="b.csv"))
+        assert not {_TW_LIM_SINGLE, _TW_LIM_VOLUME} & set(ev_legacy.limitations)
 
     def test_failures_never_carry_evidence_or_original_text(self, world):
         _tw_world(world, [_tw_row("2321", o="", h="", low="", c="", shares="4321")])
@@ -3068,7 +3115,7 @@ class TestTwse11549HeaderDispatch:
         monkeypatch.setattr(svc, "assemble_twse_source_facts", lambda *a, **k: (calls.__setitem__("asm", calls["asm"] + 1), asm_out.append(ra(*a, **k)), asm_out[-1])[2])
         monkeypatch.setattr(svc, "build_stock_research_evidence_from_assembly", lambda a, **k: (calls["ev"].append(a), re_(a, **k))[1])
         assert _run_thin(world, _query(symbol="2330")).vm.research_evidence is not None
-        assert calls["parse"] == 1 and calls["asm"] == 1 and len(calls["ev"]) == 1 and calls["ev"][0] is asm_out[0]
+        assert calls["parse"] == 1 and calls["asm"] == 1 and len(calls["ev"]) == 1 and calls["ev"][0].facts is asm_out[0].facts and calls["ev"][0].source == _TW_SOURCE
 
     def test_evidence_failure_only_removes_the_evidence(self, world, monkeypatch):
         _tw_world(world)
@@ -3087,7 +3134,7 @@ class TestTwse11549HeaderDispatch:
             assert _is_parse_failed_missing(r) and "ZZSECRETMARKZZ" not in _all_text(r)
 
     # ── 靜態守衛 ──
-    def test_the_only_false_literal_is_the_twse_evidence_call(self):
+    def test_false_declared_literal_is_confined_to_the_11549_branch(self):
         tree = ast.parse(SVC_PATH.read_text(encoding="utf-8"))
         found = []
         for fn in (n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)):
@@ -3098,9 +3145,26 @@ class TestTwse11549HeaderDispatch:
         assert sorted(set(found)) == sorted({
             ("_assemble", "build_stock_research_evidence", True),
             ("_assemble", "build_local_lookup_result", True),
-            ("_assemble_twse", "build_local_lookup_result", True),
+            ("_assemble_twse", "build_local_lookup_result", False),                       # VM 層與證據層一致為 False
             ("_assemble_twse", "build_stock_research_evidence_from_assembly", False),
             ("_empty_result", "build_local_lookup_result", True)})
+
+    def test_declared_flag_behaviour_positive_and_negative_controls(self, world):
+        """行為控制：11549 精確分支→VM 與證據皆非聲明；舊式英文分支→兩層皆聲明；任何近似／混合／未知格式不得得到 ok（更不得得到 False 的成功結果）。"""
+        _tw_world(world)
+        plain, ev = _run_ev(world, _query(symbol="2330"))
+        assert plain.vm.source_text == f"來源 {_TW_SOURCE}" and ev.source_user_declared is False
+        _put(world, name="b.csv")                                                         # 舊式英文歷史 CSV
+        lp, lev = _run_ev(world, _query(filename="b.csv"))
+        assert lp.vm.source_text.endswith("｜使用者自述，未經系統驗證") and lev.source_user_declared is True
+        assert lev.price_basis == "unadjusted_declared" and lev.source_label == SOURCE_LOCAL_IMPORT
+        for label, (header, row) in self._variants().items():                             # 任意其他格式：絕不成功
+            _put(world, name="c.csv", data=_tw_csv([row], header=header))
+            r, e = _run_ev(world, _query(filename="c.csv", symbol="2330"))
+            assert r.ok is False and e is None, label
+        _put(world, name="d.csv", data=b"foo,bar\n1,2\n")                                # 未知格式（無任何已知欄名）
+        r, e = _run_ev(world, _query(filename="d.csv", symbol="2330"))
+        assert r.ok is False and e is None
 
     def test_twse_modules_are_imported_only_by_exact_public_names(self):
         tree = ast.parse(SVC_PATH.read_text(encoding="utf-8"))

@@ -30,7 +30,9 @@ overextension_level＝str（限 `OVEREXTENSION_LEVELS`）、overheated＝bool（
 
 ═══ 來源、口徑、取得時間 ═══
 - `source_label` 只能是**受控已知來源標記**（字串字面值集合；不接受自由文字／路徑／檔名）：`SOURCE_LABEL_FINMIND_STOCK_PRICE`（離線候選，**不構成來源權利授權**）、
-  `SOURCE_LABEL_TWSE_DAILY_11549`（TWSE 開放資料 11549 上市單日；顯名字串，**不構成已驗證／即時宣稱**）與 `SOURCE_LABEL_LOCAL_IMPORT`（本機語意保留）。與 `src/data/stock` 既有常數逐字相等由測試斷言（L0 不得 import src.*）。
+  `SOURCE_LABEL_TWSE_DAILY_11549`（TWSE 開放資料 11549 上市單日；顯名字串，**不構成已驗證／即時宣稱**）、`SOURCE_LABEL_LOCAL_IMPORT`（本機語意保留）與
+  `SOURCE_LABEL_USER_SUBMITTED_11549`（R23.123：**使用者提交**的 11549 單日表；「提交」是取得方式，**不是**價格口徑的使用者聲明 → declared=False、unverified；
+  **不在** `LOCAL_SOURCE_LABELS`，故不會被強制 declared=True）。與 `src/data/stock` 既有常數逐字相等由測試斷言（L0 不得 import src.*）。
 - `fetched_at`：aware `datetime` 或 None；**None＝抓取時間未知**，不得以 `as_of` 或匯入時間代替；本機匯入來源恆為 None。
 - `source_user_declared is True ⇒ price_basis_verified is False`（使用者聲明口徑不可同時視為系統已驗證）；`price_basis_verified` ⇔ `price_basis=='unadjusted'`；
   `source_user_declared` ⇔ `price_basis=='unadjusted_declared'`；`price_basis=='unverified'` ⇔ declared＝False 且 verified＝False。本機匯入來源恆為 declared＝True，
@@ -44,8 +46,8 @@ overextension_level＝str（限 `OVEREXTENSION_LEVELS`）、overheated＝bool（
 口徑種類（`price_basis`）三值：`unadjusted`（系統已驗證）⇔ `price_basis_verified`；`unadjusted_declared`（**使用者聲明**）⇔ `source_user_declared`；
 `unverified`（**非使用者聲明、系統亦未驗證**；facts 的 `PRICE_BASIS_UNVERIFIED`）⇔ declared=False 且 verified=False。矛盾一律 fail closed
 （例：FinMind 來源配「由使用者聲明」口徑＝MF-1 矛盾組合，必拒）。
-目前**核准的（來源, declared, verified, price_basis）組合只有三個**（`APPROVED_SOURCE_BASIS_COMBOS`）：本機匯入（True, False, `unadjusted_declared`）、
-FinMind 離線候選（False, False, `unverified`）、TWSE 11549 上市單日（False, False, `unverified`）。**任何 verified=True 的組合一律拒絕**：證據層沒有欄位可證明
+目前**核准的（來源, declared, verified, price_basis）組合只有四個**（`APPROVED_SOURCE_BASIS_COMBOS`；R23.123 新增第四個）：本機匯入（True, False, `unadjusted_declared`）、
+FinMind 離線候選（False, False, `unverified`）、TWSE 11549 上市單日（False, False, `unverified`）、使用者提交的 11549 檔（False, False, `unverified`；可含兩個固定限制句、其他來源不得含）。**任何 verified=True 的組合一律拒絕**：證據層沒有欄位可證明
 「為何已驗證」，而 facts 的 `basis_verified` 預設為 True（漏傳風險）。受控標籤只鏡像 `src/data/stock` 既有常數（逐字，測試比對；不寫自由字串）。
 TWSE 來源的 `fetched_at` 由呼叫端傳入（aware datetime 或 None＝未知，**不得以 as_of／today 推定**；與資料日完全分離），與 FinMind 同規則。
 不符核准組合時固定訊息 `MSG_SOURCE_BASIS_NOT_APPROVED`。
@@ -135,7 +137,12 @@ SOURCE_LABEL_FINMIND_STOCK_PRICE = "FinMind:TaiwanStockPrice:raw_http"
 SOURCE_LABEL_LOCAL_IMPORT = "本機匯入（使用者提供檔案）"
 #: 鏡像 A 的 TWSE 11549 單日解析模組之來源顯名常數（逐字；測試比對）。
 SOURCE_LABEL_TWSE_DAILY_11549 = "證交所（TWSE）上市個股日成交資訊｜資料集 11549｜OGDL 第1版"
-SOURCE_LABELS: frozenset[str] = frozenset({SOURCE_LABEL_FINMIND_STOCK_PRICE, SOURCE_LABEL_TWSE_DAILY_11549, SOURCE_LABEL_LOCAL_IMPORT})
+#: R23.123：使用者提交的 11549 單日表（精確 11 欄表頭分支）。畫面「來源」欄值（UI 另加「來源」前綴；本值 52 字，≤ quote_view `SOURCE_MAX_LEN`=64，不改上限）。
+#: 「使用者提交檔」只說明**取得方式**（不是官方直抓、官方下載路徑未驗證），**不是**價格口徑的使用者聲明。
+SOURCE_LABEL_USER_SUBMITTED_11549 = "使用者提交檔｜證交所上市個股日成交資訊（資料集 11549）｜授權 OGDL 第1版｜官方下載路徑未驗證"
+SOURCE_LABELS: frozenset[str] = frozenset({SOURCE_LABEL_FINMIND_STOCK_PRICE, SOURCE_LABEL_TWSE_DAILY_11549, SOURCE_LABEL_LOCAL_IMPORT,
+                                           SOURCE_LABEL_USER_SUBMITTED_11549})
+#: 「本機匯入」語意類別（強制 declared=True）。⛔ 使用者提交的 11549 檔**不得**放進來（它的口徑不是使用者聲明）。
 LOCAL_SOURCE_LABELS: frozenset[str] = frozenset({SOURCE_LABEL_LOCAL_IMPORT})
 PRICE_BASIS_UNADJUSTED = "unadjusted"
 PRICE_BASIS_UNADJUSTED_DECLARED = "unadjusted_declared"
@@ -145,7 +152,8 @@ PRICE_BASES: frozenset[str] = frozenset({PRICE_BASIS_UNADJUSTED, PRICE_BASIS_UNA
 APPROVED_SOURCE_BASIS_COMBOS: frozenset = frozenset({
     (SOURCE_LABEL_LOCAL_IMPORT, True, False, PRICE_BASIS_UNADJUSTED_DECLARED),
     (SOURCE_LABEL_FINMIND_STOCK_PRICE, False, False, PRICE_BASIS_UNVERIFIED),
-    (SOURCE_LABEL_TWSE_DAILY_11549, False, False, PRICE_BASIS_UNVERIFIED)})
+    (SOURCE_LABEL_TWSE_DAILY_11549, False, False, PRICE_BASIS_UNVERIFIED),
+    (SOURCE_LABEL_USER_SUBMITTED_11549, False, False, PRICE_BASIS_UNVERIFIED)})        # R23.123：僅此一個精確組合（declared=False、verified=False）
 MSG_SOURCE_BASIS_NOT_APPROVED = "口徑來源說明未核准，暫不支援"
 #: 合理性範圍（SF-2；RSI 定義域與既有 §3.2 範圍表，不另設門檻）。
 #: facts 驗證 open/high/low/close 皆 >0，故收盤價、各 MA、支撐、壓力有值時必為正（0.0 以下是矛盾）。
@@ -160,6 +168,10 @@ LIMITATION_EX_RIGHTS_DISTORTION = "除權息日前後指標可能失真。"
 LIMITATION_MA_REFERENCE = "均線為參考，不等於正式台股趨勢判斷。"
 #: 中性口徑句（R23.78 核准；鏡像 facts `LIMITATION_BASIS_UNVERIFIED`）：不含「聲明」「使用者」。
 LIMITATION_BASIS_UNVERIFIED = "價格口徑尚未經系統驗證；除權息日前後指標可能失真。"
+#: R23.123 兩個固定限制句（逐字）：只與 `SOURCE_LABEL_USER_SUBMITTED_11549` 搭配（其他來源不得含；是否必含由呼叫端 L3 負責並以測試釘住——L3 以 `dataclasses.replace` 附加，故 L0 不能在建構時強制「必含」）；不含「聲明」「使用者」。
+LIMITATION_SINGLE_DAY_NO_ZERO = "僅單日一根，均線等指標需更多日資料，未補 0。"
+LIMITATION_VOLUME_RAW_UNIT_UNVERIFIED = "量為檔內「成交股數」欄原值，單位未經系統驗證。"
+USER_SUBMITTED_11549_LIMITATIONS: tuple[str, ...] = (LIMITATION_SINGLE_DAY_NO_ZERO, LIMITATION_VOLUME_RAW_UNIT_UNVERIFIED)
 LIMITATION_RSI_FLAT = "RSI14 因整段收盤價完全沒有變動而無定義。"
 LIMITATION_OVEREXT_NO_RSI = "過熱評估缺 RSI 項而不予判定（乖離值仍照實列出）。"
 #: 固定 session-only 字樣（R23.78 核准；與 facts `LIMITATION_EVIDENCE_NOT_PERSISTED` 逐字相同；目前無 UI 顯示）。
@@ -172,7 +184,7 @@ DECLARED_WORDING: tuple[str, ...] = ("聲明", "使用者")
 FIXED_LIMITATIONS: frozenset[str] = frozenset({
     LIMITATION_VERIFIED_UNADJUSTED, LIMITATION_UNVERIFIED_DECLARED, LIMITATION_EX_RIGHTS_DISTORTION,
     LIMITATION_MA_REFERENCE, LIMITATION_RSI_FLAT, LIMITATION_OVEREXT_NO_RSI, LIMITATION_SESSION_ONLY, TEXT_LIMIT_UNADJUSTED,
-    LIMITATION_BASIS_UNVERIFIED})
+    LIMITATION_BASIS_UNVERIFIED, LIMITATION_SINGLE_DAY_NO_ZERO, LIMITATION_VOLUME_RAW_UNIT_UNVERIFIED})
 LIMITATION_INSUFFICIENT_PREFIX = "下列指標根數不足而無法計算："
 LIMITATION_NUMERIC_PREFIX = "下列指標因數值超出可穩定計算的範圍而不予輸出："
 #: facts 句內可出現的指標名稱（固定集合；僅名稱，不含數值）。
@@ -399,6 +411,9 @@ class StockResearchEvidence:
         if len(set(self.limitations)) != len(self.limitations):
             raise ValueError("StockResearchEvidence.limitations 不得重複")
         present = set(self.limitations)
+        user_sub = set(USER_SUBMITTED_11549_LIMITATIONS)
+        if self.source_label != SOURCE_LABEL_USER_SUBMITTED_11549 and present & user_sub:
+            raise ValueError("單日一根／成交股數單位的固定限制句只限使用者提交的 11549 檔")      # 其他來源（多根／不同單位語意）不得借用這兩句
         if LIMITATION_SESSION_ONLY not in present:
             raise ValueError("StockResearchEvidence.limitations 必須含 session-only 固定字樣")
         if self.price_basis_verified:
