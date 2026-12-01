@@ -293,7 +293,7 @@ class TestNoProductionCaller:
     def test_the_service_imports_only_l2_health_and_l0_models(self):
         tree = ast.parse((ROOT / "src" / "services" / "financial_evidence_fact_service.py").read_text(encoding="utf-8"))
         mods = {n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)}
-        assert all(m in {"__future__", "collections.abc", "dataclasses", "shared.ui2_contract.models",
+        assert all(m in {"__future__", "collections.abc", "dataclasses", "shared.staleness", "shared.ui2_contract.models",
                          "src.compute.health.financial_health_evidence", "src.compute.health.financial_period_adapter"} for m in mods), mods
         assert not [m for m in mods if m.startswith(("src.data", "src.ui", "streamlit", "src.services"))]
 

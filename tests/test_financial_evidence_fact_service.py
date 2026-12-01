@@ -51,6 +51,19 @@ from src.services.financial_evidence_fact_service import (
     FinancialMetricFact,
     build_financial_evidence_fact,
 )
+import shared.staleness as stale_mod
+from src.services.financial_evidence_fact_service import (
+    FRESHNESS_BEHIND,
+    FRESHNESS_CURRENT,
+    FRESHNESS_REASON_AFTER_TODAY,
+    FRESHNESS_REASON_CODES,
+    FRESHNESS_REASON_NOT_QUARTER_END,
+    FRESHNESS_REASON_UNDETERMINABLE,
+    FRESHNESS_STATUSES,
+    FRESHNESS_UNKNOWN,
+    FinancialFreshnessJudgement,
+    judge_financial_evidence_freshness,
+)
 
 TZ = dt.timezone(dt.timedelta(hours=8))
 FETCHED = dt.datetime(2026, 11, 1, 12, 0, tzinfo=TZ)
@@ -1711,6 +1724,7 @@ _TREE = ast.parse(_SRC)
 
 _ALLOWED_IMPORTS = {
     "__future__", "datetime", "math", "collections.abc", "dataclasses",
+    "shared.staleness",
     "shared.ui2_contract.models",
     "src.compute.health.financial_health_evidence",
     "src.compute.health.financial_period_adapter",
@@ -1828,3 +1842,445 @@ class TestNoJudgementWords:
             assert f.company_type in COMPANY_TYPES
             if f.basis is not None:
                 assert f.basis in BASIS_VALUES
+
+
+# ═══════════════════════════════════════════════════════════════════
+# n. 新鮮度判定 judge_financial_evidence_freshness（獨立純函式；委派 shared.staleness）
+# ═══════════════════════════════════════════════════════════════════
+
+D = dt.date
+
+
+def fact_at(period_end: dt.date, published_at: dt.date | None = None, **over) -> FinancialEvidenceFact:
+    return fact_of(period_end=period_end, published_at=published_at, **over)
+
+
+def judge(period_end: dt.date, today: dt.date, **kw) -> FinancialFreshnessJudgement:
+    return judge_financial_evidence_freshness(fact_at(period_end, **kw), today=today)
+
+
+def _tup(j: FinancialFreshnessJudgement):
+    return (j.status, j.periods_behind, j.overdue_days, j.reason_code)
+
+
+#: 獨立手算的預期值（⛔ 不經 shared.staleness 產生）。法定截止日：Q1 5/15、Q2 8/14、Q3 11/14、Q4 次年 3/31；
+#: 上游緩衝 14 天（staleness 現行值）→ 緩衝止於 Q3 11/28。
+HAND_CASES = [
+    # (period_end, today, status, periods_behind, overdue_days)
+    (D(2026, 9, 30), D(2026, 12, 1), "current", 0, 0),      # 剛好預期最新季（Q3 截止 11/14 已過）
+    (D(2026, 6, 30), D(2026, 11, 13), "current", 0, 0),     # Q3 截止前一日：Q2 仍是預期最新
+    (D(2026, 6, 30), D(2026, 11, 14), "current", 0, 0),     # 截止當天：strict 落後 1 但 overdue=0（未逾）
+    (D(2026, 6, 30), D(2026, 11, 15), "current", 0, 1),     # 截止後一日：緩衝內仍 current，overdue=1
+    (D(2026, 6, 30), D(2026, 11, 27), "current", 0, 13),    # 緩衝最後一日
+    (D(2026, 6, 30), D(2026, 11, 28), "behind", 1, 0),      # 緩衝用盡：真的落後 1 期，overdue 一律 0
+    (D(2026, 3, 31), D(2026, 11, 13), "behind", 1, 0),      # 落後 1 期
+    (D(2026, 3, 31), D(2026, 12, 1), "behind", 2, 0),       # 落後 2 期
+    (D(2025, 12, 31), D(2026, 12, 1), "behind", 3, 0),      # 多期（跨年）
+    (D(2026, 9, 30), D(2026, 9, 30), "current", -1, 0),     # 比預期還新（合法，數值原樣）
+    (D(2025, 12, 31), D(2026, 3, 30), "current", -1, 0),    # Q4 年報截止（3/31）前
+]
+
+
+class TestFreshnessJudgement:
+    @pytest.mark.parametrize("pe,today,status,behind,overdue", HAND_CASES)
+    def test_hand_computed_cases(self, pe, today, status, behind, overdue):
+        j = judge(pe, today)
+        assert (j.status, j.periods_behind, j.overdue_days, j.reason_code) == (status, behind, overdue, None)
+        assert j.period_end == pe.isoformat() and j.evaluated_on == today.isoformat()
+
+    def test_statutory_due_boundary_q4_annual(self):
+        """Q4 年報截止 3/31：截止日前後與緩衝（14 天，止於 4/14）邊界；緩衝內預期最新仍是 Q3。"""
+        q4, q3 = D(2025, 12, 31), D(2025, 9, 30)
+        for today in (D(2026, 3, 30), D(2026, 3, 31), D(2026, 4, 1), D(2026, 4, 13)):
+            assert _tup(judge(q4, today)) == ("current", -1, 0, None), today     # 比預期還新
+        assert _tup(judge(q4, D(2026, 4, 14))) == ("current", 0, 0, None)       # 緩衝用盡，Q4 成為預期最新
+        assert _tup(judge(q3, D(2026, 3, 30))) == ("current", 0, 0, None)
+        assert _tup(judge(q3, D(2026, 3, 31))) == ("current", 0, 0, None)       # 截止當天：overdue=0
+        assert _tup(judge(q3, D(2026, 4, 1))) == ("current", 0, 1, None)        # 緩衝內：逾期 1 天仍 current
+        assert _tup(judge(q3, D(2026, 4, 13))) == ("current", 0, 13, None)
+        assert _tup(judge(q3, D(2026, 4, 14))) == ("behind", 1, 0, None)        # 緩衝用盡：落後 1 期
+
+    @pytest.mark.parametrize("pe", [D(2026, 2, 15), D(2026, 8, 31), D(2026, 9, 29), D(2026, 10, 1),
+                                    D(2026, 5, 31), D(2026, 12, 30), D(2026, 1, 1)])
+    def test_non_quarter_end_is_unknown(self, pe):
+        j = judge(pe, D(2026, 12, 1))
+        assert _tup(j) == (FRESHNESS_UNKNOWN, None, None, FRESHNESS_REASON_NOT_QUARTER_END)
+
+    def test_non_quarter_end_not_snapped_to_quarter(self):
+        """2026-09-29 不得被歸併進 Q3 而得 current（那等於季末冒充）。"""
+        assert judge(D(2026, 9, 29), D(2026, 12, 1)).status == FRESHNESS_UNKNOWN
+        assert judge(D(2026, 9, 30), D(2026, 12, 1)).status == FRESHNESS_CURRENT
+
+    def test_non_quarter_end_in_the_future_reports_quarter_end_reason_first(self):
+        assert judge(D(2027, 2, 15), D(2026, 12, 1)).reason_code == FRESHNESS_REASON_NOT_QUARTER_END
+
+    @pytest.mark.parametrize("pe", [D(2026, 12, 31), D(2027, 3, 31), D(2030, 6, 30)])
+    def test_future_period_is_unknown(self, pe):
+        assert _tup(judge(pe, D(2026, 12, 1))) == (FRESHNESS_UNKNOWN, None, None, FRESHNESS_REASON_AFTER_TODAY)
+
+    def test_period_end_equal_today_is_not_future(self):
+        assert judge(D(2026, 9, 30), D(2026, 9, 30)).status == FRESHNESS_CURRENT
+
+    def test_undeterminable_when_staleness_returns_none(self, monkeypatch):
+        monkeypatch.setattr(svc, "quarterly_release_status", lambda *a, **k: (None, None))
+        assert _tup(judge(D(2026, 9, 30), D(2026, 12, 1))) == (
+            FRESHNESS_UNKNOWN, None, None, FRESHNESS_REASON_UNDETERMINABLE)
+        monkeypatch.setattr(svc, "quarterly_release_status", lambda *a, **k: (0, None))
+        assert judge(D(2026, 9, 30), D(2026, 12, 1)).status == FRESHNESS_UNKNOWN
+        monkeypatch.setattr(svc, "quarterly_release_status", lambda *a, **k: (None, 0))
+        assert judge(D(2026, 9, 30), D(2026, 12, 1)).status == FRESHNESS_UNKNOWN
+
+    def test_staleness_unexpected_exception_fails_closed(self, monkeypatch):
+        def boom(*a, **k):
+            raise RuntimeError("x")
+        monkeypatch.setattr(svc, "quarterly_release_status", boom)
+        with pytest.raises(FinancialEvidenceFactError):
+            judge(D(2026, 9, 30), D(2026, 12, 1))
+
+    def test_unknown_is_never_current(self):
+        for pe in (D(2026, 2, 15), D(2027, 3, 31)):
+            assert judge(pe, D(2026, 12, 1)).status != FRESHNESS_CURRENT
+
+
+class TestFreshnessParityWithStaleness:
+    """掃 2024–2027 全部季末 × 多個 today，與 shared.staleness 直接呼叫逐一對照 → 證明沒有自訂規則。"""
+
+    def _todays(self):
+        out = []
+        d = D(2024, 1, 1)
+        while d <= D(2028, 12, 31):
+            out.append(d)
+            d += dt.timedelta(days=1)
+        return out
+
+    def test_parity_full_scan(self):
+        quarter_ends = [D(y, m, dd) for y in range(2024, 2028) for m, dd in ((3, 31), (6, 30), (9, 30), (12, 31))]
+        n = 0
+        for pe in quarter_ends:
+            f = fact_at(pe)
+            for today in self._todays():
+                j = judge_financial_evidence_freshness(f, today=today)
+                if pe > today:
+                    assert _tup(j) == (FRESHNESS_UNKNOWN, None, None, FRESHNESS_REASON_AFTER_TODAY)
+                    continue
+                behind, overdue = stale_mod.quarterly_release_status(pe, today=today)
+                assert j.periods_behind == behind and j.overdue_days == overdue, (pe, today)
+                assert j.status == (FRESHNESS_CURRENT if behind <= 0 else FRESHNESS_BEHIND), (pe, today)
+                assert j.reason_code is None
+                n += 1
+        assert n > 10_000
+
+    def test_quarter_end_helper_matches_independent_calendar(self):
+        qe = {(3, 31), (6, 30), (9, 30), (12, 31)}
+        d = D(2019, 1, 1)
+        while d < D(2032, 1, 1):
+            assert svc._is_calendar_quarter_end(d) == ((d.month, d.day) in qe), d
+            d += dt.timedelta(days=1)
+
+    def test_no_new_day_constants_in_source(self):
+        """本檔不得出現與天數／緩衝相關的新常數（規則全在 shared.staleness）。"""
+        top = set()
+        for n in _TREE.body:
+            if isinstance(n, ast.Assign):
+                top |= {t.id for t in n.targets if isinstance(t, ast.Name)}
+            elif isinstance(n, ast.AnnAssign) and isinstance(n.target, ast.Name):
+                top.add(n.target.id)
+        assert not {n for n in top if re.search(r"(?i)days|margin|grace|lag|threshold", n)}
+        ints = {n.value for n in ast.walk(_TREE) if isinstance(n, ast.Constant)
+                and isinstance(n.value, int) and not isinstance(n.value, bool)}
+        assert not ({14, 45, 90, 150, 7, 40, 62} & ints)
+
+
+class TestFreshnessInputGuards:
+    @pytest.mark.parametrize("bad", [dt.datetime(2026, 12, 1, 0, 0), "2026-12-01", None, True, 20261201,
+                                     dt.datetime(2026, 12, 1, tzinfo=TZ)])
+    def test_bad_today_raises(self, bad):
+        with pytest.raises(FinancialEvidenceFactError):
+            judge_financial_evidence_freshness(fact_at(D(2026, 9, 30)), today=bad)
+
+    def test_today_is_required_keyword_only(self):
+        f = fact_at(D(2026, 9, 30))
+        with pytest.raises(TypeError):
+            judge_financial_evidence_freshness(f)                    # type: ignore[call-arg]
+        with pytest.raises(TypeError):
+            judge_financial_evidence_freshness(f, D(2026, 12, 1))    # type: ignore[misc]
+
+    @pytest.mark.parametrize("bad", [None, "fact", 1, adapt(), {"period_end": "2026-09-30"}])
+    def test_non_fact_raises(self, bad):
+        with pytest.raises(FinancialEvidenceFactError):
+            judge_financial_evidence_freshness(bad, today=D(2026, 12, 1))   # type: ignore[arg-type]
+
+    @pytest.mark.parametrize("bad", ["2026-9-30", "20260930", "not-a-date", "2026-09-30T00:00:00", " 2026-09-30"])
+    def test_corrupt_period_end_string_raises(self, bad):
+        f = dataclasses.replace(fact_at(D(2026, 9, 30)), period_end=bad)
+        with pytest.raises(FinancialEvidenceFactError):
+            judge_financial_evidence_freshness(f, today=D(2026, 12, 1))
+
+    def test_date_subclass_today_accepted_as_plain(self):
+        class MyDate(dt.date):
+            def isoformat(self):                       # 說謊
+                return "1999-01-01"
+        j = judge_financial_evidence_freshness(fact_at(D(2026, 9, 30)), today=MyDate(2026, 12, 1))
+        assert j.evaluated_on == "2026-12-01" and type(j.evaluated_on) is str
+
+
+class TestFreshnessJudgementShape:
+    def _ok(self, **kw):
+        base = dict(period_end="2026-09-30", evaluated_on="2026-12-01", status="current",
+                    periods_behind=0, overdue_days=0, reason_code=None)
+        base.update(kw)
+        return FinancialFreshnessJudgement(**base)
+
+    def test_valid_constructions(self):
+        assert self._ok().status == "current"
+        assert self._ok(status="behind", periods_behind=1).status == "behind"
+        assert self._ok(period_end="2026-02-15", status="unknown", periods_behind=None, overdue_days=None,
+                        reason_code=FRESHNESS_REASON_NOT_QUARTER_END).status == "unknown"
+
+    @pytest.mark.parametrize("kw", [
+        dict(status="stale"), dict(status=None),
+        dict(status="unknown", periods_behind=None, overdue_days=None, reason_code=None),
+        dict(status="unknown", periods_behind=0, overdue_days=None, reason_code=FRESHNESS_REASON_AFTER_TODAY),
+        dict(status="unknown", periods_behind=None, overdue_days=0, reason_code=FRESHNESS_REASON_AFTER_TODAY),
+        dict(status="unknown", periods_behind=None, overdue_days=None, reason_code="made_up"),
+        dict(reason_code=FRESHNESS_REASON_AFTER_TODAY),
+        dict(periods_behind=None), dict(periods_behind=True), dict(periods_behind=0.0),
+        dict(overdue_days=None), dict(overdue_days=-1), dict(overdue_days=True),
+        dict(periods_behind=1),                                    # current 但 behind>0
+        dict(status="behind", periods_behind=0), dict(status="behind", periods_behind=-1),
+        dict(period_end="2026-09-29"),                             # current 卻非季末
+        dict(period_end="2027-03-31"),                             # current 卻晚於 evaluated_on
+        dict(period_end="bad"), dict(evaluated_on="2026-12-1"), dict(period_end=""),
+        # unknown 的 reason 與日期事實不符
+        dict(status="unknown", periods_behind=None, overdue_days=None, reason_code=FRESHNESS_REASON_NOT_QUARTER_END),
+        dict(period_end="2026-09-29", status="unknown", periods_behind=None, overdue_days=None,
+             reason_code=FRESHNESS_REASON_AFTER_TODAY),
+        dict(status="unknown", periods_behind=None, overdue_days=None, reason_code=FRESHNESS_REASON_AFTER_TODAY),
+        # 日期事實自洽（未來季末），只有「unknown 不得帶數字」這條防線能擋
+        dict(period_end="2027-03-31", status="unknown", periods_behind=0, overdue_days=None,
+             reason_code=FRESHNESS_REASON_AFTER_TODAY),
+        dict(period_end="2027-03-31", status="unknown", periods_behind=None, overdue_days=0,
+             reason_code=FRESHNESS_REASON_AFTER_TODAY),
+        dict(period_end="2026-02-15", status="unknown", periods_behind=0, overdue_days=0,
+             reason_code=FRESHNESS_REASON_NOT_QUARTER_END),
+    ])
+    def test_illegal_combinations_raise(self, kw):
+        with pytest.raises(FinancialEvidenceFactError):
+            self._ok(**kw)
+
+    @pytest.mark.parametrize("field", ["period_end", "evaluated_on"])
+    @pytest.mark.parametrize("bad", [dt.date(2026, 9, 30), 20260930, None, b"2026-09-30", 1.5, True])
+    def test_non_str_dates_raise(self, field, bad):
+        """非 str（含 str(x) 會變成合法 ISO 的 date 物件）一律拒絕，不得被轉字串放行。"""
+        with pytest.raises(FinancialEvidenceFactError):
+            self._ok(**{field: bad})
+
+    def test_current_with_overdue_days_hand_case(self):
+        """下一季法定期限已過、仍在緩衝期內：current 但 overdue_days>0（UI 不得只看 status）。"""
+        j = judge(D(2025, 9, 30), D(2026, 4, 5))
+        assert (j.status, j.periods_behind, j.overdue_days, j.reason_code) == ("current", 0, 5, None)
+
+    def test_negative_periods_behind_passed_through(self):
+        assert judge(D(2026, 12, 31), D(2026, 12, 31)).periods_behind == -1
+
+    def test_frozen_and_hashable(self):
+        j = self._ok()
+        with pytest.raises(dataclasses.FrozenInstanceError):
+            j.status = "behind"                                    # type: ignore[misc]
+        assert hash(j) == hash(self._ok())
+
+    def test_constants_locked(self):
+        assert FRESHNESS_STATUSES == ("current", "behind", "unknown")
+        assert FRESHNESS_REASON_CODES == ("period_end_not_calendar_quarter_end", "period_end_after_today",
+                                          "staleness_undeterminable")
+        assert {f.name for f in dataclasses.fields(FinancialFreshnessJudgement)} == {
+            "period_end", "evaluated_on", "status", "periods_behind", "overdue_days", "reason_code"}
+
+    def test_no_judgement_words_in_outputs(self):
+        for j in (judge(D(2026, 9, 30), D(2026, 12, 1)), judge(D(2026, 2, 15), D(2026, 12, 1)),
+                  judge(D(2026, 3, 31), D(2026, 12, 1))):
+            for v in dataclasses.astuple(j):
+                if isinstance(v, str):
+                    assert not _BANNED.search(v), v
+
+
+class TestFreshnessIndependence:
+    def test_result_independent_of_published_at_and_pit(self):
+        pe, today = D(2026, 6, 30), D(2026, 11, 20)
+        base = _tup(judge(pe, today, published_at=None))
+        for pa in (D(2026, 6, 30), D(2026, 8, 10), D(2026, 12, 1), D(2030, 1, 1)):
+            f = fact_at(pe, published_at=pa)
+            assert f.pit_status == PIT_DECLARED
+            assert _tup(judge_financial_evidence_freshness(f, today=today)) == base
+        assert fact_at(pe, published_at=None).pit_status == PIT_UNKNOWN
+
+    def test_does_not_mutate_input_fact(self):
+        f = fact_at(D(2026, 6, 30), published_at=D(2026, 8, 10))
+        snap, h = dataclasses.replace(f), hash(f)
+        judge_financial_evidence_freshness(f, today=D(2026, 12, 1))
+        judge_financial_evidence_freshness(dataclasses.replace(f, period_end="2026-02-15"), today=D(2026, 12, 1))
+        assert f == snap and hash(f) == h
+
+    def test_deterministic(self):
+        f = fact_at(D(2026, 6, 30))
+        assert [judge_financial_evidence_freshness(f, today=D(2026, 12, 1)) for _ in range(3)] == \
+               [judge_financial_evidence_freshness(f, today=D(2026, 12, 1))] * 3
+
+    def test_no_clock_even_if_date_today_raises(self, monkeypatch):
+        """把 shared.staleness 看到的 date.today 換成會 raise 的；有注入 today 時絕不可碰時鐘。"""
+        class _Meta(type):
+            def __instancecheck__(cls, inst):
+                return isinstance(inst, dt.date)
+
+        class NoToday(dt.date, metaclass=_Meta):
+            @classmethod
+            def today(cls):
+                raise AssertionError("讀了時鐘")
+
+        proxy = types_namespace(date=NoToday)
+        monkeypatch.setattr(stale_mod, "_dt", proxy)
+        f = fact_at(D(2026, 9, 30))
+        assert judge_financial_evidence_freshness(f, today=D(2026, 12, 1)).status == FRESHNESS_CURRENT
+        assert judge_financial_evidence_freshness(f, today=D(2026, 9, 30)).status == FRESHNESS_CURRENT
+        # 負控：若真的呼叫 today() 會被抓到
+        with pytest.raises(AssertionError):
+            stale_mod._dt.date.today()
+
+    def test_fact_contract_unchanged(self):
+        """FinancialEvidenceFact 欄位集合與 _ALLOWED_STATES 未被新鮮度判定污染（鎖定）。"""
+        assert [f.name for f in dataclasses.fields(FinancialEvidenceFact)] == [
+            "period_end", "published_at", "fetched_at", "source", "unit", "basis", "company_type",
+            "pit_status", "currency", "items", "metrics", "limitations"]
+        assert svc._ALLOWED_STATES == frozenset({FieldState.OK, FieldState.MISSING, FieldState.UNAVAILABLE})
+        assert FieldState.STALE not in svc._ALLOWED_STATES
+        assert set(svc.GAP_STATE.values()) <= svc._ALLOWED_STATES
+        assert set(svc.METRIC_STATE.values()) <= svc._ALLOWED_STATES
+        with pytest.raises(FinancialEvidenceFactError):
+            FinancialItemFact("cash", FieldState.STALE, 1.0, None, None)
+
+    def test_docstring_states_freshness_limits(self):
+        doc = (judge_financial_evidence_freshness.__doc__ or "") + (FinancialFreshnessJudgement.__doc__ or "")
+        for needle in ("shared.staleness", "資料正確", "PIT 已驗證", "投資判斷", "不等於", "不得接 UI",
+                       "published_at", "overdue_days > 0", "不得只看", "比預期更新", "填錯"):
+            assert needle in doc, needle
+        for d in (judge_financial_evidence_freshness.__doc__, FinancialFreshnessJudgement.__doc__):
+            for needle in ("overdue_days > 0", "不得只看", "比預期更新"):
+                assert needle in d, needle
+        mod = svc.__doc__ or ""
+        for needle in ("judge_financial_evidence_freshness", "不代表新鮮", "不得接 UI", "0 caller"):
+            assert needle in mod, needle
+
+
+def types_namespace(**over):
+    import types
+    ns = types.SimpleNamespace(**{k: getattr(dt, k) for k in dir(dt) if not k.startswith("__")})
+    for k, v in over.items():
+        setattr(ns, k, v)
+    return ns
+
+
+# ── 新鮮度：負控（把規則改壞，斷言函式必須轉紅）────────────────────────
+
+def _fresh_assertions(judge_fn) -> None:
+    """一組對「判定函式」的斷言；任一失敗即 AssertionError / FinancialEvidenceFactError。"""
+    def j(pe, today, pa=None):
+        return judge_fn(fact_at(pe, published_at=pa), today=today)
+
+    for pe, today, status, behind, overdue in HAND_CASES:
+        r = j(pe, today)
+        assert (r.status, r.periods_behind, r.overdue_days) == (status, behind, overdue)
+    for pe in (D(2026, 2, 15), D(2026, 9, 29), D(2026, 10, 1)):
+        assert j(pe, D(2026, 12, 1)).status == FRESHNESS_UNKNOWN
+    assert j(D(2027, 3, 31), D(2026, 12, 1)).status == FRESHNESS_UNKNOWN
+    pe, today = D(2026, 6, 30), D(2026, 11, 20)
+    assert _tup(j(pe, today, None)) == _tup(j(pe, today, D(2026, 12, 1)))
+    for bad in (dt.datetime(2026, 12, 1), "2026-12-01", None, True):
+        try:
+            judge_fn(fact_at(D(2026, 9, 30)), today=bad)
+        except FinancialEvidenceFactError:
+            continue
+        raise AssertionError(f"today={bad!r} 應 raise")
+
+
+def _mut_published_instead_of_period_end(fact, *, today):
+    pa = fact.published_at or fact.period_end
+    return judge_financial_evidence_freshness(dataclasses.replace(fact, period_end=pa), today=today)
+
+
+def _mut_unknown_becomes_current(fact, *, today):
+    r = judge_financial_evidence_freshness(fact, today=today)
+    if r.status != FRESHNESS_UNKNOWN:
+        return r
+    return types_namespace(status=FRESHNESS_CURRENT, periods_behind=0, overdue_days=0, reason_code=None)
+
+
+def _mut_custom_days(fact, *, today):
+    r = judge_financial_evidence_freshness(fact, today=today)
+    if r.status == FRESHNESS_UNKNOWN:
+        return r
+    age = (today - D.fromisoformat(fact.period_end)).days
+    behind = 0 if age <= 150 else 1
+    return types_namespace(status=FRESHNESS_CURRENT if behind <= 0 else FRESHNESS_BEHIND,
+                           periods_behind=behind, overdue_days=0, reason_code=None)
+
+
+def _mut_snap_to_quarter(fact, *, today):
+    d = D.fromisoformat(fact.period_end)
+    qe = stale_mod.expected_latest_data_quarter(today=stale_mod.quarterly_publication_due(d), grace_days=0)
+    return judge_financial_evidence_freshness(dataclasses.replace(fact, period_end=qe.isoformat()), today=today)
+
+
+def _mut_future_is_current(fact, *, today):
+    r = judge_financial_evidence_freshness(fact, today=today)
+    if r.reason_code == FRESHNESS_REASON_AFTER_TODAY:
+        return types_namespace(status=FRESHNESS_CURRENT, periods_behind=0, overdue_days=0, reason_code=None)
+    return r
+
+
+def _mut_accepts_datetime(fact, *, today):
+    if isinstance(today, dt.datetime):
+        today = today.date()
+    return judge_financial_evidence_freshness(fact, today=today)
+
+
+def _mut_behind_is_current(fact, *, today):
+    r = judge_financial_evidence_freshness(fact, today=today)
+    if r.status == FRESHNESS_BEHIND:
+        return types_namespace(status=FRESHNESS_CURRENT, periods_behind=r.periods_behind,
+                               overdue_days=r.overdue_days, reason_code=None)
+    return r
+
+
+class TestFreshnessNegativeControls:
+    _RED = (AssertionError, FinancialEvidenceFactError, AttributeError)
+
+    def test_baseline_green(self):
+        _fresh_assertions(judge_financial_evidence_freshness)
+
+    @pytest.mark.parametrize("mutant", [
+        _mut_published_instead_of_period_end, _mut_unknown_becomes_current, _mut_custom_days,
+        _mut_snap_to_quarter, _mut_future_is_current, _mut_accepts_datetime, _mut_behind_is_current,
+    ])
+    def test_mutant_turns_red(self, mutant):
+        with pytest.raises(self._RED):
+            _fresh_assertions(mutant)
+
+    def test_source_level_mutants_turn_red(self, monkeypatch):
+        """直接把實作內部的防線拔掉（monkeypatch），斷言組必須轉紅。"""
+        # 拔掉季末檢查
+        monkeypatch.setattr(svc, "_is_calendar_quarter_end", lambda d: True)
+        with pytest.raises(self._RED):
+            _fresh_assertions(judge_financial_evidence_freshness)
+        monkeypatch.undo()
+        # 改用自訂規則取代 shared.staleness
+        monkeypatch.setattr(svc, "quarterly_release_status",
+                            lambda as_of, *, today=None: (0 if (today - as_of).days <= 150 else 1, 0))
+        with pytest.raises(self._RED):
+            _fresh_assertions(judge_financial_evidence_freshness)
+        monkeypatch.undo()
+        # 緩衝被偷偷改成 0（只看法定截止日）
+        real = stale_mod.quarterly_periods_behind
+        monkeypatch.setattr(stale_mod, "quarterly_periods_behind",
+                            lambda a, *, today=None, grace_days=None: real(a, today=today, grace_days=0))
+        with pytest.raises(self._RED):
+            _fresh_assertions(judge_financial_evidence_freshness)
