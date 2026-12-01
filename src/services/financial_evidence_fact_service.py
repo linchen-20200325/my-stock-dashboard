@@ -591,6 +591,11 @@ class FinancialFreshnessJudgement:
     ``periods_behind`` 為 int（``current`` ≤ 0、``behind`` ≥ 1）、``overdue_days`` 為 ``≥ 0`` 的 int。
     ``period_end``／``evaluated_on`` 為 ISO 日期字串（``evaluated_on`` = 呼叫端注入的基準日）。
     不含分數、燈號、使用者文案。
+
+    ⚠️ ``current`` 可帶 ``overdue_days > 0``：下一季法定期限已過、但仍在 ``shared.staleness`` 緩衝期內
+    （例：``period_end=2025-09-30``、``today=2026-04-05`` → ``current`` / ``periods_behind=0`` /
+    ``overdue_days=5``）。**接 UI 的人不得只看 ``status`` 就顯示為「正常」**，須併看 ``overdue_days``。
+    ``periods_behind`` 為負＝比預期更新（合法，但可能是 ``period_end`` 填錯），數值原樣回傳。
     """
 
     period_end: str
@@ -656,6 +661,10 @@ def judge_financial_evidence_freshness(
     - 只用 ``fact.period_end``。**絕不**使用 ``published_at`` / ``pit_status`` 改變結果：``published_at`` 是
       來源**宣告**、非驗證；本判定回答「這是不是預期最新一季」，不是「何時公布」，也**不**宣稱 PIT 已驗證。
     - ``current`` **不是**資料正確、**不是** PIT 已驗證、**不是**投資判斷；``unknown`` **不等於** ``current``。
+    - ``current`` 可帶 ``overdue_days > 0``（下一季法定期限已過、仍在 ``shared.staleness`` 緩衝期內；例
+      ``period_end=2025-09-30``、``today=2026-04-05`` → ``current`` / ``periods_behind=0`` / ``overdue_days=5``），
+      **接 UI 的人不得只看 ``status`` 就顯示為「正常」**；``periods_behind`` 為負＝比預期更新（合法，但可能是
+      ``period_end`` 填錯），數值原樣回傳。
     - 本函式目前 0 caller，**不得接 UI**，須另案核准。
 
     Raises:

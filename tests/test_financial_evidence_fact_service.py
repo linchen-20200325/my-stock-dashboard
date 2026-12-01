@@ -2068,6 +2068,21 @@ class TestFreshnessJudgementShape:
         with pytest.raises(FinancialEvidenceFactError):
             self._ok(**kw)
 
+    @pytest.mark.parametrize("field", ["period_end", "evaluated_on"])
+    @pytest.mark.parametrize("bad", [dt.date(2026, 9, 30), 20260930, None, b"2026-09-30", 1.5, True])
+    def test_non_str_dates_raise(self, field, bad):
+        """非 str（含 str(x) 會變成合法 ISO 的 date 物件）一律拒絕，不得被轉字串放行。"""
+        with pytest.raises(FinancialEvidenceFactError):
+            self._ok(**{field: bad})
+
+    def test_current_with_overdue_days_hand_case(self):
+        """下一季法定期限已過、仍在緩衝期內：current 但 overdue_days>0（UI 不得只看 status）。"""
+        j = judge(D(2025, 9, 30), D(2026, 4, 5))
+        assert (j.status, j.periods_behind, j.overdue_days, j.reason_code) == ("current", 0, 5, None)
+
+    def test_negative_periods_behind_passed_through(self):
+        assert judge(D(2026, 12, 31), D(2026, 12, 31)).periods_behind == -1
+
     def test_frozen_and_hashable(self):
         j = self._ok()
         with pytest.raises(dataclasses.FrozenInstanceError):
@@ -2146,8 +2161,11 @@ class TestFreshnessIndependence:
     def test_docstring_states_freshness_limits(self):
         doc = (judge_financial_evidence_freshness.__doc__ or "") + (FinancialFreshnessJudgement.__doc__ or "")
         for needle in ("shared.staleness", "資料正確", "PIT 已驗證", "投資判斷", "不等於", "不得接 UI",
-                       "published_at"):
+                       "published_at", "overdue_days > 0", "不得只看", "比預期更新", "填錯"):
             assert needle in doc, needle
+        for d in (judge_financial_evidence_freshness.__doc__, FinancialFreshnessJudgement.__doc__):
+            for needle in ("overdue_days > 0", "不得只看", "比預期更新"):
+                assert needle in d, needle
         mod = svc.__doc__ or ""
         for needle in ("judge_financial_evidence_freshness", "不代表新鮮", "不得接 UI", "0 caller"):
             assert needle in mod, needle
