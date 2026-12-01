@@ -6,10 +6,21 @@
 
 ═══ 三個 frozen dataclass ═══
 - `LocalProof`：L3 判斷用的**證據**（bind_address 原值、是否有 headers、Host 去 port 小寫、proxy 類標頭名稱）。
-- `LocalLookupRequest`：`op` ∈ {list, query}；query 須帶 symbol／filename，**list 時兩者必須為 None**
+- `LocalLookupRequest`：`op` ∈ {list, query, finmind_query}；query 須帶 symbol／filename，**list 時兩者必須為 None**
   （依 P 表「query 必填」推得的收緊，待 P 確認）。`filename`／`symbol` 以 `repr=False` 隱藏；`LocalProof.bind_address`／`request_host` 亦同。
+  **`finmind_query`（#1199 R23.136；本機免費 FinMind 帳號查一檔）**：`symbol` 必填、**`filename` 必須為 None**（沒有檔案；**不得**用虛擬檔名冒充 CSV）。
 - `LocalLookupResponse`：`ok=True ⇒ reason_code=None`；`ok=False ⇒ reason_code ∈ REASON_CODE_SET`；
-  `filenames` 僅 list 成功可非空；`vm` 僅 query 成功、或 query 且 `parse_failed` 可非 None。
+  `filenames` 僅 list 成功可非空；`vm` 僅 query／finmind_query 成功、或其 `parse_failed` 可非 None；
+  `finmind_query` 成功必須有 vm。
+
+═══ R23.136 新增（FinMind 本機查詢；既有 list／query 的行為與 14 個既有原因碼的語意**不變**）═══
+- 新 op `OP_FINMIND_QUERY`（見上）。`OPS` 固定為 `(list, query, finmind_query)`。
+- 新原因碼 3 個（附在 `REASON_CODES` 末端，既有 14 碼順序與字串不動）：`credential_missing`（缺憑證或憑證無法使用，**不是**「未啟用」；
+  L3 在**送出前**就判定，沒有發出請求）、`fetch_rejected`（資料來源拒絕這次查詢：憑證無效／額度用完等，**重試無益**）、`fetch_transient`
+  （暫時性失敗：逾時／連線／5xx；可稍後再試）。三碼**只屬 `finmind_query`**（`FINMIND_ONLY_REASON_CODES`）：list／query 的回應帶這三碼＝ValueError。
+  空表與資料不可信（`invalid_data`）**不**新增碼：走既有 `parse_failed` ＋ 缺值態 vm（灰色「資料未備」，不稱查無、不稱無成交）。
+- `finmind_query` 的失敗只可用 `FINMIND_REASON_CODES`（11 碼；不含 `dir_*`／`file_*`——沒有目錄與檔案）。
+- 三個新碼的失敗回應**不帶 vm**（`vm` 僅 `parse_failed`）；畫面字樣由 L5 依碼決定（本檔只定詞彙）。
 
 ═══ 接線批須知（L3／L5；本檔不能代勞）═══
 1. **L3 列目錄時必須先過濾不合規檔名**（含空字串、`.`／`..`、含 `/`、**含反斜線 `\\`**、含 NUL 者），再組
@@ -51,7 +62,8 @@ from shared.ui2_contract.local_lookup_result import LocalLookupResultVM
 # ── 固定詞彙 ─────────────────────────────────────────────────────────
 OP_LIST = "list"
 OP_QUERY = "query"
-OPS = (OP_LIST, OP_QUERY)
+OP_FINMIND_QUERY = "finmind_query"
+OPS = (OP_LIST, OP_QUERY, OP_FINMIND_QUERY)
 
 REASON_NOT_ENABLED = "not_enabled"
 REASON_BIND_NOT_LOOPBACK = "bind_not_loopback"
@@ -67,15 +79,29 @@ REASON_FILE_TOO_LARGE = "file_too_large"
 REASON_FILE_UNREADABLE = "file_unreadable"
 REASON_PARSE_FAILED = "parse_failed"
 REASON_BAD_REQUEST = "bad_request"
+#: R23.136（只屬 finmind_query）：缺憑證／憑證無法使用（送出前判定，未發請求）；對方拒絕（憑證或額度，重試無益）；暫時性失敗（可稍後再試）。
+REASON_CREDENTIAL_MISSING = "credential_missing"
+REASON_FETCH_REJECTED = "fetch_rejected"
+REASON_FETCH_TRANSIENT = "fetch_transient"
 
-#: 固定順序版（逐字、不可增減；測試鎖定）。
+#: 固定順序版（逐字、不可增減；測試鎖定）。既有 14 碼在前（順序與字串不動），R23.136 的 3 碼附在末端。
 REASON_CODES: tuple[str, ...] = (
     REASON_NOT_ENABLED, REASON_BIND_NOT_LOOPBACK, REASON_NO_REQUEST_CONTEXT, REASON_HOST_NOT_LOOPBACK,
     REASON_PROXY_HEADERS_PRESENT, REASON_HOSTED_RUNTIME, REASON_DIR_INVALID, REASON_DIR_INSIDE_REPO,
     REASON_FILE_INVALID, REASON_FILE_NOT_REGULAR, REASON_FILE_TOO_LARGE, REASON_FILE_UNREADABLE,
     REASON_PARSE_FAILED, REASON_BAD_REQUEST,
+    REASON_CREDENTIAL_MISSING, REASON_FETCH_REJECTED, REASON_FETCH_TRANSIENT,
 )
 REASON_CODE_SET: frozenset[str] = frozenset(REASON_CODES)
+#: 只屬 finmind_query 的三碼；list／query 回應帶這三碼＝ValueError。
+FINMIND_ONLY_REASON_CODES: frozenset[str] = frozenset({REASON_CREDENTIAL_MISSING, REASON_FETCH_REJECTED, REASON_FETCH_TRANSIENT})
+#: finmind_query 失敗可用的碼（沒有目錄與檔案 → 不含 dir_*／file_*）。
+FINMIND_REASON_CODES: frozenset[str] = frozenset({
+    REASON_NOT_ENABLED, REASON_BIND_NOT_LOOPBACK, REASON_NO_REQUEST_CONTEXT, REASON_HOST_NOT_LOOPBACK,
+    REASON_PROXY_HEADERS_PRESENT, REASON_HOSTED_RUNTIME, REASON_PARSE_FAILED, REASON_BAD_REQUEST,
+}) | FINMIND_ONLY_REASON_CODES
+#: 可帶 vm 的 op（query 與 finmind_query；且僅限成功或 parse_failed）。
+VM_OPS = (OP_QUERY, OP_FINMIND_QUERY)
 
 #: proxy 類標頭（名稱，小寫）：精確名稱集合（逐字相等比對，不代表清單完備）＋前綴。
 #: ⚠️ **此清單不完備，不得單獨證明隔離**（黑名單不是正向證明）；isolation 由 L3 精確 loopback 驗證。
@@ -144,14 +170,14 @@ class LocalProof:
 
 @dataclass(frozen=True)
 class LocalLookupRequest:
-    op: Literal["list", "query"]
+    op: Literal["list", "query", "finmind_query"]
     proof: LocalProof
     symbol: str | None = field(default=None, repr=False)
     filename: str | None = field(default=None, repr=False)
 
     def __post_init__(self) -> None:
         if not _is_str(self.op) or self.op not in OPS:
-            raise ValueError("LocalLookupRequest.op 必須是 list 或 query")
+            raise ValueError("LocalLookupRequest.op 必須是 list、query 或 finmind_query")
         if not isinstance(self.proof, LocalProof):
             raise TypeError("LocalLookupRequest.proof 必須是 LocalProof")
         for v in (self.symbol, self.filename):
@@ -160,13 +186,16 @@ class LocalLookupRequest:
         if self.op == OP_LIST:
             if self.symbol is not None or self.filename is not None:
                 raise ValueError("LocalLookupRequest list 時 symbol／filename 必須為 None")
+        elif self.op == OP_FINMIND_QUERY:
+            if not self.symbol or self.filename is not None:
+                raise ValueError("LocalLookupRequest finmind_query 必須有非空 symbol，且 filename 必須為 None")
         elif not self.symbol or not self.filename:
             raise ValueError("LocalLookupRequest query 必須有非空 symbol 與 filename")
 
 
 @dataclass(frozen=True)
 class LocalLookupResponse:
-    op: Literal["list", "query"]
+    op: Literal["list", "query", "finmind_query"]
     ok: bool
     reason_code: str | None = None
     filenames: tuple[str, ...] = ()
@@ -174,7 +203,7 @@ class LocalLookupResponse:
 
     def __post_init__(self) -> None:
         if not _is_str(self.op) or self.op not in OPS:
-            raise ValueError("LocalLookupResponse.op 必須是 list 或 query")
+            raise ValueError("LocalLookupResponse.op 必須是 list、query 或 finmind_query")
         if type(self.ok) is not bool:
             raise TypeError("LocalLookupResponse.ok 必須是 bool")
         if self.reason_code is not None and not _is_str(self.reason_code):
@@ -190,13 +219,17 @@ class LocalLookupResponse:
                 raise ValueError("LocalLookupResponse ok=True 時 reason_code 必須為 None")
         elif self.reason_code not in REASON_CODE_SET:
             raise ValueError("LocalLookupResponse ok=False 時 reason_code 必須屬固定集合")
+        elif self.reason_code in FINMIND_ONLY_REASON_CODES and self.op != OP_FINMIND_QUERY:
+            raise ValueError("LocalLookupResponse 的 credential_missing／fetch_rejected／fetch_transient 只屬 finmind_query")
+        elif self.op == OP_FINMIND_QUERY and self.reason_code not in FINMIND_REASON_CODES:
+            raise ValueError("LocalLookupResponse finmind_query 不可使用目錄／檔案類原因碼")
         if self.filenames and not (self.op == OP_LIST and self.ok):
             raise ValueError("LocalLookupResponse filenames 僅限 list 成功")
         if self.vm is not None and not (
-                self.op == OP_QUERY and (self.ok or self.reason_code == REASON_PARSE_FAILED)):
-            raise ValueError("LocalLookupResponse vm 僅限 query 成功或 query 的 parse_failed")
-        if self.op == OP_QUERY and self.ok and self.vm is None:
-            raise ValueError("LocalLookupResponse query 成功必須有 vm")
+                self.op in VM_OPS and (self.ok or self.reason_code == REASON_PARSE_FAILED)):
+            raise ValueError("LocalLookupResponse vm 僅限 query／finmind_query 成功或其 parse_failed")
+        if self.op in VM_OPS and self.ok and self.vm is None:
+            raise ValueError("LocalLookupResponse query／finmind_query 成功必須有 vm")
 
 
 # ── build_local_proof（建議、可刪）─────────────────────────────────────

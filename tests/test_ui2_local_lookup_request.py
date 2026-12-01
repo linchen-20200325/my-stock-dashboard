@@ -19,6 +19,12 @@ from shared.ui2_contract.target_selection import parse_ticker_input
 from tests.test_ui2_guards import check_capability_marker_scope, check_vm_purity
 
 SRC = pathlib.Path(R.__file__)
+#: R23.136 之前的 14 碼（逐字；list／query 仍只可用這 14 個）。
+LEGACY_REASON_CODES = (
+    "not_enabled", "bind_not_loopback", "no_request_context", "host_not_loopback", "proxy_headers_present",
+    "hosted_runtime", "dir_invalid", "dir_inside_repo", "file_invalid", "file_not_regular", "file_too_large",
+    "file_unreadable", "parse_failed", "bad_request")
+NEW_REASON_CODES = ("credential_missing", "fetch_rejected", "fetch_transient")
 REL = "shared/ui2_contract/local_lookup_request.py"
 PROOF = LocalProof(bind_address="127.0.0.1", headers_present=True, request_host="localhost", proxy_header_names=())
 
@@ -39,10 +45,12 @@ def test_reason_codes_verbatim_and_immutable():
     assert R.REASON_CODES == (
         "not_enabled", "bind_not_loopback", "no_request_context", "host_not_loopback", "proxy_headers_present",
         "hosted_runtime", "dir_invalid", "dir_inside_repo", "file_invalid", "file_not_regular", "file_too_large",
-        "file_unreadable", "parse_failed", "bad_request")
+        "file_unreadable", "parse_failed", "bad_request",
+        "credential_missing", "fetch_rejected", "fetch_transient")                       # R23.136：既有 14 碼（順序與字串不動）＋ 3 個只屬 finmind_query 的新碼
     assert isinstance(R.REASON_CODES, tuple) and isinstance(R.REASON_CODE_SET, frozenset)
-    assert R.REASON_CODE_SET == frozenset(R.REASON_CODES) and len(R.REASON_CODES) == len(R.REASON_CODE_SET) == 14
-    assert R.OPS == ("list", "query")
+    assert R.REASON_CODE_SET == frozenset(R.REASON_CODES) and len(R.REASON_CODES) == len(R.REASON_CODE_SET) == 17
+    assert R.REASON_CODES[:14] == LEGACY_REASON_CODES and len(LEGACY_REASON_CODES) == 14
+    assert R.OPS == ("list", "query", "finmind_query") and R.OP_FINMIND_QUERY == "finmind_query"
     with pytest.raises(AttributeError):
         R.REASON_CODE_SET.add("x")                              # type: ignore[attr-defined]
 
@@ -196,7 +204,7 @@ def test_response_valid_forms():
     assert Resp("query", True, None, (), VM).vm is VM
     assert Resp("query", False, "parse_failed")
     assert Resp("query", False, "parse_failed", (), VM)                                # 資料態＋parse_failed
-    for rc in R.REASON_CODES:
+    for rc in LEGACY_REASON_CODES:                                                     # list／query 仍只可用既有 14 碼（新碼見 finmind_query 專區）
         assert Resp("list", False, rc) and Resp("query", False, rc)
     assert Resp(op="list", ok=True).filenames == () and Resp(op="list", ok=True).reason_code is None
 
@@ -475,3 +483,103 @@ def test_module_defines_no_locality_judgement_function():
 def test_dataclasses_are_frozen_and_not_slotted_hacks():
     for cls in (LocalProof, Req, Resp):
         assert cls.__dataclass_params__.frozen is True                     # type: ignore[attr-defined]
+
+
+# ═══ R23.136：finmind_query（本機免費 FinMind 帳號查一檔）═══════════════════════════════
+def test_new_reason_codes_belong_only_to_finmind_query():
+    assert R.FINMIND_ONLY_REASON_CODES == frozenset(NEW_REASON_CODES)
+    assert (R.REASON_CREDENTIAL_MISSING, R.REASON_FETCH_REJECTED, R.REASON_FETCH_TRANSIENT) == NEW_REASON_CODES
+    assert R.FINMIND_REASON_CODES == frozenset({
+        "not_enabled", "bind_not_loopback", "no_request_context", "host_not_loopback", "proxy_headers_present", "hosted_runtime",
+        "parse_failed", "bad_request", "credential_missing", "fetch_rejected", "fetch_transient"})
+    assert not [c for c in R.FINMIND_REASON_CODES if c.startswith(("dir_", "file_"))]  # 沒有目錄與檔案
+    assert R.FINMIND_REASON_CODES <= R.REASON_CODE_SET
+
+
+@pytest.mark.parametrize("op", ["list", "query"])
+@pytest.mark.parametrize("rc", NEW_REASON_CODES)
+def test_new_codes_rejected_for_list_and_query(op, rc):
+    with pytest.raises(ValueError):
+        Resp(op, False, rc)
+
+
+@pytest.mark.parametrize("rc", sorted(R.REASON_CODE_SET - R.FINMIND_REASON_CODES))
+def test_finmind_response_rejects_directory_and_file_codes(rc):
+    with pytest.raises(ValueError):
+        Resp("finmind_query", False, rc)
+
+
+@pytest.mark.parametrize("rc", sorted(R.FINMIND_REASON_CODES))
+def test_finmind_response_accepts_each_allowed_code(rc):
+    r = Resp("finmind_query", False, rc)
+    assert (r.op, r.ok, r.reason_code, r.filenames, r.vm) == ("finmind_query", False, rc, (), None)
+
+
+def test_finmind_response_ok_requires_vm_and_no_reason_or_filenames():
+    assert Resp("finmind_query", True, None, (), VM).vm is VM
+    for kw in (dict(ok=True), dict(ok=True, vm=VM, reason_code="parse_failed"), dict(ok=True, vm=VM, filenames=("a.csv",)),
+               dict(ok=False, reason_code="not_enabled", filenames=("a.csv",)), dict(ok=True, vm="vm")):
+        with pytest.raises((ValueError, TypeError)):
+            Resp("finmind_query", **kw)
+
+
+def test_finmind_response_vm_only_with_ok_or_parse_failed():
+    assert Resp("finmind_query", False, "parse_failed", (), VM).vm is VM                  # 空表／資料不可信：灰色缺值 vm
+    for rc in sorted(R.FINMIND_REASON_CODES - {"parse_failed"}):
+        with pytest.raises(ValueError):
+            Resp("finmind_query", False, rc, (), VM)                                       # 含三個新碼：不帶 vm（字樣由 L5 依碼決定）
+
+
+@pytest.mark.parametrize("kw", [dict(op="finmind_query", ok=False, reason_code="fetch_transient", vm=VM)])
+def test_finmind_failure_codes_never_carry_vm(kw):
+    with pytest.raises(ValueError):
+        Resp(**kw)
+
+
+def test_finmind_request_valid_and_invalid():
+    r = Req("finmind_query", PROOF, symbol="2330")
+    assert (r.op, r.symbol, r.filename) == ("finmind_query", "2330", None)
+    for kw, exc in [(dict(symbol="2330", filename="a.csv"), ValueError),                  # 不得帶（虛擬）檔名
+                    (dict(symbol="2330", filename=""), ValueError),                          # 連空字串都不可：必須是 None
+                    (dict(), ValueError), (dict(symbol=""), ValueError), (dict(filename="x.csv"), ValueError),
+                    (dict(symbol=2330), TypeError), (dict(symbol=b"2330"), TypeError), (dict(symbol=True), TypeError),
+                    (dict(symbol="2330", filename=5), TypeError)]:
+        with pytest.raises(exc):
+            Req("finmind_query", PROOF, **kw)
+
+
+def test_finmind_request_legacy_ops_unchanged():
+    assert Req("list", PROOF) and Req("query", PROOF, symbol="2330", filename="a.csv")
+    with pytest.raises(ValueError):
+        Req("query", PROOF, symbol="2330")                                                 # query 仍必須有 filename
+    with pytest.raises(ValueError):
+        Req("list", PROOF, symbol="2330")
+
+
+def test_finmind_request_proof_must_be_localproof_and_repr_hides_symbol():
+    with pytest.raises(TypeError):
+        Req("finmind_query", "proof", symbol="2330")                                       # type: ignore[arg-type]
+    r = Req("finmind_query", PROOF, symbol="ZZSYM9")
+    assert "ZZSYM9" not in repr(r) and "ZZSYM9" not in str(r)
+
+
+@pytest.mark.parametrize("op", ["FINMIND_QUERY", "finmind-query", "finmind_query ", " finmind_query", "finmind_query\n", "finmind", "Finmind_Query"])
+def test_finmind_op_case_and_whitespace_variants_rejected(op):
+    with pytest.raises(ValueError):
+        Req(op, PROOF, symbol="2330")                                                      # type: ignore[arg-type]
+    with pytest.raises(ValueError):
+        Resp(op, False, "bad_request")                                                     # type: ignore[arg-type]
+
+
+def test_finmind_error_messages_never_echo_input():
+    needle = "SECRET_TOKEN_xyz"
+    cases = [lambda: Req("finmind_query", PROOF, symbol=needle, filename=needle),
+             lambda: Req("finmind_query", PROOF, symbol=7),                                # type: ignore[arg-type]
+             lambda: Resp("finmind_query", False, needle),
+             lambda: Resp("finmind_query", False, "file_invalid"),
+             lambda: Resp("query", False, "credential_missing"),
+             lambda: Resp("finmind_query", True, needle)]
+    for c in cases:
+        with pytest.raises((TypeError, ValueError)) as ei:
+            c()
+        assert needle not in str(ei.value), str(ei.value)

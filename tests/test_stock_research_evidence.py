@@ -48,14 +48,17 @@ LOCAL = E.SOURCE_LABEL_LOCAL_IMPORT
 API = E.SOURCE_LABEL_FINMIND_STOCK_PRICE
 TWSE = E.SOURCE_LABEL_TWSE_DAILY_11549
 LOCAL_TWSE = E.SOURCE_LABEL_LOCAL_TWSE_DAILY_11549          # #1199 R23.123 具名核准：使用者提交的 11549 本機檔
+FM_LOCAL = E.SOURCE_LABEL_FINMIND_LOCAL_ACCOUNT              # #1199 R23.136 具名核准：本機免費 FinMind 帳號取得（P F7）
 FETCHED = dt.datetime(2026, 11, 21, 1, 30, tzinfo=dt.timezone.utc)
+FETCHED_TPE = dt.datetime(2026, 11, 21, 9, 30, tzinfo=dt.timezone(dt.timedelta(hours=8)))      # 同一時刻的台北時區表示（R23.136：FinMind 路徑傳台北時間）
 
 
 @pytest.fixture(autouse=True)
 def _gate_open_for_invariant_tests(request, monkeypatch):
     """核准組合表（R23.78）只放行兩個（本機匯入／FinMind unverified）。除了專測閘本身的 `TestSourceBasisGate`，其餘測試要驗的是
     其他不變式（新鮮度、fetched_at、口徑旗標一致性…），故在測試內暫時放行所有組合，使那些不變式不會被閘「連帶蓋過」而失去牙齒。"""
-    if request.cls is not None and request.cls.__name__ in ("TestSourceBasisGate", "TestLocal11549Approval"):
+    if request.cls is not None and request.cls.__name__ in ("TestSourceBasisGate", "TestLocal11549Approval",
+                                                                  "TestFinmindLocalAccountApproval"):
         return
     monkeypatch.setattr(E, "APPROVED_SOURCE_BASIS_COMBOS", frozenset(
         (lab, d, v, pb) for lab in (API, TWSE, LOCAL) for d in (True, False) for v in (True, False) for pb in E.PRICE_BASES))   # 全放行
@@ -127,7 +130,8 @@ def test_item_keys_and_vocab_verbatim():
     assert E.SR_BARS_MIN == 5 and E.SR_BARS_MAX == 20
     assert E.SOURCE_LABELS == frozenset({"FinMind:TaiwanStockPrice:raw_http", "本機匯入（使用者提供檔案）",
                                          "證交所（TWSE）上市個股日成交資訊｜資料集 11549｜OGDL 第1版",
-                                         "使用者提交檔｜證交所上市個股日成交資訊（資料集 11549）｜授權 OGDL 第1版｜官方下載路徑未驗證"})
+                                         "使用者提交檔｜證交所上市個股日成交資訊（資料集 11549）｜授權 OGDL 第1版｜官方下載路徑未驗證",
+                                         "FinMind 資料集 TaiwanStockPrice（您的帳號取得）"})                    # R23.136：第五個具名核准顯示值（舊 FinMind 標籤保留）
     assert E.PRICE_BASES == frozenset({"unadjusted", "unadjusted_declared", "unverified"})
 
 
@@ -950,11 +954,12 @@ def test_the_only_l3_caller_is_the_local_lookup_service():
 # 6. MF-1／R23.78：來源與口徑互相一致＋核准組合（unverified 口徑）
 # ════════════════════════════════════════════════════════════════════
 _BASIS_LIMS = {"unadjusted": VERIFIED, "unadjusted_declared": UNVERIFIED, "unverified": UNV_NEUTRAL}
-_ALL_COMBOS = [(lab, d, v, pb) for lab in (API, TWSE, LOCAL, LOCAL_TWSE) for d in (True, False) for v in (True, False)
+_ALL_COMBOS = [(lab, d, v, pb) for lab in (API, TWSE, LOCAL, LOCAL_TWSE, FM_LOCAL) for d in (True, False) for v in (True, False)
                for pb in ("unadjusted", "unadjusted_declared", "unverified")]
 _APPROVED = {(LOCAL, True, False, "unadjusted_declared"), (API, False, False, "unverified"), (TWSE, False, False, "unverified"),
-             (LOCAL_TWSE, False, False, "unverified")}
-_INVARIANT_VALID = _APPROVED | {(API, False, True, "unadjusted"), (TWSE, False, True, "unadjusted"), (LOCAL_TWSE, False, True, "unadjusted")}                      # 閘全放行時，僅靠不變式能建構的集合
+             (LOCAL_TWSE, False, False, "unverified"), (FM_LOCAL, False, False, "unverified")}
+_INVARIANT_VALID = _APPROVED | {(API, False, True, "unadjusted"), (TWSE, False, True, "unadjusted"), (LOCAL_TWSE, False, True, "unadjusted"),
+                                (FM_LOCAL, False, True, "unadjusted")}                      # 閘全放行時，僅靠不變式能建構的集合
 
 
 def _combo_evidence(lab, d, v, pb):
@@ -965,10 +970,10 @@ def _combo_evidence(lab, d, v, pb):
 class TestSourceBasisGate:
     """本類別使用真實核准表（不放行所有組合；見 autouse fixture）。"""
 
-    def test_approved_set_is_exactly_four_and_message_is_fixed(self):
+    def test_approved_set_is_exactly_five_and_message_is_fixed(self):
         assert E.APPROVED_SOURCE_BASIS_COMBOS == frozenset(_APPROVED)
         assert E.MSG_SOURCE_BASIS_NOT_APPROVED == "口徑來源說明未核准，暫不支援"
-        assert E.SOURCE_LABELS == frozenset({API, TWSE, LOCAL, LOCAL_TWSE})                # 受控標籤＝三個既有常數的逐字鏡像＋R23.123 具名核准的本機 11549 顯示值
+        assert E.SOURCE_LABELS == frozenset({API, TWSE, LOCAL, LOCAL_TWSE, FM_LOCAL})      # 受控標籤＝三個既有常數的逐字鏡像＋R23.123 具名核准的本機 11549 顯示值＋R23.136 具名核准的 FinMind 帳號取得顯示值
         for combo in _ALL_COMBOS:
             assert E.source_basis_combination_allowed(*combo) is (combo in _APPROVED), combo
         assert not [c for c in E.APPROVED_SOURCE_BASIS_COMBOS if c[2] is True]            # 任何 verified=True 都不核准
@@ -982,7 +987,7 @@ class TestSourceBasisGate:
                 with pytest.raises(ValueError):
                     _combo_evidence(*combo)
 
-    def test_l0_invariants_alone_allow_only_seven_combinations_when_gate_open(self, monkeypatch):
+    def test_l0_invariants_alone_allow_only_nine_combinations_when_gate_open(self, monkeypatch):
         monkeypatch.setattr(E, "APPROVED_SOURCE_BASIS_COMBOS", frozenset(_ALL_COMBOS))
         ok = set()
         for combo in _ALL_COMBOS:
@@ -994,7 +999,7 @@ class TestSourceBasisGate:
         assert ok == _INVARIANT_VALID
 
     def test_verified_true_is_never_approved_for_finmind_or_anything(self):
-        for lab in (API, TWSE, LOCAL, LOCAL_TWSE):
+        for lab in (API, TWSE, LOCAL, LOCAL_TWSE, FM_LOCAL):
             for d in (True, False):
                 with pytest.raises(ValueError):
                     _combo_evidence(lab, d, True, "unadjusted")
@@ -1749,6 +1754,8 @@ _L11549_LABEL = "使用者提交檔｜證交所上市個股日成交資訊（資
 _L11549_SINGLE = "僅單日一根，均線等指標需更多日資料，未補 0。"
 _L11549_UNIT = "量為檔內「成交股數」欄原值，單位未經系統驗證。"
 _L11549_ITEMS = (E.LIMITATION_BASIS_UNVERIFIED, E.LIMITATION_MA_REFERENCE, E.LIMITATION_SESSION_ONLY)
+_FM_LABEL = "FinMind 資料集 TaiwanStockPrice（您的帳號取得）"
+_FM_UNIT = "量為資料來源回傳的原值，單位未經系統驗證。"
 
 
 def local11549_evidence(**kw):
@@ -1781,10 +1788,10 @@ class TestLocal11549Approval:
         assert (ev.source_label, ev.source_user_declared, ev.price_basis_verified, ev.price_basis) == combo
         assert ev.fetched_at is None and ev.bar_count == 1
 
-    def test_old_three_combos_unchanged_and_four_total(self):
+    def test_old_three_combos_unchanged_and_five_total(self):
         assert E.APPROVED_SOURCE_BASIS_COMBOS == frozenset({
             (LOCAL, True, False, "unadjusted_declared"), (API, False, False, "unverified"), (TWSE, False, False, "unverified"),
-            (_L11549_LABEL, False, False, "unverified")})
+            (_L11549_LABEL, False, False, "unverified"), (_FM_LABEL, False, False, "unverified")})
         assert E.MSG_SOURCE_BASIS_NOT_APPROVED == "口徑來源說明未核准，暫不支援"
 
     def test_negative_other_combos_for_the_new_label_are_rejected(self):
@@ -1805,15 +1812,15 @@ class TestLocal11549Approval:
         assert E.SOURCE_LABEL_USER_SUBMITTED_11549 is E.SOURCE_LABEL_LOCAL_TWSE_DAILY_11549 and E.SOURCE_LABEL_USER_SUBMITTED_11549 == _L11549_LABEL
         assert E.USER_SUBMITTED_11549_LIMITATIONS == (_L11549_SINGLE, _L11549_UNIT)             # 有序 tuple：單日句在前
         assert isinstance(E.USER_SUBMITTED_11549_LIMITATIONS, tuple) and set(E.USER_SUBMITTED_11549_LIMITATIONS) == set(E.LOCAL_11549_LIMITATIONS)
-        assert len([n for n in E.SOURCE_LABELS if "11549" in n]) == 2 and len(E.SOURCE_LABELS) == 4   # 別名沒有新增任何 label
-        assert len(E.APPROVED_SOURCE_BASIS_COMBOS) == 4 and len(E.FIXED_LIMITATIONS) == 11
+        assert len([n for n in E.SOURCE_LABELS if "11549" in n]) == 2 and len(E.SOURCE_LABELS) == 5   # 別名沒有新增任何 label（5＝4＋R23.136 的 FinMind 帳號取得）
+        assert len(E.APPROVED_SOURCE_BASIS_COMBOS) == 5 and len(E.FIXED_LIMITATIONS) == 12
 
     def test_two_limitations_verbatim_and_closed_set(self):
         assert E.LIMITATION_LOCAL_11549_SINGLE_BAR == _L11549_SINGLE and E.LIMITATION_LOCAL_11549_VOLUME_UNIT == _L11549_UNIT
         assert E.LOCAL_11549_LIMITATIONS == frozenset({_L11549_SINGLE, _L11549_UNIT})
         assert E.limitation_allowed(_L11549_SINGLE) and E.limitation_allowed(_L11549_UNIT)
         assert E.FIXED_LIMITATIONS >= E.LOCAL_11549_LIMITATIONS
-        assert len(E.FIXED_LIMITATIONS) == 11                                              # 原 9 句＋本機 11549 兩句；未放寬其他句
+        assert len(E.FIXED_LIMITATIONS) == 12                                              # 原 9 句＋本機 11549 兩句＋R23.136 的 FinMind 量單位一句；未放寬其他句
         for s_ in E.LOCAL_11549_LIMITATIONS:
             assert all(w not in s_ for w in E.DECLARED_WORDING)                            # 不含「聲明」「使用者」
             assert s_ not in E.UNVERIFIED_BASIS_SENTENCES and s_ not in E.DECLARED_BASIS_SENTENCES
@@ -1833,6 +1840,9 @@ class TestLocal11549Approval:
                 api_evidence(source_label=TWSE, limitations=UNV_NEUTRAL + (sent,))
             with pytest.raises(ValueError):
                 evidence(limitations=UNVERIFIED + (sent,))                                 # 舊本機匯入來源也不可含
+            with pytest.raises(ValueError):
+                evidence(source_label=FM_LOCAL, source_user_declared=False, price_basis="unverified", price_basis_verified=False,
+                         fetched_at=FETCHED, limitations=UNV_NEUTRAL + (sent,))            # R23.136：新 FinMind 來源也不可含 11549 專用句
         assert local11549_evidence(limitations=_L11549_ITEMS + (_L11549_UNIT,)).limitations[-1] == _L11549_UNIT
 
     def test_single_bar_sentence_requires_bar_count_one(self):
@@ -1847,3 +1857,90 @@ class TestLocal11549Approval:
             local11549_evidence(limitations=_L11549_ITEMS + (E.LIMITATION_UNVERIFIED_DECLARED,))   # 含「聲明」「使用者」仍拒
         with pytest.raises(ValueError):
             local11549_evidence(limitations=(E.LIMITATION_MA_REFERENCE, E.LIMITATION_SESSION_ONLY, _L11549_UNIT))  # 缺中性口徑句仍拒
+
+
+
+# ════════════════════════════════════════════════════════════════════
+# 8. #1199 R23.136：本機 FinMind 帳號取得 — 一個封閉來源顯示值＋一個精確組合＋一條量單位限制句（總管逐字核准；P F6／F7）
+#    本類別使用真實核准表。「您的帳號取得」是取得方式，不是口徑聲明，也不構成第三方資料權利授權。
+# ════════════════════════════════════════════════════════════════════
+_FM_ITEMS = (E.LIMITATION_BASIS_UNVERIFIED, E.LIMITATION_MA_REFERENCE, E.LIMITATION_SESSION_ONLY)
+_FORBIDDEN_FM_WORDS = ("使用者", "聲明", "自述", "查無", "停牌", "無成交", "無交易", "已驗證", "官方", "保證", "即時", "raw_http")
+
+
+def fm_evidence(**kw):
+    """核准的 FinMind 帳號取得組合：declared=False、verified=False、unverified；fetched_at 為台北時區的 aware datetime（真值轉換）。"""
+    base = dict(source_label=FM_LOCAL, source_user_declared=False, price_basis="unverified", price_basis_verified=False,
+                fetched_at=FETCHED_TPE, limitations=_FM_ITEMS + (_FM_UNIT,))
+    base.update(kw)
+    return evidence(**base)
+
+
+class TestFinmindLocalAccountApproval:
+    def test_label_is_verbatim_and_within_source_max_len(self):
+        from shared.ui2_contract.quote_view import SOURCE_MAX_LEN
+        assert E.SOURCE_LABEL_FINMIND_LOCAL_ACCOUNT == _FM_LABEL == FM_LOCAL
+        assert 0 < len(_FM_LABEL) <= SOURCE_MAX_LEN and _FM_LABEL == _FM_LABEL.strip()
+        assert _FM_LABEL in E.SOURCE_LABELS and _FM_LABEL not in E.LOCAL_SOURCE_LABELS
+        assert not [w for w in _FORBIDDEN_FM_WORDS if w in _FM_LABEL]                      # 不冒稱使用者聲明／官方／即時／已驗證，也不含工程字樣 raw_http
+
+    def test_old_finmind_label_and_its_combo_are_kept_verbatim(self):
+        assert API == "FinMind:TaiwanStockPrice:raw_http" and API != _FM_LABEL
+        assert (API, False, False, "unverified") in E.APPROVED_SOURCE_BASIS_COMBOS
+        assert api_evidence().source_label == API
+
+    def test_exact_combo_is_approved_and_constructible(self):
+        combo = (_FM_LABEL, False, False, "unverified")
+        assert combo in E.APPROVED_SOURCE_BASIS_COMBOS and E.source_basis_combination_allowed(*combo) is True
+        ev = fm_evidence()
+        assert (ev.source_label, ev.source_user_declared, ev.price_basis_verified, ev.price_basis) == combo
+        assert ev.fetched_at is not None and ev.fetched_at.utcoffset() == dt.timedelta(hours=8) and ev.fetched_at == FETCHED
+
+    def test_negative_other_combos_for_the_new_label_are_rejected(self):
+        for d, v, pb in [(True, False, "unadjusted_declared"), (True, False, "unverified"), (False, False, "unadjusted_declared"),
+                         (False, True, "unadjusted"), (True, True, "unadjusted"), (True, False, "unadjusted")]:
+            assert E.source_basis_combination_allowed(_FM_LABEL, d, v, pb) is False, (d, v, pb)
+            with pytest.raises(ValueError):
+                _combo_evidence(_FM_LABEL, d, v, pb)
+
+    def test_negative_off_by_one_labels_are_rejected(self):
+        for bad in (_FM_LABEL + " ", _FM_LABEL[:-1], _FM_LABEL.replace("您的", "使用者的"), _FM_LABEL.replace("TaiwanStockPrice", "TaiwanStockInfo"),
+                    _FM_LABEL.replace("您的帳號取得", "官方直連"), "FinMind 資料集 TaiwanStockPrice", "FinMind", ""):
+            assert E.source_basis_combination_allowed(bad, False, False, "unverified") is False
+            with pytest.raises(ValueError):
+                fm_evidence(source_label=bad)
+
+    def test_volume_unit_sentence_verbatim_closed_set_and_wording(self):
+        assert E.LIMITATION_FINMIND_VOLUME_UNIT == _FM_UNIT
+        assert E.FINMIND_LOCAL_LIMITATIONS == frozenset({_FM_UNIT}) and E.limitation_allowed(_FM_UNIT)
+        assert _FM_UNIT in E.FIXED_LIMITATIONS and _FM_UNIT not in E.LOCAL_11549_LIMITATIONS
+        assert all(w not in _FM_UNIT for w in E.DECLARED_WORDING)
+        assert _FM_UNIT not in E.UNVERIFIED_BASIS_SENTENCES and _FM_UNIT not in E.DECLARED_BASIS_SENTENCES
+        assert "股" not in _FM_UNIT and "張" not in _FM_UNIT                                  # 單位 NV：不寫股／張
+
+    def test_sentence_accepted_only_for_the_new_source(self):
+        assert fm_evidence().limitations[-1] == _FM_UNIT
+        assert fm_evidence(limitations=_FM_ITEMS).limitations == _FM_ITEMS                    # 允許含、非強制（證據層沒有量欄位）
+        with pytest.raises(ValueError):
+            api_evidence(limitations=UNV_NEUTRAL + (_FM_UNIT,))                               # 舊 FinMind 離線候選標籤不可含
+        with pytest.raises(ValueError):
+            api_evidence(source_label=TWSE, limitations=UNV_NEUTRAL + (_FM_UNIT,))
+        with pytest.raises(ValueError):
+            evidence(limitations=UNVERIFIED + (_FM_UNIT,))                                    # 舊本機匯入來源也不可含
+        with pytest.raises(ValueError):
+            local11549_evidence(limitations=_L11549_ITEMS + (_FM_UNIT,))                      # 本機 11549 也不可含
+
+    def test_near_miss_sentences_are_still_rejected(self):
+        for bad in (_FM_UNIT[:-1], _FM_UNIT.replace("未經", "已經"), _FM_UNIT.replace("原值", "調整值"), _FM_UNIT + " ",
+                    "量為資料來源回傳的原值，單位為股。", "量為資料來源回傳的原值。", "量單位未驗證。"):
+            assert E.limitation_allowed(bad) is False, bad
+            with pytest.raises(ValueError):
+                fm_evidence(limitations=_FM_ITEMS + (bad,))
+
+    def test_duplicate_declared_wording_and_missing_neutral_sentence_still_rejected(self):
+        with pytest.raises(ValueError):
+            fm_evidence(limitations=_FM_ITEMS + (_FM_UNIT, _FM_UNIT))
+        with pytest.raises(ValueError):
+            fm_evidence(limitations=_FM_ITEMS + (E.LIMITATION_UNVERIFIED_DECLARED,))         # 含「聲明」「使用者」仍拒
+        with pytest.raises(ValueError):
+            fm_evidence(limitations=(E.LIMITATION_MA_REFERENCE, E.LIMITATION_SESSION_ONLY, _FM_UNIT))   # 缺中性口徑句仍拒
