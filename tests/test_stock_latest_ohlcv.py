@@ -700,8 +700,11 @@ class TestStaticSource:
 
     def test_only_finmind_client_data_dependency(self):
         data_imports = [i for i in self._imports() if i.startswith("src.")]
+        # R23.135：嚴格模式只新增「失敗短碼常數」兩個名稱（rejected／refused 對映用）；仍只依賴 finmind_client 一個模組。
         assert set(data_imports) == {"src.data.core.finmind_client",
-                                     "src.data.core.finmind_client.finmind_get"}
+                                     "src.data.core.finmind_client.finmind_get",
+                                     "src.data.core.finmind_client.FINMIND_STRICT_REJECTED",
+                                     "src.data.core.finmind_client.FINMIND_STRICT_REFUSED"}
 
 
 # ───────────────────────── 公開薄函式：validate_ohlcv_frame（A 線本機匯入重用；規則不複製）─────────────────────────

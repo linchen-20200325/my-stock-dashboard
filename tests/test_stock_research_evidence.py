@@ -907,8 +907,11 @@ def test_public_response_and_run_local_lookup_surface_unchanged_and_no_ui_or_ses
 def test_the_only_l3_caller_is_the_local_lookup_service():
     """R23.94 U1：證據 adapter 的**唯一** production caller＝`stock_local_lookup_service`（只 import `build_stock_research_evidence`，
     外加 L0 契約型別 `StockResearchEvidence` 作回傳型別標註）；`src/` 其餘檔（含 `src/services/*` 其他 L3、`src/ui*`）與 `app*.py`、`scripts/` 仍零引用。"""
+    #: R23.135（授權 A）：新增**第二個**具名 L3 caller `stock_finmind_local_lookup_service`（本機免費 FinMind 查一檔；零 production caller）。
+    #: 它只准 import `build_stock_research_evidence`＋L0 一個來源標籤常數（下方精確斷言）；其餘檔仍零引用。
+    finmind_lookup = "src/services/stock_finmind_local_lookup_service.py"
     own = {"src/services/stock_research_evidence_adapter.py", "src/services/stock_local_lookup_service.py",
-           "shared/ui2_contract/stock_research_evidence.py"}
+           "shared/ui2_contract/stock_research_evidence.py", finmind_lookup}
     #: 必要的 L0 契約型別使用者（B 的 R23.94 L0 切片）：只可 import 契約模組（型別），**不得** import adapter。
     contract_type_users = {"shared/ui2_contract/local_lookup_result.py"}
 
@@ -944,6 +947,15 @@ def test_the_only_l3_caller_is_the_local_lookup_service():
                         "shared.ui2_contract.stock_research_evidence": {"StockResearchEvidence", "SOURCE_LABEL_USER_SUBMITTED_11549",
                                                                         "USER_SUBMITTED_11549_LIMITATIONS"}}   # R23.123：L0 的兩個封閉常數（別名，見 L0）
     assert not [n for n in ast.walk(tree) if isinstance(n, ast.Import) and any("stock_research_evidence" in a.name for a in n.names)]
+    fm_tree = ast.parse((ROOT / finmind_lookup).read_text(encoding="utf-8"))
+    fm_imported = {}
+    for n in ast.walk(fm_tree):
+        if isinstance(n, ast.ImportFrom) and n.module and "stock_research_evidence" in n.module:
+            assert n.level == 0
+            fm_imported.setdefault(n.module, set()).update((a.name, a.asname) for a in n.names)
+    assert fm_imported == {"src.services.stock_research_evidence_adapter": {("build_stock_research_evidence", None)},
+                           "shared.ui2_contract.stock_research_evidence": {("SOURCE_LABEL_FINMIND_STOCK_PRICE", None)}}
+    assert not [n for n in ast.walk(fm_tree) if isinstance(n, ast.Import) and any("stock_research_evidence" in a.name for a in n.names)]
 
 
 # ════════════════════════════════════════════════════════════════════
