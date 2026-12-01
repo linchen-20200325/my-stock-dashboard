@@ -1938,9 +1938,9 @@ def check_app_ui2_source(source: str) -> list[tuple[str, str]]:
         elif isinstance(n, ast.Name) and (n.id == SVC_NAME or n.id == OLD_FN_NAME or n.id in _BANNED_DYNAMIC_NAMES):
             out.append((KIND_MODULE, f"name:{n.id}"))
         elif isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in doc_ids:
-            if FN_NAME in n.value or SVC_NAME in n.value:
+            if FN_PREFIX in n.value or SVC_NAME in n.value:                 # 前綴家族（舊名／with_evidence／薄入口／任何含 `run_local_lookup` 的字串）全擋＝與舊版同強度
                 out.append((KIND_MODULE, "string_constant_names_the_service"))
-            if re.search(r"\brun_local_lookup\b", n.value):               # 舊入口名（以字界比對：不誤傷 FN_NAME 前綴）
+            if re.search(r"\brun_local_lookup\b", n.value):               # 舊入口名（以字界比對，僅用來給出更精確的原因碼）
                 out.append((KIND_MODULE, "string_constant_names_the_old_entry"))
             if ENV_NAME in n.value:
                 env_consts.append(n)
@@ -2205,6 +2205,18 @@ class TestApprovedEntryIsTheThinEntry:
         ("old_entry_as_an_extra_name_reference", GOOD_APP_UI2 + f"\n_x = {OLD_FN_NAME}\n"),
         ("old_entry_as_an_attribute", GOOD_APP_UI2 + f"\nimport {TARGET_MODULE} as m\nm.{OLD_FN_NAME}\n"),
         ("old_entry_in_a_string", GOOD_APP_UI2 + f"\nS = '{OLD_FN_NAME}'\n"),
+        ("prefix_family_string_with_evidence", GOOD_APP_UI2 + "\nS = 'run_local_lookup_with_evidence'\n"),
+        ("prefix_family_string_suffix", GOOD_APP_UI2 + "\nS = 'run_local_lookup_x'\n"),
+        ("prefix_family_string_prefixed", GOOD_APP_UI2 + "\nS = 'xrun_local_lookup'\n"),
+        ("prefix_family_string_infix", GOOD_APP_UI2 + "\nS = 'arun_local_lookupb'\n"),
+        ("prefix_family_string_in_a_container", GOOD_APP_UI2 + "\nS = {'k': ['run_local_lookup_x']}\n"),
+        ("prefix_family_string_in_an_fstring", GOOD_APP_UI2 + "\nS = f'{1}my_run_local_lookup'\n"),
+        ("run_statement_under_if_main", GOOD_APP_UI2.replace(
+            f"run(diag_check=run_connection_check, lookup_input=False,\n    local_lookup=({FN_NAME} if _read_local_ohlcv_opt_in() else None))\n",
+            f"if __name__ == '__main__':\n    run(diag_check=run_connection_check, lookup_input=False,\n        local_lookup=({FN_NAME} if _read_local_ohlcv_opt_in() else None))\n")),
+        ("run_statement_inside_a_function", GOOD_APP_UI2.replace(
+            f"run(diag_check=run_connection_check, lookup_input=False,\n    local_lookup=({FN_NAME} if _read_local_ohlcv_opt_in() else None))\n",
+            f"def _main():\n    run(diag_check=run_connection_check, lookup_input=False,\n        local_lookup=({FN_NAME} if _read_local_ohlcv_opt_in() else None))\n")),
         ("old_entry_attribute_on_an_unrelated_object", GOOD_APP_UI2 + f"\nimport sys\nsys.{OLD_FN_NAME}\n"),
         ("old_entry_imported_from_an_unrelated_module", GOOD_APP_UI2 + f"\nfrom src.other import {OLD_FN_NAME}\n"),
         ("new_entry_aliased_to_its_own_name", GOOD_APP_UI2.replace(NEW_IMPORT, f"from {TARGET_MODULE} import {FN_NAME} as {FN_NAME}  # noqa: E402\n")),
@@ -2230,6 +2242,21 @@ class TestApprovedEntryIsTheThinEntry:
     def test_any_other_production_file_mentioning_any_entry_name_turns_red(self, tmp_path, name):
         files = {APP_UI2_REL: GOOD_APP_UI2, "src/other.py": f"# {name}\n"}
         assert scan_production(_mk_root(tmp_path, files)) != []
+
+    def test_the_early_exit_gate_covers_the_whole_prefix_family(self):
+        """SF-2：未提到服務模組名／環境變數名、只出現前綴家族字樣時，仍必須走嚴格檢查（不得因為不含完整新名而早退為合規）。"""
+        assert check_app_ui2_source("from src.other import run_local_lookup_with_evidence\n") != []
+        assert check_app_ui2_source("from src.other import run_local_lookup\n") != []
+        assert check_app_ui2_source("x = run_local_lookup\n") != []
+        unwired = 'import os\n\nrun(local_lookup=None)\n'
+        assert check_app_ui2_source(unwired) == []
+        assert check_app_ui2_source(unwired + "X = 'run_local_lookup'\n") != []                 # 舊名字串
+        assert check_app_ui2_source(unwired + "X = 'run_local_lookup_with_evidence'\n") != []    # 其他前綴家族成員
+        assert check_app_ui2_source(unwired + f"X = '{FN_NAME}'\n") != []
+        # 閘門的另兩個觸發條件：只提到服務模組名、只提到環境變數名（不含任何入口名）也必須走嚴格檢查
+        assert check_app_ui2_source(f"import {TARGET_MODULE} as m\n") != []
+        assert check_app_ui2_source(f"from src.services import {SVC_NAME}\n") != []
+        assert check_app_ui2_source(f"import os\nx = os.environ.get('{ENV_NAME}')\n") != []
 
     def test_the_old_entry_check_cannot_be_satisfied_by_a_substring_trick(self):
         """舊名檢查以字界比對：新入口名（含舊名前綴）本身不被誤判成舊入口；字串中的獨立舊名則必紅。"""
