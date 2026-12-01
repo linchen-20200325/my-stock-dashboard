@@ -600,18 +600,19 @@ class TestFailureMapping:
         assert len(set(distinct.values())) == len(distinct), shapes
         assert shapes["refused"] == shapes["missing_token"]
 
-    def test_fetch_raises_is_missing_vm_without_text(self, monkeypatch):
+    def test_fetch_raises_is_fetch_transient_without_text(self, monkeypatch):
+        """R23.137（A 的 fetch_error）：fetch 拋例外 → 紅「讀取失敗，請稍後再試」（fetch_transient），不帶原文。"""
         install_fetch(monkeypatch, RecordingFetch(exc=RuntimeError(f"boom {TOKEN} REMOTE-TEXT")))
         r = run()
-        assert (r.ok, r.reason_code) == (False, REASON_PARSE_FAILED) and r.vm.state is QuoteViewState.MISSING
+        assert (r.ok, r.reason_code, r.vm) == (False, REASON_FETCH_TRANSIENT, None)
         for needle in (TOKEN, "REMOTE-TEXT", "boom"):
             assert needle not in surface(r)
 
     @pytest.mark.parametrize("junk", [None, "ok", 5, {"state": "ok"}, object()])
-    def test_non_result_from_fetch_is_missing_vm(self, monkeypatch, junk):
+    def test_non_result_from_fetch_is_fetch_transient(self, monkeypatch, junk):
         install_fetch(monkeypatch, RecordingFetch(junk))
         r = run()
-        assert (r.ok, r.reason_code) == (False, REASON_PARSE_FAILED) and r.vm.state is QuoteViewState.MISSING
+        assert (r.ok, r.reason_code, r.vm) == (False, REASON_FETCH_TRANSIENT, None)
 
     def _ok_result(self, monkeypatch, sid="0050"):
         real_fetch_with(monkeypatch, synth_rows(3, sid=sid))
@@ -621,26 +622,55 @@ class TestFailureMapping:
         ok = self._ok_result(monkeypatch)
         install_fetch(monkeypatch, RecordingFetch(ok))
         r = run(symbol="2330")
-        assert (r.ok, r.reason_code) == (False, REASON_PARSE_FAILED) and not r.vm.has_data
+        assert (r.ok, r.reason_code, r.vm) == (False, REASON_FETCH_TRANSIENT, None)
 
     def test_ok_result_with_other_source_is_rejected(self, monkeypatch):
         ok = self._ok_result(monkeypatch)
         install_fetch(monkeypatch, RecordingFetch(dataclasses.replace(ok, source="Yahoo:^TWII")))
         r = run()
-        assert (r.ok, r.reason_code) == (False, REASON_PARSE_FAILED) and not r.vm.has_data
+        assert (r.ok, r.reason_code, r.vm) == (False, REASON_FETCH_TRANSIENT, None)
 
     def test_invalid_symbol_from_l1_is_bad_request(self, monkeypatch):
         res = l1._empty(l1.STATE_INVALID_SYMBOL, None, NOW, True, l1.ERR_INVALID_SYMBOL)
         install_fetch(monkeypatch, RecordingFetch(res))
         assert run().reason_code == REASON_BAD_REQUEST
 
-    def test_unknown_state_and_unknown_fetch_failed_code_fail_closed_as_missing(self, monkeypatch):
+    @pytest.mark.parametrize("code", [l1.ERR_FETCH_EXCEPTION, "some_unknown_error_code", None, ""])
+    def test_fetch_exception_and_unknown_error_code_are_fetch_transient(self, monkeypatch, code):
+        """A 黃C（實際接線 code 負控）：fetch_exception／未知 error_code 的 FETCH_FAILED → fetch_transient（A 的 transient／fetch_error）。"""
+        res = l1._empty(l1.STATE_FETCH_FAILED, "0050", NOW, True, code)
+        install_fetch(monkeypatch, RecordingFetch(res))
+        r = run()
+        assert (r.ok, r.reason_code, r.vm) == (False, REASON_FETCH_TRANSIENT, None)
+
+    def test_unknown_state_is_fetch_transient_not_missing(self, monkeypatch):
         weird = dataclasses.replace(l1._empty(l1.STATE_NO_DATA, "0050", NOW, True, None), state="weird_state")
-        other = l1._empty(l1.STATE_FETCH_FAILED, "0050", NOW, True, l1.ERR_FETCH_EXCEPTION)
-        for res in (weird, other):
-            install_fetch(monkeypatch, RecordingFetch(res))
+        install_fetch(monkeypatch, RecordingFetch(weird))
+        r = run()
+        assert (r.ok, r.reason_code, r.vm) == (False, REASON_FETCH_TRANSIENT, None)
+
+    @pytest.mark.parametrize("state", [l1.STATE_NO_DATA, l1.STATE_INVALID_DATA])
+    def test_no_data_and_invalid_data_states_are_missing_not_transient(self, monkeypatch, state):
+        install_fetch(monkeypatch, RecordingFetch(l1._empty(state, "0050", NOW, True, None)))
+        r = run()
+        assert (r.ok, r.reason_code) == (False, REASON_PARSE_FAILED) and r.vm.state is QuoteViewState.MISSING
+        assert "稍後再試" not in surface(r)
+
+    def test_rejected_and_refused_error_codes_keep_their_dedicated_reason_codes(self, monkeypatch):
+        for code, want in ((l1.ERR_FETCH_REJECTED, REASON_FETCH_REJECTED), (l1.ERR_FETCH_REFUSED, REASON_CREDENTIAL_MISSING),
+                           (l1.ERR_FETCH_TRANSIENT, REASON_FETCH_TRANSIENT)):
+            install_fetch(monkeypatch, RecordingFetch(l1._empty(l1.STATE_FETCH_FAILED, "0050", NOW, True, code)))
             r = run()
-            assert (r.ok, r.reason_code) == (False, REASON_PARSE_FAILED) and r.vm.state is QuoteViewState.MISSING
+            assert (r.ok, r.reason_code, r.vm) == (False, want, None)
+
+    def test_malformed_ok_result_object_does_not_raise_and_is_missing(self, monkeypatch):
+        """A 黃D：畸形偽造的 StockLatestOhlcv（缺欄位）不得讓入口 raise。"""
+        real_fetch_with(monkeypatch, synth_rows(3))
+        ok = l1.fetch_stock_latest_ohlcv("0050", token=TOKEN, today=date(2026, 11, 27), now=NOW)
+        broken = dataclasses.replace(ok, latest=object())                     # latest 屬性缺失 → AttributeError（非 ValueError/TypeError）
+        install_fetch(monkeypatch, RecordingFetch(broken))
+        r = run()
+        assert (r.ok, r.reason_code) == (False, REASON_PARSE_FAILED) and r.vm.state is QuoteViewState.MISSING
 
     def test_assembly_failure_is_missing_not_ok(self, monkeypatch):
         real_fetch_with(monkeypatch, synth_rows(3))
@@ -690,6 +720,47 @@ class TestFailureMapping:
         assert out.out == "" and out.err == "" and TOKEN not in caplog.text
 
 
+class TestOutcomeTable:
+    """A 第二輪 13 個結果碼 → 本實作的 (reason_code, vm 態) 對映表（R23.137；一處列清，改動即紅燈）。"""
+
+    def _res(self, state, code=None):
+        return l1._empty(state, "0050", NOW, True, code)
+
+    @pytest.mark.parametrize("name,expected", [
+        ("no_data", (REASON_PARSE_FAILED, QuoteViewState.MISSING)),
+        ("invalid_data", (REASON_PARSE_FAILED, QuoteViewState.MISSING)),
+        ("rejected", (REASON_FETCH_REJECTED, None)),
+        ("refused", (REASON_CREDENTIAL_MISSING, None)),                    # 待 P 確認（見回報）
+        ("transient", (REASON_FETCH_TRANSIENT, None)),
+        ("fetch_exception", (REASON_FETCH_TRANSIENT, None)),
+        ("unknown_error_code", (REASON_FETCH_TRANSIENT, None)),
+        ("unknown_state", (REASON_FETCH_TRANSIENT, None)),
+        ("invalid_symbol", (REASON_BAD_REQUEST, None)),
+    ])
+    def test_fetch_outcomes(self, monkeypatch, name, expected):
+        res = {"no_data": self._res(l1.STATE_NO_DATA), "invalid_data": self._res(l1.STATE_INVALID_DATA),
+               "rejected": self._res(l1.STATE_FETCH_FAILED, l1.ERR_FETCH_REJECTED),
+               "refused": self._res(l1.STATE_FETCH_FAILED, l1.ERR_FETCH_REFUSED),
+               "transient": self._res(l1.STATE_FETCH_FAILED, l1.ERR_FETCH_TRANSIENT),
+               "fetch_exception": self._res(l1.STATE_FETCH_FAILED, l1.ERR_FETCH_EXCEPTION),
+               "unknown_error_code": self._res(l1.STATE_FETCH_FAILED, "zzz"),
+               "unknown_state": dataclasses.replace(self._res(l1.STATE_NO_DATA), state="zzz"),
+               "invalid_symbol": self._res(l1.STATE_INVALID_SYMBOL)}[name]
+        install_fetch(monkeypatch, RecordingFetch(res))
+        r = run()
+        assert (r.reason_code, None if r.vm is None else r.vm.state) == expected and r.ok is False
+
+    def test_gate_outcomes(self, monkeypatch):
+        install_fetch(monkeypatch, RecordingFetch())
+        assert run(environ={"FINMIND_TOKEN": TOKEN}).reason_code == REASON_NOT_ENABLED                      # disabled
+        assert run(os_name="nt").reason_code == REASON_NOT_ENABLED                                          # disabled（非 posix）
+        assert run(proof=build_local_proof("0.0.0.0", {"Host": "localhost"})).reason_code == REASON_BIND_NOT_LOOPBACK   # proof_failed
+        assert run(cwd="/mount/src/x").reason_code == REASON_HOSTED_RUNTIME                                 # hosted
+        assert run(environ={"UI2_LOCAL_FINMIND": "1"}).reason_code == REASON_CREDENTIAL_MISSING             # credential_missing（≠ disabled）
+        assert run(symbol="zz").reason_code == REASON_BAD_REQUEST                                           # bad_symbol
+        assert run(now="x").reason_code == REASON_BAD_REQUEST                                               # bad_request
+
+
 # ───────────────────────── 端對端（真 L1＋真嚴格 finmind_get＋假 Session；零連線）─────────────────────────
 
 class _Resp:
@@ -730,7 +801,7 @@ class TestEndToEndThroughRealStrictClient:
         assert r.ok and r.vm.source_text == f"來源 {FM_LABEL}" and r.vm.research_evidence is not None
         (s,) = _Session.made
         (call,) = s.calls
-        assert call["url"] == "https://api.finmindtrade.com/api/v4/data" == fc.STRICT_EXPECTED_URL
+        assert call["url"] == "https://api.finmindtrade.com/api/v4/data" == fc.STRICT_ALLOWED_URL
         assert call["headers"]["Authorization"] == f"Bearer {TOKEN}" and TOKEN not in repr(call["params"])
         assert call["allow_redirects"] is False and call["verify"] is True and call["proxies"] == {}
         assert call["params"]["dataset"] == "TaiwanStockPrice" and call["params"]["data_id"] == "0050"
@@ -744,6 +815,10 @@ class TestEndToEndThroughRealStrictClient:
         (_Resp({"status": 500, "msg": "REMOTE-MSG"}, 500), REASON_FETCH_TRANSIENT),
         (_Resp({"status": 200, "data": [{"x": 1}]}, 302), REASON_FETCH_REJECTED),
         (RuntimeError("REMOTE-EXC TOKEN"), REASON_FETCH_TRANSIENT),
+        (_Resp({"status": float("inf"), "data": [{"x": 1}]}), REASON_FETCH_REJECTED),        # R23.137 黃A：Infinity 不得 raise、不得可重試
+        (_Resp({"status": float("nan")}), REASON_FETCH_REJECTED),
+        (_Resp({"status": 10 ** 400}), REASON_FETCH_REJECTED),
+        (_Resp({"status": "500"}), REASON_FETCH_REJECTED),
         (_Resp({"status": 200, "data": []}), REASON_PARSE_FAILED),                           # 真空表：缺值 vm，不是 rejected／transient
     ])
     def test_failure_chain_one_request_and_no_remote_text(self, monkeypatch, capsys, resp, code):
