@@ -458,10 +458,6 @@ def test_n9_other_four_pages_and_market_minus_the_block_are_bit_identical_to_bas
 # ═══════════════════════════ N5 識別字 production 只准出現在 real_canonical.py
 ALLOWED_PROD = "src/services/ui2/real_canonical.py"
 _ID_TOKENS = ("market_wired_status", "WIRED_STATUS_", "已接入只表示畫面已有讀取路徑")
-#: R23.109 B 線 N1（#1199；2026-12-01 加性例外）：📊 view 需要認得「接入狀態」區塊 id 才能決定畫不畫「🗂 資料」按鈕。
-#: **只**放行 `src/ui2/views/market.py` 內的區塊 id 字串（`market_wired_status`）；`WIRED_STATUS_` 常數名與核准 Q 句仍**禁止**出現在該檔，
-#: 其他任何檔對三個識別字照舊全禁。與 real_canonical 的同值由 `tests/test_ui2_market_goto_data_button.py` 釘相等。
-ALLOWED_PROD_TOKEN_EXEMPT: dict[str, tuple[str, ...]] = {"src/ui2/views/market.py": ("market_wired_status",)}
 
 
 def scan_production(root: Path) -> list[str]:
@@ -472,8 +468,7 @@ def scan_production(root: Path) -> list[str]:
         if rel == ALLOWED_PROD:
             continue
         txt = p.read_text(encoding="utf-8")
-        exempt = ALLOWED_PROD_TOKEN_EXEMPT.get(rel, ())
-        if any(tok in txt for tok in _ID_TOKENS if tok not in exempt):
+        if any(tok in txt for tok in _ID_TOKENS):
             hits.append(rel)
     return sorted(hits)
 
@@ -495,30 +490,11 @@ def test_n5_guard_has_teeth_injecting_an_identifier_anywhere_else_turns_red(tmp_
     f = tmp_path / rel
     f.parent.mkdir(parents=True, exist_ok=True)
     f.write_text(f'X = "{token}"\n', encoding="utf-8")
-    if token in ALLOWED_PROD_TOKEN_EXEMPT.get(rel, ()):      # 加性例外（N1）：該檔×該識別字改斷言「不報」；例外邊界的牙在 test_n5_exemption_is_exactly_one_token_in_one_file
-        assert scan_production(tmp_path) == []
-        return
     assert scan_production(tmp_path) == [rel]
     ok = tmp_path / ALLOWED_PROD
     ok.parent.mkdir(parents=True, exist_ok=True)
     ok.write_text(f'X = "{token}"\n', encoding="utf-8")
     assert scan_production(tmp_path) == [rel]          # 允許檔不被報；其他檔仍被報
-
-
-def test_n5_exemption_is_exactly_one_token_in_one_file(tmp_path):
-    """加性例外的邊界：只有 market.py×區塊 id 字串；同檔放其他兩個識別字、或他檔放區塊 id，都仍須紅燈（例外不外溢）。"""
-    assert ALLOWED_PROD_TOKEN_EXEMPT == {"src/ui2/views/market.py": ("market_wired_status",)}
-    m = tmp_path / "src/ui2/views/market.py"
-    m.parent.mkdir(parents=True)
-    m.write_text('X = "market_wired_status"\n', encoding="utf-8")
-    assert scan_production(tmp_path) == []                                     # 例外生效
-    for other in ("WIRED_STATUS_", "已接入只表示畫面已有讀取路徑"):
-        m.write_text(f'X = "market_wired_status"\nY = "{other}"\n', encoding="utf-8")
-        assert scan_production(tmp_path) == ["src/ui2/views/market.py"], other
-    m.write_text("", encoding="utf-8")
-    t = tmp_path / "src/ui2/views/target.py"
-    t.write_text('X = "market_wired_status"\n', encoding="utf-8")
-    assert scan_production(tmp_path) == ["src/ui2/views/target.py"]
 
 
 _TEST_ALLOWED = {
@@ -527,7 +503,6 @@ _TEST_ALLOWED = {
     "tests/test_ui2_data_freshness_items_w3p1.py",      # 既有精確集合測試：只讀引用
     "tests/test_ui2_data_freshness_overview.py",        # 既有精確集合測試：只讀引用
     "tests/test_ui2_digest_excerpt_parity.py",          # 既有「逐值相等於 baseline」測試：只 import 本檔 SEC_ID 常數剪掉該區塊再比對（只讀）
-    "tests/test_ui2_market_goto_data_button.py",        # R23.109 B 線 N1（2026-12-01 加性）：只 import 本檔 DRAW／NO_DRAW／SEC_ID／_real_at 夾具（模組名本身含識別字；檔內無區塊 id 字面）
 }
 def test_n5_test_side_references_are_limited_to_the_approved_places():
     import ast

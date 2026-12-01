@@ -15,10 +15,6 @@ P2 實作形態（線框 F-5 (ii)）：OneBrain 取 VM 既有 L1 section 原樣�
 資料日）之後、「今日變化」之前，加一組**圖外**原生 `st.radio`（horizontal，列標籤「期間」，選項「20 日／60 日」，預設 20；R20 客戶取代前版：120 日另案）。
 本檔只畫 widget、不讀資料；所選值由殼（`shell/app.py`）讀 session 後傳給 feed（`read_real_snapshot(days=)`）。
 FAKE（VM 無日 K 事實＝誠實空槽）與其他頁不渲染本 widget。⛔ 252／縮放／捲動／降採樣；⛔ 圖 SVG／HTML 內任何控制項。
-
-「🗂 資料」按鈕（2026-12-01；#1199 R23.109 B 線 N1，線框 c7212932356）：頁尾「接入狀態」區塊（`render_sections` 畫出的最後一個 L1 區塊）**之後**一顆原生 `st.button`
-（左對齊；標籤＝既有 `PAGE_LABELS[P4_DATA]`、零新文案），`on_click` 把 `ui2_page` 設成 `p4_data`。僅當 VM 帶該 L1 區塊（＝已畫出）時渲染；FAKE／降級／unavailable／
-FETCH_FAILED 皆無該區塊 → 不渲染（⛔ 空按鈕）。⛔ 新增欄／JS／連結。
 """
 from __future__ import annotations
 
@@ -27,7 +23,6 @@ from html import escape
 import streamlit as st
 
 from shared.ui2_contract.models import PageVM
-from shared.ui2_contract.pages import P4_DATA, PAGE_LABELS
 from src.ui2.components.html import delta_below_html, kbar_chart_html, market_l1_html, primary_slot_html
 from src.ui2.views._page import _md, render_cards, render_sections, render_title, section_l1_html
 
@@ -42,14 +37,6 @@ KBAR_DAY_OPTIONS: tuple[int, ...] = (20, 60)
 KBAR_DAYS_DEFAULT = KBAR_DAY_OPTIONS[0]
 KBAR_DAYS_LABEL = "期間"
 
-#: 「接入狀態」區塊之後的單顆原生 `st.button`（R23.109 B 線 N1；左對齊；標籤＝既有導覽頁名 `PAGE_LABELS[P4_DATA]`，零新文案）。
-#: 點擊 → `on_click` 把殼的頁面 radio 狀態設成 🗂 資料（callback 在下次 rerun 前執行，才允許改 widget key）。
-#: `KEY_PAGE` 與殼（`shell/app.py`）同值——views 不得 import shell（循環），故以模組頂層字串常數＋測試釘相等（同 KEY_KBAR_DAYS）。
-KEY_PAGE = "ui2_page"
-KEY_GOTO_DATA = "ui2_goto_data"
-#: 區塊 id 與 `real_canonical` 同值（單一來源在 real_canonical；測試釘相等）；只在 VM 真的帶該 L1 區塊（＝已畫出）時才畫按鈕。
-STATUS_SECTION_ID = "market_wired_status"
-
 
 def kbar_days_label(days: int) -> str:
     """選項標籤（只有核准字串「20 日」「60 日」）。"""
@@ -60,16 +47,6 @@ def _kbar_period_picker() -> None:
     """圖外原生 radio（horizontal；原生 radiogroup／checked＝選中態語意、方向鍵切換、Tab 進出）。value＝int 天數。"""
     with st.container(key=KEY_KBAR_DAYS_BOX):
         st.radio(KBAR_DAYS_LABEL, KBAR_DAY_OPTIONS, key=KEY_KBAR_DAYS, horizontal=True, format_func=kbar_days_label)
-
-
-def _go_data() -> None:
-    """按鈕 callback：切到 🗂 資料頁（只寫 `ui2_` 前綴的純 UI 狀態）。"""
-    st.session_state[KEY_PAGE] = P4_DATA
-
-
-def _goto_data_button() -> None:
-    """原生 `st.button`（Tab 可達、Enter／Space 觸發；⛔ JS／連結／錨點）。"""
-    st.button(PAGE_LABELS[P4_DATA], key=KEY_GOTO_DATA, on_click=_go_data)
 
 
 def render(vm: PageVM) -> None:
@@ -91,7 +68,3 @@ def render(vm: PageVM) -> None:
     if onebrain is not None:
         _md(f'<div class="ui2-m-onebrain" data-ui2-l1="onebrain">{section_l1_html(onebrain)}</div>')
     render_sections(vm, skip={ONEBRAIN_SECTION_ID} if onebrain is not None else frozenset())
-    # R23.109 B 線 N1：「接入狀態」（📊 sections 尾端、L1，由 render_sections 畫出）之後的單顆按鈕。
-    # 區塊未畫出（FAKE／降級／unavailable／FETCH_FAILED 皆無該 section）→ 不渲染（⛔ 空按鈕、⛔ 造假入口）。
-    if any(s.section_id == STATUS_SECTION_ID and s.level == "L1" for s in vm.context.sections):
-        _goto_data_button()
