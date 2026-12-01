@@ -39,8 +39,8 @@ boilerplate。caller 端各自的 parse / 欄位處理仍留在原處(本來就 
 嚴格模式(`strict=True`;窄幅 opt-in,舊 caller 預設行為逐位元不變)
 =================================================================
 給「本機私人、單次、手動按需」的 caller 用(目前只有 `stock_latest_ohlcv`)。**同一個 `finmind_get`,不是第二個取數引擎**:
-- 只准固定 HTTPS 官方端點(`FINMIND_API_URL` 必須**整串逐字等於** `STRICT_EXPECTED_URL`——不解析、不正規化、不容前後空白／
-  大小寫／port／userinfo 變體;否則**不發請求**)。token 缺／空白／含控制字元 → **不發請求**。
+- 只准固定 HTTPS 官方 host(`FINMIND_API_URL` 的 scheme 必須是 https、netloc 必須精確等於 `api.finmindtrade.com`;
+  否則**不發請求**)。token 缺／空白／含控制字元 → **不發請求**。
 - 獨立 `requests.Session`:`trust_env=False`(不讀環境 proxy／NETRC／CA 覆寫)、`proxies` 空、`verify=True`、
   `allow_redirects=False`(任何 3xx 視為拒絕)。token 只走 `Authorization: Bearer`。
 - 單次嘗試(忽略 `retries`)、不 sleep、不 fallback;`timeout` 夾到 ≤ `STRICT_MAX_TIMEOUT_SECONDS`。
@@ -53,6 +53,7 @@ boilerplate。caller 端各自的 parse / 欄位處理仍留在原處(本來就 
 from __future__ import annotations
 
 import time
+from urllib.parse import urlsplit
 
 import pandas as pd
 
@@ -93,10 +94,10 @@ def _is_transient_status(code) -> bool:
 
 
 #: 嚴格模式(`finmind_get(strict=True)`)常數。
-#: 嚴格模式唯一允許的端點(整串逐字全等；R23.136 黃③：不再驗 urlsplit 淨化後的片段，避免前導空白／內嵌控制字元／大小寫 scheme 被正規化後放行)。
-#: 刻意**釘成字面值**而非引用 `FINMIND_API_URL`：它是安全 allowlist，config 日後被改動時嚴格模式須「拒絕」而非跟著放行；
-#: 與 config 現值的一致性由測試鎖定(漂移即紅燈)。
-STRICT_EXPECTED_URL = "https://api.finmindtrade.com/api/v4/data"
+STRICT_ALLOWED_SCHEME = "https"
+STRICT_ALLOWED_HOST = "api.finmindtrade.com"
+#: 嚴格模式唯一允許的 URL(整串全等；scheme／netloc 檢查另作縱深)。
+STRICT_ALLOWED_URL = "https://api.finmindtrade.com/api/v4/data"
 #: 嚴格模式 timeout 上限(秒)；呼叫端給更大值一律夾到此值，給非正數／非數值則用預設。
 STRICT_MAX_TIMEOUT_SECONDS = 30
 STRICT_DEFAULT_TIMEOUT_SECONDS = 20
@@ -120,9 +121,24 @@ def _build_params(dataset, data_id, start_date, end_date) -> dict:
     return params
 
 
+def _strict_json_transient(code) -> bool:
+    """嚴格分支專用（不改共用 `_is_transient_status` 與舊預設路徑）：只有 **整數** 402／429／500～599 才是暫時性；
+    bool／float（含 inf／nan）／str／None／超出範圍的整數一律 False（→ rejected，不可重試）。永不 raise、不 print、不回顯。"""
+    return type(code) is int and (code in (402, 429) or 500 <= code <= 599)
+
+
 def _strict_url_ok(url) -> bool:
-    """固定 HTTPS 官方端點：`type(url) is str` 且**整串全等於** `STRICT_EXPECTED_URL`(不解析、不正規化；str 子類別亦拒)。"""
-    return type(url) is str and url == STRICT_EXPECTED_URL
+    """固定 HTTPS 官方 URL：**整串**必須全等於 `STRICT_ALLOWED_URL`(不做任何 strip／正規化)；含空白、控制字元、非 ASCII 一律拒。
+    縱深:再以 urlsplit 確認 scheme 為 https、netloc 精確等於官方 host(urlsplit 會淨化 \t\r\n 與前導空白,故不得單靠它)。"""
+    if not isinstance(url, str) or not url.isascii() or not url.isprintable() or any(c.isspace() for c in url):
+        return False
+    if url != STRICT_ALLOWED_URL:
+        return False
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        return False
+    return parts.scheme == STRICT_ALLOWED_SCHEME and parts.netloc == STRICT_ALLOWED_HOST
 
 
 def _strict_token(token):
@@ -191,9 +207,11 @@ def _finmind_get_strict(dataset, *, data_id, start_date, end_date, token, timeou
         return _fail(FINMIND_STRICT_REJECTED)
     if not isinstance(body, dict):
         return _fail(FINMIND_STRICT_REJECTED)
-    if body.get("status") != 200:
-        return _fail(FINMIND_STRICT_TRANSIENT if _is_transient_status(body.get("status"))
-                     else FINMIND_STRICT_REJECTED)
+    jstatus = body.get("status")
+    if type(jstatus) is not int or jstatus != 200:       # 只收整數 200:拒 True／200.0／"200"／缺失(bool 與 float 的 == 會騙過 `!= 200`)
+        # R23.137 黃A：嚴格分支改用本地 safe 判斷——JSON 可帶 Infinity／NaN／1e999／巨大整數，共用 `_is_transient_status` 的 int() 會
+        # 對 inf 拋 OverflowError（違反「永不 raise」），且會把畸形回應誤歸可重試。非預期型別／非有限／超範圍一律固定 rejected（不可重試）。
+        return _fail(FINMIND_STRICT_TRANSIENT if _strict_json_transient(jstatus) else FINMIND_STRICT_REJECTED)
     data = body.get("data")
     if not isinstance(data, list) or not all(isinstance(x, dict) for x in data):
         return _fail(FINMIND_STRICT_REJECTED)

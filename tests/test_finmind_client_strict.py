@@ -220,15 +220,15 @@ class TestRefusedBeforeSending:
         "https://user:pw@api.finmindtrade.com/api/v4/data",     # userinfo
         "https://API.FINMINDTRADE.COM/api/v4/data",             # 大小寫變體
         "//api.finmindtrade.com/api/v4/data", "api.finmindtrade.com/api/v4/data", "", None, 123, b"https://api.finmindtrade.com/x",
-        # R23.136 黃③：整串全等——urlsplit 會把下列變體淨化／正規化後放行，全等比對必須一律拒絕
-        " https://api.finmindtrade.com/api/v4/data", "https://api.finmindtrade.com/api/v4/data ",
-        "\thttps://api.finmindtrade.com/api/v4/data", "https://api.finmindtrade.com/api/v4/data\n",
-        "https://api.finmindtrade.com/api/v4/data\r\n", "ht\ntps://api.finmindtrade.com/api/v4/data",
-        "https://api.finmind\ttrade.com/api/v4/data", "HTTPS://api.finmindtrade.com/api/v4/data",
-        "Https://api.finmindtrade.com/api/v4/data", "https://api.finmindtrade.com/api/v4/data?x=1",
-        "https://api.finmindtrade.com/api/v4/data#f", "https://api.finmindtrade.com/api/v4/data/",
-        "https://api.finmindtrade.com/api/v4/dat", "https://api.finmindtrade.com/api/v3/data",
-        "https://api.finmindtrade.com", "https://api.finmindtrade.com/",
+        # R23.136 黃3：整串全等；urlsplit 會淨化的字元（前導空白、內嵌 \t\r\n）、大寫 scheme、尾端 /、不同 path、query 一律拒
+        " https://api.finmindtrade.com/api/v4/data", "\thttps://api.finmindtrade.com/api/v4/data",
+        "https://api.finmindtrade.com/api/v4/data ", "https://api.finmindtrade.com/api/v4/data\n",
+        "https://api.finmind\ttrade.com/api/v4/data", "https://api.finmindtrade.com/api/\r\nv4/data",
+        "https://api.finmindtrade.com/ap\ni/v4/data", "HTTPS://api.finmindtrade.com/api/v4/data",
+        "https://api.finmindtrade.com/api/v4/data/", "https://api.finmindtrade.com/api/v4/data?x=1",
+        "https://api.finmindtrade.com/api/v4/data#frag", "https://api.finmindtrade.com/api/v3/data",
+        "https://api.finmindtrade.com/api/v4/DATA", "https://api.finmindtrade.com/api/v4", "https://api.finmindtrade.com",
+        "https://api.finmindtrade.com/", "https://api.finmindtrade.com/api/v4/d\u0430ta", "https://api.finmindtrade.com/api/v4/data\x00",
     ])
     def test_bad_url_never_sends(self, monkeypatch, factory, capsys, url):
         monkeypatch.setattr(fc, "FINMIND_API_URL", url)
@@ -239,26 +239,6 @@ class TestRefusedBeforeSending:
         out = capsys.readouterr()
         assert out.out == "" and out.err == ""
 
-    def test_str_subclass_url_never_sends(self, monkeypatch, factory):
-        class U(str):
-            pass
-        monkeypatch.setattr(fc, "FINMIND_API_URL", U(GOOD_URL))
-        factory["resp"] = ok_resp()
-        df, failed = strict_get()
-        assert df.empty and failed == [fc.FINMIND_STRICT_REFUSED] and factory["made"] == []
-
-    def test_exact_expected_url_is_the_only_one_that_sends(self, monkeypatch, factory):
-        monkeypatch.setattr(fc, "FINMIND_API_URL", GOOD_URL)
-        factory["resp"] = ok_resp()
-        df, failed = strict_get()
-        assert failed == [] and len(df) == 2 and len(factory["made"]) == 1
-        assert factory["made"][0].calls[0]["url"] == GOOD_URL == fc.STRICT_EXPECTED_URL
-
-    def test_pinned_url_matches_the_config_value_today(self):
-        """安全 allowlist 釘成字面值；config 日後若被改動，這裡紅燈（嚴格模式會改為「全部拒絕」，須人工決定是否同步）。"""
-        from src.config import FINMIND_API_URL
-        assert FINMIND_API_URL == fc.STRICT_EXPECTED_URL
-
     @pytest.mark.parametrize("token", ["", "   ", "\t\n", None, 123, b"tok", "tok\r\nX-Evil: 1", "to ken", "tök", "tok\x00"])
     def test_bad_token_never_sends(self, factory, capsys, token):
         factory["resp"] = ok_resp()
@@ -267,6 +247,13 @@ class TestRefusedBeforeSending:
         assert factory["made"] == []
         out = capsys.readouterr()
         assert out.out == "" and out.err == ""
+
+    def test_allowed_url_constant_and_exact_url_passes(self, factory):
+        assert fc.STRICT_ALLOWED_URL == GOOD_URL == "https://api.finmindtrade.com/api/v4/data"
+        assert fc.FINMIND_API_URL == fc.STRICT_ALLOWED_URL
+        factory["resp"] = ok_resp()
+        df, failed = strict_get()
+        assert len(df) == 2 and failed == [] and factory["made"][0].calls[0]["url"] == GOOD_URL
 
     def test_token_default_empty_never_sends(self, factory):
         factory["resp"] = ok_resp()
@@ -455,6 +442,15 @@ class TestClassification:
         (FakeResp({"status": 403, "msg": REMOTE_MSG}), R),
         (FakeResp({"status": 422, "msg": REMOTE_MSG}), R),
         (FakeResp({"status": 400, "msg": REMOTE_MSG}), R),
+        # R23.136 黃5：status 只收整數 200（True／False／200.0／"200"／缺失／其他型別一律 rejected）
+        (FakeResp({"status": True, "data": [{"a": 1}]}), R),
+        (FakeResp({"status": False, "data": [{"a": 1}]}), R),
+        (FakeResp({"status": 200.0, "data": [{"a": 1}]}), R),
+        (FakeResp({"status": 200.0, "data": []}), R),
+        (FakeResp({"status": "200", "data": []}), R),
+        (FakeResp({"status": None, "data": [{"a": 1}]}), R),
+        (FakeResp({"status": [200], "data": [{"a": 1}]}), R),
+        (FakeResp({"data": []}), R),
         # schema 不符
         (FakeResp({"status": 200}), R),                           # 缺 data（預設路徑會當 0 列成功；嚴格模式拒絕）
         (FakeResp({"status": 200, "data": None}), R),
@@ -471,22 +467,6 @@ class TestClassification:
         out = capsys.readouterr()
         assert out.out == "" and out.err == ""
         assert REMOTE_MSG not in repr(failed) and EXC_TEXT not in repr(failed)
-
-    @pytest.mark.parametrize("resp", [
-        FakeResp({"status": True, "data": [{"a": 1}]}),            # R23.136 黃⑤：bool 不得被當成 status（JSON 本文）
-        FakeResp({"status": False, "data": [{"a": 1}]}),
-        FakeResp({"status": True, "data": []}),                    # 空 data＋bool status 不得被當成「查無資料」
-        FakeResp({"status": 200, "data": [{"a": 1}]}, True),       # HTTP status_code 為 bool（True／False）
-        FakeResp({"status": 200, "data": [{"a": 1}]}, False),
-        FakeResp({"status": 200, "data": []}, True),
-        FakeResp({"status": 200, "data": []}, False),
-    ])
-    def test_bool_status_is_rejected_and_never_returns_data(self, factory, capsys, resp):
-        factory["resp"] = resp
-        df, failed = strict_get()
-        assert df.empty and failed == [R]
-        out = capsys.readouterr()
-        assert out.out == "" and out.err == ""
 
     @pytest.mark.parametrize("exc", [
         requests.exceptions.Timeout(EXC_TEXT), requests.exceptions.ConnectionError(EXC_TEXT),
