@@ -30,7 +30,9 @@ from src.data.core import finmind_client as fc
 from src.data.stock import stock_latest_ohlcv as l1
 from src.services import stock_finmind_local_lookup_service as svc
 from src.services import stock_local_lookup_service as old_svc
-from src.services.stock_finmind_local_lookup_service import run_finmind_local_lookup
+from src.services.stock_finmind_local_lookup_service import (
+    FINMIND_OUTCOME_CODES, FinmindLookupOutcome, run_finmind_local_lookup, run_finmind_local_lookup_detailed,
+)
 
 ROOT = Path(__file__).resolve().parent.parent
 SVC_PATH = Path(svc.__file__)
@@ -38,6 +40,7 @@ TOKEN = "TOKEN-SENTINEL-b83f0a1c"
 NOW = datetime(2026, 11, 27, 8, 30, tzinfo=timezone.utc)          # 台北 11-27 16:30
 LAST_BAR = date(2026, 11, 26)
 PROOF = build_local_proof("127.0.0.1", {"Host": "localhost:8501"})
+_SVC_NAMES = ("stock_finmind_local_lookup_service", "run_finmind_local_lookup", "FinmindLookupOutcome", "FINMIND_OUTCOME_CODES")
 ENV_OK = {"UI2_LOCAL_FINMIND": "1", "FINMIND_TOKEN": TOKEN}
 KW = dict(now=NOW, os_name="posix", cwd="/home/someone", repo_root=str(ROOT))
 
@@ -135,6 +138,13 @@ def run(symbol="0050", proof=PROOF, **over):
     kw.update(over)
     kw.setdefault("environ", dict(ENV_OK))
     return run_finmind_local_lookup(symbol, proof, **kw)
+
+
+def run_d(symbol="0050", proof=PROOF, **over):
+    kw = dict(KW)
+    kw.update(over)
+    kw.setdefault("environ", dict(ENV_OK))
+    return run_finmind_local_lookup_detailed(symbol, proof, **kw)
 
 
 def cell(vm, key):
@@ -447,30 +457,34 @@ class TestFailureMapping:
         assert "稍後再試" in r.vm.notice_text
 
     @pytest.mark.parametrize("entry", [fc.FINMIND_STRICT_REJECTED, fc.FINMIND_STRICT_REFUSED])
-    def test_rejected_and_refused_are_not_retry_advice(self, monkeypatch, entry):
+    def test_rejected_and_refused_are_gray_missing_not_retry_advice_not_not_enabled(self, monkeypatch, entry):
         real_fetch_with(monkeypatch, None, [entry])
         r = run()
-        assert (r.ok, r.reason_code, r.vm) == (False, REASON_NOT_ENABLED, None)       # 無 vm → 沒有「請稍後再試」
+        assert (r.ok, r.reason_code) == (False, REASON_PARSE_FAILED)                  # 不再是 not_enabled
+        assert r.vm.state is QuoteViewState.MISSING and not r.vm.has_data
+        assert "稍後再試" not in repr(r.vm) and "資料未備" in r.vm.chip_text
 
-    def test_invalid_data(self, monkeypatch):
+    def test_invalid_data_is_gray_missing_not_fetch_failed(self, monkeypatch):
         rows = synth_rows(3)
         rows[1]["close"] = None
         real_fetch_with(monkeypatch, rows)
         r = run()
-        assert r.reason_code == REASON_PARSE_FAILED and r.vm.state is QuoteViewState.FETCH_FAILED and r.vm.close_text is None
+        assert r.reason_code == REASON_PARSE_FAILED and r.vm.state is QuoteViewState.MISSING and r.vm.close_text is None
+        assert "稍後再試" not in repr(r.vm)
 
-    def test_five_outcomes_are_distinguishable(self, monkeypatch):
-        shapes = {}
+    def test_outcomes_are_distinguishable_by_code_and_by_vm_where_l0_allows(self, monkeypatch):
+        got = {}
         for name, rows, failed in (("no_data", None, ()), ("transient", None, [fc.FINMIND_STRICT_TRANSIENT]),
                                    ("rejected", None, [fc.FINMIND_STRICT_REJECTED]),
                                    ("refused", None, [fc.FINMIND_STRICT_REFUSED]), ("ok", synth_rows(3), ())):
             real_fetch_with(monkeypatch, rows, failed)
-            r = run()
-            shapes[name] = (r.ok, r.reason_code, None if r.vm is None else r.vm.state)
-        assert shapes["no_data"] != shapes["transient"] != shapes["rejected"]
-        assert shapes["no_data"] != shapes["rejected"] and shapes["no_data"] != shapes["ok"]
-        assert shapes["transient"] != shapes["ok"] and shapes["rejected"] != shapes["ok"]
-        assert shapes["rejected"] == shapes["refused"]                              # 兩者對使用者都是「功能目前無法使用」
+            o = run_d()
+            got[name] = (o.code, o.response.reason_code, None if o.response.vm is None else o.response.vm.state)
+        assert len({v[0] for v in got.values()}) == 5                                # code 兩兩不同
+        # response 單獨：重試無益的三種（無資料／被拒／送出前拒絕）與 ok、transient 可分；彼此相同是 L0 詞彙限制，靠 code 區分
+        assert got["no_data"][1:] == got["rejected"][1:] == got["refused"][1:] == (REASON_PARSE_FAILED, QuoteViewState.MISSING)
+        assert got["transient"][1:] == (REASON_PARSE_FAILED, QuoteViewState.FETCH_FAILED)
+        assert got["ok"][1:] == (None, QuoteViewState.OK)
 
     def test_no_data_does_not_claim_delisted_or_zero(self, monkeypatch):
         real_fetch_with(monkeypatch, None)
@@ -483,6 +497,7 @@ class TestFailureMapping:
         r = run(fetch=f)
         assert r.reason_code == REASON_PARSE_FAILED and r.vm.state is QuoteViewState.FETCH_FAILED
         assert TOKEN not in repr(r) and "REMOTE-TEXT" not in repr(r) and "boom" not in repr(r)
+        assert run_d(fetch=f).code == "fetch_error"
 
     @pytest.mark.parametrize("junk", [None, "ok", 5, {"state": "ok"}, object()])
     def test_non_result_from_fetch_is_fetch_failed(self, junk):
@@ -512,7 +527,7 @@ class TestFailureMapping:
         r = run(fetch=RecordingFetch(res))
         assert r.reason_code == REASON_PARSE_FAILED and r.vm.state is QuoteViewState.FETCH_FAILED
 
-    def test_assembly_failure_is_missing_not_ok(self, monkeypatch):
+    def test_assembly_failure_is_missing_invalid_data_not_ok(self, monkeypatch):
         real_fetch_with(monkeypatch, synth_rows(3))
 
         def boom(*a, **k):
@@ -520,7 +535,7 @@ class TestFailureMapping:
         monkeypatch.setattr(svc, "build_stock_research_facts", boom)
         r = run()
         assert (r.ok, r.reason_code) == (False, REASON_PARSE_FAILED) and r.vm.state is QuoteViewState.MISSING
-        assert "assembly-sentinel" not in repr(r)
+        assert "assembly-sentinel" not in repr(r) and run_d().code == "invalid_data"
 
     def test_close_out_of_display_range_not_ok(self, monkeypatch):
         rows = synth_rows(3)
@@ -529,6 +544,7 @@ class TestFailureMapping:
         real_fetch_with(monkeypatch, rows)
         r = run()
         assert not r.ok and r.reason_code == REASON_PARSE_FAILED and not r.vm.has_data
+        assert run_d().code == "invalid_data"
 
     @pytest.mark.parametrize("scenario", ["ok", "no_data", "transient", "rejected", "refused", "invalid", "raises"])
     def test_token_never_in_any_returned_surface(self, monkeypatch, scenario):
@@ -545,8 +561,9 @@ class TestFailureMapping:
             real_fetch_with(monkeypatch, bad)
         else:
             fetch = RecordingFetch(exc=RuntimeError(TOKEN))
-        r = run(fetch=fetch)
-        for surface in (repr(r), str(r), repr(r.vm), str(r.vm), repr(dataclasses.asdict(r))):
+        o = run_d(fetch=fetch)
+        r = o.response
+        for surface in (repr(r), str(r), repr(r.vm), str(r.vm), repr(dataclasses.asdict(r)), repr(o), o.code):
             assert TOKEN not in surface
 
     def test_no_print_no_log(self, monkeypatch, capsys, caplog):
@@ -556,6 +573,125 @@ class TestFailureMapping:
             run()
         out = capsys.readouterr()
         assert out.out == "" and out.err == "" and TOKEN not in caplog.text
+
+
+# ───────────────────────── 結果碼（R23.136 黃1／黃2）─────────────────────────
+
+class TestOutcomeCodes:
+    EXPECTED = ("ok", "disabled", "proof_failed", "hosted", "credential_missing", "bad_symbol", "bad_request",
+                "no_data", "rejected", "refused", "transient", "invalid_data", "fetch_error")
+
+    def test_code_set_is_closed_ascii_and_exact(self):
+        assert FINMIND_OUTCOME_CODES == self.EXPECTED and isinstance(FINMIND_OUTCOME_CODES, tuple)
+        assert len(set(FINMIND_OUTCOME_CODES)) == len(FINMIND_OUTCOME_CODES)
+        assert all(c.isascii() and c.replace("_", "").islower() for c in FINMIND_OUTCOME_CODES)
+
+    def test_outcome_rejects_unknown_code_and_inconsistent_ok(self):
+        ok_resp = LocalLookupResponse(op=OP_QUERY, ok=False, reason_code=REASON_NOT_ENABLED)
+        for bad in ("", "weird", "OK", None, 3):
+            with pytest.raises((ValueError, TypeError)):
+                FinmindLookupOutcome(ok_resp, bad)
+        with pytest.raises(ValueError):
+            FinmindLookupOutcome(ok_resp, "ok")                       # code=ok 但 response.ok=False
+        with pytest.raises(TypeError):
+            FinmindLookupOutcome("x", "disabled")
+        assert dataclasses.is_dataclass(FinmindLookupOutcome) and FinmindLookupOutcome.__dataclass_params__.frozen
+
+    def _case(self, name, monkeypatch, runner=None):
+        run_d = runner or globals()["run_d"]
+        """name → (outcome, 期望 reason_code, 期望 vm 態 或 None)。"""
+        M, F = QuoteViewState.MISSING, QuoteViewState.FETCH_FAILED
+        if name == "ok":
+            real_fetch_with(monkeypatch, synth_rows(3)); return run_d(), None, QuoteViewState.OK
+        if name == "disabled":
+            return run_d(environ={"FINMIND_TOKEN": TOKEN}), REASON_NOT_ENABLED, None
+        if name == "disabled_nonposix":
+            return run_d(os_name="nt"), REASON_NOT_ENABLED, None
+        if name == "proof_failed":
+            return run_d(proof=build_local_proof("0.0.0.0", {"Host": "localhost"})), REASON_BIND_NOT_LOOPBACK, None
+        if name == "hosted":
+            return run_d(cwd="/mount/src/app"), REASON_HOSTED_RUNTIME, None
+        if name == "credential_missing":
+            return run_d(environ={"UI2_LOCAL_FINMIND": "1"}), REASON_NOT_ENABLED, None
+        if name == "bad_symbol":
+            return run_d(symbol="x"), REASON_BAD_REQUEST, None
+        if name == "bad_request":
+            return run_d(environ=["x"]), REASON_BAD_REQUEST, None
+        if name == "no_data":
+            real_fetch_with(monkeypatch, None); return run_d(), REASON_PARSE_FAILED, M
+        if name == "rejected":
+            real_fetch_with(monkeypatch, None, [fc.FINMIND_STRICT_REJECTED]); return run_d(), REASON_PARSE_FAILED, M
+        if name == "refused":
+            real_fetch_with(monkeypatch, None, [fc.FINMIND_STRICT_REFUSED]); return run_d(), REASON_PARSE_FAILED, M
+        if name == "transient":
+            real_fetch_with(monkeypatch, None, [fc.FINMIND_STRICT_TRANSIENT]); return run_d(), REASON_PARSE_FAILED, F
+        if name == "invalid_data":
+            rows = synth_rows(3); rows[0]["open"] = None
+            real_fetch_with(monkeypatch, rows); return run_d(), REASON_PARSE_FAILED, M
+        if name == "fetch_error":
+            return run_d(fetch=RecordingFetch(exc=RuntimeError("x"))), REASON_PARSE_FAILED, F
+        raise AssertionError(name)
+
+    @pytest.mark.parametrize("name", EXPECTED + ("disabled_nonposix",))
+    def test_every_code_positive_case(self, monkeypatch, name):
+        o, reason, state = self._case(name, monkeypatch)
+        code = "disabled" if name == "disabled_nonposix" else name
+        assert isinstance(o, FinmindLookupOutcome) and o.code == code and code in FINMIND_OUTCOME_CODES
+        assert o.response.reason_code == reason and o.response.ok is (code == "ok") and o.response.op == OP_QUERY
+        if state is None:
+            assert o.response.vm is None
+        else:
+            assert o.response.vm.state is state
+
+    def test_credential_missing_is_not_disabled(self, monkeypatch):
+        a, b = run_d(environ={"UI2_LOCAL_FINMIND": "1"}), run_d(environ={"FINMIND_TOKEN": TOKEN})
+        assert a.code == "credential_missing" and b.code == "disabled" and a.code != b.code
+        assert a.response == b.response                                          # L0 詞彙限制：response 層相同（not_enabled、vm=None）
+        for blank in ("", "   ", "\t"):
+            assert run_d(environ={"UI2_LOCAL_FINMIND": "1", "FINMIND_TOKEN": blank}).code == "credential_missing"
+        assert run_d(os_name="nt", environ={"UI2_LOCAL_FINMIND": "1"}).code == "disabled"        # 先判平台，不是缺憑證
+
+    @pytest.mark.parametrize("name", ["no_data", "rejected", "refused", "invalid_data"])
+    def test_retry_useless_outcomes_are_gray_missing_without_retry_wording(self, monkeypatch, name):
+        o, _, _ = self._case(name, monkeypatch)
+        vm = o.response.vm
+        assert vm.state is QuoteViewState.MISSING and vm.chip_text == "資料未備" and vm.notice_text == "資料未備（非 0）"
+        assert "稍後再試" not in repr(vm) and "讀取失敗" not in repr(vm) and not vm.has_data and vm.close_text is None
+
+    @pytest.mark.parametrize("name", ["transient", "fetch_error"])
+    def test_transient_and_fetch_error_are_red_with_retry_wording(self, monkeypatch, name):
+        o, _, _ = self._case(name, monkeypatch)
+        vm = o.response.vm
+        assert vm.state is QuoteViewState.FETCH_FAILED and "稍後再試" in vm.notice_text and vm.chip_text == "讀取失敗"
+
+    @pytest.mark.parametrize("name", EXPECTED)
+    def test_no_leak_and_no_misleading_wording(self, monkeypatch, name):
+        o, _, _ = self._case(name, monkeypatch)
+        text = repr(o) + str(o) + repr(o.response.vm)
+        for bad in (TOKEN, "REMOTE", "Traceback", "https://", "api.finmindtrade", "查無", "停牌", "無成交", "無交易", "下市"):
+            assert bad not in text, (name, bad)
+
+    @pytest.mark.parametrize("name", EXPECTED)
+    def test_wrapper_equals_detailed_response_bit_for_bit(self, monkeypatch, name):
+        o, _, _ = self._case(name, monkeypatch)                                   # detailed
+        w, _, _ = self._case(name, monkeypatch, runner=run)                       # 既有 wrapper：直接回 LocalLookupResponse
+        assert type(w) is LocalLookupResponse and w == o.response and repr(w) == repr(o.response)
+
+    def test_wrapper_delegates_to_detailed(self, monkeypatch):
+        seen = []
+        real = svc.run_finmind_local_lookup_detailed
+
+        def spy(*a, **k):
+            seen.append(1)
+            return real(*a, **k)
+        monkeypatch.setattr(svc, "run_finmind_local_lookup_detailed", spy)
+        run(fetch=RecordingFetch())
+        assert seen == [1]
+
+    def test_fetch_called_at_most_once_in_detailed(self):
+        f = RecordingFetch(exc=RuntimeError("x"))
+        run_d(fetch=f)
+        assert len(f.calls) == 1
 
 
 # ───────────────────────── 靜態守衛 ─────────────────────────
@@ -575,7 +711,7 @@ class TestStatic:
 
     def test_import_whitelist_exact(self):
         assert sorted(set(self._imports())) == sorted({
-            ("__future__", "annotations"), ("os", None), ("collections.abc", "Mapping"), ("dataclasses", "replace"),
+            ("__future__", "annotations"), ("os", None), ("collections.abc", "Mapping"), ("dataclasses", "dataclass"), ("dataclasses", "replace"),
             ("datetime", "date"), ("datetime", "datetime"), ("datetime", "timedelta"), ("datetime", "timezone"),
             ("pathlib", "Path"),
             ("shared.staleness", "STALE_DAYS_DAILY"),
@@ -603,9 +739,12 @@ class TestStatic:
             ("src.compute.strategy.stock_research_facts", "LIMITATION_BASIS_UNVERIFIED"),
             ("src.compute.strategy.stock_research_facts", "build_stock_research_facts"),
             ("src.data.stock.stock_latest_ohlcv", "DEFAULT_LOOKBACK_DAYS"),
+            ("src.data.stock.stock_latest_ohlcv", "ERR_FETCH_EXCEPTION"),
             ("src.data.stock.stock_latest_ohlcv", "ERR_FETCH_REFUSED"),
             ("src.data.stock.stock_latest_ohlcv", "ERR_FETCH_REJECTED"),
+            ("src.data.stock.stock_latest_ohlcv", "ERR_FETCH_TRANSIENT"),
             ("src.data.stock.stock_latest_ohlcv", "STATE_FETCH_FAILED"),
+            ("src.data.stock.stock_latest_ohlcv", "STATE_INVALID_DATA"),
             ("src.data.stock.stock_latest_ohlcv", "STATE_INVALID_SYMBOL"),
             ("src.data.stock.stock_latest_ohlcv", "STATE_NO_DATA"),
             ("src.data.stock.stock_latest_ohlcv", "STATE_OK"),
@@ -661,10 +800,21 @@ class TestStatic:
             ast.unparse(d) in ("lru_cache", "cache", "functools.lru_cache", "functools.cache") for d in n.decorator_list)]
 
     def test_fetch_call_has_strict_true_keyword(self):
-        fn = next(n for n in ast.walk(self.TREE) if isinstance(n, ast.FunctionDef) and n.name == "run_finmind_local_lookup")
+        fn = next(n for n in ast.walk(self.TREE) if isinstance(n, ast.FunctionDef) and n.name == "run_finmind_local_lookup_detailed")
         calls = [n for n in ast.walk(fn) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "fetcher"]
         assert len(calls) == 1
         assert {k.arg: ast.unparse(k.value) for k in calls[0].keywords}["strict"] == "True"
+
+    def test_exactly_two_public_entry_points(self):
+        pub_funcs = sorted(n.name for n in self.TREE.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
+                           and not n.name.startswith("_"))
+        assert pub_funcs == ["run_finmind_local_lookup", "run_finmind_local_lookup_detailed"]
+        pub_classes = [n.name for n in self.TREE.body if isinstance(n, ast.ClassDef)]
+        assert pub_classes == ["FinmindLookupOutcome"]
+        wrapper = next(n for n in self.TREE.body if isinstance(n, ast.FunctionDef) and n.name == "run_finmind_local_lookup")
+        rets = [n for n in ast.walk(wrapper) if isinstance(n, ast.Return)]
+        assert len(rets) == 1 and ast.unparse(rets[0].value).endswith(".response")
+        assert "run_finmind_local_lookup_detailed(" in ast.unparse(rets[0].value)
 
     def test_flag_and_token_names(self):
         assert (svc.ENV_LOCAL_FINMIND, svc.ENABLED_VALUE, svc.ENV_FINMIND_TOKEN) == ("UI2_LOCAL_FINMIND", "1", "FINMIND_TOKEN")
@@ -677,22 +827,22 @@ class TestStatic:
                 assert ast.unparse(n.value) == "False"
 
     def test_no_production_caller_anywhere(self):
-        """零 production caller：app.py／app_ui2.py／src/ui2/**／src/ui/**／其餘 src／shared／scripts 都不得引用本服務。"""
+        """零 production caller（含 `run_finmind_local_lookup_detailed`、`FinmindLookupOutcome`；後兩者名稱含前綴字串，同被偵測）：app.py／app_ui2.py／src/ui2/**／src/ui/**／其餘 src／shared／scripts 都不得引用本服務。"""
         offenders = []
         for base in ("src", "shared", "scripts"):
             for p in (ROOT / base).rglob("*.py"):
                 if p == SVC_PATH:
                     continue
                 t = p.read_text(encoding="utf-8", errors="ignore")
-                if "stock_finmind_local_lookup_service" in t or "run_finmind_local_lookup" in t:
+                if any(n in t for n in _SVC_NAMES):
                     offenders.append(p.relative_to(ROOT).as_posix())
         for p in ROOT.glob("*.py"):
             t = p.read_text(encoding="utf-8", errors="ignore")
-            if "stock_finmind_local_lookup_service" in t or "run_finmind_local_lookup" in t:
+            if any(n in t for n in _SVC_NAMES):
                 offenders.append(p.name)
         assert offenders == []
 
     def test_ui2_layer_does_not_mention_the_new_service_or_the_flag(self):
         for p in [ROOT / "app_ui2.py", *(ROOT / "src" / "ui2").rglob("*.py")]:
             t = p.read_text(encoding="utf-8")
-            assert "stock_finmind_local_lookup_service" not in t and "UI2_LOCAL_FINMIND" not in t, p.name
+            assert not any(n in t for n in _SVC_NAMES) and "UI2_LOCAL_FINMIND" not in t, p.name

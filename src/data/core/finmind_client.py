@@ -96,6 +96,8 @@ def _is_transient_status(code) -> bool:
 #: 嚴格模式(`finmind_get(strict=True)`)常數。
 STRICT_ALLOWED_SCHEME = "https"
 STRICT_ALLOWED_HOST = "api.finmindtrade.com"
+#: 嚴格模式唯一允許的 URL(整串全等；scheme／netloc 檢查另作縱深)。
+STRICT_ALLOWED_URL = "https://api.finmindtrade.com/api/v4/data"
 #: 嚴格模式 timeout 上限(秒)；呼叫端給更大值一律夾到此值，給非正數／非數值則用預設。
 STRICT_MAX_TIMEOUT_SECONDS = 30
 STRICT_DEFAULT_TIMEOUT_SECONDS = 20
@@ -120,8 +122,11 @@ def _build_params(dataset, data_id, start_date, end_date) -> dict:
 
 
 def _strict_url_ok(url) -> bool:
-    """固定 HTTPS 官方 host：scheme 必須 https、netloc 必須**精確**等於官方 host(不含 userinfo／port／大小寫變體)。"""
-    if not isinstance(url, str):
+    """固定 HTTPS 官方 URL：**整串**必須全等於 `STRICT_ALLOWED_URL`(不做任何 strip／正規化)；含空白、控制字元、非 ASCII 一律拒。
+    縱深:再以 urlsplit 確認 scheme 為 https、netloc 精確等於官方 host(urlsplit 會淨化 \t\r\n 與前導空白,故不得單靠它)。"""
+    if not isinstance(url, str) or not url.isascii() or not url.isprintable() or any(c.isspace() for c in url):
+        return False
+    if url != STRICT_ALLOWED_URL:
         return False
     try:
         parts = urlsplit(url)
@@ -196,7 +201,8 @@ def _finmind_get_strict(dataset, *, data_id, start_date, end_date, token, timeou
         return _fail(FINMIND_STRICT_REJECTED)
     if not isinstance(body, dict):
         return _fail(FINMIND_STRICT_REJECTED)
-    if body.get("status") != 200:
+    jstatus = body.get("status")
+    if type(jstatus) is not int or jstatus != 200:       # 只收整數 200:拒 True／200.0／"200"／缺失(bool 與 float 的 == 會騙過 `!= 200`)
         return _fail(FINMIND_STRICT_TRANSIENT if _is_transient_status(body.get("status"))
                      else FINMIND_STRICT_REJECTED)
     data = body.get("data")

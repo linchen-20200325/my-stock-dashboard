@@ -220,6 +220,15 @@ class TestRefusedBeforeSending:
         "https://user:pw@api.finmindtrade.com/api/v4/data",     # userinfo
         "https://API.FINMINDTRADE.COM/api/v4/data",             # 大小寫變體
         "//api.finmindtrade.com/api/v4/data", "api.finmindtrade.com/api/v4/data", "", None, 123, b"https://api.finmindtrade.com/x",
+        # R23.136 黃3：整串全等；urlsplit 會淨化的字元（前導空白、內嵌 \t\r\n）、大寫 scheme、尾端 /、不同 path、query 一律拒
+        " https://api.finmindtrade.com/api/v4/data", "\thttps://api.finmindtrade.com/api/v4/data",
+        "https://api.finmindtrade.com/api/v4/data ", "https://api.finmindtrade.com/api/v4/data\n",
+        "https://api.finmind\ttrade.com/api/v4/data", "https://api.finmindtrade.com/api/\r\nv4/data",
+        "https://api.finmindtrade.com/ap\ni/v4/data", "HTTPS://api.finmindtrade.com/api/v4/data",
+        "https://api.finmindtrade.com/api/v4/data/", "https://api.finmindtrade.com/api/v4/data?x=1",
+        "https://api.finmindtrade.com/api/v4/data#frag", "https://api.finmindtrade.com/api/v3/data",
+        "https://api.finmindtrade.com/api/v4/DATA", "https://api.finmindtrade.com/api/v4", "https://api.finmindtrade.com",
+        "https://api.finmindtrade.com/", "https://api.finmindtrade.com/api/v4/d\u0430ta", "https://api.finmindtrade.com/api/v4/data\x00",
     ])
     def test_bad_url_never_sends(self, monkeypatch, factory, capsys, url):
         monkeypatch.setattr(fc, "FINMIND_API_URL", url)
@@ -238,6 +247,13 @@ class TestRefusedBeforeSending:
         assert factory["made"] == []
         out = capsys.readouterr()
         assert out.out == "" and out.err == ""
+
+    def test_allowed_url_constant_and_exact_url_passes(self, factory):
+        assert fc.STRICT_ALLOWED_URL == GOOD_URL == "https://api.finmindtrade.com/api/v4/data"
+        assert fc.FINMIND_API_URL == fc.STRICT_ALLOWED_URL
+        factory["resp"] = ok_resp()
+        df, failed = strict_get()
+        assert len(df) == 2 and failed == [] and factory["made"][0].calls[0]["url"] == GOOD_URL
 
     def test_token_default_empty_never_sends(self, factory):
         factory["resp"] = ok_resp()
@@ -426,6 +442,15 @@ class TestClassification:
         (FakeResp({"status": 403, "msg": REMOTE_MSG}), R),
         (FakeResp({"status": 422, "msg": REMOTE_MSG}), R),
         (FakeResp({"status": 400, "msg": REMOTE_MSG}), R),
+        # R23.136 黃5：status 只收整數 200（True／False／200.0／"200"／缺失／其他型別一律 rejected）
+        (FakeResp({"status": True, "data": [{"a": 1}]}), R),
+        (FakeResp({"status": False, "data": [{"a": 1}]}), R),
+        (FakeResp({"status": 200.0, "data": [{"a": 1}]}), R),
+        (FakeResp({"status": 200.0, "data": []}), R),
+        (FakeResp({"status": "200", "data": []}), R),
+        (FakeResp({"status": None, "data": [{"a": 1}]}), R),
+        (FakeResp({"status": [200], "data": [{"a": 1}]}), R),
+        (FakeResp({"data": []}), R),
         # schema 不符
         (FakeResp({"status": 200}), R),                           # 缺 data（預設路徑會當 0 列成功；嚴格模式拒絕）
         (FakeResp({"status": 200, "data": None}), R),
