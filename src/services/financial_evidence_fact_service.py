@@ -30,9 +30,13 @@
 ════════════════════════════════════════════════════════════════════
 本層刻意不做（日後接線須另案）
 ════════════════════════════════════════════════════════════════════
-- **不判 STALE**：新鮮度須沿既有季度過期契約 ``shared/staleness.quarterly_*`` 之後另案接入；
-  在有 STALE 判定之前，**不得接 UI**。⚠️ **``OK`` 的舊期財報不代表新鮮**：``OK`` 只說「這期有這個值」，
-  不說「這期仍是最新一期」。本層不使用 ``STALE``、``NOT_EVALUATED``、``JudgementState``。
+- **``FinancialEvidenceFact`` 本身不判 STALE**：事實物件不含新鮮度欄位、不使用 ``STALE``、
+  ``NOT_EVALUATED``、``JudgementState``，``_ALLOWED_STATES`` 不變。新鮮度由**獨立純函式**
+  ``judge_financial_evidence_freshness(fact, today=...)`` 提供（回傳獨立的 ``FinancialFreshnessJudgement``，
+  **不回寫 fact**），其規則**全部委派** ``shared/staleness.quarterly_*``（不自訂期限、不新增天數常數）。
+  該函式目前**仍 0 caller、仍不得接 UI**，須另案核准。⚠️ **``OK`` 的舊期財報不代表新鮮**：``OK`` 只說
+  「這期有這個值」，不說「這期仍是最新一期」；``current`` 也**不是**資料正確、**不是** PIT 已驗證、
+  **不是**投資判斷，``unknown`` **不等於** ``current``。
 - **PIT 不升格**：``period_end``（期間結束日）與 ``published_at``（來源宣告發布日）分欄保存，
   **``period_end`` 不得被當成公告日**；``pit_status`` 原樣傳遞（只有 ``unknown_publication_date`` /
   ``published_at_declared`` 兩值，永不出現「已驗證」），且須與 ``published_at`` 一致。
@@ -63,8 +67,9 @@
 9. ``basis`` ∈ ``BASIS_VALUES`` 或 None；``company_type`` ∈ ``COMPANY_TYPES``。
 10. ``limitations`` 原樣轉 ``tuple[str]``。
 
-§8.2 layer：L3 —— 零 I/O、零時鐘、零隨機、零 streamlit；只 import 標準庫、``src.compute.health.*`` 與
-``shared.ui2_contract.models``（不 import ``src.data``、不 import UI2 VM 層）。不改輸入。
+§8.2 layer：L3 —— 零 I/O、零時鐘、零隨機、零 streamlit；只 import 標準庫、``src.compute.health.*``、
+``shared.ui2_contract.models`` 與 ``shared.staleness``（L0，僅新鮮度判定；不 import ``src.data``、不 import UI2 VM 層）。
+不改輸入。
 """
 from __future__ import annotations
 
@@ -73,6 +78,11 @@ import math
 from collections.abc import Mapping as _AbcMapping
 from dataclasses import dataclass
 
+from shared.staleness import (
+    expected_latest_data_quarter,
+    quarterly_publication_due,
+    quarterly_release_status,
+)
 from shared.ui2_contract.models import FieldState
 from src.compute.health.financial_health_evidence import (
     BASIS_VALUES,
@@ -518,3 +528,168 @@ def _build(adapted: object) -> FinancialEvidenceFact:
         source=source, unit=unit, basis=basis, company_type=company_type,
         pit_status=pit_status, currency=currency,
         items=items, metrics=metrics, limitations=limitations)
+
+
+# ═══════════════════════════════════════════════════════════════════
+# 新鮮度判定（獨立純函式；不回寫 fact；0 caller；不得接 UI 直到另案核准）
+# ═══════════════════════════════════════════════════════════════════
+
+#: 新鮮度判定結果的狀態機器碼（⛔ 不是使用者文案；也**不是** ``FieldState``）。
+FRESHNESS_CURRENT = "current"      # periods_behind ≤ 0：就是（或比）預期最新一季（含緩衝）
+FRESHNESS_BEHIND = "behind"        # periods_behind ≥ 1：落後預期最新季至少一個發布期
+FRESHNESS_UNKNOWN = "unknown"      # 判不出來（未知 ≠ 新鮮）
+FRESHNESS_STATUSES = (FRESHNESS_CURRENT, FRESHNESS_BEHIND, FRESHNESS_UNKNOWN)
+
+#: ``unknown`` 的原因機器碼（皆非使用者文案）。
+FRESHNESS_REASON_NOT_QUARTER_END = "period_end_not_calendar_quarter_end"
+FRESHNESS_REASON_AFTER_TODAY = "period_end_after_today"
+FRESHNESS_REASON_UNDETERMINABLE = "staleness_undeterminable"
+FRESHNESS_REASON_CODES = (
+    FRESHNESS_REASON_NOT_QUARTER_END,
+    FRESHNESS_REASON_AFTER_TODAY,
+    FRESHNESS_REASON_UNDETERMINABLE,
+)
+
+
+def _is_calendar_quarter_end(d: _dt.date) -> bool:
+    """``d`` 是否恰為日曆季末日（3/31、6/30、9/30、12/31）。
+
+    **只用 ``shared.staleness`` 的公開 API 組合判斷，不在本檔另寫季末日常數**：
+    ``quarterly_publication_due(d)`` 取 ``d`` 所屬季的法定截止日，``expected_latest_data_quarter``
+    在該截止日（grace=0）回傳的就是該季的**標準季末日**；``d`` 必須恰等於它才算季末。
+    """
+    due = quarterly_publication_due(d)
+    if due is None:
+        return False
+    return expected_latest_data_quarter(today=due, grace_days=0) == d
+
+
+def _parse_iso_date(x: object, what: str) -> _dt.date:
+    """嚴格 ISO ``YYYY-MM-DD`` 字串 → 純 date（來回必須逐字相同）；否則 raise。"""
+    if not _is_nonempty_str(x):
+        _fail(f"{what} 必須是非空 ISO 日期字串，收到 {x!r}")
+    s = _plain_str(x, what)
+    try:
+        d = _dt.date.fromisoformat(s)
+    except ValueError:
+        _fail(f"{what} 不是合法 ISO 日期：{s!r}")
+    if _dt.date.isoformat(d) != s:
+        _fail(f"{what} 必須是 YYYY-MM-DD 正規 ISO 形式：{s!r}")
+    return d
+
+
+def _is_plain_int(x: object) -> bool:
+    return isinstance(x, int) and not isinstance(x, bool)
+
+
+@dataclass(frozen=True)
+class FinancialFreshnessJudgement:
+    """單期財報「是否為預期最新一季」的判定結果（獨立物件，**不回寫** ``FinancialEvidenceFact``）。
+
+    ``status`` 機器碼：``current`` / ``behind`` / ``unknown``。``unknown`` 時 ``periods_behind`` 與
+    ``overdue_days`` 皆 None 且 ``reason_code`` 非空；``current`` / ``behind`` 時 ``reason_code`` 為 None、
+    ``periods_behind`` 為 int（``current`` ≤ 0、``behind`` ≥ 1）、``overdue_days`` 為 ``≥ 0`` 的 int。
+    ``period_end``／``evaluated_on`` 為 ISO 日期字串（``evaluated_on`` = 呼叫端注入的基準日）。
+    不含分數、燈號、使用者文案。
+
+    ⚠️ ``current`` 可帶 ``overdue_days > 0``：下一季法定期限已過、但仍在 ``shared.staleness`` 緩衝期內
+    （例：``period_end=2025-09-30``、``today=2026-04-05`` → ``current`` / ``periods_behind=0`` /
+    ``overdue_days=5``）。**接 UI 的人不得只看 ``status`` 就顯示為「正常」**，須併看 ``overdue_days``。
+    ``periods_behind`` 為負＝比預期更新（合法，但可能是 ``period_end`` 填錯），數值原樣回傳。
+    """
+
+    period_end: str
+    evaluated_on: str
+    status: str
+    periods_behind: int | None
+    overdue_days: int | None
+    reason_code: str | None
+
+    def __post_init__(self) -> None:
+        pe = _parse_iso_date(self.period_end, "period_end")
+        ev = _parse_iso_date(self.evaluated_on, "evaluated_on")
+        if not isinstance(self.status, str) or self.status not in FRESHNESS_STATUSES:
+            _fail(f"status 不合法：{self.status!r}")
+        if self.status == FRESHNESS_UNKNOWN:
+            if self.periods_behind is not None or self.overdue_days is not None:
+                _fail("unknown 時 periods_behind／overdue_days 必須皆為 None（未知不得帶數字）")
+            if not isinstance(self.reason_code, str) or self.reason_code not in FRESHNESS_REASON_CODES:
+                _fail(f"unknown 必須帶合法 reason_code，收到 {self.reason_code!r}")
+            quarter_end = _is_calendar_quarter_end(pe)
+            if (self.reason_code == FRESHNESS_REASON_NOT_QUARTER_END) == quarter_end:
+                _fail("reason_code 與 period_end 是否為日曆季末日不一致")
+            if (self.reason_code == FRESHNESS_REASON_AFTER_TODAY) != (pe > ev) and quarter_end:
+                _fail("reason_code 與 period_end／evaluated_on 先後關係不一致")
+            return
+        if self.reason_code is not None:
+            _fail(f"{self.status} 時 reason_code 必須為 None，收到 {self.reason_code!r}")
+        if not _is_plain_int(self.periods_behind):
+            _fail(f"{self.status} 時 periods_behind 必須是 int，收到 {self.periods_behind!r}")
+        if not _is_plain_int(self.overdue_days) or self.overdue_days < 0:
+            _fail(f"{self.status} 時 overdue_days 必須是 >= 0 的 int，收到 {self.overdue_days!r}")
+        if self.status == FRESHNESS_CURRENT and self.periods_behind > 0:
+            _fail("current 時 periods_behind 必須 <= 0")
+        if self.status == FRESHNESS_BEHIND and self.periods_behind < 1:
+            _fail("behind 時 periods_behind 必須 >= 1")
+        if not _is_calendar_quarter_end(pe) or pe > ev:
+            _fail("current／behind 的 period_end 必須是不晚於 evaluated_on 的日曆季末日")
+
+
+def _unknown(period_end: str, evaluated_on: str, reason: str) -> FinancialFreshnessJudgement:
+    return FinancialFreshnessJudgement(
+        period_end=period_end, evaluated_on=evaluated_on, status=FRESHNESS_UNKNOWN,
+        periods_behind=None, overdue_days=None, reason_code=reason)
+
+
+def judge_financial_evidence_freshness(
+    fact: FinancialEvidenceFact, *, today: _dt.date,
+) -> FinancialFreshnessJudgement:
+    """判定 ``fact.period_end`` 這一期是否為「今天預期最新一季」。純函式、不改輸入、不讀時鐘。
+
+    ``today`` 必須由呼叫端注入（keyword-only、必填；不接受 datetime／str／None／bool）。
+    **全部規則委派 ``shared.staleness``**（``quarterly_release_status`` 等；法定截止日表與緩衝皆在該處），
+    本函式不自訂期限、不新增天數常數：
+
+    1. ``period_end`` 不是日曆季末日（3/31、6/30、9/30、12/31）→ ``unknown`` /
+       ``period_end_not_calendar_quarter_end``。**不**把它歸併進所屬季判定（那等於讓非季末日冒充季末）。
+    2. ``period_end`` 晚於 ``today`` → ``unknown`` / ``period_end_after_today``。
+    3. 否則取 ``quarterly_release_status(period_end, today=today)`` 的 ``(periods_behind, overdue_days)``，
+       任一為 None → ``unknown`` / ``staleness_undeterminable``；``periods_behind <= 0`` → ``current``，
+       ``>= 1`` → ``behind``；數值原樣回傳。
+
+    ⚠️ 語意界線（必讀）：
+    - 只用 ``fact.period_end``。**絕不**使用 ``published_at`` / ``pit_status`` 改變結果：``published_at`` 是
+      來源**宣告**、非驗證；本判定回答「這是不是預期最新一季」，不是「何時公布」，也**不**宣稱 PIT 已驗證。
+    - ``current`` **不是**資料正確、**不是** PIT 已驗證、**不是**投資判斷；``unknown`` **不等於** ``current``。
+    - ``current`` 可帶 ``overdue_days > 0``（下一季法定期限已過、仍在 ``shared.staleness`` 緩衝期內；例
+      ``period_end=2025-09-30``、``today=2026-04-05`` → ``current`` / ``periods_behind=0`` / ``overdue_days=5``），
+      **接 UI 的人不得只看 ``status`` 就顯示為「正常」**；``periods_behind`` 為負＝比預期更新（合法，但可能是
+      ``period_end`` 填錯），數值原樣回傳。
+    - 本函式目前 0 caller，**不得接 UI**，須另案核准。
+
+    Raises:
+        FinancialEvidenceFactError: ``fact`` 非 ``FinancialEvidenceFact``、``today`` 型別不合、
+            ``fact.period_end`` 非正規 ISO 日期字串，或 ``shared.staleness`` 丟出非預期例外（fail closed）。
+    """
+    if not isinstance(fact, FinancialEvidenceFact):
+        _fail(f"fact 必須是 FinancialEvidenceFact，收到 {type(fact).__name__}")
+    ev = _plain_date(today, "today")
+    pe = _parse_iso_date(fact.period_end, "period_end")
+    pe_s, ev_s = _dt.date.isoformat(pe), _dt.date.isoformat(ev)
+    try:
+        if not _is_calendar_quarter_end(pe):
+            return _unknown(pe_s, ev_s, FRESHNESS_REASON_NOT_QUARTER_END)
+        if pe > ev:
+            return _unknown(pe_s, ev_s, FRESHNESS_REASON_AFTER_TODAY)
+        behind, overdue = quarterly_release_status(pe, today=ev)
+    except FinancialEvidenceFactError:
+        raise
+    except Exception as exc:                                  # noqa: BLE001 — 一律 fail closed
+        raise FinancialEvidenceFactError(
+            f"shared.staleness 判定時丟出非預期例外（{type(exc).__name__}）") from None
+    if behind is None or overdue is None:
+        return _unknown(pe_s, ev_s, FRESHNESS_REASON_UNDETERMINABLE)
+    return FinancialFreshnessJudgement(
+        period_end=pe_s, evaluated_on=ev_s,
+        status=FRESHNESS_CURRENT if behind <= 0 else FRESHNESS_BEHIND,
+        periods_behind=behind, overdue_days=overdue, reason_code=None)
