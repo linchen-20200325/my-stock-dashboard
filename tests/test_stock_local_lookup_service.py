@@ -8,6 +8,7 @@ from __future__ import annotations
 import ast
 import errno
 import os
+import re
 import stat
 import threading
 from datetime import date, datetime, timedelta, timezone
@@ -1848,7 +1849,11 @@ class TestStaticGuards:
 
 # ── 「無 production caller」掃描（R23.65）：唯一合法引用＝repo 根的 app_ui2.py，且以 AST 鎖定形狀 ─────────────────────
 SVC_NAME = "stock_local_lookup_service"
-FN_NAME = "run_local_lookup"
+#: R23.99：核准的唯一入口＝薄入口 `run_local_lookup_with_research_evidence`（R23.95／R23.96；回傳既有 LocalLookupResponse）。**替換而非放寬**：
+#: 舊入口 `run_local_lookup` 在 app_ui2 的任何引用（import／Name／attribute／字串）一律違規（見 OLD_FN_NAME 檢查與 TestApprovedEntryIsTheThinEntry）。
+FN_NAME = "run_local_lookup_with_research_evidence"
+OLD_FN_NAME = "run_local_lookup"                 # 已被替換的舊入口（app_ui2 不得再引用）
+FN_PREFIX = "run_local_lookup"                   # 其他 production 檔的純文字掃描維持舊強度：舊名、with_evidence、薄入口三者皆含此前綴
 ENV_NAME = "UI2_LOCAL_OHLCV_DIR"
 TARGET_MODULE = "src.services.stock_local_lookup_service"
 SVC_REL = "src/services/stock_local_lookup_service.py"
@@ -1882,14 +1887,14 @@ def check_app_ui2_source(source: str) -> list[tuple[str, str]]:
     """app_ui2.py 的「唯一例外」形狀（AST）；回傳違規清單 [(kind, 訊息)]，空＝合規。
 
     **只要出現任一名稱（服務模組名／函式名／環境變數名）就走嚴格檢查；完全沒有引用（尚未接線）視為合規。**
-    鎖定：恰一個絕對 ImportFrom（module＝TARGET_MODULE、單一 name＝run_local_lookup、無 alias）；`run_local_lookup` 這個 Name 恰一次 Load、
-    且為 `run(..., local_lookup=(run_local_lookup if _read_local_ohlcv_opt_in() else None))` 的 IfExp.body；無 attribute／動態取用旁路；
+    鎖定：恰一個絕對 ImportFrom（module＝TARGET_MODULE、單一 name＝run_local_lookup_with_research_evidence、無 alias）；`run_local_lookup_with_research_evidence` 這個 Name 恰一次 Load、
+    且為 `run(..., local_lookup=(run_local_lookup_with_research_evidence if _read_local_ohlcv_opt_in() else None))` 的 IfExp.body；無 attribute／動態取用旁路；
     `UI2_LOCAL_OHLCV_DIR` 在非 docstring 字串常數中恰一個、且為函式 `_read_local_ohlcv_opt_in` 內 `os.environ.get(...)` 的第一個參數。"""
     try:
         tree = ast.parse(source)
     except SyntaxError:
         return [(KIND_MODULE, "syntax_error")]
-    if not any(x in source for x in (SVC_NAME, FN_NAME, ENV_NAME)):
+    if not any(x in source for x in (SVC_NAME, FN_PREFIX, ENV_NAME)):
         return []                                  # 尚未接線（整合前的狀態）：沒有任何引用 → 沒有東西要鎖
     out: list[tuple[str, str]] = []
     parents: dict[ast.AST, ast.AST] = {}
@@ -1914,7 +1919,7 @@ def check_app_ui2_source(source: str) -> list[tuple[str, str]]:
             mod = n.module or ""
             names = [a.name for a in n.names]
             touches = (SVC_NAME in mod or mod.split(".")[0] in _BANNED_DYNAMIC_NAMES
-                       or any(SVC_NAME in x or x == FN_NAME or x in _BANNED_DYNAMIC_NAMES for x in names))
+                       or any(SVC_NAME in x or x in (FN_NAME, OLD_FN_NAME) or x in _BANNED_DYNAMIC_NAMES for x in names))
             if not touches:
                 continue
             if (n.level == 0 and mod == TARGET_MODULE and len(n.names) == 1 and n.names[0].name == FN_NAME
@@ -1925,20 +1930,22 @@ def check_app_ui2_source(source: str) -> list[tuple[str, str]]:
     if approved != 1:
         out.append((KIND_MODULE, f"approved_import_count={approved}"))
 
-    # 2) attribute／動態取用旁路、字串常數
+    # 2) attribute／動態取用旁路、字串常數（含：舊入口 `run_local_lookup` 的任何形式引用＝違規；R23.99「替換而非放寬」）
     env_consts = []
     for n in ast.walk(tree):
-        if isinstance(n, ast.Attribute) and (n.attr in (FN_NAME, SVC_NAME) or n.attr in _BANNED_DYNAMIC_NAMES):
+        if isinstance(n, ast.Attribute) and (n.attr in (FN_NAME, OLD_FN_NAME, SVC_NAME) or n.attr in _BANNED_DYNAMIC_NAMES):
             out.append((KIND_MODULE, f"attribute:{n.attr}"))
-        elif isinstance(n, ast.Name) and (n.id == SVC_NAME or n.id in _BANNED_DYNAMIC_NAMES):
+        elif isinstance(n, ast.Name) and (n.id == SVC_NAME or n.id == OLD_FN_NAME or n.id in _BANNED_DYNAMIC_NAMES):
             out.append((KIND_MODULE, f"name:{n.id}"))
         elif isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in doc_ids:
             if FN_NAME in n.value or SVC_NAME in n.value:
                 out.append((KIND_MODULE, "string_constant_names_the_service"))
+            if re.search(r"\brun_local_lookup\b", n.value):               # 舊入口名（以字界比對：不誤傷 FN_NAME 前綴）
+                out.append((KIND_MODULE, "string_constant_names_the_old_entry"))
             if ENV_NAME in n.value:
                 env_consts.append(n)
 
-    # 3) run_local_lookup 的 Name：恰一次 Load，且在核准的條件式注入位置
+    # 3) run_local_lookup_with_research_evidence 的 Name：恰一次 Load，且在核准的條件式注入位置
     fn_names = [n for n in ast.walk(tree) if isinstance(n, ast.Name) and n.id == FN_NAME]
     if any(not isinstance(n.ctx, ast.Load) for n in fn_names):
         out.append((KIND_MODULE, "run_local_lookup_rebound"))
@@ -1998,19 +2005,19 @@ def scan_production(root: Path) -> list[tuple[str, str, str]]:
         if rel == APP_UI2_REL:
             hits += [(rel, k, m) for k, m in check_app_ui2_source(text)]
             continue
-        for name, kind in ((SVC_NAME, KIND_MODULE), (FN_NAME, KIND_MODULE), (ENV_NAME, KIND_ENV)):
+        for name, kind in ((SVC_NAME, KIND_MODULE), (FN_PREFIX, KIND_MODULE), (ENV_NAME, KIND_ENV)):
             if name in text:
                 hits.append((rel, kind, name))
     return hits
 
 
-GOOD_APP_UI2 = '''"""docstring 內提到 UI2_LOCAL_OHLCV_DIR 與 run_local_lookup 不算引用。"""
+GOOD_APP_UI2 = '''"""docstring 內提到 UI2_LOCAL_OHLCV_DIR 與 run_local_lookup_with_research_evidence 不算引用。"""
 import os
 
 import streamlit as st
 
 from src.services.connection_diag_service import run_connection_check
-from src.services.stock_local_lookup_service import run_local_lookup  # noqa: E402
+from src.services.stock_local_lookup_service import run_local_lookup_with_research_evidence  # noqa: E402
 from src.ui2.shell import run
 
 
@@ -2024,7 +2031,7 @@ def _read_local_ohlcv_opt_in() -> bool:
 
 
 run(diag_check=run_connection_check, lookup_input=False,
-    local_lookup=(run_local_lookup if _read_local_ohlcv_opt_in() else None))
+    local_lookup=(run_local_lookup_with_research_evidence if _read_local_ohlcv_opt_in() else None))
 '''
 
 
@@ -2063,7 +2070,7 @@ class TestNoProductionCaller:
         for p in paths:
             if p.is_file():
                 text = p.read_text(encoding="utf-8", errors="replace")
-                assert SVC_NAME not in text and FN_NAME not in text, p.name
+                assert SVC_NAME not in text and FN_PREFIX not in text, p.name
                 assert ENV_NAME not in text, p.name
 
     # ── 負控：對 tmp 根餵入變體，證明檢查「必紅」（不改真檔）──────────────────────────
@@ -2075,7 +2082,7 @@ class TestNoProductionCaller:
         unwired = 'import os\n\nrun(local_lookup=None)\n'
         assert check_app_ui2_source(unwired) == []
         assert check_app_ui2_source(unwired + "# comment only\n") == []
-        assert check_app_ui2_source(unwired + "X = 'run_local_lookup'\n") != []
+        assert check_app_ui2_source(unwired + "X = 'run_local_lookup_with_research_evidence'\n") != []
 
     def test_control_service_file_itself_is_exempt_but_only_at_its_exact_path(self, tmp_path):
         body = f"{FN_NAME} {ENV_NAME} {SVC_NAME}\n"
@@ -2104,18 +2111,18 @@ class TestNoProductionCaller:
         assert scan_production(_mk_root(tmp_path, files)) != [], label
 
     @pytest.mark.parametrize("label,source", [
-        ("alias", _variant("import run_local_lookup  #", "import run_local_lookup as x  #").replace("run_local_lookup if", "x if")),
-        ("multi_symbol", _variant("import run_local_lookup  #", "import run_local_lookup, other  #")),
-        ("star_import", _variant("import run_local_lookup  #", "import *  #")),
-        ("relative_import", _variant("from src.services.stock_local_lookup_service import run_local_lookup",
-                                     "from .services.stock_local_lookup_service import run_local_lookup")),
+        ("alias", _variant("import run_local_lookup_with_research_evidence  #", "import run_local_lookup_with_research_evidence as x  #").replace("run_local_lookup_with_research_evidence if", "x if")),
+        ("multi_symbol", _variant("import run_local_lookup_with_research_evidence  #", "import run_local_lookup_with_research_evidence, other  #")),
+        ("star_import", _variant("import run_local_lookup_with_research_evidence  #", "import *  #")),
+        ("relative_import", _variant("from src.services.stock_local_lookup_service import run_local_lookup_with_research_evidence",
+                                     "from .services.stock_local_lookup_service import run_local_lookup_with_research_evidence")),
         ("relative_import_with_the_same_module_text",
-         _variant("from src.services.stock_local_lookup_service import run_local_lookup",
-                  "from .src.services.stock_local_lookup_service import run_local_lookup")),
-        ("wrong_module_same_name", _variant("from src.services.stock_local_lookup_service import run_local_lookup",
-                                            "from src.services.other import run_local_lookup")),
+         _variant("from src.services.stock_local_lookup_service import run_local_lookup_with_research_evidence",
+                  "from .src.services.stock_local_lookup_service import run_local_lookup_with_research_evidence")),
+        ("wrong_module_same_name", _variant("from src.services.stock_local_lookup_service import run_local_lookup_with_research_evidence",
+                                            "from src.services.other import run_local_lookup_with_research_evidence")),
         ("second_import_statement", GOOD_APP_UI2 + f"\nfrom {TARGET_MODULE} import {FN_NAME}\n"),
-        ("no_import_at_all", _variant("from src.services.stock_local_lookup_service import run_local_lookup  # noqa: E402\n", "")),
+        ("no_import_at_all", _variant("from src.services.stock_local_lookup_service import run_local_lookup_with_research_evidence  # noqa: E402\n", "")),
         ("second_env_literal_in_another_function",
          GOOD_APP_UI2 + "\ndef _other():\n    return os.environ.get('UI2_LOCAL_OHLCV_DIR')\n"),
         ("second_env_literal_plain_assignment", GOOD_APP_UI2 + "\nX = 'UI2_LOCAL_OHLCV_DIR'\n"),
@@ -2124,13 +2131,13 @@ class TestNoProductionCaller:
          _variant('os.environ.get("UI2_LOCAL_OHLCV_DIR")', 'os.environ.get("UI2_" + "LOCAL_OHLCV_DIR")')),
         ("env_literal_not_first_argument", _variant('os.environ.get("UI2_LOCAL_OHLCV_DIR")', 'os.environ.get("X", "UI2_LOCAL_OHLCV_DIR")')),
         ("env_literal_in_wrong_function", _variant("def _read_local_ohlcv_opt_in()", "def _other_fn()")),
-        ("unconditional_injection", _variant("local_lookup=(run_local_lookup if _read_local_ohlcv_opt_in() else None)",
-                                             "local_lookup=run_local_lookup")),
+        ("unconditional_injection", _variant("local_lookup=(run_local_lookup_with_research_evidence if _read_local_ohlcv_opt_in() else None)",
+                                             "local_lookup=run_local_lookup_with_research_evidence")),
         ("constant_true_condition", _variant("if _read_local_ohlcv_opt_in() else None", "if True else None")),
         ("other_condition_function", _variant("if _read_local_ohlcv_opt_in() else None", "if _read_diag_flag() else None")),
         ("condition_with_args", _variant("if _read_local_ohlcv_opt_in() else None", "if _read_local_ohlcv_opt_in(1) else None")),
         ("else_branch_not_none", _variant("if _read_local_ohlcv_opt_in() else None", "if _read_local_ohlcv_opt_in() else 0")),
-        ("wrong_keyword", _variant("local_lookup=(run_local_lookup", "other_kw=(run_local_lookup")),
+        ("wrong_keyword", _variant("local_lookup=(run_local_lookup_with_research_evidence", "other_kw=(run_local_lookup_with_research_evidence")),
         ("second_name_reference", GOOD_APP_UI2 + f"\n_x = {FN_NAME}\n"),
         ("second_reference_nested_deeper_than_the_approved_one",
          GOOD_APP_UI2 + f"\ndef _f():\n    if True:\n        for _ in []:\n            return [{FN_NAME}]\n"),
@@ -2153,7 +2160,7 @@ class TestNoProductionCaller:
         ("service_name_in_a_string", GOOD_APP_UI2 + f"\nS = '{SVC_NAME}'\n"),
         ("syntax_error", "def broken(:\n"),
         ("docstring_only_mention_is_not_a_valid_reference",
-         '"""UI2_LOCAL_OHLCV_DIR run_local_lookup stock_local_lookup_service"""\nimport os\n'),
+         '"""UI2_LOCAL_OHLCV_DIR run_local_lookup_with_research_evidence stock_local_lookup_service"""\nimport os\n'),
     ])
     def test_control_app_ui2_shape_violations_turn_red(self, tmp_path, label, source):
         assert check_app_ui2_source(source) != [], label
@@ -2164,6 +2171,71 @@ class TestNoProductionCaller:
         only_doc = GOOD_APP_UI2.replace('os.environ.get("UI2_LOCAL_OHLCV_DIR")', 'os.environ.get("X")')
         assert any(k == KIND_ENV for k, _ in check_app_ui2_source(only_doc))
         assert check_app_ui2_source(GOOD_APP_UI2) == []             # GOOD 的 docstring 內有該名稱，仍合規
+
+
+class TestApprovedEntryIsTheThinEntry:
+    """R23.99：app_ui2 的核准注入點由 `run_local_lookup` **替換**為薄入口 `run_local_lookup_with_research_evidence`。
+    本類別證明那是「替換」而非「放寬」：舊入口、tuple 旁路入口、新舊並取、別名、跨位置引用一律紅；新入口僅原單一點、無別名才合法。"""
+
+    def test_the_approved_name_is_the_thin_entry_and_it_exists_with_the_same_signature(self):
+        assert FN_NAME == "run_local_lookup_with_research_evidence" and OLD_FN_NAME == "run_local_lookup"
+        assert FN_PREFIX == OLD_FN_NAME and FN_NAME.startswith(FN_PREFIX) and FN_NAME != OLD_FN_NAME
+        assert callable(getattr(svc, FN_NAME)) and callable(getattr(svc, OLD_FN_NAME))
+        assert list(_inspect.signature(getattr(svc, FN_NAME)).parameters) == list(_inspect.signature(svc.run_local_lookup).parameters)
+        assert f"{TARGET_MODULE}" == f"src.services.{SVC_NAME}"
+
+    def test_the_control_good_source_uses_only_the_thin_entry(self):
+        assert check_app_ui2_source(GOOD_APP_UI2) == []
+        body = GOOD_APP_UI2.split('"""', 2)[2]                                       # 去掉 docstring
+        assert FN_NAME in body and not re.search(r"\brun_local_lookup\b", body)
+
+    OLD_IMPORT = f"from {TARGET_MODULE} import {OLD_FN_NAME}  # noqa: E402\n"
+    NEW_IMPORT = f"from {TARGET_MODULE} import {FN_NAME}  # noqa: E402\n"
+
+    @pytest.mark.parametrize("label,source", [
+        ("old_entry_replaces_the_new_one", GOOD_APP_UI2.replace(FN_NAME, OLD_FN_NAME)),                     # 原核准形狀換回舊入口
+        ("old_import_only_new_name_used", GOOD_APP_UI2.replace(NEW_IMPORT, OLD_IMPORT)),                     # 只 import 舊的、卻用新名（亦必紅）
+        ("both_entries_imported_in_two_statements", GOOD_APP_UI2.replace(NEW_IMPORT, NEW_IMPORT + OLD_IMPORT)),
+        ("both_entries_imported_in_one_statement",
+         GOOD_APP_UI2.replace(NEW_IMPORT, f"from {TARGET_MODULE} import {FN_NAME}, {OLD_FN_NAME}  # noqa: E402\n")),
+        ("new_entry_aliased_to_the_old_name",
+         GOOD_APP_UI2.replace(NEW_IMPORT, f"from {TARGET_MODULE} import {FN_NAME} as {OLD_FN_NAME}  # noqa: E402\n").replace(
+             f"({FN_NAME} if", f"({OLD_FN_NAME} if")),
+        ("tuple_side_channel_entry_instead", GOOD_APP_UI2.replace(FN_NAME, "run_local_lookup_with_evidence")),    # 回 tuple 的旁路入口不是核准入口
+        ("old_entry_as_an_extra_name_reference", GOOD_APP_UI2 + f"\n_x = {OLD_FN_NAME}\n"),
+        ("old_entry_as_an_attribute", GOOD_APP_UI2 + f"\nimport {TARGET_MODULE} as m\nm.{OLD_FN_NAME}\n"),
+        ("old_entry_in_a_string", GOOD_APP_UI2 + f"\nS = '{OLD_FN_NAME}'\n"),
+        ("old_entry_attribute_on_an_unrelated_object", GOOD_APP_UI2 + f"\nimport sys\nsys.{OLD_FN_NAME}\n"),
+        ("old_entry_imported_from_an_unrelated_module", GOOD_APP_UI2 + f"\nfrom src.other import {OLD_FN_NAME}\n"),
+        ("new_entry_aliased_to_its_own_name", GOOD_APP_UI2.replace(NEW_IMPORT, f"from {TARGET_MODULE} import {FN_NAME} as {FN_NAME}  # noqa: E402\n")),
+        ("old_entry_injected_alongside_the_new_one",
+         GOOD_APP_UI2.replace(f"local_lookup=({FN_NAME} if", f"local_lookup=({OLD_FN_NAME} if {FN_NAME} else {FN_NAME} if")),
+        ("new_entry_second_load", GOOD_APP_UI2 + f"\n_y = {FN_NAME}\n"),
+        ("new_entry_unconditional", GOOD_APP_UI2.replace(f"local_lookup=({FN_NAME} if _read_local_ohlcv_opt_in() else None)",
+                                                         f"local_lookup={FN_NAME}")),
+        ("new_entry_in_the_wrong_keyword", GOOD_APP_UI2.replace(f"local_lookup=({FN_NAME}", f"diag_check=({FN_NAME}")),
+        ("new_entry_wrong_module", GOOD_APP_UI2.replace(NEW_IMPORT, f"from src.services.other import {FN_NAME}\n")),
+        ("new_entry_relative_import", GOOD_APP_UI2.replace(NEW_IMPORT, f"from .services.{SVC_NAME} import {FN_NAME}\n")),
+        ("new_entry_rebound", GOOD_APP_UI2 + f"\n{FN_NAME} = None\n"),
+        ("no_import_at_all", GOOD_APP_UI2.replace(NEW_IMPORT, "")),
+    ])
+    def test_replacement_not_loosening_every_other_shape_turns_red(self, tmp_path, label, source):
+        assert source != GOOD_APP_UI2, label                                          # 變體確實改動了夾具
+        ast.parse(source)                                                              # 語法合法：紅燈必須來自形狀規則，而不是語法錯誤
+        assert ('module', 'syntax_error') not in check_app_ui2_source(source), label
+        assert check_app_ui2_source(source) != [], label
+        assert scan_production(_mk_root(tmp_path, {APP_UI2_REL: source})) != [], label
+
+    @pytest.mark.parametrize("name", [OLD_FN_NAME, "run_local_lookup_with_evidence", FN_NAME])
+    def test_any_other_production_file_mentioning_any_entry_name_turns_red(self, tmp_path, name):
+        files = {APP_UI2_REL: GOOD_APP_UI2, "src/other.py": f"# {name}\n"}
+        assert scan_production(_mk_root(tmp_path, files)) != []
+
+    def test_the_old_entry_check_cannot_be_satisfied_by_a_substring_trick(self):
+        """舊名檢查以字界比對：新入口名（含舊名前綴）本身不被誤判成舊入口；字串中的獨立舊名則必紅。"""
+        assert check_app_ui2_source(GOOD_APP_UI2 + f"\nS2 = 'see {FN_NAME}'\n") != []            # 新名出現在字串＝既有規則違規（非舊名誤判）
+        assert not any(m == "string_constant_names_the_old_entry" for _k, m in check_app_ui2_source(GOOD_APP_UI2 + f"\nS2 = 'see {FN_NAME}'\n"))
+        assert any(m == "string_constant_names_the_old_entry" for _k, m in check_app_ui2_source(GOOD_APP_UI2 + f"\nS3 = 'x {OLD_FN_NAME} y'\n"))
 
 
 def test_module_import_is_side_effect_free_on_filesystem(monkeypatch):
