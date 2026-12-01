@@ -118,7 +118,7 @@ class TestNoEvidenceIsIdentity:
                                                           "as_of_text", "fetched_at_text", "source_text", "ohlcv", "indicators", "notes", "research_text"]
         assert dataclasses.fields(LocalLookupResultVM)[-1].default is None
         assert [f.name for f in dataclasses.fields(LocalLookupEvidenceSection)] == [
-            "source_text", "as_of_text", "fetched_at_text", "freshness_label", "freshness_text", "freshness_tone", "limitations_label",
+            "title", "source_text", "as_of_text", "fetched_at_text", "freshness_label", "freshness_text", "freshness_tone", "limitations_label",
             "limitations", "session_text"]
 
     def test_response_accepts_the_vm_with_evidence_and_public_response_fields_are_unchanged(self):

@@ -90,6 +90,7 @@ TEXT_LOCAL_FAILED_NOTICE = NOTICE_TEXT[QuoteViewState.FETCH_FAILED] or ""
 SOURCE_SEP = "｜"
 
 # ── 研究證據區字樣（⚠️ 皆為候選，待 Copy Gate；重用既有者已標註）──────────────────────────
+TEXT_EVID_TITLE = "研究證據"                              # 區塊小標（P-M3d 候選；與「🤖 研究解釋：尚未啟用 ⬜」區分）
 TEXT_EVID_FRESHNESS_LABEL = "新鮮度"
 TEXT_EVID_FRESH = "資料日在規則內"                    # 同 `src/services/ui2/data_page` 的 ITEM_TEXT_IN_RULE（測試逐字比對；L0 不得 import L3）
 TEXT_EVID_STALE_FMT = TEXT_STALE_DAYS_FMT            # 既有「⚠ 過期 {n} 天」
@@ -133,6 +134,7 @@ class LocalLookupCell:
 @dataclass(frozen=True)
 class LocalLookupEvidenceSection:
     """研究證據區（唯讀、只有顯示字串與 tone；L5 只吃它）。`limitations` 為證據句**逐字**（已去重、不含 session-only canonical 句）。"""
+    title: str
     source_text: str
     as_of_text: str
     fetched_at_text: str
@@ -374,7 +376,7 @@ def with_research_evidence(vm: LocalLookupResultVM, evidence: "StockResearchEvid
             seen.add(sentence)
             lims.append(sentence)
         section = LocalLookupEvidenceSection(
-            source_text=source, as_of_text=vm.as_of_text, fetched_at_text=fetched,
+            title=TEXT_EVID_TITLE, source_text=source, as_of_text=vm.as_of_text, fetched_at_text=fetched,
             freshness_label=TEXT_EVID_FRESHNESS_LABEL, freshness_text=fresh_text, freshness_tone=tone,
             limitations_label=TEXT_EVID_LIMITATIONS_LABEL, limitations=tuple(lims), session_text=TEXT_EVID_SESSION_ONLY_UI)
         head = {}
