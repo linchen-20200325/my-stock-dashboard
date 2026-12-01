@@ -66,6 +66,16 @@ L3。可 import L0（`shared.*`）、L1（`src.data.stock.*`）、L2（`src.comp
 不記 log（本檔守衛禁用 logging；失敗值＝`None`）；`BaseException` 不吞；證據只存在於本次回傳值，**不存 session／cache／檔／Sheet**。
 `run_local_lookup` 本身的簽名與行為不變；L0 `LocalLookupResponse`／VM 尚無承載欄位（由 B 後續接 L0／L5），故以回傳 tuple 旁路交付。
 
+═══ 薄入口：`run_local_lookup_with_research_evidence`（R23.95／R23.96；回傳**既有** `LocalLookupResponse`）═══
+簽名與 `run_local_lookup` 完全相同。內部**只呼叫一次** `run_local_lookup_with_evidence`（同次解析、同次 facts；不重讀檔、不重算），再以 L0 純呈現 helper
+`with_research_evidence(response.vm, evidence)` 把證據掛成 VM 的可選唯讀欄位 `vm.research_evidence`，放回新的 `LocalLookupResponse`（其餘欄位原樣）。
+- **無證據分支逐位元不變**：證據為 None、回應非 ok／無 vm／`vm.has_data` 為 False（list、錯代號、任何失敗、旗標關）→ **回傳原 response 物件本身**。
+- **證據分支失敗隔離**：helper 擲 `LocalLookupEvidenceError`／任何 `Exception`（含代號或資料日與證據不符、新鮮度矛盾）→ 回原 response（證據清除、價量保留、無原文）；
+  `BaseException` 不吞。只此一處捕捉，**不吞原查詢失敗**。
+- **新鮮度未知（`days=None`／負值）**：quote／chip 沿用 `_assemble` 既有行為（無證據輸出不變，仍視為過期）；**證據分支**由 L0 helper 以既有「⬜ 無法判定」取代卡頭，
+  不得同時出現「資料正常」「資料過期」（由測試以 helper 實際輸出釘住）。本層不改正式規則。
+- 不把 tuple／證據物件交給 L5／session；無持久化、無模組層可變狀態、無 logging（本檔守衛禁用）。
+
 ═══ 據實限制（NV）═══
 - **中間目錄元件競態**：檔名以 dir_fd＋O_NOFOLLOW 開啟，fd 取得之後的目錄替換無效。「`Path.resolve()` → `stat(ctrl)`」之間
   的替換會讓 stat 與 open 一起看到被換掉的目錄，inode 比對抓不到，所以**唯一的防線是 Linux `/proc/self/fd` 真實路徑二次檢查**；
@@ -109,7 +119,7 @@ from shared.ui2_contract.local_lookup_request import (
     LocalLookupResponse,
     LocalProof,
 )
-from shared.ui2_contract.local_lookup_result import build_local_lookup_result
+from shared.ui2_contract.local_lookup_result import build_local_lookup_result, with_research_evidence
 from shared.ui2_contract.quote_view import VALUE_BEARING, build_quote_view
 from shared.ui2_contract.stock_research_evidence import StockResearchEvidence
 from shared.ui2_contract.target_selection import parse_ticker_input
@@ -446,6 +456,23 @@ def run_local_lookup_with_evidence(
                                  evidence_sink=sink)
     evidence = sink[0] if (sink and response.ok and response.op == OP_QUERY) else None
     return response, evidence
+
+
+def run_local_lookup_with_research_evidence(
+        request: LocalLookupRequest, *, environ: Mapping[str, str] | None = None, now: datetime | None = None,
+        repo_root: object = None, cwd: object = None, os_name: str | None = None) -> LocalLookupResponse:
+    """薄入口（見模組 docstring「薄入口」）：回傳既有 `LocalLookupResponse`；證據成功時 `vm.research_evidence` 有值，否則回原 response 本身。"""
+    response, evidence = run_local_lookup_with_evidence(
+        request, environ=environ, now=now, repo_root=repo_root, cwd=cwd, os_name=os_name)
+    vm = response.vm
+    if evidence is None or not response.ok or vm is None or not vm.has_data:
+        return response                                       # 無證據分支：原 response 物件本身（逐位元不變）
+    try:
+        new_vm = with_research_evidence(vm, evidence)
+    except Exception:                                         # noqa: BLE001 — 只在證據分支：證據清除、價量保留、不帶原文；BaseException 照常傳播
+        return response
+    return LocalLookupResponse(op=response.op, ok=response.ok, reason_code=response.reason_code,
+                               filenames=response.filenames, vm=new_vm)
 
 
 def _run_local_lookup(request: LocalLookupRequest, *, environ: Mapping[str, str] | None, now: datetime | None,
