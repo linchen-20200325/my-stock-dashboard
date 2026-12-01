@@ -877,12 +877,36 @@ class TestNoProductionCaller:
     #: 第二個合法引用者（R23.91 平表解析器；L1→L1，委派單代號解析器逐列判定；其測試鎖定只 import 公開符號）。
     TABLE_REL = "src/data/stock/twse_daily_table.py"
     BRIDGE_ALLOWED_NAMES = {"SOURCE_LABEL", "TwseDailyOhlcv"}
+    #: 第三個合法引用者（R23.122 方案 B：L3 薄入口內的表頭分流）：只可 `from … import parse_twse_daily_ohlcv_csv`（單一具名符號）；
+    #: 不得 import 模組本身／結果型別 `TwseDailyOhlcv`／其他常數；其餘 production 檔一律仍禁止。
+    LOOKUP_REL = "src/services/stock_local_lookup_service.py"
+    LOOKUP_ALLOWED_NAMES = {"parse_twse_daily_ohlcv_csv"}
 
     def test_no_production_file_references_it(self):
         hits = [p.relative_to(ROOT).as_posix() for p in self._files()
-                if p.resolve() != MOD_PATH and p.relative_to(ROOT).as_posix() not in (self.BRIDGE_REL, self.TABLE_REL)
+                if p.resolve() != MOD_PATH
+                and p.relative_to(ROOT).as_posix() not in (self.BRIDGE_REL, self.TABLE_REL, self.LOOKUP_REL)
                 and any(n in p.read_text(encoding="utf-8", errors="replace") for n in self.NAMES)]
         assert hits == []
+
+    def test_the_lookup_service_references_only_the_parse_function_by_a_single_named_import(self):
+        p = ROOT / self.LOOKUP_REL
+        if not p.exists():
+            pytest.skip("L3 薄入口檔不存在")
+        src = p.read_text(encoding="utf-8")
+        assert "TwseDailyOhlcv" not in src                           # 不用結果型別名（含 docstring／字串）
+        tree = ast.parse(src)
+        imported = []
+        for n in ast.walk(tree):
+            if isinstance(n, ast.ImportFrom) and (n.module or "").endswith("twse_daily_ohlcv"):
+                assert n.level == 0 and n.module == _TWSE_MODULE
+                imported += [(a.name, a.asname) for a in n.names]
+            elif isinstance(n, ast.ImportFrom):
+                assert "twse_daily_ohlcv" not in "".join(a.name for a in n.names)          # `from src.data.stock import twse_daily_ohlcv`
+            elif isinstance(n, ast.Import):
+                assert not any("twse_daily_ohlcv" in a.name for a in n.names)
+        assert imported == [("parse_twse_daily_ohlcv_csv", None)]                           # 單一符號、無別名、無第二個 import 陳述
+        assert {n for n, _ in imported} <= self.LOOKUP_ALLOWED_NAMES
 
     def test_the_only_referencer_is_the_source_adapter_and_only_for_the_two_symbols(self):
         p = ROOT / self.BRIDGE_REL
