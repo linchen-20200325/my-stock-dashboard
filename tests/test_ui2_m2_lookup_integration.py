@@ -1,7 +1,7 @@
-"""M2「本機日K檔查一檔」整合測試：真 `run_local_lookup`（L3）＋真 L5 邊界（views/target.py）＋真 L0／L1／L2，經 `app_ui2.py` 以 Streamlit AppTest 驅動。
+"""M2「本機日K檔查一檔」整合測試：真 `run_local_lookup_with_research_evidence`（L3）＋真 L5 邊界（views/target.py）＋真 L0／L1／L2，經 `app_ui2.py` 以 Streamlit AppTest 驅動。
 
 取代 B 舊分支（ccr-0a83cbcc-nq4xl0@9875716d）針對 FinMind 抓取橋的同名測試（那份用「測試內替身」對映 #1289／#1290 的 API；
-本機檔路徑走 `run_local_lookup`，不一對一，故改寫為對真模組的整合測試，且無任何「設計性轉紅」測試）。
+本機檔路徑走 `run_local_lookup_with_research_evidence`，不一對一，故改寫為對真模組的整合測試，且無任何「設計性轉紅」測試）。
 
 全離線：合成 CSV 放 **repo 外** `tmp_path`；環境變數 `UI2_LOCAL_OHLCV_DIR` 由 monkeypatch 設定；`st.context.headers` 以
 `streamlit.runtime.context.StreamlitHeaders` **真型別**注入（AppTest 無法直接指定請求標頭，故 patch `st.context`）；
@@ -88,13 +88,13 @@ def world(tmp_path, monkeypatch):
     monkeypatch.setattr(st, "context", ctx, raising=False)
     monkeypatch.setattr(st, "get_option", lambda k: bind["v"] if k == "server.address" else real_get_option(k))
     calls = []
-    real_run = svc.run_local_lookup
+    real_run = svc.run_local_lookup_with_research_evidence
 
     def spy(request, **kw):
         calls.append(request)
         return real_run(request, **kw)
 
-    monkeypatch.setattr(svc, "run_local_lookup", spy)
+    monkeypatch.setattr(svc, "run_local_lookup_with_research_evidence", spy)
     return SimpleNamespace(data=data, ctx=ctx, bind=bind, calls=calls, monkeypatch=monkeypatch, tmp=tmp_path)
 
 
@@ -206,7 +206,7 @@ def test_callable_existing_is_not_an_opt_in():
     tree = ast.parse(src)
     fn = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "_read_local_ohlcv_opt_in")
     body = "\n".join(ast.unparse(st_) for st_ in fn.body[1:])                  # 不含 docstring
-    assert "UI2_LOCAL_OHLCV_DIR" in body and "run_local_lookup" not in body and "secrets" not in body
+    assert "UI2_LOCAL_OHLCV_DIR" in body and "run_local_lookup_with_research_evidence" not in body and "secrets" not in body
     assert "ui2_dev" not in body
 
 
@@ -231,14 +231,15 @@ def test_query_ok_shows_all_required_fields_and_copy(world):
     t = visible(h)
     end = (_today() - timedelta(days=1)).isoformat()
     for s in ("資料正常", "0050", "130.00", f"資料日 {end}", "抓取時間未知", "使用者自述，未經系統驗證",
-              "價格口徑由使用者聲明為未調整原始價，系統未驗證；除權息日前後指標可能失真", "日K非即時",
+              "價格口徑由使用者聲明為未調整原始價，系統未驗證。", "除權息日前後指標可能失真。", "日K非即時",         # R23.97：口徑句改由研究證據逐字提供（兩句）
               "🤖 研究解釋：尚未啟用 ⬜", "MA20", "MA240", "乖離20", "量比5", "支撐", "壓力"):
         assert s in t, s
     assert "價格為原始未調整價（未還原除權息）" not in h
     assert [c.op for c in world.calls][:1] == [OP_LIST] and OP_QUERY in [c.op for c in world.calls]
     assert cell(h, "volume") == ("0", "1,029")                       # 量為原值，不標股／張
-    assert "股" not in t.replace("使用者", "") and "張" not in t
-    assert cell(h, "ma240")[0] == "1" and cell(h, "ma240")[1] == LLR.TEXT_MISSING   # 30 根算不出 MA240 → 缺值字樣，不是 0
+    assert "下列指標根數不足而無法計算：MA60、MA120、MA240。" in t                              # R23.102：原因不得遺失（限制列）
+    assert "股" not in t.replace("使用者", "").replace("正式台股趨勢判斷", "") and "張" not in t      # R23.97：證據限制句逐字含「台股」（非量的單位標註），僅放行該片語
+    assert cell(h, "ma240")[0] == "1" and cell(h, "ma240")[1] == LLR.TEXT_MISSING   # R23.102：格內回到「⬜ 資料未備」，原因改列限制列（下方斷言）；# 30 根算不出 MA240 → 缺值字樣，不是 0
     assert cell(h, "ma20")[0] == "0"
 
 
@@ -267,7 +268,8 @@ def test_f1_ratio_overflow_is_missing_not_zero(world):
     put(world, data=_csv(volume_all="1.7e308"))
     h = result_html(submit(app()))
     miss, val = cell(h, "vol_ratio5")
-    assert (miss, val) == ("1", LLR.TEXT_MISSING) and "0.00 倍" not in h
+    assert (miss, val) == ("1", LLR.TEXT_MISSING) and "0.00 倍" not in h                         # R23.102：格內「⬜ 資料未備」；原因（未知）列在限制列
+    assert "下列指標資料未備（原因未知）：量比5。" in visible(h)
 
 
 def test_wrong_symbol_in_file_gives_missing_not_other_stock(world):
@@ -418,7 +420,7 @@ def test_l3_exception_with_path_is_neither_shown_nor_logged(world, capsys):
     def boom(request, **kw):
         raise OSError(13, SECRET_PATH_TEXT)
 
-    world.monkeypatch.setattr(svc, "run_local_lookup", boom)
+    world.monkeypatch.setattr(svc, "run_local_lookup_with_research_evidence", boom)
     at = app()
     out = capsys.readouterr()
     assert SECRET_PATH_TEXT not in md(at) and "SECRET_PRIVATE_DIR" not in md(at)
@@ -430,14 +432,14 @@ def test_l3_exception_with_path_is_neither_shown_nor_logged(world, capsys):
 def test_l3_exception_on_query_shows_red_fixed_failure(world, capsys):
     put(world)
     at = app()
-    real = svc.run_local_lookup
+    real = svc.run_local_lookup_with_research_evidence
 
     def flaky(request, **kw):
         if request.op == OP_QUERY:
             raise RuntimeError(SECRET_PATH_TEXT)
         return real(request, **kw)
 
-    world.monkeypatch.setattr(svc, "run_local_lookup", flaky)
+    world.monkeypatch.setattr(svc, "run_local_lookup_with_research_evidence", flaky)
     at = submit(at)
     out = capsys.readouterr()
     assert "ui2-chip--danger" in md(at) and "讀取失敗" in md(at) and "讀取失敗，請稍後再試" in md(at)
@@ -448,7 +450,7 @@ def test_l3_exception_on_query_shows_red_fixed_failure(world, capsys):
 @pytest.mark.parametrize("bad", ["not a response", None, 5, LocalLookupResponse(op=OP_LIST, ok=True)])
 def test_l3_wrong_return_type_or_op_is_fixed_code(world, bad):
     put(world)
-    world.monkeypatch.setattr(svc, "run_local_lookup", lambda request, **kw: bad if request.op == OP_QUERY else
+    world.monkeypatch.setattr(svc, "run_local_lookup_with_research_evidence", lambda request, **kw: bad if request.op == OP_QUERY else
                               real_list(request))
     at = app()
     at = submit(at)
@@ -611,14 +613,14 @@ def test_app_ui2_shape_two_exact_imports_and_ifexp_kwargs():
     svc_imps = [n for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and (n.module or "").startswith("src.services")]
     assert sorted((n.module, tuple((a.name, a.asname) for a in n.names)) for n in svc_imps) == [
         ("src.services.connection_diag_service", (("run_connection_check", None),)),
-        ("src.services.stock_local_lookup_service", (("run_local_lookup", None),))]
+        ("src.services.stock_local_lookup_service", (("run_local_lookup_with_research_evidence", None),))]
     runs = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "run"]
     assert len(runs) == 1
     kw = {k.arg: k.value for k in runs[0].keywords}
     diag, loc = kw["diag_check"], kw["local_lookup"]
     assert ast.unparse(diag) == "run_connection_check if _read_diag_flag() else None"
-    assert isinstance(loc, ast.IfExp) and ast.unparse(loc) == "run_local_lookup if _read_local_ohlcv_opt_in() else None"
-    for name in ("run_connection_check", "run_local_lookup"):
+    assert isinstance(loc, ast.IfExp) and ast.unparse(loc) == "run_local_lookup_with_research_evidence if _read_local_ohlcv_opt_in() else None"
+    for name in ("run_connection_check", "run_local_lookup_with_research_evidence"):
         names = [n for n in ast.walk(tree) if isinstance(n, ast.Name) and n.id == name]
         assert len(names) == 1, name                                            # import 之外只有 IfExp 一處
         assert not any(isinstance(n, ast.Attribute) and n.attr == name for n in ast.walk(tree))
@@ -810,14 +812,14 @@ def test_sf2_summary_card_stays_when_rejected_or_curated(world):
 def test_sf2_failed_query_also_drops_the_contradicting_card(world):
     put(world)
     at = app()
-    real = svc.run_local_lookup
+    real = svc.run_local_lookup_with_research_evidence
 
     def flaky(request, **kw):
         if request.op == OP_QUERY:
             raise RuntimeError(SECRET_PATH_TEXT)
         return real(request, **kw)
 
-    world.monkeypatch.setattr(svc, "run_local_lookup", flaky)
+    world.monkeypatch.setattr(svc, "run_local_lookup_with_research_evidence", flaky)
     at = submit(at)
     assert "讀取失敗" in md(at) and SUMMARY_LABEL not in md(at)
 
@@ -909,14 +911,14 @@ def _app_tree():
 
 
 def test_t2_app_ui2_must_be_wired_exactly_once():
-    """app_ui2.py **必須**含：恰一個 run_local_lookup import、IfExp 注入、_read_local_ohlcv_opt_in（os.environ.get 讀 UI2_LOCAL_OHLCV_DIR）。"""
+    """app_ui2.py **必須**含：恰一個 run_local_lookup_with_research_evidence import、IfExp 注入、_read_local_ohlcv_opt_in（os.environ.get 讀 UI2_LOCAL_OHLCV_DIR）。"""
     tree = _app_tree()
     imps = [n for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.module == "src.services.stock_local_lookup_service"]
-    assert len(imps) == 1 and [(a.name, a.asname) for a in imps[0].names] == [("run_local_lookup", None)] and imps[0].level == 0
+    assert len(imps) == 1 and [(a.name, a.asname) for a in imps[0].names] == [("run_local_lookup_with_research_evidence", None)] and imps[0].level == 0
     runs = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "run"]
     assert len(runs) == 1
     loc = {k.arg: k.value for k in runs[0].keywords}.get("local_lookup")
-    assert isinstance(loc, ast.IfExp) and ast.unparse(loc) == "run_local_lookup if _read_local_ohlcv_opt_in() else None"
+    assert isinstance(loc, ast.IfExp) and ast.unparse(loc) == "run_local_lookup_with_research_evidence if _read_local_ohlcv_opt_in() else None"
     fns = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "_read_local_ohlcv_opt_in"]
     assert len(fns) == 1
     body = "\n".join(ast.unparse(x) for x in fns[0].body[1:])
@@ -941,7 +943,7 @@ def run_spy(monkeypatch):
 def test_t2_run_really_receives_the_callable_when_env_is_set(world, run_spy):
     put(world)
     app()
-    assert run_spy and callable(run_spy[-1]["local_lookup"]) and run_spy[-1]["local_lookup"] is svc.run_local_lookup
+    assert run_spy and callable(run_spy[-1]["local_lookup"]) and run_spy[-1]["local_lookup"] is svc.run_local_lookup_with_research_evidence
 
 
 @pytest.mark.parametrize("val", [None, "", " ", "   ", "\t", "\n", " \t\n "])

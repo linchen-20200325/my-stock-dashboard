@@ -102,7 +102,7 @@ def test_app_ui2_first_streamlit_call_is_set_page_config():
 #: #1110 D-T2（GPT 方案 A′）＋ M2（R23.52 U2／R23.61／R23.62）：app_ui2.py **恰兩條** AST 精確例外，各為單一 module＋單一 symbol（無別名）；⛔ 寬鬆白名單。
 _APP_UI2_EXACT = frozenset({
     ("src.services.connection_diag_service", "run_connection_check"),
-    ("src.services.stock_local_lookup_service", "run_local_lookup"),
+    ("src.services.stock_local_lookup_service", "run_local_lookup_with_research_evidence"),      # R23.97：替換舊 run_local_lookup（不是新增第三條）
 })
 _APP_UI2_EXACT_MODULES = frozenset(m for m, _ in _APP_UI2_EXACT)
 
@@ -144,7 +144,14 @@ def test_app_ui2_only_imports_src_ui2():
     ("from src.data.proxy.proxy_helper import get_nas_relay\n", "app_ui2.py"),
     ("from src.services.connection_diag_service import run_connection_check\n", "app.py"),    # 別的檔案
     ("from .x import y\n", "app_ui2.py"),
-    # ── 第二 pair（run_local_lookup）的負控 ──
+    # ── 第二 pair（run_local_lookup_with_research_evidence；R23.97 替換舊 run_local_lookup）的負控 ──
+    ("from src.services.stock_local_lookup_service import run_local_lookup\n", "app_ui2.py"),                   # 舊入口不再放行
+    ("from src.services.stock_local_lookup_service import run_local_lookup_with_research_evidence, x\n", "app_ui2.py"),
+    ("from src.services.stock_local_lookup_service import run_local_lookup_with_research_evidence as r\n", "app_ui2.py"),
+    ("from src.services.stock_local_lookup_service import run_local_lookup_with_research_evidence\n", "app.py"),
+    ("from src.services.stock_local_lookup_service import run_local_lookup_with_research_evidence\n", "src/ui2/views/target.py"),
+    ("from src.services.stock_local_lookup_service import run_local_lookup_with_research_evidence\n", "src/ui2/shell/app.py"),
+    ("from src.services.connection_diag_service import run_local_lookup_with_research_evidence\n", "app_ui2.py"),
     ("from src.services.stock_local_lookup_service import run_local_lookup, x\n", "app_ui2.py"),
     ("from src.services.stock_local_lookup_service import x\n", "app_ui2.py"),
     ("from src.services.stock_local_lookup_service import run_local_lookup as r\n", "app_ui2.py"),

@@ -8,6 +8,7 @@ from __future__ import annotations
 import ast
 import errno
 import os
+import re
 import stat
 import threading
 from datetime import date, datetime, timedelta, timezone
@@ -1754,6 +1755,7 @@ class TestStaticGuards:
         "src.compute.strategy.stock_research_facts",
         "src.data.stock.stock_latest_ohlcv",
         "src.data.stock.stock_local_ohlcv",
+        "src.services.stock_research_evidence_adapter",     # R23.94 U1：唯一核准的 L3→L3 引用（證據 adapter；只許 public 符號）
     }
 
     def _imports(self):
@@ -1847,7 +1849,11 @@ class TestStaticGuards:
 
 # ── 「無 production caller」掃描（R23.65）：唯一合法引用＝repo 根的 app_ui2.py，且以 AST 鎖定形狀 ─────────────────────
 SVC_NAME = "stock_local_lookup_service"
-FN_NAME = "run_local_lookup"
+#: R23.99：核准的唯一入口＝薄入口 `run_local_lookup_with_research_evidence`（R23.95／R23.96；回傳既有 LocalLookupResponse）。**替換而非放寬**：
+#: 舊入口 `run_local_lookup` 在 app_ui2 的任何引用（import／Name／attribute／字串）一律違規（見 OLD_FN_NAME 檢查與 TestApprovedEntryIsTheThinEntry）。
+FN_NAME = "run_local_lookup_with_research_evidence"
+OLD_FN_NAME = "run_local_lookup"                 # 已被替換的舊入口（app_ui2 不得再引用）
+FN_PREFIX = "run_local_lookup"                   # 其他 production 檔的純文字掃描維持舊強度：舊名、with_evidence、薄入口三者皆含此前綴
 ENV_NAME = "UI2_LOCAL_OHLCV_DIR"
 TARGET_MODULE = "src.services.stock_local_lookup_service"
 SVC_REL = "src/services/stock_local_lookup_service.py"
@@ -1881,14 +1887,14 @@ def check_app_ui2_source(source: str) -> list[tuple[str, str]]:
     """app_ui2.py 的「唯一例外」形狀（AST）；回傳違規清單 [(kind, 訊息)]，空＝合規。
 
     **只要出現任一名稱（服務模組名／函式名／環境變數名）就走嚴格檢查；完全沒有引用（尚未接線）視為合規。**
-    鎖定：恰一個絕對 ImportFrom（module＝TARGET_MODULE、單一 name＝run_local_lookup、無 alias）；`run_local_lookup` 這個 Name 恰一次 Load、
-    且為 `run(..., local_lookup=(run_local_lookup if _read_local_ohlcv_opt_in() else None))` 的 IfExp.body；無 attribute／動態取用旁路；
+    鎖定：恰一個絕對 ImportFrom（module＝TARGET_MODULE、單一 name＝run_local_lookup_with_research_evidence、無 alias）；`run_local_lookup_with_research_evidence` 這個 Name 恰一次 Load、
+    且為 `run(..., local_lookup=(run_local_lookup_with_research_evidence if _read_local_ohlcv_opt_in() else None))` 的 IfExp.body；無 attribute／動態取用旁路；
     `UI2_LOCAL_OHLCV_DIR` 在非 docstring 字串常數中恰一個、且為函式 `_read_local_ohlcv_opt_in` 內 `os.environ.get(...)` 的第一個參數。"""
     try:
         tree = ast.parse(source)
     except SyntaxError:
         return [(KIND_MODULE, "syntax_error")]
-    if not any(x in source for x in (SVC_NAME, FN_NAME, ENV_NAME)):
+    if not any(x in source for x in (SVC_NAME, FN_PREFIX, ENV_NAME)):
         return []                                  # 尚未接線（整合前的狀態）：沒有任何引用 → 沒有東西要鎖
     out: list[tuple[str, str]] = []
     parents: dict[ast.AST, ast.AST] = {}
@@ -1913,7 +1919,7 @@ def check_app_ui2_source(source: str) -> list[tuple[str, str]]:
             mod = n.module or ""
             names = [a.name for a in n.names]
             touches = (SVC_NAME in mod or mod.split(".")[0] in _BANNED_DYNAMIC_NAMES
-                       or any(SVC_NAME in x or x == FN_NAME or x in _BANNED_DYNAMIC_NAMES for x in names))
+                       or any(SVC_NAME in x or x in (FN_NAME, OLD_FN_NAME) or x in _BANNED_DYNAMIC_NAMES for x in names))
             if not touches:
                 continue
             if (n.level == 0 and mod == TARGET_MODULE and len(n.names) == 1 and n.names[0].name == FN_NAME
@@ -1924,20 +1930,22 @@ def check_app_ui2_source(source: str) -> list[tuple[str, str]]:
     if approved != 1:
         out.append((KIND_MODULE, f"approved_import_count={approved}"))
 
-    # 2) attribute／動態取用旁路、字串常數
+    # 2) attribute／動態取用旁路、字串常數（含：舊入口 `run_local_lookup` 的任何形式引用＝違規；R23.99「替換而非放寬」）
     env_consts = []
     for n in ast.walk(tree):
-        if isinstance(n, ast.Attribute) and (n.attr in (FN_NAME, SVC_NAME) or n.attr in _BANNED_DYNAMIC_NAMES):
+        if isinstance(n, ast.Attribute) and (n.attr in (FN_NAME, OLD_FN_NAME, SVC_NAME) or n.attr in _BANNED_DYNAMIC_NAMES):
             out.append((KIND_MODULE, f"attribute:{n.attr}"))
-        elif isinstance(n, ast.Name) and (n.id == SVC_NAME or n.id in _BANNED_DYNAMIC_NAMES):
+        elif isinstance(n, ast.Name) and (n.id == SVC_NAME or n.id == OLD_FN_NAME or n.id in _BANNED_DYNAMIC_NAMES):
             out.append((KIND_MODULE, f"name:{n.id}"))
         elif isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in doc_ids:
-            if FN_NAME in n.value or SVC_NAME in n.value:
+            if FN_PREFIX in n.value or SVC_NAME in n.value:                 # 前綴家族（舊名／with_evidence／薄入口／任何含 `run_local_lookup` 的字串）全擋＝與舊版同強度
                 out.append((KIND_MODULE, "string_constant_names_the_service"))
+            if re.search(r"\brun_local_lookup\b", n.value):               # 舊入口名（以字界比對，僅用來給出更精確的原因碼）
+                out.append((KIND_MODULE, "string_constant_names_the_old_entry"))
             if ENV_NAME in n.value:
                 env_consts.append(n)
 
-    # 3) run_local_lookup 的 Name：恰一次 Load，且在核准的條件式注入位置
+    # 3) run_local_lookup_with_research_evidence 的 Name：恰一次 Load，且在核准的條件式注入位置
     fn_names = [n for n in ast.walk(tree) if isinstance(n, ast.Name) and n.id == FN_NAME]
     if any(not isinstance(n.ctx, ast.Load) for n in fn_names):
         out.append((KIND_MODULE, "run_local_lookup_rebound"))
@@ -1997,19 +2005,19 @@ def scan_production(root: Path) -> list[tuple[str, str, str]]:
         if rel == APP_UI2_REL:
             hits += [(rel, k, m) for k, m in check_app_ui2_source(text)]
             continue
-        for name, kind in ((SVC_NAME, KIND_MODULE), (FN_NAME, KIND_MODULE), (ENV_NAME, KIND_ENV)):
+        for name, kind in ((SVC_NAME, KIND_MODULE), (FN_PREFIX, KIND_MODULE), (ENV_NAME, KIND_ENV)):
             if name in text:
                 hits.append((rel, kind, name))
     return hits
 
 
-GOOD_APP_UI2 = '''"""docstring 內提到 UI2_LOCAL_OHLCV_DIR 與 run_local_lookup 不算引用。"""
+GOOD_APP_UI2 = '''"""docstring 內提到 UI2_LOCAL_OHLCV_DIR 與 run_local_lookup_with_research_evidence 不算引用。"""
 import os
 
 import streamlit as st
 
 from src.services.connection_diag_service import run_connection_check
-from src.services.stock_local_lookup_service import run_local_lookup  # noqa: E402
+from src.services.stock_local_lookup_service import run_local_lookup_with_research_evidence  # noqa: E402
 from src.ui2.shell import run
 
 
@@ -2023,7 +2031,7 @@ def _read_local_ohlcv_opt_in() -> bool:
 
 
 run(diag_check=run_connection_check, lookup_input=False,
-    local_lookup=(run_local_lookup if _read_local_ohlcv_opt_in() else None))
+    local_lookup=(run_local_lookup_with_research_evidence if _read_local_ohlcv_opt_in() else None))
 '''
 
 
@@ -2062,7 +2070,7 @@ class TestNoProductionCaller:
         for p in paths:
             if p.is_file():
                 text = p.read_text(encoding="utf-8", errors="replace")
-                assert SVC_NAME not in text and FN_NAME not in text, p.name
+                assert SVC_NAME not in text and FN_PREFIX not in text, p.name
                 assert ENV_NAME not in text, p.name
 
     # ── 負控：對 tmp 根餵入變體，證明檢查「必紅」（不改真檔）──────────────────────────
@@ -2074,7 +2082,7 @@ class TestNoProductionCaller:
         unwired = 'import os\n\nrun(local_lookup=None)\n'
         assert check_app_ui2_source(unwired) == []
         assert check_app_ui2_source(unwired + "# comment only\n") == []
-        assert check_app_ui2_source(unwired + "X = 'run_local_lookup'\n") != []
+        assert check_app_ui2_source(unwired + "X = 'run_local_lookup_with_research_evidence'\n") != []
 
     def test_control_service_file_itself_is_exempt_but_only_at_its_exact_path(self, tmp_path):
         body = f"{FN_NAME} {ENV_NAME} {SVC_NAME}\n"
@@ -2103,18 +2111,18 @@ class TestNoProductionCaller:
         assert scan_production(_mk_root(tmp_path, files)) != [], label
 
     @pytest.mark.parametrize("label,source", [
-        ("alias", _variant("import run_local_lookup  #", "import run_local_lookup as x  #").replace("run_local_lookup if", "x if")),
-        ("multi_symbol", _variant("import run_local_lookup  #", "import run_local_lookup, other  #")),
-        ("star_import", _variant("import run_local_lookup  #", "import *  #")),
-        ("relative_import", _variant("from src.services.stock_local_lookup_service import run_local_lookup",
-                                     "from .services.stock_local_lookup_service import run_local_lookup")),
+        ("alias", _variant("import run_local_lookup_with_research_evidence  #", "import run_local_lookup_with_research_evidence as x  #").replace("run_local_lookup_with_research_evidence if", "x if")),
+        ("multi_symbol", _variant("import run_local_lookup_with_research_evidence  #", "import run_local_lookup_with_research_evidence, other  #")),
+        ("star_import", _variant("import run_local_lookup_with_research_evidence  #", "import *  #")),
+        ("relative_import", _variant("from src.services.stock_local_lookup_service import run_local_lookup_with_research_evidence",
+                                     "from .services.stock_local_lookup_service import run_local_lookup_with_research_evidence")),
         ("relative_import_with_the_same_module_text",
-         _variant("from src.services.stock_local_lookup_service import run_local_lookup",
-                  "from .src.services.stock_local_lookup_service import run_local_lookup")),
-        ("wrong_module_same_name", _variant("from src.services.stock_local_lookup_service import run_local_lookup",
-                                            "from src.services.other import run_local_lookup")),
+         _variant("from src.services.stock_local_lookup_service import run_local_lookup_with_research_evidence",
+                  "from .src.services.stock_local_lookup_service import run_local_lookup_with_research_evidence")),
+        ("wrong_module_same_name", _variant("from src.services.stock_local_lookup_service import run_local_lookup_with_research_evidence",
+                                            "from src.services.other import run_local_lookup_with_research_evidence")),
         ("second_import_statement", GOOD_APP_UI2 + f"\nfrom {TARGET_MODULE} import {FN_NAME}\n"),
-        ("no_import_at_all", _variant("from src.services.stock_local_lookup_service import run_local_lookup  # noqa: E402\n", "")),
+        ("no_import_at_all", _variant("from src.services.stock_local_lookup_service import run_local_lookup_with_research_evidence  # noqa: E402\n", "")),
         ("second_env_literal_in_another_function",
          GOOD_APP_UI2 + "\ndef _other():\n    return os.environ.get('UI2_LOCAL_OHLCV_DIR')\n"),
         ("second_env_literal_plain_assignment", GOOD_APP_UI2 + "\nX = 'UI2_LOCAL_OHLCV_DIR'\n"),
@@ -2123,13 +2131,13 @@ class TestNoProductionCaller:
          _variant('os.environ.get("UI2_LOCAL_OHLCV_DIR")', 'os.environ.get("UI2_" + "LOCAL_OHLCV_DIR")')),
         ("env_literal_not_first_argument", _variant('os.environ.get("UI2_LOCAL_OHLCV_DIR")', 'os.environ.get("X", "UI2_LOCAL_OHLCV_DIR")')),
         ("env_literal_in_wrong_function", _variant("def _read_local_ohlcv_opt_in()", "def _other_fn()")),
-        ("unconditional_injection", _variant("local_lookup=(run_local_lookup if _read_local_ohlcv_opt_in() else None)",
-                                             "local_lookup=run_local_lookup")),
+        ("unconditional_injection", _variant("local_lookup=(run_local_lookup_with_research_evidence if _read_local_ohlcv_opt_in() else None)",
+                                             "local_lookup=run_local_lookup_with_research_evidence")),
         ("constant_true_condition", _variant("if _read_local_ohlcv_opt_in() else None", "if True else None")),
         ("other_condition_function", _variant("if _read_local_ohlcv_opt_in() else None", "if _read_diag_flag() else None")),
         ("condition_with_args", _variant("if _read_local_ohlcv_opt_in() else None", "if _read_local_ohlcv_opt_in(1) else None")),
         ("else_branch_not_none", _variant("if _read_local_ohlcv_opt_in() else None", "if _read_local_ohlcv_opt_in() else 0")),
-        ("wrong_keyword", _variant("local_lookup=(run_local_lookup", "other_kw=(run_local_lookup")),
+        ("wrong_keyword", _variant("local_lookup=(run_local_lookup_with_research_evidence", "other_kw=(run_local_lookup_with_research_evidence")),
         ("second_name_reference", GOOD_APP_UI2 + f"\n_x = {FN_NAME}\n"),
         ("second_reference_nested_deeper_than_the_approved_one",
          GOOD_APP_UI2 + f"\ndef _f():\n    if True:\n        for _ in []:\n            return [{FN_NAME}]\n"),
@@ -2152,7 +2160,7 @@ class TestNoProductionCaller:
         ("service_name_in_a_string", GOOD_APP_UI2 + f"\nS = '{SVC_NAME}'\n"),
         ("syntax_error", "def broken(:\n"),
         ("docstring_only_mention_is_not_a_valid_reference",
-         '"""UI2_LOCAL_OHLCV_DIR run_local_lookup stock_local_lookup_service"""\nimport os\n'),
+         '"""UI2_LOCAL_OHLCV_DIR run_local_lookup_with_research_evidence stock_local_lookup_service"""\nimport os\n'),
     ])
     def test_control_app_ui2_shape_violations_turn_red(self, tmp_path, label, source):
         assert check_app_ui2_source(source) != [], label
@@ -2163,6 +2171,98 @@ class TestNoProductionCaller:
         only_doc = GOOD_APP_UI2.replace('os.environ.get("UI2_LOCAL_OHLCV_DIR")', 'os.environ.get("X")')
         assert any(k == KIND_ENV for k, _ in check_app_ui2_source(only_doc))
         assert check_app_ui2_source(GOOD_APP_UI2) == []             # GOOD 的 docstring 內有該名稱，仍合規
+
+
+class TestApprovedEntryIsTheThinEntry:
+    """R23.99：app_ui2 的核准注入點由 `run_local_lookup` **替換**為薄入口 `run_local_lookup_with_research_evidence`。
+    本類別證明那是「替換」而非「放寬」：舊入口、tuple 旁路入口、新舊並取、別名、跨位置引用一律紅；新入口僅原單一點、無別名才合法。"""
+
+    def test_the_approved_name_is_the_thin_entry_and_it_exists_with_the_same_signature(self):
+        assert FN_NAME == "run_local_lookup_with_research_evidence" and OLD_FN_NAME == "run_local_lookup"
+        assert FN_PREFIX == OLD_FN_NAME and FN_NAME.startswith(FN_PREFIX) and FN_NAME != OLD_FN_NAME
+        assert callable(getattr(svc, FN_NAME)) and callable(getattr(svc, OLD_FN_NAME))
+        assert list(_inspect.signature(getattr(svc, FN_NAME)).parameters) == list(_inspect.signature(svc.run_local_lookup).parameters)
+        assert f"{TARGET_MODULE}" == f"src.services.{SVC_NAME}"
+
+    def test_the_control_good_source_uses_only_the_thin_entry(self):
+        assert check_app_ui2_source(GOOD_APP_UI2) == []
+        body = GOOD_APP_UI2.split('"""', 2)[2]                                       # 去掉 docstring
+        assert FN_NAME in body and not re.search(r"\brun_local_lookup\b", body)
+
+    OLD_IMPORT = f"from {TARGET_MODULE} import {OLD_FN_NAME}  # noqa: E402\n"
+    NEW_IMPORT = f"from {TARGET_MODULE} import {FN_NAME}  # noqa: E402\n"
+
+    @pytest.mark.parametrize("label,source", [
+        ("old_entry_replaces_the_new_one", GOOD_APP_UI2.replace(FN_NAME, OLD_FN_NAME)),                     # 原核准形狀換回舊入口
+        ("old_import_only_new_name_used", GOOD_APP_UI2.replace(NEW_IMPORT, OLD_IMPORT)),                     # 只 import 舊的、卻用新名（亦必紅）
+        ("both_entries_imported_in_two_statements", GOOD_APP_UI2.replace(NEW_IMPORT, NEW_IMPORT + OLD_IMPORT)),
+        ("both_entries_imported_in_one_statement",
+         GOOD_APP_UI2.replace(NEW_IMPORT, f"from {TARGET_MODULE} import {FN_NAME}, {OLD_FN_NAME}  # noqa: E402\n")),
+        ("new_entry_aliased_to_the_old_name",
+         GOOD_APP_UI2.replace(NEW_IMPORT, f"from {TARGET_MODULE} import {FN_NAME} as {OLD_FN_NAME}  # noqa: E402\n").replace(
+             f"({FN_NAME} if", f"({OLD_FN_NAME} if")),
+        ("tuple_side_channel_entry_instead", GOOD_APP_UI2.replace(FN_NAME, "run_local_lookup_with_evidence")),    # 回 tuple 的旁路入口不是核准入口
+        ("old_entry_as_an_extra_name_reference", GOOD_APP_UI2 + f"\n_x = {OLD_FN_NAME}\n"),
+        ("old_entry_as_an_attribute", GOOD_APP_UI2 + f"\nimport {TARGET_MODULE} as m\nm.{OLD_FN_NAME}\n"),
+        ("old_entry_in_a_string", GOOD_APP_UI2 + f"\nS = '{OLD_FN_NAME}'\n"),
+        ("prefix_family_string_with_evidence", GOOD_APP_UI2 + "\nS = 'run_local_lookup_with_evidence'\n"),
+        ("prefix_family_string_suffix", GOOD_APP_UI2 + "\nS = 'run_local_lookup_x'\n"),
+        ("prefix_family_string_prefixed", GOOD_APP_UI2 + "\nS = 'xrun_local_lookup'\n"),
+        ("prefix_family_string_infix", GOOD_APP_UI2 + "\nS = 'arun_local_lookupb'\n"),
+        ("prefix_family_string_in_a_container", GOOD_APP_UI2 + "\nS = {'k': ['run_local_lookup_x']}\n"),
+        ("prefix_family_string_in_an_fstring", GOOD_APP_UI2 + "\nS = f'{1}my_run_local_lookup'\n"),
+        ("run_statement_under_if_main", GOOD_APP_UI2.replace(
+            f"run(diag_check=run_connection_check, lookup_input=False,\n    local_lookup=({FN_NAME} if _read_local_ohlcv_opt_in() else None))\n",
+            f"if __name__ == '__main__':\n    run(diag_check=run_connection_check, lookup_input=False,\n        local_lookup=({FN_NAME} if _read_local_ohlcv_opt_in() else None))\n")),
+        ("run_statement_inside_a_function", GOOD_APP_UI2.replace(
+            f"run(diag_check=run_connection_check, lookup_input=False,\n    local_lookup=({FN_NAME} if _read_local_ohlcv_opt_in() else None))\n",
+            f"def _main():\n    run(diag_check=run_connection_check, lookup_input=False,\n        local_lookup=({FN_NAME} if _read_local_ohlcv_opt_in() else None))\n")),
+        ("old_entry_attribute_on_an_unrelated_object", GOOD_APP_UI2 + f"\nimport sys\nsys.{OLD_FN_NAME}\n"),
+        ("old_entry_imported_from_an_unrelated_module", GOOD_APP_UI2 + f"\nfrom src.other import {OLD_FN_NAME}\n"),
+        ("new_entry_aliased_to_its_own_name", GOOD_APP_UI2.replace(NEW_IMPORT, f"from {TARGET_MODULE} import {FN_NAME} as {FN_NAME}  # noqa: E402\n")),
+        ("old_entry_injected_alongside_the_new_one",
+         GOOD_APP_UI2.replace(f"local_lookup=({FN_NAME} if", f"local_lookup=({OLD_FN_NAME} if {FN_NAME} else {FN_NAME} if")),
+        ("new_entry_second_load", GOOD_APP_UI2 + f"\n_y = {FN_NAME}\n"),
+        ("new_entry_unconditional", GOOD_APP_UI2.replace(f"local_lookup=({FN_NAME} if _read_local_ohlcv_opt_in() else None)",
+                                                         f"local_lookup={FN_NAME}")),
+        ("new_entry_in_the_wrong_keyword", GOOD_APP_UI2.replace(f"local_lookup=({FN_NAME}", f"diag_check=({FN_NAME}")),
+        ("new_entry_wrong_module", GOOD_APP_UI2.replace(NEW_IMPORT, f"from src.services.other import {FN_NAME}\n")),
+        ("new_entry_relative_import", GOOD_APP_UI2.replace(NEW_IMPORT, f"from .services.{SVC_NAME} import {FN_NAME}\n")),
+        ("new_entry_rebound", GOOD_APP_UI2 + f"\n{FN_NAME} = None\n"),
+        ("no_import_at_all", GOOD_APP_UI2.replace(NEW_IMPORT, "")),
+    ])
+    def test_replacement_not_loosening_every_other_shape_turns_red(self, tmp_path, label, source):
+        assert source != GOOD_APP_UI2, label                                          # 變體確實改動了夾具
+        ast.parse(source)                                                              # 語法合法：紅燈必須來自形狀規則，而不是語法錯誤
+        assert ('module', 'syntax_error') not in check_app_ui2_source(source), label
+        assert check_app_ui2_source(source) != [], label
+        assert scan_production(_mk_root(tmp_path, {APP_UI2_REL: source})) != [], label
+
+    @pytest.mark.parametrize("name", [OLD_FN_NAME, "run_local_lookup_with_evidence", FN_NAME])
+    def test_any_other_production_file_mentioning_any_entry_name_turns_red(self, tmp_path, name):
+        files = {APP_UI2_REL: GOOD_APP_UI2, "src/other.py": f"# {name}\n"}
+        assert scan_production(_mk_root(tmp_path, files)) != []
+
+    def test_the_early_exit_gate_covers_the_whole_prefix_family(self):
+        """SF-2：未提到服務模組名／環境變數名、只出現前綴家族字樣時，仍必須走嚴格檢查（不得因為不含完整新名而早退為合規）。"""
+        assert check_app_ui2_source("from src.other import run_local_lookup_with_evidence\n") != []
+        assert check_app_ui2_source("from src.other import run_local_lookup\n") != []
+        assert check_app_ui2_source("x = run_local_lookup\n") != []
+        unwired = 'import os\n\nrun(local_lookup=None)\n'
+        assert check_app_ui2_source(unwired) == []
+        assert check_app_ui2_source(unwired + "X = 'run_local_lookup'\n") != []                 # 舊名字串
+        assert check_app_ui2_source(unwired + "X = 'run_local_lookup_with_evidence'\n") != []    # 其他前綴家族成員
+        assert check_app_ui2_source(unwired + f"X = '{FN_NAME}'\n") != []
+        # 閘門的另兩個觸發條件：只提到服務模組名、只提到環境變數名（不含任何入口名）也必須走嚴格檢查
+        assert check_app_ui2_source(f"import {TARGET_MODULE} as m\n") != []
+        assert check_app_ui2_source(f"from src.services import {SVC_NAME}\n") != []
+        assert check_app_ui2_source(f"import os\nx = os.environ.get('{ENV_NAME}')\n") != []
+
+    def test_the_old_entry_check_cannot_be_satisfied_by_a_substring_trick(self):
+        """舊名檢查以字界比對：新入口名（含舊名前綴）本身不被誤判成舊入口；字串中的獨立舊名則必紅。"""
+        assert check_app_ui2_source(GOOD_APP_UI2 + f"\nS2 = 'see {FN_NAME}'\n") != []            # 新名出現在字串＝既有規則違規（非舊名誤判）
+        assert not any(m == "string_constant_names_the_old_entry" for _k, m in check_app_ui2_source(GOOD_APP_UI2 + f"\nS2 = 'see {FN_NAME}'\n"))
+        assert any(m == "string_constant_names_the_old_entry" for _k, m in check_app_ui2_source(GOOD_APP_UI2 + f"\nS3 = 'x {OLD_FN_NAME} y'\n"))
 
 
 def test_module_import_is_side_effect_free_on_filesystem(monkeypatch):
@@ -2181,3 +2281,477 @@ def test_module_import_is_side_effect_free_on_filesystem(monkeypatch):
         exec(code, ns)                                              # noqa: S102 — 受測的是頂層無副作用
         assert callable(ns["run_local_lookup"])
     importlib.import_module("src.services.stock_local_lookup_service")
+
+
+# ═══ 8. 研究證據旁路（R23.94 U1：同源同次、預設輸出不變、失敗去敏不阻查詢）═════════════════
+import dataclasses as _dc
+import inspect as _inspect
+
+from shared.ui2_contract import stock_research_evidence as _EV
+
+
+def _run_ev(world, request, *, environ=None, now=NOW, repo_root="__default__", cwd="__default__"):
+    env = {ENV: str(world["data"])} if environ is None else environ
+    return svc.run_local_lookup_with_evidence(
+        request, environ=env, now=now,
+        repo_root=world["repo"] if repo_root == "__default__" else repo_root,
+        cwd=world["cwd"] if cwd == "__default__" else cwd)
+
+
+def _items(ev):
+    return {i.key: i for i in ev.items}
+
+
+class TestResearchEvidenceSideChannel:
+    def test_public_signatures_and_default_output_are_unchanged(self, world):
+        assert list(_inspect.signature(svc.run_local_lookup).parameters) == ["request", "environ", "now", "repo_root", "cwd", "os_name"]
+        assert (list(_inspect.signature(svc.run_local_lookup_with_evidence).parameters)
+                == list(_inspect.signature(svc.run_local_lookup).parameters))
+        _put(world)
+        plain = _run(world, _query())
+        resp, ev = _run_ev(world, _query())
+        assert resp == plain and plain.ok is True and ev is not None                  # 回應逐位元相同；證據只是旁路
+        assert "evidence" not in {f.name for f in _dc.fields(type(plain))} | {f.name for f in _dc.fields(type(plain.vm))}
+        assert plain.vm.research_text == "🤖 研究解釋：尚未啟用 ⬜"                      # AI 解釋字樣不動，證據與它分離
+
+    def test_default_path_never_builds_evidence(self, world, monkeypatch):
+        _put(world)
+        calls = []
+        monkeypatch.setattr(svc, "build_stock_research_evidence", lambda *a, **k: calls.append(1))
+        assert _run(world, _query()).ok is True
+        assert calls == []                                                            # run_local_lookup 零證據呼叫
+
+    def test_same_source_same_pass_facts_computed_once_and_shared(self, world, monkeypatch):
+        _put(world)
+        facts_seen, parse_calls, ev_args = [], [], []
+        real_f, real_p, real_e = svc.build_stock_research_facts, svc.parse_local_ohlcv_csv, svc.build_stock_research_evidence
+
+        def spy_f(*a, **k):
+            f = real_f(*a, **k)
+            facts_seen.append(f)
+            return f
+
+        def spy_p(data, *a, **k):
+            if data:
+                parse_calls.append(1)                                                 # 非空資料的解析（空 bytes 是代號探測）
+            return real_p(data, *a, **k)
+
+        def spy_e(*a, **k):
+            ev_args.append((a, k))
+            return real_e(*a, **k)
+
+        monkeypatch.setattr(svc, "build_stock_research_facts", spy_f)
+        monkeypatch.setattr(svc, "parse_local_ohlcv_csv", spy_p)
+        monkeypatch.setattr(svc, "build_stock_research_evidence", spy_e)
+        resp, ev = _run_ev(world, _query())
+        assert resp.ok and ev is not None
+        assert len(facts_seen) == 1 and parse_calls == [1] and len(ev_args) == 1      # facts 只算一次、只解析一次、證據只組一次
+        (a, k), = ev_args
+        assert a[0] is facts_seen[0]                                                   # 同一個 facts 物件（不重算、不手造）
+        assert k["fetched_at"] is None and k["source_user_declared"] is True
+        assert k["symbol"] == "0050" and k["staleness_days"] == 1                      # 資料日 6/30、台北今日 7/1
+        assert "basis_verified" not in k and set(k) == {"symbol", "source_label", "staleness_days", "fetched_at", "source_user_declared"}
+
+    def test_evidence_fields_come_from_the_same_pass(self, world):
+        _put(world)
+        resp, ev = _run_ev(world, _query())
+        assert isinstance(ev, _EV.StockResearchEvidence)
+        assert ev.symbol == "0050" and ev.as_of == END.isoformat() and ev.bar_count == 30
+        assert END.isoformat() in resp.vm.as_of_text                                   # 卡片的資料日與證據的 as_of 來自同一次
+        assert ev.fetched_at is None                                                   # 未知，不推定
+        assert ev.source_user_declared is True and ev.price_basis_verified is False and ev.price_basis == "unadjusted_declared"
+        assert resp.vm.source_text is not None and ev.source_label in resp.vm.source_text
+        assert ev.freshness == _EV.FRESHNESS_FRESH and ev.staleness_days == 1
+        assert _EV.LIMITATION_SESSION_ONLY in ev.limitations
+        it = _items(ev)
+        assert it["close"].value == 130.0 and it["ma_20"].value is not None           # 收盤 = 101+29；MA20 有值
+
+    def test_evidence_values_equal_the_facts_values(self, world, monkeypatch):
+        _put(world)
+        seen = []
+        real = svc.build_stock_research_facts
+        monkeypatch.setattr(svc, "build_stock_research_facts", lambda *a, **k: (seen.append(real(*a, **k)), seen[-1])[1])
+        _resp, ev = _run_ev(world, _query())
+        f = seen[0]
+        it = _items(ev)
+        assert it["ma_20"].value == float(f.ma[20]) and it["bias20_pct"].value == float(f.bias20_pct)
+        assert it["support_20d"].value == float(f.support_20d) and it["resistance_20d"].value == float(f.resistance_20d)
+        assert it["volume_ratio5"].value == float(f.volume_ratio5)
+
+    def test_missing_values_are_none_with_reason_not_zero(self, world):
+        _put(world, data=_csv(n=5))
+        resp, ev = _run_ev(world, _query())
+        assert resp.ok and ev is not None
+        it = _items(ev)
+        for k in ("ma_240", "rsi14"):
+            assert it[k].value is None and it[k].missing_reason == _EV.REASON_INSUFFICIENT_BARS, k
+        assert not [i for i in ev.items if i.value == 0 and i.value is not None and i.key.startswith(("ma_", "rsi"))]
+        assert all(i.value is None for i in ev.items if i.status == _EV.FieldState.MISSING)
+
+    def test_stale_is_reported_as_stale_not_upgraded(self, world):
+        _put(world, data=_csv(end=date(2026, 6, 1)))
+        resp, ev = _run_ev(world, _query())
+        assert resp.ok and ev.freshness == _EV.FRESHNESS_STALE and ev.staleness_days > STALE_DAYS_DAILY
+        assert {i.status for i in ev.items if i.value is not None} == {_EV.FieldState.STALE}
+
+    @pytest.mark.parametrize("days", [None, -3])
+    def test_unknown_or_negative_staleness_is_undeterminable_never_fresh(self, world, monkeypatch, days):
+        _put(world)
+        monkeypatch.setattr(svc, "staleness_days", lambda *a, **k: days)
+        resp, ev = _run_ev(world, _query())
+        assert resp.ok is True and ev.freshness == _EV.FRESHNESS_UNDETERMINABLE and ev.staleness_days is None
+        assert all(i.value is None for i in ev.items) and all(i.status in (_EV.FieldState.NOT_EVALUATED, _EV.FieldState.MISSING) for i in ev.items)
+        assert resp == _run(world, _query())                                          # 原回應（含既有「視為過期」行為）完全不變
+
+    def test_wrong_symbol_and_every_failure_leave_no_evidence_and_same_response(self, world):
+        _put(world, data=_csv(symbol="2330"))
+        resp, ev = _run_ev(world, _query(symbol="0050"))                              # 檔內是別的代號
+        assert resp == _run(world, _query(symbol="0050")) and resp.ok is False and ev is None
+        for req, env in ((_list(), None), (_query(symbol="ABC"), None), (_query(filename="nope.csv"), None),
+                         (_query(), {})):                                              # list／壞代號／檔不存在／旗標關
+            r, e = _run_ev(world, req, environ=env)
+            assert e is None and r == _run(world, req, environ=env)
+
+    def test_flag_off_or_non_local_paths_have_zero_caller(self, world, monkeypatch):
+        _put(world)
+        calls = []
+        monkeypatch.setattr(svc, "build_stock_research_evidence", lambda *a, **k: calls.append(1))
+        assert _run_ev(world, _query(), environ={})[1] is None
+        assert _run_ev(world, _query(proof=_proof(bind="0.0.0.0")))[1] is None
+        assert _run_ev(world, _query(proof=_proof(proxies=("x-forwarded-for",))))[1] is None
+        assert _run_ev(world, _query(proof=_proof(present=False)))[1] is None
+        assert calls == []                                                             # 隔離判定在前：非本機路徑連證據函式都不碰
+
+    @pytest.mark.parametrize("exc", [ValueError("ZZSECRETMARKZZ https://x?token=abc"), TypeError("ZZSECRETMARKZZ")])
+    def test_evidence_failure_is_desensitised_and_does_not_block_the_quote(self, world, monkeypatch, exc):
+        _put(world)
+        plain = _run(world, _query())
+        monkeypatch.setattr(svc, "build_stock_research_evidence", lambda *a, **k: (_ for _ in ()).throw(exc))
+        resp, ev = _run_ev(world, _query())
+        assert ev is None and resp == plain and resp.ok is True and resp.vm.has_data is True
+        assert "ZZSECRETMARKZZ" not in repr(resp)
+
+    def test_interrupts_from_the_evidence_builder_are_not_swallowed(self, world, monkeypatch):
+        _put(world)
+        monkeypatch.setattr(svc, "build_stock_research_evidence", lambda *a, **k: (_ for _ in ()).throw(KeyboardInterrupt()))
+        with pytest.raises(KeyboardInterrupt):
+            _run_ev(world, _query())
+
+    def test_no_stale_evidence_survives_into_the_next_call(self, world):
+        _put(world)
+        _r1, ev1 = _run_ev(world, _query())
+        assert ev1 is not None
+        _r2, ev2 = _run_ev(world, _query(symbol="2330"))                              # 檔內是 0050：這次必失敗
+        assert ev2 is None
+        _r3, ev3 = _run_ev(world, _query())
+        assert ev3 == ev1 and ev3 is not ev1                                           # 每次重新組裝，不重用舊物件
+
+    def test_nothing_is_persisted_or_cached(self, world):
+        _put(world)
+        before = sorted((p.name, p.stat().st_mtime_ns, p.stat().st_size) for p in world["data"].iterdir())
+        tree_before = sorted(str(p) for p in world["tmp"].rglob("*"))
+        env = {ENV: str(world["data"])}
+        env_before = dict(env)
+        _run_ev(world, _query(), environ=env)
+        assert sorted((p.name, p.stat().st_mtime_ns, p.stat().st_size) for p in world["data"].iterdir()) == before
+        assert sorted(str(p) for p in world["tmp"].rglob("*")) == tree_before
+        assert env == env_before
+        mutable = [n for n, v in vars(svc).items() if not n.startswith("__") and isinstance(v, (list, dict, set, bytearray))]
+        assert mutable == []                                                           # 模組層無可變狀態（無快取／sink 殘留）
+
+    def test_works_without_any_ai_configuration(self, world, monkeypatch):
+        for k in ("GEMINI_API_KEY", "GOOGLE_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY"):
+            monkeypatch.delenv(k, raising=False)
+        _put(world)
+        resp, ev = _run_ev(world, _query())
+        assert resp.ok and ev is not None and resp.vm.research_text == "🤖 研究解釋：尚未啟用 ⬜"
+
+    def test_evidence_is_never_returned_for_a_non_ok_response(self, world, monkeypatch):
+        _put(world)
+        real = svc._assemble
+        monkeypatch.setattr(svc, "_assemble", lambda data, sym, today, sink=None: (sink.append("STALE-EVIDENCE") if sink is not None else None,
+                                                                                 svc._fail(OP_QUERY, REASON_PARSE_FAILED))[1])
+        resp, ev = _run_ev(world, _query())
+        assert resp.ok is False and ev is None                                         # 失敗回應一律不帶證據（即使 sink 被塞了東西）
+        assert real is not None
+
+    def test_the_service_imports_only_the_approved_evidence_symbols(self):
+        tree = ast.parse(SVC_PATH.read_text(encoding="utf-8"))
+        got = {n.module: {a.name for a in n.names} for n in ast.walk(tree)
+               if isinstance(n, ast.ImportFrom) and n.module and "stock_research_evidence" in n.module}
+        assert got == {"src.services.stock_research_evidence_adapter": {"build_stock_research_evidence"},
+                       "shared.ui2_contract.stock_research_evidence": {"StockResearchEvidence"}}
+
+
+# ═══ 9. 證據失敗範圍（R23.94 SF-1／SF-2：任何 Exception 只讓證據缺席；BaseException 照常傳播；不留舊證據）═══════
+class _CustomEvError(Exception):
+    pass
+
+
+class _CustomInterrupt(KeyboardInterrupt):
+    pass
+
+
+class _CustomBase(BaseException):
+    pass
+
+
+_EV_SECRET = "ZZSECRETMARKZZ https://x.example/?token=abc /tmp/secret"
+_EV_EXCS = [RuntimeError, KeyError, AttributeError, ZeroDivisionError, OverflowError, MemoryError, _CustomEvError, ValueError, TypeError,
+            OSError, AssertionError]
+
+
+class TestEvidenceFailureScope:
+    @pytest.mark.parametrize("exc_type", _EV_EXCS, ids=[e.__name__ for e in _EV_EXCS])
+    def test_any_exception_leaves_the_quote_intact_and_identical(self, world, monkeypatch, caplog, exc_type):
+        _put(world)
+        plain = _run(world, _query())
+        monkeypatch.setattr(svc, "build_stock_research_evidence", lambda *a, **k: (_ for _ in ()).throw(exc_type(_EV_SECRET)))
+        with caplog.at_level(0):
+            resp, ev = _run_ev(world, _query())
+        assert ev is None and resp == plain and resp.ok is True and resp.vm.has_data is True       # 價量回應完整保留，逐位元同預設
+        for bad in ("ZZSECRETMARKZZ", "http", "token", "/tmp"):
+            assert bad not in repr(resp) and bad not in caplog.text, bad                             # 結果與 log 皆不含原文
+
+    @pytest.mark.parametrize("exc", [KeyboardInterrupt(), SystemExit(2), _CustomInterrupt(), _CustomBase(_EV_SECRET), GeneratorExit()],
+                             ids=["KeyboardInterrupt", "SystemExit", "CustomKeyboardInterrupt", "CustomBaseException", "GeneratorExit"])
+    def test_base_exceptions_propagate_and_leave_no_residue(self, world, monkeypatch, exc):
+        _put(world)
+        monkeypatch.setattr(svc, "build_stock_research_evidence", lambda *a, **k: (_ for _ in ()).throw(exc))
+        with pytest.raises(type(exc)):
+            _run_ev(world, _query())
+        assert vars(svc.run_local_lookup_with_evidence) == {} and vars(svc.run_local_lookup) == {}   # 無函式屬性快取
+        monkeypatch.undo()
+        resp, ev = _run_ev(world, _query())                                                          # 之後的呼叫完全正常，且是新組裝的證據
+        assert resp.ok and ev is not None
+
+    def test_second_call_failure_never_shows_the_previous_evidence(self, world, monkeypatch):
+        """自帶「先成功一次」前置（不依賴測試順序）：第一次成功有證據；第二次 adapter 擲例外但原查詢 ok → 證據必為 None，不是上次那一份。"""
+        _put(world)
+        resp1, ev1 = _run_ev(world, _query())
+        assert resp1.ok and ev1 is not None
+        monkeypatch.setattr(svc, "build_stock_research_evidence", lambda *a, **k: (_ for _ in ()).throw(RuntimeError(_EV_SECRET)))
+        resp2, ev2 = _run_ev(world, _query())
+        assert resp2.ok is True and resp2 == resp1 and ev2 is None
+        assert vars(svc.run_local_lookup_with_evidence) == {}
+        monkeypatch.undo()
+        resp3, ev3 = _run_ev(world, _query())
+        assert ev3 == ev1 and ev3 is not ev1                                                         # 恢復後是重新組裝，不是舊物件
+
+    def test_failure_on_a_different_symbol_file_also_leaves_no_old_evidence(self, world, monkeypatch):
+        _put(world, name="a.csv")
+        _put(world, name="b.csv", data=_csv(symbol="2330"))
+        _r, ev_a = _run_ev(world, _query(filename="a.csv", symbol="0050"))
+        assert ev_a is not None
+        monkeypatch.setattr(svc, "build_stock_research_evidence", lambda *a, **k: (_ for _ in ()).throw(KeyError("x")))
+        r2, ev_b = _run_ev(world, _query(filename="b.csv", symbol="2330"))
+        assert r2.ok and ev_b is None
+
+    def test_the_evidence_except_clause_is_exception_not_base_and_not_narrow(self):
+        tree = ast.parse(SVC_PATH.read_text(encoding="utf-8"))
+        fn = next(n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == "_assemble")
+        handlers = [h for t in ast.walk(fn) if isinstance(t, ast.Try) for h in t.handlers
+                    if any(isinstance(c, ast.Call) and getattr(c.func, "id", "") == "build_stock_research_evidence"
+                           for b in t.body for c in ast.walk(b))]
+        assert len(handlers) == 1 and ast.unparse(handlers[0].type) == "Exception" and handlers[0].name is None   # 不取 `as e`：沒有任何路徑能碰原文
+
+
+# ═══ 10. 薄入口 run_local_lookup_with_research_evidence（R23.95／R23.96；回傳既有 LocalLookupResponse）═════════
+from shared.ui2_contract import local_lookup_result as _LR
+from shared.ui2_contract.local_lookup_request import LocalLookupResponse as _LLR
+
+
+def _run_thin(world, request, *, environ=None, now=NOW, repo_root="__default__", cwd="__default__"):
+    env = {ENV: str(world["data"])} if environ is None else environ
+    return svc.run_local_lookup_with_research_evidence(
+        request, environ=env, now=now,
+        repo_root=world["repo"] if repo_root == "__default__" else repo_root,
+        cwd=world["cwd"] if cwd == "__default__" else cwd)
+
+
+def _all_texts(obj) -> list[str]:
+    """遞迴收集 VM（frozen dataclass／tuple）內所有 str，用來證明某些字樣在整個 VM 的任何可見處都不存在。"""
+    out: list[str] = []
+    if isinstance(obj, str):
+        out.append(obj)
+    elif isinstance(obj, (tuple, list)):
+        for x in obj:
+            out += _all_texts(x)
+    elif _dc.is_dataclass(obj) and not isinstance(obj, type):
+        for f in _dc.fields(obj):
+            out += _all_texts(getattr(obj, f.name))
+    return out
+
+
+def _boom(exc):
+    def f(*a, **k):
+        raise exc
+    return f
+
+
+class TestThinResearchEvidenceEntry:
+    def test_signature_is_identical_and_return_type_is_the_existing_response(self, world):
+        assert (list(_inspect.signature(svc.run_local_lookup_with_research_evidence).parameters)
+                == list(_inspect.signature(svc.run_local_lookup).parameters))
+        _put(world)
+        assert type(_run_thin(world, _query())) is _LLR
+
+    def test_no_evidence_branch_is_bit_identical_to_run_local_lookup(self, world):
+        _put(world, name="a.csv")
+        _put(world, name="b.csv", data=_csv(symbol="2330"))
+        cases = [(_list(), None), (_query(symbol="2330"), None), (_query(symbol="ABC"), None), (_query(filename="nope.csv"), None),
+                 (_query(), {}), (_query(proof=_proof(bind="0.0.0.0")), None), (_query(proof=_proof(present=False)), None),
+                 (_query(proof=_proof(proxies=("x-forwarded-for",))), None)]
+        for req, env in cases:
+            assert _run_thin(world, req, environ=env) == _run(world, req, environ=env), req
+
+    def test_no_evidence_branch_returns_the_original_response_object(self, world, monkeypatch):
+        _put(world)
+        seen = []
+        real = svc.run_local_lookup_with_evidence
+
+        def spy(*a, **k):
+            r = real(*a, **k)
+            seen.append(r)
+            return r
+        monkeypatch.setattr(svc, "run_local_lookup_with_evidence", spy)
+        out = _run_thin(world, _query(symbol="2330"))                                   # 檔內是 0050 → 失敗，無證據
+        assert out is seen[0][0] and seen[0][1] is None
+
+    def test_success_attaches_evidence_and_keeps_prices_and_research_text(self, world):
+        _put(world)
+        plain, thin = _run(world, _query()), _run_thin(world, _query())
+        assert thin.ok and thin.vm.research_evidence is not None and plain.vm.research_evidence is None
+        assert (thin.op, thin.ok, thin.reason_code, thin.filenames) == (plain.op, plain.ok, plain.reason_code, plain.filenames)
+        stripped = _dc.replace(thin.vm, indicators=plain.vm.indicators, notes=plain.vm.notes, research_evidence=None)
+        assert stripped == plain.vm                                                      # 只有指標格（缺值原因）、口徑句與證據區不同；價量與其他欄位逐位元相同
+        assert thin.vm.ohlcv == plain.vm.ohlcv and thin.vm.close_text == plain.vm.close_text
+        assert thin.vm.research_text == "🤖 研究解釋：尚未啟用 ⬜" == plain.vm.research_text
+        ev = thin.vm.research_evidence
+        assert ev.title == _LR.TEXT_EVID_TITLE and ev.freshness_text == _LR.TEXT_EVID_FRESH
+        assert ev.fetched_at_text == _LR.TEXT_FETCHED_AT_UNKNOWN                         # fetched_at=None → 未知
+        assert ev.session_text == _LR.TEXT_EVID_SESSION_ONLY_UI
+
+    def test_same_source_same_pass(self, world, monkeypatch):
+        _put(world)
+        facts, parses, evs, helpers = [], [], [], []
+        rf, rp, re_, rh = svc.build_stock_research_facts, svc.parse_local_ohlcv_csv, svc.build_stock_research_evidence, svc.with_research_evidence
+        monkeypatch.setattr(svc, "build_stock_research_facts", lambda *a, **k: (facts.append(1), rf(*a, **k))[1])
+        monkeypatch.setattr(svc, "parse_local_ohlcv_csv", lambda d, *a, **k: (parses.append(1) if d else None, rp(d, *a, **k))[1])
+        monkeypatch.setattr(svc, "build_stock_research_evidence", lambda *a, **k: (evs.append(1), re_(*a, **k))[1])
+        monkeypatch.setattr(svc, "with_research_evidence", lambda *a, **k: (helpers.append(1), rh(*a, **k))[1])
+        assert _run_thin(world, _query()).vm.research_evidence is not None
+        assert (facts, parses, evs, helpers) == ([1], [1], [1], [1])                     # facts／解析／證據／呈現各只做一次
+
+    def test_default_run_local_lookup_never_touches_the_evidence_path(self, world, monkeypatch):
+        _put(world)
+        calls = []
+        monkeypatch.setattr(svc, "build_stock_research_evidence", lambda *a, **k: calls.append(1))
+        monkeypatch.setattr(svc, "with_research_evidence", lambda *a, **k: calls.append(2))
+        assert _run(world, _query()).ok and calls == []
+
+    def test_has_data_false_never_calls_the_helper(self, world, monkeypatch):
+        _put(world)
+        bad = svc._fail(OP_QUERY, REASON_PARSE_FAILED, vm=svc._no_value_vm("0050", "src"))
+        good_ev = _run_ev(world, _query())[1]
+        monkeypatch.setattr(svc, "run_local_lookup_with_evidence", lambda *a, **k: (bad, good_ev))
+        calls = []
+        monkeypatch.setattr(svc, "with_research_evidence", lambda *a, **k: calls.append(1))
+        assert _run_thin(world, _query()) is bad and calls == []                          # 無資料 → 不呼叫 helper、回原 response
+
+    @pytest.mark.parametrize("exc", [_LR.LocalLookupEvidenceError("evidence_shape"), ValueError("ZZSECRETMARKZZ"), RuntimeError("ZZSECRETMARKZZ https://x?token=abc"),
+                                     KeyError("ZZSECRETMARKZZ"), AttributeError("x"), ZeroDivisionError(), OverflowError(), MemoryError(), _CustomEvError("x")],
+                             ids=lambda e: type(e).__name__)
+    def test_helper_failure_returns_the_original_response_without_text(self, world, monkeypatch, exc):
+        _put(world)
+        plain = _run(world, _query())
+        monkeypatch.setattr(svc, "with_research_evidence", _boom(exc))
+        out = _run_thin(world, _query())
+        assert out == plain and out.vm.research_evidence is None and out.ok is True
+        assert "ZZSECRETMARKZZ" not in repr(out) and "token" not in repr(out)
+
+    @pytest.mark.parametrize("exc_type", [RuntimeError, KeyError, ValueError, TypeError, OverflowError, MemoryError], ids=lambda e: e.__name__)
+    def test_adapter_failure_returns_the_original_response_and_no_residue(self, world, monkeypatch, exc_type):
+        _put(world)
+        first = _run_thin(world, _query())                                              # 自帶前置：先成功一次（不依賴測試順序）
+        assert first.vm.research_evidence is not None
+        monkeypatch.setattr(svc, "build_stock_research_evidence", _boom(exc_type("ZZSECRETMARKZZ")))
+        second = _run_thin(world, _query())
+        assert second == _run(world, _query()) and second.vm.research_evidence is None   # 第二次不得顯示第一次的證據
+        assert "ZZSECRETMARKZZ" not in repr(second)
+        assert vars(svc.run_local_lookup_with_research_evidence) == {} and vars(svc.run_local_lookup_with_evidence) == {}
+        monkeypatch.undo()
+        third = _run_thin(world, _query())
+        assert third == first and third.vm.research_evidence is not first.vm.research_evidence   # 恢復後重新組裝，不是舊物件
+
+    @pytest.mark.parametrize("target", ["with_research_evidence", "build_stock_research_evidence"])
+    @pytest.mark.parametrize("exc", [KeyboardInterrupt(), SystemExit(1), _CustomInterrupt(), _CustomBase("x")],
+                             ids=lambda e: type(e).__name__)
+    def test_base_exceptions_propagate_and_leave_no_residue(self, world, monkeypatch, target, exc):
+        _put(world)
+        monkeypatch.setattr(svc, target, _boom(exc))
+        with pytest.raises(type(exc)):
+            _run_thin(world, _query())
+        assert vars(svc.run_local_lookup_with_research_evidence) == {}
+        monkeypatch.undo()
+        assert _run_thin(world, _query()).vm.research_evidence is not None
+
+    def test_mismatched_evidence_fails_closed_to_the_original_response(self, world, monkeypatch):
+        _put(world, name="a.csv")
+        _put(world, name="b.csv", data=_csv(symbol="2330", end=date(2026, 6, 29)))
+        resp_a = _run(world, _query(filename="a.csv", symbol="0050"))
+        _r, ev_other_symbol = _run_ev(world, _query(filename="b.csv", symbol="2330"))
+        assert ev_other_symbol is not None
+        monkeypatch.setattr(svc, "run_local_lookup_with_evidence", lambda *a, **k: (resp_a, ev_other_symbol))   # 代號與資料日皆不符
+        out = _run_thin(world, _query(filename="a.csv"))
+        assert out is resp_a and out.vm.research_evidence is None
+
+    @pytest.mark.parametrize("days", [None, -3])
+    def test_undeterminable_freshness_never_claims_normal_or_known_stale_with_evidence(self, world, monkeypatch, days):
+        _put(world)
+        monkeypatch.setattr(svc, "staleness_days", lambda *a, **k: days)
+        plain = _run(world, _query())
+        thin = _run_thin(world, _query())
+        assert plain.vm.research_evidence is None
+        # 既有無證據輸出不變：days=None 視為過期（資料過期）；days<0 現行視為未過期（資料正常）——證據分支都不得沿用這兩種宣稱
+        assert ("資料過期" if days is None else "資料正常") in _all_texts(plain.vm)
+        assert thin.ok and thin.vm.research_evidence is not None
+        texts = _all_texts(thin.vm)
+        assert not [t for t in texts if "資料正常" in t or "過期" in t]                   # 證據分支：整個 VM 任何可見處都不得宣稱正常或已知過期
+        assert thin.vm.chip_text == _LR.TEXT_EVID_UNDETERMINABLE and thin.vm.notice_text is None
+        assert thin.vm.research_evidence.freshness_text == _LR.TEXT_EVID_UNDETERMINABLE
+        assert thin.vm.close_text == plain.vm.close_text and thin.vm.ohlcv == plain.vm.ohlcv    # 價量保留
+        assert thin.vm.research_text == plain.vm.research_text
+
+    def test_known_stale_and_fresh_are_consistent_across_the_card(self, world):
+        _put(world, data=_csv(end=date(2026, 6, 1)))
+        stale = _run_thin(world, _query())
+        assert stale.vm.research_evidence.freshness_text.startswith("⚠ 過期") and stale.vm.chip_text == "資料過期"
+        _put(world, name="a.csv")                                                        # 覆蓋成新鮮資料
+        fresh = _run_thin(world, _query())
+        assert fresh.vm.research_evidence.freshness_text == _LR.TEXT_EVID_FRESH and fresh.vm.chip_text == "資料正常"
+
+    def test_nothing_is_persisted_and_no_ai_is_needed(self, world, monkeypatch):
+        for k in ("GEMINI_API_KEY", "GOOGLE_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY"):
+            monkeypatch.delenv(k, raising=False)
+        _put(world)
+        before = sorted((p.name, p.stat().st_mtime_ns, p.stat().st_size) for p in world["data"].iterdir())
+        tree_before = sorted(str(p) for p in world["tmp"].rglob("*"))
+        env = {ENV: str(world["data"])}
+        env_before = dict(env)
+        out = _run_thin(world, _query(), environ=env)
+        assert out.ok and out.vm.research_evidence is not None
+        assert sorted((p.name, p.stat().st_mtime_ns, p.stat().st_size) for p in world["data"].iterdir()) == before
+        assert sorted(str(p) for p in world["tmp"].rglob("*")) == tree_before and env == env_before
+        assert [n for n, v in vars(svc).items() if not n.startswith("__") and isinstance(v, (list, dict, set, bytearray))] == []
+
+    def test_the_thin_entry_is_a_single_composition_with_the_approved_imports(self):
+        tree = ast.parse(SVC_PATH.read_text(encoding="utf-8"))
+        fn = next(n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == "run_local_lookup_with_research_evidence")
+        called = [c.func.id for c in ast.walk(fn) if isinstance(c, ast.Call) and isinstance(c.func, ast.Name)]
+        assert called.count("run_local_lookup_with_evidence") == 1 and called.count("with_research_evidence") == 1
+        assert not {"run_local_lookup", "_assemble", "_run_local_lookup", "build_stock_research_facts", "parse_local_ohlcv_csv"} & set(called)
+        got = {n.module: {a.name for a in n.names} for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.module == "shared.ui2_contract.local_lookup_result"}
+        assert got == {"shared.ui2_contract.local_lookup_result": {"build_local_lookup_result", "with_research_evidence"}}
+        handlers = [h for h in ast.walk(fn) if isinstance(h, ast.ExceptHandler)]
+        assert len(handlers) == 1 and ast.unparse(handlers[0].type) == "Exception" and handlers[0].name is None

@@ -14,7 +14,7 @@ from shared.ui2_contract.models import (
     JudgementState, KbarChartVM, LookupResultVM, SearchBoxVM,
 )
 from shared.ui2_contract import text as _T
-from shared.ui2_contract.local_lookup_result import LocalLookupCell, LocalLookupResultVM
+from shared.ui2_contract.local_lookup_result import LocalLookupCell, LocalLookupEvidenceSection, LocalLookupResultVM
 from shared.ui2_contract.quote_view import CHIP_TEXT, CHIP_TONE, NOTICE_TEXT, QuoteViewState
 from shared.ui2_contract.text import TEXT_ASOF_MISSING, TEXT_NOT_PROVIDED, is_dev_only_text, is_known_l0_explain
 from shared.ui2_contract.tones import TONE_SYMBOL, ChipTone
@@ -706,12 +706,29 @@ def _ll_cell_html(c: LocalLookupCell) -> str:
             f'<span class="ui2-ll__k">{escape(c.label)}</span><span class="ui2-ll__v">{escape(c.value_text)}</span></div>')
 
 
+def _ll_evidence_html(sec: LocalLookupEvidenceSection) -> str:
+    """研究證據區（U1；P-M3d 最小線框）：小標＋來源／資料日／取得時間＋新鮮度一行＋限制句（逐字）＋session-only 句。
+    **只吃 VM 的顯示字串與 tone**；沿既有結果卡 class（不新增 chip 色／字級／元件類型，不改 CSS）。
+    tone 只以 `data-ll-tone` 屬性帶出（不是唯一資訊；文字本身已含「⚠」「⬜」等符號）。動態字串一律 escape。"""
+    def row(field: str, text: str, extra: str = "") -> str:
+        return f'<div class="ui2-ll__secondary" data-ll-evid-field="{field}"{extra}>{escape(text)}</div>'
+
+    head = row("title", sec.title)
+    meta = row("source", sec.source_text) + row("as_of", sec.as_of_text) + row("fetched_at", sec.fetched_at_text)
+    fresh = row("freshness", f"{sec.freshness_label}：{sec.freshness_text}", f' data-ll-tone="{escape(sec.freshness_tone.value)}"')
+    lims = "".join(f'<div class="ui2-ll__note" data-ll-evid-note="1">{escape(x)}</div>' for x in sec.limitations)
+    limits = row("limitations_label", sec.limitations_label) + lims if sec.limitations else ""
+    session = f'<div class="ui2-ll__note" data-ll-evid-field="query_only">{escape(sec.session_text)}</div>'
+    return f'<div class="ui2-ll__block ui2-ll__evid" data-ll-block="evidence">{head}{meta}{fresh}{limits}{session}</div>'
+
+
 def local_lookup_result_html(vm: LocalLookupResultVM) -> str:
     """即時查一檔結果區（純呈現；單行 HTML、動態字串一律 escape、無 expander／無互動元件）。
 
     狀態列沿用 `quote_view` 六態 chip 與說明（FETCH_FAILED 才紅；NOT_LOADED／SELECTION_INVALID 灰；MISSING／STALE 警示）。
     `vm.has_data=False` → 只畫狀態列＋研究解釋固定字樣（⛔ 把「尚未查詢」畫成一排缺值）。
     缺值格＝`⬜ 資料未備`（`data-ll-missing="1"`），真 0 照實顯示（`data-ll-missing="0"`）。⛔ 日K圖、⛔ 加入觀察（既有 html 沿用）。
+    `vm.research_evidence` 非 None（U1）時，在欄位區之後、「研究解釋」固定字樣之前多一個「研究證據」區（`_ll_evidence_html`）；為 None 時輸出與加入前逐位元相同。
     """
     sym = f'<strong class="ui2-ll__symbol">{escape(vm.symbol)}</strong> ' if vm.symbol else ""
     notice = f'<span class="ui2-row__detail">{escape(vm.notice_text)}</span>' if vm.notice_text else ""
@@ -733,6 +750,7 @@ def local_lookup_result_html(vm: LocalLookupResultVM) -> str:
                  f'<div class="ui2-ll__grid">{"".join(_ll_cell_html(c) for c in vm.indicators)}</div></div>'
                  f'<div class="ui2-ll__block ui2-ll__notes" data-ll-block="notes">{notes}</div></div>')
         cols = f'<div class="ui2-ll__cols">{left}{right}</div>'
+    evid = _ll_evidence_html(vm.research_evidence) if vm.research_evidence is not None else ""
     research = f'<div class="ui2-ll__research" data-ll-field="research">{escape(vm.research_text)}</div>'
     return (f'<div class="ui2-ll" data-ui2-l1="local_lookup_result" data-ui2-lookup-state="{escape(vm.state.value)}" '
-            f'data-ll-has-data="{1 if vm.has_data else 0}">{status}{cols}{research}</div>')
+            f'data-ll-has-data="{1 if vm.has_data else 0}">{status}{cols}{evid}{research}</div>')
