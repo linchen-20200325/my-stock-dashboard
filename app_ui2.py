@@ -19,7 +19,7 @@ import streamlit as st
 st.set_page_config(page_title="New UI2 Preview", page_icon="🧪", layout="wide")
 
 from src.services.connection_diag_service import run_connection_check  # noqa: E402  (唯一允許的非 src.ui2 import；#1110 D-T2)
-from src.services.stock_local_lookup_service import run_local_lookup  # noqa: E402  (第二個精確例外；M2 本機日K查詢，R23.52 U2／R23.61)
+from src.services.stock_local_lookup_service import run_local_lookup_with_research_evidence  # noqa: E402  (第二個精確例外；M2 本機日K查詢＋研究證據，R23.52 U2／R23.61／R23.97)
 from src.ui2.shell import run  # noqa: E402
 from src.ui2.shell.app import FEED_REAL, lookup_flag_on  # noqa: E402  (常數取自 src.ui2；與 shared.ui2_contract.pages.FEED_REAL 同值，測試釘相等)
 
@@ -70,4 +70,4 @@ def _read_diag_flag() -> bool:
 
 
 run(diag_check=(run_connection_check if _read_diag_flag() else None), lookup_input=_read_lookup_flag(),
-    local_lookup=(run_local_lookup if _read_local_ohlcv_opt_in() else None))
+    local_lookup=(run_local_lookup_with_research_evidence if _read_local_ohlcv_opt_in() else None))
