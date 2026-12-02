@@ -1,0 +1,261 @@
+"""本機啟動預檢：確認 Streamlit「實際有效」的 secrets 來源恰好只有一個本人專用的空 TOML（fail closed）。
+
+用途：本人在本機以自己的憑證做受控的單次查詢前，要確保 Streamlit 不會把舊的 secrets 檔
+（`~/.streamlit/secrets.toml`、`<cwd>/.streamlit/secrets.toml`、`<主腳本目錄>/.streamlit/secrets.toml`）
+載入並「提升」進 `os.environ`，蓋掉本人在 shell 設的值，或替本機 opt-in 閘門額外打開旗標。
+本檔只做**啟動前的核對**；不取數、不連外、不讀任何真 secrets，也不改 app／L3。
+
+機制：以 `streamlit.web.bootstrap.run` 掛鉤。Streamlit 在 `_main_run` 內先解析完「旗標 > 環境變數 > 專案 config >
+使用者 config > 預設」，才呼叫 `bootstrap.run`；本檔包住它，在伺服器起來之前核對 `config.get_option("secrets.files")`
+——也就是 Streamlit 之後要用的那個值，而不是我方自以為設了什麼。核對不過 → exit 3、伺服器不起、
+stderr 單行 JSON（`PREFLIGHT {...}`），**永不輸出檔案內容、鍵名或值**。
+
+用法（必須有 `--` 分隔；`--dedicated` 為絕對路徑、非空白、副檔名 `.toml`、無符號連結、檔案必須是空的）::
+
+    python tools/ui2_finmind_preflight.py --dedicated "$D/secrets.toml" --inject -- \\
+        run app_ui2.py --server.address 127.0.0.1 --server.port 8501 --server.headless true
+
+  --inject   在 `run` 之後補上 `--secrets.files <dedicated>`（旗標優先序最高）。**建議一律加**：只靠環境變數
+             `STREAMLIT_SECRETS_FILES` 時，打錯名稱／JSON list／逗號會被 Streamlit 靜默忽略而退回預設三層。
+             不加 `--inject` 時，有效清單仍須由本人的環境變數／config 自行產生，且同樣必須恰等於專用檔。
+             `--inject` 又自行再加一個 `--secrets.files` → 有效清單變兩項 → 拒絕。
+
+拒絕條件（任一成立即 exit 3；全部以「有效清單」為準）：
+  - 子命令不是 `run`（含 `config`、`hello`、旗標先於子命令）；缺 `--` 分隔；未知／不支援的預檢參數（例如已移除的 `--no-promote`）
+  - 走 `run_asgi_app`（st.App／ASGI）或 `bootstrap` 其他 `run*` 啟動路徑（不同的 secrets 啟動序，未證明）
+  - 有效清單讀不到／API 缺（`tomllib` 缺＝Python < 3.11；`streamlit.config` API 缺）／不是非空的 str list／tuple
+  - 有效清單不恰好等於 `[專用檔]`（含預設三層、兩項、JSON list、逗號、打錯名、空字串、指向不存在檔）
+  - 專用檔路徑非絕對、副檔名非 `.toml`、含空白（環境變數以空白分隔）、非正規化路徑（含符號連結目錄／`..`）
+  - 專用檔為符號連結、不存在、非一般檔、不可讀、過大、不可解析、頂層非空（任何鍵或表格）
+
+隱私：只有專用檔會被開啟（唯一的 `os.open` 在 `_inspect_dedicated`，且僅當有效清單恰等於專用檔）；有效清單裡的
+其他檔（本人的舊 secrets）絕不開啟。輸出只含靜態原因碼、路徑樣貌的字串（非「絕對路徑且 .toml」者以占位取代，避免把誤貼的
+token 回顯）與數字，不含檔案內容／鍵名／值。
+
+⚠️ NV／限制（僅證「啟動當下」，**不宣稱防運行中覆蓋**）：
+  - 預檢只在 `bootstrap.run` 前核對一次。啟動後若專用檔被改成含鍵、被刪除後重建、被換成符號連結，Streamlit 的輪詢監看會
+    重載並可能把新內容提升進 `os.environ`；本檔不防。`chmod 400` 只防誤改（同使用者仍可改權限），防線強度 NV。
+  - 啟動後 Streamlit 重解析 config／環境導致 `secrets.files` 改變、舊 session、長駐程序的環境變數被他處修改，皆 NV。
+  - 有效配置來源（旗標或環境變數）無法由 `get_where_defined` 區分（兩者回報同一字串），故不宣稱「由旗標釘住」。
+  - 僅驗 Linux、Streamlit 1.56.0／1.59.2；macOS／Windows、其他 Streamlit 版本 NV。不涵蓋任何真取數／真 token／Cloud。
+  - 不使用也不依賴 Streamlit 私有 API（例如 `_maybe_set_environment_variable`）；`--no-promote` 已移除。
+
+結束碼：0＝ALLOW 後 Streamlit 正常結束；3＝REFUSE（含用法錯誤、內部例外一律視為拒絕）。
+"""
+from __future__ import annotations
+
+import argparse
+import errno
+import json
+import os
+import stat
+import sys
+from typing import NoReturn
+
+EXIT_REFUSE = 3
+MAX_DEDICATED_BYTES = 64 * 1024     # 空的 TOML 不需要大；過大直接視為非空，避免把大檔讀進記憶體
+_MAX_ECHO = 200
+
+#: 每筆 ALLOW 輸出都帶的靜態限制說明（機器可讀；與模組 docstring 的 NV 段對應）
+NV_CODES = (
+    "STARTUP_ONLY_NOT_RUNTIME_PROTECTION",
+    "DEDICATED_FILE_CHANGE_AFTER_START_NOT_PREVENTED",
+    "CONFIG_OR_ENV_REPARSE_AFTER_START_NOT_PREVENTED",
+    "SOURCE_FLAG_VS_ENV_NOT_DISTINGUISHABLE",
+)
+
+
+def _emit(d: dict) -> None:
+    try:
+        sys.stderr.write("PREFLIGHT " + json.dumps(d, ensure_ascii=True, sort_keys=True) + "\n")
+        sys.stderr.flush()
+    except Exception:  # noqa: BLE001  輸出失敗不得改變判定（拒絕仍 exit 3）
+        pass
+
+
+def _refuse(reasons: list[str], rep: dict | None = None) -> NoReturn:
+    d = dict(rep or {})
+    d.update({"decision": "REFUSE", "reasons": list(reasons), "nv": list(NV_CODES)})
+    _emit(d)
+    sys.exit(EXIT_REFUSE)
+
+
+def _echo(s: object) -> str:
+    """回顯用字串：截斷；非 str 只回型別名。"""
+    if not isinstance(s, str):
+        return "<" + type(s).__name__ + ">"
+    return s if len(s) <= _MAX_ECHO else s[:_MAX_ECHO] + "...<truncated>"
+
+
+def _echo_path(s: object) -> str:
+    """有效清單的條目：只有「像路徑」（絕對、.toml、無空白、不過長）才回顯，其餘一律占位（防誤貼的 token 被印出）。"""
+    if isinstance(s, str) and os.path.isabs(s) and s.endswith(".toml") and len(s) <= _MAX_ECHO \
+            and not any(c.isspace() for c in s):
+        return s
+    return "<redacted:not-an-absolute-toml-path>"
+
+
+def _dedicated_shape_reasons(dedicated: object) -> list[str]:
+    r: list[str] = []
+    if not (isinstance(dedicated, str) and dedicated and os.path.isabs(dedicated) and dedicated.endswith(".toml")):
+        r.append("DEDICATED_NOT_ABS_TOML")
+    if isinstance(dedicated, str) and any(c.isspace() for c in dedicated):
+        r.append("DEDICATED_PATH_HAS_WHITESPACE")          # 環境變數 STREAMLIT_SECRETS_FILES 以空白分隔
+    if isinstance(dedicated, str) and "\x00" in dedicated:
+        r.append("DEDICATED_PATH_HAS_NUL")
+    return r
+
+
+def _inspect_dedicated(path: str) -> tuple[list[str], dict]:
+    """唯一會開啟檔案的地方；只開 `path`（呼叫端保證它就是有效清單唯一的一項）。回傳 (拒絕原因, 報告欄位)。"""
+    reasons: list[str] = []
+    info: dict = {}
+    try:
+        if os.path.islink(path):
+            return ["DEDICATED_IS_SYMLINK"], info
+        if os.path.realpath(path) != path:
+            reasons.append("DEDICATED_PATH_NOT_CANONICAL")  # 含符號連結目錄／`..`／`//`
+        flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NONBLOCK", 0)
+        try:
+            fd = os.open(path, flags)
+        except FileNotFoundError:
+            return reasons + ["DEDICATED_NOT_FOUND"], info
+        except PermissionError:
+            return reasons + ["DEDICATED_UNREADABLE"], info
+        except OSError as e:
+            if e.errno == errno.ELOOP:
+                return reasons + ["DEDICATED_IS_SYMLINK"], info
+            return reasons + ["DEDICATED_OPEN_FAILED:" + errno.errorcode.get(e.errno or 0, "UNKNOWN")], info
+        try:
+            st = os.fstat(fd)
+            if not stat.S_ISREG(st.st_mode):
+                return reasons + ["DEDICATED_NOT_REGULAR_FILE"], info
+            info["dedicated_size_bytes"] = st.st_size
+            info["dedicated_mode_octal"] = oct(stat.S_IMODE(st.st_mode))   # 僅資訊，不強制（chmod 400 只防誤改）
+            if st.st_size > MAX_DEDICATED_BYTES:
+                return reasons + ["DEDICATED_TOO_LARGE_NOT_EMPTY"], info
+            chunks = []
+            remaining = MAX_DEDICATED_BYTES + 1
+            while remaining > 0:
+                b = os.read(fd, min(remaining, 8192))
+                if not b:
+                    break
+                chunks.append(b)
+                remaining -= len(b)
+            data = b"".join(chunks)
+        finally:
+            os.close(fd)
+        if len(data) > MAX_DEDICATED_BYTES:
+            return reasons + ["DEDICATED_TOO_LARGE_NOT_EMPTY"], info
+        try:
+            import tomllib                                    # Python >= 3.11（專案 CI＝3.11）；缺 → 無法證明 → 拒絕
+        except ImportError:
+            return reasons + ["TOMLLIB_UNAVAILABLE"], info
+        try:
+            parsed = tomllib.loads(data.decode("utf-8"))
+        except Exception as e:  # noqa: BLE001  只回例外型別名，絕不回訊息（訊息可能含檔案片段）
+            return reasons + ["DEDICATED_UNPARSEABLE:" + type(e).__name__], info
+        info["dedicated_top_level_key_count"] = len(parsed)   # 只回數量，不回鍵名
+        if parsed:
+            reasons.append("DEDICATED_FILE_NOT_EMPTY")        # 頂層 str／int／float 會被提升進 os.environ
+        return reasons, info
+    except Exception as e:  # noqa: BLE001
+        return reasons + ["DEDICATED_INSPECT_ERROR:" + type(e).__name__], info
+
+
+def check(dedicated: object, cfg: object = None) -> tuple[dict, list[str]]:
+    """核對有效 `secrets.files`。回傳 (報告 dict, 拒絕原因 list)；原因為空＝ALLOW。`cfg` 僅供測試注入假 config。"""
+    rep: dict = {"dedicated": _echo(dedicated)}
+    reasons = _dedicated_shape_reasons(dedicated)
+    try:
+        if cfg is None:
+            from streamlit import config as cfg  # noqa: PLW0127
+        files = cfg.get_option("secrets.files")                # type: ignore[attr-defined]
+        where = cfg.get_where_defined("secrets.files")         # type: ignore[attr-defined]
+    except Exception as e:  # noqa: BLE001  API／選項缺 ⇒ 無法證明 ⇒ 拒絕
+        rep["effective_secrets_files"] = None
+        return rep, reasons + ["CONFIG_API_UNAVAILABLE:" + type(e).__name__]
+    rep["where_defined"] = _echo(where)
+    if not (isinstance(files, (list, tuple)) and len(files) > 0 and all(isinstance(f, str) for f in files)):
+        rep["effective_secrets_files"] = None
+        rep["effective_type"] = type(files).__name__
+        return rep, reasons + ["EFFECTIVE_LIST_NOT_A_NONEMPTY_STR_LIST"]
+    rep["effective_count"] = len(files)
+    rep["effective_secrets_files"] = [_echo_path(f) for f in files]
+    exact = isinstance(dedicated, str) and list(files) == [dedicated]   # 恰一項、逐字等於專用檔（擋預設層／兩項／JSON／逗號／打錯名／空字串）
+    if not exact:
+        reasons.append("EFFECTIVE_LIST_NOT_EXACTLY_DEDICATED")
+    if exact and not reasons:                                  # 只有在有效清單恰等於專用檔且路徑形狀合格時才開啟它；其他檔絕不開啟
+        r2, info = _inspect_dedicated(str(dedicated))
+        rep.update(info)
+        reasons += r2
+    return rep, reasons
+
+
+def install(dedicated: str) -> None:
+    """包住 `bootstrap.run`（核對後才放行）與其他 `run*` 啟動路徑（一律拒絕）。"""
+    from streamlit.web import bootstrap, cli
+    if not callable(getattr(bootstrap, "run", None)):
+        _refuse(["BOOTSTRAP_RUN_MISSING"])
+    if getattr(cli, "bootstrap", None) is not bootstrap:    # cli 必須經由這個模組物件呼叫 run，否則掛鉤不會被走到
+        _refuse(["HOOK_NOT_EFFECTIVE:cli.bootstrap_is_not_bootstrap"])
+    real_run = bootstrap.run
+
+    def guarded_run(*a, **k):
+        try:
+            rep, reasons = check(dedicated)
+        except Exception as e:  # noqa: BLE001  任何內部例外 ⇒ 拒絕
+            _refuse(["PREFLIGHT_INTERNAL_ERROR:" + type(e).__name__])
+            return None
+        if reasons:
+            _refuse(reasons, rep)
+        rep.update({"decision": "ALLOW", "reasons": [], "scope": "startup_only", "nv": list(NV_CODES)})
+        _emit(rep)
+        return real_run(*a, **k)
+
+    def make_refuser(name: str):
+        def refuser(*a, **k):
+            _refuse(["UNSUPPORTED_START_PATH:" + name])
+        return refuser
+
+    for name in sorted(dir(bootstrap)):
+        if name != "run" and name.startswith("run") and callable(getattr(bootstrap, name)):
+            setattr(bootstrap, name, make_refuser(name))
+    setattr(bootstrap, "run", guarded_run)
+    if bootstrap.run is not guarded_run:
+        _refuse(["HOOK_NOT_INSTALLED"])
+
+
+class _Parser(argparse.ArgumentParser):
+    def error(self, message):  # 用法錯誤一律視為拒絕（伺服器不起）
+        _refuse(["USAGE_ERROR"])
+
+
+def main(argv: list[str] | None = None) -> None:
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if "--" not in argv:
+        _refuse(["MISSING_ARGS_SEPARATOR"])
+    i = argv.index("--")
+    pre, rest = argv[:i], argv[i + 1:]                       # 只吃第一個 `--`；其後（含腳本參數用的 `--`）原樣交給 Streamlit
+    ap = _Parser(add_help=False, allow_abbrev=False)
+    ap.add_argument("--dedicated", required=True)
+    ap.add_argument("--inject", action="store_true")
+    a = ap.parse_args(pre)
+    if rest[:1] != ["run"]:                                  # 只支援 `streamlit run ...`；config／hello／旗標先於子命令一律拒絕
+        _refuse(["ONLY_RUN_SUBCOMMAND_SUPPORTED"])
+    if a.inject:
+        rest = rest[:1] + ["--secrets.files", a.dedicated] + rest[1:]
+    try:
+        install(a.dedicated)
+        from streamlit.web import cli
+    except SystemExit:
+        raise
+    except Exception as e:  # noqa: BLE001
+        _refuse(["STREAMLIT_API_UNAVAILABLE:" + type(e).__name__])
+        return
+    sys.argv = ["streamlit"] + rest
+    cli.main(args=rest, prog_name="streamlit")
+
+
+if __name__ == "__main__":
+    main()
