@@ -120,7 +120,7 @@ class TestNoEvidenceIsIdentity:
         assert dataclasses.fields(LocalLookupResultVM)[-1].default is None
         assert [f.name for f in dataclasses.fields(LocalLookupEvidenceSection)] == [
             "title", "source_text", "as_of_text", "fetched_at_text", "freshness_label", "freshness_text", "freshness_tone", "limitations_label",
-            "limitations", "session_text", "indicator_cells"]      # Q1（R23.146）：末端新增 `indicator_cells`（預設空 tuple；既有 10 欄與順序不變）
+            "limitations", "session_text", "indicator_cells", "indicator_note"]      # Q1（R23.146）：末端新增 `indicator_cells`（預設空 tuple）；S-1（R23.155）：再末端新增 `indicator_note`（預設 None）；既有 10 欄與順序不變
 
     def test_response_accepts_the_vm_with_evidence_and_public_response_fields_are_unchanged(self):
         v, ev, _ = world()
@@ -561,7 +561,9 @@ class TestQ1ExtraIndicatorCells:
     def test_the_four_cells_come_in_the_fixed_order_with_the_existing_indicator_names(self):
         v, ev, _ = world(30, price=_wavy)
         s = sec(with_research_evidence(v, ev))
-        assert [c.key for c in s.indicator_cells] == list(self.KEYS) and [c.label for c in s.indicator_cells] == list(self.LABELS)
+        # S-1（R23.155）：Q1 的四格順序與標籤不變，其後恰多第五格「乖離與RSI」（4→5）
+        assert [c.key for c in s.indicator_cells] == [*self.KEYS, LL.EVIDENCE_OVERHEAT_CELL_KEY]
+        assert [c.label for c in s.indicator_cells] == [*self.LABELS, "乖離與RSI"]
         assert set(self.LABELS) <= E.LIMITATION_INDICATOR_NAMES                                # 標籤＝證據契約既有指標名，非新詞
         assert list(LL.EVIDENCE_EXTRA_TO_CELL_KEY) == ["ma_5", "ma_60", "ma_120", "rsi14"] and set(LL.EVIDENCE_EXTRA_TO_CELL_KEY) <= set(E.ITEM_KEYS)
         assert list(LL.EVIDENCE_EXTRA_TO_CELL_KEY.values()) == list(self.KEYS) and LL.EVIDENCE_EXTRA_LABELS == dict(zip(self.KEYS, self.LABELS))

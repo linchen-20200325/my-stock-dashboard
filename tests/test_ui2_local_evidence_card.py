@@ -345,22 +345,23 @@ def wavy(i):
 
 
 class TestQ1ExtraIndicatorGrid:
-    #: 線性價 close=100+i 的手算值（MA5＝最後 5 根均值…；嚴格上漲 RSI14＝100.0）。N→(MA5, MA60, MA120, RSI14)
+    #: 線性價 close=100+i 的手算值（MA5＝最後 5 根均值…；嚴格上漲 RSI14＝100.0）。N→(MA5, MA60, MA120, RSI14, 乖離與RSI)。
+    #: S-1（R23.155）第五格：<21 根＝缺值；≥21 根嚴格上漲＝RSI14 100.0 偏高、乖離20 未超過 → 恰 1 項偏高（手算：n=21 時乖離＝(120−110.5)/110.5≈8.6%）。
     EXPECT = {
-        1: (MISS, MISS, MISS, MISS),
-        5: ("102.00", MISS, MISS, MISS),
-        15: ("112.00", MISS, MISS, "100.0"),
-        20: ("117.00", MISS, MISS, "100.0"),
-        21: ("118.00", MISS, MISS, "100.0"),
-        60: ("157.00", "129.50", MISS, "100.0"),
-        120: ("217.00", "189.50", "159.50", "100.0"),
-        240: ("337.00", "309.50", "279.50", "100.0"),
+        1: (MISS, MISS, MISS, MISS, MISS),
+        5: ("102.00", MISS, MISS, MISS, MISS),
+        15: ("112.00", MISS, MISS, "100.0", MISS),
+        20: ("117.00", MISS, MISS, "100.0", MISS),
+        21: ("118.00", MISS, MISS, "100.0", "1／2 項偏高"),
+        60: ("157.00", "129.50", MISS, "100.0", "1／2 項偏高"),
+        120: ("217.00", "189.50", "159.50", "100.0", "1／2 項偏高"),
+        240: ("337.00", "309.50", "279.50", "100.0", "1／2 項偏高"),
     }
 
     @pytest.mark.parametrize("n", list(EXPECT))
     def test_each_bar_count_shows_the_hand_computed_values_or_plain_not_prepared(self, n):
         cells = evid_cells(render(n, 1))
-        assert [c[0] for c in cells] == ["ma5", "ma60", "ma120", "rsi14"] and [c[1] for c in cells] == ["MA5", "MA60", "MA120", "RSI14"]
+        assert [c[0] for c in cells] == ["ma5", "ma60", "ma120", "rsi14", "biasrsi"] and [c[1] for c in cells] == ["MA5", "MA60", "MA120", "RSI14", "乖離與RSI"]
         assert tuple(c[2] for c in cells) == self.EXPECT[n], n
         assert [c[3] for c in cells] == [v == MISS for v in self.EXPECT[n]]
 
@@ -378,7 +379,7 @@ class TestQ1ExtraIndicatorGrid:
         order = [b.index(x) for x in ('data-ll-evid-field="freshness"', 'data-ll-evid-grid="1"', 'data-ll-evid-field="limitations_label"',
                                       'data-ll-evid-field="query_only"')]
         assert order == sorted(order)
-        assert b.count('data-ll-evid-grid="1"') == 1 and b.count("data-ll-evid-key=") == 4
+        assert b.count('data-ll-evid-grid="1"') == 1 and b.count("data-ll-evid-key=") == 5          # S-1（R23.155）：4→5（多第五格「乖離與RSI」）
 
     def test_no_new_subtitle_label_or_wording_is_added(self):
         for n in (1, 30, 260):
@@ -411,7 +412,7 @@ class TestQ1ExtraIndicatorGrid:
     def test_undeterminable_freshness_shows_cannot_judge_not_not_prepared_for_computed_values(self, days):
         h = render(260, days)
         cells = evid_cells(h)
-        assert [c[2] for c in cells] == ["⬜ 無法判定"] * 4 and all(c[3] for c in cells)
+        assert [c[2] for c in cells] == ["⬜ 無法判定"] * 5 and all(c[3] for c in cells)          # S-1：4→5（第五格同為「已算出但新鮮度未知」）
         assert MISS not in "".join(c[2] for c in cells) and "資料未備" not in "".join(c[2] for c in cells)
         assert "新鮮度：⬜ 無法判定" in visible(evid_block(h))
 
@@ -423,7 +424,7 @@ class TestQ1ExtraIndicatorGrid:
     def test_stale_values_are_still_values_with_the_stale_row_above(self):
         h = render(260, 20)
         assert "新鮮度：⚠ 過期 20 天" in visible(evid_block(h))
-        assert [c[3] for c in evid_cells(h)] == [False] * 4
+        assert [c[3] for c in evid_cells(h)] == [False] * 5                                          # S-1：4→5（STALE 值照顯）
 
     def test_no_zero_is_ever_substituted_for_a_missing_value(self):
         for n in (1, 5, 15, 59, 119):
