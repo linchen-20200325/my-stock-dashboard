@@ -535,7 +535,7 @@ class TestEndToEndWithRealSession:
     def test_environment_proxy_netrc_and_ca_overrides_do_not_apply(self, monkeypatch, e2e, tmp_path):
         install, _ = e2e
         netrc = tmp_path / "netrc"
-        netrc.write_text(f"machine {HOST} login SECRET-USER password SECRET-PASS\n")
+        netrc.write_text(f"machine {HOST} login SECRET-USER password SECRET-PASS\n", encoding="utf-8")
         for k, v in (("HTTPS_PROXY", "http://proxy.invalid:3128"), ("https_proxy", "http://proxy.invalid:3128"),
                      ("ALL_PROXY", "http://proxy.invalid:3128"), ("REQUESTS_CA_BUNDLE", "/nonexistent/ca.pem"),
                      ("CURL_CA_BUNDLE", "/nonexistent/ca.pem"), ("NETRC", str(netrc))):
