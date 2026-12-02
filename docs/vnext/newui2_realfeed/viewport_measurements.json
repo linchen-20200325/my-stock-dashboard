@@ -2,9 +2,9 @@
  "meta": {
   "tool": "tests/ui2_viewport/measure_viewport.py",
   "feed": "real",
-  "git_sha": "66b4f85a2560bceb3bc5464f7aa4592cc0cdf63a",
-  "source_hash": "c031e5607913d81930c42f5cc41121b23cfeec31305f2cee97f1121ab0d51527",
-  "generated_at": "2026-12-02T01:33:21+00:00",
+  "git_sha": "847129a845461bd72a826e83e39f87408283ce66",
+  "source_hash": "67fead18b3b4ed0937c57216b37adbbb6e1ac06723490915548571712a8ab61b",
+  "generated_at": "2026-12-02T08:16:28+00:00",
   "playwright_version": "1.65.2",
   "chromium_version": "158.0.8127.36",
   "streamlit_version": "1.59.2",
@@ -1675,7 +1675,7 @@
     "expander_box": {
      "top": 1366.5,
      "bottom": 2019.1,
-     "height": 652.6,
+     "height": 652.7,
      "left": 14.4,
      "right": 375.6
     },
@@ -3155,7 +3155,7 @@
     "expander_box": {
      "top": 1228.8,
      "bottom": 1881.5,
-     "height": 652.6,
+     "height": 652.7,
      "left": 80,
      "right": 1360
     },
@@ -4635,7 +4635,7 @@
     "expander_box": {
      "top": 1228.8,
      "bottom": 1881.5,
-     "height": 652.6,
+     "height": 652.7,
      "left": 80,
      "right": 1200
     },

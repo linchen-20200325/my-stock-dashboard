@@ -243,6 +243,55 @@ def test_query_ok_shows_all_required_fields_and_copy(world):
     assert cell(h, "ma20")[0] == "0"
 
 
+def test_q1_evidence_area_shows_ma5_ma60_ma120_rsi14_through_the_real_shell(world):
+    """Q1（R23.146）：真入口＋本機日K檔（30 根）→ 結果卡證據區（新鮮度之後、限制之前）補顯 MA5／MA60／MA120／RSI14；
+    缺值＝純「⬜ 資料未備」（MA60／MA120 根數不足；原因仍由 facts 限制句承載、不併進格內）。"""
+    put(world)
+    h = result_html(submit(app()))
+    cells = re.findall(r'data-ll-evid-key="([a-z0-9]+)" data-ll-evid-missing="(\d)"><span class="ui2-ll__k">([^<]*)</span><span class="ui2-ll__v">([^<]*)</span>', h)
+    assert [(k, label) for k, _, label, _ in cells] == [("ma5", "MA5"), ("ma60", "MA60"), ("ma120", "MA120"), ("rsi14", "RSI14")]
+    got = {k: (m, v) for k, m, _, v in cells}
+    assert got["ma60"] == got["ma120"] == ("1", LLR.TEXT_MISSING)
+    assert got["ma5"][0] == "0" and re.fullmatch(r"[0-9,]+\.[0-9]{2}", got["ma5"][1])
+    assert got["rsi14"][0] == "0" and re.fullmatch(r"[0-9]{1,3}\.[0-9]", got["rsi14"][1])
+    assert h.index('data-ll-evid-field="freshness"') < h.index('data-ll-evid-grid="1"') < h.index('data-ll-evid-field="limitations_label"')
+    assert "下列指標根數不足而無法計算：MA60、MA120、MA240。" in visible(h) and "其他指標" not in h and "過熱" not in visible(h).replace("乖離20與過熱評估", "")
+
+
+@pytest.mark.parametrize("flag", ["1", "true"])
+def test_q2_lookup_input_flag_does_not_change_the_csv_mode_screen_or_result(world, flag):
+    """Q2（R23.146）：本機日K檔模式（`UI2_LOCAL_OHLCV_DIR`）＋旗標並存時，輸入區與查詢結果與「沒有旗標」逐字相同（旗標在此模式本來就無作用）。"""
+    put(world)
+    base = app()
+    base_snap = _snapshot(base)
+    base_result = result_html(submit(base))
+    world.monkeypatch.setenv("UI2_LOOKUP_INPUT", flag)
+    both = app()
+    assert _snapshot(both) == base_snap
+    assert [w.key for w in both.text_input] == ["ui2_lookup_text"] and [w.key for w in both.selectbox if w.key == "ui2_local_file"] == ["ui2_local_file"]
+    assert result_html(submit(both)) == base_result
+
+
+@pytest.mark.parametrize("n", [15, 20, 30, 240])
+def test_y1_flat_close_csv_has_one_rsi_sentence_and_no_unknown_reason_contradiction(world, n):
+    """Y1（R23.148）：收盤價全平且 ≥15 根（本機日K檔模式、真入口）：限制列只有 facts「RSI14 因整段收盤價完全沒有變動而無定義。」，
+    不再有「下列指標資料未備（原因未知）：RSI14。」；RSI14 格仍是純「⬜ 資料未備」。"""
+    end = _today() - timedelta(days=1)
+    lines = ["stock_id,date,open,high,low,close,volume"]
+    for i in range(n):
+        d = end - timedelta(days=n - 1 - i)
+        lines.append(f"0050,{d.isoformat()},100,101,99,100,{1000 + i}")
+    put(world, data=("\n".join(lines) + "\n").encode("utf-8"))
+    h = result_html(submit(app()))
+    notes = [re.sub(r"&amp;", "&", x) for x in re.findall(r'data-ll-evid-note="1">([^<]*)<', h)]
+    flat = "RSI14 因整段收盤價完全沒有變動而無定義。"
+    assert notes.count(flat) == 1, notes
+    assert not [x for x in notes if "RSI14" in x and x != flat], notes
+    assert "原因未知" not in visible(h)
+    got = {k: v for k, _, _, v in re.findall(r'data-ll-evid-key="([a-z0-9]+)" data-ll-evid-missing="(\d)"><span class="ui2-ll__k">([^<]*)</span><span class="ui2-ll__v">([^<]*)</span>', h)}
+    assert got["rsi14"] == LLR.TEXT_MISSING
+
+
 def test_query_iso_date_and_loaded_chip_positive(world):
     put(world, data=_csv(end=_today() - timedelta(days=2)))
     h = result_html(submit(app()))

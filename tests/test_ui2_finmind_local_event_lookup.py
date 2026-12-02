@@ -405,6 +405,21 @@ def test_submit_calls_the_callable_exactly_once_and_draws_the_result(fw):
     assert F8 in page(at) and F1 in page(at)
 
 
+@pytest.mark.parametrize("n", [15, 20, 30, 240])
+def test_y1_flat_close_finmind_has_one_rsi_sentence_and_no_unknown_reason_contradiction(fw, n):
+    """Y1（R23.148）：FinMind 模式（假 finmind_get）收盤價全平且 ≥15 根：限制列只有 facts 的 RSI14 無變動句，沒有「原因未知」＋RSI14。"""
+    rows = synth_rows(n, last=_today() - timedelta(days=1))
+    for r in rows:
+        r.update(open=100.0, max=101.0, min=99.0, close=100.0)
+    fw.data(rows)
+    h = result_html(submit(app(), "0050"))
+    notes = [x.replace("&amp;", "&") for x in re.findall(r'data-ll-evid-note="1">([^<]*)<', h)]
+    flat = "RSI14 因整段收盤價完全沒有變動而無定義。"
+    assert notes.count(flat) == 1, notes
+    assert not [x for x in notes if "RSI14" in x and x != flat], notes
+    assert "原因未知" not in re.sub(r"<[^>]*>", " ", h)
+
+
 @pytest.mark.parametrize("how", ["plain_rerun", "mode_toggle_and_back", "page_switch_and_back", "edit_text_no_submit", "two_reruns"])
 def test_any_rerun_after_submit_has_zero_new_calls_and_the_result_disappears(fw, how):
     at = submit(app())

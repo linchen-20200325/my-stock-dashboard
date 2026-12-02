@@ -706,9 +706,17 @@ def _ll_cell_html(c: LocalLookupCell) -> str:
             f'<span class="ui2-ll__k">{escape(c.label)}</span><span class="ui2-ll__v">{escape(c.value_text)}</span></div>')
 
 
+def _ll_evid_cell_html(c: LocalLookupCell) -> str:
+    miss = " ui2-ll__cell--missing" if c.is_missing else ""
+    return (f'<div class="ui2-ll__cell{miss}" data-ll-evid-key="{escape(c.key)}" data-ll-evid-missing="{1 if c.is_missing else 0}">'
+            f'<span class="ui2-ll__k">{escape(c.label)}</span><span class="ui2-ll__v">{escape(c.value_text)}</span></div>')
+
+
 def _ll_evidence_html(sec: LocalLookupEvidenceSection) -> str:
     """研究證據區（U1；P-M3d 最小線框）：小標＋來源／資料日／取得時間＋新鮮度一行＋限制句（逐字）＋session-only 句。
     **只吃 VM 的顯示字串與 tone**；沿既有結果卡 class（不新增 chip 色／字級／元件類型，不改 CSS）。
+    Q1（R23.146）：新鮮度之後、限制之前，若 `sec.indicator_cells` 非空則以既有 2 欄格（`ui2-ll__grid`／`ui2-ll__cell`，同指標格）補畫
+    MA5／MA60／MA120／RSI14；格屬性用 `data-ll-evid-key`／`data-ll-evid-missing`（不與指標格的 `data-ll-key` 混用）。為空＝輸出與加入前逐位元相同。
     tone 只以 `data-ll-tone` 屬性帶出（不是唯一資訊；文字本身已含「⚠」「⬜」等符號）。動態字串一律 escape。"""
     def row(field: str, text: str, extra: str = "") -> str:
         return f'<div class="ui2-ll__secondary" data-ll-evid-field="{field}"{extra}>{escape(text)}</div>'
@@ -716,10 +724,12 @@ def _ll_evidence_html(sec: LocalLookupEvidenceSection) -> str:
     head = row("title", sec.title)
     meta = row("source", sec.source_text) + row("as_of", sec.as_of_text) + row("fetched_at", sec.fetched_at_text)
     fresh = row("freshness", f"{sec.freshness_label}：{sec.freshness_text}", f' data-ll-tone="{escape(sec.freshness_tone.value)}"')
+    grid = (f'<div class="ui2-ll__grid" data-ll-evid-grid="1">{"".join(_ll_evid_cell_html(c) for c in sec.indicator_cells)}</div>'
+            if sec.indicator_cells else "")
     lims = "".join(f'<div class="ui2-ll__note" data-ll-evid-note="1">{escape(x)}</div>' for x in sec.limitations)
     limits = row("limitations_label", sec.limitations_label) + lims if sec.limitations else ""
     session = f'<div class="ui2-ll__note" data-ll-evid-field="query_only">{escape(sec.session_text)}</div>'
-    return f'<div class="ui2-ll__block ui2-ll__evid" data-ll-block="evidence">{head}{meta}{fresh}{limits}{session}</div>'
+    return f'<div class="ui2-ll__block ui2-ll__evid" data-ll-block="evidence">{head}{meta}{fresh}{grid}{limits}{session}</div>'
 
 
 def local_lookup_result_html(vm: LocalLookupResultVM) -> str:

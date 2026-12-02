@@ -348,7 +348,9 @@ def render(vm: PageVM) -> None:
 
 
 def render_with_lookup(vm: PageVM) -> None:
-    """功能開關開啟時的獨立入口（由 `shell/app.py` 在旗標開時改呼叫；⛔ 不經 `VIEWS`）：頂端以股票代號輸入元件取代 disabled searchbox。"""
+    """股票代號輸入元件的獨立入口（⛔ 不經 `VIEWS`）：頂端以股票代號輸入元件取代 disabled searchbox。
+    **Q2（R23.146 方案 i）起 `shell/app.py` 不再於「單獨旗標」時呼叫它**（單獨旗標會多出可按、卻不取數的「查詢」，是預覽驗收的最大誤導點）；
+    輸入框與「查詢」鈕只在 `local_lookup` 注入的本機取數模式才出現（`render_with_local_lookup`）。本入口保留作該輸入元件的直接入口（測試以此驗證元件行為）。"""
     _render(vm, lookup_input=True)
 
 

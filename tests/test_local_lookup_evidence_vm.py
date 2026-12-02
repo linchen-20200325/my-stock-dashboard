@@ -11,6 +11,7 @@ import datetime as dt
 import importlib
 import inspect
 import pathlib
+import re
 import sys
 from types import SimpleNamespace
 
@@ -119,7 +120,7 @@ class TestNoEvidenceIsIdentity:
         assert dataclasses.fields(LocalLookupResultVM)[-1].default is None
         assert [f.name for f in dataclasses.fields(LocalLookupEvidenceSection)] == [
             "title", "source_text", "as_of_text", "fetched_at_text", "freshness_label", "freshness_text", "freshness_tone", "limitations_label",
-            "limitations", "session_text"]
+            "limitations", "session_text", "indicator_cells"]      # Q1（R23.146）：末端新增 `indicator_cells`（預設空 tuple；既有 10 欄與順序不變）
 
     def test_response_accepts_the_vm_with_evidence_and_public_response_fields_are_unchanged(self):
         v, ev, _ = world()
@@ -294,7 +295,8 @@ class TestMissingReasons:
         except (TypeError, ValueError):
             pytest.skip("證據契約要求根數不足限制句同在（本情境不可構造）")
         w = with_research_evidence(v, ev2)
-        assert self.reason_lines(w) == [self.line("根數不足", *[self.LABEL[x] for x in self.CELLS])]   # 全部缺值格合併為一行、依格順序
+        # 全部缺值格合併為一行、依格順序（先指標格 6 個，再 Q1 證據區補顯格 MA5／MA60／MA120／RSI14）
+        assert self.reason_lines(w) == [self.line("根數不足", *[self.LABEL[x] for x in self.CELLS], "MA5", "MA60", "MA120", "RSI14")]
 
     def test_same_code_indicators_merge_into_one_line_in_fixed_cell_order_and_distinct_codes_follow_the_code_table_order(self):
         v, ev, _ = world(1)
@@ -531,3 +533,243 @@ class TestStructure:
 
     def test_docstring_marks_the_new_wording_as_candidates_pending_copy_gate(self):
         assert "候選" in LL.__doc__ and "Copy Gate" in LL.__doc__ and "TEXT_EVID_SESSION_ONLY_UI" in LL.__doc__
+
+
+# ════════════════════════════════════════════════════════════════════
+# 8. Q1（R23.146）：證據區補顯 MA5／MA60／MA120／RSI14（既有純數值；缺值／未評估分流）
+# ════════════════════════════════════════════════════════════════════
+def _wavy(i):            # 非單調收盤價：RSI14 為非平凡值（嚴格上漲會是 100.0）
+    return 100.0 + (i % 7) * 1.3 + i * 0.1
+
+
+def extra(w):
+    return {c.key: c for c in sec(w).indicator_cells}
+
+
+class TestQ1ExtraIndicatorCells:
+    KEYS = ("ma5", "ma60", "ma120", "rsi14")
+    LABELS = ("MA5", "MA60", "MA120", "RSI14")
+    MIN_BARS = {"ma5": 5, "ma60": 60, "ma120": 120, "rsi14": 15}
+
+    @staticmethod
+    def _expected(facts, key):
+        v = {"ma5": facts.ma.get(5), "ma60": facts.ma.get(60), "ma120": facts.ma.get(120), "rsi14": facts.rsi14}[key]
+        if v is None:
+            return TEXT_MISSING
+        return f"{v:.1f}" if key == "rsi14" else f"{v:,.2f}"
+
+    def test_the_four_cells_come_in_the_fixed_order_with_the_existing_indicator_names(self):
+        v, ev, _ = world(30, price=_wavy)
+        s = sec(with_research_evidence(v, ev))
+        assert [c.key for c in s.indicator_cells] == list(self.KEYS) and [c.label for c in s.indicator_cells] == list(self.LABELS)
+        assert set(self.LABELS) <= E.LIMITATION_INDICATOR_NAMES                                # 標籤＝證據契約既有指標名，非新詞
+        assert list(LL.EVIDENCE_EXTRA_TO_CELL_KEY) == ["ma_5", "ma_60", "ma_120", "rsi14"] and set(LL.EVIDENCE_EXTRA_TO_CELL_KEY) <= set(E.ITEM_KEYS)
+        assert list(LL.EVIDENCE_EXTRA_TO_CELL_KEY.values()) == list(self.KEYS) and LL.EVIDENCE_EXTRA_LABELS == dict(zip(self.KEYS, self.LABELS))
+
+    def test_the_existing_indicator_cell_mapping_is_untouched_and_the_extra_one_is_separate(self):
+        assert len(EVIDENCE_TO_CELL_KEY) == 6 and not set(EVIDENCE_TO_CELL_KEY) & set(LL.EVIDENCE_EXTRA_TO_CELL_KEY)
+        assert not set(self.KEYS) & set(LL.INDICATOR_KEYS)                                       # 不混入指標格（INDICATOR_KEYS 不變）
+        v, ev, _ = world(30, price=_wavy)
+        assert with_research_evidence(v, ev).indicators == v.indicators                         # 指標格逐格原樣
+
+    @pytest.mark.parametrize("n", [1, 5, 14, 15, 20, 21, 59, 60, 119, 120, 240])
+    def test_each_bar_count_shows_exactly_what_facts_computed(self, n):
+        v, ev, facts = world(n, price=_wavy)
+        got = extra(with_research_evidence(v, ev))
+        for k in self.KEYS:
+            assert got[k].value_text == self._expected(facts, k), (n, k)
+            assert got[k].is_missing is (n < self.MIN_BARS[k]), (n, k)
+            if got[k].is_missing:
+                assert got[k].value_text == TEXT_MISSING == "⬜ 資料未備" and "（" not in got[k].value_text, (n, k)   # 無原因尾綴（R23.102）
+
+    def test_thirty_bars_ma60_and_ma120_are_plain_missing_and_coexist_with_the_facts_limitation_sentence(self):
+        v, ev, _ = world(30, price=_wavy)
+        w = with_research_evidence(v, ev)
+        got = extra(w)
+        assert got["ma5"].is_missing is False and got["rsi14"].is_missing is False
+        assert got["ma60"].value_text == got["ma120"].value_text == TEXT_MISSING
+        assert any(x.startswith(E.LIMITATION_INSUFFICIENT_PREFIX) and "MA60" in x and "MA120" in x for x in sec(w).limitations)   # facts 限制句照舊（逐字）
+        assert not [x for x in sec(w).limitations if x.startswith("下列指標資料未備（")]       # 已被限制句涵蓋 → 不重複列
+
+    def test_formats_two_decimals_for_ma_and_one_for_rsi_and_thousands_separator(self):
+        v, ev, facts = world(130, price=lambda i: 1000.0 + (i % 5) * 7.3 + i * 0.4)
+        got = extra(with_research_evidence(v, ev))
+        assert re.fullmatch(r"[0-9]{1,3}(,[0-9]{3})*\.[0-9]{2}", got["ma5"].value_text), got["ma5"].value_text
+        assert re.fullmatch(r"[0-9]{1,3}(,[0-9]{3})*\.[0-9]{2}", got["ma120"].value_text)
+        assert re.fullmatch(r"[0-9]{1,3}\.[0-9]", got["rsi14"].value_text) and got["rsi14"].value_text == f"{facts.rsi14:.1f}"
+        assert got["ma5"].value_text == f"{facts.ma[5]:,.2f}"                                    # 同既有 MA20 的格式
+
+    def test_rsi_bounds_and_negative_zero_are_shown_truthfully_and_never_as_missing(self):
+        v, ev, _ = world(30, price=_wavy)
+        for val, text in ((0.0, "0.0"), (-0.0, "0.0"), (100.0, "100.0"), (49.96, "50.0"), (50.04, "50.0")):
+            ev2 = with_items(ev, rsi14=E.EvidenceItem("rsi14", val, F.OK, None))
+            c = extra(with_research_evidence(v, ev2))["rsi14"]
+            assert c.value_text == text and c.is_missing is False, val
+
+    def test_value_comes_from_the_evidence_item_not_from_facts_or_other_cells(self):
+        v, ev, facts = world(30, price=_wavy)
+        ev2 = with_items(ev, ma_5=E.EvidenceItem("ma_5", 123.456, F.OK, None), rsi14=E.EvidenceItem("rsi14", 12.34, F.OK, None))
+        got = extra(with_research_evidence(v, ev2))
+        assert got["ma5"].value_text == "123.46" and got["rsi14"].value_text == "12.3"
+        assert got["ma5"].value_text != self._expected(facts, "ma5")
+
+    def test_a_ma_outside_the_price_display_range_is_a_plain_missing_cell_not_zero(self):
+        v, ev, _ = world(30, price=_wavy)
+        c = extra(with_research_evidence(v, with_items(ev, ma_5=E.EvidenceItem("ma_5", 1e9, F.OK, None))))["ma5"]
+        assert c.is_missing and c.value_text == TEXT_MISSING                                    # 與既有 MA20 格同一顯示範圍規則
+
+    @pytest.mark.parametrize("days", [8, 30])
+    def test_stale_values_are_still_shown_as_values(self, days):
+        v, ev, facts = world(130, days=days, price=_wavy)
+        got = extra(with_research_evidence(v, ev))
+        assert [got[k].value_text for k in self.KEYS] == [self._expected(facts, k) for k in self.KEYS]
+        assert not any(c.is_missing for c in got.values())
+
+    @pytest.mark.parametrize("days", [None, -1])
+    @pytest.mark.parametrize("n", [1, 5, 30, 130, 260])
+    def test_undeterminable_freshness_shows_cannot_judge_for_computed_items_and_not_prepared_only_for_truly_missing(self, days, n):
+        """證據契約：新鮮度無法判定 ⇒ 原本有值的項改為 NOT_EVALUATED（值 None），原本就缺值的項（例：根數不足）仍是 MISSING。
+        前者＝「已算出但新鮮度未知」→ 沿既有「⬜ 無法判定」（⛔ 說成「資料未備」）；後者＝真的沒有資料 → 「⬜ 資料未備」。"""
+        v, ev, _ = world(n, days=days, price=_wavy)
+        assert ev.freshness is J.UNDETERMINABLE
+        st = {i.key: i.status for i in ev.items}
+        w = with_research_evidence(v, ev)
+        saw_not_evaluated = False
+        for ev_key, cell_key in LL.EVIDENCE_EXTRA_TO_CELL_KEY.items():
+            c = extra(w)[cell_key]
+            assert c.is_missing, (n, cell_key)
+            if st[ev_key] is F.NOT_EVALUATED:
+                saw_not_evaluated = True
+                assert c.value_text == TEXT_RISK_CAP_UNDETERMINABLE == "⬜ 無法判定" and "資料未備" not in c.value_text, (n, cell_key)
+            else:
+                assert st[ev_key] is F.MISSING and c.value_text == TEXT_MISSING == "⬜ 資料未備", (n, cell_key)
+        if n >= 120:
+            assert saw_not_evaluated                                                             # 夠長的序列：四格都是「已算出但新鮮度未知」
+            assert [extra(w)[k].value_text for k in self.KEYS] == ["⬜ 無法判定"] * 4
+
+    def test_not_evaluated_items_add_no_reason_line_and_no_invented_reason(self):
+        v, ev, _ = world(130, days=None, price=_wavy)
+        w = with_research_evidence(v, ev)
+        assert all(i.status is F.NOT_EVALUATED for i in ev.items if i.key in LL.EVIDENCE_EXTRA_TO_CELL_KEY)
+        assert [x for x in sec(w).limitations if x.startswith("下列指標資料未備（")] == []
+
+    @pytest.mark.parametrize("code,text", [("no_variation", "收盤價無變動"), ("unrepresentable", "數值無法穩定計算"), ("unknown", "原因未知")])
+    @pytest.mark.parametrize("ev_key,label", [("ma_5", "MA5"), ("ma_60", "MA60"), ("ma_120", "MA120"), ("rsi14", "RSI14")])
+    def test_a_missing_item_gets_plain_missing_and_exactly_one_precise_reason_line(self, ev_key, label, code, text):
+        v, ev, _ = world(260, price=_wavy)
+        w = with_research_evidence(v, with_items(ev, **{ev_key: miss(ev_key, code)}))
+        c = extra(w)[LL.EVIDENCE_EXTRA_TO_CELL_KEY[ev_key]]
+        assert c.is_missing and c.value_text == TEXT_MISSING
+        assert [x for x in sec(w).limitations if x.startswith("下列指標資料未備（")] == [f"下列指標資料未備（{text}）：{label}。"]
+        others = [x for k, x in extra(w).items() if k != c.key]
+        assert not any(o.is_missing for o in others)
+
+    def test_a_flat_price_series_gives_a_missing_rsi_cell_never_zero_or_fifty(self):
+        v, ev, facts = world(30, price=lambda i: 100.0)
+        assert facts.rsi14 is None
+        c = extra(with_research_evidence(v, ev))["rsi14"]
+        assert c.is_missing and c.value_text == TEXT_MISSING and c.value_text not in ("0.0", "50.0", "0")
+
+    def test_an_unknown_reason_code_for_an_extra_cell_fails_closed(self, monkeypatch):
+        v, ev, _ = world(260, price=_wavy)
+        monkeypatch.setattr(LL, "EVIDENCE_REASON_TEXT", {k: x for k, x in EVIDENCE_REASON_TEXT.items() if k != "unknown"})
+        with pytest.raises(LocalLookupEvidenceError) as ei:
+            with_research_evidence(v, with_items(ev, ma_5=miss("ma_5", "unknown")))
+        assert str(ei.value) == LL.ERR_REASON_UNKNOWN
+
+    def test_no_overheat_level_or_flag_or_new_wording_appears_in_the_cells(self):
+        for n in (1, 30, 130, 260):
+            v, ev, _ = world(n, price=_wavy)
+            s = sec(with_research_evidence(v, ev))
+            blob = " ".join(f"{c.key} {c.label} {c.value_text}" for c in s.indicator_cells)
+            for bad in ("過熱", "偏熱", "正常", "overext", "overheat", "其他指標", "RSI>", "超買", "偏多", "偏空", "買", "賣", "建議"):
+                assert bad not in blob, (n, bad)
+            assert hits_in(blob) == [] and not [wd for wd in ENGINEERING_VOCAB if wd in blob]
+
+    def test_the_extra_cells_are_plain_frozen_cells(self):
+        v, ev, _ = world(30, price=_wavy)
+        s = sec(with_research_evidence(v, ev))
+        assert isinstance(s.indicator_cells, tuple) and all(type(c) is LL.LocalLookupCell for c in s.indicator_cells)
+        with pytest.raises(dataclasses.FrozenInstanceError):
+            s.indicator_cells[0].value_text = "x"                                                # type: ignore[misc]
+
+    def test_the_section_default_is_empty_so_hand_built_sections_are_unchanged(self):
+        s = LocalLookupEvidenceSection(title="t", source_text="s", as_of_text="a", fetched_at_text="f", freshness_label="n", freshness_text="x",
+                                       freshness_tone=ChipTone.NEUTRAL_INFO, limitations_label="l", limitations=(), session_text="q")
+        assert s.indicator_cells == ()
+
+    def test_the_helper_stays_deterministic_and_does_not_mutate_inputs(self):
+        v, ev, _ = world(130, price=_wavy)
+        before = (repr(v), repr(ev))
+        assert with_research_evidence(v, ev) == with_research_evidence(v, ev) and (repr(v), repr(ev)) == before
+
+
+# ════════════════════════════════════════════════════════════════════
+# 9. Y1（R23.148）：平盤 RSI14——facts 已有「無變動」句時，不再重列 RSI14「原因未知」（只扣 RSI14 的 unknown）
+# ════════════════════════════════════════════════════════════════════
+def _flat(i):
+    return 100.0
+
+
+UNKNOWN_PREFIX = "下列指標資料未備（原因未知）："
+
+
+def unknown_lines(w):
+    return [x for x in sec(w).limitations if x.startswith(UNKNOWN_PREFIX)]
+
+
+class TestY1FlatRsiNoContradiction:
+    @pytest.mark.parametrize("n", [15, 20, 21, 30, 120, 240])
+    def test_flat_series_shows_the_facts_sentence_once_and_never_the_rsi14_unknown_line(self, n):
+        v, ev, facts = world(n, price=_flat)
+        assert facts.rsi14 is None and E.LIMITATION_RSI_FLAT in ev.limitations
+        assert {i.key: i for i in ev.items}["rsi14"].missing_reason == "unknown"           # 證據契約現況：bar_count≥15 的 RSI 缺值一律 unknown（本修法不改契約）
+        w = with_research_evidence(v, ev)
+        lims = sec(w).limitations
+        assert lims.count(E.LIMITATION_RSI_FLAT) == 1                                       # facts 無變動句逐字、恰一次
+        assert not [x for x in lims if "RSI14" in x and x != E.LIMITATION_RSI_FLAT]         # 沒有任何其他含 RSI14 的限制句（含「原因未知」）
+        assert unknown_lines(w) == [] and not any("收盤價無變動）" in x for x in lims)      # 也沒有 no_variation 行（該碼不被誤產生）
+        c = extra(w)["rsi14"]
+        assert c.is_missing and c.value_text == TEXT_MISSING                                # 格仍是純「⬜ 資料未備」，不補 0／50
+
+    def test_flat_plus_other_true_unknown_indicators_still_list_those_and_only_exclude_rsi14(self):
+        v, ev, _ = world(260, price=_flat)
+        ev2 = with_items(ev, ma_5=miss("ma_5", "unknown"), ma_60=miss("ma_60", "unknown"))
+        w = with_research_evidence(v, ev2)
+        assert unknown_lines(w) == ["下列指標資料未備（原因未知）：MA5、MA60。"]             # 其他 unknown 照列、RSI14 不在其中
+        assert E.LIMITATION_RSI_FLAT in sec(w).limitations
+
+    def test_flat_plus_an_unknown_indicator_cell_in_the_old_grid_is_still_listed(self):
+        v, ev, _ = world(260, price=_flat, vm_overrides=dict(ma20=None))                    # VM 格缺值＋證據 MISSING(unknown) 才會列原因
+        w = with_research_evidence(v, with_items(ev, ma_20=miss("ma_20", "unknown")))
+        assert unknown_lines(w) == ["下列指標資料未備（原因未知）：MA20。"]
+
+    def test_only_the_unknown_code_of_rsi14_is_removed_other_codes_are_kept(self):
+        v, ev, _ = world(260, price=_flat)
+        w = with_research_evidence(v, with_items(ev, rsi14=miss("rsi14", "unrepresentable")))
+        assert [x for x in sec(w).limitations if x.startswith("下列指標資料未備（數值無法穩定計算）")] == ["下列指標資料未備（數值無法穩定計算）：RSI14。"]
+
+    def test_without_the_flat_sentence_an_rsi14_unknown_is_still_listed(self):
+        v, ev, _ = world(260, price=_wavy)
+        assert E.LIMITATION_RSI_FLAT not in ev.limitations
+        w = with_research_evidence(v, with_items(ev, rsi14=miss("rsi14", "unknown")))
+        assert unknown_lines(w) == ["下列指標資料未備（原因未知）：RSI14。"]                   # 條件是「facts 已含無變動句」，不是「看到 RSI14 unknown 就扣」
+
+    @pytest.mark.parametrize("n", [1, 5, 14])
+    def test_short_history_rsi14_keeps_the_insufficient_bars_handling_unchanged(self, n):
+        v, ev, _ = world(n, price=_wavy)
+        w = with_research_evidence(v, ev)
+        assert extra(w)["rsi14"].value_text == TEXT_MISSING
+        assert any(x.startswith(E.LIMITATION_INSUFFICIENT_PREFIX) and "RSI14" in x for x in sec(w).limitations)
+        assert unknown_lines(w) == [] and E.LIMITATION_RSI_FLAT not in sec(w).limitations
+
+    def test_short_flat_history_is_still_insufficient_not_flat(self):
+        v, ev, _ = world(14, price=_flat)                                                    # <15 根：facts 走根數不足分支（不產生無變動句）
+        w = with_research_evidence(v, ev)
+        assert E.LIMITATION_RSI_FLAT not in sec(w).limitations
+        assert any(x.startswith(E.LIMITATION_INSUFFICIENT_PREFIX) and "RSI14" in x for x in sec(w).limitations)
+
+    def test_non_flat_full_history_has_no_unknown_line_and_a_real_rsi_value(self):
+        v, ev, facts = world(260, price=_wavy)
+        w = with_research_evidence(v, ev)
+        assert facts.rsi14 is not None and unknown_lines(w) == [] and not extra(w)["rsi14"].is_missing

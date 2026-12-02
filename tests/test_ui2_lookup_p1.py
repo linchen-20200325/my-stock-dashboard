@@ -1,7 +1,12 @@
 """B-UI2-LOOKUP-P1-INPUT-1：標的頁「股票代號輸入」P1（功能開關預設關；不接資料；純合成）。
 
-涵蓋：開關判讀、flag-off 與現行渲染逐元素相同（golden＝改動前以 AppTest 擷取）、flag-on 的輸入／驗證／灰色狀態、
+涵蓋：開關判讀、flag-off 與現行渲染逐元素相同（golden＝改動前以 AppTest 擷取）、輸入元件（`render_with_lookup`）的輸入／驗證／灰色狀態、
 P1 不產生任何資料態、session key 紀律、以及突變 has-teeth。
+
+**Q2（R23.146 方案 i）**：單獨旗標（`UI2_LOOKUP_INPUT`／`ui2_lookup_input`）不再讓標的頁多出可輸入、可按的「查詢」——畫面＝旗標關閉畫面
+（disabled 搜尋框＋「尚未開放查詢」，與 golden 逐元素相同）；輸入框與「查詢」鈕只在 `local_lookup` 注入的本機取數模式才出現。
+故「輸入元件行為」的測試改以 `_app_input`（把標的頁派發改指 `TG.render_with_lookup`，同 `test_mutant_flag_gate_removed` 既有手法）直接驗元件；
+**所有輸入元件斷言一字未改**，只換「如何走到元件」。旗標判讀與「單獨旗標＝零輸入元件」另有測試（見 `test_single_flag_*`）。
 """
 from __future__ import annotations
 
@@ -43,6 +48,28 @@ def _app(*, env=None, secret=None, scenario="cold", mode=MODE_CURATED, monkeypat
     return at
 
 
+def _app_input(monkeypatch, *, scenario="cold", mode=MODE_CURATED) -> AppTest:
+    """直接走股票代號輸入元件（`render_with_lookup`）：Q2 後單獨旗標不再進此元件，故以 VIEWS 派發改指它來驗元件本身。"""
+    import src.ui2.views as views
+    monkeypatch.setitem(views.VIEWS, P4_TARGET, TG.render_with_lookup)
+    return _app(scenario=scenario, mode=mode)
+
+
+def _flag_seen_by_run(monkeypatch, *, env=None, secret=None) -> list:
+    """入口 `app_ui2.py` 讀到旗標後傳給 `run(lookup_input=…)` 的值（以記錄器取代 `run`；不渲染）。"""
+    import src.ui2.shell as shell_pkg
+    seen = []
+    monkeypatch.setattr(shell_pkg, "run", lambda *a, **k: seen.append(k.get("lookup_input")))
+    if env is not None:
+        monkeypatch.setenv("UI2_LOOKUP_INPUT", env)
+    at = AppTest.from_file(str(ROOT / "app_ui2.py"), default_timeout=60)
+    if secret is not None:
+        at.secrets["ui2_lookup_input"] = secret
+    at.run(timeout=60)
+    assert not at.exception
+    return seen
+
+
 def _snapshot(at: AppTest) -> list[list[str]]:
     return [[type(n).__name__, str(getattr(n, "value", None)), str(getattr(n, "label", None))] for n in at.main]
 
@@ -74,21 +101,25 @@ def test_flag_parse(v, want):
 
 @pytest.mark.parametrize("env", ["1", "true", "TRUE"])
 def test_env_on(monkeypatch, env):
-    assert _has_input(_app(env=env, monkeypatch=monkeypatch))
+    assert _flag_seen_by_run(monkeypatch, env=env) == [True]               # 旗標仍被讀為 True 並注入 run（旗標未移除）
+    assert not _has_input(_app(env=env, monkeypatch=monkeypatch))          # Q2：單獨旗標不再出現輸入框
 
 
 @pytest.mark.parametrize("env", ["", "0", "false", "garbage", "no"])
 def test_env_off(monkeypatch, env):
+    assert _flag_seen_by_run(monkeypatch, env=env) == [False]
     assert not _has_input(_app(env=env, monkeypatch=monkeypatch))
 
 
-def test_default_off_no_config():
+def test_default_off_no_config(monkeypatch):
+    assert _flag_seen_by_run(monkeypatch) == [False]
     assert not _has_input(_app())
 
 
 @pytest.mark.parametrize("sec,want", [("1", True), ("true", True), ("0", False), ("false", False), ("x", False), (1, False)])
-def test_secrets_switch(sec, want):
-    assert _has_input(_app(secret=sec)) is want
+def test_secrets_switch(monkeypatch, sec, want):
+    assert _flag_seen_by_run(monkeypatch, secret=sec) == [want]
+    assert not _has_input(_app(secret=sec))                                # Q2：secrets 開也不出現輸入框（旗標讀取與允許名單不變）
 
 
 def test_secrets_read_error_is_off(monkeypatch):
@@ -99,6 +130,7 @@ def test_secrets_read_error_is_off(monkeypatch):
     monkeypatch.setattr(S.Secrets, "__contains__", boom)
     assert not _has_input(_app())                          # 讀取失敗不會開啟
     assert not _has_input(_app(env="0", monkeypatch=monkeypatch))
+    assert _flag_seen_by_run(monkeypatch) == [False]
 
 
 def test_ui2_dev_is_not_an_authorization(monkeypatch):
@@ -125,7 +157,7 @@ def test_flag_off_identical_to_golden(scenario, mode):
 
 # ── flag-on：輸入元件 ─────────────────────────────────────────────────
 def test_on_replaces_disabled_searchbox_at_top(monkeypatch):
-    at = _app(env="1", monkeypatch=monkeypatch)
+    at = _app_input(monkeypatch)
     assert not any('role="searchbox"' in m.value for m in at.markdown)
     types = [type(n).__name__ for n in at.main]
     assert types.index("Radio") < types.index("TextInput") < types.index("Button")   # 模式切換之下、頂端
@@ -133,7 +165,7 @@ def test_on_replaces_disabled_searchbox_at_top(monkeypatch):
 
 
 def test_unsubmitted_is_grey_not_loaded(monkeypatch):
-    at = _app(env="1", monkeypatch=monkeypatch)
+    at = _app_input(monkeypatch)
     (st_html,) = _status(at)
     assert f'data-ui2-lookup-state="{V.NOT_LOADED.value}"' in st_html
     assert CHIP_TEXT[V.NOT_LOADED] in st_html and NOTICE_TEXT[V.NOT_LOADED] in st_html
@@ -146,7 +178,7 @@ def test_unsubmitted_never_parses(monkeypatch):
     real_build = TG.build_quote_view
     monkeypatch.setattr(TG, "parse_ticker_input", lambda raw: (calls.append(raw), real(raw))[1])
     monkeypatch.setattr(TG, "build_quote_view", lambda *a, **k: (builds.append(1), real_build(*a, **k))[1])
-    at = _app(env="1", monkeypatch=monkeypatch)
+    at = _app_input(monkeypatch)
     at.run(timeout=60)                                             # 再 rerun 一次仍未提交
     assert calls == [] and builds == []                            # 未送出不觸發（parse／build 皆 0 次）
     _submit(at, "0050")
@@ -163,14 +195,14 @@ def test_render_signature_unchanged_and_flag_off_path_is_render():
 
 def test_p1_shows_no_price_or_staleness_text(monkeypatch):
     """P1 不顯示價格；7 日過期門檻、價格顯示範圍 0.005～1,000,000 沿用既有契約（A1 已核准，P2 才實作），P1 不重寫。"""
-    at = _submit(_app(env="1", monkeypatch=monkeypatch), "0050")
+    at = _submit(_app_input(monkeypatch), "0050")
     h = _status(at)[0]
     assert "收盤價" not in h and "交易日" not in h and "過期" not in h and "抓取時間" not in h
 
 
 @pytest.mark.parametrize("raw", ["", "   ", "50", "2330.TW", "２３３０", "1234567", "A123", "23 30", "x" * 5000])
 def test_invalid_input_is_selection_invalid_grey(monkeypatch, raw):
-    at = _submit(_app(env="1", monkeypatch=monkeypatch), raw)
+    at = _submit(_app_input(monkeypatch), raw)
     (h,) = _status(at)
     assert f'data-ui2-lookup-state="{V.SELECTION_INVALID.value}"' in h
     assert CHIP_TEXT[V.SELECTION_INVALID] in h and NOTICE_TEXT[V.SELECTION_INVALID] in h
@@ -181,7 +213,7 @@ def test_invalid_input_is_selection_invalid_grey(monkeypatch, raw):
 
 @pytest.mark.parametrize("raw,sym", [("0050", "0050"), ("00980A", "00980A"), ("00631l", "00631L"), (" 2330 ", "2330")])
 def test_valid_shows_symbol_verbatim_and_not_loaded(monkeypatch, raw, sym):
-    at = _submit(_app(env="1", monkeypatch=monkeypatch), raw)
+    at = _submit(_app_input(monkeypatch), raw)
     (h,) = _status(at)
     assert f'<strong class="ui2-lookup-status__symbol">{sym}</strong>' in h
     assert f'data-ui2-lookup-state="{V.NOT_LOADED.value}"' in h and "danger" not in h
@@ -191,7 +223,7 @@ def test_valid_shows_symbol_verbatim_and_not_loaded(monkeypatch, raw, sym):
 
 
 def test_no_data_state_ever(monkeypatch):
-    at = _app(env="1", monkeypatch=monkeypatch)
+    at = _app_input(monkeypatch)
     for raw in ("0050", "", "50", "00980A", "2330.TW"):
         _submit(at, raw)
         html = "".join(m.value for m in at.markdown)
@@ -202,7 +234,7 @@ def test_no_data_state_ever(monkeypatch):
 
 
 def test_session_keys_are_ui2_prefixed_strings_only(monkeypatch):
-    at = _submit(_app(env="1", monkeypatch=monkeypatch), "0050")
+    at = _submit(_app_input(monkeypatch), "0050")
     keys = [k for k in at.session_state.filtered_state if "lookup" in k and not k.startswith("FormSubmitter:")]
     assert keys and all(k.startswith("ui2_") for k in keys)
     for k in keys:
@@ -211,7 +243,7 @@ def test_session_keys_are_ui2_prefixed_strings_only(monkeypatch):
 
 
 def test_add_watch_stays_disabled_and_note_kept(monkeypatch):
-    at = _app(env="1", scenario="loaded", mode=MODE_LOOKUP, monkeypatch=monkeypatch)
+    at = _app_input(monkeypatch, scenario="loaded", mode=MODE_LOOKUP)
     off = _app(scenario="loaded", mode=MODE_LOOKUP)
     assert [m.value for m in at.markdown if "ui2-lookup__add" in m.value] == [m.value for m in off.markdown if "ui2-lookup__add" in m.value]
     assert [b.label for b in at.button] == ["查詢"]                # 唯一按鈕是表單提交；加入觀察是 disabled HTML
@@ -243,12 +275,12 @@ def _viol_flag_off() -> list[str]:
 
 def _viol_invalid_red(monkeypatch) -> list[str]:
     h = H.lookup_status_html(V.SELECTION_INVALID)
-    at = _submit(_app(env="1", monkeypatch=monkeypatch), "50")
+    at = _submit(_app_input(monkeypatch), "50")
     return [x for x in ([h] + _status(at)) if "danger" in x or "ui2-chip--neutral" not in x]
 
 
 def _viol_leading_zero(monkeypatch) -> list[str]:
-    at = _submit(_app(env="1", monkeypatch=monkeypatch), "0050")
+    at = _submit(_app_input(monkeypatch), "0050")
     return [] if at.session_state["ui2_lookup_symbol"] == "0050" and "0050" in _status(at)[0] else ["leading zero lost"]
 
 
@@ -256,7 +288,7 @@ def _viol_unsubmitted_parse(monkeypatch) -> list[str]:
     calls = []
     real = TG.parse_ticker_input
     monkeypatch.setattr(TG, "parse_ticker_input", lambda raw: (calls.append(raw), real(raw))[1])
-    _app(env="1", monkeypatch=monkeypatch)
+    _app_input(monkeypatch)
     return calls
 
 
@@ -296,41 +328,115 @@ def test_mutant_validates_without_submit(monkeypatch):
     assert _viol_unsubmitted_parse(monkeypatch)
 
 
-# ── shell.run 只認 `lookup_input is True`（非 bool 的 truthy 值一律走原 render）─────────
-def _run_with_flag(monkeypatch, flag) -> dict:
-    import src.ui2.shell.app as SH
-    calls = {"render": 0, "with_lookup": 0}
+# ── Q2（R23.146 方案 i）：單獨旗標＝旗標關閉畫面；輸入元件只在本機取數模式出現 ─────────────────────
+def _run_with_flag(monkeypatch, flag, *, local=None) -> dict:
+    """以 `shell.run(lookup_input=flag, local_lookup=local)` 渲染標的頁，記錄 `target._render` 的呼叫形狀與 VIEWS 的 render 次數。"""
+    import src.ui2.views as views
+    calls = {"render": 0, "renders": []}
     real_render = TG.render
-    monkeypatch.setitem(__import__("src.ui2.views", fromlist=["VIEWS"]).VIEWS, P4_TARGET,
+    monkeypatch.setitem(views.VIEWS, P4_TARGET,
                         lambda vm: (calls.__setitem__("render", calls["render"] + 1), real_render(vm))[1])
-    real_with = SH.render_with_lookup
-    monkeypatch.setattr(SH, "render_with_lookup",
-                        lambda vm: (calls.__setitem__("with_lookup", calls["with_lookup"] + 1), real_with(vm))[1])
-    holder = {}
+    real_inner = TG._render
+    monkeypatch.setattr(TG, "_render", lambda vm, *, lookup_input, local_lookup=None:
+                        (calls["renders"].append((lookup_input, local_lookup is not None)), real_inner(vm, lookup_input=lookup_input, local_lookup=local_lookup))[1])
 
     def script():
         import streamlit as st
         from src.ui2.shell.app import run
         st.session_state["ui2_feed"] = "fake"
         st.session_state["ui2_page"] = "p4_target"
-        run(lookup_input=st.session_state.get("_flag_for_test"))
+        run(lookup_input=st.session_state.get("_flag_for_test"), local_lookup=st.session_state.get("_local_for_test"))
     at = AppTest.from_function(script, default_timeout=60)
     at.session_state["_flag_for_test"] = flag
+    if local is not None:
+        at.session_state["_local_for_test"] = local
     at.run(timeout=60)
     assert not at.exception
-    holder.update(calls)
-    return holder
+    calls["at"] = at
+    return calls
 
 
-@pytest.mark.parametrize("flag,expect_lookup", [(True, True), ("0", False), ("1", False), (1, False), ("true", False),
-                                                (["x"], False), (False, False), (None, False)])
-def test_shell_only_exact_true_enables_lookup(monkeypatch, flag, expect_lookup):
+@pytest.mark.parametrize("flag", [True, "0", "1", 1, "true", ["x"], False, None])
+def test_shell_single_flag_never_reaches_the_input_component(monkeypatch, flag):
+    """旗標任何值、沒有 `local_lookup` 注入 → 一律走既有 VIEWS 的 `render`（旗標關畫面）；`_render(lookup_input=True)` 一次都不被呼叫。"""
     c = _run_with_flag(monkeypatch, flag)
-    assert (c["with_lookup"] == 1 and c["render"] == 0) if expect_lookup else (c["with_lookup"] == 0 and c["render"] == 1)
+    assert c["render"] == 1 and c["renders"] == [(False, False)]
+    at = c["at"]
+    assert not _has_input(at) and not at.button and any('role="searchbox"' in m.value for m in at.markdown)
+
+
+def test_single_flag_true_screen_is_element_for_element_the_flag_off_screen(monkeypatch):
+    on = _snapshot(_run_with_flag(monkeypatch, True)["at"])
+    monkeypatch.undo()
+    off = _snapshot(_run_with_flag(monkeypatch, False)["at"])
+    assert on == off and on                                              # 逐元素相同（含 disabled 搜尋框與「尚未開放查詢」）
+    assert any("尚未開放查詢" in row[1] for row in on)
+
+
+@pytest.mark.parametrize("scenario", ["cold", "loaded", "missing", "unavailable"])
+@pytest.mark.parametrize("mode", [MODE_CURATED, MODE_LOOKUP])
+def test_single_flag_on_identical_to_golden_through_the_real_entrypoint(monkeypatch, scenario, mode):
+    """旗標以環境變數／secrets 打開（真入口 `app_ui2.py`）後的標的頁，與旗標關閉的 golden 逐元素相同。"""
+    for env, secret in (("1", None), (None, "true")):
+        got = _snapshot(_app(env=env, secret=secret, scenario=scenario, mode=mode, monkeypatch=monkeypatch))
+        assert got == _golden()[f"{scenario}|{mode}"], (scenario, mode, env, secret)
+        assert any('role="searchbox"' in row[1] for row in got) and not any(row[0] in ("TextInput", "Button") for row in got)
+
+
+def _fake_local(request):
+    raise AssertionError("未送出查詢就不應有查詢；清單呼叫失敗時退回固定灰字＋代號輸入（呼叫端吞掉例外）")
+
+
+def _viol_local_mode_has_no_input(monkeypatch, flag) -> list[str]:
+    """本機取數模式（`local_lookup` 注入）必須有輸入框與「查詢」鈕，且走 `render_with_local_lookup`（不走 VIEWS）。"""
+    c = _run_with_flag(monkeypatch, flag, local=_fake_local)
+    at = c["at"]
+    out = []
+    if c["render"] != 0 or (True, True) not in c["renders"]:
+        out.append("not routed to the local lookup entry")
+    if not _has_input(at) or [b.label for b in at.button] != ["查詢"]:
+        out.append("no input / no submit button in local mode")
+    return out
+
+
+@pytest.mark.parametrize("flag", [False, True])
+def test_local_lookup_injection_keeps_the_input_component_with_the_flag_off_or_on(monkeypatch, flag):
+    assert _viol_local_mode_has_no_input(monkeypatch, flag) == []
+
+
+def test_local_lookup_screen_is_identical_with_the_flag_on_and_off(monkeypatch):
+    shots = []
+    for flag in (False, True):
+        shots.append(_snapshot(_run_with_flag(monkeypatch, flag, local=_fake_local)["at"]))
+        monkeypatch.undo()
+    assert shots[0] == shots[1] and shots[0]
+
+
+def test_shell_source_has_no_remaining_single_flag_branch_to_the_input_component():
+    import inspect
+    import src.ui2.shell.app as SH
+    assert "render_with_lookup" not in inspect.getsource(SH)                                              # 殼層不再 import／呼叫輸入元件入口
+    assert list(inspect.signature(SH.run).parameters) == ["diag_check", "lookup_input", "local_lookup"]    # 簽名不變（入口 app_ui2.py 不改）
+
+
+def test_mutant_q2_reverted_single_flag_shows_the_input_is_caught(monkeypatch):
+    """Q2 退回舊行為（單獨旗標仍走輸入元件）：以 VIEWS 派發改指輸入元件模擬；golden／無輸入元件檢查必須轉紅。"""
+    import src.ui2.views as views
+    monkeypatch.setitem(views.VIEWS, P4_TARGET, TG.render_with_lookup)
+    at = _app(env="1", monkeypatch=monkeypatch)
+    assert _has_input(at) and at.button                                 # 退回舊行為＝可輸入、可按的「查詢」
+    assert _snapshot(at) != _golden()["cold|curated"]
+
+
+def test_mutant_local_mode_also_closed_is_caught(monkeypatch):
+    """本機模式也被關掉（`local_lookup` 被忽略、走旗標關畫面）：上面的檢查器必須轉紅。"""
+    import src.ui2.shell.app as SH
+    import src.ui2.views as views
+    monkeypatch.setattr(SH, "render_with_local_lookup", lambda vm, local_lookup: views.VIEWS[P4_TARGET](vm))
+    assert _viol_local_mode_has_no_input(monkeypatch, True)
 
 
 def test_mutant_truthy_instead_of_is_true_is_caught():
-    """把 shell 的 `lookup_input is True` 改成 truthy：須使上列測試轉紅。於 scratchpad 複本以文字突變驗證（不入庫）；
-    這裡以純函式級確認兩種判定在非 bool truthy 值上確實分歧——即突變可被上列參數化案例（"1"、1、"true"、["x"]）分辨。"""
+    """（保留）`lookup_input is True` 與 truthy 在非 bool truthy 值上確實分歧——旗標值仍只認精確 True 的判讀由 `lookup_flag_on`／`test_flag_parse` 守。"""
     for v in ("0", "1", 1, "true", ["x"]):
         assert bool(v) is True and (v is True) is False
