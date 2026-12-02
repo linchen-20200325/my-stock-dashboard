@@ -249,8 +249,11 @@ def test_q1_evidence_area_shows_ma5_ma60_ma120_rsi14_through_the_real_shell(worl
     put(world)
     h = result_html(submit(app()))
     cells = re.findall(r'data-ll-evid-key="([a-z0-9]+)" data-ll-evid-missing="(\d)"><span class="ui2-ll__k">([^<]*)</span><span class="ui2-ll__v">([^<]*)</span>', h)
-    assert [(k, label) for k, _, label, _ in cells] == [("ma5", "MA5"), ("ma60", "MA60"), ("ma120", "MA120"), ("rsi14", "RSI14")]
+    assert [(k, label) for k, _, label, _ in cells] == [("ma5", "MA5"), ("ma60", "MA60"), ("ma120", "MA120"), ("rsi14", "RSI14"),
+                                                        ("biasrsi", "乖離與RSI")]                      # S-1（R23.155）：4→5（第五格在最後）
     got = {k: (m, v) for k, m, _, v in cells}
+    assert got["biasrsi"] == ("0", "1／2 項偏高")                                                         # 30 根嚴格上漲：RSI14＝100 偏高、乖離20（≈7.9%）未偏高 → 恰 1 項
+    assert h.count(LLR.TEXT_EVID_OVERHEAT_NOTE) == 1 and h.index('data-ll-evid-grid="1"') < h.index('data-ll-evid-field="indicator_note"') < h.index('data-ll-evid-field="limitations_label"')
     assert got["ma60"] == got["ma120"] == ("1", LLR.TEXT_MISSING)
     assert got["ma5"][0] == "0" and re.fullmatch(r"[0-9,]+\.[0-9]{2}", got["ma5"][1])
     assert got["rsi14"][0] == "0" and re.fullmatch(r"[0-9]{1,3}\.[0-9]", got["rsi14"][1])
