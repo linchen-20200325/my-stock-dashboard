@@ -85,14 +85,23 @@ TEXT_RESEARCH_DISABLED = "🤖 研究解釋：尚未啟用 ⬜"
 TEXT_LOCAL_FILE_LABEL = "本機日K檔選擇"
 TEXT_LOCAL_UNAVAILABLE = "本機日K檔功能目前無法使用"       # 所有拒絕類原因共用一句（不洩漏是哪個檢查失敗）
 TEXT_LOCAL_NO_FILES = "受控目錄內沒有可選的日K檔"
-#: ── 本機 FinMind 帳號查詢（#1199 R23.136／R23.137；P Copy 方向 F1–F5、F8；總管 R23.136 第 3 點核准，**逐字採用、不得改字**）──
+#: ── 本機 FinMind 帳號查詢（#1199 R23.136／R23.137／R23.138；P Copy F1–F8、P-FM-r02 13 碼對映表；總管 R23.136／R23.138 核准，**逐字採用、不得改字**）──
 #: F6（量單位限制句）在 `stock_research_evidence.LIMITATION_FINMIND_VOLUME_UNIT`；F7（來源列＋抓取時間）見 `format_taipei_fetched_at_text`。
-#: 刻意不寫：查無此股／停牌／無成交／已驗證／官方／保證／使用者聲明；不回顯遠端訊息、token、URL、例外原文。
+#: 刻意不寫：查無此股／停牌／無成交／無交易／下市／已驗證／官方／使用者聲明；不猜憑證或額度原因（除 transient 固定句的提醒外）；不回顯遠端訊息、token、URL、例外原文。
+#: 色階：灰＝說明或未備援功能（F1／F2／UNAVAILABLE）；琥珀＝資料未備（vm 缺值卡＋F3／INVALID_DATA）或「查詢未成功」chip（REJECTED／REFUSED）；紅＝暫時失敗（TRANSIENT）或未知（既有紅卡）。
 TEXT_FINMIND_MODE_NOTE = "此功能僅供本機使用：以您自己的 FinMind 免費帳號查詢單一代號的日K，資料非即時；結果只用於本次畫面，不會公開。"   # F1（灰）
-TEXT_FINMIND_CREDENTIAL_MISSING = "尚未設定您的 FinMind 帳號憑證，無法查詢。"                                                        # F2（灰）
-TEXT_FINMIND_NO_DATA = "資料來源沒有回傳此代號在查詢區間的資料，原因無法判定；這不代表沒有交易。"                                       # F3（琥珀）
-TEXT_FINMIND_REJECTED = "資料來源拒絕了這次查詢，可能是憑證無效或額度已用完；請檢查您的 FinMind 帳號後再試。"                          # F4（灰）
-TEXT_FINMIND_TRANSIENT = "資料來源暫時無法回應，請稍後再試。"                                                                        # F5（紅卡；僅暫時性失敗）
+TEXT_FINMIND_CREDENTIAL_MISSING = "尚未設定您的 FinMind 帳號憑證，無法查詢。"                                                        # F2（灰；缺／空白憑證；⛔ 畫成「未啟用」）
+#: 鏡像 `src.data.stock.stock_latest_ohlcv.DEFAULT_LOOKBACK_DAYS`（L0 不得 import L1；`tests/test_ui2_finmind_local_event_lookup.py` 釘與 L1／L3 常數相等）。
+#: F3 的查詢區間字樣由此推得，⛔ 不寫死不符實際取數視窗的天數。
+FINMIND_LOOKBACK_DAYS = 400
+TEXT_FINMIND_NO_DATA_FMT = "資料來源沒有回傳此代號近約 {days} 天的資料，原因無法判定；這不代表該標的沒有成交。"                            # F3（空表；搭配 vm 的琥珀「資料未備（非 0）」）
+TEXT_FINMIND_NO_DATA = TEXT_FINMIND_NO_DATA_FMT.format(days=FINMIND_LOOKBACK_DAYS)
+TEXT_FINMIND_QUERY_UNSUCCESSFUL_CHIP = "查詢未成功"                                                                                 # 琥珀 WARNING chip（REJECTED／REFUSED 共用；與「資料未備（非 0）」可分）
+TEXT_FINMIND_REJECTED = "資料來源拒絕了這次查詢，或回應無法辨識，目前無法顯示資料。"                                                      # F4（rejected；保守句，不點名憑證或額度）
+TEXT_FINMIND_REFUSED = "查詢在送出前就被擋下（憑證格式或本機查詢元件不符），尚未向資料來源發出請求。"                                       # F4'（refused；與 rejected 分述）
+TEXT_FINMIND_INVALID_DATA = "資料來源回傳的資料未通過檢查，無法顯示。"                                                                 # invalid_data（搭配 vm 的琥珀「資料未備（非 0）」；不給重試提示）
+TEXT_FINMIND_TRANSIENT = "資料來源暫時無法完成這次查詢，請稍後再試；若持續發生，請檢查網路與帳號額度。"                                     # F5（紅「讀取失敗」；僅依實際結果碼，不寫時間）
+TEXT_FINMIND_UNAVAILABLE = "FinMind 查詢功能目前無法使用"                                                                            # 旗標關／loopback 不合／託管／兩旗標衝突／代號不合等：灰（⛔ 日K檔字樣、⛔ 洩漏原因碼）
 TEXT_FINMIND_RESULT_NOTE = "結果只在本次查詢顯示；操作其他控制項後請重新查詢。"                                                        # F8（灰；結果區附註）
 TEXT_FETCHED_AT_TAIPEI_FMT = "抓取時間 {stamp}（台北時間）"                                                                           # F7 的時間列（stamp＝YYYY-MM-DD HH:MM）
 #: 系統真的讀不到／檔案本身有問題 → 紅色「讀取失敗」：沿用 `quote_view` 既有文案（不新增第二套）。

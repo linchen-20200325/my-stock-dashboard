@@ -468,13 +468,17 @@ def fetch_stock_latest_ohlcv(
         return _empty(STATE_FETCH_FAILED, symbol, fetched_at, authenticated, ERR_FETCH_EXCEPTION)
 
     if failed:
-        _log.warning("stock_latest_ohlcv transient fetch failure (n=%d)", len(failed))
         code = ERR_FETCH_TRANSIENT
         if strict:                                       # 嚴格模式才區分「對方拒絕／送出前拒絕」與暫時性失敗；預設路徑一律 transient
             if FINMIND_STRICT_REJECTED in failed:
                 code = ERR_FETCH_REJECTED
             elif FINMIND_STRICT_REFUSED in failed:
                 code = ERR_FETCH_REFUSED
+            # R23.138：嚴格分支的日誌標籤必須與實況相符（原本一律寫「transient」，對 rejected／refused 不實）：只記固定短碼（＝即將回傳的 `error_code`），
+            # 不記遠端內容、URL、token、例外原文。預設路徑（else）逐字不變。
+            _log.warning("stock_latest_ohlcv strict fetch failure: %s", code)
+        else:
+            _log.warning("stock_latest_ohlcv transient fetch failure (n=%d)", len(failed))
         return _empty(STATE_FETCH_FAILED, symbol, fetched_at, authenticated, code)
     if not isinstance(df, pd.DataFrame):
         return _empty(STATE_INVALID_DATA, symbol, fetched_at, authenticated, ERR_INVALID_DATA,

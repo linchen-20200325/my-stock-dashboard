@@ -256,7 +256,7 @@ def test_response_frozen_and_fields():
     r = Resp("list", True, None, ("a.csv",))
     with pytest.raises(dataclasses.FrozenInstanceError):
         r.ok = False                                             # type: ignore[misc]
-    assert [f.name for f in dataclasses.fields(Resp)] == ["op", "ok", "reason_code", "filenames", "vm", "source_kind"]   # R23.137：末端新增受控 source_kind（預設 None；既有欄位順序不動）
+    assert [f.name for f in dataclasses.fields(Resp)] == ["op", "ok", "reason_code", "filenames", "vm", "source_kind", "finmind_outcome"]   # R23.137／R23.138：末端新增受控 source_kind、封閉 finmind_outcome（預設 None；既有欄位順序不動）
     assert [f.name for f in dataclasses.fields(Req)] == ["op", "proof", "symbol", "filename"]
     assert isinstance(r.filenames, tuple)
 
@@ -626,19 +626,94 @@ def test_source_kind_carries_no_data_and_is_not_in_repr_secrets():
     assert isinstance(r.source_kind, str) and r.filenames == () and r.vm is None
 
 
-# ═══ R23.137：失敗碼→畫面分類（L5 只認分類，不認原因碼）═══════════════════════════════
-def test_finmind_failure_kind_mapping_is_exact_and_codes_never_leak_as_labels():
-    assert R.FINMIND_FAILURE_KIND == {
-        "credential_missing": "no_credential", "fetch_rejected": "rejected", "fetch_transient": "transient", "bad_request": "invalid_symbol"}
-    assert set(R.FINMIND_FAILURE_KIND) <= R.FINMIND_REASON_CODES                       # 只對映 finmind_query 允許的碼
-    labels = set(R.FINMIND_FAILURE_KIND.values())
-    assert len(labels) == 4 and not labels & R.REASON_CODE_SET                         # 標籤兩兩不同，且不等於任何原因碼（畫面不得印出原因碼）
-    assert (R.FINMIND_KIND_NO_CREDENTIAL, R.FINMIND_KIND_REJECTED, R.FINMIND_KIND_TRANSIENT, R.FINMIND_KIND_INVALID_SYMBOL) == (
-        "no_credential", "rejected", "transient", "invalid_symbol")
-    assert not {"not_enabled", "parse_failed", "hosted_runtime", "no_request_context"} & set(R.FINMIND_FAILURE_KIND)   # 其餘一律沿既有固定灰字
+# ═══ R23.138：封閉細分結果碼 `finmind_outcome`（L5 只認它選字樣；不認原因碼、不認自由字串）═══════════════
+OUTCOMES = ("credential_missing", "refused", "rejected", "transient", "fetch_error", "no_data", "invalid_data")
+#: 與 L0 `FINMIND_OUTCOME_SHAPE` 獨立重寫的期望（防止「改表就一起過」）：outcome → (粗粒度 reason_code, 是否帶缺值 vm)。
+EXPECTED_SHAPE = {
+    "credential_missing": ("credential_missing", False), "refused": ("credential_missing", False), "rejected": ("fetch_rejected", False),
+    "transient": ("fetch_transient", False), "fetch_error": ("fetch_transient", False),
+    "no_data": ("parse_failed", True), "invalid_data": ("parse_failed", True)}
 
 
-def test_finmind_fallback_code_is_a_valid_finmind_failure_and_maps_to_the_red_kind():
-    assert R.FINMIND_FALLBACK_CODE == R.REASON_FETCH_TRANSIENT and R.FINMIND_FALLBACK_CODE in R.FINMIND_REASON_CODES
-    assert R.FINMIND_FAILURE_KIND[R.FINMIND_FALLBACK_CODE] == R.FINMIND_KIND_TRANSIENT
-    assert Resp("finmind_query", False, R.FINMIND_FALLBACK_CODE).vm is None
+def test_finmind_outcome_vocabulary_is_closed_and_shape_is_exact():
+    assert R.FINMIND_OUTCOMES == OUTCOMES and len(set(R.FINMIND_OUTCOMES)) == 7
+    assert (R.FINMIND_OUTCOME_CREDENTIAL_MISSING, R.FINMIND_OUTCOME_REFUSED, R.FINMIND_OUTCOME_REJECTED, R.FINMIND_OUTCOME_TRANSIENT,
+            R.FINMIND_OUTCOME_ERROR, R.FINMIND_OUTCOME_NO_DATA, R.FINMIND_OUTCOME_INVALID_DATA) == OUTCOMES
+    assert dict(R.FINMIND_OUTCOME_SHAPE) == EXPECTED_SHAPE and set(R.FINMIND_OUTCOME_SHAPE) == set(R.FINMIND_OUTCOMES)
+    for reason, _ in R.FINMIND_OUTCOME_SHAPE.values():
+        assert reason in R.FINMIND_REASON_CODES                                         # 只用 finmind_query 允許的粗碼
+    # 17 個原因碼不因細分碼而增加
+    assert len(R.REASON_CODES) == 17 and R.REASON_CODES[:14] == LEGACY_REASON_CODES
+    assert "finmind_outcome" not in R.REASON_CODE_SET and not set(OUTCOMES) - {"credential_missing"} & R.REASON_CODE_SET
+
+
+def test_finmind_outcome_defaults_to_none_and_legacy_responses_are_equal():
+    assert Resp("finmind_query", False, "fetch_transient").finmind_outcome is None
+    assert Resp("finmind_query", False, "fetch_transient") == Resp("finmind_query", False, "fetch_transient", (), None, None, None)
+    assert Resp("list", True, None, ("a.csv",)).finmind_outcome is None
+
+
+@pytest.mark.parametrize("outcome", OUTCOMES)
+def test_finmind_outcome_accepted_with_its_exact_reason_and_vm_shape(outcome):
+    reason, has_vm = EXPECTED_SHAPE[outcome]
+    r = Resp("finmind_query", False, reason, (), VM if has_vm else None, None, outcome)
+    assert r.finmind_outcome == outcome and r.reason_code == reason and (r.vm is not None) == has_vm
+
+
+@pytest.mark.parametrize("outcome", OUTCOMES)
+def test_finmind_outcome_with_any_other_reason_or_vm_shape_is_rejected(outcome):
+    reason, has_vm = EXPECTED_SHAPE[outcome]
+    for rc in sorted(R.FINMIND_REASON_CODES - {reason}):
+        with pytest.raises(ValueError):
+            Resp("finmind_query", False, rc, (), VM if has_vm else None, None, outcome)
+    with pytest.raises(ValueError):
+        Resp("finmind_query", False, reason, (), None if has_vm else VM, None, outcome)    # vm 有／無與表不符
+
+
+@pytest.mark.parametrize("kw", [
+    dict(op="list", ok=True),                                                                 # 非 finmind_query
+    dict(op="query", ok=False, reason_code="parse_failed", vm=VM),
+    dict(op="finmind_query", ok=True, vm=VM),                                                 # 成功不得帶細分失敗碼
+])
+@pytest.mark.parametrize("outcome", OUTCOMES)
+def test_finmind_outcome_only_on_finmind_query_failures(kw, outcome):
+    with pytest.raises(ValueError):
+        Resp(finmind_outcome=outcome, **kw)
+
+
+@pytest.mark.parametrize("bad", ["", "ok", "disabled", "fetch_transient", "Rejected", "rejected ", " rejected", "unknown", "REFUSED", "bad_symbol"])
+def test_finmind_outcome_free_text_or_unknown_value_is_rejected(bad):
+    with pytest.raises(ValueError):
+        Resp("finmind_query", False, "fetch_rejected", finmind_outcome=bad)
+
+
+@pytest.mark.parametrize("bad", [1, True, b"rejected", ["rejected"], 1.5])
+def test_finmind_outcome_wrong_type_rejected(bad):
+    with pytest.raises(TypeError):
+        Resp("finmind_query", False, "fetch_rejected", finmind_outcome=bad)                  # type: ignore[arg-type]
+
+
+def test_finmind_outcome_error_messages_never_echo_input():
+    needle = "SECRET_TOKEN_xyz"
+    for c in (lambda: Resp("finmind_query", False, "fetch_rejected", finmind_outcome=needle),
+              lambda: Resp("finmind_query", False, "parse_failed", finmind_outcome="rejected"),
+              lambda: Resp("finmind_query", False, "fetch_rejected", finmind_outcome=7)):       # type: ignore[arg-type]
+        with pytest.raises((TypeError, ValueError)) as ei:
+            c()
+        assert needle not in str(ei.value)
+
+
+def test_finmind_outcome_distinguishes_refused_from_credential_missing_though_reason_code_is_shared():
+    a = Resp("finmind_query", False, "credential_missing", finmind_outcome="credential_missing")
+    b = Resp("finmind_query", False, "credential_missing", finmind_outcome="refused")
+    assert a.reason_code == b.reason_code and a != b and a.finmind_outcome != b.finmind_outcome
+
+
+def test_finmind_fallback_outcome_is_the_unexpected_one_and_names_avoid_the_fetch_substring():
+    assert R.FINMIND_FALLBACK_OUTCOME == R.FINMIND_OUTCOME_ERROR == "fetch_error"
+    reason, has_vm = R.FINMIND_OUTCOME_SHAPE[R.FINMIND_FALLBACK_OUTCOME]
+    assert reason in R.FINMIND_REASON_CODES and not has_vm
+    for name in dir(R):
+        if name.startswith("FINMIND_OUTCOME") or name == "FINMIND_FALLBACK_OUTCOME":
+            assert "fetch_" not in name.lower(), name       # check_adhoc_isolation 以識別字子字串擋 fetch_；L5 引用的細分碼常數名不得含它
+    assert not hasattr(R, "FINMIND_FAILURE_KIND") and not hasattr(R, "FINMIND_FALLBACK_CODE")     # 舊的「原因碼→畫面分類」第二張對映已移除（單一真相源＝FINMIND_OUTCOME_SHAPE）

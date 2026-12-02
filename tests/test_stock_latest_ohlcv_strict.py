@@ -188,3 +188,36 @@ class TestThroughRealStrictClient:
         r = fetch_stock_latest_ohlcv("0050", token=token, today=TODAY, now=NOW, strict=True)
         assert r.state == STATE_FETCH_FAILED and r.error_code == ERR_FETCH_REFUSED and made == []
         assert r.authenticated is False
+
+
+class TestFailureLogLabelsMatchReality:
+    """R23.138：嚴格分支對 rejected／refused 的日誌標籤不得再寫「transient」；預設路徑日誌逐字不變；日誌只含固定短碼（不含 token／遠端文字）。"""
+
+    @pytest.mark.parametrize("entries,code", [
+        ([fc.FINMIND_STRICT_REJECTED], ERR_FETCH_REJECTED),
+        ([fc.FINMIND_STRICT_REFUSED], ERR_FETCH_REFUSED),
+        ([fc.FINMIND_STRICT_TRANSIENT], ERR_FETCH_TRANSIENT),
+    ])
+    def test_strict_branch_logs_the_actual_fixed_short_code(self, monkeypatch, caplog, entries, code):
+        caplog.set_level("DEBUG")
+        r = _run(monkeypatch, FakeStrict(failed_entries=entries), token=SECRET, strict=True)
+        assert r.error_code == code
+        lines = [rec.getMessage() for rec in caplog.records if rec.name == mod.__name__]
+        assert lines == [f"stock_latest_ohlcv strict fetch failure: {code}"]
+        if code != ERR_FETCH_TRANSIENT:
+            assert "transient" not in lines[0]                 # 對 rejected／refused 寫 transient＝標籤不實（本批修正點）
+        assert SECRET not in caplog.text
+
+    def test_default_path_log_line_is_byte_identical_to_before(self, monkeypatch, caplog):
+        caplog.set_level("DEBUG")
+        for e in (fc.FINMIND_STRICT_REJECTED, fc.FINMIND_STRICT_REFUSED, fc.FINMIND_STRICT_TRANSIENT):
+            caplog.clear()
+            _run(monkeypatch, Fake(failed_entries=[e]), token=SECRET)
+            lines = [rec.getMessage() for rec in caplog.records if rec.name == mod.__name__]
+            assert lines == ["stock_latest_ohlcv transient fetch failure (n=1)"]
+
+    def test_strict_success_and_no_data_log_nothing(self, monkeypatch, caplog):
+        caplog.set_level("DEBUG")
+        _run(monkeypatch, FakeStrict(pd.DataFrame([_row()])), token=SECRET, strict=True)
+        _run(monkeypatch, FakeStrict(), token=SECRET, strict=True)
+        assert [rec for rec in caplog.records if rec.name == mod.__name__] == []

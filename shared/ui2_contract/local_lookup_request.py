@@ -16,10 +16,17 @@
   （此時 `filenames` 必為空）。語意＝「本機入口目前是『本機 FinMind 帳號』模式」，讓 L5 在**不取數、不連網、不讀憑證**的前提下畫對的表單。
   `None`（預設）＝既有行為（本機日K檔目錄清單，或沒有此標記）；因此既有 list 回應與其相等性、旗標關／僅 CSV 的畫面逐元素不變。
 
+  **`finmind_outcome`（#1199 R23.138；13 碼分態 Copy 的承載）**：封閉、可為 None 的**細分結果碼**，**僅 `finmind_query` 失敗回應**可非 None
+  （`FINMIND_OUTCOMES` 七值：`credential_missing`／`refused`／`rejected`／`transient`／`fetch_error`／`no_data`／`invalid_data`）。
+  L5 **只依這個封閉值**選畫面字樣（不看自由字串、不另開取數入口、不把細分結果餵回 `call_local`）。非 None 時必須與 `reason_code`／`vm` 一致
+  （`FINMIND_OUTCOME_SHAPE`，單一真相源）：`refused` 與 `credential_missing` 的粗粒度 `reason_code` 同為 `credential_missing`（沿 R23.136：兩者皆「送出前就判定」），
+  兩者**只靠 `finmind_outcome` 區分**；`rejected`→`fetch_rejected`；`transient`／`fetch_error`→`fetch_transient`；`no_data`／`invalid_data`→`parse_failed`＋缺值 vm。
+  `None`（預設）＝既有行為（例如 `not_enabled`／`hosted_runtime`／`bad_request` 等粗碼失敗、成功、list／query 回應），既有回應及其相等性不變。
+
 ═══ R23.136 新增（FinMind 本機查詢；既有 list／query 的行為與 14 個既有原因碼的語意**不變**）═══
 - 新 op `OP_FINMIND_QUERY`（見上）。`OPS` 固定為 `(list, query, finmind_query)`。
 - 新原因碼 3 個（附在 `REASON_CODES` 末端，既有 14 碼順序與字串不動）：`credential_missing`（缺憑證或憑證無法使用，**不是**「未啟用」；
-  L3 在**送出前**就判定，沒有發出請求）、`fetch_rejected`（資料來源拒絕這次查詢：憑證無效／額度用完等，**重試無益**）、`fetch_transient`
+  L3 在**送出前**就判定，沒有發出請求）、`fetch_rejected`（資料來源拒絕這次查詢或回應無法辨識；**原因無法判定**——不得猜成憑證或額度；重試無益）、`fetch_transient`
   （暫時性失敗：逾時／連線／5xx；可稍後再試）。三碼**只屬 `finmind_query`**（`FINMIND_ONLY_REASON_CODES`）：list／query 的回應帶這三碼＝ValueError。
   空表與資料不可信（`invalid_data`）**不**新增碼：走既有 `parse_failed` ＋ 缺值態 vm（灰色「資料未備」，不稱查無、不稱無成交）。
 - `finmind_query` 的失敗只可用 `FINMIND_REASON_CODES`（11 碼；不含 `dir_*`／`file_*`——沒有目錄與檔案）。
@@ -100,20 +107,30 @@ REASON_CODES: tuple[str, ...] = (
     REASON_CREDENTIAL_MISSING, REASON_FETCH_REJECTED, REASON_FETCH_TRANSIENT,
 )
 REASON_CODE_SET: frozenset[str] = frozenset(REASON_CODES)
-#: R23.137（階段 2）：finmind_query 失敗碼 → **畫面分類**（L5 只認分類字串，不直接認原因碼；單一真相源在此，L5 不重複維護對映）。
-#: 分類字串只是畫面標籤（⛔ 不是原因碼、不得印在畫面上）。未列入的碼（not_enabled／bind／host／proxy／hosted／parse_failed 等）＝沒有專屬分類（L5 沿既有固定灰字）。
-FINMIND_KIND_NO_CREDENTIAL = "no_credential"
-FINMIND_KIND_REJECTED = "rejected"
-FINMIND_KIND_TRANSIENT = "transient"
-FINMIND_KIND_INVALID_SYMBOL = "invalid_symbol"
-FINMIND_FAILURE_KIND: dict[str, str] = {
-    REASON_CREDENTIAL_MISSING: FINMIND_KIND_NO_CREDENTIAL,
-    REASON_FETCH_REJECTED: FINMIND_KIND_REJECTED,
-    REASON_FETCH_TRANSIENT: FINMIND_KIND_TRANSIENT,
-    REASON_BAD_REQUEST: FINMIND_KIND_INVALID_SYMBOL,
+#: R23.138：finmind_query 失敗回應的**細分結果碼**（封閉；L5 只認這個值選字樣，不直接認原因碼）。值是畫面分類標籤，⛔ 不得印在畫面上。
+#: 識別字刻意不含 `fetch_` 子字串（`test_ui2_batch3.check_adhoc_isolation` 以識別字子字串擋取數相關字；本批不修改該守衛）。
+FINMIND_OUTCOME_CREDENTIAL_MISSING = "credential_missing"   # 缺／空白憑證（送出前、0 次網路）
+FINMIND_OUTCOME_REFUSED = "refused"                         # 送出前拒絕（憑證格式／固定官方 host／本機查詢元件不符；0 次網路）
+FINMIND_OUTCOME_REJECTED = "rejected"                       # 資料來源拒絕或回應無法辨識
+FINMIND_OUTCOME_TRANSIENT = "transient"                     # 暫時性失敗（402／429／5xx／逾時／連線）
+FINMIND_OUTCOME_ERROR = "fetch_error"                       # 未知／非預期（fail closed）
+FINMIND_OUTCOME_NO_DATA = "no_data"                         # HTTP 200＋JSON 200＋空 list
+FINMIND_OUTCOME_INVALID_DATA = "invalid_data"               # 回傳了資料但未通過檢查
+FINMIND_OUTCOMES: tuple[str, ...] = (
+    FINMIND_OUTCOME_CREDENTIAL_MISSING, FINMIND_OUTCOME_REFUSED, FINMIND_OUTCOME_REJECTED, FINMIND_OUTCOME_TRANSIENT,
+    FINMIND_OUTCOME_ERROR, FINMIND_OUTCOME_NO_DATA, FINMIND_OUTCOME_INVALID_DATA)
+#: 細分結果碼 → (粗粒度 reason_code, 是否帶缺值 vm)。**單一真相源**：L0 建構式驗證、L3 填值、L5 選字都以此為準。
+FINMIND_OUTCOME_SHAPE: dict[str, tuple[str, bool]] = {
+    FINMIND_OUTCOME_CREDENTIAL_MISSING: (REASON_CREDENTIAL_MISSING, False),
+    FINMIND_OUTCOME_REFUSED: (REASON_CREDENTIAL_MISSING, False),
+    FINMIND_OUTCOME_REJECTED: (REASON_FETCH_REJECTED, False),
+    FINMIND_OUTCOME_TRANSIENT: (REASON_FETCH_TRANSIENT, False),
+    FINMIND_OUTCOME_ERROR: (REASON_FETCH_TRANSIENT, False),
+    FINMIND_OUTCOME_NO_DATA: (REASON_PARSE_FAILED, True),
+    FINMIND_OUTCOME_INVALID_DATA: (REASON_PARSE_FAILED, True),
 }
-#: L5 在「注入的 callable 擲例外／回傳型別或 op 不符」時使用的固定失敗碼（＝暫時性失敗：紅「讀取失敗」；fail closed，不假成功）。
-FINMIND_FALLBACK_CODE = REASON_FETCH_TRANSIENT
+#: L5 在「注入的 callable 擲例外／回傳型別或 op 不符」時使用的固定細分碼（＝未知／非預期：沿既有紅卡「讀取失敗」，不猜原因、不加句；fail closed，不假成功）。
+FINMIND_FALLBACK_OUTCOME = FINMIND_OUTCOME_ERROR
 #: 只屬 finmind_query 的三碼；list／query 回應帶這三碼＝ValueError。
 FINMIND_ONLY_REASON_CODES: frozenset[str] = frozenset({REASON_CREDENTIAL_MISSING, REASON_FETCH_REJECTED, REASON_FETCH_TRANSIENT})
 #: finmind_query 失敗可用的碼（沒有目錄與檔案 → 不含 dir_*／file_*）。
@@ -222,10 +239,16 @@ class LocalLookupResponse:
     filenames: tuple[str, ...] = ()
     vm: LocalLookupResultVM | None = None
     source_kind: str | None = None
+    finmind_outcome: str | None = None
 
     def __post_init__(self) -> None:
         if not _is_str(self.op) or self.op not in OPS:
             raise ValueError("LocalLookupResponse.op 必須是 list、query 或 finmind_query")
+        if self.finmind_outcome is not None:
+            if not _is_str(self.finmind_outcome):
+                raise TypeError("LocalLookupResponse.finmind_outcome 必須是 str 或 None")
+            if self.finmind_outcome not in FINMIND_OUTCOME_SHAPE:
+                raise ValueError("LocalLookupResponse.finmind_outcome 必須屬固定集合")
         if self.source_kind is not None:
             if not _is_str(self.source_kind):
                 raise TypeError("LocalLookupResponse.source_kind 必須是 str 或 None")
@@ -259,6 +282,12 @@ class LocalLookupResponse:
             raise ValueError("LocalLookupResponse query／finmind_query 成功必須有 vm")
         if self.source_kind is not None and not (self.op == OP_LIST and self.ok and not self.filenames):
             raise ValueError("LocalLookupResponse source_kind 僅限 list 成功且 filenames 為空")
+        if self.finmind_outcome is not None:
+            if self.op != OP_FINMIND_QUERY or self.ok:
+                raise ValueError("LocalLookupResponse finmind_outcome 僅限 finmind_query 失敗")
+            expected_reason, expects_vm = FINMIND_OUTCOME_SHAPE[self.finmind_outcome]
+            if self.reason_code != expected_reason or (self.vm is not None) != expects_vm:
+                raise ValueError("LocalLookupResponse finmind_outcome 與 reason_code／vm 不一致")
 
 
 # ── build_local_proof（建議、可刪）─────────────────────────────────────

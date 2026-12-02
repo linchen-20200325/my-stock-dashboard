@@ -106,10 +106,13 @@ TWSE 路徑的據實限制（R23.123）：
 loopback 證明（共用 `_check_proof`）→ 託管負向證據（共用 `_hosted`）→ 代號（L0 `parse_ticker_input`；非法→`bad_request`、**不呼叫 fetch**）→
 **token（只讀注入 `environ["FINMIND_TOKEN"]`；缺／空白→`credential_missing`，不發請求；⛔ 不讀 `st.secrets`／`get_finmind_token`／`src.config`；
 此前的任何失敗都不會讀 token）**→ 取數（一次）。
-L1 結果→回應：OK→成功（同一次 facts＝VM＋證據；`fetched_at` 轉台北時間 aware）；`no_data`（HTTP 200＋JSON 200＋空 list）與 `invalid_data`→`parse_failed`＋缺值 vm
-（灰色「資料未備」，**不稱查無／停牌／無成交**，且**不給重試提示**）；`fetch_transient`→`fetch_transient`（逾時／5xx／連線／402／429，可稍後再試）；
-`fetch_rejected`→`fetch_rejected`（對方拒絕：憑證或額度，重試無益）；`fetch_refused`（送出前拒絕：憑證不合法等，**未發請求**）→`credential_missing`；
-`invalid_symbol`→`bad_request`；**fetch 拋例外／回非預期型別／未知狀態／未知 error_code／來源或代號對不上（＝A 第二輪的 `fetch_error`，R23.137）→`fetch_transient`（紅「讀取失敗，請稍後再試」，fail closed，不假成功、不帶原文）**。**不回顯**遠端訊息／token／URL／例外原文。
+L1 結果→回應（R23.138：失敗與缺值回應另帶 L0 封閉細分碼 `finmind_outcome`，L5 **只依它**選畫面字樣；粗粒度 `reason_code` 與 vm 仍依 L0 `FINMIND_OUTCOME_SHAPE`）：
+OK→成功（同一次 facts＝VM＋證據；`fetched_at` 轉台北時間 aware）；`no_data`（HTTP 200＋JSON 200＋空 list）→`parse_failed`＋缺值 vm（outcome `no_data`）；
+`invalid_data`（含 OK 卻無列、組裝失敗、收盤超出顯示範圍）→`parse_failed`＋缺值 vm（outcome `invalid_data`）——兩者灰色「資料未備」，**不稱查無／停牌／無成交**，且**不給重試提示**；
+`fetch_transient`／`fetch_exception`（逾時／5xx／連線／402／429）→`fetch_transient`（outcome `transient`，可稍後再試）；
+`fetch_rejected`→`fetch_rejected`（outcome `rejected`；對方拒絕或回應無法辨識，**原因無法判定**，重試無益）；
+`fetch_refused`（送出前拒絕：憑證格式／固定官方 host／本機查詢元件不符，**未發請求**）→`credential_missing`＋outcome `refused`（**與缺憑證分述**：缺憑證的 outcome 是 `credential_missing`）；
+`invalid_symbol`→`bad_request`（無 outcome）；**fetch 拋例外／回非預期型別／未知狀態／未知 error_code／來源或代號對不上（＝`fetch_error`）→`fetch_transient`＋outcome `fetch_error`**（沿既有紅卡「讀取失敗」，fail closed，不假成功、不猜原因、不帶原文）。**不回顯**遠端訊息／token／URL／例外原文。
 口徑與來源：`price_basis_verified=False`、`basis_source='unverified'`；VM 與證據的 `source_user_declared` 一律 False（核准組合 `(SOURCE_LABEL_FINMIND_LOCAL_ACCOUNT, False, False, unverified)`）；
 L0 內建口徑句「由使用者聲明為…」在**所有**成功出口（含證據組裝失敗回退）預先精確換成 `LIMITATION_BASIS_UNVERIFIED`；量單位限制句 `LIMITATION_FINMIND_VOLUME_UNIT` 同時列在 VM `notes`
 與證據 `limitations`（量為原值、單位未驗證）。
@@ -147,6 +150,13 @@ from pathlib import Path
 
 from shared.staleness import STALE_DAYS_DAILY, staleness_days
 from shared.ui2_contract.local_lookup_request import (
+    FINMIND_OUTCOME_CREDENTIAL_MISSING,
+    FINMIND_OUTCOME_ERROR,
+    FINMIND_OUTCOME_INVALID_DATA,
+    FINMIND_OUTCOME_NO_DATA,
+    FINMIND_OUTCOME_REFUSED,
+    FINMIND_OUTCOME_REJECTED,
+    FINMIND_OUTCOME_TRANSIENT,
     OP_FINMIND_QUERY,
     OP_LIST,
     OP_QUERY,
@@ -194,6 +204,7 @@ from src.compute.strategy.stock_research_facts import (
 )
 from src.data.stock.stock_latest_ohlcv import (
     DEFAULT_LOOKBACK_DAYS,
+    ERR_FETCH_EXCEPTION,
     ERR_FETCH_REFUSED,
     ERR_FETCH_REJECTED,
     ERR_FETCH_TRANSIENT,
@@ -272,8 +283,8 @@ _PROOF_FIELDS = ("bind_address", "headers_present", "request_host", "proxy_heade
 _OK = None
 
 
-def _fail(op: str, code: str, vm=None) -> LocalLookupResponse:
-    return LocalLookupResponse(op=op, ok=False, reason_code=code, vm=vm)
+def _fail(op: str, code: str, vm=None, *, outcome: str | None = None) -> LocalLookupResponse:
+    return LocalLookupResponse(op=op, ok=False, reason_code=code, vm=vm, finmind_outcome=outcome)
 
 
 # ── A. 啟用與本機正向證明 ────────────────────────────────────────────────
@@ -602,9 +613,10 @@ def _taipei_seconds(value: datetime) -> datetime:
     return datetime(t.year, t.month, t.day, t.hour, t.minute, t.second, tzinfo=_TAIPEI_TZ)
 
 
-def _finmind_missing(symbol: str) -> LocalLookupResponse:
-    """無資料／資料不可信／未知狀態：parse_failed＋缺值 vm（灰色「資料未備」；不稱查無／停牌／無成交；不補 0；不給重試提示）。"""
-    return _fail(OP_FINMIND_QUERY, REASON_PARSE_FAILED, vm=_no_value_vm(symbol, SOURCE_LABEL_FINMIND_LOCAL_ACCOUNT))
+def _finmind_missing(symbol: str, outcome: str) -> LocalLookupResponse:
+    """無資料（`no_data`）／資料不可信（`invalid_data`）：parse_failed＋缺值 vm（灰色「資料未備」；不稱查無／停牌／無成交；不補 0；不給重試提示）。
+    R23.138：`finmind_outcome` 帶封閉細分碼，L5 以它選說明句（兩者畫面同為琥珀「資料未備（非 0）」卡，說明句不同）。"""
+    return _fail(OP_FINMIND_QUERY, REASON_PARSE_FAILED, vm=_no_value_vm(symbol, SOURCE_LABEL_FINMIND_LOCAL_ACCOUNT), outcome=outcome)
 
 
 def _assemble_finmind(result: StockLatestOhlcv, symbol: str, today: date, evidence_sink: list | None) -> LocalLookupResponse:
@@ -612,9 +624,9 @@ def _assemble_finmind(result: StockLatestOhlcv, symbol: str, today: date, eviden
     try:
         latest = result.latest
         if result.symbol != symbol or result.source != SOURCE_FINMIND_STOCK_PRICE:
-            return _fail(OP_FINMIND_QUERY, REASON_FETCH_TRANSIENT)   # R23.137（＝A 的 fetch_error）：回應與請求／來源對不上＝非預期回應，fail closed 為「讀取失敗」
+            return _fail(OP_FINMIND_QUERY, REASON_FETCH_TRANSIENT, outcome=FINMIND_OUTCOME_ERROR)   # 回應與請求／來源對不上＝非預期回應（fetch_error）：fail closed，沿既有紅卡
         if latest is None or result.as_of is None or not result.rows:
-            return _finmind_missing(symbol)
+            return _finmind_missing(symbol, FINMIND_OUTCOME_INVALID_DATA)   # 狀態 ok 卻無列＝資料不可信
         bars = rows_to_bars_frame(result.rows)
         # 口徑：FinMind 欄位單位與還原口徑未驗、也沒有人聲明 → 明傳 basis_verified=False（關鍵字）＋basis_source='unverified'。
         facts = build_stock_research_facts(bars, as_of=result.as_of, basis_verified=False, basis_source=BASIS_SOURCE_UNVERIFIED)
@@ -625,8 +637,8 @@ def _assemble_finmind(result: StockLatestOhlcv, symbol: str, today: date, eviden
             parse_ticker_input(symbol), loaded=True, fetch_error=None, close=latest.close,
             trade_date=result.as_of.isoformat(), fetched_at=None if fetched is None else fetched.isoformat(),
             source=SOURCE_LABEL_FINMIND_LOCAL_ACCOUNT, is_stale=is_stale)
-        if quote.state not in VALUE_BEARING:                             # 例如收盤超出顯示範圍：不以 ok 呈現
-            return _fail(OP_FINMIND_QUERY, REASON_PARSE_FAILED, vm=_empty_result(quote))
+        if quote.state not in VALUE_BEARING:                             # 例如收盤超出顯示範圍：不以 ok 呈現（資料未通過檢查＝invalid_data）
+            return _fail(OP_FINMIND_QUERY, REASON_PARSE_FAILED, vm=_empty_result(quote), outcome=FINMIND_OUTCOME_INVALID_DATA)
         vm = build_local_lookup_result(
             quote, open_=latest.open, high=latest.high, low=latest.low, close=latest.close,
             volume=latest.volume_shares, as_of=result.as_of.isoformat(),
@@ -639,8 +651,8 @@ def _assemble_finmind(result: StockLatestOhlcv, symbol: str, today: date, eviden
         stamp = {} if fetched is None else {"fetched_at_text": format_taipei_fetched_at_text(fetched)}
         vm = replace(vm, notes=tuple(LIMITATION_BASIS_UNVERIFIED if n == TEXT_LIMIT_UNADJUSTED else n for n in vm.notes)
                      + (LIMITATION_FINMIND_VOLUME_UNIT,), **stamp)
-    except Exception:                                                  # noqa: BLE001 — 組裝失敗（含畸形結果物件）＝資料不可用：缺值 vm，不帶原文；BaseException 傳播
-        return _finmind_missing(symbol)
+    except Exception:                                                  # noqa: BLE001 — 組裝失敗（含畸形結果物件）＝資料不可用（invalid_data）：缺值 vm，不帶原文；BaseException 傳播
+        return _finmind_missing(symbol, FINMIND_OUTCOME_INVALID_DATA)
     response = LocalLookupResponse(op=OP_FINMIND_QUERY, ok=True, vm=vm)
     if evidence_sink is not None:
         try:      # 證據是選用旁路：失敗只讓證據缺席，價量照給；沿用同一次 facts／days，不重算、不第二次取數
@@ -655,9 +667,11 @@ def _assemble_finmind(result: StockLatestOhlcv, symbol: str, today: date, eviden
 
 
 def _finmind_from_result(result: object, symbol: str, today: date, evidence_sink: list | None) -> LocalLookupResponse:
-    """L1 結果 → 回應（固定對映；未知一律 fail closed；永不帶遠端文字）。"""
+    """L1 結果 → 回應（固定對映；未知一律 fail closed；永不帶遠端文字）。R23.138：失敗與缺值回應都帶封閉細分碼 `finmind_outcome`（L5 只依它選字）。
+    對映（A 的 13 碼；`fetch_exception`→transient 沿 A 第二輪）：no_data／invalid_data→缺值 vm；rejected／refused／transient→各自碼；
+    **未知狀態／未知 error_code／非預期型別／來源或代號對不上→fetch_error**（紅「讀取失敗」，不猜原因）。"""
     if not isinstance(result, StockLatestOhlcv):
-        return _fail(OP_FINMIND_QUERY, REASON_FETCH_TRANSIENT)         # 非預期型別（A 的 fetch_error）：紅「讀取失敗」
+        return _fail(OP_FINMIND_QUERY, REASON_FETCH_TRANSIENT, outcome=FINMIND_OUTCOME_ERROR)
     state = result.state
     if state == STATE_OK:
         return _assemble_finmind(result, symbol, today, evidence_sink)
@@ -665,15 +679,17 @@ def _finmind_from_result(result: object, symbol: str, today: date, evidence_sink
         return _fail(OP_FINMIND_QUERY, REASON_BAD_REQUEST)
     if state == STATE_FETCH_FAILED:
         code = result.error_code
-        if code == ERR_FETCH_TRANSIENT:
-            return _fail(OP_FINMIND_QUERY, REASON_FETCH_TRANSIENT)
+        if code in (ERR_FETCH_TRANSIENT, ERR_FETCH_EXCEPTION):
+            return _fail(OP_FINMIND_QUERY, REASON_FETCH_TRANSIENT, outcome=FINMIND_OUTCOME_TRANSIENT)
         if code == ERR_FETCH_REJECTED:
-            return _fail(OP_FINMIND_QUERY, REASON_FETCH_REJECTED)
-        if code == ERR_FETCH_REFUSED:
-            return _fail(OP_FINMIND_QUERY, REASON_CREDENTIAL_MISSING)   # 送出前就被拒（憑證不合法等）：未發請求，指向憑證設定
-    if state in (STATE_NO_DATA, STATE_INVALID_DATA):
-        return _finmind_missing(symbol)                                # 空表／資料不可信：缺值（不稱查無、不補 0、不給重試提示）
-    return _fail(OP_FINMIND_QUERY, REASON_FETCH_TRANSIENT)             # fetch_exception／未知 error_code／未知狀態（A 的 fetch_error）：fail closed 為「讀取失敗」
+            return _fail(OP_FINMIND_QUERY, REASON_FETCH_REJECTED, outcome=FINMIND_OUTCOME_REJECTED)
+        if code == ERR_FETCH_REFUSED:     # 送出前就被拒（憑證格式／固定官方 host／本機查詢元件不符）：未發請求；與「缺憑證」分述
+            return _fail(OP_FINMIND_QUERY, REASON_CREDENTIAL_MISSING, outcome=FINMIND_OUTCOME_REFUSED)
+    elif state == STATE_NO_DATA:
+        return _finmind_missing(symbol, FINMIND_OUTCOME_NO_DATA)
+    elif state == STATE_INVALID_DATA:
+        return _finmind_missing(symbol, FINMIND_OUTCOME_INVALID_DATA)
+    return _fail(OP_FINMIND_QUERY, REASON_FETCH_TRANSIENT, outcome=FINMIND_OUTCOME_ERROR)   # 未知狀態／未知 error_code：fail closed
 
 
 def _finmind_lookup(request: LocalLookupRequest, proof: LocalProof, env: Mapping[str, str], now: datetime | None,
@@ -702,15 +718,15 @@ def _finmind_lookup(request: LocalLookupRequest, proof: LocalProof, env: Mapping
     raw_token = env.get(ENV_FINMIND_TOKEN)                         # 唯一的 token 讀取點：注入的 environ，且在所有閘門通過之後
     token = raw_token.strip() if isinstance(raw_token, str) else ""
     if not token:
-        return _fail(op, REASON_CREDENTIAL_MISSING)                # 缺憑證：先於任何網路；不冒稱「未啟用」
+        return _fail(op, REASON_CREDENTIAL_MISSING, outcome=FINMIND_OUTCOME_CREDENTIAL_MISSING)   # 缺憑證：先於任何網路；不冒稱「未啟用」
     now_aware = datetime.now(timezone.utc) if now is None else now
     today = _taipei_today(now_aware)
     try:
         result = fetch_stock_latest_ohlcv(                         # 整個 production 唯一的 FinMind 取數呼叫點；每次查詢恰一次
             symbol, token=token, lookback_days=FINMIND_LOOKBACK_DAYS, today=today, now=now_aware,
             timeout=FINMIND_TIMEOUT_SECONDS, strict=True)
-    except Exception:                                              # noqa: BLE001 — 不帶例外原文（也不含 token）；fetch 拋例外＝A 的 fetch_error → 「讀取失敗」
-        return _fail(op, REASON_FETCH_TRANSIENT)
+    except Exception:                                              # noqa: BLE001 — 不帶例外原文（也不含 token）；fetch 拋例外＝非預期（fetch_error）→ 沿既有紅卡
+        return _fail(op, REASON_FETCH_TRANSIENT, outcome=FINMIND_OUTCOME_ERROR)
     return _finmind_from_result(result, symbol, today, evidence_sink)
 
 

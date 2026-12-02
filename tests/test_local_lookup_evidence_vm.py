@@ -125,7 +125,7 @@ class TestNoEvidenceIsIdentity:
         v, ev, _ = world()
         w = with_research_evidence(v, ev)
         assert LocalLookupResponse(op=OP_QUERY, ok=True, vm=w).vm is w
-        assert [f.name for f in dataclasses.fields(LocalLookupResponse)] == ["op", "ok", "reason_code", "filenames", "vm", "source_kind"]   # R23.137：末端新增受控 source_kind（預設 None；仍無 evidence／session 欄位）
+        assert [f.name for f in dataclasses.fields(LocalLookupResponse)] == ["op", "ok", "reason_code", "filenames", "vm", "source_kind", "finmind_outcome"]   # R23.137／R23.138：末端新增受控 source_kind、封閉 finmind_outcome（預設 None；仍無 evidence／session 欄位）
 
 
 # ════════════════════════════════════════════════════════════════════

@@ -899,7 +899,7 @@ def test_digest_v1_surface_is_frozen():
 
 
 def test_public_response_and_run_local_lookup_surface_unchanged_and_no_ui_or_session_reference():
-    assert [f.name for f in dataclasses.fields(LocalLookupResponse)] == ["op", "ok", "reason_code", "filenames", "vm", "source_kind"]   # R23.137：末端新增受控 source_kind（預設 None；仍無 evidence／session 欄位）
+    assert [f.name for f in dataclasses.fields(LocalLookupResponse)] == ["op", "ok", "reason_code", "filenames", "vm", "source_kind", "finmind_outcome"]   # R23.137／R23.138：末端新增受控 source_kind、封閉 finmind_outcome（預設 None；仍無 evidence／session 欄位）
     assert list(inspect.signature(L3svc.run_local_lookup).parameters) == ["request", "environ", "now", "repo_root", "cwd", "os_name"]
     # R23.94 U1：唯一例外＝L3 `stock_local_lookup_service`（見下方 test_the_only_l3_caller_is_the_local_lookup_service）；其餘一律維持禁止。
     for rel in ("app_ui2.py", "src/ui2/views/target.py", "src/ui2/shell/app.py"):
