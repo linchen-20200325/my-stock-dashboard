@@ -508,7 +508,7 @@ class TestMemoAndRateBoundary:
         f = CountingFetch(result_of(bad), result_of())
         a = call(fetch=f, memo=memo)
         assert a.code in ("no_data", "invalid_data") and len(memo) == 0
-        b = call(fetch=f, memo=memo)                              # 注入的 fetch 沒有冷卻 → 第二次真的再讀
+        b = call(fetch=f, memo=memo, now=NOW + timedelta(seconds=svc.MISSING_COOLDOWN_SECONDS))   # 缺值冷卻期滿後才會再讀（見 TestMissingCooldown）
         assert b.code == "ok" and len(f.calls) == 2 and len(memo) == 1
 
     def test_exception_and_wrong_type_are_never_memoized(self):
@@ -613,7 +613,11 @@ class TestMemoAndRateBoundary:
 
     def test_clock_is_read_after_the_lock_is_acquired_not_before_waiting(self):
         """等鎖的呼叫者用「取得鎖之後」的時鐘（台北日期／抓取時間不因等鎖而過舊）。"""
-        f = CountingFetch(lambda n, t: (time.sleep(0.3), result_of(b"[]"))[1], result_of(b"[]"))
+        def slow_fail(n, t):
+            time.sleep(0.3)
+            raise RuntimeError("x")                                # fetch_error：不入 memo、不套缺值冷卻 → 第二個呼叫仍會進 fetch
+
+        f = CountingFetch(slow_fail, slow_fail)
         memo = svc.MarketDayMemo()
         t1 = threading.Thread(target=lambda: call(fetch=f, memo=memo, now=None))
         t2 = threading.Thread(target=lambda: call(fetch=f, memo=memo, now=None))
@@ -721,7 +725,7 @@ L1_DOCSTRING_ONLY = ("src/data/stock/twse_market_day.py", "src/data/stock/twse_o
 
 
 class TestSourceGuards:
-    SVC_IMPORTS = {"__future__", "os", "threading", "collections.abc", "dataclasses", "datetime", "pathlib",
+    SVC_IMPORTS = {"__future__", "os", "threading", "collections.abc", "dataclasses", "datetime", "pathlib", "shared.fail_cooldown",
                    "shared.ui2_contract.local_lookup_request", "shared.ui2_contract.local_lookup_result", "shared.ui2_contract.market_day",
                    "src.data.stock.stock_latest_ohlcv", "src.data.stock.twse_market_day", "src.data.stock.twse_openapi_client"}
     L0_IMPORTS = {"__future__", "math", "re", "dataclasses", "enum", "shared.ui2_contract.local_lookup_result",
@@ -776,8 +780,11 @@ class TestSourceGuards:
         parents = {c: p for p in ast.walk(tree) for c in ast.iter_child_nodes(p)}
         run_fn = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "run_market_day_local_read")
         accesses = [n for n in ast.walk(run_fn) if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
-                    and isinstance(n.func.value, ast.Name) and n.func.value.id == "store" and n.func.attr in ("get", "put", "clear")]
-        assert len(accesses) == 2 and {a.func.attr for a in accesses} == {"get", "put"}
+                    and isinstance(n.func.value, ast.Name) and n.func.value.id == "store"]
+        assert sorted(a.func.attr for a in accesses) == ["cooldown_code", "get", "note_missing", "note_missing", "put"]
+        assert not [n for n in ast.walk(run_fn) if isinstance(n, ast.Attribute) and n.attr in ("_data", "_cool")], "不得直接碰 memo 內部欄位"
+        assert not [n for n in ast.walk(run_fn) if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id == "store"
+                    and n.attr not in ("cooldown_code", "get", "note_missing", "put")]
         for a in accesses:
             node, locked = a, False
             while node in parents:
@@ -841,3 +848,261 @@ class TestSourceGuards:
     def test_html_component_does_not_import_the_service(self):
         text = (ROOT / "src/ui2/components/html.py").read_text(encoding="utf-8")
         assert "market_day_local_service" not in text and "src.services" not in text and "src.data" not in text
+
+
+# ═════════════════════ 第二輪 Y1：缺值（no_data／invalid_data）行程內短冷卻 ═════════════════════
+MISSING_BODIES = [(b"[]", "no_data"), (b"{not json", "invalid_data"), (b'[{"a":1}]', "invalid_data"),
+                  (body(row("1151201", vol="0")), "invalid_data"), (body(R_FRI, row("1151201", close="N/A")), "invalid_data")]
+BASE = timedelta(seconds=svc.MISSING_COOLDOWN_SECONDS)
+
+
+def fetch_failed_result(code):
+    f = client.OpenApiFetch(endpoint_id="fmtqik", ok=False, body=None, fetched_at=NOW, error_code=code)
+    return tmd.result_from_fetch(f, today=datetime(2026, 12, 1).date())
+
+
+class TestMissingCooldown:
+    @pytest.mark.parametrize("data,code", MISSING_BODIES)
+    def test_repeated_presses_send_exactly_one_upstream_request(self, monkeypatch, data, code):
+        t = Transport(status=200, data=data)
+        monkeypatch.setattr(client, "_default_transport", t)
+        memo = svc.MarketDayMemo()
+        outs = [call(memo=memo, now=NOW + timedelta(seconds=i)) for i in range(6)]
+        assert len(t.calls) == 1, "HTTP 200 的缺值連按只准發 1 次上游請求"
+        assert [o.code for o in outs] == [code] * 6
+        assert [o.from_cooldown for o in outs] == [False] + [True] * 5
+        assert len(memo) == 0 and memo.cooldown_count() == 1
+
+    @pytest.mark.parametrize("data,code", MISSING_BODIES)
+    def test_cooldown_sentence_matches_the_original_code_and_adds_the_fixed_suffix(self, data, code):
+        f = CountingFetch(result_of(data))
+        memo = svc.MarketDayMemo()
+        a = call(fetch=f, memo=memo)
+        b = call(fetch=f, memo=memo, now=NOW + timedelta(seconds=5))
+        assert a.vm.notice == md.REASON_TABLE[code][1] and b.vm.notice == md.COOLDOWN_TABLE[code][1]
+        assert md.NOTICE_COOLDOWN_SUFFIX in b.vm.notice and md.NOTICE_COOLDOWN_SUFFIX not in a.vm.notice
+        assert b.vm.state is md.MarketDayState.MISSING and "再試" not in b.vm.notice
+        assert (b.vm.close_text, b.vm.change_text, b.vm.as_of, b.vm.fetched_at_text, b.vm.source_text) == (None,) * 5
+        assert len(f.calls) == 1
+
+    def test_cooldown_expires_exactly_at_the_boundary_and_backoff_doubles_up_to_the_cap(self):
+        f = CountingFetch(result_of(b"[]"))
+        memo = svc.MarketDayMemo()
+        t = NOW
+        waits = [180, 360, 720, 1440, 1800, 1800]
+        total = 0
+        call(fetch=f, memo=memo, now=t)
+        for i, w in enumerate(waits):
+            assert call(fetch=f, memo=memo, now=t + timedelta(seconds=w - 1)).from_cooldown is True, (i, w)
+            assert len(f.calls) == i + 1
+            t = t + timedelta(seconds=w)
+            assert call(fetch=f, memo=memo, now=t).from_cooldown is False                     # 期滿＝可再讀一次
+            assert len(f.calls) == i + 2
+            total += w
+        assert list(memo._cool.values())[0][1] == len(waits) + 1                                # 連續次數
+
+    def test_cooldown_hits_do_not_touch_the_record_or_extend_the_window(self):
+        f = CountingFetch(result_of(b"[]"))
+        memo = svc.MarketDayMemo()
+        call(fetch=f, memo=memo)
+        before = dict(memo._cool)
+        for i in range(1, 179, 7):
+            assert call(fetch=f, memo=memo, now=NOW + timedelta(seconds=i)).from_cooldown
+        assert dict(memo._cool) == before                                                       # 命中不刷新紀錄
+        assert call(fetch=f, memo=memo, now=NOW + BASE).from_cooldown is False                  # 窗口仍錨在第一次失敗時點
+        assert len(f.calls) == 2
+
+    def test_taipei_date_change_allows_a_new_read(self):
+        f = CountingFetch(result_of(b"[]"), lambda n, t: result_of(body(R_FRI, R_MON, R_TUE, row("1151202", close="20200.00", change="1.00")), at=n, today=t))
+        memo = svc.MarketDayMemo()
+        late = datetime(2026, 12, 1, 15, 59, 59, tzinfo=UTC)                                   # 台北 12/01 23:59:59
+        assert call(fetch=f, memo=memo, now=late).code == "no_data"
+        assert call(fetch=f, memo=memo, now=late + timedelta(seconds=1)).from_cooldown is False   # 台北 12/02 00:00:00：鍵不同，不受冷卻
+        assert len(f.calls) == 2
+        assert memo.cooldown_count() == 0 and len(memo) == 1                                    # 成功清除冷卻、入 memo
+
+    def test_success_clears_the_cooldown_and_later_presses_are_memo_hits(self):
+        f = CountingFetch(result_of(b"[]"), result_of())
+        memo = svc.MarketDayMemo()
+        assert call(fetch=f, memo=memo).code == "no_data" and memo.cooldown_count() == 1
+        assert call(fetch=f, memo=memo, now=NOW + BASE).code == "ok"
+        assert memo.cooldown_count() == 0
+        again = call(fetch=f, memo=memo, now=NOW + BASE + timedelta(seconds=1))
+        assert again.code == "memo_hit" and again.from_cooldown is False and len(f.calls) == 2
+
+    def test_memo_hit_wins_over_any_leftover_cooldown_and_cooldown_hit_never_refreshes_fetched_at(self):
+        f = CountingFetch(result_of())
+        memo = svc.MarketDayMemo()
+        first = call(fetch=f, memo=memo)
+        memo._cool[(("fmtqik", "2026-12-01"))] = ("no_data", 1, NOW, NOW + timedelta(hours=1))   # 人造殘留
+        second = call(fetch=f, memo=memo, now=NOW + timedelta(minutes=1))
+        assert second.code == "memo_hit" and second.vm.fetched_at_text == first.vm.fetched_at_text
+
+    def test_quiet_period_longer_than_the_cap_resets_the_streak(self):
+        f = CountingFetch(result_of(b"[]"))
+        memo = svc.MarketDayMemo()
+        call(fetch=f, memo=memo)
+        call(fetch=f, memo=memo, now=NOW + BASE)
+        assert list(memo._cool.values())[0][1] == 2
+        long_after = NOW + BASE + timedelta(seconds=360 + svc.MISSING_COOLDOWN_MAX_SECONDS + 1)
+        call(fetch=f, memo=memo, now=long_after)
+        assert list(memo._cool.values())[0][1] == 1
+
+    def test_assembly_stage_invalid_data_is_also_cooled(self):
+        f = CountingFetch(result_of(body(row("1151201", close="20123.455"))))
+        memo = svc.MarketDayMemo()
+        assert call(fetch=f, memo=memo).code == "invalid_data"
+        again = call(fetch=f, memo=memo, now=NOW + timedelta(seconds=3))
+        assert again.code == "invalid_data" and again.from_cooldown and len(f.calls) == 1
+
+    def test_sixteen_concurrent_presses_send_one_request_for_every_missing_kind(self, monkeypatch):
+        for data, code in MISSING_BODIES[:3]:
+            client._DEFAULT_COOLDOWN.clear()
+            t = Transport(status=200, data=data, delay=0.1)
+            monkeypatch.setattr(client, "_default_transport", t)
+            memo = svc.MarketDayMemo()
+            outs: list = []
+            barrier = threading.Barrier(16)
+
+            def worker():
+                barrier.wait(timeout=10)
+                outs.append(call(memo=memo))
+
+            threads = [threading.Thread(target=worker) for _ in range(16)]
+            [th.start() for th in threads]
+            [th.join(timeout=20) for th in threads]
+            assert len(outs) == 16 and all(o.code == code for o in outs)
+            assert len(t.calls) == 1, code
+            assert sum(1 for o in outs if not o.from_cooldown) == 1
+
+    def test_fetch_failed_family_is_unchanged_not_cooled_by_l3(self):
+        for code, expect in (("transient", "transient"), ("rejected", "rejected"), ("refused", "refused")):
+            f = CountingFetch(fetch_failed_result(code))
+            memo = svc.MarketDayMemo()
+            a = call(fetch=f, memo=memo)
+            b = call(fetch=f, memo=memo, now=NOW + timedelta(seconds=1))
+            assert (a.code, b.code) == (expect, expect) and a.from_cooldown is b.from_cooldown is False
+            assert a.vm.notice == b.vm.notice == md.REASON_TABLE[expect][1]
+            assert len(f.calls) == 2 and memo.cooldown_count() == 0                           # L3 不介入；退避由 L1 冷卻負責（見 L1 測試）
+
+    def test_real_l1_path_for_403_still_uses_only_the_l1_cooldown(self, monkeypatch):
+        t = Transport(status=403)
+        monkeypatch.setattr(client, "_default_transport", t)
+        memo = svc.MarketDayMemo()
+        outs = [call(memo=memo, now=NOW + timedelta(seconds=i)) for i in range(4)]
+        assert [o.code for o in outs] == ["rejected"] * 4 and len(t.calls) == 1
+        assert memo.cooldown_count() == 0 and not any(o.from_cooldown for o in outs)
+
+    def test_fetch_error_is_not_cooled(self):
+        f = CountingFetch(None, None)
+        memo = svc.MarketDayMemo()
+        call(fetch=f, memo=memo)
+        call(fetch=f, memo=memo, now=NOW + timedelta(seconds=1))
+        assert len(f.calls) == 2 and memo.cooldown_count() == 0
+
+    def test_cooldown_outcome_leaks_nothing_and_flag_only_exists_for_missing_codes(self):
+        out = call(fetch=CountingFetch(result_of(b'[{"REMOTE-MARKER-9": "/etc/passwd"}]')))
+        again = call(fetch=CountingFetch(result_of(b"[]")), memo=svc.MarketDayMemo())
+        for o in (out, again):
+            assert "MARKER" not in repr(o) and "/etc" not in repr(o)
+        with pytest.raises(ValueError):
+            svc.MarketDayOutcome(vm=md.build_non_ok_vm("rejected"), code="rejected", from_cooldown=True)
+        with pytest.raises(ValueError):
+            svc.MarketDayOutcome(vm=ok_vm_for_outcome(), code="ok", from_cooldown=True)
+        with pytest.raises(ValueError):
+            md.build_non_ok_vm("rejected", cooldown=True)
+
+    def test_cooldown_state_lives_inside_the_memo_object_and_two_memos_are_independent(self):
+        f = CountingFetch(result_of(b"[]"))
+        m1, m2 = svc.MarketDayMemo(), svc.MarketDayMemo()
+        call(fetch=f, memo=m1)
+        assert m1.cooldown_count() == 1 and m2.cooldown_count() == 0
+        assert call(fetch=f, memo=m2).from_cooldown is False and len(f.calls) == 2
+        m1.clear()
+        assert m1.cooldown_count() == 0 and call(fetch=f, memo=m1).from_cooldown is False
+
+    def test_docstring_states_the_process_local_scope_and_the_y2_user_impact(self):
+        doc = ast.get_docstring(_tree(SVC_REL)) or ""
+        for needle in ("行程內短冷卻", "不宣稱全域", "重啟", "多行程", "資料日可能早於台北今日", "不是 bug"):
+            assert needle in doc, needle
+
+
+def ok_vm_for_outcome():
+    return md.build_ok_vm(close_points=20123.45, change_points=1.0, as_of="2026-12-01", fetched_at_text="抓取時間 2026-12-01 14:30（台北時間）")
+
+
+# ═════════════════════ 第二輪 Y4：注入的 now 型別／極端值不得讓公開函式 raise ═════════════════════
+class TestNowRobustness:
+    @staticmethod
+    def _bad_now_cases():
+        from datetime import tzinfo
+
+        class RaisingTz(tzinfo):
+            def utcoffset(self, dt):
+                raise RuntimeError("tz-boom-MARKER")
+
+            def dst(self, dt):
+                return None
+
+        class FlakyTz(tzinfo):
+            """第一次 utcoffset 正常、之後丟例外（讓 `_is_aware` 通過、轉換時才炸）。"""
+
+            def __init__(self):
+                self.n = 0
+
+            def utcoffset(self, dt):
+                self.n += 1
+                if self.n > 1:
+                    raise RuntimeError("late-boom")
+                return timedelta(0)
+
+            def dst(self, dt):
+                return None
+
+        class WrongTypeTz(tzinfo):
+            def utcoffset(self, dt):
+                return 5
+
+            def dst(self, dt):
+                return None
+
+        return {
+            "raising_tz": datetime(2026, 12, 1, 6, 30, tzinfo=RaisingTz()),
+            "flaky_tz": datetime(2026, 12, 1, 6, 30, tzinfo=FlakyTz()),
+            "wrong_type_tz": datetime(2026, 12, 1, 6, 30, tzinfo=WrongTypeTz()),
+            "max_with_negative_offset": datetime.max.replace(tzinfo=timezone(timedelta(hours=-5))),
+            "min_with_positive_offset": datetime.min.replace(tzinfo=timezone(timedelta(hours=5))),
+            "max_utc": datetime.max.replace(tzinfo=UTC),
+        }
+
+    @pytest.mark.parametrize("name", ["raising_tz", "flaky_tz", "wrong_type_tz", "max_with_negative_offset", "min_with_positive_offset", "max_utc"])
+    def test_bad_or_extreme_now_is_bad_request_never_raises(self, name):
+        bad = self._bad_now_cases()[name]
+        f = CountingFetch(result_of())
+        memo = svc.MarketDayMemo()
+        out = call(fetch=f, memo=memo, now=bad)
+        assert out.code == "bad_request" and out.vm.state is md.MarketDayState.FAILED
+        assert f.calls == [] and len(memo) == 0 and memo.cooldown_count() == 0
+        assert "MARKER" not in repr(out)
+        assert svc._LOCK.acquire(blocking=False)                       # 鎖已釋放
+        svc._LOCK.release()
+
+    def test_base_exceptions_still_propagate(self):
+        from datetime import tzinfo
+
+        class Interrupting(tzinfo):
+            def utcoffset(self, dt):
+                raise KeyboardInterrupt()
+
+            def dst(self, dt):
+                return None
+
+        with pytest.raises(KeyboardInterrupt):
+            call(fetch=CountingFetch(result_of()), now=datetime(2026, 12, 1, tzinfo=Interrupting()))
+
+    def test_fetched_at_overflow_in_a_result_is_invalid_data_not_a_crash(self):
+        r = tmd.TwseMarketDayResult(state="ok", endpoint_id="fmtqik", source=tmd.SOURCE_FMTQIK, fetched_at=datetime.max.replace(tzinfo=UTC),
+                                    as_of=datetime(2026, 12, 1).date(), rows=(tmd.MarketFactsRow(datetime(2026, 12, 1).date(), 1.0, 1.0, 1.0, 20000.0, 1.0),),
+                                    n_rows_received=1, reasons=(), error_code=None)
+        out = call(fetch=CountingFetch(r))
+        assert out.code == "invalid_data"

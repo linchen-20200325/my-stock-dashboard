@@ -284,6 +284,24 @@ class TestGuardHasTeeth:
         ("extra_innocent_client_import", "from src.data.stock.twse_openapi_client import fetch_endpoint\n",
          "from src.data.stock.twse_openapi_client import fetch_endpoint, ALLOWED_URLS\n"),
         ("missing_required_parser_import", "    STATE_NO_DATA,\n", ""),
+        # ── 第二輪 Y6：專屬負控 ──
+        ("fetch_call_moved_to_module_level",
+         ["def _default_fetch(", "    return result_from_fetch(fetch_endpoint(ENDPOINT_FMTQIK, now_utc=now_utc), today=today)\n"],
+         ["_PRE = fetch_endpoint(ENDPOINT_FMTQIK, now_utc=None)\n\n\ndef _default_fetch(", "    return result_from_fetch(_PRE, today=today)\n"]),
+        ("fetch_call_moved_to_another_function",
+         ["def _default_fetch(", "result_from_fetch(fetch_endpoint(ENDPOINT_FMTQIK, now_utc=now_utc), today=today)"],
+         ["def _helper(now_utc):\n    return fetch_endpoint(ENDPOINT_FMTQIK, now_utc=now_utc)\n\n\ndef _default_fetch(", "result_from_fetch(_helper(now_utc), today=today)"]),
+        ("result_from_fetch_moved_out_of_default_fetch",
+         ["def _default_fetch(", "    return result_from_fetch(fetch_endpoint(ENDPOINT_FMTQIK, now_utc=now_utc), today=today)\n"],
+         ["def _rff(f, today):\n    return result_from_fetch(f, today=today)\n\n\ndef _default_fetch(", "    return _rff(fetch_endpoint(ENDPOINT_FMTQIK, now_utc=now_utc), today)\n"]),
+        ("duplicate_client_import_innocent_first", "from src.data.stock.twse_openapi_client import fetch_endpoint\n",
+         "from src.data.stock.twse_openapi_client import ALLOWED_URLS\nfrom src.data.stock.twse_openapi_client import fetch_endpoint\n"),
+        ("duplicate_client_import_innocent_last", "from src.data.stock.twse_openapi_client import fetch_endpoint\n",
+         "from src.data.stock.twse_openapi_client import fetch_endpoint\nfrom src.data.stock.twse_openapi_client import ALLOWED_URLS\n"),
+        ("duplicate_parser_import_innocent_first", "from src.data.stock.twse_market_day import (",
+         "from src.data.stock.twse_market_day import ALL_ENDPOINTS\nfrom src.data.stock.twse_market_day import ("),
+        ("duplicate_client_import_exact_same_twice", "from src.data.stock.twse_openapi_client import fetch_endpoint\n",
+         "from src.data.stock.twse_openapi_client import fetch_endpoint\nfrom src.data.stock.twse_openapi_client import fetch_endpoint\n"),
         ("aliased_client_import", "from src.data.stock.twse_openapi_client import fetch_endpoint\n",
          "from src.data.stock.twse_openapi_client import fetch_endpoint as fe\n"),
         ("injects_transport", "fetch_endpoint(ENDPOINT_FMTQIK, now_utc=now_utc)", "fetch_endpoint(ENDPOINT_FMTQIK, now_utc=now_utc, transport=None)"),
@@ -302,8 +320,11 @@ class TestGuardHasTeeth:
     ])
     def test_approved_caller_deviation_turns_red(self, tmp_path, label, old, new):
         text = self._approved_text()
-        assert text.count(old) >= 1, f"fixture 前提不成立：{label}"
-        mutated = text.replace(old, new, 1)
+        olds, news = (old, new) if isinstance(old, list) else ([old], [new])
+        mutated = text
+        for o, n in zip(olds, news):
+            assert mutated.count(o) >= 1, f"fixture 前提不成立：{label}"
+            mutated = mutated.replace(o, n, 1)
         assert mutated != text
         assert check_approved_caller_shape(mutated) != [], label
         assert scan_callers(_mk_root(tmp_path, {APPROVED_CALLER_REL: mutated})) != [], label

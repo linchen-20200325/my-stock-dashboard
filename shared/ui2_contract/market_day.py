@@ -108,10 +108,26 @@ REASON_TABLE: dict[str, tuple[MarketDayState, str]] = {
 }
 ALL_REASONS = tuple(REASON_TABLE)
 
+#: ⚠️ 候選文案（待 Copy Gate）：L3 對 `no_data`／`invalid_data` 套「行程內短冷卻」後，冷卻期內再按＝**不發請求**，回與原結果碼一致的固定句＋此句。
+NOTICE_COOLDOWN_SUFFIX = "短時間內不重複讀取"
+NOTICE_NO_DATA_COOLDOWN = f"{NOTICE_MISSING}（{NOTICE_COOLDOWN_SUFFIX}）"
+NOTICE_INVALID_DATA_COOLDOWN = f"{TEXT_MISSING_NOT_READY}（官方回傳內容未通過檢查，不顯示數字；{NOTICE_COOLDOWN_SUFFIX}）"
+#: 只有「缺值」兩個原因有冷卻版（transient／rejected／refused 走 L1 既有冷卻，文案不變）。
+COOLDOWN_TABLE: dict[str, tuple[MarketDayState, str]] = {
+    REASON_NO_DATA: (MarketDayState.MISSING, NOTICE_NO_DATA_COOLDOWN),
+    REASON_INVALID_DATA: (MarketDayState.MISSING, NOTICE_INVALID_DATA_COOLDOWN),
+}
+
 _CLOSE_RE = re.compile(r"[1-9][0-9]{0,2}(?:,[0-9]{3})*\.[0-9]{2}")                         # 正、非 0.xx 起頭（指數 ≥ 1.00）
 _CHANGE_RE = re.compile(r"0\.00|[+-](?!0\.00\Z)(?:0|[1-9][0-9]{0,2}(?:,[0-9]{3})*)\.[0-9]{2}")        # 零只有「0.00」一種寫法（無 ±0.00）
 _FETCHED_PARTS = TEXT_FETCHED_AT_TAIPEI_FMT.split("{stamp}")                                  # 與 F7 同一格式的唯一來源
-_FETCHED_RE = re.compile(re.escape(_FETCHED_PARTS[0]) + r"[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}" + re.escape(_FETCHED_PARTS[1]))
+_FETCHED_RE = re.compile(re.escape(_FETCHED_PARTS[0]) + r"([0-9]{4}-[0-9]{2}-[0-9]{2}) ([0-9]{2}):([0-9]{2})" + re.escape(_FETCHED_PARTS[1]))
+
+
+def _fetched_at_text_ok(text: object) -> bool:
+    """抓取時間文字：固定格式＋**日期時間有效**（如 `2026-13-45 99:99` 拒絕）。"""
+    m = _FETCHED_RE.fullmatch(text) if isinstance(text, str) else None
+    return m is not None and is_valid_iso_date(m.group(1)) and int(m.group(2)) < 24 and int(m.group(3)) < 60
 
 
 def _finite_number(value: object) -> bool:
@@ -191,7 +207,7 @@ class MarketDayVM:
                 raise ValueError("數字文字形狀不合固定格式")
             if not is_valid_iso_date(self.as_of):
                 raise ValueError("as_of 必須是有效 ISO 日期")
-            if _FETCHED_RE.fullmatch(self.fetched_at_text) is None or self.source_text != MARKET_DAY_SOURCE_TEXT:
+            if not _fetched_at_text_ok(self.fetched_at_text) or self.source_text != MARKET_DAY_SOURCE_TEXT:
                 raise ValueError("抓取時間／來源文字不合固定格式")
             want = MEMO_NOTE if self.from_memo else None
             if self.notice != want:
@@ -203,8 +219,8 @@ class MarketDayVM:
             if self.notice != NOTICE_NOT_READ:
                 raise ValueError("NOT_READ 態的 notice 必為固定句")
             return
-        if (self.state, self.notice) not in set(REASON_TABLE.values()):
-            raise ValueError("非 OK 態的 notice 必須是 REASON_TABLE 的固定句，且與狀態相符")
+        if (self.state, self.notice) not in set(REASON_TABLE.values()) | set(COOLDOWN_TABLE.values()):
+            raise ValueError("非 OK 態的 notice 必須是 REASON_TABLE／COOLDOWN_TABLE 的固定句，且與狀態相符")
 
 
 def build_not_read_vm() -> MarketDayVM:
@@ -212,11 +228,18 @@ def build_not_read_vm() -> MarketDayVM:
     return MarketDayVM(state=MarketDayState.NOT_READ, notice=NOTICE_NOT_READ)
 
 
-def build_non_ok_vm(reason: str) -> MarketDayVM:
-    """原因代碼 → 固定句 VM。未知代碼 → ValueError（⛔ 把未知失敗當成功或當成某個預設態）。"""
-    if not isinstance(reason, str) or reason not in REASON_TABLE:
+def build_non_ok_vm(reason: str, *, cooldown: bool = False) -> MarketDayVM:
+    """原因代碼 → 固定句 VM。未知代碼 → ValueError（⛔ 把未知失敗當成功或當成某個預設態）。
+
+    `cooldown=True`：L3 行程內短冷卻命中（未發請求）的版本，只有 `no_data`／`invalid_data` 有；其他原因 → ValueError。"""
+    if not isinstance(reason, str) or reason not in REASON_TABLE or type(cooldown) is not bool:
         raise ValueError("未知的原因代碼")
-    state, notice = REASON_TABLE[reason]
+    if cooldown:
+        if reason not in COOLDOWN_TABLE:
+            raise ValueError("此原因沒有冷卻版文案")
+        state, notice = COOLDOWN_TABLE[reason]
+    else:
+        state, notice = REASON_TABLE[reason]
     return MarketDayVM(state=state, notice=notice)
 
 

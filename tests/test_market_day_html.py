@@ -29,7 +29,8 @@ def ok(**kw):
 
 
 ALL_VMS = [("ok", ok()), ("ok_pos", ok(change_points=50.25)), ("ok_zero", ok(change_points=0)), ("ok_memo", ok(from_memo=True)),
-           ("not_read", md.build_not_read_vm())] + [(r, md.build_non_ok_vm(r)) for r in md.ALL_REASONS]
+           ("not_read", md.build_not_read_vm())] + [(r, md.build_non_ok_vm(r)) for r in md.ALL_REASONS] + [
+    (f"{r}_cooldown", md.build_non_ok_vm(r, cooldown=True)) for r in md.COOLDOWN_TABLE]
 
 
 def visible(h: str) -> str:

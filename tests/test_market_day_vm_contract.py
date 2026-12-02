@@ -138,7 +138,9 @@ class TestVmInvariants:
         dict(close_text="0.00"), dict(close_text="20123.45"), dict(close_text="20,123.4"), dict(close_text="-20,123.45"), dict(close_text="NaN"),
         dict(change_text="30.25"), dict(change_text="+30.2"), dict(change_text="漲 30.25"), dict(change_text="-0.00"), dict(change_text="+0.00"),
         dict(as_of="2026-02-30"), dict(as_of="20261201"), dict(as_of="2026/12/01"),
-        dict(fetched_at_text="抓取時間 2026-12-01 14:30:00"), dict(fetched_at_text="剛剛"), dict(fetched_at_text="抓取時間未知"),
+        dict(fetched_at_text="抓取時間 2026-13-45 99:99（台北時間）"), dict(fetched_at_text="抓取時間 2026-02-30 10:00（台北時間）"),
+        dict(fetched_at_text="抓取時間 2026-12-01 24:00（台北時間）"), dict(fetched_at_text="抓取時間 2026-12-01 23:60（台北時間）"),
+        dict(fetched_at_text="抓取時間 0000-12-01 10:00（台北時間）"), dict(fetched_at_text="抓取時間 2026-12-01 14:30:00"), dict(fetched_at_text="剛剛"), dict(fetched_at_text="抓取時間未知"),
         dict(source_text="來源：別處"), dict(source_text=md.MARKET_DAY_SOURCE_TEXT + " "),
     ])
     def test_ok_rejects_malformed_values(self, kw):
@@ -253,3 +255,43 @@ class TestL0Purity:
         code = "\n".join(l for l in (ROOT / "shared/ui2_contract/market_day.py").read_text(encoding="utf-8").splitlines() if not l.lstrip().startswith("#"))
         for w in ("streamlit", "requests", "session_state", "datetime.now", "time.time", "open("):
             assert w not in code.split('"""')[-1], w                                   # 去掉 docstring 後的程式碼不含這些
+
+
+class TestFetchedAtValidity:
+    @pytest.mark.parametrize("text", ["抓取時間 2026-12-01 00:00（台北時間）", "抓取時間 2026-12-01 23:59（台北時間）", "抓取時間 2024-02-29 12:30（台北時間）"])
+    def test_valid_datetimes_are_accepted(self, text):
+        assert ok_vm(fetched_at_text=text).fetched_at_text == text
+
+    @pytest.mark.parametrize("text", ["抓取時間 2026-13-45 99:99（台北時間）", "抓取時間 2026-12-32 10:00（台北時間）", "抓取時間 2025-02-29 10:00（台北時間）",
+                                      "抓取時間 2026-12-01 24:00（台北時間）", "抓取時間 2026-12-01 12:60（台北時間）", "抓取時間 2026-00-10 10:00（台北時間）"])
+    def test_invalid_datetimes_are_rejected_by_the_builder_and_by_replace(self, text):
+        with pytest.raises(ValueError):
+            ok_vm(fetched_at_text=text)
+        with pytest.raises(ValueError):
+            dataclasses.replace(ok_vm(), fetched_at_text=text)
+
+
+class TestCooldownCopy:
+    def test_table_only_covers_the_two_missing_reasons_with_the_missing_state(self):
+        assert set(md.COOLDOWN_TABLE) == {md.REASON_NO_DATA, md.REASON_INVALID_DATA}
+        for r, (state, notice) in md.COOLDOWN_TABLE.items():
+            assert state is md.MarketDayState.MISSING and notice.startswith(md.NOTICE_MISSING) and md.NOTICE_COOLDOWN_SUFFIX in notice
+            assert "再試" not in notice and notice != md.REASON_TABLE[r][1]
+            vm = md.build_non_ok_vm(r, cooldown=True)
+            assert vm.notice == notice and vm.close_text is None
+
+    @pytest.mark.parametrize("reason", [r for r in md.ALL_REASONS if r not in ("no_data", "invalid_data")])
+    def test_other_reasons_have_no_cooldown_variant(self, reason):
+        with pytest.raises(ValueError):
+            md.build_non_ok_vm(reason, cooldown=True)
+
+    def test_cooldown_sentences_obey_the_wording_and_engineering_vocabulary_rules(self):
+        from tests.test_ui2_p1_human_text import hits_in
+        for _s, n in md.COOLDOWN_TABLE.values():
+            assert hits_in(n) == []
+            for w in ("即時", "最新", "更新", "正常", "剛取得", "漲", "跌"):
+                assert w not in n
+
+    def test_a_cooldown_sentence_cannot_be_attached_to_the_wrong_state(self):
+        with pytest.raises(ValueError):
+            md.MarketDayVM(state=md.MarketDayState.FAILED, notice=md.NOTICE_NO_DATA_COOLDOWN)

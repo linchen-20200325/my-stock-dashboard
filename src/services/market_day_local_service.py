@@ -43,6 +43,23 @@ ok／memo_hit → OK；no_data／invalid_data → MISSING；rejected／refused�
   (h) 鎖是**行程內**的 `threading.Lock`；讀取期間（L1 總時限 30 秒）其他按壓會被擋住等待。
 所以本檔只能說「同一行程、同一台北日期內，成功後不再發請求」，**不能**說「全域每營業日只打一次」。
 
+═══ 缺值（`no_data`／`invalid_data`）的行程內短冷卻（第二輪 Y1）═══
+L1 冷卻只記 `fetch_failed`（transient／rejected／refused）；HTTP 200 但回空陣列（`no_data`）或內容無法解析（`invalid_data`）既不入 memo、L1 也不冷卻，
+連按會每次都打上游。故 L3 對這兩個結果碼另設**行程內短冷卻**（失敗退避，CLAUDE.md §1.A-3 (b)）：
+- 鍵＝(端點, 台北日期)；狀態放在 `MarketDayMemo` 內（與 memo 同一結構、同一把 `_LOCK`），**不是**第三個模組層可變狀態。
+- 時序：第一次缺值 → 冷卻 `FAIL_COOLDOWN_SEC`（180 秒）；冷卻期滿後**再**缺值 → 加倍（360、720…），上限 `MISSING_COOLDOWN_MAX_SECONDS`（1800 秒）；
+  冷卻期滿後再安靜超過一個上限期間才重新從 180 秒算。時鐘一律用呼叫端注入的 `now`（或取得鎖後的當下 UTC），不另讀 `time`。
+- 冷卻期內再按 ＝ **不發請求**，回與原結果碼相同的 `no_data`／`invalid_data`（`from_cooldown=True`），VM 固定句多一句「短時間內不重複讀取」（候選文案，待 Copy Gate）。
+  冷卻命中**不**更新冷卻紀錄（不延長、不加倍、不改時點）。
+- 成功（入 memo）即清除該鍵冷卻；台北日期一換鍵不同＝可再讀；冷卻期滿＝可再讀一次。
+- **不改變** transient／rejected／refused 的既有行為（仍只走 L1 冷卻）；`fetch_error`（注入的 fetch 丟例外／型別不對，僅代表契約錯誤，不是上游回應）**不**套冷卻。
+- 同樣**僅行程內**：重啟、多行程、模組重載不限，**不宣稱全域**。
+
+═══ 已知使用者影響（Y2；客戶核准的「端點×台北日期」設計，本檔**不改行為**）═══
+memo 以台北日期為鍵：若在盤前／官方尚未發布當日資料時讀到的是**前一營業日**的資料，同一台北日期內再按會回 `memo_hit`（不重新讀取），
+畫面上的**資料日可能早於台北今日**。畫面已顯示資料日與「此為本程序先前同日讀取的結果」備註；要重新讀取需換台北日期或重啟行程。
+這是設計取捨（限頻優先），不是 bug；要改成有 TTL／依資料日判斷屬客戶／總管裁示。
+
 ═══ 隔離 helper（`_hosted`／`_check_loopback_proof`／`_resolve_roots`）═══
 語意自既有的「本機日K檔查一檔」服務的 `_hosted`／`_check_proof`／`_resolve_roots` **自帶一份**（⛔ import 他服務的私有函式）；
 `tests/test_market_day_local_service.py` 以 ≥100 組輸入對拍證明與舊服務逐一相同（含結果碼對映）。
@@ -56,6 +73,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
+from shared.fail_cooldown import FAIL_COOLDOWN_SEC
 from shared.ui2_contract.local_lookup_request import LocalProof
 from shared.ui2_contract.local_lookup_result import format_taipei_fetched_at_text
 from shared.ui2_contract.market_day import (
@@ -107,28 +125,39 @@ ALL_CODES = (CODE_OK, CODE_MEMO_HIT, REASON_DISABLED, REASON_PROOF_FAILED, REASO
 #: L1 抓取失敗短碼（`twse_openapi_client.ERR_*` 同值）；見 `_classify`（以 if 鏈對映，**不**用模組層 dict——本檔唯一可變狀態只有 memo）。
 _FETCH_REFUSED, _FETCH_REJECTED, _FETCH_TRANSIENT = "refused", "rejected", "transient"
 _TAIPEI_TZ = timezone(timedelta(hours=TAIPEI_UTC_OFFSET_HOURS))
+#: 缺值（no_data／invalid_data）行程內短冷卻：起始秒數沿用共用元件預設；上限同 L1 冷卻（遞增退避、上限 30 分鐘）。
+MISSING_COOLDOWN_SECONDS = FAIL_COOLDOWN_SEC
+MISSING_COOLDOWN_MAX_SECONDS = 1800.0
+_MISSING_REASONS = (REASON_NO_DATA, REASON_INVALID_DATA)
 
 
 @dataclass(frozen=True)
 class MarketDayOutcome:
-    """一次讀取的結果（不可變）：L0 VM＋固定結果碼。`ok`／`memo_hit` 才有數字；其餘 VM 皆無數字。"""
+    """一次讀取的結果（不可變）：L0 VM＋固定結果碼。`ok`／`memo_hit` 才有數字；其餘 VM 皆無數字。
+    `from_cooldown=True`＝本次是缺值冷卻命中（**沒有**發請求；碼仍是原本的 `no_data`／`invalid_data`）。"""
     vm: MarketDayVM
     code: str
+    from_cooldown: bool = False
 
     def __post_init__(self) -> None:
-        if not isinstance(self.vm, MarketDayVM) or self.code not in ALL_CODES:
+        if not isinstance(self.vm, MarketDayVM) or self.code not in ALL_CODES or type(self.from_cooldown) is not bool:
             raise ValueError("MarketDayOutcome 欄位不合")
         ok_like = self.code in (CODE_OK, CODE_MEMO_HIT)
         if ok_like != (self.vm.state is MarketDayState.OK) or (self.code == CODE_MEMO_HIT) != self.vm.from_memo:
             raise ValueError("結果碼與 VM 態不一致")
+        if self.from_cooldown and self.code not in _MISSING_REASONS:
+            raise ValueError("只有 no_data／invalid_data 有冷卻命中")
 
 
 class MarketDayMemo:
-    """行程內 memo：鍵＝(端點, 台北日期 ISO)；值＝**成功**的 `TwseMarketDayResult`。同一端點只留一筆（換日即取代，記憶體有界）。
-    ⛔ 本類別**不自帶鎖**：所有存取必須在本模組的 `_LOCK` 內（AST 守衛釘住）。"""
+    """行程內 memo＋缺值短冷卻：鍵＝(端點, 台北日期 ISO)。
+    - `_data`：成功的 `TwseMarketDayResult`；同一端點只留一筆（換日即取代，記憶體有界）。
+    - `_cool`：缺值冷卻紀錄 `(結果碼, 連續次數, 記下時點, 冷卻到期時點)`；同一端點只留一筆；成功入 memo 即清除。
+    ⛔ 本類別**不自帶鎖**：所有存取必須在本模組的 `_LOCK` 內（AST 守衛釘住）。時鐘由呼叫端傳入（不讀 `time`）。"""
 
     def __init__(self) -> None:
         self._data: dict[tuple[str, str], TwseMarketDayResult] = {}
+        self._cool: dict[tuple[str, str], tuple[str, int, datetime, datetime]] = {}
 
     def get(self, key: tuple[str, str]) -> TwseMarketDayResult | None:
         return self._data.get(key)
@@ -137,12 +166,37 @@ class MarketDayMemo:
         for k in [k for k in self._data if k[0] == key[0]]:
             del self._data[k]
         self._data[key] = value
+        for k in [k for k in self._cool if k[0] == key[0]]:        # 成功 → 清除該端點的缺值冷卻
+            del self._cool[k]
+
+    def cooldown_code(self, key: tuple[str, str], now_utc: datetime) -> str | None:
+        """冷卻期內回原結果碼（`no_data`／`invalid_data`），否則 None。**純查詢，不改紀錄**（命中不延長、不加倍）。"""
+        rec = self._cool.get(key)
+        if rec is not None and now_utc < rec[3]:
+            return rec[0]
+        return None
+
+    def note_missing(self, key: tuple[str, str], code: str, now_utc: datetime) -> None:
+        """記下一次缺值（只在**真的發了請求**之後呼叫）。冷卻期滿後再缺值＝連續次數加一（秒數加倍、上限 `MISSING_COOLDOWN_MAX_SECONDS`）；
+        期滿後再安靜超過一個上限期間＝重新從 1 算。"""
+        rec = self._cool.get(key)
+        streak = 1
+        if rec is not None and now_utc <= rec[3] + timedelta(seconds=MISSING_COOLDOWN_MAX_SECONDS):
+            streak = rec[1] + 1
+        seconds = min(MISSING_COOLDOWN_SECONDS * (2 ** (streak - 1)), MISSING_COOLDOWN_MAX_SECONDS)
+        for k in [k for k in self._cool if k[0] == key[0]]:
+            del self._cool[k]
+        self._cool[key] = (code, streak, now_utc, now_utc + timedelta(seconds=seconds))
 
     def clear(self) -> None:
         self._data.clear()
+        self._cool.clear()
 
     def __len__(self) -> int:
-        return len(self._data)
+        return len(self._data)                                      # 只算成功 memo（冷卻紀錄另見 `cooldown_count`）
+
+    def cooldown_count(self) -> int:
+        return len(self._cool)
 
 
 #: 行程內預設 memo 與其鎖（本模組**唯一**的可變狀態／同步原語）。測試請注入自己的 `MarketDayMemo`。
@@ -188,7 +242,10 @@ def _loopback_proof_ok(proof: LocalProof) -> bool:
 
 
 def _is_aware(now: object) -> bool:
-    return isinstance(now, datetime) and now.tzinfo is not None and now.utcoffset() is not None
+    try:
+        return isinstance(now, datetime) and now.tzinfo is not None and now.utcoffset() is not None
+    except Exception:                                         # noqa: BLE001 — 自訂 tzinfo 的 utcoffset 丟例外 → 視為不合法（bad_request），不讓公開函式 raise
+        return False
 
 
 def _fspath_str(value: object) -> str | None:
@@ -213,8 +270,8 @@ def _outcome(code: str, vm: MarketDayVM) -> MarketDayOutcome:
     return MarketDayOutcome(vm=vm, code=code)
 
 
-def _failure(code: str) -> MarketDayOutcome:
-    return _outcome(code, build_non_ok_vm(code))
+def _failure(code: str, *, cooldown: bool = False) -> MarketDayOutcome:
+    return MarketDayOutcome(vm=build_non_ok_vm(code, cooldown=cooldown), code=code, from_cooldown=cooldown)
 
 
 def _ok_outcome(result: TwseMarketDayResult, *, from_memo: bool) -> MarketDayOutcome:
@@ -224,7 +281,7 @@ def _ok_outcome(result: TwseMarketDayResult, *, from_memo: bool) -> MarketDayOut
         fetched = result.fetched_at.astimezone(_TAIPEI_TZ)
         vm = build_ok_vm(close_points=row.taiex_close_points, change_points=row.change_points, as_of=row.date.isoformat(),
                          fetched_at_text=format_taipei_fetched_at_text(fetched), from_memo=from_memo)
-    except (ValueError, TypeError, AttributeError, IndexError):
+    except (ValueError, TypeError, AttributeError, IndexError, OverflowError):
         return _failure(REASON_INVALID_DATA)
     return _outcome(CODE_MEMO_HIT if from_memo else CODE_OK, vm)
 
@@ -293,20 +350,30 @@ def run_market_day_local_read(proof: LocalProof, *, environ: Mapping[str, str] |
     store = _PROCESS_MEMO if memo is None else memo
     reader = _default_fetch if fetch is None else fetch
     with _LOCK:                                               # 整段「查 memo → 讀取 → 寫 memo」序列化：併發按壓只發一次請求
-        now_utc = datetime.now(timezone.utc) if now is None else now.astimezone(timezone.utc)   # 取得鎖之後才取時鐘：等鎖不會讓台北日期／抓取時間過舊
-        today = now_utc.astimezone(_TAIPEI_TZ).date()
+        try:
+            now_utc = datetime.now(timezone.utc) if now is None else now.astimezone(timezone.utc)   # 取得鎖之後才取時鐘：等鎖不會讓台北日期／抓取時間過舊
+            today = now_utc.astimezone(_TAIPEI_TZ).date()
+        except Exception:                                     # noqa: BLE001 — 自訂 tzinfo 例外／極端 `now` 的 OverflowError → bad_request（BaseException 照常傳播）
+            return _failure(REASON_BAD_REQUEST)
         key = (ENDPOINT_FMTQIK, today.isoformat())
         hit = store.get(key)
         if hit is not None:
             return _ok_outcome(hit, from_memo=True)
+        cooling = store.cooldown_code(key, now_utc)
+        if cooling is not None:
+            return _failure(cooling, cooldown=True)           # 缺值冷卻期內：不發請求
         try:
             result = reader(now_utc=now_utc, today=today)
         except Exception:                                     # noqa: BLE001 — 任何例外只留固定碼，不回顯原文
             return _failure(REASON_FETCH_ERROR)
         reason = _classify(result)
         if reason is not None:
+            if reason in _MISSING_REASONS:
+                store.note_missing(key, reason, now_utc)      # 缺值：進行程內短冷卻（fetch_failed 另走 L1 冷卻、fetch_error 不冷卻）
             return _failure(reason)
         outcome = _ok_outcome(result, from_memo=False)
         if outcome.code == CODE_OK:
-            store.put(key, result)                            # 只有成功且通過組裝才入 memo
+            store.put(key, result)                            # 只有成功且通過組裝才入 memo（並清除缺值冷卻）
+        elif outcome.code in _MISSING_REASONS:
+            store.note_missing(key, outcome.code, now_utc)    # 組裝階段才發現不可顯示（如 >2 位小數）＝invalid_data，同樣冷卻
         return outcome
