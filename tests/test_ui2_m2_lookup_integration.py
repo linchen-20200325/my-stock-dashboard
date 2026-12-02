@@ -272,6 +272,26 @@ def test_q2_lookup_input_flag_does_not_change_the_csv_mode_screen_or_result(worl
     assert result_html(submit(both)) == base_result
 
 
+@pytest.mark.parametrize("n", [15, 20, 30, 240])
+def test_y1_flat_close_csv_has_one_rsi_sentence_and_no_unknown_reason_contradiction(world, n):
+    """Y1（R23.148）：收盤價全平且 ≥15 根（本機日K檔模式、真入口）：限制列只有 facts「RSI14 因整段收盤價完全沒有變動而無定義。」，
+    不再有「下列指標資料未備（原因未知）：RSI14。」；RSI14 格仍是純「⬜ 資料未備」。"""
+    end = _today() - timedelta(days=1)
+    lines = ["stock_id,date,open,high,low,close,volume"]
+    for i in range(n):
+        d = end - timedelta(days=n - 1 - i)
+        lines.append(f"0050,{d.isoformat()},100,101,99,100,{1000 + i}")
+    put(world, data=("\n".join(lines) + "\n").encode("utf-8"))
+    h = result_html(submit(app()))
+    notes = [re.sub(r"&amp;", "&", x) for x in re.findall(r'data-ll-evid-note="1">([^<]*)<', h)]
+    flat = "RSI14 因整段收盤價完全沒有變動而無定義。"
+    assert notes.count(flat) == 1, notes
+    assert not [x for x in notes if "RSI14" in x and x != flat], notes
+    assert "原因未知" not in visible(h)
+    got = {k: v for k, _, _, v in re.findall(r'data-ll-evid-key="([a-z0-9]+)" data-ll-evid-missing="(\d)"><span class="ui2-ll__k">([^<]*)</span><span class="ui2-ll__v">([^<]*)</span>', h)}
+    assert got["rsi14"] == LLR.TEXT_MISSING
+
+
 def test_query_iso_date_and_loaded_chip_positive(world):
     put(world, data=_csv(end=_today() - timedelta(days=2)))
     h = result_html(submit(app()))

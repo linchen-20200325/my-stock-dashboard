@@ -402,7 +402,10 @@ class TestQ1ExtraIndicatorGrid:
         h = render(30, 1, price=lambda i: 100.0)
         rsi = {c[0]: c for c in evid_cells(h)}["rsi14"]
         assert rsi[2] == MISS and rsi[3] and rsi[2] not in ("0.0", "50.0", "0")
-        assert re.search(r'RSI14', visible(evid_block(h)))                                           # facts 的「RSI14 因整段收盤價…沒有變動」句仍在
+        notes = [pyhtml.unescape(x) for x in re.findall(r'data-ll-evid-note="1">([^<]*)<', evid_block(h))]
+        assert notes.count(E.LIMITATION_RSI_FLAT) == 1                                               # facts 無變動句逐字、恰一則
+        assert not [x for x in notes if "RSI14" in x and x != E.LIMITATION_RSI_FLAT]                 # Y1：沒有第二則含 RSI14 的限制句（例如「原因未知」）
+        assert "原因未知" not in visible(evid_block(h))
 
     @pytest.mark.parametrize("days", [None, -1])
     def test_undeterminable_freshness_shows_cannot_judge_not_not_prepared_for_computed_values(self, days):
@@ -463,3 +466,21 @@ class TestQ1ExtraIndicatorGrid:
     def test_no_css_was_touched_for_the_new_cells(self):
         css = H.LOCAL_LOOKUP_RESULT_CSS
         assert "data-ll-evid" not in css and "ui2-ll__evid" not in css and "ma5" not in css and "rsi" not in css.lower()
+
+
+class TestY1FlatCardHasNoContradiction:
+    @pytest.mark.parametrize("n", [15, 20, 30, 240])
+    def test_flat_card_limitations_contain_the_facts_sentence_and_no_unknown_rsi_line(self, n):
+        h = render(n, 1, price=lambda i: 100.0)
+        notes = [pyhtml.unescape(x) for x in re.findall(r'data-ll-evid-note="1">([^<]*)<', evid_block(h))]
+        assert notes.count(E.LIMITATION_RSI_FLAT) == 1, n
+        assert not [x for x in notes if "RSI14" in x and x != E.LIMITATION_RSI_FLAT], (n, notes)
+        assert "原因未知" not in visible(evid_block(h)) and "收盤價無變動）" not in visible(evid_block(h))
+
+    def test_a_real_unknown_on_another_indicator_is_still_on_the_card(self):
+        import dataclasses
+        v, ev, _ = world(260, price=lambda i: 100.0)
+        ev2 = dataclasses.replace(ev, items=tuple(E.EvidenceItem("ma_5", None, E.FieldState.MISSING, "unknown") if i.key == "ma_5" else i for i in ev.items))
+        h = H.local_lookup_result_html(with_research_evidence(v, ev2))
+        notes = [pyhtml.unescape(x) for x in re.findall(r'data-ll-evid-note="1">([^<]*)<', evid_block(h))]
+        assert "下列指標資料未備（原因未知）：MA5。" in notes and not [x for x in notes if "原因未知" in x and "RSI14" in x]

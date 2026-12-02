@@ -702,3 +702,74 @@ class TestQ1ExtraIndicatorCells:
         v, ev, _ = world(130, price=_wavy)
         before = (repr(v), repr(ev))
         assert with_research_evidence(v, ev) == with_research_evidence(v, ev) and (repr(v), repr(ev)) == before
+
+
+# ════════════════════════════════════════════════════════════════════
+# 9. Y1（R23.148）：平盤 RSI14——facts 已有「無變動」句時，不再重列 RSI14「原因未知」（只扣 RSI14 的 unknown）
+# ════════════════════════════════════════════════════════════════════
+def _flat(i):
+    return 100.0
+
+
+UNKNOWN_PREFIX = "下列指標資料未備（原因未知）："
+
+
+def unknown_lines(w):
+    return [x for x in sec(w).limitations if x.startswith(UNKNOWN_PREFIX)]
+
+
+class TestY1FlatRsiNoContradiction:
+    @pytest.mark.parametrize("n", [15, 20, 21, 30, 120, 240])
+    def test_flat_series_shows_the_facts_sentence_once_and_never_the_rsi14_unknown_line(self, n):
+        v, ev, facts = world(n, price=_flat)
+        assert facts.rsi14 is None and E.LIMITATION_RSI_FLAT in ev.limitations
+        assert {i.key: i for i in ev.items}["rsi14"].missing_reason == "unknown"           # 證據契約現況：bar_count≥15 的 RSI 缺值一律 unknown（本修法不改契約）
+        w = with_research_evidence(v, ev)
+        lims = sec(w).limitations
+        assert lims.count(E.LIMITATION_RSI_FLAT) == 1                                       # facts 無變動句逐字、恰一次
+        assert not [x for x in lims if "RSI14" in x and x != E.LIMITATION_RSI_FLAT]         # 沒有任何其他含 RSI14 的限制句（含「原因未知」）
+        assert unknown_lines(w) == [] and not any("收盤價無變動）" in x for x in lims)      # 也沒有 no_variation 行（該碼不被誤產生）
+        c = extra(w)["rsi14"]
+        assert c.is_missing and c.value_text == TEXT_MISSING                                # 格仍是純「⬜ 資料未備」，不補 0／50
+
+    def test_flat_plus_other_true_unknown_indicators_still_list_those_and_only_exclude_rsi14(self):
+        v, ev, _ = world(260, price=_flat)
+        ev2 = with_items(ev, ma_5=miss("ma_5", "unknown"), ma_60=miss("ma_60", "unknown"))
+        w = with_research_evidence(v, ev2)
+        assert unknown_lines(w) == ["下列指標資料未備（原因未知）：MA5、MA60。"]             # 其他 unknown 照列、RSI14 不在其中
+        assert E.LIMITATION_RSI_FLAT in sec(w).limitations
+
+    def test_flat_plus_an_unknown_indicator_cell_in_the_old_grid_is_still_listed(self):
+        v, ev, _ = world(260, price=_flat, vm_overrides=dict(ma20=None))                    # VM 格缺值＋證據 MISSING(unknown) 才會列原因
+        w = with_research_evidence(v, with_items(ev, ma_20=miss("ma_20", "unknown")))
+        assert unknown_lines(w) == ["下列指標資料未備（原因未知）：MA20。"]
+
+    def test_only_the_unknown_code_of_rsi14_is_removed_other_codes_are_kept(self):
+        v, ev, _ = world(260, price=_flat)
+        w = with_research_evidence(v, with_items(ev, rsi14=miss("rsi14", "unrepresentable")))
+        assert [x for x in sec(w).limitations if x.startswith("下列指標資料未備（數值無法穩定計算）")] == ["下列指標資料未備（數值無法穩定計算）：RSI14。"]
+
+    def test_without_the_flat_sentence_an_rsi14_unknown_is_still_listed(self):
+        v, ev, _ = world(260, price=_wavy)
+        assert E.LIMITATION_RSI_FLAT not in ev.limitations
+        w = with_research_evidence(v, with_items(ev, rsi14=miss("rsi14", "unknown")))
+        assert unknown_lines(w) == ["下列指標資料未備（原因未知）：RSI14。"]                   # 條件是「facts 已含無變動句」，不是「看到 RSI14 unknown 就扣」
+
+    @pytest.mark.parametrize("n", [1, 5, 14])
+    def test_short_history_rsi14_keeps_the_insufficient_bars_handling_unchanged(self, n):
+        v, ev, _ = world(n, price=_wavy)
+        w = with_research_evidence(v, ev)
+        assert extra(w)["rsi14"].value_text == TEXT_MISSING
+        assert any(x.startswith(E.LIMITATION_INSUFFICIENT_PREFIX) and "RSI14" in x for x in sec(w).limitations)
+        assert unknown_lines(w) == [] and E.LIMITATION_RSI_FLAT not in sec(w).limitations
+
+    def test_short_flat_history_is_still_insufficient_not_flat(self):
+        v, ev, _ = world(14, price=_flat)                                                    # <15 根：facts 走根數不足分支（不產生無變動句）
+        w = with_research_evidence(v, ev)
+        assert E.LIMITATION_RSI_FLAT not in sec(w).limitations
+        assert any(x.startswith(E.LIMITATION_INSUFFICIENT_PREFIX) and "RSI14" in x for x in sec(w).limitations)
+
+    def test_non_flat_full_history_has_no_unknown_line_and_a_real_rsi_value(self):
+        v, ev, facts = world(260, price=_wavy)
+        w = with_research_evidence(v, ev)
+        assert facts.rsi14 is not None and unknown_lines(w) == [] and not extra(w)["rsi14"].is_missing

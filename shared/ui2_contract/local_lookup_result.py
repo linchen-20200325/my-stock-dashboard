@@ -469,6 +469,8 @@ def with_research_evidence(vm: LocalLookupResultVM, evidence: "StockResearchEvid
         extra_cells = _evidence_extra_cells(items, TEXT_EVID_UNDETERMINABLE)
         reason_pairs = (_evidence_missing_reasons(vm.indicators, items, FieldState.MISSING)
                         + _evidence_missing_reasons(extra_cells, items, FieldState.MISSING, EVIDENCE_EXTRA_TO_CELL_KEY))
+        if E.LIMITATION_RSI_FLAT in evidence.limitations:                           # Y1（R23.148）：facts 已有「RSI14 因整段收盤價完全沒有變動」句＝原因已說明；
+            reason_pairs = [(c, r) for c, r in reason_pairs if not (c.key == "rsi14" and r == "unknown")]   # 不再重列 RSI14「原因未知」（只扣 RSI14 的 unknown；其他指標的 unknown 照列）
         fa = evidence.fetched_at
         if fa is None:
             fetched = TEXT_FETCHED_AT_UNKNOWN
