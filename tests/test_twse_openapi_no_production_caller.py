@@ -1,9 +1,12 @@
-"""tests/test_twse_openapi_no_production_caller.py — R23.159 官方 OpenAPI 最小轉接的「零 production caller」與範圍守衛。
+"""tests/test_twse_openapi_no_production_caller.py — R23.159 官方 OpenAPI 最小轉接的「正式 caller 恰一個」與範圍守衛。
 
-客戶核准的只有「官方 API 取得方向及單次合法真資料讀取」；永久排程／常駐 producer／公開／持久保存／歷史用途／正式 caller＝HOLD。
-本檔以 AST＋純文字雙掃描鎖死：除 `twse_openapi_client.py`／`twse_market_day.py` 本身外，**任何 production 檔**
-（`src`／`shared`／`scripts`／`infra`／`mcp_server`／`tools`、repo 根 `*.py*`、workflows）都不得引用它們；兩檔不得走
-barrel／`@monitored`／快取／落盤；新檔不得含既有 production 文字守衛所禁的識別字。
+客戶核准的只有「官方 API 取得方向及單次合法真資料讀取」；永久排程／常駐 producer／公開／持久保存／歷史用途＝HOLD。
+**O-1a（客戶 R23.162 c7352046385 核准）**：新增**恰一個**核准的正式 caller＝L3 薄入口 `src/services/market_day_local_service.py`
+（隔離本機旗標＋loopback＋非託管＋明示動作）。本檔因此由「零 caller」改為「**恰好一個核准 caller，且其 AST 形狀被精確鎖死**」：
+除 `twse_openapi_client.py`／`twse_market_day.py` 本身與該核准 caller 外，**任何 production 檔**
+（`src`／`shared`／`scripts`／`infra`／`mcp_server`／`tools`、repo 根 `*.py*`、workflows）都不得引用它們；
+核准 caller 本身的 import 集合、`fetch_endpoint` 呼叫次數／參數、可用符號皆被精確鎖定（見 `check_approved_caller_shape`）；
+兩個 L1 檔不得走 barrel／`@monitored`／快取／落盤；新檔不得含既有 production 文字守衛所禁的識別字。
 負控：對 tmp 根餵入各種假 caller 變體，證明守衛「必紅」（不改真檔）。
 """
 from __future__ import annotations
@@ -17,6 +20,13 @@ ROOT = Path(__file__).resolve().parent.parent
 CLIENT_REL = "src/data/stock/twse_openapi_client.py"
 PARSER_REL = "src/data/stock/twse_market_day.py"
 OWN = frozenset({CLIENT_REL, PARSER_REL})
+#: O-1a：唯一核准的 production caller（路徑精確全等才獲准；其內容另受 `check_approved_caller_shape` 精確鎖死）。
+APPROVED_CALLER_REL = "src/services/market_day_local_service.py"
+APPROVED_PARSER_IMPORTS = frozenset({"ENDPOINT_FMTQIK", "ERR_INVALID_DATA", "ERR_NO_DATA", "STATE_FETCH_FAILED", "STATE_INVALID_DATA",
+                                     "STATE_NO_DATA", "STATE_OK", "TwseMarketDayResult", "result_from_fetch"})
+APPROVED_CLIENT_IMPORTS = frozenset({"fetch_endpoint"})
+#: 核准 caller 的文字中**不得**出現（與 EXTRA_TOKENS 同一批裡「它不需要」的那些；它只取 FMTQIK 一端點、單次讀取、不配對、不取原始 OHLC）。
+APPROVED_CALLER_FORBIDDEN_TEXT = ("OpenApiFetch", "pair_facts_and_ohlc", "parse_mi_5mins_hist", "MI_5MINS_HIST", "importlib", "__import__")
 MODULE_NAMES = ("twse_openapi_client", "twse_market_day")
 #: 專屬符號也不准出現在別的 production 檔（避免「不 import 但複製貼上用法」）。
 #: ⚠️ 不掃端點主機／端點名稱：既有舊鏈（`leading_indicators`／`twse_holiday_fetcher`…）本來就合法出現 `openapi.twse.com.tw`，
@@ -53,13 +63,81 @@ def _import_targets(tree: ast.AST) -> list[str]:
     return out
 
 
+def _parents(tree: ast.AST) -> dict[ast.AST, ast.AST]:
+    return {c: p for p in ast.walk(tree) for c in ast.iter_child_nodes(p)}
+
+
+def check_approved_caller_shape(text: str) -> list[str]:
+    """核准 caller（`APPROVED_CALLER_REL`）的**精確形狀**；空＝合規。
+
+    - 專案內 import 兩個 L1 模組各恰一個頂層 `from … import …`，名稱集合**全等**於 `APPROVED_PARSER_IMPORTS`／`APPROVED_CLIENT_IMPORTS`（無別名、無 `import X`、無相對 import）；
+    - `fetch_endpoint`：Name 引用恰一個（＝呼叫的 func）、該 Call 恰一個、第一參數為 `ENDPOINT_FMTQIK`、關鍵字**恰為** `now_utc`（⛔ transport／cooldown／其他端點）、位於 `_default_fetch` 內；
+    - `result_from_fetch`：Name 引用恰一個＝呼叫，位於 `_default_fetch` 內；
+    - 文字不含 `APPROVED_CALLER_FORBIDDEN_TEXT`。
+    """
+    bad: list[str] = []
+    for tok in APPROVED_CALLER_FORBIDDEN_TEXT:
+        if tok in text:
+            bad.append(f"forbidden_text:{tok}")
+    try:
+        tree = ast.parse(text)
+    except SyntaxError:
+        return bad + ["syntax_error"]
+    parents = _parents(tree)
+    seen: dict[str, frozenset[str]] = {}
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Import):
+            if any(any(m in a.name for m in MODULE_NAMES) for a in n.names):
+                bad.append("plain_import_of_l1_module")
+        elif isinstance(n, ast.ImportFrom):
+            mod = ("." * n.level) + (n.module or "")
+            if n.level != 0 and any(m in t for t in [mod] + [f"{mod}.{a.name}" for a in n.names] for m in MODULE_NAMES):
+                bad.append(f"relative_import_of_l1_module:{mod}")
+            elif any(m in mod for m in MODULE_NAMES) or any(m in f"{mod}.{a.name}" for a in n.names for m in MODULE_NAMES):
+                if n.level != 0 or not isinstance(parents.get(n), ast.Module) or any(a.asname for a in n.names):
+                    bad.append(f"import_not_toplevel_absolute_plain:{mod}")
+                if mod in seen:
+                    bad.append(f"duplicate_import:{mod}")
+                seen[mod] = frozenset(a.name for a in n.names)
+    want = {"src.data.stock.twse_market_day": APPROVED_PARSER_IMPORTS, "src.data.stock.twse_openapi_client": APPROVED_CLIENT_IMPORTS}
+    if seen != want:
+        bad.append(f"import_set_mismatch:{ {k: sorted(v) for k, v in seen.items()} }")
+
+    def enclosing_fn(node: ast.AST) -> str | None:
+        while node in parents:
+            node = parents[node]
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                return node.name
+        return None
+
+    for sym in ("fetch_endpoint", "result_from_fetch"):
+        names = [n for n in ast.walk(tree) if isinstance(n, ast.Name) and n.id == sym]
+        attrs = [n for n in ast.walk(tree) if isinstance(n, ast.Attribute) and n.attr == sym]
+        calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == sym]
+        if attrs or len(names) != 1 or len(calls) != 1 or calls[0].func is not names[0]:
+            bad.append(f"{sym}_not_exactly_one_direct_call")
+            continue
+        if enclosing_fn(calls[0]) != "_default_fetch":
+            bad.append(f"{sym}_not_in__default_fetch")
+        if sym == "fetch_endpoint":
+            c = calls[0]
+            if (len(c.args) != 1 or not isinstance(c.args[0], ast.Name) or c.args[0].id != "ENDPOINT_FMTQIK"
+                    or [k.arg for k in c.keywords] != ["now_utc"]):
+                bad.append("fetch_endpoint_call_shape")
+    return bad
+
+
 def scan_callers(root: Path) -> list[tuple[str, str]]:
-    """→ [(repo 相對路徑, 原因)]；空＝合規。AST（import 節點）＋純文字（模組名／專屬符號／端點主機）雙掃描。"""
+    """→ [(repo 相對路徑, 原因)]；空＝合規。AST（import 節點）＋純文字（模組名／專屬符號／端點主機）雙掃描。
+    `OWN` 兩檔免掃；核准 caller（路徑精確全等）改以 `check_approved_caller_shape` 精確鎖定；其餘一律掃。"""
     hits: list[tuple[str, str]] = []
     for rel, path in production_files(root):
         if rel in OWN:
             continue
         text = path.read_text(encoding="utf-8", errors="replace")
+        if rel == APPROVED_CALLER_REL:
+            hits += [(rel, f"approved_caller_shape:{m}") for m in check_approved_caller_shape(text)]
+            continue
         for name in MODULE_NAMES + EXTRA_TOKENS:
             if name in text:
                 hits.append((rel, f"text:{name}"))
@@ -98,7 +176,7 @@ def _mk_root(tmp_path: Path, files: dict[str, str]) -> Path:
 
 
 # ═════════════════════ 真 repo ═════════════════════
-class TestRealRepoHasNoProductionCaller:
+class TestRealRepoHasOnlyTheApprovedCaller:
     def test_both_files_exist_where_the_guard_expects_them(self):
         assert (ROOT / CLIENT_REL).is_file() and (ROOT / PARSER_REL).is_file()
 
@@ -118,10 +196,17 @@ class TestRealRepoHasNoProductionCaller:
 
     def test_no_other_data_module_imports_from_them_by_ast(self):
         for rel, path in production_files(ROOT):
-            if rel in OWN:
+            if rel in OWN or rel == APPROVED_CALLER_REL:
                 continue
             for tgt in _import_targets(ast.parse(path.read_text(encoding="utf-8", errors="replace"))):
                 assert not any(n in tgt for n in MODULE_NAMES), (rel, tgt)
+
+    def test_exactly_one_approved_caller_exists_and_matches_the_locked_shape(self):
+        assert (ROOT / APPROVED_CALLER_REL).is_file()
+        assert check_approved_caller_shape((ROOT / APPROVED_CALLER_REL).read_text(encoding="utf-8")) == []
+        referencing = [rel for rel, path in production_files(ROOT) if rel not in OWN
+                       and any(n in path.read_text(encoding="utf-8", errors="replace") for n in MODULE_NAMES + EXTRA_TOKENS)]
+        assert referencing == [APPROVED_CALLER_REL]
 
 
 # ═════════════════════ 負控：守衛必須有牙 ═════════════════════
@@ -176,6 +261,58 @@ class TestGuardHasTeeth:
         assert scan_callers(_mk_root(tmp_path / "b", {"src/data/stock/twse_openapi_client2.py": body})) != []
         assert scan_callers(_mk_root(tmp_path / "c", {"tests_like/twse_market_day.py": body})) == []   # 非 production 目錄不掃（tests 本身會引用）
 
+    # ── O-1a：核准 caller 的精確形狀鎖（以真檔為底，注入單一偏差 → 必紅）──────────────────
+    @staticmethod
+    def _approved_text() -> str:
+        return (ROOT / APPROVED_CALLER_REL).read_text(encoding="utf-8")
+
+    def test_real_approved_caller_is_green_in_a_fake_root(self, tmp_path):
+        assert scan_callers(_mk_root(tmp_path, {APPROVED_CALLER_REL: self._approved_text()})) == []
+
+    def test_the_approved_text_at_any_other_path_turns_red(self, tmp_path):
+        text = self._approved_text()
+        for i, rel in enumerate(("src/services/market_day_local_service2.py", "src/data/market_day_local_service.py",
+                                 "src/ui2/shell/market_day_local_service.py", "app_ui2.py", "scripts/market_day_local_service.py")):
+            assert scan_callers(_mk_root(tmp_path / f"p{i}", {rel: text})) != [], rel
+
+    @pytest.mark.parametrize("label,old,new", [
+        ("extra_endpoint_import", "    ENDPOINT_FMTQIK,\n", "    ENDPOINT_FMTQIK,\n    ENDPOINT_MI_5MINS_HIST,\n"),
+        ("extra_parser_import", "    result_from_fetch,\n", "    result_from_fetch,\n    pair_facts_and_ohlc,\n"),
+        ("extra_client_import", "from src.data.stock.twse_openapi_client import fetch_endpoint\n",
+         "from src.data.stock.twse_openapi_client import fetch_endpoint, OpenApiFetch\n"),
+        ("extra_innocent_parser_import", "    result_from_fetch,\n", "    result_from_fetch,\n    parse_fmtqik,\n"),
+        ("extra_innocent_client_import", "from src.data.stock.twse_openapi_client import fetch_endpoint\n",
+         "from src.data.stock.twse_openapi_client import fetch_endpoint, ALLOWED_URLS\n"),
+        ("missing_required_parser_import", "    STATE_NO_DATA,\n", ""),
+        ("aliased_client_import", "from src.data.stock.twse_openapi_client import fetch_endpoint\n",
+         "from src.data.stock.twse_openapi_client import fetch_endpoint as fe\n"),
+        ("injects_transport", "fetch_endpoint(ENDPOINT_FMTQIK, now_utc=now_utc)", "fetch_endpoint(ENDPOINT_FMTQIK, now_utc=now_utc, transport=None)"),
+        ("injects_cooldown", "fetch_endpoint(ENDPOINT_FMTQIK, now_utc=now_utc)", "fetch_endpoint(ENDPOINT_FMTQIK, now_utc=now_utc, cooldown=None)"),
+        ("drops_now_utc", "fetch_endpoint(ENDPOINT_FMTQIK, now_utc=now_utc)", "fetch_endpoint(ENDPOINT_FMTQIK)"),
+        ("other_endpoint_arg", "fetch_endpoint(ENDPOINT_FMTQIK, now_utc=now_utc)", "fetch_endpoint('x', now_utc=now_utc)"),
+        ("second_fetch_call", "    return result_from_fetch(fetch_endpoint(ENDPOINT_FMTQIK, now_utc=now_utc), today=today)\n",
+         "    fetch_endpoint(ENDPOINT_FMTQIK, now_utc=now_utc)\n    return result_from_fetch(fetch_endpoint(ENDPOINT_FMTQIK, now_utc=now_utc), today=today)\n"),
+        ("alias_assignment", "def _default_fetch(", "_ALIAS = fetch_endpoint\n\n\ndef _default_fetch("),
+        ("call_outside_default_fetch", "def _outcome(", "def _sneaky(now_utc):\n    return fetch_endpoint(ENDPOINT_FMTQIK, now_utc=now_utc)\n\n\ndef _outcome("),
+        ("plain_import", "import threading\n", "import threading\nimport src.data.stock.twse_market_day\n"),
+        ("relative_import", "import threading\n", "import threading\nfrom . import twse_market_day\n"),
+        ("importlib_string", "import threading\n", "import threading\nimport importlib\n"),
+        ("late_import_in_function", "def _outcome(", "def _late():\n    from src.data.stock.twse_market_day import parse_fmtqik\n    return parse_fmtqik\n\n\ndef _outcome("),
+        ("mi5_text_in_comment", "import threading\n", "import threading\n# MI_5MINS_HIST\n"),
+    ])
+    def test_approved_caller_deviation_turns_red(self, tmp_path, label, old, new):
+        text = self._approved_text()
+        assert text.count(old) >= 1, f"fixture 前提不成立：{label}"
+        mutated = text.replace(old, new, 1)
+        assert mutated != text
+        assert check_approved_caller_shape(mutated) != [], label
+        assert scan_callers(_mk_root(tmp_path, {APPROVED_CALLER_REL: mutated})) != [], label
+
+    def test_a_second_production_file_with_the_same_kind_of_caller_turns_red(self, tmp_path):
+        files = {APPROVED_CALLER_REL: self._approved_text(),
+                 "src/services/another_market_day.py": "from src.data.stock.twse_openapi_client import fetch_endpoint\n"}
+        assert any(rel == "src/services/another_market_day.py" for rel, _ in scan_callers(_mk_root(tmp_path, files)))
+
 
 # ═════════════════════ 範圍／用語守衛（兩個新檔本身） ═════════════════════
 def _src(rel: str) -> str:
@@ -199,7 +336,7 @@ class TestScopeOfTheTwoFiles:
     def test_banned_identifiers_of_the_existing_production_text_guards(self):
         # ⚠️ 不在本檔寫出 market-wired 守衛的識別字面值（該守衛限制 tests 端引用位置）；那一組改由下一個測試直接重用其 scanner。
         banned = ("run_local_lookup", "stock_local_lookup_service", "UI2_LOCAL_OHLCV_DIR", "UI2_LOCAL_FINMIND")
-        for rel in OWN:
+        for rel in sorted(OWN | {APPROVED_CALLER_REL}):
             text = _src(rel)
             for b in banned:
                 assert b not in text, (rel, b)

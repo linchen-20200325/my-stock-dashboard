@@ -15,6 +15,10 @@ from shared.ui2_contract.models import (
 )
 from shared.ui2_contract import text as _T
 from shared.ui2_contract.local_lookup_result import LocalLookupCell, LocalLookupEvidenceSection, LocalLookupResultVM
+from shared.ui2_contract.market_day import (
+    LABEL_AS_OF as _MD_LABEL_AS_OF, LABEL_CHANGE as _MD_LABEL_CHANGE, LABEL_CLOSE as _MD_LABEL_CLOSE,
+    NOTE_OFFICIAL_RAW as _MD_NOTE_OFFICIAL_RAW, UNIT_POINTS as _MD_UNIT_POINTS, MarketDayState, MarketDayVM,
+)
 from shared.ui2_contract.quote_view import CHIP_TEXT, CHIP_TONE, NOTICE_TEXT, QuoteViewState
 from shared.ui2_contract.text import TEXT_ASOF_MISSING, TEXT_NOT_PROVIDED, is_dev_only_text, is_known_l0_explain
 from shared.ui2_contract.tones import TONE_SYMBOL, ChipTone
@@ -766,3 +770,33 @@ def local_lookup_result_html(vm: LocalLookupResultVM) -> str:
     research = f'<div class="ui2-ll__research" data-ll-field="research">{escape(vm.research_text)}</div>'
     return (f'<div class="ui2-ll" data-ui2-l1="local_lookup_result" data-ui2-lookup-state="{escape(vm.state.value)}" '
             f'data-ll-has-data="{1 if vm.has_data else 0}">{status}{cols}{evid}{research}</div>')
+
+
+# ════════════════════════════════════════════════════════════════════
+# 市場頁「大盤當日資料」區塊（O-1a；客戶已核准線框；僅單日、不含走勢、不含成交量／金額）。純呈現：**不含按鈕**（按鈕由 view 以 st.button 渲染，
+# 文字取 `MarketDayVM.button_label`）；**只重用既有 class**（`ui2-card`／`ui2-row__*`，皆在常駐 CSS，不依賴 opt-in 的 LOCAL_LOOKUP 樣式），
+# ⛔ 新增 class／inline style／色／圖示／chip；⛔ 數字著色或加「漲」「跌」字。動態字串一律 escape；輸出為單行 HTML。
+# ════════════════════════════════════════════════════════════════════
+def market_day_html(vm: MarketDayVM) -> str:
+    """大盤當日資料區塊（純呈現）。`OK`：收盤指數＋漲跌點數（官方原值）＋資料日＋抓取時間＋來源（＋若來自行程內同日結果的說明句）；
+    其餘態：固定句（尚未讀取／資料未備／讀取失敗／未啟用）——⛔ 數字、⛔ 補 0。所有態都畫標題與範圍說明（僅單日、不含走勢、不顯示成交量／金額）。
+    狀態以 `data-ui2-market-day-state` 屬性標示（⛔ 以顏色當唯一載體；本區沒有 chip）。"""
+    title = f'<div class="ui2-row__detail" data-md-field="title">{escape(vm.title_text)}</div>'
+    scope = f'<div class="ui2-row__detail" data-md-field="scope">{escape(vm.scope_text)}</div>'
+    if vm.state is MarketDayState.OK:
+        body = (
+            '<div class="ui2-row__body">'
+            f'<span><span class="ui2-row__label">{escape(_MD_LABEL_CLOSE)}</span> '
+            f'<span class="ui2-row__value" data-md-field="close">{escape(vm.close_text or "")} {escape(_MD_UNIT_POINTS)}</span></span>'
+            f'<span><span class="ui2-row__label">{escape(_MD_LABEL_CHANGE)}</span> '
+            f'<span class="ui2-row__value" data-md-field="change">{escape(vm.change_text or "")} {escape(_MD_UNIT_POINTS)}</span>'
+            f'<span class="ui2-row__detail">{escape(_MD_NOTE_OFFICIAL_RAW)}</span></span></div>'
+            f'<div class="ui2-row__detail" data-md-field="as_of">{escape(_MD_LABEL_AS_OF)} {escape(vm.as_of or "")}　'
+            f'<span data-md-field="fetched_at">{escape(vm.fetched_at_text or "")}</span></div>'
+            f'<div class="ui2-row__detail" data-md-field="source">{escape(vm.source_text or "")}</div>')
+        if vm.notice:
+            body += f'<div class="ui2-row__detail" data-md-field="notice">{escape(vm.notice)}</div>'
+    else:
+        body = f'<div class="ui2-row__detail" data-md-field="notice">{escape(vm.notice or "")}</div>'
+    return (f'<div class="ui2-card" data-ui2-l1="market_day" data-ui2-market-day-state="{escape(vm.state.value)}" '
+            f'data-ui2-market-day-memo="{1 if vm.from_memo else 0}">{title}{body}{scope}</div>')

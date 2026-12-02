@@ -4,8 +4,9 @@
 ==========
 客戶指定官方 OpenAPI `https://openapi.twse.com.tw/` 為優先來源；核准的是「官方 API 取得方向及**單次**合法真資料讀取」。
 **永久排程／常駐 producer／公開／持久保存／歷史用途／正式 caller 均未批准＝HOLD。** 因此本檔：
-- **零 production caller**：不接 UI／L3、不入 `src/data/stock/__init__.py` barrel、不掛 `@monitored`、不落盤、不寫 `data_cache`；
-  `tests/test_twse_openapi_no_production_caller.py` 鎖死此事。
+- **正式 caller 恰一個**（O-1a，客戶 R23.162 核准）：`src/services/market_day_local_service.py`（L3 薄入口：隔離本機旗標＋loopback＋非託管＋明示動作）；
+  其餘一律零 caller。不入 `src/data/stock/__init__.py` barrel、不掛 `@monitored`、不落盤、不寫 `data_cache`；
+  `tests/test_twse_openapi_no_production_caller.py` 以精確 AST 形狀鎖死此事。
 - 只回「原始 bytes＋固定短碼」；解析與驗證在純函式模組 `twse_market_day`（本檔只借它的端點 ID 常數）。
 - **L1 不快取成功結果**（CLAUDE.md §1.A-3：只快取成功結果屬呼叫端／L3 的決定）；本檔只實作「失敗不入快取＋退避」。
 

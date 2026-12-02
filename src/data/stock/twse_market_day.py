@@ -8,9 +8,9 @@
 
 範圍（客戶核准「官方 API 取得方向及單次合法真資料讀取」；其餘＝HOLD）
 ==============================================================
-永久排程、常駐 producer、公開、持久保存、歷史用途、正式 caller 皆**未批准**。本檔因此**不接 UI／L3**、
-**不入 `src/data/stock/__init__.py` barrel**、**不掛 `@monitored`**、**不落盤**；
-`tests/test_twse_openapi_no_production_caller.py` 以 AST＋文字掃描鎖死「除本檔與 `twse_openapi_client` 外沒有任何 production 檔引用它」。
+永久排程、常駐 producer、公開、持久保存、歷史用途皆**未批准**；正式 caller **恰一個**（O-1a，客戶 R23.162 核准）：
+L3 薄入口 `src/services/market_day_local_service.py`。其餘不接 UI／L3、**不入 `src/data/stock/__init__.py` barrel**、**不掛 `@monitored`**、**不落盤**；
+`tests/test_twse_openapi_no_production_caller.py` 以 AST＋文字掃描鎖死「除本檔、`twse_openapi_client` 與該核准 caller 外沒有任何 production 檔引用它」。
 
 兩個端點（官方 OpenAPI，欄位名依官方 JSON；以下為預期形狀，**遠端回應是否恆為此形狀屬 NV，不符一律整批 invalid_data**）
 =====================================================================================================
