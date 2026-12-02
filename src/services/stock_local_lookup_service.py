@@ -114,6 +114,14 @@ L1 結果→回應：OK→成功（同一次 facts＝VM＋證據；`fetched_at` 
 L0 內建口徑句「由使用者聲明為…」在**所有**成功出口（含證據組裝失敗回退）預先精確換成 `LIMITATION_BASIS_UNVERIFIED`；量單位限制句 `LIMITATION_FINMIND_VOLUME_UNIT` 同時列在 VM `notes`
 與證據 `limitations`（量為原值、單位未驗證）。
 
+═══ 模式探知（#1199 R23.137；階段 2）═══
+L5 需要知道「目前是本機日K檔模式還是本機 FinMind 帳號模式」才能畫對的表單。**同一個薄入口、既有 `list` 操作**：僅 FinMind 旗標（`UI2_LOCAL_FINMIND`＝`"1"`、CSV 旗標未設）時，
+`list` 回 `LocalLookupResponse(op=list, ok=True, filenames=(), vm=None, source_kind=SOURCE_KIND_FINMIND_ACCOUNT)`（私有 `_finmind_mode_probe`）。
+⛔ **無資料、不取數、不連網、不讀 token、不碰檔案系統**；閘門（旗標／互斥／cwd／loopback 證明／託管負向證據）與 `finmind_query` 同一組私有 helper（無第二套判定），
+任一失敗＝同一固定失敗碼（L5 灰字、不取數）。兩旗標同時設定→`not_enabled`（fail closed）；CSV 模式的 `list`／`query` 與其回應**逐位元不變**（`source_kind` 為 None）；
+僅 FinMind 旗標時的 CSV `query` 仍 `not_enabled`。
+F7（來源列＋抓取時間）：`_assemble_finmind` 把 VM 的抓取時間列換成 L0 `format_taipei_fetched_at_text`（真 `fetched_at`，台北時間，截到分）；證據區同一格式由 L0 `with_research_evidence` 對**僅**本機 FinMind 帳號來源套用。
+
 ═══ 據實限制（NV）═══
 - **中間目錄元件競態**：檔名以 dir_fd＋O_NOFOLLOW 開啟，fd 取得之後的目錄替換無效。「`Path.resolve()` → `stat(ctrl)`」之間
   的替換會讓 stat 與 open 一起看到被換掉的目錄，inode 比對抓不到，所以**唯一的防線是 Linux `/proc/self/fd` 真實路徑二次檢查**；
@@ -159,6 +167,7 @@ from shared.ui2_contract.local_lookup_request import (
     REASON_NO_REQUEST_CONTEXT,
     REASON_PARSE_FAILED,
     REASON_PROXY_HEADERS_PRESENT,
+    SOURCE_KIND_FINMIND_ACCOUNT,
     LocalLookupRequest,
     LocalLookupResponse,
     LocalProof,
@@ -166,6 +175,7 @@ from shared.ui2_contract.local_lookup_request import (
 from shared.ui2_contract.local_lookup_result import (
     TEXT_LIMIT_UNADJUSTED,
     build_local_lookup_result,
+    format_taipei_fetched_at_text,
     with_research_evidence,
 )
 from shared.ui2_contract.quote_view import VALUE_BEARING, build_quote_view
@@ -625,8 +635,10 @@ def _assemble_finmind(result: StockLatestOhlcv, symbol: str, today: date, eviden
             support_resistance_bars=facts.support_resistance_bars, source_user_declared=False)
         # L0 內建口徑句「由使用者聲明為…」對本來源不成立（沒有人聲明口徑）→ 在此**一處**精確換成既有未驗字樣（成功與證據組裝失敗回退的 VM 都不含「使用者聲明」）；
         # 並附量單位限制句（量為原值、單位未驗證）。其餘 notes 與順序不變。
+        # R23.137 F7：抓取時間列改為「抓取時間 YYYY-MM-DD HH:MM（台北時間）」（真 `fetched_at`、同一時刻轉台北；未知＝沿用既有「抓取時間未知」）。
+        stamp = {} if fetched is None else {"fetched_at_text": format_taipei_fetched_at_text(fetched)}
         vm = replace(vm, notes=tuple(LIMITATION_BASIS_UNVERIFIED if n == TEXT_LIMIT_UNADJUSTED else n for n in vm.notes)
-                     + (LIMITATION_FINMIND_VOLUME_UNIT,))
+                     + (LIMITATION_FINMIND_VOLUME_UNIT,), **stamp)
     except Exception:                                                  # noqa: BLE001 — 組裝失敗（含畸形結果物件）＝資料不可用：缺值 vm，不帶原文；BaseException 傳播
         return _finmind_missing(symbol)
     response = LocalLookupResponse(op=OP_FINMIND_QUERY, ok=True, vm=vm)
@@ -700,6 +712,30 @@ def _finmind_lookup(request: LocalLookupRequest, proof: LocalProof, env: Mapping
     except Exception:                                              # noqa: BLE001 — 不帶例外原文（也不含 token）；fetch 拋例外＝A 的 fetch_error → 「讀取失敗」
         return _fail(op, REASON_FETCH_TRANSIENT)
     return _finmind_from_result(result, symbol, today, evidence_sink)
+
+
+def _finmind_mode_probe(proof: LocalProof, env: Mapping[str, str], cwd_given: str | None,
+                        repo_given: str | None) -> LocalLookupResponse:
+    """R23.137 模式探知（list 操作、僅 FinMind 旗標）：回「目前是本機 FinMind 帳號模式」的**無資料**成功回應（`source_kind`），供 L5 畫對的表單。
+    ⛔ **不取數、不連網、不讀 token、不碰檔案系統**（只過旗標／互斥／cwd／loopback 證明／託管負向證據，與 `_finmind_lookup` 同一組私有 helper，無第二套判定）；
+    任一閘門失敗＝同一固定失敗碼（L5 灰字、不取數）。呼叫前已通過型別與平台檢查，且 CSV 旗標未設定。"""
+    op = OP_LIST
+    if env.get(ENV_LOCAL_FINMIND) != FINMIND_ENABLED_VALUE:
+        return _fail(op, REASON_NOT_ENABLED)
+    csv_dir = env.get(ENV_LOCAL_OHLCV_DIR)
+    if csv_dir is not None and csv_dir != "":                      # 三態互斥：CSV 旗標也設定 → fail closed
+        return _fail(op, REASON_NOT_ENABLED)
+    try:
+        cwd_value = os.getcwd() if cwd_given is None else cwd_given
+    except OSError:
+        return _fail(op, REASON_HOSTED_RUNTIME)
+    reason = _check_proof(proof)
+    if reason is not None:
+        return _fail(op, reason)
+    repo = Path(__file__).resolve().parents[2] if repo_given is None else repo_given
+    if _hosted(env, cwd_value, _resolve_roots(repo, cwd_value)):
+        return _fail(op, REASON_HOSTED_RUNTIME)
+    return LocalLookupResponse(op=OP_LIST, ok=True, source_kind=SOURCE_KIND_FINMIND_ACCOUNT)
 
 
 # ── 公開 API ────────────────────────────────────────────────────────────
@@ -784,6 +820,8 @@ def _run_local_lookup(request: LocalLookupRequest, *, environ: Mapping[str, str]
         return _finmind_lookup(request, proof, env, now, repo_given, cwd_given, evidence_sink)
     raw_dir = env.get(ENV_LOCAL_OHLCV_DIR)
     if raw_dir is None or raw_dir == "":
+        if op == OP_LIST and env.get(ENV_LOCAL_FINMIND) == FINMIND_ENABLED_VALUE:
+            return _finmind_mode_probe(proof, env, cwd_given, repo_given)   # R23.137：僅 FinMind 旗標的模式探知（無資料、不取數）；query 仍 not_enabled
         return _fail(op, REASON_NOT_ENABLED)                  # 此前未碰任何檔案系統
     if env.get(ENV_LOCAL_FINMIND) == FINMIND_ENABLED_VALUE:
         return _fail(op, REASON_NOT_ENABLED)                  # R23.136 三態互斥：FinMind 旗標也設定 → fail closed（CSV 路徑同樣拒絕）

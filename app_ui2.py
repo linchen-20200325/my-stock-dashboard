@@ -45,11 +45,16 @@ def _read_lookup_flag() -> bool:
 
 
 def _read_local_ohlcv_opt_in() -> bool:
-    """本機日K查詢（M2）的 opt-in（預設關）：環境變數 `UI2_LOCAL_OHLCV_DIR` 已設且去除空白後非空才開（非安全隔離證明；L3 仍自行驗證；值本身此處不使用、不記錄）。
-    ⛔ callable 存在不是 opt-in；⛔ 不使用 secrets／`?ui2_dev`。任何讀取失敗＝關。"""
+    """本機查詢（M2 本機日K檔；R23.136 本機 FinMind 帳號）的 opt-in（預設關）：**兩個環境變數任一有效才開**（單一函式、單一注入點）——
+    ① `UI2_LOCAL_OHLCV_DIR` 已設且去除空白後非空（日K檔目錄；行為與原本逐字相同）；② `UI2_LOCAL_FINMIND` 精確等於 `"1"`（本機 FinMind 帳號）。
+    非安全隔離證明；L3 仍自行驗證（旗標互斥、loopback、非託管、憑證皆在 L3；兩旗標同時設定＝L3 fail closed）；值本身此處不使用、不記錄。
+    ⛔ callable 存在不是 opt-in；⛔ 不使用 secrets／`?ui2_dev`；⛔ 這裡**不讀、不轉傳憑證**（只有旗標；token 只在 L3 讀注入的環境）。
+    只有憑證沒有旗標＝不開；只有 CSV 旗標＝不開 FinMind。任何讀取失敗＝關。"""
     try:
         v = os.environ.get("UI2_LOCAL_OHLCV_DIR")
-        return v is not None and v.strip() != ""          # 純空白（" "、"\t"、"\n"）不是 opt-in；L3 自己仍會再驗
+        if v is not None and v.strip() != "":              # 純空白（" "、"\t"、"\n"）不是 opt-in；L3 自己仍會再驗
+            return True
+        return os.environ.get("UI2_LOCAL_FINMIND") == "1"   # 精確 "1"（與 L3 同一判讀；"true"／" 1"／"0"／空 一律不開）
     except Exception:  # noqa: BLE001
         return False
 

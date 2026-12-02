@@ -256,7 +256,7 @@ def test_response_frozen_and_fields():
     r = Resp("list", True, None, ("a.csv",))
     with pytest.raises(dataclasses.FrozenInstanceError):
         r.ok = False                                             # type: ignore[misc]
-    assert [f.name for f in dataclasses.fields(Resp)] == ["op", "ok", "reason_code", "filenames", "vm"]
+    assert [f.name for f in dataclasses.fields(Resp)] == ["op", "ok", "reason_code", "filenames", "vm", "source_kind"]   # R23.137：末端新增受控 source_kind（預設 None；既有欄位順序不動）
     assert [f.name for f in dataclasses.fields(Req)] == ["op", "proof", "symbol", "filename"]
     assert isinstance(r.filenames, tuple)
 
@@ -583,3 +583,62 @@ def test_finmind_error_messages_never_echo_input():
         with pytest.raises((TypeError, ValueError)) as ei:
             c()
         assert needle not in str(ei.value), str(ei.value)
+
+
+# ═══ R23.137：模式探知 `source_kind`（受控、無資料；僅 list 成功）═══════════════════════
+def test_source_kind_vocabulary_is_closed_and_defaults_to_none():
+    assert R.SOURCE_KIND_FINMIND_ACCOUNT == "finmind_account" and R.SOURCE_KINDS == ("finmind_account",)
+    assert Resp("list", True, None, ("a.csv",)).source_kind is None                              # 既有 list 回應：預設 None（畫面／相等性不變）
+    assert Resp("list", True, None, ("a.csv",)) == Resp("list", True, None, ("a.csv",), None, None)
+
+
+def test_source_kind_accepted_only_on_successful_list_without_filenames():
+    r = Resp("list", True, source_kind=R.SOURCE_KIND_FINMIND_ACCOUNT)
+    assert (r.op, r.ok, r.reason_code, r.filenames, r.vm, r.source_kind) == ("list", True, None, (), None, "finmind_account")
+
+
+@pytest.mark.parametrize("kw", [
+    dict(op="list", ok=True, filenames=("a.csv",)),                       # 有檔名：矛盾
+    dict(op="list", ok=False, reason_code="not_enabled"),                 # 失敗
+    dict(op="query", ok=True, vm=VM),                                     # 非 list
+    dict(op="finmind_query", ok=True, vm=VM),
+    dict(op="query", ok=False, reason_code="parse_failed", vm=VM),
+])
+def test_source_kind_rejected_outside_successful_empty_list(kw):
+    with pytest.raises(ValueError):
+        Resp(source_kind=R.SOURCE_KIND_FINMIND_ACCOUNT, **kw)
+
+
+@pytest.mark.parametrize("bad", ["", "csv", "FINMIND_ACCOUNT", "finmind_account ", "finmind", "unknown"])
+def test_source_kind_unknown_value_rejected(bad):
+    with pytest.raises(ValueError):
+        Resp("list", True, source_kind=bad)
+
+
+@pytest.mark.parametrize("bad", [1, True, b"finmind_account", ["finmind_account"]])
+def test_source_kind_wrong_type_rejected(bad):
+    with pytest.raises(TypeError):
+        Resp("list", True, source_kind=bad)                                # type: ignore[arg-type]
+
+
+def test_source_kind_carries_no_data_and_is_not_in_repr_secrets():
+    r = Resp("list", True, source_kind=R.SOURCE_KIND_FINMIND_ACCOUNT)
+    assert isinstance(r.source_kind, str) and r.filenames == () and r.vm is None
+
+
+# ═══ R23.137：失敗碼→畫面分類（L5 只認分類，不認原因碼）═══════════════════════════════
+def test_finmind_failure_kind_mapping_is_exact_and_codes_never_leak_as_labels():
+    assert R.FINMIND_FAILURE_KIND == {
+        "credential_missing": "no_credential", "fetch_rejected": "rejected", "fetch_transient": "transient", "bad_request": "invalid_symbol"}
+    assert set(R.FINMIND_FAILURE_KIND) <= R.FINMIND_REASON_CODES                       # 只對映 finmind_query 允許的碼
+    labels = set(R.FINMIND_FAILURE_KIND.values())
+    assert len(labels) == 4 and not labels & R.REASON_CODE_SET                         # 標籤兩兩不同，且不等於任何原因碼（畫面不得印出原因碼）
+    assert (R.FINMIND_KIND_NO_CREDENTIAL, R.FINMIND_KIND_REJECTED, R.FINMIND_KIND_TRANSIENT, R.FINMIND_KIND_INVALID_SYMBOL) == (
+        "no_credential", "rejected", "transient", "invalid_symbol")
+    assert not {"not_enabled", "parse_failed", "hosted_runtime", "no_request_context"} & set(R.FINMIND_FAILURE_KIND)   # 其餘一律沿既有固定灰字
+
+
+def test_finmind_fallback_code_is_a_valid_finmind_failure_and_maps_to_the_red_kind():
+    assert R.FINMIND_FALLBACK_CODE == R.REASON_FETCH_TRANSIENT and R.FINMIND_FALLBACK_CODE in R.FINMIND_REASON_CODES
+    assert R.FINMIND_FAILURE_KIND[R.FINMIND_FALLBACK_CODE] == R.FINMIND_KIND_TRANSIENT
+    assert Resp("finmind_query", False, R.FINMIND_FALLBACK_CODE).vm is None

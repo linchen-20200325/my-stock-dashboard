@@ -1882,6 +1882,9 @@ FN_NAME = "run_local_lookup_with_research_evidence"
 OLD_FN_NAME = "run_local_lookup"                 # 已被替換的舊入口（app_ui2 不得再引用）
 FN_PREFIX = "run_local_lookup"                   # 其他 production 檔的純文字掃描維持舊強度：舊名、with_evidence、薄入口三者皆含此前綴
 ENV_NAME = "UI2_LOCAL_OHLCV_DIR"
+#: R23.136／R23.137（階段 2）：第二個、且只有第二個旗標字面值。**涵蓋、不是放寬**：同一個 opt-in 函式內、同一種 `os.environ.get("…")` 第一參數形狀、非 docstring 字串常數**恰一個**
+#: （與 `ENV_NAME` 的規則逐條相同）；IfExp 注入形狀／唯一入口／唯一 import／run 單一呼叫皆不變。其他任何 production 檔（除 service 外）出現此字串＝違規（見 `scan_production`）。
+ENV_FINMIND_NAME = "UI2_LOCAL_FINMIND"
 TARGET_MODULE = "src.services.stock_local_lookup_service"
 SVC_REL = "src/services/stock_local_lookup_service.py"
 APP_UI2_REL = "app_ui2.py"                         # 精確的 repo 相對路徑；不做 basename／glob／前綴比對
@@ -1921,7 +1924,7 @@ def check_app_ui2_source(source: str) -> list[tuple[str, str]]:
         tree = ast.parse(source)
     except SyntaxError:
         return [(KIND_MODULE, "syntax_error")]
-    if not any(x in source for x in (SVC_NAME, FN_PREFIX, ENV_NAME)):
+    if not any(x in source for x in (SVC_NAME, FN_PREFIX, ENV_NAME, ENV_FINMIND_NAME)):
         return []                                  # 尚未接線（整合前的狀態）：沒有任何引用 → 沒有東西要鎖
     out: list[tuple[str, str]] = []
     parents: dict[ast.AST, ast.AST] = {}
@@ -1959,6 +1962,7 @@ def check_app_ui2_source(source: str) -> list[tuple[str, str]]:
 
     # 2) attribute／動態取用旁路、字串常數（含：舊入口 `run_local_lookup` 的任何形式引用＝違規；R23.99「替換而非放寬」）
     env_consts = []
+    fm_consts = []
     for n in ast.walk(tree):
         if isinstance(n, ast.Attribute) and (n.attr in (FN_NAME, OLD_FN_NAME, SVC_NAME) or n.attr in _BANNED_DYNAMIC_NAMES):
             out.append((KIND_MODULE, f"attribute:{n.attr}"))
@@ -1971,6 +1975,8 @@ def check_app_ui2_source(source: str) -> list[tuple[str, str]]:
                 out.append((KIND_MODULE, "string_constant_names_the_old_entry"))
             if ENV_NAME in n.value:
                 env_consts.append(n)
+            if ENV_FINMIND_NAME in n.value:
+                fm_consts.append(n)
 
     # 3) run_local_lookup_with_research_evidence 的 Name：恰一次 Load，且在核准的條件式注入位置
     fn_names = [n for n in ast.walk(tree) if isinstance(n, ast.Name) and n.id == FN_NAME]
@@ -1999,22 +2005,23 @@ def check_app_ui2_source(source: str) -> list[tuple[str, str]]:
         if not shape_ok:
             out.append((KIND_MODULE, "run_local_lookup_not_in_the_approved_conditional_injection"))
 
-    # 4) 環境變數字面值：非 docstring 的字串常數中恰一個，且是 `_read_local_ohlcv_opt_in` 內 os.environ.get 的第一個參數
-    if len(env_consts) != 1:
-        out.append((KIND_ENV, f"env_literal_count={len(env_consts)}"))
-    for c in env_consts[:1]:
-        call = parents.get(c)
-        fn = call
-        while fn is not None and not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            fn = parents.get(fn)
-        ok = (c.value == ENV_NAME and isinstance(call, ast.Call) and call.args and call.args[0] is c
-              and len(call.args) <= 2 and not call.keywords
-              and isinstance(call.func, ast.Attribute) and call.func.attr == "get"
-              and isinstance(call.func.value, ast.Attribute) and call.func.value.attr == "environ"
-              and isinstance(call.func.value.value, ast.Name) and call.func.value.value.id == "os"
-              and isinstance(fn, ast.FunctionDef) and fn.name == OPT_IN_FN and isinstance(parents.get(fn), ast.Module))
-        if not ok:
-            out.append((KIND_ENV, "env_literal_not_os_environ_get_in_the_opt_in_function"))
+    # 4) 環境變數字面值（兩個旗標各自）：非 docstring 的字串常數中**各恰一個**，且各是 `_read_local_ohlcv_opt_in` 內 os.environ.get 的第一個參數
+    for const_name, consts, kind_label in ((ENV_NAME, env_consts, "env_literal"), (ENV_FINMIND_NAME, fm_consts, "finmind_env_literal")):
+        if len(consts) != 1:
+            out.append((KIND_ENV, f"{kind_label}_count={len(consts)}"))
+        for c in consts[:1]:
+            call = parents.get(c)
+            fn = call
+            while fn is not None and not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                fn = parents.get(fn)
+            ok = (c.value == const_name and isinstance(call, ast.Call) and call.args and call.args[0] is c
+                  and len(call.args) <= 2 and not call.keywords
+                  and isinstance(call.func, ast.Attribute) and call.func.attr == "get"
+                  and isinstance(call.func.value, ast.Attribute) and call.func.value.attr == "environ"
+                  and isinstance(call.func.value.value, ast.Name) and call.func.value.value.id == "os"
+                  and isinstance(fn, ast.FunctionDef) and fn.name == OPT_IN_FN and isinstance(parents.get(fn), ast.Module))
+            if not ok:
+                out.append((KIND_ENV, f"{kind_label}_not_os_environ_get_in_the_opt_in_function"))
     opt_defs = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == OPT_IN_FN]
     if len(opt_defs) != 1:
         out.append((KIND_MODULE, f"opt_in_function_count={len(opt_defs)}"))
@@ -2032,13 +2039,13 @@ def scan_production(root: Path) -> list[tuple[str, str, str]]:
         if rel == APP_UI2_REL:
             hits += [(rel, k, m) for k, m in check_app_ui2_source(text)]
             continue
-        for name, kind in ((SVC_NAME, KIND_MODULE), (FN_PREFIX, KIND_MODULE), (ENV_NAME, KIND_ENV)):
+        for name, kind in ((SVC_NAME, KIND_MODULE), (FN_PREFIX, KIND_MODULE), (ENV_NAME, KIND_ENV), (ENV_FINMIND_NAME, KIND_ENV)):
             if name in text:
                 hits.append((rel, kind, name))
     return hits
 
 
-GOOD_APP_UI2 = '''"""docstring 內提到 UI2_LOCAL_OHLCV_DIR 與 run_local_lookup_with_research_evidence 不算引用。"""
+GOOD_APP_UI2 = '''"""docstring 內提到 UI2_LOCAL_OHLCV_DIR、UI2_LOCAL_FINMIND 與 run_local_lookup_with_research_evidence 不算引用。"""
 import os
 
 import streamlit as st
@@ -2049,10 +2056,12 @@ from src.ui2.shell import run
 
 
 def _read_local_ohlcv_opt_in() -> bool:
-    """opt-in：環境變數 `UI2_LOCAL_OHLCV_DIR` 已設且非空才開。"""
+    """opt-in：環境變數 `UI2_LOCAL_OHLCV_DIR` 已設且非空，或 `UI2_LOCAL_FINMIND` 為 "1" 才開。"""
     try:
         v = os.environ.get("UI2_LOCAL_OHLCV_DIR")
-        return v is not None and v != ""
+        if v is not None and v != "":
+            return True
+        return os.environ.get("UI2_LOCAL_FINMIND") == "1"
     except Exception:
         return False
 
@@ -2124,6 +2133,9 @@ class TestNoProductionCaller:
         ("extra_caller_in_root_app_py", {APP_UI2_REL: GOOD_APP_UI2, "app.py": f"from {TARGET_MODULE} import {FN_NAME}\n"}),
         ("extra_env_reader_elsewhere", {APP_UI2_REL: GOOD_APP_UI2, "src/y.py": f"import os\nos.environ.get('{ENV_NAME}')\n"}),
         ("env_name_in_a_comment_elsewhere", {APP_UI2_REL: GOOD_APP_UI2, "src/z.py": f"# {ENV_NAME}\n"}),
+        ("finmind_env_reader_elsewhere", {APP_UI2_REL: GOOD_APP_UI2, "src/y2.py": f"import os\nos.environ.get('{ENV_FINMIND_NAME}')\n"}),   # R23.137
+        ("finmind_env_name_in_a_comment_elsewhere", {APP_UI2_REL: GOOD_APP_UI2, "src/ui2/z2.py": f"# {ENV_FINMIND_NAME}\n"}),
+        ("finmind_env_name_in_a_root_script", {APP_UI2_REL: GOOD_APP_UI2, "app.py": f"X = '{ENV_FINMIND_NAME}'\n"}),
         # 路徑必須精確等於 app_ui2.py：下列「同 basename／近似名」一律當違規
         ("xapp_ui2_at_root", {"xapp_ui2.py": GOOD_APP_UI2}),
         ("app_ui22_at_root", {"app_ui22.py": GOOD_APP_UI2}),
@@ -2185,6 +2197,23 @@ class TestNoProductionCaller:
         ("importlib_import_module", GOOD_APP_UI2 + f"\nimport importlib\nimportlib.import_module('{TARGET_MODULE}')\n"),
         ("dunder_import", GOOD_APP_UI2 + f"\n__import__('{TARGET_MODULE}')\n"),
         ("service_name_in_a_string", GOOD_APP_UI2 + f"\nS = '{SVC_NAME}'\n"),
+        # ── R23.137：第二個旗標字面值的負控（與 CSV 旗標的每一條逐項對稱；涵蓋、不是放寬）──
+        ("finmind_literal_missing_while_wired", _variant('        return os.environ.get("UI2_LOCAL_FINMIND") == "1"', '        return False')),
+        ("finmind_second_literal_in_another_function",
+         GOOD_APP_UI2 + "\ndef _other():\n    return os.environ.get('UI2_LOCAL_FINMIND')\n"),
+        ("finmind_second_literal_plain_assignment", GOOD_APP_UI2 + "\nX = 'UI2_LOCAL_FINMIND'\n"),
+        ("finmind_literal_via_getenv", _variant('os.environ.get("UI2_LOCAL_FINMIND")', 'os.getenv("UI2_LOCAL_FINMIND")')),
+        ("finmind_literal_concatenated", _variant('os.environ.get("UI2_LOCAL_FINMIND")', 'os.environ.get("UI2_" + "LOCAL_FINMIND")')),
+        ("finmind_literal_not_first_argument", _variant('os.environ.get("UI2_LOCAL_FINMIND")', 'os.environ.get("X", "UI2_LOCAL_FINMIND")')),
+        ("finmind_literal_via_setdefault", _variant('os.environ.get("UI2_LOCAL_FINMIND")', 'os.environ.setdefault("UI2_LOCAL_FINMIND", "1")')),
+        ("finmind_literal_via_pop", _variant('os.environ.get("UI2_LOCAL_FINMIND")', 'os.environ.pop("UI2_LOCAL_FINMIND")')),
+        ("finmind_literal_via_subscript_call_shape",
+         _variant('os.environ.get("UI2_LOCAL_FINMIND")', 'os.environ.get("UI2_LOCAL_FINMIND", "1", 1)')),
+        ("finmind_literal_with_keyword", _variant('os.environ.get("UI2_LOCAL_FINMIND")', 'os.environ.get("UI2_LOCAL_FINMIND", default="")')),
+        ("finmind_literal_in_wrong_function", _variant("def _read_local_ohlcv_opt_in()", "def _other_fn()")),
+        ("finmind_literal_only_in_another_function_while_opt_in_fn_exists",
+         _variant('os.environ.get("UI2_LOCAL_FINMIND")', 'os.environ.get("X")') + "\ndef _other():\n    return os.environ.get('UI2_LOCAL_FINMIND')\n"),
+        ("finmind_read_via_secrets_instead", _variant('os.environ.get("UI2_LOCAL_FINMIND")', 'st.secrets["UI2_LOCAL_FINMIND"]')),
         ("syntax_error", "def broken(:\n"),
         ("docstring_only_mention_is_not_a_valid_reference",
          '"""UI2_LOCAL_OHLCV_DIR run_local_lookup_with_research_evidence stock_local_lookup_service"""\nimport os\n'),
@@ -2783,7 +2812,8 @@ class TestThinResearchEvidenceEntry:
         assert not {"run_local_lookup", "_assemble", "_run_local_lookup", "build_stock_research_facts", "parse_local_ohlcv_csv"} & set(called)
         got = {n.module: {a.name for a in n.names} for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.module == "shared.ui2_contract.local_lookup_result"}
         assert got == {"shared.ui2_contract.local_lookup_result": {"build_local_lookup_result", "with_research_evidence",
-                                                                   "TEXT_LIMIT_UNADJUSTED"}}      # R23.125 黃①：僅為 `_assemble_twse` 精確換掉該口徑句（精確相等釘住，不是放寬）
+                                                                   "TEXT_LIMIT_UNADJUSTED",
+                                                                   "format_taipei_fetched_at_text"}}      # R23.125 黃①：僅為 `_assemble_twse` 精確換掉該口徑句；R23.137 F7：僅為 `_assemble_finmind` 的抓取時間列（精確相等釘住，不是放寬）
         handlers = [h for h in ast.walk(fn) if isinstance(h, ast.ExceptHandler)]
         assert len(handlers) == 1 and ast.unparse(handlers[0].type) == "Exception" and handlers[0].name is None
 

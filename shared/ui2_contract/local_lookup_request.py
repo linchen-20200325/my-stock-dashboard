@@ -12,6 +12,9 @@
 - `LocalLookupResponse`：`ok=True ⇒ reason_code=None`；`ok=False ⇒ reason_code ∈ REASON_CODE_SET`；
   `filenames` 僅 list 成功可非空；`vm` 僅 query／finmind_query 成功、或其 `parse_failed` 可非 None；
   `finmind_query` 成功必須有 vm。
+  **`source_kind`（#1199 R23.137；階段 2 模式探知）**：受控、**無資料**的來源種類標記，**僅 list 成功**可非 None，且只許 `SOURCE_KIND_FINMIND_ACCOUNT`
+  （此時 `filenames` 必為空）。語意＝「本機入口目前是『本機 FinMind 帳號』模式」，讓 L5 在**不取數、不連網、不讀憑證**的前提下畫對的表單。
+  `None`（預設）＝既有行為（本機日K檔目錄清單，或沒有此標記）；因此既有 list 回應與其相等性、旗標關／僅 CSV 的畫面逐元素不變。
 
 ═══ R23.136 新增（FinMind 本機查詢；既有 list／query 的行為與 14 個既有原因碼的語意**不變**）═══
 - 新 op `OP_FINMIND_QUERY`（見上）。`OPS` 固定為 `(list, query, finmind_query)`。
@@ -84,6 +87,10 @@ REASON_CREDENTIAL_MISSING = "credential_missing"
 REASON_FETCH_REJECTED = "fetch_rejected"
 REASON_FETCH_TRANSIENT = "fetch_transient"
 
+#: R23.137（階段 2 模式探知）：list 成功回應可附的「來源種類」標記（受控字串；只此一值）。
+SOURCE_KIND_FINMIND_ACCOUNT = "finmind_account"
+SOURCE_KINDS: tuple[str, ...] = (SOURCE_KIND_FINMIND_ACCOUNT,)
+
 #: 固定順序版（逐字、不可增減；測試鎖定）。既有 14 碼在前（順序與字串不動），R23.136 的 3 碼附在末端。
 REASON_CODES: tuple[str, ...] = (
     REASON_NOT_ENABLED, REASON_BIND_NOT_LOOPBACK, REASON_NO_REQUEST_CONTEXT, REASON_HOST_NOT_LOOPBACK,
@@ -93,6 +100,20 @@ REASON_CODES: tuple[str, ...] = (
     REASON_CREDENTIAL_MISSING, REASON_FETCH_REJECTED, REASON_FETCH_TRANSIENT,
 )
 REASON_CODE_SET: frozenset[str] = frozenset(REASON_CODES)
+#: R23.137（階段 2）：finmind_query 失敗碼 → **畫面分類**（L5 只認分類字串，不直接認原因碼；單一真相源在此，L5 不重複維護對映）。
+#: 分類字串只是畫面標籤（⛔ 不是原因碼、不得印在畫面上）。未列入的碼（not_enabled／bind／host／proxy／hosted／parse_failed 等）＝沒有專屬分類（L5 沿既有固定灰字）。
+FINMIND_KIND_NO_CREDENTIAL = "no_credential"
+FINMIND_KIND_REJECTED = "rejected"
+FINMIND_KIND_TRANSIENT = "transient"
+FINMIND_KIND_INVALID_SYMBOL = "invalid_symbol"
+FINMIND_FAILURE_KIND: dict[str, str] = {
+    REASON_CREDENTIAL_MISSING: FINMIND_KIND_NO_CREDENTIAL,
+    REASON_FETCH_REJECTED: FINMIND_KIND_REJECTED,
+    REASON_FETCH_TRANSIENT: FINMIND_KIND_TRANSIENT,
+    REASON_BAD_REQUEST: FINMIND_KIND_INVALID_SYMBOL,
+}
+#: L5 在「注入的 callable 擲例外／回傳型別或 op 不符」時使用的固定失敗碼（＝暫時性失敗：紅「讀取失敗」；fail closed，不假成功）。
+FINMIND_FALLBACK_CODE = REASON_FETCH_TRANSIENT
 #: 只屬 finmind_query 的三碼；list／query 回應帶這三碼＝ValueError。
 FINMIND_ONLY_REASON_CODES: frozenset[str] = frozenset({REASON_CREDENTIAL_MISSING, REASON_FETCH_REJECTED, REASON_FETCH_TRANSIENT})
 #: finmind_query 失敗可用的碼（沒有目錄與檔案 → 不含 dir_*／file_*）。
@@ -200,10 +221,16 @@ class LocalLookupResponse:
     reason_code: str | None = None
     filenames: tuple[str, ...] = ()
     vm: LocalLookupResultVM | None = None
+    source_kind: str | None = None
 
     def __post_init__(self) -> None:
         if not _is_str(self.op) or self.op not in OPS:
             raise ValueError("LocalLookupResponse.op 必須是 list、query 或 finmind_query")
+        if self.source_kind is not None:
+            if not _is_str(self.source_kind):
+                raise TypeError("LocalLookupResponse.source_kind 必須是 str 或 None")
+            if self.source_kind not in SOURCE_KINDS:
+                raise ValueError("LocalLookupResponse.source_kind 必須屬固定集合")
         if type(self.ok) is not bool:
             raise TypeError("LocalLookupResponse.ok 必須是 bool")
         if self.reason_code is not None and not _is_str(self.reason_code):
@@ -230,6 +257,8 @@ class LocalLookupResponse:
             raise ValueError("LocalLookupResponse vm 僅限 query／finmind_query 成功或其 parse_failed")
         if self.op in VM_OPS and self.ok and self.vm is None:
             raise ValueError("LocalLookupResponse query／finmind_query 成功必須有 vm")
+        if self.source_kind is not None and not (self.op == OP_LIST and self.ok and not self.filenames):
+            raise ValueError("LocalLookupResponse source_kind 僅限 list 成功且 filenames 為空")
 
 
 # ── build_local_proof（建議、可刪）─────────────────────────────────────

@@ -85,6 +85,16 @@ TEXT_RESEARCH_DISABLED = "🤖 研究解釋：尚未啟用 ⬜"
 TEXT_LOCAL_FILE_LABEL = "本機日K檔選擇"
 TEXT_LOCAL_UNAVAILABLE = "本機日K檔功能目前無法使用"       # 所有拒絕類原因共用一句（不洩漏是哪個檢查失敗）
 TEXT_LOCAL_NO_FILES = "受控目錄內沒有可選的日K檔"
+#: ── 本機 FinMind 帳號查詢（#1199 R23.136／R23.137；P Copy 方向 F1–F5、F8；總管 R23.136 第 3 點核准，**逐字採用、不得改字**）──
+#: F6（量單位限制句）在 `stock_research_evidence.LIMITATION_FINMIND_VOLUME_UNIT`；F7（來源列＋抓取時間）見 `format_taipei_fetched_at_text`。
+#: 刻意不寫：查無此股／停牌／無成交／已驗證／官方／保證／使用者聲明；不回顯遠端訊息、token、URL、例外原文。
+TEXT_FINMIND_MODE_NOTE = "此功能僅供本機使用：以您自己的 FinMind 免費帳號查詢單一代號的日K，資料非即時；結果只用於本次畫面，不會公開。"   # F1（灰）
+TEXT_FINMIND_CREDENTIAL_MISSING = "尚未設定您的 FinMind 帳號憑證，無法查詢。"                                                        # F2（灰）
+TEXT_FINMIND_NO_DATA = "資料來源沒有回傳此代號在查詢區間的資料，原因無法判定；這不代表沒有交易。"                                       # F3（琥珀）
+TEXT_FINMIND_REJECTED = "資料來源拒絕了這次查詢，可能是憑證無效或額度已用完；請檢查您的 FinMind 帳號後再試。"                          # F4（灰）
+TEXT_FINMIND_TRANSIENT = "資料來源暫時無法回應，請稍後再試。"                                                                        # F5（紅卡；僅暫時性失敗）
+TEXT_FINMIND_RESULT_NOTE = "結果只在本次查詢顯示；操作其他控制項後請重新查詢。"                                                        # F8（灰；結果區附註）
+TEXT_FETCHED_AT_TAIPEI_FMT = "抓取時間 {stamp}（台北時間）"                                                                           # F7 的時間列（stamp＝YYYY-MM-DD HH:MM）
 #: 系統真的讀不到／檔案本身有問題 → 紅色「讀取失敗」：沿用 `quote_view` 既有文案（不新增第二套）。
 TEXT_LOCAL_FAILED_CHIP = CHIP_TEXT[QuoteViewState.FETCH_FAILED]
 TEXT_LOCAL_FAILED_NOTICE = NOTICE_TEXT[QuoteViewState.FETCH_FAILED] or ""
@@ -357,6 +367,20 @@ _COVER_ALIASES = {"ma20": ("MA20",), "ma240": ("MA240",), "bias20": ("乖離20�
                   "support": ("支撐壓力", "支撐"), "resistance": ("支撐壓力", "壓力")}
 
 
+_TAIPEI_UTC_OFFSET_SECONDS = 8 * 3600
+
+
+def format_taipei_fetched_at_text(fetched_at: object) -> str:
+    """F7（#1199 R23.137）：真抓取時間 → 「抓取時間 YYYY-MM-DD HH:MM（台北時間）」（截到分；⛔ 範例假值、⛔ 換算時區）。
+    **契約**：`fetched_at` 必須已是台北時區（UTC+8）的 aware datetime（L3 `_taipei_seconds` 已做同一時刻的真值轉換）；其他（非 datetime／naive／非 +08:00）
+    → `ValueError`（固定訊息、不回顯輸入）——本檔是純函式層、不 import `datetime`、不換算時區，故不替呼叫端「猜」。
+    **只供本機 FinMind 帳號來源使用**；既有本機日K／11549 來源的抓取時間格式不變。"""
+    offset = getattr(fetched_at, "utcoffset", lambda: None)()
+    if offset is None or not hasattr(fetched_at, "strftime") or offset.total_seconds() != _TAIPEI_UTC_OFFSET_SECONDS:
+        raise ValueError("抓取時間必須是台北時區（UTC+8）的 aware datetime")
+    return TEXT_FETCHED_AT_TAIPEI_FMT.format(stamp=fetched_at.strftime("%Y-%m-%d %H:%M"))
+
+
 def with_research_evidence(vm: LocalLookupResultVM, evidence: "StockResearchEvidence | None") -> LocalLookupResultVM:
     """把研究證據掛到結果 VM（見模組 docstring）。純函式、不改輸入；`evidence is None` → 回傳**同一個** `vm`。"""
     if evidence is None:
@@ -391,7 +415,12 @@ def with_research_evidence(vm: LocalLookupResultVM, evidence: "StockResearchEvid
         items = {i.key: i for i in evidence.items}
         reason_pairs = _evidence_missing_reasons(vm.indicators, items, FieldState.MISSING)
         fa = evidence.fetched_at
-        fetched = TEXT_FETCHED_AT_UNKNOWN if fa is None else f"抓取時間 {fa.isoformat()}"
+        if fa is None:
+            fetched = TEXT_FETCHED_AT_UNKNOWN
+        elif evidence.source_label == E.SOURCE_LABEL_FINMIND_LOCAL_ACCOUNT:          # F7：僅本機 FinMind 帳號來源用台北時間格式；其他來源逐字不變
+            fetched = format_taipei_fetched_at_text(fa)
+        else:
+            fetched = f"抓取時間 {fa.isoformat()}"
         source = f"來源 {evidence.source_label}"
         if evidence.source_user_declared:
             source = f"{source}{SOURCE_SEP}{TEXT_SOURCE_USER_DECLARED}"

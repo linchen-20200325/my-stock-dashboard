@@ -13,16 +13,19 @@ from html import escape
 from typing import NamedTuple
 
 from shared.ui2_contract.local_lookup_request import (
-    OP_LIST, OP_QUERY, REASON_BAD_REQUEST, REASON_FILE_INVALID, REASON_FILE_NOT_REGULAR, REASON_FILE_TOO_LARGE,
-    REASON_FILE_UNREADABLE, REASON_NO_REQUEST_CONTEXT, REASON_PARSE_FAILED, LocalLookupRequest, LocalLookupResponse,
-    LocalProof, build_local_proof,
+    FINMIND_FAILURE_KIND, FINMIND_FALLBACK_CODE, FINMIND_KIND_INVALID_SYMBOL, FINMIND_KIND_NO_CREDENTIAL, FINMIND_KIND_REJECTED,
+    FINMIND_KIND_TRANSIENT, OP_FINMIND_QUERY, OP_LIST, OP_QUERY, REASON_BAD_REQUEST, REASON_FILE_INVALID, REASON_FILE_NOT_REGULAR,
+    REASON_FILE_TOO_LARGE, REASON_FILE_UNREADABLE, REASON_NO_REQUEST_CONTEXT, REASON_PARSE_FAILED, SOURCE_KIND_FINMIND_ACCOUNT,
+    LocalLookupRequest, LocalLookupResponse, LocalProof, build_local_proof,
 )
 from shared.ui2_contract.local_lookup_result import (
-    TEXT_LOCAL_FAILED_CHIP, TEXT_LOCAL_FAILED_NOTICE, TEXT_LOCAL_FILE_LABEL, TEXT_LOCAL_NO_FILES, TEXT_LOCAL_UNAVAILABLE,
+    TEXT_FINMIND_CREDENTIAL_MISSING, TEXT_FINMIND_MODE_NOTE, TEXT_FINMIND_NO_DATA, TEXT_FINMIND_REJECTED,
+    TEXT_FINMIND_RESULT_NOTE, TEXT_FINMIND_TRANSIENT, TEXT_LOCAL_FAILED_CHIP, TEXT_LOCAL_FAILED_NOTICE, TEXT_LOCAL_FILE_LABEL,
+    TEXT_LOCAL_NO_FILES, TEXT_LOCAL_UNAVAILABLE,
 )
 from shared.ui2_contract.models import PageVM
 from shared.ui2_contract.pages import MODE_CURATED, MODE_LOOKUP
-from shared.ui2_contract.quote_view import QuoteView, QuoteViewState, build_quote_view
+from shared.ui2_contract.quote_view import CHIP_TEXT, NOTICE_TEXT, QuoteView, QuoteViewState, build_quote_view
 from shared.ui2_contract.target_selection import parse_ticker_input
 from shared.ui2_contract.text import LOOKUP_INPUT_LABEL, LOOKUP_SUBMIT_LABEL
 from shared.ui2_contract.tones import ChipTone
@@ -153,6 +156,33 @@ def call_local(local_lookup, op: str, *, symbol: str | None = None, filename: st
     return resp
 
 
+def call_finmind(local_lookup, symbol: str) -> LocalLookupResponse:
+    """**FinMind 模式唯一**呼叫注入 callable 的位置（與 `call_local` 分開；不重用它；本檔對 `local_lookup` 的直接呼叫恰兩處：這裡與 `call_local`）。
+    只由 `_render_finmind_block` 在「使用者明示提交」的那一輪呼叫，**每次提交至多呼叫一次**；其他任何 rerun 零呼叫（測試以 AST＋AppTest 計次鎖定）。
+
+    ① 重新取證據（`derive_local_proof`；拒絕＝固定碼，⛔ 呼叫 callable）→ ② 建 `finmind_query` 請求（symbol 必填、無 filename；ValueError／TypeError → `bad_request`）
+    → ③ `try/except Exception` 呼叫 callable（任何例外 → L0 固定碼 `FINMIND_FALLBACK_CODE`（＝暫時性失敗）＝紅「讀取失敗」；只 log 例外類別名；⛔ 訊息、⛔ 顯示）
+    → ④ 回傳型別／op 不符 → 同一固定碼。⚠️ 失敗碼只能用 finmind_query 允許的集合（L0 驗證；`file_*` 在此 op 是 ValueError），故不沿用 `call_local` 的 `file_unreadable`。
+    ⛔ 不存回傳值（不進 session／cache／檔）；呼叫端只在本輪畫出。"""
+    op = OP_FINMIND_QUERY
+    proof, code = _read_proof()
+    if proof is None:
+        return _fail_response(op, code or REASON_BAD_REQUEST)
+    try:
+        request = LocalLookupRequest(op=op, proof=proof, symbol=symbol)
+    except (ValueError, TypeError):
+        return _fail_response(op, REASON_BAD_REQUEST)
+    try:
+        resp = local_lookup(request)
+    except Exception as e:  # noqa: BLE001 — 本邊界的寬例外；固定分類，不帶任何原文（也不含憑證）
+        print(f"[ui2.local_lookup] failed: {exception_code(e)}")
+        return _fail_response(op, FINMIND_FALLBACK_CODE)
+    if not isinstance(resp, LocalLookupResponse) or resp.op != op:
+        print("[ui2.local_lookup] failed: bad_response")
+        return _fail_response(op, FINMIND_FALLBACK_CODE)
+    return resp
+
+
 def local_notice_html(code: str) -> str:
     """失敗／拒絕的固定畫面：`FAILED_CODES`＝紅「讀取失敗」（沿用 `quote_view` 文案）；其餘＝灰單一句（不洩漏哪個檢查失敗）。"""
     if code in LOCAL_FAILED_CODES:
@@ -170,6 +200,44 @@ def local_response_html(resp: LocalLookupResponse) -> str:
     return local_notice_html(resp.reason_code or REASON_BAD_REQUEST)
 
 
+def finmind_note_html(text: str, kind: str) -> str:
+    """FinMind 模式的灰色說明小字（F1 模式說明／F3 空表說明／F8 結果附註）：沿用既有 `.ui2-ll__note`（小字、淡色；⛔ 紅／琥珀）。"""
+    return f'<div class="ui2-ll__note" data-ui2-finmind-note="{escape(kind)}">{escape(text)}</div>'
+
+
+def _finmind_notice_html(chip: str, state: str, detail: str = "") -> str:
+    """FinMind 模式的固定提示卡（`state` 只是畫面分類標籤，⛔ 不是 L0 原因碼——失敗畫面不得印出任何固定原因碼）。"""
+    tail = f' <span class="ui2-row__detail">{escape(detail)}</span>' if detail else ""
+    return (f'<div class="ui2-ll" data-ui2-l1="local_lookup_notice" data-ui2-finmind-state="{escape(state)}">'
+            f'<div class="ui2-ll__status">{chip}{tail}</div></div>')
+
+
+def finmind_response_html(resp: LocalLookupResponse) -> str:
+    """FinMind 查詢回應 → 本輪結果 HTML（#1199 R23.137 分流；灰≠紅分離，v3 §02）。每個出口都附 F8（結果只在本次顯示）。
+
+    ok＋vm → 結果卡；`parse_failed`＋vm（缺值態：空表／資料不可信）→ 琥珀「資料未備（非 0）」卡＋F3（⛔「請稍後再試」、⛔ 盲重試）；
+    `credential_missing` → 灰＋F2（⛔ 畫成「未啟用」）；`fetch_rejected` → 灰＋F4；`fetch_transient` → 紅「讀取失敗」＋F5；
+    `bad_request` → 灰「代號無效」；其餘（含未知碼）一律沿既有固定灰字（fail-safe）。⛔ 回顯遠端訊息／token／URL／例外原文（回應物件本來就不帶）。"""
+    note = finmind_note_html(TEXT_FINMIND_RESULT_NOTE, "result")
+    if resp.vm is not None and (resp.ok or resp.reason_code == REASON_PARSE_FAILED):
+        extra = "" if resp.ok else finmind_note_html(TEXT_FINMIND_NO_DATA, "no_data")
+        return local_lookup_result_html(resp.vm) + extra + note
+    code = resp.reason_code or REASON_BAD_REQUEST
+    kind = FINMIND_FAILURE_KIND.get(code)          # 原因碼→畫面分類的對映只在 L0（單一真相源）
+    if kind == FINMIND_KIND_NO_CREDENTIAL:
+        body = _finmind_notice_html(chip_html(TEXT_FINMIND_CREDENTIAL_MISSING, ChipTone.NEUTRAL_INFO), kind)
+    elif kind == FINMIND_KIND_REJECTED:
+        body = _finmind_notice_html(chip_html(TEXT_FINMIND_REJECTED, ChipTone.NEUTRAL_INFO), kind)
+    elif kind == FINMIND_KIND_TRANSIENT:
+        body = _finmind_notice_html(chip_html(TEXT_LOCAL_FAILED_CHIP, ChipTone.DANGER), kind, TEXT_FINMIND_TRANSIENT)
+    elif kind == FINMIND_KIND_INVALID_SYMBOL:
+        body = _finmind_notice_html(chip_html(CHIP_TEXT[QuoteViewState.SELECTION_INVALID], ChipTone.NEUTRAL_INFO), kind,
+                                    NOTICE_TEXT[QuoteViewState.SELECTION_INVALID] or "")
+    else:       # 未知碼／拒絕類（not_enabled、bind／host／proxy／hosted…）／缺 vm 的 parse_failed：一律既有固定灰字（不洩漏原因；⛔ 紅）
+        body = _finmind_notice_html(chip_html(TEXT_LOCAL_UNAVAILABLE, ChipTone.NEUTRAL_INFO), "unavailable")
+    return body + note
+
+
 class LocalOutcome(NamedTuple):
     """`_render_local_block` 的結果：`html`＝要畫在結果區的 HTML（無則 None）；`replaces_lookup`＝結果區不得再畫 FAKE／舊查詢區；
     `query_shown`＝本次渲染確實執行並顯示了查詢（成功、缺值或失敗皆算）→ 查詢摘要卡不再渲染（其「尚未開放」字樣與結果矛盾）。"""
@@ -178,7 +246,26 @@ class LocalOutcome(NamedTuple):
     query_shown: bool
 
 
-def _render_local_block(placeholder: str, local_lookup, *, show_result: bool) -> LocalOutcome:
+def _render_finmind_block(placeholder: str, local_lookup) -> LocalOutcome:
+    """本機 FinMind 帳號查詢（#1199 R23.136／R23.137；事件式單次取數）：代號輸入＋送出鈕（st.form）。
+
+    **只有使用者按下送出鈕的那一輪**才呼叫 `call_finmind`（至多一次）；其他任何 rerun（切模式／切頁／其他 widget）`submitted` 為 False＝**零呼叫**。
+    結果只在該提交輪畫出：⛔ 不存 session（本函式不寫任何 `session_state`；唯一的狀態是 form 內 text_input 自己的 widget 值）、⛔ cache、⛔ 持久化；
+    下一次互動後結果消失，畫面以 F8 如實說明。代號不合法＝灰字、零呼叫。
+    **不沿用** CSV 路徑「已送出代號等於目前代號就每次 rerun 重查」的行為（那在此會變成每次 rerun 都連網取數）。"""
+    with st.form(KEY_LOOKUP_FORM, border=False):
+        raw = st.text_input(LOOKUP_INPUT_LABEL, key=KEY_LOOKUP_TEXT, placeholder=placeholder,
+                            label_visibility="collapsed")
+        submitted = st.form_submit_button(LOOKUP_SUBMIT_LABEL)
+    _md(finmind_note_html(TEXT_FINMIND_MODE_NOTE, "mode"))                          # F1（灰）
+    view = lookup_submission_view(raw) if submitted else None
+    if view is None or not view.symbol:                                             # 未提交（尚未查詢）或代號無效：灰色狀態列，零呼叫
+        _md(lookup_status_html(view.state if view is not None else QuoteViewState.NOT_LOADED, None))
+        return LocalOutcome(None, False, False)
+    return LocalOutcome(finmind_response_html(call_finmind(local_lookup, view.symbol)), True, True)
+
+
+def _render_local_block(placeholder: str, local_lookup, *, show_result: bool, search=None) -> LocalOutcome:
     """代號輸入＋本機日K檔選擇（同一個 form）。
 
     session_state 只寫 `ui2_` 前綴常數 key、值為 str；⛔ 存 vm／資料。每次渲染都重新 list（受控目錄可能變動）。
@@ -186,6 +273,12 @@ def _render_local_block(placeholder: str, local_lookup, *, show_result: bool) ->
     否則清掉查詢旗標（不顯示舊結果）——涵蓋：檔案消失（選單回預設）、切頁再回來（widget 狀態被清空）、換代號。
     清單不可用／空 → 退回原代號輸入，並在兩個模式都顯示固定灰字說明（不洩漏原因碼）。"""
     listing = call_local(local_lookup, OP_LIST)
+    if listing.ok and listing.source_kind == SOURCE_KIND_FINMIND_ACCOUNT:      # R23.137 模式探知：FinMind 帳號模式（無資料、無網路）→ 另一條路徑；CSV 路徑逐字不變
+        if not show_result:                                                      # 「市場精選」模式：維持原 disabled 搜尋框（與旗標關相同；此模式不取數、不畫表單）
+            if search is not None:
+                _md(search_html(search))
+            return LocalOutcome(None, False, False)
+        return _render_finmind_block(placeholder, local_lookup)
     names = listing.filenames if listing.ok else ()
     if not listing.ok or not names:
         _render_lookup_input(placeholder)
@@ -258,7 +351,7 @@ def _render(vm: PageVM, *, lookup_input: bool, local_lookup=None) -> None:
     # ② 搜尋框＋搜尋 CTA（兩模式都在）。lookup_input 預設關＝與原路徑逐字相同；開＝頂端輸入元件取代 disabled searchbox。
     local = LocalOutcome(None, False, False)
     if local_lookup is not None:
-        local = _render_local_block(t.search.placeholder, local_lookup, show_result=(mode == MODE_LOOKUP))
+        local = _render_local_block(t.search.placeholder, local_lookup, show_result=(mode == MODE_LOOKUP), search=t.search)
     elif lookup_input:
         _render_lookup_input(t.search.placeholder)
     else:

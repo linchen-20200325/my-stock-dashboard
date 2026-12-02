@@ -295,6 +295,135 @@ class TestGates:
         assert dataclasses.replace(c.vm, research_evidence=None) == a.vm
 
 
+def run_list(proof=PROOF, **over):
+    """薄入口、`list` 操作（R23.137 模式探知）。"""
+    kw = dict(KW)
+    kw.update(over)
+    kw.setdefault("environ", dict(ENV_OK))
+    return svc.run_local_lookup_with_research_evidence(LocalLookupRequest(REQ.OP_LIST, proof), **kw)
+
+
+class TestModeProbe:
+    """R23.137：L5 以 `list` 探知「目前是本機 FinMind 帳號模式」——無資料、不取數、不讀 token、不碰檔案系統；閘門與 `finmind_query` 同一組私有 helper。"""
+
+    def test_finmind_only_list_is_ok_with_source_kind_and_nothing_else(self, monkeypatch):
+        f = install_fetch(monkeypatch, RecordingFetch())
+        env = SpyEnv(ENV_OK)
+        r = run_list(environ=env)
+        assert (r.op, r.ok, r.reason_code, r.filenames, r.vm, r.source_kind) == ("list", True, None, (), None, REQ.SOURCE_KIND_FINMIND_ACCOUNT)
+        assert f.calls == [] and "FINMIND_TOKEN" not in env.reads            # 不取數、不讀 token
+
+    def test_probe_works_without_a_token_credential_missing_is_decided_only_at_submit(self, monkeypatch):
+        f = install_fetch(monkeypatch, RecordingFetch())
+        r = run_list(environ={"UI2_LOCAL_FINMIND": "1"})
+        assert r.ok and r.source_kind == REQ.SOURCE_KIND_FINMIND_ACCOUNT and f.calls == []
+
+    def test_probe_touches_no_file_system(self, monkeypatch):
+        """只記錄「本執行緒」對檔案系統 API 的呼叫（不改變行為、不影響其他執行緒／pytest 內部）；探針本身應為 0 次。"""
+        import builtins
+        import os
+        import threading
+        me = threading.get_ident()
+        seen: list[str] = []
+
+        def wrap(mod, name):
+            real = getattr(mod, name)
+
+            def f(*a, **k):
+                if threading.get_ident() == me and watching:
+                    seen.append(name)
+                return real(*a, **k)
+            monkeypatch.setattr(mod, name, f)
+
+        watching = False
+        for name in ("scandir", "listdir", "stat", "lstat"):
+            wrap(os, name)
+        wrap(builtins, "open")
+        install_fetch(monkeypatch, RecordingFetch())
+        watching = True
+        try:
+            r = run_list(environ={"UI2_LOCAL_FINMIND": "1"}, cwd="/home/someone", repo_root="/home/other")
+        finally:
+            watching = False
+        assert r.ok and r.source_kind == REQ.SOURCE_KIND_FINMIND_ACCOUNT
+        assert seen == [] or set(seen) <= {"stat", "lstat"}, seen          # 不開檔、不列目錄；（共用 helper `_resolve_roots` 的 resolve 可能 lstat，不算讀資料夾內容）
+        assert not {"scandir", "listdir", "open"} & set(seen)
+
+    @pytest.mark.parametrize("flag", [None, "", "0", "true", "True", "yes", "1 ", " 1", "01", "11", "on"])
+    def test_flag_must_be_exactly_one(self, monkeypatch, flag):
+        f = install_fetch(monkeypatch, RecordingFetch())
+        r = run_list(environ={"FINMIND_TOKEN": TOKEN, **({} if flag is None else {"UI2_LOCAL_FINMIND": flag})})
+        assert (r.ok, r.reason_code, r.source_kind) == (False, REASON_NOT_ENABLED, None) and f.calls == []
+
+    @pytest.mark.parametrize("csv_value", ["/some/dir", " ", "x"])
+    def test_both_flags_fail_closed_for_list(self, monkeypatch, csv_value):
+        f = install_fetch(monkeypatch, RecordingFetch())
+        r = run_list(environ={"UI2_LOCAL_OHLCV_DIR": csv_value, "UI2_LOCAL_FINMIND": "1", "FINMIND_TOKEN": TOKEN})
+        assert (r.ok, r.reason_code, r.source_kind, r.filenames) == (False, REASON_NOT_ENABLED, None, ()) and f.calls == []
+
+    def test_empty_csv_value_does_not_count_as_a_second_flag(self, monkeypatch):
+        install_fetch(monkeypatch, RecordingFetch())
+        assert run_list(environ={"UI2_LOCAL_OHLCV_DIR": "", "UI2_LOCAL_FINMIND": "1"}).ok
+
+    @pytest.mark.parametrize("os_name", ["nt", "java", "", 5])
+    def test_non_posix_not_enabled(self, os_name):
+        r = run_list(os_name=os_name)
+        assert (r.ok, r.reason_code) == (False, REASON_NOT_ENABLED)
+
+    @pytest.mark.parametrize("proof,code", [
+        (build_local_proof("0.0.0.0", {"Host": "localhost"}), REASON_BIND_NOT_LOOPBACK),
+        (build_local_proof("127.0.0.1", None), REASON_NO_REQUEST_CONTEXT),
+        (build_local_proof("127.0.0.1", {"Host": "example.com"}), REASON_HOST_NOT_LOOPBACK),
+        (build_local_proof("127.0.0.1", {"Host": "localhost", "X-Forwarded-For": "1.2.3.4"}), REASON_PROXY_HEADERS_PRESENT),
+    ])
+    def test_loopback_proof_gates_the_probe_like_the_query(self, proof, code):
+        assert run_list(proof=proof).reason_code == code and run(proof=proof).reason_code == code     # 同一組判定（無第二套）
+
+    @pytest.mark.parametrize("kw,env_extra", [
+        (dict(cwd="/mount/src/app"), {}), (dict(repo_root="/mount/src/my-repo"), {}),
+        ({}, {"STREAMLIT_SHARING_MODE": "1"}), ({}, {"STREAMLIT_RUNTIME_ENV": "cloud"}),
+    ])
+    def test_hosted_negative_evidence_gates_the_probe(self, kw, env_extra):
+        r = run_list(environ={**ENV_OK, **env_extra}, **kw)
+        assert (r.ok, r.reason_code, r.source_kind) == (False, REASON_HOSTED_RUNTIME, None)
+
+    def test_cwd_unavailable_fails_closed(self, monkeypatch):
+        import os
+        monkeypatch.setattr(os, "getcwd", lambda: (_ for _ in ()).throw(OSError("gone")))
+        r = svc.run_local_lookup_with_research_evidence(LocalLookupRequest(REQ.OP_LIST, PROOF), environ=dict(ENV_OK), now=NOW,
+                                                        os_name="posix", repo_root=str(ROOT))
+        assert (r.ok, r.reason_code) == (False, REASON_HOSTED_RUNTIME)
+
+    def test_csv_query_is_still_not_enabled_in_finmind_only_mode(self):
+        r = svc.run_local_lookup_with_research_evidence(
+            LocalLookupRequest("query", PROOF, symbol="0050", filename="a.csv"), environ=dict(ENV_OK), **KW)
+        assert (r.ok, r.reason_code) == (False, REASON_NOT_ENABLED)
+
+    def test_csv_only_list_is_unchanged_and_has_no_source_kind(self, tmp_path):
+        d = tmp_path / "data"
+        d.mkdir()
+        (d / "a.csv").write_text("x", encoding="utf-8")
+        r = run_list(environ={"UI2_LOCAL_OHLCV_DIR": str(d)}, cwd=str(tmp_path / "elsewhere-not-needed"), repo_root=str(ROOT))
+        assert r.source_kind is None                                                      # CSV 回應沒有來源種類標記（不論成功與否）
+
+    def test_all_three_public_entries_route_the_probe_identically(self):
+        a = svc.run_local_lookup(LocalLookupRequest(REQ.OP_LIST, PROOF), environ=dict(ENV_OK), **KW)
+        b, ev = svc.run_local_lookup_with_evidence(LocalLookupRequest(REQ.OP_LIST, PROOF), environ=dict(ENV_OK), **KW)
+        c = run_list()
+        assert a == b == c and ev is None and a.source_kind == REQ.SOURCE_KIND_FINMIND_ACCOUNT
+
+    def test_probe_function_is_gated_before_returning_ok_and_never_fetches_or_reads_the_token(self):
+        fn = _fn("_finmind_mode_probe")
+        names = {n.id for n in ast.walk(fn) if isinstance(n, ast.Name)}
+        assert "fetch_stock_latest_ohlcv" not in names and "ENV_FINMIND_TOKEN" not in names and "parse_ticker_input" not in names
+        calls = {n.func.id for n in ast.walk(fn) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)}
+        assert {"_check_proof", "_hosted", "_resolve_roots"} <= calls and not calls & {"open", "print", "fetch_stock_latest_ohlcv"}
+        ok_line = min(n.lineno for n in ast.walk(fn) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "LocalLookupResponse")
+        for gate in ("ENV_LOCAL_FINMIND", "ENV_LOCAL_OHLCV_DIR", "_check_proof", "_hosted"):
+            assert min(n.lineno for n in ast.walk(fn) if (isinstance(n, ast.Name) and n.id == gate)) < ok_line, gate
+        assert not [n for n in ast.walk(fn) if isinstance(n, ast.Attribute) and n.attr in ("scandir", "listdir", "stat", "open", "read_text")]
+
+
 class TestMutualExclusion:
     """三態互斥（關／CSV／FinMind）：兩個旗標同時設定 → fail closed（不取數、不讀 token）。"""
 
@@ -395,7 +524,7 @@ class TestSuccess:
         vm = r.vm
         assert vm.has_data and vm.state is QuoteViewState.OK and vm.symbol == "0050"
         assert vm.as_of_text == "資料日 2026-11-26"
-        assert vm.fetched_at_text == "抓取時間 2026-11-27T16:30:00+08:00"          # 台北時間（真值轉換：08:30 UTC＝16:30 台北）；≠ 資料日
+        assert vm.fetched_at_text == "抓取時間 2026-11-27 16:30（台北時間）"          # F7（R23.137）：台北時間（真值轉換：08:30 UTC＝16:30 台北；截到分）；≠ 資料日
         assert vm.source_text == f"來源 {FM_LABEL}"                               # 沒有「使用者自述」尾綴、沒有工程字樣 raw_http
         assert vm.close_text == "100.20"                                            # 合成：100 + 0.1*2
         assert [cell(vm, k).value_text for k in ("open", "high", "low", "close")] == ["100.00", "101.20", "99.20", "100.20"]
@@ -406,12 +535,12 @@ class TestSuccess:
         r, ev = run_ev(now=datetime(2026, 11, 27, 8, 30, 45, 678901, tzinfo=timezone.utc))
         assert ev.fetched_at.utcoffset() == timedelta(hours=8)
         assert ev.fetched_at == datetime(2026, 11, 27, 8, 30, 45, tzinfo=timezone.utc)      # 同一時刻（截到秒）
-        assert r.vm.fetched_at_text == "抓取時間 2026-11-27T16:30:45+08:00"
+        assert r.vm.fetched_at_text == "抓取時間 2026-11-27 16:30（台北時間）"      # F7：截到分（秒不顯示）；證據物件仍保留秒
 
     def test_fetched_at_crossing_midnight_taipei(self, monkeypatch):
         real_fetch_with(monkeypatch, synth_rows(3))
         r = run(now=datetime(2026, 11, 27, 17, 0, tzinfo=timezone.utc))                   # 台北 11-28 01:00
-        assert r.vm.fetched_at_text == "抓取時間 2026-11-28T01:00:00+08:00"
+        assert r.vm.fetched_at_text == "抓取時間 2026-11-28 01:00（台北時間）"      # F7：跨日以台北日期為準
 
     def test_no_forbidden_wording_anywhere(self, monkeypatch):
         r = self._ok(monkeypatch, 3)
@@ -457,7 +586,7 @@ class TestSuccess:
     def test_vm_and_evidence_agree_on_source(self, monkeypatch):
         vm = self._ok(monkeypatch, 3).vm
         assert vm.source_text == vm.research_evidence.source_text == f"來源 {FM_LABEL}"
-        assert vm.research_evidence.fetched_at_text == vm.fetched_at_text == "抓取時間 2026-11-27T16:30:00+08:00"
+        assert vm.research_evidence.fetched_at_text == vm.fetched_at_text == "抓取時間 2026-11-27 16:30（台北時間）"   # F7：VM 與證據區同一格式
 
     def test_one_bar_indicators_missing_not_zero(self, monkeypatch):
         vm = self._ok(monkeypatch, 1).vm
@@ -841,7 +970,7 @@ class TestEndToEndThroughRealStrictClient:
 
 SVC_TREE = ast.parse(SVC_PATH.read_text(encoding="utf-8"))
 SVC_SRC = SVC_PATH.read_text(encoding="utf-8")
-FINMIND_FUNCS = ("_taipei_seconds", "_finmind_missing", "_assemble_finmind", "_finmind_from_result", "_finmind_lookup")
+FINMIND_FUNCS = ("_taipei_seconds", "_finmind_missing", "_assemble_finmind", "_finmind_from_result", "_finmind_lookup", "_finmind_mode_probe")
 
 
 def _fn(name, tree=SVC_TREE):
@@ -926,7 +1055,13 @@ class TestStaticGuards:
             assert forbidden not in svc.ENV_LOCAL_FINMIND                         # 不違反既有 scan_production 規則（env 名不得含這三串）
         offenders = [p.relative_to(ROOT).as_posix() for p in _production_py()
                      if p != SVC_PATH and "UI2_LOCAL_FINMIND" in p.read_text(encoding="utf-8", errors="ignore")]
-        assert offenders == [], offenders                                          # 本批（階段 1）只有 service 引用新旗標；接線屬階段 2
+        assert offenders == ["app_ui2.py"], offenders                              # 階段 2：旗標只准 service 與 app_ui2.py（L6 opt-in 函式內唯一一個 os.environ.get 字面值）引用；其餘 production 檔一律不得
+        tree = ast.parse((ROOT / "app_ui2.py").read_text(encoding="utf-8"))
+        hits = [n for n in ast.walk(tree) if isinstance(n, ast.Constant) and n.value == "UI2_LOCAL_FINMIND"]
+        doc_ids = {id(f.value) for n in ast.walk(tree) if isinstance(n, (ast.Module, ast.FunctionDef)) and n.body
+                   for f in n.body[:1] if isinstance(f, ast.Expr) and isinstance(f.value, ast.Constant)}
+        code_hits = [n for n in hits if id(n) not in doc_ids]
+        assert len(code_hits) == 1                                                 # 非 docstring 的字面值恰一個（opt-in 函式內 os.environ.get 的第一個參數；形狀鎖見 test_stock_local_lookup_service.check_app_ui2_source）
 
     def test_basis_and_declared_literals_are_false_only(self):
         for name in ("_assemble_finmind",):
@@ -988,4 +1123,4 @@ class TestStaticGuards:
             t = p.read_text(encoding="utf-8", errors="ignore")
             if "OP_FINMIND_QUERY" in t or "finmind_query" in t:
                 offenders.append(p.relative_to(ROOT).as_posix())
-        assert offenders == [], offenders                                          # 階段 1：L5／L6 零引用（接線屬階段 2）
+        assert offenders == ["src/ui2/views/target.py"], offenders                 # 階段 2：除 service 與 L0 契約外，只有 L5 `views/target.py`（`call_finmind` 單一呼叫點）；L6 `app_ui2.py`、其餘檔一律零引用
