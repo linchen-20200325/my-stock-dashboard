@@ -529,7 +529,8 @@ def test_chart_takes_exactly_the_primary_slot_position(monkeypatch):
     assert 'data-ui2-l1="primary_chart"' in chunks[i_l1 + 1]
     assert 'data-ui2-delta="1"' in chunks[i_l1 + 2]
     assert 'class="ui2-grid"' in chunks[i_l1 + 3]
-    assert 'data-ui2-l1="onebrain"' in chunks[i_l1 + 4]
+    assert 'data-ui2-l1="official_market_day"' in chunks[i_l1 + 4]          # R23.162 O-1a：指標卡之後、OneBrain 之前
+    assert 'data-ui2-l1="onebrain"' in chunks[i_l1 + 5]
     # 與空槽版逐塊相同（只差 Primary 那一塊）
     slot_vm = dataclasses.replace(vm, context=dataclasses.replace(vm.context, kbar=None))
     slot_chunks = _render(slot_vm, monkeypatch)
@@ -1103,7 +1104,8 @@ def test_picker_sits_after_the_chart_and_before_delta_only_when_the_vm_has_a_kba
     assert 'data-ui2-l1="primary_chart"' in ev[i_l1 + 1]                    # 圖（含圖例、附註、資料日）
     assert ev[i_l1 + 2] == PICKER_MARK                                          # 圖之後
     assert 'data-ui2-delta="1"' in ev[i_l1 + 3]                                # 今日變化之前
-    assert 'class="ui2-grid"' in ev[i_l1 + 4] and 'data-ui2-l1="onebrain"' in ev[i_l1 + 5]   # DEC-157 頁序不變
+    assert 'class="ui2-grid"' in ev[i_l1 + 4] and 'data-ui2-l1="official_market_day"' in ev[i_l1 + 5]   # R23.162 O-1a：指標卡之後、OneBrain 之前
+    assert 'data-ui2-l1="onebrain"' in ev[i_l1 + 6]                              # DEC-157 頁序不變（OneBrain 仍在指標卡之後）
     assert ev.count(PICKER_MARK) == 1
     # 沒有日 K 事實（FAKE 軸／無 kbar 的 snapshot）→ 誠實空槽，沒有 radio
     for slot_vm in (get_real_page_vm(P4_MARKET, _snapshots()["loaded"]), get_preview_page_vm(P4_MARKET, "loaded")):

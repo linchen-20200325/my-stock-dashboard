@@ -15,6 +15,11 @@ P2 實作形態（線框 F-5 (ii)）：OneBrain 取 VM 既有 L1 section 原樣�
 資料日）之後、「今日變化」之前，加一組**圖外**原生 `st.radio`（horizontal，列標籤「期間」，選項「20 日／60 日」，預設 20；R20 客戶取代前版：120 日另案）。
 本檔只畫 widget、不讀資料；所選值由殼（`shell/app.py`）讀 session 後傳給 feed（`read_real_snapshot(days=)`）。
 FAKE（VM 無日 K 事實＝誠實空槽）與其他頁不渲染本 widget。⛔ 252／縮放／捲動／降採樣；⛔ 圖 SVG／HTML 內任何控制項。
+
+「大盤當日資料」獨立區塊（2026-12-03；#1199 R23.162 c7352046385 客戶核准 O-1a；DEC-181 本機隔離單次取數**例外，僅此切片**）：
+核心指標卡之後、🤖 OneBrain Outlook 之前（⛔ 不在 OneBrain 槽內、⛔ 不併入台股卡／日 K）。旗標關（`market_day is None`）＝標題＋灰字「功能目前無法使用」，不取數；
+旗標開＝先以 `probe`（只過閘門、不連網）決定要不要畫「讀取一次大盤資料」鈕，**只有該鈕被按下的那一輪**才 `read`（事件式單次；結果不存 session／cache／檔，下一次任何互動即消失）。
+本檔只畫 VM；取數在 L6 注入的 L3 薄服務，⛔ 本檔 import src.data／requests、⛔ 接 `real_feed`（rerun 隱式取數）。官方原值：收盤＋官方漲跌點數＋資料日／抓取時間／顯名；⛔ 成交量／成交金額、⛔ 走勢、⛔ 自算。
 """
 from __future__ import annotations
 
@@ -22,9 +27,19 @@ from html import escape
 
 import streamlit as st
 
-from shared.ui2_contract.models import PageVM
-from src.ui2.components.html import delta_below_html, kbar_chart_html, market_l1_html, primary_slot_html
+from shared.ui2_contract.local_lookup_request import LocalProof
+from shared.ui2_contract.models import FieldState, PageVM
+from shared.ui2_contract.official_market_day import (
+    GATE_REASON_CODES, OP_PROBE, OP_READ, REASON_BAD_REQUEST, TEXT_BUTTON_LABEL, MarketDayRequest, MarketDayResponse,
+    OfficialMarketDayVM,
+)
+from src.services.ui2.real_canonical import exception_code
+from src.ui2.components.html import (
+    delta_below_html, kbar_chart_html, market_l1_html, official_market_day_head_html, official_market_day_unavailable_html,
+    official_market_day_unavailable_note_html, official_market_day_vm_html, primary_slot_html,
+)
 from src.ui2.views._page import _md, render_cards, render_sections, render_title, section_l1_html
+from src.ui2.views.target import derive_local_proof
 
 ONEBRAIN_SECTION_ID = "onebrain"
 TWII_CARD_ID = "twii"
@@ -36,6 +51,11 @@ KEY_KBAR_DAYS_BOX = "ui2_kbar_days_box"     # container key（CSS／量測錨點
 KBAR_DAY_OPTIONS: tuple[int, ...] = (20, 60)
 KBAR_DAYS_DEFAULT = KBAR_DAY_OPTIONS[0]
 KBAR_DAYS_LABEL = "期間"
+
+#: 📊「大盤當日資料」區塊（R23.162 O-1a）：明示按鈕的 widget key（純 UI 狀態；`ui2_` 前綴＋模組頂層字串常數，G9）與區塊容器 key（錨點；非 session_state）。
+#: ⛔ 本檔不存任何結果進 session／cache／檔：結果只在按下按鈕的那一輪畫出，下一次任何互動即消失（`st.button` 只在被按的那一輪回 True）。
+KEY_MARKET_DAY_READ = "ui2_market_day_read"
+KEY_MARKET_DAY_BOX = "ui2_market_day_box"
 
 
 def kbar_days_label(days: int) -> str:
@@ -49,7 +69,71 @@ def _kbar_period_picker() -> None:
         st.radio(KBAR_DAYS_LABEL, KBAR_DAY_OPTIONS, key=KEY_KBAR_DAYS, horizontal=True, format_func=kbar_days_label)
 
 
-def render(vm: PageVM) -> None:
+# ════════════════════════════════════════════════════════════════════
+# 📊「大盤當日資料」（R23.162 客戶核准 O-1a；DEC-181 本機隔離單次取數**例外**，僅此切片）。
+# L5 邊界：⛔ import src.data／requests／任何取數實作；只呼叫 L6 注入的 callable（接 `MarketDayRequest`、回 `MarketDayResponse`）。
+# 旗標關（`market_day is None`）＝標題＋灰字「功能目前無法使用」（P 線框）；注入後仍先 `probe`（只過閘門、不連網）：不通過＝同一句灰字；
+# 通過＝畫明示按鈕；**只有按鈕被按下的那一輪**才 `read`（每次按下至多一次），其他任何 rerun 零呼叫。
+# ════════════════════════════════════════════════════════════════════
+def _read_proof() -> tuple[LocalProof | None, str | None]:
+    """極薄的 Streamlit 讀取（取不到＝None，不 raise；L5 不讀環境／secrets）。證據的轉換與判斷交 `derive_local_proof`（L3 另行重驗）。"""
+    try:
+        raw = st.context.headers
+    except Exception:  # noqa: BLE001
+        raw = None
+    try:
+        bind = st.get_option("server.address")
+    except Exception:  # noqa: BLE001
+        bind = None
+    return derive_local_proof(raw, bind)
+
+
+def call_market_day(market_day, op: str) -> MarketDayResponse:
+    """**唯一**呼叫注入 callable 的位置（probe／read 都經這裡；測試以 AST 鎖定本檔只有一個對 `market_day` 的呼叫）。
+
+    每次呼叫都重新取證據（取不到＝固定拒絕碼、⛔ 呼叫 callable）→ 建請求 → `try/except Exception` 呼叫（任何例外：probe＝閘門關；read＝紅色「讀取失敗」，
+    只 log 例外類別名、⛔ 訊息／顯示）→ 回傳型別或 op 不符視同例外。"""
+    proof, code = _read_proof()
+    if proof is None:
+        return MarketDayResponse(op=op, ok=False, reason_code=code if code in GATE_REASON_CODES else REASON_BAD_REQUEST)
+    try:
+        request = MarketDayRequest(op=op, proof=proof)
+    except (ValueError, TypeError):
+        return MarketDayResponse(op=op, ok=False, reason_code=REASON_BAD_REQUEST)
+    try:
+        resp = market_day(request)
+    except Exception as e:  # noqa: BLE001 — 本邊界唯一的寬例外；固定分類，不帶任何原文
+        print(f"[ui2.market_day] failed: {exception_code(e)}")
+        return _unexpected(op)
+    if not isinstance(resp, MarketDayResponse) or resp.op != op:
+        print("[ui2.market_day] failed: bad_response")
+        return _unexpected(op)
+    return resp
+
+
+def _unexpected(op: str) -> MarketDayResponse:
+    if op == OP_READ:
+        return MarketDayResponse(op=OP_READ, ok=True, vm=OfficialMarketDayVM(state=FieldState.UNAVAILABLE))
+    return MarketDayResponse(op=op, ok=False, reason_code=REASON_BAD_REQUEST)
+
+
+def render_official_market_day(market_day) -> None:
+    """市場頁「大盤當日資料」獨立區塊（核心卡之後、OneBrain 之前）。`market_day`＝L6 注入的 callable 或 None（旗標關）。"""
+    with st.container(key=KEY_MARKET_DAY_BOX):
+        if market_day is None or not call_market_day(market_day, OP_PROBE).ok:
+            _md(official_market_day_unavailable_html())
+            return
+        _md(official_market_day_head_html())
+        clicked = st.button(TEXT_BUTTON_LABEL, key=KEY_MARKET_DAY_READ)
+        if clicked:                               # 事件式單次：只有這一輪取數；結果不存 session／cache／檔
+            resp = call_market_day(market_day, OP_READ)
+            if resp.ok and resp.vm is not None:
+                _md(official_market_day_vm_html(resp.vm))
+            else:                                  # 按下時閘門已不成立（例如 headers 消失）：同一句灰字，⛔ 原因碼
+                _md(official_market_day_unavailable_note_html())
+
+
+def render(vm: PageVM, market_day=None) -> None:
     render_title(vm)
     _md(market_l1_html(vm.context.first_screen, vm.context.main_risk))
     # Issue #1108（方向 B）：台股 Primary（日 K 主圖／誠實空槽）→ 核心指標卡 → 🤖 OneBrain Outlook（內容不變，只動位置）。
@@ -64,6 +148,7 @@ def render(vm: PageVM) -> None:
     if vm.context.delta is not None:
         _md(delta_below_html(vm.context.delta))
     render_cards(vm)
+    render_official_market_day(market_day)     # R23.162 O-1a：核心卡之後、OneBrain 之前的獨立區塊（旗標關＝標題＋灰字，不取數）
     onebrain = next((s for s in vm.context.sections if s.section_id == ONEBRAIN_SECTION_ID and s.level == "L1"), None)
     if onebrain is not None:
         _md(f'<div class="ui2-m-onebrain" data-ui2-l1="onebrain">{section_l1_html(onebrain)}</div>')

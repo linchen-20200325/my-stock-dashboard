@@ -1,0 +1,208 @@
+"""tests/test_official_market_day_contract.py — `shared/ui2_contract/official_market_day.py`（R23.162 O-1a 的 L0 契約）。
+
+⚠️ 數值與日期全部是**合成**（不是官方回應）。純離線、不讀時鐘。
+鎖定：四態（缺值不帶數字、不補 0）／逾期態／單日（VM 沒有成交量、成交金額、筆數欄位）／漲跌點數原值格式（保留負號、不自算）／
+顯名常數（G 建議格式；資料日由列填入）／字串逐字出自 P 線框 c7351458224 第四節或既有常數／請求回應不變量。
+"""
+from __future__ import annotations
+
+import dataclasses
+import re
+from pathlib import Path
+
+import pytest
+
+from shared.ui2_contract import official_market_day as MD
+from shared.ui2_contract.local_lookup_request import LocalProof
+from shared.ui2_contract.models import FieldState, JudgementState
+from shared.ui2_contract.quote_view import CHIP_TEXT, QuoteViewState
+
+ROOT = Path(__file__).resolve().parent.parent
+PROOF = LocalProof(bind_address="127.0.0.1", headers_present=True, request_host="127.0.0.1", proxy_header_names=())
+AS_OF = "2026-12-01"
+FETCHED = "抓取時間 2026-12-02 21:56（台北時間）"
+
+
+def ok_vm(**kw):
+    base = dict(state=FieldState.OK, close_text="21,000.50", change_text="-123.45", as_of=AS_OF, fetched_at_text=FETCHED,
+                source_text=MD.source_credit(AS_OF))
+    base.update(kw)
+    return MD.OfficialMarketDayVM(**base)
+
+
+# ═════════════════════ 逐字（獨立重寫，不引用 L0 常數；改字即紅燈）═════════════════════
+class TestVerbatimCopy:
+    def test_p_wireframe_strings(self):
+        assert MD.TEXT_BLOCK_TITLE == "大盤當日資料（證交所開放資料，僅本機單次讀取）"
+        assert MD.TEXT_BUTTON_LABEL == "讀取一次大盤資料"
+        assert MD.TEXT_UNAVAILABLE == "功能目前無法使用"
+        assert MD.TEXT_CLOSE_LABEL == "收盤指數" and MD.TEXT_CHANGE_LABEL == "漲跌點數"
+        assert MD.TEXT_POINTS_UNIT == "點" and MD.TEXT_CHANGE_SUFFIX == "（官方原值）"
+        assert MD.TEXT_AS_OF_FMT.format(as_of=AS_OF) == "資料日 2026-12-01"
+        assert MD.TEXT_SOURCE_LABEL == "來源："
+        assert MD.TEXT_SCOPE_NOTE == "僅單日，不含走勢；成交量與成交金額單位官方未載，不顯示。"
+
+    def test_source_credit_is_the_g_suggested_format_with_the_row_date(self):
+        assert MD.source_credit(AS_OF) == ("金融監督管理委員會證券期貨局 集中市場每日市場成交資訊（臺灣證券交易所）"
+                                          "｜資料日 2026-12-01｜OGDL 第1版｜https://data.gov.tw/license")
+
+    def test_source_credit_has_no_invented_year_or_placeholder_text(self):
+        text = MD.SOURCE_CREDIT_FMT
+        assert "依 G" not in text and "G 結論" not in text and "待" not in text
+        assert re.findall(r"20[0-9]{2}", text) == []                       # 格式字串本身不含任何年份（資料日由列填入）
+        assert "FMTQIK" not in text                                        # G 的建議格式不含端點代號
+
+    def test_state_texts_reuse_existing_constants(self):
+        assert MD.TEXT_STATE_MISSING == "⬜ 資料未備"
+        assert MD.TEXT_STATE_FAILED == "讀取失敗" == CHIP_TEXT[QuoteViewState.FETCH_FAILED]
+        assert MD.TEXT_STATE_UNDETERMINABLE == "⬜ 無法判定"
+
+    def test_flag_name_contains_neither_existing_local_lookup_flag(self):
+        assert MD.ENV_FLAG_OFFICIAL_MARKET_DAY == "UI2_OFFICIAL_MARKET_DAY"
+        for banned in ("UI2_LOCAL_OHLCV_DIR", "UI2_LOCAL_FINMIND", "run_local_lookup", "stock_local_lookup_service"):
+            assert banned not in MD.ENV_FLAG_OFFICIAL_MARKET_DAY
+            assert banned not in (ROOT / "shared/ui2_contract/official_market_day.py").read_text(encoding="utf-8")
+
+    def test_no_forbidden_word_in_any_visible_constant(self):
+        texts = [v for k, v in vars(MD).items() if k.startswith("TEXT_") and isinstance(v, str)] + [MD.SOURCE_CREDIT_FMT]
+        for t in texts:
+            for bad in ("即時", "最新", "已更新", "正常", "建議", "買", "賣", "漲幅", "跌幅", "前日", "走勢圖"):
+                assert bad not in t, (t, bad)
+        assert "更新" not in MD.TEXT_BUTTON_LABEL
+        # 成交量／成交金額字樣：只允許出現在**客戶核准的那一句**（P 線框「僅單日，不含走勢；成交量與成交金額單位官方未載，不顯示。」）
+        for t in texts:
+            rest = t.replace(MD.TEXT_SCOPE_NOTE, "")
+            for bad in ("成交量", "成交金額", "成交股數", "成交筆數"):
+                assert bad not in rest, (t, bad)
+
+    def test_change_label_has_no_up_or_down_word_beyond_the_approved_label(self):
+        assert MD.TEXT_CHANGE_LABEL == "漲跌點數"                                        # 唯一含「漲」「跌」的核准標籤（官方欄位中文名）
+        for t in (MD.TEXT_CHANGE_SUFFIX, MD.TEXT_CLOSE_LABEL, MD.TEXT_BLOCK_TITLE, MD.TEXT_UNAVAILABLE, MD.TEXT_BUTTON_LABEL, MD.TEXT_SCOPE_NOTE):
+            assert "漲" not in t and "跌" not in t
+
+
+# ═════════════════════ 數值格式 ═════════════════════
+class TestPointsFormat:
+    @pytest.mark.parametrize("value,text", [(21000.5, "21,000.50"), (0.0, "0.00"), (-123.45, "-123.45"), (123.45, "123.45"),
+                                            (1234567.891, "1,234,567.89"), (5, "5.00"), (-0.004, "-0.00")])
+    def test_values(self, value, text):
+        assert MD.format_points(value) == text
+
+    def test_negative_sign_is_kept_and_positive_gets_no_plus_or_arrow_or_color_word(self):
+        assert MD.format_points(-1.5).startswith("-")
+        for v in (1.5, -1.5):
+            out = MD.format_points(v)
+            assert "+" not in out and "▲" not in out and "▼" not in out and "漲" not in out and "跌" not in out
+
+    @pytest.mark.parametrize("bad", [float("nan"), float("inf"), float("-inf"), True, False, None, "1.0", b"1", [1]])
+    def test_rejects_non_numbers_never_zero(self, bad):
+        with pytest.raises(ValueError):
+            MD.format_points(bad)
+
+    @pytest.mark.parametrize("value,expected", [(21000.5, True), (MD.CLOSE_DISPLAY_MIN, True), (MD.CLOSE_DISPLAY_MAX, True),
+                                                (MD.CLOSE_DISPLAY_MIN / 2, False), (MD.CLOSE_DISPLAY_MAX + 1, False), (0, False), (-1, False),
+                                                (float("nan"), False), (float("inf"), False), (True, False), (None, False), ("21000", False)])
+    def test_close_display_range(self, value, expected):
+        assert MD.close_in_display_range(value) is expected
+
+
+# ═════════════════════ VM 不變量 ═════════════════════
+class TestVmInvariants:
+    def test_ok(self):
+        vm = ok_vm()
+        assert vm.has_value and vm.status_text is None and vm.stale_days is None
+
+    def test_stale_shows_values_plus_existing_stale_text(self):
+        vm = ok_vm(state=FieldState.STALE, stale_days=9)
+        assert vm.has_value and vm.status_text == "⚠ 過期 9 天"
+
+    @pytest.mark.parametrize("state,text", [(FieldState.MISSING, "⬜ 資料未備"), (FieldState.UNAVAILABLE, "讀取失敗"),
+                                            (JudgementState.UNDETERMINABLE, "⬜ 無法判定")])
+    def test_value_less_states_carry_no_number_and_fixed_text(self, state, text):
+        vm = MD.OfficialMarketDayVM(state=state)
+        assert not vm.has_value and vm.status_text == text
+        assert (vm.close_text, vm.change_text, vm.as_of, vm.fetched_at_text, vm.source_text, vm.stale_days) == (None,) * 6
+
+    @pytest.mark.parametrize("state", [FieldState.MISSING, FieldState.UNAVAILABLE, JudgementState.UNDETERMINABLE])
+    @pytest.mark.parametrize("field", ["close_text", "change_text", "as_of", "fetched_at_text", "source_text"])
+    def test_value_less_state_with_any_value_is_rejected(self, state, field):
+        with pytest.raises(ValueError):
+            MD.OfficialMarketDayVM(state=state, **{field: "0"})
+        with pytest.raises(ValueError):
+            MD.OfficialMarketDayVM(state=state, stale_days=3)
+
+    @pytest.mark.parametrize("field", ["close_text", "change_text", "as_of", "fetched_at_text", "source_text"])
+    @pytest.mark.parametrize("bad", [None, ""])
+    def test_value_state_missing_any_field_is_rejected_never_zero_filled(self, field, bad):
+        with pytest.raises(ValueError):
+            ok_vm(**{field: bad})
+
+    def test_bad_formats_rejected(self):
+        for kw in ({"as_of": "2026/12/01"}, {"as_of": "20261201"}, {"fetched_at_text": "2026-12-02 21:56"},
+                   {"fetched_at_text": "發布時間 2026-12-02 21:56（台北時間）"}, {"source_text": "證交所"},
+                   {"source_text": MD.source_credit("2026-11-30")}):                  # 顯名的資料日必須等於 as_of
+            with pytest.raises(ValueError):
+                ok_vm(**kw)
+
+    def test_stale_requires_nonnegative_int_and_ok_forbids_it(self):
+        for bad in (None, -1, 2.5, True, "9"):
+            with pytest.raises(ValueError):
+                ok_vm(state=FieldState.STALE, stale_days=bad)
+        with pytest.raises(ValueError):
+            ok_vm(stale_days=3)
+
+    @pytest.mark.parametrize("state", [FieldState.NOT_EVALUATED, "ok", None, 1])
+    def test_unknown_state_rejected(self, state):
+        with pytest.raises((ValueError, TypeError)):
+            MD.OfficialMarketDayVM(state=state)
+
+    def test_vm_has_no_volume_value_or_transaction_field_and_is_frozen(self):
+        names = {f.name for f in dataclasses.fields(MD.OfficialMarketDayVM)}
+        assert names == {"state", "close_text", "change_text", "as_of", "fetched_at_text", "source_text", "stale_days"}
+        for n in names:
+            assert not any(w in n for w in ("volume", "value", "trade", "transaction", "amount", "open", "high", "low", "pct", "ratio", "prev"))
+        with pytest.raises(dataclasses.FrozenInstanceError):
+            ok_vm().close_text = "1"                                                  # type: ignore[misc]
+
+
+# ═════════════════════ 請求／回應 ═════════════════════
+class TestRequestResponse:
+    def test_request(self):
+        for op in MD.OPS:
+            assert MD.MarketDayRequest(op=op, proof=PROOF).op == op
+        for bad in ("list", "query", "", None, "READ"):
+            with pytest.raises(ValueError):
+                MD.MarketDayRequest(op=bad, proof=PROOF)
+        with pytest.raises(TypeError):
+            MD.MarketDayRequest(op="read", proof={"bind_address": "127.0.0.1"})        # type: ignore[arg-type]
+
+    def test_probe_ok_has_no_vm_and_read_ok_requires_vm(self):
+        assert MD.MarketDayResponse(op="probe", ok=True).vm is None
+        with pytest.raises(ValueError):
+            MD.MarketDayResponse(op="probe", ok=True, vm=ok_vm())                       # probe 尚未取數
+        with pytest.raises(ValueError):
+            MD.MarketDayResponse(op="read", ok=True)
+        assert MD.MarketDayResponse(op="read", ok=True, vm=ok_vm()).vm.has_value
+
+    @pytest.mark.parametrize("op", MD.OPS)
+    def test_failure_needs_an_approved_gate_code_and_no_vm(self, op):
+        for code in MD.GATE_REASON_CODES:
+            assert MD.MarketDayResponse(op=op, ok=False, reason_code=code).vm is None
+        for bad in (None, "", "fetch_failed", "file_invalid"):
+            with pytest.raises(ValueError):
+                MD.MarketDayResponse(op=op, ok=False, reason_code=bad)
+        with pytest.raises(ValueError):
+            MD.MarketDayResponse(op=op, ok=False, reason_code=MD.REASON_NOT_ENABLED, vm=MD.OfficialMarketDayVM(state=FieldState.MISSING))
+        with pytest.raises(ValueError):
+            MD.MarketDayResponse(op=op, ok=True, reason_code=MD.REASON_NOT_ENABLED)
+
+    def test_ok_must_be_a_real_bool(self):
+        with pytest.raises(TypeError):
+            MD.MarketDayResponse(op="probe", ok=1)                                       # type: ignore[arg-type]
+
+
+class TestPurityOfTheContractFile:
+    def test_file_is_utf8_and_has_no_io_clock_or_streamlit(self):
+        text = (ROOT / "shared/ui2_contract/official_market_day.py").read_text(encoding="utf-8")
+        for bad in ("import streamlit", "import requests", "import os", "import time", "import datetime", "open(", ".now(", ".today("):
+            assert bad not in text, bad

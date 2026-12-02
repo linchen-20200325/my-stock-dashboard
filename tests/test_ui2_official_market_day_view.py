@@ -1,0 +1,556 @@
+"""tests/test_ui2_official_market_day_view.py — 📊「大盤當日資料」區塊（R23.162 客戶核准 O-1a）的 L5／L6 與端到端整合。
+
+真 `app_ui2.py`（AppTest）＋真 shell／view／L3 薄服務／L1 取數＋解析；**取數一律走假 transport**（把 L1 的預設 transport 換成計數的假物件；
+production 碼沒有任何測試後門）。⛔ 全離線：autouse 封鎖 socket／requests／（真）transport，測試結束斷言 0 次嘗試。
+`st.context.headers` 以真 `StreamlitHeaders` 注入、`server.address` 以 patch 注入（同 `test_ui2_finmind_local_event_lookup.py`）。資料列皆**合成**，不是官方回應。
+
+涵蓋：旗標關（標題＋灰字、零呼叫）／旗標開（probe 只過閘門不連網、按鈕才出現）／事件式單次（按下那一輪恰一次 read、其他 rerun 零呼叫、結果消失、不存 session）／
+連按與跨 session 的 memo／四態畫面與灰紅分離／區塊位置（核心卡之後、OneBrain 之前）／只在市場頁／沿用既有 CSS class／字樣守衛／L5 邊界（AST）。
+"""
+from __future__ import annotations
+
+import ast
+import json
+import re
+import socket
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+import requests
+import streamlit as st
+from streamlit.testing.v1 import AppTest
+
+import src.services.official_market_day_service as svc
+from shared.fail_cooldown import FailCooldown
+from shared.ui2_contract import official_market_day as MD
+from shared.ui2_contract.models import FieldState, JudgementState
+from shared.ui2_contract.pages import P4_DATA, P4_HOLD, P4_ME, P4_MARKET, P4_TARGET
+from src.data.stock import twse_openapi_client as client
+from src.ui2.components import html as H
+from src.ui2.shell.css import CSS
+from src.ui2.views import market as market_view
+from tests.test_ui2_m2_lookup_integration import GOOD_HEADERS, _Ctx, _sh, md, session_items
+from tests.test_ui2_p1_human_text import ENGINEERING_VOCAB, hits_in
+
+ROOT = Path(__file__).resolve().parent.parent
+APP_UI2 = ROOT / "app_ui2.py"
+MARKET_PY = ROOT / "src" / "ui2" / "views" / "market.py"
+SHELL_PY = ROOT / "src" / "ui2" / "shell" / "app.py"
+FLAG = "UI2_OFFICIAL_MARKET_DAY"
+BLOCK = 'data-ui2-l1="official_market_day"'
+RESULT = 'data-ui2-md-result="1"'
+BUTTON_KEY = "ui2_market_day_read"
+VOLUME_MARK = "987654321"
+_TPE = timezone(timedelta(hours=8))
+
+
+def _taipei_today() -> date:
+    return datetime.now(_TPE).date()
+
+
+def _last_weekday_before_today(extra_days: int = 0) -> date:
+    d = _taipei_today() - timedelta(days=1 + extra_days)
+    while d.weekday() >= 5:
+        d -= timedelta(days=1)
+    return d
+
+
+def roc(d: date) -> str:
+    return f"{d.year - 1911:03d}{d.month:02d}{d.day:02d}"
+
+
+def row(d: date, taiex="21000.50", chg="-123.45"):
+    return {"Date": roc(d), "TradeVolume": VOLUME_MARK, "TradeValue": "55555555555", "Transaction": "1234567", "TAIEX": taiex, "Change": chg}
+
+
+class FakeResp:
+    def __init__(self, status=200, payload=None):
+        chunk = json.dumps(payload).encode("utf-8") if not isinstance(payload, bytes) else payload
+        self.status_code = status
+        self.headers = {"Content-Type": "application/json", "Content-Length": str(len(chunk))}
+        self._chunk = chunk
+
+    def iter_content(self, chunk_size=1):
+        yield self._chunk
+
+    def close(self):
+        pass
+
+
+@pytest.fixture(autouse=True)
+def _offline(monkeypatch):
+    attempts: list[str] = []
+
+    def _boom(name):
+        def f(*a, **k):
+            attempts.append(name)
+            raise AssertionError("真連網被封鎖：本測試檔限離線")
+        return f
+    for obj, attr in ((socket.socket, "connect"), (socket.socket, "connect_ex"), (socket, "create_connection"), (socket, "getaddrinfo"),
+                      (requests.sessions.Session, "request")):
+        monkeypatch.setattr(obj, attr, _boom(f"{getattr(obj, '__name__', obj)}.{attr}"))
+    yield
+    assert attempts == [], f"測試期間出現真連網嘗試：{attempts}"
+
+
+@pytest.fixture
+def world(monkeypatch):
+    """旗標開、本機證據成立、假 transport（回合成的單日資料）、行程內狀態隔離、spy 記錄每個進入 L3 的請求。"""
+    for k in ("STREAMLIT_SHARING_MODE", "STREAMLIT_RUNTIME_ENV", "UI2_LOOKUP_INPUT", "UI2_DIAG_ENABLE", "UI2_LOCAL_OHLCV_DIR",
+              "UI2_LOCAL_FINMIND", "FINMIND_TOKEN"):
+        monkeypatch.delenv(k, raising=False)
+    monkeypatch.setenv(FLAG, "1")
+    bind = {"v": "127.0.0.1"}
+    hdrs = {"v": GOOD_HEADERS}
+    real_get_option = st.get_option
+    monkeypatch.setattr(st, "context", SimpleNamespace(headers=None), raising=False)
+    monkeypatch.setattr(st, "context", _Ctx(_sh(hdrs["v"])), raising=False)
+    monkeypatch.setattr(st, "get_option", lambda k: bind["v"] if k == "server.address" else real_get_option(k))
+    fetches: list[str] = []
+    responses = {"v": FakeResp(payload=[row(_last_weekday_before_today())])}
+
+    def fake_transport(url, *, headers, timeout):
+        fetches.append(url)
+        return responses["v"]
+
+    monkeypatch.setattr(client, "_default_transport", fake_transport)
+    monkeypatch.setattr(svc, "_DEFAULT_STATE", svc.MarketDayState(fetch_cooldown=FailCooldown(seconds=180.0, max_seconds=1800.0)))
+    client._DEFAULT_COOLDOWN.clear()
+    requests_seen: list = []
+    real_run = svc.run_official_market_day
+
+    def spy(request, **kw):
+        requests_seen.append(request)
+        return real_run(request, **kw)
+
+    monkeypatch.setattr(svc, "run_official_market_day", spy)
+
+    def set_headers(pairs):
+        monkeypatch.setattr(st, "context", _Ctx(_sh(pairs)), raising=False)
+
+    ns = SimpleNamespace(fetches=fetches, responses=responses, requests=requests_seen, monkeypatch=monkeypatch, bind=bind,
+                         set_headers=set_headers,
+                         reads=lambda: [r for r in requests_seen if r.op == "read"], probes=lambda: [r for r in requests_seen if r.op == "probe"])
+    yield ns
+    client._DEFAULT_COOLDOWN.clear()
+
+
+def app(*, feed="fake", page=P4_MARKET) -> AppTest:
+    at = AppTest.from_file(str(APP_UI2), default_timeout=60)
+    at.session_state["ui2_feed"] = feed
+    at.session_state["ui2_page"] = page
+    at.session_state["ui2_scenario"] = "loaded"
+    at.run(timeout=60)
+    assert not at.exception, at.exception
+    return at
+
+
+def block_html(at: AppTest) -> str:
+    chunks = [m.value for m in at.markdown if BLOCK in m.value or RESULT in m.value]
+    assert len(chunks) <= 2, chunks           # 標題（錨點）一塊＋（按下那一輪）結果一塊
+    return "\n".join(chunks)
+
+
+def visible(html: str) -> str:
+    return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html)).strip()
+
+
+def click(at: AppTest) -> AppTest:
+    at.button(key=BUTTON_KEY).click().run(timeout=60)
+    assert not at.exception, at.exception
+    return at
+
+
+def full_text(at: AppTest) -> str:
+    return visible(md(at))
+
+
+# ═════════════════════ 1. 旗標關 ═════════════════════
+class TestFlagOff:
+    def test_default_world_shows_title_and_grey_sentence_and_never_calls_anything(self, world, monkeypatch):
+        monkeypatch.delenv(FLAG)
+        at = app()
+        html = block_html(at)
+        assert MD.TEXT_BLOCK_TITLE in html and MD.TEXT_UNAVAILABLE in html and 'data-ui2-md-state="gate_closed"' in html
+        assert not [b for b in at.button if b.key == BUTTON_KEY]
+        assert world.requests == [] and world.fetches == []                    # 旗標關：注入的 callable 是 None → 零呼叫、零取數
+        assert "ui2-chip--danger" not in html and "ui2-chip" not in html           # 灰字，不是紅色警示（§1.A.4）
+
+    @pytest.mark.parametrize("value", ["0", "", "true", " 1", "yes", "TRUE", "1 "])
+    def test_only_the_exact_value_1_turns_the_flag_on(self, world, monkeypatch, value):
+        monkeypatch.setenv(FLAG, value)
+        at = app()
+        assert not [b for b in at.button if b.key == BUTTON_KEY]
+        assert world.requests == [] and world.fetches == []
+
+    def test_other_local_flags_do_not_turn_it_on(self, world, monkeypatch):
+        monkeypatch.delenv(FLAG)
+        for k in ("UI2_LOCAL_FINMIND", "UI2_LOCAL_OHLCV_DIR"):
+            monkeypatch.setenv(k, "1" if k == "UI2_LOCAL_FINMIND" else "/tmp/x")
+        at = app()
+        assert not [b for b in at.button if b.key == BUTTON_KEY] and world.fetches == []
+
+    def test_the_old_flags_are_not_turned_on_by_this_flag(self, world):
+        at = app(page=P4_TARGET)
+        assert not [t for t in at.text_input if t.key == "ui2_lookup_text"]       # 查一檔輸入仍是旗標關畫面
+        assert world.fetches == []
+
+
+# ═════════════════════ 2. 旗標開：probe／按鈕／事件式單次 ═════════════════════
+class TestFlagOnEventDriven:
+    def test_first_render_probes_but_never_reads_or_fetches(self, world):
+        at = app()
+        assert [r.op for r in world.requests] == ["probe"] * len(world.requests) and world.requests
+        assert world.reads() == [] and world.fetches == []
+        btn = at.button(key=BUTTON_KEY)
+        assert btn.label == "讀取一次大盤資料"
+        html = block_html(at)
+        assert MD.TEXT_BLOCK_TITLE in html and MD.TEXT_UNAVAILABLE not in html
+        assert "更新" not in btn.label
+
+    def test_click_reads_exactly_once_and_shows_official_raw_values(self, world):
+        at = click(app())
+        assert len(world.reads()) == 1 and len(world.fetches) == 1 and world.fetches == [client.URL_FMTQIK]
+        html = block_html(at)
+        text = visible(html)
+        d = _last_weekday_before_today()
+        assert "收盤指數 21,000.50 點" in text
+        assert "漲跌點數 -123.45 點 （官方原值）" in text or "漲跌點數 -123.45 點（官方原值）" in text.replace(" （", "（")
+        assert f"資料日 {d.isoformat()}" in text and "抓取時間 " in text and "（台北時間）" in text
+        assert f"來源：{MD.source_credit(d.isoformat())}" in text
+        assert MD.TEXT_SCOPE_NOTE in text
+        assert 'data-ui2-md-state="ok"' in html
+        assert VOLUME_MARK not in full_text(at) and "55,555,555,555" not in full_text(at)
+
+    def test_the_result_disappears_on_the_next_interaction_and_nothing_is_read_again(self, world):
+        at = click(app())
+        assert "收盤指數" in full_text(at)
+        at.run(timeout=60)                                               # 任何下一次 rerun
+        assert "收盤指數" not in full_text(at) and "21,000.50" not in full_text(at)
+        assert len(world.reads()) == 1 and len(world.fetches) == 1       # 沒有自動重讀
+        at.radio(key="ui2_page").set_value(P4_HOLD).run(timeout=60)
+        at.radio(key="ui2_page").set_value(P4_MARKET).run(timeout=60)
+        assert "收盤指數" not in full_text(at)
+        assert len(world.reads()) == 1 and len(world.fetches) == 1
+        assert at.button(key=BUTTON_KEY).label == "讀取一次大盤資料"          # 回來後仍是按鈕，等使用者明示
+
+    def test_clicking_again_is_a_read_request_but_the_memo_prevents_a_second_fetch(self, world):
+        at = click(app())
+        click(at)
+        click(at)
+        assert len(world.reads()) == 3 and len(world.fetches) == 1
+        assert "收盤指數 21,000.50 點" in full_text(at)
+
+    def test_two_independent_sessions_share_the_process_memo(self, world):
+        a = click(app())
+        b = click(app())
+        assert len(world.fetches) == 1
+        assert "收盤指數 21,000.50 點" in full_text(a) and "收盤指數 21,000.50 點" in full_text(b)
+
+    def test_nothing_is_stored_in_session_state_cache_or_files(self, world, tmp_path, monkeypatch):
+        at = click(app())
+        items = session_items(at)
+        blob = repr({k: v for k, v in items.items()})
+        for mark in ("21,000.50", "21000.5", "-123.45", "官方", VOLUME_MARK, "OfficialMarketDayVM"):
+            assert mark not in blob, mark
+        assert all(k.startswith("ui2_") for k in items if not k.startswith("$$")), sorted(items)
+        assert not (ROOT / "data_cache").joinpath("official_market_day").exists()
+
+    def test_probe_runs_only_on_the_market_page(self, world):
+        at = app(page=P4_HOLD)
+        for p in (P4_TARGET, P4_ME, P4_DATA):
+            at.radio(key="ui2_page").set_value(p).run(timeout=60)
+            assert BLOCK not in md(at)
+        assert world.requests == [] and world.fetches == []
+
+    def test_block_sits_after_the_core_cards_and_before_onebrain(self, world):
+        at = app()
+        chunks = [m.value for m in at.markdown]
+        i_cards = max(i for i, c in enumerate(chunks) if 'class="ui2-grid"' in c)
+        i_block = next(i for i, c in enumerate(chunks) if BLOCK in c)
+        i_one = next(i for i, c in enumerate(chunks) if 'data-ui2-l1="onebrain"' in c)
+        assert i_cards < i_block < i_one
+        assert sum(BLOCK in c for c in chunks) == 1
+        # 不在 OneBrain 槽內
+        assert BLOCK not in chunks[i_one] and "OneBrain" not in chunks[i_block]
+
+    def test_works_with_the_real_data_preview_default_feed_too(self, world):
+        at = AppTest.from_file(str(APP_UI2), default_timeout=60).run(timeout=60)     # 預設 Real-data Preview（D2=A）
+        assert not at.exception
+        assert at.button(key=BUTTON_KEY).label == "讀取一次大盤資料"
+        click(at)
+        assert "收盤指數 21,000.50 點" in full_text(at)
+        assert len(world.fetches) == 1
+
+    def test_the_existing_twii_card_and_the_kbar_are_untouched_by_the_click(self, world):
+        at = app()
+        other = lambda m: BLOCK not in m.value and RESULT not in m.value      # noqa: E731
+        before = [m.value for m in at.markdown if other(m)]
+        click(at)
+        after = [m.value for m in at.markdown if other(m)]
+        assert before == after                                                 # 既有台股卡／日 K／其他區塊逐字不變（不與舊卡算差值）
+
+
+# ═════════════════════ 3. 閘門不成立（旗標開但環境不隔離）═════════════════════
+class TestGateClosedWithFlagOn:
+    def _assert_closed(self, world, at):
+        html = block_html(at)
+        assert MD.TEXT_UNAVAILABLE in html and 'data-ui2-md-state="gate_closed"' in html
+        assert not [b for b in at.button if b.key == BUTTON_KEY]
+        assert world.reads() == [] and world.fetches == []
+        assert "ui2-chip" not in html
+        page = md(at)
+        for code in MD.GATE_REASON_CODES:
+            assert code not in page, code                                         # 不洩漏原因碼
+
+    def test_bind_not_loopback(self, world):
+        world.bind["v"] = "0.0.0.0"
+        self._assert_closed(world, app())
+
+    def test_no_headers(self, world):
+        world.monkeypatch.setattr(st, "context", SimpleNamespace(), raising=False)
+        self._assert_closed(world, app())
+
+    def test_non_loopback_host(self, world):
+        world.set_headers([("Host", "my-app.streamlit.app"), ("Accept", "*/*")])
+        self._assert_closed(world, app())
+
+    def test_proxy_headers(self, world):
+        world.set_headers([("Host", "localhost:8501"), ("X-Forwarded-For", "1.2.3.4")])
+        self._assert_closed(world, app())
+
+    @pytest.mark.parametrize("marker", ["STREAMLIT_SHARING_MODE", "STREAMLIT_RUNTIME_ENV"])
+    def test_hosted_markers(self, world, monkeypatch, marker):
+        monkeypatch.setenv(marker, "cloud")
+        self._assert_closed(world, app())
+
+    def test_headers_vanish_between_probe_and_click_falls_back_to_the_grey_sentence(self, world):
+        at = app()
+        assert at.button(key=BUTTON_KEY)
+        world.set_headers([])                                                       # 按下時證據已不成立
+        click(at)
+        assert MD.TEXT_UNAVAILABLE in block_html(at)
+        assert world.fetches == []
+
+
+# ═════════════════════ 4. 四態畫面與灰紅分離 ═════════════════════
+class TestStates:
+    def test_ok_has_no_chip_and_no_red(self, world):
+        html = block_html(click(app()))
+        assert "ui2-chip--danger" not in html and "ui2-chip--warning" not in html
+
+    def test_missing_is_grey_with_no_number(self, world):
+        world.responses["v"] = FakeResp(payload=[])
+        html = block_html(click(app()))
+        assert "⬜ 資料未備" in html and "ui2-chip--neutral" in html and "ui2-chip--danger" not in html
+        assert "點" not in visible(html).replace("大盤當日資料（證交所開放資料，僅本機單次讀取）", "")
+        assert not re.search(r"\d", visible(html).replace(MD.TEXT_BLOCK_TITLE, ""))
+
+    def test_failed_is_the_only_red(self, world):
+        world.responses["v"] = FakeResp(status=503)
+        html = block_html(click(app()))
+        assert "讀取失敗" in html and "ui2-chip--danger" in html
+        assert not re.search(r"\d", visible(html).replace(MD.TEXT_BLOCK_TITLE, ""))
+
+    @pytest.mark.parametrize("status", [403, 429])
+    def test_403_429_are_red_and_not_retried_or_downgraded(self, world, status):
+        world.responses["v"] = FakeResp(status=status)
+        at = click(app())
+        click(at)
+        click(at)
+        assert "讀取失敗" in block_html(at)
+        assert world.fetches == [client.URL_FMTQIK]                                 # 一次；沒有重試、沒有降級
+
+    def test_invalid_is_grey_undeterminable(self, world):
+        world.responses["v"] = FakeResp(payload=b"not json")
+        html = block_html(click(app()))
+        assert "⬜ 無法判定" in html and "ui2-chip--danger" not in html and "ui2-chip--neutral" in html
+        assert not re.search(r"\d", visible(html).replace(MD.TEXT_BLOCK_TITLE, ""))
+
+    def test_stale_data_date_still_shows_the_values_with_the_existing_stale_marker(self, world):
+        d = _last_weekday_before_today(extra_days=40)
+        world.responses["v"] = FakeResp(payload=[row(d)])
+        html = block_html(click(app()))
+        assert "21,000.50" in html and "⚠ 過期" in html and "ui2-chip--warning" in html and 'data-ui2-md-state="stale"' in html
+        assert f"資料日 {d.isoformat()}" in visible(html)
+
+    def test_positive_and_negative_change_are_both_shown_verbatim_without_color_or_arrow(self, world):
+        for chg, shown in (("-88.5", "-88.50"), ("+88.5", "88.50"), ("0", "0.00")):
+            world.responses["v"] = FakeResp(payload=[row(_last_weekday_before_today(), chg=chg)])
+            world.monkeypatch.setattr(svc, "_DEFAULT_STATE", svc.MarketDayState(fetch_cooldown=FailCooldown()))
+            html = block_html(click(app()))
+            assert f">{shown} 點<" in html
+            for bad in ("▲", "▼", "↑", "↓", "漲", "跌之", "color:", "style="):
+                assert bad not in html.replace("漲跌點數", ""), bad
+
+    def test_only_one_row_is_ever_shown_even_if_the_response_has_many(self, world):
+        d = _last_weekday_before_today()
+        days = [d - timedelta(days=k) for k in range(8, -1, -1)]
+        days = [x for x in days if x.weekday() < 5]
+        world.responses["v"] = FakeResp(payload=[row(x, taiex=f"{20000 + i}.00") for i, x in enumerate(days)])
+        text = visible(block_html(click(app())))
+        assert text.count("收盤指數") == 1 and text.count("漲跌點數") == 1
+        assert text.count(f"資料日 {days[-1].isoformat()}") == 2                 # 「資料日」列一次＋顯名格式內的資料日一次，都是同一天
+        for x in days[:-1]:
+            assert f"資料日 {x.isoformat()}" not in text
+
+    def test_unexpected_exception_from_the_callable_is_a_fixed_red_failure_without_leaks(self, world, monkeypatch):
+        marker = "EXC-LEAK-MARKER-31"
+
+        def boom(request, **kw):
+            if request.op == "probe":
+                return MD.MarketDayResponse(op="probe", ok=True)
+            raise RuntimeError(marker)
+        monkeypatch.setattr(svc, "run_official_market_day", boom)
+        at = click(app())
+        html = md(at)
+        assert "讀取失敗" in html and marker not in html and "RuntimeError" not in html
+
+    def test_wrong_response_type_or_op_fails_closed(self, world, monkeypatch):
+        monkeypatch.setattr(svc, "run_official_market_day",
+                            lambda request, **kw: MD.MarketDayResponse(op="probe", ok=True) if request.op == "probe" else {"ok": True})
+        at = click(app())
+        assert "讀取失敗" in md(at)
+
+
+# ═════════════════════ 5. 版面與字樣 ═════════════════════
+def _css_classes() -> set[str]:
+    from src.ui2.shell.css import CSS as MAIN_CSS
+    return set(re.findall(r"\.([A-Za-z][\w-]*)", MAIN_CSS))
+
+
+class TestPresentationRules:
+    def test_only_existing_css_classes_are_used(self, world):
+        defined = _css_classes()
+        htmls = [H.official_market_day_unavailable_html(), H.official_market_day_title_html(), H.official_market_day_head_html()]
+        for state in (FieldState.MISSING, FieldState.UNAVAILABLE, JudgementState.UNDETERMINABLE):
+            htmls.append(H.official_market_day_vm_html(MD.OfficialMarketDayVM(state=state)))
+        ok = MD.OfficialMarketDayVM(state=FieldState.OK, close_text="1.00", change_text="-1.00", as_of="2026-12-01",
+                                    fetched_at_text="抓取時間 2026-12-02 22:00（台北時間）", source_text=MD.source_credit("2026-12-01"))
+        htmls += [H.official_market_day_vm_html(ok), H.official_market_day_vm_html(
+            MD.OfficialMarketDayVM(state=FieldState.STALE, close_text="1.00", change_text="1.00", as_of="2026-12-01",
+                                   fetched_at_text="抓取時間 2026-12-02 22:00（台北時間）", source_text=MD.source_credit("2026-12-01"), stale_days=9))]
+        used = set()
+        for h in htmls:
+            for m in re.finditer(r'class="([^"]+)"', h):
+                used |= set(m.group(1).split())
+        assert used and used <= defined, sorted(used - defined)
+
+    def test_no_new_css_in_the_shell_for_this_block(self):
+        src = SHELL_PY.read_text(encoding="utf-8")
+        assert "official_market_day" not in CSS and "ui2-md" not in CSS and "ui2-md" not in src
+
+    def test_every_visible_state_has_no_forbidden_word(self, world):
+        texts = []
+        for resp in (FakeResp(payload=[row(_last_weekday_before_today())]), FakeResp(payload=[]), FakeResp(status=503), FakeResp(payload=b"x"),
+                     FakeResp(payload=[row(_last_weekday_before_today(extra_days=40))])):
+            world.responses["v"] = resp
+            world.monkeypatch.setattr(svc, "_DEFAULT_STATE", svc.MarketDayState(fetch_cooldown=FailCooldown()))
+            client._DEFAULT_COOLDOWN.clear()
+            texts.append(visible(block_html(click(app()))))
+        texts.append(visible(H.official_market_day_unavailable_html()))
+        for t in texts:
+            for bad in ("即時", "最新", "已更新", "正常", "建議", "買", "賣"):
+                assert bad not in t, (bad, t)
+            rest = t.replace(MD.TEXT_SCOPE_NOTE, "")
+            for bad in ("成交量", "成交金額", "成交筆數", "成交股數"):
+                assert bad not in rest, (bad, t)
+            assert hits_in(t) == [], hits_in(t)
+            for w in ENGINEERING_VOCAB:
+                assert w not in t, w
+
+    def test_the_approved_scope_sentence_is_present_on_every_value_state(self, world):
+        assert MD.TEXT_SCOPE_NOTE in full_text(click(app()))
+
+    def test_html_escapes_everything(self):
+        evil = MD.OfficialMarketDayVM(state=FieldState.OK, close_text="<b>1</b>", change_text="<i>2</i>", as_of="2026-12-01",
+                                      fetched_at_text="抓取時間 <script>x</script>", source_text=MD.source_credit("2026-12-01"))
+        out = H.official_market_day_vm_html(evil)
+        assert "<b>" not in out and "<i>" not in out and "<script>" not in out and "&lt;script&gt;" in out
+
+    def test_title_is_a_level_2_heading_in_every_state(self):
+        assert 'role="heading" aria-level="2"' in H.official_market_day_title_html()
+        assert 'role="heading" aria-level="2"' in H.official_market_day_unavailable_html()
+        assert 'role="heading" aria-level="2"' in H.official_market_day_head_html()
+
+
+# ═════════════════════ 6. L5／L6 邊界（AST）═════════════════════
+def _tree(path: Path) -> ast.AST:
+    return ast.parse(path.read_text(encoding="utf-8"))
+
+
+class TestBoundaries:
+    def test_market_view_calls_the_injected_callable_in_exactly_one_place(self):
+        tree = _tree(MARKET_PY)
+        calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "market_day"]
+        assert len(calls) == 1
+        owner = next(fn for fn in ast.walk(tree) if isinstance(fn, ast.FunctionDef) and calls[0] in list(ast.walk(fn)))
+        assert owner.name == "call_market_day"
+        callers = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "call_market_day"]
+        assert len(callers) == 2                                                    # probe 與 read 各一處
+        assert sorted(c.args[1].id for c in callers) == ["OP_PROBE", "OP_READ"]
+
+    def test_read_is_only_requested_under_the_button_click_branch(self):
+        tree = _tree(MARKET_PY)
+        fn = next(n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == "render_official_market_day")
+        read_calls = [n for n in ast.walk(fn) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "call_market_day"
+                      and n.args[1].id == "OP_READ"]
+        assert len(read_calls) == 1
+        ifs = [n for n in ast.walk(fn) if isinstance(n, ast.If) and read_calls[0] in list(ast.walk(n))]
+        assert any(isinstance(i.test, ast.Name) and i.test.id == "clicked" for i in ifs)
+        btn = [n for n in ast.walk(fn) if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "button"]
+        assert len(btn) == 1 and any(k.arg == "key" for k in btn[0].keywords)
+
+    def test_market_view_imports_no_l1_l2_l3_and_no_network_libs(self):
+        mods = []
+        for n in ast.walk(_tree(MARKET_PY)):
+            if isinstance(n, ast.ImportFrom):
+                mods.append(n.module or "")
+            elif isinstance(n, ast.Import):
+                mods += [a.name for a in n.names]
+        assert not [m for m in mods if m.startswith(("src.data", "src.compute", "requests", "urllib", "http", "socket", "yfinance"))]
+        assert not [m for m in mods if m.startswith("src.services") and not m.startswith("src.services.ui2")]
+        text = MARKET_PY.read_text(encoding="utf-8")
+        for tok in ("official_market_day_service", "run_official_market_day", "fetch_endpoint", "twse_"):
+            assert tok not in text, tok
+
+    def test_shell_forwards_market_day_only_to_the_market_page(self):
+        tree = _tree(SHELL_PY)
+        run_fn = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "run")
+        uses = [n for n in ast.walk(run_fn) if isinstance(n, ast.Name) and n.id == "market_day"]
+        assert len(uses) == 2                                                       # `is not None` 判斷一次＋傳給 VIEWS[page] 一次
+        branch = [n for n in ast.walk(run_fn) if isinstance(n, ast.If) and "market_day" in ast.unparse(n.test)]
+        assert branch and "P4_MARKET" in ast.unparse(branch[0].test)
+        text = SHELL_PY.read_text(encoding="utf-8")
+        assert "official_market_day_service" not in text and "fetch_endpoint" not in text
+
+    def test_real_feed_and_canonical_do_not_reference_the_block_or_the_service(self):
+        for rel in ("src/services/ui2/real_feed.py", "src/services/ui2/real_canonical.py", "src/services/ui2/preview_feed.py"):
+            text = (ROOT / rel).read_text(encoding="utf-8")
+            for tok in ("official_market_day", "run_official_market_day", "twse_openapi", "twse_market_day"):
+                assert tok not in text, (rel, tok)
+
+    def test_app_ui2_passes_the_injection_through_one_conditional_and_reads_no_secrets_for_it(self):
+        src = APP_UI2.read_text(encoding="utf-8")
+        tree = ast.parse(src)
+        fn = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "_read_market_day_opt_in")
+        text = "\n".join(ast.unparse(st_) for st_ in fn.body[1:])                  # 不含 docstring
+        assert "os.environ.get('UI2_OFFICIAL_MARKET_DAY') == '1'" in text
+        assert "secrets" not in text and "query_params" not in text and "ui2_dev" not in text
+        runs = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "run"]
+        assert len(runs) == 1
+        kw = {k.arg: ast.unparse(k.value) for k in runs[0].keywords}
+        assert kw["market_day"] == "run_official_market_day if _read_market_day_opt_in() else None"
+        assert MD.ENV_FLAG_OFFICIAL_MARKET_DAY == "UI2_OFFICIAL_MARKET_DAY"
+
+    def test_run_signature_market_day_defaults_to_none(self):
+        import inspect
+        from src.ui2.shell import app as shell_app
+        assert inspect.signature(shell_app.run).parameters["market_day"].default is None
+        assert list(inspect.signature(market_view.render).parameters) == ["vm", "market_day"]
+        assert inspect.signature(market_view.render).parameters["market_day"].default is None
+
+    def test_session_keys_are_ui2_prefixed_module_constants(self):
+        assert market_view.KEY_MARKET_DAY_READ == BUTTON_KEY and market_view.KEY_MARKET_DAY_BOX.startswith("ui2_")

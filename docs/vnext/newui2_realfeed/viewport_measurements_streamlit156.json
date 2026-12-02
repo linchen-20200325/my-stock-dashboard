@@ -2,9 +2,9 @@
  "meta": {
   "tool": "tests/ui2_viewport/measure_viewport.py",
   "feed": "real",
-  "git_sha": "7bfa1cd7e57ca6c1806c9d853e929cf536d059df",
-  "source_hash": "fa5214b025d2c80f72731547db35a90d897542164cc4164273d4e53394177787",
-  "generated_at": "2026-12-02T13:26:06+00:00",
+  "git_sha": "18607b53e025938588babbd09438f64026112d3b",
+  "source_hash": "d1736a5928b8385719fc5ff0b2facc5515732316cc15960150f7c731771ac173",
+  "generated_at": "2026-12-02T17:23:11+00:00",
   "playwright_version": "1.65.2",
   "chromium_version": "158.0.8127.36",
   "streamlit_version": "1.56.0",
@@ -294,7 +294,7 @@
     "banner_bottom": 17.9,
     "qa_top": 173.8
    },
-   "last_content_bottom": 434.2,
+   "last_content_bottom": 433.8,
    "card_heights": [
     162,
     162,
@@ -306,8 +306,8 @@
    "expanders": [],
    "p2": {
     "onebrain": {
-     "top": 1751.7,
-     "bottom": 1828.5,
+     "top": 1837.4,
+     "bottom": 1914.2,
      "left": 14.4,
      "right": 375.6,
      "height": 76.8,
@@ -339,7 +339,7 @@
     "chart_graphics": 2,
     "chart_svg_h": 220,
     "chart_legend": "紅｜收盤＞開盤　綠｜收盤＜開盤　灰｜收盤＝開盤",
-    "chart_text": "🇹🇼 台股趨勢 加權指數日 K｜單位：指數點｜顏色只比較當日開盤與收盤，不是相對前一日漲跌 ⚠ 過期 23 天 50,500 47,155 43,810 40,465 37,120 2026-10-08 2026-11-09 紅｜收盤＞開盤 綠｜收盤＜開盤 灰｜收盤＝開盤 資料日 2026-11-09｜本地加權指數歷史快取（來源 Yahoo）｜缺值不補",
+    "chart_text": "🇹🇼 台股趨勢 加權指數日 K｜單位：指數點｜顏色只比較當日開盤與收盤，不是相對前一日漲跌 ⚠ 過期 24 天 50,500 47,155 43,810 40,465 37,120 2026-10-08 2026-11-09 紅｜收盤＞開盤 綠｜收盤＜開盤 灰｜收盤＝開盤 資料日 2026-11-09｜本地加權指數歷史快取（來源 Yahoo）｜缺值不補",
     "chart_danger": 0,
     "kbar_picker": {
      "top": 1069.7,
@@ -379,7 +379,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 681.2,
     "risk_line_height": 24,
-    "scroll_end_bottom": 763.9,
+    "scroll_end_bottom": 763.6,
     "nav_margin_after_risk": 109.8
    },
    "failures": {},
@@ -634,9 +634,9 @@
    "stress": {
     "risk_top": 641.4,
     "risk_bottom": 718.1,
-    "scroll_end_bottom": 763.8,
-    "scroll_end_gap_to_nav": 27.2,
-    "risk_bottom_at_scroll_end": -922.9
+    "scroll_end_bottom": 764.5,
+    "scroll_end_gap_to_nav": 26.5,
+    "risk_bottom_at_scroll_end": -1007.9
    },
    "failures": {},
    "pass": true
@@ -1696,7 +1696,7 @@
     "expander_box": {
      "top": 1366.5,
      "bottom": 2019.1,
-     "height": 652.6,
+     "height": 652.7,
      "left": 14.4,
      "right": 375.6
     },
@@ -1873,7 +1873,7 @@
     "banner_bottom": 21.2,
     "qa_top": 125.1
    },
-   "last_content_bottom": 538.7,
+   "last_content_bottom": 537.8,
    "card_heights": [
     183,
     183,
@@ -1885,8 +1885,8 @@
    "expanders": [],
    "p2": {
     "onebrain": {
-     "top": 1194.0,
-     "bottom": 1235.5,
+     "top": 1254.0,
+     "bottom": 1295.6,
      "left": 80,
      "right": 1360,
      "height": 41.6,
@@ -1918,7 +1918,7 @@
     "chart_graphics": 2,
     "chart_svg_h": 220,
     "chart_legend": "紅｜收盤＞開盤　綠｜收盤＜開盤　灰｜收盤＝開盤",
-    "chart_text": "🇹🇼 台股趨勢 加權指數日 K｜單位：指數點｜顏色只比較當日開盤與收盤，不是相對前一日漲跌 ⚠ 過期 23 天 50,500 47,155 43,810 40,465 37,120 2026-10-08 2026-11-09 紅｜收盤＞開盤 綠｜收盤＜開盤 灰｜收盤＝開盤 資料日 2026-11-09｜本地加權指數歷史快取（來源 Yahoo）｜缺值不補",
+    "chart_text": "🇹🇼 台股趨勢 加權指數日 K｜單位：指數點｜顏色只比較當日開盤與收盤，不是相對前一日漲跌 ⚠ 過期 24 天 50,500 47,155 43,810 40,465 37,120 2026-10-08 2026-11-09 紅｜收盤＞開盤 綠｜收盤＜開盤 灰｜收盤＝開盤 資料日 2026-11-09｜本地加權指數歷史快取（來源 Yahoo）｜缺值不補",
     "chart_danger": 0,
     "kbar_picker": {
      "top": 858.2,
@@ -1958,7 +1958,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 505.7,
     "risk_line_height": 24,
-    "scroll_end_bottom": 868.5,
+    "scroll_end_bottom": 867.5,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -3374,7 +3374,7 @@
     "banner_bottom": 21.2,
     "qa_top": 125.1
    },
-   "last_content_bottom": 537.9,
+   "last_content_bottom": 538.0,
    "card_heights": [
     183,
     183,
@@ -3386,8 +3386,8 @@
    "expanders": [],
    "p2": {
     "onebrain": {
-     "top": 1213.1,
-     "bottom": 1254.7,
+     "top": 1273.2,
+     "bottom": 1314.8,
      "left": 80,
      "right": 1200,
      "height": 41.6,
@@ -3419,7 +3419,7 @@
     "chart_graphics": 2,
     "chart_svg_h": 220,
     "chart_legend": "紅｜收盤＞開盤　綠｜收盤＜開盤　灰｜收盤＝開盤",
-    "chart_text": "🇹🇼 台股趨勢 加權指數日 K｜單位：指數點｜顏色只比較當日開盤與收盤，不是相對前一日漲跌 ⚠ 過期 23 天 50,500 47,155 43,810 40,465 37,120 2026-10-08 2026-11-09 紅｜收盤＞開盤 綠｜收盤＜開盤 灰｜收盤＝開盤 資料日 2026-11-09｜本地加權指數歷史快取（來源 Yahoo）｜缺值不補",
+    "chart_text": "🇹🇼 台股趨勢 加權指數日 K｜單位：指數點｜顏色只比較當日開盤與收盤，不是相對前一日漲跌 ⚠ 過期 24 天 50,500 47,155 43,810 40,465 37,120 2026-10-08 2026-11-09 紅｜收盤＞開盤 綠｜收盤＜開盤 灰｜收盤＝開盤 資料日 2026-11-09｜本地加權指數歷史快取（來源 Yahoo）｜缺值不補",
     "chart_danger": 0,
     "kbar_picker": {
      "top": 877.4,

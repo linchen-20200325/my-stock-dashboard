@@ -8,6 +8,9 @@
 Real 缺值如實顯示（⬜／STALE），⛔ 不自動 fallback 到 FAKE。FAKE 場景、資料來源、帳戶示意態的切換
 只在 `?ui2_dev=1` 開發面（一般畫面不顯示；`ui2_dev` 不是登入證據，見 `src/ui2/shell/app.py`）。
 
+「大盤當日資料」（R23.162 客戶核准 O-1a；DEC-181 本機隔離單次取數例外，僅此切片）：環境變數 `UI2_OFFICIAL_MARKET_DAY` 精確為 `"1"` 時才把 L3 薄服務
+注入殼層的 `market_day` 參數；預設關＝市場頁只顯示標題與灰字「功能目前無法使用」、零取數。L3 每次呼叫都自行重驗（旗標、loopback、非託管）；取數只發生在使用者按下明示按鈕那一輪。
+
 ⛔ 本檔不得 import `app.py`／Legacy UI（`src.ui.*`、`src.ui_v2`）。
 `st.set_page_config()` 必須是第一個 Streamlit 呼叫（host 設定，不屬頁面邏輯）。
 入口放 repo 根以避開 `sys.path` 問題（Gate §7.2）。
@@ -20,6 +23,7 @@ st.set_page_config(page_title="New UI2 Preview", page_icon="🧪", layout="wide"
 
 from src.services.connection_diag_service import run_connection_check  # noqa: E402  (唯一允許的非 src.ui2 import；#1110 D-T2)
 from src.services.stock_local_lookup_service import run_local_lookup_with_research_evidence  # noqa: E402  (第二個精確例外；M2 本機日K查詢＋研究證據，R23.52 U2／R23.61／R23.97)
+from src.services.official_market_day_service import run_official_market_day  # noqa: E402  (第三個精確例外；R23.162 O-1a「大盤當日資料」本機單次讀取，DEC-181 本機隔離例外僅此切片)
 from src.ui2.shell import run  # noqa: E402
 from src.ui2.shell.app import FEED_REAL, lookup_flag_on  # noqa: E402  (常數取自 src.ui2；與 shared.ui2_contract.pages.FEED_REAL 同值，測試釘相等)
 
@@ -59,6 +63,16 @@ def _read_local_ohlcv_opt_in() -> bool:
         return False
 
 
+def _read_market_day_opt_in() -> bool:
+    """「大盤當日資料」（R23.162 O-1a；單次明示按鈕）的 opt-in（預設關）：環境變數 `UI2_OFFICIAL_MARKET_DAY` **精確等於** `"1"` 才開
+    （`"true"`／`" 1"`／`"0"`／空／未設一律不開）。非安全隔離證明；L3 仍自行重驗（旗標、loopback、非託管；每次呼叫都驗）。
+    ⛔ callable 存在不是 opt-in；⛔ 不使用 secrets／`?ui2_dev`；任何讀取失敗＝關。"""
+    try:
+        return os.environ.get("UI2_OFFICIAL_MARKET_DAY") == "1"
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def _read_diag_flag() -> bool:
     """資料頁「連線診斷」的功能開關（預設關）。來源：st.secrets 鍵 `ui2_diag_enabled`，否則環境變數 `UI2_DIAG_ENABLE`；
     值 '1'／'true' 才開（判讀見 `lookup_flag_on`）。任何讀取失敗＝視為該來源不存在（不會因失敗而開啟）。
@@ -75,4 +89,5 @@ def _read_diag_flag() -> bool:
 
 
 run(diag_check=(run_connection_check if _read_diag_flag() else None), lookup_input=_read_lookup_flag(),
-    local_lookup=(run_local_lookup_with_research_evidence if _read_local_ohlcv_opt_in() else None))
+    local_lookup=(run_local_lookup_with_research_evidence if _read_local_ohlcv_opt_in() else None),
+    market_day=(run_official_market_day if _read_market_day_opt_in() else None))
