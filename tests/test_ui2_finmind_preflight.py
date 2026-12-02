@@ -38,8 +38,16 @@ pf = _load()
 
 # ═════════════════════════════ 單元：check()（假 config） ═════════════════════════════
 
-def cfg_of(files, where="command-line argument or environment variable"):
-    return SimpleNamespace(get_option=lambda k: files, get_where_defined=lambda k: where)
+def cfg_of(files, where="command-line argument or environment variable", addr="127.0.0.1"):
+    """假 config：`secrets.files` → files、`server.address` → addr。"""
+    return SimpleNamespace(get_option=lambda k: addr if k == "server.address" else files, get_where_defined=lambda k: where)
+
+
+def put(path, data, final_mode=0o400):
+    """寫專用檔內容後把權限收回（預檢要求專用檔無任何寫入位；root 下 0400 仍可被我們寫，故先放寬再收回）。"""
+    os.chmod(path, 0o600)
+    Path(path).write_bytes(data if isinstance(data, bytes) else data.encode("utf-8"))
+    os.chmod(path, final_mode)
 
 
 @pytest.fixture()
@@ -48,6 +56,7 @@ def ded(tmp_path):
     d.mkdir()
     f = d / "secrets.toml"
     f.write_bytes(b"")
+    os.chmod(f, 0o400)                                    # 預檢要求專用檔無任何寫入位；0644 會被拒絕（DEDICATED_FILE_WRITABLE）
     return str(f)
 
 
@@ -64,12 +73,12 @@ class TestCheckAllow:
         assert run_check(ded, (ded,))[1] == []
 
     def test_comment_and_blank_only_file_is_empty(self, ded):
-        Path(ded).write_text("# comment\n\n   \n", encoding="utf-8")
+        put(ded, "# comment\n\n   \n")
         assert run_check(ded, [ded])[1] == []
 
     def test_default_import_path_uses_real_streamlit_config(self, ded, monkeypatch):
         from streamlit import config
-        monkeypatch.setattr(config, "get_option", lambda k: (ded,))
+        monkeypatch.setattr(config, "get_option", lambda k: "127.0.0.1" if k == "server.address" else (ded,))
         monkeypatch.setattr(config, "get_where_defined", lambda k: "x")
         assert pf.check(ded)[1] == []
 
@@ -207,12 +216,12 @@ class TestCheckRefuseDedicatedFile:
         assert any(r.startswith("DEDICATED_OPEN_FAILED:") for r in self._r(ded))
 
     def test_too_large(self, ded):
-        Path(ded).write_bytes(b"#" * (pf.MAX_DEDICATED_BYTES + 10))
+        put(ded, b"#" * (pf.MAX_DEDICATED_BYTES + 10))
         assert "DEDICATED_TOO_LARGE_NOT_EMPTY" in self._r(ded)
 
     @pytest.mark.parametrize("content", [b"\xff\xfe\x00bad", b"this is = = not toml", b"[unterminated", b"a = \n"])
     def test_unparseable(self, ded, content):
-        Path(ded).write_bytes(content)
+        put(ded, content)
         assert any(r.startswith("DEDICATED_UNPARSEABLE:") for r in self._r(ded))
 
     @pytest.mark.parametrize("content", [
@@ -220,13 +229,78 @@ class TestCheckRefuseDedicatedFile:
         "L = [1,2]\n", "x.y = 1\n",
     ])
     def test_not_empty(self, ded, content):
-        Path(ded).write_text(content, encoding="utf-8")
+        put(ded, content)
         rep, reasons = run_check(ded, [ded])
         assert "DEDICATED_FILE_NOT_EMPTY" in reasons and rep["dedicated_top_level_key_count"] >= 1
 
     def test_tomllib_missing_fails_closed(self, ded, monkeypatch):
         monkeypatch.setitem(sys.modules, "tomllib", None)       # import tomllib → ImportError（模擬 Python < 3.11）
         assert "TOMLLIB_UNAVAILABLE" in self._r(ded)
+
+
+class TestCheckWritable:
+    """專用檔可寫判定：fstat 權限位（任一 S_IWUSR|S_IWGRP|S_IWOTH），不是 os.access。"""
+
+    @pytest.mark.parametrize("mode", [0o400, 0o440, 0o444, 0o000, 0o404])
+    def test_no_write_bit_allowed(self, ded, mode):
+        os.chmod(ded, mode)
+        assert run_check(ded, [ded])[1] == []
+
+    @pytest.mark.parametrize("mode", [0o600, 0o644, 0o200, 0o660, 0o666, 0o420, 0o402, 0o640, 0o604, 0o755])
+    def test_any_write_bit_refused(self, ded, mode):
+        os.chmod(ded, mode)
+        rep, reasons = run_check(ded, [ded])
+        assert "DEDICATED_FILE_WRITABLE" in reasons and rep["dedicated_mode_octal"] == oct(mode)
+
+    def test_does_not_use_os_access(self, ded, monkeypatch):
+        """root 下 os.access(W_OK) 對 0400 檔仍為 True：就算它回 True（或回 False），判定也只看權限位。"""
+        monkeypatch.setattr(os, "access", lambda *a, **k: True)
+        assert run_check(ded, [ded])[1] == []                       # 0400：access 假裝可寫也不影響
+        os.chmod(ded, 0o644)
+        monkeypatch.setattr(os, "access", lambda *a, **k: False)
+        assert "DEDICATED_FILE_WRITABLE" in run_check(ded, [ded])[1]  # 0644：access 假裝不可寫也照拒
+
+    def test_other_reasons_still_reported_with_writable(self, ded):
+        put(ded, 'a = 1\n', 0o644)
+        reasons = run_check(ded, [ded])[1]
+        assert {"DEDICATED_FILE_WRITABLE", "DEDICATED_FILE_NOT_EMPTY"} <= set(reasons)
+
+    def test_nv_codes_and_docstring_state_owner_chmod_limitation(self):
+        assert "WRITE_BIT_CHECK_DOES_NOT_STOP_OWNER_CHMOD_THEN_EDIT" in pf.NV_CODES
+        assert "chmod" in pf.__doc__ and "不防運行中覆蓋" in pf.__doc__
+
+
+class TestCheckLoopback:
+    @pytest.mark.parametrize("addr", ["127.0.0.1", "localhost", "::1"])
+    def test_loopback_allowed(self, ded, addr):
+        rep, reasons = pf.check(ded, cfg=cfg_of([ded], addr=addr))
+        assert reasons == [] and rep["server_address"] == addr
+
+    @pytest.mark.parametrize("addr", [None, "", " ", "0.0.0.0", "::", "[::1]", "192.168.1.5", "10.0.0.1", "example.com", "localhost ",
+                                      " 127.0.0.1", "127.0.0.1 ", "127.0.0.1\n", "LOCALHOST", "Localhost", "127.0.0.2", "127.0.0.1:8501",
+                                      "::1 ", 127, ["127.0.0.1"], ("127.0.0.1",), b"127.0.0.1"])
+    def test_non_loopback_refused(self, ded, addr):
+        assert "SERVER_ADDRESS_NOT_LOOPBACK" in pf.check(ded, cfg=cfg_of([ded], addr=addr))[1]
+
+    def test_str_subclass_refused(self, ded):
+        class S(str):
+            pass
+        assert "SERVER_ADDRESS_NOT_LOOPBACK" in pf.check(ded, cfg=cfg_of([ded], addr=S("127.0.0.1")))[1]
+
+    def test_get_option_server_address_raises_fails_closed(self, ded):
+        def opt(k):
+            if k == "server.address":
+                raise RuntimeError("boom")
+            return [ded]
+        rep, reasons = pf.check(ded, cfg=SimpleNamespace(get_option=opt, get_where_defined=lambda k: "x"))
+        assert any(r.startswith("CONFIG_API_UNAVAILABLE:RuntimeError") for r in reasons)
+
+    def test_loopback_reason_reported_even_if_secrets_list_is_bad(self, ded):
+        reasons = pf.check(ded, cfg=cfg_of(None, addr="0.0.0.0"))[1]
+        assert {"SERVER_ADDRESS_NOT_LOOPBACK", "EFFECTIVE_LIST_NOT_A_NONEMPTY_STR_LIST"} <= set(reasons)
+
+    def test_whitelist_is_exactly_the_l3_literals(self):
+        assert pf.LOOPBACK_ADDRESSES == ("127.0.0.1", "localhost", "::1")
 
 
 class TestPrivacy:
@@ -262,12 +336,12 @@ class TestPrivacy:
         assert SENTINEL not in json.dumps(rep) and rep["effective_secrets_files"][0].startswith("<redacted")
 
     def test_file_content_and_keys_never_in_report(self, ded):
-        Path(ded).write_text(f'{SENTINEL}_KEY = "{SENTINEL}_VAL"\n', encoding="utf-8")
+        put(ded, f'{SENTINEL}_KEY = "{SENTINEL}_VAL"\n')
         rep, reasons = run_check(ded, [ded])
         assert "DEDICATED_FILE_NOT_EMPTY" in reasons and SENTINEL not in json.dumps(rep)
 
     def test_parse_error_message_never_in_report(self, ded):
-        Path(ded).write_text(f'x = "{SENTINEL}" garbage\n', encoding="utf-8")
+        put(ded, f'x = "{SENTINEL}" garbage\n')
         rep, reasons = run_check(ded, [ded])
         assert any(r.startswith("DEDICATED_UNPARSEABLE:") for r in reasons) and SENTINEL not in json.dumps((rep, reasons))
 
@@ -424,11 +498,17 @@ class Env:
         return SimpleNamespace(rc=p.returncode, out=p.stdout, err=p.stderr, lines=lines, drv=drv[0],
                                pf=(json.loads(lines[0][len("PREFLIGHT "):]) if lines else None))
 
-    def pre(self, *a, extra_env=None, ded=None):
-        """預檢模式：`--dedicated <ded>` + `--` + streamlit 參數。"""
+    def put_ded(self, data, mode=0o400):
+        put(self.ded, data, mode)
+
+    def pre(self, *a, extra_env=None, ded=None, addr="127.0.0.1"):
+        """預檢模式：`--dedicated <ded>` + `--` + streamlit 參數。`run` 之後預設補 `--server.address 127.0.0.1`
+        （預檢要求明示 loopback）；`addr=None` 不補（由 env／config 提供或刻意不設）；`addr="<值>"` 以旗標帶該值。"""
         d = str(ded or self.ded)
         inject = "--inject" in a
         rest = [x for x in a if x != "--inject"]
+        if rest[:1] == ["run"] and addr is not None:
+            rest = rest[:1] + ["--server.address", addr] + rest[1:]
         return self.run("preflight", ["--dedicated", d] + (["--inject"] if inject else []) + ["--"] + rest, extra_env)
 
 
@@ -484,12 +564,11 @@ class TestIntegrationAllow:
     def test_script_args_and_separator_preserved(self, E):
         r = E.pre("--inject", "run", str(E.app), "--", "--foo", "bar")
         self._allow(E, r)
-        assert r.drv["argv_at_run"][1:] == ["run", "--secrets.files", str(E.ded), str(E.app), "--", "--foo", "bar"]
+        assert r.drv["argv_at_run"][1:] == ["run", "--secrets.files", str(E.ded), "--server.address", "127.0.0.1", str(E.app), "--", "--foo", "bar"]
         assert r.drv["script_args"] == ["--foo", "bar"]
 
     def test_comment_only_dedicated_is_allowed(self, E):
-        os.chmod(E.ded, 0o600)
-        E.ded.write_text("# nothing here\n", encoding="utf-8")
+        E.put_ded("# nothing here\n")
         self._allow(E, E.pre("--inject", "run", str(E.app)))
 
 
@@ -567,13 +646,11 @@ class TestIntegrationRefuse:
 
     @pytest.mark.parametrize("content", ['FINMIND_TOKEN = "' + SENTINEL + '"\n', "[t]\n", "N = 1\n"])
     def test_dedicated_not_empty(self, E, content):
-        os.chmod(E.ded, 0o600)
-        E.ded.write_text(content, encoding="utf-8")
+        E.put_ded(content)
         self._refuse(E, E.pre("--inject", "run", str(E.app)), "DEDICATED_FILE_NOT_EMPTY")
 
     def test_dedicated_unparseable(self, E):
-        os.chmod(E.ded, 0o600)
-        E.ded.write_text(f'x = "{SENTINEL}" nope\n', encoding="utf-8")
+        E.put_ded(f'x = "{SENTINEL}" nope\n')
         self._refuse(E, E.pre("--inject", "run", str(E.app)), "DEDICATED_UNPARSEABLE:")
 
     @pytest.mark.parametrize("path,code", [("relative/secrets.toml", "DEDICATED_NOT_ABS_TOML"), ("/tmp/abc.txt", "DEDICATED_NOT_ABS_TOML"),
@@ -589,6 +666,72 @@ class TestIntegrationRefuse:
             r = E.run("preflight", args)
             _clean_output(E, r)
             assert (r.rc, r.drv["real_run_called"]) == (3, False) and code in r.pf["reasons"]
+
+
+class TestIntegrationWritable:
+    @pytest.mark.parametrize("mode", [0o400, 0o440, 0o444])
+    def test_no_write_bit_allowed(self, E, mode):
+        os.chmod(E.ded, mode)
+        r = E.pre("--inject", "run", str(E.app))
+        _clean_output(E, r)
+        assert (r.rc, r.pf["decision"], r.drv["real_run_called"]) == (0, "ALLOW", True) and r.pf["dedicated_mode_octal"] == oct(mode)
+
+    @pytest.mark.parametrize("mode", [0o600, 0o644, 0o200, 0o660, 0o666])
+    def test_any_write_bit_refused(self, E, mode):
+        os.chmod(E.ded, mode)
+        r = E.pre("--inject", "run", str(E.app))
+        _clean_output(E, r)
+        assert (r.rc, r.pf["decision"], r.drv["real_run_called"]) == (3, "REFUSE", False) and "DEDICATED_FILE_WRITABLE" in r.pf["reasons"]
+
+
+class TestIntegrationLoopback:
+    """`server.address` 的三種來源（旗標／環境變數／config）：127.0.0.1 ALLOW；其餘（含未設）REFUSE。"""
+
+    def _ok(self, E, r, addr):
+        _clean_output(E, r)
+        assert (r.rc, r.pf["decision"], r.drv["real_run_called"]) == (0, "ALLOW", True), (r.rc, r.err[-500:])
+        assert r.pf["server_address"] == addr
+
+    def _no(self, E, r):
+        _clean_output(E, r)
+        assert (r.rc, r.pf["decision"], r.drv["real_run_called"]) == (3, "REFUSE", False), (r.rc, r.err[-500:])
+        assert "SERVER_ADDRESS_NOT_LOOPBACK" in r.pf["reasons"]
+
+    @pytest.mark.parametrize("addr", ["127.0.0.1", "localhost", "::1"])
+    def test_flag_allowed(self, E, addr):
+        self._ok(E, E.pre("--inject", "run", str(E.app), addr=addr), addr)
+
+    @pytest.mark.parametrize("addr", ["127.0.0.1", "localhost", "::1"])
+    def test_env_allowed(self, E, addr):
+        self._ok(E, E.pre("--inject", "run", str(E.app), addr=None, extra_env={"STREAMLIT_SERVER_ADDRESS": addr}), addr)
+
+    @pytest.mark.parametrize("addr", ["127.0.0.1", "localhost", "::1"])
+    def test_config_allowed(self, E, addr):
+        (E.cwd / ".streamlit" / "config.toml").write_text(f'[server]\naddress = "{addr}"\n', encoding="utf-8")
+        self._ok(E, E.pre("--inject", "run", str(E.app), addr=None), addr)
+
+    @pytest.mark.parametrize("addr", ["0.0.0.0", "", "::", "192.168.1.5", "example.com", "localhost ", " 127.0.0.1", "LOCALHOST", "127.0.0.1:8501"])
+    def test_flag_refused(self, E, addr):
+        self._no(E, E.pre("--inject", "run", str(E.app), addr=addr))
+
+    @pytest.mark.parametrize("addr", ["0.0.0.0", "", "::", "192.168.1.5", "example.com", "localhost "])
+    def test_env_refused(self, E, addr):
+        self._no(E, E.pre("--inject", "run", str(E.app), addr=None, extra_env={"STREAMLIT_SERVER_ADDRESS": addr}))
+
+    @pytest.mark.parametrize("addr", ["0.0.0.0", "::", "192.168.1.5", "example.com", "localhost "])
+    def test_config_refused(self, E, addr):
+        (E.cwd / ".streamlit" / "config.toml").write_text(f'[server]\naddress = "{addr}"\n', encoding="utf-8")
+        self._no(E, E.pre("--inject", "run", str(E.app), addr=None))
+
+    def test_unset_refused_even_though_streamlit_default_is_none(self, E):
+        r = E.pre("--inject", "run", str(E.app), addr=None)
+        self._no(E, r)
+        assert r.pf["server_address"] is None
+
+    def test_flag_overrides_env_and_config_in_effective_value(self, E):
+        (E.cwd / ".streamlit" / "config.toml").write_text('[server]\naddress = "0.0.0.0"\n', encoding="utf-8")
+        self._ok(E, E.pre("--inject", "run", str(E.app), addr="127.0.0.1", extra_env={"STREAMLIT_SERVER_ADDRESS": "0.0.0.0"}), "127.0.0.1")
+        self._no(E, E.pre("--inject", "run", str(E.app), addr="0.0.0.0", extra_env={"STREAMLIT_SERVER_ADDRESS": "127.0.0.1"}))
 
 
 class TestIntegrationProbeControl:
@@ -608,7 +751,7 @@ class TestIntegrationProbeControl:
         assert r.rc == 0 and SENTINEL in (r.drv["probe"]["sentinel_in_environ"] or "")
 
 
-def test_dedicated_file_mode_is_reported_not_enforced(E):
+def test_dedicated_file_mode_is_reported(E):
     r = E.pre("--inject", "run", str(E.app))
-    assert r.pf["dedicated_mode_octal"] == "0o400" and r.rc == 0       # 資訊欄位；chmod 400 只防誤改，非預檢條件
+    assert r.pf["dedicated_mode_octal"] == "0o400" and r.rc == 0       # 資訊欄位（可寫與否由 DEDICATED_FILE_WRITABLE 判定）
     assert stat.S_IMODE(os.stat(E.ded).st_mode) == 0o400

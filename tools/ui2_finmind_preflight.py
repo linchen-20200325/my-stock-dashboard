@@ -10,7 +10,8 @@
 ——也就是 Streamlit 之後要用的那個值，而不是我方自以為設了什麼。核對不過 → exit 3、伺服器不起、
 stderr 單行 JSON（`PREFLIGHT {...}`），**永不輸出檔案內容、鍵名或值**。
 
-用法（必須有 `--` 分隔；`--dedicated` 為絕對路徑、非空白、副檔名 `.toml`、無符號連結、檔案必須是空的）::
+用法（必須有 `--` 分隔；`--dedicated` 為絕對路徑、非空白、副檔名 `.toml`、無符號連結、檔案必須是空的且無任何寫入位，
+例如 `chmod 400`；`server.address` 必須明示為 loopback，未設一律拒絕）::
 
     python tools/ui2_finmind_preflight.py --dedicated "$D/secrets.toml" --inject -- \\
         run app_ui2.py --server.address 127.0.0.1 --server.port 8501 --server.headless true
@@ -20,19 +21,27 @@ stderr 單行 JSON（`PREFLIGHT {...}`），**永不輸出檔案內容、鍵名�
              不加 `--inject` 時，有效清單仍須由本人的環境變數／config 自行產生，且同樣必須恰等於專用檔。
              `--inject` 又自行再加一個 `--secrets.files` → 有效清單變兩項 → 拒絕。
 
-拒絕條件（任一成立即 exit 3；全部以「有效清單」為準）：
+拒絕條件（任一成立即 exit 3；全部以「有效配置」為準）：
   - 子命令不是 `run`（含 `config`、`hello`、旗標先於子命令）；缺 `--` 分隔；未知／不支援的預檢參數（例如已移除的 `--no-promote`）
   - 走 `run_asgi_app`（st.App／ASGI）或 `bootstrap` 其他 `run*` 啟動路徑（不同的 secrets 啟動序，未證明）
   - 有效清單讀不到／API 缺（`tomllib` 缺＝Python < 3.11；`streamlit.config` API 缺）／不是非空的 str list／tuple
   - 有效清單不恰好等於 `[專用檔]`（含預設三層、兩項、JSON list、逗號、打錯名、空字串、指向不存在檔）
   - 專用檔路徑非絕對、副檔名非 `.toml`、含空白（環境變數以空白分隔）、非正規化路徑（含符號連結目錄／`..`）
   - 專用檔為符號連結、不存在、非一般檔、不可讀、過大、不可解析、頂層非空（任何鍵或表格）
+  - 專用檔「可寫」：以 `fstat` 的權限位判斷，owner／group／other 任一寫入位（S_IWUSR|S_IWGRP|S_IWOTH）被設即拒絕
+    （`DEDICATED_FILE_WRITABLE`）；只接受無任何寫入位的檔（0400／0440／0444 …）。刻意不用 `os.access(W_OK)`——
+    容器／root 下 root 對 0400 檔 `os.access` 仍回 True，會失準。
+  - 有效 `server.address` 不是明示的 `127.0.0.1`／`localhost`／`::1`（精確字串、str 型別；未設＝None、空字串、`0.0.0.0`、`::`、
+    主機名、內網 IP、含空白、大小寫不同、`server.address` 讀取例外）→ `SERVER_ADDRESS_NOT_LOOPBACK`（與 L3 的 loopback 白名單同一組字面值；
+    L3 對 None 本就拒絕，故預檢也要求「明示」）。
 
 隱私：只有專用檔會被開啟（唯一的 `os.open` 在 `_inspect_dedicated`，且僅當有效清單恰等於專用檔）；有效清單裡的
 其他檔（本人的舊 secrets）絕不開啟。輸出只含靜態原因碼、路徑樣貌的字串（非「絕對路徑且 .toml」者以占位取代，避免把誤貼的
 token 回顯）與數字，不含檔案內容／鍵名／值。
 
 ⚠️ NV／限制（僅證「啟動當下」，**不宣稱防運行中覆蓋**）：
+  - 可寫檢查同樣只證啟動當下：檔案擁有者（及 root）仍可 `chmod` 後改檔，無寫入位不防運行中覆蓋。
+  - loopback 檢查只核對啟動當下的有效 `server.address`；不證明實際 socket 綁定、也不防啟動後 config 重解析改掉它。
   - 預檢只在 `bootstrap.run` 前核對一次。啟動後若專用檔被改成含鍵、被刪除後重建、被換成符號連結，Streamlit 的輪詢監看會
     重載並可能把新內容提升進 `os.environ`；本檔不防。`chmod 400` 只防誤改（同使用者仍可改權限），防線強度 NV。
   - 啟動後 Streamlit 重解析 config／環境導致 `secrets.files` 改變、舊 session、長駐程序的環境變數被他處修改，皆 NV。
@@ -55,6 +64,9 @@ from typing import NoReturn
 EXIT_REFUSE = 3
 MAX_DEDICATED_BYTES = 64 * 1024     # 空的 TOML 不需要大；過大直接視為非空，避免把大檔讀進記憶體
 _MAX_ECHO = 200
+WRITE_BITS = stat.S_IWUSR | stat.S_IWGRP | stat.S_IWOTH
+#: 與 L3 的 loopback 白名單同一組字面值；精確字串比對，不 strip、不轉小寫
+LOOPBACK_ADDRESSES = ("127.0.0.1", "localhost", "::1")
 
 #: 每筆 ALLOW 輸出都帶的靜態限制說明（機器可讀；與模組 docstring 的 NV 段對應）
 NV_CODES = (
@@ -62,6 +74,7 @@ NV_CODES = (
     "DEDICATED_FILE_CHANGE_AFTER_START_NOT_PREVENTED",
     "CONFIG_OR_ENV_REPARSE_AFTER_START_NOT_PREVENTED",
     "SOURCE_FLAG_VS_ENV_NOT_DISTINGUISHABLE",
+    "WRITE_BIT_CHECK_DOES_NOT_STOP_OWNER_CHMOD_THEN_EDIT",
 )
 
 
@@ -131,7 +144,9 @@ def _inspect_dedicated(path: str) -> tuple[list[str], dict]:
             if not stat.S_ISREG(st.st_mode):
                 return reasons + ["DEDICATED_NOT_REGULAR_FILE"], info
             info["dedicated_size_bytes"] = st.st_size
-            info["dedicated_mode_octal"] = oct(stat.S_IMODE(st.st_mode))   # 僅資訊，不強制（chmod 400 只防誤改）
+            info["dedicated_mode_octal"] = oct(stat.S_IMODE(st.st_mode))   # 資訊欄位
+            if st.st_mode & WRITE_BITS:                                    # fstat 權限位（非 os.access：root 對 0400 檔 access(W_OK) 仍為 True）
+                reasons.append("DEDICATED_FILE_WRITABLE")                  # 不 return：其餘檢查照跑，一次報全
             if st.st_size > MAX_DEDICATED_BYTES:
                 return reasons + ["DEDICATED_TOO_LARGE_NOT_EMPTY"], info
             chunks = []
@@ -172,9 +187,13 @@ def check(dedicated: object, cfg: object = None) -> tuple[dict, list[str]]:
             from streamlit import config as cfg  # noqa: PLW0127
         files = cfg.get_option("secrets.files")                # type: ignore[attr-defined]
         where = cfg.get_where_defined("secrets.files")         # type: ignore[attr-defined]
+        address = cfg.get_option("server.address")             # type: ignore[attr-defined]
     except Exception as e:  # noqa: BLE001  API／選項缺 ⇒ 無法證明 ⇒ 拒絕
         rep["effective_secrets_files"] = None
         return rep, reasons + ["CONFIG_API_UNAVAILABLE:" + type(e).__name__]
+    rep["server_address"] = _echo(address) if isinstance(address, str) else None
+    if not (type(address) is str and address in LOOPBACK_ADDRESSES):
+        reasons.append("SERVER_ADDRESS_NOT_LOOPBACK")            # None（未明示）／空／0.0.0.0／::／主機名／內網 IP／含空白 皆拒絕
     rep["where_defined"] = _echo(where)
     if not (isinstance(files, (list, tuple)) and len(files) > 0 and all(isinstance(f, str) for f in files)):
         rep["effective_secrets_files"] = None
