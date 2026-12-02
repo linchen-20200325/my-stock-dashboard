@@ -415,6 +415,82 @@ class TestStates:
         assert "讀取失敗" in md(at)
 
 
+class TestProbeStageFailClosed:
+    """非作者 QA Q20／Q21：probe 階段的任何非預期（例外、op 不符）都必須 fail-closed——不畫按鈕、不 read、不顯示「閘門通過」。"""
+
+    def _closed(self, world, at):
+        html = block_html(at)
+        assert MD.TEXT_UNAVAILABLE in html and 'data-ui2-md-state="gate_closed"' in html
+        assert not [b for b in at.button if b.key == BUTTON_KEY]                       # 不畫按鈕
+        assert world.fetches == []                                                      # 沒有取數
+        assert 'data-ui2-md-state="ready"' not in md(at) and RESULT not in md(at)       # 沒有「閘門通過」的畫面、沒有結果
+        assert "ui2-chip--danger" not in html                                           # 閘門關＝灰字，不是紅
+
+    def test_q20_callable_raises_during_probe(self, world, monkeypatch):
+        marker = "PROBE-EXC-LEAK-77"
+        seen: list[str] = []
+
+        def boom(request, **kw):
+            seen.append(request.op)
+            raise RuntimeError(marker)
+        monkeypatch.setattr(svc, "run_official_market_day", boom)
+        at = app()
+        self._closed(world, at)
+        assert seen and set(seen) == {"probe"}                                          # 只到 probe，從未 read
+        assert marker not in md(at) and "RuntimeError" not in md(at)
+
+    @pytest.mark.parametrize("exc", [ValueError("x"), TypeError("x"), KeyError("x"), OSError("x"), TimeoutError("x")])
+    def test_q20_any_exception_class_is_fail_closed(self, world, monkeypatch, exc):
+        def boom(request, **kw):
+            raise exc
+        monkeypatch.setattr(svc, "run_official_market_day", boom)
+        self._closed(world, app())
+
+    def test_q20_call_market_day_returns_a_gate_failure_for_a_probe_exception(self, monkeypatch):
+        monkeypatch.setattr(st, "context", _Ctx(_sh(GOOD_HEADERS)), raising=False)
+        monkeypatch.setattr(st, "get_option", lambda k: "127.0.0.1")
+
+        def boom(request):
+            raise RuntimeError("x")
+        r = market_view.call_market_day(boom, MD.OP_PROBE)
+        assert r.op == MD.OP_PROBE and r.ok is False and r.reason_code == MD.REASON_BAD_REQUEST and r.vm is None
+
+    def test_q21_probe_answered_with_a_read_response_is_fail_closed(self, world, monkeypatch):
+        good_vm = MD.OfficialMarketDayVM(state=FieldState.MISSING)
+        monkeypatch.setattr(svc, "run_official_market_day", lambda request, **kw: MD.MarketDayResponse(op="read", ok=True, vm=good_vm))
+        self._closed(world, app())
+
+    def test_q21_read_answered_with_a_probe_response_is_fail_closed(self, world, monkeypatch):
+        calls: list[str] = []
+
+        def mismatched(request, **kw):
+            calls.append(request.op)
+            return MD.MarketDayResponse(op="probe", ok=True)                            # probe 一律對；read 卻回 probe 型回應
+        monkeypatch.setattr(svc, "run_official_market_day", mismatched)
+        at = app()
+        assert at.button(key=BUTTON_KEY).label == "讀取一次大盤資料"
+        click(at)
+        assert calls.count("read") == 1
+        html = md(at)
+        assert MD.TEXT_UNAVAILABLE in html or "讀取失敗" in html                        # 固定失敗畫面之一；不得是「成功」
+        assert 'data-ui2-md-state="ok"' not in html and "21,000.50" not in html
+
+    def test_q21_call_market_day_rejects_each_op_mismatch(self, monkeypatch):
+        monkeypatch.setattr(st, "context", _Ctx(_sh(GOOD_HEADERS)), raising=False)
+        monkeypatch.setattr(st, "get_option", lambda k: "127.0.0.1")
+        vm = MD.OfficialMarketDayVM(state=FieldState.MISSING)
+        as_read = lambda request: MD.MarketDayResponse(op="read", ok=True, vm=vm)       # noqa: E731
+        as_probe = lambda request: MD.MarketDayResponse(op="probe", ok=True)            # noqa: E731
+        r = market_view.call_market_day(as_read, MD.OP_PROBE)                            # probe 請求拿到 read 回應
+        assert r.op == MD.OP_PROBE and r.ok is False and r.vm is None
+        r = market_view.call_market_day(as_probe, MD.OP_READ)                            # read 請求拿到 probe 回應
+        assert r.op == MD.OP_READ and r.ok is True and r.vm is not None and r.vm.state is FieldState.UNAVAILABLE   # 固定紅色失敗，不是成功
+        assert not r.vm.has_value
+        # 對照：op 相符時原樣放行
+        assert market_view.call_market_day(as_read, MD.OP_READ).vm == vm
+        assert market_view.call_market_day(as_probe, MD.OP_PROBE).ok is True
+
+
 # ═════════════════════ 5. 版面與字樣 ═════════════════════
 def _css_classes() -> set[str]:
     from src.ui2.shell.css import CSS as MAIN_CSS

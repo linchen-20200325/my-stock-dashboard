@@ -362,6 +362,29 @@ def check_approved_caller_shape(source: str) -> list[str]:
             bad.append(f"name:{n.id}")
         if isinstance(n, ast.Attribute) and n.attr in ("fetch_endpoint", "ENDPOINT_MI_5MINS_HIST"):
             bad.append(f"attribute:{n.attr}")
+    # Q41：`fetch_endpoint` 的呼叫點不得位於迴圈／推導式／lambda／遞迴包覆之內（否則失敗時可被迴圈重打，繞過「單次、不重試」）。
+    parent: dict[ast.AST, ast.AST] = {}
+    for n in ast.walk(tree):
+        for c in ast.iter_child_nodes(n):
+            parent[c] = n
+    loop_types = (ast.For, ast.AsyncFor, ast.While, ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp, ast.Lambda)
+    for c in fetch_calls:
+        anc = parent.get(c)
+        enclosing_fn = None
+        while anc is not None:
+            if isinstance(anc, loop_types):
+                bad.append(f"fetch_endpoint_inside_{type(anc).__name__}")
+            if enclosing_fn is None and isinstance(anc, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                enclosing_fn = anc
+            anc = parent.get(anc)
+        if enclosing_fn is None:
+            bad.append("fetch_endpoint_called_at_module_level")
+        else:                                                                               # 遞迴包覆：外層函式（或其任一內層）呼叫了自己
+            self_calls = [n for n in ast.walk(enclosing_fn) if isinstance(n, ast.Call)
+                          and ((isinstance(n.func, ast.Name) and n.func.id == enclosing_fn.name)
+                               or (isinstance(n.func, ast.Attribute) and n.func.attr == enclosing_fn.name))]
+            if self_calls:
+                bad.append(f"fetch_endpoint_inside_recursive_function:{enclosing_fn.name}")
     rff = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "result_from_fetch"]
     if len(rff) != 1:
         bad.append(f"result_from_fetch_call_count={len(rff)}")
@@ -420,6 +443,13 @@ class TestApprovedCallerShapeLock:
         ("parser_extra_name", "STATE_OK, TwseMarketDayResult, result_from_fetch,", "STATE_OK, TwseMarketDayResult, result_from_fetch, pair_facts_and_ohlc,"),
         ("module_import", "import os\n", "import os\nimport src.data.stock.twse_openapi_client\n"),
         ("second_fetch_call", "        try:\n            result = result_from_fetch(", "        fetch_endpoint(ENDPOINT_FMTQIK)\n        try:\n            result = result_from_fetch("),
+        # Q41：單一呼叫點被迴圈／推導式／lambda／遞迴包覆（失敗時可重打）＝形狀鎖必紅
+        ("fetch_inside_for_loop", "        fetch = fetch_endpoint(ENDPOINT_FMTQIK, transport=transport, now_utc=injected_now, cooldown=state.fetch_cooldown)", "        for _i in range(3):\n            fetch = fetch_endpoint(ENDPOINT_FMTQIK, transport=transport, now_utc=injected_now, cooldown=state.fetch_cooldown)"),
+        ("fetch_inside_while_loop", "        fetch = fetch_endpoint(ENDPOINT_FMTQIK, transport=transport, now_utc=injected_now, cooldown=state.fetch_cooldown)", "        while True:\n            fetch = fetch_endpoint(ENDPOINT_FMTQIK, transport=transport, now_utc=injected_now, cooldown=state.fetch_cooldown)\n            break"),
+        ("fetch_inside_list_comprehension", "        fetch = fetch_endpoint(ENDPOINT_FMTQIK, transport=transport, now_utc=injected_now, cooldown=state.fetch_cooldown)", "        fetch = [fetch_endpoint(ENDPOINT_FMTQIK, transport=transport, now_utc=injected_now, cooldown=state.fetch_cooldown) for _i in range(3)][-1]  # noqa"),
+        ("fetch_inside_generator", "        fetch = fetch_endpoint(ENDPOINT_FMTQIK, transport=transport, now_utc=injected_now, cooldown=state.fetch_cooldown)", "        fetch = next(fetch_endpoint(ENDPOINT_FMTQIK, transport=transport, now_utc=injected_now, cooldown=state.fetch_cooldown) for _i in range(3))"),
+        ("fetch_inside_lambda", "        fetch = fetch_endpoint(ENDPOINT_FMTQIK, transport=transport, now_utc=injected_now, cooldown=state.fetch_cooldown)", "        fetch = (lambda: fetch_endpoint(ENDPOINT_FMTQIK, transport=transport, now_utc=injected_now, cooldown=state.fetch_cooldown))()"),
+        ("fetch_inside_recursive_function", "    today = taipei_today(now)\n    key =", "    today = taipei_today(now)\n    if False:\n        _read(state, now, injected_now, transport)\n    key ="),
     ])
     def test_shape_lock_has_teeth(self, label, old, new):
         src = _approved_src()
@@ -427,6 +457,24 @@ class TestApprovedCallerShapeLock:
         mutated = src.replace(old, new, 1)
         assert mutated != src
         assert check_approved_caller_shape(mutated) != [], label
+
+    @pytest.mark.parametrize("src,expect", [
+        ("from src.data.stock.twse_openapi_client import fetch_endpoint\nfor i in range(2):\n    fetch_endpoint(ENDPOINT_FMTQIK)\n", "fetch_endpoint_inside_For"),
+        ("async def f():\n    async for i in x:\n        fetch_endpoint(ENDPOINT_FMTQIK)\n", "fetch_endpoint_inside_AsyncFor"),
+        ("def f():\n    return {i: fetch_endpoint(ENDPOINT_FMTQIK) for i in range(2)}\n", "fetch_endpoint_inside_DictComp"),
+        ("def f():\n    return {fetch_endpoint(ENDPOINT_FMTQIK) for i in range(2)}\n", "fetch_endpoint_inside_SetComp"),
+        ("def f():\n    return [fetch_endpoint(ENDPOINT_FMTQIK) for i in range(2)]\n", "fetch_endpoint_inside_ListComp"),
+        ("def f():\n    return lambda: fetch_endpoint(ENDPOINT_FMTQIK)\n", "fetch_endpoint_inside_Lambda"),
+        ("def f():\n    r = fetch_endpoint(ENDPOINT_FMTQIK)\n    return f() if r else r\n", "fetch_endpoint_inside_recursive_function:f"),
+        ("def f():\n    def g():\n        return fetch_endpoint(ENDPOINT_FMTQIK)\n    return g()\n", None),   # 單純的內層函式：不是迴圈／遞迴，此規則不報
+        ("fetch_endpoint(ENDPOINT_FMTQIK)\n", "fetch_endpoint_called_at_module_level"),
+    ])
+    def test_loop_and_recursion_rule_in_isolation(self, src, expect):
+        got = [b for b in check_approved_caller_shape(src) if b.startswith("fetch_endpoint_inside") or b == "fetch_endpoint_called_at_module_level"]
+        if expect is None:
+            assert got == []
+        else:
+            assert expect in got, (expect, got)
 
     def test_removing_the_fetch_call_turns_red_too(self):
         assert check_approved_caller_shape(_approved_src().replace("fetch = fetch_endpoint(", "fetch = dict(")) != []
