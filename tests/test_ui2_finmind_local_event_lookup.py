@@ -5,7 +5,7 @@
 資料列皆為**合成**。
 
 涵蓋：模式探知（旗標關／僅 CSV／僅 FinMind／兩旗標 fail closed／只有 token 不啟用）、事件式（提交那一輪恰一次呼叫、其他任何 rerun 零呼叫且結果消失、不存 session）、
-六態畫面逐字與色階、F1–F8 文案、哨兵不外洩、session 紀律、AST 單一呼叫點、opt-in 矩陣、F1「不會公開」的隔離證據（無寫檔／無 session 資料／無 cache）。
+十態畫面（13 碼分態）逐字與色階、F1–F8 文案、哨兵不外洩、session 紀律、AST 單一呼叫點、opt-in 矩陣、F1「不會公開」的隔離證據（無寫檔／無 session 資料／無 cache）。
 """
 from __future__ import annotations
 
@@ -24,13 +24,15 @@ from streamlit.testing.v1 import AppTest
 import src.services.stock_local_lookup_service as svc
 import src.ui2.views.target as target
 from shared.ui2_contract import local_lookup_result as LLR
+from shared.ui2_contract import local_lookup_request as REQ
 from shared.ui2_contract.local_lookup_request import (
-    OP_FINMIND_QUERY, OP_LIST, REASON_BAD_REQUEST, REASON_CREDENTIAL_MISSING, REASON_FETCH_REJECTED, REASON_FETCH_TRANSIENT,
-    REASON_NOT_ENABLED, REASON_NO_REQUEST_CONTEXT, REASON_PARSE_FAILED, SOURCE_KIND_FINMIND_ACCOUNT, LocalLookupRequest,
-    LocalLookupResponse,
+    FINMIND_OUTCOMES, OP_FINMIND_QUERY, OP_LIST, REASON_BAD_REQUEST, REASON_CREDENTIAL_MISSING, REASON_FETCH_REJECTED,
+    REASON_FETCH_TRANSIENT, REASON_NOT_ENABLED, REASON_NO_REQUEST_CONTEXT, REASON_PARSE_FAILED, SOURCE_KIND_FINMIND_ACCOUNT,
+    LocalLookupRequest, LocalLookupResponse,
 )
 from shared.ui2_contract.pages import MODE_CURATED, MODE_LOOKUP, P4_TARGET, PAGE_IDS
 from src.data.core import finmind_client as fc
+from src.data.stock import stock_latest_ohlcv as l1_mod
 from tests.test_stock_local_lookup_finmind import FakeFinmind, real_fetch_with, synth_rows
 from tests.test_ui2_lookup_p1 import _golden, _snapshot
 from tests.test_ui2_m2_lookup_integration import (
@@ -49,15 +51,24 @@ _TPE = timezone(timedelta(hours=8))
 FM_LABEL = "FinMind 資料集 TaiwanStockPrice（您的帳號取得）"
 CLOSE_MARK = "123.45"                                         # 合成收盤的唯一標記：用來證明它沒有出現在 session／檔案裡
 
-# 逐字核准文案（P Copy 方向 F1–F5、F8；總管 R23.136 第 3 點）
+# 逐字核准文案（P Copy F1–F8＋P-FM-r02 13 碼對映表；總管 R23.136／R23.138）。**獨立重寫**，不引用 L0 常數（改字即紅燈）。
 F1 = "此功能僅供本機使用：以您自己的 FinMind 免費帳號查詢單一代號的日K，資料非即時；結果只用於本次畫面，不會公開。"
 F2 = "尚未設定您的 FinMind 帳號憑證，無法查詢。"
-F3 = "資料來源沒有回傳此代號在查詢區間的資料，原因無法判定；這不代表沒有交易。"
-F4 = "資料來源拒絕了這次查詢，可能是憑證無效或額度已用完；請檢查您的 FinMind 帳號後再試。"
-F5 = "資料來源暫時無法回應，請稍後再試。"
+F3 = "資料來源沒有回傳此代號近約 400 天的資料，原因無法判定；這不代表該標的沒有成交。"
+F4_REJECTED = "資料來源拒絕了這次查詢，或回應無法辨識，目前無法顯示資料。"
+F4_REFUSED = "查詢在送出前就被擋下（憑證格式或本機查詢元件不符），尚未向資料來源發出請求。"
+F_INVALID = "資料來源回傳的資料未通過檢查，無法顯示。"
+F5 = "資料來源暫時無法完成這次查詢，請稍後再試；若持續發生，請檢查網路與帳號額度。"
+F_UNAVAILABLE = "FinMind 查詢功能目前無法使用"
+CHIP_UNSUCCESSFUL = "查詢未成功"
+CHIP_RED = "讀取失敗"
+CHIP_MISSING = "資料未備（非 0）"
 F8 = "結果只在本次查詢顯示；操作其他控制項後請重新查詢。"
 F6 = "量為資料來源回傳的原值，單位未經系統驗證。"
-FORBIDDEN_WORDS = ("使用者聲明", "使用者自述", "聲明", "自述", "查無", "停牌", "無成交", "無交易", "已驗證", "官方", "保證")
+EXISTING_RED_NOTICE = "讀取失敗，請稍後再試"                       # 既有紅卡的說明（quote_view 既有文案）；fetch_error 沿用、不加句
+ALL_STATE_SENTENCES = (F2, F3, F4_REJECTED, F4_REFUSED, F_INVALID, F5, F_UNAVAILABLE)
+FORBIDDEN_WORDS = ("使用者聲明", "使用者自述", "聲明", "自述", "查無", "停牌", "無成交", "無交易", "下市", "已驗證", "官方", "保證")
+NEW_SENTENCE_FORBIDDEN = FORBIDDEN_WORDS + ("即時",)                  # 本批新句（F2–F5 系列）0 命中；F1／既有「日K非即時」句本來就含「非即時」，不在此範圍
 
 
 @pytest.fixture(autouse=True)
@@ -396,8 +407,47 @@ def test_csv_path_still_persists_across_rerun_unlike_finmind_mode(tmp_path, monk
 
 
 # ════════════════════════════════════════════════════════════════════
-# 3. 六態畫面（逐字與色階）
+# 3. 分態畫面（13 碼 → 10 種畫面；逐字與色階；R23.138）
 # ════════════════════════════════════════════════════════════════════
+def _drop_other_sentences(t: str, keep: str) -> str:
+    """把其餘固定句從頁面文字移除後，確認某一句獨有（避免子字串互含造成誤判）。"""
+    for x in ALL_STATE_SENTENCES:
+        if x != keep:
+            t = t.replace(x, "")
+    return t
+
+
+def _scenario(fw, name):
+    """名稱 → 注入假資料／環境；回傳可提交的情境（取數一律假 `finmind_get`／假 fetch）。"""
+    if name == "ok":
+        fw.data(rows=_rows())
+    elif name == "no_data":
+        fw.data(rows=[], failed=())
+    elif name == "invalid_data":
+        rows = _rows(5, mark=False)
+        rows[1]["close"] = None
+        fw.data(rows=rows)
+    elif name == "rejected":
+        fw.data(rows=[], failed=[fc.FINMIND_STRICT_REJECTED])
+    elif name == "refused":
+        fw.data(rows=[], failed=[fc.FINMIND_STRICT_REFUSED])
+    elif name == "transient":
+        fw.data(rows=[], failed=[fc.FINMIND_STRICT_TRANSIENT])
+    elif name == "credential_missing":
+        fw.monkeypatch.delenv(TOKEN_ENV)
+    elif name == "fetch_error":
+        def boom(*a, **k):
+            raise RuntimeError(f"boom {TOKEN} REMOTE-TEXT")
+        fw.monkeypatch.setattr(svc, "fetch_stock_latest_ohlcv", boom)
+    elif name == "unavailable":
+        fw.monkeypatch.setenv("STREAMLIT_SHARING_MODE", "1")          # 託管負向證據 → L3 hosted_runtime（粗碼、無 outcome）
+    else:                                                              # pragma: no cover
+        raise AssertionError(name)
+
+
+STATE_NAMES = ("ok", "no_data", "invalid_data", "rejected", "refused", "transient", "fetch_error", "credential_missing", "unavailable")
+
+
 def test_state_ok_green_chip_result_with_f6_f7_f8(fw):
     at = submit(app())
     h = result_html(at)
@@ -409,152 +459,279 @@ def test_state_ok_green_chip_result_with_f6_f7_f8(fw):
     stamp = re.search(r"抓取時間 (\d{4}-\d{2}-\d{2} \d{2}:\d{2})（台北時間）", t).group(1)
     assert abs((datetime.strptime(stamp, "%Y-%m-%d %H:%M").replace(tzinfo=_TPE) - now_tpe).total_seconds()) < 180
     assert f"來源 {FM_LABEL}" in t and "2026-12-02 10:00" not in t
-    assert F2 not in t and F3 not in t and F4 not in t and F5 not in t
+    for x in ALL_STATE_SENTENCES + (CHIP_UNSUCCESSFUL,):
+        assert x not in t, x
 
 
 def test_state_credential_missing_grey_f2_never_called_disabled(fw):
-    fw.monkeypatch.delenv(TOKEN_ENV)
+    _scenario(fw, "credential_missing")
     at = submit(app())
     assert fw.fetches() == []                                                             # 缺憑證：不發請求
     h = notice_html(at)
-    assert F2 in h and chip_classes(h) == ["ui2-chip--neutral"] and "ui2-chip--danger" not in h
+    assert F2 in h and chip_classes(h) == ["ui2-chip--neutral"] and "ui2-chip--danger" not in h and "ui2-chip--warning" not in h
     t = page(at)
-    assert LLR.TEXT_LOCAL_UNAVAILABLE not in t and "未啟用" not in t                      # 缺憑證不得畫成「未啟用」
+    assert F_UNAVAILABLE not in t and LLR.TEXT_LOCAL_UNAVAILABLE not in t and "未啟用" not in t       # 缺憑證不得畫成「未啟用」／無法使用
+    assert "日K檔" not in t and CHIP_UNSUCCESSFUL not in t
     assert F8 in t and F5 not in t and "稍後再試" not in t.replace(F8, "")
     assert_no_reason_codes(at)
 
 
-def test_state_ok_flow_when_whitespace_token_is_missing_too(fw):
+def test_state_credential_missing_whitespace_token_too(fw):
     fw.monkeypatch.setenv(TOKEN_ENV, "   ")
     at = submit(app())
     assert fw.fetches() == [] and F2 in notice_html(at)
 
 
-def test_state_empty_table_amber_missing_card_with_f3_and_no_retry_advice(fw):
-    fw.data(rows=[], failed=())
+def test_state_no_data_amber_missing_card_with_f3_and_no_retry_advice(fw):
+    _scenario(fw, "no_data")
     at = submit(app())
     assert len(fw.fetches()) == 1
     h = result_html(at)
-    assert "資料未備" in h and "資料未備（非 0）" in h and chip_classes(h)[0] == "ui2-chip--warning" and "ui2-chip--danger" not in h
+    assert CHIP_MISSING in h and chip_classes(h)[0] == "ui2-chip--warning" and "ui2-chip--danger" not in h
     t = page(at)
-    assert F3 in t and F8 in t
+    assert F3 in t and F8 in t and "近約 400 天" in t
+    assert F_INVALID not in t and CHIP_UNSUCCESSFUL not in t
     assert "稍後再試" not in t.replace(F8, "") and "重試" not in t and "再試" not in t
-    for w in ("查無", "停牌", "無成交", "下市"):
-        assert w not in t
+    for w in NEW_SENTENCE_FORBIDDEN:
+        assert w not in F3, w
+    assert "不代表該標的沒有成交" in t and "這不代表沒有交易" not in t
 
 
-def test_state_invalid_data_is_the_same_amber_card_as_empty(fw):
-    rows = _rows(5, mark=False)
-    rows[1]["close"] = None
-    fw.data(rows=rows)
+def test_state_no_data_window_in_the_copy_equals_the_window_actually_requested(fw):
+    """查詢區間字樣必須與實際 lookback 一致（不寫死不符的天數）。"""
+    _scenario(fw, "no_data")
+    submit(app())
+    call = fw.fetches()[-1]
+    days = (datetime.fromisoformat(call["end_date"]) - datetime.fromisoformat(call["start_date"])).days
+    assert f"近約 {days} 天" in LLR.TEXT_FINMIND_NO_DATA and days == LLR.FINMIND_LOOKBACK_DAYS
+
+
+def test_state_invalid_data_is_amber_missing_card_with_its_own_sentence_and_no_retry_or_no_trade_claim(fw):
+    _scenario(fw, "invalid_data")
     at = submit(app())
     h = result_html(at)
-    assert chip_classes(h)[0] == "ui2-chip--warning" and F3 in page(at) and "稍後再試" not in page(at)
-
-
-def test_state_rejected_grey_f4(fw):
-    fw.data(rows=[], failed=[fc.FINMIND_STRICT_REJECTED])
-    at = submit(app())
-    h = notice_html(at)
-    assert F4 in h and chip_classes(h) == ["ui2-chip--neutral"] and "ui2-chip--danger" not in h
+    assert chip_classes(h)[0] == "ui2-chip--warning" and CHIP_MISSING in h
     t = page(at)
-    assert F5 not in t and F3 not in t and F8 in t and TOKEN not in t
+    assert F_INVALID in t and F3 not in t and CHIP_UNSUCCESSFUL not in t and F8 in t
+    assert "不代表" not in t and "沒有成交" not in t and "沒有交易" not in t                   # 資料有回傳：不寫「這不代表沒有交易」
+    assert "稍後再試" not in t.replace(F8, "") and "再試" not in t and "重試" not in t
 
 
-def test_state_refused_by_l1_is_credential_missing_grey_f2(fw):
-    fw.data(rows=[], failed=[fc.FINMIND_STRICT_REFUSED])
+def test_state_rejected_amber_unsuccessful_chip_with_its_own_sentence(fw):
+    _scenario(fw, "rejected")
     at = submit(app())
     h = notice_html(at)
-    assert F2 in h and chip_classes(h) == ["ui2-chip--neutral"]
-
-
-def test_state_transient_red_read_failed_with_f5(fw):
-    fw.data(rows=[], failed=[fc.FINMIND_STRICT_TRANSIENT])
-    at = submit(app())
-    h = notice_html(at)
-    assert chip_classes(h) == ["ui2-chip--danger"] and "讀取失敗" in h and F5 in h
+    assert chip_classes(h) == ["ui2-chip--warning"] and CHIP_UNSUCCESSFUL in h and F4_REJECTED in h
+    assert "ui2-chip--danger" not in h and "ui2-chip--neutral" not in h and CHIP_MISSING not in h
     t = page(at)
-    assert F8 in t and F2 not in t and F3 not in t and F4 not in t
+    assert F4_REFUSED not in t and F5 not in t and F3 not in t and F2 not in t and F8 in t and TOKEN not in t
+    assert "憑證" not in F4_REJECTED and "額度" not in F4_REJECTED                           # 保守句：不點名憑證或額度
+    assert "稍後再試" not in t.replace(F8, "")
+
+
+def test_state_refused_amber_unsuccessful_chip_separately_worded_from_rejected_and_from_missing_credential(fw):
+    _scenario(fw, "refused")
+    at = submit(app())
+    h = notice_html(at)
+    assert chip_classes(h) == ["ui2-chip--warning"] and CHIP_UNSUCCESSFUL in h and F4_REFUSED in h
+    t = page(at)
+    assert F4_REJECTED not in t and F2 not in t and F_UNAVAILABLE not in t and "未啟用" not in t and F8 in t
+    assert "尚未向資料來源發出請求" in t                                                      # 拒絕與未送出分述：本句只在 refused
+    assert "稍後再試" not in t.replace(F8, "")
+
+
+def test_state_transient_red_read_failed_with_f5_and_no_time_claim(fw):
+    _scenario(fw, "transient")
+    at = submit(app())
+    h = notice_html(at)
+    assert chip_classes(h) == ["ui2-chip--danger"] and CHIP_RED in h and F5 in h
+    assert EXISTING_RED_NOTICE not in h                                                    # 新版句取代既有紅卡說明（僅 transient）
+    t = page(at)
+    assert F8 in t and _drop_other_sentences(t, F5).count("稍後再試") == 1
+    for needle in ("分鐘", "小時", "明天", "隔日", "重置", "秒後"):
+        assert needle not in F5, needle                                                    # 402／429 不冒稱已知重置時間
     assert_no_reason_codes(at)
 
 
-def test_state_fetch_raises_is_the_same_red_card_and_leaks_nothing(fw, capsys):
-    def boom(*a, **k):
-        raise RuntimeError(f"boom {TOKEN} REMOTE-TEXT")
-    fw.monkeypatch.setattr(svc, "fetch_stock_latest_ohlcv", boom)
+@pytest.mark.parametrize("code", [402, 429])
+def test_state_402_and_429_are_transient_not_rejected(fw, code):
+    """402／429（額度／頻率）走暫時失敗：紅＋F5，不要求盲重試、不寫時間；以真嚴格 `finmind_get`＋假 Session 實跑。"""
+    from tests.test_stock_local_lookup_finmind import _Resp, _Session
+    fw.monkeypatch.setattr(l1_mod, "finmind_get", fc.finmind_get)                       # 還原真 finmind_get（fixture 預設是假的）
+    made = []
+
+    def _make():
+        sess = _Session(_Resp({"status": code}, code))
+        made.append(sess)
+        return sess
+    fw.monkeypatch.setattr(fc, "_new_strict_session", _make)
     at = submit(app())
     h = notice_html(at)
-    assert chip_classes(h) == ["ui2-chip--danger"] and F5 in h
+    assert chip_classes(h) == ["ui2-chip--danger"] and F5 in h and CHIP_UNSUCCESSFUL not in h
+    assert len(made) == 1 and len(made[0].calls) == 1                                      # 單次、無自動重試
+
+
+def test_state_fetch_error_reuses_the_existing_red_card_without_guessing_or_adding_a_sentence(fw, capsys):
+    _scenario(fw, "fetch_error")
+    at = submit(app())
+    h = notice_html(at)
+    assert chip_classes(h) == ["ui2-chip--danger"] and CHIP_RED in h and EXISTING_RED_NOTICE in h
+    t = page(at)
+    for x in (F2, F3, F4_REJECTED, F4_REFUSED, F_INVALID, F5, F_UNAVAILABLE, CHIP_UNSUCCESSFUL):
+        assert x not in t, x                                                                # 不猜原因、不加句
+    for needle in ("網路", "額度", "憑證", "帳號"):
+        assert needle not in h, needle
     out = capsys.readouterr()
     for needle in (TOKEN, "REMOTE-TEXT", "boom"):
         assert needle not in md(at) and needle not in out.out + out.err
 
 
-def test_state_bad_request_from_the_callable_is_grey_invalid_symbol(fw):
-    """L3 對代號的判定與 L5 不同時（縱深防禦）：callable 回 bad_request → 灰「代號無效」。"""
+@pytest.mark.parametrize("junk", [None, "x", 5, object()])
+def test_state_fetch_error_also_from_a_non_result_object_of_the_fetch_boundary(fw, junk):
+    fw.monkeypatch.setattr(svc, "fetch_stock_latest_ohlcv", lambda *a, **k: junk)
+    at = submit(app())
+    h = notice_html(at)
+    assert chip_classes(h) == ["ui2-chip--danger"] and EXISTING_RED_NOTICE in h and F5 not in h
+
+
+def _fake_resp(fw, resp_for_query):
     def fake(request, **kw):
         fw.calls.append(request)
         return LocalLookupResponse(op=request.op, ok=True, source_kind=SOURCE_KIND_FINMIND_ACCOUNT) if request.op == OP_LIST \
-            else LocalLookupResponse(op=OP_FINMIND_QUERY, ok=False, reason_code=REASON_BAD_REQUEST)
+            else resp_for_query
     fw.monkeypatch.setattr(svc, "run_local_lookup_with_research_evidence", fake)
+
+
+def test_state_bad_request_from_the_callable_is_the_generic_grey_unavailable_sentence(fw):
+    """L3 對代號的判定與 L5 不同時（縱深防禦）：callable 回 bad_request → 灰「FinMind 查詢功能目前無法使用」（不出現「日K檔」、不洩漏碼）。"""
+    _fake_resp(fw, LocalLookupResponse(op=OP_FINMIND_QUERY, ok=False, reason_code=REASON_BAD_REQUEST))
     at = submit(app())
     h = notice_html(at)
-    assert "代號無效" in h and chip_classes(h) == ["ui2-chip--neutral"] and len(fw.fm_calls()) == 1
+    assert F_UNAVAILABLE in h and chip_classes(h) == ["ui2-chip--neutral"] and len(fw.fm_calls()) == 1
+    assert "日K檔" not in page(at) and "代號無效" not in h
+    assert_no_reason_codes(at)
 
 
 @pytest.mark.parametrize("code", [REASON_NOT_ENABLED, REASON_NO_REQUEST_CONTEXT, "bind_not_loopback", "host_not_loopback",
                                   "proxy_headers_present", "hosted_runtime"])
-def test_state_other_refusals_use_the_existing_grey_sentence_and_never_leak_the_code(fw, code):
-    def fake(request, **kw):
-        fw.calls.append(request)
-        return LocalLookupResponse(op=request.op, ok=True, source_kind=SOURCE_KIND_FINMIND_ACCOUNT) if request.op == OP_LIST \
-            else LocalLookupResponse(op=OP_FINMIND_QUERY, ok=False, reason_code=code)
-    fw.monkeypatch.setattr(svc, "run_local_lookup_with_research_evidence", fake)
+def test_state_other_refusals_use_the_finmind_grey_sentence_without_the_csv_wording_and_never_leak_the_code(fw, code):
+    _fake_resp(fw, LocalLookupResponse(op=OP_FINMIND_QUERY, ok=False, reason_code=code))
     at = submit(app())
     h = notice_html(at)
-    assert LLR.TEXT_LOCAL_UNAVAILABLE in h and chip_classes(h) == ["ui2-chip--neutral"]
+    assert F_UNAVAILABLE in h and chip_classes(h) == ["ui2-chip--neutral"]
+    t = page(at)
+    assert "日K檔" not in t and LLR.TEXT_LOCAL_UNAVAILABLE not in t                         # FinMind 模式不得出現「本機日K檔功能目前無法使用」
     assert_no_reason_codes(at)
 
 
-def test_unknown_future_code_falls_back_to_grey(fw):
-    """未知碼 fail-safe 灰：以 `object.__new__` 偽造一個不在集合內的碼（L0 建構式會擋，故只測 L5 的 `finmind_response_html`）。"""
-    resp = object.__new__(LocalLookupResponse)
-    for k, v in dict(op=OP_FINMIND_QUERY, ok=False, reason_code="brand_new_code", filenames=(), vm=None, source_kind=None).items():
-        object.__setattr__(resp, k, v)
-    h = target.finmind_response_html(resp)
-    assert LLR.TEXT_LOCAL_UNAVAILABLE in h and "ui2-chip--danger" not in h and "brand_new_code" not in h and F8 in h
+def test_state_hosted_marker_through_the_real_l3_is_the_generic_grey_sentence(fw):
+    _scenario(fw, "unavailable")
+    at = app()
+    assert F1 not in md(at) and fw.fm_calls() == []                                         # 託管：根本不畫 FinMind 表單（退回原畫面）
 
 
-def test_six_states_are_pairwise_distinguishable_on_screen(fw):
+def test_unknown_future_code_or_outcome_falls_back_to_the_generic_grey_sentence(fw):
+    """未知碼／未知細分碼 fail-safe 灰：以 `object.__new__` 偽造（L0 建構式會擋，故只測 L5 的 `finmind_response_html`）。"""
+    def forged(**kw):
+        resp = object.__new__(LocalLookupResponse)
+        base = dict(op=OP_FINMIND_QUERY, ok=False, reason_code="brand_new_code", filenames=(), vm=None, source_kind=None, finmind_outcome=None)
+        base.update(kw)
+        for k, v in base.items():
+            object.__setattr__(resp, k, v)
+        return resp
+    for resp in (forged(), forged(finmind_outcome="brand_new_outcome"), forged(reason_code=REASON_FETCH_REJECTED, finmind_outcome=None)):
+        h = target.finmind_response_html(resp)
+        assert F_UNAVAILABLE in h and "ui2-chip--danger" not in h and "ui2-chip--warning" not in h
+        assert "brand_new_code" not in h and "brand_new_outcome" not in h and "fetch_rejected" not in h and F8 in h
+
+
+def test_l5_selects_the_copy_by_the_outcome_not_by_the_coarse_reason_code():
+    """同一個粗碼 `fetch_rejected`：有 outcome＝rejected 才畫「查詢未成功」；沒有 outcome 只畫灰「無法使用」。同一粗碼 `credential_missing`：
+    outcome＝credential_missing 畫 F2、outcome＝refused 畫「查詢未成功」＋送出前被擋句。"""
+    rej = LocalLookupResponse(op=OP_FINMIND_QUERY, ok=False, reason_code="fetch_rejected", finmind_outcome="rejected")
+    bare = LocalLookupResponse(op=OP_FINMIND_QUERY, ok=False, reason_code="fetch_rejected")
+    assert CHIP_UNSUCCESSFUL in target.finmind_response_html(rej) and CHIP_UNSUCCESSFUL not in target.finmind_response_html(bare)
+    cm = LocalLookupResponse(op=OP_FINMIND_QUERY, ok=False, reason_code="credential_missing", finmind_outcome="credential_missing")
+    rf = LocalLookupResponse(op=OP_FINMIND_QUERY, ok=False, reason_code="credential_missing", finmind_outcome="refused")
+    hc, hr = target.finmind_response_html(cm), target.finmind_response_html(rf)
+    assert F2 in hc and F4_REFUSED not in hc and F4_REFUSED in hr and F2 not in hr and hc != hr
+
+
+def _signature(at, t):
+    sentences = tuple(x for x in ALL_STATE_SENTENCES + (CHIP_UNSUCCESSFUL, CHIP_MISSING, CHIP_RED) if x in _drop_other_sentences(t, x) or x in (CHIP_UNSUCCESSFUL, CHIP_MISSING, CHIP_RED) and x in t)
+    cards = [m.value for m in at.markdown if (LOCAL_RESULT in m.value or NOTICE in m.value)]
+    return (sentences, "RESULT" if CLOSE_MARK in t else "", tuple(sorted(set(chip_classes(" ".join(cards))))), "form" if F1 in t else "")
+
+
+def test_all_states_are_pairwise_distinguishable_on_screen(fw):
     shots = {}
-    for name, kw, env_token in (("ok", dict(rows=_rows()), TOKEN), ("empty", dict(rows=[]), TOKEN),
-                                ("rejected", dict(rows=[], failed=[fc.FINMIND_STRICT_REJECTED]), TOKEN),
-                                ("transient", dict(rows=[], failed=[fc.FINMIND_STRICT_TRANSIENT]), TOKEN),
-                                ("nocred", dict(rows=[]), None)):
-        fw.data(**kw)
-        if env_token is None:
-            fw.monkeypatch.delenv(TOKEN_ENV)
-        else:
-            fw.monkeypatch.setenv(TOKEN_ENV, env_token)
+    for name in STATE_NAMES:
+        if name == "unavailable":                                     # 託管：整個 FinMind 區不畫（與旗標關相同），不在「提交後」分態之內
+            continue
+        _scenario(fw, name)
         at = submit(app())
-        t = page(at)
-        shots[name] = tuple(f for f, x in (("F2", F2), ("F3", F3), ("F4", F4), ("F5", F5)) if x in t) + (
-            "RESULT" if CLOSE_MARK in t else "", tuple(sorted(set(chip_classes(md(at).split("</style>")[-1])))))
+        shots[name] = _signature(at, page(at))
+        fw.monkeypatch.setenv(TOKEN_ENV, TOKEN)
     assert len(set(shots.values())) == len(shots), shots
+    # 三個關鍵對：refused≠credential_missing≠rejected；rejected／refused≠no_data
+    assert shots["refused"] != shots["credential_missing"] != shots["rejected"] and shots["refused"] != shots["rejected"]
+    assert shots["rejected"] != shots["no_data"] and shots["refused"] != shots["no_data"]
 
 
-def test_no_forbidden_wording_on_any_state_and_no_engineering_vocab(fw):
-    for kw, drop in ((dict(rows=_rows()), False), (dict(rows=[]), False), (dict(rows=[], failed=[fc.FINMIND_STRICT_REJECTED]), False),
-                     (dict(rows=[], failed=[fc.FINMIND_STRICT_TRANSIENT]), False), (dict(rows=[]), True)):
-        fw.data(**kw)
-        if drop:
-            fw.monkeypatch.delenv(TOKEN_ENV)
-        at = submit(app())
-        t = page(at)
-        for w in FORBIDDEN_WORDS:
-            assert w not in t, w                                                            # 含「聲明」「自述」「使用者聲明」「查無」「停牌」「無成交」「已驗證」「官方」「保證」
-        card = " ".join(re.sub(r"<[^>]*>", " ", m.value) for m in at.markdown if (LOCAL_RESULT in m.value or NOTICE in m.value or "data-ui2-finmind-note" in m.value))
-        assert [w for w in ENGINEERING_VOCAB if w in card] == [] and hits_in(card) == []
+def test_each_state_draws_exactly_one_state_sentence_never_two(fw):
+    expect = {"no_data": F3, "invalid_data": F_INVALID, "rejected": F4_REJECTED, "refused": F4_REFUSED, "transient": F5, "credential_missing": F2}
+    for name, sentence in expect.items():
+        _scenario(fw, name)
+        t = page(submit(app()))
+        present = [x for x in ALL_STATE_SENTENCES if x in t]
+        assert present == [sentence], (name, present)
+        fw.monkeypatch.setenv(TOKEN_ENV, TOKEN)
+
+
+@pytest.mark.parametrize("name", [n for n in STATE_NAMES if n not in ("unavailable",)])
+def test_every_state_is_event_scoped_one_call_then_zero_after_rerun_and_the_result_disappears(fw, name):
+    _scenario(fw, name)
+    at = submit(app())
+    n_fm = len(fw.fm_calls())
+    n_fetch = len(fw.fetches())
+    assert n_fm == 1
+    visible = page(at)
+    assert F8 in visible
+    at.run(timeout=60)
+    at.run(timeout=60)
+    assert len(fw.fm_calls()) == n_fm and len(fw.fetches()) == n_fetch                    # rerun 零呼叫、零取數
+    t = page(at)
+    assert F8 not in t and CHIP_UNSUCCESSFUL not in t and CLOSE_MARK not in t
+    for x in ALL_STATE_SENTENCES:
+        assert x not in t, x                                                               # 該態的畫面與說明句都消失
+    assert F1 in t                                                                        # 表單與 F1 仍在
+
+
+def _cell_texts(html: str, key: str):
+    m = re.search(rf'<div class="ui2-ll__cell( ui2-ll__cell--missing)?" data-ll-key="{key}" data-ll-missing="(\d)"><span class="ui2-ll__k">([^<]*)</span><span class="ui2-ll__v">([^<]*)</span>', html)
+    assert m, key
+    return m.group(2), m.group(4)
+
+
+@pytest.mark.parametrize("scope", ["latest_bar_only", "whole_series"])
+def test_state_volume_zero_is_shown_as_a_real_zero_with_the_unit_note_and_no_trade_claims(fw, scope):
+    """R23.138 第 4 點：個股量為 0（單日或整段）→ 照實顯示「0」（真 0≠缺值），F6 仍在；不宣稱停牌／無成交／無交易；不換算單位、不補值、不隱藏量欄。
+    （v3 §02 的「隱藏全 0 量欄」針對加權指數日 K；個股單日 0 的處置屬決策，**未**在此自行隱藏——待 O／總管判斷。）"""
+    rows = _rows()
+    for r in (rows if scope == "whole_series" else rows[-1:]):
+        r["Trading_Volume"] = 0
+    fw.data(rows=rows)
+    at = submit(app())
+    h = result_html(at)
+    assert "ui2-chip--positive" in h
+    assert _cell_texts(h, "volume") == ("0", "0")                                          # missing=0（不是缺值）、顯示「0」
+    t = page(at)
+    assert F6 in t and F8 in t
+    for w in ("停牌", "無成交", "無交易", "沒有成交", "沒有交易", "下市"):
+        assert w not in t, w
+    for unit in ("張", "千股", "萬股", "億"):
+        assert unit not in t, unit                                                          # 不換算、不臆測單位
+    assert _cell_texts(h, "close")[0] == "0"                                               # 收盤價格格仍是有值
 
 
 # ════════════════════════════════════════════════════════════════════
@@ -562,32 +739,69 @@ def test_no_forbidden_wording_on_any_state_and_no_engineering_vocab(fw):
 # ════════════════════════════════════════════════════════════════════
 def test_approved_copy_is_verbatim():
     assert LLR.TEXT_FINMIND_MODE_NOTE == F1 and LLR.TEXT_FINMIND_CREDENTIAL_MISSING == F2 and LLR.TEXT_FINMIND_NO_DATA == F3
-    assert LLR.TEXT_FINMIND_REJECTED == F4 and LLR.TEXT_FINMIND_TRANSIENT == F5 and LLR.TEXT_FINMIND_RESULT_NOTE == F8
+    assert LLR.TEXT_FINMIND_REJECTED == F4_REJECTED and LLR.TEXT_FINMIND_REFUSED == F4_REFUSED and LLR.TEXT_FINMIND_INVALID_DATA == F_INVALID
+    assert LLR.TEXT_FINMIND_TRANSIENT == F5 and LLR.TEXT_FINMIND_UNAVAILABLE == F_UNAVAILABLE and LLR.TEXT_FINMIND_RESULT_NOTE == F8
+    assert LLR.TEXT_FINMIND_QUERY_UNSUCCESSFUL_CHIP == CHIP_UNSUCCESSFUL
     from shared.ui2_contract.stock_research_evidence import LIMITATION_FINMIND_VOLUME_UNIT
     assert LIMITATION_FINMIND_VOLUME_UNIT == F6
     assert LLR.TEXT_FETCHED_AT_TAIPEI_FMT.format(stamp="2026-12-02 10:00") == "抓取時間 2026-12-02 10:00（台北時間）"
+    assert LLR.TEXT_FINMIND_NO_DATA_FMT.format(days=400) == F3
+
+
+def test_removed_superseded_copy_is_gone():
+    """被 P 新版取代的舊句不得殘留在 L0（舊 F4「可能是憑證無效或額度已用完…」、舊 F5「暫時無法回應」、舊 F3「查詢區間」）。"""
+    src = (ROOT / "shared" / "ui2_contract" / "local_lookup_result.py").read_text(encoding="utf-8")
+    for old in ("可能是憑證無效或額度已用完", "資料來源暫時無法回應，請稍後再試。", "此代號在查詢區間的資料", "這不代表沒有交易"):
+        assert old not in src, old
+
+
+def test_the_lookback_mirror_equals_the_l1_default_and_the_l3_window():
+    from src.data.stock.stock_latest_ohlcv import DEFAULT_LOOKBACK_DAYS
+    assert LLR.FINMIND_LOOKBACK_DAYS == DEFAULT_LOOKBACK_DAYS == svc.FINMIND_LOOKBACK_DAYS
 
 
 def test_copy_has_no_forbidden_or_engineering_wording():
-    for t in (F1, F2, F3, F4, F5, F8):
+    for t in (F2, F3, F4_REJECTED, F4_REFUSED, F_INVALID, F5, F_UNAVAILABLE, F8, CHIP_UNSUCCESSFUL):
+        for w in NEW_SENTENCE_FORBIDDEN + ("查無此股", "token", "Token", "FINMIND_TOKEN", "http", "日K檔"):
+            assert w not in t, (w, t)
+        assert hits_in(t) == [] and not [w for w in ENGINEERING_VOCAB if w in t], t
+    for t in (F1, F6):
         for w in ("查無此股", "停牌", "無成交", "已驗證", "官方", "保證", "使用者聲明", "自述", "token", "Token", "FINMIND_TOKEN", "http"):
             assert w not in t, (w, t)
         assert hits_in(t) == [] and not [w for w in ENGINEERING_VOCAB if w in t]
-    assert "稍後再試" not in F3 and "再試" not in F3 and "稍後" not in F2 and "稍後" not in F4        # 空表／缺憑證／被拒不給盲重試（F4 的「請檢查…後再試」是檢查帳號後再試）
-    assert F5.count("稍後再試") == 1
+    for t in (F2, F3, F4_REJECTED, F4_REFUSED, F_INVALID, F_UNAVAILABLE):
+        assert "稍後" not in t and "再試" not in t, t                                        # 只有 transient 可含「請稍後再試」；其餘不給盲重試
+    assert F5.count("請稍後再試") == 1 and F5.count("稍後再試") == 1
+    assert "這不代表" in F3 and "這不代表" not in F_INVALID and "不代表" not in F4_REJECTED and "不代表" not in F4_REFUSED
 
 
 def test_sentinel_token_never_appears_anywhere_on_any_state(fw, capsys):
-    for kw in (dict(rows=_rows()), dict(rows=[]), dict(rows=[], failed=[fc.FINMIND_STRICT_REJECTED]),
-               dict(rows=[], failed=[fc.FINMIND_STRICT_TRANSIENT]), dict(rows=[], failed=[fc.FINMIND_STRICT_REFUSED])):
-        fw.data(**kw)
+    for name in STATE_NAMES:
+        if name == "unavailable":
+            continue
+        _scenario(fw, name)
         at = submit(app())
         blob = "\n".join([md(at), repr(at.main), repr(session_items(at)), repr(fw.calls)] + [repr(c) for c in fw.calls])
         assert TOKEN not in blob
         at.run(timeout=60)
         assert TOKEN not in "\n".join([md(at), repr(session_items(at))])
+        fw.monkeypatch.setenv(TOKEN_ENV, TOKEN)
     out = capsys.readouterr()
     assert TOKEN not in out.out + out.err
+
+
+def test_no_forbidden_wording_on_any_state_and_no_engineering_vocab(fw):
+    for name in STATE_NAMES:
+        if name == "unavailable":
+            continue
+        _scenario(fw, name)
+        at = submit(app())
+        t = page(at)
+        for w in FORBIDDEN_WORDS:
+            assert w not in t, (name, w)                                                    # 含「聲明」「自述」「使用者聲明」「查無」「停牌」「無成交」「下市」「已驗證」「官方」「保證」
+        card = " ".join(re.sub(r"<[^>]*>", " ", m.value) for m in at.markdown if (LOCAL_RESULT in m.value or NOTICE in m.value or "data-ui2-finmind-note" in m.value))
+        assert [w for w in ENGINEERING_VOCAB if w in card] == [] and hits_in(card) == []
+        fw.monkeypatch.setenv(TOKEN_ENV, TOKEN)
 
 
 def test_the_token_name_never_appears_in_l5_or_l6_code():
@@ -701,23 +915,36 @@ def test_call_finmind_bad_symbol_never_calls_callable(monkeypatch):
     assert seen == []
 
 
-def test_call_finmind_wraps_every_exception_into_fetch_transient_without_text(monkeypatch, capsys):
+def test_call_finmind_wraps_every_exception_into_the_unexpected_outcome_without_text(monkeypatch, capsys):
     monkeypatch.setattr(target, "_read_proof", lambda: (_proof_ok(), None))
     secret = f"{TOKEN} https://api.example/secret"
     for exc in (RuntimeError(secret), OSError(secret), ValueError(secret), KeyError(secret), Exception(secret)):
         def boom(req, e=exc):
             raise e
         r = target.call_finmind(boom, "0050")
-        assert (r.op, r.ok, r.reason_code) == (OP_FINMIND_QUERY, False, REASON_FETCH_TRANSIENT)
+        assert (r.op, r.ok, r.reason_code, r.finmind_outcome, r.vm) == (OP_FINMIND_QUERY, False, REASON_FETCH_TRANSIENT, "fetch_error", None)
     out = capsys.readouterr()
     assert TOKEN not in out.out + out.err and "secret" not in out.out + out.err
 
 
 @pytest.mark.parametrize("bad", [None, "x", 5, object(), LocalLookupResponse(op="list", ok=False, reason_code="not_enabled")])
-def test_call_finmind_wrong_return_type_or_op_is_fetch_transient(monkeypatch, bad):
+def test_call_finmind_wrong_return_type_or_op_is_the_unexpected_outcome(monkeypatch, bad):
     monkeypatch.setattr(target, "_read_proof", lambda: (_proof_ok(), None))
     r = target.call_finmind(lambda req: bad, "0050")
-    assert (r.op, r.ok, r.reason_code) == (OP_FINMIND_QUERY, False, REASON_FETCH_TRANSIENT)
+    assert (r.op, r.ok, r.reason_code, r.finmind_outcome) == (OP_FINMIND_QUERY, False, REASON_FETCH_TRANSIENT, "fetch_error")
+
+
+def test_call_finmind_returns_the_outcome_carrying_response_untouched(monkeypatch):
+    monkeypatch.setattr(target, "_read_proof", lambda: (_proof_ok(), None))
+    for outcome in FINMIND_OUTCOMES:
+        reason, has_vm = REQ.FINMIND_OUTCOME_SHAPE[outcome]
+        vm = _vm_for_missing() if has_vm else None
+        resp = LocalLookupResponse(op=OP_FINMIND_QUERY, ok=False, reason_code=reason, vm=vm, finmind_outcome=outcome)
+        assert target.call_finmind(lambda req, r=resp: r, "0050") is resp                 # 細分碼經 call_finmind 原樣傳到 L5（不改寫、不看自由字串）
+
+
+def _vm_for_missing():
+    return svc._no_value_vm("0050", "來源")
 
 
 def _calls_named(tree, name):
@@ -787,6 +1014,40 @@ def test_target_py_has_no_environment_secret_or_fetch_reference():
     mods = [n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.module]
     assert not [m for m in mods if m.startswith(("src.data", "src.compute")) or (m.startswith("src.services") and not m.startswith("src.services.ui2"))]
     assert not [n for n in ast.walk(tree) if isinstance(n, ast.Import) and any(a.name.split(".")[0] in ("os", "requests") for a in n.names)]
+
+
+def test_l5_never_references_the_reason_code_constants_that_contain_the_fetch_substring_or_the_old_fallback_code():
+    """L5 以細分碼選字：不引用 `REASON_FETCH_*`（也是 `check_adhoc_isolation` 的 `fetch_` 子字串約束）、不引用舊的 `FINMIND_FALLBACK_CODE`／`FINMIND_FAILURE_KIND`。"""
+    tree = ast.parse(TARGET_PY.read_text(encoding="utf-8"))
+    idents = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)} | {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute)}
+    idents |= {a.name for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) for a in n.names}
+    for banned in ("REASON_FETCH_REJECTED", "REASON_FETCH_TRANSIENT", "REASON_CREDENTIAL_MISSING", "FINMIND_FALLBACK_CODE", "FINMIND_FAILURE_KIND"):
+        assert banned not in idents, banned
+    assert not [i for i in idents if i.startswith("FINMIND_KIND_")]
+    assert not [i for i in idents if "fetch_" in i.lower()]
+
+
+def test_finmind_response_html_reads_the_outcome_and_never_the_reason_code_or_free_text():
+    tree = ast.parse(TARGET_PY.read_text(encoding="utf-8"))
+    fn = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "finmind_response_html")
+    body = ast.Module(body=fn.body[1:], type_ignores=[])
+    attrs = {n.attr for n in ast.walk(body) if isinstance(n, ast.Attribute)}
+    assert "finmind_outcome" in attrs and "reason_code" not in attrs and "notice_text" not in attrs
+    names = {n.id for n in ast.walk(body) if isinstance(n, ast.Name)}
+    for const in ("FINMIND_OUTCOME_CREDENTIAL_MISSING", "FINMIND_OUTCOME_REFUSED", "FINMIND_OUTCOME_REJECTED", "FINMIND_OUTCOME_TRANSIENT",
+                  "FINMIND_OUTCOME_ERROR", "FINMIND_OUTCOME_NO_DATA", "FINMIND_OUTCOME_INVALID_DATA"):
+        assert const in names, const                                                         # 七個細分碼各有專屬分支（少一個即紅燈）
+    assert not [n for n in ast.walk(body) if isinstance(n, ast.Constant) and isinstance(n.value, str) and n.value in REQ.REASON_CODE_SET]
+
+
+def test_finmind_notice_state_labels_never_equal_a_reason_code_or_an_outcome_value():
+    """畫面上的 `data-ui2-finmind-state` 標籤只是畫面分類：不得等於任何原因碼（`assert_no_reason_codes` 會抓）。"""
+    tree = ast.parse(TARGET_PY.read_text(encoding="utf-8"))
+    fn = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "finmind_response_html")
+    labels = {n.value for n in ast.walk(ast.Module(body=fn.body[1:], type_ignores=[])) if isinstance(n, ast.Constant) and isinstance(n.value, str)
+              and re.fullmatch(r"[a-z_]+", n.value)}
+    assert {"no_credential", "refused", "rejected", "transient", "unexpected", "unavailable", "no_data", "invalid_data"} <= labels | {"no_data", "invalid_data"}
+    assert not (labels & REQ.REASON_CODE_SET), labels & REQ.REASON_CODE_SET
 
 
 # ════════════════════════════════════════════════════════════════════

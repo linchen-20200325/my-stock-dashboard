@@ -13,19 +13,21 @@ from html import escape
 from typing import NamedTuple
 
 from shared.ui2_contract.local_lookup_request import (
-    FINMIND_FAILURE_KIND, FINMIND_FALLBACK_CODE, FINMIND_KIND_INVALID_SYMBOL, FINMIND_KIND_NO_CREDENTIAL, FINMIND_KIND_REJECTED,
-    FINMIND_KIND_TRANSIENT, OP_FINMIND_QUERY, OP_LIST, OP_QUERY, REASON_BAD_REQUEST, REASON_FILE_INVALID, REASON_FILE_NOT_REGULAR,
+    FINMIND_FALLBACK_OUTCOME, FINMIND_OUTCOME_CREDENTIAL_MISSING, FINMIND_OUTCOME_ERROR, FINMIND_OUTCOME_INVALID_DATA,
+    FINMIND_OUTCOME_NO_DATA, FINMIND_OUTCOME_REFUSED, FINMIND_OUTCOME_REJECTED, FINMIND_OUTCOME_SHAPE, FINMIND_OUTCOME_TRANSIENT,
+    OP_FINMIND_QUERY, OP_LIST, OP_QUERY, REASON_BAD_REQUEST, REASON_FILE_INVALID, REASON_FILE_NOT_REGULAR,
     REASON_FILE_TOO_LARGE, REASON_FILE_UNREADABLE, REASON_NO_REQUEST_CONTEXT, REASON_PARSE_FAILED, SOURCE_KIND_FINMIND_ACCOUNT,
     LocalLookupRequest, LocalLookupResponse, LocalProof, build_local_proof,
 )
 from shared.ui2_contract.local_lookup_result import (
-    TEXT_FINMIND_CREDENTIAL_MISSING, TEXT_FINMIND_MODE_NOTE, TEXT_FINMIND_NO_DATA, TEXT_FINMIND_REJECTED,
-    TEXT_FINMIND_RESULT_NOTE, TEXT_FINMIND_TRANSIENT, TEXT_LOCAL_FAILED_CHIP, TEXT_LOCAL_FAILED_NOTICE, TEXT_LOCAL_FILE_LABEL,
+    TEXT_FINMIND_CREDENTIAL_MISSING, TEXT_FINMIND_INVALID_DATA, TEXT_FINMIND_MODE_NOTE, TEXT_FINMIND_NO_DATA,
+    TEXT_FINMIND_QUERY_UNSUCCESSFUL_CHIP, TEXT_FINMIND_REFUSED, TEXT_FINMIND_REJECTED, TEXT_FINMIND_RESULT_NOTE,
+    TEXT_FINMIND_TRANSIENT, TEXT_FINMIND_UNAVAILABLE, TEXT_LOCAL_FAILED_CHIP, TEXT_LOCAL_FAILED_NOTICE, TEXT_LOCAL_FILE_LABEL,
     TEXT_LOCAL_NO_FILES, TEXT_LOCAL_UNAVAILABLE,
 )
 from shared.ui2_contract.models import PageVM
 from shared.ui2_contract.pages import MODE_CURATED, MODE_LOOKUP
-from shared.ui2_contract.quote_view import CHIP_TEXT, NOTICE_TEXT, QuoteView, QuoteViewState, build_quote_view
+from shared.ui2_contract.quote_view import QuoteView, QuoteViewState, build_quote_view
 from shared.ui2_contract.target_selection import parse_ticker_input
 from shared.ui2_contract.text import LOOKUP_INPUT_LABEL, LOOKUP_SUBMIT_LABEL
 from shared.ui2_contract.tones import ChipTone
@@ -156,13 +158,21 @@ def call_local(local_lookup, op: str, *, symbol: str | None = None, filename: st
     return resp
 
 
+def _finmind_unexpected_response(op: str) -> LocalLookupResponse:
+    """FinMind 模式「callable 擲例外／回傳型別或 op 不符」的固定回應：L0 細分碼 `fetch_error`（粗碼與 vm 依 L0 `FINMIND_OUTCOME_SHAPE`，不在本檔重寫對映）。
+    `op` 由 `call_finmind` 傳入（`OP_FINMIND_QUERY` 的唯一使用處仍是 `call_finmind`）。"""
+    reason, _has_vm = FINMIND_OUTCOME_SHAPE[FINMIND_FALLBACK_OUTCOME]
+    return LocalLookupResponse(op=op, ok=False, reason_code=reason, finmind_outcome=FINMIND_FALLBACK_OUTCOME)
+
+
 def call_finmind(local_lookup, symbol: str) -> LocalLookupResponse:
     """**FinMind 模式唯一**呼叫注入 callable 的位置（與 `call_local` 分開；不重用它；本檔對 `local_lookup` 的直接呼叫恰兩處：這裡與 `call_local`）。
     只由 `_render_finmind_block` 在「使用者明示提交」的那一輪呼叫，**每次提交至多呼叫一次**；其他任何 rerun 零呼叫（測試以 AST＋AppTest 計次鎖定）。
 
     ① 重新取證據（`derive_local_proof`；拒絕＝固定碼，⛔ 呼叫 callable）→ ② 建 `finmind_query` 請求（symbol 必填、無 filename；ValueError／TypeError → `bad_request`）
-    → ③ `try/except Exception` 呼叫 callable（任何例外 → L0 固定碼 `FINMIND_FALLBACK_CODE`（＝暫時性失敗）＝紅「讀取失敗」；只 log 例外類別名；⛔ 訊息、⛔ 顯示）
-    → ④ 回傳型別／op 不符 → 同一固定碼。⚠️ 失敗碼只能用 finmind_query 允許的集合（L0 驗證；`file_*` 在此 op 是 ValueError），故不沿用 `call_local` 的 `file_unreadable`。
+    → ③ `try/except Exception` 呼叫 callable（任何例外 → L0 固定細分碼 `FINMIND_FALLBACK_OUTCOME`（＝`fetch_error`，未知／非預期）＝沿既有紅卡「讀取失敗」、不猜原因、不加句；只 log 例外類別名；⛔ 訊息、⛔ 顯示）
+    → ④ 回傳型別／op 不符 → 同一固定細分碼。⚠️ 失敗碼只能用 finmind_query 允許的集合（L0 驗證；`file_*` 在此 op 是 ValueError），故不沿用 `call_local` 的 `file_unreadable`；
+    也**不**把細分結果餵回 `call_local`（該路徑會變成假 `file_unreadable`／虛擬檔名）。
     ⛔ 不存回傳值（不進 session／cache／檔）；呼叫端只在本輪畫出。"""
     op = OP_FINMIND_QUERY
     proof, code = _read_proof()
@@ -176,10 +186,10 @@ def call_finmind(local_lookup, symbol: str) -> LocalLookupResponse:
         resp = local_lookup(request)
     except Exception as e:  # noqa: BLE001 — 本邊界的寬例外；固定分類，不帶任何原文（也不含憑證）
         print(f"[ui2.local_lookup] failed: {exception_code(e)}")
-        return _fail_response(op, FINMIND_FALLBACK_CODE)
+        return _finmind_unexpected_response(op)
     if not isinstance(resp, LocalLookupResponse) or resp.op != op:
         print("[ui2.local_lookup] failed: bad_response")
-        return _fail_response(op, FINMIND_FALLBACK_CODE)
+        return _finmind_unexpected_response(op)
     return resp
 
 
@@ -213,28 +223,34 @@ def _finmind_notice_html(chip: str, state: str, detail: str = "") -> str:
 
 
 def finmind_response_html(resp: LocalLookupResponse) -> str:
-    """FinMind 查詢回應 → 本輪結果 HTML（#1199 R23.137 分流；灰≠紅分離，v3 §02）。每個出口都附 F8（結果只在本次顯示）。
+    """FinMind 查詢回應 → 本輪結果 HTML（#1199 R23.138 分態；灰≠琥珀≠紅分離，v3 §02）。每個出口都附 F8（結果只在本次顯示）。
 
-    ok＋vm → 結果卡；`parse_failed`＋vm（缺值態：空表／資料不可信）→ 琥珀「資料未備（非 0）」卡＋F3（⛔「請稍後再試」、⛔ 盲重試）；
-    `credential_missing` → 灰＋F2（⛔ 畫成「未啟用」）；`fetch_rejected` → 灰＋F4；`fetch_transient` → 紅「讀取失敗」＋F5；
-    `bad_request` → 灰「代號無效」；其餘（含未知碼）一律沿既有固定灰字（fail-safe）。⛔ 回顯遠端訊息／token／URL／例外原文（回應物件本來就不帶）。"""
+    **只依 L0 的封閉細分碼 `resp.finmind_outcome` 選字樣**（不看自由字串、不用原因碼推測；`finmind_outcome` 為 None 的失敗一律灰「FinMind 查詢功能目前無法使用」）：
+    ok＋vm → 結果卡；`no_data`／`invalid_data`（皆帶缺值 vm）→ 琥珀「資料未備（非 0）」卡＋各自一句說明（⛔ 請稍後再試、⛔ 盲重試）；
+    `credential_missing` → 灰＋F2（⛔ 畫成「未啟用」）；`rejected`／`refused` → **琥珀 WARNING chip「查詢未成功」**＋各自一句（拒絕與未送出分述；與 `no_data`／`invalid_data` 的「資料未備」chip 可分）；
+    `transient` → 紅「讀取失敗」＋F5；`fetch_error`（未知／非預期）→ 沿既有紅卡（不猜原因、不加句）。
+    ⛔ 回顯遠端訊息／token／URL／例外原文／原因碼（回應物件本來就不帶）；⛔ 出現「日K檔」字樣。"""
     note = finmind_note_html(TEXT_FINMIND_RESULT_NOTE, "result")
-    if resp.vm is not None and (resp.ok or resp.reason_code == REASON_PARSE_FAILED):
-        extra = "" if resp.ok else finmind_note_html(TEXT_FINMIND_NO_DATA, "no_data")
-        return local_lookup_result_html(resp.vm) + extra + note
-    code = resp.reason_code or REASON_BAD_REQUEST
-    kind = FINMIND_FAILURE_KIND.get(code)          # 原因碼→畫面分類的對映只在 L0（單一真相源）
-    if kind == FINMIND_KIND_NO_CREDENTIAL:
-        body = _finmind_notice_html(chip_html(TEXT_FINMIND_CREDENTIAL_MISSING, ChipTone.NEUTRAL_INFO), kind)
-    elif kind == FINMIND_KIND_REJECTED:
-        body = _finmind_notice_html(chip_html(TEXT_FINMIND_REJECTED, ChipTone.NEUTRAL_INFO), kind)
-    elif kind == FINMIND_KIND_TRANSIENT:
-        body = _finmind_notice_html(chip_html(TEXT_LOCAL_FAILED_CHIP, ChipTone.DANGER), kind, TEXT_FINMIND_TRANSIENT)
-    elif kind == FINMIND_KIND_INVALID_SYMBOL:
-        body = _finmind_notice_html(chip_html(CHIP_TEXT[QuoteViewState.SELECTION_INVALID], ChipTone.NEUTRAL_INFO), kind,
-                                    NOTICE_TEXT[QuoteViewState.SELECTION_INVALID] or "")
-    else:       # 未知碼／拒絕類（not_enabled、bind／host／proxy／hosted…）／缺 vm 的 parse_failed：一律既有固定灰字（不洩漏原因；⛔ 紅）
-        body = _finmind_notice_html(chip_html(TEXT_LOCAL_UNAVAILABLE, ChipTone.NEUTRAL_INFO), "unavailable")
+    outcome = resp.finmind_outcome
+    if resp.ok and resp.vm is not None:
+        return local_lookup_result_html(resp.vm) + note
+    if resp.vm is not None and outcome in (FINMIND_OUTCOME_NO_DATA, FINMIND_OUTCOME_INVALID_DATA):
+        text, kind = ((TEXT_FINMIND_NO_DATA, "no_data") if outcome == FINMIND_OUTCOME_NO_DATA else (TEXT_FINMIND_INVALID_DATA, "invalid_data"))
+        return local_lookup_result_html(resp.vm) + finmind_note_html(text, kind) + note
+    if resp.ok or resp.vm is not None:                # 不合形狀（成功卻無 vm／未知缺值回應）：fail-safe 灰
+        outcome = None
+    if outcome == FINMIND_OUTCOME_CREDENTIAL_MISSING:
+        body = _finmind_notice_html(chip_html(TEXT_FINMIND_CREDENTIAL_MISSING, ChipTone.NEUTRAL_INFO), "no_credential")
+    elif outcome == FINMIND_OUTCOME_REFUSED:
+        body = _finmind_notice_html(chip_html(TEXT_FINMIND_QUERY_UNSUCCESSFUL_CHIP, ChipTone.WARNING), "refused", TEXT_FINMIND_REFUSED)
+    elif outcome == FINMIND_OUTCOME_REJECTED:
+        body = _finmind_notice_html(chip_html(TEXT_FINMIND_QUERY_UNSUCCESSFUL_CHIP, ChipTone.WARNING), "rejected", TEXT_FINMIND_REJECTED)
+    elif outcome == FINMIND_OUTCOME_TRANSIENT:
+        body = _finmind_notice_html(chip_html(TEXT_LOCAL_FAILED_CHIP, ChipTone.DANGER), "transient", TEXT_FINMIND_TRANSIENT)
+    elif outcome == FINMIND_OUTCOME_ERROR:
+        body = _finmind_notice_html(chip_html(TEXT_LOCAL_FAILED_CHIP, ChipTone.DANGER), "unexpected", TEXT_LOCAL_FAILED_NOTICE)
+    else:       # 沒有細分碼（not_enabled／bind／host／proxy／hosted／bad_request…）或未知：一律灰單句（不洩漏原因；⛔ 紅、⛔ 日K檔）
+        body = _finmind_notice_html(chip_html(TEXT_FINMIND_UNAVAILABLE, ChipTone.NEUTRAL_INFO), "unavailable")
     return body + note
 
 
