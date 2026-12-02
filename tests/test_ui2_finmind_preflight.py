@@ -241,16 +241,64 @@ class TestCheckRefuseDedicatedFile:
 class TestCheckWritable:
     """專用檔可寫判定：fstat 權限位（任一 S_IWUSR|S_IWGRP|S_IWOTH），不是 os.access。"""
 
-    @pytest.mark.parametrize("mode", [0o400, 0o440, 0o444, 0o000, 0o404])
+    @pytest.mark.parametrize("mode", [0o400, 0o440, 0o444, 0o404])
     def test_no_write_bit_allowed(self, ded, mode):
         os.chmod(ded, mode)
         assert run_check(ded, [ded])[1] == []
 
-    @pytest.mark.parametrize("mode", [0o600, 0o644, 0o200, 0o660, 0o666, 0o420, 0o402, 0o640, 0o604, 0o755])
+    def test_mode_0000_depends_on_euid(self, ded):
+        """無任何權限位：root 可開 → ALLOW；非 root 無法開 → REFUSE（不可讀），且不是「可寫」。兩種身分都明確斷言。"""
+        os.chmod(ded, 0o000)
+        rep, reasons = run_check(ded, [ded])
+        if os.geteuid() == 0:
+            assert reasons == []
+        else:
+            assert reasons == ["DEDICATED_UNREADABLE"] and rep["dedicated_mode_octal"] == "0o0"
+
+    def test_mode_0200_refused_for_every_identity_and_reports_writable(self, ded):
+        """只有 owner 寫入位：兩種身分都必須拒絕且含 DEDICATED_FILE_WRITABLE（非 root 另含 UNREADABLE——開檔前先 lstat 才報得出可寫）。"""
+        os.chmod(ded, 0o200)
+        rep, reasons = run_check(ded, [ded])
+        assert "DEDICATED_FILE_WRITABLE" in reasons and rep["dedicated_mode_octal"] == oct(0o200)
+        if os.geteuid() == 0:
+            assert reasons == ["DEDICATED_FILE_WRITABLE"]
+        else:
+            assert set(reasons) == {"DEDICATED_FILE_WRITABLE", "DEDICATED_UNREADABLE"}
+
+    @pytest.mark.parametrize("mode", [0o600, 0o644, 0o660, 0o666, 0o420, 0o402, 0o640, 0o604, 0o755])
     def test_any_write_bit_refused(self, ded, mode):
         os.chmod(ded, mode)
         rep, reasons = run_check(ded, [ded])
         assert "DEDICATED_FILE_WRITABLE" in reasons and rep["dedicated_mode_octal"] == oct(mode)
+
+    def test_writable_reported_even_when_open_fails(self, ded, monkeypatch):
+        """身分無關的版本：把 os.open 換成 PermissionError，模擬非 root 開不了 0200 檔；可寫原因仍須來自開檔前的 lstat。"""
+        os.chmod(ded, 0o200)
+        def deny(*a, **k):
+            raise PermissionError(13, "denied")
+        monkeypatch.setattr(os, "open", deny)
+        assert set(run_check(ded, [ded])[1]) == {"DEDICATED_FILE_WRITABLE", "DEDICATED_UNREADABLE"}
+
+    def test_fstat_recheck_catches_mode_change_after_lstat(self, ded, monkeypatch):
+        """lstat 當下無寫入位、但開檔後 fstat 看到寫入位（lstat 與 open 之間被 chmod）→ 複核仍須拒絕。"""
+        os.chmod(ded, 0o644)
+        real_lstat = os.lstat
+        def masked(p, *a, **k):
+            st = real_lstat(p, *a, **k)
+            return os.stat_result((st.st_mode & ~0o222,) + tuple(st)[1:])
+        monkeypatch.setattr(os, "lstat", masked)
+        assert "DEDICATED_FILE_WRITABLE" in run_check(ded, [ded])[1]
+
+    def test_swap_between_lstat_and_open_refused(self, ded, tmp_path, monkeypatch):
+        """lstat 與 open 之間專用檔被換成另一個 inode → 無法證明 → 拒絕。"""
+        other = tmp_path.resolve() / "other.toml"
+        other.write_bytes(b"")
+        os.chmod(other, 0o400)
+        real_open = os.open
+        def swapped(p, *a, **k):
+            return real_open(str(other), *a, **k)
+        monkeypatch.setattr(os, "open", swapped)
+        assert "DEDICATED_CHANGED_DURING_CHECK" in run_check(ded, [ded])[1]
 
     def test_does_not_use_os_access(self, ded, monkeypatch):
         """root 下 os.access(W_OK) 對 0400 檔仍為 True：就算它回 True（或回 False），判定也只看權限位。"""
@@ -682,6 +730,18 @@ class TestIntegrationWritable:
         r = E.pre("--inject", "run", str(E.app))
         _clean_output(E, r)
         assert (r.rc, r.pf["decision"], r.drv["real_run_called"]) == (3, "REFUSE", False) and "DEDICATED_FILE_WRITABLE" in r.pf["reasons"]
+        if mode == 0o200:                                    # 0200：root 可讀（僅可寫）；非 root 不可讀（可寫＋不可讀）——兩種身分各自明確斷言
+            expected = {"DEDICATED_FILE_WRITABLE"} if os.geteuid() == 0 else {"DEDICATED_FILE_WRITABLE", "DEDICATED_UNREADABLE"}
+            assert set(r.pf["reasons"]) == expected
+
+    def test_mode_0000_depends_on_euid(self, E):
+        os.chmod(E.ded, 0o000)
+        r = E.pre("--inject", "run", str(E.app))
+        _clean_output(E, r)
+        if os.geteuid() == 0:                                # root 可開無權限位的檔 → ALLOW
+            assert (r.rc, r.pf["decision"], r.drv["real_run_called"]) == (0, "ALLOW", True)
+        else:                                                # 非 root 開不了 → REFUSE（不可讀；沒有寫入位故不報可寫）
+            assert (r.rc, r.pf["decision"], r.drv["real_run_called"], r.pf["reasons"]) == (3, "REFUSE", False, ["DEDICATED_UNREADABLE"])
 
 
 class TestIntegrationLoopback:

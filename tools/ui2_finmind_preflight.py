@@ -30,7 +30,9 @@ stderr 單行 JSON（`PREFLIGHT {...}`），**永不輸出檔案內容、鍵名�
   - 專用檔為符號連結、不存在、非一般檔、不可讀、過大、不可解析、頂層非空（任何鍵或表格）
   - 專用檔「可寫」：以 `fstat` 的權限位判斷，owner／group／other 任一寫入位（S_IWUSR|S_IWGRP|S_IWOTH）被設即拒絕
     （`DEDICATED_FILE_WRITABLE`）；只接受無任何寫入位的檔（0400／0440／0444 …）。刻意不用 `os.access(W_OK)`——
-    容器／root 下 root 對 0400 檔 `os.access` 仍回 True，會失準。
+    容器／root 下 root 對 0400 檔 `os.access` 仍回 True，會失準。權限位先以 `lstat` 在開檔前取得（非 root 下 0000／0200 檔
+    無法開啟，仍要報出可寫），開檔後以 `fstat` 對同一 inode 複核；兩者 (dev, ino) 不同＝檢查期間被換檔 → `DEDICATED_CHANGED_DURING_CHECK`。
+    0000／0200 在 root 下可讀、非 root 下 → `DEDICATED_UNREADABLE`（結果依執行身分而異，屬預期）。
   - 有效 `server.address` 不是明示的 `127.0.0.1`／`localhost`／`::1`（精確字串、str 型別；未設＝None、空字串、`0.0.0.0`、`::`、
     主機名、內網 IP、含空白、大小寫不同、`server.address` 讀取例外）→ `SERVER_ADDRESS_NOT_LOOPBACK`（與 L3 的 loopback 白名單同一組字面值；
     L3 對 None 本就拒絕，故預檢也要求「明示」）。
@@ -128,6 +130,15 @@ def _inspect_dedicated(path: str) -> tuple[list[str], dict]:
             return ["DEDICATED_IS_SYMLINK"], info
         if os.path.realpath(path) != path:
             reasons.append("DEDICATED_PATH_NOT_CANONICAL")  # 含符號連結目錄／`..`／`//`
+        pre = None
+        try:
+            pre = os.lstat(path)                               # 開檔「之前」先取權限位：不可讀（非 root 的 0000／0200）也要把「可寫」原因一併報出
+        except OSError:
+            pass                                               # 不存在／不可搜尋：交給下面的 os.open 以一致的原因碼回報
+        if pre is not None:
+            info["dedicated_mode_octal"] = oct(stat.S_IMODE(pre.st_mode))
+            if pre.st_mode & WRITE_BITS:
+                reasons.append("DEDICATED_FILE_WRITABLE")
         flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NONBLOCK", 0)
         try:
             fd = os.open(path, flags)
@@ -145,7 +156,9 @@ def _inspect_dedicated(path: str) -> tuple[list[str], dict]:
                 return reasons + ["DEDICATED_NOT_REGULAR_FILE"], info
             info["dedicated_size_bytes"] = st.st_size
             info["dedicated_mode_octal"] = oct(stat.S_IMODE(st.st_mode))   # 資訊欄位
-            if st.st_mode & WRITE_BITS:                                    # fstat 權限位（非 os.access：root 對 0400 檔 access(W_OK) 仍為 True）
+            if pre is not None and (pre.st_dev, pre.st_ino) != (st.st_dev, st.st_ino):
+                return reasons + ["DEDICATED_CHANGED_DURING_CHECK"], info  # lstat 與開檔之間被換檔（TOCTOU）：無法證明，拒絕
+            if st.st_mode & WRITE_BITS and "DEDICATED_FILE_WRITABLE" not in reasons:   # fstat 對同一 inode 複核；權限位（非 os.access：root 對 0400 檔 access(W_OK) 仍為 True）
                 reasons.append("DEDICATED_FILE_WRITABLE")                  # 不 return：其餘檢查照跑，一次報全
             if st.st_size > MAX_DEDICATED_BYTES:
                 return reasons + ["DEDICATED_TOO_LARGE_NOT_EMPTY"], info
