@@ -17,11 +17,16 @@ stderr 單行 JSON（`PREFLIGHT {...}`），**永不輸出檔案內容、鍵名�
         run app_ui2.py --server.address 127.0.0.1 --server.port 8501 --server.headless true
 
   --inject   在 `run` 之後補上 `--secrets.files <dedicated>`（旗標優先序最高）。**建議一律加**：只靠環境變數
-             `STREAMLIT_SECRETS_FILES` 時，打錯名稱／JSON list／逗號會被 Streamlit 靜默忽略而退回預設三層。
+             `STREAMLIT_SECRETS_FILES` 時，環境變數**名稱打錯**或值為**空字串**會被 Streamlit 靜默忽略而退回預設三層；
+             值為 JSON list／逗號串則被兩版 Streamlit 當成「單一（無效）路徑」整串收下（解析失敗、不載入任何 secrets，
+             並非退回預設）。無論哪種，有效清單都不會恰等於專用檔，預檢一律拒絕。
              不加 `--inject` 時，有效清單仍須由本人的環境變數／config 自行產生，且同樣必須恰等於專用檔。
              `--inject` 又自行再加一個 `--secrets.files` → 有效清單變兩項 → 拒絕。
 
 拒絕條件（任一成立即 exit 3；全部以「有效配置」為準）：
+  - 已安裝的 `streamlit.__version__` 不是已驗的 `1.56.0`／`1.59.2`（精確字串相等；1.57／1.58／1.59 其他修訂、1.60、dev 版、
+    缺屬性、非 str 皆拒絕，`UNVERIFIED_STREAMLIT_VERSION`）。在任何 Streamlit 啟動動作之前檢查：未驗版本的 `bootstrap` 掛鉤
+    可能被上游改動完全繞過（伺服器照起、舊值送出、零 PREFLIGHT 輸出）。不改全站 requirements、不自動安裝。
   - 子命令不是 `run`（含 `config`、`hello`、旗標先於子命令）；缺 `--` 分隔；未知／不支援的預檢參數（例如已移除的 `--no-promote`）
   - 走 `run_asgi_app`（st.App／ASGI）或 `bootstrap` 其他 `run*` 啟動路徑（不同的 secrets 啟動序，未證明）
   - 有效清單讀不到／API 缺（`tomllib` 缺＝Python < 3.11；`streamlit.config` API 缺）／不是非空的 str list／tuple
@@ -38,18 +43,25 @@ stderr 單行 JSON（`PREFLIGHT {...}`），**永不輸出檔案內容、鍵名�
     L3 對 None 本就拒絕，故預檢也要求「明示」）。
 
 隱私：只有專用檔會被開啟（唯一的 `os.open` 在 `_inspect_dedicated`，且僅當有效清單恰等於專用檔）；有效清單裡的
-其他檔（本人的舊 secrets）絕不開啟。輸出只含靜態原因碼、路徑樣貌的字串（非「絕對路徑且 .toml」者以占位取代，避免把誤貼的
-token 回顯）與數字，不含檔案內容／鍵名／值。
+其他檔（本人的舊 secrets）絕不開啟。**輸出不回顯任何未驗證輸入**：`--dedicated` 原值、有效清單條目、argv 其他位置、
+`server.address`（非 loopback 字面值時）、config 來源路徑，一律只回遮罩（型別／是否為絕對 .toml 路徑／長度區間／是否等於專用檔的
+布林／`<masked>`）；只有三個 loopback 字面值、已驗的版本字串（須符合版本格式，否則遮罩）、Streamlit 自己的固定字樣會原樣回顯。
+click 的用法錯誤（不存在的腳本路徑、未知旗標、無效值）訊息會回顯 argv，故以 `standalone_mode=False` 攔截、只回例外型別名
+（`STREAMLIT_STARTUP_ERROR:<型別>`），不印 traceback。輸出不含檔案內容／鍵名／值。
 
 ⚠️ NV／限制（僅證「啟動當下」，**不宣稱防運行中覆蓋**）：
   - 可寫檢查同樣只證啟動當下：檔案擁有者（及 root）仍可 `chmod` 後改檔，無寫入位不防運行中覆蓋。
   - loopback 檢查只核對啟動當下的有效 `server.address`；不證明實際 socket 綁定、也不防啟動後 config 重解析改掉它。
-  - 預檢只在 `bootstrap.run` 前核對一次。啟動後若專用檔被改成含鍵、被刪除後重建、被換成符號連結，Streamlit 的輪詢監看會
+  - 預檢只在 `bootstrap.run` 前核對一次；`lstat`→`open`→`fstat` 的 inode 比對與 `O_NOFOLLOW` 只保護「檢查期間」，
+    **不是**啟動後持續保護。啟動後若專用檔被改成含鍵、被刪除後重建、被換成符號連結，Streamlit 的輪詢監看會
     重載並可能把新內容提升進 `os.environ`；本檔不防。`chmod 400` 只防誤改（同使用者仍可改權限），防線強度 NV。
   - 啟動後 Streamlit 重解析 config／環境導致 `secrets.files` 改變、舊 session、長駐程序的環境變數被他處修改，皆 NV。
   - 有效配置來源（旗標或環境變數）無法由 `get_where_defined` 區分（兩者回報同一字串），故不宣稱「由旗標釘住」。
   - 僅驗 Linux、Streamlit 1.56.0／1.59.2；macOS／Windows、其他 Streamlit 版本 NV。不涵蓋任何真取數／真 token／Cloud。
   - 不使用也不依賴 Streamlit 私有 API（例如 `_maybe_set_environment_variable`）；`--no-promote` 已移除。
+
+**通過判準（旁證）**：stderr 必須出現單行 `PREFLIGHT {...,"decision": "ALLOW",...}`。**沒有看到這一行＝視同未通過，立即停止**
+（輸出語意，不是程式化偵測：未驗版本若繞過掛鉤，伺服器可能照起且完全沒有 PREFLIGHT 行——所以版本另以白名單 fail closed，見上）。
 
 結束碼：0＝ALLOW 後 Streamlit 正常結束；3＝REFUSE（含用法錯誤、內部例外一律視為拒絕）。
 """
@@ -59,13 +71,13 @@ import argparse
 import errno
 import json
 import os
+import re
 import stat
 import sys
 from typing import NoReturn
 
 EXIT_REFUSE = 3
 MAX_DEDICATED_BYTES = 64 * 1024     # 空的 TOML 不需要大；過大直接視為非空，避免把大檔讀進記憶體
-_MAX_ECHO = 200
 WRITE_BITS = stat.S_IWUSR | stat.S_IWGRP | stat.S_IWOTH
 #: 與 L3 的 loopback 白名單同一組字面值；精確字串比對，不 strip、不轉小寫
 LOOPBACK_ADDRESSES = ("127.0.0.1", "localhost", "::1")
@@ -77,6 +89,7 @@ NV_CODES = (
     "CONFIG_OR_ENV_REPARSE_AFTER_START_NOT_PREVENTED",
     "SOURCE_FLAG_VS_ENV_NOT_DISTINGUISHABLE",
     "WRITE_BIT_CHECK_DOES_NOT_STOP_OWNER_CHMOD_THEN_EDIT",
+    "NO_PREFLIGHT_ALLOW_LINE_MEANS_NOT_PASSED",
 )
 
 
@@ -95,19 +108,43 @@ def _refuse(reasons: list[str], rep: dict | None = None) -> NoReturn:
     sys.exit(EXIT_REFUSE)
 
 
-def _echo(s: object) -> str:
-    """回顯用字串：截斷；非 str 只回型別名。"""
+def _len_class(n: int) -> str:
+    return "0" if n == 0 else "1-50" if n <= 50 else "51-100" if n <= 100 else "101-200" if n <= 200 else ">200"
+
+
+def _shape(s: object, dedicated: object = None) -> dict:
+    """未驗證輸入（--dedicated、有效清單條目）的**遮罩**：只回型別／是否為絕對 .toml 路徑／長度區間／是否等於專用檔的布林，
+    絕不回字串本身（防誤放進這些位置的 token 被印出）。"""
     if not isinstance(s, str):
-        return "<" + type(s).__name__ + ">"
-    return s if len(s) <= _MAX_ECHO else s[:_MAX_ECHO] + "...<truncated>"
+        return {"type": type(s).__name__}
+    d = {"type": "str", "abs_toml": bool(os.path.isabs(s) and s.endswith(".toml")), "len_class": _len_class(len(s))}
+    if dedicated is not None:
+        d["equals_dedicated"] = isinstance(dedicated, str) and s == dedicated
+    return d
 
 
-def _echo_path(s: object) -> str:
-    """有效清單的條目：只有「像路徑」（絕對、.toml、無空白、不過長）才回顯，其餘一律占位（防誤貼的 token 被印出）。"""
-    if isinstance(s, str) and os.path.isabs(s) and s.endswith(".toml") and len(s) <= _MAX_ECHO \
-            and not any(c.isspace() for c in s):
-        return s
-    return "<redacted:not-an-absolute-toml-path>"
+#: Streamlit 自己的固定字樣（非使用者輸入）；其餘 where_defined（可能是 config 檔路徑）一律遮罩
+_KNOWN_WHERE = ("<default>", "command-line argument or environment variable")
+_VERSION_ECHO_RE = re.compile(r"^\d+(\.\d+){1,3}([A-Za-z0-9.+-]{0,20})?$")
+#: 只允許已驗的 Streamlit 版本（精確字串相等）；未驗版本的 bootstrap 掛鉤可能被完全繞過（見 docstring）
+VERIFIED_STREAMLIT_VERSIONS = ("1.56.0", "1.59.2")
+
+
+def _version_echo(v: object) -> str:
+    return v if (type(v) is str and _VERSION_ECHO_RE.fullmatch(v)) else "<masked>"
+
+
+def _streamlit_version_reasons(mod: object = None) -> tuple[list[str], str]:
+    """啟動任何 Streamlit 動作之前核對已安裝版本。回傳 (拒絕原因, 可回顯的版本字串)。"""
+    try:
+        if mod is None:
+            import streamlit as mod  # noqa: PLW0127
+        v = getattr(mod, "__version__", None)
+    except Exception as e:  # noqa: BLE001
+        return ["STREAMLIT_API_UNAVAILABLE:" + type(e).__name__], "<masked>"
+    if type(v) is str and v in VERIFIED_STREAMLIT_VERSIONS:
+        return [], v
+    return ["UNVERIFIED_STREAMLIT_VERSION"], _version_echo(v)
 
 
 def _dedicated_shape_reasons(dedicated: object) -> list[str]:
@@ -193,7 +230,7 @@ def _inspect_dedicated(path: str) -> tuple[list[str], dict]:
 
 def check(dedicated: object, cfg: object = None) -> tuple[dict, list[str]]:
     """核對有效 `secrets.files`。回傳 (報告 dict, 拒絕原因 list)；原因為空＝ALLOW。`cfg` 僅供測試注入假 config。"""
-    rep: dict = {"dedicated": _echo(dedicated)}
+    rep: dict = {"dedicated": _shape(dedicated)}
     reasons = _dedicated_shape_reasons(dedicated)
     try:
         if cfg is None:
@@ -204,16 +241,16 @@ def check(dedicated: object, cfg: object = None) -> tuple[dict, list[str]]:
     except Exception as e:  # noqa: BLE001  API／選項缺 ⇒ 無法證明 ⇒ 拒絕
         rep["effective_secrets_files"] = None
         return rep, reasons + ["CONFIG_API_UNAVAILABLE:" + type(e).__name__]
-    rep["server_address"] = _echo(address) if isinstance(address, str) else None
+    rep["server_address"] = address if (type(address) is str and address in LOOPBACK_ADDRESSES) else ("<masked>" if address is not None else None)
     if not (type(address) is str and address in LOOPBACK_ADDRESSES):
         reasons.append("SERVER_ADDRESS_NOT_LOOPBACK")            # None（未明示）／空／0.0.0.0／::／主機名／內網 IP／含空白 皆拒絕
-    rep["where_defined"] = _echo(where)
+    rep["where_defined"] = where if (type(where) is str and where in _KNOWN_WHERE) else "<masked>"
     if not (isinstance(files, (list, tuple)) and len(files) > 0 and all(isinstance(f, str) for f in files)):
         rep["effective_secrets_files"] = None
         rep["effective_type"] = type(files).__name__
         return rep, reasons + ["EFFECTIVE_LIST_NOT_A_NONEMPTY_STR_LIST"]
     rep["effective_count"] = len(files)
-    rep["effective_secrets_files"] = [_echo_path(f) for f in files]
+    rep["effective_secrets_files"] = [_shape(f, dedicated) for f in files]
     exact = isinstance(dedicated, str) and list(files) == [dedicated]   # 恰一項、逐字等於專用檔（擋預設層／兩項／JSON／逗號／打錯名／空字串）
     if not exact:
         reasons.append("EFFECTIVE_LIST_NOT_EXACTLY_DEDICATED")
@@ -241,7 +278,8 @@ def install(dedicated: str) -> None:
             return None
         if reasons:
             _refuse(reasons, rep)
-        rep.update({"decision": "ALLOW", "reasons": [], "scope": "startup_only", "nv": list(NV_CODES)})
+        rep.update({"decision": "ALLOW", "reasons": [], "scope": "startup_only", "nv": list(NV_CODES),
+                    "streamlit_version": _streamlit_version_reasons()[1]})
         _emit(rep)
         return real_run(*a, **k)
 
@@ -273,6 +311,9 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--dedicated", required=True)
     ap.add_argument("--inject", action="store_true")
     a = ap.parse_args(pre)
+    vreasons, vecho = _streamlit_version_reasons()           # 任何 Streamlit 啟動動作之前；未驗版本 → 拒絕（不 install、不呼叫 cli）
+    if vreasons:
+        _refuse(vreasons, {"streamlit_version": vecho, "verified_streamlit_versions": list(VERIFIED_STREAMLIT_VERSIONS)})
     if rest[:1] != ["run"]:                                  # 只支援 `streamlit run ...`；config／hello／旗標先於子命令一律拒絕
         _refuse(["ONLY_RUN_SUBCOMMAND_SUPPORTED"])
     if a.inject:
@@ -284,9 +325,16 @@ def main(argv: list[str] | None = None) -> None:
         raise
     except Exception as e:  # noqa: BLE001
         _refuse(["STREAMLIT_API_UNAVAILABLE:" + type(e).__name__])
-        return
     sys.argv = ["streamlit"] + rest
-    cli.main(args=rest, prog_name="streamlit")
+    try:
+        # standalone_mode=False：click 的用法錯誤（不存在的腳本路徑、未知旗標、無效值）不會由 click 自己印出（其訊息會回顯 argv），
+        # 而是丟出例外，由下面以固定原因碼處理；SystemExit（含我們的拒絕）原樣通過。
+        rv = cli.main(args=rest, prog_name="streamlit", standalone_mode=False)
+    except SystemExit:
+        raise
+    except Exception as e:  # noqa: BLE001  只回例外型別名，不回訊息、不印 traceback（可能含未驗證輸入）
+        _refuse(["STREAMLIT_STARTUP_ERROR:" + type(e).__name__])
+    sys.exit(rv if isinstance(rv, int) else 0)
 
 
 if __name__ == "__main__":

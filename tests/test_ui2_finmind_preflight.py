@@ -24,6 +24,7 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 PF_PATH = ROOT / "tools" / "ui2_finmind_preflight.py"
 SENTINEL = "PFSENTINEL-9f3a7c1d"
+FAKE = "FAKE-TOKEN-abc123xyz"            # 誤放進 --dedicated／server.address／env／config／argv 的假 token（不得出現在任何輸出）
 
 
 def _load():
@@ -351,6 +352,103 @@ class TestCheckLoopback:
         assert pf.LOOPBACK_ADDRESSES == ("127.0.0.1", "localhost", "::1")
 
 
+class TestStreamlitVersionGate:
+    @pytest.mark.parametrize("v", ["1.56.0", "1.59.2"])
+    def test_verified_versions_allowed(self, v):
+        assert pf._streamlit_version_reasons(SimpleNamespace(__version__=v)) == ([], v)
+
+    @pytest.mark.parametrize("v", ["1.57.0", "1.58.0", "1.59.0", "1.59.1", "1.59.3", "1.60.0", "1.55.9", "1.56.1", "2.0.0", "1.56", "1.59",
+                                   "1.56.0.dev0", "1.56.0rc1", "1.59.2.post1", "1.56.00", "1.56.0 ", " 1.56.0", "1.56.0\n", "v1.56.0",
+                                   "dev", "unknown", "", " ", "1.5", "0.0.0"])
+    def test_other_versions_refused(self, v):
+        reasons, echo = pf._streamlit_version_reasons(SimpleNamespace(__version__=v))
+        assert reasons == ["UNVERIFIED_STREAMLIT_VERSION"]
+
+    @pytest.mark.parametrize("v", [None, 1.56, 156, b"1.56.0", ("1.56.0",), ["1.59.2"], object()])
+    def test_non_str_version_refused(self, v):
+        assert pf._streamlit_version_reasons(SimpleNamespace(__version__=v))[0] == ["UNVERIFIED_STREAMLIT_VERSION"]
+
+    def test_str_subclass_refused(self):
+        class S(str):
+            pass
+        assert pf._streamlit_version_reasons(SimpleNamespace(__version__=S("1.56.0")))[0] == ["UNVERIFIED_STREAMLIT_VERSION"]
+
+    def test_missing_attribute_refused(self):
+        assert pf._streamlit_version_reasons(SimpleNamespace())[0] == ["UNVERIFIED_STREAMLIT_VERSION"]
+
+    def test_import_failure_refused(self, monkeypatch):
+        monkeypatch.setitem(sys.modules, "streamlit", None)           # import streamlit → ImportError
+        reasons, _ = pf._streamlit_version_reasons()
+        assert reasons and reasons[0].startswith("STREAMLIT_API_UNAVAILABLE:")
+
+    def test_whitelist_is_exactly_the_two_verified_versions(self):
+        assert pf.VERIFIED_STREAMLIT_VERSIONS == ("1.56.0", "1.59.2")
+
+    @pytest.mark.parametrize("v,shown", [("1.57.0", "1.57.0"), ("1.56.0.dev0", "1.56.0.dev0"), ("dev", "<masked>"), ("", "<masked>"), (None, "<masked>"),
+                                         (FAKE, "<masked>"), ("1.56.0+" + FAKE, "<masked>"), ("1.56.0\nx", "<masked>"), ("1.56.0\n", "<masked>")])
+    def test_version_echo_is_format_limited(self, v, shown):
+        reasons, echo = pf._streamlit_version_reasons(SimpleNamespace(__version__=v))
+        assert echo == shown and FAKE not in echo
+
+    def test_main_checks_version_before_installing_anything(self, monkeypatch, capsys, ded):
+        import streamlit
+        from streamlit.web import bootstrap
+        orig_run = bootstrap.run
+        monkeypatch.setattr(streamlit, "__version__", "1.57.0")
+        monkeypatch.setattr(pf, "install", lambda *a, **k: (_ for _ in ()).throw(AssertionError("install must not run")))
+        with pytest.raises(SystemExit) as ei:
+            pf.main(["--dedicated", ded, "--inject", "--", "run", "x.py"])
+        assert ei.value.code == 3 and bootstrap.run is orig_run
+        d = json.loads(capsys.readouterr().err.split("PREFLIGHT ", 1)[1])
+        assert d["reasons"] == ["UNVERIFIED_STREAMLIT_VERSION"] and d["streamlit_version"] == "1.57.0"
+
+
+class TestMasking:
+    def test_dedicated_original_value_never_in_report(self, ded):
+        for val in (FAKE, "/x/" + FAKE + ".toml", "rel/" + FAKE, ded + FAKE):
+            rep, reasons = run_check(val, [val])
+            assert FAKE not in json.dumps((rep, reasons)) and rep["dedicated"]["type"] == "str"
+
+    def test_valid_dedicated_path_containing_token_text_is_still_masked(self, tmp_path):
+        d = tmp_path.resolve() / FAKE
+        d.mkdir()
+        f = d / "secrets.toml"
+        f.write_bytes(b"")
+        os.chmod(f, 0o400)
+        rep, reasons = run_check(str(f), [str(f)])
+        assert reasons == [] and FAKE not in json.dumps(rep) and rep["effective_secrets_files"] == [rep["effective_secrets_files"][0]]
+        assert rep["effective_secrets_files"][0]["equals_dedicated"] is True
+
+    def test_effective_entries_masked(self, ded):
+        rep, _ = run_check(ded, [FAKE, "/x/" + FAKE + ".toml", ded])
+        assert FAKE not in json.dumps(rep) and [e["abs_toml"] for e in rep["effective_secrets_files"]] == [False, True, True]
+        assert [e["equals_dedicated"] for e in rep["effective_secrets_files"]] == [False, False, True]
+
+    @pytest.mark.parametrize("addr", [FAKE, "0.0.0.0", "evil." + FAKE, 12345, ["x"]])
+    def test_server_address_masked_unless_loopback_literal(self, ded, addr):
+        rep, reasons = pf.check(ded, cfg=cfg_of([ded], addr=addr))
+        assert "SERVER_ADDRESS_NOT_LOOPBACK" in reasons and rep["server_address"] == "<masked>" and FAKE not in json.dumps(rep)
+
+    def test_server_address_none_is_null_and_loopback_literals_echo(self, ded):
+        assert pf.check(ded, cfg=cfg_of([ded], addr=None))[0]["server_address"] is None
+        for a in pf.LOOPBACK_ADDRESSES:
+            assert pf.check(ded, cfg=cfg_of([ded], addr=a))[0]["server_address"] == a
+
+    @pytest.mark.parametrize("where,shown", [("<default>", "<default>"), ("command-line argument or environment variable", "command-line argument or environment variable"),
+                                             ("/home/u/" + FAKE + "/.streamlit/config.toml", "<masked>"), (FAKE, "<masked>"), (None, "<masked>")])
+    def test_where_defined_masked_unless_streamlit_fixed_text(self, ded, where, shown):
+        rep, _ = pf.check(ded, cfg=cfg_of([ded], where=where))
+        assert rep["where_defined"] == shown
+
+    def test_bad_list_type_reports_type_name_only(self, ded):
+        rep, _ = run_check(ded, {FAKE: 1})
+        assert rep["effective_type"] == "dict" and FAKE not in json.dumps(rep)
+
+    def test_nv_codes_state_absent_allow_line_means_not_passed(self):
+        assert "NO_PREFLIGHT_ALLOW_LINE_MEANS_NOT_PASSED" in pf.NV_CODES
+        assert "沒有看到這一行＝視同未通過" in pf.__doc__
+
+
 class TestPrivacy:
     def _record_opens(self, monkeypatch):
         opened = []
@@ -381,7 +479,9 @@ class TestPrivacy:
 
     def test_token_like_entry_is_redacted_not_echoed(self, ded):
         rep, _ = run_check(ded, [SENTINEL, ded])
-        assert SENTINEL not in json.dumps(rep) and rep["effective_secrets_files"][0].startswith("<redacted")
+        assert SENTINEL not in json.dumps(rep)
+        assert rep["effective_secrets_files"] == [{"type": "str", "abs_toml": False, "len_class": "1-50", "equals_dedicated": False},
+                                                  {"type": "str", "abs_toml": True, "len_class": rep["effective_secrets_files"][1]["len_class"], "equals_dedicated": True}]
 
     def test_file_content_and_keys_never_in_report(self, ded):
         put(ded, f'{SENTINEL}_KEY = "{SENTINEL}_VAL"\n')
@@ -480,8 +580,12 @@ def _final():
     sys.stdout.flush()
 atexit.register(_final)
 import streamlit
+if os.environ.get("PF_FAKE_VERSION") is not None:
+    streamlit.__version__ = os.environ["PF_FAKE_VERSION"]
 from streamlit.web import bootstrap
 def stub_run(*a, **k):
+    if os.environ.get("PF_BOOM_RUN"):
+        raise RuntimeError(os.environ["PF_BOOM_RUN"])
     ST["real_run_called"] = True
     ST["argv_at_run"] = list(sys.argv)
     ST["script_args"] = list(a[2]) if len(a) > 2 else None
@@ -499,6 +603,10 @@ mode, rest = sys.argv[1], sys.argv[2:]
 if mode == "preflight":
     spec = importlib.util.spec_from_file_location("pf_mod", os.environ["PF_PATH"])
     m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+    if os.environ.get("PF_BOOM_CHECK"):
+        def _boom(*a, **k):
+            raise RuntimeError(os.environ["PF_BOOM_CHECK"])
+        m.check = _boom
     m.main(rest)
 else:
     from streamlit.web import cli
@@ -631,7 +739,7 @@ class TestIntegrationRefuse:
         self._refuse(E, E.pre("run", str(E.app)), "EFFECTIVE_LIST_NOT_EXACTLY_DEDICATED")
 
     @pytest.mark.parametrize("val", [
-        '["{ded}"]',                    # JSON list（被 Streamlit 靜默忽略並退回預設）
+        '["{ded}"]',                    # JSON list（兩版 Streamlit 把整串當單一無效路徑；非退回預設）
         "{ded},{ded2}",                  # 逗號
         "{ded} {ded2}",                  # 兩項
         "{ded}x",                        # 打錯檔名
@@ -792,6 +900,118 @@ class TestIntegrationLoopback:
         (E.cwd / ".streamlit" / "config.toml").write_text('[server]\naddress = "0.0.0.0"\n', encoding="utf-8")
         self._ok(E, E.pre("--inject", "run", str(E.app), addr="127.0.0.1", extra_env={"STREAMLIT_SERVER_ADDRESS": "0.0.0.0"}), "127.0.0.1")
         self._no(E, E.pre("--inject", "run", str(E.app), addr="0.0.0.0", extra_env={"STREAMLIT_SERVER_ADDRESS": "127.0.0.1"}))
+
+
+def _scan_text(r):
+    """stdout（不含測試 driver 自己的 DRIVER_JSON 診斷行）＋stderr：預檢／Streamlit／click 實際對使用者輸出的全部文字。"""
+    return "\n".join(ln for ln in r.out.splitlines() if not ln.startswith("DRIVER_JSON ")) + "\n" + r.err
+
+
+class TestIntegrationNoEchoOfUnverifiedInput:
+    """把假 token 塞進 --dedicated／server.address／env／config／argv 其他位置：ALLOW、各種 REFUSE、用法錯誤、內部例外，
+    stdout＋stderr 皆不得出現。含 click 自身的用法錯誤（不存在的腳本、未知旗標、無效值）。"""
+
+    def _cases(self, E):
+        app = str(E.app)
+        cfg = lambda text: (E.cwd / ".streamlit" / "config.toml").write_text(text, encoding="utf-8")   # noqa: E731
+        tokdir = E.root / FAKE
+        tokdir.mkdir()
+        tokded = tokdir / "secrets.toml"
+        tokded.write_bytes(b"")
+        os.chmod(tokded, 0o400)
+        cases = {}
+        cases["dedicated_is_token"] = lambda: E.run("preflight", ["--dedicated", FAKE, "--inject", "--", "run", "--server.address", "127.0.0.1", app])
+        cases["dedicated_abs_toml_with_token_missing"] = lambda: E.pre("--inject", "run", app, ded=E.root / (FAKE + ".toml"))
+        cases["dedicated_valid_path_with_token_in_dir_ALLOW"] = lambda: E.pre("--inject", "run", app, ded=tokded)
+        cases["dedicated_token_with_space"] = lambda: E.run("preflight", ["--dedicated", "/x/" + FAKE + " y.toml", "--inject", "--", "run", app])
+        cases["addr_flag"] = lambda: E.pre("--inject", "run", app, addr=FAKE)
+        cases["addr_env"] = lambda: E.pre("--inject", "run", app, addr=None, extra_env={"STREAMLIT_SERVER_ADDRESS": FAKE})
+        cases["addr_config"] = lambda: (cfg(f'[server]\naddress = "{FAKE}"\n'), E.pre("--inject", "run", app, addr=None))[1]
+        cases["secrets_env_token"] = lambda: E.pre("run", app, extra_env={"STREAMLIT_SECRETS_FILES": FAKE})
+        cases["secrets_env_path_with_token"] = lambda: E.pre("run", app, extra_env={"STREAMLIT_SECRETS_FILES": "/x/" + FAKE + ".toml"})
+        cases["secrets_env_token_but_inject_overrides_ALLOW"] = lambda: E.pre("--inject", "run", app, extra_env={"STREAMLIT_SECRETS_FILES": FAKE})
+        cases["secrets_config_token"] = lambda: (cfg(f'[secrets]\nfiles = ["{FAKE}"]\n'), E.pre("run", app))[1]
+        cases["secrets_config_path_with_token_plus_dedicated"] = lambda: (cfg(f'[secrets]\nfiles = ["/x/{FAKE}.toml", "{E.ded}"]\n'), E.pre("run", app))[1]
+        cases["argv_script_missing"] = lambda: E.pre("--inject", "run", "/nonexistent/" + FAKE + ".py")
+        cases["argv_unknown_flag_before_script"] = lambda: E.pre("--inject", "run", "--" + FAKE, app)
+        cases["argv_unknown_flag_value"] = lambda: E.pre("--inject", "run", "--" + FAKE + "=" + FAKE, app)
+        cases["argv_bad_port_value"] = lambda: E.pre("--inject", "run", "--server.port", FAKE, app)
+        cases["env_bad_port"] = lambda: E.pre("--inject", "run", app, extra_env={"STREAMLIT_SERVER_PORT": FAKE})
+        cases["script_args_ALLOW"] = lambda: E.pre("--inject", "run", app, "--", FAKE, "--" + FAKE)
+        cases["usage_unknown_preflight_option"] = lambda: E.run("preflight", ["--dedicated", str(E.ded), "--" + FAKE, "--", "run", app])
+        cases["usage_unknown_preflight_option_value"] = lambda: E.run("preflight", ["--dedicated", str(E.ded), "--bogus", FAKE, "--", "run", app])
+        cases["usage_dedicated_without_value"] = lambda: E.run("preflight", ["--dedicated", "--", "run", app, FAKE])
+        cases["usage_missing_separator"] = lambda: E.run("preflight", ["--dedicated", str(E.ded), "run", app, FAKE])
+        cases["non_run_subcommand_token"] = lambda: E.run("preflight", ["--dedicated", str(E.ded), "--", FAKE, app])
+        cases["internal_exception_in_check"] = lambda: E.pre("--inject", "run", app, extra_env={"PF_BOOM_CHECK": FAKE})
+        cases["exception_after_allow_in_run"] = lambda: E.pre("--inject", "run", app, extra_env={"PF_BOOM_RUN": FAKE})
+        cases["version_is_token"] = lambda: E.pre("--inject", "run", app, extra_env={"PF_FAKE_VERSION": FAKE})
+        cases["version_with_token_suffix"] = lambda: E.pre("--inject", "run", app, extra_env={"PF_FAKE_VERSION": "1.56.0+" + FAKE})
+        return cases
+
+    CASE_NAMES = ["dedicated_is_token", "dedicated_abs_toml_with_token_missing", "dedicated_valid_path_with_token_in_dir_ALLOW", "dedicated_token_with_space",
+                  "addr_flag", "addr_env", "addr_config", "secrets_env_token", "secrets_env_path_with_token", "secrets_env_token_but_inject_overrides_ALLOW",
+                  "secrets_config_token", "secrets_config_path_with_token_plus_dedicated", "argv_script_missing", "argv_unknown_flag_before_script",
+                  "argv_unknown_flag_value", "argv_bad_port_value", "env_bad_port", "script_args_ALLOW", "usage_unknown_preflight_option",
+                  "usage_unknown_preflight_option_value", "usage_dedicated_without_value", "usage_missing_separator", "non_run_subcommand_token",
+                  "internal_exception_in_check", "exception_after_allow_in_run", "version_is_token", "version_with_token_suffix"]
+
+    @pytest.mark.parametrize("name", CASE_NAMES)
+    def test_fake_token_never_in_stdout_or_stderr(self, E, name):
+        r = self._cases(E)[name]()
+        text = _scan_text(r)
+        assert FAKE not in text, (name, text[-800:])
+        assert r.rc in (0, 3), (name, r.rc, text[-500:])
+        if name.endswith("_ALLOW"):
+            assert (r.rc, r.pf["decision"], r.drv["real_run_called"]) == (0, "ALLOW", True), (name, text[-500:])
+        else:
+            assert (r.rc, r.drv["real_run_called"]) == (3, False) or name in ("exception_after_allow_in_run",), (name, r.rc, text[-500:])
+        # 每條路徑都有 PREFLIGHT 行；唯一例外：ALLOW 之後 Streamlit 啟動期丟例外 → 先 ALLOW 行、再一行 REFUSE（exit 3）
+        assert len(r.lines) == (2 if name == "exception_after_allow_in_run" else 1), (name, r.lines)
+
+    def test_click_usage_error_becomes_fixed_code_with_type_name_only(self, E):
+        r = E.pre("--inject", "run", "/nonexistent/" + FAKE + ".py")
+        assert r.rc == 3 and r.pf["reasons"] == ["STREAMLIT_STARTUP_ERROR:BadParameter"]
+        assert "Usage:" not in _scan_text(r) and "Error:" not in _scan_text(r)             # click 不再自己印用法／錯誤訊息
+
+    def test_exception_after_allow_is_masked_and_refused(self, E):
+        r = E.pre("--inject", "run", str(E.app), extra_env={"PF_BOOM_RUN": FAKE})
+        last = json.loads(r.lines[-1][len("PREFLIGHT "):])
+        assert r.rc == 3 and last["decision"] == "REFUSE" and last["reasons"] == ["STREAMLIT_STARTUP_ERROR:RuntimeError"]
+        assert r.pf["decision"] == "ALLOW" and "Traceback" not in _scan_text(r)
+
+    def test_internal_exception_is_masked_and_refused(self, E):
+        r = E.pre("--inject", "run", str(E.app), extra_env={"PF_BOOM_CHECK": FAKE})
+        assert r.rc == 3 and r.pf["reasons"] == ["PREFLIGHT_INTERNAL_ERROR:RuntimeError"] and r.drv["real_run_called"] is False
+
+    def test_allow_report_has_masked_fields_only(self, E):
+        r = E.pre("--inject", "run", str(E.app))
+        assert r.rc == 0
+        assert r.pf["dedicated"] == {"type": "str", "abs_toml": True, "len_class": r.pf["dedicated"]["len_class"]}
+        assert r.pf["effective_secrets_files"] == [{"type": "str", "abs_toml": True, "len_class": r.pf["dedicated"]["len_class"], "equals_dedicated": True}]
+        assert str(E.ded) not in r.err and r.pf["where_defined"] == "command-line argument or environment variable"
+        assert r.pf["server_address"] == "127.0.0.1" and r.pf["streamlit_version"] in pf.VERIFIED_STREAMLIT_VERSIONS
+
+
+class TestIntegrationVersionGate:
+    @pytest.mark.parametrize("v", ["1.56.0", "1.59.2"])
+    def test_verified_versions_allow(self, E, v):
+        r = E.pre("--inject", "run", str(E.app), extra_env={"PF_FAKE_VERSION": v})
+        _clean_output(E, r)
+        assert (r.rc, r.pf["decision"], r.drv["real_run_called"], r.pf["streamlit_version"]) == (0, "ALLOW", True, v)
+
+    @pytest.mark.parametrize("v", ["1.57.0", "1.60.0", "1.55.9", "1.59.1", "1.56.0.dev0", "1.59.2rc1", "dev", "", "1.56", "1.56.0 "])
+    def test_other_versions_refused_before_anything_starts(self, E, v):
+        r = E.pre("--inject", "run", str(E.app), extra_env={"PF_FAKE_VERSION": v})
+        _clean_output(E, r)
+        assert (r.rc, r.pf["decision"], r.drv["real_run_called"], r.drv["real_asgi_called"]) == (3, "REFUSE", False, False)
+        assert r.pf["reasons"] == ["UNVERIFIED_STREAMLIT_VERSION"] and r.pf["verified_streamlit_versions"] == ["1.56.0", "1.59.2"]
+        assert r.drv["opened"].count(str(E.ded)) == 0                                       # 版本拒絕在任何檢查（含開專用檔）之前
+
+    def test_refusal_when_version_attribute_missing(self, E):
+        # driver 無法「刪除」屬性，故以單元測試覆蓋（TestStreamlitVersionGate.test_missing_attribute_refused）；此處確認真安裝版本在白名單內
+        import streamlit
+        assert streamlit.__version__ in pf.VERIFIED_STREAMLIT_VERSIONS
 
 
 class TestIntegrationProbeControl:
