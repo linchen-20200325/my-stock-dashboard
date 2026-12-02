@@ -814,6 +814,25 @@ def run_local_lookup_with_research_evidence(
 def _run_local_lookup(request: LocalLookupRequest, *, environ: Mapping[str, str] | None, now: datetime | None,
                       repo_root: object, cwd: object, os_name: str | None,
                       evidence_sink: list | None) -> LocalLookupResponse:
+    """三個公開入口共用的唯一內部入口。R23.138 G1：`list` 失敗時，若 FinMind 旗標精確為 `"1"`，失敗回應也帶 `source_kind`（受控、無資料），
+    讓 L5 知道「這是 FinMind 模式的失敗」而畫 FinMind 灰字（不出現「日K檔」）。**只讀旗標一個名稱**（不讀 token、不取數、不連網、不碰檔案系統）；
+    旗標關／僅 CSV 旗標時 `source_kind` 維持 None（回應逐位元同舊）。"""
+    response = _run_local_lookup_core(request, environ=environ, now=now, repo_root=repo_root, cwd=cwd, os_name=os_name,
+                                      evidence_sink=evidence_sink)
+    if response.op == OP_LIST and not response.ok and response.source_kind is None:
+        env = os.environ if environ is None else environ
+        try:
+            finmind_mode = isinstance(env, Mapping) and env.get(ENV_LOCAL_FINMIND) == FINMIND_ENABLED_VALUE
+        except Exception:                                     # noqa: BLE001 — 畸形 Mapping：視為非 FinMind 模式（回應不變）
+            finmind_mode = False
+        if finmind_mode:
+            return replace(response, source_kind=SOURCE_KIND_FINMIND_ACCOUNT)
+    return response
+
+
+def _run_local_lookup_core(request: LocalLookupRequest, *, environ: Mapping[str, str] | None, now: datetime | None,
+                           repo_root: object, cwd: object, os_name: str | None,
+                           evidence_sink: list | None) -> LocalLookupResponse:
     if not isinstance(request, LocalLookupRequest):
         raise TypeError("request 必須是 LocalLookupRequest")
     op = getattr(request, "op", None)

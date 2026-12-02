@@ -12,8 +12,10 @@
 - `LocalLookupResponse`：`ok=True ⇒ reason_code=None`；`ok=False ⇒ reason_code ∈ REASON_CODE_SET`；
   `filenames` 僅 list 成功可非空；`vm` 僅 query／finmind_query 成功、或其 `parse_failed` 可非 None；
   `finmind_query` 成功必須有 vm。
-  **`source_kind`（#1199 R23.137；階段 2 模式探知）**：受控、**無資料**的來源種類標記，**僅 list 成功**可非 None，且只許 `SOURCE_KIND_FINMIND_ACCOUNT`
-  （此時 `filenames` 必為空）。語意＝「本機入口目前是『本機 FinMind 帳號』模式」，讓 L5 在**不取數、不連網、不讀憑證**的前提下畫對的表單。
+  **`source_kind`（#1199 R23.137；階段 2 模式探知）**：受控、**無資料**的來源種類標記，**僅 `list` 回應**可非 None，且只許 `SOURCE_KIND_FINMIND_ACCOUNT`
+  （此時 `filenames` 必為空、無 vm；**成功**＝模式探知，**失敗（#1199 R23.138 G1）**＝FinMind 旗標下的 list 失敗，reason_code 仍是既有 list 失敗碼）。
+  語意＝「本機入口目前是『本機 FinMind 帳號』模式」，讓 L5 在**不取數、不連網、不讀憑證**的前提下畫對的表單，或在失敗時畫 FinMind 灰字（不出現「日K檔」）。
+  `query`／`finmind_query` 帶 source_kind＝ValueError；list 成功帶檔名＝ValueError。
   `None`（預設）＝既有行為（本機日K檔目錄清單，或沒有此標記）；因此既有 list 回應與其相等性、旗標關／僅 CSV 的畫面逐元素不變。
 
   **`finmind_outcome`（#1199 R23.138；13 碼分態 Copy 的承載）**：封閉、可為 None 的**細分結果碼**，**僅 `finmind_query` 失敗回應**可非 None
@@ -280,8 +282,8 @@ class LocalLookupResponse:
             raise ValueError("LocalLookupResponse vm 僅限 query／finmind_query 成功或其 parse_failed")
         if self.op in VM_OPS and self.ok and self.vm is None:
             raise ValueError("LocalLookupResponse query／finmind_query 成功必須有 vm")
-        if self.source_kind is not None and not (self.op == OP_LIST and self.ok and not self.filenames):
-            raise ValueError("LocalLookupResponse source_kind 僅限 list 成功且 filenames 為空")
+        if self.source_kind is not None and not (self.op == OP_LIST and not self.filenames and self.vm is None):
+            raise ValueError("LocalLookupResponse source_kind 僅限 list，且 filenames 為空、無 vm")
         if self.finmind_outcome is not None:
             if self.op != OP_FINMIND_QUERY or self.ok:
                 raise ValueError("LocalLookupResponse finmind_outcome 僅限 finmind_query 失敗")

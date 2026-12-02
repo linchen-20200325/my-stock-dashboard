@@ -295,6 +295,10 @@ def _render_local_block(placeholder: str, local_lookup, *, show_result: bool, se
                 _md(search_html(search))
             return LocalOutcome(None, False, False)
         return _render_finmind_block(placeholder, local_lookup)
+    if not listing.ok and listing.source_kind == SOURCE_KIND_FINMIND_ACCOUNT:  # R23.138 G1：FinMind 旗標下的 list 失敗（託管／loopback／proxy／無 request context／旗標衝突…）：灰「FinMind 查詢功能目前無法使用」（⛔ 日K檔字樣、⛔ 原因碼）
+        _render_lookup_input(placeholder)
+        _md(_finmind_notice_html(chip_html(TEXT_FINMIND_UNAVAILABLE, ChipTone.NEUTRAL_INFO), "unavailable"))
+        return LocalOutcome(None, True, False)
     names = listing.filenames if listing.ok else ()
     if not listing.ok or not names:
         _render_lookup_input(placeholder)

@@ -277,13 +277,15 @@ def test_both_flags_fail_closed_grey_no_fetch_no_token_read(fw, mode, tmp_path):
     assert F1 not in page_text and LOCAL_RESULT not in md(at)
     assert [b.label for b in at.button] == ["查詢"]                               # 退回原代號輸入
     if mode == MODE_LOOKUP:
-        assert LLR.TEXT_LOCAL_UNAVAILABLE in page_text
+        assert F_UNAVAILABLE in page_text and "日K檔" not in page_text and LLR.TEXT_LOCAL_UNAVAILABLE not in page_text   # R23.138 G1：兩旗標衝突＝FinMind 灰字，不出現「日K檔」
         assert "ui2-chip--danger" not in notice_html(at)                          # 灰、不是紅
     if mode == MODE_LOOKUP:
         at = submit(at)
         assert fw.fm_calls() == [] and fw.fetches() == [] and "ui2-chip--danger" not in md(at).split("</style>")[-1]
     assert [c.op for c in fw.calls] and {c.op for c in fw.calls} == {OP_LIST}
     assert_no_reason_codes(at)
+    if mode == MODE_CURATED:
+        assert "日K檔" not in md(at)
 
 
 def test_both_flags_direct_l3_returns_not_enabled_for_every_op_without_fetching(fw):
@@ -307,6 +309,78 @@ def test_non_local_or_proxied_or_no_context_requests_are_grey_and_never_fetch(fw
     assert fw.fetches() == [] and fw.fm_calls() == []
     assert "ui2-chip--danger" not in md(at).split("</style>")[-1]
     assert_no_reason_codes(at)
+
+
+def _break_hosted(fw):
+    fw.monkeypatch.setenv("STREAMLIT_SHARING_MODE", "1")
+
+
+def _break_bind(fw):
+    real = st.get_option
+    fw.monkeypatch.setattr(st, "get_option", lambda k: "0.0.0.0" if k == "server.address" else real(k))
+
+
+def _break_proxy(fw):
+    st.context.__setattr__("headers", _sh([("Host", "localhost:8501"), ("X-Forwarded-For", "1.2.3.4")]))
+
+
+def _break_host(fw):
+    st.context.__setattr__("headers", _sh([("Host", "example.com")]))
+
+
+def _break_context(fw):
+    st.context.__setattr__("headers", _sh([]))
+
+
+LIST_FAILURES = {"hosted": _break_hosted, "bind_not_loopback": _break_bind, "proxy_headers": _break_proxy, "host_not_loopback": _break_host}
+
+
+@pytest.mark.parametrize("mode", [MODE_LOOKUP, MODE_CURATED])
+@pytest.mark.parametrize("name", sorted(LIST_FAILURES))
+def test_g1_finmind_flag_list_failures_show_the_finmind_grey_sentence_and_never_the_csv_wording(fw, name, mode):
+    LIST_FAILURES[name](fw)
+    at = app(mode=mode)
+    t = page(at)
+    assert "日K檔" not in t and LLR.TEXT_LOCAL_UNAVAILABLE not in t and LLR.TEXT_LOCAL_NO_FILES not in t
+    assert F1 not in t and fw.fm_calls() == [] and fw.fetches() == [] and TOKEN not in md(at)
+    assert [b.label for b in at.button] == ["查詢"]                                     # 退回原代號輸入（有輸入框與送出鈕）
+    assert F_UNAVAILABLE in t and "ui2-chip--danger" not in notice_html(at) and chip_classes(notice_html(at)) == ["ui2-chip--neutral"]
+    assert_no_reason_codes(at)
+    assert {c.op for c in fw.calls} == {OP_LIST}
+    if mode == MODE_LOOKUP:
+        at = submit(at)                                                                 # 以舊 CSV 路徑的形式提交也不取數、不連網
+        assert fw.fm_calls() == [] and fw.fetches() == [] and "日K檔" not in page(at)
+
+
+@pytest.mark.parametrize("name", sorted(LIST_FAILURES))
+def test_g1_csv_only_flag_list_failures_keep_the_old_screen_byte_for_byte(fw, name, tmp_path):
+    d = tmp_path / "csvdir"
+    d.mkdir()
+    fw.monkeypatch.delenv(FM_ENV)
+    fw.monkeypatch.setenv(CSV_ENV, str(d))
+    LIST_FAILURES[name](fw)
+    at = app()
+    code = {"hosted": "hosted_runtime", "bind_not_loopback": "bind_not_loopback", "proxy_headers": "proxy_headers_present",
+            "host_not_loopback": "host_not_loopback"}[name]
+    golden = target.local_notice_html(code)                                              # 舊畫面＝既有函式對同一失敗碼的輸出（本批未改）
+    assert notice_html(at) == golden and LLR.TEXT_LOCAL_UNAVAILABLE in golden and F_UNAVAILABLE not in md(at)
+    assert F1 not in md(at) and fw.fm_calls() == [] and fw.fetches() == []
+
+
+def test_g1b_known_residual_l5_level_proof_unreadable_still_shows_the_old_wording(fw):
+    """⚠️ 已知殘餘（回報 G1b，待總管裁示）：`st.context.headers` 讀不到／格式不可證時，**L5 自己**（`derive_local_proof`）就拒絕、不呼叫 callable，
+    L3 無從帶 `source_kind`，L5 又不讀環境不知道模式 → 仍顯示既有「本機日K檔功能目前無法使用」。本測試**只記錄現況**，不是核准的行為。"""
+    _break_context(fw)
+    at = app()
+    assert fw.calls == [] and LLR.TEXT_LOCAL_UNAVAILABLE in page(at)
+
+
+def test_g1_flag_off_screen_is_unchanged_with_a_hosted_marker_present(fw):
+    fw.monkeypatch.delenv(FM_ENV)
+    _break_hosted(fw)
+    at = app()
+    t = page(at)
+    assert F_UNAVAILABLE not in t and LLR.TEXT_LOCAL_UNAVAILABLE not in t and F1 not in t and not fw.calls     # 旗標關：callable 未注入，完全沒有 FinMind／日K檔字樣
 
 
 def test_hosted_runtime_marker_is_grey_and_never_fetches(fw):
@@ -627,7 +701,8 @@ def test_state_other_refusals_use_the_finmind_grey_sentence_without_the_csv_word
 def test_state_hosted_marker_through_the_real_l3_is_the_generic_grey_sentence(fw):
     _scenario(fw, "unavailable")
     at = app()
-    assert F1 not in md(at) and fw.fm_calls() == []                                         # 託管：根本不畫 FinMind 表單（退回原畫面）
+    assert F1 not in md(at) and fw.fm_calls() == []                                         # 託管：根本不畫 FinMind 表單（退回原代號輸入）
+    assert F_UNAVAILABLE in page(at) and "日K檔" not in page(at)                           # R23.138 G1：FinMind 灰字，不出現「日K檔」
 
 
 def test_unknown_future_code_or_outcome_falls_back_to_the_generic_grey_sentence(fw):

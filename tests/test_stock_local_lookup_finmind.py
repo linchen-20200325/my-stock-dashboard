@@ -360,7 +360,8 @@ class TestModeProbe:
     def test_both_flags_fail_closed_for_list(self, monkeypatch, csv_value):
         f = install_fetch(monkeypatch, RecordingFetch())
         r = run_list(environ={"UI2_LOCAL_OHLCV_DIR": csv_value, "UI2_LOCAL_FINMIND": "1", "FINMIND_TOKEN": TOKEN})
-        assert (r.ok, r.reason_code, r.source_kind, r.filenames) == (False, REASON_NOT_ENABLED, None, ()) and f.calls == []
+        assert (r.ok, r.reason_code, r.filenames) == (False, REASON_NOT_ENABLED, ()) and f.calls == []
+        assert r.source_kind == REQ.SOURCE_KIND_FINMIND_ACCOUNT                          # R23.138 G1：FinMind 旗標精確為 "1"＝FinMind 模式的失敗（L5 畫 FinMind 灰字，不出現「日K檔」）
 
     def test_empty_csv_value_does_not_count_as_a_second_flag(self, monkeypatch):
         install_fetch(monkeypatch, RecordingFetch())
@@ -386,7 +387,7 @@ class TestModeProbe:
     ])
     def test_hosted_negative_evidence_gates_the_probe(self, kw, env_extra):
         r = run_list(environ={**ENV_OK, **env_extra}, **kw)
-        assert (r.ok, r.reason_code, r.source_kind) == (False, REASON_HOSTED_RUNTIME, None)
+        assert (r.ok, r.reason_code, r.source_kind) == (False, REASON_HOSTED_RUNTIME, REQ.SOURCE_KIND_FINMIND_ACCOUNT)
 
     def test_cwd_unavailable_fails_closed(self, monkeypatch):
         import os
@@ -423,6 +424,89 @@ class TestModeProbe:
         for gate in ("ENV_LOCAL_FINMIND", "ENV_LOCAL_OHLCV_DIR", "_check_proof", "_hosted"):
             assert min(n.lineno for n in ast.walk(fn) if (isinstance(n, ast.Name) and n.id == gate)) < ok_line, gate
         assert not [n for n in ast.walk(fn) if isinstance(n, ast.Attribute) and n.attr in ("scandir", "listdir", "stat", "open", "read_text")]
+
+
+class TestListFailureCarriesFinmindModeOnly:
+    """R23.138 G1：FinMind 旗標精確為 "1" 時，list 的**失敗**回應也帶 `source_kind`（讓 L5 畫 FinMind 灰字）；旗標關／僅 CSV 旗標時 `source_kind` 為 None，回應逐位元同舊。
+    判定 FinMind 旗標時只讀旗標一個名稱：不讀 token、不取數、不連網、不碰檔案系統。"""
+
+    FAILURES = {
+        "hosted": dict(kw=dict(), env={"STREAMLIT_SHARING_MODE": "1"}, code=REASON_HOSTED_RUNTIME),
+        "loopback_bind": dict(kw=dict(proof=build_local_proof("0.0.0.0", {"Host": "localhost"})), env={}, code=REASON_BIND_NOT_LOOPBACK),
+        "host_not_loopback": dict(kw=dict(proof=build_local_proof("127.0.0.1", {"Host": "example.com"})), env={}, code=REASON_HOST_NOT_LOOPBACK),
+        "proxy_header": dict(kw=dict(proof=build_local_proof("127.0.0.1", {"Host": "localhost", "X-Forwarded-For": "1.2.3.4"})), env={}, code=REASON_PROXY_HEADERS_PRESENT),
+        "no_request_context": dict(kw=dict(proof=build_local_proof("127.0.0.1", None)), env={}, code=REASON_NO_REQUEST_CONTEXT),
+    }
+
+    @pytest.mark.parametrize("name", sorted(FAILURES))
+    def test_finmind_flag_failures_carry_the_mode_and_read_no_token(self, monkeypatch, name):
+        f = install_fetch(monkeypatch, RecordingFetch())
+        spec = self.FAILURES[name]
+        env = SpyEnv({**ENV_OK, **spec["env"]})
+        r = run_list(environ=env, **spec["kw"])
+        assert (r.op, r.ok, r.reason_code, r.filenames, r.vm, r.finmind_outcome) == ("list", False, spec["code"], (), None, None)
+        assert r.source_kind == REQ.SOURCE_KIND_FINMIND_ACCOUNT
+        assert "FINMIND_TOKEN" not in env.reads and f.calls == []                       # 不讀 token、不取數
+
+    def test_both_flags_conflict_carries_the_mode_and_reads_no_token(self, monkeypatch, tmp_path):
+        f = install_fetch(monkeypatch, RecordingFetch())
+        env = SpyEnv({**ENV_OK, "UI2_LOCAL_OHLCV_DIR": str(tmp_path)})
+        r = run_list(environ=env)
+        assert (r.ok, r.reason_code, r.source_kind) == (False, REASON_NOT_ENABLED, REQ.SOURCE_KIND_FINMIND_ACCOUNT)
+        assert "FINMIND_TOKEN" not in env.reads and f.calls == []
+
+    def test_failure_paths_touch_no_network_and_no_file_system(self, monkeypatch):
+        import builtins
+        import os
+        import threading
+        me, seen = threading.get_ident(), []
+        for mod, name in ((os, "scandir"), (os, "listdir"), (builtins, "open")):
+            real = getattr(mod, name)
+            monkeypatch.setattr(mod, name, lambda *a, _r=real, _n=name, **k: (seen.append(_n) if threading.get_ident() == me else None, _r(*a, **k))[1])
+        f = install_fetch(monkeypatch, RecordingFetch())
+        for spec in self.FAILURES.values():
+            run_list(environ={**ENV_OK, **spec["env"]}, **spec["kw"])
+        assert seen == [] and f.calls == []
+
+    @pytest.mark.parametrize("name", sorted(FAILURES))
+    def test_csv_only_flag_failures_are_bit_identical_to_the_old_responses(self, name, tmp_path):
+        spec = self.FAILURES[name]
+        r = run_list(environ={"UI2_LOCAL_OHLCV_DIR": str(tmp_path), **spec["env"]}, **spec["kw"])
+        assert r == LocalLookupResponse(op=REQ.OP_LIST, ok=False, reason_code=spec["code"]) and r.source_kind is None
+
+    @pytest.mark.parametrize("name", sorted(FAILURES))
+    def test_flag_off_failures_are_bit_identical_to_the_old_responses(self, name):
+        spec = self.FAILURES[name]
+        env = {"FINMIND_TOKEN": TOKEN, **spec["env"]}
+        r = run_list(environ=env, **spec["kw"])
+        assert r.source_kind is None and r.ok is False
+        if name != "hosted":                                                            # 旗標關：先於閘門即 not_enabled
+            assert r.reason_code == REASON_NOT_ENABLED
+
+    def test_non_exact_finmind_flag_values_never_carry_the_mode(self):
+        for v in ("", "0", "true", "1 ", " 1", "01", "yes"):
+            r = run_list(environ={"UI2_LOCAL_FINMIND": v, "STREAMLIT_SHARING_MODE": "1"})
+            assert r.source_kind is None, v
+
+    def test_query_and_finmind_query_failures_never_carry_source_kind(self, tmp_path):
+        for req in (LocalLookupRequest("query", PROOF, symbol="0050", filename="a.csv"), LocalLookupRequest(REQ.OP_FINMIND_QUERY, PROOF, symbol="0050")):
+            r = svc.run_local_lookup_with_research_evidence(req, environ={**ENV_OK, "STREAMLIT_SHARING_MODE": "1"}, **KW)
+            assert r.ok is False and r.source_kind is None
+
+    def test_bad_request_list_failure_in_finmind_mode_also_carries_the_mode(self):
+        r = svc.run_local_lookup_with_research_evidence(LocalLookupRequest(REQ.OP_LIST, PROOF), environ=dict(ENV_OK), now="x", os_name="posix")
+        assert (r.ok, r.reason_code, r.source_kind) == (False, REASON_BAD_REQUEST, REQ.SOURCE_KIND_FINMIND_ACCOUNT)
+
+
+    def test_the_wrapper_reads_only_the_flag_name_and_never_the_token_the_fetch_or_the_file_system(self):
+        fn = _fn("_run_local_lookup")
+        names = {n.id for n in ast.walk(fn) if isinstance(n, ast.Name)}
+        assert "ENV_FINMIND_TOKEN" not in names and "fetch_stock_latest_ohlcv" not in names and "ENV_LOCAL_FINMIND" in names
+        calls = {n.func.id for n in ast.walk(fn) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)}
+        assert not calls & {"open", "print", "fetch_stock_latest_ohlcv", "_controlled_dir", "_open_dir", "_list_names", "_read_bytes"}
+        assert not [n for n in ast.walk(fn) if isinstance(n, ast.Attribute) and n.attr in ("scandir", "listdir", "stat", "open", "read_text", "getcwd")]
+        guard = [n for n in ast.walk(fn) if isinstance(n, ast.If) and "OP_LIST" in ast.unparse(n.test) and "response.ok" in ast.unparse(n.test)]
+        assert guard, "只在 list 失敗時才補 source_kind"
 
 
 class TestMutualExclusion:

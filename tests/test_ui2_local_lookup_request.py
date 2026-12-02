@@ -599,14 +599,48 @@ def test_source_kind_accepted_only_on_successful_list_without_filenames():
 
 @pytest.mark.parametrize("kw", [
     dict(op="list", ok=True, filenames=("a.csv",)),                       # 有檔名：矛盾
-    dict(op="list", ok=False, reason_code="not_enabled"),                 # 失敗
     dict(op="query", ok=True, vm=VM),                                     # 非 list
     dict(op="finmind_query", ok=True, vm=VM),
     dict(op="query", ok=False, reason_code="parse_failed", vm=VM),
+    dict(op="query", ok=False, reason_code="not_enabled"),                # R23.138 G1：失敗也只許 list
+    dict(op="finmind_query", ok=False, reason_code="not_enabled"),
+    dict(op="finmind_query", ok=False, reason_code="fetch_transient", finmind_outcome="transient"),
+    dict(op="finmind_query", ok=False, reason_code="parse_failed", vm=VM, finmind_outcome="no_data"),
 ])
-def test_source_kind_rejected_outside_successful_empty_list(kw):
+def test_source_kind_rejected_outside_list(kw):
     with pytest.raises(ValueError):
         Resp(source_kind=R.SOURCE_KIND_FINMIND_ACCOUNT, **kw)
+
+
+# ═══ R23.138 G1：source_kind 也可出現在 list **失敗**回應（FinMind 旗標下），其餘不放寬 ════════════════
+LIST_FAILURE_CODES = sorted(R.REASON_CODE_SET - R.FINMIND_ONLY_REASON_CODES)           # list 既有可用的失敗碼（14 個；不含只屬 finmind_query 的三碼）
+
+
+@pytest.mark.parametrize("rc", LIST_FAILURE_CODES)
+def test_source_kind_accepted_on_every_existing_list_failure_code(rc):
+    r = Resp("list", False, rc, source_kind=R.SOURCE_KIND_FINMIND_ACCOUNT)
+    assert (r.op, r.ok, r.reason_code, r.filenames, r.vm, r.source_kind) == ("list", False, rc, (), None, "finmind_account")
+
+
+@pytest.mark.parametrize("rc", LIST_FAILURE_CODES)
+def test_list_failure_without_source_kind_is_unchanged(rc):
+    assert Resp("list", False, rc).source_kind is None and Resp("list", False, rc) != Resp("list", False, rc, source_kind="finmind_account")
+
+
+@pytest.mark.parametrize("rc", sorted(R.FINMIND_ONLY_REASON_CODES))
+def test_source_kind_on_list_failure_still_rejects_finmind_only_codes(rc):
+    with pytest.raises(ValueError):
+        Resp("list", False, rc, source_kind=R.SOURCE_KIND_FINMIND_ACCOUNT)
+
+
+def test_source_kind_on_list_failure_still_rejects_filenames_unknown_codes_and_unknown_values():
+    for kw in (dict(ok=False, reason_code="not_enabled", filenames=("a.csv",)), dict(ok=False, reason_code="no_such_code"), dict(ok=False, reason_code=None),
+               dict(ok=True, filenames=("a.csv",))):
+        with pytest.raises(ValueError):
+            Resp("list", source_kind=R.SOURCE_KIND_FINMIND_ACCOUNT, **kw)
+    for bad in ("", "csv", "finmind", "FINMIND_ACCOUNT"):
+        with pytest.raises(ValueError):
+            Resp("list", False, "not_enabled", source_kind=bad)
 
 
 @pytest.mark.parametrize("bad", ["", "csv", "FINMIND_ACCOUNT", "finmind_account ", "finmind", "unknown"])
