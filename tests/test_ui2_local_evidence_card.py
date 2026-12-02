@@ -16,7 +16,7 @@ import pytest
 
 from shared.ui2_contract import stock_research_evidence as E
 from shared.ui2_contract.local_lookup_result import (
-    LocalLookupEvidenceSection, TEXT_EVID_SESSION_ONLY_UI, TEXT_MISSING, with_research_evidence,
+    LocalLookupCell, LocalLookupEvidenceSection, TEXT_EVID_SESSION_ONLY_UI, TEXT_MISSING, with_research_evidence,
 )
 from shared.ui2_contract.quote_view import TEXT_FETCHED_AT_UNKNOWN
 from shared.ui2_contract.tones import ChipTone
@@ -140,7 +140,11 @@ class TestEvidenceBlockContent:
         b = evid_block(render())
         assert "style=" not in b
         classes = set(re.findall(r'class="([^"]+)"', b))
-        assert classes <= {"ui2-ll__secondary", "ui2-ll__note", "ui2-ll__block ui2-ll__evid"}, classes
+        # Q1（R23.146）：新增的補顯格只重用**結果卡指標格既有**的 class（不新增 class）；精確列舉如下，並要求每個重用 class 在既有 CSS 內已有定義。
+        reused_from_indicator_grid = {"ui2-ll__grid", "ui2-ll__cell", "ui2-ll__cell ui2-ll__cell--missing", "ui2-ll__k", "ui2-ll__v"}
+        assert classes <= {"ui2-ll__secondary", "ui2-ll__note", "ui2-ll__block ui2-ll__evid"} | reused_from_indicator_grid, classes
+        for token in {t for c in classes & reused_from_indicator_grid for t in c.split()}:
+            assert f".{token}" in H.LOCAL_LOOKUP_RESULT_CSS, token
 
 
 # ════════════════════════════════════════════════════════════════════
@@ -317,3 +321,145 @@ class TestL5Boundary:
         j = text.index("def local_lookup_result_html")
         fn = text[i:j]
         assert "style=" not in fn and "font-size" not in fn and "chip_html" not in fn and "color" not in fn.replace("tone", "")
+
+
+# ════════════════════════════════════════════════════════════════════
+# 7. Q1（R23.146）：證據區補顯 MA5／MA60／MA120／RSI14（既有純數值；2 欄格；無新小標／判讀／class）
+# ════════════════════════════════════════════════════════════════════
+EVID_CELL_RE = re.compile(r'<div class="ui2-ll__cell( ui2-ll__cell--missing)?" data-ll-evid-key="([a-z0-9]+)" data-ll-evid-missing="([01])">'
+                          r'<span class="ui2-ll__k">([^<]*)</span><span class="ui2-ll__v">([^<]*)</span></div>')
+MISS = "⬜ 資料未備"
+
+
+def evid_cells(h: str) -> list[tuple[str, str, str, bool]]:
+    """證據區補顯格 → [(key, label, value, is_missing)]；同時核對 class 與 data-ll-evid-missing 一致。"""
+    out = []
+    for cls, key, miss_attr, label, val in EVID_CELL_RE.findall(evid_block(h)):
+        assert bool(cls) == (miss_attr == "1"), (key, cls, miss_attr)
+        out.append((key, pyhtml.unescape(label), pyhtml.unescape(val), miss_attr == "1"))
+    return out
+
+
+def wavy(i):
+    return 100.0 + (i % 7) * 1.3 + i * 0.1
+
+
+class TestQ1ExtraIndicatorGrid:
+    #: 線性價 close=100+i 的手算值（MA5＝最後 5 根均值…；嚴格上漲 RSI14＝100.0）。N→(MA5, MA60, MA120, RSI14)
+    EXPECT = {
+        1: (MISS, MISS, MISS, MISS),
+        5: ("102.00", MISS, MISS, MISS),
+        15: ("112.00", MISS, MISS, "100.0"),
+        20: ("117.00", MISS, MISS, "100.0"),
+        21: ("118.00", MISS, MISS, "100.0"),
+        60: ("157.00", "129.50", MISS, "100.0"),
+        120: ("217.00", "189.50", "159.50", "100.0"),
+        240: ("337.00", "309.50", "279.50", "100.0"),
+    }
+
+    @pytest.mark.parametrize("n", list(EXPECT))
+    def test_each_bar_count_shows_the_hand_computed_values_or_plain_not_prepared(self, n):
+        cells = evid_cells(render(n, 1))
+        assert [c[0] for c in cells] == ["ma5", "ma60", "ma120", "rsi14"] and [c[1] for c in cells] == ["MA5", "MA60", "MA120", "RSI14"]
+        assert tuple(c[2] for c in cells) == self.EXPECT[n], n
+        assert [c[3] for c in cells] == [v == MISS for v in self.EXPECT[n]]
+
+    def test_thirty_bar_wavy_series_real_numbers_and_ma60_ma120_not_prepared_beside_the_facts_limitation(self):
+        h = render(30, 1, price=wavy)
+        cells = {c[0]: c for c in evid_cells(h)}
+        assert cells["ma5"][2] == "106.86" and cells["rsi14"][2] == "52.1"                        # 手算：MA5＝(107.7+109.1+110.5+102.8+104.2)/5
+        assert cells["ma60"][2] == cells["ma120"][2] == MISS and cells["ma60"][3] and cells["ma120"][3]
+        t = visible(evid_block(h))
+        assert "下列指標根數不足而無法計算：MA60、MA120、MA240。" in t                              # facts 限制句逐字並存
+        assert "（根數不足）" not in evid_block(h) and "下列指標資料未備（根數不足）" not in t        # 原因不併進格內、也不重複列
+
+    def test_position_is_after_freshness_and_before_limitations_and_inside_the_evidence_block(self):
+        b = evid_block(render(260, 1))
+        order = [b.index(x) for x in ('data-ll-evid-field="freshness"', 'data-ll-evid-grid="1"', 'data-ll-evid-field="limitations_label"',
+                                      'data-ll-evid-field="query_only"')]
+        assert order == sorted(order)
+        assert b.count('data-ll-evid-grid="1"') == 1 and b.count("data-ll-evid-key=") == 4
+
+    def test_no_new_subtitle_label_or_wording_is_added(self):
+        for n in (1, 30, 260):
+            b = evid_block(render(n, 1))
+            grid = b[b.index('data-ll-evid-grid="1"'):b.index('data-ll-evid-field="limitations_label"')]       # 新增的格區段本身
+            t_grid = visible(grid)
+            for bad in ("其他指標", "過熱", "偏熱", "超買", "偏多", "偏空", "強勢", "弱勢", "支持", "反證", "正常"):
+                assert bad not in t_grid, (n, bad)
+            assert "其他指標" not in visible(b)                                                           # 整個證據區也沒有新小標
+            t = visible(b)
+            assert hits_in(t) == [] and [w for w in ENGINEERING_VOCAB if w in t] == [], n
+
+    def test_cells_use_their_own_attributes_and_leave_the_indicator_grid_untouched(self):
+        h = render(260, 1)
+        assert [m for m in re.findall(r'data-ll-key="([a-z0-9_]+)"', h)] == ["open", "high", "low", "close", "volume", "ma20", "ma240", "bias20",
+                                                                          "vol_ratio5", "support", "resistance"]   # 指標格 key 不含新格
+        assert "data-ll-key" not in evid_block(h)
+        assert "ma5" not in re.findall(r'data-ll-key="([a-z0-9_]+)"', h)
+
+    def test_a_flat_series_shows_rsi_as_plain_not_prepared_never_zero_or_fifty(self):
+        h = render(30, 1, price=lambda i: 100.0)
+        rsi = {c[0]: c for c in evid_cells(h)}["rsi14"]
+        assert rsi[2] == MISS and rsi[3] and rsi[2] not in ("0.0", "50.0", "0")
+        assert re.search(r'RSI14', visible(evid_block(h)))                                           # facts 的「RSI14 因整段收盤價…沒有變動」句仍在
+
+    @pytest.mark.parametrize("days", [None, -1])
+    def test_undeterminable_freshness_shows_cannot_judge_not_not_prepared_for_computed_values(self, days):
+        h = render(260, days)
+        cells = evid_cells(h)
+        assert [c[2] for c in cells] == ["⬜ 無法判定"] * 4 and all(c[3] for c in cells)
+        assert MISS not in "".join(c[2] for c in cells) and "資料未備" not in "".join(c[2] for c in cells)
+        assert "新鮮度：⬜ 無法判定" in visible(evid_block(h))
+
+    def test_undeterminable_with_short_history_keeps_the_truly_missing_ones_as_not_prepared(self):
+        cells = {c[0]: c[2] for c in evid_cells(render(30, None, price=wavy))}
+        assert cells["ma5"] == "⬜ 無法判定" and cells["rsi14"] == "⬜ 無法判定"                      # 已算出但新鮮度未知
+        assert cells["ma60"] == cells["ma120"] == MISS                                              # 真的沒有資料（根數不足）
+
+    def test_stale_values_are_still_values_with_the_stale_row_above(self):
+        h = render(260, 20)
+        assert "新鮮度：⚠ 過期 20 天" in visible(evid_block(h))
+        assert [c[3] for c in evid_cells(h)] == [False] * 4
+
+    def test_no_zero_is_ever_substituted_for_a_missing_value(self):
+        for n in (1, 5, 15, 59, 119):
+            for key, _, val, missing in evid_cells(render(n, 1)):
+                if missing:
+                    assert val == MISS and val not in ("0", "0.00", "0.0"), (n, key)
+
+    def test_a_true_zero_rsi_is_a_value_not_a_missing_cell(self):
+        import dataclasses
+        v, _, _ = world(30)
+        cells = (LocalLookupCell("ma5", "MA5", "1.00", False), LocalLookupCell("ma60", "MA60", MISS, True),
+                 LocalLookupCell("ma120", "MA120", MISS, True), LocalLookupCell("rsi14", "RSI14", "0.0", False))
+        h = H.local_lookup_result_html(dataclasses.replace(v, research_evidence=section(indicator_cells=cells)))
+        got = {c[0]: c for c in evid_cells(h)}
+        assert got["rsi14"][2:] == ("0.0", False) and got["ma60"][3] is True
+
+    def test_empty_indicator_cells_render_no_grid_and_equal_the_old_markup(self):
+        import dataclasses
+        v, _, _ = world(30)
+        h = H.local_lookup_result_html(dataclasses.replace(v, research_evidence=section()))
+        assert 'data-ll-evid-grid' not in h and 'data-ll-evid-key' not in h
+
+    @pytest.mark.parametrize("field", ["key", "label", "value_text"])
+    def test_cell_strings_are_html_escaped(self, field):
+        import dataclasses
+        v, _, _ = world(30)
+        base = dict(key="ma5", label="MA5", value_text="1.00", is_missing=False)
+        base[field] = TestEscapingAndLeakage.NASTY
+        h = H.local_lookup_result_html(dataclasses.replace(v, research_evidence=section(indicator_cells=(LocalLookupCell(**base),))))
+        assert "<script>" not in h and pyhtml.escape(TestEscapingAndLeakage.NASTY) in h
+
+    def test_single_line_output_and_no_inline_style_or_new_class_for_the_grid(self):
+        h = render(260, 1)
+        assert "\n" not in h
+        b = evid_block(h)
+        assert "style=" not in b
+        for tok in ("ui2-ll__grid", "ui2-ll__cell", "ui2-ll__cell--missing", "ui2-ll__k", "ui2-ll__v"):
+            assert f".{tok}" in H.LOCAL_LOOKUP_RESULT_CSS                                           # 全為既有 CSS 已定義的 class（不改 CSS）
+
+    def test_no_css_was_touched_for_the_new_cells(self):
+        css = H.LOCAL_LOOKUP_RESULT_CSS
+        assert "data-ll-evid" not in css and "ui2-ll__evid" not in css and "ma5" not in css and "rsi" not in css.lower()

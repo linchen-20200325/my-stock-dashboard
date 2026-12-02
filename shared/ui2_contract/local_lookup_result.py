@@ -56,7 +56,12 @@
 - **失敗**：證據／VM 型別錯、代號或資料日與 VM 不符、新鮮度與 VM 狀態矛盾、未知缺值碼 → 丟固定去敏 `LocalLookupEvidenceError`（`ValueError` 子類，
   訊息只有固定短碼）；呼叫端（L3 薄入口）以 `except Exception` 包住後清掉證據；`BaseException` 原樣傳播。`vm.has_data` 為 False（未載入／失敗／缺資料）→ 回傳原 `vm`（證據不顯示）。
 - 本檔**不 import adapter**；證據契約模組於函式內才 import（證據契約本身 import 本檔的字樣常數，頂層 import 會循環）。
-- ⚠️ 新增字樣（`TEXT_EVID_*`、`EVIDENCE_REASON_TEXT`）皆為**候選，待 Copy Gate**；暫不新增 RSI／過熱列，也不定義「支持／反證」。
+- ⚠️ 新增字樣（`TEXT_EVID_*`、`EVIDENCE_REASON_TEXT`）皆為**候選，待 Copy Gate**；也不定義「支持／反證」。
+- **Q1（R23.146 第一步；總管技術裁示）**：證據區在「新鮮度」之後、「限制」之前多顯 **MA5／MA60／MA120／RSI14** 四個**既有純數值**
+  （`LocalLookupEvidenceSection.indicator_cells`；值只取證據項 `ma_5／ma_60／ma_120／rsi14`，不另算、不從別欄推）。標籤＝證據契約既有指標名；
+  MA 兩位小數（同 MA20，沿用 `_price` 顯示範圍）、RSI14 一位小數；缺值（MISSING）＝「⬜ 資料未備」（無原因尾綴；原因照舊只依實際碼列在限制列）；
+  證據新鮮度無法判定（項目為 NOT_EVALUATED）＝沿既有「⬜ 無法判定」（**不**寫「資料未備」）。**不新增**小標、判讀詞、解釋句、tone、圖示或 CSS class；
+  過熱等級／旗標**不在本步**（第二步 HOLD）。
 """
 from __future__ import annotations
 
@@ -129,6 +134,11 @@ EVIDENCE_REASON_TEXT = {
 #: 證據項 key → 本卡指標格 key（其餘證據項本批不顯示）。
 EVIDENCE_TO_CELL_KEY = {"ma_20": "ma20", "ma_240": "ma240", "bias20_pct": "bias20", "volume_ratio5": "vol_ratio5",
                         "support_20d": "support", "resistance_20d": "resistance"}
+#: Q1（R23.146）：證據區補顯的 4 個既有純數值（證據項 key → 證據區格 key）。顯示順序固定＝此處順序（2 欄格：MA5｜MA60／MA120｜RSI14）。
+#: ⛔ 過熱等級／旗標不在此（第二步 HOLD）；與 `EVIDENCE_TO_CELL_KEY`（指標格）分開，後者仍恰 6 項。
+EVIDENCE_EXTRA_TO_CELL_KEY = {"ma_5": "ma5", "ma_60": "ma60", "ma_120": "ma120", "rsi14": "rsi14"}
+#: 證據區補顯格的標籤＝證據契約既有指標名（`stock_research_evidence.LIMITATION_INDICATOR_NAMES` 內；測試釘一致）。
+EVIDENCE_EXTRA_LABELS = {"ma5": "MA5", "ma60": "MA60", "ma120": "MA120", "rsi14": "RSI14"}
 
 # ── 顯示範圍（具名、可調；單位錯誤防線，同 quote_view 的 CLOSE_DISPLAY_*）────────
 PRICE_DISPLAY_MIN = CLOSE_DISPLAY_MIN
@@ -164,6 +174,8 @@ class LocalLookupEvidenceSection:
     limitations_label: str
     limitations: tuple[str, ...]
     session_text: str
+    #: Q1：新鮮度之後、限制之前補顯的既有純數值格（MA5／MA60／MA120／RSI14）；預設空＝與加入前逐位元相同。
+    indicator_cells: tuple[LocalLookupCell, ...] = ()
 
 
 class LocalLookupEvidenceError(ValueError):
@@ -242,6 +254,10 @@ def _fmt_bias(v: float) -> str:
 
 def _fmt_ratio(v: float) -> str:
     return f"{v:,.2f} 倍"
+
+
+def _fmt_rsi(v: float) -> str:
+    return f"{(v if v else 0.0):.1f}"          # 一位小數；`-0.0` 為 falsy → 顯示「0.0」，避免「-0.0」
 
 
 def _cell(key: str, label: str, value: float | None, fmt) -> LocalLookupCell:
@@ -335,10 +351,11 @@ def _evidence_error(code: str) -> LocalLookupEvidenceError:
     return LocalLookupEvidenceError(code)
 
 
-def _evidence_missing_reasons(cells: tuple[LocalLookupCell, ...], items: dict, missing_status) -> list[tuple[LocalLookupCell, str]]:
+def _evidence_missing_reasons(cells: tuple[LocalLookupCell, ...], items: dict, missing_status,
+                              key_map: dict | None = None) -> list[tuple[LocalLookupCell, str]]:
     """VM 缺值格 ＋ 證據項為 MISSING（實際 `missing_reason` 碼）→ [(格, 碼)]（依格順序）。**格本身不改**（格內維持「⬜ 資料未備」，無尾綴；R23.102）；
     原因改由限制列（`_reason_limitation_lines`）逐碼列出。VM 有值格、VM 缺值但證據非 MISSING 者一律不列；碼不在核准表內＝fail closed。"""
-    by_cell = {cell_key: items.get(ev_key) for ev_key, cell_key in EVIDENCE_TO_CELL_KEY.items()}
+    by_cell = {cell_key: items.get(ev_key) for ev_key, cell_key in (EVIDENCE_TO_CELL_KEY if key_map is None else key_map).items()}
     out = []
     for c in cells:
         it = by_cell.get(c.key)
@@ -373,7 +390,34 @@ def _reason_limitation_lines(pairs: list[tuple[LocalLookupCell, str]], existing:
 
 #: 「根數不足」證據限制句裡可能用來指稱某指標格的名稱（只供涵蓋判定）。
 _COVER_ALIASES = {"ma20": ("MA20",), "ma240": ("MA240",), "bias20": ("乖離20與過熱評估", "乖離20"), "vol_ratio5": ("量比5",),
-                  "support": ("支撐壓力", "支撐"), "resistance": ("支撐壓力", "壓力")}
+                  "support": ("支撐壓力", "支撐"), "resistance": ("支撐壓力", "壓力"),
+                  "ma5": ("MA5",), "ma60": ("MA60",), "ma120": ("MA120",), "rsi14": ("RSI14",)}      # Q1 補顯格（證據區）
+
+
+def _evidence_extra_cells(items: dict, undeterminable_text: str) -> tuple[LocalLookupCell, ...]:
+    """Q1：證據區補顯格（MA5／MA60／MA120／RSI14）。值**只取證據項**；有值態（OK／STALE）→ 格式化（MA 同 MA20 的 `_price` 顯示範圍＋兩位小數、RSI 一位小數；
+    超出顯示範圍＝缺值格，不補 0）；MISSING → `TEXT_MISSING`（無尾綴）；NOT_EVALUATED（新鮮度無法判定）→ 既有「⬜ 無法判定」；其他形狀＝fail closed（ERR_SHAPE）。"""
+    from shared.ui2_contract.models import FieldState                              # 函式內 import（同 `with_research_evidence`）
+    out = []
+    for ev_key, cell_key in EVIDENCE_EXTRA_TO_CELL_KEY.items():
+        it = items.get(ev_key)
+        if it is None:
+            raise _evidence_error(ERR_SHAPE)
+        label = EVIDENCE_EXTRA_LABELS[cell_key]
+        if it.status in (FieldState.OK, FieldState.STALE):
+            if cell_key == "rsi14":
+                v, fmt = _num(it.value), _fmt_rsi
+                v = v if v is not None and 0.0 <= v <= 100.0 else None
+            else:
+                v, fmt = _price(it.value), _fmt_price
+            out.append(_cell(cell_key, label, v, fmt))
+        elif it.status is FieldState.MISSING:
+            out.append(LocalLookupCell(key=cell_key, label=label, value_text=TEXT_MISSING, is_missing=True))
+        elif it.status is FieldState.NOT_EVALUATED:
+            out.append(LocalLookupCell(key=cell_key, label=label, value_text=undeterminable_text, is_missing=True))
+        else:
+            raise _evidence_error(ERR_SHAPE)
+    return tuple(out)
 
 
 _TAIPEI_UTC_OFFSET_SECONDS = 8 * 3600
@@ -422,7 +466,9 @@ def with_research_evidence(vm: LocalLookupResultVM, evidence: "StockResearchEvid
         else:
             raise _evidence_error(ERR_SHAPE)
         items = {i.key: i for i in evidence.items}
-        reason_pairs = _evidence_missing_reasons(vm.indicators, items, FieldState.MISSING)
+        extra_cells = _evidence_extra_cells(items, TEXT_EVID_UNDETERMINABLE)
+        reason_pairs = (_evidence_missing_reasons(vm.indicators, items, FieldState.MISSING)
+                        + _evidence_missing_reasons(extra_cells, items, FieldState.MISSING, EVIDENCE_EXTRA_TO_CELL_KEY))
         fa = evidence.fetched_at
         if fa is None:
             fetched = TEXT_FETCHED_AT_UNKNOWN
@@ -447,7 +493,8 @@ def with_research_evidence(vm: LocalLookupResultVM, evidence: "StockResearchEvid
         section = LocalLookupEvidenceSection(
             title=TEXT_EVID_TITLE, source_text=source, as_of_text=vm.as_of_text, fetched_at_text=fetched,
             freshness_label=TEXT_EVID_FRESHNESS_LABEL, freshness_text=fresh_text, freshness_tone=tone,
-            limitations_label=TEXT_EVID_LIMITATIONS_LABEL, limitations=tuple(lims), session_text=TEXT_EVID_SESSION_ONLY_UI)
+            limitations_label=TEXT_EVID_LIMITATIONS_LABEL, limitations=tuple(lims), session_text=TEXT_EVID_SESSION_ONLY_UI,
+            indicator_cells=extra_cells)
         head = {}
         if fresh is JudgementState.UNDETERMINABLE:                                  # 不得宣稱「資料正常」或「資料過期」；保留價量
             head = dict(chip_text=TEXT_EVID_UNDETERMINABLE, tone=ChipTone.NEUTRAL_INFO, notice_text=None)
