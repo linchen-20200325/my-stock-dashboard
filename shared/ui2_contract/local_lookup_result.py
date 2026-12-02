@@ -62,6 +62,13 @@
   MA 兩位小數（同 MA20，沿用 `_price` 顯示範圍）、RSI14 一位小數；缺值（MISSING）＝「⬜ 資料未備」（無原因尾綴；原因照舊只依實際碼列在限制列）；
   證據新鮮度無法判定（項目為 NOT_EVALUATED）＝沿既有「⬜ 無法判定」（**不**寫「資料未備」）。**不新增**小標、判讀詞、解釋句、tone、圖示或 CSS class；
   過熱等級／旗標**不在本步**（第二步 HOLD）。
+- **S-1（R23.155；客戶核准的逐字原案）**：`indicator_cells` 在 Q1 四格之後多**第五格**「乖離與RSI」（key `biasrsi`）：值＝證據項 `overextension_level` 的一對一映射
+  （正常→「0／2 項偏高」、偏熱→「1／2 項偏高」、過熱→「2／2 項偏高」），並與 `overheated` 交叉核對（狀態不同／值不一致／型別不符＝fail closed `ERR_SHAPE`）。
+  缺值（根數不足、RSI 平盤無定義、數值失真）＝「⬜ 資料未備」、新鮮度無法判定＝「⬜ 無法判定」：**兩者都不帶任何數字、也不帶限定句**；STALE 值照顯。
+  有值時才在 `LocalLookupEvidenceSection.indicator_note` 帶限定句（`TEXT_EVID_OVERHEAT_NOTE`；⛔ 不進證據 `limitations`：其不變量是「證據句逐字」）。
+  這格**不走缺值原因行**（原因已由 facts 既有限制句——根數不足句／平盤句／「過熱評估缺 RSI 項」句——涵蓋，另列只會重複）。
+  ⛔ 不新增門檻、不顯示 25／70 等參考值、不新增 tone／色／圖示／CSS class。
+  ⚠️ 已知殘留：RSI14 格一位小數、乖離20 格兩位小數，而等級由未四捨五入的原值判定 → 邊界附近兩個「看起來相同的數字」可得到不同項數（測試釘住）。
 """
 from __future__ import annotations
 
@@ -139,6 +146,16 @@ EVIDENCE_TO_CELL_KEY = {"ma_20": "ma20", "ma_240": "ma240", "bias20_pct": "bias2
 EVIDENCE_EXTRA_TO_CELL_KEY = {"ma_5": "ma5", "ma_60": "ma60", "ma_120": "ma120", "rsi14": "rsi14"}
 #: 證據區補顯格的標籤＝證據契約既有指標名（`stock_research_evidence.LIMITATION_INDICATOR_NAMES` 內；測試釘一致）。
 EVIDENCE_EXTRA_LABELS = {"ma5": "MA5", "ma60": "MA60", "ma120": "MA120", "rsi14": "RSI14"}
+#: S-1（R23.155）：第五格「乖離與RSI」。**客戶核准的逐字原案**（不得換標籤、不得改限定句、不得加別的字）。
+#: 值只來自證據項 `overextension_level` 的一對一映射（`EVIDENCE_OVERHEAT_LEVEL_TO_COUNT`），並與 `overheated` 交叉核對；
+#: ⛔ 不新增門檻、⛔ 不顯示任何參考值、⛔ 不用評級／建議字樣、⛔ 不新增 tone／色／圖示。
+TEXT_EVID_OVERHEAT_LABEL = "乖離與RSI"
+TEXT_EVID_OVERHEAT_VALUE_FMT = "{n}／2 項偏高"
+TEXT_EVID_OVERHEAT_NOTE = "此格只依乖離20與RSI14兩項各自是否偏高計算，不含其他資訊。"
+#: 證據區格 key（`[a-z0-9]+`；不含「overheat」等字樣，以免與 Q1 四格的字樣守衛混淆）。⛔ 不放進 `EVIDENCE_EXTRA_TO_CELL_KEY`（該 dict 恰 4 項）。
+EVIDENCE_OVERHEAT_CELL_KEY = "biasrsi"
+#: 證據層等級（`stock_research_evidence.OVEREXTENSION_LEVELS`）→ 「兩項中有幾項偏高」（facts：level 由成立的訊號數決定；測試釘 key 集合＝該契約集合）。
+EVIDENCE_OVERHEAT_LEVEL_TO_COUNT = {"正常": 0, "偏熱": 1, "過熱": 2}
 
 # ── 顯示範圍（具名、可調；單位錯誤防線，同 quote_view 的 CLOSE_DISPLAY_*）────────
 PRICE_DISPLAY_MIN = CLOSE_DISPLAY_MIN
@@ -176,6 +193,8 @@ class LocalLookupEvidenceSection:
     session_text: str
     #: Q1：新鮮度之後、限制之前補顯的既有純數值格（MA5／MA60／MA120／RSI14）；預設空＝與加入前逐位元相同。
     indicator_cells: tuple[LocalLookupCell, ...] = ()
+    #: S-1（R23.155）：第五格「有值」時才帶的限定句（`TEXT_EVID_OVERHEAT_NOTE`）；預設 None＝不畫。⛔ 不放進 `limitations`（其不變量是「證據句逐字」）。
+    indicator_note: str | None = None
 
 
 class LocalLookupEvidenceError(ValueError):
@@ -420,6 +439,30 @@ def _evidence_extra_cells(items: dict, undeterminable_text: str) -> tuple[LocalL
     return tuple(out)
 
 
+def _evidence_overheat_cell(items: dict, undeterminable_text: str) -> tuple[LocalLookupCell, str | None]:
+    """S-1（R23.155）：第五格「乖離與RSI」＋（僅有值時）限定句。值**只**由證據項 `overextension_level` 一對一映射成「N／2 項偏高」，
+    並與 `overheated` 交叉核對（兩項狀態須相同；有值時 `overheated` 必須是 bool 且等於「N>0」），任何不一致＝fail closed（ERR_SHAPE）。
+    MISSING（根數不足／平盤無定義／數值失真）→ `TEXT_MISSING`；NOT_EVALUATED（新鮮度無法判定）→ 既有「⬜ 無法判定」；**兩者都不帶數字、不帶限定句**。
+    OK／STALE 都照顯值（與前四格一致；過期由上方新鮮度列說明）。**不走缺值原因行**：原因已由 facts 既有限制句（根數不足／平盤）涵蓋，
+    這格另列只會重複（Y1 回歸防線）。"""
+    from shared.ui2_contract.models import FieldState                              # 函式內 import（同 `with_research_evidence`）
+    lvl, hot = items.get("overextension_level"), items.get("overheated")
+    if lvl is None or hot is None or lvl.status is not hot.status:
+        raise _evidence_error(ERR_SHAPE)
+    key, label = EVIDENCE_OVERHEAT_CELL_KEY, TEXT_EVID_OVERHEAT_LABEL
+    if lvl.status in (FieldState.OK, FieldState.STALE):
+        n = EVIDENCE_OVERHEAT_LEVEL_TO_COUNT.get(lvl.value) if isinstance(lvl.value, str) else None
+        if n is None or type(hot.value) is not bool or hot.value is not (n > 0):
+            raise _evidence_error(ERR_SHAPE)
+        return (LocalLookupCell(key=key, label=label, value_text=TEXT_EVID_OVERHEAT_VALUE_FMT.format(n=n), is_missing=False),
+                TEXT_EVID_OVERHEAT_NOTE)
+    if lvl.status is FieldState.MISSING:
+        return LocalLookupCell(key=key, label=label, value_text=TEXT_MISSING, is_missing=True), None
+    if lvl.status is FieldState.NOT_EVALUATED:
+        return LocalLookupCell(key=key, label=label, value_text=undeterminable_text, is_missing=True), None
+    raise _evidence_error(ERR_SHAPE)
+
+
 _TAIPEI_UTC_OFFSET_SECONDS = 8 * 3600
 
 
@@ -467,6 +510,7 @@ def with_research_evidence(vm: LocalLookupResultVM, evidence: "StockResearchEvid
             raise _evidence_error(ERR_SHAPE)
         items = {i.key: i for i in evidence.items}
         extra_cells = _evidence_extra_cells(items, TEXT_EVID_UNDETERMINABLE)
+        overheat_cell, overheat_note = _evidence_overheat_cell(items, TEXT_EVID_UNDETERMINABLE)   # S-1：第五格；⛔ 不進下面的缺值原因彙整（只用前四格）
         reason_pairs = (_evidence_missing_reasons(vm.indicators, items, FieldState.MISSING)
                         + _evidence_missing_reasons(extra_cells, items, FieldState.MISSING, EVIDENCE_EXTRA_TO_CELL_KEY))
         if E.LIMITATION_RSI_FLAT in evidence.limitations:                           # Y1（R23.148）：facts 已有「RSI14 因整段收盤價完全沒有變動」句＝原因已說明；
@@ -496,7 +540,7 @@ def with_research_evidence(vm: LocalLookupResultVM, evidence: "StockResearchEvid
             title=TEXT_EVID_TITLE, source_text=source, as_of_text=vm.as_of_text, fetched_at_text=fetched,
             freshness_label=TEXT_EVID_FRESHNESS_LABEL, freshness_text=fresh_text, freshness_tone=tone,
             limitations_label=TEXT_EVID_LIMITATIONS_LABEL, limitations=tuple(lims), session_text=TEXT_EVID_SESSION_ONLY_UI,
-            indicator_cells=extra_cells)
+            indicator_cells=extra_cells + (overheat_cell,), indicator_note=overheat_note)
         head = {}
         if fresh is JudgementState.UNDETERMINABLE:                                  # 不得宣稱「資料正常」或「資料過期」；保留價量
             head = dict(chip_text=TEXT_EVID_UNDETERMINABLE, tone=ChipTone.NEUTRAL_INFO, notice_text=None)

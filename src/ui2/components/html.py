@@ -726,10 +726,12 @@ def _ll_evidence_html(sec: LocalLookupEvidenceSection) -> str:
     fresh = row("freshness", f"{sec.freshness_label}：{sec.freshness_text}", f' data-ll-tone="{escape(sec.freshness_tone.value)}"')
     grid = (f'<div class="ui2-ll__grid" data-ll-evid-grid="1">{"".join(_ll_evid_cell_html(c) for c in sec.indicator_cells)}</div>'
             if sec.indicator_cells else "")
+    inote = (f'<div class="ui2-ll__note" data-ll-evid-field="indicator_note">{escape(sec.indicator_note)}</div>'
+             if sec.indicator_note else "")                                          # S-1：第五格有值時才有的限定句（既有 class；⛔ 不混入限制句 `data-ll-evid-note`）
     lims = "".join(f'<div class="ui2-ll__note" data-ll-evid-note="1">{escape(x)}</div>' for x in sec.limitations)
     limits = row("limitations_label", sec.limitations_label) + lims if sec.limitations else ""
     session = f'<div class="ui2-ll__note" data-ll-evid-field="query_only">{escape(sec.session_text)}</div>'
-    return f'<div class="ui2-ll__block ui2-ll__evid" data-ll-block="evidence">{head}{meta}{fresh}{grid}{limits}{session}</div>'
+    return f'<div class="ui2-ll__block ui2-ll__evid" data-ll-block="evidence">{head}{meta}{fresh}{grid}{inote}{limits}{session}</div>'
 
 
 def local_lookup_result_html(vm: LocalLookupResultVM) -> str:
