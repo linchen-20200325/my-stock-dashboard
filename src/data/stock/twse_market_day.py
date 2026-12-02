@@ -186,9 +186,9 @@ class TwseMarketDayResult:
     - `endpoint_id`／`source`：固定字串。
     - `fetched_at`：抓取時間（UTC aware）。與 `as_of` 分離；不代表資料發布時間。
     - `as_of`：最後一列資料日（西元）；非 OK 為 None。
-    - `rows`：實際收到、已驗證、嚴格遞增的列；非 OK 為空 tuple。
+    - `rows`：實際收到、通過**本解析器的結構驗證**（非官方驗證，也不代表資料內容已被核實）、嚴格遞增的列；非 OK 為空 tuple。
     - `n_rows_received`：遠端回應頂層 list 的元素個數（如實，invalid 時也照報）；非 list 或無法解碼 → 0。
-    - `reasons`：固定原因碼 tuple（去重、依首次出現順序）；只有 OK 為空。
+    - `reasons`：固定原因碼 tuple（去重、依首次出現順序）；`OK`、`NO_DATA`、`FETCH_FAILED` 皆為空（後兩者以 `error_code` 說明），只有 `INVALID_DATA` 非空。
     - `error_code`：固定短碼；只有 OK 為 None。
     """
     state: str

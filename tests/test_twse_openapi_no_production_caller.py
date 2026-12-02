@@ -21,7 +21,9 @@ MODULE_NAMES = ("twse_openapi_client", "twse_market_day")
 #: 專屬符號也不准出現在別的 production 檔（避免「不 import 但複製貼上用法」）。
 #: ⚠️ 不掃端點主機／端點名稱：既有舊鏈（`leading_indicators`／`twse_holiday_fetcher`…）本來就合法出現 `openapi.twse.com.tw`，
 #: 掃它只會誤報；本守衛要鎖的是「這兩個新模組沒有被接線」。
-EXTRA_TOKENS = ("fetch_endpoint", "pair_facts_and_ohlc", "TwseMarketDayResult", "OpenApiFetch", "parse_mi_5mins_hist", "result_from_fetch")
+#: `MI_5MINS_HIST` 在 origin/main 的 src／scripts／tools／app.py／app_ui2.py／.github 命中 0（`FMTQIK` 與主機名舊鏈合法出現，故不加）。
+EXTRA_TOKENS = ("fetch_endpoint", "pair_facts_and_ohlc", "TwseMarketDayResult", "OpenApiFetch", "parse_mi_5mins_hist", "result_from_fetch",
+                "MI_5MINS_HIST")
 PRODUCTION_DIRS = ("src", "shared", "scripts", "infra", "mcp_server", "tools")
 
 
@@ -146,6 +148,7 @@ class TestGuardHasTeeth:
         ("in_root_app_ui2_py", {"app_ui2.py": "import src.data.stock.twse_market_day\n"}),
         ("in_root_py_bak", {"app.py.bak": "twse_market_day\n"}),
         ("copy_pasted_symbol_only", {"src/x.py": "def g(r):\n    return pair_facts_and_ohlc(r, r)\n"}),
+        ("copy_pasted_endpoint_name_mi_5mins_hist", {"src/x.py": "NAME = 'MI_5MINS_HIST'\n"}),
         ("copy_pasted_other_symbol", {"src/x.py": "r = result_from_fetch(f, today=t)\n"}),
         ("duplicate_copy_of_own_file_elsewhere", {"src/other/twse_market_day.py": "x = 1\n"}),
         ("own_name_but_wrong_dir", {"src/data/twse_openapi_client.py": "fetch_endpoint = 1\n"}),

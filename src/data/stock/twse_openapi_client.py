@@ -57,7 +57,7 @@ CONNECT_TIMEOUT_SECONDS = 8.0
 READ_TIMEOUT_SECONDS = 20.0
 #: 整個回應（含串流讀取）的總時限（秒）；防止對方以極慢速度滴灌。
 TOTAL_DEADLINE_SECONDS = 30.0
-#: 回應主體上限（位元組，解壓後計）。兩端點的預期回應是「當月 1～數十列」＝數 KB；1 MiB 已有數百倍餘裕。
+#: 回應主體上限（位元組，解壓後計）。Work 單次實測兩端點各 1 列（2026/12/01）；窗口長度未驗、不得假設；1 MiB 僅為保守上限。
 MAX_RESPONSE_BYTES = 1024 * 1024
 STREAM_CHUNK_BYTES = 8192
 #: 一般性 User-Agent（不含任何專案／使用者識別）。
