@@ -1,0 +1,260 @@
+"""src/data/stock/twse_openapi_client.py — TWSE 官方 OpenAPI 最小安全轉接（L1；單次 GET、零 production caller）。
+
+用途與邊界
+==========
+客戶指定官方 OpenAPI `https://openapi.twse.com.tw/` 為優先來源；核准的是「官方 API 取得方向及**單次**合法真資料讀取」。
+**永久排程／常駐 producer／公開／持久保存／歷史用途／正式 caller 均未批准＝HOLD。** 因此本檔：
+- **零 production caller**：不接 UI／L3、不入 `src/data/stock/__init__.py` barrel、不掛 `@monitored`、不落盤、不寫 `data_cache`；
+  `tests/test_twse_openapi_no_production_caller.py` 鎖死此事。
+- 只回「原始 bytes＋固定短碼」；解析與驗證在純函式模組 `twse_market_day`（本檔只借它的端點 ID 常數）。
+- **L1 不快取成功結果**（CLAUDE.md §1.A-3：只快取成功結果屬呼叫端／L3 的決定）；本檔只實作「失敗不入快取＋退避」。
+
+嚴格取數（本專案先例：`finmind_client._finmind_get_strict`；此處**不**使用 `proxy_helper.fetch_url`）
+==================================================================================================
+- **固定 URL 允許清單**：恰兩個端點、整串全等、不帶 query／fragment；任何其他 endpoint_id → `refused`，**不建 Session、不發請求**。
+- 獨立 `requests.Session`：`trust_env=False`（不讀環境 proxy／NETRC／CA 覆寫）、`proxies={}`、`verify=True`、`allow_redirects=False`
+  （**任何 3xx 即拒絕**，不跟轉址）。每次呼叫新建、用完即關（不留 cookie／連線池）。
+- **單次嘗試、不 sleep、不重試**。**403／429 一律不重試、不降級直連、不走 NAS 中繼**（`proxy_helper.fetch_url` 的 403 降級＝繞過對方的拒絕，
+  且有 proxy 時 `verify=False`，故不可用）。
+- `stream=True`＋**回應大小上限**（先檢 `Content-Length`，再限讀取量；解壓後位元組也計入）＋**總時限**；`Content-Type` 須為 JSON 類。
+- 一般性 `User-Agent`（不含專案／使用者／email 等識別資訊）；不帶任何憑證／cookie／自訂識別標頭。
+
+失敗與退避（CLAUDE.md §1.A-3）
+==============================
+失敗只回固定短碼（**不含**遠端文字、URL、例外原文，不 print、不 log 遠端內容）：
+- `refused`：送出前就拒絕（endpoint_id 不在允許清單／`requests` 缺）。**不進冷卻**（沒有打上游）。
+- `transient`：429／5xx／逾時／連線例外／讀取中斷／總時限逾時（稍後可能成功）。
+- `rejected`：其餘（403／其他 4xx／3xx／非 JSON Content-Type／超大／Content-Length 不合法…；重試無益）。
+**失敗不入快取，但進冷卻**（`shared.fail_cooldown.FailCooldown`，以 endpoint_id 為鍵）：冷卻期內不重打上游，回**同一份失敗複本**
+（`from_cooldown=True`）；冷卻遞增（連續失敗加倍，上限 `COOLDOWN_MAX_SECONDS`）；任一次成功即解除。
+冷卻狀態只存在行程記憶體（不落盤）。
+
+可注入（測試用）：`transport`（取代真網路）、`now_utc`（`fetched_at`）、`cooldown`（隔離狀態）。**本檔 import 時不連網。**
+"""
+from __future__ import annotations
+
+import time
+from dataclasses import dataclass, replace
+from datetime import datetime, timezone
+from typing import Any, Callable
+
+from shared.fail_cooldown import FAIL_COOLDOWN_SEC, NO_HIT, FailCooldown
+from src.data.stock.twse_market_day import ALL_ENDPOINTS, ENDPOINT_FMTQIK, ENDPOINT_MI_5MINS_HIST
+
+try:
+    import requests
+except ImportError:  # 純 .py 環境護欄：無 requests → refused（不炸）
+    requests = None  # type: ignore
+
+# ── 固定 URL 允許清單（整串全等）────────────────────────────────────────────
+URL_FMTQIK = "https://openapi.twse.com.tw/v1/exchangeReport/FMTQIK"
+URL_MI_5MINS_HIST = "https://openapi.twse.com.tw/v1/indicesReport/MI_5MINS_HIST"
+ALLOWED_URLS = {ENDPOINT_FMTQIK: URL_FMTQIK, ENDPOINT_MI_5MINS_HIST: URL_MI_5MINS_HIST}
+
+# ── 取數參數（具名常數）──────────────────────────────────────────────────────
+#: 連線／讀取 timeout（秒；與 Work 單次實測相同）。requests 的讀取 timeout 是「每次等待資料」，故另設總時限。
+CONNECT_TIMEOUT_SECONDS = 8.0
+READ_TIMEOUT_SECONDS = 20.0
+#: 整個回應（含串流讀取）的總時限（秒）；防止對方以極慢速度滴灌。
+TOTAL_DEADLINE_SECONDS = 30.0
+#: 回應主體上限（位元組，解壓後計）。兩端點的預期回應是「當月 1～數十列」＝數 KB；1 MiB 已有數百倍餘裕。
+MAX_RESPONSE_BYTES = 1024 * 1024
+STREAM_CHUNK_BYTES = 8192
+#: 一般性 User-Agent（不含任何專案／使用者識別）。
+USER_AGENT = "Mozilla/5.0 (compatible; generic-http-client)"
+ACCEPT_HEADER = "application/json"
+
+# ── 失敗短碼 ────────────────────────────────────────────────────────────────
+ERR_REFUSED = "refused"
+ERR_REJECTED = "rejected"
+ERR_TRANSIENT = "transient"
+ALL_ERROR_CODES = (ERR_REFUSED, ERR_REJECTED, ERR_TRANSIENT)
+
+#: 冷卻秒數（沿用共用元件預設）與遞增上限。冷卻遠短於任何 TTL，只擋連續重打。
+COOLDOWN_SECONDS = FAIL_COOLDOWN_SEC
+COOLDOWN_MAX_SECONDS = 1800.0
+
+#: 行程內預設冷卻狀態（只在記憶體；不落盤）。測試請注入自己的 `FailCooldown`。
+_DEFAULT_COOLDOWN = FailCooldown(seconds=COOLDOWN_SECONDS, max_seconds=COOLDOWN_MAX_SECONDS)
+
+_HTTP_OK = 200
+_HTTP_TOO_MANY_REQUESTS = 429
+_HTTP_SERVER_ERROR_MIN = 500
+_HTTP_SERVER_ERROR_MAX = 599
+
+
+@dataclass(frozen=True)
+class OpenApiFetch:
+    """一次取數的結果（不可變）。成功只帶原始 bytes；失敗只帶固定短碼。
+
+    - `endpoint_id`：None 只出現在「endpoint_id 不在允許清單」的 refused（不回顯呼叫端傳入的值）。
+    - `fetched_at`：UTC aware；失敗時是「嘗試結束」的時間（冷卻複本則保留原失敗時間）。
+    - `from_cooldown`：True＝這是冷卻期內回的**前一次失敗的複本**，本次**沒有**打上游。
+    """
+    endpoint_id: str | None
+    ok: bool
+    body: bytes | None
+    fetched_at: datetime
+    error_code: str | None
+    from_cooldown: bool = False
+
+    def __post_init__(self) -> None:
+        if self.endpoint_id is None:
+            if self.ok or self.error_code != ERR_REFUSED:
+                raise ValueError("endpoint_id may be None only for a refused failure")
+        elif self.endpoint_id not in ALL_ENDPOINTS:
+            raise ValueError("unknown endpoint_id")
+        if (not isinstance(self.fetched_at, datetime) or self.fetched_at.tzinfo is None
+                or self.fetched_at.utcoffset() != timezone.utc.utcoffset(None)):
+            raise ValueError("fetched_at must be UTC-aware")
+        if self.ok:
+            if not isinstance(self.body, bytes) or self.error_code is not None or self.from_cooldown:
+                raise ValueError("inconsistent ok fetch")
+        elif self.body is not None or self.error_code not in ALL_ERROR_CODES:
+            raise ValueError("inconsistent failed fetch")
+
+
+class _Fail(Exception):
+    """內部用（帶固定短碼，不外洩）。"""
+
+    def __init__(self, code: str):
+        super().__init__(code)
+        self.code = code
+
+
+def _new_session():
+    """嚴格模式專用的獨立 Session：不讀環境(proxy／NETRC／CA 覆寫)、不走代理、驗憑證。"""
+    s = requests.Session()
+    s.trust_env = False
+    s.proxies = {}
+    s.verify = True
+    s.auth = None
+    return s
+
+
+def _default_transport(url: str, *, headers: dict, timeout: tuple):
+    """真網路 transport：回傳 `requests` 串流回應（呼叫端負責 close）。傳入 session 設定見 `_new_session`。"""
+    session = _new_session()
+    try:
+        resp = session.get(url, headers=headers, timeout=timeout, stream=True,
+                           allow_redirects=False, verify=True, proxies={})
+    except BaseException:
+        session.close()
+        raise
+    _orig_close = resp.close
+
+    def _close_both():
+        try:
+            _orig_close()
+        finally:
+            session.close()
+    resp.close = _close_both            # 關回應時一併關 Session（不留連線池／cookie）
+    return resp
+
+
+def _is_json_content_type(value: Any) -> bool:
+    if not isinstance(value, str):
+        return False
+    media = value.split(";", 1)[0].strip().lower()
+    return media in ("application/json", "text/json") or (media.startswith("application/") and media.endswith("+json"))
+
+
+def _declared_length(headers: Any) -> int | None:
+    """Content-Length → int；缺 → None；不合法（非純數字／負）→ raise rejected。"""
+    raw = headers.get("Content-Length") if headers is not None else None
+    if raw is None:
+        return None
+    if not isinstance(raw, str) or not raw.isascii() or not raw.isdigit():
+        raise _Fail(ERR_REJECTED)
+    return int(raw)
+
+
+def _read_limited(resp: Any, deadline: float) -> bytes:
+    """限量讀取串流；超過上限或總時限 → raise。"""
+    chunks: list[bytes] = []
+    total = 0
+    for chunk in resp.iter_content(chunk_size=STREAM_CHUNK_BYTES):
+        if time.monotonic() > deadline:
+            raise _Fail(ERR_TRANSIENT)
+        if not chunk:
+            continue
+        total += len(chunk)
+        if total > MAX_RESPONSE_BYTES:
+            raise _Fail(ERR_REJECTED)
+        chunks.append(bytes(chunk))
+    return b"".join(chunks)
+
+
+def _attempt(url: str, transport: Callable) -> bytes:
+    """單次嘗試；成功回 bytes，否則 raise `_Fail`（固定短碼）。永不 print。"""
+    headers = {"User-Agent": USER_AGENT, "Accept": ACCEPT_HEADER}
+    deadline = time.monotonic() + TOTAL_DEADLINE_SECONDS
+    resp = None
+    try:
+        resp = transport(url, headers=headers, timeout=(CONNECT_TIMEOUT_SECONDS, READ_TIMEOUT_SECONDS))
+        status = getattr(resp, "status_code", None)
+        if isinstance(status, bool) or not isinstance(status, int):
+            raise _Fail(ERR_REJECTED)
+        if status != _HTTP_OK:                           # HTTP 狀態先於一切判讀（含所有 3xx、403）；不重試、不降級
+            transient = status == _HTTP_TOO_MANY_REQUESTS or _HTTP_SERVER_ERROR_MIN <= status <= _HTTP_SERVER_ERROR_MAX
+            raise _Fail(ERR_TRANSIENT if transient else ERR_REJECTED)
+        hdrs = getattr(resp, "headers", None)
+        if not _is_json_content_type(hdrs.get("Content-Type") if hdrs is not None else None):
+            raise _Fail(ERR_REJECTED)
+        declared = _declared_length(hdrs)
+        if declared is not None and declared > MAX_RESPONSE_BYTES:
+            raise _Fail(ERR_REJECTED)
+        return _read_limited(resp, deadline)
+    except _Fail:
+        raise
+    except Exception:                                    # noqa: BLE001 — 逾時／連線／TLS／讀取中斷：固定短碼，不帶原文
+        raise _Fail(ERR_TRANSIENT) from None
+    finally:
+        if resp is not None:
+            try:
+                resp.close()
+            except Exception:                            # noqa: BLE001
+                pass
+
+
+def _utc_now(now_utc: datetime | None) -> datetime:
+    if now_utc is None:
+        return datetime.now(timezone.utc)
+    if not isinstance(now_utc, datetime) or now_utc.tzinfo is None or now_utc.utcoffset() is None:
+        raise ValueError("now_utc must be a timezone-aware datetime")
+    return now_utc.astimezone(timezone.utc)
+
+
+def fetch_endpoint(endpoint_id: str, *, transport: Callable | None = None, now_utc: datetime | None = None,
+                   cooldown: FailCooldown | None = None) -> OpenApiFetch:
+    """單次 GET 官方 OpenAPI 的一個端點，回原始 bytes（不解析、不快取成功結果）。永不 print；除呼叫端錯誤的 `now_utc` 外永不 raise。
+
+    Args:
+        endpoint_id: `ENDPOINT_FMTQIK` 或 `ENDPOINT_MI_5MINS_HIST`；其他 → `refused`（`endpoint_id=None`，不發請求、不進冷卻）。
+        transport:   測試注入：`transport(url, *, headers, timeout) -> 回應物件`
+                     （需有 `status_code`、`headers`、`iter_content(chunk_size=)`、`close()`）；預設為真網路 `_default_transport`。
+        now_utc:     測試注入的「現在」（須 tz-aware；轉 UTC）；預設 `datetime.now(UTC)`。
+        cooldown:    測試注入的失敗冷卻狀態；預設行程內 `_DEFAULT_COOLDOWN`。
+    """
+    injected_now = _utc_now(now_utc) if now_utc is not None else None    # 先驗參數（錯誤的 now_utc 是呼叫端 bug）
+
+    def _stamp() -> datetime:
+        return injected_now if injected_now is not None else datetime.now(timezone.utc)
+
+    url = ALLOWED_URLS.get(endpoint_id) if isinstance(endpoint_id, str) else None
+    if url is None or (transport is None and requests is None):
+        return OpenApiFetch(endpoint_id=endpoint_id if url is not None else None, ok=False, body=None,
+                            fetched_at=_stamp(), error_code=ERR_REFUSED)
+    cd = _DEFAULT_COOLDOWN if cooldown is None else cooldown
+    prev, gen = cd.begin(endpoint_id)
+    if prev is not NO_HIT:
+        return replace(prev, from_cooldown=True)            # 冷卻期內：不打上游，回前次失敗的複本
+
+    try:
+        body = _attempt(url, transport if transport is not None else _default_transport)
+    except _Fail as e:
+        failure = OpenApiFetch(endpoint_id=endpoint_id, ok=False, body=None, fetched_at=_stamp(), error_code=e.code)
+        cd.fail(endpoint_id, gen, failure)                   # 失敗不入快取、但進冷卻
+        return failure
+    cd.success(endpoint_id)                                  # 成功：解除冷卻（L1 不快取成功結果）
+    return OpenApiFetch(endpoint_id=endpoint_id, ok=True, body=body, fetched_at=_stamp(), error_code=None)
