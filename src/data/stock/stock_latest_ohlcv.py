@@ -31,6 +31,11 @@ L1 Data。只依賴 `src.data.core.finmind_client.finmind_get`（公開 L1，pla
   對這些也回空表）。**不聲稱該標的已下市／不存在。**
 - `STATE_FETCH_FAILED`：確定的抓取失敗——`finmind_get` 的 `failed` 有記錄（402／429／5xx／例外），
   或呼叫它本身拋例外。`error_code` 為固定短碼，**不含**例外原文、URL、token。
+  **嚴格模式（`strict=True`，R23.135；預設 False＝以上行為逐位元不變）**：`finmind_get` 以固定官方 HTTPS host、獨立 Session
+  （不讀環境 proxy／NETRC、不跟轉址）、單次、無 print 取數；`failed` 的固定短碼對映 `error_code`：
+  `ERR_FETCH_REJECTED`（對方明確拒絕／回應不合 schema，重試無益）、`ERR_FETCH_REFUSED`（送出前拒絕：token 缺／host 不合）、
+  其餘＝`ERR_FETCH_TRANSIENT`。此時 `STATE_NO_DATA` **只**代表「HTTP 200＋JSON status 200＋data 為空 list」，
+  非暫時性的拒絕不會再被誤歸為「無資料」。
 - `STATE_INVALID_SYMBOL`：代號格式不合法；**不呼叫** `finmind_get`。`symbol` 為 None（不回顯未驗證輸入）。
 - `STATE_INVALID_DATA`：抓到了但資料不可信（缺欄／日期異常／缺值／OHLC 不變量違反…）。
   `reasons` 列固定原因碼；**不丟列、不修正、不排序**；此狀態下 `rows` 為空、`latest`／`as_of` 為 None，
@@ -91,7 +96,7 @@ from typing import Any
 
 import pandas as pd
 
-from src.data.core.finmind_client import finmind_get
+from src.data.core.finmind_client import FINMIND_STRICT_REFUSED, FINMIND_STRICT_REJECTED, finmind_get
 
 _log = logging.getLogger(__name__)
 
@@ -135,6 +140,9 @@ ERR_INVALID_SYMBOL = "invalid_symbol"
 ERR_NO_DATA = "no_data"
 ERR_FETCH_EXCEPTION = "fetch_exception"      # finmind_get 拋例外（原文不帶出）
 ERR_FETCH_TRANSIENT = "fetch_transient"      # finmind_get 記錄了 402／429／5xx／例外
+#: 只在 `strict=True` 才會出現（預設路徑不變）：
+ERR_FETCH_REJECTED = "fetch_rejected"        # 嚴格模式：對方明確拒絕／回應不合 schema（400／401／403／422／3xx／JSON 異常…）；重試無益
+ERR_FETCH_REFUSED = "fetch_refused"          # 嚴格模式：送出前就拒絕（host 不是固定官方 HTTPS／token 缺或不合法）；未發任何請求
 ERR_INVALID_DATA = "invalid_data"
 
 # ── 原因碼（INVALID_DATA 的 reasons；固定集合）────────────────────────────
@@ -399,6 +407,7 @@ def fetch_stock_latest_ohlcv(
     today: date | None = None,
     now: datetime | None = None,
     timeout: int = DEFAULT_TIMEOUT_SECONDS,
+    strict: bool = False,
 ) -> StockLatestOhlcv:
     """抓取個股近 `lookback_days` 日曆日的日 K（FinMind TaiwanStockPrice，原始未調整價），驗證後回傳。
 
@@ -409,6 +418,11 @@ def fetch_stock_latest_ohlcv(
         today:         「今天」（台北日），供測試注入；預設由 `now` 換算為台北日。用於未來日判斷與取數區間終點。
         now:           「現在」（須為 tz-aware）；預設 `datetime.now(UTC)`。`fetched_at` 一律轉 UTC。
         timeout:       單次請求秒數。
+        strict:        預設 False＝既有行為逐位元不變（不把 `strict` 傳給 `finmind_get`）。True＝嚴格模式（見
+                       `finmind_client` docstring）：固定官方 HTTPS host、缺 token 不發請求、不讀環境代理／NETRC、
+                       不跟轉址、單次、無 print。此時 `failed` 內的固定短碼對映：REJECTED→`ERR_FETCH_REJECTED`、
+                       REFUSED→`ERR_FETCH_REFUSED`、其餘（TRANSIENT）→`ERR_FETCH_TRANSIENT`，皆 `STATE_FETCH_FAILED`；
+                       只有「HTTP 200＋JSON status 200＋data 為空 list」才是 `STATE_NO_DATA`。
 
     Returns:
         `StockLatestOhlcv`（見其 docstring）。除 `lookback_days`／`today`／`now` 的型別錯誤（ValueError）外，
@@ -436,6 +450,7 @@ def fetch_stock_latest_ohlcv(
 
     start = today - timedelta(days=lookback_days)
     failed: list = []
+    extra: dict = {"strict": True} if strict else {}     # 預設路徑呼叫形狀不變（不多傳任何參數）
     try:
         df = finmind_get(
             DATASET_STOCK_PRICE,
@@ -446,14 +461,25 @@ def fetch_stock_latest_ohlcv(
             timeout=timeout,
             retries=FETCH_ATTEMPTS,
             failed=failed,
+            **extra,
         )
     except Exception as exc:                  # noqa: BLE001 — 一律轉固定短碼；只記類別名，不記訊息
         _log.warning("stock_latest_ohlcv fetch exception: %s", type(exc).__name__)
         return _empty(STATE_FETCH_FAILED, symbol, fetched_at, authenticated, ERR_FETCH_EXCEPTION)
 
     if failed:
-        _log.warning("stock_latest_ohlcv transient fetch failure (n=%d)", len(failed))
-        return _empty(STATE_FETCH_FAILED, symbol, fetched_at, authenticated, ERR_FETCH_TRANSIENT)
+        code = ERR_FETCH_TRANSIENT
+        if strict:                                       # 嚴格模式才區分「對方拒絕／送出前拒絕」與暫時性失敗；預設路徑一律 transient
+            if FINMIND_STRICT_REJECTED in failed:
+                code = ERR_FETCH_REJECTED
+            elif FINMIND_STRICT_REFUSED in failed:
+                code = ERR_FETCH_REFUSED
+            # R23.138：嚴格分支的日誌標籤必須與實況相符（原本一律寫「transient」，對 rejected／refused 不實）：只記固定短碼（＝即將回傳的 `error_code`），
+            # 不記遠端內容、URL、token、例外原文。預設路徑（else）逐字不變。
+            _log.warning("stock_latest_ohlcv strict fetch failure: %s", code)
+        else:
+            _log.warning("stock_latest_ohlcv transient fetch failure (n=%d)", len(failed))
+        return _empty(STATE_FETCH_FAILED, symbol, fetched_at, authenticated, code)
     if not isinstance(df, pd.DataFrame):
         return _empty(STATE_INVALID_DATA, symbol, fetched_at, authenticated, ERR_INVALID_DATA,
                       (REASON_RESPONSE_NOT_DATAFRAME,))

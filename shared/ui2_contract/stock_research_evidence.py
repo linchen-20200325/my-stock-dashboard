@@ -47,10 +47,14 @@ overextension_level＝str（限 `OVEREXTENSION_LEVELS`）、overheated＝bool（
 口徑種類（`price_basis`）三值：`unadjusted`（系統已驗證）⇔ `price_basis_verified`；`unadjusted_declared`（**使用者聲明**）⇔ `source_user_declared`；
 `unverified`（**非使用者聲明、系統亦未驗證**；facts 的 `PRICE_BASIS_UNVERIFIED`）⇔ declared=False 且 verified=False。矛盾一律 fail closed
 （例：FinMind 來源配「由使用者聲明」口徑＝MF-1 矛盾組合，必拒）。
-目前**核准的（來源, declared, verified, price_basis）組合只有四個**（`APPROVED_SOURCE_BASIS_COMBOS`）：本機匯入（True, False, `unadjusted_declared`）、
-FinMind 離線候選（False, False, `unverified`）、TWSE 11549 上市單日（False, False, `unverified`）、**本機 11549 使用者提交檔**（False, False, `unverified`；R23.123）。
+目前**核准的（來源, declared, verified, price_basis）組合只有五個**（`APPROVED_SOURCE_BASIS_COMBOS`）：本機匯入（True, False, `unadjusted_declared`）、
+FinMind 離線候選（False, False, `unverified`）、TWSE 11549 上市單日（False, False, `unverified`）、**本機 11549 使用者提交檔**（False, False, `unverified`；R23.123）、
+**本機 FinMind 帳號取得**（False, False, `unverified`；R23.136）。
 本機 11549 兩條固定限制句（`LIMITATION_LOCAL_11549_SINGLE_BAR`／`LIMITATION_LOCAL_11549_VOLUME_UNIT`）屬封閉集合 `LOCAL_11549_LIMITATIONS`：
-**僅該來源可含**（其他來源一律拒），且「僅單日一根」句只可在 `bar_count==1` 時出現（不得把多根說成一根）；兩句皆不含「聲明」「使用者」。**任何 verified=True 的組合一律拒絕**：證據層沒有欄位可證明
+**僅該來源可含**（其他來源一律拒），且「僅單日一根」句只可在 `bar_count==1` 時出現（不得把多根說成一根）；兩句皆不含「聲明」「使用者」。
+**本機 FinMind 帳號取得**（#1199 R23.136 總管核准；`SOURCE_LABEL_FINMIND_LOCAL_ACCOUNT`）：第五個核准組合（False／False／`unverified`；非使用者聲明、系統亦未驗證、
+**不構成來源權利授權**），與舊標籤 `SOURCE_LABEL_FINMIND_STOCK_PRICE`（離線候選）並存、兩者皆保留。其專用量單位限制句
+（`LIMITATION_FINMIND_VOLUME_UNIT`；封閉集合 `FINMIND_LOCAL_LIMITATIONS`）**僅該新來源可含**（舊 FinMind 標籤與其他來源一律拒）；句中不含「聲明」「使用者」。**任何 verified=True 的組合一律拒絕**：證據層沒有欄位可證明
 「為何已驗證」，而 facts 的 `basis_verified` 預設為 True（漏傳風險）。受控標籤只鏡像 `src/data/stock` 既有常數（逐字，測試比對；不寫自由字串）。
 TWSE 來源的 `fetched_at` 由呼叫端傳入（aware datetime 或 None＝未知，**不得以 as_of／today 推定**；與資料日完全分離），與 FinMind 同規則。
 不符核准組合時固定訊息 `MSG_SOURCE_BASIS_NOT_APPROVED`。
@@ -143,8 +147,11 @@ SOURCE_LABEL_TWSE_DAILY_11549 = "證交所（TWSE）上市個股日成交資訊�
 #: #1199 R23.123 總管具名核准的來源顯示值（逐字；UI 既有「來源」前綴不重複）。使用者提交＝取得方式，非口徑聲明；≤`quote_view.SOURCE_MAX_LEN`（測試實量）。
 #: 刻意**不**列入 `LOCAL_SOURCE_LABELS`（該集合隱含 declared＝True 與 fetched_at＝None 的舊本機語意）；本標籤的口徑組合為 declared＝False／unverified。
 SOURCE_LABEL_LOCAL_TWSE_DAILY_11549 = "使用者提交檔｜證交所上市個股日成交資訊（資料集 11549）｜授權 OGDL 第1版｜官方下載路徑未驗證"
+#: #1199 R23.136 總管核准的來源顯示值（P F7；逐字；UI 既有「來源」前綴不重複）：「您的帳號取得」＝取得方式（本機私人、使用本人 FinMind 帳號），
+#: **不是**價格口徑聲明，也**不構成**第三方資料權利授權；≤`quote_view.SOURCE_MAX_LEN`（測試實量）。舊標籤 `SOURCE_LABEL_FINMIND_STOCK_PRICE` 與其組合、相等測試一併保留。
+SOURCE_LABEL_FINMIND_LOCAL_ACCOUNT = "FinMind 資料集 TaiwanStockPrice（您的帳號取得）"
 SOURCE_LABELS: frozenset[str] = frozenset({SOURCE_LABEL_FINMIND_STOCK_PRICE, SOURCE_LABEL_TWSE_DAILY_11549, SOURCE_LABEL_LOCAL_IMPORT,
-                                           SOURCE_LABEL_LOCAL_TWSE_DAILY_11549})
+                                           SOURCE_LABEL_LOCAL_TWSE_DAILY_11549, SOURCE_LABEL_FINMIND_LOCAL_ACCOUNT})
 LOCAL_SOURCE_LABELS: frozenset[str] = frozenset({SOURCE_LABEL_LOCAL_IMPORT})
 PRICE_BASIS_UNADJUSTED = "unadjusted"
 PRICE_BASIS_UNADJUSTED_DECLARED = "unadjusted_declared"
@@ -155,7 +162,8 @@ APPROVED_SOURCE_BASIS_COMBOS: frozenset = frozenset({
     (SOURCE_LABEL_LOCAL_IMPORT, True, False, PRICE_BASIS_UNADJUSTED_DECLARED),
     (SOURCE_LABEL_FINMIND_STOCK_PRICE, False, False, PRICE_BASIS_UNVERIFIED),
     (SOURCE_LABEL_TWSE_DAILY_11549, False, False, PRICE_BASIS_UNVERIFIED),
-    (SOURCE_LABEL_LOCAL_TWSE_DAILY_11549, False, False, PRICE_BASIS_UNVERIFIED)})
+    (SOURCE_LABEL_LOCAL_TWSE_DAILY_11549, False, False, PRICE_BASIS_UNVERIFIED),
+    (SOURCE_LABEL_FINMIND_LOCAL_ACCOUNT, False, False, PRICE_BASIS_UNVERIFIED)})
 MSG_SOURCE_BASIS_NOT_APPROVED = "口徑來源說明未核准，暫不支援"
 #: 合理性範圍（SF-2；RSI 定義域與既有 §3.2 範圍表，不另設門檻）。
 #: facts 驗證 open/high/low/close 皆 >0，故收盤價、各 MA、支撐、壓力有值時必為正（0.0 以下是矛盾）。
@@ -178,6 +186,10 @@ LIMITATION_SESSION_ONLY = "此研究證據僅供本次查詢使用，不跨 sess
 LIMITATION_LOCAL_11549_SINGLE_BAR = "僅單日一根，均線等指標需更多日資料，未補 0。"
 LIMITATION_LOCAL_11549_VOLUME_UNIT = "量為檔內「成交股數」欄原值，單位未經系統驗證。"
 LOCAL_11549_LIMITATIONS: frozenset[str] = frozenset({LIMITATION_LOCAL_11549_SINGLE_BAR, LIMITATION_LOCAL_11549_VOLUME_UNIT})
+#: 本機 FinMind 帳號取得專用的量單位限制句（#1199 R23.136 逐字核准；P F6；封閉集合，僅 `SOURCE_LABEL_FINMIND_LOCAL_ACCOUNT` 可含）。
+#: FinMind `Trading_Volume` 的單位未經驗證，故只說「原值、單位未驗證」，不寫「股」或「張」。
+LIMITATION_FINMIND_VOLUME_UNIT = "量為資料來源回傳的原值，單位未經系統驗證。"
+FINMIND_LOCAL_LIMITATIONS: frozenset[str] = frozenset({LIMITATION_FINMIND_VOLUME_UNIT})
 #: 本機查詢 L3 依賴的名稱（與 L0 既有 `SOURCE_LABEL_LOCAL_TWSE_DAILY_11549`／兩條固定句**同一物件的別名**，不是第二份真相源）；
 #: tuple 為**有序**（L3 附加順序固定：單日句在前、單位句在後）。不放寬任何集合：`LOCAL_11549_LIMITATIONS` 仍是唯一的封閉判定集合。
 SOURCE_LABEL_USER_SUBMITTED_11549 = SOURCE_LABEL_LOCAL_TWSE_DAILY_11549
@@ -190,7 +202,8 @@ DECLARED_WORDING: tuple[str, ...] = ("聲明", "使用者")
 FIXED_LIMITATIONS: frozenset[str] = frozenset({
     LIMITATION_VERIFIED_UNADJUSTED, LIMITATION_UNVERIFIED_DECLARED, LIMITATION_EX_RIGHTS_DISTORTION,
     LIMITATION_MA_REFERENCE, LIMITATION_RSI_FLAT, LIMITATION_OVEREXT_NO_RSI, LIMITATION_SESSION_ONLY, TEXT_LIMIT_UNADJUSTED,
-    LIMITATION_BASIS_UNVERIFIED, LIMITATION_LOCAL_11549_SINGLE_BAR, LIMITATION_LOCAL_11549_VOLUME_UNIT})
+    LIMITATION_BASIS_UNVERIFIED, LIMITATION_LOCAL_11549_SINGLE_BAR, LIMITATION_LOCAL_11549_VOLUME_UNIT,
+    LIMITATION_FINMIND_VOLUME_UNIT})
 LIMITATION_INSUFFICIENT_PREFIX = "下列指標根數不足而無法計算："
 LIMITATION_NUMERIC_PREFIX = "下列指標因數值超出可穩定計算的範圍而不予輸出："
 #: facts 句內可出現的指標名稱（固定集合；僅名稱，不含數值）。
@@ -422,6 +435,8 @@ class StockResearchEvidence:
                 raise ValueError("本機 11549 專用限制句只可出現在該來源")
             if LIMITATION_LOCAL_11549_SINGLE_BAR in present and self.bar_count != 1:
                 raise ValueError("「僅單日一根」限制句只可在 bar_count 為 1 時出現")
+        if present & FINMIND_LOCAL_LIMITATIONS and self.source_label != SOURCE_LABEL_FINMIND_LOCAL_ACCOUNT:
+            raise ValueError("本機 FinMind 專用限制句只可出現在該來源")
         if LIMITATION_SESSION_ONLY not in present:
             raise ValueError("StockResearchEvidence.limitations 必須含 session-only 固定字樣")
         if self.price_basis_verified:

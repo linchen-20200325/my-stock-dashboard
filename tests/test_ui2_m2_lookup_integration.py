@@ -79,8 +79,8 @@ GOOD_HEADERS = [("Host", "localhost:8501"), ("Accept", "*/*"), ("User-Agent", "p
 def world(tmp_path, monkeypatch):
     data = tmp_path / "data"
     data.mkdir()
-    for k in ("STREAMLIT_SHARING_MODE", "STREAMLIT_RUNTIME_ENV", "UI2_LOOKUP_INPUT", "UI2_DIAG_ENABLE"):
-        monkeypatch.delenv(k, raising=False)
+    for k in ("STREAMLIT_SHARING_MODE", "STREAMLIT_RUNTIME_ENV", "UI2_LOOKUP_INPUT", "UI2_DIAG_ENABLE", "UI2_LOCAL_FINMIND"):
+        monkeypatch.delenv(k, raising=False)                               # R23.137：FinMind 旗標也清掉（隔離外部環境；CSV 世界不得被它改變）
     monkeypatch.setenv(ENV, str(data))
     ctx = _Ctx(_sh(GOOD_HEADERS))
     bind = {"v": "127.0.0.1"}
@@ -578,25 +578,31 @@ def test_basis_verified_false_and_source_user_declared_true_are_visible_and_pass
 # ════════════════════════════════════════════════════════════════════
 # 5. 靜態：單一呼叫點／app_ui2 形狀
 # ════════════════════════════════════════════════════════════════════
-def test_target_py_has_exactly_one_direct_call_of_the_injected_callable_and_it_is_call_local():
+def test_target_py_has_exactly_one_direct_call_of_the_injected_callable_in_call_local_and_one_in_call_finmind():
+    """R23.137 精確調整（不是放寬）：原「全檔恰一個對 `local_lookup` 的直接呼叫、且在 `call_local`」改為「恰兩個：`call_local` 一個（原鎖，語意不變）＋
+    FinMind 專用單一呼叫點 `call_finmind` 一個」；FinMind 不重用 `call_local`（`callers_of_call_local==2` 不變）。更細的鎖見 `test_ui2_finmind_local_event_lookup.py`。"""
     tree = ast.parse(TARGET_PY.read_text(encoding="utf-8"))
     parents = {c: n for n in ast.walk(tree) for c in ast.iter_child_nodes(n)}
     calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)
              and n.func.id == "local_lookup"]
-    assert len(calls) == 1
-    n, fn = calls[0], None
-    while n in parents:
-        n = parents[n]
-        if isinstance(n, ast.FunctionDef):
-            fn = n
-            break
-    assert fn is not None and fn.name == "call_local"
+    assert len(calls) == 2
+    owners = []
+    for c in calls:
+        n, fn = c, None
+        while n in parents:
+            n = parents[n]
+            if isinstance(n, ast.FunctionDef):
+                fn = n
+                break
+        assert fn is not None
+        owners.append(fn.name)
+    assert sorted(owners) == ["call_finmind", "call_local"]
     # 其他函式只把 callable 當參數傳遞（不呼叫）；且沒有 attribute 形式的呼叫（local_lookup.xxx(...)）
     assert not [n for n in ast.walk(tree) if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name)
                 and n.value.id == "local_lookup"]
     callers_of_call_local = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)
                              and n.func.id == "call_local"]
-    assert len(callers_of_call_local) == 2                                    # list 與 query 各一處，皆經 call_local
+    assert len(callers_of_call_local) == 2                                    # list 與 query 各一處，皆經 call_local（FinMind 不經它）
 
 
 def test_target_py_imports_no_l1_l2_l3():
@@ -626,6 +632,7 @@ def test_app_ui2_shape_two_exact_imports_and_ifexp_kwargs():
         assert not any(isinstance(n, ast.Attribute) and n.attr == name for n in ast.walk(tree))
     assert svc.ENV_LOCAL_OHLCV_DIR == ENV                                        # app_ui2 的字面值與 L3 常數同值
     assert 'os.environ.get("UI2_LOCAL_OHLCV_DIR")' in src
+    assert svc.ENV_LOCAL_FINMIND == "UI2_LOCAL_FINMIND" and 'os.environ.get("UI2_LOCAL_FINMIND") == "1"' in src   # R23.137：第二個旗標（精確 "1"，與 L3 同判讀）
 
 
 def test_run_signature_local_lookup_defaults_to_none_and_style_only_when_given():
@@ -923,6 +930,7 @@ def test_t2_app_ui2_must_be_wired_exactly_once():
     assert len(fns) == 1
     body = "\n".join(ast.unparse(x) for x in fns[0].body[1:])
     assert "os.environ.get('UI2_LOCAL_OHLCV_DIR')" in body and body.count("UI2_LOCAL_OHLCV_DIR") == 1
+    assert "os.environ.get('UI2_LOCAL_FINMIND')" in body and body.count("UI2_LOCAL_FINMIND") == 1       # R23.137：兩旗標各恰一個、同一函式
 
 
 @pytest.fixture

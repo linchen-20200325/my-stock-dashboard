@@ -19,6 +19,12 @@ from shared.ui2_contract.target_selection import parse_ticker_input
 from tests.test_ui2_guards import check_capability_marker_scope, check_vm_purity
 
 SRC = pathlib.Path(R.__file__)
+#: R23.136 之前的 14 碼（逐字；list／query 仍只可用這 14 個）。
+LEGACY_REASON_CODES = (
+    "not_enabled", "bind_not_loopback", "no_request_context", "host_not_loopback", "proxy_headers_present",
+    "hosted_runtime", "dir_invalid", "dir_inside_repo", "file_invalid", "file_not_regular", "file_too_large",
+    "file_unreadable", "parse_failed", "bad_request")
+NEW_REASON_CODES = ("credential_missing", "fetch_rejected", "fetch_transient")
 REL = "shared/ui2_contract/local_lookup_request.py"
 PROOF = LocalProof(bind_address="127.0.0.1", headers_present=True, request_host="localhost", proxy_header_names=())
 
@@ -39,10 +45,12 @@ def test_reason_codes_verbatim_and_immutable():
     assert R.REASON_CODES == (
         "not_enabled", "bind_not_loopback", "no_request_context", "host_not_loopback", "proxy_headers_present",
         "hosted_runtime", "dir_invalid", "dir_inside_repo", "file_invalid", "file_not_regular", "file_too_large",
-        "file_unreadable", "parse_failed", "bad_request")
+        "file_unreadable", "parse_failed", "bad_request",
+        "credential_missing", "fetch_rejected", "fetch_transient")                       # R23.136：既有 14 碼（順序與字串不動）＋ 3 個只屬 finmind_query 的新碼
     assert isinstance(R.REASON_CODES, tuple) and isinstance(R.REASON_CODE_SET, frozenset)
-    assert R.REASON_CODE_SET == frozenset(R.REASON_CODES) and len(R.REASON_CODES) == len(R.REASON_CODE_SET) == 14
-    assert R.OPS == ("list", "query")
+    assert R.REASON_CODE_SET == frozenset(R.REASON_CODES) and len(R.REASON_CODES) == len(R.REASON_CODE_SET) == 17
+    assert R.REASON_CODES[:14] == LEGACY_REASON_CODES and len(LEGACY_REASON_CODES) == 14
+    assert R.OPS == ("list", "query", "finmind_query") and R.OP_FINMIND_QUERY == "finmind_query"
     with pytest.raises(AttributeError):
         R.REASON_CODE_SET.add("x")                              # type: ignore[attr-defined]
 
@@ -196,7 +204,7 @@ def test_response_valid_forms():
     assert Resp("query", True, None, (), VM).vm is VM
     assert Resp("query", False, "parse_failed")
     assert Resp("query", False, "parse_failed", (), VM)                                # 資料態＋parse_failed
-    for rc in R.REASON_CODES:
+    for rc in LEGACY_REASON_CODES:                                                     # list／query 仍只可用既有 14 碼（新碼見 finmind_query 專區）
         assert Resp("list", False, rc) and Resp("query", False, rc)
     assert Resp(op="list", ok=True).filenames == () and Resp(op="list", ok=True).reason_code is None
 
@@ -248,7 +256,7 @@ def test_response_frozen_and_fields():
     r = Resp("list", True, None, ("a.csv",))
     with pytest.raises(dataclasses.FrozenInstanceError):
         r.ok = False                                             # type: ignore[misc]
-    assert [f.name for f in dataclasses.fields(Resp)] == ["op", "ok", "reason_code", "filenames", "vm"]
+    assert [f.name for f in dataclasses.fields(Resp)] == ["op", "ok", "reason_code", "filenames", "vm", "source_kind", "finmind_outcome"]   # R23.137／R23.138：末端新增受控 source_kind、封閉 finmind_outcome（預設 None；既有欄位順序不動）
     assert [f.name for f in dataclasses.fields(Req)] == ["op", "proof", "symbol", "filename"]
     assert isinstance(r.filenames, tuple)
 
@@ -475,3 +483,271 @@ def test_module_defines_no_locality_judgement_function():
 def test_dataclasses_are_frozen_and_not_slotted_hacks():
     for cls in (LocalProof, Req, Resp):
         assert cls.__dataclass_params__.frozen is True                     # type: ignore[attr-defined]
+
+
+# ═══ R23.136：finmind_query（本機免費 FinMind 帳號查一檔）═══════════════════════════════
+def test_new_reason_codes_belong_only_to_finmind_query():
+    assert R.FINMIND_ONLY_REASON_CODES == frozenset(NEW_REASON_CODES)
+    assert (R.REASON_CREDENTIAL_MISSING, R.REASON_FETCH_REJECTED, R.REASON_FETCH_TRANSIENT) == NEW_REASON_CODES
+    assert R.FINMIND_REASON_CODES == frozenset({
+        "not_enabled", "bind_not_loopback", "no_request_context", "host_not_loopback", "proxy_headers_present", "hosted_runtime",
+        "parse_failed", "bad_request", "credential_missing", "fetch_rejected", "fetch_transient"})
+    assert not [c for c in R.FINMIND_REASON_CODES if c.startswith(("dir_", "file_"))]  # 沒有目錄與檔案
+    assert R.FINMIND_REASON_CODES <= R.REASON_CODE_SET
+
+
+@pytest.mark.parametrize("op", ["list", "query"])
+@pytest.mark.parametrize("rc", NEW_REASON_CODES)
+def test_new_codes_rejected_for_list_and_query(op, rc):
+    with pytest.raises(ValueError):
+        Resp(op, False, rc)
+
+
+@pytest.mark.parametrize("rc", sorted(R.REASON_CODE_SET - R.FINMIND_REASON_CODES))
+def test_finmind_response_rejects_directory_and_file_codes(rc):
+    with pytest.raises(ValueError):
+        Resp("finmind_query", False, rc)
+
+
+@pytest.mark.parametrize("rc", sorted(R.FINMIND_REASON_CODES))
+def test_finmind_response_accepts_each_allowed_code(rc):
+    r = Resp("finmind_query", False, rc)
+    assert (r.op, r.ok, r.reason_code, r.filenames, r.vm) == ("finmind_query", False, rc, (), None)
+
+
+def test_finmind_response_ok_requires_vm_and_no_reason_or_filenames():
+    assert Resp("finmind_query", True, None, (), VM).vm is VM
+    for kw in (dict(ok=True), dict(ok=True, vm=VM, reason_code="parse_failed"), dict(ok=True, vm=VM, filenames=("a.csv",)),
+               dict(ok=False, reason_code="not_enabled", filenames=("a.csv",)), dict(ok=True, vm="vm")):
+        with pytest.raises((ValueError, TypeError)):
+            Resp("finmind_query", **kw)
+
+
+def test_finmind_response_vm_only_with_ok_or_parse_failed():
+    assert Resp("finmind_query", False, "parse_failed", (), VM).vm is VM                  # 空表／資料不可信：灰色缺值 vm
+    for rc in sorted(R.FINMIND_REASON_CODES - {"parse_failed"}):
+        with pytest.raises(ValueError):
+            Resp("finmind_query", False, rc, (), VM)                                       # 含三個新碼：不帶 vm（字樣由 L5 依碼決定）
+
+
+@pytest.mark.parametrize("kw", [dict(op="finmind_query", ok=False, reason_code="fetch_transient", vm=VM)])
+def test_finmind_failure_codes_never_carry_vm(kw):
+    with pytest.raises(ValueError):
+        Resp(**kw)
+
+
+def test_finmind_request_valid_and_invalid():
+    r = Req("finmind_query", PROOF, symbol="2330")
+    assert (r.op, r.symbol, r.filename) == ("finmind_query", "2330", None)
+    for kw, exc in [(dict(symbol="2330", filename="a.csv"), ValueError),                  # 不得帶（虛擬）檔名
+                    (dict(symbol="2330", filename=""), ValueError),                          # 連空字串都不可：必須是 None
+                    (dict(), ValueError), (dict(symbol=""), ValueError), (dict(filename="x.csv"), ValueError),
+                    (dict(symbol=2330), TypeError), (dict(symbol=b"2330"), TypeError), (dict(symbol=True), TypeError),
+                    (dict(symbol="2330", filename=5), TypeError)]:
+        with pytest.raises(exc):
+            Req("finmind_query", PROOF, **kw)
+
+
+def test_finmind_request_legacy_ops_unchanged():
+    assert Req("list", PROOF) and Req("query", PROOF, symbol="2330", filename="a.csv")
+    with pytest.raises(ValueError):
+        Req("query", PROOF, symbol="2330")                                                 # query 仍必須有 filename
+    with pytest.raises(ValueError):
+        Req("list", PROOF, symbol="2330")
+
+
+def test_finmind_request_proof_must_be_localproof_and_repr_hides_symbol():
+    with pytest.raises(TypeError):
+        Req("finmind_query", "proof", symbol="2330")                                       # type: ignore[arg-type]
+    r = Req("finmind_query", PROOF, symbol="ZZSYM9")
+    assert "ZZSYM9" not in repr(r) and "ZZSYM9" not in str(r)
+
+
+@pytest.mark.parametrize("op", ["FINMIND_QUERY", "finmind-query", "finmind_query ", " finmind_query", "finmind_query\n", "finmind", "Finmind_Query"])
+def test_finmind_op_case_and_whitespace_variants_rejected(op):
+    with pytest.raises(ValueError):
+        Req(op, PROOF, symbol="2330")                                                      # type: ignore[arg-type]
+    with pytest.raises(ValueError):
+        Resp(op, False, "bad_request")                                                     # type: ignore[arg-type]
+
+
+def test_finmind_error_messages_never_echo_input():
+    needle = "SECRET_TOKEN_xyz"
+    cases = [lambda: Req("finmind_query", PROOF, symbol=needle, filename=needle),
+             lambda: Req("finmind_query", PROOF, symbol=7),                                # type: ignore[arg-type]
+             lambda: Resp("finmind_query", False, needle),
+             lambda: Resp("finmind_query", False, "file_invalid"),
+             lambda: Resp("query", False, "credential_missing"),
+             lambda: Resp("finmind_query", True, needle)]
+    for c in cases:
+        with pytest.raises((TypeError, ValueError)) as ei:
+            c()
+        assert needle not in str(ei.value), str(ei.value)
+
+
+# ═══ R23.137：模式探知 `source_kind`（受控、無資料；僅 list 成功）═══════════════════════
+def test_source_kind_vocabulary_is_closed_and_defaults_to_none():
+    assert R.SOURCE_KIND_FINMIND_ACCOUNT == "finmind_account" and R.SOURCE_KINDS == ("finmind_account",)
+    assert Resp("list", True, None, ("a.csv",)).source_kind is None                              # 既有 list 回應：預設 None（畫面／相等性不變）
+    assert Resp("list", True, None, ("a.csv",)) == Resp("list", True, None, ("a.csv",), None, None)
+
+
+def test_source_kind_accepted_only_on_successful_list_without_filenames():
+    r = Resp("list", True, source_kind=R.SOURCE_KIND_FINMIND_ACCOUNT)
+    assert (r.op, r.ok, r.reason_code, r.filenames, r.vm, r.source_kind) == ("list", True, None, (), None, "finmind_account")
+
+
+@pytest.mark.parametrize("kw", [
+    dict(op="list", ok=True, filenames=("a.csv",)),                       # 有檔名：矛盾
+    dict(op="query", ok=True, vm=VM),                                     # 非 list
+    dict(op="finmind_query", ok=True, vm=VM),
+    dict(op="query", ok=False, reason_code="parse_failed", vm=VM),
+    dict(op="query", ok=False, reason_code="not_enabled"),                # R23.138 G1：失敗也只許 list
+    dict(op="finmind_query", ok=False, reason_code="not_enabled"),
+    dict(op="finmind_query", ok=False, reason_code="fetch_transient", finmind_outcome="transient"),
+    dict(op="finmind_query", ok=False, reason_code="parse_failed", vm=VM, finmind_outcome="no_data"),
+])
+def test_source_kind_rejected_outside_list(kw):
+    with pytest.raises(ValueError):
+        Resp(source_kind=R.SOURCE_KIND_FINMIND_ACCOUNT, **kw)
+
+
+# ═══ R23.138 G1：source_kind 也可出現在 list **失敗**回應（FinMind 旗標下），其餘不放寬 ════════════════
+LIST_FAILURE_CODES = sorted(R.REASON_CODE_SET - R.FINMIND_ONLY_REASON_CODES)           # list 既有可用的失敗碼（14 個；不含只屬 finmind_query 的三碼）
+
+
+@pytest.mark.parametrize("rc", LIST_FAILURE_CODES)
+def test_source_kind_accepted_on_every_existing_list_failure_code(rc):
+    r = Resp("list", False, rc, source_kind=R.SOURCE_KIND_FINMIND_ACCOUNT)
+    assert (r.op, r.ok, r.reason_code, r.filenames, r.vm, r.source_kind) == ("list", False, rc, (), None, "finmind_account")
+
+
+@pytest.mark.parametrize("rc", LIST_FAILURE_CODES)
+def test_list_failure_without_source_kind_is_unchanged(rc):
+    assert Resp("list", False, rc).source_kind is None and Resp("list", False, rc) != Resp("list", False, rc, source_kind="finmind_account")
+
+
+@pytest.mark.parametrize("rc", sorted(R.FINMIND_ONLY_REASON_CODES))
+def test_source_kind_on_list_failure_still_rejects_finmind_only_codes(rc):
+    with pytest.raises(ValueError):
+        Resp("list", False, rc, source_kind=R.SOURCE_KIND_FINMIND_ACCOUNT)
+
+
+def test_source_kind_on_list_failure_still_rejects_filenames_unknown_codes_and_unknown_values():
+    for kw in (dict(ok=False, reason_code="not_enabled", filenames=("a.csv",)), dict(ok=False, reason_code="no_such_code"), dict(ok=False, reason_code=None),
+               dict(ok=True, filenames=("a.csv",))):
+        with pytest.raises(ValueError):
+            Resp("list", source_kind=R.SOURCE_KIND_FINMIND_ACCOUNT, **kw)
+    for bad in ("", "csv", "finmind", "FINMIND_ACCOUNT"):
+        with pytest.raises(ValueError):
+            Resp("list", False, "not_enabled", source_kind=bad)
+
+
+@pytest.mark.parametrize("bad", ["", "csv", "FINMIND_ACCOUNT", "finmind_account ", "finmind", "unknown"])
+def test_source_kind_unknown_value_rejected(bad):
+    with pytest.raises(ValueError):
+        Resp("list", True, source_kind=bad)
+
+
+@pytest.mark.parametrize("bad", [1, True, b"finmind_account", ["finmind_account"]])
+def test_source_kind_wrong_type_rejected(bad):
+    with pytest.raises(TypeError):
+        Resp("list", True, source_kind=bad)                                # type: ignore[arg-type]
+
+
+def test_source_kind_carries_no_data_and_is_not_in_repr_secrets():
+    r = Resp("list", True, source_kind=R.SOURCE_KIND_FINMIND_ACCOUNT)
+    assert isinstance(r.source_kind, str) and r.filenames == () and r.vm is None
+
+
+# ═══ R23.138：封閉細分結果碼 `finmind_outcome`（L5 只認它選字樣；不認原因碼、不認自由字串）═══════════════
+OUTCOMES = ("credential_missing", "refused", "rejected", "transient", "fetch_error", "no_data", "invalid_data")
+#: 與 L0 `FINMIND_OUTCOME_SHAPE` 獨立重寫的期望（防止「改表就一起過」）：outcome → (粗粒度 reason_code, 是否帶缺值 vm)。
+EXPECTED_SHAPE = {
+    "credential_missing": ("credential_missing", False), "refused": ("credential_missing", False), "rejected": ("fetch_rejected", False),
+    "transient": ("fetch_transient", False), "fetch_error": ("fetch_transient", False),
+    "no_data": ("parse_failed", True), "invalid_data": ("parse_failed", True)}
+
+
+def test_finmind_outcome_vocabulary_is_closed_and_shape_is_exact():
+    assert R.FINMIND_OUTCOMES == OUTCOMES and len(set(R.FINMIND_OUTCOMES)) == 7
+    assert (R.FINMIND_OUTCOME_CREDENTIAL_MISSING, R.FINMIND_OUTCOME_REFUSED, R.FINMIND_OUTCOME_REJECTED, R.FINMIND_OUTCOME_TRANSIENT,
+            R.FINMIND_OUTCOME_ERROR, R.FINMIND_OUTCOME_NO_DATA, R.FINMIND_OUTCOME_INVALID_DATA) == OUTCOMES
+    assert dict(R.FINMIND_OUTCOME_SHAPE) == EXPECTED_SHAPE and set(R.FINMIND_OUTCOME_SHAPE) == set(R.FINMIND_OUTCOMES)
+    for reason, _ in R.FINMIND_OUTCOME_SHAPE.values():
+        assert reason in R.FINMIND_REASON_CODES                                         # 只用 finmind_query 允許的粗碼
+    # 17 個原因碼不因細分碼而增加
+    assert len(R.REASON_CODES) == 17 and R.REASON_CODES[:14] == LEGACY_REASON_CODES
+    assert "finmind_outcome" not in R.REASON_CODE_SET and not set(OUTCOMES) - {"credential_missing"} & R.REASON_CODE_SET
+
+
+def test_finmind_outcome_defaults_to_none_and_legacy_responses_are_equal():
+    assert Resp("finmind_query", False, "fetch_transient").finmind_outcome is None
+    assert Resp("finmind_query", False, "fetch_transient") == Resp("finmind_query", False, "fetch_transient", (), None, None, None)
+    assert Resp("list", True, None, ("a.csv",)).finmind_outcome is None
+
+
+@pytest.mark.parametrize("outcome", OUTCOMES)
+def test_finmind_outcome_accepted_with_its_exact_reason_and_vm_shape(outcome):
+    reason, has_vm = EXPECTED_SHAPE[outcome]
+    r = Resp("finmind_query", False, reason, (), VM if has_vm else None, None, outcome)
+    assert r.finmind_outcome == outcome and r.reason_code == reason and (r.vm is not None) == has_vm
+
+
+@pytest.mark.parametrize("outcome", OUTCOMES)
+def test_finmind_outcome_with_any_other_reason_or_vm_shape_is_rejected(outcome):
+    reason, has_vm = EXPECTED_SHAPE[outcome]
+    for rc in sorted(R.FINMIND_REASON_CODES - {reason}):
+        with pytest.raises(ValueError):
+            Resp("finmind_query", False, rc, (), VM if has_vm else None, None, outcome)
+    with pytest.raises(ValueError):
+        Resp("finmind_query", False, reason, (), None if has_vm else VM, None, outcome)    # vm 有／無與表不符
+
+
+@pytest.mark.parametrize("kw", [
+    dict(op="list", ok=True),                                                                 # 非 finmind_query
+    dict(op="query", ok=False, reason_code="parse_failed", vm=VM),
+    dict(op="finmind_query", ok=True, vm=VM),                                                 # 成功不得帶細分失敗碼
+])
+@pytest.mark.parametrize("outcome", OUTCOMES)
+def test_finmind_outcome_only_on_finmind_query_failures(kw, outcome):
+    with pytest.raises(ValueError):
+        Resp(finmind_outcome=outcome, **kw)
+
+
+@pytest.mark.parametrize("bad", ["", "ok", "disabled", "fetch_transient", "Rejected", "rejected ", " rejected", "unknown", "REFUSED", "bad_symbol"])
+def test_finmind_outcome_free_text_or_unknown_value_is_rejected(bad):
+    with pytest.raises(ValueError):
+        Resp("finmind_query", False, "fetch_rejected", finmind_outcome=bad)
+
+
+@pytest.mark.parametrize("bad", [1, True, b"rejected", ["rejected"], 1.5])
+def test_finmind_outcome_wrong_type_rejected(bad):
+    with pytest.raises(TypeError):
+        Resp("finmind_query", False, "fetch_rejected", finmind_outcome=bad)                  # type: ignore[arg-type]
+
+
+def test_finmind_outcome_error_messages_never_echo_input():
+    needle = "SECRET_TOKEN_xyz"
+    for c in (lambda: Resp("finmind_query", False, "fetch_rejected", finmind_outcome=needle),
+              lambda: Resp("finmind_query", False, "parse_failed", finmind_outcome="rejected"),
+              lambda: Resp("finmind_query", False, "fetch_rejected", finmind_outcome=7)):       # type: ignore[arg-type]
+        with pytest.raises((TypeError, ValueError)) as ei:
+            c()
+        assert needle not in str(ei.value)
+
+
+def test_finmind_outcome_distinguishes_refused_from_credential_missing_though_reason_code_is_shared():
+    a = Resp("finmind_query", False, "credential_missing", finmind_outcome="credential_missing")
+    b = Resp("finmind_query", False, "credential_missing", finmind_outcome="refused")
+    assert a.reason_code == b.reason_code and a != b and a.finmind_outcome != b.finmind_outcome
+
+
+def test_finmind_fallback_outcome_is_the_unexpected_one_and_names_avoid_the_fetch_substring():
+    assert R.FINMIND_FALLBACK_OUTCOME == R.FINMIND_OUTCOME_ERROR == "fetch_error"
+    reason, has_vm = R.FINMIND_OUTCOME_SHAPE[R.FINMIND_FALLBACK_OUTCOME]
+    assert reason in R.FINMIND_REASON_CODES and not has_vm
+    for name in dir(R):
+        if name.startswith("FINMIND_OUTCOME") or name == "FINMIND_FALLBACK_OUTCOME":
+            assert "fetch_" not in name.lower(), name       # check_adhoc_isolation 以識別字子字串擋 fetch_；L5 引用的細分碼常數名不得含它
+    assert not hasattr(R, "FINMIND_FAILURE_KIND") and not hasattr(R, "FINMIND_FALLBACK_CODE")     # 舊的「原因碼→畫面分類」第二張對映已移除（單一真相源＝FINMIND_OUTCOME_SHAPE）
