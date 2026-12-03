@@ -7,7 +7,8 @@ cron `scripts/update_macro_history.py` 由 data.gov.tw dataset 6100 寫入）的
 為什麼存在：UI2 唯一做 I/O 的 `services/ui2/real_feed.py` 不得 import L1（G2F）；本層包一層，
 **不新增** fetcher／網路取數／公式／門檻／cache。
 
-- 新鮮度：一律委派 L1 `compute_cache_staleness("tw_pmi")`（→ L0 `shared.staleness.monthly_release_status`，
+- 新鮮度：委派 L0 `shared.staleness.monthly_release_status`（與 L1 `compute_cache_staleness` 月頻分支同一判定；
+  不經 L1 該函式，因其登記表受釘檔保護，見 `_staleness_and_upstream`），
   發布延遲取既有 `MACRO_PUBLICATION_LAG_DAYS["ism_pmi"]`；CLAUDE.md §2.3「CIER／data.gov.tw TW PMI 月後第 1 營業日」）。
   本檔**不訂任何天數**（§3.3）。
 - 上游狀態：同一次判定的 `upstream_state`（L0 `shared.upstream_state` 三態；⛔ 不蘊含資料新鮮）。
@@ -34,6 +35,9 @@ from dataclasses import dataclass
 
 #: L1 `CACHE_DATASET_CADENCE` 的 dataset key（＝parquet 檔名去副檔名）。
 TW_PMI_DATASET: str = "tw_pmi"
+
+#: 發布延遲登記 key（`shared.staleness.MACRO_PUBLICATION_LAG_DAYS`；台灣 PMI 沿用 session key `ism_pmi`）。
+PMI_LAG_INDICATOR: str = "ism_pmi"
 
 # ── reason 碼（內部碼；ok 為 ""）─────────────────────────────────────────────
 REASON_OK: str = ""
@@ -94,6 +98,26 @@ def _cell_text(row, col: str) -> str:
     return v.strip() if isinstance(v, str) else ""
 
 
+def _staleness_and_upstream(_mcr, cache_dir, as_of, today) -> tuple[bool, str, str]:
+    """月頻新鮮度＋上游抓取狀態（皆委派 L0 既有 SSOT；⛔ 本檔不訂天數、不新增門檻）。
+
+    為什麼不呼叫 L1 `compute_cache_staleness("tw_pmi")`：該函式只認 `CACHE_DATASET_CADENCE` 登記的 dataset，
+    而 `macro_cache_reader.py` 受 revert-chain 釘檔保護（不得為本功能動它）→ 未登記一律判「過期」（非真的過舊）。
+    故此處直接用同一組 L0 判定（`shared.staleness.monthly_release_status`、`shared.upstream_state`）；
+    規則與 L1 月頻分支一致：落後 ≥1 個發布期、或判不出來 ⇒ 過期（§1 不假設新鮮）。
+    發布延遲取既有 `MACRO_PUBLICATION_LAG_DAYS["ism_pmi"]`（台灣 PMI；CLAUDE.md §2.3）。
+    """
+    from shared.fetch_outcome import META_EVIDENCE_KEY, META_OUTCOME_KEY
+    from shared.staleness import monthly_release_status
+    from shared.upstream_state import classify_upstream, upstream_state_value
+
+    behind, _overdue = monthly_release_status(as_of, indicator=PMI_LAG_INDICATOR, today=today)
+    is_stale = True if (behind is None or behind >= 1) else False
+    entry = (_mcr.read_cache_metadata(cache_dir).get("datasets") or {}).get(TW_PMI_DATASET) or {}
+    state, ev = classify_upstream(entry.get("last_error"), entry.get(META_OUTCOME_KEY), entry.get(META_EVIDENCE_KEY))
+    return is_stale, upstream_state_value(state), ev
+
+
 def get_tw_pmi_fact(*, today=None, cache_dir=None) -> TwPmiFact:
     """讀本地 PMI 歷史 → 最新資料月事實（唯讀、⛔ 網路、⛔ 快取、⛔ 寫檔）。
 
@@ -146,18 +170,13 @@ def get_tw_pmi_fact(*, today=None, cache_dir=None) -> TwPmiFact:
 
     source = _cell_text(row, "source")
     prov = PMI_LABEL_PROVENANCE.get(source)
-    is_stale: bool | None = None
-    upstream = ""
     try:
-        st = _mcr.compute_cache_staleness(TW_PMI_DATASET, cache_dir=_dir, df=df, today=_today)
-        is_stale = st["is_stale"] if isinstance(st.get("is_stale"), bool) else None
-        upstream = str(st.get("upstream_state") or "")
-        if st.get("reason"):
-            print(f"[tw_pmi_fact_service] 新鮮度說明（只進 log）：{st['reason']}")
+        is_stale, upstream, _ev = _staleness_and_upstream(_mcr, _dir, latest.date(), _today)
         if upstream:
-            print(f"[tw_pmi_fact_service] 上游最近一次抓取狀態（只進 log）：{upstream} {st.get('fetch_evidence') or ''}")
+            print(f"[tw_pmi_fact_service] 上游最近一次抓取狀態（只進 log）：{upstream} {_ev}")
     except Exception as e:  # noqa: BLE001 — 判定失敗 ≠ 新鮮（is_stale=None）；log 全文
         print(f"[tw_pmi_fact_service] 新鮮度判定失敗，視為未判定：{e!r}")
+        is_stale, upstream = None, ""
     return TwPmiFact(ok=True, value=v, as_of=as_of, source=source, fetched_at=_cell_text(row, "fetched_at"),
                      provenance=(prov.value if prov is not None else ""), is_stale=is_stale,
                      upstream_state=upstream, reason=REASON_OK)

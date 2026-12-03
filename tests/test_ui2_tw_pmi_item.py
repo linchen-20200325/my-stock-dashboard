@@ -2,7 +2,7 @@
 
 鎖兩件事：
 1. L3 `tw_pmi_fact_service.get_tw_pmi_fact` 對各種本地檔狀態的判定（有檔／缺檔／缺欄／壞日期／重複月／未來日／
-   非有限值／超出合理範圍／讀取例外／新鮮度判定例外），以及新鮮度邊界（委派 L1 `compute_cache_staleness("tw_pmi")`，
+   非有限值／超出合理範圍／讀取例外／新鮮度判定例外），以及新鮮度邊界（委派 L0 `monthly_release_status`（不經 L1 登記表），
    本檔**不寫天數**，邊界日由實測鎖住：資料月 2026-10-01 → 2026-12-08 仍規則內、2026-12-09 過期）。
 2. 真 feed `read_real_snapshot` 的隔離：PMI 讀取例外／缺檔只影響 🗂 PMI 列，台股／位階列與其他四頁不變。
 
@@ -91,11 +91,13 @@ def test_stale_first_day_after_the_boundary(tmp_path):
     assert (f.ok, f.is_stale, f.value) == (True, True, 62.5)     # 過期仍給值（講實話，不擋資料）
 
 
-def test_boundary_agrees_with_the_l1_ssot_directly(tmp_path):
+def test_boundary_agrees_with_the_l0_ssot_directly(tmp_path):
+    """新鮮度＝L0 `monthly_release_status`（發布延遲取既有 `ism_pmi` 登記）；⛔ 不經 L1 登記表（釘檔保護、未登記）。"""
+    from shared.staleness import monthly_release_status
     _write(tmp_path, _hist())
     for d in (dt.date(2026, 12, 8), dt.date(2026, 12, 9)):
-        st = MCR.compute_cache_staleness("tw_pmi", cache_dir=tmp_path, today=d)
-        assert fact(tmp_path, today=d).is_stale is st["is_stale"]
+        behind, _ = monthly_release_status(dt.date(2026, 10, 1), indicator="ism_pmi", today=d)
+        assert fact(tmp_path, today=d).is_stale is (behind is None or behind >= 1)
 
 
 def test_duplicate_latest_month_is_anomaly_without_a_value(tmp_path):
@@ -139,7 +141,8 @@ def test_staleness_judgement_failure_is_unknown_not_fresh(tmp_path, monkeypatch)
 
     def boom(*a, **k):
         raise RuntimeError("calendar")
-    monkeypatch.setattr(MCR, "compute_cache_staleness", boom)
+    import shared.staleness as _stl
+    monkeypatch.setattr(_stl, "monthly_release_status", boom)
     f = fact(tmp_path)
     assert (f.ok, f.value, f.is_stale) == (True, 62.5, None)
 

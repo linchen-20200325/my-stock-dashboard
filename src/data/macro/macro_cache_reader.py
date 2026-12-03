@@ -64,10 +64,6 @@ CACHE_DATASET_CADENCE: dict[str, tuple] = {
     "finmind_inst":   ("daily", None),
     "finmind_margin": ("daily", None),
     "finmind_m1m2":   ("monthly", "m1b_m2"),
-    # 台灣 PMI(#1199 r02 R-5;UI2 資料頁第 5 項):`date` 為資料月月初(實測 2026-10-01),
-    # 發布延遲沿用既有 `ism_pmi` 登記(台灣 PMI,CLAUDE.md §2.3「CIER / data.gov.tw 月後第 1 營業日」)。
-    # ⚠️ 只是頻率分類,不新增門檻;登記前此 dataset 一律判「未登記 → 過期」(非資料真的過舊)。
-    "tw_pmi":         ("monthly", "ism_pmi"),
 }
 
 

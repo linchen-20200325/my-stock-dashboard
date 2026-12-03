@@ -146,12 +146,7 @@ class TestCadenceAware:
     def test_every_registered_dataset_has_a_real_parquet_or_is_documented(self):
         """登記表不得長出幽靈條目(登記了卻沒有對應檔 → 判定永遠是「過期」的雜訊)。"""
         assert set(CACHE_DATASET_CADENCE) == {
-            "twii_ohlcv", "finmind_inst", "finmind_margin", "finmind_m1m2",
-            "tw_pmi"}                       # #1199 r02 R-5:UI2 資料頁台灣 PMI(月頻,沿用 ism_pmi 發布延遲)
-        # tw_pmi 是 git 追蹤的 cron 落地檔(update_macro_history.py),不是幽靈條目
-        import pathlib
-        root =pathlib.Path(__file__).resolve().parent.parent
-        assert (root / "data_cache" / "tw_pmi.parquet").is_file()
+            "twii_ohlcv", "finmind_inst", "finmind_margin", "finmind_m1m2"}
 
 
 # ══════════════════════════════════════════════════════════════════════
