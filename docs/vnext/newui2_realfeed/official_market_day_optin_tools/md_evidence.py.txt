@@ -1,12 +1,12 @@
 """由 mdbrowse.py 的原始輸出機器彙整成證據檔（scratchpad 工具；彙整規則全在本檔，數值一律來自原始量測，無手寫）。
-用法：python md_evidence.py <WT> <OUT> <RAW159> <RAW156>"""
-import hashlib, json, subprocess, sys
+用法：python md_evidence.py <WT> <OUT> <RAW159> <RAW156>（環境變數 MD_TOOLS_DIR＝三個工具所在目錄；MD_VENV_ROOT＝含 v159／v156 venv 的目錄）"""
+import hashlib, json, os, subprocess, sys
 from pathlib import Path
 WT, OUT, RAW159, RAW156 = Path(sys.argv[1]), sys.argv[2], sys.argv[3], sys.argv[4]
 sys.path.insert(0, str(WT))
 from tests.ui2_viewport import measure_viewport as MV
-TOOLS = Path("/tmp/o1a/b")
-SPD = "/tmp/claude-0/-home-user-my-stock-dashboard/67d9d0c3-e711-590a-b5f8-6f9f9ba66767/scratchpad"
+TOOLS = Path(os.environ.get("MD_TOOLS_DIR", "/tmp/o1a/b"))   # 可攜化：原寫死路徑保留為預設值
+SPD = os.environ.get("MD_VENV_ROOT", "/tmp/claude-0/-home-user-my-stock-dashboard/67d9d0c3-e711-590a-b5f8-6f9f9ba66767/scratchpad")   # 內含 v159／v156 venv
 
 def st_version(tag):
     return subprocess.run([f"{SPD}/v{tag}/bin/python", "-c", "import streamlit;print(streamlit.__version__)"], capture_output=True, text=True).stdout.strip()

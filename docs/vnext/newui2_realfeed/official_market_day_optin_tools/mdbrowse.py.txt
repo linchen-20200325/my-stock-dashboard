@@ -1,11 +1,11 @@
 """真瀏覽器驗證（scratchpad；不在 repo）：對「大盤當日資料」區塊在 390／1280／1440 × 多場景驗版面與行為。
-用法：python mdbrowse.py <WT> <PYV> <TAG> <OUT_JSON> [flagoff]"""
+用法：python mdbrowse.py <WT> <PYV> <TAG> <OUT_JSON> [flagoff]（環境變數 MD_TOOLS_DIR＝本工具與 launcher.py 所在目錄，預設 /tmp/o1a/b）"""
 import json, os, re, socket, subprocess, sys, time, urllib.request
 WT, PYV, TAG, OUT = sys.argv[1:5]
 MODE = sys.argv[5] if len(sys.argv) > 5 else "on"
 FLAGOFF = MODE == "flagoff"
 GATECLOSED = MODE == "gateclosed"
-SPD = "/tmp/o1a/b"
+SPD = os.environ.get("MD_TOOLS_DIR", "/tmp/o1a/b")   # 工具＋launcher 所在目錄（可攜化：原寫死路徑保留為預設值）
 sys.path.insert(0, WT)
 from playwright.sync_api import sync_playwright
 from tests.ui2_viewport import measure_viewport as MV
