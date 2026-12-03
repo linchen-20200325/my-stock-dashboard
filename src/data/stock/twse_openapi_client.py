@@ -14,6 +14,11 @@
 - **固定 URL 允許清單**：恰兩個端點、整串全等、不帶 query／fragment；任何其他 endpoint_id → `refused`，**不建 Session、不發請求**。
 - 獨立 `requests.Session`：`trust_env=False`（不讀環境 proxy／NETRC／CA 覆寫）、`proxies={}`、`verify=True`、`allow_redirects=False`
   （**任何 3xx 即拒絕**，不跟轉址）。每次呼叫新建、用完即關（不留 cookie／連線池）。
+- **非 200 回應的主體一個位元組都不讀**（O Gate Y2）：`requests` 2.x 即使 `allow_redirects=False`，`Session.send` 在回傳前仍會呼叫
+  `resolve_redirects(..., yield_requests=True)`，其中 `resp.content` 會把整個 3xx 主體讀完（無上限、`_attempt` 攔不到）。
+  因此 `_default_transport` 以 `hooks={"response": _reject_non_ok_response}` 在那一步**之前**（`dispatch_hook` 先於 `resolve_redirects`）
+  檢查狀態碼：只要 ≠ 200 就先 `close()` 該回應（關連線、不 drain），再丟固定短碼的內部例外；Session 由 `_default_transport` 關閉。
+  `_attempt` 既有的狀態碼判斷保留為第二道防線（注入的 transport 不經 hook）。
 - **單次嘗試、不 sleep、不重試**。**403／429 一律不重試、不降級直連、不走 NAS 中繼**（`proxy_helper.fetch_url` 的 403 降級＝繞過對方的拒絕，
   且有 proxy 時 `verify=False`，故不可用）。
 - `stream=True`＋**回應大小上限**（先檢 `Content-Length`，再限讀取量；解壓後位元組也計入）＋**總時限**；`Content-Type` 須為 JSON 類。
@@ -132,12 +137,36 @@ def _new_session():
     return s
 
 
+def _status_failure_code(status: Any) -> str:
+    """非 200 狀態碼 → 固定短碼（hook 與 `_attempt` 共用同一份判定）。429／5xx → transient；其餘（3xx／403／其他 4xx／非 int）→ rejected。"""
+    if isinstance(status, int) and not isinstance(status, bool) and (
+            status == _HTTP_TOO_MANY_REQUESTS or _HTTP_SERVER_ERROR_MIN <= status <= _HTTP_SERVER_ERROR_MAX):
+        return ERR_TRANSIENT
+    return ERR_REJECTED
+
+
+def _reject_non_ok_response(resp: Any, *args: Any, **kwargs: Any) -> Any:
+    """`requests` response hook（O Gate Y2）：狀態碼 ≠ 200 → 先 `close()`（不讀主體、不 drain），再丟固定短碼。
+
+    `Session.send` 的順序是 `adapter.send` → **`dispatch_hook("response")`** → `resolve_redirects`（內含 `resp.content` 讀整個 3xx 主體），
+    本 hook 在第二步就丟例外，所以第三步永遠不會執行；200 回應原樣放行。"""
+    status = getattr(resp, "status_code", None)
+    if isinstance(status, int) and not isinstance(status, bool) and status == _HTTP_OK:
+        return resp
+    try:
+        resp.close()
+    finally:
+        raise _Fail(_status_failure_code(status))
+
+
 def _default_transport(url: str, *, headers: dict, timeout: tuple):
-    """真網路 transport：回傳 `requests` 串流回應（呼叫端負責 close）。傳入 session 設定見 `_new_session`。"""
+    """真網路 transport：回傳 `requests` 串流回應（呼叫端負責 close）。傳入 session 設定見 `_new_session`。
+    非 200 回應由 response hook 在 `requests` 讀任何主體之前關閉並丟 `_Fail`（見 `_reject_non_ok_response`）；任何例外都先關 Session 再往上拋。"""
     session = _new_session()
     try:
         resp = session.get(url, headers=headers, timeout=timeout, stream=True,
-                           allow_redirects=False, verify=True, proxies={})
+                           allow_redirects=False, verify=True, proxies={},
+                           hooks={"response": _reject_non_ok_response})
     except BaseException:
         session.close()
         raise
@@ -195,9 +224,8 @@ def _attempt(url: str, transport: Callable) -> bytes:
         status = getattr(resp, "status_code", None)
         if isinstance(status, bool) or not isinstance(status, int):
             raise _Fail(ERR_REJECTED)
-        if status != _HTTP_OK:                           # HTTP 狀態先於一切判讀（含所有 3xx、403）；不重試、不降級
-            transient = status == _HTTP_TOO_MANY_REQUESTS or _HTTP_SERVER_ERROR_MIN <= status <= _HTTP_SERVER_ERROR_MAX
-            raise _Fail(ERR_TRANSIENT if transient else ERR_REJECTED)
+        if status != _HTTP_OK:                           # 第二道防線（真網路已由 hook 擋下）：HTTP 狀態先於一切判讀（含所有 3xx、403）；不重試、不降級
+            raise _Fail(_status_failure_code(status))
         hdrs = getattr(resp, "headers", None)
         if not _is_json_content_type(hdrs.get("Content-Type") if hdrs is not None else None):
             raise _Fail(ERR_REJECTED)
