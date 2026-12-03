@@ -1044,6 +1044,53 @@ def evidence_meta(repo: Path, chromium_version: str | None) -> dict:
             "playwright_version": pw, "chromium_version": chromium_version}
 
 
+# ── 瀏覽器對外請求計數（R23.178：量測期間瀏覽器不得有任何對外連線）────────────
+LOCAL_HOSTS = frozenset({"127.0.0.1", "localhost", "::1", "[::1]"})
+_NETWORK_SCHEMES = frozenset({"http", "https", "ws", "wss"})
+
+
+def external_request_urls(urls, allowed_hosts) -> list[str]:
+    """純函式：回傳 `urls` 中「網路協定（http／https／ws／wss）且主機不在 `allowed_hosts`」者。
+    `data:`／`blob:`／`about:` 不是網路請求，不計。主機取不出來的網路 URL 視為外部（fail closed，不默默放行）。"""
+    from urllib.parse import urlsplit
+    out = []
+    for u in urls:
+        sp = urlsplit(u)
+        if sp.scheme.lower() not in _NETWORK_SCHEMES:
+            continue
+        if (sp.hostname or "").lower() not in allowed_hosts:
+            out.append(u)
+    return out
+
+
+class RequestLog:
+    """掛在 Playwright page 上，記錄每個 request／websocket 的 URL；`report()` 產出寫進證據 meta 的對外請求計數。"""
+
+    def __init__(self, base_url: str):
+        from urllib.parse import urlsplit
+        host = (urlsplit(base_url).hostname or "").lower()
+        self.allowed = frozenset(LOCAL_HOSTS | ({host} if host else set()))
+        self.urls: list[str] = []
+
+    def attach(self, page) -> None:
+        page.on("request", lambda r: self.urls.append(r.url))
+        page.on("websocket", lambda ws: self.urls.append(ws.url))
+
+    def report(self) -> dict:
+        ext = external_request_urls(self.urls, self.allowed)
+        from urllib.parse import urlsplit
+        return {"count": len(ext), "total_requests": len(self.urls),
+                "hosts": sorted({(urlsplit(u).hostname or u) for u in ext}), "allowed_hosts": sorted(self.allowed)}
+
+
+def with_request_summary(summary: dict, req_report: dict) -> dict:
+    """把對外請求計數併入 summary；> 0 時 `failed` 多一項（讓 CLI exit code 與證據測試判紅，不靠人讀）。"""
+    out = {**summary, "external_requests": req_report["count"]}
+    if req_report["count"] > 0:
+        out["failed"] = [*summary["failed"], f"external_requests={req_report['count']}"]
+    return out
+
+
 # ── 驅動 ──────────────────────────────────────────────────────────────────
 def _free_port() -> int:
     with socket.socket() as s:
@@ -1155,6 +1202,7 @@ def run_measurements(url: str, out: Path | None, shots: str = "all", server_pyth
     from tests.fixtures.ui2_fake_harness import ACCOUNT_LABELS as _ACCOUNT_LABELS, SCENARIO_LABELS as _SCENARIO_LABELS
 
     results: list[dict] = []
+    reqlog = RequestLog(url)
 
     def shot(page, vp_name, pid, scenario, suffix=""):
         if out is not None and _want_shot(shots, vp_name, scenario):
@@ -1164,6 +1212,7 @@ def run_measurements(url: str, out: Path | None, shots: str = "all", server_pyth
         browser = launch_chromium(p)
         for vp_name, (vw, vh) in VIEWPORTS.items():
             page = browser.new_page(viewport={"width": vw, "height": vh})
+            reqlog.attach(page)
             page.goto(_dev_url(url))
             page.wait_for_selector(".ui2-qa", timeout=40000)
             # No-Fake（R23.177）：伺服器必須是 FAKE 夾具 launcher（`FAKE_LAUNCHER_REL`）；產品入口沒有「資料來源」控制可選。
@@ -1200,14 +1249,17 @@ def run_measurements(url: str, out: Path | None, shots: str = "all", server_pyth
         streamlit_version = streamlit_version or _streamlit_version(server_python)
         chromium_version = browser.version
         browser.close()
-    summary = {"states": len(results), "passed": sum(r["pass"] for r in results),
-               "failed": [f"{r['viewport_name']}/{r['page']}/{r['scenario']}/{r.get('mode')}/{r.get('account')}"
-                          for r in results if not r["pass"]]}
-    return {"meta": {"tool": "tests/ui2_viewport/measure_viewport.py", "streamlit_version": streamlit_version,
+    summary = with_request_summary(
+        {"states": len(results), "passed": sum(r["pass"] for r in results),
+         "failed": [f"{r['viewport_name']}/{r['page']}/{r['scenario']}/{r.get('mode')}/{r.get('account')}"
+                    for r in results if not r["pass"]]}, reqlog.report())
+    return {"meta": {"tool": "tests/ui2_viewport/measure_viewport.py", "feed": "fake", "evidence_kind": FIXTURE_EVIDENCE_KIND,
+                     "streamlit_version": streamlit_version,
                      **evidence_meta(Path(__file__).resolve().parents[2], chromium_version),
+                     "external_requests": reqlog.report(),
                      "viewports": {k: list(v) for k, v in VIEWPORTS.items()}, "nav_mobile_h": NAV_MOBILE_H,
                      "thresholds": THRESHOLDS,
-                     "note": "全部場景為 FAKE（測試夾具 launcher 驅動；非產品證據、非產品驗收）；量測值未四捨五入的原始 px 於 elements／nav；門檻不自創（見 thresholds.source）。"},
+                     "note": "fixture-driven, not product evidence：全部場景為 FAKE（測試夾具 launcher 驅動；非產品證據、非產品驗收）；量測值未四捨五入的原始 px 於 elements／nav；門檻不自創（見 thresholds.source）。"},
             "summary": summary, "results": results}
 
 
@@ -1230,6 +1282,26 @@ _JS_ITEMS_ROWS = r"""
 """
 
 
+def height_is_stable(samples: list[float], need: int = 3, eps: float = 0.5) -> bool:
+    """純函式：最後 `need` 次取樣的最大差 ≤ `eps` 才算穩定（取樣不足 `need` 次一律不穩定）。"""
+    return len(samples) >= need and max(samples[-need:]) - min(samples[-need:]) <= eps
+
+
+def wait_height_stable(page, *, interval_ms: int = 120, max_ms: int = 4000) -> list[float]:
+    """展開／收合後等版面高度穩定再量（取代固定 sleep；只在量測前多等，不放寬任何判定）。
+    連續 3 次取樣 `document.documentElement.scrollHeight` 差 ≤ 0.5px 即穩定；逾時（`max_ms`）仍不穩定 → 回傳最後取樣給呼叫端，量測照常執行
+    （不吞掉：後續判定若因高度未穩而超標，會如實判紅）。"""
+    samples: list[float] = []
+    waited = 0
+    while waited <= max_ms:
+        samples.append(float(page.evaluate("() => document.documentElement.scrollHeight")))
+        if height_is_stable(samples):
+            break
+        page.wait_for_timeout(interval_ms)
+        waited += interval_ms
+    return samples
+
+
 def measure_items_expanded(page, vw: int, vh: int) -> dict | None:
     """🗂 資料頁：點開「各項明細」→ 量展開後的內容高度／橫向捲動／列數與逐列文字 → 再收合（⛔ 影響之後的量測）。
     頁上沒有該 expander（例：降級頁以外的 FAKE 軸）→ None。"""
@@ -1239,7 +1311,7 @@ def measure_items_expanded(page, vw: int, vh: int) -> dict | None:
     summary = page.locator('[data-testid="stExpander"] summary', has_text=ITEMS_EXPANDER_TITLE)
     summary.scroll_into_view_if_needed()
     summary.click()
-    page.wait_for_timeout(350)
+    wait_height_stable(page)
     m = measure_state(page, vw, vh)
     after = page.evaluate(_JS_ITEMS_ROWS)
     line = _nav_line(m)
@@ -1420,6 +1492,10 @@ def measure_kbar_period_60(page, vw: int, vh: int, streamlit_version: str) -> di
             "restored_to_20_bars": back, "failures": fails}
 
 
+#: 證據性質標記（寫進 meta；測試以它區分「現行產品證據」與「夾具驅動的版面回歸量測」）。
+REAL_EVIDENCE_KIND = "product: Real-data Preview"
+FIXTURE_EVIDENCE_KIND = "fixture-driven, not product evidence"
+
 REAL_META_NOTE = ("Real-data Preview（唯讀）：目前僅部分台股資料已接入；其餘資料依各卡片狀態顯示。"
                   "本報告記錄量測當下的資料及畫面狀態，不代表即時或正式生產環境。")
 
@@ -1435,10 +1511,12 @@ def _run_real(url: str, out: Path | None, shots: str, server_python: str | None,
 
     streamlit_version = streamlit_version or _streamlit_version(server_python)    # 量測前先取實際載入的版本（方向鍵分流用）
     results: list[dict] = []
+    reqlog = RequestLog(url)
     with sync_playwright() as p:
         browser = launch_chromium(p)
         for vp_name, (vw, vh) in VIEWPORTS.items():
             page = browser.new_page(viewport={"width": vw, "height": vh})
+            reqlog.attach(page)
             page.goto(url)       # No-Fake（R23.177）：產品入口一律 Real、沒有開發面／資料來源控制，直接開頁
             page.wait_for_selector(".ui2-qa", timeout=40000)
             for pid in PAGE_IDS:
@@ -1475,11 +1553,13 @@ def _run_real(url: str, out: Path | None, shots: str, server_python: str | None,
         streamlit_version = streamlit_version or _streamlit_version(server_python)
         chromium_version = browser.version
         browser.close()
-    summary = {"states": len(results), "passed": sum(r["pass"] for r in results),
-               "failed": [f"{r['viewport_name']}/{r['page']}/{r['scenario']}/{r.get('mode')}"
-                          for r in results if not r["pass"]]}
-    return {"meta": {"tool": "tests/ui2_viewport/measure_viewport.py", "feed": "real",
+    summary = with_request_summary(
+        {"states": len(results), "passed": sum(r["pass"] for r in results),
+         "failed": [f"{r['viewport_name']}/{r['page']}/{r['scenario']}/{r.get('mode')}"
+                    for r in results if not r["pass"]]}, reqlog.report())
+    return {"meta": {"tool": "tests/ui2_viewport/measure_viewport.py", "feed": "real", "evidence_kind": REAL_EVIDENCE_KIND,
                      **evidence_meta(Path(__file__).resolve().parents[2], chromium_version),
+                     "external_requests": reqlog.report(),
                      "streamlit_version": streamlit_version,
                      "viewports": {k: list(v) for k, v in VIEWPORTS.items()}, "nav_mobile_h": NAV_MOBILE_H,
                      "thresholds": THRESHOLDS,
