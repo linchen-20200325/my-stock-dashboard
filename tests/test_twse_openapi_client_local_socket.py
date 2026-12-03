@@ -28,18 +28,23 @@ SMALL_READ_LIMIT = 256 * 1024
 GOOD_JSON = b'[{"Date":"1151202","TradeVolume":"1","TradeValue":"2","Transaction":"3","TAIEX":"21000.50","Change":"-1.00"}]'
 
 
-# ───────────────────────── 本機伺服器（單次連線）─────────────────────────
+# ───────────────────────── 本機伺服器（可多次連線、如實計數）─────────────────────────
 class OneShotServer:
-    """在 127.0.0.1 隨機埠接受**一個**連線：讀完請求標頭後呼叫 `behaviour(conn, state)`；送不出去（對方已關）即結束。"""
+    """在 127.0.0.1 隨機埠**持續** accept（QA Y-3：舊版只 accept 一次，後續連線卡在 backlog、不被計數 → `connections == 1` 抓不到多打）。
 
-    def __init__(self, behaviour):
-        self.behaviour = behaviour
+    每個連線各開一個處理執行緒：讀完請求標頭後呼叫 `behaviours[第 i 個連線]`（超出清單長度者沿用最後一個）；送不出去（對方已關）即結束。
+    `state["connections"]` ＝ **實際 accept 到的連線數**（含多打的連線）。類名保留以免改動既有呼叫端。"""
+
+    def __init__(self, behaviour, *more_behaviours):
+        self.behaviours = (behaviour,) + more_behaviours
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         self.sock.bind(("127.0.0.1", 0))
-        self.sock.listen(4)
+        self.sock.listen(16)
         self.port = self.sock.getsockname()[1]
-        self.state = {"sent": 0, "connections": 0, "request": b"", "stop": threading.Event()}
+        self.state = {"sent": 0, "connections": 0, "request": b"", "requests": [], "stop": threading.Event()}
+        self._lock = threading.Lock()
+        self._handlers: list[threading.Thread] = []
         self.thread = threading.Thread(target=self._run, daemon=True)
         self.thread.start()
 
@@ -48,12 +53,22 @@ class OneShotServer:
         return f"http://127.0.0.1:{self.port}/v1/exchangeReport/FMTQIK"
 
     def _run(self):
-        self.sock.settimeout(30)
-        try:
-            conn, _ = self.sock.accept()
-        except OSError:
-            return
-        self.state["connections"] += 1
+        self.sock.settimeout(0.2)
+        while not self.state["stop"].is_set():
+            try:
+                conn, _ = self.sock.accept()
+            except socket.timeout:
+                continue
+            except OSError:
+                return
+            with self._lock:
+                idx = self.state["connections"]
+                self.state["connections"] += 1
+            h = threading.Thread(target=self._handle, args=(conn, self.behaviours[min(idx, len(self.behaviours) - 1)]), daemon=True)
+            self._handlers.append(h)
+            h.start()
+
+    def _handle(self, conn, behaviour):
         conn.settimeout(30)
         try:
             buf = b""
@@ -62,8 +77,10 @@ class OneShotServer:
                 if not part:
                     return
                 buf += part
-            self.state["request"] = buf
-            self.behaviour(conn, self.state)
+            with self._lock:
+                self.state["request"] = buf
+                self.state["requests"].append(buf)
+            behaviour(conn, self.state)
         except OSError:
             pass
         finally:
@@ -79,6 +96,8 @@ class OneShotServer:
         except OSError:
             pass
         self.thread.join(timeout=15)
+        for h in self._handlers:
+            h.join(timeout=15)
 
 
 def send(conn, state, data: bytes) -> None:
@@ -173,8 +192,8 @@ def sessions(monkeypatch):
 def serve(monkeypatch):
     servers: list = []
 
-    def _start(behaviour, endpoint=md.ENDPOINT_FMTQIK):
-        srv = OneShotServer(behaviour)
+    def _start(behaviour, *more_behaviours, endpoint=md.ENDPOINT_FMTQIK):
+        srv = OneShotServer(behaviour, *more_behaviours)
         servers.append(srv)
         monkeypatch.setitem(c.ALLOWED_URLS, endpoint, srv.url)        # 只在本測試內指向本機；其餘全走 production 預設路徑
         return srv
@@ -413,38 +432,61 @@ class TestDeadlineSocketFailsClosed:
 
 
 # ═════════════════════ 429 當日停止：真 socket → L1 → L3（注入時鐘） ═════════════════════
-class TestReal429StopsTheTaipeiDay:
-    """本機伺服器回真的 `429`（附 10 MB 主體）→ L1 `rejected`（只讀少量）→ L3 同一台北日期內不再連線（冷卻清除後亦然）；換台北日才再連。
-    連線次數以「伺服器 accept 到的連線數」量測（不是假 transport 的呼叫計數）。"""
+def _ok(conn, state):
+    send(conn, state, head("200 OK", {"Content-Type": "application/json", "Content-Length": str(len(GOOD_JSON)),
+                                       "Connection": "close"}) + GOOD_JSON)
 
-    def _read(self, svc, MD, now):
+
+@pytest.fixture
+def clocks(monkeypatch):
+    """L1 蓋 `fetched_at` 用的時鐘與 L3 注入的 `now` 同步（否則 L1 讀真實時間，兩邊台北日不一致）。回傳可改寫的 `[now]`。"""
+    clock = [datetime(2026, 12, 2, 15, 0, tzinfo=timezone.utc)]
+
+    class _L1Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            n = clock[0].astimezone(tz) if tz is not None else clock[0]
+            return cls(n.year, n.month, n.day, n.hour, n.minute, n.second, n.microsecond, tzinfo=n.tzinfo)
+    monkeypatch.setattr(c, "datetime", _L1Clock)
+    return clock
+
+
+class TestReal429StopsTheTaipeiDay:
+    """本機伺服器回真的 `429`（附 10 MB 主體）→ L1 `rejected`（只讀少量）→ L3 同一台北日期內不再連線；換台北日才再連。
+    連線次數＝**同一台**本機伺服器實際 accept 到的連線數（QA Y-3：伺服器可多次 accept 並如實計數，多打一次就會被數到）。"""
+
+    @staticmethod
+    def _read(svc, MD, state, clock, now):
         from shared.ui2_contract.local_lookup_request import LocalProof
+        clock[0] = now
         proof = LocalProof(bind_address="127.0.0.1", headers_present=True, request_host="127.0.0.1", proxy_header_names=())
         return svc.run_official_market_day(MD.MarketDayRequest(op="read", proof=proof), environ={MD.ENV_FLAG_OFFICIAL_MARKET_DAY: "1"},
-                                           now=now, state=self.state, os_name="posix", cwd="/tmp/o1a-fake-cwd", repo_root="/tmp/o1a-fake-repo")
+                                           now=now, state=state, os_name="posix", cwd="/tmp/o1a-fake-cwd", repo_root="/tmp/o1a-fake-repo")
 
-    def test_a_real_429_stops_every_connection_for_the_rest_of_the_taipei_day(self, serve, client_reads):
+    @staticmethod
+    def _settle():
+        time.sleep(0.3)                                          # 讓多打的連線（若有）被 accept 並計數
+
+    def test_a_real_429_stops_every_connection_for_the_rest_of_the_taipei_day(self, serve, client_reads, clocks):
         import src.services.official_market_day_service as svc
         from shared.ui2_contract import official_market_day as MD
         from shared.ui2_contract.models import FieldState
-        self.state = svc.MarketDayState()
-        day1 = serve(big_body_after("429 Too Many Requests", {"Retry-After": "1"}))
+        state = svc.MarketDayState()
+        srv = serve(big_body_after("429 Too Many Requests", {"Retry-After": "1"}), _ok)
         a = datetime(2026, 12, 2, 15, 0, tzinfo=timezone.utc)                         # 台北 12-02 23:00
-        r1 = self._read(svc, MD, a)
+        r1 = self._read(svc, MD, state, clocks, a)
         assert r1.vm.state is FieldState.UNAVAILABLE and r1.vm.status_text == "讀取失敗"   # 既有文案，未新增
-        assert day1.state["connections"] == 1 and self.state.rejected_days == {"2026-12-02"}
+        self._settle()
+        assert srv.state["connections"] == 1 and state.rejected_days == {"2026-12-02"}
         assert client_reads["bytes"] <= SMALL_READ_LIMIT, client_reads["bytes"]
-        for minutes in (0, 1, 30, 59):                                                  # 仍是台北 12-02
-            c._DEFAULT_COOLDOWN.clear()                                                 # 模擬 L1 冷卻已過期
-            assert self._read(svc, MD, a + timedelta(minutes=minutes, seconds=59 if minutes == 59 else 0)).vm.state is FieldState.UNAVAILABLE
-        time.sleep(0.2)
-        assert day1.state["connections"] == 1                                           # 同一台北日：零新連線
+        for minutes, seconds in ((0, 0), (1, 0), (30, 0), (59, 59)):                    # 仍是台北 12-02
+            c._DEFAULT_COOLDOWN.clear()                                                 # 模擬 L1 冷卻已過期：擋住上游的只能是 L3 當日停止
+            r = self._read(svc, MD, state, clocks, a + timedelta(minutes=minutes, seconds=seconds))
+            assert r.vm.state is FieldState.UNAVAILABLE
+        self._settle()
+        assert srv.state["connections"] == 1, srv.state["connections"]                  # 同一台北日：零新連線（多打會被同一台伺服器數到）
 
-        def ok(conn, state):
-            send(conn, state, head("200 OK", {"Content-Type": "application/json", "Content-Length": str(len(GOOD_JSON)),
-                                               "Connection": "close"}) + GOOD_JSON)
-        day2 = serve(ok)                                                                # 換台北日：允許再試（新伺服器只為計數）
         c._DEFAULT_COOLDOWN.clear()
-        r2 = self._read(svc, MD, datetime(2026, 12, 2, 16, 0, tzinfo=timezone.utc))    # 台北 12-03 00:00（UTC 日期仍是 12-02）
-        assert day2.state["connections"] == 1 and r2.vm.state is FieldState.OK
-        assert day1.state["connections"] == 1
+        r2 = self._read(svc, MD, state, clocks, datetime(2026, 12, 2, 16, 0, tzinfo=timezone.utc))   # 台北 12-03 00:00（UTC 日期仍是 12-02）
+        self._settle()
+        assert srv.state["connections"] == 2 and r2.vm.state is FieldState.OK          # 換台北日：允許再試，恰 1 次
