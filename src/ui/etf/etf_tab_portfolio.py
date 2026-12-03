@@ -194,7 +194,8 @@ def render_etf_portfolio(gemini_fn=None):
     # ── 結構化表單輸入（取代 text_area）─────────────────────
     # P2 v19.202(user 指派「輸入持股組合分析移到戰情室」):輸入來源改**優先帶入
     # 📁 組合管理的真實持股**(戰情室 bridge 寫入 etf_portfolio_rows),解稽核發現的
-    # 「手打範例列與持股脫節 → 工具鏈空轉」。未載入時才退回範例列供試玩。
+    # 「手打範例列與持股脫節 → 工具鏈空轉」。未載入時表格開空白(R23.177/R23.179 No-Fake:
+    # 不得有硬編範例持股列;使用者仍可在 data_editor 新增真實輸入列)。
     # ⚠️ Streamlit data_editor 帶 key 後,使用者一旦編輯即以 widget state 為準,此 seed
     # 僅影響「該持股組首次渲染」;要重帶最新持股用下方 🔄 以持股組簽章重置 editor key。
     _pf_seed = [r for r in (st.session_state.get('etf_portfolio_rows') or [])
@@ -208,12 +209,13 @@ def render_etf_portfolio(gemini_fn=None):
         })
         st.caption(f'✅ 已帶入 📁 組合管理的持股（{len(_pf_seed)} 檔;可微調,目標比例仍需自填）。')
     else:
-        st.caption('（📁 組合管理未載入 → 表格開在範例列。先到 💼 我的持股戰情室 / 📁 組合管理 '
+        st.caption('（📁 組合管理未載入。先到 💼 我的持股戰情室 / 📁 組合管理 '
                    '載入持股,即可自動帶入真實部位。）')
+        # 空表(三欄 + dtype 與 seed 路徑一致:代號 object、張數/均價 float64),不含任何假列。
         _default_df = pd.DataFrame({
-            '股票代號':       ['0050.TW', '00713.TW', 'BND', '00878.TW'],
-            '持有張數':       [1.0, 0.5, 0.2, 2.0],
-            '平均買入價格':   [135.50, 82.30, 72.50, 20.10],
+            '股票代號':       pd.Series([], dtype='object'),
+            '持有張數':       pd.Series([], dtype='float64'),
+            '平均買入價格':   pd.Series([], dtype='float64'),
         })
     # B5-a v19.180:再平衡的「目標」必須由使用者給。原碼拿現況當目標 → 偏離恆 0 →
     # 永遠印「✅ 無需再平衡」(§1 假綠燈)。選填欄:留白 = 明說「沒設定」而非 0。
@@ -224,10 +226,10 @@ def render_etf_portfolio(gemini_fn=None):
         _default_df[TARGET_PCT_COL] = pd.Series(
             [float('nan')] * len(_default_df), dtype='float64')
     # editor key 綁「持股組簽章」→ 從 📁 組合管理重新載入(持股變動)時 editor 以新持股重 seed;
-    # 同一持股組內的手動微調照常保留(key 不變)。無 seed(範例列)→ 固定 'example'。
+    # 同一持股組內的手動微調照常保留(key 不變)。無 seed(空表)→ 固定 'empty'。
     import hashlib as _hl_pf
     _sig_raw = ('|'.join(f"{r['ticker']}:{float(r['lots']):g}:{float(r['avg_price']):g}"
-                         for r in _pf_seed) if _pf_seed else 'example')
+                         for r in _pf_seed) if _pf_seed else 'empty')
     _editor_sig = _hl_pf.md5(_sig_raw.encode()).hexdigest()[:10]
     edited_df = st.data_editor(
         _default_df, num_rows='dynamic', hide_index=True,

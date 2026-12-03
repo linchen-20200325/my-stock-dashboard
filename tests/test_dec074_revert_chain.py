@@ -2317,6 +2317,10 @@ def dec074_restore_edu_text(mp) -> None:
     #   同理暫時換回修前原文（現行內容由 tests/test_issue1208_pr2_revert_chain.py 釘住）。
     from tests.test_issue1208_pr2_revert_chain import i1208pr2_restore_edu_text
     i1208pr2_restore_edu_text(mp)
+    # 📌 R23.179 S4-3（2026-12-03；有意識的接鏈，⛔ 不是漏改）：教學表刪無來源的「標準化指數」欄；
+    #   同理暫時換回修前原文（現行內容由 tests/test_s4_no_fake_legacy_ui.py 釘住）。
+    from tests.test_s4_revert_chain import s4_restore_edu_text
+    s4_restore_edu_text(mp)
 
 
 def _rel(file_path) -> str:
