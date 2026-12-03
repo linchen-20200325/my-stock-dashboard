@@ -22,6 +22,7 @@ from shared.ui2_contract.quote_view import CHIP_TEXT, NOTICE_TEXT, QuoteViewStat
 from src.ui2.components import html as H
 from src.ui2.shell.app import lookup_flag_on
 from src.ui2.views import target as TG
+from tests.fixtures.ui2_fake_harness import LAUNCHER as FAKE_LAUNCHER  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 GOLDEN = ROOT / "tests" / "fixtures" / "ui2_lookup_p1_flag_off_golden.json"
@@ -36,8 +37,7 @@ def _clean_env(monkeypatch):
 def _app(*, env=None, secret=None, scenario="cold", mode=MODE_CURATED, monkeypatch=None) -> AppTest:
     if env is not None:
         monkeypatch.setenv("UI2_LOOKUP_INPUT", env)
-    at = AppTest.from_file(str(ROOT / "app_ui2.py"), default_timeout=60)
-    at.session_state["ui2_feed"] = "fake"
+    at = AppTest.from_file(str(FAKE_LAUNCHER), default_timeout=60)
     at.session_state["ui2_page"] = P4_TARGET
     at.session_state["ui2_scenario"] = scenario
     at.session_state["ui2_target_mode"] = mode
@@ -134,8 +134,7 @@ def test_secrets_read_error_is_off(monkeypatch):
 
 
 def test_ui2_dev_is_not_an_authorization(monkeypatch):
-    at = AppTest.from_file(str(ROOT / "app_ui2.py"), default_timeout=60)
-    at.session_state["ui2_feed"] = "fake"
+    at = AppTest.from_file(str(FAKE_LAUNCHER), default_timeout=60)
     at.session_state["ui2_page"] = P4_TARGET
     at.query_params["ui2_dev"] = "1"
     at.run(timeout=60)

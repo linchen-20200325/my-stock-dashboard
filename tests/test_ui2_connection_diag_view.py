@@ -224,7 +224,7 @@ def test_dispatch_only_data_view_takes_diag_check():
 
 
 def test_localized_copy_correction_is_minimal():
-    from src.services.ui2.data_page import R_DATA_NOT_WIRED, data_page_canonical
+    from tests.fixtures.ui2_scenarios import R_DATA_NOT_WIRED, data_page_canonical      # FAKE 資料頁原文案住在夾具（No-Fake R23.177）
     assert R_DATA_NOT_WIRED == "完整資料健康度尚未開放；本區僅檢查連線，不代表資料已更新" == D.TEXT_DIAG_HEALTH_NOT_OPEN
     c = data_page_canonical()
     assert "不顯示任何來源狀態" not in str(c)

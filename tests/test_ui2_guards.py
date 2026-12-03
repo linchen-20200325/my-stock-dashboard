@@ -24,12 +24,15 @@ from shared.ui2_contract import text as T
 from shared.ui2_contract.models import (
     CapabilityState, CardVM, FieldState, FieldVM, FreshnessInfo, JudgementState, PageVM,
 )
-from shared.ui2_contract.pages import PAGE_IDS, SCENARIO_IDS
+from shared.ui2_contract.pages import PAGE_IDS
+from tests.fixtures.ui2_fake_contract import SCENARIO_IDS  # noqa: E402
 from shared.ui2_contract.tones import ChipTone
 from src.services.ui2 import market_vm, vm_common
-from src.services.ui2.preview_feed import get_preview_page_vm
-from src.services.ui2.scenarios import fake_canonical
+from tests.fixtures.ui2_preview_feed import (  # noqa: E402
+    build_market_page_vm as fixture_build_market_page_vm, build_page_vm as fixture_build_page_vm, get_preview_page_vm)
+from tests.fixtures.ui2_scenarios import fake_canonical
 from src.ui2.components import html as H
+from tests.fixtures import ui2_fake_contract as FC  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 
@@ -836,16 +839,16 @@ def check_slice_independence(build, tops=(None, 0, 2, 5, 10, 99)) -> list[str]:
 
 def test_g3_context_independent_of_top_n():
     canon = fake_canonical("p4_market", "loaded")
-    assert check_slice_independence(lambda t: market_vm.build_market_page_vm(canon, top_n=t)) == []
-    assert len(market_vm.build_market_page_vm(canon, top_n=2).slice.visible_card_ids) == 2
-    assert len(market_vm.build_market_page_vm(canon, top_n=None).context.cards) == 6
+    assert check_slice_independence(lambda t: fixture_build_market_page_vm(canon, top_n=t)) == []
+    assert len(fixture_build_market_page_vm(canon, top_n=2).slice.visible_card_ids) == 2
+    assert len(fixture_build_market_page_vm(canon, top_n=None).context.cards) == 6
 
 
 def test_g3_guard_has_teeth():
     canon = fake_canonical("p4_market", "loaded")
 
     def leaky(top_n):            # 違憲 builder：讓 top_n 截掉 context 的卡
-        vm = market_vm.build_market_page_vm(canon, top_n=top_n)
+        vm = fixture_build_market_page_vm(canon, top_n=top_n)
         if top_n is None:
             return vm
         return replace(vm, context=replace(vm.context, cards=vm.context.cards[:top_n]))
@@ -897,7 +900,7 @@ def test_canonical_cannot_inject_an_action(page):
     c = fake_canonical(page, "loaded")
     c["action_needed"] = {"label": "是否需要行動", "value": "今日無需調整"}
     with pytest.raises(ValueError):
-        vm_common.build_page_vm(c)
+        fixture_build_page_vm(c)
 
 
 @pytest.mark.parametrize("page", PAGE_IDS)
@@ -920,12 +923,12 @@ def test_risk_cap_is_always_undeterminable_and_exposure_is_never_invented(page, 
 @pytest.mark.parametrize("scenario", SCENARIO_IDS)
 def test_everything_is_labelled_fake(page, scenario):
     vm = get_preview_page_vm(page, scenario)
-    assert vm.is_fake and vm.banner_text == T.PREVIEW_BANNER_TEXT
+    assert vm.is_fake and vm.banner_text == FC.PREVIEW_BANNER_TEXT
     for f in _all_fields(vm):
         if f.freshness.as_of is not None:
-            assert f.freshness.as_of.startswith(T.FAKE_SOURCE_PREFIX)
+            assert f.freshness.as_of.startswith(FC.FAKE_SOURCE_PREFIX)
         if f.freshness.source is not None:
-            assert f.freshness.source.startswith(T.FAKE_SOURCE_PREFIX)
+            assert f.freshness.source.startswith(FC.FAKE_SOURCE_PREFIX)
 
 
 def test_primary_cta_is_disabled_in_preview():
@@ -952,11 +955,11 @@ def test_scenarios_cover_the_required_six():
 
 def test_market_vm_rejects_wrong_page_and_wrong_cards():
     with pytest.raises(ValueError):
-        market_vm.build_market_page_vm(fake_canonical("p4_hold", "loaded"))
+        fixture_build_market_page_vm(fake_canonical("p4_hold", "loaded"))
     c = fake_canonical("p4_market", "loaded")
     c["cards"] = c["cards"][:-1]
     with pytest.raises(ValueError):
-        market_vm.build_market_page_vm(c)
+        fixture_build_market_page_vm(c)
 
 
 def test_vm_dataclasses_are_frozen():
@@ -1189,7 +1192,7 @@ CAPABILITY_MARKER_ALLOWLIST = (
     "shared/ui2_contract/models.py",          # 定義
     "shared/ui2_contract/text.py",            # 字樣
     "src/services/ui2/vm_common.py",          # Preview 期 Aggregator 未實作的動作欄
-    "src/services/ui2/scenarios.py",          # FAKE scenario
+    # （原列 `src/services/ui2/scenarios.py`〔FAKE scenario〕：No-Fake R23.177 後移至 tests/fixtures，不再是產品檔，allowlist 同步縮小）
     "src/ui2/components/html.py",             # 渲染（只上色，不產生）
     # NUI2-REAL-FEED（2026-11-03；明確、經審查的擴充）：Real-data Preview 未接線欄位＝capability `⬜ 尚未提供`＋原因
     # （⛔ FAKE 值、⛔ 補 0／中性）。同屬 Preview-only；cutover 前清零規則不變（`NUI2-CAPABILITY-MARKER-CUTOVER-ZERO`）。
@@ -1497,20 +1500,24 @@ def test_dec130_ui2_dev_guard_allows_flag_that_only_gates_the_dev_surface():
 # ════════════════════════════════════════════════════════════════════
 def test_1202_banner_for_rejects_fake_canonical_with_real_scenario():
     from shared.ui2_contract.pages import SCENARIO_REAL
-    with pytest.raises(ValueError, match="FAKE canonical 不得使用 real 場景 id"):
+    with pytest.raises(ValueError, match="不接受 is_fake canonical"):
         vm_common._banner_for({"is_fake": True, "scenario": SCENARIO_REAL})
 
 
 @pytest.mark.parametrize("scenario", SCENARIO_IDS)
 def test_1202_banner_for_rejects_non_fake_canonical_with_fake_scenario(scenario):
-    with pytest.raises(ValueError, match="非 FAKE canonical 不得使用 FAKE 場景 id"):
+    with pytest.raises(ValueError, match="非 Real canonical 不得使用場景 id"):
         vm_common._banner_for({"is_fake": False, "scenario": scenario})
     with pytest.raises(ValueError):                    # is_fake 缺省＝False，同樣擋
         vm_common._banner_for({"scenario": scenario})
+    with pytest.raises(ValueError, match="不接受 is_fake canonical"):      # No-Fake（R23.177）：標成 FAKE 的 canonical 一律拒收
+        vm_common._banner_for({"is_fake": True, "scenario": scenario})
 
 
-def test_1202_banner_for_accepts_the_two_legal_axes():
+def test_1202_banner_for_accepts_only_the_real_axis_and_no_axis():
+    """反轉（原：兩條合法軸＝FAKE／Real）：No-Fake 之後只有 Real 軸與『無軸』合法；FAKE 軸（is_fake=True）已不存在。"""
     from shared.ui2_contract.pages import SCENARIO_REAL
-    assert vm_common._banner_for({"is_fake": True, "scenario": SCENARIO_IDS[0]}) == T.PREVIEW_BANNER_TEXT
     assert vm_common._banner_for({"is_fake": False, "scenario": SCENARIO_REAL}) == T.REAL_PREVIEW_BANNER_TEXT
     assert vm_common._banner_for({"is_fake": False, "scenario": None}) is None
+    with pytest.raises(ValueError):
+        vm_common._banner_for({"is_fake": True, "scenario": SCENARIO_IDS[0]})

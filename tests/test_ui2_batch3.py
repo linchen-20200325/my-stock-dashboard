@@ -23,14 +23,12 @@ import pytest
 
 from shared.ui2_contract import text as T
 from shared.ui2_contract.models import CapabilityState, FieldState, FieldVM, JudgementState, PageVM
-from shared.ui2_contract.pages import (
-    ACCOUNT_IDS, ACCOUNT_SIGNED_IN, ACCOUNT_SIGNED_OUT, ACCOUNT_UNAVAILABLE, MODE_CURATED, MODE_IDS,
-    MODE_LABELS, MODE_LOOKUP, P4_HOLD, P4_ME, P4_MARKET, P4_TARGET, PAGE_IDS, SCENARIO_IDS,
-)
+from shared.ui2_contract.pages import MODE_CURATED, MODE_IDS, MODE_LABELS, MODE_LOOKUP, P4_HOLD, P4_ME, P4_MARKET, P4_TARGET, PAGE_IDS
+from tests.fixtures.ui2_fake_contract import ACCOUNT_IDS, ACCOUNT_SIGNED_IN, ACCOUNT_SIGNED_OUT, ACCOUNT_UNAVAILABLE, SCENARIO_IDS  # noqa: E402
 from src.services.ui2 import vm_common
-from src.services.ui2.market_vm import build_market_page_vm
-from src.services.ui2.preview_feed import get_preview_page_vm
-from src.services.ui2.scenarios import fake_canonical
+from tests.fixtures.ui2_preview_feed import build_market_page_vm, build_page_vm as fixture_build_page_vm
+from tests.fixtures.ui2_preview_feed import get_preview_page_vm
+from tests.fixtures.ui2_scenarios import fake_canonical
 from src.ui2.components import html as H
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -145,7 +143,7 @@ def test_conclusion_and_main_risk_only_on_market_page():
                           ("main_risk", {"label": "今日主要風險", "value": "x"})):
             bad = dict(c, **{key: spec})
             with pytest.raises(ValueError):
-                vm_common.build_page_vm(bad)
+                fixture_build_page_vm(bad)
 
 
 _VM_DIRECTION_SOURCES = [p for p in UI2_FILES]
@@ -235,9 +233,8 @@ def test_main_risk_directly_follows_first_screen_block_in_one_l1_container():
 def _market_dom_order(scenario: str) -> list[str]:
     """整頁實際渲染的元素順序（AppTest；每個元素一個標記）。"""
     from streamlit.testing.v1 import AppTest
-    at = AppTest.from_file(str(ROOT / "app_ui2.py"), default_timeout=60)
-    at.session_state["ui2_feed"] = "fake"   # D2-A：本測試依賴 FAKE 場景，明示指定（預設已改 Real）
-    at.query_params["ui2_dev"] = "1"          # P1：場景／帳戶切換控制只在開發面（?ui2_dev=1）
+    at = AppTest.from_file(str(FAKE_LAUNCHER), default_timeout=60)
+    at.query_params["ui2_dev"] = "1"          # 測試 harness：場景／帳戶切換控制只在 `?ui2_dev=1` 畫出（測試夾具 launcher 專用；產品沒有）
     at.run(timeout=60)
     at.selectbox(key="ui2_scenario").set_value(scenario).run(timeout=60)
     assert not at.exception
@@ -264,9 +261,8 @@ def test_main_risk_is_not_interleaved_by_expanders_in_the_real_page(scenario):
     assert first_after and first_after[0] != "expander"
     # 今日主要風險與四問同在 ui2-m-l1 這一個元素內（不可能被其他元素插隊）
     from streamlit.testing.v1 import AppTest
-    at = AppTest.from_file(str(ROOT / "app_ui2.py"), default_timeout=60)
-    at.session_state["ui2_feed"] = "fake"   # D2-A：本測試依賴 FAKE 場景，明示指定（預設已改 Real）
-    at.query_params["ui2_dev"] = "1"          # P1：場景／帳戶切換控制只在開發面（?ui2_dev=1）
+    at = AppTest.from_file(str(FAKE_LAUNCHER), default_timeout=60)
+    at.query_params["ui2_dev"] = "1"          # 測試 harness：場景／帳戶切換控制只在 `?ui2_dev=1` 畫出（測試夾具 launcher 專用；產品沒有）
     at.run(timeout=60)
     at.selectbox(key="ui2_scenario").set_value(scenario).run(timeout=60)
     l1 = [m.value for m in at.markdown if 'class="ui2-m-l1"' in m.value]
@@ -308,9 +304,8 @@ def test_unknown_mode_is_rejected():
 
 def _at_target(scenario: str):
     from streamlit.testing.v1 import AppTest
-    at = AppTest.from_file(str(ROOT / "app_ui2.py"), default_timeout=60)
-    at.session_state["ui2_feed"] = "fake"   # D2-A：本測試依賴 FAKE 場景，明示指定（預設已改 Real）
-    at.query_params["ui2_dev"] = "1"          # P1：場景／帳戶切換控制只在開發面（?ui2_dev=1）
+    at = AppTest.from_file(str(FAKE_LAUNCHER), default_timeout=60)
+    at.query_params["ui2_dev"] = "1"          # 測試 harness：場景／帳戶切換控制只在 `?ui2_dev=1` 畫出（測試夾具 launcher 專用；產品沒有）
     at.run(timeout=60)
     at.selectbox(key="ui2_scenario").set_value(scenario).run(timeout=60)
     at.radio(key="ui2_page").set_value(P4_TARGET).run(timeout=60)
@@ -497,9 +492,11 @@ def test_me_three_account_states_have_the_right_primary_cta_and_disabled_actions
     assert vm.context.first_screen.primary_cta.enabled is False
     assert vm.context.account.actions and all(a.enabled is False for a in vm.context.account.actions)
     assert _PRIMARY[account] in [a.label for a in vm.context.account.actions]
-    h = H.account_actions_html(vm.context.account)
+    from tests.fixtures.ui2_fake_views import account_actions_html     # FAKE 專用元件已移到夾具（No-Fake R23.177；產品沒有）
+    h = account_actions_html(vm.context.account)
     assert h.count('aria-disabled="true"') == len(vm.context.account.actions)
     assert "<button" not in h and "onclick" not in h and "href=" not in h
+    assert not hasattr(H, "account_actions_html")                       # 產品的渲染層不再有它
 
 
 def test_me_signed_out_signed_in_unavailable_semantics_and_axes():
@@ -538,9 +535,8 @@ def test_me_default_account_is_unchanged_from_batch2_content():
 
 def test_me_page_switches_account_in_the_real_app():
     from streamlit.testing.v1 import AppTest
-    at = AppTest.from_file(str(ROOT / "app_ui2.py"), default_timeout=60)
-    at.session_state["ui2_feed"] = "fake"   # D2-A：本測試依賴 FAKE 場景，明示指定（預設已改 Real）
-    at.query_params["ui2_dev"] = "1"          # P1：場景／帳戶切換控制只在開發面（?ui2_dev=1）
+    at = AppTest.from_file(str(FAKE_LAUNCHER), default_timeout=60)
+    at.query_params["ui2_dev"] = "1"          # 測試 harness：場景／帳戶切換控制只在 `?ui2_dev=1` 畫出（測試夾具 launcher 專用；產品沒有）
     at.run(timeout=60)
     at.radio(key="ui2_page").set_value(P4_ME).run(timeout=60)
     for acct in ACCOUNT_IDS:
@@ -755,6 +751,7 @@ import copy  # noqa: E402
 
 from tests.test_ui2_batch2 import _good_desktop, _good_mobile  # noqa: E402
 from tests.ui2_viewport import measure_viewport as MV  # noqa: E402
+from tests.fixtures.ui2_fake_harness import LAUNCHER as FAKE_LAUNCHER  # noqa: E402
 
 
 def _el(q, top, bottom, left=14.0):
@@ -975,8 +972,8 @@ def test_cta_order_market_l1_html_puts_refresh_cta_before_conclusion(scenario):
 def test_cta_order_in_real_page_default_lane(scenario):
     """預設道（AppTest 整頁）：實際輸出的市場 L1 區塊內，CTA 在今日結論之前。"""
     from streamlit.testing.v1 import AppTest
-    at = AppTest.from_file(str(ROOT / "app_ui2.py"), default_timeout=60)
-    at.query_params["ui2_dev"] = "1"          # P1：場景／帳戶切換控制只在開發面（?ui2_dev=1）
+    at = AppTest.from_file(str(FAKE_LAUNCHER), default_timeout=60)
+    at.query_params["ui2_dev"] = "1"          # 測試 harness：場景切換只在 launcher + `?ui2_dev=1`（產品沒有）
     at.run(timeout=60)
     at.selectbox(key="ui2_scenario").set_value(scenario).run(timeout=60)
     assert not at.exception
@@ -1071,8 +1068,11 @@ def test_nav_margin_evidence_json_locks_real_browser_numbers():
     """證據 JSON（Chromium 實測；1.59 與 1.56 各一份）：手機市場頁六場景 nav_margin_after_risk ≥ 1 行行高，
     壓力態全過；CTA 在結論之前。檔不存在（尚未重量）→ fail（證據必須隨批次提交）。"""
     import json
-    for name in ("viewport_measurements.json", "viewport_measurements_streamlit156.json"):
-        d = json.loads((ROOT / "docs" / "vnext" / "newui2_batch3b" / name).read_text(encoding="utf-8"))
+    for sub, name in (("newui2_batch3b", "viewport_measurements.json"), ("newui2_batch3b", "viewport_measurements_streamlit156.json"),
+                      # R23.178：夾具驅動的等強度重驗（非產品證據）同樣必須滿足同一組判定
+                      ("newui2_batch3b_fixture", "viewport_measurements_fixture_driven.json"),
+                      ("newui2_batch3b_fixture", "viewport_measurements_fixture_driven_streamlit156.json")):
+        d = json.loads((ROOT / "docs" / "vnext" / sub / name).read_text(encoding="utf-8"))
         assert d["summary"]["failed"] == [], name
         mk = [r for r in d["results"] if r["page"] == "p4_market" and r["viewport_name"] == "mobile" and r.get("mode") is None]
         st = [r for r in d["results"] if r.get("mode") == "stress"]

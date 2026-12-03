@@ -1,7 +1,7 @@
 """四頁共用的 PageVM 渲染骨架（第一屏四問 → 核心卡 → 各區塊）。
 
-標示（FAKE 示意資料／Real-data Preview 單行 banner）由殼在導覽**之前**統一渲染（頁面頂部），本檔不重複渲染。
-開發專用的 Preview 控制只在 `?ui2_dev=1` 由殼畫出，本檔不涉及。
+標示（Real-data Preview 單行 banner）由殼在導覽**之前**統一渲染（頁面頂部），本檔不重複渲染。
+本檔不涉及任何開發專用 Preview 控制（No-Fake：產品殼已無此類控制）。
 
 **呈現政策（Active Contract §8；P3，客戶 2026-11-03 (17) A2）**：`PageVM.context.sections` 是 VM 全量（**不是** Decision
 Context，也不是畫面清單）；本檔只決定「哪些區塊在畫面上怎麼畫」，**不改 VM 內容**——L1 直接畫；L2／L3 **預設不渲染**
@@ -56,7 +56,7 @@ SHOWN_FOLDS: frozenset[tuple[str, str]] = frozenset({
     ("p4_me", "digest"),
     ("p4_me", "registry"),
     # W3-P1（客戶 2026-11-20「同意」＝#1199 comment 7025346343，GPT 總管轉錄；DEC-209）：🗂 Real-data Preview 的「各項明細」
-    # （八項固定順序、預設收合）。客戶特定例外，不是全域解凍；FAKE 軸無此區塊。
+    # （八項固定順序、預設收合）。客戶特定例外，不是全域解凍。
     ("p4_data", "data_freshness_items"),
 })
 
@@ -91,6 +91,6 @@ def render_sections(vm: PageVM, *, mode: str | None = None, extra=(), skip: froz
 
 def render_page(vm: PageVM) -> None:
     render_title(vm)
-    _md(first_screen_html(vm.context.first_screen))      # 第一屏四問（主 CTA：disabled 示意）
+    _md(first_screen_html(vm.context.first_screen))      # 第一屏四問（主 CTA：disabled）
     render_cards(vm)
     render_sections(vm)

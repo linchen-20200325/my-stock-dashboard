@@ -17,8 +17,8 @@ from streamlit.testing.v1 import AppTest
 
 from shared.ui2_contract import diag as D
 from shared.ui2_contract.pages import P4_DATA, PAGE_IDS
-from shared.ui2_contract.text import (PREVIEW_BANNER_TEXT, REAL_PREVIEW_BANNER_NOTE,
-                                      REAL_PREVIEW_BANNER_TEXT)
+from shared.ui2_contract.text import REAL_PREVIEW_BANNER_NOTE, REAL_PREVIEW_BANNER_TEXT
+from tests.fixtures.ui2_fake_contract import PREVIEW_BANNER_TEXT  # noqa: E402
 from src.services import connection_diag_service as S
 from src.ui2.shell.app import lookup_flag_on
 
@@ -319,7 +319,9 @@ def test_t5_forbidden_substrings_and_ordering():
     first = next(n for n in tree.body if isinstance(n, ast.Expr) and isinstance(n.value, ast.Call)
                  and getattr(getattr(n.value.func, "value", None), "id", None) == "st")
     assert first.value.func.attr == "set_page_config"
+    # No-Fake（R23.177）：播種是頂層 `if st.session_state.get('ui2_feed') != FEED_REAL: ... = FEED_REAL`（值比較式，凡 ≠ Real 一律正規化）
     seed = next(i for i, n in enumerate(tree.body) if isinstance(n, ast.If) and "ui2_feed" in ast.unparse(n))
+    assert ast.unparse(tree.body[seed].test) == "st.session_state.get('ui2_feed') != FEED_REAL"
     run_i = next(i for i, n in enumerate(tree.body) if isinstance(n, ast.Expr) and "run(" in ast.unparse(n))
     assert seed < run_i
     assert "ui2_dev" not in ast.unparse(next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "_read_diag_flag"))
@@ -399,15 +401,16 @@ def test_t6_key_is_only_sent_as_header_never_in_ui(req):
 
 
 # ── T7：Real／FAKE 橫幅與過期揭露不變（旗標 OFF 預設） ─────────────────
-def test_t7_real_banner_default_and_fake_banner_under_dev_scenario(counter):
+def test_t7_real_banner_default_and_fake_banner_unreachable_under_dev_and_stale_feed(counter):
     at = _app().run(timeout=60)
     assert not at.exception
     txt = _blob(at)
     assert REAL_PREVIEW_BANNER_TEXT in txt and REAL_PREVIEW_BANNER_NOTE in txt
-    assert PREVIEW_BANNER_TEXT not in txt
+    assert "示意資料（FAKE）" not in txt                    # 測試內字面（不 import 產品常數）
+    # 反轉（原：dev＋ui2_feed=fake → FAKE 橫幅）：No-Fake 之後該組合仍只有 Real 橫幅
     at2 = _app(query={"ui2_dev": "1"})
     at2.session_state["ui2_feed"] = "fake"
     at2.run(timeout=60)
     assert not at2.exception
-    assert PREVIEW_BANNER_TEXT in _blob(at2) and REAL_PREVIEW_BANNER_TEXT not in _blob(at2)
+    assert "示意資料（FAKE）" not in _blob(at2) and REAL_PREVIEW_BANNER_TEXT in _blob(at2)
     assert counter["n"] == 0

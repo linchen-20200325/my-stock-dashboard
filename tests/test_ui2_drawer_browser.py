@@ -57,6 +57,15 @@ def browser(pw):
 
 @pytest.fixture(scope="module")
 def url():
+    """FAKE 夾具軸（**測試夾具 launcher**，非產品入口；No-Fake R23.177）：場景／帳戶控制只在 `?ui2_dev=1` 由 harness 畫出。"""
+    proc, u = MV.start_server(ROOT, script=MV.FAKE_LAUNCHER_REL)
+    yield u
+    proc.kill()
+
+
+@pytest.fixture(scope="module")
+def real_url():
+    """產品入口 `app_ui2.py`（一律 Real；沒有資料來源／場景／帳戶控制）。"""
     proc, u = MV.start_server(ROOT)
     yield u
     proc.kill()
@@ -84,13 +93,9 @@ class Ui:
         self.pg.goto(url + ("?" + query if query else ""))
         self.pg.wait_for_selector(".ui2-qa", timeout=40000)
         if "ui2_dev=1" in query and fake_start:
-            # D2-A（DEC-216）：一般入口預設改 Real → 本檔既有測試假設 FAKE 起點，開發面開頁後先明示把資料來源選為 FAKE
-            # （沿用 measure_viewport 作法）；明確測 Real 的測試之後自行切回 Real。`fake_start=False`＝保留預設 Real。
-            from shared.ui2_contract.pages import FEED_FAKE
-            from src.ui2.shell.app import _FEED_LABELS
-            MV._select_box(self.pg, "資料來源（feed）", _FEED_LABELS[FEED_FAKE], '[data-ui2-scenario="cold"]')
-            # 選單互動會把瀏覽器的 sequential focus 起點留在選單（Streamlit 1.56 的 Tab 測試因此從選單之後開始）：
-            # 以 body focus()+blur() 把焦點起點重設回文件開頭，使後續 Tab 序列等同「剛開頁」。
+            # No-Fake（R23.177）：FAKE 起點由 `url` fixture 的夾具 launcher 提供（產品入口沒有「資料來源」可選）；
+            # 原本選單互動會把瀏覽器 sequential focus 起點留在選單，Tab 測試因此從選單之後開始——現在不再有選單互動，
+            # 但仍以 body focus()+blur() 把焦點起點重設回文件開頭，使 Tab 序列校準與舊版逐位相同。
             self.pg.evaluate("""() => { const b = document.body; const t = b.getAttribute('tabindex'); b.setAttribute('tabindex', '-1');
               b.focus(); b.blur(); if (t === null) b.removeAttribute('tabindex'); else b.setAttribute('tabindex', t); window.scrollTo(0, 0); }""")
         self.pg.wait_for_timeout(500)
@@ -134,6 +139,21 @@ def mob(browser, url):
 @pytest.fixture
 def desk(browser, url):
     u = Ui(browser, url, DESKTOP, "ui2_dev=1", mobile=False)
+    yield u
+    u.close()
+
+
+@pytest.fixture
+def mob_real(browser, real_url):
+    """產品入口（Real）手機視窗。`?ui2_dev=1` 對產品無效，不帶。"""
+    u = Ui(browser, real_url, MOBILE)
+    yield u
+    u.close()
+
+
+@pytest.fixture
+def desk_real(browser, real_url):
+    u = Ui(browser, real_url, DESKTOP, mobile=False)
     yield u
     u.close()
 
@@ -398,7 +418,7 @@ def test_nav_stays_fixed_when_page_scrolls(mob):
 # ════════════════════════════════════════════════════════════════════
 @pytest.mark.parametrize("scenario", ["cold", "loaded", "missing", "stale", "unavailable", "not_evaluated"])
 def test_first_screen_margin_160_every_fake_scenario(mob, scenario):
-    from src.ui2.shell.app import _SCENARIO_LABELS
+    from tests.fixtures.ui2_fake_harness import SCENARIO_LABELS as _SCENARIO_LABELS
     MV._select_box(mob.pg, "場景", _SCENARIO_LABELS[scenario], f'[data-ui2-scenario="{scenario}"]')
     mob.pg.evaluate("() => window.scrollTo(0, 0)")
     m = MV.measure_state(mob.pg, 390, 844)
@@ -443,7 +463,7 @@ def _row1(ui: Ui) -> dict:
 
 def test_row1_sheet_and_account_are_fixed_placeholders_not_login(mob):
     from shared.ui2_contract import text as T
-    from src.ui2.shell.app import _ACCOUNT_LABELS
+    from tests.fixtures.ui2_fake_harness import ACCOUNT_LABELS as _ACCOUNT_LABELS
     base = _row1(mob)
     assert base["sheet"] == f"Active Sheet {T.TEXT_NOT_PROVIDED}" and base["account"] == f"帳號 {T.TEXT_NOT_PROVIDED}"
     assert base["interactive"] == 0
@@ -460,15 +480,17 @@ def test_row1_fake_mode_label_is_complete_single_line(mob):
     from shared.ui2_contract import text as T
     row = _row1(mob)
     assert row["role"] == "note"
-    assert T.PREVIEW_BANNER_TEXT in row["mode"] and T.PREVIEW_BANNER_NOTE in row["mode"], row     # FAKE：手機也顯示完整 note（必要揭露）
+    # No-Fake（R23.177）：FAKE 只存在於測試夾具軸。夾具 VM 的標示文字是**測試內字面**（不 import 產品常數）；
+    # 「FAKE 手機也顯示完整 note」這一條是舊 FAKE 殼的產品行為，隨 FAKE 殼分支移除（殼對任何 VM 都走 Real 註腳規則，見
+    # test_ui2_mobile_real_disclosure）——此處保留：標示行是 role=note、單行、不折行。
+    assert "示意資料（FAKE）" in row["mode"], row
     h = mob.pg.evaluate("() => { const b = document.querySelector('.ui2-top1 .ui2-banner'); return b.getBoundingClientRect().height <= parseFloat(getComputedStyle(b).lineHeight) + 1; }")
     assert h, "FAKE 標示在手機折成多行"
 
 
-def test_row1_real_mode_label_is_complete_and_not_production(mob):
+def test_row1_real_mode_label_is_complete_and_not_production(mob_real):
     from shared.ui2_contract import text as T
-    MV._select_box(mob.pg, "資料來源（feed）", "Real-data Preview（唯讀）", '[data-ui2-scenario="real"]')
-    mob.pg.wait_for_timeout(400)
+    mob = mob_real                                  # 產品入口＝Real（不再有資料來源選單）
     row = _row1(mob)
     assert T.REAL_PREVIEW_BANNER_TEXT in row["mode"] and "FAKE" not in row["mode"], row
     assert "非正式 production default" in row["mode"]
@@ -631,7 +653,7 @@ def test_a11y_disabled_cta_cursor_on_every_page(request, which):
 
 @pytest.mark.parametrize("which", ["mob", "desk"])
 def test_a11y_headings_every_page_every_fake_scenario(request, which):
-    from src.ui2.shell.app import _SCENARIO_LABELS
+    from tests.fixtures.ui2_fake_harness import SCENARIO_LABELS as _SCENARIO_LABELS
     ui = request.getfixturevalue(which)
     for scenario in ("cold", "loaded", "missing", "stale", "unavailable", "not_evaluated"):
         MV._select_box(ui.pg, "場景", _SCENARIO_LABELS[scenario], f'[data-ui2-scenario="{scenario}"]')
@@ -642,11 +664,9 @@ def test_a11y_headings_every_page_every_fake_scenario(request, which):
     assert ui.errs == []
 
 
-@pytest.mark.parametrize("which", ["mob", "desk"])
+@pytest.mark.parametrize("which", ["mob_real", "desk_real"])
 def test_a11y_headings_every_page_real_feed(request, which):
-    ui = request.getfixturevalue(which)
-    MV._select_box(ui.pg, "資料來源（feed）", "Real-data Preview（唯讀）", '[data-ui2-scenario="real"]')
-    ui.pg.wait_for_timeout(400)
+    ui = request.getfixturevalue(which)             # 產品入口＝Real（不再有資料來源選單）
     for label, pid in zip(PAGES, PAGE_IDS):
         ui.click_page(label, pid)
         assert check_headings(ui) == [], (which, pid)
