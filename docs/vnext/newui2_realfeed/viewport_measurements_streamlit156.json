@@ -2,9 +2,9 @@
  "meta": {
   "tool": "tests/ui2_viewport/measure_viewport.py",
   "feed": "real",
-  "git_sha": "18607b53e025938588babbd09438f64026112d3b",
-  "source_hash": "d1736a5928b8385719fc5ff0b2facc5515732316cc15960150f7c731771ac173",
-  "generated_at": "2026-12-02T17:23:11+00:00",
+  "git_sha": "b5763d228d99b362a12c65292cc5b8e25b81d8af",
+  "source_hash": "7a58d853b77d93e72247c964dc1d1fcff48702f9e51a6f60e8328446789b45c0",
+  "generated_at": "2026-12-03T00:25:46+00:00",
   "playwright_version": "1.65.2",
   "chromium_version": "158.0.8127.36",
   "streamlit_version": "1.56.0",
@@ -294,7 +294,7 @@
     "banner_bottom": 17.9,
     "qa_top": 173.8
    },
-   "last_content_bottom": 433.8,
+   "last_content_bottom": 434.2,
    "card_heights": [
     162,
     162,
@@ -306,8 +306,8 @@
    "expanders": [],
    "p2": {
     "onebrain": {
-     "top": 1837.4,
-     "bottom": 1914.2,
+     "top": 1751.7,
+     "bottom": 1828.5,
      "left": 14.4,
      "right": 375.6,
      "height": 76.8,
@@ -379,7 +379,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 681.2,
     "risk_line_height": 24,
-    "scroll_end_bottom": 763.6,
+    "scroll_end_bottom": 763.9,
     "nav_margin_after_risk": 109.8
    },
    "failures": {},
@@ -634,9 +634,9 @@
    "stress": {
     "risk_top": 641.4,
     "risk_bottom": 718.1,
-    "scroll_end_bottom": 764.5,
-    "scroll_end_gap_to_nav": 26.5,
-    "risk_bottom_at_scroll_end": -1007.9
+    "scroll_end_bottom": 763.8,
+    "scroll_end_gap_to_nav": 27.2,
+    "risk_bottom_at_scroll_end": -922.9
    },
    "failures": {},
    "pass": true
@@ -1722,8 +1722,8 @@
      "基本面季報 ⬜ 尚未提供 完整資料健康度開放後才可查看"
     ],
     "last_content_bottom": 417.1,
-    "scroll_end_bottom": 763.8,
-    "scroll_end_gap_to_nav": 27.2,
+    "scroll_end_bottom": 763.9,
+    "scroll_end_gap_to_nav": 27.1,
     "hscroll": {
      "doc": {
       "scrollWidth": 390,
@@ -1873,7 +1873,7 @@
     "banner_bottom": 21.2,
     "qa_top": 125.1
    },
-   "last_content_bottom": 537.8,
+   "last_content_bottom": 538.7,
    "card_heights": [
     183,
     183,
@@ -1885,8 +1885,8 @@
    "expanders": [],
    "p2": {
     "onebrain": {
-     "top": 1254.0,
-     "bottom": 1295.6,
+     "top": 1194.0,
+     "bottom": 1235.5,
      "left": 80,
      "right": 1360,
      "height": 41.6,
@@ -1958,7 +1958,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 505.7,
     "risk_line_height": 24,
-    "scroll_end_bottom": 867.5,
+    "scroll_end_bottom": 868.5,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -3197,7 +3197,7 @@
     "expander_box": {
      "top": 1228.8,
      "bottom": 1881.5,
-     "height": 652.6,
+     "height": 652.7,
      "left": 80,
      "right": 1360
     },
@@ -3374,7 +3374,7 @@
     "banner_bottom": 21.2,
     "qa_top": 125.1
    },
-   "last_content_bottom": 538.0,
+   "last_content_bottom": 537.9,
    "card_heights": [
     183,
     183,
@@ -3386,8 +3386,8 @@
    "expanders": [],
    "p2": {
     "onebrain": {
-     "top": 1273.2,
-     "bottom": 1314.8,
+     "top": 1213.1,
+     "bottom": 1254.7,
      "left": 80,
      "right": 1200,
      "height": 41.6,
@@ -4698,7 +4698,7 @@
     "expander_box": {
      "top": 1228.8,
      "bottom": 1881.5,
-     "height": 652.6,
+     "height": 652.7,
      "left": 80,
      "right": 1200
     },
@@ -4723,8 +4723,8 @@
      "市場位階 ⬜ 尚未載入 ⬜ 資料日未提供",
      "基本面季報 ⬜ 尚未提供 完整資料健康度開放後才可查看"
     ],
-    "last_content_bottom": 521.5,
-    "scroll_end_bottom": 868.2,
+    "last_content_bottom": 1133.5,
+    "scroll_end_bottom": 867.6,
     "scroll_end_gap_to_nav": null,
     "hscroll": {
      "doc": {

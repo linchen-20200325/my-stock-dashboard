@@ -2,9 +2,9 @@
  "meta": {
   "tool": "tests/ui2_viewport/measure_viewport.py",
   "streamlit_version": "1.59.2",
-  "git_sha": "18607b53e025938588babbd09438f64026112d3b",
-  "source_hash": "d1736a5928b8385719fc5ff0b2facc5515732316cc15960150f7c731771ac173",
-  "generated_at": "2026-12-02T17:18:35+00:00",
+  "git_sha": "b5763d228d99b362a12c65292cc5b8e25b81d8af",
+  "source_hash": "7a58d853b77d93e72247c964dc1d1fcff48702f9e51a6f60e8328446789b45c0",
+  "generated_at": "2026-12-03T00:20:54+00:00",
   "playwright_version": "1.65.2",
   "chromium_version": "158.0.8127.36",
   "viewports": {
@@ -293,7 +293,7 @@
     "banner_bottom": 17.9,
     "qa_top": 134.0
    },
-   "last_content_bottom": 434.4,
+   "last_content_bottom": 433.8,
    "card_heights": [
     139,
     139,
@@ -305,8 +305,8 @@
    "expanders": [],
    "p2": {
     "onebrain": {
-     "top": 1293.6,
-     "bottom": 1370.4,
+     "top": 1208.0,
+     "bottom": 1284.8,
      "left": 14.4,
      "right": 375.6,
      "height": 76.8,
@@ -368,7 +368,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 603.0,
     "risk_line_height": 24,
-    "scroll_end_bottom": 764.2,
+    "scroll_end_bottom": 763.5,
     "nav_margin_after_risk": 188.0
    },
    "failures": {},
@@ -469,9 +469,9 @@
    "stress": {
     "risk_top": 544,
     "risk_bottom": 620.7,
-    "scroll_end_bottom": 763.9,
-    "scroll_end_gap_to_nav": 27.1,
-    "risk_bottom_at_scroll_end": -344.3
+    "scroll_end_bottom": 764.2,
+    "scroll_end_gap_to_nav": 26.8,
+    "risk_bottom_at_scroll_end": -258.3
    },
    "failures": {},
    "pass": true
@@ -1625,7 +1625,7 @@
     "banner_bottom": 17.9,
     "qa_top": 134.0
    },
-   "last_content_bottom": 434.6,
+   "last_content_bottom": 433.9,
    "card_heights": [
     121,
     121,
@@ -1637,8 +1637,8 @@
    "expanders": [],
    "p2": {
     "onebrain": {
-     "top": 1238.8,
-     "bottom": 1315.6,
+     "top": 1153.1,
+     "bottom": 1229.9,
      "left": 14.4,
      "right": 375.6,
      "height": 76.8,
@@ -1700,7 +1700,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 585.5,
     "risk_line_height": 24,
-    "scroll_end_bottom": 764.3,
+    "scroll_end_bottom": 763.7,
     "nav_margin_after_risk": 205.5
    },
    "failures": {},
@@ -1801,9 +1801,9 @@
    "stress": {
     "risk_top": 526.6,
     "risk_bottom": 622.5,
-    "scroll_end_bottom": 764.2,
-    "scroll_end_gap_to_nav": 26.8,
-    "risk_bottom_at_scroll_end": -306.5
+    "scroll_end_bottom": 763.6,
+    "scroll_end_gap_to_nav": 27.4,
+    "risk_bottom_at_scroll_end": -221.5
    },
    "failures": {},
    "pass": true
@@ -2964,7 +2964,7 @@
     "banner_bottom": 17.9,
     "qa_top": 134.0
    },
-   "last_content_bottom": 434.7,
+   "last_content_bottom": 434.1,
    "card_heights": [
     143,
     143,
@@ -2976,8 +2976,8 @@
    "expanders": [],
    "p2": {
     "onebrain": {
-     "top": 1289.9,
-     "bottom": 1366.7,
+     "top": 1204.3,
+     "bottom": 1281.1,
      "left": 14.4,
      "right": 375.6,
      "height": 76.8,
@@ -3039,7 +3039,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 591.3,
     "risk_line_height": 24,
-    "scroll_end_bottom": 764.5,
+    "scroll_end_bottom": 763.8,
     "nav_margin_after_risk": 199.7
    },
    "failures": {},
@@ -3140,9 +3140,9 @@
    "stress": {
     "risk_top": 573.7,
     "risk_bottom": 632.2,
-    "scroll_end_bottom": 764.4,
-    "scroll_end_gap_to_nav": 26.6,
-    "risk_bottom_at_scroll_end": -351.8
+    "scroll_end_bottom": 763.7,
+    "scroll_end_gap_to_nav": 27.3,
+    "risk_bottom_at_scroll_end": -266.8
    },
    "failures": {},
    "pass": true
@@ -4303,7 +4303,7 @@
     "banner_bottom": 17.9,
     "qa_top": 134.0
    },
-   "last_content_bottom": 433.9,
+   "last_content_bottom": 434.2,
    "card_heights": [
     143,
     143,
@@ -4315,8 +4315,8 @@
    "expanders": [],
    "p2": {
     "onebrain": {
-     "top": 1308.1,
-     "bottom": 1384.9,
+     "top": 1222.5,
+     "bottom": 1299.2,
      "left": 14.4,
      "right": 375.6,
      "height": 76.8,
@@ -4378,7 +4378,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 609.5,
     "risk_line_height": 24,
-    "scroll_end_bottom": 763.7,
+    "scroll_end_bottom": 764,
     "nav_margin_after_risk": 181.5
    },
    "failures": {},
@@ -4479,9 +4479,9 @@
    "stress": {
     "risk_top": 573.7,
     "risk_bottom": 669.5,
-    "scroll_end_bottom": 763.8,
-    "scroll_end_gap_to_nav": 27.2,
-    "risk_bottom_at_scroll_end": -352.5
+    "scroll_end_bottom": 764.1,
+    "scroll_end_gap_to_nav": 26.9,
+    "risk_bottom_at_scroll_end": -266.5
    },
    "failures": {},
    "pass": true
@@ -5642,7 +5642,7 @@
     "banner_bottom": 17.9,
     "qa_top": 134.0
    },
-   "last_content_bottom": 434.0,
+   "last_content_bottom": 434.4,
    "card_heights": [
     166,
     166,
@@ -5654,8 +5654,8 @@
    "expanders": [],
    "p2": {
     "onebrain": {
-     "top": 1372.2,
-     "bottom": 1449.0,
+     "top": 1286.6,
+     "bottom": 1363.4,
      "left": 14.4,
      "right": 375.6,
      "height": 76.8,
@@ -5717,7 +5717,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 628.6,
     "risk_line_height": 24,
-    "scroll_end_bottom": 763.8,
+    "scroll_end_bottom": 764.1,
     "nav_margin_after_risk": 162.4
    },
    "failures": {},
@@ -5818,9 +5818,9 @@
    "stress": {
     "risk_top": 616.0,
     "risk_bottom": 711.9,
-    "scroll_end_bottom": 764.1,
-    "scroll_end_gap_to_nav": 26.9,
-    "risk_bottom_at_scroll_end": -397.1
+    "scroll_end_bottom": 764.4,
+    "scroll_end_gap_to_nav": 26.6,
+    "risk_bottom_at_scroll_end": -311.1
    },
    "failures": {},
    "pass": true
@@ -6981,7 +6981,7 @@
     "banner_bottom": 17.9,
     "qa_top": 134.0
    },
-   "last_content_bottom": 433.9,
+   "last_content_bottom": 434.2,
    "card_heights": [
     143,
     143,
@@ -6993,8 +6993,8 @@
    "expanders": [],
    "p2": {
     "onebrain": {
-     "top": 1311.1,
-     "bottom": 1387.9,
+     "top": 1225.5,
+     "bottom": 1302.2,
      "left": 14.4,
      "right": 375.6,
      "height": 76.8,
@@ -7056,7 +7056,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 610.5,
     "risk_line_height": 24,
-    "scroll_end_bottom": 763.7,
+    "scroll_end_bottom": 764,
     "nav_margin_after_risk": 180.5
    },
    "failures": {},
@@ -7157,9 +7157,9 @@
    "stress": {
     "risk_top": 597.8,
     "risk_bottom": 674.5,
-    "scroll_end_bottom": 763.8,
-    "scroll_end_gap_to_nav": 27.2,
-    "risk_bottom_at_scroll_end": -354.5
+    "scroll_end_bottom": 764.1,
+    "scroll_end_gap_to_nav": 26.9,
+    "risk_bottom_at_scroll_end": -268.5
    },
    "failures": {},
    "pass": true
@@ -8698,7 +8698,7 @@
     "banner_bottom": 21.2,
     "qa_top": 125.1
    },
-   "last_content_bottom": 538.1,
+   "last_content_bottom": 538.0,
    "card_heights": [
     142,
     142,
@@ -8710,8 +8710,8 @@
    "expanders": [],
    "p2": {
     "onebrain": {
-     "top": 867.5,
-     "bottom": 909.1,
+     "top": 807.4,
+     "bottom": 849.0,
      "left": 80,
      "right": 1360,
      "height": 41.6,
@@ -9952,7 +9952,7 @@
     "banner_bottom": 21.2,
     "qa_top": 125.1
    },
-   "last_content_bottom": 537.9,
+   "last_content_bottom": 537.8,
    "card_heights": [
     124,
     124,
@@ -9964,8 +9964,8 @@
    "expanders": [],
    "p2": {
     "onebrain": {
-     "top": 828.3,
-     "bottom": 869.9,
+     "top": 768.2,
+     "bottom": 809.8,
      "left": 80,
      "right": 1360,
      "height": 41.6,
@@ -10027,7 +10027,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 484.6,
     "risk_line_height": 24,
-    "scroll_end_bottom": 867.7,
+    "scroll_end_bottom": 867.6,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -11225,8 +11225,8 @@
    "expanders": [],
    "p2": {
     "onebrain": {
-     "top": 833.2,
-     "bottom": 874.8,
+     "top": 773.2,
+     "bottom": 814.8,
      "left": 80,
      "right": 1360,
      "height": 41.6,
@@ -11288,7 +11288,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 466.8,
     "risk_line_height": 24,
-    "scroll_end_bottom": 867.6,
+    "scroll_end_bottom": 867.5,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -12486,8 +12486,8 @@
    "expanders": [],
    "p2": {
     "onebrain": {
-     "top": 851.0,
-     "bottom": 892.6,
+     "top": 791.0,
+     "bottom": 832.6,
      "left": 80,
      "right": 1360,
      "height": 41.6,
@@ -12549,7 +12549,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 484.6,
     "risk_line_height": 24,
-    "scroll_end_bottom": 868.4,
+    "scroll_end_bottom": 868.3,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -13735,7 +13735,7 @@
     "banner_bottom": 21.2,
     "qa_top": 125.1
    },
-   "last_content_bottom": 538.1,
+   "last_content_bottom": 538.0,
    "card_heights": [
     169,
     169,
@@ -13747,8 +13747,8 @@
    "expanders": [],
    "p2": {
     "onebrain": {
-     "top": 873.5,
-     "bottom": 915.1,
+     "top": 813.4,
+     "bottom": 855.0,
      "left": 80,
      "right": 1360,
      "height": 41.6,
@@ -15008,8 +15008,8 @@
    "expanders": [],
    "p2": {
     "onebrain": {
-     "top": 853.0,
-     "bottom": 894.6,
+     "top": 793.0,
+     "bottom": 834.6,
      "left": 80,
      "right": 1360,
      "height": 41.6,
@@ -15071,7 +15071,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 484.6,
     "risk_line_height": 24,
-    "scroll_end_bottom": 868.4,
+    "scroll_end_bottom": 868.3,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -16635,7 +16635,7 @@
     "banner_bottom": 21.2,
     "qa_top": 125.1
    },
-   "last_content_bottom": 538.1,
+   "last_content_bottom": 538.0,
    "card_heights": [
     142,
     142,
@@ -16647,8 +16647,8 @@
    "expanders": [],
    "p2": {
     "onebrain": {
-     "top": 867.5,
-     "bottom": 909.1,
+     "top": 807.4,
+     "bottom": 849.0,
      "left": 80,
      "right": 1200,
      "height": 41.6,
@@ -17889,7 +17889,7 @@
     "banner_bottom": 21.2,
     "qa_top": 125.1
    },
-   "last_content_bottom": 537.9,
+   "last_content_bottom": 537.8,
    "card_heights": [
     124,
     124,
@@ -17901,8 +17901,8 @@
    "expanders": [],
    "p2": {
     "onebrain": {
-     "top": 828.3,
-     "bottom": 869.9,
+     "top": 768.2,
+     "bottom": 809.8,
      "left": 80,
      "right": 1200,
      "height": 41.6,
@@ -17964,7 +17964,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 484.6,
     "risk_line_height": 24,
-    "scroll_end_bottom": 867.7,
+    "scroll_end_bottom": 867.6,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -19162,8 +19162,8 @@
    "expanders": [],
    "p2": {
     "onebrain": {
-     "top": 833.2,
-     "bottom": 874.8,
+     "top": 773.2,
+     "bottom": 814.8,
      "left": 80,
      "right": 1200,
      "height": 41.6,
@@ -19225,7 +19225,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 466.8,
     "risk_line_height": 24,
-    "scroll_end_bottom": 867.6,
+    "scroll_end_bottom": 867.5,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -20423,8 +20423,8 @@
    "expanders": [],
    "p2": {
     "onebrain": {
-     "top": 851.0,
-     "bottom": 892.6,
+     "top": 791.0,
+     "bottom": 832.6,
      "left": 80,
      "right": 1200,
      "height": 41.6,
@@ -20486,7 +20486,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 484.6,
     "risk_line_height": 24,
-    "scroll_end_bottom": 868.4,
+    "scroll_end_bottom": 868.3,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -21672,7 +21672,7 @@
     "banner_bottom": 21.2,
     "qa_top": 125.1
    },
-   "last_content_bottom": 538.1,
+   "last_content_bottom": 538.0,
    "card_heights": [
     169,
     169,
@@ -21684,8 +21684,8 @@
    "expanders": [],
    "p2": {
     "onebrain": {
-     "top": 873.5,
-     "bottom": 915.1,
+     "top": 813.4,
+     "bottom": 855.0,
      "left": 80,
      "right": 1200,
      "height": 41.6,
@@ -22945,8 +22945,8 @@
    "expanders": [],
    "p2": {
     "onebrain": {
-     "top": 853.0,
-     "bottom": 894.6,
+     "top": 793.0,
+     "bottom": 834.6,
      "left": 80,
      "right": 1200,
      "height": 41.6,
@@ -23008,7 +23008,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 484.6,
     "risk_line_height": 24,
-    "scroll_end_bottom": 868.4,
+    "scroll_end_bottom": 868.3,
     "nav_margin_after_risk": null
    },
    "failures": {},
