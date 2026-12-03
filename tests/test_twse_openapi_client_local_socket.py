@@ -236,3 +236,176 @@ class TestNon200BodyIsNeverRead:
         res = fetch_default()
         assert res.ok and res.body == GOOD_JSON
         assert len(sessions) == 1 and sessions[0]["closed"] >= 1
+
+
+# ═════════════════════ Y1：200 主體涓滴有真正的總時限（主體階段） ═════════════════════
+#: 測試用總時限（monkeypatch 調小）與容許誤差：每次 recv 的 timeout ≤ 剩餘時間＋`MIN_RECV_TIMEOUT_SECONDS`，另加本機排程誤差。
+TEST_DEADLINE = 1.0
+TOLERANCE = 0.8
+#: 伺服器最多滴多久（秒）才自行停止；未修正時客戶端會一路讀到這裡（遠超過 TEST_DEADLINE＋TOLERANCE），突變自檢因此有界。
+DRIP_FOR = 8.0
+DRIP_EVERY = 0.2
+
+
+def drip(prefix: bytes, piece_iter):
+    def behaviour(conn, state):
+        send(conn, state, prefix)
+        end = time.monotonic() + DRIP_FOR
+        for piece in piece_iter():
+            if time.monotonic() > end or state["stop"].is_set():
+                return
+            send(conn, state, piece)
+            time.sleep(DRIP_EVERY)
+    return behaviour
+
+
+def _bytes_one_by_one(data: bytes):
+    return lambda: (data[i:i + 1] for i in range(len(data)))
+
+
+@pytest.fixture
+def short_deadline(monkeypatch):
+    monkeypatch.setattr(c, "TOTAL_DEADLINE_SECONDS", TEST_DEADLINE)
+
+
+class TestBodyDripHasATotalDeadline:
+    def _timed(self):
+        t0 = time.monotonic()
+        res = fetch_default()
+        return res, time.monotonic() - t0
+
+    def test_identity_body_dripping_one_byte_every_200ms_is_cut_at_the_total_deadline(self, serve, sessions, short_deadline):
+        body = b"[" + b" " * 100_000 + b"]"
+        serve(drip(head("200 OK", {"Content-Type": "application/json", "Content-Length": str(len(body)), "Connection": "close"}),
+                   _bytes_one_by_one(body)))
+        res, elapsed = self._timed()
+        assert (res.ok, res.error_code) == (False, c.ERR_TRANSIENT)
+        assert elapsed <= TEST_DEADLINE + TOLERANCE, elapsed
+        assert len(sessions) == 1 and sessions[0]["closed"] >= 1
+
+    def test_chunked_body_whose_chunk_size_line_drips_is_cut_at_the_total_deadline(self, serve, short_deadline):
+        """chunk 長度行由 http.client 以 readline 逐次 recv：只在 read1 之間檢查（或只在讀前設一次 timeout）擋不住；必須每次 recv 都受剩餘時間約束。"""
+        serve(drip(head("200 OK", {"Content-Type": "application/json", "Transfer-Encoding": "chunked", "Connection": "close"}),
+                   lambda: (b"0" for _ in range(100_000))))
+        res, elapsed = self._timed()
+        assert (res.ok, res.error_code) == (False, c.ERR_TRANSIENT)
+        assert elapsed <= TEST_DEADLINE + TOLERANCE, elapsed
+
+    def test_gzip_body_dripping_is_cut_at_the_total_deadline(self, serve, short_deadline):
+        """壓縮主體：urllib3 的解碼器在拿不到輸出時會在同一次 read1 內繼續 recv；同樣必須受剩餘時間約束。"""
+        body = gzip.compress(b"[" + b" " * 200_000 + b"]")
+        serve(drip(head("200 OK", {"Content-Type": "application/json", "Content-Encoding": "gzip", "Content-Length": str(len(body)),
+                                   "Connection": "close"}), _bytes_one_by_one(body)))
+        res, elapsed = self._timed()
+        assert (res.ok, res.error_code) == (False, c.ERR_TRANSIENT)
+        assert elapsed <= TEST_DEADLINE + TOLERANCE, elapsed
+
+    def test_a_body_that_stalls_after_a_prefix_is_cut_by_the_deadline_not_by_the_20s_read_timeout(self, serve, short_deadline):
+        def stall(conn, state):
+            send(conn, state, head("200 OK", {"Content-Type": "application/json", "Content-Length": "1000", "Connection": "close"}) + b"[")
+            state["stop"].wait(DRIP_FOR)
+        serve(stall)
+        res, elapsed = self._timed()
+        assert (res.ok, res.error_code) == (False, c.ERR_TRANSIENT)
+        assert elapsed <= TEST_DEADLINE + TOLERANCE, elapsed
+
+
+class TestRawPathStillReadsNormalBodies:
+    """主體改走 `raw.read1(decode_content=True)` 後，正常回應（一般／chunked／gzip）照常成功，且解壓後位元組計入上限。"""
+
+    def _serve_body(self, serve, payload: bytes, headers: dict):
+        def ok(conn, state):
+            send(conn, state, head("200 OK", dict({"Content-Type": "application/json", "Connection": "close"}, **headers)) + payload)
+        serve(ok)
+
+    def test_chunked(self, serve):
+        half = len(GOOD_JSON) // 2
+        chunks = b"".join(f"{len(p):x}\r\n".encode() + p + b"\r\n" for p in (GOOD_JSON[:half], GOOD_JSON[half:])) + b"0\r\n\r\n"
+        self._serve_body(serve, chunks, {"Transfer-Encoding": "chunked"})
+        res = fetch_default()
+        assert res.ok and res.body == GOOD_JSON
+
+    def test_gzip_is_decoded(self, serve):
+        z = gzip.compress(GOOD_JSON)
+        self._serve_body(serve, z, {"Content-Encoding": "gzip", "Content-Length": str(len(z))})
+        res = fetch_default()
+        assert res.ok and res.body == GOOD_JSON
+
+    def test_gzip_bomb_is_counted_after_decompression_and_rejected(self, serve, client_reads):
+        z = gzip.compress(b" " * (c.MAX_RESPONSE_BYTES * 4))
+        self._serve_body(serve, z, {"Content-Encoding": "gzip", "Content-Length": str(len(z))})
+        res = fetch_default()
+        assert (res.ok, res.error_code) == (False, c.ERR_REJECTED)
+        assert client_reads["bytes"] <= len(z) + 4096                  # 壓縮後很小；解壓後超過上限即停
+
+    def test_body_over_the_limit_without_content_length_is_rejected(self, serve):
+        self._serve_body(serve, b"[" + b" " * (c.MAX_RESPONSE_BYTES + 10) + b"]", {})
+        res = fetch_default()
+        assert (res.ok, res.error_code) == (False, c.ERR_REJECTED)
+
+
+class TestDeadlineSocketFailsClosed:
+    def test_unrecognised_urllib3_internals_fail_closed_as_transient(self):
+        class Fake:
+            _fp = None
+        with pytest.raises(c._Fail) as ei:
+            c._install_body_deadline(Fake(), time.monotonic() + 5)
+        assert ei.value.code == c.ERR_TRANSIENT
+
+    def test_a_urllib3_raw_without_a_reachable_socket_fails_closed_through_read_limited(self, monkeypatch):
+        """真網路回應（raw 為 urllib3）一律走有總時限的路徑：取不到 socket → transient，⛔ 退回無總時限的 iter_content。"""
+        import io
+        import urllib3
+        raw = urllib3.HTTPResponse(body=io.BytesIO(b"[]"), preload_content=False)      # 可讀（若退回無總時限的讀法會「成功」），但沒有 socket
+        assert raw.read1 and c._is_urllib3_response(raw)
+
+        class Resp:
+            def __init__(self):
+                self.raw = raw
+                self.iterated = 0
+
+            def iter_content(self, chunk_size=1):
+                self.iterated += 1
+                yield b"[]"
+        r = Resp()
+        with pytest.raises(c._Fail) as ei:
+            c._read_limited(r, time.monotonic() + 5)
+        assert ei.value.code == c.ERR_TRANSIENT and r.iterated == 0
+
+    def test_deadline_socket_sets_the_timeout_to_the_remaining_time_before_every_recv(self):
+        seen: list = []
+
+        class S:
+            def settimeout(self, v):
+                seen.append(v)
+
+            def recv_into(self, buf, nbytes=0, flags=0):
+                return 0
+
+            def recv(self, n, flags=0):
+                return b""
+
+            def fileno(self):
+                return 42
+        ds = c._DeadlineSocket(S(), time.monotonic() + 3.0)
+        ds.recv_into(bytearray(1))
+        ds.recv(1)
+        assert len(seen) == 2 and all(2.0 < v <= 3.0 for v in seen), seen          # 剩餘時間（< READ_TIMEOUT 20 秒）
+        assert ds.fileno() == 42                                                       # 其餘屬性轉給原 socket
+        far = c._DeadlineSocket(S(), time.monotonic() + 1000)
+        far.recv_into(bytearray(1))
+        assert seen[-1] == c.READ_TIMEOUT_SECONDS                                      # 上限仍是 READ_TIMEOUT
+        late = c._DeadlineSocket(S(), time.monotonic() - 1)
+        with pytest.raises(TimeoutError):
+            late.recv_into(bytearray(1))
+        near = c._DeadlineSocket(S(), time.monotonic() + c.MIN_RECV_TIMEOUT_SECONDS / 5)
+        near.recv(1)
+        assert seen[-1] == c.MIN_RECV_TIMEOUT_SECONDS > 0                            # 剩餘極小時給下限正數（timeout 0＝非阻塞，不可）
+
+    def test_injected_transports_without_a_urllib3_raw_keep_the_iter_content_path(self):
+        class Resp:
+            raw = None
+
+            def iter_content(self, chunk_size=1):
+                yield b"[]"
+        assert c._read_limited(Resp(), time.monotonic() + 5) == b"[]"

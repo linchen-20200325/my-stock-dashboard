@@ -22,6 +22,24 @@
 - **單次嘗試、不 sleep、不重試**。**403／429 一律不重試、不降級直連、不走 NAS 中繼**（`proxy_helper.fetch_url` 的 403 降級＝繞過對方的拒絕，
   且有 proxy 時 `verify=False`，故不可用）。
 - `stream=True`＋**回應大小上限**（先檢 `Content-Length`，再限讀取量；解壓後位元組也計入）＋**總時限**；`Content-Type` 須為 JSON 類。
+
+總時限的實際範圍（O Gate Y1；據實，**不是**「完整總時限」）
+-------------------------------------------------------------
+`requests` 的讀取 timeout 是「每次等待資料（每次 recv）」的上限；舊作法 `iter_content(8192)` 底層一次 `read(8192)` 可在多次 recv 中阻塞，
+每次 recv 各有 `READ_TIMEOUT_SECONDS`，所以對方每 19 秒滴 1 byte 就能讓一個 chunk 讀很久，總時限只在 chunk 之間檢查（涓滴攻擊）。現行：
+- **主體階段（200 回應的 body）**：真網路回應（`resp.raw` 為 urllib3 回應）改為迴圈 `resp.raw.read1(STREAM_CHUNK_BYTES, decode_content=True)`
+  （維持解壓後計量）；並在讀主體前把回應底層 `socket.SocketIO` 持有的 socket 換成 `_DeadlineSocket`：**每一次** recv 前把 socket timeout 設為
+  `max(MIN_RECV_TIMEOUT_SECONDS, min(READ_TIMEOUT_SECONDS, deadline − now))`，剩餘時間 ≤ 0 直接以逾時失敗。因此不論是一般主體、
+  chunked（chunk 長度行）、壓縮（解碼器要更多輸入）造成的多次 recv，**每一次**都受剩餘時間約束——主體階段的上界＝
+  `TOTAL_DEADLINE_SECONDS`＋至多一個 `MIN_RECV_TIMEOUT_SECONDS`＋本機處理時間。⚠️ 測試（`tests/test_twse_openapi_client_local_socket.py`）只涵蓋**明文 HTTP**；
+  TLS 時一次 recv 由 `SSLSocket` 讀一個 TLS 記錄，是否同樣以該 timeout 為整次期限是依 CPython 實作的**推論、未實測**。
+  每次 `read1` 之後另再檢查一次總時限（雙重保險）。
+  取不到底層 socket（urllib3／http.client 內部結構與預期不符）→ **fail closed 為 `transient`**，不退回無總時限的讀法。
+- **注入的 transport**（測試用回應物件，`raw` 不是 urllib3 回應或沒有 `raw`）：維持 `iter_content` 路徑（只在 chunk 之間檢查總時限），
+  既有測試的語意不變；production 預設 transport 一律走上一條。
+- ⚠️ **不在本修正範圍：標頭階段的涓滴**。`session.get()` 回傳前（狀態行＋標頭）由 `http.client` 逐行讀取，每次 recv 仍只有
+  `READ_TIMEOUT_SECONDS`（20 秒）上限、沒有總時限；上界約為「`http.client` 允許的標頭量（狀態行＋最多 100 個標頭行、每行最多 65,536 位元組）
+  可拆成的 recv 次數 × 每次 recv 的 read timeout」——理論上極長，**本檔不宣稱**標頭階段有總時限。連線階段另受 `CONNECT_TIMEOUT_SECONDS`。
 - 一般性 `User-Agent`（不含專案／使用者／email 等識別資訊）；不帶任何憑證／cookie／自訂識別標頭。
 
 失敗與退避（CLAUDE.md §1.A-3）
@@ -60,11 +78,13 @@ ALLOWED_URLS = {ENDPOINT_FMTQIK: URL_FMTQIK, ENDPOINT_MI_5MINS_HIST: URL_MI_5MIN
 #: 連線／讀取 timeout（秒；與 Work 單次實測相同）。requests 的讀取 timeout 是「每次等待資料」，故另設總時限。
 CONNECT_TIMEOUT_SECONDS = 8.0
 READ_TIMEOUT_SECONDS = 20.0
-#: 整個回應（含串流讀取）的總時限（秒）；防止對方以極慢速度滴灌。
+#: 總時限（秒；自 `_attempt` 開始計時）；防止對方以極慢速度滴灌。**只在主體階段強制**（每次 recv）；標頭階段不在範圍（見檔頭「總時限的實際範圍」）。
 TOTAL_DEADLINE_SECONDS = 30.0
 #: 回應主體上限（位元組，解壓後計）。Work 單次實測兩端點各 1 列（2026/12/01）；窗口長度未驗、不得假設；1 MiB 僅為保守上限。
 MAX_RESPONSE_BYTES = 1024 * 1024
 STREAM_CHUNK_BYTES = 8192
+#: 主體階段每次 recv 的最小 timeout（秒）：剩餘時間極小時仍給一個正數（socket timeout 不可為 0＝非阻塞）；也是總時限的最大超出量。
+MIN_RECV_TIMEOUT_SECONDS = 0.05
 #: 一般性 User-Agent（不含任何專案／使用者識別）。
 USER_AGENT = "Mozilla/5.0 (compatible; generic-http-client)"
 ACCEPT_HEADER = "application/json"
@@ -198,8 +218,75 @@ def _declared_length(headers: Any) -> int | None:
     return int(raw)
 
 
+class _DeadlineSocket:
+    """包住 `http.client` 回應讀取用的底層 socket（O Gate Y1）：**每一次** recv 前把 timeout 設為剩餘時間（上限 `READ_TIMEOUT_SECONDS`，
+    下限 `MIN_RECV_TIMEOUT_SECONDS`）；剩餘 ≤ 0 → 直接丟 `TimeoutError`（urllib3 轉為讀取逾時 → `_attempt` 歸 `transient`）。
+    其餘屬性一律轉給原 socket（`fileno`／`_decref_socketios` 等）。只在本次回應的主體階段使用；回應與 Session 用完即關、不重用。"""
+
+    def __init__(self, sock: Any, deadline: float) -> None:
+        self._dl_sock = sock
+        self._dl_deadline = deadline
+
+    def _arm(self) -> None:
+        remaining = self._dl_deadline - time.monotonic()
+        if remaining <= 0:
+            raise TimeoutError()
+        self._dl_sock.settimeout(max(MIN_RECV_TIMEOUT_SECONDS, min(READ_TIMEOUT_SECONDS, remaining)))
+
+    def recv_into(self, buffer: Any, nbytes: int = 0, flags: int = 0) -> int:
+        self._arm()
+        return self._dl_sock.recv_into(buffer, nbytes, flags)
+
+    def recv(self, bufsize: int, flags: int = 0) -> bytes:
+        self._arm()
+        return self._dl_sock.recv(bufsize, flags)
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._dl_sock, name)
+
+
+def _is_urllib3_response(raw: Any) -> bool:
+    return raw is not None and type(raw).__module__.split(".", 1)[0] == "urllib3"
+
+
+def _install_body_deadline(raw: Any, deadline: float) -> None:
+    """把 urllib3 回應 → `http.client.HTTPResponse` → `BufferedReader` → `socket.SocketIO` 持有的 socket 換成 `_DeadlineSocket`。
+    任何一層取不到（內部結構與預期不符）→ raise `_Fail(transient)`（fail closed；不退回無總時限的讀法）。"""
+    fp = getattr(getattr(raw, "_fp", None), "fp", None)
+    sio = getattr(fp, "raw", None)
+    sock = getattr(sio, "_sock", None)
+    if sock is None or type(sio).__name__ != "SocketIO" or not callable(getattr(sock, "settimeout", None)):
+        raise _Fail(ERR_TRANSIENT)
+    if not isinstance(sock, _DeadlineSocket):
+        sio._sock = _DeadlineSocket(sock, deadline)
+
+
+def _read_raw_limited(raw: Any, deadline: float) -> bytes:
+    """真網路路徑：`read1` 迴圈（每次至多 `STREAM_CHUNK_BYTES` 解壓後位元組）；每次 recv 受剩餘時間約束（`_DeadlineSocket`），每次 read1 後再檢查總時限。"""
+    _install_body_deadline(raw, deadline)
+    chunks: list[bytes] = []
+    total = 0
+    while True:
+        if time.monotonic() > deadline:
+            raise _Fail(ERR_TRANSIENT)
+        chunk = raw.read1(STREAM_CHUNK_BYTES, decode_content=True)
+        if time.monotonic() > deadline:
+            raise _Fail(ERR_TRANSIENT)
+        if chunk is None:                                # 非阻塞語意不應出現；fail closed（避免空轉）
+            raise _Fail(ERR_TRANSIENT)
+        if not chunk:
+            return b"".join(chunks)
+        total += len(chunk)
+        if total > MAX_RESPONSE_BYTES:
+            raise _Fail(ERR_REJECTED)
+        chunks.append(bytes(chunk))
+
+
 def _read_limited(resp: Any, deadline: float) -> bytes:
-    """限量讀取串流；超過上限或總時限 → raise。"""
+    """限量讀取串流；超過上限或總時限 → raise。真網路回應（`raw` 為 urllib3）走 `_read_raw_limited`；注入的測試回應物件維持 `iter_content`。"""
+    raw = getattr(resp, "raw", None)
+    if _is_urllib3_response(raw):
+        return _read_raw_limited(raw, deadline)
     chunks: list[bytes] = []
     total = 0
     for chunk in resp.iter_content(chunk_size=STREAM_CHUNK_BYTES):
