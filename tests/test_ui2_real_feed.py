@@ -1120,6 +1120,10 @@ def check_evidence_kind(meta: dict, dir_name: str) -> list[str]:
     else:
         if meta.get("evidence_kind") != MV.REAL_EVIDENCE_KIND or meta.get("feed") != "real":
             bad.append("產品證據必須標 product: Real-data Preview 且 feed=real")
+        hs = meta.get("height_stability")
+        if (not isinstance(hs, dict) or hs.get("all_stable") is not True or hs.get("measured") != 3 or hs.get("unstable") != []
+                or hs.get("container") != '[data-testid="stMain"]' or (hs.get("min_wait_ms") or 0) < 350):
+            bad.append(f"展開量測的高度穩定化記錄不合格（須 3 個視窗全穩定、容器為 stMain、最短等待 ≥350ms）：{hs!r}")
     return bad
 
 
@@ -1137,7 +1141,17 @@ def test_dec137_evidence_meta_is_fresh(d, name):
     assert meta["streamlit_version"].startswith(want)
 
 
-@pytest.mark.parametrize("d,name", _EVIDENCE_FILES)
+@pytest.mark.parametrize("d,name", [x for x in _EVIDENCE_FILES if x[0] != _FIXTURE_EVIDENCE_DIR])
+def test_dec137_real_evidence_expanded_records_waited_for_the_real_container_to_settle(d, name):
+    recs = [r["expanded"] for r in _read_evidence(d, name)["results"] if r.get("expanded")]
+    assert len(recs) == 3
+    for e in recs:
+        assert e["height_stable"] is True and e["collapse_height_stable"] is True
+        assert e["height_wait_ms"] >= 350 and e["collapse_height_wait_ms"] >= 350       # 不短於舊固定 350ms（收合也不再是 250ms）
+        assert e["height_final"] > 1000 and len(e["height_samples"]) >= 4               # 真的取到容器高度（documentElement 只會是 844／900）
+        assert e["height_samples"][-1] == e["height_final"]
+
+
 def test_dec137_evidence_summary_is_all_pass_with_zero_external_requests(d, name):
     j = _read_evidence(d, name)
     sm = j["summary"]
@@ -1155,6 +1169,13 @@ def test_dec137_evidence_freshness_guard_has_teeth():
         assert check_evidence_fresh({k: v for k, v in m.items() if k != "source_hash"})
         assert check_evidence_fresh({**m, "git_sha": ""})
     assert check_evidence_kind(meta, "newui2_realfeed") == [] and check_evidence_kind(fmeta, _FIXTURE_EVIDENCE_DIR) == []
+    hs = meta["height_stability"]
+    assert check_evidence_kind({k: v for k, v in meta.items() if k != "height_stability"}, "newui2_realfeed")
+    assert check_evidence_kind({**meta, "height_stability": {**hs, "all_stable": False}}, "newui2_realfeed")
+    assert check_evidence_kind({**meta, "height_stability": {**hs, "unstable": ["mobile/p4_data"]}}, "newui2_realfeed")
+    assert check_evidence_kind({**meta, "height_stability": {**hs, "container": "documentElement"}}, "newui2_realfeed")
+    assert check_evidence_kind({**meta, "height_stability": {**hs, "min_wait_ms": 250}}, "newui2_realfeed")
+    assert check_evidence_kind({**meta, "height_stability": {**hs, "measured": 0}}, "newui2_realfeed")
     # 證據性質／品質的 teeth（每一種都必須轉紅）
     assert check_evidence_kind({**meta, "git_sha": meta["git_sha"][:7]}, "newui2_realfeed")
     assert check_evidence_kind({**meta, "git_sha": "G" * 40}, "newui2_realfeed")

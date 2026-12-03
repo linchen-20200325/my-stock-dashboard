@@ -1282,24 +1282,57 @@ _JS_ITEMS_ROWS = r"""
 """
 
 
-def height_is_stable(samples: list[float], need: int = 3, eps: float = 0.5) -> bool:
+#: Streamlit 的真實捲動容器（實測 1.59.2 與 1.56.0 皆是 `[data-testid="stMain"]`；`document.documentElement.scrollHeight` 恆等於視窗高度，
+#: 展開 expander 時完全不動，用它取樣＝空操作）。
+SCROLL_CONTAINER_SELECTOR = '[data-testid="stMain"]'
+_JS_CONTAINER_HEIGHT = "() => { const m = document.querySelector('[data-testid=\"stMain\"]'); return m ? m.scrollHeight : null; }"
+#: 穩定化參數：總等待不得短於舊的固定 350ms；連續 4 次取樣（間隔 120ms，視窗約 360ms）高度變動 ≤0.5px 才算穩定。
+HEIGHT_STABLE_MIN_MS = 350
+HEIGHT_STABLE_WINDOW = 4
+HEIGHT_STABLE_INTERVAL_MS = 120
+HEIGHT_STABLE_MAX_MS = 5000
+HEIGHT_STABLE_EPS = 0.5
+
+
+def height_is_stable(samples: list[float], need: int = HEIGHT_STABLE_WINDOW, eps: float = HEIGHT_STABLE_EPS) -> bool:
     """純函式：最後 `need` 次取樣的最大差 ≤ `eps` 才算穩定（取樣不足 `need` 次一律不穩定）。"""
     return len(samples) >= need and max(samples[-need:]) - min(samples[-need:]) <= eps
 
 
-def wait_height_stable(page, *, interval_ms: int = 120, max_ms: int = 4000) -> list[float]:
-    """展開／收合後等版面高度穩定再量（取代固定 sleep；只在量測前多等，不放寬任何判定）。
-    連續 3 次取樣 `document.documentElement.scrollHeight` 差 ≤ 0.5px 即穩定；逾時（`max_ms`）仍不穩定 → 回傳最後取樣給呼叫端，量測照常執行
-    （不吞掉：後續判定若因高度未穩而超標，會如實判紅）。"""
+def wait_height_stable(page, *, interval_ms: int = HEIGHT_STABLE_INTERVAL_MS, min_ms: int = HEIGHT_STABLE_MIN_MS,
+                       max_ms: int = HEIGHT_STABLE_MAX_MS) -> dict:
+    """展開／收合後等版面高度穩定再量（取代固定 sleep）。取樣的是**真實捲動容器** `stMain` 的 `scrollHeight`。
+
+    - 找不到容器（`querySelector` 回 null）→ `RuntimeError`（fail loud；不退回取樣 `documentElement`——那是恆定值的空操作）。
+    - 總等待**不短於 `min_ms`（350ms，＝舊固定 sleep）**；且最後 `HEIGHT_STABLE_WINDOW` 次取樣高度變動 ≤0.5px 才算穩定。
+    - 逾時（`max_ms`）仍不穩定 → **不吞掉、不丟例外**：回傳 `stable=False`，呼叫端照量照判並把 `height_stable=false` 寫進證據。
+    回傳 `{stable, waited_ms, samples, final_height, container}`。"""
     samples: list[float] = []
     waited = 0
-    while waited <= max_ms:
-        samples.append(float(page.evaluate("() => document.documentElement.scrollHeight")))
-        if height_is_stable(samples):
+    while True:
+        h = page.evaluate(_JS_CONTAINER_HEIGHT)
+        if h is None:
+            raise RuntimeError(f"找不到捲動容器 {SCROLL_CONTAINER_SELECTOR}：無法取樣高度（不退回 documentElement）")
+        samples.append(float(h))
+        if waited >= min_ms and height_is_stable(samples):
+            stable = True
+            break
+        if waited >= max_ms:
+            stable = False
             break
         page.wait_for_timeout(interval_ms)
         waited += interval_ms
-    return samples
+    return {"stable": stable, "waited_ms": waited, "samples": samples[-12:], "final_height": samples[-1],
+            "container": SCROLL_CONTAINER_SELECTOR}
+
+
+def height_stability_report(results: list[dict]) -> dict:
+    """彙整所有「展開量測」的穩定化結果寫進 meta：`all_stable` 為 False 的證據不得當作乾淨證據（證據測試要求為 True）。"""
+    recs = [r["expanded"] for r in results if isinstance(r.get("expanded"), dict)]
+    flags = [bool(e.get("height_stable")) and bool(e.get("collapse_height_stable")) for e in recs]
+    return {"container": SCROLL_CONTAINER_SELECTOR, "measured": len(recs), "all_stable": bool(recs) and all(flags),
+            "min_wait_ms": HEIGHT_STABLE_MIN_MS, "window_samples": HEIGHT_STABLE_WINDOW,
+            "unstable": [f"{r['viewport_name']}/{r['page']}" for r, f in zip([x for x in results if isinstance(x.get('expanded'), dict)], flags) if not f]}
 
 
 def measure_items_expanded(page, vw: int, vh: int) -> dict | None:
@@ -1311,7 +1344,7 @@ def measure_items_expanded(page, vw: int, vh: int) -> dict | None:
     summary = page.locator('[data-testid="stExpander"] summary', has_text=ITEMS_EXPANDER_TITLE)
     summary.scroll_into_view_if_needed()
     summary.click()
-    wait_height_stable(page)
+    st_open = wait_height_stable(page)
     m = measure_state(page, vw, vh)
     after = page.evaluate(_JS_ITEMS_ROWS)
     line = _nav_line(m)
@@ -1325,7 +1358,13 @@ def measure_items_expanded(page, vw: int, vh: int) -> dict | None:
            "scroll_end_gap_to_nav": round(line - se, 1) if (vw <= MOBILE_MAX_W and line is not None and se is not None) else None,
            "hscroll": {k: {"scrollWidth": h[k]["scrollWidth"], "clientWidth": h[k]["clientWidth"]} for k in ("doc", "main")}}
     summary.click()          # 還原預設收合
-    page.wait_for_timeout(250)
+    st_close = wait_height_stable(page)      # 原固定 250ms → 穩定化（總等待 ≥350ms，不縮短）
+    out["height_stable"] = st_open["stable"]
+    out["height_wait_ms"] = st_open["waited_ms"]
+    out["height_final"] = st_open["final_height"]
+    out["height_samples"] = st_open["samples"]
+    out["collapse_height_stable"] = st_close["stable"]
+    out["collapse_height_wait_ms"] = st_close["waited_ms"]
     fails = []
     if out["open"] is not True:
         fails.append("展開後 details.open 不是 True")
@@ -1560,6 +1599,7 @@ def _run_real(url: str, out: Path | None, shots: str, server_python: str | None,
     return {"meta": {"tool": "tests/ui2_viewport/measure_viewport.py", "feed": "real", "evidence_kind": REAL_EVIDENCE_KIND,
                      **evidence_meta(Path(__file__).resolve().parents[2], chromium_version),
                      "external_requests": reqlog.report(),
+                     "height_stability": height_stability_report(results),
                      "streamlit_version": streamlit_version,
                      "viewports": {k: list(v) for k, v in VIEWPORTS.items()}, "nav_mobile_h": NAV_MOBILE_H,
                      "thresholds": THRESHOLDS,
