@@ -72,7 +72,43 @@ def test_file_missing_is_not_ok_and_never_zero(tmp_path):
 def test_missing_required_column_is_not_ok(tmp_path, cols):
     rows = [tuple(v for c, v in zip(("date", "pmi", "source", "fetched_at"), r) if c in cols) for r in _hist()]
     f = fact(_write(tmp_path, rows, cols=cols))
-    assert (f.ok, f.value, f.reason) == (False, None, S.REASON_SOURCE_ABSENT)
+    # 檔存在但缺必要欄 ＝ 讀不出（🔴 failed），不再當「資料未備」
+    assert (f.ok, f.value, f.reason, f.failed, f.anomaly) == (False, None, S.REASON_SOURCE_UNREADABLE, True, False)
+
+
+def test_corrupt_file_is_failed_not_missing(tmp_path):
+    (tmp_path / MCR.TW_PMI_PARQUET_NAME).write_bytes(b"this is not parquet \x00\xff")
+    f = fact(tmp_path)
+    assert (f.ok, f.value, f.reason, f.failed, f.is_stale) == (False, None, S.REASON_SOURCE_UNREADABLE, True, None)
+
+
+def test_empty_file_is_failed_not_missing(tmp_path):
+    (tmp_path / MCR.TW_PMI_PARQUET_NAME).write_bytes(b"")
+    f = fact(tmp_path)
+    assert (f.ok, f.reason, f.failed) == (False, S.REASON_SOURCE_UNREADABLE, True)
+
+
+@pytest.mark.parametrize("src", ["", "unknown", "Yahoo", None, "data.gov.tw:dataset:6101", " data.gov.tw:dataset:6100x"])
+def test_source_mismatch_is_anomaly_without_a_value(tmp_path, src):
+    rows = _hist()
+    rows[-1] = (rows[-1][0], rows[-1][1], src, rows[-1][3])
+    f = fact(_write(tmp_path, rows))
+    assert (f.ok, f.value, f.reason, f.anomaly, f.failed) == (False, None, S.REASON_SOURCE_MISMATCH, True, False)
+    assert f.as_of == "2026-10-01"
+
+
+def test_correct_source_is_ok(tmp_path):
+    f = fact(_write(tmp_path, _hist()))
+    assert (f.ok, f.reason, f.source) == (True, "", S.EXPECTED_TW_PMI_SOURCE)
+
+
+def test_expected_source_literal_matches_the_cron_writer():
+    """字樣常數必須與 cron 寫入 `tw_pmi` 的那一行逐字相同（讀檔字串比對，⛔ import script）。"""
+    import pathlib
+    import re
+    txt = (pathlib.Path(__file__).resolve().parent.parent / "scripts" / "update_macro_history.py").read_text(encoding="utf-8")
+    hits = re.findall(r'_df\["source"\]\s*=\s*"([^"]+)"', txt)
+    assert S.EXPECTED_TW_PMI_SOURCE in hits and "data.gov.tw:dataset:6100" in hits
 
 
 def test_no_parsable_date_is_not_ok(tmp_path):

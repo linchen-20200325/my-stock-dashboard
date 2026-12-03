@@ -17,10 +17,12 @@ cron `scripts/update_macro_history.py` 由 data.gov.tw dataset 6100 寫入）的
 
 判定順序（先到先贏；reason → (ok, failed) 見各分支）：
   1 L1 呼叫丟例外                         → failed      `read_exception`
-  2 L1 回 None（缺檔／壞檔／空檔／缺欄）  → 缺          `source_absent_or_unreadable`
+  2 L1 回 None：檔不存在                  → 缺          `source_absent_or_unreadable`
+  2b L1 回 None：檔存在但讀不出（壞檔／空檔／缺欄）→ failed `source_unreadable`（🔴，非「資料未備」）
   3 `date` 欄沒有任何可解析日期           → 缺          `no_valid_date`
   4 最新資料月有多列                       → 資料異常    `duplicate_latest_month`（⛔ 自選一列；fail closed）
   5 最新資料月晚於台北今日                 → 資料異常    `future_as_of`（⛔ 給值）
+  5b 最新列 source ≠ `EXPECTED_TW_PMI_SOURCE`    → 資料異常    `source_mismatch`（⛔ 給值；fail closed）
   6 最新列 pmi 非有限數                    → 缺          `value_not_finite`（⛔ 退回更早一列冒充最新）
   7 最新列 pmi 不在 [30, 70]               → 資料異常    `value_out_of_range`
   8 新鮮度判定本身丟例外                   → 可用但新鮮度未判定（`is_stale=None`；⛔ 當新鮮）
@@ -39,10 +41,16 @@ TW_PMI_DATASET: str = "tw_pmi"
 #: 發布延遲登記 key（`shared.staleness.MACRO_PUBLICATION_LAG_DAYS`；台灣 PMI 沿用 session key `ism_pmi`）。
 PMI_LAG_INDICATOR: str = "ism_pmi"
 
+#: cron `scripts/update_macro_history.py` 寫入 `tw_pmi.parquet` 的 `source` 字樣（由測試與該 script 該行逐字比對）。
+#: 最新列 source 不等於它 ⇒ 不是本 cron 寫的資料，⛔ 當 PMI 給值（fail closed）。
+EXPECTED_TW_PMI_SOURCE: str = "data.gov.tw:dataset:6100"
+
 # ── reason 碼（內部碼；ok 為 ""）─────────────────────────────────────────────
 REASON_OK: str = ""
 REASON_READ_EXCEPTION: str = "read_exception"
 REASON_SOURCE_ABSENT: str = "source_absent_or_unreadable"
+REASON_SOURCE_UNREADABLE: str = "source_unreadable"        # 檔存在但讀不出（壞檔／空檔／缺欄）→ 🔴，非「資料未備」
+REASON_SOURCE_MISMATCH: str = "source_mismatch"            # 最新列 source 字樣不是 cron 寫入的那個 → 🔴 資料異常
 REASON_NO_VALID_DATE: str = "no_valid_date"
 REASON_DUPLICATE_LATEST_MONTH: str = "duplicate_latest_month"
 REASON_FUTURE_AS_OF: str = "future_as_of"
@@ -50,7 +58,8 @@ REASON_VALUE_NOT_FINITE: str = "value_not_finite"
 REASON_VALUE_OUT_OF_RANGE: str = "value_out_of_range"
 
 #: 「資料本身異常」的原因碼（⇒ 畫面紅色不可用／異常；其餘不可用原因＝缺）。
-ANOMALY_REASONS: frozenset = frozenset({REASON_DUPLICATE_LATEST_MONTH, REASON_FUTURE_AS_OF, REASON_VALUE_OUT_OF_RANGE})
+ANOMALY_REASONS: frozenset = frozenset({REASON_DUPLICATE_LATEST_MONTH, REASON_FUTURE_AS_OF, REASON_VALUE_OUT_OF_RANGE,
+                                        REASON_SOURCE_MISMATCH})
 
 
 @dataclass(frozen=True)
@@ -138,7 +147,10 @@ def get_tw_pmi_fact(*, today=None, cache_dir=None) -> TwPmiFact:
         print(f"[tw_pmi_fact_service] 讀取 PMI 歷史失敗：{e!r}")
         return _not_ok(REASON_READ_EXCEPTION, failed=True)
     if df is None:
-        return _not_ok(REASON_SOURCE_ABSENT)           # L1 已 print 原因
+        if (_dir / _mcr.TW_PMI_PARQUET_NAME).exists():  # 檔在但讀不出（壞檔／空檔／缺欄）≠ 資料未備 → 🔴
+            print(f"[tw_pmi_fact_service] {_mcr.TW_PMI_PARQUET_NAME} 存在但無法讀取（壞檔／空檔／缺欄）→ 失敗")
+            return _not_ok(REASON_SOURCE_UNREADABLE, failed=True)
+        return _not_ok(REASON_SOURCE_ABSENT)           # 缺檔：L1 已 print 原因
 
     dates = pd.to_datetime(df["date"], errors="coerce")
     n_bad = int(dates.isna().sum())
@@ -156,6 +168,11 @@ def get_tw_pmi_fact(*, today=None, cache_dir=None) -> TwPmiFact:
         print(f"[tw_pmi_fact_service] 最新資料月 {as_of} 晚於台北今日 {_today}（時鐘或上游日期異常）→ 不給值")
         return _not_ok(REASON_FUTURE_AS_OF)
     row = rows.iloc[0]
+    source = _cell_text(row, "source")
+    if source != EXPECTED_TW_PMI_SOURCE:
+        print(f"[tw_pmi_fact_service] 最新資料月 {as_of} 的 source={row.get('source')!r} "
+              f"≠ 預期 {EXPECTED_TW_PMI_SOURCE!r} → 不給值")
+        return _not_ok(REASON_SOURCE_MISMATCH, as_of=as_of)
     v = pd.to_numeric(pd.Series([row["pmi"]]), errors="coerce").iloc[0]
     if not (isinstance(v, (int, float)) and math.isfinite(float(v))):
         print(f"[tw_pmi_fact_service] 最新資料月 {as_of} 的 pmi 非有限數 {row['pmi']!r} → 不給值（⛔ 退回更早一列）")
@@ -166,7 +183,6 @@ def get_tw_pmi_fact(*, today=None, cache_dir=None) -> TwPmiFact:
               f"[{PMI_VALID_MIN}, {PMI_VALID_MAX}] → 不給值")
         return _not_ok(REASON_VALUE_OUT_OF_RANGE, as_of=as_of)
 
-    source = _cell_text(row, "source")
     try:
         is_stale, upstream, _ev = _staleness_and_upstream(_mcr, _dir, latest.date(), _today)
         if upstream:
