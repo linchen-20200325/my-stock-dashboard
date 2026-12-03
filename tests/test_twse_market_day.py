@@ -154,6 +154,19 @@ class TestRawTextFields:
         r = m.parse_fmtqik(raw, today=TODAY, fetched_at=FETCHED)
         assert r.rows[0].taiex_close_raw_text == "21000" and r.rows[0].change_raw_text == "5"
 
+    @pytest.mark.parametrize("literal", ["0.5", "-0.5", "0.05", "0.0", "-0.0"])
+    def test_json_decimal_below_one_keeps_its_leading_zero(self, literal):
+        """O Gate 牙口缺口 1：JSON 小數 `0.x` 的字面文字不得被去前導零（`0.5`→`.5` 會讓下游 `format_points` 拒收 → 整批無法判定）。"""
+        raw = b'[{"Date":"1150803","TradeVolume":1000,"TradeValue":2000,"Transaction":30,"TAIEX":21000.50,"Change":' + literal.encode() + b'}]'
+        r = m.parse_fmtqik(raw, today=TODAY, fetched_at=FETCHED)
+        assert r.state == m.STATE_OK and r.rows[0].change_raw_text == literal and r.rows[0].change_points == float(literal)
+
+    def test_json_integer_minus_zero_keeps_its_sign_in_the_literal_text(self):
+        """O Gate 牙口缺口 2：JSON 整數 `-0` 的字面文字保留為 `-0`（不正規化成 `0`；否則下游顯示會由「-0.00」變「0.00」）。"""
+        raw = b'[{"Date":"1150803","TradeVolume":1000,"TradeValue":2000,"Transaction":30,"TAIEX":21000,"Change":-0}]'
+        r = m.parse_fmtqik(raw, today=TODAY, fetched_at=FETCHED)
+        assert r.state == m.STATE_OK and r.rows[0].change_raw_text == "-0" and r.rows[0].change_points == 0.0
+
     def test_json_escapes_are_decoded_so_this_is_not_byte_level_text(self):
         raw = b'[{"Date":"1150803","TradeVolume":"1","TradeValue":"2","Transaction":"3","TAIEX":"\\u0032\\u0031000.5","Change":"1"}]'
         r = m.parse_fmtqik(raw, today=TODAY, fetched_at=FETCHED)

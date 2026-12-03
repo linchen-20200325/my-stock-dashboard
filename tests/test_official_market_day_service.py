@@ -1194,6 +1194,18 @@ class TestRawStringPrecision:
         vm = self._vm_json_number(b"21000", b"5")
         assert vm.close_text == "21,000.00" and vm.change_text == "5.00"
 
+    @pytest.mark.parametrize("literal,shown", [(b"0.5", "0.50"), (b"-0.5", "-0.50"), (b"0.05", "0.05"), (b"0.0", "0.00")])
+    def test_json_decimal_below_one_is_shown_not_made_undeterminable(self, literal, shown):
+        """O Gate 牙口缺口 1（L1→L3 端到端）：JSON 小數 `0.x` 必須照常顯示；若 L1 字面文字被去前導零（`.5`），整批會變「無法判定」。"""
+        vm = self._vm_json_number(b"21000.50", literal)
+        assert vm.state is FieldState.OK and vm.change_text == shown
+
+    def test_json_integer_minus_zero_is_shown_as_minus_zero(self):
+        """O Gate 牙口缺口 2（L1→L3 端到端）：JSON 整數 `-0` 顯示「-0.00」（負號保留，與 `-0.0` 一致）；不得被正規化成「0.00」。"""
+        vm = self._vm_json_number(b"21000", b"-0")
+        assert vm.state is FieldState.OK and vm.change_text == "-0.00"
+        assert self._vm_json_number(b"21000", b"0").change_text == "0.00"                   # 對照組
+
     @staticmethod
     def _result(**row_kw):
         base = dict(date=date(2026, 12, 1), trade_volume_raw=1.0, trade_value_raw=1.0, transactions_raw=1.0, taiex_close_points=21000.5,
