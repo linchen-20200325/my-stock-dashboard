@@ -138,7 +138,7 @@ def run(diag_check=None, lookup_input: bool = False, local_lookup=None, market_d
         VIEWS[page](vm, diag_check=diag_check)
     elif page == P4_TARGET and local_lookup is not None:    # 本機日K檔查詢（opt-in；優先於僅代號輸入；不經 VIEWS）
         render_with_local_lookup(vm, local_lookup)
-    elif page == P4_MARKET and market_day is not None:      # R23.162 O-1a「大盤當日資料」（opt-in；L6 注入；只傳給市場頁；None＝既有路徑，區塊顯示灰字不取數）
+    elif page == P4_MARKET and market_day is not None and real:   # R23.162 O-1a「大盤當日資料」（opt-in；L6 注入；只傳給市場頁的 **Real 軸**——FAKE 軸一律走既有路徑、零新增輸出，R23.169 1；None＝既有路徑）
         VIEWS[page](vm, market_day=market_day)
     else:   # Q2（R23.146 方案 i）：單獨 `lookup_input is True`（沒有 `local_lookup` 注入）**不再**多一個可輸入、可按、但不取數的「查詢」——
         #         一律走既有 VIEWS（旗標關畫面：disabled 搜尋框＋「尚未開放查詢」）；輸入框與「查詢」鈕只在 `local_lookup` 注入的本機取數模式才出現。

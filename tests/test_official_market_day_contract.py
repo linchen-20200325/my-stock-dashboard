@@ -1,8 +1,8 @@
 """tests/test_official_market_day_contract.py — `shared/ui2_contract/official_market_day.py`（R23.162 O-1a 的 L0 契約）。
 
 ⚠️ 數值與日期全部是**合成**（不是官方回應）。純離線、不讀時鐘。
-鎖定：四態（缺值不帶數字、不補 0）／逾期態／單日（VM 沒有成交量、成交金額、筆數欄位）／漲跌點數原值格式（保留負號、不自算）／
-顯名常數（G 建議格式；資料日由列填入）／字串逐字出自 P 線框 c7351458224 第四節或既有常數／請求回應不變量。
+鎖定：四態（缺值不帶數字、不補 0）／逾期態／單日（VM 沒有成交量、成交金額、筆數欄位）／漲跌點數／收盤數值格式（千分位＋補零到至少 2 位小數、不四捨五入不截斷、含指數或有效位數過多＝fail closed、保留負號與零的符號、不補猜「+」、不自算）／
+來源顯名（G 精確建議 c7361867957；資料日由列填入；無年份／版本號／工程端點代號）／字串逐字出自 P 線框 c7351458224 第四節或既有常數／請求回應不變量。
 """
 from __future__ import annotations
 
@@ -39,18 +39,43 @@ class TestVerbatimCopy:
         assert MD.TEXT_CLOSE_LABEL == "收盤指數" and MD.TEXT_CHANGE_LABEL == "漲跌點數"
         assert MD.TEXT_POINTS_UNIT == "點" and MD.TEXT_CHANGE_SUFFIX == "（官方原值）"
         assert MD.TEXT_AS_OF_FMT.format(as_of=AS_OF) == "資料日 2026-12-01"
-        assert MD.TEXT_SOURCE_LABEL == "來源："
+        assert not hasattr(MD, "TEXT_SOURCE_LABEL")                          # 「來源：」已在顯名字串內；不再另有標籤常數
         assert MD.TEXT_SCOPE_NOTE == "僅單日，不含走勢；成交量與成交金額單位官方未載，不顯示。"
 
-    def test_source_credit_is_the_g_suggested_format_with_the_row_date(self):
-        assert MD.source_credit(AS_OF) == ("金融監督管理委員會證券期貨局 集中市場每日市場成交資訊（臺灣證券交易所）"
-                                          "｜資料日 2026-12-01｜OGDL 第1版｜https://data.gov.tw/license")
+    #: G（c7361867957）精確建議的獨立重寫（不引用 L0 常數；改字即紅燈）。資料日由列填入。
+    CREDIT_2026_12_01 = ("來源：金融監督管理委員會證券期貨局 集中市場每日市場成交資訊（臺灣證券交易所）"
+                         "｜資料集 11672（https://data.gov.tw/dataset/11672）"
+                         "｜資料日 2026-12-01｜OGDL 第1版（https://data.gov.tw/license）")
 
-    def test_source_credit_has_no_invented_year_or_placeholder_text(self):
+    def test_source_credit_is_exactly_the_g_string_with_the_row_date(self):
+        assert MD.source_credit(AS_OF) == self.CREDIT_2026_12_01
+        assert MD.SOURCE_CREDIT_FMT.format(as_of=AS_OF) == self.CREDIT_2026_12_01
+
+    @pytest.mark.parametrize("component", [
+        "金融監督管理委員會證券期貨局", "臺灣證券交易所", "集中市場每日市場成交資訊", "資料集 11672", "https://data.gov.tw/dataset/11672",
+        "資料日 2026-12-01", "OGDL 第1版", "https://data.gov.tw/license"])
+    def test_every_credit_component_is_present(self, component):
+        assert component in MD.source_credit(AS_OF)
+
+    def test_link_constants_are_exactly_the_two_approved_urls_and_appear_once_each(self):
+        assert MD.URL_DATASET == "https://data.gov.tw/dataset/11672" and MD.URL_LICENSE == "https://data.gov.tw/license"
+        text = MD.source_credit(AS_OF)
+        assert text.count(MD.URL_DATASET) == 1 and text.count(MD.URL_LICENSE) == 1
+        assert re.findall(r"https?://[^\s）（｜]+", text) == [MD.URL_DATASET, MD.URL_LICENSE]
+
+    def test_source_credit_has_no_invented_year_version_engineering_id_or_placeholder_text(self):
         text = MD.SOURCE_CREDIT_FMT
-        assert "依 G" not in text and "G 結論" not in text and "待" not in text
+        assert "依 G" not in text and "G 結論" not in text and "待" not in text and "NV" not in text
         assert re.findall(r"20[0-9]{2}", text) == []                       # 格式字串本身不含任何年份（資料日由列填入）
-        assert "FMTQIK" not in text                                        # G 的建議格式不含端點代號
+        for bad in ("年版", "版本", "v1", "V1", "修訂", "即時", "最新", "更新", "FMTQIK", "OpenAPI", "取得時間", "抓取時間"):
+            assert bad not in text, bad
+        assert text.count("第1版") == 1 and "OGDL 第1版" in text           # 「第1版」只出現在授權名稱（OGDL）旁；沒有其他版本字樣
+        assert "未載" not in text                                          # 「官方資料集頁未載釋出年份與版本號」不上卡面
+
+    @pytest.mark.parametrize("bad_as_of", ["2026/12/01", "20261201", "", None, "2026-12-01 ", "２０２６-12-01"])
+    def test_credit_rejects_a_malformed_data_date(self, bad_as_of):
+        with pytest.raises(ValueError):
+            MD.source_credit(bad_as_of)
 
     def test_state_texts_reuse_existing_constants(self):
         assert MD.TEXT_STATE_MISSING == "⬜ 資料未備"
@@ -83,10 +108,59 @@ class TestVerbatimCopy:
 
 # ═════════════════════ 數值格式 ═════════════════════
 class TestPointsFormat:
-    @pytest.mark.parametrize("value,text", [(21000.5, "21,000.50"), (0.0, "0.00"), (-123.45, "-123.45"), (123.45, "123.45"),
-                                            (1234567.891, "1,234,567.89"), (5, "5.00"), (-0.004, "-0.00")])
+    """`format_points`（R23.168 裁示）：千分位＋補零到至少 2 位小數；**不四捨五入、不截斷**；含指數或有效位數 >15＝fail closed；符號照給、不補猜「+」。"""
+
+    @pytest.mark.parametrize("value,text", [
+        (21000.5, "21,000.50"), (0.0, "0.00"), (-123.45, "-123.45"), (123.45, "123.45"), (5, "5.00"), (-5, "-5.00"), (0, "0.00"),
+        (1234567.891, "1,234,567.891"),                                   # 3 位小數：完整顯示，不得截成 .89
+        (21000.125, "21,000.125"), (-0.004, "-0.004"), (0.001, "0.001"), (0.0001, "0.0001"),     # 極小值：不得被四捨五入成 0.00
+        (-0.0001, "-0.0001"), (123456789012.345, "123,456,789,012.345"), (999.995, "999.995"), (0.5, "0.50"), (100, "100.00"),
+        (1000, "1,000.00"), (-1234567.5, "-1,234,567.50"), (123456789012345, "123,456,789,012,345.00"),          # 恰 15 位有效數字：允許
+        (12345678901234.5, "12,345,678,901,234.50"),
+    ])
     def test_values(self, value, text):
         assert MD.format_points(value) == text
+
+    def test_negative_zero_keeps_its_sign_and_positive_zero_has_none(self):
+        assert MD.format_points(-0.0) == "-0.00"                            # 不改符號（官方若寫「-0.00」，L1 解析成 -0.0；不得靜默改成 0.00）
+        assert MD.format_points(0.0) == "0.00" and MD.format_points(0) == "0.00"
+
+    @pytest.mark.parametrize("value", [1e-7, -1e-7, 1e-05, 5e-324, 1e16, -2.5e15 * 10, 1.5e300, 1e22])
+    def test_exponent_notation_fails_closed(self, value):
+        with pytest.raises(ValueError):
+            MD.format_points(value)
+
+    @pytest.mark.parametrize("value", [0.30000000000000004, 1 / 3, 3.141592653589793, 123456789012345.5, 21000.123456789012, 2 ** 53 + 1,
+                                       10 ** 20, -(10 ** 16), 1234567890.123456789, 0.1 + 0.7])
+    def test_more_than_15_significant_digits_fails_closed(self, value):
+        with pytest.raises(ValueError):
+            MD.format_points(value)
+
+    def test_exactly_15_significant_digits_is_the_boundary(self):
+        assert MD.format_points(123456789.123456) == "123,456,789.123456"        # 15 位：可顯示
+        with pytest.raises(ValueError):
+            MD.format_points(1234567890.123456)                                    # 16 位：fail closed
+
+    @pytest.mark.parametrize("value", [21000.5, 21000.125, 1234567.891, 0.001, 0.0001, -0.004, 999.995, 12345.678901, 123456789.123456, -987654.321,
+                                       0.1, 0.2, 21000.0, 1.0, 123456789012345])
+    def test_the_displayed_digits_round_trip_to_the_same_number(self, value):
+        """顯示字串去掉千分位後轉回數值＝輸入值（沒有任何位數被改掉）；至少 2 位小數。"""
+        out = MD.format_points(value)
+        assert float(out.replace(",", "")) == value
+        assert len(out.rsplit(".", 1)[1]) >= 2
+
+    def test_never_rounds_to_two_decimals(self):
+        for v, kept in ((21000.126, "21,000.126"), (21000.124, "21,000.124"), (0.005, "0.005"), (0.015, "0.015"), (-0.999, "-0.999"),
+                        (20999.999, "20,999.999"), (-123.456, "-123.456")):
+            assert MD.format_points(v) == kept
+
+    def test_thousands_grouping_is_exact(self):
+        for v, want in ((999.0, "999.00"), (1000.0, "1,000.00"), (12345.6, "12,345.60"), (1234567.0, "1,234,567.00"), (-1234567.5, "-1,234,567.50")):
+            assert MD.format_points(v) == want
+
+    def test_no_plus_sign_is_ever_invented(self):
+        for v in (1.5, 55.12, 0.01, 1000.0):
+            assert not MD.format_points(v).startswith("+") and "+" not in MD.format_points(v)
 
     def test_negative_sign_is_kept_and_positive_gets_no_plus_or_arrow_or_color_word(self):
         assert MD.format_points(-1.5).startswith("-")

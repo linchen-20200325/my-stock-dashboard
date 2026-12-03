@@ -70,9 +70,8 @@ def test_dom_order_risk_then_primary_slot_then_cards_then_onebrain(monkeypatch):
         chunks = _render_chunks(vm, monkeypatch)
         blob = "\n".join(chunks)
         # B-UI2-DELTA-BELOW（D1＝BELOW）：Primary 與指標卡之間多一個唯讀「今日變化」列（`data-ui2-delta`）；其餘順序不變
-        # R23.162 O-1a：核心指標卡之後、OneBrain 之前多一個獨立「大盤當日資料」區塊（客戶核准位置；旗標關＝標題＋灰字）
         order = ['class="ui2-pagetitle"', 'class="ui2-m-l1"', 'class="ui2-risk"', 'data-ui2-l1="primary_slot"',
-                 'data-ui2-delta="1"', 'class="ui2-grid"', 'data-ui2-l1="official_market_day"', 'data-ui2-l1="onebrain"']
+                 'data-ui2-delta="1"', 'class="ui2-grid"', 'data-ui2-l1="onebrain"']
         pos = {k: blob.index(k) for k in order}
         assert [pos[k] for k in order] == sorted(pos[k] for k in order), label
         # 今日主要風險在 L1 容器內；空槽緊接 L1 容器，指標卡緊接空槽，OneBrain 緊接指標卡（中間沒有別的區塊）
@@ -81,10 +80,8 @@ def test_dom_order_risk_then_primary_slot_then_cards_then_onebrain(monkeypatch):
         assert 'data-ui2-l1="primary_slot"' in chunks[i_l1 + 1], label
         assert 'data-ui2-delta="1"' in chunks[i_l1 + 2], label          # BELOW：今日變化緊接 Primary 之後
         assert 'class="ui2-grid"' in chunks[i_l1 + 3], label
-        assert 'data-ui2-l1="official_market_day"' in chunks[i_l1 + 4], label       # R23.162：指標卡之後、OneBrain 之前
-        assert 'data-ui2-l1="onebrain"' in chunks[i_l1 + 5], label
+        assert 'data-ui2-l1="onebrain"' in chunks[i_l1 + 4], label
         assert pos['data-ui2-l1="onebrain"'] > pos['class="ui2-grid"'], label          # OneBrain 在指標卡之後（明確斷言）
-        assert blob.count('data-ui2-l1="official_market_day"') == 1, label
         assert blob.count("OneBrain Outlook") == 1 and blob.count('data-ui2-l1="onebrain"') == 1, label   # 不重複
 
 
@@ -211,19 +208,14 @@ def test_onebrain_content_is_unchanged_only_its_position_moves(monkeypatch):
         delta_chunks = [c for c in new if 'data-ui2-delta="1"' in c]
         assert len(delta_chunks) == 1, label
         delta_txt = sorted(re.sub(r"<[^>]+>", " ", delta_chunks[0]).split())
-        # R23.162 O-1a：「大盤當日資料」是本批另一個新增區塊（旗標關＝標題＋灰字）；同樣先抽出，其餘區塊集合仍須與舊版逐字相同
-        md_chunks = [c for c in new if 'data-ui2-l1="official_market_day"' in c]
-        assert len(md_chunks) == 1, label
-        md_txt = sorted(re.sub(r"<[^>]+>", " ", md_chunks[0]).split())
-        new_wo_slot = [c for c in new if 'data-ui2-l1="primary_slot"' not in c and 'data-ui2-delta="1"' not in c
-                       and 'data-ui2-l1="official_market_day"' not in c]
+        new_wo_slot = [c for c in new if 'data-ui2-l1="primary_slot"' not in c and 'data-ui2-delta="1"' not in c]
         wrapper = re.compile(r'^<div class="ui2-m-onebrain" data-ui2-l1="onebrain">(.*)</div>$', re.S)
         for i, c in enumerate(new_wo_slot):                         # 去掉 OneBrain 外層 wrapper 後與舊版區塊逐字相同
             m = wrapper.match(c)
             if m:
                 new_wo_slot[i] = m.group(1)
         assert sorted(new_wo_slot) == sorted(old), label            # 區塊集合逐字相同（只差順序）
-        assert strip(new) == sorted(strip(old) + slot_txt + delta_txt + md_txt), label    # 文字集合＝舊＋空槽＋今日變化列＋大盤當日資料區塊
+        assert strip(new) == sorted(strip(old) + slot_txt + delta_txt), label    # 文字集合＝舊＋空槽＋今日變化列
 
 
 def test_vm_onebrain_section_is_untouched():

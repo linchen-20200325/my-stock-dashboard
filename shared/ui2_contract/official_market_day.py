@@ -10,17 +10,21 @@
 - 單一 VM `OfficialMarketDayVM`（四態＋逾期；**缺值不帶數字、不補 0**）；
 - 全部使用者可見字串常數（逐字出自 P 線框 c7351458224 第四節／R23.161／R23.162；**沒有任何新造語氣句**）。
 
-⚠️ 顯名（`SOURCE_CREDIT_FMT`）取 G 的建議格式（c7347720820）：年份／版本號 NV、不得自編；**G 的精確顯名確認前，本變更不得 Ready**
-（見 PR 描述「待 G 精確顯名確認」）。資料日由資料列填入，不寫死任何具體日期。
+⚠️ 顯名（`SOURCE_CREDIT_FMT`）取 G 的精確建議（c7361867957；取代 c7352107325／c7347720820 的舊建議）：機關、內容來源、資料集名稱、資料集 11672＋其連結、資料日、OGDL 第1版＋授權連結；
+**不含任何年份或版本號**（官方資料集頁未載釋出年份與版本號——這句話只記在本註解與 PR 描述，**不上卡面**）；「OpenAPI FMTQIK」是工程用端點代號，**不上畫面**（P 既定）。
+資料日由資料列填入，不寫死任何具體日期。兩個網址在畫面上是**可見純文字**（DEC-146 的 raw 互動 HTML 守衛：New UI2 不寫 raw `<a>`；可點為 G 的非阻斷建議，如要做須先改該守衛白名單）；本檔只負責字串。
 
-⚠️ 漲跌點數 `change_points` 為官方 `Change` 欄**原值**（L1 解析成 float 後以 `{:,.2f}` 顯示；正負號保留，**不加色、不加箭頭、不加「漲／跌」字**；
-官方字串若帶前導「+」，L1 解析後不保留——此為已揭露的限制，見 PR 描述）。
+⚠️ 漲跌點數 `change_points` 與收盤指數為官方欄位的**數值**（L1 解析成 float）。官方實際小數位數與是否帶「+」號**仍未證（NV）**：`format_points` 只做「千分位＋補零到至少 2 位小數」（補零屬格式化、不改值），
+**不四捨五入、不截斷**（>2 位小數完整顯示）；**無法證明等值**時（`repr` 含指數、有效位數超過 15 位）**fail closed**（ValueError → L3 轉「⬜ 無法判定」，不入 memo）；
+負號與零的符號照給（`-0.0` 顯示「-0.00」，不改符號）；**不補猜「+」**，正值不帶「+」（官方字串若帶前導「+」，L1 解析成 float 後已不存在）。
+本檔不聲稱保留官方字串的任何字元；只聲稱「顯示的十進位數字＝L1 解析出的數值」。**不加色、不加箭頭、不加「漲／跌」字。**
 """
 from __future__ import annotations
 
 import math
 import re
 from dataclasses import dataclass, field
+from decimal import Decimal
 from typing import Literal
 
 from shared.ui2_contract.local_lookup_request import LocalProof
@@ -60,13 +64,15 @@ TEXT_UNAVAILABLE = "功能目前無法使用"                    # 旗標關／l
 TEXT_CLOSE_LABEL = "收盤指數"
 TEXT_CHANGE_LABEL = "漲跌點數"
 TEXT_POINTS_UNIT = "點"
-TEXT_CHANGE_SUFFIX = "（官方原值）"
+TEXT_CHANGE_SUFFIX = "（官方原值）"      # ⚠️ 此字樣是否保留屬 P／G 範圍（見 PR 描述）；先維持核准線框原字樣，不自行改
 TEXT_AS_OF_FMT = "資料日 {as_of}"
-TEXT_SOURCE_LABEL = "來源："
 TEXT_SCOPE_NOTE = "僅單日，不含走勢；成交量與成交金額單位官方未載，不顯示。"
-#: G 建議的顯名格式（c7347720820；資料日由資料列填入；年份／版本號 NV，不自編）。⚠️ 待 G 精確顯名確認。
-SOURCE_CREDIT_FMT = ("金融監督管理委員會證券期貨局 集中市場每日市場成交資訊（臺灣證券交易所）"
-                     "｜資料日 {as_of}｜OGDL 第1版｜https://data.gov.tw/license")
+#: 來源顯名（G c7361867957 的精確建議；成分齊全；⛔ 年份／版本號、⛔「即時／最新／更新」、⛔ 工程端點代號）。`{as_of}`＝資料日（西元 YYYY-MM-DD，由資料列填入）。
+#: 兩個網址在本檔與畫面上都是純文字（不做可點擊連結，見檔頭）。字串只在本檔；L3／L5／測試都不重寫它。
+URL_DATASET = "https://data.gov.tw/dataset/11672"
+URL_LICENSE = "https://data.gov.tw/license"
+SOURCE_CREDIT_FMT = ("來源：金融監督管理委員會證券期貨局 集中市場每日市場成交資訊（臺灣證券交易所）"
+                     "｜資料集 11672（" + URL_DATASET + "）｜資料日 {as_of}｜OGDL 第1版（" + URL_LICENSE + "）")
 #: 狀態字樣：全部沿用既有常數（⛔ 新造）。缺值＝「⬜ 資料未備」、失敗＝「讀取失敗」（紅，只給系統真出錯）、無法判定＝「⬜ 無法判定」（灰）。
 TEXT_STATE_MISSING = TEXT_MISSING_NOT_READY
 TEXT_STATE_FAILED = CHIP_TEXT[QuoteViewState.FETCH_FAILED]
@@ -83,6 +89,8 @@ ALLOWED_STATES = frozenset(VALUE_STATES | set(_STATE_TEXT))
 
 _ISO_DATE_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 _FETCHED_AT_PREFIX = "抓取時間 "                        # 與 `local_lookup_result.TEXT_FETCHED_AT_TAIPEI_FMT` 同開頭（L3 以其 helper 產生字串）
+#: 有效位數上限：L1 解析出的 float 以 `repr` 取最短還原十進位表示；超過此位數就無法證明「顯示＝原值」→ fail closed。
+MAX_SIGNIFICANT_DIGITS = 15
 
 
 def _is_str(v: object) -> bool:
@@ -90,13 +98,28 @@ def _is_str(v: object) -> bool:
 
 
 def format_points(value: object) -> str:
-    """指數點數 → 顯示字串（`{:,.2f}`；負值保留「-」）。非有限／非數值／bool → ValueError（⛔ 補 0、⛔ 猜）。"""
+    """指數點數 → 顯示字串：**千分位＋補零到至少 2 位小數**（補零屬格式化、不改值），其餘位數照給；**不四捨五入、不截斷**（顯示的十進位數字＝輸入數值，可回推）。
+    **fail closed（ValueError）**：非數值／bool／非有限；float 的 `repr` 含指數（`1e-07`、`1e+16`）；有效位數超過 `MAX_SIGNIFICANT_DIGITS`（無法證明等值）。
+    負號保留（含 `-0.0` → 「-0.00」：不改符號）；**不補猜「+」**。float 以 `repr`（最短可還原字串）轉 `Decimal`，所以 L1 由官方字串解析出的 float 顯示成同一個十進位數字；
+    ⛔ 不聲稱保留官方字串的任何字元（前導「+」、尾端零的個數在 L1 解析時已不存在）。"""
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ValueError("points 必須是數值")
-    f = float(value)
-    if not math.isfinite(f):
-        raise ValueError("points 必須是有限數值")
-    return f"{f:,.2f}"
+    if isinstance(value, float):
+        if not math.isfinite(value):
+            raise ValueError("points 必須是有限數值")
+        rep = repr(value)
+        if "e" in rep or "E" in rep:
+            raise ValueError("points 的十進位表示含指數，無法證明等值")
+        d = Decimal(rep)
+    else:
+        d = Decimal(value)
+    if len(d.as_tuple().digits) > MAX_SIGNIFICANT_DIGITS:
+        raise ValueError("points 的有效位數過多，無法證明等值")
+    text = format(d, ",f")
+    if "." not in text:
+        return text + ".00"
+    frac = text.rsplit(".", 1)[1]
+    return text + "0" * (2 - len(frac)) if len(frac) < 2 else text
 
 
 def close_in_display_range(value: object) -> bool:
@@ -108,7 +131,7 @@ def close_in_display_range(value: object) -> bool:
 
 
 def source_credit(as_of_iso: str) -> str:
-    """來源顯名（G 建議格式；資料日由資料列填入）。"""
+    """來源顯名（G 精確建議；資料日由資料列填入，格式不符 → ValueError）。"""
     if not _is_str(as_of_iso) or not _ISO_DATE_RE.fullmatch(as_of_iso):
         raise ValueError("as_of 必須是 YYYY-MM-DD")
     return SOURCE_CREDIT_FMT.format(as_of=as_of_iso)
@@ -118,7 +141,8 @@ def source_credit(as_of_iso: str) -> str:
 class OfficialMarketDayVM:
     """單日官方大盤資料的呈現契約。
 
-    - 有值態（OK／STALE）：`close_text`／`change_text`／`as_of`／`fetched_at_text`／`source_text` 必備；STALE 另帶 `stale_days`（≥0 的 int）。
+    - 有值態（OK／STALE）：`close_text`／`change_text`／`as_of`／`fetched_at_text`（「抓取時間 …」）／`source_text`（來源顯名）必備；
+      STALE 另帶 `stale_days`（≥0 的 int）。
       **只有一根（單日）**；⛔ 成交量／成交金額／筆數欄位（單位官方未載，連欄位都不存在）。
     - 其餘態（MISSING／UNAVAILABLE／UNDETERMINABLE）：所有值欄位必為 None（缺值 ≠ 0；無法判定 ≠ 正常）。
     - `status_text` 由狀態決定（L0 固定表；OK 無、STALE＝既有「⚠ 過期 N 天」）。
@@ -143,7 +167,7 @@ class OfficialMarketDayVM:
             if not self.fetched_at_text.startswith(_FETCHED_AT_PREFIX):
                 raise ValueError("fetched_at_text 必須是「抓取時間 …」（不得被讀成發布時間）")
             if self.source_text != source_credit(self.as_of):
-                raise ValueError("source_text 必須是核准顯名格式（資料日與 as_of 一致）")
+                raise ValueError("source_text 必須是核准顯名（資料日與 as_of 一致）")
             if self.state is FieldState.STALE:
                 if type(self.stale_days) is not int or self.stale_days < 0:
                     raise ValueError("STALE 必須帶 ≥0 的 stale_days")

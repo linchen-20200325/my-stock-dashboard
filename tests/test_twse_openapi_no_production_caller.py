@@ -307,7 +307,7 @@ class TestScopeOfTheTwoFiles:
 APPROVED_CALLER_IMPORTS: dict[str, frozenset[str]] = {
     "src.data.stock.twse_market_day": frozenset({"ENDPOINT_FMTQIK", "STATE_FETCH_FAILED", "STATE_NO_DATA", "STATE_OK",
                                                  "TwseMarketDayResult", "result_from_fetch"}),
-    "src.data.stock.twse_openapi_client": frozenset({"COOLDOWN_MAX_SECONDS", "fetch_endpoint"}),
+    "src.data.stock.twse_openapi_client": frozenset({"COOLDOWN_MAX_SECONDS", "ERR_REJECTED", "fetch_endpoint"}),   # 前兩個是常數（L1 冷卻上限、當日停止的失敗短碼），非呼叫點
 }
 #: 核准 caller 的任何位置（含 docstring／註解）都不得出現：O-1b（開高低收端點）、兩端點配對、第二個端點。大小寫不拘。
 APPROVED_CALLER_FORBIDDEN_TEXT = ("mi_5mins", "pair_facts_and_ohlc", "parse_mi_5mins_hist", "indexohlcrow", "url_mi_5mins",
@@ -354,9 +354,8 @@ def check_approved_caller_shape(source: str) -> list[str]:
         first_ok = len(c.args) == 1 and isinstance(c.args[0], ast.Name) and c.args[0].id == "ENDPOINT_FMTQIK"
         if not first_ok:
             bad.append("fetch_endpoint_must_be_called_with_exactly_ENDPOINT_FMTQIK_as_its_only_positional_argument")
-        kw = {k.arg for k in c.keywords}
-        if kw - {"transport", "now_utc", "cooldown"}:
-            bad.append(f"fetch_endpoint_unexpected_keywords:{sorted(kw - {'transport', 'now_utc', 'cooldown'})}")
+        if c.keywords:                                         # R23.169 4：零關鍵字——呼叫形狀固定為 `fetch_endpoint(ENDPOINT_FMTQIK)`（測試注入走 L1 模組級替換點，不走參數）
+            bad.append(f"fetch_endpoint_must_take_no_keywords:{sorted(str(k.arg) for k in c.keywords)}")
     for n in ast.walk(tree):                                   # 不得以別名／屬性／字串取用另一個端點常數或 fetch 符號
         if isinstance(n, ast.Name) and n.id in ("ENDPOINT_MI_5MINS_HIST", "pair_facts_and_ohlc"):
             bad.append(f"name:{n.id}")
@@ -421,35 +420,39 @@ class TestApprovedCallerShapeLock:
                         "shared.ui2_contract.official_market_day", "src.data.stock.twse_market_day", "src.data.stock.twse_openapi_client"}
 
     @pytest.mark.parametrize("label,old,new", [
-        ("second_endpoint_constant", "fetch_endpoint(ENDPOINT_FMTQIK, ", "fetch_endpoint(ENDPOINT_MI_5MINS_HIST, "),
-        ("string_endpoint_literal", "fetch_endpoint(ENDPOINT_FMTQIK, ", "fetch_endpoint('mi_5mins_hist', "),
-        ("fmtqik_literal_instead_of_constant", "fetch_endpoint(ENDPOINT_FMTQIK, ", "fetch_endpoint('fmtqik', "),
-        ("extra_positional_arg", "fetch_endpoint(ENDPOINT_FMTQIK, ", "fetch_endpoint(ENDPOINT_FMTQIK, 1, "),
-        ("unexpected_keyword", "transport=transport, now_utc=injected_now,", "transport=transport, now_utc=injected_now, verify=False,"),
+        ("second_endpoint_constant", "fetch_endpoint(ENDPOINT_FMTQIK)", "fetch_endpoint(ENDPOINT_MI_5MINS_HIST)"),
+        ("string_endpoint_literal", "fetch_endpoint(ENDPOINT_FMTQIK)", "fetch_endpoint('mi_5mins_hist')"),
+        ("fmtqik_literal_instead_of_constant", "fetch_endpoint(ENDPOINT_FMTQIK)", "fetch_endpoint('fmtqik')"),
+        ("extra_positional_arg", "fetch_endpoint(ENDPOINT_FMTQIK)", "fetch_endpoint(ENDPOINT_FMTQIK, 1)"),
+        ("unexpected_keyword_verify", "fetch_endpoint(ENDPOINT_FMTQIK)", "fetch_endpoint(ENDPOINT_FMTQIK, verify=False)"),
+        ("keyword_transport", "fetch_endpoint(ENDPOINT_FMTQIK)", "fetch_endpoint(ENDPOINT_FMTQIK, transport=None)"),
+        ("keyword_now_utc", "fetch_endpoint(ENDPOINT_FMTQIK)", "fetch_endpoint(ENDPOINT_FMTQIK, now_utc=None)"),
+        ("keyword_cooldown", "fetch_endpoint(ENDPOINT_FMTQIK)", "fetch_endpoint(ENDPOINT_FMTQIK, cooldown=None)"),
+        ("starstar_kwargs", "fetch_endpoint(ENDPOINT_FMTQIK)", "fetch_endpoint(ENDPOINT_FMTQIK, **{})"),
         ("pair_symbol_used", "result = result_from_fetch(", "result = pair_facts_and_ohlc("),
         ("streamlit_import", "import os\n", "import os\nimport streamlit as st\n"),
         ("requests_import", "import os\n", "import os\nimport requests\n"),
         ("pandas_import", "import os\n", "import os\nimport pandas as pd\n"),
-        ("print_call", "    today = taipei_today(now)\n    key =", "    print('x')\n    today = taipei_today(now)\n    key ="),
-        ("open_call", "    today = taipei_today(now)\n    key =", "    open('f')\n    today = taipei_today(now)\n    key ="),
+        ("print_call", "    key = (ENDPOINT_FMTQIK, day)\n", "    print('x')\n    key = (ENDPOINT_FMTQIK, day)\n"),
+        ("open_call", "    key = (ENDPOINT_FMTQIK, day)\n", "    open('f')\n    key = (ENDPOINT_FMTQIK, day)\n"),
         ("data_cache_text", "# ── 結果 → VM", "# data_cache\n# ── 結果 → VM"),
         ("local_lookup_private_gate_import", "import os\n", "import os\nfrom src.services.stock_local_lookup_service import _check_proof\n"),
-        ("alias_import", "from src.data.stock.twse_openapi_client import COOLDOWN_MAX_SECONDS, fetch_endpoint",
-         "from src.data.stock.twse_openapi_client import COOLDOWN_MAX_SECONDS, fetch_endpoint as fe"),
-        ("extra_name_from_client", "from src.data.stock.twse_openapi_client import COOLDOWN_MAX_SECONDS, fetch_endpoint",
-         "from src.data.stock.twse_openapi_client import COOLDOWN_MAX_SECONDS, ALLOWED_URLS, fetch_endpoint"),
-        ("star_import", "from src.data.stock.twse_openapi_client import COOLDOWN_MAX_SECONDS, fetch_endpoint",
+        ("alias_import", "from src.data.stock.twse_openapi_client import COOLDOWN_MAX_SECONDS, ERR_REJECTED, fetch_endpoint",
+         "from src.data.stock.twse_openapi_client import COOLDOWN_MAX_SECONDS, ERR_REJECTED, fetch_endpoint as fe"),
+        ("extra_name_from_client", "from src.data.stock.twse_openapi_client import COOLDOWN_MAX_SECONDS, ERR_REJECTED, fetch_endpoint",
+         "from src.data.stock.twse_openapi_client import COOLDOWN_MAX_SECONDS, ERR_REJECTED, ALLOWED_URLS, fetch_endpoint"),
+        ("star_import", "from src.data.stock.twse_openapi_client import COOLDOWN_MAX_SECONDS, ERR_REJECTED, fetch_endpoint",
          "from src.data.stock.twse_openapi_client import *"),
         ("parser_extra_name", "STATE_OK, TwseMarketDayResult, result_from_fetch,", "STATE_OK, TwseMarketDayResult, result_from_fetch, pair_facts_and_ohlc,"),
         ("module_import", "import os\n", "import os\nimport src.data.stock.twse_openapi_client\n"),
-        ("second_fetch_call", "        try:\n            result = result_from_fetch(", "        fetch_endpoint(ENDPOINT_FMTQIK)\n        try:\n            result = result_from_fetch("),
+        ("second_fetch_call", "    try:\n        result = result_from_fetch(", "    fetch_endpoint(ENDPOINT_FMTQIK)\n    try:\n        result = result_from_fetch("),
         # Q41：單一呼叫點被迴圈／推導式／lambda／遞迴包覆（失敗時可重打）＝形狀鎖必紅
-        ("fetch_inside_for_loop", "        fetch = fetch_endpoint(ENDPOINT_FMTQIK, transport=transport, now_utc=injected_now, cooldown=state.fetch_cooldown)", "        for _i in range(3):\n            fetch = fetch_endpoint(ENDPOINT_FMTQIK, transport=transport, now_utc=injected_now, cooldown=state.fetch_cooldown)"),
-        ("fetch_inside_while_loop", "        fetch = fetch_endpoint(ENDPOINT_FMTQIK, transport=transport, now_utc=injected_now, cooldown=state.fetch_cooldown)", "        while True:\n            fetch = fetch_endpoint(ENDPOINT_FMTQIK, transport=transport, now_utc=injected_now, cooldown=state.fetch_cooldown)\n            break"),
-        ("fetch_inside_list_comprehension", "        fetch = fetch_endpoint(ENDPOINT_FMTQIK, transport=transport, now_utc=injected_now, cooldown=state.fetch_cooldown)", "        fetch = [fetch_endpoint(ENDPOINT_FMTQIK, transport=transport, now_utc=injected_now, cooldown=state.fetch_cooldown) for _i in range(3)][-1]  # noqa"),
-        ("fetch_inside_generator", "        fetch = fetch_endpoint(ENDPOINT_FMTQIK, transport=transport, now_utc=injected_now, cooldown=state.fetch_cooldown)", "        fetch = next(fetch_endpoint(ENDPOINT_FMTQIK, transport=transport, now_utc=injected_now, cooldown=state.fetch_cooldown) for _i in range(3))"),
-        ("fetch_inside_lambda", "        fetch = fetch_endpoint(ENDPOINT_FMTQIK, transport=transport, now_utc=injected_now, cooldown=state.fetch_cooldown)", "        fetch = (lambda: fetch_endpoint(ENDPOINT_FMTQIK, transport=transport, now_utc=injected_now, cooldown=state.fetch_cooldown))()"),
-        ("fetch_inside_recursive_function", "    today = taipei_today(now)\n    key =", "    today = taipei_today(now)\n    if False:\n        _read(state, now, injected_now, transport)\n    key ="),
+        ("fetch_inside_for_loop", "    fetch = fetch_endpoint(ENDPOINT_FMTQIK)", "        for _i in range(3):\n        fetch = fetch_endpoint(ENDPOINT_FMTQIK)"),
+        ("fetch_inside_while_loop", "    fetch = fetch_endpoint(ENDPOINT_FMTQIK)", "        while True:\n        fetch = fetch_endpoint(ENDPOINT_FMTQIK)\n        break"),
+        ("fetch_inside_list_comprehension", "    fetch = fetch_endpoint(ENDPOINT_FMTQIK)", "    fetch = [fetch_endpoint(ENDPOINT_FMTQIK) for _i in range(3)][-1]  # noqa"),
+        ("fetch_inside_generator", "    fetch = fetch_endpoint(ENDPOINT_FMTQIK)", "    fetch = next(fetch_endpoint(ENDPOINT_FMTQIK) for _i in range(3))"),
+        ("fetch_inside_lambda", "    fetch = fetch_endpoint(ENDPOINT_FMTQIK)", "    fetch = (lambda: fetch_endpoint(ENDPOINT_FMTQIK))()"),
+        ("fetch_inside_recursive_function", "    key = (ENDPOINT_FMTQIK, day)\n", "    key = (ENDPOINT_FMTQIK, day)\n    if False:\n        _read_locked(state, injected_now)\n"),
     ])
     def test_shape_lock_has_teeth(self, label, old, new):
         src = _approved_src()

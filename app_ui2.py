@@ -9,7 +9,7 @@ Real 缺值如實顯示（⬜／STALE），⛔ 不自動 fallback 到 FAKE。FAK
 只在 `?ui2_dev=1` 開發面（一般畫面不顯示；`ui2_dev` 不是登入證據，見 `src/ui2/shell/app.py`）。
 
 「大盤當日資料」（R23.162 客戶核准 O-1a；DEC-181 本機隔離單次取數例外，僅此切片）：環境變數 `UI2_OFFICIAL_MARKET_DAY` 精確為 `"1"` 時才把 L3 薄服務
-注入殼層的 `market_day` 參數；預設關＝市場頁只顯示標題與灰字「功能目前無法使用」、零取數。L3 每次呼叫都自行重驗（旗標、loopback、非託管）；取數只發生在使用者按下明示按鈕那一輪。
+注入殼層的 `market_day` 參數；預設關＝市場頁整塊零輸出（不畫標題、灰字、CSS）、零取數。L3 每次呼叫都自行重驗（旗標、loopback、非託管）；取數只發生在使用者按下明示按鈕那一輪。
 
 ⛔ 本檔不得 import `app.py`／Legacy UI（`src.ui.*`、`src.ui_v2`）。
 `st.set_page_config()` 必須是第一個 Streamlit 呼叫（host 設定，不屬頁面邏輯）。

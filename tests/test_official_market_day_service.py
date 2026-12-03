@@ -1,7 +1,7 @@
 """tests/test_official_market_day_service.py — `src/services/official_market_day_service.py`（R23.162 O-1a 的 L3 薄服務；正式 caller 恰此一檔）。
 
 ⚠️ 所有回應主體都是**合成，不是官方回應**；⛔ 全離線：autouse fixture 封鎖 socket／requests／L1 真 transport（任何真連網嘗試＝測試紅）。
-取數**一律走注入的假 transport**。涵蓋：閘門（旗標／loopback／非託管；每個條件各自拒絕；與既有本機查詢服務的 parity）、事件式單次與 memo、
+取數**一律走假 transport**——注入點是 **L1 模組級的 `_default_transport`**（本檔 `fetch_endpoint(ENDPOINT_FMTQIK)` 不接受任何 transport／時鐘／冷卻參數，R23.169 4）。涵蓋：閘門（旗標／loopback／非託管；每個條件各自拒絕；與既有本機查詢服務的 parity）、事件式單次與 memo、
 連按、**跨 session**（行程內共用）、**併發單飛**、**台北日期換日**（⛔ UTC 日期）、失敗冷卻、403／429 不重試不降級、取到但內容不可用的冷卻、
 顯示範圍、逾期、單日（無成交量／金額）、缺值不補 0。
 """
@@ -11,7 +11,7 @@ import json
 import socket
 import threading
 import time
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone, tzinfo
 
 import pytest
 import requests
@@ -23,7 +23,7 @@ from shared.ui2_contract import official_market_day as MD
 from shared.ui2_contract.local_lookup_request import LocalProof
 from shared.ui2_contract.models import FieldState, JudgementState
 from src.data.stock import twse_openapi_client as client
-from src.data.stock.twse_market_day import ENDPOINT_FMTQIK
+from src.data.stock.twse_market_day import ENDPOINT_FMTQIK, SOURCE_BY_ENDPOINT, MarketFactsRow, TwseMarketDayResult
 
 TPE = timezone(timedelta(hours=8))
 #: 台北 2026-12-02 22:00（週三；UTC 14:00）。合成「現在」。
@@ -89,6 +89,18 @@ class Transport:
         return r
 
 
+_MP: dict = {}
+_CLOCK = [NOW]
+
+
+class _FixedDT(datetime):
+    """替換 L1 模組內的 `datetime`：L1 蓋 `fetched_at` 時讀到固定時鐘（`read()` 會同步成與注入的 `now` 相同）。"""
+    @classmethod
+    def now(cls, tz=None):
+        n = _CLOCK[0].astimezone(tz) if tz is not None else _CLOCK[0]
+        return cls(n.year, n.month, n.day, n.hour, n.minute, n.second, n.microsecond, tzinfo=n.tzinfo)
+
+
 @pytest.fixture(autouse=True)
 def _isolated_and_offline(monkeypatch):
     attempts: list[str] = []
@@ -101,22 +113,35 @@ def _isolated_and_offline(monkeypatch):
     for obj, attr in ((socket.socket, "connect"), (socket.socket, "connect_ex"), (socket, "create_connection"), (socket, "getaddrinfo"),
                       (requests.sessions.Session, "request"), (client, "_default_transport")):
         monkeypatch.setattr(obj, attr, _boom(f"{getattr(obj, '__name__', obj)}.{attr}"))
-    monkeypatch.setattr(svc, "_DEFAULT_STATE", svc.MarketDayState(fetch_cooldown=FailCooldown(seconds=180.0, max_seconds=1800.0)))
+    monkeypatch.setattr(svc, "_DEFAULT_STATE", svc.MarketDayState())
+    monkeypatch.setattr(client, "datetime", _FixedDT)
+    _CLOCK[0] = NOW
+    _MP["mp"] = monkeypatch
     client._DEFAULT_COOLDOWN.clear()
     yield
     client._DEFAULT_COOLDOWN.clear()
+    _MP.clear()
     assert attempts == [], f"測試期間出現真連網嘗試：{attempts}"
 
 
+def install(transport) -> None:
+    """把假 transport 裝在 L1 的模組級替換點（`client._default_transport`）；本檔的呼叫不帶任何 transport 參數。"""
+    _MP["mp"].setattr(client, "_default_transport", transport)
+
+
 def fresh_state():
-    return svc.MarketDayState(fetch_cooldown=FailCooldown(seconds=180.0, max_seconds=1800.0))
+    return svc.MarketDayState()
 
 
 def read(transport=None, *, state=None, now=NOW, environ=None, request=None, **kw):
     args = dict(KW)
     args.update(kw)
+    if transport is not None:
+        install(transport)
+    if now is not None:
+        _CLOCK[0] = now
     return svc.run_official_market_day(request if request is not None else req("read"), environ=ENV_OK if environ is None else environ,
-                                       now=now, transport=transport, state=state, **args)
+                                       now=now, state=state, **args)
 
 
 # ═════════════════════ 1. 閘門（旗標／loopback／非託管／型別）═════════════════════
@@ -190,7 +215,8 @@ class TestGates:
             args.update(kw)
             args.setdefault("environ", ENV_OK)
             args.setdefault("now", NOW)
-            r = svc.run_official_market_day(req("read"), transport=t, **args)
+            install(t)
+            r = svc.run_official_market_day(req("read"), **args)
             assert not r.ok and r.reason_code == MD.REASON_BAD_REQUEST, kw
         assert t.calls == []
 
@@ -400,7 +426,9 @@ class TestRateLimitDesign:
             assert banned not in src.split('"""', 2)[2], banned                                    # 檔頭 docstring 之後的程式碼
 
     def test_concurrent_clicks_across_threads_make_exactly_one_upstream_call(self):
-        t, st = Transport(delay=0.15), fresh_state()
+        """單飛（非阻塞）：同時按的 12 條執行緒只有一條取數（GET 總數＝1）；拿不到鎖者**立刻**得到固定失敗態「讀取失敗」（不等待、不取數）。"""
+        t, st = Transport(delay=0.3), fresh_state()
+        install(t)
         out: list = [None] * 12
         errors: list = []
         gate = threading.Barrier(12)
@@ -408,7 +436,7 @@ class TestRateLimitDesign:
         def work(i):
             try:
                 gate.wait(timeout=5)
-                out[i] = read(t, state=st)
+                out[i] = read(state=st)
             except BaseException as e:                                                              # noqa: BLE001
                 errors.append(e)
 
@@ -419,16 +447,20 @@ class TestRateLimitDesign:
             th.join(timeout=20)
         assert errors == []
         assert len(t.calls) == 1, t.calls
-        assert all(r is not None and r.ok and r.vm == out[0].vm for r in out)
+        oks = [r for r in out if r.vm.state is FieldState.OK]
+        fails = [r for r in out if r.vm.state is FieldState.UNAVAILABLE]
+        assert len(oks) >= 1 and len(oks) + len(fails) == 12
+        assert all(r.vm == oks[0].vm for r in oks) and all(r.vm.status_text == "讀取失敗" for r in fails)
 
     def test_concurrent_failure_also_makes_one_upstream_call(self):
-        t, st = Transport(FakeResp(status=503), delay=0.1), fresh_state()
+        t, st = Transport(FakeResp(status=503), delay=0.2), fresh_state()
+        install(t)
         out: list = [None] * 8
         gate = threading.Barrier(8)
 
         def work(i):
             gate.wait(timeout=5)
-            out[i] = read(t, state=st)
+            out[i] = read(state=st)
         threads = [threading.Thread(target=work, args=(i,)) for i in range(8)]
         [th.start() for th in threads]
         [th.join(timeout=20) for th in threads]
@@ -471,7 +503,7 @@ class TestRateLimitDesign:
         assert a.vm.state is FieldState.UNAVAILABLE and st.memo == {}
         b = read(t, state=st)                                                # 冷卻期內：不重打、仍是失敗
         assert b.vm.state is FieldState.UNAVAILABLE and len(t.calls) == 1
-        st.fetch_cooldown.clear()                                            # 冷卻過後
+        client._DEFAULT_COOLDOWN.clear()                                            # 冷卻過後
         c = read(t, state=st)
         assert c.vm.state is FieldState.OK and len(t.calls) == 2 and len(st.memo) == 1
         d = read(t, state=st)                                                # 成功後 memo
@@ -487,7 +519,7 @@ class TestRateLimitDesign:
         assert st.memo == {}
 
     def test_tls_and_environment_strictness_come_from_l1_and_the_caller_cannot_bypass_it(self):
-        """L1 的 `_new_session`／`_default_transport` 設定（verify／trust_env／不跟轉址）不變；本檔不傳任何 transport 以外的覆寫。"""
+        """L1 的 `_new_session`／`_default_transport` 設定（verify／trust_env／不跟轉址）不變；本檔呼叫 L1 不帶任何覆寫參數。"""
         import inspect
         sess = client._new_session()
         try:
@@ -527,20 +559,573 @@ class TestRateLimitDesign:
         assert vm.state is FieldState.UNAVAILABLE
 
 
+# ═════════════════ 3b. 當日停止（rejected）／取鎖逾時／時鐘失敗／格式 fail closed ═════════════════
+#: 本檔的限頻規則是**本專案自訂的保守規則**，不是官方限制；用語見 `TestWording`。
+class TestRejectedDayStop:
+    @pytest.mark.parametrize("status", [403, 404, 301, 302, 400, 401])
+    def test_rejected_http_status_stops_all_gets_for_the_rest_of_the_taipei_day(self, status):
+        t, st = Transport(FakeResp(status=status), FakeResp()), fresh_state()
+        assert read(t, state=st).vm.state is FieldState.UNAVAILABLE
+        assert len(t.calls) == 1 and st.rejected_days == {"2026-12-02"}
+        client._DEFAULT_COOLDOWN.clear()                                         # 即使 L1 冷卻被清掉（等同冷卻過期）：同日仍不再發 GET
+        for hours in (0, 1, 1.5):
+            assert read(t, state=st, now=NOW + timedelta(hours=hours)).vm.state is FieldState.UNAVAILABLE
+        assert len(t.calls) == 1, t.calls
+
+    def test_day_stop_follows_the_l1_error_code(self):
+        """停止條件只看 L1 回的 `error_code == rejected`（本檔不自己解讀 HTTP 狀態）：以 monkeypatch 的 L1 回應驗證兩個方向。"""
+        calls = []
+
+        def fake_fetch(endpoint_id):
+            calls.append(endpoint_id)
+            return client.OpenApiFetch(endpoint_id=endpoint_id, ok=False, body=None, fetched_at=_FixedDT.now(timezone.utc), error_code=code["v"])
+        code = {"v": client.ERR_TRANSIENT}
+        st = fresh_state()
+        mp = pytest.MonkeyPatch()
+        try:
+            mp.setattr(svc, "fetch_endpoint", fake_fetch)
+            read(state=st)
+            assert st.rejected_days == set() and len(calls) == 1             # transient → 不當日停止
+            read(state=st)
+            assert len(calls) == 2                                           # （這個假 L1 不做冷卻，所以會再打一次：證明本檔沒有自己加停止）
+            code["v"] = client.ERR_REJECTED
+            read(state=st)
+            assert st.rejected_days == {"2026-12-02"} and len(calls) == 3
+            read(state=st)
+            assert len(calls) == 3                                           # rejected → 之後同日零 GET
+            code["v"] = client.ERR_REFUSED
+            st2 = fresh_state()
+            read(state=st2)
+            assert st2.rejected_days == set()                                # refused（本機拒發）不是「上游拒絕」
+        finally:
+            mp.undo()
+
+    def test_rejected_day_resumes_on_the_next_taipei_day_and_never_by_utc_date(self):
+        t, st = Transport(FakeResp(status=403), FakeResp()), fresh_state()
+        a = datetime(2026, 12, 2, 15, 59, tzinfo=timezone.utc)               # 台北 12-02 23:59
+        read(t, state=st, now=a)
+        client._DEFAULT_COOLDOWN.clear()
+        read(t, state=st, now=a + timedelta(seconds=30))
+        assert len(t.calls) == 1
+        b = datetime(2026, 12, 2, 16, 0, tzinfo=timezone.utc)                # 台北 12-03 00:00（UTC 日期仍是 12-02）
+        client._DEFAULT_COOLDOWN.clear()
+        r = read(t, state=st, now=b)
+        assert len(t.calls) == 2 and r.vm.state is FieldState.OK             # 新台北日期＝解除
+        assert st.rejected_days == {"2026-12-02"}                           # 舊日期殘留一天無妨（鍵是日期；新日期不在集合內）
+
+    def test_old_days_are_pruned_so_the_set_stays_bounded(self):
+        st = fresh_state()
+        for i, status in enumerate((403, 403, 403)):
+            t = Transport(FakeResp(status=status))
+            client._DEFAULT_COOLDOWN.clear()
+            read(t, state=st, now=NOW + timedelta(days=i))
+        assert st.rejected_days == {"2026-12-04"}
+
+    @pytest.mark.parametrize("status", [429, 500, 502, 503, 504])
+    def test_transient_failures_are_not_day_stopped_but_cooled_down_by_l1(self, status):
+        t, st = Transport(FakeResp(status=status), FakeResp()), fresh_state()
+        read(t, state=st)
+        assert st.rejected_days == set()
+        read(t, state=st)
+        assert len(t.calls) == 1                                             # L1 冷卻內不重打
+        client._DEFAULT_COOLDOWN.clear()
+        assert read(t, state=st).vm.state is FieldState.OK and len(t.calls) == 2   # 冷卻過後可再試（不是當日停止）
+
+    def test_KNOWN_GAP_429_is_only_cooled_by_l1_and_does_not_trigger_the_day_stop(self):
+        """⚠ 已知缺口（現況斷言，不是期望行為）：L1 目前把 HTTP 429 歸為 `transient`（不是 `rejected`），所以 429 只受 L1 FailCooldown 約束，
+        **不會**觸發本檔的「同台北日停止」；冷卻清除（或過期）後會再發一次 GET。本檔**不以猜 HTTP 碼的方式補丁**（停止條件只看 L1 的 `error_code`）。
+        待 L1 分類調整為把 429 歸入 `rejected`（另案；L1 實作者）後，本測試須改成「429 後同日 GET 不再增加」。"""
+        t, st = Transport(FakeResp(status=429), FakeResp(status=429)), fresh_state()
+        read(t, state=st)
+        assert st.rejected_days == set() and len(t.calls) == 1               # 現況：沒有當日停止
+        read(t, state=st)
+        assert len(t.calls) == 1                                             # 只有 L1 冷卻擋住第二次
+        client._DEFAULT_COOLDOWN.clear()
+        read(t, state=st)
+        assert len(t.calls) == 2                                             # 冷卻一過就會再打（當日停止若生效，這裡應仍為 1）
+
+    def test_exception_and_timeout_failures_are_transient_not_day_stopped(self):
+        t, st = Transport(TimeoutError("x"), FakeResp()), fresh_state()
+        read(t, state=st)
+        assert st.rejected_days == set()
+        client._DEFAULT_COOLDOWN.clear()
+        assert read(t, state=st).vm.state is FieldState.OK
+
+    def test_a_rejected_day_never_serves_a_stale_memo_as_failure_and_a_memo_wins_first(self):
+        t, st = Transport(), fresh_state()
+        ok = read(t, state=st)
+        st.rejected_days.add("2026-12-02")                                   # 人為：同日已有成功 memo 時，memo 優先（不降成讀取失敗）
+        assert read(t, state=st).vm == ok.vm and len(t.calls) == 1
+
+    def test_failures_are_never_memoized(self):
+        t, st = Transport(FakeResp(status=403)), fresh_state()
+        read(t, state=st)
+        assert st.memo == {}
+
+    def test_multi_session_get_total_is_one_after_rejection(self):
+        """多 session（行程內預設狀態）：第一個 session 被拒絕後，其他 session 同日 GET 總數仍為 1。"""
+        t = Transport(FakeResp(status=403))
+        for _ in range(5):
+            assert read(t).vm.state is FieldState.UNAVAILABLE
+        client._DEFAULT_COOLDOWN.clear()
+        for _ in range(5):
+            assert read(t).vm.state is FieldState.UNAVAILABLE
+        assert len(t.calls) == 1
+
+
+def _run_with_deadline(fn, seconds=3.0):
+    """在工作執行緒跑 `fn`，最多等 `seconds`；回 (完成了嗎, 結果, 耗時)。⛔ 不在主執行緒直接呼叫可能阻塞的東西（變異版會卡住時，測試要紅不是掛）。"""
+    box: dict = {}
+
+    def work():
+        box["r"] = fn()
+    th = threading.Thread(target=work, daemon=True)
+    t0 = time.monotonic()
+    th.start()
+    th.join(timeout=seconds)
+    return (not th.is_alive()), box.get("r"), time.monotonic() - t0
+
+
+class TestSingleFlightAndLockFailClosed:
+    def test_click_times_n_threads_times_n_and_multi_session_total_is_one(self):
+        t = Transport(delay=0.3)                                              # 行程內預設狀態＝多 session 共用
+        install(t)
+        out = []
+        gate = threading.Barrier(10)
+
+        def work():
+            gate.wait(timeout=5)
+            for _ in range(3):                                                # 每條執行緒連按 3 次
+                out.append(read())
+        ths = [threading.Thread(target=work) for _ in range(10)]
+        [th.start() for th in ths]
+        [th.join(timeout=30) for th in ths]
+        assert len(out) == 30 and len(t.calls) == 1
+        oks = [r for r in out if r.vm.state is FieldState.OK]
+        assert oks and all(r.vm == oks[0].vm for r in oks)
+        assert all(r.vm.status_text == "讀取失敗" for r in out if r.vm.state is FieldState.UNAVAILABLE)
+
+    def test_a_holder_stuck_in_the_fetch_makes_the_second_session_fail_closed_immediately(self):
+        """持鎖者卡在取數中：第二個 session **立即**得到固定失敗態（不等待、不取數、GET 總數仍為 1）。
+        ⛔ 若把非阻塞取鎖改回阻塞，第二個 session 會被卡到持鎖者結束 → `_run_with_deadline` 逾時 → 本測試紅。"""
+        release = threading.Event()
+        entered = threading.Event()
+
+        def stuck_transport(url, *, headers, timeout):
+            entered.set()
+            release.wait(timeout=15)
+            return FakeResp()
+        st = fresh_state()
+        install(stuck_transport)
+        first: dict = {}
+        th = threading.Thread(target=lambda: first.setdefault("r", read(state=st)), daemon=True)
+        th.start()
+        try:
+            assert entered.wait(timeout=5)
+            done, r, elapsed = _run_with_deadline(lambda: read(state=st), seconds=2.0)
+            assert done, "第二個 session 被持鎖者卡住（鎖不是非阻塞）"
+            assert elapsed < 1.0
+            assert r.ok and r.vm.state is FieldState.UNAVAILABLE and r.vm.status_text == "讀取失敗"
+            assert st.memo == {} and st.rejected_days == set()               # 不是新的失敗類別：沒有寫任何狀態
+        finally:
+            release.set()
+            th.join(timeout=10)
+        assert first["r"].vm.state is FieldState.OK
+        assert read(state=st).vm.state is FieldState.OK                      # 持鎖者完成後：memo 命中（GET 總數不變）
+
+    def test_a_stuck_holder_means_total_get_is_one(self):
+        gets = []
+        release = threading.Event()
+        entered = threading.Event()
+
+        def stuck(url, *, headers, timeout):
+            gets.append(url)
+            entered.set()
+            release.wait(timeout=15)
+            return FakeResp()
+        st = fresh_state()
+        install(stuck)
+        th = threading.Thread(target=lambda: read(state=st), daemon=True)
+        th.start()
+        try:
+            assert entered.wait(timeout=5)
+            for _ in range(5):
+                done, r, _ = _run_with_deadline(lambda: read(state=st), seconds=2.0)
+                assert done and r.vm.state is FieldState.UNAVAILABLE
+        finally:
+            release.set()
+            th.join(timeout=10)
+        assert len(gets) == 1
+
+    def test_the_lock_is_held_across_check_and_fetch(self):
+        """持鎖者取數時，另一個 session 不會自己再打（單飛）：它拿不到鎖就立即失敗；鎖釋放後第二位讀到 memo。"""
+        t, st = Transport(delay=0.4), fresh_state()
+        install(t)
+        seen = {}
+
+        th = threading.Thread(target=lambda: seen.setdefault("a", read(state=st)))
+        th.start()
+        time.sleep(0.1)
+        assert st.lock.locked()
+        b = read(state=st)
+        assert b.vm.state is FieldState.UNAVAILABLE                          # 取不到鎖：立即固定失敗態
+        th.join(timeout=10)
+        assert len(t.calls) == 1 and seen["a"].vm.state is FieldState.OK
+        assert read(state=st).vm == seen["a"].vm and len(t.calls) == 1
+
+    def test_held_lock_fails_closed_without_fetching(self):
+        t = Transport()
+        st = fresh_state()
+        st.lock.acquire()
+        try:
+            done, r, elapsed = _run_with_deadline(lambda: read(t, state=st), seconds=2.0)
+        finally:
+            st.lock.release()
+        assert done and elapsed < 1.0
+        assert r.ok and r.vm.state is FieldState.UNAVAILABLE and r.vm.status_text == "讀取失敗"
+        assert t.calls == []                                                  # 取不到鎖：不取數
+        assert read(t, state=st).vm.state is FieldState.OK                    # 鎖釋放後恢復（沒有留下壞狀態）
+
+    def test_failing_to_acquire_does_not_release_a_lock_it_does_not_own(self):
+        st = fresh_state()
+        st.lock.acquire()
+        done, _, _ = _run_with_deadline(lambda: read(Transport(), state=st), seconds=2.0)
+        assert done and st.lock.locked()                                      # 沒取到鎖者沒有 release 別人的鎖
+        st.lock.release()
+
+    def test_a_warm_memo_is_served_even_while_another_session_holds_the_lock(self):
+        """免鎖快路徑：成功 memo 已存在時，即使有別的 session 持鎖，也直接回 memo（不被擋住、不取數）。"""
+        t, st = Transport(), fresh_state()
+        ok = read(t, state=st)
+        st.lock.acquire()
+        try:
+            done, r, _ = _run_with_deadline(lambda: read(t, state=st), seconds=2.0)
+        finally:
+            st.lock.release()
+        assert done and r.vm == ok.vm and len(t.calls) == 1
+
+    def test_broken_lock_object_fails_closed(self):
+        class BrokenLock:
+            def acquire(self, *a, **k):
+                raise RuntimeError("lock broken")
+
+            def release(self):
+                raise AssertionError("never acquired")
+        t, st = Transport(), fresh_state()
+        st.lock = BrokenLock()
+        r = read(t, state=st)
+        assert r.vm.state is FieldState.UNAVAILABLE and t.calls == []
+
+    def test_lock_is_released_after_an_exception_inside(self, monkeypatch):
+        st = fresh_state()
+        monkeypatch.setattr(svc, "fetch_endpoint", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("boom")))
+        with pytest.raises(RuntimeError):
+            read(Transport(), state=st)
+        assert not st.lock.locked()
+
+    def test_the_state_has_no_timeout_or_total_deadline_knob(self):
+        """R23.169 2：舊的「總時限＋緩衝」逾時設計已移除（改為非阻塞）；狀態物件沒有 `lock_timeout`／`fetch_cooldown`。"""
+        st = fresh_state()
+        assert not hasattr(st, "lock_timeout") and not hasattr(st, "fetch_cooldown")
+        assert not hasattr(svc, "LOCK_ACQUIRE_TIMEOUT_SECONDS")
+
+
+class TestFromCooldownMapping:
+    """R23.169 3：L1 冷卻期內回的是前一次失敗的複本（`from_cooldown=True`，沒有打上游）→ 固定失敗態；不入 memo、不寫本檔冷卻、不是新失敗。"""
+
+    def test_cooldown_replica_is_the_fixed_failure_state_and_not_memoized(self):
+        t, st = Transport(FakeResp(status=503), FakeResp()), fresh_state()
+        a = read(t, state=st)
+        assert a.vm.state is FieldState.UNAVAILABLE and len(t.calls) == 1
+        b = read(t, state=st)                                                 # L1 冷卻內：複本
+        assert b.vm.state is FieldState.UNAVAILABLE and b.vm.status_text == "讀取失敗" and len(t.calls) == 1
+        assert st.memo == {} and len(st.content_cooldown) == 0
+
+    def test_l1_never_builds_an_ok_replica(self):
+        """L1 契約：`ok=True` 的結果不可能是冷卻複本（建構即拒絕）→ 本檔只需處理「失敗複本」。"""
+        with pytest.raises(ValueError):
+            client.OpenApiFetch(endpoint_id=ENDPOINT_FMTQIK, ok=True, body=b"[]", fetched_at=_FixedDT.now(timezone.utc), error_code=None, from_cooldown=True)
+
+    def test_the_replica_flag_is_mapped_before_the_result_converter_sees_it(self, monkeypatch):
+        """映射必須在 `result_from_fetch` **之前**（該函式不看 `from_cooldown`）：即使轉換器對這份複本回了「可用」結果，也不得顯示、不得入 memo。
+        （以替身轉換器模擬「複本被當成一次新的成功解析」；映射被拿掉 → 本測試紅。）"""
+        rep = client.OpenApiFetch(endpoint_id=ENDPOINT_FMTQIK, ok=False, body=None, fetched_at=_FixedDT.now(timezone.utc), error_code=client.ERR_TRANSIENT, from_cooldown=True)
+        monkeypatch.setattr(svc, "fetch_endpoint", lambda endpoint_id: rep)
+        good = client.OpenApiFetch(endpoint_id=ENDPOINT_FMTQIK, ok=True, body=body([row()]), fetched_at=_FixedDT.now(timezone.utc), error_code=None)
+        real_convert = svc.result_from_fetch
+        monkeypatch.setattr(svc, "result_from_fetch", lambda fetch, today: real_convert(good, today=today))
+        st = fresh_state()
+        r = read(state=st)
+        assert r.vm.state is FieldState.UNAVAILABLE and r.vm.status_text == "讀取失敗"
+        assert st.memo == {} and len(st.content_cooldown) == 0
+
+    def test_a_cooldown_replica_of_a_rejection_still_stops_the_day(self, monkeypatch):
+        rej = client.OpenApiFetch(endpoint_id=ENDPOINT_FMTQIK, ok=False, body=None, fetched_at=_FixedDT.now(timezone.utc), error_code=client.ERR_REJECTED, from_cooldown=True)
+        monkeypatch.setattr(svc, "fetch_endpoint", lambda endpoint_id: rej)
+        st = fresh_state()
+        read(state=st)
+        assert st.rejected_days == {"2026-12-02"}
+
+    def test_a_cooldown_replica_does_not_write_the_content_cooldown(self, monkeypatch):
+        rep = client.OpenApiFetch(endpoint_id=ENDPOINT_FMTQIK, ok=False, body=None, fetched_at=_FixedDT.now(timezone.utc), error_code=client.ERR_TRANSIENT, from_cooldown=True)
+        monkeypatch.setattr(svc, "fetch_endpoint", lambda endpoint_id: rep)
+        st = fresh_state()
+        for _ in range(3):
+            assert read(state=st).vm.state is FieldState.UNAVAILABLE
+        assert len(st.content_cooldown) == 0 and st.memo == {}
+
+    def test_after_the_l1_cooldown_expires_a_fresh_success_is_shown_and_memoized(self):
+        t, st = Transport(FakeResp(status=503), FakeResp()), fresh_state()
+        read(t, state=st)
+        read(t, state=st)
+        client._DEFAULT_COOLDOWN.clear()
+        c = read(t, state=st)
+        assert c.vm.state is FieldState.OK and len(st.memo) == 1 and len(t.calls) == 2
+
+
+class TestClockFailClosed:
+    class RaisingTz(tzinfo):
+        def utcoffset(self, dt):
+            raise RuntimeError("tz broken")
+
+        def dst(self, dt):
+            return None
+
+    class FlakyTz(tzinfo):
+        """鎖外（`_is_aware` 驗證時）正常、**持鎖後**才拋例外：模擬「等鎖期間時鐘／時區壞掉」。"""
+        def __init__(self, lock):
+            self.lock = lock
+
+        def utcoffset(self, dt):
+            if self.lock.locked():
+                raise RuntimeError("flaky")
+            return timedelta(0)
+
+        def dst(self, dt):
+            return None
+
+    def test_raising_tzinfo_is_a_bad_request_not_an_uncaught_exception(self):
+        now = datetime(2026, 12, 2, 14, 0, tzinfo=self.RaisingTz())
+        r = read(Transport(), now=now)
+        assert not r.ok and r.reason_code == MD.REASON_BAD_REQUEST
+
+    def test_naive_now_is_a_bad_request(self):
+        r = read(Transport(), now=datetime(2026, 12, 2, 14, 0))
+        assert not r.ok and r.reason_code == MD.REASON_BAD_REQUEST
+
+    def test_extreme_datetime_never_crashes_and_never_shows_a_value(self):
+        r = read(Transport(), now=datetime.max.replace(tzinfo=timezone.utc))        # 轉台北時區溢位 → 當作壞請求
+        assert not r.ok and r.reason_code == MD.REASON_BAD_REQUEST
+        r = read(Transport(), now=datetime.min.replace(tzinfo=timezone.utc))        # 可轉換，但資料日在「未來」→ 無法判定
+        assert r.ok and not r.vm.has_value
+
+    def test_clock_failure_after_the_lock_is_unavailable_and_never_fetches(self):
+        t, st = Transport(), fresh_state()
+        r = read(t, state=st, now=datetime(2026, 12, 2, 14, 0, tzinfo=self.FlakyTz(st.lock)))
+        assert r.ok and r.vm.state is FieldState.UNAVAILABLE and r.vm.status_text == "讀取失敗"
+        assert t.calls == [] and st.memo == {} and not st.lock.locked()
+
+    def test_the_clock_is_read_again_after_the_lock_is_acquired(self, monkeypatch):
+        """等鎖期間換日：取數用的台北日期是**持鎖後**重讀的時鐘（快路徑那一次只用來查 memo／當日停止）。"""
+        reads = []
+        real = svc.datetime
+
+        class FakeDT(real):
+            @classmethod
+            def now(cls, tz=None):
+                reads.append(st.lock.locked())
+                return NOW
+        monkeypatch.setattr(svc, "datetime", FakeDT)
+        st = fresh_state()
+        install(Transport())
+        svc.run_official_market_day(req("read"), environ=ENV_OK, now=None, state=st, **KW)
+        assert reads and reads[-1] is True, reads                             # 最後一次讀時鐘（決定取數日期的那次）在持鎖狀態下
+        assert reads.count(True) >= 1
+
+    def test_keyboard_interrupt_is_not_swallowed(self, monkeypatch):
+        monkeypatch.setattr(svc, "taipei_today", lambda now: (_ for _ in ()).throw(KeyboardInterrupt()))
+        with pytest.raises(KeyboardInterrupt):
+            read(Transport(), now=None)
+
+    def test_fetched_at_conversion_overflow_is_undeterminable(self):
+        fetched = datetime.max.replace(tzinfo=timezone.utc)                   # 轉台北時區會溢位
+        res = TwseMarketDayResult(
+            state="ok", endpoint_id=ENDPOINT_FMTQIK, source=SOURCE_BY_ENDPOINT[ENDPOINT_FMTQIK], fetched_at=fetched, as_of=date(2026, 12, 1),
+            rows=(MarketFactsRow(date=date(2026, 12, 1), trade_volume_raw=1.0, trade_value_raw=1.0, transactions_raw=1.0,
+                                 taiex_close_points=21000.5, change_points=-123.45),),
+            n_rows_received=1, reasons=(), error_code=None)
+        assert svc._vm_from_result(res, date(2026, 12, 2)).state is JudgementState.UNDETERMINABLE
+
+
+class TestFormattingFailClosedThroughTheService:
+    def _vm(self, taiex, chg="1.00"):
+        return read(Transport(FakeResp(chunks=[body([row(taiex=taiex, chg=chg)])]))).vm
+
+    def test_three_decimals_are_shown_in_full(self):
+        vm = self._vm("21000.125", "-0.375")
+        assert vm.close_text == "21,000.125" and vm.change_text == "-0.375"
+
+    def test_negative_zero_keeps_its_sign_text(self):
+        vm = self._vm("21000.50", "-0.0")
+        assert vm.state is FieldState.OK and vm.change_text == "-0.00"
+
+    def test_positive_zero_and_integers(self):
+        vm = self._vm("21000", "0")
+        assert vm.close_text == "21,000.00" and vm.change_text == "0.00"
+
+    def test_a_value_with_more_than_15_significant_digits_is_undeterminable_and_not_memoized(self):
+        t, st = Transport(FakeResp(chunks=[body([row(taiex="21000.123456789012345")])])), fresh_state()
+        vm = read(t, state=st).vm
+        assert vm.state is JudgementState.UNDETERMINABLE and vm.status_text == "⬜ 無法判定"
+        assert (vm.close_text, vm.change_text, vm.as_of, vm.fetched_at_text, vm.source_text) == (None,) * 5
+        assert st.memo == {}
+
+    def test_a_tiny_change_is_shown_without_exponent_or_is_fail_closed(self):
+        vm = self._vm("21000.50", "0.0000001")
+        if vm.state is FieldState.OK:
+            assert "e" not in vm.change_text.lower() and vm.change_text.startswith("0.0000001")
+        else:
+            assert vm.state is JudgementState.UNDETERMINABLE and vm.change_text is None
+
+    def test_no_plus_sign_is_ever_guessed(self):
+        vm = self._vm("21000.50", "+99.5")
+        assert vm.change_text == "99.50" and "+" not in repr(vm)
+
+    def test_large_value_inside_range_has_grouping(self):
+        vm = self._vm("99999.99")
+        assert vm.close_text == "99,999.99"
+
+
+class TestWording:
+    """文件／程式註解／Copy 不得宣稱官方限制；本檔的限頻是本專案自訂的保守規則。"""
+    _BANNED = ("官方每日限" + "一次", "全域" + "限頻", "每營業日" + "一次", "全域每營業日")
+
+    def _files(self):
+        import pathlib
+        root = pathlib.Path(__file__).resolve().parents[1]
+        rels = ("shared/ui2_contract/official_market_day.py", "src/services/official_market_day_service.py", "src/ui2/components/html.py",
+                "src/ui2/views/market.py", "src/ui2/shell/app.py", "app_ui2.py")
+        return [(r, (root / r).read_text(encoding="utf-8")) for r in rels]
+
+    def test_no_banned_phrases_in_source_and_comments(self):
+        for rel, text in self._files():
+            for b in self._BANNED:
+                assert b not in text, (rel, b)
+
+    def test_dec181_followup_note_exists_quotes_the_customer_verbatim_and_has_no_banned_phrase(self):
+        import pathlib
+        root = pathlib.Path(__file__).resolve().parents[1]
+        text = (root / "docs/DECISIONS.md").read_text(encoding="utf-8")
+        head = "#### DEC-181 後續紀錄（append-only；R23.162"
+        assert text.count(head) == 1
+        note = text[text.index(head):]
+        quote = "核准O-1a方案、正式單一caller、DEC-181本機隔離單次取數例外、線框與Copy及DG-PIT單日原值用途，依原Gate交B施工。"
+        assert f"> {quote}\n" in note
+        assert "issuecomment-7352046385" in note
+        for b in self._BANNED:
+            assert b not in note, b
+        assert "不新增 DEC 編號" in note and "不擴寫任何客戶沒說過的授權" in note
+
+
+class TestContentCooldownIntegration:
+    """「取到但內容不可用」（空／無效／範圍外／格式 fail closed）的冷卻：連按不重打、過期後可再試、成功即解除、memo 優先。"""
+
+    @pytest.mark.parametrize("raw", [b"[]", b"not json", b'[{"Date":"1151201","TradeVolume":"1","TradeValue":"1","Transaction":"1","TAIEX":"--","Change":"1"}]'])
+    def test_repeated_clicks_send_one_request_for_every_unusable_kind(self, raw):
+        t, st = Transport(FakeResp(chunks=[raw])), fresh_state()
+        first = read(t, state=st).vm
+        for _ in range(7):
+            assert read(t, state=st).vm == first
+        assert len(t.calls) == 1 and st.memo == {}
+
+    def test_assembly_stage_failure_is_also_cooled_down(self):
+        """L1 解析成功、但呈現層 fail closed（17 位有效數字）：同樣冷卻、不入 memo。"""
+        t, st = Transport(FakeResp(chunks=[body([row(taiex="21000.12345678901")])])), fresh_state()
+        assert read(t, state=st).vm.state is JudgementState.UNDETERMINABLE
+        assert read(t, state=st).vm.state is JudgementState.UNDETERMINABLE
+        assert len(t.calls) == 1 and st.memo == {}
+
+    def test_cooldown_expiry_allows_one_more_read_and_success_then_memoizes(self):
+        t, st = Transport(FakeResp(chunks=[b"[]"]), FakeResp()), fresh_state()
+        read(t, state=st)
+        st.content_cooldown.seconds = 0.0                                     # 紀錄立即過期（FailCooldown 在查詢時才用當下的 seconds）
+        st.content_cooldown.max_seconds = None
+        assert read(t, state=st).vm.state is FieldState.OK and len(t.calls) == 2
+        assert len(st.memo) == 1 and len(st.content_cooldown) == 0
+        read(t, state=st)
+        assert len(t.calls) == 2
+
+    def test_cooldown_hits_neither_refresh_nor_extend(self):
+        t, st = Transport(FakeResp(chunks=[b"[]"]), FakeResp(chunks=[b"[]"]), FakeResp()), fresh_state()
+        read(t, state=st)
+        for _ in range(5):
+            read(t, state=st)                                                 # 冷卻命中：不打、不續期
+        assert len(t.calls) == 1
+        st.content_cooldown.seconds = 0.0
+        st.content_cooldown.max_seconds = None
+        read(t, state=st)
+        assert len(t.calls) == 2
+
+    def test_a_memo_hit_wins_over_any_leftover_cooldown(self):
+        t, st = Transport(), fresh_state()
+        ok = read(t, state=st)
+        st.content_cooldown.fail((ENDPOINT_FMTQIK, "2026-12-02"), 0, svc._empty_vm(FieldState.MISSING))
+        assert read(t, state=st).vm == ok.vm and len(t.calls) == 1
+
+    def test_cooldown_is_keyed_by_taipei_date_so_a_new_day_reads_again(self):
+        t, st = Transport(FakeResp(chunks=[b"[]"]), FakeResp()), fresh_state()
+        read(t, state=st, now=datetime(2026, 12, 2, 15, 59, tzinfo=timezone.utc))
+        assert len(t.calls) == 1
+        assert read(t, state=st, now=datetime(2026, 12, 2, 16, 0, tzinfo=timezone.utc)).vm.state is FieldState.OK    # 台北 12-03
+        assert len(t.calls) == 2
+
+    def test_sixteen_concurrent_clicks_on_unusable_content_send_one_request(self):
+        t, st = Transport(FakeResp(chunks=[b"[]"]), delay=0.1), fresh_state()
+        out = [None] * 16
+        gate = threading.Barrier(16)
+
+        def work(i):
+            gate.wait(timeout=5)
+            out[i] = read(t, state=st)
+        ths = [threading.Thread(target=work, args=(i,)) for i in range(16)]
+        [th.start() for th in ths]
+        [th.join(timeout=30) for th in ths]
+        assert len(t.calls) == 1
+        assert any(r.vm.state is FieldState.MISSING for r in out)
+        assert all(r.vm.state is FieldState.MISSING or (r.vm.state is FieldState.UNAVAILABLE and r.vm.status_text == "讀取失敗") for r in out)
+
+    def test_flag_off_concurrent_clicks_never_fetch(self):
+        t = Transport()
+        ths = [threading.Thread(target=lambda: read(t, environ={})) for _ in range(8)]
+        [th.start() for th in ths]
+        [th.join(timeout=10) for th in ths]
+        assert t.calls == []
+
+    def test_fetch_failure_is_not_cooled_by_the_content_cooldown(self):
+        t, st = Transport(FakeResp(status=503)), fresh_state()
+        read(t, state=st)
+        assert len(st.content_cooldown) == 0                                  # 抓取失敗只走 L1 冷卻／當日停止
+
+
 class TestTheCallerIsTheOnlyThinEntry:
     def test_public_surface(self):
         public = {n for n in dir(svc) if not n.startswith("_") and callable(getattr(svc, n)) and getattr(getattr(svc, n), "__module__", "") == svc.__name__}
         assert public == {"MarketDayState", "run_official_market_day", "taipei_today"}
 
-    def test_default_transport_is_the_real_one_only_when_none_is_injected(self, monkeypatch):
+    def test_the_only_injection_point_is_the_l1_module_level_default_transport(self, monkeypatch):
         calls = []
 
         def fake_real(url, *, headers, timeout):
             calls.append(url)
             return FakeResp()
         monkeypatch.setattr(client, "_default_transport", fake_real)
-        assert read(None).vm.state is FieldState.OK                           # transport=None → L1 預設 transport（此處以 monkeypatch 取代）
+        assert svc.run_official_market_day(req("read"), environ=ENV_OK, now=NOW, **KW).vm.state is FieldState.OK
         assert calls == [client.URL_FMTQIK]
+
+    def test_run_official_market_day_takes_no_transport_or_cooldown_parameters(self):
+        import inspect
+        params = set(inspect.signature(svc.run_official_market_day).parameters)
+        assert not ({"transport", "now_utc", "cooldown", "fetch_cooldown"} & params)
 
     def test_endpoint_constant_is_fmtqik(self):
         assert ENDPOINT_FMTQIK == "fmtqik"

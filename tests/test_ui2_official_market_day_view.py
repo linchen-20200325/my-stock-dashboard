@@ -4,7 +4,7 @@
 production 碼沒有任何測試後門）。⛔ 全離線：autouse 封鎖 socket／requests／（真）transport，測試結束斷言 0 次嘗試。
 `st.context.headers` 以真 `StreamlitHeaders` 注入、`server.address` 以 patch 注入（同 `test_ui2_finmind_local_event_lookup.py`）。資料列皆**合成**，不是官方回應。
 
-涵蓋：旗標關（標題＋灰字、零呼叫）／旗標開（probe 只過閘門不連網、按鈕才出現）／事件式單次（按下那一輪恰一次 read、其他 rerun 零呼叫、結果消失、不存 session）／
+涵蓋：旗標關（**整塊零輸出**：不畫標題／灰字／CSS／容器，與沒有本區塊的畫面逐元素相同；零呼叫）／旗標開（probe 只過閘門不連網、按鈕才出現）／事件式單次（按下那一輪恰一次 read、其他 rerun 零呼叫、結果消失、不存 session）／
 連按與跨 session 的 memo／四態畫面與灰紅分離／區塊位置（核心卡之後、OneBrain 之前）／只在市場頁／沿用既有 CSS class／字樣守衛／L5 邊界（AST）。
 """
 from __future__ import annotations
@@ -23,7 +23,6 @@ import streamlit as st
 from streamlit.testing.v1 import AppTest
 
 import src.services.official_market_day_service as svc
-from shared.fail_cooldown import FailCooldown
 from shared.ui2_contract import official_market_day as MD
 from shared.ui2_contract.models import FieldState, JudgementState
 from shared.ui2_contract.pages import P4_DATA, P4_HOLD, P4_ME, P4_MARKET, P4_TARGET
@@ -116,7 +115,7 @@ def world(monkeypatch):
         return responses["v"]
 
     monkeypatch.setattr(client, "_default_transport", fake_transport)
-    monkeypatch.setattr(svc, "_DEFAULT_STATE", svc.MarketDayState(fetch_cooldown=FailCooldown(seconds=180.0, max_seconds=1800.0)))
+    monkeypatch.setattr(svc, "_DEFAULT_STATE", svc.MarketDayState())
     client._DEFAULT_COOLDOWN.clear()
     requests_seen: list = []
     real_run = svc.run_official_market_day
@@ -137,7 +136,7 @@ def world(monkeypatch):
     client._DEFAULT_COOLDOWN.clear()
 
 
-def app(*, feed="fake", page=P4_MARKET) -> AppTest:
+def app(*, feed="real", page=P4_MARKET) -> AppTest:
     at = AppTest.from_file(str(APP_UI2), default_timeout=60)
     at.session_state["ui2_feed"] = feed
     at.session_state["ui2_page"] = page
@@ -168,15 +167,87 @@ def full_text(at: AppTest) -> str:
 
 
 # ═════════════════════ 1. 旗標關 ═════════════════════
+def _flat(node):
+    for c in node.children.values():
+        yield c
+        if hasattr(c, "children"):
+            yield from _flat(c)
+
+
+def snapshot(at: AppTest) -> list:
+    """整頁元素快照（型別＋完整 proto）；用來證明「旗標關＝與沒有本區塊的畫面逐元素相同」。"""
+    return [(c.type, str(getattr(c, "proto", ""))) for c in _flat(at.main)]
+
+
+class TestFakeAxisZeroBlock:
+    """R23.169 1：旗標開（Real 軸會出現本區塊）時，**FAKE 軸一律零新增輸出**——殼層只在 Real 軸把 `market_day` 傳給市場頁；
+    FAKE 軸不探針、不畫標題／按鈕／灰字、不取數，與沒有本區塊時逐元素相同。（更正先前「FAKE 也會出現」的說法。）"""
+
+    def test_flag_on_fake_axis_shows_no_block_no_button_and_no_calls(self, world):
+        at = app(feed="fake")
+        page = md(at)
+        for mark in (BLOCK, RESULT, MD.TEXT_BLOCK_TITLE, MD.TEXT_UNAVAILABLE, "大盤當日資料", "gate_closed", "official_market_day", "讀取一次大盤資料"):
+            assert mark not in page, mark
+        assert not [b for b in at.button if b.key == BUTTON_KEY]
+        assert "ui2_market_day_box" not in repr([str(getattr(c, "proto", "")) for c in _flat(at.main)])
+        assert world.requests == [] and world.fetches == []                    # 連探針（只讀本機證據、不連網）都不跑
+
+    def test_flag_on_fake_axis_is_element_for_element_identical_to_a_page_without_the_block(self, world, monkeypatch):
+        real = snapshot(app(feed="fake"))
+        monkeypatch.setattr(market_view, "render_official_market_day", lambda market_day: None)
+        baseline = snapshot(app(feed="fake"))
+        assert real == baseline and len(real) > 5
+
+    def test_the_same_flag_on_session_shows_the_block_on_the_real_axis_only(self, world):
+        assert not [b for b in app(feed="fake").button if b.key == BUTTON_KEY]
+        assert [b for b in app(feed="real").button if b.key == BUTTON_KEY]
+
+    def test_switching_the_axis_from_real_to_fake_removes_the_block(self, world):
+        at = app(feed="real")
+        assert [b for b in at.button if b.key == BUTTON_KEY]
+        at.session_state["ui2_feed"] = "fake"
+        at.run(timeout=60)
+        assert not at.exception, at.exception
+        assert not [b for b in at.button if b.key == BUTTON_KEY] and BLOCK not in md(at)
+        assert world.fetches == []
+
+
 class TestFlagOff:
-    def test_default_world_shows_title_and_grey_sentence_and_never_calls_anything(self, world, monkeypatch):
+    """R23.167／R23.163 裁示：旗標關（`market_day is None`）＝整塊**零輸出**——不畫標題、不畫灰字、不加 CSS／markdown／容器；
+    市場頁與沒有本區塊時逐元素相同。（取代先前「旗標關也畫標題＋灰字」的做法。）"""
+
+    def test_default_world_renders_nothing_for_this_block_and_never_calls_anything(self, world, monkeypatch):
         monkeypatch.delenv(FLAG)
         at = app()
-        html = block_html(at)
-        assert MD.TEXT_BLOCK_TITLE in html and MD.TEXT_UNAVAILABLE in html and 'data-ui2-md-state="gate_closed"' in html
+        page = md(at)
+        for mark in (BLOCK, RESULT, MD.TEXT_BLOCK_TITLE, MD.TEXT_UNAVAILABLE, "大盤當日資料", "gate_closed", "official_market_day", "讀取一次大盤資料"):
+            assert mark not in page, mark
         assert not [b for b in at.button if b.key == BUTTON_KEY]
+        assert "ui2_market_day_box" not in repr([str(getattr(c, "proto", "")) for c in _flat(at.main)])         # 連容器（st.container key）都不建
         assert world.requests == [] and world.fetches == []                    # 旗標關：注入的 callable 是 None → 零呼叫、零取數
-        assert "ui2-chip--danger" not in html and "ui2-chip" not in html           # 灰字，不是紅色警示（§1.A.4）
+
+    def test_default_market_page_is_element_for_element_identical_to_a_page_without_the_block(self, world, monkeypatch):
+        """基準＝把本區塊的渲染函式換成空操作（等同沒有這段程式）。旗標關的真畫面必須與基準逐元素（型別＋完整 proto）相同。"""
+        monkeypatch.delenv(FLAG)
+        real = snapshot(app())
+        monkeypatch.setattr(market_view, "render_official_market_day", lambda market_day: None)
+        baseline = snapshot(app())
+        assert real == baseline and len(real) > 5
+
+    def test_the_view_makes_zero_streamlit_calls_when_nothing_is_injected(self, monkeypatch):
+        from unittest.mock import MagicMock
+        spy = MagicMock()
+        monkeypatch.setattr(market_view, "st", spy)
+        monkeypatch.setattr(market_view, "_md", spy)
+        assert market_view.render_official_market_day(None) is None
+        assert spy.mock_calls == []
+
+    def test_no_css_or_markdown_is_added_by_the_shell_when_nothing_is_injected(self, world, monkeypatch):
+        monkeypatch.delenv(FLAG)
+        at = app()
+        css_blocks = [m.value for m in at.markdown if "<style" in m.value]
+        assert len(css_blocks) == 1                                              # 殼層只注入既有那一份 CSS；本區塊不另外加
+        assert "official_market_day" not in css_blocks[0] and "ui2-md" not in css_blocks[0]
 
     @pytest.mark.parametrize("value", ["0", "", "true", " 1", "yes", "TRUE", "1 "])
     def test_only_the_exact_value_1_turns_the_flag_on(self, world, monkeypatch, value):
@@ -219,10 +290,38 @@ class TestFlagOnEventDriven:
         assert "收盤指數 21,000.50 點" in text
         assert "漲跌點數 -123.45 點 （官方原值）" in text or "漲跌點數 -123.45 點（官方原值）" in text.replace(" （", "（")
         assert f"資料日 {d.isoformat()}" in text and "抓取時間 " in text and "（台北時間）" in text
-        assert f"來源：{MD.source_credit(d.isoformat())}" in text
+        assert MD.source_credit(d.isoformat()) in text        # 顯名全文（兩個網址是可見純文字）
         assert MD.TEXT_SCOPE_NOTE in text
         assert 'data-ui2-md-state="ok"' in html
         assert VOLUME_MARK not in full_text(at) and "55,555,555,555" not in full_text(at)
+
+    def test_as_of_and_fetched_at_are_two_separate_rows(self, world):
+        """R23.169 5：資料日與抓取時間各自獨立一列（ui2-row）；用語是「抓取時間」，⛔「取得時間」。"""
+        html = block_html(click(app()))
+        d = _last_weekday_before_today()
+        rows = {m.group(1): m.group(0) for m in re.finditer(r'<div class="ui2-row" data-ui2-md-field="([a-z_]+)">.*?</div></div>', html)}
+        assert {"as_of", "fetched_at"} <= set(rows) and rows["as_of"] != rows["fetched_at"]
+        assert visible(rows["as_of"]) == f"資料日 {d.isoformat()}"
+        assert visible(rows["fetched_at"]).startswith("抓取時間 ") and "資料日" not in visible(rows["fetched_at"])
+        assert "取得時間" not in visible(html)
+        assert html.index('data-ui2-md-field="as_of"') < html.index('data-ui2-md-field="fetched_at"') < html.index('data-ui2-md-field="source"')
+
+    def test_the_two_approved_urls_are_visible_plain_text_and_no_html_link_is_emitted(self, world):
+        """DEC-146／`tests/test_ui2_drawer_js_guard.py`：New UI2 **不寫 raw `<a>`／href**——兩個核准網址以**可見純文字**呈現（G c7361867957：可點為建議、非阻斷）。
+        若日後要讓它可點，須先由客戶／總管裁示並**明確**修改該守衛的白名單（本檔不自行放寬守衛）。"""
+        html = block_html(click(app()))
+        assert "<a " not in html and "href" not in html and "javascript:" not in html
+        text = visible(html)
+        assert MD.URL_DATASET in text and MD.URL_LICENSE in text
+
+    def test_credit_card_text_has_every_g_component_and_no_year_version_or_engineering_id(self, world):
+        text = visible(re.sub(r"</?a[^>]*>", "", block_html(click(app()))))
+        for comp in ("金融監督管理委員會證券期貨局", "集中市場每日市場成交資訊", "臺灣證券交易所", "資料集 11672", MD.URL_DATASET, "OGDL 第1版", MD.URL_LICENSE):
+            assert comp in text, comp
+        for bad in ("FMTQIK", "OpenAPI", "即時", "最新", "更新", "未載釋出", "年版"):
+            assert bad not in text.replace(MD.TEXT_SCOPE_NOTE, ""), bad
+        years = set(re.findall(r"\b(20[0-9]{2})\b", text))
+        assert years <= {_last_weekday_before_today().isoformat()[:4], _taipei_today().isoformat()[:4]}          # 只可能是資料日／抓取時間的年份
 
     def test_the_result_disappears_on_the_next_interaction_and_nothing_is_read_again(self, world):
         at = click(app())
@@ -379,7 +478,8 @@ class TestStates:
     def test_positive_and_negative_change_are_both_shown_verbatim_without_color_or_arrow(self, world):
         for chg, shown in (("-88.5", "-88.50"), ("+88.5", "88.50"), ("0", "0.00")):
             world.responses["v"] = FakeResp(payload=[row(_last_weekday_before_today(), chg=chg)])
-            world.monkeypatch.setattr(svc, "_DEFAULT_STATE", svc.MarketDayState(fetch_cooldown=FailCooldown()))
+            world.monkeypatch.setattr(svc, "_DEFAULT_STATE", svc.MarketDayState())
+            client._DEFAULT_COOLDOWN.clear()
             html = block_html(click(app()))
             assert f">{shown} 點<" in html
             for bad in ("▲", "▼", "↑", "↓", "漲", "跌之", "color:", "style="):
@@ -523,7 +623,7 @@ class TestPresentationRules:
         for resp in (FakeResp(payload=[row(_last_weekday_before_today())]), FakeResp(payload=[]), FakeResp(status=503), FakeResp(payload=b"x"),
                      FakeResp(payload=[row(_last_weekday_before_today(extra_days=40))])):
             world.responses["v"] = resp
-            world.monkeypatch.setattr(svc, "_DEFAULT_STATE", svc.MarketDayState(fetch_cooldown=FailCooldown()))
+            world.monkeypatch.setattr(svc, "_DEFAULT_STATE", svc.MarketDayState())
             client._DEFAULT_COOLDOWN.clear()
             texts.append(visible(block_html(click(app()))))
         texts.append(visible(H.official_market_day_unavailable_html()))

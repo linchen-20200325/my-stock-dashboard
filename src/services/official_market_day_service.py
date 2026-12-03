@@ -21,17 +21,27 @@
  閘門（2、4、5）是**本檔自帶的一份**；⛔ 不 import 既有本機查詢服務的私有閘門。`tests/test_official_market_day_service.py` 以 parity 測試釘住
  兩者的常數與逐案判定相同（將來任一邊改動，另一邊不跟著改＝測試紅）。
 
-═══ 取數與限頻（客戶 R23.162＋G c7347720820 的設計）═══
+═══ 取數與保守限頻（客戶 R23.162＋G c7347720820／c7352107325；總管 R23.167／R23.163 裁示）═══
+⚠️ **官方未載明任何頻率上限**；以下全是**本專案自設的保守規則**，不是官方規定，也**不**是「每日一次」之類的保證。
 鍵＝（端點、**台北日期**；`today` 由本檔以台北時區 `now` 推得，⛔ UTC 日期）。
 - **成功**（解析 OK、通過本檔顯示範圍檢查）→ 存**行程內 memo**（記憶體；不落盤；不是 session 資料）：同鍵之後的任何呼叫（連按、**其他 session**、其他執行緒）
-  直接回同一份、**不再打上游**；台北日期換日後舊鍵清除（新日期新鍵）。
-- **單飛**：整個「查 memo → 查冷卻 → 取數 → 寫 memo」在同一把鎖內；多執行緒／多 session 同時按，上游呼叫次數＝1，其餘等待後沿用結果。
-- **失敗**（抓取失敗）：走 #1306 L1 既有 `FailCooldown`（冷卻期內不重打、回同一份失敗；403／429 不重試、不降級、TLS 驗證開——L1 已保證）。
+  直接回同一份、**不再打上游**；台北日期換日後舊鍵清除（新日期新鍵）。**失敗不入 memo。**
+- **單飛（非阻塞）**：「查 memo → 查當日停止 → 查冷卻 → 取數 → 寫 memo」在同一把鎖內；多執行緒／多 session 同時按，**上游呼叫次數＝1**。
+  取不到鎖（別的 session 正在取數）者**立即**回固定失敗態「讀取失敗」（⛔ 不等待、不取數、不排隊）。已有成功 memo、或本日已被拒絕時走**免鎖快路徑**（只讀），所以不會被取數中的 session 擋住。
+- **被拒絕（L1 `rejected`；含 HTTP 403）→ 本行程、同一台北日期內不再發任何 GET**（`rejected_days`；以台北日期為鍵，換日才解除）。
+  ⚠️ 現行 L1 把 HTTP 429 歸為 `transient`（與逾時、5xx 同碼），L3 看不出是 429，故 429 目前只受 L1 `FailCooldown`（遞增退避、上限 30 分鐘）約束，**不**享有當日停止；
+  L1 若改把 429 歸為 `rejected`（或另立可辨識的碼），本檔不用改就會涵蓋（見測試 `test_day_stop_follows_the_l1_error_code`）。已回報總管。
+- **其他抓取失敗**（`transient`／`refused`）：走 #1306 L1 既有 `FailCooldown`（冷卻期內不重打、回同一份失敗；不重試、不降級、TLS 驗證開——L1 已保證）。
 - **取到但內容不可用**（`no_data` 空陣列／`invalid_data`／顯示範圍外）：不入 memo（避免把「尚未發布」凍成一整天的答案）；改走本檔的**同一個** `FailCooldown` 元件，
   冷卻期內回同一份結果、不重打上游。
-- ⚠️ **據實限制（不宣稱全域每營業日一次）**：memo、冷卻與鎖都只存在**本行程記憶體**。行程重啟（Streamlit 重新部署／crash／手動重開）即重置；多個行程各自獨立。
-  跨行程重啟的限頻**無法在不落盤的前提下證明**，本檔**不**為此落盤、不寫任何快取檔；它是客戶 R23.162 明列的「不得落盤」與「不得宣稱未證的全域限頻」之間的誠實邊界。
-  上游使用量因此的上界＝「每個行程、每台北日一次成功讀取＋失敗冷卻內的有限重試」，不是「每營業日一次」。
+- **鎖與時鐘 fail closed**：取不到鎖／鎖不可用／取不到台北日期 → **不取數**、回「讀取失敗」（紅，既有固定句），**不**假裝成功、**不**等待。
+  取捨：持鎖者在鎖內等網路（時間由 L1 決定），期間其他 session 按按鈕會**立刻**看到「讀取失敗」（可在持鎖者完成後再按）；換來的是一次壞回應**不會**讓所有 session 的按鈕一起卡住（P r01）。
+- **冷卻複本**：L1 冷卻期內回的是前一次失敗的複本（`from_cooldown=True`，沒有打上游）→ 固定失敗態；不入 memo、不寫本檔冷卻、不重打。
+- ⚠️ **據實限制**：memo、冷卻、當日停止與鎖都只存在**本行程記憶體**。行程重啟（Streamlit 重新部署／crash／手動重開）即重置；多個行程各自獨立。
+  跨行程重啟的保守規則**無法在不落盤的前提下成立**，本檔**不**為此落盤、不寫任何快取檔（客戶 R23.162 明列「不得落盤」）。
+  因此本檔只保證：**同一行程、同一台北日期內，成功後不再發請求；被拒絕後不再發請求**——不是更大範圍的保證。
+- ⚠️ **已知使用者影響**：memo 以台北日期為鍵；若在盤前或官方尚未發布當日資料時讀到的是前一營業日的資料，同一台北日期內再按會沿用該份（不重打）。
+  卡面顯示的資料日是**資料列的日期**（不是今天），逾期則帶既有「⚠ 過期 N 天」標示；本檔不改此行為（屬產品取捨，已回報總管）。
 
 ═══ 輸出 ═══
 `MarketDayResponse`（L0 `shared.ui2_contract.official_market_day`）。讀取結果的四態：OK（或逾期＝STALE，值照顯）／MISSING（`no_data`）／UNAVAILABLE（抓取失敗）／
@@ -60,7 +70,7 @@ from shared.ui2_contract.official_market_day import (
 from src.data.stock.twse_market_day import (
     ENDPOINT_FMTQIK, STATE_FETCH_FAILED, STATE_NO_DATA, STATE_OK, TwseMarketDayResult, result_from_fetch,
 )
-from src.data.stock.twse_openapi_client import COOLDOWN_MAX_SECONDS, fetch_endpoint
+from src.data.stock.twse_openapi_client import COOLDOWN_MAX_SECONDS, ERR_REJECTED, fetch_endpoint
 
 # ── 具名常數（閘門；與既有本機查詢服務各自一份，parity 測試釘相等）──────────────
 #: 視為「本機」的位址／Host（精確比對；`::1:8501` 這類未括號 IPv6 不在其中）。
@@ -72,22 +82,25 @@ HOSTED_ENV_MARKERS: tuple[str, ...] = ("STREAMLIT_SHARING_MODE", "STREAMLIT_RUNT
 SUPPORTED_OS_NAME = "posix"
 TAIPEI_UTC_OFFSET_HOURS = 8
 _TAIPEI_TZ = timezone(timedelta(hours=TAIPEI_UTC_OFFSET_HOURS))
+#: L1 回這些失敗短碼時，本行程同一台北日期內不再發任何 GET。
+DAY_STOP_ERROR_CODES: frozenset[str] = frozenset({ERR_REJECTED})
 _PROOF_FIELDS = ("bind_address", "headers_present", "request_host", "proxy_header_names")
 _OK = None
 
 
 class MarketDayState:
-    """行程內狀態（**只在記憶體**）：成功 memo、單飛鎖、「取到但內容不可用」的冷卻。測試請注入自己的實例以隔離。
+    """行程內狀態（**只在記憶體**）：成功 memo、單飛鎖、當日停止、「取到但內容不可用」的冷卻。測試請注入自己的實例以隔離。
 
     - `memo`：鍵＝（端點, 台北日期 ISO）→ `OfficialMarketDayVM`（成功結果；不可變）。
-    - `fetch_cooldown`：傳給 L1 `fetch_endpoint(cooldown=)`；`None`＝L1 的行程內預設冷卻。
+    - `rejected_days`：L1 回 `rejected`（含 403）的台北日期 ISO 集合；該日不再發任何 GET，換日（新日期不在集合內）才解除；舊日期隨每次寫入清除（有界）。
     - `content_cooldown`：本檔的冷卻（`no_data`／`invalid_data`／顯示範圍外），沿用同一個共用元件與遞增上限。
+    - `lock`：單飛鎖。**非阻塞**取鎖：已有別的 session 在取數時，其他 session **立即**回固定失敗態（不等待、不取數）。
     """
 
-    def __init__(self, *, fetch_cooldown: FailCooldown | None = None, content_cooldown: FailCooldown | None = None) -> None:
+    def __init__(self, *, content_cooldown: FailCooldown | None = None) -> None:
         self.lock = threading.Lock()
         self.memo: dict[tuple[str, str], OfficialMarketDayVM] = {}
-        self.fetch_cooldown = fetch_cooldown
+        self.rejected_days: set[str] = set()
         self.content_cooldown = (content_cooldown if content_cooldown is not None
                                  else FailCooldown(seconds=FAIL_COOLDOWN_SEC, max_seconds=COOLDOWN_MAX_SECONDS))
 
@@ -146,7 +159,14 @@ def _fspath_str(value: object) -> str | None:
 
 
 def _is_aware(now: object) -> bool:
-    return isinstance(now, datetime) and now.tzinfo is not None and now.utcoffset() is not None
+    """aware datetime 且 `utcoffset()`／台北日期都算得出來（拋例外的 tzinfo、超出範圍的極端值一律視為不合格；只攔 Exception，不吞 KeyboardInterrupt）。"""
+    try:
+        if not (isinstance(now, datetime) and now.tzinfo is not None and now.utcoffset() is not None):
+            return False
+        taipei_today(now)
+        return True
+    except Exception:                                    # noqa: BLE001 — 任何轉換失敗＝取不到可信的台北日期
+        return False
 
 
 def taipei_today(now: datetime) -> date:
@@ -178,46 +198,91 @@ def _vm_from_result(result: TwseMarketDayResult, today: date) -> OfficialMarketD
     days = staleness_days(result.as_of, today=today)
     if days is None:                                               # 新鮮度無法判定：不顯示有值卡（⛔ 默默當作新鮮）
         return _empty_vm(JudgementState.UNDETERMINABLE)
-    as_of_iso = result.as_of.isoformat()
+    try:
+        fetched_text = format_taipei_fetched_at_text(result.fetched_at.astimezone(_TAIPEI_TZ))   # 抓取時間（台北）；極端值轉換溢位 → 無法判定
+        as_of_iso = result.as_of.isoformat()
+        credit = source_credit(as_of_iso)
+    except (OverflowError, ValueError, OSError):
+        return _empty_vm(JudgementState.UNDETERMINABLE)
     stale = days > STALE_DAYS_DAILY
     return OfficialMarketDayVM(
         state=FieldState.STALE if stale else FieldState.OK,
         close_text=close_text, change_text=change_text, as_of=as_of_iso,
-        fetched_at_text=format_taipei_fetched_at_text(result.fetched_at.astimezone(_TAIPEI_TZ)),
-        source_text=source_credit(as_of_iso), stale_days=days if stale else None)
+        fetched_at_text=fetched_text, source_text=credit, stale_days=days if stale else None)
 
 
 # ── 讀取（單飛＋memo＋冷卻）────────────────────────────────────────────────
-def _read(state: MarketDayState, now: datetime, injected_now: datetime | None, transport) -> OfficialMarketDayVM:
-    today = taipei_today(now)
-    key = (ENDPOINT_FMTQIK, today.isoformat())
-    with state.lock:                                               # 單飛：同一把鎖罩住 memo 查詢→取數→寫入
-        hit = state.memo.get(key)
-        if hit is not None:
-            return hit                                             # 成功 memo：不再打上游
-        prev, gen = state.content_cooldown.begin(key)
-        if prev is not NO_HIT:
-            return prev                                            # 取到但內容不可用的冷卻：回同一份、不重打
-        fetch = fetch_endpoint(ENDPOINT_FMTQIK, transport=transport, now_utc=injected_now, cooldown=state.fetch_cooldown)
-        try:
-            result = result_from_fetch(fetch, today=today)
-        except ValueError:                                         # L1 契約被破壞（不應發生）：視為讀取失敗，不假成功
-            return _empty_vm(FieldState.UNAVAILABLE)
-        vm = _vm_from_result(result, today)
-        if vm.has_value:
-            for old in [k for k in state.memo if k[1] != key[1]]:  # 換日：舊台北日期的 memo 清除
-                del state.memo[old]
-            state.memo[key] = vm
-            state.content_cooldown.success(key)
-        elif result.state != STATE_FETCH_FAILED:                   # 抓取失敗由 L1 冷卻負責；其餘（空／無效／範圍外）走本檔冷卻
-            state.content_cooldown.fail(key, gen, vm)
-        return vm
+def _clock_day(injected_now: datetime | None) -> tuple[date, str] | None:
+    """讀時鐘並算出台北日期；任何失敗 → None（呼叫端 fail closed，不取數）。"""
+    try:
+        now = datetime.now(timezone.utc) if injected_now is None else injected_now
+        today = taipei_today(now)
+    except Exception:                                                # noqa: BLE001 — 取不到台北日期：不取數
+        return None
+    return today, today.isoformat()
+
+
+def _read(state: MarketDayState, injected_now: datetime | None) -> OfficialMarketDayVM:
+    """先走**免鎖快路徑**（已有成功 memo、或本日已被拒絕：只讀、不取數、不碰鎖，所以不會與取數中的 session 互相擋住），
+    否則**非阻塞**取鎖：取不到＝別的 session 正在取數 → **立即**回固定失敗態（不等待、不取數）；鎖不可用也一樣。"""
+    cd = _clock_day(injected_now)
+    if cd is None:
+        return _empty_vm(FieldState.UNAVAILABLE)
+    hit = state.memo.get((ENDPOINT_FMTQIK, cd[1]))
+    if hit is not None:
+        return hit
+    if cd[1] in state.rejected_days:
+        return _empty_vm(FieldState.UNAVAILABLE)
+    try:
+        acquired = state.lock.acquire(blocking=False)                # 單飛；⛔ 不阻塞：一次壞回應不得讓所有 session 的按鈕一起卡住
+    except Exception:                                                # noqa: BLE001 — 鎖不可用（被換成壞物件等）
+        return _empty_vm(FieldState.UNAVAILABLE)
+    if not acquired:
+        return _empty_vm(FieldState.UNAVAILABLE)
+    try:
+        return _read_locked(state, injected_now)
+    finally:
+        state.lock.release()
+
+
+def _read_locked(state: MarketDayState, injected_now: datetime | None) -> OfficialMarketDayVM:
+    cd = _clock_day(injected_now)                                   # 持鎖後**重讀**時鐘（快路徑到取得鎖之間可能已換日；取數的台北日期以此為準）
+    if cd is None:
+        return _empty_vm(FieldState.UNAVAILABLE)
+    today, day = cd
+    key = (ENDPOINT_FMTQIK, day)
+    hit = state.memo.get(key)
+    if hit is not None:
+        return hit                                                 # 成功 memo：不再打上游
+    if day in state.rejected_days:
+        return _empty_vm(FieldState.UNAVAILABLE)                   # 被拒絕（403 等）：本行程當日不再發任何 GET
+    prev, gen = state.content_cooldown.begin(key)
+    if prev is not NO_HIT:
+        return prev                                                # 取到但內容不可用的冷卻：回同一份、不重打
+    fetch = fetch_endpoint(ENDPOINT_FMTQIK)
+    if not fetch.ok and fetch.error_code in DAY_STOP_ERROR_CODES:
+        state.rejected_days = {d for d in state.rejected_days if d == day} | {day}                # 當日停止（舊日期順手清掉）
+    if fetch.from_cooldown:                                        # L1 冷卻期內回的是「前一次失敗的複本」：沒有打上游 → 固定失敗態；不入 memo、不計為新失敗（`result_from_fetch` 會丟掉這個旗標，所以在這之前先映射）
+        return _empty_vm(FieldState.UNAVAILABLE)
+    try:
+        result = result_from_fetch(fetch, today=today)
+    except ValueError:                                             # L1 契約被破壞（不應發生）：視為讀取失敗，不假成功
+        return _empty_vm(FieldState.UNAVAILABLE)
+    vm = _vm_from_result(result, today)
+    if vm.has_value:
+        for old in [k for k in state.memo if k[1] != key[1]]:      # 換日：舊台北日期的 memo 清除
+            del state.memo[old]
+        state.memo[key] = vm
+        state.content_cooldown.success(key)
+    elif result.state != STATE_FETCH_FAILED:                       # 抓取失敗由 L1 冷卻／當日停止負責；其餘（空／無效／範圍外）走本檔冷卻
+        state.content_cooldown.fail(key, gen, vm)
+    return vm
 
 
 def run_official_market_day(request: MarketDayRequest, *, environ: Mapping[str, str] | None = None, now: datetime | None = None,
                             repo_root: object = None, cwd: object = None, os_name: str | None = None,
-                            transport=None, state: MarketDayState | None = None) -> MarketDayResponse:
-    """見模組 docstring。全部參數皆可注入（測試用）；預設取 `os.environ`／當下 UTC／本檔推導的 repo 根／`os.getcwd()`／`os.name`／L1 真 transport／行程內預設狀態。
+                            state: MarketDayState | None = None) -> MarketDayResponse:
+    """見模組 docstring。全部參數皆可注入（測試用）；預設取 `os.environ`／當下 UTC／本檔推導的 repo 根／`os.getcwd()`／`os.name`／行程內預設狀態。測試要換掉真連網請改替換 L1 的 `_default_transport`（模組級替換點；本檔不接受 transport 參數）。
 
     `request` 非 `MarketDayRequest` 才 raise TypeError；其餘注入型別不符一律回 `bad_request`。**每次呼叫都重驗閘門**（無快取）。
     """
@@ -254,6 +319,5 @@ def run_official_market_day(request: MarketDayRequest, *, environ: Mapping[str, 
         return MarketDayResponse(op=OP_PROBE, ok=True)                  # 閘門通過；不連網、不取數、不碰 memo
     if op != OP_READ:                                                    # 縱深防禦（L0 已限制 op）
         return _fail(op, REASON_BAD_REQUEST)
-    now_aware = datetime.now(timezone.utc) if now is None else now
-    vm = _read(_DEFAULT_STATE if state is None else state, now_aware, now, transport)
+    vm = _read(_DEFAULT_STATE if state is None else state, now)
     return MarketDayResponse(op=OP_READ, ok=True, vm=vm)
