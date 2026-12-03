@@ -3,9 +3,9 @@
   "tool": "tests/ui2_viewport/measure_viewport.py",
   "feed": "real",
   "evidence_kind": "product: Real-data Preview",
-  "git_sha": "34894f3e5acbd75a657f063289ffe389c70ca55f",
-  "source_hash": "21007b1100947319d8e4ad4f96293e5ea99a7a5fb8e3f7e11b664461d0e55213",
-  "generated_at": "2026-12-03T09:25:33+00:00",
+  "git_sha": "44be369f439e24b07c2edf85bbdc3f76c54173ea",
+  "source_hash": "48524f18233f1e8d3d34b1e83493ce0cae1a7d66741270b6a77d952ed5820750",
+  "generated_at": "2026-12-03T10:07:22+00:00",
   "playwright_version": "1.65.2",
   "chromium_version": "158.0.8127.36",
   "external_requests": {
@@ -18,6 +18,14 @@
     "[::1]",
     "localhost"
    ]
+  },
+  "height_stability": {
+   "container": "[data-testid=\"stMain\"]",
+   "measured": 3,
+   "all_stable": true,
+   "min_wait_ms": 350,
+   "window_samples": 4,
+   "unstable": []
   },
   "streamlit_version": "1.56.0",
   "viewports": {
@@ -1708,8 +1716,8 @@
     "open": true,
     "expander_box": {
      "top": 1366.5,
-     "bottom": 2017.8,
-     "height": 651.4,
+     "bottom": 2019.1,
+     "height": 652.7,
      "left": 14.4,
      "right": 375.6
     },
@@ -1734,7 +1742,7 @@
      "市場位階 ⬜ 尚未載入 ⬜ 資料日未提供",
      "基本面季報 ⬜ 尚未提供 完整資料健康度開放後才可查看"
     ],
-    "last_content_bottom": 749.1,
+    "last_content_bottom": 747.1,
     "scroll_end_bottom": 764.1,
     "scroll_end_gap_to_nav": 26.9,
     "hscroll": {
@@ -1747,6 +1755,21 @@
       "clientWidth": 390
      }
     },
+    "height_stable": true,
+    "height_wait_ms": 840,
+    "height_final": 2099.0,
+    "height_samples": [
+     1486.0,
+     1904.0,
+     2072.0,
+     2098.0,
+     2099.0,
+     2099.0,
+     2099.0,
+     2099.0
+    ],
+    "collapse_height_stable": true,
+    "collapse_height_wait_ms": 840,
     "failures": []
    }
   },
@@ -3209,8 +3232,8 @@
     "open": true,
     "expander_box": {
      "top": 1228.8,
-     "bottom": 1880.2,
-     "height": 651.4,
+     "bottom": 1881.5,
+     "height": 652.7,
      "left": 80,
      "right": 1360
     },
@@ -3235,7 +3258,7 @@
      "市場位階 ⬜ 尚未載入 ⬜ 資料日未提供",
      "基本面季報 ⬜ 尚未提供 完整資料健康度開放後才可查看"
     ],
-    "last_content_bottom": 853.5,
+    "last_content_bottom": 851.5,
     "scroll_end_bottom": 868.5,
     "scroll_end_gap_to_nav": null,
     "hscroll": {
@@ -3248,6 +3271,21 @@
       "clientWidth": 1440
      }
     },
+    "height_stable": true,
+    "height_wait_ms": 840,
+    "height_final": 1913.0,
+    "height_samples": [
+     1301.0,
+     1719.0,
+     1878.0,
+     1909.0,
+     1913.0,
+     1913.0,
+     1913.0,
+     1913.0
+    ],
+    "collapse_height_stable": true,
+    "collapse_height_wait_ms": 840,
     "failures": []
    }
   },
@@ -4710,8 +4748,8 @@
     "open": true,
     "expander_box": {
      "top": 1228.8,
-     "bottom": 1880.2,
-     "height": 651.4,
+     "bottom": 1881.5,
+     "height": 652.7,
      "left": 80,
      "right": 1200
     },
@@ -4736,8 +4774,8 @@
      "市場位階 ⬜ 尚未載入 ⬜ 資料日未提供",
      "基本面季報 ⬜ 尚未提供 完整資料健康度開放後才可查看"
     ],
-    "last_content_bottom": 852.5,
-    "scroll_end_bottom": 868.2,
+    "last_content_bottom": 851.5,
+    "scroll_end_bottom": 868.5,
     "scroll_end_gap_to_nav": null,
     "hscroll": {
      "doc": {
@@ -4749,6 +4787,21 @@
       "clientWidth": 1280
      }
     },
+    "height_stable": true,
+    "height_wait_ms": 840,
+    "height_final": 1913.0,
+    "height_samples": [
+     1301.0,
+     1759.0,
+     1886.0,
+     1911.0,
+     1913.0,
+     1913.0,
+     1913.0,
+     1913.0
+    ],
+    "collapse_height_stable": true,
+    "collapse_height_wait_ms": 720,
     "failures": []
    }
   }

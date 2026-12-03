@@ -9,3 +9,4 @@
 - 檔名與 `meta` 都標示：`meta.evidence_kind == "fixture-driven, not product evidence"`、`meta.feed == "fake"`。
 - 歷史原檔（FAKE 時代、不可重生）見 `docs/vnext/newui2_batch3b/`，保持原樣不動。
 - 與歷史原檔的數值差異來源：開發面少了一個「資料來源」控制（頁尾 `last_content_bottom` 增加約 68px）；其餘判定、門檻、通過數相同。
+- 夾具軸沒有「各項明細」展開量測（FAKE 資料頁沒有該 expander），所以 F1 的高度穩定化修正**不影響**本目錄的任何量測值；重產只是因為 `source_hash` 涵蓋量測腳本（新舊兩批的 120 筆結果逐值相同）。

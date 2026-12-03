@@ -1152,6 +1152,7 @@ def test_dec137_real_evidence_expanded_records_waited_for_the_real_container_to_
         assert e["height_samples"][-1] == e["height_final"]
 
 
+@pytest.mark.parametrize("d,name", _EVIDENCE_FILES)
 def test_dec137_evidence_summary_is_all_pass_with_zero_external_requests(d, name):
     j = _read_evidence(d, name)
     sm = j["summary"]
