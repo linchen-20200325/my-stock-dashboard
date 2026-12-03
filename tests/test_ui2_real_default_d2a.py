@@ -147,7 +147,8 @@ def test_app_ui2_normalises_before_run_regardless_of_stale_value_and_imports_not
     tree = ast.parse(src)
     mods = {n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.module}
     assert all(m == "src.ui2" or m.startswith("src.ui2.") or m in ("src.services.connection_diag_service",
-                                                                  "src.services.stock_local_lookup_service") for m in mods), mods
+                                                                  "src.services.stock_local_lookup_service",
+                                                                  "src.services.official_market_day_service") for m in mods), mods   # R23.162 O-1a：第三個精確例外
     assert not any(w in src for w in ("portfolio", "holdings", "OneBrain", "onebrain", "gsheet"))
     calls = [n for n in tree.body if isinstance(n, ast.Expr) and isinstance(n.value, ast.Call)
              and isinstance(n.value.func, ast.Name) and n.value.func.id == "run"]
