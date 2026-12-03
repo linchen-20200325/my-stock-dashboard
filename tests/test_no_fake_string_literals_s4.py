@@ -20,6 +20,7 @@ import re
 import pytest
 
 from tests.test_no_fake_in_product import ROOT, product_files, _rel
+from tests.test_no_fake_loader_references_s4 import _fold
 
 _FAKE_RE = re.compile(r"(?<![A-Za-z0-9])FAKE(?![A-Za-z0-9])|FAKE-0001|示意資料")
 
@@ -41,15 +42,33 @@ def scanned_files():
     return [p for p in product_files() if not _rel(p).startswith("src/ui/") and _rel(p) != "app.py"]
 
 
+def _value(node: ast.AST) -> str | None:
+    """字串或 bytes 字面（含 `'FA'+'KE'`、`''.join([...])`、`b'FA'+b'KE'`）折疊成可比對的字串；折不出來（含非常數插值）→ None。
+    bytes 以 utf-8（errors=ignore）解成字串後比對。⚠️ 範圍外（誠實揭露）：`f'FA{x}KE'` 這類含變數插值、`chr()` 臨場拼接，靜態折不出來。"""
+    if isinstance(node, ast.Constant) and isinstance(node.value, bytes):
+        return node.value.decode("utf-8", "ignore")
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+        a, b = _value(node.left), _value(node.right)
+        return a + b if a is not None and b is not None else None
+    return _fold(node)
+
+
 def literal_hits(source: str) -> list[tuple[int, str, str]]:
     tree = ast.parse(source)
     doc = _doc_ids(tree)
     out = []
+    seen: set[tuple[int, str]] = set()
     for n in ast.walk(tree):
-        if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in doc:
-            m = _FAKE_RE.search(n.value)
-            if m:
-                out.append((n.lineno, m.group(0), n.value))
+        if isinstance(n, (ast.Constant, ast.BinOp, ast.JoinedStr, ast.Call)) and id(n) not in doc:
+            if isinstance(n, ast.Constant) and not isinstance(n.value, (str, bytes)):
+                continue
+            v = _value(n)
+            if v is None:
+                continue
+            m = _FAKE_RE.search(v)
+            if m and (n.lineno, v) not in seen:
+                seen.add((n.lineno, v))
+                out.append((n.lineno, m.group(0), v))
     return out
 
 
@@ -100,6 +119,12 @@ def test_allowlist_is_exactly_the_measured_hits():
     ("implicit concatenation", "x = ('示意' '資料')\n"),
     ("function default arg", "def f(a='FAKE'):\n    return a\n"),
     ("dict value", "d = {'k': '示意資料'}\n"),
+    ("concat 'FA'+'KE'", "x = 'FA' + 'KE'\n"),
+    ("join ['FA','KE']", "x = ''.join(['FA', 'KE'])\n"),
+    ("bytes literal", "x = b'FAKE'\n"),
+    ("bytes concat", "x = b'FA' + b'KE'\n"),
+    ("bytes 示意資料 (utf-8 escapes)", "x = " + repr(b'\xe7\xa4\xba\xe6\x84\x8f\xe8\xb3\x87\xe6\x96\x99') + "\n"),
+    ("three-part concat", "x = 'F' + 'AK' + 'E'\n"),
     ("not-first-statement string", "def f():\n    y = 1\n    'FAKE'\n    return y\n"),
 ])
 def test_guard_has_teeth_snippets(label, snippet):

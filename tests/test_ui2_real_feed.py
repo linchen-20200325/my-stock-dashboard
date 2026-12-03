@@ -1200,6 +1200,36 @@ def test_batch3b_historical_evidence_is_pinned_byte_for_byte():
     assert historical_pin_problems(blobs, {**_HISTORICAL_BATCH3B_SHA256, n0: "0" * 64})
 
 
+#: 歷史 PNG 清單的聚合 sha（防止「同時改 PNG 又改清單」默默過關：清單本身也被釘住）。
+_HISTORICAL_PNG_MANIFEST_SHA256 = "380bc8950d0bc2bf24a3c56a9b06b1e2a562e230516761026e32e3609e23f7da"
+
+
+def historical_png_problems(files: dict, pins: dict, manifest_sha: str) -> list[str]:
+    import hashlib
+    bad = []
+    got = hashlib.sha256("\n".join(f"{k} {v}" for k, v in sorted(pins.items())).encode()).hexdigest()
+    if got != manifest_sha:
+        bad.append("PNG 清單被改動（聚合 sha 不符）")
+    bad += [f"{n}: 缺檔" for n in pins if n not in files]
+    bad += [f"{n}: 多出未登記的 PNG" for n in files if n not in pins]
+    bad += [f"{n}: sha256 不符" for n, b in files.items() if n in pins and hashlib.sha256(b).hexdigest() != pins[n]]
+    return bad
+
+
+def test_batch3b_historical_png_pinned():
+    """R23.178 補釘：歷史 `newui2_batch3b` 的 66 張 PNG 與 JSON 同樣『原樣不動』——逐檔 sha256＋清單聚合 sha，且不得多出未登記的 PNG。"""
+    from tests.fixtures.ui2_batch3b_png_pins import PINS
+    d = ROOT / "docs" / "vnext" / _HISTORICAL_DIR
+    files = {p.name: p.read_bytes() for p in sorted(d.glob("*.png"))}
+    assert len(PINS) == len(files) == 66
+    assert historical_png_problems(files, PINS, _HISTORICAL_PNG_MANIFEST_SHA256) == []
+    n0 = next(iter(PINS))
+    assert historical_png_problems({**files, n0: files[n0] + b"\0"}, PINS, _HISTORICAL_PNG_MANIFEST_SHA256)          # 改一個位元組
+    assert historical_png_problems({**files, "new.png": b"x"}, PINS, _HISTORICAL_PNG_MANIFEST_SHA256)                # 多一張
+    assert historical_png_problems({k: v for k, v in files.items() if k != n0}, PINS, _HISTORICAL_PNG_MANIFEST_SHA256)  # 少一張
+    assert historical_png_problems(files, {**PINS, n0: "0" * 64}, _HISTORICAL_PNG_MANIFEST_SHA256)                   # 同步改清單 → 聚合 sha 不符
+
+
 @pytest.mark.parametrize("hist,fix", [("viewport_measurements.json", "viewport_measurements_fixture_driven.json"),
                                       ("viewport_measurements_streamlit156.json", "viewport_measurements_fixture_driven_streamlit156.json")])
 def test_batch3b_fixture_revalidation_matches_the_historical_state_set(hist, fix):
