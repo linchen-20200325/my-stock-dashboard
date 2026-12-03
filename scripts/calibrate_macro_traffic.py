@@ -20,6 +20,13 @@ sandbox 內可注入 yfinance TWII (`macro_core.fetch_yf_ohlcv`)，
 - 🟢 多頭命中：後 20 日 TWII 漲幅 > 5%
 - 🟡 中性：其餘狀態
 
+資料原則（R23.177 永久 No-Fake／R23.180 S4-2）
+--------------------------------------------
+只用真資料（`data_cache/twii_ohlcv.parquet` 快取，或 `fetch_twii_ohlcv` 抓 ^TWII）。**缺真資料 → 非零退出，
+不產生任何檔案**（報告／proposal／JSON 皆不寫），⛔ 不退回合成資料。`--demo`／`--synthetic` 一律拒絕
+（與 `--optimize`／`--emit-json`／`--emit-proposal` 併用時回「互斥」錯誤）；合成 ^TWII 產生器只存在於
+`tests/fixtures/synthetic_twii.py`（僅測試可載入，本腳本不得 import tests）。
+
 執行
 ----
     python calibrate_macro_traffic.py            # 預設 1y 歷史
@@ -35,7 +42,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
-import numpy as np
 import pandas as pd
 
 # v19.103:`python scripts/calibrate_macro_traffic.py` 直跑時 sys.path[0]=scripts/,
@@ -173,37 +179,6 @@ def fetch_twii_ohlcv(range_: str = "2y") -> Optional[pd.DataFrame]:
     except Exception as e:
         print(f"[calibrate] fetch_twii_ohlcv 異常：{type(e).__name__}: {e}")
         return None
-
-
-def synthetic_twii_ohlcv(n_days: int = 500, seed: int = 42) -> pd.DataFrame:
-    """合成 ^TWII OHLCV（demo 模式 / NAS proxy 不可達時用）。
-
-    GBM + 加入 3 段明顯回撤 + 復甦循環，確保紅綠燈分佈不退化為單一色。
-    """
-    rng = np.random.default_rng(seed)
-    dates = pd.date_range("2023-01-02", periods=n_days, freq="B")
-    drift = 0.0003
-    vol = 0.012
-    rets = rng.normal(drift, vol, n_days)
-    # 注入 3 段急跌（模擬 2024/04、2024/10、2025/03 修正）
-    for crash_start, length in [(80, 15), (200, 20), (350, 18)]:
-        if crash_start + length < n_days:
-            rets[crash_start:crash_start + length] = rng.normal(
-                -0.008, 0.018, length)
-    # 注入 2 段強漲（模擬 AI 行情）
-    for rally_start, length in [(120, 30), (260, 40)]:
-        if rally_start + length < n_days:
-            rets[rally_start:rally_start + length] = rng.normal(
-                +0.006, 0.010, length)
-    prices = 17000 * np.exp(np.cumsum(rets))
-    high = prices * (1 + np.abs(rng.normal(0, 0.005, n_days)))
-    low = prices * (1 - np.abs(rng.normal(0, 0.005, n_days)))
-    op = prices * (1 + rng.normal(0, 0.003, n_days))
-    vol_series = rng.lognormal(mean=20, sigma=0.3, size=n_days)
-    return pd.DataFrame({
-        "Open": op, "High": high, "Low": low, "Close": prices,
-        "Volume": vol_series,
-    }, index=dates)
 
 
 # ════════════════════════════════════════════════════════════════
@@ -884,6 +859,11 @@ def emit_thresholds_json(rec_h: int, rec_s: int, method: str,
     import json as _json
     import os as _os
     from shared.macro_calibration import BULL_MIN_SCORE_DEFAULT, HEALTH_DEFENSE_THRESHOLD_DEFAULT
+    # R23.180 S4-2 縱深防禦（主防線是 main() 不產生合成資料、`--demo` 一律拒絕）：method 自稱合成／DEMO／後備
+    # → 拒寫，不論呼叫者是誰（reader `shared/macro_calibration` 不判 method，故寫入端要擋）。
+    _m = str(method).lower()
+    if any(_k in _m for _k in ("demo", "合成", "synthetic", "proxy fallback")):
+        raise ValueError(f"拒絕寫入校準產物：method={method!r} 自稱合成／DEMO／後備資料（永久 No-Fake）")
     if _os.path.exists(path):
         try:
             with open(path, 'r', encoding='utf-8') as fp:
@@ -1089,14 +1069,37 @@ def build_report(metrics: dict, df_twii: pd.DataFrame, mode: str) -> str:
 # ════════════════════════════════════════════════════════════════
 # Entry point
 # ════════════════════════════════════════════════════════════════
-def main():
+#: 與「合成資料」互斥（也是唯一會寫出正式產物的旗標）的輸出旗標。
+_FORMAL_OUTPUT_FLAGS = ("optimize", "emit_json", "emit_proposal")
+
+
+def _reject_synthetic_mode(args, parser) -> None:
+    """`--demo`／`--synthetic` 一律拒絕（R23.177 永久 No-Fake／R23.180 S4-2 核准）。
+
+    合成 ^TWII 產生器已搬到 `tests/fixtures/synthetic_twii.py`（僅測試可載入；本腳本 ⛔ 不得 import tests）。
+    與 `--optimize`／`--emit-json`／`--emit-proposal` 併用時另給「互斥」訊息 —— 兩者都走 `parser.error`
+    （exit code 2、不產生任何檔案）。
+    """
+    if not args.demo:
+        return
+    combined = [f"--{n.replace('_', '-')}" for n in _FORMAL_OUTPUT_FLAGS
+                if getattr(args, n) not in (None, False)]
+    if combined:
+        parser.error(
+            f"--demo／--synthetic 與 {' '.join(combined)} 互斥：合成資料不得產生任何正式校準產物。")
+    parser.error(
+        "--demo／--synthetic 已移除：合成 ^TWII 產生器只存在於 tests/fixtures（僅測試可載入），"
+        "本腳本只用真資料（data_cache 快取或 fetch_twii_ohlcv）；缺真資料時非零退出。")
+
+
+def main(argv=None):
     p = argparse.ArgumentParser()
     p.add_argument("--range", default="2y",
                    help="^TWII 抓取期間 (yfinance range: 1y/2y/5y/max)")
     p.add_argument("--output", default="MACRO_CALIBRATION.md",
                    help="輸出 Markdown 報告路徑")
-    p.add_argument("--demo", action="store_true",
-                   help="使用合成資料（NAS proxy 不可達時 fallback）")
+    p.add_argument("--demo", "--synthetic", dest="demo", action="store_true",
+                   help="【已移除，一律拒絕】合成資料不得用於校準；僅為給出明確錯誤訊息而保留旗標名")
     p.add_argument("--use-cache", action="store_true", default=True,
                    help="優先讀 data_cache/twii_ohlcv.parquet + FinMind 欄位（預設開啟）")
     p.add_argument("--no-cache", dest="use_cache", action="store_false",
@@ -1109,15 +1112,12 @@ def main():
                    help="把建議門檻寫到 JSON 檔（預設 macro_thresholds.json）")
     p.add_argument("--emit-proposal", default=None,
                    help="把 walk-forward 報告寫到 .md（預設 MACRO_CALIBRATION_PROPOSAL.md）")
-    args = p.parse_args()
+    args = p.parse_args(argv)
+    _reject_synthetic_mode(args, p)
 
     mode_label = "TWII-only (歷史 fixture 缺)"
     df: Optional[pd.DataFrame] = None
-    if args.demo:
-        print("[calibrate] [DEMO] 產生合成 ^TWII 500 日 ...")
-        df = synthetic_twii_ohlcv()
-        mode_label = "TWII-only · DEMO 合成資料 (sandbox 用)"
-    elif args.use_cache:
+    if args.use_cache:
         _yrs_map = {"1y": 1, "2y": 2, "5y": 5, "max": 10}
         _years = _yrs_map.get(args.range, 5)
         df = load_from_cache(years=_years)
@@ -1125,14 +1125,15 @@ def main():
             print("[calibrate] cache 缺檔，fallback 抓 fetch_twii_ohlcv")
         else:
             mode_label = f"Cache enriched (TWII + FinMind 籌碼/M1M2, {_years}y)"
-    if df is None and not args.demo:
+    if df is None:
         print(f"[calibrate] 抓 ^TWII range={args.range} ...")
         df = fetch_twii_ohlcv(args.range)
-        if df is None or df.empty:
-            print("[calibrate] ⚠️  抓不到 ^TWII（NAS proxy 不可達），"
-                  "自動 fallback 至 DEMO 合成資料模式")
-            df = synthetic_twii_ohlcv()
-            mode_label = "TWII-only · DEMO 合成資料 (proxy fallback)"
+    if df is None or df.empty:
+        # §1 Fail Loud／永久 No-Fake：缺真資料 → 非零退出，**不**退回合成資料、**不**寫任何檔
+        # （含 --output 報告、--emit-proposal、--emit-json）。workflow 該 step 會紅 → 當季不開 PR，須人工補跑。
+        print("[calibrate] ❌ 抓不到真實 ^TWII（cache 缺檔且 fetch_twii_ohlcv 無資料／NAS proxy 不可達）。"
+              "拒絕以合成資料代替；未產生任何報告／proposal／JSON。", file=sys.stderr)
+        return 1
     print(f"[calibrate] ✅ ^TWII {len(df)} 筆 ({df.index[0].date()} ~ {df.index[-1].date()})")
 
     print("[calibrate] 逐日重建燈號中 ...")
