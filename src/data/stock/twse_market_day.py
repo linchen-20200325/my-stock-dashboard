@@ -55,7 +55,7 @@ from __future__ import annotations
 import json
 import math
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
 from typing import Any
 
@@ -153,13 +153,20 @@ _SIGNED_NUM_RE = re.compile(r"[+-]?[0-9]+(?:\.[0-9]+)?")
 # ── 結果型別 ────────────────────────────────────────────────────────────
 @dataclass(frozen=True)
 class MarketFactsRow:
-    """FMTQIK 單日列。單位未聲明（見模組 docstring）；全部是官方原值，未換算。"""
+    """FMTQIK 單日列。單位未聲明（見模組 docstring）；全部是官方原值，未換算。
+
+    R23.172 N-B6（**純新增、不改既有欄位語意**）：`taiex_close_raw_text`／`change_raw_text` 是這兩個欄位在 **JSON 解碼後的字串值**
+    （官方給字串＝該字串；官方給 JSON 數字＝該數字的字面文字，如 `-0.0`、`21000.50`）。⚠️ 它**不是**位元組級原文（JSON 跳脫字元已被解碼；
+    本層不保存回應位元組），也**不**聲稱與官方畫面逐字相同——只讓下游能回頭檢查 float 轉換**有沒有丟掉位數**（例如 `12.0000000000000004` → float `12.0`）。
+    `compare=False`：不參與相等／雜湊，故既有以 float 欄位比對的行為與測試不變。手工建構（未經解析）時為 `None`。"""
     date: date
     trade_volume_raw: float
     trade_value_raw: float
     transactions_raw: float
     taiex_close_points: float
     change_points: float
+    taiex_close_raw_text: str | None = field(default=None, compare=False)
+    change_raw_text: str | None = field(default=None, compare=False)
 
 
 @dataclass(frozen=True)
@@ -238,14 +245,44 @@ def _reject_constant(_name):
     raise ValueError("non-finite constant")
 
 
+class _RawFloat(float):
+    """JSON 小數 → float，並帶回該數字的字面文字（`raw_text`；N-B6）。數值行為與 float 完全相同。"""
+    raw_text: str
+
+
+class _RawInt(int):
+    """JSON 整數 → int，並帶回該數字的字面文字（`raw_text`；N-B6）。數值行為與 int 完全相同。"""
+    raw_text: str
+
+
 def _strict_float(text: str) -> float:
-    """JSON 小數：拒科學記號與非有限值（`1e999` 會被 float() 變成 inf）。"""
+    """JSON 小數：拒科學記號與非有限值（`1e999` 會被 float() 變成 inf）。回 `_RawFloat`（帶字面文字；數值＝`float(text)`）。"""
     if "e" in text or "E" in text:
         raise ValueError("exponent notation")
     value = float(text)
     if not math.isfinite(value):
         raise ValueError("non-finite")
-    return value
+    out = _RawFloat(value)
+    out.raw_text = text
+    return out
+
+
+def _strict_int(text: str) -> int:
+    """JSON 整數：數值＝`int(text)`（超長數字仍由 Python 的整數轉換上限拒絕）；帶回字面文字。"""
+    out = _RawInt(int(text))
+    out.raw_text = text
+    return out
+
+
+def _raw_text_of(value: Any) -> str | None:
+    """欄位值的「JSON 解碼後字串值」：字串→它自己；JSON 數字→字面文字；其他（bool／None／手工物件）→ None。⛔ 不由 float 反推。"""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, str):
+        return value
+    if isinstance(value, (_RawFloat, _RawInt)):
+        return value.raw_text
+    return None
 
 
 def _decode(raw: Any) -> object:
@@ -257,7 +294,7 @@ def _decode(raw: Any) -> object:
         raise _Invalid(REASON_UTF8_INVALID) from None
     try:
         return json.loads(text, object_pairs_hook=_no_duplicate_keys, parse_constant=_reject_constant,
-                          parse_float=_strict_float)
+                          parse_float=_strict_float, parse_int=_strict_int)
     except Exception:                                   # noqa: BLE001 — JSONDecodeError／ValueError／RecursionError：只留固定碼
         raise _Invalid(REASON_JSON_INVALID) from None
 
@@ -410,7 +447,8 @@ def parse_market_day(endpoint_id: str, raw: Any, *, today: date, fetched_at: dat
 
         if d is not None and None not in vals.values():
             if endpoint_id == ENDPOINT_FMTQIK:
-                rows.append(MarketFactsRow(date=d, **vals))
+                rows.append(MarketFactsRow(date=d, **vals, taiex_close_raw_text=_raw_text_of(item["TAIEX"]),
+                                           change_raw_text=_raw_text_of(item["Change"])))
             else:
                 rows.append(IndexOhlcRow(date=d, **vals))
 

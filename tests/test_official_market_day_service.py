@@ -952,9 +952,144 @@ class TestClockFailClosed:
         res = TwseMarketDayResult(
             state="ok", endpoint_id=ENDPOINT_FMTQIK, source=SOURCE_BY_ENDPOINT[ENDPOINT_FMTQIK], fetched_at=fetched, as_of=date(2026, 12, 1),
             rows=(MarketFactsRow(date=date(2026, 12, 1), trade_volume_raw=1.0, trade_value_raw=1.0, transactions_raw=1.0,
-                                 taiex_close_points=21000.5, change_points=-123.45),),
+                                 taiex_close_points=21000.5, change_points=-123.45, taiex_close_raw_text="21000.5", change_raw_text="-123.45"),),
             n_rows_received=1, reasons=(), error_code=None)
         assert svc._vm_from_result(res, date(2026, 12, 2)).state is JudgementState.UNDETERMINABLE
+
+
+class TestCwdUnobtainableFailsClosed:
+    """R23.172 N-A／O 缺口 (a)：取不到 cwd＝無法排除託管 → `hosted_runtime`（fail closed）。把 fallback 改成「cwd＝`/`」讓它通過＝紅。"""
+
+    @pytest.mark.parametrize("op", ["probe", "read"])
+    @pytest.mark.parametrize("exc", [FileNotFoundError("cwd gone"), PermissionError("denied"), OSError("io")])
+    def test_getcwd_failure_is_hosted_runtime_and_never_fetches(self, monkeypatch, op, exc):
+        def boom():
+            raise exc
+        monkeypatch.setattr(svc.os, "getcwd", boom)
+        t, st = Transport(), fresh_state()
+        r = read(t, state=st, request=req(op), cwd=None)                    # 不注入 cwd → 走 `os.getcwd()`
+        assert not r.ok and r.reason_code == MD.REASON_HOSTED_RUNTIME and r.vm is None, (r, op)
+        assert t.calls == [] and st.memo == {}
+
+    def test_control_an_injected_cwd_never_calls_getcwd(self, monkeypatch):
+        def boom():
+            raise AssertionError("getcwd must not be called when cwd is injected")
+        monkeypatch.setattr(svc.os, "getcwd", boom)
+        assert read(Transport(), request=req("probe")).ok                   # 注入 cwd：閘門照常通過
+
+    def test_control_a_working_getcwd_does_not_reject_for_this_reason(self, monkeypatch):
+        monkeypatch.setattr(svc.os, "getcwd", lambda: "/tmp/o1a-fake-cwd")
+        assert read(Transport(), request=req("probe"), cwd=None).ok
+
+
+class TestClockSanityBeforeFetch:
+    """R23.172 B8：取數**之前**的時鐘合理性檢查。不合理／不可讀 → 固定態、**上游 0 次呼叫**。
+
+    ⚠️ 只擋「明顯不合理」的時鐘；**不**宣稱時間已精確同步（基線範圍內的偏差本檔看不出來）。
+    """
+
+    @staticmethod
+    def _sys_clock(monkeypatch, fn):
+        real = svc.datetime
+
+        class FakeDT(real):
+            @classmethod
+            def now(cls, tz=None):
+                return fn(tz)
+        monkeypatch.setattr(svc, "datetime", FakeDT)
+
+    @pytest.mark.parametrize("label,dt", [
+        ("1970", datetime(1970, 1, 1, tzinfo=timezone.utc)),
+        ("0001", datetime(1, 1, 1, tzinfo=timezone.utc)),
+        ("2000", datetime(2000, 1, 1, tzinfo=timezone.utc)),
+        ("2099", datetime(2099, 12, 31, tzinfo=timezone.utc)),
+        ("2100", datetime(2100, 1, 1, tzinfo=timezone.utc)),
+        ("baseline-1", datetime.combine(svc.CLOCK_BASELINE_DAY - timedelta(days=1), datetime.min.time(), tzinfo=TPE)),
+        ("max+1", datetime.combine(svc.CLOCK_MAX_DAY + timedelta(days=1), datetime.min.time(), tzinfo=TPE)),
+    ])
+    def test_injected_implausible_now_never_fetches(self, label, dt):
+        t, st = Transport(), fresh_state()
+        r = read(t, state=st, now=dt)
+        assert r.ok and r.vm.state is JudgementState.UNDETERMINABLE and "無法判定" in r.vm.status_text, label
+        assert not r.vm.has_value and r.vm.close_text is None
+        assert t.calls == [] and st.memo == {} and not st.lock.locked()
+
+    @pytest.mark.parametrize("label,dt", [
+        ("baseline", datetime.combine(svc.CLOCK_BASELINE_DAY, datetime.min.time(), tzinfo=TPE)),
+        ("max", datetime.combine(svc.CLOCK_MAX_DAY, datetime.min.time(), tzinfo=TPE)),
+        ("now", NOW),
+    ])
+    def test_boundaries_inside_the_range_are_allowed_to_fetch(self, label, dt):
+        t = Transport()
+        read(t, state=fresh_state(), now=dt)
+        assert len(t.calls) == 1, label
+
+    @pytest.mark.parametrize("label,value", [
+        ("1970", datetime(1970, 1, 1, tzinfo=timezone.utc)), ("0001", datetime(1, 1, 1, tzinfo=timezone.utc)),
+        ("2000", datetime(2000, 1, 1, tzinfo=timezone.utc)), ("2099", datetime(2099, 1, 1, tzinfo=timezone.utc)),
+        ("2100", datetime(2100, 1, 1, tzinfo=timezone.utc)),
+    ])
+    def test_system_clock_implausible_never_fetches(self, monkeypatch, label, value):
+        self._sys_clock(monkeypatch, lambda tz: value)
+        t, st = Transport(), fresh_state()
+        install(t)
+        r = svc.run_official_market_day(req("read"), environ=ENV_OK, now=None, state=st, **KW)
+        assert r.ok and r.vm.state is JudgementState.UNDETERMINABLE and not r.vm.has_value, label
+        assert t.calls == [] and st.memo == {}
+
+    def test_system_clock_naive_datetime_never_fetches(self, monkeypatch):
+        self._sys_clock(monkeypatch, lambda tz: datetime(2026, 12, 2, 14, 0))      # naive：不可信
+        t, st = Transport(), fresh_state()
+        install(t)
+        r = svc.run_official_market_day(req("read"), environ=ENV_OK, now=None, state=st, **KW)
+        assert r.ok and r.vm.state is FieldState.UNAVAILABLE and r.vm.status_text == "讀取失敗"
+        assert t.calls == [] and st.memo == {}
+
+    def test_system_clock_with_tzinfo_that_has_no_offset_never_fetches(self, monkeypatch):
+        class NoOffset(tzinfo):
+            def utcoffset(self, dt):
+                return None
+
+            def dst(self, dt):
+                return None
+        self._sys_clock(monkeypatch, lambda tz: datetime(2026, 12, 2, 14, 0, tzinfo=NoOffset()))
+        t = Transport()
+        install(t)
+        r = svc.run_official_market_day(req("read"), environ=ENV_OK, now=None, state=fresh_state(), **KW)
+        assert r.ok and r.vm.state is FieldState.UNAVAILABLE and t.calls == []
+
+    @pytest.mark.parametrize("exc", [RuntimeError("clock broke"), OSError("no clock"), OverflowError("x"), ValueError("y")])
+    def test_raising_system_clock_function_never_fetches(self, monkeypatch, exc):
+        def boom(tz):
+            raise exc
+        self._sys_clock(monkeypatch, boom)
+        t, st = Transport(), fresh_state()
+        install(t)
+        r = svc.run_official_market_day(req("read"), environ=ENV_OK, now=None, state=st, **KW)
+        assert r.ok and r.vm.state is FieldState.UNAVAILABLE and r.vm.status_text == "讀取失敗"
+        assert t.calls == [] and st.memo == {} and not st.lock.locked()
+
+    def test_implausible_clock_does_not_serve_a_memo_either(self):
+        """時鐘檢查在 memo 快路徑**之前**：時鐘壞掉時不回「看起來有效」的舊答案。"""
+        t, st = Transport(), fresh_state()
+        assert read(t, state=st).vm.has_value and len(t.calls) == 1
+        r = read(t, state=st, now=datetime(1970, 1, 1, tzinfo=timezone.utc))
+        assert r.vm.state is JudgementState.UNDETERMINABLE and not r.vm.has_value and len(t.calls) == 1
+
+    def test_clock_that_turns_implausible_after_the_lock_never_fetches(self, monkeypatch):
+        """快路徑讀到合理時鐘、持鎖後重讀變不合理（或反之）→ 以持鎖後那次為準，不取數。"""
+        st = fresh_state()
+        seq = iter([NOW, datetime(1970, 1, 1, tzinfo=timezone.utc)])
+        self._sys_clock(monkeypatch, lambda tz: next(seq))
+        t = Transport()
+        install(t)
+        r = svc.run_official_market_day(req("read"), environ=ENV_OK, now=None, state=st, **KW)
+        assert r.ok and r.vm.state is JudgementState.UNDETERMINABLE and t.calls == [] and st.memo == {} and not st.lock.locked()
+
+    def test_the_baseline_is_traceable_and_not_in_the_future_of_the_approval(self):
+        assert svc.CLOCK_BASELINE_DAY == date(2026, 12, 1) and svc.CLOCK_GRACE_DAYS == 5 * 365
+        assert svc.CLOCK_MAX_DAY == svc.CLOCK_BASELINE_DAY + timedelta(days=svc.CLOCK_GRACE_DAYS)
+        assert svc.CLOCK_BASELINE_DAY <= NOW.astimezone(TPE).date() <= svc.CLOCK_MAX_DAY      # 測試用合成「現在」本身在基線內
 
 
 class TestFormattingFailClosedThroughTheService:
@@ -994,6 +1129,80 @@ class TestFormattingFailClosedThroughTheService:
     def test_large_value_inside_range_has_grouping(self):
         vm = self._vm("99999.99")
         assert vm.close_text == "99,999.99"
+
+
+class TestRawStringPrecision:
+    """R23.172 N-B6（O 反例）：顯示必須能由 L1 帶來的**字串值**證明未丟位數。float 轉換會悄悄丟掉的字串（`12.0000000000000004`、`21000.5000000000000001`）→ 無法判定，不顯示。
+    ⚠️ 只證明「顯示＝L1 字串值的十進位數字」；官方帶前導「+」時顯示會去掉「+」（不補猜、不聲稱保留官方字元）。"""
+
+    @staticmethod
+    def _vm_str(taiex, chg="1.00", state=None):
+        return read(Transport(FakeResp(chunks=[body([row(taiex=taiex, chg=chg)])])), state=fresh_state() if state is None else state).vm   # 每次新狀態：不吃前一次的 memo
+
+    @staticmethod
+    def _vm_json_number(taiex_literal: bytes, chg_literal: bytes = b"1.00"):
+        raw = (b'[{"Date":"' + AS_OF_ROW.encode() + b'","TradeVolume":"1","TradeValue":"2","Transaction":"3","TAIEX":' + taiex_literal
+               + b',"Change":' + chg_literal + b'}]')
+        return read(Transport(FakeResp(chunks=[raw])), state=fresh_state()).vm
+
+    @pytest.mark.parametrize("taiex,chg", [("21000.5000000000000001", "1.00"), ("21000.50", "12.0000000000000004"),
+                                           ("21000.5000000000000001", "12.0000000000000004")])
+    def test_o_counterexamples_as_strings_are_fail_closed(self, taiex, chg):
+        t, st = Transport(FakeResp(chunks=[body([row(taiex=taiex, chg=chg)])])), fresh_state()
+        vm = read(t, state=st).vm
+        assert vm.state is JudgementState.UNDETERMINABLE and not vm.has_value, (taiex, chg)
+        assert (vm.close_text, vm.change_text, vm.as_of, vm.fetched_at_text, vm.source_text) == (None,) * 5
+        assert st.memo == {} and len(t.calls) == 1
+
+    @pytest.mark.parametrize("literal,which", [(b"21000.5000000000000001", "taiex"), (b"12.0000000000000004", "chg")])
+    def test_o_counterexamples_as_json_numbers_are_fail_closed(self, literal, which):
+        vm = self._vm_json_number(literal) if which == "taiex" else self._vm_json_number(b"21000.50", literal)
+        assert vm.state is JudgementState.UNDETERMINABLE and not vm.has_value
+
+    def test_control_the_float_path_alone_would_have_shown_them(self):
+        """對照組：只看 float 的 `repr`，這兩個字串會被顯示成看似正常的數字（也就是為什麼要改用字串值）。"""
+        assert MD.format_points(float("21000.5000000000000001")) == "21,000.50"
+        assert MD.format_points(float("12.0000000000000004")) == "12.00"
+
+    def test_fifteen_significant_digits_are_still_shown_and_sixteen_are_not(self):
+        ok = self._vm_str("21000.5", "123456789012.345")                          # 15 位
+        assert ok.state is FieldState.OK and ok.change_text == "123,456,789,012.345"
+        assert self._vm_str("21000.5", "1234567890123.456").state is JudgementState.UNDETERMINABLE      # 16 位
+
+    def test_trailing_zeros_of_the_string_are_kept_not_trimmed(self):
+        vm = self._vm_str("21000.500", "-0.250")
+        assert vm.close_text == "21,000.500" and vm.change_text == "-0.250"
+
+    def test_a_leading_plus_is_dropped_and_never_guessed_back(self):
+        vm = self._vm_str("21000.50", "+270.5")
+        assert vm.change_text == "270.50" and "+" not in vm.change_text and "+" not in repr(vm)
+
+    def test_json_number_literals_are_shown_by_their_text(self):
+        vm = self._vm_json_number(b"21000.50", b"-0.0")
+        assert vm.state is FieldState.OK and vm.close_text == "21,000.50" and vm.change_text == "-0.00"
+        vm = self._vm_json_number(b"21000", b"5")
+        assert vm.close_text == "21,000.00" and vm.change_text == "5.00"
+
+    @staticmethod
+    def _result(**row_kw):
+        base = dict(date=date(2026, 12, 1), trade_volume_raw=1.0, trade_value_raw=1.0, transactions_raw=1.0, taiex_close_points=21000.5,
+                    change_points=-123.45)
+        base.update(row_kw)
+        return TwseMarketDayResult(
+            state="ok", endpoint_id=ENDPOINT_FMTQIK, source=SOURCE_BY_ENDPOINT[ENDPOINT_FMTQIK], fetched_at=NOW, as_of=date(2026, 12, 1),
+            rows=(MarketFactsRow(**base),), n_rows_received=1, reasons=(), error_code=None)
+
+    @pytest.mark.parametrize("kw", [{}, {"taiex_close_raw_text": "21000.5"}, {"change_raw_text": "-123.45"}])
+    def test_a_row_without_both_string_values_is_fail_closed(self, kw):
+        assert svc._vm_from_result(self._result(**kw), date(2026, 12, 2)).state is JudgementState.UNDETERMINABLE
+
+    def test_control_a_row_with_both_string_values_is_shown(self):
+        ok = svc._vm_from_result(self._result(taiex_close_raw_text="21000.5", change_raw_text="-123.45"), date(2026, 12, 2))
+        assert ok.state is FieldState.OK and ok.close_text == "21,000.50" and ok.change_text == "-123.45"
+
+    def test_a_string_value_that_disagrees_with_the_float_is_fail_closed(self):
+        res = self._result(taiex_close_raw_text="21999.5", change_raw_text="-123.45")
+        assert svc._vm_from_result(res, date(2026, 12, 2)).state is JudgementState.UNDETERMINABLE
 
 
 class TestWording:

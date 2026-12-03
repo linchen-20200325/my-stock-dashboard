@@ -180,6 +180,50 @@ class TestPointsFormat:
         assert MD.close_in_display_range(value) is expected
 
 
+class TestPointsFormatWithRawText:
+    """R23.172 N-B6：有字串值（`raw_text`）時，顯示以 `Decimal(raw_text)` 為準，能證明沒有丟位數；O 的反例必須 fail closed。
+    ⚠️ 官方帶前導「+」時顯示去掉「+」（不補猜、不聲稱保留官方字元）。"""
+
+    @pytest.mark.parametrize("raw,value,text", [
+        ("21000.50", 21000.5, "21,000.50"), ("21000.500", 21000.5, "21,000.500"), ("0", 0.0, "0.00"), ("-0.0", -0.0, "-0.00"),
+        ("+270.5", 270.5, "270.50"), ("-10", -10.0, "-10.00"), ("123456789012.345", 123456789012.345, "123,456,789,012.345"),
+        ("007.5", 7.5, "7.50"), ("5", 5, "5.00"),
+    ])
+    def test_values_follow_the_string(self, raw, value, text):
+        assert MD.format_points(value, raw_text=raw) == text
+
+    @pytest.mark.parametrize("raw", ["21000.5000000000000001", "12.0000000000000004", "1234567890123.456", "0.1234567890123456"])
+    def test_o_counterexamples_and_sixteen_digits_fail_closed(self, raw):
+        with pytest.raises(ValueError):
+            MD.format_points(float(raw), raw_text=raw)
+
+    @pytest.mark.parametrize("raw", ["", " 1", "1 ", "1e3", "1E3", "１２", "1,000.5", ".5", "5.", "+", "-", "++1", "1.2.3", "NaN", "inf", "0x10", None.__class__])
+    def test_malformed_strings_fail_closed(self, raw):
+        with pytest.raises(ValueError):
+            MD.format_points(1.0, raw_text=raw)
+
+    def test_string_and_number_that_disagree_fail_closed(self):
+        with pytest.raises(ValueError):
+            MD.format_points(21001.5, raw_text="21000.5")
+        with pytest.raises(ValueError):
+            MD.format_points(-5.0, raw_text="5")                            # 符號不一致
+
+    @pytest.mark.parametrize("bad", [float("nan"), float("inf"), True, None, "1"])
+    def test_a_bad_numeric_value_still_fails_closed(self, bad):
+        with pytest.raises(ValueError):
+            MD.format_points(bad, raw_text="1")
+
+    def test_no_plus_is_invented_and_the_plus_of_the_string_is_not_kept(self):
+        assert MD.format_points(270.5, raw_text="+270.5") == MD.format_points(270.5, raw_text="270.5") == "270.50"
+
+    def test_the_float_only_path_is_unchanged_and_documented_as_unable_to_prove(self):
+        assert MD.format_points(21000.5) == "21,000.50"
+        doc = MD.format_points.__doc__
+        assert "只能證明" in doc and "不能" in doc and "官方字串" in doc
+        assert ("值可證" + "未被改動") not in doc and ("逐字" + "原字串") not in doc            # 過強說法不得回來（片段相接，避免本檔自己命中）
+
+
+
 # ═════════════════════ VM 不變量 ═════════════════════
 class TestVmInvariants:
     def test_ok(self):

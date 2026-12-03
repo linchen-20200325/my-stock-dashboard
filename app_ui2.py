@@ -66,7 +66,13 @@ def _read_local_ohlcv_opt_in() -> bool:
 def _read_market_day_opt_in() -> bool:
     """「大盤當日資料」（R23.162 O-1a；單次明示按鈕）的 opt-in（預設關）：環境變數 `UI2_OFFICIAL_MARKET_DAY` **精確等於** `"1"` 才開
     （`"true"`／`" 1"`／`"0"`／空／未設一律不開）。非安全隔離證明；L3 仍自行重驗（旗標、loopback、非託管；每次呼叫都驗）。
-    ⛔ callable 存在不是 opt-in；⛔ 不使用 secrets／`?ui2_dev`；任何讀取失敗＝關。"""
+    ⛔ callable 存在不是 opt-in；⛔ 本函式不讀查詢參數（`?ui2_dev` 等）；任何讀取失敗＝關。
+    ⚠️ **據實更正（R23.172 N-A；舊敘述稱 secrets 不參與本開關，不實）**：本函式**自己**只讀 `os.environ`，但 Streamlit 載入 secrets 時會把 `secrets.toml`
+    **頂層純量鍵**提升為**同名環境變數**（巢狀區段不提升）。本檔 `_read_diag_flag()` 會先碰 `st.secrets`，且在隔離子行程實測中，**僅匯入本 repo 模組**
+    就已觸發載入（提升發生的確切匯入點未查明）。因此 `secrets.toml` 頂層寫 `UI2_OFFICIAL_MARKET_DAY = "1"` **等同**設環境變數——**這條啟用管道存在**。
+    特徵測試：`tests/test_official_market_day_optin_channel.py`（真 Streamlit 1.59.2／1.56.0，臨時 secrets 檔）。
+    ⛔ 這**不是**隔離證明、也不是授權：L3 每次呼叫仍自行重驗（loopback／非託管／旗標）；本批**未**新增任何啟用管道、**未**放寬任何隔離。
+    Streamlit Cloud 實際的 secrets→環境變數行為**未驗證**（NV）；託管環境由 L3 的託管負向證據擋下，那同樣是推測的最小集（見 L3 說明）。"""
     try:
         return os.environ.get("UI2_OFFICIAL_MARKET_DAY") == "1"
     except Exception:  # noqa: BLE001

@@ -84,6 +84,14 @@ TAIPEI_UTC_OFFSET_HOURS = 8
 _TAIPEI_TZ = timezone(timedelta(hours=TAIPEI_UTC_OFFSET_HOURS))
 #: L1 回這些失敗短碼時，本行程同一台北日期內不再發任何 GET。
 DAY_STOP_ERROR_CODES: frozenset[str] = frozenset({ERR_REJECTED})
+#: 時鐘合理性基線（R23.172 B8）。下界＝本功能開發基線日（R23.162 於 2026-12 核准、施工起點 main 合併於 2026-12-02；早於此日的系統時鐘不可能是「現在」）；
+#: 上界＝下界＋明示寬限（5 年；超過代表時鐘錯、或這份程式已久未維護——兩者都不該去打官方站）。⚠️ 保守粗檢，**不是**時間同步證明；基線與寬限日後可調，改值須同步測試。
+CLOCK_BASELINE_DAY = date(2026, 12, 1)
+CLOCK_GRACE_DAYS = 5 * 365
+CLOCK_MAX_DAY = CLOCK_BASELINE_DAY + timedelta(days=CLOCK_GRACE_DAYS)
+_STD_DATETIME = datetime
+_CLOCK_UNREADABLE = "clock_unreadable"
+_CLOCK_IMPLAUSIBLE = "clock_implausible"
 _PROOF_FIELDS = ("bind_address", "headers_present", "request_host", "proxy_header_names")
 _OK = None
 
@@ -190,9 +198,11 @@ def _vm_from_result(result: TwseMarketDayResult, today: date) -> OfficialMarketD
     row = result.rows[-1]
     if not close_in_display_range(row.taiex_close_points):
         return _empty_vm(JudgementState.UNDETERMINABLE)
+    if row.taiex_close_raw_text is None or row.change_raw_text is None:   # L1 沒帶字串值（契約被破壞或手工列）：無法證明顯示未丟位數 → fail closed
+        return _empty_vm(JudgementState.UNDETERMINABLE)
     try:
-        close_text = format_points(row.taiex_close_points)
-        change_text = format_points(row.change_points)
+        close_text = format_points(row.taiex_close_points, raw_text=row.taiex_close_raw_text)
+        change_text = format_points(row.change_points, raw_text=row.change_raw_text)
     except ValueError:
         return _empty_vm(JudgementState.UNDETERMINABLE)
     days = staleness_days(result.as_of, today=today)
@@ -212,22 +222,37 @@ def _vm_from_result(result: TwseMarketDayResult, today: date) -> OfficialMarketD
 
 
 # ── 讀取（單飛＋memo＋冷卻）────────────────────────────────────────────────
-def _clock_day(injected_now: datetime | None) -> tuple[date, str] | None:
-    """讀時鐘並算出台北日期；任何失敗 → None（呼叫端 fail closed，不取數）。"""
+def _clock_day(injected_now: datetime | None) -> tuple[date, str] | str:
+    """讀時鐘並算出台北日期。**取數之前**的時鐘合理性檢查（R23.172 B8）：
+
+    成功 → `(台北日期, ISO)`；否則回一個**固定的失敗類別字串**（呼叫端 fail closed，**不取數**）：
+    - `_CLOCK_UNREADABLE`：讀時鐘／轉台北日期拋例外，或讀到的不是 aware datetime（naive、`utcoffset()` 為 None）→ 「讀取失敗」；
+    - `_CLOCK_IMPLAUSIBLE`：能轉成台北日期，但落在保守基線範圍之外（`CLOCK_BASELINE_DAY` ≤ 台北日期 ≤ `CLOCK_MAX_DAY`）→ 「無法判定」。
+    ⚠️ **能解析 ≠ 可信**：本檢查只擋「明顯不合理」的時鐘（1970／0001／2000／2099／2100…），**不**宣稱時間已精確同步，也無法發現基線範圍內的偏差。
+    快路徑與持鎖後重讀**都**走這裡（同一個函式，同一個判定）。"""
     try:
         now = datetime.now(timezone.utc) if injected_now is None else injected_now
+        if not (isinstance(now, _STD_DATETIME) and now.tzinfo is not None and now.utcoffset() is not None):   # `_STD_DATETIME`：不受測試替換 `datetime` 名稱影響
+            return _CLOCK_UNREADABLE
         today = taipei_today(now)
     except Exception:                                                # noqa: BLE001 — 取不到台北日期：不取數
-        return None
+        return _CLOCK_UNREADABLE
+    if not (CLOCK_BASELINE_DAY <= today <= CLOCK_MAX_DAY):
+        return _CLOCK_IMPLAUSIBLE
     return today, today.isoformat()
+
+
+def _clock_failure_vm(reason: str) -> OfficialMarketDayVM:
+    """時鐘檢查失敗的固定態：不合理＝無法判定（灰）；讀不到／型別不合＝讀取失敗（紅，既有固定句）。兩者都**沒有**取數。"""
+    return _empty_vm(JudgementState.UNDETERMINABLE if reason == _CLOCK_IMPLAUSIBLE else FieldState.UNAVAILABLE)
 
 
 def _read(state: MarketDayState, injected_now: datetime | None) -> OfficialMarketDayVM:
     """先走**免鎖快路徑**（已有成功 memo、或本日已被拒絕：只讀、不取數、不碰鎖，所以不會與取數中的 session 互相擋住），
     否則**非阻塞**取鎖：取不到＝別的 session 正在取數 → **立即**回固定失敗態（不等待、不取數）；鎖不可用也一樣。"""
     cd = _clock_day(injected_now)
-    if cd is None:
-        return _empty_vm(FieldState.UNAVAILABLE)
+    if isinstance(cd, str):
+        return _clock_failure_vm(cd)
     hit = state.memo.get((ENDPOINT_FMTQIK, cd[1]))
     if hit is not None:
         return hit
@@ -246,9 +271,9 @@ def _read(state: MarketDayState, injected_now: datetime | None) -> OfficialMarke
 
 
 def _read_locked(state: MarketDayState, injected_now: datetime | None) -> OfficialMarketDayVM:
-    cd = _clock_day(injected_now)                                   # 持鎖後**重讀**時鐘（快路徑到取得鎖之間可能已換日；取數的台北日期以此為準）
-    if cd is None:
-        return _empty_vm(FieldState.UNAVAILABLE)
+    cd = _clock_day(injected_now)                                   # 持鎖後**重讀**時鐘（快路徑到取得鎖之間可能已換日；取數的台北日期以此為準）；同一個合理性檢查再做一次
+    if isinstance(cd, str):
+        return _clock_failure_vm(cd)
     today, day = cd
     key = (ENDPOINT_FMTQIK, day)
     hit = state.memo.get(key)

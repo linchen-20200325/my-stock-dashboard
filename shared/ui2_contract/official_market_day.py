@@ -89,7 +89,7 @@ ALLOWED_STATES = frozenset(VALUE_STATES | set(_STATE_TEXT))
 
 _ISO_DATE_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 _FETCHED_AT_PREFIX = "抓取時間 "                        # 與 `local_lookup_result.TEXT_FETCHED_AT_TAIPEI_FMT` 同開頭（L3 以其 helper 產生字串）
-#: 有效位數上限：L1 解析出的 float 以 `repr` 取最短還原十進位表示；超過此位數就無法證明「顯示＝原值」→ fail closed。
+#: 有效位數上限（含尾端零；保守）：超過此位數就無法證明「顯示＝原值」→ fail closed（雙精度只可靠保留約 15 位十進位有效數字）。
 MAX_SIGNIFICANT_DIGITS = 15
 
 
@@ -97,16 +97,34 @@ def _is_str(v: object) -> bool:
     return type(v) is str
 
 
-def format_points(value: object) -> str:
-    """指數點數 → 顯示字串：**千分位＋補零到至少 2 位小數**（補零屬格式化、不改值），其餘位數照給；**不四捨五入、不截斷**（顯示的十進位數字＝輸入數值，可回推）。
-    **fail closed（ValueError）**：非數值／bool／非有限；float 的 `repr` 含指數（`1e-07`、`1e+16`）；有效位數超過 `MAX_SIGNIFICANT_DIGITS`（無法證明等值）。
-    負號保留（含 `-0.0` → 「-0.00」：不改符號）；**不補猜「+」**。float 以 `repr`（最短可還原字串）轉 `Decimal`，所以 L1 由官方字串解析出的 float 顯示成同一個十進位數字；
-    ⛔ 不聲稱保留官方字串的任何字元（前導「+」、尾端零的個數在 L1 解析時已不存在）。"""
+_RAW_NUM_RE = re.compile(r"[+-]?[0-9]+(?:\.[0-9]+)?")
+
+
+def format_points(value: object, *, raw_text: object = None) -> str:
+    """指數點數 → 顯示字串：**千分位＋補零到至少 2 位小數**（補零屬格式化、不改值），其餘位數照給；**不四捨五入、不截斷**。
+
+    兩條路徑（**據實說明各自能證明什麼**）：
+    - **有 `raw_text`（production 路徑；L1 解析後的字串值）**：以 `Decimal(raw_text)` 為準。`raw_text` 必須是 `[+-]?數字(.數字)?`（拒指數／空白／全形／空字串）；
+      有效位數（`Decimal` 的 digits 個數，**含尾端零**——保守方向）超過 `MAX_SIGNIFICANT_DIGITS` → ValueError（fail closed：例如 `12.0000000000000004`、
+      `21000.5000000000000001` 這種 float 會悄悄丟位數的字串，**不會**被顯示成 `12.00`／`21,000.50`）；且 `float(Decimal(raw_text))` 必須與 `value` 相等（兩者漂移＝ValueError）。
+      顯示的十進位數字＝`raw_text` 的數值（可回推）；負號保留（含 `-0.0` → 「-0.00」）。
+      ⚠️ **官方帶前導「+」時顯示會去掉「+」**（`Decimal('+12.5')` → 「12.50」）：本函式**不補猜「+」**、也**不聲稱保留官方字串的任何字元**；
+      「顯示的是官方帶 + 的值」與「官方沒帶 +」在畫面上無法分辨（已於 PR 揭露）。
+    - **無 `raw_text`（舊路徑；僅供直接以 float 呼叫的場合與既有測試）**：float 以 `repr`（最短可還原字串）轉 `Decimal`。⚠️ 這條路徑**只能證明「顯示＝`repr(value)`」**，
+      **不能**證明「顯示＝官方字串」——超出 double 精度的位數與尾端零在轉成 float 時就已不存在，無從偵測。production 的 L3 **不走**這條（L1 沒給 `raw_text` 即 fail closed）。
+    **fail closed（ValueError）**：非數值／bool／非有限；舊路徑 float 的 `repr` 含指數；有效位數超過上限。
+    """
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ValueError("points 必須是數值")
-    if isinstance(value, float):
-        if not math.isfinite(value):
-            raise ValueError("points 必須是有限數值")
+    if isinstance(value, float) and not math.isfinite(value):
+        raise ValueError("points 必須是有限數值")
+    if raw_text is not None:
+        if not _is_str(raw_text) or _RAW_NUM_RE.fullmatch(raw_text) is None:
+            raise ValueError("points 的字串值格式不合（只接受 [+-]數字[.數字]）")
+        d = Decimal(raw_text)
+        if float(d) != float(value):
+            raise ValueError("points 的字串值與數值不一致")
+    elif isinstance(value, float):
         rep = repr(value)
         if "e" in rep or "E" in rep:
             raise ValueError("points 的十進位表示含指數，無法證明等值")

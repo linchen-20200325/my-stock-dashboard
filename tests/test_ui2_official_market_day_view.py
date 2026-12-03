@@ -152,6 +152,11 @@ def block_html(at: AppTest) -> str:
     return "\n".join(chunks)
 
 
+def note_html(at: AppTest) -> str:
+    """本區塊「按下後 read 被拒」那一輪補畫的灰字（單獨一塊 markdown，沒有區塊錨點）。"""
+    return "\n".join(m.value for m in at.markdown if 'data-ui2-md="unavailable"' in m.value)
+
+
 def visible(html: str) -> str:
     return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html)).strip()
 
@@ -432,6 +437,87 @@ class TestGateClosedWithFlagOn:
         click(at)
         assert MD.TEXT_UNAVAILABLE in block_html(at)
         assert world.fetches == []
+
+
+class TestReadTimeGateNotSatisfiedAfterPress:
+    """R23.172 O 缺口 (c)：probe 通過、按下按鈕後 read 當下閘門不成立（**非 rerun 的 probe 失敗路徑**：同一輪內 read 回 `ok=False`）→ 同一句灰字、
+    按鈕仍在、沒有紅色、沒有原因碼、沒有取數。（與「headers 消失＝下一輪 probe 就失敗」不同路徑。）"""
+
+    @pytest.mark.parametrize("reason", sorted(MD.GATE_REASON_CODES))
+    def test_read_refused_with_each_gate_reason_shows_the_grey_sentence_only(self, world, reason):
+        real = svc.run_official_market_day
+
+        def flips(request, **kw):
+            if request.op == "read":
+                return MD.MarketDayResponse(op="read", ok=False, reason_code=reason)
+            return real(request, **kw)
+        world.monkeypatch.setattr(svc, "run_official_market_day", flips)
+        at = app()
+        assert at.button(key=BUTTON_KEY)                                               # probe 通過：按鈕在
+        click(at)
+        note = note_html(at)
+        assert MD.TEXT_UNAVAILABLE in note and note.count('data-ui2-md="unavailable"') == 1      # 固定一句灰字（單獨補畫的一塊）
+        assert RESULT not in md(at) and "ui2-chip" not in note                         # 沒有結果卡、沒有 chip（⛔ 紅色「讀取失敗」）
+        assert "讀取失敗" not in md(at) and reason not in md(at)                       # 不洩漏原因碼
+        assert world.fetches == []
+        assert at.button(key=BUTTON_KEY)                                               # 按鈕仍在（可再按）
+
+    def test_control_when_the_read_succeeds_the_result_card_replaces_the_sentence(self, world):
+        at = click(app())
+        assert RESULT in block_html(at) and note_html(at) == ""
+
+
+def _color_hits(html: str) -> list[str]:
+    """灰字區塊裡**任何**顏色／紅色指示（inline style、顏色屬性、danger／紅色 class、常見紅色字面）。回傳命中清單；空＝灰。"""
+    h = html.lower()
+    hits = [n for n in ("style=", "color", "danger", "ui2-chip--danger", "red", "#f00", "#ff0000", "rgb(", "bgcolor", "<font")
+            if n in h]
+    return hits
+
+
+class TestGreyTextCarriesNoRedStyling:
+    """R23.172 O 缺口 (b)：本區塊的灰字（閘門關一句、標題、尚未按、缺值／無法判定）**行為層**不得帶任何紅色指示。
+    先證明檢查器本身抓得到（負向對照），再對真輸出套用——把灰字改成 `style="color:red"` ＝紅。"""
+
+    @pytest.mark.parametrize("bad", [
+        '<div class="ui2-row__detail" style="color:red">功能目前無法使用</div>',
+        "<div style='color: red'>x</div>", '<div style="COLOR:#F00">x</div>', '<div style="color:#ff0000">x</div>',
+        '<span class="ui2-chip--danger">x</span>', '<div class="x" style="color:rgb(255,0,0)">x</div>', '<font color="red">x</font>',
+    ])
+    def test_the_checker_catches_red_styling(self, bad):
+        assert _color_hits(bad), bad
+
+    def test_the_checker_passes_the_plain_grey_sentence(self):
+        assert _color_hits('<div class="ui2-row__detail" data-ui2-md="unavailable">功能目前無法使用</div>') == []
+
+    def test_each_grey_component_is_free_of_color_hints(self):
+        for html in (H.official_market_day_unavailable_note_html(), H.official_market_day_unavailable_html(), H.official_market_day_title_html(),
+                     H.official_market_day_head_html(), H.official_market_day_vm_html(MD.OfficialMarketDayVM(state=FieldState.MISSING)),
+                     H.official_market_day_vm_html(MD.OfficialMarketDayVM(state=JudgementState.UNDETERMINABLE))):
+            assert _color_hits(html) == [], (html, _color_hits(html))
+
+    def test_the_failure_chip_is_the_only_place_a_danger_tone_may_appear(self):
+        red = H.official_market_day_vm_html(MD.OfficialMarketDayVM(state=FieldState.UNAVAILABLE))
+        assert "danger" in red.lower()                                                # 對照：真出錯才紅
+
+    def test_gate_closed_screen_is_grey_in_the_real_app(self, world):
+        world.bind["v"] = "0.0.0.0"
+        html = block_html(app())
+        assert MD.TEXT_UNAVAILABLE in html and _color_hits(html) == [], _color_hits(html)
+
+    def test_before_press_and_non_error_results_are_grey_in_the_real_app(self, world):
+        at = app()
+        assert _color_hits(block_html(at)) == []                                       # 尚未按
+        world.responses["v"] = FakeResp(payload=[])                                    # 官方回空：缺值（灰）
+        html = block_html(click(at))
+        assert RESULT in html and _color_hits(html) == [], _color_hits(html)
+
+    def test_read_time_refusal_screen_is_grey(self, world):
+        real = svc.run_official_market_day
+        world.monkeypatch.setattr(svc, "run_official_market_day", lambda request, **kw: (
+            MD.MarketDayResponse(op="read", ok=False, reason_code=MD.REASON_HOSTED_RUNTIME) if request.op == "read" else real(request, **kw)))
+        note = note_html(click(app()))
+        assert MD.TEXT_UNAVAILABLE in note and _color_hits(note) == [], _color_hits(note)
 
 
 # ═════════════════════ 4. 四態畫面與灰紅分離 ═════════════════════

@@ -11443,6 +11443,7 @@ A1 已核准的五項（**P1 不實作行情顯示，僅註明供 P2 使用**）
   - 僅官方 FMTQIK 一個端點、僅單日原值（收盤指數與漲跌點數）、附資料日與抓取時間與來源顯名；
   - 正式 caller 恰好一個（L3→L1 薄入口）；UI2 view／feed 不直接連網。
 - **不含**：自動、排程、常駐；公開顯示或雲端部署；持久保存（不落盤、不入 repo、不入 session）；OHLC／走勢／MI_5MINS_HIST（O-1b 另批）；成交量與成交金額（單位 NV）；自算漲跌幅或前日比；與既有 Yahoo／parquet 台股卡算差值；OneBrain／Stage F caller；擴權。
+- **啟用管道據實更正（R23.172 N-A；有意識的更正，不是漏刪；決策者：實作者 B 依總管 R23.172 派工更正；非客戶新授權）**：本切片先前的程式說明曾稱 secrets 不參與本旗標，**不實**。實測（真 Streamlit 1.59.2 與 1.56.0、臨時假 `secrets.toml`、隔離子行程）：Streamlit 載入 secrets 時會把 `secrets.toml` **頂層純量鍵**提升為**同名環境變數**（巢狀區段不提升），且僅匯入本 repo 模組即已觸發載入（確切匯入點未查明）。因此在 `secrets.toml` 頂層寫 `UI2_OFFICIAL_MARKET_DAY = "1"` **等同**設定環境變數——上列「旗標精確等於 `"1"`」的**來源包含 secrets 頂層鍵**。**這不是隔離證明**：L3 每次呼叫仍自行重驗 loopback 與非託管，AppTest 實測管道打開但無本機證據時閘門關、無按鈕、上游 0 次呼叫。**本批未新增任何啟用管道、未放寬任何隔離。** 特徵測試：`tests/test_official_market_day_optin_channel.py`。**NV**：Streamlit Cloud 實際的 secrets 提升行為未驗證；託管負向證據是推測的最小集。
 - **限頻（本專案自設的保守規則，不是官方規定）**：官方未載明頻率上限；本切片自行採用「行程內同一台北日期成功後不重讀」「被拒絕（`rejected`）後同日不再發請求」「失敗走既有冷卻」「單飛鎖」。跨行程重啟會重置，為已知限制。
 - **只追加；docs-only 紀錄；非 QA PASS**。
 - **HOLD 不變**：六項 HOLD、DG-LIC／DG-PIT／DG-COV／DG-SCOPE、I1144-WIRING-GATE 不因本則解除（客戶原話所述的「DG-PIT單日原值用途」僅限上列單日原值用途）。
