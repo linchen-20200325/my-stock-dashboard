@@ -46,8 +46,11 @@
 ==============================
 失敗只回固定短碼（**不含**遠端文字、URL、例外原文，不 print、不 log 遠端內容）：
 - `refused`：送出前就拒絕（endpoint_id 不在允許清單／`requests` 缺）。**不進冷卻**（沒有打上游）。
-- `transient`：429／5xx／逾時／連線例外／讀取中斷／總時限逾時（稍後可能成功）。
-- `rejected`：其餘（403／其他 4xx／3xx／非 JSON Content-Type／超大／Content-Length 不合法…；重試無益）。
+- `transient`：5xx／逾時／連線例外／讀取中斷／總時限逾時（稍後可能成功）。
+- `rejected`：對方拒絕本次請求（**403、429**）或回應不可用（其他 4xx／3xx／非 JSON Content-Type／超大／Content-Length 不合法…）；
+  重試無益或本專案政策不重試。**429 自 R23.170 起歸本碼**（原歸 `transient`）：R23.170 明定 403／429 都要「當日停止」、不能用冷卻代替；
+  唯一核准的 L3 caller 對 `rejected` 已套當日停止，故改碼即納入（L3 判斷邏輯不變）。
+  ⚠️ 據實：改碼後本檔的回傳**無法再區分** 403 與 429（同一短碼；本檔不回顯 HTTP 狀態碼）——固定短碼原則不變、未新增短碼。
 **失敗不入快取，但進冷卻**（`shared.fail_cooldown.FailCooldown`，以 endpoint_id 為鍵）：冷卻期內不重打上游，回**同一份失敗複本**
 （`from_cooldown=True`）；冷卻遞增（連續失敗加倍，上限 `COOLDOWN_MAX_SECONDS`）；任一次成功即解除。
 冷卻狀態只存在行程記憶體（不落盤）。
@@ -103,7 +106,7 @@ COOLDOWN_MAX_SECONDS = 1800.0
 _DEFAULT_COOLDOWN = FailCooldown(seconds=COOLDOWN_SECONDS, max_seconds=COOLDOWN_MAX_SECONDS)
 
 _HTTP_OK = 200
-_HTTP_TOO_MANY_REQUESTS = 429
+_HTTP_TOO_MANY_REQUESTS = 429          # R23.170：與 403 同歸 rejected（當日停止由 L3 依 rejected 執行）
 _HTTP_SERVER_ERROR_MIN = 500
 _HTTP_SERVER_ERROR_MAX = 599
 
@@ -158,9 +161,9 @@ def _new_session():
 
 
 def _status_failure_code(status: Any) -> str:
-    """非 200 狀態碼 → 固定短碼（hook 與 `_attempt` 共用同一份判定）。429／5xx → transient；其餘（3xx／403／其他 4xx／非 int）→ rejected。"""
-    if isinstance(status, int) and not isinstance(status, bool) and (
-            status == _HTTP_TOO_MANY_REQUESTS or _HTTP_SERVER_ERROR_MIN <= status <= _HTTP_SERVER_ERROR_MAX):
+    """非 200 狀態碼 → 固定短碼（hook 與 `_attempt` 共用同一份判定）。5xx → transient；429（R23.170）與其餘（3xx／403／其他 4xx／非 int）→ rejected。"""
+    if isinstance(status, int) and not isinstance(status, bool) and status != _HTTP_TOO_MANY_REQUESTS and (
+            _HTTP_SERVER_ERROR_MIN <= status <= _HTTP_SERVER_ERROR_MAX):
         return ERR_TRANSIENT
     return ERR_REJECTED
 

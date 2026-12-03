@@ -562,7 +562,7 @@ class TestRateLimitDesign:
 # ═════════════════ 3b. 當日停止（rejected）／取鎖逾時／時鐘失敗／格式 fail closed ═════════════════
 #: 本檔的限頻規則是**本專案自訂的保守規則**，不是官方限制；用語見 `TestWording`。
 class TestRejectedDayStop:
-    @pytest.mark.parametrize("status", [403, 404, 301, 302, 400, 401])
+    @pytest.mark.parametrize("status", [403, 429, 404, 301, 302, 400, 401])
     def test_rejected_http_status_stops_all_gets_for_the_rest_of_the_taipei_day(self, status):
         t, st = Transport(FakeResp(status=status), FakeResp()), fresh_state()
         assert read(t, state=st).vm.state is FieldState.UNAVAILABLE
@@ -621,7 +621,7 @@ class TestRejectedDayStop:
             read(t, state=st, now=NOW + timedelta(days=i))
         assert st.rejected_days == {"2026-12-04"}
 
-    @pytest.mark.parametrize("status", [429, 500, 502, 503, 504])
+    @pytest.mark.parametrize("status", [500, 502, 503, 504])            # 429 自 R23.170 起歸 rejected（當日停止），見下一個測試
     def test_transient_failures_are_not_day_stopped_but_cooled_down_by_l1(self, status):
         t, st = Transport(FakeResp(status=status), FakeResp()), fresh_state()
         read(t, state=st)
@@ -631,18 +631,29 @@ class TestRejectedDayStop:
         client._DEFAULT_COOLDOWN.clear()
         assert read(t, state=st).vm.state is FieldState.OK and len(t.calls) == 2   # 冷卻過後可再試（不是當日停止）
 
-    def test_KNOWN_GAP_429_is_only_cooled_by_l1_and_does_not_trigger_the_day_stop(self):
-        """⚠ 已知缺口（現況斷言，不是期望行為）：L1 目前把 HTTP 429 歸為 `transient`（不是 `rejected`），所以 429 只受 L1 FailCooldown 約束，
-        **不會**觸發本檔的「同台北日停止」；冷卻清除（或過期）後會再發一次 GET。本檔**不以猜 HTTP 碼的方式補丁**（停止條件只看 L1 的 `error_code`）。
-        待 L1 分類調整為把 429 歸入 `rejected`（另案；L1 實作者）後，本測試須改成「429 後同日 GET 不再增加」。"""
-        t, st = Transport(FakeResp(status=429), FakeResp(status=429)), fresh_state()
-        read(t, state=st)
-        assert st.rejected_days == set() and len(t.calls) == 1               # 現況：沒有當日停止
-        read(t, state=st)
-        assert len(t.calls) == 1                                             # 只有 L1 冷卻擋住第二次
+    def test_429_stops_all_gets_for_the_rest_of_the_taipei_day(self):
+        """R23.170（取代先前的 KNOWN_GAP 現況斷言）：429 與 403 一樣當日停止——L1 冷卻清除（＝冷卻過期）後，同一台北日期內**仍**零 GET。
+        本檔仍不自己解讀 HTTP 碼（停止條件只看 L1 `error_code`；L1 已把 429 歸 `rejected`）。"""
+        t, st = Transport(FakeResp(status=429), FakeResp()), fresh_state()
+        vm = read(t, state=st).vm
+        assert vm.state is FieldState.UNAVAILABLE and vm.status_text == "讀取失敗"        # 既有文案，未新增
+        assert len(t.calls) == 1 and st.rejected_days == {"2026-12-02"}
+        for hours in (0, 0.5, 1, 1.5, 1.99):                                  # NOW＝台北 12-02 22:00 → 23:59，皆同一台北日
+            client._DEFAULT_COOLDOWN.clear()
+            assert read(t, state=st, now=NOW + timedelta(hours=hours)).vm.state is FieldState.UNAVAILABLE
+        assert len(t.calls) == 1, t.calls
+
+    def test_429_day_stop_resumes_only_on_the_next_taipei_day_never_by_utc_date(self):
+        t, st = Transport(FakeResp(status=429), FakeResp()), fresh_state()
+        a = datetime(2026, 12, 2, 15, 59, tzinfo=timezone.utc)               # 台北 12-02 23:59
+        read(t, state=st, now=a)
         client._DEFAULT_COOLDOWN.clear()
-        read(t, state=st)
-        assert len(t.calls) == 2                                             # 冷卻一過就會再打（當日停止若生效，這裡應仍為 1）
+        read(t, state=st, now=a + timedelta(seconds=59))                     # 台北 12-02 23:59:59：仍停止
+        assert len(t.calls) == 1
+        b = datetime(2026, 12, 2, 16, 0, tzinfo=timezone.utc)                # 台北 12-03 00:00（UTC 日期仍是 12-02）
+        client._DEFAULT_COOLDOWN.clear()
+        r = read(t, state=st, now=b)
+        assert len(t.calls) == 2 and r.vm.state is FieldState.OK             # 跨台北日才可再試
 
     def test_exception_and_timeout_failures_are_transient_not_day_stopped(self):
         t, st = Transport(TimeoutError("x"), FakeResp()), fresh_state()

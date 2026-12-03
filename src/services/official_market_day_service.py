@@ -28,9 +28,9 @@
   直接回同一份、**不再打上游**；台北日期換日後舊鍵清除（新日期新鍵）。**失敗不入 memo。**
 - **單飛（非阻塞）**：「查 memo → 查當日停止 → 查冷卻 → 取數 → 寫 memo」在同一把鎖內；多執行緒／多 session 同時按，**上游呼叫次數＝1**。
   取不到鎖（別的 session 正在取數）者**立即**回固定失敗態「讀取失敗」（⛔ 不等待、不取數、不排隊）。已有成功 memo、或本日已被拒絕時走**免鎖快路徑**（只讀），所以不會被取數中的 session 擋住。
-- **被拒絕（L1 `rejected`；含 HTTP 403）→ 本行程、同一台北日期內不再發任何 GET**（`rejected_days`；以台北日期為鍵，換日才解除）。
-  ⚠️ 現行 L1 把 HTTP 429 歸為 `transient`（與逾時、5xx 同碼），L3 看不出是 429，故 429 目前只受 L1 `FailCooldown`（遞增退避、上限 30 分鐘）約束，**不**享有當日停止；
-  L1 若改把 429 歸為 `rejected`（或另立可辨識的碼），本檔不用改就會涵蓋（見測試 `test_day_stop_follows_the_l1_error_code`）。已回報總管。
+- **被拒絕（L1 `rejected`；含 HTTP 403 與 HTTP 429）→ 本行程、同一台北日期內不再發任何 GET**（`rejected_days`；以台北日期為鍵，換日才解除）。
+  429：R23.170 明定 403／429 都要當日停止、不能用冷卻代替；L1 已把 429 改歸 `rejected`（原歸 `transient`），本檔的停止條件（只看 L1 `error_code`）不變即涵蓋
+  （見測試 `test_day_stop_follows_the_l1_error_code`、`test_429_stops_all_gets_for_the_rest_of_the_taipei_day`）。畫面文案沿用既有「讀取失敗」，未新增。
 - **其他抓取失敗**（`transient`／`refused`）：走 #1306 L1 既有 `FailCooldown`（冷卻期內不重打、回同一份失敗；不重試、不降級、TLS 驗證開——L1 已保證）。
 - **取到但內容不可用**（`no_data` 空陣列／`invalid_data`／顯示範圍外）：不入 memo（避免把「尚未發布」凍成一整天的答案）；改走本檔的**同一個** `FailCooldown` 元件，
   冷卻期內回同一份結果、不重打上游。
@@ -100,7 +100,7 @@ class MarketDayState:
     """行程內狀態（**只在記憶體**）：成功 memo、單飛鎖、當日停止、「取到但內容不可用」的冷卻。測試請注入自己的實例以隔離。
 
     - `memo`：鍵＝（端點, 台北日期 ISO）→ `OfficialMarketDayVM`（成功結果；不可變）。
-    - `rejected_days`：L1 回 `rejected`（含 403）的台北日期 ISO 集合；該日不再發任何 GET，換日（新日期不在集合內）才解除；舊日期隨每次寫入清除（有界）。
+    - `rejected_days`：L1 回 `rejected`（含 403、429）的台北日期 ISO 集合；該日不再發任何 GET，換日（新日期不在集合內）才解除；舊日期隨每次寫入清除（有界）。
     - `content_cooldown`：本檔的冷卻（`no_data`／`invalid_data`／顯示範圍外），沿用同一個共用元件與遞增上限。
     - `lock`：單飛鎖。**非阻塞**取鎖：已有別的 session 在取數時，其他 session **立即**回固定失敗態（不等待、不取數）。
     """
@@ -280,7 +280,7 @@ def _read_locked(state: MarketDayState, injected_now: datetime | None) -> Offici
     if hit is not None:
         return hit                                                 # 成功 memo：不再打上游
     if day in state.rejected_days:
-        return _empty_vm(FieldState.UNAVAILABLE)                   # 被拒絕（403 等）：本行程當日不再發任何 GET
+        return _empty_vm(FieldState.UNAVAILABLE)                   # 被拒絕（403／429 等）：本行程當日不再發任何 GET
     prev, gen = state.content_cooldown.begin(key)
     if prev is not NO_HIT:
         return prev                                                # 取到但內容不可用的冷卻：回同一份、不重打

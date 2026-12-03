@@ -219,9 +219,17 @@ class TestStatus:
         again = c.fetch_endpoint(md.ENDPOINT_FMTQIK, transport=t, now_utc=NOW, cooldown=cd)
         assert len(t.calls) == 1 and again.from_cooldown and again.error_code == c.ERR_REJECTED
 
-    def test_429_is_transient_single_attempt_no_retry(self):
-        res, t, _ = fetch(md.ENDPOINT_FMTQIK, FakeResp(status=429))
-        assert (res.ok, res.error_code) == (False, c.ERR_TRANSIENT) and len(t.calls) == 1
+    def test_429_is_rejected_single_attempt_no_retry(self):
+        """R23.170：429 與 403 同歸 `rejected`（原為 transient；L3 依 rejected 當日停止）。仍單次、冷卻期內不重打。"""
+        res, t, cd = fetch(md.ENDPOINT_FMTQIK, FakeResp(status=429))
+        assert (res.ok, res.error_code) == (False, c.ERR_REJECTED) and len(t.calls) == 1
+        again = c.fetch_endpoint(md.ENDPOINT_FMTQIK, transport=t, now_utc=NOW, cooldown=cd)
+        assert len(t.calls) == 1 and again.from_cooldown and again.error_code == c.ERR_REJECTED
+
+    def test_status_code_mapping_is_one_shared_function(self):
+        assert c._status_failure_code(429) == c._status_failure_code(403) == c.ERR_REJECTED
+        assert [c._status_failure_code(s) for s in (500, 503, 599)] == [c.ERR_TRANSIENT] * 3
+        assert [c._status_failure_code(s) for s in (301, 302, 404, 499, 600, True, "503", None)] == [c.ERR_REJECTED] * 8
 
     @pytest.mark.parametrize("status", [500, 502, 503, 504, 599])
     def test_5xx_transient(self, status):
@@ -369,7 +377,7 @@ class TestCooldown:
         c.fetch_endpoint(md.ENDPOINT_FMTQIK, transport=t, now_utc=NOW, cooldown=cd)
         for _ in range(3):
             r = c.fetch_endpoint(md.ENDPOINT_FMTQIK, transport=t, now_utc=NOW, cooldown=cd)
-            assert r.ok is False and r.error_code == c.ERR_TRANSIENT
+            assert r.ok is False and r.error_code == c.ERR_REJECTED                  # R23.170：429 歸 rejected（原 transient）
         assert len(t.calls) == 1
 
     def test_cooldown_is_per_endpoint(self):

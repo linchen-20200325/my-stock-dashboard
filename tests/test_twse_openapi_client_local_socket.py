@@ -13,7 +13,7 @@ import gzip
 import socket
 import threading
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -203,6 +203,7 @@ class TestNon200BodyIsNeverRead:
         assert "redirect.invalid" not in repr(res)
 
     @pytest.mark.parametrize("status,code", [("403 Forbidden", c.ERR_REJECTED), ("404 Not Found", c.ERR_REJECTED),
+                                             ("429 Too Many Requests", c.ERR_REJECTED),          # R23.170：429 歸 rejected（L3 當日停止）
                                              ("500 Internal Server Error", c.ERR_TRANSIENT),
                                              ("503 Service Unavailable", c.ERR_TRANSIENT)])
     def test_other_non_200_with_10mb_body_reads_only_a_small_amount(self, serve, client_reads, sessions, status, code):
@@ -221,7 +222,7 @@ class TestNon200BodyIsNeverRead:
                 self.closed += 1
         ok = R(200)
         assert c._reject_non_ok_response(ok) is ok and ok.closed == 0
-        for status, code in ((302, c.ERR_REJECTED), (404, c.ERR_REJECTED), (503, c.ERR_TRANSIENT), ("200", c.ERR_REJECTED),
+        for status, code in ((302, c.ERR_REJECTED), (404, c.ERR_REJECTED), (429, c.ERR_REJECTED), (503, c.ERR_TRANSIENT), ("200", c.ERR_REJECTED),
                              (True, c.ERR_REJECTED), (None, c.ERR_REJECTED)):
             r = R(status)
             with pytest.raises(c._Fail) as ei:
@@ -409,3 +410,41 @@ class TestDeadlineSocketFailsClosed:
             def iter_content(self, chunk_size=1):
                 yield b"[]"
         assert c._read_limited(Resp(), time.monotonic() + 5) == b"[]"
+
+
+# ═════════════════════ 429 當日停止：真 socket → L1 → L3（注入時鐘） ═════════════════════
+class TestReal429StopsTheTaipeiDay:
+    """本機伺服器回真的 `429`（附 10 MB 主體）→ L1 `rejected`（只讀少量）→ L3 同一台北日期內不再連線（冷卻清除後亦然）；換台北日才再連。
+    連線次數以「伺服器 accept 到的連線數」量測（不是假 transport 的呼叫計數）。"""
+
+    def _read(self, svc, MD, now):
+        from shared.ui2_contract.local_lookup_request import LocalProof
+        proof = LocalProof(bind_address="127.0.0.1", headers_present=True, request_host="127.0.0.1", proxy_header_names=())
+        return svc.run_official_market_day(MD.MarketDayRequest(op="read", proof=proof), environ={MD.ENV_FLAG_OFFICIAL_MARKET_DAY: "1"},
+                                           now=now, state=self.state, os_name="posix", cwd="/tmp/o1a-fake-cwd", repo_root="/tmp/o1a-fake-repo")
+
+    def test_a_real_429_stops_every_connection_for_the_rest_of_the_taipei_day(self, serve, client_reads):
+        import src.services.official_market_day_service as svc
+        from shared.ui2_contract import official_market_day as MD
+        from shared.ui2_contract.models import FieldState
+        self.state = svc.MarketDayState()
+        day1 = serve(big_body_after("429 Too Many Requests", {"Retry-After": "1"}))
+        a = datetime(2026, 12, 2, 15, 0, tzinfo=timezone.utc)                         # 台北 12-02 23:00
+        r1 = self._read(svc, MD, a)
+        assert r1.vm.state is FieldState.UNAVAILABLE and r1.vm.status_text == "讀取失敗"   # 既有文案，未新增
+        assert day1.state["connections"] == 1 and self.state.rejected_days == {"2026-12-02"}
+        assert client_reads["bytes"] <= SMALL_READ_LIMIT, client_reads["bytes"]
+        for minutes in (0, 1, 30, 59):                                                  # 仍是台北 12-02
+            c._DEFAULT_COOLDOWN.clear()                                                 # 模擬 L1 冷卻已過期
+            assert self._read(svc, MD, a + timedelta(minutes=minutes, seconds=59 if minutes == 59 else 0)).vm.state is FieldState.UNAVAILABLE
+        time.sleep(0.2)
+        assert day1.state["connections"] == 1                                           # 同一台北日：零新連線
+
+        def ok(conn, state):
+            send(conn, state, head("200 OK", {"Content-Type": "application/json", "Content-Length": str(len(GOOD_JSON)),
+                                               "Connection": "close"}) + GOOD_JSON)
+        day2 = serve(ok)                                                                # 換台北日：允許再試（新伺服器只為計數）
+        c._DEFAULT_COOLDOWN.clear()
+        r2 = self._read(svc, MD, datetime(2026, 12, 2, 16, 0, tzinfo=timezone.utc))    # 台北 12-03 00:00（UTC 日期仍是 12-02）
+        assert day2.state["connections"] == 1 and r2.vm.state is FieldState.OK
+        assert day1.state["connections"] == 1
