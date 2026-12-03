@@ -242,6 +242,15 @@ def url():
     proc.kill()
 
 
+@pytest.fixture(scope="module")
+def fake_url():
+    """測試專用 FAKE 夾具入口（R23.177：產品端無 FAKE／開發面；FAKE 只在測試 launcher 內存在）。"""
+    from tests.ui2_viewport import measure_viewport as MV
+    proc, u = MV.start_server(ROOT, entry="tests/ui2_viewport/fake_launcher.py")
+    yield u
+    proc.kill()
+
+
 def _ui(browser, url, vw, vh, query=""):
     from tests.test_ui2_drawer_browser import Ui
     return Ui(browser, url, {"width": vw, "height": vh}, query, mobile=vw <= 768)
@@ -294,8 +303,8 @@ def test_browser_real_note_is_hidden_from_641px_up(browser, url, vw, vh):
 
 
 @pytest.mark.ui2_browser
-def test_browser_fake_mobile_has_no_note(browser, url):
-    ui = _ui(browser, url, 390, 844, "ui2_dev=1")      # Ui 於 ui2_dev=1 開頁後明示選 FAKE
+def test_browser_fake_mobile_has_no_note(browser, fake_url):
+    ui = _ui(browser, fake_url, 390, 844)              # FAKE 夾具 launcher（原：`?ui2_dev=1` 開頁後明示選 FAKE）
     try:
         for label, pid in _page_ids():
             ui.click_page(label, pid)

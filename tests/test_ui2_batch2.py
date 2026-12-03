@@ -516,24 +516,44 @@ def test_evaluator_has_teeth_title_overlap():
 # ════════════════════════════════════════════════════════════════════
 @pytest.mark.slow
 @pytest.mark.ui2_browser
-def test_real_browser_viewport_acceptance(tmp_path):
-    # D-18（DEC-137）：skip 分支改走共用 require_browser()——`UI2_BROWSER_LANE=required`（CI ui2-browser lane）時缺 playwright／
-    # Chromium 一律 fail（skip ≠ PASS）；本機未設才 skip 並印警示。等價或更嚴格：舊版在任何環境皆可靜默 skip。
+def test_real_browser_product_entry_has_no_fake_axis_and_residual_flags_are_inert():
+    """R23.177 No-Fake（B 類翻轉；原：真瀏覽器量測 FAKE 六場景×五頁＋帳戶態）→ 產品入口在真瀏覽器裡沒有任何 FAKE 軸。
+
+    原 FAKE 六場景量測需要開發面的場景／帳戶切換控制，那些控制已不存在；`docs/vnext/newui2_batch3b/` 為凍結歷史證據。
+    這裡改為真瀏覽器負控：①乾淨入口與 ②帶殘留旗標（`?ui2_dev=1&ui2_feed=fake&ui2_scenario=loaded&ui2_account=signed_in`）的入口，
+    五頁都只有 Real 標示、沒有任何 selectbox／開發面、沒有 Real 以外的 `data-ui2-scenario`、可見文字不含 FAKE；且 FAKE 量測流程已被拒絕。"""
+    from shared.ui2_contract.text import PREVIEW_BANNER_TEXT, REAL_PREVIEW_BANNER_TEXT
     from tests.ui2_browser import launch_or_fail, require_browser
-    with require_browser()() as p:                     # 先確認 Chromium 可啟動（不行 → required fail／本機 skip）
-        launch_or_fail(p).close()
-    proc, url = MV.start_server(ROOT)
-    try:
-        report = MV.run_measurements(url, tmp_path, "none")
-    finally:
-        proc.kill()
-    # Batch 3：每 viewport＝四頁×六場景＋🎯 每場景另量『即時查一檔』＋👤 signed-out／unavailable
-    # 每個 viewport（V1：數量由 `MV.VIEWPORTS` 推導）× (5 頁×場景 ＋ 查一檔 ＋ 2 帳戶態)；另加手機寬（≤ MOBILE_MAX_W）市場頁
-    # 每場景一個長字串壓力態（DEC-127，只有手機寬）
-    n_mobile = sum(1 for w, _h in MV.VIEWPORTS.values() if w <= MV.MOBILE_MAX_W)
-    assert report["summary"]["states"] == (len(MV.VIEWPORTS) * (len(PAGE_IDS) * len(SCENARIO_IDS) + len(SCENARIO_IDS) + 2)
-                                           + n_mobile * len(SCENARIO_IDS))
-    assert report["summary"]["failed"] == [], report["summary"]["failed"]
+    with require_browser()() as p:
+        b = launch_or_fail(p)
+        proc, url = MV.start_server(ROOT)
+        try:
+            for suffix in ("", "?ui2_dev=1&ui2_feed=fake&ui2_scenario=loaded&ui2_account=signed_in"):
+                pg = b.new_page(viewport={"width": 390, "height": 844})
+                pg.goto(url + "/" + suffix)
+                pg.wait_for_selector(".ui2-qa", timeout=40000)
+                pg.wait_for_selector('[data-ui2-scenario="real"]', timeout=30000)
+                for pid in PAGE_IDS:
+                    MV.click_nav(pg, PAGE_LABELS[pid])
+                    pg.wait_for_selector(f'[data-ui2-page="{pid}"][data-ui2-scenario="real"]', timeout=30000)
+                    st = pg.evaluate("""() => ({
+                        dev: !!document.querySelector('.st-key-ui2_dev_surface'),
+                        selects: document.querySelectorAll('[data-testid="stSelectbox"]').length,
+                        scenarios: [...new Set([...document.querySelectorAll('[data-ui2-scenario]')].map(e => e.dataset.ui2Scenario))],
+                        accounts: document.querySelectorAll('[data-ui2-account]').length,
+                        banner: (document.querySelector('.ui2-banner') || {innerText: ''}).innerText,
+                        text: document.body.innerText})""")
+                    ctx = (suffix, pid, st)
+                    assert st["dev"] is False and st["selects"] == 0 and st["scenarios"] == ["real"] and st["accounts"] == 0, ctx
+                    assert REAL_PREVIEW_BANNER_TEXT in st["banner"] and PREVIEW_BANNER_TEXT not in st["text"], ctx
+                    assert "FAKE" not in st["text"], ctx
+                pg.close()
+        finally:
+            proc.kill()
+            b.close()
+    for bad in ("fake", "FAKE", "both"):
+        with pytest.raises(ValueError):
+            MV.run_measurements("http://127.0.0.1:1", None, "none", feed=bad)       # FAKE 量測流程已移除（不連線即拒絕）
 
 
 @pytest.mark.slow
