@@ -26,7 +26,8 @@ from shared.ui2_contract import text as T
 from shared.ui2_contract.models import (
     CandleVM, FieldState, FieldVM, FreshnessInfo, JudgementState, KbarChartVM,
 )
-from shared.ui2_contract.pages import P4_MARKET, PAGE_IDS, SCENARIO_IDS
+from shared.ui2_contract.pages import P4_MARKET, PAGE_IDS
+from tests.fixtures.ui2_fake_contract import SCENARIO_IDS  # noqa: E402
 from src.services import allocation_service, market_twii_view_service as TWS
 from src.services.market_twii_view_service import TWII_SOURCE_TEXT, TwiiTrendView
 from src.services.ui2 import real_canonical as RC, real_feed as RF
@@ -955,7 +956,8 @@ def test_default_path_is_byte_identical_to_the_pre_change_baseline(monkeypatch):
         assert _sha(html) == _BASE_HTML_SHA[name], name
         assert html == H.kbar_chart_html(get_real_page_vm(P4_MARKET, b).context.kbar)
     snap = _feed(monkeypatch)
-    assert {p: _sha(repr(get_real_page_vm(p, snap))) for p in PAGE_IDS} == _BASE_VM_SHA
+    from tests.fixtures.ui2_vm_repr_baseline import legacy_repr          # No-Fake S3：補回已移除的兩個恆值欄位後，仍與原封不動的舊基準逐位相同
+    assert {p: _sha(legacy_repr(get_real_page_vm(p, snap))) for p in PAGE_IDS} == _BASE_VM_SHA
 
 
 @pytest.mark.parametrize("days", [60])

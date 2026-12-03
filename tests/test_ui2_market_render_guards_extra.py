@@ -18,7 +18,8 @@ import pytest
 
 from shared.ui2_contract import text as T
 from shared.ui2_contract.models import CardVM, FieldState, JudgementState, KbarChartVM
-from shared.ui2_contract.pages import P4_HOLD, P4_MARKET, SCENARIO_IDS
+from shared.ui2_contract.pages import P4_HOLD, P4_MARKET
+from tests.fixtures.ui2_fake_contract import SCENARIO_IDS  # noqa: E402
 from src.services import market_twii_view_service as TWS  # noqa: F401  (與 kbar 測試同源 fixture)
 from src.services.market_twii_view_service import TwiiTrendView
 from src.services.ui2 import market_vm, vm_common

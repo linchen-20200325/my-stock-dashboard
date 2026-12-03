@@ -17,8 +17,8 @@ from streamlit.testing.v1 import AppTest
 
 from shared.ui2_contract import diag as D
 from shared.ui2_contract.pages import P4_DATA, PAGE_IDS
-from shared.ui2_contract.text import (PREVIEW_BANNER_TEXT, REAL_PREVIEW_BANNER_NOTE,
-                                      REAL_PREVIEW_BANNER_TEXT)
+from shared.ui2_contract.text import REAL_PREVIEW_BANNER_NOTE, REAL_PREVIEW_BANNER_TEXT
+from tests.fixtures.ui2_fake_contract import PREVIEW_BANNER_TEXT  # noqa: E402
 from src.services import connection_diag_service as S
 from src.ui2.shell.app import lookup_flag_on
 

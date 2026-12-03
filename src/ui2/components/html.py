@@ -393,7 +393,7 @@ def ctxline_html(rows: tuple[FieldVM, ...]) -> str:
 
 
 def search_html(search: SearchBoxVM) -> str:
-    """搜尋框＋搜尋 CTA（Preview：disabled 示意；⛔ 真查詢）。同時是標的頁的主 CTA 錨點（q4）。"""
+    """搜尋框＋搜尋 CTA（Preview：disabled；⛔ 真查詢）。同時是標的頁的主 CTA 錨點（q4）。"""
     box = (f'<span class="ui2-searchbox" role="searchbox" aria-disabled="true" '
            f'aria-label="{escape(search.placeholder)}">🔍 {escape(search.placeholder)}</span>')
     reason = (f'<div class="ui2-cta__reason">{escape(search.cta.disabled_reason)}</div>'
@@ -442,7 +442,7 @@ def lookup_idle_html(lk: LookupResultVM) -> str:
 
 
 def lookup_result_html(lk: LookupResultVM) -> str:
-    """即時查一檔 FAKE 結果：Header（Neutral chip）→ 6 維 Snapshot → 加入觀察（disabled）→ session 隔離說明。"""
+    """即時查一檔結果（`queried=True`；Real 目前恆走 idle 路徑）：Header（Neutral chip）→ 6 維 Snapshot → 加入觀察（disabled）→ session 隔離說明。"""
     if not lk.queried:
         return lookup_idle_html(lk)
     chips = "".join(neutral_chip_html(c.text) for c in lk.chips)
@@ -645,11 +645,11 @@ TOP_ACCOUNT_LABEL = "帳號"
 
 
 def top_status_row_html(banner_text: str | None = None, banner_note: str = "", *, note_hidden_on_mobile: bool = False) -> str:
-    """頂部第一列：Active Sheet 狀態｜資料模式標示（FAKE 示意資料／Real-data Preview；DEC-146 方案 A 併入）｜帳號入口狀態。
+    """頂部第一列：Active Sheet 狀態｜資料模式標示（Real-data Preview；DEC-146 方案 A 併入）｜帳號入口狀態。
 
     Active Sheet／帳號：**零輸入、固定占位**（⛔ 讀 `ui2_account`／`ui2_dev`／query／session；⛔ 宣稱已登入／未登入／已選 Sheet）。
     `⬜ 尚未提供` 屬 **Capability 軸**（DEC-124／DEC-130；功能尚未接線）；不是按鈕、不可聚焦、不可觸發（正式 Auth／Sheet 契約之前）。
-    模式標示＝既有 `banner_html`（文字契約 `PREVIEW_BANNER_*`／`REAL_PREVIEW_BANNER_*` 不變；`role=note`），只是位置從頁首獨立一行
+    模式標示＝既有 `banner_html`（文字契約 `REAL_PREVIEW_BANNER_*` 不變；`role=note`），只是位置從頁首獨立一行
     併入本列（省下一個容器與其間距）。桌機（≥769px）本列單行（Sheet｜標示｜帳號）；手機本列固定分兩行
     （標示一行、Sheet／帳號一行；CSS 以固定高度讓位），⛔ 截斷或隱藏標示文字。"""
     chip = chip_html(TEXT_NOT_PROVIDED, ChipTone.NEUTRAL_INFO, axis="capability", state="not_provided")

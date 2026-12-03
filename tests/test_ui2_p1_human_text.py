@@ -23,12 +23,14 @@ import pytest
 from shared import regime_arbiter as RA
 from shared.ui2_contract import text as T
 from shared.ui2_contract.models import PageVM
-from shared.ui2_contract.pages import ACCOUNT_IDS, P4_ME, PAGE_IDS, SCENARIO_IDS
+from shared.ui2_contract.pages import P4_ME, PAGE_IDS
+from tests.fixtures.ui2_fake_contract import ACCOUNT_IDS, SCENARIO_IDS  # noqa: E402
 from tests.fixtures.ui2_preview_feed import get_preview_page_vm
 from src.services.ui2.real_canonical import (
     RealFeedSnapshot, RegimeFact, TwiiFact, get_real_page_vm,
 )
 from tests.fixtures.ui2_fake_harness import LAUNCHER as FAKE_LAUNCHER  # noqa: E402
+from tests.fixtures import ui2_fake_contract as FC  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 APP_UI2 = ROOT / "app_ui2.py"
@@ -283,11 +285,11 @@ def test_vocabulary_scanner_has_teeth():
 
 
 def test_banner_constants_are_one_liners_without_engineering_words():
-    assert hits_in(T.PREVIEW_BANNER_TEXT + T.PREVIEW_BANNER_NOTE) == []
+    assert hits_in(FC.PREVIEW_BANNER_TEXT + FC.PREVIEW_BANNER_NOTE) == []
     assert hits_in(T.REAL_PREVIEW_BANNER_NOTE) == []
-    assert "FAKE" in T.PREVIEW_BANNER_TEXT                   # FAKE 資料不得被誤認為真資料（示意資料標示保留）
+    assert "FAKE" in FC.PREVIEW_BANNER_TEXT                   # FAKE 資料不得被誤認為真資料（示意資料標示保留）
     assert T.REAL_PREVIEW_BANNER_TEXT == "Real-data Preview（非正式 production default）"   # 客戶 (11) 要求逐字
-    assert "\n" not in T.PREVIEW_BANNER_TEXT + T.PREVIEW_BANNER_NOTE + T.REAL_PREVIEW_BANNER_NOTE
+    assert "\n" not in FC.PREVIEW_BANNER_TEXT + FC.PREVIEW_BANNER_NOTE + T.REAL_PREVIEW_BANNER_NOTE
 
 
 def test_real_banner_note_is_the_approved_neutral_sentence():

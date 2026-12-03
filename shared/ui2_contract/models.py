@@ -197,7 +197,7 @@ class SectionVM:
 
 @dataclass(frozen=True)
 class SearchBoxVM:
-    """🎯 標的頁搜尋框（Preview 期為 disabled 示意；⛔ 真查詢／真資料 fetch）。"""
+    """🎯 標的頁搜尋框（Preview 期為 disabled；⛔ 真查詢／真資料 fetch）。"""
 
     placeholder: str
     name_search: FieldVM            # 名稱搜尋尚未提供（capability；FUI-NAME-SEARCH）
@@ -206,7 +206,7 @@ class SearchBoxVM:
 
 @dataclass(frozen=True)
 class LookupResultVM:
-    """🎯 即時查一檔的 FAKE 結果（Ad-hoc、session-only；⛔ 寫入持股／觀察／候選池／Sheet）。
+    """🎯 即時查一檔結果 VM（Ad-hoc、session-only；Real 目前恆為 `queried=False`；⛔ 寫入持股／觀察／候選池／Sheet）。
 
     `snapshot`＝6 維 Snapshot（state＋短句）；`add_watch_cta`＝加入觀察，Preview 恆 disabled。
     """
@@ -231,7 +231,7 @@ class ModeOptionVM:
 
 @dataclass(frozen=True)
 class TargetVM:
-    """🎯 標的頁：雙模式（市場精選／即時查一檔）＋搜尋框＋查一檔 FAKE 結果。
+    """🎯 標的頁：雙模式（市場精選／即時查一檔）＋搜尋框＋查一檔結果。
 
     兩個模式的內容**都在 `PageContext`**（Human UI 全量；**不是** Decision Context——Decision Digest 由 canonical
     services headless 組裝，Active Contract §8）；哪一個展開只由 `PresentationSlice.active_mode` 決定
@@ -242,18 +242,6 @@ class TargetVM:
     default_mode: str
     search: SearchBoxVM
     lookup: LookupResultVM
-
-
-@dataclass(frozen=True)
-class AccountVM:
-    """👤 我的頁帳戶／登入切換 skeleton（FAKE；⛔ 真 Google OAuth／Sheet 讀寫）。
-
-    `account_state`＝`signed_out`／`signed_in`／`unavailable`（連線事實，fake 場景維度；
-    **不是**資料語意態、capability 或判定結果）。`actions`＝管理動作（Preview 恆 disabled）。
-    """
-
-    account_state: str
-    actions: tuple[CtaVM, ...]
 
 
 #: 日 K 日期格式（ISO `YYYY-MM-DD`；字串升序＝日期升序）。
@@ -334,9 +322,8 @@ class PageContext:
     #: 📊 市場頁「今日主要風險」：L1，緊接第一屏之後、⛔ 被其他區塊插隊（Freeze §0.1.6-3）。
     main_risk: FieldVM | None = None
     target: TargetVM | None = None          # 🎯 標的頁專用
-    account: AccountVM | None = None        # 👤 我的頁專用
-    #: 📊 市場頁台股日 K 主圖（Issue #1099 PR-2）。None＝這個 feed 沒有提供日 K 事實（FAKE 示意軸恆為 None，
-    #: L5 照舊畫誠實空槽；⛔ FAKE K 棒）。
+    #: 📊 市場頁台股日 K 主圖（Issue #1099 PR-2）。None＝這個 feed 沒有提供日 K 事實
+    #: （L5 畫誠實空槽；⛔ 補 K 棒）。
     kbar: KbarChartVM | None = None
     #: 📊／💼「今日變化」Delta Strip 專用唯讀欄位（B-UI2-DELTA-BELOW；客戶 #1199 comment 7131915767／總管 7132044876）。
     #: 其他三頁（🎯 👤 🗂）恆為 None。沒有比較管線 ⇒ **恆為 capability `⬜ 尚未提供`＋原因**（建構時強制，見 `__post_init__`）；
@@ -371,7 +358,6 @@ class PageVM:
     page_id: str            # `shared.ia_nav4` 的 P4_* id
     title: str
     scenario_id: str
-    is_fake: bool
     context: PageContext
     slice: PresentationSlice
     banner_text: str | None = None

@@ -31,9 +31,8 @@ import pytest
 
 from shared.ui2_contract import text as T
 from shared.ui2_contract.models import CapabilityState, FieldState, FieldVM, FreshnessInfo, PageVM, SectionVM
-from shared.ui2_contract.pages import (
-    ACCOUNT_IDS, P4_DATA, P4_HOLD, P4_MARKET, P4_ME, PAGE_IDS, PAGE_LABELS, SCENARIO_IDS,
-)
+from shared.ui2_contract.pages import P4_DATA, P4_HOLD, P4_MARKET, P4_ME, PAGE_IDS, PAGE_LABELS
+from tests.fixtures.ui2_fake_contract import ACCOUNT_IDS, SCENARIO_IDS  # noqa: E402
 from shared.upstream_state import UPSTREAM_TEXT_FETCH_FAILED
 from src.services.ui2 import data_page as DP
 from tests.fixtures.ui2_preview_feed import get_preview_page_vm
@@ -306,7 +305,9 @@ def test_counts_follow_the_fixed_list_when_it_changes(monkeypatch):
 
 # ═══════════════════════════ N9 其餘四頁／既有輸出與 base 逐位相同
 def _vm_hash(vm: PageVM) -> str:
-    return hashlib.sha1(repr(vm).encode("utf-8")).hexdigest()[:16]
+    # No-Fake S3：`is_fake`／`account` 欄位自產品 VM 移除；補回舊 repr 的兩個恆值片段後與**原封不動的舊基準**比對（見 legacy_repr）
+    from tests.fixtures.ui2_vm_repr_baseline import legacy_repr
+    return hashlib.sha1(legacy_repr(vm).encode("utf-8")).hexdigest()[:16]
 
 
 #: 在 base（origin/main 2fd0773e）上以同一組 snapshot 計算的 `repr(PageVM)` 雜湊（前 16 碼）。key＝「{snapshot}|{page}」。

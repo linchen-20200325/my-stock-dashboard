@@ -19,7 +19,8 @@ import pytest
 
 from shared.ui2_contract import text as T
 from shared.ui2_contract.models import CardVM, FieldState, FreshnessInfo
-from shared.ui2_contract.pages import P4_HOLD, P4_MARKET, PAGE_IDS, SCENARIO_IDS
+from shared.ui2_contract.pages import P4_HOLD, P4_MARKET, PAGE_IDS
+from tests.fixtures.ui2_fake_contract import SCENARIO_IDS  # noqa: E402
 from tests.fixtures.ui2_preview_feed import get_preview_page_vm
 from src.ui2.components import html as H
 from src.ui2.shell import css as CSS

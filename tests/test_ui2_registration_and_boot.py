@@ -12,8 +12,9 @@ import textwrap
 
 import pytest
 
-from shared.ui2_contract.pages import PAGE_IDS, PAGE_LABELS, SCENARIO_IDS
-from shared.ui2_contract.text import PREVIEW_BANNER_TEXT
+from shared.ui2_contract.pages import PAGE_IDS, PAGE_LABELS
+from tests.fixtures.ui2_fake_contract import SCENARIO_IDS  # noqa: E402
+from tests.fixtures.ui2_fake_contract import PREVIEW_BANNER_TEXT  # noqa: E402
 from tests import test_c3_layering_guard as c3
 from tests.test_macro_v2_tab import TestStreamlitFloorCompatibility as _FloorBase
 from tests.fixtures.ui2_fake_harness import LAUNCHER as FAKE_LAUNCHER  # noqa: E402

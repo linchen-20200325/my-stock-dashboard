@@ -21,7 +21,8 @@ import pytest
 
 from shared.decision_digest_terms import MISSING_GLYPH, RISK_CAP_HIDDEN_WORDING, SECTION_LABELS
 from shared.ui2_contract.models import CapabilityState, PageVM
-from shared.ui2_contract.pages import ACCOUNT_IDS, P4_DATA, P4_HOLD, P4_MARKET, P4_ME, P4_TARGET, PAGE_IDS, SCENARIO_IDS
+from shared.ui2_contract.pages import P4_DATA, P4_HOLD, P4_MARKET, P4_ME, P4_TARGET, PAGE_IDS
+from tests.fixtures.ui2_fake_contract import ACCOUNT_IDS, SCENARIO_IDS  # noqa: E402
 from src.services.decision_digest_summary import build_rule_summary
 from tests.fixtures import ui2_scenarios as SC
 from tests.fixtures.ui2_preview_feed import get_preview_page_vm

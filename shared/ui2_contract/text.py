@@ -57,13 +57,8 @@ RISK_ERROR_FMT = "五桶風險摘要算不出來：{error}"
 TEXT_NOT_PROVIDED = "⬜ 尚未提供"
 TEXT_NOT_PROVIDED_AGGREGATOR = "⬜ 尚未提供（待系統動作整合）"
 
-#: FAKE 示意資料單行標示（P1：去工程字樣；仍必須讓 FAKE 資料不被誤認為真資料，DEC-126 前既有規則）。
-#: ⛔ 含 `Preview`／`fake data` 等開發字樣；開發用 Preview 控制見 `?ui2_dev=1` 開發面。
-PREVIEW_BANNER_TEXT = "示意資料（FAKE）"
-PREVIEW_BANNER_NOTE = "非真實行情、持股或建議"
-
 #: Real-data 單行標示（客戶 (11) A3／2026-11-03 Real Feed 指示：標明 Real-data Preview／非正式 production default；
-#: P1：縮為單行、不再帶工程句）。⛔ 與 FAKE 標示共用：兩者必須一眼可分（`is_fake` 決定用哪一個）。
+#: P1：縮為單行、不再帶工程句）。
 REAL_PREVIEW_BANNER_TEXT = "Real-data Preview（非正式 production default）"
 REAL_PREVIEW_BANNER_NOTE = "目前僅部分台股資料已接入；各項指標請以卡片顯示的資料日與狀態為準。"
 #: Real 讀取整體失敗（`read_real_snapshot` 拋 Exception）時五頁共用的固定警示（#1204；ChatGPT 定稿，逐字）。
@@ -72,9 +67,6 @@ REAL_FEED_DEGRADED_TEXT = "⚠️ 真實資料讀取失敗，數值已隱藏。"
 #: 「規則分支 id」型 provenance 的來源前綴：它是規則分支識別，不是資料來源（Active Contract §8）。
 #: 值留在 `FieldVM.freshness.source`；UI 不把它畫成「來源」chip（P1）。
 RULE_BRANCH_SOURCE_PREFIX = "規則分支 id："
-
-#: 資料來源欄位的 FAKE 前綴（避免 fake 值被誤認為真來源）。
-FAKE_SOURCE_PREFIX = "FAKE"
 
 #: **正式資料語意**五態允許的 L1 字樣前綴。key 為 `FieldState.value`（恰五個；DEC-124）。
 #: 三張表（資料語意／判定結果／capability）互斥：同一字樣不得出現在兩處（見 tests/test_ui2_guards.py）。

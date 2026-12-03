@@ -23,10 +23,8 @@ import pytest
 
 from shared.ui2_contract import text as T
 from shared.ui2_contract.models import CapabilityState, FieldState, FieldVM, JudgementState, PageVM
-from shared.ui2_contract.pages import (
-    ACCOUNT_IDS, ACCOUNT_SIGNED_IN, ACCOUNT_SIGNED_OUT, ACCOUNT_UNAVAILABLE, MODE_CURATED, MODE_IDS,
-    MODE_LABELS, MODE_LOOKUP, P4_HOLD, P4_ME, P4_MARKET, P4_TARGET, PAGE_IDS, SCENARIO_IDS,
-)
+from shared.ui2_contract.pages import MODE_CURATED, MODE_IDS, MODE_LABELS, MODE_LOOKUP, P4_HOLD, P4_ME, P4_MARKET, P4_TARGET, PAGE_IDS
+from tests.fixtures.ui2_fake_contract import ACCOUNT_IDS, ACCOUNT_SIGNED_IN, ACCOUNT_SIGNED_OUT, ACCOUNT_UNAVAILABLE, SCENARIO_IDS  # noqa: E402
 from src.services.ui2 import vm_common
 from tests.fixtures.ui2_preview_feed import build_market_page_vm, build_page_vm as fixture_build_page_vm
 from tests.fixtures.ui2_preview_feed import get_preview_page_vm

@@ -44,7 +44,7 @@ def render_fake_controls() -> None:
     """測試用場景／帳戶切換（舊開發面的測試版；沒有「資料來源」選項——本 harness 恆為夾具來源）。"""
     import streamlit as st
 
-    from shared.ui2_contract.pages import ACCOUNT_IDS, SCENARIO_IDS
+    from tests.fixtures.ui2_fake_contract import ACCOUNT_IDS, SCENARIO_IDS
     st.markdown(_CSS, unsafe_allow_html=True)
     with st.container(key=KEY_DEV_SURFACE):
         st.markdown(f'<div class="ui2-dev__head" data-ui2-dev="1">{HARNESS_TITLE}</div>', unsafe_allow_html=True)
@@ -61,7 +61,7 @@ def installed(*, controls: bool = True):
 
     import src.ui2.shell as shell_pkg
     import src.ui2.shell.app as shell
-    from shared.ui2_contract.pages import ACCOUNT_SIGNED_IN
+    from tests.fixtures.ui2_fake_contract import ACCOUNT_SIGNED_IN
     from tests.fixtures.ui2_preview_feed import DEFAULT_SCENARIO, get_preview_page_vm
 
     def _fake_vm(page_id, _snapshot, mode=None):
@@ -72,7 +72,7 @@ def installed(*, controls: bool = True):
 
     # 夾具軸要維持**舊 FAKE 殼的外觀**（橫幅旁註＝FAKE 旁註、手機不畫 Real 註腳），這樣 FAKE 場景的版面量測（首屏餘裕等）仍有意義；
     # 這些差異過去由產品殼的 `vm.is_fake` 分支負責，現在殼沒有 FAKE 分支，改由 harness 在殼的呼叫點換掉（只在 launcher／測試內）。
-    from shared.ui2_contract.text import PREVIEW_BANNER_NOTE
+    from tests.fixtures.ui2_fake_contract import PREVIEW_BANNER_NOTE
     orig_status_row = shell.top_status_row_html
 
     def _fake_status_row(banner_text, note, note_hidden_on_mobile=True):

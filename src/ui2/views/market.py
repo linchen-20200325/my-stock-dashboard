@@ -9,12 +9,12 @@
 
 P2 實作形態（線框 F-5 (ii)）：OneBrain 取 VM 既有 L1 section 原樣渲染（`section_l1_html`），只是畫的位置前移；
 `render_sections(skip={"onebrain"})` 仍被呼叫（其餘區塊與 L2／L3 呈現政策不變，`test_render_policy_guard_has_teeth` 保有牙）。
-空槽與 SPEC 全在 view 內以既有字樣／TWII 卡 freshness 組成；VM／canonical／scenarios 0 變更。
+空槽與 SPEC 全在 view 內以既有字樣／TWII 卡 freshness 組成；VM／canonical 0 變更。
 
 期間切換（2026-11-26；#1199 留言 7186846291／7186895108 客戶 R16 具名授權）：VM 帶日 K 事實（＝Real-data Preview）時，圖（含圖例、圖內附註、
 資料日）之後、「今日變化」之前，加一組**圖外**原生 `st.radio`（horizontal，列標籤「期間」，選項「20 日／60 日」，預設 20；R20 客戶取代前版：120 日另案）。
 本檔只畫 widget、不讀資料；所選值由殼（`shell/app.py`）讀 session 後傳給 feed（`read_real_snapshot(days=)`）。
-FAKE（VM 無日 K 事實＝誠實空槽）與其他頁不渲染本 widget。⛔ 252／縮放／捲動／降採樣；⛔ 圖 SVG／HTML 內任何控制項。
+VM 無日 K 事實（誠實空槽）與其他頁不渲染本 widget。⛔ 252／縮放／捲動／降採樣；⛔ 圖 SVG／HTML 內任何控制項。
 """
 from __future__ import annotations
 
@@ -55,10 +55,10 @@ def render(vm: PageVM) -> None:
     # Issue #1108（方向 B）：台股 Primary（日 K 主圖／誠實空槽）→ 核心指標卡 → 🤖 OneBrain Outlook（內容不變，只動位置）。
     # 台股 Primary 誠實空槽＋一行 SPEC（來源／資料日＝TWII 卡 freshness）。
     # Issue #1099 PR-2（DEC-156）：VM 帶日 K 事實（Real-data Preview）時，同一位置改畫日 K 主圖（含灰／紅誠實狀態）；
-    # 沒有日 K 事實（FAKE 示意軸）→ 照舊誠實空槽（⛔ FAKE K 棒）。
+    # 沒有日 K 事實 → 照舊誠實空槽（⛔ 假 K 棒）。
     twii = next((c for c in vm.context.cards if c.card_id == TWII_CARD_ID), None)
     _md(kbar_chart_html(vm.context.kbar) if vm.context.kbar is not None else primary_slot_html(twii))
-    if vm.context.kbar is not None:       # 期間切換：只在日 K 事實存在時（Real；含紅／灰態——整窗錯誤時仍可切）；FAKE／空槽沒有
+    if vm.context.kbar is not None:       # 期間切換：只在日 K 事實存在時（Real；含紅／灰態——整窗錯誤時仍可切）；空槽沒有
         _kbar_period_picker()
     # B-UI2-DELTA-BELOW（D1＝BELOW）：「今日變化」（唯讀、恆不可比較）在 Primary 之後、核心指標卡之前；位置在量測錨點之下，不影響 L1／Primary 的首屏餘裕。
     if vm.context.delta is not None:

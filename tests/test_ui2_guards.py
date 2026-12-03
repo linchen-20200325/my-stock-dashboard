@@ -24,13 +24,15 @@ from shared.ui2_contract import text as T
 from shared.ui2_contract.models import (
     CapabilityState, CardVM, FieldState, FieldVM, FreshnessInfo, JudgementState, PageVM,
 )
-from shared.ui2_contract.pages import PAGE_IDS, SCENARIO_IDS
+from shared.ui2_contract.pages import PAGE_IDS
+from tests.fixtures.ui2_fake_contract import SCENARIO_IDS  # noqa: E402
 from shared.ui2_contract.tones import ChipTone
 from src.services.ui2 import market_vm, vm_common
 from tests.fixtures.ui2_preview_feed import (  # noqa: E402
     build_market_page_vm as fixture_build_market_page_vm, build_page_vm as fixture_build_page_vm, get_preview_page_vm)
 from tests.fixtures.ui2_scenarios import fake_canonical
 from src.ui2.components import html as H
+from tests.fixtures import ui2_fake_contract as FC  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 
@@ -921,12 +923,12 @@ def test_risk_cap_is_always_undeterminable_and_exposure_is_never_invented(page, 
 @pytest.mark.parametrize("scenario", SCENARIO_IDS)
 def test_everything_is_labelled_fake(page, scenario):
     vm = get_preview_page_vm(page, scenario)
-    assert vm.is_fake and vm.banner_text == T.PREVIEW_BANNER_TEXT
+    assert vm.is_fake and vm.banner_text == FC.PREVIEW_BANNER_TEXT
     for f in _all_fields(vm):
         if f.freshness.as_of is not None:
-            assert f.freshness.as_of.startswith(T.FAKE_SOURCE_PREFIX)
+            assert f.freshness.as_of.startswith(FC.FAKE_SOURCE_PREFIX)
         if f.freshness.source is not None:
-            assert f.freshness.source.startswith(T.FAKE_SOURCE_PREFIX)
+            assert f.freshness.source.startswith(FC.FAKE_SOURCE_PREFIX)
 
 
 def test_primary_cta_is_disabled_in_preview():

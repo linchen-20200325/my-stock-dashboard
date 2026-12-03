@@ -33,9 +33,8 @@ from shared import regime_arbiter as RA
 from shared.allocation_decision import REGIME_LABEL
 from shared.ui2_contract import text as T
 from shared.ui2_contract.models import CapabilityState, FieldState, FieldVM, JudgementState, PageVM
-from shared.ui2_contract.pages import (
-    FEED_IDS, P4_DATA, P4_HOLD, P4_ME, P4_MARKET, P4_TARGET, PAGE_IDS, SCENARIO_IDS, SCENARIO_REAL,
-)
+from shared.ui2_contract.pages import P4_DATA, P4_HOLD, P4_ME, P4_MARKET, P4_TARGET, PAGE_IDS, SCENARIO_REAL
+from tests.fixtures.ui2_fake_contract import FEED_IDS, SCENARIO_IDS  # noqa: E402
 from src.services import allocation_service, market_twii_view_service as TWS
 from src.services.market_twii_view_service import TWII_SOURCE_TEXT, TwiiTrendView
 from src.services.ui2 import real_canonical as RC, real_feed as RF, vm_common
@@ -44,6 +43,7 @@ from src.services.ui2.real_canonical import RealFeedSnapshot, RegimeFact, TwiiFa
 from tests.fixtures.ui2_fake_harness import LAUNCHER as FAKE_LAUNCHER
 from tests.test_ui2_guards import _FORBIDDEN_ACTION_WORDS, _FORBIDDEN_TERMS, _all_fields, _texts
 from tests.ui2_viewport import measure_viewport as MV
+from tests.fixtures import ui2_fake_contract as FC  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 APP_UI2 = ROOT / "app_ui2.py"
@@ -351,13 +351,13 @@ def _all_strings(obj) -> list[str]:
 def test_real_vms_never_carry_fake_labels_anywhere():
     vms = _vms(RF.read_real_snapshot())
     for p, vm in vms.items():
-        assert not vm.is_fake and vm.scenario_id == SCENARIO_REAL
-        assert vm.banner_text == T.REAL_PREVIEW_BANNER_TEXT != T.PREVIEW_BANNER_TEXT
+        assert not getattr(vm, "is_fake", False) and vm.scenario_id == SCENARIO_REAL
+        assert vm.banner_text == T.REAL_PREVIEW_BANNER_TEXT != FC.PREVIEW_BANNER_TEXT
         for s in _all_strings(vm):
             assert "FAKE" not in s, f"{p}: real VM 出現 FAKE 字樣 {s!r}"
         for f in _all_fields(vm):
             for v in (f.freshness.source, f.freshness.as_of):
-                assert v is None or not v.startswith(T.FAKE_SOURCE_PREFIX)
+                assert v is None or not v.startswith(FC.FAKE_SOURCE_PREFIX)
 
 
 def test_fake_vms_still_carry_fake_labels():
@@ -365,11 +365,11 @@ def test_fake_vms_still_carry_fake_labels():
     for p in PAGE_IDS:
         for sc in SCENARIO_IDS:
             vm = get_preview_page_vm(p, sc)
-            assert vm.is_fake and vm.banner_text == T.PREVIEW_BANNER_TEXT
+            assert vm.is_fake and vm.banner_text == FC.PREVIEW_BANNER_TEXT
             for f in _all_fields(vm):
                 if f.freshness.source is not None:
                     seen += 1
-                    assert f.freshness.source.startswith(T.FAKE_SOURCE_PREFIX)
+                    assert f.freshness.source.startswith(FC.FAKE_SOURCE_PREFIX)
     assert seen > 0
 
 
@@ -575,7 +575,7 @@ def test_real_vm_context_is_independent_of_presentation_slice():
 
 def test_real_me_page_does_not_pretend_to_know_the_account():
     vm = get_real_page_vm(P4_ME, RF.read_real_snapshot())
-    assert vm.context.account is None
+    assert not hasattr(vm.context, "account") and not hasattr(vm, "is_fake")        # No-Fake S3：產品 VM 連帳戶／FAKE 旗標欄位都沒有
     assert vm.context.first_screen.current_state.capability is CapabilityState.NOT_PROVIDED
 
 
@@ -602,7 +602,8 @@ def test_snapshot_requires_exactly_value_or_error():
 # §6 no-write proof（runtime／檔案系統／網路）
 # ════════════════════════════════════════════════════════════════════
 #: 殼允許寫入的 session key（純 UI 控制；明列）。其餘任何 key 的寫入＝失敗。
-ALLOWED_UI2_WRITES = frozenset({"ui2_page", "ui2_scenario", "ui2_account", "ui2_feed", "ui2_target_mode"})
+#: No-Fake（R23.177）只收窄、不新增：`ui2_scenario`／`ui2_account` 屬已移除的示意軸（只存在於測試夾具的 launcher），產品殼不得寫入。
+ALLOWED_UI2_WRITES = frozenset({"ui2_page", "ui2_feed", "ui2_target_mode"})
 #: #1110 D-T2：session_state **存在的 key** 另允許資料頁「檢查連線」按鈕的 widget 狀態 `ui2_diag_run`＋點擊後的安全枚舉報告
 #: `ui2_diag_report`（本測試不點擊故後者不會出現）。**程式寫入紀錄（ALLOWED_UI2_WRITES）不放寬**。
 ALLOWED_UI2_STATE_KEYS = ALLOWED_UI2_WRITES | {"ui2_diag_run", "ui2_diag_report"}
@@ -746,7 +747,7 @@ def test_default_feed_is_real_after_d2a():
     at = _at()
     blob = _blob(at)
     assert not at.exception and at.session_state["ui2_feed"] == "real"
-    assert T.REAL_PREVIEW_BANNER_TEXT in blob and T.PREVIEW_BANNER_TEXT not in blob and "FAKE" not in blob
+    assert T.REAL_PREVIEW_BANNER_TEXT in blob and FC.PREVIEW_BANNER_TEXT not in blob and "FAKE" not in blob
     assert f'data-ui2-scenario="{SCENARIO_REAL}"' in blob and len(at.selectbox) == 0
 
 
@@ -768,7 +769,7 @@ def test_real_mode_renders_every_page_with_the_real_banner(monkeypatch):
         blob = _blob(at)
         assert not at.exception
         assert T.REAL_PREVIEW_BANNER_TEXT in blob and T.REAL_PREVIEW_BANNER_NOTE in blob
-        assert T.PREVIEW_BANNER_TEXT not in blob and "FAKE" not in blob
+        assert FC.PREVIEW_BANNER_TEXT not in blob and "FAKE" not in blob
         assert blob.count('class="ui2-banner"') == 1           # P1：單行標示，只此一個
         assert f'data-ui2-scenario="{SCENARIO_REAL}"' in blob
     at.radio(key="ui2_page").set_value(P4_MARKET).run(timeout=60)
@@ -827,7 +828,7 @@ def test_real_banner_evaluator_has_teeth():
     def fails(**kw):
         return MV.evaluate({**copy.deepcopy(base), **kw})["real_feed_banner_on_top"]
     assert fails() == []
-    assert fails(banner_text=T.PREVIEW_BANNER_TEXT + " x")                    # FAKE 標示 → 紅
+    assert fails(banner_text=FC.PREVIEW_BANNER_TEXT + " x")                    # FAKE 標示 → 紅
     assert fails(banner_text=None)                                             # 缺 banner → 紅
     assert fails(title=dict(base["title"], banner_bottom=base["title"]["top"] + 30))   # 不在頁首 → 紅
     assert MV.evaluate({**copy.deepcopy(base), "feed": "fake", "banner_text": None})["real_feed_banner_on_top"] == []
@@ -1366,7 +1367,7 @@ def test_1202_g1_shell_survives_read_real_snapshot_raising(monkeypatch, page):
     assert "23,456" not in blob
     assert regime_label_residue(blob, page) == []                                # 無位階字樣殘留（🗂 第 4 列核准文案為唯一精確例外）
     assert "<svg" not in blob and "<rect" not in blob                            # 無日 K 圖（僅剩既有 Unavailable 說明）
-    assert T.REAL_PREVIEW_BANNER_TEXT in blob and "FAKE" not in blob and T.PREVIEW_BANNER_TEXT not in blob
+    assert T.REAL_PREVIEW_BANNER_TEXT in blob and "FAKE" not in blob and FC.PREVIEW_BANNER_TEXT not in blob
     # 警示位於導覽（橫幅）之後、本頁第一屏內容之前
     assert blob.index(T.REAL_PREVIEW_BANNER_TEXT) < blob.index(T.REAL_FEED_DEGRADED_TEXT)
     assert blob.index(T.REAL_FEED_DEGRADED_TEXT) < blob.index(f'data-ui2-scenario="{SCENARIO_REAL}"')

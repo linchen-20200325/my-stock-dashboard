@@ -1,6 +1,6 @@
 """📊 市場頁第一屏 VM builder（純函式範例）。
 
-輸入＝canonical dict（Preview 期＝`scenarios` 的 FAKE dict；日後＝既有 services 輸出經 feed 原樣帶出）。
+輸入＝canonical dict（既有 services 輸出經 feed 原樣帶出）。
 輸出＝`PageVM`。
 
 ⛔ 本檔**不**：聚合動作、由 regime 推導「是否需要行動」（Gate §4.4 X11）、新增門檻／分支、

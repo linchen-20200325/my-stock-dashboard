@@ -36,9 +36,8 @@ import pytest
 from shared import regime_arbiter as RA
 from shared.ui2_contract import text as T
 from shared.ui2_contract.models import CapabilityState, FieldState, FieldVM, JudgementState, PageVM
-from shared.ui2_contract.pages import (
-    ACCOUNT_IDS, MODE_LOOKUP, P4_HOLD, P4_MARKET, P4_ME, P4_TARGET, PAGE_IDS, SCENARIO_IDS,
-)
+from shared.ui2_contract.pages import MODE_LOOKUP, P4_HOLD, P4_MARKET, P4_ME, P4_TARGET, PAGE_IDS
+from tests.fixtures.ui2_fake_contract import ACCOUNT_IDS, SCENARIO_IDS  # noqa: E402
 from tests.fixtures.ui2_preview_feed import get_preview_page_vm
 from src.services.ui2.real_canonical import get_real_page_vm
 from src.ui2.views import _page

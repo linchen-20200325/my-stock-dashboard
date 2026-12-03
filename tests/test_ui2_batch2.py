@@ -22,12 +22,14 @@ from shared.ui2_contract import text as T
 from shared.ui2_contract.models import (
     CapabilityState, CtaVM, FieldState, FieldVM, FreshnessInfo, JudgementState, status_prefixes_for,
 )
-from shared.ui2_contract.pages import PAGE4_LABELS, PAGE_IDS, PAGE_LABELS, SCENARIO_IDS
+from shared.ui2_contract.pages import PAGE4_LABELS, PAGE_IDS, PAGE_LABELS
+from tests.fixtures.ui2_fake_contract import SCENARIO_IDS  # noqa: E402
 from tests.fixtures.ui2_preview_feed import get_preview_page_vm
 from src.ui2.components import html as H
 from src.ui2.shell.css import CSS
 from tests.ui2_viewport import measure_viewport as MV
 from tests.fixtures.ui2_fake_harness import LAUNCHER as FAKE_LAUNCHER  # noqa: E402
+from tests.fixtures import ui2_fake_contract as FC  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 APP_SRC = (ROOT / "src" / "ui2" / "shell" / "app.py").read_text(encoding="utf-8")
@@ -138,8 +140,8 @@ def test_w1_top_row_is_fixed_placeholder_not_login():
     for bad in ("<button", "<input", "<a ", "href=", "onclick", "已登入", "signed"):
         assert bad not in base, bad
     # 模式標示併入第一列時，Sheet／帳號兩個占位不變
-    withb = H.top_status_row_html(T.PREVIEW_BANNER_TEXT, T.PREVIEW_BANNER_NOTE)
-    assert withb.count(T.TEXT_NOT_PROVIDED) == 2 and T.PREVIEW_BANNER_TEXT in withb and T.PREVIEW_BANNER_NOTE in withb
+    withb = H.top_status_row_html(FC.PREVIEW_BANNER_TEXT, FC.PREVIEW_BANNER_NOTE)
+    assert withb.count(T.TEXT_NOT_PROVIDED) == 2 and FC.PREVIEW_BANNER_TEXT in withb and FC.PREVIEW_BANNER_NOTE in withb
     import ast
     import inspect
     import textwrap

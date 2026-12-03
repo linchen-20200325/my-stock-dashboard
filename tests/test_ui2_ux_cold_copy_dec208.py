@@ -32,13 +32,13 @@ import pytest
 
 from shared.ui2_contract import text as T
 from shared.ui2_contract.models import CtaVM
-from shared.ui2_contract.pages import (
-    MODE_CURATED, MODE_LOOKUP, P4_DATA, P4_HOLD, P4_ME, P4_MARKET, P4_TARGET, PAGE_IDS, SCENARIO_IDS,
-)
+from shared.ui2_contract.pages import MODE_CURATED, MODE_LOOKUP, P4_DATA, P4_HOLD, P4_ME, P4_MARKET, P4_TARGET, PAGE_IDS
+from tests.fixtures.ui2_fake_contract import SCENARIO_IDS  # noqa: E402
 from tests.fixtures.ui2_preview_feed import get_preview_page_vm
 from tests.fixtures.ui2_scenarios import fake_canonical
 from src.ui2.components.html import search_html
 from tests.fixtures.ui2_fake_harness import LAUNCHER as FAKE_LAUNCHER  # noqa: E402
+from tests.fixtures import ui2_fake_contract as FC  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 APP_UI2 = ROOT / "app_ui2.py"
@@ -205,7 +205,7 @@ def test_r2_fake_cold_keeps_honest_disabled_cta_and_structure(page, cta_label, q
     # 未載入 chip（灰）仍在
     assert T.TEXT_NOT_LOADED in nodes
     # FAKE banner 仍在
-    assert T.PREVIEW_BANNER_TEXT in nodes
+    assert FC.PREVIEW_BANNER_TEXT in nodes
     if page != P4_MARKET:
         return
     # 📊「下一步」列仍在，且內容為既有 capability 欄（⛔「按 🚀 更新」）

@@ -10,8 +10,9 @@ from __future__ import annotations
 
 from html import escape
 
-from shared.ui2_contract.models import AccountVM, PageVM
+from shared.ui2_contract.models import PageVM
 from src.ui2.components.html import cta_html, first_screen_html
+from tests.fixtures.ui2_fake_contract import AccountVM
 from src.ui2.views._page import _md, render_cards, render_sections, render_title
 
 #: 帳戶示意態的人話標示（FAKE 場景；⛔ 不是登入證據）。
@@ -36,7 +37,7 @@ def account_actions_html(account: AccountVM) -> str:
 
 
 def render_me(vm: PageVM) -> None:
-    acc = vm.context.account
+    acc = getattr(vm.context, "account", None)      # 夾具 VM（FakePageContext）才有；Real VM 沒有
     render_title(vm, account=acc.account_state if acc else "")
     _md(first_screen_html(vm.context.first_screen))      # ① 連線狀態 ② 連線異常 ③ 下一步 ④ 主 CTA
     if acc is not None:

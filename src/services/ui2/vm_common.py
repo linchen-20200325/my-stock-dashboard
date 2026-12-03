@@ -14,12 +14,12 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from shared.ui2_contract.models import (
-    AccountVM, CandleVM, CapabilityState, CardVM, ChipVM, CtaVM, FieldState, FieldVM, FirstScreenVM,
+    CandleVM, CapabilityState, CardVM, ChipVM, CtaVM, FieldState, FieldVM, FirstScreenVM,
     FreshnessInfo, JudgementState, KbarChartVM, LookupResultVM, ModeOptionVM, PageContext, PageVM,
     PresentationSlice, SearchBoxVM, SectionVM, TargetVM,
 )
 from shared.ui2_contract.pages import (
-    ACCOUNT_IDS, MODE_CURATED, MODE_IDS, P4_ME, P4_MARKET, P4_TARGET, SCENARIO_IDS, SCENARIO_REAL,
+    MODE_CURATED, MODE_IDS, P4_MARKET, P4_TARGET, SCENARIO_REAL,
 )
 from shared.ui2_contract.tones import ChipTone
 from shared.ui2_contract.text import (
@@ -46,7 +46,7 @@ PAGES_WITH_DELTA = frozenset({"p4_market", "p4_hold"})
 
 def delta_not_comparable_field() -> FieldVM:
     """「今日變化」恆為 capability `⬜ 尚未提供`＋原因（無比較管線／同口徑前次快照）。
-    ⛔ 讀取任何資料、⛔ 計算變化、⛔ 帶值／freshness、⛔ 補 0；Real 與 FAKE 共用同一份（不含任何 FAKE 前綴，Real 不借用 FAKE）。"""
+    ⛔ 讀取任何資料、⛔ 計算變化、⛔ 帶值／freshness、⛔ 補 0。"""
     return FieldVM(DELTA_LABEL, None, None, TEXT_NOT_PROVIDED, DELTA_NOT_PROVIDED_DETAIL, FreshnessInfo(),
                    capability=CapabilityState.NOT_PROVIDED)
 
@@ -126,14 +126,6 @@ def target_from_canonical(spec: Spec) -> TargetVM:
             queried=bool(lk.get("queried", True))))
 
 
-def account_from_canonical(spec: Spec) -> AccountVM:
-    st_ = str(spec["account_state"])
-    if st_ not in ACCOUNT_IDS:
-        raise ValueError(f"未知帳戶狀態 {st_!r}（允許 {ACCOUNT_IDS}）")
-    return AccountVM(account_state=st_, actions=tuple(
-        cta_from_spec(a, "登入與 Sheet 操作尚未開放") for a in spec["actions"]))
-
-
 def kbar_from_spec(spec: Spec) -> KbarChartVM:
     """📊 台股日 K canonical spec → `KbarChartVM`（Issue #1099 PR-2）。原樣搬運（⛔ 補棒、⛔ 排序／去重修補——
     不合法交給 `CandleVM`／`KbarChartVM` 建構時 raise）。"""
@@ -156,13 +148,13 @@ def aggregator_pending_field(label: str) -> FieldVM:
 
 
 def _banner_for(canonical: Spec) -> str | None:
-    """頁首標示：Real-data Preview（`scenario`＝`real`）→ `REAL_PREVIEW_BANNER_TEXT`；其餘 None。
-    No-Fake（R23.177）：產品不接受 `is_fake` canonical——任何標成 FAKE 的 canonical 一律 Fail Loud。"""
+    """頁首標示：Real-data Preview（`scenario`＝`real`）→ `REAL_PREVIEW_BANNER_TEXT`；沒有場景 → None。
+    No-Fake（R23.177）：產品只有 Real 一條軸——標成 `is_fake` 的 canonical、或 `real` 以外的場景 id 一律 Fail Loud。"""
     if bool(canonical.get("is_fake", False)):
         raise ValueError("產品 VM builder 不接受 is_fake canonical（No-Fake R23.177：產品零假資料）")
     scenario = canonical.get("scenario")
-    if scenario in SCENARIO_IDS:
-        raise ValueError(f"非 Real canonical 不得使用場景 id {scenario!r}（只有 {SCENARIO_REAL!r} 軸）")
+    if scenario is not None and scenario != SCENARIO_REAL:
+        raise ValueError(f"非 Real canonical 不得使用場景 id {scenario!r}（產品只有 {SCENARIO_REAL!r} 軸）")
     return REAL_PREVIEW_BANNER_TEXT if scenario == SCENARIO_REAL else None
 
 
@@ -172,8 +164,10 @@ def build_page_vm(canonical: Spec, *, top_n: int | None = None, mode: str | None
     banner = _banner_for(canonical)
     if canonical.get("delta") is not None:        # 沒有比較管線：VM 不接收任何「變化」輸入（⛔ 算 Diff／接比較 producer）
         raise ValueError(f"{page}: canonical 不得提供 delta（今日變化恆不可比較；比較管線未開放）")
+    if canonical.get("account") is not None:
+        raise ValueError(f"{page}: canonical 不得提供 account（產品沒有帳戶示意態；No-Fake R23.177）")
     for key, only in (("conclusion", P4_MARKET), ("main_risk", P4_MARKET), ("kbar", P4_MARKET),
-                      ("target", P4_TARGET), ("account", P4_ME)):
+                      ("target", P4_TARGET)):
         if canonical.get(key) is not None and page != only:
             raise ValueError(f"{page}: canonical 不得提供 {key}（僅 {only} 頁）")
     if mode is not None and mode not in MODE_IDS:
@@ -202,8 +196,6 @@ def build_page_vm(canonical: Spec, *, top_n: int | None = None, mode: str | None
     sections = tuple(section_from_spec(s) for s in canonical.get("sections", ()))
     target = (target_from_canonical(canonical["target"])
               if canonical.get("target") is not None else None)
-    account = (account_from_canonical(canonical["account"])
-               if canonical.get("account") is not None else None)
     ids = tuple(c.card_id for c in cards)
     visible = ids if top_n is None else ids[: max(int(top_n), 0)]
     active_mode = None
@@ -213,12 +205,11 @@ def build_page_vm(canonical: Spec, *, top_n: int | None = None, mode: str | None
             visible = ()            # 查一檔模式：精選收合（呈現切片；context.cards 不變）
     return PageVM(
         page_id=page, title=str(canonical["title"]), scenario_id=str(canonical["scenario"]),
-        is_fake=bool(canonical.get("is_fake", False)),
         context=PageContext(
             first_screen=first, cards=cards, sections=sections,
             main_risk=(field_from_spec(canonical["main_risk"])
                        if canonical.get("main_risk") is not None else None),
-            target=target, account=account,
+            target=target,
             kbar=(kbar_from_spec(canonical["kbar"]) if canonical.get("kbar") is not None else None),
             delta=delta_not_comparable_field() if page in PAGES_WITH_DELTA else None),
         slice=PresentationSlice(top_n=top_n, visible_card_ids=visible, active_mode=active_mode),

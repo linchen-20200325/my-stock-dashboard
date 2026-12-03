@@ -1150,10 +1150,8 @@ def run_measurements(url: str, out: Path | None, shots: str = "all", server_pyth
     if feed == "real":
         return _run_real(url, out, shots, server_python, streamlit_version)
 
-    from shared.ui2_contract.pages import (
-        ACCOUNT_SIGNED_IN, ACCOUNT_SIGNED_OUT, ACCOUNT_UNAVAILABLE, MODE_LABELS, MODE_LOOKUP,
-        P4_ME, P4_MARKET, P4_TARGET, PAGE_LABELS, PAGE_IDS, SCENARIO_IDS, SCENARIO_LOADED,
-    )
+    from shared.ui2_contract.pages import MODE_LABELS, MODE_LOOKUP, P4_ME, P4_MARKET, P4_TARGET, PAGE_LABELS, PAGE_IDS
+    from tests.fixtures.ui2_fake_contract import ACCOUNT_SIGNED_IN, ACCOUNT_SIGNED_OUT, ACCOUNT_UNAVAILABLE, SCENARIO_IDS, SCENARIO_LOADED
     from tests.fixtures.ui2_fake_harness import ACCOUNT_LABELS as _ACCOUNT_LABELS, SCENARIO_LABELS as _SCENARIO_LABELS
 
     results: list[dict] = []

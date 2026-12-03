@@ -24,7 +24,8 @@ import pytest
 
 from shared import twii_ohlc_contract as OC
 from shared.ui2_contract.models import FieldState
-from shared.ui2_contract.pages import P4_MARKET, PAGE_IDS, SCENARIO_IDS
+from shared.ui2_contract.pages import P4_MARKET, PAGE_IDS
+from tests.fixtures.ui2_fake_contract import SCENARIO_IDS  # noqa: E402
 from src.data.macro import macro_cache_reader as R
 from src.services import market_twii_view_service as S
 from src.services.ui2 import real_canonical as RC, real_feed as RF
