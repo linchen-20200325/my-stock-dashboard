@@ -559,3 +559,211 @@ def test_real_repo_cache_read_only_snapshot():
     f2 = S.get_m1b_m2_freshness_fact(today="2026-12-05", cache_dir=_REPO / "data_cache")
     assert (f2.state, f2.in_buffer) == ("stale", False)
     assert _REAL.read_bytes() == before                         # 只讀
+
+
+# ═════════════ QA 修正輪：Y1 日期為 index ═════════════
+def _write_indexed(tmp_path, *, with_source=True, source_as_index=False):
+    df = _frame(with_source=with_source).set_index("date")
+    if source_as_index and with_source:
+        df = df.set_index("source", append=True)
+    df.to_parquet(tmp_path / "finmind_m1m2.parquet")
+    _write_meta(tmp_path)
+    return tmp_path
+
+
+@pytest.mark.parametrize("kw", [dict(), dict(with_source=False), dict(source_as_index=True)])
+def test_date_stored_as_pandas_index_is_date_column_absent_not_an_exception(tmp_path, kw):
+    f = _fact(_write_indexed(tmp_path, **kw))
+    assert (f.state, f.reason) == ("undeterminable", "date_column_absent")
+    assert f.data_month is None and f.as_of is None and f.in_buffer is False
+
+
+def test_date_index_file_is_still_read_with_projection_only(tmp_path, monkeypatch):
+    _write_indexed(tmp_path)
+    seen = []
+    real = pd.read_parquet
+
+    def _spy(*a, **k):
+        seen.append(k.get("columns", "<unset>"))
+        return real(*a, **k)
+    monkeypatch.setattr(pd, "read_parquet", _spy)
+    _fact(tmp_path)
+    assert seen and all(isinstance(c, list) and set(c) <= {"date", "source"} for c in seen), seen
+
+
+# ═════════════ Y2 today 為 tz-aware：先轉台北日 ═════════════
+_UTC = dt.timezone.utc
+
+
+@pytest.mark.parametrize("today,state,in_buffer", [
+    (dt.datetime(2026, 12, 4, 18, 0, tzinfo=_UTC), "stale", False),               # = 台北 12-05 02:00
+    (dt.datetime(2026, 12, 4, 15, 59, 59, tzinfo=_UTC), "in_rule", True),         # = 台北 12-04 23:59:59
+    (dt.datetime(2026, 12, 4, 16, 0, 0, tzinfo=_UTC), "stale", False),            # = 台北 12-05 00:00:00
+    (dt.datetime(2026, 12, 4, 20, 0, tzinfo=dt.timezone(dt.timedelta(hours=-5))), "stale", False),   # = 台北 12-05 09:00
+    (dt.datetime(2026, 12, 5, 0, 30, tzinfo=dt.timezone(dt.timedelta(hours=9))), "in_rule", True),    # = 台北 12-04 23:30
+    (dt.datetime(2026, 12, 5, 0, 30), "stale", False),                            # naive：視為已是台北時間
+    (dt.datetime(2026, 12, 4, 23, 59, 59), "in_rule", True),
+    (pd.Timestamp("2026-12-04 18:00", tz="UTC"), "stale", False),
+    (pd.Timestamp("2026-12-04 15:00", tz="UTC"), "in_rule", True),
+    ("2026-12-04T18:00:00+00:00", "stale", False),
+    ("2026-12-04T18:00:00Z", "stale", False),
+    ("2026-12-04T15:59:59+00:00", "in_rule", True),
+    ("2026-12-05T00:00:00+08:00", "stale", False),
+    ("2026-12-04T23:59:59+08:00", "in_rule", True),
+])
+def test_tz_aware_today_is_converted_to_taipei_date(tmp_path, today, state, in_buffer):
+    _write(tmp_path)
+    for fn in (S.evaluate_freshness_fact, S.get_m1b_m2_freshness_fact):
+        kw = {"cache_dir": tmp_path}
+        f = fn(today=today, **kw) if fn is S.get_m1b_m2_freshness_fact else fn(today=today, cache_dir=tmp_path)
+        assert (f.state, f.in_buffer) == (state, in_buffer), (fn.__name__, today)
+
+
+@pytest.mark.parametrize("now,state", [
+    (dt.datetime(2026, 12, 4, 23, 59, 59, tzinfo=dt.timezone(dt.timedelta(hours=8))), "in_rule"),
+    (dt.datetime(2026, 12, 5, 0, 0, 0, tzinfo=dt.timezone(dt.timedelta(hours=8))), "stale"),
+])
+def test_wrapper_tw_now_boundary_at_taipei_midnight(tmp_path, monkeypatch, now, state):
+    import shared.macro_compute as MC
+    monkeypatch.setattr(MC, "tw_now", lambda: now)
+    assert S.get_m1b_m2_freshness_fact(cache_dir=_write(tmp_path)).state == state
+
+
+# ═════════════ Y3 today 嚴格解析 ═════════════
+@pytest.mark.parametrize("bad", [
+    "2026-12-03garbage", "2026120301", "20261203T100000", "2026-12-03 ", " 2026-12-03", "\t2026-12-03\n", "", "   ", None, "20261203",
+    "2026-12-03T10:00:00garbage", "2026-12-03T", "2026-12-03Z", "2026-W49-4", "2026-12", "2026-13-01",
+    "2026-02-30", "２０２６-12-03", b"2026-12-03", 20261203, 1.5, [], (2026, 12, 3),
+])
+def test_today_parsing_is_strict_everywhere(tmp_path, bad):
+    with pytest.raises(ValueError):
+        S._parse_today(bad)
+    with pytest.raises(ValueError):
+        S.evaluate_freshness_fact(today=bad, cache_dir=tmp_path)
+    if bad is not None:                     # 薄包裝的 None 代表「用台北今日」
+        with pytest.raises(ValueError):
+            S.get_m1b_m2_freshness_fact(today=bad, cache_dir=tmp_path)
+
+
+@pytest.mark.parametrize("ok,expect", [
+    ("2026-12-03", dt.date(2026, 12, 3)),
+    ("2026-12-03T10:00:00", dt.date(2026, 12, 3)),
+    ("2026-12-03 10:00:00", dt.date(2026, 12, 3)),
+    ("2026-12-04T18:00:00+00:00", dt.date(2026, 12, 5)),
+])
+def test_today_parsing_accepts_strict_iso(ok, expect):
+    assert S._parse_today(ok) == expect
+
+
+@pytest.mark.parametrize("cell", ["2026-09-01garbage", " 2026-09-01", "2026-09-01 ", "20260901", "2026-W36-2", ""])
+def test_data_row_date_standard_matches_today_standard(tmp_path, cell):
+    # 資料列與 today 採同一嚴格標準：同樣的字串，today 拒收 ⇒ 資料列判為不可解析
+    with pytest.raises(ValueError):
+        S._parse_today(cell)
+    f = _fact(_write(tmp_path, _frame(dates=["2026-07-01", "2026-08-01", cell])))
+    assert (f.state, f.reason) == ("undeterminable", "date_invalid_row")
+
+
+# ═════════════ 改檔後再次呼叫必回新結果（擋模組層 memo／全域狀態）═════════════
+def test_second_call_after_file_change_returns_new_result(tmp_path):
+    d = tmp_path / "c"
+    d.mkdir()
+    _write(d)
+    f1 = _fact(d)
+    assert (f1.state, f1.data_month, f1.upstream_state) == ("in_rule", "2026-09", "NO_NEW_DATA")
+    # 同目錄換今天
+    assert _fact(d, "2026-12-05").state == "stale"
+    assert _fact(d, "2026-12-03").state == "in_rule"
+    # 同目錄改 metadata
+    _write_meta(d, {"datasets": {"finmind_m1m2": dict(_META_NO_NEW, fetch_outcome="UNDETERMINED")}})
+    assert _fact(d).upstream_state == "UNDETERMINED"
+    # 同目錄改資料檔：資料月變、再變來源
+    _write(d, _frame(dates=["2026-05-01", "2026-06-01", "2026-07-01"]))
+    f2 = _fact(d)
+    assert (f2.state, f2.data_month) == ("stale", "2026-07")
+    _write(d, _frame(sources=[_CBC, _CBC, ""]))
+    assert (_fact(d).state, _fact(d).reason) == ("undeterminable", "source_blank")
+    # 檔案被刪 → missing；再放回 → in_rule
+    (d / "finmind_m1m2.parquet").unlink()
+    assert _fact(d).reason == "file_absent"
+    _write(d)
+    assert _fact(d).state == "in_rule"
+
+
+# ═════════════ cache_dir 為一般檔案／懸空 symlink ═════════════
+def test_cache_dir_is_a_regular_file_is_undeterminable_not_missing(tmp_path):
+    """cache_dir 本身是一般檔案 ＝ 設定／部署錯誤，不是「快取還沒產生」⇒ 不得冒充普通 missing。"""
+    f_ = tmp_path / "i_am_a_file"
+    f_.write_text("x")
+    f = _fact(f_)
+    assert (f.state, f.reason) == ("undeterminable", "file_unreadable")
+    assert (f.data_month, f.as_of, f.meta_present, f.upstream_state) == (None, None, False, "")
+    assert f_.read_text() == "x"                                   # 不改動
+
+
+def test_dangling_symlink_as_cache_dir_is_undeterminable(tmp_path):
+    link = tmp_path / "dangling_dir"
+    link.symlink_to(tmp_path / "does_not_exist")
+    assert link.is_symlink() and not link.exists()
+    f = _fact(link)
+    assert (f.state, f.reason) == ("undeterminable", "file_unreadable")
+
+
+def test_dangling_symlink_as_cache_file_is_undeterminable(tmp_path):
+    (tmp_path / "finmind_m1m2.parquet").symlink_to(tmp_path / "gone.parquet")
+    f = _fact(tmp_path)
+    assert (f.state, f.reason) == ("undeterminable", "file_unreadable")
+
+
+def test_valid_symlinks_are_followed(tmp_path):
+    real = tmp_path / "real"
+    real.mkdir()
+    _write(real)
+    (tmp_path / "lnk").symlink_to(real, target_is_directory=True)
+    assert _fact(tmp_path / "lnk").state == "in_rule"
+    d2 = tmp_path / "d2"
+    d2.mkdir()
+    (d2 / "finmind_m1m2.parquet").symlink_to(real / "finmind_m1m2.parquet")
+    assert _fact(d2).state == "in_rule"
+
+
+def test_nonexistent_cache_dir_stays_plain_missing(tmp_path):
+    # 對照組：目錄根本不存在（尚未產生快取）仍是普通缺檔，與「設定錯誤」分開
+    assert _fact(tmp_path / "never_created").reason == "file_absent"
+
+
+# ═════════════ 資料頁損壞時的 reason 邊界（記錄現況）═════════════
+def test_corrupt_data_pages_with_valid_footer_boundary_is_recorded(tmp_path):
+    """檔頭（footer）完好、資料頁損壞：投影讀取失敗後探測檔頭成功，但 `["date"]` 讀不出，
+    分不清「缺日期欄」與「頁損壞」⇒ 目前標為 date_column_absent（要區分需 import pyarrow，超出白名單）。
+    本測試只釘「必為 undeterminable、不得是 missing、不得丟例外」，reason 允許兩者之一並記錄在此。"""
+    import numpy as np
+    n = 20000
+    df = pd.DataFrame({"date": ["2026-%02d-01" % (i % 9 + 1) for i in range(n)],
+                       "m1b": np.random.default_rng(0).random(n), "source": [_CBC] * n})
+    d = _write(tmp_path, df)
+    p = d / "finmind_m1m2.parquet"
+    b = bytearray(p.read_bytes())
+    for i in range(8, len(b) // 3):
+        b[i] ^= 0xFF
+    p.write_bytes(bytes(b))
+    f = _fact(d)
+    assert f.state == "undeterminable" and f.state != "missing"
+    assert f.reason in ("file_unreadable", "date_column_absent")
+
+
+# ═════════════ __post_init__：as_of 與 data_month 一致 ═════════════
+@pytest.mark.parametrize("state,reason", [("in_rule", "in_rule"), ("stale", "stale")])
+def test_post_init_rejects_inconsistent_as_of_and_data_month(state, reason):
+    ok = dict(state=state, reason=reason, source_kind="cbc_ef15m01")
+    S.M1b2FreshnessFact(data_month="2026-09", as_of="2026-09-01", **ok)               # 對照：一致可建
+    with pytest.raises(ValueError):
+        S.M1b2FreshnessFact(data_month="2026-08", as_of="2026-09-01", **ok)           # 月份不符
+    with pytest.raises(ValueError):
+        S.M1b2FreshnessFact(data_month="2026-09", as_of="2025-09-01", **ok)           # 年份不符
+    with pytest.raises(ValueError):
+        S.M1b2FreshnessFact(data_month=None, as_of="2026-09-01", **ok)
+    with pytest.raises(ValueError):
+        S.M1b2FreshnessFact(data_month="2026-09", as_of=None, **ok)
+    with pytest.raises(ValueError):
+        S.M1b2FreshnessFact(data_month=None, as_of=None, **ok)

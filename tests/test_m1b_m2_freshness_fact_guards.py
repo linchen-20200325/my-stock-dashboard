@@ -306,9 +306,9 @@ def test_projection_spy_missing_file_makes_no_read_but_still_calls_l1_with_frame
 def _poison_module(monkeypatch, *, full_read=True, value_dependent=True):
     text = _SRC
     if full_read:
-        a = 'return "ok", pd.read_parquet(path, columns=["date", "source"]), True'
+        a = '_df = pd.read_parquet(path, columns=["date", "source"])'
         assert text.count(a) == 1
-        text = text.replace(a, 'return "ok", pd.read_parquet(path), True')
+        text = text.replace(a, '_df = pd.read_parquet(path)')
     if value_dependent:
         b = "    _latest = max(_good)\n"
         assert text.count(b) == 1
@@ -401,3 +401,162 @@ def test_metadata_numeric_noise_does_not_change_fact(tmp_path):
     base = _build(tmp_path / "a")
     other = _build(tmp_path / "b", meta=dict(_META, last_updated="1999-01-01", row_count=-1))
     assert _sig(S, base) == _sig(S, other)
+
+
+# ═════════════ QA 修正輪：無可變全域狀態／memo 守衛 ═════════════
+_READONLY_TABLES = {"_REASON_STATE", "_REASON_SOURCE_KIND"}          # 僅此兩張查表允許 dict 字面值（只讀）
+_MUTATOR_METHODS = {"append", "extend", "insert", "remove", "pop", "popitem", "clear", "update", "setdefault",
+                    "add", "discard", "sort", "reverse", "__setitem__", "__delitem__"}
+
+
+def _global_state_violations(src: str) -> list:
+    """純函式守衛：模組層不得有可變全域狀態、global／nonlocal、快取裝飾器、可變預設參數、對模組層名稱的就地修改。"""
+    tree = ast.parse(src)
+    bad: list = []
+    top_names: set = set()
+    for n in tree.body:
+        if isinstance(n, (ast.Assign, ast.AnnAssign)):
+            tgts = n.targets if isinstance(n, ast.Assign) else [n.target]
+            for t in tgts:
+                if isinstance(t, ast.Name):
+                    top_names.add(t.id)
+                    v = n.value
+                    if isinstance(v, (ast.Constant, ast.Attribute)):
+                        continue
+                    if isinstance(v, ast.Call) and isinstance(v.func, ast.Name) and v.func.id == "frozenset":
+                        continue
+                    if isinstance(v, ast.Dict) and t.id in _READONLY_TABLES:
+                        continue
+                    bad.append(f"模組層可變／非常數指派：{t.id} = {ast.unparse(v)[:60]}")
+                else:
+                    bad.append("模組層非名稱指派目標")
+        elif isinstance(n, (ast.FunctionDef, ast.ClassDef)):
+            top_names.add(n.name)
+        elif isinstance(n, (ast.Import, ast.ImportFrom)):
+            for a in n.names:
+                top_names.add((a.asname or a.name).split(".")[0])
+        elif isinstance(n, ast.Expr) and isinstance(n.value, ast.Constant):
+            pass
+        else:
+            bad.append(f"模組層出現非宣告敘述：{type(n).__name__}")
+    for n in ast.walk(tree):
+        if isinstance(n, (ast.Global, ast.Nonlocal)):
+            bad.append(f"{type(n).__name__} 宣告：{n.names}")
+        if isinstance(n, (ast.FunctionDef, ast.ClassDef)):
+            for dec in n.decorator_list:
+                if ast.unparse(dec) != "dataclass(frozen=True)":
+                    bad.append(f"不允許的裝飾器：{ast.unparse(dec)}")
+        if isinstance(n, ast.FunctionDef):
+            for dflt in list(n.args.defaults) + [d for d in n.args.kw_defaults if d is not None]:
+                if isinstance(dflt, (ast.List, ast.Dict, ast.Set, ast.Call)):
+                    bad.append(f"可變預設參數：{n.name}")
+        if isinstance(n, (ast.Subscript,)) and isinstance(n.ctx, (ast.Store, ast.Del)):
+            base = n.value
+            while isinstance(base, (ast.Subscript, ast.Attribute)):
+                base = base.value
+            if isinstance(base, ast.Name) and base.id in top_names:
+                bad.append(f"對模組層名稱的下標寫入：{base.id}")
+        if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr in _MUTATOR_METHODS:
+            base = n.func.value
+            while isinstance(base, (ast.Subscript, ast.Attribute)):
+                base = base.value
+            if isinstance(base, ast.Name) and base.id in top_names:
+                bad.append(f"對模組層名稱呼叫就地修改方法：{base.id}.{n.func.attr}")
+    return bad
+
+
+def test_service_has_no_mutable_module_state_memo_or_global_ast():
+    assert _global_state_violations(_SRC) == []
+
+
+_ENTRY_DEF = "def evaluate_freshness_fact(*, today, cache_dir) -> M1b2FreshnessFact:"
+
+
+def _mutant_text(kind: str) -> str:
+    """存活突變 M54（模組層 memo）、M57（全域記住上次 state）的程式碼文字。"""
+    assert _SRC.count(_ENTRY_DEF) == 1
+    text = _SRC.replace(_ENTRY_DEF, "def _inner_evaluate(*, today, cache_dir) -> M1b2FreshnessFact:")
+    if kind == "memo":
+        text += ('\n_MEMO = {}\n\n\ndef evaluate_freshness_fact(*, today, cache_dir):\n'
+                 '    k = str(cache_dir)\n    if k not in _MEMO:\n'
+                 '        _MEMO[k] = _inner_evaluate(today=today, cache_dir=cache_dir)\n    return _MEMO[k]\n')
+    elif kind == "last_state":
+        text += ('\n_LAST = None\n\n\ndef evaluate_freshness_fact(*, today, cache_dir):\n'
+                 '    global _LAST\n    r = _inner_evaluate(today=today, cache_dir=cache_dir)\n'
+                 '    if r.state == "undeterminable" and _LAST is not None:\n        return _LAST\n'
+                 '    _LAST = r\n    return r\n')
+    elif kind == "lru":
+        text = text.replace("def _inner_evaluate(", "@lru_cache(maxsize=None)\ndef _inner_evaluate(")
+        text = text.replace("import pandas as pd\n", "import pandas as pd\nfrom functools import lru_cache\n", 1)
+        text += ('\n\ndef evaluate_freshness_fact(*, today, cache_dir):\n'
+                 '    return _inner_evaluate(today=today, cache_dir=cache_dir)\n')
+    else:
+        raise AssertionError(kind)
+    return text
+
+
+def _exec_module(monkeypatch, text: str, name: str):
+    mod = types.ModuleType(name)
+    mod.__file__ = "<mutant>"
+    monkeypatch.setitem(sys.modules, name, mod)
+    exec(compile(text, "<mutant>", "exec"), mod.__dict__)        # noqa: S102 — 僅測試內突變版
+    return mod
+
+
+def _recall_results(mod, root: pathlib.Path) -> list:
+    """同一個 cache_dir 連續呼叫、期間改檔：回每一步的 (state, reason, data_month, upstream_state)。"""
+    d = _build(root / "r")
+    out = []
+
+    def _step(today=_TODAY):
+        f = mod.evaluate_freshness_fact(today=today, cache_dir=d)
+        out.append((f.state, f.reason, f.data_month, f.upstream_state))
+    _step()                                                            # 1 in_rule 2026-09
+    _step("2026-12-05")                                                # 2 同目錄換今天 → stale
+    _build(root / "r", dates=("2026-05-01", "2026-06-01", "2026-07-01"),
+           meta=dict(_META, fetch_outcome="UNDETERMINED"))
+    _step()                                                            # 3 改檔 → stale 2026-07、上游 UNDETERMINED
+    _build(root / "r", sources=[_CBC, _CBC, ""])
+    _step()                                                            # 4 來源空白 → undeterminable
+    return out
+
+
+_EXPECTED_RECALL = [
+    ("in_rule", "in_rule", "2026-09", "NO_NEW_DATA"),
+    ("stale", "stale", "2026-09", "NO_NEW_DATA"),
+    ("stale", "stale", "2026-07", "UNDETERMINED"),
+    ("undeterminable", "source_blank", None, "NO_NEW_DATA"),
+]
+
+
+def test_real_service_recomputes_after_every_change(tmp_path):
+    assert _recall_results(S, tmp_path) == _EXPECTED_RECALL
+
+
+@pytest.mark.parametrize("kind", ["memo", "last_state", "lru"])
+def test_stateful_mutants_are_killed_by_recall_test_and_ast_guard(tmp_path, monkeypatch, kind):
+    text = _mutant_text(kind)
+    mod = _exec_module(monkeypatch, text, f"mutant_{kind}_m1b_m2_freshness")
+    assert _recall_results(mod, tmp_path) != _EXPECTED_RECALL, "重算測試殺不死此突變"
+    assert _global_state_violations(text) != [], "AST 守衛放過此突變"
+
+
+def test_unmutated_text_through_same_harness_matches_real_service(tmp_path, monkeypatch):
+    # 負控：同一套 exec 載入、不套突變 → 結果與預期一致（證明紅燈來自突變而非載入方式）
+    mod = _exec_module(monkeypatch, _SRC, "unmutated_m1b_m2_freshness")
+    assert _recall_results(mod, tmp_path) == _EXPECTED_RECALL
+
+
+@pytest.mark.parametrize("snippet", [
+    "_CACHE = {}\n",
+    "_SEEN = []\n",
+    "_S = set()\n",
+    "def f(x=[]):\n    return x\n",
+    "def f():\n    global _G\n    _G = 1\n",
+    "def f():\n    _REASON_STATE['x'] = 'y'\n",
+    "def f():\n    _REASON_STATE.update({})\n",
+    "@functools.cache\ndef f():\n    return 1\n",
+    "x = open('f')\n",
+])
+def test_global_state_guard_has_teeth_on_snippets(snippet):
+    assert _global_state_violations(_SRC + "\n" + snippet) != []

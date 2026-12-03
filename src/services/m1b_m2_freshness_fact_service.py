@@ -166,38 +166,55 @@ def _default_cache_dir() -> Path:
     return Path(__file__).resolve().parents[2] / "data_cache"
 
 
+#: 台北時區（SSOT：`shared.macro_compute`，固定 UTC+8、無日光節約）；tz-aware 的 today 先轉到此時區再取日期。
+_TAIPEI_TZ = _mc._TW_TZ_DL
+
+
+def _parse_iso_text(s: str):
+    """嚴格 ISO 解析：整串必須是 `YYYY-MM-DD`，或其後接合法時間的 ISO datetime 字串；
+    前後空白、尾綴垃圾、空字串、基本格式（無連字號）一律 ValueError。回 date 或 datetime。"""
+    _head = s[:10]
+    if len(_head) != 10 or _head.count("-") != 2 or not _head.replace("-", "").isdigit():
+        raise ValueError(f"非 ISO 日期字串：{s!r}")
+    if len(s) == 10:
+        return _dt.date.fromisoformat(s)
+    return _dt.datetime.fromisoformat(s)
+
+
 def _parse_today(v) -> _dt.date:
-    """呼叫端注入的 today → date。只收 date／datetime（含 Timestamp）／ISO 日期字串；其餘 → ValueError。"""
+    """呼叫端注入的 today → 台北日期。只收 date／datetime（含 Timestamp）／嚴格 ISO 字串；其餘 → ValueError。
+
+    tz-aware 的 datetime（含帶偏移的字串）先轉台北時區再取日期；naive 視為已是台北時間。
+    """
     if v is pd.NaT:
         raise ValueError(f"today 無法解析為日期：{v!r}")
+    if isinstance(v, str):
+        try:
+            v = _parse_iso_text(v)
+        except ValueError:
+            raise ValueError(f"today 無法解析為日期（只收 date／datetime／嚴格 ISO 字串）：{v!r}") from None
     if isinstance(v, _dt.datetime):
+        if v.tzinfo is not None and v.utcoffset() is not None:
+            v = v.astimezone(_TAIPEI_TZ)
         return v.date()
     if isinstance(v, _dt.date):
         return v
-    if isinstance(v, str):
-        try:
-            return _dt.date.fromisoformat(v.strip()[:10])
-        except ValueError:
-            pass
-    raise ValueError(f"today 無法解析為日期（只收 date／datetime／ISO 字串）：{v!r}")
+    raise ValueError(f"today 無法解析為日期（只收 date／datetime／嚴格 ISO 字串）：{v!r}")
 
 
 def _to_date(v) -> _dt.date | None:
-    """日期欄單一格 → date；解析不出 → None（⛔ 不把整數當時間戳、不用今天代替）。"""
+    """日期欄單一格 → date；解析不出 → None（⛔ 不把整數當時間戳、不用今天代替）。字串標準同 `_parse_today`。"""
     if v is None or v is pd.NaT:
         return None
+    if isinstance(v, str):
+        try:
+            v = _parse_iso_text(v)
+        except ValueError:
+            return None
     if isinstance(v, _dt.datetime):
         return v.date()
     if isinstance(v, _dt.date):
         return v
-    if isinstance(v, str):
-        _s = v.strip()
-        if len(_s) > 10 and _s[10] not in "T ":
-            return None
-        try:
-            return _dt.date.fromisoformat(_s[:10])
-        except ValueError:
-            return None
     return None
 
 
@@ -209,8 +226,17 @@ def _read_projection(path: Path):
     """投影讀取日期欄與來源欄。回 (狀態碼, 資料框|None, 來源欄存在)。
 
     ⛔ 任何呼叫的 `columns` 都非 None 且只含日期欄／來源欄（或空清單探測檔頭）；不全欄讀。
+    日期必須是「欄位」：date 若被存成 pandas index（讀回後不在 columns），視為日期欄不存在。
+    cache_dir 本身是一般檔案、或路徑是懸空 symlink ⇒ 設定／部署錯誤 ⇒ 無法讀取（不是普通缺檔）。
     """
     try:
+        _parent = path.parent
+        if _parent.exists() and not _parent.is_dir():      # cache_dir 是一般檔案
+            return "unreadable", None, False
+        if _parent.is_symlink() and not _parent.exists():  # cache_dir 是懸空 symlink
+            return "unreadable", None, False
+        if path.is_symlink() and not path.exists():        # 快取檔是懸空 symlink
+            return "unreadable", None, False
         if not path.exists():
             return "absent", None, False
         if not path.is_file():                     # 目錄等非一般檔：pandas 會當成分區資料集，不可放行
@@ -218,17 +244,24 @@ def _read_projection(path: Path):
     except OSError:
         return "unreadable", None, False
     try:
-        return "ok", pd.read_parquet(path, columns=["date", "source"]), True
+        _df = pd.read_parquet(path, columns=["date", "source"])
     except Exception:  # noqa: BLE001 — 缺欄或壞檔都走下面的分流
-        pass
+        _df = None
+    if _df is not None:
+        if "date" not in _df.columns:              # 日期被存成 index（或其他形式）⇒ 契約異常
+            return "date_absent", None, False
+        return "ok", _df, "source" in _df.columns
     try:
         pd.read_parquet(path, columns=[])          # 只讀檔頭／schema：能開 ⇒ 檔案本身可讀
     except Exception:  # noqa: BLE001
         return "unreadable", None, False
     try:
-        return "ok", pd.read_parquet(path, columns=["date"]), False
-    except Exception:  # noqa: BLE001 — 檔可讀但沒有日期欄（或該欄無法讀）
+        _df = pd.read_parquet(path, columns=["date"])
+    except Exception:  # noqa: BLE001 — 檔可讀但沒有日期欄（或該欄資料頁無法讀）
         return "date_absent", None, False
+    if "date" not in _df.columns:
+        return "date_absent", None, False
+    return "ok", _df, False
 
 
 def _inspect(path: Path, today: _dt.date):
@@ -348,6 +381,6 @@ def get_m1b_m2_freshness_fact(*, today=None, cache_dir=None) -> M1b2FreshnessFac
         today: 基準日（測試注入）；無法解析（非 date／datetime／ISO 字串）→ ValueError。
         cache_dir: 快取目錄（測試注入 tmp_path）。
     """
-    _today = _parse_today(today) if today is not None else _mc.tw_now().date()
+    _today = _parse_today(today) if today is not None else _parse_today(_mc.tw_now())
     _dir = Path(cache_dir) if cache_dir is not None else _default_cache_dir()
     return evaluate_freshness_fact(today=_today, cache_dir=_dir)
