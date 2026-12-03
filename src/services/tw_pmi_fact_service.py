@@ -61,8 +61,8 @@ class TwPmiFact:
     - `failed=True` ⇔ 讀取例外（`reason=read_exception`）。
     - `anomaly=True` ⇔ 資料自相矛盾／超出合理範圍／未來日（`reason ∈ ANOMALY_REASONS`）。
     - `is_stale`：True／False＝L1 判定；None＝判定本身失敗（⛔ 當新鮮）。`ok=False` 時恆 None。
-    - `source`／`fetched_at`：最新列原樣字樣（列級 provenance；缺 → ""）；`provenance`：L0 `PMI_LABEL_PROVENANCE`
-      查表值（official／secondary／unavailable；查不到 → ""）。
+    - `source`／`fetched_at`：最新列原樣字樣（列級來源字樣；缺 → ""）。
+      ⛔ 本層不做來源分級（official／secondary 等屬引擎輸入契約，只准 L0／L2／risk_cap_apply 讀；見 C2a 讀者守衛）。
     """
 
     ok: bool
@@ -70,7 +70,6 @@ class TwPmiFact:
     as_of: str | None
     source: str
     fetched_at: str
-    provenance: str
     is_stale: bool | None
     upstream_state: str
     reason: str
@@ -87,7 +86,7 @@ def _taipei_today():
 
 
 def _not_ok(reason: str, *, as_of: str | None = None, failed: bool = False) -> TwPmiFact:
-    return TwPmiFact(ok=False, value=None, as_of=as_of, source="", fetched_at="", provenance="", is_stale=None,
+    return TwPmiFact(ok=False, value=None, as_of=as_of, source="", fetched_at="", is_stale=None,
                      upstream_state="", reason=reason, failed=failed, anomaly=reason in ANOMALY_REASONS)
 
 
@@ -127,7 +126,6 @@ def get_tw_pmi_fact(*, today=None, cache_dir=None) -> TwPmiFact:
     """
     import pandas as pd
 
-    from shared.input_provenance_policy import PMI_LABEL_PROVENANCE
     from shared.signal_thresholds import PMI_VALID_MAX, PMI_VALID_MIN
     from src.data.macro import macro_cache_reader as _mcr
 
@@ -169,7 +167,6 @@ def get_tw_pmi_fact(*, today=None, cache_dir=None) -> TwPmiFact:
         return _not_ok(REASON_VALUE_OUT_OF_RANGE, as_of=as_of)
 
     source = _cell_text(row, "source")
-    prov = PMI_LABEL_PROVENANCE.get(source)
     try:
         is_stale, upstream, _ev = _staleness_and_upstream(_mcr, _dir, latest.date(), _today)
         if upstream:
@@ -178,7 +175,7 @@ def get_tw_pmi_fact(*, today=None, cache_dir=None) -> TwPmiFact:
         print(f"[tw_pmi_fact_service] 新鮮度判定失敗，視為未判定：{e!r}")
         is_stale, upstream = None, ""
     return TwPmiFact(ok=True, value=v, as_of=as_of, source=source, fetched_at=_cell_text(row, "fetched_at"),
-                     provenance=(prov.value if prov is not None else ""), is_stale=is_stale,
+                     is_stale=is_stale,
                      upstream_state=upstream, reason=REASON_OK)
 
 

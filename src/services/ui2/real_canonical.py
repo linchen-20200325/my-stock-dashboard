@@ -296,7 +296,7 @@ def validate_twii_kbar_fact(k: TwiiKbarFact, days: int = KBAR_VISIBLE_BARS) -> N
 class PmiFact:
     """台灣 PMI 最新資料月事實（#1199 r02 R-5；🗂 各項明細第 5 項）＝L3 `tw_pmi_fact_service.TwPmiFact` 的原樣拷貝。
 
-    經 `pmi_fact_of()`（鴨子型別；本檔不 import L3 service）建構並驗契約。`value`／`source`／`fetched_at`／`provenance`
+    經 `pmi_fact_of()`（鴨子型別；本檔不 import L3 service）建構並驗契約。`value`／`source`／`fetched_at`
     **只留在事實供稽核**：🗂 明細列沿用台股列的既有字樣（狀態＋資料日），⛔ PMI 值與顯名上畫面（待 Copy Gate）。
     """
 
@@ -305,7 +305,6 @@ class PmiFact:
     as_of: str | None
     source: str
     fetched_at: str
-    provenance: str
     is_stale: bool | None
     upstream_state: str
     reason: str
@@ -316,7 +315,7 @@ class PmiFact:
     def from_view(cls, v: Any) -> "PmiFact":
         """只複製、⛔ 修補（型別在 `validate_pmi_fact` 驗）。"""
         return cls(ok=v.ok, value=v.value, as_of=v.as_of, source=str(v.source or ""), fetched_at=str(v.fetched_at or ""),
-                   provenance=str(v.provenance or ""), is_stale=v.is_stale, upstream_state=v.upstream_state,
+                   is_stale=v.is_stale, upstream_state=v.upstream_state,
                    reason=str(v.reason or ""), failed=v.failed, anomaly=v.anomaly)
 
 

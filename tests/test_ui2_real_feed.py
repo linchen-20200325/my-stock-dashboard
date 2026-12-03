@@ -79,7 +79,7 @@ def _kbar_of(view: TwiiTrendView) -> TwiiTrendView:
 def _pmi_view(**kw) -> "PMIS.TwPmiFact":
     """台灣 PMI L3 事實（#1199 r02 R-5）；預設＝規則內。"""
     base = dict(ok=True, value=62.5, as_of="2026-10-01", source="data.gov.tw:dataset:6100",
-                fetched_at="2026-11-02T19:21:46+00:00", provenance="official", is_stale=False, upstream_state="",
+                fetched_at="2026-11-02T19:21:46+00:00", is_stale=False, upstream_state="",
                 reason="")
     base.update(kw)
     return PMIS.TwPmiFact(**base)

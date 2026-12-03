@@ -53,7 +53,7 @@ def fact(tmp_path, today=TODAY):
 def test_file_present_gives_latest_month_value_source_and_fetched_at(tmp_path):
     f = fact(_write(tmp_path, _hist()))
     assert (f.ok, f.value, f.as_of, f.source, f.fetched_at) == (True, 62.5, "2026-10-01", SRC, FETCHED)
-    assert (f.provenance, f.is_stale, f.reason, f.failed, f.anomaly) == ("official", False, "", False, False)
+    assert (f.is_stale, f.reason, f.failed, f.anomaly) == (False, "", False, False)
 
 
 def test_rows_out_of_order_still_pick_the_latest_month(tmp_path):
@@ -185,7 +185,7 @@ def test_feed_pmi_exception_only_turns_the_pmi_row_red(monkeypatch):
 
 
 def test_feed_pmi_missing_is_data_not_ready_not_zero(monkeypatch):
-    miss = RFT._pmi_view(ok=False, value=None, as_of=None, source="", fetched_at="", provenance="", is_stale=None,
+    miss = RFT._pmi_view(ok=False, value=None, as_of=None, source="", fetched_at="", is_stale=None,
                          reason=S.REASON_SOURCE_ABSENT)
     snap = RFT._feed(monkeypatch, pmi=miss)
     f = _data_items(snap)[PMI_I]

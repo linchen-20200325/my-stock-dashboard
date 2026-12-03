@@ -136,13 +136,13 @@ REAL_L1_OVER_THRESHOLD: str = REAL_L1_STALE_REASONS["over_threshold"]
 def _pmi(**kw) -> PmiFact:
     """台灣 PMI 事實（#1199 r02 R-5）；預設＝規則內。各情境的 PMI 態跟著台股態走，讓人話掃描涵蓋 PMI 每一態。"""
     base = dict(ok=True, value=62.5, as_of="2026-10-01", source="data.gov.tw:dataset:6100",
-                fetched_at="2026-11-02T19:21:46+00:00", provenance="official", is_stale=False, upstream_state="",
+                fetched_at="2026-11-02T19:21:46+00:00", is_stale=False, upstream_state="",
                 reason="", failed=False, anomaly=False)
     base.update(kw)
     return PmiFact(**base)
 
 
-_PMI_MISSING = dict(ok=False, value=None, as_of=None, source="", fetched_at="", provenance="", is_stale=None,
+_PMI_MISSING = dict(ok=False, value=None, as_of=None, source="", fetched_at="", is_stale=None,
                     reason="source_absent_or_unreadable")
 
 
