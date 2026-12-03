@@ -202,6 +202,15 @@ class TestPointsFormatWithRawText:
         with pytest.raises(ValueError):
             MD.format_points(1.0, raw_text=raw)
 
+    @pytest.mark.parametrize("value,raw", [(1000.0, "1e3"), (1000.0, "1E3"), (1000.0, "1E+3"), (1500.0, "1.5e3"), (1500.0, "1.5E3"),
+                                           (0.00015, "1.5e-4"), (21000.5, "2.10005e4")])
+    def test_exponent_strings_fail_closed_even_when_they_agree_with_the_number(self, value, raw):
+        """QA M14：字串值與數值**一致**的指數寫法也必須拒絕（一致性檢查救不了它；只有格式檢查擋得住）——『raw 正則允許指數』的突變必須轉紅。"""
+        from decimal import Decimal
+        assert float(Decimal(raw)) == value                    # 前提：確實一致（否則本測試退化成一致性檢查的測試）
+        with pytest.raises(ValueError):
+            MD.format_points(value, raw_text=raw)
+
     def test_string_and_number_that_disagree_fail_closed(self):
         with pytest.raises(ValueError):
             MD.format_points(21001.5, raw_text="21000.5")
