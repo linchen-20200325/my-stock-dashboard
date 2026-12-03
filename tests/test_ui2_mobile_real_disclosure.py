@@ -19,7 +19,7 @@ from html import escape
 import pytest
 
 from shared.ui2_contract import text as T
-from shared.ui2_contract.pages import PAGE_IDS, SCENARIO_IDS
+from shared.ui2_contract.pages import PAGE_IDS
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 APP_UI2 = ROOT / "app_ui2.py"
@@ -42,11 +42,6 @@ def real_violations(blob: str, expected: str | None = None) -> list[str]:
     return out
 
 
-def fake_violations(blob: str) -> list[str]:
-    n = len(note_texts(blob))
-    return [f"FAKE 不得輸出 ui2-real-mobile-note，實得 {n}"] if n else []
-
-
 # ── AppTest ──
 def _blob(at) -> str:
     return "\n".join(m.value for m in at.markdown)
@@ -54,6 +49,7 @@ def _blob(at) -> str:
 
 def _at(feed: str, scenario: str | None = None):
     from streamlit.testing.v1 import AppTest
+    # No-Fake：產品入口只有 Real；`feed` 只是預填的（舊）session 殘留值，不影響畫面
     a = AppTest.from_file(str(APP_UI2), default_timeout=60)
     a.session_state["ui2_feed"] = feed
     if scenario:
@@ -82,13 +78,21 @@ def test_real_every_page_has_exactly_one_note_with_the_banner_note_text(offline_
         assert blob.count('class="ui2-banner"') == 1, p       # 橫幅單行佈局不變
 
 
-def test_fake_six_scenarios_by_five_pages_never_output_the_note():
-    for sc in SCENARIO_IDS:
-        at = _at("fake", sc)
+#: 測試內字面（不 import 產品常數）：舊 FAKE 場景 id。
+_OLD_SCENARIO_LITERALS = ("cold", "loaded", "missing", "stale", "unavailable", "not_evaluated")
+
+
+def test_stale_fake_scenario_session_cannot_leave_the_real_axis_and_note_stays_exactly_one(offline_real):
+    """反轉（原：FAKE 六場景×五頁『不得輸出』手機註腳）：No-Fake（R23.177）後產品沒有 FAKE 軸。
+    舊 session 殘留的 `ui2_feed="fake"`／`ui2_scenario=…` 一律無效 → 每頁仍是 Real，註腳恰一個且文字等於 Real 註腳。"""
+    for sc in _OLD_SCENARIO_LITERALS:
+        at = _at("fake", sc)                      # 注意：`_at("fake")` 只是把殘留 session 預填成 fake，走的仍是產品入口
         for p in PAGE_IDS:
             at.radio(key="ui2_page").set_value(p).run(timeout=60)
             assert not at.exception, (sc, p)
-            assert fake_violations(_blob(at)) == [], (sc, p)
+            blob = _blob(at)
+            assert real_violations(blob) == [], (sc, p)
+            assert "示意資料（FAKE）" not in blob and f'data-ui2-scenario="{sc}"' not in blob, (sc, p)
 
 
 def test_real_with_empty_banner_text_outputs_no_note(offline_real, monkeypatch):
@@ -152,13 +156,10 @@ def test_no_second_copy_of_the_note_string_in_the_shell_or_component_sources():
 
 
 # ── 負控（突變 teeth）──
-def test_teeth_note_output_in_fake_turns_the_fake_check_red(monkeypatch):
-    from src.ui2.shell import app as shell
-    orig = shell.get_preview_page_vm
-    monkeypatch.setattr(shell, "get_preview_page_vm",
-                        lambda *a, **k: dataclasses.replace(orig(*a, **k), is_fake=False))   # 突變：讓 FAKE 也走 Real 揭露分支
-    at = _at("fake", "loaded")
-    assert fake_violations(_blob(at)) != []
+def test_teeth_duplicate_note_turns_the_real_check_red(offline_real, monkeypatch):
+    orig = offline_real.real_mobile_note_html
+    monkeypatch.setattr(offline_real, "real_mobile_note_html", lambda text: orig(text) + orig(text))   # 突變：註腳輸出兩次
+    assert real_violations(_blob(_at("real"))) != []
 
 
 def test_teeth_changed_text_turns_the_real_check_red(offline_real, monkeypatch):
@@ -292,13 +293,16 @@ def test_browser_real_note_is_hidden_from_641px_up(browser, url, vw, vh):
 
 
 @pytest.mark.ui2_browser
-def test_browser_fake_mobile_has_no_note(browser, url):
-    ui = _ui(browser, url, 390, 844, "ui2_dev=1")      # Ui 於 ui2_dev=1 開頁後明示選 FAKE
+def test_browser_dev_flag_on_product_keeps_real_note_and_draws_no_dev_surface(browser, url):
+    """反轉（原：`ui2_dev=1` 後明示選 FAKE → 手機『沒有』註腳）：No-Fake（R23.177）後產品入口沒有 FAKE；
+    `?ui2_dev=1` 無效——手機仍是 Real（註腳在、文字等於 Real 註腳），且沒有任何開發面元素。"""
+    ui = _ui(browser, url, 390, 844, "ui2_dev=1")
     try:
         for label, pid in _page_ids():
             ui.click_page(label, pid)
             m = ui.pg.evaluate(_JS_NOTE)
-            assert m["present"] is False, (pid, m)
+            assert m["present"] is True and m["text"] == T.REAL_PREVIEW_BANNER_NOTE, (pid, m)
+            assert ui.pg.evaluate("() => document.querySelectorAll('[data-ui2-dev], .st-key-ui2_dev_surface').length") == 0, pid
     finally:
         ui.close()
 

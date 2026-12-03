@@ -1,9 +1,8 @@
 """🗂 資料頁 canonical（DEC-146 第一批空殼＋DEC-177「資料新鮮度總覽」首屏方案 C；純函式，無 I/O）。
 
-FAKE（`scenarios`）與 Real-data（`real_canonical`）兩軸共用本模組（避免 real 軸 import FAKE 的 `scenarios`）。
+只有 Real-data 一條軸（No-Fake R23.177：產品沒有任何示意軸；`counts` 必填，沒有計數就沒有資料頁——Fail Loud，不補空殼）。
 - 既有內容全是 Capability 軸 `⬜ 尚未提供`（功能尚未接線）：⛔ 來源健康度欄位／retrieved_at／proxy／刷新時間／真登入／Sheet／API／公式；⛔ 補 0。
-- **示意軸（`counts=None`，`data_page_canonical()`）**：維持原本誠實空殼與原文案，⛔ 顯示任何摘要／計數／Real 導出值。
-- **Real 軸（`counts` 由 `real_canonical.freshness_states(snap)` 導出）**：第一屏 `context_rows` 四列純文字計數（DEC-177、使用者 2026-11-18 核准方案 C）＋
+- **`counts` 由 `real_canonical.freshness_states(snap)` 導出**：第一屏 `context_rows` 四列純文字計數（DEC-177、使用者 2026-11-18 核准方案 C）＋
   Q3=A 文案（與摘要同一個變更上線）。⛔ 本模組不讀 snapshot、不讀時鐘、不新增 fetched_at／published_at、不顯示規則名稱。
 """
 from __future__ import annotations
@@ -16,17 +15,11 @@ from shared.ui2_contract.text import (
     ALLOWED_STATUS_PREFIXES, TEXT_MISSING_NOT_READY, TEXT_NOT_EVALUATED, TEXT_NOT_PROVIDED, TEXT_UNAVAILABLE,
 )
 
-#: 連線診斷的獨立說明（`shared.ui2_contract.diag.TEXT_DIAG_HEALTH_NOT_OPEN` 同句）。示意軸原文案沿用；Real 軸改用 Q3 文案。
-R_DATA_NOT_WIRED = "完整資料健康度尚未開放；本區僅檢查連線，不代表資料已更新"
 # ── DEC-177 Q3=A（Real 軸；與總覽同一個變更）──
 R_DATA_FIRST_SCREEN = "完整資料健康度尚未開放；本頁先顯示資料新鮮度摘要"
 R_DATA_OLD_BLOCK = "完整資料健康度尚未開放；資料日與新鮮度請看『資料新鮮度總覽』"
 R_DATA_NEXT_STEP = "完整資料健康度開放後才可查看"
 R_DATA_CTA_DISABLED = "完整資料健康度尚未開放"
-# ── 示意軸原文案（一字未動）──
-_FAKE_NEXT_STEP = "資料健康度清單開放後才可查看"
-_FAKE_CTA_DISABLED = "資料健康度尚未開放"
-
 # ── 四列文案（GPT 定稿 2026-11-18；一字不改）──
 FRESHNESS_ROW_LABELS = ("資料新鮮度總覽", "接入狀態", "新鮮度", "其他狀態")
 FRESHNESS_DISCLAIMER = "資料日在規則內只表示資料日未超過規則，不是買賣訊號。"
@@ -157,31 +150,28 @@ def item_detail_specs(wired: Mapping[str, Mapping]) -> list[dict]:
     return out
 
 
-def data_page_canonical(counts: FreshnessCounts | None = None, items: list[dict] | None = None) -> dict:
-    """`counts=None` ＝ 示意軸：原本誠實空殼與原文案（⛔ 摘要／計數）。Real 軸**必須**明確傳入由 snapshot 導出的計數。
-    `items`（Real 軸才可傳；W3-P1）＝`item_detail_specs` 的八列，成為預設收合 L2「各項明細」區塊；示意軸 ⛔。"""
-    if items is not None and counts is None:
-        raise ValueError("各項明細只屬 Real 軸（示意軸 ⛔ 明細／真值）")
+def data_page_canonical(counts: FreshnessCounts, items: list[dict] | None = None) -> dict:
+    """Real 資料頁 canonical。`counts`（必填）＝由 snapshot 導出的新鮮度計數；沒有計數就不能產生這一頁（無預設空殼）。
+    `items`（W3-P1）＝`item_detail_specs` 的八列，成為預設收合 L2「各項明細」區塊。"""
+    if counts is None:
+        raise ValueError("資料頁必須帶 Real 新鮮度計數（counts=None 沒有對應畫面；不補空殼）")
     if items is not None and [i["label"] for i in items] != [FRESHNESS_ITEM_LABELS[k] for k, _ in FRESHNESS_ITEMS]:
         raise ValueError("各項明細必須是八項固定順序")
-    real = counts is not None
-    reason = R_DATA_FIRST_SCREEN if real else R_DATA_NOT_WIRED
-    old_block = R_DATA_OLD_BLOCK if real else R_DATA_NOT_WIRED
     sections = [
         {"key": "data_overview", "title": "資料來源與連線", "level": "L1", "fields": [
-            _np("src_health", "來源健康度", old_block),
-            _np("data_asof", "資料日", old_block),
+            _np("src_health", "來源健康度", R_DATA_OLD_BLOCK),
+            _np("data_asof", "資料日", R_DATA_OLD_BLOCK),
             _np("active_sheet", "Active Sheet 連線", "登入與 Sheet 尚未開放")]},
     ]
     if items is not None:
         sections.append({"key": ITEMS_SECTION_KEY, "title": ITEMS_SECTION_TITLE, "level": "L2", "fields": list(items)})
     return {
         "page": P4_DATA, "title": PAGE_LABELS[P4_DATA],
-        "current_state": _np("data_state", "資料健康度", reason),
-        "context_rows": freshness_rows(counts) if real else [],
+        "current_state": _np("data_state", "資料健康度", R_DATA_FIRST_SCREEN),
+        "context_rows": freshness_rows(counts),
         "action_needed": _np("data_action", "是否需要行動", "本頁不產生持股動作；動作權威＝💼 持股"),
-        "next_step": _np("data_next", "下一步", R_DATA_NEXT_STEP if real else _FAKE_NEXT_STEP),
-        "cta": {"label": "查看資料健康度", "disabled_reason": R_DATA_CTA_DISABLED if real else _FAKE_CTA_DISABLED},
+        "next_step": _np("data_next", "下一步", R_DATA_NEXT_STEP),
+        "cta": {"label": "查看資料健康度", "disabled_reason": R_DATA_CTA_DISABLED},
         "cards": [],
         "sections": sections,
     }

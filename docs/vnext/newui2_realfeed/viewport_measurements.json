@@ -2,11 +2,31 @@
  "meta": {
   "tool": "tests/ui2_viewport/measure_viewport.py",
   "feed": "real",
-  "git_sha": "7bfa1cd7e57ca6c1806c9d853e929cf536d059df",
-  "source_hash": "fa5214b025d2c80f72731547db35a90d897542164cc4164273d4e53394177787",
-  "generated_at": "2026-12-02T13:24:47+00:00",
+  "evidence_kind": "product: Real-data Preview",
+  "git_sha": "44be369f439e24b07c2edf85bbdc3f76c54173ea",
+  "source_hash": "48524f18233f1e8d3d34b1e83493ce0cae1a7d66741270b6a77d952ed5820750",
+  "generated_at": "2026-12-03T10:05:10+00:00",
   "playwright_version": "1.65.2",
   "chromium_version": "158.0.8127.36",
+  "external_requests": {
+   "count": 0,
+   "total_requests": 222,
+   "hosts": [],
+   "allowed_hosts": [
+    "127.0.0.1",
+    "::1",
+    "[::1]",
+    "localhost"
+   ]
+  },
+  "height_stability": {
+   "container": "[data-testid=\"stMain\"]",
+   "measured": 3,
+   "all_stable": true,
+   "min_wait_ms": 350,
+   "window_samples": 4,
+   "unstable": []
+  },
   "streamlit_version": "1.59.2",
   "viewports": {
    "mobile": [
@@ -155,7 +175,8 @@
  "summary": {
   "states": 19,
   "passed": 19,
-  "failed": []
+  "failed": [],
+  "external_requests": 0
  },
  "results": [
   {
@@ -294,7 +315,7 @@
     "banner_bottom": 17.9,
     "qa_top": 173.8
    },
-   "last_content_bottom": 434.2,
+   "last_content_bottom": 764.2,
    "card_heights": [
     162,
     162,
@@ -339,7 +360,7 @@
     "chart_graphics": 2,
     "chart_svg_h": 220,
     "chart_legend": "紅｜收盤＞開盤　綠｜收盤＜開盤　灰｜收盤＝開盤",
-    "chart_text": "🇹🇼 台股趨勢 加權指數日 K｜單位：指數點｜顏色只比較當日開盤與收盤，不是相對前一日漲跌 ⚠ 過期 23 天 50,500 47,155 43,810 40,465 37,120 2026-10-08 2026-11-09 紅｜收盤＞開盤 綠｜收盤＜開盤 灰｜收盤＝開盤 資料日 2026-11-09｜本地加權指數歷史快取（來源 Yahoo）｜缺值不補",
+    "chart_text": "🇹🇼 台股趨勢 加權指數日 K｜單位：指數點｜顏色只比較當日開盤與收盤，不是相對前一日漲跌 ⚠ 過期 24 天 50,500 47,155 43,810 40,465 37,120 2026-10-08 2026-11-09 紅｜收盤＞開盤 綠｜收盤＜開盤 灰｜收盤＝開盤 資料日 2026-11-09｜本地加權指數歷史快取（來源 Yahoo）｜缺值不補",
     "chart_danger": 0,
     "kbar_picker": {
      "top": 1069.7,
@@ -379,7 +400,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 681.2,
     "risk_line_height": 24,
-    "scroll_end_bottom": 763.9,
+    "scroll_end_bottom": 764.2,
     "nav_margin_after_risk": 109.8
    },
    "failures": {},
@@ -613,9 +634,9 @@
    "stress": {
     "risk_top": 641.4,
     "risk_bottom": 718.1,
-    "scroll_end_bottom": 763.8,
-    "scroll_end_gap_to_nav": 27.2,
-    "risk_bottom_at_scroll_end": -922.9
+    "scroll_end_bottom": 764.1,
+    "scroll_end_gap_to_nav": 26.9,
+    "risk_bottom_at_scroll_end": -592.9
    },
    "failures": {},
    "pass": true
@@ -746,7 +767,7 @@
     "banner_bottom": 17.9,
     "qa_top": 324.0
    },
-   "last_content_bottom": 378.6,
+   "last_content_bottom": 707.6,
    "card_heights": [
     159,
     159
@@ -815,7 +836,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 677.1,
     "risk_line_height": null,
-    "scroll_end_bottom": 764.3,
+    "scroll_end_bottom": 763.6,
     "nav_margin_after_risk": 113.9
    },
    "failures": {},
@@ -947,7 +968,7 @@
     "banner_bottom": 17.9,
     "qa_top": 324.0
    },
-   "last_content_bottom": 418.1,
+   "last_content_bottom": 653.1,
    "card_heights": [],
    "expanders": [],
    "p2": {
@@ -1001,7 +1022,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": null,
     "risk_line_height": null,
-    "scroll_end_bottom": 763.9,
+    "scroll_end_bottom": 669.1,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -1133,7 +1154,7 @@
     "banner_bottom": 17.9,
     "qa_top": 224.5
    },
-   "last_content_bottom": 434.2,
+   "last_content_bottom": 764.2,
    "card_heights": [],
    "expanders": [],
    "p2": {
@@ -1278,7 +1299,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 612.6,
     "risk_line_height": null,
-    "scroll_end_bottom": 764.0,
+    "scroll_end_bottom": 764.2,
     "nav_margin_after_risk": 178.4
    },
    "failures": {},
@@ -1400,7 +1421,7 @@
     "banner_bottom": 17.9,
     "qa_top": 173.8
    },
-   "last_content_bottom": 322.7,
+   "last_content_bottom": 651.7,
    "card_heights": [
     159,
     159,
@@ -1459,7 +1480,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 442.2,
     "risk_line_height": null,
-    "scroll_end_bottom": 764.4,
+    "scroll_end_bottom": 763.7,
     "nav_margin_after_risk": 348.8
    },
    "failures": {},
@@ -1621,7 +1642,7 @@
     "banner_bottom": 17.9,
     "qa_top": 173.8
    },
-   "last_content_bottom": 378.5,
+   "last_content_bottom": 708.5,
    "card_heights": [],
    "expanders": [
     {
@@ -1664,7 +1685,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 653.4,
     "risk_line_height": null,
-    "scroll_end_bottom": 764.2,
+    "scroll_end_bottom": 764.5,
     "nav_margin_after_risk": 137.6
    },
    "failures": {},
@@ -1675,7 +1696,7 @@
     "expander_box": {
      "top": 1366.5,
      "bottom": 2019.1,
-     "height": 652.6,
+     "height": 652.7,
      "left": 14.4,
      "right": 375.6
     },
@@ -1700,9 +1721,9 @@
      "市場位階 ⬜ 尚未載入 ⬜ 資料日未提供",
      "基本面季報 ⬜ 尚未提供 完整資料健康度開放後才可查看"
     ],
-    "last_content_bottom": 417.1,
-    "scroll_end_bottom": 763.8,
-    "scroll_end_gap_to_nav": 27.2,
+    "last_content_bottom": 747.1,
+    "scroll_end_bottom": 764.1,
+    "scroll_end_gap_to_nav": 26.9,
     "hscroll": {
      "doc": {
       "scrollWidth": 390,
@@ -1713,6 +1734,21 @@
       "clientWidth": 390
      }
     },
+    "height_stable": true,
+    "height_wait_ms": 840,
+    "height_final": 2099.0,
+    "height_samples": [
+     1486.0,
+     1944.0,
+     2072.0,
+     2097.0,
+     2099.0,
+     2099.0,
+     2099.0,
+     2099.0
+    ],
+    "collapse_height_stable": true,
+    "collapse_height_wait_ms": 840,
     "failures": []
    }
   },
@@ -1852,7 +1888,7 @@
     "banner_bottom": 21.2,
     "qa_top": 125.1
    },
-   "last_content_bottom": 538.7,
+   "last_content_bottom": 867.7,
    "card_heights": [
     183,
     183,
@@ -1897,7 +1933,7 @@
     "chart_graphics": 2,
     "chart_svg_h": 220,
     "chart_legend": "紅｜收盤＞開盤　綠｜收盤＜開盤　灰｜收盤＝開盤",
-    "chart_text": "🇹🇼 台股趨勢 加權指數日 K｜單位：指數點｜顏色只比較當日開盤與收盤，不是相對前一日漲跌 ⚠ 過期 23 天 50,500 47,155 43,810 40,465 37,120 2026-10-08 2026-11-09 紅｜收盤＞開盤 綠｜收盤＜開盤 灰｜收盤＝開盤 資料日 2026-11-09｜本地加權指數歷史快取（來源 Yahoo）｜缺值不補",
+    "chart_text": "🇹🇼 台股趨勢 加權指數日 K｜單位：指數點｜顏色只比較當日開盤與收盤，不是相對前一日漲跌 ⚠ 過期 24 天 50,500 47,155 43,810 40,465 37,120 2026-10-08 2026-11-09 紅｜收盤＞開盤 綠｜收盤＜開盤 灰｜收盤＝開盤 資料日 2026-11-09｜本地加權指數歷史快取（來源 Yahoo）｜缺值不補",
     "chart_danger": 0,
     "kbar_picker": {
      "top": 858.2,
@@ -1937,7 +1973,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 505.7,
     "risk_line_height": 24,
-    "scroll_end_bottom": 868.5,
+    "scroll_end_bottom": 867.7,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -2202,7 +2238,7 @@
     "banner_bottom": 21.2,
     "qa_top": 275.3
    },
-   "last_content_bottom": 482.1,
+   "last_content_bottom": 659.1,
    "card_heights": [
     142,
     142
@@ -2271,7 +2307,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 525.0,
     "risk_line_height": null,
-    "scroll_end_bottom": 867.8,
+    "scroll_end_bottom": 715.1,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -2457,7 +2493,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": null,
     "risk_line_height": null,
-    "scroll_end_bottom": 846.7,
+    "scroll_end_bottom": 517.0,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -2589,7 +2625,7 @@
     "banner_bottom": 21.2,
     "qa_top": 169.4
    },
-   "last_content_bottom": 538.6,
+   "last_content_bottom": 782.6,
    "card_heights": [],
    "expanders": [],
    "p2": {
@@ -2758,7 +2794,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 366.9,
     "risk_line_height": null,
-    "scroll_end_bottom": 868.3,
+    "scroll_end_bottom": 782.6,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -2880,7 +2916,7 @@
     "banner_bottom": 21.2,
     "qa_top": 125.1
    },
-   "last_content_bottom": 426.2,
+   "last_content_bottom": 756.2,
    "card_heights": [
     142,
     142,
@@ -2939,7 +2975,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 393.5,
     "risk_line_height": null,
-    "scroll_end_bottom": 867.9,
+    "scroll_end_bottom": 868.2,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -3101,7 +3137,7 @@
     "banner_bottom": 21.2,
     "qa_top": 125.1
    },
-   "last_content_bottom": 481.8,
+   "last_content_bottom": 811.8,
    "card_heights": [],
    "expanders": [
     {
@@ -3144,7 +3180,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 556.7,
     "risk_line_height": null,
-    "scroll_end_bottom": 867.6,
+    "scroll_end_bottom": 867.8,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -3155,7 +3191,7 @@
     "expander_box": {
      "top": 1228.8,
      "bottom": 1881.5,
-     "height": 652.6,
+     "height": 652.7,
      "left": 80,
      "right": 1360
     },
@@ -3180,8 +3216,8 @@
      "市場位階 ⬜ 尚未載入 ⬜ 資料日未提供",
      "基本面季報 ⬜ 尚未提供 完整資料健康度開放後才可查看"
     ],
-    "last_content_bottom": 521.5,
-    "scroll_end_bottom": 868.2,
+    "last_content_bottom": 851.5,
+    "scroll_end_bottom": 868.5,
     "scroll_end_gap_to_nav": null,
     "hscroll": {
      "doc": {
@@ -3193,6 +3229,21 @@
       "clientWidth": 1440
      }
     },
+    "height_stable": true,
+    "height_wait_ms": 840,
+    "height_final": 1913.0,
+    "height_samples": [
+     1301.0,
+     1791.0,
+     1893.0,
+     1912.0,
+     1913.0,
+     1913.0,
+     1913.0,
+     1913.0
+    ],
+    "collapse_height_stable": true,
+    "collapse_height_wait_ms": 840,
     "failures": []
    }
   },
@@ -3332,7 +3383,7 @@
     "banner_bottom": 21.2,
     "qa_top": 125.1
    },
-   "last_content_bottom": 537.9,
+   "last_content_bottom": 867.9,
    "card_heights": [
     183,
     183,
@@ -3377,7 +3428,7 @@
     "chart_graphics": 2,
     "chart_svg_h": 220,
     "chart_legend": "紅｜收盤＞開盤　綠｜收盤＜開盤　灰｜收盤＝開盤",
-    "chart_text": "🇹🇼 台股趨勢 加權指數日 K｜單位：指數點｜顏色只比較當日開盤與收盤，不是相對前一日漲跌 ⚠ 過期 23 天 50,500 47,155 43,810 40,465 37,120 2026-10-08 2026-11-09 紅｜收盤＞開盤 綠｜收盤＜開盤 灰｜收盤＝開盤 資料日 2026-11-09｜本地加權指數歷史快取（來源 Yahoo）｜缺值不補",
+    "chart_text": "🇹🇼 台股趨勢 加權指數日 K｜單位：指數點｜顏色只比較當日開盤與收盤，不是相對前一日漲跌 ⚠ 過期 24 天 50,500 47,155 43,810 40,465 37,120 2026-10-08 2026-11-09 紅｜收盤＞開盤 綠｜收盤＜開盤 灰｜收盤＝開盤 資料日 2026-11-09｜本地加權指數歷史快取（來源 Yahoo）｜缺值不補",
     "chart_danger": 0,
     "kbar_picker": {
      "top": 877.4,
@@ -3417,7 +3468,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 524.9,
     "risk_line_height": 24,
-    "scroll_end_bottom": 867.7,
+    "scroll_end_bottom": 867.9,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -3682,7 +3733,7 @@
     "banner_bottom": 21.2,
     "qa_top": 275.3
    },
-   "last_content_bottom": 482.1,
+   "last_content_bottom": 659.1,
    "card_heights": [
     142,
     142
@@ -3751,7 +3802,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 525.0,
     "risk_line_height": null,
-    "scroll_end_bottom": 867.8,
+    "scroll_end_bottom": 715.1,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -3937,7 +3988,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": null,
     "risk_line_height": null,
-    "scroll_end_bottom": 846.7,
+    "scroll_end_bottom": 517.0,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -4069,7 +4120,7 @@
     "banner_bottom": 21.2,
     "qa_top": 169.4
    },
-   "last_content_bottom": 538.6,
+   "last_content_bottom": 782.6,
    "card_heights": [],
    "expanders": [],
    "p2": {
@@ -4238,7 +4289,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 366.9,
     "risk_line_height": null,
-    "scroll_end_bottom": 868.3,
+    "scroll_end_bottom": 782.6,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -4360,7 +4411,7 @@
     "banner_bottom": 21.2,
     "qa_top": 125.1
    },
-   "last_content_bottom": 426.2,
+   "last_content_bottom": 756.2,
    "card_heights": [
     142,
     142,
@@ -4419,7 +4470,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 393.5,
     "risk_line_height": null,
-    "scroll_end_bottom": 867.9,
+    "scroll_end_bottom": 868.2,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -4581,7 +4632,7 @@
     "banner_bottom": 21.2,
     "qa_top": 125.1
    },
-   "last_content_bottom": 481.8,
+   "last_content_bottom": 811.8,
    "card_heights": [],
    "expanders": [
     {
@@ -4624,7 +4675,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 556.7,
     "risk_line_height": null,
-    "scroll_end_bottom": 867.6,
+    "scroll_end_bottom": 867.8,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -4635,7 +4686,7 @@
     "expander_box": {
      "top": 1228.8,
      "bottom": 1881.5,
-     "height": 652.6,
+     "height": 652.7,
      "left": 80,
      "right": 1200
     },
@@ -4660,8 +4711,8 @@
      "市場位階 ⬜ 尚未載入 ⬜ 資料日未提供",
      "基本面季報 ⬜ 尚未提供 完整資料健康度開放後才可查看"
     ],
-    "last_content_bottom": 521.5,
-    "scroll_end_bottom": 868.2,
+    "last_content_bottom": 851.5,
+    "scroll_end_bottom": 868.5,
     "scroll_end_gap_to_nav": null,
     "hscroll": {
      "doc": {
@@ -4673,6 +4724,22 @@
       "clientWidth": 1280
      }
     },
+    "height_stable": true,
+    "height_wait_ms": 960,
+    "height_final": 1913.0,
+    "height_samples": [
+     1301.0,
+     1759.0,
+     1893.0,
+     1911.0,
+     1301.0,
+     1913.0,
+     1913.0,
+     1913.0,
+     1913.0
+    ],
+    "collapse_height_stable": true,
+    "collapse_height_wait_ms": 840,
     "failures": []
    }
   }

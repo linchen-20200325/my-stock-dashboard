@@ -15,18 +15,20 @@ from copy import deepcopy
 from typing import Any
 
 from shared.ui2_contract.pages import (
-    ACCOUNT_IDS, ACCOUNT_SIGNED_IN, ACCOUNT_SIGNED_OUT, ACCOUNT_UNAVAILABLE, MODE_CURATED,
-    MODE_LOOKUP, MODE_LABELS, P4_DATA, P4_HOLD, P4_ME, P4_MARKET, P4_TARGET, PAGE4_LABELS, PAGE_IDS,
-    SCENARIO_COLD, SCENARIO_IDS, SCENARIO_LOADED, SCENARIO_MISSING, SCENARIO_NOT_EVALUATED,
-    SCENARIO_STALE, SCENARIO_UNAVAILABLE,
+    MODE_CURATED, MODE_LOOKUP, MODE_LABELS, PAGE_LABELS, P4_DATA, P4_HOLD, P4_ME, P4_MARKET, P4_TARGET, PAGE4_LABELS, PAGE_IDS,
 )
 from shared.ui2_contract.text import (
-    FAKE_SOURCE_PREFIX, RISK_ERROR_FMT, RISK_NOTE_UNEVALUATED_NOT_SAFE,
+    RISK_ERROR_FMT, RISK_NOTE_UNEVALUATED_NOT_SAFE,
     RISK_SENTENCE_ALL_INSUFFICIENT, TEXT_MISSING_NOT_READY,
     TEXT_NOT_DEFINED, TEXT_NOT_EVALUATED_DATA_SHORT, TEXT_NOT_LOADED, TEXT_NOT_PROVIDED,
     TEXT_RISK_CAP_UNDETERMINABLE,
 )
-from src.services.ui2.data_page import data_page_canonical
+from tests.fixtures.ui2_fake_contract import (
+    ACCOUNT_IDS, ACCOUNT_SIGNED_IN, ACCOUNT_SIGNED_OUT, ACCOUNT_UNAVAILABLE, FAKE_SOURCE_PREFIX,
+    SCENARIO_COLD, SCENARIO_IDS, SCENARIO_LOADED, SCENARIO_MISSING, SCENARIO_NOT_EVALUATED,
+    SCENARIO_STALE, SCENARIO_UNAVAILABLE,
+)
+from src.services.ui2.data_page import _np
 from src.services.ui2.vm_common import field_from_spec
 
 _FAKE_SRC = f"{FAKE_SOURCE_PREFIX} 示意資料"
@@ -240,6 +242,32 @@ def _me_account_variant(account: str) -> dict:
     else:
         raise ValueError(f"unknown account {account!r}")
     return c
+
+
+#: 連線診斷的獨立說明（`shared.ui2_contract.diag.TEXT_DIAG_HEALTH_NOT_OPEN` 同句）。FAKE 資料頁原文案（No-Fake R23.177 前原在產品 `data_page.py`；一字未動）。
+R_DATA_NOT_WIRED = "完整資料健康度尚未開放；本區僅檢查連線，不代表資料已更新"
+_FAKE_NEXT_STEP = "資料健康度清單開放後才可查看"
+_FAKE_CTA_DISABLED = "資料健康度尚未開放"
+
+
+def data_page_canonical() -> dict:
+    """FAKE 資料頁：原本 `data_page_canonical(counts=None)` 的誠實空殼與原文案（⛔ 摘要／計數／Real 導出值）。
+    產品的 `data_page_canonical(counts, items)` 只有 Real 軸（counts 必填）；本函式只存在於測試夾具。"""
+    return {
+        "page": P4_DATA, "title": PAGE_LABELS[P4_DATA],
+        "current_state": _np("data_state", "資料健康度", R_DATA_NOT_WIRED),
+        "context_rows": [],
+        "action_needed": _np("data_action", "是否需要行動", "本頁不產生持股動作；動作權威＝💼 持股"),
+        "next_step": _np("data_next", "下一步", _FAKE_NEXT_STEP),
+        "cta": {"label": "查看資料健康度", "disabled_reason": _FAKE_CTA_DISABLED},
+        "cards": [],
+        "sections": [
+            {"key": "data_overview", "title": "資料來源與連線", "level": "L1", "fields": [
+                _np("src_health", "來源健康度", R_DATA_NOT_WIRED),
+                _np("data_asof", "資料日", R_DATA_NOT_WIRED),
+                _np("active_sheet", "Active Sheet 連線", "登入與 Sheet 尚未開放")]},
+        ],
+    }
 
 
 def _base(page: str) -> dict:

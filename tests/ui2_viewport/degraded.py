@@ -48,17 +48,15 @@ def run_degraded(url: str) -> list[dict]:
     """五頁 × 每個 viewport（`MV.VIEWPORTS`，現為三個）：既有判定（`_record`）＋降級警示量測＋手機 📊 的 nav margin。"""
     from playwright.sync_api import sync_playwright
 
-    from shared.ui2_contract.pages import FEED_REAL, PAGE_IDS, PAGE_LABELS, SCENARIO_REAL
-    from src.ui2.shell.app import _FEED_LABELS
+    from shared.ui2_contract.pages import PAGE_IDS, PAGE_LABELS, SCENARIO_REAL
 
     rows: list[dict] = []
     with sync_playwright() as p:
         browser = MV.launch_chromium(p)
         for vp_name, (vw, vh) in MV.VIEWPORTS.items():
             page = browser.new_page(viewport={"width": vw, "height": vh})
-            page.goto(MV._dev_url(url))
+            page.goto(url)       # No-Fake（R23.177）：產品入口一律 Real、沒有資料來源控制
             page.wait_for_selector(".ui2-qa", timeout=40000)
-            MV._select_box(page, "資料來源", _FEED_LABELS[FEED_REAL], f'[data-ui2-scenario="{SCENARIO_REAL}"]')
             for pid in PAGE_IDS:
                 MV.click_nav(page, PAGE_LABELS[pid])
                 page.wait_for_selector(f'[data-ui2-page="{pid}"][data-ui2-scenario="{SCENARIO_REAL}"]', timeout=30000)

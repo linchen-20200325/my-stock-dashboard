@@ -21,6 +21,9 @@ from tests.ui2_viewport import measure_viewport as MV
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 _EVIDENCE = [(d, n) for d in ("newui2_realfeed", "newui2_batch3b")
              for n in ("viewport_measurements.json", "viewport_measurements_streamlit156.json")]
+#: R23.178：夾具驅動的等強度重驗（同一組 120 狀態；非產品證據）也要通過同樣的視窗／覆蓋守衛。
+_EVIDENCE += [("newui2_batch3b_fixture", n) for n in ("viewport_measurements_fixture_driven.json",
+                                                      "viewport_measurements_fixture_driven_streamlit156.json")]
 
 
 def _load(d: str, n: str) -> dict:

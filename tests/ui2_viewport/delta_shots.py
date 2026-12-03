@@ -45,9 +45,9 @@ if str(REPO) not in sys.path:
 from tests.ui2_viewport import degraded as DG  # noqa: E402
 from tests.ui2_viewport import measure_viewport as MV  # noqa: E402
 from shared.ui2_contract.pages import (  # noqa: E402
-    FEED_FAKE, FEED_REAL, P4_HOLD, P4_MARKET, PAGE_LABELS, SCENARIO_COLD, SCENARIO_REAL,
+    P4_HOLD, P4_MARKET, PAGE_LABELS, SCENARIO_REAL,
 )
-from src.ui2.shell.app import _FEED_LABELS, _SCENARIO_LABELS  # noqa: E402
+from tests.fixtures.ui2_fake_harness import SCENARIO_LABELS as _SCENARIO_LABELS  # noqa: E402
 
 PAGES = ((P4_MARKET, "market"), (P4_HOLD, "hold"))
 REAL_VIEWPORTS = (("390", (390, 844)), ("1280", (1280, 900)), ("1440", (1440, 900)))
@@ -149,18 +149,25 @@ def run(out_dir: Path, json_path: Path) -> list[dict]:
             b = MV.launch_chromium(p)
             for vk, (vw, vh) in REAL_VIEWPORTS:
                 pg = b.new_page(viewport={"width": vw, "height": vh})
-                pg.goto(MV._dev_url(u1)); pg.wait_for_selector(".ui2-qa", timeout=40000)
-                MV._select_box(pg, "資料來源", _FEED_LABELS[FEED_REAL], f'[data-ui2-scenario="{SCENARIO_REAL}"]')
+                pg.goto(u1); pg.wait_for_selector(".ui2-qa", timeout=40000)      # 產品入口：一律 Real，沒有資料來源控制
                 for pid, name in PAGES:
                     MV.click_nav(pg, PAGE_LABELS[pid])
                     pg.wait_for_selector(f'[data-ui2-page="{pid}"][data-ui2-scenario="{SCENARIO_REAL}"]', timeout=30000)
                     pg.wait_for_timeout(500)
                     _snap(pg, out_dir, f"real_{name}", vk, vw, vh, rows)
                 pg.close()
+            b.close()
+    finally:
+        p1.kill()
+
+    # FAKE 場景（僅版面回歸；測試夾具 launcher 驅動，**非產品證據**）：獨立 server，不與產品入口混用
+    pf, uf = MV.start_server(REPO, sys.executable, script=MV.FAKE_LAUNCHER_REL)
+    try:
+        with sync_playwright() as p:
+            b = MV.launch_chromium(p)
             vw, vh = MOBILE
             pg = b.new_page(viewport={"width": vw, "height": vh})
-            pg.goto(MV._dev_url(u1)); pg.wait_for_selector(".ui2-qa", timeout=40000)
-            MV._select_box(pg, "資料來源", _FEED_LABELS[FEED_FAKE], f'[data-ui2-scenario="{SCENARIO_COLD}"]')
+            pg.goto(MV._dev_url(uf)); pg.wait_for_selector(".ui2-qa", timeout=40000)
             for sc in ("stale", "unavailable"):
                 MV._select_box(pg, "場景", _SCENARIO_LABELS[sc], f'[data-ui2-scenario="{sc}"]')
                 for pid, name in PAGES:
@@ -170,7 +177,7 @@ def run(out_dir: Path, json_path: Path) -> list[dict]:
                     _snap(pg, out_dir, f"fake_{sc}_{name}", "390", vw, vh, rows)
             pg.close(); b.close()
     finally:
-        p1.kill()
+        pf.kill()
 
     p2, u2 = DG.start_degraded_server(REPO)
     try:
@@ -178,8 +185,7 @@ def run(out_dir: Path, json_path: Path) -> list[dict]:
             b = MV.launch_chromium(p)
             vw, vh = MOBILE
             pg = b.new_page(viewport={"width": vw, "height": vh})
-            pg.goto(MV._dev_url(u2)); pg.wait_for_selector(".ui2-qa", timeout=40000)
-            MV._select_box(pg, "資料來源", _FEED_LABELS[FEED_REAL], f'[data-ui2-scenario="{SCENARIO_REAL}"]')
+            pg.goto(u2); pg.wait_for_selector(".ui2-qa", timeout=40000)
             for pid, name in PAGES:
                 MV.click_nav(pg, PAGE_LABELS[pid])
                 pg.wait_for_selector(f'[data-ui2-page="{pid}"][data-ui2-scenario="{SCENARIO_REAL}"]', timeout=30000)

@@ -1,7 +1,7 @@
 """C-OB-UI-FAKE-A1：👤「Audit：Decision Digest」的 FAKE 靜態規則摘要節錄 —— parity／邊界／牙齒守衛。
 
 授權：客戶設計確認 #1199 comment 7030418754；總管裁示 #1199 comment 7032645702 §2。
-⚠️ 這**不是** OneBrain runtime：節錄是 `src/services/ui2/scenarios.py` 內的**固定字面常數**（匿名合成、只讀）。
+⚠️ 這**不是** OneBrain runtime：節錄是 `tests/fixtures/ui2_scenarios.py` 內的**固定字面常數**（No-Fake R23.177：產品沒有它）（匿名合成、只讀）。
 本檔（tests/，不在 C2 掃描範圍）以 #1233 `tests/onebrain_anon_demo.py` 的**同一份合成 evidence** 現算 `build_rule_summary`，
 逐字比對 UI 字面；改 UI 一字即紅。Stage F／G 仍關閉、`ALLOWED_CALLERS=∅`、不新增任何 production Digest import／caller。
 
@@ -21,10 +21,11 @@ import pytest
 
 from shared.decision_digest_terms import MISSING_GLYPH, RISK_CAP_HIDDEN_WORDING, SECTION_LABELS
 from shared.ui2_contract.models import CapabilityState, PageVM
-from shared.ui2_contract.pages import ACCOUNT_IDS, P4_DATA, P4_HOLD, P4_MARKET, P4_ME, P4_TARGET, PAGE_IDS, SCENARIO_IDS
+from shared.ui2_contract.pages import P4_DATA, P4_HOLD, P4_MARKET, P4_ME, P4_TARGET, PAGE_IDS
+from tests.fixtures.ui2_fake_contract import ACCOUNT_IDS, SCENARIO_IDS  # noqa: E402
 from src.services.decision_digest_summary import build_rule_summary
-from src.services.ui2 import scenarios as SC
-from src.services.ui2.preview_feed import get_preview_page_vm
+from tests.fixtures import ui2_scenarios as SC
+from tests.fixtures.ui2_preview_feed import get_preview_page_vm
 from src.services.ui2.real_canonical import get_real_page_vm
 from tests import onebrain_anon_demo as demo
 from tests.test_ui2_p3_evidence_preservation import BASELINE, _snapshots, fingerprint
