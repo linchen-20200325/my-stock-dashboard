@@ -7,6 +7,7 @@
 | S4-1 | `src/ui/etf/etf_tab_portfolio.py` | 未載入組合時預設開在硬編範例列（0050.TW／00713.TW／BND／00878.TW + 張數／均價） | 空表（三欄保留、dtype 不變），使用者仍可新增真實輸入列 |
 | S4-2 | `src/ui/tabs/tab_stock.py` | `t2_sid or '2330'`：清空代號會靜默查 2330 | 清空 → 不查詢、不渲染結果 |
 | S4-3 | `src/ui/tabs/tab_edu.py` | 教學表「標準化指數（未實作，示意）」欄 48/42/38/45/35 無來源 | 整欄移除（連同註 1／回推示意句） |
+| S4-3b | `src/ui/tabs/tab_edu.py` | 同章「底部反例…（標準化位階 ≈ 8）」同源無證數字（R23.180 追加核准） | 整段移除（連同其結論句）；有據教學保留 |
 
 測法：行為（AppTest，零網路）為主，輔以 AST／常數掃描。沙箱無真網路：fetcher 全以替身，替身會記錄「有沒有被叫」。
 """
@@ -288,3 +289,18 @@ class TestEduNoUnsourcedIndexColumn:
                   "註 1:融資**絕對**金額史上最高在 2000/4", "註 2:對照現行門檻", "§§MARGIN_WARN_YI§§",
                   "標準化情緒指數 = ((融資 − μ_5Y)"):
             assert s in txt, f"應保留：{s}"
+
+    def test_no_bottom_counterexample_with_unsourced_level(self):
+        """R23.180 追加核准：同源無證「底部反例…（標準化位階 ≈ 8）」整段移除（卡內文＋整檔雙掃）。"""
+        txt = _edu_card_text()
+        src = (_ROOT / _EDU).read_text(encoding="utf-8")
+        for s in ("底部反例", "標準化位階", "位階 ≈ 8", "2009/3", "+97%", "極端低位 = 散戶絕望"):
+            assert s not in txt, f"卡內殘留：{s}"
+        for s in ("底部反例", "標準化位階", "位階 ≈ 8", "極端低位 = 散戶絕望"):   # 整檔不可有（2009/3 在別章有據表，不掃）
+            assert s not in src, f"tab_edu.py 殘留：{s}"
+
+    def test_card_still_ends_with_sourced_notes_and_keeps_why_reverse_indicator(self):
+        """刪段不得誤傷有據教學：註 2 仍是卡的最後一段；『為何是反指標』論述保留。"""
+        txt = _edu_card_text()
+        assert txt.rstrip().endswith("§§MARGIN_OVERHEAT_YI§§ 億紅線。"), txt[-80:]
+        assert "**為何是反指標?**" in txt
