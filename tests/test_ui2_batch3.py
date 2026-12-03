@@ -1068,8 +1068,11 @@ def test_nav_margin_evidence_json_locks_real_browser_numbers():
     """證據 JSON（Chromium 實測；1.59 與 1.56 各一份）：手機市場頁六場景 nav_margin_after_risk ≥ 1 行行高，
     壓力態全過；CTA 在結論之前。檔不存在（尚未重量）→ fail（證據必須隨批次提交）。"""
     import json
-    for name in ("viewport_measurements.json", "viewport_measurements_streamlit156.json"):
-        d = json.loads((ROOT / "docs" / "vnext" / "newui2_batch3b" / name).read_text(encoding="utf-8"))
+    for sub, name in (("newui2_batch3b", "viewport_measurements.json"), ("newui2_batch3b", "viewport_measurements_streamlit156.json"),
+                      # R23.178：夾具驅動的等強度重驗（非產品證據）同樣必須滿足同一組判定
+                      ("newui2_batch3b_fixture", "viewport_measurements_fixture_driven.json"),
+                      ("newui2_batch3b_fixture", "viewport_measurements_fixture_driven_streamlit156.json")):
+        d = json.loads((ROOT / "docs" / "vnext" / sub / name).read_text(encoding="utf-8"))
         assert d["summary"]["failed"] == [], name
         mk = [r for r in d["results"] if r["page"] == "p4_market" and r["viewport_name"] == "mobile" and r.get("mode") is None]
         st = [r for r in d["results"] if r.get("mode") == "stress"]

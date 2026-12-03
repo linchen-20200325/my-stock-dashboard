@@ -1077,8 +1077,21 @@ def test_exception_code_uses_class_name_without_dunder_access():
 # ════════════════════════════════════════════════════════════════════
 # DEC-137：證據 JSON 防沉默通過（測試規格 §2.5）——meta.source_hash 必須等於現算的 src/ui2＋app_ui2＋measure_viewport 雜湊
 # ════════════════════════════════════════════════════════════════════
+#: R23.178：現行證據只有兩類——
+#:   (1) 產品（Real-data Preview）：`newui2_realfeed`（在清理後的 HEAD 重測）；
+#:   (2) FAKE 版面回歸的**等強度重驗**：`newui2_batch3b_fixture`（夾具 launcher 驅動，meta 標 `fixture-driven, not product evidence`）。
+#: 歷史 `newui2_batch3b`（FAKE 時代、產品已無法重生）**不在本清單**：它由 `test_batch3b_historical_evidence_is_pinned_byte_for_byte`
+#: 以 sha256 釘住取代（見該測試 docstring 逐條理由）。
 _EVIDENCE_FILES = [("newui2_realfeed", "viewport_measurements.json"), ("newui2_realfeed", "viewport_measurements_streamlit156.json"),
-                   ("newui2_batch3b", "viewport_measurements.json"), ("newui2_batch3b", "viewport_measurements_streamlit156.json")]
+                   ("newui2_batch3b_fixture", "viewport_measurements_fixture_driven.json"),
+                   ("newui2_batch3b_fixture", "viewport_measurements_fixture_driven_streamlit156.json")]
+_FIXTURE_EVIDENCE_DIR = "newui2_batch3b_fixture"
+_HISTORICAL_DIR = "newui2_batch3b"
+#: 歷史原檔 sha256（R23.178：不覆寫、不改一個位元組、不洗 meta）。改任何一個位元組 → 紅燈。
+_HISTORICAL_BATCH3B_SHA256 = {
+    "viewport_measurements.json": "8662c4ef56cddf565d472bd6420c469b6a3087399fcc38ecbe8aa26ae9c11dcc",
+    "viewport_measurements_streamlit156.json": "12121200b0ab6aef78a3d005a57a297bad69312f54d70b20ebfab97ec5c68b58",
+}
 
 
 def check_evidence_fresh(meta: dict) -> list[str]:
@@ -1089,21 +1102,122 @@ def check_evidence_fresh(meta: dict) -> list[str]:
     return bad
 
 
+def check_evidence_kind(meta: dict, dir_name: str) -> list[str]:
+    """證據性質與品質（新增，不取代 `check_evidence_fresh`）：git_sha 必須是完整 40 碼 hex；對外請求計數必須存在且為 0；
+    Real 證據必須標 `product`／feed=real；夾具證據必須標 `fixture-driven, not product evidence`／feed=fake（且 note 也寫明）。"""
+    import re as _re
+    bad: list[str] = []
+    if not _re.fullmatch(r"[0-9a-f]{40}", str(meta.get("git_sha") or "")):
+        bad.append("git_sha 不是完整 40 碼")
+    er = meta.get("external_requests")
+    if not isinstance(er, dict) or er.get("count") != 0 or er.get("hosts") != []:
+        bad.append(f"對外請求計數必須存在且為 0：{er!r}")
+    if dir_name == _FIXTURE_EVIDENCE_DIR:
+        if meta.get("evidence_kind") != MV.FIXTURE_EVIDENCE_KIND or meta.get("feed") != "fake":
+            bad.append("夾具證據必須標 fixture-driven, not product evidence 且 feed=fake")
+        if MV.FIXTURE_EVIDENCE_KIND not in str(meta.get("note", "")):
+            bad.append("夾具證據 note 必須寫明 fixture-driven, not product evidence")
+    else:
+        if meta.get("evidence_kind") != MV.REAL_EVIDENCE_KIND or meta.get("feed") != "real":
+            bad.append("產品證據必須標 product: Real-data Preview 且 feed=real")
+    return bad
+
+
+def _read_evidence(d: str, name: str) -> dict:
+    import json
+    return json.loads((ROOT / "docs" / "vnext" / d / name).read_text(encoding="utf-8"))
+
+
 @pytest.mark.parametrize("d,name", _EVIDENCE_FILES)
 def test_dec137_evidence_meta_is_fresh(d, name):
-    import json
-    meta = json.loads((ROOT / "docs" / "vnext" / d / name).read_text(encoding="utf-8"))["meta"]
+    meta = _read_evidence(d, name)["meta"]
     assert check_evidence_fresh(meta) == []
+    assert check_evidence_kind(meta, d) == []
     want = "1.56." if "156" in name else "1.59."
     assert meta["streamlit_version"].startswith(want)
 
 
+@pytest.mark.parametrize("d,name", _EVIDENCE_FILES)
+def test_dec137_evidence_summary_is_all_pass_with_zero_external_requests(d, name):
+    j = _read_evidence(d, name)
+    sm = j["summary"]
+    assert sm["failed"] == [] and sm["passed"] == sm["states"] == len(j["results"]) and sm["external_requests"] == 0
+    assert all(r["pass"] for r in j["results"])
+    assert sm["states"] == (120 if d == _FIXTURE_EVIDENCE_DIR else 19)
+
+
 def test_dec137_evidence_freshness_guard_has_teeth():
-    import json
-    meta = json.loads((_EVID / "viewport_measurements.json").read_text(encoding="utf-8"))["meta"]
-    assert check_evidence_fresh(meta) == []
-    assert check_evidence_fresh({**meta, "source_hash": "0" * 64})
-    assert check_evidence_fresh({k: v for k, v in meta.items() if k != "source_hash"})
+    meta = _read_evidence("newui2_realfeed", "viewport_measurements.json")["meta"]
+    fmeta = _read_evidence(_FIXTURE_EVIDENCE_DIR, "viewport_measurements_fixture_driven.json")["meta"]
+    for m in (meta, fmeta):
+        assert check_evidence_fresh(m) == []
+        assert check_evidence_fresh({**m, "source_hash": "0" * 64})
+        assert check_evidence_fresh({k: v for k, v in m.items() if k != "source_hash"})
+        assert check_evidence_fresh({**m, "git_sha": ""})
+    assert check_evidence_kind(meta, "newui2_realfeed") == [] and check_evidence_kind(fmeta, _FIXTURE_EVIDENCE_DIR) == []
+    # 證據性質／品質的 teeth（每一種都必須轉紅）
+    assert check_evidence_kind({**meta, "git_sha": meta["git_sha"][:7]}, "newui2_realfeed")
+    assert check_evidence_kind({**meta, "git_sha": "G" * 40}, "newui2_realfeed")
+    assert check_evidence_kind({**meta, "external_requests": {"count": 1, "hosts": ["x.example"]}}, "newui2_realfeed")
+    assert check_evidence_kind({k: v for k, v in meta.items() if k != "external_requests"}, "newui2_realfeed")
+    assert check_evidence_kind({**meta, "evidence_kind": MV.FIXTURE_EVIDENCE_KIND}, "newui2_realfeed")      # 產品證據被標成夾具
+    assert check_evidence_kind({**meta, "feed": "fake"}, "newui2_realfeed")
+    assert check_evidence_kind(meta, _FIXTURE_EVIDENCE_DIR)                                                # 產品證據冒充夾具目錄
+    assert check_evidence_kind(fmeta, "newui2_realfeed")                                                   # 夾具證據冒充產品目錄
+    assert check_evidence_kind({**fmeta, "note": "全部場景為 FAKE"}, _FIXTURE_EVIDENCE_DIR)
+    assert check_evidence_kind({**fmeta, "evidence_kind": MV.REAL_EVIDENCE_KIND}, _FIXTURE_EVIDENCE_DIR)
+
+
+def historical_pin_problems(blobs: dict, pins: dict) -> list[str]:
+    import hashlib
+    bad = [f"{n}: 缺檔" for n in pins if n not in blobs]
+    bad += [f"{n}: sha256 不符（歷史原檔被改動）" for n, b in blobs.items() if n in pins and hashlib.sha256(b).hexdigest() != pins[n]]
+    return bad
+
+
+def test_batch3b_historical_evidence_is_pinned_byte_for_byte():
+    """R23.178：歷史 `newui2_batch3b`（FAKE 時代量測）**原樣保留、不改一個位元組、不洗 meta**，改由 sha256 釘住取代 DEC-137 的 source_hash 新鮮度檢查。
+
+    為什麼可以從新鮮度清單移出（逐條）：
+      1. 它是 FAKE 軸的量測，而 FAKE 軸已不在產品內（R23.177），**現行產品入口無法重生它**；強迫它跟著 source_hash 更新＝只能偽造 meta 或改寫歷史，兩者皆禁止。
+      2. 它的「歷史、非現行產品證據」身分由同目錄 `README.md` 明文標示（本測試要求該註記存在並含關鍵字），meta 本身不改。
+      3. 它的**證據強度**沒有因此消失：等強度重驗見 `newui2_batch3b_fixture`（同一組 120 狀態、兩個 Streamlit 版本、同 25 條門檻、
+         夾具 launcher 重量，source_hash 現算比對＋teeth），`test_batch3b_fixture_revalidation_matches_the_historical_state_set` 逐項對照。
+      4. 釘住比新鮮度更嚴：新鮮度只要 meta 對得上就過；sha256 釘的是**整個檔案內容**，任何位元組變動都紅。
+    """
+    d = ROOT / "docs" / "vnext" / _HISTORICAL_DIR
+    blobs = {n: (d / n).read_bytes() for n in _HISTORICAL_BATCH3B_SHA256}
+    assert historical_pin_problems(blobs, _HISTORICAL_BATCH3B_SHA256) == []
+    assert not [x for x in _EVIDENCE_FILES if x[0] == _HISTORICAL_DIR]                  # 不在新鮮度清單
+    readme = (d / "README.md").read_text(encoding="utf-8")
+    for kw in ("歷史（HISTORICAL）", "非現行產品證據", "不改一個位元組", "newui2_batch3b_fixture", "newui2_realfeed"):
+        assert kw in readme, kw
+    # teeth
+    n0 = "viewport_measurements.json"
+    assert historical_pin_problems({**blobs, n0: blobs[n0] + b" "}, _HISTORICAL_BATCH3B_SHA256)            # 多一個位元組
+    assert historical_pin_problems({**blobs, n0: blobs[n0].replace(b"1.59.2", b"1.59.3", 1)}, _HISTORICAL_BATCH3B_SHA256)   # 洗 meta
+    assert historical_pin_problems({k: v for k, v in blobs.items() if k != n0}, _HISTORICAL_BATCH3B_SHA256)  # 缺檔
+    assert historical_pin_problems(blobs, {**_HISTORICAL_BATCH3B_SHA256, n0: "0" * 64})
+
+
+@pytest.mark.parametrize("hist,fix", [("viewport_measurements.json", "viewport_measurements_fixture_driven.json"),
+                                      ("viewport_measurements_streamlit156.json", "viewport_measurements_fixture_driven_streamlit156.json")])
+def test_batch3b_fixture_revalidation_matches_the_historical_state_set(hist, fix):
+    """等強度重驗：夾具驅動重量的狀態集合（逐筆 viewport／page／scenario／mode／account）、視窗、導覽高、**全部門檻（25 條逐字相等）**
+    都與歷史原檔相同——沒有任何門檻被降低、沒有任何狀態被省略；且全數通過。"""
+    h, f = _read_evidence(_HISTORICAL_DIR, hist), _read_evidence(_FIXTURE_EVIDENCE_DIR, fix)
+
+    def key(r):
+        return (r["viewport_name"], r["page"], r["scenario"], r.get("mode"), r.get("account"))
+    assert [key(r) for r in f["results"]] == [key(r) for r in h["results"]] and len(f["results"]) == 120
+    for k in ("viewports", "nav_mobile_h", "thresholds"):
+        assert f["meta"][k] == h["meta"][k], k
+    assert len(f["meta"]["thresholds"]) == 25
+    assert f["summary"]["failed"] == [] and all(r["pass"] for r in f["results"])
+    assert f["meta"]["streamlit_version"].split(".")[:2] == h["meta"]["streamlit_version"].split(".")[:2]
+    # teeth：任何一項被動手腳都必須判出差異
+    assert f["meta"]["thresholds"][1:] != h["meta"]["thresholds"]
+    assert [key(r) for r in f["results"][:-1]] != [key(r) for r in h["results"]]
 
 
 # ════════════════════════════════════════════════════════════════════
