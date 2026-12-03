@@ -16,6 +16,7 @@ from shared.ui2_contract.pages import PAGE_IDS, PAGE_LABELS, SCENARIO_IDS
 from shared.ui2_contract.text import PREVIEW_BANNER_TEXT
 from tests import test_c3_layering_guard as c3
 from tests.test_macro_v2_tab import TestStreamlitFloorCompatibility as _FloorBase
+from tests.fixtures.ui2_fake_harness import LAUNCHER as FAKE_LAUNCHER  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 APP_UI2 = ROOT / "app_ui2.py"
@@ -196,9 +197,8 @@ def test_g10_floor_scan_covers_the_entrypoint_and_bites(tmp_path, monkeypatch):
 def at():
     """開發面開啟（`?ui2_dev=1`）：本檔的場景輪詢測試要操作 `ui2_scenario`；預設道（0 控制）見 test_ui2_contract_teeth_pending。"""
     from streamlit.testing.v1 import AppTest
-    a = AppTest.from_file(str(APP_UI2), default_timeout=60)
-    a.session_state["ui2_feed"] = "fake"   # D2-A：本測試依賴 FAKE 場景，明示指定（預設已改 Real）
-    a.query_params["ui2_dev"] = "1"
+    a = AppTest.from_file(str(FAKE_LAUNCHER), default_timeout=60)
+    a.query_params["ui2_dev"] = "1"          # 測試 harness：場景／帳戶控制只在 launcher + `?ui2_dev=1` 畫出（產品沒有）
     return a.run(timeout=60)
 
 

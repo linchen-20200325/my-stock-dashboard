@@ -33,6 +33,7 @@ from shared.ui2_contract.local_lookup_request import (
 )
 from shared.ui2_contract.pages import MODE_CURATED, MODE_LOOKUP, P4_TARGET
 from tests.test_ui2_lookup_p1 import _golden, _snapshot
+from tests.fixtures.ui2_fake_harness import LAUNCHER as FAKE_LAUNCHER  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 APP_UI2 = ROOT / "app_ui2.py"
@@ -103,8 +104,7 @@ def put(world, name="a.csv", data: bytes | None = None):
 
 
 def app(world=None, *, mode=MODE_LOOKUP, scenario="cold") -> AppTest:
-    at = AppTest.from_file(str(APP_UI2), default_timeout=60)
-    at.session_state["ui2_feed"] = "fake"
+    at = AppTest.from_file(str(FAKE_LAUNCHER), default_timeout=60)
     at.session_state["ui2_page"] = P4_TARGET
     at.session_state["ui2_scenario"] = scenario
     at.session_state["ui2_target_mode"] = mode
@@ -178,8 +178,7 @@ def cell(html: str, key: str) -> tuple[str, str]:
 def test_flag_off_identical_to_existing_golden(monkeypatch, scenario, mode):
     monkeypatch.delenv(ENV, raising=False)
     monkeypatch.delenv("UI2_LOOKUP_INPUT", raising=False)
-    at = AppTest.from_file(str(APP_UI2), default_timeout=60)
-    at.session_state["ui2_feed"] = "fake"
+    at = AppTest.from_file(str(FAKE_LAUNCHER), default_timeout=60)
     at.session_state["ui2_page"] = P4_TARGET
     at.session_state["ui2_scenario"] = scenario
     at.session_state["ui2_target_mode"] = mode
@@ -761,8 +760,7 @@ def test_sf1_page_switch_and_back_clears_stale_result(world):
 def test_sf1_stale_flags_without_matching_widgets_never_show_a_result(world):
     """模擬『伺服器端殘留旗標、但 widget 已被重設』：只有旗標與已送出檔名，輸入框／選單是預設值。"""
     _two_files(world)
-    at = AppTest.from_file(str(APP_UI2), default_timeout=60)
-    at.session_state["ui2_feed"] = "fake"
+    at = AppTest.from_file(str(FAKE_LAUNCHER), default_timeout=60)
     at.session_state["ui2_page"] = P4_TARGET
     at.session_state["ui2_scenario"] = "cold"
     at.session_state["ui2_target_mode"] = MODE_LOOKUP
@@ -778,8 +776,7 @@ def test_sf1_stale_flags_without_matching_widgets_never_show_a_result(world):
 def test_sf1_stale_flags_with_same_file_but_empty_symbol_input_never_show_a_result(world):
     """已送出檔名恰等於目前選單預設值，但輸入框是空的（切頁再回）→ 仍不得顯示（代號必須等於目前輸入）。"""
     _two_files(world)
-    at = AppTest.from_file(str(APP_UI2), default_timeout=60)
-    at.session_state["ui2_feed"] = "fake"
+    at = AppTest.from_file(str(FAKE_LAUNCHER), default_timeout=60)
     at.session_state["ui2_page"] = P4_TARGET
     at.session_state["ui2_scenario"] = "cold"
     at.session_state["ui2_target_mode"] = MODE_LOOKUP

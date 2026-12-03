@@ -27,6 +27,7 @@ from src.services.ui2.preview_feed import get_preview_page_vm
 from src.ui2.components import html as H
 from src.ui2.shell.css import CSS
 from tests.ui2_viewport import measure_viewport as MV
+from tests.fixtures.ui2_fake_harness import LAUNCHER as FAKE_LAUNCHER  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 APP_SRC = (ROOT / "src" / "ui2" / "shell" / "app.py").read_text(encoding="utf-8")
@@ -273,9 +274,8 @@ def test_no_global_update_time_anywhere_on_a_page(page, scenario):
 def test_full_rendered_page_has_no_global_update_time(scenario):
     """整頁（含 view／殼）實際 markdown：⛔ 全域假更新時間（`按更新時間 HH:MM`、時鐘時間、真實日期）。"""
     from streamlit.testing.v1 import AppTest
-    at = AppTest.from_file(str(ROOT / "app_ui2.py"), default_timeout=60)
-    at.session_state["ui2_feed"] = "fake"   # D2-A：本測試依賴 FAKE 場景，明示指定（預設已改 Real）
-    at.query_params["ui2_dev"] = "1"          # P1：場景／帳戶切換控制只在開發面（?ui2_dev=1）
+    at = AppTest.from_file(str(FAKE_LAUNCHER), default_timeout=60)
+    at.query_params["ui2_dev"] = "1"          # 測試 harness：場景／帳戶切換控制只在 `?ui2_dev=1` 畫出（測試夾具 launcher 專用；產品沒有）
     at.run(timeout=60)
     at.selectbox(key="ui2_scenario").set_value(scenario).run(timeout=60)
     for page in PAGE_IDS:
@@ -522,7 +522,7 @@ def test_real_browser_viewport_acceptance(tmp_path):
     from tests.ui2_browser import launch_or_fail, require_browser
     with require_browser()() as p:                     # 先確認 Chromium 可啟動（不行 → required fail／本機 skip）
         launch_or_fail(p).close()
-    proc, url = MV.start_server(ROOT)
+    proc, url = MV.start_server(ROOT, script=MV.FAKE_LAUNCHER_REL)      # FAKE 夾具軸：只能走測試夾具 launcher（非產品證據）
     try:
         report = MV.run_measurements(url, tmp_path, "none")
     finally:

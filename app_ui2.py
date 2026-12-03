@@ -3,10 +3,12 @@
     streamlit run app_ui2.py
 
 ⚠️ 這是 **Preview 入口**，不是 production default：`app.py` 不引用本檔、不加路由、不加 `?ui=2`
-（Architecture Gate §7／§8；Cutover 另走 Gate）。一般入口（無 `?ui2_dev=1`）預設以 **Real-data Preview**（唯讀）呈現
-（客戶 D2=A，#1199 comment 7052908287；本檔只在 session 尚無 `ui2_feed` 時播種為 Real，不覆蓋使用者／開發面已選的值）。
-Real 缺值如實顯示（⬜／STALE），⛔ 不自動 fallback 到 FAKE。FAKE 場景、資料來源、帳戶示意態的切換
-只在 `?ui2_dev=1` 開發面（一般畫面不顯示；`ui2_dev` 不是登入證據，見 `src/ui2/shell/app.py`）。
+（Architecture Gate §7／§8；Cutover 另走 Gate）。**一律以 Real-data Preview（唯讀）呈現**
+（客戶 D2=A，#1199 comment 7052908287；客戶永久裁示 R23.177 No-Fake：產品零假資料）。
+Real 缺值如實顯示（⬜／STALE），⛔ 不自動 fallback 到任何其他來源；⛔ 沒有任何 query／session／env／dev flag 能切到非 Real
+（`?ui2_dev=1`、`?feed=fake`、舊 session 殘留的 `ui2_feed` 等一律不影響畫面）。本檔在殼的進入呼叫之前，**無論殘留值為何**
+（任何 ≠ Real 的值：fake／空字串／None／非字串）一律把舊 session 的 `ui2_feed` 正規化為 Real；已是 Real 就不重寫（避免每次 rerun
+都寫 session）。殼本身也不讀該 key。
 
 ⛔ 本檔不得 import `app.py`／Legacy UI（`src.ui.*`、`src.ui_v2`）。
 `st.set_page_config()` 必須是第一個 Streamlit 呼叫（host 設定，不屬頁面邏輯）。
@@ -23,8 +25,10 @@ from src.services.stock_local_lookup_service import run_local_lookup_with_resear
 from src.ui2.shell import run  # noqa: E402
 from src.ui2.shell.app import FEED_REAL, lookup_flag_on  # noqa: E402  (常數取自 src.ui2；與 shared.ui2_contract.pages.FEED_REAL 同值，測試釘相等)
 
-# D2=A：session 尚無 feed 選擇才播種為 Real（使用者／開發面已選的值與 rerun 持久性不被覆蓋）。
-if "ui2_feed" not in st.session_state:
+# No-Fake（R23.177）：**值比較式、與殘留值內容無關**的正規化——舊 session 殘留的 `ui2_feed`（例如 "fake"／"FAKE"／""／None／非字串）
+# 凡 ≠ Real 一律覆寫，不存在「使用者已選的非 Real 值」這種合法狀態（殼也不讀此 key；這一步只是不讓殘留值留在 session）。
+# 已是 Real 就不寫：維持 d2a 以來「首跑之後 Real 模式 0 次 session 寫入」的既有保證（test_runtime_real_mode_writes…）。
+if st.session_state.get("ui2_feed") != FEED_REAL:
     st.session_state["ui2_feed"] = FEED_REAL
 
 

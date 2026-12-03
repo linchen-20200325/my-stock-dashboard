@@ -1051,10 +1051,14 @@ def _free_port() -> int:
         return s.getsockname()[1]
 
 
-def start_server(repo: Path, python: str = sys.executable) -> tuple[subprocess.Popen, str]:
+#: FAKE 夾具驅動的測試用 launcher（No-Fake R23.177：產品入口 `app_ui2.py` 只有 Real；FAKE 量測改走此 launcher，不是產品路徑）。
+FAKE_LAUNCHER_REL = "tests/fixtures/ui2_fake_launcher.py"
+
+
+def start_server(repo: Path, python: str = sys.executable, script: str = "app_ui2.py") -> tuple[subprocess.Popen, str]:
     port = _free_port()
     proc = subprocess.Popen(
-        [python, "-m", "streamlit", "run", "app_ui2.py", "--server.headless", "true",
+        [python, "-m", "streamlit", "run", script, "--server.headless", "true",
          "--server.port", str(port), "--browser.gatherUsageStats", "false"],
         cwd=str(repo), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     url = f"http://127.0.0.1:{port}"
@@ -1140,6 +1144,7 @@ def _record_stress(page, vp_name: str, vw: int, vh: int, scenario: str, feed: st
 
 def run_measurements(url: str, out: Path | None, shots: str = "all", server_python: str | None = None,
                      streamlit_version: str | None = None, feed: str = "fake") -> dict:
+    """`feed="fake"`：只能對 FAKE 夾具 launcher（`FAKE_LAUNCHER_REL`）的 server 量（**非產品證據**）；`feed="real"`：對產品入口量。"""
     from playwright.sync_api import sync_playwright
 
     if feed == "real":
@@ -1149,8 +1154,7 @@ def run_measurements(url: str, out: Path | None, shots: str = "all", server_pyth
         ACCOUNT_SIGNED_IN, ACCOUNT_SIGNED_OUT, ACCOUNT_UNAVAILABLE, MODE_LABELS, MODE_LOOKUP,
         P4_ME, P4_MARKET, P4_TARGET, PAGE_LABELS, PAGE_IDS, SCENARIO_IDS, SCENARIO_LOADED,
     )
-    from shared.ui2_contract.pages import FEED_FAKE, SCENARIO_COLD
-    from src.ui2.shell.app import _ACCOUNT_LABELS, _FEED_LABELS, _SCENARIO_LABELS
+    from tests.fixtures.ui2_fake_harness import ACCOUNT_LABELS as _ACCOUNT_LABELS, SCENARIO_LABELS as _SCENARIO_LABELS
 
     results: list[dict] = []
 
@@ -1164,8 +1168,7 @@ def run_measurements(url: str, out: Path | None, shots: str = "all", server_pyth
             page = browser.new_page(viewport={"width": vw, "height": vh})
             page.goto(_dev_url(url))
             page.wait_for_selector(".ui2-qa", timeout=40000)
-            # D2-A（DEC-216）：一般入口預設改 Real → FAKE 量測流程開頭明示把資料來源選為 FAKE（其餘量測邏輯不變）
-            _select_box(page, "資料來源", _FEED_LABELS[FEED_FAKE], f'[data-ui2-scenario="{SCENARIO_COLD}"]')
+            # No-Fake（R23.177）：伺服器必須是 FAKE 夾具 launcher（`FAKE_LAUNCHER_REL`）；產品入口沒有「資料來源」控制可選。
             nav_click = lambda pid: click_nav(page, PAGE_LABELS[pid])
             for scenario in SCENARIO_IDS:
                 _select_box(page, "場景", _SCENARIO_LABELS[scenario], f'[data-ui2-scenario="{scenario}"]')
@@ -1206,7 +1209,7 @@ def run_measurements(url: str, out: Path | None, shots: str = "all", server_pyth
                      **evidence_meta(Path(__file__).resolve().parents[2], chromium_version),
                      "viewports": {k: list(v) for k, v in VIEWPORTS.items()}, "nav_mobile_h": NAV_MOBILE_H,
                      "thresholds": THRESHOLDS,
-                     "note": "全部場景為 FAKE；量測值未四捨五入的原始 px 於 elements／nav；門檻不自創（見 thresholds.source）。"},
+                     "note": "全部場景為 FAKE（測試夾具 launcher 驅動；非產品證據、非產品驗收）；量測值未四捨五入的原始 px 於 elements／nav；門檻不自創（見 thresholds.source）。"},
             "summary": summary, "results": results}
 
 
@@ -1429,9 +1432,8 @@ def _run_real(url: str, out: Path | None, shots: str, server_python: str | None,
     from playwright.sync_api import sync_playwright
 
     from shared.ui2_contract.pages import (
-        FEED_REAL, MODE_LABELS, MODE_LOOKUP, P4_DATA, P4_MARKET, P4_TARGET, PAGE_LABELS, PAGE_IDS, SCENARIO_REAL,
+        MODE_LABELS, MODE_LOOKUP, P4_DATA, P4_MARKET, P4_TARGET, PAGE_LABELS, PAGE_IDS, SCENARIO_REAL,
     )
-    from src.ui2.shell.app import _FEED_LABELS
 
     streamlit_version = streamlit_version or _streamlit_version(server_python)    # 量測前先取實際載入的版本（方向鍵分流用）
     results: list[dict] = []
@@ -1439,9 +1441,8 @@ def _run_real(url: str, out: Path | None, shots: str, server_python: str | None,
         browser = launch_chromium(p)
         for vp_name, (vw, vh) in VIEWPORTS.items():
             page = browser.new_page(viewport={"width": vw, "height": vh})
-            page.goto(_dev_url(url))
+            page.goto(url)       # No-Fake（R23.177）：產品入口一律 Real、沒有開發面／資料來源控制，直接開頁
             page.wait_for_selector(".ui2-qa", timeout=40000)
-            _select_box(page, "資料來源", _FEED_LABELS[FEED_REAL], f'[data-ui2-scenario="{SCENARIO_REAL}"]')
             for pid in PAGE_IDS:
                 click_nav(page, PAGE_LABELS[pid])
                 page.wait_for_selector(f'[data-ui2-page="{pid}"][data-ui2-scenario="{SCENARIO_REAL}"]', timeout=30000)
@@ -1562,8 +1563,9 @@ def main() -> int:
     ap.add_argument("--json-name", default="viewport_measurements.json")
     ap.add_argument("--keep-dev", action="store_true",
                     help="截圖保留 `?ui2_dev=1` 開發面（預設暫時隱藏，截產品畫面）")
-    ap.add_argument("--feed", default="fake", choices=("fake", "real"),
-                    help="real＝Real-data Preview（NUI2-REAL-FEED；唯讀 feed）")
+    ap.add_argument("--feed", default="real", choices=("fake", "real"),
+                    help="real（預設）＝產品入口 `app_ui2.py` 的 Real-data Preview（唯讀 feed）；fake＝⚠️ 測試夾具 launcher 驅動的版面回歸量測"
+                         "（**非產品證據、非產品驗收**；No-Fake R23.177）")
     a = ap.parse_args()
     global KEEP_DEV_IN_SHOTS
     KEEP_DEV_IN_SHOTS = a.keep_dev
@@ -1573,7 +1575,8 @@ def main() -> int:
     proc = None
     url = a.url
     if url is None:
-        proc, url = start_server(repo, a.python or sys.executable)
+        proc, url = start_server(repo, a.python or sys.executable,
+                                 script=FAKE_LAUNCHER_REL if a.feed == "fake" else "app_ui2.py")
     try:
         report = run_measurements(url, out, a.shots, a.python if proc is not None else None,
                                   a.streamlit_version if proc is None else None, feed=a.feed)

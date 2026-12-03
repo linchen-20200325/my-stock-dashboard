@@ -28,6 +28,7 @@ from src.services.ui2.preview_feed import get_preview_page_vm
 from src.services.ui2.real_canonical import (
     RealFeedSnapshot, RegimeFact, TwiiFact, get_real_page_vm,
 )
+from tests.fixtures.ui2_fake_harness import LAUNCHER as FAKE_LAUNCHER  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 APP_UI2 = ROOT / "app_ui2.py"
@@ -300,8 +301,16 @@ def test_real_banner_note_is_the_approved_neutral_sentence():
 # ══════════════════════════════════════════════════════════════════ 渲染層（AppTest 整頁）
 def _at(dev: bool):
     from streamlit.testing.v1 import AppTest
-    a = AppTest.from_file(str(APP_UI2), default_timeout=60)
-    a.session_state["ui2_feed"] = "fake"   # D2-A：本測試依賴 FAKE 場景，明示指定（預設已改 Real）
+    a = AppTest.from_file(str(FAKE_LAUNCHER), default_timeout=60)
+    if dev:
+        a.query_params["ui2_dev"] = "1"
+    return a.run(timeout=60)
+
+
+def _product_at(dev: bool):
+    """產品入口 `app_ui2.py`（一律 Real）；`dev` 只決定是否帶 `?ui2_dev=1`（現在對畫面無效）。"""
+    from streamlit.testing.v1 import AppTest
+    a = AppTest.from_file(str(ROOT / "app_ui2.py"), default_timeout=60)
     if dev:
         a.query_params["ui2_dev"] = "1"
     return a.run(timeout=60)
@@ -369,8 +378,7 @@ def test_real_mode_rendered_pages_have_no_engineering_vocabulary_except_the_requ
     from src.ui2.shell import app as shell
     for name, snap in _snapshots().items():
         monkeypatch.setattr(shell, "read_real_snapshot", lambda s=snap: s)
-        at = _at(dev=True)
-        at.selectbox(key="ui2_feed").set_value("real").run(timeout=60)
+        at = _product_at(dev=True)               # No-Fake：產品入口＝Real；`?ui2_dev=1` 無效，不再有『資料來源』可選
         for page in PAGE_IDS:
             at.radio(key="ui2_page").set_value(page).run(timeout=60)
             assert not at.exception, f"{page}/{name}"
@@ -380,11 +388,20 @@ def test_real_mode_rendered_pages_have_no_engineering_vocabulary_except_the_requ
             assert _rendered_html(at).count('class="ui2-banner"') == 1
 
 
-def test_default_lane_never_shows_the_dev_surface_but_dev_lane_marks_it_non_product():
-    plain, dev = _at(dev=False), _at(dev=True)
-    assert 'data-ui2-dev="1"' not in "\n".join(m.value for m in plain.markdown)
-    heads = [m.value for m in dev.markdown if 'data-ui2-dev="1"' in m.value]
-    assert len(heads) == 1 and "🧪 開發／測試工具（非產品內容）" in heads[0]
+def test_product_never_shows_a_dev_surface_for_any_dev_value_and_the_fixture_launcher_marks_itself_non_product(monkeypatch):
+    """反轉（原：預設道無開發面、`?ui2_dev=1` 才有並標「非產品內容」）：No-Fake 之後**產品**在任何 `ui2_dev` 值下都沒有開發面；
+    只有測試夾具 launcher 在 `?ui2_dev=1` 畫的 harness 控制自標『非產品內容』。"""
+    from src.ui2.shell import app as shell
+    from src.services.ui2.real_canonical import RealFeedSnapshot
+    monkeypatch.setattr(shell, "read_real_snapshot",
+                        lambda **_k: RealFeedSnapshot.of(None, "OSError", None, "OSError", kbar_error="OSError"))
+    for dev in (False, True):
+        prod = _product_at(dev=dev)
+        blob = "\n".join(m.value for m in prod.markdown)
+        assert 'data-ui2-dev="1"' not in blob and len(prod.selectbox) == 0, dev
+    heads = [m.value for m in _at(dev=True).markdown if 'data-ui2-dev="1"' in m.value]
+    assert len(heads) == 1 and "非產品內容" in heads[0]
+    assert not [m for m in _at(dev=False).markdown if 'data-ui2-dev="1"' in m.value]
 
 
 def test_streamlit_toolbar_and_deploy_button_are_hidden_by_ui2_css_only():

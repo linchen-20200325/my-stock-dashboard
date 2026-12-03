@@ -33,6 +33,7 @@ from src.services.ui2.preview_feed import get_preview_page_vm
 from src.services.ui2.real_canonical import RealFeedSnapshot, get_real_page_vm
 from src.ui2.components import html as H
 from src.ui2.views import _page, hold, market
+from tests.fixtures.ui2_fake_harness import LAUNCHER as FAKE_LAUNCHER  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 DELTA_PAGES = (P4_MARKET, P4_HOLD)
@@ -370,9 +371,10 @@ def test_mutation_rendered_forbidden_text_is_caught_by_the_page_scan(monkeypatch
 # ════════════════════════════════════════════════════════════════════
 def _at(feed: str, page: str, scenario: str | None = None):
     from streamlit.testing.v1 import AppTest
-    at = AppTest.from_file(str(ROOT / "app_ui2.py"), default_timeout=60)
-    at.session_state["ui2_feed"] = feed
-    at.query_params["ui2_dev"] = "1"
+    # No-Fake：產品入口只有 Real；feed=="fake" 走測試夾具 launcher（場景控制只在 launcher + ?ui2_dev=1）
+    at = AppTest.from_file(str(FAKE_LAUNCHER if feed == "fake" else ROOT / "app_ui2.py"), default_timeout=60)
+    if feed == "fake":
+        at.query_params["ui2_dev"] = "1"
     at.run(timeout=60)
     if scenario:
         at.selectbox(key="ui2_scenario").set_value(scenario).run(timeout=60)

@@ -21,6 +21,7 @@ import re
 from html import escape
 
 import pytest
+from tests.fixtures.ui2_fake_harness import LAUNCHER as FAKE_LAUNCHER  # noqa: E402
 
 from shared.ui2_contract import text as T
 from shared.ui2_contract.models import CapabilityState, FieldState, FieldVM, JudgementState
@@ -340,8 +341,8 @@ def _at(feed: str, scenario: str | None = None):
 
     from streamlit.testing.v1 import AppTest
     root = Path(__file__).resolve().parents[1]
-    a = AppTest.from_file(str(root / "app_ui2.py"), default_timeout=60)
-    a.session_state["ui2_feed"] = feed
+    # No-Fake：產品入口只有 Real；feed=="fake" 走測試夾具 launcher（FAKE 夾具驅動真殼）
+    a = AppTest.from_file(str(FAKE_LAUNCHER if feed == "fake" else root / "app_ui2.py"), default_timeout=60)
     if scenario:
         a.session_state["ui2_scenario"] = scenario
     return a.run(timeout=60)

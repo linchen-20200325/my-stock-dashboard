@@ -25,6 +25,7 @@ from src.ui2.components import html as H
 from src.ui2.shell import css as CSS
 from src.ui2.views import _page, market
 from tests.test_ui2_p1_human_text import _snapshots, hits_in
+from tests.fixtures.ui2_fake_harness import LAUNCHER as FAKE_LAUNCHER  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 APP_UI2 = ROOT / "app_ui2.py"
@@ -98,8 +99,7 @@ def test_onebrain_absent_means_no_empty_frame_and_no_duplicate(monkeypatch):
 
 def test_dom_order_in_the_real_streamlit_page_default_lane():
     from streamlit.testing.v1 import AppTest
-    at = AppTest.from_file(str(APP_UI2), default_timeout=60)
-    at.session_state["ui2_feed"] = "fake"   # D2-A：本測試依賴 FAKE 場景，明示指定（預設已改 Real）
+    at = AppTest.from_file(str(FAKE_LAUNCHER), default_timeout=60)
     at.run(timeout=60)
     assert not at.exception
     blob = "\n".join(m.value for m in at.markdown)

@@ -38,6 +38,7 @@ from shared.ui2_contract.pages import (
 from src.services.ui2.preview_feed import get_preview_page_vm
 from src.services.ui2.scenarios import fake_canonical
 from src.ui2.components.html import search_html
+from tests.fixtures.ui2_fake_harness import LAUNCHER as FAKE_LAUNCHER  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 APP_UI2 = ROOT / "app_ui2.py"
@@ -78,9 +79,8 @@ def _nodes(blob: str) -> list[str]:
 
 def _fake_at(page: str, scenario: str, mode: str | None = None):
     from streamlit.testing.v1 import AppTest
-    at = AppTest.from_file(str(APP_UI2), default_timeout=60)
-    at.session_state["ui2_feed"] = "fake"   # D2-A：本測試依賴 FAKE 場景，明示指定（預設已改 Real）
-    at.query_params["ui2_dev"] = "1"            # 場景／帳戶／頁切換控制只在開發面
+    at = AppTest.from_file(str(FAKE_LAUNCHER), default_timeout=60)
+    at.query_params["ui2_dev"] = "1"          # 測試 harness：場景／帳戶切換控制只在 `?ui2_dev=1` 畫出（測試夾具 launcher 專用；產品沒有）
     at.run(timeout=60)
     at.selectbox(key="ui2_scenario").set_value(scenario).run(timeout=60)
     at.radio(key="ui2_page").set_value(page).run(timeout=60)

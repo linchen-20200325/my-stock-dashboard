@@ -44,6 +44,7 @@ from tests import test_ui2_data_freshness_overview as OV
 from tests import test_ui2_real_feed as RF
 from tests.test_ui2_p1_human_text import ENGINEERING_VOCAB, hits_in, vm_visible_text
 from tests.test_ui2_p3_evidence_preservation import BASELINE, EXPECTED_SHOWN_FOLDS, fingerprint
+from tests.fixtures.ui2_fake_harness import LAUNCHER as FAKE_LAUNCHER  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 APP_UI2 = ROOT / "app_ui2.py"
@@ -675,9 +676,7 @@ def test_n2_real_degraded_shell_draws_no_block(monkeypatch):
     from streamlit.testing.v1 import AppTest
     RF._boom_shell(monkeypatch)
     a = AppTest.from_file(str(APP_UI2), default_timeout=60)
-    a.query_params["ui2_dev"] = "1"
-    a.run(timeout=60)
-    a.selectbox(key="ui2_feed").set_value("real").run(timeout=60)
+    a.run(timeout=60)               # No-Fake：產品入口直接就是 Real（不再有資料來源 selectbox 可選）
     a.radio(key="ui2_page").set_value(P4_MARKET).run(timeout=60)
     blob = _blob(a)
     assert not a.exception
@@ -688,8 +687,7 @@ def test_n2_real_degraded_shell_draws_no_block(monkeypatch):
 def test_n4_fake_rendered_market_page_has_no_block(monkeypatch):
     from streamlit.testing.v1 import AppTest
     for sc in ("loaded", "missing", "unavailable"):
-        a = AppTest.from_file(str(APP_UI2), default_timeout=60)
-        a.session_state["ui2_feed"] = "fake"
+        a = AppTest.from_file(str(FAKE_LAUNCHER), default_timeout=60)
         a.session_state["ui2_scenario"] = sc
         a.run(timeout=60)
         a.radio(key="ui2_page").set_value(P4_MARKET).run(timeout=60)

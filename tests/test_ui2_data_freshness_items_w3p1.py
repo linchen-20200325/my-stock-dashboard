@@ -40,6 +40,7 @@ from tests import test_ui2_data_freshness_overview as OV
 from tests import test_ui2_real_feed as RF
 from tests.test_ui2_p3_evidence_preservation import EXPECTED_SHOWN_FOLDS
 from tests.test_ui2_p1_human_text import hits_in, vm_visible_text
+from tests.fixtures.ui2_fake_harness import LAUNCHER as FAKE_LAUNCHER  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 APP_UI2 = ROOT / "app_ui2.py"
@@ -439,8 +440,7 @@ def test_collapsed_expander_does_not_change_the_first_screen_dom(monkeypatch):
 def test_fake_axis_renders_no_items_expander(monkeypatch):
     from streamlit.testing.v1 import AppTest
     for sc in SCENARIO_IDS:
-        a = AppTest.from_file(str(APP_UI2), default_timeout=60)
-        a.session_state["ui2_feed"] = "fake"   # D2-A：本測試依賴 FAKE 場景，明示指定（預設已改 Real）
+        a = AppTest.from_file(str(FAKE_LAUNCHER), default_timeout=60)
         a.session_state["ui2_scenario"] = sc
         a.run(timeout=60)
         a.radio(key="ui2_page").set_value(P4_DATA).run(timeout=60)
@@ -453,9 +453,7 @@ def test_degraded_real_page_shows_red_items_without_regime_label_residue(monkeyp
         RF._boom_shell(mp)
         from streamlit.testing.v1 import AppTest
         a = AppTest.from_file(str(APP_UI2), default_timeout=60)
-        a.query_params["ui2_dev"] = "1"
-        a.run(timeout=60)
-        a.selectbox(key="ui2_feed").set_value("real").run(timeout=60)
+        a.run(timeout=60)               # No-Fake：產品入口直接就是 Real（不再有資料來源 selectbox 可選）
         a.radio(key="ui2_page").set_value(P4_DATA).run(timeout=60)
         blob = RF._blob(a)
         ex = [e for e in a.expander if e.label.removeprefix("▸ ") == SEC_TITLE]

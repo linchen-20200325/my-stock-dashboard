@@ -538,10 +538,9 @@ def test_chart_takes_exactly_the_primary_slot_position(monkeypatch):
 
 def test_real_app_renders_the_chart_and_default_lane_does_not(monkeypatch):
     from tests.test_ui2_real_feed import _at, _blob
-    at = _at()
+    at = _at(fake=True)                              # 測試夾具 launcher（FAKE 夾具驅動真殼）；產品入口沒有 FAKE
     assert 'data-ui2-l1="primary_slot"' in _blob(at) and 'data-ui2-l1="primary_chart"' not in _blob(at)
-    at = _at(dev=True)
-    at.selectbox(key="ui2_feed").set_value("real").run(timeout=60)
+    at = _at(dev=True)                               # 產品入口＝Real；`?ui2_dev=1` 無效
     blob = _blob(at)
     assert not at.exception
     assert 'data-ui2-l1="primary_chart"' in blob and 'data-ui2-l1="primary_slot"' not in blob
@@ -1136,7 +1135,7 @@ def test_other_pages_never_get_a_picker(monkeypatch, p):
 # ── 真殼＋AppTest：radio、重跑讀取次數、FAKE／其他頁無 radio ─────────────────
 def _real_at(**kw):
     from tests.test_ui2_real_feed import _at
-    return _at(seed_fake=False, **kw)
+    return _at(**kw)
 
 
 def _bars_in(at) -> int:
@@ -1215,7 +1214,7 @@ def test_card_and_chart_stay_same_source_after_switching(monkeypatch):
 
 def test_fake_axis_and_other_pages_have_no_picker(monkeypatch):
     from tests.test_ui2_real_feed import _at
-    at = _at()                                                          # FAKE（預設播種為 fake）
+    at = _at(fake=True)                                                 # 測試夾具 launcher（FAKE 夾具驅動真殼）
     assert not at.exception and [x.key for x in at.radio] == ["ui2_page"]
     assert 'data-ui2-l1="primary_chart"' not in "\n".join(m.value for m in at.markdown)
     at = _real_at()
@@ -1223,10 +1222,10 @@ def test_fake_axis_and_other_pages_have_no_picker(monkeypatch):
         at.radio(key="ui2_page").set_value(p).run(timeout=60)
         keys = [x.key for x in at.radio]
         assert (KEY_DAYS in keys) == (p == P4_MARKET), (p, keys)
-    # Real → 回 FAKE（開發面）：radio 消失
+    # （原：Real → 開發面切回 FAKE，radio 消失。No-Fake 後產品沒有資料來源切換；同一斷言改由夾具 launcher 的 FAKE 軸承擔，
+    #  見上方 `at = _at(fake=True)` 無 picker。）
     at = _real_at(dev=True)
-    at.selectbox(key="ui2_feed").set_value("fake").run(timeout=60)
-    assert KEY_DAYS not in [x.key for x in at.radio]
+    assert len(at.selectbox) == 0 and KEY_DAYS in [x.key for x in at.radio]      # `?ui2_dev=1` 不會把 Real 切走
 
 
 def test_other_pages_read_the_default_window_even_if_a_non_default_was_selected(monkeypatch):
