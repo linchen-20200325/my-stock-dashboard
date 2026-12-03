@@ -101,10 +101,12 @@ def test_app_ui2_first_streamlit_call_is_set_page_config():
     assert first.value.func.attr == "set_page_config"
 
 
-#: #1110 D-T2（GPT 方案 A′）＋ M2（R23.52 U2／R23.61／R23.62）：app_ui2.py **恰兩條** AST 精確例外，各為單一 module＋單一 symbol（無別名）；⛔ 寬鬆白名單。
+#: #1110 D-T2（GPT 方案 A′）＋ M2（R23.52 U2／R23.61／R23.62）：app_ui2.py 兩條 AST 精確例外，各為單一 module＋單一 symbol（無別名）；⛔ 寬鬆白名單。
+#: R23.162（客戶 c7352046385）精確新增第三條（O-1a「大盤當日資料」）；前兩條一字未動。
 _APP_UI2_EXACT = frozenset({
     ("src.services.connection_diag_service", "run_connection_check"),
     ("src.services.stock_local_lookup_service", "run_local_lookup_with_research_evidence"),      # R23.97：替換舊 run_local_lookup（不是新增第三條）
+    ("src.services.official_market_day_service", "run_official_market_day"),                       # R23.162 O-1a
 })
 _APP_UI2_EXACT_MODULES = frozenset(m for m, _ in _APP_UI2_EXACT)
 
