@@ -236,6 +236,16 @@ class TestStockEmptySidDoesNotFallBackTo2330:
         assert "t2_data" not in at.session_state
         assert any("輸入股票代碼後點擊" in str(e.value) for e in at.info)  # 既有空態提示
 
+    def test_cleared_sid_click_does_not_reuse_stale_previous_result(self):
+        """R23.180 QA 補洞（突變 S3 存活）：先前載入過 2317 的 session，清空代號再按載入 → 不得沿用舊結果冒充本次查詢。"""
+        at = _stock_at()
+        at.session_state["t2_data"] = {"sid": "2317", "stale_marker": True}
+        at.text_input(key="t2_sid").set_value("").run()
+        at.button(key="t2_run").click().run()
+        assert _CALLS == [], f"清空代號卻仍呼叫了查詢：{_CALLS}"
+        assert any("輸入股票代碼後點擊" in str(e.value) for e in at.info), "應回既有空態提示，而不是渲染舊結果"
+        assert not at.exception, [e.value for e in at.exception]
+
     def test_prefilled_default_and_real_code_still_query(self):
         """正控制：預填 value='2330' 保留；填真代號 → 確實以該代號查詢（證明守衛不是把查詢整個關掉）。"""
         at = _stock_at()
