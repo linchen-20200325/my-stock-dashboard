@@ -1,0 +1,109 @@
+"""真瀏覽器驗證（scratchpad；不在 repo）：對「大盤當日資料」區塊在 390／1280／1440 × 多場景驗版面與行為。
+用法：python mdbrowse.py <WT> <PYV> <TAG> <OUT_JSON> [flagoff]"""
+import json, os, re, socket, subprocess, sys, time, urllib.request
+WT, PYV, TAG, OUT = sys.argv[1:5]
+MODE = sys.argv[5] if len(sys.argv) > 5 else "on"
+FLAGOFF = MODE == "flagoff"
+GATECLOSED = MODE == "gateclosed"
+SPD = "/tmp/o1a/b"
+sys.path.insert(0, WT)
+from playwright.sync_api import sync_playwright
+from tests.ui2_viewport import measure_viewport as MV
+from shared.ui2_contract.pages import PAGE_LABELS, P4_TARGET, P4_MARKET
+
+s = socket.socket(); s.bind(("127.0.0.1", 0)); port = s.getsockname()[1]; s.close()
+scen_file = f"{SPD}/scen_{TAG}.txt"; log = f"{SPD}/log_{TAG}.txt"
+open(scen_file, "w").write("ok_neg"); open(log, "w").write("")
+env = {k: v for k, v in os.environ.items() if not any(x in k.upper() for x in ("PROXY", "TOKEN", "SECRET", "KEY", "FINMIND", "GEMINI", "API", "UI2_", "STREAMLIT"))}
+env.update(MD_ROOT=WT, MD_SCEN_FILE=scen_file, MD_LOG=log, PYTHONDONTWRITEBYTECODE="1")
+if not FLAGOFF: env["UI2_OFFICIAL_MARKET_DAY"] = "1"
+if GATECLOSED: env["STREAMLIT_RUNTIME_ENV"] = "cloud-marker"
+proc = subprocess.Popen([PYV, "-m", "streamlit", "run", f"{SPD}/launcher.py", "--server.headless", "true", "--server.address", "127.0.0.1",
+                         "--server.port", str(port), "--browser.gatherUsageStats", "false"], cwd=WT, env=env,
+                        stdout=open(f"{SPD}/srv_{TAG}.log", "w"), stderr=subprocess.STDOUT)
+url = f"http://127.0.0.1:{port}"
+for _ in range(120):
+    try: urllib.request.urlopen(url + "/_stcore/health", timeout=1); break
+    except Exception: time.sleep(0.5)
+
+VPS = {"390": (390, 844), "1280": (1280, 900), "1440": (1440, 900)}
+SCENS = ["ok_neg", "ok_pos", "ok_big", "stale", "no_data", "failed", "rejected", "invalid"]
+if FLAGOFF or GATECLOSED: SCENS = ["ok_neg"]
+aborted = []; res = []
+
+JS = r"""() => {
+ const box = document.querySelector('.st-key-ui2_market_day_box');
+ if (!box) return {nobox: true};
+ const doc = document.documentElement;
+ const R = e => { const q = e.getBoundingClientRect(); return {top: q.top + window.scrollY, bottom: q.bottom + window.scrollY, left: q.left, right: q.right, w: q.width, h: q.height}; };
+ const lines = e => { const rg = document.createRange(); rg.selectNodeContents(e); return new Set([...rg.getClientRects()].filter(x => x.width > 0).map(x => Math.round(x.top))).size; };
+ const clipped = root => [...root.querySelectorAll('*'), root].filter(e => (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflow !== 'visible')).length;
+ const grids = [...document.querySelectorAll('.ui2-grid')]; const one = document.querySelector('.ui2-m-onebrain');
+ const lastGrid = grids.length ? grids[grids.length-1] : null;
+ const after = lastGrid ? !!(lastGrid.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING) : null;
+ const before = one ? !!(box.compareDocumentPosition(one) & Node.DOCUMENT_POSITION_FOLLOWING) : null;
+ const inside = box.querySelectorAll('.ui2-row__detail,.ui2-row__value,.ui2-row__label,.ui2-section-title,.ui2-chip');
+ const items = [...inside].map(e => ({cls: e.className, text: e.innerText.slice(0, 80), lines: lines(e), over: e.scrollWidth > e.clientWidth + 1, r: (q => ({l: Math.round(q.left), r: Math.round(q.right)}))(e.getBoundingClientRect())}));
+ const br = R(box);
+ const btn = box.querySelector('button');
+ const overlap = (a, b) => !(a.bottom <= b.top + 0.5 || b.bottom <= a.top + 0.5 || a.right <= b.left + 0.5 || b.right <= a.left + 0.5);
+ const gr = lastGrid ? R(lastGrid) : null, oo = one ? R(one) : null;
+ return {box: br, docOver: doc.scrollWidth > doc.clientWidth + 1, vw: doc.clientWidth, afterGrid: after, beforeOneBrain: before,
+   overlapsGrid: gr ? overlap(br, gr) : null, overlapsOne: oo ? overlap(br, oo) : null, clipped: clipped(box),
+   boxLeftOk: br.left >= -0.5 && br.right <= doc.clientWidth + 0.5, items, text: box.innerText, hasBtn: !!btn, btnLabel: btn ? btn.innerText : null,
+   btnRect: btn ? (q => ({w: Math.round(q.width), h: Math.round(q.height)}))(btn.getBoundingClientRect()) : null,
+   links: [...box.querySelectorAll('a')].map(a => ({href: a.getAttribute('href'), rel: a.getAttribute('rel'), target: a.getAttribute('target'), text: a.innerText})), onebrainCount: document.querySelectorAll('.ui2-m-onebrain').length, blockCount: document.querySelectorAll('[data-ui2-l1="official_market_day"]').length,
+   resultCount: document.querySelectorAll('[data-ui2-md-result]').length, bodyText: document.body.innerText.slice(0, 20000)}
+}"""
+
+def calls(): return [l for l in open(log, encoding="utf-8").read().splitlines() if l.startswith("CALL")]
+
+try:
+  with sync_playwright() as p:
+    br = MV.launch_chromium(p)
+    chromium_version = br.version
+    for vp, (w, h) in VPS.items():
+        for sc in SCENS:
+            open(scen_file, "w").write(sc)
+            n0 = len(calls())
+            page = br.new_page(viewport={"width": w, "height": h})
+            def handler(route):
+                from urllib.parse import urlparse
+                pu = urlparse(route.request.url)
+                if pu.scheme in ("data", "blob", "about") or pu.hostname in ("127.0.0.1", "localhost"): route.continue_()
+                else: aborted.append(route.request.url[:100]); route.abort()
+            page.route("**/*", handler)
+            page.goto(url + "/"); page.wait_for_selector(".ui2-qa", timeout=40000)
+            if FLAGOFF:
+                page.wait_for_timeout(1500)
+            else:
+                page.wait_for_selector(".st-key-ui2_market_day_box", timeout=20000)
+            page.wait_for_timeout(600)
+            rec = {"vp": vp, "scen": sc, "calls_before_click": len(calls()) - n0}
+            rec["initial"] = page.evaluate(JS)
+            if FLAGOFF:
+                rec["flagoff_probe"] = page.evaluate("() => ({box: !!document.querySelector('.st-key-ui2_market_day_box'), l1: document.querySelectorAll('[data-ui2-l1=official_market_day]').length, btn: [...document.querySelectorAll('button')].some(b => b.innerText.includes('讀取一次大盤資料')), txt: document.body.innerText.includes('大盤當日資料') || document.body.innerText.includes('功能目前無法使用'), css: document.documentElement.innerHTML.includes('official_market_day')})")
+            if not FLAGOFF and not GATECLOSED:
+                btn = page.get_by_role("button", name="讀取一次大盤資料")
+                btn.scroll_into_view_if_needed(); btn.click()
+                page.wait_for_selector("[data-ui2-md-result]", timeout=20000); page.wait_for_timeout(500)
+                rec["calls_after_click1"] = len(calls()) - n0
+                rec["after1"] = page.evaluate(JS)
+                page.locator(".st-key-ui2_market_day_box").scroll_into_view_if_needed()
+                page.screenshot(path=f"{SPD}/shots/{TAG}_{vp}_{sc}.png")
+                # 連按第二次（memo／冷卻）
+                btn = page.get_by_role("button", name="讀取一次大盤資料"); btn.click(); page.wait_for_timeout(1200)
+                rec["calls_after_click2"] = len(calls()) - n0
+                rec["after2_has_result"] = page.evaluate("() => document.querySelectorAll('[data-ui2-md-result]').length")
+                # 下一次互動：切到標的頁再回來 → 結果消失、不自動重讀
+                MV.click_nav(page, PAGE_LABELS[P4_TARGET]); page.wait_for_timeout(500)
+                rec["target_page_has_block"] = page.evaluate("() => !!document.querySelector('.st-key-ui2_market_day_box')")
+                MV.click_nav(page, PAGE_LABELS[P4_MARKET]); page.wait_for_selector(".st-key-ui2_market_day_box", timeout=20000); page.wait_for_timeout(500)
+                rec["after_roundtrip"] = page.evaluate(JS)
+                rec["calls_after_roundtrip"] = len(calls()) - n0
+            page.close(); res.append(rec)
+    br.close()
+finally:
+    proc.terminate()
+json.dump({"aborted": aborted, "chromium_version": chromium_version, "res": res}, open(OUT, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+print("aborted non-loopback requests:", len(aborted), aborted[:3])

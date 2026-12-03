@@ -95,8 +95,8 @@ def _selected_kbar_days(page: str) -> int:
     return KBAR_DAYS_DEFAULT
 
 
-def run(diag_check=None, lookup_input: bool = False, local_lookup=None) -> None:
-    """五頁殼層。`lookup_input`（旗標 `ui2_lookup_input`／`UI2_LOOKUP_INPUT`）**單獨**為 True 時不改畫面（Q2；見下方標的頁派發註解）；簽名維持不變。"""
+def run(diag_check=None, lookup_input: bool = False, local_lookup=None, market_day=None) -> None:
+    """五頁殼層。`market_day`（R23.162 O-1a；L6 注入的 callable 或 None）只傳給市場頁。`lookup_input`（旗標 `ui2_lookup_input`／`UI2_LOOKUP_INPUT`）**單獨**為 True 時不改畫面（Q2；見下方標的頁派發註解）；原三個參數的順序與預設不變（`market_day` 是 R23.162 精確新增的末位參數）。"""
     st.markdown(CSS, unsafe_allow_html=True)
     if local_lookup is not None:       # 本機日K查詢（opt-in；L6 注入）：僅此時多注入一次結果區 CSS（None＝零額外元素）
         st.markdown(LOCAL_LOOKUP_RESULT_STYLE, unsafe_allow_html=True)
@@ -138,6 +138,8 @@ def run(diag_check=None, lookup_input: bool = False, local_lookup=None) -> None:
         VIEWS[page](vm, diag_check=diag_check)
     elif page == P4_TARGET and local_lookup is not None:    # 本機日K檔查詢（opt-in；優先於僅代號輸入；不經 VIEWS）
         render_with_local_lookup(vm, local_lookup)
+    elif page == P4_MARKET and market_day is not None and real:   # R23.162 O-1a「大盤當日資料」（opt-in；L6 注入；只傳給市場頁的 **Real 軸**——FAKE 軸一律走既有路徑、零新增輸出，R23.169 1；None＝既有路徑）
+        VIEWS[page](vm, market_day=market_day)
     else:   # Q2（R23.146 方案 i）：單獨 `lookup_input is True`（沒有 `local_lookup` 注入）**不再**多一個可輸入、可按、但不取數的「查詢」——
         #         一律走既有 VIEWS（旗標關畫面：disabled 搜尋框＋「尚未開放查詢」）；輸入框與「查詢」鈕只在 `local_lookup` 注入的本機取數模式才出現。
         VIEWS[page](vm)

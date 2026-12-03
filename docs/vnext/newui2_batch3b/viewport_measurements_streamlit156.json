@@ -2,9 +2,9 @@
  "meta": {
   "tool": "tests/ui2_viewport/measure_viewport.py",
   "streamlit_version": "1.56.0",
-  "git_sha": "7bfa1cd7e57ca6c1806c9d853e929cf536d059df",
-  "source_hash": "fa5214b025d2c80f72731547db35a90d897542164cc4164273d4e53394177787",
-  "generated_at": "2026-12-02T13:23:31+00:00",
+  "git_sha": "d19fd8edf1708a59481f720dc10f90b31e97b140",
+  "source_hash": "78db6b6d15a24232713066b6161638712324049a2309d280df732fb28565ed07",
+  "generated_at": "2026-12-03T04:25:45+00:00",
   "playwright_version": "1.65.2",
   "chromium_version": "158.0.8127.36",
   "viewports": {

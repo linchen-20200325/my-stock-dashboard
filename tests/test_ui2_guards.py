@@ -372,6 +372,9 @@ def test_g4_src_ui2_is_not_confused_with_src_ui():
     assert _mod_match("src.ui.views", "src.ui")
 
 
+#: R23.162（客戶 c7352046385「核准O-1a方案、正式單一caller、DEC-181本機隔離單次取數例外」）：在下列兩條之外**精確新增第三條**（`app_ui2.py`、
+#: `src.services.official_market_day_service`＋`run_official_market_day`，無別名）；前兩條一字未動、**未放寬**（其他任何 module／symbol／檔案／跨 pair 組合仍違規）。
+#: ── 以下為第三條新增前的原註（保留）──
 #: #1110 D-T2（GPT 核准方案 A′）＋ M2 本機日K（R23.52 U2／R23.61／R23.62 精確授權）：**恰兩條** AST 精確例外——只有 `app_ui2.py`，
 #: 各為 module＋單一 symbol（無 `as` 別名）。原 `run_connection_check` pair 一字不變；第二 pair 由 `run_local_lookup` **替換**為同 module 的
 #: `run_local_lookup_with_research_evidence`（R23.97 精確授權；不是新增第三例外，舊入口在 `app_ui2.py` 不再有例外）。
@@ -380,6 +383,7 @@ G4B_EXACT_EXCEPTIONS: dict[str, frozenset[tuple[str, str]]] = {
     "app_ui2.py": frozenset({
         ("src.services.connection_diag_service", "run_connection_check"),
         ("src.services.stock_local_lookup_service", "run_local_lookup_with_research_evidence"),
+        ("src.services.official_market_day_service", "run_official_market_day"),        # R23.162 O-1a（第三 pair）
     }),
 }
 
@@ -419,17 +423,21 @@ def test_g4b_l5_only_reads_services_ui2():
 _G4B_OK = "from src.services.connection_diag_service import run_connection_check\n"
 _G4B_OK2 = "from src.services.stock_local_lookup_service import run_local_lookup_with_research_evidence\n"
 _G4B_OLD2 = "from src.services.stock_local_lookup_service import run_local_lookup\n"            # 舊入口（R23.97 起 app_ui2.py 不再放行）
+_G4B_OK3 = "from src.services.official_market_day_service import run_official_market_day\n"      # R23.162 O-1a 第三 pair
 
 
-def test_g4b_exception_dict_is_exactly_two_precise_pairs_for_app_ui2_only():
+def test_g4b_exception_dict_is_exactly_three_precise_pairs_for_app_ui2_only():
     assert G4B_EXACT_EXCEPTIONS == {"app_ui2.py": frozenset({
         ("src.services.connection_diag_service", "run_connection_check"),
         ("src.services.stock_local_lookup_service", "run_local_lookup_with_research_evidence"),
+        ("src.services.official_market_day_service", "run_official_market_day"),
     })}
     assert check_l5_service_reads(_G4B_OK, "app_ui2.py") == []                 # 原 pair 仍放行
     assert check_l5_service_reads(_G4B_OK2, "app_ui2.py") == []                # 新 pair（薄入口）放行
     assert check_l5_service_reads(_G4B_OLD2, "app_ui2.py")                      # 舊入口在 app_ui2.py 不再放行（替換，不是新增第三例外）
     assert check_l5_service_reads(_G4B_OK + _G4B_OK2, "app_ui2.py") == []
+    assert check_l5_service_reads(_G4B_OK3, "app_ui2.py") == []                # 第三 pair（R23.162）放行
+    assert check_l5_service_reads(_G4B_OK + _G4B_OK2 + _G4B_OK3, "app_ui2.py") == []
 
 
 @pytest.mark.parametrize("src,rel", [
@@ -467,6 +475,23 @@ def test_g4b_exception_dict_is_exactly_two_precise_pairs_for_app_ui2_only():
     (_G4B_OK2 + "from src.services.allocation_service import get_allocation\n", "app_ui2.py"),        # 第二 pair 旁夾帶別的
     (_G4B_OK2 + "from src.data.stock.stock_local_ohlcv import parse_local_ohlcv_csv\n", "app_ui2.py"),  # 夾帶 L1
     (_G4B_OK2 + "from src.compute.strategy.stock_research_facts import build_stock_research_facts\n", "app_ui2.py"),  # 夾帶 L2
+    # ── 第三 pair（run_official_market_day；R23.162）的負控：只在 app_ui2.py、module＋單一 symbol＋無別名 ──
+    (_G4B_OK3, "src/ui2/views/market.py"), (_G4B_OK3, "src/ui2/shell/app.py"), (_G4B_OK3, "src/ui2/views/target.py"),
+    (_G4B_OK3, "other_entry.py"), (_G4B_OK3, "app.py"),                                                  # 他檔
+    ("from src.services.official_market_day_service import run_official_market_day, other\n", "app_ui2.py"),   # 多 symbol
+    ("from src.services.official_market_day_service import other\n", "app_ui2.py"),
+    ("from src.services.official_market_day_service import MarketDayState\n", "app_ui2.py"),               # 同模組其他 symbol
+    ("from src.services.official_market_day_service import run_official_market_day as r\n", "app_ui2.py"),  # 別名
+    ("import src.services.official_market_day_service\n", "app_ui2.py"),                                    # 整包 import
+    ("from src.services import official_market_day_service\n", "app_ui2.py"),
+    ("from src.services.official_market_day_service import *\n", "app_ui2.py"),
+    ("from src.services.connection_diag_service import run_official_market_day\n", "app_ui2.py"),          # 跨 pair：A module＋C symbol
+    ("from src.services.stock_local_lookup_service import run_official_market_day\n", "app_ui2.py"),
+    ("from src.services.official_market_day_service import run_connection_check\n", "app_ui2.py"),         # 跨 pair：C module＋A symbol
+    ("from src.services.official_market_day_service import run_local_lookup_with_research_evidence\n", "app_ui2.py"),
+    ("from src.services.other_service import run_official_market_day\n", "app_ui2.py"),
+    (_G4B_OK3 + "from src.data.stock.twse_openapi_client import fetch_endpoint\n", "app_ui2.py"),          # 第三 pair 旁夾帶 L1
+    (_G4B_OK3 + "from src.services.allocation_service import get_allocation\n", "app_ui2.py"),             # 夾帶別的 service
 ])
 def test_g4b_exception_has_teeth(src, rel):
     assert check_l5_service_reads(src, rel), f"L5/L6 守衛沒抓到：{src!r} @ {rel}"

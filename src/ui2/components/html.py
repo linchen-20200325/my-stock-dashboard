@@ -14,6 +14,7 @@ from shared.ui2_contract.models import (
     JudgementState, KbarChartVM, LookupResultVM, SearchBoxVM,
 )
 from shared.ui2_contract import text as _T
+from shared.ui2_contract import official_market_day as _MD
 from shared.ui2_contract.local_lookup_result import LocalLookupCell, LocalLookupEvidenceSection, LocalLookupResultVM
 from shared.ui2_contract.quote_view import CHIP_TEXT, CHIP_TONE, NOTICE_TEXT, QuoteViewState
 from shared.ui2_contract.text import TEXT_ASOF_MISSING, TEXT_NOT_PROVIDED, is_dev_only_text, is_known_l0_explain
@@ -201,6 +202,65 @@ def delta_below_html(field: FieldVM | None) -> str:
     detail = f'<span class="ui2-delta__detail">{escape(field.detail)}</span>' if shown(field.detail) else ""
     return (f'<div class="ui2-delta" data-ui2-delta="1" data-axis="{field.layer}" data-state="{_state_attr(field)}">'
             f'<span class="ui2-row__label">{escape(field.label)}</span> {status_chip_html(field)}{detail}</div>')
+
+
+# ════════════════════════════════════════════════════════════════════
+# 📊「大盤當日資料」區塊（R23.162 客戶核准 O-1a；字樣全部出自 `shared/ui2_contract/official_market_day.py`）。
+# 只用既有 class（`ui2-section-title`／`ui2-row*`／`ui2-chip*`）；⛔ 新 CSS class／色／圖示／箭頭；⛔ 漲跌字樣；⛔ 成交量／成交金額。
+# 錨點 `data-ui2-l1="official_market_day"`、`data-ui2-md-*`＝量測與測試用，不影響呈現。
+# ════════════════════════════════════════════════════════════════════
+def _md_row(field: str, label: str, value_html: str) -> str:
+    return (f'<div class="ui2-row" data-ui2-md-field="{escape(field)}"><div class="ui2-row__label">{escape(label)}</div>'
+            f'<div class="ui2-row__body">{value_html}</div></div>')
+
+
+def official_market_day_title_html() -> str:
+    """區塊標題（核准線框：灰字小標；只在「已 opt-in」的畫面出現——旗標關＝整塊零輸出，不畫標題）。"""
+    return f'<div role="heading" aria-level="2" class="ui2-section-title">{escape(_MD.TEXT_BLOCK_TITLE)}</div>'
+
+
+def official_market_day_head_html() -> str:
+    """旗標與本機閘門成立、尚未按按鈕：區塊錨點＋標題（按鈕由 view 緊接其後畫）。"""
+    return f'<div data-ui2-l1="official_market_day" data-ui2-md-state="ready">{official_market_day_title_html()}</div>'
+
+
+def official_market_day_unavailable_note_html() -> str:
+    """一句灰字（⛔ 紅；⛔ 原因碼；沿 P 線框「功能目前無法使用」）。"""
+    return f'<div class="ui2-row__detail" data-ui2-md="unavailable">{escape(_MD.TEXT_UNAVAILABLE)}</div>'
+
+
+def official_market_day_unavailable_html() -> str:
+    """已 opt-in（callable 已注入）但本機閘門不成立：標題＋一句灰字（旗標關＝整塊零輸出，**不**走這裡）。"""
+    return (f'<div data-ui2-l1="official_market_day" data-ui2-md-state="gate_closed">{official_market_day_title_html()}'
+            f'{official_market_day_unavailable_note_html()}</div>')
+
+
+def official_market_day_vm_html(vm: _MD.OfficialMarketDayVM) -> str:
+    """按下按鈕那一輪的結果（純呈現；**不含標題**——標題與按鈕由 view 先畫）。有值態：收盤／漲跌點數（官方數值）／資料日＋抓取時間（逾期標示在此列）／來源顯名（兩個核准網址是可見純文字；DEC-146 禁 raw `<a>`）／僅單日說明。
+    缺值／失敗／無法判定：只畫一個狀態 chip（灰／紅沿 `STATE_TONE`；紅只給系統真出錯），⛔ 任何數字。"""
+    state_attr = vm.state.value
+    if not vm.has_value:
+        chip = chip_html(vm.status_text or "", STATE_TONE[vm.state], axis="judgement" if isinstance(vm.state, JudgementState) else "data",
+                         state=state_attr)
+        return (f'<div data-ui2-md-result="1" data-ui2-md-state="{escape(state_attr)}">'
+                f'<div class="ui2-row" data-ui2-md-field="status"><div class="ui2-row__body">{chip}</div></div></div>')
+    unit = escape(_MD.TEXT_POINTS_UNIT)
+    close = _md_row("close", _MD.TEXT_CLOSE_LABEL, f'<span class="ui2-row__value">{escape(vm.close_text or "")} {unit}</span>')
+    change = _md_row("change", _MD.TEXT_CHANGE_LABEL,
+                     f'<span class="ui2-row__value">{escape(vm.change_text or "")} {unit}</span>'
+                     f'<span class="ui2-row__detail">{escape(_MD.TEXT_CHANGE_SUFFIX)}</span>')
+    stale = ""
+    if vm.state is FieldState.STALE:
+        stale = chip_html(vm.status_text or "", STATE_TONE[FieldState.STALE], axis="data", state=state_attr)
+    as_of = (f'<div class="ui2-row" data-ui2-md-field="as_of"><div class="ui2-row__body">'
+             f'<span class="ui2-row__detail">{escape(_MD.TEXT_AS_OF_FMT.format(as_of=vm.as_of))}</span></div></div>')      # 資料日獨立一列（P r02 ①／R23.169 5）
+    fetched = (f'<div class="ui2-row" data-ui2-md-field="fetched_at"><div class="ui2-row__body">'
+               f'<span class="ui2-row__detail">{escape(vm.fetched_at_text or "")}</span>{stale}</div></div>')              # 抓取時間獨立一列（逾期標示跟在此列）
+    when = as_of + fetched
+    source = f'<div class="ui2-row__detail" data-ui2-md-field="source">{escape(vm.source_text or "")}</div>'
+    note = f'<div class="ui2-row__detail" data-ui2-md="scope">{escape(_MD.TEXT_SCOPE_NOTE)}</div>'
+    return (f'<div data-ui2-md-result="1" data-ui2-md-state="{escape(state_attr)}">'
+            f'{close}{change}{when}{source}{note}</div>')
 
 
 def first_screen_html(fs: FirstScreenVM, *, cta_first: bool = False) -> str:
