@@ -138,8 +138,13 @@ def test_fake_axis_has_no_items_section_and_no_real_value(scenario):
     assert [s.section_id for s in vm.context.sections] == ["data_overview"]
     blob = repr(vm)
     assert SEC_TITLE not in blob and SEC_ID not in blob and "台股加權指數" not in blob
-    assert DP.data_page_canonical()["sections"] == DP.data_page_canonical(None)["sections"]
-    assert all(s["key"] != SEC_ID for s in DP.data_page_canonical()["sections"])
+    from tests.fixtures.ui2_scenarios import data_page_canonical as fake_data_page
+    assert all(s["key"] != SEC_ID for s in fake_data_page()["sections"])       # FAKE 資料頁（夾具）沒有明細區
+    # No-Fake：產品的 data_page_canonical 沒有「無計數的示意軸」——不帶 counts 一律拒收（Fail Loud，不補空殼）
+    with pytest.raises(TypeError):
+        DP.data_page_canonical()
+    with pytest.raises(ValueError):
+        DP.data_page_canonical(None)
 
 
 def test_items_requires_real_counts_and_is_never_added_to_the_fake_canonical():

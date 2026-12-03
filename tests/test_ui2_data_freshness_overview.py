@@ -19,6 +19,7 @@ from shared.ui2_contract.models import CapabilityState, FieldState, FieldVM, Fre
 from shared.ui2_contract.pages import P4_DATA, P4_HOLD, P4_MARKET, P4_ME, P4_TARGET
 from src.services.ui2 import data_page as DP
 from tests.fixtures.ui2_preview_feed import get_preview_page_vm
+from tests.fixtures.ui2_scenarios import R_DATA_NOT_WIRED as FAKE_R_DATA_NOT_WIRED
 from src.services.ui2.real_canonical import (
     CONTRACT_ERROR, FUTURE_AS_OF_ERROR, RealFeedContractError, RealFeedSnapshot, RegimeFact, TwiiFact,
     freshness_states, get_real_page_vm, item_state_of_spec,
@@ -170,7 +171,7 @@ def test_fake_axis_has_no_summary_and_keeps_honest_copy():
         blob = repr(vm)
         assert "固定清單" not in blob and "資料新鮮度總覽" not in blob and "接入狀態" not in blob
         fs = vm.context.first_screen
-        assert fs.current_state.detail == DP.R_DATA_NOT_WIRED          # 原文案，不冒稱「本頁先顯示摘要」
+        assert fs.current_state.detail == FAKE_R_DATA_NOT_WIRED          # 原文案，不冒稱「本頁先顯示摘要」
         assert fs.next_step.detail == "資料健康度清單開放後才可查看"
         assert fs.primary_cta.disabled_reason == "資料健康度尚未開放"
 

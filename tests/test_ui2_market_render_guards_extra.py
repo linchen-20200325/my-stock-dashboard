@@ -23,7 +23,7 @@ from src.services import market_twii_view_service as TWS  # noqa: F401  (與 kba
 from src.services.market_twii_view_service import TwiiTrendView
 from src.services.ui2 import market_vm, vm_common
 from src.services.ui2.market_vm import MARKET_CARD_IDS
-from tests.fixtures.ui2_preview_feed import get_preview_page_vm
+from tests.fixtures.ui2_preview_feed import build_market_page_vm as fixture_build_market_page_vm, get_preview_page_vm
 from src.services.ui2.real_canonical import RealFeedSnapshot, get_real_page_vm
 from tests.fixtures.ui2_scenarios import fake_canonical
 from src.ui2.components import html as H
@@ -140,7 +140,7 @@ def test_a_real_zero_is_rendered_as_zero_not_blank_not_missing(value, shown):
 def test_a_real_zero_survives_the_whole_market_page_render_path(monkeypatch):
     c = fake_canonical(P4_MARKET, "loaded")
     c["cards"][1] = {**c["cards"][1], "value": 0.0}                       # vix 真實 0.0
-    vm = market_vm.build_market_page_vm(c)
+    vm = fixture_build_market_page_vm(c)
     vix = next(x for x in vm.context.cards if x.card_id == "vix")
     assert vix.field.state is FieldState.OK and vix.field.value_text == "0.0"
     out: list[str] = []
@@ -167,7 +167,7 @@ def _market_canonical() -> dict:
 
 
 def test_core_card_ids_positive_control():
-    vm = market_vm.build_market_page_vm(_market_canonical())
+    vm = fixture_build_market_page_vm(_market_canonical())
     assert tuple(c.card_id for c in vm.context.cards) == MARKET_CARD_IDS
 
 
@@ -175,7 +175,7 @@ def test_one_extra_card_raises():
     c = _market_canonical()
     c["cards"] = [*c["cards"], {**c["cards"][0], "key": "extra_card"}]
     with pytest.raises(ValueError, match="市場頁核心指標卡須為"):
-        market_vm.build_market_page_vm(c)
+        fixture_build_market_page_vm(c)
 
 
 def test_reordered_cards_raise():
@@ -185,14 +185,14 @@ def test_reordered_cards_raise():
     c["cards"] = cards
     assert {x["key"] for x in cards} == set(MARKET_CARD_IDS)             # 同一組 id，只有順序不同
     with pytest.raises(ValueError, match="市場頁核心指標卡須為"):
-        market_vm.build_market_page_vm(c)
+        fixture_build_market_page_vm(c)
 
 
 def test_reversed_cards_raise():
     c = _market_canonical()
     c["cards"] = list(reversed(c["cards"]))
     with pytest.raises(ValueError, match="市場頁核心指標卡須為"):
-        market_vm.build_market_page_vm(c)
+        fixture_build_market_page_vm(c)
 
 
 def test_duplicate_id_replacing_another_card_raises():
@@ -201,14 +201,14 @@ def test_duplicate_id_replacing_another_card_raises():
     cards[-1] = {**cards[0]}                                              # 張數不變，但 twii 出現兩次、pmi 消失
     c["cards"] = cards
     with pytest.raises(ValueError, match="市場頁核心指標卡須為"):
-        market_vm.build_market_page_vm(c)
+        fixture_build_market_page_vm(c)
 
 
 def test_duplicate_id_appended_raises():
     c = _market_canonical()
     c["cards"] = [*c["cards"], {**c["cards"][2]}]
     with pytest.raises(ValueError, match="市場頁核心指標卡須為"):
-        market_vm.build_market_page_vm(c)
+        fixture_build_market_page_vm(c)
 
 
 @pytest.mark.parametrize("n", [0, 5])
@@ -216,12 +216,12 @@ def test_missing_cards_raise(n):
     c = _market_canonical()
     c["cards"] = c["cards"][:n]
     with pytest.raises(ValueError, match="市場頁核心指標卡須為"):
-        market_vm.build_market_page_vm(c)
+        fixture_build_market_page_vm(c)
 
 
 def test_wrong_page_raises_with_its_own_message():
     with pytest.raises(ValueError, match="只接受市場頁"):
-        market_vm.build_market_page_vm(fake_canonical(P4_HOLD, "loaded"))
+        fixture_build_market_page_vm(fake_canonical(P4_HOLD, "loaded"))
 
 
 # ══════════════════════════════════════════════════════════════════ A 日 K 掃描覆蓋

@@ -28,7 +28,7 @@ from shared.ui2_contract.pages import (
     MODE_LABELS, MODE_LOOKUP, P4_HOLD, P4_ME, P4_MARKET, P4_TARGET, PAGE_IDS, SCENARIO_IDS,
 )
 from src.services.ui2 import vm_common
-from src.services.ui2.market_vm import build_market_page_vm
+from tests.fixtures.ui2_preview_feed import build_market_page_vm, build_page_vm as fixture_build_page_vm
 from tests.fixtures.ui2_preview_feed import get_preview_page_vm
 from tests.fixtures.ui2_scenarios import fake_canonical
 from src.ui2.components import html as H
@@ -145,7 +145,7 @@ def test_conclusion_and_main_risk_only_on_market_page():
                           ("main_risk", {"label": "今日主要風險", "value": "x"})):
             bad = dict(c, **{key: spec})
             with pytest.raises(ValueError):
-                vm_common.build_page_vm(bad)
+                fixture_build_page_vm(bad)
 
 
 _VM_DIRECTION_SOURCES = [p for p in UI2_FILES]
@@ -494,9 +494,11 @@ def test_me_three_account_states_have_the_right_primary_cta_and_disabled_actions
     assert vm.context.first_screen.primary_cta.enabled is False
     assert vm.context.account.actions and all(a.enabled is False for a in vm.context.account.actions)
     assert _PRIMARY[account] in [a.label for a in vm.context.account.actions]
-    h = H.account_actions_html(vm.context.account)
+    from tests.fixtures.ui2_fake_views import account_actions_html     # FAKE 專用元件已移到夾具（No-Fake R23.177；產品沒有）
+    h = account_actions_html(vm.context.account)
     assert h.count('aria-disabled="true"') == len(vm.context.account.actions)
     assert "<button" not in h and "onclick" not in h and "href=" not in h
+    assert not hasattr(H, "account_actions_html")                       # 產品的渲染層不再有它
 
 
 def test_me_signed_out_signed_in_unavailable_semantics_and_axes():

@@ -88,8 +88,10 @@ def installed(*, controls: bool = True):
                 return None
             return st.markdown(body, *a, **kw)
 
+    from shared.ui2_contract.pages import P4_ME
+    from tests.fixtures import ui2_fake_views as FV
     saved = (shell.read_real_snapshot, shell.get_real_page_vm, shell.run, shell_pkg.run,
-             shell.top_status_row_html, shell.real_mobile_note_html, shell.st)
+             shell.top_status_row_html, shell.real_mobile_note_html, shell.st, shell.CSS, shell.VIEWS[P4_ME])
     orig_run = shell_pkg.run     # 取套件層（`app_ui2.py` 實際 import 的那個）：測試若在套件層放 spy，必須仍被呼叫到
 
     def run(*args, **kwargs):
@@ -106,11 +108,13 @@ def installed(*, controls: bool = True):
     shell.top_status_row_html = _fake_status_row
     shell.real_mobile_note_html = lambda _text: _NO_MOBILE_NOTE
     shell.st = _StDropMobileNote()
+    shell.CSS = shell.CSS.replace(FV.CSS_ANCHOR, FV.CSS_ANCHOR + FV.ACCOUNT_CSS, 1)       # FAKE 專用 `.ui2-account*` 規則（產品 CSS 已無）
+    shell.VIEWS[P4_ME] = FV.render_me                                                        # FAKE 專用 👤 帳戶動作列（產品 me view 已無）
     try:
         yield
     finally:
         (shell.read_real_snapshot, shell.get_real_page_vm, shell.run, shell_pkg.run,
-         shell.top_status_row_html, shell.real_mobile_note_html, shell.st) = saved
+         shell.top_status_row_html, shell.real_mobile_note_html, shell.st, shell.CSS, shell.VIEWS[P4_ME]) = saved
 
 
 def run_fake(*args, controls: bool = False, **kwargs) -> None:

@@ -10,7 +10,7 @@ import math
 from html import escape
 
 from shared.ui2_contract.models import (
-    AccountVM, CapabilityState, CardVM, CtaVM, FieldState, FieldVM, FirstScreenVM, FreshnessInfo,
+    CapabilityState, CardVM, CtaVM, FieldState, FieldVM, FirstScreenVM, FreshnessInfo,
     JudgementState, KbarChartVM, LookupResultVM, SearchBoxVM,
 )
 from shared.ui2_contract import text as _T
@@ -472,21 +472,6 @@ def lookup_status_html(state: QuoteViewState, symbol: str | None = None) -> str:
     return (f'<div class="ui2-search ui2-lookup-status" data-ui2-q="q4" data-ui2-l1="search" '
             f'data-ui2-lookup-state="{escape(state.value)}">{sym}{chip_html(CHIP_TEXT[state], CHIP_TONE[state])} '
             f'<span class="ui2-row__detail">{escape(notice or "")}</span></div>')
-
-
-#: 帳戶示意態的人話標示（FAKE 場景；⛔ 不是登入證據，真實 auth 狀態另案 `NUI2-AUTH-CONTRACT-GATE`）。
-_ACCOUNT_STATE_LABEL = {"signed_out": "尚未登入", "signed_in": "已登入", "unavailable": "Sheet 讀取失敗"}
-
-
-def account_actions_html(account: AccountVM) -> str:
-    """👤 帳戶／登入切換 skeleton：管理動作列（disabled）＋帳戶狀態標示（FAKE）。⛔ 真 OAuth／Sheet。"""
-    btns = "".join(cta_html(a, with_reason=False) for a in account.actions)
-    reasons = sorted({a.disabled_reason for a in account.actions if a.disabled_reason})
-    note = f'<div class="ui2-cta__reason">{escape("；".join(reasons))}</div>' if reasons else ""
-    return (f'<div class="ui2-account" data-ui2-l1="account_actions" '
-            f'data-ui2-account="{escape(account.account_state)}">'
-            f'<span class="ui2-q">帳戶管理（示意狀態：{escape(_ACCOUNT_STATE_LABEL.get(account.account_state, account.account_state))}）</span>'
-            f'<div class="ui2-account__btns">{btns}</div>{note}</div>')
 
 
 # ════════════════════════════════════════════════════════════════════

@@ -23,7 +23,7 @@ from shared.ui2_contract.pages import (
 )
 from shared.ui2_contract.tones import ChipTone
 from shared.ui2_contract.text import (
-    PREVIEW_BANNER_TEXT, REAL_PREVIEW_BANNER_TEXT, TEXT_MISSING_NOT_FETCHED, TEXT_MISSING_NOT_READY,
+    REAL_PREVIEW_BANNER_TEXT, TEXT_MISSING_NOT_FETCHED, TEXT_MISSING_NOT_READY,
     TEXT_NOT_EVALUATED, TEXT_NOT_PROVIDED, TEXT_NOT_PROVIDED_AGGREGATOR,
     TEXT_RISK_CAP_UNDETERMINABLE, TEXT_UNAVAILABLE, stale_text,
 )
@@ -156,16 +156,13 @@ def aggregator_pending_field(label: str) -> FieldVM:
 
 
 def _banner_for(canonical: Spec) -> str | None:
-    """頁首標示：FAKE 場景 → `PREVIEW_BANNER_TEXT`；Real-data Preview（`scenario`＝`real`）→
-    `REAL_PREVIEW_BANNER_TEXT`（NUI2-REAL-FEED）。兩軸 ⛔ 混用：FAKE 不得標 real、real 不得用 FAKE 場景 id。"""
-    is_fake = bool(canonical.get("is_fake", False))
+    """頁首標示：Real-data Preview（`scenario`＝`real`）→ `REAL_PREVIEW_BANNER_TEXT`；其餘 None。
+    No-Fake（R23.177）：產品不接受 `is_fake` canonical——任何標成 FAKE 的 canonical 一律 Fail Loud。"""
+    if bool(canonical.get("is_fake", False)):
+        raise ValueError("產品 VM builder 不接受 is_fake canonical（No-Fake R23.177：產品零假資料）")
     scenario = canonical.get("scenario")
-    if is_fake and scenario == SCENARIO_REAL:
-        raise ValueError("FAKE canonical 不得使用 real 場景 id（Real／Fake feed 必須可區分）")
-    if not is_fake and scenario in SCENARIO_IDS:
-        raise ValueError(f"非 FAKE canonical 不得使用 FAKE 場景 id {scenario!r}（Real／Fake feed 必須可區分）")
-    if is_fake:
-        return PREVIEW_BANNER_TEXT
+    if scenario in SCENARIO_IDS:
+        raise ValueError(f"非 Real canonical 不得使用場景 id {scenario!r}（只有 {SCENARIO_REAL!r} 軸）")
     return REAL_PREVIEW_BANNER_TEXT if scenario == SCENARIO_REAL else None
 
 

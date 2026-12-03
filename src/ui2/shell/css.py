@@ -133,9 +133,6 @@ CSS = """
 .ui2-dim{border:1px solid rgba(128,128,128,.4);border-radius:8px;padding:5px 8px;min-width:0;overflow-wrap:anywhere;font-size:.85rem}
 .ui2-lookup__head{margin:6px 0 2px 0}
 .ui2-lookup__add{margin:6px 0 2px 0}
-.ui2-account{margin:6px 0}
-.ui2-account__btns{display:flex;flex-wrap:wrap;gap:6px 10px}
-.ui2-account__btns .ui2-ctawrap{margin:0}
 @media (min-width:769px){
   .ui2-m-l1{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0}
   .ui2-m-l1>.ui2-qa{display:contents}

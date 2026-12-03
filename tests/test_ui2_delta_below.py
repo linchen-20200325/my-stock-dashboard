@@ -29,7 +29,7 @@ from shared.ui2_contract.pages import (
 )
 from src.services.ui2 import real_feed as RF
 from src.services.ui2 import vm_common
-from tests.fixtures.ui2_preview_feed import get_preview_page_vm
+from tests.fixtures.ui2_preview_feed import build_page_vm as fixture_build_page_vm, get_preview_page_vm
 from src.services.ui2.real_canonical import RealFeedSnapshot, get_real_page_vm
 from src.ui2.components import html as H
 from src.ui2.views import _page, hold, market
@@ -142,7 +142,7 @@ def test_canonical_cannot_inject_a_delta(page):
     c = fake_canonical(page, "loaded")
     c["delta"] = {"label": "今日變化", "value": "+1.2%"}
     with pytest.raises(ValueError):
-        vm_common.build_page_vm(c)
+        fixture_build_page_vm(c)
 
 
 # ── PageContext 型別層：delta 若非 capability 一律 raise（fail closed）──
