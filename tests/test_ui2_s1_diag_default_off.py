@@ -319,9 +319,9 @@ def test_t5_forbidden_substrings_and_ordering():
     first = next(n for n in tree.body if isinstance(n, ast.Expr) and isinstance(n.value, ast.Call)
                  and getattr(getattr(n.value.func, "value", None), "id", None) == "st")
     assert first.value.func.attr == "set_page_config"
-    seed = next(i for i, n in enumerate(tree.body) if isinstance(n, ast.If) and "ui2_feed" in ast.unparse(n))
-    run_i = next(i for i, n in enumerate(tree.body) if isinstance(n, ast.Expr) and "run(" in ast.unparse(n))
-    assert seed < run_i
+    # R23.177：入口不再播種任何 feed／資料來源 session key（產品只有 Real 一條路）；僅保留 run 呼叫
+    assert not any(isinstance(n, ast.If) and "ui2_feed" in ast.unparse(n) for n in tree.body)
+    assert any(isinstance(n, ast.Expr) and "run(" in ast.unparse(n) for n in tree.body)
     assert "ui2_dev" not in ast.unparse(next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "_read_diag_flag"))
 
 
@@ -399,15 +399,16 @@ def test_t6_key_is_only_sent_as_header_never_in_ui(req):
 
 
 # ── T7：Real／FAKE 橫幅與過期揭露不變（旗標 OFF 預設） ─────────────────
-def test_t7_real_banner_default_and_fake_banner_under_dev_scenario(counter):
+def test_t7_real_banner_default_and_fake_residue_never_changes_it(counter):
     at = _app().run(timeout=60)
     assert not at.exception
     txt = _blob(at)
     assert REAL_PREVIEW_BANNER_TEXT in txt and REAL_PREVIEW_BANNER_NOTE in txt
     assert PREVIEW_BANNER_TEXT not in txt
+    # R23.177（由原「dev 場景下 FAKE 橫幅」反轉）：舊 session 殘留 `ui2_feed="fake"`＋開發面 query 不改變畫面（fail closed to Real）
     at2 = _app(query={"ui2_dev": "1"})
     at2.session_state["ui2_feed"] = "fake"
     at2.run(timeout=60)
     assert not at2.exception
-    assert PREVIEW_BANNER_TEXT in _blob(at2) and REAL_PREVIEW_BANNER_TEXT not in _blob(at2)
+    assert REAL_PREVIEW_BANNER_TEXT in _blob(at2) and PREVIEW_BANNER_TEXT not in _blob(at2)
     assert counter["n"] == 0

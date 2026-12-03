@@ -314,7 +314,7 @@ TEETH_REL = "tests/test_ui2_contract_teeth_pending.py"
 GRADUATED_TEETH: dict[str, str] = {
     "test_T_new_2_human_text_has_no_engineering_tokens": "P1",
     "test_T_new_5_preview_controls_are_dev_surface_only": "P1",
-    "test_T_new_9_ui2_dev_shows_preview_controls_and_never_changes_account_area": "P1",
+    "test_T_new_9_ui2_dev_query_is_ignored_and_adds_no_control_or_content": "P1",   # R23.177：由「開發面顯示控制」反轉為「query 被忽略、無控制」（同一條 T_new_9 teeth，名稱隨語意更新）
     "test_T_new_1_human_pages_have_no_full_evidence_expander": "P3",
     "test_T_new_6_main_chart_has_short_spec_line": "P2",      # DEC-133：台股 Primary 空槽＋SPEC 行落地後畢業
     # 取代舊 T_new_1b（規格錯誤，DEC-131／客戶 (17) A2）：驗收對象＝渲染層無 evidence expander ＋ VM 仍完整保留

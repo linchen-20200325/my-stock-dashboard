@@ -27,6 +27,7 @@ import pytest
 
 from shared.ui2_contract.pages import PAGE_IDS
 from src.services.ui2.preview_feed import get_preview_page_vm
+from tests.fixtures.ui2.inject import bound_monkeypatch, use_fake  # noqa: E402,F401  (R23.177：FAKE 夾具只在測試行程注入)
 
 ROOT = Path(__file__).resolve().parent.parent
 APP_UI2 = ROOT / "app_ui2.py"
@@ -36,10 +37,10 @@ _ENGINEERING_TOKENS = ("PORT", "Gate", "Stage", "Aggregator", "路徑 C", "nonce
 
 
 def _at(dev: bool = False):
-    """`dev=True`：開發面（`?ui2_dev=1`）。預設道（無旗標）不得有任何 Preview 控制（P1 起）。"""
+    """`dev=True`：帶 `?ui2_dev=1`（R23.177 起該旗標已無任何作用，產品不存在開發面）。任何情況都不得有 Preview 控制。"""
     from streamlit.testing.v1 import AppTest
+    use_fake()                              # R23.177：FAKE 夾具只在測試行程注入（本檔多數測試驗 VM／view 契約）
     a = AppTest.from_file(str(APP_UI2), default_timeout=60)
-    a.session_state["ui2_feed"] = "fake"   # D2-A：本測試依賴 FAKE 場景，明示指定（預設已改 Real）
     if dev:
         a.query_params["ui2_dev"] = "1"
     return a.run(timeout=60)
@@ -180,7 +181,7 @@ def test_T_new_5_preview_controls_are_dev_surface_only():
     assert "開發／測試工具" not in _human_text(at) and 'data-ui2-dev="1"' not in _blob(at)
     # 其他旗標值（含看起來像「開」的）也不開（只認精確 "1"）
     from streamlit.testing.v1 import AppTest
-    for v in ("0", "true", "yes", "1 ", ""):
+    for v in ("0", "true", "yes", "1 ", "", "1"):       # R23.177：連精確 "1" 也不再開任何控制
         a = AppTest.from_file(str(APP_UI2), default_timeout=60)
         a.query_params["ui2_dev"] = v
         a.run(timeout=60)
@@ -215,27 +216,28 @@ def test_T_new_8_data_health_rows_separate_data_state_from_capability():
     assert not any("尚未接線" in c for c in ds)                          # ⬜ 尚未接線 不得出現在 Data State 欄
 
 
-def test_T_new_9_ui2_dev_shows_preview_controls_and_never_changes_account_area():
-    """`?ui2_dev=1` 才顯示 Preview 控制（開發面）；且該 query parameter 不得影響帳戶顯示（不是登入證據）。
-    （預設道 0 控制見 T_new_5；Account Area 本體屬 P7，見 T_new_7。）
-
-    P1 斷言：(1) 開發面只在 dev 道出現且帶「非產品內容」標示；(2) 四頁的**產品內容**（去掉開發面標題區塊後的全部 markdown）
-    在 dev／非 dev 兩道逐字相同——`ui2_dev` 不改任何頁面內容，特別是 👤 我的的連線狀態／帳戶動作；
-    (3) 若日後 Account Area（`data-ui2-account-area`）存在，同樣兩道相同。"""
+def test_T_new_9_ui2_dev_query_is_ignored_and_adds_no_control_or_content():
+    """R23.177（由原「`?ui2_dev=1` 才顯示 Preview 控制」反轉）：開發面已自產品移除——`?ui2_dev=1`（含舊 session 殘留的
+    資料來源／場景／帳戶 key）**不產生任何額外控制、不改任何頁面內容**，且不影響帳戶顯示（本來就不是登入證據）。
+    斷言：(1) 兩道都 0 個 selectbox、無開發面標題；(2) 四頁產品內容（全部 markdown）在 plain／dev＋殘留值兩道逐字相同。"""
     def _area(b: str) -> str:
         m = re.search(r'<[^>]*data-ui2-account-area[^>]*>.*?</(?:div|section|aside)>', b, re.S)
         return m.group(0) if m else ""
 
     plain, dev = _at(), _at(dev=True)
-    assert len(plain.selectbox) == 0 and len(dev.selectbox) == 3
-    assert {s_.key for s_ in dev.selectbox} == {"ui2_feed", "ui2_scenario", "ui2_account"}   # 且仍是 ui2_ 前綴
-    assert "開發／測試工具（非產品內容）" in "\n".join(m.value for m in dev.markdown)
-    assert "開發／測試工具" not in _human_text(plain) and 'data-ui2-dev="1"' not in _blob(plain)
+    dev.session_state["ui2_feed"] = "fake"                       # 舊 session 殘留（任何值）
+    dev.session_state["ui2_scenario"] = "stale"
+    dev.session_state["ui2_account"] = "signed_out"
+    dev.run(timeout=60)
+    assert len(plain.selectbox) == 0 and len(dev.selectbox) == 0
+    for a_ in (plain, dev):
+        assert "開發／測試工具" not in _human_text(a_) and 'data-ui2-dev="1"' not in _blob(a_)
     for page in PAGE_IDS:
         for a_ in (plain, dev):
             a_.radio(key="ui2_page").set_value(page).run(timeout=60)
+        assert len(dev.selectbox) == 0, page
 
         def _product(at):
-            return "\n".join(m.value for m in at.markdown if 'data-ui2-dev="1"' not in m.value)
+            return "\n".join(m.value for m in at.markdown)
         assert _product(plain) == _product(dev), page
         assert _area(_product(plain)) == _area(_product(dev))

@@ -20,6 +20,7 @@ import pytest
 
 from shared.ui2_contract import text as T
 from shared.ui2_contract.pages import PAGE_IDS, SCENARIO_IDS
+from tests.fixtures.ui2.inject import bound_monkeypatch, use_fake  # noqa: F401  （autouse：綁定當前測試的 monkeypatch）
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 APP_UI2 = ROOT / "app_ui2.py"
@@ -52,12 +53,12 @@ def _blob(at) -> str:
     return "\n".join(m.value for m in at.markdown)
 
 
-def _at(feed: str, scenario: str | None = None):
+def _at(scenario: str | None = None):
+    """產品預設（Real）；`scenario` 給定時，先在測試行程內注入 FAKE 夾具（tests/fixtures；產品端沒有 FAKE 路徑）。"""
     from streamlit.testing.v1 import AppTest
-    a = AppTest.from_file(str(APP_UI2), default_timeout=60)
-    a.session_state["ui2_feed"] = feed
     if scenario:
-        a.session_state["ui2_scenario"] = scenario
+        use_fake(scenario)
+    a = AppTest.from_file(str(APP_UI2), default_timeout=60)
     return a.run(timeout=60)
 
 
@@ -72,7 +73,7 @@ def offline_real(monkeypatch):
 
 
 def test_real_every_page_has_exactly_one_note_with_the_banner_note_text(offline_real):
-    at = _at("real")
+    at = _at()
     for p in PAGE_IDS:
         at.radio(key="ui2_page").set_value(p).run(timeout=60)
         blob = _blob(at)
@@ -84,7 +85,7 @@ def test_real_every_page_has_exactly_one_note_with_the_banner_note_text(offline_
 
 def test_fake_six_scenarios_by_five_pages_never_output_the_note():
     for sc in SCENARIO_IDS:
-        at = _at("fake", sc)
+        at = _at(sc)
         for p in PAGE_IDS:
             at.radio(key="ui2_page").set_value(p).run(timeout=60)
             assert not at.exception, (sc, p)
@@ -95,7 +96,7 @@ def test_real_with_empty_banner_text_outputs_no_note(offline_real, monkeypatch):
     orig = offline_real.get_real_page_vm
     monkeypatch.setattr(offline_real, "get_real_page_vm",
                         lambda *a, **k: dataclasses.replace(orig(*a, **k), banner_text=None))
-    at = _at("real")
+    at = _at()
     for p in PAGE_IDS:
         at.radio(key="ui2_page").set_value(p).run(timeout=60)
         assert not at.exception, p
@@ -119,7 +120,7 @@ def _degraded_at(monkeypatch):
 
 def test_real_degraded_outputs_no_note_but_keeps_the_degraded_notice(monkeypatch):
     _degraded_at(monkeypatch)
-    at = _at("real")
+    at = _at()
     for p in PAGE_IDS:
         at.radio(key="ui2_page").set_value(p).run(timeout=60)
         blob = _blob(at)
@@ -134,13 +135,13 @@ def test_teeth_degraded_also_outputting_the_note_turns_the_degraded_check_red(mo
     orig = shell.degraded_notice_html
     monkeypatch.setattr(shell, "degraded_notice_html",
                         lambda t: orig(t) + shell.real_mobile_note_html(T.REAL_PREVIEW_BANNER_NOTE))   # 突變：降級也輸出小字
-    assert degraded_violations(_blob(_at("real"))) != []
+    assert degraded_violations(_blob(_at())) != []
 
 
 def test_note_text_is_escaped(offline_real, monkeypatch):
     evil = 'x<script>alert(1)</script>&"q"'
     monkeypatch.setattr(offline_real, "REAL_PREVIEW_BANNER_NOTE", evil)
-    blob = _blob(_at("real"))
+    blob = _blob(_at())
     got = note_texts(blob)
     assert got == [escape(evil)], got
     assert "<script>alert(1)</script>" not in blob.split('class="ui2-real-mobile-note"', 1)[1].split("</div>", 1)[0]
@@ -154,22 +155,23 @@ def test_no_second_copy_of_the_note_string_in_the_shell_or_component_sources():
 # ── 負控（突變 teeth）──
 def test_teeth_note_output_in_fake_turns_the_fake_check_red(monkeypatch):
     from src.ui2.shell import app as shell
-    orig = shell.get_preview_page_vm
-    monkeypatch.setattr(shell, "get_preview_page_vm",
+    use_fake("loaded")
+    orig = shell.get_real_page_vm      # ＝ 夾具的 FAKE VM 供應器
+    monkeypatch.setattr(shell, "get_real_page_vm",
                         lambda *a, **k: dataclasses.replace(orig(*a, **k), is_fake=False))   # 突變：讓 FAKE 也走 Real 揭露分支
-    at = _at("fake", "loaded")
+    at = _at()
     assert fake_violations(_blob(at)) != []
 
 
 def test_teeth_changed_text_turns_the_real_check_red(offline_real, monkeypatch):
     orig = offline_real.real_mobile_note_html
     monkeypatch.setattr(offline_real, "real_mobile_note_html", lambda text: orig(text + "（改）"))
-    assert real_violations(_blob(_at("real"))) != []
+    assert real_violations(_blob(_at())) != []
 
 
 def test_teeth_missing_note_turns_the_real_check_red(offline_real, monkeypatch):
     monkeypatch.setattr(offline_real, "real_mobile_note_html", lambda text: "")
-    assert real_violations(_blob(_at("real"))) != []
+    assert real_violations(_blob(_at())) != []
 
 
 # ── CSS 靜態 ──

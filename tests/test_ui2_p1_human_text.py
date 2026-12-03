@@ -28,6 +28,7 @@ from src.services.ui2.preview_feed import get_preview_page_vm
 from src.services.ui2.real_canonical import (
     RealFeedSnapshot, RegimeFact, TwiiFact, get_real_page_vm,
 )
+from tests.fixtures.ui2.inject import bound_monkeypatch, use_fake  # noqa: E402,F401  (R23.177：FAKE 夾具只在測試行程注入)
 
 ROOT = Path(__file__).resolve().parent.parent
 APP_UI2 = ROOT / "app_ui2.py"
@@ -298,13 +299,17 @@ def test_real_banner_note_is_the_approved_neutral_sentence():
 
 
 # ══════════════════════════════════════════════════════════════════ 渲染層（AppTest 整頁）
-def _at(dev: bool):
+def _at(dev: bool, fake: bool = True):
     from streamlit.testing.v1 import AppTest
+    if fake:
+        FF["ff"] = use_fake()              # R23.177：FAKE 夾具只在測試行程注入；`fake=False`＝產品原樣（Real）
     a = AppTest.from_file(str(APP_UI2), default_timeout=60)
-    a.session_state["ui2_feed"] = "fake"   # D2-A：本測試依賴 FAKE 場景，明示指定（預設已改 Real）
     if dev:
         a.query_params["ui2_dev"] = "1"
     return a.run(timeout=60)
+
+
+FF: dict = {}      # 目前測試的 FakeFeed（供場景／帳戶切換）
 
 
 def rendered_human_text(at) -> str:
@@ -320,8 +325,9 @@ def _rendered_html(at) -> str:
 
 @pytest.mark.parametrize("scenario", SCENARIO_IDS)
 def test_rendered_fake_pages_have_no_engineering_vocabulary_numbering_or_duplicate_labels(scenario):
-    at = _at(dev=True)                                       # 要切場景才需要開發面；掃描時排除開發面區塊
-    at.selectbox(key="ui2_scenario").set_value(scenario).run(timeout=60)
+    at = _at(dev=False)
+    FF["ff"].set(scenario)
+    at.run(timeout=60)
     for page in PAGE_IDS:
         at.radio(key="ui2_page").set_value(page).run(timeout=60)
         assert not at.exception, f"{page}/{scenario}"
@@ -332,9 +338,11 @@ def test_rendered_fake_pages_have_no_engineering_vocabulary_numbering_or_duplica
             at.radio(key="ui2_target_mode").set_value("curated").run(timeout=60)
         if page == P4_ME:
             for acct in ACCOUNT_IDS:
-                at.selectbox(key="ui2_account").set_value(acct).run(timeout=60)
+                FF["ff"].set(account=acct)
+                at.run(timeout=60)
                 assert hits_in(rendered_human_text(at)) == [], f"{page}/{scenario}/{acct}"
-            at.selectbox(key="ui2_account").set_value("signed_in").run(timeout=60)
+            FF["ff"].set(account="signed_in")
+            at.run(timeout=60)
         text, html = rendered_human_text(at), _rendered_html(at)
         assert hits_in(text) == [], f"{page}/{scenario}"
         # 題號鷹架不可見，但量測／測試錨點與結構仍在
@@ -369,8 +377,7 @@ def test_real_mode_rendered_pages_have_no_engineering_vocabulary_except_the_requ
     from src.ui2.shell import app as shell
     for name, snap in _snapshots().items():
         monkeypatch.setattr(shell, "read_real_snapshot", lambda s=snap: s)
-        at = _at(dev=True)
-        at.selectbox(key="ui2_feed").set_value("real").run(timeout=60)
+        at = _at(dev=False, fake=False)                       # R23.177：產品預設即 Real
         for page in PAGE_IDS:
             at.radio(key="ui2_page").set_value(page).run(timeout=60)
             assert not at.exception, f"{page}/{name}"
@@ -380,11 +387,12 @@ def test_real_mode_rendered_pages_have_no_engineering_vocabulary_except_the_requ
             assert _rendered_html(at).count('class="ui2-banner"') == 1
 
 
-def test_default_lane_never_shows_the_dev_surface_but_dev_lane_marks_it_non_product():
+def test_no_lane_shows_the_dev_surface_even_with_the_old_dev_flag():
+    """R23.177（由原「dev 道有開發面標題」反轉）：產品沒有開發面；`?ui2_dev=1` 也不出現開發面標題／控制。"""
     plain, dev = _at(dev=False), _at(dev=True)
-    assert 'data-ui2-dev="1"' not in "\n".join(m.value for m in plain.markdown)
-    heads = [m.value for m in dev.markdown if 'data-ui2-dev="1"' in m.value]
-    assert len(heads) == 1 and "🧪 開發／測試工具（非產品內容）" in heads[0]
+    for a_ in (plain, dev):
+        assert 'data-ui2-dev="1"' not in "\n".join(m.value for m in a_.markdown)
+        assert "開發／測試工具" not in rendered_human_text(a_) and len(a_.selectbox) == 0      # 去 <style>：CSS 註解仍有該字樣（見 guard 說明）
 
 
 def test_streamlit_toolbar_and_deploy_button_are_hidden_by_ui2_css_only():
