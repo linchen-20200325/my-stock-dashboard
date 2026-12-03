@@ -211,6 +211,20 @@ class TestPointsFormatWithRawText:
         with pytest.raises(ValueError):
             MD.format_points(value, raw_text=raw)
 
+    @pytest.mark.parametrize("value,raw,text", [(0.5, "0.5", "0.50"), (0.05, "0.05", "0.05"), (-0.5, "-0.5", "-0.50"), (0.0, "0.0", "0.00")])
+    def test_leading_zero_decimals(self, value, raw, text):
+        assert MD.format_points(value, raw_text=raw) == text
+
+    @pytest.mark.parametrize("value,raw", [(0.5, ".5"), (-0.5, "-.5"), (5.0, "5.")])
+    def test_a_string_without_digits_on_both_sides_of_the_point_fails_closed(self, value, raw):
+        with pytest.raises(ValueError):
+            MD.format_points(value, raw_text=raw)
+
+    @pytest.mark.parametrize("value,raw", [(-0.0, "-0"), (0, "-0"), (0.0, "-0"), (-0.0, "-0.00"), (-0.0, "-0.0")])
+    def test_negative_zero_string_displays_minus_zero_current_state(self, value, raw):
+        """現狀特徵化，裁示前不得視為最終語意（負零是否 fail closed 待總管裁示）：現行顯示依**字串值**的符號，數值端的符號不參與。"""
+        assert MD.format_points(value, raw_text=raw) == "-0.00"
+
     def test_string_and_number_that_disagree_fail_closed(self):
         with pytest.raises(ValueError):
             MD.format_points(21001.5, raw_text="21000.5")

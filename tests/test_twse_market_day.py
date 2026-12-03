@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import math
 from datetime import date, datetime, timedelta, timezone
 
 import pytest
@@ -179,6 +180,68 @@ class TestRawTextFields:
         assert parse_f(raw).state == m.STATE_INVALID_DATA                                      # 超長整數仍拒
         r = parse_f(b'[{"Date":"1150803","TradeVolume":7,"TradeValue":2000,"Transaction":30,"TAIEX":21000.5,"Change":1.5}]')
         assert r.rows[0].trade_volume_raw == 7.0 and type(r.rows[0].trade_volume_raw) is float and type(r.rows[0].taiex_close_points) is float
+
+
+class TestRawTextLeadingZeroAndNegativeZero:
+    """R23.172 後續（O 牙口缺口 1／2）。
+
+    (1) JSON／字串的 `0.x` 小數：raw 文字**保留前導 0**（`0.5`→`"0.5"`，不是 `".5"`）。這很重要：下游 `format_points` 的字串格式檢查不接受 `.5`，
+        若 raw 在某處被改成 `.5` 就會整批「無法判定」。本類只斷言現行、已被 O 差分驗證的行為。
+    (2) 負零：**現狀特徵化，裁示前不得視為最終語意**——負零是否應 fail closed 待總管裁示；本類只釘住「現在 raw 與 float 各是什麼」，不表態它是否正確。
+        現狀：JSON 整數 `-0`→float 為 **+0.0**（整數沒有負零）但 raw 保留 `"-0"`；JSON 小數 `-0.0`→float `-0.0`、raw `"-0.0"`；字串 `"-0.00"`→float `-0.0`、raw `"-0.00"`。
+    """
+
+    @staticmethod
+    def _row(chg: bytes, taiex: bytes = b'"21000.5"'):
+        raw = (b'[{"Date":"1150803","TradeVolume":"1","TradeValue":"2","Transaction":"3","TAIEX":' + taiex + b',"Change":' + chg + b'}]')
+        return m.parse_fmtqik(raw, today=TODAY, fetched_at=FETCHED)
+
+    @pytest.mark.parametrize("literal,raw_text,value", [
+        (b"0.5", "0.5", 0.5), (b"-0.5", "-0.5", -0.5), (b"0.05", "0.05", 0.05), (b"0.0", "0.0", 0.0), (b"0.50", "0.50", 0.5),
+        (b'"0.5"', "0.5", 0.5), (b'"+0.5"', "+0.5", 0.5), (b'"0.05"', "0.05", 0.05),
+    ])
+    def test_leading_zero_decimals_keep_their_leading_zero(self, literal, raw_text, value):
+        r = self._row(literal)
+        assert r.state == m.STATE_OK
+        assert r.rows[0].change_raw_text == raw_text and r.rows[0].change_points == value
+        assert not r.rows[0].change_raw_text.lstrip("+-").startswith(".")
+
+    def test_taiex_leading_zero_decimal_keeps_its_leading_zero_too(self):
+        r = self._row(b"1", b"0.5")
+        assert r.state == m.STATE_OK and r.rows[0].taiex_close_raw_text == "0.5"
+
+    @pytest.mark.parametrize("literal", [b'".5"', b'"-.5"', b'"+.5"', b'"5."', b'"0."'])
+    def test_strings_without_digits_on_both_sides_of_the_point_make_the_whole_batch_invalid(self, literal):
+        """現行：字串值要 `數字(.數字)?`；`.5`／`5.` 不是數字 → 整批 invalid_data（這就是「raw 變 .5 會整批無法判定」的上游依據）。"""
+        r = self._row(literal)
+        assert r.state == m.STATE_INVALID_DATA and r.rows == () and m.reason_value("change_points", "not_numeric") in r.reasons
+
+    def test_a_bare_dot_json_number_is_invalid_json(self):
+        r = self._row(b".5")
+        assert r.state == m.STATE_INVALID_DATA and r.reasons == (m.REASON_JSON_INVALID,)
+
+    # ── 負零（現狀特徵化，裁示前不得視為最終語意）──
+    def test_json_integer_minus_zero_current_state_float_has_lost_the_sign_but_raw_keeps_it(self):
+        row = self._row(b"-0").rows[0]
+        assert row.change_raw_text == "-0" and row.change_points == 0.0 and math.copysign(1.0, row.change_points) == 1.0
+
+    def test_json_decimal_minus_zero_current_state_keeps_sign_in_float_and_raw(self):
+        row = self._row(b"-0.0").rows[0]
+        assert row.change_raw_text == "-0.0" and row.change_points == 0.0 and math.copysign(1.0, row.change_points) == -1.0
+
+    @pytest.mark.parametrize("literal,raw_text", [(b'"-0.00"', "-0.00"), (b'"-0"', "-0"), (b'"-0.0"', "-0.0")])
+    def test_string_minus_zero_current_state_keeps_sign_in_float_and_raw(self, literal, raw_text):
+        row = self._row(literal).rows[0]
+        assert row.change_raw_text == raw_text and math.copysign(1.0, row.change_points) == -1.0
+
+    def test_plus_zero_and_plain_zero_have_no_negative_sign_anywhere(self):
+        for literal, raw_text in ((b"0", "0"), (b'"+0"', "+0"), (b'"0.00"', "0.00")):
+            row = self._row(literal).rows[0]
+            assert row.change_raw_text == raw_text and math.copysign(1.0, row.change_points) == 1.0
+
+    def test_minus_zero_on_the_unsigned_close_field_is_not_positive_and_invalid(self):
+        r = self._row(b"1", b"-0")
+        assert r.state == m.STATE_INVALID_DATA and m.REASON_TAIEX_NOT_POSITIVE in r.reasons
 
 
 class TestDates:

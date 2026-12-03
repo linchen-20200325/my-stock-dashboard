@@ -1205,6 +1205,36 @@ class TestRawStringPrecision:
         assert svc._vm_from_result(res, date(2026, 12, 2)).state is JudgementState.UNDETERMINABLE
 
 
+class TestLeadingZeroAndNegativeZeroDisplay:
+    """R23.172 後續（O 牙口缺口 1／2）：端到端顯示。
+    ⚠️ **負零部分是「現狀特徵化，裁示前不得視為最終語意」**：負零是否應 fail closed 待總管裁示；本類只釘住現在畫面顯示什麼（顯示「-0.00」＝照字串值的符號），不表態對錯。
+    前導零小數（`0.5`→「0.50」）是 O 差分驗證過的現行行為，可視為正確行為的回歸釘。"""
+
+    @staticmethod
+    def _chg(literal: bytes):
+        raw = (b'[{"Date":"' + AS_OF_ROW.encode() + b'","TradeVolume":"1","TradeValue":"2","Transaction":"3","TAIEX":"21000.5","Change":' + literal + b'}]')
+        return read(Transport(FakeResp(chunks=[raw])), state=fresh_state()).vm
+
+    @pytest.mark.parametrize("literal,text", [
+        (b"0.5", "0.50"), (b"-0.5", "-0.50"), (b"0.05", "0.05"), (b"0.0", "0.00"), (b"0", "0.00"),
+        (b'"0.5"', "0.50"), (b'"+0.5"', "0.50"), (b'"0.05"', "0.05"), (b'"+0"', "0.00"),
+    ])
+    def test_leading_zero_decimals_and_plain_zero_display(self, literal, text):
+        vm = self._chg(literal)
+        assert vm.state is FieldState.OK and vm.change_text == text
+
+    @pytest.mark.parametrize("literal", [b"-0", b"-0.0", b'"-0.00"', b'"-0"', b'"-0.0"'])
+    def test_negative_zero_current_state_displays_minus_zero(self, literal):
+        """現狀特徵化，裁示前不得視為最終語意。"""
+        vm = self._chg(literal)
+        assert vm.state is FieldState.OK and vm.change_text == "-0.00"
+
+    @pytest.mark.parametrize("literal", [b'".5"', b'"5."', b'"-.5"'])
+    def test_strings_without_leading_digit_make_the_result_undeterminable(self, literal):
+        vm = self._chg(literal)
+        assert vm.state is JudgementState.UNDETERMINABLE and not vm.has_value
+
+
 class TestWording:
     """文件／程式註解／Copy 不得宣稱官方限制；本檔的限頻是本專案自訂的保守規則。"""
     _BANNED = ("官方每日限" + "一次", "全域" + "限頻", "每營業日" + "一次", "全域每營業日")
