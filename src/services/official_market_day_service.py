@@ -29,6 +29,8 @@
 - **單飛（非阻塞）**：「查 memo → 查當日停止 → 查冷卻 → 取數 → 寫 memo」在同一把鎖內；多執行緒／多 session 同時按，**上游呼叫次數＝1**。
   取不到鎖（別的 session 正在取數）者**立即**回固定失敗態「讀取失敗」（⛔ 不等待、不取數、不排隊）。已有成功 memo、或本日已被拒絕時走**免鎖快路徑**（只讀），所以不會被取數中的 session 擋住。
 - **被拒絕（L1 `rejected`；含 HTTP 403 與 HTTP 429）→ 本行程、同一台北日期內不再發任何 GET**（`rejected_days`；以台北日期為鍵，換日才解除）。
+  日鍵取**該失敗本身的 `fetched_at`** 的台北日（QA Y-2；L1 冷卻複本保留原失敗時間）：23:59:50 被拒、次日 00:00:10 拿到冷卻複本時**不**把次日記成停止日；
+  跨台北日後本檔不擋，但 L1 冷卻未到期時仍回冷卻複本、不打上游（見 `_rejection_stop_days`）。
   429：R23.170 明定 403／429 都要當日停止、不能用冷卻代替；L1 已把 429 改歸 `rejected`（原歸 `transient`），本檔的停止條件（只看 L1 `error_code`）不變即涵蓋
   （見測試 `test_day_stop_follows_the_l1_error_code`、`test_429_stops_all_gets_for_the_rest_of_the_taipei_day`）。畫面文案沿用既有「讀取失敗」，未新增。
 - **其他抓取失敗**（`transient`／`refused`）：走 #1306 L1 既有 `FailCooldown`（冷卻期內不重打、回同一份失敗；不重試、不降級、TLS 驗證開——L1 已保證）。
@@ -100,7 +102,8 @@ class MarketDayState:
     """行程內狀態（**只在記憶體**）：成功 memo、單飛鎖、當日停止、「取到但內容不可用」的冷卻。測試請注入自己的實例以隔離。
 
     - `memo`：鍵＝（端點, 台北日期 ISO）→ `OfficialMarketDayVM`（成功結果；不可變）。
-    - `rejected_days`：L1 回 `rejected`（含 403、429）的台北日期 ISO 集合；該日不再發任何 GET，換日（新日期不在集合內）才解除；舊日期隨每次寫入清除（有界）。
+    - `rejected_days`：L1 回 `rejected`（含 403、429）的台北日期 ISO 集合（日鍵＝該失敗 `fetched_at` 的台北日，見 `_rejection_stop_days`）；
+      該日不再發任何 GET，換日（新日期不在集合內）才解除；舊日期隨每次寫入清除（有界，至多兩筆）。
     - `content_cooldown`：本檔的冷卻（`no_data`／`invalid_data`／顯示範圍外），沿用同一個共用元件與遞增上限。
     - `lock`：單飛鎖。**非阻塞**取鎖：已有別的 session 在取數時，其他 session **立即**回固定失敗態（不等待、不取數）。
     """
@@ -242,6 +245,29 @@ def _clock_day(injected_now: datetime | None) -> tuple[date, str] | str:
     return today, today.isoformat()
 
 
+def _rejection_stop_days(fetch, today: date) -> set[str]:
+    """被拒絕（`rejected`）時要記入 `rejected_days` 的台北日期（QA Y-2）。
+
+    日鍵取**該失敗結果本身的 `fetched_at`** 換算的台北日，而不是當下時間：L1 冷卻期內回的是**前一次失敗的複本**（`from_cooldown=True`，
+    `fetched_at` 保留原失敗時間）。台北 23:59:50 被拒 → 次日 00:00:10 拿到冷卻複本時，若用當下時間會把「次日」也記成停止日；
+    改用 `fetched_at` 則記在前一日。效果：同一台北日內仍不再發 GET；跨台北日後本檔不擋，但 L1 冷卻未到期時仍回冷卻複本、不打上游。
+    保守規則（不讓停止變弱）：
+    - `fetched_at` 不是 aware datetime／換算失敗 → 只記今天（等同舊行為）；
+    - `fetched_at` 的台北日 ≥ 今天（同日；或取數途中剛跨午夜、時鐘偏差）→ 今天也一併記入（`{今天, fetched 日}`）；
+    - 只有 `fetched_at` 的台北日**早於**今天（跨日的冷卻複本）時，才**不**記今天。"""
+    today_iso = today.isoformat()
+    try:
+        at = fetch.fetched_at                                        # L1 `OpenApiFetch`；取不到（契約被破壞）→ 下方 except：保守，只記今天
+        if not (isinstance(at, _STD_DATETIME) and at.tzinfo is not None and at.utcoffset() is not None):
+            return {today_iso}
+        fetched_day = taipei_today(at)
+    except Exception:                                                # noqa: BLE001 — 換算失敗：保守，只記今天
+        return {today_iso}
+    if fetched_day < today:
+        return {fetched_day.isoformat()}
+    return {today_iso, fetched_day.isoformat()}
+
+
 def _clock_failure_vm(reason: str) -> OfficialMarketDayVM:
     """時鐘檢查失敗的固定態：不合理＝無法判定（灰）；讀不到／型別不合＝讀取失敗（紅，既有固定句）。兩者都**沒有**取數。"""
     return _empty_vm(JudgementState.UNDETERMINABLE if reason == _CLOCK_IMPLAUSIBLE else FieldState.UNAVAILABLE)
@@ -286,7 +312,8 @@ def _read_locked(state: MarketDayState, injected_now: datetime | None) -> Offici
         return prev                                                # 取到但內容不可用的冷卻：回同一份、不重打
     fetch = fetch_endpoint(ENDPOINT_FMTQIK)
     if not fetch.ok and fetch.error_code in DAY_STOP_ERROR_CODES:
-        state.rejected_days = {d for d in state.rejected_days if d == day} | {day}                # 當日停止（舊日期順手清掉）
+        stop = _rejection_stop_days(fetch, today)                  # 日鍵取「該失敗本身的 fetched_at」的台北日（QA Y-2；冷卻複本保留原失敗時間）
+        state.rejected_days = {d for d in state.rejected_days if d == day} | stop                # 當日停止（舊日期順手清掉；至多兩筆）
     if fetch.from_cooldown:                                        # L1 冷卻期內回的是「前一次失敗的複本」：沒有打上游 → 固定失敗態；不入 memo、不計為新失敗（`result_from_fetch` 會丟掉這個旗標，所以在這之前先映射）
         return _empty_vm(FieldState.UNAVAILABLE)
     try:

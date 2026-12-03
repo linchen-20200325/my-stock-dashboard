@@ -643,6 +643,34 @@ class TestRejectedDayStop:
             assert read(t, state=st, now=NOW + timedelta(hours=hours)).vm.state is FieldState.UNAVAILABLE
         assert len(t.calls) == 1, t.calls
 
+    @pytest.mark.parametrize("status", [429, 403])
+    def test_a_rejection_at_23_59_50_does_not_stop_the_next_taipei_day_but_the_l1_cooldown_still_blocks(self, status):
+        """QA Y-2（跨台北午夜）：23:59:50 被拒 → 次日 00:00:10 L1 回冷卻複本（**不清冷卻**）→ 上游 0 次、`rejected_days` **不含次日**；
+        L1 冷卻過期後，次日可再試恰 1 次。（舊行為把次日也記成停止日 → 冷卻過期後次日仍被擋。）"""
+        t, st = Transport(FakeResp(status=status), FakeResp()), fresh_state()
+        a = datetime(2026, 12, 2, 15, 59, 50, tzinfo=timezone.utc)           # 台北 12-02 23:59:50
+        assert read(t, state=st, now=a).vm.state is FieldState.UNAVAILABLE
+        assert len(t.calls) == 1 and st.rejected_days == {"2026-12-02"}
+        b = datetime(2026, 12, 2, 16, 0, 10, tzinfo=timezone.utc)            # 台北 12-03 00:00:10（UTC 日期仍是 12-02）；L1 冷卻仍有效
+        r = read(t, state=st, now=b)
+        assert r.vm.state is FieldState.UNAVAILABLE and r.vm.status_text == "讀取失敗"
+        assert len(t.calls) == 1                                             # 冷卻複本：不打上游（保守、無轟炸）
+        assert "2026-12-03" not in st.rejected_days, st.rejected_days
+        assert read(t, state=st, now=b + timedelta(seconds=5)).vm.state is FieldState.UNAVAILABLE and len(t.calls) == 1   # 冷卻未過：仍 0 次
+        client._DEFAULT_COOLDOWN.clear()                                     # L1 冷卻過期
+        ok = read(t, state=st, now=b + timedelta(minutes=10))
+        assert len(t.calls) == 2 and ok.vm.state is FieldState.OK            # 次日再試恰 1 次
+        assert read(t, state=st, now=b + timedelta(minutes=11)).vm.state is FieldState.OK and len(t.calls) == 2   # 之後走 memo
+
+    def test_a_rejection_at_23_59_50_still_stops_the_rest_of_that_same_taipei_day(self):
+        """對照組（Y-2 只修跨日那一格）：同一台北日（23:59:50 → 23:59:59），冷卻清除後仍 0 次。"""
+        t, st = Transport(FakeResp(status=429), FakeResp()), fresh_state()
+        a = datetime(2026, 12, 2, 15, 59, 50, tzinfo=timezone.utc)
+        read(t, state=st, now=a)
+        client._DEFAULT_COOLDOWN.clear()
+        assert read(t, state=st, now=a + timedelta(seconds=9)).vm.state is FieldState.UNAVAILABLE
+        assert len(t.calls) == 1 and st.rejected_days == {"2026-12-02"}
+
     def test_429_day_stop_resumes_only_on_the_next_taipei_day_never_by_utc_date(self):
         t, st = Transport(FakeResp(status=429), FakeResp()), fresh_state()
         a = datetime(2026, 12, 2, 15, 59, tzinfo=timezone.utc)               # 台北 12-02 23:59
@@ -876,6 +904,32 @@ class TestFromCooldownMapping:
         st = fresh_state()
         read(state=st)
         assert st.rejected_days == {"2026-12-02"}
+
+    def test_a_cooldown_replica_of_a_rejection_from_the_previous_taipei_day_does_not_stop_today(self, monkeypatch):
+        """QA Y-2：冷卻複本保留原失敗時間（前一台北日）→ 日鍵取該 `fetched_at`，**不**把今天記成停止日；本次仍不打上游、回讀取失敗。"""
+        at = _FixedDT(2026, 12, 1, 15, 59, 50, tzinfo=timezone.utc)           # 台北 12-01 23:59:50（L1 的 datetime 名稱已被本檔換成 _FixedDT）
+        rej = client.OpenApiFetch(endpoint_id=ENDPOINT_FMTQIK, ok=False, body=None, fetched_at=at, error_code=client.ERR_REJECTED, from_cooldown=True)
+        monkeypatch.setattr(svc, "fetch_endpoint", lambda endpoint_id: rej)
+        st = fresh_state()
+        assert read(state=st).vm.state is FieldState.UNAVAILABLE              # NOW＝台北 12-02 22:00
+        assert "2026-12-02" not in st.rejected_days and st.rejected_days <= {"2026-12-01"}
+
+    @pytest.mark.parametrize("fetched_at,expected", [
+        (datetime(2026, 12, 2, 14, 0, tzinfo=timezone.utc), {"2026-12-02"}),                     # 同日
+        (datetime(2026, 12, 1, 15, 59, 50, tzinfo=timezone.utc), {"2026-12-01"}),                # 前一台北日的冷卻複本：不記今天
+        (datetime(2026, 12, 2, 16, 0, 1, tzinfo=timezone.utc), {"2026-12-02", "2026-12-03"}),    # 晚於今天（取數途中跨午夜／時鐘偏差）：今天也記
+        (datetime(2026, 12, 2, 14, 0), {"2026-12-02"}),                                           # naive：保守，只記今天
+        (None, {"2026-12-02"}), ("2026-12-01T00:00:00+00:00", {"2026-12-02"}),                   # 型別不合：保守，只記今天
+    ])
+    def test_rejection_stop_days_rule(self, fetched_at, expected):
+        class F:
+            pass
+        f = F()
+        f.fetched_at = fetched_at
+        assert svc._rejection_stop_days(f, date(2026, 12, 2)) == expected
+
+    def test_rejection_stop_days_without_fetched_at_is_conservative(self):
+        assert svc._rejection_stop_days(object(), date(2026, 12, 2)) == {"2026-12-02"}   # 沒有 fetched_at（契約被破壞）：只記今天
 
     def test_a_cooldown_replica_does_not_write_the_content_cooldown(self, monkeypatch):
         rep = client.OpenApiFetch(endpoint_id=ENDPOINT_FMTQIK, ok=False, body=None, fetched_at=_FixedDT.now(timezone.utc), error_code=client.ERR_TRANSIENT, from_cooldown=True)

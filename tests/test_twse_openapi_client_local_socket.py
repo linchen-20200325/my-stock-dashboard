@@ -490,3 +490,25 @@ class TestReal429StopsTheTaipeiDay:
         r2 = self._read(svc, MD, state, clocks, datetime(2026, 12, 2, 16, 0, tzinfo=timezone.utc))   # 台北 12-03 00:00（UTC 日期仍是 12-02）
         self._settle()
         assert srv.state["connections"] == 2 and r2.vm.state is FieldState.OK          # 換台北日：允許再試，恰 1 次
+
+    def test_a_real_429_just_before_taipei_midnight_without_clearing_the_cooldown(self, serve, clocks):
+        """QA Y-2（**不**在換日前清 L1 冷卻）：23:59:50 真 429 → 次日 00:00:10 L1 回冷卻複本 → 零新連線、`rejected_days` 不含次日；
+        冷卻過期（clear）後，次日恰再連 1 次並成功。"""
+        import src.services.official_market_day_service as svc
+        from shared.ui2_contract import official_market_day as MD
+        from shared.ui2_contract.models import FieldState
+        state = svc.MarketDayState()
+        srv = serve(big_body_after("429 Too Many Requests"), _ok)
+        a = datetime(2026, 12, 2, 15, 59, 50, tzinfo=timezone.utc)                     # 台北 12-02 23:59:50
+        assert self._read(svc, MD, state, clocks, a).vm.state is FieldState.UNAVAILABLE
+        self._settle()
+        assert srv.state["connections"] == 1 and state.rejected_days == {"2026-12-02"}
+        b = datetime(2026, 12, 2, 16, 0, 10, tzinfo=timezone.utc)                      # 台北 12-03 00:00:10；L1 冷卻仍有效（未 clear）
+        r = self._read(svc, MD, state, clocks, b)
+        self._settle()
+        assert r.vm.state is FieldState.UNAVAILABLE and srv.state["connections"] == 1   # 冷卻複本：不打上游
+        assert "2026-12-03" not in state.rejected_days, state.rejected_days
+        c._DEFAULT_COOLDOWN.clear()                                                     # L1 冷卻過期
+        ok = self._read(svc, MD, state, clocks, b + timedelta(minutes=10))
+        self._settle()
+        assert srv.state["connections"] == 2 and ok.vm.state is FieldState.OK          # 次日再試恰 1 次
