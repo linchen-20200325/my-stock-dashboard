@@ -16,6 +16,10 @@
   無 prefix／wildcard、移除或多加一個條目即轉紅；明細區形狀補償檢查器（WIRED_PATHS 對放行路徑整個放行，所以兩列的形狀在此精確鎖定）。
 
 以下為自跑結論，未經第二組驗證；每條測試的「牙」（暫時突變→紅→還原）結果記在 PR 描述與 DEC-209。
+
+#1199 r02 R-5（台灣 PMI 接入，索引 4）：已接入項由 2 增為 3（twii／pmi／regime）；未接列由六項變五項。PMI 列沿用台股列**同一套既有字樣**
+（狀態＋資料日；⛔ PMI 值／來源／抓取時間上畫面），本檔以 `PMI_SNAPS` 逐態鎖定，並納入守恆／形狀補償檢查器。
+（測試函式名稱中的「two／six／k_equals_2」為歷史名稱，保留以利對照既有 PR／DEC 記錄；斷言內容已依三項更新。）
 """
 from __future__ import annotations
 
@@ -50,8 +54,9 @@ SEC_ID = "data_freshness_items"
 SEC_TITLE = "各項明細"
 #: 線框 §1.2／DEC-177（客戶同意 §1.2 的 8 項與其順序）；字面釘死，不從實作取。
 ITEM_LABELS = ("台股加權指數", "外資買賣超", "融資餘額", "M1B／M2", "台灣 PMI", "板塊資金流", "市場位階", "基本面季報")
-TWII_I, REGIME_I = 0, 6
-UNWIRED_IS = (1, 2, 3, 4, 5, 7)
+TWII_I, PMI_I, REGIME_I = 0, 4, 6
+WIRED_IS = (TWII_I, PMI_I, REGIME_I)
+UNWIRED_IS = (1, 2, 3, 5, 7)
 NOT_PROVIDED = "⬜ 尚未提供"
 # 既有字句（逐字；repo 內 grep 驗證存在）
 IN_RULE = "資料日在規則內"
@@ -62,7 +67,7 @@ UNDET = "⬜ 無法判定"
 NOT_LOADED = "⬜ 尚未載入"
 ASOF_MISSING = "⬜ 資料日未提供"
 
-twii, regime, snap = OV.twii, OV.regime, OV.snap
+twii, regime, snap, pmi = OV.twii, OV.regime, OV.snap, OV.pmi
 
 
 def items_section(vm: PageVM):
@@ -102,7 +107,25 @@ TWII_SNAPS = {
 REGIME_SNAPS = {"unloaded": snap(twii(), "", regime("unloaded")), "breadth": snap(twii(), "", regime("breadth")),
                 "loaded": snap(twii(), "", regime("bull")), "exception": snap(twii(), "", None, "OSError"),
                 "contract": snap(twii(), "", None, CONTRACT_ERROR)}
-EVERY_SNAP = {**OV.ALL_SNAPS, **{f"t:{k}": v for k, v in TWII_SNAPS.items()}, **{f"r:{k}": v for k, v in REGIME_SNAPS.items()}}
+#: 台灣 PMI 各態（台股規則內、位階未載入固定）：`p=None`＋錯誤代碼＝讀取例外；`p=None` 無代碼＝snapshot 無 PMI 事實（降級）。
+PMI_CASES = {
+    "in_rule": (pmi(), ""),
+    "in_rule_undetermined_upstream": (pmi(upstream_state="UNDETERMINED"), ""),
+    "in_rule_fetch_failed": (pmi(upstream_state="FETCH_FAILED"), ""),
+    "stale": (pmi(is_stale=True), ""),
+    "stale_unknown": (pmi(is_stale=None), ""),
+    "stale_fetch_failed": (pmi(is_stale=True, upstream_state="FETCH_FAILED"), ""),
+    "missing": (pmi(**OV.PMI_MISSING), ""),
+    "missing_residual_date": (pmi(**{**OV.PMI_MISSING, "as_of": "2026-10-01", "reason": "value_not_finite"}), ""),
+    "failed": (pmi(**{**OV.PMI_MISSING, "failed": True, "reason": "read_exception"}), ""),
+    "anomaly": (pmi(**{**OV.PMI_MISSING, "anomaly": True, "reason": "value_out_of_range", "as_of": "2026-10-01"}), ""),
+    "exception": (None, "OSError"),
+    "contract": (None, CONTRACT_ERROR),
+    "absent": (None, ""),
+}
+PMI_SNAPS = {k: snap(twii(), "", regime("unloaded"), "", p, pe) for k, (p, pe) in PMI_CASES.items()}
+EVERY_SNAP = {**OV.ALL_SNAPS, **{f"t:{k}": v for k, v in TWII_SNAPS.items()}, **{f"r:{k}": v for k, v in REGIME_SNAPS.items()},
+              **{f"p:{k}": v for k, v in PMI_SNAPS.items()}}
 
 
 # ═══════════════════════════ S 結構
@@ -113,6 +136,7 @@ def test_real_data_page_has_exactly_one_collapsed_l2_items_section_in_fixed_orde
     assert tuple(f.label for f in sec.fields) == ITEM_LABELS
     assert tuple(f.label for f in sec.fields) == tuple(DP.FRESHNESS_ITEM_LABELS[k] for k, _ in DP.FRESHNESS_ITEMS)
     assert [k for k, _ in DP.FRESHNESS_ITEMS][TWII_I] == "twii" and [k for k, _ in DP.FRESHNESS_ITEMS][REGIME_I] == "regime"
+    assert [k for k, _ in DP.FRESHNESS_ITEMS][PMI_I] == "pmi"
     assert [k for k, fact in DP.FRESHNESS_ITEMS if fact is None] == [DP.FRESHNESS_ITEMS[i][0] for i in UNWIRED_IS]
     assert [s.section_id for s in vm.context.sections] == ["data_overview", SEC_ID]
 
@@ -197,7 +221,7 @@ def test_twii_true_stale_with_unknown_age_still_uses_the_stale_chip():
 def test_unknown_freshness_is_still_counted_as_stale_on_the_first_screen_and_card_wording_matches():
     s = TWII_SNAPS["stale_unknown"]
     assert freshness_states(s)["twii"] == DP.S_STALE
-    assert OV.counts(s).stale == 1 and OV.counts(s).in_rule == 0
+    assert OV.counts(s).stale == 1 and OV.counts(s).in_rule == 1   # in_rule 1＝預設規則內的台灣 PMI
     card = get_real_page_vm(P4_MARKET, s)
     assert STALE_UNKNOWN_LITERAL in repr(card)
 
@@ -265,7 +289,7 @@ def test_r2_no_fetch_failed_sentence_when_upstream_is_fine(k):
 def test_r3_kbar_status_never_changes_the_twii_row_and_is_never_endorsed():
     base = items(snap(twii(), "", regime("unloaded")))
     for kerr in ("OSError", CONTRACT_ERROR):
-        s = RealFeedSnapshot.of(twii(), "", regime("unloaded"), "", kbar=None, kbar_error=kerr)
+        s = RealFeedSnapshot.of(twii(), "", regime("unloaded"), "", kbar=None, kbar_error=kerr, pmi=pmi())
         got = items(s)
         assert got == base
         assert not any("日 K" in row_text(f) or "K 線" in row_text(f) for f in got)
@@ -317,9 +341,9 @@ def test_items_buckets_equal_the_first_screen_counts_and_conserve_k_equals_2(nam
     s = EVERY_SNAP[name]
     rows = items(s)
     got = {x: 0 for x in "abcden"}
-    for i in (TWII_I, REGIME_I):
+    for i in WIRED_IS:
         got[_BUCKET[rows[i].state]] += 1
-    assert sum(got.values()) == 2
+    assert sum(got.values()) == 3                     # #1199 r02 R-5：twii＋pmi＋regime
     p = OV._parse(s)                                  # 首屏四列解析出的 a..e、n
     assert got == {x: p[x] for x in "abcden"}
     if not (s.twii is not None and s.twii.as_of_ambiguous):       # 既有獨立算式不建模「台股歧義→無法判定」；該情況只比首屏與 counts
@@ -365,7 +389,7 @@ def test_unwired_rows_are_identical_whatever_the_snapshot_and_are_not_counted_as
     ref = [items(snap(twii(), "", regime("unloaded")))[i] for i in UNWIRED_IS]
     for s in EVERY_SNAP.values():
         assert [items(s)[i] for i in UNWIRED_IS] == ref
-        assert OV.counts(s).not_provided == 6 and OV.counts(s).wired == 2
+        assert OV.counts(s).not_provided == 5 and OV.counts(s).wired == 3
 
 
 # ═══════════════════════════ N 不外洩
@@ -424,6 +448,7 @@ def test_expander_is_rendered_collapsed_with_the_eight_rows_in_fixed_order(monke
     txt = [re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", re.sub(r"^[^>]*>", "", seg))).strip()
            for seg in inside.split('<div class="ui2-row"')[1:]]
     assert txt[0] == f"台股加權指數 {IN_RULE} 資料日 2026-11-13"
+    assert txt[PMI_I] == f"台灣 PMI {IN_RULE} 資料日 2026-10-01"           # ⛔ PMI 值（62.5）／來源上畫面
     assert txt[REGIME_I] == f"市場位階 {NOT_LOADED} {ASOF_MISSING}"
     for i in UNWIRED_IS:
         assert txt[i] == f"{ITEM_LABELS[i]} {NOT_PROVIDED} 完整資料健康度開放後才可查看"
@@ -435,10 +460,10 @@ def test_collapsed_expander_does_not_change_the_first_screen_dom(monkeypatch):
     inside = {id(m) for e in at.expander for m in e.markdown}
     blob = re.sub(r"<style.*?</style>", "", "\n".join(m.value for m in at.markdown if id(m) not in inside), flags=re.S)
     assert blob.count('data-ui2-q="ctx"') == 4
-    for w in ("固定清單 8 項", "已接入畫面 2 項｜尚未提供 6 項", DP.FRESHNESS_DISCLAIMER, DP.R_DATA_FIRST_SCREEN, DP.R_DATA_NEXT_STEP):
+    for w in ("固定清單 8 項", "已接入畫面 3 項｜尚未提供 5 項", DP.FRESHNESS_DISCLAIMER, DP.R_DATA_FIRST_SCREEN, DP.R_DATA_NEXT_STEP):
         assert w in blob
     first_ctx = blob.index('data-ui2-q="ctx"')
-    assert blob.index(IN_RULE + " 1 項") > first_ctx
+    assert blob.index(IN_RULE + " 2 項") > first_ctx              # 台股＋台灣 PMI
     # 明細列在 expander 內，不在首屏 markdown
     assert SEC_TITLE not in blob and 'class="ui2-row__label">台股加權指數' not in blob
 
@@ -454,7 +479,7 @@ def test_fake_axis_renders_no_items_expander(monkeypatch):
 
 
 def test_degraded_real_page_shows_red_items_without_regime_label_residue(monkeypatch):
-    """降級頁（讀取整體失敗）：明細區顯示兩項紅態、六項尚未提供；且不引入位階字殘留（D-5 守衛不改）。"""
+    """降級頁（讀取整體失敗）：明細區顯示三項紅態（台股、台灣 PMI、位階）、五項尚未提供；且不引入位階字殘留（D-5 守衛不改）。"""
     with pytest.MonkeyPatch.context() as mp:
         RF._boom_shell(mp)
         from streamlit.testing.v1 import AppTest
@@ -465,12 +490,12 @@ def test_degraded_real_page_shows_red_items_without_regime_label_residue(monkeyp
         ex = [e for e in a.expander if e.label.removeprefix("▸ ") == SEC_TITLE]
         assert len(ex) == 1 and not ex[0].proto.expanded
         inside = "\n".join(m.value for m in ex[0].markdown)
-        assert inside.count(UNAVAIL) == 2 and inside.count(NOT_PROVIDED) == 6
+        assert inside.count(UNAVAIL) == 3 and inside.count(NOT_PROVIDED) == 5
         assert RF.regime_label_residue(blob, P4_DATA) == []
 
 
 # ═══════════════════════════ G 守衛精確同步與負例
-_NEW_WIRED = {(P4_DATA, f"sections/{SEC_ID}/{i}") for i in (TWII_I, REGIME_I)}
+_NEW_WIRED = {(P4_DATA, f"sections/{SEC_ID}/{i}") for i in WIRED_IS}
 
 
 def test_shown_folds_gain_exactly_one_entry_and_three_places_agree():
@@ -504,7 +529,7 @@ def test_wired_paths_gain_exactly_two_exact_tuples_and_no_wildcard_or_prefix():
     paths = {p for p, _ in RF._paths(vm)}
     assert {p for _, p in _NEW_WIRED} <= paths
     wired_rows = {i for i, (k, fact) in enumerate(DP.FRESHNESS_ITEMS) if fact is not None}
-    assert wired_rows == {TWII_I, REGIME_I}
+    assert wired_rows == set(WIRED_IS)
 
 
 def _vms(s):
@@ -600,7 +625,7 @@ def check_items_shapes(vm: PageVM) -> list[str]:
             if not (f.capability is CapabilityState.NOT_PROVIDED and f.state is None and f.status_text == NOT_PROVIDED
                     and f.value_text is None and f.freshness.as_of is None and f.detail == DP.R_DATA_NEXT_STEP):
                 bad.append(f"#{i}: 未接列形狀被改 {f!r}")
-        elif i == TWII_I:
+        elif i in (TWII_I, PMI_I):    # 台灣 PMI 列（#1199 r02 R-5）與台股列同一套核准形狀（⛔ PMI 值／來源）
             if f.state not in _ALLOWED_TWII or f.capability is not CapabilityState.PROVIDED:
                 bad.append(f"#{i}: twii 狀態不合法 {f.state!r}")
                 continue
@@ -669,8 +694,13 @@ def _base():
     ("未接列帶資料日", lambda v: _replace_item(v, 1, freshness=dataclasses.replace(
         v.context.sections[1].fields[1].freshness, as_of="2026-11-13"))),
     ("未接列原因被改", lambda v: _replace_item(v, 3, detail="x")),
-    ("未接列被標成失敗", lambda v: _replace_item(v, 4, state=FieldState.UNAVAILABLE, status_text=UNAVAIL,
+    ("未接列被標成失敗", lambda v: _replace_item(v, 5, state=FieldState.UNAVAILABLE, status_text=UNAVAIL,
                                                   capability=CapabilityState.PROVIDED)),
+    ("pmi 值被換成 PMI 數值", lambda v: _replace_item(v, PMI_I, value_text="62.5")),
+    ("pmi 帶 source", lambda v: _replace_item(v, PMI_I, freshness=dataclasses.replace(
+        v.context.sections[1].fields[PMI_I].freshness, source="data.gov.tw:dataset:6100"))),
+    ("pmi 帶 fetched_at", lambda v: _replace_item(v, PMI_I, detail="資料日 2026-10-01；2026-11-02T19:21:46+00:00")),
+    ("pmi in_rule 缺日期", lambda v: _replace_item(v, PMI_I, detail=None)),
 ])
 def test_items_shape_checker_has_teeth_against_illegal_data_on_the_exempted_paths(what, mutate):
     assert check_items_shapes(mutate(_base())), what
@@ -719,3 +749,60 @@ def test_real_viewport_evidence_carries_the_expanded_items_measurement(name):
         assert all(x["open"] is False for x in r["expanders"])             # 預設量測＝收合
         for k in ("doc", "main"):
             assert e["hscroll"][k]["scrollWidth"] <= e["hscroll"][k]["clientWidth"]
+
+
+# ═══════════════════════════ #1199 r02 R-5：台灣 PMI 列（索引 4）逐態
+@pytest.mark.parametrize("k, state, chip, value, as_of", [
+    ("in_rule", FieldState.OK, None, IN_RULE, "2026-10-01"),
+    ("in_rule_undetermined_upstream", FieldState.OK, None, IN_RULE, "2026-10-01"),
+    ("stale", FieldState.STALE, STALE_CHIP, "資料日 2026-10-01", "2026-10-01"),
+    ("stale_unknown", FieldState.STALE, STALE_UNKNOWN_LITERAL, "資料日 2026-10-01", "2026-10-01"),
+    ("missing", FieldState.MISSING, MISSING, None, None),
+    ("missing_residual_date", FieldState.MISSING, MISSING, None, None),
+    ("failed", FieldState.UNAVAILABLE, UNAVAIL, None, None),
+    ("anomaly", FieldState.UNAVAILABLE, UNAVAIL, None, None),
+    ("exception", FieldState.UNAVAILABLE, UNAVAIL, None, None),
+    ("contract", FieldState.UNAVAILABLE, UNAVAIL, None, None),
+    ("absent", FieldState.UNAVAILABLE, UNAVAIL, None, None),
+])
+def test_pmi_row_follows_the_twii_row_wording_per_state(k, state, chip, value, as_of):
+    s = PMI_SNAPS[k]
+    f = items(s)[PMI_I]
+    assert f.label == "台灣 PMI" and (f.state, f.status_text, f.value_text) == (state, chip, value)
+    assert f.freshness.as_of == as_of and f.freshness.source is None
+    blob = row_text(f)
+    assert "62.5" not in blob and "data.gov.tw" not in blob and "T19:" not in blob     # ⛔ 值／來源／抓取時間上畫面
+    if state is FieldState.OK:
+        assert f.detail == "資料日 2026-10-01"
+    if as_of is None:
+        assert not re.search(r"\d{4}-\d{2}-\d{2}", blob)
+    assert freshness_states(s)["pmi"] == {FieldState.OK: DP.S_IN_RULE, FieldState.STALE: DP.S_STALE,
+                                          FieldState.MISSING: DP.S_MISSING, FieldState.UNAVAILABLE: DP.S_UNAVAILABLE}[state]
+
+
+@pytest.mark.parametrize("k", ["in_rule_fetch_failed", "stale_fetch_failed"])
+def test_pmi_fetch_failed_is_reminded_like_twii(k):
+    f = items(PMI_SNAPS[k])[PMI_I]
+    assert UPSTREAM_TEXT_FETCH_FAILED in (f.detail or "")
+    assert not any(w in row_text(f) for w in ("更新成功", "抓取成功", "最新", "今日", "已更新", "來源正常"))
+
+
+def test_pmi_never_changes_the_twii_or_regime_rows():
+    base = items(PMI_SNAPS["in_rule"])
+    for s in PMI_SNAPS.values():
+        got = items(s)
+        assert got[TWII_I] == base[TWII_I] and got[REGIME_I] == base[REGIME_I]
+        assert [got[i] for i in UNWIRED_IS] == [base[i] for i in UNWIRED_IS]
+
+
+def test_pmi_fact_validation_is_loud():
+    from src.services.ui2.real_canonical import PmiFact, pmi_fact_of, validate_pmi_fact
+    for bad in (pmi(value=float("nan")), pmi(as_of="2026/10/01"), pmi(is_stale=1), pmi(upstream_state="X"),
+                pmi(failed=True), pmi(ok=1), pmi(**{**OV.PMI_MISSING, "value": 50.0})):
+        with pytest.raises(RealFeedContractError):
+            validate_pmi_fact(bad)
+        with pytest.raises(RealFeedContractError):
+            pmi_fact_of(bad)
+        with pytest.raises(RealFeedContractError):           # 直接餵壞 fact 給純函式仍 fail loud
+            freshness_states(snap(twii(), "", regime("unloaded"), "", bad))
+    assert isinstance(pmi_fact_of(pmi()), PmiFact)

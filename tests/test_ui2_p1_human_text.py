@@ -27,7 +27,7 @@ from shared.ui2_contract.pages import P4_ME, PAGE_IDS
 from tests.fixtures.ui2_fake_contract import ACCOUNT_IDS, SCENARIO_IDS  # noqa: E402
 from tests.fixtures.ui2_preview_feed import get_preview_page_vm
 from src.services.ui2.real_canonical import (
-    RealFeedSnapshot, RegimeFact, TwiiFact, get_real_page_vm,
+    PmiFact, RealFeedSnapshot, RegimeFact, TwiiFact, get_real_page_vm,
 )
 from tests.fixtures.ui2_fake_harness import LAUNCHER as FAKE_LAUNCHER  # noqa: E402
 from tests.fixtures import ui2_fake_contract as FC  # noqa: E402
@@ -133,22 +133,40 @@ REAL_L1_STALE_REASONS: dict[str, str] = _real_l1_stale_reasons()
 REAL_L1_OVER_THRESHOLD: str = REAL_L1_STALE_REASONS["over_threshold"]
 
 
+def _pmi(**kw) -> PmiFact:
+    """台灣 PMI 事實（#1199 r02 R-5）；預設＝規則內。各情境的 PMI 態跟著台股態走，讓人話掃描涵蓋 PMI 每一態。"""
+    base = dict(ok=True, value=62.5, as_of="2026-10-01", source="data.gov.tw:dataset:6100",
+                fetched_at="2026-11-02T19:21:46+00:00", provenance="official", is_stale=False, upstream_state="",
+                reason="", failed=False, anomaly=False)
+    base.update(kw)
+    return PmiFact(**base)
+
+
+_PMI_MISSING = dict(ok=False, value=None, as_of=None, source="", fetched_at="", provenance="", is_stale=None,
+                    reason="source_absent_or_unreadable")
+
+
 def _snapshots() -> dict[str, RealFeedSnapshot]:
     unloaded = RegimeFact("unknown", "⬜", RA.SOURCE_UNLOADED, False)
     unevald = RegimeFact("unknown", "⬜", RA.SOURCE_UNEVALUATED_BREADTH, False)
     bull = RegimeFact("bull", "🟢", RA.SOURCE_BULL_SCORE, True)
-    S = RealFeedSnapshot.of
+
+    def S(t, te, r, re_, *, pmi=None, pmi_error=""):
+        return RealFeedSnapshot.of(t, te, r, re_, pmi=_pmi() if pmi is None and not pmi_error else pmi,
+                                   pmi_error=pmi_error)
     return {
         "loaded": S(_twii(), "", bull, ""),
         "unloaded": S(_twii(), "", unloaded, ""),
         "unevaluated": S(_twii(), "", unevald, ""),
-        "stale": S(_twii(is_stale=True, age_days=5, stale_reason=REAL_L1_OVER_THRESHOLD), "", unloaded, ""),
+        "stale": S(_twii(is_stale=True, age_days=5, stale_reason=REAL_L1_OVER_THRESHOLD), "", unloaded, "",
+                   pmi=_pmi(is_stale=True)),
         "stale_unknown": S(_twii(is_stale=None, age_days=None, stale_reason=REAL_L1_STALE_REASONS["no_date"]),
-                           "", unloaded, ""),
-        "missing": S(_twii(ok=False, close=(), as_of=None), "", unloaded, ""),
-        "upstream_error": S(_twii(has_upstream_error=True), "", unloaded, ""),
-        "unavailable": S(None, "OSError", None, "RuntimeError"),
-        "contract_error": S(None, "RealFeedContractError", None, "RealFeedContractError"),
+                           "", unloaded, "", pmi=_pmi(is_stale=None)),
+        "missing": S(_twii(ok=False, close=(), as_of=None), "", unloaded, "", pmi=_pmi(**_PMI_MISSING)),
+        "upstream_error": S(_twii(has_upstream_error=True), "", unloaded, "", pmi=_pmi(upstream_state="FETCH_FAILED")),
+        "unavailable": S(None, "OSError", None, "RuntimeError", pmi_error="OSError"),
+        "contract_error": S(None, "RealFeedContractError", None, "RealFeedContractError",
+                            pmi_error="RealFeedContractError"),
     }
 
 

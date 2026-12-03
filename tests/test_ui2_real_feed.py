@@ -36,6 +36,7 @@ from shared.ui2_contract.models import CapabilityState, FieldState, FieldVM, Jud
 from shared.ui2_contract.pages import P4_DATA, P4_HOLD, P4_ME, P4_MARKET, P4_TARGET, PAGE_IDS, SCENARIO_REAL
 from tests.fixtures.ui2_fake_contract import FEED_IDS, SCENARIO_IDS  # noqa: E402
 from src.services import allocation_service, market_twii_view_service as TWS
+from src.services import tw_pmi_fact_service as PMIS
 from src.services.market_twii_view_service import TWII_SOURCE_TEXT, TwiiTrendView
 from src.services.ui2 import real_canonical as RC, real_feed as RF, vm_common
 from tests.fixtures.ui2_preview_feed import get_preview_page_vm
@@ -75,7 +76,17 @@ def _kbar_of(view: TwiiTrendView) -> TwiiTrendView:
                                n_ohlc=0)
 
 
-def _feed(monkeypatch, *, twii=None, twii_exc=None, regime=None, regime_exc=None, calls=None) -> RealFeedSnapshot:
+def _pmi_view(**kw) -> "PMIS.TwPmiFact":
+    """台灣 PMI L3 事實（#1199 r02 R-5）；預設＝規則內。"""
+    base = dict(ok=True, value=62.5, as_of="2026-10-01", source="data.gov.tw:dataset:6100",
+                fetched_at="2026-11-02T19:21:46+00:00", provenance="official", is_stale=False, upstream_state="",
+                reason="")
+    base.update(kw)
+    return PMIS.TwPmiFact(**base)
+
+
+def _feed(monkeypatch, *, twii=None, twii_exc=None, regime=None, regime_exc=None, calls=None,
+          pmi=None, pmi_exc=None) -> RealFeedSnapshot:
     """經 **真 feed**（`read_real_snapshot`）跑：只把兩個 canonical service 換成注入版本。
 
     台股 service 被呼叫兩次（Issue #1099 PR-2）：卡片那次（無關鍵字）記在 `twii`／`twii_args`／`twii_call`（語意不變：
@@ -103,8 +114,17 @@ def _feed(monkeypatch, *, twii=None, twii_exc=None, regime=None, regime_exc=None
             raise regime_exc
         return regime if regime is not None else _regime()
 
+    def fake_pmi(**kw):
+        calls["pmi"] = calls.get("pmi", 0) + 1
+        calls["pmi_kw"] = kw
+        if pmi_exc:
+            raise pmi_exc
+        return pmi if pmi is not None else _pmi_view()
+
     monkeypatch.setattr(TWS, "get_twii_trend_view", fake_twii)
     monkeypatch.setattr(allocation_service, "get_macro_regime", fake_regime)
+    # 台灣 PMI（#1199 r02 R-5）也注入：⛔ 讓本檔結果隨真實 data_cache／時鐘漂移
+    monkeypatch.setattr(PMIS, "get_tw_pmi_fact", fake_pmi)
     return RF.read_real_snapshot()
 
 
@@ -874,6 +894,9 @@ WIRED_PATHS = frozenset({
     # `FRESHNESS_ITEMS` 索引 0＝twii、索引 6＝regime（由最終 VM 實證）；精確 tuple，非前綴、非 wildcard；其餘六個未接列**不入豁免**
     # （仍須是無值／無來源／無資料日的 capability `⬜ 尚未提供`）。兩列內容的精確形狀由 tests/test_ui2_data_freshness_items_w3p1.py 補償鎖定。
     (P4_DATA, "sections/data_freshness_items/0"), (P4_DATA, "sections/data_freshness_items/6"),
+    # #1199 r02 R-5：台灣 PMI 接入＝`FRESHNESS_ITEMS` 索引 4；精確 tuple（+1 條；其餘四個未接列仍不入豁免）。
+    # 列形狀（沿用台股列既有字樣、⛔ PMI 值／來源上畫面）由 tests/test_ui2_tw_pmi_item.py 補償鎖定。
+    (P4_DATA, "sections/data_freshness_items/4"),
     # 📊 頁尾「接入狀態」（B 線方案 A；客戶授權＝#1199 comment 7167315139，依 7160953590／7162031909／7164432247）：只放行**兩個精確 tuple**
     # （非前綴、非 wildcard、非他頁；無第三欄）。allowlist 命中會跳過整欄檢查，被跳過的形狀／文案／順序檢查全部補在
     # tests/test_ui2_market_wired_status.py::shape_violations（含注入反例）。
@@ -1408,7 +1431,9 @@ def _legacy_whole_page_residue(blob: str, page: str) -> list[str]:
     """【C2 缺口示範專用，凍結 8f434fad 舊守衛原樣；⛔ 不得用於任何真實斷言】整頁 `blob.replace(row4, "")`＝位置不敏感。"""
     if page == P4_DATA:
         from src.services.ui2 import data_page as _DP
-        row4 = _DP.freshness_rows(_DP.counts_from_states({"twii": _DP.S_UNAVAILABLE, "regime": _DP.S_UNAVAILABLE}))[3]["value"]
+        # #1199 r02 R-5：`counts_from_states` 要求恰為已接入項，補 pmi（只為能算出同一份第 4 列；整頁 replace 的舊行為不變）
+        row4 = _DP.freshness_rows(_DP.counts_from_states(
+            {"twii": _DP.S_UNAVAILABLE, "pmi": _DP.S_UNAVAILABLE, "regime": _DP.S_UNAVAILABLE}))[3]["value"]
         blob = blob.replace(row4, "")
     return [lbl for lbl in REGIME_LABEL.values() if lbl and lbl in blob]
 
@@ -1424,7 +1449,7 @@ def _degraded_data_page_blob() -> str:
 
 def _approved_row4_value() -> str:
     from src.services.ui2 import data_page as _DP
-    return _DP.freshness_rows(_DP.counts_from_states({"twii": _DP.S_UNAVAILABLE, "regime": _DP.S_UNAVAILABLE}))[3]["value"]
+    return _DP.freshness_rows(_DP.counts_from_states({"twii": _DP.S_UNAVAILABLE, "pmi": _DP.S_UNAVAILABLE, "regime": _DP.S_UNAVAILABLE}))[3]["value"]
 
 
 def test_c2_gap_demo_legacy_guard_tolerates_approved_string_at_wrong_position():
@@ -1452,7 +1477,7 @@ def _swap_row4_value(blob: str, new_value: str) -> str:
     return blob.replace(f'<span class="ui2-row__value">{v}</span>', f'<span class="ui2-row__value">{new_value}</span>')
 
 
-_APPROVED = "🔴 來源目前不可用或資料異常 2 項｜⬜ 尚未評估 0 項"
+_APPROVED = "🔴 來源目前不可用或資料異常 3 項｜⬜ 尚未評估 0 項"   # #1199 r02 R-5：已接入 2→3 項（台股／台灣 PMI／位階），字樣不變
 
 
 @pytest.mark.parametrize("where", ["q2_row", "q3_row", "cta_reason", "ctx_row0_detail", "extra_section", "tail", "ctx_row2_value"])

@@ -293,6 +293,63 @@ def validate_twii_kbar_fact(k: TwiiKbarFact, days: int = KBAR_VISIBLE_BARS) -> N
 
 
 @dataclass(frozen=True)
+class PmiFact:
+    """台灣 PMI 最新資料月事實（#1199 r02 R-5；🗂 各項明細第 5 項）＝L3 `tw_pmi_fact_service.TwPmiFact` 的原樣拷貝。
+
+    經 `pmi_fact_of()`（鴨子型別；本檔不 import L3 service）建構並驗契約。`value`／`source`／`fetched_at`／`provenance`
+    **只留在事實供稽核**：🗂 明細列沿用台股列的既有字樣（狀態＋資料日），⛔ PMI 值與顯名上畫面（待 Copy Gate）。
+    """
+
+    ok: bool
+    value: float | None
+    as_of: str | None
+    source: str
+    fetched_at: str
+    provenance: str
+    is_stale: bool | None
+    upstream_state: str
+    reason: str
+    failed: bool
+    anomaly: bool
+
+    @classmethod
+    def from_view(cls, v: Any) -> "PmiFact":
+        """只複製、⛔ 修補（型別在 `validate_pmi_fact` 驗）。"""
+        return cls(ok=v.ok, value=v.value, as_of=v.as_of, source=str(v.source or ""), fetched_at=str(v.fetched_at or ""),
+                   provenance=str(v.provenance or ""), is_stale=v.is_stale, upstream_state=v.upstream_state,
+                   reason=str(v.reason or ""), failed=v.failed, anomaly=v.anomaly)
+
+
+def validate_pmi_fact(f: PmiFact) -> None:
+    """PMI 契約自洽檢查（純）。違反 → `RealFeedContractError`。"""
+    for name, val in (("ok", f.ok), ("failed", f.failed), ("anomaly", f.anomaly)):
+        if not (val is True or val is False):
+            raise RealFeedContractError(f"台灣 PMI：{name} 不是 True／False：{val!r}")
+    if not (f.is_stale is True or f.is_stale is False or f.is_stale is None):
+        raise RealFeedContractError(f"台灣 PMI：is_stale 不是 True／False／None：{f.is_stale!r}")
+    if f.upstream_state not in _UPSTREAM_STATES:
+        raise RealFeedContractError(f"台灣 PMI：upstream_state 不是三態之一：{f.upstream_state!r}")
+    if f.ok and (f.failed or f.anomaly):
+        raise RealFeedContractError("台灣 PMI：ok=True 與 failed／anomaly 矛盾")
+    if f.ok:
+        v = f.value
+        if not isinstance(v, (int, float)) or isinstance(v, bool) or not math.isfinite(v):
+            raise RealFeedContractError(f"台灣 PMI：ok=True 但值不是有限數 {v!r}")
+        if not _is_valid_iso_date(f.as_of):
+            raise RealFeedContractError("台灣 PMI：ok=True 但 as_of 不是有效的 ISO 日期（YYYY-MM-DD）")
+    elif f.value is not None or f.is_stale is not None:
+        raise RealFeedContractError("台灣 PMI：ok=False 不得帶值或新鮮度")
+
+
+def pmi_fact_of(view: Any) -> PmiFact:
+    """feed 在**自己的 try 內**呼叫：L3 事實 → `PmiFact` → 讀取期驗契約（違反 raise，feed 接住 → 只有 PMI 列紅色不可用）。
+    純函式（⛔ I/O／時鐘／session／producer）；G2F 白名單為本功能明列 +1 名稱。"""
+    fact = PmiFact.from_view(view)
+    validate_pmi_fact(fact)
+    return fact
+
+
+@dataclass(frozen=True)
 class RealFeedSnapshot:
     """一次 rerun 的真資料快照。每個事實恰為「有值」或「有錯誤代碼」其一；錯誤代碼必為識別字（例外型別名）。
     feed 經 `of()` 建構（不符者降為 `"Exception"`）。"""
@@ -307,6 +364,11 @@ class RealFeedSnapshot:
     kbar_error: str = ""
     #: 這份 snapshot 的日 K 所選期間（核准選項；預設 20）。驗窗上限、`target_n`、不足提示都用它（單一來源）。
     kbar_days: int = KBAR_VISIBLE_BARS
+    #: 🗂 台灣 PMI（#1199 r02 R-5；加性欄位、有預設值）。兩者皆空＝這份 snapshot 沒有 PMI 事實（例：殼層整體讀取失敗的降級
+    #: snapshot）→ 明細列紅色不可用（fail closed）；
+    #: feed 一律讀取 ⇒ Real-data Preview 恰為「有值」或「有錯誤代碼」其一。
+    pmi: PmiFact | None = None
+    pmi_error: str = ""
 
     def __post_init__(self) -> None:
         _require_kbar_days(self.kbar_days)
@@ -320,15 +382,21 @@ class RealFeedSnapshot:
             raise ValueError(f"kbar: 不得同時有值與錯誤代碼（收到 error={self.kbar_error!r}）")
         if self.kbar_error and not _ERR_CODE_RE.match(self.kbar_error):
             raise ValueError(f"kbar: 錯誤代碼只能是例外型別名（識別字；⛔ 訊息原文），收到 {self.kbar_error!r}")
+        if self.pmi is not None and self.pmi_error:
+            raise ValueError(f"pmi: 不得同時有值與錯誤代碼（收到 error={self.pmi_error!r}）")
+        if self.pmi_error and not _ERR_CODE_RE.match(self.pmi_error):
+            raise ValueError(f"pmi: 錯誤代碼只能是例外型別名（識別字；⛔ 訊息原文），收到 {self.pmi_error!r}")
 
     @classmethod
     def of(cls, twii: "TwiiFact | None", twii_error: str, regime: "RegimeFact | None",
            regime_error: str, *, kbar: "TwiiKbarFact | None" = None, kbar_error: str = "",
-           kbar_days: int = KBAR_VISIBLE_BARS) -> "RealFeedSnapshot":
+           kbar_days: int = KBAR_VISIBLE_BARS, pmi: "PmiFact | None" = None,
+           pmi_error: str = "") -> "RealFeedSnapshot":
         """feed 唯一的建構入口：錯誤代碼不符正規式 → 降為 `Exception`（複驗 P3-4：⛔ 在 feed 的 try 之外 raise
         讓整頁崩、⛔ 原文進 snapshot）。直接呼叫建構子給壞代碼仍 raise（程式錯誤，fail loud）。"""
         return cls(twii=twii, twii_error=_safe_code(twii_error), regime=regime, regime_error=_safe_code(regime_error),
-                   kbar=kbar, kbar_error=_safe_code(kbar_error), kbar_days=kbar_days)
+                   kbar=kbar, kbar_error=_safe_code(kbar_error), kbar_days=kbar_days,
+                   pmi=pmi, pmi_error=_safe_code(pmi_error))
 
 
 def twii_kbar_fact_of(view: Any, *, error_type: str = "", days: int = KBAR_VISIBLE_BARS) -> TwiiKbarFact:
@@ -781,21 +849,51 @@ def item_state_of_spec(spec: dict) -> str:
     return S_IN_RULE
 
 
+def pmi_spec(snap: RealFeedSnapshot) -> dict:
+    """台灣 PMI → 內部 spec（只餵 `item_state_of_spec`／`_dated_item_spec`；⛔ 直接上畫面）。態的規則與台股卡同一套：
+    讀取例外／snapshot 無 PMI 事實／`failed`／資料異常 → unavailable；`ok=False`（缺檔／缺欄／無有效日期／值非有限）→ 無值（＝資料未備）；
+    `is_stale` True → stale、None（新鮮度未判定）→ stale（⛔ 當新鮮）；其餘有值有資料日 → 規則內。
+    `reason` 只放既有上游三態句（明細列只取用其中的 FETCH_FAILED 句，同台股）。"""
+    base: dict[str, Any] = {"key": "pmi", "label": FRESHNESS_ITEM_LABELS["pmi"], "value": None, "as_of": None,
+                            "source": None}
+    if snap.pmi is None:
+        # 讀取例外（有錯誤代碼）或 snapshot 根本沒有 PMI 事實（殼層整體讀取失敗的降級 snapshot）→ 不可用（fail closed；
+        # ⛔ 寫成「資料未備」暗示只是還沒資料——這次根本沒讀到）。
+        return {**base, "state": "unavailable"}
+    f = snap.pmi
+    validate_pmi_fact(f)                                # 防呆：feed 已驗
+    if f.failed or f.anomaly:
+        return {**base, "state": "unavailable"}
+    if not f.ok:
+        return base
+    spec = {**base, "value": f"{f.value:.1f}", "as_of": f.as_of, "reason": _upstream_state_text(f.upstream_state) or None}
+    if f.is_stale is not False:
+        return {**spec, "state": "stale"}
+    return spec
+
+
 def freshness_states(snap: RealFeedSnapshot) -> dict[str, str]:
-    """已接入項目（台股加權指數、市場位階）→ 狀態；吃**同一份 snapshot** 與**同一組 spec 函式**（跨頁一致）。
+    """已接入項目（台股加權指數、台灣 PMI、市場位階）→ 狀態；吃**同一份 snapshot** 與**同一組 spec 函式**（跨頁一致）。
     key 必須恰等於 `data_page.WIRED_ITEM_KEYS`（`counts_from_states` 雙向驗證）。"""
     return {"twii": item_state_of_spec(twii_card_spec(snap)),
+            "pmi": item_state_of_spec(pmi_spec(snap)),
             "regime": item_state_of_spec(regime_spec(snap, "regime", "市場位階"))}
 
 
 def _twii_item_spec(state: str, spec: dict, *, stale_unknown: bool = False) -> dict:
-    """台股列（W3-P1「各項明細」）：只轉述 `twii_card_spec` 與 `freshness_states` 已決定的狀態。
+    """台股列：見 `_dated_item_spec`（行為與台灣 PMI 列接入前逐字相同）。"""
+    return _dated_item_spec("twii", state, spec, stale_unknown=stale_unknown)
+
+
+def _dated_item_spec(item: str, state: str, spec: dict, *, stale_unknown: bool = False) -> dict:
+    """有資料日的明細列（W3-P1「各項明細」；台股＝`twii_card_spec`、台灣 PMI＝`pmi_spec`）：只轉述 spec 與 `freshness_states`
+    已決定的狀態（兩列同一套既有字樣；⛔ 新字串）。
     R1：只有 in_rule／stale 且資料日是有效 ISO 日期才顯示日期；missing／unavailable／undeterminable 不顯示 spec 可能殘留的 as_of。
     R2：上游抓取失敗（卡片 reason 已含既有 `UPSTREAM_TEXT_FETCH_FAILED`）即使 in_rule 也帶該句（⛔ 寫成更新成功／最新）。
     R3：日 K 不參與（本函式不讀 kbar）。⛔ 重算新鮮度、⛔ 讀時鐘、⛔ source／fetched_at／published_at。
     `stale_unknown`＝事實 `is_stale is None`（新鮮度未判定）：明細列與卡片同字樣 `TEXT_STALE_UNKNOWN`（⛔ 當成確定過期）；
     狀態仍是 stale（首屏計數不變）。⛔ 以 `stale_days is None` 推斷——`is_stale=True` 且 age_days=None（未來日）不是「未判定」。"""
-    base: dict[str, Any] = {"key": "item_twii", "label": FRESHNESS_ITEM_LABELS["twii"], "as_of": None, "source": None}
+    base: dict[str, Any] = {"key": f"item_{item}", "label": FRESHNESS_ITEM_LABELS[item], "as_of": None, "source": None}
     if state in (S_IN_RULE, S_STALE):
         as_of = spec.get("as_of") if _is_valid_iso_date(spec.get("as_of")) else None
         failed = _UPSTREAM_ERROR_TEXT in (spec.get("reason") or "")
@@ -814,7 +912,7 @@ def _twii_item_spec(state: str, spec: dict, *, stale_unknown: bool = False) -> d
         return {**base, "value": None, "state": "unavailable", "sub_reason": ITEM_TEXT_UNAVAILABLE, "reason": None}
     if state == S_UNDETERMINABLE:
         return {**base, "value": None, "state": "undeterminable", "reason": None}
-    raise ValueError(f"🗂 各項明細：台股不可能出現狀態 {state!r}（⛔ 默默落成某一態）")
+    raise ValueError(f"🗂 各項明細：{FRESHNESS_ITEM_LABELS[item]}不可能出現狀態 {state!r}（⛔ 默默落成某一態）")
 
 
 def _regime_item_spec(state: str, spec: dict) -> dict:
@@ -835,12 +933,14 @@ def _regime_item_spec(state: str, spec: dict) -> dict:
 
 
 def freshness_item_specs(snap: RealFeedSnapshot) -> list[dict]:
-    """🗂「各項明細」八列（固定順序）：已接入兩項由**同一份 snapshot** 的 `freshness_states`／`twii_card_spec`／`regime_spec` 轉述，
-    其餘六項 `⬜ 尚未提供`（⛔ 失敗）。"""
+    """🗂「各項明細」八列（固定順序）：已接入三項由**同一份 snapshot** 的 `freshness_states`／`twii_card_spec`／`pmi_spec`／
+    `regime_spec` 轉述，其餘五項 `⬜ 尚未提供`（⛔ 失敗）。"""
     states = freshness_states(snap)
     return item_detail_specs({
         "twii": _twii_item_spec(states["twii"], twii_card_spec(snap),
                                 stale_unknown=snap.twii is not None and snap.twii.is_stale is None),
+        "pmi": _dated_item_spec("pmi", states["pmi"], pmi_spec(snap),
+                                stale_unknown=snap.pmi is not None and snap.pmi.ok and snap.pmi.is_stale is None),
         "regime": _regime_item_spec(states["regime"], regime_spec(snap, "regime", "市場位階")),
     })
 
@@ -869,7 +969,8 @@ def _wired_status_section(snap: RealFeedSnapshot) -> dict | None:
     兩欄值＝`freshness_rows` 既有 `fresh_total`／`fresh_wired` 的 value（與 🗂 逐字一致；N、K 由 `FRESHNESS_ITEMS` 現算）。
     ⛔ 新增來源／公式／取數；⛔ chip／freshness／capability。"""
     states = freshness_states(snap)
-    if any(v == S_UNAVAILABLE for v in states.values()):
+    # 顯示條件 (a) 只看客戶授權時的兩項（台股、位階）；台灣 PMI 不可用 ⛔ 拖垮本區塊（#1199 c7392336604 工程裁示）。
+    if any(states[k] == S_UNAVAILABLE for k in ("twii", "regime")):
         return None
     t = snap.twii
     if t is None:           # 防呆：(a) 已擋（台股卡 unavailable）；不可達時仍 fail closed，⛔ 當成可畫

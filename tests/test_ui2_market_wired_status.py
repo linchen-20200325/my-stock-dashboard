@@ -445,6 +445,41 @@ BASE_HASHES: dict[str, str] = {
     "skip:twii_future_as_of|p4_data": "8af7abef76ead3ff",
 }
 
+#: #1199 r02 R-5（台灣 PMI 接入 🗂 資料頁第 5 項）後的 🗂 `p4_data` 雜湊；**只覆寫 p4_data**，其餘四頁仍比對上方 base 原值。
+#: 上方 base 原值保留不刪（歷史基準）。換基準的依據（2026-12-03 實測，非推論）：在 origin/main a2bb6fae 上重算 26 組
+#: p4_data 雜湊與上方 base **逐一相同**；再與本分支逐組 diff `legacy_repr`，26 組的差異**只有**三個 FieldVM ——
+#: ① 台灣 PMI 列（⬜ 尚未提供 → 已接入，與台股列同一套字樣／`source=None`）② 首屏「接入狀態」計數
+#: ③ 首屏「新鮮度」計數；其餘欄位逐位相同。PMI 列各態字樣另由 `tests/test_ui2_data_freshness_items_w3p1.py` 鎖。
+R5_DATA_HASHES: dict[str, str] = {
+    "draw:ambiguous_undeterminable|p4_data": "2679eb389702eae9",
+    "draw:breadth_undeterminable|p4_data": "8dc2fc478bcaf36b",
+    "draw:empty_upstream_no_error|p4_data": "7217d35ac105f752",
+    "draw:loaded|p4_data": "7217d35ac105f752",
+    "draw:missing|p4_data": "4b540e250822b90b",
+    "draw:missing_no_date|p4_data": "4b540e250822b90b",
+    "draw:no_new_data|p4_data": "7217d35ac105f752",
+    "draw:no_new_data_with_error_flag|p4_data": "7217d35ac105f752",
+    "draw:stale|p4_data": "5d7ce9746604241b",
+    "draw:stale_unknown|p4_data": "a57ad93b7e300ca1",
+    "draw:undetermined|p4_data": "7217d35ac105f752",
+    "draw:unloaded|p4_data": "0cdd8fca0acc7cd4",
+    "skip:both_unavailable|p4_data": "7fe25f489d76f1b9",
+    "skip:fetch_failed|p4_data": "e560e2738cb19474",
+    "skip:fetch_failed_and_missing|p4_data": "4b540e250822b90b",
+    "skip:fetch_failed_and_stale|p4_data": "cda7b9783310bbc8",
+    "skip:fetch_failed_no_flag|p4_data": "e560e2738cb19474",
+    "skip:legacy_empty_state_with_error|p4_data": "e560e2738cb19474",
+    "skip:mixed_twii_missing_regime_unavailable|p4_data": "3b9b36c99752087d",
+    "skip:mixed_twii_ok_regime_unavailable|p4_data": "4fd56a9879a9eff1",
+    "skip:regime_contract_error|p4_data": "8fc48a393c04a17f",
+    "skip:regime_exception|p4_data": "8fc48a393c04a17f",
+    "skip:twii_contract_error|p4_data": "48eb558fa73b8e4d",
+    "skip:twii_exception|p4_data": "48eb558fa73b8e4d",
+    "skip:twii_failed_fact|p4_data": "48eb558fa73b8e4d",
+    "skip:twii_future_as_of|p4_data": "48eb558fa73b8e4d",
+}
+assert set(R5_DATA_HASHES) == {k for k in BASE_HASHES if k.endswith("|p4_data")}
+
 
 @pytest.mark.parametrize("name", sorted(ALL))
 def test_n9_other_four_pages_and_market_minus_the_block_are_bit_identical_to_base(name):
@@ -454,7 +489,8 @@ def test_n9_other_four_pages_and_market_minus_the_block_are_bit_identical_to_bas
         if p == P4_MARKET:
             vm = dataclasses.replace(vm, context=dataclasses.replace(
                 vm.context, sections=tuple(x for x in vm.context.sections if x.section_id != SEC_ID)))
-        assert _vm_hash(vm) == BASE_HASHES[f"{name}|{p}"], (name, p)
+        key = f"{name}|{p}"
+        assert _vm_hash(vm) == R5_DATA_HASHES.get(key, BASE_HASHES[key]), (name, p)
 
 
 # ═══════════════════════════ N5 識別字 production 只准出現在 real_canonical.py
@@ -574,7 +610,7 @@ def test_shape_guard_accepts_the_real_thing_and_rejects_every_mutation():
         "/1 detail 改字": lambda v: _with_wired_fields(v, lambda fs: [fs[0], dataclasses.replace(fs[1], detail=Q + "。")]),
         "/1 detail 缺": lambda v: _with_wired_fields(v, lambda fs: [fs[0], dataclasses.replace(fs[1], detail=None)]),
         "/0 value 改字": lambda v: _with_wired_fields(v, lambda fs: [dataclasses.replace(fs[0], value_text="固定清單 9 項"), fs[1]]),
-        "/1 value 改字": lambda v: _with_wired_fields(v, lambda fs: [fs[0], dataclasses.replace(fs[1], value_text="已接入畫面 3 項｜尚未提供 5 項")]),
+        "/1 value 改字": lambda v: _with_wired_fields(v, lambda fs: [fs[0], dataclasses.replace(fs[1], value_text=f"已接入畫面 {N_WIRED + 1} 項｜尚未提供 {N_TOTAL - N_WIRED - 1} 項")]),
         "/1 label 改字": lambda v: _with_wired_fields(v, lambda fs: [fs[0], dataclasses.replace(fs[1], label="其中的")]),
         "/0 label 等於標題": lambda v: _with_wired_fields(v, lambda fs: [dataclasses.replace(fs[0], label=TITLE), fs[1]]),
         "/1 label 等於標題": lambda v: _with_wired_fields(v, lambda fs: [fs[0], dataclasses.replace(fs[1], label=TITLE)]),

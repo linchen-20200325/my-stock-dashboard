@@ -231,7 +231,8 @@ def test_localized_copy_correction_is_minimal():
     assert c["cta"]["disabled_reason"] == "資料健康度尚未開放"          # 示意軸（FAKE）原文案不動
     # DEC-177 Q3=A：Real 軸（與資料新鮮度總覽同一個變更）改為客戶定稿文案；示意軸不冒稱有摘要，維持原文。
     from src.services.ui2 import data_page as DP
-    r = DP.data_page_canonical(DP.counts_from_states({"twii": DP.S_IN_RULE, "regime": DP.S_NOT_EVALUATED}))
+    r = DP.data_page_canonical(DP.counts_from_states({"twii": DP.S_IN_RULE, "pmi": DP.S_IN_RULE,      # #1199 r02 R-5
+                                                      "regime": DP.S_NOT_EVALUATED}))
     assert r["cta"]["disabled_reason"] == "完整資料健康度尚未開放"
     assert r["current_state"]["reason"] == "完整資料健康度尚未開放；本頁先顯示資料新鮮度摘要"
     assert r["next_step"]["reason"] == "完整資料健康度開放後才可查看"

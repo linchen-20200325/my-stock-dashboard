@@ -1,0 +1,171 @@
+"""src/services/tw_pmi_fact_service.py — 台灣 PMI 最新月「事實」的薄 L3 唯讀層（#1199 r02 R-5；UI2 資料頁 M5 第 5 項）。
+
+單一職責：把 L1 既有讀取器 `macro_cache_reader.load_tw_pmi_history()`（git 追蹤的 `data_cache/tw_pmi.parquet`，
+cron `scripts/update_macro_history.py` 由 data.gov.tw dataset 6100 寫入）的**最新一列**判成一個 frozen `TwPmiFact`
+（值、資料月、來源字樣、抓取時間、新鮮度、上游狀態、原因碼）。**只回事實，不下判斷。**
+
+為什麼存在：UI2 唯一做 I/O 的 `services/ui2/real_feed.py` 不得 import L1（G2F）；本層包一層，
+**不新增** fetcher／網路取數／公式／門檻／cache。
+
+- 新鮮度：一律委派 L1 `compute_cache_staleness("tw_pmi")`（→ L0 `shared.staleness.monthly_release_status`，
+  發布延遲取既有 `MACRO_PUBLICATION_LAG_DAYS["ism_pmi"]`；CLAUDE.md §2.3「CIER／data.gov.tw TW PMI 月後第 1 營業日」）。
+  本檔**不訂任何天數**（§3.3）。
+- 上游狀態：同一次判定的 `upstream_state`（L0 `shared.upstream_state` 三態；⛔ 不蘊含資料新鮮）。
+- 合理範圍：既有 SSOT `shared.signal_thresholds.PMI_VALID_MIN／MAX`（[30, 70]）。
+- 基準日：台北今日（只取一次；測試可注入 `today`）。
+
+判定順序（先到先贏；reason → (ok, failed) 見各分支）：
+  1 L1 呼叫丟例外                         → failed      `read_exception`
+  2 L1 回 None（缺檔／壞檔／空檔／缺欄）  → 缺          `source_absent_or_unreadable`
+  3 `date` 欄沒有任何可解析日期           → 缺          `no_valid_date`
+  4 最新資料月有多列                       → 資料異常    `duplicate_latest_month`（⛔ 自選一列；fail closed）
+  5 最新資料月晚於台北今日                 → 資料異常    `future_as_of`（⛔ 給值）
+  6 最新列 pmi 非有限數                    → 缺          `value_not_finite`（⛔ 退回更早一列冒充最新）
+  7 最新列 pmi 不在 [30, 70]               → 資料異常    `value_out_of_range`
+  8 新鮮度判定本身丟例外                   → 可用但新鮮度未判定（`is_stale=None`；⛔ 當新鮮）
+  9 其餘                                   → 可用（`is_stale` 照 L1 判定）
+
+⛔ 本檔刻意不做：顯名／出處文案（待 Copy Gate）、PMI 值上畫面、紅黃綠燈、任何判讀。
+"""
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+
+#: L1 `CACHE_DATASET_CADENCE` 的 dataset key（＝parquet 檔名去副檔名）。
+TW_PMI_DATASET: str = "tw_pmi"
+
+# ── reason 碼（內部碼；ok 為 ""）─────────────────────────────────────────────
+REASON_OK: str = ""
+REASON_READ_EXCEPTION: str = "read_exception"
+REASON_SOURCE_ABSENT: str = "source_absent_or_unreadable"
+REASON_NO_VALID_DATE: str = "no_valid_date"
+REASON_DUPLICATE_LATEST_MONTH: str = "duplicate_latest_month"
+REASON_FUTURE_AS_OF: str = "future_as_of"
+REASON_VALUE_NOT_FINITE: str = "value_not_finite"
+REASON_VALUE_OUT_OF_RANGE: str = "value_out_of_range"
+
+#: 「資料本身異常」的原因碼（⇒ 畫面紅色不可用／異常；其餘不可用原因＝缺）。
+ANOMALY_REASONS: frozenset = frozenset({REASON_DUPLICATE_LATEST_MONTH, REASON_FUTURE_AS_OF, REASON_VALUE_OUT_OF_RANGE})
+
+
+@dataclass(frozen=True)
+class TwPmiFact:
+    """台灣 PMI 最新資料月的事實（原樣；⛔ 判讀）。
+
+    - `ok=True` ⇔ `value` 為 [30, 70] 內有限數、`as_of` 為 ISO 資料月月初（`YYYY-MM-01`）。
+    - `failed=True` ⇔ 讀取例外（`reason=read_exception`）。
+    - `anomaly=True` ⇔ 資料自相矛盾／超出合理範圍／未來日（`reason ∈ ANOMALY_REASONS`）。
+    - `is_stale`：True／False＝L1 判定；None＝判定本身失敗（⛔ 當新鮮）。`ok=False` 時恆 None。
+    - `source`／`fetched_at`：最新列原樣字樣（列級 provenance；缺 → ""）；`provenance`：L0 `PMI_LABEL_PROVENANCE`
+      查表值（official／secondary／unavailable；查不到 → ""）。
+    """
+
+    ok: bool
+    value: float | None
+    as_of: str | None
+    source: str
+    fetched_at: str
+    provenance: str
+    is_stale: bool | None
+    upstream_state: str
+    reason: str
+    failed: bool = False
+    anomaly: bool = False
+
+
+def _taipei_today():
+    """台北今日（台灣無 DST）。"""
+    from datetime import datetime
+
+    from shared.twii_ohlc_contract import taipei_tz
+    return datetime.now(taipei_tz()).date()
+
+
+def _not_ok(reason: str, *, as_of: str | None = None, failed: bool = False) -> TwPmiFact:
+    return TwPmiFact(ok=False, value=None, as_of=as_of, source="", fetched_at="", provenance="", is_stale=None,
+                     upstream_state="", reason=reason, failed=failed, anomaly=reason in ANOMALY_REASONS)
+
+
+def _cell_text(row, col: str) -> str:
+    if col not in row.index:
+        return ""
+    v = row[col]
+    return v.strip() if isinstance(v, str) else ""
+
+
+def get_tw_pmi_fact(*, today=None, cache_dir=None) -> TwPmiFact:
+    """讀本地 PMI 歷史 → 最新資料月事實（唯讀、⛔ 網路、⛔ 快取、⛔ 寫檔）。
+
+    Args:
+        today: 基準日（`datetime.date`；測試注入）。None → 只取一次台北今日。
+        cache_dir: cache 目錄（測試注入）。None → L1 預設 `data_cache/`。
+    """
+    import pandas as pd
+
+    from shared.input_provenance_policy import PMI_LABEL_PROVENANCE
+    from shared.signal_thresholds import PMI_VALID_MAX, PMI_VALID_MIN
+    from src.data.macro import macro_cache_reader as _mcr
+
+    _dir = _mcr.DEFAULT_PARQUET_CACHE_DIR if cache_dir is None else cache_dir
+    _today = today if today is not None else _taipei_today()
+
+    try:
+        df = _mcr.load_tw_pmi_history(_dir)
+    except Exception as e:  # noqa: BLE001 — 讀不到就講出來（§1）：log 全文、事實只留原因碼
+        print(f"[tw_pmi_fact_service] 讀取 PMI 歷史失敗：{e!r}")
+        return _not_ok(REASON_READ_EXCEPTION, failed=True)
+    if df is None:
+        return _not_ok(REASON_SOURCE_ABSENT)           # L1 已 print 原因
+
+    dates = pd.to_datetime(df["date"], errors="coerce")
+    n_bad = int(dates.isna().sum())
+    if n_bad:
+        print(f"[tw_pmi_fact_service] {n_bad} 列 date 無法解析（不補值；只用可解析列找最新月）")
+    if dates.notna().sum() == 0:
+        return _not_ok(REASON_NO_VALID_DATE)
+    latest = dates.max()
+    as_of = latest.date().isoformat()
+    rows = df[dates == latest]
+    if len(rows) != 1:
+        print(f"[tw_pmi_fact_service] 最新資料月 {as_of} 有 {len(rows)} 列，無法判定哪列為真 → 不給值")
+        return _not_ok(REASON_DUPLICATE_LATEST_MONTH)
+    if latest.date() > _today:
+        print(f"[tw_pmi_fact_service] 最新資料月 {as_of} 晚於台北今日 {_today}（時鐘或上游日期異常）→ 不給值")
+        return _not_ok(REASON_FUTURE_AS_OF)
+    row = rows.iloc[0]
+    v = pd.to_numeric(pd.Series([row["pmi"]]), errors="coerce").iloc[0]
+    if not (isinstance(v, (int, float)) and math.isfinite(float(v))):
+        print(f"[tw_pmi_fact_service] 最新資料月 {as_of} 的 pmi 非有限數 {row['pmi']!r} → 不給值（⛔ 退回更早一列）")
+        return _not_ok(REASON_VALUE_NOT_FINITE, as_of=as_of)
+    v = float(v)
+    if not (PMI_VALID_MIN <= v <= PMI_VALID_MAX):
+        print(f"[tw_pmi_fact_service] 最新資料月 {as_of} 的 pmi={v} 超出合理範圍 "
+              f"[{PMI_VALID_MIN}, {PMI_VALID_MAX}] → 不給值")
+        return _not_ok(REASON_VALUE_OUT_OF_RANGE, as_of=as_of)
+
+    source = _cell_text(row, "source")
+    prov = PMI_LABEL_PROVENANCE.get(source)
+    is_stale: bool | None = None
+    upstream = ""
+    try:
+        st = _mcr.compute_cache_staleness(TW_PMI_DATASET, cache_dir=_dir, df=df, today=_today)
+        is_stale = st["is_stale"] if isinstance(st.get("is_stale"), bool) else None
+        upstream = str(st.get("upstream_state") or "")
+        if st.get("reason"):
+            print(f"[tw_pmi_fact_service] 新鮮度說明（只進 log）：{st['reason']}")
+        if upstream:
+            print(f"[tw_pmi_fact_service] 上游最近一次抓取狀態（只進 log）：{upstream} {st.get('fetch_evidence') or ''}")
+    except Exception as e:  # noqa: BLE001 — 判定失敗 ≠ 新鮮（is_stale=None）；log 全文
+        print(f"[tw_pmi_fact_service] 新鮮度判定失敗，視為未判定：{e!r}")
+    return TwPmiFact(ok=True, value=v, as_of=as_of, source=source, fetched_at=_cell_text(row, "fetched_at"),
+                     provenance=(prov.value if prov is not None else ""), is_stale=is_stale,
+                     upstream_state=upstream, reason=REASON_OK)
+
+
+# ── 顯名（政府資料開放授權條款第 1 版；#1199 comment 7392336604）──────────────
+# ⛔ 尚未上畫面：以下為**待 Copy Gate 的草案**（僅註解，非常數、0 caller）。授權要求依附件顯名：
+#   提供機關／年份／資料名稱及版本、授權聲明、條款連結。草案：
+#   「資料來源：國家發展委員會〈臺灣採購經理人指數〉（政府資料開放平臺 dataset 6100），
+#     依政府資料開放授權條款第 1 版（https://data.gov.tw/license）提供。」
+#   年份／版本欄位待 Copy Gate 與客戶確認（目錄頁詮釋資料更新日 2025-01-07 ≠ 數據日）。
