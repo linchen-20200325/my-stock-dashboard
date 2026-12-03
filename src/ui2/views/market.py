@@ -9,7 +9,7 @@
 
 P2 實作形態（線框 F-5 (ii)）：OneBrain 取 VM 既有 L1 section 原樣渲染（`section_l1_html`），只是畫的位置前移；
 `render_sections(skip={"onebrain"})` 仍被呼叫（其餘區塊與 L2／L3 呈現政策不變，`test_render_policy_guard_has_teeth` 保有牙）。
-空槽與 SPEC 全在 view 內以既有字樣／TWII 卡 freshness 組成；VM／canonical／scenarios 0 變更。
+空槽與 SPEC 全在 view 內以既有字樣／TWII 卡 freshness 組成；VM／canonical 0 變更。
 
 期間切換（2026-11-26；#1199 留言 7186846291／7186895108 客戶 R16 具名授權）：VM 帶日 K 事實（＝Real-data Preview）時，圖（含圖例、圖內附註、
 資料日）之後、「今日變化」之前，加一組**圖外**原生 `st.radio`（horizontal，列標籤「期間」，選項「20 日／60 日」，預設 20；R20 客戶取代前版：120 日另案）。

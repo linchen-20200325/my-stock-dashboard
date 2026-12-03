@@ -10,7 +10,7 @@ import math
 from html import escape
 
 from shared.ui2_contract.models import (
-    AccountVM, CapabilityState, CardVM, CtaVM, FieldState, FieldVM, FirstScreenVM, FreshnessInfo,
+    CapabilityState, CardVM, CtaVM, FieldState, FieldVM, FirstScreenVM, FreshnessInfo,
     JudgementState, KbarChartVM, LookupResultVM, SearchBoxVM,
 )
 from shared.ui2_contract import text as _T
@@ -442,15 +442,9 @@ def lookup_idle_html(lk: LookupResultVM) -> str:
 
 
 def lookup_result_html(lk: LookupResultVM) -> str:
-    """即時查一檔 FAKE 結果：Header（Neutral chip）→ 6 維 Snapshot → 加入觀察（disabled）→ session 隔離說明。"""
-    if not lk.queried:
-        return lookup_idle_html(lk)
-    chips = "".join(neutral_chip_html(c.text) for c in lk.chips)
-    return (f'<div class="ui2-lookup" data-ui2-mode-content="lookup" data-ui2-queried="true">'
-            f'<div class="ui2-lookup__head"><strong>{escape(lk.ticker_text)} {escape(lk.name_text)}</strong> '
-            f'{chips}</div>{snapshot_html(lk.snapshot)}'
-            f'<div class="ui2-lookup__add">{cta_html(lk.add_watch_cta)}</div>'
-            f'<div class="ui2-row__detail">{escape(lk.isolation_note)}</div></div>')
+    """標的頁「即時查一檔」結果區（無本機取數入口時）：**恆為尚未查詢的空容器**（R23.177 No-Fake：不渲染任何示意結果）。
+    真結果只有本機日K檔查詢（`local_lookup_result_html`）；VM 即使帶 `queried=True` 也 fail closed 為空容器。"""
+    return lookup_idle_html(lk)
 
 
 #: P1 輸入元件只可能呈現的兩個狀態（P1 不接資料：⛔ OK／STALE／MISSING／FETCH_FAILED）。
@@ -472,21 +466,6 @@ def lookup_status_html(state: QuoteViewState, symbol: str | None = None) -> str:
     return (f'<div class="ui2-search ui2-lookup-status" data-ui2-q="q4" data-ui2-l1="search" '
             f'data-ui2-lookup-state="{escape(state.value)}">{sym}{chip_html(CHIP_TEXT[state], CHIP_TONE[state])} '
             f'<span class="ui2-row__detail">{escape(notice or "")}</span></div>')
-
-
-#: 帳戶示意態的人話標示（FAKE 場景；⛔ 不是登入證據，真實 auth 狀態另案 `NUI2-AUTH-CONTRACT-GATE`）。
-_ACCOUNT_STATE_LABEL = {"signed_out": "尚未登入", "signed_in": "已登入", "unavailable": "Sheet 讀取失敗"}
-
-
-def account_actions_html(account: AccountVM) -> str:
-    """👤 帳戶／登入切換 skeleton：管理動作列（disabled）＋帳戶狀態標示（FAKE）。⛔ 真 OAuth／Sheet。"""
-    btns = "".join(cta_html(a, with_reason=False) for a in account.actions)
-    reasons = sorted({a.disabled_reason for a in account.actions if a.disabled_reason})
-    note = f'<div class="ui2-cta__reason">{escape("；".join(reasons))}</div>' if reasons else ""
-    return (f'<div class="ui2-account" data-ui2-l1="account_actions" '
-            f'data-ui2-account="{escape(account.account_state)}">'
-            f'<span class="ui2-q">帳戶管理（示意狀態：{escape(_ACCOUNT_STATE_LABEL.get(account.account_state, account.account_state))}）</span>'
-            f'<div class="ui2-account__btns">{btns}</div>{note}</div>')
 
 
 # ════════════════════════════════════════════════════════════════════
@@ -662,7 +641,7 @@ TOP_ACCOUNT_LABEL = "帳號"
 def top_status_row_html(banner_text: str | None = None, banner_note: str = "", *, note_hidden_on_mobile: bool = False) -> str:
     """頂部第一列：Active Sheet 狀態｜資料模式標示（FAKE 示意資料／Real-data Preview；DEC-146 方案 A 併入）｜帳號入口狀態。
 
-    Active Sheet／帳號：**零輸入、固定占位**（⛔ 讀 `ui2_account`／`ui2_dev`／query／session；⛔ 宣稱已登入／未登入／已選 Sheet）。
+    Active Sheet／帳號：**零輸入、固定占位**（⛔ 讀 query／session；⛔ 宣稱已登入／未登入／已選 Sheet）。
     `⬜ 尚未提供` 屬 **Capability 軸**（DEC-124／DEC-130；功能尚未接線）；不是按鈕、不可聚焦、不可觸發（正式 Auth／Sheet 契約之前）。
     模式標示＝既有 `banner_html`（文字契約 `PREVIEW_BANNER_*`／`REAL_PREVIEW_BANNER_*` 不變；`role=note`），只是位置從頁首獨立一行
     併入本列（省下一個容器與其間距）。桌機（≥769px）本列單行（Sheet｜標示｜帳號）；手機本列固定分兩行

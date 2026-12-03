@@ -1,7 +1,7 @@
 """四頁共用的 PageVM 渲染骨架（第一屏四問 → 核心卡 → 各區塊）。
 
 標示（FAKE 示意資料／Real-data Preview 單行 banner）由殼在導覽**之前**統一渲染（頁面頂部），本檔不重複渲染。
-開發專用的 Preview 控制只在 `?ui2_dev=1` 由殼畫出，本檔不涉及。
+產品畫面沒有任何 Preview 控制（資料來源／場景／帳戶切換；R23.177），本檔不涉及。
 
 **呈現政策（Active Contract §8；P3，客戶 2026-11-03 (17) A2）**：`PageVM.context.sections` 是 VM 全量（**不是** Decision
 Context，也不是畫面清單）；本檔只決定「哪些區塊在畫面上怎麼畫」，**不改 VM 內容**——L1 直接畫；L2／L3 **預設不渲染**

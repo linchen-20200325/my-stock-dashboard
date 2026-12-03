@@ -394,5 +394,3 @@ def _render(vm: PageVM, *, lookup_input: bool, local_lookup=None) -> None:
         pass                                                # 本機入口被拒絕／無檔：灰字說明已畫在輸入框下方，不再畫 FAKE 結果區
     else:
         _md(lookup_result_html(t.lookup))
-        if t.lookup.queried:
-            render_sections(vm, mode=MODE_LOOKUP, extra=t.lookup.sections)
