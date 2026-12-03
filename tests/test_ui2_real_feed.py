@@ -41,6 +41,7 @@ from src.services.market_twii_view_service import TWII_SOURCE_TEXT, TwiiTrendVie
 from src.services.ui2 import real_canonical as RC, real_feed as RF, vm_common
 from src.services.ui2.preview_feed import get_preview_page_vm
 from src.services.ui2.real_canonical import RealFeedSnapshot, RegimeFact, TwiiFact, get_real_page_vm
+from tests.fixtures.ui2.inject import bound_monkeypatch, use_fake  # noqa: F401  （autouse：綁定當前測試的 monkeypatch）
 from tests.test_ui2_guards import _FORBIDDEN_ACTION_WORDS, _FORBIDDEN_TERMS, _all_fields, _texts
 from tests.ui2_viewport import measure_viewport as MV
 
@@ -601,7 +602,8 @@ def test_snapshot_requires_exactly_value_or_error():
 # §6 no-write proof（runtime／檔案系統／網路）
 # ════════════════════════════════════════════════════════════════════
 #: 殼允許寫入的 session key（純 UI 控制；明列）。其餘任何 key 的寫入＝失敗。
-ALLOWED_UI2_WRITES = frozenset({"ui2_page", "ui2_scenario", "ui2_account", "ui2_feed", "ui2_target_mode"})
+# R23.177 No-Fake：產品端已無資料來源／場景／帳戶控制，`ui2_scenario`／`ui2_account`／`ui2_feed` 三個寫入能力移除（只縮不增）。
+ALLOWED_UI2_WRITES = frozenset({"ui2_page", "ui2_target_mode"})
 #: #1110 D-T2：session_state **存在的 key** 另允許資料頁「檢查連線」按鈕的 widget 狀態 `ui2_diag_run`＋點擊後的安全枚舉報告
 #: `ui2_diag_report`（本測試不點擊故後者不會出現）。**程式寫入紀錄（ALLOWED_UI2_WRITES）不放寬**。
 ALLOWED_UI2_STATE_KEYS = ALLOWED_UI2_WRITES | {"ui2_diag_run", "ui2_diag_report"}
@@ -621,25 +623,18 @@ def session_write_log(monkeypatch):
     return log
 
 
-def _at(dev: bool = False, seed_fake: bool = True):
-    """`dev=True`：開啟開發面（`?ui2_dev=1`），才有資料來源／場景／帳戶控制可操作（P1）。
-    `seed_fake=True`（預設）：明示 `ui2_feed="fake"`（D2-A 後 app_ui2.py 預設播種為 Real；本檔既有測試依賴 FAKE 起點）；
-    `seed_fake=False`＝不預填，驗入口真正的預設。"""
+def _at():
+    """產品入口（恆 Real；R23.177 No-Fake 後沒有 dev 面／FAKE 起點可選）。需要 FAKE VM 的測試先 `use_fake(...)` 注入夾具。"""
     from streamlit.testing.v1 import AppTest
-    a = AppTest.from_file(str(APP_UI2), default_timeout=60)
-    if seed_fake:
-        a.session_state["ui2_feed"] = "fake"
-    if dev:
-        a.query_params["ui2_dev"] = "1"
-    return a.run(timeout=60)
+    return AppTest.from_file(str(APP_UI2), default_timeout=60).run(timeout=60)
 
 
 def test_runtime_real_mode_writes_no_session_state_beyond_listed_ui2_keys(session_write_log):
-    at = _at(dev=True, seed_fake=False)       # D2-A：不預填，讓入口的 Real 播種（__setitem__ ui2_feed）被紀錄器記到
+    at = _at()
     # 紀錄器確實掛在 AppTest runtime 上：殼首跑寫入的預設 ui2_ 鍵必須被記到（否則下面的「0 次」不算數）
-    assert ("__setitem__", "ui2_feed") in session_write_log and ("__setitem__", "ui2_page") in session_write_log
+    assert ("__setitem__", "ui2_page") in session_write_log
+    assert ("__setitem__", "ui2_feed") not in session_write_log      # R23.177：入口不再播種資料來源
     assert {k for _, k in session_write_log} <= ALLOWED_UI2_WRITES, session_write_log
-    at.selectbox(key="ui2_feed").set_value("real").run(timeout=60)
     session_write_log.clear()                                 # 從 Real 模式開始計：四頁＋模式切換
     for p in PAGE_IDS:
         at.radio(key="ui2_page").set_value(p).run(timeout=60)
@@ -697,8 +692,7 @@ def test_filesystem_unchanged_by_real_feed_and_real_mode_pages(monkeypatch):
     monkeypatch.chdir(ROOT)
     before = _fs_fingerprint()
     RF.read_real_snapshot()
-    at = _at(dev=True)
-    at.selectbox(key="ui2_feed").set_value("real").run(timeout=60)
+    at = _at()
     for p in PAGE_IDS:
         at.radio(key="ui2_page").set_value(p).run(timeout=60)
     assert not at.exception
@@ -746,9 +740,9 @@ def _blob(at) -> str:
 def test_default_feed_is_real_after_d2a():
     """D2-A（DEC-216／#1199 comment 7052908287）：無 query、無預填 session 的首跑，預設 `ui2_feed=='real'`（取代舊『預設 FAKE』）。
     更嚴：不只 feed 值，Real 標示在、FAKE 標示不在，且一般入口仍無任何開發面控制。"""
-    at = _at(seed_fake=False)
+    at = _at()
     blob = _blob(at)
-    assert not at.exception and at.session_state["ui2_feed"] == "real"
+    assert not at.exception and "ui2_feed" not in at.session_state      # R23.177：沒有資料來源狀態鍵，入口恆 Real
     assert T.REAL_PREVIEW_BANNER_TEXT in blob and T.PREVIEW_BANNER_TEXT not in blob and "FAKE" not in blob
     assert f'data-ui2-scenario="{SCENARIO_REAL}"' in blob and len(at.selectbox) == 0
 
@@ -762,9 +756,8 @@ def test_real_mode_renders_every_page_with_the_real_banner(monkeypatch):
         n["reads"] += 1
         return orig()
     monkeypatch.setattr(shell, "read_real_snapshot", counted)
-    at = _at(dev=True)
-    assert n["reads"] == 0                                     # FAKE 預設：不讀真資料
-    at.selectbox(key="ui2_feed").set_value("real").run(timeout=60)
+    at = _at()
+    assert n["reads"] == 1                                     # R23.177：入口恆 Real，首跑讀一次（不再有「FAKE 預設：不讀真資料」）
     for p in PAGE_IDS:
         before = n["reads"]
         at.radio(key="ui2_page").set_value(p).run(timeout=60)
@@ -777,14 +770,11 @@ def test_real_mode_renders_every_page_with_the_real_banner(monkeypatch):
         assert f'data-ui2-scenario="{SCENARIO_REAL}"' in blob
     at.radio(key="ui2_page").set_value(P4_MARKET).run(timeout=60)
     assert 'data-card-id="twii"' in _blob(at)
-    assert at.selectbox(key="ui2_scenario").disabled and at.selectbox(key="ui2_account").disabled
-    # Real 模式：Preview 控制標題與（disabled）帳戶 widget 不顯示 fake 字樣（QA P3）
-    # P1：Preview 控制已不是頁面 expander，而是 `?ui2_dev=1` 的開發面（虛線框區塊）；舊斷言「expander 標題」已隨之改為斷言
-    # 開發面標題與控制 label：Real 模式不得顯示 fake 字樣（資料誠實性）。位置規則見 tests/test_ui2_contract_teeth_pending.py。
+    # B 類翻轉（R23.177）：原斷言「開發面存在且 Real 下其 label 不含 fake 字樣」→ 開發面本身不可達（負控：tests/test_no_fake_in_product_guard.py）
+    assert len(at.selectbox) == 0
     assert [e.label for e in at.expander if e.label.startswith("Preview 控制")] == []
-    assert "開發／測試工具（非產品內容）" in _blob(at)
-    labels = [at.selectbox(key=k).label for k in ("ui2_feed", "ui2_scenario", "ui2_account")]
-    assert all("fake" not in lb.lower() for lb in labels), labels
+    body = re.sub(r"<style.*?</style>", "", _blob(at), flags=re.S)
+    assert "開發／測試工具（非產品內容）" not in body
 
 
 # ════════════════════════════════════════════════════════════════════
@@ -1256,8 +1246,7 @@ def _degraded_data_page_blob() -> str:
     """真實降級路徑（`read_real_snapshot` 拋 Exception）下 🗂 資料頁的整頁 DOM blob。"""
     with pytest.MonkeyPatch.context() as mp:
         _boom_shell(mp)
-        at = _at(dev=True)
-        at.selectbox(key="ui2_feed").set_value("real").run(timeout=60)
+        at = _at()
         at.radio(key="ui2_page").set_value(P4_DATA).run(timeout=60)
         return _blob(at)
 
@@ -1363,8 +1352,7 @@ def test_c2_d5_illegal_shapes_and_other_regime_labels_fail(_d5_blob):
 def test_1202_g1_shell_survives_read_real_snapshot_raising(monkeypatch, page):
     """#1204 G1：`read_real_snapshot` 整體拋 Exception → 五頁安全降級（固定警示＋既有 Unavailable 規則），不崩潰、不洩漏原文。"""
     _boom_shell(monkeypatch)
-    at = _at(dev=True)
-    at.selectbox(key="ui2_feed").set_value("real").run(timeout=60)
+    at = _at()
     at.radio(key="ui2_page").set_value(page).run(timeout=60)
     blob = _blob(at)
     assert not at.exception
@@ -1378,13 +1366,12 @@ def test_1202_g1_shell_survives_read_real_snapshot_raising(monkeypatch, page):
     # 警示位於導覽（橫幅）之後、本頁第一屏內容之前
     assert blob.index(T.REAL_PREVIEW_BANNER_TEXT) < blob.index(T.REAL_FEED_DEGRADED_TEXT)
     assert blob.index(T.REAL_FEED_DEGRADED_TEXT) < blob.index(f'data-ui2-scenario="{SCENARIO_REAL}"')
-    assert at.session_state["ui2_feed"] == "real"
+    assert "ui2_feed" not in at.session_state
 
 
 def test_1204_degraded_market_page_shows_unavailable_not_values(monkeypatch):
     _boom_shell(monkeypatch)
-    at = _at(dev=True)
-    at.selectbox(key="ui2_feed").set_value("real").run(timeout=60)
+    at = _at()
     at.radio(key="ui2_page").set_value(P4_MARKET).run(timeout=60)
     blob = _blob(at)
     assert "台股加權指數暫時無法讀取" in blob and "市場位階暫時無法讀取" in blob and "台股日 K暫時無法讀取" in blob
@@ -1397,7 +1384,7 @@ def test_1204_base_exception_is_not_swallowed(monkeypatch):
     class _State(dict):
         def __getattr__(self, k):
             return self[k]
-    st_state = _State(ui2_feed="real", ui2_page=PAGE_IDS[0])
+    st_state = _State(ui2_page=PAGE_IDS[0])
     monkeypatch.setattr(shell.st, "session_state", st_state, raising=False)
     monkeypatch.setattr(shell.st, "markdown", lambda *a, **k: None)
     monkeypatch.setattr(shell.st, "query_params", {}, raising=False)
@@ -1412,8 +1399,7 @@ def test_1204_base_exception_is_not_swallowed(monkeypatch):
 @pytest.mark.parametrize("page", PAGE_IDS)
 def test_1204_control_normal_real_has_no_degraded_notice(monkeypatch, page):
     _feed(monkeypatch)       # 只為安裝注入版本的 canonical service（真 feed 路徑）
-    at = _at(dev=True)
-    at.selectbox(key="ui2_feed").set_value("real").run(timeout=60)
+    at = _at()
     at.radio(key="ui2_page").set_value(page).run(timeout=60)
     assert not at.exception and T.REAL_FEED_DEGRADED_TEXT not in _blob(at) and 'data-ui2-degraded' not in _blob(at)
     if page == P4_MARKET:
@@ -1422,15 +1408,15 @@ def test_1204_control_normal_real_has_no_degraded_notice(monkeypatch, page):
 
 @pytest.mark.parametrize("page", PAGE_IDS)
 def test_1204_control_fake_has_no_degraded_notice(page):
-    at = _at(dev=True)
+    use_fake()                      # 測試內注入 FAKE 夾具（產品端沒有 FAKE 路徑）
+    at = _at()
     at.radio(key="ui2_page").set_value(page).run(timeout=60)
     assert not at.exception and T.REAL_FEED_DEGRADED_TEXT not in _blob(at)
 
 
 def test_1204_single_field_exception_keeps_field_protection_without_page_notice(monkeypatch):
     _feed(monkeypatch, twii_exc=RuntimeError("secret-token"))
-    at = _at(dev=True)
-    at.selectbox(key="ui2_feed").set_value("real").run(timeout=60)
+    at = _at()
     at.radio(key="ui2_page").set_value(P4_MARKET).run(timeout=60)
     blob = _blob(at)
     assert not at.exception and "secret-token" not in blob

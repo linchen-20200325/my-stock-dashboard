@@ -36,6 +36,7 @@ from shared.ui2_contract.pages import (
     MODE_CURATED, MODE_LOOKUP, P4_DATA, P4_HOLD, P4_ME, P4_MARKET, P4_TARGET, PAGE_IDS, SCENARIO_IDS,
 )
 from src.services.ui2.preview_feed import get_preview_page_vm
+from tests.fixtures.ui2.inject import bound_monkeypatch, use_fake  # noqa: F401  （autouse：綁定當前測試的 monkeypatch）
 from src.services.ui2.scenarios import fake_canonical
 from src.ui2.components.html import search_html
 
@@ -78,11 +79,9 @@ def _nodes(blob: str) -> list[str]:
 
 def _fake_at(page: str, scenario: str, mode: str | None = None):
     from streamlit.testing.v1 import AppTest
+    use_fake(scenario)           # R23.177：FAKE 只由測試夾具注入（產品端無 FAKE 路徑／開發面）
     at = AppTest.from_file(str(APP_UI2), default_timeout=60)
-    at.session_state["ui2_feed"] = "fake"   # D2-A：本測試依賴 FAKE 場景，明示指定（預設已改 Real）
-    at.query_params["ui2_dev"] = "1"            # 場景／帳戶／頁切換控制只在開發面
     at.run(timeout=60)
-    at.selectbox(key="ui2_scenario").set_value(scenario).run(timeout=60)
     at.radio(key="ui2_page").set_value(page).run(timeout=60)
     if mode is not None:
         at.radio(key="ui2_target_mode").set_value(mode).run(timeout=60)
@@ -93,14 +92,12 @@ def _fake_at(page: str, scenario: str, mode: str | None = None):
 def _real_at(page: str, mode: str | None = None):
     from streamlit.testing.v1 import AppTest
     at = AppTest.from_file(str(APP_UI2), default_timeout=60)
-    at.query_params["ui2_dev"] = "1"
-    at.session_state["ui2_feed"] = "real"
     at.session_state["ui2_page"] = page
     if mode is not None:
         at.session_state["ui2_target_mode"] = mode
     at.run(timeout=60)
     assert not at.exception
-    assert at.session_state["ui2_feed"] == "real"
+    assert "ui2_feed" not in at.session_state
     return at
 
 

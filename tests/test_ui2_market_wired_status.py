@@ -37,6 +37,7 @@ from shared.ui2_contract.pages import (
 from shared.upstream_state import UPSTREAM_TEXT_FETCH_FAILED
 from src.services.ui2 import data_page as DP
 from src.services.ui2.preview_feed import get_preview_page_vm
+from tests.fixtures.ui2.inject import bound_monkeypatch, use_fake  # noqa: F401  （autouse：綁定當前測試的 monkeypatch）
 from src.services.ui2.real_canonical import FUTURE_AS_OF_ERROR, CONTRACT_ERROR, get_real_page_vm
 from src.ui2.components.html import shown, status_chip_html
 from src.ui2.views import _page
@@ -613,7 +614,6 @@ def _real_at(monkeypatch, s, *, page=P4_MARKET):
     from streamlit.testing.v1 import AppTest
     monkeypatch.setattr("src.ui2.shell.app.read_real_snapshot", lambda: s)
     a = AppTest.from_file(str(APP_UI2), default_timeout=60)
-    a.session_state["ui2_feed"] = "real"
     a.run(timeout=60)
     if page != P4_MARKET:
         a.radio(key="ui2_page").set_value(page).run(timeout=60)
@@ -675,9 +675,7 @@ def test_n2_real_degraded_shell_draws_no_block(monkeypatch):
     from streamlit.testing.v1 import AppTest
     RF._boom_shell(monkeypatch)
     a = AppTest.from_file(str(APP_UI2), default_timeout=60)
-    a.query_params["ui2_dev"] = "1"
     a.run(timeout=60)
-    a.selectbox(key="ui2_feed").set_value("real").run(timeout=60)
     a.radio(key="ui2_page").set_value(P4_MARKET).run(timeout=60)
     blob = _blob(a)
     assert not a.exception
@@ -688,9 +686,8 @@ def test_n2_real_degraded_shell_draws_no_block(monkeypatch):
 def test_n4_fake_rendered_market_page_has_no_block(monkeypatch):
     from streamlit.testing.v1 import AppTest
     for sc in ("loaded", "missing", "unavailable"):
+        use_fake(sc)           # R23.177：FAKE 只由測試夾具注入（產品端無 FAKE 路徑）
         a = AppTest.from_file(str(APP_UI2), default_timeout=60)
-        a.session_state["ui2_feed"] = "fake"
-        a.session_state["ui2_scenario"] = sc
         a.run(timeout=60)
         a.radio(key="ui2_page").set_value(P4_MARKET).run(timeout=60)
         blob = _blob(a)

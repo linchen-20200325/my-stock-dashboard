@@ -32,6 +32,7 @@ from shared.ui2_contract.pages import P4_DATA, P4_HOLD, P4_MARKET, P4_ME, P4_TAR
 from shared.upstream_state import UPSTREAM_TEXT_FETCH_FAILED
 from src.services.ui2 import data_page as DP
 from src.services.ui2.preview_feed import get_preview_page_vm
+from tests.fixtures.ui2.inject import bound_monkeypatch, use_fake  # noqa: F401  （autouse：綁定當前測試的 monkeypatch）
 from src.services.ui2.real_canonical import (
     CONTRACT_ERROR, FUTURE_AS_OF_ERROR, RealFeedContractError, RealFeedSnapshot, freshness_states, get_real_page_vm,
 )
@@ -384,7 +385,6 @@ def test_items_do_not_leak_branch_ids_timestamps_sources_or_regime_labels(name):
 def _real_app(monkeypatch, s: RealFeedSnapshot):
     from streamlit.testing.v1 import AppTest
     a = AppTest.from_file(str(APP_UI2), default_timeout=60)
-    a.session_state["ui2_feed"] = "real"
     monkeypatch.setattr("src.ui2.shell.app.read_real_snapshot", lambda: s)
     a.run(timeout=60)
     a.radio(key="ui2_page").set_value(P4_DATA).run(timeout=60)
@@ -439,9 +439,8 @@ def test_collapsed_expander_does_not_change_the_first_screen_dom(monkeypatch):
 def test_fake_axis_renders_no_items_expander(monkeypatch):
     from streamlit.testing.v1 import AppTest
     for sc in SCENARIO_IDS:
+        use_fake(sc)           # R23.177：FAKE 只由測試夾具注入（產品端無 FAKE 路徑）
         a = AppTest.from_file(str(APP_UI2), default_timeout=60)
-        a.session_state["ui2_feed"] = "fake"   # D2-A：本測試依賴 FAKE 場景，明示指定（預設已改 Real）
-        a.session_state["ui2_scenario"] = sc
         a.run(timeout=60)
         a.radio(key="ui2_page").set_value(P4_DATA).run(timeout=60)
         assert [e.label for e in a.expander] == [] and SEC_TITLE not in _blob(a)
@@ -453,9 +452,7 @@ def test_degraded_real_page_shows_red_items_without_regime_label_residue(monkeyp
         RF._boom_shell(mp)
         from streamlit.testing.v1 import AppTest
         a = AppTest.from_file(str(APP_UI2), default_timeout=60)
-        a.query_params["ui2_dev"] = "1"
         a.run(timeout=60)
-        a.selectbox(key="ui2_feed").set_value("real").run(timeout=60)
         a.radio(key="ui2_page").set_value(P4_DATA).run(timeout=60)
         blob = RF._blob(a)
         ex = [e for e in a.expander if e.label.removeprefix("▸ ") == SEC_TITLE]
