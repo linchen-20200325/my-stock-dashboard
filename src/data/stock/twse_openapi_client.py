@@ -14,10 +14,12 @@
 - **固定 URL 允許清單**：恰兩個端點、整串全等、不帶 query／fragment；任何其他 endpoint_id → `refused`，**不建 Session、不發請求**。
 - 獨立 `requests.Session`：`trust_env=False`（不讀環境 proxy／NETRC／CA 覆寫）、`proxies={}`、`verify=True`、`allow_redirects=False`
   （**任何 3xx 即拒絕**，不跟轉址）。每次呼叫新建、用完即關（不留 cookie／連線池）。
-- **非 200 回應的主體一個位元組都不讀**（O Gate Y2）：`requests` 2.x 即使 `allow_redirects=False`，`Session.send` 在回傳前仍會呼叫
+- **非 200 回應：`requests` 不再讀取主體**（O Gate Y2）：`requests` 2.x 即使 `allow_redirects=False`，`Session.send` 在回傳前仍會呼叫
   `resolve_redirects(..., yield_requests=True)`，其中 `resp.content` 會把整個 3xx 主體讀完（無上限、`_attempt` 攔不到）。
   因此 `_default_transport` 以 `hooks={"response": _reject_non_ok_response}` 在那一步**之前**（`dispatch_hook` 先於 `resolve_redirects`）
   檢查狀態碼：只要 ≠ 200 就先 `close()` 該回應（關連線、不 drain），再丟固定短碼的內部例外；Session 由 `_default_transport` 關閉。
+  ⚠️ 據實：**不是**「一個位元組都不讀」。讀狀態行／標頭時 `http.client` 的緩衝讀取（`BufferedReader`，預設 8 KiB）可能已順帶把
+  緊接在標頭後的主體開頭讀進緩衝區——上限約一個緩衝區（QA 實測客戶端讀入 8,192 B）；保證的是**之後**不再讀任何主體（不 drain、不讀到上限）。
   `_attempt` 既有的狀態碼判斷保留為第二道防線（注入的 transport 不經 hook）。
 - **單次嘗試、不 sleep、不重試**。**403／429 一律不重試、不降級直連、不走 NAS 中繼**（`proxy_helper.fetch_url` 的 403 降級＝繞過對方的拒絕，
   且有 proxy 時 `verify=False`，故不可用）。
@@ -38,8 +40,13 @@
 - **注入的 transport**（測試用回應物件，`raw` 不是 urllib3 回應或沒有 `raw`）：維持 `iter_content` 路徑（只在 chunk 之間檢查總時限），
   既有測試的語意不變；production 預設 transport 一律走上一條。
 - ⚠️ **不在本修正範圍：標頭階段的涓滴**。`session.get()` 回傳前（狀態行＋標頭）由 `http.client` 逐行讀取，每次 recv 仍只有
-  `READ_TIMEOUT_SECONDS`（20 秒）上限、沒有總時限；上界約為「`http.client` 允許的標頭量（狀態行＋最多 100 個標頭行、每行最多 65,536 位元組）
-  可拆成的 recv 次數 × 每次 recv 的 read timeout」——理論上極長，**本檔不宣稱**標頭階段有總時限。連線階段另受 `CONNECT_TIMEOUT_SECONDS`。
+  `READ_TIMEOUT_SECONDS`（20 秒）上限、沒有總時限；上界約為「`http.client` 允許的標頭量可拆成的 recv 次數 × 每次 recv 的 read timeout」——
+  理論上極長，**本檔不宣稱**標頭階段有總時限。連線階段另受 `CONNECT_TIMEOUT_SECONDS`。標頭量的組成：
+  - 最終回應：狀態行＋最多 `_MAXHEADERS`（100）個標頭行、每行最多 `_MAXLINE`（65,536）位元組。
+  - **加上 `100 Continue` 中間回應**（`HTTPResponse.begin` 會跳過它們、再讀下一個狀態行；每個中間回應各自也可帶最多 100 個標頭行）：
+    中間回應的**個數上限依 Python patch 版而定**——有 `http.client._MAXINTERIMRESPONSES`（100）的版本才有上限，沒有的版本是 `while True`（**無界**）。
+    本機實測（O Gate Y-1 修正回合）：3.13.18、3.11.18 有（＝100）；**3.12.3 沒有**。production runtime 為 3.12，其 patch 版是否有此上限＝**NOT VERIFIED**；
+    若沒有，則**標頭階段無界**（QA 實測：連續送 `100 Continue` 12 秒，不受總時限約束）。其他 1xx（如 103）不會被跳過，而是被當成最終狀態 → 非 200 → `rejected`。
 - 一般性 `User-Agent`（不含專案／使用者／email 等識別資訊）；不帶任何憑證／cookie／自訂識別標頭。
 
 失敗與退避（CLAUDE.md §1.A-3）
@@ -169,7 +176,7 @@ def _status_failure_code(status: Any) -> str:
 
 
 def _reject_non_ok_response(resp: Any, *args: Any, **kwargs: Any) -> Any:
-    """`requests` response hook（O Gate Y2）：狀態碼 ≠ 200 → 先 `close()`（不讀主體、不 drain），再丟固定短碼。
+    """`requests` response hook（O Gate Y2）：狀態碼 ≠ 200 → 先 `close()`（不再讀主體、不 drain；`http.client` 讀標頭時緩衝可能已順帶讀入約 8 KiB），再丟固定短碼。
 
     `Session.send` 的順序是 `adapter.send` → **`dispatch_hook("response")`** → `resolve_redirects`（內含 `resp.content` 讀整個 3xx 主體），
     本 hook 在第二步就丟例外，所以第三步永遠不會執行；200 回應原樣放行。"""
@@ -184,7 +191,8 @@ def _reject_non_ok_response(resp: Any, *args: Any, **kwargs: Any) -> Any:
 
 def _default_transport(url: str, *, headers: dict, timeout: tuple):
     """真網路 transport：回傳 `requests` 串流回應（呼叫端負責 close）。傳入 session 設定見 `_new_session`。
-    非 200 回應由 response hook 在 `requests` 讀任何主體之前關閉並丟 `_Fail`（見 `_reject_non_ok_response`）；任何例外都先關 Session 再往上拋。"""
+    非 200 回應由 response hook 在 `requests` 讀取主體之前關閉並丟 `_Fail`（見 `_reject_non_ok_response`；`http.client` 標頭緩衝可能已順帶讀入約 8 KiB）；
+    任何例外都先關 Session 再往上拋。"""
     session = _new_session()
     try:
         resp = session.get(url, headers=headers, timeout=timeout, stream=True,

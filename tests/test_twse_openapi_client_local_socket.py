@@ -187,7 +187,7 @@ def fetch_default(endpoint=md.ENDPOINT_FMTQIK):
     return c.fetch_endpoint(endpoint, now_utc=NOW, cooldown=FailCooldown())
 
 
-# ═════════════════════ Y2：非 200 回應的主體一個位元組都不讀 ═════════════════════
+# ═════════════════════ Y2：非 200 回應 requests 不再讀主體（http.client 標頭緩衝至多約 8 KiB） ═════════════════════
 class TestNon200BodyIsNeverRead:
     @pytest.mark.parametrize("status", ["301 Moved Permanently", "302 Found", "303 See Other", "307 Temporary Redirect",
                                         "308 Permanent Redirect"])
