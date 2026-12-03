@@ -33,6 +33,7 @@ from src.services.ui2.preview_feed import get_preview_page_vm
 from src.services.ui2.real_canonical import RealFeedSnapshot, get_real_page_vm
 from src.ui2.components import html as H
 from src.ui2.views import _page, hold, market
+from tests.fixtures.ui2.inject import bound_monkeypatch, use_fake  # noqa: F401  （autouse：綁定當前測試的 monkeypatch）
 
 ROOT = Path(__file__).resolve().parent.parent
 DELTA_PAGES = (P4_MARKET, P4_HOLD)
@@ -370,12 +371,10 @@ def test_mutation_rendered_forbidden_text_is_caught_by_the_page_scan(monkeypatch
 # ════════════════════════════════════════════════════════════════════
 def _at(feed: str, page: str, scenario: str | None = None):
     from streamlit.testing.v1 import AppTest
+    if feed == "fake":
+        use_fake(scenario or "loaded")   # R23.177：產品端無 FAKE 路徑，改由測試夾具於行程內注入
     at = AppTest.from_file(str(ROOT / "app_ui2.py"), default_timeout=60)
-    at.session_state["ui2_feed"] = feed
-    at.query_params["ui2_dev"] = "1"
     at.run(timeout=60)
-    if scenario:
-        at.selectbox(key="ui2_scenario").set_value(scenario).run(timeout=60)
     at.radio(key="ui2_page").set_value(page).run(timeout=60)
     assert not at.exception
     return at

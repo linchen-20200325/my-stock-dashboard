@@ -528,6 +528,7 @@ def test_real_browser_product_entry_has_no_fake_axis_and_residual_flags_are_iner
         b = launch_or_fail(p)
         proc, url = MV.start_server(ROOT)
         try:
+            seen: dict[str, dict[str, list[str]]] = {}
             for suffix in ("", "?ui2_dev=1&ui2_feed=fake&ui2_scenario=loaded&ui2_account=signed_in"):
                 pg = b.new_page(viewport={"width": 390, "height": 844})
                 pg.goto(url + "/" + suffix)
@@ -540,14 +541,19 @@ def test_real_browser_product_entry_has_no_fake_axis_and_residual_flags_are_iner
                         dev: !!document.querySelector('.st-key-ui2_dev_surface'),
                         selects: document.querySelectorAll('[data-testid="stSelectbox"]').length,
                         scenarios: [...new Set([...document.querySelectorAll('[data-ui2-scenario]')].map(e => e.dataset.ui2Scenario))],
-                        accounts: document.querySelectorAll('[data-ui2-account]').length,
+                        accounts: [...document.querySelectorAll('[data-ui2-account]')].map(e => e.dataset.ui2Account),
                         banner: (document.querySelector('.ui2-banner') || {innerText: ''}).innerText,
                         text: document.body.innerText})""")
                     ctx = (suffix, pid, st)
-                    assert st["dev"] is False and st["selects"] == 0 and st["scenarios"] == ["real"] and st["accounts"] == 0, ctx
+                    assert st["dev"] is False and st["selects"] == 0 and st["scenarios"] == ["real"], ctx
+                    # 👤 頁標題的 data-ui2-account 是 Real VM 自己的帳戶態（未提供＝占位）；FAKE 帳戶軸的值（signed_in／signed_out）不得出現
+                    assert not ({"signed_in", "signed_out"} & set(st["accounts"])), ctx
+                    seen.setdefault(suffix, {})[pid] = st["accounts"]
                     assert REAL_PREVIEW_BANNER_TEXT in st["banner"] and PREVIEW_BANNER_TEXT not in st["text"], ctx
                     assert "FAKE" not in st["text"], ctx
                 pg.close()
+            clean, dirty = list(seen.values())
+            assert clean == dirty, (clean, dirty)      # 殘留旗標不改變任何一頁的帳戶屬性（惰性）
         finally:
             proc.kill()
             b.close()
