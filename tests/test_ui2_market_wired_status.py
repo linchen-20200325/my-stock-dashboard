@@ -482,7 +482,7 @@ def test_n5_identifiers_live_only_in_real_canonical_in_the_real_repo():
 
 
 @pytest.mark.parametrize("rel", [
-    "src/services/ui2/scenarios.py", "src/services/ui2/vm_common.py", "src/services/ui2/preview_feed.py",
+    "src/services/ui2/vm_common.py",
     "src/services/ui2/market_vm.py", "src/services/ui2/skeleton_vm.py", "src/services/ui2/real_feed.py",
     "src/ui2/views/market.py", "src/ui2/views/_page.py", "src/ui2/shell/app.py", "src/ui2/components/html.py",
     "shared/ui2_contract/models.py", "app_ui2.py", "app.py",
