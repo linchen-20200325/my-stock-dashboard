@@ -1072,8 +1072,9 @@ def test_exception_code_uses_class_name_without_dunder_access():
 # ════════════════════════════════════════════════════════════════════
 # DEC-137：證據 JSON 防沉默通過（測試規格 §2.5）——meta.source_hash 必須等於現算的 src/ui2＋app_ui2＋measure_viewport 雜湊
 # ════════════════════════════════════════════════════════════════════
-_EVIDENCE_FILES = [("newui2_realfeed", "viewport_measurements.json"), ("newui2_realfeed", "viewport_measurements_streamlit156.json"),
-                   ("newui2_batch3b", "viewport_measurements.json"), ("newui2_batch3b", "viewport_measurements_streamlit156.json")]
+_EVIDENCE_FILES = [("newui2_realfeed", "viewport_measurements.json"), ("newui2_realfeed", "viewport_measurements_streamlit156.json")]
+# R23.178：`newui2_batch3b`（FAKE 六場景）為**凍結歷史證據**——FAKE 軸已自產品移除、無法重產，`source_hash` 不再比對；
+# 改為逐檔 sha256 凍結（見下方 test_batch3b_frozen_evidence_*）。⚠️ 不是放寬成「不驗」：任何竄改／增刪都轉紅。
 
 
 def check_evidence_fresh(meta: dict) -> list[str]:
@@ -1091,6 +1092,52 @@ def test_dec137_evidence_meta_is_fresh(d, name):
     assert check_evidence_fresh(meta) == []
     want = "1.56." if "156" in name else "1.59."
     assert meta["streamlit_version"].startswith(want)
+
+
+def batch3b_frozen_violations(actual: dict[str, str], pinned: dict[str, str]) -> list[str]:
+    """凍結比對：檔案集合必須完全相同，且逐檔 sha256 相同。回傳違規描述（空＝凍結完好）。"""
+    bad = [f"凍結證據缺檔：{n}" for n in sorted(set(pinned) - set(actual))]
+    bad += [f"凍結證據目錄多出未登錄檔：{n}" for n in sorted(set(actual) - set(pinned))]
+    bad += [f"凍結證據被改動：{n}" for n in sorted(set(actual) & set(pinned)) if actual[n] != pinned[n]]
+    return bad
+
+
+def _batch3b_actual_sha256() -> dict[str, str]:
+    import hashlib
+    from tests.fixtures.ui2.batch3b_frozen import BATCH3B_DIR
+    d = ROOT / BATCH3B_DIR
+    return {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(d.iterdir()) if p.is_file()}
+
+
+def test_batch3b_frozen_evidence_files_are_byte_identical_to_the_pinned_historical_snapshot():
+    """歷史證據（FAKE 六場景；FAKE 軸已自產品移除，非現行產品證據；source_hash 不再比對）→ 檔案 sha256 凍結。"""
+    from tests.fixtures.ui2.batch3b_frozen import BATCH3B_FROZEN_SHA256 as PIN
+    assert len(PIN) == 68 and sum(n.endswith(".json") for n in PIN) == 2 and sum(n.endswith(".png") for n in PIN) == 66
+    assert batch3b_frozen_violations(_batch3b_actual_sha256(), PIN) == []
+
+
+def test_batch3b_frozen_evidence_meta_is_unchanged_in_content():
+    """凍結只對檔案位元；這裡另確認兩份 JSON 的 meta 仍是當時的樣子（有 source_hash、串流版本、120 狀態全過）——不重算、不比對 source_hash。"""
+    import json
+    for name, ver in (("viewport_measurements.json", "1.59."), ("viewport_measurements_streamlit156.json", "1.56.")):
+        d = json.loads((ROOT / "docs" / "vnext" / "newui2_batch3b" / name).read_text(encoding="utf-8"))
+        assert d["meta"]["source_hash"] and d["meta"]["streamlit_version"].startswith(ver), name
+        assert d["summary"]["states"] == 120 and d["summary"]["failed"] == [], name
+
+
+def test_batch3b_frozen_evidence_guard_has_teeth():
+    from tests.fixtures.ui2.batch3b_frozen import BATCH3B_FROZEN_SHA256 as PIN
+    ok = dict(PIN)
+    assert batch3b_frozen_violations(ok, PIN) == []
+    some_json = "viewport_measurements.json"
+    some_png = sorted(n for n in PIN if n.endswith(".png"))[0]
+    assert batch3b_frozen_violations({**ok, some_json: "0" * 64}, PIN)                      # JSON 被改
+    assert batch3b_frozen_violations({**ok, some_png: "f" * 64}, PIN)                       # PNG 被改
+    assert batch3b_frozen_violations({k: v for k, v in ok.items() if k != some_png}, PIN)  # 缺檔
+    assert batch3b_frozen_violations({**ok, "extra.png": "a" * 64}, PIN)                    # 多檔
+    # 改一個位元的內容 → 雜湊必變（不是 tautology）
+    import hashlib
+    assert hashlib.sha256(b"a").hexdigest() != hashlib.sha256(b"b").hexdigest()
 
 
 def test_dec137_evidence_freshness_guard_has_teeth():
