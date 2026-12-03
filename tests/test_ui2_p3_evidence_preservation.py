@@ -39,7 +39,7 @@ from shared.ui2_contract.models import CapabilityState, FieldState, FieldVM, Jud
 from shared.ui2_contract.pages import (
     ACCOUNT_IDS, MODE_LOOKUP, P4_HOLD, P4_MARKET, P4_ME, P4_TARGET, PAGE_IDS, SCENARIO_IDS,
 )
-from src.services.ui2.preview_feed import get_preview_page_vm
+from tests.fixtures.ui2_preview_feed import get_preview_page_vm
 from src.services.ui2.real_canonical import get_real_page_vm
 from src.ui2.views import _page
 

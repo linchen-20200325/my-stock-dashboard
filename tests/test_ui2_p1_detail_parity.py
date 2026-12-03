@@ -26,7 +26,7 @@ from tests.fixtures.ui2_fake_harness import LAUNCHER as FAKE_LAUNCHER  # noqa: E
 from shared.ui2_contract import text as T
 from shared.ui2_contract.models import CapabilityState, FieldState, FieldVM, JudgementState
 from shared.ui2_contract.pages import P4_HOLD, P4_TARGET, SCENARIO_IDS
-from src.services.ui2.preview_feed import get_preview_page_vm
+from tests.fixtures.ui2_preview_feed import get_preview_page_vm
 from src.services.ui2.real_canonical import get_real_page_vm
 from src.ui2.components import html as H
 from tests.test_ui2_p1_human_text import ENGINEERING_VOCAB, _snapshots, hits_in

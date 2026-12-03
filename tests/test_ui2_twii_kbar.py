@@ -30,7 +30,7 @@ from shared.ui2_contract.pages import P4_MARKET, PAGE_IDS, SCENARIO_IDS
 from src.services import allocation_service, market_twii_view_service as TWS
 from src.services.market_twii_view_service import TWII_SOURCE_TEXT, TwiiTrendView
 from src.services.ui2 import real_canonical as RC, real_feed as RF
-from src.services.ui2.preview_feed import get_preview_page_vm
+from tests.fixtures.ui2_preview_feed import get_preview_page_vm
 from src.services.ui2.real_canonical import RealFeedSnapshot, get_real_page_vm
 from src.ui2.components import html as H
 from src.ui2.views import _page, market

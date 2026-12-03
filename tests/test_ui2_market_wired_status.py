@@ -36,7 +36,7 @@ from shared.ui2_contract.pages import (
 )
 from shared.upstream_state import UPSTREAM_TEXT_FETCH_FAILED
 from src.services.ui2 import data_page as DP
-from src.services.ui2.preview_feed import get_preview_page_vm
+from tests.fixtures.ui2_preview_feed import get_preview_page_vm
 from src.services.ui2.real_canonical import FUTURE_AS_OF_ERROR, CONTRACT_ERROR, get_real_page_vm
 from src.ui2.components.html import shown, status_chip_html
 from src.ui2.views import _page

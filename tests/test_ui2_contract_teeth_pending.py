@@ -26,7 +26,7 @@ from pathlib import Path
 import pytest
 
 from shared.ui2_contract.pages import PAGE_IDS
-from src.services.ui2.preview_feed import get_preview_page_vm
+from tests.fixtures.ui2_preview_feed import get_preview_page_vm
 from tests.fixtures.ui2_fake_harness import LAUNCHER as FAKE_LAUNCHER
 
 ROOT = Path(__file__).resolve().parent.parent

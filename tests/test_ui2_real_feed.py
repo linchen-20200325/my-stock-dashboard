@@ -39,7 +39,7 @@ from shared.ui2_contract.pages import (
 from src.services import allocation_service, market_twii_view_service as TWS
 from src.services.market_twii_view_service import TWII_SOURCE_TEXT, TwiiTrendView
 from src.services.ui2 import real_canonical as RC, real_feed as RF, vm_common
-from src.services.ui2.preview_feed import get_preview_page_vm
+from tests.fixtures.ui2_preview_feed import get_preview_page_vm
 from src.services.ui2.real_canonical import RealFeedSnapshot, RegimeFact, TwiiFact, get_real_page_vm
 from tests.fixtures.ui2_fake_harness import LAUNCHER as FAKE_LAUNCHER
 from tests.test_ui2_guards import _FORBIDDEN_ACTION_WORDS, _FORBIDDEN_TERMS, _all_fields, _texts
@@ -1447,7 +1447,8 @@ def test_real_target_action_needed_copy_dec220():
     """DEC-220：Real 標的頁「是否需要行動」須明說目前無法查詢是否持有、持股頁與 OneBrain Real 功能尚未開放；
     不再使用舊的「動作權威＝」工程字樣；FAKE 標的頁與 Real 資料頁字串不得被連帶改動。"""
     import inspect
-    from src.services.ui2 import data_page, real_canonical, scenarios
+    from src.services.ui2 import data_page, real_canonical
+    from tests.fixtures import ui2_scenarios as scenarios
     src = inspect.getsource(real_canonical)
     new = "本頁不產生持股動作，目前也無法查詢是否持有；持股頁與 OneBrain 的 Real 功能尚未開放"
     old = "本頁不產生持股動作；動作權威＝💼 持股"

@@ -29,7 +29,13 @@ APP_UI2 = ROOT / "app_ui2.py"
 #: 測試內字面（⛔ 不從產品 import）：任何一個出現在產品畫面＝FAKE 洩漏。
 FAKE_BANNER = "示意資料（FAKE）"
 FAKE_NOTE = "非真實行情、持股或建議"
-FAKE_MARKERS = (FAKE_BANNER, FAKE_NOTE, "FAKE", "示意", "FAKE-0001", "合成")
+#: 舊 FAKE 夾具的靜態 Digest 節錄句（測試內字面；產品任何頁都不得出現。⛔ 不得把這些句子加進 Real 當成填充）。
+DIGEST_EXCERPT_SENTENCES = (
+    "示意：合成資料／固定規則摘要節錄；非即時 OneBrain；非投資建議", "節錄，並非完整摘要",
+    "⬜ 台股趨勢：尚未定義，無法判定", "⬜ 國際趨勢：尚未定義，無法判定", "⬜ 大盤合理區間：研究框架，未啟用，無法判定",
+    "⬜ 產業趨勢：尚未定義，無法判定", "⬜ 存股：尚未設定投資策略分類，無法判定", "⬜ 資本利得：尚未設定投資策略分類，無法判定",
+)
+FAKE_MARKERS = (FAKE_BANNER, FAKE_NOTE, "FAKE", "示意", "FAKE-0001", "合成", *DIGEST_EXCERPT_SENTENCES)
 
 
 def _run(*, query: dict | None = None, preset=None, has_preset: bool = False):
@@ -192,6 +198,34 @@ def test_direct_run_without_entry_is_real_only(monkeypatch, preset, has_preset):
     at = a.run(timeout=60)
     blob = _blob(at)
     _assert_pure_real(at, blob)
+
+
+# ⑧ 五頁 × 各種 Real 快照（正常／整體缺值／全空）：任何頁、任何快照都沒有 FAKE 字樣與靜態 Digest 節錄句
+def _all_snapshots():
+    from src.services.ui2.real_canonical import RealFeedSnapshot
+    return {
+        "all_missing": RealFeedSnapshot.of(None, "OSError", None, "OSError", kbar_error="OSError"),
+    }
+
+
+@pytest.mark.parametrize("name", ["feed_ok", "all_missing", "read_raises"])
+def test_every_page_every_snapshot_has_no_fake_marker_and_no_static_digest_sentence(monkeypatch, name):
+    from src.ui2.shell import app as shell
+    if name == "feed_ok":
+        _feed(monkeypatch)
+    elif name == "read_raises":
+        _boom_shell(monkeypatch)
+    else:
+        snap = _all_snapshots()[name]
+        monkeypatch.setattr(shell, "read_real_snapshot", lambda **_k: snap)
+    at = _run(query={"ui2_dev": "1", "feed": "fake"}, preset="fake", has_preset=True)
+    for page in ("p4_market", "p4_target", "p4_hold", "p4_me", "p4_data"):
+        at.radio(key="ui2_page").set_value(page).run(timeout=60)
+        assert not at.exception, (name, page)
+        blob = _blob(at)
+        for bad in FAKE_MARKERS:
+            assert bad not in blob, (name, page, bad)
+        assert f'data-ui2-scenario="{SCENARIO_REAL}"' in blob and len(at.selectbox) == 0, (name, page)
 
 
 def test_product_shell_has_no_fake_branch_or_import():

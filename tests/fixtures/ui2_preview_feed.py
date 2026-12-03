@@ -8,7 +8,7 @@ from __future__ import annotations
 from shared.ui2_contract.models import PageVM
 from shared.ui2_contract.pages import P4_MARKET, PAGE_IDS, SCENARIO_COLD, SCENARIO_IDS
 from src.services.ui2.market_vm import build_market_page_vm
-from src.services.ui2.scenarios import fake_canonical
+from tests.fixtures.ui2_scenarios import fake_canonical
 from src.services.ui2.skeleton_vm import build_skeleton_page_vm
 
 DEFAULT_SCENARIO = SCENARIO_COLD

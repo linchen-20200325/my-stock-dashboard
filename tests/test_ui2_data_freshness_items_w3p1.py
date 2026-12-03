@@ -31,7 +31,7 @@ from shared.ui2_contract.models import CapabilityState, FieldState, FieldVM, Jud
 from shared.ui2_contract.pages import P4_DATA, P4_HOLD, P4_MARKET, P4_ME, P4_TARGET, PAGE_IDS, SCENARIO_IDS
 from shared.upstream_state import UPSTREAM_TEXT_FETCH_FAILED
 from src.services.ui2 import data_page as DP
-from src.services.ui2.preview_feed import get_preview_page_vm
+from tests.fixtures.ui2_preview_feed import get_preview_page_vm
 from src.services.ui2.real_canonical import (
     CONTRACT_ERROR, FUTURE_AS_OF_ERROR, RealFeedContractError, RealFeedSnapshot, freshness_states, get_real_page_vm,
 )

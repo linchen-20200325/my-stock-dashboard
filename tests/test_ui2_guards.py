@@ -27,8 +27,8 @@ from shared.ui2_contract.models import (
 from shared.ui2_contract.pages import PAGE_IDS, SCENARIO_IDS
 from shared.ui2_contract.tones import ChipTone
 from src.services.ui2 import market_vm, vm_common
-from src.services.ui2.preview_feed import get_preview_page_vm
-from src.services.ui2.scenarios import fake_canonical
+from tests.fixtures.ui2_preview_feed import get_preview_page_vm
+from tests.fixtures.ui2_scenarios import fake_canonical
 from src.ui2.components import html as H
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -1189,7 +1189,7 @@ CAPABILITY_MARKER_ALLOWLIST = (
     "shared/ui2_contract/models.py",          # 定義
     "shared/ui2_contract/text.py",            # 字樣
     "src/services/ui2/vm_common.py",          # Preview 期 Aggregator 未實作的動作欄
-    "src/services/ui2/scenarios.py",          # FAKE scenario
+    # （原列 `src/services/ui2/scenarios.py`〔FAKE scenario〕：No-Fake R23.177 後移至 tests/fixtures，不再是產品檔，allowlist 同步縮小）
     "src/ui2/components/html.py",             # 渲染（只上色，不產生）
     # NUI2-REAL-FEED（2026-11-03；明確、經審查的擴充）：Real-data Preview 未接線欄位＝capability `⬜ 尚未提供`＋原因
     # （⛔ FAKE 值、⛔ 補 0／中性）。同屬 Preview-only；cutover 前清零規則不變（`NUI2-CAPABILITY-MARKER-CUTOVER-ZERO`）。

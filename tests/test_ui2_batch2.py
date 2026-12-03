@@ -23,7 +23,7 @@ from shared.ui2_contract.models import (
     CapabilityState, CtaVM, FieldState, FieldVM, FreshnessInfo, JudgementState, status_prefixes_for,
 )
 from shared.ui2_contract.pages import PAGE4_LABELS, PAGE_IDS, PAGE_LABELS, SCENARIO_IDS
-from src.services.ui2.preview_feed import get_preview_page_vm
+from tests.fixtures.ui2_preview_feed import get_preview_page_vm
 from src.ui2.components import html as H
 from src.ui2.shell.css import CSS
 from tests.ui2_viewport import measure_viewport as MV

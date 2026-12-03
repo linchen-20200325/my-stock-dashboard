@@ -24,7 +24,7 @@ from shared import regime_arbiter as RA
 from shared.ui2_contract import text as T
 from shared.ui2_contract.models import PageVM
 from shared.ui2_contract.pages import ACCOUNT_IDS, P4_ME, PAGE_IDS, SCENARIO_IDS
-from src.services.ui2.preview_feed import get_preview_page_vm
+from tests.fixtures.ui2_preview_feed import get_preview_page_vm
 from src.services.ui2.real_canonical import (
     RealFeedSnapshot, RegimeFact, TwiiFact, get_real_page_vm,
 )

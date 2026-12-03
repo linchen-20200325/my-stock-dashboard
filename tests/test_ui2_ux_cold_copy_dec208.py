@@ -35,8 +35,8 @@ from shared.ui2_contract.models import CtaVM
 from shared.ui2_contract.pages import (
     MODE_CURATED, MODE_LOOKUP, P4_DATA, P4_HOLD, P4_ME, P4_MARKET, P4_TARGET, PAGE_IDS, SCENARIO_IDS,
 )
-from src.services.ui2.preview_feed import get_preview_page_vm
-from src.services.ui2.scenarios import fake_canonical
+from tests.fixtures.ui2_preview_feed import get_preview_page_vm
+from tests.fixtures.ui2_scenarios import fake_canonical
 from src.ui2.components.html import search_html
 from tests.fixtures.ui2_fake_harness import LAUNCHER as FAKE_LAUNCHER  # noqa: E402
 
@@ -313,7 +313,7 @@ def test_r5_real_pages_have_no_lure(page):
 # 轉換函式預設值（防「呼叫端都傳值、預設值悄悄回到舊句」）
 # ════════════════════════════════════════════════════════════════════
 def test_transform_defaults_for_cold_are_not_an_update_instruction():
-    from src.services.ui2 import scenarios as SC
+    from tests.fixtures import ui2_scenarios as SC
     spec = {"key": "x", "label": "X", "value": "1"}
     for out in (SC._transform(spec, "cold", 0), SC._transform_current(spec, "cold")):
         assert out["reason"] == "FAKE 示意：尚未載入" and out["sub_reason"] == T.TEXT_NOT_LOADED

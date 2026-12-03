@@ -23,9 +23,9 @@ from src.services import market_twii_view_service as TWS  # noqa: F401  (與 kba
 from src.services.market_twii_view_service import TwiiTrendView
 from src.services.ui2 import market_vm, vm_common
 from src.services.ui2.market_vm import MARKET_CARD_IDS
-from src.services.ui2.preview_feed import get_preview_page_vm
+from tests.fixtures.ui2_preview_feed import get_preview_page_vm
 from src.services.ui2.real_canonical import RealFeedSnapshot, get_real_page_vm
-from src.services.ui2.scenarios import fake_canonical
+from tests.fixtures.ui2_scenarios import fake_canonical
 from src.ui2.components import html as H
 from src.ui2.views import _page, market
 from tests.test_ui2_guards import _FORBIDDEN_ACTION_WORDS, _FORBIDDEN_TERMS

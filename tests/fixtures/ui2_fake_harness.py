@@ -62,7 +62,7 @@ def installed(*, controls: bool = True):
     import src.ui2.shell as shell_pkg
     import src.ui2.shell.app as shell
     from shared.ui2_contract.pages import ACCOUNT_SIGNED_IN
-    from src.services.ui2.preview_feed import DEFAULT_SCENARIO, get_preview_page_vm
+    from tests.fixtures.ui2_preview_feed import DEFAULT_SCENARIO, get_preview_page_vm
 
     def _fake_vm(page_id, _snapshot, mode=None):
         ss = st.session_state

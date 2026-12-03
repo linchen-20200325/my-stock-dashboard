@@ -18,7 +18,7 @@ from shared import regime_arbiter as RA
 from shared.ui2_contract.models import CapabilityState, FieldState, FieldVM, FreshnessInfo, JudgementState, PageVM
 from shared.ui2_contract.pages import P4_DATA, P4_HOLD, P4_MARKET, P4_ME, P4_TARGET
 from src.services.ui2 import data_page as DP
-from src.services.ui2.preview_feed import get_preview_page_vm
+from tests.fixtures.ui2_preview_feed import get_preview_page_vm
 from src.services.ui2.real_canonical import (
     CONTRACT_ERROR, FUTURE_AS_OF_ERROR, RealFeedContractError, RealFeedSnapshot, RegimeFact, TwiiFact,
     freshness_states, get_real_page_vm, item_state_of_spec,
