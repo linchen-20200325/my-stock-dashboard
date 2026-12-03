@@ -454,9 +454,12 @@ def test_top_row_account_guard_has_teeth(which, old, new):
 
 
 def test_allowed_ui2_writes_unchanged_by_top_nav():
-    """頂部導覽不新增 session key：允許寫入的 key 仍是既有 5 個。"""
+    """頂部導覽不新增 session key：允許寫入的 key 只縮不增。
+    R23.177 No-Fake：原 5 個中 `ui2_scenario`／`ui2_account`／`ui2_feed` 隨開發面／FAKE 軸移除，現為 2 個（嚴格子集，無任何新增）。"""
     from tests.test_ui2_real_feed import ALLOWED_UI2_WRITES
-    assert ALLOWED_UI2_WRITES == frozenset({"ui2_page", "ui2_scenario", "ui2_account", "ui2_feed", "ui2_target_mode"})
+    _BEFORE = frozenset({"ui2_page", "ui2_scenario", "ui2_account", "ui2_feed", "ui2_target_mode"})
+    assert ALLOWED_UI2_WRITES == frozenset({"ui2_page", "ui2_target_mode"})
+    assert ALLOWED_UI2_WRITES < _BEFORE
 
 
 # ════════════════════════════════════════════════════════════════════
