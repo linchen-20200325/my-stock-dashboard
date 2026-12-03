@@ -24,6 +24,7 @@ from shared.ui2_contract.models import (
 )
 from shared.ui2_contract.pages import PAGE4_LABELS, PAGE_IDS, PAGE_LABELS, SCENARIO_IDS
 from src.services.ui2.preview_feed import get_preview_page_vm
+from tests.fixtures.ui2.inject import install_fake_feed, set_scenario
 from src.ui2.components import html as H
 from src.ui2.shell.css import CSS
 from tests.ui2_viewport import measure_viewport as MV
@@ -270,14 +271,13 @@ def test_no_global_update_time_anywhere_on_a_page(page, scenario):
 
 
 @pytest.mark.parametrize("scenario", ["cold", "loaded", "stale"])
-def test_full_rendered_page_has_no_global_update_time(scenario):
+def test_full_rendered_page_has_no_global_update_time(scenario, monkeypatch):
     """整頁（含 view／殼）實際 markdown：⛔ 全域假更新時間（`按更新時間 HH:MM`、時鐘時間、真實日期）。"""
     from streamlit.testing.v1 import AppTest
+    ff = install_fake_feed(monkeypatch)       # R23.177：FAKE 夾具只在測試行程注入（產品無 FAKE 路徑）
     at = AppTest.from_file(str(ROOT / "app_ui2.py"), default_timeout=60)
-    at.session_state["ui2_feed"] = "fake"   # D2-A：本測試依賴 FAKE 場景，明示指定（預設已改 Real）
-    at.query_params["ui2_dev"] = "1"          # P1：場景／帳戶切換控制只在開發面（?ui2_dev=1）
     at.run(timeout=60)
-    at.selectbox(key="ui2_scenario").set_value(scenario).run(timeout=60)
+    set_scenario(at, ff, scenario)
     for page in PAGE_IDS:
         at.radio(key="ui2_page").set_value(page).run(timeout=60)
         assert not at.exception

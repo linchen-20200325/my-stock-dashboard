@@ -39,6 +39,7 @@ from tests.test_ui2_m2_lookup_integration import (
     GOOD_HEADERS, _Ctx, _sh, assert_no_reason_codes, md, session_items,
 )
 from tests.test_ui2_p1_human_text import ENGINEERING_VOCAB, hits_in
+from tests.fixtures.ui2.inject import bound_monkeypatch, use_fake  # noqa: E402,F401  (R23.177：FAKE 夾具只在測試行程注入)
 
 ROOT = Path(__file__).resolve().parent.parent
 APP_UI2 = ROOT / "app_ui2.py"
@@ -132,9 +133,8 @@ def fw(monkeypatch, tmp_path):
 
 def app(*, mode=MODE_LOOKUP) -> AppTest:
     at = AppTest.from_file(str(APP_UI2), default_timeout=60)
-    at.session_state["ui2_feed"] = "fake"
     at.session_state["ui2_page"] = P4_TARGET
-    at.session_state["ui2_scenario"] = "cold"
+    use_fake("cold")
     at.session_state["ui2_target_mode"] = mode
     at.run(timeout=60)
     assert not at.exception, at.exception
@@ -177,9 +177,8 @@ def test_flags_off_even_with_token_present_is_identical_to_existing_golden(fw, s
     """兩旗標皆關（即使環境有 token）→ 畫面與既有 golden 逐元素相同；薄入口零呼叫；不出現 FinMind 表單／文案／結果區樣式。"""
     fw.monkeypatch.delenv(FM_ENV)
     at = AppTest.from_file(str(APP_UI2), default_timeout=60)
-    at.session_state["ui2_feed"] = "fake"
     at.session_state["ui2_page"] = P4_TARGET
-    at.session_state["ui2_scenario"] = scenario
+    use_fake(scenario)
     at.session_state["ui2_target_mode"] = mode
     at.run(timeout=60)
     assert not at.exception

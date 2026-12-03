@@ -16,6 +16,7 @@ from shared.ui2_contract.pages import PAGE_IDS, PAGE_LABELS, SCENARIO_IDS
 from shared.ui2_contract.text import PREVIEW_BANNER_TEXT
 from tests import test_c3_layering_guard as c3
 from tests.test_macro_v2_tab import TestStreamlitFloorCompatibility as _FloorBase
+from tests.fixtures.ui2.inject import fake_feed, set_scenario
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 APP_UI2 = ROOT / "app_ui2.py"
@@ -193,12 +194,16 @@ def test_g10_floor_scan_covers_the_entrypoint_and_bites(tmp_path, monkeypatch):
 
 # ── G10 boot smoke（AppTest：in-process＋乾淨行程）─────────────────────────
 @pytest.fixture(scope="module")
-def at():
-    """開發面開啟（`?ui2_dev=1`）：本檔的場景輪詢測試要操作 `ui2_scenario`；預設道（0 控制）見 test_ui2_contract_teeth_pending。"""
+def ff():
+    """R23.177：FAKE 場景夾具只在測試行程注入（產品無 FAKE 路徑／無開發面）；module scope 供場景輪詢。"""
+    with fake_feed() as f:
+        yield f
+
+
+@pytest.fixture(scope="module")
+def at(ff):
     from streamlit.testing.v1 import AppTest
     a = AppTest.from_file(str(APP_UI2), default_timeout=60)
-    a.session_state["ui2_feed"] = "fake"   # D2-A：本測試依賴 FAKE 場景，明示指定（預設已改 Real）
-    a.query_params["ui2_dev"] = "1"
     return a.run(timeout=60)
 
 
@@ -219,8 +224,8 @@ def test_nav_has_exactly_the_five_pages(at):
 
 
 @pytest.mark.parametrize("scenario", SCENARIO_IDS)
-def test_every_page_switches_and_renders_in_every_scenario(at, scenario):
-    at.selectbox(key="ui2_scenario").set_value(scenario).run(timeout=60)
+def test_every_page_switches_and_renders_in_every_scenario(at, ff, scenario):
+    set_scenario(at, ff, scenario)
     for page in PAGE_IDS:
         at.radio(key="ui2_page").set_value(page).run(timeout=60)
         assert not at.exception, f"{page}/{scenario}: {at.exception}"
