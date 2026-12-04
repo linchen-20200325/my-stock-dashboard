@@ -887,11 +887,12 @@ def test_n4_tw_pmi_json_fetched_at_is_volatile_but_value_is_not():
 # ── P1 S1：官方 FMTQIK 快取與嘗試帳本的揮發鍵登記 ────────────────────────
 _OFFICIAL_CACHE = "data_cache/official/twse_fmtqik.json"
 _OFFICIAL_LEDGER = "data_cache/official/twse_fmtqik.attempts.json"
+_OFFICIAL_BODY = "data_cache/official/twse_fmtqik.body.json"
 
 
 def _official_cache(**over) -> dict:
     d = {"schema": "s", "endpoint_id": "e", "source": "src", "dataset": "d", "url": "u", "fetched_at": "t1",
-         "as_of": "2030-03-05", "n_rows": 2, "body_sha256": "a" * 64, "body_text": "[]"}
+         "as_of": "2030-03-05", "n_rows": 2, "body_sha256": "a" * 64, "body_bytes": 2, "body_file": "twse_fmtqik.body.json"}
     d.update(over)
     return d
 
@@ -900,7 +901,7 @@ def test_p1s1_official_cache_only_fetched_at_is_volatile():
     a = json.dumps(_official_cache()).encode()
     assert not pdp.json_substantive_change(_OFFICIAL_CACHE, a, json.dumps(_official_cache(fetched_at="t2")).encode())
     # 其餘每個欄位的任何變動都是實質（官方原文／摘要／資料日／筆數／來源）
-    for k, v in (("body_text", "[{}]"), ("body_sha256", "b" * 64), ("as_of", "2030-03-06"), ("n_rows", 3), ("source", "x"),
+    for k, v in (("body_bytes", 3), ("body_file", "x.json"), ("body_sha256", "b" * 64), ("as_of", "2030-03-06"), ("n_rows", 3), ("source", "x"),
                  ("dataset", "x"), ("url", "x"), ("endpoint_id", "x"), ("schema", "x")):
         assert pdp.json_substantive_change(_OFFICIAL_CACHE, a, json.dumps(_official_cache(**{k: v})).encode()), k
     assert pdp.json_substantive_change(_OFFICIAL_CACHE, a, json.dumps({**_official_cache(), "new_key": 1}).encode())   # 未知鍵＝實質
@@ -917,8 +918,33 @@ def test_p1s1_official_ledger_has_no_volatile_keys():
     assert pdp.json_substantive_change(_OFFICIAL_LEDGER, led([e1]), led([{**e1, "attempted_at": "t2"}]))
 
 
+def test_p1s1_official_body_file_has_no_volatile_keys():
+    """原文檔（原樣位元組）：位元組相同→不是實質；任何值變動→實質；連頂層同名 fetched_at／updated_at 也不得被忽略。"""
+    rows = json.dumps([{"Date": "1190305", "TAIEX": "40000.5"}]).encode()
+    assert not pdp.json_substantive_change(_OFFICIAL_BODY, rows, rows)
+    changed = json.dumps([{"Date": "1190305", "TAIEX": "40000.6"}]).encode()
+    assert pdp.json_substantive_change(_OFFICIAL_BODY, rows, changed)
+    assert pdp.json_substantive_change(_OFFICIAL_BODY, rows, json.dumps([{"Date": "1190305", "TAIEX": "40000.5"}, {"Date": "1190306"}]).encode())
+    d1 = json.dumps({"fetched_at": "t1", "updated_at": "u1", "v": 1}).encode()
+    d2 = json.dumps({"fetched_at": "t2", "updated_at": "u2", "v": 1}).encode()
+    assert pdp.json_substantive_change(_OFFICIAL_BODY, d1, d2)                    # 未登記路徑的預設會忽略它們；登記為空集合後不會
+    assert not pdp.json_substantive_change("data_cache/unregistered_x.json", d1, d2)    # 對照：預設行為確實會忽略（證明登記有作用）
+
+
+def test_p1s1_official_body_unparseable_change_is_substantive():
+    assert pdp.json_substantive_change(_OFFICIAL_BODY, b"not json", b"not json!")
+
+
+def test_p1s1_a_substantive_body_always_travels_with_a_substantive_meta():
+    """原文位元組一變，中繼檔的 body_sha256 必變 → 中繼檔是實質 → 整個目錄一起提交（不會只提交其中一個）。"""
+    a = json.dumps(_official_cache(body_sha256="a" * 64)).encode()
+    b = json.dumps(_official_cache(body_sha256="b" * 64, fetched_at="t2")).encode()
+    assert pdp.json_substantive_change(_OFFICIAL_CACHE, a, b)
+
+
 def test_p1s1_registered_paths_exact():
     assert pdp.VOLATILE_JSON_KEYS[_OFFICIAL_CACHE] == frozenset({"fetched_at"})
+    assert pdp.VOLATILE_JSON_KEYS[_OFFICIAL_BODY] == frozenset()
     assert pdp.VOLATILE_JSON_KEYS[_OFFICIAL_LEDGER] == frozenset()
     # 兩個路徑都落在 workflow 的 --paths（data_cache/official/）之下
-    assert _OFFICIAL_CACHE.startswith("data_cache/official/") and _OFFICIAL_LEDGER.startswith("data_cache/official/")
+    assert all(p.startswith("data_cache/official/") for p in (_OFFICIAL_CACHE, _OFFICIAL_LEDGER, _OFFICIAL_BODY))

@@ -21,7 +21,7 @@ import pytest
 import src.services.official_twse_cache_producer as producer
 from src.data.stock import official_cache_store as store
 from src.data.stock.official_cache_store import (
-    CACHE_FILENAME_FMTQIK, LEDGER_FILENAME_FMTQIK, SCHEMA_FMTQIK_CACHE, URL_FMTQIK_RECORDED, LedgerEntry, append_ledger,
+    BODY_FILENAME_FMTQIK, CACHE_FILENAME_FMTQIK, LEDGER_FILENAME_FMTQIK, SCHEMA_FMTQIK_CACHE, URL_FMTQIK_RECORDED, LedgerEntry, append_ledger,
     read_cache, read_ledger,
 )
 from src.data.stock.twse_market_day import ENDPOINT_FMTQIK, SOURCE_FMTQIK
@@ -53,6 +53,17 @@ def _outcomes(tmp_path) -> list[str]:
     return [e.outcome for e in _ledger(tmp_path).entries]
 
 
+def _pair(tmp_path) -> tuple[bytes | None, bytes | None]:
+    """(中繼檔位元組, 原文檔位元組)；不存在＝None。"""
+    return tuple((tmp_path / n).read_bytes() if (tmp_path / n).is_file() else None for n in (CACHE_FILENAME_FMTQIK, BODY_FILENAME_FMTQIK))  # type: ignore[return-value]
+
+
+def _fact(tmp_path, today=None):
+    from datetime import date
+    from src.services.official_twse_cache_fact_service import get_official_close_fact
+    return get_official_close_fact(cache_dir=tmp_path, today=today or date(2030, 3, 5))
+
+
 def _files(tmp_path) -> list[str]:
     return sorted(p.name for p in tmp_path.iterdir())
 
@@ -80,7 +91,7 @@ class TestSuccessfulRun:
             producer.STATUS_UPDATED, True, True, True, producer.OUTCOME_OK, 0)
         assert (r.taipei_day, r.as_of, r.n_rows) == ("2030-03-05", "2030-03-05", 2)
         assert t.gets == 1
-        assert _files(tmp_path) == sorted([CACHE_FILENAME_FMTQIK, LEDGER_FILENAME_FMTQIK])
+        assert _files(tmp_path) == sorted([CACHE_FILENAME_FMTQIK, BODY_FILENAME_FMTQIK, LEDGER_FILENAME_FMTQIK])
         assert _outcomes(tmp_path) == [producer.OUTCOME_IN_FLIGHT, producer.OUTCOME_OK]
 
     def test_cache_file_fields(self, tmp_path):
@@ -89,20 +100,39 @@ class TestSuccessfulRun:
         assert data == {
             "schema": SCHEMA_FMTQIK_CACHE, "endpoint_id": ENDPOINT_FMTQIK, "source": SOURCE_FMTQIK, "dataset": "data.gov.tw:dataset:11672",
             "url": URL_FMTQIK_RECORDED, "fetched_at": NOW_UTC.isoformat(), "as_of": "2030-03-05", "n_rows": 2,
-            "body_sha256": hashlib.sha256(DEFAULT_BODY).hexdigest(), "body_text": DEFAULT_BODY.decode("utf-8")}
+            "body_sha256": hashlib.sha256(DEFAULT_BODY).hexdigest(), "body_bytes": len(DEFAULT_BODY), "body_file": BODY_FILENAME_FMTQIK}
+        assert "body_text" not in data                                           # 中繼檔不含原文
 
     def test_recorded_url_equals_the_clients_fixed_url(self):
         assert URL_FMTQIK_RECORDED == URL_FMTQIK
 
-    def test_body_text_is_the_official_text_verbatim_and_the_sha_matches_the_raw_bytes(self, tmp_path):
+    def test_the_body_file_is_the_received_bytes_verbatim_and_the_sha_matches(self, tmp_path):
         _run(tmp_path, FakeTransport(body=VERBATIM_BODY))
-        data = read_cache(cache_dir=tmp_path).data
-        assert data["body_text"].encode("utf-8") == VERBATIM_BODY               # 含 CRLF／縮排／尾端換行／數字尾端 0
-        assert data["body_sha256"] == hashlib.sha256(VERBATIM_BODY).hexdigest()
-        assert "40010.70" in data["body_text"] and "40000.50" in data["body_text"]
-        # 檔案落盤後再讀回仍逐字相同（JSON 跳脫來回不改一個位元組）
-        raw_file = (tmp_path / CACHE_FILENAME_FMTQIK).read_text(encoding="utf-8")
-        assert json.loads(raw_file)["body_text"].encode("utf-8") == VERBATIM_BODY
+        raw = (tmp_path / BODY_FILENAME_FMTQIK).read_bytes()
+        assert raw == VERBATIM_BODY                                              # 含 CRLF／縮排／尾端換行／數字尾端 0：逐位元組相同
+        meta = read_cache(cache_dir=tmp_path).data
+        assert meta["body_sha256"] == hashlib.sha256(VERBATIM_BODY).hexdigest() and meta["body_bytes"] == len(VERBATIM_BODY)
+        assert b"40010.70" in raw and b"40000.50" in raw and b"\r\n" in raw
+        assert _fact(tmp_path).ok
+
+    def test_the_body_file_is_written_before_the_meta_file(self, tmp_path, monkeypatch):
+        order: list[str] = []
+        real_body, real_meta = producer.write_bytes_atomic, producer.write_cache_atomic
+        monkeypatch.setattr(producer, "write_bytes_atomic", lambda *a, **k: (order.append("body"), real_body(*a, **k))[1])
+        monkeypatch.setattr(producer, "write_cache_atomic", lambda *a, **k: (order.append("meta"), real_meta(*a, **k))[1])
+        _run(tmp_path, FakeTransport())
+        assert order == ["body", "meta"]
+
+    def test_identical_body_bytes_on_a_later_day_leave_the_body_file_byte_identical(self, tmp_path):
+        """重抓相同內容：原文檔位元組不變（不產生無意義 diff）；只有中繼檔的 fetched_at 變。"""
+        _run(tmp_path, FakeTransport(body=body_of([row("1190305")])), now=NOW_UTC)
+        body1, meta1 = (tmp_path / BODY_FILENAME_FMTQIK).read_bytes(), read_cache(cache_dir=tmp_path).data
+        later = NOW_NEXT_DAY_UTC
+        _run(tmp_path, FakeTransport(body=body_of([row("1190305")])), now=later)
+        assert (tmp_path / BODY_FILENAME_FMTQIK).read_bytes() == body1
+        meta2 = read_cache(cache_dir=tmp_path).data
+        assert {k: v for k, v in meta2.items() if k != "fetched_at"} == {k: v for k, v in meta1.items() if k != "fetched_at"}
+        assert meta2["fetched_at"] != meta1["fetched_at"]
 
     def test_the_transport_was_asked_for_the_fixed_official_url_only(self, tmp_path):
         t = FakeTransport()
@@ -284,7 +314,7 @@ class TestAtomicDayClaim:
 
     def test_the_claim_never_lives_inside_the_cache_dir_so_the_publisher_never_sees_it(self, tmp_path):
         _run(tmp_path, FakeTransport())
-        assert _files(tmp_path) == sorted([CACHE_FILENAME_FMTQIK, LEDGER_FILENAME_FMTQIK])
+        assert _files(tmp_path) == sorted([CACHE_FILENAME_FMTQIK, BODY_FILENAME_FMTQIK, LEDGER_FILENAME_FMTQIK])
 
     def test_a_claim_of_an_earlier_day_does_not_block_the_next_day(self, tmp_path):
         assert _run(tmp_path, FakeTransport()).status == producer.STATUS_UPDATED
@@ -535,19 +565,59 @@ class TestFailures:
                                                FakeTransport(body=b"junk"), RaisingTransport()])
     def test_a_failed_next_day_run_never_overwrites_the_previous_good_cache(self, tmp_path, bad_transport):
         _run(tmp_path, FakeTransport(body=VERBATIM_BODY))
-        before = (tmp_path / CACHE_FILENAME_FMTQIK).read_bytes()
+        before = _pair(tmp_path)
         r = _run(tmp_path, bad_transport, now=NOW_NEXT_DAY_UTC)
         assert r.status != producer.STATUS_UPDATED and r.wrote_cache is False
-        assert (tmp_path / CACHE_FILENAME_FMTQIK).read_bytes() == before
-        assert read_cache(cache_dir=tmp_path).data["body_text"].encode("utf-8") == VERBATIM_BODY
+        assert _pair(tmp_path) == before                                         # 中繼檔與原文檔都原封不動
+        assert before[1] == VERBATIM_BODY
 
-    def test_cache_write_failure_is_recorded_and_leaves_no_cache(self, tmp_path, monkeypatch):
+    def test_meta_write_failure_is_recorded_and_leaves_neither_file_when_there_was_no_cache(self, tmp_path, monkeypatch):
         monkeypatch.setattr(producer, "write_cache_atomic", lambda *a, **k: (_ for _ in ()).throw(OSError("fake")))
         r = _run(tmp_path, FakeTransport())
         assert (r.status, r.outcome, r.wrote_cache, r.ledger_recorded, r.exit_code) == (
             producer.STATUS_CACHE_WRITE_FAILED, producer.OUTCOME_CACHE_WRITE_FAILED, False, True, 2)
-        assert not (tmp_path / CACHE_FILENAME_FMTQIK).exists()
+        assert r.reason == producer.REASON_BODY_RESTORED
+        assert _pair(tmp_path) == (None, None)                                   # 新原文已被還原（刪除），沒有「只有原文」的殘檔
+        assert _fact(tmp_path).state == "missing"
         assert _outcomes(tmp_path) == [producer.OUTCOME_IN_FLIGHT, producer.OUTCOME_CACHE_WRITE_FAILED]
+
+    def test_body_write_failure_is_recorded_and_changes_nothing(self, tmp_path, monkeypatch):
+        before = self._prior_good_pair(tmp_path)
+        monkeypatch.setattr(producer, "write_bytes_atomic", lambda *a, **k: (_ for _ in ()).throw(OSError("fake")))
+        r = _run(tmp_path, FakeTransport())
+        assert (r.status, r.wrote_cache, r.exit_code, r.reason) == (producer.STATUS_CACHE_WRITE_FAILED, False, 2, None)
+        assert _pair(tmp_path) == before                                         # 兩檔都沒動
+        assert _fact(tmp_path, today=__import__("datetime").date(2030, 3, 4)).ok     # 舊的一對仍然有效
+
+    def test_meta_write_failure_restores_the_previous_body_so_the_old_pair_stays_valid(self, tmp_path, monkeypatch):
+        """原文已換、中繼寫失敗：盡力還原舊原文 → 舊中繼＋舊原文仍一致、讀取層仍回 ok（舊資料）；這一輪不宣稱成功。"""
+        before = self._prior_good_pair(tmp_path)
+        monkeypatch.setattr(producer, "write_cache_atomic", lambda *a, **k: (_ for _ in ()).throw(OSError("fake")))
+        r = _run(tmp_path, FakeTransport())
+        assert (r.status, r.wrote_cache, r.exit_code, r.reason) == (producer.STATUS_CACHE_WRITE_FAILED, False, 2, producer.REASON_BODY_RESTORED)
+        assert _pair(tmp_path) == before
+        f = _fact(tmp_path, today=__import__("datetime").date(2030, 3, 4))
+        assert f.ok and f.result.as_of.isoformat() == "2030-03-04"
+
+    def test_meta_write_failure_and_restore_failure_is_reported_and_the_reader_says_invalid_not_ok(self, tmp_path, monkeypatch):
+        """最壞情境：新原文＋舊中繼（還原也失敗）。producer 如實回報；讀取層對這組不一致的檔案回 invalid(sha256_mismatch)，**不是 ok**。"""
+        before = self._prior_good_pair(tmp_path)
+        monkeypatch.setattr(producer, "write_cache_atomic", lambda *a, **k: (_ for _ in ()).throw(OSError("fake")))
+        monkeypatch.setattr(producer, "restore_bytes_atomic", lambda *a, **k: (_ for _ in ()).throw(OSError("fake")))
+        r = _run(tmp_path, FakeTransport())
+        assert (r.status, r.wrote_cache, r.exit_code, r.reason) == (producer.STATUS_CACHE_WRITE_FAILED, False, 2, producer.REASON_BODY_RESTORE_FAILED)
+        meta, body = _pair(tmp_path)
+        assert meta == before[0] and body != before[1] and body == DEFAULT_BODY      # 舊中繼＋新原文
+        f = _fact(tmp_path)
+        assert (f.state, f.reason, f.result) == ("invalid", "sha256_mismatch", None)
+        assert not f.ok
+
+    def _prior_good_pair(self, tmp_path):
+        """前一個台北日（2030-03-04）已成功存檔的一對檔案；回傳其位元組。"""
+        assert _run(tmp_path, FakeTransport(body=body_of([row("1190304")])), now=NOW_UTC - timedelta(days=1)).status == producer.STATUS_UPDATED
+        pair = _pair(tmp_path)
+        assert pair[0] is not None and pair[1] is not None
+        return pair
 
     def test_the_final_ledger_write_failing_is_reported_as_not_success_and_the_day_stays_blocked(self, tmp_path, monkeypatch):
         """快取已寫入、但最終 `ok` 沒進帳本：不得回 updated／exit 0；帳上仍有 in_flight 且 claim 在，同日再嘗試不 GET。"""
@@ -864,14 +934,29 @@ def _dry_run_is_inert(mod, tmp_path) -> bool:
 def _verbatim_body_text(mod, tmp_path) -> bool:
     mod.run_fmtqik_cache_update(now=NOW_UTC, cache_dir=tmp_path, fetch=client_fetch(FakeTransport(body=VERBATIM_BODY)))
     d = read_cache(cache_dir=tmp_path).data
-    return d is not None and d["body_text"].encode("utf-8") == VERBATIM_BODY and d["body_sha256"] == hashlib.sha256(VERBATIM_BODY).hexdigest()
+    raw = (tmp_path / BODY_FILENAME_FMTQIK).read_bytes() if (tmp_path / BODY_FILENAME_FMTQIK).is_file() else None
+    return (d is not None and raw == VERBATIM_BODY and d["body_sha256"] == hashlib.sha256(VERBATIM_BODY).hexdigest()
+            and d["body_bytes"] == len(VERBATIM_BODY))
 
 
 def _failure_keeps_old_cache(mod, tmp_path) -> bool:
     mod.run_fmtqik_cache_update(now=NOW_UTC, cache_dir=tmp_path, fetch=client_fetch(FakeTransport()))
-    before = (tmp_path / CACHE_FILENAME_FMTQIK).read_bytes()
+    before = _pair(tmp_path)
     mod.run_fmtqik_cache_update(now=NOW_NEXT_DAY_UTC, cache_dir=tmp_path, fetch=client_fetch(FakeTransport(body=b"junk"), now_utc=NOW_NEXT_DAY_UTC))
-    return (tmp_path / CACHE_FILENAME_FMTQIK).read_bytes() == before
+    return _pair(tmp_path) == before and before[1] is not None
+
+
+def _meta_failure_keeps_the_old_pair(mod, tmp_path) -> bool:
+    mod.run_fmtqik_cache_update(now=NOW_UTC - timedelta(days=1), cache_dir=tmp_path,
+                                fetch=client_fetch(FakeTransport(body=body_of([row("1190304")])), now_utc=NOW_UTC - timedelta(days=1)))
+    before = _pair(tmp_path)
+    real = mod.write_cache_atomic
+    mod.write_cache_atomic = lambda *a, **k: (_ for _ in ()).throw(OSError("fake"))
+    try:
+        r = mod.run_fmtqik_cache_update(now=NOW_UTC, cache_dir=tmp_path, fetch=client_fetch(FakeTransport()))
+    finally:
+        mod.write_cache_atomic = real
+    return before[1] is not None and _pair(tmp_path) == before and r.status != "updated" and r.wrote_cache is False and r.exit_code != 0
 
 
 def _single_get_on_failure(mod, tmp_path) -> bool:
@@ -893,7 +978,7 @@ _SCENARIOS = {
     "no_cache_on_invalid": _failure_not_recorded_as_success, "claim_overlap": _claim_blocks_overlapping_callers,
     "claim_without_ledger": _claim_without_ledger_blocks, "fetched_at_client": _fetched_at_is_the_clients,
     "final_record_failure": _final_record_failure_is_not_success, "reread_after_claim": _reread_after_claim,
-    "reread_corrupt_after_claim": _reread_corrupt_after_claim,
+    "reread_corrupt_after_claim": _reread_corrupt_after_claim, "meta_failure_keeps_old_pair": _meta_failure_keeps_the_old_pair,
 }
 _ANCHOR_RECORD = "append_ledger(LedgerEntry(taipei_day=day_iso, attempted_at=attempted_at, outcome=outcome), cache_dir=cache_dir)"
 _ANCHOR_WRITE_AHEAD = "append_ledger(LedgerEntry(taipei_day=day_iso, attempted_at=attempted_at, outcome=OUTCOME_IN_FLIGHT), cache_dir=cache_dir)"
@@ -921,9 +1006,16 @@ class TestProducerMutations:
         ("final_outcome_not_recorded", "final_outcome", _ANCHOR_RECORD, "None"),
         ("no_clock_regression_check", "clock_regression", "    if any(e.taipei_day > day_iso for e in ledger.entries):\n", "    if False:\n"),
         ("dry_run_ignored", "dry_run_inert", "    if dry_run:\n", "    if False:\n"),
-        ("body_text_stripped", "verbatim", 'body.decode("utf-8"),', 'body.decode("utf-8").strip(),'),
+        ("body_text_stripped", "verbatim", "        write_bytes_atomic(body, BODY_FILENAME_FMTQIK, cache_dir=cache_dir)\n",
+         "        write_bytes_atomic(body.strip(), BODY_FILENAME_FMTQIK, cache_dir=cache_dir)\n"),
         ("sha_of_something_else", "verbatim", "hashlib.sha256(body).hexdigest()", "hashlib.sha256(body.strip()).hexdigest()"),
-        ("body_text_reserialised", "verbatim", 'body.decode("utf-8"),', 'json.dumps(json.loads(body.decode("utf-8"))),'),
+        ("body_text_reserialised", "verbatim", "        write_bytes_atomic(body, BODY_FILENAME_FMTQIK, cache_dir=cache_dir)\n",
+         '        write_bytes_atomic(json.dumps(json.loads(body.decode("utf-8"))).encode("utf-8"), BODY_FILENAME_FMTQIK, cache_dir=cache_dir)\n'),
+        ("body_crlf_normalised", "verbatim", "        write_bytes_atomic(body, BODY_FILENAME_FMTQIK, cache_dir=cache_dir)\n",
+         '        write_bytes_atomic(body.replace(b"\\r\\n", b"\\n"), BODY_FILENAME_FMTQIK, cache_dir=cache_dir)\n'),
+        ("meta_failure_does_not_restore_the_body", "meta_failure_keeps_old_pair",
+         "            restore_bytes_atomic(previous_bytes, BODY_FILENAME_FMTQIK, cache_dir=cache_dir)\n", "            pass\n"),
+        ("meta_failure_reported_as_success", "meta_failure_keeps_old_pair", "    if write_failed is not None:\n", "    if False:\n"),
         ("cache_written_even_when_parse_fails", "failure_keeps_cache", "    if result.error_code is not None:", "    if False:"),
         ("cache_written_even_when_parse_fails_2", "no_cache_on_invalid", "    if result.error_code is not None:", "    if False:"),
         ("retry_loop_on_failure", "single_get_on_failure", _ANCHOR_CALL,

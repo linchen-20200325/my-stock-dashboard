@@ -26,6 +26,7 @@ R23.159：客戶核准的只有「官方 API 取得方向及單次合法真資�
 from __future__ import annotations
 
 import ast
+import re
 from pathlib import Path
 
 import pytest
@@ -87,14 +88,37 @@ def _import_targets(tree: ast.AST, skip: ast.AST | None = None) -> list[str]:
     return out
 
 
-def fact_service_exempt_node(tree: ast.Module) -> ast.ImportFrom | None:
+def _exempt_region_is_clean(text: str, node: ast.ImportFrom) -> bool:
+    """被豁免節點自身的**整段原文**（含其起訖行的整行，故行尾註解、`;` 後面的東西都在內）必須「只有」這條 import 本身：
+    - 區段內**不得出現 `#`**（任何註解，連 `# noqa` 都不行）；
+    - 扣掉 `from`／`import`／精確模組路徑／那三個名稱（完整詞）之後，只能剩空白、括號、逗號、續行反斜線。
+    因此括號多行裡的註解、字串式提及、多餘名稱、行尾註解、同行的其他陳述式，一律判為「區段不乾淨」→ 整條不豁免（走全掃轉紅）。
+    括號多行但沒有註解的合法寫法仍通過。"""
+    lines = re.split(r"\r\n|\r|\n", text)
+    try:
+        region = "\n".join(lines[node.lineno - 1:node.end_lineno])
+    except TypeError:
+        return False
+    if "#" in region:
+        return False
+    rest = re.sub(r"(?<![A-Za-z0-9_])(?:from|import)(?![A-Za-z0-9_])", " ", region)
+    rest = rest.replace(FACT_PARSER_MODULE, " ")
+    for name in FACT_ALLOWED_NAMES:
+        rest = re.sub(rf"(?<![A-Za-z0-9_]){name}(?![A-Za-z0-9_])", " ", rest)
+    return re.fullmatch(r"[\s(),\\]*", rest) is not None
+
+
+def fact_service_exempt_node(tree: ast.Module, text: str | None = None) -> ast.ImportFrom | None:
     """讀取層唯一可被豁免的那一條 import：**模組頂層** `from src.data.stock.twse_market_day import <恰為三名稱>`，無別名、非相對、非萬用字元。
-    只看 `tree.body`（函式／類別／if／try 內的巢狀 import 一律不是候選）；不符形狀＝回 None（整條不豁免，其文字照樣被全掃而轉紅）。"""
+    只看 `tree.body`（函式／類別／if／try 內的巢狀 import 一律不是候選）；不符形狀＝回 None（整條不豁免，其文字照樣被全掃而轉紅）。
+    給了 `text` 時另驗「被豁免區段自身」（`_exempt_region_is_clean`）：含 `#` 或多餘 token＝回 None（O-1314-d2 S1：只收緊）。"""
     for n in tree.body:
         if (isinstance(n, ast.ImportFrom) and n.level == 0 and n.module == FACT_PARSER_MODULE
                 and all(a.asname is None for a in n.names)
                 and len(n.names) == len(FACT_ALLOWED_NAMES)
                 and {a.name for a in n.names} == FACT_ALLOWED_NAMES):
+            if text is not None and not _exempt_region_is_clean(text, n):
+                return None
             return n
     return None
 
@@ -122,7 +146,7 @@ def scan_fact_service(text: str) -> list[str]:
         tree = ast.parse(text)
     except SyntaxError:
         return ["syntax"]
-    node = fact_service_exempt_node(tree)
+    node = fact_service_exempt_node(tree, text)
     rest = _text_without_node(text, node) if node is not None else text
     hits = [f"text:{name}" for name in MODULE_NAMES + EXTRA_TOKENS if name in rest]
     for tgt in _import_targets(tree, skip=node):
@@ -195,11 +219,12 @@ class TestRealRepoHasExactlyOneApprovedCaller:
         for rel, path in production_files(ROOT):
             if rel in OWN:
                 continue
-            tree = ast.parse(path.read_text(encoding="utf-8", errors="replace"))
+            src_text = path.read_text(encoding="utf-8", errors="replace")
+            tree = ast.parse(src_text)
             skip = None
             if rel == FACT_SERVICE_REL:
                 # 讀取層不是核准 caller：它只以「名稱白名單的頂層 ImportFrom」通過；扣掉那一條後不得再有任何對兩模組的 import。
-                skip = fact_service_exempt_node(tree)
+                skip = fact_service_exempt_node(tree, src_text)
                 assert skip is not None, "讀取層的精確 3 名稱頂層 ImportFrom 不見了（或被改形）"
                 fact_exempt_seen = True
             tgts = _import_targets(tree, skip=skip)
@@ -223,8 +248,9 @@ class TestRealRepoHasExactlyOneApprovedCaller:
         for rel, path in production_files(ROOT):
             if rel in OWN or rel in APPROVED_CALLERS:
                 continue
-            tree = ast.parse(path.read_text(encoding="utf-8", errors="replace"))
-            skip = fact_service_exempt_node(tree) if rel == FACT_SERVICE_REL else None
+            src_text = path.read_text(encoding="utf-8", errors="replace")
+            tree = ast.parse(src_text)
+            skip = fact_service_exempt_node(tree, src_text) if rel == FACT_SERVICE_REL else None
             for tgt in _import_targets(tree, skip=skip):
                 assert not any(n in tgt for n in MODULE_NAMES), (rel, tgt)
 
@@ -618,8 +644,9 @@ class TestFactServiceExemptionIsExact:
     def test_positive_control_the_real_fact_service_passes(self):
         text = _real_fact_text()
         tree = ast.parse(text)
-        node = fact_service_exempt_node(tree)
+        node = fact_service_exempt_node(tree, text)
         assert node is not None and node.module == FACT_PARSER_MODULE and node.level == 0
+        assert _exempt_region_is_clean(text, node)
         assert {a.name for a in node.names} == FACT_ALLOWED_NAMES and all(a.asname is None for a in node.names)
         assert scan_fact_service(text) == []
         assert [h for h in scan_callers(ROOT) if h[0] == FACT_SERVICE_REL] == []
@@ -634,6 +661,12 @@ class TestFactServiceExemptionIsExact:
         assert scan_callers(_mk_root(tmp_path, {FACT_SERVICE_REL: _FACT_IMPORT + "x = parse_fmtqik\n"})) == []
         multiline = "from src.data.stock.twse_market_day import (\n    ENDPOINT_FMTQIK, SOURCE_FMTQIK, parse_fmtqik,\n)\n"
         assert scan_callers(_mk_root(tmp_path / "m", {FACT_SERVICE_REL: multiline})) == []
+        one_per_line = "from src.data.stock.twse_market_day import (\n    ENDPOINT_FMTQIK,\n    SOURCE_FMTQIK,\n    parse_fmtqik\n)\n"
+        assert scan_callers(_mk_root(tmp_path / "o", {FACT_SERVICE_REL: one_per_line + "x = parse_fmtqik\n"})) == []
+        backslash = "from src.data.stock.twse_market_day import ENDPOINT_FMTQIK, \\\n    SOURCE_FMTQIK, parse_fmtqik\n"
+        assert scan_callers(_mk_root(tmp_path / "b", {FACT_SERVICE_REL: backslash})) == []
+        crlf = _FACT_IMPORT.replace("\n", "\r\n") + "x = 1\r\n"
+        assert scan_callers(_mk_root(tmp_path / "c", {FACT_SERVICE_REL: crlf})) == []
 
     @pytest.mark.parametrize("label,body", [
         # (a) 多 import twse_openapi_client
@@ -682,6 +715,24 @@ class TestFactServiceExemptionIsExact:
         ("i_relative_level_1", "from .twse_market_day import ENDPOINT_FMTQIK, SOURCE_FMTQIK, parse_fmtqik\n"),
         ("i_relative_level_3", "from ...data.stock.twse_market_day import ENDPOINT_FMTQIK, SOURCE_FMTQIK, parse_fmtqik\n"),
         ("i_importlib_string", _FACT_IMPORT + "import importlib\nm = importlib.import_module('src.data.stock.twse_market_day')\n"),
+        # (j) O-1314-d2 S1：被豁免節點「自身的原文區段」也要乾淨——區段內任何 `#`、字串式提及、多餘 token 都使整條不豁免
+        ("j_multiline_comment_mentions_client", "from src.data.stock.twse_market_day import (\n    ENDPOINT_FMTQIK,  # twse_openapi_client\n    SOURCE_FMTQIK, parse_fmtqik)\n"),
+        ("j_multiline_comment_mentions_fetch_endpoint", "from src.data.stock.twse_market_day import (\n    ENDPOINT_FMTQIK,  # fetch_endpoint\n    SOURCE_FMTQIK, parse_fmtqik)\n"),
+        ("j_multiline_comment_without_any_token", "from src.data.stock.twse_market_day import (\n    ENDPOINT_FMTQIK,  # 說明文字\n    SOURCE_FMTQIK, parse_fmtqik)\n"),
+        ("j_multiline_comment_noqa", "from src.data.stock.twse_market_day import (\n    ENDPOINT_FMTQIK,  # noqa\n    SOURCE_FMTQIK, parse_fmtqik)\n"),
+        ("j_multiline_bare_hash", "from src.data.stock.twse_market_day import (\n    ENDPOINT_FMTQIK,\n    #\n    SOURCE_FMTQIK, parse_fmtqik)\n"),
+        ("j_multiline_comment_on_the_closing_line", "from src.data.stock.twse_market_day import (\n    ENDPOINT_FMTQIK, SOURCE_FMTQIK, parse_fmtqik\n)  # twse_openapi_client\n"),
+        ("j_multiline_comment_on_the_opening_line", "from src.data.stock.twse_market_day import (  # twse_openapi_client\n    ENDPOINT_FMTQIK, SOURCE_FMTQIK, parse_fmtqik)\n"),
+        ("j_multiline_string_like_mention_is_a_syntax_error", "from src.data.stock.twse_market_day import (\n    ENDPOINT_FMTQIK, SOURCE_FMTQIK, parse_fmtqik, 'twse_openapi_client')\n"),
+        ("j_single_line_trailing_comment_mentions_client", _FACT_IMPORT.rstrip("\n") + "  # twse_openapi_client\n"),
+        ("j_single_line_trailing_noqa", _FACT_IMPORT.rstrip("\n") + "  # noqa\n"),
+        ("j_single_line_trailing_noqa_f401", _FACT_IMPORT.rstrip("\n") + "  # noqa: F401\n"),
+        ("j_single_line_trailing_plain_comment", _FACT_IMPORT.rstrip("\n") + "  # 解析器\n"),
+        ("j_semicolon_then_a_string_mentioning_client", _FACT_IMPORT.rstrip("\n") + "; NOTE = 'twse_openapi_client'\n"),
+        ("j_semicolon_then_an_unrelated_statement", _FACT_IMPORT.rstrip("\n") + "; y = 1\n"),
+        ("j_statement_before_on_the_same_line", "z = 0; " + _FACT_IMPORT),
+        ("j_hash_inside_the_region_crlf", _FACT_IMPORT.rstrip("\n").replace("\n", "\r\n") + "  # noqa\r\n"),
+        ("j_hash_with_a_lone_cr_newline", "from src.data.stock.twse_market_day import (\r    ENDPOINT_FMTQIK,  # x\r    SOURCE_FMTQIK, parse_fmtqik)\r"),
     ])
     def test_fact_service_variant_turns_red(self, tmp_path, label, body):
         hits = scan_callers(_mk_root(tmp_path, {FACT_SERVICE_REL: body}))
@@ -696,12 +747,45 @@ class TestFactServiceExemptionIsExact:
         ("append_comment_naming_the_client", lambda t: t + "\n# twse_openapi_client\n"),
         ("append_nested_late_import", lambda t: t + "\n\ndef _late():\n    " + _FACT_IMPORT + "    return 1\n"),
         ("append_star_import", lambda t: t + "\nfrom src.data.stock.twse_market_day import *\n"),
+        # O-1314-d2 S1：把真檔的單行 import 改寫成括號多行並加註解／行尾註解 → 轉紅
+        ("rewrite_multiline_with_comment_naming_the_client", lambda t: t.replace(
+            _FACT_IMPORT, "from src.data.stock.twse_market_day import (\n    ENDPOINT_FMTQIK,  # twse_openapi_client\n    SOURCE_FMTQIK, parse_fmtqik)\n", 1)),
+        ("rewrite_multiline_with_comment_naming_fetch_endpoint", lambda t: t.replace(
+            _FACT_IMPORT, "from src.data.stock.twse_market_day import (\n    ENDPOINT_FMTQIK,  # fetch_endpoint\n    SOURCE_FMTQIK, parse_fmtqik)\n", 1)),
+        ("rewrite_multiline_with_noqa", lambda t: t.replace(
+            _FACT_IMPORT, "from src.data.stock.twse_market_day import (\n    ENDPOINT_FMTQIK,  # noqa\n    SOURCE_FMTQIK, parse_fmtqik)\n", 1)),
+        ("trailing_noqa_on_the_single_line", lambda t: t.replace(_FACT_IMPORT, _FACT_IMPORT.rstrip("\n") + "  # noqa\n", 1)),
+        ("trailing_comment_naming_the_client_on_the_single_line", lambda t: t.replace(
+            _FACT_IMPORT, _FACT_IMPORT.rstrip("\n") + "  # twse_openapi_client\n", 1)),
     ])
     def test_mutating_the_real_fact_service_text_turns_red(self, label, mutate):
         base = _real_fact_text()
         mutated = mutate(base)
         assert mutated != base, f"突變沒有生效：{label}"
         assert scan_fact_service(mutated) != [], label
+
+    def test_rewriting_the_real_import_as_a_comment_free_multiline_still_passes(self):
+        text = _real_fact_text().replace(
+            _FACT_IMPORT, "from src.data.stock.twse_market_day import (\n    ENDPOINT_FMTQIK,\n    SOURCE_FMTQIK,\n    parse_fmtqik,\n)\n", 1)
+        assert text != _real_fact_text()
+        assert scan_fact_service(text) == []
+
+    def test_the_region_check_is_what_turns_the_comment_variants_red_not_the_token_scan_alone(self):
+        """對照：`# noqa`／無 token 的註解在「舊邏輯（只看 token）」下是漏網；新檢查讓它們紅（證明新檢查有牙）。"""
+        for body in ("from src.data.stock.twse_market_day import (\n    ENDPOINT_FMTQIK,  # noqa\n    SOURCE_FMTQIK, parse_fmtqik)\n",
+                     _FACT_IMPORT.rstrip("\n") + "  # noqa\n"):
+            tree = ast.parse(body)
+            old_style_node = fact_service_exempt_node(tree)                  # 不傳 text＝舊行為：節點照樣被豁免
+            assert old_style_node is not None
+            old_rest = _text_without_node(body, old_style_node)
+            assert not any(n in old_rest for n in MODULE_NAMES + EXTRA_TOKENS)  # 舊邏輯殘文沒有 token → 舊邏輯會放行
+            assert scan_fact_service(body) != []                               # 新邏輯：紅
+
+    def test_extra_tokens_do_not_overlap_the_three_exempt_names_or_the_module_leaf(self):
+        """區段合法出現的只有 module 名 twse_market_day 與那三個名稱；確認 EXTRA_TOKENS 與它們不重疊（否則完整詞處理不夠）。"""
+        legit = set(FACT_ALLOWED_NAMES) | {"twse_market_day"}
+        for tok in EXTRA_TOKENS + ("twse_openapi_client",):
+            assert not any(tok in w or w in tok for w in legit), tok
 
     def test_removing_the_exempt_statement_changes_nothing_else(self):
         """守衛有牙的另一面：真檔若沒有那條頂層 import（例如被改成巢狀），exempt 節點為 None。"""

@@ -15,7 +15,7 @@ import pytest
 
 import src.services.official_twse_cache_fact_service as fact_mod
 from src.data.stock.official_cache_store import (
-    CACHE_FILENAME_FMTQIK, DATASET_FMTQIK, SCHEMA_FMTQIK_CACHE, URL_FMTQIK_RECORDED,
+    BODY_FILENAME_FMTQIK, CACHE_FILENAME_FMTQIK, DATASET_FMTQIK, SCHEMA_FMTQIK_CACHE, URL_FMTQIK_RECORDED,
 )
 from src.data.stock.twse_market_day import ENDPOINT_FMTQIK, SOURCE_FMTQIK
 from src.services.official_twse_cache_fact_service import (
@@ -52,15 +52,33 @@ def _store(tmp_path, data: dict) -> None:
     _cache_path(tmp_path).write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
 
 
+def _body_path(tmp_path) -> Path:
+    return tmp_path / BODY_FILENAME_FMTQIK
+
+
+def _body(tmp_path) -> bytes:
+    return _body_path(tmp_path).read_bytes()
+
+
+def _store_body(tmp_path, raw: bytes) -> None:
+    _body_path(tmp_path).write_bytes(raw)
+
+
 def _read(tmp_path, today: date = TODAY) -> OfficialCloseFact:
     return get_official_close_fact(cache_dir=tmp_path, today=today)
 
 
 def _consistent(body: bytes, *, as_of: str, n_rows: int, fetched_at: str = "2030-03-05T10:00:00+00:00") -> dict:
-    """手工組一份「內部自洽」的快取檔（sha 與 body 相符），用來單獨測某一個欄位的比對。"""
+    """手工組一份「內部自洽」的中繼檔（sha／長度與 body 相符），用來單獨測某一個欄位的比對。"""
     return {"schema": SCHEMA_FMTQIK_CACHE, "endpoint_id": ENDPOINT_FMTQIK, "source": SOURCE_FMTQIK, "dataset": DATASET_FMTQIK,
             "url": URL_FMTQIK_RECORDED, "fetched_at": fetched_at, "as_of": as_of, "n_rows": n_rows,
-            "body_sha256": hashlib.sha256(body).hexdigest(), "body_text": body.decode("utf-8")}
+            "body_sha256": hashlib.sha256(body).hexdigest(), "body_bytes": len(body), "body_file": BODY_FILENAME_FMTQIK}
+
+
+def _store_consistent(tmp_path, body: bytes, **kw) -> None:
+    """原文檔（原樣位元組）＋自洽的中繼檔，一起寫。"""
+    _store_body(tmp_path, body)
+    _store(tmp_path, _consistent(body, **kw))
 
 
 # ═════════════════════ 缺檔／正常 ═════════════════════
@@ -94,9 +112,7 @@ class TestMissingAndOk:
     def test_every_call_reverifies_no_memory_cache(self, tmp_path):
         _produce(tmp_path)
         assert _read(tmp_path).ok
-        data = _load(tmp_path)
-        data["body_text"] = data["body_text"].replace("40010.75", "40011.75")
-        _store(tmp_path, data)
+        _store_body(tmp_path, _body(tmp_path).replace(b"40010.75", b"40011.75"))
         assert _read(tmp_path).reason == fact_mod.REASON_SHA256_MISMATCH      # 剛剛還 OK，改檔後立刻不 OK
 
     def test_the_default_dir_is_used_when_not_injected(self):
@@ -125,13 +141,21 @@ def _swap(data: dict, **kw) -> dict:
 
 class TestTamperIsInvalid:
     @pytest.mark.parametrize("label,mutate,reason", [
-        ("body_text_edited_keeping_sha", lambda d: _swap(d, body_text=d["body_text"].replace("40010.75", "50010.75")), fact_mod.REASON_SHA256_MISMATCH),
-        ("body_text_whitespace_edited", lambda d: _swap(d, body_text=d["body_text"] + " "), fact_mod.REASON_SHA256_MISMATCH),
         ("sha_replaced", lambda d: _swap(d, body_sha256="0" * 64), fact_mod.REASON_SHA256_MISMATCH),
         ("sha_uppercased", lambda d: _swap(d, body_sha256=d["body_sha256"].upper()), fact_mod.REASON_SHA256_MISMATCH),
         ("sha_truncated", lambda d: _swap(d, body_sha256=d["body_sha256"][:40]), fact_mod.REASON_SHA256_MISMATCH),
         ("sha_not_a_string", lambda d: _swap(d, body_sha256=123), fact_mod.REASON_BAD_FIELD_TYPE),
-        ("body_not_a_string", lambda d: _swap(d, body_text=["x"]), fact_mod.REASON_BAD_FIELD_TYPE),
+        ("body_file_not_a_string", lambda d: _swap(d, body_file=["x"]), fact_mod.REASON_BAD_FIELD_TYPE),
+        ("body_file_other_name", lambda d: _swap(d, body_file="other.json"), fact_mod.REASON_BODY_FILE_MISMATCH),
+        ("body_file_path_traversal", lambda d: _swap(d, body_file="../twse_fmtqik.body.json"), fact_mod.REASON_BODY_FILE_MISMATCH),
+        ("body_file_points_at_the_meta_itself", lambda d: _swap(d, body_file=CACHE_FILENAME_FMTQIK), fact_mod.REASON_BODY_FILE_MISMATCH),
+        ("body_bytes_claims_more", lambda d: _swap(d, body_bytes=d["body_bytes"] + 1), fact_mod.REASON_BODY_BYTES_MISMATCH),
+        ("body_bytes_claims_zero", lambda d: _swap(d, body_bytes=0), fact_mod.REASON_BODY_BYTES_MISMATCH),
+        ("body_bytes_is_a_bool", lambda d: _swap(d, body_bytes=True), fact_mod.REASON_BAD_FIELD_TYPE),
+        ("body_bytes_is_a_string", lambda d: _swap(d, body_bytes="10"), fact_mod.REASON_BAD_FIELD_TYPE),
+        ("body_text_still_embedded", lambda d: _swap(d, body_text="[]"), fact_mod.REASON_BAD_SCHEMA),
+        ("old_schema_v1_with_embedded_body", lambda d: {**{k: v for k, v in d.items() if k not in ("body_bytes", "body_file")},
+                                                       "schema": "official-twse-fmtqik-cache/1", "body_text": "[]"}, fact_mod.REASON_BAD_SCHEMA),
         ("schema_changed", lambda d: _swap(d, schema="other/9"), fact_mod.REASON_SCHEMA_MISMATCH),
         ("endpoint_changed", lambda d: _swap(d, endpoint_id="mi_5mins_hist"), fact_mod.REASON_ENDPOINT_MISMATCH),
         ("source_changed", lambda d: _swap(d, source="TWSE:openapi/other"), fact_mod.REASON_SOURCE_MISMATCH),
@@ -160,7 +184,8 @@ class TestTamperIsInvalid:
         """攻擊者連 body 與 sha 一起改成自洽：只要 as_of／n_rows 沒跟著改，重新解析就會抓到。"""
         _produce(tmp_path)
         forged = body_of([row("1190305", taiex="99999.5")])
-        _store(tmp_path, _swap(_load(tmp_path), body_text=forged.decode(), body_sha256=hashlib.sha256(forged).hexdigest()))
+        _store_body(tmp_path, forged)
+        _store(tmp_path, _swap(_load(tmp_path), body_sha256=hashlib.sha256(forged).hexdigest(), body_bytes=len(forged)))
         assert _read(tmp_path).reason == fact_mod.REASON_N_ROWS_MISMATCH       # 原檔宣稱 2 筆，重新解析只有 1 筆
 
     @pytest.mark.parametrize("raw", [b"{garbage", b"", b"[]", b'"x"', b"\xff\xfe", b'{"a": NaN}', b'{"a": 1, "a": 2}'])
@@ -182,7 +207,7 @@ class TestTamperIsInvalid:
         (body_of([row("1190306")]), "parse_invalid_data"),                         # 資料日晚於「今天」
     ])
     def test_a_self_consistent_but_unparseable_cache_is_invalid(self, tmp_path, body, reason):
-        _store(tmp_path, _consistent(body, as_of="2030-03-05", n_rows=1))
+        _store_consistent(tmp_path, body, as_of="2030-03-05", n_rows=1)
         f = _read(tmp_path)
         assert (f.state, f.reason, f.result) == (FACT_INVALID, reason, None)
 
@@ -205,7 +230,7 @@ class TestAsOfNotAfterFetchDay:
     AFTER = fact_mod.REASON_AS_OF_AFTER_FETCH
 
     def _check(self, tmp_path, *, row_date: str, as_of: str, fetched_at: str, today: date = TODAY):
-        _store(tmp_path, _consistent(body_of([row(row_date)]), as_of=as_of, n_rows=1, fetched_at=fetched_at))
+        _store_consistent(tmp_path, body_of([row(row_date)]), as_of=as_of, n_rows=1, fetched_at=fetched_at)
         return _read(tmp_path, today=today)
 
     def test_same_taipei_day_is_ok(self, tmp_path):
@@ -244,6 +269,79 @@ class TestAsOfNotAfterFetchDay:
     def test_the_producer_never_writes_such_a_cache(self, tmp_path):
         _produce(tmp_path)
         assert _read(tmp_path).ok
+
+
+# ═════════════════════ 原文檔（原樣位元組）與中繼檔的一致性 ═════════════════════
+class TestBodyFileConsistency:
+    def test_the_body_file_is_the_raw_bytes_and_the_meta_has_no_body_text(self, tmp_path):
+        _produce(tmp_path, VERBATIM_BODY)
+        assert _body(tmp_path) == VERBATIM_BODY                                  # CRLF、縮排、JSON 數字樣式逐位元組保留
+        meta = _load(tmp_path)
+        assert "body_text" not in meta and meta["body_file"] == BODY_FILENAME_FMTQIK
+        assert (meta["body_sha256"], meta["body_bytes"]) == (hashlib.sha256(VERBATIM_BODY).hexdigest(), len(VERBATIM_BODY))
+        assert _read(tmp_path).ok
+
+    def test_body_edited_keeping_the_meta_is_a_sha_mismatch(self, tmp_path):
+        _produce(tmp_path)
+        _store_body(tmp_path, _body(tmp_path).replace(b"40010.75", b"50010.75"))
+        assert _read(tmp_path).reason == fact_mod.REASON_SHA256_MISMATCH
+
+    def test_a_single_trailing_byte_changes_the_verdict(self, tmp_path):
+        _produce(tmp_path)
+        _store_body(tmp_path, _body(tmp_path) + b" ")
+        assert _read(tmp_path).reason == fact_mod.REASON_SHA256_MISMATCH
+
+    def test_missing_body_file_is_invalid_not_missing_and_never_a_value(self, tmp_path):
+        _produce(tmp_path)
+        _body_path(tmp_path).unlink()
+        f = _read(tmp_path)
+        assert (f.state, f.reason, f.result) == (FACT_INVALID, fact_mod.REASON_BODY_MISSING, None)
+
+    def test_unreadable_body_file_is_invalid(self, tmp_path):
+        _produce(tmp_path)
+        _body_path(tmp_path).unlink()
+        _body_path(tmp_path).mkdir()
+        f = _read(tmp_path)
+        assert (f.state, f.reason, f.result) == (FACT_INVALID, fact_mod.REASON_BODY_UNREADABLE, None)
+
+    def test_a_missing_meta_with_a_body_present_is_missing_not_ok(self, tmp_path):
+        _produce(tmp_path)
+        _cache_path(tmp_path).unlink()
+        assert _read(tmp_path).state == FACT_MISSING
+
+    def test_new_body_with_old_meta_is_invalid_never_ok(self, tmp_path):
+        """「原文已換、中繼沒跟上」：舊中繼＋新原文（內容自洽、能解析）→ sha256_mismatch，**不會**把新 body 當成舊 meta 而回 ok。"""
+        _produce(tmp_path)
+        old_meta = _load(tmp_path)
+        new_body = body_of([row("1190304"), row("1190305", taiex="40099.5", change="88.75")])
+        _store_body(tmp_path, new_body)
+        assert _load(tmp_path) == old_meta
+        f = _read(tmp_path)
+        assert (f.state, f.reason, f.result) == (FACT_INVALID, fact_mod.REASON_SHA256_MISMATCH, None)
+
+    def test_new_meta_with_old_body_is_invalid_never_ok(self, tmp_path):
+        """反方向：新中繼（對應另一份原文）＋舊原文 → sha256_mismatch。"""
+        _produce(tmp_path)
+        old_body = _body(tmp_path)
+        new_body = body_of([row("1190304"), row("1190305", taiex="40099.5", change="88.75")])
+        _store(tmp_path, _consistent(new_body, as_of="2030-03-05", n_rows=2))
+        assert _body(tmp_path) == old_body
+        assert _read(tmp_path).reason == fact_mod.REASON_SHA256_MISMATCH
+
+    def test_same_length_different_body_is_still_a_sha_mismatch_not_a_bytes_mismatch(self, tmp_path):
+        _produce(tmp_path)
+        raw = _body(tmp_path)
+        _store_body(tmp_path, raw.replace(b"40010.75", b"40010.76"))
+        assert len(_body(tmp_path)) == len(raw) and _read(tmp_path).reason == fact_mod.REASON_SHA256_MISMATCH
+
+    def test_the_body_file_name_comes_from_the_constant_never_from_the_meta(self, tmp_path):
+        """meta 的 body_file 指向另一個（內容有效的）檔案：不得被拿去開檔（路徑注入）。"""
+        _produce(tmp_path)
+        (tmp_path / "decoy.json").write_bytes(_body(tmp_path))
+        _store(tmp_path, _swap(_load(tmp_path), body_file="decoy.json"))
+        assert _read(tmp_path).reason == fact_mod.REASON_BODY_FILE_MISMATCH
+        _body_path(tmp_path).unlink()                                            # 真原文檔不在：仍是檔名不符，而不是去讀 decoy
+        assert _read(tmp_path).reason == fact_mod.REASON_BODY_FILE_MISMATCH
 
 
 class TestFactInvariants:
@@ -314,9 +412,34 @@ class TestScope:
 # ═════════════════════ 突變：拿掉防線，場景必須轉紅 ═════════════════════
 def _sha_check(mod, tmp_path) -> bool:
     _produce(tmp_path)
-    d = _load(tmp_path)
-    d["body_text"] = d["body_text"].replace("40010.75", "50010.75")
-    _store(tmp_path, d)
+    _store_body(tmp_path, _body(tmp_path).replace(b"40010.75", b"50010.75"))
+    return mod.get_official_close_fact(cache_dir=tmp_path, today=TODAY).ok is False
+
+
+def _new_body_old_meta_check(mod, tmp_path) -> bool:
+    """新原文（自洽、可解析、as_of／n_rows 與舊中繼相同）＋舊中繼：只有 sha 比對能抓到。"""
+    _produce(tmp_path)
+    _store_body(tmp_path, _body(tmp_path).replace(b"40010.75", b"40011.75"))             # 同長度：只有 sha 比對抓得到（長度、as_of、n_rows 都相同）
+    return mod.get_official_close_fact(cache_dir=tmp_path, today=TODAY).ok is False
+
+
+def _body_missing_check(mod, tmp_path) -> bool:
+    _produce(tmp_path)
+    _body_path(tmp_path).unlink()
+    f = mod.get_official_close_fact(cache_dir=tmp_path, today=TODAY)
+    return f.ok is False and (f.state, f.reason) == (FACT_INVALID, "body_missing")
+
+
+def _body_bytes_check(mod, tmp_path) -> bool:
+    _produce(tmp_path)
+    _store(tmp_path, _swap(_load(tmp_path), body_bytes=1))
+    return mod.get_official_close_fact(cache_dir=tmp_path, today=TODAY).ok is False
+
+
+def _body_file_check(mod, tmp_path) -> bool:
+    _produce(tmp_path)
+    (tmp_path / "decoy.json").write_bytes(_body(tmp_path))
+    _store(tmp_path, _swap(_load(tmp_path), body_file="decoy.json"))                       # 真原文檔仍在、內容有效：只有「檔名檢查」能擋
     return mod.get_official_close_fact(cache_dir=tmp_path, today=TODAY).ok is False
 
 
@@ -333,7 +456,7 @@ def _n_rows_check(mod, tmp_path) -> bool:
 
 
 def _reparse_check(mod, tmp_path) -> bool:
-    _store(tmp_path, _consistent(body_of([row("1190305", taiex="")]), as_of="2030-03-05", n_rows=1))
+    _store_consistent(tmp_path, body_of([row("1190305", taiex="")]), as_of="2030-03-05", n_rows=1)
     return mod.get_official_close_fact(cache_dir=tmp_path, today=TODAY).ok is False
 
 
@@ -345,13 +468,13 @@ def _source_check(mod, tmp_path) -> bool:
 
 def _future_check(mod, tmp_path) -> bool:
     """資料列本身在「今天」之前（重新解析會通過），但 fetched_at（台北 2030-03-05）晚於「今天」（2030-03-04）：只有 fetched_at 檢查能抓到。"""
-    _store(tmp_path, _consistent(body_of([row("1190304")]), as_of="2030-03-04", n_rows=1))
+    _store_consistent(tmp_path, body_of([row("1190304")]), as_of="2030-03-04", n_rows=1)
     return mod.get_official_close_fact(cache_dir=tmp_path, today=date(2030, 3, 4)).ok is False
 
 
 def _as_of_after_fetch_check(mod, tmp_path) -> bool:
     """資料列與宣稱自洽、fetched_at 也不在未來，**只有** as_of（03-05）晚於抓取台北日（03-04）：只有該檢查能抓到。"""
-    _store(tmp_path, _consistent(body_of([row("1190305")]), as_of="2030-03-05", n_rows=1, fetched_at="2030-03-04T10:00:00+00:00"))
+    _store_consistent(tmp_path, body_of([row("1190305")]), as_of="2030-03-05", n_rows=1, fetched_at="2030-03-04T10:00:00+00:00")
     return mod.get_official_close_fact(cache_dir=tmp_path, today=TODAY).ok is False
 
 
@@ -371,7 +494,8 @@ def _schema_check(mod, tmp_path) -> bool:
     return mod.get_official_close_fact(cache_dir=tmp_path, today=TODAY).ok is False
 
 
-_FACT_SCENARIOS = {"sha": _sha_check, "as_of": _as_of_check, "n_rows": _n_rows_check, "reparse": _reparse_check, "source": _source_check,
+_FACT_SCENARIOS = {"sha": _sha_check, "new_body_old_meta": _new_body_old_meta_check, "body_missing": _body_missing_check,
+                   "body_bytes": _body_bytes_check, "body_file": _body_file_check, "as_of": _as_of_check, "n_rows": _n_rows_check, "reparse": _reparse_check, "source": _source_check,
                    "future": _future_check, "as_of_after_fetch": _as_of_after_fetch_check, "corrupt": _corrupt_check, "missing": _missing_check, "schema": _schema_check}
 
 
@@ -382,6 +506,10 @@ class TestFactMutations:
 
     @pytest.mark.parametrize("label,scenario,old,new", [
         ("sha_not_rechecked", "sha", "hashlib.sha256(body).hexdigest() != claimed_sha", "False"),
+        ("sha_not_rechecked_new_body_old_meta", "new_body_old_meta", "hashlib.sha256(body).hexdigest() != claimed_sha", "False"),
+        ("body_missing_not_detected", "body_missing", "    if body_read.state == READ_MISSING:\n", "    if False:\n"),
+        ("body_bytes_not_checked", "body_bytes", "    if body_bytes != len(body):\n", "    if False:\n"),
+        ("body_file_name_from_the_meta", "body_file", '    if data["body_file"] != BODY_FILENAME_FMTQIK:', "    if False:"),
         ("sha_regex_and_compare_dropped", "sha", '    if _SHA256_RE.fullmatch(claimed_sha) is None or hashlib.sha256(body).hexdigest() != claimed_sha:\n',
          "    if False:\n"),
         ("as_of_trusted_from_file", "as_of", '    if data["as_of"] != result.as_of.isoformat():\n', "    if False:\n"),

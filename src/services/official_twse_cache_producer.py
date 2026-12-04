@@ -29,11 +29,16 @@
 
 **失敗不覆寫快取**：只有「取得成功＋解析通過」才改寫快取檔；任何失敗只動帳本、保留舊快取。缺值不補 0。
 
-快取檔（`data_cache/official/twse_fmtqik.json`）欄位
-===================================================
-`schema`／`endpoint_id`／`source`／`dataset`（`data.gov.tw:dataset:11672`）／`url`／`fetched_at`（UTC ISO；抓取時間，**不是發布時間**）／
-`as_of`（解析後最後一列資料日 ISO）／`n_rows`／`body_sha256`／`body_text`（**官方原文逐字，不改值、不重排、不轉單位**）。
-讀取端（`official_twse_cache_fact_service`）會重算 sha256 並重新解析，任何不符判 invalid。
+快取檔配置（兩個檔；原文與中繼資料分開）
+=========================================
+- **原文檔** `data_cache/official/twse_fmtqik.body.json`：收到的官方回應**原樣位元組**（`bytes(fetched.body)`，不重新序列化、不轉碼、不改任何值），原子寫入。
+- **中繼檔** `data_cache/official/twse_fmtqik.json`（schema `official-twse-fmtqik-cache/2`）：`schema`／`endpoint_id`／`source`／`dataset`（`data.gov.tw:dataset:11672`）／
+  `url`／`fetched_at`（UTC ISO；抓取時間，**不是發布時間**）／`as_of`（解析後最後一列資料日 ISO）／`n_rows`／`body_sha256`／`body_bytes`（原文長度）／`body_file`（原文檔檔名）。
+  **不含原文**。
+- **寫入順序**：先原文、後中繼（中繼檔是「已就緒」的指標）。**任一寫失敗＝`cache_write_failed`（不宣稱成功）**。中繼寫失敗時，producer 盡力把原文檔還原成寫入前的狀態
+  （原本有＝寫回舊位元組；原本沒有＝刪除），使舊的一對檔案維持彼此一致；`reason` 固定碼：`body_restored`／`body_restore_failed`（還原本身也失敗）。
+- **不一致一律由讀取層判 invalid**（`official_twse_cache_fact_service` 重算原文 sha256 與中繼檔比對）：原文已換而中繼寫失敗（且還原也失敗）、或行程崩潰在兩次寫入之間——
+  新原文配舊中繼（或反之）**不會**回 ok，而是 `sha256_mismatch`。讀取端會重算 sha256 並重新解析，任何不符判 invalid。
 
 時鐘
 ====
@@ -46,6 +51,8 @@
   claim 檔不自動清除（檔名含台北日，非當日的舊檔不再被讀）；暫存目錄被清空（例如重開機）時，同日認領資格會重置，此時仍有帳本擋（若帳本已記到）。
 - **claim 後重讀帳本**是第二道保險，不是鎖：它擋的是「第一次讀帳之後、認領之前，別的行程已寫完帳」，以及 claim 檔遺失（暫存目錄被清、不同暫存目錄）但帳本已記的情形。
   重讀與寫入 `in_flight` 之間沒有額外的鎖（同機同日的 claim 本身只有一個持有者，擋住同機並行）；跨 runner／跨暫存目錄的並行仍只靠 workflow 層檢查。
+- **兩檔寫入不是單一交易**：先原文後中繼之間若行程崩潰（或中繼寫失敗且還原也失敗），磁碟上會是「新原文＋舊中繼」；讀取層判 invalid（`sha256_mismatch`），**不會**當成 ok。
+  但發布 helper 若在這種狀態下被觸發，會把這組不一致的檔案一起發佈——同樣會被讀取層判 invalid（fail loud），需要人工看（`cache_write_failed` 退出碼 2 已提示）。
 - **快取已寫入但最終帳本沒記**（`ledger_record_failed`）：帳上仍有 write-ahead 的 `in_flight`，且 claim 檔存在，因此**同日再嘗試不會 GET**；
   快取檔可能已是新資料，但本輪退出碼為 2、狀態不是 `updated`，需人工看（不由程式自動補記）。
 - 帳本只存在 `data_cache/official/`；在 GitHub Actions 的臨時 runner 上，帳本隨 PR 合併才進 main——**兩次 dispatch 之間若前一個資料 PR 尚未合併，
@@ -59,8 +66,8 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
 from src.data.stock.official_cache_store import (
-    DATASET_FMTQIK, READ_CORRUPT, SCHEMA_FMTQIK_CACHE, URL_FMTQIK_RECORDED, LedgerEntry, append_ledger, claim_taipei_day, read_ledger,
-    release_taipei_day_claim, write_cache_atomic,
+    BODY_FILENAME_FMTQIK, DATASET_FMTQIK, READ_CORRUPT, READ_OK, SCHEMA_FMTQIK_CACHE, URL_FMTQIK_RECORDED, LedgerEntry, append_ledger,
+    claim_taipei_day, read_bytes_file, read_ledger, release_taipei_day_claim, restore_bytes_atomic, write_bytes_atomic, write_cache_atomic,
 )
 from src.data.stock.twse_market_day import ENDPOINT_FMTQIK, parse_fmtqik
 from src.data.stock.twse_openapi_client import ERR_REJECTED, fetch_endpoint
@@ -170,6 +177,35 @@ def _stamp(moment_utc: datetime) -> str:
     return moment_utc.isoformat()
 
 
+#: `_write_body_then_meta` 的固定原因碼（回傳給 `ProducerResult.reason`）。
+REASON_BODY_RESTORED = "body_restored"
+REASON_BODY_RESTORE_FAILED = "body_restore_failed"
+
+
+def _write_body_then_meta(body: bytes, meta: dict, cache_dir: object) -> str | None:
+    """先寫原文檔、後寫中繼檔。成功＝None；失敗＝固定原因碼字串（可能是空字串＝原文檔就沒寫成，舊的一對檔案原封未動）。
+
+    - 原文檔寫失敗：原子寫入保證不動舊檔 → 回 ""（無還原動作）。
+    - 中繼檔寫失敗（此時原文檔已是新的）：盡力把原文檔還原成寫入前的狀態；還原成功＝`body_restored`、還原也失敗＝`body_restore_failed`
+      （此時磁碟是新原文＋舊中繼，讀取層會判 `sha256_mismatch`，不會回 ok）。
+    """
+    previous = read_bytes_file(BODY_FILENAME_FMTQIK, cache_dir=cache_dir)
+    previous_bytes = previous.data if previous.state == READ_OK else None
+    try:
+        write_bytes_atomic(body, BODY_FILENAME_FMTQIK, cache_dir=cache_dir)
+    except (OSError, ValueError):
+        return ""
+    try:
+        write_cache_atomic(meta, cache_dir=cache_dir)
+    except (OSError, ValueError):
+        try:
+            restore_bytes_atomic(previous_bytes, BODY_FILENAME_FMTQIK, cache_dir=cache_dir)
+        except (OSError, ValueError):
+            return REASON_BODY_RESTORE_FAILED
+        return REASON_BODY_RESTORED
+    return None
+
+
 def _ledger_gate(cache_dir: object, day_iso: str) -> ProducerResult | None:
     """讀一次帳本並套用閘門：損壞→`ledger_unreadable`；時鐘倒退→`clock_regressed`；同日已有嘗試→`already_attempted_today`；都沒有→None（放行）。"""
     ledger = read_ledger(cache_dir=cache_dir)
@@ -251,7 +287,7 @@ def _update(moment: datetime, *, cache_dir: object, fetch: object, dry_run: bool
                               ledger_recorded=_record(result.error_code))
 
     body = bytes(fetched.body)
-    payload = {
+    meta = {
         "schema": SCHEMA_FMTQIK_CACHE,
         "endpoint_id": result.endpoint_id,
         "source": result.source,
@@ -261,15 +297,16 @@ def _update(moment: datetime, *, cache_dir: object, fetch: object, dry_run: bool
         "as_of": result.as_of.isoformat(),
         "n_rows": result.n_rows_received,
         "body_sha256": hashlib.sha256(body).hexdigest(),
-        "body_text": body.decode("utf-8"),                   # 官方原文逐字（解析已證明是合法 UTF-8）
+        "body_bytes": len(body),
+        "body_file": BODY_FILENAME_FMTQIK,
     }
-    try:
-        write_cache_atomic(payload, cache_dir=cache_dir)
-    except (OSError, ValueError):
+    write_failed = _write_body_then_meta(body, meta, cache_dir)
+    if write_failed is not None:
         return ProducerResult(status=STATUS_CACHE_WRITE_FAILED, taipei_day=day_iso, attempted=True,
-                              outcome=OUTCOME_CACHE_WRITE_FAILED, ledger_recorded=_record(OUTCOME_CACHE_WRITE_FAILED))
+                              outcome=OUTCOME_CACHE_WRITE_FAILED, ledger_recorded=_record(OUTCOME_CACHE_WRITE_FAILED),
+                              reason=write_failed or None)
     recorded = _record(OUTCOME_OK)
     # 快取已寫入、但最終結果沒進帳本＝不得回報成功（帳上仍有 in_flight、claim 檔仍在，同日不會重打；需人工看）
     status = STATUS_UPDATED if recorded else STATUS_LEDGER_RECORD_FAILED
     return ProducerResult(status=status, taipei_day=day_iso, attempted=True, outcome=OUTCOME_OK, wrote_cache=True,
-                          ledger_recorded=recorded, as_of=payload["as_of"], n_rows=result.n_rows_received)
+                          ledger_recorded=recorded, as_of=meta["as_of"], n_rows=result.n_rows_received)

@@ -14,7 +14,8 @@ import pytest
 import src.data.stock.official_cache_store as store
 from src.data.stock.official_cache_store import (
     CACHE_FILENAME_FMTQIK, LEDGER_FILENAME_FMTQIK, LEDGER_MAX_ENTRIES, READ_CORRUPT, READ_MISSING, READ_OK, SCHEMA_ATTEMPT_LEDGER,
-    LedgerEntry, append_ledger, claim_taipei_day, read_cache, read_ledger, release_taipei_day_claim, write_cache_atomic,
+    BODY_FILENAME_FMTQIK, LedgerEntry, append_ledger, claim_taipei_day, read_bytes_file, read_cache, read_ledger, release_taipei_day_claim,
+    restore_bytes_atomic, write_bytes_atomic, write_cache_atomic,
 )
 from tests._official_twse_testkit import block_network, drop_mutant, isolate_default_cache_dir, load_mutant  # noqa: F401  (autouse fixtures)
 
@@ -246,6 +247,59 @@ class TestLedger:
         assert _tmp_files(tmp_path) == []
 
 
+# ═════════════════════ 原文檔（原樣位元組）═════════════════════
+RAW = b'[\r\n  {"Date": "1190304", "TAIEX": "40000.50"},\r\n  {"Date":"1190305","TAIEX":40010.70}\r\n]\r\n\xe4\xb8\xad'   # CRLF、縮排、數字尾端 0、UTF-8 多位元組
+
+
+class TestBodyBytesFile:
+    def test_bytes_round_trip_is_byte_identical_no_reserialisation(self, tmp_path):
+        path = write_bytes_atomic(RAW, cache_dir=tmp_path)
+        assert path == tmp_path / BODY_FILENAME_FMTQIK and path.read_bytes() == RAW
+        got = read_bytes_file(cache_dir=tmp_path)
+        assert (got.state, got.data, got.reason) == (READ_OK, RAW, None)
+
+    def test_non_json_bytes_are_stored_as_is(self, tmp_path):
+        write_bytes_atomic(b"\xff\xfe not json", cache_dir=tmp_path)                 # 本檔不驗內容
+        assert read_bytes_file(cache_dir=tmp_path).data == b"\xff\xfe not json"
+
+    def test_missing_is_missing_and_a_directory_is_corrupt(self, tmp_path):
+        assert read_bytes_file(cache_dir=tmp_path).state == READ_MISSING
+        (tmp_path / BODY_FILENAME_FMTQIK).mkdir()
+        got = read_bytes_file(cache_dir=tmp_path)
+        assert (got.state, got.data) == (READ_CORRUPT, None)
+
+    def test_a_failed_replace_leaves_the_old_bytes_and_no_tmp(self, tmp_path, monkeypatch):
+        write_bytes_atomic(b"old", cache_dir=tmp_path)
+        monkeypatch.setattr(os, "replace", lambda *a, **k: (_ for _ in ()).throw(OSError("fake")))
+        with pytest.raises(OSError):
+            write_bytes_atomic(b"new", cache_dir=tmp_path)
+        assert (tmp_path / BODY_FILENAME_FMTQIK).read_bytes() == b"old" and _tmp_files(tmp_path) == []
+
+    @pytest.mark.parametrize("bad", ["text", None, 1, ["x"]])
+    def test_only_bytes_are_accepted(self, tmp_path, bad):
+        with pytest.raises(ValueError):
+            write_bytes_atomic(bad, cache_dir=tmp_path)                                 # type: ignore[arg-type]
+
+    @pytest.mark.parametrize("name", ["../x.json", "a/b.json", "x.txt", "", ".hidden.json"])
+    def test_file_names_are_validated(self, tmp_path, name):
+        with pytest.raises(ValueError):
+            write_bytes_atomic(b"x", name, cache_dir=tmp_path)
+        with pytest.raises(ValueError):
+            read_bytes_file(name, cache_dir=tmp_path)
+
+    def test_restore_writes_the_previous_bytes_back_or_removes_the_file(self, tmp_path):
+        write_bytes_atomic(b"old", cache_dir=tmp_path)
+        write_bytes_atomic(b"new", cache_dir=tmp_path)
+        restore_bytes_atomic(b"old", cache_dir=tmp_path)
+        assert (tmp_path / BODY_FILENAME_FMTQIK).read_bytes() == b"old"
+        restore_bytes_atomic(None, cache_dir=tmp_path)
+        assert not (tmp_path / BODY_FILENAME_FMTQIK).exists()
+        restore_bytes_atomic(None, cache_dir=tmp_path)                                   # 已不存在也不 raise
+
+    def test_the_meta_filename_and_the_body_filename_are_different_files(self):
+        assert BODY_FILENAME_FMTQIK != CACHE_FILENAME_FMTQIK and BODY_FILENAME_FMTQIK.endswith(".json")
+
+
 # ═════════════════════ 同台北日 claim（原子認領）═════════════════════
 class TestDayClaim:
     def test_first_claim_wins_and_every_later_claim_of_the_same_day_loses(self, tmp_path):
@@ -396,6 +450,28 @@ def _name_scenario(mod, tmp_path) -> bool:
     return False
 
 
+def _bytes_atomic_scenario(mod, tmp_path) -> bool:
+    """原樣位元組寫入且替換失敗時舊檔不變、不留 tmp。"""
+    mod.write_bytes_atomic(RAW, cache_dir=tmp_path)
+    if mod.read_bytes_file(cache_dir=tmp_path).data != RAW:
+        return False
+    real = os.replace
+    os.replace = lambda *a, **k: (_ for _ in ()).throw(OSError("fake"))
+    try:
+        try:
+            mod.write_bytes_atomic(b"new", cache_dir=tmp_path)
+        except OSError:
+            pass
+    finally:
+        os.replace = real
+    return (tmp_path / BODY_FILENAME_FMTQIK).read_bytes() == RAW and _tmp_files(tmp_path) == []
+
+
+def _bytes_verbatim_scenario(mod, tmp_path) -> bool:
+    mod.write_bytes_atomic(RAW, cache_dir=tmp_path)
+    return (tmp_path / BODY_FILENAME_FMTQIK).read_bytes() == RAW
+
+
 def _claim_scenario(mod, tmp_path) -> bool:
     mod.CLAIM_DIR = tmp_path / "claims"                         # 突變模組是獨立命名空間，要自己指向拋棄式目錄
     return mod.claim_taipei_day("2030-03-05", cache_dir=tmp_path) is True and mod.claim_taipei_day("2030-03-05", cache_dir=tmp_path) is False
@@ -412,7 +488,7 @@ def _unreadable_scenario(mod, tmp_path) -> bool:
 
 class TestStoreMutations:
     @pytest.mark.parametrize("scenario", [_atomic_scenario, _trim_scenario, _corrupt_scenario, _name_scenario, _missing_scenario,
-                                          _unreadable_scenario, _claim_scenario])
+                                          _unreadable_scenario, _claim_scenario, _bytes_atomic_scenario, _bytes_verbatim_scenario])
     def test_the_real_module_passes_every_scenario(self, tmp_path, scenario):
         assert scenario(store, tmp_path) is True
 
@@ -428,6 +504,9 @@ class TestStoreMutations:
          "if False:\n        raise ValueError"),
         ("corrupt_read_reported_as_missing", _corrupt_scenario, "        return READ_CORRUPT, None, REASON_NOT_JSON\n",
          "        return READ_MISSING, None, None\n"),
+        ("bytes_not_written_verbatim", _bytes_verbatim_scenario, "    return _write_bytes_atomic_to(_dir(cache_dir), _checked_name(filename), bytes(data))\n",
+         "    return _write_bytes_atomic_to(_dir(cache_dir), _checked_name(filename), bytes(data).replace(b\"\\r\\n\", b\"\\n\"))\n"),
+        ("bytes_write_not_atomic", _bytes_atomic_scenario, "        os.replace(tmp_name, target)\n", "        target.write_bytes(data)\n"),
         ("claim_not_exclusive", _claim_scenario, "os.O_CREAT | os.O_EXCL | os.O_WRONLY", "os.O_CREAT | os.O_WRONLY"),
         ("claim_exists_read_as_win", _claim_scenario, "    except FileExistsError:\n        return False\n", "    except FileExistsError:\n        return True\n"),
         ("filename_not_validated", _name_scenario, "    if not isinstance(filename, str) or _FILENAME_RE.fullmatch(filename) is None:\n        raise ValueError",

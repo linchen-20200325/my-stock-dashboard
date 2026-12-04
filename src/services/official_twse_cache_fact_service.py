@@ -1,6 +1,6 @@
 """src/services/official_twse_cache_fact_service.py — 官方 11672 FMTQIK 本地快取的「讀取＋重驗」L3 服務（P1 第一切片 S1；**不含 UI2 接線**）。
 
-職責（一句話）：讀 `data_cache/official/twse_fmtqik.json`，**重算 sha256＋重新解析官方原文**，回一份不可變的事實（Fact）；
+職責（一句話）：讀中繼檔 `data_cache/official/twse_fmtqik.json` 與原文檔 `twse_fmtqik.body.json`（收到的原樣位元組），**重算原文 sha256＋重新解析官方原文**，回一份不可變的事實（Fact）；
 任何環節不符都回 `invalid`（附固定原因碼），缺檔回 `missing`——**不補值、不用 0、不信任快取檔自己宣稱的 as_of／n_rows**。
 
 邊界
@@ -13,8 +13,9 @@
 
 重驗順序（先失敗者勝；每次呼叫都重驗，無記憶體快取）
 ==================================================
-缺檔 → `missing`；讀不到／非 JSON／非物件 → `invalid(cache_unreadable)`；欄位集合不符 → `bad_schema`；schema／endpoint／source／dataset／url 任一不符 → 對應原因碼；
-`body_sha256` 與 `body_text` 重算不符 → `sha256_mismatch`；`fetched_at` 非 aware ISO 或晚於「今天」→ 對應原因碼；重新解析不是 OK → `parse_<原因>`；
+中繼檔缺 → `missing`；讀不到／非 JSON／非物件 → `invalid(cache_unreadable)`；欄位集合不符 → `bad_schema`；schema／endpoint／source／dataset／url 任一不符 → 對應原因碼；
+`body_file` 不是固定檔名 → `body_file_mismatch`（**絕不依檔內給的檔名去開檔**）；原文檔缺 → `body_missing`、讀不到 → `body_unreadable`；
+原文位元組重算 sha256 與中繼檔 `body_sha256` 不符 → `sha256_mismatch`（**新原文配舊中繼、或反之，都落在這裡，不會回 ok**）；原文長度與 `body_bytes` 不符 → `body_bytes_mismatch`；`fetched_at` 非 aware ISO 或晚於「今天」→ 對應原因碼；重新解析不是 OK → `parse_<原因>`；
 重新解析的 as_of／n_rows 與檔內宣稱不符 → `as_of_mismatch`／`n_rows_mismatch`；
 `as_of` 的台北日晚於 `fetched_at` 的台北日（資料日在抓取日之後＝不可能）→ `as_of_after_fetch_day`。
 """
@@ -27,7 +28,8 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
 from src.data.stock.official_cache_store import (
-    CACHE_FILENAME_FMTQIK, DATASET_FMTQIK, READ_CORRUPT, READ_MISSING, SCHEMA_FMTQIK_CACHE, URL_FMTQIK_RECORDED, read_cache,
+    BODY_FILENAME_FMTQIK, CACHE_FILENAME_FMTQIK, DATASET_FMTQIK, READ_CORRUPT, READ_MISSING, SCHEMA_FMTQIK_CACHE, URL_FMTQIK_RECORDED,
+    read_bytes_file, read_cache,
 )
 from src.data.stock.twse_market_day import ENDPOINT_FMTQIK, SOURCE_FMTQIK, parse_fmtqik
 
@@ -47,6 +49,10 @@ REASON_DATASET_MISMATCH = "dataset_mismatch"
 REASON_URL_MISMATCH = "url_mismatch"
 REASON_BAD_FIELD_TYPE = "bad_field_type"
 REASON_SHA256_MISMATCH = "sha256_mismatch"
+REASON_BODY_FILE_MISMATCH = "body_file_mismatch"
+REASON_BODY_MISSING = "body_missing"
+REASON_BODY_UNREADABLE = "body_unreadable"
+REASON_BODY_BYTES_MISMATCH = "body_bytes_mismatch"
 REASON_BAD_FETCHED_AT = "bad_fetched_at"
 REASON_FETCHED_IN_FUTURE = "fetched_at_in_future"
 REASON_AS_OF_MISMATCH = "as_of_mismatch"
@@ -54,7 +60,8 @@ REASON_AS_OF_AFTER_FETCH = "as_of_after_fetch_day"
 REASON_N_ROWS_MISMATCH = "n_rows_mismatch"
 REASON_PARSE_PREFIX = "parse_"
 
-_EXPECTED_KEYS = frozenset({"schema", "endpoint_id", "source", "dataset", "url", "fetched_at", "as_of", "n_rows", "body_sha256", "body_text"})
+_EXPECTED_KEYS = frozenset({"schema", "endpoint_id", "source", "dataset", "url", "fetched_at", "as_of", "n_rows", "body_sha256", "body_bytes",
+                            "body_file"})
 _SHA256_RE = re.compile(r"[0-9a-f]{64}")
 _TAIPEI_TZ = timezone(timedelta(hours=8))
 
@@ -115,12 +122,13 @@ def _verify(today: date, *, cache_dir: object) -> OfficialCloseFact:
     data = read.data
     if set(data.keys()) != _EXPECTED_KEYS:
         return _invalid(REASON_BAD_SCHEMA)
-    for key in ("schema", "endpoint_id", "source", "dataset", "url", "fetched_at", "as_of", "body_sha256", "body_text"):
+    for key in ("schema", "endpoint_id", "source", "dataset", "url", "fetched_at", "as_of", "body_sha256", "body_file"):
         if not isinstance(data[key], str):
             return _invalid(REASON_BAD_FIELD_TYPE)
-    n_rows = data["n_rows"]
-    if isinstance(n_rows, bool) or not isinstance(n_rows, int):
-        return _invalid(REASON_BAD_FIELD_TYPE)
+    n_rows, body_bytes = data["n_rows"], data["body_bytes"]
+    for count in (n_rows, body_bytes):
+        if isinstance(count, bool) or not isinstance(count, int):
+            return _invalid(REASON_BAD_FIELD_TYPE)
     for key, expected, reason in (("schema", SCHEMA_FMTQIK_CACHE, REASON_SCHEMA_MISMATCH),
                                   ("endpoint_id", ENDPOINT_FMTQIK, REASON_ENDPOINT_MISMATCH),
                                   ("source", SOURCE_FMTQIK, REASON_SOURCE_MISMATCH),
@@ -128,13 +136,19 @@ def _verify(today: date, *, cache_dir: object) -> OfficialCloseFact:
                                   ("url", URL_FMTQIK_RECORDED, REASON_URL_MISMATCH)):
         if data[key] != expected:
             return _invalid(reason)
-    try:
-        body = data["body_text"].encode("utf-8")
-    except UnicodeEncodeError:
-        return _invalid(REASON_BAD_FIELD_TYPE)
+    if data["body_file"] != BODY_FILENAME_FMTQIK:                # 開檔用本檔常數，不用檔內給的名字
+        return _invalid(REASON_BODY_FILE_MISMATCH)
+    body_read = read_bytes_file(BODY_FILENAME_FMTQIK, cache_dir=cache_dir)
+    if body_read.state == READ_MISSING:
+        return _invalid(REASON_BODY_MISSING)
+    if body_read.state == READ_CORRUPT or body_read.data is None:
+        return _invalid(REASON_BODY_UNREADABLE)
+    body = body_read.data
     claimed_sha = data["body_sha256"]
     if _SHA256_RE.fullmatch(claimed_sha) is None or hashlib.sha256(body).hexdigest() != claimed_sha:
         return _invalid(REASON_SHA256_MISMATCH)
+    if body_bytes != len(body):
+        return _invalid(REASON_BODY_BYTES_MISMATCH)
     try:
         fetched_at = datetime.fromisoformat(data["fetched_at"])
         if fetched_at.tzinfo is None or fetched_at.utcoffset() is None:

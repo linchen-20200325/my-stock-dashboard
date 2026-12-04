@@ -5,8 +5,11 @@
 - **不連網、不取時鐘、不解析官方資料、不 import streamlit／網路套件／client／parser**：本檔只負責把「呼叫端給的 dict」安全地寫進
   `data_cache/official/` 並原樣讀回；內容的意義（官方原文是否可用、sha 是否相符）由 L3 讀取層重驗，**本檔不背書內容**。
 - 兩種檔：
-  1. **快取檔**（`read_cache`／`write_cache_atomic`）：呼叫端給的 JSON 物件，原子寫入（同目錄 tmp → fsync → `os.replace` → 目錄 fsync）。
-     中途失敗不留半檔、不動既有檔。
+  1. **快取檔**（`read_cache`／`write_cache_atomic`）：呼叫端給的 JSON 物件（**中繼檔**：只放中繼資料與摘要，不放官方原文），原子寫入
+     （同目錄 tmp → fsync → `os.replace` → 目錄 fsync）。中途失敗不留半檔、不動既有檔。
+  1b. **原文檔**（`read_bytes_file`／`write_bytes_atomic`／`restore_bytes_atomic`）：收到的官方回應**原樣位元組**，一個 bit 不改（不重新序列化、不轉碼、不補換行），
+     同樣原子寫入。⚠️ 與中繼檔是**兩個檔**，兩次原子寫入之間不是單一交易：寫入順序由呼叫端（producer）決定＝先原文、後中繼（中繼檔是「已就緒」的指標）；
+     任何不一致（原文新而中繼舊、反之、崩潰在兩次寫入之間）由讀取層以 sha256 比對判 invalid（見 fact service），**本檔不背書兩檔一致**。
   2. **嘗試帳本**（`read_ledger`／`append_ledger`）：跨行程防重用。每筆 `{taipei_day, attempted_at, outcome}`，最多保留
      `LEDGER_MAX_ENTRIES` 筆（只留最新）；寫入同樣原子。
   3. **同台北日 claim**（`claim_taipei_day`／`release_taipei_day_claim`）：帳本「讀→判定→寫」之間沒有鎖，兩個行程／執行緒同時通過判定會各打一次 GET；
@@ -23,8 +26,9 @@
 
 檔案格式常數（SSOT；L3 producer 與 reader 共用，故放在這一層）
 ============================================================
-`SCHEMA_*`／`DATASET_FMTQIK`／檔名。快取檔的欄位（schema／endpoint_id／source／dataset／url／fetched_at／as_of／n_rows／body_sha256／body_text）
-由 producer 寫、reader 驗；本檔只負責「是個 JSON 物件」。
+`SCHEMA_*`／`DATASET_FMTQIK`／檔名。快取檔的欄位
+由 producer 寫、reader 驗；本檔只負責「是個 JSON 物件」。中繼檔欄位（/2）：schema／endpoint_id／source／dataset／url／fetched_at／as_of／n_rows／
+body_sha256／body_bytes／body_file；原文在 `BODY_FILENAME_FMTQIK`。
 """
 from __future__ import annotations
 
@@ -42,10 +46,13 @@ DEFAULT_CACHE_DIR = Path(__file__).resolve().parents[3] / "data_cache" / "offici
 
 #: 檔名（相對快取目錄）。
 CACHE_FILENAME_FMTQIK = "twse_fmtqik.json"
+#: 官方原文檔（收到的原樣位元組；與中繼檔分開存放）。中繼檔的 `body_file` 欄必須等於此名（讀取層驗；絕不信任檔內給的檔名去開檔）。
+BODY_FILENAME_FMTQIK = "twse_fmtqik.body.json"
 LEDGER_FILENAME_FMTQIK = "twse_fmtqik.attempts.json"
 
 #: 格式版本字串（格式不相容時改版；reader 遇到不認得的版本一律判 invalid）。
-SCHEMA_FMTQIK_CACHE = "official-twse-fmtqik-cache/1"
+#: 中繼檔格式版本（/2＝原文另存 `BODY_FILENAME_FMTQIK`、中繼檔不含 `body_text`；/1 是原文內嵌的舊格式，欄位集合不同，讀取層判 invalid）。
+SCHEMA_FMTQIK_CACHE = "official-twse-fmtqik-cache/2"
 SCHEMA_ATTEMPT_LEDGER = "official-attempt-ledger/1"
 
 #: 政府資料開放平臺資料集識別（顯名／溯源用，不改值）。
@@ -86,6 +93,14 @@ class CacheRead:
     """`read_cache` 的結果。`data` 只在 `state == READ_OK` 時非 None（呼叫端給的 JSON 物件，未驗內容）。"""
     state: str
     data: dict | None
+    reason: str | None
+
+
+@dataclass(frozen=True)
+class BytesRead:
+    """`read_bytes_file` 的結果。`data` 只在 `state == READ_OK` 時非 None（檔案的原樣位元組，未驗內容）。"""
+    state: str
+    data: bytes | None
     reason: str | None
 
 
@@ -181,11 +196,7 @@ def _discard(path: str) -> None:
         return
 
 
-def _write_json_atomic(directory: Path, filename: str, payload: dict) -> Path:
-    if not isinstance(payload, dict):
-        raise ValueError("payload must be a dict")
-    text = json.dumps(payload, ensure_ascii=False, sort_keys=True, indent=2, allow_nan=False) + "\n"
-    data = text.encode("utf-8")
+def _write_bytes_atomic_to(directory: Path, filename: str, data: bytes) -> Path:
     directory.mkdir(parents=True, exist_ok=True)
     target = directory / filename
     fd, tmp_name = tempfile.mkstemp(dir=str(directory), prefix=f".{filename}.", suffix=".tmp")
@@ -203,6 +214,13 @@ def _write_json_atomic(directory: Path, filename: str, payload: dict) -> Path:
     return target
 
 
+def _write_json_atomic(directory: Path, filename: str, payload: dict) -> Path:
+    if not isinstance(payload, dict):
+        raise ValueError("payload must be a dict")
+    text = json.dumps(payload, ensure_ascii=False, sort_keys=True, indent=2, allow_nan=False) + "\n"
+    return _write_bytes_atomic_to(directory, filename, text.encode("utf-8"))
+
+
 # ── 快取檔 ────────────────────────────────────────────────────────────
 def read_cache(filename: str = CACHE_FILENAME_FMTQIK, *, cache_dir: Any = None) -> CacheRead:
     """讀快取檔 → `CacheRead`。不驗內容（只保證是 JSON 物件）；缺檔＝`missing`，其餘問題＝`corrupt`（不補值）。"""
@@ -213,6 +231,38 @@ def read_cache(filename: str = CACHE_FILENAME_FMTQIK, *, cache_dir: Any = None) 
 def write_cache_atomic(payload: dict, filename: str = CACHE_FILENAME_FMTQIK, *, cache_dir: Any = None) -> Path:
     """原子寫入快取檔（同目錄 tmp → fsync → `os.replace`）。失敗 raise，且不留 tmp、不動既有檔。回傳寫入的路徑。"""
     return _write_json_atomic(_dir(cache_dir), _checked_name(filename), payload)
+
+
+# ── 原文檔（原樣位元組）─────────────────────────────────────────────────
+def read_bytes_file(filename: str = BODY_FILENAME_FMTQIK, *, cache_dir: Any = None) -> BytesRead:
+    """讀原文檔的原樣位元組。缺檔＝`missing`；讀不到（權限、是目錄等）＝`corrupt`（`unreadable`）。不解碼、不驗內容。"""
+    path = _dir(cache_dir) / _checked_name(filename)
+    try:
+        raw = path.read_bytes()
+    except FileNotFoundError:
+        return BytesRead(state=READ_MISSING, data=None, reason=None)
+    except OSError:
+        return BytesRead(state=READ_CORRUPT, data=None, reason=REASON_UNREADABLE)
+    return BytesRead(state=READ_OK, data=raw, reason=None)
+
+
+def write_bytes_atomic(data: bytes, filename: str = BODY_FILENAME_FMTQIK, *, cache_dir: Any = None) -> Path:
+    """原子寫入**原樣位元組**（同目錄 tmp → fsync → `os.replace`；不改任何 byte）。失敗 raise，且不留 tmp、不動既有檔。"""
+    if not isinstance(data, (bytes, bytearray)):
+        raise ValueError("data must be bytes")
+    return _write_bytes_atomic_to(_dir(cache_dir), _checked_name(filename), bytes(data))
+
+
+def restore_bytes_atomic(previous: bytes | None, filename: str = BODY_FILENAME_FMTQIK, *, cache_dir: Any = None) -> None:
+    """把檔案還原成「寫入前」的狀態：`previous` 是位元組＝原子寫回；`None`＝寫入前沒有這個檔＝刪除（不存在也不 raise）。失敗 raise `OSError`。"""
+    name = _checked_name(filename)
+    if previous is None:
+        try:
+            os.unlink(str(_dir(cache_dir) / name))
+        except FileNotFoundError:
+            return
+        return
+    write_bytes_atomic(previous, name, cache_dir=cache_dir)
 
 
 # ── 嘗試帳本 ──────────────────────────────────────────────────────────
