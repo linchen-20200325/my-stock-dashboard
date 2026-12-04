@@ -130,6 +130,70 @@ class TestOkPath:
 
 
 # ═════════════════════ 2. 日期規則 ═════════════════════
+class TestRawTextFields:
+    """R23.172 N-B6：FMTQIK 列新增 `taiex_close_raw_text`／`change_raw_text`（**JSON 解碼後的字串值**；純新增、不改既有 float 欄位與比較語意）。
+    ⚠️ 不是位元組級原文（JSON 跳脫字元已解碼）；用途只有一個：讓下游能檢查 float 轉換有沒有丟位數。"""
+
+    @pytest.mark.parametrize("taiex,chg", [("21000.50", "+12.34"), ("21000.500", "-0.0"), ("21000", "0"), ("21000.5000000000000001", "12.0000000000000004")])
+    def test_string_values_are_kept_as_the_decoded_string(self, taiex, chg):
+        r = parse_f([fm(taiex=taiex, chg=chg)])
+        assert r.state == m.STATE_OK
+        assert r.rows[0].taiex_close_raw_text == taiex and r.rows[0].change_raw_text == chg                 # 含前導「+」、尾端零、超出 double 精度的位數
+
+    def test_the_float_fields_are_unchanged_and_show_exactly_what_the_float_cannot_prove(self):
+        r = parse_f([fm(taiex="21000.5000000000000001", chg="12.0000000000000004")])
+        assert r.rows[0].taiex_close_points == 21000.5 and r.rows[0].change_points == 12.0      # float 已丟位數；字串值還在
+        assert r.rows[0].taiex_close_raw_text != "21000.5" and r.rows[0].change_raw_text != "12.0"
+
+    def test_json_number_literals_keep_their_literal_text(self):
+        raw = b'[{"Date":"1150803","TradeVolume":1000,"TradeValue":2000,"Transaction":30,"TAIEX":21000.50,"Change":-0.0}]'
+        r = m.parse_fmtqik(raw, today=TODAY, fetched_at=FETCHED)
+        assert r.state == m.STATE_OK and r.rows[0].taiex_close_raw_text == "21000.50" and r.rows[0].change_raw_text == "-0.0"
+        assert (r.rows[0].taiex_close_points, r.rows[0].change_points) == (21000.5, -0.0)
+        raw = b'[{"Date":"1150803","TradeVolume":1000,"TradeValue":2000,"Transaction":30,"TAIEX":21000,"Change":5}]'
+        r = m.parse_fmtqik(raw, today=TODAY, fetched_at=FETCHED)
+        assert r.rows[0].taiex_close_raw_text == "21000" and r.rows[0].change_raw_text == "5"
+
+    @pytest.mark.parametrize("literal", ["0.5", "-0.5", "0.05", "0.0", "-0.0"])
+    def test_json_decimal_below_one_keeps_its_leading_zero(self, literal):
+        """O Gate 牙口缺口 1：JSON 小數 `0.x` 的字面文字不得被去前導零（`0.5`→`.5` 會讓下游 `format_points` 拒收 → 整批無法判定）。"""
+        raw = b'[{"Date":"1150803","TradeVolume":1000,"TradeValue":2000,"Transaction":30,"TAIEX":21000.50,"Change":' + literal.encode() + b'}]'
+        r = m.parse_fmtqik(raw, today=TODAY, fetched_at=FETCHED)
+        assert r.state == m.STATE_OK and r.rows[0].change_raw_text == literal and r.rows[0].change_points == float(literal)
+
+    def test_json_integer_minus_zero_keeps_its_sign_in_the_literal_text(self):
+        """O Gate 牙口缺口 2：JSON 整數 `-0` 的字面文字保留為 `-0`（不正規化成 `0`；否則下游顯示會由「-0.00」變「0.00」）。"""
+        raw = b'[{"Date":"1150803","TradeVolume":1000,"TradeValue":2000,"Transaction":30,"TAIEX":21000,"Change":-0}]'
+        r = m.parse_fmtqik(raw, today=TODAY, fetched_at=FETCHED)
+        assert r.state == m.STATE_OK and r.rows[0].change_raw_text == "-0" and r.rows[0].change_points == 0.0
+
+    def test_json_escapes_are_decoded_so_this_is_not_byte_level_text(self):
+        raw = b'[{"Date":"1150803","TradeVolume":"1","TradeValue":"2","Transaction":"3","TAIEX":"\\u0032\\u0031000.5","Change":"1"}]'
+        r = m.parse_fmtqik(raw, today=TODAY, fetched_at=FETCHED)
+        assert r.state == m.STATE_OK and r.rows[0].taiex_close_raw_text == "21000.5"          # 解碼後；原文是跳脫序列（所以不能稱逐字）
+
+    def test_the_new_fields_do_not_take_part_in_equality(self):
+        a = parse_f([fm()]).rows[0]
+        b = m.MarketFactsRow(date=a.date, trade_volume_raw=a.trade_volume_raw, trade_value_raw=a.trade_value_raw,
+                             transactions_raw=a.transactions_raw, taiex_close_points=a.taiex_close_points, change_points=a.change_points)
+        assert b.taiex_close_raw_text is None and b.change_raw_text is None and a == b and hash(a) == hash(b)
+
+    def test_no_raw_text_on_rows_that_are_not_ok(self):
+        assert parse_f([fm(taiex="abc")]).rows == () and parse_f([]).rows == ()
+
+    def test_ohlc_rows_are_untouched(self):
+        names = {f.name for f in dataclasses.fields(m.IndexOhlcRow)}
+        assert names == {"date", "open_points", "high_points", "low_points", "close_points"}
+
+    def test_integer_and_float_parsing_behaviour_is_unchanged(self):
+        raw = b'[{"Date":"1150803","TradeVolume":1e3,"TradeValue":2000,"Transaction":30,"TAIEX":21000.5,"Change":1.5}]'
+        assert parse_f(raw).state == m.STATE_INVALID_DATA                                      # 科學記號仍拒
+        raw = b'[{"Date":"1150803","TradeVolume":' + b"9" * 5000 + b',"TradeValue":2000,"Transaction":30,"TAIEX":21000.5,"Change":1.5}]'
+        assert parse_f(raw).state == m.STATE_INVALID_DATA                                      # 超長整數仍拒
+        r = parse_f(b'[{"Date":"1150803","TradeVolume":7,"TradeValue":2000,"Transaction":30,"TAIEX":21000.5,"Change":1.5}]')
+        assert r.rows[0].trade_volume_raw == 7.0 and type(r.rows[0].trade_volume_raw) is float and type(r.rows[0].taiex_close_points) is float
+
+
 class TestDates:
     def test_duplicate_date_rejected(self):
         invalid(parse_f([fm(d=D_MON), fm(d=D_MON)]), m.REASON_DATE_DUPLICATE)

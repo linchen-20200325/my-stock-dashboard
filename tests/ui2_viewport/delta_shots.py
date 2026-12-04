@@ -47,8 +47,7 @@ from tests.ui2_viewport import measure_viewport as MV  # noqa: E402
 from shared.ui2_contract.pages import (  # noqa: E402
     P4_HOLD, P4_MARKET, PAGE_LABELS, SCENARIO_REAL,
 )
-
-FAKE_LAUNCHER = "tests/ui2_viewport/fake_launcher.py"      # R23.177：FAKE 場景只經測試專用 launcher（產品入口無 FAKE）
+from tests.fixtures.ui2_fake_harness import SCENARIO_LABELS as _SCENARIO_LABELS  # noqa: E402
 
 PAGES = ((P4_MARKET, "market"), (P4_HOLD, "hold"))
 REAL_VIEWPORTS = (("390", (390, 844)), ("1280", (1280, 900)), ("1440", (1440, 900)))
@@ -150,8 +149,7 @@ def run(out_dir: Path, json_path: Path) -> list[dict]:
             b = MV.launch_chromium(p)
             for vk, (vw, vh) in REAL_VIEWPORTS:
                 pg = b.new_page(viewport={"width": vw, "height": vh})
-                pg.goto(u1); pg.wait_for_selector(".ui2-qa", timeout=40000)
-                pg.wait_for_selector(f'[data-ui2-scenario="{SCENARIO_REAL}"]', timeout=30000)
+                pg.goto(u1); pg.wait_for_selector(".ui2-qa", timeout=40000)      # 產品入口：一律 Real，沒有資料來源控制
                 for pid, name in PAGES:
                     MV.click_nav(pg, PAGE_LABELS[pid])
                     pg.wait_for_selector(f'[data-ui2-page="{pid}"][data-ui2-scenario="{SCENARIO_REAL}"]', timeout=30000)
@@ -162,22 +160,22 @@ def run(out_dir: Path, json_path: Path) -> list[dict]:
     finally:
         p1.kill()
 
-    pf, uf = MV.start_server(REPO, sys.executable, entry=FAKE_LAUNCHER)
+    # FAKE 場景（僅版面回歸；測試夾具 launcher 驅動，**非產品證據**）：獨立 server，不與產品入口混用
+    pf, uf = MV.start_server(REPO, sys.executable, script=MV.FAKE_LAUNCHER_REL)
     try:
         with sync_playwright() as p:
             b = MV.launch_chromium(p)
             vw, vh = MOBILE
+            pg = b.new_page(viewport={"width": vw, "height": vh})
+            pg.goto(MV._dev_url(uf)); pg.wait_for_selector(".ui2-qa", timeout=40000)
             for sc in ("stale", "unavailable"):
-                pg = b.new_page(viewport={"width": vw, "height": vh})
-                pg.goto(f"{uf}/?fx_scenario={sc}"); pg.wait_for_selector(".ui2-qa", timeout=40000)
-                pg.wait_for_selector(f'[data-ui2-scenario="{sc}"]', timeout=30000)
+                MV._select_box(pg, "場景", _SCENARIO_LABELS[sc], f'[data-ui2-scenario="{sc}"]')
                 for pid, name in PAGES:
                     MV.click_nav(pg, PAGE_LABELS[pid])
                     pg.wait_for_selector(f'[data-ui2-page="{pid}"][data-ui2-scenario="{sc}"]', timeout=30000)
                     pg.wait_for_timeout(400)
                     _snap(pg, out_dir, f"fake_{sc}_{name}", "390", vw, vh, rows)
-                pg.close()
-            b.close()
+            pg.close(); b.close()
     finally:
         pf.kill()
 
@@ -188,7 +186,6 @@ def run(out_dir: Path, json_path: Path) -> list[dict]:
             vw, vh = MOBILE
             pg = b.new_page(viewport={"width": vw, "height": vh})
             pg.goto(u2); pg.wait_for_selector(".ui2-qa", timeout=40000)
-            pg.wait_for_selector(f'[data-ui2-scenario="{SCENARIO_REAL}"]', timeout=30000)
             for pid, name in PAGES:
                 MV.click_nav(pg, PAGE_LABELS[pid])
                 pg.wait_for_selector(f'[data-ui2-page="{pid}"][data-ui2-scenario="{SCENARIO_REAL}"]', timeout=30000)

@@ -1,13 +1,7 @@
-"""`docs/vnext/newui2_batch3b/**` 凍結歷史證據的檔案 sha256 清單（R23.178）。
+"""歷史 `docs/vnext/newui2_batch3b/*.png` 的 sha256 清單（R23.178：歷史原檔不改一個位元組；由 `test_batch3b_historical_png_pinned` 使用）。
 
-⚠️ 歷史證據，FAKE 軸已自產品移除；**非現行產品證據**；`meta.source_hash` 不再比對（它綁的是當時的 src/ui2，
-而該 FAKE 流程已不存在、無法重產）。取代的是更強的『凍結』：68 個檔案（2 份 JSON＋66 張 PNG）任何一個位元被改動、
-增加或刪除，`tests/test_ui2_real_feed.py::test_batch3b_frozen_evidence_*` 立即轉紅。
-⛔ 不得為了轉綠而改本清單；要改只能是客戶明示撤銷／更換歷史證據。
-清單取自 origin/main（65320606）當時的檔案內容；本批對該目錄 0 diff。
-"""
-BATCH3B_DIR = "docs/vnext/newui2_batch3b"
-BATCH3B_FROZEN_SHA256: dict[str, str] = {
+**只能由「有意識的歷史封存決定」變更**；機器產生，2026-12-03，見 tests/test_ui2_real_feed.py 的聚合 sha 釘。"""
+PINS = {
     "desktop1280_p4_data_cold.png": "0a911912de7f4e1485b2e6f75b453a84dbb98cf61c236a5288652320ec53a1a3",
     "desktop1280_p4_data_loaded.png": "0a911912de7f4e1485b2e6f75b453a84dbb98cf61c236a5288652320ec53a1a3",
     "desktop1280_p4_hold_cold.png": "c318beccfa4a48e650b2aa5e0e2263373c840ff1b9811a378f09ac32bf266939",
@@ -74,6 +68,4 @@ BATCH3B_FROZEN_SHA256: dict[str, str] = {
     "mobile_p4_target_stale_lookup.png": "3217a300c0c4abff92438b0cf6ec3929a7569b99a9ae413c9190e479f980f6f1",
     "mobile_p4_target_unavailable.png": "0f2c5de81a91c10e193d2c0ac65f22f309745d0a1c6b84dd488b51648afe929e",
     "mobile_p4_target_unavailable_lookup.png": "a35e410edfe95ca8ce36e19e2320fa27933f13c55f3d1b3f04d4fd988d07062f",
-    "viewport_measurements.json": "8662c4ef56cddf565d472bd6420c469b6a3087399fcc38ecbe8aa26ae9c11dcc",
-    "viewport_measurements_streamlit156.json": "12121200b0ab6aef78a3d005a57a297bad69312f54d70b20ebfab97ec5c68b58",
 }

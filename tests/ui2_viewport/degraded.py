@@ -55,9 +55,8 @@ def run_degraded(url: str) -> list[dict]:
         browser = MV.launch_chromium(p)
         for vp_name, (vw, vh) in MV.VIEWPORTS.items():
             page = browser.new_page(viewport={"width": vw, "height": vh})
-            page.goto(url)                                    # 產品入口恆 Real（降級由 launcher 注入）
+            page.goto(url)       # No-Fake（R23.177）：產品入口一律 Real、沒有資料來源控制
             page.wait_for_selector(".ui2-qa", timeout=40000)
-            page.wait_for_selector(f'[data-ui2-scenario="{SCENARIO_REAL}"]', timeout=30000)
             for pid in PAGE_IDS:
                 MV.click_nav(page, PAGE_LABELS[pid])
                 page.wait_for_selector(f'[data-ui2-page="{pid}"][data-ui2-scenario="{SCENARIO_REAL}"]', timeout=30000)

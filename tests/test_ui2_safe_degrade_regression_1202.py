@@ -71,8 +71,7 @@ def _visible_text(at) -> str:
 
 def _real_at(page: str, *, session: dict | None = None, query: dict | None = None, dev: bool = True,
              mode: str | None = None):
-    """Real 模式的 AppTest：先預填 session，再首跑；回傳已跑完的 at。
-    R23.177：`ui2_feed=real`／`?ui2_dev=1` 是產品端已移除的殘值，這裡刻意仍預填＝當作『惡意／過期殘值』，產品必須忽略且仍走 Real。"""
+    """Real 模式的 AppTest：先預填 session（含 ui2_feed=real／頁），再首跑；回傳已跑完的 at。"""
     from streamlit.testing.v1 import AppTest
     at = AppTest.from_file(str(APP_UI2), default_timeout=60)
     if dev:

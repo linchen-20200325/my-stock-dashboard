@@ -32,13 +32,13 @@ import pytest
 
 from shared.ui2_contract import text as T
 from shared.ui2_contract.models import CtaVM
-from shared.ui2_contract.pages import (
-    MODE_CURATED, MODE_LOOKUP, P4_DATA, P4_HOLD, P4_ME, P4_MARKET, P4_TARGET, PAGE_IDS, SCENARIO_IDS,
-)
-from src.services.ui2.preview_feed import get_preview_page_vm
-from tests.fixtures.ui2.inject import bound_monkeypatch, use_fake  # noqa: F401  （autouse：綁定當前測試的 monkeypatch）
-from src.services.ui2.scenarios import fake_canonical
+from shared.ui2_contract.pages import MODE_CURATED, MODE_LOOKUP, P4_DATA, P4_HOLD, P4_ME, P4_MARKET, P4_TARGET, PAGE_IDS
+from tests.fixtures.ui2_fake_contract import SCENARIO_IDS  # noqa: E402
+from tests.fixtures.ui2_preview_feed import get_preview_page_vm
+from tests.fixtures.ui2_scenarios import fake_canonical
 from src.ui2.components.html import search_html
+from tests.fixtures.ui2_fake_harness import LAUNCHER as FAKE_LAUNCHER  # noqa: E402
+from tests.fixtures import ui2_fake_contract as FC  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 APP_UI2 = ROOT / "app_ui2.py"
@@ -79,9 +79,10 @@ def _nodes(blob: str) -> list[str]:
 
 def _fake_at(page: str, scenario: str, mode: str | None = None):
     from streamlit.testing.v1 import AppTest
-    use_fake(scenario)           # R23.177：FAKE 只由測試夾具注入（產品端無 FAKE 路徑／開發面）
-    at = AppTest.from_file(str(APP_UI2), default_timeout=60)
+    at = AppTest.from_file(str(FAKE_LAUNCHER), default_timeout=60)
+    at.query_params["ui2_dev"] = "1"          # 測試 harness：場景／帳戶切換控制只在 `?ui2_dev=1` 畫出（測試夾具 launcher 專用；產品沒有）
     at.run(timeout=60)
+    at.selectbox(key="ui2_scenario").set_value(scenario).run(timeout=60)
     at.radio(key="ui2_page").set_value(page).run(timeout=60)
     if mode is not None:
         at.radio(key="ui2_target_mode").set_value(mode).run(timeout=60)
@@ -92,12 +93,14 @@ def _fake_at(page: str, scenario: str, mode: str | None = None):
 def _real_at(page: str, mode: str | None = None):
     from streamlit.testing.v1 import AppTest
     at = AppTest.from_file(str(APP_UI2), default_timeout=60)
+    at.query_params["ui2_dev"] = "1"
+    at.session_state["ui2_feed"] = "real"
     at.session_state["ui2_page"] = page
     if mode is not None:
         at.session_state["ui2_target_mode"] = mode
     at.run(timeout=60)
     assert not at.exception
-    assert "ui2_feed" not in at.session_state
+    assert at.session_state["ui2_feed"] == "real"
     return at
 
 
@@ -202,7 +205,7 @@ def test_r2_fake_cold_keeps_honest_disabled_cta_and_structure(page, cta_label, q
     # 未載入 chip（灰）仍在
     assert T.TEXT_NOT_LOADED in nodes
     # FAKE banner 仍在
-    assert T.PREVIEW_BANNER_TEXT in nodes
+    assert FC.PREVIEW_BANNER_TEXT in nodes
     if page != P4_MARKET:
         return
     # 📊「下一步」列仍在，且內容為既有 capability 欄（⛔「按 🚀 更新」）
@@ -310,7 +313,7 @@ def test_r5_real_pages_have_no_lure(page):
 # 轉換函式預設值（防「呼叫端都傳值、預設值悄悄回到舊句」）
 # ════════════════════════════════════════════════════════════════════
 def test_transform_defaults_for_cold_are_not_an_update_instruction():
-    from src.services.ui2 import scenarios as SC
+    from tests.fixtures import ui2_scenarios as SC
     spec = {"key": "x", "label": "X", "value": "1"}
     for out in (SC._transform(spec, "cold", 0), SC._transform_current(spec, "cold")):
         assert out["reason"] == "FAKE 示意：尚未載入" and out["sub_reason"] == T.TEXT_NOT_LOADED

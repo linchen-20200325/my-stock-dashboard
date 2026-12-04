@@ -943,13 +943,7 @@ class TestOldFilesUntouched:
     # ~~"d7a28bd7934e41bacc5bcfc77eafdeee4502b97722c1d58a9a2b92854aefcf4c"~~（DEC-196 QA 更正後，至 cce44294 仍成立）
     # 📌 DEC-198（2026-11-18，GPT 核准 A/P0，⛔ 不是漏改）：只再動 `src/ui/pages/health_inspector.py` NAV 列
     #   （`_nav_future` 未來日期 fail-closed；import 兩處）。其餘 90 檔未動。反向守衛見 `tests/test_a_etf_diag_three_fixes.py::TestNavFutureDateFailClosed`。
-    # ~~"8fab017509eb8e5befb098ae5394035065a4df79597eadbb3cbb9bc080031e30"~~（DEC-198 後）
-    # 📌 R23.177/R23.179 No-Fake 核准（客戶 R23.177 永久 No-Fake；總管 R23.179 僅核准三項，⛔ 不是漏改）：只動
-    #   `src/ui/etf/etf_tab_portfolio.py`（S4-1：未載入組合時不再預設硬編範例持股列，改空表＋刪「開在範例列」敘述）、
-    #   `src/ui/tabs/tab_stock.py`（S4-2：清空代號不再靜默改查 2330，改不查詢／不渲染）、
-    #   `src/ui/tabs/tab_edu.py`（S4-3：教學表刪無來源的「標準化指數（未實作，示意）」欄與其註 1／回推示意句）。
-    #   其餘 88 檔一個字都沒動（檔數仍 91）。反向守衛見 `tests/test_s4_no_fake_legacy_ui.py`。
-    _BASE_DIGEST = "36afbbfd1efdf783d93a7d7b59f2b124907eba06cb825099ba641c3acfc60d20"
+    _BASE_DIGEST = "8fab017509eb8e5befb098ae5394035065a4df79597eadbb3cbb9bc080031e30"
 
     def test_no_diff_against_base(self):
         import hashlib

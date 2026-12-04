@@ -19,13 +19,14 @@ import pytest
 
 from shared.ui2_contract import text as T
 from shared.ui2_contract.models import CardVM, FieldState, FreshnessInfo
-from shared.ui2_contract.pages import P4_HOLD, P4_MARKET, PAGE_IDS, SCENARIO_IDS
-from src.services.ui2.preview_feed import get_preview_page_vm
-from tests.fixtures.ui2.inject import bound_monkeypatch, use_fake  # noqa: F401  （autouse：綁定當前測試的 monkeypatch）
+from shared.ui2_contract.pages import P4_HOLD, P4_MARKET, PAGE_IDS
+from tests.fixtures.ui2_fake_contract import SCENARIO_IDS  # noqa: E402
+from tests.fixtures.ui2_preview_feed import get_preview_page_vm
 from src.ui2.components import html as H
 from src.ui2.shell import css as CSS
 from src.ui2.views import _page, market
 from tests.test_ui2_p1_human_text import _snapshots, hits_in
+from tests.fixtures.ui2_fake_harness import LAUNCHER as FAKE_LAUNCHER  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 APP_UI2 = ROOT / "app_ui2.py"
@@ -99,8 +100,7 @@ def test_onebrain_absent_means_no_empty_frame_and_no_duplicate(monkeypatch):
 
 def test_dom_order_in_the_real_streamlit_page_default_lane():
     from streamlit.testing.v1 import AppTest
-    use_fake()           # R23.177：本測試依賴 FAKE 場景，由測試夾具注入（產品端無 FAKE 路徑）
-    at = AppTest.from_file(str(APP_UI2), default_timeout=60)
+    at = AppTest.from_file(str(FAKE_LAUNCHER), default_timeout=60)
     at.run(timeout=60)
     assert not at.exception
     blob = "\n".join(m.value for m in at.markdown)

@@ -23,15 +23,12 @@ import pytest
 
 from shared.ui2_contract import text as T
 from shared.ui2_contract.models import CapabilityState, FieldState, FieldVM, JudgementState, PageVM
-from shared.ui2_contract.pages import (
-    ACCOUNT_IDS, ACCOUNT_SIGNED_IN, ACCOUNT_SIGNED_OUT, ACCOUNT_UNAVAILABLE, MODE_CURATED, MODE_IDS,
-    MODE_LABELS, MODE_LOOKUP, P4_HOLD, P4_ME, P4_MARKET, P4_TARGET, PAGE_IDS, SCENARIO_IDS,
-)
+from shared.ui2_contract.pages import MODE_CURATED, MODE_IDS, MODE_LABELS, MODE_LOOKUP, P4_HOLD, P4_ME, P4_MARKET, P4_TARGET, PAGE_IDS
+from tests.fixtures.ui2_fake_contract import ACCOUNT_IDS, ACCOUNT_SIGNED_IN, ACCOUNT_SIGNED_OUT, ACCOUNT_UNAVAILABLE, SCENARIO_IDS  # noqa: E402
 from src.services.ui2 import vm_common
-from src.services.ui2.market_vm import build_market_page_vm
-from src.services.ui2.preview_feed import get_preview_page_vm
-from tests.fixtures.ui2.inject import install_fake_feed, set_scenario
-from src.services.ui2.scenarios import fake_canonical
+from tests.fixtures.ui2_preview_feed import build_market_page_vm, build_page_vm as fixture_build_page_vm
+from tests.fixtures.ui2_preview_feed import get_preview_page_vm
+from tests.fixtures.ui2_scenarios import fake_canonical
 from src.ui2.components import html as H
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -146,7 +143,7 @@ def test_conclusion_and_main_risk_only_on_market_page():
                           ("main_risk", {"label": "今日主要風險", "value": "x"})):
             bad = dict(c, **{key: spec})
             with pytest.raises(ValueError):
-                vm_common.build_page_vm(bad)
+                fixture_build_page_vm(bad)
 
 
 _VM_DIRECTION_SOURCES = [p for p in UI2_FILES]
@@ -233,13 +230,13 @@ def test_main_risk_directly_follows_first_screen_block_in_one_l1_container():
     assert "ui2-card" not in between and "ui2-grid" not in between and "stExpander" not in between
 
 
-def _market_dom_order(scenario: str, monkeypatch) -> list[str]:
-    """整頁實際渲染的元素順序（AppTest；每個元素一個標記）。FAKE 夾具只在測試行程注入（R23.177）。"""
+def _market_dom_order(scenario: str) -> list[str]:
+    """整頁實際渲染的元素順序（AppTest；每個元素一個標記）。"""
     from streamlit.testing.v1 import AppTest
-    ff = install_fake_feed(monkeypatch)
-    at = AppTest.from_file(str(ROOT / "app_ui2.py"), default_timeout=60)
+    at = AppTest.from_file(str(FAKE_LAUNCHER), default_timeout=60)
+    at.query_params["ui2_dev"] = "1"          # 測試 harness：場景／帳戶切換控制只在 `?ui2_dev=1` 畫出（測試夾具 launcher 專用；產品沒有）
     at.run(timeout=60)
-    set_scenario(at, ff, scenario)
+    at.selectbox(key="ui2_scenario").set_value(scenario).run(timeout=60)
     assert not at.exception
     out: list[str] = []
     for node in at.main:
@@ -255,8 +252,8 @@ def _market_dom_order(scenario: str, monkeypatch) -> list[str]:
 
 
 @pytest.mark.parametrize("scenario", ["cold", "loaded", "unavailable"])
-def test_main_risk_is_not_interleaved_by_expanders_in_the_real_page(scenario, monkeypatch):
-    order = _market_dom_order(scenario, monkeypatch)
+def test_main_risk_is_not_interleaved_by_expanders_in_the_real_page(scenario):
+    order = _market_dom_order(scenario)
     assert order.index("ui2-m-l1") < order.index("ui2-grid")
     first_after = [t for t in order[order.index("ui2-m-l1") + 1:] if t in ("ui2-grid", "ui2-section-title", "expander")]
     # DEC-128／129：舊版強制「緊接 L1 之後必為卡片」（會擋住 Wireframes 的 OneBrain／Primary 圖順序，且以 L2／L3 為前提）
@@ -264,10 +261,10 @@ def test_main_risk_is_not_interleaved_by_expanders_in_the_real_page(scenario, mo
     assert first_after and first_after[0] != "expander"
     # 今日主要風險與四問同在 ui2-m-l1 這一個元素內（不可能被其他元素插隊）
     from streamlit.testing.v1 import AppTest
-    ff = install_fake_feed(monkeypatch)
-    at = AppTest.from_file(str(ROOT / "app_ui2.py"), default_timeout=60)
+    at = AppTest.from_file(str(FAKE_LAUNCHER), default_timeout=60)
+    at.query_params["ui2_dev"] = "1"          # 測試 harness：場景／帳戶切換控制只在 `?ui2_dev=1` 畫出（測試夾具 launcher 專用；產品沒有）
     at.run(timeout=60)
-    set_scenario(at, ff, scenario)
+    at.selectbox(key="ui2_scenario").set_value(scenario).run(timeout=60)
     l1 = [m.value for m in at.markdown if 'class="ui2-m-l1"' in m.value]
     assert len(l1) == 1 and l1[0].index('data-ui2-q="q4"') < l1[0].index("ui2-risk")
 
@@ -305,12 +302,12 @@ def test_unknown_mode_is_rejected():
         get_preview_page_vm(P4_TARGET, "loaded", mode="both")
 
 
-def _at_target(scenario: str, monkeypatch):
+def _at_target(scenario: str):
     from streamlit.testing.v1 import AppTest
-    ff = install_fake_feed(monkeypatch)       # R23.177：FAKE 夾具只在測試行程注入
-    at = AppTest.from_file(str(ROOT / "app_ui2.py"), default_timeout=60)
+    at = AppTest.from_file(str(FAKE_LAUNCHER), default_timeout=60)
+    at.query_params["ui2_dev"] = "1"          # 測試 harness：場景／帳戶切換控制只在 `?ui2_dev=1` 畫出（測試夾具 launcher 專用；產品沒有）
     at.run(timeout=60)
-    set_scenario(at, ff, scenario)
+    at.selectbox(key="ui2_scenario").set_value(scenario).run(timeout=60)
     at.radio(key="ui2_page").set_value(P4_TARGET).run(timeout=60)
     assert not at.exception
     return at
@@ -320,14 +317,9 @@ def _page_blob(at) -> str:
     return "\n".join(m.value for m in at.markdown)
 
 
-def _body_blob(at) -> str:
-    """同 `_page_blob`，但去掉 `<style>…</style>`（CSS 內含各元件的 class 字樣，會讓「不得渲染某元件」的負控誤判）。"""
-    return re.sub(r"<style>.*?</style>", "", _page_blob(at), flags=re.S)
-
-
 @pytest.mark.parametrize("scenario", ["cold", "loaded", "unavailable"])
-def test_modes_are_never_fully_expanded_together(scenario, monkeypatch):
-    at = _at_target(scenario, monkeypatch)
+def test_modes_are_never_fully_expanded_together(scenario):
+    at = _at_target(scenario)
     blob = _page_blob(at)
     assert 'data-ui2-mode-content="curated"' in blob and 'data-ui2-mode-content="lookup"' not in blob
     at.radio(key="ui2_target_mode").set_value(MODE_LOOKUP).run(timeout=60)
@@ -356,15 +348,13 @@ def test_search_box_and_cta_present_in_both_modes_and_not_actionable():
     assert s.name_search.layer == "capability" and "名稱搜尋" in s.name_search.label    # 名稱搜尋 capability 誠實提示
 
 
-def test_fake_lookup_result_is_never_rendered_even_if_vm_says_queried():
-    """R23.177 No-Fake（由原「FAKE 結果有 FAKE 標示」反轉）：VM 即使帶 `queried=True` 的示意查詢結果，`lookup_result_html` 也 fail closed 為空容器。"""
+def test_fake_lookup_result_is_labelled_fake_and_has_no_real_ticker():
     lk = _target("loaded", MODE_LOOKUP).context.target.lookup
-    assert lk.queried is True and lk.ticker_text.startswith("FAKE")        # 夾具 VM 確實是「已查詢」的 FAKE 結果
     h = H.lookup_result_html(lk)
-    assert h == H.lookup_idle_html(lk) == ('<div class="ui2-lookup ui2-lookup--idle" data-ui2-mode-content="lookup" '
-                                           'data-ui2-queried="false"></div>')
-    for bad in (lk.ticker_text, lk.name_text, "ui2-snapshot", "加入觀察", 'data-ui2-queried="true"'):
-        assert bad not in h
+    assert lk.ticker_text.startswith("FAKE") and lk.name_text.startswith("FAKE")
+    assert not re.search(r"(?<![\w-])\d{4}(?![\w])", _txt(h)), "不得出現真實股票代號樣式"
+    assert 'data-ui2-mode-content="lookup"' in h
+    assert all(c.tone.value == "neutral_info" for c in lk.chips)                  # 類型／產業＝Neutral/Info
 
 
 def test_six_dim_snapshot_order_and_semantics():
@@ -465,9 +455,9 @@ def test_adhoc_isolation_guard_has_teeth(injected):
     assert check_adhoc_isolation(injected + clean)
 
 
-def test_lookup_writes_only_ui2_prefixed_session_state(monkeypatch):
+def test_lookup_writes_only_ui2_prefixed_session_state():
     """查詢（模式切換）前後，session_state 只有 `ui2_` 前綴 key；⛔ 持股／觀察／Sheet／strategy 類 key。"""
-    at = _at_target("loaded", monkeypatch)
+    at = _at_target("loaded")
     before = set(at.session_state.filtered_state)
     at.radio(key="ui2_target_mode").set_value(MODE_LOOKUP).run(timeout=60)
     after = set(at.session_state.filtered_state)
@@ -502,7 +492,11 @@ def test_me_three_account_states_have_the_right_primary_cta_and_disabled_actions
     assert vm.context.first_screen.primary_cta.enabled is False
     assert vm.context.account.actions and all(a.enabled is False for a in vm.context.account.actions)
     assert _PRIMARY[account] in [a.label for a in vm.context.account.actions]
-    assert not hasattr(H, "account_actions_html")        # R23.177：示意帳戶管理列已自產品移除（VM 契約仍在，只是不渲染）
+    from tests.fixtures.ui2_fake_views import account_actions_html     # FAKE 專用元件已移到夾具（No-Fake R23.177；產品沒有）
+    h = account_actions_html(vm.context.account)
+    assert h.count('aria-disabled="true"') == len(vm.context.account.actions)
+    assert "<button" not in h and "onclick" not in h and "href=" not in h
+    assert not hasattr(H, "account_actions_html")                       # 產品的渲染層不再有它
 
 
 def test_me_signed_out_signed_in_unavailable_semantics_and_axes():
@@ -539,20 +533,17 @@ def test_me_default_account_is_unchanged_from_batch2_content():
     assert [c.card_id for c in vm.context.cards] == ["google", "sheet", "portfolio", "watchlist"]
 
 
-def test_me_page_never_renders_the_fake_account_block_in_the_real_app(monkeypatch):
-    """R23.177（由原「帳戶示意態可切換」反轉）：即使注入的 VM 帶 signed-in／signed-out／unavailable 示意帳戶，畫面也不渲染帳戶管理列。"""
+def test_me_page_switches_account_in_the_real_app():
     from streamlit.testing.v1 import AppTest
-    ff = install_fake_feed(monkeypatch)
-    at = AppTest.from_file(str(ROOT / "app_ui2.py"), default_timeout=60)
+    at = AppTest.from_file(str(FAKE_LAUNCHER), default_timeout=60)
+    at.query_params["ui2_dev"] = "1"          # 測試 harness：場景／帳戶切換控制只在 `?ui2_dev=1` 畫出（測試夾具 launcher 專用；產品沒有）
     at.run(timeout=60)
     at.radio(key="ui2_page").set_value(P4_ME).run(timeout=60)
     for acct in ACCOUNT_IDS:
-        ff.set(account=acct)
-        at.run(timeout=60)
+        at.selectbox(key="ui2_account").set_value(acct).run(timeout=60)
         assert not at.exception
-        blob = _body_blob(at)
-        assert f'data-ui2-account="{acct}"' in blob and _PRIMARY[acct] in blob     # 標題錨點／第一屏 CTA 仍依 VM 呈現
-        assert 'data-ui2-l1="account_actions"' not in blob and "帳戶管理（示意狀態" not in blob and "ui2-account__btns" not in blob
+        blob = _page_blob(at)
+        assert f'data-ui2-account="{acct}"' in blob and _PRIMARY[acct] in blob
     assert all(str(k).startswith("ui2_") for k in at.session_state.filtered_state)
 
 
@@ -760,6 +751,7 @@ import copy  # noqa: E402
 
 from tests.test_ui2_batch2 import _good_desktop, _good_mobile  # noqa: E402
 from tests.ui2_viewport import measure_viewport as MV  # noqa: E402
+from tests.fixtures.ui2_fake_harness import LAUNCHER as FAKE_LAUNCHER  # noqa: E402
 
 
 def _el(q, top, bottom, left=14.0):
@@ -891,7 +883,7 @@ def _visible_text(html_s: str) -> str:
     return re.sub(r"<[^>]+>", " ", html_s)
 
 
-def test_f3_lookup_cold_shows_only_search_and_gray_note(monkeypatch):
+def test_f3_lookup_cold_shows_only_search_and_gray_note():
     """Wireframes §6：查一檔冷啟動只有搜尋框＋灰色說明；⛔ FAKE 結果頭／Snapshot／加入觀察。"""
     vm = _target("cold", MODE_LOOKUP)
     lk = vm.context.target.lookup
@@ -906,18 +898,18 @@ def test_f3_lookup_cold_shows_only_search_and_gray_note(monkeypatch):
     q1 = H.target_first_screen_html(vm.context.first_screen, lk.summary)
     assert 'data-ui2-q="q1"' in q1 and T.TEXT_NOT_LOADED in q1               # 灰 chip＋原因句仍在 q1 列
     assert _visible_text(q1 + h).count("查詢摘要") == 1                      # 修前 2（q1 一次＋idle 重畫一次）
-    at = _at_target("cold", monkeypatch)
+    at = _at_target("cold")
     at.radio(key="ui2_target_mode").set_value(MODE_LOOKUP).run(timeout=60)
     assert not at.exception
     assert sum(_visible_text(m.value).count("查詢摘要") for m in at.markdown) == 1
     for sc in SCENARIO_IDS:
         if sc != "cold":
             assert _target(sc, MODE_LOOKUP).context.target.lookup.queried is True
-            assert "FAKE-0001" not in H.lookup_result_html(_target(sc, MODE_LOOKUP).context.target.lookup)   # R23.177：示意結果不渲染
+            assert "FAKE-0001" in H.lookup_result_html(_target(sc, MODE_LOOKUP).context.target.lookup)
 
 
-def test_f3_lookup_cold_in_real_app_has_no_result_blocks(monkeypatch):
-    at = _at_target("cold", monkeypatch)
+def test_f3_lookup_cold_in_real_app_has_no_result_blocks():
+    at = _at_target("cold")
     at.radio(key="ui2_target_mode").set_value(MODE_LOOKUP).run(timeout=60)
     blob = _page_blob(at)
     assert 'data-ui2-queried="false"' in blob and 'class="ui2-snapshot"' not in blob and "加入觀察" not in blob
@@ -947,9 +939,9 @@ def test_f2_non_context_chips_keep_state_tone():
 
 
 @pytest.mark.parametrize("scenario", SCENARIO_IDS)
-def test_f4_nothing_but_title_precedes_market_l1_in_default_lane(scenario, monkeypatch):
+def test_f4_nothing_but_title_precedes_market_l1_in_default_lane(scenario):
     """預設道：市場頁 L1 區塊之前不得有 expander／L2／L3／卡片（含 section 標題）。"""
-    order = _market_dom_order(scenario, monkeypatch)
+    order = _market_dom_order(scenario)
     i = order.index("ui2-m-l1")
     before = order[:i]
     assert set(before) <= {"ui2-banner", "ui2-pagetitle"}, f"L1 之前出現 {before}"
@@ -977,13 +969,13 @@ def test_cta_order_market_l1_html_puts_refresh_cta_before_conclusion(scenario):
 
 
 @pytest.mark.parametrize("scenario", SCENARIO_IDS)
-def test_cta_order_in_real_page_default_lane(scenario, monkeypatch):
+def test_cta_order_in_real_page_default_lane(scenario):
     """預設道（AppTest 整頁）：實際輸出的市場 L1 區塊內，CTA 在今日結論之前。"""
     from streamlit.testing.v1 import AppTest
-    ff = install_fake_feed(monkeypatch)
-    at = AppTest.from_file(str(ROOT / "app_ui2.py"), default_timeout=60)
+    at = AppTest.from_file(str(FAKE_LAUNCHER), default_timeout=60)
+    at.query_params["ui2_dev"] = "1"          # 測試 harness：場景切換只在 launcher + `?ui2_dev=1`（產品沒有）
     at.run(timeout=60)
-    set_scenario(at, ff, scenario)
+    at.selectbox(key="ui2_scenario").set_value(scenario).run(timeout=60)
     assert not at.exception
     l1 = [m.value for m in at.markdown if 'class="ui2-m-l1"' in m.value]
     assert len(l1) == 1
@@ -1076,8 +1068,11 @@ def test_nav_margin_evidence_json_locks_real_browser_numbers():
     """證據 JSON（Chromium 實測；1.59 與 1.56 各一份）：手機市場頁六場景 nav_margin_after_risk ≥ 1 行行高，
     壓力態全過；CTA 在結論之前。檔不存在（尚未重量）→ fail（證據必須隨批次提交）。"""
     import json
-    for name in ("viewport_measurements.json", "viewport_measurements_streamlit156.json"):
-        d = json.loads((ROOT / "docs" / "vnext" / "newui2_batch3b" / name).read_text(encoding="utf-8"))
+    for sub, name in (("newui2_batch3b", "viewport_measurements.json"), ("newui2_batch3b", "viewport_measurements_streamlit156.json"),
+                      # R23.178：夾具驅動的等強度重驗（非產品證據）同樣必須滿足同一組判定
+                      ("newui2_batch3b_fixture", "viewport_measurements_fixture_driven.json"),
+                      ("newui2_batch3b_fixture", "viewport_measurements_fixture_driven_streamlit156.json")):
+        d = json.loads((ROOT / "docs" / "vnext" / sub / name).read_text(encoding="utf-8"))
         assert d["summary"]["failed"] == [], name
         mk = [r for r in d["results"] if r["page"] == "p4_market" and r["viewport_name"] == "mobile" and r.get("mode") is None]
         st = [r for r in d["results"] if r.get("mode") == "stress"]
@@ -1117,15 +1112,18 @@ def test_w4_context_font_is_smaller_than_summary_and_snapshot_cells():
 
 
 @pytest.mark.parametrize("scenario", ["cold", "loaded", "stale", "unavailable"])
-def test_w4_context_sits_after_search_and_summary_in_real_page(scenario, monkeypatch):
-    at = _at_target(scenario, monkeypatch)
+def test_w4_context_sits_after_search_and_summary_in_real_page(scenario):
+    at = _at_target(scenario)
     blob = _page_blob(at)
     i_search, i_q1, i_ctx = blob.index('class="ui2-searchbox"'), blob.index('class="ui2-qrow" data-ui2-q="q1"'), blob.index('class="ui2-qrow ui2-ctxline" data-ui2-q="ctx"')
     assert i_search < i_q1 < i_ctx
     at.radio(key="ui2_target_mode").set_value(MODE_LOOKUP).run(timeout=60)
-    blob = _body_blob(at)
-    # F3＋R23.177：查一檔不畫 Snapshot（冷啟動＝只有搜尋框＋灰色說明；其餘場景的 FAKE 示意結果也一律不渲染）
-    assert 'class="ui2-snapshot"' not in blob and 'data-ui2-queried="true"' not in blob and "加入觀察" not in blob
+    blob = _page_blob(at)
+    if scenario == "cold":          # F3：冷啟動查一檔不畫 Snapshot（只有搜尋框＋灰色說明）
+        assert 'class="ui2-snapshot"' not in blob
+        return
+    assert 'class="ui2-snapshot"' in blob
+    assert blob.index('class="ui2-qrow ui2-ctxline" data-ui2-q="ctx"') < blob.index('class="ui2-snapshot"')
 
 
 _SECRETS_OK = 'x = "ui2_lookup_input" in st.secrets\ny = st.secrets["ui2_lookup_input"]\n'

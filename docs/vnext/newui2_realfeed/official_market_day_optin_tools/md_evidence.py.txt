@@ -1,0 +1,52 @@
+"""由 mdbrowse.py 的原始輸出機器彙整成證據檔（scratchpad 工具；彙整規則全在本檔，數值一律來自原始量測，無手寫）。
+用法：python md_evidence.py <WT> <OUT> <RAW159> <RAW156>（環境變數 MD_TOOLS_DIR＝三個工具所在目錄；MD_VENV_ROOT＝含 v159／v156 venv 的目錄）"""
+import hashlib, json, os, subprocess, sys
+from pathlib import Path
+WT, OUT, RAW159, RAW156 = Path(sys.argv[1]), sys.argv[2], sys.argv[3], sys.argv[4]
+sys.path.insert(0, str(WT))
+from tests.ui2_viewport import measure_viewport as MV
+TOOLS = Path(os.environ.get("MD_TOOLS_DIR", "/tmp/o1a/b"))   # 可攜化：原寫死路徑保留為預設值
+SPD = os.environ.get("MD_VENV_ROOT", "/tmp/claude-0/-home-user-my-stock-dashboard/67d9d0c3-e711-590a-b5f8-6f9f9ba66767/scratchpad")   # 內含 v159／v156 venv
+
+def st_version(tag):
+    return subprocess.run([f"{SPD}/v{tag}/bin/python", "-c", "import streamlit;print(streamlit.__version__)"], capture_output=True, text=True).stdout.strip()
+
+def summarize(rec):
+    i, a1, rt = rec["initial"], rec["after1"], rec["after_roundtrip"]
+    items = a1["items"]
+    c = {
+        "calls_before_click_is_0": rec["calls_before_click"] == 0,
+        "one_upstream_call_on_first_click": rec["calls_after_click1"] == 1,
+        "second_click_adds_no_call": rec["calls_after_click2"] == rec["calls_after_click1"],
+        "navigation_roundtrip_adds_no_call": rec["calls_after_roundtrip"] == rec["calls_after_click2"],
+        "result_gone_after_roundtrip": rt["resultCount"] == 0 and rec["target_page_has_block"] is False,
+        "no_document_overflow": not (i["docOver"] or a1["docOver"] or rt["docOver"]),
+        "box_inside_viewport": bool(i["boxLeftOk"] and a1["boxLeftOk"]),
+        "no_clipped_elements": i["clipped"] == 0 and a1["clipped"] == 0,
+        "no_text_overflow": not any(x["over"] for x in items),
+        "no_overlap_with_neighbours": not (i["overlapsGrid"] or i["overlapsOne"] or a1["overlapsGrid"] or a1["overlapsOne"]),
+        "after_core_cards_before_onebrain": bool(a1["afterGrid"] and a1["beforeOneBrain"]),
+        "no_html_links_in_block": a1["links"] == [] and i["links"] == [],
+        "single_block_single_onebrain": a1["blockCount"] == 1 and a1["onebrainCount"] == 1,
+        "button_present_before_click": bool(i["hasBtn"]) and i["btnLabel"] == "讀取一次大盤資料",
+    }
+    return {"viewport": rec["vp"], "scenario": rec["scen"], "calls": {"before_click": rec["calls_before_click"], "after_click1": rec["calls_after_click1"],
+            "after_click2": rec["calls_after_click2"], "after_roundtrip": rec["calls_after_roundtrip"]},
+            "box_after_click": {"w": round(a1["box"]["w"], 1), "h": round(a1["box"]["h"], 1)}, "button": i["btnRect"],
+            "max_text_lines": max([x["lines"] for x in items] or [0]), "result_text": a1["text"][:600], "checks": c, "all_checks_pass": all(c.values())}
+
+out = {"schema": "official_market_day_optin_measurements/1",
+       "what": "UI2_OFFICIAL_MARKET_DAY=1＋loopback＋Real 軸＋假 transport（零連外）下，市場頁「大盤當日資料」區塊在 390／1280／1440 的量測摘要（8 個場景）。摘要由原始量測機器彙整，數值非手寫。",
+       "tools": {}, "versions": {}}
+for name in ("launcher.py", "mdbrowse.py", "md_evidence.py"):
+    out["tools"][name] = hashlib.sha256((TOOLS / name).read_bytes()).hexdigest()
+for tag, raw in (("159", RAW159), ("156", RAW156)):
+    d = json.load(open(raw, encoding="utf-8"))
+    recs = [summarize(r) for r in d["res"]]
+    meta = MV.evidence_meta(WT, d["chromium_version"])
+    meta["streamlit_version"] = st_version(tag)
+    out["versions"][meta["streamlit_version"]] = {"meta": meta, "browser_blocked_non_loopback_requests": len(d["aborted"]),
+        "upstream_calls_are_fake_transport_only": True, "n_states": len(recs), "all_pass": all(r["all_checks_pass"] for r in recs), "states": recs}
+json.dump(out, open(OUT, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+for v, x in out["versions"].items():
+    print(v, x["n_states"], x["all_pass"], x["browser_blocked_non_loopback_requests"], x["meta"]["git_sha"], x["meta"]["source_hash"][:12])

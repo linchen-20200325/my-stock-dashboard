@@ -28,11 +28,11 @@ import pytest
 from shared import regime_arbiter as RA
 from shared.ui2_contract import text as T
 from shared.ui2_contract.models import CapabilityState, FieldState, FieldVM, JudgementState, PageVM
-from shared.ui2_contract.pages import P4_DATA, P4_HOLD, P4_MARKET, P4_ME, P4_TARGET, PAGE_IDS, SCENARIO_IDS
+from shared.ui2_contract.pages import P4_DATA, P4_HOLD, P4_MARKET, P4_ME, P4_TARGET, PAGE_IDS
+from tests.fixtures.ui2_fake_contract import SCENARIO_IDS  # noqa: E402
 from shared.upstream_state import UPSTREAM_TEXT_FETCH_FAILED
 from src.services.ui2 import data_page as DP
-from src.services.ui2.preview_feed import get_preview_page_vm
-from tests.fixtures.ui2.inject import bound_monkeypatch, use_fake  # noqa: F401  （autouse：綁定當前測試的 monkeypatch）
+from tests.fixtures.ui2_preview_feed import get_preview_page_vm
 from src.services.ui2.real_canonical import (
     CONTRACT_ERROR, FUTURE_AS_OF_ERROR, RealFeedContractError, RealFeedSnapshot, freshness_states, get_real_page_vm,
 )
@@ -41,6 +41,7 @@ from tests import test_ui2_data_freshness_overview as OV
 from tests import test_ui2_real_feed as RF
 from tests.test_ui2_p3_evidence_preservation import EXPECTED_SHOWN_FOLDS
 from tests.test_ui2_p1_human_text import hits_in, vm_visible_text
+from tests.fixtures.ui2_fake_harness import LAUNCHER as FAKE_LAUNCHER  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 APP_UI2 = ROOT / "app_ui2.py"
@@ -138,8 +139,13 @@ def test_fake_axis_has_no_items_section_and_no_real_value(scenario):
     assert [s.section_id for s in vm.context.sections] == ["data_overview"]
     blob = repr(vm)
     assert SEC_TITLE not in blob and SEC_ID not in blob and "台股加權指數" not in blob
-    assert DP.data_page_canonical()["sections"] == DP.data_page_canonical(None)["sections"]
-    assert all(s["key"] != SEC_ID for s in DP.data_page_canonical()["sections"])
+    from tests.fixtures.ui2_scenarios import data_page_canonical as fake_data_page
+    assert all(s["key"] != SEC_ID for s in fake_data_page()["sections"])       # FAKE 資料頁（夾具）沒有明細區
+    # No-Fake：產品的 data_page_canonical 沒有「無計數的示意軸」——不帶 counts 一律拒收（Fail Loud，不補空殼）
+    with pytest.raises(TypeError):
+        DP.data_page_canonical()
+    with pytest.raises(ValueError):
+        DP.data_page_canonical(None)
 
 
 def test_items_requires_real_counts_and_is_never_added_to_the_fake_canonical():
@@ -385,6 +391,7 @@ def test_items_do_not_leak_branch_ids_timestamps_sources_or_regime_labels(name):
 def _real_app(monkeypatch, s: RealFeedSnapshot):
     from streamlit.testing.v1 import AppTest
     a = AppTest.from_file(str(APP_UI2), default_timeout=60)
+    a.session_state["ui2_feed"] = "real"
     monkeypatch.setattr("src.ui2.shell.app.read_real_snapshot", lambda: s)
     a.run(timeout=60)
     a.radio(key="ui2_page").set_value(P4_DATA).run(timeout=60)
@@ -439,8 +446,8 @@ def test_collapsed_expander_does_not_change_the_first_screen_dom(monkeypatch):
 def test_fake_axis_renders_no_items_expander(monkeypatch):
     from streamlit.testing.v1 import AppTest
     for sc in SCENARIO_IDS:
-        use_fake(sc)           # R23.177：FAKE 只由測試夾具注入（產品端無 FAKE 路徑）
-        a = AppTest.from_file(str(APP_UI2), default_timeout=60)
+        a = AppTest.from_file(str(FAKE_LAUNCHER), default_timeout=60)
+        a.session_state["ui2_scenario"] = sc
         a.run(timeout=60)
         a.radio(key="ui2_page").set_value(P4_DATA).run(timeout=60)
         assert [e.label for e in a.expander] == [] and SEC_TITLE not in _blob(a)
@@ -452,7 +459,7 @@ def test_degraded_real_page_shows_red_items_without_regime_label_residue(monkeyp
         RF._boom_shell(mp)
         from streamlit.testing.v1 import AppTest
         a = AppTest.from_file(str(APP_UI2), default_timeout=60)
-        a.run(timeout=60)
+        a.run(timeout=60)               # No-Fake：產品入口直接就是 Real（不再有資料來源 selectbox 可選）
         a.radio(key="ui2_page").set_value(P4_DATA).run(timeout=60)
         blob = RF._blob(a)
         ex = [e for e in a.expander if e.label.removeprefix("▸ ") == SEC_TITLE]

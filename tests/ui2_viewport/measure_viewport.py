@@ -2,7 +2,7 @@
 
 用法（repo 根；需 Playwright＋Chromium）::
 
-    python -m tests.ui2_viewport.measure_viewport --out <dir> [--shots all|core|none]
+    python -m tests.ui2_viewport.measure_viewport --out docs/vnext/newui2_batch2 [--shots all|first|none]
     python -m tests.ui2_viewport.measure_viewport --url http://localhost:8501 --out /tmp/x   # 量既有 server
     python -m tests.ui2_viewport.measure_viewport --feed real --shots all --out docs/vnext/newui2_realfeed  # Real-data Preview
 
@@ -17,13 +17,12 @@ stale／unavailable／not_evaluated）逐一量測並輸出 `viewport_measuremen
 
 判定門檻**全部引用既有條文，不自創新門檻**（見 `THRESHOLDS`）。第一屏高度、導覽列高度出自
 Freeze §16／Architecture Gate §3：手機第一屏可用高 = 844 − 底部導覽 53 = 791px。
-本腳本量測 Real-data Preview（NUI2-REAL-FEED A3，2026-11-03；唯讀 feed：本地 git 追蹤快取＋本地狀態檔；不觸發更新）四頁第一屏與 banner。
+本腳本是 Preview 層量測；預設 `--feed fake`（場景全為 FAKE）。`--feed real`（NUI2-REAL-FEED A3，2026-11-03）
+切到 Real-data Preview（唯讀 feed：本地 git 追蹤快取＋本地狀態檔；不觸發更新）量四頁第一屏與 banner。
 
-R23.177 No-Fake（客戶硬規則）：產品端已無 FAKE 路徑與開發面（`?ui2_dev=1` 不再有任何作用），`--feed fake`／FAKE 六場景量測流程
-隨之移除（它需要的場景／帳戶切換控制已不存在；`docs/vnext/newui2_batch3b/` 為**凍結歷史證據**，不再可由本腳本重產）。
-需要 FAKE 場景的截圖腳本（`delta_shots`／`p1_detail_shots`）改走 `tests/ui2_viewport/fake_launcher.py`（只在測試行程內注入夾具；
-產品入口不變，query `fx_scenario`／`fx_account` 只被該 launcher 讀取）。判定量測的 JS 內仍排除 `.st-key-ui2_dev_surface`（該元素現在不應存在；
-`dev_surface_present` 欄位用來證明這點）。
+P1（New UI2 UI Correction，2026-11-03）：Preview 控制（資料來源／場景／帳戶）改在 `?ui2_dev=1` 開發面（虛線框「🧪 開發／測試工具（非產品內容）」，
+`.st-key-ui2_dev_surface`），預設道 0 個控制。本腳本一律以 `?ui2_dev=1` 開頁來切場景（仍是純 UI 操作）；量測「頁底內容」時排除開發面區塊
+（它不是產品內容）；截圖預設把開發面暫時隱藏（`--keep-dev` 才保留），所以截圖＝產品畫面，與預設道逐像素等價於版面（開發面在頁尾、不影響上方）。
 
 Batch 3 擴充（2026-11-03）：📊 今日結論／今日主要風險（位置與不被插隊）、🎯 模式切換／搜尋框／
 W-4 context 行／模式互斥、👤 三種帳戶狀態；🎯 每場景另量「即時查一檔」模式、👤 另量 signed-out／unavailable。
@@ -1045,6 +1044,53 @@ def evidence_meta(repo: Path, chromium_version: str | None) -> dict:
             "playwright_version": pw, "chromium_version": chromium_version}
 
 
+# ── 瀏覽器對外請求計數（R23.178：量測期間瀏覽器不得有任何對外連線）────────────
+LOCAL_HOSTS = frozenset({"127.0.0.1", "localhost", "::1", "[::1]"})
+_NETWORK_SCHEMES = frozenset({"http", "https", "ws", "wss"})
+
+
+def external_request_urls(urls, allowed_hosts) -> list[str]:
+    """純函式：回傳 `urls` 中「網路協定（http／https／ws／wss）且主機不在 `allowed_hosts`」者。
+    `data:`／`blob:`／`about:` 不是網路請求，不計。主機取不出來的網路 URL 視為外部（fail closed，不默默放行）。"""
+    from urllib.parse import urlsplit
+    out = []
+    for u in urls:
+        sp = urlsplit(u)
+        if sp.scheme.lower() not in _NETWORK_SCHEMES:
+            continue
+        if (sp.hostname or "").lower() not in allowed_hosts:
+            out.append(u)
+    return out
+
+
+class RequestLog:
+    """掛在 Playwright page 上，記錄每個 request／websocket 的 URL；`report()` 產出寫進證據 meta 的對外請求計數。"""
+
+    def __init__(self, base_url: str):
+        from urllib.parse import urlsplit
+        host = (urlsplit(base_url).hostname or "").lower()
+        self.allowed = frozenset(LOCAL_HOSTS | ({host} if host else set()))
+        self.urls: list[str] = []
+
+    def attach(self, page) -> None:
+        page.on("request", lambda r: self.urls.append(r.url))
+        page.on("websocket", lambda ws: self.urls.append(ws.url))
+
+    def report(self) -> dict:
+        ext = external_request_urls(self.urls, self.allowed)
+        from urllib.parse import urlsplit
+        return {"count": len(ext), "total_requests": len(self.urls),
+                "hosts": sorted({(urlsplit(u).hostname or u) for u in ext}), "allowed_hosts": sorted(self.allowed)}
+
+
+def with_request_summary(summary: dict, req_report: dict) -> dict:
+    """把對外請求計數併入 summary；> 0 時 `failed` 多一項（讓 CLI exit code 與證據測試判紅，不靠人讀）。"""
+    out = {**summary, "external_requests": req_report["count"]}
+    if req_report["count"] > 0:
+        out["failed"] = [*summary["failed"], f"external_requests={req_report['count']}"]
+    return out
+
+
 # ── 驅動 ──────────────────────────────────────────────────────────────────
 def _free_port() -> int:
     with socket.socket() as s:
@@ -1052,11 +1098,14 @@ def _free_port() -> int:
         return s.getsockname()[1]
 
 
-def start_server(repo: Path, python: str = sys.executable, entry: str = "app_ui2.py") -> tuple[subprocess.Popen, str]:
-    """`entry` 預設＝產品入口 `app_ui2.py`；測試專用 launcher（降級／FAKE 夾具）以路徑傳入，⛔ 產品入口不接受任何 FAKE 開關。"""
+#: FAKE 夾具驅動的測試用 launcher（No-Fake R23.177：產品入口 `app_ui2.py` 只有 Real；FAKE 量測改走此 launcher，不是產品路徑）。
+FAKE_LAUNCHER_REL = "tests/fixtures/ui2_fake_launcher.py"
+
+
+def start_server(repo: Path, python: str = sys.executable, script: str = "app_ui2.py") -> tuple[subprocess.Popen, str]:
     port = _free_port()
     proc = subprocess.Popen(
-        [python, "-m", "streamlit", "run", entry, "--server.headless", "true",
+        [python, "-m", "streamlit", "run", script, "--server.headless", "true",
          "--server.port", str(port), "--browser.gatherUsageStats", "false"],
         cwd=str(repo), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     url = f"http://127.0.0.1:{port}"
@@ -1141,11 +1190,77 @@ def _record_stress(page, vp_name: str, vw: int, vh: int, scenario: str, feed: st
 
 
 def run_measurements(url: str, out: Path | None, shots: str = "all", server_python: str | None = None,
-                     streamlit_version: str | None = None, feed: str = "real") -> dict:
-    """Real-data Preview 量測（唯一保留的量測流程）。R23.177：FAKE 六場景流程隨產品端 FAKE 路徑一併移除（見模組 docstring）。"""
-    if feed != "real":
-        raise ValueError(f"feed={feed!r} 不支援：R23.177 No-Fake 後只剩 Real（FAKE 量測流程已移除；凍結證據不可重產）")
-    return _run_real(url, out, shots, server_python, streamlit_version)
+                     streamlit_version: str | None = None, feed: str = "fake") -> dict:
+    """`feed="fake"`：只能對 FAKE 夾具 launcher（`FAKE_LAUNCHER_REL`）的 server 量（**非產品證據**）；`feed="real"`：對產品入口量。"""
+    from playwright.sync_api import sync_playwright
+
+    if feed == "real":
+        return _run_real(url, out, shots, server_python, streamlit_version)
+
+    from shared.ui2_contract.pages import MODE_LABELS, MODE_LOOKUP, P4_ME, P4_MARKET, P4_TARGET, PAGE_LABELS, PAGE_IDS
+    from tests.fixtures.ui2_fake_contract import ACCOUNT_SIGNED_IN, ACCOUNT_SIGNED_OUT, ACCOUNT_UNAVAILABLE, SCENARIO_IDS, SCENARIO_LOADED
+    from tests.fixtures.ui2_fake_harness import ACCOUNT_LABELS as _ACCOUNT_LABELS, SCENARIO_LABELS as _SCENARIO_LABELS
+
+    results: list[dict] = []
+    reqlog = RequestLog(url)
+
+    def shot(page, vp_name, pid, scenario, suffix=""):
+        if out is not None and _want_shot(shots, vp_name, scenario):
+            _screenshot(page, out / f"{vp_name}_{pid}_{scenario}{suffix}.png")
+
+    with sync_playwright() as p:
+        browser = launch_chromium(p)
+        for vp_name, (vw, vh) in VIEWPORTS.items():
+            page = browser.new_page(viewport={"width": vw, "height": vh})
+            reqlog.attach(page)
+            page.goto(_dev_url(url))
+            page.wait_for_selector(".ui2-qa", timeout=40000)
+            # No-Fake（R23.177）：伺服器必須是 FAKE 夾具 launcher（`FAKE_LAUNCHER_REL`）；產品入口沒有「資料來源」控制可選。
+            nav_click = lambda pid: click_nav(page, PAGE_LABELS[pid])
+            for scenario in SCENARIO_IDS:
+                _select_box(page, "場景", _SCENARIO_LABELS[scenario], f'[data-ui2-scenario="{scenario}"]')
+                for pid in PAGE_IDS:
+                    nav_click(pid)
+                    page.wait_for_selector(f'[data-ui2-page="{pid}"][data-ui2-scenario="{scenario}"]', timeout=30000)
+                    page.wait_for_timeout(250)
+                    results.append(_record(page, vp_name, vw, vh, pid, scenario,
+                                           mode="curated" if pid == P4_TARGET else None,
+                                           account=ACCOUNT_SIGNED_IN if pid == P4_ME else None))
+                    shot(page, vp_name, pid, scenario)
+                    if pid == P4_MARKET and vw <= MOBILE_MAX_W:       # 手機市場頁：長字串壓力測試（每場景；shot 之後才動 DOM）
+                        results.append(_record_stress(page, vp_name, vw, vh, scenario))
+                    if pid == P4_TARGET:        # 同一場景再量『即時查一檔』模式
+                        page.locator(".st-key-ui2_target_mode_box [role='radiogroup'] > label",
+                                     has_text=MODE_LABELS[MODE_LOOKUP]).click()
+                        page.wait_for_selector(f'[data-ui2-page="{pid}"][data-ui2-mode="{MODE_LOOKUP}"]', timeout=30000)
+                        page.wait_for_timeout(250)
+                        results.append(_record(page, vp_name, vw, vh, pid, scenario, mode=MODE_LOOKUP))
+                        shot(page, vp_name, pid, scenario, "_lookup")
+            # 👤 我的：signed-out／unavailable（以 loaded 場景；signed-in 已含於上方六場景）
+            _select_box(page, "場景", _SCENARIO_LABELS[SCENARIO_LOADED], f'[data-ui2-scenario="{SCENARIO_LOADED}"]')
+            nav_click(P4_ME)
+            for acct in (ACCOUNT_SIGNED_OUT, ACCOUNT_UNAVAILABLE):
+                _select_box(page, "帳戶狀態", _ACCOUNT_LABELS[acct], f'[data-ui2-account="{acct}"]')
+                page.wait_for_timeout(250)
+                results.append(_record(page, vp_name, vw, vh, P4_ME, SCENARIO_LOADED, account=acct))
+                shot(page, vp_name, P4_ME, SCENARIO_LOADED, f"_{acct}")
+            _select_box(page, "帳戶狀態", _ACCOUNT_LABELS[ACCOUNT_SIGNED_IN], f'[data-ui2-account="{ACCOUNT_SIGNED_IN}"]')
+            page.close()
+        streamlit_version = streamlit_version or _streamlit_version(server_python)
+        chromium_version = browser.version
+        browser.close()
+    summary = with_request_summary(
+        {"states": len(results), "passed": sum(r["pass"] for r in results),
+         "failed": [f"{r['viewport_name']}/{r['page']}/{r['scenario']}/{r.get('mode')}/{r.get('account')}"
+                    for r in results if not r["pass"]]}, reqlog.report())
+    return {"meta": {"tool": "tests/ui2_viewport/measure_viewport.py", "feed": "fake", "evidence_kind": FIXTURE_EVIDENCE_KIND,
+                     "streamlit_version": streamlit_version,
+                     **evidence_meta(Path(__file__).resolve().parents[2], chromium_version),
+                     "external_requests": reqlog.report(),
+                     "viewports": {k: list(v) for k, v in VIEWPORTS.items()}, "nav_mobile_h": NAV_MOBILE_H,
+                     "thresholds": THRESHOLDS,
+                     "note": "fixture-driven, not product evidence：全部場景為 FAKE（測試夾具 launcher 驅動；非產品證據、非產品驗收）；量測值未四捨五入的原始 px 於 elements／nav；門檻不自創（見 thresholds.source）。"},
+            "summary": summary, "results": results}
 
 
 #: W3-P1（DEC-209）：🗂 Real-data Preview「各項明細」展開後量測（預設收合量測不變；本量測為**額外**欄位 `expanded`，不改既有欄位）。
@@ -1167,6 +1282,59 @@ _JS_ITEMS_ROWS = r"""
 """
 
 
+#: Streamlit 的真實捲動容器（實測 1.59.2 與 1.56.0 皆是 `[data-testid="stMain"]`；`document.documentElement.scrollHeight` 恆等於視窗高度，
+#: 展開 expander 時完全不動，用它取樣＝空操作）。
+SCROLL_CONTAINER_SELECTOR = '[data-testid="stMain"]'
+_JS_CONTAINER_HEIGHT = "() => { const m = document.querySelector('[data-testid=\"stMain\"]'); return m ? m.scrollHeight : null; }"
+#: 穩定化參數：總等待不得短於舊的固定 350ms；連續 4 次取樣（間隔 120ms，視窗約 360ms）高度變動 ≤0.5px 才算穩定。
+HEIGHT_STABLE_MIN_MS = 350
+HEIGHT_STABLE_WINDOW = 4
+HEIGHT_STABLE_INTERVAL_MS = 120
+HEIGHT_STABLE_MAX_MS = 5000
+HEIGHT_STABLE_EPS = 0.5
+
+
+def height_is_stable(samples: list[float], need: int = HEIGHT_STABLE_WINDOW, eps: float = HEIGHT_STABLE_EPS) -> bool:
+    """純函式：最後 `need` 次取樣的最大差 ≤ `eps` 才算穩定（取樣不足 `need` 次一律不穩定）。"""
+    return len(samples) >= need and max(samples[-need:]) - min(samples[-need:]) <= eps
+
+
+def wait_height_stable(page, *, interval_ms: int = HEIGHT_STABLE_INTERVAL_MS, min_ms: int = HEIGHT_STABLE_MIN_MS,
+                       max_ms: int = HEIGHT_STABLE_MAX_MS) -> dict:
+    """展開／收合後等版面高度穩定再量（取代固定 sleep）。取樣的是**真實捲動容器** `stMain` 的 `scrollHeight`。
+
+    - 找不到容器（`querySelector` 回 null）→ `RuntimeError`（fail loud；不退回取樣 `documentElement`——那是恆定值的空操作）。
+    - 總等待**不短於 `min_ms`（350ms，＝舊固定 sleep）**；且最後 `HEIGHT_STABLE_WINDOW` 次取樣高度變動 ≤0.5px 才算穩定。
+    - 逾時（`max_ms`）仍不穩定 → **不吞掉、不丟例外**：回傳 `stable=False`，呼叫端照量照判並把 `height_stable=false` 寫進證據。
+    回傳 `{stable, waited_ms, samples, final_height, container}`。"""
+    samples: list[float] = []
+    waited = 0
+    while True:
+        h = page.evaluate(_JS_CONTAINER_HEIGHT)
+        if h is None:
+            raise RuntimeError(f"找不到捲動容器 {SCROLL_CONTAINER_SELECTOR}：無法取樣高度（不退回 documentElement）")
+        samples.append(float(h))
+        if waited >= min_ms and height_is_stable(samples):
+            stable = True
+            break
+        if waited >= max_ms:
+            stable = False
+            break
+        page.wait_for_timeout(interval_ms)
+        waited += interval_ms
+    return {"stable": stable, "waited_ms": waited, "samples": samples[-12:], "final_height": samples[-1],
+            "container": SCROLL_CONTAINER_SELECTOR}
+
+
+def height_stability_report(results: list[dict]) -> dict:
+    """彙整所有「展開量測」的穩定化結果寫進 meta：`all_stable` 為 False 的證據不得當作乾淨證據（證據測試要求為 True）。"""
+    recs = [r["expanded"] for r in results if isinstance(r.get("expanded"), dict)]
+    flags = [bool(e.get("height_stable")) and bool(e.get("collapse_height_stable")) for e in recs]
+    return {"container": SCROLL_CONTAINER_SELECTOR, "measured": len(recs), "all_stable": bool(recs) and all(flags),
+            "min_wait_ms": HEIGHT_STABLE_MIN_MS, "window_samples": HEIGHT_STABLE_WINDOW,
+            "unstable": [f"{r['viewport_name']}/{r['page']}" for r, f in zip([x for x in results if isinstance(x.get('expanded'), dict)], flags) if not f]}
+
+
 def measure_items_expanded(page, vw: int, vh: int) -> dict | None:
     """🗂 資料頁：點開「各項明細」→ 量展開後的內容高度／橫向捲動／列數與逐列文字 → 再收合（⛔ 影響之後的量測）。
     頁上沒有該 expander（例：降級頁以外的 FAKE 軸）→ None。"""
@@ -1176,7 +1344,7 @@ def measure_items_expanded(page, vw: int, vh: int) -> dict | None:
     summary = page.locator('[data-testid="stExpander"] summary', has_text=ITEMS_EXPANDER_TITLE)
     summary.scroll_into_view_if_needed()
     summary.click()
-    page.wait_for_timeout(350)
+    st_open = wait_height_stable(page)
     m = measure_state(page, vw, vh)
     after = page.evaluate(_JS_ITEMS_ROWS)
     line = _nav_line(m)
@@ -1190,7 +1358,13 @@ def measure_items_expanded(page, vw: int, vh: int) -> dict | None:
            "scroll_end_gap_to_nav": round(line - se, 1) if (vw <= MOBILE_MAX_W and line is not None and se is not None) else None,
            "hscroll": {k: {"scrollWidth": h[k]["scrollWidth"], "clientWidth": h[k]["clientWidth"]} for k in ("doc", "main")}}
     summary.click()          # 還原預設收合
-    page.wait_for_timeout(250)
+    st_close = wait_height_stable(page)      # 原固定 250ms → 穩定化（總等待 ≥350ms，不縮短）
+    out["height_stable"] = st_open["stable"]
+    out["height_wait_ms"] = st_open["waited_ms"]
+    out["height_final"] = st_open["final_height"]
+    out["height_samples"] = st_open["samples"]
+    out["collapse_height_stable"] = st_close["stable"]
+    out["collapse_height_wait_ms"] = st_close["waited_ms"]
     fails = []
     if out["open"] is not True:
         fails.append("展開後 details.open 不是 True")
@@ -1357,6 +1531,10 @@ def measure_kbar_period_60(page, vw: int, vh: int, streamlit_version: str) -> di
             "restored_to_20_bars": back, "failures": fails}
 
 
+#: 證據性質標記（寫進 meta；測試以它區分「現行產品證據」與「夾具驅動的版面回歸量測」）。
+REAL_EVIDENCE_KIND = "product: Real-data Preview"
+FIXTURE_EVIDENCE_KIND = "fixture-driven, not product evidence"
+
 REAL_META_NOTE = ("Real-data Preview（唯讀）：目前僅部分台股資料已接入；其餘資料依各卡片狀態顯示。"
                   "本報告記錄量測當下的資料及畫面狀態，不代表即時或正式生產環境。")
 
@@ -1372,13 +1550,14 @@ def _run_real(url: str, out: Path | None, shots: str, server_python: str | None,
 
     streamlit_version = streamlit_version or _streamlit_version(server_python)    # 量測前先取實際載入的版本（方向鍵分流用）
     results: list[dict] = []
+    reqlog = RequestLog(url)
     with sync_playwright() as p:
         browser = launch_chromium(p)
         for vp_name, (vw, vh) in VIEWPORTS.items():
             page = browser.new_page(viewport={"width": vw, "height": vh})
-            page.goto(url)                                    # 產品入口恆 Real（沒有資料來源選擇可操作）
+            reqlog.attach(page)
+            page.goto(url)       # No-Fake（R23.177）：產品入口一律 Real、沒有開發面／資料來源控制，直接開頁
             page.wait_for_selector(".ui2-qa", timeout=40000)
-            page.wait_for_selector(f'[data-ui2-scenario="{SCENARIO_REAL}"]', timeout=30000)
             for pid in PAGE_IDS:
                 click_nav(page, PAGE_LABELS[pid])
                 page.wait_for_selector(f'[data-ui2-page="{pid}"][data-ui2-scenario="{SCENARIO_REAL}"]', timeout=30000)
@@ -1413,11 +1592,14 @@ def _run_real(url: str, out: Path | None, shots: str, server_python: str | None,
         streamlit_version = streamlit_version or _streamlit_version(server_python)
         chromium_version = browser.version
         browser.close()
-    summary = {"states": len(results), "passed": sum(r["pass"] for r in results),
-               "failed": [f"{r['viewport_name']}/{r['page']}/{r['scenario']}/{r.get('mode')}"
-                          for r in results if not r["pass"]]}
-    return {"meta": {"tool": "tests/ui2_viewport/measure_viewport.py", "feed": "real",
+    summary = with_request_summary(
+        {"states": len(results), "passed": sum(r["pass"] for r in results),
+         "failed": [f"{r['viewport_name']}/{r['page']}/{r['scenario']}/{r.get('mode')}"
+                    for r in results if not r["pass"]]}, reqlog.report())
+    return {"meta": {"tool": "tests/ui2_viewport/measure_viewport.py", "feed": "real", "evidence_kind": REAL_EVIDENCE_KIND,
                      **evidence_meta(Path(__file__).resolve().parents[2], chromium_version),
+                     "external_requests": reqlog.report(),
+                     "height_stability": height_stability_report(results),
                      "streamlit_version": streamlit_version,
                      "viewports": {k: list(v) for k, v in VIEWPORTS.items()}, "nav_mobile_h": NAV_MOBILE_H,
                      "thresholds": THRESHOLDS,
@@ -1449,9 +1631,44 @@ def _streamlit_version(python: str | None = None) -> str:
         [python, "-c", "import streamlit;print(streamlit.__version__)"], text=True).strip()
 
 
+#: 截圖時是否保留開發面（預設隱藏＝截產品畫面）。`--keep-dev` 設為 True。
+KEEP_DEV_IN_SHOTS = False
+
+
+def _dev_url(url: str) -> str:
+    """量測要切場景／帳戶／資料來源，所以一律以 `?ui2_dev=1` 開頁（開發面旗標；不是登入證據）。"""
+    return url + ("&" if "?" in url else "?") + "ui2_dev=1"
+
+
 def _screenshot(page, path) -> None:
-    """截圖（產品畫面；R23.177 後沒有開發面可隱藏）。"""
-    page.screenshot(path=str(path))
+    """截圖。預設暫時隱藏開發面（`.st-key-ui2_dev_surface`）→ 截到的是產品畫面；截完還原。"""
+    if KEEP_DEV_IN_SHOTS:
+        page.screenshot(path=str(path))
+        return
+    page.evaluate("() => { const e = document.querySelector('.st-key-ui2_dev_surface'); if (e) e.style.display = 'none'; }")
+    try:
+        page.screenshot(path=str(path))
+    finally:
+        page.evaluate("() => { const e = document.querySelector('.st-key-ui2_dev_surface'); if (e) e.style.display = ''; }")
+
+
+def _select_box(page, name: str, option_label: str, anchor: str) -> None:
+    """在開發面（`?ui2_dev=1`）名為 `name` 的 selectbox 選 `option_label`（⛔ 動 app 程式；純用 UI 操作）。"""
+    page.wait_for_selector(".st-key-ui2_dev_surface [data-testid=\"stSelectbox\"]", timeout=15000)
+    # 置中捲動：開發面在頁尾，只「捲到可見」會落在手機底部固定導覽之後（點擊被導覽攔截；1.56 實測）
+    page.evaluate("() => document.querySelector('.st-key-ui2_dev_surface').scrollIntoView({block: 'center'})")
+    page.wait_for_timeout(200)
+    # 以 selectbox 的 label（開頭比對）定位，不靠 combobox 的 accessible name：Streamlit 1.56（BaseWeb）的 combobox 名稱含目前選中的值
+    # （例「FAKE 場景」含「場景」）→ 會誤選到資料來源那一格。
+    box = page.locator('.st-key-ui2_dev_surface [data-testid="stSelectbox"]',
+                       has=page.locator("label", has_text=re.compile(rf"^\s*{re.escape(name)}"))).get_by_role("combobox")
+    box.first.click()
+    page.wait_for_timeout(250)
+    if box.first.get_attribute("aria-expanded") != "true":      # Streamlit 1.59（react-aria）click 不一定展開 → 鍵盤展開
+        box.first.press("ArrowDown")
+    page.get_by_role("option", name=option_label, exact=True).click()
+    page.wait_for_selector(anchor, timeout=30000)
+    page.wait_for_timeout(200)
 
 
 def main() -> int:
@@ -1462,16 +1679,22 @@ def main() -> int:
     ap.add_argument("--python", default=None, help="用此 python 起 streamlit server（例：/tmp/v156/bin/python 驗 floor 1.56）")
     ap.add_argument("--streamlit-version", default=None, help="搭配 --url：被量測 server 的 streamlit 版本標示")
     ap.add_argument("--json-name", default="viewport_measurements.json")
-    ap.add_argument("--feed", default="real", choices=("real",),
-                    help="real＝Real-data Preview（NUI2-REAL-FEED；唯讀 feed；R23.177 後唯一選項）")
+    ap.add_argument("--keep-dev", action="store_true",
+                    help="截圖保留 `?ui2_dev=1` 開發面（預設暫時隱藏，截產品畫面）")
+    ap.add_argument("--feed", default="real", choices=("fake", "real"),
+                    help="real（預設）＝產品入口 `app_ui2.py` 的 Real-data Preview（唯讀 feed）；fake＝⚠️ 測試夾具 launcher 驅動的版面回歸量測"
+                         "（**非產品證據、非產品驗收**；No-Fake R23.177）")
     a = ap.parse_args()
+    global KEEP_DEV_IN_SHOTS
+    KEEP_DEV_IN_SHOTS = a.keep_dev
     repo = Path(__file__).resolve().parents[2]
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     proc = None
     url = a.url
     if url is None:
-        proc, url = start_server(repo, a.python or sys.executable)
+        proc, url = start_server(repo, a.python or sys.executable,
+                                 script=FAKE_LAUNCHER_REL if a.feed == "fake" else "app_ui2.py")
     try:
         report = run_measurements(url, out, a.shots, a.python if proc is not None else None,
                                   a.streamlit_version if proc is None else None, feed=a.feed)

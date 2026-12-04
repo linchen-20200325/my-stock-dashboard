@@ -217,14 +217,15 @@ def test_without_injected_callable_button_is_disabled_and_nothing_probes(net):
 def test_dispatch_only_data_view_takes_diag_check():
     for pid, fn in VIEWS.items():
         params = list(inspect.signature(fn).parameters)
-        assert (params == ["vm", "diag_check"]) if pid == P4_DATA else (params == ["vm"]), pid
+        expected = ["vm", "diag_check"] if pid == P4_DATA else (["vm", "market_day"] if pid == P4_MARKET else ["vm"])   # R23.162 O-1a：市場頁精確新增 market_day（其餘頁不變）
+        assert params == expected, pid
     src = (ROOT / "src" / "ui2" / "views" / "data.py").read_text(encoding="utf-8")
     assert 'width="stretch"' in src and "KEY_DIAG_RUN" in src
     assert DATA_VIEW.KEY_DIAG_RUN == "ui2_diag_run" and DATA_VIEW.KEY_DIAG_REPORT == "ui2_diag_report"
 
 
 def test_localized_copy_correction_is_minimal():
-    from src.services.ui2.data_page import R_DATA_NOT_WIRED, data_page_canonical
+    from tests.fixtures.ui2_scenarios import R_DATA_NOT_WIRED, data_page_canonical      # FAKE 資料頁原文案住在夾具（No-Fake R23.177）
     assert R_DATA_NOT_WIRED == "完整資料健康度尚未開放；本區僅檢查連線，不代表資料已更新" == D.TEXT_DIAG_HEALTH_NOT_OPEN
     c = data_page_canonical()
     assert "不顯示任何來源狀態" not in str(c)

@@ -22,12 +22,14 @@ from shared.ui2_contract import text as T
 from shared.ui2_contract.models import (
     CapabilityState, CtaVM, FieldState, FieldVM, FreshnessInfo, JudgementState, status_prefixes_for,
 )
-from shared.ui2_contract.pages import PAGE4_LABELS, PAGE_IDS, PAGE_LABELS, SCENARIO_IDS
-from src.services.ui2.preview_feed import get_preview_page_vm
-from tests.fixtures.ui2.inject import install_fake_feed, set_scenario
+from shared.ui2_contract.pages import PAGE4_LABELS, PAGE_IDS, PAGE_LABELS
+from tests.fixtures.ui2_fake_contract import SCENARIO_IDS  # noqa: E402
+from tests.fixtures.ui2_preview_feed import get_preview_page_vm
 from src.ui2.components import html as H
 from src.ui2.shell.css import CSS
 from tests.ui2_viewport import measure_viewport as MV
+from tests.fixtures.ui2_fake_harness import LAUNCHER as FAKE_LAUNCHER  # noqa: E402
+from tests.fixtures import ui2_fake_contract as FC  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 APP_SRC = (ROOT / "src" / "ui2" / "shell" / "app.py").read_text(encoding="utf-8")
@@ -138,8 +140,8 @@ def test_w1_top_row_is_fixed_placeholder_not_login():
     for bad in ("<button", "<input", "<a ", "href=", "onclick", "已登入", "signed"):
         assert bad not in base, bad
     # 模式標示併入第一列時，Sheet／帳號兩個占位不變
-    withb = H.top_status_row_html(T.PREVIEW_BANNER_TEXT, T.PREVIEW_BANNER_NOTE)
-    assert withb.count(T.TEXT_NOT_PROVIDED) == 2 and T.PREVIEW_BANNER_TEXT in withb and T.PREVIEW_BANNER_NOTE in withb
+    withb = H.top_status_row_html(FC.PREVIEW_BANNER_TEXT, FC.PREVIEW_BANNER_NOTE)
+    assert withb.count(T.TEXT_NOT_PROVIDED) == 2 and FC.PREVIEW_BANNER_TEXT in withb and FC.PREVIEW_BANNER_NOTE in withb
     import ast
     import inspect
     import textwrap
@@ -271,13 +273,13 @@ def test_no_global_update_time_anywhere_on_a_page(page, scenario):
 
 
 @pytest.mark.parametrize("scenario", ["cold", "loaded", "stale"])
-def test_full_rendered_page_has_no_global_update_time(scenario, monkeypatch):
+def test_full_rendered_page_has_no_global_update_time(scenario):
     """整頁（含 view／殼）實際 markdown：⛔ 全域假更新時間（`按更新時間 HH:MM`、時鐘時間、真實日期）。"""
     from streamlit.testing.v1 import AppTest
-    ff = install_fake_feed(monkeypatch)       # R23.177：FAKE 夾具只在測試行程注入（產品無 FAKE 路徑）
-    at = AppTest.from_file(str(ROOT / "app_ui2.py"), default_timeout=60)
+    at = AppTest.from_file(str(FAKE_LAUNCHER), default_timeout=60)
+    at.query_params["ui2_dev"] = "1"          # 測試 harness：場景／帳戶切換控制只在 `?ui2_dev=1` 畫出（測試夾具 launcher 專用；產品沒有）
     at.run(timeout=60)
-    set_scenario(at, ff, scenario)
+    at.selectbox(key="ui2_scenario").set_value(scenario).run(timeout=60)
     for page in PAGE_IDS:
         at.radio(key="ui2_page").set_value(page).run(timeout=60)
         assert not at.exception
@@ -516,50 +518,24 @@ def test_evaluator_has_teeth_title_overlap():
 # ════════════════════════════════════════════════════════════════════
 @pytest.mark.slow
 @pytest.mark.ui2_browser
-def test_real_browser_product_entry_has_no_fake_axis_and_residual_flags_are_inert():
-    """R23.177 No-Fake（B 類翻轉；原：真瀏覽器量測 FAKE 六場景×五頁＋帳戶態）→ 產品入口在真瀏覽器裡沒有任何 FAKE 軸。
-
-    原 FAKE 六場景量測需要開發面的場景／帳戶切換控制，那些控制已不存在；`docs/vnext/newui2_batch3b/` 為凍結歷史證據。
-    這裡改為真瀏覽器負控：①乾淨入口與 ②帶殘留旗標（`?ui2_dev=1&ui2_feed=fake&ui2_scenario=loaded&ui2_account=signed_in`）的入口，
-    五頁都只有 Real 標示、沒有任何 selectbox／開發面、沒有 Real 以外的 `data-ui2-scenario`、可見文字不含 FAKE；且 FAKE 量測流程已被拒絕。"""
-    from shared.ui2_contract.text import PREVIEW_BANNER_TEXT, REAL_PREVIEW_BANNER_TEXT
+def test_real_browser_viewport_acceptance(tmp_path):
+    # D-18（DEC-137）：skip 分支改走共用 require_browser()——`UI2_BROWSER_LANE=required`（CI ui2-browser lane）時缺 playwright／
+    # Chromium 一律 fail（skip ≠ PASS）；本機未設才 skip 並印警示。等價或更嚴格：舊版在任何環境皆可靜默 skip。
     from tests.ui2_browser import launch_or_fail, require_browser
-    with require_browser()() as p:
-        b = launch_or_fail(p)
-        proc, url = MV.start_server(ROOT)
-        try:
-            seen: dict[str, dict[str, list[str]]] = {}
-            for suffix in ("", "?ui2_dev=1&ui2_feed=fake&ui2_scenario=loaded&ui2_account=signed_in"):
-                pg = b.new_page(viewport={"width": 390, "height": 844})
-                pg.goto(url + "/" + suffix)
-                pg.wait_for_selector(".ui2-qa", timeout=40000)
-                pg.wait_for_selector('[data-ui2-scenario="real"]', timeout=30000)
-                for pid in PAGE_IDS:
-                    MV.click_nav(pg, PAGE_LABELS[pid])
-                    pg.wait_for_selector(f'[data-ui2-page="{pid}"][data-ui2-scenario="real"]', timeout=30000)
-                    st = pg.evaluate("""() => ({
-                        dev: !!document.querySelector('.st-key-ui2_dev_surface'),
-                        selects: document.querySelectorAll('[data-testid="stSelectbox"]').length,
-                        scenarios: [...new Set([...document.querySelectorAll('[data-ui2-scenario]')].map(e => e.dataset.ui2Scenario))],
-                        accounts: [...document.querySelectorAll('[data-ui2-account]')].map(e => e.dataset.ui2Account),
-                        banner: (document.querySelector('.ui2-banner') || {innerText: ''}).innerText,
-                        text: document.body.innerText})""")
-                    ctx = (suffix, pid, st)
-                    assert st["dev"] is False and st["selects"] == 0 and st["scenarios"] == ["real"], ctx
-                    # 👤 頁標題的 data-ui2-account 是 Real VM 自己的帳戶態（未提供＝占位）；FAKE 帳戶軸的值（signed_in／signed_out）不得出現
-                    assert not ({"signed_in", "signed_out"} & set(st["accounts"])), ctx
-                    seen.setdefault(suffix, {})[pid] = st["accounts"]
-                    assert REAL_PREVIEW_BANNER_TEXT in st["banner"] and PREVIEW_BANNER_TEXT not in st["text"], ctx
-                    assert "FAKE" not in st["text"], ctx
-                pg.close()
-            clean, dirty = list(seen.values())
-            assert clean == dirty, (clean, dirty)      # 殘留旗標不改變任何一頁的帳戶屬性（惰性）
-        finally:
-            proc.kill()
-            b.close()
-    for bad in ("fake", "FAKE", "both"):
-        with pytest.raises(ValueError):
-            MV.run_measurements("http://127.0.0.1:1", None, "none", feed=bad)       # FAKE 量測流程已移除（不連線即拒絕）
+    with require_browser()() as p:                     # 先確認 Chromium 可啟動（不行 → required fail／本機 skip）
+        launch_or_fail(p).close()
+    proc, url = MV.start_server(ROOT, script=MV.FAKE_LAUNCHER_REL)      # FAKE 夾具軸：只能走測試夾具 launcher（非產品證據）
+    try:
+        report = MV.run_measurements(url, tmp_path, "none")
+    finally:
+        proc.kill()
+    # Batch 3：每 viewport＝四頁×六場景＋🎯 每場景另量『即時查一檔』＋👤 signed-out／unavailable
+    # 每個 viewport（V1：數量由 `MV.VIEWPORTS` 推導）× (5 頁×場景 ＋ 查一檔 ＋ 2 帳戶態)；另加手機寬（≤ MOBILE_MAX_W）市場頁
+    # 每場景一個長字串壓力態（DEC-127，只有手機寬）
+    n_mobile = sum(1 for w, _h in MV.VIEWPORTS.values() if w <= MV.MOBILE_MAX_W)
+    assert report["summary"]["states"] == (len(MV.VIEWPORTS) * (len(PAGE_IDS) * len(SCENARIO_IDS) + len(SCENARIO_IDS) + 2)
+                                           + n_mobile * len(SCENARIO_IDS))
+    assert report["summary"]["failed"] == [], report["summary"]["failed"]
 
 
 @pytest.mark.slow

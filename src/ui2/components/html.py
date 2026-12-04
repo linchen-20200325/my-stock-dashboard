@@ -14,6 +14,7 @@ from shared.ui2_contract.models import (
     JudgementState, KbarChartVM, LookupResultVM, SearchBoxVM,
 )
 from shared.ui2_contract import text as _T
+from shared.ui2_contract import official_market_day as _MD
 from shared.ui2_contract.local_lookup_result import LocalLookupCell, LocalLookupEvidenceSection, LocalLookupResultVM
 from shared.ui2_contract.quote_view import CHIP_TEXT, CHIP_TONE, NOTICE_TEXT, QuoteViewState
 from shared.ui2_contract.text import TEXT_ASOF_MISSING, TEXT_NOT_PROVIDED, is_dev_only_text, is_known_l0_explain
@@ -201,6 +202,65 @@ def delta_below_html(field: FieldVM | None) -> str:
     detail = f'<span class="ui2-delta__detail">{escape(field.detail)}</span>' if shown(field.detail) else ""
     return (f'<div class="ui2-delta" data-ui2-delta="1" data-axis="{field.layer}" data-state="{_state_attr(field)}">'
             f'<span class="ui2-row__label">{escape(field.label)}</span> {status_chip_html(field)}{detail}</div>')
+
+
+# ════════════════════════════════════════════════════════════════════
+# 📊「大盤當日資料」區塊（R23.162 客戶核准 O-1a；字樣全部出自 `shared/ui2_contract/official_market_day.py`）。
+# 只用既有 class（`ui2-section-title`／`ui2-row*`／`ui2-chip*`）；⛔ 新 CSS class／色／圖示／箭頭；⛔ 漲跌字樣；⛔ 成交量／成交金額。
+# 錨點 `data-ui2-l1="official_market_day"`、`data-ui2-md-*`＝量測與測試用，不影響呈現。
+# ════════════════════════════════════════════════════════════════════
+def _md_row(field: str, label: str, value_html: str) -> str:
+    return (f'<div class="ui2-row" data-ui2-md-field="{escape(field)}"><div class="ui2-row__label">{escape(label)}</div>'
+            f'<div class="ui2-row__body">{value_html}</div></div>')
+
+
+def official_market_day_title_html() -> str:
+    """區塊標題（核准線框：灰字小標；只在「已 opt-in」的畫面出現——旗標關＝整塊零輸出，不畫標題）。"""
+    return f'<div role="heading" aria-level="2" class="ui2-section-title">{escape(_MD.TEXT_BLOCK_TITLE)}</div>'
+
+
+def official_market_day_head_html() -> str:
+    """旗標與本機閘門成立、尚未按按鈕：區塊錨點＋標題（按鈕由 view 緊接其後畫）。"""
+    return f'<div data-ui2-l1="official_market_day" data-ui2-md-state="ready">{official_market_day_title_html()}</div>'
+
+
+def official_market_day_unavailable_note_html() -> str:
+    """一句灰字（⛔ 紅；⛔ 原因碼；沿 P 線框「功能目前無法使用」）。"""
+    return f'<div class="ui2-row__detail" data-ui2-md="unavailable">{escape(_MD.TEXT_UNAVAILABLE)}</div>'
+
+
+def official_market_day_unavailable_html() -> str:
+    """已 opt-in（callable 已注入）但本機閘門不成立：標題＋一句灰字（旗標關＝整塊零輸出，**不**走這裡）。"""
+    return (f'<div data-ui2-l1="official_market_day" data-ui2-md-state="gate_closed">{official_market_day_title_html()}'
+            f'{official_market_day_unavailable_note_html()}</div>')
+
+
+def official_market_day_vm_html(vm: _MD.OfficialMarketDayVM) -> str:
+    """按下按鈕那一輪的結果（純呈現；**不含標題**——標題與按鈕由 view 先畫）。有值態：收盤／漲跌點數（官方數值）／資料日＋抓取時間（逾期標示在此列）／來源顯名（兩個核准網址是可見純文字；DEC-146 禁 raw `<a>`）／僅單日說明。
+    缺值／失敗／無法判定：只畫一個狀態 chip（灰／紅沿 `STATE_TONE`；紅只給系統真出錯），⛔ 任何數字。"""
+    state_attr = vm.state.value
+    if not vm.has_value:
+        chip = chip_html(vm.status_text or "", STATE_TONE[vm.state], axis="judgement" if isinstance(vm.state, JudgementState) else "data",
+                         state=state_attr)
+        return (f'<div data-ui2-md-result="1" data-ui2-md-state="{escape(state_attr)}">'
+                f'<div class="ui2-row" data-ui2-md-field="status"><div class="ui2-row__body">{chip}</div></div></div>')
+    unit = escape(_MD.TEXT_POINTS_UNIT)
+    close = _md_row("close", _MD.TEXT_CLOSE_LABEL, f'<span class="ui2-row__value">{escape(vm.close_text or "")} {unit}</span>')
+    change = _md_row("change", _MD.TEXT_CHANGE_LABEL,
+                     f'<span class="ui2-row__value">{escape(vm.change_text or "")} {unit}</span>'
+                     f'<span class="ui2-row__detail">{escape(_MD.TEXT_CHANGE_SUFFIX)}</span>')
+    stale = ""
+    if vm.state is FieldState.STALE:
+        stale = chip_html(vm.status_text or "", STATE_TONE[FieldState.STALE], axis="data", state=state_attr)
+    as_of = (f'<div class="ui2-row" data-ui2-md-field="as_of"><div class="ui2-row__body">'
+             f'<span class="ui2-row__detail">{escape(_MD.TEXT_AS_OF_FMT.format(as_of=vm.as_of))}</span></div></div>')      # 資料日獨立一列（P r02 ①／R23.169 5）
+    fetched = (f'<div class="ui2-row" data-ui2-md-field="fetched_at"><div class="ui2-row__body">'
+               f'<span class="ui2-row__detail">{escape(vm.fetched_at_text or "")}</span>{stale}</div></div>')              # 抓取時間獨立一列（逾期標示跟在此列）
+    when = as_of + fetched
+    source = f'<div class="ui2-row__detail" data-ui2-md-field="source">{escape(vm.source_text or "")}</div>'
+    note = f'<div class="ui2-row__detail" data-ui2-md="scope">{escape(_MD.TEXT_SCOPE_NOTE)}</div>'
+    return (f'<div data-ui2-md-result="1" data-ui2-md-state="{escape(state_attr)}">'
+            f'{close}{change}{when}{source}{note}</div>')
 
 
 def first_screen_html(fs: FirstScreenVM, *, cta_first: bool = False) -> str:
@@ -393,7 +453,7 @@ def ctxline_html(rows: tuple[FieldVM, ...]) -> str:
 
 
 def search_html(search: SearchBoxVM) -> str:
-    """搜尋框＋搜尋 CTA（Preview：disabled 示意；⛔ 真查詢）。同時是標的頁的主 CTA 錨點（q4）。"""
+    """搜尋框＋搜尋 CTA（Preview：disabled；⛔ 真查詢）。同時是標的頁的主 CTA 錨點（q4）。"""
     box = (f'<span class="ui2-searchbox" role="searchbox" aria-disabled="true" '
            f'aria-label="{escape(search.placeholder)}">🔍 {escape(search.placeholder)}</span>')
     reason = (f'<div class="ui2-cta__reason">{escape(search.cta.disabled_reason)}</div>'
@@ -442,9 +502,15 @@ def lookup_idle_html(lk: LookupResultVM) -> str:
 
 
 def lookup_result_html(lk: LookupResultVM) -> str:
-    """標的頁「即時查一檔」結果區（無本機取數入口時）：**恆為尚未查詢的空容器**（R23.177 No-Fake：不渲染任何示意結果）。
-    真結果只有本機日K檔查詢（`local_lookup_result_html`）；VM 即使帶 `queried=True` 也 fail closed 為空容器。"""
-    return lookup_idle_html(lk)
+    """即時查一檔結果（`queried=True`；Real 目前恆走 idle 路徑）：Header（Neutral chip）→ 6 維 Snapshot → 加入觀察（disabled）→ session 隔離說明。"""
+    if not lk.queried:
+        return lookup_idle_html(lk)
+    chips = "".join(neutral_chip_html(c.text) for c in lk.chips)
+    return (f'<div class="ui2-lookup" data-ui2-mode-content="lookup" data-ui2-queried="true">'
+            f'<div class="ui2-lookup__head"><strong>{escape(lk.ticker_text)} {escape(lk.name_text)}</strong> '
+            f'{chips}</div>{snapshot_html(lk.snapshot)}'
+            f'<div class="ui2-lookup__add">{cta_html(lk.add_watch_cta)}</div>'
+            f'<div class="ui2-row__detail">{escape(lk.isolation_note)}</div></div>')
 
 
 #: P1 輸入元件只可能呈現的兩個狀態（P1 不接資料：⛔ OK／STALE／MISSING／FETCH_FAILED）。
@@ -639,11 +705,11 @@ TOP_ACCOUNT_LABEL = "帳號"
 
 
 def top_status_row_html(banner_text: str | None = None, banner_note: str = "", *, note_hidden_on_mobile: bool = False) -> str:
-    """頂部第一列：Active Sheet 狀態｜資料模式標示（FAKE 示意資料／Real-data Preview；DEC-146 方案 A 併入）｜帳號入口狀態。
+    """頂部第一列：Active Sheet 狀態｜資料模式標示（Real-data Preview；DEC-146 方案 A 併入）｜帳號入口狀態。
 
-    Active Sheet／帳號：**零輸入、固定占位**（⛔ 讀 query／session；⛔ 宣稱已登入／未登入／已選 Sheet）。
+    Active Sheet／帳號：**零輸入、固定占位**（⛔ 讀 `ui2_account`／`ui2_dev`／query／session；⛔ 宣稱已登入／未登入／已選 Sheet）。
     `⬜ 尚未提供` 屬 **Capability 軸**（DEC-124／DEC-130；功能尚未接線）；不是按鈕、不可聚焦、不可觸發（正式 Auth／Sheet 契約之前）。
-    模式標示＝既有 `banner_html`（文字契約 `PREVIEW_BANNER_*`／`REAL_PREVIEW_BANNER_*` 不變；`role=note`），只是位置從頁首獨立一行
+    模式標示＝既有 `banner_html`（文字契約 `REAL_PREVIEW_BANNER_*` 不變；`role=note`），只是位置從頁首獨立一行
     併入本列（省下一個容器與其間距）。桌機（≥769px）本列單行（Sheet｜標示｜帳號）；手機本列固定分兩行
     （標示一行、Sheet／帳號一行；CSS 以固定高度讓位），⛔ 截斷或隱藏標示文字。"""
     chip = chip_html(TEXT_NOT_PROVIDED, ChipTone.NEUTRAL_INFO, axis="capability", state="not_provided")

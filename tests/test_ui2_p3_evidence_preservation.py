@@ -36,16 +36,15 @@ import pytest
 from shared import regime_arbiter as RA
 from shared.ui2_contract import text as T
 from shared.ui2_contract.models import CapabilityState, FieldState, FieldVM, JudgementState, PageVM
-from shared.ui2_contract.pages import (
-    ACCOUNT_IDS, MODE_LOOKUP, P4_HOLD, P4_MARKET, P4_ME, P4_TARGET, PAGE_IDS, SCENARIO_IDS,
-)
-from src.services.ui2.preview_feed import get_preview_page_vm
+from shared.ui2_contract.pages import MODE_LOOKUP, P4_HOLD, P4_MARKET, P4_ME, P4_TARGET, PAGE_IDS
+from tests.fixtures.ui2_fake_contract import ACCOUNT_IDS, SCENARIO_IDS  # noqa: E402
+from tests.fixtures.ui2_preview_feed import get_preview_page_vm
 from src.services.ui2.real_canonical import get_real_page_vm
 from src.ui2.views import _page
-from tests.fixtures.ui2.inject import bound_monkeypatch, use_fake  # noqa: F401  （autouse：綁定當前測試的 monkeypatch）
 
 ROOT = Path(__file__).resolve().parent.parent
 APP_UI2 = ROOT / "app_ui2.py"
+from tests.fixtures.ui2_fake_harness import LAUNCHER as FAKE_LAUNCHER  # noqa: E402
 BASELINE = ROOT / "tests" / "fixtures" / "ui2_p3_evidence_baseline.json"
 
 #: 客戶核准保留的 L2／L3 expander（獨立於被測的 `_page.SHOWN_FOLDS`，避免 mutation 時檢查器跟著被改）。
@@ -317,13 +316,13 @@ def test_governance_references_and_rule_id_allowlist_are_locked_as_is():
 # ══════════════════════════════════════════════════════════════════ (A) 渲染層
 def _app(*, scenario="loaded", account=None, real_snap=None, mode=None, monkeypatch=None):
     from streamlit.testing.v1 import AppTest
-    a = AppTest.from_file(str(APP_UI2), default_timeout=60)
+    # No-Fake：產品入口只有 Real；沒給 real_snap 的 FAKE 軸走測試夾具 launcher（場景／帳戶由 session 預填，harness 以 setdefault 讀取）
+    a = AppTest.from_file(str(APP_UI2 if real_snap is not None else FAKE_LAUNCHER), default_timeout=60)
+    a.session_state["ui2_scenario"] = scenario
+    if account:
+        a.session_state["ui2_account"] = account
     if real_snap is not None:
         monkeypatch.setattr("src.ui2.shell.app.read_real_snapshot", lambda: real_snap)
-    elif account:
-        use_fake(scenario, account)      # R23.177：產品端無 FAKE 路徑，改由測試夾具於行程內注入
-    else:
-        use_fake(scenario)
     if mode:
         a.session_state["ui2_target_mode"] = mode
     return a

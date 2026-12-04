@@ -21,12 +21,13 @@ import re
 from html import escape
 
 import pytest
+from tests.fixtures.ui2_fake_harness import LAUNCHER as FAKE_LAUNCHER  # noqa: E402
 
 from shared.ui2_contract import text as T
 from shared.ui2_contract.models import CapabilityState, FieldState, FieldVM, JudgementState
-from shared.ui2_contract.pages import P4_HOLD, P4_TARGET, SCENARIO_IDS
-from src.services.ui2.preview_feed import get_preview_page_vm
-from tests.fixtures.ui2.inject import bound_monkeypatch, use_fake  # noqa: F401  （autouse：綁定當前測試的 monkeypatch）
+from shared.ui2_contract.pages import P4_HOLD, P4_TARGET
+from tests.fixtures.ui2_fake_contract import SCENARIO_IDS  # noqa: E402
+from tests.fixtures.ui2_preview_feed import get_preview_page_vm
 from src.services.ui2.real_canonical import get_real_page_vm
 from src.ui2.components import html as H
 from tests.test_ui2_p1_human_text import ENGINEERING_VOCAB, _snapshots, hits_in
@@ -336,15 +337,15 @@ def test_detail_text_never_appears_as_a_zero_or_filled_value():
 # ══════════════════════════════════════════════════════════════════════
 # (C) AppTest 整頁（slow）：FAKE 三態＋Real＋Real 降級
 # ══════════════════════════════════════════════════════════════════════
-def _at(scenario: str | None = None):
-    """產品入口（恆 Real）；`scenario` 給定時先於測試行程內注入 FAKE 夾具（R23.177：產品端無 FAKE 路徑）。"""
+def _at(feed: str, scenario: str | None = None):
     from pathlib import Path
 
     from streamlit.testing.v1 import AppTest
-    if scenario:
-        use_fake(scenario)
     root = Path(__file__).resolve().parents[1]
-    a = AppTest.from_file(str(root / "app_ui2.py"), default_timeout=60)
+    # No-Fake：產品入口只有 Real；feed=="fake" 走測試夾具 launcher（FAKE 夾具驅動真殼）
+    a = AppTest.from_file(str(FAKE_LAUNCHER if feed == "fake" else root / "app_ui2.py"), default_timeout=60)
+    if scenario:
+        a.session_state["ui2_scenario"] = scenario
     return a.run(timeout=60)
 
 
@@ -361,7 +362,7 @@ def _page(at, page_id: str) -> str:
 @pytest.mark.slow
 @pytest.mark.parametrize("scenario", ["cold", "stale", "unavailable"])
 def test_apptest_fake_target_and_hold_show_detail_without_engineering_words(scenario):
-    at = _at(scenario)
+    at = _at("fake", scenario)
     tgt = _page(at, P4_TARGET)
     ctx = re.search(r'<div class="ui2-qrow ui2-ctxline".*?</div></span></div>', tgt, re.S)
     assert ctx and "ui2-row__detail" in ctx.group(0), scenario        # Risk Cap 的原因句一定在
@@ -374,7 +375,7 @@ def test_apptest_fake_target_and_hold_show_detail_without_engineering_words(scen
 
 @pytest.mark.slow
 def test_apptest_real_and_real_degraded_target_and_hold(monkeypatch):
-    at = _at()
+    at = _at("real")
     for pid in (P4_TARGET, P4_HOLD):
         html = _page(at, pid)
         assert hits_in(_plain(html)) == [], pid
@@ -386,7 +387,7 @@ def test_apptest_real_and_real_degraded_target_and_hold(monkeypatch):
     def boom():
         raise RuntimeError("secret-token")
     monkeypatch.setattr(shell, "read_real_snapshot", boom)
-    at2 = _at()
+    at2 = _at("real")
     for pid in (P4_TARGET, P4_HOLD):
         html = _page(at2, pid)
         assert 'data-ui2-degraded="1"' in html, pid

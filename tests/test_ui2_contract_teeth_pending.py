@@ -26,8 +26,8 @@ from pathlib import Path
 import pytest
 
 from shared.ui2_contract.pages import PAGE_IDS
-from src.services.ui2.preview_feed import get_preview_page_vm
-from tests.fixtures.ui2.inject import bound_monkeypatch, use_fake  # noqa: E402,F401  (R23.177：FAKE 夾具只在測試行程注入)
+from tests.fixtures.ui2_preview_feed import get_preview_page_vm
+from tests.fixtures.ui2_fake_harness import LAUNCHER as FAKE_LAUNCHER
 
 ROOT = Path(__file__).resolve().parent.parent
 APP_UI2 = ROOT / "app_ui2.py"
@@ -36,13 +36,20 @@ _BANNED_EXPANDER_WORDS = ("為什麼", "指標明細", "原始資料", "工程�
 _ENGINEERING_TOKENS = ("PORT", "Gate", "Stage", "Aggregator", "路徑 C", "nonce", "traceback", "Exception", "src.", ".py")
 
 
-def _at(dev: bool = False):
-    """`dev=True`：帶 `?ui2_dev=1`（R23.177 起該旗標已無任何作用，產品不存在開發面）。任何情況都不得有 Preview 控制。"""
+def _at():
+    """FAKE 夾具 launcher 驅動真殼（No-Fake R23.177：產品入口已無 FAKE；本檔的 evidence／導覽斷言需要 FAKE 場景內容，由夾具提供）。"""
     from streamlit.testing.v1 import AppTest
-    use_fake()                              # R23.177：FAKE 夾具只在測試行程注入（本檔多數測試驗 VM／view 契約）
+    return AppTest.from_file(str(FAKE_LAUNCHER), default_timeout=60).run(timeout=60)
+
+
+def _real_at(*, dev: bool = False, query: dict | None = None):
+    """產品入口 `app_ui2.py`（Real-data Preview；`ui2_dev` 等 query 一律無效）。呼叫端須先 `_feed(monkeypatch)` 固定 Real 輸入。"""
+    from streamlit.testing.v1 import AppTest
     a = AppTest.from_file(str(APP_UI2), default_timeout=60)
     if dev:
         a.query_params["ui2_dev"] = "1"
+    for k, v in (query or {}).items():
+        a.query_params[k] = v
     return a.run(timeout=60)
 
 
@@ -173,19 +180,20 @@ def test_T_new_3_me_page_has_layered_data_health_section():
     assert any("資料健康度" in (s.title or "") for s in vm.context.sections)
 
 
-def test_T_new_5_preview_controls_are_dev_surface_only():
-    # DEC-130 註：T_new_5 管「預設道 0 個 Preview 控制」；「`ui2_dev=1` 才顯示、且不影響 account 顯示」見 T_new_9（不重複）。
-    at = _at()                                                  # 預設道（無開發旗標）
+def test_T_new_5_preview_controls_are_dev_surface_only(monkeypatch):
+    # No-Fake（R23.177）：「Preview 控制只在開發面」已進一步收斂為「產品入口**完全沒有** Preview／FAKE 控制」——
+    # 開發面本身已移除（資料來源／場景／帳戶三個控制一個都不存在），任何 `ui2_dev` 值都不會長出控制。
+    from tests.test_ui2_real_feed import _feed
+    _feed(monkeypatch)
+    at = _real_at()                                             # 產品入口（無旗標）
     assert [e.label for e in at.expander if e.label.startswith("Preview 控制")] == []
     assert len(at.selectbox) == 0                               # 資料來源／場景／帳戶三個控制一個都沒有（不是收合、是不存在）
     assert "開發／測試工具" not in _human_text(at) and 'data-ui2-dev="1"' not in _blob(at)
-    # 其他旗標值（含看起來像「開」的）也不開（只認精確 "1"）
-    from streamlit.testing.v1 import AppTest
-    for v in ("0", "true", "yes", "1 ", "", "1"):       # R23.177：連精確 "1" 也不再開任何控制
-        a = AppTest.from_file(str(APP_UI2), default_timeout=60)
-        a.query_params["ui2_dev"] = v
-        a.run(timeout=60)
+    # 任何旗標值（含精確 "1"）都不長出控制（舊版只認精確 "1" 才開；現在連 "1" 也不開）
+    for v in ("0", "1", "true", "yes", "1 ", ""):
+        a = _real_at(query={"ui2_dev": v})
         assert len(a.selectbox) == 0, v
+        assert 'data-ui2-dev="1"' not in _blob(a) and "開發／測試工具" not in _human_text(a), v
 
 
 def test_T_new_6_main_chart_has_short_spec_line():
@@ -216,28 +224,25 @@ def test_T_new_8_data_health_rows_separate_data_state_from_capability():
     assert not any("尚未接線" in c for c in ds)                          # ⬜ 尚未接線 不得出現在 Data State 欄
 
 
-def test_T_new_9_ui2_dev_query_is_ignored_and_adds_no_control_or_content():
-    """R23.177（由原「`?ui2_dev=1` 才顯示 Preview 控制」反轉）：開發面已自產品移除——`?ui2_dev=1`（含舊 session 殘留的
-    資料來源／場景／帳戶 key）**不產生任何額外控制、不改任何頁面內容**，且不影響帳戶顯示（本來就不是登入證據）。
-    斷言：(1) 兩道都 0 個 selectbox、無開發面標題；(2) 四頁產品內容（全部 markdown）在 plain／dev＋殘留值兩道逐字相同。"""
+def test_T_new_9_ui2_dev_shows_preview_controls_and_never_changes_account_area(monkeypatch):
+    """（No-Fake 反轉）`?ui2_dev=1` **不再**顯示任何 Preview 控制；且該 query parameter 不得影響任何頁面內容、特別是帳戶顯示（不是登入證據）。
+    （Account Area 本體屬 P7，見 T_new_7。）
+
+    斷言：(1) 兩道（有／無 `ui2_dev=1`）都 0 個 selectbox、都沒有開發面標題；(2) 五頁的**全部 markdown**在兩道逐字相同——
+    `ui2_dev` 不改任何頁面內容，特別是 👤 我的的連線狀態／帳戶動作；(3) 若日後 Account Area（`data-ui2-account-area`）存在，同樣兩道相同。"""
+    from tests.test_ui2_real_feed import _feed
+
     def _area(b: str) -> str:
         m = re.search(r'<[^>]*data-ui2-account-area[^>]*>.*?</(?:div|section|aside)>', b, re.S)
         return m.group(0) if m else ""
 
-    plain, dev = _at(), _at(dev=True)
-    dev.session_state["ui2_feed"] = "fake"                       # 舊 session 殘留（任何值）
-    dev.session_state["ui2_scenario"] = "stale"
-    dev.session_state["ui2_account"] = "signed_out"
-    dev.run(timeout=60)
+    _feed(monkeypatch)
+    plain, dev = _real_at(), _real_at(dev=True)
     assert len(plain.selectbox) == 0 and len(dev.selectbox) == 0
     for a_ in (plain, dev):
-        assert "開發／測試工具" not in _human_text(a_) and 'data-ui2-dev="1"' not in _blob(a_)
+        assert "開發／測試工具" not in "\n".join(m.value for m in a_.markdown) and 'data-ui2-dev="1"' not in _blob(a_)
     for page in PAGE_IDS:
         for a_ in (plain, dev):
             a_.radio(key="ui2_page").set_value(page).run(timeout=60)
-        assert len(dev.selectbox) == 0, page
-
-        def _product(at):
-            return "\n".join(m.value for m in at.markdown)
-        assert _product(plain) == _product(dev), page
-        assert _area(_product(plain)) == _area(_product(dev))
+        assert _blob(plain) == _blob(dev), page
+        assert _area(_blob(plain)) == _area(_blob(dev))

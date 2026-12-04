@@ -57,33 +57,22 @@ def browser(pw):
 
 @pytest.fixture(scope="module")
 def url():
-    """產品入口（`app_ui2.py`，恆 Real；R23.177 No-Fake 後沒有 FAKE／開發面）。"""
-    proc, u = MV.start_server(ROOT)
+    """FAKE 夾具軸（**測試夾具 launcher**，非產品入口；No-Fake R23.177）：場景／帳戶控制只在 `?ui2_dev=1` 由 harness 畫出。"""
+    proc, u = MV.start_server(ROOT, script=MV.FAKE_LAUNCHER_REL)
     yield u
     proc.kill()
 
 
 @pytest.fixture(scope="module")
-def fake_url():
-    """測試專用 FAKE 夾具入口（`tests/ui2_viewport/fake_launcher.py`；⛔ 不是產品入口）。
-    原本以 `?ui2_dev=1` 開發面切 FAKE 的測試改走這裡；場景／帳戶以 query `fx_scenario`／`fx_account` 指定（只有 launcher 讀）。"""
-    proc, u = MV.start_server(ROOT, entry="tests/ui2_viewport/fake_launcher.py")
+def real_url():
+    """產品入口 `app_ui2.py`（一律 Real；沒有資料來源／場景／帳戶控制）。"""
+    proc, u = MV.start_server(ROOT)
     yield u
     proc.kill()
 
 
-def goto_fake(ui, fake_url: str, scenario: str | None = None, account: str | None = None) -> None:
-    """取代舊的 `MV._select_box(..., "場景"/"帳戶狀態", ...)`：以 query 重開 FAKE 夾具頁（新 session，預設回 📊 市場）。"""
-    qs = "&".join(f"{k}={v}" for k, v in (("fx_scenario", scenario), ("fx_account", account)) if v)
-    ui.pg.goto(fake_url + ("/?" + qs if qs else "/"))
-    ui.pg.wait_for_selector(".ui2-qa", timeout=40000)
-    if scenario:
-        ui.pg.wait_for_selector(f'[data-ui2-scenario="{scenario}"]', timeout=30000)
-    ui.pg.wait_for_timeout(300)
-
-
 class Ui:
-    def __init__(self, browser, url, vp, query="", mobile=True, reduced=False):
+    def __init__(self, browser, url, vp, query="", mobile=True, reduced=False, fake_start=True):
         touch = mobile and vp["width"] <= 768
         self.ctx = browser.new_context(viewport=vp, is_mobile=touch, has_touch=touch,
                                        reduced_motion="reduce" if reduced else "no-preference")
@@ -103,6 +92,12 @@ class Ui:
           })();""")
         self.pg.goto(url + ("?" + query if query else ""))
         self.pg.wait_for_selector(".ui2-qa", timeout=40000)
+        if "ui2_dev=1" in query and fake_start:
+            # No-Fake（R23.177）：FAKE 起點由 `url` fixture 的夾具 launcher 提供（產品入口沒有「資料來源」可選）；
+            # 原本選單互動會把瀏覽器 sequential focus 起點留在選單，Tab 測試因此從選單之後開始——現在不再有選單互動，
+            # 但仍以 body focus()+blur() 把焦點起點重設回文件開頭，使 Tab 序列校準與舊版逐位相同。
+            self.pg.evaluate("""() => { const b = document.body; const t = b.getAttribute('tabindex'); b.setAttribute('tabindex', '-1');
+              b.focus(); b.blur(); if (t === null) b.removeAttribute('tabindex'); else b.setAttribute('tabindex', t); window.scrollTo(0, 0); }""")
         self.pg.wait_for_timeout(500)
 
     def close(self):
@@ -135,15 +130,30 @@ class Ui:
 
 
 @pytest.fixture
-def mob(browser, fake_url):
-    u = Ui(browser, fake_url, MOBILE)
+def mob(browser, url):
+    u = Ui(browser, url, MOBILE, "ui2_dev=1")
     yield u
     u.close()
 
 
 @pytest.fixture
-def desk(browser, fake_url):
-    u = Ui(browser, fake_url, DESKTOP, mobile=False)
+def desk(browser, url):
+    u = Ui(browser, url, DESKTOP, "ui2_dev=1", mobile=False)
+    yield u
+    u.close()
+
+
+@pytest.fixture
+def mob_real(browser, real_url):
+    """產品入口（Real）手機視窗。`?ui2_dev=1` 對產品無效，不帶。"""
+    u = Ui(browser, real_url, MOBILE)
+    yield u
+    u.close()
+
+
+@pytest.fixture
+def desk_real(browser, real_url):
+    u = Ui(browser, real_url, DESKTOP, mobile=False)
     yield u
     u.close()
 
@@ -278,8 +288,8 @@ def test_top_nav_layout_on_every_page(request, which):
 
 
 @pytest.fixture
-def narrow(browser, fake_url):
-    u = Ui(browser, fake_url, {"width": 320, "height": 568})
+def narrow(browser, url):
+    u = Ui(browser, url, {"width": 320, "height": 568}, "ui2_dev=1")
     yield u
     u.close()
 
@@ -407,8 +417,9 @@ def test_nav_stays_fixed_when_page_scrolls(mob):
 # 首屏：餘裕 ≥160、CTA 可操作、無水平溢出
 # ════════════════════════════════════════════════════════════════════
 @pytest.mark.parametrize("scenario", ["cold", "loaded", "missing", "stale", "unavailable", "not_evaluated"])
-def test_first_screen_margin_160_every_fake_scenario(mob, fake_url, scenario):
-    goto_fake(mob, fake_url, scenario)
+def test_first_screen_margin_160_every_fake_scenario(mob, scenario):
+    from tests.fixtures.ui2_fake_harness import SCENARIO_LABELS as _SCENARIO_LABELS
+    MV._select_box(mob.pg, "場景", _SCENARIO_LABELS[scenario], f'[data-ui2-scenario="{scenario}"]')
     mob.pg.evaluate("() => window.scrollTo(0, 0)")
     m = MV.measure_state(mob.pg, 390, 844)
     m["scenario"] = scenario
@@ -450,47 +461,44 @@ def _row1(ui: Ui) -> dict:
               interactive: row.querySelectorAll('button, a, input, [tabindex], [role=button]').length}; }""")
 
 
-def test_row1_sheet_and_account_are_fixed_placeholders_not_login(mob, fake_url):
+def test_row1_sheet_and_account_are_fixed_placeholders_not_login(mob):
     from shared.ui2_contract import text as T
+    from tests.fixtures.ui2_fake_harness import ACCOUNT_LABELS as _ACCOUNT_LABELS
     base = _row1(mob)
     assert base["sheet"] == f"Active Sheet {T.TEXT_NOT_PROVIDED}" and base["account"] == f"帳號 {T.TEXT_NOT_PROVIDED}"
     assert base["interactive"] == 0
-    # FAKE 帳戶狀態（夾具 launcher 的 `fx_account`）不得改變第一列
+    # FAKE 帳戶狀態切換（開發面）不得改變第一列
+    mob.click_page("👤 我的", "p4_me")
     for acct in ("signed_out", "unavailable", "signed_in"):
-        goto_fake(mob, fake_url, "loaded", acct)
-        mob.click_page("👤 我的", "p4_me")
+        MV._select_box(mob.pg, "帳戶狀態", _ACCOUNT_LABELS[acct], f'[data-ui2-account="{acct}"]')
         row = _row1(mob)
         assert row["sheet"] == base["sheet"] and row["account"] == base["account"], (acct, row)
         assert "已登入" not in (row["sheet"] + row["account"])
 
 
-def test_row1_product_entry_never_shows_the_fake_mode_label(browser, url):
-    """B 類翻轉（R23.177；原：FAKE 模式標示在手機完整單行）→ 產品入口的第一列沒有 FAKE 模式標示（FAKE 不可達）。"""
+def test_row1_fake_mode_label_is_complete_single_line(mob):
     from shared.ui2_contract import text as T
-    ui = Ui(browser, url, MOBILE)
-    try:
-        for label, pid in zip(PAGES, PAGE_IDS):
-            ui.click_page(label, pid)
-            row = _row1(ui)
-            assert T.PREVIEW_BANNER_TEXT not in row["mode"] and "FAKE" not in row["mode"] and T.PREVIEW_BANNER_NOTE not in row["mode"], (pid, row)
-    finally:
-        ui.close()
+    row = _row1(mob)
+    assert row["role"] == "note"
+    # No-Fake（R23.177）：FAKE 只存在於測試夾具軸。夾具 VM 的標示文字是**測試內字面**（不 import 產品常數）；
+    # 「FAKE 手機也顯示完整 note」這一條是舊 FAKE 殼的產品行為，隨 FAKE 殼分支移除（殼對任何 VM 都走 Real 註腳規則，見
+    # test_ui2_mobile_real_disclosure）——此處保留：標示行是 role=note、單行、不折行。
+    assert "示意資料（FAKE）" in row["mode"], row
+    h = mob.pg.evaluate("() => { const b = document.querySelector('.ui2-top1 .ui2-banner'); return b.getBoundingClientRect().height <= parseFloat(getComputedStyle(b).lineHeight) + 1; }")
+    assert h, "FAKE 標示在手機折成多行"
 
 
-def test_row1_real_mode_label_is_complete_and_not_production(browser, url):
+def test_row1_real_mode_label_is_complete_and_not_production(mob_real):
     from shared.ui2_contract import text as T
-    mob = Ui(browser, url, MOBILE)               # 產品入口＝Real（不再需要切資料來源）
-    try:
-        row = _row1(mob)
-        assert T.REAL_PREVIEW_BANNER_TEXT in row["mode"] and "FAKE" not in row["mode"], row
-        assert "非正式 production default" in row["mode"]
-        for label, pid in zip(PAGES, PAGE_IDS):        # Real 各頁（含 🗂 資料）第一列一致、標示完整
-            mob.click_page(label, pid)
-            r = _row1(mob)
-            assert T.REAL_PREVIEW_BANNER_TEXT in r["mode"] and r["sheet"] == row["sheet"] and r["account"] == row["account"], (pid, r)
-            assert check_layout(mob) == [], pid
-    finally:
-        mob.close()
+    mob = mob_real                                  # 產品入口＝Real（不再有資料來源選單）
+    row = _row1(mob)
+    assert T.REAL_PREVIEW_BANNER_TEXT in row["mode"] and "FAKE" not in row["mode"], row
+    assert "非正式 production default" in row["mode"]
+    for label, pid in zip(PAGES, PAGE_IDS):        # Real 各頁（含 🗂 資料）第一列一致、標示完整
+        mob.click_page(label, pid)
+        r = _row1(mob)
+        assert T.REAL_PREVIEW_BANNER_TEXT in r["mode"] and r["sheet"] == row["sheet"] and r["account"] == row["account"], (pid, r)
+        assert check_layout(mob) == [], pid
 
 
 def test_data_page_is_honest_not_wired_shell(mob):
@@ -638,17 +646,17 @@ def test_a11y_disabled_cta_cursor_on_every_page(request, which):
     ui = request.getfixturevalue(which)
     for label, pid in zip(PAGES, PAGE_IDS):
         ui.click_page(label, pid)
-        # 每頁至少 1 顆主 CTA 且全 disabled。（R23.177：原 👤 的 5 顆『帳戶 CTA』是 FAKE 帳戶區塊，產品端已移除；
-        # 該 `at_least=5` 是 FAKE 內容專屬斷言，隨 FAKE 帳戶區塊一併拿掉，其餘斷言不變。）
-        assert check_disabled_cta_cursor(ui, at_least=1) == [], (which, pid)
+        # 👤：5 顆帳戶 CTA 全 disabled；其餘頁至少 1 顆主 CTA
+        assert check_disabled_cta_cursor(ui, at_least=5 if pid == "p4_me" else 1) == [], (which, pid)
     assert ui.errs == []
 
 
 @pytest.mark.parametrize("which", ["mob", "desk"])
-def test_a11y_headings_every_page_every_fake_scenario(request, which, fake_url):
+def test_a11y_headings_every_page_every_fake_scenario(request, which):
+    from tests.fixtures.ui2_fake_harness import SCENARIO_LABELS as _SCENARIO_LABELS
     ui = request.getfixturevalue(which)
     for scenario in ("cold", "loaded", "missing", "stale", "unavailable", "not_evaluated"):
-        goto_fake(ui, fake_url, scenario)
+        MV._select_box(ui.pg, "場景", _SCENARIO_LABELS[scenario], f'[data-ui2-scenario="{scenario}"]')
         for label, pid in zip(PAGES, PAGE_IDS):
             ui.click_page(label, pid)
             assert check_headings(ui) == [], (which, scenario, pid)
@@ -656,16 +664,13 @@ def test_a11y_headings_every_page_every_fake_scenario(request, which, fake_url):
     assert ui.errs == []
 
 
-@pytest.mark.parametrize("which", ["mob", "desk"])
-def test_a11y_headings_every_page_real_feed(browser, url, which):
-    ui = Ui(browser, url, MOBILE if which == "mob" else DESKTOP, mobile=which == "mob")     # 產品入口＝Real
-    try:
-        for label, pid in zip(PAGES, PAGE_IDS):
-            ui.click_page(label, pid)
-            assert check_headings(ui) == [], (which, pid)
-            assert check_disabled_cta_cursor(ui) == [], (which, pid)
-    finally:
-        ui.close()
+@pytest.mark.parametrize("which", ["mob_real", "desk_real"])
+def test_a11y_headings_every_page_real_feed(request, which):
+    ui = request.getfixturevalue(which)             # 產品入口＝Real（不再有資料來源選單）
+    for label, pid in zip(PAGES, PAGE_IDS):
+        ui.click_page(label, pid)
+        assert check_headings(ui) == [], (which, pid)
+        assert check_disabled_cta_cursor(ui) == [], (which, pid)
 
 
 @pytest.mark.parametrize("vp", [MOBILE, DESKTOP], ids=["mobile", "desktop"])

@@ -31,13 +31,11 @@ import pytest
 
 from shared.ui2_contract import text as T
 from shared.ui2_contract.models import CapabilityState, FieldState, FieldVM, FreshnessInfo, PageVM, SectionVM
-from shared.ui2_contract.pages import (
-    ACCOUNT_IDS, P4_DATA, P4_HOLD, P4_MARKET, P4_ME, PAGE_IDS, PAGE_LABELS, SCENARIO_IDS,
-)
+from shared.ui2_contract.pages import P4_DATA, P4_HOLD, P4_MARKET, P4_ME, PAGE_IDS, PAGE_LABELS
+from tests.fixtures.ui2_fake_contract import ACCOUNT_IDS, SCENARIO_IDS  # noqa: E402
 from shared.upstream_state import UPSTREAM_TEXT_FETCH_FAILED
 from src.services.ui2 import data_page as DP
-from src.services.ui2.preview_feed import get_preview_page_vm
-from tests.fixtures.ui2.inject import bound_monkeypatch, use_fake  # noqa: F401  （autouse：綁定當前測試的 monkeypatch）
+from tests.fixtures.ui2_preview_feed import get_preview_page_vm
 from src.services.ui2.real_canonical import FUTURE_AS_OF_ERROR, CONTRACT_ERROR, get_real_page_vm
 from src.ui2.components.html import shown, status_chip_html
 from src.ui2.views import _page
@@ -45,6 +43,7 @@ from tests import test_ui2_data_freshness_overview as OV
 from tests import test_ui2_real_feed as RF
 from tests.test_ui2_p1_human_text import ENGINEERING_VOCAB, hits_in, vm_visible_text
 from tests.test_ui2_p3_evidence_preservation import BASELINE, EXPECTED_SHOWN_FOLDS, fingerprint
+from tests.fixtures.ui2_fake_harness import LAUNCHER as FAKE_LAUNCHER  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 APP_UI2 = ROOT / "app_ui2.py"
@@ -306,7 +305,9 @@ def test_counts_follow_the_fixed_list_when_it_changes(monkeypatch):
 
 # ═══════════════════════════ N9 其餘四頁／既有輸出與 base 逐位相同
 def _vm_hash(vm: PageVM) -> str:
-    return hashlib.sha1(repr(vm).encode("utf-8")).hexdigest()[:16]
+    # No-Fake S3：`is_fake`／`account` 欄位自產品 VM 移除；補回舊 repr 的兩個恆值片段後與**原封不動的舊基準**比對（見 legacy_repr）
+    from tests.fixtures.ui2_vm_repr_baseline import legacy_repr
+    return hashlib.sha1(legacy_repr(vm).encode("utf-8")).hexdigest()[:16]
 
 
 #: 在 base（origin/main 2fd0773e）上以同一組 snapshot 計算的 `repr(PageVM)` 雜湊（前 16 碼）。key＝「{snapshot}|{page}」。
@@ -481,7 +482,7 @@ def test_n5_identifiers_live_only_in_real_canonical_in_the_real_repo():
 
 
 @pytest.mark.parametrize("rel", [
-    "src/services/ui2/scenarios.py", "src/services/ui2/vm_common.py", "src/services/ui2/preview_feed.py",
+    "src/services/ui2/vm_common.py",
     "src/services/ui2/market_vm.py", "src/services/ui2/skeleton_vm.py", "src/services/ui2/real_feed.py",
     "src/ui2/views/market.py", "src/ui2/views/_page.py", "src/ui2/shell/app.py", "src/ui2/components/html.py",
     "shared/ui2_contract/models.py", "app_ui2.py", "app.py",
@@ -614,6 +615,7 @@ def _real_at(monkeypatch, s, *, page=P4_MARKET):
     from streamlit.testing.v1 import AppTest
     monkeypatch.setattr("src.ui2.shell.app.read_real_snapshot", lambda: s)
     a = AppTest.from_file(str(APP_UI2), default_timeout=60)
+    a.session_state["ui2_feed"] = "real"
     a.run(timeout=60)
     if page != P4_MARKET:
         a.radio(key="ui2_page").set_value(page).run(timeout=60)
@@ -675,7 +677,7 @@ def test_n2_real_degraded_shell_draws_no_block(monkeypatch):
     from streamlit.testing.v1 import AppTest
     RF._boom_shell(monkeypatch)
     a = AppTest.from_file(str(APP_UI2), default_timeout=60)
-    a.run(timeout=60)
+    a.run(timeout=60)               # No-Fake：產品入口直接就是 Real（不再有資料來源 selectbox 可選）
     a.radio(key="ui2_page").set_value(P4_MARKET).run(timeout=60)
     blob = _blob(a)
     assert not a.exception
@@ -686,8 +688,8 @@ def test_n2_real_degraded_shell_draws_no_block(monkeypatch):
 def test_n4_fake_rendered_market_page_has_no_block(monkeypatch):
     from streamlit.testing.v1 import AppTest
     for sc in ("loaded", "missing", "unavailable"):
-        use_fake(sc)           # R23.177：FAKE 只由測試夾具注入（產品端無 FAKE 路徑）
-        a = AppTest.from_file(str(APP_UI2), default_timeout=60)
+        a = AppTest.from_file(str(FAKE_LAUNCHER), default_timeout=60)
+        a.session_state["ui2_scenario"] = sc
         a.run(timeout=60)
         a.radio(key="ui2_page").set_value(P4_MARKET).run(timeout=60)
         blob = _blob(a)

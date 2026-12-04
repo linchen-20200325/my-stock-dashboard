@@ -12,11 +12,12 @@ import textwrap
 
 import pytest
 
-from shared.ui2_contract.pages import PAGE_IDS, PAGE_LABELS, SCENARIO_IDS
-from shared.ui2_contract.text import PREVIEW_BANNER_TEXT
+from shared.ui2_contract.pages import PAGE_IDS, PAGE_LABELS
+from tests.fixtures.ui2_fake_contract import SCENARIO_IDS  # noqa: E402
+from tests.fixtures.ui2_fake_contract import PREVIEW_BANNER_TEXT  # noqa: E402
 from tests import test_c3_layering_guard as c3
 from tests.test_macro_v2_tab import TestStreamlitFloorCompatibility as _FloorBase
-from tests.fixtures.ui2.inject import fake_feed, set_scenario
+from tests.fixtures.ui2_fake_harness import LAUNCHER as FAKE_LAUNCHER  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 APP_UI2 = ROOT / "app_ui2.py"
@@ -100,10 +101,12 @@ def test_app_ui2_first_streamlit_call_is_set_page_config():
     assert first.value.func.attr == "set_page_config"
 
 
-#: #1110 D-T2（GPT 方案 A′）＋ M2（R23.52 U2／R23.61／R23.62）：app_ui2.py **恰兩條** AST 精確例外，各為單一 module＋單一 symbol（無別名）；⛔ 寬鬆白名單。
+#: #1110 D-T2（GPT 方案 A′）＋ M2（R23.52 U2／R23.61／R23.62）：app_ui2.py 兩條 AST 精確例外，各為單一 module＋單一 symbol（無別名）；⛔ 寬鬆白名單。
+#: R23.162（客戶 c7352046385）精確新增第三條（O-1a「大盤當日資料」）；前兩條一字未動。
 _APP_UI2_EXACT = frozenset({
     ("src.services.connection_diag_service", "run_connection_check"),
     ("src.services.stock_local_lookup_service", "run_local_lookup_with_research_evidence"),      # R23.97：替換舊 run_local_lookup（不是新增第三條）
+    ("src.services.official_market_day_service", "run_official_market_day"),                       # R23.162 O-1a
 })
 _APP_UI2_EXACT_MODULES = frozenset(m for m, _ in _APP_UI2_EXACT)
 
@@ -194,16 +197,11 @@ def test_g10_floor_scan_covers_the_entrypoint_and_bites(tmp_path, monkeypatch):
 
 # ── G10 boot smoke（AppTest：in-process＋乾淨行程）─────────────────────────
 @pytest.fixture(scope="module")
-def ff():
-    """R23.177：FAKE 場景夾具只在測試行程注入（產品無 FAKE 路徑／無開發面）；module scope 供場景輪詢。"""
-    with fake_feed() as f:
-        yield f
-
-
-@pytest.fixture(scope="module")
-def at(ff):
+def at():
+    """開發面開啟（`?ui2_dev=1`）：本檔的場景輪詢測試要操作 `ui2_scenario`；預設道（0 控制）見 test_ui2_contract_teeth_pending。"""
     from streamlit.testing.v1 import AppTest
-    a = AppTest.from_file(str(APP_UI2), default_timeout=60)
+    a = AppTest.from_file(str(FAKE_LAUNCHER), default_timeout=60)
+    a.query_params["ui2_dev"] = "1"          # 測試 harness：場景／帳戶控制只在 launcher + `?ui2_dev=1` 畫出（產品沒有）
     return a.run(timeout=60)
 
 
@@ -224,8 +222,8 @@ def test_nav_has_exactly_the_five_pages(at):
 
 
 @pytest.mark.parametrize("scenario", SCENARIO_IDS)
-def test_every_page_switches_and_renders_in_every_scenario(at, ff, scenario):
-    set_scenario(at, ff, scenario)
+def test_every_page_switches_and_renders_in_every_scenario(at, scenario):
+    at.selectbox(key="ui2_scenario").set_value(scenario).run(timeout=60)
     for page in PAGE_IDS:
         at.radio(key="ui2_page").set_value(page).run(timeout=60)
         assert not at.exception, f"{page}/{scenario}: {at.exception}"

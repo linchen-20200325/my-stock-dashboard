@@ -1,22 +1,25 @@
-"""New UI2 Preview 殼：五頁頂部兩列導覽（DEC-146）＋派發。
-
-R23.177 No-Fake Hard Rule：產品碼**只有 Real 一條路**——`run()` 永遠走 Real-data Preview（`src.services.ui2.real_feed`
-〔唯讀；每 rerun 讀一次、四頁共用〕→ `real_canonical`〔純〕→ 既有 VM builder）；⛔ 不存在任何 FAKE／場景／示意帳戶的
-產品可達路徑（⛔ 資料來源開關、⛔ 場景切換、⛔ 帳戶示意態、⛔ 開發面——任何 query 參數一律被忽略）。
-舊 session 殘留的資料來源／場景／帳戶 key（任何值）**完全忽略**（fail closed to Real，⛔ 改變畫面）。
-測試夾具只能在測試載入（`tests/fixtures/ui2/`），產品不得 import。
-⛔ 不觸發更新、不呼叫 producer、⛔ 把整包 session_state 傳出去。
+"""New UI2 Preview 殼：五頁頂部兩列導覽（DEC-146）＋派發。**一律走 Real-data Preview（唯讀）**。
 
 session key 僅限 `ui2_` 前綴的純 UI 狀態（目前頁、標的頁模式、日 K 期間）；⛔ 寫任何投資狀態 key。
+資料來源：`src.services.ui2.real_feed.read_real_snapshot`（唯讀；每 rerun 讀一次、四頁共用）→ `real_canonical`（純）→ 既有 VM builder。
+⛔ 不觸發更新、不呼叫 producer、⛔ 把整包 session_state 傳出去。
+
+No-Fake（客戶永久裁示 R23.177）：本殼**只有一條資料路徑＝Real**。
+- ⛔ 沒有 FAKE／示意資料分支；沒有任何 query／session／env／dev flag 能切到非 Real 來源。
+  舊 session 殘留的 `ui2_feed`（例如 `fake`）、`?ui2_dev=1`、`?feed=fake`、`?ui2_scenario=…` 一律**不影響**畫面（本殼不讀它們）。
+- ⛔ 沒有「開發／測試工具」面：資料來源／場景／帳戶示意態的切換控制已移除（產品畫面不得有任何 FAKE 控制）。
+  自動化測試需要的合成輸入只存在於測試夾具目錄（不在產品樹內），由測試自己的 launcher 注入；產品檔不得載入。
+- Real 讀取整體失敗只降級顯示固定警示（#1204），⛔ 不退回其他來源。
+- `ui2_dev` 從來不是登入／授權證據；現在連畫面開關也不是（守衛 `check_ui2_dev_not_auth`、`T_new_9`）。
 """
 from __future__ import annotations
 
 import streamlit as st
 
-from shared.ui2_contract.pages import P4_DATA, P4_MARKET, P4_TARGET, PAGE_IDS, PAGE_LABELS
+from shared.ui2_contract.pages import FEED_REAL, P4_DATA, P4_MARKET, P4_TARGET, PAGE_IDS, PAGE_LABELS
 from src.services.ui2.real_canonical import RealFeedSnapshot, get_real_page_vm
 from src.services.ui2.real_feed import read_real_snapshot
-from shared.ui2_contract.text import PREVIEW_BANNER_NOTE, REAL_FEED_DEGRADED_TEXT, REAL_PREVIEW_BANNER_NOTE
+from shared.ui2_contract.text import REAL_FEED_DEGRADED_TEXT, REAL_PREVIEW_BANNER_NOTE
 from src.ui2.components.html import degraded_notice_html, real_mobile_note_html, top_status_row_html
 from src.ui2.shell.css import CSS, LOCAL_LOOKUP_RESULT_STYLE
 from src.ui2.views import VIEWS
@@ -27,6 +30,9 @@ KEY_PAGE = "ui2_page"
 KEY_NAV = "ui2_nav"          # container key（CSS 錨點 `.st-key-ui2_nav`；非 session_state）
 KEY_TARGET_MODE = "ui2_target_mode"    # 🎯 標的頁模式（widget 在 views/target.py；須與該檔常數相同）
 KEY_KBAR_DAYS = "ui2_kbar_days"        # 📊 日 K 期間（widget 在 views/market.py；須與該檔常數相同；純 UI 狀態）
+#: 舊版「資料來源」session key。**本殼不再讀它**（只有 Real 一條路徑）；常數只留給入口 `app_ui2.py` 把舊 session 的殘留值
+#: （例如 `fake`）無條件正規化為 `FEED_REAL`，以及測試釘死兩處同名。⛔ 用它做任何分支。
+KEY_FEED = "ui2_feed"
 
 
 def lookup_flag_on(value: object) -> bool:
@@ -48,8 +54,8 @@ def _selected_kbar_days(page: str) -> int:
     return KBAR_DAYS_DEFAULT
 
 
-def run(diag_check=None, lookup_input: bool = False, local_lookup=None) -> None:
-    """五頁殼層（永遠 Real-data Preview）。`lookup_input`（旗標 `ui2_lookup_input`／`UI2_LOOKUP_INPUT`）**單獨**為 True 時不改畫面（Q2；見下方標的頁派發註解）；簽名維持不變。"""
+def run(diag_check=None, lookup_input: bool = False, local_lookup=None, market_day=None) -> None:
+    """五頁殼層（**一律 Real-data Preview**）。`market_day`（R23.162 O-1a；L6 注入的 callable 或 None）只傳給市場頁。`lookup_input`（旗標 `ui2_lookup_input`／`UI2_LOOKUP_INPUT`）**單獨**為 True 時不改畫面（Q2；見下方標的頁派發註解）；原三個參數的順序與預設不變（`market_day` 是 R23.162 精確新增的末位參數）。"""
     st.markdown(CSS, unsafe_allow_html=True)
     if local_lookup is not None:       # 本機日K查詢（opt-in；L6 注入）：僅此時多注入一次結果區 CSS（None＝零額外元素）
         st.markdown(LOCAL_LOOKUP_RESULT_STYLE, unsafe_allow_html=True)
@@ -66,17 +72,19 @@ def run(diag_check=None, lookup_input: bool = False, local_lookup=None) -> None:
         snap = RealFeedSnapshot.of(None, "Exception", None, "Exception", kbar_error="Exception", kbar_days=days)
     vm = get_real_page_vm(st.session_state[KEY_PAGE], snap,
                           mode=st.session_state.get(KEY_TARGET_MODE))
-    # 頂部兩列導覽（fixed；DOM 順序＝Tab 順序最先）。第一列含資料模式標示（Real＝Real-data Preview（非正式 production default））。
+    # 頂部兩列導覽（fixed；DOM 順序＝Tab 順序最先）。第一列含資料模式標示（Real-data Preview（非正式 production default））。
     _render_nav(vm)
     page = st.session_state[KEY_PAGE]
     if degraded:         # 導覽之後、第一屏內容之前；五頁相同
         st.markdown(degraded_notice_html(REAL_FEED_DEGRADED_TEXT), unsafe_allow_html=True)
-    if not vm.is_fake and vm.banner_text and not degraded:   # 手機 Real 揭露小字（桌機 CSS 隱藏；降級態不輸出：該句指向卡片，降級時卡片數值已隱藏）；文字＝橫幅旁註同一常數
+    if vm.banner_text and not degraded:   # 手機 Real 揭露小字（桌機 CSS 隱藏；降級態不輸出：該句指向卡片，降級時卡片數值已隱藏）；文字＝橫幅旁註同一常數
         st.markdown(real_mobile_note_html(REAL_PREVIEW_BANNER_NOTE), unsafe_allow_html=True)
     if page == P4_DATA:      # 🔌 連線診斷：唯一注入點（只傳給資料頁；其他頁 render 簽名不變）
         VIEWS[page](vm, diag_check=diag_check)
     elif page == P4_TARGET and local_lookup is not None:    # 本機日K檔查詢（opt-in；優先於僅代號輸入；不經 VIEWS）
         render_with_local_lookup(vm, local_lookup)
+    elif page == P4_MARKET and market_day is not None:   # R23.162 O-1a「大盤當日資料」（opt-in；L6 注入；只傳給市場頁；本殼只有 Real 一條路徑（R23.177 No-Fake），原 R23.169「僅 Real 軸」條件因 FAKE 軸已移除而恆成立；None＝既有路徑）
+        VIEWS[page](vm, market_day=market_day)
     else:   # Q2（R23.146 方案 i）：單獨 `lookup_input is True`（沒有 `local_lookup` 注入）**不再**多一個可輸入、可按、但不取數的「查詢」——
         #         一律走既有 VIEWS（旗標關畫面：disabled 搜尋框＋「尚未開放查詢」）；輸入框與「查詢」鈕只在 `local_lookup` 注入的本機取數模式才出現。
         VIEWS[page](vm)
@@ -85,13 +93,13 @@ def run(diag_check=None, lookup_input: bool = False, local_lookup=None) -> None:
 def _render_nav(vm) -> None:
     """DEC-146 頂部兩列導覽（桌機與手機同一份 DOM；⛔ 左 rail、⛔ Drawer、⛔ JS）。
 
-    第一列＝Active Sheet｜資料模式標示（FAKE／Real-data Preview）｜帳號入口狀態（Sheet／帳號為固定占位的 Capability `⬜ 尚未提供`，非互動）；第二列＝五頁主導覽。
+    第一列＝Active Sheet｜資料模式標示（Real-data Preview）｜帳號入口狀態（Sheet／帳號為固定占位的 Capability `⬜ 尚未提供`，非互動）；第二列＝五頁主導覽。
     用 `st.container(key=...)`（`st-key-ui2_nav` class）當唯一 CSS 錨點；元件仍是 `st.radio`（key=`ui2_page`；
     原生 radiogroup／checked＝當前頁語意、方向鍵切換、Tab 進出；AppTest 可切頁）。⛔ 新增 session key；
-    第一列不讀 session／query。位置由 CSS `position:fixed` 決定（手機第二列只在自身容器內橫向捲動）。
+    第一列不讀 `ui2_account`／`ui2_dev`／query／session。位置由 CSS `position:fixed` 決定（手機第二列只在自身容器內橫向捲動）。
     """
     with st.container(key=KEY_NAV):
-        note = (PREVIEW_BANNER_NOTE if vm.is_fake else REAL_PREVIEW_BANNER_NOTE) if vm.banner_text else ""
-        st.markdown(top_status_row_html(vm.banner_text, note, note_hidden_on_mobile=not vm.is_fake), unsafe_allow_html=True)
+        note = REAL_PREVIEW_BANNER_NOTE if vm.banner_text else ""
+        st.markdown(top_status_row_html(vm.banner_text, note, note_hidden_on_mobile=True), unsafe_allow_html=True)
         st.radio("導覽", PAGE_IDS, key=KEY_PAGE, horizontal=True,
                  format_func=lambda p: PAGE_LABELS[p], label_visibility="collapsed")

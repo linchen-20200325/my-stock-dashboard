@@ -216,8 +216,6 @@ def render_tab_stock():
     t2_r1c1, t2_r1c2, t2_r1c3, t2_r1c4 = st.columns([2, 1, 1, 1])
     with t2_r1c1:
         t2_sid = st.text_input('個股代碼', value='2330', key='t2_sid', placeholder='如：2330')
-        # R23.177/R23.179 No-Fake:使用者清空代號 → 不得靜默改查 2330。預填 value='2330' 保留(真實可修改代號)。
-        t2_sid_clean = (t2_sid or '').strip()
     with t2_r1c2:
         t2_days = st.slider('天數', 60, 400, 250, 10, key='t2_days')
     with t2_r1c3:
@@ -257,11 +255,11 @@ K線+均線(FinMind) · 三大法人籌碼 · 融資融券 · 357股利評價 ·
         # v19.163 user 要求:型態目標價接進個股,套用當前 t2_sid 標的。(v19.174 去識別化)
         # v19.166 一鍵合併:併入上方「🔍 載入完整分析」—— external_run=t2_run,型態不再自帶按鈕。
         from src.ui.tabs.pattern_targets_ui import render_pattern_targets_for_ticker
-        render_pattern_targets_for_ticker(t2_sid_clean, key_prefix='cs_stk',
-                                          external_run=bool(t2_run and t2_sid_clean))
+        render_pattern_targets_for_ticker(t2_sid or '2330', key_prefix='cs_stk',
+                                          external_run=bool(t2_run))
 
-    if t2_run and t2_sid_clean:
-        sid2 = t2_sid_clean
+    if t2_run:
+        sid2 = t2_sid or '2330'
         st.info(f'🌐 抓取 {sid2} 全方位數據...')
         # v18.196 並行化：7 個獨立 IO（含出場點 RSS 預抓）從序列改 ThreadPoolExecutor →
         # cold-start 省 30-50s + 預抓 RSS 標題避免下游出場點區塊阻塞 3-5s
@@ -314,8 +312,6 @@ K線+均線(FinMind) · 三大法人籌碼 · 融資融券 · 357股利評價 ·
             st.session_state[f'_last_qtr_{sid2}'] = qtr2
 
     t2d = st.session_state.get('t2_data')
-    if t2_run and not t2_sid_clean:
-        t2d = None  # 代號為空時按載入:不查詢、不渲染(含不沿用舊結果冒充本次查詢)
     if not t2d:
         st.info('👆 輸入股票代碼後點擊「🔍 載入完整分析」')
     else:

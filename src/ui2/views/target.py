@@ -3,7 +3,7 @@
 雙模式（Freeze §3／§16.2）：頂部 `市場精選｜即時查一檔` 切換，**不得同時完整展開**——
 切換只改呈現切片（`PresentationSlice.active_mode`），兩個模式的內容仍都在 `PageVM.context`。
 Ad-hoc 查詢＝session-only：本檔只寫 `ui2_` 前綴的純 UI 狀態（模式）；⛔ 持股／觀察／候選池／strategy／Sheet。
-搜尋框與搜尋 CTA 在 Preview 為 disabled 示意（⛔ 真查詢／real-data fetch）。
+搜尋框與搜尋 CTA 在 Preview 為 disabled（⛔ 真查詢／real-data fetch）。
 """
 from __future__ import annotations
 
@@ -255,7 +255,7 @@ def finmind_response_html(resp: LocalLookupResponse) -> str:
 
 
 class LocalOutcome(NamedTuple):
-    """`_render_local_block` 的結果：`html`＝要畫在結果區的 HTML（無則 None）；`replaces_lookup`＝結果區不得再畫 FAKE／舊查詢區；
+    """`_render_local_block` 的結果：`html`＝要畫在結果區的 HTML（無則 None）；`replaces_lookup`＝結果區不得再畫舊查詢區；
     `query_shown`＝本次渲染確實執行並顯示了查詢（成功、缺值或失敗皆算）→ 查詢摘要卡不再渲染（其「尚未開放」字樣與結果矛盾）。"""
     html: str | None
     replaces_lookup: bool
@@ -389,8 +389,10 @@ def _render(vm: PageVM, *, lookup_input: bool, local_lookup=None) -> None:
         render_cards(vm, content_mode=MODE_CURATED)
         render_sections(vm, mode=MODE_CURATED)
     elif local.html is not None:
-        _md(local.html)                                     # 本機查詢結果／固定失敗畫面（取代 FAKE 結果區）
+        _md(local.html)                                     # 本機查詢結果／固定失敗畫面（取代舊結果區）
     elif local.replaces_lookup:
-        pass                                                # 本機入口被拒絕／無檔：灰字說明已畫在輸入框下方，不再畫 FAKE 結果區
+        pass                                                # 本機入口被拒絕／無檔：灰字說明已畫在輸入框下方，不再畫舊結果區
     else:
         _md(lookup_result_html(t.lookup))
+        if t.lookup.queried:
+            render_sections(vm, mode=MODE_LOOKUP, extra=t.lookup.sections)

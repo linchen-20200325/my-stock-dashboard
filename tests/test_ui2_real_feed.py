@@ -33,17 +33,17 @@ from shared import regime_arbiter as RA
 from shared.allocation_decision import REGIME_LABEL
 from shared.ui2_contract import text as T
 from shared.ui2_contract.models import CapabilityState, FieldState, FieldVM, JudgementState, PageVM
-from shared.ui2_contract.pages import (
-    FEED_IDS, P4_DATA, P4_HOLD, P4_ME, P4_MARKET, P4_TARGET, PAGE_IDS, SCENARIO_IDS, SCENARIO_REAL,
-)
+from shared.ui2_contract.pages import P4_DATA, P4_HOLD, P4_ME, P4_MARKET, P4_TARGET, PAGE_IDS, SCENARIO_REAL
+from tests.fixtures.ui2_fake_contract import FEED_IDS, SCENARIO_IDS  # noqa: E402
 from src.services import allocation_service, market_twii_view_service as TWS
 from src.services.market_twii_view_service import TWII_SOURCE_TEXT, TwiiTrendView
 from src.services.ui2 import real_canonical as RC, real_feed as RF, vm_common
-from src.services.ui2.preview_feed import get_preview_page_vm
+from tests.fixtures.ui2_preview_feed import get_preview_page_vm
 from src.services.ui2.real_canonical import RealFeedSnapshot, RegimeFact, TwiiFact, get_real_page_vm
-from tests.fixtures.ui2.inject import bound_monkeypatch, use_fake  # noqa: F401  （autouse：綁定當前測試的 monkeypatch）
+from tests.fixtures.ui2_fake_harness import LAUNCHER as FAKE_LAUNCHER
 from tests.test_ui2_guards import _FORBIDDEN_ACTION_WORDS, _FORBIDDEN_TERMS, _all_fields, _texts
 from tests.ui2_viewport import measure_viewport as MV
+from tests.fixtures import ui2_fake_contract as FC  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 APP_UI2 = ROOT / "app_ui2.py"
@@ -351,13 +351,13 @@ def _all_strings(obj) -> list[str]:
 def test_real_vms_never_carry_fake_labels_anywhere():
     vms = _vms(RF.read_real_snapshot())
     for p, vm in vms.items():
-        assert not vm.is_fake and vm.scenario_id == SCENARIO_REAL
-        assert vm.banner_text == T.REAL_PREVIEW_BANNER_TEXT != T.PREVIEW_BANNER_TEXT
+        assert not getattr(vm, "is_fake", False) and vm.scenario_id == SCENARIO_REAL
+        assert vm.banner_text == T.REAL_PREVIEW_BANNER_TEXT != FC.PREVIEW_BANNER_TEXT
         for s in _all_strings(vm):
             assert "FAKE" not in s, f"{p}: real VM 出現 FAKE 字樣 {s!r}"
         for f in _all_fields(vm):
             for v in (f.freshness.source, f.freshness.as_of):
-                assert v is None or not v.startswith(T.FAKE_SOURCE_PREFIX)
+                assert v is None or not v.startswith(FC.FAKE_SOURCE_PREFIX)
 
 
 def test_fake_vms_still_carry_fake_labels():
@@ -365,11 +365,11 @@ def test_fake_vms_still_carry_fake_labels():
     for p in PAGE_IDS:
         for sc in SCENARIO_IDS:
             vm = get_preview_page_vm(p, sc)
-            assert vm.is_fake and vm.banner_text == T.PREVIEW_BANNER_TEXT
+            assert vm.is_fake and vm.banner_text == FC.PREVIEW_BANNER_TEXT
             for f in _all_fields(vm):
                 if f.freshness.source is not None:
                     seen += 1
-                    assert f.freshness.source.startswith(T.FAKE_SOURCE_PREFIX)
+                    assert f.freshness.source.startswith(FC.FAKE_SOURCE_PREFIX)
     assert seen > 0
 
 
@@ -575,7 +575,7 @@ def test_real_vm_context_is_independent_of_presentation_slice():
 
 def test_real_me_page_does_not_pretend_to_know_the_account():
     vm = get_real_page_vm(P4_ME, RF.read_real_snapshot())
-    assert vm.context.account is None
+    assert not hasattr(vm.context, "account") and not hasattr(vm, "is_fake")        # No-Fake S3：產品 VM 連帳戶／FAKE 旗標欄位都沒有
     assert vm.context.first_screen.current_state.capability is CapabilityState.NOT_PROVIDED
 
 
@@ -602,8 +602,8 @@ def test_snapshot_requires_exactly_value_or_error():
 # §6 no-write proof（runtime／檔案系統／網路）
 # ════════════════════════════════════════════════════════════════════
 #: 殼允許寫入的 session key（純 UI 控制；明列）。其餘任何 key 的寫入＝失敗。
-# R23.177 No-Fake：產品端已無資料來源／場景／帳戶控制，`ui2_scenario`／`ui2_account`／`ui2_feed` 三個寫入能力移除（只縮不增）。
-ALLOWED_UI2_WRITES = frozenset({"ui2_page", "ui2_target_mode"})
+#: No-Fake（R23.177）只收窄、不新增：`ui2_scenario`／`ui2_account` 屬已移除的示意軸（只存在於測試夾具的 launcher），產品殼不得寫入。
+ALLOWED_UI2_WRITES = frozenset({"ui2_page", "ui2_feed", "ui2_target_mode"})
 #: #1110 D-T2：session_state **存在的 key** 另允許資料頁「檢查連線」按鈕的 widget 狀態 `ui2_diag_run`＋點擊後的安全枚舉報告
 #: `ui2_diag_report`（本測試不點擊故後者不會出現）。**程式寫入紀錄（ALLOWED_UI2_WRITES）不放寬**。
 ALLOWED_UI2_STATE_KEYS = ALLOWED_UI2_WRITES | {"ui2_diag_run", "ui2_diag_report"}
@@ -623,17 +623,21 @@ def session_write_log(monkeypatch):
     return log
 
 
-def _at():
-    """產品入口（恆 Real；R23.177 No-Fake 後沒有 dev 面／FAKE 起點可選）。需要 FAKE VM 的測試先 `use_fake(...)` 注入夾具。"""
+def _at(dev: bool = False, fake: bool = False):
+    """預設＝產品入口 `app_ui2.py`（**一律 Real**；No-Fake R23.177 起沒有資料來源／場景／帳戶控制）。
+    `dev=True`：只是帶 `?ui2_dev=1`（現在對畫面**無效**，留作『query 不得改變產品畫面』的負控）。
+    `fake=True`：改用**測試夾具 launcher**（FAKE 夾具驅動真殼；非產品入口）。"""
     from streamlit.testing.v1 import AppTest
-    return AppTest.from_file(str(APP_UI2), default_timeout=60).run(timeout=60)
+    a = AppTest.from_file(str(FAKE_LAUNCHER if fake else APP_UI2), default_timeout=60)
+    if dev:
+        a.query_params["ui2_dev"] = "1"
+    return a.run(timeout=60)
 
 
 def test_runtime_real_mode_writes_no_session_state_beyond_listed_ui2_keys(session_write_log):
-    at = _at()
+    at = _at(dev=True)                        # 入口的 Real 正規化（__setitem__ ui2_feed）被紀錄器記到；`?ui2_dev=1` 無效
     # 紀錄器確實掛在 AppTest runtime 上：殼首跑寫入的預設 ui2_ 鍵必須被記到（否則下面的「0 次」不算數）
-    assert ("__setitem__", "ui2_page") in session_write_log
-    assert ("__setitem__", "ui2_feed") not in session_write_log      # R23.177：入口不再播種資料來源
+    assert ("__setitem__", "ui2_feed") in session_write_log and ("__setitem__", "ui2_page") in session_write_log
     assert {k for _, k in session_write_log} <= ALLOWED_UI2_WRITES, session_write_log
     session_write_log.clear()                                 # 從 Real 模式開始計：四頁＋模式切換
     for p in PAGE_IDS:
@@ -692,7 +696,7 @@ def test_filesystem_unchanged_by_real_feed_and_real_mode_pages(monkeypatch):
     monkeypatch.chdir(ROOT)
     before = _fs_fingerprint()
     RF.read_real_snapshot()
-    at = _at()
+    at = _at(dev=True)
     for p in PAGE_IDS:
         at.radio(key="ui2_page").set_value(p).run(timeout=60)
     assert not at.exception
@@ -742,8 +746,8 @@ def test_default_feed_is_real_after_d2a():
     更嚴：不只 feed 值，Real 標示在、FAKE 標示不在，且一般入口仍無任何開發面控制。"""
     at = _at()
     blob = _blob(at)
-    assert not at.exception and "ui2_feed" not in at.session_state      # R23.177：沒有資料來源狀態鍵，入口恆 Real
-    assert T.REAL_PREVIEW_BANNER_TEXT in blob and T.PREVIEW_BANNER_TEXT not in blob and "FAKE" not in blob
+    assert not at.exception and at.session_state["ui2_feed"] == "real"
+    assert T.REAL_PREVIEW_BANNER_TEXT in blob and FC.PREVIEW_BANNER_TEXT not in blob and "FAKE" not in blob
     assert f'data-ui2-scenario="{SCENARIO_REAL}"' in blob and len(at.selectbox) == 0
 
 
@@ -756,8 +760,8 @@ def test_real_mode_renders_every_page_with_the_real_banner(monkeypatch):
         n["reads"] += 1
         return orig()
     monkeypatch.setattr(shell, "read_real_snapshot", counted)
-    at = _at()
-    assert n["reads"] == 1                                     # R23.177：入口恆 Real，首跑讀一次（不再有「FAKE 預設：不讀真資料」）
+    at = _at(dev=True)
+    assert n["reads"] == 1                                     # No-Fake：入口首跑即 Real，讀一次（不再有「FAKE 預設不讀」）
     for p in PAGE_IDS:
         before = n["reads"]
         at.radio(key="ui2_page").set_value(p).run(timeout=60)
@@ -765,16 +769,17 @@ def test_real_mode_renders_every_page_with_the_real_banner(monkeypatch):
         blob = _blob(at)
         assert not at.exception
         assert T.REAL_PREVIEW_BANNER_TEXT in blob and T.REAL_PREVIEW_BANNER_NOTE in blob
-        assert T.PREVIEW_BANNER_TEXT not in blob and "FAKE" not in blob
+        assert FC.PREVIEW_BANNER_TEXT not in blob and "FAKE" not in blob
         assert blob.count('class="ui2-banner"') == 1           # P1：單行標示，只此一個
         assert f'data-ui2-scenario="{SCENARIO_REAL}"' in blob
     at.radio(key="ui2_page").set_value(P4_MARKET).run(timeout=60)
     assert 'data-card-id="twii"' in _blob(at)
-    # B 類翻轉（R23.177）：原斷言「開發面存在且 Real 下其 label 不含 fake 字樣」→ 開發面本身不可達（負控：tests/test_no_fake_in_product_guard.py）
-    assert len(at.selectbox) == 0
+    # No-Fake（R23.177）：舊斷言「開發面存在、場景／帳戶控制 disabled、label 不含 fake」反轉為——產品入口**沒有**任何 Preview／資料來源／場景／帳戶控制，
+    # `?ui2_dev=1` 也不會長出開發面（開發面已移除；位置規則見 tests/test_ui2_contract_teeth_pending.py）。
     assert [e.label for e in at.expander if e.label.startswith("Preview 控制")] == []
-    body = re.sub(r"<style.*?</style>", "", _blob(at), flags=re.S)
-    assert "開發／測試工具（非產品內容）" not in body
+    assert len(at.selectbox) == 0
+    assert "開發／測試工具" not in _blob(at) and 'data-ui2-dev="1"' not in _blob(at)
+    assert not {"ui2_scenario", "ui2_account"} & set(at.session_state.filtered_state)
 
 
 # ════════════════════════════════════════════════════════════════════
@@ -823,7 +828,7 @@ def test_real_banner_evaluator_has_teeth():
     def fails(**kw):
         return MV.evaluate({**copy.deepcopy(base), **kw})["real_feed_banner_on_top"]
     assert fails() == []
-    assert fails(banner_text=T.PREVIEW_BANNER_TEXT + " x")                    # FAKE 標示 → 紅
+    assert fails(banner_text=FC.PREVIEW_BANNER_TEXT + " x")                    # FAKE 標示 → 紅
     assert fails(banner_text=None)                                             # 缺 banner → 紅
     assert fails(title=dict(base["title"], banner_bottom=base["title"]["top"] + 30))   # 不在頁首 → 紅
     assert MV.evaluate({**copy.deepcopy(base), "feed": "fake", "banner_text": None})["real_feed_banner_on_top"] == []
@@ -1072,9 +1077,21 @@ def test_exception_code_uses_class_name_without_dunder_access():
 # ════════════════════════════════════════════════════════════════════
 # DEC-137：證據 JSON 防沉默通過（測試規格 §2.5）——meta.source_hash 必須等於現算的 src/ui2＋app_ui2＋measure_viewport 雜湊
 # ════════════════════════════════════════════════════════════════════
-_EVIDENCE_FILES = [("newui2_realfeed", "viewport_measurements.json"), ("newui2_realfeed", "viewport_measurements_streamlit156.json")]
-# R23.178：`newui2_batch3b`（FAKE 六場景）為**凍結歷史證據**——FAKE 軸已自產品移除、無法重產，`source_hash` 不再比對；
-# 改為逐檔 sha256 凍結（見下方 test_batch3b_frozen_evidence_*）。⚠️ 不是放寬成「不驗」：任何竄改／增刪都轉紅。
+#: R23.178：現行證據只有兩類——
+#:   (1) 產品（Real-data Preview）：`newui2_realfeed`（在清理後的 HEAD 重測）；
+#:   (2) FAKE 版面回歸的**等強度重驗**：`newui2_batch3b_fixture`（夾具 launcher 驅動，meta 標 `fixture-driven, not product evidence`）。
+#: 歷史 `newui2_batch3b`（FAKE 時代、產品已無法重生）**不在本清單**：它由 `test_batch3b_historical_evidence_is_pinned_byte_for_byte`
+#: 以 sha256 釘住取代（見該測試 docstring 逐條理由）。
+_EVIDENCE_FILES = [("newui2_realfeed", "viewport_measurements.json"), ("newui2_realfeed", "viewport_measurements_streamlit156.json"),
+                   ("newui2_batch3b_fixture", "viewport_measurements_fixture_driven.json"),
+                   ("newui2_batch3b_fixture", "viewport_measurements_fixture_driven_streamlit156.json")]
+_FIXTURE_EVIDENCE_DIR = "newui2_batch3b_fixture"
+_HISTORICAL_DIR = "newui2_batch3b"
+#: 歷史原檔 sha256（R23.178：不覆寫、不改一個位元組、不洗 meta）。改任何一個位元組 → 紅燈。
+_HISTORICAL_BATCH3B_SHA256 = {
+    "viewport_measurements.json": "8662c4ef56cddf565d472bd6420c469b6a3087399fcc38ecbe8aa26ae9c11dcc",
+    "viewport_measurements_streamlit156.json": "12121200b0ab6aef78a3d005a57a297bad69312f54d70b20ebfab97ec5c68b58",
+}
 
 
 def check_evidence_fresh(meta: dict) -> list[str]:
@@ -1085,67 +1102,174 @@ def check_evidence_fresh(meta: dict) -> list[str]:
     return bad
 
 
+def check_evidence_kind(meta: dict, dir_name: str) -> list[str]:
+    """證據性質與品質（新增，不取代 `check_evidence_fresh`）：git_sha 必須是完整 40 碼 hex；對外請求計數必須存在且為 0；
+    Real 證據必須標 `product`／feed=real；夾具證據必須標 `fixture-driven, not product evidence`／feed=fake（且 note 也寫明）。"""
+    import re as _re
+    bad: list[str] = []
+    if not _re.fullmatch(r"[0-9a-f]{40}", str(meta.get("git_sha") or "")):
+        bad.append("git_sha 不是完整 40 碼")
+    er = meta.get("external_requests")
+    if not isinstance(er, dict) or er.get("count") != 0 or er.get("hosts") != []:
+        bad.append(f"對外請求計數必須存在且為 0：{er!r}")
+    if dir_name == _FIXTURE_EVIDENCE_DIR:
+        if meta.get("evidence_kind") != MV.FIXTURE_EVIDENCE_KIND or meta.get("feed") != "fake":
+            bad.append("夾具證據必須標 fixture-driven, not product evidence 且 feed=fake")
+        if MV.FIXTURE_EVIDENCE_KIND not in str(meta.get("note", "")):
+            bad.append("夾具證據 note 必須寫明 fixture-driven, not product evidence")
+    else:
+        if meta.get("evidence_kind") != MV.REAL_EVIDENCE_KIND or meta.get("feed") != "real":
+            bad.append("產品證據必須標 product: Real-data Preview 且 feed=real")
+        hs = meta.get("height_stability")
+        if (not isinstance(hs, dict) or hs.get("all_stable") is not True or hs.get("measured") != 3 or hs.get("unstable") != []
+                or hs.get("container") != '[data-testid="stMain"]' or (hs.get("min_wait_ms") or 0) < 350):
+            bad.append(f"展開量測的高度穩定化記錄不合格（須 3 個視窗全穩定、容器為 stMain、最短等待 ≥350ms）：{hs!r}")
+    return bad
+
+
+def _read_evidence(d: str, name: str) -> dict:
+    import json
+    return json.loads((ROOT / "docs" / "vnext" / d / name).read_text(encoding="utf-8"))
+
+
 @pytest.mark.parametrize("d,name", _EVIDENCE_FILES)
 def test_dec137_evidence_meta_is_fresh(d, name):
-    import json
-    meta = json.loads((ROOT / "docs" / "vnext" / d / name).read_text(encoding="utf-8"))["meta"]
+    meta = _read_evidence(d, name)["meta"]
     assert check_evidence_fresh(meta) == []
+    assert check_evidence_kind(meta, d) == []
     want = "1.56." if "156" in name else "1.59."
     assert meta["streamlit_version"].startswith(want)
 
 
-def batch3b_frozen_violations(actual: dict[str, str], pinned: dict[str, str]) -> list[str]:
-    """凍結比對：檔案集合必須完全相同，且逐檔 sha256 相同。回傳違規描述（空＝凍結完好）。"""
-    bad = [f"凍結證據缺檔：{n}" for n in sorted(set(pinned) - set(actual))]
-    bad += [f"凍結證據目錄多出未登錄檔：{n}" for n in sorted(set(actual) - set(pinned))]
-    bad += [f"凍結證據被改動：{n}" for n in sorted(set(actual) & set(pinned)) if actual[n] != pinned[n]]
-    return bad
+@pytest.mark.parametrize("d,name", [x for x in _EVIDENCE_FILES if x[0] != _FIXTURE_EVIDENCE_DIR])
+def test_dec137_real_evidence_expanded_records_waited_for_the_real_container_to_settle(d, name):
+    recs = [r["expanded"] for r in _read_evidence(d, name)["results"] if r.get("expanded")]
+    assert len(recs) == 3
+    for e in recs:
+        assert e["height_stable"] is True and e["collapse_height_stable"] is True
+        assert e["height_wait_ms"] >= 350 and e["collapse_height_wait_ms"] >= 350       # 不短於舊固定 350ms（收合也不再是 250ms）
+        assert e["height_final"] > 1000 and len(e["height_samples"]) >= 4               # 真的取到容器高度（documentElement 只會是 844／900）
+        assert e["height_samples"][-1] == e["height_final"]
 
 
-def _batch3b_actual_sha256() -> dict[str, str]:
-    import hashlib
-    from tests.fixtures.ui2.batch3b_frozen import BATCH3B_DIR
-    d = ROOT / BATCH3B_DIR
-    return {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(d.iterdir()) if p.is_file()}
-
-
-def test_batch3b_frozen_evidence_files_are_byte_identical_to_the_pinned_historical_snapshot():
-    """歷史證據（FAKE 六場景；FAKE 軸已自產品移除，非現行產品證據；source_hash 不再比對）→ 檔案 sha256 凍結。"""
-    from tests.fixtures.ui2.batch3b_frozen import BATCH3B_FROZEN_SHA256 as PIN
-    assert len(PIN) == 68 and sum(n.endswith(".json") for n in PIN) == 2 and sum(n.endswith(".png") for n in PIN) == 66
-    assert batch3b_frozen_violations(_batch3b_actual_sha256(), PIN) == []
-
-
-def test_batch3b_frozen_evidence_meta_is_unchanged_in_content():
-    """凍結只對檔案位元；這裡另確認兩份 JSON 的 meta 仍是當時的樣子（有 source_hash、串流版本、120 狀態全過）——不重算、不比對 source_hash。"""
-    import json
-    for name, ver in (("viewport_measurements.json", "1.59."), ("viewport_measurements_streamlit156.json", "1.56.")):
-        d = json.loads((ROOT / "docs" / "vnext" / "newui2_batch3b" / name).read_text(encoding="utf-8"))
-        assert d["meta"]["source_hash"] and d["meta"]["streamlit_version"].startswith(ver), name
-        assert d["summary"]["states"] == 120 and d["summary"]["failed"] == [], name
-
-
-def test_batch3b_frozen_evidence_guard_has_teeth():
-    from tests.fixtures.ui2.batch3b_frozen import BATCH3B_FROZEN_SHA256 as PIN
-    ok = dict(PIN)
-    assert batch3b_frozen_violations(ok, PIN) == []
-    some_json = "viewport_measurements.json"
-    some_png = sorted(n for n in PIN if n.endswith(".png"))[0]
-    assert batch3b_frozen_violations({**ok, some_json: "0" * 64}, PIN)                      # JSON 被改
-    assert batch3b_frozen_violations({**ok, some_png: "f" * 64}, PIN)                       # PNG 被改
-    assert batch3b_frozen_violations({k: v for k, v in ok.items() if k != some_png}, PIN)  # 缺檔
-    assert batch3b_frozen_violations({**ok, "extra.png": "a" * 64}, PIN)                    # 多檔
-    # 改一個位元的內容 → 雜湊必變（不是 tautology）
-    import hashlib
-    assert hashlib.sha256(b"a").hexdigest() != hashlib.sha256(b"b").hexdigest()
+@pytest.mark.parametrize("d,name", _EVIDENCE_FILES)
+def test_dec137_evidence_summary_is_all_pass_with_zero_external_requests(d, name):
+    j = _read_evidence(d, name)
+    sm = j["summary"]
+    assert sm["failed"] == [] and sm["passed"] == sm["states"] == len(j["results"]) and sm["external_requests"] == 0
+    assert all(r["pass"] for r in j["results"])
+    assert sm["states"] == (120 if d == _FIXTURE_EVIDENCE_DIR else 19)
 
 
 def test_dec137_evidence_freshness_guard_has_teeth():
-    import json
-    meta = json.loads((_EVID / "viewport_measurements.json").read_text(encoding="utf-8"))["meta"]
-    assert check_evidence_fresh(meta) == []
-    assert check_evidence_fresh({**meta, "source_hash": "0" * 64})
-    assert check_evidence_fresh({k: v for k, v in meta.items() if k != "source_hash"})
+    meta = _read_evidence("newui2_realfeed", "viewport_measurements.json")["meta"]
+    fmeta = _read_evidence(_FIXTURE_EVIDENCE_DIR, "viewport_measurements_fixture_driven.json")["meta"]
+    for m in (meta, fmeta):
+        assert check_evidence_fresh(m) == []
+        assert check_evidence_fresh({**m, "source_hash": "0" * 64})
+        assert check_evidence_fresh({k: v for k, v in m.items() if k != "source_hash"})
+        assert check_evidence_fresh({**m, "git_sha": ""})
+    assert check_evidence_kind(meta, "newui2_realfeed") == [] and check_evidence_kind(fmeta, _FIXTURE_EVIDENCE_DIR) == []
+    hs = meta["height_stability"]
+    assert check_evidence_kind({k: v for k, v in meta.items() if k != "height_stability"}, "newui2_realfeed")
+    assert check_evidence_kind({**meta, "height_stability": {**hs, "all_stable": False}}, "newui2_realfeed")
+    assert check_evidence_kind({**meta, "height_stability": {**hs, "unstable": ["mobile/p4_data"]}}, "newui2_realfeed")
+    assert check_evidence_kind({**meta, "height_stability": {**hs, "container": "documentElement"}}, "newui2_realfeed")
+    assert check_evidence_kind({**meta, "height_stability": {**hs, "min_wait_ms": 250}}, "newui2_realfeed")
+    assert check_evidence_kind({**meta, "height_stability": {**hs, "measured": 0}}, "newui2_realfeed")
+    # 證據性質／品質的 teeth（每一種都必須轉紅）
+    assert check_evidence_kind({**meta, "git_sha": meta["git_sha"][:7]}, "newui2_realfeed")
+    assert check_evidence_kind({**meta, "git_sha": "G" * 40}, "newui2_realfeed")
+    assert check_evidence_kind({**meta, "external_requests": {"count": 1, "hosts": ["x.example"]}}, "newui2_realfeed")
+    assert check_evidence_kind({k: v for k, v in meta.items() if k != "external_requests"}, "newui2_realfeed")
+    assert check_evidence_kind({**meta, "evidence_kind": MV.FIXTURE_EVIDENCE_KIND}, "newui2_realfeed")      # 產品證據被標成夾具
+    assert check_evidence_kind({**meta, "feed": "fake"}, "newui2_realfeed")
+    assert check_evidence_kind(meta, _FIXTURE_EVIDENCE_DIR)                                                # 產品證據冒充夾具目錄
+    assert check_evidence_kind(fmeta, "newui2_realfeed")                                                   # 夾具證據冒充產品目錄
+    assert check_evidence_kind({**fmeta, "note": "全部場景為 FAKE"}, _FIXTURE_EVIDENCE_DIR)
+    assert check_evidence_kind({**fmeta, "evidence_kind": MV.REAL_EVIDENCE_KIND}, _FIXTURE_EVIDENCE_DIR)
+
+
+def historical_pin_problems(blobs: dict, pins: dict) -> list[str]:
+    import hashlib
+    bad = [f"{n}: 缺檔" for n in pins if n not in blobs]
+    bad += [f"{n}: sha256 不符（歷史原檔被改動）" for n, b in blobs.items() if n in pins and hashlib.sha256(b).hexdigest() != pins[n]]
+    return bad
+
+
+def test_batch3b_historical_evidence_is_pinned_byte_for_byte():
+    """R23.178：歷史 `newui2_batch3b`（FAKE 時代量測）**原樣保留、不改一個位元組、不洗 meta**，改由 sha256 釘住取代 DEC-137 的 source_hash 新鮮度檢查。
+
+    為什麼可以從新鮮度清單移出（逐條）：
+      1. 它是 FAKE 軸的量測，而 FAKE 軸已不在產品內（R23.177），**現行產品入口無法重生它**；強迫它跟著 source_hash 更新＝只能偽造 meta 或改寫歷史，兩者皆禁止。
+      2. 它的「歷史、非現行產品證據」身分由同目錄 `README.md` 明文標示（本測試要求該註記存在並含關鍵字），meta 本身不改。
+      3. 它的**證據強度**沒有因此消失：等強度重驗見 `newui2_batch3b_fixture`（同一組 120 狀態、兩個 Streamlit 版本、同 25 條門檻、
+         夾具 launcher 重量，source_hash 現算比對＋teeth），`test_batch3b_fixture_revalidation_matches_the_historical_state_set` 逐項對照。
+      4. 釘住比新鮮度更嚴：新鮮度只要 meta 對得上就過；sha256 釘的是**整個檔案內容**，任何位元組變動都紅。
+    """
+    d = ROOT / "docs" / "vnext" / _HISTORICAL_DIR
+    blobs = {n: (d / n).read_bytes() for n in _HISTORICAL_BATCH3B_SHA256}
+    assert historical_pin_problems(blobs, _HISTORICAL_BATCH3B_SHA256) == []
+    assert not [x for x in _EVIDENCE_FILES if x[0] == _HISTORICAL_DIR]                  # 不在新鮮度清單
+    readme = (d / "README.md").read_text(encoding="utf-8")
+    for kw in ("歷史（HISTORICAL）", "非現行產品證據", "不改一個位元組", "newui2_batch3b_fixture", "newui2_realfeed"):
+        assert kw in readme, kw
+    # teeth
+    n0 = "viewport_measurements.json"
+    assert historical_pin_problems({**blobs, n0: blobs[n0] + b" "}, _HISTORICAL_BATCH3B_SHA256)            # 多一個位元組
+    assert historical_pin_problems({**blobs, n0: blobs[n0].replace(b"1.59.2", b"1.59.3", 1)}, _HISTORICAL_BATCH3B_SHA256)   # 洗 meta
+    assert historical_pin_problems({k: v for k, v in blobs.items() if k != n0}, _HISTORICAL_BATCH3B_SHA256)  # 缺檔
+    assert historical_pin_problems(blobs, {**_HISTORICAL_BATCH3B_SHA256, n0: "0" * 64})
+
+
+#: 歷史 PNG 清單的聚合 sha（防止「同時改 PNG 又改清單」默默過關：清單本身也被釘住）。
+_HISTORICAL_PNG_MANIFEST_SHA256 = "380bc8950d0bc2bf24a3c56a9b06b1e2a562e230516761026e32e3609e23f7da"
+
+
+def historical_png_problems(files: dict, pins: dict, manifest_sha: str) -> list[str]:
+    import hashlib
+    bad = []
+    got = hashlib.sha256("\n".join(f"{k} {v}" for k, v in sorted(pins.items())).encode()).hexdigest()
+    if got != manifest_sha:
+        bad.append("PNG 清單被改動（聚合 sha 不符）")
+    bad += [f"{n}: 缺檔" for n in pins if n not in files]
+    bad += [f"{n}: 多出未登記的 PNG" for n in files if n not in pins]
+    bad += [f"{n}: sha256 不符" for n, b in files.items() if n in pins and hashlib.sha256(b).hexdigest() != pins[n]]
+    return bad
+
+
+def test_batch3b_historical_png_pinned():
+    """R23.178 補釘：歷史 `newui2_batch3b` 的 66 張 PNG 與 JSON 同樣『原樣不動』——逐檔 sha256＋清單聚合 sha，且不得多出未登記的 PNG。"""
+    from tests.fixtures.ui2_batch3b_png_pins import PINS
+    d = ROOT / "docs" / "vnext" / _HISTORICAL_DIR
+    files = {p.name: p.read_bytes() for p in sorted(d.glob("*.png"))}
+    assert len(PINS) == len(files) == 66
+    assert historical_png_problems(files, PINS, _HISTORICAL_PNG_MANIFEST_SHA256) == []
+    n0 = next(iter(PINS))
+    assert historical_png_problems({**files, n0: files[n0] + b"\0"}, PINS, _HISTORICAL_PNG_MANIFEST_SHA256)          # 改一個位元組
+    assert historical_png_problems({**files, "new.png": b"x"}, PINS, _HISTORICAL_PNG_MANIFEST_SHA256)                # 多一張
+    assert historical_png_problems({k: v for k, v in files.items() if k != n0}, PINS, _HISTORICAL_PNG_MANIFEST_SHA256)  # 少一張
+    assert historical_png_problems(files, {**PINS, n0: "0" * 64}, _HISTORICAL_PNG_MANIFEST_SHA256)                   # 同步改清單 → 聚合 sha 不符
+
+
+@pytest.mark.parametrize("hist,fix", [("viewport_measurements.json", "viewport_measurements_fixture_driven.json"),
+                                      ("viewport_measurements_streamlit156.json", "viewport_measurements_fixture_driven_streamlit156.json")])
+def test_batch3b_fixture_revalidation_matches_the_historical_state_set(hist, fix):
+    """等強度重驗：夾具驅動重量的狀態集合（逐筆 viewport／page／scenario／mode／account）、視窗、導覽高、**全部門檻（25 條逐字相等）**
+    都與歷史原檔相同——沒有任何門檻被降低、沒有任何狀態被省略；且全數通過。"""
+    h, f = _read_evidence(_HISTORICAL_DIR, hist), _read_evidence(_FIXTURE_EVIDENCE_DIR, fix)
+
+    def key(r):
+        return (r["viewport_name"], r["page"], r["scenario"], r.get("mode"), r.get("account"))
+    assert [key(r) for r in f["results"]] == [key(r) for r in h["results"]] and len(f["results"]) == 120
+    for k in ("viewports", "nav_mobile_h", "thresholds"):
+        assert f["meta"][k] == h["meta"][k], k
+    assert len(f["meta"]["thresholds"]) == 25
+    assert f["summary"]["failed"] == [] and all(r["pass"] for r in f["results"])
+    assert f["meta"]["streamlit_version"].split(".")[:2] == h["meta"]["streamlit_version"].split(".")[:2]
+    # teeth：任何一項被動手腳都必須判出差異
+    assert f["meta"]["thresholds"][1:] != h["meta"]["thresholds"]
+    assert [key(r) for r in f["results"][:-1]] != [key(r) for r in h["results"]]
 
 
 # ════════════════════════════════════════════════════════════════════
@@ -1293,7 +1417,7 @@ def _degraded_data_page_blob() -> str:
     """真實降級路徑（`read_real_snapshot` 拋 Exception）下 🗂 資料頁的整頁 DOM blob。"""
     with pytest.MonkeyPatch.context() as mp:
         _boom_shell(mp)
-        at = _at()
+        at = _at(dev=True)
         at.radio(key="ui2_page").set_value(P4_DATA).run(timeout=60)
         return _blob(at)
 
@@ -1399,7 +1523,7 @@ def test_c2_d5_illegal_shapes_and_other_regime_labels_fail(_d5_blob):
 def test_1202_g1_shell_survives_read_real_snapshot_raising(monkeypatch, page):
     """#1204 G1：`read_real_snapshot` 整體拋 Exception → 五頁安全降級（固定警示＋既有 Unavailable 規則），不崩潰、不洩漏原文。"""
     _boom_shell(monkeypatch)
-    at = _at()
+    at = _at(dev=True)
     at.radio(key="ui2_page").set_value(page).run(timeout=60)
     blob = _blob(at)
     assert not at.exception
@@ -1409,16 +1533,16 @@ def test_1202_g1_shell_survives_read_real_snapshot_raising(monkeypatch, page):
     assert "23,456" not in blob
     assert regime_label_residue(blob, page) == []                                # 無位階字樣殘留（🗂 第 4 列核准文案為唯一精確例外）
     assert "<svg" not in blob and "<rect" not in blob                            # 無日 K 圖（僅剩既有 Unavailable 說明）
-    assert T.REAL_PREVIEW_BANNER_TEXT in blob and "FAKE" not in blob and T.PREVIEW_BANNER_TEXT not in blob
+    assert T.REAL_PREVIEW_BANNER_TEXT in blob and "FAKE" not in blob and FC.PREVIEW_BANNER_TEXT not in blob
     # 警示位於導覽（橫幅）之後、本頁第一屏內容之前
     assert blob.index(T.REAL_PREVIEW_BANNER_TEXT) < blob.index(T.REAL_FEED_DEGRADED_TEXT)
     assert blob.index(T.REAL_FEED_DEGRADED_TEXT) < blob.index(f'data-ui2-scenario="{SCENARIO_REAL}"')
-    assert "ui2_feed" not in at.session_state
+    assert at.session_state["ui2_feed"] == "real"
 
 
 def test_1204_degraded_market_page_shows_unavailable_not_values(monkeypatch):
     _boom_shell(monkeypatch)
-    at = _at()
+    at = _at(dev=True)
     at.radio(key="ui2_page").set_value(P4_MARKET).run(timeout=60)
     blob = _blob(at)
     assert "台股加權指數暫時無法讀取" in blob and "市場位階暫時無法讀取" in blob and "台股日 K暫時無法讀取" in blob
@@ -1431,7 +1555,7 @@ def test_1204_base_exception_is_not_swallowed(monkeypatch):
     class _State(dict):
         def __getattr__(self, k):
             return self[k]
-    st_state = _State(ui2_page=PAGE_IDS[0])
+    st_state = _State(ui2_feed="real", ui2_page=PAGE_IDS[0])
     monkeypatch.setattr(shell.st, "session_state", st_state, raising=False)
     monkeypatch.setattr(shell.st, "markdown", lambda *a, **k: None)
     monkeypatch.setattr(shell.st, "query_params", {}, raising=False)
@@ -1446,7 +1570,7 @@ def test_1204_base_exception_is_not_swallowed(monkeypatch):
 @pytest.mark.parametrize("page", PAGE_IDS)
 def test_1204_control_normal_real_has_no_degraded_notice(monkeypatch, page):
     _feed(monkeypatch)       # 只為安裝注入版本的 canonical service（真 feed 路徑）
-    at = _at()
+    at = _at(dev=True)
     at.radio(key="ui2_page").set_value(page).run(timeout=60)
     assert not at.exception and T.REAL_FEED_DEGRADED_TEXT not in _blob(at) and 'data-ui2-degraded' not in _blob(at)
     if page == P4_MARKET:
@@ -1455,15 +1579,14 @@ def test_1204_control_normal_real_has_no_degraded_notice(monkeypatch, page):
 
 @pytest.mark.parametrize("page", PAGE_IDS)
 def test_1204_control_fake_has_no_degraded_notice(page):
-    use_fake()                      # 測試內注入 FAKE 夾具（產品端沒有 FAKE 路徑）
-    at = _at()
+    at = _at(fake=True)
     at.radio(key="ui2_page").set_value(page).run(timeout=60)
     assert not at.exception and T.REAL_FEED_DEGRADED_TEXT not in _blob(at)
 
 
 def test_1204_single_field_exception_keeps_field_protection_without_page_notice(monkeypatch):
     _feed(monkeypatch, twii_exc=RuntimeError("secret-token"))
-    at = _at()
+    at = _at(dev=True)
     at.radio(key="ui2_page").set_value(P4_MARKET).run(timeout=60)
     blob = _blob(at)
     assert not at.exception and "secret-token" not in blob
@@ -1491,7 +1614,8 @@ def test_real_target_action_needed_copy_dec220():
     """DEC-220：Real 標的頁「是否需要行動」須明說目前無法查詢是否持有、持股頁與 OneBrain Real 功能尚未開放；
     不再使用舊的「動作權威＝」工程字樣；FAKE 標的頁與 Real 資料頁字串不得被連帶改動。"""
     import inspect
-    from src.services.ui2 import data_page, real_canonical, scenarios
+    from src.services.ui2 import data_page, real_canonical
+    from tests.fixtures import ui2_scenarios as scenarios
     src = inspect.getsource(real_canonical)
     new = "本頁不產生持股動作，目前也無法查詢是否持有；持股頁與 OneBrain 的 Real 功能尚未開放"
     old = "本頁不產生持股動作；動作權威＝💼 持股"

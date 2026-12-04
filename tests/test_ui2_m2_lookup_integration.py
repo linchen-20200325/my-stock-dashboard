@@ -33,7 +33,7 @@ from shared.ui2_contract.local_lookup_request import (
 )
 from shared.ui2_contract.pages import MODE_CURATED, MODE_LOOKUP, P4_TARGET
 from tests.test_ui2_lookup_p1 import _golden, _snapshot
-from tests.fixtures.ui2.inject import bound_monkeypatch, use_fake  # noqa: E402,F401  (R23.177：FAKE 夾具只在測試行程注入)
+from tests.fixtures.ui2_fake_harness import LAUNCHER as FAKE_LAUNCHER  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 APP_UI2 = ROOT / "app_ui2.py"
@@ -104,9 +104,9 @@ def put(world, name="a.csv", data: bytes | None = None):
 
 
 def app(world=None, *, mode=MODE_LOOKUP, scenario="cold") -> AppTest:
-    at = AppTest.from_file(str(APP_UI2), default_timeout=60)
+    at = AppTest.from_file(str(FAKE_LAUNCHER), default_timeout=60)
     at.session_state["ui2_page"] = P4_TARGET
-    use_fake(scenario)
+    at.session_state["ui2_scenario"] = scenario
     at.session_state["ui2_target_mode"] = mode
     at.run(timeout=60)
     assert not at.exception, at.exception
@@ -178,9 +178,9 @@ def cell(html: str, key: str) -> tuple[str, str]:
 def test_flag_off_identical_to_existing_golden(monkeypatch, scenario, mode):
     monkeypatch.delenv(ENV, raising=False)
     monkeypatch.delenv("UI2_LOOKUP_INPUT", raising=False)
-    at = AppTest.from_file(str(APP_UI2), default_timeout=60)
+    at = AppTest.from_file(str(FAKE_LAUNCHER), default_timeout=60)
     at.session_state["ui2_page"] = P4_TARGET
-    use_fake(scenario)
+    at.session_state["ui2_scenario"] = scenario
     at.session_state["ui2_target_mode"] = mode
     at.run(timeout=60)
     assert not at.exception
@@ -670,6 +670,7 @@ def test_app_ui2_shape_two_exact_imports_and_ifexp_kwargs():
     svc_imps = [n for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and (n.module or "").startswith("src.services")]
     assert sorted((n.module, tuple((a.name, a.asname) for a in n.names)) for n in svc_imps) == [
         ("src.services.connection_diag_service", (("run_connection_check", None),)),
+        ("src.services.official_market_day_service", (("run_official_market_day", None),)),          # R23.162 O-1a（第三個精確例外；前兩個一字未動）
         ("src.services.stock_local_lookup_service", (("run_local_lookup_with_research_evidence", None),))]
     runs = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "run"]
     assert len(runs) == 1
@@ -677,7 +678,9 @@ def test_app_ui2_shape_two_exact_imports_and_ifexp_kwargs():
     diag, loc = kw["diag_check"], kw["local_lookup"]
     assert ast.unparse(diag) == "run_connection_check if _read_diag_flag() else None"
     assert isinstance(loc, ast.IfExp) and ast.unparse(loc) == "run_local_lookup_with_research_evidence if _read_local_ohlcv_opt_in() else None"
-    for name in ("run_connection_check", "run_local_lookup_with_research_evidence"):
+    md = kw["market_day"]                                                          # R23.162 O-1a：第三個注入 kwarg，同樣的條件式形狀
+    assert isinstance(md, ast.IfExp) and ast.unparse(md) == "run_official_market_day if _read_market_day_opt_in() else None"
+    for name in ("run_connection_check", "run_local_lookup_with_research_evidence", "run_official_market_day"):
         names = [n for n in ast.walk(tree) if isinstance(n, ast.Name) and n.id == name]
         assert len(names) == 1, name                                            # import 之外只有 IfExp 一處
         assert not any(isinstance(n, ast.Attribute) and n.attr == name for n in ast.walk(tree))
@@ -760,9 +763,9 @@ def test_sf1_page_switch_and_back_clears_stale_result(world):
 def test_sf1_stale_flags_without_matching_widgets_never_show_a_result(world):
     """模擬『伺服器端殘留旗標、但 widget 已被重設』：只有旗標與已送出檔名，輸入框／選單是預設值。"""
     _two_files(world)
-    at = AppTest.from_file(str(APP_UI2), default_timeout=60)
+    at = AppTest.from_file(str(FAKE_LAUNCHER), default_timeout=60)
     at.session_state["ui2_page"] = P4_TARGET
-    use_fake("cold")
+    at.session_state["ui2_scenario"] = "cold"
     at.session_state["ui2_target_mode"] = MODE_LOOKUP
     at.session_state["ui2_local_queried"] = "1"
     at.session_state["ui2_lookup_symbol"] = "0050"
@@ -776,9 +779,9 @@ def test_sf1_stale_flags_without_matching_widgets_never_show_a_result(world):
 def test_sf1_stale_flags_with_same_file_but_empty_symbol_input_never_show_a_result(world):
     """已送出檔名恰等於目前選單預設值，但輸入框是空的（切頁再回）→ 仍不得顯示（代號必須等於目前輸入）。"""
     _two_files(world)
-    at = AppTest.from_file(str(APP_UI2), default_timeout=60)
+    at = AppTest.from_file(str(FAKE_LAUNCHER), default_timeout=60)
     at.session_state["ui2_page"] = P4_TARGET
-    use_fake("cold")
+    at.session_state["ui2_scenario"] = "cold"
     at.session_state["ui2_target_mode"] = MODE_LOOKUP
     at.session_state["ui2_local_queried"] = "1"
     at.session_state["ui2_lookup_symbol"] = "0050"
@@ -920,11 +923,11 @@ def test_sf2_first_screen_default_output_is_unchanged():
 FAKE_LOOKUP_RESULT = 'data-ui2-queried="true"'                                 # FAKE 場景「已查詢」結果區的錨點（lookup_result_html）
 
 
-def test_n12_fake_loaded_lookup_result_is_never_rendered_when_local_mode_is_off(monkeypatch):
-    """R23.177 No-Fake（由原對照組「FAKE loaded 場景旗標關時畫出 FAKE 結果區」反轉）：即使夾具 VM 帶 `queried=True` 的示意結果，也不渲染。"""
+def test_n12_fake_loaded_lookup_result_exists_when_local_mode_is_off(monkeypatch):
+    """對照組：FAKE `loaded` 場景的即時查一檔模式（旗標關）本來就畫出 FAKE 結果區——下面的拒絕測試才有意義。"""
     monkeypatch.delenv(ENV, raising=False)
     at = app(scenario="loaded")
-    assert FAKE_LOOKUP_RESULT not in md(at)
+    assert FAKE_LOOKUP_RESULT in md(at)
 
 
 @pytest.mark.parametrize("how", ["no_host", "two_hosts", "non_loopback", "empty_directory"])

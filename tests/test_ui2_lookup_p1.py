@@ -22,7 +22,7 @@ from shared.ui2_contract.quote_view import CHIP_TEXT, NOTICE_TEXT, QuoteViewStat
 from src.ui2.components import html as H
 from src.ui2.shell.app import lookup_flag_on
 from src.ui2.views import target as TG
-from tests.fixtures.ui2.inject import bound_monkeypatch, use_fake  # noqa: F401  (R23.177：FAKE 夾具只在測試行程注入)
+from tests.fixtures.ui2_fake_harness import LAUNCHER as FAKE_LAUNCHER  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 GOLDEN = ROOT / "tests" / "fixtures" / "ui2_lookup_p1_flag_off_golden.json"
@@ -37,9 +37,9 @@ def _clean_env(monkeypatch):
 def _app(*, env=None, secret=None, scenario="cold", mode=MODE_CURATED, monkeypatch=None) -> AppTest:
     if env is not None:
         monkeypatch.setenv("UI2_LOOKUP_INPUT", env)
-    at = AppTest.from_file(str(ROOT / "app_ui2.py"), default_timeout=60)
-    use_fake(scenario)
+    at = AppTest.from_file(str(FAKE_LAUNCHER), default_timeout=60)
     at.session_state["ui2_page"] = P4_TARGET
+    at.session_state["ui2_scenario"] = scenario
     at.session_state["ui2_target_mode"] = mode
     if secret is not None:
         at.secrets["ui2_lookup_input"] = secret
@@ -134,8 +134,7 @@ def test_secrets_read_error_is_off(monkeypatch):
 
 
 def test_ui2_dev_is_not_an_authorization(monkeypatch):
-    use_fake()
-    at = AppTest.from_file(str(ROOT / "app_ui2.py"), default_timeout=60)
+    at = AppTest.from_file(str(FAKE_LAUNCHER), default_timeout=60)
     at.session_state["ui2_page"] = P4_TARGET
     at.query_params["ui2_dev"] = "1"
     at.run(timeout=60)
@@ -332,7 +331,6 @@ def test_mutant_validates_without_submit(monkeypatch):
 def _run_with_flag(monkeypatch, flag, *, local=None) -> dict:
     """以 `shell.run(lookup_input=flag, local_lookup=local)` 渲染標的頁，記錄 `target._render` 的呼叫形狀與 VIEWS 的 render 次數。"""
     import src.ui2.views as views
-    use_fake()
     calls = {"render": 0, "renders": []}
     real_render = TG.render
     monkeypatch.setitem(views.VIEWS, P4_TARGET,
@@ -344,6 +342,7 @@ def _run_with_flag(monkeypatch, flag, *, local=None) -> dict:
     def script():
         import streamlit as st
         from src.ui2.shell.app import run
+        st.session_state["ui2_feed"] = "fake"
         st.session_state["ui2_page"] = "p4_target"
         run(lookup_input=st.session_state.get("_flag_for_test"), local_lookup=st.session_state.get("_local_for_test"))
     at = AppTest.from_function(script, default_timeout=60)
@@ -416,7 +415,7 @@ def test_shell_source_has_no_remaining_single_flag_branch_to_the_input_component
     import inspect
     import src.ui2.shell.app as SH
     assert "render_with_lookup" not in inspect.getsource(SH)                                              # 殼層不再 import／呼叫輸入元件入口
-    assert list(inspect.signature(SH.run).parameters) == ["diag_check", "lookup_input", "local_lookup"]    # 簽名不變（入口 app_ui2.py 不改）
+    assert list(inspect.signature(SH.run).parameters) == ["diag_check", "lookup_input", "local_lookup", "market_day"]    # 原三個參數順序不變；R23.162 O-1a 精確新增末位 market_day（預設 None）
 
 
 def test_mutant_q2_reverted_single_flag_shows_the_input_is_caught(monkeypatch):
