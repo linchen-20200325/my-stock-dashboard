@@ -20,7 +20,9 @@
  5. `dry_run=True` → `dry_run_would_fetch`，**不 GET、不寫帳、不寫快取**。
  6. **原子認領當日**（`claim_taipei_day`，`O_CREAT|O_EXCL`）：帳本「讀→判定→寫」之間沒有鎖，兩個同時通過第 2～4 步的行程／執行緒只有一個能認領成功；
     認領失敗＝`claimed_by_other`，**不 GET**（退出碼 2，非成功）。認領的 OS 錯誤（暫存目錄不可寫等）＝`claim_failed`，不 GET（退出碼 2）。
- 7. 以上都過 → **先寫帳（`in_flight`）再 GET**（write-ahead）：寫帳失敗＝不 GET（`ledger_write_failed`；因尚未 GET，釋放認領）；
+ 7. **認領成功後再讀一次帳本**（同一套第 2～4 步閘門）：第一次讀帳與認領之間，別的行程可能已完成一輪並寫帳。若此時帳本讀不到／損壞＝`ledger_unreadable`（fail closed）；
+    時鐘倒退＝`clock_regressed`；同日已有任何嘗試＝`ledger_changed_after_claim`（退出碼 2，非成功）；皆**不 GET**，且因尚未 GET 而**釋放認領**。
+ 8. 以上都過 → **先寫帳（`in_flight`）再 GET**（write-ahead）：寫帳失敗＝不 GET（`ledger_write_failed`；因尚未 GET，釋放認領）；
     GET 途中行程崩潰，帳上已有當日嘗試，次輪不會重打。
     GET 後再附加一筆最終結果（`ok`／`rejected`／`transient`／`refused`／`no_data`／`invalid_data`／`cache_write_failed`）。
     **最終結果寫不進帳本**＝如實回報（`ledger_record_failed`，退出碼 2；即使快取已寫入也**不**回 `updated`）；`in_flight` 已在帳上、認領檔仍在，當日不會重打。
@@ -42,6 +44,8 @@
 - **鎖範圍（claim）**：只涵蓋**同一檔案系統／同一系統暫存目錄**（同機的行程或執行緒）。claim 檔放在系統暫存目錄（不放 `data_cache/official/`，
   否則發布 helper 會把它當成資料提交進 PR），故**跨 runner／跨機器不受保護**，跨 runner 只能依賴 workflow 的 `concurrency` 與「有開啟中資料 PR 就不取數」兩道外部檢查。
   claim 檔不自動清除（檔名含台北日，非當日的舊檔不再被讀）；暫存目錄被清空（例如重開機）時，同日認領資格會重置，此時仍有帳本擋（若帳本已記到）。
+- **claim 後重讀帳本**是第二道保險，不是鎖：它擋的是「第一次讀帳之後、認領之前，別的行程已寫完帳」，以及 claim 檔遺失（暫存目錄被清、不同暫存目錄）但帳本已記的情形。
+  重讀與寫入 `in_flight` 之間沒有額外的鎖（同機同日的 claim 本身只有一個持有者，擋住同機並行）；跨 runner／跨暫存目錄的並行仍只靠 workflow 層檢查。
 - **快取已寫入但最終帳本沒記**（`ledger_record_failed`）：帳上仍有 write-ahead 的 `in_flight`，且 claim 檔存在，因此**同日再嘗試不會 GET**；
   快取檔可能已是新資料，但本輪退出碼為 2、狀態不是 `updated`，需人工看（不由程式自動補記）。
 - 帳本只存在 `data_cache/official/`；在 GitHub Actions 的臨時 runner 上，帳本隨 PR 合併才進 main——**兩次 dispatch 之間若前一個資料 PR 尚未合併，
@@ -90,6 +94,7 @@ STATUS_INVALID_DATA = "invalid_data"
 STATUS_CACHE_WRITE_FAILED = "cache_write_failed"
 STATUS_CLAIMED_BY_OTHER = "claimed_by_other"
 STATUS_CLAIM_FAILED = "claim_failed"
+STATUS_LEDGER_CHANGED_AFTER_CLAIM = "ledger_changed_after_claim"
 STATUS_LEDGER_RECORD_FAILED = "ledger_record_failed"
 
 #: 退出碼：0＝成功或刻意不動作；1＝這一輪嘗試了但沒有取得可用資料；2＝fail closed（沒有取數／寫入失敗，需人工看）。未知狀態一律 2。
@@ -111,6 +116,7 @@ EXIT_CODE_BY_STATUS: dict[str, int] = {
     STATUS_CACHE_WRITE_FAILED: EXIT_FAIL_CLOSED,
     STATUS_CLAIMED_BY_OTHER: EXIT_FAIL_CLOSED,
     STATUS_CLAIM_FAILED: EXIT_FAIL_CLOSED,
+    STATUS_LEDGER_CHANGED_AFTER_CLAIM: EXIT_FAIL_CLOSED,
     STATUS_LEDGER_RECORD_FAILED: EXIT_FAIL_CLOSED,
 }
 _STATUS_BY_PARSE_OUTCOME = {"no_data": STATUS_NO_DATA, "invalid_data": STATUS_INVALID_DATA}
@@ -164,6 +170,19 @@ def _stamp(moment_utc: datetime) -> str:
     return moment_utc.isoformat()
 
 
+def _ledger_gate(cache_dir: object, day_iso: str) -> ProducerResult | None:
+    """讀一次帳本並套用閘門：損壞→`ledger_unreadable`；時鐘倒退→`clock_regressed`；同日已有嘗試→`already_attempted_today`；都沒有→None（放行）。"""
+    ledger = read_ledger(cache_dir=cache_dir)
+    if ledger.state == READ_CORRUPT:
+        return ProducerResult(status=STATUS_LEDGER_UNREADABLE, taipei_day=day_iso, reason=ledger.reason)
+    if any(e.taipei_day > day_iso for e in ledger.entries):
+        return ProducerResult(status=STATUS_CLOCK_REGRESSED, taipei_day=day_iso)
+    same_day = [e for e in ledger.entries if e.taipei_day == day_iso]
+    if same_day:
+        return ProducerResult(status=STATUS_ALREADY_ATTEMPTED, taipei_day=day_iso, prior_outcome=same_day[-1].outcome)
+    return None
+
+
 def _update(moment: datetime, *, cache_dir: object, fetch: object, dry_run: bool) -> ProducerResult:
     if not isinstance(moment, datetime) or moment.tzinfo is None or moment.utcoffset() is None:
         raise ValueError("now must be a timezone-aware datetime")
@@ -175,17 +194,10 @@ def _update(moment: datetime, *, cache_dir: object, fetch: object, dry_run: bool
     if taipei.weekday() >= FIRST_WEEKEND_WEEKDAY or taipei.hour < PUBLISH_AFTER_TAIPEI_HOUR:
         return ProducerResult(status=STATUS_NOT_YET_PUBLISHED, taipei_day=day_iso)
 
-    # 2) 帳本：讀不到／損壞 → fail closed（不 GET）
-    ledger = read_ledger(cache_dir=cache_dir)
-    if ledger.state == READ_CORRUPT:
-        return ProducerResult(status=STATUS_LEDGER_UNREADABLE, taipei_day=day_iso, reason=ledger.reason)
-    # 3) 時鐘倒退：帳本已有晚於「現在」的台北日
-    if any(e.taipei_day > day_iso for e in ledger.entries):
-        return ProducerResult(status=STATUS_CLOCK_REGRESSED, taipei_day=day_iso)
-    # 4) 同端點同台北日已有任何嘗試 → 不打
-    same_day = [e for e in ledger.entries if e.taipei_day == day_iso]
-    if same_day:
-        return ProducerResult(status=STATUS_ALREADY_ATTEMPTED, taipei_day=day_iso, prior_outcome=same_day[-1].outcome)
+    # 2～4) 帳本閘門：讀不到／損壞（fail closed）、時鐘倒退、同日已有嘗試 → 不打
+    blocked = _ledger_gate(cache_dir, day_iso)
+    if blocked is not None:
+        return blocked
     # 5) dry run：只判定
     if dry_run:
         return ProducerResult(status=STATUS_DRY_RUN, taipei_day=day_iso)
@@ -197,6 +209,14 @@ def _update(moment: datetime, *, cache_dir: object, fetch: object, dry_run: bool
         return ProducerResult(status=STATUS_CLAIM_FAILED, taipei_day=day_iso)
     if not claimed:
         return ProducerResult(status=STATUS_CLAIMED_BY_OTHER, taipei_day=day_iso)
+    # 6b) 認領成功後**再讀一次帳本**（同一套閘門；損壞照樣 fail closed）：認領之前的那次讀取與認領之間，別的行程可能已完成一整輪並寫帳
+    #     （例如它在我們讀帳本之前就已認領並寫完、之後才輪到我們認領——日期檔不會被釋放，但帳本是它留下的證據）。尚未 GET，故釋放認領。
+    changed = _ledger_gate(cache_dir, day_iso)
+    if changed is not None:
+        release_taipei_day_claim(day_iso, cache_dir=cache_dir)
+        if changed.status == STATUS_ALREADY_ATTEMPTED:
+            return ProducerResult(status=STATUS_LEDGER_CHANGED_AFTER_CLAIM, taipei_day=day_iso, prior_outcome=changed.prior_outcome)
+        return changed
 
     # 7) write-ahead：先記「在途」再 GET；寫不進帳本＝不 GET（尚未 GET，故釋放認領）
     attempted_at = _stamp(moment_utc)

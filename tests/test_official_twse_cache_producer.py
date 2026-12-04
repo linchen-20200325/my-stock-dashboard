@@ -228,10 +228,13 @@ def _race_two_threads(mod, tmp_path):
     兩個 thread 都讀完帳本（兩者都看到空帳本）才一起往下走。fetch 另外睡 0.2 秒，確保重疊。→ (結果清單, GET 次數)。"""
     real_read = mod.read_ledger
     gate = threading.Barrier(2, timeout=10)
+    seen = threading.local()
 
     def synced_read(*a, **k):
         got = real_read(*a, **k)
-        gate.wait()
+        if not getattr(seen, "synced", False):                       # 只同步每個 thread 的第一次讀帳（認領後的重讀不同步，否則贏家會卡在柵欄）
+            seen.synced = True
+            gate.wait()
         return got
     fetch = SlowFetch()
     results: list = []
@@ -313,6 +316,76 @@ class TestAtomicDayClaim:
         _run(tmp_path, FakeTransport())
         r = _run(tmp_path, FakeTransport())
         assert r.status == producer.STATUS_ALREADY_ATTEMPTED and r.exit_code == 0       # 帳本判定優先於認領
+
+
+@contextmanager
+def _after_claim(mod, action):
+    """包裝 `mod.claim_taipei_day`：**真的認領成功後**立刻執行 `action()`（模擬「認領之前讀到的帳本，在認領之後已被別人改掉」的競態）。"""
+    real = mod.claim_taipei_day
+
+    def wrapped(*a, **k):
+        won = real(*a, **k)
+        if won:
+            action()
+        return won
+    mod.claim_taipei_day = wrapped
+    try:
+        yield
+    finally:
+        mod.claim_taipei_day = real
+
+
+class TestLedgerRereadAfterClaim:
+    def _prior_good_cache(self, tmp_path):
+        """前一個台北日已成功存檔的快取（之後任何失敗都不得動它）。"""
+        assert _run(tmp_path, FakeTransport(body=body_of([row("1190304")])), now=NOW_UTC - timedelta(days=1)).status == producer.STATUS_UPDATED
+        return (tmp_path / CACHE_FILENAME_FMTQIK).read_bytes()
+
+    def test_a_same_day_entry_appearing_after_the_claim_means_no_get_and_not_success(self, tmp_path):
+        before = self._prior_good_cache(tmp_path)
+        inject = lambda: append_ledger(LedgerEntry("2030-03-05", "t-other", "ok"), cache_dir=tmp_path)
+        t = FakeTransport()
+        with _after_claim(producer, inject):
+            r = _run(tmp_path, t)
+        assert (r.status, r.exit_code, r.attempted, r.wrote_cache, r.prior_outcome, t.gets) == (
+            producer.STATUS_LEDGER_CHANGED_AFTER_CLAIM, 2, False, False, "ok", 0)
+        assert r.exit_code != 0 and r.status != producer.STATUS_UPDATED
+        assert (tmp_path / CACHE_FILENAME_FMTQIK).read_bytes() == before              # 快取未被動
+        assert _outcomes(tmp_path) == [producer.OUTCOME_IN_FLIGHT, producer.OUTCOME_OK, "ok"]   # 前一日兩筆＋注入的一筆；本輪沒有寫 in_flight、沒有多寫
+        assert [e.attempted_at for e in _ledger(tmp_path).entries][-1] == "t-other"
+
+    def test_the_claim_is_released_because_no_get_happened(self, tmp_path):
+        inject = lambda: append_ledger(LedgerEntry("2030-03-05", "t-other", "ok"), cache_dir=tmp_path)
+        with _after_claim(producer, inject):
+            assert _run(tmp_path, FakeTransport()).status == producer.STATUS_LEDGER_CHANGED_AFTER_CLAIM
+        assert store.claim_taipei_day("2030-03-05", cache_dir=tmp_path) is True        # 釋放了：下一個認領者可以成功
+        t = FakeTransport()
+        store.release_taipei_day_claim("2030-03-05", cache_dir=tmp_path)
+        assert _run(tmp_path, t).status == producer.STATUS_ALREADY_ATTEMPTED and t.gets == 0   # 且之後仍被帳本擋住（不會重打）
+
+    def test_a_ledger_that_turns_corrupt_after_the_claim_is_fail_closed(self, tmp_path):
+        before = self._prior_good_cache(tmp_path)
+        corrupt = lambda: (tmp_path / LEDGER_FILENAME_FMTQIK).write_bytes(b"{garbage")
+        t = FakeTransport()
+        with _after_claim(producer, corrupt):
+            r = _run(tmp_path, t)
+        assert (r.status, r.exit_code, r.attempted, t.gets) == (producer.STATUS_LEDGER_UNREADABLE, 2, False, 0)
+        assert (tmp_path / CACHE_FILENAME_FMTQIK).read_bytes() == before
+        assert (tmp_path / LEDGER_FILENAME_FMTQIK).read_bytes() == b"{garbage"        # 壞帳本原樣保留，不覆寫
+        assert store.claim_taipei_day("2030-03-05", cache_dir=tmp_path) is True        # 未 GET → 已釋放
+
+    def test_a_later_day_entry_appearing_after_the_claim_is_a_regressed_clock_and_no_get(self, tmp_path):
+        inject = lambda: append_ledger(LedgerEntry("2030-03-06", "t-future", "ok"), cache_dir=tmp_path)
+        t = FakeTransport()
+        with _after_claim(producer, inject):
+            r = _run(tmp_path, t)
+        assert (r.status, r.exit_code, t.gets) == (producer.STATUS_CLOCK_REGRESSED, 2, 0)
+
+    def test_an_unchanged_ledger_after_the_claim_proceeds_normally(self, tmp_path):
+        t = FakeTransport()
+        with _after_claim(producer, lambda: None):
+            r = _run(tmp_path, t)
+        assert (r.status, t.gets) == (producer.STATUS_UPDATED, 1)
 
 
 # ═════════════════════ 台北 17:00／週末閘門 ═════════════════════
@@ -573,7 +646,7 @@ class TestExitCodes:
         failed = {producer.STATUS_FETCH_FAILED, producer.STATUS_REJECTED, producer.STATUS_NO_DATA, producer.STATUS_INVALID_DATA}
         closed = {producer.STATUS_LEDGER_UNREADABLE, producer.STATUS_CLOCK_REGRESSED, producer.STATUS_LEDGER_WRITE_FAILED,
                   producer.STATUS_CACHE_WRITE_FAILED, producer.STATUS_CLAIMED_BY_OTHER, producer.STATUS_CLAIM_FAILED,
-                  producer.STATUS_LEDGER_RECORD_FAILED}
+                  producer.STATUS_LEDGER_RECORD_FAILED, producer.STATUS_LEDGER_CHANGED_AFTER_CLAIM}
         assert {s: producer.EXIT_CODE_BY_STATUS[s] for s in ok} == {s: 0 for s in ok}
         assert {s: producer.EXIT_CODE_BY_STATUS[s] for s in failed} == {s: 1 for s in failed}
         assert {s: producer.EXIT_CODE_BY_STATUS[s] for s in closed} == {s: 2 for s in closed}
@@ -706,6 +779,21 @@ def _fetched_at_is_the_clients(mod, tmp_path) -> bool:
     return read_cache(cache_dir=tmp_path).data["fetched_at"] == client_clock.isoformat()
 
 
+def _reread_after_claim(mod, tmp_path) -> bool:
+    inject = lambda: append_ledger(LedgerEntry("2030-03-05", "t-other", "ok"), cache_dir=tmp_path)
+    t = FakeTransport()
+    with _after_claim(mod, inject):
+        r = mod.run_fmtqik_cache_update(now=NOW_UTC, cache_dir=tmp_path, fetch=client_fetch(t))
+    return t.gets == 0 and r.status == "ledger_changed_after_claim" and r.exit_code != 0
+
+
+def _reread_corrupt_after_claim(mod, tmp_path) -> bool:
+    t = FakeTransport()
+    with _after_claim(mod, lambda: (tmp_path / LEDGER_FILENAME_FMTQIK).write_bytes(b"{garbage")):
+        r = mod.run_fmtqik_cache_update(now=NOW_UTC, cache_dir=tmp_path, fetch=client_fetch(t))
+    return t.gets == 0 and r.status == "ledger_unreadable"
+
+
 def _final_record_failure_is_not_success(mod, tmp_path) -> bool:
     real_append = mod.append_ledger
     n = {"c": 0}
@@ -804,7 +892,8 @@ _SCENARIOS = {
     "failure_keeps_cache": _failure_keeps_old_cache, "single_get_on_failure": _single_get_on_failure,
     "no_cache_on_invalid": _failure_not_recorded_as_success, "claim_overlap": _claim_blocks_overlapping_callers,
     "claim_without_ledger": _claim_without_ledger_blocks, "fetched_at_client": _fetched_at_is_the_clients,
-    "final_record_failure": _final_record_failure_is_not_success,
+    "final_record_failure": _final_record_failure_is_not_success, "reread_after_claim": _reread_after_claim,
+    "reread_corrupt_after_claim": _reread_corrupt_after_claim,
 }
 _ANCHOR_RECORD = "append_ledger(LedgerEntry(taipei_day=day_iso, attempted_at=attempted_at, outcome=outcome), cache_dir=cache_dir)"
 _ANCHOR_WRITE_AHEAD = "append_ledger(LedgerEntry(taipei_day=day_iso, attempted_at=attempted_at, outcome=OUTCOME_IN_FLIGHT), cache_dir=cache_dir)"
@@ -817,6 +906,8 @@ class TestProducerMutations:
         assert _SCENARIOS[scenario](producer, tmp_path) is True
 
     @pytest.mark.parametrize("label,scenario,old,new", [
+        ("no_reread_after_claim", "reread_after_claim", "    changed = _ledger_gate(cache_dir, day_iso)\n", "    changed = None\n"),
+        ("no_reread_after_claim_corrupt", "reread_corrupt_after_claim", "    changed = _ledger_gate(cache_dir, day_iso)\n", "    changed = None\n"),
         ("no_claim_check", "claim_overlap", "    if not claimed:\n", "    if False:\n"),
         ("no_claim_check_sequential", "claim_without_ledger", "    if not claimed:\n", "    if False:\n"),
         ("fetched_at_is_the_producers_now", "fetched_at_client", 'result.fetched_at.isoformat(),', 'moment_utc.isoformat(),'),

@@ -232,3 +232,46 @@ def test_official_twse_paths_cover_the_store_locations():
         assert _covers(paths, f"{rel_dir}/{fn}")
     mutated = [p for p in paths if p != "data_cache/official/"]
     assert not _covers(mutated, f"{rel_dir}/{CACHE_FILENAME_FMTQIK}")
+
+
+# ═════════════ P1 S1（新增斷言）：dry_run input 必須是 type: choice、options 恰為 ['true','false']（順序釘住）、default 'true' ═════════════
+def _dry_run_input(text: str) -> dict:
+    """解析 `on.workflow_dispatch.inputs.dry_run` 區塊 → {'type': str|None, 'options': list[str]|None, 'default': str|None}。
+    與本檔其他檢查同一種方式（以縮排切行的 regex，不依賴 yaml；縮排：inputs 的 key 為 6 空白、其屬性為 8 空白、options 的清單項為 10 空白）。"""
+    code = _code_lines(text) + "\n"
+    m = re.search(r"^      dry_run:[ \t]*\n((?:        .*\n|[ \t]*\n)+)", code, re.M)
+    if not m:
+        return {"type": None, "options": None, "default": None}
+    block = m.group(1)
+
+    def _scalar(key: str) -> str | None:
+        found = re.search(rf"^        {key}:[ \t]*(.+?)[ \t]*$", block, re.M)
+        if not found:
+            return None
+        return found.group(1).strip().strip("'\"")
+    opts = re.search(r"^        options:[ \t]*\n((?:          -[ \t]*.+\n)+)", block, re.M)
+    options = None if not opts else [i.strip().strip("'\"") for i in re.findall(r"^          -[ \t]*(.+?)[ \t]*$", opts.group(1), re.M)]
+    return {"type": _scalar("type"), "options": options, "default": _scalar("default")}
+
+
+@pytest.mark.parametrize("name", sorted(DISPATCH_ONLY))
+def test_dispatch_only_dry_run_input_is_a_choice_of_true_false_defaulting_to_true(name):
+    got = _dry_run_input((WF / name).read_text(encoding="utf-8"))
+    assert got["type"] == "choice"
+    assert got["options"] == ["true", "false"]            # 恰兩項、順序釘住（預設值的選項在前）
+    assert got["default"] == "true"
+
+
+@pytest.mark.parametrize("name", sorted(DISPATCH_ONLY))
+def test_dry_run_input_check_has_discriminating_power(name):
+    """對照組：type 拿掉／改型別、options 多一項／少一項／換序／改值、default 改掉，這支解析檢查必須能看出差別（證明不是恆綠）。"""
+    text = (WF / name).read_text(encoding="utf-8")
+    ok = _dry_run_input(text)
+    assert ok == {"type": "choice", "options": ["true", "false"], "default": "true"}
+    assert _dry_run_input(text.replace("        type: choice\n", "", 1))["type"] is None
+    assert _dry_run_input(text.replace("type: choice", "type: string", 1))["type"] == "string"
+    assert _dry_run_input(text.replace("          - 'false'\n", "          - 'false'\n          - 'maybe'\n", 1))["options"] == ["true", "false", "maybe"]
+    assert _dry_run_input(text.replace("          - 'false'\n", "", 1))["options"] == ["true"]
+    assert _dry_run_input(text.replace("          - 'true'\n          - 'false'\n", "          - 'false'\n          - 'true'\n", 1))["options"] == ["false", "true"]
+    assert _dry_run_input(text.replace("        options:\n          - 'true'\n          - 'false'\n", "", 1))["options"] is None
+    assert _dry_run_input(text.replace("default: 'true'", "default: 'false'", 1))["default"] == "false"
