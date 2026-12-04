@@ -69,20 +69,33 @@ _UNSET = object()
 # 小工具
 # ════════════════════════════════════════════════════════════════════
 def _load_section():
-    """secrets 區段 → dict；沒有 secrets 檔／讀取失敗／區段缺 → None（＝未設定；⛔ 不因讀取失敗而啟用）。"""
+    """secrets 區段 → dict；**確實代表「未設定」的情形才回 None**（⛔ 不因讀取失敗而啟用）。
+
+    回 None（不記 log：每個 rerun 都會走到，記了會洗版）只有這兩種（Streamlit 1.56.0／1.59.2 實測）：
+    ① 區段不存在（`st.secrets.get` 回 None；有 secrets 檔但沒有 `[ui2_holdings_readonly]`）；
+    ② 沒有任何 secrets 檔／目錄（`StreamlitSecretNotFoundError`，它是 `FileNotFoundError` 的子類）。
+    ⛔ 其餘一律**不吞**，往上走 `_fail_closed_on_unexpected`（記原因碼＋類別名、回錯誤面板）：
+    - secrets 檔存在但 TOML 壞掉：Streamlit 也丟 `StreamlitSecretNotFoundError`，但帶 `__cause__`（原 TOML 例外）→ 這不是「沒設定」，重新拋出；
+    - 區段不是表格（例如寫成字串，`dict()` 丟 `ValueError`）、權限／IO 錯誤、其他非預期例外。
+    """
     try:
         section = st.secrets.get(P.SECRETS_SECTION)
-        return None if section is None else dict(section)
-    except Exception:  # noqa: BLE001 — 無 secrets 檔／格式壞＝該來源不存在＝未設定（fail closed；不外傳訊息）
-        return None
+    except FileNotFoundError as exc:
+        if exc.__cause__ is not None:       # 檔案存在但解析失敗（Streamlit 以 `from` 包 TOML 例外）＝真出錯，不是未設定
+            raise
+        return None                         # 沒有 secrets 檔＝該來源不存在＝未設定
+    return None if section is None else dict(section)
 
 
 def _cookie_raw(cookies):
-    try:
-        source = st.context.cookies if cookies is None else cookies
-        return source.get(P.XSRF_COOKIE_NAME)
-    except Exception:  # noqa: BLE001 — 無 script run context／舊版無 st.context＝當作沒有 cookie（→ no_browser_binding，fail closed）
-        return None
+    """瀏覽器綁定用的 `_streamlit_xsrf` cookie 原值；沒有該 cookie → None（→ 呼叫端走 no_browser_binding，fail closed）。
+
+    ⛔ 不接例外：Streamlit 1.56.0／1.59.2 實測，`st.context.cookies` 在沒有 script run context 時回空 mapping（不丟），
+    `.get` 對缺的鍵回 None（不丟）→ 沒有任何「合理而預期」的例外類別可以代表「沒有 cookie」。
+    取得 cookie 本身出錯＝真出錯，交 `_fail_closed_on_unexpected`（不再與「沒有 cookie」混成同一個 None）。
+    """
+    source = st.context.cookies if cookies is None else cookies
+    return source.get(P.XSRF_COOKIE_NAME)
 
 
 def _clear_callback_params(query) -> None:

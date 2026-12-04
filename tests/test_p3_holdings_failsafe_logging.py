@@ -238,3 +238,67 @@ def test_silent_pass_guard_has_teeth():
     src = pathlib.Path(SVC.__file__).read_text(encoding="utf-8")
     mutated = src.replace("C.report_failsafe_step_failure(P.FAILSAFE_STEP_REVOKE, revoke_exc)", "pass", 1)
     assert mutated != src and _bare_swallow_handlers(mutated, "_fail_closed")
+
+
+# ════════════════════════════════════════════════════════════════════
+# L1 helper「絕不外丟」補強：怪異的 step／exc（str 子類覆寫 __hash__／__eq__／__str__、類別 __name__ 會丟、exc 不是例外）
+# ════════════════════════════════════════════════════════════════════
+class _HashBoomStr(str):
+    def __hash__(self):
+        raise RuntimeError("SECRET-IN-MESSAGE hash")
+
+
+class _EqBoomStr(str):
+    __hash__ = str.__hash__
+
+    def __eq__(self, other):
+        raise RuntimeError("SECRET-IN-MESSAGE eq")
+
+
+class _EvilStrStep(str):
+    """值等於合法步驟碼，但 __str__／__format__／__repr__ 想把秘密帶進 log。"""
+
+    def __str__(self):
+        return "SECRET-IN-MESSAGE"
+
+    __repr__ = __format__ = __str__
+
+
+class _NameBoomMeta(type):
+    @property
+    def __name__(cls):
+        raise RuntimeError("SECRET-IN-MESSAGE name")
+
+
+class _NameBoomExc(Exception, metaclass=_NameBoomMeta):
+    pass
+
+
+def _unknown_step_message(exc_name: str) -> str:
+    return f"holdings_readonly reason={P.REASON_UNEXPECTED_ERROR} step={P.FAILSAFE_STEP_UNKNOWN} exc={exc_name}"
+
+
+@pytest.mark.parametrize("bad_step", [
+    _HashBoomStr(P.FAILSAFE_STEP_REVOKE), _EqBoomStr(P.FAILSAFE_STEP_REVOKE), _EvilStrStep(P.FAILSAFE_STEP_REVOKE),
+], ids=["hash_boom_str", "eq_boom_str", "evil_str_subclass_equal_to_valid_step"])
+def test_helper_never_raises_and_never_logs_str_subclass_step(bad_step, caplog, capsys):
+    with caplog.at_level(logging.DEBUG):
+        assert C.report_failsafe_step_failure(bad_step, _poisoned()) is None            # 不丟
+    assert [r.getMessage() for r in caplog.records] == [_unknown_step_message("_StepBoom")]   # 子類一律當未知步驟，其內容不進 log
+    _assert_no_secret(caplog, capsys)
+
+
+def test_helper_survives_exception_class_whose___name___raises(caplog, capsys):
+    with caplog.at_level(logging.DEBUG):
+        assert C.report_failsafe_step_failure(P.FAILSAFE_STEP_REVOKE, _NameBoomExc("SECRET-IN-MESSAGE")) is None
+    assert caplog.records == []                                                         # 記不了（終點）；但不丟、不洩密
+    _assert_no_secret(caplog, capsys)
+
+
+@pytest.mark.parametrize("weird_exc", [None, "SECRET-IN-MESSAGE", 42, object()], ids=["none", "str", "int", "object"])
+def test_helper_accepts_non_exception_exc_without_raising_or_leaking(weird_exc, caplog, capsys):
+    with caplog.at_level(logging.DEBUG):
+        assert C.report_failsafe_step_failure(P.FAILSAFE_STEP_REVOKE, weird_exc) is None
+    assert [r.getMessage() for r in caplog.records] == [
+        f"holdings_readonly reason={P.REASON_UNEXPECTED_ERROR} step={P.FAILSAFE_STEP_REVOKE} exc={type(weird_exc).__name__}"]
+    _assert_no_secret(caplog, capsys)

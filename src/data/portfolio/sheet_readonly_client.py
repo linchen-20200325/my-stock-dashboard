@@ -356,7 +356,9 @@ def report_failsafe_step_failure(step: str, exc: BaseException) -> None:
     已經沒有任何地方可以再回報 —— 此時只能不再遞迴、直接返回；這個「最後一步」不洩密由測試守住
     （`tests/test_p3_holdings_failsafe_logging.py`）。與標準庫 `logging.Handler.handleError` 的取捨同向。
     """
-    reason = step if isinstance(step, str) and step in P.FAILSAFE_STEPS else P.FAILSAFE_STEP_UNKNOWN   # 守衛 B 的白名單變數名
+    # 守衛 B 的白名單變數名。⛔ 用 `type(step) is str`（不是 isinstance）：str 子類可覆寫 __hash__／__eq__／__str__，
+    # 會讓這一行在 try 之外丟例外（本函式必須絕不外丟），或讓子類的 __str__ 把任意字串帶進 log。
+    reason = step if type(step) is str and step in P.FAILSAFE_STEPS else P.FAILSAFE_STEP_UNKNOWN
     try:
         _log.warning("holdings_readonly reason=%s step=%s exc=%s", P.REASON_UNEXPECTED_ERROR, reason, type(exc).__name__)
     except Exception:  # noqa: BLE001 — 終點：logging 自己壞了，無處可再報；不遞迴、不洩密、不丟
