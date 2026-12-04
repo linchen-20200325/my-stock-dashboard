@@ -272,6 +272,12 @@ def _email_verified(v: Any) -> bool:
     return v is True or (isinstance(v, str) and v.strip().lower() == "true")
 
 
+def _iss_ok(iss: Any) -> bool:
+    """`iss` 必須是字串且在 Google 發行者白名單內。⚠️ 非字串（list／dict 不可雜湊）直接做 `in frozenset` 會丟 `TypeError`，
+    變成未捕捉例外、剛換到的 token 也不會被撤銷——所以先 `isinstance` 再比對（任何型別異常 → False → 走 `_reject_and_revoke`）。"""
+    return isinstance(iss, str) and iss in P.ID_TOKEN_ISSUERS
+
+
 def _aud_ok(aud: Any, azp: Any, client_id: str) -> bool:
     if isinstance(aud, str):
         return aud == client_id
@@ -383,7 +389,7 @@ def exchange_and_verify(cfg: HoldingsReadonlyConfig, *, code: str, transport: Tr
     t_now = float(now())
     exp = _number(claims.get("exp")) if claims else None
     if (claims is None or exp is None or exp <= t_now
-            or claims.get("iss") not in P.ID_TOKEN_ISSUERS
+            or not _iss_ok(claims.get("iss"))
             or not _aud_ok(claims.get("aud"), claims.get("azp"), cfg.client_id)
             or not _email_verified(claims.get("email_verified"))):
         raise _reject_and_revoke(transport, tokens, P.REASON_ID_TOKEN_INVALID)

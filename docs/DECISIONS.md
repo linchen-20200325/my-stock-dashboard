@@ -11448,3 +11448,56 @@ A1 已核准的五項（**P1 不實作行情顯示，僅註明供 P2 使用**）
 - **只追加；docs-only 紀錄；非 QA PASS**。
 - **HOLD 不變**：六項 HOLD、DG-LIC／DG-PIT／DG-COV／DG-SCOPE、I1144-WIRING-GATE 不因本則解除（客戶原話所述的「DG-PIT單日原值用途」僅限上列單日原值用途）。
 - ⚠️ 本則由單一實作者撰寫（#1307），未經第二組獨立複驗；待非作者 QA。
+
+### DEC-230｜【候選、只追加、docs-only、非 QA PASS】P3 個人持股唯讀接入：專屬 L3 根目錄放置、`app_ui2.py` G4B 第四組精確例外、專屬安全守衛測試作為補償控制（產品總管建議、客戶收件確認、總管安排撰寫；#1199 r44 comment 7410270112／HG-1315-O S6）
+
+> **地位：候選。** 本條為**候選條文**，**正式生效前仍須通過「最新有效規格、授權與差額追平 Gate」**，**不得宣稱已生效**。**NOT A CONSTRUCTION / MERGE / DEPLOY GATE。**不新增 Gate、不授權任何產品碼之外的動作、不授權部署、Secrets 變更、真 OAuth 或合併。只追加；docs-only；**非 QA PASS**。
+
+- **來源錨點**：
+  - #1199 r44 comment 7415509429：https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7415509429
+  - HG-1315-O（S6）comment 7415351905：https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7415351905
+  - r47 comment 7410270112：https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7410270112
+  - DEC-227（「唯讀持股母體」方案方向核准；本條在其方向之下記錄放置與守衛補償，不改其文字）。
+  - ⚠️ 上列四則留言與 DEC-227 的**原文本條撰寫時未重讀**（撰寫者僅收到派工卡的錨點與要旨，無 GitHub 留言讀取動作）；本條對其內容的任何轉述都**待非作者核對原文**。
+- **決策者（據實）**：產品總管建議；客戶收件確認；總管安排撰寫。**非客戶親撰條文**，本條文字由撰寫者依派工卡要旨起草，不得當作客戶逐字授權引用。
+- **編號複核（如實）**：撰寫時（2026-12-04）`git fetch origin` 後，`git grep -n "DEC-230" origin/main`（`021fa0b00f8ec37844c3971abb1ac5091b4c3374`）與所有 `refs/remotes/origin/*` 分支均 **0 命中**；`origin/main` 的 `docs/DECISIONS.md` 最大號為 DEC-228。以 `gh api repos/linchen-20200325/my-stock-dashboard/pulls?state=open&per_page=100` 取得 8 個 open PR（#1315、#1314、#1313、#1312、#1311、#1309、#1307、#1237）的 head 分支，逐一以 `git grep -E "DEC-(229|230)" origin/<branch> -- docs/DECISIONS.md` 查：僅 #1313（head `27990c113a0ecc20834468c2c6d928a3a420503e`，分支 `ccr-57d4596b-y9a9zp`）占用 **DEC-229**（O-1b）；其餘 7 個 head 的檔內最大號為 DEC-228（#1237 為 DEC-210）；**無任何分支占用 DEC-230**。**限制**：此為撰寫當下的快照；之後新開或更新的 PR 不在其內，合併前須重查。
+
+#### (1) 專屬 L3 保留在 `src/services/ui2_holdings_readonly_service.py`（根目錄），不放進 `src/services/ui2/`
+
+- 入口 `run_holdings_readonly()` 的 L3 編排檔放在 `src/services/` **根目錄**（`src/services/ui2_holdings_readonly_service.py`），**不**放進 `src/services/ui2/`。
+- **理由（照實）**：避開既有守衛 `tests/test_ui2_guards.py::check_ui2_dev_not_auth` 與 `check_vm_purity` 的**管轄**。這兩個守衛針對 UI2 範圍（`src/services/ui2/` 等）禁止處理登入／授權回呼（讀 `query_params` 並與 auth／account 識別字同處）與 streamlit／時鐘／I/O（VM 純度）；本檔必須處理 OAuth 回呼（讀 `code`／`state`／`error`）並碰 `st.session_state` 與 secrets，**放進去就會被這兩個守衛判違規**。放在根目錄因此是**有意識地置於其管轄之外**，不是疏忽；本條把這件事明文登記，使它**不是**靜默繞過。
+- 同一 L3 根目錄檔的檔頭 docstring 已自述「刻意放在 `src/services/ui2/` 之外」並禁止改名或搬進該目錄繞過守衛；本條與之一致。
+- 純 VM（`src/services/ui2/holdings_vm.py`）仍在 `src/services/ui2/` 之內、受 `check_vm_purity` 管轄，**不因本條放寬**。
+
+#### (2) `app_ui2.py` 的 G4B 第四組精確例外（`run_holdings_readonly`）
+
+- `tests/test_ui2_guards.py::G4B_EXACT_EXCEPTIONS` 對 `app_ui2.py` 的精確例外由三組增為**恰四組**；第四組為 `("src.services.ui2_holdings_readonly_service", "run_holdings_readonly")`（檔案＋module＋symbol 三者皆精確相符的那一個 ImportFrom 節點；不准別名、不准多 symbol、不准其他檔案）。
+- 前三組為既有：`connection_diag_service.run_connection_check`、`stock_local_lookup_service.run_local_lookup_with_research_evidence`、`official_market_day_service.run_official_market_day`（本條未改動其文字）。
+- 該守衛檔與 `tests/test_ui2_registration_and_boot.py`、`tests/test_ui2_s1_diag_default_off.py`、`tests/test_ui2_real_default_d2a.py` 對「恰四組」的對應斷言，隨 P3 候選變更同步更新（見 #1315 的 diff）。
+
+#### (3) 專屬安全守衛測試檔，作為補償控制
+
+因 (1) 把本 L3 置於 `check_ui2_dev_not_auth`／`check_vm_purity` 管轄之外，**補償控制**由下列 P3 專屬測試承擔。**撰寫時工作樹（`a-p3-readonly`）實際存在的 `tests/test_p3_holdings_*.py` 共 14 檔**（`ls` 實列；其中 `sheet_id_pinned`、`missing_fields`、`r1_claims_types` 三檔於撰寫時尚未提交——見下限制）：
+
+- **屬安全守衛／補償控制（本條認定；以各檔 docstring 首句為依據）**：
+  - `tests/test_p3_holdings_guards.py`：L0／L1 靜態（AST）守衛，每條附 mutation 負控。
+  - `tests/test_p3_holdings_service_guards.py`：L3／L5／L6 靜態（AST）守衛＋行為探針，每條附 mutation 負控；含「G4B 恰四組、只給 `app_ui2.py`」、回呼只讀 `code`／`state`／`error`、L3 不落地、log 不含秘密、產品碼不 import `tests`。
+  - `tests/test_p3_holdings_sheet_id_pinned.py`：Sheet ID 只來自 secrets，絕不被網址 query 覆寫（假 transport；零網路）。
+- **其餘 11 檔為行為／契約測試（非本條所稱「安全守衛」，但同屬 P3 專屬）**：`client`、`policy`、`outcome`、`outcome_vs_adapter`、`qa_fixes`、`service`、`shell`、`tally`、`vm`、`missing_fields`、`r1_claims_types`（各檔主題見其 docstring；`r1_claims_types` 為 id_token claims 型別異常一律 fail-closed＋撤銷）。
+- ⚠️ **限制（據實）**：(a) 檔案清單為撰寫當下工作樹快照，另一實作者仍在修改 `src/data/portfolio/sheet_readonly_client.py` 與 `tests/test_p3_holdings_*.py`，**最終清單以合併時 PR 的實際 diff 為準**，不得拿本條清單當窮舉證明；(b) AST 守衛是 defense-in-depth，不是窮舉證明；(c) 本條**未執行**這些測試（docs-only 撰寫，不跑測試），不宣稱其通過；測試是否綠燈以 CI 與非作者 QA 為準。
+
+#### 不放寬、不形成通用例外
+
+- **不放寬**原 UI2 Auth／VM 純度限制：`check_ui2_dev_not_auth`、`check_vm_purity` 及其他 UI2 守衛的規則本身**一字未動**；(1) 只是登記「本檔位於其管轄之外」這個**事實與理由**，不是改規則。
+- **不形成通用例外**：本條僅適用於 `src/services/ui2_holdings_readonly_service.py` 這**一個**檔與 `app_ui2.py` 的**那一組** G4B pair。**其他模組不得引用本條**，以「把東西放在 `src/services/` 根目錄」來規避 `src/services/ui2/` 的守衛。任何新增同類放置須**另立 DEC**並取得獨立授權；以本條為先例＝違規。
+
+#### HOLD 不變（逐項）
+
+- **B2／B3 tally 邊界**：待客戶裁示，本條不裁。
+- **Copy DRAFT**：待審，本條不審、不定稿。
+- **真 OAuth**：未核准，本條不授權任何真實 OAuth 流程、真實授權碼交換或真 token。
+- **Cloud**：未核准，本條不授權任何 Cloud／託管部署。
+- **合併須 squash**：不變；本條不授權合併，合併仍須依原 Gate 且以 squash。
+- 其餘既有 HOLD（含 DEC-227 所列六項 HOLD、DG-LIC／DG-PIT／DG-COV／DG-SCOPE、I1144-WIRING-GATE）不因本條解除；括號不構成窮舉。
+
+⚠️ 揭露（`CLAUDE.md` §-2 規則 6）：**未經第二組複驗**。本條由單一撰寫者依派工卡要旨與工作樹現況撰寫；四則 #1199 留言原文與 DEC-227 未重讀；編號複核為撰寫當下快照；測試未執行。**不是 QA PASS，不宣稱任何功能已接線、已上線或已生效**；待非作者 QA 與「最新有效規格、授權與差額追平 Gate」。
