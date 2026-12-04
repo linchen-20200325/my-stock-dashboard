@@ -415,7 +415,7 @@ def test_shell_source_has_no_remaining_single_flag_branch_to_the_input_component
     import inspect
     import src.ui2.shell.app as SH
     assert "render_with_lookup" not in inspect.getsource(SH)                                              # 殼層不再 import／呼叫輸入元件入口
-    assert list(inspect.signature(SH.run).parameters) == ["diag_check", "lookup_input", "local_lookup"]    # 簽名不變（入口 app_ui2.py 不改）
+    assert list(inspect.signature(SH.run).parameters) == ["diag_check", "lookup_input", "local_lookup", "market_day"]    # 原三個參數順序不變；R23.162 O-1a 精確新增末位 market_day（預設 None）
 
 
 def test_mutant_q2_reverted_single_flag_shows_the_input_is_caught(monkeypatch):

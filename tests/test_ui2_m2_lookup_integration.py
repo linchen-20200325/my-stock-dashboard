@@ -670,6 +670,7 @@ def test_app_ui2_shape_two_exact_imports_and_ifexp_kwargs():
     svc_imps = [n for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and (n.module or "").startswith("src.services")]
     assert sorted((n.module, tuple((a.name, a.asname) for a in n.names)) for n in svc_imps) == [
         ("src.services.connection_diag_service", (("run_connection_check", None),)),
+        ("src.services.official_market_day_service", (("run_official_market_day", None),)),          # R23.162 O-1a（第三個精確例外；前兩個一字未動）
         ("src.services.stock_local_lookup_service", (("run_local_lookup_with_research_evidence", None),))]
     runs = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "run"]
     assert len(runs) == 1
@@ -677,7 +678,9 @@ def test_app_ui2_shape_two_exact_imports_and_ifexp_kwargs():
     diag, loc = kw["diag_check"], kw["local_lookup"]
     assert ast.unparse(diag) == "run_connection_check if _read_diag_flag() else None"
     assert isinstance(loc, ast.IfExp) and ast.unparse(loc) == "run_local_lookup_with_research_evidence if _read_local_ohlcv_opt_in() else None"
-    for name in ("run_connection_check", "run_local_lookup_with_research_evidence"):
+    md = kw["market_day"]                                                          # R23.162 O-1a：第三個注入 kwarg，同樣的條件式形狀
+    assert isinstance(md, ast.IfExp) and ast.unparse(md) == "run_official_market_day if _read_market_day_opt_in() else None"
+    for name in ("run_connection_check", "run_local_lookup_with_research_evidence", "run_official_market_day"):
         names = [n for n in ast.walk(tree) if isinstance(n, ast.Name) and n.id == name]
         assert len(names) == 1, name                                            # import 之外只有 IfExp 一處
         assert not any(isinstance(n, ast.Attribute) and n.attr == name for n in ast.walk(tree))
