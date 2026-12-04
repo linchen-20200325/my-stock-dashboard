@@ -29,6 +29,13 @@
 (S3) 範圍：「本檔不涵蓋 `data_cache/` 內其他檔案」句必須存在；「涵蓋範圍」清單恰為兩個檔名。
 (d) 負控：全部是記憶體內突變（不改真檔），每一個都必須轉紅；另有正控（真檔通過）。
 
+(e) 全文禁用片語：「OGDL-Taiwan」、「第 3 條」（含第3條／第三條）、「顯名…義務」、「履行…顯名」。
+    本檔只引條款名稱與版本，不轉述條文內容；任何條款義務轉述句都紅。
+(f) 自擬格式聲明：必須有一句同時含「本檔自擬」與「非官方指定」；且「官方指定」「官方規定的顯名」「官方提供的顯名」
+    只能出現在同一子句、該詞之前有否定語的語境（「非官方指定句」放行，「為官方指定句」「官方指定的說法」紅）。
+(g) 授權版本：全文任何「第 N 版」（N 為阿拉伯／全形／中文數字，全形先 NFKC）只准 N＝1（第1版／第 1 版／第１版／第一版）；
+    「第 2 版」「第二版」「第２版」「第 3 版」一律紅。
+
 限制（據實）：(c) 的否定語只看「同一子句、該詞之前」是否出現否定字元，不解析語意；
 子句內詞之前有「不」但語意仍是肯定（例如「不只已獲授權」）抓不到。
 (c) 詞表是有限列舉，沒列到的肯定寫法（例如「官方准許」）不會紅。
@@ -211,7 +218,54 @@ def check_no_affirmative_claim(text: str) -> list[str]:
     return bad
 
 
-CHECKS = (check_required, check_year_version, check_no_affirmative_claim)
+_FORBIDDEN_PHRASES = (
+    re.compile(r"OGDL[\s\-‐‑–—]*Taiwan", re.IGNORECASE),
+    re.compile(r"第\s*(?:3|三)\s*條"),
+    re.compile(r"顯名.{0,4}義務"),
+    re.compile(r"履行.{0,4}顯名"),
+)
+SELF_DRAFT_MARKERS = ("本檔自擬", "非官方指定")
+_OFFICIAL_SPEC_WORDS = ("官方指定", "官方規定的顯名", "官方提供的顯名")
+_EDITION = re.compile(r"第\s*([0-9〇零一二三四五六七八九十兩]+)\s*版")
+_EDITION_OK = {"1", "一"}
+
+
+def check_forbidden_phrases(text: str) -> list[str]:
+    bad: list[str] = []
+    n = _norm(text)
+    for i, ln in enumerate(n.splitlines(), 1):
+        for pat in _FORBIDDEN_PHRASES:
+            m = pat.search(ln)
+            if m:
+                bad.append(f"L{i} 含禁用片語（條款義務轉述／條款代號）「{m.group(0)}」：{ln.strip()}")
+    return bad
+
+
+def check_self_drafted_statement(text: str) -> list[str]:
+    bad: list[str] = []
+    sentences = re.split(r"[。\n]", text)
+    if not any(all(m in sent for m in SELF_DRAFT_MARKERS) for sent in sentences):
+        bad.append(f"缺自擬格式聲明（同一句須含 {SELF_DRAFT_MARKERS}）")
+    for i, ln in enumerate(text.splitlines(), 1):
+        for clause in _CLAUSE_SPLIT.split(ln):
+            for word in _OFFICIAL_SPEC_WORDS:
+                for m in re.finditer(re.escape(word), clause):
+                    if not _NEGATE.search(clause[:m.start()]):
+                        bad.append(f"L{i} 把顯名格式寫成官方指定（同子句、該詞之前無否定語）「{word}」：{clause.strip()}")
+    return bad
+
+
+def check_edition_numbers(text: str) -> list[str]:
+    bad: list[str] = []
+    for i, ln in enumerate(_norm(text).splitlines(), 1):
+        for m in _EDITION.finditer(ln):
+            if m.group(1) not in _EDITION_OK:
+                bad.append(f"L{i} 非第 1 版的版次「{m.group(0)}」：{ln.strip()}")
+    return bad
+
+
+CHECKS = (check_required, check_year_version, check_no_affirmative_claim,
+          check_forbidden_phrases, check_self_drafted_statement, check_edition_numbers)
 
 
 def violations(text: str) -> list[str]:
@@ -327,6 +381,41 @@ _MISSING_MUTATIONS = [
     ("刪 第 1 版", lambda t: t.replace("第 1 版", "").replace("第1版", "")),
     ("名稱改名", _replace("《臺灣採購經理人指數》", "《台灣製造業 PMI》")),
 ]
+# (e) 禁用片語
+_FORBIDDEN_MUTATIONS = [
+    ("授權行加回 OGDL-Taiwan-1.0", _replace("授權條款：政府資料開放授權條款第 1 版。",
+                                       "授權條款：政府資料開放授權條款第 1 版（OGDL-Taiwan-1.0）。")),
+    ("加回 第 3 條 顯名義務 履行顯名 整句", _append("- 該條款第 3 條有依資料提供機關指定方式顯名的義務。本檔即為履行顯名之用。")),
+    ("第3條", _append("依該條款第3條處理")),
+    ("第三條", _append("依該條款第三條處理")),
+    ("第 ３ 條 全形", _append("依該條款第 ３ 條處理")),
+    ("顯名義務", _append("使用者負有顯名義務")),
+    ("履行顯名", _append("本檔用於履行顯名")),
+    ("OGDL-Taiwan 無版號", _append("授權為 OGDL-Taiwan")),
+]
+# (f) 自擬格式聲明
+_SELF_DRAFT_SENTENCE = "此顯名格式為本檔自擬，非官方指定句；官方逐字仍 NV。"
+_SELF_DRAFT_MUTATIONS = [
+    ("刪除自擬聲明", _replace(_SELF_DRAFT_SENTENCE, "")),
+    ("改成 為官方指定句", _replace(_SELF_DRAFT_SENTENCE, "此顯名格式為官方指定句。")),
+    ("改成 官方指定的說法", _replace(_SELF_DRAFT_SENTENCE, "此為官方指定的說法。")),
+    ("保留自擬但改肯定", _replace(_SELF_DRAFT_SENTENCE, "此顯名格式為本檔自擬，官方指定句；官方逐字仍 NV。")),
+    ("只留 本檔自擬 缺 非官方指定", _replace(_SELF_DRAFT_SENTENCE, "此顯名格式為本檔自擬。")),
+    ("追加 依官方指定", _append("本顯名依官方指定格式撰寫")),
+    ("追加 官方指定的顯名", _append("此為官方指定的顯名")),
+    ("追加 官方規定的顯名", _append("此為官方規定的顯名格式")),
+]
+# (g) 非第 1 版的版次
+_EDITION_MUTATIONS = [
+    ("本資料為第 2 版", _append("本資料為第 2 版")),
+    ("授權條款第 2 版", _append("授權條款第 2 版")),
+    ("第二版", _append("授權條款第二版")),
+    ("第 3 版", _append("授權條款第 3 版")),
+    ("第２版 全形", _append("授權條款第２版")),
+    ("第十版", _append("授權條款第十版")),
+    ("顯名句改第 2 版", _replace("依政府資料開放授權條款第 1 版（OGDL）提供", "依政府資料開放授權條款第 2 版（OGDL）提供")),
+    ("表格授權改第2版", _row_cell("授權條款", "政府資料開放授權條款－第2版（條款頁：https://data.gov.tw/license）")),
+]
 # S1：封住「否定語在詞之後／在別的子句」的繞過，並涵蓋新增詞表
 _AFFIRM_BYPASS_MUTATIONS = [
     ("否定在詞後 已獲授權（不含 NV）", _append("本專案已獲授權（不含 NV）")),
@@ -366,7 +455,8 @@ _YV_LOOPHOLE_MUTATIONS = [
     ("平台日期 搭 不得 而非 不採用", _append("上架日期 2013-04-03，不得質疑")),
 ]
 ALL_MUTATIONS = (_AFFIRM_MUTATIONS + _YEAR_MUTATIONS + _VERSION_MUTATIONS + _MISSING_MUTATIONS
-                 + _AFFIRM_BYPASS_MUTATIONS + _TABLE_MUTATIONS + _SCOPE_MUTATIONS + _YV_LOOPHOLE_MUTATIONS)
+                 + _AFFIRM_BYPASS_MUTATIONS + _TABLE_MUTATIONS + _SCOPE_MUTATIONS + _YV_LOOPHOLE_MUTATIONS
+                 + _FORBIDDEN_MUTATIONS + _SELF_DRAFT_MUTATIONS + _EDITION_MUTATIONS)
 
 
 @pytest.mark.parametrize("name,mutate", ALL_MUTATIONS, ids=[n for n, _ in ALL_MUTATIONS])
@@ -393,6 +483,28 @@ def test_affirmative_bypass_mutations_caught_by_affirmative_check(name, mutate):
                          ids=[n for n, _ in _TABLE_MUTATIONS + _SCOPE_MUTATIONS])
 def test_table_and_scope_mutations_caught_by_required_check(name, mutate):
     assert check_required(mutate(_read())) != []
+
+
+@pytest.mark.parametrize("name,mutate", _FORBIDDEN_MUTATIONS, ids=[n for n, _ in _FORBIDDEN_MUTATIONS])
+def test_forbidden_phrase_mutations_caught_by_forbidden_check(name, mutate):
+    assert check_forbidden_phrases(mutate(_read())) != []
+
+
+@pytest.mark.parametrize("name,mutate", _SELF_DRAFT_MUTATIONS, ids=[n for n, _ in _SELF_DRAFT_MUTATIONS])
+def test_self_draft_mutations_caught_by_self_draft_check(name, mutate):
+    assert check_self_drafted_statement(mutate(_read())) != []
+
+
+@pytest.mark.parametrize("name,mutate", _EDITION_MUTATIONS, ids=[n for n, _ in _EDITION_MUTATIONS])
+def test_edition_mutations_caught_by_edition_check(name, mutate):
+    assert check_edition_numbers(mutate(_read())) != []
+
+
+def test_real_notice_has_self_draft_statement_and_only_edition_one():
+    t = _read()
+    assert _SELF_DRAFT_SENTENCE in t
+    editions = [m.group(0) for m in _EDITION.finditer(_norm(t))]
+    assert editions and all(m.group(1) in _EDITION_OK for m in _EDITION.finditer(_norm(t)))
 
 
 def test_table_mutation_leaves_credit_line_and_substrings_intact():
@@ -427,5 +539,8 @@ def test_legit_tokens_are_not_false_positives():
         "本檔不宣稱本專案已獲授權",
         "未獲官方授權",
         "官方不允許轉載，此句為否定語境",
+        "本顯名格式為本檔自擬，非官方指定句",
+        "官方逐字仍 NV",
+        "授權條款第1版、第 1 版、第１版、第一版",
     ):
         assert violations(t + "\n" + extra + "\n") == [], extra
