@@ -1,0 +1,56 @@
+"""補圖工具（r26 Work NV 的最小解阻）：同一程式版本、同一 launcher 假 transport 場景、同一視窗與雙 Streamlit 版本；
+點按一次後對「大盤當日資料」整個區塊做『元素截圖』（含來源、完整範圍說明、區塊結尾，不受視窗高度截斷）。
+用法：python capture_box_shots.py <WT> <PYV> <TAG> <OUT_DIR>（環境變數 MD_TOOLS_DIR＝launcher.py 所在目錄，與 official_market_day_optin_tools/ 的 launcher 位元組相同）"""
+import os, socket, subprocess, sys, time, urllib.request
+from urllib.parse import urlparse
+WT, PYV, TAG, OUT = sys.argv[1:5]
+SPD = os.environ["MD_TOOLS_DIR"]
+sys.path.insert(0, WT)
+from playwright.sync_api import sync_playwright
+from tests.ui2_viewport import measure_viewport as MV
+s = socket.socket(); s.bind(("127.0.0.1", 0)); port = s.getsockname()[1]; s.close()
+scen_file = f"{SPD}/scen_{TAG}.txt"; log = f"{SPD}/log_{TAG}.txt"
+open(scen_file, "w").write("ok_pos"); open(log, "w").write("")
+env = {k: v for k, v in os.environ.items() if not any(x in k.upper() for x in ("PROXY", "TOKEN", "SECRET", "KEY", "FINMIND", "GEMINI", "API", "UI2_", "STREAMLIT"))}
+env.update(MD_ROOT=WT, MD_SCEN_FILE=scen_file, MD_LOG=log, PYTHONDONTWRITEBYTECODE="1", UI2_OFFICIAL_MARKET_DAY="1")
+proc = subprocess.Popen([PYV, "-m", "streamlit", "run", f"{SPD}/launcher.py", "--server.headless", "true", "--server.address", "127.0.0.1",
+                         "--server.port", str(port), "--browser.gatherUsageStats", "false"], cwd=WT, env=env,
+                        stdout=open(f"{SPD}/srv_{TAG}.log", "w"), stderr=subprocess.STDOUT)
+url = f"http://127.0.0.1:{port}"
+for _ in range(120):
+    try: urllib.request.urlopen(url + "/_stcore/health", timeout=1); break
+    except Exception: time.sleep(0.5)
+VPS = {"390": (390, 844), "1280": (1280, 900), "1440": (1440, 900)}
+SCENS = ["ok_pos", "ohlc_failed", "ohlc_mismatch"]
+aborted = []
+try:
+    with sync_playwright() as p:
+        br = MV.launch_chromium(p)
+        for vp, (w, h) in VPS.items():
+            for sc in SCENS:
+                open(scen_file, "w").write(sc)
+                page = br.new_page(viewport={"width": w, "height": h})
+                def handler(route):
+                    pu = urlparse(route.request.url)
+                    if pu.scheme in ("data", "blob", "about") or pu.hostname in ("127.0.0.1", "localhost"): route.continue_()
+                    else: aborted.append(route.request.url[:100]); route.abort()
+                page.route("**/*", handler)
+                page.goto(url + "/"); page.wait_for_selector(".ui2-qa", timeout=40000)
+                page.wait_for_selector(".st-key-ui2_market_day_box", timeout=20000); page.wait_for_timeout(600)
+                btn = page.get_by_role("button", name="讀取一次大盤資料"); btn.scroll_into_view_if_needed(); btn.click()
+                page.wait_for_selector("[data-ui2-md-result]", timeout=20000); page.wait_for_timeout(600)
+                # Streamlit 的捲動容器不是 document，full_page 截不到視窗以外；且區塊容器高度可能小於其最末內容（overflow:visible，
+                # 最末一行略超出容器底，量測值寫進 geom_*.txt）。故：點按後把視窗拉高到整區塊都入鏡（寬度不變），
+                # 再以頁面座標裁切『區塊頂 − 8px ～ 最末內容底 + 72px』（連同其下緊鄰的下一個區塊起頭）。
+                page.set_viewport_size({"width": w, "height": 2600}); page.wait_for_timeout(900)
+                g = page.evaluate("""() => {const b = document.querySelector('.st-key-ui2_market_day_box'); const r = b.getBoundingClientRect();
+                    const bottoms = [...b.querySelectorAll('*')].map(e => e.getBoundingClientRect().bottom);
+                    return {top: r.top, boxBottom: r.bottom, contentBottom: Math.max(r.bottom, ...bottoms), w: document.documentElement.clientWidth}}""")
+                page.screenshot(path=f"{OUT}/{TAG}_{vp}_{sc}.png",
+                                clip={"x": 0, "y": max(0, g["top"] - 8), "width": g["w"], "height": g["contentBottom"] - max(0, g["top"] - 8) + 72})
+                with open(f"{OUT}/geom_{TAG}.txt", "a") as gf: gf.write(f"{vp} {sc} overflow_below_container_px={g['contentBottom'] - g['boxBottom']:.1f}\n")
+                page.close()
+        br.close()
+finally:
+    proc.terminate()
+print("aborted non-loopback requests:", len(aborted), aborted[:3])
