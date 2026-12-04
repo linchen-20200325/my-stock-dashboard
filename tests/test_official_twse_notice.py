@@ -235,9 +235,40 @@ def legality_line_hits(text: str) -> list[str]:
     return [] if "NV／HOLD" in lines[0] else ["取得合法性與排程授權 行缺 NV／HOLD"]
 
 
+# ── O-1314-d4：#1316 同類三個洞（本檔 NOTICE 現文都不含這些寫法；只做「禁用」，不把任何聲明設為必備）──
+#: (1) 全文禁用片語：條款名稱縮寫與條款義務轉述（本檔只引條款名稱與版本，不轉述條文內容）。無否定豁免（出現就是違規）。
+_BANNED_PHRASES = (re.compile(r"OGDL-?\s*Taiwan", re.I), re.compile(r"第\s*[3３三]\s*條"), re.compile(r"顯名義務"), re.compile(r"履行\s*顯名"),
+                   re.compile(r"履行\s*義務"), re.compile(r"條款\s*義務"))
+#: (2) 「官方指定句」肯定式：詞表命中的子句，若該詞之前沒有否定語境 → 違規（放行「非官方指定句」「官方逐字仍 NV」這類否定／NV 語境）。
+_DESIGNATED_WORDS = ("官方指定句", "官方指定的顯名", "官方指定之顯名", "依官方指定", "官方指定格式", "官方指定方式", "官方指定")
+#: (3) 「第 N 版」：除 N＝1（阿拉伯 1／全形 １／中文 一）外一律違規（授權條款名稱「第1版」「第 1 版」「第一版」放行）。
+_EDITION_RE = re.compile(r"第\s*([0-9０-９〇○零一二三四五六七八九十兩]+)\s*版")
+_EDITION_ONE = frozenset({"1", "１", "一"})
+
+
+def banned_phrase_hits(text: str) -> list[str]:
+    return [f"禁用片語 {rx.pattern}：{m.group(0)!r}" for rx in _BANNED_PHRASES for m in [rx.search(text)] if m]
+
+
+def designated_sentence_hits(text: str) -> list[str]:
+    hits = []
+    for clause in _CLAUSE_SPLIT.split(text):
+        for word in _DESIGNATED_WORDS:
+            i = clause.find(word)
+            if i >= 0 and not _NEGATION.search(clause[:i]):
+                hits.append(f"{word}：{clause.strip()[:40]}")
+                break
+    return hits
+
+
+def edition_hits(text: str) -> list[str]:
+    return [f"非第 1 版：{m.group(0)!r}" for m in _EDITION_RE.finditer(text) if m.group(1) not in _EDITION_ONE]
+
+
 def semantic_violations(text: str) -> list[str]:
     return (affirmative_authorization_hits(text) + official_limit_claim_hits(text) + year_version_hits(text)
-            + legality_line_hits(text) + notice_violations(text))
+            + legality_line_hits(text) + notice_violations(text)
+            + banned_phrase_hits(text) + designated_sentence_hits(text) + edition_hits(text))
 
 
 class TestNoticeSemantics:
@@ -346,3 +377,64 @@ class TestNoticeSemanticChecksHaveTeeth:
         assert me.semantic_violations(_blank_the_version_cell(_text())) == []
         for extra in ("２０２４", "二〇二四年", "V2", "ver 2", "r3", "Rev 2"):
             assert me.semantic_violations(_text() + "\n" + extra + "\n") == [], extra
+
+
+# ═════════════════════ O-1314-d4：條款義務轉述／官方指定句肯定式／非第 1 版 ═════════════════════
+class TestNoticeClauseObligationDesignatedSentenceAndEdition:
+    def test_the_real_notice_passes_the_three_new_checks(self):
+        t = _text()
+        assert (banned_phrase_hits(t), designated_sentence_hits(t), edition_hits(t)) == ([], [], [])
+        assert "第1版" in t                                                           # 對照：授權條款名稱的第 1 版確實存在且被放行
+        assert "官方指定" not in t                                                    # 現文沒有任何「官方指定」字樣（本檔不得把它設為必備）
+
+    # (1) 全文禁用片語
+    @pytest.mark.parametrize("extra", ["授權條款為 OGDL-Taiwan-1.0", "OGDL Taiwan", "ogdl-taiwan", "依條款第 3 條顯名", "條款第3條", "第 三 條規定",
+                                       "第３條", "本檔係履行顯名義務之用", "依顯名義務標示", "為履行顯名而設", "履行義務", "條款義務轉述"])
+    def test_banned_phrases_are_red(self, extra):
+        t = _text() + "\n" + extra + "\n"
+        assert banned_phrase_hits(t), extra
+        assert semantic_violations(t), extra
+
+    # (2) 官方指定句肯定式
+    @pytest.mark.parametrize("extra", ["本顯名句為官方指定句", "此為官方指定的顯名格式", "依官方指定標示", "採官方指定格式", "官方指定方式如下",
+                                       "資料來源：官方指定句：臺灣證券交易所"])
+    def test_an_affirmative_designated_sentence_claim_is_red(self, extra):
+        t = _text() + "\n" + extra + "\n"
+        assert designated_sentence_hits(t), extra
+        assert semantic_violations(t), extra
+
+    @pytest.mark.parametrize("ok", ["本顯名句非官方指定句。", "官方逐字仍 NV。", "不是官方指定的顯名格式。", "未依官方指定方式，格式為本專案自擬。",
+                                    "尚未確認是否為官方指定句（NV）。"])
+    def test_negated_or_nv_contexts_are_allowed(self, ok):
+        assert designated_sentence_hits(ok) == [] and banned_phrase_hits(ok) == [], ok
+
+    # (3) 非第 1 版
+    @pytest.mark.parametrize("extra", ["本資料為第 2 版", "授權條款第 2 版", "第二版", "第 3 版", "第２版", "第十版", "第 十一 版", "第01版", "第一０版"])
+    def test_an_edition_other_than_the_first_is_red(self, extra):
+        t = _text() + "\n" + extra + "\n"
+        assert edition_hits(t), extra
+        assert semantic_violations(t), extra
+
+    @pytest.mark.parametrize("ok", ["條款第1版", "條款第 1 版", "條款第一版", "條款第１版"])
+    def test_the_first_edition_is_allowed_in_every_spelling(self, ok):
+        assert edition_hits(ok) == [], ok
+
+    def test_replacing_the_real_edition_with_another_is_red(self):
+        mutated = _text().replace("第1版", "第2版")
+        assert mutated != _text() and edition_hits(mutated) and semantic_violations(mutated)
+
+    def test_each_new_negative_control_is_red_only_because_of_the_added_line(self):
+        assert semantic_violations(_text()) == []
+
+
+class TestNewChecksHaveTeeth:
+    """拔檢查突變（記憶體內）：三個新判定換成恆回空後，原本紅的負控不再紅。"""
+
+    def test_without_the_three_checks_the_new_claims_slip_through(self, monkeypatch):
+        import tests.test_official_twse_notice as me
+        for name in ("banned_phrase_hits", "designated_sentence_hits", "edition_hits"):
+            monkeypatch.setattr(me, name, lambda text: [])
+        for extra in ("授權條款為 OGDL-Taiwan", "依條款第 3 條顯名", "履行顯名義務", "本顯名句為官方指定句", "依官方指定標示",
+                      "本資料為第 2 版", "第二版", "第２版"):
+            assert me.semantic_violations(_text() + "\n" + extra + "\n") == [], extra
+
