@@ -17,6 +17,11 @@
    失效（丟 token、不發請求）。401→失效；403／404／429／5xx 等→錯誤（**保留 token**，使用者可手動重讀）。⛔ 不重試迴圈。
 5. 登出＝丟 token＋盡力 revoke（失敗不阻擋）＋清掉私有 key。
 6. 回傳 `HoldingsPanel`（凍結；無 token）。
+7. **（Phase 3）保留完整讀取結局**：每次讀取另把 `HoldingsReadRecord`（讀取結局＋原因碼＋**完整** `PortfolioReadTally`：列數、五種丟列計數、
+   空白保留數、非有限值數、重複數；未去重、未排序、未預先過濾）放進 session 私有 key（`_KEY_RECORD`）。**畫面與 VM 不讀它**；
+   用途是 #1312 契約 §4 規定的將來路徑（持股健檢 Lens 經 OneBrain 持股讀取快照）——P3 現在不保留的資訊日後拿不回來。
+   ⛔ 本檔不 import adapter（既有零 caller 守衛負責）；對映只存在於測試。取用：`read_record(session)`。
+   ⚠️ 未解：P3 沒有「選定組合名」概念（不憑空新增），計數涵蓋整張 `portfolios` 分頁的全部非空白列。
 
 AUTHORIZING（授權中）說明（據實）
 -------------------------------
@@ -29,6 +34,7 @@ AUTHORIZING（授權中）說明（據實）
 from __future__ import annotations
 
 import time
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 
 import streamlit as st
@@ -38,12 +44,17 @@ from shared.ui2_contract.holdings_auth import (
     HoldingRowView, HoldingsAuthState, HoldingsAuthView, HoldingsReadView,
 )
 from shared.ui2_contract.holdings_panel import HoldingsPanel
+from shared.ui2_contract.holdings_read_outcome import (
+    ALL_OUTCOMES, OUTCOME_EMPTY, OUTCOME_LOGIN_REQUIRED, OUTCOME_OK, OUTCOME_SCHEMA_MISMATCH, OUTCOMES_DATA_READ,
+    OUTCOMES_NOT_PRODUCED, outcome_for_reason,
+)
 from src.data.portfolio import sheet_readonly_client as C
 
 #: 本檔另外兩個私有 session key（與政策常數同風格：底線開頭、不含 `ui2`）。
 _KEY_READ = "_holdings_ro_read"          # 最近一次成功讀取的 `HoldingsReadView`（AUTHORIZED）
 _KEY_RELOAD = "_holdings_ro_reload"      # 使用者按了「重新讀取」（下一輪處理）
-PRIVATE_KEYS = (P.SESSION_KEY_TOKENS, P.SESSION_KEY_STATE, P.SESSION_KEY_AUTH_VIEW, _KEY_READ, _KEY_RELOAD)
+_KEY_RECORD = "_holdings_ro_record"      # 最近一次讀取（或失敗）的 `HoldingsReadRecord`（Phase 3；畫面不讀）
+PRIVATE_KEYS = (P.SESSION_KEY_TOKENS, P.SESSION_KEY_STATE, P.SESSION_KEY_AUTH_VIEW, _KEY_READ, _KEY_RELOAD, _KEY_RECORD)
 
 #: 回呼只讀這三個鍵。
 _CALLBACK_READ_KEYS = ("code", "state", "error")
@@ -100,10 +111,83 @@ def _typed(sess, key, cls):
 
 
 # ════════════════════════════════════════════════════════════════════
+# 讀取結局紀錄（Phase 3；L3 內部持有，畫面不讀）
+# ════════════════════════════════════════════════════════════════════
+@dataclass(frozen=True)
+class HoldingsReadRecord:
+    """一次讀取（或讀取前就失敗）的完整結局。**不是畫面物件**；沒有 token 欄位。
+
+    - `outcome`：`holdings_read_outcome` 詞彙（與資料層 `READ_*`／`READ_ERROR_*` 一一對得上、不得更粗）。
+    - `reason_code`：`holdings_reasons` 原因碼；`ok`／`empty`（完成了資料讀取）為 None，其餘必須有且與 `outcome` 對映一致。
+    - `tally`：**完整**的 `PortfolioReadTally`（`ok`／`empty`：資料層等價計數；`schema_mismatch`：非 ok 狀態、計數全為 UNKNOWN；其餘 None）。
+      ⛔ 任何非 `ok`／`empty` 的結局都**沒有**列、**沒有**計數＝未知不是 0；永遠不產生 `[]` 當成零持股。repr 不印它（含私人持股）。
+    - `portfolio_name_count`／`unnamed_rows`：只在完成資料讀取時有值；**只是揭露**（本階段沒有選定組合名，⛔ 不依組合名篩選）。
+      `portfolio_name_count` 是「可顯示列」涉及的相異組合名數。
+    ⚠️ `empty`（整張空表）與 `ok` 且 `tally.raw == 0`（只有表頭）**分開記錄**；兩者對 adapter 的哪個結局，契約 §C-1 待裁示，本檔不決定。
+    """
+
+    outcome: str
+    reason_code: "str | None" = None
+    tally: "C.PortfolioReadTally | None" = field(default=None, repr=False)
+    portfolio_name_count: "int | None" = None
+    unnamed_rows: "int | None" = None
+
+    def __post_init__(self) -> None:
+        if self.outcome not in ALL_OUTCOMES or self.outcome in OUTCOMES_NOT_PRODUCED:
+            raise ValueError("HoldingsReadRecord.outcome 必須是 P3 會產生的結局詞彙")
+        if self.outcome in OUTCOMES_DATA_READ:
+            if self.reason_code is not None:
+                raise ValueError("完成資料讀取的結局不得帶原因碼")
+            if not isinstance(self.tally, C.PortfolioReadTally) or self.tally.status != "ok":
+                raise ValueError("ok／empty 結局必須帶 ok 狀態的計數")
+            if self.outcome == OUTCOME_EMPTY and self.tally.raw != 0:
+                raise ValueError("empty（整張空表）的計數必須是 0 列")
+            if not all(isinstance(v, int) and not isinstance(v, bool) and v >= 0
+                       for v in (self.portfolio_name_count, self.unnamed_rows)):
+                raise ValueError("ok／empty 結局必須帶非負的組合名數與無名列數")
+            return
+        if self.reason_code is None or outcome_for_reason(self.reason_code) != self.outcome:
+            raise ValueError("非資料讀取結局必須帶與結局對映一致的原因碼")
+        if self.portfolio_name_count is not None or self.unnamed_rows is not None:
+            raise ValueError("非資料讀取結局不得帶組合名數或無名列數（未知不是 0）")
+        if self.outcome == OUTCOME_SCHEMA_MISMATCH:
+            if not isinstance(self.tally, C.PortfolioReadTally) or self.tally.status == "ok" or self.tally.raw is not None:
+                raise ValueError("schema_mismatch 必須帶非 ok 狀態、計數全為 UNKNOWN 的 tally")
+        elif self.tally is not None:
+            raise ValueError("只有資料讀取結局與 schema_mismatch 可以帶 tally")
+
+
+def _failure_record(reason: str) -> HoldingsReadRecord:
+    outcome = outcome_for_reason(reason)
+    return HoldingsReadRecord(outcome, reason, C.schema_mismatch_tally() if outcome == OUTCOME_SCHEMA_MISMATCH else None)
+
+
+def _success_record(result: "C.SheetReadResult") -> HoldingsReadRecord:
+    outcome = OUTCOME_EMPTY if result.header_state == "empty" else OUTCOME_OK
+    return HoldingsReadRecord(outcome, None, result.tally, portfolio_name_count=len(result.portfolio_names),
+                              unnamed_rows=result.unnamed_rows)
+
+
+def read_record(session=None) -> "HoldingsReadRecord | None":
+    """目前 session 的讀取結局紀錄；沒有（從未在已設定狀態下跑過）→ None。尚未登入 → `login_required`（原因 `logged_out`）。
+
+    目前 0 個 production caller（#1312 契約 §4：將來由持股健檢 Lens 經 OneBrain 持股讀取快照取用；轉換只在測試）。
+    """
+    sess = st.session_state if session is None else session
+    rec = _typed(sess, _KEY_RECORD, HoldingsReadRecord)
+    if rec is not None:
+        return rec
+    if sess.get(P.SESSION_KEY_STATE) is not None:
+        return _failure_record(P.REASON_LOGGED_OUT)
+    return None
+
+
+# ════════════════════════════════════════════════════════════════════
 # 狀態轉移（全部只動 session 私有 key）
 # ════════════════════════════════════════════════════════════════════
 def _set_failure(sess, state: HoldingsAuthState, reason: str) -> None:
     sess[P.SESSION_KEY_AUTH_VIEW] = HoldingsAuthView(state, reason)
+    sess[_KEY_RECORD] = _failure_record(reason)                 # 與畫面同一個原因碼；結局由 `OUTCOME_BY_REASON` 決定（不得更粗）
 
 
 def _discard_tokens(sess, transport_fn, *, revoke: bool) -> None:
@@ -111,7 +195,7 @@ def _discard_tokens(sess, transport_fn, *, revoke: bool) -> None:
     tokens = _typed(sess, P.SESSION_KEY_TOKENS, C.HoldingsReadonlyTokens)
     if tokens is not None and revoke:
         C.revoke_token(tokens.access_token, transport_fn())
-    for key in (P.SESSION_KEY_TOKENS, _KEY_READ, _KEY_RELOAD):
+    for key in (P.SESSION_KEY_TOKENS, _KEY_READ, _KEY_RELOAD, _KEY_RECORD):
         if key in sess:
             del sess[key]
 
@@ -142,6 +226,7 @@ def _read_into_session(sess, cfg, transport_fn, now) -> None:
     sess[_KEY_READ] = HoldingsReadView(
         HoldingsAuthView(HoldingsAuthState.AUTHORIZED), rows=tuple(rows), rows_seen=result.rows_seen,
         rows_dropped=result.rows_seen - len(rows), read_at=_iso_utc(float(now())))
+    sess[_KEY_RECORD] = _success_record(result)                 # 完整計數（不去重、不排序、不預先過濾）；畫面不讀
     if P.SESSION_KEY_AUTH_VIEW in sess:
         del sess[P.SESSION_KEY_AUTH_VIEW]
 
@@ -151,7 +236,7 @@ def _handle_callback(sess, cfg, params, cookies, transport_fn, now) -> None:
     if code is None and state is None and error is None:
         return                                                  # 不是回呼
     _discard_tokens(sess, transport_fn, revoke=True)            # 新一輪授權：先丟舊 token（盡力撤銷）
-    for key in (P.SESSION_KEY_AUTH_VIEW, P.SESSION_KEY_STATE):  # 舊失敗態與舊 nonce 作廢（nonce 不論成敗都已被消耗／不再使用）
+    for key in (P.SESSION_KEY_AUTH_VIEW, P.SESSION_KEY_STATE, _KEY_RECORD):  # 舊失敗態與舊 nonce 作廢（nonce 不論成敗都已被消耗／不再使用）
         if key in sess:
             del sess[key]
     if error is not None:
@@ -228,7 +313,7 @@ def run_holdings_readonly(*, transport=None, now=time.time, section=_UNSET, sess
 
     def on_logout() -> None:
         _discard_tokens(sess, transport_fn, revoke=True)
-        for key in (P.SESSION_KEY_AUTH_VIEW, P.SESSION_KEY_STATE):
+        for key in (P.SESSION_KEY_AUTH_VIEW, P.SESSION_KEY_STATE, _KEY_RECORD):
             if key in sess:
                 del sess[key]
 
@@ -241,6 +326,9 @@ def run_holdings_readonly(*, transport=None, now=time.time, section=_UNSET, sess
     try:
         state_text = C.issue_login_state(binding, sess.get(P.SESSION_KEY_STATE))
     except C.SheetReadonlyError as exc:
+        sess[_KEY_RECORD] = _failure_record(exc.reason)         # 與畫面同一個原因碼（`no_browser_binding`→ auth_failed）
         return HoldingsPanel(HoldingsReadView(HoldingsAuthView(HoldingsAuthState.ERROR, exc.reason)))
     sess[P.SESSION_KEY_STATE] = state_text
+    if view.auth.state is HoldingsAuthState.LOGGED_OUT and _KEY_RECORD in sess:
+        del sess[_KEY_RECORD]                                   # 純「尚未登入」沒有失敗紀錄；`read_record` 以 `logged_out` 推得
     return HoldingsPanel(view, login_url=C.build_authorize_url(cfg, state_text))

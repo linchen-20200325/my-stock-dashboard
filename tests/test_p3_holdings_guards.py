@@ -14,7 +14,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 L1_REL = "src/data/portfolio/sheet_readonly_client.py"
 L0_FILES_REL = ("shared/sheet_readonly_oauth_policy.py", "shared/ui2_contract/holdings_auth.py",
-                "shared/ui2_contract/holdings_reasons.py")
+                "shared/ui2_contract/holdings_reasons.py", "shared/ui2_contract/holdings_read_outcome.py")
 NEW_PRODUCT_REL = (L1_REL,) + L0_FILES_REL
 FIXTURE_REL = "tests/fixtures/sheet_readonly_fake_transport.py"
 
@@ -66,7 +66,10 @@ _L1_ALLOWED_MODULES = frozenset({
     "infra.oauth", "shared", "src.data.portfolio",
     "src.data.portfolio.oauth_nonce_store", "src.data.portfolio.gsheet_portfolio", "requests",
 })
-_L1_GSHEET_PORTFOLIO_ALLOWED_NAMES = frozenset({"_HEADERS", "parse_portfolio_records"})
+#: Phase 3：加入資料層既有的**純計數**入口（`tally_portfolio_records`／`PortfolioReadTally`／`READ_SCHEMA_MISMATCH`）；
+#: 仍禁止 `load_portfolio_tallied`（走 gspread／舊 OAuth）與任何 save_*／delete_*／_ws*（由 `_FORBIDDEN_NAME_RX` 另守）。
+_L1_GSHEET_PORTFOLIO_ALLOWED_NAMES = frozenset({"_HEADERS", "parse_portfolio_records", "tally_portfolio_records",
+                                                 "PortfolioReadTally", "READ_SCHEMA_MISMATCH"})
 _L1_INFRA_OAUTH_ALLOWED_NAMES = frozenset({"OAuthError", "generate_state", "sanitize_error_code"})
 _L1_PORTFOLIO_PKG_ALLOWED_NAMES = frozenset({"oauth_nonce_store"})
 _L1_SHARED_ALLOWED_NAMES = frozenset({"sheet_readonly_oauth_policy"})
@@ -177,6 +180,8 @@ def test_forbidden_surface_guard_has_teeth(injected):
 @pytest.mark.parametrize("injected", [
     "import os\n", "import pathlib\n", "import subprocess\n", "import socket\n", "import http.client\n",
     "from src.data.portfolio import oauth_state\n", "from src.data.portfolio.gsheet_portfolio import _ws\n",
+    "from src.data.portfolio.gsheet_portfolio import load_portfolio_tallied\n",
+    "from src.data.portfolio.gsheet_portfolio import load_portfolio\n",
     "from infra.oauth import exchange_code_for_tokens\n", "from infra.oauth import refresh_access_token\n",
     "from . import x\n", "from shared import ttls\n", "import src.ui2.shell.app\n",
 ])

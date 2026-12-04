@@ -44,7 +44,9 @@ from typing import Any, Callable, Mapping, Protocol
 from infra.oauth import OAuthError, generate_state, sanitize_error_code
 from shared import sheet_readonly_oauth_policy as P
 from src.data.portfolio import oauth_nonce_store
-from src.data.portfolio.gsheet_portfolio import _HEADERS, parse_portfolio_records
+from src.data.portfolio.gsheet_portfolio import (
+    READ_SCHEMA_MISMATCH, _HEADERS, PortfolioReadTally, parse_portfolio_records, tally_portfolio_records,
+)
 
 _log = logging.getLogger("sheet_readonly_client")
 
@@ -366,35 +368,71 @@ def complete_authorization(cfg: HoldingsReadonlyConfig, *, code: "str | None", s
 # ════════════════════════════════════════════════════════════════════
 @dataclass(frozen=True)
 class SheetReadResult:
-    """讀取結果（L1 純資料）。`header_state`：`ok`／`empty`（整張表沒有任何非空白格）。"""
+    """讀取結果（L1 純資料）。`header_state`：`ok`／`empty`（整張表沒有任何非空白格）。
+
+    `records`＝**可顯示**的列（有限正數或缺值 None；⛔ NaN／±inf 不在內）。`tally`＝**資料層等價計數**（`PortfolioReadTally`；
+    由 `gsheet_portfolio.tally_portfolio_records(…, keep_blank=True)` 對**未去重、未排序、未預先過濾**的全部非空白列產生）。
+    兩者的差只有一項：NaN／+inf 的列在 `tally.rows`（資料層現況：只揭露、不過濾）而不在 `records`（⛔ 不顯示非有限值）。
+    ⚠️ **整張空表**（`header_state == "empty"`）與**只有表頭、0 資料列**（`header_state == "ok"` 且 `tally.raw == 0`）是兩件事，
+    `tally` 兩者都是「ok、全 0」（與資料層 `load_portfolio_tallied` 現況一致）——要分開記錄請看 `header_state`。
+    """
 
     records: "tuple[dict[str, Any], ...]"     # `{ticker, lots, avg_price}`，缺值為 None（⛔ 不是 0）
-    rows_seen: int                             # 資料區非空白列數
-    rows_dropped: int                          # 其中被丟棄的列數（ticker 空／數字不合法／≤0）
+    rows_seen: int                             # 資料區非空白列數（＝ `tally.raw`）
+    rows_dropped: int                          # 其中不可顯示的列數（ticker 空／數字不合法／≤0／非有限值）
     header_state: str
     portfolio_names: "tuple[str, ...]"         # 已保留列涉及的組合名稱（去重、保序；本階段僅供呈現層判斷是否多組合）
+    tally: PortfolioReadTally = field(repr=False)
+    unnamed_rows: int = 0                      # 非空白列中「name 欄空白」的列數（只揭露；⛔ 本階段不依組合名篩選）
 
 
 def _blank(cell: Any) -> bool:
     return cell is None or (isinstance(cell, str) and not cell.strip())
 
 
-def _cell_number(cell: Any) -> Any:
-    """數字欄：空白 → ""（交 parser 視為缺值）；可轉有限數 → float；轉不成／非有限 → None（整列丟，並計入 dropped）。"""
-    if _blank(cell):
-        return ""
+def _tally_cell(cell: Any) -> Any:
+    """張數／均價格子 → 交給資料層計數器的值。只做兩種正規化，其餘原樣交出（⛔ 不預先過濾、⛔ 不轉成 0）：
+
+    · 千分位字串（`1,050.5`）→ 去逗號。資料層的 gspread `numericise_all` 也會把它轉成數字（且連 `1,05` 這種不規則逗號都去掉）；
+      本層**只**認規則的千分位（`1,050`、`1,234,567.8`），不規則的（`1,05`）視為非數值——不猜（⛔ 與資料層刻意不同：更嚴）。
+    · 含底線的字串（`1_0`）**不特別處理**：gspread 不轉它，但資料層後段的 `float("1_0")` 仍會得 10.0——兩邊最終相同（等價測試涵蓋）。
+    · JSON 布林 → 非數值（`float(True)` 會變成 1.0，⛔ 不把 TRUE 當成 1 張；資料層取得的是字串，不會出現布林）。
+    空白格維持空白（資料層 `keep_blank=True` 視為缺值 None）；NaN／±inf 原樣交出，由資料層計入 `kept_non_finite`／`non_finite`。
+    """
     if isinstance(cell, bool):
+        return "bool"
+    if isinstance(cell, str):
+        if _THOUSANDS_RX.fullmatch(cell.strip()):
+            return cell.strip().replace(",", "")
+    return cell
+
+
+def _row_record(raw: Any) -> "dict[str, Any] | None":
+    """資料列 → 交給資料層計數器的 record；整列空白 → None（不算「列」，只算 `blank_rows`）。欄位順序：name, ticker, lots, avg_price。"""
+    row = list(raw[:P.SHEET_COLUMN_COUNT]) + [""] * (P.SHEET_COLUMN_COUNT - len(raw))
+    if all(_blank(c) for c in row):
         return None
-    if isinstance(cell, (int, float)):
-        return float(cell) if math.isfinite(cell) else None
-    text = str(cell).strip()
-    if _THOUSANDS_RX.fullmatch(text):
-        text = text.replace(",", "")
+    return {"name": ("" if row[0] is None else str(row[0])).strip(),
+            "ticker": "" if row[1] is None else str(row[1]),
+            "lots": _tally_cell(row[2]), "avg_price": _tally_cell(row[3])}
+
+
+def _displayable(row: "dict[str, Any]") -> bool:
+    """可顯示＝缺值（None）或有限數。NaN／±inf 的列不顯示（資料層只揭露不過濾；顯示層不得出現非有限值）。"""
+    return all(row[k] is None or math.isfinite(row[k]) for k in ("lots", "avg_price"))
+
+
+def _tally_of(recs: "list[dict[str, Any]]", *, keep_blank_rows: int, body_rows: int) -> PortfolioReadTally:
+    """全部非空白列 → 資料層等價計數（`keep_blank=True`）。
+
+    恆等式由資料層 `_verify_tally_identities` 在執行期強制；違反（＝本層有 bug）→ 以 `response_invalid` fail closed，⛔ 不外傳訊息。
+    ⚠️ 組合名分區（`blank_name_rows`／`other_name_rows`）刻意為 0：本階段**沒有「選定組合名」概念**（不憑空新增），
+    所以計數涵蓋整張 `portfolios` 分頁的全部非空白列；多組合時 `raw` 是各組合加總（見 `SheetReadResult.portfolio_names`）。
+    """
     try:
-        value = float(text)
+        return tally_portfolio_records(recs, keep_blank=True, sheet_data_rows=body_rows, blank_rows=keep_blank_rows)
     except ValueError:
-        return None
-    return value if math.isfinite(value) else None
+        raise _fail(P.REASON_RESPONSE_INVALID) from None
 
 
 def _build_url(sheet_id: str) -> str:
@@ -428,28 +466,22 @@ def read_portfolio_sheet(tokens: HoldingsReadonlyTokens, cfg: HoldingsReadonlyCo
     if len(values) > P.SHEET_MAX_ROWS:
         raise _fail(P.REASON_TOO_MANY_ROWS)
     if not any(not _blank(c) for r in values for c in r):
-        return SheetReadResult((), 0, 0, "empty", ())            # 整張表空白：沒有表頭、沒有列
+        # 整張表空白：沒有表頭、沒有列。tally 與資料層一致（ok、全 0）；是否「整張空」由 header_state 區分。
+        return SheetReadResult((), 0, 0, "empty", (), _tally_of([], keep_blank_rows=0, body_rows=0))
     header = [("" if c is None else str(c)).strip() for c in values[0][:len(_HEADERS)]]
     if header != list(_HEADERS) or any(not _blank(c) for c in values[0][len(_HEADERS):]):
         raise _fail(P.REASON_HEADER_MISMATCH)
 
-    records: list[dict[str, Any]] = []
-    names: list[str] = []
-    seen = 0
-    for raw in values[1:]:
-        row = list(raw[:P.SHEET_COLUMN_COUNT]) + [""] * (P.SHEET_COLUMN_COUNT - len(raw))
-        if all(_blank(c) for c in row):
-            continue
-        seen += 1
-        lots, avg = _cell_number(row[2]), _cell_number(row[3])
-        if lots is None or avg is None:
-            continue                                              # 有填卻不是有限數字：整列丟（計入 dropped）
-        parsed = parse_portfolio_records(
-            [{"ticker": "" if row[1] is None else str(row[1]), "lots": lots, "avg_price": avg}], keep_blank=True)
-        if not parsed:
-            continue
-        records = records + parsed
-        name = ("" if row[0] is None else str(row[0])).strip()
-        if name and name not in names:
-            names = names + [name]
-    return SheetReadResult(tuple(records), seen, seen - len(records), "ok", tuple(names))
+    body = values[1:]
+    recs = [rec for rec in (_row_record(raw) for raw in body) if rec is not None]   # 全部非空白列；不去重、不排序、不過濾
+    tally = _tally_of(recs, keep_blank_rows=len(body) - len(recs), body_rows=len(body))
+    kept = [(rec, parse_portfolio_records([rec], keep_blank=True)) for rec in recs]
+    shown = [(rec, parsed[0]) for rec, parsed in kept if parsed and _displayable(parsed[0])]
+    names = tuple(dict.fromkeys(rec["name"] for rec, _row in shown if rec["name"]))
+    return SheetReadResult(tuple(row for _rec, row in shown), tally.raw, tally.raw - len(shown), "ok", names, tally,
+                           unnamed_rows=sum(1 for rec in recs if not rec["name"]))
+
+
+def schema_mismatch_tally() -> PortfolioReadTally:
+    """表頭不符的「非 ok」計數（所有計數 UNKNOWN＝None，⛔ 不是 0）。與資料層 `load_portfolio_tallied` 的表頭不符狀態一致。"""
+    return PortfolioReadTally(status=READ_SCHEMA_MISMATCH, keep_blank=True)

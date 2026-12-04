@@ -22,7 +22,7 @@ SVC_REL = "src/services/ui2_holdings_readonly_service.py"
 VM_REL = "src/services/ui2/holdings_vm.py"
 PANEL_REL = "shared/ui2_contract/holdings_panel.py"
 CONTROLS_REL = "src/ui2/views/_holdings_controls.py"
-NEW_PRODUCT_REL = (SVC_REL, VM_REL, PANEL_REL, CONTROLS_REL)
+NEW_PRODUCT_REL = (SVC_REL, VM_REL, PANEL_REL, CONTROLS_REL, "shared/ui2_contract/holdings_read_outcome.py")
 
 
 def _src(rel: str) -> str:
@@ -222,8 +222,9 @@ def test_no_persistence_guard_has_teeth(injection):
 
 
 def test_service_imports_are_a_small_allowlist_and_never_tests_or_legacy_oauth():
-    allowed = {"__future__", "time", "datetime", "streamlit", "shared", "shared.ui2_contract.holdings_auth",
-               "shared.ui2_contract.holdings_panel", "src.data.portfolio"}
+    allowed = {"__future__", "time", "dataclasses", "datetime", "streamlit", "shared", "shared.ui2_contract.holdings_auth",
+               "shared.ui2_contract.holdings_panel", "shared.ui2_contract.holdings_read_outcome",     # Phase 3 加入
+               "src.data.portfolio"}
     for n in ast.walk(ast.parse(_src(SVC_REL))):
         if isinstance(n, ast.Import):
             assert all(a.name in allowed for a in n.names), n.lineno
