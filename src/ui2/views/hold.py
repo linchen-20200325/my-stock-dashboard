@@ -10,13 +10,16 @@ from __future__ import annotations
 
 from shared.ui2_contract.models import PageVM
 from src.ui2.components.html import hold_body_html, hold_l1_v2_html, page_title_html
+from src.ui2.views._holdings_controls import render_holdings_controls
 from src.ui2.views._page import _md, render_sections, section_l1_html
 
 ONEBRAIN_SECTION_ID = "onebrain"
 
 
-def render(vm: PageVM) -> None:
+def render(vm: PageVM, holdings=None) -> None:
+    """`holdings`（個人持股唯讀接入；L6 注入的 `HoldingsPanel`）預設 None＝與沒有這個功能逐位元相同；未設定態亦同（零輸出）。"""
     _md(hold_l1_v2_html(page_title_html(vm.page_id, vm.scenario_id, vm.title), vm.context.first_screen, vm.context.delta))
+    render_holdings_controls(holdings)
     onebrain = next((s for s in vm.context.sections if s.section_id == ONEBRAIN_SECTION_ID and s.level == "L1"), None)
     _md(hold_body_html(section_l1_html(onebrain) if onebrain is not None else ""))
     render_sections(vm, skip={ONEBRAIN_SECTION_ID} if onebrain is not None else frozenset())

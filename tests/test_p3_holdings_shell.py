@@ -1,0 +1,200 @@
+"""P3 個人持股唯讀接入 Phase 2 —— 殼／view 層整合測試（AppTest；注入假 snapshot 與合成 panel；零網路）。
+
+守衛：
+- `holdings=None`／未設定態 panel 與「沒有這個功能」畫面逐位元相同（整棵元素樹的 proto 相等；五頁都比）；
+- 只有 💼／👤 兩頁多出控制項；其他三頁在任何 panel 下都不變；
+- 殼層寫的 session key 一律 `ui2_` 前綴（G9）、不放 token／列；
+- 按鈕的 `on_click` 只把 L3 閉包接上（點一下呼叫一次）。
+結論為作者自跑，未經第二組驗證。
+"""
+from __future__ import annotations
+
+import pytest
+from streamlit.testing.v1 import AppTest
+
+from shared.ui2_contract import holdings_auth as H
+from shared.ui2_contract.holdings_auth import HoldingRowView, HoldingsAuthState as S, HoldingsAuthView, HoldingsReadView
+from shared.ui2_contract.holdings_panel import HoldingsPanel
+from shared.ui2_contract.pages import P4_DATA, P4_HOLD, P4_MARKET, P4_ME, P4_TARGET, PAGE_IDS
+from src.services.ui2.real_canonical import RealFeedSnapshot
+
+SNAP = RealFeedSnapshot.of(None, "Exception", None, "Exception", kbar_error="Exception", kbar_days=60)
+LOGIN_URL = "https://accounts.google.com/o/oauth2/v2/auth?state=ro1.synthetic"
+ROWS = (HoldingRowView("2330", 3, 600.5), HoldingRowView("0050", None, 150))
+
+# 本檔專用的 session 參數名（AppTest 腳本與測試之間傳遞物件用；不是產品 key）
+_PANEL_KEY = "_p3_test_panel"
+_PASS_KEY = "_p3_test_pass_holdings"
+
+
+def view(state: S, reason=None, **kw) -> HoldingsReadView:
+    return HoldingsReadView(HoldingsAuthView(state, reason), **kw)
+
+
+def noop() -> None:
+    return None
+
+
+UNCONFIGURED = HoldingsPanel(view(S.UNCONFIGURED))
+LOGGED_OUT = HoldingsPanel(view(S.LOGGED_OUT), login_url=LOGIN_URL)
+ERROR_PANEL = HoldingsPanel(view(S.ERROR, "http_5xx"), on_reload=noop, on_logout=noop)
+AUTHORIZED = HoldingsPanel(view(S.AUTHORIZED, rows=ROWS, rows_seen=2, read_at="2026-01-01T00:00:00+00:00"),
+                           on_reload=noop, on_logout=noop)
+
+
+@pytest.fixture(autouse=True)
+def _snapshot(monkeypatch):
+    from src.ui2.shell import app as shell
+    monkeypatch.setattr(shell, "read_real_snapshot", lambda **_k: SNAP)
+
+
+def script():
+    import streamlit as st
+    from src.ui2.shell.app import run
+    if st.session_state.get("_p3_test_pass_holdings"):
+        run(holdings=st.session_state.get("_p3_test_panel"))
+    else:
+        run()
+
+
+def start(panel=None, *, pass_holdings: bool = True, page: str = P4_HOLD) -> AppTest:
+    at = AppTest.from_function(script, default_timeout=60)
+    at.session_state[_PASS_KEY] = pass_holdings
+    at.session_state[_PANEL_KEY] = panel
+    at.session_state["ui2_page"] = page
+    at.run(timeout=60)
+    assert not at.exception, [e.value for e in at.exception]
+    return at
+
+
+def dump(node) -> list:
+    out = []
+    for child in node.children.values():
+        if hasattr(child, "children") and getattr(child, "children", None) is not None and type(child).__name__ == "Block":
+            out.append((child.type, dump(child)))
+        else:
+            out.append((child.type, str(getattr(child, "proto", ""))))
+    return out
+
+
+def screen(at: AppTest) -> list:
+    return dump(at.main)
+
+
+def goto(at: AppTest, page: str) -> AppTest:
+    at.radio(key="ui2_page").set_value(page).run(timeout=60)
+    assert not at.exception, [e.value for e in at.exception]
+    return at
+
+
+def controls(at: AppTest) -> dict:
+    return {"link": [str(b.proto) for b in at.get("link_button")],
+            "buttons": sorted(b.label for b in at.button)}
+
+
+# ════════════════════════════════════════════════════════════════════
+# 傳 None／未設定 panel ＝ 與沒傳逐位元相同（五頁都比）
+# ════════════════════════════════════════════════════════════════════
+@pytest.mark.parametrize("page", PAGE_IDS)
+def test_none_and_unconfigured_panel_render_exactly_like_no_feature(page):
+    baseline = screen(start(None, pass_holdings=False, page=page))
+    assert baseline                                                                 # 守衛不是空轉
+    assert screen(start(None, pass_holdings=True, page=page)) == baseline
+    assert screen(start(UNCONFIGURED, pass_holdings=True, page=page)) == baseline
+
+
+def test_unconfigured_panel_draws_no_control_and_writes_no_session_key():
+    plain = start(None, pass_holdings=False)
+    cfg = start(UNCONFIGURED)
+    assert controls(cfg) == controls(plain) and controls(cfg)["link"] == []
+    assert set(cfg.session_state.filtered_state) - {_PASS_KEY, _PANEL_KEY} == set(plain.session_state.filtered_state) - {_PASS_KEY, _PANEL_KEY}
+
+
+# ════════════════════════════════════════════════════════════════════
+# 控制項：只有 💼／👤、只在已設定時
+# ════════════════════════════════════════════════════════════════════
+@pytest.mark.parametrize("page", [P4_HOLD, P4_ME])
+def test_logged_out_panel_adds_one_native_login_link_and_nothing_else(page):
+    plain = controls(start(None, pass_holdings=False, page=page))
+    got = controls(start(LOGGED_OUT, page=page))
+    assert len(got["link"]) == 1 and LOGIN_URL in got["link"][0] and H.DRAFT_LABEL_LOGIN in got["link"][0]
+    assert got["buttons"] == plain["buttons"]                                       # 沒有登出／重新讀取
+
+
+@pytest.mark.parametrize("page", [P4_HOLD, P4_ME])
+@pytest.mark.parametrize("panel", [AUTHORIZED, ERROR_PANEL], ids=["authorized", "error"])
+def test_token_holding_panel_adds_reload_and_logout_buttons_and_no_login_link(page, panel):
+    plain = controls(start(None, pass_holdings=False, page=page))
+    got = controls(start(panel, page=page))
+    assert got["link"] == []
+    assert got["buttons"] == sorted(plain["buttons"] + [H.DRAFT_LABEL_LOGOUT, H.DRAFT_LABEL_RELOAD])
+
+
+@pytest.mark.parametrize("page", [P4_MARKET, P4_TARGET, P4_DATA])
+@pytest.mark.parametrize("panel", [LOGGED_OUT, ERROR_PANEL, AUTHORIZED], ids=["logged_out", "error", "authorized"])
+def test_other_three_pages_are_identical_under_any_panel(page, panel):
+    assert screen(start(panel, page=page)) == screen(start(None, pass_holdings=False, page=page))
+
+
+def test_switching_pages_back_and_forth_keeps_controls_only_on_the_two_pages():
+    at = start(LOGGED_OUT, page=P4_MARKET)
+    assert controls(at)["link"] == []
+    assert len(controls(goto(at, P4_HOLD))["link"]) == 1
+    assert len(controls(goto(at, P4_ME))["link"]) == 1
+    assert controls(goto(at, P4_DATA))["link"] == []
+
+
+@pytest.mark.parametrize("which,label", [("on_reload", H.DRAFT_LABEL_RELOAD), ("on_logout", H.DRAFT_LABEL_LOGOUT)])
+def test_clicking_a_control_calls_exactly_that_l3_closure_once(which, label):
+    calls: list[str] = []
+    panel = HoldingsPanel(AUTHORIZED.read, on_reload=lambda: calls.append("on_reload"),
+                          on_logout=lambda: calls.append("on_logout"))
+    at = start(panel)
+    next(b for b in at.button if b.label == label).click().run(timeout=60)
+    assert not at.exception and calls == [which]
+
+
+# ════════════════════════════════════════════════════════════════════
+# 畫面內容：未登入沒有任何值；已授權只有 Sheet 原值
+# ════════════════════════════════════════════════════════════════════
+def _page_text(at: AppTest) -> str:
+    return "\n".join(str(getattr(e, "proto", "")) for e in at.main)
+
+
+def test_logged_out_screen_has_no_holdings_value_zero_or_count():
+    import re
+    zero_pct = re.compile(r"(?<![0-9.])0%")                                          # 不是 100%／10% 的尾巴
+    for page in (P4_HOLD, P4_ME):
+        text = _page_text(start(LOGGED_OUT, page=page))
+        base = _page_text(start(None, pass_holdings=False, page=page))
+        for bad in ("2330", "0050", "0 檔", "0檔", "lots", "avg_price", H.DRAFT_TEXT_CONNECTED_READONLY):
+            assert bad not in text, (page, bad)
+        assert len(zero_pct.findall(text)) <= len(zero_pct.findall(base)), page       # 沒有比「沒有這個功能」多出任何 0%
+
+
+def test_authorized_hold_screen_shows_only_raw_sheet_values():
+    text = _page_text(start(AUTHORIZED, page=P4_HOLD))
+    assert "2330（lots 3、avg_price 600.5）" in text and "0050（lots ⬜ 資料未備、avg_price 150）" in text
+    base = _page_text(start(None, pass_holdings=False, page=P4_HOLD))
+    for bad in ("損益", "OneBrain", "0 檔"):                                          # 靜態版面本來就有的字樣不算；不得比「沒有這個功能」更多
+        assert text.count(bad) <= base.count(bad), bad
+
+
+def test_error_screen_says_source_unavailable_with_category_and_no_reason_code():
+    text = _page_text(start(ERROR_PANEL, page=P4_HOLD))
+    assert "來源目前不可用" in text and H.DRAFT_CATEGORY_NETWORK in text and "http_5xx" not in text
+
+
+# ════════════════════════════════════════════════════════════════════
+# G9（行為面）：殼層 session key 一律 ui2_ 前綴；token／列不進 session
+# ════════════════════════════════════════════════════════════════════
+@pytest.mark.parametrize("panel", [LOGGED_OUT, ERROR_PANEL, AUTHORIZED], ids=["logged_out", "error", "authorized"])
+def test_g9_shell_with_holdings_writes_only_ui2_prefixed_keys_and_never_values(panel):
+    at = start(panel, page=P4_HOLD)
+    goto(at, P4_ME)
+    goto(at, P4_HOLD)
+    keys = set(at.session_state.filtered_state) - {_PASS_KEY, _PANEL_KEY}
+    assert keys and all(k.startswith("ui2_") for k in keys), keys
+    blob = repr({k: at.session_state[k] for k in keys})
+    for bad in ("2330", "0050", "600.5", "SYNTHETIC", LOGIN_URL):
+        assert bad not in blob

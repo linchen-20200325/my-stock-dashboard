@@ -313,8 +313,14 @@ def test_t5_import_line_unchanged_and_unique():
 
 def test_t5_forbidden_substrings_and_ordering():
     src = APP_UI2.read_text(encoding="utf-8")
+    # P3 個人持股唯讀接入：本檔**只**允許兩處精確出現 "holdings"（第四個精確 import 與末位注入 kwarg）；其餘一律不准（防旁路洩漏）。
+    allowed = ("from src.services.ui2_holdings_readonly_service import run_holdings_readonly", "holdings=run_holdings_readonly()")
+    stripped = src
+    for a in allowed:
+        assert stripped.count(a) == 1, a
+        stripped = stripped.replace(a, "")
     for bad in ("portfolio", "holdings", "OneBrain", "onebrain", "gsheet"):
-        assert bad not in src, bad
+        assert bad not in stripped, bad
     tree = ast.parse(src)
     first = next(n for n in tree.body if isinstance(n, ast.Expr) and isinstance(n.value, ast.Call)
                  and getattr(getattr(n.value.func, "value", None), "id", None) == "st")

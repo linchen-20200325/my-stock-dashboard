@@ -1,0 +1,227 @@
+"""P3 個人持股唯讀接入 Phase 2 —— L3 純 VM（`src/services/ui2/holdings_vm.py`）測試。
+
+守衛 10：未登入／授權中／失效 → 畫面不得出現任何持股值、「0 檔」、「0%」。
+另：UNCONFIGURED 逐位元相同（相等性＋同一物件）、ERROR／0 列／有列的字樣、只顯示 Sheet 原值（無損益、無 OneBrain）。
+結論為作者自跑，未經第二組驗證。
+"""
+from __future__ import annotations
+
+import ast
+import dataclasses
+import re
+from pathlib import Path
+
+import pytest
+
+from shared.ui2_contract import text as T
+from shared.ui2_contract.holdings_auth import (
+    DRAFT_CATEGORY_NETWORK, DRAFT_CATEGORY_PERMISSION, DRAFT_TEXT_CONNECTED_READONLY, DRAFT_TEXT_RELOGIN,
+    DRAFT_TEXT_ROWS_DROPPED, DRAFT_TEXTS, HoldingRowView, HoldingsAuthState as S, HoldingsAuthView, HoldingsReadView,
+)
+from shared import sheet_readonly_oauth_policy as P
+from shared.ui2_contract.pages import P4_DATA, P4_HOLD, P4_MARKET, P4_ME, P4_TARGET, PAGE_IDS
+from src.services.ui2 import holdings_vm as HV
+from src.services.ui2.real_canonical import RealFeedSnapshot, get_real_page_vm, real_canonical
+
+ROOT = Path(__file__).resolve().parents[1]
+SNAP = RealFeedSnapshot.of(None, "Exception", None, "Exception", kbar_error="Exception", kbar_days=60)
+ROWS = (HoldingRowView("2330", 3, 600.5), HoldingRowView("0050", None, 150))
+
+
+def view(state: S, reason=None, **kw) -> HoldingsReadView:
+    return HoldingsReadView(HoldingsAuthView(state, reason), **kw)
+
+
+AUTHORIZED_ROWS = view(S.AUTHORIZED, rows=ROWS, rows_seen=2, read_at="2026-01-01T00:00:00+00:00")
+AUTHORIZED_ZERO = view(S.AUTHORIZED)
+NO_VALUE_STATES = [view(S.LOGGED_OUT), view(S.AUTHORIZING), view(S.EXPIRED, P.REASON_TOKEN_EXPIRED)]
+ERROR_STATES = [view(S.ERROR, r) for r in (P.REASON_HTTP_403, P.REASON_HTTP_404, P.REASON_HTTP_429, P.REASON_HTTP_5XX,
+                                           P.REASON_NETWORK, P.REASON_NOT_OWNER, P.REASON_CSRF_REJECTED,
+                                           P.REASON_HEADER_MISMATCH, P.REASON_CALLBACK_ERROR)]
+
+
+def flat(obj) -> str:
+    """把 VM／canonical 攤成一個字串（repr 含所有欄位值）；用於「畫面不得出現某字樣」。"""
+    return repr(obj)
+
+
+def current_state_text(vm) -> str:
+    return flat(vm.context.first_screen.current_state)
+
+
+# ════════════════════════════════════════════════════════════════════
+# UNCONFIGURED／None → 與沒有這個功能逐位元相同
+# ════════════════════════════════════════════════════════════════════
+@pytest.mark.parametrize("page", PAGE_IDS)
+def test_unconfigured_and_none_are_bit_for_bit_the_real_vm(page):
+    base = get_real_page_vm(page, SNAP)
+    for read in (None, view(S.UNCONFIGURED)):
+        got = HV.get_holdings_page_vm(page, SNAP, read)
+        assert got == base and flat(got) == flat(base)
+
+
+@pytest.mark.parametrize("page", PAGE_IDS)
+def test_apply_holdings_returns_the_same_object_when_unconfigured_or_none(page):
+    canonical = real_canonical(page, SNAP)
+    assert HV.apply_holdings(canonical, None) is canonical
+    assert HV.apply_holdings(canonical, view(S.UNCONFIGURED)) is canonical
+
+
+@pytest.mark.parametrize("page", [P4_MARKET, P4_TARGET, P4_DATA])
+@pytest.mark.parametrize("read", NO_VALUE_STATES + ERROR_STATES + [AUTHORIZED_ROWS, AUTHORIZED_ZERO],
+                         ids=lambda r: f"{r.auth.state.value}-{r.auth.reason_code}-{len(r.rows)}")
+def test_pages_other_than_hold_and_me_are_never_touched(page, read):
+    canonical = real_canonical(page, SNAP)
+    assert HV.apply_holdings(canonical, read) is canonical
+    assert HV.get_holdings_page_vm(page, SNAP, read) == get_real_page_vm(page, SNAP)
+
+
+def test_apply_holdings_does_not_mutate_its_input_and_rejects_foreign_types():
+    canonical = real_canonical(P4_HOLD, SNAP)
+    snapshot = repr(canonical)
+    HV.apply_holdings(canonical, AUTHORIZED_ROWS)
+    assert repr(canonical) == snapshot
+    with pytest.raises(TypeError):
+        HV.apply_holdings(canonical, "authorized")                                    # type: ignore[arg-type]
+    with pytest.raises(TypeError):
+        HV.get_holdings_page_vm(P4_HOLD, SNAP, {"state": "authorized"})               # type: ignore[arg-type]
+
+
+# ════════════════════════════════════════════════════════════════════
+# 守衛 10：未登入／授權中／失效 → 沒有任何值
+# ════════════════════════════════════════════════════════════════════
+@pytest.mark.parametrize("page", [P4_HOLD, P4_ME])
+@pytest.mark.parametrize("read", NO_VALUE_STATES, ids=lambda r: r.auth.state.value)
+def test_guard10_logged_out_authorizing_expired_show_missing_not_fetched_and_no_values(page, read):
+    vm = HV.get_holdings_page_vm(page, SNAP, read)
+    text = flat(vm)
+    assert T.TEXT_MISSING_NOT_FETCHED in current_state_text(vm)
+    for forbidden in ("0 檔", "0檔", "0%", "2330", "0050", "600.5", "lots", "avg_price", DRAFT_TEXT_CONNECTED_READONLY,
+                      DRAFT_TEXT_ROWS_DROPPED):
+        assert forbidden not in text, forbidden
+    assert ("請重新登入" in text) == (read.auth.state is S.EXPIRED)                    # 只有「失效」附重新登入提示（DRAFT）
+
+
+@pytest.mark.parametrize("page", [P4_HOLD, P4_ME])
+def test_guard10_states_without_rows_never_use_zero_as_a_value(page):
+    for read in NO_VALUE_STATES + ERROR_STATES + [AUTHORIZED_ZERO]:
+        canonical = HV.apply_holdings(real_canonical(page, SNAP), read)
+        for spec in [canonical["current_state"], *canonical["cards"]]:
+            assert spec.get("value") not in (0, 0.0, "0", "0 檔", "0%", "0.0")
+
+
+def test_guard10_vm_contract_refuses_rows_in_non_authorized_states():
+    for state, reason in ((S.LOGGED_OUT, None), (S.AUTHORIZING, None), (S.EXPIRED, P.REASON_TOKEN_EXPIRED),
+                          (S.ERROR, P.REASON_NETWORK), (S.UNCONFIGURED, None)):
+        with pytest.raises(ValueError):
+            view(state, reason, rows=ROWS, rows_seen=2)                                 # 型別層面：非授權態放不進列
+
+
+# ════════════════════════════════════════════════════════════════════
+# 錯誤／已授權
+# ════════════════════════════════════════════════════════════════════
+@pytest.mark.parametrize("page", [P4_HOLD, P4_ME])
+@pytest.mark.parametrize("read", ERROR_STATES, ids=lambda r: r.auth.reason_code)
+def test_error_shows_unavailable_with_a_category_never_the_reason_code(page, read):
+    vm = HV.get_holdings_page_vm(page, SNAP, read)
+    cur = current_state_text(vm)
+    assert T.TEXT_UNAVAILABLE in cur
+    assert read.auth.reason_code not in flat(vm)                                       # ⛔ 原因碼不上畫面
+    assert re.search(r"來源目前不可用[:：]", cur)                                       # 「🔴 來源目前不可用：原因類別」
+    assert "2330" not in flat(vm)
+
+
+def test_error_category_wording_comes_only_from_draft_constants():
+    cur = current_state_text(HV.get_holdings_page_vm(P4_HOLD, SNAP, view(S.ERROR, P.REASON_HTTP_403)))
+    assert DRAFT_CATEGORY_PERMISSION in cur
+    cur = current_state_text(HV.get_holdings_page_vm(P4_HOLD, SNAP, view(S.ERROR, P.REASON_HTTP_5XX)))
+    assert DRAFT_CATEGORY_NETWORK in cur
+
+
+@pytest.mark.parametrize("page", [P4_HOLD, P4_ME])
+def test_authorized_zero_rows_is_missing_not_ready_never_zero_holdings(page):
+    vm = HV.get_holdings_page_vm(page, SNAP, AUTHORIZED_ZERO)
+    text = flat(vm)
+    if page == P4_HOLD:
+        assert T.TEXT_MISSING_NOT_READY in current_state_text(vm)
+    else:
+        assert DRAFT_TEXT_CONNECTED_READONLY in current_state_text(vm)                  # 👤：已連線（0 列也是已連線）
+    for forbidden in ("0 檔", "0檔", "沒有持股", "0%", "lots"):
+        assert forbidden not in text, forbidden
+
+
+def test_authorized_with_rows_shows_only_raw_sheet_values_missing_cells_are_marked_not_zero():
+    vm = HV.get_holdings_page_vm(P4_HOLD, SNAP, AUTHORIZED_ROWS)
+    cur = current_state_text(vm)
+    assert "2330（lots 3、avg_price 600.5）" in cur
+    assert f"0050（lots {T.TEXT_MISSING_NOT_READY}、avg_price 150）" in cur             # 缺值＝⬜，不是 0
+    assert "lots 0" not in cur and "lots 0.0" not in cur
+    assert "；" in cur and cur.index("2330") < cur.index("0050")                        # 列順序＝Sheet 順序
+
+
+def test_authorized_rows_do_not_invent_pnl_onebrain_judgement_or_asof():
+    canonical = HV.apply_holdings(real_canonical(P4_HOLD, SNAP), AUTHORIZED_ROWS)
+    for spec in [canonical["current_state"], *[c for c in canonical["cards"] if c["key"] == "holdings_table"]]:
+        assert spec["as_of"] is None and spec["source"] is None                          # 讀取時間不頂替資料日；不自編來源
+    text = flat(HV.get_holdings_page_vm(P4_HOLD, SNAP, AUTHORIZED_ROWS))
+    for forbidden in ("損益", "報酬", "市值", "OneBrain", "onebrain", "PnL", "pnl", "%"):
+        # 這些字若出現，必須是 baseline 既有字樣（⬜ 尚未提供之類），不是本功能新增
+        assert text.count(forbidden) <= flat(get_real_page_vm(P4_HOLD, SNAP)).count(forbidden), forbidden
+
+
+def test_dropped_rows_are_flagged_with_draft_wording():
+    read = view(S.AUTHORIZED, rows=ROWS, rows_seen=3, rows_dropped=1, read_at="2026-01-01T00:00:00+00:00")
+    assert DRAFT_TEXT_ROWS_DROPPED in flat(HV.get_holdings_page_vm(P4_HOLD, SNAP, read))
+    assert DRAFT_TEXT_ROWS_DROPPED not in flat(HV.get_holdings_page_vm(P4_HOLD, SNAP, AUTHORIZED_ROWS))
+
+
+def test_me_page_authorized_marks_the_connection_state_and_keeps_cta_unchanged():
+    base = real_canonical(P4_ME, SNAP)
+    got = HV.apply_holdings(base, AUTHORIZED_ROWS)
+    assert DRAFT_TEXT_CONNECTED_READONLY in repr(got["current_state"])
+    assert got["cta"] == base["cta"]                                                     # CTA 在 VM 契約內維持原樣（真按鈕在 view 層）
+    for key in ("page", "title", "context_rows", "sections", "next_step", "action_needed"):
+        assert got.get(key) == base.get(key), key
+
+
+def test_only_the_fed_cards_change_on_hold_page():
+    base = real_canonical(P4_HOLD, SNAP)
+    got = HV.apply_holdings(base, AUTHORIZED_ROWS)
+    assert [c["key"] for c in got["cards"]] == [c["key"] for c in base["cards"]]
+    changed = [c["key"] for c, b in zip(got["cards"], base["cards"]) if c != b]
+    assert changed == ["holdings_table"] if any(c["key"] == "holdings_table" for c in base["cards"]) else changed == []
+
+
+# ════════════════════════════════════════════════════════════════════
+# 字樣紀律（新增字樣只來自 DRAFT_*）＋ 純度
+# ════════════════════════════════════════════════════════════════════
+def test_vm_module_has_no_cjk_literal_of_its_own_except_structural_punctuation_and_error_message():
+    tree = ast.parse((ROOT / "src/services/ui2/holdings_vm.py").read_text(encoding="utf-8"))
+    cjk = re.compile(r"[\u3000-\u9fff\uff00-\uffef]")
+    found = sorted({node.value for node in ast.walk(tree)
+                    if isinstance(node, ast.Constant) and isinstance(node.value, str) and cjk.search(node.value)
+                    and not _is_docstring(tree, node)})
+    # 允許：列分隔「；」、列文字模板的結構標點（全形括號／頓號）、型別錯誤訊息（工程字樣，不上畫面）；其餘客戶字樣一律來自 DRAFT_*／T.*
+    assert found == sorted({"（lots ", "、avg_price ", "）", "；", "需要 HoldingsReadView，收到 "}), found
+
+
+def _is_docstring(tree: ast.Module, node: ast.Constant) -> bool:
+    for parent in ast.walk(tree):
+        body = getattr(parent, "body", None)
+        if isinstance(body, list) and body and isinstance(body[0], ast.Expr) and body[0].value is node:
+            return True
+    return False
+
+
+def test_all_new_draft_texts_are_listed_for_customer_review():
+    assert DRAFT_TEXT_CONNECTED_READONLY in DRAFT_TEXTS and DRAFT_TEXT_ROWS_DROPPED in DRAFT_TEXTS
+    assert DRAFT_TEXT_RELOGIN in DRAFT_TEXTS
+    assert len(DRAFT_TEXTS) == len(set(DRAFT_TEXTS))
+
+
+def test_vm_dataclasses_are_frozen_so_rows_cannot_be_edited_after_the_fact():
+    row = HoldingRowView("2330", 1, 1)
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        row.lots = 5                                                                      # type: ignore[misc]
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        AUTHORIZED_ROWS.rows = ()                                                         # type: ignore[misc]
