@@ -28,7 +28,7 @@ cron `scripts/update_macro_history.py` 由 data.gov.tw dataset 6100 寫入）的
   8 新鮮度判定本身丟例外                   → 可用但新鮮度未判定（`is_stale=None`；⛔ 當新鮮）
   9 其餘                                   → 可用（`is_stale` 照 L1 判定）
 
-⛔ 本檔刻意不做：顯名／出處文案（待 Copy Gate）、PMI 值上畫面、紅黃綠燈、任何判讀。
+⛔ 本檔刻意不做：顯名／出處文案（已核准字樣在 L0 `shared/ui2_contract/tw_pmi_credit.py`，由 L3 `real_canonical` 附加；本檔不碰）、PMI 值上畫面、紅黃綠燈、任何判讀。
 """
 from __future__ import annotations
 
@@ -100,6 +100,7 @@ def _not_ok(reason: str, *, as_of: str | None = None, failed: bool = False) -> T
 
 
 def _cell_text(row, col: str) -> str:
+    """欄位文字（去前後空白；缺欄／非字串 → ""）。⛔ 不用於 `source` 的比對（見 `get_tw_pmi_fact` 的 Y1：必須逐字相等）。"""
     if col not in row.index:
         return ""
     v = row[col]
@@ -168,8 +169,9 @@ def get_tw_pmi_fact(*, today=None, cache_dir=None) -> TwPmiFact:
         print(f"[tw_pmi_fact_service] 最新資料月 {as_of} 晚於台北今日 {_today}（時鐘或上游日期異常）→ 不給值")
         return _not_ok(REASON_FUTURE_AS_OF)
     row = rows.iloc[0]
-    source = _cell_text(row, "source")
-    if source != EXPECTED_TW_PMI_SOURCE:
+    # Y1：來源必須與預期字樣**逐字相等**（⛔ 去空白後才比：前後有空白的 source 不是 cron 寫的字樣 → source_mismatch）。
+    source = row["source"] if "source" in row.index else None
+    if not (isinstance(source, str) and source == EXPECTED_TW_PMI_SOURCE):
         print(f"[tw_pmi_fact_service] 最新資料月 {as_of} 的 source={row.get('source')!r} "
               f"≠ 預期 {EXPECTED_TW_PMI_SOURCE!r} → 不給值")
         return _not_ok(REASON_SOURCE_MISMATCH, as_of=as_of)
@@ -195,9 +197,4 @@ def get_tw_pmi_fact(*, today=None, cache_dir=None) -> TwPmiFact:
                      upstream_state=upstream, reason=REASON_OK)
 
 
-# ── 顯名（政府資料開放授權條款第 1 版；#1199 comment 7392336604）──────────────
-# ⛔ 尚未上畫面：以下為**待 Copy Gate 的草案**（僅註解，非常數、0 caller）。授權要求依附件顯名：
-#   提供機關／年份／資料名稱及版本、授權聲明、條款連結。草案：
-#   「資料來源：國家發展委員會〈臺灣採購經理人指數〉（政府資料開放平臺 dataset 6100），
-#     依政府資料開放授權條款第 1 版（https://data.gov.tw/license）提供。」
-#   年份／版本欄位待 Copy Gate 與客戶確認（目錄頁詮釋資料更新日 2025-01-07 ≠ 數據日）。
+# ── 顯名：已核准字樣落在 L0 `shared/ui2_contract/tw_pmi_credit.py::TW_PMI_SOURCE_CREDIT`（本檔不重寫、不 import；L3 `real_canonical` 附加）。

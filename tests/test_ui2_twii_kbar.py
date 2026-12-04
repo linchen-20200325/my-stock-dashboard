@@ -909,9 +909,11 @@ _BASE_VM_SHA = {
 #: #1199 r02 R-5（台灣 PMI 接入）後**只換** 📊／🗂 兩頁的基準；上方原值保留（歷史基準），其餘三頁仍比對原值。
 #: 依據（2026-12-03 實測）：origin/main a2bb6fae 上重算＝上方原值；與本分支逐欄 diff，差異**只有**
 #: 📊 頁尾「其中｜已接入畫面 2→3 項｜尚未提供 6→5 項」、🗂 首屏接入狀態／新鮮度計數、🗂 台灣 PMI 列（尚未提供→規則內＋資料日）。
+#: 6100 PMI 顯名 Copy 落地（2026-12-04）：🗂 `p4_data` 再換基準 84a0da47…→3e072194…；實測把 `real_canonical.TW_PMI_SOURCE_CREDIT` 暫設為空字串，
+#: 該頁雜湊還原為 84a0da47…（⇒ 差額只來自台灣 PMI 列說明行附加的核准顯名）；📊 `p4_market` 與其餘三頁不變。
 _BASE_VM_SHA_R5 = {
     "p4_market": "7e311f11cc3bc00462b214c2bcaef50a3c90ba26a4d822a7abe22664d9f26f42",
-    "p4_data": "84a0da47a957493b1420c5903687ca5357fd4cadd58f49a6fc1f16ff2aa6a214",
+    "p4_data": "3e07219449ca5f715569b29b6f1b70be7c6bc56d846479c5fbb1659bd2a23e4c",
 }
 #: 不得被接受的「期間」（含 bool、未核准的 252、非 int 型別、邊界值）。選擇：**fail closed＝明示錯誤（ValueError），
 #: 且在觸及快取讀取（`get_twii_trend_view`）之前**；殼（shell）則把殘留的非法 session 值收斂回預設 20。

@@ -88,7 +88,12 @@ def test_empty_file_is_failed_not_missing(tmp_path):
     assert (f.ok, f.reason, f.failed) == (False, S.REASON_SOURCE_UNREADABLE, True)
 
 
-@pytest.mark.parametrize("src", ["", "unknown", "Yahoo", None, "data.gov.tw:dataset:6101", " data.gov.tw:dataset:6100x"])
+@pytest.mark.parametrize("src", [
+    "", "unknown", "Yahoo", None, "data.gov.tw:dataset:6101", " data.gov.tw:dataset:6100x",
+    # Y1：與預期字樣只差前後空白也必須判 source_mismatch（⛔ 去空白後才比）
+    " data.gov.tw:dataset:6100", "data.gov.tw:dataset:6100 ", " data.gov.tw:dataset:6100 ", "\tdata.gov.tw:dataset:6100",
+    "data.gov.tw:dataset:6100\n", "\u3000data.gov.tw:dataset:6100", "   ", b"data.gov.tw:dataset:6100",
+])
 def test_source_mismatch_is_anomaly_without_a_value(tmp_path, src):
     rows = _hist()
     rows[-1] = (rows[-1][0], rows[-1][1], src, rows[-1][3])

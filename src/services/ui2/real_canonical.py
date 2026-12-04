@@ -67,6 +67,7 @@ from shared.ui2_contract.text import (
     RULE_BRANCH_SOURCE_PREFIX, TEXT_ASOF_MISSING, TEXT_NOT_DEFINED, TEXT_NOT_EVALUATED_DATA_SHORT, TEXT_NOT_LOADED, TEXT_NOT_PROVIDED,
     TEXT_RISK_CAP_UNDETERMINABLE, TEXT_STALE_UNKNOWN,
 )
+from shared.ui2_contract.tw_pmi_credit import TW_PMI_SOURCE_CREDIT
 from src.services.ui2.data_page import (
     FRESHNESS_ITEM_LABELS, FRESHNESS_ROW_LABELS, ITEM_ASOF_FMT, ITEM_TEXT_IN_RULE, ITEM_TEXT_STALE, ITEM_TEXT_UNAVAILABLE,
     S_IN_RULE, S_MISSING, S_NOT_EVALUATED, S_STALE, S_UNAVAILABLE, S_UNDETERMINABLE, counts_from_states,
@@ -297,7 +298,7 @@ class PmiFact:
     """台灣 PMI 最新資料月事實（#1199 r02 R-5；🗂 各項明細第 5 項）＝L3 `tw_pmi_fact_service.TwPmiFact` 的原樣拷貝。
 
     經 `pmi_fact_of()`（鴨子型別；本檔不 import L3 service）建構並驗契約。`value`／`source`／`fetched_at`
-    **只留在事實供稽核**：🗂 明細列沿用台股列的既有字樣（狀態＋資料日），⛔ PMI 值與顯名上畫面（待 Copy Gate）。
+    **只留在事實供稽核**：🗂 明細列沿用台股列的既有字樣（狀態＋資料日），⛔ PMI 值上畫面；來源顯名（客戶核准字樣 `TW_PMI_SOURCE_CREDIT`）只在有有效資料日的 in_rule／stale 附加於說明行（見 `_dated_item_spec`）。
     """
 
     ok: bool
@@ -884,27 +885,30 @@ def _twii_item_spec(state: str, spec: dict, *, stale_unknown: bool = False) -> d
     return _dated_item_spec("twii", state, spec, stale_unknown=stale_unknown)
 
 
-def _dated_item_spec(item: str, state: str, spec: dict, *, stale_unknown: bool = False) -> dict:
+def _dated_item_spec(item: str, state: str, spec: dict, *, stale_unknown: bool = False, credit: str | None = None) -> dict:
     """有資料日的明細列（W3-P1「各項明細」；台股＝`twii_card_spec`、台灣 PMI＝`pmi_spec`）：只轉述 spec 與 `freshness_states`
     已決定的狀態（兩列同一套既有字樣；⛔ 新字串）。
     R1：只有 in_rule／stale 且資料日是有效 ISO 日期才顯示日期；missing／unavailable／undeterminable 不顯示 spec 可能殘留的 as_of。
     R2：上游抓取失敗（卡片 reason 已含既有 `UPSTREAM_TEXT_FETCH_FAILED`）即使 in_rule 也帶該句（⛔ 寫成更新成功／最新）。
     R3：日 K 不參與（本函式不讀 kbar）。⛔ 重算新鮮度、⛔ 讀時鐘、⛔ source／fetched_at／published_at。
     `stale_unknown`＝事實 `is_stale is None`（新鮮度未判定）：明細列與卡片同字樣 `TEXT_STALE_UNKNOWN`（⛔ 當成確定過期）；
-    狀態仍是 stale（首屏計數不變）。⛔ 以 `stale_days is None` 推斷——`is_stale=True` 且 age_days=None（未來日）不是「未判定」。"""
+    狀態仍是 stale（首屏計數不變）。⛔ 以 `stale_days is None` 推斷——`is_stale=True` 且 age_days=None（未來日）不是「未判定」。
+    `credit`＝來源顯名（台灣 PMI 列才傳；`TW_PMI_SOURCE_CREDIT`）：**只在 in_rule／stale 且資料日是有效 ISO 日期時**附加於該列既有說明行
+    （`reason`）之後、以既有「；」分隔；missing／unavailable／undeterminable 或無有效資料日一律不帶（⛔ 對沒有資料的列宣稱來源）。"""
     base: dict[str, Any] = {"key": f"item_{item}", "label": FRESHNESS_ITEM_LABELS[item], "as_of": None, "source": None}
     if state in (S_IN_RULE, S_STALE):
         as_of = spec.get("as_of") if _is_valid_iso_date(spec.get("as_of")) else None
         failed = _UPSTREAM_ERROR_TEXT in (spec.get("reason") or "")
+        credit_part = [credit] if (credit and as_of) else []      # 只在有有效資料日時才帶顯名
         if state == S_IN_RULE:
             parts = [ITEM_ASOF_FMT.format(as_of=as_of)] if as_of else []
             if failed:
                 parts.append(_UPSTREAM_ERROR_TEXT)
-            return {**base, "value": ITEM_TEXT_IN_RULE, "as_of": as_of, "reason": "；".join(parts) or None}
+            return {**base, "value": ITEM_TEXT_IN_RULE, "as_of": as_of, "reason": "；".join(parts + credit_part) or None}
         return {**base, "state": "stale", "sub_reason": TEXT_STALE_UNKNOWN if stale_unknown else ITEM_TEXT_STALE,
                 "as_of": as_of,
                 "value": ITEM_ASOF_FMT.format(as_of=as_of) if as_of else TEXT_ASOF_MISSING,
-                "reason": _UPSTREAM_ERROR_TEXT if failed else None}
+                "reason": "；".join(([_UPSTREAM_ERROR_TEXT] if failed else []) + credit_part) or None}
     if state == S_MISSING:
         return {**base, "value": None, "missing_kind": "not_ready", "reason": None}
     if state == S_UNAVAILABLE:
@@ -939,7 +943,8 @@ def freshness_item_specs(snap: RealFeedSnapshot) -> list[dict]:
         "twii": _twii_item_spec(states["twii"], twii_card_spec(snap),
                                 stale_unknown=snap.twii is not None and snap.twii.is_stale is None),
         "pmi": _dated_item_spec("pmi", states["pmi"], pmi_spec(snap),
-                                stale_unknown=snap.pmi is not None and snap.pmi.ok and snap.pmi.is_stale is None),
+                                stale_unknown=snap.pmi is not None and snap.pmi.ok and snap.pmi.is_stale is None,
+                                credit=TW_PMI_SOURCE_CREDIT),
         "regime": _regime_item_spec(states["regime"], regime_spec(snap, "regime", "市場位階")),
     })
 

@@ -448,7 +448,7 @@ def test_expander_is_rendered_collapsed_with_the_eight_rows_in_fixed_order(monke
     txt = [re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", re.sub(r"^[^>]*>", "", seg))).strip()
            for seg in inside.split('<div class="ui2-row"')[1:]]
     assert txt[0] == f"台股加權指數 {IN_RULE} 資料日 2026-11-13"
-    assert txt[PMI_I] == f"台灣 PMI {IN_RULE} 資料日 2026-10-01"           # ⛔ PMI 值（62.5）／來源上畫面
+    assert txt[PMI_I] == f"台灣 PMI {IN_RULE} 資料日 2026-10-01；{APPROVED_PMI_CREDIT}"   # 6100 顯名；⛔ PMI 值（62.5）／內部來源碼上畫面
     assert txt[REGIME_I] == f"市場位階 {NOT_LOADED} {ASOF_MISSING}"
     for i in UNWIRED_IS:
         assert txt[i] == f"{ITEM_LABELS[i]} {NOT_PROVIDED} 完整資料健康度開放後才可查看"
@@ -599,6 +599,11 @@ _ALLOWED_REGIME = {
     JudgementState.UNDETERMINABLE: UNDET,
 }
 _DATE_RX = re.compile(r"\d{4}-\d{2}-\d{2}")
+#: 客戶核准的 6100 PMI 顯名 Copy（**逐字獨立預言**：刻意不 import `TW_PMI_SOURCE_CREDIT`，常數被改字即轉紅）。
+APPROVED_PMI_CREDIT = ("資料來源：國家發展委員會《臺灣採購經理人指數》（https://data.gov.tw/dataset/6100），"
+                       "依政府資料開放授權條款第 1 版（https://data.gov.tw/license）提供，"
+                       "並以創用CC姓名標示4.0國際（https://creativecommons.org/licenses/by/4.0/）轉換使用；"
+                       "本頁僅顯示資料月與新鮮度判定，未顯示原始數值，非機關原始發布。")
 _ITEM_DETAIL_TWII_OK = re.compile(r"資料日 \d{4}-\d{2}-\d{2}(；" + re.escape(UPSTREAM_TEXT_FETCH_FAILED) + r")?")
 _ITEM_DETAIL_TWII_STALE = re.compile(re.escape(UPSTREAM_TEXT_FETCH_FAILED))
 
@@ -644,6 +649,20 @@ def check_items_shapes(vm: PageVM) -> list[str]:
                 if f.freshness.as_of is not None and not _DATE_RX.fullmatch(f.freshness.as_of):
                     bad.append(f"#{i}: as_of 格式不合法")
                 rx = _ITEM_DETAIL_TWII_OK if f.state is FieldState.OK else _ITEM_DETAIL_TWII_STALE
+                if i == PMI_I:     # 台灣 PMI 列：有有效資料日的 in_rule／stale 才在說明行尾帶核准顯名（以「；」接在既有內容之後）
+                    has_date = f.freshness.as_of is not None
+                    if has_date != (APPROVED_PMI_CREDIT in (f.detail or "")):
+                        bad.append(f"#{i}: 顯名與資料日不同步 as_of={f.freshness.as_of!r} detail={f.detail!r}")
+                    elif has_date:
+                        base_detail = f.detail.removesuffix(APPROVED_PMI_CREDIT).removesuffix("；")
+                        if f.state is FieldState.OK:
+                            if not rx.fullmatch(base_detail):
+                                bad.append(f"#{i}: in_rule 的 detail 不合核准形狀 {f.detail!r}")
+                        elif base_detail and not rx.fullmatch(base_detail):
+                            bad.append(f"#{i}: stale 的 detail 不合核准形狀 {f.detail!r}")
+                        if not f.detail.endswith(APPROVED_PMI_CREDIT) or f.detail.count(APPROVED_PMI_CREDIT) != 1:
+                            bad.append(f"#{i}: 顯名必須恰一次且在說明行尾 {f.detail!r}")
+                        continue
                 if f.state is FieldState.OK and (f.freshness.as_of is None or not rx.fullmatch(f.detail or "")
                                                  or f.detail.split("；")[0] != f"資料日 {f.freshness.as_of}"):
                     bad.append(f"#{i}: in_rule 的 detail 不合核准形狀 {f.detail!r}")
@@ -701,6 +720,11 @@ def _base():
         v.context.sections[1].fields[PMI_I].freshness, source="data.gov.tw:dataset:6100"))),
     ("pmi 帶 fetched_at", lambda v: _replace_item(v, PMI_I, detail="資料日 2026-10-01；2026-11-02T19:21:46+00:00")),
     ("pmi in_rule 缺日期", lambda v: _replace_item(v, PMI_I, detail=None)),
+    ("pmi 顯名被改字", lambda v: _replace_item(v, PMI_I, detail=f"資料日 2026-10-01；{APPROVED_PMI_CREDIT.replace('第 1 版', '第 2 版')}")),
+    ("pmi 顯名被加年份", lambda v: _replace_item(v, PMI_I, detail=f"資料日 2026-10-01；{APPROVED_PMI_CREDIT}（2025）")),
+    ("pmi 顯名重複", lambda v: _replace_item(v, PMI_I, detail=f"資料日 2026-10-01；{APPROVED_PMI_CREDIT}；{APPROVED_PMI_CREDIT}")),
+    ("pmi 顯名在資料日之前", lambda v: _replace_item(v, PMI_I, detail=f"{APPROVED_PMI_CREDIT}；資料日 2026-10-01")),
+    ("twii 帶 pmi 顯名", lambda v: _replace_item(v, TWII_I, detail=f"資料日 2026-11-13；{APPROVED_PMI_CREDIT}")),
 ])
 def test_items_shape_checker_has_teeth_against_illegal_data_on_the_exempted_paths(what, mutate):
     assert check_items_shapes(mutate(_base())), what
@@ -771,9 +795,14 @@ def test_pmi_row_follows_the_twii_row_wording_per_state(k, state, chip, value, a
     assert f.label == "台灣 PMI" and (f.state, f.status_text, f.value_text) == (state, chip, value)
     assert f.freshness.as_of == as_of and f.freshness.source is None
     blob = row_text(f)
-    assert "62.5" not in blob and "data.gov.tw" not in blob and "T19:" not in blob     # ⛔ 值／來源／抓取時間上畫面
+    assert "62.5" not in blob and "data.gov.tw:dataset" not in blob and "T19:" not in blob     # ⛔ 值／內部來源碼／抓取時間上畫面
     if state is FieldState.OK:
-        assert f.detail == "資料日 2026-10-01"
+        assert f.detail == f"資料日 2026-10-01；{APPROVED_PMI_CREDIT}"
+    # 6100 顯名：只在「有有效資料日的 in_rule／stale」帶；missing／unavailable／undeterminable 一律不帶
+    if state in (FieldState.OK, FieldState.STALE):
+        assert (f.detail or "").endswith(APPROVED_PMI_CREDIT) and f.detail.count(APPROVED_PMI_CREDIT) == 1
+    else:
+        assert "資料來源" not in blob and "data.gov.tw" not in blob and "creativecommons" not in blob
     if as_of is None:
         assert not re.search(r"\d{4}-\d{2}-\d{2}", blob)
     assert freshness_states(s)["pmi"] == {FieldState.OK: DP.S_IN_RULE, FieldState.STALE: DP.S_STALE,
@@ -785,6 +814,97 @@ def test_pmi_fetch_failed_is_reminded_like_twii(k):
     f = items(PMI_SNAPS[k])[PMI_I]
     assert UPSTREAM_TEXT_FETCH_FAILED in (f.detail or "")
     assert not any(w in row_text(f) for w in ("更新成功", "抓取成功", "最新", "今日", "已更新", "來源正常"))
+
+
+# ═══════════════════════════ 6100 PMI 顯名 Copy（客戶核准字樣；只在有有效資料日的 in_rule／stale 才帶）
+def test_pmi_credit_constant_is_verbatim_the_approved_copy():
+    from shared.ui2_contract.tw_pmi_credit import TW_PMI_SOURCE_CREDIT
+    assert TW_PMI_SOURCE_CREDIT == APPROVED_PMI_CREDIT
+
+
+@pytest.mark.parametrize("k, want", [
+    ("in_rule", f"資料日 2026-10-01；{APPROVED_PMI_CREDIT}"),
+    ("in_rule_undetermined_upstream", f"資料日 2026-10-01；{APPROVED_PMI_CREDIT}"),
+    ("in_rule_fetch_failed", f"資料日 2026-10-01；{UPSTREAM_TEXT_FETCH_FAILED}；{APPROVED_PMI_CREDIT}"),
+    ("stale", APPROVED_PMI_CREDIT),
+    ("stale_unknown", APPROVED_PMI_CREDIT),
+    ("stale_fetch_failed", f"{UPSTREAM_TEXT_FETCH_FAILED}；{APPROVED_PMI_CREDIT}"),
+    ("missing", None), ("missing_residual_date", None), ("failed", None), ("anomaly", None),
+    ("exception", None), ("contract", None), ("absent", None),
+])
+def test_pmi_detail_exact_text_per_state_keeps_existing_reason_and_appends_credit_last(k, want):
+    assert items(PMI_SNAPS[k])[PMI_I].detail == want
+
+
+def test_credit_appears_on_the_pmi_row_only_and_never_on_other_rows_or_pages():
+    for name, s in EVERY_SNAP.items():
+        rows = items(s)
+        for i, f in enumerate(rows):
+            if i != PMI_I:
+                assert "資料來源" not in row_text(f) and "data.gov.tw" not in row_text(f), (name, i)
+        for p in PAGE_IDS:
+            n = repr(get_real_page_vm(p, s)).count("國家發展委員會")
+            want = 1 if (p == P4_DATA and APPROVED_PMI_CREDIT in (rows[PMI_I].detail or "")) else 0
+            assert n == want, (name, p)
+
+
+def _credit_rule_violations(fn) -> list[str]:
+    """`_dated_item_spec`（或其突變體）對「顯名只在有有效資料日的 in_rule／stale 才帶」的直接檢查；回違規清單（呼叫丟例外也算違規）。"""
+    try:
+        return _credit_rule_violations_raw(fn)
+    except Exception as e:  # noqa: BLE001 — 突變體可能炸；炸＝守衛抓到
+        return [f"呼叫丟例外 {type(e).__name__}: {e}"]
+
+
+def _credit_rule_violations_raw(fn) -> list[str]:
+    bad: list[str] = []
+    C = APPROVED_PMI_CREDIT
+    ok = {"as_of": "2026-10-01", "reason": None}
+    for st, sp, want in (
+        ("in_rule", ok, True), ("stale", ok, True),
+        ("in_rule", {"as_of": None, "reason": None}, False), ("stale", {"as_of": None, "reason": None}, False),
+        ("in_rule", {"as_of": "not-a-date", "reason": None}, False), ("stale", {"as_of": "2026-13-45", "reason": None}, False),
+        ("missing", ok, False), ("unavailable", ok, False), ("undeterminable", ok, False),
+    ):
+        has = C in repr(fn("pmi", st, sp, credit=C))
+        if has != want:
+            bad.append(f"{st}/{sp['as_of']!r}: credit={'有' if has else '無'}，應{'有' if want else '無'}")
+    for st in ("in_rule", "stale", "missing", "unavailable", "undeterminable"):    # 未傳 credit（台股列）永遠不帶
+        if C in repr(fn("twii", st, ok)):
+            bad.append(f"twii/{st}: 不應帶顯名")
+    return bad
+
+
+def test_credit_gate_holds_on_the_real_function():
+    from src.services.ui2 import real_canonical as RC
+    assert _credit_rule_violations(RC._dated_item_spec) == []
+
+
+def _mutant(old: str, new: str):
+    import inspect
+
+    from src.services.ui2 import real_canonical as RC
+    src = inspect.getsource(RC._dated_item_spec)
+    assert old in src, "突變點不存在（守衛空轉）"
+    ns = dict(vars(RC))
+    exec(src.replace(old, new, 1), ns)
+    return ns["_dated_item_spec"]
+
+
+_GATE = "[credit] if (credit and as_of) else []"
+_MISSING_RET = 'return {**base, "value": None, "missing_kind": "not_ready", "reason": None}'
+_UNAVAIL_RET = '"sub_reason": ITEM_TEXT_UNAVAILABLE, "reason": None}'
+
+
+@pytest.mark.parametrize("old, new, what", [
+    (_GATE, "[credit] if credit else []", "拿掉『有有效資料日才帶』"),
+    (_GATE, "[]", "整個不帶顯名"),
+    (_GATE, "[credit]", "不論有無 credit／資料日都帶（credit=None 時塞 None）"),
+    (_MISSING_RET, 'return {**base, "value": None, "missing_kind": "not_ready", "reason": credit}', "missing 也帶顯名"),
+    (_UNAVAIL_RET, '"sub_reason": ITEM_TEXT_UNAVAILABLE, "reason": credit}', "unavailable 也帶顯名"),
+])
+def test_mutation_breaking_the_credit_gate_turns_the_credit_tests_red(old, new, what):
+    assert _credit_rule_violations(_mutant(old, new)), what
 
 
 def test_pmi_never_changes_the_twii_or_regime_rows():

@@ -707,7 +707,12 @@ def test_p3_closure_is_recorded_in_backlog_and_active_contract():
 #: `data_freshness_items[4]` 台灣 PMI 由 capability「⬜ 尚未提供」改為 data 層四態（evidence 只增不減：欄位數不變、多出資料日）、
 #: 首屏「接入狀態」計數（2→3 項）與「新鮮度」或「其他狀態」計數雜湊；其餘 78 個 key（含全部 FAKE 與 Real 其他四頁）逐欄不變。
 #: 只重算 p4_data（未跑整檔 --regen，與 DEC-220 同作法）。舊值 c5a0a1cb…3b8。
-_P3_BASELINE_SHA256 = "0fc427b43a1ccfb95afce3e5c9a161b91f8f5def1b51abc54a5bd2a4227c2b59"
+#: 6100 PMI 顯名 Copy 落地（2026-12-04；客戶已核准字樣，見 `shared/ui2_contract/tw_pmi_credit.py`）重生：僅 `real/p4_data/*` **6 個 key**
+#: （loaded／stale／stale_unknown／unevaluated／unloaded／upstream_error；PMI 為 in_rule 或 stale 者）的 `data_freshness_items[4]`（台灣 PMI 列）
+#: **說明行（detail）雜湊**——新增來源顯名附加於既有說明行之後；stale 兩個 key 另因「原本無說明行→有」使 has-detail 旗標 false→true。
+#: 實測 diff：其餘 81 個 key（含全部 FAKE、Real 其他四頁、p4_data 其餘 3 個 key）逐欄不變，且 6 個 key 內只有該列的上述欄位變動（evidence 只增不減）。
+#: 只重算 `real/p4_data/*`（整檔 --regen 另會改 `real/p4_market/*` 的 📊 頁尾區塊，屬他案、不在此變更內，故未採用）。舊值 0fc427b4…c2b59。
+_P3_BASELINE_SHA256 = "b923837bc448fbd3e04b718ff8689f23809dd08a0f0782151c388b307f46db30"
 
 
 def test_p3_evidence_baseline_file_is_pinned_by_sha256():
