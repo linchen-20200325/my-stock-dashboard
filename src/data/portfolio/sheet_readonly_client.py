@@ -348,6 +348,21 @@ def report_unexpected_failure(exc: BaseException) -> None:
     _log.warning("holdings_readonly reason=%s exc=%s", P.REASON_UNEXPECTED_ERROR, type(exc).__name__)
 
 
+def report_failsafe_step_failure(step: str, exc: BaseException) -> None:
+    """L3 兜底路徑裡「某一步自己又失敗」時記一筆 log：只含**固定步驟碼**＋例外類別名（⛔ 不含訊息／traceback／任何值）。
+
+    `step` 必須是 `P.FAILSAFE_STEPS` 之一；不認得的一律改記 `P.FAILSAFE_STEP_UNKNOWN`（⛔ 呼叫端字串不進 log）。
+    **本函式不丟例外**（L3 兜底路徑不得再丟）。終點說明：若 logging 子系統本身壞了（例如自訂 Filter 丟例外），
+    已經沒有任何地方可以再回報 —— 此時只能不再遞迴、直接返回；這個「最後一步」不洩密由測試守住
+    （`tests/test_p3_holdings_failsafe_logging.py`）。與標準庫 `logging.Handler.handleError` 的取捨同向。
+    """
+    reason = step if isinstance(step, str) and step in P.FAILSAFE_STEPS else P.FAILSAFE_STEP_UNKNOWN   # 守衛 B 的白名單變數名
+    try:
+        _log.warning("holdings_readonly reason=%s step=%s exc=%s", P.REASON_UNEXPECTED_ERROR, reason, type(exc).__name__)
+    except Exception:  # noqa: BLE001 — 終點：logging 自己壞了，無處可再報；不遞迴、不洩密、不丟
+        return
+
+
 def complete_authorization(cfg: HoldingsReadonlyConfig, *, code: "str | None", state: "str | None",
                            binding_hash: "str | None", transport: Transport,
                            now: Callable[[], float] = time.time) -> HoldingsReadonlyTokens:

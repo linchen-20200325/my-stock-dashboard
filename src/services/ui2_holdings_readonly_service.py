@@ -298,24 +298,24 @@ def _current_view(sess) -> HoldingsReadView:
 def _fail_closed(session, transport, exc: BaseException) -> HoldingsPanel:
     """沒預期到的例外 → fail closed：丟 token＋盡力撤銷、清掉私有狀態、回「錯誤」面板。⛔ 不上拋、⛔ 不記例外訊息（只記原因碼＋類別名，由 L1 寫）。
 
-    這支本身也不得丟例外（它是最後一道防線，`app_ui2.py` 無保護地呼叫整個入口）：每一步各自吞掉自己的失敗。
+    這支本身也不得丟例外（它是最後一道防線，`app_ui2.py` 無保護地呼叫整個入口）：每一步各自接住自己的失敗（只記固定步驟碼＋例外類別名，由 L1 `report_failsafe_step_failure` 寫；不上拋、不記訊息）。
     """
     try:
         C.report_unexpected_failure(exc)
-    except Exception:  # noqa: BLE001 — 兜底路徑不得再丟
-        pass
+    except Exception as report_exc:  # noqa: BLE001 — 兜底路徑不得再丟；改記「這一步失敗」（只有步驟碼＋類別名，由 L1 寫）
+        C.report_failsafe_step_failure(P.FAILSAFE_STEP_REPORT, report_exc)
     try:
         sess = st.session_state if session is None else session
         tokens = _typed(sess, P.SESSION_KEY_TOKENS, C.HoldingsReadonlyTokens)
         if tokens is not None:
             try:
                 C.revoke_token(tokens.access_token, transport if transport is not None else C.RequestsTransport())
-            except Exception:  # noqa: BLE001 — 盡力撤銷；失敗不阻擋丟棄
-                pass
+            except Exception as revoke_exc:  # noqa: BLE001 — 盡力撤銷；失敗不阻擋丟棄（只記步驟碼＋類別名）
+                C.report_failsafe_step_failure(P.FAILSAFE_STEP_REVOKE, revoke_exc)
         _drop_private_state(sess)
         _set_failure(sess, HoldingsAuthState.ERROR, P.REASON_UNEXPECTED_ERROR)   # 下一輪仍看得到「錯誤」＋可再登入（沒有 token）
-    except Exception:  # noqa: BLE001 — session 都碰不了就只回面板
-        pass
+    except Exception as session_exc:  # noqa: BLE001 — session 都碰不了就只回面板（只記步驟碼＋類別名）
+        C.report_failsafe_step_failure(P.FAILSAFE_STEP_SESSION, session_exc)
     return HoldingsPanel(HoldingsReadView(HoldingsAuthView(HoldingsAuthState.ERROR, P.REASON_UNEXPECTED_ERROR)))
 
 

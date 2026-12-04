@@ -39,6 +39,16 @@ REASON_TOO_MANY_ROWS = "too_many_rows"
 REASON_LOGGED_OUT = "logged_out"
 REASON_UNEXPECTED_ERROR = "unexpected_error"      # L3 兜底：沒預期到的例外（fail closed；只記這個碼，⛔ 不記例外訊息）
 
+# ── L3 兜底路徑「某一步自己失敗」的 log 步驟碼（⛔ 不是畫面原因碼：不進 ALL_REASONS／不對映結局／不顯示給使用者）──
+# 只用在 log：與 `REASON_UNEXPECTED_ERROR` 並列，標明兜底路徑裡「哪一步」又失敗。刻意不叫 REASON_*（避免被當成使用者可見原因碼）。
+FAILSAFE_STEP_REPORT = "failsafe_report_failed"      # 兜底第一步：寫 `unexpected_error` 那筆 log 本身失敗
+FAILSAFE_STEP_REVOKE = "failsafe_revoke_failed"      # 兜底第二步：盡力撤銷 token 失敗（不阻擋丟棄）
+FAILSAFE_STEP_SESSION = "failsafe_session_failed"    # 兜底第三步：丟私有狀態／寫失敗標記時 session 碰不了
+FAILSAFE_STEP_UNKNOWN = "failsafe_unknown_step"      # 呼叫端傳了不認得的步驟碼（防呆；⛔ 不把呼叫端字串寫進 log）
+FAILSAFE_STEPS = frozenset({
+    FAILSAFE_STEP_REPORT, FAILSAFE_STEP_REVOKE, FAILSAFE_STEP_SESSION, FAILSAFE_STEP_UNKNOWN,
+})
+
 ALL_REASONS = frozenset({
     REASON_NOT_CONFIGURED, REASON_DISABLED, REASON_CONFIG_INVALID, REASON_NO_BROWSER_BINDING,
     REASON_CSRF_REJECTED, REASON_CALLBACK_ERROR, REASON_CALLBACK_BAD_PARAMS,
