@@ -16,6 +16,12 @@ R23.159：客戶核准的只有「官方 API 取得方向及單次合法真資�
 - `src/services/official_twse_cache_producer.py`（P1 S1 producer，**第 2 個核准 caller**）＝`scripts/update_official_twse_cache.py` 唯一 importer。
 兩檔各有 AST 形狀鎖（恰 1 個 `fetch_endpoint(ENDPOINT_FMTQIK)` 呼叫點、零關鍵字、非迴圈／遞迴）；任何第三個檔引用必紅；
 `EXTRA_TOKENS`（含 `MI_5MINS_HIST`）對其餘所有檔的掃描**一字未放寬**。
+
+**#1314 方案 A（客戶明確放行）差額 ②：精確豁免讀取層 `src/services/official_twse_cache_fact_service.py` 的「3 名稱頂層 ImportFrom」**——
+- 豁免對象**不是整個檔**，而是該檔**模組頂層**的**那一條** `from src.data.stock.twse_market_day import ENDPOINT_FMTQIK, SOURCE_FMTQIK, parse_fmtqik`
+  （名稱集合必須**恰為**這三個、禁別名、禁 `import X`／萬用字元／相對 import／巢狀 late import／換模組路徑）；
+- 該檔其餘一切（含註解與字串）照樣以 `MODULE_NAMES`＋`EXTRA_TOKENS` 全掃（`twse_openapi_client` 任何提及＝紅；`twse_market_day` 在別處再現身＝紅）；
+- 核准 caller 集合仍**恰兩檔**，豁免不外溢到任何別的檔、別的名稱、別的模組。
 """
 from __future__ import annotations
 
@@ -40,6 +46,10 @@ PRODUCER_TOKENS = ("official_twse_cache_producer", "run_fmtqik_cache_update")
 #: 核准 caller 的完整集合（精確兩檔）。
 APPROVED_CALLERS = frozenset({APPROVED_CALLER_REL, PRODUCER_REL})
 MODULE_NAMES = ("twse_openapi_client", "twse_market_day")
+#: #1314 方案 A 差額 ②：**唯一**被精確豁免「3 名稱頂層 ImportFrom」的讀取層（精確路徑；不屬核准 caller）。
+FACT_SERVICE_REL = "src/services/official_twse_cache_fact_service.py"
+FACT_PARSER_MODULE = "src.data.stock.twse_market_day"
+FACT_ALLOWED_NAMES = frozenset({"ENDPOINT_FMTQIK", "SOURCE_FMTQIK", "parse_fmtqik"})
 #: 專屬符號也不准出現在別的 production 檔（避免「不 import 但複製貼上用法」）。
 #: ⚠️ 不掃端點主機／端點名稱：既有舊鏈（`leading_indicators`／`twse_holiday_fetcher`…）本來就合法出現 `openapi.twse.com.tw`，
 #: 掃它只會誤報；本守衛要鎖的是「這兩個新模組沒有被接線」。
@@ -63,9 +73,11 @@ def production_files(root: Path) -> list[tuple[str, Path]]:
     return sorted(found.items())
 
 
-def _import_targets(tree: ast.AST) -> list[str]:
+def _import_targets(tree: ast.AST, skip: ast.AST | None = None) -> list[str]:
     out: list[str] = []
     for n in ast.walk(tree):
+        if skip is not None and n is skip:
+            continue
         if isinstance(n, ast.Import):
             out += [a.name for a in n.names]
         elif isinstance(n, ast.ImportFrom):
@@ -75,6 +87,50 @@ def _import_targets(tree: ast.AST) -> list[str]:
     return out
 
 
+def fact_service_exempt_node(tree: ast.Module) -> ast.ImportFrom | None:
+    """讀取層唯一可被豁免的那一條 import：**模組頂層** `from src.data.stock.twse_market_day import <恰為三名稱>`，無別名、非相對、非萬用字元。
+    只看 `tree.body`（函式／類別／if／try 內的巢狀 import 一律不是候選）；不符形狀＝回 None（整條不豁免，其文字照樣被全掃而轉紅）。"""
+    for n in tree.body:
+        if (isinstance(n, ast.ImportFrom) and n.level == 0 and n.module == FACT_PARSER_MODULE
+                and all(a.asname is None for a in n.names)
+                and len(n.names) == len(FACT_ALLOWED_NAMES)
+                and {a.name for a in n.names} == FACT_ALLOWED_NAMES):
+            return n
+    return None
+
+
+def _text_without_node(text: str, node: ast.stmt) -> str:
+    """把某個 AST 節點在原文中的位置換成一個空白（bytes 偏移，與 ast 的 col_offset 同基準）。對不上就原樣回傳（fail closed：多掃不會少掃）。"""
+    raw = text.encode("utf-8")
+    starts = [0]
+    for i, b in enumerate(raw):
+        if b == 10:
+            starts.append(i + 1)
+    try:
+        s = starts[node.lineno - 1] + node.col_offset
+        e = starts[node.end_lineno - 1] + node.end_col_offset
+    except (IndexError, TypeError):
+        return text
+    if ast.get_source_segment(text, node) != raw[s:e].decode("utf-8", errors="replace"):
+        return text
+    return (raw[:s] + b" " + raw[e:]).decode("utf-8", errors="replace")
+
+
+def scan_fact_service(text: str) -> list[str]:
+    """讀取層專用掃描 → 違規原因清單；空＝合規。只豁免那一條精確形狀的頂層 ImportFrom，其餘文字／import 一律照 `MODULE_NAMES`＋`EXTRA_TOKENS` 全掃。"""
+    try:
+        tree = ast.parse(text)
+    except SyntaxError:
+        return ["syntax"]
+    node = fact_service_exempt_node(tree)
+    rest = _text_without_node(text, node) if node is not None else text
+    hits = [f"text:{name}" for name in MODULE_NAMES + EXTRA_TOKENS if name in rest]
+    for tgt in _import_targets(tree, skip=node):
+        if any(name in tgt for name in MODULE_NAMES):
+            hits.append(f"import:{tgt}")
+    return hits
+
+
 def scan_callers(root: Path) -> list[tuple[str, str]]:
     """→ [(repo 相對路徑, 原因)]；空＝合規。AST（import 節點）＋純文字（模組名／專屬符號／端點主機）雙掃描。"""
     hits: list[tuple[str, str]] = []
@@ -82,6 +138,9 @@ def scan_callers(root: Path) -> list[tuple[str, str]]:
         if rel in OWN or rel in APPROVED_CALLERS:
             continue
         text = path.read_text(encoding="utf-8", errors="replace")
+        if rel == FACT_SERVICE_REL:
+            hits += [(rel, why) for why in scan_fact_service(text)]
+            continue
         for name in MODULE_NAMES + EXTRA_TOKENS:
             if name in text:
                 hits.append((rel, f"text:{name}"))
@@ -132,13 +191,22 @@ class TestRealRepoHasExactlyOneApprovedCaller:
     def test_the_approved_caller_really_is_the_one_and_only_importer(self):
         """守衛空轉防線：核准 caller 真的 import 了兩個 L1 模組；且除它與兩個 L1 檔外沒有任何 production 檔 import 它們（AST）。"""
         importers = []
+        fact_exempt_seen = False
         for rel, path in production_files(ROOT):
             if rel in OWN:
                 continue
-            tgts = _import_targets(ast.parse(path.read_text(encoding="utf-8", errors="replace")))
+            tree = ast.parse(path.read_text(encoding="utf-8", errors="replace"))
+            skip = None
+            if rel == FACT_SERVICE_REL:
+                # 讀取層不是核准 caller：它只以「名稱白名單的頂層 ImportFrom」通過；扣掉那一條後不得再有任何對兩模組的 import。
+                skip = fact_service_exempt_node(tree)
+                assert skip is not None, "讀取層的精確 3 名稱頂層 ImportFrom 不見了（或被改形）"
+                fact_exempt_seen = True
+            tgts = _import_targets(tree, skip=skip)
             if any(n in t for t in tgts for n in MODULE_NAMES):
                 importers.append(rel)
         assert importers == sorted(APPROVED_CALLERS)
+        assert fact_exempt_seen, "守衛空轉：找不到讀取層檔案"
 
     def test_workflows_and_scripts_do_not_reference_them(self):
         assert scan_non_python(ROOT) == []
@@ -155,7 +223,9 @@ class TestRealRepoHasExactlyOneApprovedCaller:
         for rel, path in production_files(ROOT):
             if rel in OWN or rel in APPROVED_CALLERS:
                 continue
-            for tgt in _import_targets(ast.parse(path.read_text(encoding="utf-8", errors="replace"))):
+            tree = ast.parse(path.read_text(encoding="utf-8", errors="replace"))
+            skip = fact_service_exempt_node(tree) if rel == FACT_SERVICE_REL else None
+            for tgt in _import_targets(tree, skip=skip):
                 assert not any(n in tgt for n in MODULE_NAMES), (rel, tgt)
 
 
@@ -534,6 +604,137 @@ class TestApprovedCallerStaysOutOfTheOtherProductionTextGuards:
             text = (ROOT / rel).read_text(encoding="utf-8")
             for b in ("run_local_lookup", "stock_local_lookup_service", "UI2_LOCAL_OHLCV_DIR", "UI2_LOCAL_FINMIND"):
                 assert b not in text, (rel, b)
+
+
+# ═════════════════════ #1314 方案 A 差額 ②：讀取層（fact service）的精確豁免與負控 ═════════════════════
+_FACT_IMPORT = "from src.data.stock.twse_market_day import ENDPOINT_FMTQIK, SOURCE_FMTQIK, parse_fmtqik\n"
+
+
+def _real_fact_text() -> str:
+    return (ROOT / FACT_SERVICE_REL).read_text(encoding="utf-8")
+
+
+class TestFactServiceExemptionIsExact:
+    def test_positive_control_the_real_fact_service_passes(self):
+        text = _real_fact_text()
+        tree = ast.parse(text)
+        node = fact_service_exempt_node(tree)
+        assert node is not None and node.module == FACT_PARSER_MODULE and node.level == 0
+        assert {a.name for a in node.names} == FACT_ALLOWED_NAMES and all(a.asname is None for a in node.names)
+        assert scan_fact_service(text) == []
+        assert [h for h in scan_callers(ROOT) if h[0] == FACT_SERVICE_REL] == []
+        # 豁免不是「整檔免掃」：真檔扣掉那一條之後，兩模組名與 EXTRA_TOKENS 都不在殘文裡
+        rest = _text_without_node(text, node)
+        assert not any(n in rest for n in MODULE_NAMES + EXTRA_TOKENS)
+
+    def test_the_set_of_approved_callers_is_still_exactly_two(self):
+        assert APPROVED_CALLERS == frozenset({APPROVED_CALLER_REL, PRODUCER_REL}) and FACT_SERVICE_REL not in APPROVED_CALLERS
+
+    def test_minimal_valid_fact_service_passes_via_the_same_scanner(self, tmp_path):
+        assert scan_callers(_mk_root(tmp_path, {FACT_SERVICE_REL: _FACT_IMPORT + "x = parse_fmtqik\n"})) == []
+        multiline = "from src.data.stock.twse_market_day import (\n    ENDPOINT_FMTQIK, SOURCE_FMTQIK, parse_fmtqik,\n)\n"
+        assert scan_callers(_mk_root(tmp_path / "m", {FACT_SERVICE_REL: multiline})) == []
+
+    @pytest.mark.parametrize("label,body", [
+        # (a) 多 import twse_openapi_client
+        ("a_from_client_import", _FACT_IMPORT + "from src.data.stock.twse_openapi_client import fetch_endpoint\n"),
+        ("a_import_client", _FACT_IMPORT + "import src.data.stock.twse_openapi_client\n"),
+        ("a_from_package_import_client", _FACT_IMPORT + "from src.data.stock import twse_openapi_client\n"),
+        ("a_relative_client", _FACT_IMPORT + "from .twse_openapi_client import fetch_endpoint\n"),
+        ("a_client_on_the_same_line_after_a_semicolon", _FACT_IMPORT.rstrip("\n") + "; import twse_openapi_client\n"),
+        ("a_nested_client_import", _FACT_IMPORT + "def f():\n    from src.data.stock.twse_openapi_client import fetch_endpoint\n    return fetch_endpoint\n"),
+        # (b) 多 import twse_market_day 的其他名稱
+        ("b_extra_name_in_the_same_statement", "from src.data.stock.twse_market_day import ENDPOINT_FMTQIK, SOURCE_FMTQIK, parse_fmtqik, ALL_ENDPOINTS\n"),
+        ("b_extra_statement_all_endpoints", _FACT_IMPORT + "from src.data.stock.twse_market_day import ALL_ENDPOINTS\n"),
+        ("b_extra_statement_index_ohlc_row", _FACT_IMPORT + "from src.data.stock.twse_market_day import IndexOhlcRow\n"),
+        ("b_extra_statement_state_const", _FACT_IMPORT + "from src.data.stock.twse_market_day import STATE_FRESH\n"),
+        ("b_missing_one_of_the_three_names", "from src.data.stock.twse_market_day import ENDPOINT_FMTQIK, SOURCE_FMTQIK\n"),
+        ("b_only_an_other_name", "from src.data.stock.twse_market_day import ALL_ENDPOINTS\n"),
+        ("b_duplicate_valid_statement_is_not_exempt_twice", _FACT_IMPORT + _FACT_IMPORT),
+        # (c) 別名
+        ("c_alias_on_one_name", "from src.data.stock.twse_market_day import ENDPOINT_FMTQIK, SOURCE_FMTQIK, parse_fmtqik as p\n"),
+        ("c_alias_on_all_names", "from src.data.stock.twse_market_day import ENDPOINT_FMTQIK as E, SOURCE_FMTQIK as S, parse_fmtqik as p\n"),
+        # (d) 非 from 形式
+        ("d_import_dotted", "import src.data.stock.twse_market_day\n"),
+        ("d_import_dotted_alias", "import src.data.stock.twse_market_day as m\n"),
+        ("d_from_package_import_module", "from src.data.stock import twse_market_day\n"),
+        ("d_valid_plus_import_dotted", _FACT_IMPORT + "import src.data.stock.twse_market_day\n"),
+        # (e) 巢狀 late import（函式／類別／if／try 內都不豁免；只有模組頂層那一條）
+        ("e_function_late_import_only", "def f():\n    " + _FACT_IMPORT),
+        ("e_class_body_import_only", "class C:\n    " + _FACT_IMPORT),
+        ("e_if_block_import_only", "if True:\n    " + _FACT_IMPORT),
+        ("e_try_block_import_only", "try:\n    " + _FACT_IMPORT + "except ImportError:\n    pass\n"),
+        ("e_valid_top_plus_nested_duplicate", _FACT_IMPORT + "def f():\n    " + _FACT_IMPORT + "    return 1\n"),
+        # (f) 註解／字串／docstring 提及 twse_openapi_client（或其他 EXTRA_TOKENS）
+        ("f_comment_mentions_client", _FACT_IMPORT + "# 不經 twse_openapi_client\n"),
+        ("f_string_mentions_client", _FACT_IMPORT + "NOTE = 'twse_openapi_client'\n"),
+        ("f_docstring_mentions_client", '"""不 import twse_openapi_client。"""\n' + _FACT_IMPORT),
+        ("f_comment_mentions_fetch_endpoint", _FACT_IMPORT + "# fetch_endpoint\n"),
+        ("f_string_mentions_the_second_endpoint", _FACT_IMPORT + "NAME = 'MI_5MINS_HIST'\n"),
+        ("f_other_extra_tokens", _FACT_IMPORT + "r = result_from_fetch(f, today=t)\n"),
+        ("f_comment_mentions_the_parser_elsewhere", _FACT_IMPORT + "# 另見 twse_market_day\n"),
+        # (h) 萬用字元
+        ("h_star_import", "from src.data.stock.twse_market_day import *\n"),
+        ("h_star_plus_valid", _FACT_IMPORT + "from src.data.stock.twse_market_day import *\n"),
+        # (i) 換模組路徑／相對路徑偽裝（同名 import 但不是那個精確模組）
+        ("i_other_package_same_module_leaf", "from other.pkg.twse_market_day import ENDPOINT_FMTQIK, SOURCE_FMTQIK, parse_fmtqik\n"),
+        ("i_prefix_longer_module_path", "from x.src.data.stock.twse_market_day import ENDPOINT_FMTQIK, SOURCE_FMTQIK, parse_fmtqik\n"),
+        ("i_relative_level_1", "from .twse_market_day import ENDPOINT_FMTQIK, SOURCE_FMTQIK, parse_fmtqik\n"),
+        ("i_relative_level_3", "from ...data.stock.twse_market_day import ENDPOINT_FMTQIK, SOURCE_FMTQIK, parse_fmtqik\n"),
+        ("i_importlib_string", _FACT_IMPORT + "import importlib\nm = importlib.import_module('src.data.stock.twse_market_day')\n"),
+    ])
+    def test_fact_service_variant_turns_red(self, tmp_path, label, body):
+        hits = scan_callers(_mk_root(tmp_path, {FACT_SERVICE_REL: body}))
+        assert hits != [], label
+        assert all(rel == FACT_SERVICE_REL for rel, _ in hits)
+
+    @pytest.mark.parametrize("label,mutate", [
+        ("append_client_import", lambda t: t + "\nfrom src.data.stock.twse_openapi_client import fetch_endpoint\n"),
+        ("append_extra_parser_name", lambda t: t + "\nfrom src.data.stock.twse_market_day import ALL_ENDPOINTS\n"),
+        ("alias_parse_fmtqik", lambda t: t.replace("parse_fmtqik\n", "parse_fmtqik as p\n", 1)),
+        ("append_extra_name_in_statement", lambda t: t.replace("SOURCE_FMTQIK, parse_fmtqik\n", "SOURCE_FMTQIK, parse_fmtqik, ALL_ENDPOINTS\n", 1)),
+        ("append_comment_naming_the_client", lambda t: t + "\n# twse_openapi_client\n"),
+        ("append_nested_late_import", lambda t: t + "\n\ndef _late():\n    " + _FACT_IMPORT + "    return 1\n"),
+        ("append_star_import", lambda t: t + "\nfrom src.data.stock.twse_market_day import *\n"),
+    ])
+    def test_mutating_the_real_fact_service_text_turns_red(self, label, mutate):
+        base = _real_fact_text()
+        mutated = mutate(base)
+        assert mutated != base, f"突變沒有生效：{label}"
+        assert scan_fact_service(mutated) != [], label
+
+    def test_removing_the_exempt_statement_changes_nothing_else(self):
+        """守衛有牙的另一面：真檔若沒有那條頂層 import（例如被改成巢狀），exempt 節點為 None。"""
+        text = _real_fact_text().replace(_FACT_IMPORT, "def _late():\n    " + _FACT_IMPORT + "    return 1\n", 1)
+        assert fact_service_exempt_node(ast.parse(text)) is None
+        assert scan_fact_service(text) != []
+
+    # (g) 豁免不得外溢：同樣的 3 名稱 import 放在任何別的檔，仍須紅
+    @pytest.mark.parametrize("other", [
+        "src/services/official_twse_cache_fact_service2.py",
+        "src/services/ui2/official_twse_cache_fact_service.py",
+        "src/official_twse_cache_fact_service.py",
+        "scripts/official_twse_cache_fact_service.py",
+        "src/services/official_twse_cache_fact.py",
+        "src/services/official_twse_cache_producer2.py",
+        "src/services/other_caller.py",
+        "src/ui2/views/market.py",
+        "src/data/stock/other.py",
+        "shared/x.py",
+        "scripts/x.py",
+        "infra/x.py",
+        "tools/x.py",
+        "app_ui2.py",
+        "app.py",
+    ])
+    def test_the_same_three_name_import_in_any_other_file_turns_red(self, tmp_path, other):
+        assert scan_callers(_mk_root(tmp_path, {other: _FACT_IMPORT})) != [], other
+
+    def test_the_exemption_does_not_make_the_fact_service_an_approved_caller(self, tmp_path):
+        """讀取層不能 import client 也不能碰 EXTRA_TOKENS——這是「核准 caller」才有的待遇（它們仍是恰兩檔）。"""
+        body = "from src.data.stock.twse_openapi_client import fetch_endpoint\nfetch_endpoint('fmtqik')\n"
+        assert scan_callers(_mk_root(tmp_path, {FACT_SERVICE_REL: body})) != []
+        assert scan_callers(_mk_root(tmp_path / "ok", {APPROVED_CALLER_REL: body, PRODUCER_REL: body})) == []
 
 
 # ═════════════════════ P1 S1：第 2 個核准 caller（producer）的負控與 AST 形狀鎖 ═════════════════════

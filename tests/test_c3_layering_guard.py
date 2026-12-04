@@ -793,6 +793,10 @@ for _f, _m in (
     # VN1-STORE 最小 PoC（客戶 2026-10-19 裁示 A）：無頭跑畫面同一條「🚀 更新今日戰情」鏈 ——
     # 與上列 cron 完全同一根因（CLI entrypoint 呼叫 L3 是設計本意，⛔ 不另寫一套公式）。
     ("scripts/risk_cap_history_poc.py", "src.services.risk_cap_history_service"),
+    # P1 S1（官方 11672 FMTQIK 快取更新 CLI，手動 dispatch；客戶放行 #1314 方案 A 的差額 ①）：
+    # scripts/** 在 c3 被分類為 L1，與上列其餘 cron／CLI 腳本同類（entrypoint 呼叫 L3 producer 是設計本意）。
+    # ⛔ 只登記這一個精確三元組；該 script 的其他上行 import 一律不在此放行。
+    ("scripts/update_official_twse_cache.py", "src.services.official_twse_cache_producer"),
 ):
     _KNOWN_VIOLATIONS[("R5", _f, _m)] = _TODO_SCRIPTS_LAYER
 
