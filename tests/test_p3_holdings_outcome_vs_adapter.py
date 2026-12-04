@@ -39,6 +39,10 @@ def _offline(monkeypatch):
     monkeypatch.setattr(socket.socket, "connect", _boom)
 
 
+#: L0 詞彙 → 資料層／adapter 字串：整份詞彙裡**唯一**字面不同的一項（其餘全部逐字相同；`test_drift_p3_vocab_values_equal…` 釘死）。
+L0_TO_L1_RENAMED = {OUT.OUTCOME_TAB_MISSING: GSP.READ_WORKSHEET_MISSING}
+
+
 class UndecidedMapping(Exception):
     """契約 §C-1 待裁示：『整張空表』對 `status_empty` 還是 `zero_rows` —— 本批不決定。"""
 
@@ -217,15 +221,20 @@ def _l1_error_values():
 
 
 def test_drift_p3_vocab_covers_every_l1_read_status_and_error_class():
-    assert _l1_status_values() <= set(OUT.ALL_OUTCOMES), "資料層新增 READ_* ⇒ P3 結局詞彙須跟上"
-    assert _l1_error_values() <= set(OUT.ALL_OUTCOMES), "資料層新增 READ_ERROR_* ⇒ P3 結局詞彙須跟上"
+    l0_in_l1_names = {L0_TO_L1_RENAMED.get(v, v) for v in OUT.ALL_OUTCOMES}                # 唯一改名項先翻回資料層字串再比
+    assert _l1_status_values() <= l0_in_l1_names, "資料層新增 READ_* ⇒ P3 結局詞彙須跟上"
+    assert _l1_error_values() <= l0_in_l1_names, "資料層新增 READ_ERROR_* ⇒ P3 結局詞彙須跟上"
     assert GSP.READ_ERROR_OTHER_PREFIX.rstrip(":") == "error" and OUT.OUTCOME_OTHER == "other"      # error:<型別> 一律收 other
 
 
 def test_drift_p3_vocab_values_equal_the_l1_and_adapter_strings():
-    assert (OUT.OUTCOME_OK, OUT.OUTCOME_EMPTY, OUT.OUTCOME_WORKSHEET_MISSING, OUT.OUTCOME_SCHEMA_MISMATCH,
+    # 唯一的字面差異：L0 詞彙 `tab_missing`（既有 L0 守衛 test_ui2_batch3 不准該目錄識別字帶資料層字樣）↔ 資料層／adapter 的 `worksheet_missing`。
+    # 對映只存在於測試；語意一對一、不更粗。
+    assert OUT.OUTCOME_TAB_MISSING == "tab_missing" != GSP.READ_WORKSHEET_MISSING == "worksheet_missing"
+    assert L0_TO_L1_RENAMED == {OUT.OUTCOME_TAB_MISSING: GSP.READ_WORKSHEET_MISSING}
+    assert (OUT.OUTCOME_OK, OUT.OUTCOME_EMPTY, OUT.OUTCOME_SCHEMA_MISMATCH,
             OUT.OUTCOME_NOT_CONFIGURED, OUT.OUTCOME_NOT_SELECTED) == (
-        GSP.READ_OK, GSP.READ_EMPTY, GSP.READ_WORKSHEET_MISSING, GSP.READ_SCHEMA_MISMATCH,
+        GSP.READ_OK, GSP.READ_EMPTY, GSP.READ_SCHEMA_MISMATCH,
         GSP.READ_NOT_CONFIGURED, GSP.TALLY_NOT_SELECTED)
     assert (OUT.OUTCOME_LOGIN_REQUIRED, OUT.OUTCOME_PERMISSION_DENIED, OUT.OUTCOME_SHEET_NOT_FOUND,
             OUT.OUTCOME_QUOTA_EXCEEDED, OUT.OUTCOME_NETWORK) == (
@@ -234,8 +243,10 @@ def test_drift_p3_vocab_values_equal_the_l1_and_adapter_strings():
     for adapter_outcome in A.ALL_OUTCOMES:                                                  # adapter 的每個 exception_* 都能在 P3 詞彙找到字串對應（或明列不產生）
         if adapter_outcome.startswith("exception_"):
             base = adapter_outcome[len("exception_"):]
+            base = {v: k for k, v in L0_TO_L1_RENAMED.items()}.get(base, base)      # 唯一改名：資料層名 → L0 詞彙名
             assert base in OUT.ALL_OUTCOMES, adapter_outcome
-    assert set(OUT.OUTCOMES_NOT_PRODUCED) | {A.OUTCOME_EXCEPTION_WORKSHEET_MISSING.replace("exception_", "")} >= set(OUT.OUTCOMES_NOT_PRODUCED)
+    assert OUT.OUTCOME_TAB_MISSING in OUT.OUTCOMES_NOT_PRODUCED
+    assert L0_TO_L1_RENAMED[OUT.OUTCOME_TAB_MISSING] == A.OUTCOME_EXCEPTION_WORKSHEET_MISSING.replace("exception_", "") == A.OUTCOME_STATUS_WORKSHEET_MISSING
 
 
 def test_drift_every_p3_outcome_is_accounted_for_in_the_conversion_or_declared_data_read():

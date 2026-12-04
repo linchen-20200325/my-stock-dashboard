@@ -159,7 +159,7 @@ def test_every_scenario_leaves_the_expected_outcome_and_reason(name):
 def test_scenarios_cover_every_outcome_p3_can_produce():
     produced = {v[1] for v in SCENARIOS.values()} | {OUT.OUTCOME_NOT_CONFIGURED}           # not_configured＝設定層（旗標關）；見下一個測試
     assert produced == set(OUT.ALL_OUTCOMES) - set(OUT.OUTCOMES_NOT_PRODUCED)
-    assert set(OUT.OUTCOMES_NOT_PRODUCED) == {OUT.OUTCOME_NOT_SELECTED, OUT.OUTCOME_WORKSHEET_MISSING}
+    assert set(OUT.OUTCOMES_NOT_PRODUCED) == {OUT.OUTCOME_NOT_SELECTED, OUT.OUTCOME_TAB_MISSING}
 
 
 def test_unconfigured_leaves_no_session_record_but_the_reason_maps_to_not_configured():
@@ -277,7 +277,7 @@ def _ok_tally():
 @pytest.mark.parametrize("build", [
     lambda: SVC.HoldingsReadRecord("brand_new"),
     lambda: SVC.HoldingsReadRecord(OUT.OUTCOME_NOT_SELECTED, R.REASON_NOT_CONFIGURED),               # P3 不產生
-    lambda: SVC.HoldingsReadRecord(OUT.OUTCOME_WORKSHEET_MISSING, R.REASON_HTTP_OTHER),
+    lambda: SVC.HoldingsReadRecord(OUT.OUTCOME_TAB_MISSING, R.REASON_HTTP_OTHER),
     lambda: SVC.HoldingsReadRecord(OUT.OUTCOME_OK, None, None, 1, 0),                                # ok 沒有計數
     lambda: SVC.HoldingsReadRecord(OUT.OUTCOME_OK, R.REASON_HTTP_401, _ok_tally(), 1, 0),            # ok 帶原因碼
     lambda: SVC.HoldingsReadRecord(OUT.OUTCOME_OK, None, _ok_tally()),                               # ok 缺組合名數

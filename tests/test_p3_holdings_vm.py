@@ -201,8 +201,32 @@ def test_vm_module_has_no_cjk_literal_of_its_own_except_structural_punctuation_a
     found = sorted({node.value for node in ast.walk(tree)
                     if isinstance(node, ast.Constant) and isinstance(node.value, str) and cjk.search(node.value)
                     and not _is_docstring(tree, node)})
-    # 允許：列分隔「；」、列文字模板的結構標點（全形括號／頓號）、型別錯誤訊息（工程字樣，不上畫面）；其餘客戶字樣一律來自 DRAFT_*／T.*
-    assert found == sorted({"（lots ", "、avg_price ", "）", "；", "需要 HoldingsReadView，收到 "}), found
+    # 允許：只有型別錯誤訊息（工程字樣，不上畫面）。⛔ 列文字模板（「（lots 」「、avg_price 」「）」）與列分隔「；」自 QA M2 起
+    # 也必須是 `holdings_auth.DRAFT_TEXT_ROW_*` 常數（納入 DRAFT_TEXTS 待審清單）；VM 內不得再有任何自己的客戶字樣。
+    assert found == ["需要 HoldingsReadView，收到 "], found
+
+
+def test_vm_row_text_fragments_are_draft_constants_and_the_wording_is_unchanged():
+    """M2：持股列文字的模板片段來自 DRAFT 常數（納入 DRAFT_TEXTS）；組出來的文字與常數化之前逐字相同。"""
+    import shared.ui2_contract.holdings_auth as H
+    fragments = (H.DRAFT_TEXT_ROW_LOTS_OPEN, H.DRAFT_TEXT_ROW_AVG_PRICE_SEP, H.DRAFT_TEXT_ROW_CLOSE, H.DRAFT_TEXT_ROW_JOIN)
+    assert fragments == ("（lots ", "、avg_price ", "）", "；") and all(f in DRAFT_TEXTS for f in fragments)
+    rows = (HoldingRowView("2330", 3.0, 600.5), HoldingRowView("0050", None, 150.0))
+    assert HV._row_text(rows[0]) == "2330（lots 3、avg_price 600.5）"
+    assert HV._row_text(rows[1]) == f"0050（lots {T.TEXT_MISSING_NOT_READY}、avg_price 150）"
+    view = HoldingsReadView(HoldingsAuthView(S.AUTHORIZED), rows=rows, rows_seen=2)
+    assert HV._rows_value(view) == f"2330（lots 3、avg_price 600.5）；0050（lots {T.TEXT_MISSING_NOT_READY}、avg_price 150）"
+
+
+def test_vm_string_constants_with_customer_wording_guard_has_teeth():
+    """守衛的牙：往 VM 原始碼注入一個自己的客戶字樣／模板片段 → 必須被抓到。"""
+    src = (ROOT / "src/services/ui2/holdings_vm.py").read_text(encoding="utf-8")
+    cjk = re.compile(r"[\u3000-\u9fff\uff00-\uffef]")
+    for injected in ('x = "（lots "\n', 'x = "；"\n', 'x = "新字樣"\n'):
+        tree = ast.parse(src + "\n" + injected)
+        found = sorted({n.value for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, str)
+                        and cjk.search(n.value) and not _is_docstring(tree, n)})
+        assert found != ["需要 HoldingsReadView，收到 "], injected
 
 
 def _is_docstring(tree: ast.Module, node: ast.Constant) -> bool:

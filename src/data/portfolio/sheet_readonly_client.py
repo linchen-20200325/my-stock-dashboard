@@ -281,9 +281,15 @@ def _aud_ok(aud: Any, azp: Any, client_id: str) -> bool:
 
 
 def _number(v: Any) -> "float | None":
-    if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
+    """JSON 數值 → 有限 float；布林／非數值／非有限／**大到轉不成 float 的整數**（Python 的 `int` 沒有上限；
+    `float(10**400)` 與 `math.isfinite(10**400)` 都丟 `OverflowError`）→ None。呼叫端把 None 轉成既有原因碼。"""
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
         return None
-    return float(v)
+    try:
+        out = float(v)
+    except ArithmeticError:        # OverflowError 是其子類
+        return None
+    return out if math.isfinite(out) else None
 
 
 def revoke_token(token: str, transport: Transport) -> bool:
@@ -310,19 +316,43 @@ def _reject_and_revoke(transport: Transport, tokens: Mapping[str, Any], reason: 
     return _fail(reason)
 
 
-def complete_authorization(cfg: HoldingsReadonlyConfig, *, code: "str | None", state: "str | None",
-                           binding_hash: "str | None", transport: Transport,
-                           now: Callable[[], float] = time.time) -> HoldingsReadonlyTokens:
-    """回呼處理：驗 state → 換 token → 驗 scope／id_token／擁有者。成功回 `HoldingsReadonlyTokens`；任何失敗丟 `SheetReadonlyError`。"""
+def verify_callback(*, code: "str | None", state: "str | None", binding_hash: "str | None") -> None:
+    """回呼的**第一道關**（不碰網路）：參數形狀 → state 是本流程發的 → nonce 一次性消耗＋綁瀏覽器。
+
+    任一不符丟 `SheetReadonlyError`。L3 必須在這一步通過**之後**才可動既有 session（丟舊 token 等）——
+    偽造的 `?code=x&state=ro1.forged` 連結不得登出已授權的使用者。nonce 一經消耗即作廢（成敗皆然）。
+    """
     if not isinstance(code, str) or not code or len(code) > 4096 or not isinstance(state, str):
         raise _fail(P.REASON_CALLBACK_BAD_PARAMS)
-    if not state.startswith(P.STATE_PREFIX):
+    consume_callback_state(state=state, binding_hash=binding_hash)
+
+
+def consume_callback_state(*, state: "str | None", binding_hash: "str | None") -> None:
+    """只驗 state（供 `?error=` 回呼用：Google 的拒絕回呼也帶 state）。失敗丟 `csrf_rejected`；成功即消耗 nonce。"""
+    if not isinstance(state, str) or not state.startswith(P.STATE_PREFIX):
         raise _fail(P.REASON_CSRF_REJECTED)               # 不是本流程的 state：不動 nonce 表
     ok, nonce_reason = oauth_nonce_store.consume(state, binding_hash)
     if not ok:
         _log.warning("holdings_readonly reason=%s nonce=%s", P.REASON_CSRF_REJECTED, nonce_reason)
         raise SheetReadonlyError(P.REASON_CSRF_REJECTED)
 
+
+def report_unexpected_failure(exc: BaseException) -> None:
+    """L3 的 fail-closed 兜底用：記一筆「只含原因碼＋例外類別名」的 log（⛔ 不含訊息／traceback／任何值）。"""
+    _log.warning("holdings_readonly reason=%s exc=%s", P.REASON_UNEXPECTED_ERROR, type(exc).__name__)
+
+
+def complete_authorization(cfg: HoldingsReadonlyConfig, *, code: "str | None", state: "str | None",
+                           binding_hash: "str | None", transport: Transport,
+                           now: Callable[[], float] = time.time) -> HoldingsReadonlyTokens:
+    """回呼處理（一次做完）：`verify_callback` → `exchange_and_verify`。成功回 `HoldingsReadonlyTokens`；任何失敗丟 `SheetReadonlyError`。"""
+    verify_callback(code=code, state=state, binding_hash=binding_hash)
+    return exchange_and_verify(cfg, code=code, transport=transport, now=now)
+
+
+def exchange_and_verify(cfg: HoldingsReadonlyConfig, *, code: str, transport: Transport,
+                        now: Callable[[], float] = time.time) -> HoldingsReadonlyTokens:
+    """回呼的第二段（呼叫端已通過 `verify_callback`）：授權碼換 token → 驗 scope／id_token／擁有者。"""
     resp = _send(transport, "POST", P.URL_TOKEN, headers={"Content-Type": "application/x-www-form-urlencoded"},
                  form={"code": code, "client_id": cfg.client_id, "client_secret": cfg.client_secret,
                        "redirect_uri": cfg.redirect_uri, "grant_type": "authorization_code"})
@@ -473,10 +503,15 @@ def read_portfolio_sheet(tokens: HoldingsReadonlyTokens, cfg: HoldingsReadonlyCo
         raise _fail(P.REASON_HEADER_MISMATCH)
 
     body = values[1:]
-    recs = [rec for rec in (_row_record(raw) for raw in body) if rec is not None]   # 全部非空白列；不去重、不排序、不過濾
-    tally = _tally_of(recs, keep_blank_rows=len(body) - len(recs), body_rows=len(body))
-    kept = [(rec, parse_portfolio_records([rec], keep_blank=True)) for rec in recs]
-    shown = [(rec, parsed[0]) for rec, parsed in kept if parsed and _displayable(parsed[0])]
+    try:
+        recs = [rec for rec in (_row_record(raw) for raw in body) if rec is not None]   # 全部非空白列；不去重、不排序、不過濾
+        tally = _tally_of(recs, keep_blank_rows=len(body) - len(recs), body_rows=len(body))
+        kept = [(rec, parse_portfolio_records([rec], keep_blank=True)) for rec in recs]
+        shown = [(rec, parsed[0]) for rec, parsed in kept if parsed and _displayable(parsed[0])]
+    except ArithmeticError:
+        # 回應是「合法 JSON」但某格是大到轉不成 float 的整數（例如 400 位）：資料層解析器 `float(value)` 丟 `OverflowError`
+        # （`ArithmeticError` 子類）。這是一份不可信的回應 → 讀取失敗（`response_invalid`），⛔ 不外傳例外、不補值、不跳過該列。
+        raise _fail(P.REASON_RESPONSE_INVALID) from None
     names = tuple(dict.fromkeys(rec["name"] for rec, _row in shown if rec["name"]))
     return SheetReadResult(tuple(row for _rec, row in shown), tally.raw, tally.raw - len(shown), "ok", names, tally,
                            unnamed_rows=sum(1 for rec in recs if not rec["name"]))

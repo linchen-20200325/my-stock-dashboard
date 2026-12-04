@@ -46,6 +46,7 @@ from shared.ui2_contract.holdings_reasons import (  # noqa: F401  原因碼 SSOT
     REASON_HEADER_MISMATCH,
     REASON_TOO_MANY_ROWS,
     REASON_LOGGED_OUT,
+    REASON_UNEXPECTED_ERROR,
 )
 
 # ── secrets 區段（值只在 secrets；本檔只放鍵名）────────────────────────────

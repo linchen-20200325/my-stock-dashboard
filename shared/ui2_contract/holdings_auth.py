@@ -64,6 +64,13 @@ DRAFT_CATEGORY_OTHER = "讀取失敗"
 # ── Phase 2 追加（已授權態的呈現；同樣未經客戶審核；純追加，Phase 1 既有常數與函式行為一字未動）──
 DRAFT_TEXT_CONNECTED_READONLY = "已連線（唯讀）"
 DRAFT_TEXT_ROWS_DROPPED = "部分資料列格式不合，未顯示"
+# ── 持股列文字的模板片段（P3 QA M2：原本寫在 VM 內的字面值，文字一字未改，只是常數化並納入待審清單）──
+# 組合方式：`<ticker>` + OPEN + `<lots>` + SEP + `<avg_price>` + CLOSE，列與列之間用 JOIN。
+# 例：`2330（lots 3、avg_price 600.5）；0050（lots ⬜ 資料未備、avg_price 150）`
+DRAFT_TEXT_ROW_LOTS_OPEN = "（lots "
+DRAFT_TEXT_ROW_AVG_PRICE_SEP = "、avg_price "
+DRAFT_TEXT_ROW_CLOSE = "）"
+DRAFT_TEXT_ROW_JOIN = "；"
 
 #: 全部 DRAFT 字樣（守衛釘住「新增字樣只能是 DRAFT 常數」；PR 描述的待審清單即此表）。
 DRAFT_TEXTS: tuple[str, ...] = (
@@ -71,6 +78,7 @@ DRAFT_TEXTS: tuple[str, ...] = (
     DRAFT_CATEGORY_DENIED, DRAFT_CATEGORY_SECURITY, DRAFT_CATEGORY_PERMISSION, DRAFT_CATEGORY_NOT_FOUND,
     DRAFT_CATEGORY_RATE_LIMIT, DRAFT_CATEGORY_NETWORK, DRAFT_CATEGORY_SCHEMA, DRAFT_CATEGORY_OTHER,
     DRAFT_TEXT_CONNECTED_READONLY, DRAFT_TEXT_ROWS_DROPPED,
+    DRAFT_TEXT_ROW_LOTS_OPEN, DRAFT_TEXT_ROW_AVG_PRICE_SEP, DRAFT_TEXT_ROW_CLOSE, DRAFT_TEXT_ROW_JOIN,
 )
 
 #: 原因碼 → 原因類別字樣（DRAFT）。沒列到的原因一律 `DRAFT_CATEGORY_OTHER`（⛔ 不猜）。

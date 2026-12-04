@@ -231,21 +231,51 @@ def _read_into_session(sess, cfg, transport_fn, now) -> None:
         del sess[P.SESSION_KEY_AUTH_VIEW]
 
 
+def _reset_for_new_authorization(sess, transport_fn) -> None:
+    """（只在回呼的 state 已驗證通過後呼叫）新一輪授權：丟舊 token（盡力撤銷）、清舊失敗態與舊 nonce／紀錄。"""
+    _discard_tokens(sess, transport_fn, revoke=True)
+    for key in (P.SESSION_KEY_AUTH_VIEW, P.SESSION_KEY_STATE, _KEY_RECORD):  # 舊失敗態與舊 nonce 作廢（nonce 不論成敗都已被消耗／不再使用）
+        if key in sess:
+            del sess[key]
+
+
+def _reject_unverified_callback(sess, reason: str, *, error_param: bool = False) -> None:
+    """回呼的 state **沒有**通過驗證（偽造／重放／別的瀏覽器／缺參數）。
+
+    ⛔ 不得動既有授權：已授權（有 token）的 session 一律**原封保留**（token、讀取結果、紀錄都不動）——
+    否則任何人貼一條 `?code=x&state=ro1.forged` 連結就能把使用者登出（也等於替攻擊者消耗掉使用者的 session）。
+    L1 已把原因碼寫進 log。尚未授權的 session 才顯示失敗態（沒有東西可保留；沿用既有畫面與原因碼）。
+    """
+    if _typed(sess, P.SESSION_KEY_TOKENS, C.HoldingsReadonlyTokens) is not None:
+        return
+    for key in (P.SESSION_KEY_AUTH_VIEW, P.SESSION_KEY_STATE, _KEY_RECORD):
+        if key in sess:
+            del sess[key]
+    _set_failure(sess, HoldingsAuthState.ERROR, P.REASON_CALLBACK_ERROR if error_param else reason)
+
+
 def _handle_callback(sess, cfg, params, cookies, transport_fn, now) -> None:
     code, state, error = C.interpret_callback(params)
     if code is None and state is None and error is None:
         return                                                  # 不是回呼
-    _discard_tokens(sess, transport_fn, revoke=True)            # 新一輪授權：先丟舊 token（盡力撤銷）
-    for key in (P.SESSION_KEY_AUTH_VIEW, P.SESSION_KEY_STATE, _KEY_RECORD):  # 舊失敗態與舊 nonce 作廢（nonce 不論成敗都已被消耗／不再使用）
-        if key in sess:
-            del sess[key]
-    if error is not None:
+    binding = P.binding_hash_from_cookie(_cookie_raw(cookies))
+    if error is not None:                                       # Google 的拒絕回呼（帶 ?error=；通常也帶 state）
+        try:
+            C.consume_callback_state(state=state, binding_hash=binding)
+        except C.SheetReadonlyError as exc:                     # state 缺／不對：不能證明這是我們發出去的授權 → 不動既有授權
+            _reject_unverified_callback(sess, exc.reason, error_param=True)
+            return
+        _reset_for_new_authorization(sess, transport_fn)
         _set_failure(sess, HoldingsAuthState.ERROR, P.REASON_CALLBACK_ERROR)
         return
-    binding = P.binding_hash_from_cookie(_cookie_raw(cookies))
     try:
-        tokens = C.complete_authorization(cfg, code=code, state=state, binding_hash=binding,
-                                          transport=transport_fn(), now=now)
+        C.verify_callback(code=code, state=state, binding_hash=binding)   # 第一道關：參數形狀＋state（nonce 一次性、綁瀏覽器）
+    except C.SheetReadonlyError as exc:
+        _reject_unverified_callback(sess, exc.reason)
+        return
+    _reset_for_new_authorization(sess, transport_fn)            # 驗證通過**之後**才丟舊 token
+    try:
+        tokens = C.exchange_and_verify(cfg, code=code, transport=transport_fn(), now=now)
     except C.SheetReadonlyError as exc:
         _set_failure(sess, HoldingsAuthState.ERROR, exc.reason)
         return
@@ -265,12 +295,57 @@ def _current_view(sess) -> HoldingsReadView:
     return HoldingsReadView(HoldingsAuthView(HoldingsAuthState.LOGGED_OUT))
 
 
+def _fail_closed(session, transport, exc: BaseException) -> HoldingsPanel:
+    """沒預期到的例外 → fail closed：丟 token＋盡力撤銷、清掉私有狀態、回「錯誤」面板。⛔ 不上拋、⛔ 不記例外訊息（只記原因碼＋類別名，由 L1 寫）。
+
+    這支本身也不得丟例外（它是最後一道防線，`app_ui2.py` 無保護地呼叫整個入口）：每一步各自吞掉自己的失敗。
+    """
+    try:
+        C.report_unexpected_failure(exc)
+    except Exception:  # noqa: BLE001 — 兜底路徑不得再丟
+        pass
+    try:
+        sess = st.session_state if session is None else session
+        tokens = _typed(sess, P.SESSION_KEY_TOKENS, C.HoldingsReadonlyTokens)
+        if tokens is not None:
+            try:
+                C.revoke_token(tokens.access_token, transport if transport is not None else C.RequestsTransport())
+            except Exception:  # noqa: BLE001 — 盡力撤銷；失敗不阻擋丟棄
+                pass
+        _drop_private_state(sess)
+        _set_failure(sess, HoldingsAuthState.ERROR, P.REASON_UNEXPECTED_ERROR)   # 下一輪仍看得到「錯誤」＋可再登入（沒有 token）
+    except Exception:  # noqa: BLE001 — session 都碰不了就只回面板
+        pass
+    return HoldingsPanel(HoldingsReadView(HoldingsAuthView(HoldingsAuthState.ERROR, P.REASON_UNEXPECTED_ERROR)))
+
+
+def _fail_closed_on_unexpected(fn):
+    """入口的最後防線（decorator；入口函式本體與簽章不變）。
+
+    `app_ui2.py` 無保護地呼叫入口，爆炸半徑是整個 UI2。內部任何非預期的 `Exception`（例如不可信回應造成的
+    `OverflowError`）一律在此接住 → `_fail_closed`（丟 token＋盡力撤銷＋回「錯誤」面板），**不上拋**。
+    `BaseException`（`KeyboardInterrupt`／Streamlit 的 rerun／stop 控制流程）不接，照常往外傳。
+    入口一律以關鍵字參數呼叫（簽章是 keyword-only）。
+    """
+    def guarded(**kwargs):
+        try:
+            return fn(**kwargs)
+        except Exception as exc:  # noqa: BLE001 — 刻意的最後防線
+            return _fail_closed(kwargs.get("session"), kwargs.get("transport"), exc)
+    guarded.__name__, guarded.__doc__, guarded.__wrapped__ = fn.__name__, fn.__doc__, fn
+    return guarded
+
+
 # ════════════════════════════════════════════════════════════════════
 # 唯一入口
 # ════════════════════════════════════════════════════════════════════
+@_fail_closed_on_unexpected
 def run_holdings_readonly(*, transport=None, now=time.time, section=_UNSET, session=None,
                           query_params=None, cookies=None) -> HoldingsPanel:
-    """每個 rerun 呼叫一次。回 `HoldingsPanel`（凍結；無 token）。參數都是**測試注入點**，產品呼叫端不傳。"""
+    """每個 rerun 呼叫一次。回 `HoldingsPanel`（凍結；無 token）。參數都是**測試注入點**，產品呼叫端不傳。
+
+    非預期的 `Exception` 由 `_fail_closed_on_unexpected` 接住（fail closed；見該 decorator）。
+    """
     sess = st.session_state if session is None else session
     cfg, _why = C.parse_config(_load_section() if section is _UNSET else section)
     if cfg is None:
@@ -332,3 +407,4 @@ def run_holdings_readonly(*, transport=None, now=time.time, section=_UNSET, sess
     if view.auth.state is HoldingsAuthState.LOGGED_OUT and _KEY_RECORD in sess:
         del sess[_KEY_RECORD]                                   # 純「尚未登入」沒有失敗紀錄；`read_record` 以 `logged_out` 推得
     return HoldingsPanel(view, login_url=C.build_authorize_url(cfg, state_text))
+

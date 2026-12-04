@@ -14,7 +14,7 @@
   ⛔ 不計算現價損益、⛔ 不餵 OneBrain、⛔ 不產生任何判定。`as_of` 一律 None（Sheet 沒有資料日；⛔ 用讀取時間頂替）。
 - 被丟棄的列（`rows_dropped>0`）在 detail 以 DRAFT 字樣顯式標出（⛔ 靜默）。
 
-新增字樣只來自 `holdings_auth.DRAFT_*`（尚未經客戶審核；A-8）。
+新增字樣只來自 `holdings_auth.DRAFT_*`（尚未經客戶審核；A-8）——含持股列文字的模板片段（`DRAFT_TEXT_ROW_*`）；本檔不含任何自己的客戶字樣。
 """
 from __future__ import annotations
 
@@ -23,7 +23,8 @@ from typing import Any
 
 from shared.ui2_contract import text as T
 from shared.ui2_contract.holdings_auth import (
-    DRAFT_TEXT_CONNECTED_READONLY, DRAFT_TEXT_ROWS_DROPPED, HoldingRowView, HoldingsAuthState, HoldingsReadView,
+    DRAFT_TEXT_CONNECTED_READONLY, DRAFT_TEXT_ROW_AVG_PRICE_SEP, DRAFT_TEXT_ROW_CLOSE, DRAFT_TEXT_ROW_JOIN,
+    DRAFT_TEXT_ROW_LOTS_OPEN, DRAFT_TEXT_ROWS_DROPPED, HoldingRowView, HoldingsAuthState, HoldingsReadView,
     holdings_detail_text, holdings_status_text,
 )
 from shared.ui2_contract.models import PageVM
@@ -43,7 +44,8 @@ def _num_text(value: "float | None") -> str:
 
 
 def _row_text(row: HoldingRowView) -> str:
-    return f"{row.ticker}（lots {_num_text(row.lots)}、avg_price {_num_text(row.avg_price)}）"
+    return (f"{row.ticker}{DRAFT_TEXT_ROW_LOTS_OPEN}{_num_text(row.lots)}"
+            f"{DRAFT_TEXT_ROW_AVG_PRICE_SEP}{_num_text(row.avg_price)}{DRAFT_TEXT_ROW_CLOSE}")
 
 
 def _spec(key: str, label: str, view: HoldingsReadView, *, ok_value: "str | None" = None) -> dict:
@@ -63,7 +65,7 @@ def _spec(key: str, label: str, view: HoldingsReadView, *, ok_value: "str | None
 
 
 def _rows_value(view: HoldingsReadView) -> "str | None":
-    return "；".join(_row_text(r) for r in view.rows) if view.rows else None
+    return DRAFT_TEXT_ROW_JOIN.join(_row_text(r) for r in view.rows) if view.rows else None
 
 
 def apply_holdings(canonical: Mapping[str, Any], read: "HoldingsReadView | None") -> Mapping[str, Any]:

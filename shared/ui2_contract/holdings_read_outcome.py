@@ -7,6 +7,8 @@
 **不等於**資料層的讀取分類。P3 現在不保留的資訊日後拿不回來，所以每次讀取都記一個**結局**，詞彙與資料層
 `gsheet_portfolio` 的 `READ_*`／`READ_ERROR_*`／`TALLY_NOT_SELECTED` **字串值一一對得上、不得更粗**
 （login／permission／not_found／quota／network／schema 不得合併；「未設定」與「其他」分開；「整張空表」與「ok 但 0 列」分開記錄）。
+⚠️ 唯一的字面差異：資料層「分頁不存在」那一類，本檔詞彙叫 `tab_missing`（既有 L0 守衛 `test_ui2_batch3` 不准這個目錄的識別字帶有
+某些資料層字樣；語意一對一、不更粗）。資料層與 adapter 側的對應名稱**只出現在測試**，由測試表逐值對映。
 ⚠️ 一致性由測試逐值比對（`tests/test_p3_holdings_outcome_vs_adapter.py` 的詞彙漂移守衛），漂移即紅。
 
 ⛔ 本檔**只是詞彙**：不上畫面、不產生任何使用者可見字樣（所以沒有 `DRAFT_*`）；零 I/O、零 streamlit、不 import L1+、不 import adapter。
@@ -18,7 +20,7 @@
 | `ok` | `READ_OK`（含「只有表頭、0 資料列」；由計數 `raw == 0` 區分） | 是 |
 | `empty` | `READ_EMPTY`：整張表空（連表頭都沒有） | 是（與 `ok` 的 0 列**分開記錄**；⛔ 暫不對到 adapter 的 `status_empty` 或 `zero_rows`——契約 §C-1 待裁示） |
 | `not_selected` | `TALLY_NOT_SELECTED` | **否**：P3 沒有「選定組合名」概念（不憑空新增；列為未解） |
-| `worksheet_missing` | `READ_WORKSHEET_MISSING` | **否**：Sheets values API 對不存在的分頁回 400，P3 無從與其他 400 區分（⛔ 不猜）→ 落 `other` |
+| `tab_missing` | 資料層「分頁不存在」類（讀取不建分頁；對映表在測試） | **否**：Sheets values API 對不存在的分頁回 400，P3 無從與其他 400 區分（⛔ 不猜）→ 落 `other` |
 | `schema_mismatch` | `READ_SCHEMA_MISMATCH` | 是（表頭不符；走「狀態」路徑，同資料層 tally 路徑） |
 | `not_configured` | `READ_NOT_CONFIGURED`（未設 Sheet ID）→ 與 `other` **分開** | 是（旗標關／區段缺／設定不合法） |
 | `login_required` | `READ_ERROR_LOGIN_REQUIRED` | 是（含 401、token 到期＝「token 失效」、尚未登入）。P3 不用 refresh token，故沒有「refresh 失敗」這一類 |
@@ -26,7 +28,7 @@
 | `sheet_not_found` | `READ_ERROR_SHEET_NOT_FOUND`（404） | 是 |
 | `quota_exceeded` | `READ_ERROR_QUOTA_EXCEEDED`（429） | 是 |
 | `network` | `READ_ERROR_NETWORK` | 是 |
-| `other` | `READ_ERROR_OTHER_PREFIX`（`error:<型別>`） | 是（5xx、其他 HTTP、回應格式不合、列數過多、主機不在白名單） |
+| `other` | `READ_ERROR_OTHER_PREFIX`（`error:<型別>`） | 是（5xx、其他 HTTP、回應格式不合、列數過多、主機不在白名單、L3 兜底的非預期例外） |
 | `auth_failed` | （P3 專有；資料層沒有——它只有讀取、沒有授權階段） | 是（授權階段失敗：state／CSRF／scope／id_token…；**沒有發生任何資料讀取**） |
 | `not_owner` | （P3 專有） | 是（登入帳號不是指定擁有者；**沒有發生任何資料讀取**） |
 
@@ -39,7 +41,7 @@ from shared.ui2_contract import holdings_reasons as R
 OUTCOME_OK = "ok"
 OUTCOME_EMPTY = "empty"
 OUTCOME_NOT_SELECTED = "not_selected"
-OUTCOME_WORKSHEET_MISSING = "worksheet_missing"
+OUTCOME_TAB_MISSING = "tab_missing"
 OUTCOME_SCHEMA_MISMATCH = "schema_mismatch"
 OUTCOME_NOT_CONFIGURED = "not_configured"
 OUTCOME_LOGIN_REQUIRED = "login_required"
@@ -52,7 +54,7 @@ OUTCOME_AUTH_FAILED = "auth_failed"
 OUTCOME_NOT_OWNER = "not_owner"
 
 ALL_OUTCOMES: tuple = (
-    OUTCOME_OK, OUTCOME_EMPTY, OUTCOME_NOT_SELECTED, OUTCOME_WORKSHEET_MISSING, OUTCOME_SCHEMA_MISMATCH,
+    OUTCOME_OK, OUTCOME_EMPTY, OUTCOME_NOT_SELECTED, OUTCOME_TAB_MISSING, OUTCOME_SCHEMA_MISMATCH,
     OUTCOME_NOT_CONFIGURED, OUTCOME_LOGIN_REQUIRED, OUTCOME_PERMISSION_DENIED, OUTCOME_SHEET_NOT_FOUND,
     OUTCOME_QUOTA_EXCEEDED, OUTCOME_NETWORK, OUTCOME_OTHER, OUTCOME_AUTH_FAILED, OUTCOME_NOT_OWNER,
 )
@@ -63,7 +65,7 @@ OUTCOMES_DATA_READ = (OUTCOME_OK, OUTCOME_EMPTY)
 #: 詞彙涵蓋、但 P3 現行**不產生**的結局（理由見模組說明表；測試強制「其餘每個結局都有真實產生路徑」）。
 OUTCOMES_NOT_PRODUCED: dict = {
     OUTCOME_NOT_SELECTED: "P3 沒有選定組合名的概念（未解：待客戶／總管裁示，⛔ 不憑空新增）",
-    OUTCOME_WORKSHEET_MISSING: "Sheets values API 對不存在的分頁回 400，與其他 400 無從區分（⛔ 不猜）→ 落 other",
+    OUTCOME_TAB_MISSING: "Sheets values API 對不存在的分頁回 400，與其他 400 無從區分（⛔ 不猜）→ 落 other",
 }
 
 #: 原因碼（`holdings_reasons`）→ 讀取結局。**必須涵蓋全部原因碼**（測試強制；新增原因碼卻沒對映＝紅燈）。
@@ -94,6 +96,7 @@ OUTCOME_BY_REASON: dict = {
     R.REASON_RESPONSE_INVALID: OUTCOME_OTHER,
     R.REASON_TOO_MANY_ROWS: OUTCOME_OTHER,
     R.REASON_HOST_NOT_ALLOWED: OUTCOME_OTHER,
+    R.REASON_UNEXPECTED_ERROR: OUTCOME_OTHER,
 }
 
 

@@ -250,9 +250,13 @@ def _non_doc_non_raise_cjk_constants(source: str) -> list[str]:
             skip.add(id(node.body[0].value))
         if isinstance(node, ast.Raise):
             skip.update(id(n) for n in ast.walk(node))
+    # QA M2 加嚴（只增不減）：除了含中日韓表意字元的常數（原條件），**獨立的**（不在 f-string 內）全形標點／片段常數也算
+    # （例：`（lots `）——否則「沒有表意字元的客戶可見片段」會繞過這條守衛。
+    in_fstring = {id(c) for j in ast.walk(tree) if isinstance(j, ast.JoinedStr) for c in ast.walk(j)}
     return [n.value for n in ast.walk(tree)
             if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in skip
-            and re.search(r"[\u4e00-\u9fff]", n.value)]
+            and (re.search(r"[\u4e00-\u9fff]", n.value)
+                 or (id(n) not in in_fstring and re.search(r"[\u3000-\u303f\uff00-\uffef]", n.value)))]
 
 
 def test_all_new_literals_in_holdings_auth_are_named_draft_constants():
@@ -267,6 +271,7 @@ def test_non_draft_literal_guard_has_teeth():
     src = (ROOT / "shared" / "ui2_contract" / "holdings_auth.py").read_text(encoding="utf-8")
     injected = src + "\nSNEAKY = '未審核的新字樣'\n"
     assert "未審核的新字樣" in _non_doc_non_raise_cjk_constants(injected)
+    assert "（sneaky " in _non_doc_non_raise_cjk_constants(src + "\nSNEAKY2 = '（sneaky '\n")      # M2：無表意字元的全形片段也要被抓
 
 
 def test_holdings_auth_never_references_capability_marker_text():
