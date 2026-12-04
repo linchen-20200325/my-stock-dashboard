@@ -72,8 +72,9 @@ def test_l1_missing_cells_are_none_not_zero_nor_one_and_rows_are_not_dropped():
     res = C.read_portfolio_sheet(tokens(), make_config(), sheet_transport(VALUES), now=now)
     _same_values(res.records, EXPECTED_RECORDS)
     assert (res.rows_seen, res.rows_dropped) == (5, 0)                      # 缺值 ≠ 不可顯示：一列都沒丟
-    assert res.tally.raw == 5 and res.tally.kept == 5 and res.tally.dropped == {k: 0 for k in res.tally.dropped}
-    assert res.tally.kept_with_missing_value == 4 and res.tally.kept_clean == 1
+    assert len(res.records) == 5                                            # 五列全部留下（計數與實際顯示的列一致）
+    missing = [x for x in res.records if x["lots"] is None or x["avg_price"] is None]
+    assert len(missing) == 4 and len(res.records) - len(missing) == 1       # 缺值列 4、完整列 1（直接由 records 數出，不靠任何分類器）
 
 
 def test_l1_present_but_unusable_values_are_still_dropped_unlike_blanks():

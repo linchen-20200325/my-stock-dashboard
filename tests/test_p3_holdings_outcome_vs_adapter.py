@@ -7,12 +7,16 @@
 - 產品碼（`src/`、`shared/`、`app*.py`）**不得 import adapter**；轉換只存在於本測試檔。
 - 「整張空表」不對到 `status_empty` 也不對到 `zero_rows`（契約 §C-1 待裁示）：測試只**記錄兩個候選都不會冒稱零持股**，
   轉換器遇到 empty 一律 raise `UndecidedMapping`。
-- 無 `portfolio_id`、無組合名概念：快照用 `blank_values_retained=True`（P3 一律保留空白值模式），其餘欄位全來自 tally。
+- 無 `portfolio_id`、無組合名概念：快照用 `blank_values_retained=True`（P3 一律保留空白值模式）。
+- ⚠️ **P3 來源到不了的結局（撤回 tally 層後）**：`ok` 且**有資料列**的快照需要逐代號清單、分原因的丟列數、重複數、非有限／空白值計數——
+  P3 現在只有 `rows_seen`／`rows_dropped`／組合名數（簡單計數、不分原因），**建構不出來**，轉換器遇到就 raise `NotAvailableFromP3`
+  （⛔ 不猜、⛔ 不用 0 填）。只有 `ok` 且 `rows_seen == 0`（只有表頭）時證據全為 0，才能對出 `ok` 快照（adapter 回 `zero_rows`）。
 全部假 transport、零網路。結論為作者自跑，未經第二組驗證。
 """
 from __future__ import annotations
 
 import ast
+import dataclasses
 import pathlib
 import socket
 
@@ -23,11 +27,9 @@ import src.services.onebrain_holdings_adapter as A
 from shared.ui2_contract import holdings_read_outcome as OUT
 from shared.ui2_contract import holdings_reasons as R
 from src.services import ui2_holdings_readonly_service as SVC
-from tests.fixtures.sheet_readonly_fake_transport import HEADER_ROW
 from tests.sheet_safety_rw_fakes import api_error
-from tests.test_onebrain_holdings_adapter_dormant import snapshot_from_exception, snapshot_from_tally
+from tests.test_onebrain_holdings_adapter_dormant import snapshot_from_exception
 from tests.test_p3_holdings_outcome import SCENARIOS
-from tests.test_p3_holdings_tally import p3_read
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 
@@ -47,12 +49,16 @@ class UndecidedMapping(Exception):
     """契約 §C-1 待裁示：『整張空表』對 `status_empty` 還是 `zero_rows` —— 本批不決定。"""
 
 
+class NotAvailableFromP3(Exception):
+    """P3 來源到不了：`ok` 且有資料列的快照需要逐代號與分原因證據，P3 只有簡單計數。"""
+
+
 # ══════════════════════════════════════════════════════════════════════
 # 測試專用轉換器：P3 讀取紀錄 → HoldingsReadSnapshot（⛔ 不得進 production）
 # ══════════════════════════════════════════════════════════════════════
-#: P3 非資料讀取結局 → adapter 結局。（資料讀取的 ok 走 tally；empty 不決定。）
+#: P3 非資料讀取結局 → adapter 結局。（資料讀取的 ok 只有 0 列能轉；empty 不決定。）
 P3_NON_DATA_TO_ADAPTER = {
-    OUT.OUTCOME_SCHEMA_MISMATCH: A.OUTCOME_STATUS_SCHEMA_MISMATCH,           # P3 與資料層 tally 路徑一致：走「狀態」
+    OUT.OUTCOME_SCHEMA_MISMATCH: A.OUTCOME_STATUS_SCHEMA_MISMATCH,           # P3 與資料層的狀態路徑一致：走「狀態」
     OUT.OUTCOME_NOT_CONFIGURED: A.OUTCOME_STATUS_OTHER,                      # adapter 無 not_configured：落 status_other（資料層 READ_NOT_CONFIGURED 亦如此，見 dormant 轉換表）
     OUT.OUTCOME_LOGIN_REQUIRED: A.OUTCOME_EXCEPTION_LOGIN_REQUIRED,
     OUT.OUTCOME_PERMISSION_DENIED: A.OUTCOME_EXCEPTION_PERMISSION_DENIED,
@@ -68,13 +74,23 @@ ADAPTER_OUTCOMES_P3_CANNOT_PRODUCE = {
     A.OUTCOME_NOT_SELECTED: "P3 沒有選定組合名的概念",
     A.OUTCOME_STATUS_WORKSHEET_MISSING: "Sheets values API 的 400 與分頁不存在無從區分",
     A.OUTCOME_EXCEPTION_WORKSHEET_MISSING: "同上（讀取例外路徑）",
-    A.OUTCOME_EXCEPTION_SCHEMA_MISMATCH: "P3 表頭不符走狀態路徑（同資料層 tally 路徑），不走例外路徑",
+    A.OUTCOME_EXCEPTION_SCHEMA_MISMATCH: "P3 表頭不符走狀態路徑（同資料層的狀態路徑），不走例外路徑",
 }
+
+
+def _zero_rows_snapshot() -> A.HoldingsReadSnapshot:
+    """只有表頭（0 資料列）：所有證據必然為 0／空，不需要逐列資訊。"""
+    return A.HoldingsReadSnapshot(
+        A.OUTCOME_OK, True, kept_tickers=(), source_row_count=0, dropped_blank_ticker=0, dropped_non_numeric=0,
+        dropped_non_finite=0, dropped_non_positive=0, dropped_blank_value=0, kept_blank_value_count=0,
+        kept_non_finite_count=0, duplicate_ticker_count=0)
 
 
 def snapshot_from_record(rec: SVC.HoldingsReadRecord) -> A.HoldingsReadSnapshot:
     if rec.outcome == OUT.OUTCOME_OK:
-        return snapshot_from_tally(rec.tally)
+        if rec.rows_seen == 0:
+            return _zero_rows_snapshot()
+        raise NotAvailableFromP3("ok 且有資料列：P3 沒有逐代號／分原因證據")
     if rec.outcome == OUT.OUTCOME_EMPTY:
         raise UndecidedMapping("§C-1")
     return A.HoldingsReadSnapshot(P3_NON_DATA_TO_ADAPTER[rec.outcome], True)
@@ -114,7 +130,7 @@ def test_all_14_adapter_outcomes_are_exercised_end_to_end_or_declared_unproducib
     seen = set()
     for name in NON_DATA_NAMES:
         seen.add(snapshot_from_record(_record(name)).outcome)
-    seen.add(snapshot_from_record(_record("ok_rows")).outcome)
+    seen.add(snapshot_from_record(_record("ok_header_only_zero_rows")).outcome)               # ok 只有 0 列能轉
     seen.add(P3_NON_DATA_TO_ADAPTER[OUT.OUTCOME_NOT_CONFIGURED])                          # 設定層：沒有 session 紀錄，由原因碼直接對映（見下一測試）
     seen.add(A.OUTCOME_STATUS_EMPTY)                                                       # 候選（見 §C-1 測試）
     assert seen | set(ADAPTER_OUTCOMES_P3_CANNOT_PRODUCE) == set(A.ALL_OUTCOMES)
@@ -130,32 +146,22 @@ def test_not_configured_has_no_session_record_but_converts_from_its_reason_code(
         assert res.holdings_rows is None and res.reasons == (A.REASON_READ_STATUS_OTHER,)
 
 
-def test_ok_rows_scenario_round_trips_into_a_list_with_the_unconditional_universe_flag():
+def test_ok_with_rows_cannot_be_converted_because_p3_has_no_per_row_evidence():
     rec = _record("ok_rows")
+    assert rec.outcome == OUT.OUTCOME_OK and rec.rows_seen == 3
+    with pytest.raises(NotAvailableFromP3):
+        snapshot_from_record(rec)                                                             # ⛔ 不猜、⛔ 不用 0 填
+    names = {f.name for f in dataclasses.fields(rec)}
+    assert names == {"outcome", "reason_code", "rows_seen", "rows_dropped", "portfolio_name_count"}
+    assert not ({"tally", "kept_tickers", "dropped_by_reason", "duplicate_tickers", "unnamed_rows"} & names)
+
+
+def test_ok_with_zero_rows_converts_and_the_adapter_still_returns_none_not_zero_holdings():
+    rec = _record("ok_header_only_zero_rows")
     snap = snapshot_from_record(rec)
-    assert snap.outcome == A.OUTCOME_OK and snap.blank_values_retained is True
-    assert snap.kept_tickers == ("2330", "0050", "00878") and snap.source_row_count == 3     # 不去重、不排序
+    assert snap.outcome == A.OUTCOME_OK and snap.blank_values_retained is True and snap.source_row_count == 0
     res = A.adapt_holdings_read(snap)
-    assert [r["ticker"] for r in res.holdings_rows] == ["2330", "0050", "00878"]
-    assert A.REASON_UNIVERSE_NOT_INDEPENDENT in res.reasons and res.kept_positions == 3
-
-
-@pytest.mark.parametrize("values,reason", [
-    ([HEADER_ROW, ["甲", "2330", "1", "1", ""], ["乙", "2330", "2", "2", ""]], A.REASON_DUPLICATE_TICKERS),
-    ([HEADER_ROW, ["甲", "2330", "x", "1", ""], ["甲", "0050", "2", "2", ""]], A.REASON_EX_DROPPED_NON_NUMERIC),
-    ([HEADER_ROW, ["甲", "", "1", "1", ""], ["甲", "0050", "2", "2", ""]], A.REASON_EX_DROPPED_BLANK_TICKER),
-    ([HEADER_ROW, ["甲", "2330", "nan", "1", ""], ["甲", "0050", "2", "2", ""]], A.REASON_NON_FINITE_KEPT),
-    ([HEADER_ROW, ["甲", "2330", "0", "1", ""], ["甲", "0050", "2", "2", ""]], A.REASON_EX_DROPPED_NON_POSITIVE),
-])
-def test_p3_tally_evidence_survives_into_the_adapter_degradation_reasons(values, reason):
-    """P3 保留的 tally 足以讓 adapter 認出 EX 證據並降級 None（資訊保留的實證）。"""
-    res = A.adapt_holdings_read(snapshot_from_tally(p3_read(values).tally))
-    assert res.holdings_rows is None and reason in res.reasons
-
-
-def test_p3_keeps_blank_value_rows_so_in_u_survives_as_a_list_with_the_flag():
-    res = A.adapt_holdings_read(snapshot_from_tally(p3_read([HEADER_ROW, ["甲", "2330", "", "1", ""], ["甲", "0050", "2", "", ""]]).tally))
-    assert res.in_u_positions == 2 and A.REASON_IN_U_BLANK_KEPT in res.reasons and res.holdings_rows is not None
+    assert res.holdings_rows is None and res.reasons == (A.REASON_ZERO_ROWS,)               # 0 列 ≠ 零持股
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -167,12 +173,12 @@ def test_c1_empty_sheet_is_not_mapped_by_p3_and_both_candidates_are_none_never_z
     with pytest.raises(UndecidedMapping):
         snapshot_from_record(rec_empty)                                                      # P3 不替契約決定
     cand_a = A.adapt_holdings_read(A.HoldingsReadSnapshot(A.OUTCOME_STATUS_EMPTY, True))      # 候選 A：status_empty
-    cand_b = A.adapt_holdings_read(snapshot_from_tally(rec_empty.tally))                     # 候選 B：ok 計數 0 → zero_rows
+    cand_b = A.adapt_holdings_read(_zero_rows_snapshot())                                    # 候選 B：ok 計數 0 → zero_rows
     zero = A.adapt_holdings_read(snapshot_from_record(rec_zero))                             # 已決定：ok 0 列 → zero_rows
     assert cand_a.holdings_rows is None and cand_a.reasons == (A.REASON_READ_STATUS_EMPTY,)
     assert cand_b.holdings_rows is None and cand_b.reasons == (A.REASON_ZERO_ROWS,)
     assert zero.holdings_rows is None and zero.reasons == (A.REASON_ZERO_ROWS,)
-    assert rec_empty.tally.raw == 0 == rec_zero.tally.raw                                    # 計數相同 ⇒ 沒有結局欄位就分不出來（P3 因此保留 outcome）
+    assert rec_empty.rows_seen == 0 == rec_zero.rows_seen                                    # 計數相同 ⇒ 沒有結局欄位就分不出來（P3 因此保留 outcome）
 
 
 def test_empty_is_never_one_of_the_two_adapter_outcome_strings_by_accident():

@@ -34,14 +34,28 @@ POISON = " | ".join(SECRET_STRS)
 
 
 def _real_secrets(monkeypatch, tmp_path, toml_text: "str | None"):
-    """用**真的** Streamlit `Secrets` 實例，讀暫存目錄裡的 secrets.toml（None＝沒有檔案）。回傳該實例。"""
+    """用**真的** Streamlit `Secrets` 實例，讀暫存目錄裡的 secrets.toml（None＝沒有檔案）。回傳該實例。
+
+    隔離方式（不依賴 HOME／cwd／import 時機）：把 `Secrets._parse` 讀的 `config.get_option("secrets.files")`
+    固定成「只有這一個暫存路徑」，其他選項透傳原函式；每次都建新的 `Secrets()`。
+    ⚠️ 為什麼不能靠 `setenv("HOME")`／`chdir`：`secrets.files` 預設值是動態算的（讀當下的 HOME／cwd），
+    但全 repo 同批跑時，`tests/test_d6_diagnostic_no_secret_display.py`、`tests/test_sec3_scrub_legacy_pages.py`、
+    `tests/test_v2_silent_fail_b11_hold_misc.py` 會 `config.set_option("secrets.files", <先前 get_option 的值>)` 還原——
+    `set_option` 會把該選項凍成常數（之後不再跟著 HOME／cwd 走），於是本檔改 HOME／cwd 無效、讀到別的路徑。
+    """
+    from streamlit.runtime import secrets as secrets_mod
     from streamlit.runtime.secrets import Secrets
 
-    (tmp_path / ".streamlit").mkdir()
+    secrets_path = tmp_path / ".streamlit" / "secrets.toml"
+    secrets_path.parent.mkdir(parents=True, exist_ok=True)
     if toml_text is not None:
-        (tmp_path / ".streamlit" / "secrets.toml").write_text(toml_text, encoding="utf-8")
-    monkeypatch.setenv("HOME", str(tmp_path))
-    monkeypatch.chdir(tmp_path)
+        secrets_path.write_text(toml_text, encoding="utf-8")
+    real_get_option = secrets_mod.config.get_option
+
+    def _get_option(key):
+        return [str(secrets_path)] if key == "secrets.files" else real_get_option(key)
+
+    monkeypatch.setattr(secrets_mod.config, "get_option", _get_option)
     secrets = Secrets()
     monkeypatch.setattr(st, "secrets", secrets, raising=False)
     return secrets

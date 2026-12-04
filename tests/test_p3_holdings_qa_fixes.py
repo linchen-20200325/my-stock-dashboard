@@ -106,7 +106,8 @@ def test_l3_huge_cell_is_an_error_panel_with_response_invalid_and_no_exception()
     assert panel.read.auth.state is S.ERROR and panel.read.auth.reason_code == P.REASON_RESPONSE_INVALID
     assert panel.read.rows == () and b.query == {}                       # 回呼參數已清
     rec = SVC.read_record(b.session)
-    assert rec.outcome == OUT.OUTCOME_OTHER and rec.reason_code == P.REASON_RESPONSE_INVALID and rec.tally is None
+    assert rec.outcome == OUT.OUTCOME_OTHER and rec.reason_code == P.REASON_RESPONSE_INVALID
+    assert (rec.rows_seen, rec.rows_dropped, rec.portfolio_name_count) == (None, None, None)   # 失敗：計數未知，不是 0
 
 
 @pytest.mark.parametrize("which", ["expires_in", "exp"])

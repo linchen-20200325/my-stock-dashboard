@@ -17,11 +17,11 @@
 ----------------------------
 | 結局 | 資料層對照 | P3 是否產生 |
 |---|---|---|
-| `ok` | `READ_OK`（含「只有表頭、0 資料列」；由計數 `raw == 0` 區分） | 是 |
+| `ok` | `READ_OK`（含「只有表頭、0 資料列」；由 `rows_seen == 0` 區分） | 是 |
 | `empty` | `READ_EMPTY`：整張表空（連表頭都沒有） | 是（與 `ok` 的 0 列**分開記錄**；⛔ 暫不對到 adapter 的 `status_empty` 或 `zero_rows`——契約 §C-1 待裁示） |
 | `not_selected` | `TALLY_NOT_SELECTED` | **否**：P3 沒有「選定組合名」概念（不憑空新增；列為未解） |
 | `tab_missing` | 資料層「分頁不存在」類（讀取不建分頁；對映表在測試） | **否**：Sheets values API 對不存在的分頁回 400，P3 無從與其他 400 區分（⛔ 不猜）→ 落 `other` |
-| `schema_mismatch` | `READ_SCHEMA_MISMATCH` | 是（表頭不符；走「狀態」路徑，同資料層 tally 路徑） |
+| `schema_mismatch` | `READ_SCHEMA_MISMATCH` | 是（表頭不符；走「狀態」路徑，同資料層的狀態路徑） |
 | `not_configured` | `READ_NOT_CONFIGURED`（未設 Sheet ID）→ 與 `other` **分開** | 是（旗標關／區段缺／設定不合法） |
 | `login_required` | `READ_ERROR_LOGIN_REQUIRED` | 是（含 401、token 到期＝「token 失效」、尚未登入）。P3 不用 refresh token，故沒有「refresh 失敗」這一類 |
 | `permission_denied` | `READ_ERROR_PERMISSION_DENIED`（403） | 是 |
@@ -59,7 +59,7 @@ ALL_OUTCOMES: tuple = (
     OUTCOME_QUOTA_EXCEEDED, OUTCOME_NETWORK, OUTCOME_OTHER, OUTCOME_AUTH_FAILED, OUTCOME_NOT_OWNER,
 )
 
-#: 完成了一次資料讀取的結局（只有這兩種可以帶計數；其餘一律沒有計數或只有「未知」計數）。
+#: 完成了一次資料讀取的結局（只有這兩種可以帶計數；其餘一律沒有計數＝未知，不是 0）。
 OUTCOMES_DATA_READ = (OUTCOME_OK, OUTCOME_EMPTY)
 
 #: 詞彙涵蓋、但 P3 現行**不產生**的結局（理由見模組說明表；測試強制「其餘每個結局都有真實產生路徑」）。

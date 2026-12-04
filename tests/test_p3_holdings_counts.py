@@ -1,22 +1,21 @@
-"""P3 個人持股唯讀接入 Phase 3 —— L1 讀取「計數」與資料層 `PortfolioReadTally` 等價（假 transport；零網路）。
+"""P3 個人持股唯讀接入 —— L1 讀取的「簡單計數」（`rows_seen`／`rows_dropped`／`records`／`portfolio_names`；假 transport；零網路）。
 
-Phase 3 需求 1：讀取走 tally 層——**不先壓成 rows、不去重、不排序、不預先過濾**；列數、五種丟列計數、空白保留數、非有限值數、重複數
-必須與資料層 `load_portfolio_tallied(keep_blank=True)` 的內部計算（`_load_portfolio_tallied_rows`，以假 worksheet 驅動，⛔ 不連線）
-在**同一張表**上逐欄相同。結論為作者自跑，未經第二組驗證。
+（原 `test_p3_holdings_tally.py`；2026-12 依 ENG 總管裁定撤回 tally 層後改名改寫：L1 不再呼叫資料層的 tally 分類，
+只回「可顯示的列」加簡單計數，計數直接取自同一次解析結果。）
 
-據實標明的刻意差異（各有測試釘住，⛔ 不是漂移）：
-- 不規則的逗號（`1,05`）：資料層（gspread `numericise_all`）會去掉所有逗號轉成 105；P3 只認規則千分位，不規則的視為非數值（不猜，更嚴）。
-- JSON 布林：P3 當非數值（資料層取得的是字串，不會出現布林；`float(True)` 會變 1.0）。
-- 組合名分區：P3 沒有「選定組合名」概念，計數涵蓋整張分頁（`blank_name_rows`／`other_name_rows` 恆 0）。
+每個 case 的期望值是**手算**（不是跑出來再貼）：每列寫明「顯示／不顯示」與原因。
+據實標明的刻意行為（各有測試釘住）：
+- 不規則的逗號（`1,05`）：P3 只認規則千分位，不規則的視為非數值而整列丟（不猜）。
+- JSON 布林：P3 當非數值（`float(True)` 會變 1.0）。
+- 組合名：P3 沒有「選定組合名」概念，計數涵蓋整張分頁。
+- `rows_dropped` 只有總數，不分原因（P3 來源到不了「空白 ticker／非數值／非正數／非有限值」的分項）。
 """
 from __future__ import annotations
 
-import dataclasses
 import json
 
 import pytest
 
-import src.data.portfolio.gsheet_portfolio as GSP
 from shared import sheet_readonly_oauth_policy as P
 from src.data.portfolio import sheet_readonly_client as C
 from tests.fixtures.sheet_readonly_fake_transport import HEADER_ROW, SYNTH_NOW, FakeTransport, make_config
@@ -25,11 +24,6 @@ from src.data.portfolio.sheet_readonly_client import HttpResponse
 NOW = lambda: SYNTH_NOW  # noqa: E731
 NAME = "核心"
 NAN, INF = float("nan"), float("inf")
-
-#: 比較的欄位（資料層 tally 的全部計數欄位；`sheet_data_rows`／`blank_rows` 也含）。
-COUNT_FIELDS = ("sheet_data_rows", "blank_rows", "blank_name_rows", "other_name_rows", "raw", "kept", "dropped_by_reason",
-                "kept_with_missing_value", "kept_non_finite", "kept_clean", "duplicate_source_rows", "duplicate_kept_rows",
-                "duplicate_tickers", "keep_blank", "status")
 
 
 def _tokens():
@@ -40,20 +34,6 @@ def p3_read(values) -> C.SheetReadResult:
     body = json.dumps({"values": values})                          # 允許 NaN／Infinity 字面（與 json.loads 對稱）
     t = FakeTransport().route("GET", P.URL_SHEETS_VALUES_PREFIX, HttpResponse(200, body))
     return C.read_portfolio_sheet(_tokens(), make_config(), t, now=NOW)
-
-
-class _FakeWorksheet:
-    def __init__(self, values):
-        self._values = values
-
-    def get_all_values(self):
-        return self._values
-
-
-def legacy_tally(monkeypatch, values) -> GSP.PortfolioReadTally:
-    """資料層的 tally 內部計算（同一張表；假 worksheet；⛔ 不連線、不走 OAuth／快取）。"""
-    monkeypatch.setattr(GSP, "_ws", lambda *, sheet_id=None, worksheet_name="portfolios": _FakeWorksheet(values))
-    return GSP._load_portfolio_tallied_rows(name=NAME, sheet_id="SYNTH", keep_blank=True)
 
 
 def grid(*rows):
@@ -87,67 +67,66 @@ CASES = {
 
 
 # ════════════════════════════════════════════════════════════════════
-# 等價：同一張表，P3 的 tally 與資料層 tally 逐欄相同
+# 手算期望：(顯示的 ticker 依序, rows_seen, rows_dropped)
 # ════════════════════════════════════════════════════════════════════
+EXPECTED = {
+    "clean": (["2330", "0050", "00878"], 3, 0),
+    "blank_lots_and_avg": (["2330", "0050", "2317"], 3, 0),                       # 空白格＝缺值，三列都留
+    "blank_ticker": (["2330"], 3, 2),                                            # 空白／全空白字元的 ticker → 丟
+    "non_numeric": (["2330"], 4, 3),                                             # x／y／「一張」→ 丟
+    "zero_and_negative": (["2330"], 5, 4),                                       # 有填但 0／負數 → 丟（只放寬「空白」）
+    "neg_inf": (["2330"], 3, 2),                                                 # -inf／-Infinity ≤ 0 → 丟
+    "nan_and_pos_inf_kept_and_counted": (["2330"], 4, 3),                        # nan／inf／1e999 不可顯示 → 不顯示但計入丟列
+    "duplicates_not_deduped_not_sorted": (["2330", "0050", "2330", "0050", "9999"], 5, 0),
+    "all_blank_rows_and_short_rows": (["2330", "0050"], 2, 0),                   # 整列空白（含 []）不算「列」
+    "native_json_numbers_and_unusual_cells": (["2330"], 5, 4),                   # 0／NaN／+inf／-inf 皆不顯示
+    "thousand_separators_and_underscores_and_exponent": (["A", "B", "C", "2330"], 4, 0),
+    "only_header": ([], 0, 0),
+    "mixed_everything": (["2330", "D", "2330", "00878"], 9, 5),
+}
+
+
 @pytest.mark.parametrize("case", sorted(CASES))
-def test_p3_tally_equals_legacy_tally_on_the_same_grid(monkeypatch, case):
-    values = CASES[case]
-    mine = p3_read(values).tally
-    theirs = legacy_tally(monkeypatch, values)
-    assert type(mine) is GSP.PortfolioReadTally                                   # 就是資料層的型別（日後 adapter 轉換直接吃）
-    for name in COUNT_FIELDS:
-        assert getattr(mine, name) == getattr(theirs, name), (case, name)
-    # 保留列逐列相同（含順序、含重複、含 NaN／+inf 的保留列）；NaN 不能用 == 比，改以 repr 比
-    assert repr([dict(x) for x in mine.rows]) == repr([{k: v for k, v in dict(x).items()} for x in theirs.rows])
+def test_hand_derived_expectations_for_every_case(case):
+    tickers, seen, dropped = EXPECTED[case]
+    res = p3_read(CASES[case])
+    assert [x["ticker"] for x in res.records] == tickers, case                   # 順序＝來源順序；不去重、不排序
+    assert (res.rows_seen, res.rows_dropped) == (seen, dropped), case
+    assert res.rows_seen - res.rows_dropped == len(res.records)                   # 丟列數＝讀到的列數 − 顯示的列數（一個恆等式，直接可驗）
 
 
-def test_equivalence_is_not_vacuous_the_mixed_case_exercises_every_counter(monkeypatch):
-    t = p3_read(CASES["mixed_everything"]).tally
-    assert t.status == "ok" and t.keep_blank is True
-    d = t.dropped
-    assert (d["blank_ticker"], d["non_numeric"], d["non_finite"], d["non_positive"], d["blank_value"]) == (1, 1, 1, 1, 0)
-    assert t.kept_with_missing_value == 1 and t.kept_non_finite == 1                      # 空白保留數、非有限（NaN）保留數
-    assert t.duplicate_source_rows == 2 and t.duplicate_tickers == ("2330",)
-    assert t.blank_rows == 1 and t.raw == 9 and t.sheet_data_rows == 10 and t.kept == 5
-    assert t.blank_name_rows == 0 and t.other_name_rows == 0                               # 沒有選定組合名：分區恆 0（未解，見模組說明）
+def test_every_case_has_a_hand_derived_expectation():
+    assert set(CASES) == set(EXPECTED)
 
 
-def test_identities_hold_for_every_case():
-    for values in CASES.values():
-        t = p3_read(values).tally
-        assert t.sheet_data_rows == t.blank_rows + t.blank_name_rows + t.other_name_rows + t.raw
-        assert t.raw == t.kept + sum(dict(t.dropped_by_reason).values())
-        assert t.kept == t.kept_clean + t.kept_with_missing_value + t.kept_non_finite == len(t.rows)
-
-
-# ════════════════════════════════════════════════════════════════════
-# 「不先壓成 rows、不去重、不排序、不預先過濾」
-# ════════════════════════════════════════════════════════════════════
-def test_tally_rows_are_not_deduped_not_sorted_and_keep_source_order():
-    res = p3_read(CASES["duplicates_not_deduped_not_sorted"])
-    assert [x["ticker"] for x in res.tally.rows] == ["2330", "0050", "2330", "0050", "9999"]
-    assert [x["ticker"] for x in res.records] == ["2330", "0050", "2330", "0050", "9999"]   # 顯示用也不去重、不排序
-    assert res.tally.duplicate_source_rows == 4 and res.tally.duplicate_kept_rows == 4 and res.tally.duplicate_tickers == ("0050", "2330")
-
-
-def test_non_finite_rows_stay_in_the_tally_but_never_in_the_displayable_records():
-    res = p3_read(CASES["nan_and_pos_inf_kept_and_counted"])
-    assert res.tally.kept_non_finite == 3 and res.tally.dropped["non_finite"] == 0
-    assert [x["ticker"] for x in res.tally.rows] == ["A", "B", "C", "2330"]                  # 資料層現況：只揭露、不過濾
-    assert [x["ticker"] for x in res.records] == ["2330"]                                    # 顯示層：非有限值不可出現
-    assert (res.rows_seen, res.rows_dropped) == (4, 3)                                       # 不顯示的列有計數，⛔ 不靜默
-
-
-def test_the_tally_covers_every_nonblank_row_not_only_the_displayable_ones():
+def test_the_mixed_case_is_not_vacuous():
     res = p3_read(CASES["mixed_everything"])
-    assert res.tally.raw == res.rows_seen == 9
-    assert len(res.records) == 4 and res.rows_dropped == 5                                   # 顯示 4 列：2330 ×2、D（缺張數）、00878；其餘 5 列不顯示
+    assert res.rows_seen == 9 and len(res.records) == 4 and res.rows_dropped == 5
+    assert [x["lots"] for x in res.records] == [3.0, None, 9.0, 5.0]               # D（空白張數）以 None 保留，不是 0
+
+
+# ════════════════════════════════════════════════════════════════════
+# 「不去重、不排序、不預先過濾」；非有限值不顯示
+# ════════════════════════════════════════════════════════════════════
+def test_records_are_not_deduped_not_sorted_and_keep_source_order():
+    res = p3_read(CASES["duplicates_not_deduped_not_sorted"])
+    assert [x["ticker"] for x in res.records] == ["2330", "0050", "2330", "0050", "9999"]
+    assert (res.rows_seen, res.rows_dropped) == (5, 0)
+
+
+def test_non_finite_rows_are_never_displayed_but_are_counted_as_dropped():
+    res = p3_read(CASES["nan_and_pos_inf_kept_and_counted"])
+    assert [x["ticker"] for x in res.records] == ["2330"]                         # 顯示層：非有限值不可出現
+    assert (res.rows_seen, res.rows_dropped) == (4, 3)                            # 不顯示的列有計數，⛔ 不靜默
+    for rec in res.records:
+        assert all(v is None or v == v and abs(v) != INF for v in (rec["lots"], rec["avg_price"]))
 
 
 def test_blank_cells_are_missing_values_not_zero():
     res = p3_read(CASES["blank_lots_and_avg"])
-    assert res.tally.kept_with_missing_value == 3 and res.tally.dropped["blank_value"] == 0
+    assert res.rows_dropped == 0 and len(res.records) == 3                        # 缺值 ≠ 不可顯示
     assert all(x["lots"] is None or x["lots"] > 0 for x in res.records) and res.records[0]["lots"] is None
+    assert [x["avg_price"] for x in res.records] == [600.0, None, None]
     assert not any(v == 0 for x in res.records for v in (x["lots"], x["avg_price"]) if v is not None)
 
 
@@ -155,44 +134,39 @@ def test_blank_cells_are_missing_values_not_zero():
 # 整張空表 vs 只有表頭（分開記錄）
 # ════════════════════════════════════════════════════════════════════
 @pytest.mark.parametrize("values", [[], [[]], [["", " "]], None])
-def test_whole_blank_sheet_is_recorded_as_empty_with_an_ok_zero_tally(values):
+def test_whole_blank_sheet_is_recorded_as_empty_with_zero_counts(values):
     t = FakeTransport().route("GET", P.URL_SHEETS_VALUES_PREFIX,
                               HttpResponse(200, json.dumps({"values": values} if values is not None else {})))
     res = C.read_portfolio_sheet(_tokens(), make_config(), t, now=NOW)
     assert res.header_state == "empty" and res.records == () and (res.rows_seen, res.rows_dropped) == (0, 0)
-    assert res.tally.status == "ok" and res.tally.raw == 0 and res.tally.rows == ()          # 與資料層一致：空表＝ok 且全 0
 
 
 def test_header_only_is_ok_with_zero_rows_and_is_distinguishable_from_a_whole_blank_sheet():
     header_only = p3_read([HEADER_ROW])
     blank = p3_read([])
     assert header_only.header_state == "ok" and blank.header_state == "empty"
-    assert header_only.tally.raw == 0 == blank.tally.raw                                     # 計數相同，所以「分開記錄」靠 header_state
-    assert dataclasses.replace(header_only.tally) == dataclasses.replace(blank.tally)
+    assert header_only.rows_seen == 0 == blank.rows_seen and header_only.records == () == blank.records   # 計數相同，所以「分開記錄」靠 header_state
 
 
 # ════════════════════════════════════════════════════════════════════
-# 據實標明的刻意差異（不是漂移）
+# 據實標明的刻意行為（不猜）
 # ════════════════════════════════════════════════════════════════════
-def test_deliberate_difference_irregular_commas_are_not_guessed_in_p3(monkeypatch):
-    values = grid(r("2330", "1", "1,05"))
-    mine = p3_read(values).tally
-    assert mine.kept == 0 and mine.dropped["non_numeric"] == 1                              # P3：不規則逗號不猜
-    legacy = legacy_tally(monkeypatch, values)
-    assert legacy.kept == 1 and dict(legacy.rows[0])["avg_price"] == 105                    # 資料層（gspread）：去掉所有逗號→105
+def test_irregular_commas_are_not_guessed_in_p3():
+    res = p3_read(grid(r("2330", "1", "1,05")))
+    assert res.records == () and (res.rows_seen, res.rows_dropped) == (1, 1)                # 不規則逗號不猜成 105：整列丟、計入丟列
 
 
-def test_deliberate_difference_json_booleans_are_not_numbers():
+def test_json_booleans_are_not_numbers():
     res = p3_read([HEADER_ROW, [NAME, "2330", True, 10, ""], [NAME, "0050", 1, False, ""]])
-    assert res.tally.kept == 0 and res.tally.dropped["non_numeric"] == 2 and res.records == ()
+    assert res.records == () and (res.rows_seen, res.rows_dropped) == (2, 2)                # TRUE 不是 1 張
 
 
-def test_deliberate_difference_no_portfolio_name_partition_whole_sheet_scope():
+def test_no_selected_portfolio_name_the_counts_cover_the_whole_sheet():
     values = grid(r("2330", name="甲"), r("0050", name="乙"), r("9999", name=""), r("1101", name="甲"))
     res = p3_read(values)
-    assert res.tally.raw == 4 and res.tally.blank_name_rows == 0 and res.tally.other_name_rows == 0
-    assert res.portfolio_names == ("甲", "乙") and res.unnamed_rows == 1                     # 只揭露：多組合與無名列（⛔ 不依名篩選）
-    # 資料層若指定組合「甲」，raw 會是 2；P3 沒有選定組合，故 raw 是 4（未解，見報告）
+    assert (res.rows_seen, res.rows_dropped) == (4, 0)                                       # 整張分頁：多組合加總，沒有依組合名篩選
+    assert [x["ticker"] for x in res.records] == ["2330", "0050", "9999", "1101"]
+    assert res.portfolio_names == ("甲", "乙")                                                # 只揭露涉及的組合名（無名列不入名單；⛔ 不依名篩選）
 
 
 # ════════════════════════════════════════════════════════════════════
@@ -220,14 +194,3 @@ def test_l1_network_failure_and_header_mismatch_and_expiry_raise_with_distinct_r
     with pytest.raises(C.SheetReadonlyError) as e:
         C.read_portfolio_sheet(C.HoldingsReadonlyTokens("T", expires_at=SYNTH_NOW + 10), make_config(), quiet, now=NOW)
     assert e.value.reason == P.REASON_TOKEN_EXPIRED and quiet.calls == []
-
-
-def test_schema_mismatch_tally_is_unknown_not_zero():
-    t = C.schema_mismatch_tally()
-    assert t.status == "schema_mismatch" and t.rows is None and t.raw is None and t.kept is None and t.dropped is None
-    assert t.sheet_data_rows is None and t.duplicate_tickers is None
-
-
-def test_tally_repr_never_prints_rows():
-    t = p3_read(CASES["clean"]).tally
-    assert "2330" not in repr(t) and "600.5" not in repr(t)                                 # rows 欄位 repr=False（資料層既有隱私設計）

@@ -1,4 +1,4 @@
-"""P3 個人持股唯讀接入 Phase 3 —— 讀取「結局」詞彙（L0）與 L3 完整讀取紀錄（`HoldingsReadRecord`）測試。
+"""P3 個人持股唯讀接入 Phase 3 —— 讀取「結局」詞彙（L0）與 L3 讀取紀錄（`HoldingsReadRecord`；結局＋原因碼＋簡單計數）測試。
 
 規格需求 2／3／4：
 - 原因碼與資料層分類一一對映、不得更粗（登入、權限、找不到、配額、網路、表頭不得合併）；
@@ -128,7 +128,7 @@ def test_requirement3_three_reclassifications():
         assert OUT.outcome_for_reason(reason) == OUT.OUTCOME_LOGIN_REQUIRED
     for reason in (R.REASON_NOT_CONFIGURED, R.REASON_DISABLED, R.REASON_CONFIG_INVALID):  # 未設定 ≠ other
         assert OUT.outcome_for_reason(reason) == OUT.OUTCOME_NOT_CONFIGURED != OUT.OUTCOME_OTHER
-    assert OUT.OUTCOME_EMPTY != OUT.OUTCOME_OK                                            # 整張空表 ≠ ok 的 0 列（0 列由 tally.raw == 0 表示）
+    assert OUT.OUTCOME_EMPTY != OUT.OUTCOME_OK                                            # 整張空表 ≠ ok 的 0 列（0 列由 rows_seen == 0 表示）
     assert "refresh" not in " ".join(OUT.ALL_OUTCOMES)                                    # P3 不用 refresh token：沒有「refresh 失敗」這一類
 
 
@@ -172,23 +172,19 @@ def test_unconfigured_leaves_no_session_record_but_the_reason_maps_to_not_config
         assert cfg is None and OUT.outcome_for_reason(why) == OUT.OUTCOME_NOT_CONFIGURED
 
 
-def test_ok_record_keeps_the_complete_tally_unfiltered_undeduped_unsorted():
+def test_ok_record_keeps_simple_counts_from_the_same_read():
     b, panel, _t = _read_scenario(values=[HEADER_ROW, ["甲", "2330", "1", "1", ""], ["甲", "0050", "", "9", ""],
                                           ["甲", "2330", "x", "1", ""], ["乙", "9999", "nan", "1", ""],
                                           ["", "", "", "", ""], ["甲", "", "1", "1", ""], ["甲", "2330", "2", "2", ""]])
     rec = SVC.read_record(b.session)
-    t = rec.tally
-    assert rec.outcome == OUT.OUTCOME_OK and type(t) is C.PortfolioReadTally and t.status == "ok" and t.keep_blank is True
-    assert [r["ticker"] for r in t.rows] == ["2330", "0050", "9999", "2330"]               # 不去重、不排序、含 NaN 保留列
-    assert t.raw == 6 and t.blank_rows == 1 and t.sheet_data_rows == 7 and t.kept == 4
-    assert t.dropped == {"blank_ticker": 1, "non_numeric": 1, "non_finite": 0, "non_positive": 0, "blank_value": 0}
-    assert t.kept_with_missing_value == 1 and t.kept_non_finite == 1
-    # 重複計數的語意同資料層：source＝含被丟棄列（x 那列也是 2330）、kept＝只算保留列
-    assert t.duplicate_source_rows == 3 and t.duplicate_kept_rows == 2 and t.duplicate_tickers == ("2330",)
-    assert (rec.portfolio_name_count, rec.unnamed_rows) == (1, 0)                           # 只揭露（可顯示列的組合名數、無名列數）
-    # 畫面看到的是可顯示的子集（非有限值、壞列不顯示、且有計數）
+    # 手算：非空白列 6（整列空白那列不算）；顯示 3 列（2330／0050［缺張數留 None］／2330）；不顯示 3 列＝x 非數值、nan 非有限、空白 ticker
+    assert (rec.outcome, rec.reason_code) == (OUT.OUTCOME_OK, None)
+    assert (rec.rows_seen, rec.rows_dropped) == (6, 3)
+    assert rec.portfolio_name_count == 1                                                    # 只揭露：可顯示列涉及的組合名數（乙只有 nan 那列，不顯示）
+    # 紀錄與畫面的計數出自同一次讀取，不得各算各的
+    assert (panel.read.rows_seen, panel.read.rows_dropped) == (rec.rows_seen, rec.rows_dropped)
     assert [r.ticker for r in panel.read.rows] == ["2330", "0050", "2330"]
-    assert panel.read.rows_seen == 6 and panel.read.rows_dropped == 3
+    assert not hasattr(rec, "tally") and not hasattr(rec, "unnamed_rows")                   # 撤回 tally 層：不留分類殘骸
 
 
 def test_empty_whole_sheet_and_header_only_are_recorded_separately():
@@ -196,14 +192,15 @@ def test_empty_whole_sheet_and_header_only_are_recorded_separately():
     bz, pz, _ = _read_scenario(values=[HEADER_ROW])
     re_, rz = SVC.read_record(be.session), SVC.read_record(bz.session)
     assert (re_.outcome, rz.outcome) == (OUT.OUTCOME_EMPTY, OUT.OUTCOME_OK)
-    assert re_.tally.raw == 0 == rz.tally.raw                                               # 計數相同，所以分開記錄靠結局
+    assert re_.rows_seen == 0 == rz.rows_seen and re_.rows_dropped == 0 == rz.rows_dropped   # 計數相同，所以分開記錄靠結局
     assert pe.read == dataclasses.replace(pz.read, read_at=pe.read.read_at)                  # 畫面兩者相同（都是已授權 0 列＝⬜ 資料未備）
 
 
-def test_header_mismatch_record_is_a_non_ok_unknown_tally_not_zero():
+def test_header_mismatch_record_has_unknown_counts_not_zero():
     b, _p, _t = SCENARIOS["header_mismatch"][0]()
-    t = SVC.read_record(b.session).tally
-    assert t.status == "schema_mismatch" and t.rows is None and t.raw is None and t.kept is None and t.dropped is None
+    rec = SVC.read_record(b.session)
+    assert (rec.outcome, rec.reason_code) == (OUT.OUTCOME_SCHEMA_MISMATCH, R.REASON_HEADER_MISMATCH)
+    assert (rec.rows_seen, rec.rows_dropped, rec.portfolio_name_count) == (None, None, None)   # 未知，不是 0
 
 
 def test_record_follows_the_current_state_through_reload_failure_recovery_and_logout():
@@ -216,7 +213,7 @@ def test_record_follows_the_current_state_through_reload_failure_recovery_and_lo
     failed = b.run(t)
     rec = SVC.read_record(b.session)
     assert failed.read.auth.state is S.ERROR and (rec.outcome, rec.reason_code) == (OUT.OUTCOME_OTHER, R.REASON_HTTP_5XX)
-    assert rec.tally is None                                                                # 前一次成功的列不會殘留在失敗紀錄裡
+    assert (rec.rows_seen, rec.rows_dropped, rec.portfolio_name_count) == (None, None, None)   # 前一次成功的計數不會殘留在失敗紀錄裡
     t._routes = [r for r in t._routes if r[0] != "GET"] + [("GET", VALUES_PREFIX, ok({"values": CLEAN_VALUES}))]
     failed.on_reload()
     assert b.run(t).read.auth.state is S.AUTHORIZED and SVC.read_record(b.session).outcome == OUT.OUTCOME_OK
@@ -269,29 +266,35 @@ def test_record_repr_and_session_values_carry_no_token_secret_email_sheet_id_or_
 # ════════════════════════════════════════════════════════════════════
 # 紀錄的不變量（型別層面放不進假資料）
 # ════════════════════════════════════════════════════════════════════
-def _ok_tally():
-    b, _p, _t = _read_scenario()
-    return SVC.read_record(b.session).tally
-
-
 @pytest.mark.parametrize("build", [
     lambda: SVC.HoldingsReadRecord("brand_new"),
     lambda: SVC.HoldingsReadRecord(OUT.OUTCOME_NOT_SELECTED, R.REASON_NOT_CONFIGURED),               # P3 不產生
     lambda: SVC.HoldingsReadRecord(OUT.OUTCOME_TAB_MISSING, R.REASON_HTTP_OTHER),
-    lambda: SVC.HoldingsReadRecord(OUT.OUTCOME_OK, None, None, 1, 0),                                # ok 沒有計數
-    lambda: SVC.HoldingsReadRecord(OUT.OUTCOME_OK, R.REASON_HTTP_401, _ok_tally(), 1, 0),            # ok 帶原因碼
-    lambda: SVC.HoldingsReadRecord(OUT.OUTCOME_OK, None, _ok_tally()),                               # ok 缺組合名數
-    lambda: SVC.HoldingsReadRecord(OUT.OUTCOME_EMPTY, None, _ok_tally(), 0, 0),                      # empty 但有列
+    lambda: SVC.HoldingsReadRecord(OUT.OUTCOME_OK),                                                   # ok 沒有計數
+    lambda: SVC.HoldingsReadRecord(OUT.OUTCOME_OK, R.REASON_HTTP_401, 1, 0, 1),                       # ok 帶原因碼
+    lambda: SVC.HoldingsReadRecord(OUT.OUTCOME_OK, None, 1, 0),                                       # ok 缺組合名數
+    lambda: SVC.HoldingsReadRecord(OUT.OUTCOME_OK, None, 1, 2, 1),                                    # 丟列數大於讀到的列數
+    lambda: SVC.HoldingsReadRecord(OUT.OUTCOME_OK, None, -1, 0, 0),                                   # 負數
+    lambda: SVC.HoldingsReadRecord(OUT.OUTCOME_OK, None, True, 0, 0),                                 # bool 不是計數
+    lambda: SVC.HoldingsReadRecord(OUT.OUTCOME_EMPTY, None, 1, 0, 0),                                 # empty 但有列
     lambda: SVC.HoldingsReadRecord(OUT.OUTCOME_LOGIN_REQUIRED),                                       # 非資料讀取沒有原因碼
     lambda: SVC.HoldingsReadRecord(OUT.OUTCOME_LOGIN_REQUIRED, R.REASON_HTTP_403),                    # 原因碼與結局不一致
-    lambda: SVC.HoldingsReadRecord(OUT.OUTCOME_PERMISSION_DENIED, R.REASON_HTTP_403, _ok_tally()),   # 失敗結局不得帶計數
-    lambda: SVC.HoldingsReadRecord(OUT.OUTCOME_NETWORK, R.REASON_NETWORK, None, 0, 0),               # 失敗結局的計數是未知，不是 0
-    lambda: SVC.HoldingsReadRecord(OUT.OUTCOME_SCHEMA_MISMATCH, R.REASON_HEADER_MISMATCH, _ok_tally()),
-    lambda: SVC.HoldingsReadRecord(OUT.OUTCOME_SCHEMA_MISMATCH, R.REASON_HEADER_MISMATCH, None),
+    lambda: SVC.HoldingsReadRecord(OUT.OUTCOME_PERMISSION_DENIED, R.REASON_HTTP_403, 1, 0, 1),        # 失敗結局不得帶計數
+    lambda: SVC.HoldingsReadRecord(OUT.OUTCOME_NETWORK, R.REASON_NETWORK, 0, 0, 0),                   # 失敗結局的計數是未知，不是 0
+    lambda: SVC.HoldingsReadRecord(OUT.OUTCOME_NETWORK, R.REASON_NETWORK, None, None, 0),
+    lambda: SVC.HoldingsReadRecord(OUT.OUTCOME_SCHEMA_MISMATCH, R.REASON_HEADER_MISMATCH, 1, 0, 1),   # 表頭不符：沒有任何計數
 ])
 def test_record_rejects_fabricated_combinations(build):
     with pytest.raises(ValueError):
         build()
+
+
+def test_record_accepts_the_legitimate_combinations():
+    ok_rec = SVC.HoldingsReadRecord(OUT.OUTCOME_OK, None, 3, 1, 1)
+    assert (ok_rec.rows_seen, ok_rec.rows_dropped, ok_rec.portfolio_name_count) == (3, 1, 1)
+    assert SVC.HoldingsReadRecord(OUT.OUTCOME_OK, None, 0, 0, 0).rows_seen == 0                     # 只有表頭
+    assert SVC.HoldingsReadRecord(OUT.OUTCOME_EMPTY, None, 0, 0, 0).outcome == OUT.OUTCOME_EMPTY      # 整張空表
+    assert SVC.HoldingsReadRecord(OUT.OUTCOME_SCHEMA_MISMATCH, R.REASON_HEADER_MISMATCH).rows_seen is None
 
 
 # ════════════════════════════════════════════════════════════════════
@@ -303,8 +306,7 @@ def test_negative_control_non_ok_l3_panel_has_no_rows_no_counts_and_never_author
     assert panel.read.auth.state is not S.AUTHORIZED
     assert panel.read.rows == () and (panel.read.rows_seen, panel.read.rows_dropped, panel.read.read_at) == (0, 0, None)
     rec = SVC.read_record(b.session)
-    assert rec.tally is None or (rec.tally.status != "ok" and rec.tally.rows is None and rec.tally.raw is None)
-    assert rec.portfolio_name_count is None and rec.unnamed_rows is None                      # 未知，不是 0
+    assert (rec.rows_seen, rec.rows_dropped, rec.portfolio_name_count) == (None, None, None)  # 未知，不是 0
     assert not any(k in b.session for k in (SVC._KEY_READ,))                                  # 沒有殘留的讀取結果
 
 
@@ -338,7 +340,7 @@ def test_negative_control_authorized_with_zero_rows_says_not_ready_never_zero_ho
 
 @pytest.mark.parametrize("status", [401, 403, 404, 429, 500, 400])
 def test_negative_control_l1_non_ok_http_returns_no_result_object(status):
-    from tests.test_p3_holdings_tally import FakeTransport, NOW, _tokens
+    from tests.test_p3_holdings_counts import FakeTransport, NOW, _tokens
     from src.data.portfolio.sheet_readonly_client import HttpResponse
     from tests.fixtures.sheet_readonly_fake_transport import make_config
     t = FakeTransport().route("GET", P.URL_SHEETS_VALUES_PREFIX, HttpResponse(status, '{"values": []}'))   # 就算本文是合法的空清單
@@ -347,10 +349,10 @@ def test_negative_control_l1_non_ok_http_returns_no_result_object(status):
 
 
 def test_l1_never_returns_an_empty_list_for_a_failed_read_even_with_a_valid_empty_body():
-    # 200＋合法本文的「空」不是失敗：它是 ok／empty 結局（有 tally、有 header_state）；失敗只會丟例外
-    from tests.test_p3_holdings_tally import p3_read
+    # 200＋合法本文的「空」不是失敗：它是 ok／empty 結局（有 header_state、計數 0）；失敗只會丟例外
+    from tests.test_p3_holdings_counts import p3_read
     res = p3_read([])
-    assert res.header_state == "empty" and res.tally.status == "ok" and res.records == ()
+    assert res.header_state == "empty" and res.records == () and (res.rows_seen, res.rows_dropped) == (0, 0)
 
 
 def test_the_account_of_vocabulary_is_consistent_with_the_sample_tickers():

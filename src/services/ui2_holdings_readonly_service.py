@@ -17,10 +17,11 @@
    失效（丟 token、不發請求）。401→失效；403／404／429／5xx 等→錯誤（**保留 token**，使用者可手動重讀）。⛔ 不重試迴圈。
 5. 登出＝丟 token＋盡力 revoke（失敗不阻擋）＋清掉私有 key。
 6. 回傳 `HoldingsPanel`（凍結；無 token）。
-7. **（Phase 3）保留完整讀取結局**：每次讀取另把 `HoldingsReadRecord`（讀取結局＋原因碼＋**完整** `PortfolioReadTally`：列數、五種丟列計數、
-   空白保留數、非有限值數、重複數；未去重、未排序、未預先過濾）放進 session 私有 key（`_KEY_RECORD`）。**畫面與 VM 不讀它**；
-   用途是 #1312 契約 §4 規定的將來路徑（持股健檢 Lens 經 OneBrain 持股讀取快照）——P3 現在不保留的資訊日後拿不回來。
+7. **（Phase 3）保留讀取結局**：每次讀取另把 `HoldingsReadRecord`（讀取結局＋原因碼＋**簡單計數**：`rows_seen`／`rows_dropped`／組合名數，
+   直接取自同一次讀取結果）放進 session 私有 key（`_KEY_RECORD`）。**畫面與 VM 不讀它**；用途是 #1312 契約 §4 規定的將來路徑
+   （持股健檢 Lens 經 OneBrain 持股讀取快照）——結局詞彙現在不保留，日後拿不回來。
    ⛔ 本檔不 import adapter（既有零 caller 守衛負責）；對映只存在於測試。取用：`read_record(session)`。
+   ⛔ 不呼叫、不複製資料層的計數分類（那一份的 SSOT 只在資料層；本檔計數只是同一次讀取結果的總數）。
    ⚠️ 未解：P3 沒有「選定組合名」概念（不憑空新增），計數涵蓋整張 `portfolios` 分頁的全部非空白列。
 
 AUTHORIZING（授權中）說明（據實）
@@ -34,7 +35,7 @@ AUTHORIZING（授權中）說明（據實）
 from __future__ import annotations
 
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime, timezone
 
 import streamlit as st
@@ -45,7 +46,7 @@ from shared.ui2_contract.holdings_auth import (
 )
 from shared.ui2_contract.holdings_panel import HoldingsPanel
 from shared.ui2_contract.holdings_read_outcome import (
-    ALL_OUTCOMES, OUTCOME_EMPTY, OUTCOME_LOGIN_REQUIRED, OUTCOME_OK, OUTCOME_SCHEMA_MISMATCH, OUTCOMES_DATA_READ,
+    ALL_OUTCOMES, OUTCOME_EMPTY, OUTCOME_LOGIN_REQUIRED, OUTCOME_OK, OUTCOMES_DATA_READ,
     OUTCOMES_NOT_PRODUCED, outcome_for_reason,
 )
 from src.data.portfolio import sheet_readonly_client as C
@@ -128,57 +129,51 @@ def _typed(sess, key, cls):
 # ════════════════════════════════════════════════════════════════════
 @dataclass(frozen=True)
 class HoldingsReadRecord:
-    """一次讀取（或讀取前就失敗）的完整結局。**不是畫面物件**；沒有 token 欄位。
+    """一次讀取（或讀取前就失敗）的結局。**不是畫面物件**；沒有 token 欄位、沒有持股列。
 
     - `outcome`：`holdings_read_outcome` 詞彙（與資料層 `READ_*`／`READ_ERROR_*` 一一對得上、不得更粗）。
     - `reason_code`：`holdings_reasons` 原因碼；`ok`／`empty`（完成了資料讀取）為 None，其餘必須有且與 `outcome` 對映一致。
-    - `tally`：**完整**的 `PortfolioReadTally`（`ok`／`empty`：資料層等價計數；`schema_mismatch`：非 ok 狀態、計數全為 UNKNOWN；其餘 None）。
-      ⛔ 任何非 `ok`／`empty` 的結局都**沒有**列、**沒有**計數＝未知不是 0；永遠不產生 `[]` 當成零持股。repr 不印它（含私人持股）。
-    - `portfolio_name_count`／`unnamed_rows`：只在完成資料讀取時有值；**只是揭露**（本階段沒有選定組合名，⛔ 不依組合名篩選）。
-      `portfolio_name_count` 是「可顯示列」涉及的相異組合名數。
-    ⚠️ `empty`（整張空表）與 `ok` 且 `tally.raw == 0`（只有表頭）**分開記錄**；兩者對 adapter 的哪個結局，契約 §C-1 待裁示，本檔不決定。
+    - `rows_seen`／`rows_dropped`／`portfolio_name_count`：只在完成資料讀取時有值（直接取自同一次讀取結果的簡單計數）；
+      其餘結局一律 None＝**未知，不是 0**，永遠不產生 `[]` 當成零持股。
+      `rows_seen`＝整張 `portfolios` 分頁全部非空白資料列（本階段沒有「選定組合名」，⛔ 不依組合名篩選）；
+      `rows_dropped`＝其中不可顯示的列數（只有總數，**不分原因**）；`portfolio_name_count`＝「可顯示列」涉及的相異組合名數。
+    ⚠️ `empty`（整張空表）與 `ok` 且 `rows_seen == 0`（只有表頭）**分開記錄**；兩者對 adapter 的哪個結局，契約 §C-1 待裁示，本檔不決定。
     """
 
     outcome: str
     reason_code: "str | None" = None
-    tally: "C.PortfolioReadTally | None" = field(default=None, repr=False)
+    rows_seen: "int | None" = None
+    rows_dropped: "int | None" = None
     portfolio_name_count: "int | None" = None
-    unnamed_rows: "int | None" = None
 
     def __post_init__(self) -> None:
+        counts = (self.rows_seen, self.rows_dropped, self.portfolio_name_count)
         if self.outcome not in ALL_OUTCOMES or self.outcome in OUTCOMES_NOT_PRODUCED:
             raise ValueError("HoldingsReadRecord.outcome 必須是 P3 會產生的結局詞彙")
         if self.outcome in OUTCOMES_DATA_READ:
             if self.reason_code is not None:
                 raise ValueError("完成資料讀取的結局不得帶原因碼")
-            if not isinstance(self.tally, C.PortfolioReadTally) or self.tally.status != "ok":
-                raise ValueError("ok／empty 結局必須帶 ok 狀態的計數")
-            if self.outcome == OUTCOME_EMPTY and self.tally.raw != 0:
-                raise ValueError("empty（整張空表）的計數必須是 0 列")
-            if not all(isinstance(v, int) and not isinstance(v, bool) and v >= 0
-                       for v in (self.portfolio_name_count, self.unnamed_rows)):
-                raise ValueError("ok／empty 結局必須帶非負的組合名數與無名列數")
+            if not all(isinstance(v, int) and not isinstance(v, bool) and v >= 0 for v in counts):
+                raise ValueError("ok／empty 結局必須帶非負的列數、丟列數與組合名數")
+            if self.rows_dropped > self.rows_seen:
+                raise ValueError("丟列數不得大於讀到的列數")
+            if self.outcome == OUTCOME_EMPTY and self.rows_seen != 0:
+                raise ValueError("empty（整張空表）的列數必須是 0")
             return
         if self.reason_code is None or outcome_for_reason(self.reason_code) != self.outcome:
             raise ValueError("非資料讀取結局必須帶與結局對映一致的原因碼")
-        if self.portfolio_name_count is not None or self.unnamed_rows is not None:
-            raise ValueError("非資料讀取結局不得帶組合名數或無名列數（未知不是 0）")
-        if self.outcome == OUTCOME_SCHEMA_MISMATCH:
-            if not isinstance(self.tally, C.PortfolioReadTally) or self.tally.status == "ok" or self.tally.raw is not None:
-                raise ValueError("schema_mismatch 必須帶非 ok 狀態、計數全為 UNKNOWN 的 tally")
-        elif self.tally is not None:
-            raise ValueError("只有資料讀取結局與 schema_mismatch 可以帶 tally")
+        if any(v is not None for v in counts):
+            raise ValueError("非資料讀取結局不得帶任何計數（未知不是 0）")
 
 
 def _failure_record(reason: str) -> HoldingsReadRecord:
-    outcome = outcome_for_reason(reason)
-    return HoldingsReadRecord(outcome, reason, C.schema_mismatch_tally() if outcome == OUTCOME_SCHEMA_MISMATCH else None)
+    return HoldingsReadRecord(outcome_for_reason(reason), reason)
 
 
 def _success_record(result: "C.SheetReadResult") -> HoldingsReadRecord:
     outcome = OUTCOME_EMPTY if result.header_state == "empty" else OUTCOME_OK
-    return HoldingsReadRecord(outcome, None, result.tally, portfolio_name_count=len(result.portfolio_names),
-                              unnamed_rows=result.unnamed_rows)
+    return HoldingsReadRecord(outcome, None, result.rows_seen, result.rows_dropped,
+                              portfolio_name_count=len(result.portfolio_names))
 
 
 def read_record(session=None) -> "HoldingsReadRecord | None":

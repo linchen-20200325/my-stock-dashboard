@@ -66,10 +66,10 @@ _L1_ALLOWED_MODULES = frozenset({
     "infra.oauth", "shared", "src.data.portfolio",
     "src.data.portfolio.oauth_nonce_store", "src.data.portfolio.gsheet_portfolio", "requests",
 })
-#: Phase 3：加入資料層既有的**純計數**入口（`tally_portfolio_records`／`PortfolioReadTally`／`READ_SCHEMA_MISMATCH`）；
-#: 仍禁止 `load_portfolio_tallied`（走 gspread／舊 OAuth）與任何 save_*／delete_*／_ws*（由 `_FORBIDDEN_NAME_RX` 另守）。
-_L1_GSHEET_PORTFOLIO_ALLOWED_NAMES = frozenset({"_HEADERS", "parse_portfolio_records", "tally_portfolio_records",
-                                                 "PortfolioReadTally", "READ_SCHEMA_MISMATCH"})
+#: 只准從 `gsheet_portfolio` 取表頭常數與純解析器。2026-12 撤回 tally 層後，`tally_portfolio_records`／`PortfolioReadTally`／
+#: `READ_SCHEMA_MISMATCH` **不再在白名單內**（收緊）；`load_portfolio_tallied`（走 gspread／舊 OAuth）與任何 save_*／delete_*／_ws*
+#: 仍禁止（由 `_FORBIDDEN_NAME_RX` 另守）。
+_L1_GSHEET_PORTFOLIO_ALLOWED_NAMES = frozenset({"_HEADERS", "parse_portfolio_records"})
 _L1_INFRA_OAUTH_ALLOWED_NAMES = frozenset({"OAuthError", "generate_state", "sanitize_error_code"})
 _L1_PORTFOLIO_PKG_ALLOWED_NAMES = frozenset({"oauth_nonce_store"})
 _L1_SHARED_ALLOWED_NAMES = frozenset({"sheet_readonly_oauth_policy"})
