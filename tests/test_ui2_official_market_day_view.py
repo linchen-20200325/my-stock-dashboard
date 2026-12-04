@@ -64,6 +64,11 @@ def row(d: date, taiex="21000.50", chg="-123.45"):
     return {"Date": roc(d), "TradeVolume": VOLUME_MARK, "TradeValue": "55555555555", "Transaction": "1234567", "TAIEX": taiex, "Change": chg}
 
 
+def ohlc_row(d: date, o="20900.10", h="21100.00", lo="20800.00", c="21000.50"):
+    """MI_5MINS_HIST 合成一列（收盤預設與 `row()` 的 TAIEX 一致＝同日收盤對帳通過）。"""
+    return {"Date": roc(d), "OpeningIndex": o, "HighestIndex": h, "LowestIndex": lo, "ClosingIndex": c}
+
+
 class FakeResp:
     def __init__(self, status=200, payload=None):
         chunk = json.dumps(payload).encode("utf-8") if not isinstance(payload, bytes) else payload
@@ -108,11 +113,11 @@ def world(monkeypatch):
     monkeypatch.setattr(st, "context", _Ctx(_sh(hdrs["v"])), raising=False)
     monkeypatch.setattr(st, "get_option", lambda k: bind["v"] if k == "server.address" else real_get_option(k))
     fetches: list[str] = []
-    responses = {"v": FakeResp(payload=[row(_last_weekday_before_today())])}
+    responses = {"v": FakeResp(payload=[row(_last_weekday_before_today())]), "ohlc": FakeResp(payload=[ohlc_row(_last_weekday_before_today())])}
 
     def fake_transport(url, *, headers, timeout):
         fetches.append(url)
-        return responses["v"]
+        return responses["ohlc"] if url == client.URL_MI_5MINS_HIST else responses["v"]
 
     monkeypatch.setattr(client, "_default_transport", fake_transport)
     monkeypatch.setattr(svc, "_DEFAULT_STATE", svc.MarketDayState())
@@ -311,7 +316,7 @@ class TestFlagOnEventDriven:
 
     def test_click_reads_exactly_once_and_shows_official_raw_values(self, world):
         at = click(app())
-        assert len(world.reads()) == 1 and len(world.fetches) == 1 and world.fetches == [client.URL_FMTQIK]
+        assert len(world.reads()) == 1 and len(world.fetches) == 2 and world.fetches == [client.URL_FMTQIK, client.URL_MI_5MINS_HIST]
         html = block_html(at)
         text = visible(html)
         d = _last_weekday_before_today()
@@ -356,24 +361,24 @@ class TestFlagOnEventDriven:
         assert "收盤指數" in full_text(at)
         at.run(timeout=60)                                               # 任何下一次 rerun
         assert "收盤指數" not in full_text(at) and "21,000.50" not in full_text(at)
-        assert len(world.reads()) == 1 and len(world.fetches) == 1       # 沒有自動重讀
+        assert len(world.reads()) == 1 and len(world.fetches) == 2       # 沒有自動重讀（2＝點按那一輪的 FMTQIK＋開高低收）
         at.radio(key="ui2_page").set_value(P4_HOLD).run(timeout=60)
         at.radio(key="ui2_page").set_value(P4_MARKET).run(timeout=60)
         assert "收盤指數" not in full_text(at)
-        assert len(world.reads()) == 1 and len(world.fetches) == 1
+        assert len(world.reads()) == 1 and len(world.fetches) == 2
         assert at.button(key=BUTTON_KEY).label == "讀取一次大盤資料"          # 回來後仍是按鈕，等使用者明示
 
     def test_clicking_again_is_a_read_request_but_the_memo_prevents_a_second_fetch(self, world):
         at = click(app())
         click(at)
         click(at)
-        assert len(world.reads()) == 3 and len(world.fetches) == 1
+        assert len(world.reads()) == 3 and len(world.fetches) == 2
         assert "收盤指數 21,000.50 點" in full_text(at)
 
     def test_two_independent_sessions_share_the_process_memo(self, world):
         a = click(app())
         b = click(app())
-        assert len(world.fetches) == 1
+        assert len(world.fetches) == 2
         assert "收盤指數 21,000.50 點" in full_text(a) and "收盤指數 21,000.50 點" in full_text(b)
 
     def test_nothing_is_stored_in_session_state_cache_or_files(self, world, tmp_path, monkeypatch):
@@ -409,7 +414,7 @@ class TestFlagOnEventDriven:
         assert at.button(key=BUTTON_KEY).label == "讀取一次大盤資料"
         click(at)
         assert "收盤指數 21,000.50 點" in full_text(at)
-        assert len(world.fetches) == 1
+        assert len(world.fetches) == 2
 
     def test_the_existing_twii_card_and_the_kbar_are_untouched_by_the_click(self, world):
         at = app()
@@ -841,3 +846,43 @@ class TestBoundaries:
 
     def test_session_keys_are_ui2_prefixed_module_constants(self):
         assert market_view.KEY_MARKET_DAY_READ == BUTTON_KEY and market_view.KEY_MARKET_DAY_BOX.startswith("ui2_")
+
+
+# ═════════════════════ O-1b：第二行「開盤 xx｜最高 xx｜最低 xx」（r12-B 線框；r21 字樣）═════════════════════
+def _ohlc_row_html(html: str) -> str:
+    m = re.search(r'<div class="ui2-row" data-ui2-md-field="ohlc">.*?</div></div>', html)
+    assert m, html
+    return m.group(0)
+
+
+class TestOhlcLine:
+    def test_success_shows_the_second_line_with_official_values_and_the_candidate_credit(self, world):
+        html = block_html(click(app()))
+        text = visible(html)
+        d = _last_weekday_before_today().isoformat()
+        assert visible(_ohlc_row_html(html)) == "開盤 20,900.10｜最高 21,100.00｜最低 20,800.00"
+        assert "收盤指數 21,000.50 點" in text and MD.source_credit(d) in text and MD.source_credit_ohlc(d) in text
+        assert MD.TEXT_SCOPE_NOTE in text and text.index("僅開高低收，不含成交量金額") < text.index("僅單日，不含走勢")
+        assert html.index('data-ui2-md-field="close"') < html.index('data-ui2-md-field="ohlc"') < html.index('data-ui2-md-field="as_of"')
+        assert VOLUME_MARK not in text
+
+    @pytest.mark.parametrize("bad", [
+        FakeResp(status=503, payload=[]),
+        FakeResp(payload=[]),
+        FakeResp(payload=[{"Date": "x", "OpeningIndex": "1", "HighestIndex": "1", "LowestIndex": "1", "ClosingIndex": "1"}]),
+        FakeResp(payload=[ohlc_row(_last_weekday_before_today(), c="21001.00")]),                    # 收盤對帳不符
+    ])
+    def test_failed_ohlc_shows_undeterminable_and_leaves_the_close_line_unchanged(self, world, bad):
+        world.responses["ohlc"] = bad
+        html = block_html(click(app()))
+        text = visible(html)
+        row_text = visible(_ohlc_row_html(html))
+        assert "⬜ 無法判定" in row_text and not re.search(r"\d", row_text)                           # 該行沒有任何數字、不補 0
+        assert "收盤指數 21,000.50 點" in text and "漲跌點數 -123.45" in text.replace("  ", " ")
+        assert MD.SOURCE_CREDIT_OHLC_FMT.split("{")[0] not in text                                     # 無開高低收來源列
+        assert MD.source_credit(_last_weekday_before_today().isoformat()) in text
+
+    def test_total_requests_for_one_click_are_exactly_two_and_repeats_add_none(self, world):
+        at = click(app())
+        click(at)
+        assert world.fetches == [client.URL_FMTQIK, client.URL_MI_5MINS_HIST]

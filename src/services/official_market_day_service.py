@@ -1,13 +1,23 @@
-"""src/services/official_market_day_service.py — 「大盤當日資料」單日官方事實的 L3 薄服務（R23.162 客戶核准 O-1a；**正式 caller 恰此一檔**）。
+"""src/services/official_market_day_service.py — 「大盤當日資料」單日官方事實的 L3 薄服務（R23.162 客戶核准 O-1a；O-1b 開高低收擴充；**正式 caller 恰此一檔**）。
 
 核准範圍（c7352046385 逐字）：「核准O-1a方案、正式單一caller、DEC-181本機隔離單次取數例外、線框與Copy及DG-PIT單日原值用途，依原Gate交B施工。」
 ==========================================================================================================================================
-- **唯一**呼叫 #1306 的 L1 `twse_openapi_client.fetch_endpoint('fmtqik')` 的 production 檔（AST 形狀鎖：`tests/test_twse_openapi_no_production_caller.py`）；
-  只取 FMTQIK 一個端點；⛔ 開高低收（OHLC）端點與兩端點對帳（O-1b 另批）；⛔ 客戶 CSV 路徑。
+- **唯一**呼叫 #1306 的 L1 `twse_openapi_client.fetch_endpoint(...)` 的 production 檔（AST 形狀鎖：`tests/test_twse_openapi_no_production_caller.py`）。
 - 只由 `app_ui2.py`（L6）在**隔離本機旗標＋loopback＋非託管**成立時注入、只由使用者在畫面上按下明示按鈕那一輪呼叫；
   ⛔ 排程／常駐／自動重讀／公開 Cloud／落盤／本地快取檔／session 持久／`real_feed` 接線（rerun 隱式取數）。
-- 只輸出**單日**官方原值（收盤指數、官方漲跌點數、資料日、抓取時間）；⛔ 成交量／成交金額（單位官方未載；VM 連欄位都沒有）、
-  ⛔ 自算漲跌幅／前日比、⛔ 與任何既有卡（Yahoo／parquet）算差值、⛔ 假 OHLC／20／60 日 K。
+- 只輸出**單日**官方原值（收盤指數、官方漲跌點數、資料日、抓取時間；O-1b 另加同日開盤／最高／最低）；⛔ 成交量／成交金額（單位官方未載；VM 連欄位都沒有）、
+  ⛔ 自算漲跌幅／前日比、⛔ 與任何既有卡（Yahoo／parquet）算差值、⛔ 假 OHLC／20／60 日 K、⛔ 客戶 CSV 路徑。
+
+═══ O-1b（客戶 r19 c7396754377 核准 B；r20 c7400329499 權利；r21 c7400341588 Copy；旗標預設關，**不**授權 production 啟用或公開部署）═══
+DEC-181 窄例外由「一次明示點按 1 端點 1 請求」擴為「**FMTQIK 與開高低收端點各 1 請求、每次明示點按總計至多 2 次**」。順序與規則（逐條，皆有測試）：
+1. **先 FMTQIK、後開高低收**。FMTQIK 沒有可顯示的收盤（失敗／空／無效／範圍外／被拒絕／冷卻中）→ **不發**第二個請求（沒有收盤就沒有可對帳的東西；也不讓失敗放大成 2 次請求）。
+2. 兩個端點各自一份 memo／冷卻／L1 失敗冷卻：**每端點同一台北日期成功後不再發請求**。收盤已入 memo、開高低收尚未成功時，之後的點按**只**重試開高低收端點
+   （受 L1 冷卻與本檔內容冷卻限制），收盤 memo **不受影響、不被覆寫**（「已入 memo 的收盤列不得被破壞」）。
+3. **對帳**：`pair_facts_and_ohlc`（L1 既有純函式；兩者皆 OK、最新資料日相同、所有共同日期 `math.isclose(TAIEX, ClosingIndex, abs_tol=0.005)`）通過才顯示開高低；
+   日期不同／對帳不符／任一端失敗／字串值缺／顯示範圍外／位數無法證明 → 開高低收子態**「無法判定」**（⬜），**收盤列照舊顯示**；失敗不當 0、不補值。
+4. **當日停止（`rejected_days`，以日為鍵）＝任一端點被拒絕（403／429）當日兩端點皆停**（保守，保留）。收盤已入 memo 時，當日停止後點按回**收盤列（開高低收無法判定）**，零請求。
+5. 連按／併發：單飛鎖內「查 memo → 查當日停止 → 查冷卻 → 取數 → 寫 memo」；總 GET 數＝每端點至多 1（成功後 0）。取不到鎖者立即回「收盤 memo（若有）或固定失敗態」，不取數、不等待。
+⚠️ 對 Y1／Y2／429／日鍵／鎖／raw 精度／白名單**沒有任何放寬**：L1 `twse_openapi_client` 一字未動；本檔仍不接受 transport／時鐘／冷卻參數；每個端點仍恰一個呼叫點、無迴圈／遞迴包覆、不自動重試。
 
 ═══ 判定順序（固定；先失敗者勝；每次呼叫都重驗，無快取）═══
  0. 型別：`request` 非 `MarketDayRequest` → TypeError；`proof` 非 `LocalProof`、`environ` 非 Mapping、`cwd`／`repo_root` 非 str／PathLike、
@@ -67,10 +77,11 @@ from shared.ui2_contract.official_market_day import (
     ENV_FLAG_OFFICIAL_MARKET_DAY, FLAG_ENABLED_VALUE, OP_PROBE, OP_READ, REASON_BAD_REQUEST, REASON_BIND_NOT_LOOPBACK,
     REASON_HOST_NOT_LOOPBACK, REASON_HOSTED_RUNTIME, REASON_NO_REQUEST_CONTEXT, REASON_NOT_ENABLED,
     REASON_PROXY_HEADERS_PRESENT, MarketDayRequest, MarketDayResponse, OfficialMarketDayVM, close_in_display_range,
-    format_points, source_credit,
+    format_points, source_credit, source_credit_ohlc,
 )
 from src.data.stock.twse_market_day import (
-    ENDPOINT_FMTQIK, STATE_FETCH_FAILED, STATE_NO_DATA, STATE_OK, TwseMarketDayResult, result_from_fetch,
+    ENDPOINT_FMTQIK, ENDPOINT_MI_5MINS_HIST, STATE_FETCH_FAILED, STATE_NO_DATA, STATE_OK, TwseMarketDayResult, pair_facts_and_ohlc,
+    result_from_fetch,
 )
 from src.data.stock.twse_openapi_client import COOLDOWN_MAX_SECONDS, ERR_REJECTED, fetch_endpoint
 
@@ -101,16 +112,21 @@ _OK = None
 class MarketDayState:
     """行程內狀態（**只在記憶體**）：成功 memo、單飛鎖、當日停止、「取到但內容不可用」的冷卻。測試請注入自己的實例以隔離。
 
-    - `memo`：鍵＝（端點, 台北日期 ISO）→ `OfficialMarketDayVM`（成功結果；不可變）。
+    - `memo`：鍵＝（FMTQIK 端點, 台北日期 ISO）→ `OfficialMarketDayVM`（**收盤列**；成功結果；不可變；`ohlc_state` 恆為 UNDETERMINABLE）。⚠️ 此 dict 只放收盤列，其語意與 O-1a 相同。
+    - `facts_memo`：同鍵 → 該收盤列所依據的、已通過 L1 驗證的 FMTQIK 結果（`TwseMarketDayResult`；之後只重試開高低收端點時，對帳需要它；不對外顯示）。
+    - `ohlc_memo`：鍵＝（開高低收端點, 台北日期 ISO）→ **收盤＋開高低收**都已驗證對帳通過的 `OfficialMarketDayVM`（成功後同日不再發任何請求）。
     - `rejected_days`：L1 回 `rejected`（含 403、429）的台北日期 ISO 集合（日鍵＝該失敗 `fetched_at` 的台北日，見 `_rejection_stop_days`）；
-      該日不再發任何 GET，換日（新日期不在集合內）才解除；舊日期隨每次寫入清除（有界，至多兩筆）。
-    - `content_cooldown`：本檔的冷卻（`no_data`／`invalid_data`／顯示範圍外），沿用同一個共用元件與遞增上限。
-    - `lock`：單飛鎖。**非阻塞**取鎖：已有別的 session 在取數時，其他 session **立即**回固定失敗態（不等待、不取數）。
+      **任一端點被拒＝該日兩端點皆不再發 GET**，換日（新日期不在集合內）才解除；舊日期隨每次寫入清除（有界，至多兩筆）。
+    - `content_cooldown`：本檔的冷卻（`no_data`／`invalid_data`／顯示範圍外／對帳不符），沿用同一個共用元件與遞增上限；鍵含端點，兩端點各自計。
+    - `lock`：單飛鎖。**非阻塞**取鎖：已有別的 session 在取數時，其他 session **立即**回固定失敗態或（已有收盤 memo 時）收盤列（不等待、不取數）。
+    換日時三個 memo 一併清除舊日期。
     """
 
     def __init__(self, *, content_cooldown: FailCooldown | None = None) -> None:
         self.lock = threading.Lock()
         self.memo: dict[tuple[str, str], OfficialMarketDayVM] = {}
+        self.facts_memo: dict[tuple[str, str], TwseMarketDayResult] = {}
+        self.ohlc_memo: dict[tuple[str, str], OfficialMarketDayVM] = {}
         self.rejected_days: set[str] = set()
         self.content_cooldown = (content_cooldown if content_cooldown is not None
                                  else FailCooldown(seconds=FAIL_COOLDOWN_SEC, max_seconds=COOLDOWN_MAX_SECONDS))
@@ -273,27 +289,66 @@ def _clock_failure_vm(reason: str) -> OfficialMarketDayVM:
     return _empty_vm(JudgementState.UNDETERMINABLE if reason == _CLOCK_IMPLAUSIBLE else FieldState.UNAVAILABLE)
 
 
+def _with_ohlc(close: OfficialMarketDayVM, open_text: str, high_text: str, low_text: str, ohlc_source_text: str) -> OfficialMarketDayVM:
+    """收盤列＋開高低收（OK）。收盤欄逐欄照搬，不重算、不改。"""
+    return OfficialMarketDayVM(
+        state=close.state, close_text=close.close_text, change_text=close.change_text, as_of=close.as_of,
+        fetched_at_text=close.fetched_at_text, source_text=close.source_text, stale_days=close.stale_days,
+        ohlc_state=FieldState.OK, open_text=open_text, high_text=high_text, low_text=low_text, ohlc_source_text=ohlc_source_text)
+
+
+def _ohlc_overlay(close: OfficialMarketDayVM, paired) -> OfficialMarketDayVM | None:
+    """對帳結果 → 「收盤＋開高低收」VM；任何無法證明的情形 → None（呼叫端回**收盤列**、開高低收「無法判定」；⛔ 補 0、⛔ 猜）。
+
+    必須同時成立：配對狀態 OK（兩端 OK、同一資料日、所有共同日期收盤對帳通過）；配對的資料日＝收盤列的資料日（縱深）；
+    開／高／低皆有 L1 字串值（沒有就無法證明顯示未丟位數）且在顯示範圍內；`format_points` 對三者都不 raise。"""
+    if paired.state != STATE_OK or paired.ohlc is None or paired.ohlc.date.isoformat() != close.as_of:
+        return None
+    o = paired.ohlc
+    raws = (o.open_raw_text, o.high_raw_text, o.low_raw_text)
+    pts = (o.open_points, o.high_points, o.low_points)
+    if any(r is None for r in raws) or not all(close_in_display_range(v) for v in pts):
+        return None
+    try:
+        texts = [format_points(v, raw_text=r) for v, r in zip(pts, raws)]
+        credit = source_credit_ohlc(close.as_of)
+        return _with_ohlc(close, texts[0], texts[1], texts[2], credit)
+    except ValueError:
+        return None
+
+
 def _read(state: MarketDayState, injected_now: datetime | None) -> OfficialMarketDayVM:
-    """先走**免鎖快路徑**（已有成功 memo、或本日已被拒絕：只讀、不取數、不碰鎖，所以不會與取數中的 session 互相擋住），
-    否則**非阻塞**取鎖：取不到＝別的 session 正在取數 → **立即**回固定失敗態（不等待、不取數）；鎖不可用也一樣。"""
+    """先走**免鎖快路徑**（只讀、不取數、不碰鎖，所以不會與取數中的 session 互相擋住）：
+    ① 「收盤＋開高低收」已入 memo → 回它；② 收盤已入 memo 且本日已被拒絕 → 回**收盤列**（⚠️ 順序：memo 先於當日停止，已取得的收盤不得被「讀取失敗」蓋掉）；
+    ③ 沒有收盤 memo 且本日已被拒絕 → 固定失敗態。其餘才**非阻塞**取鎖：取不到＝別的 session 正在取數 → **立即**回（收盤 memo 若有，否則）固定失敗態（不等待、不取數）；鎖不可用也一樣。"""
     cd = _clock_day(injected_now)
     if isinstance(cd, str):
         return _clock_failure_vm(cd)
-    hit = state.memo.get((ENDPOINT_FMTQIK, cd[1]))
-    if hit is not None:
-        return hit
-    if cd[1] in state.rejected_days:
-        return _empty_vm(FieldState.UNAVAILABLE)
+    day = cd[1]
+    full = state.ohlc_memo.get((ENDPOINT_MI_5MINS_HIST, day))
+    if full is not None:
+        return full
+    close = state.memo.get((ENDPOINT_FMTQIK, day))
+    fallback = close if close is not None else _empty_vm(FieldState.UNAVAILABLE)
+    if day in state.rejected_days:
+        return fallback
     try:
         acquired = state.lock.acquire(blocking=False)                # 單飛；⛔ 不阻塞：一次壞回應不得讓所有 session 的按鈕一起卡住
     except Exception:                                                # noqa: BLE001 — 鎖不可用（被換成壞物件等）
-        return _empty_vm(FieldState.UNAVAILABLE)
+        return fallback
     if not acquired:
-        return _empty_vm(FieldState.UNAVAILABLE)
+        return fallback
     try:
         return _read_locked(state, injected_now)
     finally:
         state.lock.release()
+
+
+def _purge_other_days(state: MarketDayState, day: str) -> None:
+    """換日：舊台北日期的三個 memo 一併清除（有界）。"""
+    for memo in (state.memo, state.facts_memo, state.ohlc_memo):
+        for old in [k for k in memo if k[1] != day]:
+            del memo[old]
 
 
 def _read_locked(state: MarketDayState, injected_now: datetime | None) -> OfficialMarketDayVM:
@@ -301,12 +356,22 @@ def _read_locked(state: MarketDayState, injected_now: datetime | None) -> Offici
     if isinstance(cd, str):
         return _clock_failure_vm(cd)
     today, day = cd
+    full = state.ohlc_memo.get((ENDPOINT_MI_5MINS_HIST, day))
+    if full is not None:
+        return full                                                # 收盤＋開高低收都已入 memo：不再打上游
+    close = state.memo.get((ENDPOINT_FMTQIK, day))
+    if close is None:
+        if day in state.rejected_days:
+            return _empty_vm(FieldState.UNAVAILABLE)               # 被拒絕（403／429 等）：本行程當日不再發任何 GET
+        close = _read_close_locked(state, today, day)
+        if not close.has_value:
+            return close                                           # 沒有收盤就不發第二個請求
+    return _read_ohlc_locked(state, today, day, close)
+
+
+def _read_close_locked(state: MarketDayState, today: date, day: str) -> OfficialMarketDayVM:
+    """FMTQIK 一個請求（沿 O-1a 規則不變）：成功且可顯示 → 收盤列入 `memo`（連同 `facts_memo`）；否則回對應的無值態。"""
     key = (ENDPOINT_FMTQIK, day)
-    hit = state.memo.get(key)
-    if hit is not None:
-        return hit                                                 # 成功 memo：不再打上游
-    if day in state.rejected_days:
-        return _empty_vm(FieldState.UNAVAILABLE)                   # 被拒絕（403／429 等）：本行程當日不再發任何 GET
     prev, gen = state.content_cooldown.begin(key)
     if prev is not NO_HIT:
         return prev                                                # 取到但內容不可用的冷卻：回同一份、不重打
@@ -322,13 +387,49 @@ def _read_locked(state: MarketDayState, injected_now: datetime | None) -> Offici
         return _empty_vm(FieldState.UNAVAILABLE)
     vm = _vm_from_result(result, today)
     if vm.has_value:
-        for old in [k for k in state.memo if k[1] != key[1]]:      # 換日：舊台北日期的 memo 清除
-            del state.memo[old]
+        _purge_other_days(state, day)                              # 換日：舊台北日期的 memo 清除
         state.memo[key] = vm
+        state.facts_memo[key] = result
         state.content_cooldown.success(key)
     elif result.state != STATE_FETCH_FAILED:                       # 抓取失敗由 L1 冷卻／當日停止負責；其餘（空／無效／範圍外）走本檔冷卻
         state.content_cooldown.fail(key, gen, vm)
     return vm
+
+
+def _read_ohlc_locked(state: MarketDayState, today: date, day: str, close: OfficialMarketDayVM) -> OfficialMarketDayVM:
+    """開高低收端點一個請求，並與已入 memo 的 FMTQIK 結果對帳。**無論結果如何都回得出收盤列**：任何失敗、拒絕、冷卻、對帳不符 → 回 `close`（開高低收「無法判定」）；
+    只有對帳通過才回「收盤＋開高低收」並入 `ohlc_memo`。⛔ 不改動、不移除 `memo` 內的收盤列。"""
+    if day in state.rejected_days:
+        return close                                               # 當日停止（任一端點被拒＝兩端點皆停）
+    key = (ENDPOINT_MI_5MINS_HIST, day)
+    prev, gen = state.content_cooldown.begin(key)
+    if prev is not NO_HIT:
+        return close                                               # 本檔的冷卻（空／無效／範圍外／對帳不符）：不重打
+    fetch = fetch_endpoint(ENDPOINT_MI_5MINS_HIST)
+    if not fetch.ok and fetch.error_code in DAY_STOP_ERROR_CODES:
+        stop = _rejection_stop_days(fetch, today)
+        state.rejected_days = {d for d in state.rejected_days if d == day} | stop
+    if fetch.from_cooldown:                                        # L1 冷卻複本：沒有打上游
+        return close
+    try:
+        result = result_from_fetch(fetch, today=today)
+    except ValueError:                                             # L1 契約被破壞（不應發生）：開高低收無法判定，收盤照舊
+        return close
+    if result.state == STATE_FETCH_FAILED:                         # 抓取失敗由 L1 冷卻／當日停止負責
+        return close
+    overlay = None
+    facts = state.facts_memo.get((ENDPOINT_FMTQIK, day))
+    if result.state == STATE_OK and facts is not None:
+        try:
+            overlay = _ohlc_overlay(close, pair_facts_and_ohlc(facts, result, today=today))
+        except ValueError:                                         # 配對引數不合（不應發生）：無法證明 → 無法判定
+            overlay = None
+    if overlay is None:                                            # 空／無效／範圍外／日期不同／對帳不符：走本檔冷卻，不入 memo
+        state.content_cooldown.fail(key, gen, close)
+        return close
+    state.ohlc_memo[key] = overlay
+    state.content_cooldown.success(key)
+    return overlay
 
 
 def run_official_market_day(request: MarketDayRequest, *, environ: Mapping[str, str] | None = None, now: datetime | None = None,

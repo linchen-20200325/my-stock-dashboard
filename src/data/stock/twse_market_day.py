@@ -171,12 +171,21 @@ class MarketFactsRow:
 
 @dataclass(frozen=True)
 class IndexOhlcRow:
-    """MI_5MINS_HIST 單日列（加權指數，點）。"""
+    """MI_5MINS_HIST 單日列（加權指數，點）。
+
+    O-1b（客戶 r19 c7396754377 核准；**純新增、不改既有欄位語意**，仿 `MarketFactsRow`）：`open_raw_text`／`high_raw_text`／`low_raw_text` 是這三個欄位
+    在 **JSON 解碼後的字串值**（官方給字串＝該字串；官方給 JSON 數字＝該數字的字面文字）。⚠️ 它**不是**位元組級原文，也**不**聲稱與官方畫面逐字相同——
+    只讓下游能回頭檢查 float 轉換**有沒有丟掉位數**，並讓 L3 不走「只有 float」的顯示路徑（沒有字串值就 fail closed）。
+    `compare=False`：不參與相等／雜湊，故既有以 float 欄位比對的行為與測試不變。手工建構（未經解析）時為 `None`。
+    收盤欄（`close_points`）不帶字串值：畫面上的收盤取自 FMTQIK（帶字串值），本欄只用於與 FMTQIK 的 TAIEX 對帳（`math.isclose`，不顯示）。"""
     date: date
     open_points: float
     high_points: float
     low_points: float
     close_points: float
+    open_raw_text: str | None = field(default=None, compare=False)
+    high_raw_text: str | None = field(default=None, compare=False)
+    low_raw_text: str | None = field(default=None, compare=False)
 
 
 def _require_utc(dt: Any, label: str) -> datetime:
@@ -450,7 +459,8 @@ def parse_market_day(endpoint_id: str, raw: Any, *, today: date, fetched_at: dat
                 rows.append(MarketFactsRow(date=d, **vals, taiex_close_raw_text=_raw_text_of(item["TAIEX"]),
                                            change_raw_text=_raw_text_of(item["Change"])))
             else:
-                rows.append(IndexOhlcRow(date=d, **vals))
+                rows.append(IndexOhlcRow(date=d, **vals, open_raw_text=_raw_text_of(item["OpeningIndex"]),
+                                         high_raw_text=_raw_text_of(item["HighestIndex"]), low_raw_text=_raw_text_of(item["LowestIndex"])))
 
     if reasons:
         return _result(STATE_INVALID_DATA, endpoint_id, fetched_at, n_received, ERR_INVALID_DATA, tuple(reasons))

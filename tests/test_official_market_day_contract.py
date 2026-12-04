@@ -40,7 +40,10 @@ class TestVerbatimCopy:
         assert MD.TEXT_POINTS_UNIT == "點" and MD.TEXT_CHANGE_SUFFIX == "（官方原值）"
         assert MD.TEXT_AS_OF_FMT.format(as_of=AS_OF) == "資料日 2026-12-01"
         assert not hasattr(MD, "TEXT_SOURCE_LABEL")                          # 「來源：」已在顯名字串內；不再另有標籤常數
-        assert MD.TEXT_SCOPE_NOTE == "僅單日，不含走勢；成交量與成交金額單位官方未載，不顯示。"
+        # r21（c7400341588）：範圍說明「僅開高低收，不含成交量金額」＋既有排除事項保留——既有句子（原 P 線框第四節）一字未動、置於其後。
+        assert MD.TEXT_SCOPE_NOTE == "僅開高低收，不含成交量金額。" + "僅單日，不含走勢；成交量與成交金額單位官方未載，不顯示。"
+        assert MD.TEXT_SCOPE_NOTE.endswith("僅單日，不含走勢；成交量與成交金額單位官方未載，不顯示。")
+        assert MD.TEXT_OHLC_LABEL == "開盤｜最高｜最低" and MD.TEXT_OHLC_VALUES_FMT == "開盤 {open}｜最高 {high}｜最低 {low}"
 
     #: G（c7361867957）精確建議的獨立重寫（不引用 L0 常數；改字即紅燈）。資料日由列填入。
     CREDIT_2026_12_01 = ("來源：金融監督管理委員會證券期貨局 集中市場每日市場成交資訊（臺灣證券交易所）"
@@ -76,6 +79,42 @@ class TestVerbatimCopy:
     def test_credit_rejects_a_malformed_data_date(self, bad_as_of):
         with pytest.raises(ValueError):
             MD.source_credit(bad_as_of)
+        with pytest.raises(ValueError):
+            MD.source_credit_ohlc(bad_as_of)
+
+    # ── O-1b：11755 顯名（**候選字樣；11755 最終授權顯名尚未獲客戶核准**，r21 c7400341588）。獨立重寫、不引用 L0 常數；改字即紅燈 ──
+    CREDIT_OHLC_2026_12_01 = ("來源：金融監督管理委員會證券期貨局 發行量加權股價指數歷史資料（臺灣證券交易所）"
+                              "｜資料集 11755（https://data.gov.tw/dataset/11755）"
+                              "｜資料日 2026-12-01｜OGDL 第1版（https://data.gov.tw/license）")
+
+    def test_the_11755_candidate_credit_is_exactly_the_agreed_string_with_the_row_date(self):
+        assert MD.source_credit_ohlc(AS_OF) == self.CREDIT_OHLC_2026_12_01
+        assert MD.SOURCE_CREDIT_OHLC_FMT.format(as_of=AS_OF) == self.CREDIT_OHLC_2026_12_01
+
+    @pytest.mark.parametrize("component", [
+        "金融監督管理委員會證券期貨局", "臺灣證券交易所", "發行量加權股價指數歷史資料", "資料集 11755", "https://data.gov.tw/dataset/11755",
+        "資料日 2026-12-01", "OGDL 第1版", "https://data.gov.tw/license"])
+    def test_every_11755_credit_component_is_present(self, component):
+        assert component in MD.source_credit_ohlc(AS_OF)
+
+    def test_11755_links_are_exactly_the_two_candidate_urls_and_appear_once_each(self):
+        assert MD.URL_DATASET_OHLC == "https://data.gov.tw/dataset/11755"
+        text = MD.source_credit_ohlc(AS_OF)
+        assert text.count(MD.URL_DATASET_OHLC) == 1 and text.count(MD.URL_LICENSE) == 1
+        assert re.findall(r"https?://[^\s）（｜]+", text) == [MD.URL_DATASET_OHLC, MD.URL_LICENSE]
+
+    def test_11755_credit_has_no_year_version_engineering_id_or_realtime_wording(self):
+        text = MD.SOURCE_CREDIT_OHLC_FMT
+        assert re.findall(r"20[0-9]{2}", text) == []                       # 格式字串本身不含任何年份（資料日由列填入；上架日 2017／詮釋更新日 2024 都不寫）
+        for bad in ("年版", "版本", "v1", "V1", "修訂", "即時", "最新", "更新", "FMTQIK", "MI_5MINS", "OpenAPI", "取得時間", "抓取時間", "11672"):
+            assert bad not in text, bad
+        assert text.count("第1版") == 1 and "OGDL 第1版" in text
+
+    def test_the_two_credits_are_separate_constants_and_11672_is_untouched(self):
+        assert MD.SOURCE_CREDIT_FMT != MD.SOURCE_CREDIT_OHLC_FMT
+        assert MD.source_credit(AS_OF) == self.CREDIT_2026_12_01 and "11755" not in MD.source_credit(AS_OF)
+        assert "11672" not in MD.source_credit_ohlc(AS_OF)
+        assert MD.URL_DATASET == "https://data.gov.tw/dataset/11672"
 
     def test_state_texts_reuse_existing_constants(self):
         assert MD.TEXT_STATE_MISSING == "⬜ 資料未備"
@@ -89,7 +128,7 @@ class TestVerbatimCopy:
             assert banned not in (ROOT / "shared/ui2_contract/official_market_day.py").read_text(encoding="utf-8")
 
     def test_no_forbidden_word_in_any_visible_constant(self):
-        texts = [v for k, v in vars(MD).items() if k.startswith("TEXT_") and isinstance(v, str)] + [MD.SOURCE_CREDIT_FMT]
+        texts = [v for k, v in vars(MD).items() if k.startswith("TEXT_") and isinstance(v, str)] + [MD.SOURCE_CREDIT_FMT, MD.SOURCE_CREDIT_OHLC_FMT]
         for t in texts:
             for bad in ("即時", "最新", "已更新", "正常", "建議", "買", "賣", "漲幅", "跌幅", "前日", "走勢圖"):
                 assert bad not in t, (t, bad)
@@ -285,11 +324,71 @@ class TestVmInvariants:
 
     def test_vm_has_no_volume_value_or_transaction_field_and_is_frozen(self):
         names = {f.name for f in dataclasses.fields(MD.OfficialMarketDayVM)}
-        assert names == {"state", "close_text", "change_text", "as_of", "fetched_at_text", "source_text", "stale_days"}
+        # O-1b（r19 c7396754377）：新增獨立的開高低收欄位組（精確集合；仍**沒有**任何成交量／成交金額／筆數／漲跌幅／前日欄位）
+        assert names == {"state", "close_text", "change_text", "as_of", "fetched_at_text", "source_text", "stale_days",
+                         "ohlc_state", "open_text", "high_text", "low_text", "ohlc_source_text"}
         for n in names:
-            assert not any(w in n for w in ("volume", "value", "trade", "transaction", "amount", "open", "high", "low", "pct", "ratio", "prev"))
+            assert not any(w in n for w in ("volume", "value", "trade", "transaction", "amount", "qty", "shares", "pct", "ratio", "prev", "turnover"))
         with pytest.raises(dataclasses.FrozenInstanceError):
             ok_vm().close_text = "1"                                                  # type: ignore[misc]
+
+
+def ohlc_vm(**kw):
+    base = dict(ohlc_state=FieldState.OK, open_text="20,900.10", high_text="21,100.00", low_text="20,800.00",
+                ohlc_source_text=MD.source_credit_ohlc(AS_OF))
+    base.update(kw)
+    return ok_vm(**base)
+
+
+class TestOhlcSubStateInvariants:
+    """O-1b：開高低收是**獨立欄位組**——預設 fail closed（UNDETERMINABLE、四欄 None）；對帳失敗不破壞收盤欄；有值必須四欄齊備且顯名資料日一致；缺值不補 0。"""
+
+    def test_default_is_undeterminable_with_no_numbers_and_leaves_the_close_columns_intact(self):
+        vm = ok_vm()
+        assert vm.ohlc_state is JudgementState.UNDETERMINABLE
+        assert (vm.open_text, vm.high_text, vm.low_text, vm.ohlc_source_text) == (None,) * 4
+        assert vm.has_value and vm.close_text == "21,000.50" and vm.change_text == "-123.45" and vm.source_text == MD.source_credit(AS_OF)
+
+    def test_ok_ohlc_carries_all_four_fields_and_the_close_columns_are_unchanged(self):
+        vm = ohlc_vm()
+        assert vm.ohlc_state is FieldState.OK and (vm.open_text, vm.high_text, vm.low_text) == ("20,900.10", "21,100.00", "20,800.00")
+        assert vm.close_text == ok_vm().close_text and vm.source_text == ok_vm().source_text and vm.status_text is None
+
+    def test_ohlc_works_with_a_stale_close_too(self):
+        vm = ohlc_vm(state=FieldState.STALE, stale_days=9)
+        assert vm.ohlc_state is FieldState.OK and vm.status_text == "⚠ 過期 9 天"
+
+    @pytest.mark.parametrize("field", ["open_text", "high_text", "low_text", "ohlc_source_text"])
+    @pytest.mark.parametrize("bad", [None, ""])
+    def test_ok_ohlc_missing_any_field_is_rejected_never_zero_filled(self, field, bad):
+        with pytest.raises(ValueError):
+            ohlc_vm(**{field: bad})
+
+    @pytest.mark.parametrize("field,val", [("open_text", "0"), ("high_text", "0.00"), ("low_text", "1"), ("ohlc_source_text", "x")])
+    def test_undeterminable_ohlc_with_any_value_is_rejected(self, field, val):
+        with pytest.raises(ValueError):
+            ok_vm(**{field: val})                                                            # ohlc_state 預設 UNDETERMINABLE
+
+    def test_ohlc_credit_must_be_the_candidate_credit_of_the_same_data_date(self):
+        for bad in (MD.source_credit(AS_OF), MD.source_credit_ohlc("2026-11-30"), "證交所", MD.source_credit_ohlc(AS_OF) + "x"):
+            with pytest.raises(ValueError):
+                ohlc_vm(ohlc_source_text=bad)
+
+    @pytest.mark.parametrize("state", [FieldState.MISSING, FieldState.UNAVAILABLE, JudgementState.UNDETERMINABLE])
+    def test_a_close_without_value_can_never_carry_ohlc(self, state):
+        with pytest.raises(ValueError):
+            MD.OfficialMarketDayVM(state=state, ohlc_state=FieldState.OK, open_text="1", high_text="2", low_text="0.5",
+                                   ohlc_source_text=MD.source_credit_ohlc(AS_OF))
+        vm = MD.OfficialMarketDayVM(state=state)
+        assert vm.ohlc_state is JudgementState.UNDETERMINABLE and vm.open_text is None
+
+    @pytest.mark.parametrize("bad", [FieldState.MISSING, FieldState.UNAVAILABLE, FieldState.STALE, FieldState.NOT_EVALUATED, "ok", None, 1])
+    def test_ohlc_state_only_ok_or_undeterminable(self, bad):
+        with pytest.raises((ValueError, TypeError)):
+            ok_vm(ohlc_state=bad)
+
+    def test_an_undeterminable_ohlc_does_not_change_status_text_of_the_close(self):
+        assert ok_vm().status_text is None and ok_vm(state=FieldState.STALE, stale_days=2).status_text == "⚠ 過期 2 天"
 
 
 # ═════════════════════ 請求／回應 ═════════════════════

@@ -1,6 +1,6 @@
 """由 mdbrowse.py 的原始輸出機器彙整成證據檔（scratchpad 工具；彙整規則全在本檔，數值一律來自原始量測，無手寫）。
 用法：python md_evidence.py <WT> <OUT> <RAW159> <RAW156>（環境變數 MD_TOOLS_DIR＝三個工具所在目錄；MD_VENV_ROOT＝含 v159／v156 venv 的目錄）"""
-import hashlib, json, os, subprocess, sys
+import hashlib, json, os, re, subprocess, sys
 from pathlib import Path
 WT, OUT, RAW159, RAW156 = Path(sys.argv[1]), sys.argv[2], sys.argv[3], sys.argv[4]
 sys.path.insert(0, str(WT))
@@ -11,12 +11,32 @@ SPD = os.environ.get("MD_VENV_ROOT", "/tmp/claude-0/-home-user-my-stock-dashboar
 def st_version(tag):
     return subprocess.run([f"{SPD}/v{tag}/bin/python", "-c", "import streamlit;print(streamlit.__version__)"], capture_output=True, text=True).stdout.strip()
 
+#: O-1b：每個場景「一次點按」的上游 GET 總數。FMTQIK 有可顯示收盤 → 再請求開高低收端點（共 2）；FMTQIK 無可顯示收盤 → 不發第二個請求（共 1）。
+EXPECTED_CALLS = {"ok_neg": 2, "ok_pos": 2, "ok_big": 2, "stale": 2, "ohlc_failed": 2, "ohlc_mismatch": 2,
+                  "no_data": 1, "failed": 1, "rejected": 1, "invalid": 1}
+OHLC_SHOWN = {"ok_neg", "ok_pos", "ok_big", "stale"}            # 開高低收有值的場景
+OHLC_UNDETERMINABLE = {"ohlc_failed", "ohlc_mismatch"}          # 收盤有值、開高低收「⬜ 無法判定」的場景
+
+
+def ohlc_line_ok(scen, text):
+    """第二行只在收盤有值時出現：有值場景＝「開盤 x｜最高 y｜最低 z」三個數字；對帳失敗／端點失敗＝標籤＋「無法判定」且該行沒有任何數字；收盤無值場景＝沒有這一行。"""
+    lines = [ln for ln in text.splitlines() if "開盤" in ln]
+    if scen in OHLC_SHOWN:
+        return len(lines) == 1 and re.fullmatch(r"開盤 [\d,]+\.\d+｜最高 [\d,]+\.\d+｜最低 [\d,]+\.\d+", lines[0].strip()) is not None
+    if scen in OHLC_UNDETERMINABLE:
+        joined = " ".join(text.splitlines())
+        return "無法判定" in joined and not re.search(r"開盤[^\n]*\d", text) and "開盤" in text
+    return lines == []
+
+
 def summarize(rec):
     i, a1, rt = rec["initial"], rec["after1"], rec["after_roundtrip"]
     items = a1["items"]
+    exp = EXPECTED_CALLS[rec["scen"]]
     c = {
         "calls_before_click_is_0": rec["calls_before_click"] == 0,
-        "one_upstream_call_on_first_click": rec["calls_after_click1"] == 1,
+        "upstream_calls_on_first_click_match_scenario": rec["calls_after_click1"] == exp,
+        "ohlc_line_matches_scenario": ohlc_line_ok(rec["scen"], a1["text"]),
         "second_click_adds_no_call": rec["calls_after_click2"] == rec["calls_after_click1"],
         "navigation_roundtrip_adds_no_call": rec["calls_after_roundtrip"] == rec["calls_after_click2"],
         "result_gone_after_roundtrip": rt["resultCount"] == 0 and rec["target_page_has_block"] is False,
@@ -30,13 +50,13 @@ def summarize(rec):
         "single_block_single_onebrain": a1["blockCount"] == 1 and a1["onebrainCount"] == 1,
         "button_present_before_click": bool(i["hasBtn"]) and i["btnLabel"] == "讀取一次大盤資料",
     }
-    return {"viewport": rec["vp"], "scenario": rec["scen"], "calls": {"before_click": rec["calls_before_click"], "after_click1": rec["calls_after_click1"],
+    return {"viewport": rec["vp"], "scenario": rec["scen"], "expected_calls_per_click": exp, "calls": {"before_click": rec["calls_before_click"], "after_click1": rec["calls_after_click1"],
             "after_click2": rec["calls_after_click2"], "after_roundtrip": rec["calls_after_roundtrip"]},
             "box_after_click": {"w": round(a1["box"]["w"], 1), "h": round(a1["box"]["h"], 1)}, "button": i["btnRect"],
             "max_text_lines": max([x["lines"] for x in items] or [0]), "result_text": a1["text"][:600], "checks": c, "all_checks_pass": all(c.values())}
 
-out = {"schema": "official_market_day_optin_measurements/1",
-       "what": "UI2_OFFICIAL_MARKET_DAY=1＋loopback＋Real 軸＋假 transport（零連外）下，市場頁「大盤當日資料」區塊在 390／1280／1440 的量測摘要（8 個場景）。摘要由原始量測機器彙整，數值非手寫。",
+out = {"schema": "official_market_day_optin_measurements/2",
+       "what": "UI2_OFFICIAL_MARKET_DAY=1＋loopback＋Real 軸＋假 transport（零連外）下，市場頁「大盤當日資料」區塊在 390／1280／1440 的量測摘要（10 個場景：原 8＋O-1b 的 ohlc_failed／ohlc_mismatch）。摘要由原始量測機器彙整，數值非手寫。",
        "tools": {}, "versions": {}}
 for name in ("launcher.py", "mdbrowse.py", "md_evidence.py"):
     out["tools"][name] = hashlib.sha256((TOOLS / name).read_bytes()).hexdigest()

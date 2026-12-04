@@ -25,22 +25,29 @@ class Resp:
     def iter_content(self, chunk_size=1): yield self._b
     def close(self): pass
 
+def ohlc_row(d, c="21000.50", o="20900.10", h="21100.00", lo="20800.00"):
+    return {"Date": roc(d), "OpeningIndex": o, "HighestIndex": h, "LowestIndex": lo, "ClosingIndex": c}
+
 def scenario():
+    """回傳 (場景名, FMTQIK 回應, MI_5MINS_HIST 回應)。開高低收端點只在 FMTQIK 有可顯示收盤時才會被請求（L3 不發第二個請求）。"""
     name = open(SCEN, encoding="utf-8").read().strip()
-    if name == "ok_neg": return name, Resp(200, [row(last_weekday())])
-    if name == "ok_pos": return name, Resp(200, [row(last_weekday(), taiex="23456.78", chg="+1234.56")])
-    if name == "ok_big": return name, Resp(200, [row(last_weekday(), taiex="123456.78", chg="-12345.67")])
-    if name == "stale": return name, Resp(200, [row(last_weekday(40))])
-    if name == "no_data": return name, Resp(200, [])
-    if name == "failed": return name, Resp(503, [])
-    if name == "rejected": return name, Resp(403, [])
-    if name == "invalid": return name, Resp(200, b"not json")
+    d = last_weekday()
+    if name == "ok_neg": return name, Resp(200, [row(d)]), Resp(200, [ohlc_row(d)])
+    if name == "ok_pos": return name, Resp(200, [row(d, taiex="23456.78", chg="+1234.56")]), Resp(200, [ohlc_row(d, c="23456.78", o="22300.10", h="23500.00", lo="22200.00")])
+    if name == "ok_big": return name, Resp(200, [row(d, taiex="123456.78", chg="-12345.67")]), Resp(200, [ohlc_row(d, c="123456.78", o="124000.10", h="125000.00", lo="123000.00")])
+    if name == "stale": return name, Resp(200, [row(last_weekday(40))]), Resp(200, [ohlc_row(last_weekday(40))])
+    if name == "no_data": return name, Resp(200, []), Resp(200, [])
+    if name == "failed": return name, Resp(503, []), Resp(200, [])
+    if name == "rejected": return name, Resp(403, []), Resp(200, [])
+    if name == "invalid": return name, Resp(200, b"not json"), Resp(200, [])
+    if name == "ohlc_failed": return name, Resp(200, [row(d)]), Resp(503, [])                        # 開高低收端點失敗：收盤行照舊，該行「⬜ 無法判定」
+    if name == "ohlc_mismatch": return name, Resp(200, [row(d)]), Resp(200, [ohlc_row(d, c="21001.00")])   # 同日收盤對帳不符：同上
     raise SystemExit("unknown scenario " + name)
 
 def fake_transport(url, *, headers, timeout):
-    name, resp = scenario()
+    name, fm, oh = scenario()
     with open(LOG, "a", encoding="utf-8") as f: f.write(f"CALL {name} {url}\n")
-    return resp
+    return oh if url == client.URL_MI_5MINS_HIST else fm
 client._default_transport = fake_transport
 
 if not hasattr(svc, "_md_orig"):                       # streamlit 每次 rerun 都重跑本檔：原函式與場景記憶只在第一次建立

@@ -181,9 +181,39 @@ class TestRawTextFields:
     def test_no_raw_text_on_rows_that_are_not_ok(self):
         assert parse_f([fm(taiex="abc")]).rows == () and parse_f([]).rows == ()
 
-    def test_ohlc_rows_are_untouched(self):
+    def test_ohlc_rows_gain_exactly_the_three_new_raw_text_fields_and_nothing_else(self):
+        """O-1b（r19 c7396754377）：`IndexOhlcRow` 純新增 open／high／low 的字串值欄位；既有欄位集合不變、收盤欄不帶字串值（收盤畫面取自 FMTQIK）。"""
         names = {f.name for f in dataclasses.fields(m.IndexOhlcRow)}
-        assert names == {"date", "open_points", "high_points", "low_points", "close_points"}
+        assert names == {"date", "open_points", "high_points", "low_points", "close_points",
+                         "open_raw_text", "high_raw_text", "low_raw_text"}
+        assert not {f.name for f in dataclasses.fields(m.IndexOhlcRow) if f.name.endswith("_raw_text") and f.compare}   # 全部 compare=False
+
+    def test_ohlc_string_values_are_kept_as_the_decoded_string(self):
+        r = parse_o([oh(o="20900.10", h="21100.000", lo="20800", c="21000.50")])
+        assert r.state == m.STATE_OK
+        row = r.rows[0]
+        assert (row.open_raw_text, row.high_raw_text, row.low_raw_text) == ("20900.10", "21100.000", "20800")      # 尾端零、無小數照原樣
+        assert (row.open_points, row.high_points, row.low_points, row.close_points) == (20900.10, 21100.0, 20800.0, 21000.5)
+
+    def test_ohlc_json_number_literals_keep_their_literal_text(self):
+        raw = (b'[{"Date":"1150803","OpeningIndex":20900.10,"HighestIndex":21100.00,"LowestIndex":20800,'
+               b'"ClosingIndex":21000.5}]')
+        r = m.parse_mi_5mins_hist(raw, today=TODAY, fetched_at=FETCHED)
+        assert r.state == m.STATE_OK
+        assert (r.rows[0].open_raw_text, r.rows[0].high_raw_text, r.rows[0].low_raw_text) == ("20900.10", "21100.00", "20800")
+
+    def test_ohlc_string_values_show_what_the_float_cannot_prove(self):
+        r = parse_o([oh(o="20900.1000000000000001")])
+        assert r.state == m.STATE_OK and r.rows[0].open_points == 20900.1 and r.rows[0].open_raw_text == "20900.1000000000000001"
+
+    def test_ohlc_new_fields_do_not_take_part_in_equality(self):
+        a = parse_o([oh()]).rows[0]
+        b = m.IndexOhlcRow(date=a.date, open_points=a.open_points, high_points=a.high_points, low_points=a.low_points,
+                           close_points=a.close_points)
+        assert (b.open_raw_text, b.high_raw_text, b.low_raw_text) == (None, None, None) and a == b and hash(a) == hash(b)
+
+    def test_ohlc_rows_that_are_not_ok_carry_no_rows_and_so_no_raw_text(self):
+        assert parse_o([oh(o="abc")]).rows == () and parse_o([]).rows == ()
 
     def test_integer_and_float_parsing_behaviour_is_unchanged(self):
         raw = b'[{"Date":"1150803","TradeVolume":1e3,"TradeValue":2000,"Transaction":30,"TAIEX":21000.5,"Change":1.5}]'

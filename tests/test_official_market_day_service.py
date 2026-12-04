@@ -68,22 +68,45 @@ class FakeResp:
         self.closed += 1
 
 
-class Transport:
-    """假 transport：依序回傳 responses（或拋例外）；記錄每次呼叫（含 URL）。可選 `delay`（秒；測併發單飛）。"""
+def ohlc_row(d=AS_OF_ROW, o="20900.10", h="21100.00", lo="20800.00", c="21000.50"):
+    """MI_5MINS_HIST 合成一列（收盤預設與 `row()` 的 TAIEX 21000.50 一致＝對帳通過）。"""
+    return {"Date": d, "OpeningIndex": o, "HighestIndex": h, "LowestIndex": lo, "ClosingIndex": c}
 
-    def __init__(self, *responses, delay=0.0):
+
+def ohlc_resp(rows=None, **kw):
+    return FakeResp(chunks=[body([ohlc_row()] if rows is None else rows)], **kw)
+
+
+class Transport:
+    """假 transport：以 URL 分流——FMTQIK 依序回傳 `responses`、開高低收端點依序回傳 `ohlc`（預設一列、與 `row()` 對帳通過；或拋例外）。
+    `calls`＝**所有**請求的 URL（依序）；`fm_calls`／`oh_calls`＝各端點的請求。可選 `delay`（秒；測併發單飛）。
+    O-1b：一次完整成功的點按＝FMTQIK 1＋開高低收 1＝`calls` 長度 2；FMTQIK 沒有可顯示收盤時不發第二個請求。"""
+
+    def __init__(self, *responses, ohlc=None, delay=0.0):
         self.responses = list(responses) or [FakeResp()]
+        self.ohlc_responses = list(ohlc) if ohlc else [ohlc_resp()]
         self.calls: list[str] = []
         self.delay = delay
         self._lock = threading.Lock()
 
+    @property
+    def fm_calls(self) -> list[str]:
+        return [u for u in self.calls if u == client.URL_FMTQIK]
+
+    @property
+    def oh_calls(self) -> list[str]:
+        return [u for u in self.calls if u == client.URL_MI_5MINS_HIST]
+
     def __call__(self, url, *, headers, timeout):
         with self._lock:
             self.calls.append(url)
-            n = len(self.calls)
+            if url == client.URL_MI_5MINS_HIST:
+                n, pool = len(self.oh_calls), self.ohlc_responses
+            else:
+                n, pool = len(self.fm_calls), self.responses
         if self.delay:
             time.sleep(self.delay)
-        r = self.responses[min(n - 1, len(self.responses) - 1)]
+        r = pool[min(n - 1, len(pool) - 1)]
         if isinstance(r, BaseException):
             raise r
         return r
@@ -227,13 +250,13 @@ class TestGates:
 
     def test_every_call_revalidates_the_gate(self):
         t, st = Transport(), fresh_state()
-        assert read(t, state=st).ok and len(t.calls) == 1
+        assert read(t, state=st).ok and len(t.calls) == 2                               # O-1b：FMTQIK 1＋開高低收 1
         # memo 已有成功結果，但閘門一旦不成立，**不得**回 memo（無快取）
         r = read(t, state=st, request=req("read", bind_address="0.0.0.0"))
         assert not r.ok and r.reason_code == MD.REASON_BIND_NOT_LOOPBACK
         r = read(t, state=st, environ={})
         assert not r.ok and r.reason_code == MD.REASON_NOT_ENABLED
-        assert len(t.calls) == 1
+        assert len(t.calls) == 2
 
 
 def _valid_proof_combos():
@@ -308,14 +331,14 @@ class TestReadResults:
         assert vm.as_of == "2026-12-01"
         assert vm.fetched_at_text == "抓取時間 2026-12-02 22:00（台北時間）"                      # UTC 14:00 → 台北 22:00（抓取時間，不是發布時間）
         assert vm.source_text == MD.source_credit("2026-12-01")
-        assert t.calls == [client.URL_FMTQIK]                                                     # 只打 FMTQIK 一個端點
+        assert t.calls == [client.URL_FMTQIK, client.URL_MI_5MINS_HIST]                          # O-1b：先 FMTQIK、再開高低收；僅此兩個端點
 
-    def test_only_fmtqik_is_ever_requested_never_the_ohlc_endpoint(self):
+    def test_only_the_two_approved_endpoints_are_ever_requested(self):
         t, st = Transport(), fresh_state()
         read(t, state=st)
         read(t, state=st, now=NOW + timedelta(days=1))
-        assert set(t.calls) == {client.URL_FMTQIK}
-        assert all("MI_5MINS" not in u and "indicesReport" not in u for u in t.calls)
+        assert set(t.calls) == {client.URL_FMTQIK, client.URL_MI_5MINS_HIST}
+        assert len(t.fm_calls) == 2 and len(t.oh_calls) == 2                                      # 兩個台北日各一次（每端點每日至多一次）
 
     @pytest.mark.parametrize("chg,expected", [("-123.45", "-123.45"), ("+99.5", "99.50"), ("99.5", "99.50"), ("0", "0.00"), ("-0.01", "-0.01"),
                                               ("1234.5", "1,234.50")])
@@ -402,7 +425,7 @@ class TestRateLimitDesign:
     def test_repeated_clicks_in_one_run_hit_upstream_once(self):
         t, st = Transport(), fresh_state()
         results = [read(t, state=st) for _ in range(6)]
-        assert len(t.calls) == 1
+        assert len(t.fm_calls) == 1 and len(t.oh_calls) == 1 and len(t.calls) == 2              # O-1b：六連按＝每端點各 1 次，GET 總數 2
         assert all(r.vm == results[0].vm for r in results)
 
     def test_memo_returns_the_original_fetched_at_not_the_new_clock(self):
@@ -416,7 +439,7 @@ class TestRateLimitDesign:
         t = Transport()
         a = read(t)                                  # session A
         b = read(t)                                  # session B（沒有任何 session 資料可共用，只有行程記憶體）
-        assert len(t.calls) == 1 and a.vm == b.vm
+        assert len(t.calls) == 2 and a.vm == b.vm
 
     def test_default_state_is_module_level_and_in_memory_only(self):
         assert isinstance(svc._DEFAULT_STATE, svc.MarketDayState)
@@ -446,7 +469,7 @@ class TestRateLimitDesign:
         for th in threads:
             th.join(timeout=20)
         assert errors == []
-        assert len(t.calls) == 1, t.calls
+        assert len(t.calls) == 2, t.calls                                                          # 一條執行緒取數＝FMTQIK 1＋開高低收 1
         oks = [r for r in out if r.vm.state is FieldState.OK]
         fails = [r for r in out if r.vm.state is FieldState.UNAVAILABLE]
         assert len(oks) >= 1 and len(oks) + len(fails) == 12
@@ -473,9 +496,9 @@ class TestRateLimitDesign:
         after = datetime(2026, 12, 2, 16, 0, tzinfo=timezone.utc)          # 台北 12-03 00:00（UTC 日期仍是 12-02）
         read(t, state=st, now=before)
         read(t, state=st, now=before + timedelta(seconds=30))
-        assert len(t.calls) == 1
+        assert len(t.calls) == 2
         read(t, state=st, now=after)
-        assert len(t.calls) == 2                                           # 新台北日期＝新鍵
+        assert len(t.calls) == 4                                           # 新台北日期＝新鍵（每端點各再 1 次）
         assert [k[1] for k in st.memo] == ["2026-12-03"]                    # 舊日期的 memo 已清除（有界）
 
     def test_the_key_is_the_taipei_date_never_the_utc_date(self):
@@ -484,13 +507,13 @@ class TestRateLimitDesign:
         b = datetime(2026, 12, 2, 17, 0, tzinfo=timezone.utc)              # 台北 12-03 01:00（UTC 同一天）
         read(t, state=st, now=a)
         read(t, state=st, now=b)
-        assert len(t.calls) == 2                                           # UTC 日期相同但台北日期不同＝兩次
+        assert len(t.fm_calls) == 2 and len(t.oh_calls) == 2               # UTC 日期相同但台北日期不同＝各兩次
         t2, st2 = Transport(), fresh_state()
         c = datetime(2026, 12, 2, 17, 0, tzinfo=timezone.utc)              # 台北 12-03 01:00
         d = datetime(2026, 12, 3, 10, 0, tzinfo=timezone.utc)              # 台北 12-03 18:00（UTC 日期不同）
         read(t2, state=st2, now=c)
         read(t2, state=st2, now=d)
-        assert len(t2.calls) == 1                                          # UTC 日期不同但台北日期相同＝一次
+        assert len(t2.fm_calls) == 1 and len(t2.oh_calls) == 1             # UTC 日期不同但台北日期相同＝各一次
 
     def test_taipei_today_helper(self):
         assert svc.taipei_today(datetime(2026, 12, 2, 16, 0, tzinfo=timezone.utc)) == date(2026, 12, 3)
@@ -505,9 +528,9 @@ class TestRateLimitDesign:
         assert b.vm.state is FieldState.UNAVAILABLE and len(t.calls) == 1
         client._DEFAULT_COOLDOWN.clear()                                            # 冷卻過後
         c = read(t, state=st)
-        assert c.vm.state is FieldState.OK and len(t.calls) == 2 and len(st.memo) == 1
+        assert c.vm.state is FieldState.OK and len(t.calls) == 3 and len(st.memo) == 1
         d = read(t, state=st)                                                # 成功後 memo
-        assert d.vm == c.vm and len(t.calls) == 2
+        assert d.vm == c.vm and len(t.calls) == 3
 
     @pytest.mark.parametrize("status", [403, 429])
     def test_403_and_429_are_not_retried_and_not_downgraded(self, status):
@@ -536,7 +559,7 @@ class TestRateLimitDesign:
         assert read(t, state=st).vm.state is FieldState.MISSING              # 冷卻內：不重打
         assert len(t.calls) == 1 and st.memo == {}
         st.content_cooldown.clear()                                          # 冷卻過後（例如官方稍後才發布）
-        assert read(t, state=st).vm.state is FieldState.OK and len(t.calls) == 2
+        assert read(t, state=st).vm.state is FieldState.OK and len(t.calls) == 3
 
     def test_success_clears_the_content_cooldown_key(self):
         t, st = Transport(FakeResp(chunks=[b"[]"]), FakeResp()), fresh_state()
@@ -610,7 +633,7 @@ class TestRejectedDayStop:
         b = datetime(2026, 12, 2, 16, 0, tzinfo=timezone.utc)                # 台北 12-03 00:00（UTC 日期仍是 12-02）
         client._DEFAULT_COOLDOWN.clear()
         r = read(t, state=st, now=b)
-        assert len(t.calls) == 2 and r.vm.state is FieldState.OK             # 新台北日期＝解除
+        assert len(t.calls) == 3 and r.vm.state is FieldState.OK             # 新台北日期＝解除
         assert st.rejected_days == {"2026-12-02"}                           # 舊日期殘留一天無妨（鍵是日期；新日期不在集合內）
 
     def test_old_days_are_pruned_so_the_set_stays_bounded(self):
@@ -629,7 +652,7 @@ class TestRejectedDayStop:
         read(t, state=st)
         assert len(t.calls) == 1                                             # L1 冷卻內不重打
         client._DEFAULT_COOLDOWN.clear()
-        assert read(t, state=st).vm.state is FieldState.OK and len(t.calls) == 2   # 冷卻過後可再試（不是當日停止）
+        assert read(t, state=st).vm.state is FieldState.OK and len(t.calls) == 3   # 冷卻過後可再試（不是當日停止）
 
     def test_429_stops_all_gets_for_the_rest_of_the_taipei_day(self):
         """R23.170（取代先前的 KNOWN_GAP 現況斷言）：429 與 403 一樣當日停止——L1 冷卻清除（＝冷卻過期）後，同一台北日期內**仍**零 GET。
@@ -659,8 +682,8 @@ class TestRejectedDayStop:
         assert read(t, state=st, now=b + timedelta(seconds=5)).vm.state is FieldState.UNAVAILABLE and len(t.calls) == 1   # 冷卻未過：仍 0 次
         client._DEFAULT_COOLDOWN.clear()                                     # L1 冷卻過期
         ok = read(t, state=st, now=b + timedelta(minutes=10))
-        assert len(t.calls) == 2 and ok.vm.state is FieldState.OK            # 次日再試恰 1 次
-        assert read(t, state=st, now=b + timedelta(minutes=11)).vm.state is FieldState.OK and len(t.calls) == 2   # 之後走 memo
+        assert len(t.calls) == 3 and ok.vm.state is FieldState.OK            # 次日再試恰 1 次
+        assert read(t, state=st, now=b + timedelta(minutes=11)).vm.state is FieldState.OK and len(t.calls) == 3   # 之後走 memo
 
     def test_a_rejection_at_23_59_50_still_stops_the_rest_of_that_same_taipei_day(self):
         """對照組（Y-2 只修跨日那一格）：同一台北日（23:59:50 → 23:59:59），冷卻清除後仍 0 次。"""
@@ -681,7 +704,7 @@ class TestRejectedDayStop:
         b = datetime(2026, 12, 2, 16, 0, tzinfo=timezone.utc)                # 台北 12-03 00:00（UTC 日期仍是 12-02）
         client._DEFAULT_COOLDOWN.clear()
         r = read(t, state=st, now=b)
-        assert len(t.calls) == 2 and r.vm.state is FieldState.OK             # 跨台北日才可再試
+        assert len(t.calls) == 3 and r.vm.state is FieldState.OK             # 跨台北日才可再試
 
     def test_exception_and_timeout_failures_are_transient_not_day_stopped(self):
         t, st = Transport(TimeoutError("x"), FakeResp()), fresh_state()
@@ -694,7 +717,7 @@ class TestRejectedDayStop:
         t, st = Transport(), fresh_state()
         ok = read(t, state=st)
         st.rejected_days.add("2026-12-02")                                   # 人為：同日已有成功 memo 時，memo 優先（不降成讀取失敗）
-        assert read(t, state=st).vm == ok.vm and len(t.calls) == 1
+        assert read(t, state=st).vm == ok.vm and len(t.calls) == 2
 
     def test_failures_are_never_memoized(self):
         t, st = Transport(FakeResp(status=403)), fresh_state()
@@ -739,7 +762,7 @@ class TestSingleFlightAndLockFailClosed:
         ths = [threading.Thread(target=work) for _ in range(10)]
         [th.start() for th in ths]
         [th.join(timeout=30) for th in ths]
-        assert len(out) == 30 and len(t.calls) == 1
+        assert len(out) == 30 and len(t.calls) == 2
         oks = [r for r in out if r.vm.state is FieldState.OK]
         assert oks and all(r.vm == oks[0].vm for r in oks)
         assert all(r.vm.status_text == "讀取失敗" for r in out if r.vm.state is FieldState.UNAVAILABLE)
@@ -794,7 +817,7 @@ class TestSingleFlightAndLockFailClosed:
         finally:
             release.set()
             th.join(timeout=10)
-        assert len(gets) == 1
+        assert len(gets) == 2
 
     def test_the_lock_is_held_across_check_and_fetch(self):
         """持鎖者取數時，另一個 session 不會自己再打（單飛）：它拿不到鎖就立即失敗；鎖釋放後第二位讀到 memo。"""
@@ -809,8 +832,8 @@ class TestSingleFlightAndLockFailClosed:
         b = read(state=st)
         assert b.vm.state is FieldState.UNAVAILABLE                          # 取不到鎖：立即固定失敗態
         th.join(timeout=10)
-        assert len(t.calls) == 1 and seen["a"].vm.state is FieldState.OK
-        assert read(state=st).vm == seen["a"].vm and len(t.calls) == 1
+        assert len(t.calls) == 2 and seen["a"].vm.state is FieldState.OK
+        assert read(state=st).vm == seen["a"].vm and len(t.calls) == 2
 
     def test_held_lock_fails_closed_without_fetching(self):
         t = Transport()
@@ -841,7 +864,7 @@ class TestSingleFlightAndLockFailClosed:
             done, r, _ = _run_with_deadline(lambda: read(t, state=st), seconds=2.0)
         finally:
             st.lock.release()
-        assert done and r.vm == ok.vm and len(t.calls) == 1
+        assert done and r.vm == ok.vm and len(t.calls) == 2
 
     def test_broken_lock_object_fails_closed(self):
         class BrokenLock:
@@ -945,7 +968,7 @@ class TestFromCooldownMapping:
         read(t, state=st)
         client._DEFAULT_COOLDOWN.clear()
         c = read(t, state=st)
-        assert c.vm.state is FieldState.OK and len(st.memo) == 1 and len(t.calls) == 2
+        assert c.vm.state is FieldState.OK and len(st.memo) == 1 and len(t.calls) == 3
 
 
 class TestClockFailClosed:
@@ -1087,7 +1110,7 @@ class TestClockSanityBeforeFetch:
     def test_boundaries_inside_the_range_are_allowed_to_fetch(self, label, dt):
         t = Transport()
         read(t, state=fresh_state(), now=dt)
-        assert len(t.calls) == 1, label
+        assert len(t.calls) == 2, label
 
     @pytest.mark.parametrize("label,value", [
         ("1970", datetime(1970, 1, 1, tzinfo=timezone.utc)), ("0001", datetime(1, 1, 1, tzinfo=timezone.utc)),
@@ -1137,9 +1160,9 @@ class TestClockSanityBeforeFetch:
     def test_implausible_clock_does_not_serve_a_memo_either(self):
         """時鐘檢查在 memo 快路徑**之前**：時鐘壞掉時不回「看起來有效」的舊答案。"""
         t, st = Transport(), fresh_state()
-        assert read(t, state=st).vm.has_value and len(t.calls) == 1
+        assert read(t, state=st).vm.has_value and len(t.calls) == 2
         r = read(t, state=st, now=datetime(1970, 1, 1, tzinfo=timezone.utc))
-        assert r.vm.state is JudgementState.UNDETERMINABLE and not r.vm.has_value and len(t.calls) == 1
+        assert r.vm.state is JudgementState.UNDETERMINABLE and not r.vm.has_value and len(t.calls) == 2
 
     def test_clock_that_turns_implausible_after_the_lock_never_fetches(self, monkeypatch):
         """快路徑讀到合理時鐘、持鎖後重讀變不合理（或反之）→ 以持鎖後那次為準，不取數。"""
@@ -1336,10 +1359,10 @@ class TestContentCooldownIntegration:
         read(t, state=st)
         st.content_cooldown.seconds = 0.0                                     # 紀錄立即過期（FailCooldown 在查詢時才用當下的 seconds）
         st.content_cooldown.max_seconds = None
-        assert read(t, state=st).vm.state is FieldState.OK and len(t.calls) == 2
+        assert read(t, state=st).vm.state is FieldState.OK and len(t.calls) == 3
         assert len(st.memo) == 1 and len(st.content_cooldown) == 0
         read(t, state=st)
-        assert len(t.calls) == 2
+        assert len(t.calls) == 3
 
     def test_cooldown_hits_neither_refresh_nor_extend(self):
         t, st = Transport(FakeResp(chunks=[b"[]"]), FakeResp(chunks=[b"[]"]), FakeResp()), fresh_state()
@@ -1356,14 +1379,14 @@ class TestContentCooldownIntegration:
         t, st = Transport(), fresh_state()
         ok = read(t, state=st)
         st.content_cooldown.fail((ENDPOINT_FMTQIK, "2026-12-02"), 0, svc._empty_vm(FieldState.MISSING))
-        assert read(t, state=st).vm == ok.vm and len(t.calls) == 1
+        assert read(t, state=st).vm == ok.vm and len(t.calls) == 2
 
     def test_cooldown_is_keyed_by_taipei_date_so_a_new_day_reads_again(self):
         t, st = Transport(FakeResp(chunks=[b"[]"]), FakeResp()), fresh_state()
         read(t, state=st, now=datetime(2026, 12, 2, 15, 59, tzinfo=timezone.utc))
         assert len(t.calls) == 1
         assert read(t, state=st, now=datetime(2026, 12, 2, 16, 0, tzinfo=timezone.utc)).vm.state is FieldState.OK    # 台北 12-03
-        assert len(t.calls) == 2
+        assert len(t.calls) == 3
 
     def test_sixteen_concurrent_clicks_on_unusable_content_send_one_request(self):
         t, st = Transport(FakeResp(chunks=[b"[]"]), delay=0.1), fresh_state()
@@ -1406,7 +1429,7 @@ class TestTheCallerIsTheOnlyThinEntry:
             return FakeResp()
         monkeypatch.setattr(client, "_default_transport", fake_real)
         assert svc.run_official_market_day(req("read"), environ=ENV_OK, now=NOW, **KW).vm.state is FieldState.OK
-        assert calls == [client.URL_FMTQIK]
+        assert calls == [client.URL_FMTQIK, client.URL_MI_5MINS_HIST]
 
     def test_run_official_market_day_takes_no_transport_or_cooldown_parameters(self):
         import inspect
@@ -1415,3 +1438,150 @@ class TestTheCallerIsTheOnlyThinEntry:
 
     def test_endpoint_constant_is_fmtqik(self):
         assert ENDPOINT_FMTQIK == "fmtqik"
+
+
+# ═════════════════════ O-1b：第二端點（MI_5MINS_HIST 開高低收）＋同日收盤對帳 ═════════════════════
+def _no_ohlc(vm) -> bool:
+    """開高低收為「無法判定」且四個欄位全 None（⛔ 補 0）。"""
+    return (vm.ohlc_state is JudgementState.UNDETERMINABLE and vm.open_text is None and vm.high_text is None
+            and vm.low_text is None and vm.ohlc_source_text is None)
+
+
+class TestOhlcSecondEndpoint:
+    def test_success_shows_official_ohlc_with_raw_precision_and_its_own_credit(self):
+        t = Transport()
+        vm = read(t).vm
+        assert vm.ohlc_state is FieldState.OK
+        assert (vm.open_text, vm.high_text, vm.low_text) == ("20,900.10", "21,100.00", "20,800.00")
+        assert vm.ohlc_source_text == MD.source_credit_ohlc("2026-12-01")
+        assert vm.close_text == "21,000.50" and vm.change_text == "-123.45"                         # 收盤欄逐欄照舊
+        assert t.calls == [client.URL_FMTQIK, client.URL_MI_5MINS_HIST]                            # 先收盤、再開高低收；每端點恰 1
+
+    def test_total_get_is_two_across_repeated_and_multi_session_clicks(self):
+        t, st = Transport(), fresh_state()
+        first = read(t, state=st)
+        for _ in range(10):
+            assert read(t, state=st).vm == first.vm
+        assert len(t.fm_calls) == 1 and len(t.oh_calls) == 1 and len(t.calls) == 2
+
+    def test_total_get_is_two_under_concurrency(self):
+        t, st = Transport(delay=0.2), fresh_state()
+        install(t)
+        gate = threading.Barrier(12)
+        out: list = [None] * 12
+
+        def work(i):
+            gate.wait(timeout=5)
+            out[i] = read(state=st)
+        ths = [threading.Thread(target=work, args=(i,)) for i in range(12)]
+        [th.start() for th in ths]
+        [th.join(timeout=20) for th in ths]
+        assert len(t.fm_calls) == 1 and len(t.oh_calls) == 1, t.calls
+        assert sum(1 for r in out if r.vm.ohlc_state is FieldState.OK) >= 1
+
+    @pytest.mark.parametrize("fm", [FakeResp(status=503), FakeResp(status=403), FakeResp(status=429), FakeResp(chunks=[b"[]"]),
+                                    FakeResp(chunks=[body([row(taiex="2000000.00")])])])
+    def test_no_ohlc_request_when_the_close_is_not_displayable(self, fm):
+        t, st = Transport(fm), fresh_state()
+        vm = read(t, state=st).vm
+        assert not vm.has_value and _no_ohlc(vm)
+        assert t.oh_calls == [] and st.ohlc_memo == {} and st.memo == {}
+
+    @pytest.mark.parametrize("status", [403, 429])
+    def test_ohlc_endpoint_rejected_stops_both_endpoints_for_the_taipei_day(self, status):
+        t, st = Transport(ohlc=[FakeResp(status=status)]), fresh_state()
+        vm = read(t, state=st).vm
+        assert vm.state is FieldState.OK and vm.close_text == "21,000.50" and _no_ohlc(vm)         # 收盤不受影響
+        assert st.rejected_days == {"2026-12-02"} and len(st.memo) == 1 and st.ohlc_memo == {}
+        client._DEFAULT_COOLDOWN.clear()
+        for hours in (0, 0.5, 1, 1.9):
+            again = read(t, state=st, now=NOW + timedelta(hours=hours)).vm
+            assert again.close_text == "21,000.50" and _no_ohlc(again)
+        assert len(t.fm_calls) == 1 and len(t.oh_calls) == 1                                       # 兩端點當日皆零新增 GET
+        client._DEFAULT_COOLDOWN.clear()
+        nxt = read(t, state=st, now=datetime(2026, 12, 2, 16, 0, tzinfo=timezone.utc)).vm          # 台北 12-03：解除
+        assert len(t.fm_calls) == 2 and nxt.state is FieldState.OK
+
+    @pytest.mark.parametrize("fail", [FakeResp(status=503), FakeResp(status=500), TimeoutError("oh-marker")])
+    def test_ohlc_failure_leaves_the_close_intact_and_retries_only_the_ohlc_endpoint(self, fail):
+        t, st = Transport(ohlc=[fail, ohlc_resp()]), fresh_state()
+        vm = read(t, state=st).vm
+        assert vm.state is FieldState.OK and vm.close_text == "21,000.50" and vm.change_text == "-123.45" and _no_ohlc(vm)
+        assert "oh-marker" not in repr(vm)
+        close_memo = dict(st.memo)
+        assert len(close_memo) == 1 and st.rejected_days == set()
+        client._DEFAULT_COOLDOWN.clear()
+        ok = read(t, state=st).vm
+        assert len(t.fm_calls) == 1 and len(t.oh_calls) == 2                                       # 只重試開高低收，收盤端點不再打
+        assert ok.ohlc_state is FieldState.OK and ok.close_text == vm.close_text
+        assert st.memo == close_memo                                                               # 收盤 memo 未被破壞
+
+    @pytest.mark.parametrize("rows", [[], [ohlc_row(c="21001.00")], [ohlc_row(d="1151130")], [ohlc_row(c="20999.99")],
+                                      [{"Date": AS_OF_ROW, "OpeningIndex": "", "HighestIndex": "x", "LowestIndex": "y", "ClosingIndex": "21000.50"}]])
+    def test_reconciliation_failure_or_unusable_ohlc_is_undeterminable_and_never_a_zero(self, rows):
+        t, st = Transport(ohlc=[ohlc_resp(rows), ohlc_resp()]), fresh_state()
+        vm = read(t, state=st).vm
+        assert vm.state is FieldState.OK and vm.close_text == "21,000.50" and _no_ohlc(vm)
+        assert st.ohlc_memo == {} and len(st.memo) == 1
+        again = read(t, state=st).vm                                                               # 本檔冷卻內：不重打
+        assert _no_ohlc(again) and again.close_text == "21,000.50" and len(t.oh_calls) == 1
+        st.content_cooldown.clear()
+        client._DEFAULT_COOLDOWN.clear()
+        assert read(t, state=st).vm.ohlc_state is FieldState.OK and len(t.oh_calls) == 2 and len(t.fm_calls) == 1
+
+    def test_non_json_ohlc_response_is_classified_by_l1_and_never_shows_values(self):
+        t, st = Transport(ohlc=[FakeResp(content_type="text/html")]), fresh_state()
+        vm = read(t, state=st).vm
+        assert vm.close_text == "21,000.50" and _no_ohlc(vm) and len(st.memo) == 1 and st.ohlc_memo == {}
+        client._DEFAULT_COOLDOWN.clear()
+        read(t, state=st)
+        assert len(t.oh_calls) == 1 and len(t.fm_calls) == 1                                        # 不重試、不降級
+
+    def test_ohlc_dated_on_another_day_than_the_close_is_never_shown(self):
+        other = [ohlc_row(d="1151130")]
+        vm = read(Transport(ohlc=[ohlc_resp(other)])).vm
+        assert _no_ohlc(vm) and vm.as_of == "2026-12-01"
+
+    def test_lock_busy_returns_the_close_memo_not_a_failure_and_makes_no_request(self):
+        t, st = Transport(ohlc=[FakeResp(status=503)]), fresh_state()
+        first = read(t, state=st).vm
+        assert first.state is FieldState.OK and _no_ohlc(first)
+        client._DEFAULT_COOLDOWN.clear()
+        st.lock.acquire()
+        try:
+            done, r, _ = _run_with_deadline(lambda: read(t, state=st), seconds=2.0)
+        finally:
+            st.lock.release()
+        assert done and r.vm == first and r.vm.close_text == "21,000.50"
+        assert len(t.calls) == 2
+
+    def test_cooled_down_ohlc_does_not_damage_the_close_memo_across_days(self):
+        t, st = Transport(ohlc=[FakeResp(status=503)]), fresh_state()
+        read(t, state=st)
+        read(t, state=st, now=datetime(2026, 12, 2, 16, 0, tzinfo=timezone.utc))                  # 台北 12-03
+        assert [k[1] for k in st.memo] == ["2026-12-03"] and [k[1] for k in st.facts_memo] == ["2026-12-03"]
+        assert st.ohlc_memo == {} or [k[1] for k in st.ohlc_memo] == ["2026-12-03"]
+
+    def test_the_ohlc_endpoint_response_never_leaks_volume_or_value(self):
+        vm = read(Transport()).vm
+        text = repr(vm)
+        assert VOLUME_MARK not in text and "55555555555" not in text
+
+    def test_an_ohlc_content_cooldown_does_not_block_the_close_endpoint_on_a_new_day(self):
+        t, st = Transport(ohlc=[ohlc_resp([])]), fresh_state()
+        read(t, state=st)
+        assert len(st.content_cooldown) == 1                                                        # 只有開高低收那把鑰匙
+        read(t, state=st, now=datetime(2026, 12, 2, 16, 0, tzinfo=timezone.utc))                    # 台北 12-03：兩端點各再一次
+        assert len(t.fm_calls) == 2 and len(t.oh_calls) == 2
+
+    def test_defense_in_depth_a_day_stop_set_between_the_fast_path_and_the_lock_still_blocks_the_ohlc_request(self):
+        """競態縱深：快路徑通過後、持鎖前，別的 session 把本日記成「已被拒絕」→ `_read_locked` 仍不得發開高低收請求（收盤 memo 照回）。"""
+        t, st = Transport(ohlc=[FakeResp(status=503)]), fresh_state()
+        first = read(t, state=st).vm
+        assert first.state is FieldState.OK and len(t.calls) == 2
+        client._DEFAULT_COOLDOWN.clear()
+        st.content_cooldown.clear()
+        st.rejected_days.add("2026-12-02")
+        _CLOCK[0] = NOW
+        vm = svc._read_locked(st, NOW)
+        assert vm == first and len(t.calls) == 2                                                    # 零新增 GET

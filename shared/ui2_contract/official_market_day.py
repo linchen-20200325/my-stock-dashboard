@@ -20,6 +20,15 @@
 無字串值的舊 float 路徑只能證明「顯示＝`repr(float)`」，**不能**證明等於官方字串（L3 不走該路徑；L1 沒給字串值即 fail closed）。
 負號與零的符號照給（`-0.0` 顯示「-0.00」，不改符號）；**不補猜「+」**，正值不帶「+」——**官方若帶前導「+」，顯示時會去掉「+」**（畫面上無法分辨官方有沒有帶）。
 本檔不聲稱保留官方字串的任何字元；只聲稱「顯示的十進位數字＝L1 字串值（或舊路徑的 float）所表示的數值」。**不加色、不加箭頭、不加「漲／跌」字。**
+
+═══ O-1b（客戶 r19 c7396754377 核准 B；r21 c7400341588 正式 Copy；旗標預設關，不授權 production 啟用或公開部署）═══
+在收盤／漲跌點數之外，**另一組獨立欄位**顯示同日**開盤／最高／最低**（`ohlc_state`＋`open_text`／`high_text`／`low_text`＋`ohlc_source_text`）：
+- 子態只有兩種：`FieldState.OK`（已與同日收盤對帳通過）與 `JudgementState.UNDETERMINABLE`（預設；開高低收端點失敗、對帳不符、日期不同、字串值缺或位數無法證明…**一律**
+  此態，畫面「⬜ 無法判定」）。**子態不影響收盤欄**：收盤／漲跌點數／資料日／抓取時間／來源顯名照樣顯示（r21：「不影響已合法取得的收盤結果」）。
+- 非有值主態（缺值／失敗／無法判定）沒有收盤，開高低收也必為無值（`ohlc_state` 只能是 UNDETERMINABLE、四個欄位全 None）。⛔ 缺值補 0。
+- 開高低收的顯名（`SOURCE_CREDIT_OHLC_FMT`，資料集 11755）是**候選字樣**：機關／內容來源／資料集名稱／連結／授權取自 r20 c7400329499 GPT 實讀官方目錄頁的記載；
+  **11755 最終授權顯名尚未獲客戶核准**（r21：「未代批 11755 最終授權顯名」）。⛔ 年份／版本號、⛔ 工程端點代號、⛔「即時／最新／更新」。11672 的顯名（`SOURCE_CREDIT_FMT`）一字未動。
+- 本檔**不**有任何成交量／成交金額欄位（開高低收端點本來也沒有）。
 """
 from __future__ import annotations
 
@@ -68,13 +77,24 @@ TEXT_CHANGE_LABEL = "漲跌點數"
 TEXT_POINTS_UNIT = "點"
 TEXT_CHANGE_SUFFIX = "（官方原值）"      # ⚠️ 此字樣是否保留屬 P／G 範圍（見 PR 描述）；先維持核准線框原字樣，不自行改
 TEXT_AS_OF_FMT = "資料日 {as_of}"
-TEXT_SCOPE_NOTE = "僅單日，不含走勢；成交量與成交金額單位官方未載，不顯示。"
+#: r21（c7400341588）核准的最窄改動：在**既有句子之前**加上「僅開高低收，不含成交量金額。」；既有句子（含「僅單日，不含走勢；成交量與成交金額單位官方未載，不顯示。」）一字未動。
+TEXT_SCOPE_NOTE = "僅開高低收，不含成交量金額。僅單日，不含走勢；成交量與成交金額單位官方未載，不顯示。"
+#: 第二行（r12-B c7396640350 線框「開盤 xx｜最高 xx｜最低 xx」）：成功時整行就是這個字樣（每個數值前冠自己的名稱，⛔ 標籤與數值分列造成的對位歧義）；
+#: 無值時（對帳不符或任一端點失敗）該行只顯示 `TEXT_OHLC_LABEL` ＋既有的「⬜ 無法判定」灰 chip，**沒有**任何數字。
+TEXT_OHLC_LABEL = "開盤｜最高｜最低"
+TEXT_OHLC_VALUES_FMT = "開盤 {open}｜最高 {high}｜最低 {low}"
 #: 來源顯名（G c7361867957 的精確建議；成分齊全；⛔ 年份／版本號、⛔「即時／最新／更新」、⛔ 工程端點代號）。`{as_of}`＝資料日（西元 YYYY-MM-DD，由資料列填入）。
 #: 兩個網址在本檔與畫面上都是純文字（不做可點擊連結，見檔頭）。字串只在本檔；L3／L5／測試都不重寫它。
 URL_DATASET = "https://data.gov.tw/dataset/11672"
 URL_LICENSE = "https://data.gov.tw/license"
 SOURCE_CREDIT_FMT = ("來源：金融監督管理委員會證券期貨局 集中市場每日市場成交資訊（臺灣證券交易所）"
                      "｜資料集 11672（" + URL_DATASET + "）｜資料日 {as_of}｜OGDL 第1版（" + URL_LICENSE + "）")
+#: 開高低收來源顯名（**候選字樣；11755 最終授權顯名尚未獲客戶核准**，r21 c7400341588）。結構與 `SOURCE_CREDIT_FMT` 平行：機關＝金融監督管理委員會證券期貨局、
+#: 內容來源＝臺灣證券交易所、資料集名稱＝「發行量加權股價指數歷史資料」、資料集 11755＋其連結、資料日、OGDL 第1版＋授權連結（取自 r20 c7400329499 GPT 實讀 data.gov.tw 目錄頁）。
+#: ⛔ 年份／版本號（目錄頁的上架日與詮釋更新日不是資料日，也不寫）、⛔ 工程端點代號、⛔「即時／最新／更新」。兩個網址在畫面上同樣是可見純文字。
+URL_DATASET_OHLC = "https://data.gov.tw/dataset/11755"
+SOURCE_CREDIT_OHLC_FMT = ("來源：金融監督管理委員會證券期貨局 發行量加權股價指數歷史資料（臺灣證券交易所）"
+                          "｜資料集 11755（" + URL_DATASET_OHLC + "）｜資料日 {as_of}｜OGDL 第1版（" + URL_LICENSE + "）")
 #: 狀態字樣：全部沿用既有常數（⛔ 新造）。缺值＝「⬜ 資料未備」、失敗＝「讀取失敗」（紅，只給系統真出錯）、無法判定＝「⬜ 無法判定」（灰）。
 TEXT_STATE_MISSING = TEXT_MISSING_NOT_READY
 TEXT_STATE_FAILED = CHIP_TEXT[QuoteViewState.FETCH_FAILED]
@@ -157,6 +177,17 @@ def source_credit(as_of_iso: str) -> str:
     return SOURCE_CREDIT_FMT.format(as_of=as_of_iso)
 
 
+def source_credit_ohlc(as_of_iso: str) -> str:
+    """開高低收來源顯名（候選字樣；資料日由資料列填入，格式不符 → ValueError）。"""
+    if not _is_str(as_of_iso) or not _ISO_DATE_RE.fullmatch(as_of_iso):
+        raise ValueError("as_of 必須是 YYYY-MM-DD")
+    return SOURCE_CREDIT_OHLC_FMT.format(as_of=as_of_iso)
+
+
+#: 開高低收子態的核准集合（OK＝已與同日收盤對帳；UNDETERMINABLE＝其餘一切情形，預設）。
+OHLC_STATES = frozenset({FieldState.OK, JudgementState.UNDETERMINABLE})
+
+
 @dataclass(frozen=True)
 class OfficialMarketDayVM:
     """單日官方大盤資料的呈現契約。
@@ -166,6 +197,9 @@ class OfficialMarketDayVM:
       **只有一根（單日）**；⛔ 成交量／成交金額／筆數欄位（單位官方未載，連欄位都不存在）。
     - 其餘態（MISSING／UNAVAILABLE／UNDETERMINABLE）：所有值欄位必為 None（缺值 ≠ 0；無法判定 ≠ 正常）。
     - `status_text` 由狀態決定（L0 固定表；OK 無、STALE＝既有「⚠ 過期 N 天」）。
+    - **開高低收（O-1b；獨立欄位組）**：`ohlc_state`（預設 UNDETERMINABLE＝fail closed）＋`open_text`／`high_text`／`low_text`／`ohlc_source_text`。
+      `ohlc_state` 為 OK ⇒ 四個欄位皆非空、主態必為有值態、`ohlc_source_text` 必須是 `source_credit_ohlc(as_of)`；
+      為 UNDETERMINABLE ⇒ 四個欄位皆 None（⛔ 缺值補 0）。**不影響收盤欄**：任何 `ohlc_state` 都不改變上列收盤欄的必備／必空規則。
     """
     state: FieldState | JudgementState
     close_text: str | None = None
@@ -174,6 +208,11 @@ class OfficialMarketDayVM:
     fetched_at_text: str | None = None
     source_text: str | None = None
     stale_days: int | None = None
+    ohlc_state: FieldState | JudgementState = JudgementState.UNDETERMINABLE
+    open_text: str | None = None
+    high_text: str | None = None
+    low_text: str | None = None
+    ohlc_source_text: str | None = None
 
     def __post_init__(self) -> None:
         if self.state not in ALLOWED_STATES or not isinstance(self.state, (FieldState, JudgementState)):
@@ -196,6 +235,18 @@ class OfficialMarketDayVM:
         else:
             if any(v is not None for v in values) or self.stale_days is not None:
                 raise ValueError("缺值／失敗／無法判定態不得帶任何數值或日期（缺值不補 0）")
+        ohlc_values = (self.open_text, self.high_text, self.low_text, self.ohlc_source_text)
+        if self.ohlc_state not in OHLC_STATES or not isinstance(self.ohlc_state, (FieldState, JudgementState)):
+            raise ValueError("OfficialMarketDayVM.ohlc_state 只能是 OK 或 UNDETERMINABLE")
+        if self.ohlc_state is FieldState.OK:
+            if self.state not in VALUE_STATES:
+                raise ValueError("開高低收有值時，收盤主態必須是有值態")
+            if not all(_is_str(v) and v for v in ohlc_values):
+                raise ValueError("開高低收有值態必須帶開盤、最高、最低與來源顯名")
+            if self.ohlc_source_text != source_credit_ohlc(self.as_of):
+                raise ValueError("ohlc_source_text 必須是開高低收的候選顯名（資料日與 as_of 一致）")
+        elif any(v is not None for v in ohlc_values):
+            raise ValueError("開高低收無法判定時不得帶任何數值（缺值不補 0）")
 
     @property
     def has_value(self) -> bool:

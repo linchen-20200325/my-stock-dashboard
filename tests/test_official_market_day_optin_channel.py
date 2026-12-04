@@ -22,6 +22,7 @@ import pytest
 import streamlit as st
 
 from shared.ui2_contract import official_market_day as MD
+from src.data.stock import twse_openapi_client as client
 # 以下 fixture／helper 沿用 view 測試檔（同一套離線封鎖與假 transport）；`_offline` 為 autouse，必須一併匯入才會生效。
 from tests.test_ui2_official_market_day_view import (  # noqa: F401
     BUTTON_KEY, FLAG, _offline, app, block_html, click, world)
@@ -126,7 +127,8 @@ class TestNegativeControlsUpstreamStaysAtZero:
         at = app()
         assert world.fetches == []                                         # 畫出按鈕不取數
         click(at)
-        assert len(world.fetches) == 1, world.fetches
+        assert len(world.fetches) == 2, world.fetches                      # O-1b：一次點按＝FMTQIK 1＋開高低收 1，恰此兩個端點
+        assert sorted(set(world.fetches)) == sorted({client.URL_FMTQIK, client.URL_MI_5MINS_HIST})
 
     def test_no_authorization_flag_means_no_block_no_probe_no_fetch(self, world):
         world.monkeypatch.delenv(FLAG)
