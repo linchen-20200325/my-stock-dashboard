@@ -882,3 +882,43 @@ def test_n4_tw_pmi_json_fetched_at_is_volatile_but_value_is_not():
         d = json.loads(a)
         d[k] = v
         assert pdp.json_substantive_change(p, a, json.dumps(d).encode()), k
+
+
+# ── P1 S1：官方 FMTQIK 快取與嘗試帳本的揮發鍵登記 ────────────────────────
+_OFFICIAL_CACHE = "data_cache/official/twse_fmtqik.json"
+_OFFICIAL_LEDGER = "data_cache/official/twse_fmtqik.attempts.json"
+
+
+def _official_cache(**over) -> dict:
+    d = {"schema": "s", "endpoint_id": "e", "source": "src", "dataset": "d", "url": "u", "fetched_at": "t1",
+         "as_of": "2030-03-05", "n_rows": 2, "body_sha256": "a" * 64, "body_text": "[]"}
+    d.update(over)
+    return d
+
+
+def test_p1s1_official_cache_only_fetched_at_is_volatile():
+    a = json.dumps(_official_cache()).encode()
+    assert not pdp.json_substantive_change(_OFFICIAL_CACHE, a, json.dumps(_official_cache(fetched_at="t2")).encode())
+    # 其餘每個欄位的任何變動都是實質（官方原文／摘要／資料日／筆數／來源）
+    for k, v in (("body_text", "[{}]"), ("body_sha256", "b" * 64), ("as_of", "2030-03-06"), ("n_rows", 3), ("source", "x"),
+                 ("dataset", "x"), ("url", "x"), ("endpoint_id", "x"), ("schema", "x")):
+        assert pdp.json_substantive_change(_OFFICIAL_CACHE, a, json.dumps(_official_cache(**{k: v})).encode()), k
+    assert pdp.json_substantive_change(_OFFICIAL_CACHE, a, json.dumps({**_official_cache(), "new_key": 1}).encode())   # 未知鍵＝實質
+
+
+def test_p1s1_official_ledger_has_no_volatile_keys():
+    def led(entries):
+        return json.dumps({"schema": "official-attempt-ledger/1", "entries": entries}).encode()
+    e1 = {"taipei_day": "2030-03-05", "attempted_at": "t1", "outcome": "ok"}
+    assert not pdp.json_substantive_change(_OFFICIAL_LEDGER, led([e1]), led([e1]))
+    # 新增一筆（含失敗／被拒絕）、改結果碼、連時間戳變動，全部是實質：帳本是「今天已嘗試」的唯一證據，不得被濾掉
+    assert pdp.json_substantive_change(_OFFICIAL_LEDGER, led([e1]), led([e1, {**e1, "outcome": "rejected"}]))
+    assert pdp.json_substantive_change(_OFFICIAL_LEDGER, led([e1]), led([{**e1, "outcome": "rejected"}]))
+    assert pdp.json_substantive_change(_OFFICIAL_LEDGER, led([e1]), led([{**e1, "attempted_at": "t2"}]))
+
+
+def test_p1s1_registered_paths_exact():
+    assert pdp.VOLATILE_JSON_KEYS[_OFFICIAL_CACHE] == frozenset({"fetched_at"})
+    assert pdp.VOLATILE_JSON_KEYS[_OFFICIAL_LEDGER] == frozenset()
+    # 兩個路徑都落在 workflow 的 --paths（data_cache/official/）之下
+    assert _OFFICIAL_CACHE.startswith("data_cache/official/") and _OFFICIAL_LEDGER.startswith("data_cache/official/")

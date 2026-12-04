@@ -1,0 +1,228 @@
+"""src/services/official_twse_cache_producer.py — 官方 11672 FMTQIK「取得 → 存檔」的 L3 producer（P1 第一切片 S1；**第 2 個核准 caller**）。
+
+核准脈絡與範圍
+==============
+- 客戶 r47：P1 官方免費真資料條件式批准；本檔只做「FMTQIK 一個端點、每台北日最多一次 GET、結果存成本地快取檔」的程式。
+  **實際排程啟用、公開保存、公開 Cloud 顯示＝仍須原 Gate（逐資源 G 確證）**；本檔不接 UI2、不做排程。
+- **只准**由 `scripts/update_official_twse_cache.py` 引用（`tests/test_twse_openapi_no_production_caller.py` 鎖死）；
+  只准使用 L1 的 `fetch_endpoint`（**恰一個呼叫點**，非迴圈／遞迴／lambda／推導式，零關鍵字）、`ERR_REJECTED`、`ENDPOINT_FMTQIK`、`parse_fmtqik`。
+  ⛔ 開高低收端點、兩端點配對、客戶 CSV、其他來源。
+
+專案自設的保守限頻（⚠️ 官方未載明任何頻率上限；以下是**本專案自設規則**，不是官方規定，也不是「每日一次」之類的官方保證）
+=================================================================================================
+**跨行程防重**＝落盤的「嘗試帳本」（`official_cache_store`；每筆 `{taipei_day, attempted_at, outcome}`）。GET **之前**依序判定（先失敗者勝）：
+ 1. **尚未發布**：台北時間為週末，或未過 `PUBLISH_AFTER_TAIPEI_HOUR` 點 → `not_yet_published`，**不 GET、不記帳**。
+    （⚠️ 平日國定假日無休市曆可判；那天會取到前一營業日資料並如實存檔，資料日以官方列為準。）
+ 2. **帳本讀不到／損壞** → `ledger_unreadable`，**fail closed：不 GET**（不當成空帳本）。缺檔＝尚無帳本（第一次），不算損壞。
+ 3. **時鐘倒退**（帳本已有晚於「現在」的台北日）→ `clock_regressed`，不 GET（避免用錯的時鐘繞過同日防重）。
+ 4. **同端點同台北日已有任何嘗試**（不論結果）→ `already_attempted_today`，不 GET。
+    ⇒ `rejected`（403／429）、`transient`、`no_data`、`invalid_data` 一律「當日不再試、次日才可再試」；`rejected` 另以獨立狀態／退出碼呈現。
+ 5. `dry_run=True` → `dry_run_would_fetch`，**不 GET、不寫帳、不寫快取**。
+ 6. 以上都過 → **先寫帳（`in_flight`）再 GET**（write-ahead）：寫帳失敗＝不 GET（`ledger_write_failed`）；GET 途中行程崩潰，帳上已有當日嘗試，次輪不會重打。
+    GET 後再附加一筆最終結果（`ok`／`rejected`／`transient`／`refused`／`no_data`／`invalid_data`／`cache_write_failed`）。
+
+**失敗不覆寫快取**：只有「取得成功＋解析通過」才改寫快取檔；任何失敗只動帳本、保留舊快取。缺值不補 0。
+
+快取檔（`data_cache/official/twse_fmtqik.json`）欄位
+===================================================
+`schema`／`endpoint_id`／`source`／`dataset`（`data.gov.tw:dataset:11672`）／`url`／`fetched_at`（UTC ISO；抓取時間，**不是發布時間**）／
+`as_of`（解析後最後一列資料日 ISO）／`n_rows`／`body_sha256`／`body_text`（**官方原文逐字，不改值、不重排、不轉單位**）。
+讀取端（`official_twse_cache_fact_service`）會重算 sha256 並重新解析，任何不符判 invalid。
+
+時鐘
+====
+核心 `_update` **不碰時鐘**（`now` 由薄包裝 `run_fmtqik_cache_update` 取一次；測試直接注入）。`attempted_at` 取自該 `now`，不另讀時鐘。
+
+⚠️ 據實限制（NV）
+================
+- 帳本只存在 `data_cache/official/`；在 GitHub Actions 的臨時 runner 上，帳本隨 PR 合併才進 main——**兩次 dispatch 之間若前一個資料 PR 尚未合併，
+  新的 checkout 看不到前一次的帳本**（workflow 另設「有開啟中的資料 PR 就不取數」的外部檢查，但那是 workflow 層、本檔不保證）。
+- 平日國定假日、官方當日延遲發布：本檔只依台北時間與帳本判斷，不依官方是否已發布。
+"""
+from __future__ import annotations
+
+import hashlib
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
+
+from src.data.stock.official_cache_store import (
+    DATASET_FMTQIK, READ_CORRUPT, SCHEMA_FMTQIK_CACHE, URL_FMTQIK_RECORDED, LedgerEntry, append_ledger, read_ledger,
+    write_cache_atomic,
+)
+from src.data.stock.twse_market_day import ENDPOINT_FMTQIK, parse_fmtqik
+from src.data.stock.twse_openapi_client import ERR_REJECTED, fetch_endpoint
+
+# ── 具名常數 ──────────────────────────────────────────────────────────
+TAIPEI_UTC_OFFSET_HOURS = 8
+_TAIPEI_TZ = timezone(timedelta(hours=TAIPEI_UTC_OFFSET_HOURS))
+#: 台北時間幾點之後才嘗試取當日資料（CLAUDE.md §2.3：TWSE 收盤後資料「交易日 + 17:00 後可信」；專案自設，不是官方發布時點）。
+PUBLISH_AFTER_TAIPEI_HOUR = 17
+#: `datetime.weekday()` ≥ 此值＝週末（週六 5、週日 6）。
+FIRST_WEEKEND_WEEKDAY = 5
+
+# ── 帳本 outcome（固定短碼）──────────────────────────────────────────
+OUTCOME_IN_FLIGHT = "in_flight"
+OUTCOME_OK = "ok"
+OUTCOME_CACHE_WRITE_FAILED = "cache_write_failed"
+OUTCOME_INVALID_DATA = "invalid_data"
+
+# ── 結果狀態 ──────────────────────────────────────────────────────────
+STATUS_UPDATED = "updated"
+STATUS_NOT_YET_PUBLISHED = "not_yet_published"
+STATUS_ALREADY_ATTEMPTED = "already_attempted_today"
+STATUS_DRY_RUN = "dry_run_would_fetch"
+STATUS_LEDGER_UNREADABLE = "ledger_unreadable"
+STATUS_CLOCK_REGRESSED = "clock_regressed"
+STATUS_LEDGER_WRITE_FAILED = "ledger_write_failed"
+STATUS_FETCH_FAILED = "fetch_failed"
+STATUS_REJECTED = "rejected"
+STATUS_NO_DATA = "no_data"
+STATUS_INVALID_DATA = "invalid_data"
+STATUS_CACHE_WRITE_FAILED = "cache_write_failed"
+
+#: 退出碼：0＝成功或刻意不動作；1＝這一輪嘗試了但沒有取得可用資料；2＝fail closed（沒有取數／寫入失敗，需人工看）。未知狀態一律 2。
+EXIT_OK = 0
+EXIT_ATTEMPT_FAILED = 1
+EXIT_FAIL_CLOSED = 2
+EXIT_CODE_BY_STATUS: dict[str, int] = {
+    STATUS_UPDATED: EXIT_OK,
+    STATUS_NOT_YET_PUBLISHED: EXIT_OK,
+    STATUS_ALREADY_ATTEMPTED: EXIT_OK,
+    STATUS_DRY_RUN: EXIT_OK,
+    STATUS_FETCH_FAILED: EXIT_ATTEMPT_FAILED,
+    STATUS_REJECTED: EXIT_ATTEMPT_FAILED,
+    STATUS_NO_DATA: EXIT_ATTEMPT_FAILED,
+    STATUS_INVALID_DATA: EXIT_ATTEMPT_FAILED,
+    STATUS_LEDGER_UNREADABLE: EXIT_FAIL_CLOSED,
+    STATUS_CLOCK_REGRESSED: EXIT_FAIL_CLOSED,
+    STATUS_LEDGER_WRITE_FAILED: EXIT_FAIL_CLOSED,
+    STATUS_CACHE_WRITE_FAILED: EXIT_FAIL_CLOSED,
+}
+_STATUS_BY_PARSE_OUTCOME = {"no_data": STATUS_NO_DATA, "invalid_data": STATUS_INVALID_DATA}
+
+
+@dataclass(frozen=True)
+class ProducerResult:
+    """一次 `run_fmtqik_cache_update` 的結果（不可變；不含任何遠端文字）。
+
+    - `attempted`：本輪是否**實際發出了 GET**（through L1）。
+    - `outcome`：本輪寫入帳本的最終結果碼（沒有取數＝None）。
+    - `prior_outcome`：`already_attempted_today` 時，當日最近一筆帳本的結果碼。
+    - `ledger_recorded`：最終結果是否已寫進帳本（`in_flight` 標記已先寫，故即使 False，當日也不會重打）。
+    """
+    status: str
+    taipei_day: str | None = None
+    attempted: bool = False
+    outcome: str | None = None
+    wrote_cache: bool = False
+    ledger_recorded: bool = False
+    as_of: str | None = None
+    n_rows: int | None = None
+    prior_outcome: str | None = None
+    reason: str | None = None
+
+    @property
+    def exit_code(self) -> int:
+        return EXIT_CODE_BY_STATUS.get(self.status, EXIT_FAIL_CLOSED)
+
+
+def _current_utc() -> datetime:
+    """唯一讀時鐘的地方（薄包裝用）；核心 `_update` 不碰時鐘。"""
+    return datetime.now(timezone.utc)
+
+
+def run_fmtqik_cache_update(*, now: datetime | None = None, cache_dir: object = None, fetch: object = None,
+                            dry_run: bool = False) -> ProducerResult:
+    """取得官方 FMTQIK 並存成本地快取。見模組 docstring。
+
+    Args:
+        now:       aware datetime（測試注入）；None＝讀一次系統時鐘。
+        cache_dir: 快取目錄（測試注入 tmp_path）；None＝`data_cache/official/`。
+        fetch:     測試注入：`fetch(endpoint_id) -> OpenApiFetch`（通常是「假 transport 包裝的 L1 呼叫」）；None＝真 L1 `fetch_endpoint`。
+        dry_run:   True＝只判定、不 GET、不寫帳、不寫快取。
+    """
+    moment = _current_utc() if now is None else now
+    return _update(moment, cache_dir=cache_dir, fetch=fetch, dry_run=dry_run)
+
+
+def _stamp(moment_utc: datetime) -> str:
+    return moment_utc.isoformat()
+
+
+def _update(moment: datetime, *, cache_dir: object, fetch: object, dry_run: bool) -> ProducerResult:
+    if not isinstance(moment, datetime) or moment.tzinfo is None or moment.utcoffset() is None:
+        raise ValueError("now must be a timezone-aware datetime")
+    moment_utc = moment.astimezone(timezone.utc)
+    taipei = moment_utc.astimezone(_TAIPEI_TZ)
+    day_iso = taipei.date().isoformat()
+
+    # 1) 尚未發布（週末／未過 17:00）：不 GET、不記帳
+    if taipei.weekday() >= FIRST_WEEKEND_WEEKDAY or taipei.hour < PUBLISH_AFTER_TAIPEI_HOUR:
+        return ProducerResult(status=STATUS_NOT_YET_PUBLISHED, taipei_day=day_iso)
+
+    # 2) 帳本：讀不到／損壞 → fail closed（不 GET）
+    ledger = read_ledger(cache_dir=cache_dir)
+    if ledger.state == READ_CORRUPT:
+        return ProducerResult(status=STATUS_LEDGER_UNREADABLE, taipei_day=day_iso, reason=ledger.reason)
+    # 3) 時鐘倒退：帳本已有晚於「現在」的台北日
+    if any(e.taipei_day > day_iso for e in ledger.entries):
+        return ProducerResult(status=STATUS_CLOCK_REGRESSED, taipei_day=day_iso)
+    # 4) 同端點同台北日已有任何嘗試 → 不打
+    same_day = [e for e in ledger.entries if e.taipei_day == day_iso]
+    if same_day:
+        return ProducerResult(status=STATUS_ALREADY_ATTEMPTED, taipei_day=day_iso, prior_outcome=same_day[-1].outcome)
+    # 5) dry run：只判定
+    if dry_run:
+        return ProducerResult(status=STATUS_DRY_RUN, taipei_day=day_iso)
+
+    # 6) write-ahead：先記「在途」再 GET；寫不進帳本＝不 GET
+    attempted_at = _stamp(moment_utc)
+    try:
+        append_ledger(LedgerEntry(taipei_day=day_iso, attempted_at=attempted_at, outcome=OUTCOME_IN_FLIGHT), cache_dir=cache_dir)
+    except (OSError, ValueError):
+        return ProducerResult(status=STATUS_LEDGER_WRITE_FAILED, taipei_day=day_iso)
+
+    fetched = fetch(ENDPOINT_FMTQIK) if fetch is not None else fetch_endpoint(ENDPOINT_FMTQIK)
+
+    def _record(outcome: str) -> bool:
+        try:
+            append_ledger(LedgerEntry(taipei_day=day_iso, attempted_at=attempted_at, outcome=outcome), cache_dir=cache_dir)
+        except (OSError, ValueError):
+            return False
+        return True
+
+    if fetched.ok is not True:
+        code = fetched.error_code
+        status = STATUS_REJECTED if code == ERR_REJECTED else STATUS_FETCH_FAILED
+        return ProducerResult(status=status, taipei_day=day_iso, attempted=True, outcome=code, ledger_recorded=_record(code))
+
+    try:
+        result = parse_fmtqik(fetched.body, today=taipei.date(), fetched_at=fetched.fetched_at)
+    except ValueError:                                       # 契約被破壞（fetched_at 非 aware 等）：視為無效，不寫快取
+        return ProducerResult(status=STATUS_INVALID_DATA, taipei_day=day_iso, attempted=True, outcome=OUTCOME_INVALID_DATA,
+                              ledger_recorded=_record(OUTCOME_INVALID_DATA))
+    if result.error_code is not None:                        # no_data／invalid_data：只動帳本，不覆寫舊快取
+        status = _STATUS_BY_PARSE_OUTCOME.get(result.error_code, STATUS_INVALID_DATA)
+        return ProducerResult(status=status, taipei_day=day_iso, attempted=True, outcome=result.error_code,
+                              ledger_recorded=_record(result.error_code))
+
+    body = bytes(fetched.body)
+    payload = {
+        "schema": SCHEMA_FMTQIK_CACHE,
+        "endpoint_id": result.endpoint_id,
+        "source": result.source,
+        "dataset": DATASET_FMTQIK,
+        "url": URL_FMTQIK_RECORDED,
+        "fetched_at": result.fetched_at.isoformat(),
+        "as_of": result.as_of.isoformat(),
+        "n_rows": result.n_rows_received,
+        "body_sha256": hashlib.sha256(body).hexdigest(),
+        "body_text": body.decode("utf-8"),                   # 官方原文逐字（解析已證明是合法 UTF-8）
+    }
+    try:
+        write_cache_atomic(payload, cache_dir=cache_dir)
+    except (OSError, ValueError):
+        return ProducerResult(status=STATUS_CACHE_WRITE_FAILED, taipei_day=day_iso, attempted=True,
+                              outcome=OUTCOME_CACHE_WRITE_FAILED, ledger_recorded=_record(OUTCOME_CACHE_WRITE_FAILED))
+    return ProducerResult(status=STATUS_UPDATED, taipei_day=day_iso, attempted=True, outcome=OUTCOME_OK, wrote_cache=True,
+                          ledger_recorded=_record(OUTCOME_OK), as_of=payload["as_of"], n_rows=result.n_rows_received)

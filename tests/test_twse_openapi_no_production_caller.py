@@ -10,6 +10,12 @@ R23.159：客戶核准的只有「官方 API 取得方向及單次合法真資�
 - 核准 caller 本身只能被 `app_ui2.py`（精確路徑）引用；其餘 production 檔一律不得提到它。
 兩個 L1 檔仍不得走 barrel／`@monitored`／快取／落盤；新檔不得含既有 production 文字守衛所禁的識別字。
 負控：對 tmp 根餵入各種假 caller 變體，證明守衛「必紅」（不改真檔）。
+
+**P1 第一切片 S1（客戶 r47 條件式批准；本檔「守衛差額 ①」）：核准 caller 由「單一檔」改為「精確兩檔」對映**——
+- `src/services/official_market_day_service.py`（O-1a）＝`app_ui2.py` 唯一 importer；（一字未動）
+- `src/services/official_twse_cache_producer.py`（P1 S1 producer，**第 2 個核准 caller**）＝`scripts/update_official_twse_cache.py` 唯一 importer。
+兩檔各有 AST 形狀鎖（恰 1 個 `fetch_endpoint(ENDPOINT_FMTQIK)` 呼叫點、零關鍵字、非迴圈／遞迴）；任何第三個檔引用必紅；
+`EXTRA_TOKENS`（含 `MI_5MINS_HIST`）對其餘所有檔的掃描**一字未放寬**。
 """
 from __future__ import annotations
 
@@ -27,6 +33,12 @@ APPROVED_CALLER_REL = "src/services/official_market_day_service.py"
 #: 核准 caller 只能被這個檔引用（精確路徑）。
 APPROVED_CALLER_IMPORTER_REL = "app_ui2.py"
 APPROVED_CALLER_TOKENS = ("official_market_day_service", "run_official_market_day")
+#: P1 S1：**第 2 個**核准 caller（精確路徑）與它唯一的 importer（精確路徑）。
+PRODUCER_REL = "src/services/official_twse_cache_producer.py"
+PRODUCER_IMPORTER_REL = "scripts/update_official_twse_cache.py"
+PRODUCER_TOKENS = ("official_twse_cache_producer", "run_fmtqik_cache_update")
+#: 核准 caller 的完整集合（精確兩檔）。
+APPROVED_CALLERS = frozenset({APPROVED_CALLER_REL, PRODUCER_REL})
 MODULE_NAMES = ("twse_openapi_client", "twse_market_day")
 #: 專屬符號也不准出現在別的 production 檔（避免「不 import 但複製貼上用法」）。
 #: ⚠️ 不掃端點主機／端點名稱：既有舊鏈（`leading_indicators`／`twse_holiday_fetcher`…）本來就合法出現 `openapi.twse.com.tw`，
@@ -67,7 +79,7 @@ def scan_callers(root: Path) -> list[tuple[str, str]]:
     """→ [(repo 相對路徑, 原因)]；空＝合規。AST（import 節點）＋純文字（模組名／專屬符號／端點主機）雙掃描。"""
     hits: list[tuple[str, str]] = []
     for rel, path in production_files(root):
-        if rel in OWN or rel == APPROVED_CALLER_REL:
+        if rel in OWN or rel in APPROVED_CALLERS:
             continue
         text = path.read_text(encoding="utf-8", errors="replace")
         for name in MODULE_NAMES + EXTRA_TOKENS:
@@ -112,6 +124,7 @@ class TestRealRepoHasExactlyOneApprovedCaller:
     def test_both_files_exist_where_the_guard_expects_them(self):
         assert (ROOT / CLIENT_REL).is_file() and (ROOT / PARSER_REL).is_file()
         assert (ROOT / APPROVED_CALLER_REL).is_file()
+        assert (ROOT / PRODUCER_REL).is_file()
 
     def test_no_production_file_other_than_the_approved_caller_references_either_module(self):
         assert scan_callers(ROOT) == []
@@ -125,7 +138,7 @@ class TestRealRepoHasExactlyOneApprovedCaller:
             tgts = _import_targets(ast.parse(path.read_text(encoding="utf-8", errors="replace")))
             if any(n in t for t in tgts for n in MODULE_NAMES):
                 importers.append(rel)
-        assert importers == [APPROVED_CALLER_REL]
+        assert importers == sorted(APPROVED_CALLERS)
 
     def test_workflows_and_scripts_do_not_reference_them(self):
         assert scan_non_python(ROOT) == []
@@ -140,7 +153,7 @@ class TestRealRepoHasExactlyOneApprovedCaller:
 
     def test_no_other_data_module_imports_from_them_by_ast(self):
         for rel, path in production_files(ROOT):
-            if rel in OWN or rel == APPROVED_CALLER_REL:
+            if rel in OWN or rel in APPROVED_CALLERS:
                 continue
             for tgt in _import_targets(ast.parse(path.read_text(encoding="utf-8", errors="replace"))):
                 assert not any(n in tgt for n in MODULE_NAMES), (rel, tgt)
@@ -521,3 +534,258 @@ class TestApprovedCallerStaysOutOfTheOtherProductionTextGuards:
             text = (ROOT / rel).read_text(encoding="utf-8")
             for b in ("run_local_lookup", "stock_local_lookup_service", "UI2_LOCAL_OHLCV_DIR", "UI2_LOCAL_FINMIND"):
                 assert b not in text, (rel, b)
+
+
+# ═════════════════════ P1 S1：第 2 個核准 caller（producer）的負控與 AST 形狀鎖 ═════════════════════
+class TestProducerExemptionIsExact:
+    def test_exemption_only_for_the_exact_producer_path(self, tmp_path):
+        body = "from src.data.stock.twse_openapi_client import fetch_endpoint\nfetch_endpoint('fmtqik')\n"
+        assert scan_callers(_mk_root(tmp_path, {PRODUCER_REL: body})) == []
+        for i, other in enumerate(("src/services/official_twse_cache_producer2.py", "src/services/ui2/official_twse_cache_producer.py",
+                                   "src/official_twse_cache_producer.py", "scripts/official_twse_cache_producer.py",
+                                   "src/services/official_twse_cache_fact.py")):
+            assert scan_callers(_mk_root(tmp_path / f"p{i}", {other: body})) != [], other
+
+    @pytest.mark.parametrize("label,files", [
+        ("a_third_caller_next_to_both_approved_ones", {APPROVED_CALLER_REL: "x = 1\n", PRODUCER_REL: "x = 1\n",
+                                                       "src/services/third_caller.py": "from src.data.stock.twse_openapi_client import fetch_endpoint\n"}),
+        ("the_script_imports_the_client_directly", {PRODUCER_REL: "x = 1\n",
+                                                    PRODUCER_IMPORTER_REL: "from src.data.stock.twse_openapi_client import fetch_endpoint\n"}),
+        ("the_script_imports_the_parser_directly", {PRODUCER_REL: "x = 1\n",
+                                                    PRODUCER_IMPORTER_REL: "from src.data.stock.twse_market_day import parse_fmtqik\n"}),
+        ("app_ui2_imports_the_client_directly", {PRODUCER_REL: "x = 1\n", "app_ui2.py": "import src.data.stock.twse_openapi_client\n"}),
+        ("a_view_copies_the_endpoint_name", {PRODUCER_REL: "x = 1\n", "src/ui2/views/market.py": "NAME = 'MI_5MINS_HIST'\n"}),
+        ("a_workflow_runs_the_client", {PRODUCER_REL: "x = 1\n"}),
+    ])
+    def test_a_third_caller_turns_red_even_with_both_approved_ones_present(self, tmp_path, label, files):
+        root = _mk_root(tmp_path, files)
+        if label == "a_workflow_runs_the_client":
+            root = _mk_root(tmp_path / "w", {**files, ".github/workflows/x.yml": "run: python -c 'import src.data.stock.twse_openapi_client'\n"})
+            assert scan_non_python(root) == [".github/workflows/x.yml"]
+            return
+        assert scan_callers(root) != [], label
+
+
+class TestOnlyTheScriptImportsTheProducer:
+    """producer 本身只能被 `scripts/update_official_twse_cache.py`（精確路徑）引用；UI2／L5／其他任何檔不得提到它。"""
+
+    @staticmethod
+    def referrers(root: Path) -> list[str]:
+        out = []
+        for rel, path in production_files(root):
+            if rel in (PRODUCER_REL, PRODUCER_IMPORTER_REL):
+                continue
+            text = path.read_text(encoding="utf-8", errors="replace")
+            if any(t in text for t in PRODUCER_TOKENS):
+                out.append(rel)
+        return out
+
+    def test_real_repo(self):
+        assert self.referrers(ROOT) == []
+        text = (ROOT / PRODUCER_IMPORTER_REL).read_text(encoding="utf-8")
+        assert all(t in text for t in PRODUCER_TOKENS), "守衛空轉：script 找不到 producer 的引用"
+
+    @pytest.mark.parametrize("rel", ["src/ui2/views/market.py", "src/ui2/shell/app.py", "src/services/ui2/real_feed.py",
+                                     "src/services/ui2/real_canonical.py", "shared/ui2_contract/models.py", "app.py", "app_ui2.py",
+                                     "scripts/x.py", "scripts/update_official_twse_cache2.py", "tools/x.py", "src/app_ui2.py",
+                                     "src/services/official_market_day_service.py"])
+    @pytest.mark.parametrize("tok", PRODUCER_TOKENS)
+    def test_has_teeth(self, tmp_path, rel, tok):
+        root = _mk_root(tmp_path, {rel: f"X = '{tok}'\n", PRODUCER_REL: "x = 1\n", PRODUCER_IMPORTER_REL: "x = 1\n"})
+        assert self.referrers(root) == [rel]
+
+    def test_the_two_approved_callers_do_not_reference_each_other(self):
+        for rel, toks in ((APPROVED_CALLER_REL, PRODUCER_TOKENS), (PRODUCER_REL, APPROVED_CALLER_TOKENS)):
+            text = (ROOT / rel).read_text(encoding="utf-8")
+            assert not any(t in text for t in toks), rel
+
+    def test_no_ui2_file_references_the_cache_fact_reader_yet(self):
+        """S1 不含 UI2 接線：`src/ui2/**`、`src/services/ui2/**`、`app_ui2.py` 都不得提到讀取層（接線屬 #1311 合併後的下一切片）。"""
+        for rel, path in production_files(ROOT):
+            if rel.startswith(("src/ui2/", "src/services/ui2/")) or rel == "app_ui2.py":
+                assert "official_twse_cache" not in path.read_text(encoding="utf-8", errors="replace"), rel
+
+
+#: producer 允許的 import（模組 → 名稱集合；只准 `from X import a, b`；⛔ `import X`／萬用字元／別名／相對 import）。
+PRODUCER_IMPORTS: dict[str, frozenset[str]] = {
+    "src.data.stock.twse_market_day": frozenset({"ENDPOINT_FMTQIK", "parse_fmtqik"}),
+    "src.data.stock.twse_openapi_client": frozenset({"ERR_REJECTED", "fetch_endpoint"}),
+}
+PRODUCER_FORBIDDEN_TEXT = ("mi_5mins", "pair_facts_and_ohlc", "parse_mi_5mins_hist", "indexohlcrow", "url_mi_5mins", "result_from_fetch",
+                           "run_local_lookup", "stock_local_lookup_service", "ui2_local_ohlcv_dir", "ui2_local_finmind",
+                           "official_market_day_service", "run_official_market_day", "to_parquet", "read_csv", "streamlit", "session_state")
+PRODUCER_BANNED_IMPORT_ROOTS = frozenset({"streamlit", "pandas", "numpy", "requests", "yfinance", "FinMind", "socket", "urllib", "http", "subprocess",
+                                          "sqlite3", "shutil", "tempfile", "logging", "importlib", "os", "json", "pathlib", "threading", "time"})
+PRODUCER_LOOP_TYPES = (ast.For, ast.AsyncFor, ast.While, ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp, ast.Lambda)
+#: 只有這個函式可以讀時鐘（核心 `_update` 不碰時鐘）。
+PRODUCER_CLOCK_FUNCTION = "_current_utc"
+
+
+def check_producer_shape(source: str) -> list[str]:
+    """producer 的形狀鎖（純函式：吃原始碼字串、回違規清單；對真檔必須空、對注入違規的假檔必須非空）。"""
+    bad: list[str] = []
+    low = source.lower()
+    bad += [f"forbidden_text:{t}" for t in PRODUCER_FORBIDDEN_TEXT if t in low]
+    try:
+        tree = ast.parse(source)
+    except SyntaxError:
+        return bad + ["syntax_error"]
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Import):
+            for a in n.names:
+                if a.name.split(".")[0] in PRODUCER_BANNED_IMPORT_ROOTS or any(m in a.name for m in MODULE_NAMES):
+                    bad.append(f"import:{a.name}")
+        elif isinstance(n, ast.ImportFrom):
+            mod = n.module or ""
+            if n.level != 0:
+                bad.append(f"relative_import:{'.' * n.level}{mod}")
+            if mod.split(".")[0] in PRODUCER_BANNED_IMPORT_ROOTS:
+                bad.append(f"banned_import:{mod}")
+            if any(m in mod for m in MODULE_NAMES):
+                allowed = PRODUCER_IMPORTS.get(mod)
+                if allowed is None:
+                    bad.append(f"import_module_not_allowed:{mod}")
+                    continue
+                for a in n.names:
+                    if a.asname is not None or a.name == "*" or a.name not in allowed:
+                        bad.append(f"import_name_not_allowed:{mod}.{a.name}")
+    fetch_calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "fetch_endpoint"]
+    if len(fetch_calls) != 1:
+        bad.append(f"fetch_endpoint_call_count={len(fetch_calls)}")
+    if sum(1 for n in ast.walk(tree) if isinstance(n, ast.Name) and n.id == "fetch_endpoint") != 1:
+        bad.append("fetch_endpoint_name_used_outside_its_single_call")             # 別名／傳遞／存進變數都不行
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Attribute) and n.attr in ("fetch_endpoint", "ENDPOINT_MI_5MINS_HIST"):
+            bad.append(f"attribute:{n.attr}")
+        if isinstance(n, ast.Name) and n.id in ("ENDPOINT_MI_5MINS_HIST", "pair_facts_and_ohlc"):
+            bad.append(f"name:{n.id}")
+    for c in fetch_calls:
+        if not (len(c.args) == 1 and isinstance(c.args[0], ast.Name) and c.args[0].id == "ENDPOINT_FMTQIK"):
+            bad.append("fetch_endpoint_must_be_called_with_exactly_ENDPOINT_FMTQIK_as_its_only_positional_argument")
+        if c.keywords:
+            bad.append(f"fetch_endpoint_must_take_no_keywords:{sorted(str(k.arg) for k in c.keywords)}")
+    parent: dict[ast.AST, ast.AST] = {}
+    for n in ast.walk(tree):
+        for c in ast.iter_child_nodes(n):
+            parent[c] = n
+    for c in fetch_calls:
+        anc = parent.get(c)
+        enclosing_fn = None
+        while anc is not None:
+            if isinstance(anc, PRODUCER_LOOP_TYPES):
+                bad.append(f"fetch_endpoint_inside_{type(anc).__name__}")
+            if enclosing_fn is None and isinstance(anc, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                enclosing_fn = anc
+            anc = parent.get(anc)
+        if enclosing_fn is None:
+            bad.append("fetch_endpoint_called_at_module_level")
+        else:
+            self_calls = [n for n in ast.walk(enclosing_fn) if isinstance(n, ast.Call)
+                          and ((isinstance(n.func, ast.Name) and n.func.id == enclosing_fn.name)
+                               or (isinstance(n.func, ast.Attribute) and n.func.attr == enclosing_fn.name))]
+            if self_calls:
+                bad.append(f"fetch_endpoint_inside_recursive_function:{enclosing_fn.name}")
+    parse_calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "parse_fmtqik"]
+    if len(parse_calls) != 1:
+        bad.append(f"parse_fmtqik_call_count={len(parse_calls)}")
+    names = {n.func.id for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)}
+    if names & {"print", "open", "eval", "exec", "__import__", "getattr", "setattr", "compile"}:
+        bad.append(f"banned_call:{sorted(names & {'print', 'open', 'eval', 'exec', '__import__', 'getattr', 'setattr', 'compile'})}")
+    # 時鐘：只有 `_current_utc` 可以讀（`.now()`／`.utcnow()`／`.today()`）
+    for fn in [n for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]:
+        if fn.name == PRODUCER_CLOCK_FUNCTION:
+            continue
+        for n in ast.walk(fn):
+            if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr in ("now", "utcnow", "today"):
+                bad.append(f"clock_read_outside_{PRODUCER_CLOCK_FUNCTION}:{fn.name}")
+    return bad
+
+
+def _producer_src() -> str:
+    return (ROOT / PRODUCER_REL).read_text(encoding="utf-8")
+
+
+_PRODUCER_CALL_LINE = "    fetched = fetch(ENDPOINT_FMTQIK) if fetch is not None else fetch_endpoint(ENDPOINT_FMTQIK)\n"
+_PRODUCER_CLIENT_IMPORT = "from src.data.stock.twse_openapi_client import ERR_REJECTED, fetch_endpoint\n"
+_PRODUCER_PARSER_IMPORT = "from src.data.stock.twse_market_day import ENDPOINT_FMTQIK, parse_fmtqik\n"
+
+
+class TestProducerShapeLock:
+    def test_the_real_producer_has_exactly_the_approved_shape(self):
+        assert check_producer_shape(_producer_src()) == []
+
+    def test_the_real_file_imports_exactly_the_allowlist(self):
+        got: dict[str, set[str]] = {}
+        mods = set()
+        for n in ast.walk(ast.parse(_producer_src())):
+            if isinstance(n, ast.Import):
+                mods |= {a.name for a in n.names}
+            elif isinstance(n, ast.ImportFrom):
+                mods.add(n.module or "")
+                if n.module and any(m in n.module for m in MODULE_NAMES):
+                    got.setdefault(n.module, set()).update(a.name for a in n.names)
+        assert {k: frozenset(v) for k, v in got.items()} == PRODUCER_IMPORTS
+        assert mods == {"__future__", "hashlib", "dataclasses", "datetime", "src.data.stock.official_cache_store",
+                        "src.data.stock.twse_market_day", "src.data.stock.twse_openapi_client"}
+
+    def test_the_core_does_not_touch_the_clock(self):
+        tree = ast.parse(_producer_src())
+        update = next(n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == "_update")
+        assert [n for n in ast.walk(update) if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
+                and n.func.attr in ("now", "utcnow", "today")] == []
+        clock_callers = [fn.name for fn in ast.walk(tree) if isinstance(fn, ast.FunctionDef)
+                         for n in ast.walk(fn) if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "now"]
+        assert set(clock_callers) == {PRODUCER_CLOCK_FUNCTION}
+
+    @pytest.mark.parametrize("label,old,new", [
+        ("second_endpoint_constant", "else fetch_endpoint(ENDPOINT_FMTQIK)", "else fetch_endpoint(ENDPOINT_MI_5MINS_HIST)"),
+        ("string_endpoint_literal", "else fetch_endpoint(ENDPOINT_FMTQIK)", "else fetch_endpoint('fmtqik')"),
+        ("extra_positional_arg", "else fetch_endpoint(ENDPOINT_FMTQIK)", "else fetch_endpoint(ENDPOINT_FMTQIK, 1)"),
+        ("keyword_transport", "else fetch_endpoint(ENDPOINT_FMTQIK)", "else fetch_endpoint(ENDPOINT_FMTQIK, transport=None)"),
+        ("keyword_cooldown", "else fetch_endpoint(ENDPOINT_FMTQIK)", "else fetch_endpoint(ENDPOINT_FMTQIK, cooldown=None)"),
+        ("starstar_kwargs", "else fetch_endpoint(ENDPOINT_FMTQIK)", "else fetch_endpoint(ENDPOINT_FMTQIK, **{})"),
+        ("alias_import_client", _PRODUCER_CLIENT_IMPORT, "from src.data.stock.twse_openapi_client import ERR_REJECTED, fetch_endpoint as fe\n"),
+        ("extra_name_from_client", _PRODUCER_CLIENT_IMPORT, "from src.data.stock.twse_openapi_client import ERR_REJECTED, ALLOWED_URLS, fetch_endpoint\n"),
+        ("star_import_client", _PRODUCER_CLIENT_IMPORT, "from src.data.stock.twse_openapi_client import *\n"),
+        ("parser_extra_name", _PRODUCER_PARSER_IMPORT, "from src.data.stock.twse_market_day import ENDPOINT_FMTQIK, parse_fmtqik, pair_facts_and_ohlc\n"),
+        ("parser_result_from_fetch", _PRODUCER_PARSER_IMPORT, "from src.data.stock.twse_market_day import ENDPOINT_FMTQIK, parse_fmtqik, result_from_fetch\n"),
+        ("module_import_client", "import hashlib\n", "import hashlib\nimport src.data.stock.twse_openapi_client\n"),
+        ("requests_import", "import hashlib\n", "import hashlib\nimport requests\n"),
+        ("os_import", "import hashlib\n", "import hashlib\nimport os\n"),
+        ("relative_import", "import hashlib\n", "import hashlib\nfrom . import x\n"),
+        ("forbidden_text_comment", "# ── 具名常數", "# mi_5mins\n# ── 具名常數"),
+        ("print_call", "    moment_utc = moment.astimezone(timezone.utc)\n", "    print('x')\n    moment_utc = moment.astimezone(timezone.utc)\n"),
+        ("open_call", "    moment_utc = moment.astimezone(timezone.utc)\n", "    open('f')\n    moment_utc = moment.astimezone(timezone.utc)\n"),
+        ("clock_in_core", "    moment_utc = moment.astimezone(timezone.utc)\n", "    _t = datetime.now(timezone.utc)\n    moment_utc = moment.astimezone(timezone.utc)\n"),
+        ("second_fetch_call", _PRODUCER_CALL_LINE, _PRODUCER_CALL_LINE + "    fetch_endpoint(ENDPOINT_FMTQIK)\n"),
+        ("fetch_name_aliased", _PRODUCER_CALL_LINE, _PRODUCER_CALL_LINE + "    _f = fetch_endpoint\n"),
+        ("second_parse_call", "    body = bytes(fetched.body)\n", "    parse_fmtqik(fetched.body, today=taipei.date(), fetched_at=fetched.fetched_at)\n    body = bytes(fetched.body)\n"),
+        ("no_parse_call", "parse_fmtqik(fetched.body,", "dict(fetched.body,"),
+        # 單一呼叫點被迴圈／推導式／lambda／遞迴包覆（失敗時可重打）＝形狀鎖必紅
+        ("fetch_inside_for_loop", _PRODUCER_CALL_LINE, "    for _i in range(3):\n        fetched = fetch_endpoint(ENDPOINT_FMTQIK)\n"),
+        ("fetch_inside_while_loop", _PRODUCER_CALL_LINE, "    while True:\n        fetched = fetch_endpoint(ENDPOINT_FMTQIK)\n        break\n"),
+        ("fetch_inside_list_comprehension", _PRODUCER_CALL_LINE, "    fetched = [fetch_endpoint(ENDPOINT_FMTQIK) for _i in range(3)][-1]\n"),
+        ("fetch_inside_generator", _PRODUCER_CALL_LINE, "    fetched = next(fetch_endpoint(ENDPOINT_FMTQIK) for _i in range(3))\n"),
+        ("fetch_inside_lambda", _PRODUCER_CALL_LINE, "    fetched = (lambda: fetch_endpoint(ENDPOINT_FMTQIK))()\n"),
+        ("fetch_inside_recursive_function", _PRODUCER_CALL_LINE,
+         _PRODUCER_CALL_LINE + "    if False:\n        _update(moment, cache_dir=cache_dir, fetch=fetch, dry_run=dry_run)\n"),
+    ])
+    def test_shape_lock_has_teeth(self, label, old, new):
+        src = _producer_src()
+        assert src.count(old) >= 1, (label, "守衛測試的錨點已不存在")
+        mutated = src.replace(old, new, 1)
+        assert mutated != src
+        assert check_producer_shape(mutated) != [], label
+
+    def test_removing_the_fetch_call_turns_red_too(self):
+        assert check_producer_shape(_producer_src().replace("else fetch_endpoint(ENDPOINT_FMTQIK)", "else None")) != []
+
+    def test_the_script_only_imports_the_producer(self):
+        tree = ast.parse((ROOT / PRODUCER_IMPORTER_REL).read_text(encoding="utf-8"))
+        mods = set()
+        for n in ast.walk(tree):
+            if isinstance(n, ast.Import):
+                mods |= {a.name for a in n.names}
+            elif isinstance(n, ast.ImportFrom):
+                mods.add(n.module or "")
+        assert mods == {"__future__", "argparse", "sys", "pathlib", "src.services.official_twse_cache_producer"}
