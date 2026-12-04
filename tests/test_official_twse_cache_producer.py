@@ -10,7 +10,10 @@ import ast
 import hashlib
 import importlib.util
 import json
-from datetime import datetime, timezone
+import threading
+import time
+from contextlib import contextmanager
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -107,8 +110,15 @@ class TestSuccessfulRun:
         assert t.calls == [URL_FMTQIK]
 
     def test_fetched_at_is_the_clients_utc_fetch_time_not_a_publish_time(self, tmp_path):
-        _run(tmp_path, FakeTransport())
-        assert read_cache(cache_dir=tmp_path).data["fetched_at"] == "2030-03-05T10:00:00+00:00"
+        """client 的取數時鐘（10:00:07.25）與 producer 注入的 `now`（10:00:00）刻意不同：快取檔的 fetched_at 必須是前者；
+        帳本的 attempted_at 才是 producer 的 `now`。（兩者相同時這個測試分不出誰是誰，故刻意拉開。）"""
+        client_clock = NOW_UTC + timedelta(seconds=7, microseconds=250000)
+        assert client_clock != NOW_UTC
+        r = run_fmtqik_cache_update(now=NOW_UTC, cache_dir=tmp_path, fetch=CountingFetch(now=client_clock))
+        assert r.status == producer.STATUS_UPDATED
+        assert read_cache(cache_dir=tmp_path).data["fetched_at"] == client_clock.isoformat() == "2030-03-05T10:00:07.250000+00:00"
+        assert read_cache(cache_dir=tmp_path).data["fetched_at"] != NOW_UTC.isoformat()
+        assert [e.attempted_at for e in _ledger(tmp_path).entries] == [NOW_UTC.isoformat()] * 2        # 帳本用的是 producer 的 now
 
     def test_default_cache_dir_is_used_when_not_injected(self):
         t = FakeTransport()
@@ -194,6 +204,115 @@ class TestOneGetPerTaipeiDay:
         f = CountingFetch()
         r = run_fmtqik_cache_update(cache_dir=tmp_path, fetch=f)
         assert (r.taipei_day, len(f.calls)) == ("2030-03-05", 1)
+
+
+# ═════════════════════ 同日原子認領（兩個同時進來的呼叫者）═════════════════════
+class SlowFetch(CountingFetch):
+    """假 `fetch`：每次呼叫都睡一小段（讓另一個執行緒確實與之重疊），並以鎖保護呼叫計數。"""
+
+    def __init__(self, delay: float = 0.2, **kw):
+        super().__init__(**kw)
+        self.delay, self._lock = delay, threading.Lock()
+
+    def __call__(self, endpoint_id):
+        with self._lock:
+            self.calls.append(endpoint_id)
+        time.sleep(self.delay)
+        return OpenApiFetch(endpoint_id=endpoint_id, ok=True, body=self.body, fetched_at=self.now, error_code=None)
+
+
+def _race_two_threads(mod, tmp_path):
+    """兩個 thread、同一 cache_dir、同一台北日同時呼叫 `mod.run_fmtqik_cache_update`。
+
+    為了讓「帳本檢查與 write-ahead 之間沒有鎖」的競態**確定發生**（而不是看運氣），把 `mod.read_ledger` 包一層：
+    兩個 thread 都讀完帳本（兩者都看到空帳本）才一起往下走。fetch 另外睡 0.2 秒，確保重疊。→ (結果清單, GET 次數)。"""
+    real_read = mod.read_ledger
+    gate = threading.Barrier(2, timeout=10)
+
+    def synced_read(*a, **k):
+        got = real_read(*a, **k)
+        gate.wait()
+        return got
+    fetch = SlowFetch()
+    results: list = []
+    errors: list = []
+
+    def go():
+        try:
+            results.append(mod.run_fmtqik_cache_update(now=NOW_UTC, cache_dir=tmp_path, fetch=fetch))
+        except BaseException as e:                                            # 任何 thread 內的例外都要讓測試看得見
+            errors.append(e)
+    mod.read_ledger = synced_read
+    try:
+        threads = [threading.Thread(target=go) for _ in range(2)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(timeout=30)
+    finally:
+        mod.read_ledger = real_read
+    assert not errors, errors
+    return results, len(fetch.calls)
+
+
+class TestAtomicDayClaim:
+    def test_two_overlapping_threads_on_one_cache_dir_make_exactly_one_get(self, tmp_path):
+        results, gets = _race_two_threads(producer, tmp_path)
+        assert gets == 1
+        assert sorted(r.status for r in results) == [producer.STATUS_CLAIMED_BY_OTHER, producer.STATUS_UPDATED]
+        loser = next(r for r in results if r.status == producer.STATUS_CLAIMED_BY_OTHER)
+        assert (loser.attempted, loser.wrote_cache, loser.exit_code) == (False, False, 2) and loser.exit_code != 0
+        winner = next(r for r in results if r.status == producer.STATUS_UPDATED)
+        assert (winner.attempted, winner.wrote_cache, winner.ledger_recorded) == (True, True, True)
+        assert _outcomes(tmp_path) == [producer.OUTCOME_IN_FLIGHT, producer.OUTCOME_OK]      # 輸家不寫帳
+
+    def test_the_losers_cli_exit_code_is_non_zero(self, tmp_path):
+        script = _load_script()
+        results, _ = _race_two_threads(producer, tmp_path)
+        loser = next(r for r in results if r.status == producer.STATUS_CLAIMED_BY_OTHER)
+        assert script.main([], runner=lambda *, dry_run: loser) != 0
+
+    def test_a_claim_without_a_ledger_entry_blocks_the_get_and_is_not_success(self, tmp_path):
+        assert store.claim_taipei_day("2030-03-05", cache_dir=tmp_path) is True        # 別人已認領、帳本還沒有記錄
+        t = FakeTransport()
+        r = _run(tmp_path, t)
+        assert (r.status, r.exit_code, r.attempted, t.gets) == (producer.STATUS_CLAIMED_BY_OTHER, 2, False, 0)
+        assert _files(tmp_path) == []                                                  # 不寫帳、不寫快取
+
+    def test_the_claim_never_lives_inside_the_cache_dir_so_the_publisher_never_sees_it(self, tmp_path):
+        _run(tmp_path, FakeTransport())
+        assert _files(tmp_path) == sorted([CACHE_FILENAME_FMTQIK, LEDGER_FILENAME_FMTQIK])
+
+    def test_a_claim_of_an_earlier_day_does_not_block_the_next_day(self, tmp_path):
+        assert _run(tmp_path, FakeTransport()).status == producer.STATUS_UPDATED
+        t = FakeTransport()
+        assert _run(tmp_path, t, now=NOW_NEXT_DAY_UTC).status == producer.STATUS_UPDATED and t.gets == 1
+
+    def test_dry_run_and_not_yet_published_do_not_consume_the_claim(self, tmp_path):
+        assert _run(tmp_path, FakeTransport(), dry_run=True).status == producer.STATUS_DRY_RUN
+        assert _run(tmp_path, FakeTransport(), now=NOW_BEFORE_1700_UTC).status == producer.STATUS_NOT_YET_PUBLISHED
+        t = FakeTransport()
+        assert _run(tmp_path, t).status == producer.STATUS_UPDATED and t.gets == 1
+
+    def test_a_failure_to_write_the_ahead_entry_releases_the_claim_because_no_get_happened(self, tmp_path, monkeypatch):
+        real_append = producer.append_ledger
+        monkeypatch.setattr(producer, "append_ledger", lambda *a, **k: (_ for _ in ()).throw(OSError("fake")))
+        t = FakeTransport()
+        assert _run(tmp_path, t).status == producer.STATUS_LEDGER_WRITE_FAILED and t.gets == 0
+        monkeypatch.setattr(producer, "append_ledger", real_append)
+        assert _run(tmp_path, t).status == producer.STATUS_UPDATED and t.gets == 1
+
+    def test_an_os_error_while_claiming_is_fail_closed_not_a_win(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(producer, "claim_taipei_day", lambda *a, **k: (_ for _ in ()).throw(OSError("fake")))
+        t = FakeTransport()
+        r = _run(tmp_path, t)
+        assert (r.status, r.exit_code, r.attempted, t.gets) == (producer.STATUS_CLAIM_FAILED, 2, False, 0)
+        assert _files(tmp_path) == []
+
+    def test_an_earlier_ledger_attempt_is_reported_as_already_attempted_not_claimed_by_other(self, tmp_path):
+        _run(tmp_path, FakeTransport())
+        r = _run(tmp_path, FakeTransport())
+        assert r.status == producer.STATUS_ALREADY_ATTEMPTED and r.exit_code == 0       # 帳本判定優先於認領
 
 
 # ═════════════════════ 台北 17:00／週末閘門 ═════════════════════
@@ -357,7 +476,28 @@ class TestFailures:
         assert not (tmp_path / CACHE_FILENAME_FMTQIK).exists()
         assert _outcomes(tmp_path) == [producer.OUTCOME_IN_FLIGHT, producer.OUTCOME_CACHE_WRITE_FAILED]
 
-    def test_the_final_ledger_write_failing_keeps_the_in_flight_marker_so_the_day_stays_blocked(self, tmp_path, monkeypatch):
+    def test_the_final_ledger_write_failing_is_reported_as_not_success_and_the_day_stays_blocked(self, tmp_path, monkeypatch):
+        """快取已寫入、但最終 `ok` 沒進帳本：不得回 updated／exit 0；帳上仍有 in_flight 且 claim 在，同日再嘗試不 GET。"""
+        real_append = producer.append_ledger
+        n = {"c": 0}
+
+        def flaky(entry, *a, **k):
+            n["c"] += 1
+            if n["c"] == 2:                                                # 第 2 次＝最終結果那一筆
+                raise OSError("disk full (fake)")
+            return real_append(entry, *a, **k)
+        monkeypatch.setattr(producer, "append_ledger", flaky)
+        r = _run(tmp_path, FakeTransport())
+        assert r.status == producer.STATUS_LEDGER_RECORD_FAILED and r.status != producer.STATUS_UPDATED
+        assert (r.exit_code, r.wrote_cache, r.ledger_recorded, r.attempted, r.outcome) == (2, True, False, True, producer.OUTCOME_OK)
+        assert read_cache(cache_dir=tmp_path).data["as_of"] == "2030-03-05"          # 如實：快取確實已寫入
+        assert _outcomes(tmp_path) == [producer.OUTCOME_IN_FLIGHT]                   # 帳上只剩 write-ahead 那一筆
+        monkeypatch.setattr(producer, "append_ledger", real_append)
+        t2 = FakeTransport()
+        assert _run(tmp_path, t2).status == producer.STATUS_ALREADY_ATTEMPTED and t2.gets == 0
+
+    def test_the_final_ledger_write_failing_still_blocks_the_day_even_without_the_in_flight_entry(self, tmp_path, monkeypatch):
+        """帳本被清空（只剩 claim 檔）時，同日再嘗試也不會 GET：認領擋住（claimed_by_other，非成功）。"""
         real_append = producer.append_ledger
         n = {"c": 0}
 
@@ -367,11 +507,24 @@ class TestFailures:
                 raise OSError("disk full (fake)")
             return real_append(entry, *a, **k)
         monkeypatch.setattr(producer, "append_ledger", flaky)
-        r = _run(tmp_path, FakeTransport())
-        assert (r.status, r.wrote_cache, r.ledger_recorded) == (producer.STATUS_UPDATED, True, False)
-        monkeypatch.setattr(producer, "append_ledger", real_append)
+        assert _run(tmp_path, FakeTransport()).status == producer.STATUS_LEDGER_RECORD_FAILED
+        (tmp_path / LEDGER_FILENAME_FMTQIK).unlink()
         t2 = FakeTransport()
-        assert _run(tmp_path, t2).status == producer.STATUS_ALREADY_ATTEMPTED and t2.gets == 0
+        r2 = _run(tmp_path, t2)
+        assert (r2.status, r2.exit_code, t2.gets) == (producer.STATUS_CLAIMED_BY_OTHER, 2, 0)
+
+    def test_a_failed_final_record_on_a_failure_path_keeps_the_failure_status_but_says_not_recorded(self, tmp_path, monkeypatch):
+        real_append = producer.append_ledger
+        n = {"c": 0}
+
+        def flaky(entry, *a, **k):
+            n["c"] += 1
+            if n["c"] == 2:
+                raise OSError("disk full (fake)")
+            return real_append(entry, *a, **k)
+        monkeypatch.setattr(producer, "append_ledger", flaky)
+        r = _run(tmp_path, FakeTransport(status=403))
+        assert (r.status, r.ledger_recorded, r.exit_code, r.wrote_cache) == (producer.STATUS_REJECTED, False, 1, False)
 
     def test_a_contract_violating_fetch_result_is_invalid_not_success(self, tmp_path):
         naive = OpenApiFetch.__new__(OpenApiFetch)                      # 繞過 L1 的建構驗證，模擬「契約被破壞」的假回應
@@ -419,7 +572,8 @@ class TestExitCodes:
         ok = {producer.STATUS_UPDATED, producer.STATUS_NOT_YET_PUBLISHED, producer.STATUS_ALREADY_ATTEMPTED, producer.STATUS_DRY_RUN}
         failed = {producer.STATUS_FETCH_FAILED, producer.STATUS_REJECTED, producer.STATUS_NO_DATA, producer.STATUS_INVALID_DATA}
         closed = {producer.STATUS_LEDGER_UNREADABLE, producer.STATUS_CLOCK_REGRESSED, producer.STATUS_LEDGER_WRITE_FAILED,
-                  producer.STATUS_CACHE_WRITE_FAILED}
+                  producer.STATUS_CACHE_WRITE_FAILED, producer.STATUS_CLAIMED_BY_OTHER, producer.STATUS_CLAIM_FAILED,
+                  producer.STATUS_LEDGER_RECORD_FAILED}
         assert {s: producer.EXIT_CODE_BY_STATUS[s] for s in ok} == {s: 0 for s in ok}
         assert {s: producer.EXIT_CODE_BY_STATUS[s] for s in failed} == {s: 1 for s in failed}
         assert {s: producer.EXIT_CODE_BY_STATUS[s] for s in closed} == {s: 2 for s in closed}
@@ -452,7 +606,8 @@ class TestScript:
         assert "http" not in out and "openapi" not in out.lower()                    # 不印任何遠端文字／網址
 
     @pytest.mark.parametrize("status,code", [(producer.STATUS_UPDATED, 0), (producer.STATUS_ALREADY_ATTEMPTED, 0),
-                                             (producer.STATUS_LEDGER_UNREADABLE, 2)])
+                                             (producer.STATUS_LEDGER_UNREADABLE, 2), (producer.STATUS_CLAIMED_BY_OTHER, 2),
+                                             (producer.STATUS_CLAIM_FAILED, 2), (producer.STATUS_LEDGER_RECORD_FAILED, 2)])
     def test_exit_codes_pass_through(self, status, code):
         script = _load_script()
         assert script.main([], runner=lambda *, dry_run: producer.ProducerResult(status=status)) == code
@@ -513,11 +668,59 @@ class TestScope:
 
 
 # ═════════════════════ 突變：拿掉防線，場景必須轉紅 ═════════════════════
+@contextmanager
+def _claim_always_wins(mod):
+    """暫時讓 `mod` 的認領永遠成功：隔離出「帳本」這一道防線（否則認領會先擋下第二次，讓拿掉帳本檢查的突變看不出差別）。"""
+    real = mod.claim_taipei_day
+    mod.claim_taipei_day = lambda *a, **k: True
+    try:
+        yield
+    finally:
+        mod.claim_taipei_day = real
+
+
 def _gets_after_two_runs(mod, tmp_path) -> bool:
     t = FakeTransport()
-    for _ in range(2):
-        mod.run_fmtqik_cache_update(now=NOW_UTC, cache_dir=tmp_path, fetch=client_fetch(t))
+    with _claim_always_wins(mod):
+        for _ in range(2):
+            mod.run_fmtqik_cache_update(now=NOW_UTC, cache_dir=tmp_path, fetch=client_fetch(t))
     return t.gets == 1
+
+
+def _claim_blocks_overlapping_callers(mod, tmp_path) -> bool:
+    results, gets = _race_two_threads(mod, tmp_path)
+    return gets == 1 and sorted(r.status for r in results) == ["claimed_by_other", "updated"] and all(
+        r.exit_code != 0 for r in results if r.status == "claimed_by_other")
+
+
+def _claim_without_ledger_blocks(mod, tmp_path) -> bool:
+    store.claim_taipei_day("2030-03-05", cache_dir=tmp_path)
+    t = FakeTransport()
+    r = mod.run_fmtqik_cache_update(now=NOW_UTC, cache_dir=tmp_path, fetch=client_fetch(t))
+    return t.gets == 0 and r.status == "claimed_by_other" and r.exit_code != 0
+
+
+def _fetched_at_is_the_clients(mod, tmp_path) -> bool:
+    client_clock = NOW_UTC + timedelta(seconds=7, microseconds=250000)
+    mod.run_fmtqik_cache_update(now=NOW_UTC, cache_dir=tmp_path, fetch=CountingFetch(now=client_clock))
+    return read_cache(cache_dir=tmp_path).data["fetched_at"] == client_clock.isoformat()
+
+
+def _final_record_failure_is_not_success(mod, tmp_path) -> bool:
+    real_append = mod.append_ledger
+    n = {"c": 0}
+
+    def flaky(entry, *a, **k):
+        n["c"] += 1
+        if n["c"] == 2:
+            raise OSError("disk full (fake)")
+        return real_append(entry, *a, **k)
+    mod.append_ledger = flaky
+    try:
+        r = mod.run_fmtqik_cache_update(now=NOW_UTC, cache_dir=tmp_path, fetch=client_fetch(FakeTransport()))
+    finally:
+        mod.append_ledger = real_append
+    return r.status != "updated" and r.exit_code != 0 and r.ledger_recorded is False
 
 
 def _hour_gate(mod, tmp_path) -> bool:
@@ -542,12 +745,13 @@ def _corrupt_ledger_fail_closed(mod, tmp_path) -> bool:
 def _crash_blocks_the_day(mod, tmp_path) -> bool:
     def boom(endpoint_id):
         raise RuntimeError("crash")
-    try:
-        mod.run_fmtqik_cache_update(now=NOW_UTC, cache_dir=tmp_path, fetch=boom)
-    except RuntimeError:
-        pass
-    t = FakeTransport()
-    mod.run_fmtqik_cache_update(now=NOW_UTC, cache_dir=tmp_path, fetch=client_fetch(t))
+    with _claim_always_wins(mod):                              # 只驗 write-ahead（帳本）這一道；認領另有自己的場景
+        try:
+            mod.run_fmtqik_cache_update(now=NOW_UTC, cache_dir=tmp_path, fetch=boom)
+        except RuntimeError:
+            pass
+        t = FakeTransport()
+        mod.run_fmtqik_cache_update(now=NOW_UTC, cache_dir=tmp_path, fetch=client_fetch(t))
     return t.gets == 0
 
 
@@ -598,7 +802,9 @@ _SCENARIOS = {
     "corrupt_ledger": _corrupt_ledger_fail_closed, "crash_blocks_day": _crash_blocks_the_day, "final_outcome": _final_outcome_recorded,
     "clock_regression": _clock_regression_blocks, "dry_run_inert": _dry_run_is_inert, "verbatim": _verbatim_body_text,
     "failure_keeps_cache": _failure_keeps_old_cache, "single_get_on_failure": _single_get_on_failure,
-    "no_cache_on_invalid": _failure_not_recorded_as_success,
+    "no_cache_on_invalid": _failure_not_recorded_as_success, "claim_overlap": _claim_blocks_overlapping_callers,
+    "claim_without_ledger": _claim_without_ledger_blocks, "fetched_at_client": _fetched_at_is_the_clients,
+    "final_record_failure": _final_record_failure_is_not_success,
 }
 _ANCHOR_RECORD = "append_ledger(LedgerEntry(taipei_day=day_iso, attempted_at=attempted_at, outcome=outcome), cache_dir=cache_dir)"
 _ANCHOR_WRITE_AHEAD = "append_ledger(LedgerEntry(taipei_day=day_iso, attempted_at=attempted_at, outcome=OUTCOME_IN_FLIGHT), cache_dir=cache_dir)"
@@ -611,6 +817,11 @@ class TestProducerMutations:
         assert _SCENARIOS[scenario](producer, tmp_path) is True
 
     @pytest.mark.parametrize("label,scenario,old,new", [
+        ("no_claim_check", "claim_overlap", "    if not claimed:\n", "    if False:\n"),
+        ("no_claim_check_sequential", "claim_without_ledger", "    if not claimed:\n", "    if False:\n"),
+        ("fetched_at_is_the_producers_now", "fetched_at_client", 'result.fetched_at.isoformat(),', 'moment_utc.isoformat(),'),
+        ("final_record_failure_reported_as_updated", "final_record_failure",
+         "    status = STATUS_UPDATED if recorded else STATUS_LEDGER_RECORD_FAILED\n", "    status = STATUS_UPDATED\n"),
         ("ignore_the_ledger", "same_day_once", "    same_day = [e for e in ledger.entries if e.taipei_day == day_iso]\n", "    same_day = []\n"),
         ("relax_1700_gate", "hour_gate", "taipei.hour < PUBLISH_AFTER_TAIPEI_HOUR", "False"),
         ("drop_the_weekend_gate", "weekend_gate", "taipei.weekday() >= FIRST_WEEKEND_WEEKDAY or ", "False or "),

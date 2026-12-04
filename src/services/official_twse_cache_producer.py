@@ -18,8 +18,12 @@
  4. **同端點同台北日已有任何嘗試**（不論結果）→ `already_attempted_today`，不 GET。
     ⇒ `rejected`（403／429）、`transient`、`no_data`、`invalid_data` 一律「當日不再試、次日才可再試」；`rejected` 另以獨立狀態／退出碼呈現。
  5. `dry_run=True` → `dry_run_would_fetch`，**不 GET、不寫帳、不寫快取**。
- 6. 以上都過 → **先寫帳（`in_flight`）再 GET**（write-ahead）：寫帳失敗＝不 GET（`ledger_write_failed`）；GET 途中行程崩潰，帳上已有當日嘗試，次輪不會重打。
+ 6. **原子認領當日**（`claim_taipei_day`，`O_CREAT|O_EXCL`）：帳本「讀→判定→寫」之間沒有鎖，兩個同時通過第 2～4 步的行程／執行緒只有一個能認領成功；
+    認領失敗＝`claimed_by_other`，**不 GET**（退出碼 2，非成功）。認領的 OS 錯誤（暫存目錄不可寫等）＝`claim_failed`，不 GET（退出碼 2）。
+ 7. 以上都過 → **先寫帳（`in_flight`）再 GET**（write-ahead）：寫帳失敗＝不 GET（`ledger_write_failed`；因尚未 GET，釋放認領）；
+    GET 途中行程崩潰，帳上已有當日嘗試，次輪不會重打。
     GET 後再附加一筆最終結果（`ok`／`rejected`／`transient`／`refused`／`no_data`／`invalid_data`／`cache_write_failed`）。
+    **最終結果寫不進帳本**＝如實回報（`ledger_record_failed`，退出碼 2；即使快取已寫入也**不**回 `updated`）；`in_flight` 已在帳上、認領檔仍在，當日不會重打。
 
 **失敗不覆寫快取**：只有「取得成功＋解析通過」才改寫快取檔；任何失敗只動帳本、保留舊快取。缺值不補 0。
 
@@ -35,6 +39,11 @@
 
 ⚠️ 據實限制（NV）
 ================
+- **鎖範圍（claim）**：只涵蓋**同一檔案系統／同一系統暫存目錄**（同機的行程或執行緒）。claim 檔放在系統暫存目錄（不放 `data_cache/official/`，
+  否則發布 helper 會把它當成資料提交進 PR），故**跨 runner／跨機器不受保護**，跨 runner 只能依賴 workflow 的 `concurrency` 與「有開啟中資料 PR 就不取數」兩道外部檢查。
+  claim 檔不自動清除（檔名含台北日，非當日的舊檔不再被讀）；暫存目錄被清空（例如重開機）時，同日認領資格會重置，此時仍有帳本擋（若帳本已記到）。
+- **快取已寫入但最終帳本沒記**（`ledger_record_failed`）：帳上仍有 write-ahead 的 `in_flight`，且 claim 檔存在，因此**同日再嘗試不會 GET**；
+  快取檔可能已是新資料，但本輪退出碼為 2、狀態不是 `updated`，需人工看（不由程式自動補記）。
 - 帳本只存在 `data_cache/official/`；在 GitHub Actions 的臨時 runner 上，帳本隨 PR 合併才進 main——**兩次 dispatch 之間若前一個資料 PR 尚未合併，
   新的 checkout 看不到前一次的帳本**（workflow 另設「有開啟中的資料 PR 就不取數」的外部檢查，但那是 workflow 層、本檔不保證）。
 - 平日國定假日、官方當日延遲發布：本檔只依台北時間與帳本判斷，不依官方是否已發布。
@@ -46,8 +55,8 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
 from src.data.stock.official_cache_store import (
-    DATASET_FMTQIK, READ_CORRUPT, SCHEMA_FMTQIK_CACHE, URL_FMTQIK_RECORDED, LedgerEntry, append_ledger, read_ledger,
-    write_cache_atomic,
+    DATASET_FMTQIK, READ_CORRUPT, SCHEMA_FMTQIK_CACHE, URL_FMTQIK_RECORDED, LedgerEntry, append_ledger, claim_taipei_day, read_ledger,
+    release_taipei_day_claim, write_cache_atomic,
 )
 from src.data.stock.twse_market_day import ENDPOINT_FMTQIK, parse_fmtqik
 from src.data.stock.twse_openapi_client import ERR_REJECTED, fetch_endpoint
@@ -79,6 +88,9 @@ STATUS_REJECTED = "rejected"
 STATUS_NO_DATA = "no_data"
 STATUS_INVALID_DATA = "invalid_data"
 STATUS_CACHE_WRITE_FAILED = "cache_write_failed"
+STATUS_CLAIMED_BY_OTHER = "claimed_by_other"
+STATUS_CLAIM_FAILED = "claim_failed"
+STATUS_LEDGER_RECORD_FAILED = "ledger_record_failed"
 
 #: 退出碼：0＝成功或刻意不動作；1＝這一輪嘗試了但沒有取得可用資料；2＝fail closed（沒有取數／寫入失敗，需人工看）。未知狀態一律 2。
 EXIT_OK = 0
@@ -97,6 +109,9 @@ EXIT_CODE_BY_STATUS: dict[str, int] = {
     STATUS_CLOCK_REGRESSED: EXIT_FAIL_CLOSED,
     STATUS_LEDGER_WRITE_FAILED: EXIT_FAIL_CLOSED,
     STATUS_CACHE_WRITE_FAILED: EXIT_FAIL_CLOSED,
+    STATUS_CLAIMED_BY_OTHER: EXIT_FAIL_CLOSED,
+    STATUS_CLAIM_FAILED: EXIT_FAIL_CLOSED,
+    STATUS_LEDGER_RECORD_FAILED: EXIT_FAIL_CLOSED,
 }
 _STATUS_BY_PARSE_OUTCOME = {"no_data": STATUS_NO_DATA, "invalid_data": STATUS_INVALID_DATA}
 
@@ -106,7 +121,7 @@ class ProducerResult:
     """一次 `run_fmtqik_cache_update` 的結果（不可變；不含任何遠端文字）。
 
     - `attempted`：本輪是否**實際發出了 GET**（through L1）。
-    - `outcome`：本輪寫入帳本的最終結果碼（沒有取數＝None）。
+    - `outcome`：本輪取數的最終結果碼（沒有取數＝None）；是否已寫進帳本看 `ledger_recorded`。
     - `prior_outcome`：`already_attempted_today` 時，當日最近一筆帳本的結果碼。
     - `ledger_recorded`：最終結果是否已寫進帳本（`in_flight` 標記已先寫，故即使 False，當日也不會重打）。
     """
@@ -175,11 +190,20 @@ def _update(moment: datetime, *, cache_dir: object, fetch: object, dry_run: bool
     if dry_run:
         return ProducerResult(status=STATUS_DRY_RUN, taipei_day=day_iso)
 
-    # 6) write-ahead：先記「在途」再 GET；寫不進帳本＝不 GET
+    # 6) 原子認領當日（帳本檢查與 write-ahead 之間沒有鎖；認領失敗＝別人正在／已經取數，不 GET）
+    try:
+        claimed = claim_taipei_day(day_iso, cache_dir=cache_dir)
+    except (OSError, ValueError):
+        return ProducerResult(status=STATUS_CLAIM_FAILED, taipei_day=day_iso)
+    if not claimed:
+        return ProducerResult(status=STATUS_CLAIMED_BY_OTHER, taipei_day=day_iso)
+
+    # 7) write-ahead：先記「在途」再 GET；寫不進帳本＝不 GET（尚未 GET，故釋放認領）
     attempted_at = _stamp(moment_utc)
     try:
         append_ledger(LedgerEntry(taipei_day=day_iso, attempted_at=attempted_at, outcome=OUTCOME_IN_FLIGHT), cache_dir=cache_dir)
     except (OSError, ValueError):
+        release_taipei_day_claim(day_iso, cache_dir=cache_dir)
         return ProducerResult(status=STATUS_LEDGER_WRITE_FAILED, taipei_day=day_iso)
 
     fetched = fetch(ENDPOINT_FMTQIK) if fetch is not None else fetch_endpoint(ENDPOINT_FMTQIK)
@@ -224,5 +248,8 @@ def _update(moment: datetime, *, cache_dir: object, fetch: object, dry_run: bool
     except (OSError, ValueError):
         return ProducerResult(status=STATUS_CACHE_WRITE_FAILED, taipei_day=day_iso, attempted=True,
                               outcome=OUTCOME_CACHE_WRITE_FAILED, ledger_recorded=_record(OUTCOME_CACHE_WRITE_FAILED))
-    return ProducerResult(status=STATUS_UPDATED, taipei_day=day_iso, attempted=True, outcome=OUTCOME_OK, wrote_cache=True,
-                          ledger_recorded=_record(OUTCOME_OK), as_of=payload["as_of"], n_rows=result.n_rows_received)
+    recorded = _record(OUTCOME_OK)
+    # 快取已寫入、但最終結果沒進帳本＝不得回報成功（帳上仍有 in_flight、claim 檔仍在，同日不會重打；需人工看）
+    status = STATUS_UPDATED if recorded else STATUS_LEDGER_RECORD_FAILED
+    return ProducerResult(status=status, taipei_day=day_iso, attempted=True, outcome=OUTCOME_OK, wrote_cache=True,
+                          ledger_recorded=recorded, as_of=payload["as_of"], n_rows=result.n_rows_received)

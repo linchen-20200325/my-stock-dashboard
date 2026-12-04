@@ -9,6 +9,11 @@
      中途失敗不留半檔、不動既有檔。
   2. **嘗試帳本**（`read_ledger`／`append_ledger`）：跨行程防重用。每筆 `{taipei_day, attempted_at, outcome}`，最多保留
      `LEDGER_MAX_ENTRIES` 筆（只留最新）；寫入同樣原子。
+  3. **同台北日 claim**（`claim_taipei_day`／`release_taipei_day_claim`）：帳本「讀→判定→寫」之間沒有鎖，兩個行程／執行緒同時通過判定會各打一次 GET；
+     claim 以 `O_CREAT|O_EXCL` 建一個以「快取目錄絕對路徑 sha256 前綴＋台北日」命名的空檔，**建立成功者才有資格取數**（原子，核心由 OS 保證）。
+     ⚠️ claim 檔**刻意放在系統暫存目錄、不放 `data_cache/official/`**：發布 helper（`scripts/publish_data_pr.py`，`--paths data_cache/official/`、
+     `git status -uall`）會把該目錄下任何未追蹤檔偵測為新增並提交；claim 是執行期鎖、不是資料，不得進 PR。檔名含日期，非當日的舊 claim 自然失效（不會被讀）。
+     鎖範圍＝**同一台機器／同一暫存目錄**；跨 runner 不在此保證（見 producer 檔頭 NV）。
 
 §1 Fail Loud
 ============
@@ -23,6 +28,7 @@
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -49,6 +55,11 @@ URL_FMTQIK_RECORDED = "https://openapi.twse.com.tw/v1/exchangeReport/FMTQIK"
 
 #: 帳本最多保留的筆數（只留最新的 N 筆）。
 LEDGER_MAX_ENTRIES = 30
+
+#: claim 檔所在目錄。None＝系統暫存目錄（`tempfile.gettempdir()`）；測試注入拋棄式目錄，避免跨次測試殘留的 claim 檔造成誤判。
+CLAIM_DIR: Any = None
+_CLAIM_FILE_MODE = 0o600
+_CLAIM_KEY_HEX_CHARS = 16
 
 # ── 讀取三態 ──────────────────────────────────────────────────────────
 READ_OK = "ok"
@@ -251,3 +262,37 @@ def append_ledger(entry: LedgerEntry, filename: str = LEDGER_FILENAME_FMTQIK, *,
     }
     _write_json_atomic(_dir(cache_dir), name, payload)
     return kept
+
+
+# ── 同台北日 claim（原子；見模組 docstring 第 3 項）─────────────────────
+def _claim_path(taipei_day: Any, cache_dir: Any) -> Path:
+    if not (isinstance(taipei_day, str) and _DAY_RE.fullmatch(taipei_day)):
+        raise ValueError("taipei_day must be an ISO date string")
+    key = hashlib.sha256(str(_dir(cache_dir).resolve()).encode("utf-8")).hexdigest()[:_CLAIM_KEY_HEX_CHARS]
+    root = Path(tempfile.gettempdir()) if CLAIM_DIR is None else Path(CLAIM_DIR)
+    return root / f".official_twse_fmtqik_claim_{key}_{taipei_day}"
+
+
+def claim_taipei_day(taipei_day: str, *, cache_dir: Any = None) -> bool:
+    """嘗試「認領」這個台北日（對這個快取目錄）。**成功＝True（只有第一個呼叫者）；已被認領＝False**。
+
+    以 `os.open(..., O_CREAT|O_EXCL)` 建檔，建立動作對所有行程／執行緒原子。其他 OS 錯誤（暫存目錄不可寫等）一律 raise `OSError`
+    （呼叫端須 fail closed，不得當成「認領成功」）。成功認領後**不自動釋放**（由日期命名自然失效）；唯一的釋放時機是呼叫端確定
+    「尚未發出任何 GET」時（`release_taipei_day_claim`）。
+    """
+    path = _claim_path(taipei_day, cache_dir)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        fd = os.open(str(path), os.O_CREAT | os.O_EXCL | os.O_WRONLY, _CLAIM_FILE_MODE)
+    except FileExistsError:
+        return False
+    os.close(fd)
+    return True
+
+
+def release_taipei_day_claim(taipei_day: str, *, cache_dir: Any = None) -> None:
+    """盡力釋放 claim（只限呼叫端確定**沒有發出 GET** 時，例如寫不進帳本）。刪不掉＝這一日維持被認領（保守方向），不 raise。"""
+    try:
+        os.unlink(str(_claim_path(taipei_day, cache_dir)))
+    except OSError:
+        return

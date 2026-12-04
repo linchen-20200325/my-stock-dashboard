@@ -199,6 +199,53 @@ class TestTamperIsInvalid:
         assert f.state == FACT_INVALID                                            # 時鐘倒退不得讓未來資料看起來有效
 
 
+# ═════════════════════ 資料日（as_of）不得晚於抓取日（皆以台北日曆日比）═════════════════════
+class TestAsOfNotAfterFetchDay:
+    """`as_of`（資料日）在 `fetched_at`（抓取時間）的台北日之後＝不可能（還沒發生的資料不能已被抓到）→ `invalid`。"""
+    AFTER = fact_mod.REASON_AS_OF_AFTER_FETCH
+
+    def _check(self, tmp_path, *, row_date: str, as_of: str, fetched_at: str, today: date = TODAY):
+        _store(tmp_path, _consistent(body_of([row(row_date)]), as_of=as_of, n_rows=1, fetched_at=fetched_at))
+        return _read(tmp_path, today=today)
+
+    def test_same_taipei_day_is_ok(self, tmp_path):
+        f = self._check(tmp_path, row_date="1190305", as_of="2030-03-05", fetched_at="2030-03-05T10:00:00+00:00")
+        assert (f.state, f.reason) == (FACT_OK, None)
+
+    def test_as_of_one_day_before_the_fetch_day_is_ok(self, tmp_path):
+        f = self._check(tmp_path, row_date="1190304", as_of="2030-03-04", fetched_at="2030-03-05T10:00:00+00:00")
+        assert (f.state, f.reason) == (FACT_OK, None)
+
+    def test_as_of_one_day_after_the_fetch_day_is_invalid(self, tmp_path):
+        f = self._check(tmp_path, row_date="1190305", as_of="2030-03-05", fetched_at="2030-03-04T10:00:00+00:00")
+        assert (f.state, f.reason, f.result) == (FACT_INVALID, self.AFTER, None)
+
+    def test_utc_cross_day_fetch_time_is_converted_to_the_taipei_day(self, tmp_path):
+        """fetched_at 的 UTC 日是 03-04，但台北已是 03-05 01:00：as_of 03-05 是合法的（不得用 UTC 日比）。"""
+        f = self._check(tmp_path, row_date="1190305", as_of="2030-03-05", fetched_at="2030-03-04T17:00:00+00:00")
+        assert (f.state, f.reason) == (FACT_OK, None)
+
+    def test_the_taipei_day_boundary_is_exact(self, tmp_path):
+        """UTC 03-04 15:59 ＝ 台北 03-04 23:59（as_of 03-05 在抓取日之後 → invalid）；UTC 16:00 ＝ 台北 03-05 00:00（OK）。"""
+        late = self._check(tmp_path, row_date="1190305", as_of="2030-03-05", fetched_at="2030-03-04T15:59:00+00:00")
+        assert (late.state, late.reason) == (FACT_INVALID, self.AFTER)
+        edge = self._check(tmp_path, row_date="1190305", as_of="2030-03-05", fetched_at="2030-03-04T16:00:00+00:00")
+        assert edge.state == FACT_OK
+
+    def test_a_non_utc_offset_in_the_file_is_converted_too(self, tmp_path):
+        f = self._check(tmp_path, row_date="1190305", as_of="2030-03-05", fetched_at="2030-03-05T00:30:00+08:00")
+        assert f.state == FACT_OK
+
+    def test_a_fetch_just_after_taipei_midnight_with_an_earlier_data_day_is_ok(self, tmp_path):
+        """fetched_at 台北 03-06 00:30（UTC 03-05 16:30），資料日 03-05：早一天，OK（today 需 ≥ 03-06）。"""
+        f = self._check(tmp_path, row_date="1190305", as_of="2030-03-05", fetched_at="2030-03-05T16:30:00+00:00", today=date(2030, 3, 6))
+        assert f.state == FACT_OK
+
+    def test_the_producer_never_writes_such_a_cache(self, tmp_path):
+        _produce(tmp_path)
+        assert _read(tmp_path).ok
+
+
 class TestFactInvariants:
     def test_constructor_rejects_inconsistent_facts(self):
         for kw in ({"state": FACT_OK}, {"state": FACT_OK, "result": 1, "reason": "x"}, {"state": FACT_INVALID},
@@ -302,6 +349,12 @@ def _future_check(mod, tmp_path) -> bool:
     return mod.get_official_close_fact(cache_dir=tmp_path, today=date(2030, 3, 4)).ok is False
 
 
+def _as_of_after_fetch_check(mod, tmp_path) -> bool:
+    """資料列與宣稱自洽、fetched_at 也不在未來，**只有** as_of（03-05）晚於抓取台北日（03-04）：只有該檢查能抓到。"""
+    _store(tmp_path, _consistent(body_of([row("1190305")]), as_of="2030-03-05", n_rows=1, fetched_at="2030-03-04T10:00:00+00:00"))
+    return mod.get_official_close_fact(cache_dir=tmp_path, today=TODAY).ok is False
+
+
 def _corrupt_check(mod, tmp_path) -> bool:
     _cache_path(tmp_path).write_bytes(b"{garbage")
     return mod.get_official_close_fact(cache_dir=tmp_path, today=TODAY).state == FACT_INVALID
@@ -319,7 +372,7 @@ def _schema_check(mod, tmp_path) -> bool:
 
 
 _FACT_SCENARIOS = {"sha": _sha_check, "as_of": _as_of_check, "n_rows": _n_rows_check, "reparse": _reparse_check, "source": _source_check,
-                   "future": _future_check, "corrupt": _corrupt_check, "missing": _missing_check, "schema": _schema_check}
+                   "future": _future_check, "as_of_after_fetch": _as_of_after_fetch_check, "corrupt": _corrupt_check, "missing": _missing_check, "schema": _schema_check}
 
 
 class TestFactMutations:
@@ -335,6 +388,7 @@ class TestFactMutations:
         ("n_rows_trusted_from_file", "n_rows", "    if n_rows != result.n_rows_received:\n", "    if False:\n"),
         ("reparse_result_ignored", "reparse", "    if result.error_code is not None:\n", "    if False:\n"),
         ("source_not_compared", "source", '("source", SOURCE_FMTQIK, REASON_SOURCE_MISMATCH),', ""),
+        ("as_of_after_fetch_allowed", "as_of_after_fetch", "    if result.as_of > fetched_day:\n", "    if False:\n"),
         ("future_fetch_allowed", "future", "    if fetched_day > today:\n", "    if False:\n"),
         ("corrupt_treated_as_missing", "corrupt", "    if read.state == READ_CORRUPT or read.data is None:\n        return _invalid(REASON_CACHE_UNREADABLE)\n",
          "    if read.state == READ_CORRUPT or read.data is None:\n        return OfficialCloseFact(state=FACT_MISSING, reason=REASON_CACHE_MISSING)\n"),

@@ -14,6 +14,10 @@ on:
       dry_run:
         description: "dry run（預設 true：只判定，不取數、不寫檔、不發布；設為 false 才會真的取數並發布 PR）"
         required: false
+        type: choice
+        options:
+          - 'true'
+          - 'false'
         default: 'true'
 
 # 同一 job 的發布串行、不取消進行中的（避免同分支並行 push）。

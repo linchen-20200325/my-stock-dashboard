@@ -15,7 +15,8 @@
 ==================================================
 缺檔 → `missing`；讀不到／非 JSON／非物件 → `invalid(cache_unreadable)`；欄位集合不符 → `bad_schema`；schema／endpoint／source／dataset／url 任一不符 → 對應原因碼；
 `body_sha256` 與 `body_text` 重算不符 → `sha256_mismatch`；`fetched_at` 非 aware ISO 或晚於「今天」→ 對應原因碼；重新解析不是 OK → `parse_<原因>`；
-重新解析的 as_of／n_rows 與檔內宣稱不符 → `as_of_mismatch`／`n_rows_mismatch`。
+重新解析的 as_of／n_rows 與檔內宣稱不符 → `as_of_mismatch`／`n_rows_mismatch`；
+`as_of` 的台北日晚於 `fetched_at` 的台北日（資料日在抓取日之後＝不可能）→ `as_of_after_fetch_day`。
 """
 from __future__ import annotations
 
@@ -49,6 +50,7 @@ REASON_SHA256_MISMATCH = "sha256_mismatch"
 REASON_BAD_FETCHED_AT = "bad_fetched_at"
 REASON_FETCHED_IN_FUTURE = "fetched_at_in_future"
 REASON_AS_OF_MISMATCH = "as_of_mismatch"
+REASON_AS_OF_AFTER_FETCH = "as_of_after_fetch_day"
 REASON_N_ROWS_MISMATCH = "n_rows_mismatch"
 REASON_PARSE_PREFIX = "parse_"
 
@@ -151,6 +153,9 @@ def _verify(today: date, *, cache_dir: object) -> OfficialCloseFact:
         return _invalid(REASON_PARSE_PREFIX + result.error_code)
     if data["as_of"] != result.as_of.isoformat():
         return _invalid(REASON_AS_OF_MISMATCH)
+    # 資料日（as_of）不可能晚於抓取日：兩者都以台北日曆日比（fetched_at 為 UTC ISO，先換算成台北日）
+    if result.as_of > fetched_day:
+        return _invalid(REASON_AS_OF_AFTER_FETCH)
     if n_rows != result.n_rows_received:
         return _invalid(REASON_N_ROWS_MISMATCH)
     return OfficialCloseFact(state=FACT_OK, result=result, source=data["source"], dataset=data["dataset"], url=data["url"],

@@ -14,7 +14,7 @@ import pytest
 import src.data.stock.official_cache_store as store
 from src.data.stock.official_cache_store import (
     CACHE_FILENAME_FMTQIK, LEDGER_FILENAME_FMTQIK, LEDGER_MAX_ENTRIES, READ_CORRUPT, READ_MISSING, READ_OK, SCHEMA_ATTEMPT_LEDGER,
-    LedgerEntry, append_ledger, read_cache, read_ledger, write_cache_atomic,
+    LedgerEntry, append_ledger, claim_taipei_day, read_cache, read_ledger, release_taipei_day_claim, write_cache_atomic,
 )
 from tests._official_twse_testkit import block_network, drop_mutant, isolate_default_cache_dir, load_mutant  # noqa: F401  (autouse fixtures)
 
@@ -246,6 +246,70 @@ class TestLedger:
         assert _tmp_files(tmp_path) == []
 
 
+# ═════════════════════ 同台北日 claim（原子認領）═════════════════════
+class TestDayClaim:
+    def test_first_claim_wins_and_every_later_claim_of_the_same_day_loses(self, tmp_path):
+        assert claim_taipei_day("2030-03-05", cache_dir=tmp_path) is True
+        assert claim_taipei_day("2030-03-05", cache_dir=tmp_path) is False
+        assert claim_taipei_day("2030-03-05", cache_dir=tmp_path) is False
+
+    def test_a_different_day_or_a_different_cache_dir_is_a_separate_claim(self, tmp_path):
+        assert claim_taipei_day("2030-03-05", cache_dir=tmp_path / "a") is True
+        assert claim_taipei_day("2030-03-06", cache_dir=tmp_path / "a") is True       # 非當日的舊 claim 不影響新的一天
+        assert claim_taipei_day("2030-03-05", cache_dir=tmp_path / "b") is True
+
+    def test_the_claim_file_is_never_inside_the_cache_dir_so_the_publisher_cannot_see_it(self, tmp_path):
+        cache = tmp_path / "official"
+        assert claim_taipei_day("2030-03-05", cache_dir=cache) is True
+        assert not cache.exists() or list(cache.iterdir()) == []
+        assert any(p.name.startswith(".official_twse_fmtqik_claim_") for p in store.CLAIM_DIR.iterdir())
+
+    def test_the_claim_is_keyed_on_the_resolved_absolute_cache_dir(self, tmp_path):
+        (tmp_path / "real").mkdir()
+        (tmp_path / "link").symlink_to(tmp_path / "real")
+        assert claim_taipei_day("2030-03-05", cache_dir=tmp_path / "real") is True
+        assert claim_taipei_day("2030-03-05", cache_dir=tmp_path / "link") is False
+        assert claim_taipei_day("2030-03-05", cache_dir=tmp_path / "x" / ".." / "real") is False
+
+    def test_release_lets_the_same_day_be_claimed_again_and_is_idempotent(self, tmp_path):
+        assert claim_taipei_day("2030-03-05", cache_dir=tmp_path) is True
+        release_taipei_day_claim("2030-03-05", cache_dir=tmp_path)
+        release_taipei_day_claim("2030-03-05", cache_dir=tmp_path)                      # 已不存在也不 raise
+        assert claim_taipei_day("2030-03-05", cache_dir=tmp_path) is True
+
+    @pytest.mark.parametrize("bad", ["", "2030-3-5", "20300305", None, 20300305, "2030-03-05/../x"])
+    def test_a_bad_day_is_rejected_not_turned_into_a_path(self, tmp_path, bad):
+        with pytest.raises(ValueError):
+            claim_taipei_day(bad, cache_dir=tmp_path)                                    # type: ignore[arg-type]
+
+    def test_an_os_error_other_than_exists_is_raised_not_read_as_a_win(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(store, "CLAIM_DIR", tmp_path / "blocker" / "sub")
+        (tmp_path / "blocker").write_text("a file, not a directory", encoding="utf-8")
+        with pytest.raises(OSError):
+            claim_taipei_day("2030-03-05", cache_dir=tmp_path)
+
+    def test_default_claim_dir_is_the_system_temp_dir(self, monkeypatch):
+        monkeypatch.setattr(store, "CLAIM_DIR", None)
+        import tempfile
+        assert store._claim_path("2030-03-05", None).parent == Path(tempfile.gettempdir())
+
+    def test_threads_racing_for_the_same_day_exactly_one_wins(self, tmp_path):
+        import threading
+        n = 16
+        barrier = threading.Barrier(n)
+        wins: list[bool] = []
+
+        def go():
+            barrier.wait()
+            wins.append(claim_taipei_day("2030-03-05", cache_dir=tmp_path))
+        threads = [threading.Thread(target=go) for _ in range(n)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        assert sorted(wins) == [False] * (n - 1) + [True]
+
+
 # ═════════════════════ 範圍守衛（本檔只讀寫檔）═════════════════════
 def _imports(rel: str) -> set[str]:
     out: set[str] = set()
@@ -259,7 +323,7 @@ def _imports(rel: str) -> set[str]:
 
 class TestStoreScope:
     def test_only_stdlib_imports_no_network_no_streamlit_no_client_no_parser(self):
-        assert _imports(STORE_REL) == {"__future__", "json", "os", "re", "tempfile", "dataclasses", "pathlib", "typing"}
+        assert _imports(STORE_REL) == {"__future__", "hashlib", "json", "os", "re", "tempfile", "dataclasses", "pathlib", "typing"}
 
     def test_no_forbidden_token_of_the_production_caller_guard_appears_in_the_text(self):
         from tests.test_twse_openapi_no_production_caller import EXTRA_TOKENS, MODULE_NAMES
@@ -332,6 +396,11 @@ def _name_scenario(mod, tmp_path) -> bool:
     return False
 
 
+def _claim_scenario(mod, tmp_path) -> bool:
+    mod.CLAIM_DIR = tmp_path / "claims"                         # 突變模組是獨立命名空間，要自己指向拋棄式目錄
+    return mod.claim_taipei_day("2030-03-05", cache_dir=tmp_path) is True and mod.claim_taipei_day("2030-03-05", cache_dir=tmp_path) is False
+
+
 def _missing_scenario(mod, tmp_path) -> bool:
     return mod.read_cache(cache_dir=tmp_path).state == READ_MISSING
 
@@ -343,7 +412,7 @@ def _unreadable_scenario(mod, tmp_path) -> bool:
 
 class TestStoreMutations:
     @pytest.mark.parametrize("scenario", [_atomic_scenario, _trim_scenario, _corrupt_scenario, _name_scenario, _missing_scenario,
-                                          _unreadable_scenario])
+                                          _unreadable_scenario, _claim_scenario])
     def test_the_real_module_passes_every_scenario(self, tmp_path, scenario):
         assert scenario(store, tmp_path) is True
 
@@ -359,6 +428,8 @@ class TestStoreMutations:
          "if False:\n        raise ValueError"),
         ("corrupt_read_reported_as_missing", _corrupt_scenario, "        return READ_CORRUPT, None, REASON_NOT_JSON\n",
          "        return READ_MISSING, None, None\n"),
+        ("claim_not_exclusive", _claim_scenario, "os.O_CREAT | os.O_EXCL | os.O_WRONLY", "os.O_CREAT | os.O_WRONLY"),
+        ("claim_exists_read_as_win", _claim_scenario, "    except FileExistsError:\n        return False\n", "    except FileExistsError:\n        return True\n"),
         ("filename_not_validated", _name_scenario, "    if not isinstance(filename, str) or _FILENAME_RE.fullmatch(filename) is None:\n        raise ValueError",
          "    if False:\n        raise ValueError"),
         ("missing_reported_as_corrupt", _missing_scenario, "    except FileNotFoundError:\n        return READ_MISSING, None, None",

@@ -129,7 +129,9 @@ def drop_mutant(name: str = "official_mutant") -> None:
 
 @pytest.fixture(autouse=True)
 def isolate_default_cache_dir(monkeypatch, tmp_path_factory):
-    """任何忘了注入 cache_dir 的呼叫都會落到這個拋棄式目錄，而不是 repo 的 data_cache/official/。"""
+    """任何忘了注入 cache_dir 的呼叫都會落到這個拋棄式目錄，而不是 repo 的 data_cache/official/；
+    同日 claim 檔也改放拋棄式目錄（否則跨次測試殘留在系統暫存目錄的 claim 檔會讓同一路徑、同一假造日的測試誤判為「已被認領」）。"""
     import src.data.stock.official_cache_store as store
     monkeypatch.setattr(store, "DEFAULT_CACHE_DIR", tmp_path_factory.mktemp("default_official_cache"))
+    monkeypatch.setattr(store, "CLAIM_DIR", tmp_path_factory.mktemp("official_claims"))
     yield
