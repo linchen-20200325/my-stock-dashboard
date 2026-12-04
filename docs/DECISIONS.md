@@ -11477,13 +11477,13 @@ A1 已核准的五項（**P1 不實作行情顯示，僅註明供 P2 使用**）
 
 #### (3) 專屬安全守衛測試檔，作為補償控制
 
-因 (1) 把本 L3 置於 `check_ui2_dev_not_auth`／`check_vm_purity` 管轄之外，**補償控制**由下列 P3 專屬測試承擔。**撰寫時工作樹（`a-p3-readonly`）實際存在的 `tests/test_p3_holdings_*.py` 共 14 檔**（`ls` 實列；其中 `sheet_id_pinned`、`missing_fields`、`r1_claims_types` 三檔於撰寫時尚未提交——見下限制）：
+因 (1) 把本 L3 置於 `check_ui2_dev_not_auth`／`check_vm_purity` 管轄之外，**補償控制**由下列 P3 專屬測試承擔。**實際存在的 `tests/test_p3_holdings_*.py` 共 17 檔**（以 `git ls-files 'tests/test_p3_holdings_*.py' | wc -l` 於 head d28ac4c5 現場量測；原撰寫時快照為 14 檔，後續新增 `b2_allowlist_teeth`、`failsafe_logging`、`unconfigured_vs_error` 三檔，且原 `tally` 檔已更名為 `counts`；其中 `sheet_id_pinned`、`missing_fields`、`r1_claims_types` 三檔於撰寫時尚未提交——見下限制）：
 
 - **屬安全守衛／補償控制（本條認定；以各檔 docstring 首句為依據）**：
   - `tests/test_p3_holdings_guards.py`：L0／L1 靜態（AST）守衛，每條附 mutation 負控。
   - `tests/test_p3_holdings_service_guards.py`：L3／L5／L6 靜態（AST）守衛＋行為探針，每條附 mutation 負控；含「G4B 恰四組、只給 `app_ui2.py`」、回呼只讀 `code`／`state`／`error`、L3 不落地、log 不含秘密、產品碼不 import `tests`。
   - `tests/test_p3_holdings_sheet_id_pinned.py`：Sheet ID 只來自 secrets，絕不被網址 query 覆寫（假 transport；零網路）。
-- **其餘 11 檔為行為／契約測試（非本條所稱「安全守衛」，但同屬 P3 專屬）**：`client`、`policy`、`outcome`、`outcome_vs_adapter`、`qa_fixes`、`service`、`shell`、`tally`、`vm`、`missing_fields`、`r1_claims_types`（各檔主題見其 docstring；`r1_claims_types` 為 id_token claims 型別異常一律 fail-closed＋撤銷）。
+- **其餘 14 檔為行為／契約測試（非本條所稱「安全守衛」，但同屬 P3 專屬）**：`client`、`policy`、`outcome`、`outcome_vs_adapter`、`qa_fixes`、`service`、`shell`、`counts`（舊名 `tally`；tally 層已撤回〔STK-1315-TALLY 方案 C〕，L1 現僅回 `rows_seen`／`rows_dropped` 簡單計數）、`vm`、`missing_fields`、`r1_claims_types`、`b2_allowlist_teeth`、`failsafe_logging`、`unconfigured_vs_error`（各檔主題見其 docstring；`r1_claims_types` 為 id_token claims 型別異常一律 fail-closed＋撤銷）。
 - ⚠️ **限制（據實）**：(a) 檔案清單為撰寫當下工作樹快照，另一實作者仍在修改 `src/data/portfolio/sheet_readonly_client.py` 與 `tests/test_p3_holdings_*.py`，**最終清單以合併時 PR 的實際 diff 為準**，不得拿本條清單當窮舉證明；(b) AST 守衛是 defense-in-depth，不是窮舉證明；(c) 本條**未執行**這些測試（docs-only 撰寫，不跑測試），不宣稱其通過；測試是否綠燈以 CI 與非作者 QA 為準。
 
 #### 不放寬、不形成通用例外
@@ -11493,7 +11493,7 @@ A1 已核准的五項（**P1 不實作行情顯示，僅註明供 P2 使用**）
 
 #### HOLD 不變（逐項）
 
-- **B2／B3 tally 邊界**：待客戶裁示，本條不裁。
+- **B2／B3 tally 邊界**：待客戶裁示，本條不裁。（註：此處「tally」為該 HOLD 項的歷史名稱；P3 唯讀持股的 tally 層已撤回〔STK-1315-TALLY 方案 C〕，L1 現行語意為 counts〔`rows_seen`／`rows_dropped`〕。本註不改變該 HOLD 的裁示狀態。）
 - **Copy DRAFT**：待審，本條不審、不定稿。
 - **真 OAuth**：未核准，本條不授權任何真實 OAuth 流程、真實授權碼交換或真 token。
 - **Cloud**：未核准，本條不授權任何 Cloud／託管部署。

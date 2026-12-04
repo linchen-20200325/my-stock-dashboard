@@ -73,6 +73,7 @@ _L1_GSHEET_PORTFOLIO_ALLOWED_NAMES = frozenset({"_HEADERS", "parse_portfolio_rec
 _L1_INFRA_OAUTH_ALLOWED_NAMES = frozenset({"OAuthError", "generate_state", "sanitize_error_code"})
 _L1_PORTFOLIO_PKG_ALLOWED_NAMES = frozenset({"oauth_nonce_store"})
 _L1_SHARED_ALLOWED_NAMES = frozenset({"sheet_readonly_oauth_policy"})
+_L1_PROJECT_ROOTS = frozenset({"src", "infra", "shared"})
 
 
 def check_l1_imports(source: str) -> list[str]:
@@ -82,6 +83,10 @@ def check_l1_imports(source: str) -> list[str]:
             bad.append(f"L{ln}: 禁止相對 import {mod}")
         elif mod not in _L1_ALLOWED_MODULES:
             bad.append(f"L{ln}: import {mod} 不在 L1 白名單")
+        elif not names and mod.split(".")[0] in _L1_PROJECT_ROOTS:
+            # 純 `import X [as Y]`（`_imports` 對 ast.Import 回 names=()）：專案內模組只准 `from X import <白名單名稱>`。
+            # 否則 `import …gsheet_portfolio as G` 後以屬性取用（G.load_portfolio_tallied／G.save_*）會繞過名稱白名單。
+            bad.append(f"L{ln}: 專案內模組禁止模組級 `import {mod}`（只准 from … import <白名單名稱>）")
         elif mod == "src.data.portfolio.gsheet_portfolio" and not set(names) <= _L1_GSHEET_PORTFOLIO_ALLOWED_NAMES:
             bad.append(f"L{ln}: 只准從 gsheet_portfolio 取 {sorted(_L1_GSHEET_PORTFOLIO_ALLOWED_NAMES)}，實際 {names}")
         elif mod == "infra.oauth" and not set(names) <= _L1_INFRA_OAUTH_ALLOWED_NAMES:
@@ -184,6 +189,12 @@ def test_forbidden_surface_guard_has_teeth(injected):
     "from src.data.portfolio.gsheet_portfolio import load_portfolio\n",
     "from infra.oauth import exchange_code_for_tokens\n", "from infra.oauth import refresh_access_token\n",
     "from . import x\n", "from shared import ttls\n", "import src.ui2.shell.app\n",
+    # d3：模組級 import（含 as 別名）後以屬性取用，繞過 from-import 的名稱白名單
+    "import src.data.portfolio.gsheet_portfolio as G\nx = G.load_portfolio_tallied\n",
+    "import src.data.portfolio.gsheet_portfolio\nx = src.data.portfolio.gsheet_portfolio.save_portfolio\n",
+    "from src.data.portfolio import gsheet_portfolio\nx = gsheet_portfolio.load_portfolio\n",
+    "from src.data.portfolio import gsheet_portfolio as G\n",
+    "import infra.oauth as O\nx = O.refresh_access_token\n", "import shared as S\n", "import src.data.portfolio as P\n",
 ])
 def test_import_whitelist_guard_has_teeth(injected):
     assert check_l1_imports(injected + _src(L1_REL)), f"沒抓到：{injected!r}"
@@ -379,3 +390,109 @@ def test_new_files_are_inside_c3_layering_scan_and_land_on_expected_layers():
     assert set(NEW_PRODUCT_REL) <= scanned
     assert _layer_of_file(L1_REL) == 1
     assert all(_layer_of_file(r) == 0 for r in L0_FILES_REL)
+
+
+# ════════════════════════════════════════════════════════════════════
+# 守衛 H：L1 不得動態取得專案模組（importlib／__import__／import_module）——補 `check_l1_imports` 看不到的繞路
+# ════════════════════════════════════════════════════════════════════
+_DYNAMIC_IMPORT_IDENTS = frozenset({"importlib", "__import__", "import_module"})
+
+
+def check_no_dynamic_import(source: str) -> list[str]:
+    """識別字層級禁止 `importlib`／`__import__`／`import_module`（含 `getattr(__builtins__, "__import__")` 的字面）。"""
+    tree = ast.parse(source)
+    bad = [f"L{ln}: 禁止動態 import 識別字 {i}" for ln, i in _idents(tree) if i in _DYNAMIC_IMPORT_IDENTS]
+    bad += [f"L{ln}: 禁止字串 {v!r}（動態取得模組的字面）" for ln, v in _str_consts(tree) if v in _DYNAMIC_IMPORT_IDENTS]
+    return sorted(set(bad))
+
+
+def test_l1_has_no_dynamic_import():
+    assert check_no_dynamic_import(_src(L1_REL)) == []
+
+
+@pytest.mark.parametrize("injected", [
+    "import importlib\nM = importlib.import_module('src.data.portfolio.gsheet_portfolio')\n",
+    "from importlib import import_module\n",
+    "M = __import__('src.data.portfolio.gsheet_portfolio')\n",
+    "f = getattr(__builtins__, '__import__')\n",
+])
+def test_dynamic_import_guard_has_teeth(injected):
+    assert check_no_dynamic_import(injected + _src(L1_REL)), f"沒抓到：{injected!r}"
+
+
+# ════════════════════════════════════════════════════════════════════
+# 守衛 R：`SheetReadResult` 形狀釘死＋L1 不得出現「分原因／分類／tally」識別字（STK-1315-TALLY 方案 C 撤回的機器守衛）
+# ════════════════════════════════════════════════════════════════════
+_SHEET_READ_RESULT_FIELDS = frozenset({"records", "rows_seen", "rows_dropped", "header_state", "portfolio_names"})
+_RESULT_SHAPE_FORBIDDEN_FRAGMENTS = ("tally", "dropped_by", "classif")
+
+
+def check_sheet_read_result_fields(fields: "set[str] | frozenset[str]") -> list[str]:
+    """欄位集合必須**恰等於**五欄（多一欄、少一欄都紅）。"""
+    extra, missing = sorted(set(fields) - _SHEET_READ_RESULT_FIELDS), sorted(_SHEET_READ_RESULT_FIELDS - set(fields))
+    return ([f"多出欄位 {extra}"] if extra else []) + ([f"缺少欄位 {missing}"] if missing else [])
+
+
+def _binding_idents(tree: ast.AST) -> list[tuple[int, str]]:
+    """`_idents` 之外再補：except as 名、global／nonlocal 名、match 捕捉名、**dataclass／類別欄位**（AnnAssign 的 Name）已由 ast.Name 涵蓋。"""
+    out = list(_idents(tree))
+    for n in ast.walk(tree):
+        if isinstance(n, ast.ExceptHandler) and n.name:
+            out.append((n.lineno, n.name))
+        elif isinstance(n, (ast.Global, ast.Nonlocal)):
+            out += [(n.lineno, x) for x in n.names]
+        elif isinstance(n, ast.MatchAs) and n.name:
+            out.append((n.lineno, n.name))
+        elif isinstance(n, ast.MatchStar) and n.name:
+            out.append((n.lineno, n.name))
+        elif isinstance(n, ast.MatchMapping) and n.rest:
+            out.append((n.lineno, n.rest))
+    return out
+
+
+def check_no_classification_idents(source: str) -> list[str]:
+    """識別字（變數／參數／函式／類別／屬性／別名／欄位／except 名）不得含 tally／dropped_by／classif（不分大小寫）。
+    字串（docstring／註解文字）不在檢查範圍——只擋「實作」，不擋「說明它已被撤回」的文字。"""
+    bad = []
+    for ln, ident in _binding_idents(ast.parse(source)):
+        low = ident.lower()
+        for frag in _RESULT_SHAPE_FORBIDDEN_FRAGMENTS:
+            if frag in low:
+                bad.append(f"L{ln}: 識別字 {ident!r} 含禁用片段 {frag!r}")
+    return sorted(set(bad))
+
+
+def test_sheet_read_result_fields_are_pinned():
+    import dataclasses
+    from src.data.portfolio.sheet_readonly_client import SheetReadResult
+    names = {f.name for f in dataclasses.fields(SheetReadResult)}
+    assert names == _SHEET_READ_RESULT_FIELDS
+    assert check_sheet_read_result_fields(names) == []
+
+
+@pytest.mark.parametrize("mutated", [
+    _SHEET_READ_RESULT_FIELDS | {"dropped_by_reason"},       # e4：加分原因欄
+    _SHEET_READ_RESULT_FIELDS | {"tally"},
+    _SHEET_READ_RESULT_FIELDS - {"rows_dropped"},
+    (_SHEET_READ_RESULT_FIELDS - {"rows_dropped"}) | {"rows_discarded"},
+])
+def test_sheet_read_result_field_guard_has_teeth(mutated):
+    assert check_sheet_read_result_fields(mutated)
+
+
+def test_l1_has_no_tally_or_classification_identifiers():
+    assert check_no_classification_idents(_src(L1_REL)) == []
+
+
+@pytest.mark.parametrize("injected", [
+    "def classify_row(r):\n    return 'x'\n",                                  # e1：L1 加未使用的分類函式
+    "def _f():\n    dropped_by_reason = {}\n    return dropped_by_reason\n",    # e2：區域變數
+    "from dataclasses import dataclass\n@dataclass(frozen=True)\nclass R:\n    dropped_by_reason: dict\n",  # e4：欄位
+    "def f(tally_x):\n    return tally_x\n", "x = obj.tally_rows\n", "import foo as Tally\n",
+    "def f(r, classification=None):\n    pass\n", "try:\n    pass\nexcept Exception as classif_err:\n    pass\n",
+    "f(dropped_by=1)\n", "class PortfolioReadTally:\n    pass\n", "def f():\n    global tally_g\n",
+])
+def test_classification_ident_guard_has_teeth(injected):
+    clean = _src(L1_REL)
+    assert check_no_classification_idents(clean) == []
+    assert check_no_classification_idents(injected + clean), f"沒抓到：{injected!r}"
