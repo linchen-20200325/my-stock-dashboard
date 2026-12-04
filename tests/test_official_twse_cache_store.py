@@ -526,3 +526,9 @@ class TestStoreMutations:
             assert ok is False, label
         finally:
             drop_mutant(f"store_mutant_{label}")
+
+
+def test_the_cache_schema_version_is_pinned_to_the_split_layout():
+    """中繼檔 schema 版本號釘死（/2＝原文另存、中繼檔不含 body_text）；改版必須同步改讀取層與發布登記，不得無聲漂移。"""
+    assert store.SCHEMA_FMTQIK_CACHE == "official-twse-fmtqik-cache/2"
+

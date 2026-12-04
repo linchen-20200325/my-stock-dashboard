@@ -228,10 +228,12 @@ def test_official_twse_paths_cover_the_store_locations():
     paths = _helper_paths((WF / "update_official_twse_cache.yml").read_text(encoding="utf-8"))
     rel_dir = DEFAULT_CACHE_DIR.relative_to(ROOT).as_posix()
     assert paths == ["data_cache/official/"] and rel_dir == "data_cache/official"
-    for fn in (CACHE_FILENAME_FMTQIK, LEDGER_FILENAME_FMTQIK):
+    from src.data.stock.official_cache_store import BODY_FILENAME_FMTQIK
+    for fn in (CACHE_FILENAME_FMTQIK, LEDGER_FILENAME_FMTQIK, BODY_FILENAME_FMTQIK):
         assert _covers(paths, f"{rel_dir}/{fn}")
     mutated = [p for p in paths if p != "data_cache/official/"]
     assert not _covers(mutated, f"{rel_dir}/{CACHE_FILENAME_FMTQIK}")
+    assert not _covers(mutated, f"{rel_dir}/{BODY_FILENAME_FMTQIK}")
 
 
 # ═════════════ P1 S1（新增斷言）：dry_run input 必須是 type: choice、options 恰為 ['true','false']（順序釘住）、default 'true' ═════════════
@@ -275,3 +277,62 @@ def test_dry_run_input_check_has_discriminating_power(name):
     assert _dry_run_input(text.replace("          - 'true'\n          - 'false'\n", "          - 'false'\n          - 'true'\n", 1))["options"] == ["false", "true"]
     assert _dry_run_input(text.replace("        options:\n          - 'true'\n          - 'false'\n", "", 1))["options"] is None
     assert _dry_run_input(text.replace("default: 'true'", "default: 'false'", 1))["default"] == "false"
+
+
+# ═════════════ O-1314-d3 S1／S2（新增斷言；與本檔其他檢查同一種「縮排 regex、不依賴 yaml」）═════════════
+_OFFICIAL_WF = "update_official_twse_cache.yml"
+
+
+def _step_block(text: str, name_prefix: str) -> str | None:
+    """取 `- name: <name_prefix>…` 那個 step 的內容（步驟本身 6 空白縮排；其屬性 8 空白以上）。找不到＝None。"""
+    code = _code_lines(text) + "\n"
+    m = re.search(rf"^      - name: {re.escape(name_prefix)}[^\n]*\n((?:        .*\n|[ \t]*\n)+)", code, re.M)
+    return m.group(1) if m else None
+
+
+def official_fetch_step_violations(text: str) -> list[str]:
+    out = []
+    fetch = _step_block(text, "Update official FMTQIK cache")
+    pending = _step_block(text, "Check for an unmerged data PR")
+    if fetch is None:
+        return ["找不到取數步驟（Update official FMTQIK cache）"]
+    # S1：取數步驟不得取用任何 secrets（取數只走公開 OpenAPI，不帶憑證）
+    if "secrets." in fetch:
+        out.append("取數步驟含 secrets.（取數不得帶任何憑證）")
+    # S2：取數步驟條件靜態釘住：必須含 steps.pending.outputs.open == '0'，且 pending 檢查步驟存在並真的查開啟中的資料 PR
+    cond = re.search(r"^        if: (.*)$", fetch, re.M)
+    if not cond or "steps.pending.outputs.open == '0'" not in cond.group(1):
+        out.append("取數步驟條件未含 steps.pending.outputs.open == '0'")
+    if pending is None:
+        out.append("缺 pending 檢查步驟（Check for an unmerged data PR）")
+    else:
+        if not re.search(r"^        id: pending$", pending, re.M):
+            out.append("pending 檢查步驟缺 id: pending")
+        if "gh pr list --state open --head auto/data-official-twse" not in pending:
+            out.append("pending 檢查步驟沒有查開啟中的 auto/data-official-twse PR")
+    return out
+
+
+def test_official_fetch_step_has_no_secrets_and_is_gated_by_the_pending_check():
+    assert official_fetch_step_violations((WF / _OFFICIAL_WF).read_text(encoding="utf-8")) == []
+
+
+def test_official_fetch_step_guard_has_teeth():
+    text = (WF / _OFFICIAL_WF).read_text(encoding="utf-8")
+    assert official_fetch_step_violations(text) == []
+    # S1 負控：取數步驟加入 secrets 環境變數
+    with_secret = text.replace("          DRY_RUN: ${{ github.event.inputs.dry_run }}\n",
+                               "          DRY_RUN: ${{ github.event.inputs.dry_run }}\n          FINMIND_TOKEN: ${{ secrets.X }}\n", 1)
+    assert with_secret != text and any("secrets." in v for v in official_fetch_step_violations(with_secret))
+    # S2 負控：條件改 true／改成別的值／拿掉 pending 條件／移除 pending 步驟／pending 步驟不再查 PR
+    cond = "        if: ${{ github.event.inputs.dry_run != 'false' || steps.pending.outputs.open == '0' }}\n"
+    assert cond in text
+    for label, mutated in (("cond_true", text.replace(cond, "        if: ${{ true }}\n", 1)),
+                           ("cond_open_is_not_zero", text.replace("steps.pending.outputs.open == '0'", "steps.pending.outputs.open != '0'", 1)),
+                           ("cond_dropped", text.replace(cond, "", 1)),
+                           ("pending_step_removed", re.sub(r"      - name: Check for an unmerged data PR.*?(?=\n      - name: Update official FMTQIK cache)", "", text, count=1, flags=re.S)),
+                           ("pending_does_not_list_prs", text.replace("gh pr list --state open --head auto/data-official-twse", "echo skip", 1)),
+                           ("pending_id_removed", text.replace("        id: pending\n", "", 1))):
+        assert mutated != text, label
+        assert official_fetch_step_violations(mutated), label
+

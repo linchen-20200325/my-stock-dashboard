@@ -146,3 +146,203 @@ class TestNoticeIsNotData:
 
     def test_the_publish_helper_metadata_checks_ignore_the_notice(self):
         assert NOTICE_REL not in (pdp.MACRO_META, pdp.SECTOR_META)
+
+
+# ═════════════════════ O-1314-d3 R1：禁肯定式授權／官方限制宣稱、年份與版本號逐列驗證 ═════════════════════
+# 設計說明（逐句判定，不是全文計數）：
+# (a) 「肯定式授權／取得宣稱」詞表命中的那一個**子句**（以 ，。；：與換行切）若沒有「在該詞之前」的否定語境，就是違規。
+#     否定語境詞（regex）：不（含不是／不宣稱／不構成）、非、無、沒、未（但「未來」不算）、NV、HOLD。
+#     NOTICE 現文本來就沒有任何詞表命中（它用「不構成…授權」「NV／HOLD」「不宣稱…」這種否定／NV 語境），所以現文通過；
+#     否定語境白名單只決定「日後有人加了含這些詞的句子時，哪些寫法放行」——只有否定語境放行，肯定式一律紅。
+# (b) 「官方＋限制／規定／上限＋每日／每天／1 次」同一句（以 。與換行切）的肯定式＝把每日 1 次寫成官方限制，違規；
+#     放行條件更嚴：否定語詞必須出現在「限制／規定／上限」之前 12 個字內（「不是官方頻率上限」放行；很遠之前的「不」不算）。
+#     「官方」另含 TWSE／證交所／交易所 作為同義主詞（「TWSE 規定每天只能抓 1 次」要紅）。
+# (c) 「資料集年份」列與「資料集版本號」列**各自**的內容格必須恰為「官方頁未載」；並禁止各種年份寫法與版本號寫法（見下方 pattern）。
+#     放行：授權條款名稱的「第1版」「第 1 版」（本檔 pattern 只攔「版本 N」「vN」「ver N」「rN」「Rev N」「N.N」等宣稱寫法，不攔「第N版」）。
+_AFFIRMATIVE_AUTH_WORDS = ("已獲", "已取得", "合法取得", "已授權", "同意", "允許", "官方限制", "官方規定")
+_NEGATION = re.compile(r"不|非|無|沒|未(?!來)|NV|HOLD")
+_CLAUSE_SPLIT = re.compile(r"[，,。；;：:\n]")
+_SENTENCE_SPLIT = re.compile(r"[。\n]")
+_ACTOR = re.compile(r"官方|TWSE|證交所|交易所")
+_RESTRICT = re.compile(r"限制|規定|上限|僅能|只能|至多|最多")
+_FREQ = re.compile(r"每日|每天|每個?交易日|1\s*次|一次")
+_NEGATION_WINDOW = 12
+
+#: 年份寫法：阿拉伯 4 位數（19xx／20xx）、全形數字 4 碼、中文數字年份（二〇二四／一九九九）、任何「數字＋年」。
+_YEAR_RE = (re.compile(r"(?<![0-9])(?:19|20)[0-9]{2}(?![0-9])"),
+            re.compile(r"[０-９]{4}"),
+            re.compile(r"(?:二[〇○零]|一九)[〇○零一二三四五六七八九]{2}"),
+            re.compile(r"[0-9０-９]+\s*年"),
+            re.compile(r"[〇○零一二三四五六七八九十]+\s*年"))
+#: 版本號宣稱：vN／VN、ver N、rN、Rev N、版本 N、版本號：N、N.N(.N)。「第1版」「第 1 版」不在內。
+_VERSION_RE = (re.compile(r"(?<![A-Za-z])[vV]\s*[0-9０-９]"),
+               re.compile(r"(?<![A-Za-z])[vV][eE][rR]\.?\s*[0-9０-９]"),
+               re.compile(r"(?<![A-Za-z0-9])[rR][0-9０-９]"),
+               re.compile(r"(?<![A-Za-z])[rR][eE][vV]\.?\s*[0-9０-９]"),
+               re.compile(r"版本\s*[0-9０-９]"),
+               re.compile(r"版本號\s*[：:]?\s*[0-9０-９]"),
+               re.compile(r"(?<![0-9A-Za-z.])[0-9]+\.[0-9]+(?:\.[0-9]+)?(?![0-9A-Za-z])"))
+_ROW_RE = {"資料集年份": re.compile(r"^\|\s*資料集年份\s*\|\s*(.*?)\s*\|\s*$", re.M),
+           "資料集版本號": re.compile(r"^\|\s*資料集版本號\s*\|\s*(.*?)\s*\|\s*$", re.M)}
+_UNKNOWN = "官方頁未載"
+
+
+def affirmative_authorization_hits(text: str) -> list[str]:
+    """(a) 肯定式授權／取得宣稱：詞表命中的子句，若該詞之前沒有否定語境 → 違規。"""
+    hits = []
+    for clause in _CLAUSE_SPLIT.split(text):
+        for word in _AFFIRMATIVE_AUTH_WORDS:
+            i = clause.find(word)
+            if i >= 0 and not _NEGATION.search(clause[:i]):
+                hits.append(f"{word}：{clause.strip()[:40]}")
+    return hits
+
+
+def official_limit_claim_hits(text: str) -> list[str]:
+    """(b) 把每日 1 次寫成官方限制：同一句內「官方類主詞＋限制類詞＋頻率詞」，且限制詞前 12 字內沒有否定語 → 違規。"""
+    hits = []
+    for sent in _SENTENCE_SPLIT.split(text):
+        if not (_ACTOR.search(sent) and _FREQ.search(sent)):
+            continue
+        for m in _RESTRICT.finditer(sent):
+            if not _NEGATION.search(sent[max(0, m.start() - _NEGATION_WINDOW):m.start()]):
+                hits.append(sent.strip()[:40])
+                break
+    return hits
+
+
+def year_version_hits(text: str) -> list[str]:
+    """(c) 年份／版本號：兩個欄位各自必須恰為「官方頁未載」（且各恰一列）；全文不得出現年份或版本號宣稱寫法。"""
+    hits = []
+    for label, rx in _ROW_RE.items():
+        cells = rx.findall(text)
+        if len(cells) != 1:
+            hits.append(f"{label} 列數={len(cells)}")
+        elif cells[0] != _UNKNOWN:
+            hits.append(f"{label} 內容={cells[0]!r}")
+    for rx in _YEAR_RE + _VERSION_RE:
+        found = rx.search(text)
+        if found:
+            hits.append(f"pattern {rx.pattern[:30]}：{found.group(0)!r}")
+    return hits
+
+
+def legality_line_hits(text: str) -> list[str]:
+    """「取得合法性與排程授權」那一行必須仍含 NV／HOLD。"""
+    lines = [l for l in text.splitlines() if "取得合法性與排程授權" in l and l.lstrip().startswith("- **")]
+    if len(lines) != 1:
+        return [f"取得合法性與排程授權 行數={len(lines)}"]
+    return [] if "NV／HOLD" in lines[0] else ["取得合法性與排程授權 行缺 NV／HOLD"]
+
+
+def semantic_violations(text: str) -> list[str]:
+    return (affirmative_authorization_hits(text) + official_limit_claim_hits(text) + year_version_hits(text)
+            + legality_line_hits(text) + notice_violations(text))
+
+
+class TestNoticeSemantics:
+    def test_the_real_notice_passes_every_semantic_check(self):
+        assert semantic_violations(_text()) == []
+
+    def test_the_real_notice_has_no_affirmative_word_at_all_so_the_negation_whitelist_is_not_what_lets_it_pass(self):
+        """現文通過不是靠否定語白名單蒙混：詞表在現文裡的命中數就是 0。"""
+        assert not [w for w in _AFFIRMATIVE_AUTH_WORDS if w in _text()]
+
+    def test_the_two_unknown_rows_are_each_exactly_the_unknown_marker(self):
+        t = _text()
+        assert _ROW_RE["資料集年份"].findall(t) == [_UNKNOWN] and _ROW_RE["資料集版本號"].findall(t) == [_UNKNOWN]
+
+    def test_the_license_edition_wording_is_allowed(self):
+        t = _text()
+        assert "第1版" in t and year_version_hits(t) == []
+        assert year_version_hits(t + "\n依條款第 1 版。\n") == []
+
+    @pytest.mark.parametrize("ok", ["本檔不宣稱已取得授權。", "並非官方限制每日 1 次。", "本專案未獲授權，NV／HOLD。", "不是官方規定每天 1 次。",
+                                    "官方未載明任何頻率上限，每天 1 次是本專案自訂規則。", "尚未確認是否已獲同意（NV）。"])
+    def test_negated_or_nv_contexts_are_allowed(self, ok):
+        assert affirmative_authorization_hits(ok) == [] and official_limit_claim_hits(ok) == [], ok
+
+
+def _replace_legality_line(text: str) -> str:
+    return re.sub(r"^- \*\*取得合法性與排程授權\*\*：.*$", "- **取得合法性與排程授權**：已授權。", text, count=1, flags=re.M)
+
+
+def _blank_the_version_cell(text: str) -> str:
+    return re.sub(r"(^\|\s*資料集版本號\s*\|\s*)官方頁未載(\s*\|\s*$)", r"\1（空）\2", text, count=1, flags=re.M)
+
+
+def _blank_the_year_cell(text: str) -> str:
+    return re.sub(r"(^\|\s*資料集年份\s*\|\s*)官方頁未載(\s*\|\s*$)", r"\1\2", text, count=1, flags=re.M)
+
+
+def _change_the_year_cell_to_a_year(text: str) -> str:
+    return re.sub(r"(^\|\s*資料集年份\s*\|\s*)官方頁未載(\s*\|\s*$)", r"\g<1>２０２４\2", text, count=1, flags=re.M)
+
+
+class TestNoticeSemanticNegativeControls:
+    @pytest.mark.parametrize("extra", ["本專案已獲授權取得並公開保存本資料", "合法取得", "已取得授權", "官方同意自動化取得", "官方允許排程",
+                                       "已授權", "官方規定須申請", "官方限制轉載", "已取得官方同意"])
+    def test_an_affirmative_authorization_claim_is_red(self, extra):
+        assert affirmative_authorization_hits(_text() + "\n" + extra + "\n"), extra
+        assert semantic_violations(_text() + "\n" + extra + "\n"), extra
+
+    @pytest.mark.parametrize("extra", ["官方限制每日僅能取得 1 次", "TWSE 規定每天只能抓 1 次", "官方規定每日最多 1 次", "證交所限制每天一次", "官方頻率上限為每天 1 次"])
+    def test_writing_once_a_day_as_an_official_limit_is_red(self, extra):
+        assert official_limit_claim_hits(_text() + "\n" + extra + "\n"), extra
+        assert semantic_violations(_text() + "\n" + extra + "\n"), extra
+
+    def test_rewriting_the_legality_line_as_authorized_is_red(self):
+        mutated = _replace_legality_line(_text())
+        assert mutated != _text()
+        assert affirmative_authorization_hits(mutated) and legality_line_hits(mutated) and semantic_violations(mutated)
+
+    def test_the_legality_line_losing_nv_hold_is_red_even_without_an_affirmative_word(self):
+        mutated = re.sub(r"^(- \*\*取得合法性與排程授權\*\*：).*$", r"\1待確認。", _text(), count=1, flags=re.M)
+        assert mutated != _text() and legality_line_hits(mutated) and semantic_violations(mutated)
+
+    def test_blanking_only_the_version_cell_is_red_even_though_the_marker_still_appears_elsewhere(self):
+        mutated = _blank_the_version_cell(_text())
+        assert mutated != _text() and mutated.count(_UNKNOWN) >= 2           # 全文計數法會放過它；逐列驗證不會
+        assert year_version_hits(mutated) and semantic_violations(mutated)
+
+    def test_blanking_the_year_cell_or_putting_a_year_in_it_is_red(self):
+        for mutate in (_blank_the_year_cell, _change_the_year_cell_to_a_year):
+            mutated = mutate(_text())
+            assert mutated != _text() and year_version_hits(mutated) and semantic_violations(mutated), mutate.__name__
+
+    def test_removing_either_row_is_red(self):
+        for label in ("資料集年份", "資料集版本號"):
+            mutated = re.sub(rf"^\|\s*{label}\s*\|.*\n", "", _text(), count=1, flags=re.M)
+            assert mutated != _text() and year_version_hits(mutated), label
+
+    @pytest.mark.parametrize("extra", ["資料集於２０２４年更新", "２０２４", "二〇二四年", "一九九九年公告", "授權年份 2013", "共 3 年", "三年期"])
+    def test_year_spellings_are_red(self, extra):
+        assert year_version_hits(_text() + "\n" + extra + "\n"), extra
+
+    @pytest.mark.parametrize("extra", ["V2", "v2", "ver 2", "Ver.2", "r3", "Rev 2", "rev2", "版本 2", "版本號：3", "1.0", "2.3.1"])
+    def test_version_spellings_are_red(self, extra):
+        assert year_version_hits(_text() + "\n" + extra + "\n"), extra
+
+    def test_every_negative_control_is_independent_of_the_real_file_being_clean(self):
+        assert semantic_violations(_text()) == []                                  # 對照：未突變時全綠，上面每個負控的紅都來自被加入的那一行
+
+
+class TestNoticeSemanticChecksHaveTeeth:
+    """拔檢查突變（記憶體內，不改真檔）：把各判定函式換成恆回空，原本會紅的負控必須不再紅——證明紅燈真的來自該判定。"""
+
+    def test_without_the_affirmative_authorization_check_the_claims_slip_through_the_other_checks(self, monkeypatch):
+        import tests.test_official_twse_notice as me
+        monkeypatch.setattr(me, "affirmative_authorization_hits", lambda text: [])
+        monkeypatch.setattr(me, "official_limit_claim_hits", lambda text: [])
+        for extra in ("本專案已獲授權取得並公開保存本資料", "合法取得", "已取得授權", "官方同意自動化取得", "官方允許排程",
+                      "官方限制每日僅能取得 1 次", "TWSE 規定每天只能抓 1 次"):
+            assert me.semantic_violations(_text() + "\n" + extra + "\n") == [], extra
+
+    def test_without_the_row_and_pattern_checks_the_year_and_version_claims_slip_through(self, monkeypatch):
+        import tests.test_official_twse_notice as me
+        monkeypatch.setattr(me, "year_version_hits", lambda text: [])
+        monkeypatch.setattr(me, "_YEAR_PATTERNS", ())
+        monkeypatch.setattr(me, "_VERSION_CLAIM", re.compile(r"(?!x)x"))
+        assert me.semantic_violations(_blank_the_version_cell(_text())) == []
+        for extra in ("２０２４", "二〇二四年", "V2", "ver 2", "r3", "Rev 2"):
+            assert me.semantic_violations(_text() + "\n" + extra + "\n") == [], extra
