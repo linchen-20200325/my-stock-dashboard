@@ -1,0 +1,65 @@
+"""#1311 補件（D-1311-VF 列的最小缺件）：Real-data Preview（app_ui2.py；唯讀本地快取、零連外）。
+用法：python cap_pmi_extra.py <WT> <MODE> <OUT_DIR>
+MODE=normal：🗂 資料頁首屏（390／1280，未裁切）＋📊 市場頁捲到底頁尾（390）
+MODE=missing／corrupt：🗂 資料頁展開『各項明細』（390），WT 內的 tw_pmi.parquet 已被呼叫端刪除／截斷（只在 scratch 副本）"""
+import os, socket, subprocess, sys, time, urllib.request
+from urllib.parse import urlparse
+WT, MODE, OUT = sys.argv[1:4]
+sys.path.insert(0, WT)
+from playwright.sync_api import sync_playwright
+from tests.ui2_viewport import measure_viewport as MV
+from shared.ui2_contract.pages import PAGE_LABELS, P4_DATA, P4_MARKET
+s = socket.socket(); s.bind(("127.0.0.1", 0)); port = s.getsockname()[1]; s.close()
+env = {k: v for k, v in os.environ.items() if not any(x in k.upper() for x in ("PROXY", "TOKEN", "SECRET", "KEY", "FINMIND", "GEMINI", "API", "UI2_", "STREAMLIT"))}
+env["PYTHONDONTWRITEBYTECODE"] = "1"
+proc = subprocess.Popen([sys.executable, "-m", "streamlit", "run", "app_ui2.py", "--server.headless", "true", "--server.address", "127.0.0.1",
+                         "--server.port", str(port), "--browser.gatherUsageStats", "false"], cwd=WT, env=env,
+                        stdout=open(f"{OUT}/srv_{MODE}.log", "w"), stderr=subprocess.STDOUT)
+url = f"http://127.0.0.1:{port}"
+for _ in range(120):
+    try: urllib.request.urlopen(url + "/_stcore/health", timeout=1); break
+    except Exception: time.sleep(0.5)
+aborted = []
+def open_page(br, w, h):
+    page = br.new_page(viewport={"width": w, "height": h})
+    def handler(route):
+        pu = urlparse(route.request.url)
+        if pu.scheme in ("data", "blob", "about") or pu.hostname in ("127.0.0.1", "localhost"): route.continue_()
+        else: aborted.append(route.request.url[:100]); route.abort()
+    page.route("**/*", handler)
+    page.goto(url + "/"); page.wait_for_selector(".ui2-qa", timeout=40000)
+    return page
+try:
+    with sync_playwright() as p:
+        br = MV.launch_chromium(p)
+        if MODE == "normal":
+            for vp, (w, h) in {"390": (390, 844), "1280": (1280, 900)}.items():
+                page = open_page(br, w, h)
+                MV.click_nav(page, PAGE_LABELS[P4_DATA]); page.wait_for_timeout(1200)
+                page.screenshot(path=f"{OUT}/data_firstscreen_{vp}.png")
+                open(f"{OUT}/txt_data_firstscreen_{vp}.txt", "w").write(page.inner_text("body"))
+                page.close()
+            page = open_page(br, 390, 844)
+            MV.click_nav(page, PAGE_LABELS[P4_MARKET]); page.wait_for_timeout(1200)
+            page.evaluate("""() => { for (const e of document.querySelectorAll('*')) { if (e.scrollHeight > e.clientHeight + 10) e.scrollTop = e.scrollHeight; } window.scrollTo(0, document.body.scrollHeight); }""")
+            page.wait_for_timeout(800)
+            page.screenshot(path=f"{OUT}/market_footer_390.png")
+            open(f"{OUT}/txt_market_390.txt", "w").write(page.inner_text("body"))
+            page.close()
+        else:
+            page = open_page(br, 390, 844)
+            MV.click_nav(page, PAGE_LABELS[P4_DATA]); page.wait_for_timeout(800)
+            page.get_by_text("各項明細", exact=True).first.click(); page.wait_for_timeout(800)
+            page.set_viewport_size({"width": 390, "height": 2600}); page.wait_for_timeout(900)
+            g = page.evaluate("""() => { const ex = [...document.querySelectorAll('details')].find(d => d.innerText.includes('各項明細'));
+               if (!ex) return null; const r = ex.getBoundingClientRect(); const b = [...ex.querySelectorAll('*')].map(e => e.getBoundingClientRect().bottom);
+               return {top: r.top, bottom: Math.max(r.bottom, ...b), w: document.documentElement.clientWidth, txt: ex.innerText}}""")
+            if g is None: raise SystemExit("找不到各項明細 expander")
+            y = max(0, g["top"] - 8)
+            page.screenshot(path=f"{OUT}/pmi_{MODE}_390.png", clip={"x": 0, "y": y, "width": g["w"], "height": g["bottom"] - y + 16})
+            open(f"{OUT}/txt_pmi_{MODE}_390.txt", "w").write(g["txt"])
+            page.close()
+        br.close()
+finally:
+    proc.terminate()
+print(MODE, "aborted non-loopback requests:", len(aborted), aborted[:3])
