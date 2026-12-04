@@ -16,14 +16,22 @@
     - 整份文件：版本樣式（v/ver/rev/r＋數字、`版本＋數字`）與 `\\d+年`、中文數字年份一律禁止，
       只放行已知的合法字串「r29 D3」（取得合法性標記）「第 1 版／第1版」。西元四位數**不**做整份掃描
       （fetched_at 時間戳、2026-12-04 檢視日、資料日期範圍都合法含年份）。
-    - 平台 metadata 年份 2013／2025 只允許出現在含「不採用／不得」的行（現文那一行明載不採用）。
-    - 含「年份／版本號／版本」且含數字的行，必須同時含否定語境（不採用／不得／不是／未載）。
-(c) 肯定式授權宣稱：含「已獲／已取得／合法取得／已授權／同意／允許／官方限制／官方規定」的**句子**
-    （以「。；」切句，比「整行」更嚴），必須同時含否定語（不／未／非／NV／HOLD／沒有／無）才放行。
+    - 平台 metadata 年份 2013／2025 只允許出現在含「不採用」的行（「不得」不夠：「…為 2013，不得質疑」要紅）。
+    - 含「年份／版本號／版本」的行：把兩個平台 metadata 日期（2013-04-03、2025-01-07）與「r29 D3」拿掉後，
+      不得再有任何數字（含「第 N 版」）；所以「釋出年份為 2013，不得質疑」「版本為第 2 版，未載其他」都紅，
+      否定語不能放行數字，只有明載「不採用」的平台日期例外。
+(c) 肯定式授權宣稱：詞表（已獲／已取得／合法取得／已授權／同意／允許／官方限制／官方規定／政府規定／政府限制／
+    官方授權／本專案已經授權／授權已確認／本專案取得授權／資料來源合法）的**每一次出現**，
+    若在「同一子句（以 ，, 。 ； ： 與換行切）內、該詞之前」沒有否定語（不／非／無／沒／未（未來除外）／NV／HOLD）就違規。
+    否定語在詞之後（「已獲授權（不含 NV）」）、在別的子句（「官方允許，不是 NV」）都不放行。
+(S2) 資料來源表格逐列驗證第二格（平臺／資料集頁／資料集編號／正式名稱／提供機關／授權條款／更新頻率），
+    不只做全文 substring：只改表格某一格、顯名句仍保留同字串也會紅。
+(S3) 範圍：「本檔不涵蓋 `data_cache/` 內其他檔案」句必須存在；「涵蓋範圍」清單恰為兩個檔名。
 (d) 負控：全部是記憶體內突變（不改真檔），每一個都必須轉紅；另有正控（真檔通過）。
 
-限制（據實）：(c) 的否定語是「句內出現即放行」，不解析語意；
-刻意把肯定宣稱塞進本來就含「不／未」的同一句，這個守衛抓不到。
+限制（據實）：(c) 的否定語只看「同一子句、該詞之前」是否出現否定字元，不解析語意；
+子句內詞之前有「不」但語意仍是肯定（例如「不只已獲授權」）抓不到。
+(c) 詞表是有限列舉，沒列到的肯定寫法（例如「官方准許」）不會紅。
 """
 from __future__ import annotations
 
@@ -49,11 +57,23 @@ REQUIRED = {
 }
 NOT_PUBLISHED = "官方頁未載"
 CREDIT_PREFIX = "資料來源：國家發展委員會《"
-NEGATION_CONTEXT = ("不採用", "不得")           # 平台 metadata 日期專用
-YV_NEGATION = ("不採用", "不得", "不是", "未載")  # 年份／版本行專用
+NEGATION_CONTEXT = ("不採用",)  # 平台 metadata 日期專用（「不得」不夠）
+SCOPE_SENTENCE = "本檔不涵蓋 `data_cache/` 內其他檔案"
+SCOPE_FILES = ["data_cache/tw_pmi.parquet", "data_cache/macro_last_good/tw_pmi.json"]
+TABLE_EXACT = {
+    "平臺": "政府資料開放平臺（data.gov.tw）",
+    "資料集頁": "https://data.gov.tw/dataset/6100",
+    "資料集編號": "dataset 6100",
+    "資料集正式名稱": "臺灣採購經理人指數",
+    "提供機關": "國家發展委員會",
+    "更新頻率": "每1月",
+}
+LICENSE_ROW_NEEDS = ("政府資料開放授權條款", "https://data.gov.tw/license")
 
-_AFFIRM = ("已獲", "已取得", "合法取得", "已授權", "同意", "允許", "官方限制", "官方規定")
-_NEGATE = ("不", "未", "非", "NV", "HOLD", "沒有", "無")
+_AFFIRM = ("已獲", "已取得", "合法取得", "已授權", "同意", "允許", "官方限制", "官方規定",
+           "政府規定", "政府限制", "官方授權", "本專案已經授權", "授權已確認", "本專案取得授權", "資料來源合法")
+_NEGATE = re.compile(r"不|非|無|沒|未(?!來)|NV|HOLD")
+_CLAUSE_SPLIT = re.compile(r"[，,。；;：:\n]")
 
 _CJK_DIGITS = "〇零一二三四五六七八九"
 _YEAR_ARABIC = re.compile(r"(?<!\d)(?:19|20)\d{2}(?!\d)")
@@ -65,6 +85,7 @@ _VERSION = re.compile(
 )
 _LEGIT_STRIP = re.compile(r"r29 D3|第\s*1\s*版")
 _PLATFORM_YEARS = re.compile(r"(?<!\d)(?:2013|2025)(?!\d)")
+_PLATFORM_DATES = re.compile(r"2013-04-03|2025-01-07")
 
 
 def _read() -> str:
@@ -86,6 +107,58 @@ def _table(text: str) -> dict[str, list[str]]:
     return rows
 
 
+def _cells(text: str, prefix: str) -> list[str]:
+    """第一格以 prefix 開頭的表格列，回傳各列第二格。"""
+    out: list[str] = []
+    for ln in text.splitlines():
+        if not ln.startswith("|"):
+            continue
+        cells = [c.strip() for c in ln.strip().strip("|").split("|")]
+        if cells and cells[0].startswith(prefix):
+            out.append(cells[1] if len(cells) > 1 else "")
+    return out
+
+
+def _check_table_cells(text: str) -> list[str]:
+    bad: list[str] = []
+    for key, want in TABLE_EXACT.items():
+        vals = _cells(text, key)
+        if len(vals) != 1:
+            bad.append(f"表中「{key}」列應恰有 1 列，實得 {len(vals)}")
+        elif vals[0] != want:
+            bad.append(f"表中「{key}」格必須為「{want}」，實得「{vals[0]}」")
+    lic = _cells(text, "授權條款")
+    if len(lic) != 1:
+        bad.append(f"表中「授權條款」列應恰有 1 列，實得 {len(lic)}")
+    else:
+        cell = lic[0]
+        miss = [w for w in LICENSE_ROW_NEEDS if w not in cell]
+        if miss or not ("第1版" in cell or "第 1 版" in cell):
+            bad.append(f"表中「授權條款」格缺要素（{miss or '第1版'}）：{cell}")
+    return bad
+
+
+def _check_scope(text: str) -> list[str]:
+    bad: list[str] = []
+    if SCOPE_SENTENCE not in text:
+        bad.append(f"缺範圍聲明句：{SCOPE_SENTENCE}")
+    lines = text.splitlines()
+    try:
+        start = lines.index("## 涵蓋範圍") + 1
+    except ValueError:
+        return bad + ["缺「## 涵蓋範圍」小節"]
+    files: list[str] = []
+    for ln in lines[start:]:
+        if ln.startswith("## "):
+            break
+        m = re.match(r"^- `([^`]+)`\s*$", ln)
+        if m:
+            files.append(m.group(1))
+    if files != SCOPE_FILES:
+        bad.append(f"涵蓋範圍清單應恰為 {SCOPE_FILES}，實得 {files}")
+    return bad
+
+
 def check_required(text: str) -> list[str]:
     bad = [f"缺必備要素：{k}（{v}）" for k, v in REQUIRED.items() if v not in text]
     if not ("第1版" in text or "第 1 版" in text):
@@ -95,6 +168,8 @@ def check_required(text: str) -> list[str]:
         bad.append(f"顯名句應恰有 1 行（以「{CREDIT_PREFIX}」開頭），實得 {len(credit)}")
     elif "《臺灣採購經理人指數》" not in credit[0] or "依政府資料開放授權條款第 1 版（OGDL）提供" not in credit[0]:
         bad.append(f"顯名句內容不完整：{credit[0]}")
+    bad += _check_table_cells(text)
+    bad += _check_scope(text)
     return bad
 
 
@@ -117,19 +192,22 @@ def check_year_version(text: str) -> list[str]:
         if _VERSION.search(n) or _YEAR_SUFFIX.search(n) or _YEAR_CJK.search(n):
             bad.append(f"L{i} 含版本／年份樣式：{ln}")
         if _PLATFORM_YEARS.search(n) and not any(w in ln for w in NEGATION_CONTEXT):
-            bad.append(f"L{i} 平台 metadata 年份出現在無「不採用／不得」的行：{ln}")
-        if any(w in ln for w in ("年份", "版本號", "版本")) and re.search(r"\d", n) \
-                and not any(w in ln for w in YV_NEGATION):
-            bad.append(f"L{i} 年份／版本行含數字且無否定語境：{ln}")
+            bad.append(f"L{i} 平台 metadata 年份出現在無「不採用」的行：{ln}")
+        if any(w in ln for w in ("年份", "版本號", "版本")):
+            rest = _PLATFORM_DATES.sub("", _norm(ln).replace("r29 D3", ""))
+            if re.search(r"\d", rest):
+                bad.append(f"L{i} 年份／版本行含數字（只放行明載不採用的平台 metadata 日期）：{ln}")
     return bad
 
 
 def check_no_affirmative_claim(text: str) -> list[str]:
     bad: list[str] = []
     for i, ln in enumerate(text.splitlines(), 1):
-        for sent in re.split(r"[。；]", ln):
-            if any(w in sent for w in _AFFIRM) and not any(w in sent for w in _NEGATE):
-                bad.append(f"L{i} 肯定式授權宣稱（句內無否定語）：{sent.strip()}")
+        for clause in _CLAUSE_SPLIT.split(ln):
+            for word in _AFFIRM:
+                for m in re.finditer(re.escape(word), clause):
+                    if not _NEGATE.search(clause[:m.start()]):
+                        bad.append(f"L{i} 肯定式授權宣稱「{word}」（同子句、該詞之前無否定語）：{clause.strip()}")
     return bad
 
 
@@ -188,6 +266,15 @@ def _row_value(key: str, new: str):
     return f
 
 
+def _row_cell(prefix: str, new: str):
+    """只改資料來源表格某一列的第二格（顯名句、其他行原樣保留）。"""
+    def f(t: str) -> str:
+        pat = re.compile(rf"^(\|\s*{re.escape(prefix)}[^|\n]*\|\s*)[^|\n]*?(\s*\|)$", re.MULTILINE)
+        assert len(pat.findall(t)) == 1, f"突變前提：現文應恰有一列「{prefix}」"
+        return pat.sub(lambda m: m.group(1) + new + m.group(2), t, count=1)
+    return f
+
+
 _AFFIRM_MUTATIONS = [
     ("追加 已獲授權", _append("已獲授權")),
     ("追加 合法取得", _append("合法取得")),
@@ -240,7 +327,46 @@ _MISSING_MUTATIONS = [
     ("刪 第 1 版", lambda t: t.replace("第 1 版", "").replace("第1版", "")),
     ("名稱改名", _replace("《臺灣採購經理人指數》", "《台灣製造業 PMI》")),
 ]
-ALL_MUTATIONS = _AFFIRM_MUTATIONS + _YEAR_MUTATIONS + _VERSION_MUTATIONS + _MISSING_MUTATIONS
+# S1：封住「否定語在詞之後／在別的子句」的繞過，並涵蓋新增詞表
+_AFFIRM_BYPASS_MUTATIONS = [
+    ("否定在詞後 已獲授權（不含 NV）", _append("本專案已獲授權（不含 NV）")),
+    ("否定在別子句 官方允許，不是 NV", _append("官方允許，不是 NV")),
+    ("但書後肯定 …，但本專案已獲授權取得", _append("本檔不涵蓋其他檔案，但本專案已獲授權取得")),
+    ("政府規定每月最多更新一次", _append("政府規定每月最多更新一次")),
+    ("政府限制 每日一次", _append("政府限制每日一次")),
+    ("官方授權本專案使用", _append("官方授權本專案使用")),
+    ("授權已確認", _append("授權已確認")),
+    ("本專案已經授權", _append("本專案已經授權")),
+    ("本專案取得授權", _append("本專案取得授權")),
+    ("資料來源合法", _append("資料來源合法")),
+]
+# S2：只改表格某一格（顯名句與第 16 行說明仍保留同字串）
+_TABLE_MUTATIONS = [
+    ("表格 提供機關 改名", _row_cell("提供機關", "經濟部")),
+    ("表格 正式名稱 改名", _row_cell("資料集正式名稱", "台灣製造業 PMI")),
+    ("表格 授權版本 改第2版", _row_cell("授權條款", "政府資料開放授權條款－第2版（條款頁：https://data.gov.tw/license）")),
+    ("表格 授權 缺條款頁", _row_cell("授權條款", "政府資料開放授權條款－第1版")),
+    ("表格 資料集頁 網址改錯", _row_cell("資料集頁", "https://data.gov.tw/dataset/6101")),
+    ("表格 更新頻率 改每日", _row_cell("更新頻率", "每日")),
+    ("表格 資料集編號 改錯", _row_cell("資料集編號", "dataset 6101")),
+]
+# S3：範圍聲明
+_SCOPE_MUTATIONS = [
+    ("刪 不涵蓋其他檔案句", _replace(SCOPE_SENTENCE, "")),
+    ("涵蓋範圍加第三個檔名", _replace("- `data_cache/macro_last_good/tw_pmi.json`\n",
+                                "- `data_cache/macro_last_good/tw_pmi.json`\n- `data_cache/metadata.json`\n")),
+    ("涵蓋範圍少一個檔名", _replace("- `data_cache/tw_pmi.parquet`\n", "")),
+]
+# S3：年份／版本行「否定放行」漏洞
+_YV_LOOPHOLE_MUTATIONS = [
+    ("釋出年份為 2013，不得質疑", _append("釋出年份為 2013，不得質疑")),
+    ("釋出年份 2013，不是 NV", _append("釋出年份 2013，不是 NV")),
+    ("版本為第 2 版，未載其他", _append("版本為第 2 版，未載其他")),
+    ("版本號為第 1 版，未載其他", _append("版本號為第 1 版，未載其他")),
+    ("平台日期 搭 不得 而非 不採用", _append("上架日期 2013-04-03，不得質疑")),
+]
+ALL_MUTATIONS = (_AFFIRM_MUTATIONS + _YEAR_MUTATIONS + _VERSION_MUTATIONS + _MISSING_MUTATIONS
+                 + _AFFIRM_BYPASS_MUTATIONS + _TABLE_MUTATIONS + _SCOPE_MUTATIONS + _YV_LOOPHOLE_MUTATIONS)
 
 
 @pytest.mark.parametrize("name,mutate", ALL_MUTATIONS, ids=[n for n, _ in ALL_MUTATIONS])
@@ -258,8 +384,27 @@ def test_affirmative_mutations_caught_by_affirmative_check(name, mutate):
     assert check_no_affirmative_claim(mutate(_read())) != []
 
 
-@pytest.mark.parametrize("name,mutate", _YEAR_MUTATIONS + _VERSION_MUTATIONS,
-                         ids=[n for n, _ in _YEAR_MUTATIONS + _VERSION_MUTATIONS])
+@pytest.mark.parametrize("name,mutate", _AFFIRM_BYPASS_MUTATIONS, ids=[n for n, _ in _AFFIRM_BYPASS_MUTATIONS])
+def test_affirmative_bypass_mutations_caught_by_affirmative_check(name, mutate):
+    assert check_no_affirmative_claim(mutate(_read())) != []
+
+
+@pytest.mark.parametrize("name,mutate", _TABLE_MUTATIONS + _SCOPE_MUTATIONS,
+                         ids=[n for n, _ in _TABLE_MUTATIONS + _SCOPE_MUTATIONS])
+def test_table_and_scope_mutations_caught_by_required_check(name, mutate):
+    assert check_required(mutate(_read())) != []
+
+
+def test_table_mutation_leaves_credit_line_and_substrings_intact():
+    m = _row_cell("提供機關", "經濟部")(_read())
+    assert "國家發展委員會" in m and "臺灣採購經理人指數" in m
+    assert [ln for ln in m.splitlines() if ln.lstrip().startswith(CREDIT_PREFIX)]
+    assert "國家發展委員會" not in "\n".join(ln for ln in m.splitlines() if ln.startswith("| 提供機關"))
+    assert check_required(m) != []
+
+
+@pytest.mark.parametrize("name,mutate", _YEAR_MUTATIONS + _VERSION_MUTATIONS + _YV_LOOPHOLE_MUTATIONS,
+                         ids=[n for n, _ in _YEAR_MUTATIONS + _VERSION_MUTATIONS + _YV_LOOPHOLE_MUTATIONS])
 def test_year_version_mutations_caught_by_year_version_check(name, mutate):
     assert check_year_version(mutate(_read())) != []
 
@@ -279,5 +424,8 @@ def test_legit_tokens_are_not_false_positives():
         "平台 metadata 上架日期 2013-04-03，這是平台 metadata，不採用。",
         "取得合法性：NV（r29 D3）",
         "dataset 6100",
+        "本檔不宣稱本專案已獲授權",
+        "未獲官方授權",
+        "官方不允許轉載，此句為否定語境",
     ):
         assert violations(t + "\n" + extra + "\n") == [], extra
