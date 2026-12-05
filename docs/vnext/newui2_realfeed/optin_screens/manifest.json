@@ -1,0 +1,170 @@
+[
+ {
+  "file": "st1.59.2_390_ok_pos.png",
+  "sha256": "712e4cb6d554c56e089ab60dbb952400000a066246e3b96e8cb2180fbae8bff9",
+  "streamlit": "1.59.2",
+  "viewport": "390",
+  "scenario": "ok_pos"
+ },
+ {
+  "file": "st1.59.2_390_ohlc_failed.png",
+  "sha256": "df941fdae76a4b7b041c4ab95c7a83edc6f98e1e90ab170e6d22021802db1906",
+  "streamlit": "1.59.2",
+  "viewport": "390",
+  "scenario": "ohlc_failed"
+ },
+ {
+  "file": "st1.59.2_390_ohlc_mismatch.png",
+  "sha256": "16363129637bf7b07aa92d1de056e340b0cba1ac042a9fd60923e58ea6b7f388",
+  "streamlit": "1.59.2",
+  "viewport": "390",
+  "scenario": "ohlc_mismatch"
+ },
+ {
+  "file": "st1.59.2_390_no_data.png",
+  "sha256": "428ade49d64ce733f58abe0f8632875c22a0ed15341e0bca72e62f0870f6e74c",
+  "streamlit": "1.59.2",
+  "viewport": "390",
+  "scenario": "no_data"
+ },
+ {
+  "file": "st1.59.2_1280_ok_pos.png",
+  "sha256": "82ccf6cb0334e93e310f62caa4419530464813520cc0a03227f4ad3796be6d23",
+  "streamlit": "1.59.2",
+  "viewport": "1280",
+  "scenario": "ok_pos"
+ },
+ {
+  "file": "st1.59.2_1280_ohlc_failed.png",
+  "sha256": "befb5f07ca8b61e0ae563add85710d497bff9a598c6ecef0aa68a488d56010ba",
+  "streamlit": "1.59.2",
+  "viewport": "1280",
+  "scenario": "ohlc_failed"
+ },
+ {
+  "file": "st1.59.2_1280_ohlc_mismatch.png",
+  "sha256": "8d2ff47b69be36895bdc38f843d34d2ac0ed372dad6779b158f5028d8faa265f",
+  "streamlit": "1.59.2",
+  "viewport": "1280",
+  "scenario": "ohlc_mismatch"
+ },
+ {
+  "file": "st1.59.2_1280_no_data.png",
+  "sha256": "0e7a412a3fbc6c2f008b9099bc156f82e9bf1833e767e740c2698a5e1366b6ef",
+  "streamlit": "1.59.2",
+  "viewport": "1280",
+  "scenario": "no_data"
+ },
+ {
+  "file": "st1.59.2_1440_ok_pos.png",
+  "sha256": "82ca8db5d269741eaf762a04c32104ed8290944a1b44772f2fff68ce61c00c57",
+  "streamlit": "1.59.2",
+  "viewport": "1440",
+  "scenario": "ok_pos"
+ },
+ {
+  "file": "st1.59.2_1440_ohlc_failed.png",
+  "sha256": "500c253bf861d1a2830d839c7828101c1ebe35b0c3d41a1b3f64f7ad7dd809e2",
+  "streamlit": "1.59.2",
+  "viewport": "1440",
+  "scenario": "ohlc_failed"
+ },
+ {
+  "file": "st1.59.2_1440_ohlc_mismatch.png",
+  "sha256": "4fa69593530b7ddab9c792b8ef98578d019506bc071374e056b5b84c9df96845",
+  "streamlit": "1.59.2",
+  "viewport": "1440",
+  "scenario": "ohlc_mismatch"
+ },
+ {
+  "file": "st1.59.2_1440_no_data.png",
+  "sha256": "0c24ff95a2bafc6b9ecb2393424737a6db0e5a7f1bd81c2421d975fbdb9da734",
+  "streamlit": "1.59.2",
+  "viewport": "1440",
+  "scenario": "no_data"
+ },
+ {
+  "file": "st1.56.0_390_ok_pos.png",
+  "sha256": "21ec16f29193a4e808ad6fcb5deb794b5550699ad9c16b7305cfab13fab66814",
+  "streamlit": "1.56.0",
+  "viewport": "390",
+  "scenario": "ok_pos"
+ },
+ {
+  "file": "st1.56.0_390_ohlc_failed.png",
+  "sha256": "5fd331e574fed7a2437d97816495e08352733f4da52bdc0c2eadd86e402a751c",
+  "streamlit": "1.56.0",
+  "viewport": "390",
+  "scenario": "ohlc_failed"
+ },
+ {
+  "file": "st1.56.0_390_ohlc_mismatch.png",
+  "sha256": "c140c94600fc2f34f41a72ce933c1c89ed2581908601202bf118c6d6b945e1f0",
+  "streamlit": "1.56.0",
+  "viewport": "390",
+  "scenario": "ohlc_mismatch"
+ },
+ {
+  "file": "st1.56.0_390_no_data.png",
+  "sha256": "636a9d47fa5fd80fe9f008a06b180aae8ea1958a99d2d898cdd4c0028295df32",
+  "streamlit": "1.56.0",
+  "viewport": "390",
+  "scenario": "no_data"
+ },
+ {
+  "file": "st1.56.0_1280_ok_pos.png",
+  "sha256": "5892dee3aa97abfd7de347ae4a6e2638e22ab843125d0a8a27517ea5f2e6deab",
+  "streamlit": "1.56.0",
+  "viewport": "1280",
+  "scenario": "ok_pos"
+ },
+ {
+  "file": "st1.56.0_1280_ohlc_failed.png",
+  "sha256": "7ff75839473c40a09e7f03846b97290f9bb2ee294f7f6f88a9367072b6bdc888",
+  "streamlit": "1.56.0",
+  "viewport": "1280",
+  "scenario": "ohlc_failed"
+ },
+ {
+  "file": "st1.56.0_1280_ohlc_mismatch.png",
+  "sha256": "2b66ae30a550075a6053c23fa9ba67ad7c977225e90b19800e0a8a5b42fc7a9a",
+  "streamlit": "1.56.0",
+  "viewport": "1280",
+  "scenario": "ohlc_mismatch"
+ },
+ {
+  "file": "st1.56.0_1280_no_data.png",
+  "sha256": "373f598516a328b2149e1ef66410dd4dd4dc7aea55a8184c7d9e11e7ce3b32c4",
+  "streamlit": "1.56.0",
+  "viewport": "1280",
+  "scenario": "no_data"
+ },
+ {
+  "file": "st1.56.0_1440_ok_pos.png",
+  "sha256": "33026d2257133182b9649cd08c0397ad53dc4d3855e9c9d000aa6e3bd7d3b09d",
+  "streamlit": "1.56.0",
+  "viewport": "1440",
+  "scenario": "ok_pos"
+ },
+ {
+  "file": "st1.56.0_1440_ohlc_failed.png",
+  "sha256": "b02a7891d0642e999f1941b70a691ebe1af30d2f1a0723605d271982dc42db1e",
+  "streamlit": "1.56.0",
+  "viewport": "1440",
+  "scenario": "ohlc_failed"
+ },
+ {
+  "file": "st1.56.0_1440_ohlc_mismatch.png",
+  "sha256": "137723542c318f082e22aa653e485fb15ab26d806e0941e1c9a6699136f259ac",
+  "streamlit": "1.56.0",
+  "viewport": "1440",
+  "scenario": "ohlc_mismatch"
+ },
+ {
+  "file": "st1.56.0_1440_no_data.png",
+  "sha256": "3bb0b4c34a46fe8a6cf5b2d070766a936c6cfaf079c696ed84e3c29be2c43998",
+  "streamlit": "1.56.0",
+  "viewport": "1440",
+  "scenario": "no_data"
+ }
+]

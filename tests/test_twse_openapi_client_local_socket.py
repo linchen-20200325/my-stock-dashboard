@@ -26,6 +26,8 @@ TEN_MB = 10 * 1024 * 1024
 #: 「合理小量」上限：狀態行＋標頭＋http.client 緩衝一次填入的量（實測遠小於此）；未修正時 3xx 會讀滿 10 MB。
 SMALL_READ_LIMIT = 256 * 1024
 GOOD_JSON = b'[{"Date":"1151202","TradeVolume":"1","TradeValue":"2","Transaction":"3","TAIEX":"21000.50","Change":"-1.00"}]'
+#: O-1b：開高低收端點的合成回應（資料日與 GOOD_JSON 相同、收盤 21000.50 與 FMTQIK 的 TAIEX 對帳通過）。
+GOOD_OHLC_JSON = b'[{"Date":"1151202","OpeningIndex":"20900.10","HighestIndex":"21100.00","LowestIndex":"20800.00","ClosingIndex":"21000.50"}]'
 
 
 # ───────────────────────── 本機伺服器（可多次連線、如實計數）─────────────────────────
@@ -437,6 +439,11 @@ def _ok(conn, state):
                                        "Connection": "close"}) + GOOD_JSON)
 
 
+def _ok_ohlc(conn, state):
+    send(conn, state, head("200 OK", {"Content-Type": "application/json", "Content-Length": str(len(GOOD_OHLC_JSON)),
+                                       "Connection": "close"}) + GOOD_OHLC_JSON)
+
+
 @pytest.fixture
 def clocks(monkeypatch):
     """L1 蓋 `fetched_at` 用的時鐘與 L3 注入的 `now` 同步（否則 L1 讀真實時間，兩邊台北日不一致）。回傳可改寫的 `[now]`。"""
@@ -473,6 +480,7 @@ class TestReal429StopsTheTaipeiDay:
         from shared.ui2_contract.models import FieldState
         state = svc.MarketDayState()
         srv = serve(big_body_after("429 Too Many Requests", {"Retry-After": "1"}), _ok)
+        ohlc_srv = serve(_ok_ohlc, endpoint=md.ENDPOINT_MI_5MINS_HIST)                 # O-1b：第二個端點也指向本機（第二台伺服器；任何真連線都會被 autouse 守衛擋下）
         a = datetime(2026, 12, 2, 15, 0, tzinfo=timezone.utc)                         # 台北 12-02 23:00
         r1 = self._read(svc, MD, state, clocks, a)
         assert r1.vm.state is FieldState.UNAVAILABLE and r1.vm.status_text == "讀取失敗"   # 既有文案，未新增
@@ -485,11 +493,13 @@ class TestReal429StopsTheTaipeiDay:
             assert r.vm.state is FieldState.UNAVAILABLE
         self._settle()
         assert srv.state["connections"] == 1, srv.state["connections"]                  # 同一台北日：零新連線（多打會被同一台伺服器數到）
+        assert ohlc_srv.state["connections"] == 0                                       # 第一個端點被拒＝沒有收盤＝不發第二個請求；當日兩端點皆停
 
         c._DEFAULT_COOLDOWN.clear()
         r2 = self._read(svc, MD, state, clocks, datetime(2026, 12, 2, 16, 0, tzinfo=timezone.utc))   # 台北 12-03 00:00（UTC 日期仍是 12-02）
         self._settle()
-        assert srv.state["connections"] == 2 and r2.vm.state is FieldState.OK          # 換台北日：允許再試，恰 1 次
+        assert srv.state["connections"] == 2 and r2.vm.state is FieldState.OK          # 換台北日：允許再試，每端點恰 1 次
+        assert ohlc_srv.state["connections"] == 1 and r2.vm.ohlc_state is FieldState.OK
 
     def test_a_real_429_just_before_taipei_midnight_without_clearing_the_cooldown(self, serve, clocks):
         """QA Y-2（**不**在換日前清 L1 冷卻）：23:59:50 真 429 → 次日 00:00:10 L1 回冷卻複本 → 零新連線、`rejected_days` 不含次日；
@@ -499,6 +509,7 @@ class TestReal429StopsTheTaipeiDay:
         from shared.ui2_contract.models import FieldState
         state = svc.MarketDayState()
         srv = serve(big_body_after("429 Too Many Requests"), _ok)
+        ohlc_srv = serve(_ok_ohlc, endpoint=md.ENDPOINT_MI_5MINS_HIST)
         a = datetime(2026, 12, 2, 15, 59, 50, tzinfo=timezone.utc)                     # 台北 12-02 23:59:50
         assert self._read(svc, MD, state, clocks, a).vm.state is FieldState.UNAVAILABLE
         self._settle()
@@ -512,3 +523,4 @@ class TestReal429StopsTheTaipeiDay:
         ok = self._read(svc, MD, state, clocks, b + timedelta(minutes=10))
         self._settle()
         assert srv.state["connections"] == 2 and ok.vm.state is FieldState.OK          # 次日再試恰 1 次
+        assert ohlc_srv.state["connections"] == 1 and ok.vm.ohlc_state is FieldState.OK   # 開高低收端點：次日同樣恰 1 次（先前被拒的日子它 0 次）

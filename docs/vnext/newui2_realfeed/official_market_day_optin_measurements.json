@@ -1,48 +1,50 @@
 {
- "schema": "official_market_day_optin_measurements/1",
- "what": "UI2_OFFICIAL_MARKET_DAY=1＋loopback＋Real 軸＋假 transport（零連外）下，市場頁「大盤當日資料」區塊在 390／1280／1440 的量測摘要（8 個場景）。摘要由原始量測機器彙整，數值非手寫。",
+ "schema": "official_market_day_optin_measurements/2",
+ "what": "UI2_OFFICIAL_MARKET_DAY=1＋loopback＋Real 軸＋假 transport（零連外）下，市場頁「大盤當日資料」區塊在 390／1280／1440 的量測摘要（10 個場景：原 8＋O-1b 的 ohlc_failed／ohlc_mismatch）。摘要由原始量測機器彙整，數值非手寫。",
  "tools": {
-  "launcher.py": "08ba8708711ab4f2c8bf7d8b25f2dd287009c7c144c50a0090c2e49fc97c12bc",
-  "mdbrowse.py": "817bd7e6deb8aa8674c4ff728665877410e9fb8237c7be56bd163721f315a67d",
-  "md_evidence.py": "454b2162b38bf9a08ccc72549c4e2321dc5b0ea89e2c125d1185db93a37fdde6"
+  "launcher.py": "329b5dc63e4615a9c2758d196412fa78568008bd2c2c256458449192194930b0",
+  "mdbrowse.py": "244c53d226ee01fc67b794d9cbcdea4bb17b9d6df7668de70fe1dedc69df0c0a",
+  "md_evidence.py": "4d96b0f9cb98b9c4748fc797fe674019609e9219e2ce1d11a68f5bffb975e98e"
  },
  "versions": {
   "1.59.2": {
    "meta": {
-    "git_sha": "994255497d4f12c62f8839d8455609ed71da51e9",
-    "source_hash": "c9e7ba08666964388f8c062a8ab99e2748b393a93f32a12d5b90711a4e50b7ca",
-    "generated_at": "2026-12-03T13:51:54+00:00",
+    "git_sha": "779d54160fb1a989a2e7a1e75b3318c261ddc7fe",
+    "source_hash": "5738cb92bb238ad1d7f3091053ccd1943a633096cbef6fca956e1a0151269911",
+    "generated_at": "2026-12-04T04:14:16+00:00",
     "playwright_version": "1.65.2",
     "chromium_version": "158.0.8127.36",
     "streamlit_version": "1.59.2"
    },
    "browser_blocked_non_loopback_requests": 0,
    "upstream_calls_are_fake_transport_only": true,
-   "n_states": 24,
+   "n_states": 30,
    "all_pass": true,
    "states": [
     {
      "viewport": "390",
      "scenario": "ok_neg",
+     "expected_calls_per_click": 2,
      "calls": {
       "before_click": 0,
-      "after_click1": 1,
-      "after_click2": 1,
-      "after_roundtrip": 1
+      "after_click1": 2,
+      "after_click2": 2,
+      "after_roundtrip": 2
      },
      "box_after_click": {
       "w": 361.2,
-      "h": 392.6
+      "h": 533.5
      },
      "button": {
       "w": 138,
       "h": 40
      },
      "max_text_lines": 4,
-     "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n收盤指數\n21,000.50 點\n漲跌點數\n-123.45 點\n（官方原值）\n資料日 2026-12-02\n抓取時間 2026-12-03 21:47（台北時間）\n來源：金融監督管理委員會證券期貨局 集中市場每日市場成交資訊（臺灣證券交易所）｜資料集 11672（https://data.gov.tw/dataset/11672）｜資料日 2026-12-02｜OGDL 第1版（https://data.gov.tw/license）\n僅單日，不含走勢；成交量與成交金額單位官方未載，不顯示。",
+     "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n收盤指數\n21,000.50 點\n漲跌點數\n-123.45 點\n（官方原值）\n開盤 20,900.10｜最高 21,100.00｜最低 20,800.00\n資料日 2026-12-03\n抓取時間 2026-12-04 12:08（台北時間）\n來源：金融監督管理委員會證券期貨局 集中市場每日市場成交資訊（臺灣證券交易所）｜資料集 11672（https://data.gov.tw/dataset/11672）｜資料日 2026-12-03｜OGDL 第1版（https://data.gov.tw/license）\n來源：金融監督管理委員會證券期貨局 發行量加權股價指數歷史資料（臺灣證券交易所）｜資料集 11755（https://data.gov.tw/dataset/11755）｜資料日 2026-12-03｜OGDL 第1版（https://data.gov.tw/license）\n僅開高低收，不含成交量金額。僅單日，不含走勢；成交量與成交金額單位官方未載，不顯示。",
      "checks": {
       "calls_before_click_is_0": true,
-      "one_upstream_call_on_first_click": true,
+      "upstream_calls_on_first_click_match_scenario": true,
+      "ohlc_line_matches_scenario": true,
       "second_click_adds_no_call": true,
       "navigation_roundtrip_adds_no_call": true,
       "result_gone_after_roundtrip": true,
@@ -61,25 +63,27 @@
     {
      "viewport": "390",
      "scenario": "ok_pos",
+     "expected_calls_per_click": 2,
      "calls": {
       "before_click": 0,
-      "after_click1": 1,
-      "after_click2": 1,
-      "after_roundtrip": 1
+      "after_click1": 2,
+      "after_click2": 2,
+      "after_roundtrip": 2
      },
      "box_after_click": {
       "w": 361.2,
-      "h": 392.6
+      "h": 533.5
      },
      "button": {
       "w": 138,
       "h": 40
      },
      "max_text_lines": 4,
-     "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n收盤指數\n23,456.78 點\n漲跌點數\n1,234.56 點\n（官方原值）\n資料日 2026-12-02\n抓取時間 2026-12-03 21:47（台北時間）\n來源：金融監督管理委員會證券期貨局 集中市場每日市場成交資訊（臺灣證券交易所）｜資料集 11672（https://data.gov.tw/dataset/11672）｜資料日 2026-12-02｜OGDL 第1版（https://data.gov.tw/license）\n僅單日，不含走勢；成交量與成交金額單位官方未載，不顯示。",
+     "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n收盤指數\n23,456.78 點\n漲跌點數\n1,234.56 點\n（官方原值）\n開盤 22,300.10｜最高 23,500.00｜最低 22,200.00\n資料日 2026-12-03\n抓取時間 2026-12-04 12:09（台北時間）\n來源：金融監督管理委員會證券期貨局 集中市場每日市場成交資訊（臺灣證券交易所）｜資料集 11672（https://data.gov.tw/dataset/11672）｜資料日 2026-12-03｜OGDL 第1版（https://data.gov.tw/license）\n來源：金融監督管理委員會證券期貨局 發行量加權股價指數歷史資料（臺灣證券交易所）｜資料集 11755（https://data.gov.tw/dataset/11755）｜資料日 2026-12-03｜OGDL 第1版（https://data.gov.tw/license）\n僅開高低收，不含成交量金額。僅單日，不含走勢；成交量與成交金額單位官方未載，不顯示。",
      "checks": {
       "calls_before_click_is_0": true,
-      "one_upstream_call_on_first_click": true,
+      "upstream_calls_on_first_click_match_scenario": true,
+      "ohlc_line_matches_scenario": true,
       "second_click_adds_no_call": true,
       "navigation_roundtrip_adds_no_call": true,
       "result_gone_after_roundtrip": true,
@@ -98,25 +102,27 @@
     {
      "viewport": "390",
      "scenario": "ok_big",
+     "expected_calls_per_click": 2,
      "calls": {
       "before_click": 0,
-      "after_click1": 1,
-      "after_click2": 1,
-      "after_roundtrip": 1
+      "after_click1": 2,
+      "after_click2": 2,
+      "after_roundtrip": 2
      },
      "box_after_click": {
       "w": 361.2,
-      "h": 392.6
+      "h": 533.5
      },
      "button": {
       "w": 138,
       "h": 40
      },
      "max_text_lines": 4,
-     "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n收盤指數\n123,456.78 點\n漲跌點數\n-12,345.67 點\n（官方原值）\n資料日 2026-12-02\n抓取時間 2026-12-03 21:47（台北時間）\n來源：金融監督管理委員會證券期貨局 集中市場每日市場成交資訊（臺灣證券交易所）｜資料集 11672（https://data.gov.tw/dataset/11672）｜資料日 2026-12-02｜OGDL 第1版（https://data.gov.tw/license）\n僅單日，不含走勢；成交量與成交金額單位官方未載，不顯示。",
+     "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n收盤指數\n123,456.78 點\n漲跌點數\n-12,345.67 點\n（官方原值）\n開盤 124,000.10｜最高 125,000.00｜最低 123,000.00\n資料日 2026-12-03\n抓取時間 2026-12-04 12:09（台北時間）\n來源：金融監督管理委員會證券期貨局 集中市場每日市場成交資訊（臺灣證券交易所）｜資料集 11672（https://data.gov.tw/dataset/11672）｜資料日 2026-12-03｜OGDL 第1版（https://data.gov.tw/license）\n來源：金融監督管理委員會證券期貨局 發行量加權股價指數歷史資料（臺灣證券交易所）｜資料集 11755（https://data.gov.tw/dataset/11755）｜資料日 2026-12-03｜OGDL 第1版（https://data.gov.tw/license）\n僅開高低收，不含成交量金額。僅單日，不含走勢；成交量與成交金額單位官方未載，不顯示。",
      "checks": {
       "calls_before_click_is_0": true,
-      "one_upstream_call_on_first_click": true,
+      "upstream_calls_on_first_click_match_scenario": true,
+      "ohlc_line_matches_scenario": true,
       "second_click_adds_no_call": true,
       "navigation_roundtrip_adds_no_call": true,
       "result_gone_after_roundtrip": true,
@@ -135,25 +141,27 @@
     {
      "viewport": "390",
      "scenario": "stale",
+     "expected_calls_per_click": 2,
      "calls": {
       "before_click": 0,
-      "after_click1": 1,
-      "after_click2": 1,
-      "after_roundtrip": 1
+      "after_click1": 2,
+      "after_click2": 2,
+      "after_roundtrip": 2
      },
      "box_after_click": {
       "w": 361.2,
-      "h": 394.8
+      "h": 535.8
      },
      "button": {
       "w": 138,
       "h": 40
      },
      "max_text_lines": 4,
-     "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n收盤指數\n21,000.50 點\n漲跌點數\n-123.45 點\n（官方原值）\n資料日 2026-10-23\n抓取時間 2026-12-03 21:47（台北時間）\n⚠ 過期 41 天\n來源：金融監督管理委員會證券期貨局 集中市場每日市場成交資訊（臺灣證券交易所）｜資料集 11672（https://data.gov.tw/dataset/11672）｜資料日 2026-10-23｜OGDL 第1版（https://data.gov.tw/license）\n僅單日，不含走勢；成交量與成交金額單位官方未載，不顯示。",
+     "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n收盤指數\n21,000.50 點\n漲跌點數\n-123.45 點\n（官方原值）\n開盤 20,900.10｜最高 21,100.00｜最低 20,800.00\n資料日 2026-10-23\n抓取時間 2026-12-04 12:09（台北時間）\n⚠ 過期 42 天\n來源：金融監督管理委員會證券期貨局 集中市場每日市場成交資訊（臺灣證券交易所）｜資料集 11672（https://data.gov.tw/dataset/11672）｜資料日 2026-10-23｜OGDL 第1版（https://data.gov.tw/license）\n來源：金融監督管理委員會證券期貨局 發行量加權股價指數歷史資料（臺灣證券交易所）｜資料集 11755（https://data.gov.tw/dataset/11755）｜資料日 2026-10-23｜OGDL 第1版（https://data.gov.tw/license）\n僅開高低收，不含成交量金額。僅單日，不含走勢；成交量與成交金額單位官方未載，不顯示。",
      "checks": {
       "calls_before_click_is_0": true,
-      "one_upstream_call_on_first_click": true,
+      "upstream_calls_on_first_click_match_scenario": true,
+      "ohlc_line_matches_scenario": true,
       "second_click_adds_no_call": true,
       "navigation_roundtrip_adds_no_call": true,
       "result_gone_after_roundtrip": true,
@@ -172,6 +180,7 @@
     {
      "viewport": "390",
      "scenario": "no_data",
+     "expected_calls_per_click": 1,
      "calls": {
       "before_click": 0,
       "after_click1": 1,
@@ -190,7 +199,8 @@
      "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n⬜ 資料未備",
      "checks": {
       "calls_before_click_is_0": true,
-      "one_upstream_call_on_first_click": true,
+      "upstream_calls_on_first_click_match_scenario": true,
+      "ohlc_line_matches_scenario": true,
       "second_click_adds_no_call": true,
       "navigation_roundtrip_adds_no_call": true,
       "result_gone_after_roundtrip": true,
@@ -209,6 +219,7 @@
     {
      "viewport": "390",
      "scenario": "failed",
+     "expected_calls_per_click": 1,
      "calls": {
       "before_click": 0,
       "after_click1": 1,
@@ -227,7 +238,8 @@
      "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n讀取失敗",
      "checks": {
       "calls_before_click_is_0": true,
-      "one_upstream_call_on_first_click": true,
+      "upstream_calls_on_first_click_match_scenario": true,
+      "ohlc_line_matches_scenario": true,
       "second_click_adds_no_call": true,
       "navigation_roundtrip_adds_no_call": true,
       "result_gone_after_roundtrip": true,
@@ -246,6 +258,7 @@
     {
      "viewport": "390",
      "scenario": "rejected",
+     "expected_calls_per_click": 1,
      "calls": {
       "before_click": 0,
       "after_click1": 1,
@@ -264,7 +277,8 @@
      "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n讀取失敗",
      "checks": {
       "calls_before_click_is_0": true,
-      "one_upstream_call_on_first_click": true,
+      "upstream_calls_on_first_click_match_scenario": true,
+      "ohlc_line_matches_scenario": true,
       "second_click_adds_no_call": true,
       "navigation_roundtrip_adds_no_call": true,
       "result_gone_after_roundtrip": true,
@@ -283,6 +297,7 @@
     {
      "viewport": "390",
      "scenario": "invalid",
+     "expected_calls_per_click": 1,
      "calls": {
       "before_click": 0,
       "after_click1": 1,
@@ -301,7 +316,86 @@
      "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n⬜ 無法判定",
      "checks": {
       "calls_before_click_is_0": true,
-      "one_upstream_call_on_first_click": true,
+      "upstream_calls_on_first_click_match_scenario": true,
+      "ohlc_line_matches_scenario": true,
+      "second_click_adds_no_call": true,
+      "navigation_roundtrip_adds_no_call": true,
+      "result_gone_after_roundtrip": true,
+      "no_document_overflow": true,
+      "box_inside_viewport": true,
+      "no_clipped_elements": true,
+      "no_text_overflow": true,
+      "no_overlap_with_neighbours": true,
+      "after_core_cards_before_onebrain": true,
+      "no_html_links_in_block": true,
+      "single_block_single_onebrain": true,
+      "button_present_before_click": true
+     },
+     "all_checks_pass": true
+    },
+    {
+     "viewport": "390",
+     "scenario": "ohlc_failed",
+     "expected_calls_per_click": 2,
+     "calls": {
+      "before_click": 0,
+      "after_click1": 2,
+      "after_click2": 2,
+      "after_roundtrip": 2
+     },
+     "box_after_click": {
+      "w": 361.2,
+      "h": 473.2
+     },
+     "button": {
+      "w": 138,
+      "h": 40
+     },
+     "max_text_lines": 4,
+     "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n收盤指數\n21,000.50 點\n漲跌點數\n-123.45 點\n（官方原值）\n開盤｜最高｜最低\n⬜ 無法判定\n資料日 2026-12-03\n抓取時間 2026-12-04 12:09（台北時間）\n來源：金融監督管理委員會證券期貨局 集中市場每日市場成交資訊（臺灣證券交易所）｜資料集 11672（https://data.gov.tw/dataset/11672）｜資料日 2026-12-03｜OGDL 第1版（https://data.gov.tw/license）\n僅開高低收，不含成交量金額。僅單日，不含走勢；成交量與成交金額單位官方未載，不顯示。",
+     "checks": {
+      "calls_before_click_is_0": true,
+      "upstream_calls_on_first_click_match_scenario": true,
+      "ohlc_line_matches_scenario": true,
+      "second_click_adds_no_call": true,
+      "navigation_roundtrip_adds_no_call": true,
+      "result_gone_after_roundtrip": true,
+      "no_document_overflow": true,
+      "box_inside_viewport": true,
+      "no_clipped_elements": true,
+      "no_text_overflow": true,
+      "no_overlap_with_neighbours": true,
+      "after_core_cards_before_onebrain": true,
+      "no_html_links_in_block": true,
+      "single_block_single_onebrain": true,
+      "button_present_before_click": true
+     },
+     "all_checks_pass": true
+    },
+    {
+     "viewport": "390",
+     "scenario": "ohlc_mismatch",
+     "expected_calls_per_click": 2,
+     "calls": {
+      "before_click": 0,
+      "after_click1": 2,
+      "after_click2": 2,
+      "after_roundtrip": 2
+     },
+     "box_after_click": {
+      "w": 361.2,
+      "h": 473.2
+     },
+     "button": {
+      "w": 138,
+      "h": 40
+     },
+     "max_text_lines": 4,
+     "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n收盤指數\n21,000.50 點\n漲跌點數\n-123.45 點\n（官方原值）\n開盤｜最高｜最低\n⬜ 無法判定\n資料日 2026-12-03\n抓取時間 2026-12-04 12:09（台北時間）\n來源：金融監督管理委員會證券期貨局 集中市場每日市場成交資訊（臺灣證券交易所）｜資料集 11672（https://data.gov.tw/dataset/11672）｜資料日 2026-12-03｜OGDL 第1版（https://data.gov.tw/license）\n僅開高低收，不含成交量金額。僅單日，不含走勢；成交量與成交金額單位官方未載，不顯示。",
+     "checks": {
+      "calls_before_click_is_0": true,
+      "upstream_calls_on_first_click_match_scenario": true,
+      "ohlc_line_matches_scenario": true,
       "second_click_adds_no_call": true,
       "navigation_roundtrip_adds_no_call": true,
       "result_gone_after_roundtrip": true,
@@ -320,25 +414,27 @@
     {
      "viewport": "1280",
      "scenario": "ok_neg",
+     "expected_calls_per_click": 2,
      "calls": {
       "before_click": 0,
-      "after_click1": 1,
-      "after_click2": 1,
-      "after_roundtrip": 1
+      "after_click1": 2,
+      "after_click2": 2,
+      "after_roundtrip": 2
      },
      "box_after_click": {
       "w": 1120,
-      "h": 326.1
+      "h": 405.6
      },
      "button": {
       "w": 138,
       "h": 40
      },
      "max_text_lines": 2,
-     "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n收盤指數\n21,000.50 點\n漲跌點數\n-123.45 點\n（官方原值）\n資料日 2026-12-02\n抓取時間 2026-12-03 21:48（台北時間）\n來源：金融監督管理委員會證券期貨局 集中市場每日市場成交資訊（臺灣證券交易所）｜資料集 11672（https://data.gov.tw/dataset/11672）｜資料日 2026-12-02｜OGDL 第1版（https://data.gov.tw/license）\n僅單日，不含走勢；成交量與成交金額單位官方未載，不顯示。",
+     "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n收盤指數\n21,000.50 點\n漲跌點數\n-123.45 點\n（官方原值）\n開盤 20,900.10｜最高 21,100.00｜最低 20,800.00\n資料日 2026-12-03\n抓取時間 2026-12-04 12:09（台北時間）\n來源：金融監督管理委員會證券期貨局 集中市場每日市場成交資訊（臺灣證券交易所）｜資料集 11672（https://data.gov.tw/dataset/11672）｜資料日 2026-12-03｜OGDL 第1版（https://data.gov.tw/license）\n來源：金融監督管理委員會證券期貨局 發行量加權股價指數歷史資料（臺灣證券交易所）｜資料集 11755（https://data.gov.tw/dataset/11755）｜資料日 2026-12-03｜OGDL 第1版（https://data.gov.tw/license）\n僅開高低收，不含成交量金額。僅單日，不含走勢；成交量與成交金額單位官方未載，不顯示。",
      "checks": {
       "calls_before_click_is_0": true,
-      "one_upstream_call_on_first_click": true,
+      "upstream_calls_on_first_click_match_scenario": true,
+      "ohlc_line_matches_scenario": true,
       "second_click_adds_no_call": true,
       "navigation_roundtrip_adds_no_call": true,
       "result_gone_after_roundtrip": true,
@@ -357,25 +453,27 @@
     {
      "viewport": "1280",
      "scenario": "ok_pos",
+     "expected_calls_per_click": 2,
      "calls": {
       "before_click": 0,
-      "after_click1": 1,
-      "after_click2": 1,
-      "after_roundtrip": 1
+      "after_click1": 2,
+      "after_click2": 2,
+      "after_roundtrip": 2
      },
      "box_after_click": {
       "w": 1120,
-      "h": 326.1
+      "h": 405.6
      },
      "button": {
       "w": 138,
       "h": 40
      },
      "max_text_lines": 2,
-     "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n收盤指數\n23,456.78 點\n漲跌點數\n1,234.56 點\n（官方原值）\n資料日 2026-12-02\n抓取時間 2026-12-03 21:48（台北時間）\n來源：金融監督管理委員會證券期貨局 集中市場每日市場成交資訊（臺灣證券交易所）｜資料集 11672（https://data.gov.tw/dataset/11672）｜資料日 2026-12-02｜OGDL 第1版（https://data.gov.tw/license）\n僅單日，不含走勢；成交量與成交金額單位官方未載，不顯示。",
+     "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n收盤指數\n23,456.78 點\n漲跌點數\n1,234.56 點\n（官方原值）\n開盤 22,300.10｜最高 23,500.00｜最低 22,200.00\n資料日 2026-12-03\n抓取時間 2026-12-04 12:09（台北時間）\n來源：金融監督管理委員會證券期貨局 集中市場每日市場成交資訊（臺灣證券交易所）｜資料集 11672（https://data.gov.tw/dataset/11672）｜資料日 2026-12-03｜OGDL 第1版（https://data.gov.tw/license）\n來源：金融監督管理委員會證券期貨局 發行量加權股價指數歷史資料（臺灣證券交易所）｜資料集 11755（https://data.gov.tw/dataset/11755）｜資料日 2026-12-03｜OGDL 第1版（https://data.gov.tw/license）\n僅開高低收，不含成交量金額。僅單日，不含走勢；成交量與成交金額單位官方未載，不顯示。",
      "checks": {
       "calls_before_click_is_0": true,
-      "one_upstream_call_on_first_click": true,
+      "upstream_calls_on_first_click_match_scenario": true,
+      "ohlc_line_matches_scenario": true,
       "second_click_adds_no_call": true,
       "navigation_roundtrip_adds_no_call": true,
       "result_gone_after_roundtrip": true,
@@ -394,25 +492,27 @@
     {
      "viewport": "1280",
      "scenario": "ok_big",
+     "expected_calls_per_click": 2,
      "calls": {
       "before_click": 0,
-      "after_click1": 1,
-      "after_click2": 1,
-      "after_roundtrip": 1
+      "after_click1": 2,
+      "after_click2": 2,
+      "after_roundtrip": 2
      },
      "box_after_click": {
       "w": 1120,
-      "h": 326.1
+      "h": 405.6
      },
      "button": {
       "w": 138,
       "h": 40
      },
      "max_text_lines": 2,
-     "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n收盤指數\n123,456.78 點\n漲跌點數\n-12,345.67 點\n（官方原值）\n資料日 2026-12-02\n抓取時間 2026-12-03 21:48（台北時間）\n來源：金融監督管理委員會證券期貨局 集中市場每日市場成交資訊（臺灣證券交易所）｜資料集 11672（https://data.gov.tw/dataset/11672）｜資料日 2026-12-02｜OGDL 第1版（https://data.gov.tw/license）\n僅單日，不含走勢；成交量與成交金額單位官方未載，不顯示。",
+     "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n收盤指數\n123,456.78 點\n漲跌點數\n-12,345.67 點\n（官方原值）\n開盤 124,000.10｜最高 125,000.00｜最低 123,000.00\n資料日 2026-12-03\n抓取時間 2026-12-04 12:10（台北時間）\n來源：金融監督管理委員會證券期貨局 集中市場每日市場成交資訊（臺灣證券交易所）｜資料集 11672（https://data.gov.tw/dataset/11672）｜資料日 2026-12-03｜OGDL 第1版（https://data.gov.tw/license）\n來源：金融監督管理委員會證券期貨局 發行量加權股價指數歷史資料（臺灣證券交易所）｜資料集 11755（https://data.gov.tw/dataset/11755）｜資料日 2026-12-03｜OGDL 第1版（https://data.gov.tw/license）\n僅開高低收，不含成交量金額。僅單日，不含走勢；成交量與成交金額單位官方未載，不顯示。",
      "checks": {
       "calls_before_click_is_0": true,
-      "one_upstream_call_on_first_click": true,
+      "upstream_calls_on_first_click_match_scenario": true,
+      "ohlc_line_matches_scenario": true,
       "second_click_adds_no_call": true,
       "navigation_roundtrip_adds_no_call": true,
       "result_gone_after_roundtrip": true,
@@ -431,25 +531,27 @@
     {
      "viewport": "1280",
      "scenario": "stale",
+     "expected_calls_per_click": 2,
      "calls": {
       "before_click": 0,
-      "after_click1": 1,
-      "after_click2": 1,
-      "after_roundtrip": 1
+      "after_click1": 2,
+      "after_click2": 2,
+      "after_roundtrip": 2
      },
      "box_after_click": {
       "w": 1120,
-      "h": 328.3
+      "h": 407.8
      },
      "button": {
       "w": 138,
       "h": 40
      },
      "max_text_lines": 2,
-     "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n收盤指數\n21,000.50 點\n漲跌點數\n-123.45 點\n（官方原值）\n資料日 2026-10-23\n抓取時間 2026-12-03 21:48（台北時間）\n⚠ 過期 41 天\n來源：金融監督管理委員會證券期貨局 集中市場每日市場成交資訊（臺灣證券交易所）｜資料集 11672（https://data.gov.tw/dataset/11672）｜資料日 2026-10-23｜OGDL 第1版（https://data.gov.tw/license）\n僅單日，不含走勢；成交量與成交金額單位官方未載，不顯示。",
+     "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n收盤指數\n21,000.50 點\n漲跌點數\n-123.45 點\n（官方原值）\n開盤 20,900.10｜最高 21,100.00｜最低 20,800.00\n資料日 2026-10-23\n抓取時間 2026-12-04 12:10（台北時間）\n⚠ 過期 42 天\n來源：金融監督管理委員會證券期貨局 集中市場每日市場成交資訊（臺灣證券交易所）｜資料集 11672（https://data.gov.tw/dataset/11672）｜資料日 2026-10-23｜OGDL 第1版（https://data.gov.tw/license）\n來源：金融監督管理委員會證券期貨局 發行量加權股價指數歷史資料（臺灣證券交易所）｜資料集 11755（https://data.gov.tw/dataset/11755）｜資料日 2026-10-23｜OGDL 第1版（https://data.gov.tw/license）\n僅開高低收，不含成交量金額。僅單日，不含走勢；成交量與成交金額單位官方未載，不顯示。",
      "checks": {
       "calls_before_click_is_0": true,
-      "one_upstream_call_on_first_click": true,
+      "upstream_calls_on_first_click_match_scenario": true,
+      "ohlc_line_matches_scenario": true,
       "second_click_adds_no_call": true,
       "navigation_roundtrip_adds_no_call": true,
       "result_gone_after_roundtrip": true,
@@ -468,6 +570,7 @@
     {
      "viewport": "1280",
      "scenario": "no_data",
+     "expected_calls_per_click": 1,
      "calls": {
       "before_click": 0,
       "after_click1": 1,
@@ -486,7 +589,8 @@
      "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n⬜ 資料未備",
      "checks": {
       "calls_before_click_is_0": true,
-      "one_upstream_call_on_first_click": true,
+      "upstream_calls_on_first_click_match_scenario": true,
+      "ohlc_line_matches_scenario": true,
       "second_click_adds_no_call": true,
       "navigation_roundtrip_adds_no_call": true,
       "result_gone_after_roundtrip": true,
@@ -505,6 +609,7 @@
     {
      "viewport": "1280",
      "scenario": "failed",
+     "expected_calls_per_click": 1,
      "calls": {
       "before_click": 0,
       "after_click1": 1,
@@ -523,7 +628,8 @@
      "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n讀取失敗",
      "checks": {
       "calls_before_click_is_0": true,
-      "one_upstream_call_on_first_click": true,
+      "upstream_calls_on_first_click_match_scenario": true,
+      "ohlc_line_matches_scenario": true,
       "second_click_adds_no_call": true,
       "navigation_roundtrip_adds_no_call": true,
       "result_gone_after_roundtrip": true,
@@ -542,6 +648,7 @@
     {
      "viewport": "1280",
      "scenario": "rejected",
+     "expected_calls_per_click": 1,
      "calls": {
       "before_click": 0,
       "after_click1": 1,
@@ -560,7 +667,8 @@
      "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n讀取失敗",
      "checks": {
       "calls_before_click_is_0": true,
-      "one_upstream_call_on_first_click": true,
+      "upstream_calls_on_first_click_match_scenario": true,
+      "ohlc_line_matches_scenario": true,
       "second_click_adds_no_call": true,
       "navigation_roundtrip_adds_no_call": true,
       "result_gone_after_roundtrip": true,
@@ -579,6 +687,7 @@
     {
      "viewport": "1280",
      "scenario": "invalid",
+     "expected_calls_per_click": 1,
      "calls": {
       "before_click": 0,
       "after_click1": 1,
@@ -597,7 +706,86 @@
      "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n⬜ 無法判定",
      "checks": {
       "calls_before_click_is_0": true,
-      "one_upstream_call_on_first_click": true,
+      "upstream_calls_on_first_click_match_scenario": true,
+      "ohlc_line_matches_scenario": true,
+      "second_click_adds_no_call": true,
+      "navigation_roundtrip_adds_no_call": true,
+      "result_gone_after_roundtrip": true,
+      "no_document_overflow": true,
+      "box_inside_viewport": true,
+      "no_clipped_elements": true,
+      "no_text_overflow": true,
+      "no_overlap_with_neighbours": true,
+      "after_core_cards_before_onebrain": true,
+      "no_html_links_in_block": true,
+      "single_block_single_onebrain": true,
+      "button_present_before_click": true
+     },
+     "all_checks_pass": true
+    },
+    {
+     "viewport": "1280",
+     "scenario": "ohlc_failed",
+     "expected_calls_per_click": 2,
+     "calls": {
+      "before_click": 0,
+      "after_click1": 2,
+      "after_click2": 2,
+      "after_roundtrip": 2
+     },
+     "box_after_click": {
+      "w": 1120,
+      "h": 386.2
+     },
+     "button": {
+      "w": 138,
+      "h": 40
+     },
+     "max_text_lines": 2,
+     "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n收盤指數\n21,000.50 點\n漲跌點數\n-123.45 點\n（官方原值）\n開盤｜最高｜最低\n⬜ 無法判定\n資料日 2026-12-03\n抓取時間 2026-12-04 12:10（台北時間）\n來源：金融監督管理委員會證券期貨局 集中市場每日市場成交資訊（臺灣證券交易所）｜資料集 11672（https://data.gov.tw/dataset/11672）｜資料日 2026-12-03｜OGDL 第1版（https://data.gov.tw/license）\n僅開高低收，不含成交量金額。僅單日，不含走勢；成交量與成交金額單位官方未載，不顯示。",
+     "checks": {
+      "calls_before_click_is_0": true,
+      "upstream_calls_on_first_click_match_scenario": true,
+      "ohlc_line_matches_scenario": true,
+      "second_click_adds_no_call": true,
+      "navigation_roundtrip_adds_no_call": true,
+      "result_gone_after_roundtrip": true,
+      "no_document_overflow": true,
+      "box_inside_viewport": true,
+      "no_clipped_elements": true,
+      "no_text_overflow": true,
+      "no_overlap_with_neighbours": true,
+      "after_core_cards_before_onebrain": true,
+      "no_html_links_in_block": true,
+      "single_block_single_onebrain": true,
+      "button_present_before_click": true
+     },
+     "all_checks_pass": true
+    },
+    {
+     "viewport": "1280",
+     "scenario": "ohlc_mismatch",
+     "expected_calls_per_click": 2,
+     "calls": {
+      "before_click": 0,
+      "after_click1": 2,
+      "after_click2": 2,
+      "after_roundtrip": 2
+     },
+     "box_after_click": {
+      "w": 1120,
+      "h": 386.2
+     },
+     "button": {
+      "w": 138,
+      "h": 40
+     },
+     "max_text_lines": 2,
+     "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n收盤指數\n21,000.50 點\n漲跌點數\n-123.45 點\n（官方原值）\n開盤｜最高｜最低\n⬜ 無法判定\n資料日 2026-12-03\n抓取時間 2026-12-04 12:10（台北時間）\n來源：金融監督管理委員會證券期貨局 集中市場每日市場成交資訊（臺灣證券交易所）｜資料集 11672（https://data.gov.tw/dataset/11672）｜資料日 2026-12-03｜OGDL 第1版（https://data.gov.tw/license）\n僅開高低收，不含成交量金額。僅單日，不含走勢；成交量與成交金額單位官方未載，不顯示。",
+     "checks": {
+      "calls_before_click_is_0": true,
+      "upstream_calls_on_first_click_match_scenario": true,
+      "ohlc_line_matches_scenario": true,
       "second_click_adds_no_call": true,
       "navigation_roundtrip_adds_no_call": true,
       "result_gone_after_roundtrip": true,
@@ -616,25 +804,27 @@
     {
      "viewport": "1440",
      "scenario": "ok_neg",
+     "expected_calls_per_click": 2,
      "calls": {
       "before_click": 0,
-      "after_click1": 1,
-      "after_click2": 1,
-      "after_roundtrip": 1
+      "after_click1": 2,
+      "after_click2": 2,
+      "after_roundtrip": 2
      },
      "box_after_click": {
       "w": 1280,
-      "h": 305.6
+      "h": 364.7
      },
      "button": {
       "w": 138,
       "h": 40
      },
      "max_text_lines": 1,
-     "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n收盤指數\n21,000.50 點\n漲跌點數\n-123.45 點\n（官方原值）\n資料日 2026-12-02\n抓取時間 2026-12-03 21:49（台北時間）\n來源：金融監督管理委員會證券期貨局 集中市場每日市場成交資訊（臺灣證券交易所）｜資料集 11672（https://data.gov.tw/dataset/11672）｜資料日 2026-12-02｜OGDL 第1版（https://data.gov.tw/license）\n僅單日，不含走勢；成交量與成交金額單位官方未載，不顯示。",
+     "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n收盤指數\n21,000.50 點\n漲跌點數\n-123.45 點\n（官方原值）\n開盤 20,900.10｜最高 21,100.00｜最低 20,800.00\n資料日 2026-12-03\n抓取時間 2026-12-04 12:10（台北時間）\n來源：金融監督管理委員會證券期貨局 集中市場每日市場成交資訊（臺灣證券交易所）｜資料集 11672（https://data.gov.tw/dataset/11672）｜資料日 2026-12-03｜OGDL 第1版（https://data.gov.tw/license）\n來源：金融監督管理委員會證券期貨局 發行量加權股價指數歷史資料（臺灣證券交易所）｜資料集 11755（https://data.gov.tw/dataset/11755）｜資料日 2026-12-03｜OGDL 第1版（https://data.gov.tw/license）\n僅開高低收，不含成交量金額。僅單日，不含走勢；成交量與成交金額單位官方未載，不顯示。",
      "checks": {
       "calls_before_click_is_0": true,
-      "one_upstream_call_on_first_click": true,
+      "upstream_calls_on_first_click_match_scenario": true,
+      "ohlc_line_matches_scenario": true,
       "second_click_adds_no_call": true,
       "navigation_roundtrip_adds_no_call": true,
       "result_gone_after_roundtrip": true,
@@ -653,25 +843,27 @@
     {
      "viewport": "1440",
      "scenario": "ok_pos",
+     "expected_calls_per_click": 2,
      "calls": {
       "before_click": 0,
-      "after_click1": 1,
-      "after_click2": 1,
-      "after_roundtrip": 1
+      "after_click1": 2,
+      "after_click2": 2,
+      "after_roundtrip": 2
      },
      "box_after_click": {
       "w": 1280,
-      "h": 305.6
+      "h": 364.7
      },
      "button": {
       "w": 138,
       "h": 40
      },
      "max_text_lines": 1,
-     "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n收盤指數\n23,456.78 點\n漲跌點數\n1,234.56 點\n（官方原值）\n資料日 2026-12-02\n抓取時間 2026-12-03 21:49（台北時間）\n來源：金融監督管理委員會證券期貨局 集中市場每日市場成交資訊（臺灣證券交易所）｜資料集 11672（https://data.gov.tw/dataset/11672）｜資料日 2026-12-02｜OGDL 第1版（https://data.gov.tw/license）\n僅單日，不含走勢；成交量與成交金額單位官方未載，不顯示。",
+     "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n收盤指數\n23,456.78 點\n漲跌點數\n1,234.56 點\n（官方原值）\n開盤 22,300.10｜最高 23,500.00｜最低 22,200.00\n資料日 2026-12-03\n抓取時間 2026-12-04 12:10（台北時間）\n來源：金融監督管理委員會證券期貨局 集中市場每日市場成交資訊（臺灣證券交易所）｜資料集 11672（https://data.gov.tw/dataset/11672）｜資料日 2026-12-03｜OGDL 第1版（https://data.gov.tw/license）\n來源：金融監督管理委員會證券期貨局 發行量加權股價指數歷史資料（臺灣證券交易所）｜資料集 11755（https://data.gov.tw/dataset/11755）｜資料日 2026-12-03｜OGDL 第1版（https://data.gov.tw/license）\n僅開高低收，不含成交量金額。僅單日，不含走勢；成交量與成交金額單位官方未載，不顯示。",
      "checks": {
       "calls_before_click_is_0": true,
-      "one_upstream_call_on_first_click": true,
+      "upstream_calls_on_first_click_match_scenario": true,
+      "ohlc_line_matches_scenario": true,
       "second_click_adds_no_call": true,
       "navigation_roundtrip_adds_no_call": true,
       "result_gone_after_roundtrip": true,
@@ -690,25 +882,27 @@
     {
      "viewport": "1440",
      "scenario": "ok_big",
+     "expected_calls_per_click": 2,
      "calls": {
       "before_click": 0,
-      "after_click1": 1,
-      "after_click2": 1,
-      "after_roundtrip": 1
+      "after_click1": 2,
+      "after_click2": 2,
+      "after_roundtrip": 2
      },
      "box_after_click": {
       "w": 1280,
-      "h": 305.6
+      "h": 364.7
      },
      "button": {
       "w": 138,
       "h": 40
      },
      "max_text_lines": 1,
-     "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n收盤指數\n123,456.78 點\n漲跌點數\n-12,345.67 點\n（官方原值）\n資料日 2026-12-02\n抓取時間 2026-12-03 21:49（台北時間）\n來源：金融監督管理委員會證券期貨局 集中市場每日市場成交資訊（臺灣證券交易所）｜資料集 11672（https://data.gov.tw/dataset/11672）｜資料日 2026-12-02｜OGDL 第1版（https://data.gov.tw/license）\n僅單日，不含走勢；成交量與成交金額單位官方未載，不顯示。",
+     "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n收盤指數\n123,456.78 點\n漲跌點數\n-12,345.67 點\n（官方原值）\n開盤 124,000.10｜最高 125,000.00｜最低 123,000.00\n資料日 2026-12-03\n抓取時間 2026-12-04 12:10（台北時間）\n來源：金融監督管理委員會證券期貨局 集中市場每日市場成交資訊（臺灣證券交易所）｜資料集 11672（https://data.gov.tw/dataset/11672）｜資料日 2026-12-03｜OGDL 第1版（https://data.gov.tw/license）\n來源：金融監督管理委員會證券期貨局 發行量加權股價指數歷史資料（臺灣證券交易所）｜資料集 11755（https://data.gov.tw/dataset/11755）｜資料日 2026-12-03｜OGDL 第1版（https://data.gov.tw/license）\n僅開高低收，不含成交量金額。僅單日，不含走勢；成交量與成交金額單位官方未載，不顯示。",
      "checks": {
       "calls_before_click_is_0": true,
-      "one_upstream_call_on_first_click": true,
+      "upstream_calls_on_first_click_match_scenario": true,
+      "ohlc_line_matches_scenario": true,
       "second_click_adds_no_call": true,
       "navigation_roundtrip_adds_no_call": true,
       "result_gone_after_roundtrip": true,
@@ -727,25 +921,27 @@
     {
      "viewport": "1440",
      "scenario": "stale",
+     "expected_calls_per_click": 2,
      "calls": {
       "before_click": 0,
-      "after_click1": 1,
-      "after_click2": 1,
-      "after_roundtrip": 1
+      "after_click1": 2,
+      "after_click2": 2,
+      "after_roundtrip": 2
      },
      "box_after_click": {
       "w": 1280,
-      "h": 307.8
+      "h": 366.9
      },
      "button": {
       "w": 138,
       "h": 40
      },
      "max_text_lines": 1,
-     "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n收盤指數\n21,000.50 點\n漲跌點數\n-123.45 點\n（官方原值）\n資料日 2026-10-23\n抓取時間 2026-12-03 21:49（台北時間）\n⚠ 過期 41 天\n來源：金融監督管理委員會證券期貨局 集中市場每日市場成交資訊（臺灣證券交易所）｜資料集 11672（https://data.gov.tw/dataset/11672）｜資料日 2026-10-23｜OGDL 第1版（https://data.gov.tw/license）\n僅單日，不含走勢；成交量與成交金額單位官方未載，不顯示。",
+     "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n收盤指數\n21,000.50 點\n漲跌點數\n-123.45 點\n（官方原值）\n開盤 20,900.10｜最高 21,100.00｜最低 20,800.00\n資料日 2026-10-23\n抓取時間 2026-12-04 12:11（台北時間）\n⚠ 過期 42 天\n來源：金融監督管理委員會證券期貨局 集中市場每日市場成交資訊（臺灣證券交易所）｜資料集 11672（https://data.gov.tw/dataset/11672）｜資料日 2026-10-23｜OGDL 第1版（https://data.gov.tw/license）\n來源：金融監督管理委員會證券期貨局 發行量加權股價指數歷史資料（臺灣證券交易所）｜資料集 11755（https://data.gov.tw/dataset/11755）｜資料日 2026-10-23｜OGDL 第1版（https://data.gov.tw/license）\n僅開高低收，不含成交量金額。僅單日，不含走勢；成交量與成交金額單位官方未載，不顯示。",
      "checks": {
       "calls_before_click_is_0": true,
-      "one_upstream_call_on_first_click": true,
+      "upstream_calls_on_first_click_match_scenario": true,
+      "ohlc_line_matches_scenario": true,
       "second_click_adds_no_call": true,
       "navigation_roundtrip_adds_no_call": true,
       "result_gone_after_roundtrip": true,
@@ -764,6 +960,7 @@
     {
      "viewport": "1440",
      "scenario": "no_data",
+     "expected_calls_per_click": 1,
      "calls": {
       "before_click": 0,
       "after_click1": 1,
@@ -782,7 +979,8 @@
      "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n⬜ 資料未備",
      "checks": {
       "calls_before_click_is_0": true,
-      "one_upstream_call_on_first_click": true,
+      "upstream_calls_on_first_click_match_scenario": true,
+      "ohlc_line_matches_scenario": true,
       "second_click_adds_no_call": true,
       "navigation_roundtrip_adds_no_call": true,
       "result_gone_after_roundtrip": true,
@@ -801,6 +999,7 @@
     {
      "viewport": "1440",
      "scenario": "failed",
+     "expected_calls_per_click": 1,
      "calls": {
       "before_click": 0,
       "after_click1": 1,
@@ -819,7 +1018,8 @@
      "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n讀取失敗",
      "checks": {
       "calls_before_click_is_0": true,
-      "one_upstream_call_on_first_click": true,
+      "upstream_calls_on_first_click_match_scenario": true,
+      "ohlc_line_matches_scenario": true,
       "second_click_adds_no_call": true,
       "navigation_roundtrip_adds_no_call": true,
       "result_gone_after_roundtrip": true,
@@ -838,6 +1038,7 @@
     {
      "viewport": "1440",
      "scenario": "rejected",
+     "expected_calls_per_click": 1,
      "calls": {
       "before_click": 0,
       "after_click1": 1,
@@ -856,7 +1057,8 @@
      "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n讀取失敗",
      "checks": {
       "calls_before_click_is_0": true,
-      "one_upstream_call_on_first_click": true,
+      "upstream_calls_on_first_click_match_scenario": true,
+      "ohlc_line_matches_scenario": true,
       "second_click_adds_no_call": true,
       "navigation_roundtrip_adds_no_call": true,
       "result_gone_after_roundtrip": true,
@@ -875,6 +1077,7 @@
     {
      "viewport": "1440",
      "scenario": "invalid",
+     "expected_calls_per_click": 1,
      "calls": {
       "before_click": 0,
       "after_click1": 1,
@@ -893,7 +1096,86 @@
      "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n⬜ 無法判定",
      "checks": {
       "calls_before_click_is_0": true,
-      "one_upstream_call_on_first_click": true,
+      "upstream_calls_on_first_click_match_scenario": true,
+      "ohlc_line_matches_scenario": true,
+      "second_click_adds_no_call": true,
+      "navigation_roundtrip_adds_no_call": true,
+      "result_gone_after_roundtrip": true,
+      "no_document_overflow": true,
+      "box_inside_viewport": true,
+      "no_clipped_elements": true,
+      "no_text_overflow": true,
+      "no_overlap_with_neighbours": true,
+      "after_core_cards_before_onebrain": true,
+      "no_html_links_in_block": true,
+      "single_block_single_onebrain": true,
+      "button_present_before_click": true
+     },
+     "all_checks_pass": true
+    },
+    {
+     "viewport": "1440",
+     "scenario": "ohlc_failed",
+     "expected_calls_per_click": 2,
+     "calls": {
+      "before_click": 0,
+      "after_click1": 2,
+      "after_click2": 2,
+      "after_roundtrip": 2
+     },
+     "box_after_click": {
+      "w": 1280,
+      "h": 365.8
+     },
+     "button": {
+      "w": 138,
+      "h": 40
+     },
+     "max_text_lines": 1,
+     "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n收盤指數\n21,000.50 點\n漲跌點數\n-123.45 點\n（官方原值）\n開盤｜最高｜最低\n⬜ 無法判定\n資料日 2026-12-03\n抓取時間 2026-12-04 12:11（台北時間）\n來源：金融監督管理委員會證券期貨局 集中市場每日市場成交資訊（臺灣證券交易所）｜資料集 11672（https://data.gov.tw/dataset/11672）｜資料日 2026-12-03｜OGDL 第1版（https://data.gov.tw/license）\n僅開高低收，不含成交量金額。僅單日，不含走勢；成交量與成交金額單位官方未載，不顯示。",
+     "checks": {
+      "calls_before_click_is_0": true,
+      "upstream_calls_on_first_click_match_scenario": true,
+      "ohlc_line_matches_scenario": true,
+      "second_click_adds_no_call": true,
+      "navigation_roundtrip_adds_no_call": true,
+      "result_gone_after_roundtrip": true,
+      "no_document_overflow": true,
+      "box_inside_viewport": true,
+      "no_clipped_elements": true,
+      "no_text_overflow": true,
+      "no_overlap_with_neighbours": true,
+      "after_core_cards_before_onebrain": true,
+      "no_html_links_in_block": true,
+      "single_block_single_onebrain": true,
+      "button_present_before_click": true
+     },
+     "all_checks_pass": true
+    },
+    {
+     "viewport": "1440",
+     "scenario": "ohlc_mismatch",
+     "expected_calls_per_click": 2,
+     "calls": {
+      "before_click": 0,
+      "after_click1": 2,
+      "after_click2": 2,
+      "after_roundtrip": 2
+     },
+     "box_after_click": {
+      "w": 1280,
+      "h": 365.8
+     },
+     "button": {
+      "w": 138,
+      "h": 40
+     },
+     "max_text_lines": 1,
+     "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n收盤指數\n21,000.50 點\n漲跌點數\n-123.45 點\n（官方原值）\n開盤｜最高｜最低\n⬜ 無法判定\n資料日 2026-12-03\n抓取時間 2026-12-04 12:11（台北時間）\n來源：金融監督管理委員會證券期貨局 集中市場每日市場成交資訊（臺灣證券交易所）｜資料集 11672（https://data.gov.tw/dataset/11672）｜資料日 2026-12-03｜OGDL 第1版（https://data.gov.tw/license）\n僅開高低收，不含成交量金額。僅單日，不含走勢；成交量與成交金額單位官方未載，不顯示。",
+     "checks": {
+      "calls_before_click_is_0": true,
+      "upstream_calls_on_first_click_match_scenario": true,
+      "ohlc_line_matches_scenario": true,
       "second_click_adds_no_call": true,
       "navigation_roundtrip_adds_no_call": true,
       "result_gone_after_roundtrip": true,
@@ -913,40 +1195,42 @@
   },
   "1.56.0": {
    "meta": {
-    "git_sha": "994255497d4f12c62f8839d8455609ed71da51e9",
-    "source_hash": "c9e7ba08666964388f8c062a8ab99e2748b393a93f32a12d5b90711a4e50b7ca",
-    "generated_at": "2026-12-03T13:51:54+00:00",
+    "git_sha": "779d54160fb1a989a2e7a1e75b3318c261ddc7fe",
+    "source_hash": "5738cb92bb238ad1d7f3091053ccd1943a633096cbef6fca956e1a0151269911",
+    "generated_at": "2026-12-04T04:14:17+00:00",
     "playwright_version": "1.65.2",
     "chromium_version": "158.0.8127.36",
     "streamlit_version": "1.56.0"
    },
    "browser_blocked_non_loopback_requests": 0,
    "upstream_calls_are_fake_transport_only": true,
-   "n_states": 24,
+   "n_states": 30,
    "all_pass": true,
    "states": [
     {
      "viewport": "390",
      "scenario": "ok_neg",
+     "expected_calls_per_click": 2,
      "calls": {
       "before_click": 0,
-      "after_click1": 1,
-      "after_click2": 1,
-      "after_roundtrip": 1
+      "after_click1": 2,
+      "after_click2": 2,
+      "after_roundtrip": 2
      },
      "box_after_click": {
       "w": 361.2,
-      "h": 392.6
+      "h": 533.5
      },
      "button": {
       "w": 154,
       "h": 40
      },
      "max_text_lines": 4,
-     "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n收盤指數\n21,000.50 點\n漲跌點數\n-123.45 點\n（官方原值）\n資料日 2026-12-02\n抓取時間 2026-12-03 21:49（台北時間）\n來源：金融監督管理委員會證券期貨局 集中市場每日市場成交資訊（臺灣證券交易所）｜資料集 11672（https://data.gov.tw/dataset/11672）｜資料日 2026-12-02｜OGDL 第1版（https://data.gov.tw/license）\n僅單日，不含走勢；成交量與成交金額單位官方未載，不顯示。",
+     "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n收盤指數\n21,000.50 點\n漲跌點數\n-123.45 點\n（官方原值）\n開盤 20,900.10｜最高 21,100.00｜最低 20,800.00\n資料日 2026-12-03\n抓取時間 2026-12-04 12:11（台北時間）\n來源：金融監督管理委員會證券期貨局 集中市場每日市場成交資訊（臺灣證券交易所）｜資料集 11672（https://data.gov.tw/dataset/11672）｜資料日 2026-12-03｜OGDL 第1版（https://data.gov.tw/license）\n來源：金融監督管理委員會證券期貨局 發行量加權股價指數歷史資料（臺灣證券交易所）｜資料集 11755（https://data.gov.tw/dataset/11755）｜資料日 2026-12-03｜OGDL 第1版（https://data.gov.tw/license）\n僅開高低收，不含成交量金額。僅單日，不含走勢；成交量與成交金額單位官方未載，不顯示。",
      "checks": {
       "calls_before_click_is_0": true,
-      "one_upstream_call_on_first_click": true,
+      "upstream_calls_on_first_click_match_scenario": true,
+      "ohlc_line_matches_scenario": true,
       "second_click_adds_no_call": true,
       "navigation_roundtrip_adds_no_call": true,
       "result_gone_after_roundtrip": true,
@@ -965,25 +1249,27 @@
     {
      "viewport": "390",
      "scenario": "ok_pos",
+     "expected_calls_per_click": 2,
      "calls": {
       "before_click": 0,
-      "after_click1": 1,
-      "after_click2": 1,
-      "after_roundtrip": 1
+      "after_click1": 2,
+      "after_click2": 2,
+      "after_roundtrip": 2
      },
      "box_after_click": {
       "w": 361.2,
-      "h": 392.6
+      "h": 533.5
      },
      "button": {
       "w": 154,
       "h": 40
      },
      "max_text_lines": 4,
-     "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n收盤指數\n23,456.78 點\n漲跌點數\n1,234.56 點\n（官方原值）\n資料日 2026-12-02\n抓取時間 2026-12-03 21:49（台北時間）\n來源：金融監督管理委員會證券期貨局 集中市場每日市場成交資訊（臺灣證券交易所）｜資料集 11672（https://data.gov.tw/dataset/11672）｜資料日 2026-12-02｜OGDL 第1版（https://data.gov.tw/license）\n僅單日，不含走勢；成交量與成交金額單位官方未載，不顯示。",
+     "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n收盤指數\n23,456.78 點\n漲跌點數\n1,234.56 點\n（官方原值）\n開盤 22,300.10｜最高 23,500.00｜最低 22,200.00\n資料日 2026-12-03\n抓取時間 2026-12-04 12:11（台北時間）\n來源：金融監督管理委員會證券期貨局 集中市場每日市場成交資訊（臺灣證券交易所）｜資料集 11672（https://data.gov.tw/dataset/11672）｜資料日 2026-12-03｜OGDL 第1版（https://data.gov.tw/license）\n來源：金融監督管理委員會證券期貨局 發行量加權股價指數歷史資料（臺灣證券交易所）｜資料集 11755（https://data.gov.tw/dataset/11755）｜資料日 2026-12-03｜OGDL 第1版（https://data.gov.tw/license）\n僅開高低收，不含成交量金額。僅單日，不含走勢；成交量與成交金額單位官方未載，不顯示。",
      "checks": {
       "calls_before_click_is_0": true,
-      "one_upstream_call_on_first_click": true,
+      "upstream_calls_on_first_click_match_scenario": true,
+      "ohlc_line_matches_scenario": true,
       "second_click_adds_no_call": true,
       "navigation_roundtrip_adds_no_call": true,
       "result_gone_after_roundtrip": true,
@@ -1002,25 +1288,27 @@
     {
      "viewport": "390",
      "scenario": "ok_big",
+     "expected_calls_per_click": 2,
      "calls": {
       "before_click": 0,
-      "after_click1": 1,
-      "after_click2": 1,
-      "after_roundtrip": 1
+      "after_click1": 2,
+      "after_click2": 2,
+      "after_roundtrip": 2
      },
      "box_after_click": {
       "w": 361.2,
-      "h": 392.6
+      "h": 533.5
      },
      "button": {
       "w": 154,
       "h": 40
      },
      "max_text_lines": 4,
-     "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n收盤指數\n123,456.78 點\n漲跌點數\n-12,345.67 點\n（官方原值）\n資料日 2026-12-02\n抓取時間 2026-12-03 21:50（台北時間）\n來源：金融監督管理委員會證券期貨局 集中市場每日市場成交資訊（臺灣證券交易所）｜資料集 11672（https://data.gov.tw/dataset/11672）｜資料日 2026-12-02｜OGDL 第1版（https://data.gov.tw/license）\n僅單日，不含走勢；成交量與成交金額單位官方未載，不顯示。",
+     "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n收盤指數\n123,456.78 點\n漲跌點數\n-12,345.67 點\n（官方原值）\n開盤 124,000.10｜最高 125,000.00｜最低 123,000.00\n資料日 2026-12-03\n抓取時間 2026-12-04 12:11（台北時間）\n來源：金融監督管理委員會證券期貨局 集中市場每日市場成交資訊（臺灣證券交易所）｜資料集 11672（https://data.gov.tw/dataset/11672）｜資料日 2026-12-03｜OGDL 第1版（https://data.gov.tw/license）\n來源：金融監督管理委員會證券期貨局 發行量加權股價指數歷史資料（臺灣證券交易所）｜資料集 11755（https://data.gov.tw/dataset/11755）｜資料日 2026-12-03｜OGDL 第1版（https://data.gov.tw/license）\n僅開高低收，不含成交量金額。僅單日，不含走勢；成交量與成交金額單位官方未載，不顯示。",
      "checks": {
       "calls_before_click_is_0": true,
-      "one_upstream_call_on_first_click": true,
+      "upstream_calls_on_first_click_match_scenario": true,
+      "ohlc_line_matches_scenario": true,
       "second_click_adds_no_call": true,
       "navigation_roundtrip_adds_no_call": true,
       "result_gone_after_roundtrip": true,
@@ -1039,25 +1327,27 @@
     {
      "viewport": "390",
      "scenario": "stale",
+     "expected_calls_per_click": 2,
      "calls": {
       "before_click": 0,
-      "after_click1": 1,
-      "after_click2": 1,
-      "after_roundtrip": 1
+      "after_click1": 2,
+      "after_click2": 2,
+      "after_roundtrip": 2
      },
      "box_after_click": {
       "w": 361.2,
-      "h": 394.8
+      "h": 535.8
      },
      "button": {
       "w": 154,
       "h": 40
      },
      "max_text_lines": 4,
-     "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n收盤指數\n21,000.50 點\n漲跌點數\n-123.45 點\n（官方原值）\n資料日 2026-10-23\n抓取時間 2026-12-03 21:50（台北時間）\n⚠ 過期 41 天\n來源：金融監督管理委員會證券期貨局 集中市場每日市場成交資訊（臺灣證券交易所）｜資料集 11672（https://data.gov.tw/dataset/11672）｜資料日 2026-10-23｜OGDL 第1版（https://data.gov.tw/license）\n僅單日，不含走勢；成交量與成交金額單位官方未載，不顯示。",
+     "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n收盤指數\n21,000.50 點\n漲跌點數\n-123.45 點\n（官方原值）\n開盤 20,900.10｜最高 21,100.00｜最低 20,800.00\n資料日 2026-10-23\n抓取時間 2026-12-04 12:11（台北時間）\n⚠ 過期 42 天\n來源：金融監督管理委員會證券期貨局 集中市場每日市場成交資訊（臺灣證券交易所）｜資料集 11672（https://data.gov.tw/dataset/11672）｜資料日 2026-10-23｜OGDL 第1版（https://data.gov.tw/license）\n來源：金融監督管理委員會證券期貨局 發行量加權股價指數歷史資料（臺灣證券交易所）｜資料集 11755（https://data.gov.tw/dataset/11755）｜資料日 2026-10-23｜OGDL 第1版（https://data.gov.tw/license）\n僅開高低收，不含成交量金額。僅單日，不含走勢；成交量與成交金額單位官方未載，不顯示。",
      "checks": {
       "calls_before_click_is_0": true,
-      "one_upstream_call_on_first_click": true,
+      "upstream_calls_on_first_click_match_scenario": true,
+      "ohlc_line_matches_scenario": true,
       "second_click_adds_no_call": true,
       "navigation_roundtrip_adds_no_call": true,
       "result_gone_after_roundtrip": true,
@@ -1076,6 +1366,7 @@
     {
      "viewport": "390",
      "scenario": "no_data",
+     "expected_calls_per_click": 1,
      "calls": {
       "before_click": 0,
       "after_click1": 1,
@@ -1094,7 +1385,8 @@
      "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n⬜ 資料未備",
      "checks": {
       "calls_before_click_is_0": true,
-      "one_upstream_call_on_first_click": true,
+      "upstream_calls_on_first_click_match_scenario": true,
+      "ohlc_line_matches_scenario": true,
       "second_click_adds_no_call": true,
       "navigation_roundtrip_adds_no_call": true,
       "result_gone_after_roundtrip": true,
@@ -1113,6 +1405,7 @@
     {
      "viewport": "390",
      "scenario": "failed",
+     "expected_calls_per_click": 1,
      "calls": {
       "before_click": 0,
       "after_click1": 1,
@@ -1131,7 +1424,8 @@
      "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n讀取失敗",
      "checks": {
       "calls_before_click_is_0": true,
-      "one_upstream_call_on_first_click": true,
+      "upstream_calls_on_first_click_match_scenario": true,
+      "ohlc_line_matches_scenario": true,
       "second_click_adds_no_call": true,
       "navigation_roundtrip_adds_no_call": true,
       "result_gone_after_roundtrip": true,
@@ -1150,6 +1444,7 @@
     {
      "viewport": "390",
      "scenario": "rejected",
+     "expected_calls_per_click": 1,
      "calls": {
       "before_click": 0,
       "after_click1": 1,
@@ -1168,7 +1463,8 @@
      "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n讀取失敗",
      "checks": {
       "calls_before_click_is_0": true,
-      "one_upstream_call_on_first_click": true,
+      "upstream_calls_on_first_click_match_scenario": true,
+      "ohlc_line_matches_scenario": true,
       "second_click_adds_no_call": true,
       "navigation_roundtrip_adds_no_call": true,
       "result_gone_after_roundtrip": true,
@@ -1187,6 +1483,7 @@
     {
      "viewport": "390",
      "scenario": "invalid",
+     "expected_calls_per_click": 1,
      "calls": {
       "before_click": 0,
       "after_click1": 1,
@@ -1205,7 +1502,86 @@
      "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n⬜ 無法判定",
      "checks": {
       "calls_before_click_is_0": true,
-      "one_upstream_call_on_first_click": true,
+      "upstream_calls_on_first_click_match_scenario": true,
+      "ohlc_line_matches_scenario": true,
+      "second_click_adds_no_call": true,
+      "navigation_roundtrip_adds_no_call": true,
+      "result_gone_after_roundtrip": true,
+      "no_document_overflow": true,
+      "box_inside_viewport": true,
+      "no_clipped_elements": true,
+      "no_text_overflow": true,
+      "no_overlap_with_neighbours": true,
+      "after_core_cards_before_onebrain": true,
+      "no_html_links_in_block": true,
+      "single_block_single_onebrain": true,
+      "button_present_before_click": true
+     },
+     "all_checks_pass": true
+    },
+    {
+     "viewport": "390",
+     "scenario": "ohlc_failed",
+     "expected_calls_per_click": 2,
+     "calls": {
+      "before_click": 0,
+      "after_click1": 2,
+      "after_click2": 2,
+      "after_roundtrip": 2
+     },
+     "box_after_click": {
+      "w": 361.2,
+      "h": 473.2
+     },
+     "button": {
+      "w": 154,
+      "h": 40
+     },
+     "max_text_lines": 4,
+     "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n收盤指數\n21,000.50 點\n漲跌點數\n-123.45 點\n（官方原值）\n開盤｜最高｜最低\n⬜ 無法判定\n資料日 2026-12-03\n抓取時間 2026-12-04 12:12（台北時間）\n來源：金融監督管理委員會證券期貨局 集中市場每日市場成交資訊（臺灣證券交易所）｜資料集 11672（https://data.gov.tw/dataset/11672）｜資料日 2026-12-03｜OGDL 第1版（https://data.gov.tw/license）\n僅開高低收，不含成交量金額。僅單日，不含走勢；成交量與成交金額單位官方未載，不顯示。",
+     "checks": {
+      "calls_before_click_is_0": true,
+      "upstream_calls_on_first_click_match_scenario": true,
+      "ohlc_line_matches_scenario": true,
+      "second_click_adds_no_call": true,
+      "navigation_roundtrip_adds_no_call": true,
+      "result_gone_after_roundtrip": true,
+      "no_document_overflow": true,
+      "box_inside_viewport": true,
+      "no_clipped_elements": true,
+      "no_text_overflow": true,
+      "no_overlap_with_neighbours": true,
+      "after_core_cards_before_onebrain": true,
+      "no_html_links_in_block": true,
+      "single_block_single_onebrain": true,
+      "button_present_before_click": true
+     },
+     "all_checks_pass": true
+    },
+    {
+     "viewport": "390",
+     "scenario": "ohlc_mismatch",
+     "expected_calls_per_click": 2,
+     "calls": {
+      "before_click": 0,
+      "after_click1": 2,
+      "after_click2": 2,
+      "after_roundtrip": 2
+     },
+     "box_after_click": {
+      "w": 361.2,
+      "h": 473.2
+     },
+     "button": {
+      "w": 154,
+      "h": 40
+     },
+     "max_text_lines": 4,
+     "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n收盤指數\n21,000.50 點\n漲跌點數\n-123.45 點\n（官方原值）\n開盤｜最高｜最低\n⬜ 無法判定\n資料日 2026-12-03\n抓取時間 2026-12-04 12:12（台北時間）\n來源：金融監督管理委員會證券期貨局 集中市場每日市場成交資訊（臺灣證券交易所）｜資料集 11672（https://data.gov.tw/dataset/11672）｜資料日 2026-12-03｜OGDL 第1版（https://data.gov.tw/license）\n僅開高低收，不含成交量金額。僅單日，不含走勢；成交量與成交金額單位官方未載，不顯示。",
+     "checks": {
+      "calls_before_click_is_0": true,
+      "upstream_calls_on_first_click_match_scenario": true,
+      "ohlc_line_matches_scenario": true,
       "second_click_adds_no_call": true,
       "navigation_roundtrip_adds_no_call": true,
       "result_gone_after_roundtrip": true,
@@ -1224,25 +1600,27 @@
     {
      "viewport": "1280",
      "scenario": "ok_neg",
+     "expected_calls_per_click": 2,
      "calls": {
       "before_click": 0,
-      "after_click1": 1,
-      "after_click2": 1,
-      "after_roundtrip": 1
+      "after_click1": 2,
+      "after_click2": 2,
+      "after_roundtrip": 2
      },
      "box_after_click": {
       "w": 1120,
-      "h": 326.1
+      "h": 405.6
      },
      "button": {
       "w": 154,
       "h": 40
      },
      "max_text_lines": 2,
-     "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n收盤指數\n21,000.50 點\n漲跌點數\n-123.45 點\n（官方原值）\n資料日 2026-12-02\n抓取時間 2026-12-03 21:50（台北時間）\n來源：金融監督管理委員會證券期貨局 集中市場每日市場成交資訊（臺灣證券交易所）｜資料集 11672（https://data.gov.tw/dataset/11672）｜資料日 2026-12-02｜OGDL 第1版（https://data.gov.tw/license）\n僅單日，不含走勢；成交量與成交金額單位官方未載，不顯示。",
+     "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n收盤指數\n21,000.50 點\n漲跌點數\n-123.45 點\n（官方原值）\n開盤 20,900.10｜最高 21,100.00｜最低 20,800.00\n資料日 2026-12-03\n抓取時間 2026-12-04 12:12（台北時間）\n來源：金融監督管理委員會證券期貨局 集中市場每日市場成交資訊（臺灣證券交易所）｜資料集 11672（https://data.gov.tw/dataset/11672）｜資料日 2026-12-03｜OGDL 第1版（https://data.gov.tw/license）\n來源：金融監督管理委員會證券期貨局 發行量加權股價指數歷史資料（臺灣證券交易所）｜資料集 11755（https://data.gov.tw/dataset/11755）｜資料日 2026-12-03｜OGDL 第1版（https://data.gov.tw/license）\n僅開高低收，不含成交量金額。僅單日，不含走勢；成交量與成交金額單位官方未載，不顯示。",
      "checks": {
       "calls_before_click_is_0": true,
-      "one_upstream_call_on_first_click": true,
+      "upstream_calls_on_first_click_match_scenario": true,
+      "ohlc_line_matches_scenario": true,
       "second_click_adds_no_call": true,
       "navigation_roundtrip_adds_no_call": true,
       "result_gone_after_roundtrip": true,
@@ -1261,25 +1639,27 @@
     {
      "viewport": "1280",
      "scenario": "ok_pos",
+     "expected_calls_per_click": 2,
      "calls": {
       "before_click": 0,
-      "after_click1": 1,
-      "after_click2": 1,
-      "after_roundtrip": 1
+      "after_click1": 2,
+      "after_click2": 2,
+      "after_roundtrip": 2
      },
      "box_after_click": {
       "w": 1120,
-      "h": 326.1
+      "h": 405.6
      },
      "button": {
       "w": 154,
       "h": 40
      },
      "max_text_lines": 2,
-     "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n收盤指數\n23,456.78 點\n漲跌點數\n1,234.56 點\n（官方原值）\n資料日 2026-12-02\n抓取時間 2026-12-03 21:50（台北時間）\n來源：金融監督管理委員會證券期貨局 集中市場每日市場成交資訊（臺灣證券交易所）｜資料集 11672（https://data.gov.tw/dataset/11672）｜資料日 2026-12-02｜OGDL 第1版（https://data.gov.tw/license）\n僅單日，不含走勢；成交量與成交金額單位官方未載，不顯示。",
+     "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n收盤指數\n23,456.78 點\n漲跌點數\n1,234.56 點\n（官方原值）\n開盤 22,300.10｜最高 23,500.00｜最低 22,200.00\n資料日 2026-12-03\n抓取時間 2026-12-04 12:12（台北時間）\n來源：金融監督管理委員會證券期貨局 集中市場每日市場成交資訊（臺灣證券交易所）｜資料集 11672（https://data.gov.tw/dataset/11672）｜資料日 2026-12-03｜OGDL 第1版（https://data.gov.tw/license）\n來源：金融監督管理委員會證券期貨局 發行量加權股價指數歷史資料（臺灣證券交易所）｜資料集 11755（https://data.gov.tw/dataset/11755）｜資料日 2026-12-03｜OGDL 第1版（https://data.gov.tw/license）\n僅開高低收，不含成交量金額。僅單日，不含走勢；成交量與成交金額單位官方未載，不顯示。",
      "checks": {
       "calls_before_click_is_0": true,
-      "one_upstream_call_on_first_click": true,
+      "upstream_calls_on_first_click_match_scenario": true,
+      "ohlc_line_matches_scenario": true,
       "second_click_adds_no_call": true,
       "navigation_roundtrip_adds_no_call": true,
       "result_gone_after_roundtrip": true,
@@ -1298,25 +1678,27 @@
     {
      "viewport": "1280",
      "scenario": "ok_big",
+     "expected_calls_per_click": 2,
      "calls": {
       "before_click": 0,
-      "after_click1": 1,
-      "after_click2": 1,
-      "after_roundtrip": 1
+      "after_click1": 2,
+      "after_click2": 2,
+      "after_roundtrip": 2
      },
      "box_after_click": {
       "w": 1120,
-      "h": 326.1
+      "h": 405.6
      },
      "button": {
       "w": 154,
       "h": 40
      },
      "max_text_lines": 2,
-     "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n收盤指數\n123,456.78 點\n漲跌點數\n-12,345.67 點\n（官方原值）\n資料日 2026-12-02\n抓取時間 2026-12-03 21:50（台北時間）\n來源：金融監督管理委員會證券期貨局 集中市場每日市場成交資訊（臺灣證券交易所）｜資料集 11672（https://data.gov.tw/dataset/11672）｜資料日 2026-12-02｜OGDL 第1版（https://data.gov.tw/license）\n僅單日，不含走勢；成交量與成交金額單位官方未載，不顯示。",
+     "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n收盤指數\n123,456.78 點\n漲跌點數\n-12,345.67 點\n（官方原值）\n開盤 124,000.10｜最高 125,000.00｜最低 123,000.00\n資料日 2026-12-03\n抓取時間 2026-12-04 12:12（台北時間）\n來源：金融監督管理委員會證券期貨局 集中市場每日市場成交資訊（臺灣證券交易所）｜資料集 11672（https://data.gov.tw/dataset/11672）｜資料日 2026-12-03｜OGDL 第1版（https://data.gov.tw/license）\n來源：金融監督管理委員會證券期貨局 發行量加權股價指數歷史資料（臺灣證券交易所）｜資料集 11755（https://data.gov.tw/dataset/11755）｜資料日 2026-12-03｜OGDL 第1版（https://data.gov.tw/license）\n僅開高低收，不含成交量金額。僅單日，不含走勢；成交量與成交金額單位官方未載，不顯示。",
      "checks": {
       "calls_before_click_is_0": true,
-      "one_upstream_call_on_first_click": true,
+      "upstream_calls_on_first_click_match_scenario": true,
+      "ohlc_line_matches_scenario": true,
       "second_click_adds_no_call": true,
       "navigation_roundtrip_adds_no_call": true,
       "result_gone_after_roundtrip": true,
@@ -1335,25 +1717,27 @@
     {
      "viewport": "1280",
      "scenario": "stale",
+     "expected_calls_per_click": 2,
      "calls": {
       "before_click": 0,
-      "after_click1": 1,
-      "after_click2": 1,
-      "after_roundtrip": 1
+      "after_click1": 2,
+      "after_click2": 2,
+      "after_roundtrip": 2
      },
      "box_after_click": {
       "w": 1120,
-      "h": 328.3
+      "h": 407.8
      },
      "button": {
       "w": 154,
       "h": 40
      },
      "max_text_lines": 2,
-     "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n收盤指數\n21,000.50 點\n漲跌點數\n-123.45 點\n（官方原值）\n資料日 2026-10-23\n抓取時間 2026-12-03 21:50（台北時間）\n⚠ 過期 41 天\n來源：金融監督管理委員會證券期貨局 集中市場每日市場成交資訊（臺灣證券交易所）｜資料集 11672（https://data.gov.tw/dataset/11672）｜資料日 2026-10-23｜OGDL 第1版（https://data.gov.tw/license）\n僅單日，不含走勢；成交量與成交金額單位官方未載，不顯示。",
+     "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n收盤指數\n21,000.50 點\n漲跌點數\n-123.45 點\n（官方原值）\n開盤 20,900.10｜最高 21,100.00｜最低 20,800.00\n資料日 2026-10-23\n抓取時間 2026-12-04 12:12（台北時間）\n⚠ 過期 42 天\n來源：金融監督管理委員會證券期貨局 集中市場每日市場成交資訊（臺灣證券交易所）｜資料集 11672（https://data.gov.tw/dataset/11672）｜資料日 2026-10-23｜OGDL 第1版（https://data.gov.tw/license）\n來源：金融監督管理委員會證券期貨局 發行量加權股價指數歷史資料（臺灣證券交易所）｜資料集 11755（https://data.gov.tw/dataset/11755）｜資料日 2026-10-23｜OGDL 第1版（https://data.gov.tw/license）\n僅開高低收，不含成交量金額。僅單日，不含走勢；成交量與成交金額單位官方未載，不顯示。",
      "checks": {
       "calls_before_click_is_0": true,
-      "one_upstream_call_on_first_click": true,
+      "upstream_calls_on_first_click_match_scenario": true,
+      "ohlc_line_matches_scenario": true,
       "second_click_adds_no_call": true,
       "navigation_roundtrip_adds_no_call": true,
       "result_gone_after_roundtrip": true,
@@ -1372,6 +1756,7 @@
     {
      "viewport": "1280",
      "scenario": "no_data",
+     "expected_calls_per_click": 1,
      "calls": {
       "before_click": 0,
       "after_click1": 1,
@@ -1390,7 +1775,8 @@
      "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n⬜ 資料未備",
      "checks": {
       "calls_before_click_is_0": true,
-      "one_upstream_call_on_first_click": true,
+      "upstream_calls_on_first_click_match_scenario": true,
+      "ohlc_line_matches_scenario": true,
       "second_click_adds_no_call": true,
       "navigation_roundtrip_adds_no_call": true,
       "result_gone_after_roundtrip": true,
@@ -1409,6 +1795,7 @@
     {
      "viewport": "1280",
      "scenario": "failed",
+     "expected_calls_per_click": 1,
      "calls": {
       "before_click": 0,
       "after_click1": 1,
@@ -1427,7 +1814,8 @@
      "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n讀取失敗",
      "checks": {
       "calls_before_click_is_0": true,
-      "one_upstream_call_on_first_click": true,
+      "upstream_calls_on_first_click_match_scenario": true,
+      "ohlc_line_matches_scenario": true,
       "second_click_adds_no_call": true,
       "navigation_roundtrip_adds_no_call": true,
       "result_gone_after_roundtrip": true,
@@ -1446,6 +1834,7 @@
     {
      "viewport": "1280",
      "scenario": "rejected",
+     "expected_calls_per_click": 1,
      "calls": {
       "before_click": 0,
       "after_click1": 1,
@@ -1464,7 +1853,8 @@
      "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n讀取失敗",
      "checks": {
       "calls_before_click_is_0": true,
-      "one_upstream_call_on_first_click": true,
+      "upstream_calls_on_first_click_match_scenario": true,
+      "ohlc_line_matches_scenario": true,
       "second_click_adds_no_call": true,
       "navigation_roundtrip_adds_no_call": true,
       "result_gone_after_roundtrip": true,
@@ -1483,6 +1873,7 @@
     {
      "viewport": "1280",
      "scenario": "invalid",
+     "expected_calls_per_click": 1,
      "calls": {
       "before_click": 0,
       "after_click1": 1,
@@ -1501,7 +1892,86 @@
      "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n⬜ 無法判定",
      "checks": {
       "calls_before_click_is_0": true,
-      "one_upstream_call_on_first_click": true,
+      "upstream_calls_on_first_click_match_scenario": true,
+      "ohlc_line_matches_scenario": true,
+      "second_click_adds_no_call": true,
+      "navigation_roundtrip_adds_no_call": true,
+      "result_gone_after_roundtrip": true,
+      "no_document_overflow": true,
+      "box_inside_viewport": true,
+      "no_clipped_elements": true,
+      "no_text_overflow": true,
+      "no_overlap_with_neighbours": true,
+      "after_core_cards_before_onebrain": true,
+      "no_html_links_in_block": true,
+      "single_block_single_onebrain": true,
+      "button_present_before_click": true
+     },
+     "all_checks_pass": true
+    },
+    {
+     "viewport": "1280",
+     "scenario": "ohlc_failed",
+     "expected_calls_per_click": 2,
+     "calls": {
+      "before_click": 0,
+      "after_click1": 2,
+      "after_click2": 2,
+      "after_roundtrip": 2
+     },
+     "box_after_click": {
+      "w": 1120,
+      "h": 386.2
+     },
+     "button": {
+      "w": 154,
+      "h": 40
+     },
+     "max_text_lines": 2,
+     "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n收盤指數\n21,000.50 點\n漲跌點數\n-123.45 點\n（官方原值）\n開盤｜最高｜最低\n⬜ 無法判定\n資料日 2026-12-03\n抓取時間 2026-12-04 12:13（台北時間）\n來源：金融監督管理委員會證券期貨局 集中市場每日市場成交資訊（臺灣證券交易所）｜資料集 11672（https://data.gov.tw/dataset/11672）｜資料日 2026-12-03｜OGDL 第1版（https://data.gov.tw/license）\n僅開高低收，不含成交量金額。僅單日，不含走勢；成交量與成交金額單位官方未載，不顯示。",
+     "checks": {
+      "calls_before_click_is_0": true,
+      "upstream_calls_on_first_click_match_scenario": true,
+      "ohlc_line_matches_scenario": true,
+      "second_click_adds_no_call": true,
+      "navigation_roundtrip_adds_no_call": true,
+      "result_gone_after_roundtrip": true,
+      "no_document_overflow": true,
+      "box_inside_viewport": true,
+      "no_clipped_elements": true,
+      "no_text_overflow": true,
+      "no_overlap_with_neighbours": true,
+      "after_core_cards_before_onebrain": true,
+      "no_html_links_in_block": true,
+      "single_block_single_onebrain": true,
+      "button_present_before_click": true
+     },
+     "all_checks_pass": true
+    },
+    {
+     "viewport": "1280",
+     "scenario": "ohlc_mismatch",
+     "expected_calls_per_click": 2,
+     "calls": {
+      "before_click": 0,
+      "after_click1": 2,
+      "after_click2": 2,
+      "after_roundtrip": 2
+     },
+     "box_after_click": {
+      "w": 1120,
+      "h": 386.2
+     },
+     "button": {
+      "w": 154,
+      "h": 40
+     },
+     "max_text_lines": 2,
+     "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n收盤指數\n21,000.50 點\n漲跌點數\n-123.45 點\n（官方原值）\n開盤｜最高｜最低\n⬜ 無法判定\n資料日 2026-12-03\n抓取時間 2026-12-04 12:13（台北時間）\n來源：金融監督管理委員會證券期貨局 集中市場每日市場成交資訊（臺灣證券交易所）｜資料集 11672（https://data.gov.tw/dataset/11672）｜資料日 2026-12-03｜OGDL 第1版（https://data.gov.tw/license）\n僅開高低收，不含成交量金額。僅單日，不含走勢；成交量與成交金額單位官方未載，不顯示。",
+     "checks": {
+      "calls_before_click_is_0": true,
+      "upstream_calls_on_first_click_match_scenario": true,
+      "ohlc_line_matches_scenario": true,
       "second_click_adds_no_call": true,
       "navigation_roundtrip_adds_no_call": true,
       "result_gone_after_roundtrip": true,
@@ -1520,25 +1990,27 @@
     {
      "viewport": "1440",
      "scenario": "ok_neg",
+     "expected_calls_per_click": 2,
      "calls": {
       "before_click": 0,
-      "after_click1": 1,
-      "after_click2": 1,
-      "after_roundtrip": 1
+      "after_click1": 2,
+      "after_click2": 2,
+      "after_roundtrip": 2
      },
      "box_after_click": {
       "w": 1280,
-      "h": 305.6
+      "h": 364.7
      },
      "button": {
       "w": 154,
       "h": 40
      },
      "max_text_lines": 1,
-     "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n收盤指數\n21,000.50 點\n漲跌點數\n-123.45 點\n（官方原值）\n資料日 2026-12-02\n抓取時間 2026-12-03 21:51（台北時間）\n來源：金融監督管理委員會證券期貨局 集中市場每日市場成交資訊（臺灣證券交易所）｜資料集 11672（https://data.gov.tw/dataset/11672）｜資料日 2026-12-02｜OGDL 第1版（https://data.gov.tw/license）\n僅單日，不含走勢；成交量與成交金額單位官方未載，不顯示。",
+     "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n收盤指數\n21,000.50 點\n漲跌點數\n-123.45 點\n（官方原值）\n開盤 20,900.10｜最高 21,100.00｜最低 20,800.00\n資料日 2026-12-03\n抓取時間 2026-12-04 12:13（台北時間）\n來源：金融監督管理委員會證券期貨局 集中市場每日市場成交資訊（臺灣證券交易所）｜資料集 11672（https://data.gov.tw/dataset/11672）｜資料日 2026-12-03｜OGDL 第1版（https://data.gov.tw/license）\n來源：金融監督管理委員會證券期貨局 發行量加權股價指數歷史資料（臺灣證券交易所）｜資料集 11755（https://data.gov.tw/dataset/11755）｜資料日 2026-12-03｜OGDL 第1版（https://data.gov.tw/license）\n僅開高低收，不含成交量金額。僅單日，不含走勢；成交量與成交金額單位官方未載，不顯示。",
      "checks": {
       "calls_before_click_is_0": true,
-      "one_upstream_call_on_first_click": true,
+      "upstream_calls_on_first_click_match_scenario": true,
+      "ohlc_line_matches_scenario": true,
       "second_click_adds_no_call": true,
       "navigation_roundtrip_adds_no_call": true,
       "result_gone_after_roundtrip": true,
@@ -1557,25 +2029,27 @@
     {
      "viewport": "1440",
      "scenario": "ok_pos",
+     "expected_calls_per_click": 2,
      "calls": {
       "before_click": 0,
-      "after_click1": 1,
-      "after_click2": 1,
-      "after_roundtrip": 1
+      "after_click1": 2,
+      "after_click2": 2,
+      "after_roundtrip": 2
      },
      "box_after_click": {
       "w": 1280,
-      "h": 305.6
+      "h": 364.7
      },
      "button": {
       "w": 154,
       "h": 40
      },
      "max_text_lines": 1,
-     "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n收盤指數\n23,456.78 點\n漲跌點數\n1,234.56 點\n（官方原值）\n資料日 2026-12-02\n抓取時間 2026-12-03 21:51（台北時間）\n來源：金融監督管理委員會證券期貨局 集中市場每日市場成交資訊（臺灣證券交易所）｜資料集 11672（https://data.gov.tw/dataset/11672）｜資料日 2026-12-02｜OGDL 第1版（https://data.gov.tw/license）\n僅單日，不含走勢；成交量與成交金額單位官方未載，不顯示。",
+     "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n收盤指數\n23,456.78 點\n漲跌點數\n1,234.56 點\n（官方原值）\n開盤 22,300.10｜最高 23,500.00｜最低 22,200.00\n資料日 2026-12-03\n抓取時間 2026-12-04 12:13（台北時間）\n來源：金融監督管理委員會證券期貨局 集中市場每日市場成交資訊（臺灣證券交易所）｜資料集 11672（https://data.gov.tw/dataset/11672）｜資料日 2026-12-03｜OGDL 第1版（https://data.gov.tw/license）\n來源：金融監督管理委員會證券期貨局 發行量加權股價指數歷史資料（臺灣證券交易所）｜資料集 11755（https://data.gov.tw/dataset/11755）｜資料日 2026-12-03｜OGDL 第1版（https://data.gov.tw/license）\n僅開高低收，不含成交量金額。僅單日，不含走勢；成交量與成交金額單位官方未載，不顯示。",
      "checks": {
       "calls_before_click_is_0": true,
-      "one_upstream_call_on_first_click": true,
+      "upstream_calls_on_first_click_match_scenario": true,
+      "ohlc_line_matches_scenario": true,
       "second_click_adds_no_call": true,
       "navigation_roundtrip_adds_no_call": true,
       "result_gone_after_roundtrip": true,
@@ -1594,25 +2068,27 @@
     {
      "viewport": "1440",
      "scenario": "ok_big",
+     "expected_calls_per_click": 2,
      "calls": {
       "before_click": 0,
-      "after_click1": 1,
-      "after_click2": 1,
-      "after_roundtrip": 1
+      "after_click1": 2,
+      "after_click2": 2,
+      "after_roundtrip": 2
      },
      "box_after_click": {
       "w": 1280,
-      "h": 305.6
+      "h": 364.7
      },
      "button": {
       "w": 154,
       "h": 40
      },
      "max_text_lines": 1,
-     "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n收盤指數\n123,456.78 點\n漲跌點數\n-12,345.67 點\n（官方原值）\n資料日 2026-12-02\n抓取時間 2026-12-03 21:51（台北時間）\n來源：金融監督管理委員會證券期貨局 集中市場每日市場成交資訊（臺灣證券交易所）｜資料集 11672（https://data.gov.tw/dataset/11672）｜資料日 2026-12-02｜OGDL 第1版（https://data.gov.tw/license）\n僅單日，不含走勢；成交量與成交金額單位官方未載，不顯示。",
+     "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n收盤指數\n123,456.78 點\n漲跌點數\n-12,345.67 點\n（官方原值）\n開盤 124,000.10｜最高 125,000.00｜最低 123,000.00\n資料日 2026-12-03\n抓取時間 2026-12-04 12:13（台北時間）\n來源：金融監督管理委員會證券期貨局 集中市場每日市場成交資訊（臺灣證券交易所）｜資料集 11672（https://data.gov.tw/dataset/11672）｜資料日 2026-12-03｜OGDL 第1版（https://data.gov.tw/license）\n來源：金融監督管理委員會證券期貨局 發行量加權股價指數歷史資料（臺灣證券交易所）｜資料集 11755（https://data.gov.tw/dataset/11755）｜資料日 2026-12-03｜OGDL 第1版（https://data.gov.tw/license）\n僅開高低收，不含成交量金額。僅單日，不含走勢；成交量與成交金額單位官方未載，不顯示。",
      "checks": {
       "calls_before_click_is_0": true,
-      "one_upstream_call_on_first_click": true,
+      "upstream_calls_on_first_click_match_scenario": true,
+      "ohlc_line_matches_scenario": true,
       "second_click_adds_no_call": true,
       "navigation_roundtrip_adds_no_call": true,
       "result_gone_after_roundtrip": true,
@@ -1631,25 +2107,27 @@
     {
      "viewport": "1440",
      "scenario": "stale",
+     "expected_calls_per_click": 2,
      "calls": {
       "before_click": 0,
-      "after_click1": 1,
-      "after_click2": 1,
-      "after_roundtrip": 1
+      "after_click1": 2,
+      "after_click2": 2,
+      "after_roundtrip": 2
      },
      "box_after_click": {
       "w": 1280,
-      "h": 307.8
+      "h": 366.9
      },
      "button": {
       "w": 154,
       "h": 40
      },
      "max_text_lines": 1,
-     "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n收盤指數\n21,000.50 點\n漲跌點數\n-123.45 點\n（官方原值）\n資料日 2026-10-23\n抓取時間 2026-12-03 21:51（台北時間）\n⚠ 過期 41 天\n來源：金融監督管理委員會證券期貨局 集中市場每日市場成交資訊（臺灣證券交易所）｜資料集 11672（https://data.gov.tw/dataset/11672）｜資料日 2026-10-23｜OGDL 第1版（https://data.gov.tw/license）\n僅單日，不含走勢；成交量與成交金額單位官方未載，不顯示。",
+     "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n收盤指數\n21,000.50 點\n漲跌點數\n-123.45 點\n（官方原值）\n開盤 20,900.10｜最高 21,100.00｜最低 20,800.00\n資料日 2026-10-23\n抓取時間 2026-12-04 12:13（台北時間）\n⚠ 過期 42 天\n來源：金融監督管理委員會證券期貨局 集中市場每日市場成交資訊（臺灣證券交易所）｜資料集 11672（https://data.gov.tw/dataset/11672）｜資料日 2026-10-23｜OGDL 第1版（https://data.gov.tw/license）\n來源：金融監督管理委員會證券期貨局 發行量加權股價指數歷史資料（臺灣證券交易所）｜資料集 11755（https://data.gov.tw/dataset/11755）｜資料日 2026-10-23｜OGDL 第1版（https://data.gov.tw/license）\n僅開高低收，不含成交量金額。僅單日，不含走勢；成交量與成交金額單位官方未載，不顯示。",
      "checks": {
       "calls_before_click_is_0": true,
-      "one_upstream_call_on_first_click": true,
+      "upstream_calls_on_first_click_match_scenario": true,
+      "ohlc_line_matches_scenario": true,
       "second_click_adds_no_call": true,
       "navigation_roundtrip_adds_no_call": true,
       "result_gone_after_roundtrip": true,
@@ -1668,6 +2146,7 @@
     {
      "viewport": "1440",
      "scenario": "no_data",
+     "expected_calls_per_click": 1,
      "calls": {
       "before_click": 0,
       "after_click1": 1,
@@ -1686,7 +2165,8 @@
      "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n⬜ 資料未備",
      "checks": {
       "calls_before_click_is_0": true,
-      "one_upstream_call_on_first_click": true,
+      "upstream_calls_on_first_click_match_scenario": true,
+      "ohlc_line_matches_scenario": true,
       "second_click_adds_no_call": true,
       "navigation_roundtrip_adds_no_call": true,
       "result_gone_after_roundtrip": true,
@@ -1705,6 +2185,7 @@
     {
      "viewport": "1440",
      "scenario": "failed",
+     "expected_calls_per_click": 1,
      "calls": {
       "before_click": 0,
       "after_click1": 1,
@@ -1723,7 +2204,8 @@
      "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n讀取失敗",
      "checks": {
       "calls_before_click_is_0": true,
-      "one_upstream_call_on_first_click": true,
+      "upstream_calls_on_first_click_match_scenario": true,
+      "ohlc_line_matches_scenario": true,
       "second_click_adds_no_call": true,
       "navigation_roundtrip_adds_no_call": true,
       "result_gone_after_roundtrip": true,
@@ -1742,6 +2224,7 @@
     {
      "viewport": "1440",
      "scenario": "rejected",
+     "expected_calls_per_click": 1,
      "calls": {
       "before_click": 0,
       "after_click1": 1,
@@ -1760,7 +2243,8 @@
      "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n讀取失敗",
      "checks": {
       "calls_before_click_is_0": true,
-      "one_upstream_call_on_first_click": true,
+      "upstream_calls_on_first_click_match_scenario": true,
+      "ohlc_line_matches_scenario": true,
       "second_click_adds_no_call": true,
       "navigation_roundtrip_adds_no_call": true,
       "result_gone_after_roundtrip": true,
@@ -1779,6 +2263,7 @@
     {
      "viewport": "1440",
      "scenario": "invalid",
+     "expected_calls_per_click": 1,
      "calls": {
       "before_click": 0,
       "after_click1": 1,
@@ -1797,7 +2282,86 @@
      "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n⬜ 無法判定",
      "checks": {
       "calls_before_click_is_0": true,
-      "one_upstream_call_on_first_click": true,
+      "upstream_calls_on_first_click_match_scenario": true,
+      "ohlc_line_matches_scenario": true,
+      "second_click_adds_no_call": true,
+      "navigation_roundtrip_adds_no_call": true,
+      "result_gone_after_roundtrip": true,
+      "no_document_overflow": true,
+      "box_inside_viewport": true,
+      "no_clipped_elements": true,
+      "no_text_overflow": true,
+      "no_overlap_with_neighbours": true,
+      "after_core_cards_before_onebrain": true,
+      "no_html_links_in_block": true,
+      "single_block_single_onebrain": true,
+      "button_present_before_click": true
+     },
+     "all_checks_pass": true
+    },
+    {
+     "viewport": "1440",
+     "scenario": "ohlc_failed",
+     "expected_calls_per_click": 2,
+     "calls": {
+      "before_click": 0,
+      "after_click1": 2,
+      "after_click2": 2,
+      "after_roundtrip": 2
+     },
+     "box_after_click": {
+      "w": 1280,
+      "h": 365.8
+     },
+     "button": {
+      "w": 154,
+      "h": 40
+     },
+     "max_text_lines": 1,
+     "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n收盤指數\n21,000.50 點\n漲跌點數\n-123.45 點\n（官方原值）\n開盤｜最高｜最低\n⬜ 無法判定\n資料日 2026-12-03\n抓取時間 2026-12-04 12:14（台北時間）\n來源：金融監督管理委員會證券期貨局 集中市場每日市場成交資訊（臺灣證券交易所）｜資料集 11672（https://data.gov.tw/dataset/11672）｜資料日 2026-12-03｜OGDL 第1版（https://data.gov.tw/license）\n僅開高低收，不含成交量金額。僅單日，不含走勢；成交量與成交金額單位官方未載，不顯示。",
+     "checks": {
+      "calls_before_click_is_0": true,
+      "upstream_calls_on_first_click_match_scenario": true,
+      "ohlc_line_matches_scenario": true,
+      "second_click_adds_no_call": true,
+      "navigation_roundtrip_adds_no_call": true,
+      "result_gone_after_roundtrip": true,
+      "no_document_overflow": true,
+      "box_inside_viewport": true,
+      "no_clipped_elements": true,
+      "no_text_overflow": true,
+      "no_overlap_with_neighbours": true,
+      "after_core_cards_before_onebrain": true,
+      "no_html_links_in_block": true,
+      "single_block_single_onebrain": true,
+      "button_present_before_click": true
+     },
+     "all_checks_pass": true
+    },
+    {
+     "viewport": "1440",
+     "scenario": "ohlc_mismatch",
+     "expected_calls_per_click": 2,
+     "calls": {
+      "before_click": 0,
+      "after_click1": 2,
+      "after_click2": 2,
+      "after_roundtrip": 2
+     },
+     "box_after_click": {
+      "w": 1280,
+      "h": 365.8
+     },
+     "button": {
+      "w": 154,
+      "h": 40
+     },
+     "max_text_lines": 1,
+     "result_text": "大盤當日資料（證交所開放資料，僅本機單次讀取）\n\n讀取一次大盤資料\n\n收盤指數\n21,000.50 點\n漲跌點數\n-123.45 點\n（官方原值）\n開盤｜最高｜最低\n⬜ 無法判定\n資料日 2026-12-03\n抓取時間 2026-12-04 12:14（台北時間）\n來源：金融監督管理委員會證券期貨局 集中市場每日市場成交資訊（臺灣證券交易所）｜資料集 11672（https://data.gov.tw/dataset/11672）｜資料日 2026-12-03｜OGDL 第1版（https://data.gov.tw/license）\n僅開高低收，不含成交量金額。僅單日，不含走勢；成交量與成交金額單位官方未載，不顯示。",
+     "checks": {
+      "calls_before_click_is_0": true,
+      "upstream_calls_on_first_click_match_scenario": true,
+      "ohlc_line_matches_scenario": true,
       "second_click_adds_no_call": true,
       "navigation_roundtrip_adds_no_call": true,
       "result_gone_after_roundtrip": true,

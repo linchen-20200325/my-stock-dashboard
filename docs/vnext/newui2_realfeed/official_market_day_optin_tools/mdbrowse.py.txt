@@ -27,7 +27,7 @@ for _ in range(120):
     except Exception: time.sleep(0.5)
 
 VPS = {"390": (390, 844), "1280": (1280, 900), "1440": (1440, 900)}
-SCENS = ["ok_neg", "ok_pos", "ok_big", "stale", "no_data", "failed", "rejected", "invalid"]
+SCENS = ["ok_neg", "ok_pos", "ok_big", "stale", "no_data", "failed", "rejected", "invalid", "ohlc_failed", "ohlc_mismatch"]   # O-1b：後兩個＝開高低收端點失敗／同日收盤對帳不符
 if FLAGOFF or GATECLOSED: SCENS = ["ok_neg"]
 aborted = []; res = []
 

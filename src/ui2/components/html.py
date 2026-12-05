@@ -235,6 +235,19 @@ def official_market_day_unavailable_html() -> str:
             f'{official_market_day_unavailable_note_html()}</div>')
 
 
+def _official_market_day_ohlc_html(vm: _MD.OfficialMarketDayVM) -> tuple[str, str]:
+    """O-1b 第二行與其來源列（只在收盤有值態呼叫）。`ohlc_state` 為 OK → 一行「開盤 xx｜最高 xx｜最低 xx」（官方原值）＋11755 候選顯名列；
+    其餘（預設）→ 同一標籤旁一個既有的「⬜ 無法判定」灰 chip、**沒有**來源列、⛔ 任何數字（對帳失敗／任一端點失敗都走這裡；收盤行不受影響）。⛔ 成交量／成交金額。"""
+    if vm.ohlc_state is FieldState.OK:
+        values = _MD.TEXT_OHLC_VALUES_FMT.format(open=vm.open_text or "", high=vm.high_text or "", low=vm.low_text or "")
+        row = (f'<div class="ui2-row" data-ui2-md-field="ohlc"><div class="ui2-row__body">'
+               f'<span class="ui2-row__value" data-ui2-md-ohlc="values">{escape(values)}</span></div></div>')      # 線框「開盤 xx｜最高 xx｜最低 xx」整行
+        source = f'<div class="ui2-row__detail" data-ui2-md-field="source_ohlc">{escape(vm.ohlc_source_text or "")}</div>'
+        return row, source
+    chip = chip_html(_MD.TEXT_STATE_UNDETERMINABLE, STATE_TONE[JudgementState.UNDETERMINABLE], axis="judgement", state=vm.ohlc_state.value)
+    return _md_row("ohlc", _MD.TEXT_OHLC_LABEL, f'<span data-ui2-md-ohlc="undeterminable">{chip}</span>'), ""
+
+
 def official_market_day_vm_html(vm: _MD.OfficialMarketDayVM) -> str:
     """按下按鈕那一輪的結果（純呈現；**不含標題**——標題與按鈕由 view 先畫）。有值態：收盤／漲跌點數（官方數值）／資料日＋抓取時間（逾期標示在此列）／來源顯名（兩個核准網址是可見純文字；DEC-146 禁 raw `<a>`）／僅單日說明。
     缺值／失敗／無法判定：只畫一個狀態 chip（灰／紅沿 `STATE_TONE`；紅只給系統真出錯），⛔ 任何數字。"""
@@ -249,6 +262,7 @@ def official_market_day_vm_html(vm: _MD.OfficialMarketDayVM) -> str:
     change = _md_row("change", _MD.TEXT_CHANGE_LABEL,
                      f'<span class="ui2-row__value">{escape(vm.change_text or "")} {unit}</span>'
                      f'<span class="ui2-row__detail">{escape(_MD.TEXT_CHANGE_SUFFIX)}</span>')
+    ohlc, ohlc_source = _official_market_day_ohlc_html(vm)            # O-1b：第二行「開盤｜最高｜最低」（獨立欄位組；對帳失敗只影響這一行，收盤行照舊）
     stale = ""
     if vm.state is FieldState.STALE:
         stale = chip_html(vm.status_text or "", STATE_TONE[FieldState.STALE], axis="data", state=state_attr)
@@ -260,7 +274,7 @@ def official_market_day_vm_html(vm: _MD.OfficialMarketDayVM) -> str:
     source = f'<div class="ui2-row__detail" data-ui2-md-field="source">{escape(vm.source_text or "")}</div>'
     note = f'<div class="ui2-row__detail" data-ui2-md="scope">{escape(_MD.TEXT_SCOPE_NOTE)}</div>'
     return (f'<div data-ui2-md-result="1" data-ui2-md-state="{escape(state_attr)}">'
-            f'{close}{change}{when}{source}{note}</div>')
+            f'{close}{change}{ohlc}{when}{source}{ohlc_source}{note}</div>')
 
 
 def first_screen_html(fs: FirstScreenVM, *, cta_first: bool = False) -> str:

@@ -5,8 +5,9 @@ R23.159：客戶核准的只有「官方 API 取得方向及單次合法真資�
 `src/services/official_market_day_service.py`（L3 薄服務）**。原「零 caller」守衛因此改為「**恰一個核准 caller＋AST 形狀鎖**」：
 - 除兩個 L1 檔本身與**那一個核准 caller** 外，任何 production 檔（`src`／`shared`／`scripts`／`infra`／`mcp_server`／`tools`、repo 根 `*.py*`、workflows）
   都不得引用它們（模組名與專屬符號文字掃描、AST import 掃描——**一字未放寬**；`EXTRA_TOKENS` 含 `MI_5MINS_HIST` 仍擋住其他所有檔）；
-- 核准 caller 的形狀被鎖死：只能 import 白名單名稱、只能**恰一次**呼叫 `fetch_endpoint(ENDPOINT_FMTQIK, …)`、只能**恰一次**呼叫 `result_from_fetch`，
-  不得出現開高低收端點（`mi_5mins_hist`）、`pair_facts_and_ohlc` 等 O-1b 範圍字樣，不得 import streamlit／pandas／proxy 或碰檔案／print；
+- 核准 caller 的形狀被鎖死：只能 import 白名單名稱、只能**恰兩次**呼叫 `fetch_endpoint`（各以 `ENDPOINT_FMTQIK`／`ENDPOINT_MI_5MINS_HIST` 為唯一位置參數、零 keyword）、
+  只能**恰兩次**呼叫 `result_from_fetch`、**恰一次**呼叫 `pair_facts_and_ohlc`（O-1b；客戶 r19 c7396754377 核准兩端點各 1 請求、總 2 次；**精確差額**，其餘一字未放寬），
+  不得出現第三個端點／`url_mi_5mins`／`indexohlcrow` 等字樣，不得 import streamlit／pandas／proxy 或碰檔案／print；
 - 核准 caller 本身只能被 `app_ui2.py`（精確路徑）引用；其餘 production 檔一律不得提到它。
 兩個 L1 檔仍不得走 barrel／`@monitored`／快取／落盤；新檔不得含既有 production 文字守衛所禁的識別字。
 負控：對 tmp 根餵入各種假 caller 變體，證明守衛「必紅」（不改真檔）。
@@ -414,14 +415,20 @@ class TestScopeOfTheTwoFiles:
 # ═════════════════════ R23.162：核准 caller 的 AST 形狀鎖 ═════════════════════
 #: 核准 caller 允許的 import（模組 → 名稱集合；只准 `from X import a, b`，⛔ `import X`／萬用字元／別名／相對 import）。
 APPROVED_CALLER_IMPORTS: dict[str, frozenset[str]] = {
-    "src.data.stock.twse_market_day": frozenset({"ENDPOINT_FMTQIK", "STATE_FETCH_FAILED", "STATE_NO_DATA", "STATE_OK",
-                                                 "TwseMarketDayResult", "result_from_fetch"}),
+    "src.data.stock.twse_market_day": frozenset({"ENDPOINT_FMTQIK", "ENDPOINT_MI_5MINS_HIST", "STATE_FETCH_FAILED", "STATE_NO_DATA", "STATE_OK",
+                                                 "TwseMarketDayResult", "pair_facts_and_ohlc", "result_from_fetch"}),
     "src.data.stock.twse_openapi_client": frozenset({"COOLDOWN_MAX_SECONDS", "ERR_REJECTED", "fetch_endpoint"}),   # 前兩個是常數（L1 冷卻上限、當日停止的失敗短碼），非呼叫點
 }
-#: 核准 caller 的任何位置（含 docstring／註解）都不得出現：O-1b（開高低收端點）、兩端點配對、第二個端點。大小寫不拘。
-APPROVED_CALLER_FORBIDDEN_TEXT = ("mi_5mins", "pair_facts_and_ohlc", "parse_mi_5mins_hist", "indexohlcrow", "url_mi_5mins",
+#: 核准 caller 的任何位置（含 docstring／註解）都不得出現：開高低收端點的 URL 常數與列型別（L3 只經 `fetch_endpoint`／`result_from_fetch`／`pair_facts_and_ohlc` 取得）、既有本機查詢服務的識別字、落盤字樣。大小寫不拘。
+#: O-1b（r19）精確差額：原清單的 `mi_5mins`／`pair_facts_and_ohlc`／`parse_mi_5mins_hist` 三項移除（兩端點與配對現屬核准範圍）；其餘一項未動。
+#: `parse_mi_5mins_hist` 的禁令**不是**消失而是改由 AST 層維持：不在 import 白名單（import_name_not_allowed）且列入 `APPROVED_CALLER_BANNED_NAMES`（任何 Name／Attribute 取用都紅）。
+APPROVED_CALLER_FORBIDDEN_TEXT = ("indexohlcrow", "url_mi_5mins",
                                   "run_local_lookup", "stock_local_lookup_service", "ui2_local_ohlcv_dir", "ui2_local_finmind",
                                   "data_cache", "to_parquet", "read_csv")
+#: 即使不在 import 白名單也要在 AST 層直接禁止的名稱（Name／Attribute 取用）；O-1b 之後唯一需要這層的是 `parse_mi_5mins_hist`（見上）與 L1 的列型別／網址常數。
+APPROVED_CALLER_BANNED_NAMES = frozenset({"parse_mi_5mins_hist", "parse_fmtqik", "parse_market_day", "IndexOhlcRow", "URL_MI_5MINS_HIST", "ALLOWED_URLS"})
+#: 核准的兩個 `fetch_endpoint` 呼叫：恰這兩個端點常數各一次（以排序後的名稱比對）。
+APPROVED_FETCH_ENDPOINT_ARGS = ("ENDPOINT_FMTQIK", "ENDPOINT_MI_5MINS_HIST")
 APPROVED_CALLER_BANNED_IMPORT_ROOTS = frozenset({"streamlit", "pandas", "numpy", "requests", "yfinance", "FinMind", "socket", "urllib",
                                                  "http", "subprocess", "sqlite3", "shutil", "tempfile", "logging", "importlib"})
 
@@ -457,18 +464,27 @@ def check_approved_caller_shape(source: str) -> list[str]:
                         bad.append(f"import_name_not_allowed:{mod}.{a.name}")
                     imported.setdefault(mod, set()).add(a.name)
     fetch_calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "fetch_endpoint"]
-    if len(fetch_calls) != 1:
+    if len(fetch_calls) != len(APPROVED_FETCH_ENDPOINT_ARGS):          # O-1b：恰兩次（各端點一次）
         bad.append(f"fetch_endpoint_call_count={len(fetch_calls)}")
+    got_args: list[str] = []
     for c in fetch_calls:
-        first_ok = len(c.args) == 1 and isinstance(c.args[0], ast.Name) and c.args[0].id == "ENDPOINT_FMTQIK"
+        first_ok = len(c.args) == 1 and isinstance(c.args[0], ast.Name) and c.args[0].id in APPROVED_FETCH_ENDPOINT_ARGS
         if not first_ok:
-            bad.append("fetch_endpoint_must_be_called_with_exactly_ENDPOINT_FMTQIK_as_its_only_positional_argument")
-        if c.keywords:                                         # R23.169 4：零關鍵字——呼叫形狀固定為 `fetch_endpoint(ENDPOINT_FMTQIK)`（測試注入走 L1 模組級替換點，不走參數）
+            bad.append("fetch_endpoint_must_be_called_with_exactly_an_approved_endpoint_constant_as_its_only_positional_argument")
+        else:
+            got_args.append(c.args[0].id)
+        if c.keywords:                                         # R23.169 4：零關鍵字——呼叫形狀固定為 `fetch_endpoint(ENDPOINT_*)`（測試注入走 L1 模組級替換點，不走參數）
             bad.append(f"fetch_endpoint_must_take_no_keywords:{sorted(str(k.arg) for k in c.keywords)}")
-    for n in ast.walk(tree):                                   # 不得以別名／屬性／字串取用另一個端點常數或 fetch 符號
-        if isinstance(n, ast.Name) and n.id in ("ENDPOINT_MI_5MINS_HIST", "pair_facts_and_ohlc"):
+    if len(fetch_calls) == len(APPROVED_FETCH_ENDPOINT_ARGS) and tuple(sorted(got_args)) != tuple(sorted(APPROVED_FETCH_ENDPOINT_ARGS)):
+        bad.append(f"fetch_endpoint_args_must_be_each_approved_endpoint_exactly_once:{sorted(got_args)}")
+    # `fetch_endpoint` 的任何 Name 取用都必須是呼叫的 func（不得 `fe = fetch_endpoint`、不得當參數傳遞、不得放進容器）
+    fetch_name_loads = [n for n in ast.walk(tree) if isinstance(n, ast.Name) and n.id == "fetch_endpoint"]
+    if len(fetch_name_loads) != len(fetch_calls):
+        bad.append("fetch_endpoint_referenced_outside_a_direct_call")
+    for n in ast.walk(tree):                                   # 不得以別名／屬性取用 fetch 符號、端點常數或被禁的 L1 名稱
+        if isinstance(n, ast.Name) and n.id in APPROVED_CALLER_BANNED_NAMES:
             bad.append(f"name:{n.id}")
-        if isinstance(n, ast.Attribute) and n.attr in ("fetch_endpoint", "ENDPOINT_MI_5MINS_HIST"):
+        if isinstance(n, ast.Attribute) and (n.attr in ("fetch_endpoint", "ENDPOINT_MI_5MINS_HIST") or n.attr in APPROVED_CALLER_BANNED_NAMES):
             bad.append(f"attribute:{n.attr}")
     # Q41：`fetch_endpoint` 的呼叫點不得位於迴圈／推導式／lambda／遞迴包覆之內（否則失敗時可被迴圈重打，繞過「單次、不重試」）。
     parent: dict[ast.AST, ast.AST] = {}
@@ -494,8 +510,13 @@ def check_approved_caller_shape(source: str) -> list[str]:
             if self_calls:
                 bad.append(f"fetch_endpoint_inside_recursive_function:{enclosing_fn.name}")
     rff = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "result_from_fetch"]
-    if len(rff) != 1:
+    if len(rff) != len(APPROVED_FETCH_ENDPOINT_ARGS):          # 每個端點一次
         bad.append(f"result_from_fetch_call_count={len(rff)}")
+    pair = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "pair_facts_and_ohlc"]
+    if len(pair) != 1:                                         # O-1b：對帳恰一個呼叫點（L1 既有純函式，不另造引擎）
+        bad.append(f"pair_facts_and_ohlc_call_count={len(pair)}")
+    if len([n for n in ast.walk(tree) if isinstance(n, ast.Name) and n.id == "pair_facts_and_ohlc"]) != len(pair):
+        bad.append("pair_facts_and_ohlc_referenced_outside_a_direct_call")
     names = {n.func.id for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)}
     if names & {"print", "open", "eval", "exec", "__import__", "getattr", "setattr"}:
         bad.append(f"banned_call:{sorted(names & {'print', 'open', 'eval', 'exec', '__import__', 'getattr', 'setattr'})}")
@@ -552,7 +573,11 @@ class TestApprovedCallerShapeLock:
          "from src.data.stock.twse_openapi_client import COOLDOWN_MAX_SECONDS, ERR_REJECTED, ALLOWED_URLS, fetch_endpoint"),
         ("star_import", "from src.data.stock.twse_openapi_client import COOLDOWN_MAX_SECONDS, ERR_REJECTED, fetch_endpoint",
          "from src.data.stock.twse_openapi_client import *"),
-        ("parser_extra_name", "STATE_OK, TwseMarketDayResult, result_from_fetch,", "STATE_OK, TwseMarketDayResult, result_from_fetch, pair_facts_and_ohlc,"),
+        ("parser_extra_name", "    result_from_fetch,\n)", "    result_from_fetch, parse_mi_5mins_hist,\n)"),
+        ("parser_extra_row_type_name", "    result_from_fetch,\n)", "    result_from_fetch, IndexOhlcRow,\n)"),
+        ("parser_alias_of_the_new_constant", "TwseMarketDayResult, pair_facts_and_ohlc,", "TwseMarketDayResult, pair_facts_and_ohlc as pair,"),
+        ("client_extra_url_constant", "from src.data.stock.twse_openapi_client import COOLDOWN_MAX_SECONDS, ERR_REJECTED, fetch_endpoint",
+         "from src.data.stock.twse_openapi_client import COOLDOWN_MAX_SECONDS, ERR_REJECTED, URL_MI_5MINS_HIST, fetch_endpoint"),
         ("module_import", "import os\n", "import os\nimport src.data.stock.twse_openapi_client\n"),
         ("second_fetch_call", "    try:\n        result = result_from_fetch(", "    fetch_endpoint(ENDPOINT_FMTQIK)\n    try:\n        result = result_from_fetch("),
         # Q41：單一呼叫點被迴圈／推導式／lambda／遞迴包覆（失敗時可重打）＝形狀鎖必紅
@@ -561,7 +586,37 @@ class TestApprovedCallerShapeLock:
         ("fetch_inside_list_comprehension", "    fetch = fetch_endpoint(ENDPOINT_FMTQIK)", "    fetch = [fetch_endpoint(ENDPOINT_FMTQIK) for _i in range(3)][-1]  # noqa"),
         ("fetch_inside_generator", "    fetch = fetch_endpoint(ENDPOINT_FMTQIK)", "    fetch = next(fetch_endpoint(ENDPOINT_FMTQIK) for _i in range(3))"),
         ("fetch_inside_lambda", "    fetch = fetch_endpoint(ENDPOINT_FMTQIK)", "    fetch = (lambda: fetch_endpoint(ENDPOINT_FMTQIK))()"),
-        ("fetch_inside_recursive_function", "    key = (ENDPOINT_FMTQIK, day)\n", "    key = (ENDPOINT_FMTQIK, day)\n    if False:\n        _read_locked(state, injected_now)\n"),
+        ("fetch_inside_recursive_function", "    key = (ENDPOINT_FMTQIK, day)\n", "    key = (ENDPOINT_FMTQIK, day)\n    if False:\n        _read_close_locked(state, today, day)\n"),
+        # ── O-1b（兩端點各一次、總兩次）：第三次呼叫／錯端點／帶 keyword／迴圈包覆／別名取用，一律必須轉紅 ──
+        ("third_fetch_call_to_the_second_endpoint", "    fetch = fetch_endpoint(ENDPOINT_MI_5MINS_HIST)", "    fetch_endpoint(ENDPOINT_MI_5MINS_HIST)\n    fetch = fetch_endpoint(ENDPOINT_MI_5MINS_HIST)"),
+        ("third_fetch_call_to_the_first_endpoint", "    fetch = fetch_endpoint(ENDPOINT_FMTQIK)", "    fetch_endpoint(ENDPOINT_FMTQIK)\n    fetch = fetch_endpoint(ENDPOINT_FMTQIK)"),
+        ("both_calls_hit_the_same_endpoint", "    fetch = fetch_endpoint(ENDPOINT_MI_5MINS_HIST)", "    fetch = fetch_endpoint(ENDPOINT_FMTQIK)"),
+        ("ohlc_call_with_a_string_literal", "fetch_endpoint(ENDPOINT_MI_5MINS_HIST)", "fetch_endpoint('mi_5mins_hist')"),
+        ("ohlc_call_with_an_unknown_name", "fetch_endpoint(ENDPOINT_MI_5MINS_HIST)", "fetch_endpoint(ENDPOINT_OTHER)"),
+        ("ohlc_call_with_extra_positional", "fetch_endpoint(ENDPOINT_MI_5MINS_HIST)", "fetch_endpoint(ENDPOINT_MI_5MINS_HIST, 1)"),
+        ("ohlc_call_with_keyword_transport", "fetch_endpoint(ENDPOINT_MI_5MINS_HIST)", "fetch_endpoint(ENDPOINT_MI_5MINS_HIST, transport=None)"),
+        ("ohlc_call_with_keyword_cooldown", "fetch_endpoint(ENDPOINT_MI_5MINS_HIST)", "fetch_endpoint(ENDPOINT_MI_5MINS_HIST, cooldown=None)"),
+        ("ohlc_call_with_starstar", "fetch_endpoint(ENDPOINT_MI_5MINS_HIST)", "fetch_endpoint(ENDPOINT_MI_5MINS_HIST, **{})"),
+        ("ohlc_fetch_inside_for_loop", "    fetch = fetch_endpoint(ENDPOINT_MI_5MINS_HIST)", "    for _i in range(3):\n        fetch = fetch_endpoint(ENDPOINT_MI_5MINS_HIST)"),
+        ("ohlc_fetch_inside_while_loop", "    fetch = fetch_endpoint(ENDPOINT_MI_5MINS_HIST)", "    while True:\n        fetch = fetch_endpoint(ENDPOINT_MI_5MINS_HIST)\n        break"),
+        ("ohlc_fetch_inside_comprehension", "    fetch = fetch_endpoint(ENDPOINT_MI_5MINS_HIST)", "    fetch = [fetch_endpoint(ENDPOINT_MI_5MINS_HIST) for _i in range(3)][-1]  # noqa"),
+        ("ohlc_fetch_inside_lambda", "    fetch = fetch_endpoint(ENDPOINT_MI_5MINS_HIST)", "    fetch = (lambda: fetch_endpoint(ENDPOINT_MI_5MINS_HIST))()"),
+        ("ohlc_fetch_inside_recursive_function", "    key = (ENDPOINT_MI_5MINS_HIST, day)\n    prev, gen", "    key = (ENDPOINT_MI_5MINS_HIST, day)\n    if False:\n        _read_ohlc_locked(state, today, day, close)\n    prev, gen"),
+        ("ohlc_fetch_removed", "fetch = fetch_endpoint(ENDPOINT_MI_5MINS_HIST)", "fetch = dict(ENDPOINT_MI_5MINS_HIST)"),
+        ("alias_assignment_of_fetch_endpoint", "    key = (ENDPOINT_FMTQIK, day)\n", "    fe = fetch_endpoint\n    key = (ENDPOINT_FMTQIK, day)\n"),
+        ("fetch_endpoint_passed_as_an_argument", "    key = (ENDPOINT_FMTQIK, day)\n", "    dict(f=fetch_endpoint)\n    key = (ENDPOINT_FMTQIK, day)\n"),
+        ("attribute_access_to_the_second_endpoint_constant", "    key = (ENDPOINT_FMTQIK, day)\n", "    x = module.ENDPOINT_MI_5MINS_HIST\n    key = (ENDPOINT_FMTQIK, day)\n"),
+        ("direct_parse_of_the_second_endpoint", "    key = (ENDPOINT_FMTQIK, day)\n", "    parse_mi_5mins_hist(b'', today=today, fetched_at=today)\n    key = (ENDPOINT_FMTQIK, day)\n"),
+        ("the_row_type_name_is_used", "    key = (ENDPOINT_FMTQIK, day)\n", "    IndexOhlcRow\n    key = (ENDPOINT_FMTQIK, day)\n"),
+        ("the_url_constant_is_used", "    key = (ENDPOINT_FMTQIK, day)\n", "    URL_MI_5MINS_HIST\n    key = (ENDPOINT_FMTQIK, day)\n"),
+        ("url_mi_5mins_text", "# ── 結果 → VM", "# url_mi_5mins\n# ── 結果 → VM"),
+        ("indexohlcrow_text", "# ── 結果 → VM", "# IndexOhlcRow\n# ── 結果 → VM"),
+        ("second_pair_call", "    overlay = None\n", "    pair_facts_and_ohlc(None, None, today=today)\n    overlay = None\n"),
+        ("pair_removed", "pair_facts_and_ohlc(facts, result, today=today)", "dict(facts, result, today=today)"),
+        ("pair_aliased_by_assignment", "    overlay = None\n", "    p = pair_facts_and_ohlc\n    overlay = None\n"),
+        ("third_result_from_fetch", "    overlay = None\n", "    result_from_fetch(fetch, today=today)\n    overlay = None\n"),
+        ("ohlc_result_from_fetch_removed", "        result = result_from_fetch(fetch, today=today)\n    except ValueError:                                             # L1 契約被破壞（不應發生）：開高低收無法判定，收盤照舊",
+         "        result = dict(fetch, today=today)\n    except ValueError:                                             # L1 契約被破壞（不應發生）：開高低收無法判定，收盤照舊"),
     ])
     def test_shape_lock_has_teeth(self, label, old, new):
         src = _approved_src()
