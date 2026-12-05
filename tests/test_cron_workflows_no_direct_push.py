@@ -11,7 +11,12 @@ CRONS = {
     "update_macro_history.yml": "macro-history",
     "update_sector_flow.yml": "sector-flow",
     "update_macro_forward_test.yml": "macro-forward-test",
+    # P1 S1（客戶 r47 條件式批准）：官方 FMTQIK 快取。**無 schedule、僅 workflow_dispatch**（見下方 DISPATCH_ONLY 與其專屬斷言）；
+    # 其餘發布規則（無裸 push、concurrency、job 權限、fetch-depth、GH_TOKEN、dry_run、paths 不重疊）與三支 cron 同一套檢查。
+    "update_official_twse_cache.yml": "official-twse",
 }
+#: 刻意**不排程**的 workflow（只能手動 dispatch）。⚠️ 這不是放寬：上面 CRONS 的每一項檢查對它們全部照跑，這裡只是**額外**要求「沒有 schedule」。
+DISPATCH_ONLY = frozenset({"update_official_twse_cache.yml"})
 # 精確兩項：不得有 actions: write（本流程不 dispatch；dispatch 的 checks 不符合 required checks）
 NEED_PERMS = {"contents": "write", "pull-requests": "write"}
 
@@ -162,3 +167,172 @@ def test_mutation_missing_durable_dir_turns_red():
     assert uncovered_writes(mutated, "update_macro_history.py", _durable_dirs())
     # 腳本新增一個 workflow 沒列的寫入位置 → 紅
     assert uncovered_writes(text, "update_macro_history.py", _durable_dirs() + ["data_cache/new_dir"]) == ["data_cache/new_dir"]
+
+
+# ═════════════ P1 S1：dispatch-only workflow（無 schedule、dry_run 預設 true、dry run 不得發布）═════════════
+def _on_triggers(text: str) -> set[str]:
+    """頂層 `on:` 區塊下的觸發器名稱（2 空白縮排的 key）。"""
+    code = _code_lines(text) + "\n"
+    m = re.search(r"^on:[ \t]*\n((?:[ \t]+\S.*\n|[ \t]*\n)+)", code, re.M)
+    if not m:
+        return set()
+    return set(re.findall(r"^  ([A-Za-z_]+):", m.group(1), re.M))
+
+
+def dispatch_only_violations(text: str) -> list[str]:
+    code = _code_lines(text) + "\n"
+    out = []
+    if _on_triggers(text) != {"workflow_dispatch"}:
+        out.append(f"觸發器必須恰為 workflow_dispatch，實際 {sorted(_on_triggers(text))}")
+    if re.search(r"^\s*-?\s*cron:", code, re.M) or re.search(r"^\s*schedule:", code, re.M):
+        out.append("含 schedule／cron")
+    if not re.search(r"^      dry_run:[ \t]*\n(?:        .*\n)*?        default: 'true'[ \t]*$", code, re.M):
+        out.append("dry_run input 預設值必須是 'true'")
+    # 發布步驟必須只在 dry_run == 'false' 時執行
+    pub = re.search(r"- name: Publish via data PR[^\n]*\n((?:        .*\n|\n)+)", code)
+    if not pub or "github.event.inputs.dry_run == 'false'" not in pub.group(1):
+        out.append("發布步驟未以 dry_run == 'false' 為條件（dry run 不得發布）")
+    # 取數步驟預設帶 --dry-run；只有明確 'false' 才拿掉
+    if not re.search(r'ARGS="--dry-run"\n\s+if \[ "\$DRY_RUN" = "false" \]; then ARGS=""; fi', code):
+        out.append("取數步驟必須預設 --dry-run，只有 DRY_RUN=false 才拿掉")
+    return out
+
+
+@pytest.mark.parametrize("name", sorted(DISPATCH_ONLY))
+def test_dispatch_only_workflow_ok(name):
+    assert dispatch_only_violations((WF / name).read_text(encoding="utf-8")) == []
+    assert name in CRONS            # 同時受上面三支 cron 的全部發布檢查（沒有被排除）
+
+
+@pytest.mark.parametrize("name", sorted(DISPATCH_ONLY))
+def test_dispatch_only_mutation_guard_turns_red(name):
+    text = (WF / name).read_text(encoding="utf-8")
+    # 加 schedule／加其他觸發器／改預設值／拿掉發布條件／拿掉預設 dry-run，守衛必須轉紅
+    assert dispatch_only_violations(text.replace("on:\n  workflow_dispatch:", "on:\n  schedule:\n    - cron: '0 9 * * 1-5'\n  workflow_dispatch:", 1))
+    assert dispatch_only_violations(text.replace("on:\n  workflow_dispatch:", "on:\n  push:\n  workflow_dispatch:", 1))
+    assert dispatch_only_violations(text.replace("on:\n  workflow_dispatch:", "on:\n  pull_request:\n  workflow_dispatch:", 1))
+    assert dispatch_only_violations(text.replace("default: 'true'", "default: 'false'", 1))
+    assert dispatch_only_violations(text.replace("github.event.inputs.dry_run == 'false' && steps.pending", "steps.pending", 1))
+    assert dispatch_only_violations(text.replace('ARGS="--dry-run"', 'ARGS=""', 1))
+    assert dispatch_only_violations(text + "\n  schedule:\n")
+
+
+def test_dispatch_only_check_does_not_misfire_on_the_three_real_crons():
+    """對照組：三支真的排程 workflow 必須被判為「不是 dispatch-only」（證明檢查有分辨力，不是恆綠）。"""
+    for name in ("update_macro_history.yml", "update_sector_flow.yml", "update_macro_forward_test.yml"):
+        assert dispatch_only_violations((WF / name).read_text(encoding="utf-8")), name
+
+
+def test_official_twse_paths_cover_the_store_locations():
+    from src.data.stock.official_cache_store import CACHE_FILENAME_FMTQIK, DEFAULT_CACHE_DIR, LEDGER_FILENAME_FMTQIK
+    paths = _helper_paths((WF / "update_official_twse_cache.yml").read_text(encoding="utf-8"))
+    rel_dir = DEFAULT_CACHE_DIR.relative_to(ROOT).as_posix()
+    assert paths == ["data_cache/official/"] and rel_dir == "data_cache/official"
+    from src.data.stock.official_cache_store import BODY_FILENAME_FMTQIK
+    for fn in (CACHE_FILENAME_FMTQIK, LEDGER_FILENAME_FMTQIK, BODY_FILENAME_FMTQIK):
+        assert _covers(paths, f"{rel_dir}/{fn}")
+    mutated = [p for p in paths if p != "data_cache/official/"]
+    assert not _covers(mutated, f"{rel_dir}/{CACHE_FILENAME_FMTQIK}")
+    assert not _covers(mutated, f"{rel_dir}/{BODY_FILENAME_FMTQIK}")
+
+
+# ═════════════ P1 S1（新增斷言）：dry_run input 必須是 type: choice、options 恰為 ['true','false']（順序釘住）、default 'true' ═════════════
+def _dry_run_input(text: str) -> dict:
+    """解析 `on.workflow_dispatch.inputs.dry_run` 區塊 → {'type': str|None, 'options': list[str]|None, 'default': str|None}。
+    與本檔其他檢查同一種方式（以縮排切行的 regex，不依賴 yaml；縮排：inputs 的 key 為 6 空白、其屬性為 8 空白、options 的清單項為 10 空白）。"""
+    code = _code_lines(text) + "\n"
+    m = re.search(r"^      dry_run:[ \t]*\n((?:        .*\n|[ \t]*\n)+)", code, re.M)
+    if not m:
+        return {"type": None, "options": None, "default": None}
+    block = m.group(1)
+
+    def _scalar(key: str) -> str | None:
+        found = re.search(rf"^        {key}:[ \t]*(.+?)[ \t]*$", block, re.M)
+        if not found:
+            return None
+        return found.group(1).strip().strip("'\"")
+    opts = re.search(r"^        options:[ \t]*\n((?:          -[ \t]*.+\n)+)", block, re.M)
+    options = None if not opts else [i.strip().strip("'\"") for i in re.findall(r"^          -[ \t]*(.+?)[ \t]*$", opts.group(1), re.M)]
+    return {"type": _scalar("type"), "options": options, "default": _scalar("default")}
+
+
+@pytest.mark.parametrize("name", sorted(DISPATCH_ONLY))
+def test_dispatch_only_dry_run_input_is_a_choice_of_true_false_defaulting_to_true(name):
+    got = _dry_run_input((WF / name).read_text(encoding="utf-8"))
+    assert got["type"] == "choice"
+    assert got["options"] == ["true", "false"]            # 恰兩項、順序釘住（預設值的選項在前）
+    assert got["default"] == "true"
+
+
+@pytest.mark.parametrize("name", sorted(DISPATCH_ONLY))
+def test_dry_run_input_check_has_discriminating_power(name):
+    """對照組：type 拿掉／改型別、options 多一項／少一項／換序／改值、default 改掉，這支解析檢查必須能看出差別（證明不是恆綠）。"""
+    text = (WF / name).read_text(encoding="utf-8")
+    ok = _dry_run_input(text)
+    assert ok == {"type": "choice", "options": ["true", "false"], "default": "true"}
+    assert _dry_run_input(text.replace("        type: choice\n", "", 1))["type"] is None
+    assert _dry_run_input(text.replace("type: choice", "type: string", 1))["type"] == "string"
+    assert _dry_run_input(text.replace("          - 'false'\n", "          - 'false'\n          - 'maybe'\n", 1))["options"] == ["true", "false", "maybe"]
+    assert _dry_run_input(text.replace("          - 'false'\n", "", 1))["options"] == ["true"]
+    assert _dry_run_input(text.replace("          - 'true'\n          - 'false'\n", "          - 'false'\n          - 'true'\n", 1))["options"] == ["false", "true"]
+    assert _dry_run_input(text.replace("        options:\n          - 'true'\n          - 'false'\n", "", 1))["options"] is None
+    assert _dry_run_input(text.replace("default: 'true'", "default: 'false'", 1))["default"] == "false"
+
+
+# ═════════════ O-1314-d3 S1／S2（新增斷言；與本檔其他檢查同一種「縮排 regex、不依賴 yaml」）═════════════
+_OFFICIAL_WF = "update_official_twse_cache.yml"
+
+
+def _step_block(text: str, name_prefix: str) -> str | None:
+    """取 `- name: <name_prefix>…` 那個 step 的內容（步驟本身 6 空白縮排；其屬性 8 空白以上）。找不到＝None。"""
+    code = _code_lines(text) + "\n"
+    m = re.search(rf"^      - name: {re.escape(name_prefix)}[^\n]*\n((?:        .*\n|[ \t]*\n)+)", code, re.M)
+    return m.group(1) if m else None
+
+
+def official_fetch_step_violations(text: str) -> list[str]:
+    out = []
+    fetch = _step_block(text, "Update official FMTQIK cache")
+    pending = _step_block(text, "Check for an unmerged data PR")
+    if fetch is None:
+        return ["找不到取數步驟（Update official FMTQIK cache）"]
+    # S1：取數步驟不得取用任何 secrets（取數只走公開 OpenAPI，不帶憑證）
+    if "secrets." in fetch:
+        out.append("取數步驟含 secrets.（取數不得帶任何憑證）")
+    # S2：取數步驟條件靜態釘住：必須含 steps.pending.outputs.open == '0'，且 pending 檢查步驟存在並真的查開啟中的資料 PR
+    cond = re.search(r"^        if: (.*)$", fetch, re.M)
+    if not cond or "steps.pending.outputs.open == '0'" not in cond.group(1):
+        out.append("取數步驟條件未含 steps.pending.outputs.open == '0'")
+    if pending is None:
+        out.append("缺 pending 檢查步驟（Check for an unmerged data PR）")
+    else:
+        if not re.search(r"^        id: pending$", pending, re.M):
+            out.append("pending 檢查步驟缺 id: pending")
+        if "gh pr list --state open --head auto/data-official-twse" not in pending:
+            out.append("pending 檢查步驟沒有查開啟中的 auto/data-official-twse PR")
+    return out
+
+
+def test_official_fetch_step_has_no_secrets_and_is_gated_by_the_pending_check():
+    assert official_fetch_step_violations((WF / _OFFICIAL_WF).read_text(encoding="utf-8")) == []
+
+
+def test_official_fetch_step_guard_has_teeth():
+    text = (WF / _OFFICIAL_WF).read_text(encoding="utf-8")
+    assert official_fetch_step_violations(text) == []
+    # S1 負控：取數步驟加入 secrets 環境變數
+    with_secret = text.replace("          DRY_RUN: ${{ github.event.inputs.dry_run }}\n",
+                               "          DRY_RUN: ${{ github.event.inputs.dry_run }}\n          FINMIND_TOKEN: ${{ secrets.X }}\n", 1)
+    assert with_secret != text and any("secrets." in v for v in official_fetch_step_violations(with_secret))
+    # S2 負控：條件改 true／改成別的值／拿掉 pending 條件／移除 pending 步驟／pending 步驟不再查 PR
+    cond = "        if: ${{ github.event.inputs.dry_run != 'false' || steps.pending.outputs.open == '0' }}\n"
+    assert cond in text
+    for label, mutated in (("cond_true", text.replace(cond, "        if: ${{ true }}\n", 1)),
+                           ("cond_open_is_not_zero", text.replace("steps.pending.outputs.open == '0'", "steps.pending.outputs.open != '0'", 1)),
+                           ("cond_dropped", text.replace(cond, "", 1)),
+                           ("pending_step_removed", re.sub(r"      - name: Check for an unmerged data PR.*?(?=\n      - name: Update official FMTQIK cache)", "", text, count=1, flags=re.S)),
+                           ("pending_does_not_list_prs", text.replace("gh pr list --state open --head auto/data-official-twse", "echo skip", 1)),
+                           ("pending_id_removed", text.replace("        id: pending\n", "", 1))):
+        assert mutated != text, label
+        assert official_fetch_step_violations(mutated), label
+
