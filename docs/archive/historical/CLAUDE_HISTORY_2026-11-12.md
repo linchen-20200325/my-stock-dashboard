@@ -105,3 +105,53 @@
     - 📌 **2026-12-05 現行註（本條原文未改）**：merge 依現行 Merge Gate（見 `PROJECT_RULES.md` 第 10 節、第 31.2 節；`CLAUDE.md` §-1.5.A-6），具名 Gate 不降（c7431817051）。
 
 <!-- CLAUDE_HISTORY_SEGMENT:END lines=40-41 -->
+
+---
+
+## 2026-12-05 追加搬入（STK-RULE-UNBLOCK-4；取代制）
+
+> **來源與依據**：AI2 派工 STK-RULE-UNBLOCK-4（#1199 c7439346657／c7439366988／c7440766371；#1338 收斂 CV1-DR-04）；取代制——現行條文在主檔直接改成現行文字，舊文字**逐字**搬入本分冊。**base**：main `40f844b7`（原行號指該 base 的 `PROJECT_RULES.md`／`CLAUDE.md`／`docs/BACKLOG.md`）。純歷史紀錄，非現行規則；已被取代之原文不得當現行依據。
+
+<a id="claude-hist-u4-1"></a>
+<!-- CLAUDE_HISTORY_SEGMENT:BEGIN src=PROJECT_RULES.md base=40f844b7 lines=1046-1047 -->
+
+- ⚠️ **已知未調和**：`PROCESS.md` §1「每次任務只讀 STATE.md」與第 15 節五檔讀序衝突（`CV1-DR-04`，未裁示）。本節**不改 `PROCESS.md`**；在客戶裁示前，新 session 依第 15 節五檔清單＋`CLAUDE.md` Governance Sync 入口，`STATE.md` 只作歷史參考（撰寫組讀法，單組）。
+  - 📌 **2026-11-12 補註（上句原文一字未刪未改）**：上句所稱「未裁示」已由客戶 2026-11-12 **D2** 裁示解決——`PROCESS.md` §1 已加取代註記，讀序見下方索引。
+
+<!-- CLAUDE_HISTORY_SEGMENT:END lines=1046-1047 -->
+
+<a id="claude-hist-u4-2"></a>
+<!-- CLAUDE_HISTORY_SEGMENT:BEGIN src=PROJECT_RULES.md base=40f844b7 lines=1051 -->
+
+> - **D2 讀序（GitHub-first＋五檔 SSOT；現行＝事實查核優先序，Claude 啟動入口見 `CLAUDE.md` Governance Sync，c7439095791）**：① 即時 GitHub main／Open PR／Issue／CI／branches → ② 現行高位階治理（`CLAUDE.md`、`PROCESS.md`、本檔）與相關正式契約 → ③ 五檔 SSOT 中與本任務相關的最新有效部分 → ④ 最新 handoff → ⑤ 必要時才查歷史與原始 Decision。`STATE.md` 保留作歷史／相容來源，不得刪除（`PROCESS.md` §1 取代註記）。與第 15 節第 3 點、第 25.2 節事實軸同向。
+
+<!-- CLAUDE_HISTORY_SEGMENT:END lines=1051 -->
+
+<a id="claude-hist-u4-3"></a>
+<!-- CLAUDE_HISTORY_SEGMENT:BEGIN src=PROJECT_RULES.md base=40f844b7 lines=102 -->
+
+- **回報格式（正式；DEC-060）**：「完整技術／稽核證據留在 PR。」「對客戶的一般完成回報原則 ≤5 行。」「若真正需要客戶裁示，可超過 5 行，但只保留完成裁示所需資訊。」落地方式：`CLAUDE.md` §-1.5 v1 第三條「自我審核」五段、第四條／v3 §04 三段式交付報告（含 §-1.5.F 判定 6 清理項目逐檔列出）、`PROCESS.md` §4 四段報告 —— **仍必須完整產出**，寫在 **PR 描述**；~~對客戶的完成回報是其 ≤5 行摘要＋PR 連結；`PROCESS.md` §1 的 /compact 提醒併入完成回報的 ≤5 行內。~~ → 現行見 c7439171240：不另發完成回報，完整證據在 PR；`PROCESS.md` §1 的 /compact 提醒落在 PR／SSOT。`CLAUDE.md`、`PROCESS.md` 已依客戶授權同步加註，三檔間不再有回報格式張力（撰寫組判讀，GB 稽核複核，2026-10-17）。⛔ 揭露義務不減（下方限定第 4 條）。
+
+<!-- CLAUDE_HISTORY_SEGMENT:END lines=102 -->
+
+<a id="claude-hist-u4-4"></a>
+<!-- CLAUDE_HISTORY_SEGMENT:BEGIN src=PROJECT_RULES.md base=40f844b7 lines=228 -->
+
+  6. 若 context 已不安全：先完成安全交接落盤；`/compact` 後仍有規則漂移或狀態不確定，就回報「🟡 建議換新對話」。
+
+<!-- CLAUDE_HISTORY_SEGMENT:END lines=228 -->
+
+<a id="claude-hist-u4-5"></a>
+<!-- CLAUDE_HISTORY_SEGMENT:BEGIN src=CLAUDE.md base=40f844b7 lines=24 -->
+
+| AI2 | §-2、§-1.5.A-6、§-1.5.F 判定 3／8、`PROCESS.md` §3、`PROJECT_RULES.md` 第 10 節／第 31.2 節、`docs/DECISIONS.md`、#1199 最新 |
+
+<!-- CLAUDE_HISTORY_SEGMENT:END lines=24 -->
+
+<a id="claude-hist-u4-6"></a>
+<!-- CLAUDE_HISTORY_SEGMENT:BEGIN src=docs/BACKLOG.md base=40f844b7 lines=3429 -->
+
+| **P3-G05-LAUNCHER-1** | C1-G05 c7437685339；AI2 裁定（DEC-233 G-05） | 官方 viewport launcher（`wired_status_launcher`／`measure_viewport`）不支援 `HoldingsPanel` 注入（`app_ui2` 以旗標 `run_holdings_readonly`、預設關），operable 版面目前只能以 scratchpad launcher 在 fixture 下量測 | 待辦（非阻擋） |
+
+<!-- CLAUDE_HISTORY_SEGMENT:END lines=3429 -->
+
