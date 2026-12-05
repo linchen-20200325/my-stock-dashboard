@@ -9,8 +9,12 @@
 - 只讀本地檔：經 L1 `official_pmi_store`；不連網、不 import 任何 client／網路套件／UI 框架、不碰 producer。解析只用 L1 純函式 `parse_pmi_csv`（與 producer 寫入時同一支）。
 - 「今天」由呼叫端注入（`today`，台北日曆日）；None＝薄包裝讀一次系統時鐘。核心驗證不碰時鐘。
 - **開檔只用本檔常數檔名**，絕不依檔內 `body_file` 欄去開檔（欄值不等於常數＝`body_file_mismatch`）。
-- ⚠️ **本檔不做新鮮度（is_stale）判斷**：`ok` 只代表「這份快取內部一致、原文可重現解析」，**不代表資料夠新**。
-  資料月距今多久算過期，**登記為 UI 接線前必補事項**（月頻資料，發布延遲見憲法 §2.3；本批不實作）。
+- ⚠️ **`ok` 不代表資料夠新**：`ok` 只代表「這份快取內部一致、原文可重現解析」。新鮮度是**另一個判定**，由本檔獨立純函式
+  `assess_official_pmi_freshness(fact, *, today)` 提供：fact 非 ok → `undeterminable`（不判 stale 也不判 fresh）；
+  fact ok → 委派 L0 `shared.freshness_policy.assess_monthly(as_of, today=…, lag_key="ism_pmi")`（本檔不自設任何門檻、不自創日曆；
+  資料月 ≥ 今天所在月月初時 L0 回「無法判定」，本檔原樣轉為 `undeterminable`，不改判）。
+  該函式**不是 UI 接線**、**不改 `ok` 的語意**、**不改 `OfficialPmiFact` 的欄位**（`OfficialPmiFact` 沒有 `is_stale` 欄位，且不得加）；
+  `get_official_pmi_fact` 不呼叫它。
 - `fetched_at` 是**寫入快取的時間**（人工提供或 transport 取得時的注入時鐘），不是官方發布時間；`as_of`（資料月月初）取自重新解析的結果。
 
 據實限制（NV）
@@ -34,6 +38,7 @@ import re
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 
+from shared.freshness_policy import FreshnessStatus, assess_monthly
 from src.data.macro.official_pmi_csv import PmiCsvResult, parse_pmi_csv
 from src.data.macro.official_pmi_store import (
     BODY_FILENAME, DATASET_PMI_6100, SCHEMA_PMI_CACHE, read_body, read_meta, validate_source_description,
@@ -64,6 +69,24 @@ REASON_AS_OF_MISMATCH = "as_of_mismatch"
 REASON_AS_OF_AFTER_FETCH = "as_of_after_fetch_day"
 REASON_N_ROWS_MISMATCH = "n_rows_mismatch"
 REASON_PARSE_PREFIX = "parse_"
+
+# ── 新鮮度（獨立於 Fact；規則一律委派 L0，本檔不設門檻）──────────────
+#: L0 `MACRO_PUBLICATION_LAG_DAYS` 的 key（歷史誤稱：實為台灣 PMI，見 `shared/freshness_policy.py`）。
+PMI_LAG_KEY = "ism_pmi"
+FRESH_STATUS_FRESH = "fresh"
+FRESH_STATUS_STALE = "stale"
+FRESH_STATUS_UNDETERMINABLE = "undeterminable"
+FRESH_REASON_WITHIN_WINDOW = "within_publication_window"
+FRESH_REASON_BEHIND_PERIODS = "behind_publication_periods"
+FRESH_REASON_FACT_MISSING = "fact_missing"
+FRESH_REASON_FACT_INVALID = "fact_invalid"
+FRESH_REASON_POLICY_UNDETERMINED = "policy_undetermined"
+_FRESH_STATUS_TO_IS_STALE = {FRESH_STATUS_FRESH: False, FRESH_STATUS_STALE: True, FRESH_STATUS_UNDETERMINABLE: None}
+_FRESH_REASONS_BY_STATUS = {
+    FRESH_STATUS_FRESH: frozenset({FRESH_REASON_WITHIN_WINDOW}),
+    FRESH_STATUS_STALE: frozenset({FRESH_REASON_BEHIND_PERIODS}),
+    FRESH_STATUS_UNDETERMINABLE: frozenset({FRESH_REASON_FACT_MISSING, FRESH_REASON_FACT_INVALID, FRESH_REASON_POLICY_UNDETERMINED}),
+}
 
 TAIPEI_UTC_OFFSET_HOURS = 8
 _TAIPEI_TZ = timezone(timedelta(hours=TAIPEI_UTC_OFFSET_HOURS))
@@ -176,3 +199,67 @@ def _verify(today: date, *, cache_dir: object) -> OfficialPmiFact:
         return _invalid(REASON_N_ROWS_MISMATCH)
     return OfficialPmiFact(state=FACT_OK, result=result, source=data["source"], dataset=data["dataset"], fetched_at=data["fetched_at"],
                            body_sha256=claimed_sha)
+
+
+@dataclass(frozen=True)
+class OfficialPmiFreshness:
+    """PMI 快取事實的新鮮度結果（不可變）。
+
+    - `status`／`is_stale`：`fresh`＝False、`stale`＝True、`undeterminable`＝**None**（⛔ 不得補成 False）。
+    - `reason`：固定原因碼（見模組常數）。`evaluated_on`：呼叫端傳入的「今天」。
+    - `data_month`：fact 的資料月月初（fact 非 ok 為 None）；`lag_key`：套用的 L0 發布延遲 key。
+    - `lag_periods`／`overdue_days`：L0 判定的落後發布期數／下一期已逾原定發布日天數（僅 fresh／stale 才有；`undeterminable` 為 None）。
+    - `policy_detail`：L0 給的中文說明（追溯用；fact 非 ok 時為 None）。`fact_state`／`fact_reason`：原 fact 的狀態與原因碼。
+    """
+    status: str
+    is_stale: bool | None
+    reason: str
+    evaluated_on: date
+    data_month: date | None = None
+    lag_key: str = PMI_LAG_KEY
+    lag_periods: int | None = None
+    overdue_days: int | None = None
+    fact_state: str | None = None
+    fact_reason: str | None = None
+    policy_detail: str | None = None
+
+    def __post_init__(self) -> None:
+        if self.status not in _FRESH_STATUS_TO_IS_STALE:
+            raise ValueError("unknown status")
+        if self.is_stale is not _FRESH_STATUS_TO_IS_STALE[self.status]:
+            raise ValueError("is_stale inconsistent with status")
+        if self.reason not in _FRESH_REASONS_BY_STATUS[self.status]:
+            raise ValueError("reason inconsistent with status")
+
+
+def assess_official_pmi_freshness(fact: OfficialPmiFact, *, today: date) -> OfficialPmiFreshness:
+    """判定一份已重驗 fact 的新鮮度（純函式：不取時鐘、不做 I/O）。`today`＝台北日曆日，必須是 `datetime.date`（datetime／非 date → `ValueError`）。
+
+    - fact 非 ok（`missing`／`invalid`）→ `undeterminable`，原因碼 `fact_missing`／`fact_invalid`，帶出 fact 自己的原因碼；**不判 stale、也不判 fresh**。
+    - fact ok → `assess_monthly(as_of, today=today, lag_key="ism_pmi")`：FRESH → `fresh`、STALE → `stale`、其餘（含資料月 ≥ 今天所在月月初）
+      → `undeterminable`（原因碼 `policy_undetermined`，原樣轉出，不自行改判）。
+    """
+    if not isinstance(fact, OfficialPmiFact):
+        raise TypeError("fact must be an OfficialPmiFact")
+    if isinstance(today, datetime) or not isinstance(today, date):
+        raise ValueError("today must be a datetime.date (Taipei calendar day)")
+
+    if not fact.ok:
+        if fact.state not in (FACT_MISSING, FACT_INVALID):
+            raise ValueError("unexpected fact state")
+        reason = FRESH_REASON_FACT_MISSING if fact.state == FACT_MISSING else FRESH_REASON_FACT_INVALID
+        return OfficialPmiFreshness(status=FRESH_STATUS_UNDETERMINABLE, is_stale=None, reason=reason, evaluated_on=today,
+                                    fact_state=fact.state, fact_reason=fact.reason)
+
+    data_month = fact.result.as_of
+    verdict = assess_monthly(data_month, today=today, lag_key=PMI_LAG_KEY)
+    common = dict(evaluated_on=today, data_month=data_month, fact_state=fact.state, policy_detail=verdict.reason)
+    if verdict.status is FreshnessStatus.FRESH:
+        return OfficialPmiFreshness(status=FRESH_STATUS_FRESH, is_stale=False, reason=FRESH_REASON_WITHIN_WINDOW,
+                                    lag_periods=verdict.lag, overdue_days=verdict.overdue_days, **common)
+    if verdict.status is FreshnessStatus.STALE:
+        return OfficialPmiFreshness(status=FRESH_STATUS_STALE, is_stale=True, reason=FRESH_REASON_BEHIND_PERIODS,
+                                    lag_periods=verdict.lag, overdue_days=verdict.overdue_days, **common)
+    if verdict.status is FreshnessStatus.UNDETERMINED:
+        return OfficialPmiFreshness(status=FRESH_STATUS_UNDETERMINABLE, is_stale=None, reason=FRESH_REASON_POLICY_UNDETERMINED, **common)
+    raise ValueError("unexpected policy status")             # 有資料月時 L0 不會回 MISSING；真的來了就大聲失敗
