@@ -25,6 +25,7 @@ import streamlit as st
 from streamlit.testing.v1 import AppTest
 
 import src.services.stock_local_lookup_service as svc
+from shared.staleness import expected_latest_trading_day
 import src.ui2.views.target as target
 from shared.ui2_contract import local_lookup_result as LLR
 from shared.ui2_contract.local_lookup_request import (
@@ -49,9 +50,16 @@ def _today() -> date:
     return datetime.now(_TPE).date()
 
 
+def _last_bar_day() -> date:
+    """夾具「最新一根」日：不晚於昨天的最近預期交易日（STK-CI-SUNDAY-FIX）。
+    直接用 `today-1` 在台北週日會得到週六；產品的預期最新交易日是週五 → staleness_days＝-1（負值）→ 依設計輸出「無法判定」。
+    週末沒有 K 棒，夾具不該造週末最新一根；與產品同源（shared.staleness，無休市日注入）。"""
+    return expected_latest_trading_day(today=_today() - timedelta(days=1))
+
+
 def _csv(symbol: str = "0050", n: int = 30, end: date | None = None, volume_all: str | None = None,
          close_last: str | None = None, extra: str = "") -> bytes:
-    end = end or (_today() - timedelta(days=1))
+    end = end or _last_bar_day()
     lines = ["stock_id,date,open,high,low,close,volume"]
     for i in range(n):
         d = end - timedelta(days=(n - 1 - i))
@@ -228,7 +236,7 @@ def test_query_ok_shows_all_required_fields_and_copy(world):
     at = submit(app())
     h = result_html(at)
     t = visible(h)
-    end = (_today() - timedelta(days=1)).isoformat()
+    end = _last_bar_day().isoformat()
     for s in ("資料正常", "0050", "130.00", f"資料日 {end}", "抓取時間未知", "使用者自述，未經系統驗證",
               "價格口徑由使用者聲明為未調整原始價，系統未驗證。", "除權息日前後指標可能失真。", "日K非即時",         # R23.97：口徑句改由研究證據逐字提供（兩句）
               "🤖 研究解釋：尚未啟用 ⬜", "MA20", "MA240", "乖離20", "量比5", "支撐", "壓力"):
@@ -278,7 +286,7 @@ def test_q2_lookup_input_flag_does_not_change_the_csv_mode_screen_or_result(worl
 def test_y1_flat_close_csv_has_one_rsi_sentence_and_no_unknown_reason_contradiction(world, n):
     """Y1（R23.148）：收盤價全平且 ≥15 根（本機日K檔模式、真入口）：限制列只有 facts「RSI14 因整段收盤價完全沒有變動而無定義。」，
     不再有「下列指標資料未備（原因未知）：RSI14。」；RSI14 格仍是純「⬜ 資料未備」。"""
-    end = _today() - timedelta(days=1)
+    end = _last_bar_day()
     lines = ["stock_id,date,open,high,low,close,volume"]
     for i in range(n):
         d = end - timedelta(days=n - 1 - i)
