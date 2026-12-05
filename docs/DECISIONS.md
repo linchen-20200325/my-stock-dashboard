@@ -11425,3 +11425,312 @@ A1 已核准的五項（**P1 不實作行情顯示，僅註明供 P2 使用**）
 - **只追加；docs-only；非 QA PASS**。
 - **HOLD 不變**：六項 HOLD、DG-LIC／DG-PIT／DG-COV／DG-SCOPE、I1144-WIRING-GATE 不因本條解除。
 - ⚠️ 本條由單一治理 writer（DEC-147：治理 writer＝Claude Code）依 #1199 留言原文撰寫，未經第二組獨立複驗；待 O 非作者 QA。
+
+#### DEC-181 後續紀錄（append-only；R23.162 O-1a「大盤當日資料」；#1307）
+
+> 接續 DEC-181，原文一字未改。**不新增 DEC 編號**（DEC-181 條目已存在：主題為「最新交易日更新程序」）。本則只做兩件事：逐字引用客戶 R23.162 的核准，與列舉其窄範圍。**不擴寫任何客戶沒說過的授權。**
+
+- **與 DEC-181 原文的關係**：DEC-181 限制第 5 點寫「優先考慮既有資料來源、既有 NAS、既有 L1／L3；不得改為 New UI2 直接連網」。客戶 R23.162 核准的是**本切片的明示例外**（下列原話中的「DEC-181本機隔離單次取數例外」）；**例外只適用於下方範圍列舉，其餘一律維持原條文**。
+- **來源錨點**：#1199 comment 7352046385（R23.162）：https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7352046385
+- **決策者**：客戶（以下 blockquote 為客戶原話，逐字）。
+- **客戶原話（逐字）**：
+
+> 核准O-1a方案、正式單一caller、DEC-181本機隔離單次取數例外、線框與Copy及DG-PIT單日原值用途，依原Gate交B施工。
+
+- **窄範圍（僅此切片；轉述自派工訊息對上述原話的範圍列舉，非客戶新增授權）**：
+  - 本機隔離：旗標精確等於 `"1"`（預設關）、loopback、非託管環境；
+  - 使用者按下明示按鈕才取一次（單次讀取）；
+  - 僅官方 FMTQIK 一個端點、僅單日原值（收盤指數與漲跌點數）、附資料日與抓取時間與來源顯名；
+  - 正式 caller 恰好一個（L3→L1 薄入口）；UI2 view／feed 不直接連網。
+- **不含**：自動、排程、常駐；公開顯示或雲端部署；持久保存（不落盤、不入 repo、不入 session）；OHLC／走勢／MI_5MINS_HIST（O-1b 另批）；成交量與成交金額（單位 NV）；自算漲跌幅或前日比；與既有 Yahoo／parquet 台股卡算差值；OneBrain／Stage F caller；擴權。
+- **啟用管道據實更正（R23.172 N-A；有意識的更正，不是漏刪；決策者：實作者 B 依總管 R23.172 派工更正；非客戶新授權）**：本切片先前的程式說明曾稱 secrets 不參與本旗標，**不實**。實測（真 Streamlit 1.59.2 與 1.56.0、臨時假 `secrets.toml`、隔離子行程）：Streamlit 載入 secrets 時會把 `secrets.toml` **頂層純量鍵**提升為**同名環境變數**（巢狀區段不提升），且僅匯入本 repo 模組即已觸發載入（確切匯入點未查明）。因此在 `secrets.toml` 頂層寫 `UI2_OFFICIAL_MARKET_DAY = "1"` **等同**設定環境變數——上列「旗標精確等於 `"1"`」的**來源包含 secrets 頂層鍵**。**這不是隔離證明**：L3 每次呼叫仍自行重驗 loopback 與非託管，AppTest 實測管道打開但無本機證據時閘門關、無按鈕、上游 0 次呼叫。**本批未新增任何啟用管道、未放寬任何隔離。** 特徵測試：`tests/test_official_market_day_optin_channel.py`。**NV**：Streamlit Cloud 實際的 secrets 提升行為未驗證；託管負向證據是推測的最小集。
+- **限頻（本專案自設的保守規則，不是官方規定）**：官方未載明頻率上限；本切片自行採用「行程內同一台北日期成功後不重讀」「被拒絕（`rejected`）後同日不再發請求」「失敗走既有冷卻」「單飛鎖」。跨行程重啟會重置，為已知限制。
+- **只追加；docs-only 紀錄；非 QA PASS**。
+- **HOLD 不變**：六項 HOLD、DG-LIC／DG-PIT／DG-COV／DG-SCOPE、I1144-WIRING-GATE 不因本則解除（客戶原話所述的「DG-PIT單日原值用途」僅限上列單日原值用途）。
+- ⚠️ 本則由單一實作者撰寫（#1307），未經第二組獨立複驗；待非作者 QA。
+
+### DEC-230｜【正式採認（產品技術方案採認；正式生效仍待候選原文所列最新有效規格／授權／差額追平 Gate；範圍嚴格限縮）、只追加、docs-only、非 QA PASS】P3 個人持股唯讀接入：專屬 L3 根目錄放置、`app_ui2.py` G4B 第四組精確例外、專屬安全守衛測試作為補償控制（產品總管建議、客戶收件確認；GPT 產品總管裁決 #1199 c7428458251 採認；總管安排撰寫；#1199 r44 comment 7415509429／HG-1315-O S6）
+
+> **地位：正式採認（產品技術方案採認；正式生效仍待候選原文所列最新有效規格／授權／差額追平 Gate），但範圍嚴格限縮於三件事（缺一不可、不得外推）**：(i) 專屬 L3 根目錄檔 `src/services/ui2_holdings_readonly_service.py`；(ii) `app_ui2.py` 的 G4B 第四組精確 pair `("src.services.ui2_holdings_readonly_service", "run_holdings_readonly")`；(iii) P3 補償守衛測試（`tests/test_p3_holdings_*.py` 中的安全守衛）。
+> **這不是通用繞過 Auth／VM 純度（`check_ui2_dev_not_auth`／`check_vm_purity`）的例外，不形成通用例外；其他檔案、其他 pair 一律需另案（另立 DEC＋獨立授權）。**
+> **採認的是「產品技術方案」，不是任何執行授權**：本條**不准許任何真讀**（真 OAuth、真 Google Sheet 讀取、Cloud 部署均**未**准許），不新增 Gate、不授權部署、Secrets 變更或合併。GPT 裁決原文明示「不以本裁示宣稱已正式生效或准許真讀」；其並保留候選原文明定的「最新有效規格／授權／差額追平 Gate」，且「Copy 落地、正式 DEC 與所有適用前置完成才可執行 #1315 合併」。只追加；docs-only；**非 QA PASS**。
+
+- **來源錨點**：
+  - **採認依據**：GPT 產品總管裁決（#1199 comment 7428458251，2026-12-05，「DEC-230（S6）」段）：https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7428458251 。其內容：採認僅專屬 L3 根目錄檔、`app_ui2.py` G4B 第四組精確 pair 及 P3 補償守衛，絕非通用繞過 Auth／VM 純度；產品技術方案同意；由原治理 writer 據本裁決收口、複核 DEC 編號、真差額、去除歷史「待批」歧義；若實質新 head 只驗差額，無須再請 GPT 選相同技術方案。
+  - #1199 r44 comment 7415509429：https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7415509429
+  - HG-1315-O（S6）comment 7415351905：https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7415351905
+  - r47 comment 7410270112：https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7410270112
+  - O 非作者 QA（#1315 程式面）comment 7419414428、7420905241：https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7419414428 、https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7420905241 （GPT 裁決稱 7420905241 為「0 必修條件 PASS」）。
+  - DEC-227（「唯讀持股母體」方案方向核准；本條在其方向之下記錄放置與守衛補償，不改其文字）。
+  - ⚠️ **誰讀過哪些原文（據實）**：GPT 裁決自述「已精讀現行候選 DEC-230、main DEC-227、r47、c7415509429 與 HG c7415351905、O c7419414428／c7420905241」；本次改寫者**只讀了 c7428458251**，其餘留言（r44、HG-1315-O、r47、O 兩則）與 DEC-227 的原文**本次未重讀**，本條對它們內容的任何轉述都來自派工卡與 GPT 裁決的轉述，**待非作者核對原文**。
+- **決策者（據實）**：產品總管建議；客戶收件確認；**GPT 產品總管 c7428458251 採認技術方案**；總管安排撰寫。**非客戶親撰條文**，本條文字由撰寫者依派工卡要旨與 GPT 裁決起草，不得當作客戶逐字授權引用。
+- **編號複核（如實；2026-12-05 複核一次，另保留 2026-12-04 原撰寫時結果）**：
+  - **2026-12-05 複核**：`main`（撰寫時 `6206da484b19cba19259bce5ad4cbca6349de5a9`）的 `docs/DECISIONS.md` 最大號為 **DEC-228**，`git grep -n "DEC-23[0-9]"` 於該 main 為 **0 命中**。以 `gh api repos/linchen-20200325/my-stock-dashboard/pulls?state=open&per_page=100` 取得 9 個 open PR（#1317、#1315、#1314、#1313、#1312、#1311、#1309、#1307、#1237），逐一以 `gh api repos/.../contents/docs/DECISIONS.md?ref=<head sha>` 取各 head 的 `docs/DECISIONS.md` 查 `^### DEC-` 最大號：#1313（head `27990c113a0ecc20834468c2c6d928a3a420503e`，分支 `ccr-57d4596b-y9a9zp`，狀態 open、未合併）占用 **DEC-229**（O-1b，標題與內容經讀取確認，非猜測）；#1315 本身為 DEC-230；#1317、#1314、#1312、#1311、#1309、#1307 為 DEC-228；#1237 為 DEC-210；**除 #1315 外無任何 open PR 占用 DEC-230**。**結論：DEC-230 編號維持，無衝突。**
+  - ⚠️ **預期的文字衝突（不是編號衝突）**：#1313 的 DEC-229 與本條 DEC-230 都是接在 DEC-228 之後追加，兩個 PR 合併第二個時，`docs/DECISIONS.md` 檔尾預期有文字衝突需解；此為**預期、未實測**，不影響編號。
+  - **限制**：此為 2026-12-05 撰寫當下快照；之後新開或更新的 PR 不在其內，合併前須重查。
+  - 2026-12-04 原撰寫時：`origin/main`（`021fa0b00f8ec37844c3971abb1ac5091b4c3374`）與所有 `refs/remotes/origin/*` 分支對 `DEC-230` 均 0 命中；當時 8 個 open PR 中僅 #1313 占用 DEC-229。
+
+#### (1) 專屬 L3 保留在 `src/services/ui2_holdings_readonly_service.py`（根目錄），不放進 `src/services/ui2/`
+
+- 入口 `run_holdings_readonly()` 的 L3 編排檔放在 `src/services/` **根目錄**（`src/services/ui2_holdings_readonly_service.py`），**不**放進 `src/services/ui2/`。
+- **理由（照實）**：避開既有守衛 `tests/test_ui2_guards.py::check_ui2_dev_not_auth` 與 `check_vm_purity` 的**管轄**。這兩個守衛針對 UI2 範圍（`src/services/ui2/` 等）禁止處理登入／授權回呼（讀 `query_params` 並與 auth／account 識別字同處）與 streamlit／時鐘／I/O（VM 純度）；本檔必須處理 OAuth 回呼（讀 `code`／`state`／`error`）並碰 `st.session_state` 與 secrets，**放進去就會被這兩個守衛判違規**。放在根目錄因此是**有意識地置於其管轄之外**，不是疏忽；本條把這件事明文登記，使它**不是**靜默繞過。
+- 同一 L3 根目錄檔的檔頭 docstring 已自述「刻意放在 `src/services/ui2/` 之外」並禁止改名或搬進該目錄繞過守衛；本條與之一致。
+- 純 VM（`src/services/ui2/holdings_vm.py`）仍在 `src/services/ui2/` 之內、受 `check_vm_purity` 管轄，**不因本條放寬**。
+
+#### (2) `app_ui2.py` 的 G4B 第四組精確例外（`run_holdings_readonly`）
+
+- `tests/test_ui2_guards.py::G4B_EXACT_EXCEPTIONS` 對 `app_ui2.py` 的精確例外由三組增為**恰四組**；第四組為 `("src.services.ui2_holdings_readonly_service", "run_holdings_readonly")`（檔案＋module＋symbol 三者皆精確相符的那一個 ImportFrom 節點；不准別名、不准多 symbol、不准其他檔案）。
+- 前三組為既有：`connection_diag_service.run_connection_check`、`stock_local_lookup_service.run_local_lookup_with_research_evidence`、`official_market_day_service.run_official_market_day`（本條未改動其文字）。
+- 該守衛檔與 `tests/test_ui2_registration_and_boot.py`、`tests/test_ui2_s1_diag_default_off.py`、`tests/test_ui2_real_default_d2a.py` 對「恰四組」的對應斷言，隨 #1315 同步更新（見 #1315 的 diff）。
+
+#### (3) 專屬安全守衛測試檔，作為補償控制
+
+因 (1) 把本 L3 置於 `check_ui2_dev_not_auth`／`check_vm_purity` 管轄之外，**補償控制**由下列 P3 專屬測試承擔。**實際存在的 `tests/test_p3_holdings_*.py` 共 17 檔**（撰寫時量測，2026-12-05：以 `git ls-files 'tests/test_p3_holdings_*.py' | wc -l` 於撰寫時工作樹現場量測；2026-12-04 原撰寫時快照為 14 檔，其後新增 `b2_allowlist_teeth`、`failsafe_logging`、`unconfigured_vs_error` 三檔，且原 `tally` 檔已更名為 `counts`；原「尚未提交」的 `sheet_id_pinned`、`missing_fields`、`r1_claims_types` 三檔撰寫時已在 git 追蹤清單內）：
+
+- **屬安全守衛／補償控制（本條認定；以各檔 docstring 首句為依據）**：
+  - `tests/test_p3_holdings_guards.py`：L0／L1 靜態（AST）守衛，每條附 mutation 負控。**近期新增三項（撰寫時已在該檔，各附負控）**：① `SheetReadResult` 欄位集合釘死（現為 `records`／`rows_seen`／`rows_dropped`／`header_state`／`portfolio_names`；加「分類」類欄位、移除 `rows_dropped` 或改名皆判違規）；② L1 檔內禁用分類識別字片段（`tally`／`dropped_by`／`classif`，涵蓋變數、參數、函式、類別、屬性、別名、欄位、`except` 名、`global`／`nonlocal`、`match` 捕捉名，不分大小寫；字串與註解不在檢查範圍）；③ `import X as Y`／`from … import … as Y` 後以屬性取用而繞過名稱白名單的 import 繞過守衛（專案內模組只准 `from X import <白名單名稱>`）。
+  - `tests/test_p3_holdings_service_guards.py`：L3／L5／L6 靜態（AST）守衛＋行為探針，每條附 mutation 負控；含「G4B 恰四組、只給 `app_ui2.py`」、回呼只讀 `code`／`state`／`error`、L3 不落地、log 不含秘密、產品碼不 import `tests`。
+  - `tests/test_p3_holdings_sheet_id_pinned.py`：Sheet ID 只來自 secrets，絕不被網址 query 覆寫（假 transport；零網路）。
+- **其餘 14 檔為行為／契約測試（非本條所稱「安全守衛」，但同屬 P3 專屬）**：`client`、`policy`、`outcome`、`outcome_vs_adapter`、`qa_fixes`、`service`、`shell`、`counts`（舊名 `tally`；tally 層已撤回〔STK-1315-TALLY 方案 C〕，L1 現僅回 `rows_seen`／`rows_dropped` 簡單計數）、`vm`、`missing_fields`、`r1_claims_types`、`b2_allowlist_teeth`、`failsafe_logging`、`unconfigured_vs_error`（各檔主題見其 docstring；`r1_claims_types` 為 id_token claims 型別異常一律 fail-closed＋撤銷）。
+- ⚠️ **限制（據實）**：(a) 檔案清單與上列守衛內容為撰寫當下工作樹快照，**最終清單以合併時 PR 的實際 diff 為準**，不得拿本條清單當窮舉證明；(b) AST 守衛是 defense-in-depth，不是窮舉證明；(c) 本條**未執行**這些測試（docs-only 撰寫，不跑測試），不宣稱其通過；GPT 裁決稱 #1315 當時 head 的 5 項 check 與 Fast pytest／Slow AppTest 步驟均 success，該說法為轉述、本條撰寫者未獨立驗證；測試是否綠燈以 CI 與非作者 QA 為準。
+
+#### 不放寬、不形成通用例外
+
+- **不放寬**原 UI2 Auth／VM 純度限制：`check_ui2_dev_not_auth`、`check_vm_purity` 及其他 UI2 守衛的規則本身**一字未動**；(1) 只是登記「本檔位於其管轄之外」這個**事實與理由**，不是改規則。
+- **不形成通用例外**：本條僅適用於 `src/services/ui2_holdings_readonly_service.py` 這**一個**檔與 `app_ui2.py` 的**那一組** G4B pair（及 (3) 所列補償守衛）。**其他模組不得引用本條**，以「把東西放在 `src/services/` 根目錄」來規避 `src/services/ui2/` 的守衛；其他檔案、新增 pair 一律需**另案**（另立 DEC＋獨立授權）。以本條為先例＝違規。
+
+#### 保留事項與現況（逐項；已被答覆者寫現況，仍未解除者保持原樣）
+
+- **B2／B3（原稱「tally 邊界」）**：GPT 裁決 c7428458251 的轉述為「原 B3 tally 零 caller 不動；B2-A 僅一檔，c7416287338 精確放行、c7416468779」。即：B3 tally 維持零 caller、不動；B2-A 僅限一檔、已由所引留言精確放行，**本條不擴張該放行、不新增白名單**。（所引兩則留言原文本次未重讀，內容以 GPT 裁決轉述為準；P3 唯讀持股的 tally 層已撤回〔STK-1315-TALLY 方案 C〕，L1 現行語意為 counts〔`rows_seen`／`rows_dropped`〕。）
+- **Copy**：GPT c7428458251 已核准 #1315 當時 head 的 **19 個 `DRAFT_TEXTS`**（15 個原因／按鈕／狀態字樣＋4 個列文字常數；`shared/ui2_contract/holdings_auth.py`，撰寫時量測 `len(DRAFT_TEXTS)==19`），僅在原核准狀態對應與金融欄位原口徑內使用。**此為 Copy 核准，不是任何真讀的准許**；Copy 落地仍是 #1315 合併的前置之一，本條不審、不改字。
+- **真 OAuth**：**未核准**，本條不授權任何真實 OAuth 流程、真實授權碼交換或真 token。D5「本人官方 OAuth」照舊保留，待原條件具備時另行處理。
+- **真 Google Sheet 讀取**：**未核准**，本條不授權。
+- **Cloud**：**未核准**，本條不授權任何 Cloud／託管部署。
+- **P3-LENS-SCOPE**：**未放行**（GPT 裁決明示不放行），本條不涉及。
+- **合併須 squash**：不變；本條不授權合併，合併仍須依原 Gate 且以 squash，且須待 Copy 落地、正式 DEC 與所有適用前置完成。
+- 其餘既有 HOLD（含 DEC-227 所列六項 HOLD、DG-LIC／DG-PIT／DG-COV／DG-SCOPE、I1144-WIRING-GATE）不因本條解除；括號不構成窮舉。
+
+⚠️ 揭露（`CLAUDE.md` §-2 規則 6）：**本條文字由單組（改寫者）撰寫，未經第二組複驗**；#1315 程式面另由 O 非作者驗（c7419414428／c7420905241，據 GPT 裁決轉述、本次未重讀原文），**本條文字是否已被 O 或其他非作者核過：不確定，待非作者核對**。除 c7428458251 外，其餘留言原文與 DEC-227 本次未重讀；編號複核為 2026-12-05 當下快照；測試未執行。**不是 QA PASS，不宣稱任何功能已接線、已上線、已生效，亦不宣稱任何真讀已被准許**；「最新有效規格、授權與差額追平 Gate」所要求的核證仍由原治理 writer／AI2 依原 Gate 逐項完成。
+
+
+### DEC-231｜客戶 2026-12-05 對證交所 OpenAPI 11672／11755 的取得權利直接授權、A「全套自動」執行範圍與「每日證交所資料 PR」窄範圍自動合併（對 DEC-185／DEC-172 D1／`PROCESS.md` §4 D1 的窄例外；有意識的政策變更，不是漏刪）（2026-12-05；只追加；docs-only；非 QA PASS；非施工／排程啟用／合併授權）
+
+> 2026-12-05 補登（ID 取下一個未用號）。**落盤前實測**：`origin/main`＝`1b6e0257` 的 `docs/DECISIONS.md` 最大號為 DEC-230；open PR #1329／#1313／#1311／#1309／#1307／#1237 各自 head 的最大號為 DEC-230／DEC-229／DEC-228／DEC-228／DEC-228／DEC-210；`origin/*` 全部分支對 `^### DEC-23[1-9]` 0 命中。（#1313 占 DEC-229 的衝突處理另案，不在本條。）本條取 **DEC-231**，同批第二條為 **DEC-232**。
+> **來源類別（依 DEC-172 D3「客戶裁示來源規則」）**：下列客戶裁示的**唯一可追溯載體**是 #1199 上由總管 AI2 發表的轉錄留言（發表帳號為客戶共用的 `linchen-20200325`，內容由 AI2 於「AI2 對話」中取得客戶回答後轉錄）。**撰寫者（G）未見客戶原訊息、未見截圖本身**；逐字一致性 NOT VERIFIED，若有出入以客戶原訊息為準。**客戶本人的字句僅限下方標示為「客戶原話」的 fence**；標示為「AI2 選項／描述原文」的 fence 與 fence 外的「適用範圍」「條件」「待確認」等句，皆是 AI2 的選項、界定或轉述，**不得據以擴大授權**。
+- **決策者**：**客戶**（2026-12-05，經 AI2 對話與 #1199 轉錄）。｜**效力日期**：2026-12-05 起。｜**狀態**：生效（僅限下列窄範圍；施工與機制生效另須原驗收，見「未授權／不含」）。⚠️ **自動合併機制尚未生效，待施工 PR 驗收**（含 workflow／守衛、branch protection 相容性；本條只記錄客戶裁示）。
+- **來源錨點**：
+  - 客戶直接裁示（取得權利）：#1199 comment 7434089683：https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7434089683
+  - 客戶確認執行範圍（A 全套自動）：#1199 comment 7434107948：https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7434107948
+  - Swagger 首頁截圖原文補證：#1199 comment 7434109334：https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7434109334
+  - 客戶裁示（資料 PR 窄範圍自動合併）：#1199 comment 7434660054：https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7434660054
+  - 本條所承的證據與既有裁示：G STK-G-11672-AUTO comment 7433954886（既有公開授權原文是否明文涵蓋自動取得／保存／呈現）；G STK-1167X-SCHED-RIGHTS comment 7416889870；r47 comment 7410270112；r03 comment 7393851916（Q7）；NO-MAIL 客戶裁示 comment 7416804517；A1 STK-DEC185-GAP comment 7433917241。
+#### 客戶原話（逐字；fence 內未改一字；具約束力）
+
+(1) 取得權利（comment 7434089683「客戶本人於 AI2 對話中原話」）— fence 內容 sha256＝`e6ba756f716c1fe9fa36407a54cf4a62518dbeb54a0a6aa9f1501d46ebc714ea`：
+
+```
+我直接授權不需要官方授權，因為台灣股市的OpenAI，是給大家使用的
+```
+
+#### AI2 選項／描述原文（逐字；**非客戶本人字句**；僅作出處與所選項目的紀錄，不具約束力）
+
+(2) 資料 PR 合併方式（comment 7434660054：客戶於 AI2 對話就「每日證交所資料 PR 如何合併」所選**選項**；fence 為 **AI2 提供的選項原文**，客戶選擇「窄範圍自動合併」）— fence 內容 sha256＝`11774d82b57c0f75bdbb8781ef3710accb9f61de444ef75008650d04c0a58358`：
+
+```
+只有『每日證交所資料 PR』、改動只限 data_cache/official/、CI 全綠時自動合併；程式碼與其他資料仍走原本驗收。畫面每天自動更新。
+```
+
+(3) 執行範圍（comment 7434107948：客戶選擇「A 全套自動」；下列是 **AI2 對選項 A 的描述，不是客戶原話**）— fence 內容 sha256＝`075ee5cced6de8d745d080d228ee13aa681319c93424c3e8edc9e81baa713aac`：
+
+```
+新開一支「每日一次」的窄排程抓證交所 OpenAPI → 存入公開 repo → 雲端正式畫面顯示（標示來源、不暗示官方背書）。
+```
+
+#### AI2 界定與轉述（非客戶原文；撰寫者據 comment 原文整理，不得據以擴大授權）
+
+- AI2 稱「OpenAI」依上下文指證交所 OpenAPI（comment 7434089683）。
+- **適用範圍（AI2 依原話與上下文界定）**：證交所 OpenAPI 端點，含 11672（FMTQIK）、11755（MI_5MINS_HIST）；**不外推**至網站報表、Yahoo、FRED、6100 或其他來源。
+- AI2 稱：客戶以本人裁示取代「須官方明文授權」這一前置（承 G comment 7433954886）。
+- Swagger 補證（comment 7434109334，AI2 轉述）：客戶另附手機截圖（2026-12-05 15:23，`openapi.twse.com.tw` Swagger 首頁），頁面原文「本平臺提供臺灣證券交易所服務API，歡迎各位介接使用。」並附「使用條款」「授權說明網址」連結；AI2 稱此即 G 所引 swagger 依據、由客戶本人重讀確認。**撰寫者未見截圖**；該句與 G 於 2026-12-02 實讀並引於 comment 7347720820／7433954886 的 `info.description` 逐字相同（FACT，比對文字）；今日由撰寫者重讀 swagger＝**未做**。
+- 資料 PR 窄範圍自動合併的適用範圍（AI2 界定，comment 7434660054）：**只**適用「由新窄排程產生、diff 僅限 `data_cache/official/**`、同 head CI 全綠」的資料 PR；程式碼、守衛、workflow、其他資料集、其他來源一律維持原 PR＋非作者 QA＋同 head CI＋branch protection。**自動合併機制本身（workflow／守衛）屬程式變更，仍須走完整驗收後才生效。**
+- 執行（AI2 轉述，comment 7434107948）：舊三支 workflow（DEC-185 暫停）不恢復，以新窄排程取代（沿 r03 Q7／r47）；施工由 B1（唯一資料 writer）STK-TWSE-OPENAPI-AUTO；接線至 UI2 另批，依原 I1144 接線 Gate 之差額由 AI2 核。
+
+#### 裁示內容
+
+- **(一) 取得權利**：客戶本人直接授權就證交所 OpenAPI 的 **11672（FMTQIK）與 11755（MI_5MINS_HIST）** 兩端點進行自動取得，**不再以「須官方明文授權／G 三權明文確證」作為這兩個端點的執行前置**。
+- **(二) 執行範圍＝A 全套自動**：新開一支「每日一次」的窄排程抓上述 OpenAPI → 存入公開 repo → 雲端正式畫面顯示（標示來源、不暗示官方背書）。範圍限 11672／11755；不含網站報表、Yahoo、FRED、6100。
+- **(三) 資料 PR 窄範圍自動合併**：見上 (2) 與 AI2 界定；是對 DEC-172 D1／`PROCESS.md` §4 D1 的窄例外（見下「與既有決策的關係」）。
+- **條件不變（客戶／AI2 轉錄所列；撰寫者另附出處）**：OGDL 顯名（提供機關＋內容來源＋資料集名稱與 ID＋條款第 1 版＋授權連結；**年份／版本號官方頁未載，不自編**，沿 G comment 7347720820／7352107325）、原文完整（不改值、不刪欄、缺值顯式）、不暗示機關背書、停止提供時顯式缺值、**每日 ≤1 次（本專案自設的保守規則，非官方限制）**、零假資料、PIT／新鮮度規則不變、非作者 QA＋同 head CI＋branch protection（程式變更部分）。r47 comment 7410270112 所列取得安全條件（正常 TLS、不繞拒絕、403／429 停止、跨行程防重、失敗不當成功、日期與來源可追溯）**未被本條放寬**。
+
+#### 與既有決策的關係（有意識的窄例外，不是漏刪；舊條文一字未改；兩邊理由並陳）
+
+1. **r47 comment 7410270112 與 G comment 7433954886（取得權利的事實基礎）**：
+   - 舊句（仍成立的理由）：r47 寫「既有公開保存HOLD／6100取得與資源聲明NV須由G按實證解除，不能以客戶批准替代資料權利」。理由——客戶裁示**不能改變第三方（證交所、資料提供機關）條款文字的意思**；G 的判定是「條款原文說了什麼」的事實，**不因客戶裁示而改變**：①自動取得＝兩份官方條款原文**均未明文同意**（僅有推論性的 OpenAPI「歡迎各位介接使用」）；②③保存／公開呈現＝OGDL 二(一)明文含重製、散布、公開傳輸，但**附條件**（顯名、原文完整、取得通道須先成立），且 OGDL 一(三)「開放資料」與一(五)「資訊」之分類頁面未載＝NV。
+   - 被權衡掉的：客戶本人於 2026-12-05 明示接受①的明文缺口並直接授權用於這兩個 OpenAPI 端點，且 Swagger「歡迎各位介接使用」一句由客戶本人讀回；故「G 明文確證」不再是**這兩個端點**的執行前置，改由客戶裁示承接。
+   - ⚠️ **本條只記錄這個客戶決定，不宣稱證交所已授予自動取得的明文權利；法律上是否充分＝NOT VERIFIED，非法律意見。**
+2. **DEC-185（三支資料發布 workflow 暫停；(五) 恢復條件「未裁示」）**：
+   - 舊規則的理由（仍成立）：未授權／PIT／Scope／發佈散布／當期資料日／逐支證據前不啟用；r03 Q7「不恢復 `update_macro_history.yml`…多資料集排程不能為單一 PMI 擅自重啟」（見 A1 comment 7433917241 §①所引）。
+   - 被權衡掉的：客戶以本條就**一組新的、窄的、只含 11672／11755**的每日排程作出明示裁示；**舊三支 workflow（`update_macro_history.yml`／`update_sector_flow.yml`／`update_macro_forward_test.yml`）仍維持停用，DEC-185 (五) 的「恢復條件未裁示」不因本條改變**。新窄排程的檔名與形式由施工 PR 定義，本條不預設。
+3. **DEC-172 D1／`PROCESS.md` §4 D1（正式檔案修改一律走 PR、獨立 QA、同 head CI 與分支保護）**：
+   - 字面更正（FACT，撰寫者逐字核對）：D1 原文寫「正式檔案修改**一律**走 PR、獨立 QA、同 head CI 與分支保護；typo／文件／版本字串亦不得 bypass」，**並無「不得自動合併」這幾個字**；comment 7434660054 所稱「『不得自動合併』」是 AI2 對 D1 射程的概括。本條所開的窄例外，實質是**免除「每日資料 PR 逐件人工／非作者 QA」**，**不是**免除 PR、同 head CI 或分支保護。
+   - 舊規則的理由（仍成立）：直推或免審繞過 CI gate 與獨立 QA、事後難追溯。
+   - 被權衡掉的：客戶選擇讓「畫面每天自動更新」；風險由「diff 僅限 `data_cache/official/**`＋同 head CI 全綠＋由新窄排程產生」三重限縮承擔。
+   - NV：branch protection 是否要求 review approval、自動合併機制如何滿足（屬施工 PR）；撰寫者未查 branch protection 設定（無權限／不在範圍）。
+4. **NO-MAIL（comment 7416804517）**：不變——不對 TWSE、證期局或其他外部窗口寄信、不以客戶名義聯繫。
+5. **DG-LIC／DG-PIT／DG-COV／DG-SCOPE、I1144-WIRING-GATE、DEC-227 六項 HOLD**：**不因本條解除**；本條只就 11672／11755 兩端點的「取得權利」前置作客戶裁示，接線至 UI2 另批。
+
+#### 未授權／不含
+
+- **不啟用任何排程、不開 auto-merge、不寫 production、不改 branch protection**：本條是**記錄**；新窄排程與自動合併機制須由 B1 施工 PR 走「PR＋非作者 QA＋同 head CI＋branch protection」並合併後才生效。
+- 不涵蓋網站報表（`www.twse.com.tw/…`）、Yahoo、FRED、6100 或任何其他來源；不涵蓋其他資料集、其他目錄（僅 `data_cache/official/**`）。
+- 不改 `DEC-185`、`DEC-172`、`PROCESS.md`、DEC-227、DEC-230 任何原文；只在本條交叉引用。
+
+#### NOT VERIFIED／單組聲明
+
+- 客戶原訊息與截圖本身（撰寫者只見 #1199 轉錄）；fence 與原訊息逐字一致性。
+- 本條撰寫為單一治理 writer（DEC-147），**未經第二組獨立複驗；非 QA PASS**；待 O 非作者 QA。
+- 證交所端：官方頻率上限／SLA、「歡迎各位介接使用」是否等同「同意自動化」的明文、OGDL 一(三)／一(五)分類、附件 [年份][版本號] 的字面履行——**皆沿 G comment 7433954886 為 NV，本條未解**。
+- branch protection 設定、自動合併機制可行性、新窄排程實作。
+
+
+### DEC-232｜客戶 2026-12-05 個人持股真讀的地點與開關裁示：第一次真讀在現有 Streamlit Cloud App（主檔 `app_ui2.py`）、`enabled` 由客戶本人自開——於窄範圍內取代 DEC-230「真 OAuth／真 Sheet／Cloud 未准許」與 DEC-227「不得接真持股」（P3-LENS-SCOPE 仍未放行；有意識的政策變更，不是漏刪）（2026-12-05；只追加；docs-only；非 QA PASS；非施工／部署／旗標啟用授權）
+
+> 2026-12-05 補登（ID 取下一個未用號，DEC-231 為上一號；落盤前實測見 DEC-231 補登句）。**來源類別（依 DEC-172 D3）**：客戶回答的**唯一可追溯載體**是 #1199 上由總管 AI2 發表的轉錄留言（帳號為客戶共用的 `linchen-20200325`）；**撰寫者（G）未見客戶原訊息**，逐字一致性 NOT VERIFIED。**客戶本人的字句僅限下方標示為「客戶本人回答」的 fence**；標示為「AI2 選項原文」的 fence 與 fence 外的「解除」「範圍」「AI2 裁定」，皆是 AI2 的選項或界定，**不得據以擴大授權**。
+- **決策者**：**客戶**（2026-12-05，經 AI2 對話與 #1199 轉錄）；其中「N-1／N-2 取代關係與範圍」為 **AI2 裁定（依客戶原話＋comment 7435964201）**，非客戶親撰。｜**效力日期**：2026-12-05 起。｜**狀態**：生效（僅限下列窄範圍；DEC-230 其餘生效差額與其他 Gate 仍在）。
+- **來源錨點**：
+  - 客戶裁示（地點與開關）：#1199 comment 7435964201：https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7435964201
+  - 客戶補答（Cloud 主檔）：#1199 comment 7436635501：https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7436635501
+  - 本條所解除的差額來源：#1328 S3 文件 `docs/vnext/UI2_1315_REAL_READ_PREREQUISITES_AND_OWNER_STEPS_DRAFT_2026-12-05.md` R-07（部署位置）、R-08（旗標授權人）（#1328 已合併，head `f308db30`；該文件為草稿、非授權）。
+  - 入口與缺口研究：P1 STK-1315-D5-GAP comment 7433877835；P1 STK-1315-CLOUD-ENTRY comment 7436042815。
+  - 被本條於窄範圍內取代的原文：DEC-230（`docs/DECISIONS.md`「真 OAuth／真 Google Sheet 讀取／Cloud」三條「未核准」）、DEC-227（「不得接真持股或私人資料」）。
+#### AI2 選項原文（逐字；fence 內未改一字；**非客戶本人字句**；客戶就此所做的是「選擇」，僅作出處紀錄，不具約束力）
+
+(1) comment 7435964201：客戶於 AI2 對話就兩題選擇的**選項**（fence 為 **AI2 提供的選項原文**；第一行＝「第一次真讀地點」所選、第二行＝「開關 `[ui2_holdings_readonly] enabled` 授權」所選）— fence 內容 sha256＝`d009a033d6d5946ecea7eb19813aeb523fc1395be11be716eb0aa79038902542`：
+
+```
+在正式雲端 App 讀，只允許你本人帳號登入；但雲端部署尚未核准，需一併開放。
+你在自己的設定檔填完 Google 登入資料時一併把 enabled 設為開；AI 不碰你的密鑰，也不替你開。
+```
+
+#### 客戶本人回答（逐字；fence 內未改一字；具約束力）
+
+(2) comment 7436635501：客戶回答「目前 Streamlit Cloud 上股票 App 設定頁的 Main file path」— **僅此值為客戶回答**；fence 內容 sha256＝`ffe6fd22ff3364e8d5c85d9ccda93d47b704e92659cbf3c0987b9b034ef51a2b`：
+
+```
+app_ui2.py
+```
+
+#### AI2 界定與轉述（非客戶原文；不得據以擴大授權）
+
+- 解除 #1328 S3 R-07（部署位置＝Streamlit Cloud）與 R-08（旗標由客戶本人於填 secrets 時開）兩項客戶保留差額（comment 7435964201）。
+- **範圍限（AI2 界定）**：僅客戶本人帳號（`owner_email` 單一）、唯讀 scope 三項、只讀 `portfolios!A:E`；AI 不索取／接收／保存 Secrets；NO-MAIL 不變。
+- **AI2 裁定（comment 7436635501，依客戶原話＋comment 7435964201）**：持股真讀開在**現有、主檔為 `app_ui2.py` 的 Cloud App**；不新開 App、不改 Main file（AI2 稱不觸 Runbook 停損 5）；`redirect_uri`＝該 App 網址，與 GCP 登記值逐字相同（真網址由客戶自填，不進 repo）。
+- **N-1／N-2（AI2 裁定）**：DEC-230「真 OAuth／真 Sheet／Cloud 未准許」與 DEC-227「不得接真持股」，於下列**窄範圍**內由客戶本次明示（comment 7435964201＋7436635501）取代：僅客戶本人單一帳號、唯讀三 scope、只讀 `portfolios!A:E`、上述 Cloud App、`enabled` 由客戶本人自開。**範圍外照舊。**
+- **P3-LENS-SCOPE（AI2 裁定）**：只擋持股 Lens／OneBrain 接線，不擋持股頁唯讀顯示本身（依 P1 comment 7433877835 對原文的判讀；**該判讀在 P1 原文中標為 INFERENCE**）；**Lens 接線仍未放行**。
+
+#### 裁示內容
+
+- **(一) 地點**：第一次個人持股真讀**直接在 Streamlit Cloud**（現有、主檔 `app_ui2.py` 的 App），只允許客戶本人帳號登入；客戶所選選項明載「雲端部署尚未核准，需一併開放」——故**於本窄範圍內，客戶已明示開放此 Cloud 用途**。
+- **(二) 開關**：`[ui2_holdings_readonly] enabled` 由**客戶本人**在自己的 secrets 填完 Google 登入資料時一併設為開；**AI 不碰密鑰、也不替客戶開**。
+- **(三) 窄範圍取代**：見「AI2 界定與轉述」N-1／N-2——**只在上述範圍內**取代；DEC-230、DEC-227 原文一字未改。
+
+#### 與既有決策的關係（舊條文一字未改；兩邊理由並陳）
+
+1. **DEC-230 與 DEC-227「不得接真持股／真讀未准許」**：
+   - 舊句的理由（仍成立）：個人持股屬私人資料；真 OAuth、真 Sheet 讀取、Cloud 部署各有安全與權利風險，故先採認技術方案、不准許任何真讀（DEC-230）；DEC-227 的方向核准限既有 V1.0 範圍（不得接真持股或私人資料）。
+   - 被權衡掉的：客戶本人就**自己的持股、自己的帳號、自己的 Cloud App**明示開放，且範圍窄（單帳號、唯讀三 scope、單一範圍 `portfolios!A:E`、`enabled` 由本人自開、AI 不經手密鑰）；這個風險由客戶本人承擔且可隨時自行關閉（`enabled` 非開＝視為未設定：零網路呼叫、不畫登入鈕，程式回傳 `UNCONFIGURED`，呼叫端沿用現行畫面；見 #1328 S3 草稿 §1「FACT（程式面）」段，與 `src/services/ui2_holdings_readonly_service.py` 模組 docstring、`shared/ui2_contract/holdings_auth.py` 之 `UNCONFIGURED` 註解）。
+2. **仍未解除（本條不改變）**：DEC-230 其餘生效差額（#1328 S3 R-02：最新有效規格／授權／差額追平，由 AI2 收口；DEC-230 標題「正式生效仍待 Gate」未變）；**P3-LENS-SCOPE（持股 Lens／OneBrain 接線仍未放行）**；DEC-227 六項 HOLD（列名 NV）；DG-LIC／DG-PIT／DG-COV／DG-SCOPE；I1144-WIRING-GATE；NO-MAIL。
+3. **DEC-137**：本條不改 `src/ui2/**`／`app_ui2.py`；純文件。
+
+#### 未授權／不含
+
+- **不啟用旗標、不真讀、不部署、不改 Cloud 設定、不索取或接收 Secrets**：本條只記錄客戶裁示。實際真讀須（a）DEC-230 其餘差額由 AI2 收口、（b）客戶本人完成 GCP OAuth client、Cloud secrets 與登入同意（`enabled` 由客戶本人設定）；任何程式或守衛變更仍走原 PR＋非作者 QA＋同 head CI。
+- 不含其他帳號、其他 scope、其他 Sheet 範圍、寫入／通知、持股 Lens／OneBrain 接線、保存或公開個人持股或憑證。
+- 不改 Main file、不新開 App。
+
+#### NOT VERIFIED／單組聲明
+
+- 客戶原訊息；客戶所答「`app_ui2.py`」所指的 App 是**哪一個 App、是否即「正式」站、目前部署的 commit 是否含 #1315（`c9437dac`）**——P1 comment 7436042815 §1 稱 repo 內無法證明（Cloud 設定頁＝NV；唯一線索是客戶 2026-11-13 轉述〔DEC-180〕）；BACKLOG 亦記 Cloud 實際部署 SHA／runtime「NOT VERIFIED」。
+- AI2 所稱「不觸 Runbook 停損 5」：P1 comment 7436042815 稱該條自標為保守 INFERENCE，且「哪個 App 算正式」＝NV；撰寫者未另行核對 Runbook 原文。
+- Cloud 上 OAuth 整頁回跳後 cookie／nonce 是否仍在同一行程，從未實測（P1 comment 7436042815 引 `docs/OAUTH_SETUP.md` 自陳）；Google 端對 redirect URI 的比對規則 repo 內無證據。
+- P3-LENS-SCOPE「只擋 Lens 接線」是 AI2 對 P1 INFERENCE 的裁定；r47 comment 7415799548 原文撰寫者未讀。
+- 本條撰寫為單一治理 writer（DEC-147），**未經第二組獨立複驗；非 QA PASS**；待 O 非作者 QA。
+
+
+### DEC-233｜DEC-230「正式生效 Gate」收口：三要素判準（AI2 裁定）、G-01～G-25 逐項處置與 DEC-230 補註——治理面齊備（含 AI2 裁定 ①②）；Cloud 部署版本 NV（2026-12-05；只追加；docs-only；單組撰寫；非 QA PASS；非施工／部署／旗標啟用／真讀授權）
+
+> 2026-12-05 補登（ID 取下一個未用號）。**落盤前實測（快照，會過期）**：`origin/main`＝`282983fa` 的 `docs/DECISIONS.md` 最大號為 DEC-232；open PR #1313／#1311／#1309／#1307／#1237 各自 head 的最大號為 DEC-229／DEC-228／DEC-228／DEC-228／DEC-210；`origin/*` 全部分支對 `^### DEC-233` 0 命中（與 O-DEC230-FULL c7437695342 G-07 一致）。DEC-229 由 #1313 占用，不補。
+> **來源類別（依 DEC-172 D3）**：本條的**三要素判準與「正式生效」結論皆為總管 AI2 裁定**（STK-G-DEC230-EFFECTIVE 派工，依差額清單 G-01／G-02 標「AI2 可自裁」；AI2 另就 DEC-227 外部 I/O 與 G-05、G-25 作裁定），**不是客戶原文，也不是 GPT 新裁示**。客戶字句只在 DEC-231／DEC-232 的 fence 內；本條**不引入任何新的客戶授權**。撰寫者（G）為單一治理 writer，未經第二組複驗。
+- **決策者**：**總管 AI2**（治理／技術裁定，總管權限內）；客戶授權範圍以 DEC-231／DEC-232 為準。｜**效力日期**：2026-12-05 起。｜**狀態**：**治理面齊備（含下列 AI2 裁定 ①②）；Cloud 部署版本 NV**。範圍僅限 DEC-232 窄範圍；GPT 未就本收口另行表態（NV）。修訂依 O-1331（c7438117991）與 AI2 修正指示（NV 兩項由 AI2 裁定，NV 事實保留）。
+- **來源錨點**：
+  - DEC-230（`docs/DECISIONS.md`「【正式採認…」，L11452–11513）；DEC-227（L11389–11398）；DEC-231、DEC-232。
+  - 差額清單 `docs/vnext/UI2_1315_DEC230_EFFECTIVE_GATE_GAP_CHECKLIST_2026-12-05.md`（G-01～G-25；#1328 `4c8e3ba8`，#1329 `44f40417` 更新；單組整理、非原文）。
+  - GPT c7428458251（§A／§B）、c7433773302；客戶 c7435964201、c7436635501；客戶 c7416287338（tally 邊界 A）；AI2 c7416468779（B2-A）；AI2 r47 c7415799548（P3-LENS-SCOPE）；R23.4 c7205711405（DEC-227 來源）。
+  - O-DEC230-FULL：https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7437695342（G-07／G-08／G-25；3 組 subagent＋O 自驗，0 必修）；C1-G05：https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7437685339（G-05 fixture 量測，單組）；O-1330／O-1330-d（DEC-231／DEC-232 的 QA）：c7437120856／c7437531957。
+
+#### 三要素判準（AI2 裁定；非客戶原文）
+
+1. **最新有效規格**＝DEC-227／DEC-230 經 DEC-231／DEC-232 窄範圍取代後的現行文字，且無其他後續裁示取代。
+   - DEC-227 同句另有「不得新開外部 I/O」（R23.4 c7205711405 原文；DEC-232 未逐字處理）。**AI2 裁定（依客戶裁示必要內容，非客戶親撰；不需另請客戶補話）**：客戶 c7435964201 明確選擇「真讀」並指定地點在 Cloud，真讀必然包含對該 Sheet 的唯讀讀取。故依客戶 c7435964201、c7436635501，DEC-227 該句**僅就以下範圍窄範圍取代**：Google OAuth（DEC-232 所列 scope）＋Sheets 唯讀 `portfolios!A:E`、單一 `owner_email`、`enabled` 由客戶本人開；**其餘任何新外部 I/O 仍依 DEC-227 禁止**。
+2. **授權**＝GPT c7428458251（Copy 19 項字樣、B2／B3）＋客戶 c7435964201、c7436635501（地點、旗標、Main file）。（FACT：B2／B3 原文已讀——客戶 c7416287338 核准 tally 邊界 A，限兩檔與 B2 `keep_blank` 精確差額；AI2 c7416468779 技術裁定 B2-A，限 `src/data/portfolio/sheet_readonly_client.py`。）
+3. **差額追平**＝差額清單 G-01～G-25 每項為「已解／已處理」、或明列「非阻擋真讀」、或「維持 HOLD 且不擋持股唯讀顯示」。
+- 兩邊理由（本判準取代的是「候選原文所列逐項清單」這個不存在的對照物）：O-DEC230-FULL 核過候選原文（commit 915aff97／d28ac4c5／965f71a6，經 `refs/pull/1315/head` 可取）**只有一句「最新有效規格、授權與差額追平 Gate」，無逐項清單**，故 G-01 的 NV 關閉為「候選原文無逐項清單」；三要素的實際範圍由本判準定義，**不宣稱還原候選原文**。若 GPT 認為判準不同，依 DEC 重開程序（Decision Re-open）處理，本條不阻擋。
+
+#### G-01～G-25 逐項處置
+
+| 項 | 處置 | 依據／複核 |
+|---|---|---|
+| G-01／G-01a 三要素原文 | **關閉**：候選原文無逐項清單；以上列 AI2 判準替代 | O-DEC230-FULL G-08 |
+| G-02／G-03 生效狀態／「待批」歧義 | **本條處理**（見下「DEC-230 補註」） | |
+| G-04 Copy 19 項 | 已解 | #1328 凍結測試；O-1328 實測逐字與 10 種突變全轉紅 |
+| G-04a 檔內「未經客戶審核」註解 | 非阻擋真讀（nit） | `git grep -n "未經客戶審核" -- src shared` 於 main 命中 `holdings_auth.py` L50／L65、`holdings_vm.py` L22、`_holdings_controls.py` L4；改動屬 `src/ui2/**`（DEC-137 `source_hash` 涵蓋）；字樣已核准，註解不一致不改行為 |
+| G-05 390／1440 版面 | **NV＋非阻擋客戶本人首次真讀（AI2 裁定）**；功能宣稱交付前須補量測（見 BACKLOG） | C1-G05（fixture、單組、base `282983fa`）**FACT**：無頁面／表格橫向溢出、無截斷；💼 表非首屏；「已連線（唯讀）」只在 👤 首屏；`hold_table_html` 只輸出 `<thead>`＋`.ui2-ht__empty`，operable 時持股以文字呈現、tbody 0 列。**C1 自標 NV**：「只有表頭」是設計如此或 P3 未完成；真實 Sheet／>6 列／長代碼未驗。**AI2 裁定**：tbody 0 列屬現行規格、非錯誤（列以已核准 Copy 文字呈現）；理由：首次真讀即客戶本人驗收，版面不影響資料真實性。「現行規格」一句為 AI2 裁定，C1 原文未證實 |
+| G-06 B2／B3 授權原文 | 已解 | 原文已讀（見上）；測試面 65 passed（checklist） |
+| G-07 DEC 編號衝突 | 已解（FACT，快照） | 下一號 DEC-233；DEC-229 由 #1313 占用；O-DEC230-FULL G-07：阻擋持股真讀＝否 |
+| G-08 DEC-230 非作者核對 | 已解：不實句 0、過期 5、被 DEC-232 取代 4、必修 0 | O-DEC230-FULL G-08（逐項見下補註）；K 組單組＋O spot-check，非完整第二組複驗 |
+| G-09／G-10／G-11 真 OAuth／真 Sheet／Cloud | 已由 DEC-232 窄範圍取代（單一 `owner_email`、唯讀三 scope、`portfolios!A:E`、現有 `app_ui2.py` Cloud App）；範圍外照舊。Cloud 部署 SHA 是否含 #1315＝NV（真讀前置，非本 Gate） | DEC-232 |
+| G-12 旗標授權 | 已解 | DEC-232：客戶本人自開 |
+| G-13 P3-LENS-SCOPE | 維持未放行；**不擋持股頁唯讀顯示**（AI2 裁定） | r47 c7415799548 §3：計數範圍為整張分頁，Lens 接線前須解 |
+| G-14 squash | 已執行 | `c9437dac` |
+| G-15 DEC-227「六項 HOLD」 | 維持 HOLD；**列名＝NV（事實保留）**；**AI2 裁定①**：在 DEC-232 窄範圍內以較新、對象具體的客戶授權為準，範圍外一律維持 HOLD | **FACT**：DEC-227（L11398）只寫「六項 HOLD」、未列名；R23.4 c7205711405 全文（撰寫者與 AI2 皆已讀）原文只寫「未解除其他HOLD」，無列名；DEC-226 的「HOLD 不變」清單（L11385）條目多於六項且自標「括號不構成窮舉」，無法證明就是那六項（INFERENCE，不得當事實）。**AI2 裁定①（非客戶原文、GPT 未確認）**：客戶 c7435964201／c7436635501（DEC-232）時間較新、對象具體，在 DEC-232 窄範圍（現有 Cloud App、OAuth 唯讀 scope、`portfolios!A:E`、單一 `owner_email`、`enabled` 本人開）內優先於較早且未列名的一般 HOLD。**停止條件**：日後查得任一項 HOLD 原文明確禁止本範圍，即停止真讀並回報 AI2 |
+| G-16a DG-COV | **不適用持股唯讀顯示**（依原文） | 研究文件 `docs/vnext/UI2_RUNTIME_PREGATE_RESEARCH_2026-11-11.md` §6 表：「板塊資料沒涵蓋全部板塊時，還要不要顯示『合計』」；DEC-167（L8216–8220）：僅「市場資金與籌碼」區塊（Coverage／板塊／ETF 家族）。對象為市場板塊合計，原文不含使用者本人 Sheet 持股 |
+| G-16b DG-LIC | **不適用持股唯讀顯示**（依原文） | 同文件 §6 表與 §3「上游授權與再散布（TWSE／TPEX／FinMind）」：「TWSE／TPEX／FinMind 資料在 Cloud 上呈現與加總，是否需先取得官方條款確認」。對象為三個市場資料來源條款；持股列來自客戶本人 Google Sheet，原文未涉及（Google／Sheets 端條款不在 DG-LIC 範圍，本條亦未評估＝NV） |
+| G-16c DG-SCOPE | **不適用持股唯讀顯示**（依原文） | 同文件 §6 表：「先接融資一項（方案 A）還是兩項一起（C）」＝市場頁接線範圍；對象不含持股 |
+| G-16d I1144-WIRING-GATE | **不適用持股唯讀顯示**（依原文） | `docs/BACKLOG.md` L2220：「UI2 市場頁 runtime 接線（feed／section）」；DEC-167：「不是 runtime 接線授權，停在 WIRING-GATE」指市場頁。持股走 P3 L3 `run_holdings_readonly()`（`app_ui2.py` 零參數呼叫），另依 DEC-230／DEC-232。DEC-227／DEC-230 把它列入「HOLD 不變」是通用尾註，不構成其適用持股的證據 |
+| G-16e DG-PIT | **不適用持股唯讀顯示（AI2 裁定②，依原文對象）** | 原文（同文件 §6 表與 L87）：「在無 `release_date` 下，是否接受以『資料日＋抓取時點（明示非發布時點）』作為 UI 揭露的時間語意」，證據對象為三個市場資料集（DEC-167：「三資料集無 `release_date`」）。**AI2 裁定②**：持股列是使用者本人當下持倉，不是有發布日的市場時間序列，故不適用；原文本身未提及持股，此為依對象所作之裁定（非 GPT／客戶原文） |
+| G-17 NO-MAIL | 維持有效；**非 DEC-230 差額 Gate** | 原文＝客戶 c7416804517 |
+| G-18 標題限縮 nit | 非阻擋真讀；由下「DEC-230 補註」處理 | |
+| G-19 HTML escape 測試 | 已處理 | `tests/test_p3_holdings_slot_escape.py` |
+| G-20 👤 持股卡 ticker escape 守衛 | **已處理** | O-1331（c7438117991）實核：#1326（`91fb8e0b`）僅改 `tests/test_p3_holdings_slot_escape.py`（+89／−8），新增 `metric_card_html` 的 value_text／detail／title／card_id 四出口轉義測試與 👤 頁端到端，並把 `assert_inert` 改為逐字相等；BACKLOG `O1-1315-NB-3` 仍寫待辦（登記未更新，非阻擋） |
+| G-21／G-22／G-24 nit | 非阻擋真讀（BACKLOG 既有列） | |
+| G-23 DRAFT_TEXTS 凍結 | 已處理 | #1328 |
+| G-25 operable 時「尚未開放」並列 | **AI2 裁定（不送 GPT）**：現行設計維持，**非阻擋首次真讀**；殘留文案登 BACKLOG | 💼 Primary「產業曝險／集中度」是另一功能（與持股唯讀讀取不是同一功能），該功能確實尚未開放，GPT c7428458251 §B「不並列同功能尚未開放」不適用；測試 `test_p3_holdings_operable_consistency.py` L140 明確斷言該設計。**但** `HOLD_PRIMARY_REASON`（`shared/ui2_contract/text.py` L126，「需登入並讀取持股後才會顯示，目前尚未開放」）在 AUTHORIZED 已讀到持股時**會誤導**（已登入仍不顯示）＝Copy 跟進項。O-DEC230-FULL 對「是否同功能」標 NV 並建議 GPT／客戶裁示；本條採 AI2 裁定、**未經 GPT 確認** |
+
+#### DEC-230 補註（只追加，不改 DEC-230 原文；依 O-DEC230-FULL G-08）
+
+> 有意識的補註，不是漏刪：DEC-230 原文一字未改；以下僅標明其現況。
+
+1. **被 DEC-232 窄範圍取代（4 句，僅限 DEC-232 所列：客戶本人單帳號、三唯讀 scope、`portfolios!A:E`、現有 `app_ui2.py` Cloud App、`enabled` 由客戶本人自開）**：L11456 括號「真 OAuth、真 Google Sheet 讀取、Cloud 部署均**未**准許」；L11506「真 OAuth：未核准」；L11507「真 Google Sheet 讀取：未核准」；L11508「Cloud：未核准」半句。DEC-230「本條自己不准許／不授權部署」仍真。D5「本人官方 OAuth」句 DEC-232 未提，維持原狀。
+2. **過期（語境或數字，非錯；5 處）**：① L11456／L11505／L11510「合併前置」語境——#1315 已於 `c9437dac` squash 合併，現屬歷史表述；② L11488「17 檔」與 L11494「其餘 14 檔」——合併時 19、現 main 20 個 `tests/test_p3_holdings_*.py`，DEC-230 自標「撰寫時量測、以合併時 PR 實際 diff 為準」；③ L11465／L11513「未重讀／不確定是否被非作者核過」——O-1315-d（c7430637185）、O-1315-d2（c7431200208）已部分核對，仍屬單組＋抽測，本條的 O-DEC230-FULL 為其後的非作者逐句核對；④ L11468–11471 PR 快照（自標快照；#1313 head 現為 `d67eba27`，DEC-229 與分支名不變）；⑤ L11494 清單未列後加的 `copy_frozen`／`operable_consistency`／`slot_escape`。
+3. **「待批」歧義（G-03）**：DEC-230 標題「【正式採認…」、「產品總管建議、客戶收件確認」與 L11456／L11504 的「所引留言已精確放行」皆為**寫於 #1315 合併前的歷史表述**——採認的是產品技術方案、客戶只確認收件、未重讀的留言原文轉述；現行效力以本條與 DEC-231／DEC-232 為準。
+4. **輕微不精確（O 標，非不實）**：「候選原文所列」讀作「所寫」；L11484 對另兩個測試檔「恰四組」；L11463「程式面」略窄。
+
+#### 結論（AI2 裁定；僅限窄範圍；依 O-1331 修訂）
+
+- **治理面齊備（含 AI2 裁定 ①②）；Cloud 部署版本 NV。** DEC-230「正式生效 Gate」於 DEC-231／DEC-232／本條範圍內收口；O-1331 的 1 項必修已改為逐項以原文處理。
+  1. **AI2 裁定①（DEC-227「六項 HOLD」）**：列名在 repo 內查無原文＝NV（事實保留）；在 DEC-232 窄範圍內以客戶 c7435964201／c7436635501 優先，範圍外一律維持 HOLD；**停止條件**：日後查得任一項 HOLD 原文明確禁止本範圍，即停止真讀並回報 AI2。
+  2. **AI2 裁定②（DG-PIT）**：原文對象為三個市場資料集，持股列非有發布日的市場時間序列，不適用持股唯讀顯示。
+  3. DG-COV／DG-LIC／DG-SCOPE／I1144-WIRING-GATE（G-16a／b／c／d）依原文對象為市場區塊，不適用持股唯讀顯示；G-01～G-25 其餘各項皆為已解／已處理／非阻擋（見上表）。
+- **剩客戶本人操作**：GCP OAuth client（Testing、測試使用者只有本人）、Cloud secrets `[ui2_holdings_readonly]`（含 `enabled` 由本人自開）、本人登入（逐步指引見 `docs/vnext/UI2_1315_REAL_READ_PREREQUISITES_AND_OWNER_STEPS_DRAFT_2026-12-05.md`，草稿、尚不得外送）。**Cloud 部署版本是否含 #1315、S3 第 1 步仍需客戶確認＝NV。**
+- **仍不變**：P3-LENS-SCOPE（持股 Lens／OneBrain 接線未放行）；DEC-227 六項 HOLD、DG-LIC／DG-PIT／DG-COV／DG-SCOPE、I1144-WIRING-GATE 均**未被本條解除**（G-15／G-16 只判適用對象與優先序，不是解除；範圍外維持 HOLD）；NO-MAIL；DEC-227 其餘新外部 I/O 一律禁止；不得把整張 `portfolios` 分頁當單一組合餵進 Lens。
+
+#### 未授權／不含
+
+不啟用旗標、不真讀、不部署、不改 Cloud、不索取或接收 Secrets、不放行持股 Lens／OneBrain 接線、不解除任何其他 HOLD／Gate、不改 DEC-227／DEC-230／DEC-231／DEC-232 任何原文；不構成 QA PASS 或合併授權；改版面或 Copy 字樣另依線框／Copy 規則。
+
+#### NOT VERIFIED／單組聲明
+
+- 三要素判準與「正式生效」結論為 AI2 裁定、**GPT 未另行確認**（GPT c7428458251 §B 要求由原治理 writer 據核證收口，本條即該收口，其充分性由 GPT／客戶覆核）。
+- Cloud 實際部署 SHA 是否含 #1315、「`app_ui2.py` 所指 App 是否即正式站」、OAuth 整頁回跳 cookie／nonce、真實 Google 畫面——皆 NV（見 DEC-232）。
+- G-05 為 fixture 單組量測；G-25 的「是否同功能」未經 GPT／客戶確認；DEC-227 六項 HOLD 列名 NV（AI2 裁定①以 DEC-232 窄範圍優先，**GPT 未確認**；該優先序是對客戶授權範圍的解讀，不是客戶原文，依 DEC-172 D3 不得據以擴大授權）；G-16a／b／c／d 與 G-16e 的「不適用」為依原文對象所作判讀（前者撰寫者單組、後者 AI2 裁定；O-1331 未複驗）。
+- O-DEC230-FULL 為「單組查證＋O spot-check」，非完整第二組複驗；本條撰寫為單一治理 writer（DEC-147），**未經第二組獨立複驗；非 QA PASS**，待非作者 QA。

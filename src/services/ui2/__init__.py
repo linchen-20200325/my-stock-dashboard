@@ -4,7 +4,6 @@
 
 - `*_vm.py`／`vm_common.py`：**純函式** VM builder（輸入＝canonical dict，輸出＝L0 VM 型別）。
   ⛔ streamlit、⛔ I/O、⛔ session_state、⛔ 讀時鐘、⛔ 聚合動作、⛔ 新增投資規則。
-- `scenarios.py`：**FAKE** scenario canonical dict（Preview 用；不是真資料）。
-- `preview_feed.py`：Preview 期的 feed（取 fake scenario）。日後換成呼叫既有 services 的
-  真 feed 時，VM／畫面不需重做（Architecture Gate §10.2）。
+- `real_canonical.py`／`real_feed.py`：Real-data Preview 的 canonical 與唯讀 feed（產品唯一資料來源；Architecture Gate §10.2）。
+- No-Fake（R23.177）：產品樹沒有任何示意資料或場景；測試用的合成輸入只存在於測試夾具目錄，產品不得載入（守衛見 `tests/test_no_fake_in_product.py`）。
 """

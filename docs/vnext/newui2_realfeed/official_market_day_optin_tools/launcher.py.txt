@@ -1,0 +1,57 @@
+"""測試專用 streamlit 入口（scratchpad；不在 repo）：在執行 app_ui2.py 前，把 L1 預設 transport 換成讀場景檔的假物件（零 production 後門）。
+場景變更時重置行程內 memo／冷卻，讓同一個 server 可連續跑多種場景。"""
+import datetime as dt, json, os, runpy, sys
+ROOT = os.environ["MD_ROOT"]
+sys.path.insert(0, ROOT); os.chdir(ROOT)
+import src.data.stock.twse_openapi_client as client
+import src.services.official_market_day_service as svc
+from shared.fail_cooldown import FailCooldown
+
+SCEN = os.environ["MD_SCEN_FILE"]; LOG = os.environ["MD_LOG"]
+TPE = dt.timezone(dt.timedelta(hours=8))
+
+def last_weekday(extra=0):
+    d = dt.datetime.now(TPE).date() - dt.timedelta(days=1 + extra)
+    while d.weekday() >= 5: d -= dt.timedelta(days=1)
+    return d
+def roc(d): return f"{d.year-1911:03d}{d.month:02d}{d.day:02d}"
+def row(d, taiex="21000.50", chg="-123.45"):
+    return {"Date": roc(d), "TradeVolume": "987654321", "TradeValue": "55555555555", "Transaction": "1234567", "TAIEX": taiex, "Change": chg}
+
+class Resp:
+    def __init__(self, status, payload):
+        b = payload if isinstance(payload, bytes) else json.dumps(payload).encode()
+        self.status_code = status; self.headers = {"Content-Type": "application/json", "Content-Length": str(len(b))}; self._b = b
+    def iter_content(self, chunk_size=1): yield self._b
+    def close(self): pass
+
+def scenario():
+    name = open(SCEN, encoding="utf-8").read().strip()
+    if name == "ok_neg": return name, Resp(200, [row(last_weekday())])
+    if name == "ok_pos": return name, Resp(200, [row(last_weekday(), taiex="23456.78", chg="+1234.56")])
+    if name == "ok_big": return name, Resp(200, [row(last_weekday(), taiex="123456.78", chg="-12345.67")])
+    if name == "stale": return name, Resp(200, [row(last_weekday(40))])
+    if name == "no_data": return name, Resp(200, [])
+    if name == "failed": return name, Resp(503, [])
+    if name == "rejected": return name, Resp(403, [])
+    if name == "invalid": return name, Resp(200, b"not json")
+    raise SystemExit("unknown scenario " + name)
+
+def fake_transport(url, *, headers, timeout):
+    name, resp = scenario()
+    with open(LOG, "a", encoding="utf-8") as f: f.write(f"CALL {name} {url}\n")
+    return resp
+client._default_transport = fake_transport
+
+if not hasattr(svc, "_md_orig"):                       # streamlit 每次 rerun 都重跑本檔：原函式與場景記憶只在第一次建立
+    svc._md_orig = svc.run_official_market_day
+    svc._md_last = {"name": None}
+def wrapper(request, **kw):
+    name = open(SCEN, encoding="utf-8").read().strip()
+    if name != svc._md_last["name"]:
+        svc._md_last["name"] = name
+        svc._DEFAULT_STATE = svc.MarketDayState()
+        client._DEFAULT_COOLDOWN.clear()
+    return svc._md_orig(request, **kw)
+svc.run_official_market_day = wrapper
+runpy.run_path(os.path.join(ROOT, "app_ui2.py"), run_name="__main__")

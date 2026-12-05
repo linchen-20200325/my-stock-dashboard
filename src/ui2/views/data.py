@@ -104,7 +104,7 @@ def render_diag(diag_check=None) -> None:
 
 def render(vm: PageVM, diag_check=None) -> None:
     render_title(vm)
-    _md(first_screen_html(vm.context.first_screen))      # 現在狀態／是否需要行動／下一步／主 CTA（disabled 示意）
+    _md(first_screen_html(vm.context.first_screen))      # 現在狀態／是否需要行動／下一步／主 CTA（disabled）
     render_diag(diag_check)                              # 🔌 連線診斷（第一屏之後、其餘內容之前）
     render_cards(vm)
     render_sections(vm)

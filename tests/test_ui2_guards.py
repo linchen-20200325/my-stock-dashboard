@@ -24,12 +24,15 @@ from shared.ui2_contract import text as T
 from shared.ui2_contract.models import (
     CapabilityState, CardVM, FieldState, FieldVM, FreshnessInfo, JudgementState, PageVM,
 )
-from shared.ui2_contract.pages import PAGE_IDS, SCENARIO_IDS
+from shared.ui2_contract.pages import PAGE_IDS
+from tests.fixtures.ui2_fake_contract import SCENARIO_IDS  # noqa: E402
 from shared.ui2_contract.tones import ChipTone
 from src.services.ui2 import market_vm, vm_common
-from src.services.ui2.preview_feed import get_preview_page_vm
-from src.services.ui2.scenarios import fake_canonical
+from tests.fixtures.ui2_preview_feed import (  # noqa: E402
+    build_market_page_vm as fixture_build_market_page_vm, build_page_vm as fixture_build_page_vm, get_preview_page_vm)
+from tests.fixtures.ui2_scenarios import fake_canonical
 from src.ui2.components import html as H
+from tests.fixtures import ui2_fake_contract as FC  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 
@@ -372,6 +375,9 @@ def test_g4_src_ui2_is_not_confused_with_src_ui():
     assert _mod_match("src.ui.views", "src.ui")
 
 
+#: R23.162（客戶 c7352046385「核准O-1a方案、正式單一caller、DEC-181本機隔離單次取數例外」）：在下列兩條之外**精確新增第三條**（`app_ui2.py`、
+#: `src.services.official_market_day_service`＋`run_official_market_day`，無別名）；前兩條一字未動、**未放寬**（其他任何 module／symbol／檔案／跨 pair 組合仍違規）。
+#: ── 以下為第三條新增前的原註（保留）──
 #: #1110 D-T2（GPT 核准方案 A′）＋ M2 本機日K（R23.52 U2／R23.61／R23.62 精確授權）：**恰兩條** AST 精確例外——只有 `app_ui2.py`，
 #: 各為 module＋單一 symbol（無 `as` 別名）。原 `run_connection_check` pair 一字不變；第二 pair 由 `run_local_lookup` **替換**為同 module 的
 #: `run_local_lookup_with_research_evidence`（R23.97 精確授權；不是新增第三例外，舊入口在 `app_ui2.py` 不再有例外）。
@@ -380,6 +386,8 @@ G4B_EXACT_EXCEPTIONS: dict[str, frozenset[tuple[str, str]]] = {
     "app_ui2.py": frozenset({
         ("src.services.connection_diag_service", "run_connection_check"),
         ("src.services.stock_local_lookup_service", "run_local_lookup_with_research_evidence"),
+        ("src.services.official_market_day_service", "run_official_market_day"),        # R23.162 O-1a（第三 pair）
+        ("src.services.ui2_holdings_readonly_service", "run_holdings_readonly"),         # P3 個人持股唯讀接入（第四 pair；模組在 src/services/ 根而非 src/services/ui2/）
     }),
 }
 
@@ -419,17 +427,25 @@ def test_g4b_l5_only_reads_services_ui2():
 _G4B_OK = "from src.services.connection_diag_service import run_connection_check\n"
 _G4B_OK2 = "from src.services.stock_local_lookup_service import run_local_lookup_with_research_evidence\n"
 _G4B_OLD2 = "from src.services.stock_local_lookup_service import run_local_lookup\n"            # 舊入口（R23.97 起 app_ui2.py 不再放行）
+_G4B_OK3 = "from src.services.official_market_day_service import run_official_market_day\n"      # R23.162 O-1a 第三 pair
+_G4B_OK4 = "from src.services.ui2_holdings_readonly_service import run_holdings_readonly\n"       # P3 個人持股唯讀接入 第四 pair
 
 
-def test_g4b_exception_dict_is_exactly_two_precise_pairs_for_app_ui2_only():
+def test_g4b_exception_dict_is_exactly_four_precise_pairs_for_app_ui2_only():
     assert G4B_EXACT_EXCEPTIONS == {"app_ui2.py": frozenset({
         ("src.services.connection_diag_service", "run_connection_check"),
         ("src.services.stock_local_lookup_service", "run_local_lookup_with_research_evidence"),
+        ("src.services.official_market_day_service", "run_official_market_day"),
+        ("src.services.ui2_holdings_readonly_service", "run_holdings_readonly"),
     })}
     assert check_l5_service_reads(_G4B_OK, "app_ui2.py") == []                 # 原 pair 仍放行
     assert check_l5_service_reads(_G4B_OK2, "app_ui2.py") == []                # 新 pair（薄入口）放行
     assert check_l5_service_reads(_G4B_OLD2, "app_ui2.py")                      # 舊入口在 app_ui2.py 不再放行（替換，不是新增第三例外）
     assert check_l5_service_reads(_G4B_OK + _G4B_OK2, "app_ui2.py") == []
+    assert check_l5_service_reads(_G4B_OK3, "app_ui2.py") == []                # 第三 pair（R23.162）放行
+    assert check_l5_service_reads(_G4B_OK + _G4B_OK2 + _G4B_OK3, "app_ui2.py") == []
+    assert check_l5_service_reads(_G4B_OK4, "app_ui2.py") == []                # 第四 pair（P3）放行
+    assert check_l5_service_reads(_G4B_OK + _G4B_OK2 + _G4B_OK3 + _G4B_OK4, "app_ui2.py") == []
 
 
 @pytest.mark.parametrize("src,rel", [
@@ -467,6 +483,39 @@ def test_g4b_exception_dict_is_exactly_two_precise_pairs_for_app_ui2_only():
     (_G4B_OK2 + "from src.services.allocation_service import get_allocation\n", "app_ui2.py"),        # 第二 pair 旁夾帶別的
     (_G4B_OK2 + "from src.data.stock.stock_local_ohlcv import parse_local_ohlcv_csv\n", "app_ui2.py"),  # 夾帶 L1
     (_G4B_OK2 + "from src.compute.strategy.stock_research_facts import build_stock_research_facts\n", "app_ui2.py"),  # 夾帶 L2
+    # ── 第三 pair（run_official_market_day；R23.162）的負控：只在 app_ui2.py、module＋單一 symbol＋無別名 ──
+    (_G4B_OK3, "src/ui2/views/market.py"), (_G4B_OK3, "src/ui2/shell/app.py"), (_G4B_OK3, "src/ui2/views/target.py"),
+    (_G4B_OK3, "other_entry.py"), (_G4B_OK3, "app.py"),                                                  # 他檔
+    ("from src.services.official_market_day_service import run_official_market_day, other\n", "app_ui2.py"),   # 多 symbol
+    ("from src.services.official_market_day_service import other\n", "app_ui2.py"),
+    ("from src.services.official_market_day_service import MarketDayState\n", "app_ui2.py"),               # 同模組其他 symbol
+    ("from src.services.official_market_day_service import run_official_market_day as r\n", "app_ui2.py"),  # 別名
+    ("import src.services.official_market_day_service\n", "app_ui2.py"),                                    # 整包 import
+    ("from src.services import official_market_day_service\n", "app_ui2.py"),
+    ("from src.services.official_market_day_service import *\n", "app_ui2.py"),
+    ("from src.services.connection_diag_service import run_official_market_day\n", "app_ui2.py"),          # 跨 pair：A module＋C symbol
+    ("from src.services.stock_local_lookup_service import run_official_market_day\n", "app_ui2.py"),
+    ("from src.services.official_market_day_service import run_connection_check\n", "app_ui2.py"),         # 跨 pair：C module＋A symbol
+    ("from src.services.official_market_day_service import run_local_lookup_with_research_evidence\n", "app_ui2.py"),
+    ("from src.services.other_service import run_official_market_day\n", "app_ui2.py"),
+    (_G4B_OK3 + "from src.data.stock.twse_openapi_client import fetch_endpoint\n", "app_ui2.py"),          # 第三 pair 旁夾帶 L1
+    (_G4B_OK3 + "from src.services.allocation_service import get_allocation\n", "app_ui2.py"),             # 夾帶別的 service
+    # ── 第四 pair（run_holdings_readonly；P3）的負控：只在 app_ui2.py、module＋單一 symbol＋無別名 ──
+    (_G4B_OK4, "src/ui2/views/hold.py"), (_G4B_OK4, "src/ui2/views/me.py"), (_G4B_OK4, "src/ui2/shell/app.py"),
+    (_G4B_OK4, "other_entry.py"), (_G4B_OK4, "app.py"),                                                  # 他檔
+    ("from src.services.ui2_holdings_readonly_service import run_holdings_readonly, other\n", "app_ui2.py"),   # 多 symbol
+    ("from src.services.ui2_holdings_readonly_service import other\n", "app_ui2.py"),
+    ("from src.services.ui2_holdings_readonly_service import PRIVATE_KEYS\n", "app_ui2.py"),               # 同模組其他 symbol
+    ("from src.services.ui2_holdings_readonly_service import run_holdings_readonly as r\n", "app_ui2.py"),  # 別名
+    ("import src.services.ui2_holdings_readonly_service\n", "app_ui2.py"),                                  # 整包 import
+    ("from src.services import ui2_holdings_readonly_service\n", "app_ui2.py"),
+    ("from src.services.ui2_holdings_readonly_service import *\n", "app_ui2.py"),
+    ("from src.services.connection_diag_service import run_holdings_readonly\n", "app_ui2.py"),            # 跨 pair
+    ("from src.services.ui2_holdings_readonly_service import run_connection_check\n", "app_ui2.py"),
+    ("from src.services.other_service import run_holdings_readonly\n", "app_ui2.py"),
+    (_G4B_OK4 + "from src.data.portfolio.sheet_readonly_client import fetch_holdings\n", "app_ui2.py"),       # 第四 pair 旁夾帶 L1
+    (_G4B_OK4 + "from src.data.portfolio.gsheet_portfolio import load_portfolio\n", "app_ui2.py"),            # 夾帶舊 Sheet 取數
+    (_G4B_OK4 + "from src.services.allocation_service import get_allocation\n", "app_ui2.py"),             # 夾帶別的 service
 ])
 def test_g4b_exception_has_teeth(src, rel):
     assert check_l5_service_reads(src, rel), f"L5/L6 守衛沒抓到：{src!r} @ {rel}"
@@ -836,16 +885,16 @@ def check_slice_independence(build, tops=(None, 0, 2, 5, 10, 99)) -> list[str]:
 
 def test_g3_context_independent_of_top_n():
     canon = fake_canonical("p4_market", "loaded")
-    assert check_slice_independence(lambda t: market_vm.build_market_page_vm(canon, top_n=t)) == []
-    assert len(market_vm.build_market_page_vm(canon, top_n=2).slice.visible_card_ids) == 2
-    assert len(market_vm.build_market_page_vm(canon, top_n=None).context.cards) == 6
+    assert check_slice_independence(lambda t: fixture_build_market_page_vm(canon, top_n=t)) == []
+    assert len(fixture_build_market_page_vm(canon, top_n=2).slice.visible_card_ids) == 2
+    assert len(fixture_build_market_page_vm(canon, top_n=None).context.cards) == 6
 
 
 def test_g3_guard_has_teeth():
     canon = fake_canonical("p4_market", "loaded")
 
     def leaky(top_n):            # 違憲 builder：讓 top_n 截掉 context 的卡
-        vm = market_vm.build_market_page_vm(canon, top_n=top_n)
+        vm = fixture_build_market_page_vm(canon, top_n=top_n)
         if top_n is None:
             return vm
         return replace(vm, context=replace(vm.context, cards=vm.context.cards[:top_n]))
@@ -897,7 +946,7 @@ def test_canonical_cannot_inject_an_action(page):
     c = fake_canonical(page, "loaded")
     c["action_needed"] = {"label": "是否需要行動", "value": "今日無需調整"}
     with pytest.raises(ValueError):
-        vm_common.build_page_vm(c)
+        fixture_build_page_vm(c)
 
 
 @pytest.mark.parametrize("page", PAGE_IDS)
@@ -920,12 +969,12 @@ def test_risk_cap_is_always_undeterminable_and_exposure_is_never_invented(page, 
 @pytest.mark.parametrize("scenario", SCENARIO_IDS)
 def test_everything_is_labelled_fake(page, scenario):
     vm = get_preview_page_vm(page, scenario)
-    assert vm.is_fake and vm.banner_text == T.PREVIEW_BANNER_TEXT
+    assert vm.is_fake and vm.banner_text == FC.PREVIEW_BANNER_TEXT
     for f in _all_fields(vm):
         if f.freshness.as_of is not None:
-            assert f.freshness.as_of.startswith(T.FAKE_SOURCE_PREFIX)
+            assert f.freshness.as_of.startswith(FC.FAKE_SOURCE_PREFIX)
         if f.freshness.source is not None:
-            assert f.freshness.source.startswith(T.FAKE_SOURCE_PREFIX)
+            assert f.freshness.source.startswith(FC.FAKE_SOURCE_PREFIX)
 
 
 def test_primary_cta_is_disabled_in_preview():
@@ -952,11 +1001,11 @@ def test_scenarios_cover_the_required_six():
 
 def test_market_vm_rejects_wrong_page_and_wrong_cards():
     with pytest.raises(ValueError):
-        market_vm.build_market_page_vm(fake_canonical("p4_hold", "loaded"))
+        fixture_build_market_page_vm(fake_canonical("p4_hold", "loaded"))
     c = fake_canonical("p4_market", "loaded")
     c["cards"] = c["cards"][:-1]
     with pytest.raises(ValueError):
-        market_vm.build_market_page_vm(c)
+        fixture_build_market_page_vm(c)
 
 
 def test_vm_dataclasses_are_frozen():
@@ -1189,7 +1238,7 @@ CAPABILITY_MARKER_ALLOWLIST = (
     "shared/ui2_contract/models.py",          # 定義
     "shared/ui2_contract/text.py",            # 字樣
     "src/services/ui2/vm_common.py",          # Preview 期 Aggregator 未實作的動作欄
-    "src/services/ui2/scenarios.py",          # FAKE scenario
+    # （原列 `src/services/ui2/scenarios.py`〔FAKE scenario〕：No-Fake R23.177 後移至 tests/fixtures，不再是產品檔，allowlist 同步縮小）
     "src/ui2/components/html.py",             # 渲染（只上色，不產生）
     # NUI2-REAL-FEED（2026-11-03；明確、經審查的擴充）：Real-data Preview 未接線欄位＝capability `⬜ 尚未提供`＋原因
     # （⛔ FAKE 值、⛔ 補 0／中性）。同屬 Preview-only；cutover 前清零規則不變（`NUI2-CAPABILITY-MARKER-CUTOVER-ZERO`）。
@@ -1497,20 +1546,24 @@ def test_dec130_ui2_dev_guard_allows_flag_that_only_gates_the_dev_surface():
 # ════════════════════════════════════════════════════════════════════
 def test_1202_banner_for_rejects_fake_canonical_with_real_scenario():
     from shared.ui2_contract.pages import SCENARIO_REAL
-    with pytest.raises(ValueError, match="FAKE canonical 不得使用 real 場景 id"):
+    with pytest.raises(ValueError, match="不接受 is_fake canonical"):
         vm_common._banner_for({"is_fake": True, "scenario": SCENARIO_REAL})
 
 
 @pytest.mark.parametrize("scenario", SCENARIO_IDS)
 def test_1202_banner_for_rejects_non_fake_canonical_with_fake_scenario(scenario):
-    with pytest.raises(ValueError, match="非 FAKE canonical 不得使用 FAKE 場景 id"):
+    with pytest.raises(ValueError, match="非 Real canonical 不得使用場景 id"):
         vm_common._banner_for({"is_fake": False, "scenario": scenario})
     with pytest.raises(ValueError):                    # is_fake 缺省＝False，同樣擋
         vm_common._banner_for({"scenario": scenario})
+    with pytest.raises(ValueError, match="不接受 is_fake canonical"):      # No-Fake（R23.177）：標成 FAKE 的 canonical 一律拒收
+        vm_common._banner_for({"is_fake": True, "scenario": scenario})
 
 
-def test_1202_banner_for_accepts_the_two_legal_axes():
+def test_1202_banner_for_accepts_only_the_real_axis_and_no_axis():
+    """反轉（原：兩條合法軸＝FAKE／Real）：No-Fake 之後只有 Real 軸與『無軸』合法；FAKE 軸（is_fake=True）已不存在。"""
     from shared.ui2_contract.pages import SCENARIO_REAL
-    assert vm_common._banner_for({"is_fake": True, "scenario": SCENARIO_IDS[0]}) == T.PREVIEW_BANNER_TEXT
     assert vm_common._banner_for({"is_fake": False, "scenario": SCENARIO_REAL}) == T.REAL_PREVIEW_BANNER_TEXT
     assert vm_common._banner_for({"is_fake": False, "scenario": None}) is None
+    with pytest.raises(ValueError):
+        vm_common._banner_for({"is_fake": True, "scenario": SCENARIO_IDS[0]})

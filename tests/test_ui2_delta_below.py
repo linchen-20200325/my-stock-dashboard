@@ -24,15 +24,16 @@ from shared.ui2_contract import text as T
 from shared.ui2_contract.models import (
     CapabilityState, FieldState, FieldVM, FirstScreenVM, FreshnessInfo, JudgementState, PageContext,
 )
-from shared.ui2_contract.pages import (
-    P4_DATA, P4_HOLD, P4_ME, P4_MARKET, P4_TARGET, PAGE_IDS, SCENARIO_IDS,
-)
+from shared.ui2_contract.pages import P4_DATA, P4_HOLD, P4_ME, P4_MARKET, P4_TARGET, PAGE_IDS
+from tests.fixtures.ui2_fake_contract import SCENARIO_IDS  # noqa: E402
 from src.services.ui2 import real_feed as RF
 from src.services.ui2 import vm_common
-from src.services.ui2.preview_feed import get_preview_page_vm
+from tests.fixtures.ui2_preview_feed import build_page_vm as fixture_build_page_vm, get_preview_page_vm
 from src.services.ui2.real_canonical import RealFeedSnapshot, get_real_page_vm
 from src.ui2.components import html as H
 from src.ui2.views import _page, hold, market
+from tests.fixtures.ui2_fake_harness import LAUNCHER as FAKE_LAUNCHER  # noqa: E402
+from tests.fixtures import ui2_fake_contract as FC  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 DELTA_PAGES = (P4_MARKET, P4_HOLD)
@@ -129,19 +130,19 @@ def test_delta_never_borrows_across_feeds():
         d = vm.context.delta
         blob = " ".join(x for x in (d.label, d.status_text, d.detail,
                                     d.freshness.source, d.freshness.as_of) if x)
-        if not vm.is_fake:
-            assert T.FAKE_SOURCE_PREFIX not in blob and "示意" not in blob, f"{lab}/{p}: Real delta 借用了 FAKE"
+        if not getattr(vm, "is_fake", False):
+            assert FC.FAKE_SOURCE_PREFIX not in blob and "示意" not in blob, f"{lab}/{p}: Real delta 借用了 FAKE"
         assert d.freshness.source is None and d.freshness.as_of is None
 
 
 @pytest.mark.parametrize("page", PAGE_IDS)
 def test_canonical_cannot_inject_a_delta(page):
     """沒有比較管線：canonical 夾帶 delta（不論哪頁）一律 raise（VM 不接收、不創造變化量）。"""
-    from src.services.ui2.scenarios import fake_canonical
+    from tests.fixtures.ui2_scenarios import fake_canonical
     c = fake_canonical(page, "loaded")
     c["delta"] = {"label": "今日變化", "value": "+1.2%"}
     with pytest.raises(ValueError):
-        vm_common.build_page_vm(c)
+        fixture_build_page_vm(c)
 
 
 # ── PageContext 型別層：delta 若非 capability 一律 raise（fail closed）──
@@ -370,9 +371,10 @@ def test_mutation_rendered_forbidden_text_is_caught_by_the_page_scan(monkeypatch
 # ════════════════════════════════════════════════════════════════════
 def _at(feed: str, page: str, scenario: str | None = None):
     from streamlit.testing.v1 import AppTest
-    at = AppTest.from_file(str(ROOT / "app_ui2.py"), default_timeout=60)
-    at.session_state["ui2_feed"] = feed
-    at.query_params["ui2_dev"] = "1"
+    # No-Fake：產品入口只有 Real；feed=="fake" 走測試夾具 launcher（場景控制只在 launcher + ?ui2_dev=1）
+    at = AppTest.from_file(str(FAKE_LAUNCHER if feed == "fake" else ROOT / "app_ui2.py"), default_timeout=60)
+    if feed == "fake":
+        at.query_params["ui2_dev"] = "1"
     at.run(timeout=60)
     if scenario:
         at.selectbox(key="ui2_scenario").set_value(scenario).run(timeout=60)

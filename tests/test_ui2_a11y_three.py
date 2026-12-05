@@ -85,7 +85,7 @@ def test_d2_every_section_title_site_is_level2_heading():
         for m in re.finditer(r'<div[^>]*class="ui2-section-title"[^>]*>', t):
             total += 1
             assert m.group(0) == '<div role="heading" aria-level="2" class="ui2-section-title">', (f.name, m.group(0))
-    assert total == 7, total   # html.py 5 + _page.py 1 + data.py 1；增減站點時須同步確認其帶 level 2
+    assert total == 8, total   # html.py 6（R23.162 O-1a「大盤當日資料」標題＝第 6 站，已確認帶 level 2）+ _page.py 1 + data.py 1；增減站點時須同步確認其帶 level 2
 
 
 def test_d2_every_pagetitle_site_is_level1_heading():

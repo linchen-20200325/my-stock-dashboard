@@ -9,7 +9,7 @@ NUI2-REAL-FEED A2（客戶 2026-11-03 (11)）。**純函式**（G2 照掃：⛔ 
 2. 市場位階（`allocation_service.get_macro_regime(strict=True, require_valid_risk_cap=True)`）→ 📊 `current_state`、
    🎯 `context_rows.market_regime`、🎯 `lookup.snapshot.dim_market_env`——三處吃**同一個** `RegimeFact`
    （同一次呼叫結果；跨頁一致性測試鎖定）。
-其餘欄位一律 capability `⬜ 尚未提供`＋原因（⛔ FAKE 值、⛔ 補 0／中性／safe）；契約固定欄（Risk Cap
+其餘欄位一律 capability `⬜ 尚未提供`＋原因（⛔ 假值、⛔ 補 0／中性／safe）；契約固定欄（Risk Cap
 `⬜ 無法判定`、目前曝險 `⬜ 資料未備`、趨勢／產業 `⬜ 尚未定義`、動作欄待 Aggregator）照凍結契約。
 
 ═══ 語意映射（AI 總管內部判準標「可推翻」者，登記於 BACKLOG `NUI2-REAL-FEED` 段）═══
@@ -588,7 +588,7 @@ def kbar_chart_spec(snap: RealFeedSnapshot) -> dict | None:
 
 
 # ════════════════════════════════════════════════════════════════════
-# 契約固定欄（與 FAKE 同字樣；跨頁／跨 feed 相等由測試鎖定）＋ capability 欄
+# 契約固定欄（跨頁固定字樣；相等由測試鎖定）＋ capability 欄
 # ════════════════════════════════════════════════════════════════════
 def _not_provided(key: str, label: str, reason: str, sub: str = TEXT_NOT_PROVIDED) -> dict:
     return {"key": key, "label": label, "value": None, "state": "not_provided", "sub_reason": sub,
@@ -846,7 +846,7 @@ def freshness_item_specs(snap: RealFeedSnapshot) -> list[dict]:
 
 
 def _data(snap: RealFeedSnapshot) -> dict:
-    """🗂 資料頁：既有空殼＋DEC-177「資料新鮮度總覽」計數＋W3-P1 預設收合「各項明細」（皆由同一份 snapshot 導出；示意軸不走這裡）。"""
+    """🗂 資料頁：既有空殼＋DEC-177「資料新鮮度總覽」計數＋W3-P1 預設收合「各項明細」（皆由同一份 snapshot 導出）。"""
     return data_page_canonical(counts_from_states(freshness_states(snap)), items=freshness_item_specs(snap))
 
 
@@ -885,7 +885,7 @@ def _wired_status_section(snap: RealFeedSnapshot) -> dict | None:
 
 
 def real_canonical(page_id: str, snap: RealFeedSnapshot) -> dict:
-    """`page_id`×snapshot → canonical dict（`is_fake=False`、`scenario='real'`）。每次回新 dict。"""
+    """`page_id`×snapshot → canonical dict（`scenario='real'`）。每次回新 dict。"""
     if page_id not in PAGE_IDS:
         raise ValueError(f"unknown page {page_id!r}")
     if not isinstance(snap, RealFeedSnapshot):
@@ -897,7 +897,6 @@ def real_canonical(page_id: str, snap: RealFeedSnapshot) -> dict:
         if wired is not None:                   # 新 list 附加於尾端（⛔ 就地改 `_market` 回傳的 sections）
             c = {**c, "sections": [*c["sections"], wired]}
     c["scenario"] = SCENARIO_REAL
-    c["is_fake"] = False
     return c
 
 

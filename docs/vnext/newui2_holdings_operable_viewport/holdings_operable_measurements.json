@@ -1,0 +1,2549 @@
+{
+ "meta": {
+  "tool": "tests/ui2_viewport/holdings_operable_shots.py",
+  "launcher": "tests/ui2_viewport/holdings_operable_launcher.py",
+  "fixture": true,
+  "feed": "fixture-holdings (market snapshot = local Real-feed cache read as-is)",
+  "evidence_kind": "fixture-driven, not product evidence",
+  "fixture_note": "合成持股，非真實資料",
+  "note": "合成持股，非真實資料：持股面板由測試 launcher 注入（代號 9001…，數字為公式產生），不是產品入口、不是真實 Sheet、不是任何人的持股；產品入口 `app_ui2.py` 旗標預設關。本檔為量測紀錄，不下通過／驗收結論。市場區塊（狀態列等）來自本機 Real feed 快取原樣讀取，不在本量測關注範圍。",
+  "git_sha": "e538d6dd49320adad6386bf539315c14ddfd8817",
+  "source_hash": "4152b77a87aaa71f0f99e658babbb4436ce29a0e541174b00f1cb49b3e20aeba",
+  "generated_at": "2026-12-05T13:37:37+00:00",
+  "playwright_version": "1.65.3",
+  "chromium_version": "158.0.8127.36",
+  "source_hash_scope": "measure_viewport.source_hash＝src/ui2/**＋app_ui2.py＋measure_viewport.py；本工具與 launcher 不在其內",
+  "external_requests": {
+   "count": 0,
+   "total_requests": 292,
+   "hosts": [],
+   "allowed_hosts": [
+    "127.0.0.1",
+    "::1",
+    "[::1]",
+    "localhost"
+   ]
+  },
+  "streamlit_version": "1.59.2",
+  "viewports": {
+   "mobile390": [
+    390,
+    844
+   ],
+   "desktop1440": [
+    1440,
+    900
+   ]
+  },
+  "fixture_rows_cases": [
+   6,
+   20
+  ],
+  "fixture_rows_detail": {
+   "6": [
+    {
+     "ticker": "9001",
+     "lots": 1.0,
+     "avg_price": 10.0
+    },
+    {
+     "ticker": "9002",
+     "lots": 8.0,
+     "avg_price": 23.7
+    },
+    {
+     "ticker": "9003",
+     "lots": null,
+     "avg_price": 37.4
+    },
+    {
+     "ticker": "9004",
+     "lots": 2.0,
+     "avg_price": 51.1
+    },
+    {
+     "ticker": "9005",
+     "lots": 9.0,
+     "avg_price": null
+    },
+    {
+     "ticker": "9006",
+     "lots": null,
+     "avg_price": 78.5
+    }
+   ],
+   "20": [
+    {
+     "ticker": "9001",
+     "lots": 1.0,
+     "avg_price": 10.0
+    },
+    {
+     "ticker": "9002",
+     "lots": 8.0,
+     "avg_price": 23.7
+    },
+    {
+     "ticker": "9003",
+     "lots": null,
+     "avg_price": 37.4
+    },
+    {
+     "ticker": "9004",
+     "lots": 2.0,
+     "avg_price": 51.1
+    },
+    {
+     "ticker": "9005",
+     "lots": 9.0,
+     "avg_price": null
+    },
+    {
+     "ticker": "9006",
+     "lots": null,
+     "avg_price": 78.5
+    },
+    {
+     "ticker": "9007",
+     "lots": 3.0,
+     "avg_price": 92.2
+    },
+    {
+     "ticker": "9008",
+     "lots": 10.0,
+     "avg_price": 105.9
+    },
+    {
+     "ticker": "9009",
+     "lots": null,
+     "avg_price": 119.6
+    },
+    {
+     "ticker": "9010",
+     "lots": 4.0,
+     "avg_price": null
+    },
+    {
+     "ticker": "9011",
+     "lots": 11.0,
+     "avg_price": 147.0
+    },
+    {
+     "ticker": "9012",
+     "lots": null,
+     "avg_price": 160.7
+    },
+    {
+     "ticker": "9013",
+     "lots": 5.0,
+     "avg_price": 174.4
+    },
+    {
+     "ticker": "9014",
+     "lots": 12.0,
+     "avg_price": 188.1
+    },
+    {
+     "ticker": "9015",
+     "lots": null,
+     "avg_price": null
+    },
+    {
+     "ticker": "9016",
+     "lots": 6.0,
+     "avg_price": 215.5
+    },
+    {
+     "ticker": "9017",
+     "lots": 13.0,
+     "avg_price": 229.2
+    },
+    {
+     "ticker": "9018",
+     "lots": null,
+     "avg_price": 242.9
+    },
+    {
+     "ticker": "9019",
+     "lots": 7.0,
+     "avg_price": 256.6
+    },
+    {
+     "ticker": "9020",
+     "lots": 14.0,
+     "avg_price": null
+    }
+   ]
+  }
+ },
+ "results": [
+  {
+   "fixture_rows": 6,
+   "viewport_name": "mobile390",
+   "viewport": "390x844",
+   "height_stable": true,
+   "height_stable_waited_ms": 360,
+   "page_marker": "p4_hold",
+   "hscroll": false,
+   "doc_sw": 390,
+   "doc_cw": 390,
+   "main_sw": 390,
+   "main_cw": 390,
+   "vw": 390,
+   "vh": 844,
+   "main_scroll_height": 1452,
+   "main_client_height": 844,
+   "blocks": {
+    "hold_status": {
+     "box": {
+      "top": 165.8,
+      "bottom": 290.1,
+      "left": 14.4,
+      "right": 375.6,
+      "height": 124.3,
+      "width": 361.2
+     },
+     "lines": 8,
+     "clipped": false,
+     "overflow_right": false,
+     "overflow_left": false,
+     "text": "組合：9001（lots 1、avg_price 10）；9002（lots 8、avg_price 23.7）；9003（lots ⬜ 資料未備、avg_price 37.4）；9004（lots 2、avg_price 51.1）；9005（lots 9、avg_price ⬜ 資料未備）；9006（lots ⬜ 資料未備、avg_price 78.5） 資料日 ⬜ 資料日未提供 判得出 ⬜ 尚未提供"
+    },
+    "first_screen": {
+     "box": {
+      "top": 306.1,
+      "bottom": 693.8,
+      "left": 14.4,
+      "right": 375.6,
+      "height": 387.7,
+      "width": 361.2
+     },
+     "lines": 25,
+     "clipped": false,
+     "overflow_right": false,
+     "overflow_left": false,
+     "text": "組合狀態 9001（lots 1、avg_price 10）；9002（lots 8、avg_price 23.7）；9003（lots ⬜ 資料未備、avg_price 37.4）；9004（lots 2、avg_price 51.1）；9005（lots 9、avg_price ⬜ 資料未備）；9006（lots ⬜ 資料未備、avg_price 78.5） Risk Cap ⬜ 無法判定 必要輸入不足：目前曝險尚無正式來源 目前曝險 ⬜ 資料未備 無現金／總資產來源 今日需處理 ⬜ 尚未提供（待系統動作整合） 動作判斷功能尚未開放 🚀 更新持股戰情"
+    },
+    "hold_cap_slot": {
+     "box": {
+      "top": 874.5,
+      "bottom": 971.3,
+      "left": 14.4,
+      "right": 375.6,
+      "height": 96.8,
+      "width": 361.2
+     },
+     "lines": 5,
+     "clipped": false,
+     "overflow_right": false,
+     "overflow_left": false,
+     "text": "建議持股水位（市場端） ⬜ 尚未提供 市場端建議區間尚未開放；這不是投資上限"
+    },
+    "onebrain": {
+     "box": {
+      "top": 987.3,
+      "bottom": 1076.1,
+      "left": 14.4,
+      "right": 375.6,
+      "height": 88.8,
+      "width": 361.2
+     },
+     "lines": 5,
+     "clipped": false,
+     "overflow_right": false,
+     "overflow_left": false,
+     "text": "🤖 OneBrain 持股摘要 ⬜ 尚未提供 此功能尚未開放"
+    },
+    "hold_primary_slot": {
+     "box": {
+      "top": 1092.1,
+      "bottom": 1141.7,
+      "left": 14.4,
+      "right": 375.6,
+      "height": 49.6,
+      "width": 361.2
+     },
+     "lines": 3,
+     "clipped": false,
+     "overflow_right": false,
+     "overflow_left": false,
+     "text": "產業曝險／集中度 ⬜ 尚未提供"
+    },
+    "hold_table": {
+     "box": {
+      "top": 1157.7,
+      "bottom": 1387.9,
+      "left": 14.4,
+      "right": 375.6,
+      "height": 230.2,
+      "width": 361.2
+     },
+     "lines": 13,
+     "clipped": false,
+     "overflow_right": false,
+     "overflow_left": false,
+     "text": "持股清單 代碼 名稱 報酬 System Action 每列可展開：持股比例、成本、現價、策略 9001（lots 1、avg_price 10）；9002（lots 8、avg_price 23.7）；9003（lots ⬜ 資料未備、avg_price 37.4）；9004（lots 2、avg_price 51.1）；9005（lots 9、avg_price ⬜ 資料未備）；9006（lots ⬜ 資料未備、avg_price 78.5）"
+    }
+   },
+   "table": {
+    "thead_rows": 1,
+    "tbody_rows": 0,
+    "td_cells": 0,
+    "th": [
+     {
+      "text": "代碼",
+      "visible": true,
+      "left": 27.9,
+      "right": 111.4,
+      "clipped": false
+     },
+     {
+      "text": "名稱",
+      "visible": true,
+      "left": 111.4,
+      "right": 195.0,
+      "clipped": false
+     },
+     {
+      "text": "持股比例",
+      "visible": false,
+      "left": 0,
+      "right": 0,
+      "clipped": false
+     },
+     {
+      "text": "成本",
+      "visible": false,
+      "left": 0,
+      "right": 0,
+      "clipped": false
+     },
+     {
+      "text": "現價",
+      "visible": false,
+      "left": 0,
+      "right": 0,
+      "clipped": false
+     },
+     {
+      "text": "報酬",
+      "visible": true,
+      "left": 195.0,
+      "right": 278.5,
+      "clipped": false
+     },
+     {
+      "text": "策略",
+      "visible": false,
+      "left": 0,
+      "right": 0,
+      "clipped": false
+     },
+     {
+      "text": "System Action",
+      "visible": true,
+      "left": 278.5,
+      "right": 362.1,
+      "clipped": false
+     }
+    ],
+    "table_box": {
+     "top": 1200.3,
+     "bottom": 1253.8,
+     "left": 27.4,
+     "right": 362.6,
+     "height": 53.5,
+     "width": 335.2
+    },
+    "table_scroll_w": 335,
+    "table_client_w": 335,
+    "more": {
+     "box": {
+      "top": 1269.8,
+      "bottom": 1289.0,
+      "left": 27.4,
+      "right": 362.6,
+      "height": 19.2,
+      "width": 335.2
+     },
+     "visible": true,
+     "lines": 1,
+     "text": "每列可展開：持股比例、成本、現價、策略"
+    },
+    "empty": {
+     "box": {
+      "top": 1289.0,
+      "bottom": 1378.9,
+      "left": 27.4,
+      "right": 362.6,
+      "height": 89.9,
+      "width": 335.2
+     },
+     "lines": 5,
+     "clipped": false,
+     "css": {
+      "overflow": "visible",
+      "overflowWrap": "break-word",
+      "whiteSpace": "normal",
+      "textOverflow": "clip",
+      "maxHeight": "none"
+     },
+     "text_len": 177
+    },
+    "reason": {
+     "box": {
+      "top": 1297.0,
+      "bottom": 1378.9,
+      "left": 27.4,
+      "right": 362.6,
+      "height": 81.9,
+      "width": 335.2
+     },
+     "lines": 4,
+     "css": {
+      "overflow": "visible",
+      "overflowWrap": "break-word",
+      "whiteSpace": "normal",
+      "textOverflow": "clip",
+      "maxHeight": "none"
+     }
+    },
+    "row_segments": [
+     {
+      "text": "9001（lots 1、avg_price 10）",
+      "lines": 1,
+      "left": 27.4,
+      "right": 186.8
+     },
+     {
+      "text": "9002（lots 8、avg_price 23.7）",
+      "lines": 2,
+      "left": 27.4,
+      "right": 331
+     },
+     {
+      "text": "9003（lots ⬜ 資料未備、avg_price 37.4）",
+      "lines": 1,
+      "left": 75.2,
+      "right": 307.6
+     },
+     {
+      "text": "9004（lots 2、avg_price 51.1）",
+      "lines": 2,
+      "left": 27.4,
+      "right": 345.8
+     },
+     {
+      "text": "9005（lots 9、avg_price ⬜ 資料未備）",
+      "lines": 2,
+      "left": 27.4,
+      "right": 361.8
+     },
+     {
+      "text": "9006（lots ⬜ 資料未備、avg_price 78.5）",
+      "lines": 1,
+      "left": 78.6,
+      "right": 310.9
+     }
+    ],
+    "ticker_hits_in_table": 6
+   },
+   "status": {
+    "segments": [
+     {
+      "text": "組合：9001（lots 1、avg_price 10）",
+      "lines": 1,
+      "left": 14.4,
+      "right": 224.5
+     },
+     {
+      "text": "9002（lots 8、avg_price 23.7）",
+      "lines": 2,
+      "left": 14.4,
+      "right": 322.6
+     },
+     {
+      "text": "9003（lots ⬜ 資料未備、avg_price 37.4）",
+      "lines": 2,
+      "left": 14.4,
+      "right": 329.9
+     },
+     {
+      "text": "9004（lots 2、avg_price 51.1）",
+      "lines": 1,
+      "left": 65.2,
+      "right": 244.8
+     },
+     {
+      "text": "9005（lots 9、avg_price ⬜ 資料未備）",
+      "lines": 2,
+      "left": 14.4,
+      "right": 342.8
+     },
+     {
+      "text": "9006（lots ⬜ 資料未備、avg_price 78.5）資料日 ⬜ 資料日未提供判得出 ⬜ 尚未提供",
+      "lines": 4,
+      "left": 14.4,
+      "right": 325.2
+     }
+    ],
+    "ticker_hits": 6,
+    "css": {
+     "overflow": "visible",
+     "overflowWrap": "break-word",
+     "whiteSpace": "normal",
+     "textOverflow": "clip",
+     "maxHeight": "none"
+    },
+    "lines": 8,
+    "clipped": false
+   },
+   "controls": [
+    {
+     "tag": "button",
+     "text": "重新讀取",
+     "box": {
+      "top": 746.5,
+      "bottom": 786.5,
+      "left": 14.4,
+      "right": 96.4,
+      "height": 40,
+      "width": 82
+     },
+     "visible": true,
+     "clipped": false
+    },
+    {
+     "tag": "button",
+     "text": "登出",
+     "box": {
+      "top": 802.5,
+      "bottom": 842.5,
+      "left": 14.4,
+      "right": 68.4,
+      "height": 40,
+      "width": 54
+     },
+     "visible": true,
+     "clipped": false
+    }
+   ],
+   "dom_order": [
+    "hold_status",
+    "first_screen",
+    "ctrl:重新讀取",
+    "ctrl:登出",
+    "hold_cap_slot",
+    "onebrain",
+    "hold_primary_slot",
+    "hold_table"
+   ],
+   "visual_order": [
+    "hold_status",
+    "first_screen",
+    "ctrl:重新讀取",
+    "ctrl:登出",
+    "hold_cap_slot",
+    "onebrain",
+    "hold_primary_slot",
+    "hold_table"
+   ],
+   "overlaps": [],
+   "table_bottom_to_scroll_end": 64.1,
+   "degraded_notice": false,
+   "mv_h1": {
+    "vw": 390,
+    "status": {
+     "top": 165.8,
+     "bottom": 290.1,
+     "left": 14.4,
+     "right": 375.6,
+     "height": 124.3,
+     "width": 361.2,
+     "segs": [
+      {
+       "seg": "portfolio",
+       "text": "組合：9001（lots 1、avg_price 10）；9002（lots 8、avg_price 23.7）；9003（lots ⬜ 資料未備、avg_price 37.4）；9004（lots 2、avg_price 51.1）；9005（lots 9、avg_price ⬜ 資料未備）；9006（lots ⬜ 資料未備、avg_price 78.5）",
+       "left": 14.4,
+       "right": 375.6,
+       "clipped": false
+      },
+      {
+       "seg": "asof",
+       "text": "資料日 ⬜ 資料日未提供",
+       "left": 14.4,
+       "right": 159.2,
+       "clipped": false
+      },
+      {
+       "seg": "judged",
+       "text": "判得出 ⬜ 尚未提供",
+       "left": 173.2,
+       "right": 290.7,
+       "clipped": false
+      }
+     ]
+    },
+    "onebrain": {
+     "top": 987.3,
+     "bottom": 1076.1,
+     "left": 14.4,
+     "right": 375.6,
+     "height": 88.8,
+     "width": 361.2
+    },
+    "primary": {
+     "top": 1092.1,
+     "bottom": 1141.7,
+     "left": 14.4,
+     "right": 375.6,
+     "height": 49.6,
+     "width": 361.2,
+     "graphics": 0,
+     "danger": 0,
+     "text": "產業曝險／集中度 ⬜ 尚未提供",
+     "title_cy": 1115.9,
+     "chip_cy": 1113.9
+    },
+    "cap": {
+     "top": 874.5,
+     "bottom": 971.3,
+     "left": 14.4,
+     "right": 375.6,
+     "height": 96.8,
+     "width": 361.2,
+     "danger": 0,
+     "text": "建議持股水位（市場端） ⬜ 尚未提供 市場端建議區間尚未開放；這不是投資上限"
+    },
+    "table": {
+     "top": 1157.7,
+     "bottom": 1387.9,
+     "left": 14.4,
+     "right": 375.6,
+     "height": 230.2,
+     "width": 361.2,
+     "data_rows": 0,
+     "more_visible": true,
+     "th": [
+      {
+       "text": "代碼",
+       "left": 27.9,
+       "right": 111.4,
+       "clipped": false
+      },
+      {
+       "text": "名稱",
+       "left": 111.4,
+       "right": 195.0,
+       "clipped": false
+      },
+      {
+       "text": "報酬",
+       "left": 195.0,
+       "right": 278.5,
+       "clipped": false
+      },
+      {
+       "text": "System Action",
+       "left": 278.5,
+       "right": 362.1,
+       "clipped": false
+      }
+     ]
+    }
+   },
+   "mv_hscroll": {
+    "doc": {
+     "scrollWidth": 390,
+     "clientWidth": 390
+    },
+    "main": {
+     "scrollWidth": 390,
+     "clientWidth": 390
+    },
+    "qa_clipped": false,
+    "top1_clipped": false
+   },
+   "mv_last_content": {
+    "bottom": 763.9,
+    "left": 14.4
+   },
+   "mv_expanders": [],
+   "png_full": "holdings_operable_rows6_390_full.png",
+   "png_full_bytes": 55456,
+   "png_full_height_px": 1452
+  },
+  {
+   "fixture_rows": 6,
+   "viewport_name": "desktop1440",
+   "viewport": "1440x900",
+   "height_stable": true,
+   "height_stable_waited_ms": 360,
+   "page_marker": "p4_hold",
+   "hscroll": false,
+   "doc_sw": 1440,
+   "doc_cw": 1440,
+   "main_sw": 1440,
+   "main_cw": 1440,
+   "vw": 1440,
+   "vh": 900,
+   "main_scroll_height": 1042,
+   "main_client_height": 900,
+   "blocks": {
+    "hold_status": {
+     "box": {
+      "top": 141,
+      "bottom": 204.2,
+      "left": 80,
+      "right": 1360,
+      "height": 63.2,
+      "width": 1280
+     },
+     "lines": 5,
+     "clipped": false,
+     "overflow_right": false,
+     "overflow_left": false,
+     "text": "組合：9001（lots 1、avg_price 10）；9002（lots 8、avg_price 23.7）；9003（lots ⬜ 資料未備、avg_price 37.4）；9004（lots 2、avg_price 51.1）；9005（lots 9、avg_price ⬜ 資料未備）；9006（lots ⬜ 資料未備、avg_price 78.5） 資料日 ⬜ 資料日未提供 判得出 ⬜ 尚未提供"
+    },
+    "first_screen": {
+     "box": {
+      "top": 212.2,
+      "bottom": 412.1,
+      "left": 80,
+      "right": 1360,
+      "height": 199.9,
+      "width": 1280
+     },
+     "lines": 17,
+     "clipped": false,
+     "overflow_right": false,
+     "overflow_left": false,
+     "text": "組合狀態 9001（lots 1、avg_price 10）；9002（lots 8、avg_price 23.7）；9003（lots ⬜ 資料未備、avg_price 37.4）；9004（lots 2、avg_price 51.1）；9005（lots 9、avg_price ⬜ 資料未備）；9006（lots ⬜ 資料未備、avg_price 78.5） Risk Cap ⬜ 無法判定 必要輸入不足：目前曝險尚無正式來源 目前曝險 ⬜ 資料未備 無現金／總資產來源 今日需處理 ⬜ 尚未提供（待系統動作整合） 動作判斷功能尚未開放 🚀 更新持股戰情"
+    },
+    "hold_cap_slot": {
+     "box": {
+      "top": 642.4,
+      "bottom": 882.4,
+      "left": 937.3,
+      "right": 1360.0,
+      "height": 240,
+      "width": 422.7
+     },
+     "lines": 5,
+     "clipped": false,
+     "overflow_right": false,
+     "overflow_left": false,
+     "text": "建議持股水位（市場端） ⬜ 尚未提供 市場端建議區間尚未開放；這不是投資上限"
+    },
+    "onebrain": {
+     "box": {
+      "top": 584.8,
+      "bottom": 626.4,
+      "left": 80,
+      "right": 1360.0,
+      "height": 41.6,
+      "width": 1280.0
+     },
+     "lines": 4,
+     "clipped": false,
+     "overflow_right": false,
+     "overflow_left": false,
+     "text": "🤖 OneBrain 持股摘要 ⬜ 尚未提供 此功能尚未開放"
+    },
+    "hold_primary_slot": {
+     "box": {
+      "top": 642.4,
+      "bottom": 882.4,
+      "left": 80,
+      "right": 925.3,
+      "height": 240,
+      "width": 845.3
+     },
+     "lines": 7,
+     "clipped": false,
+     "overflow_right": false,
+     "overflow_left": false,
+     "text": "產業曝險／集中度 ⬜ 尚未提供 需登入並讀取持股後才會顯示，目前尚未開放 SPEC｜單位 %（產業別占持股比例）｜來源 ⬜ 尚未提供｜資料日 ⬜ 資料日未提供｜缺值不補"
+    },
+    "hold_table": {
+     "box": {
+      "top": 898.4,
+      "bottom": 1026.2,
+      "left": 80,
+      "right": 1360.0,
+      "height": 127.8,
+      "width": 1280.0
+     },
+     "lines": 6,
+     "clipped": false,
+     "overflow_right": false,
+     "overflow_left": false,
+     "text": "持股清單 代碼 名稱 持股比例 成本 現價 報酬 策略 System Action 9001（lots 1、avg_price 10）；9002（lots 8、avg_price 23.7）；9003（lots ⬜ 資料未備、avg_price 37.4）；9004（lots 2、avg_price 51.1）；9005（lots 9、avg_price ⬜ 資料未備）；9006（lots ⬜ 資料未備、avg_price 78.5）"
+    }
+   },
+   "table": {
+    "thead_rows": 1,
+    "tbody_rows": 0,
+    "td_cells": 0,
+    "th": [
+     {
+      "text": "代碼",
+      "visible": true,
+      "left": 93.5,
+      "right": 250.1,
+      "clipped": false
+     },
+     {
+      "text": "名稱",
+      "visible": true,
+      "left": 250.1,
+      "right": 406.7,
+      "clipped": false
+     },
+     {
+      "text": "持股比例",
+      "visible": true,
+      "left": 406.7,
+      "right": 563.3,
+      "clipped": false
+     },
+     {
+      "text": "成本",
+      "visible": true,
+      "left": 563.3,
+      "right": 719.9,
+      "clipped": false
+     },
+     {
+      "text": "現價",
+      "visible": true,
+      "left": 719.9,
+      "right": 876.5,
+      "clipped": false
+     },
+     {
+      "text": "報酬",
+      "visible": true,
+      "left": 876.5,
+      "right": 1033.2,
+      "clipped": false
+     },
+     {
+      "text": "策略",
+      "visible": true,
+      "left": 1033.2,
+      "right": 1189.8,
+      "clipped": false
+     },
+     {
+      "text": "System Action",
+      "visible": true,
+      "left": 1189.8,
+      "right": 1346.5,
+      "clipped": false
+     }
+    ],
+    "table_box": {
+     "top": 941.0,
+     "bottom": 972.7,
+     "left": 93,
+     "right": 1347.0,
+     "height": 31.8,
+     "width": 1254.0
+    },
+    "table_scroll_w": 1253,
+    "table_client_w": 1254,
+    "more": {
+     "box": {
+      "top": 0,
+      "bottom": 0,
+      "left": 0,
+      "right": 0,
+      "height": 0,
+      "width": 0
+     },
+     "visible": false,
+     "lines": 0,
+     "text": "每列可展開：持股比例、成本、現價、策略"
+    },
+    "empty": {
+     "box": {
+      "top": 988.7,
+      "bottom": 1017.2,
+      "left": 93,
+      "right": 1347.0,
+      "height": 28.5,
+      "width": 1254.0
+     },
+     "lines": 2,
+     "clipped": false,
+     "css": {
+      "overflow": "visible",
+      "overflowWrap": "break-word",
+      "whiteSpace": "normal",
+      "textOverflow": "clip",
+      "maxHeight": "none"
+     },
+     "text_len": 177
+    },
+    "reason": {
+     "box": {
+      "top": 996.7,
+      "bottom": 1017.2,
+      "left": 93,
+      "right": 1335.5,
+      "height": 20.5,
+      "width": 1242.5
+     },
+     "lines": 1,
+     "css": {
+      "overflow": "visible",
+      "overflowWrap": "break-word",
+      "whiteSpace": "normal",
+      "textOverflow": "clip",
+      "maxHeight": "none"
+     }
+    },
+    "row_segments": [
+     {
+      "text": "9001（lots 1、avg_price 10）",
+      "lines": 1,
+      "left": 93,
+      "right": 252.5
+     },
+     {
+      "text": "9002（lots 8、avg_price 23.7）",
+      "lines": 1,
+      "left": 265.2,
+      "right": 434.2
+     },
+     {
+      "text": "9003（lots ⬜ 資料未備、avg_price 37.4）",
+      "lines": 1,
+      "left": 447.0,
+      "right": 679.4
+     },
+     {
+      "text": "9004（lots 2、avg_price 51.1）",
+      "lines": 1,
+      "left": 692.2,
+      "right": 861.2
+     },
+     {
+      "text": "9005（lots 9、avg_price ⬜ 資料未備）",
+      "lines": 1,
+      "left": 874.0,
+      "right": 1090.4
+     },
+     {
+      "text": "9006（lots ⬜ 資料未備、avg_price 78.5）",
+      "lines": 1,
+      "left": 1103.2,
+      "right": 1335.5
+     }
+    ],
+    "ticker_hits_in_table": 6
+   },
+   "status": {
+    "segments": [
+     {
+      "text": "組合：9001（lots 1、avg_price 10）",
+      "lines": 1,
+      "left": 80,
+      "right": 290.2
+     },
+     {
+      "text": "9002（lots 8、avg_price 23.7）",
+      "lines": 1,
+      "left": 303.7,
+      "right": 483.3
+     },
+     {
+      "text": "9003（lots ⬜ 資料未備、avg_price 37.4）",
+      "lines": 1,
+      "left": 496.8,
+      "right": 743.7
+     },
+     {
+      "text": "9004（lots 2、avg_price 51.1）",
+      "lines": 1,
+      "left": 757.2,
+      "right": 936.8
+     },
+     {
+      "text": "9005（lots 9、avg_price ⬜ 資料未備）",
+      "lines": 1,
+      "left": 950.4,
+      "right": 1180.3
+     },
+     {
+      "text": "9006（lots ⬜ 資料未備、avg_price 78.5）資料日 ⬜ 資料日未提供判得出 ⬜ 尚未提供",
+      "lines": 4,
+      "left": 80,
+      "right": 1345.6
+     }
+    ],
+    "ticker_hits": 6,
+    "css": {
+     "overflow": "visible",
+     "overflowWrap": "break-word",
+     "whiteSpace": "normal",
+     "textOverflow": "clip",
+     "maxHeight": "none"
+    },
+    "lines": 5,
+    "clipped": false
+   },
+   "controls": [
+    {
+     "tag": "button",
+     "text": "重新讀取",
+     "box": {
+      "top": 464.8,
+      "bottom": 504.8,
+      "left": 80,
+      "right": 162,
+      "height": 40,
+      "width": 82
+     },
+     "visible": true,
+     "clipped": false
+    },
+    {
+     "tag": "button",
+     "text": "登出",
+     "box": {
+      "top": 520.8,
+      "bottom": 560.8,
+      "left": 80,
+      "right": 134,
+      "height": 40,
+      "width": 54
+     },
+     "visible": true,
+     "clipped": false
+    }
+   ],
+   "dom_order": [
+    "hold_status",
+    "first_screen",
+    "ctrl:重新讀取",
+    "ctrl:登出",
+    "hold_cap_slot",
+    "onebrain",
+    "hold_primary_slot",
+    "hold_table"
+   ],
+   "visual_order": [
+    "hold_status",
+    "first_screen",
+    "ctrl:重新讀取",
+    "ctrl:登出",
+    "onebrain",
+    "hold_cap_slot",
+    "hold_primary_slot",
+    "hold_table"
+   ],
+   "overlaps": [],
+   "table_bottom_to_scroll_end": 15.8,
+   "degraded_notice": false,
+   "mv_h1": {
+    "vw": 1440,
+    "status": {
+     "top": 141,
+     "bottom": 204.2,
+     "left": 80,
+     "right": 1360,
+     "height": 63.2,
+     "width": 1280,
+     "segs": [
+      {
+       "seg": "portfolio",
+       "text": "組合：9001（lots 1、avg_price 10）；9002（lots 8、avg_price 23.7）；9003（lots ⬜ 資料未備、avg_price 37.4）；9004（lots 2、avg_price 51.1）；9005（lots 9、avg_price ⬜ 資料未備）；9006（lots ⬜ 資料未備、avg_price 78.5）",
+       "left": 80,
+       "right": 1360,
+       "clipped": false
+      },
+      {
+       "seg": "asof",
+       "text": "資料日 ⬜ 資料日未提供",
+       "left": 80,
+       "right": 224.8,
+       "clipped": false
+      },
+      {
+       "seg": "judged",
+       "text": "判得出 ⬜ 尚未提供",
+       "left": 238.8,
+       "right": 356.3,
+       "clipped": false
+      }
+     ]
+    },
+    "onebrain": {
+     "top": 584.8,
+     "bottom": 626.4,
+     "left": 80,
+     "right": 1360.0,
+     "height": 41.6,
+     "width": 1280.0
+    },
+    "primary": {
+     "top": 642.4,
+     "bottom": 882.4,
+     "left": 80,
+     "right": 925.3,
+     "height": 240,
+     "width": 845.3,
+     "graphics": 0,
+     "danger": 0,
+     "text": "產業曝險／集中度 ⬜ 尚未提供 需登入並讀取持股後才會顯示，目前尚未開放 SPEC｜單位 %（產業別占持股比例）｜來源 ⬜ 尚未提供｜資料日 ⬜ 資料日未提供｜缺值不補",
+     "title_cy": 666.2,
+     "chip_cy": 694.3
+    },
+    "cap": {
+     "top": 642.4,
+     "bottom": 882.4,
+     "left": 937.3,
+     "right": 1360.0,
+     "height": 240,
+     "width": 422.7,
+     "danger": 0,
+     "text": "建議持股水位（市場端） ⬜ 尚未提供 市場端建議區間尚未開放；這不是投資上限"
+    },
+    "table": {
+     "top": 898.4,
+     "bottom": 1026.2,
+     "left": 80,
+     "right": 1360.0,
+     "height": 127.8,
+     "width": 1280.0,
+     "data_rows": 0,
+     "more_visible": false,
+     "th": [
+      {
+       "text": "代碼",
+       "left": 93.5,
+       "right": 250.1,
+       "clipped": false
+      },
+      {
+       "text": "名稱",
+       "left": 250.1,
+       "right": 406.7,
+       "clipped": false
+      },
+      {
+       "text": "持股比例",
+       "left": 406.7,
+       "right": 563.3,
+       "clipped": false
+      },
+      {
+       "text": "成本",
+       "left": 563.3,
+       "right": 719.9,
+       "clipped": false
+      },
+      {
+       "text": "現價",
+       "left": 719.9,
+       "right": 876.5,
+       "clipped": false
+      },
+      {
+       "text": "報酬",
+       "left": 876.5,
+       "right": 1033.2,
+       "clipped": false
+      },
+      {
+       "text": "策略",
+       "left": 1033.2,
+       "right": 1189.8,
+       "clipped": false
+      },
+      {
+       "text": "System Action",
+       "left": 1189.8,
+       "right": 1346.5,
+       "clipped": false
+      }
+     ]
+    }
+   },
+   "mv_hscroll": {
+    "doc": {
+     "scrollWidth": 1440,
+     "clientWidth": 1440
+    },
+    "main": {
+     "scrollWidth": 1440,
+     "clientWidth": 1440
+    },
+    "qa_clipped": false,
+    "top1_clipped": false
+   },
+   "mv_last_content": {
+    "bottom": 868.2,
+    "left": 80
+   },
+   "mv_expanders": [],
+   "png_full": "holdings_operable_rows6_1440_full.png",
+   "png_full_bytes": 67678,
+   "png_full_height_px": 1042
+  },
+  {
+   "fixture_rows": 20,
+   "viewport_name": "mobile390",
+   "viewport": "390x844",
+   "height_stable": true,
+   "height_stable_waited_ms": 360,
+   "page_marker": "p4_hold",
+   "hscroll": false,
+   "doc_sw": 390,
+   "doc_cw": 390,
+   "main_sw": 390,
+   "main_cw": 390,
+   "vw": 390,
+   "vh": 844,
+   "main_scroll_height": 2128,
+   "main_client_height": 844,
+   "blocks": {
+    "hold_status": {
+     "box": {
+      "top": 165.8,
+      "bottom": 473.6,
+      "left": 14.4,
+      "right": 375.6,
+      "height": 307.9,
+      "width": 361.2
+     },
+     "lines": 17,
+     "clipped": false,
+     "overflow_right": false,
+     "overflow_left": false,
+     "text": "組合：9001（lots 1、avg_price 10）；9002（lots 8、avg_price 23.7）；9003（lots ⬜ 資料未備、avg_price 37.4）；9004（lots 2、avg_price 51.1）；9005（lots 9、avg_price ⬜ 資料未備）；9006（lots ⬜ 資料未備、avg_price 78.5）；9007（lots 3、avg_price 92.2）；9008（lots 10、avg_price 105.9）；9009（lots ⬜ 資料未備、avg_price 119.6）；9010（lots 4、avg_price ⬜ 資料未備）；9011（lots 11、avg_price 147）；9012（lots ⬜ 資料未備、avg_price 160.7）；9013（lots 5、avg_price 174.4）；9014（lots 12、avg_price 188.1）；9015（lots ⬜ 資料未備、avg_price ⬜ 資料未備）；9016（lots 6、avg_price 215.5）；9017（lots 13、avg_price 229.2）；9018（lots ⬜ 資料未備、avg_price 242.9）；9019（lots 7、avg_price 256.6）；9020（lots 14、avg_price ⬜ 資料未備） 資料日 ⬜ 資料日未提供 判得出 ⬜ 尚未提供"
+    },
+    "first_screen": {
+     "box": {
+      "top": 489.6,
+      "bottom": 1165.3,
+      "left": 14.4,
+      "right": 375.6,
+      "height": 675.7,
+      "width": 361.2
+     },
+     "lines": 37,
+     "clipped": false,
+     "overflow_right": false,
+     "overflow_left": false,
+     "text": "組合狀態 9001（lots 1、avg_price 10）；9002（lots 8、avg_price 23.7）；9003（lots ⬜ 資料未備、avg_price 37.4）；9004（lots 2、avg_price 51.1）；9005（lots 9、avg_price ⬜ 資料未備）；9006（lots ⬜ 資料未備、avg_price 78.5）；9007（lots 3、avg_price 92.2）；9008（lots 10、avg_price 105.9）；9009（lots ⬜ 資料未備、avg_price 119.6）；9010（lots 4、avg_price ⬜ 資料未備）；9011（lots 11、avg_price 147）；9012（lots ⬜ 資料未備、avg_price 160.7）；9013（lots 5、avg_price 174.4）；9014（lots 12、avg_price 188.1）；9015（lots ⬜ 資料未備、avg_price ⬜ 資料未備）；9016（lots 6、avg_price 215.5）；9017（lots 13、avg_price 229.2）；9018（lots ⬜ 資料未備、avg_price 242.9）；9019（lots 7、avg_price 256.6）；9020（lots 14、avg_price ⬜ 資料未備） Risk Cap ⬜ 無法判定 必要輸入不足：目前曝險尚無正式來源 目前曝險 ⬜ 資料未備 無現金／總資產來源 今日需處理 ⬜ 尚未提供（待系統動作整合） 動作判斷功能尚未開放 🚀 更新持股戰情"
+    },
+    "hold_cap_slot": {
+     "box": {
+      "top": 1346.1,
+      "bottom": 1442.8,
+      "left": 14.4,
+      "right": 375.6,
+      "height": 96.8,
+      "width": 361.2
+     },
+     "lines": 5,
+     "clipped": false,
+     "overflow_right": false,
+     "overflow_left": false,
+     "text": "建議持股水位（市場端） ⬜ 尚未提供 市場端建議區間尚未開放；這不是投資上限"
+    },
+    "onebrain": {
+     "box": {
+      "top": 1458.8,
+      "bottom": 1547.6,
+      "left": 14.4,
+      "right": 375.6,
+      "height": 88.8,
+      "width": 361.2
+     },
+     "lines": 5,
+     "clipped": false,
+     "overflow_right": false,
+     "overflow_left": false,
+     "text": "🤖 OneBrain 持股摘要 ⬜ 尚未提供 此功能尚未開放"
+    },
+    "hold_primary_slot": {
+     "box": {
+      "top": 1563.6,
+      "bottom": 1613.2,
+      "left": 14.4,
+      "right": 375.6,
+      "height": 49.6,
+      "width": 361.2
+     },
+     "lines": 3,
+     "clipped": false,
+     "overflow_right": false,
+     "overflow_left": false,
+     "text": "產業曝險／集中度 ⬜ 尚未提供"
+    },
+    "hold_table": {
+     "box": {
+      "top": 1629.2,
+      "bottom": 2064.1,
+      "left": 14.4,
+      "right": 375.6,
+      "height": 434.8,
+      "width": 361.2
+     },
+     "lines": 23,
+     "clipped": false,
+     "overflow_right": false,
+     "overflow_left": false,
+     "text": "持股清單 代碼 名稱 報酬 System Action 每列可展開：持股比例、成本、現價、策略 9001（lots 1、avg_price 10）；9002（lots 8、avg_price 23.7）；9003（lots ⬜ 資料未備、avg_price 37.4）；9004（lots 2、avg_price 51.1）；9005（lots 9、avg_price ⬜ 資料未備）；9006（lots ⬜ 資料未備、avg_price 78.5）；9007（lots 3、avg_price 92.2）；9008（lots 10、avg_price 105.9）；9009（lots ⬜ 資料未備、avg_price 119.6）；9010（lots 4、avg_price ⬜ 資料未備）；9011（lots 11、avg_price 147）；9012（lots ⬜ 資料未備、avg_price 160.7）；9013（lots 5、avg_price 174.4）；9014（lots 12、avg_price 188.1）；9015（lots ⬜ 資料未備、avg_price ⬜ 資料未備）；9016（lots 6、avg_price 215.5）；9017（lots 13、avg_price 229.2）；9018（lots ⬜ 資料未備、avg_price 242.9）；9019（lots 7、avg_price 256.6）；9020（lots 14、avg_price ⬜ 資料未備）"
+    }
+   },
+   "table": {
+    "thead_rows": 1,
+    "tbody_rows": 0,
+    "td_cells": 0,
+    "th": [
+     {
+      "text": "代碼",
+      "visible": true,
+      "left": 27.9,
+      "right": 111.4,
+      "clipped": false
+     },
+     {
+      "text": "名稱",
+      "visible": true,
+      "left": 111.4,
+      "right": 195.0,
+      "clipped": false
+     },
+     {
+      "text": "持股比例",
+      "visible": false,
+      "left": 0,
+      "right": 0,
+      "clipped": false
+     },
+     {
+      "text": "成本",
+      "visible": false,
+      "left": 0,
+      "right": 0,
+      "clipped": false
+     },
+     {
+      "text": "現價",
+      "visible": false,
+      "left": 0,
+      "right": 0,
+      "clipped": false
+     },
+     {
+      "text": "報酬",
+      "visible": true,
+      "left": 195.0,
+      "right": 278.5,
+      "clipped": false
+     },
+     {
+      "text": "策略",
+      "visible": false,
+      "left": 0,
+      "right": 0,
+      "clipped": false
+     },
+     {
+      "text": "System Action",
+      "visible": true,
+      "left": 278.5,
+      "right": 362.1,
+      "clipped": false
+     }
+    ],
+    "table_box": {
+     "top": 1671.8,
+     "bottom": 1725.3,
+     "left": 27.4,
+     "right": 362.6,
+     "height": 53.5,
+     "width": 335.2
+    },
+    "table_scroll_w": 335,
+    "table_client_w": 335,
+    "more": {
+     "box": {
+      "top": 1741.3,
+      "bottom": 1760.5,
+      "left": 27.4,
+      "right": 362.6,
+      "height": 19.2,
+      "width": 335.2
+     },
+     "visible": true,
+     "lines": 1,
+     "text": "每列可展開：持股比例、成本、現價、策略"
+    },
+    "empty": {
+     "box": {
+      "top": 1760.5,
+      "bottom": 2055.1,
+      "left": 27.4,
+      "right": 362.6,
+      "height": 294.6,
+      "width": 335.2
+     },
+     "lines": 15,
+     "clipped": false,
+     "css": {
+      "overflow": "visible",
+      "overflowWrap": "break-word",
+      "whiteSpace": "normal",
+      "textOverflow": "clip",
+      "maxHeight": "none"
+     },
+     "text_len": 608
+    },
+    "reason": {
+     "box": {
+      "top": 1768.5,
+      "bottom": 2055.1,
+      "left": 27.4,
+      "right": 362.6,
+      "height": 286.6,
+      "width": 335.2
+     },
+     "lines": 14,
+     "css": {
+      "overflow": "visible",
+      "overflowWrap": "break-word",
+      "whiteSpace": "normal",
+      "textOverflow": "clip",
+      "maxHeight": "none"
+     }
+    },
+    "row_segments": [
+     {
+      "text": "9001（lots 1、avg_price 10）",
+      "lines": 1,
+      "left": 27.4,
+      "right": 186.8
+     },
+     {
+      "text": "9002（lots 8、avg_price 23.7）",
+      "lines": 2,
+      "left": 27.4,
+      "right": 331
+     },
+     {
+      "text": "9003（lots ⬜ 資料未備、avg_price 37.4）",
+      "lines": 1,
+      "left": 75.2,
+      "right": 307.6
+     },
+     {
+      "text": "9004（lots 2、avg_price 51.1）",
+      "lines": 2,
+      "left": 27.4,
+      "right": 345.8
+     },
+     {
+      "text": "9005（lots 9、avg_price ⬜ 資料未備）",
+      "lines": 2,
+      "left": 27.4,
+      "right": 361.8
+     },
+     {
+      "text": "9006（lots ⬜ 資料未備、avg_price 78.5）",
+      "lines": 1,
+      "left": 78.6,
+      "right": 310.9
+     },
+     {
+      "text": "9007（lots 3、avg_price 92.2）",
+      "lines": 2,
+      "left": 27.4,
+      "right": 349.2
+     },
+     {
+      "text": "9008（lots 10、avg_price 105.9）",
+      "lines": 2,
+      "left": 27.4,
+      "right": 321.5
+     },
+     {
+      "text": "9009（lots ⬜ 資料未備、avg_price 119.6）",
+      "lines": 1,
+      "left": 81.6,
+      "right": 320.3
+     },
+     {
+      "text": "9010（lots 4、avg_price ⬜ 資料未備）",
+      "lines": 2,
+      "left": 27.4,
+      "right": 358.6
+     },
+     {
+      "text": "9011（lots 11、avg_price 147）",
+      "lines": 2,
+      "left": 27.4,
+      "right": 317.0
+     },
+     {
+      "text": "9012（lots ⬜ 資料未備、avg_price 160.7）",
+      "lines": 2,
+      "left": 27.4,
+      "right": 321.2
+     },
+     {
+      "text": "9013（lots 5、avg_price 174.4）",
+      "lines": 1,
+      "left": 81.6,
+      "right": 257.0
+     },
+     {
+      "text": "9014（lots 12、avg_price 188.1）",
+      "lines": 2,
+      "left": 27.4,
+      "right": 355.6
+     },
+     {
+      "text": "9015（lots ⬜ 資料未備、avg_price ⬜ 資料未備）",
+      "lines": 2,
+      "left": 27.4,
+      "right": 349.3
+     },
+     {
+      "text": "9016（lots 6、avg_price 215.5）",
+      "lines": 1,
+      "left": 104.2,
+      "right": 279.5
+     },
+     {
+      "text": "9017（lots 13、avg_price 229.2）",
+      "lines": 2,
+      "left": 27.4,
+      "right": 350.1
+     },
+     {
+      "text": "9018（lots ⬜ 資料未備、avg_price 242.9）",
+      "lines": 2,
+      "left": 27.4,
+      "right": 356.3
+     },
+     {
+      "text": "9019（lots 7、avg_price 256.6）",
+      "lines": 1,
+      "left": 81.6,
+      "right": 257.0
+     },
+     {
+      "text": "9020（lots 14、avg_price ⬜ 資料未備）",
+      "lines": 2,
+      "left": 27.4,
+      "right": 355.6
+     }
+    ],
+    "ticker_hits_in_table": 20
+   },
+   "status": {
+    "segments": [
+     {
+      "text": "組合：9001（lots 1、avg_price 10）",
+      "lines": 1,
+      "left": 14.4,
+      "right": 224.5
+     },
+     {
+      "text": "9002（lots 8、avg_price 23.7）",
+      "lines": 2,
+      "left": 14.4,
+      "right": 322.6
+     },
+     {
+      "text": "9003（lots ⬜ 資料未備、avg_price 37.4）",
+      "lines": 2,
+      "left": 14.4,
+      "right": 329.9
+     },
+     {
+      "text": "9004（lots 2、avg_price 51.1）",
+      "lines": 1,
+      "left": 65.2,
+      "right": 244.8
+     },
+     {
+      "text": "9005（lots 9、avg_price ⬜ 資料未備）",
+      "lines": 2,
+      "left": 14.4,
+      "right": 342.8
+     },
+     {
+      "text": "9006（lots ⬜ 資料未備、avg_price 78.5）",
+      "lines": 2,
+      "left": 14.4,
+      "right": 325.2
+     },
+     {
+      "text": "9007（lots 3、avg_price 92.2）",
+      "lines": 1,
+      "left": 123.0,
+      "right": 302.6
+     },
+     {
+      "text": "9008（lots 10、avg_price 105.9）",
+      "lines": 2,
+      "left": 14.4,
+      "right": 343.2
+     },
+     {
+      "text": "9009（lots ⬜ 資料未備、avg_price 119.6）",
+      "lines": 2,
+      "left": 14.4,
+      "right": 345.7
+     },
+     {
+      "text": "9010（lots 4、avg_price ⬜ 資料未備）",
+      "lines": 1,
+      "left": 129.8,
+      "right": 359.7
+     },
+     {
+      "text": "9011（lots 11、avg_price 147）",
+      "lines": 1,
+      "left": 14.4,
+      "right": 197.3
+     },
+     {
+      "text": "9012（lots ⬜ 資料未備、avg_price 160.7）",
+      "lines": 2,
+      "left": 14.4,
+      "right": 362.6
+     },
+     {
+      "text": "9013（lots 5、avg_price 174.4）",
+      "lines": 1,
+      "left": 129.8,
+      "right": 316.1
+     },
+     {
+      "text": "9014（lots 12、avg_price 188.1）",
+      "lines": 2,
+      "left": 14.4,
+      "right": 356.7
+     },
+     {
+      "text": "9015（lots ⬜ 資料未備、avg_price ⬜ 資料未備）",
+      "lines": 2,
+      "left": 14.4,
+      "right": 345.7
+     },
+     {
+      "text": "9016（lots 6、avg_price 215.5）",
+      "lines": 1,
+      "left": 173.5,
+      "right": 359.7
+     },
+     {
+      "text": "9017（lots 13、avg_price 229.2）",
+      "lines": 1,
+      "left": 14.4,
+      "right": 207.4
+     },
+     {
+      "text": "9018（lots ⬜ 資料未備、avg_price 242.9）",
+      "lines": 2,
+      "left": 14.4,
+      "right": 372.8
+     },
+     {
+      "text": "9019（lots 7、avg_price 256.6）",
+      "lines": 1,
+      "left": 129.8,
+      "right": 316.1
+     },
+     {
+      "text": "9020（lots 14、avg_price ⬜ 資料未備）資料日 ⬜ 資料日未提供判得出 ⬜ 尚未提供",
+      "lines": 4,
+      "left": 14.4,
+      "right": 356.7
+     }
+    ],
+    "ticker_hits": 20,
+    "css": {
+     "overflow": "visible",
+     "overflowWrap": "break-word",
+     "whiteSpace": "normal",
+     "textOverflow": "clip",
+     "maxHeight": "none"
+    },
+    "lines": 17,
+    "clipped": false
+   },
+   "controls": [
+    {
+     "tag": "button",
+     "text": "重新讀取",
+     "box": {
+      "top": 1218.1,
+      "bottom": 1258.1,
+      "left": 14.4,
+      "right": 96.4,
+      "height": 40,
+      "width": 82
+     },
+     "visible": true,
+     "clipped": false
+    },
+    {
+     "tag": "button",
+     "text": "登出",
+     "box": {
+      "top": 1274.1,
+      "bottom": 1314.1,
+      "left": 14.4,
+      "right": 68.4,
+      "height": 40,
+      "width": 54
+     },
+     "visible": true,
+     "clipped": false
+    }
+   ],
+   "dom_order": [
+    "hold_status",
+    "first_screen",
+    "ctrl:重新讀取",
+    "ctrl:登出",
+    "hold_cap_slot",
+    "onebrain",
+    "hold_primary_slot",
+    "hold_table"
+   ],
+   "visual_order": [
+    "hold_status",
+    "first_screen",
+    "ctrl:重新讀取",
+    "ctrl:登出",
+    "hold_cap_slot",
+    "onebrain",
+    "hold_primary_slot",
+    "hold_table"
+   ],
+   "overlaps": [],
+   "table_bottom_to_scroll_end": 63.9,
+   "degraded_notice": false,
+   "mv_h1": {
+    "vw": 390,
+    "status": {
+     "top": 165.8,
+     "bottom": 473.6,
+     "left": 14.4,
+     "right": 375.6,
+     "height": 307.9,
+     "width": 361.2,
+     "segs": [
+      {
+       "seg": "portfolio",
+       "text": "組合：9001（lots 1、avg_price 10）；9002（lots 8、avg_price 23.7）；9003（lots ⬜ 資料未備、avg_price 37.4）；9004（lots 2、avg_price 51.1）；9005（lots 9、avg_price ⬜ 資料未備）；9006（lots ⬜ 資料未備、avg_price 78.5）；9007（lots 3、avg_price 92.2）；9008（lots 10、avg_price 105.9）；9009（lots ⬜ 資料未備、avg_price 119.6）；9010（lots 4、avg_price ⬜ 資料未備）；9011（lots 11、avg_price 147）；9012（lots ⬜ 資料未備、avg_price 160.7）；9013（lots 5、avg_price 174.4）；9014（lots 12、avg_price 188.1）；9015（lots ⬜ 資料未備、avg_price ⬜ 資料未備）；9016（lots 6、avg_price 215.5）；9017（lots 13、avg_price 229.2）；9018（lots ⬜ 資料未備、avg_price 242.9）；9019（lots 7、avg_price 256.6）；9020（lots 14、avg_price ⬜ 資料未備）",
+       "left": 14.4,
+       "right": 375.6,
+       "clipped": false
+      },
+      {
+       "seg": "asof",
+       "text": "資料日 ⬜ 資料日未提供",
+       "left": 14.4,
+       "right": 159.2,
+       "clipped": false
+      },
+      {
+       "seg": "judged",
+       "text": "判得出 ⬜ 尚未提供",
+       "left": 173.2,
+       "right": 290.7,
+       "clipped": false
+      }
+     ]
+    },
+    "onebrain": {
+     "top": 1458.8,
+     "bottom": 1547.6,
+     "left": 14.4,
+     "right": 375.6,
+     "height": 88.8,
+     "width": 361.2
+    },
+    "primary": {
+     "top": 1563.6,
+     "bottom": 1613.2,
+     "left": 14.4,
+     "right": 375.6,
+     "height": 49.6,
+     "width": 361.2,
+     "graphics": 0,
+     "danger": 0,
+     "text": "產業曝險／集中度 ⬜ 尚未提供",
+     "title_cy": 1587.4,
+     "chip_cy": 1585.4
+    },
+    "cap": {
+     "top": 1346.1,
+     "bottom": 1442.8,
+     "left": 14.4,
+     "right": 375.6,
+     "height": 96.8,
+     "width": 361.2,
+     "danger": 0,
+     "text": "建議持股水位（市場端） ⬜ 尚未提供 市場端建議區間尚未開放；這不是投資上限"
+    },
+    "table": {
+     "top": 1629.2,
+     "bottom": 2064.1,
+     "left": 14.4,
+     "right": 375.6,
+     "height": 434.8,
+     "width": 361.2,
+     "data_rows": 0,
+     "more_visible": true,
+     "th": [
+      {
+       "text": "代碼",
+       "left": 27.9,
+       "right": 111.4,
+       "clipped": false
+      },
+      {
+       "text": "名稱",
+       "left": 111.4,
+       "right": 195.0,
+       "clipped": false
+      },
+      {
+       "text": "報酬",
+       "left": 195.0,
+       "right": 278.5,
+       "clipped": false
+      },
+      {
+       "text": "System Action",
+       "left": 278.5,
+       "right": 362.1,
+       "clipped": false
+      }
+     ]
+    }
+   },
+   "mv_hscroll": {
+    "doc": {
+     "scrollWidth": 390,
+     "clientWidth": 390
+    },
+    "main": {
+     "scrollWidth": 390,
+     "clientWidth": 390
+    },
+    "qa_clipped": false,
+    "top1_clipped": false
+   },
+   "mv_last_content": {
+    "bottom": 764.1,
+    "left": 14.4
+   },
+   "mv_expanders": [],
+   "png_full": "holdings_operable_rows20_390_full.png",
+   "png_full_bytes": 68776,
+   "png_full_height_px": 2128
+  },
+  {
+   "fixture_rows": 20,
+   "viewport_name": "desktop1440",
+   "viewport": "1440x900",
+   "height_stable": true,
+   "height_stable_waited_ms": 360,
+   "page_marker": "p4_hold",
+   "hscroll": false,
+   "doc_sw": 1440,
+   "doc_cw": 1440,
+   "main_sw": 1440,
+   "main_cw": 1440,
+   "vw": 1440,
+   "vh": 900,
+   "main_scroll_height": 1384,
+   "main_client_height": 900,
+   "blocks": {
+    "hold_status": {
+     "box": {
+      "top": 141,
+      "bottom": 245.0,
+      "left": 80,
+      "right": 1360,
+      "height": 104.0,
+      "width": 1280
+     },
+     "lines": 7,
+     "clipped": false,
+     "overflow_right": false,
+     "overflow_left": false,
+     "text": "組合：9001（lots 1、avg_price 10）；9002（lots 8、avg_price 23.7）；9003（lots ⬜ 資料未備、avg_price 37.4）；9004（lots 2、avg_price 51.1）；9005（lots 9、avg_price ⬜ 資料未備）；9006（lots ⬜ 資料未備、avg_price 78.5）；9007（lots 3、avg_price 92.2）；9008（lots 10、avg_price 105.9）；9009（lots ⬜ 資料未備、avg_price 119.6）；9010（lots 4、avg_price ⬜ 資料未備）；9011（lots 11、avg_price 147）；9012（lots ⬜ 資料未備、avg_price 160.7）；9013（lots 5、avg_price 174.4）；9014（lots 12、avg_price 188.1）；9015（lots ⬜ 資料未備、avg_price ⬜ 資料未備）；9016（lots 6、avg_price 215.5）；9017（lots 13、avg_price 229.2）；9018（lots ⬜ 資料未備、avg_price 242.9）；9019（lots 7、avg_price 256.6）；9020（lots 14、avg_price ⬜ 資料未備） 資料日 ⬜ 資料日未提供 判得出 ⬜ 尚未提供"
+    },
+    "first_screen": {
+     "box": {
+      "top": 253.0,
+      "bottom": 692.9,
+      "left": 80,
+      "right": 1360,
+      "height": 439.9,
+      "width": 1280
+     },
+     "lines": 27,
+     "clipped": false,
+     "overflow_right": false,
+     "overflow_left": false,
+     "text": "組合狀態 9001（lots 1、avg_price 10）；9002（lots 8、avg_price 23.7）；9003（lots ⬜ 資料未備、avg_price 37.4）；9004（lots 2、avg_price 51.1）；9005（lots 9、avg_price ⬜ 資料未備）；9006（lots ⬜ 資料未備、avg_price 78.5）；9007（lots 3、avg_price 92.2）；9008（lots 10、avg_price 105.9）；9009（lots ⬜ 資料未備、avg_price 119.6）；9010（lots 4、avg_price ⬜ 資料未備）；9011（lots 11、avg_price 147）；9012（lots ⬜ 資料未備、avg_price 160.7）；9013（lots 5、avg_price 174.4）；9014（lots 12、avg_price 188.1）；9015（lots ⬜ 資料未備、avg_price ⬜ 資料未備）；9016（lots 6、avg_price 215.5）；9017（lots 13、avg_price 229.2）；9018（lots ⬜ 資料未備、avg_price 242.9）；9019（lots 7、avg_price 256.6）；9020（lots 14、avg_price ⬜ 資料未備） Risk Cap ⬜ 無法判定 必要輸入不足：目前曝險尚無正式來源 目前曝險 ⬜ 資料未備 無現金／總資產來源 今日需處理 ⬜ 尚未提供（待系統動作整合） 動作判斷功能尚未開放 🚀 更新持股戰情"
+    },
+    "hold_cap_slot": {
+     "box": {
+      "top": 923.2,
+      "bottom": 1163.2,
+      "left": 937.3,
+      "right": 1360.0,
+      "height": 240,
+      "width": 422.7
+     },
+     "lines": 5,
+     "clipped": false,
+     "overflow_right": false,
+     "overflow_left": false,
+     "text": "建議持股水位（市場端） ⬜ 尚未提供 市場端建議區間尚未開放；這不是投資上限"
+    },
+    "onebrain": {
+     "box": {
+      "top": 865.6,
+      "bottom": 907.2,
+      "left": 80,
+      "right": 1360.0,
+      "height": 41.6,
+      "width": 1280.0
+     },
+     "lines": 5,
+     "clipped": false,
+     "overflow_right": false,
+     "overflow_left": false,
+     "text": "🤖 OneBrain 持股摘要 ⬜ 尚未提供 此功能尚未開放"
+    },
+    "hold_primary_slot": {
+     "box": {
+      "top": 923.2,
+      "bottom": 1163.2,
+      "left": 80,
+      "right": 925.3,
+      "height": 240,
+      "width": 845.3
+     },
+     "lines": 7,
+     "clipped": false,
+     "overflow_right": false,
+     "overflow_left": false,
+     "text": "產業曝險／集中度 ⬜ 尚未提供 需登入並讀取持股後才會顯示，目前尚未開放 SPEC｜單位 %（產業別占持股比例）｜來源 ⬜ 尚未提供｜資料日 ⬜ 資料日未提供｜缺值不補"
+    },
+    "hold_table": {
+     "box": {
+      "top": 1179.2,
+      "bottom": 1368.4,
+      "left": 80,
+      "right": 1360.0,
+      "height": 189.2,
+      "width": 1280.0
+     },
+     "lines": 9,
+     "clipped": false,
+     "overflow_right": false,
+     "overflow_left": false,
+     "text": "持股清單 代碼 名稱 持股比例 成本 現價 報酬 策略 System Action 9001（lots 1、avg_price 10）；9002（lots 8、avg_price 23.7）；9003（lots ⬜ 資料未備、avg_price 37.4）；9004（lots 2、avg_price 51.1）；9005（lots 9、avg_price ⬜ 資料未備）；9006（lots ⬜ 資料未備、avg_price 78.5）；9007（lots 3、avg_price 92.2）；9008（lots 10、avg_price 105.9）；9009（lots ⬜ 資料未備、avg_price 119.6）；9010（lots 4、avg_price ⬜ 資料未備）；9011（lots 11、avg_price 147）；9012（lots ⬜ 資料未備、avg_price 160.7）；9013（lots 5、avg_price 174.4）；9014（lots 12、avg_price 188.1）；9015（lots ⬜ 資料未備、avg_price ⬜ 資料未備）；9016（lots 6、avg_price 215.5）；9017（lots 13、avg_price 229.2）；9018（lots ⬜ 資料未備、avg_price 242.9）；9019（lots 7、avg_price 256.6）；9020（lots 14、avg_price ⬜ 資料未備）"
+    }
+   },
+   "table": {
+    "thead_rows": 1,
+    "tbody_rows": 0,
+    "td_cells": 0,
+    "th": [
+     {
+      "text": "代碼",
+      "visible": true,
+      "left": 93.5,
+      "right": 250.1,
+      "clipped": false
+     },
+     {
+      "text": "名稱",
+      "visible": true,
+      "left": 250.1,
+      "right": 406.7,
+      "clipped": false
+     },
+     {
+      "text": "持股比例",
+      "visible": true,
+      "left": 406.7,
+      "right": 563.3,
+      "clipped": false
+     },
+     {
+      "text": "成本",
+      "visible": true,
+      "left": 563.3,
+      "right": 719.9,
+      "clipped": false
+     },
+     {
+      "text": "現價",
+      "visible": true,
+      "left": 719.9,
+      "right": 876.5,
+      "clipped": false
+     },
+     {
+      "text": "報酬",
+      "visible": true,
+      "left": 876.5,
+      "right": 1033.2,
+      "clipped": false
+     },
+     {
+      "text": "策略",
+      "visible": true,
+      "left": 1033.2,
+      "right": 1189.8,
+      "clipped": false
+     },
+     {
+      "text": "System Action",
+      "visible": true,
+      "left": 1189.8,
+      "right": 1346.5,
+      "clipped": false
+     }
+    ],
+    "table_box": {
+     "top": 1221.8,
+     "bottom": 1253.5,
+     "left": 93,
+     "right": 1347.0,
+     "height": 31.8,
+     "width": 1254.0
+    },
+    "table_scroll_w": 1253,
+    "table_client_w": 1254,
+    "more": {
+     "box": {
+      "top": 0,
+      "bottom": 0,
+      "left": 0,
+      "right": 0,
+      "height": 0,
+      "width": 0
+     },
+     "visible": false,
+     "lines": 0,
+     "text": "每列可展開：持股比例、成本、現價、策略"
+    },
+    "empty": {
+     "box": {
+      "top": 1269.5,
+      "bottom": 1359.4,
+      "left": 93,
+      "right": 1347.0,
+      "height": 89.9,
+      "width": 1254.0
+     },
+     "lines": 5,
+     "clipped": false,
+     "css": {
+      "overflow": "visible",
+      "overflowWrap": "break-word",
+      "whiteSpace": "normal",
+      "textOverflow": "clip",
+      "maxHeight": "none"
+     },
+     "text_len": 608
+    },
+    "reason": {
+     "box": {
+      "top": 1277.5,
+      "bottom": 1359.4,
+      "left": 93,
+      "right": 1347.0,
+      "height": 81.9,
+      "width": 1254.0
+     },
+     "lines": 4,
+     "css": {
+      "overflow": "visible",
+      "overflowWrap": "break-word",
+      "whiteSpace": "normal",
+      "textOverflow": "clip",
+      "maxHeight": "none"
+     }
+    },
+    "row_segments": [
+     {
+      "text": "9001（lots 1、avg_price 10）",
+      "lines": 1,
+      "left": 93,
+      "right": 252.5
+     },
+     {
+      "text": "9002（lots 8、avg_price 23.7）",
+      "lines": 1,
+      "left": 265.2,
+      "right": 434.2
+     },
+     {
+      "text": "9003（lots ⬜ 資料未備、avg_price 37.4）",
+      "lines": 1,
+      "left": 447.0,
+      "right": 679.4
+     },
+     {
+      "text": "9004（lots 2、avg_price 51.1）",
+      "lines": 1,
+      "left": 692.2,
+      "right": 861.2
+     },
+     {
+      "text": "9005（lots 9、avg_price ⬜ 資料未備）",
+      "lines": 1,
+      "left": 874.0,
+      "right": 1090.4
+     },
+     {
+      "text": "9006（lots ⬜ 資料未備、avg_price 78.5）",
+      "lines": 2,
+      "left": 93,
+      "right": 1297.9
+     },
+     {
+      "text": "9007（lots 3、avg_price 92.2）",
+      "lines": 1,
+      "left": 140.9,
+      "right": 309.9
+     },
+     {
+      "text": "9008（lots 10、avg_price 105.9）",
+      "lines": 1,
+      "left": 322.6,
+      "right": 504.4
+     },
+     {
+      "text": "9009（lots ⬜ 資料未備、avg_price 119.6）",
+      "lines": 1,
+      "left": 517.1,
+      "right": 755.9
+     },
+     {
+      "text": "9010（lots 4、avg_price ⬜ 資料未備）",
+      "lines": 1,
+      "left": 768.6,
+      "right": 985.1
+     },
+     {
+      "text": "9011（lots 11、avg_price 147）",
+      "lines": 1,
+      "left": 997.9,
+      "right": 1170.1
+     },
+     {
+      "text": "9012（lots ⬜ 資料未備、avg_price 160.7）",
+      "lines": 2,
+      "left": 93,
+      "right": 1325.7
+     },
+     {
+      "text": "9013（lots 5、avg_price 174.4）",
+      "lines": 1,
+      "left": 201.7,
+      "right": 377.0
+     },
+     {
+      "text": "9014（lots 12、avg_price 188.1）",
+      "lines": 1,
+      "left": 389.8,
+      "right": 571.5
+     },
+     {
+      "text": "9015（lots ⬜ 資料未備、avg_price ⬜ 資料未備）",
+      "lines": 1,
+      "left": 584.3,
+      "right": 864.1
+     },
+     {
+      "text": "9016（lots 6、avg_price 215.5）",
+      "lines": 1,
+      "left": 876.9,
+      "right": 1052.3
+     },
+     {
+      "text": "9017（lots 13、avg_price 229.2）",
+      "lines": 1,
+      "left": 1065.0,
+      "right": 1246.8
+     },
+     {
+      "text": "9018（lots ⬜ 資料未備、avg_price 242.9）",
+      "lines": 2,
+      "left": 93,
+      "right": 1335.9
+     },
+     {
+      "text": "9019（lots 7、avg_price 256.6）",
+      "lines": 1,
+      "left": 265.6,
+      "right": 441
+     },
+     {
+      "text": "9020（lots 14、avg_price ⬜ 資料未備）",
+      "lines": 1,
+      "left": 453.8,
+      "right": 676.6
+     }
+    ],
+    "ticker_hits_in_table": 20
+   },
+   "status": {
+    "segments": [
+     {
+      "text": "組合：9001（lots 1、avg_price 10）",
+      "lines": 1,
+      "left": 80,
+      "right": 290.2
+     },
+     {
+      "text": "9002（lots 8、avg_price 23.7）",
+      "lines": 1,
+      "left": 303.7,
+      "right": 483.3
+     },
+     {
+      "text": "9003（lots ⬜ 資料未備、avg_price 37.4）",
+      "lines": 1,
+      "left": 496.8,
+      "right": 743.7
+     },
+     {
+      "text": "9004（lots 2、avg_price 51.1）",
+      "lines": 1,
+      "left": 757.2,
+      "right": 936.8
+     },
+     {
+      "text": "9005（lots 9、avg_price ⬜ 資料未備）",
+      "lines": 1,
+      "left": 950.4,
+      "right": 1180.3
+     },
+     {
+      "text": "9006（lots ⬜ 資料未備、avg_price 78.5）",
+      "lines": 2,
+      "left": 80,
+      "right": 1345.6
+     },
+     {
+      "text": "9007（lots 3、avg_price 92.2）",
+      "lines": 1,
+      "left": 188.7,
+      "right": 368.2
+     },
+     {
+      "text": "9008（lots 10、avg_price 105.9）",
+      "lines": 1,
+      "left": 381.8,
+      "right": 574.8
+     },
+     {
+      "text": "9009（lots ⬜ 資料未備、avg_price 119.6）",
+      "lines": 1,
+      "left": 588.4,
+      "right": 842.0
+     },
+     {
+      "text": "9010（lots 4、avg_price ⬜ 資料未備）",
+      "lines": 1,
+      "left": 855.5,
+      "right": 1085.5
+     },
+     {
+      "text": "9011（lots 11、avg_price 147）",
+      "lines": 1,
+      "left": 1099.1,
+      "right": 1282.0
+     },
+     {
+      "text": "9012（lots ⬜ 資料未備、avg_price 160.7）",
+      "lines": 2,
+      "left": 80,
+      "right": 1356.9
+     },
+     {
+      "text": "9013（lots 5、avg_price 174.4）",
+      "lines": 1,
+      "left": 283.1,
+      "right": 469.4
+     },
+     {
+      "text": "9014（lots 12、avg_price 188.1）",
+      "lines": 1,
+      "left": 482.9,
+      "right": 676.0
+     },
+     {
+      "text": "9015（lots ⬜ 資料未備、avg_price ⬜ 資料未備）",
+      "lines": 1,
+      "left": 689.5,
+      "right": 986.8
+     },
+     {
+      "text": "9016（lots 6、avg_price 215.5）",
+      "lines": 1,
+      "left": 1000.4,
+      "right": 1186.7
+     },
+     {
+      "text": "9017（lots 13、avg_price 229.2）",
+      "lines": 2,
+      "left": 80,
+      "right": 1346.5
+     },
+     {
+      "text": "9018（lots ⬜ 資料未備、avg_price 242.9）",
+      "lines": 1,
+      "left": 137.6,
+      "right": 391.2
+     },
+     {
+      "text": "9019（lots 7、avg_price 256.6）",
+      "lines": 1,
+      "left": 404.8,
+      "right": 591.0
+     },
+     {
+      "text": "9020（lots 14、avg_price ⬜ 資料未備）資料日 ⬜ 資料日未提供判得出 ⬜ 尚未提供",
+      "lines": 3,
+      "left": 80,
+      "right": 841.3
+     }
+    ],
+    "ticker_hits": 20,
+    "css": {
+     "overflow": "visible",
+     "overflowWrap": "break-word",
+     "whiteSpace": "normal",
+     "textOverflow": "clip",
+     "maxHeight": "none"
+    },
+    "lines": 7,
+    "clipped": false
+   },
+   "controls": [
+    {
+     "tag": "button",
+     "text": "重新讀取",
+     "box": {
+      "top": 745.6,
+      "bottom": 785.6,
+      "left": 80,
+      "right": 162,
+      "height": 40,
+      "width": 82
+     },
+     "visible": true,
+     "clipped": false
+    },
+    {
+     "tag": "button",
+     "text": "登出",
+     "box": {
+      "top": 801.6,
+      "bottom": 841.6,
+      "left": 80,
+      "right": 134,
+      "height": 40,
+      "width": 54
+     },
+     "visible": true,
+     "clipped": false
+    }
+   ],
+   "dom_order": [
+    "hold_status",
+    "first_screen",
+    "ctrl:重新讀取",
+    "ctrl:登出",
+    "hold_cap_slot",
+    "onebrain",
+    "hold_primary_slot",
+    "hold_table"
+   ],
+   "visual_order": [
+    "hold_status",
+    "first_screen",
+    "ctrl:重新讀取",
+    "ctrl:登出",
+    "onebrain",
+    "hold_cap_slot",
+    "hold_primary_slot",
+    "hold_table"
+   ],
+   "overlaps": [],
+   "table_bottom_to_scroll_end": 15.6,
+   "degraded_notice": false,
+   "mv_h1": {
+    "vw": 1440,
+    "status": {
+     "top": 141,
+     "bottom": 245.0,
+     "left": 80,
+     "right": 1360,
+     "height": 104.0,
+     "width": 1280,
+     "segs": [
+      {
+       "seg": "portfolio",
+       "text": "組合：9001（lots 1、avg_price 10）；9002（lots 8、avg_price 23.7）；9003（lots ⬜ 資料未備、avg_price 37.4）；9004（lots 2、avg_price 51.1）；9005（lots 9、avg_price ⬜ 資料未備）；9006（lots ⬜ 資料未備、avg_price 78.5）；9007（lots 3、avg_price 92.2）；9008（lots 10、avg_price 105.9）；9009（lots ⬜ 資料未備、avg_price 119.6）；9010（lots 4、avg_price ⬜ 資料未備）；9011（lots 11、avg_price 147）；9012（lots ⬜ 資料未備、avg_price 160.7）；9013（lots 5、avg_price 174.4）；9014（lots 12、avg_price 188.1）；9015（lots ⬜ 資料未備、avg_price ⬜ 資料未備）；9016（lots 6、avg_price 215.5）；9017（lots 13、avg_price 229.2）；9018（lots ⬜ 資料未備、avg_price 242.9）；9019（lots 7、avg_price 256.6）；9020（lots 14、avg_price ⬜ 資料未備）",
+       "left": 80,
+       "right": 1360,
+       "clipped": false
+      },
+      {
+       "seg": "asof",
+       "text": "資料日 ⬜ 資料日未提供",
+       "left": 80,
+       "right": 224.8,
+       "clipped": false
+      },
+      {
+       "seg": "judged",
+       "text": "判得出 ⬜ 尚未提供",
+       "left": 238.8,
+       "right": 356.3,
+       "clipped": false
+      }
+     ]
+    },
+    "onebrain": {
+     "top": 865.6,
+     "bottom": 907.2,
+     "left": 80,
+     "right": 1360.0,
+     "height": 41.6,
+     "width": 1280.0
+    },
+    "primary": {
+     "top": 923.2,
+     "bottom": 1163.2,
+     "left": 80,
+     "right": 925.3,
+     "height": 240,
+     "width": 845.3,
+     "graphics": 0,
+     "danger": 0,
+     "text": "產業曝險／集中度 ⬜ 尚未提供 需登入並讀取持股後才會顯示，目前尚未開放 SPEC｜單位 %（產業別占持股比例）｜來源 ⬜ 尚未提供｜資料日 ⬜ 資料日未提供｜缺值不補",
+     "title_cy": 947.0,
+     "chip_cy": 975.1
+    },
+    "cap": {
+     "top": 923.2,
+     "bottom": 1163.2,
+     "left": 937.3,
+     "right": 1360.0,
+     "height": 240,
+     "width": 422.7,
+     "danger": 0,
+     "text": "建議持股水位（市場端） ⬜ 尚未提供 市場端建議區間尚未開放；這不是投資上限"
+    },
+    "table": {
+     "top": 1179.2,
+     "bottom": 1368.4,
+     "left": 80,
+     "right": 1360.0,
+     "height": 189.2,
+     "width": 1280.0,
+     "data_rows": 0,
+     "more_visible": false,
+     "th": [
+      {
+       "text": "代碼",
+       "left": 93.5,
+       "right": 250.1,
+       "clipped": false
+      },
+      {
+       "text": "名稱",
+       "left": 250.1,
+       "right": 406.7,
+       "clipped": false
+      },
+      {
+       "text": "持股比例",
+       "left": 406.7,
+       "right": 563.3,
+       "clipped": false
+      },
+      {
+       "text": "成本",
+       "left": 563.3,
+       "right": 719.9,
+       "clipped": false
+      },
+      {
+       "text": "現價",
+       "left": 719.9,
+       "right": 876.5,
+       "clipped": false
+      },
+      {
+       "text": "報酬",
+       "left": 876.5,
+       "right": 1033.2,
+       "clipped": false
+      },
+      {
+       "text": "策略",
+       "left": 1033.2,
+       "right": 1189.8,
+       "clipped": false
+      },
+      {
+       "text": "System Action",
+       "left": 1189.8,
+       "right": 1346.5,
+       "clipped": false
+      }
+     ]
+    }
+   },
+   "mv_hscroll": {
+    "doc": {
+     "scrollWidth": 1440,
+     "clientWidth": 1440
+    },
+    "main": {
+     "scrollWidth": 1440,
+     "clientWidth": 1440
+    },
+    "qa_clipped": false,
+    "top1_clipped": false
+   },
+   "mv_last_content": {
+    "bottom": 868.4,
+    "left": 80
+   },
+   "mv_expanders": [],
+   "png_full": "holdings_operable_rows20_1440_full.png",
+   "png_full_bytes": 87741,
+   "png_full_height_px": 1384
+  }
+ ]
+}

@@ -25,6 +25,7 @@ import streamlit as st
 from streamlit.testing.v1 import AppTest
 
 import src.services.stock_local_lookup_service as svc
+from shared.staleness import expected_latest_trading_day
 import src.ui2.views.target as target
 from shared.ui2_contract import local_lookup_result as LLR
 from shared.ui2_contract.local_lookup_request import (
@@ -33,6 +34,7 @@ from shared.ui2_contract.local_lookup_request import (
 )
 from shared.ui2_contract.pages import MODE_CURATED, MODE_LOOKUP, P4_TARGET
 from tests.test_ui2_lookup_p1 import _golden, _snapshot
+from tests.fixtures.ui2_fake_harness import LAUNCHER as FAKE_LAUNCHER  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 APP_UI2 = ROOT / "app_ui2.py"
@@ -48,9 +50,16 @@ def _today() -> date:
     return datetime.now(_TPE).date()
 
 
+def _last_bar_day() -> date:
+    """夾具「最新一根」日：不晚於昨天的最近預期交易日（STK-CI-SUNDAY-FIX）。
+    直接用 `today-1` 在台北週日會得到週六；產品的預期最新交易日是週五 → staleness_days＝-1（負值）→ 依設計輸出「無法判定」。
+    週末沒有 K 棒，夾具不該造週末最新一根；與產品同源（shared.staleness，無休市日注入）。"""
+    return expected_latest_trading_day(today=_today() - timedelta(days=1))
+
+
 def _csv(symbol: str = "0050", n: int = 30, end: date | None = None, volume_all: str | None = None,
          close_last: str | None = None, extra: str = "") -> bytes:
-    end = end or (_today() - timedelta(days=1))
+    end = end or _last_bar_day()
     lines = ["stock_id,date,open,high,low,close,volume"]
     for i in range(n):
         d = end - timedelta(days=(n - 1 - i))
@@ -103,8 +112,7 @@ def put(world, name="a.csv", data: bytes | None = None):
 
 
 def app(world=None, *, mode=MODE_LOOKUP, scenario="cold") -> AppTest:
-    at = AppTest.from_file(str(APP_UI2), default_timeout=60)
-    at.session_state["ui2_feed"] = "fake"
+    at = AppTest.from_file(str(FAKE_LAUNCHER), default_timeout=60)
     at.session_state["ui2_page"] = P4_TARGET
     at.session_state["ui2_scenario"] = scenario
     at.session_state["ui2_target_mode"] = mode
@@ -178,8 +186,7 @@ def cell(html: str, key: str) -> tuple[str, str]:
 def test_flag_off_identical_to_existing_golden(monkeypatch, scenario, mode):
     monkeypatch.delenv(ENV, raising=False)
     monkeypatch.delenv("UI2_LOOKUP_INPUT", raising=False)
-    at = AppTest.from_file(str(APP_UI2), default_timeout=60)
-    at.session_state["ui2_feed"] = "fake"
+    at = AppTest.from_file(str(FAKE_LAUNCHER), default_timeout=60)
     at.session_state["ui2_page"] = P4_TARGET
     at.session_state["ui2_scenario"] = scenario
     at.session_state["ui2_target_mode"] = mode
@@ -229,7 +236,7 @@ def test_query_ok_shows_all_required_fields_and_copy(world):
     at = submit(app())
     h = result_html(at)
     t = visible(h)
-    end = (_today() - timedelta(days=1)).isoformat()
+    end = _last_bar_day().isoformat()
     for s in ("資料正常", "0050", "130.00", f"資料日 {end}", "抓取時間未知", "使用者自述，未經系統驗證",
               "價格口徑由使用者聲明為未調整原始價，系統未驗證。", "除權息日前後指標可能失真。", "日K非即時",         # R23.97：口徑句改由研究證據逐字提供（兩句）
               "🤖 研究解釋：尚未啟用 ⬜", "MA20", "MA240", "乖離20", "量比5", "支撐", "壓力"):
@@ -279,7 +286,7 @@ def test_q2_lookup_input_flag_does_not_change_the_csv_mode_screen_or_result(worl
 def test_y1_flat_close_csv_has_one_rsi_sentence_and_no_unknown_reason_contradiction(world, n):
     """Y1（R23.148）：收盤價全平且 ≥15 根（本機日K檔模式、真入口）：限制列只有 facts「RSI14 因整段收盤價完全沒有變動而無定義。」，
     不再有「下列指標資料未備（原因未知）：RSI14。」；RSI14 格仍是純「⬜ 資料未備」。"""
-    end = _today() - timedelta(days=1)
+    end = _last_bar_day()
     lines = ["stock_id,date,open,high,low,close,volume"]
     for i in range(n):
         d = end - timedelta(days=n - 1 - i)
@@ -671,14 +678,19 @@ def test_app_ui2_shape_two_exact_imports_and_ifexp_kwargs():
     svc_imps = [n for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and (n.module or "").startswith("src.services")]
     assert sorted((n.module, tuple((a.name, a.asname) for a in n.names)) for n in svc_imps) == [
         ("src.services.connection_diag_service", (("run_connection_check", None),)),
-        ("src.services.stock_local_lookup_service", (("run_local_lookup_with_research_evidence", None),))]
+        ("src.services.official_market_day_service", (("run_official_market_day", None),)),          # R23.162 O-1a（第三個精確例外；前兩個一字未動）
+        ("src.services.stock_local_lookup_service", (("run_local_lookup_with_research_evidence", None),)),
+        ("src.services.ui2_holdings_readonly_service", (("run_holdings_readonly", None),))]          # P3 個人持股唯讀接入（第四個精確例外）
     runs = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "run"]
     assert len(runs) == 1
     kw = {k.arg: k.value for k in runs[0].keywords}
     diag, loc = kw["diag_check"], kw["local_lookup"]
     assert ast.unparse(diag) == "run_connection_check if _read_diag_flag() else None"
     assert isinstance(loc, ast.IfExp) and ast.unparse(loc) == "run_local_lookup_with_research_evidence if _read_local_ohlcv_opt_in() else None"
-    for name in ("run_connection_check", "run_local_lookup_with_research_evidence"):
+    md = kw["market_day"]                                                          # R23.162 O-1a：第三個注入 kwarg，同樣的條件式形狀
+    assert isinstance(md, ast.IfExp) and ast.unparse(md) == "run_official_market_day if _read_market_day_opt_in() else None"
+    assert ast.unparse(kw["holdings"]) == "run_holdings_readonly()"                # P3：無條件呼叫的薄入口（旗標判斷全在 L3；本檔不讀 secrets）
+    for name in ("run_connection_check", "run_local_lookup_with_research_evidence", "run_official_market_day", "run_holdings_readonly"):
         names = [n for n in ast.walk(tree) if isinstance(n, ast.Name) and n.id == name]
         assert len(names) == 1, name                                            # import 之外只有 IfExp 一處
         assert not any(isinstance(n, ast.Attribute) and n.attr == name for n in ast.walk(tree))
@@ -761,8 +773,7 @@ def test_sf1_page_switch_and_back_clears_stale_result(world):
 def test_sf1_stale_flags_without_matching_widgets_never_show_a_result(world):
     """模擬『伺服器端殘留旗標、但 widget 已被重設』：只有旗標與已送出檔名，輸入框／選單是預設值。"""
     _two_files(world)
-    at = AppTest.from_file(str(APP_UI2), default_timeout=60)
-    at.session_state["ui2_feed"] = "fake"
+    at = AppTest.from_file(str(FAKE_LAUNCHER), default_timeout=60)
     at.session_state["ui2_page"] = P4_TARGET
     at.session_state["ui2_scenario"] = "cold"
     at.session_state["ui2_target_mode"] = MODE_LOOKUP
@@ -778,8 +789,7 @@ def test_sf1_stale_flags_without_matching_widgets_never_show_a_result(world):
 def test_sf1_stale_flags_with_same_file_but_empty_symbol_input_never_show_a_result(world):
     """已送出檔名恰等於目前選單預設值，但輸入框是空的（切頁再回）→ 仍不得顯示（代號必須等於目前輸入）。"""
     _two_files(world)
-    at = AppTest.from_file(str(APP_UI2), default_timeout=60)
-    at.session_state["ui2_feed"] = "fake"
+    at = AppTest.from_file(str(FAKE_LAUNCHER), default_timeout=60)
     at.session_state["ui2_page"] = P4_TARGET
     at.session_state["ui2_scenario"] = "cold"
     at.session_state["ui2_target_mode"] = MODE_LOOKUP
