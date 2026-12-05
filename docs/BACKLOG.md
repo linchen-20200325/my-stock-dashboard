@@ -3317,3 +3317,103 @@
 | ID | 狀態 | 內容與邊界 | 依據 |
 |---|---|---|---|
 | **P1-PMI-CLAIM-CROSS-TMPDIR-1** | **BACKLOG 登記，不構成動工授權**（§-1）；觸發條件＝**實作任何 PMI HTTP 取得之前** | 6100 PMI producer 的每日 claim 檔放在系統暫存目錄（`tempfile.gettempdir()`，受 `TMPDIR` 影響），**不同 `TMPDIR`／不同 runner／不同容器的行程各有自己的 claim 空間、彼此不互斥**，即使共用同一個資料目錄。O-1317 K2 實測（轉述自 QA 回報，本登記未重現）：4 個行程共用同一資料目錄、暫存目錄各自不同時，同一台北日 transport 被呼叫 2 次，「每台北日最多 1 次」不成立。**現況不構成風險**：目前沒有任何真 transport 與取得路徑（無 HTTP client、無 CLI、無 workflow 呼叫；transport 只是測試注入點，另有未接線守衛）。**日後實作 HTTP 取得前必補跨 runner 互斥**（例如以資料目錄內帳本的原子寫入，或 repo 層級排他機制；設計不在本批）。已於 `src/services/official_pmi_cache_producer.py` 檔頭「據實限制」段落明文寫入（只改 docstring，零邏輯變更） | #1317；O-1317 K2；STK-1317-FOLLOWUP；`src/services/official_pmi_cache_producer.py` 檔頭 |
+
+## 2026-12-05｜非阻擋項補登 II（STK-G-BACKLOG2；只追加；不改既有列；依據 #1199 留言原文轉述；登記不等於施工授權；本段單組撰寫，待非作者 QA）
+
+> **定位**：補登 O（獨立 QA）對 #1317／#1318／#1320／#1323／#1315／#1324／#1322 的非阻擋建議，以及 AI2 裁定衍生的待辦。**逐項附來源留言 ID，內容為原文轉述，不加新判斷。** 與上一段（STK-G-DOCS，表 C）的關係：該段已登 `O1-1317-NB-1..3`、`O1-1313-NB-*`、`O1-1312-NB-*`、`O1-1316-NB`、`PMI-COPY-CACHE-HINT`、`P3-LENS-SCOPE`、`P1-PMI-CLAIM-CROSS-TMPDIR-1`，本段不重複登記，只更新其去向或補上遺漏項。
+> **狀態詞**：**已處理**＝留言或合併紀錄可證明已落地（附 PR／main SHA）；**待辦（非阻擋）**＝尚無處理證據；**NV**＝本段未驗。**本段不構成動工授權（§-1）**，任何一項要動，仍須新的具名派工。
+> 事實基準：main `89ac4b30`（#1321 合併後）；各 PR 合併 SHA 取自 GitHub PR 實查（#1315→`c9437dac`、#1320→`1b43f0f8`、#1323→`0cd1c8fc`、#1324→`5ed02f83`）。
+
+### A. #1317（6100 PMI 官方快取）— O-1317 c7428691699、O-1317-d1 c7429820861
+
+| ID | 來源 | 內容（轉述） | 狀態 |
+|---|---|---|---|
+| **O1-1317-NB-1** 去向更新 | c7429820861 建議 1 | reader `fetched_at`「晚 1 天」邊界（`fetched_day > today`）無直接邊界測試 | **已處理**（#1323 → main `0cd1c8fc`）：O-1323 c7430985191 ①：對真實 reader 8 種突變全轉紅，且「晚 1 天漏放」在 base 測試下 208 passed 全綠＝新測試補上真缺口 |
+| **O1-1317-NB-2** 去向更新 | c7429820861 建議 2 | 全 repo import 守衛與 denylist 為字面／AST 規則，存在已知繞過（asyncio、multiprocessing、runpy、`eval`、`getattr(os,"system")`、字串拼接、屬性取得、workflow／`-m`）＝設計上限；`EXCLUDED_ANY_DIRS` 排除目錄為微小風險 | **部分處理**：#1323 收緊 denylist（新增 asyncio／multiprocessing／runpy、`os.*` 外部程序名稱、exec*／spawn* 家族等，O-1323 ②）；仍存的繞過見 **O1-1323-NB-1..3** |
+| **O1-1317-NB-3** 去向更新 | c7429820861 建議 3 | 跨 TMPDIR 的 claim 非獨占（T4） | 已登 `P1-PMI-CLAIM-CROSS-TMPDIR-1`（上一段）；日後實作 HTTP 取得前必補 |
+| **O1-1317-NB-4**（新） | c7428691699 建議 5（低） | NMI 無值域（`0`、`-999` 照原值保留，不是補 0；本批不消費）；跳月不偵測（只看最新值不受影響）；來源白名單接受 `a/../b/` 路徑形字串（無洩密機制）；PR 描述 NV 句宜放首行 | 待辦（非阻擋） |
+| ↳ O-1317 原建議 1–4 | c7428691699；落地見 c7429820861 | (a) 非 UTF-8 測試 (b) NMI 過長測試 (c) 全 repo 生產 import 守衛＋denylist 擴充 (f) 小項 (d) as_of 倒退拒絕的復原路徑文件（docstring：人工刪原文檔與中繼檔後重新 ingest；未做自動復原） | **已處理**（O-1317-d1 c7429820861 逐項驗證落地；#1317 已合併 main `0923d45b`） |
+| ↳ NV 沿用 | c7428691699／c7429820861 | PMI 取得權利（STK-6100-ACQ-NV）與真實 6100 CSV 位元組未驗；`is_stale` 未實作（UI 接線前必補，已記於 reader 檔頭）；值域分歧（`macro_core` [30,70] vs `update_macro_history` [20,80]，新 parser 採 [30,70]，≥70 的真值整份被拒）；跨 runner／跨容器取得互斥未達成（T4）；merge commit SSH 簽章未驗 | NV（維持） |
+
+### B. #1318（FMTQIK 新鮮度判定）— O-1318 c7430378584、r65 c7430388935
+
+#1318 已 Ready＋squash → main `1c1db970`（r65）；O1 建議中範圍外台北偏移副本、unexpected policy raise 無測試、undeterminable 時 `policy_detail` 帶天數區間三項，由 #1324 處理（AI2 r65 標「UI 接線前必處理」）。
+
+| ID | 來源 | 內容（轉述） | 狀態 |
+|---|---|---|---|
+| **O1-1318-NB-1** | c7430378584 建議 1 | PR 說明寫 `test_official_twse_shared_constants.py`「14 項、釘 17:00／5／30」，實測 6 項，shared 檔只含偏移與 `TAIPEI_TZ`；17:00／5／30 只被字面值比對 | **已處理**（AI2 r65 c7430388935：已更正 PR 描述） |
+| **O1-1318-NB-2** | c7430378584 建議 2 | 範圍外 3 個台北偏移副本（`official_market_day_service.py`、`official_pmi_cache_fact_service.py`、`official_pmi_cache_producer.py`）未釘 | **已處理（#1324 → main `5ed02f83`）**：O-1324 c7430934064 ③：3 份副本各 2 種突變 6/6 轉紅。完整搬移仍屬 **P1-S2-CONST-MOVE**（見 §F） |
+| **O1-1318-NB-3** | c7430378584 建議 3 | `raise ValueError("unexpected policy status")` 無直接測試；`calendar_basis` 一致性檢查拿掉無測試紅 | **已處理（#1324 → main `5ed02f83`）**：O-1324 c7430934064 ②：22 個突變 22/22 轉紅。同條所列「`unexpected fact state` 為不可達死碼（M28）」未見處理紀錄，待辦（nit） |
+| **O1-1318-NB-4** | c7430378584 建議 4 | `__post_init__` 一致性只涵蓋 status／is_stale／reason／calendar_basis 四欄，可手工構造 `fresh` 卻帶矛盾 lag 欄位的物件；目前唯一產生者是本檔函式，非現行缺陷 | 待辦（非阻擋） |
+| **O1-1318-NB-5** | c7430378584 建議 5 | undeterminable 時 `policy_detail` 仍帶 L0「落後 X～Y 個交易日」區間，與清成 None 的 lag 欄位不一致；UI 接線前必處理 | **已處理（#1324 → main `5ed02f83`）**：O-1324 c7430934064 ①、c7431168966：undeterminable ⇒ `policy_detail=None`，fresh／stale 不變。O 未獨立查 consumer（AI2 稱現無 consumer） |
+| **O1-1318-NB-6** | c7430378584 建議 6、7 | 非 `date` 的 `as_of` 丟裸 `TypeError`（fail-loud，可接受）；`TestChangingASharedValueTurnsTheEquivalenceProbeRed` 為自造突變，不守 repo 檔（真正守衛是前兩類等值測試） | 待辦（nit，可不做） |
+| ↳ NV 沿用 | c7430378584；c7431168966 | notice class 改名理由未查到（PR 說明建議補一句）；UI2 接線後呈現與 `is_stale` 實際消費端未驗；#1324 的 ①② 輸入為合成資料（repo 無已提交官方 FMTQIK 快取）；review threads／branch protection 未查 | NV（維持） |
+
+### C. #1320（tests-only：aggregator 零 consumer＋market_lens import 禁令）— O-1320 c7431037589
+
+#1320 已合併 main `1b43f0f8`。O 結論 PASS、0 必修；以下 5 項皆「非阻擋，可後補」，未見處理紀錄。
+
+| ID | 來源 | 內容（轉述） | 狀態 |
+|---|---|---|---|
+| **O1-1320-NB-1** | c7431037589 建議 1 | AGG：自我排除放寬變異（`startswith("src/services/")`、`"aggregator" in rel`）未被抓 → 負向對照位置清單加 `src/services/other_service.py` | 待辦（非阻擋） |
+| **O1-1320-NB-2** | 同上 建議 2 | AGG：`_SKIP_ANYWHERE` 新增目錄（compute／data／core／views／pages／etf／macro／stock／portfolio／render／tabs）會悄悄縮小掃描範圍，交叉驗證與守衛共用同常數故不會發現 → 斷言常數內容或要求掃描集合含代表性檔案 | 待辦（非阻擋） |
+| **O1-1320-NB-3** | 同上 建議 3 | AGG：未載明的繞過手法（別名 `import_module as im`、`find_spec`、`pkgutil.resolve_name`、`SourceFileLoader`、`__import__(..., fromlist=[...])`、Path 物件載入、.pyi／.ipynb／.pth）；硬編碼脆弱點（`len(rels)>100`、必有檔清單、非 `venv` 命名的 virtualenv 目錄可能造成本機誤紅） | 待辦（非阻擋） |
+| **O1-1320-NB-4** | 同上 建議 4 | LENS：負向對照無法區分 any-segment 與 last-segment、prefix 與 substring → 補 `import shared.onebrain_provider.sub` 與良性 `import my_decision_digest_x`；已知限制 3 文字偏保守；建議註明動態載入主要由 G2／`test_ui2_market_lens::test_lens_module_is_pure_vm_layer` 兜底 | 待辦（非阻擋） |
+| **O1-1320-NB-5** | 同上 建議 5 | 家族列舉與契約 §3-7／§6 對照無遺漏；`onebrain_holdings_adapter` 刻意排除且已載明（限制 4） | 資訊（無動作） |
+| ↳ NV | 同上 | SSH 簽章未驗；Windows 可攜性僅由 CI `test_zz_test_portability` 佐證；Slow 8 skipped 未逐項歸因 | NV |
+
+### D. #1323（PMI reader 邊界測試＋守衛補強）— O-1323 c7430985191
+
+#1323 已合併 main `0cd1c8fc`。O 結論 PASS（無必修）＋5 項非阻斷建議，未見處理紀錄。
+
+| ID | 來源 | 內容（轉述） | 狀態 |
+|---|---|---|---|
+| **O1-1323-NB-1** | c7430985191 建議 1 | 守衛抓不到「以腳本路徑啟動」的命令字串，如 `subprocess.run('python src/services/official_pmi_cache_producer.py ...')`（只認 `-m`）；O 獨立重現（`import_violations` 回 `[]`，`-m` 版報違規）；作者列的設計上限 9 項未涵蓋 | 待辦（非阻擋） |
+| **O1-1323-NB-2** | 同上 建議 2 | `forkpty`／`startfile`／`posix_spawnp` 在 `DYNAMIC_OS_NAMES` 內但**無負控樣本**，移除後仍全綠（牙齒不足） | 待辦（非阻擋） |
+| **O1-1323-NB-3** | 同上 建議 3 | 屬性形式 `builtins.eval`／`builtins.__import__`、賦值別名 `p = os; p.system`、`os.__dict__.get('system')`、`getattr(os, name='system')`、`pty.spawn`：QA 組實測抓不到、docstring 未列；至少補進設計上限 | 待辦（非阻擋） |
+| **O1-1323-NB-4** | 同上 建議 4 | `TestReaderFetchedAtFutureBoundary` docstring 稱 base 抓不到 `>=` 突變，實測 base 有 18 紅；真缺口是「晚 1 天漏放」，僅措辭不精確 | 待辦（nit） |
+| **O1-1323-NB-5** | 同上 建議 5 | 派工描述的 `EXEC_MODULES`／`vars(os)` 等確實存在，位置在 `test_official_pmi_cache.py`（非 not_imported 檔）；`getattr(os,"system")` 為 `getattr`＋字串常數偵測 | 資訊（無動作） |
+| ↳ NV | 同上 | 未重現 O-1317 K2「跨 TMPDIR 互斥失敗」實測（PR 自述為轉述）；未對四個產品檔做突變；未跑全 repo 測試與 review threads；毫秒／微秒精度與閏秒邊界無測試（日期粒度，非阻斷） | NV |
+
+### E. #1315（個人持股唯讀 Auth contract）— O-1315-d c7430637185、O-1315-d2 c7431200208
+
+#1315 已合併 main `c9437dac`，合併 head 為 `4ba99b80`（＝O-1315-d2 驗收的 head）。**DEC-230 落地仍須其所列 Gate（最新有效規格／授權／差額追平），本段不改變其狀態。**
+
+| ID | 來源 | 內容（轉述） | 狀態 |
+|---|---|---|---|
+| **O1-1315-NB-1** | d c7430637185 建議 1；d2 c7431200208 FACT 3、建議 4 | DEC-230 標題與地位行寫「正式採認」，未同句寫明「正式生效仍待 Gate」 | **已處理**（4ba99b80 補句「產品技術方案採認；正式生效仍待候選原文所列最新有效規格／授權／差額追平 Gate」，O-1315-d2 驗證與 GPT c7428458251 一致）。**殘餘（nit）**：標題仍以「【正式採認…」開頭，僅靠括號補句限縮，d2 建議 4 稱仍有字面誤讀風險 |
+| **O1-1315-NB-2** | d c7430637185 建議 2；d2 FACT 4 | 槽新增的 HTML 出口 `escape(slot.value_text)`／`escape(slot.detail)` 無測試（移除 escape 全套 1761 項仍綠；ticker 在 L1 只做 `.strip()`） | **已處理**（4ba99b80 新增 `tests/test_p3_holdings_slot_escape.py`，O-1315-d2：突變矩陣各出口轉紅） |
+| **O1-1315-NB-3** | d2 c7431200208 建議 2 | 新測試只守 `hold_table_html` 兩出口；同一 ticker 經 `holdings_vm` 也進 💼 `qa_row_html`（已被端到端覆蓋）與 👤 portfolio 卡的 `metric_card_html`（拿掉 escape 測試仍綠＝無守衛）。為 INFERENCE（K1 程式碼推論，未實際渲染 👤 頁）；惡意 ticker 屬 Sheet 回讀內容，建議補 👤 頁端到端案例 | 待辦（非阻擋；**含 `metric_card_html` ticker escape**） |
+| **O1-1315-NB-4** | d2 c7431200208 建議 1、3 | PR 描述與測試 docstring 不符（描述仍停在 head cbbf961e，未提 4ba99b80／突變結果；「已併入 main 0923d45b」過時）；`assert_inert` 用 `payload in t` 子字串而 docstring 寫「逐字等於」，建議改為 join 後相等 | 待辦（PR 已合併，描述部分僅供追溯；斷言強度為 nit） |
+| **O1-1315-NB-5** | d c7430637185 建議 3 | `operable` docstring 稱「`on_logout` 單獨存在不算」無測試釘住（M06 存活）；「已授權但完全沒有按鈕也 operable」（M48）存活；槽的 `data-axis`／`data-state` 屬性無測試（M44／M45）。服務層實際不產出此形狀，屬理論缺口 | 待辦（非阻擋） |
+| **O1-1315-NB-6** | d c7430637185 建議 4 | `DRAFT_TEXTS` 只有「集合一致性」測試、無逐字凍結（M32–M35 存活）；**既有缺口，非本差額引入**（`holdings_auth.py` 兩 head 逐位元相同） | 待辦（非阻擋） |
+| **O1-1315-NB-7** | d c7430637185 建議 6 | DEC-230 (3) 寫「共 17 檔」，現況 18 檔（2dcb9197 新增 `test_p3_holdings_operable_consistency.py`）；內文已註「撰寫時量測、以合併時實際 diff 為準」，不算錯；「9 個 open PR」「#1313 head 27990c11」為撰寫時快照 | 待辦（nit；d2 差額僅動標題與地位行，未見此處被改） |
+| **O1-1315-NB-8** | d c7430637185 建議 5、7 | 💼 operable 時，同頁「產業曝險／集中度」仍寫「需登入並讀取持股後才會顯示，目前尚未開放」，已讀到持股時讀起來可能矛盾，是否調整屬產品裁示；作者殘留字樣決定（A1 提出、AI2 已裁維持限縮於持股／我的） | 轉 **P3-COPY-RESIDUAL**（見 §F），產品裁示 |
+| ↳ NV | d c7430637185；d2 c7431200208 | **持股表槽在 390／1440 的實際版面未量**（DEC-137 證據 `p4_hold` 6 筆結果在 965f71a6→cbbf961e 零變動，證據只涵蓋「槽未啟用」的舊版面；`.ui2-primary-slot__reason` 無 `overflow-wrap:anywhere`，長 ASCII 串可能撐寬，INFERENCE 風險低，需瀏覽器量測）；真 Streamlit Cloud／真瀏覽器、真 Google OAuth／Sheet、生產環境未驗；DEC 內「15 個原因／按鈕／狀態字樣＋4 個列文字常數」拆分未逐項核；簽章與作者身分（`a@example.invalid`）請 AI2 判斷 | NV（維持） |
+
+### F. AI2 裁定衍生待辦 — r64 c7430079894、r65 c7430388935、r66 c7430444434
+
+| ID | 來源 | 內容（轉述） | 狀態 |
+|---|---|---|---|
+| **P1-S2-CONST-MOVE** | r64 c7430079894（#1318 裁定 ①）；O-1318 建議 2 | 形狀鎖允許集合**不改**；常數**完整搬移**另案（把台北偏移等共用常數完整收進 shared，並把範圍外副本一併納入） | BACKLOG；另案，無動工授權 |
+| **P3-COPY-RESIDUAL** | r64 c7430079894（#1315 裁定）；O-1315-d c7430637185 建議 7 | #1315 殘留字樣本 PR 限縮持股／我的；頂部固定列「Active Sheet／帳號 ⬜ 尚未提供」、🎯 持股頁與 OneBrain「Real 功能尚未開放」、🗂「登入與 Sheet 尚未開放」仍在範圍外，另案處理；任何 Copy 變更須走 Copy Gate | BACKLOG；另案 |
+| **PMI-COPY-CACHE-HINT** | c7426881191 | 已登（上一段表 C），AI2 裁定非必修、不改產品畫面；本段不複寫 | 既有列 |
+| **P3-LENS-SCOPE** | r47 c7415799548 | 已登（上一段表 C）；持股 Lens 接線前必須解掉；**GPT 未放行**持股 Lens | 既有列 |
+| **SG10-REGIME-ASOF（登記）** | r66 c7430444434；#1322 決策單 | **現階段維持 D＋F4**（位階無真實資料日 ⇒ 不造 as_of；Lens／首屏維持 Level 0 誠實 ⬜；不擴 `RegimeFact` 契約）。**重開條件**：位階首次具真實值時以 E＋F1 重開，前提兩個另案 Gate（廣度真實來源／`BREADTH_PROXY_SCORING_ENABLED`；UI2 headless 位階來源）全數解除；屆時須另定 E＋F1 套外資現貨腿超出 DEC-029 列舉、既有 `_days_old>7` 與 F1 的關係，仍屬新資料定義 Gate。本裁定不實作、不改契約、不碰 `DECISIONS.md` | BACKLOG；重開條件如左 |
+
+### G. #1322（SG-10 決策單）— O-1322 c7430761851
+
+| ID | 來源 | 內容（轉述） | 狀態 |
+|---|---|---|---|
+| **O1-1322-NB-1** | c7430761851 建議 1 | 決策單 §8.2 S5（`assess_daily` 2 檔）與 S8（`DAILY_MAX_LAG_TRADING_DAYS` 7 檔）在 origin/main 1c1db970 已漂移為 3 檔／9 檔（#1318 新增 `src/services/official_twse_freshness.py` 與其測試）；文內已標基準 0923d45b 與「可能漂移」，不構成錯誤；將來重開本題時，F1 已有 L3 `assess_daily` 呼叫先例可參照（該 QA 未讀其內容，NV），屆時以現況重量 | 待辦（非阻擋；重開 SG-10 時處理） |
+| **O1-1322-NB-2** | c7430761851 建議 2 | 決策單稱「經兩輪非作者 QA」；O-1322 為第三方獨立驗收，合併前可選擇性補一句指向該留言（非必要） | 資訊（#1322 已合併 main `a7c0b4d9`） |
+| **GOV-SNAPSHOT-DRIFT-1205** | AI2 對 #1321 之回覆（跨 session 訊息，非 #1199 留言）；O-1322 c7430761851 | 上一段（STK-G-DOCS）與 `docs/HANDOFF.md`、`docs/PROJECT_STATE.md` 的「main tip」「open Drafts」為撰寫時快照，現已漂移（例：main tip 停在 `0923d45b`、表 B 仍列 #1318／#1315 為 open Draft，皆已合併）；文內皆標「快照／可能漂移」 | 待辦：由下一次治理同步處理（AI2 已裁維持現狀、不再補） |
+
+### H. #1313 恢復條件與已知合併風險（待辦，不動工）
+
+| ID | 來源 | 內容（轉述） | 狀態 |
+|---|---|---|---|
+| **P1-1313-RESUME** | AI2 派工 STK-G-BACKLOG2 第 6 項（跨 session 訊息；#1199 對應原文 NV）；r64 c7430079894（#1313 依 r36 選 C 精確 HOLD，恢復條件照 r36 §1）；GPT r36 c7408565019；O-1315-d c7430637185 §② | #1313（d67eba27，Draft）**仍依 r36 option C 精確 HOLD**（真值／新 head 端到端 NV，不 Ready／merge）。**r36 HOLD 解除時須**：(1) 併 main；(2) 以 `tests/ui2_viewport/measure_viewport.py` 及 `official_market_day_optin_tools` **正式重產 6 份證據 JSON（禁手合）**；(3) `docs/DECISIONS.md` 的 DEC-229／DEC-230 文字衝突解法＝**兩段並存、229 在前、230 在後**（兩邊都在檔尾追加 DEC-228 之後；僅文字衝突，非編號衝突） | BACKLOG；#1313 仍 HOLD |
+| ↳ 註 | O-1315-d c7430637185 §② | 該留言以 `git merge-tree` 預判 #1315（cbbf961e）與 #1313（d67eba27）有 6 檔內容衝突＝`docs/DECISIONS.md`＋**5 個**證據 JSON（兩邊各自重產，後合併者需用官方腳本重產）。「5 個」（當時預判）與 AI2 派工的「6 份」數字不同；本登記**兩者皆照錄、不判斷**，以恢復時實際衝突與重產清單為準（#1315 已合併，現況需重量） | NV（數量待恢復時以實際衝突為準） |
+
+> **仍 HOLD／NOT VERIFIED／未做（皆不變，本批無一解除）**：#1313（r36 option C）；PMI 取得權利與任何 HTTP 取得；`is_stale` 未實作；持股真讀（真 OAuth／真 Sheet／Cloud）；持股 Lens；Cloud 部署 SHA／runtime（NOT VERIFIED）；M1–M7 仍依 #1199 最新 CURRENT。本段單組撰寫，**未經非作者 QA**；不得引用為「已驗」。
