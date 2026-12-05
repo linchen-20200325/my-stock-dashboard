@@ -10,6 +10,7 @@ from __future__ import annotations
 import ast
 import hashlib
 import json
+import re
 import threading
 import time
 from datetime import date, datetime, timedelta, timezone
@@ -854,6 +855,43 @@ class TestReader:
             assert f.result is None and f.source is None and f.fetched_at is None
 
 
+class TestReaderFetchedAtFutureBoundary:
+    """`fetched_at` 的台北日 vs 注入的「今天」（`today`）：晚 1 天＝`fetched_at_in_future`；同一天＝可 ok；邊界時刻用台北日界（UTC 16:00）切。
+
+    與 `TestDataMonthVersusFetchDayBoundary` 不同：那組測的是「資料月月初 vs 抓取日」（`as_of_after_fetch_day`），這組測的是「抓取日本身是否在今天之後」。
+    `TestReader.test_tampered_meta_fields` 的 `fetched_at_in_future` 只用「晚 4 天」，抓不到 `>` 被改成 `>=`（同日誤拒）或晚 1 天漏放。
+    """
+
+    @pytest.mark.parametrize("fetched_at,ok", [
+        ("2030-03-04T15:59:59+00:00", True),     # 台北 03-04 23:59:59（早 1 天）
+        ("2030-03-04T16:00:00+00:00", True),     # 台北 03-05 00:00:00（今天的第一秒）
+        ("2030-03-05T10:00:00+00:00", True),     # 台北 03-05 18:00（今天中段）
+        ("2030-03-05T15:59:59+00:00", True),     # 台北 03-05 23:59:59（今天的最後一秒）
+        ("2030-03-05T16:00:00+00:00", False),    # 台北 03-06 00:00:00（晚 1 天的第一秒）
+        ("2030-03-06T15:59:59+00:00", False),    # 台北 03-06 23:59:59（晚 1 天的最後一秒）
+        ("2030-03-06T16:00:00+00:00", False),    # 台北 03-07 00:00:00（晚 2 天）
+        ("2030-03-05T23:59:59+08:00", True),     # 台北時區字面：今天最後一秒
+        ("2030-03-06T00:00:00+08:00", False),    # 台北時區字面：晚 1 天第一秒
+        ("2030-03-05T10:59:59-05:00", True),     # UTC 15:59:59＝台北 03-05 23:59:59
+        ("2030-03-05T11:00:00-05:00", False),    # UTC 16:00:00＝台北 03-06；字面日期與 UTC 日都還是 03-05，只有台北日看得出晚 1 天
+    ])
+    def test_boundary_around_the_taipei_day_change(self, tmp_path, fetched_at, ok):
+        (tmp_path / store.BODY_FILENAME).write_bytes(DEFAULT_BODY)
+        _write_meta(tmp_path, _good_meta(fetched_at=fetched_at))
+        f = _fact(tmp_path, TODAY)
+        if ok:
+            assert f.ok and f.fetched_at == fetched_at
+        else:
+            assert (f.state, f.reason, f.result) == (reader.FACT_INVALID, reader.REASON_FETCHED_IN_FUTURE, None)
+
+    def test_the_same_meta_becomes_ok_when_today_advances_by_one_day(self, tmp_path):
+        """同一份中繼檔：今天＝03-05 時被拒、今天＝03-06 時可 ok（拒絕只因為時間未到，不是內容壞）。"""
+        (tmp_path / store.BODY_FILENAME).write_bytes(DEFAULT_BODY)
+        _write_meta(tmp_path, _good_meta(fetched_at="2030-03-05T16:00:00+00:00"))
+        assert _fact(tmp_path, TODAY).reason == reader.REASON_FETCHED_IN_FUTURE
+        assert _fact(tmp_path, TODAY_NEXT).ok
+
+
 class TestExitCodes:
     def test_every_status_constant_has_an_exit_code(self):
         statuses = {v for k, v in vars(producer).items() if k.startswith("STATUS_")}
@@ -872,17 +910,40 @@ class TestExitCodes:
 
 # ═════════════════════════════════════════════════════════════════════
 class TestGuardCompatibility:
+    """四個新檔的「不得有取得網路／執行外部程序／動態載入後門」靜態守衛（全部走 AST，不做字串比對）。
+
+    ⚠️ **設計上限（這些繞過在靜態分析下無法判定，守衛不宣稱涵蓋；以下是據實清單，不是免責）**：
+    1. **字串拼接／格式化組出名稱再取用**：`getattr(os, "sys" + "tem")`、`getattr(os, name)`（`name` 為變數）、`globals()[prefix + "import__"]`——
+       名稱要到執行期才知道，AST 只看得到 `BinOp`／`Name`，無法求值（求值＝執行程式碼）。
+    2. **屬性轉發 barrel**：經由別的模組（含 `__getattr__` 的 PEP 562 barrel）把 `system`／`eval` 等轉手再取用；單檔 AST 看不到別檔的內容。
+    3. **`from pkg import *`**：本守衛把四檔內的星號 import 直接判違規（`TestGuardCompatibility.test_no_star_imports`），但其他檔的星號 import 取到什麼，AST 無從得知。
+    4. **workflow／shell／`python -m`**：`.github/workflows/*.yml`、`.sh`、`Makefile`、文件內的指令列不是 Python 原始碼，AST 守衛不掃；
+       這類取得路徑要靠「code review＋workflow 守衛」，不是本檔。
+    5. **以資料驅動的動態呼叫**：`operator.attrgetter("system")(os)`、`functools.partial(getattr, os)("system")`、`eval` 過的字串——
+       前者是「字串常數經別的 API 轉成屬性取用」，枚舉所有 API 不可行（本檔只擋最常見的 `getattr`／下標寫法）。
+    6. **被排除目錄與非 `.py`**：本檔只讀 `NEW_FILES` 四個明確路徑，所以對「這四個檔」沒有目錄排除問題；但四檔之外的 production 檔（含 `.pyi`／`.pth`／`sitecustomize`）
+       是否引入取得路徑，歸 `tests/test_official_pmi_not_imported_by_production.py` 管，且該守衛同樣有自己的上限（見該檔 docstring）。
+    7. **執行期才安裝的套件**：以 `pip`／`importlib.metadata` 之外的方式在執行期新增 import 路徑，AST 看不到。
+    """
     #: 全站文字守衛（`test_twse_openapi_no_production_caller`）會掃的字樣；新檔（含註解與 docstring）一個都不得出現。
     FORBIDDEN = ("twse_openapi_client", "twse_market_day", "fetch_endpoint", "OpenApiFetch", "result_from_fetch", "pair_facts_and_ohlc",
                  "TwseMarketDayResult", "parse_mi_5mins_hist", "MI_5MINS_HIST",
                  # 兩個核准 caller 的專屬字樣（`test_twse_openapi_no_production_caller` 另掃：任何第三個檔提到＝紅）
                  "official_twse_cache_producer", "run_fmtqik_cache_update", "official_market_day_service", "run_official_market_day")
+    #: 外部程序／動態載入／原生呼叫／並行執行：可繞過一般網路 import 名單（例如以 curl 取得、以 importlib 載入網路模組、以 ctypes 開 socket、
+    #: 以 asyncio 子行程或 multiprocessing 另起行程、以 runpy 執行任意模組／路徑）。
+    EXEC_MODULES = frozenset({"subprocess", "importlib", "ctypes", "asyncio", "multiprocessing", "runpy"})
     NETWORK_MODULES = {"requests", "urllib", "urllib3", "http", "httpx", "aiohttp", "socket", "ssl", "ftplib", "smtplib", "websocket", "websockets",
-                       "streamlit", "pandas", "numpy", "yfinance", "bs4",
-                       # 外部程序／動態載入／原生呼叫：可繞過上面的 import 名單（例如以 curl 取得、以 importlib 載入網路模組、以 ctypes 開 socket）
-                       "subprocess", "importlib", "ctypes"}
-    #: `os` 家族中會執行外部程序的呼叫（`os.system`／`os.popen`）；另加內建 `__import__`（可動態載入任何模組）。
-    DYNAMIC_OS_CALLS = frozenset({"system", "popen"})
+                       "streamlit", "pandas", "numpy", "yfinance", "bs4"} | EXEC_MODULES
+    #: `os` 家族中會執行外部程序／換掉行程映像的名稱。`exec*`／`spawn*` 家族用 fullmatch 判（避免 `cursor.execute` 之類的同字首誤判）。
+    DYNAMIC_OS_NAMES = frozenset({"system", "popen", "fork", "forkpty", "startfile", "posix_spawn", "posix_spawnp"})
+    DYNAMIC_OS_FAMILY = re.compile(r"(?:exec|spawn)(?:l|le|lp|lpe|v|ve|vp|vpe)?")
+    #: 可動態執行任意程式碼／載入任意模組的內建名稱。
+    DYNAMIC_BUILTINS = frozenset({"__import__", "eval", "exec"})
+
+    @classmethod
+    def _is_dynamic_name(cls, name: str) -> bool:
+        return name in cls.DYNAMIC_OS_NAMES or name in cls.DYNAMIC_BUILTINS or cls.DYNAMIC_OS_FAMILY.fullmatch(name) is not None
 
     @staticmethod
     def _import_roots(source: str) -> set[str]:
@@ -895,28 +956,40 @@ class TestGuardCompatibility:
                 names.add((n.module or "").split(".")[0])
         return names
 
+    @staticmethod
+    def _star_import_hits(source: str) -> list[str]:
+        """`from X import *`：取到什麼無法從 AST 得知，一律判違規（fail closed）。"""
+        return [f"from {n.module or ''} import *" for n in ast.walk(ast.parse(source))
+                if isinstance(n, ast.ImportFrom) and any(a.name == "*" for a in n.names)]
+
     @classmethod
     def _dynamic_exec_hits(cls, source: str) -> list[str]:
-        """`os.system(...)`／`os.popen(...)`（含 `import os as o`、`from os import system`）與 `__import__(...)` 呼叫；空＝乾淨。"""
+        """可執行外部程序／動態載入／執行任意程式碼的寫法；空＝乾淨。涵蓋（皆為 AST 可判定者）：
+
+        - `os.<system|popen|fork|forkpty|startfile|posix_spawn*|exec*|spawn*>`（含 `import os as o`；**不論是否呼叫**，所以 `f = os.system` 也算）；
+        - `from os import <上述名稱>`；
+        - 內建 `__import__`／`eval`／`exec` 的任何 `Name` 引用（含別名賦值 `e = eval`）；
+        - `getattr(<任何物件>, "<上述名稱字串常數>")`；
+        - 以字串常數下標取上述名稱：`vars(os)["system"]`、`os.__dict__["popen"]`、`__builtins__["eval"]`。
+        """
         tree = ast.parse(source)
         os_aliases = {"os"}
-        bare_os_names: set[str] = set()
         for n in ast.walk(tree):
             if isinstance(n, ast.Import):
                 os_aliases |= {a.asname or a.name for a in n.names if a.name == "os"}
-            elif isinstance(n, ast.ImportFrom) and n.module == "os":
-                bare_os_names |= {a.asname or a.name for a in n.names if a.name in cls.DYNAMIC_OS_CALLS}
         hits: list[str] = []
         for n in ast.walk(tree):
-            if not isinstance(n, ast.Call):
-                continue
-            f = n.func
-            if isinstance(f, ast.Attribute) and f.attr in cls.DYNAMIC_OS_CALLS and isinstance(f.value, ast.Name) and f.value.id in os_aliases:
-                hits.append(f"os.{f.attr}")
-            elif isinstance(f, ast.Name) and f.id in bare_os_names:
-                hits.append(f"os.{f.id} (bare)")
-            elif isinstance(f, ast.Name) and f.id == "__import__":
-                hits.append("__import__")
+            if isinstance(n, ast.ImportFrom) and n.module == "os":
+                hits += [f"from os import {a.name}" for a in n.names if cls._is_dynamic_name(a.name)]
+            elif isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id in os_aliases and cls._is_dynamic_name(n.attr):
+                hits.append(f"os.{n.attr}")
+            elif isinstance(n, ast.Name) and n.id in cls.DYNAMIC_BUILTINS:
+                hits.append(f"builtin {n.id}")
+            elif (isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "getattr" and len(n.args) >= 2
+                  and isinstance(n.args[1], ast.Constant) and isinstance(n.args[1].value, str) and cls._is_dynamic_name(n.args[1].value)):
+                hits.append(f"getattr(..., {n.args[1].value!r})")
+            elif isinstance(n, ast.Subscript) and isinstance(n.slice, ast.Constant) and isinstance(n.slice.value, str) and cls._is_dynamic_name(n.slice.value):
+                hits.append(f"[{n.slice.value!r}]")
         return hits
 
     @pytest.mark.parametrize("rel", NEW_FILES)
@@ -937,10 +1010,14 @@ class TestGuardCompatibility:
 
     @pytest.mark.parametrize("rel", NEW_FILES)
     def test_no_subprocess_importlib_ctypes_os_system_or_dunder_import(self, rel):
-        """外部程序／動態載入／原生呼叫＝取得網路的後門；四個產品檔一律不得使用（import 名單＋`os.system`／`os.popen`／`__import__` 呼叫）。"""
+        """外部程序／動態載入／原生呼叫／並行執行＝取得網路的後門；四個產品檔一律不得使用（`EXEC_MODULES` import 名單＋`os.system` 等外部程序名稱＋`__import__`／`eval`／`exec`＋字串取名寫法）。"""
         text = (ROOT / rel).read_text(encoding="utf-8")
-        assert self._import_roots(text) & {"subprocess", "importlib", "ctypes"} == set()
+        assert self._import_roots(text) & self.EXEC_MODULES == set()
         assert self._dynamic_exec_hits(text) == []
+
+    @pytest.mark.parametrize("rel", NEW_FILES)
+    def test_no_star_imports(self, rel):
+        assert self._star_import_hits((ROOT / rel).read_text(encoding="utf-8")) == []
 
     @pytest.mark.parametrize("source,expected", [
         ("import subprocess\nsubprocess.run(['curl', 'x'])", {"subprocess"}),
@@ -951,11 +1028,18 @@ class TestGuardCompatibility:
         ("import ctypes", {"ctypes"}),
         ("def f():\n    from ctypes import CDLL\n", {"ctypes"}),
         ("import requests, os", {"requests", "os"}),
+        ("import asyncio\nasyncio.run(asyncio.create_subprocess_exec('curl'))", {"asyncio"}),
+        ("import multiprocessing", {"multiprocessing"}),
+        ("from multiprocessing import Process", {"multiprocessing"}),
+        ("import runpy\nrunpy.run_module('x')", {"runpy"}),
+        ("from runpy import run_path", {"runpy"}),
+        ("def f():\n    import asyncio.subprocess\n", {"asyncio"}),
     ])
     def test_negative_control_the_import_denylist_flags_the_new_modules(self, source, expected):
         roots = self._import_roots(source)
         assert expected <= roots
         assert roots & self.NETWORK_MODULES, roots
+        assert roots & self.EXEC_MODULES or roots & {"requests"}, roots
 
     @pytest.mark.parametrize("source", [
         "import os\nos.system('curl x')",
@@ -965,18 +1049,75 @@ class TestGuardCompatibility:
         "from os import popen as p\np('curl x')",
         "m = __import__('socket')",
         "def f():\n    return __import__('urllib.request')",
+        # eval／exec（呼叫、別名、當參數傳遞）
+        "eval('1 + 1')",
+        "exec('import socket')",
+        "e = eval\ne('1')",
+        "def f(g=exec):\n    return g",
+        "r = list(map(eval, ['1']))",
+        "i = __import__\ni('socket')",
+        # 以字串取名：getattr／下標
+        "import os\ngetattr(os, 'system')('curl x')",
+        "import os\nf = getattr(os, \"popen\")",
+        "import builtins\ngetattr(builtins, 'eval')('1')",
+        "m = getattr(__builtins__, '__import__')('socket')",
+        "import os\nvars(os)['system']('curl x')",
+        "import os\nos.__dict__['popen']('curl x')",
+        "__builtins__['eval']('1')",
+        # 其他外部程序／換行程家族
+        "import os\nos.execv('/bin/sh', ['sh'])",
+        "import os\nos.execvp('curl', ['curl'])",
+        "import os\nos.spawnl(0, '/bin/sh', 'sh')",
+        "import os\nos.posix_spawn('/bin/sh', ['sh'], {})",
+        "import os\nos.fork()",
+        "import os\nf = os.system",
+        "from os import execv",
+        "from os import spawnvp as s",
+        "from os import *",
     ])
     def test_negative_control_the_dynamic_exec_check_flags_these(self, source):
-        assert self._dynamic_exec_hits(source) != []
+        hits = self._dynamic_exec_hits(source) + self._star_import_hits(source)
+        assert hits != []
 
     @pytest.mark.parametrize("source", [
         "import os\nos.makedirs('x', exist_ok=True)\nos.replace('a', 'b')\nos.fsync(1)",
         "import hashlib\nhashlib.sha256(b'x').hexdigest()",
         "x = 'os.system and __import__ only as prose'",
         "def system():\n    return 1\nsystem()",
+        # 同字首但不是外部程序家族／不是 os 物件
+        "def f(cursor):\n    return cursor.execute('select 1')",
+        "def f(obj):\n    return getattr(obj, 'execute', None)",
+        "def f(obj):\n    return getattr(obj, 'name')",
+        "class A:\n    def system(self):\n        return 1\n\nA().system()",
+        "import os\nos.path.join('a', 'b')\nos.environ.get('X')",
+        "d = {'system': 1, 'eval': 2}\nd.get('system')",
+        "def evaluate(x):\n    return x\nevaluate(1)",
+        "import json\njson.loads('{}')",
+        "from os import path, makedirs",
     ])
     def test_the_dynamic_exec_check_does_not_flag_innocent_code(self, source):
         assert self._dynamic_exec_hits(source) == []
+        assert self._star_import_hits(source) == []
+
+    @pytest.mark.parametrize("source", ["from os import *", "from pandas import *", "def f():\n    from . import *\n"])
+    def test_negative_control_star_imports_are_flagged(self, source):
+        assert self._star_import_hits(source) != []
+
+    @pytest.mark.parametrize("source", ["from os import path", "import os", "from . import x as y"])
+    def test_star_import_check_does_not_flag_named_imports(self, source):
+        assert self._star_import_hits(source) == []
+
+    def test_known_static_limits_are_really_not_caught_and_are_declared_in_the_docstring(self):
+        """設計上限不是假裝守得住：這幾種寫法**確實**抓不到（AST 無法求值），所以必須在類別 docstring 明列；若哪天抓得到了，請把它從清單移到守衛內。"""
+        uncaught = [
+            "import os\ngetattr(os, 'sys' + 'tem')('x')",              # 字串拼接
+            "import os\nname = 'system'\ngetattr(os, name)('x')",      # 變數名
+            "import os\nglobals()['__imp' + 'ort__']('socket')",       # 拼接後取 globals
+        ]
+        for src in uncaught:
+            assert self._dynamic_exec_hits(src) == [], src
+        doc = TestGuardCompatibility.__doc__ or ""
+        assert "字串拼接" in doc and "屬性轉發" in doc and "workflow" in doc and "星號" in doc
 
     @pytest.mark.parametrize("rel", NEW_FILES)
     def test_no_twse_client_or_parser_imports(self, rel):
@@ -1180,3 +1321,24 @@ class TestMutation:
         finally:
             drop_mutant()
         assert _manual(tmp_path / "real", body, now=now).status == producer.STATUS_UPDATED
+
+    def test_turning_the_fetched_at_future_guard_into_greater_or_equal_refuses_a_same_day_fetch(self, tmp_path):
+        mod = load_mutant(READER_REL, "if fetched_day > today:", "if fetched_day >= today:")
+        try:
+            (tmp_path / store.BODY_FILENAME).write_bytes(DEFAULT_BODY)
+            _write_meta(tmp_path, _good_meta(fetched_at="2030-03-05T15:59:59+00:00"))          # 台北今天最後一秒
+            m = mod.get_official_pmi_fact(cache_dir=tmp_path, today=TODAY)
+            assert (m.state, m.reason) == (reader.FACT_INVALID, reader.REASON_FETCHED_IN_FUTURE)      # 突變後同日被誤拒
+            assert _fact(tmp_path).ok                                                                # 真檔收
+        finally:
+            drop_mutant()
+
+    def test_dropping_the_fetched_at_future_guard_lets_a_one_day_late_fetch_through(self, tmp_path):
+        mod = load_mutant(READER_REL, "if fetched_day > today:", "if False:")
+        try:
+            (tmp_path / store.BODY_FILENAME).write_bytes(DEFAULT_BODY)
+            _write_meta(tmp_path, _good_meta(fetched_at="2030-03-05T16:00:00+00:00"))          # 台北晚 1 天的第一秒
+            assert mod.get_official_pmi_fact(cache_dir=tmp_path, today=TODAY).ok               # 突變後晚 1 天被放行
+            assert _fact(tmp_path).reason == reader.REASON_FETCHED_IN_FUTURE                   # 真檔擋住
+        finally:
+            drop_mutant()

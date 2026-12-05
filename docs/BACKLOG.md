@@ -3215,3 +3215,9 @@
 | **UI2-INLINE-EVIDENCE-BLK-1-7** | **待決策／待客戶裁示，不施工** | 行內證據／反證 BLK-1～7（B 7148021302）：Real 無證據欄位、Digest v1 無反證、新文案／D7／C3 未裁、台股抓取時間等資料承載需授權、位階無資料日、首屏 109.0／160 餘裕、「預設展開」vs Contract §3。**不得以 P-1 完成視為已解**；新文案須 Copy／Contract Gate | 7148021302；7154447230 |
 | **GOV-DEC226-SYNC**（本 PR #1274；DEC-226＋`PROJECT_RULES.md` 第 35 節） | **文件同步待完成**：隨 #1274 Draft 提出；待非作者 QA、同 head 五項 CI、總管 Ready／merge | 派工提示語精簡一鍵複製格式、專案 AI O 備援獨立 QA、Hard Output Gate 索引（已有 DEC-104／DEC-118，未新增）；僅工作流程，不授權產品碼／部署／解除 HOLD。**入 main 前不得宣稱已生效** | 7148182082；7148133320；7148028894；DEC-147 |
 | **GOV-HANDOFF-1125**（本 PR） | **文件同步待完成**：`docs/HANDOFF.md`「2026-11-25 最新接手點」；`docs/PROJECT_STATE.md` 本日段 | 保留 #1274 既有 2026-11-23 區塊與 2 行 ID 註記不動；2026-11-23 段「最新接手點」字樣降為歷史（見 HANDOFF 說明） | 本 PR |
+
+## 2026-12-05｜P1-PMI-CLAIM-CROSS-TMPDIR-1 登記（只追加；不改既有列；依據 #1317 的獨立 QA（O-1317）K2 實測與任務 STK-1317-FOLLOWUP；登記不等於施工授權；本段單組撰寫，非 QA PASS）
+
+| ID | 狀態 | 內容與邊界 | 依據 |
+|---|---|---|---|
+| **P1-PMI-CLAIM-CROSS-TMPDIR-1** | **BACKLOG 登記，不構成動工授權**（§-1）；觸發條件＝**實作任何 PMI HTTP 取得之前** | 6100 PMI producer 的每日 claim 檔放在系統暫存目錄（`tempfile.gettempdir()`，受 `TMPDIR` 影響），**不同 `TMPDIR`／不同 runner／不同容器的行程各有自己的 claim 空間、彼此不互斥**，即使共用同一個資料目錄。O-1317 K2 實測（轉述自 QA 回報，本登記未重現）：4 個行程共用同一資料目錄、暫存目錄各自不同時，同一台北日 transport 被呼叫 2 次，「每台北日最多 1 次」不成立。**現況不構成風險**：目前沒有任何真 transport 與取得路徑（無 HTTP client、無 CLI、無 workflow 呼叫；transport 只是測試注入點，另有未接線守衛）。**日後實作 HTTP 取得前必補跨 runner 互斥**（例如以資料目錄內帳本的原子寫入，或 repo 層級排他機制；設計不在本批）。已於 `src/services/official_pmi_cache_producer.py` 檔頭「據實限制」段落明文寫入（只改 docstring，零邏輯變更） | #1317；O-1317 K2；STK-1317-FOLLOWUP；`src/services/official_pmi_cache_producer.py` 檔頭 |
