@@ -21,7 +21,7 @@ repo 根下遞迴所有 `.py`，**排除**：
 - 任何以 `.` 開頭的目錄（`.git`、`.venv`、`.github`…）、`__pycache__`、`node_modules`、`site-packages`；
 - 本模組自己（`src/services/system_action_aggregator.py`）。
 其餘（`src/`、`shared/`、`scripts/`、`infra/`、`mcp_server/`、`tools/`、`app.py`、`app_ui2.py`、其他根目錄 .py）
-全部納入。另有測試以 `git ls-files` 交叉驗證「已追蹤的 production .py ⊆ 掃描集合」，防止目錄排除規則悄悄吃掉檔案。
+全部納入。另有測試以 `Path.rglob`（第二種走法，純 Python）交叉驗證「獨立列出的 production .py ＝ 掃描集合」，防止目錄排除規則悄悄吃掉檔案。
 
 ═══ 不守什麼（與既有守衛的分工）═══════════════════════════════════════
 - 不守 `system_action_aggregator` 自身的內部 import（那是 `tests/test_system_action_aggregator*.py` 的職責）；
@@ -41,7 +41,6 @@ from __future__ import annotations
 import ast
 import os
 import re
-import subprocess
 from pathlib import Path
 
 import pytest
@@ -161,17 +160,19 @@ def test_scan_scope_is_sane_on_real_repo():
     assert not any(part.startswith(".") or part == "__pycache__" for r in rels for part in r.split("/"))
 
 
-def test_scan_scope_covers_every_git_tracked_production_py():
-    """交叉驗證：`git ls-files` 的 production .py（扣掉頂層 tests／docs）必須全在掃描集合內。"""
-    try:
-        out = subprocess.run(["git", "-C", str(REPO), "ls-files", "-z", "--", "*.py"], capture_output=True,
-                             check=True, timeout=60).stdout.decode("utf-8")
-    except (OSError, subprocess.SubprocessError) as exc:                       # 無 git／非 git 工作樹 → 無法交叉驗證
-        pytest.skip(f"NV：git ls-files 不可用（{type(exc).__name__}）；其餘範圍測試仍有效")
-    tracked = {p for p in out.split("\0") if p and p.split("/")[0] not in _SKIP_TOP_DIRS}
+def test_scan_scope_covers_every_production_py_by_independent_walk():
+    """交叉驗證：另用 `Path.rglob`（與 `os.walk` 剪枝獨立的第二種走法）列出的 production .py 必須全在掃描集合內。
+    純 Python、不呼叫外部程式（`test_zz_test_portability` 禁止 subprocess git）。"""
+    def _is_prod(p: Path) -> bool:
+        parts = p.relative_to(REPO).parts
+        if parts[0] in _SKIP_TOP_DIRS:
+            return False
+        return not any(x.startswith(".") or x in _SKIP_ANYWHERE for x in parts[:-1])
+    independent = {p.relative_to(REPO).as_posix() for p in REPO.rglob("*.py") if _is_prod(p)}
     scanned = {p.relative_to(REPO).as_posix() for p in iter_production_py(REPO)}
-    assert tracked, "git ls-files 沒有回傳任何 production .py（異常）"
-    assert tracked <= scanned, f"已追蹤但未被掃描的 production .py：{sorted(tracked - scanned)}"
+    assert independent, "rglob 沒有回傳任何 production .py（異常）"
+    assert independent == scanned, (
+        f"兩種走法結果不一致：只在 rglob＝{sorted(independent - scanned)}；只在 os.walk＝{sorted(scanned - independent)}")
 
 
 # ════════════════════════════════════════════════════════════════════
