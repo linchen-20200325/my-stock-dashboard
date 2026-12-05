@@ -195,3 +195,17 @@
 - **回報格式（現行；c7439171240 取代 DEC-060「≤5 行摘要＋PR 連結」之長度原則）**：完整技術／稽核證據留在 PR。落地方式：`CLAUDE.md` §-1.5 v1 第三條「自我審核」五段、第四條／v3 §04 三段式交付報告（含 §-1.5.F 判定 6 清理項目逐檔列出）、`PROCESS.md` §4 四段報告 —— **仍必須完整產出**，寫在 **PR 描述**；不另發完成回報，`PROCESS.md` §1 的 /compact 提醒不對客戶輸出（見現行 `PROCESS.md` §1「換窗與壓縮」）；真正需要客戶裁示時只保留完成裁示所需資訊。⛔ 揭露義務不減（下方限定第 4 條）。原行（含 DEC-060 引文與 2026-10-17 讀法）逐字存 [分冊 L133–L133](docs/archive/historical/CLAUDE_HISTORY_2026-11-12.md#claude-hist-u4-3)
 
 <!-- CLAUDE_HISTORY_SEGMENT:END lines=102 -->
+
+<a id="claude-hist-u5-6"></a>
+<!-- CLAUDE_HISTORY_SEGMENT:BEGIN src=CLAUDE.md base=e66f7d94 lines=45 -->
+
+- **自主**（c7431817051、c7439063434）：AI2 在原授權內閉環解阻，已答的不重問；`GPT_NEEDED`／`CUSTOMER_NEEDED` 舊標籤只用於定位，局部 HOLD 不擋其他 READY；具名保留 Gate 不降，上拋途徑 AI2→GPT→客戶，先查已答。
+
+<!-- CLAUDE_HISTORY_SEGMENT:END lines=45 -->
+
+<a id="claude-hist-u5-7"></a>
+<!-- CLAUDE_HISTORY_SEGMENT:BEGIN src=PROCESS.md base=e66f7d94 lines=21 -->
+
+- **逐條分流**：AI2 先按問題 ID／別名、有效答覆及精確版本查證。原契約內可逆工程由 AI2 裁決及安排，Plan 仍須獨立 QA 核准才可實作；實作者不得驗收自己，調查與稽核依 §-2 規則 3、4、6 多角度獨立複驗。適用的既有裁示可直接接續。[自主裁決與具名 Gate](https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7431817051)；AI2 對原授權內工程問題負閉環解阻責任、已答不重上拋（c7439063434）。
+
+<!-- CLAUDE_HISTORY_SEGMENT:END lines=21 -->
