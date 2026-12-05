@@ -128,6 +128,36 @@ class TestInvalid:
     def test_bad_nmi(self, raw):
         assert parse_pmi_csv(csv_body((("203001", "51.0", raw),))).error_code == parser.ERR_BAD_NMI
 
+    @pytest.mark.parametrize("body", [
+        b"Date,PMI,NMI\n202601,5\xff1.0,-\n",              # 單獨 0xFF（UTF-8 不可能出現）夾在數字中；若以 errors="ignore" 解碼會變成 51.0
+        b"Date,PMI,NMI\n202601,5\xe91.0,-\n",              # 單獨 0xE9（Latin-1 的 é；UTF-8 前導位元組後面接 ASCII＝不合法）
+        b"Date,PMI,NMI\n202601,51.0,4\xff9.5\n",            # 壞位元組出現在 NMI 欄
+        b"Date,PMI,NMI\n\xff202601,51.0,-\n",              # 壞位元組出現在 Date 欄
+    ])
+    def test_pure_non_utf8_without_nul_is_bad_encoding_never_silently_repaired(self, body):
+        """純非 UTF-8（無 NUL、無 BOM）＝整份 invalid(`bad_encoding`)：不得有任何 rows、不得有 PMI 數值（不得「忽略壞位元組後照解」）。"""
+        assert b"\x00" not in body
+        r = parse_pmi_csv(body)
+        assert not r.ok and r.error_code == parser.ERR_BAD_ENCODING
+        assert r.rows == () and r.latest_pmi is None and r.as_of is None and r.n_rows == 0
+
+    @pytest.mark.parametrize("digits", [400, 1000])
+    def test_nmi_huge_digit_string_overflows_to_inf_and_is_bad_nmi(self, digits):
+        """`float("9"*400)` ＝ inf；NMI 必須是**有限**數字，否則 `bad_nmi`（不得收下 inf、不得當缺值）。"""
+        assert math.isinf(float("9" * digits))
+        r = parse_pmi_csv(csv_body((("203001", "51.0", "9" * digits),)))
+        assert not r.ok and r.error_code == parser.ERR_BAD_NMI and r.rows == () and r.latest_pmi is None
+
+    def test_pmi_huge_digit_string_is_bad_pmi_not_out_of_range(self):
+        """PMI 欄超長數字串＝inf＝`bad_pmi`（不是 `pmi_out_of_range`；兩者語意不同：前者不是有限數字）。"""
+        r = parse_pmi_csv(csv_body((("203001", "9" * 400, "-"),)))
+        assert r.error_code == parser.ERR_BAD_PMI and r.rows == ()
+
+    def test_nmi_finite_but_large_is_still_accepted_because_nmi_has_no_range_ssot(self):
+        """對照組：NMI 值域本檔不檢查（NV）；只要有限就收。證明上面的紅是因為「非有限」而不是「太大」。"""
+        r = parse_pmi_csv(csv_body((("203001", "51.0", "9" * 30),)))
+        assert r.ok and math.isfinite(r.rows[0].nmi)
+
     def test_too_many_rows(self, monkeypatch):
         monkeypatch.setattr(parser, "MAX_ROWS", 1)
         assert parse_pmi_csv(DEFAULT_BODY).error_code == parser.ERR_TOO_MANY_ROWS
@@ -198,5 +228,27 @@ class TestMutation:
         try:
             assert mod.parse_pmi_csv(csv_body((("203001", "+50", "-"),))).ok            # 突變後帶正號的寫法被收下
             assert parse_pmi_csv(csv_body((("203001", "+50", "-"),))).error_code == parser.ERR_BAD_PMI
+        finally:
+            drop_mutant()
+
+    def test_decoding_with_errors_ignore_turns_the_bad_encoding_guard_red(self):
+        """突變：嚴格 UTF-8 → `errors="ignore"`；`5\xff1.0` 會被「修復」成 51.0 而收下（這正是 fail-loud 要擋的）。"""
+        mod = load_mutant(PARSER_REL, 'text = body.decode("utf-8")', 'text = body.decode("utf-8", errors="ignore")')
+        try:
+            body = b"Date,PMI,NMI\n202601,5\xff1.0,-\n"
+            mutated = mod.parse_pmi_csv(body)
+            assert mutated.ok and mutated.latest_pmi == 51.0                            # 突變後：壞位元組被吞掉、憑空得到 51.0
+            assert parse_pmi_csv(body).error_code == parser.ERR_BAD_ENCODING             # 真檔擋住
+        finally:
+            drop_mutant()
+
+    def test_dropping_the_finite_check_turns_the_nmi_overflow_guard_red(self):
+        """突變：拿掉 `math.isfinite`；`"9"*400`＝inf 會被當成有限的 NMI 收下。"""
+        mod = load_mutant(PARSER_REL, "return value if math.isfinite(value) else None", "return value")
+        try:
+            body = csv_body((("203001", "51.0", "9" * 400),))
+            mutated = mod.parse_pmi_csv(body)
+            assert mutated.ok and math.isinf(mutated.rows[0].nmi)                       # 突變後：inf 被當成 NMI
+            assert parse_pmi_csv(body).error_code == parser.ERR_BAD_NMI                  # 真檔擋住
         finally:
             drop_mutant()

@@ -320,6 +320,83 @@ class TestFailureKeepsOldCache:
         assert _manual(tmp_path, csv_body((("203001", "51.0", "-"), ("203003", "52.0", "-")))).status == producer.STATUS_UPDATED
 
 
+class TestDataMonthVersusFetchDayBoundary:
+    """資料月月初 vs 抓取日（台北日曆日）的邊界：晚 1 天＝拒絕；同一天＝收；早 1 天＝收。UTC 日與台北日在 16:00 UTC 換日，邊界用它切。"""
+
+    BODY_MARCH = csv_body((("203002", "51.0", "-"), ("203003", "52.0", "-")))          # 最新資料月＝2030-03（月初 2030-03-01）
+    #: 台北 2030-02-28 23:59:59（資料月月初比抓取日晚剛好 1 天）／台北 2030-03-01 00:00:00（同一天）／台北 2030-03-02 00:00:00（抓取日晚 1 天）
+    NOW_ONE_DAY_BEFORE = datetime(2030, 2, 28, 15, 59, 59, tzinfo=timezone.utc)
+    NOW_SAME_DAY = datetime(2030, 2, 28, 16, 0, 0, tzinfo=timezone.utc)
+    NOW_ONE_DAY_AFTER = datetime(2030, 3, 1, 16, 0, 0, tzinfo=timezone.utc)
+
+    def test_data_month_start_one_day_after_the_taipei_fetch_day_is_refused(self, tmp_path):
+        r = _manual(tmp_path, self.BODY_MARCH, now=self.NOW_ONE_DAY_BEFORE)
+        assert r.taipei_day == "2030-02-28"
+        assert (r.status, r.reason, r.wrote_cache) == (producer.STATUS_INVALID_DATA, producer.REASON_AS_OF_AFTER_FETCH, False)
+        assert _pair(tmp_path) == (None, None)
+        assert _outcomes(tmp_path) == ["manual_invalid"]
+
+    def test_data_month_start_equal_to_the_taipei_fetch_day_is_accepted(self, tmp_path):
+        r = _manual(tmp_path, self.BODY_MARCH, now=self.NOW_SAME_DAY)
+        assert r.taipei_day == "2030-03-01"
+        assert (r.status, r.as_of, r.wrote_cache) == (producer.STATUS_UPDATED, "2030-03-01", True)
+        assert _fact(tmp_path, date(2030, 3, 1)).ok
+
+    def test_fetch_day_one_day_after_the_data_month_start_is_accepted(self, tmp_path):
+        r = _manual(tmp_path, self.BODY_MARCH, now=self.NOW_ONE_DAY_AFTER)
+        assert r.taipei_day == "2030-03-02"
+        assert (r.status, r.as_of) == (producer.STATUS_UPDATED, "2030-03-01")
+
+    def test_the_utc_day_does_not_decide_it_the_taipei_day_does(self, tmp_path):
+        """NOW_SAME_DAY 的 UTC 日是 2030-02-28（資料月月初 03-01 在 UTC 日看起來是未來），但台北日是 03-01 → 必須收。"""
+        assert self.NOW_SAME_DAY.date() == date(2030, 2, 28)
+        assert _manual(tmp_path, self.BODY_MARCH, now=self.NOW_SAME_DAY).status == producer.STATUS_UPDATED
+
+    @pytest.mark.parametrize("fetched_at,ok", [("2030-02-28T15:59:59+00:00", False), ("2030-02-28T16:00:00+00:00", True),
+                                               ("2030-03-01T16:00:00+00:00", True)])
+    def test_reader_applies_the_same_boundary_on_the_meta_fetched_at(self, tmp_path, fetched_at, ok):
+        (tmp_path / store.BODY_FILENAME).write_bytes(self.BODY_MARCH)
+        _write_meta(tmp_path, _good_meta(self.BODY_MARCH, fetched_at=fetched_at))
+        f = _fact(tmp_path, date(2030, 3, 10))
+        if ok:
+            assert f.ok
+        else:
+            assert (f.state, f.reason) == (reader.FACT_INVALID, reader.REASON_AS_OF_AFTER_FETCH)
+
+
+class TestSameDataMonthRevision:
+    """同一資料月、不同內容（官方修訂值）：as_of 相同不算倒退，必須能更新（與「較早月份被拒」是兩回事）。"""
+
+    REVISED = csv_body((("203001", "51.2", "-"), ("203002", "52.9", "48.1")))           # 與 DEFAULT_BODY 同為最新 2030-02，但 2030-02 的 PMI 52.4 → 52.9
+
+    def test_same_as_of_different_sha_updates_the_cache(self, tmp_path):
+        _manual(tmp_path)
+        assert parse_pmi_csv(self.REVISED).as_of == parse_pmi_csv(DEFAULT_BODY).as_of
+        assert hashlib.sha256(self.REVISED).hexdigest() != hashlib.sha256(DEFAULT_BODY).hexdigest()
+        r = _manual(tmp_path, self.REVISED, now=NOW_NEXT_DAY_UTC)
+        assert (r.status, r.wrote_cache, r.exit_code, r.outcome) == (producer.STATUS_UPDATED, True, 0, "manual_ok")
+        assert _pair(tmp_path)[1] == self.REVISED
+        assert _meta(tmp_path)["body_sha256"] == hashlib.sha256(self.REVISED).hexdigest()
+        assert _meta(tmp_path)["as_of"] == "2030-02-01"
+        f = _fact(tmp_path, TODAY_NEXT)
+        assert f.ok and f.result.latest_pmi == 52.9 and f.result.n_rows == 2
+        assert _outcomes(tmp_path) == ["manual_ok", "manual_ok"]
+
+    def test_a_revision_of_an_earlier_month_only_is_also_a_plain_update(self, tmp_path):
+        """修訂較早月份的值、最新月份不變：同樣不算倒退。"""
+        _manual(tmp_path)
+        revised = csv_body((("203001", "50.1", "-"), ("203002", "52.4", "48.1")))
+        r = _manual(tmp_path, revised, now=NOW_NEXT_DAY_UTC)
+        assert (r.status, r.wrote_cache) == (producer.STATUS_UPDATED, True)
+        assert _fact(tmp_path, TODAY_NEXT).result.rows[0].pmi == 50.1
+
+    def test_the_revision_then_the_original_is_again_a_plain_update_not_a_regression(self, tmp_path):
+        _manual(tmp_path)
+        _manual(tmp_path, self.REVISED, now=NOW_NEXT_DAY_UTC)
+        r = _manual(tmp_path, DEFAULT_BODY, now=NOW_NEXT_DAY_UTC)
+        assert r.status == producer.STATUS_UPDATED and _pair(tmp_path)[1] == DEFAULT_BODY
+
+
 class TestTwoFileInconsistency:
     """新原文＋舊中繼、舊原文＋新中繼、中繼寫失敗（含還原失敗）→ reader 判 invalid，**不回 ok**。"""
 
@@ -801,7 +878,46 @@ class TestGuardCompatibility:
                  # 兩個核准 caller 的專屬字樣（`test_twse_openapi_no_production_caller` 另掃：任何第三個檔提到＝紅）
                  "official_twse_cache_producer", "run_fmtqik_cache_update", "official_market_day_service", "run_official_market_day")
     NETWORK_MODULES = {"requests", "urllib", "urllib3", "http", "httpx", "aiohttp", "socket", "ssl", "ftplib", "smtplib", "websocket", "websockets",
-                       "streamlit", "pandas", "numpy", "yfinance", "bs4"}
+                       "streamlit", "pandas", "numpy", "yfinance", "bs4",
+                       # 外部程序／動態載入／原生呼叫：可繞過上面的 import 名單（例如以 curl 取得、以 importlib 載入網路模組、以 ctypes 開 socket）
+                       "subprocess", "importlib", "ctypes"}
+    #: `os` 家族中會執行外部程序的呼叫（`os.system`／`os.popen`）；另加內建 `__import__`（可動態載入任何模組）。
+    DYNAMIC_OS_CALLS = frozenset({"system", "popen"})
+
+    @staticmethod
+    def _import_roots(source: str) -> set[str]:
+        """一份原始碼 import 的頂層模組名集合（含 late import）。"""
+        names: set[str] = set()
+        for n in ast.walk(ast.parse(source)):
+            if isinstance(n, ast.Import):
+                names |= {a.name.split(".")[0] for a in n.names}
+            elif isinstance(n, ast.ImportFrom):
+                names.add((n.module or "").split(".")[0])
+        return names
+
+    @classmethod
+    def _dynamic_exec_hits(cls, source: str) -> list[str]:
+        """`os.system(...)`／`os.popen(...)`（含 `import os as o`、`from os import system`）與 `__import__(...)` 呼叫；空＝乾淨。"""
+        tree = ast.parse(source)
+        os_aliases = {"os"}
+        bare_os_names: set[str] = set()
+        for n in ast.walk(tree):
+            if isinstance(n, ast.Import):
+                os_aliases |= {a.asname or a.name for a in n.names if a.name == "os"}
+            elif isinstance(n, ast.ImportFrom) and n.module == "os":
+                bare_os_names |= {a.asname or a.name for a in n.names if a.name in cls.DYNAMIC_OS_CALLS}
+        hits: list[str] = []
+        for n in ast.walk(tree):
+            if not isinstance(n, ast.Call):
+                continue
+            f = n.func
+            if isinstance(f, ast.Attribute) and f.attr in cls.DYNAMIC_OS_CALLS and isinstance(f.value, ast.Name) and f.value.id in os_aliases:
+                hits.append(f"os.{f.attr}")
+            elif isinstance(f, ast.Name) and f.id in bare_os_names:
+                hits.append(f"os.{f.id} (bare)")
+            elif isinstance(f, ast.Name) and f.id == "__import__":
+                hits.append("__import__")
+        return hits
 
     @pytest.mark.parametrize("rel", NEW_FILES)
     def test_no_forbidden_tokens(self, rel):
@@ -818,6 +934,49 @@ class TestGuardCompatibility:
             elif isinstance(n, ast.ImportFrom):
                 names.add((n.module or "").split(".")[0])
         assert not (names & self.NETWORK_MODULES), names & self.NETWORK_MODULES
+
+    @pytest.mark.parametrize("rel", NEW_FILES)
+    def test_no_subprocess_importlib_ctypes_os_system_or_dunder_import(self, rel):
+        """外部程序／動態載入／原生呼叫＝取得網路的後門；四個產品檔一律不得使用（import 名單＋`os.system`／`os.popen`／`__import__` 呼叫）。"""
+        text = (ROOT / rel).read_text(encoding="utf-8")
+        assert self._import_roots(text) & {"subprocess", "importlib", "ctypes"} == set()
+        assert self._dynamic_exec_hits(text) == []
+
+    @pytest.mark.parametrize("source,expected", [
+        ("import subprocess\nsubprocess.run(['curl', 'x'])", {"subprocess"}),
+        ("from subprocess import run", {"subprocess"}),
+        ("import importlib\nimportlib.import_module('socket')", {"importlib"}),
+        ("from importlib import import_module", {"importlib"}),
+        ("import importlib.util", {"importlib"}),
+        ("import ctypes", {"ctypes"}),
+        ("def f():\n    from ctypes import CDLL\n", {"ctypes"}),
+        ("import requests, os", {"requests", "os"}),
+    ])
+    def test_negative_control_the_import_denylist_flags_the_new_modules(self, source, expected):
+        roots = self._import_roots(source)
+        assert expected <= roots
+        assert roots & self.NETWORK_MODULES, roots
+
+    @pytest.mark.parametrize("source", [
+        "import os\nos.system('curl x')",
+        "import os\nos.popen('curl x')",
+        "import os as o\no.system('curl x')",
+        "from os import system\nsystem('curl x')",
+        "from os import popen as p\np('curl x')",
+        "m = __import__('socket')",
+        "def f():\n    return __import__('urllib.request')",
+    ])
+    def test_negative_control_the_dynamic_exec_check_flags_these(self, source):
+        assert self._dynamic_exec_hits(source) != []
+
+    @pytest.mark.parametrize("source", [
+        "import os\nos.makedirs('x', exist_ok=True)\nos.replace('a', 'b')\nos.fsync(1)",
+        "import hashlib\nhashlib.sha256(b'x').hexdigest()",
+        "x = 'os.system and __import__ only as prose'",
+        "def system():\n    return 1\nsystem()",
+    ])
+    def test_the_dynamic_exec_check_does_not_flag_innocent_code(self, source):
+        assert self._dynamic_exec_hits(source) == []
 
     @pytest.mark.parametrize("rel", NEW_FILES)
     def test_no_twse_client_or_parser_imports(self, rel):
@@ -998,3 +1157,26 @@ class TestMutation:
         finally:
             drop_mutant()
         assert _manual(tmp_path / "real", b"garbage").status == producer.STATUS_INVALID_DATA
+
+    def test_turning_the_regression_guard_into_less_or_equal_blocks_a_same_month_revision(self, tmp_path):
+        """突變：`<` → `<=`；同資料月的修訂值會被誤判成「倒退」而被拒絕。"""
+        revised = TestSameDataMonthRevision.REVISED
+        mod = load_mutant(PRODUCER_REL, "if result.as_of < existing.result.as_of:", "if result.as_of <= existing.result.as_of:")
+        try:
+            _manual(tmp_path, mod=mod)
+            assert _manual(tmp_path, revised, now=NOW_NEXT_DAY_UTC, mod=mod).status == producer.STATUS_AS_OF_REGRESSED   # 突變後修訂值被擋
+        finally:
+            drop_mutant()
+        other = tmp_path / "real"
+        _manual(other)
+        assert _manual(other, revised, now=NOW_NEXT_DAY_UTC).status == producer.STATUS_UPDATED                       # 真檔可更新
+
+    def test_turning_the_future_month_guard_into_greater_or_equal_refuses_a_same_day_data_month(self, tmp_path):
+        """突變：`>` → `>=`；資料月月初剛好等於抓取日（台北）會被誤拒。"""
+        body, now = TestDataMonthVersusFetchDayBoundary.BODY_MARCH, TestDataMonthVersusFetchDayBoundary.NOW_SAME_DAY
+        mod = load_mutant(PRODUCER_REL, "if result.as_of > taipei_date:", "if result.as_of >= taipei_date:")
+        try:
+            assert _manual(tmp_path, body, now=now, mod=mod).status == producer.STATUS_INVALID_DATA                  # 突變後同日被擋
+        finally:
+            drop_mutant()
+        assert _manual(tmp_path / "real", body, now=now).status == producer.STATUS_UPDATED
