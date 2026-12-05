@@ -1,13 +1,7 @@
 # HANDOFF — 現行交接（my-stock-dashboard）
 
 <!-- GOVERNANCE_SYNC_V1_2026_12_05:BEGIN -->
-> **Governance Sync V1.0｜2026-12-05（換窗必讀索引；STK-GOV-SYNC-V1）**：完整小節在 `CLAUDE.md`「Governance Sync V1.0｜2026-12-05」；此處只留索引，**逐則讀原文**（#1199 留言 ID）。
-> - 讀取次序：索引 `c7437782067` → HOT／HANDOFF r16 `c7409177475` → `c7437386712` → `c7437441352` → `c7437657106` → `c7437737655`。
-> - 驗收：O1-stock（AI2 指定）優先做非作者獨立驗收；作者≠驗收。CI 監看／失敗分類／根因／工程稽核／日常 QA 整合驗收／研究證據整理＝D1-stock（AI2 裁定）；AI 監看≠CI PASS。
-> - ChatGPT Work 僅額外專項；Work 文件瘦身第二階段為客戶指定額外專項；第二輪成果見 #1199 c7438247024，由 AI2 寫手套用；額度不足時 WAIT-QUOTA，不取消、不改派、不假稱執行。
-> - 最多三條動態施工線（等待只代表該線）；資源參考 80／15／5（Work 70／25／5，不得混成 95／5）。
-> - 跨專案：基金 SSOT（`my-Fund-dashboard` #1296）`XPROJECT-RELAY:V1`／`ACK:V1`，按 message_id 去重、無差額不留言。
-> - **不覆蓋產品藍圖、金融語意、資料權利、安全與既有 Gate**；以下 CURRENT_RESUME_SNAPSHOT 為 2026-11-09 歷史快照，最新狀態以 LIVE GitHub 與 #1199 為準。
+> **Claude 角色唯一現行啟動入口**＝`CLAUDE.md`「Governance Sync V1.0｜2026-12-05」小節（讀序、驗收、Work、五線、資源比例、靜默／自主、跨專案溝通皆在該處；本檔不另列）。以下 CURRENT_RESUME_SNAPSHOT 為 2026-11-09 歷史快照，最新狀態以 LIVE GitHub 與 #1199 為準。
 <!-- GOVERNANCE_SYNC_V1_2026_12_05:END -->
 
 <!-- CURRENT_RESUME_SNAPSHOT_2026_11_09:BEGIN -->
@@ -49,7 +43,7 @@
 
 > 📌 **新永久規則（2026-11-03，DEC-126）**：**多元解法與最小成本決策規則**＝`PROJECT_RULES.md` **第 29 節**。一句話：遇到問題先在內部比較 ≥3 個方案、選 Minimum Sufficient Path，不得在同一路徑原地試錯或用更高模型／更多 Token 掩蓋錯誤路徑；僅 6 種情形才回報客戶 3 方案（須附推薦）。**新 session 先讀 `PROJECT_RULES.md` 第 29 節**（原文逐字見 `docs/DECISIONS.md` DEC-126）。本段僅為索引，非規格 SSOT。
 
-### 📌 Resume Checkpoint 索引（現行；2026-10-29 Phase 1 SSOT Reset／Contract Freeze；DEC-086 欄位＋DEC-109 索引要求）
+### 📌 Resume Checkpoint 索引（歷史；原標「現行」，啟動讀序現行見 `CLAUDE.md` Governance Sync；2026-10-29 Phase 1 SSOT Reset／Contract Freeze；DEC-086 欄位＋DEC-109 索引要求）
 
 > 2026-10-29 歷史 Resume Checkpoint（REORG3C-REF-SYNC）。當前 15 欄接手紀錄從檔尾查，下一步依 #1199、即時 main／PR／CI 及已核准裁示確認。
 
@@ -76,7 +70,7 @@
 | **新 UI 規則核心（必讀；精簡索引，全文見出處）** | 規範全文＝`docs/vnext/PRESENTATION_CONTRACT_vNext_2026-10-29.md`（含 §22）、`docs/governance/UI_VISUAL_FIDELITY_GATE.md`、`PROJECT_RULES.md` 第 24～26 節、客戶原文 `docs/DECISIONS.md` DEC-109。要點（逐條保留）：<br>• **簡化 UI 不簡化判斷**（Presentation Simplification must never reduce AI Decision Context）<br>• **圖表 > 數字 > 短句 > 長文字**（Visual Priority ≠ Visual Quantity）<br>• **每頁 Visual Budget**：1 Primary＋≤2–3 Secondary<br>• **第一屏五問**（契約 §3；出處為準）<br>• **L1／L2／L3 三層**資訊（第一屏／展開／明細）<br>• **Missing 不得偽裝 0／中性／HOLD／安全**（`CLAUDE.md` §1；DEC-101）<br>• **Data View ≠ Decision Context ≠ AI Output**<br>• **One AI Brain, Many Data Views**（`docs/vnext/ONE_AI_BRAIN_BOUNDARY_vNext_2026-10-29.md`）<br>• **UI Stage 必須 CI 綠＋Visual Fidelity PASS**；**desktop＋390px mobile 驗收**<br>• **W1～W9 未拍板項不得自行決定**：見 Presentation Contract §22、BACKLOG `P1R-P3-WF-CUSTOMER-COLORS`／`P1R-P4-WF-POINTS`／`P1R-WF-FOLD-LABEL`／`P1R-P5-WF-SCREEN-COND`／`P1R-P5-WF-POINTS`／`P1R-P6-WF-TWO-SCALES`／`P1R-P7-WF-CHANGE-RANK`、`CV1-DR-12`（W9） |
 | 本對話 Phase 2 預備實測（**未完成、單組、未經第二組驗證**） | 前一對話在 Phase 2 步驟 0 做了 H1～H35＋T1～T26 的預備實測（AST 窮舉＋抽查；未跑 pytest），濃縮存於 `docs/vnext/PRESENTATION_MIGRATION_PLAN_2026-10-29.md` **§11**。⚠️ 只當線索，**下一個 session 必須以當時 main 重測**；不是 Phase 2 實作，~~也不構成步驟 0 完成~~（已被 📌 2026-10-30 取代：步驟 0 已於 2026-10-30 完成，見 Migration Plan §12）。BACKLOG 去處＝`P1R-PHASE2-HELPER-TEST-MIGRATION` |
 
-**必讀順序（新 session；`PROJECT_RULES.md` 第 25 節規範軸＋第 15 節）**：`git fetch` 實查 GitHub → `CLAUDE.md` → `PROCESS.md` → `PROJECT_RULES.md`（尤其第 3、15、18、20、23、24、25、26 節）＋`docs/governance/*` → `docs/DECISIONS.md`（DEC-109／110 起，往回看取代鏈第 5 節）→ 正式契約（下方索引）→ `docs/PROJECT_STATE.md`（§48）→ `docs/BACKLOG.md`（§5.1.16）→ 本索引。
+**必讀順序**：→ 現行見 `CLAUDE.md` Governance Sync（Claude 角色唯一現行啟動入口）；原 2026-10-29 順序（`git fetch` 實查 GitHub → `CLAUDE.md` → `PROCESS.md` → `PROJECT_RULES.md` → `docs/DECISIONS.md` → 正式契約 → `docs/PROJECT_STATE.md` → `docs/BACKLOG.md`）降為歷史，不再另列。
 
 **禁止事項（摘要；以出處原文為準）**：⛔ 依 #970／DEC-108 線框或較早 Presentation／Wireframe 規則施工（DEC-109 一）；⛔ 把 #970 當 production baseline；⛔ **不得在 Decision Digest contract 未凍結前直接開始寫新的 LLM prompt／glue**（客戶原文 DEC-109 三十一）——本批已凍結最低概念契約，但 **v2 schema（A1～A7）定案前不寫新 prompt／glue**；⛔ 每個 UI phase 未出文字線框、未經客戶拍板前寫 UI code（`CLAUDE.md` v3 §03-2 ①）；⛔ 新資料源／投資公式／趨勢公式／Risk Cap 算法／EPS×PE production rule／投資語意變更（DEC-109 三十）；⛔ 自行增刪頂層頁（DEC-109 十）；⛔ 改 `CLAUDE.md`／`PROCESS.md`（無授權）；⛔ 改刪舊 UI（DEC-019／020）；⛔ 過程訊息（Hard Output Gate，DEC-104）；⛔ force push。
 
@@ -105,25 +99,9 @@
     - 原 L239 → 分冊 L185：📌 Resume Checkpoint（DEC-086）— ⛔ HISTORICAL（202…
 <!-- HANDOFF_HISTORY_INDEX:END -->
 
-### ⛔ 禁止事件回音（客戶 2026-10-28 指示；決策者＝客戶；append-only）
+### 📌 出聲例外與 Model×Effort（已併入單一本文）
 
-> 來源：客戶 2026-10-28 指示（經總管轉交之要點，非逐字全文）。正式規則本文落在 `PROJECT_RULES.md` 第 3 節（Silent Autonomous Cruise）；本段為接手者的顯著提醒，兩處衝突時以 `PROJECT_RULES.md` 為準。
-
-- **每個 Stage 只允許一次最終回報。**
-- ready／merge／CI／workflow／subscription 等事件，若只是**確認既有結果**，一律**靜默**。
-- 不得回覆「只是通知」「沒有新事項」「與上一則一致」；不得重複下一步、不得重複 Model×Effort。
-- **沒有新的客戶行動需求就保持沉默。**
-- **只在以下情況出聲**：(1) 真正需要客戶裁示；(2) Model×Effort 需切換且尚未通知；(3) 需客戶手動操作；(4) 整批完成；(5) context／token 不安全需交接；(6) 真實錯誤或 GitHub 狀態衝突。
-- 📌 **2026-10-28 客戶第二次指示「零過程訊息」（決策者＝客戶；append-only）**：**Process chatter = governance violation.** 出聲情況收緊為 5 種（🔴 需客戶裁示／🟡 Model×Effort 需切換且未通知／🟡 需客戶手動操作／🟢 整個 Stage 完整完成／🟡 context／token 不安全需交接）；Stage 完成標準、最終回報 ≤5 行格式與完整禁止清單見 `PROJECT_RULES.md` 第 3 節「零過程訊息」條（以該條為準，取代上列 (6)）。
-- 📌 **2026-10-28 客戶指示「Context Lifecycle／/compact 規則」（決策者＝客戶；append-only；來源：經總管轉交之要點，非逐字全文）**：安全 checkpoint 可**主動 `/compact`、不需先詢問客戶**；時機＝Stage 完整結束且正式文件已落盤後／context 明顯變長或重複增加／出現語言漂移、規則遺漏、重複回報等污染跡象／進入下一個大型 Stage 前；**不高頻、仍有大量未落盤 WIP 時不得草率壓縮**；`/compact` 前須確認 DECISIONS／BACKLOG／PROJECT_STATE／HANDOFF（Resume Checkpoint）／必要 spec 已落盤；**GitHub／repo 為 SSOT，compact summary 不得成為新 SSOT**；compact 後仍規則漂移或狀態不確定 → 回報「🟡 建議換新對話」；`/compact` 屬內部維護，**不向客戶回報**（與「零過程訊息」併存）。正式規則本文見 `PROJECT_RULES.md` 第 3 節「Context Lifecycle／/compact 規則」條（與第 22 節併讀取較嚴者；以該條為準）。
-
-### 📌 必讀規則：Hard Output Gate（客戶 2026-10-29，DEC-104；append-only）
-
-- 任何 user-visible 訊息送出前先過 `PROJECT_RULES.md` **第 3 節「小節：Hard Output Gate」**（客戶原文逐字，以該處為準）：只有 5 類可輸出，其餘一律 SILENT；harness 停止鉤子／久未收到訊息提示／背景任務通知**不是**出聲理由（見 BACKLOG `GOV-CHATTER-2026-10-29`）。
-
-### 📌 必讀規則：Model×Effort 已符合時靜默繼續（客戶 2026-10-29，DEC-106；重申 DEC-084；append-only）
-
-- 每個 Stage 起點先比對「目前實際 Model／Effort」與「下一 Stage 最低需求」：**已符合 → 靜默繼續，不得停手要求客戶切換或回覆「改好了」**；**不符才停**（`PROJECT_RULES.md` 第 18 節；見 BACKLOG `GOV-DEC084-REDUNDANT-STOP-2026-10-29`）。
+- 出聲例外唯一本文在 `PROJECT_RULES.md` 第 3 節（現行＝#1199 c7439171240：全角色靜默，階段完成不出聲）；Model×Effort「已符合 → 靜默繼續，不符才停」本文見 `docs/DECISIONS.md` DEC-106（重申 DEC-084，`PROJECT_RULES.md` 第 18 節）。原 2026-10-28／10-29 的「禁止事件回音」「Hard Output Gate」「Model×Effort 靜默」重述段已於 2026-12-05 取代制移除（內容不減：本文仍在上述兩節，歷史在 git 與 `docs/DECISIONS.md` DEC-104／106）。
 
 ### 📌 必讀規則：Scope Inflation Guard（客戶 2026-10-28，DEC-103；append-only）
 
@@ -270,6 +248,8 @@
 - **仍 NOT VERIFIED**：Cloud UI2、真機、Playwright／瀏覽器、資料來源授權／PIT、ETF Managers 2026-11-16 20:00 UTC 首次排程。
 
 ## 最新接手點（2026-11-11，Issue #1144 舊對話收尾；只追加；不改既有段落；依據 `docs/DECISIONS.md` DEC-165 轉錄，非客戶逐字、非 QA PASS）
+
+> 📌 **歷史快照（2026-12-05 標註）**：本段含「可直接貼用」接手提示語、舊讀序與「最終回報 ≤5 行」，皆為 2026-11-11 當時語句；**不得當現行**。現行讀序＝`CLAUDE.md` Governance Sync（c7439095791）；階段完成不出聲、不另發最終回報（c7439171240）。
 
 > **更正過期狀態**：上方「最新接手點（2026-11-11，Issue #1140）」第 1 項「Digest A2 實作與否（`DG-DIGEST-A2`）等待客戶裁示」**已過期**——客戶已於 Issue #1144 裁示**同意方案 A（A2）**，見 DEC-165。該段原文保留不改（歷史）。UI2「市場資金與籌碼」runtime 接線**仍未授權**。
 
@@ -1736,7 +1716,7 @@ Model／Mode／Effort：Sonnet 5.5（不可用則選目前高可靠程式模型�
 - **永久 HOLD**：NAS #1237、Cloud／production cutover、Auth／OAuth／Sheet／Secrets、真持股、付費或正式 OneBrain Provider／production caller、DG-LIC／PIT／COV／SCOPE（FinMind、TWII）、I1144-WIRING-GATE、DEC-185／187 workflows、producer、正式市場位階／公式、LINE 真推播。
 - **下一個唯一最高優先任務**：完成 #1273／#1272／#1268 的 Work 獨立 QA 與總管 Ready／merge 裁示（逐案，依 #1199 closure ledger；不得自行 Ready／merge）。其後依 #1199 comment 7099424817 的 A／B／C／Work 分工（A 盤點既有已核准規則→v1.0 MVP ruleset 候選與必要新 Gate；B 今日變化摘要文字線框；C Digest→短摘要投影契約；Work 獨立 QA），先盤點／線框／契約、不施工。
 - **已知過期／矛盾處**：本檔 2026-11-21 第二段所稱「下一步＝待總管裁示」已過期；PR #1273 描述內「尚待兩組 QA／CI」已過期（以 #1199 7091332355 為準）；BACKLOG `UI2-DATA-ITEMS-STALE-UNKNOWN` 在 #1273 合併前仍為「待評估」，實際已有 Draft #1273。
-- **新對話第一步**：重做 LIVE GitHub Verification Gate（main SHA、Open PR head／base、CI、threads、#1199 最新留言），先讀 `PROJECT_RULES.md`（含第 15、29 節）、READ_FIRST 檔、#1199 最新留言、`docs/DECISIONS.md` 最新 DEC、本段。
+- （歷史，現行見 `CLAUDE.md` Governance Sync）**新對話第一步**：重做 LIVE GitHub Verification Gate（main SHA、Open PR head／base、CI、threads、#1199 最新留言），先讀 `PROJECT_RULES.md`（含第 15、29 節）、READ_FIRST 檔、#1199 最新留言、`docs/DECISIONS.md` 最新 DEC、本段。
 - **永久交接錨點**：見 #1199 最新「A 永久交接」留言（總管於本分支合併前另貼）；合併後以 #1199 實際留言 7100246540 為準。
 - **建議 Model／Effort**：Sonnet 5.5／Medium（遇架構或權限衝突升 High，仍不得越 Gate）。
 - **停止條件與不得做**：超出範圍、需動 HOLD 項、需解鎖任一 Gate 即停手；本段不是 QA PASS。
@@ -1766,7 +1746,7 @@ Model／Mode／Effort：Sonnet 5.5（不可用則選目前高可靠程式模型�
 - **HOLD 清單（皆未解除）**：v1.1（Catalyst Radar／Signal Log）；#1237 NAS；Cloud（#1107，被動更新僅限客戶已授權的 PR；不授權主動 deploy／Reboot／production 切換）；真持股；Sheet／OAuth；Secrets；正式 LINE；付費 AI／production Provider／caller；未核准來源／公式；歷史快照寫入／比較 producer；AI 快取寫入／排程；DEC-185 三支停用 workflows（`update_macro_history`、`update_sector_flow`、`update_macro_forward_test`）；DG-LIC／DG-PIT／DG-COV／DG-SCOPE、I1144-WIRING-GATE 維持原狀。
 - **NOT VERIFIED**：Streamlit Cloud 實際追蹤分支／是否被動更新／runtime 畫面；手機實機觸控；CI Python 3.11 vs 沙箱 3.13（CI 已覆蓋）；Real 場景為沙箱快取（日 K 2026-11-09、位階未載入）；branch protection（API 403）；#1277 main push CI 本段未重核；專案 AI O 是否已被實際啟用。
 - **下一個唯一安全工作點**：**總管規劃下一批**（B 待命，僅在有具名授權且不依賴 DEC-225 Level 新文案／C3／D7 的差額時才以隔離 worktree 施工）。本 PR（#1274）由總管依既有 Gate 決定非作者 QA 與 Ready／merge；任何人不得自行 Ready／merge。**行內證據／反證 BLK-1～7**（B 7148021302：Real 無證據欄位、Digest v1 無反證、新文案／D7／C3 未裁、台股抓取時間等資料承載需授權、位階無資料日、首屏 109.0／160 餘裕、「預設展開」vs Contract §3）與**新文案／D7／C3 仍未裁**——不得自行開工。
-- **新對話第一步（應先讀的 SSOT）**：重做 LIVE GitHub Verification Gate（main SHA、Open／Draft PR head／base、五項 CI、threads、#1199 最新留言）；讀 `PROJECT_RULES.md`（第 15、31.2、33、34、**35** 節）、`docs/DECISIONS.md` 最新 DEC（DEC-224／225／**226**）、`docs/vnext/READ_FIRST_UI2_ONEBRAIN_VERSION_AND_DEC_DRAFT_2026-11-23.md`（第 27 行已由 #1275 更正）、`docs/BACKLOG.md` 與 `docs/PROJECT_STATE.md` 本日段、#1199 最新留言（尤其 7147969987、7148028894、7148133320、7148182082、7154447230）；最新總管派工以 #1199 為準。
+- （歷史，現行見 `CLAUDE.md` Governance Sync）**新對話第一步（應先讀的 SSOT）**：重做 LIVE GitHub Verification Gate（main SHA、Open／Draft PR head／base、五項 CI、threads、#1199 最新留言）；讀 `PROJECT_RULES.md`（第 15、31.2、33、34、**35** 節）、`docs/DECISIONS.md` 最新 DEC（DEC-224／225／**226**）、`docs/vnext/READ_FIRST_UI2_ONEBRAIN_VERSION_AND_DEC_DRAFT_2026-11-23.md`（第 27 行已由 #1275 更正）、`docs/BACKLOG.md` 與 `docs/PROJECT_STATE.md` 本日段、#1199 最新留言（尤其 7147969987、7148028894、7148133320、7148182082、7154447230）；最新總管派工以 #1199 為準。
 - **建議 Model／Effort**：Sonnet 5.5／Medium（遇架構或權限衝突升 High，仍不得越 Gate）。
 - **停止條件與不得做**：超出上述、需動 HOLD 項、需解鎖任一 Gate、需 Ready／merge 本 PR 即停手；本段不是 QA PASS。
 
@@ -1780,5 +1760,5 @@ Model／Mode／Effort：Sonnet 5.5（不可用則選目前高可靠程式模型�
 - **M1–M7**：定義只在 #1199 c7235695147（BACKLOG 補登表 D 已錄）；**完成度以 #1199 最新有效 CURRENT 為準，本檔不判定**。
 - **HOLD／NOT VERIFIED（皆未被本段解除）**：同「2026-11-25 最新接手點」HOLD 清單，並維持：Cloud 部署／runtime（NOT VERIFIED）；R1～R4（NOT RUN）；DEC-185 三支停用 workflows；FinMind／Yahoo 衍生值公開顯示與保存；`export_db.yml`；真持股／OAuth／Sheet／Secrets；正式 LINE；付費 AI／Provider／production caller；#1237；公開 Copy 為客戶保留。`data_cache/metadata.json` 僅自述資料集最後更新（見 BACKLOG 補登表尾註），**不是現行健康證明**。
 - **下一個唯一安全接手點**：**重做 LIVE GitHub Verification Gate**（main SHA、Open／Draft PR 的 head／base、同 head 原生 CI 五項、review threads、#1199 最新有效指示），再依 #1199 最新有效派工續行；**本檔不指定任何產品施工項，也不授權任何 Ready／merge／deploy**。本文件 PR 由非作者 QA 驗收後，Ready／merge 由總管依既有 Gate 裁決。
-- **新對話第一步（應先讀）**：#1199 最新有效 CURRENT／最新派工；`PROJECT_RULES.md`（第 15、31.2、33、34、35 節）；`docs/DECISIONS.md` 最新 DEC；本檔本段；`docs/BACKLOG.md` 2026-12-05 補登段。
+- **新對話第一步**：依 `CLAUDE.md` Governance Sync（Claude 角色唯一現行啟動入口）；並重做 LIVE GitHub Verification Gate（main SHA、Open／Draft PR head／base、同 head 原生 CI、review threads、#1199 最新有效指示）。
 - **停止條件與不得做**：超出上述、需動 HOLD 項、需解鎖任一 Gate、需 Ready／merge 即停手；本段不是 QA PASS；零假資料、missing≠0、proxy≠real 全數適用。
