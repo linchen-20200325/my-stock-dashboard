@@ -378,7 +378,11 @@ class TestExistingCallersUnchanged:
                 for n in ast.walk(ast.parse(f.read_text(encoding="utf-8"))):
                     if isinstance(n, ast.keyword) and n.arg == "keep_blank":
                         hits.add(str(f.relative_to(_REPO)))
+        # 📌 P3 唯讀持股（#1315，STK-1315-TALLY，AI2 依 c7416316255 裁定；有意識的新增，⛔ 不是漏改）：
+        #   `sheet_readonly_client.py` 是第四個允許傳 `keep_blank` 的檔——只為保留缺值列（R2：空白格＝缺值 None，不是整列丟掉）。
+        #   只精確加這一檔；任何其他檔（含 `sheet_*.py` 同名族）仍紅，負控見 `tests/test_p3_holdings_b2_allowlist_teeth.py`。
         assert hits == {"src/data/portfolio/gsheet_portfolio.py",
+                        "src/data/portfolio/sheet_readonly_client.py",
                         "src/services/holdings_service.py", "src/ui/views/page_hold.py"}
 
 

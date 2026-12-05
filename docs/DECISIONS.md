@@ -11448,3 +11448,66 @@ A1 已核准的五項（**P1 不實作行情顯示，僅註明供 P2 使用**）
 - **只追加；docs-only 紀錄；非 QA PASS**。
 - **HOLD 不變**：六項 HOLD、DG-LIC／DG-PIT／DG-COV／DG-SCOPE、I1144-WIRING-GATE 不因本則解除（客戶原話所述的「DG-PIT單日原值用途」僅限上列單日原值用途）。
 - ⚠️ 本則由單一實作者撰寫（#1307），未經第二組獨立複驗；待非作者 QA。
+
+### DEC-230｜【正式採認（產品技術方案採認；正式生效仍待候選原文所列最新有效規格／授權／差額追平 Gate；範圍嚴格限縮）、只追加、docs-only、非 QA PASS】P3 個人持股唯讀接入：專屬 L3 根目錄放置、`app_ui2.py` G4B 第四組精確例外、專屬安全守衛測試作為補償控制（產品總管建議、客戶收件確認；GPT 產品總管裁決 #1199 c7428458251 採認；總管安排撰寫；#1199 r44 comment 7415509429／HG-1315-O S6）
+
+> **地位：正式採認（產品技術方案採認；正式生效仍待候選原文所列最新有效規格／授權／差額追平 Gate），但範圍嚴格限縮於三件事（缺一不可、不得外推）**：(i) 專屬 L3 根目錄檔 `src/services/ui2_holdings_readonly_service.py`；(ii) `app_ui2.py` 的 G4B 第四組精確 pair `("src.services.ui2_holdings_readonly_service", "run_holdings_readonly")`；(iii) P3 補償守衛測試（`tests/test_p3_holdings_*.py` 中的安全守衛）。
+> **這不是通用繞過 Auth／VM 純度（`check_ui2_dev_not_auth`／`check_vm_purity`）的例外，不形成通用例外；其他檔案、其他 pair 一律需另案（另立 DEC＋獨立授權）。**
+> **採認的是「產品技術方案」，不是任何執行授權**：本條**不准許任何真讀**（真 OAuth、真 Google Sheet 讀取、Cloud 部署均**未**准許），不新增 Gate、不授權部署、Secrets 變更或合併。GPT 裁決原文明示「不以本裁示宣稱已正式生效或准許真讀」；其並保留候選原文明定的「最新有效規格／授權／差額追平 Gate」，且「Copy 落地、正式 DEC 與所有適用前置完成才可執行 #1315 合併」。只追加；docs-only；**非 QA PASS**。
+
+- **來源錨點**：
+  - **採認依據**：GPT 產品總管裁決（#1199 comment 7428458251，2026-12-05，「DEC-230（S6）」段）：https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7428458251 。其內容：採認僅專屬 L3 根目錄檔、`app_ui2.py` G4B 第四組精確 pair 及 P3 補償守衛，絕非通用繞過 Auth／VM 純度；產品技術方案同意；由原治理 writer 據本裁決收口、複核 DEC 編號、真差額、去除歷史「待批」歧義；若實質新 head 只驗差額，無須再請 GPT 選相同技術方案。
+  - #1199 r44 comment 7415509429：https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7415509429
+  - HG-1315-O（S6）comment 7415351905：https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7415351905
+  - r47 comment 7410270112：https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7410270112
+  - O 非作者 QA（#1315 程式面）comment 7419414428、7420905241：https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7419414428 、https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7420905241 （GPT 裁決稱 7420905241 為「0 必修條件 PASS」）。
+  - DEC-227（「唯讀持股母體」方案方向核准；本條在其方向之下記錄放置與守衛補償，不改其文字）。
+  - ⚠️ **誰讀過哪些原文（據實）**：GPT 裁決自述「已精讀現行候選 DEC-230、main DEC-227、r47、c7415509429 與 HG c7415351905、O c7419414428／c7420905241」；本次改寫者**只讀了 c7428458251**，其餘留言（r44、HG-1315-O、r47、O 兩則）與 DEC-227 的原文**本次未重讀**，本條對它們內容的任何轉述都來自派工卡與 GPT 裁決的轉述，**待非作者核對原文**。
+- **決策者（據實）**：產品總管建議；客戶收件確認；**GPT 產品總管 c7428458251 採認技術方案**；總管安排撰寫。**非客戶親撰條文**，本條文字由撰寫者依派工卡要旨與 GPT 裁決起草，不得當作客戶逐字授權引用。
+- **編號複核（如實；2026-12-05 複核一次，另保留 2026-12-04 原撰寫時結果）**：
+  - **2026-12-05 複核**：`main`（撰寫時 `6206da484b19cba19259bce5ad4cbca6349de5a9`）的 `docs/DECISIONS.md` 最大號為 **DEC-228**，`git grep -n "DEC-23[0-9]"` 於該 main 為 **0 命中**。以 `gh api repos/linchen-20200325/my-stock-dashboard/pulls?state=open&per_page=100` 取得 9 個 open PR（#1317、#1315、#1314、#1313、#1312、#1311、#1309、#1307、#1237），逐一以 `gh api repos/.../contents/docs/DECISIONS.md?ref=<head sha>` 取各 head 的 `docs/DECISIONS.md` 查 `^### DEC-` 最大號：#1313（head `27990c113a0ecc20834468c2c6d928a3a420503e`，分支 `ccr-57d4596b-y9a9zp`，狀態 open、未合併）占用 **DEC-229**（O-1b，標題與內容經讀取確認，非猜測）；#1315 本身為 DEC-230；#1317、#1314、#1312、#1311、#1309、#1307 為 DEC-228；#1237 為 DEC-210；**除 #1315 外無任何 open PR 占用 DEC-230**。**結論：DEC-230 編號維持，無衝突。**
+  - ⚠️ **預期的文字衝突（不是編號衝突）**：#1313 的 DEC-229 與本條 DEC-230 都是接在 DEC-228 之後追加，兩個 PR 合併第二個時，`docs/DECISIONS.md` 檔尾預期有文字衝突需解；此為**預期、未實測**，不影響編號。
+  - **限制**：此為 2026-12-05 撰寫當下快照；之後新開或更新的 PR 不在其內，合併前須重查。
+  - 2026-12-04 原撰寫時：`origin/main`（`021fa0b00f8ec37844c3971abb1ac5091b4c3374`）與所有 `refs/remotes/origin/*` 分支對 `DEC-230` 均 0 命中；當時 8 個 open PR 中僅 #1313 占用 DEC-229。
+
+#### (1) 專屬 L3 保留在 `src/services/ui2_holdings_readonly_service.py`（根目錄），不放進 `src/services/ui2/`
+
+- 入口 `run_holdings_readonly()` 的 L3 編排檔放在 `src/services/` **根目錄**（`src/services/ui2_holdings_readonly_service.py`），**不**放進 `src/services/ui2/`。
+- **理由（照實）**：避開既有守衛 `tests/test_ui2_guards.py::check_ui2_dev_not_auth` 與 `check_vm_purity` 的**管轄**。這兩個守衛針對 UI2 範圍（`src/services/ui2/` 等）禁止處理登入／授權回呼（讀 `query_params` 並與 auth／account 識別字同處）與 streamlit／時鐘／I/O（VM 純度）；本檔必須處理 OAuth 回呼（讀 `code`／`state`／`error`）並碰 `st.session_state` 與 secrets，**放進去就會被這兩個守衛判違規**。放在根目錄因此是**有意識地置於其管轄之外**，不是疏忽；本條把這件事明文登記，使它**不是**靜默繞過。
+- 同一 L3 根目錄檔的檔頭 docstring 已自述「刻意放在 `src/services/ui2/` 之外」並禁止改名或搬進該目錄繞過守衛；本條與之一致。
+- 純 VM（`src/services/ui2/holdings_vm.py`）仍在 `src/services/ui2/` 之內、受 `check_vm_purity` 管轄，**不因本條放寬**。
+
+#### (2) `app_ui2.py` 的 G4B 第四組精確例外（`run_holdings_readonly`）
+
+- `tests/test_ui2_guards.py::G4B_EXACT_EXCEPTIONS` 對 `app_ui2.py` 的精確例外由三組增為**恰四組**；第四組為 `("src.services.ui2_holdings_readonly_service", "run_holdings_readonly")`（檔案＋module＋symbol 三者皆精確相符的那一個 ImportFrom 節點；不准別名、不准多 symbol、不准其他檔案）。
+- 前三組為既有：`connection_diag_service.run_connection_check`、`stock_local_lookup_service.run_local_lookup_with_research_evidence`、`official_market_day_service.run_official_market_day`（本條未改動其文字）。
+- 該守衛檔與 `tests/test_ui2_registration_and_boot.py`、`tests/test_ui2_s1_diag_default_off.py`、`tests/test_ui2_real_default_d2a.py` 對「恰四組」的對應斷言，隨 #1315 同步更新（見 #1315 的 diff）。
+
+#### (3) 專屬安全守衛測試檔，作為補償控制
+
+因 (1) 把本 L3 置於 `check_ui2_dev_not_auth`／`check_vm_purity` 管轄之外，**補償控制**由下列 P3 專屬測試承擔。**實際存在的 `tests/test_p3_holdings_*.py` 共 17 檔**（撰寫時量測，2026-12-05：以 `git ls-files 'tests/test_p3_holdings_*.py' | wc -l` 於撰寫時工作樹現場量測；2026-12-04 原撰寫時快照為 14 檔，其後新增 `b2_allowlist_teeth`、`failsafe_logging`、`unconfigured_vs_error` 三檔，且原 `tally` 檔已更名為 `counts`；原「尚未提交」的 `sheet_id_pinned`、`missing_fields`、`r1_claims_types` 三檔撰寫時已在 git 追蹤清單內）：
+
+- **屬安全守衛／補償控制（本條認定；以各檔 docstring 首句為依據）**：
+  - `tests/test_p3_holdings_guards.py`：L0／L1 靜態（AST）守衛，每條附 mutation 負控。**近期新增三項（撰寫時已在該檔，各附負控）**：① `SheetReadResult` 欄位集合釘死（現為 `records`／`rows_seen`／`rows_dropped`／`header_state`／`portfolio_names`；加「分類」類欄位、移除 `rows_dropped` 或改名皆判違規）；② L1 檔內禁用分類識別字片段（`tally`／`dropped_by`／`classif`，涵蓋變數、參數、函式、類別、屬性、別名、欄位、`except` 名、`global`／`nonlocal`、`match` 捕捉名，不分大小寫；字串與註解不在檢查範圍）；③ `import X as Y`／`from … import … as Y` 後以屬性取用而繞過名稱白名單的 import 繞過守衛（專案內模組只准 `from X import <白名單名稱>`）。
+  - `tests/test_p3_holdings_service_guards.py`：L3／L5／L6 靜態（AST）守衛＋行為探針，每條附 mutation 負控；含「G4B 恰四組、只給 `app_ui2.py`」、回呼只讀 `code`／`state`／`error`、L3 不落地、log 不含秘密、產品碼不 import `tests`。
+  - `tests/test_p3_holdings_sheet_id_pinned.py`：Sheet ID 只來自 secrets，絕不被網址 query 覆寫（假 transport；零網路）。
+- **其餘 14 檔為行為／契約測試（非本條所稱「安全守衛」，但同屬 P3 專屬）**：`client`、`policy`、`outcome`、`outcome_vs_adapter`、`qa_fixes`、`service`、`shell`、`counts`（舊名 `tally`；tally 層已撤回〔STK-1315-TALLY 方案 C〕，L1 現僅回 `rows_seen`／`rows_dropped` 簡單計數）、`vm`、`missing_fields`、`r1_claims_types`、`b2_allowlist_teeth`、`failsafe_logging`、`unconfigured_vs_error`（各檔主題見其 docstring；`r1_claims_types` 為 id_token claims 型別異常一律 fail-closed＋撤銷）。
+- ⚠️ **限制（據實）**：(a) 檔案清單與上列守衛內容為撰寫當下工作樹快照，**最終清單以合併時 PR 的實際 diff 為準**，不得拿本條清單當窮舉證明；(b) AST 守衛是 defense-in-depth，不是窮舉證明；(c) 本條**未執行**這些測試（docs-only 撰寫，不跑測試），不宣稱其通過；GPT 裁決稱 #1315 當時 head 的 5 項 check 與 Fast pytest／Slow AppTest 步驟均 success，該說法為轉述、本條撰寫者未獨立驗證；測試是否綠燈以 CI 與非作者 QA 為準。
+
+#### 不放寬、不形成通用例外
+
+- **不放寬**原 UI2 Auth／VM 純度限制：`check_ui2_dev_not_auth`、`check_vm_purity` 及其他 UI2 守衛的規則本身**一字未動**；(1) 只是登記「本檔位於其管轄之外」這個**事實與理由**，不是改規則。
+- **不形成通用例外**：本條僅適用於 `src/services/ui2_holdings_readonly_service.py` 這**一個**檔與 `app_ui2.py` 的**那一組** G4B pair（及 (3) 所列補償守衛）。**其他模組不得引用本條**，以「把東西放在 `src/services/` 根目錄」來規避 `src/services/ui2/` 的守衛；其他檔案、新增 pair 一律需**另案**（另立 DEC＋獨立授權）。以本條為先例＝違規。
+
+#### 保留事項與現況（逐項；已被答覆者寫現況，仍未解除者保持原樣）
+
+- **B2／B3（原稱「tally 邊界」）**：GPT 裁決 c7428458251 的轉述為「原 B3 tally 零 caller 不動；B2-A 僅一檔，c7416287338 精確放行、c7416468779」。即：B3 tally 維持零 caller、不動；B2-A 僅限一檔、已由所引留言精確放行，**本條不擴張該放行、不新增白名單**。（所引兩則留言原文本次未重讀，內容以 GPT 裁決轉述為準；P3 唯讀持股的 tally 層已撤回〔STK-1315-TALLY 方案 C〕，L1 現行語意為 counts〔`rows_seen`／`rows_dropped`〕。）
+- **Copy**：GPT c7428458251 已核准 #1315 當時 head 的 **19 個 `DRAFT_TEXTS`**（15 個原因／按鈕／狀態字樣＋4 個列文字常數；`shared/ui2_contract/holdings_auth.py`，撰寫時量測 `len(DRAFT_TEXTS)==19`），僅在原核准狀態對應與金融欄位原口徑內使用。**此為 Copy 核准，不是任何真讀的准許**；Copy 落地仍是 #1315 合併的前置之一，本條不審、不改字。
+- **真 OAuth**：**未核准**，本條不授權任何真實 OAuth 流程、真實授權碼交換或真 token。D5「本人官方 OAuth」照舊保留，待原條件具備時另行處理。
+- **真 Google Sheet 讀取**：**未核准**，本條不授權。
+- **Cloud**：**未核准**，本條不授權任何 Cloud／託管部署。
+- **P3-LENS-SCOPE**：**未放行**（GPT 裁決明示不放行），本條不涉及。
+- **合併須 squash**：不變；本條不授權合併，合併仍須依原 Gate 且以 squash，且須待 Copy 落地、正式 DEC 與所有適用前置完成。
+- 其餘既有 HOLD（含 DEC-227 所列六項 HOLD、DG-LIC／DG-PIT／DG-COV／DG-SCOPE、I1144-WIRING-GATE）不因本條解除；括號不構成窮舉。
+
+⚠️ 揭露（`CLAUDE.md` §-2 規則 6）：**本條文字由單組（改寫者）撰寫，未經第二組複驗**；#1315 程式面另由 O 非作者驗（c7419414428／c7420905241，據 GPT 裁決轉述、本次未重讀原文），**本條文字是否已被 O 或其他非作者核過：不確定，待非作者核對**。除 c7428458251 外，其餘留言原文與 DEC-227 本次未重讀；編號複核為 2026-12-05 當下快照；測試未執行。**不是 QA PASS，不宣稱任何功能已接線、已上線、已生效，亦不宣稱任何真讀已被准許**；「最新有效規格、授權與差額追平 Gate」所要求的核證仍由原治理 writer／AI2 依原 Gate 逐項完成。

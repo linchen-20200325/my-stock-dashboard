@@ -671,7 +671,8 @@ def test_app_ui2_shape_two_exact_imports_and_ifexp_kwargs():
     assert sorted((n.module, tuple((a.name, a.asname) for a in n.names)) for n in svc_imps) == [
         ("src.services.connection_diag_service", (("run_connection_check", None),)),
         ("src.services.official_market_day_service", (("run_official_market_day", None),)),          # R23.162 O-1a（第三個精確例外；前兩個一字未動）
-        ("src.services.stock_local_lookup_service", (("run_local_lookup_with_research_evidence", None),))]
+        ("src.services.stock_local_lookup_service", (("run_local_lookup_with_research_evidence", None),)),
+        ("src.services.ui2_holdings_readonly_service", (("run_holdings_readonly", None),))]          # P3 個人持股唯讀接入（第四個精確例外）
     runs = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "run"]
     assert len(runs) == 1
     kw = {k.arg: k.value for k in runs[0].keywords}
@@ -680,7 +681,8 @@ def test_app_ui2_shape_two_exact_imports_and_ifexp_kwargs():
     assert isinstance(loc, ast.IfExp) and ast.unparse(loc) == "run_local_lookup_with_research_evidence if _read_local_ohlcv_opt_in() else None"
     md = kw["market_day"]                                                          # R23.162 O-1a：第三個注入 kwarg，同樣的條件式形狀
     assert isinstance(md, ast.IfExp) and ast.unparse(md) == "run_official_market_day if _read_market_day_opt_in() else None"
-    for name in ("run_connection_check", "run_local_lookup_with_research_evidence", "run_official_market_day"):
+    assert ast.unparse(kw["holdings"]) == "run_holdings_readonly()"                # P3：無條件呼叫的薄入口（旗標判斷全在 L3；本檔不讀 secrets）
+    for name in ("run_connection_check", "run_local_lookup_with_research_evidence", "run_official_market_day", "run_holdings_readonly"):
         names = [n for n in ast.walk(tree) if isinstance(n, ast.Name) and n.id == name]
         assert len(names) == 1, name                                            # import 之外只有 IfExp 一處
         assert not any(isinstance(n, ast.Attribute) and n.attr == name for n in ast.walk(tree))
