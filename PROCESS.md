@@ -5,14 +5,9 @@
 > 2026-08-27 版本指引：[CLAUDE.md](CLAUDE.md) §-1.5.D 為現行 v3；v1 原文封存。牴觸從 v3，v3 未述的 v1 條文一律仍有效（另有現行條文取代者除外；依 §-1.5.E 三條邊界）。本檔「第一～四條」均指 v1，對映 v3 的 00～04 見 E；本 repo 未編入 v2。v3 §01、§02 的本地接合見本檔 §2、§4，完整判定見 §-1.5.F。
 
 ## §1 狀態與記憶管理 (State & Memory)
-- **冷熱資料分離**：專案根目錄必須維持極簡 `STATE.md`。每次任務**僅限讀取此檔與目錄結構**來理解專案目標，嚴禁要求使用者重複解釋。
-    - 📌 **2026-11-12 取代註記 D2（本條原文一字未刪未改；有意識的政策變更，不是漏刪；決策者 客戶）**：「每次任務**僅限讀取此檔**（`STATE.md`）與目錄結構」**不再是唯一接手方式**。現行查核順序（GitHub-first＋五檔 SSOT）：① 即時 GitHub main／Open PR／Issue／CI／branches → ② 現行高位階治理（`CLAUDE.md`、本檔、`PROJECT_RULES.md`）與相關正式契約 → ③ 五檔 SSOT（`PROJECT_RULES.md`、`docs/DECISIONS.md`、`docs/BACKLOG.md`、`docs/HANDOFF.md`、`docs/PROJECT_STATE.md`）中與本任務相關的最新有效部分 → ④ 最新 handoff → ⑤ 必要時才查歷史與原始 Decision。`STATE.md` **保留**作歷史／相容來源，**不得刪除**；「嚴禁要求使用者重複解釋」**仍有效**。兩邊理由：舊條（單一極簡檔接手）省 token、免客戶重複解釋，理由仍成立；被權衡掉是因為 `STATE.md` 已不是現況唯一來源，GitHub 實況與五檔 SSOT 才是（見 `PROJECT_RULES.md` 第 15 節、第 25 節；原 `CV1-DR-04` 未調和衝突由本裁示解決）。來源：客戶 2026-11-12 正式裁示（客戶回覆「我同意」；內容轉錄自總派工 §六）；DECISIONS 正式登錄：DEC-172（#1152 合併後補登）。
-- 📌 **2026-12-05 註記（入口唯一化，c7439095791）**：本 §1 與 D2 查核順序是入口之後的事實查核序；Claude 角色啟動入口＝`CLAUDE.md` Governance Sync。
+- **冷熱資料分離**：以 GitHub 實況為事實，依序查核：① 即時 GitHub main／Open PR／Issue／CI／branches → ② 現行高位階治理（`CLAUDE.md`、本檔、`PROJECT_RULES.md`）與相關正式契約 → ③ 五檔 SSOT（`PROJECT_RULES.md`、`docs/DECISIONS.md`、`docs/BACKLOG.md`、`docs/HANDOFF.md`、`docs/PROJECT_STATE.md`）中與本任務相關的最新有效部分 → ④ 最新 handoff → ⑤ 必要時才查歷史與原始 Decision；嚴禁要求使用者重複解釋。`STATE.md` 保留作歷史／相容來源，不得刪除。Claude 角色啟動入口＝`CLAUDE.md` Governance Sync（客戶 2026-11-12 裁示，DEC-172 D2；c7439095791）。 [分冊 L85–L87](docs/archive/historical/CLAUDE_HISTORY_2026-11-12.md#claude-hist-u3-2)
 - **防幻覺機制**：對話超過 10 輪時，修改程式碼前**必須重新讀取目標檔**（不准信任記憶）。
-- **主動壓縮**：階段任務完成時，主動提醒我執行 `/compact` 指令，保留核心決策並清理無用推理鏈。
-    - 📌 **2026-12-05 取代註記（本條原文一字未改；有意識的政策變更，不是漏刪；決策者 客戶；c7439171240、c7439095791）**：階段完成**不再主動對客戶輸出**，`/compact` 提醒隨之取消；上下文失效、反覆誤用已核規則或工具會話不可恢復時，才依交接機制換窗，其餘原地接續。
-    - ✅ **與 `CLAUDE.md §-1.5` 第二條「嚴禁打擾客戶」正交，本條未動（2026-08-27 判定）**：提醒執行 `/compact` **不是請示** —— 沒有把任何技術決策外包給客戶，而是**只有客戶按得到的操作**的交班通知，性質同 `CLAUDE.md §-1.5.A-7` 的「這項沒實測到，客戶請看哪裡判讀」。**但**不得夾帶技術問題搭便車：提醒就只是提醒。
-    - 📌 **2026-10-17 補註（本條原文一字未刪未改；有意識的政策變更，不是漏刪；決策者客戶，DEC-060）**：~~`/compact` 提醒併入完整階段完成時的 ≤5 行完成回報內（一句即可），不另起一則訊息，也不構成 `PROJECT_RULES.md` 第 3 節三種打斷情況之外的第四種。~~ → 現行見 c7439171240：不另發完成回報，`/compact` 提醒隨之取消（見上一則取代註）。
+- **換窗與壓縮**：階段任務完成不對客戶輸出提醒，也不提醒客戶執行 `/compact`；上下文有效則原地接續，僅上下文失效、反覆誤用已核規則或工具會話不可恢復時，依交接機制安全換窗，保留未推送成果與未結義務（c7439171240、c7439095791）。 [分冊 L94–L97](docs/archive/historical/CLAUDE_HISTORY_2026-11-12.md#claude-hist-u3-3)
 
 ## §2 精準讀寫與檢索 (Precision I/O)
 - **大檔案防截斷**：讀取超過 500 行的檔案，強制使用 `offset` 與 `limit` 分段讀取；搜尋結果超過 2000 bytes 時，必須用 `grep` 進行二次精確驗證。
@@ -37,8 +32,7 @@
     - 📌 **2026-10-17 回報落點補註（本條原文與上列補註皆一字未刪未改；有意識的政策變更，不是漏刪；決策者客戶，DEC-060）**：四段報告 [邏輯]／[邊界]／[效能]／[Debug] **仍必須產出**，落點為 **PR 描述**；~~對客戶的完成回報為 ≤5 行摘要＋PR 連結（`PROJECT_RULES.md` 第 3 節）。~~ → 現行見 c7439171240：不另發完成回報，四段報告與完整證據落在 PR 描述；客戶主動查詢時依實證簡答（`PROJECT_RULES.md` 第 3 節，出聲例外唯一本文）。舊做法（直接輸出給客戶）的理由是最不易省略；新做法勝出是因為技術證據放 PR 才可追溯，且客戶不參與技術修補。⛔ 揭露義務（`CLAUDE.md` §-2 規則 6、§-1.5.A-7）不減。
 - **環境與效能**：限用 .py 腳本（禁 .ipynb），維護 requirements.txt。必須確保 st.cache_data 的正確使用以優化 Streamlit 效能。
     - ⭐ **2026-08-27 v3 補註（本條原文一字未刪未改）**：`CLAUDE.md §-1.5.D`（v3）§00 前端/UI 組要求「**固定 3 欄自適應網格、防重繪 st.form 與 Checkbox Gate 延遲載入**」，§03-1 把三者列入**內部自決**。與本條**同向互補**：**gate 擋的是「執行」，cache 擋的是「重算」，兩者都不能省。** ⚠️ **關鍵邊界**：**把一個分頁改排成 3 欄網格＝版面佈局異動 → 落在 v3 §03-2 ①，必須先出線框草稿送客戶**；**不得**引用「Checkbox Gate 屬內部自決」去夾帶版面重排 —— §03-1 自決的是「**要不要用 gate 把重運算擋在點擊之後**」（畫面結構不變），§03-2 ① 管的是「**畫面長什麼樣**」。**手段自決，版面問客戶。** ⚠️ **v3 的「基準 Streamlit 1.56」不寫進本檔**：依 `CLAUDE.md §8.2.A.0` 規則 4，會漂移的量測值不釘死在治理文件，**現場讀 `requirements.txt`**（由 `tests/test_macro_v2_tab.py::TestStreamlitFloorCompatibility` 反解並守衛）。詳見 `CLAUDE.md §-1.5.F` 判定 5 與判定 7。
-- **PR 規範**：請直接 merge PR + 存檔 (STATE.md) 與同步 ARCHITECTURE.md、SPEC.md。
-    - 📌 **2026-12-05 現行註（本條原文未改）**：merge 依現行 Merge Gate（見 `PROJECT_RULES.md` 第 10 節、第 31.2 節；`CLAUDE.md` §-1.5.A-6），具名 Gate 不降（c7431817051）。
+- **PR 規範**：請直接 merge PR；merge 依現行 Merge Gate（`PROJECT_RULES.md` 第 10 節、第 31.2 節；`CLAUDE.md` §-1.5.A-6），具名 Gate 不降（c7431817051）；merge 後現況同步依五檔 SSOT（HANDOFF／BACKLOG／DECISIONS／PROJECT_STATE），並同步 `ARCHITECTURE.md`、`SPEC.md`。 [分冊 L104–L105](docs/archive/historical/CLAUDE_HISTORY_2026-11-12.md#claude-hist-u3-4)
 - ~~**跳 PR 直推例外 (Skip-PR Whitelist)**：以下三類改動可走 scripts/quick_merge.sh 直推主分支，免 PR：~~ ⛔ **2026-11-12 起不再有效（D1 廢除，見下方 📌）**
 
     ~~1.STATE.md / CLAUDE.md / 程式註解 / typo 修正~~

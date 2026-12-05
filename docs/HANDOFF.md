@@ -1,7 +1,7 @@
 # HANDOFF — 現行交接（my-stock-dashboard）
 
 <!-- GOVERNANCE_SYNC_V1_2026_12_05:BEGIN -->
-> **Claude 角色唯一現行啟動入口**＝`CLAUDE.md`「Governance Sync V1.0｜2026-12-05」小節（讀序、驗收、Work、五線、資源比例、靜默／自主、跨專案溝通皆在該處；本檔不另列）。以下 CURRENT_RESUME_SNAPSHOT 為 2026-11-09 歷史快照，最新狀態以 LIVE GitHub 與 #1199 為準。
+> **Claude 角色唯一現行啟動入口**＝`CLAUDE.md`「Governance Sync V1.0｜2026-12-05」小節（共用必讀＋角色索引；本檔不另列讀序）。以下 CURRENT_RESUME_SNAPSHOT 為 2026-11-09 歷史快照，最新狀態以 LIVE GitHub 與 #1199 為準。
 <!-- GOVERNANCE_SYNC_V1_2026_12_05:END -->
 
 <!-- CURRENT_RESUME_SNAPSHOT_2026_11_09:BEGIN -->
