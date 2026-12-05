@@ -31,6 +31,7 @@ from shared.ui2_contract.local_lookup_request import (
     LocalLookupRequest, LocalLookupResponse,
 )
 from shared.ui2_contract.pages import MODE_CURATED, MODE_LOOKUP, P4_TARGET, PAGE_IDS
+from shared.staleness import expected_latest_trading_day
 from src.data.core import finmind_client as fc
 from src.data.stock import stock_latest_ohlcv as l1_mod
 from tests.test_stock_local_lookup_finmind import FakeFinmind, real_fetch_with, synth_rows
@@ -96,9 +97,16 @@ def _today():
     return datetime.now(_TPE).date()
 
 
+def _last_bar_day():
+    """夾具「最新一根」日：不晚於昨天的最近預期交易日（STK-CI-SUNDAY-FIX）。
+    直接用 `today-1` 在台北週日會得到週六；產品的預期最新交易日是週五 → staleness_days＝-1（負值）→ 依設計輸出「無法判定」。
+    週末沒有 K 棒，夾具不該造週末最新一根；與產品同源（shared.staleness，無休市日注入）。"""
+    return expected_latest_trading_day(today=_today() - timedelta(days=1))
+
+
 def _rows(n=30, mark=True):
     """合成日K；`mark` 時把最後一根收盤改成唯一標記 123.45（open/high/low 隨之落在合法範圍）。"""
-    rows = synth_rows(n, last=_today() - timedelta(days=1))
+    rows = synth_rows(n, last=_last_bar_day())
     if mark:
         rows[-1].update(open=123.0, max=124.0, min=122.0, close=float(CLOSE_MARK))
     return rows
@@ -407,7 +415,7 @@ def test_submit_calls_the_callable_exactly_once_and_draws_the_result(fw):
 @pytest.mark.parametrize("n", [15, 20, 30, 240])
 def test_y1_flat_close_finmind_has_one_rsi_sentence_and_no_unknown_reason_contradiction(fw, n):
     """Y1（R23.148）：FinMind 模式（假 finmind_get）收盤價全平且 ≥15 根：限制列只有 facts 的 RSI14 無變動句，沒有「原因未知」＋RSI14。"""
-    rows = synth_rows(n, last=_today() - timedelta(days=1))
+    rows = synth_rows(n, last=_last_bar_day())
     for r in rows:
         r.update(open=100.0, max=101.0, min=99.0, close=100.0)
     fw.data(rows)
