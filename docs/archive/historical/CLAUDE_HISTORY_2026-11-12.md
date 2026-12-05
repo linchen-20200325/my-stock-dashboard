@@ -155,3 +155,43 @@
 
 <!-- CLAUDE_HISTORY_SEGMENT:END lines=3429 -->
 
+---
+
+## 2026-12-05 追加搬入（STK-DOC-PATCH-5；取代制）
+
+> **來源與依據**：AI2 派工 STK-DOC-PATCH-5（Work c7447597632「仍需修正」2、3；GPT c7447638525；O-1339 c7443237905 非阻斷建議）；取代制——被換掉的現行文字**逐字**搬入本分冊。**base**：main `e66f7d94`（原行號指該 base）。純歷史紀錄，非現行規則。
+
+<a id="claude-hist-u5-1"></a>
+<!-- CLAUDE_HISTORY_SEGMENT:BEGIN src=.claude/agents/stock-data-integrity.md base=e66f7d94 lines=47 -->
+
+`CLAUDE.md` §1、§6、§-1.5.F 判定 3；`PROJECT_RULES.md` 第 4 節（Stop／Decision Gate）、第 13 節（Investment Domain Constitution）；`docs/DECISIONS.md` 最新 DEC；`docs/HANDOFF.md` 檔尾 Resume Checkpoint。
+
+<!-- CLAUDE_HISTORY_SEGMENT:END lines=47 -->
+
+<a id="claude-hist-u5-2"></a>
+<!-- CLAUDE_HISTORY_SEGMENT:BEGIN src=docs/BACKLOG.md base=e66f7d94 lines=279 -->
+
+| **CV1-DR-04** | Decision Required | 低 | PR-f1：`PROCESS.md` §4「merge 後存檔 STATE.md」與登記本（HANDOFF、現又有 `docs/BACKLOG.md`、`docs/HANDOFF.md`）的關係 | `PROCESS.md@f0a6c474:47`；`H:2625`；DEC-004 | blocked-on-customer（舊題，已在 handoff 分支 §5／§6） | 隨 BL-MIGRATE-1 遷移時併入；不另重送（DEC-013） |
+
+<!-- CLAUDE_HISTORY_SEGMENT:END lines=279 -->
+
+<a id="claude-hist-u5-3"></a>
+<!-- CLAUDE_HISTORY_SEGMENT:BEGIN src=docs/BACKLOG.md base=e66f7d94 lines=4 -->
+
+> `HANDOFF.md`（分支 `claude/stock-dashboard-handoff-g9dtm0`）只留 **current state／active work／next step／major blocker & decision**，
+
+<!-- CLAUDE_HISTORY_SEGMENT:END lines=4 -->
+
+<a id="claude-hist-u5-4"></a>
+<!-- CLAUDE_HISTORY_SEGMENT:BEGIN src=CLAUDE.md base=e66f7d94 lines=17 -->
+
+- **共用必讀底線（全部 Claude 角色）**：本小節＋§-2.T＋§1＋自己角色在下表列的條款。新會話、規則版本變更、有疑義或涉安全／授權時，重讀 #1199 適用原件，不能用摘要代替授權；版本未變且上下文有效時不重複讀全文（c7440766371）。平台自動注入的 CLAUDE.md 是會話啟動時的版本；在途會話收到派工單所附治理指紋（最後修改 `CLAUDE.md`／`PROCESS.md`／`PROJECT_RULES.md` 的 main commit）與本地不同時，先 `git fetch`，並從 origin/main 重讀本小節與自己角色條款，不依注入舊版行事（c7440766371：規則指紋與程式 HEAD 分開記、版本變更時重讀）。
+
+<!-- CLAUDE_HISTORY_SEGMENT:END lines=17 -->
+
+<a id="claude-hist-u5-5"></a>
+<!-- CLAUDE_HISTORY_SEGMENT:BEGIN src=PROJECT_RULES.md base=e66f7d94 lines=102 -->
+
+- **回報格式（現行；c7439171240 取代 DEC-060「≤5 行摘要＋PR 連結」之長度原則）**：完整技術／稽核證據留在 PR。落地方式：`CLAUDE.md` §-1.5 v1 第三條「自我審核」五段、第四條／v3 §04 三段式交付報告（含 §-1.5.F 判定 6 清理項目逐檔列出）、`PROCESS.md` §4 四段報告 —— **仍必須完整產出**，寫在 **PR 描述**；不另發完成回報，`PROCESS.md` §1 的 /compact 提醒不對客戶輸出（見現行 `PROCESS.md` §1「換窗與壓縮」）；真正需要客戶裁示時只保留完成裁示所需資訊。⛔ 揭露義務不減（下方限定第 4 條）。原行（含 DEC-060 引文與 2026-10-17 讀法）逐字存 [分冊 L133–L133](docs/archive/historical/CLAUDE_HISTORY_2026-11-12.md#claude-hist-u4-3)
+
+<!-- CLAUDE_HISTORY_SEGMENT:END lines=102 -->

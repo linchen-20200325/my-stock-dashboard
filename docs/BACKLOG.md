@@ -1,7 +1,7 @@
 # Backlog ＆ Decision Register
 
 > **用途**：本檔是本 repo **未完成事項的唯一持久化來源**（formal Backlog），並登記**客戶裁示**（Decision Register）。
-> `HANDOFF.md`（分支 `claude/stock-dashboard-handoff-g9dtm0`）只留 **current state／active work／next step／major blocker & decision**，
+> `HANDOFF.md`（分支 `claude/stock-dashboard-handoff-g9dtm0`；2026-10-15 建檔時來源，現況依 main 與 #1199）只留 **current state／active work／next step／major blocker & decision**， [分冊 L181–L181](archive/historical/CLAUDE_HISTORY_2026-11-12.md#claude-hist-u5-3)
 > 細項一律指向本檔。制度來源見 **DR-2026-10-15-4**。
 >
 > 建立：2026-10-15（文件編修組起草；首批自 `HANDOFF.md`「4. 待辦」Correctness 分組 AUD-C3～C16 遷入，並登記同日 Data Gap Audit 後續發現）。
@@ -276,7 +276,7 @@
 | **CV1-DR-01** | Decision Required | **高** | 合規母法「全站不產生任何直接買賣建議」（禁用語含「建議買進、應該加碼」；再平衡只做偏離提示／客觀對照／情境試算），與客戶 2026-10-15 對 Action Layer 的長期目標（明確輸出「建立第一筆部位／加碼／續抱／暫停加碼／減碼／全部退出／無法判定」）字面上衝突；另現行推播已有「汰弱／停利／暫停加碼／加碼」`suggest_action` 語意（DR-2026-10-15-1 要求重用）。客戶未裁示兩者在何範圍內何者優先。 | `docs/v2/spec/S1-6_COMPLIANCE_COPY_GUIDE.md@f0a6c474:23-25`；`H:4668`；客戶訊息 2026-10-15T13:40Z §7（本 session）；`docs/DECISIONS.md` DEC-022、DEC-045 | ~~blocked-on-customer（未送題）~~ **已裁示・結案**（2026-10-16；DR-2026-10-16-6 → `docs/DECISIONS.md` DEC-054；來源：客戶訊息 2026-10-16T16:26Z；治理 PR：#865 `f91dfb56`，main CI run 38939311066 success（2026-10-17 收尾同步補登）） | ~~整理成請示題（附總管推薦方案）；裁示前兩者皆不得被引用來推翻對方~~ 無（2026-10-16 更新：已裁示；後續一致性項見 4.1 `CV1-FU-01`～`04`） |
 | **CV1-DR-02** | Decision Required | 低 | QA 分級 C 級（文件、交接本）「自驗，不派稽核」是否仍適用；客戶 2026-10-16 要求本治理批派獨立 evidence audit，未明示是否全面取代 C 級。另：C 級「自驗」與 `CLAUDE.md` §-2 規則 5（會寫入檔案、會下結論者一律派工；調查／稽核依規則 4 多組獨立）亦有張力，而 `CLAUDE.md` 自稱凌駕全檔 | `H:58`、`H:56-95`；客戶訊息 2026-10-16T13:54Z 第 9 點；DEC-010、DEC-016 | blocked-on-customer（未送題） | 暫行取嚴（`PROJECT_RULES.md` 第 8 節）；擇時送題 |
 | **CV1-DR-03** | Decision Required | 低（切換前才需要） | 2026-10-01 常設藍圖「舊 UI 退場」三關（並行觀察 ≥2 週、先隱藏後刪檔預設不做）是否被 2026-10-13 正式切換路線取代 | `H:128`；`H:1287` 起；DEC-020 | open | 正式入口切換前送題 |
-| **CV1-DR-04** | Decision Required | 低 | PR-f1：`PROCESS.md` §4「merge 後存檔 STATE.md」與登記本（HANDOFF、現又有 `docs/BACKLOG.md`、`docs/HANDOFF.md`）的關係 | `PROCESS.md@f0a6c474:47`；`H:2625`；DEC-004 | blocked-on-customer（舊題，已在 handoff 分支 §5／§6） | 隨 BL-MIGRATE-1 遷移時併入；不另重送（DEC-013） |
+| **CV1-DR-04** | Decision Required | 低 | PR-f1：`PROCESS.md` §4「merge 後存檔 STATE.md」與登記本（HANDOFF、現又有 `docs/BACKLOG.md`、`docs/HANDOFF.md`）的關係 | `PROCESS.md@f0a6c474:47`；`H:2625`；DEC-004 | §1 讀序已調和（#1338；現行 `PROCESS.md` §1） | §4 merge 後同步義務依現行 PROCESS PR 規範逐項核對，保留 BL-MIGRATE-1／DEC-013 關聯；無新增本人問題。 [分冊 L174–L174](archive/historical/CLAUDE_HISTORY_2026-11-12.md#claude-hist-u5-2) |
 | **CV1-DR-05** | Decision Required | 低 | `docs/HANDOFF.md` 建立後，handoff 分支是否算「已安全遷移」而可刪（原裁示：HANDOFF 尚未安全遷移或有明確替代方案前不得刪除） | `H:2488-2515` 區塊；DEC-012 | open | ⛔ 本批不刪；BL-MIGRATE-1 完成後才可送題 |
 | **CV1-DR-06** | Decision Required（確認題） | 中 | Q-z39（9 項明細放哪）、Q-z40（「▸ 詳細」預設收起／展開）、Q-z41（是否採用舊分頁上限）是否已被 DR-2026-10-16-4／-5（#862）實質吸收；DR 未逐題宣告，Q-z40 未見明確對應 | `H:2259`（§6 標題）；本檔 DR-2026-10-16-4／-5；`docs/DECISIONS.md` DEC-051、DEC-052 | open（未結案） | 人工對照後向客戶確認；⛔ 勿逕寫「已裁示」 |
 | **CV1-DR-07** | Decision Required | 低 | `S1-6_COMPLIANCE_COPY_GUIDE.md` §6「待客戶確認清單」（含「燈號可否留」）與 `S2-PRD.md` §7「★ 待客戶拍板清單」各題是否已有裁示 | `docs/v2/spec/S1-6_COMPLIANCE_COPY_GUIDE.md@f0a6c474:1049`；`docs/v2/spec/S2-PRD.md@1510f3f0:557` | open | 另組逐題核對 handoff 分支是否有答；未答者整理送題 |
