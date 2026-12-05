@@ -3,8 +3,8 @@
 <!-- GOVERNANCE_SYNC_V1_2026_12_05:BEGIN -->
 > **Governance Sync V1.0｜2026-12-05（換窗必讀索引；STK-GOV-SYNC-V1）**：完整小節在 `CLAUDE.md`「Governance Sync V1.0｜2026-12-05」；此處只留索引，**逐則讀原文**（#1199 留言 ID）。
 > - 讀取次序：索引 `c7437782067` → HOT／HANDOFF r16 `c7409177475` → `c7437386712` → `c7437441352` → `c7437657106` → `c7437737655`。
-> - 驗收：O1-stock 優先做非作者獨立驗收；作者≠驗收。CI 監看／失敗分類／根因／工程稽核／日常 QA 整合驗收／研究證據整理＝D1-stock（AI2 裁定）；AI 監看≠CI PASS。
-> - ChatGPT Work 僅額外專項；文件瘦身第二階段＝WAIT-QUOTA（不取消、不改派、不假稱執行）。
+> - 驗收：O1-stock（AI2 指定）優先做非作者獨立驗收；作者≠驗收。CI 監看／失敗分類／根因／工程稽核／日常 QA 整合驗收／研究證據整理＝D1-stock（AI2 裁定）；AI 監看≠CI PASS。
+> - ChatGPT Work 僅額外專項；Work 文件瘦身第二階段為客戶指定額外專項；第二輪成果見 #1199 c7438247024，由 AI2 寫手套用；額度不足時 WAIT-QUOTA，不取消、不改派、不假稱執行。
 > - 最多三條動態施工線（等待只代表該線）；資源參考 80／15／5（Work 70／25／5，不得混成 95／5）。
 > - 跨專案：基金 SSOT（`my-Fund-dashboard` #1296）`XPROJECT-RELAY:V1`／`ACK:V1`，按 message_id 去重、無差額不留言。
 > - **不覆蓋產品藍圖、金融語意、資料權利、安全與既有 Gate**；以下 CURRENT_RESUME_SNAPSHOT 為 2026-11-09 歷史快照，最新狀態以 LIVE GitHub 與 #1199 為準。
