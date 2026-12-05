@@ -99,7 +99,7 @@
   4. **保留項（c7439171240；不因靜默而取消，不是新增出聲理由）**：依法或平台必須通知／確認者仍遵守，不隱瞞真正必要事項；緊急安全／權利／資料風險按原 Gate 立即停受影響線並處理；上拋給客戶時由 GPT（或平台強制指定會話）一次提出。
 - 已確認的 bug，若修法單一且不涉及 Decision Gate，應自行修正、測試、audit、CI，不要包裝成客戶選擇題（第 4 節反向禁令）。
 - ⚠️ **靜默與揭露義務並存**（c7439171240 取代原「原則 ≤5 行」的完成回報長度原則）：不另發完成回報，但**不豁免**下方限定第 4 條 —— 未經第二組驗證的全稱句、沒實測的部分仍須標明，落點為 PR 描述／SSOT（客戶主動查詢時的簡答亦同）。`CLAUDE.md` §-1.5 v1 第三條「代碼產出後自我審核五段呈現」、§-1.5 第四條／v3 §04 三段式交付報告（含 §-1.5.F 判定 6 清理項目逐檔列出），以及 `PROCESS.md` §1（/compact 提醒）、§4（四段報告）~~與 ≤5 行的關係見 `docs/BACKLOG.md` `CV1-DR-10`（衝突時以 `CLAUDE.md` 為準）。~~（2026-10-17 更新：`CV1-DR-10` 已由客戶裁示，暫行讀法轉為下一條正式規則，DEC-060；有意識的變更，不是漏刪）
-- **回報格式（正式；DEC-060）**：「完整技術／稽核證據留在 PR。」「對客戶的一般完成回報原則 ≤5 行。」「若真正需要客戶裁示，可超過 5 行，但只保留完成裁示所需資訊。」落地方式：`CLAUDE.md` §-1.5 v1 第三條「自我審核」五段、第四條／v3 §04 三段式交付報告（含 §-1.5.F 判定 6 清理項目逐檔列出）、`PROCESS.md` §4 四段報告 —— **仍必須完整產出**，寫在 **PR 描述**；~~對客戶的完成回報是其 ≤5 行摘要＋PR 連結；`PROCESS.md` §1 的 /compact 提醒併入完成回報的 ≤5 行內。~~ → 現行見 c7439171240：不另發完成回報，完整證據在 PR；`PROCESS.md` §1 的 /compact 提醒落在 PR／SSOT。`CLAUDE.md`、`PROCESS.md` 已依客戶授權同步加註，三檔間不再有回報格式張力（撰寫組判讀，GB 稽核複核，2026-10-17）。⛔ 揭露義務不減（下方限定第 4 條）。
+- **回報格式（現行；c7439171240 取代 DEC-060「≤5 行摘要＋PR 連結」之長度原則）**：完整技術／稽核證據留在 PR。落地方式：`CLAUDE.md` §-1.5 v1 第三條「自我審核」五段、第四條／v3 §04 三段式交付報告（含 §-1.5.F 判定 6 清理項目逐檔列出）、`PROCESS.md` §4 四段報告 —— **仍必須完整產出**，寫在 **PR 描述**；不另發完成回報，`PROCESS.md` §1 的 /compact 提醒不對客戶輸出（見現行 `PROCESS.md` §1「換窗與壓縮」）；真正需要客戶裁示時只保留完成裁示所需資訊。⛔ 揭露義務不減（下方限定第 4 條）。原行（含 DEC-060 引文與 2026-10-17 讀法）逐字存 [分冊 L133–L133](docs/archive/historical/CLAUDE_HISTORY_2026-11-12.md#claude-hist-u4-3)
 - **限定（缺一不可）**：
   1. 巡航限已指派或已核准範圍（DEC-002）；AI2 依 [PROCESS.md](PROCESS.md) §3 接續其中的獨立 READY。不得創造新需求或自行開新功能 Batch（DEC-006、DEC-015）。
   2. 巡航擴大的是「不必問客戶」，**不是「不必派工」**（DEC-001）。
@@ -225,7 +225,7 @@ Hard Output Gate 不只判斷「能不能說」，還要判斷「最少要說多
   3. **不固定高頻 `/compact`**；仍有大量未落盤 WIP 時，不得為省 token 草率壓縮。
   4. `/compact` 前先確認重要內容已進 repo：`docs/DECISIONS.md`、`docs/BACKLOG.md`、`docs/PROJECT_STATE.md`、`docs/HANDOFF.md`／Resume Checkpoint、必要正式 spec。
   5. **GitHub／repo 為 SSOT；compact summary 不得成為新的 SSOT。**
-  6. 若 context 已不安全：先完成安全交接落盤；`/compact` 後仍有規則漂移或狀態不確定，就回報「🟡 建議換新對話」。
+  6. 若 context 已不安全：先完成安全交接落盤；`/compact` 後仍有規則漂移或狀態不確定，換窗依 `PROCESS.md` §1「換窗與壓縮」與 `CLAUDE.md` Governance Sync「窗口與換窗」條件（上下文失效、反覆誤用已核規則、工具會話不可恢復；c7439095791）；客戶溝通經 GPT 一次提出，平台強制操作才由該會話提出（c7439171240、c7439366988）。舊「回報🟡建議換新對話」原文逐字存 [分冊 L140–L140](docs/archive/historical/CLAUDE_HISTORY_2026-11-12.md#claude-hist-u4-4)
   7. `/compact` 本身屬內部維護，**不向客戶回報**「正在 compact／compact 完成」；與上一條「零過程訊息」併存，同樣不得作為過程訊息輸出。
   - 與既有條文關係（撰寫組讀法，單組、未經第二組驗證）：與第 11 節（Context Lifecycle）、第 15／20 節（Handoff Save Check／Resume Checkpoint）、第 22 節（Proactive Conversation Handoff，DEC-088）**併讀、取較嚴者**。第 22 節觸發條件不變（context 仍健康時不得為形式要求換對話）；本條只補「可在安全 checkpoint 自行 `/compact`」，**不取代**第 22 節的換新對話交接。
 
@@ -1043,12 +1043,11 @@ GitHub 實況 > code／tests 實際輸出 > 正式文件 > `docs/HANDOFF.md` > `
 
 - 規範軸 PROJECT_STATE > HANDOFF（知識摘要的效力高於索引）；事實軸 HANDOFF > PROJECT_STATE（熱狀態快照較新）。兩者回答不同問題，**不牴觸**。
 - 呈現衝突：舊 helper／test／wireframe 的呈現要求 vs Presentation Contract → 以 Presentation Contract＋blueprint 為準；資料／投資／安全仍取較嚴（第 19.11 節補註）。**客戶 DEC 的呈現裁示**只有在 DEC-109 或同日前序指示（客戶 2026-10-29T15:18Z）**明確點名**處才被取代；其餘一律「**維持＋列入該頁 phase 線框待拍板**」（Presentation Contract §22），⛔ 以 AI 總管讀法推翻（2026-10-29 第二輪 QA 總管裁定；本句為本 PR 內撰寫之文字，直接改寫）。
-- ⚠️ **已知未調和**：`PROCESS.md` §1「每次任務只讀 STATE.md」與第 15 節五檔讀序衝突（`CV1-DR-04`，未裁示）。本節**不改 `PROCESS.md`**；在客戶裁示前，新 session 依第 15 節五檔清單＋`CLAUDE.md` Governance Sync 入口，`STATE.md` 只作歷史參考（撰寫組讀法，單組）。
-  - 📌 **2026-11-12 補註（上句原文一字未刪未改）**：上句所稱「未裁示」已由客戶 2026-11-12 **D2** 裁示解決——`PROCESS.md` §1 已加取代註記，讀序見下方索引。
+- ✅ **已調和（CV1-DR-04；#1338 已改現行 `PROCESS.md` §1，c7440766371）**：新 session 依第 15 節五檔清單＋`CLAUDE.md` Governance Sync 入口；現行 `PROCESS.md` §1 為 GitHub-first 五步讀序，`STATE.md` 只作歷史／相容來源、不得刪除。原「已知未調和」兩行（含 2026-11-12 補註）逐字存 [分冊 L118–L119](docs/archive/historical/CLAUDE_HISTORY_2026-11-12.md#claude-hist-u4-1)
 
 > 📌 **2026-11-12 客戶裁示 D2～D5 索引（註記；不改第 25.1～25.3 節既有條文語意；有意識的政策變更，不是漏刪；決策者 客戶）**。來源：客戶 2026-11-12 正式裁示（客戶回覆「我同意」；內容轉錄自總派工 §六）；DECISIONS 正式登錄：DEC-172（#1152 合併後補登）。
 >
-> - **D2 讀序（GitHub-first＋五檔 SSOT；現行＝事實查核優先序，Claude 啟動入口見 `CLAUDE.md` Governance Sync，c7439095791）**：① 即時 GitHub main／Open PR／Issue／CI／branches → ② 現行高位階治理（`CLAUDE.md`、`PROCESS.md`、本檔）與相關正式契約 → ③ 五檔 SSOT 中與本任務相關的最新有效部分 → ④ 最新 handoff → ⑤ 必要時才查歷史與原始 Decision。`STATE.md` 保留作歷史／相容來源，不得刪除（`PROCESS.md` §1 取代註記）。與第 15 節第 3 點、第 25.2 節事實軸同向。
+> - **D2 讀序（GitHub-first＋五檔 SSOT；現行＝事實查核優先序，Claude 啟動入口見 `CLAUDE.md` Governance Sync，c7439095791）**：① 即時 GitHub main／Open PR／Issue／CI／branches → ② 現行高位階治理（`CLAUDE.md`、`PROCESS.md`、本檔）與相關正式契約 → ③ 五檔 SSOT 中與本任務相關的最新有效部分 → ④ 最新 handoff → ⑤ 必要時才查歷史與原始 Decision。`STATE.md` 保留作歷史／相容來源，不得刪除（現行 `PROCESS.md` §1；其取代前原文見[分冊 L85–L87](docs/archive/historical/CLAUDE_HISTORY_2026-11-12.md#claude-hist-u3-2)）。與第 15 節第 3 點、第 25.2 節事實軸同向。本行取代前原文：[分冊 L126–L126](docs/archive/historical/CLAUDE_HISTORY_2026-11-12.md#claude-hist-u4-2)
 > - **D3 決策來源分類**：有可追溯原文的直接裁示才記為**客戶 Decision**；Issue 轉錄／AI 摘要／AI 研究**不得擴大原授權**，須標來源與範圍；無法確認原始裁示者標 **NOT VERIFIED**；AI 推薦與客戶已批准**分開記**。DEC-155、DEC-158～171 依來源與合併狀態**逐項查核**，不因編號新就推翻未被取代的規範（與第 25.1 節第 4 點「客戶 DEC > AI 總管內部 DEC」同向）。
 > - **D4 CI 與視覺 Gate**：`ui2-browser-gate` 是否為 required check **必須實查**，無權限者標 **NOT VERIFIED**；確認前**不得**以 CI 成功取代 required-check 設定證據、**不得**降低門檻、**不得**自行解除 `UI_VISUAL_FIDELITY_GATE`；New UI2 視覺驗收以最新正式五頁契約（DEC-142／146＋Top-Five Gate，見第 25.1 節第 5 點 R1 補註）為準；既有 Stage Gate 未解除者 **HOLD**。
 > - **D5 文件重整路線**：A 修正入口 → B 建立新骨架 → 分批 C 安全遷移；歷史 Decision、不可逆資料、Git 歷史**不得刪改**；「新增目錄方向已同意」≠「既有文件已准搬移」。
