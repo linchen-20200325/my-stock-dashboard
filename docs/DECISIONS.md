@@ -11449,9 +11449,9 @@ A1 已核准的五項（**P1 不實作行情顯示，僅註明供 P2 使用**）
 - **HOLD 不變**：六項 HOLD、DG-LIC／DG-PIT／DG-COV／DG-SCOPE、I1144-WIRING-GATE 不因本則解除（客戶原話所述的「DG-PIT單日原值用途」僅限上列單日原值用途）。
 - ⚠️ 本則由單一實作者撰寫（#1307），未經第二組獨立複驗；待非作者 QA。
 
-### DEC-230｜【正式採認（範圍嚴格限縮）、只追加、docs-only、非 QA PASS】P3 個人持股唯讀接入：專屬 L3 根目錄放置、`app_ui2.py` G4B 第四組精確例外、專屬安全守衛測試作為補償控制（產品總管建議、客戶收件確認；GPT 產品總管裁決 #1199 c7428458251 採認；總管安排撰寫；#1199 r44 comment 7415509429／HG-1315-O S6）
+### DEC-230｜【正式採認（產品技術方案採認；正式生效仍待候選原文所列最新有效規格／授權／差額追平 Gate；範圍嚴格限縮）、只追加、docs-only、非 QA PASS】P3 個人持股唯讀接入：專屬 L3 根目錄放置、`app_ui2.py` G4B 第四組精確例外、專屬安全守衛測試作為補償控制（產品總管建議、客戶收件確認；GPT 產品總管裁決 #1199 c7428458251 採認；總管安排撰寫；#1199 r44 comment 7415509429／HG-1315-O S6）
 
-> **地位：正式採認，但範圍嚴格限縮於三件事（缺一不可、不得外推）**：(i) 專屬 L3 根目錄檔 `src/services/ui2_holdings_readonly_service.py`；(ii) `app_ui2.py` 的 G4B 第四組精確 pair `("src.services.ui2_holdings_readonly_service", "run_holdings_readonly")`；(iii) P3 補償守衛測試（`tests/test_p3_holdings_*.py` 中的安全守衛）。
+> **地位：正式採認（產品技術方案採認；正式生效仍待候選原文所列最新有效規格／授權／差額追平 Gate），但範圍嚴格限縮於三件事（缺一不可、不得外推）**：(i) 專屬 L3 根目錄檔 `src/services/ui2_holdings_readonly_service.py`；(ii) `app_ui2.py` 的 G4B 第四組精確 pair `("src.services.ui2_holdings_readonly_service", "run_holdings_readonly")`；(iii) P3 補償守衛測試（`tests/test_p3_holdings_*.py` 中的安全守衛）。
 > **這不是通用繞過 Auth／VM 純度（`check_ui2_dev_not_auth`／`check_vm_purity`）的例外，不形成通用例外；其他檔案、其他 pair 一律需另案（另立 DEC＋獨立授權）。**
 > **採認的是「產品技術方案」，不是任何執行授權**：本條**不准許任何真讀**（真 OAuth、真 Google Sheet 讀取、Cloud 部署均**未**准許），不新增 Gate、不授權部署、Secrets 變更或合併。GPT 裁決原文明示「不以本裁示宣稱已正式生效或准許真讀」；其並保留候選原文明定的「最新有效規格／授權／差額追平 Gate」，且「Copy 落地、正式 DEC 與所有適用前置完成才可執行 #1315 合併」。只追加；docs-only；**非 QA PASS**。
 
