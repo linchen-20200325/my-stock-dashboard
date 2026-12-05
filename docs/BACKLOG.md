@@ -3418,3 +3418,17 @@
 | ↳ 註（更正） | AI2 更正（跨 session 訊息，非 #1199 留言）；O-1315-d c7430637185 §② | **更正**：AI2 派工原寫「6 份證據 JSON」有誤；AI2 實測（`git merge --no-commit origin/main` 於 #1313 `d67eba27`，已 abort）衝突共 6 檔＝`docs/DECISIONS.md`＋上列 **5 份** JSON，與 O-1315-d §② 預判（`git merge-tree`：DECISIONS＋5 個證據 JSON）一致；O-1325（c7432657284）以 merge-tree 重現同結果。更正來源＝AI2 實測；#1315 已合併，恢復時衝突清單須以當時實況重量 | 已更正（數量＝5） |
 
 > **仍 HOLD／NOT VERIFIED／未做（皆不變，本批無一解除）**：#1313（r36 option C）；PMI 取得權利與任何 HTTP 取得；`is_stale` 未實作；持股真讀（真 OAuth／真 Sheet／Cloud）；持股 Lens；Cloud 部署 SHA／runtime（NOT VERIFIED）；M1–M7 仍依 #1199 最新 CURRENT。本段單組撰寫，**未經非作者 QA**；不得引用為「已驗」。
+
+
+## 2026-12-05｜DEC-233 同批跟進項登記（STK-G-DEC230-EFFECTIVE；只追加；不改既有列；依據 `docs/DECISIONS.md` DEC-233、C1-G05 #1199 c7437685339 與 O-DEC230-FULL c7437695342；登記不等於施工授權、不暗示任何 Gate 已解除；本段單組撰寫，待非作者 QA）
+
+> **定位**：以下皆**非阻擋客戶本人首次真讀**（AI2 裁定，見 DEC-233 G-05／G-25），但為「持股功能宣稱交付前必須處理」的跟進項。**本段不構成動工授權（§-1）**；任何一項要動仍須新的具名派工。狀態詞：**待辦（非阻擋）**＝無處理證據；**NV**＝本段未驗。
+
+| ID | 來源 | 內容（轉述） | 狀態 |
+|---|---|---|---|
+| **P3-G05-LAUNCHER-1** | C1-G05 c7437685339；AI2 裁定（DEC-233 G-05） | 官方 viewport launcher（`wired_status_launcher`／`measure_viewport`）不支援 `HoldingsPanel` 注入（`app_ui2` 以旗標 `run_holdings_readonly`、預設關），operable 版面目前只能以 scratchpad launcher 在 fixture 下量測 | 待辦（非阻擋） |
+| **P3-G05-TABLE-1** | C1-G05 c7437685339；AI2 裁定 | 持股列改為真表格、欄名中文化屬**版面與 Copy 異動**：須先出文字線框送客戶審批（v3 §03-2 ①、Copy 規則），**目前不施工**。現況（FACT，fixture）：`hold_table_html` 只輸出 `<thead>`＋`.ui2-ht__empty`，operable 時持股以文字呈現、tbody 0 列；「只有表頭」是設計如此或 P3 未完成＝C1 NV | 待辦（非阻擋）；需客戶線框審批 |
+| **P3-G05-REALDATA-1** | C1-G05 c7437685339 NV (b) | 真實 Sheet 欄位、>6 列、長代碼名稱下的 390／1440 版面行為未量測（本次僅 6 筆合成列、單組） | NV；待辦（非阻擋） |
+| **P3-HOLD-PRIMARY-REASON-1** | O-DEC230-FULL c7437695342 G-25；AI2 裁定（DEC-233 G-25） | 💼「產業曝險／集中度」槽（`src/ui2/components/html.py` 約 L397）無條件寫入 `HOLD_PRIMARY_REASON`＝「需登入並讀取持股後才會顯示，目前尚未開放」（`shared/ui2_contract/text.py` 約 L126），**含 AUTHORIZED 已讀到持股時**，字面會誤導（已登入仍不顯示）。該槽屬另一功能、該功能確實尚未開放，故現行設計維持（`tests/test_p3_holdings_operable_consistency.py` 約 L140 斷言）；改字動 `text.py` 受 `copy_frozen` 凍結約束，**須另案依 Copy 規則（GPT 核准字樣；必要時先出草稿）**。與既有 `O1-1315-NB-8`／`P3-COPY-RESIDUAL` 同源（本列為其具體化，不取代） | 待辦（非阻擋）；Copy Gate |
+
+> **本段不改變的 HOLD／NV**：P3-LENS-SCOPE；DEC-227 六項 HOLD（列名 NV）、DG-*、I1144-WIRING-GATE；NO-MAIL；Cloud 部署 SHA／runtime（NV）；客戶本人平台操作（GCP OAuth client、Cloud secrets、`enabled`、本人登入）尚未進行。
