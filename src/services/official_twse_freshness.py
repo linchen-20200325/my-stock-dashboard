@@ -59,7 +59,7 @@ class OfficialCloseFreshness:
     """新鮮度結果（不可變）。
 
     - `status`／`is_stale`：`fresh`＝False、`stale`＝True、`undeterminable`＝**None**（⛔ 不得補成 False）。
-    - `reason`：固定原因碼（見模組常數）。`policy_detail`：L0 規則給的中文說明（追溯用；fact 非 ok 與資料日在未來時為 None）。
+    - `reason`：固定原因碼（見模組常數）。`policy_detail`：L0 規則給的中文說明（追溯用，fresh／stale 才有，可含精確天數；`undeterminable` 一律為 None——原因只看 `reason`，不帶任何天數／區間）。
     - `data_date`：fact 的資料日（fact 非 ok 為 None）。`evaluated_on`：`now` 的台北日曆日。
     - `lag_trading_days_lower`／`lag_trading_days_upper`：(資料日, 評估日] 內交易日數的下／上界（休市表完整時兩者相等；判不出來為 None）。
     - `max_lag_trading_days`：套用的上限（取自 L0 規則）。`calendar_basis`：`provided`／`none`。
@@ -124,5 +124,6 @@ def assess_official_close_freshness(fact: OfficialCloseFact, *, now: datetime,
     if verdict.status is FreshnessStatus.UNDETERMINED:
         reason = REASON_CALENDAR_UNAVAILABLE if calendar is None else REASON_CALENDAR_INCOMPLETE
         common["lag_trading_days_lower"] = common["lag_trading_days_upper"] = None      # 判不出來就不報區間，避免被當成一個數字
+        common["policy_detail"] = None       # L0 的「無法判定」說明帶「落後 X～Y 個交易日」區間；與上面清成 None 的欄位不一致，故不轉出（原因只看 `reason`）
         return OfficialCloseFreshness(status=STATUS_UNDETERMINABLE, is_stale=None, reason=reason, **common)
     raise ValueError("unexpected policy status")                                      # 有資料日時 L0 不會回 MISSING；真的來了就大聲失敗
