@@ -25,7 +25,7 @@ sandbox 內可注入 yfinance TWII (`macro_core.fetch_yf_ohlcv`)，
 只用真資料（`data_cache/twii_ohlcv.parquet` 快取，或 `fetch_twii_ohlcv` 抓 ^TWII）。**缺真資料 → 非零退出，
 不產生任何檔案**（報告／proposal／JSON 皆不寫），⛔ 不退回合成資料。`--demo`／`--synthetic` 一律拒絕
 （與 `--optimize`／`--emit-json`／`--emit-proposal` 併用時回「互斥」錯誤）；合成 ^TWII 產生器只存在於
-`tests/fixtures/synthetic_twii.py`（僅測試可載入，本腳本不得 import tests）。
+測試夾具目錄下的 `synthetic_twii.py`（僅測試可載入，本腳本不得 import tests）。
 
 執行
 ----
@@ -1076,7 +1076,7 @@ _FORMAL_OUTPUT_FLAGS = ("optimize", "emit_json", "emit_proposal")
 def _reject_synthetic_mode(args, parser) -> None:
     """`--demo`／`--synthetic` 一律拒絕（R23.177 永久 No-Fake／R23.180 S4-2 核准）。
 
-    合成 ^TWII 產生器已搬到 `tests/fixtures/synthetic_twii.py`（僅測試可載入；本腳本 ⛔ 不得 import tests）。
+    合成 ^TWII 產生器已搬到測試夾具目錄下的 `synthetic_twii.py`（僅測試可載入；本腳本 ⛔ 不得 import tests）。
     與 `--optimize`／`--emit-json`／`--emit-proposal` 併用時另給「互斥」訊息 —— 兩者都走 `parser.error`
     （exit code 2、不產生任何檔案）。
     """
@@ -1088,7 +1088,7 @@ def _reject_synthetic_mode(args, parser) -> None:
         parser.error(
             f"--demo／--synthetic 與 {' '.join(combined)} 互斥：合成資料不得產生任何正式校準產物。")
     parser.error(
-        "--demo／--synthetic 已移除：合成 ^TWII 產生器只存在於 tests/fixtures（僅測試可載入），"
+        "--demo／--synthetic 已移除：合成 ^TWII 產生器只存在於測試夾具目錄（僅測試可載入），"
         "本腳本只用真資料（data_cache 快取或 fetch_twii_ohlcv）；缺真資料時非零退出。")
 
 
