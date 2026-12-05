@@ -29,6 +29,7 @@ from shared.ui2_contract.models import (
 from shared.ui2_contract.pages import P4_MARKET, PAGE_IDS
 from tests.fixtures.ui2_fake_contract import SCENARIO_IDS  # noqa: E402
 from src.services import allocation_service, market_twii_view_service as TWS
+from src.services import tw_pmi_fact_service as PMIS
 from src.services.market_twii_view_service import TWII_SOURCE_TEXT, TwiiTrendView
 from src.services.ui2 import real_canonical as RC, real_feed as RF
 from tests.fixtures.ui2_preview_feed import get_preview_page_vm
@@ -110,6 +111,9 @@ def _feed(monkeypatch, *, card=None, kbar=None, card_exc=None, kbar_exc=None, ca
 
     monkeypatch.setattr(TWS, "get_twii_trend_view", fake_twii)
     monkeypatch.setattr(allocation_service, "get_macro_regime", lambda **kw: _regime_dict())
+    # 台灣 PMI（#1199 r02 R-5）固定注入規則內事實：⛔ 讓本檔基準隨真實 data_cache／時鐘漂移
+    from tests.test_ui2_real_feed import _pmi_view
+    monkeypatch.setattr(PMIS, "get_tw_pmi_fact", lambda **kw: _pmi_view())
     return RF.read_real_snapshot() if days is None else RF.read_real_snapshot(days=days)
 
 
@@ -848,14 +852,19 @@ def test_evidence_git_head_reads_worktree_layout(tmp_path):
 #: 本 PR 之前 `real_canonical` 的 G2F 精確白名單（main e5a429c）；本 PR 只准多 `twii_kbar_fact_of` 一個名稱。
 _G2F_RC_BEFORE = frozenset({"ERROR_CODE_RE", "RealFeedSnapshot", "RegimeFact", "TwiiFact", "exception_code",
                             "validate_regime_fact", "validate_twii_fact"})
+#: #1199 r02 R-5（台灣 PMI 讀取器）精確新增的唯一一個名稱。
+_G2F_RC_R5 = frozenset({"pmi_fact_of"})
 
 
 def test_g2f_allowlist_gained_exactly_one_pure_name():
     from tests import test_ui2_guards as G
     rc = G.G2F_IMPORT_ALLOWLIST["src.services.ui2.real_canonical"]
-    assert rc == _G2F_RC_BEFORE | {"twii_kbar_fact_of"}
+    # #1199 r02 R-5：台灣 PMI 讀取器另精確 +1 名（`pmi_fact_of`）＋1 模組（`tw_pmi_fact_service.get_tw_pmi_fact`）
+    assert rc == _G2F_RC_BEFORE | {"twii_kbar_fact_of"} | _G2F_RC_R5
     assert set(G.G2F_IMPORT_ALLOWLIST) == {"__future__", "src.services.market_twii_view_service",
-                                           "src.services.allocation_service", "src.services.ui2.real_canonical"}
+                                           "src.services.allocation_service", "src.services.ui2.real_canonical",
+                                           "src.services.tw_pmi_fact_service"}
+    assert G.G2F_IMPORT_ALLOWLIST["src.services.tw_pmi_fact_service"] == frozenset({"get_tw_pmi_fact"})
     assert G.G2F_IMPORT_ALLOWLIST["src.services.market_twii_view_service"] == frozenset({"get_twii_trend_view"})
     assert "open" in G._G2F_BANNED_NAMES                                      # `.open` 禁令未放寬
     assert callable(RC.twii_kbar_fact_of) and not hasattr(RealFeedSnapshot, "kbar_fact_of")
@@ -896,6 +905,15 @@ _BASE_VM_SHA = {
     "p4_hold": "187b6de4c3102974fdab82ddedc3ed4d1b3230fd0cf811f43a47c29449789e78",
     "p4_me": "f906e7446ee8eb6cfafcda09ffa79b527f44c2b0ad82d08ffe4407de94ee75cb",
     "p4_data": "a2adcd28c1dbbd4d9d445d673f602424b0d2047b1123ebc1c9295ae0f413f7d5",
+}
+#: #1199 r02 R-5（台灣 PMI 接入）後**只換** 📊／🗂 兩頁的基準；上方原值保留（歷史基準），其餘三頁仍比對原值。
+#: 依據（2026-12-03 實測）：origin/main a2bb6fae 上重算＝上方原值；與本分支逐欄 diff，差異**只有**
+#: 📊 頁尾「其中｜已接入畫面 2→3 項｜尚未提供 6→5 項」、🗂 首屏接入狀態／新鮮度計數、🗂 台灣 PMI 列（尚未提供→規則內＋資料日）。
+#: 6100 PMI 顯名 Copy 落地（2026-12-04）：🗂 `p4_data` 再換基準 84a0da47…→3e072194…；實測把 `real_canonical.TW_PMI_SOURCE_CREDIT` 暫設為空字串，
+#: 該頁雜湊還原為 84a0da47…（⇒ 差額只來自台灣 PMI 列說明行附加的核准顯名）；📊 `p4_market` 與其餘三頁不變。
+_BASE_VM_SHA_R5 = {
+    "p4_market": "7e311f11cc3bc00462b214c2bcaef50a3c90ba26a4d822a7abe22664d9f26f42",
+    "p4_data": "3e07219449ca5f715569b29b6f1b70be7c6bc56d846479c5fbb1659bd2a23e4c",
 }
 #: 不得被接受的「期間」（含 bool、未核准的 252、非 int 型別、邊界值）。選擇：**fail closed＝明示錯誤（ValueError），
 #: 且在觸及快取讀取（`get_twii_trend_view`）之前**；殼（shell）則把殘留的非法 session 值收斂回預設 20。
@@ -957,7 +975,7 @@ def test_default_path_is_byte_identical_to_the_pre_change_baseline(monkeypatch):
         assert html == H.kbar_chart_html(get_real_page_vm(P4_MARKET, b).context.kbar)
     snap = _feed(monkeypatch)
     from tests.fixtures.ui2_vm_repr_baseline import legacy_repr          # No-Fake S3：補回已移除的兩個恆值欄位後，仍與原封不動的舊基準逐位相同
-    assert {p: _sha(legacy_repr(get_real_page_vm(p, snap))) for p in PAGE_IDS} == _BASE_VM_SHA
+    assert {p: _sha(legacy_repr(get_real_page_vm(p, snap))) for p in PAGE_IDS} == {**_BASE_VM_SHA, **_BASE_VM_SHA_R5}
 
 
 @pytest.mark.parametrize("days", [60])
@@ -1319,4 +1337,4 @@ def test_g9_and_g2f_guards_stay_green_and_the_allowlist_is_untouched():
         assert G.check_l5_service_reads(path.read_text(encoding="utf-8"), path.relative_to(G.ROOT).as_posix()) == []
     feed = G.FEED_FILES[0].read_text(encoding="utf-8")
     assert G.check_feed_boundary(feed) == []
-    assert G.G2F_IMPORT_ALLOWLIST["src.services.ui2.real_canonical"] == _G2F_RC_BEFORE | {"twii_kbar_fact_of"}
+    assert G.G2F_IMPORT_ALLOWLIST["src.services.ui2.real_canonical"] == _G2F_RC_BEFORE | {"twii_kbar_fact_of"} | _G2F_RC_R5

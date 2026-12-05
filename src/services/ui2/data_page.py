@@ -45,7 +45,7 @@ ITEM_STATES = frozenset({S_IN_RULE, S_STALE, S_MISSING, S_UNAVAILABLE, S_NOT_EVA
 #: ⛔ 台股卡與日 K 不算兩個 dataset（K 線屬 `twii`）。接入新項目＝改這裡＋`freshness_states` 同步（`counts_from_states` 雙向驗證）。
 FRESHNESS_ITEMS: tuple[tuple[str, str | None], ...] = (
     ("twii", "twii"), ("foreign_flow", None), ("margin", None), ("m1b_m2", None),
-    ("pmi", None), ("sector_flow", None), ("regime", "regime"), ("fundamental", None),
+    ("pmi", "pmi"), ("sector_flow", None), ("regime", "regime"), ("fundamental", None),
 )
 WIRED_ITEM_KEYS = frozenset(k for k, fact in FRESHNESS_ITEMS if fact is not None)
 

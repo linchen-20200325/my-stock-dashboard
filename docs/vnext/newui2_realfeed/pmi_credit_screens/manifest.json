@@ -1,0 +1,38 @@
+[
+ {
+  "file": "pmi_detail_st1.59.2_390.png",
+  "sha256": "35b2dee5d98c868e43456eaff01a6294195cd91e155b9f6f42d960a158aee151",
+  "streamlit": "1.59.2",
+  "viewport_width": "390"
+ },
+ {
+  "file": "pmi_detail_st1.59.2_1280.png",
+  "sha256": "b6668c7306e2571b4f55bc5eea8dc5591a448129c9b233b82026e1338a88af3b",
+  "streamlit": "1.59.2",
+  "viewport_width": "1280"
+ },
+ {
+  "file": "pmi_detail_st1.59.2_1440.png",
+  "sha256": "8b81b8c7b9ee0fef7ec78ef8ef6a753698e75acd93cb179500bca88f0c69525f",
+  "streamlit": "1.59.2",
+  "viewport_width": "1440"
+ },
+ {
+  "file": "pmi_detail_st1.56.0_390.png",
+  "sha256": "6ab6413e24de420c6a674f924d559cd9888ffe1a048d1b3ff07c79fa4eac6129",
+  "streamlit": "1.56.0",
+  "viewport_width": "390"
+ },
+ {
+  "file": "pmi_detail_st1.56.0_1280.png",
+  "sha256": "16b5c1b21c5baf4aa57960df5b097aa69b3f45658d25ca46bbd8355888b676a3",
+  "streamlit": "1.56.0",
+  "viewport_width": "1280"
+ },
+ {
+  "file": "pmi_detail_st1.56.0_1440.png",
+  "sha256": "e3b3bba4f9c26d91b91844e70d4688d07af9b486064cfe950f019c3de334df4c",
+  "streamlit": "1.56.0",
+  "viewport_width": "1440"
+ }
+]

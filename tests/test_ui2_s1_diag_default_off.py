@@ -392,6 +392,9 @@ def test_t6_failure_output_never_contains_url_key_or_canary(req, exc):
     at.button(key=BTN).click().run(timeout=60)
     assert not at.exception
     text = _all_text(at)
+    # 🗂「各項明細」台灣 PMI 列依客戶核准帶來源顯名（含網址純文字）：只剔除**那一整段核准字樣**（恰此一段）再查，其餘 URL／canary 檢查不放寬。
+    from shared.ui2_contract.tw_pmi_credit import TW_PMI_SOURCE_CREDIT
+    text = text.replace(TW_PMI_SOURCE_CREDIT, "")
     for bad in ("FAKE_CANARY", "http://", "https://", "Traceback", "boom", "X-API-Key"):
         assert bad not in text.replace('xmlns="http://www.w3.org/2000/svg"', ""), bad
     assert D.DiagStatus.FAILED.value in _diag_block(at)
