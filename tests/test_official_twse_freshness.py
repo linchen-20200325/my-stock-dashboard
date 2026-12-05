@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import ast
 import dataclasses
+import re
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
@@ -14,7 +15,7 @@ from types import SimpleNamespace
 import pytest
 
 import src.services.official_twse_freshness as fr
-from shared.freshness_policy import DAILY_MAX_LAG_TRADING_DAYS
+from shared.freshness_policy import DAILY_MAX_LAG_TRADING_DAYS, FreshnessStatus, FreshnessVerdict, assess_daily
 from shared.trading_days import CalendarSets
 from src.services.official_twse_cache_fact_service import (
     FACT_INVALID, FACT_MISSING, FACT_OK, OfficialCloseFact, get_official_close_fact,
@@ -219,6 +220,82 @@ class TestEndToEndWithTheRealCacheReader:
         assert (r.status, r.is_stale, r.reason, r.fact_reason) == (STATUS_UNDETERMINABLE, None, REASON_FACT_MISSING, "cache_missing")
 
 
+# ═════════════════════ undeterminable 的 policy_detail 不得帶天數／區間（O-1318 建議①）═════════════════════
+_DAY_COUNT_WORDS = ("落後", "個交易日", "上限", "～")
+_RANGE_RE = re.compile(r"\d+\s*[～~\-–]\s*\d+")
+
+
+def _undeterminable_cases() -> list[tuple[str, OfficialCloseFreshness]]:
+    """涵蓋所有 undeterminable 路徑：fact 非 ok（missing／invalid）、資料日在未來、休市表取不到、未涵蓋年度、區間內有無法分類日。"""
+    return [
+        ("fact_missing", assess_official_close_freshness(OfficialCloseFact(state=FACT_MISSING, reason="cache_missing"), now=at(FRI), calendar=cal())),
+        ("fact_invalid", assess_official_close_freshness(OfficialCloseFact(state=FACT_INVALID, reason="bad_schema"), now=at(FRI), calendar=None)),
+        ("future_complete", assess(WED, at(TUE), cal(), use_cal=False)),
+        ("future_no_calendar", assess(WED, at(TUE), None, use_cal=False)),
+        ("calendar_unavailable", assess(MON, at(FRI), None, use_cal=False)),
+        ("calendar_year_not_covered", assess(MON, at(FRI), cal(years=(2029,)))),
+        ("calendar_unclassified_day", assess(MON, at(FRI), cal(unclassified=[WED]))),
+    ]
+
+
+class TestUndeterminablePolicyDetailCarriesNoNumbers:
+    @pytest.mark.parametrize("label,r", _undeterminable_cases(), ids=[c[0] for c in _undeterminable_cases()])
+    def test_policy_detail_is_none_and_never_a_day_count_or_range(self, label, r):
+        assert r.status == STATUS_UNDETERMINABLE and r.is_stale is None, label
+        assert (r.lag_trading_days_lower, r.lag_trading_days_upper) == (None, None), label       # 欄位與文字必須一致
+        assert r.policy_detail is None, label
+        text = r.policy_detail or ""
+        assert not _RANGE_RE.search(text) and not any(w in text for w in _DAY_COUNT_WORDS), label
+
+    def test_the_cases_cover_every_undeterminable_reason(self):
+        assert {r.reason for _, r in _undeterminable_cases()} == {REASON_FACT_MISSING, REASON_FACT_INVALID, REASON_DATA_DATE_IN_FUTURE,
+                                                                  REASON_CALENDAR_UNAVAILABLE, REASON_CALENDAR_INCOMPLETE}
+
+    def test_negative_control_the_l0_text_really_carries_the_range_for_the_same_inputs(self):
+        """證明上面的斷言不空洞：同一組輸入下 L0 自己的說明確實含「落後 X～Y 個交易日」，是本檔把它拿掉的。"""
+        for calendar in (None, cal(years=(2029,)), cal(unclassified=[WED])):
+            v = assess_daily(MON, today=FRI, calendar=calendar, calendar_kind="twse")
+            assert v.status is FreshnessStatus.UNDETERMINED
+            assert _RANGE_RE.search(v.reason) and "落後" in v.reason and "個交易日" in v.reason
+
+    def test_fresh_and_stale_still_carry_the_exact_day_count(self):
+        fresh, stale = assess(MON, at(WED, 10)), assess(MON, at(FRI))
+        assert "落後 2 個交易日" in fresh.policy_detail                 # 精確計數：fresh 保留
+        assert "落後 4 個交易日" in stale.policy_detail                 # stale 保留
+        partial = assess(MON, at(THU), None, use_cal=False)             # 區間法判出 fresh：仍照 L0 原文
+        assert partial.status == STATUS_FRESH and "落後至多 3 個交易日" in partial.policy_detail
+
+
+# ═════════════════════ 最後防線與結果物件的 calendar_basis 檢查（O-1318 建議②）═════════════════════
+def _run_with_fake_policy(mod, status):
+    """讓 `mod.assess_daily` 回傳指定狀態（L0 在有資料日時不會回 MISSING；這裡強制它回，驗最後防線）。"""
+    real = mod.assess_daily
+    mod.assess_daily = lambda *a, **k: FreshnessVerdict(status, None, "trading_day", None, "fake", FRI)
+    try:
+        return mod.assess_official_close_freshness(ok_fact(MON), now=at(FRI), calendar=cal())
+    finally:
+        mod.assess_daily = real
+
+
+class TestLastDefences:
+    def test_an_unexpected_policy_status_fails_loudly(self):
+        with pytest.raises(ValueError, match="unexpected policy status"):
+            _run_with_fake_policy(fr, FreshnessStatus.MISSING)
+
+    def test_the_fake_policy_helper_restores_the_real_function(self):
+        real = fr.assess_daily
+        with pytest.raises(ValueError):
+            _run_with_fake_policy(fr, FreshnessStatus.MISSING)
+        assert fr.assess_daily is real
+
+    @pytest.mark.parametrize("bad", ["", "PROVIDED", "unknown", None, 0])
+    def test_an_unknown_calendar_basis_cannot_be_constructed(self, bad):
+        with pytest.raises(ValueError, match="calendar_basis"):
+            OfficialCloseFreshness(status=STATUS_FRESH, is_stale=False, reason=REASON_WITHIN_LIMIT, evaluated_on=TUE, calendar_basis=bad)
+        ok = OfficialCloseFreshness(status=STATUS_FRESH, is_stale=False, reason=REASON_WITHIN_LIMIT, evaluated_on=TUE, calendar_basis=CALENDAR_PROVIDED)
+        assert ok.calendar_basis == CALENDAR_PROVIDED
+
+
 # ═════════════════════ 範圍守衛（不接 UI2、不連網、不取時鐘）═════════════════════
 def _imports(rel: str) -> set[str]:
     out: set[str] = set()
@@ -314,9 +391,34 @@ def _s_naive_rejected(mod) -> bool:
     return False
 
 
+def _s_no_range_detail(mod) -> bool:
+    for calendar in (None, cal(years=(2029,)), cal(unclassified=[WED])):
+        r = mod.assess_official_close_freshness(ok_fact(MON), now=at(FRI), calendar=calendar)
+        if r.status != "undeterminable" or r.policy_detail is not None or _RANGE_RE.search(r.policy_detail or ""):
+            return False
+    return True
+
+
+def _s_last_defence(mod) -> bool:
+    try:
+        _run_with_fake_policy(mod, FreshnessStatus.MISSING)
+    except ValueError:
+        return True
+    return False
+
+
+def _s_calendar_basis_checked(mod) -> bool:
+    try:
+        mod.OfficialCloseFreshness(status="fresh", is_stale=False, reason="within_lag_limit", evaluated_on=TUE, calendar_basis="bogus")
+    except ValueError:
+        return True
+    return False
+
+
 _SCENARIOS = {"calendar_used": _s_calendar_used, "undeterminable_none": _s_undeterminable_stays_none, "future": _s_future_data,
               "non_ok": _s_non_ok_fact, "taipei_day": _s_taipei_day, "stale": _s_stale_detected, "incomplete": _s_incomplete_calendar,
-              "naive": _s_naive_rejected}
+              "naive": _s_naive_rejected, "no_range_detail": _s_no_range_detail, "last_defence": _s_last_defence,
+              "calendar_basis_checked": _s_calendar_basis_checked}
 
 
 class TestFreshnessMutations:
@@ -345,6 +447,11 @@ class TestFreshnessMutations:
         ("incomplete_not_distinguished", "incomplete", "REASON_CALENDAR_UNAVAILABLE if calendar is None else REASON_CALENDAR_INCOMPLETE",
          "REASON_CALENDAR_UNAVAILABLE"),
         ("naive_now_accepted", "naive", " or now.tzinfo is None or now.utcoffset() is None", ""),
+        ("undeterminable_policy_detail_leaks_the_range", "no_range_detail", 'common["policy_detail"] = None', "pass"),
+        ("last_defence_removed", "last_defence", 'raise ValueError("unexpected policy status")',
+         "return OfficialCloseFreshness(status=STATUS_FRESH, is_stale=False, reason=REASON_WITHIN_LIMIT, **common)"),
+        ("calendar_basis_check_removed", "calendar_basis_checked",
+         '        if self.calendar_basis not in (CALENDAR_PROVIDED, CALENDAR_NONE):\n            raise ValueError("unknown calendar_basis")\n', ""),
     ])
     def test_removing_a_defence_turns_the_scenario_red(self, label, scenario, old, new):
         name = f"fresh_mutant_{label}"

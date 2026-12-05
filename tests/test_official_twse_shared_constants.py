@@ -14,6 +14,9 @@ import pytest
 import shared.official_twse_cache_constants as shared_const
 import src.data.stock.official_cache_store as store
 import src.services.official_twse_cache_fact_service as fact
+import src.services.official_market_day_service as market_day
+import src.services.official_pmi_cache_fact_service as pmi_fact
+import src.services.official_pmi_cache_producer as pmi_producer
 import src.services.official_twse_cache_producer as producer
 from tests._official_twse_testkit import drop_mutant, load_mutant
 
@@ -35,6 +38,36 @@ class TestSharedValuesEqualTheExistingCopies:
 
     def test_the_other_copies_keep_their_values_for_the_record(self):
         assert producer.PUBLISH_AFTER_TAIPEI_HOUR == 17 and producer.FIRST_WEEKEND_WEEKDAY == 5 and store.LEDGER_MAX_ENTRIES == 30
+
+
+# 範圍外三份台北偏移副本（受各自 import 形狀鎖／守衛拘束，本檔只讀、不改它們）：以等值測試釘住，不讓它們與 shared 悄悄漂移。
+_OUT_OF_SCOPE_COPIES = {"official_market_day_service": market_day, "official_pmi_cache_fact_service": pmi_fact,
+                        "official_pmi_cache_producer": pmi_producer}
+_BOUNDARY_INSTANTS = (datetime(2030, 3, 5, 15, 59, 59, tzinfo=timezone.utc), datetime(2030, 3, 5, 16, 0, 0, tzinfo=timezone.utc),
+                      datetime(2030, 12, 31, 15, 59, 59, tzinfo=timezone.utc), datetime(2030, 12, 31, 16, 0, 0, tzinfo=timezone.utc))
+
+
+class TestOutOfScopeCopiesStayEqualToShared:
+    @pytest.mark.parametrize("name", sorted(_OUT_OF_SCOPE_COPIES))
+    def test_the_offset_hours_and_utcoffset_equal_shared(self, name):
+        mod = _OUT_OF_SCOPE_COPIES[name]
+        assert mod.TAIPEI_UTC_OFFSET_HOURS == shared_const.TAIPEI_UTC_OFFSET_HOURS == 8
+        assert mod._TAIPEI_TZ.utcoffset(None) == shared_const.TAIPEI_TZ.utcoffset(None) == timedelta(hours=8)
+        assert mod._TAIPEI_TZ == shared_const.TAIPEI_TZ
+
+    @pytest.mark.parametrize("name", sorted(_OUT_OF_SCOPE_COPIES))
+    def test_the_same_utc_instant_lands_on_the_same_taipei_day_including_the_1600_boundary(self, name):
+        mod = _OUT_OF_SCOPE_COPIES[name]
+        for instant in _BOUNDARY_INSTANTS:
+            assert instant.astimezone(mod._TAIPEI_TZ).date() == instant.astimezone(shared_const.TAIPEI_TZ).date(), (name, instant)
+        # 日界本身：15:59:59 仍是前一個台北日，16:00:00 起算下一個台北日
+        before, after = _BOUNDARY_INSTANTS[0], _BOUNDARY_INSTANTS[1]
+        assert before.astimezone(mod._TAIPEI_TZ).date().isoformat() == "2030-03-05"
+        assert after.astimezone(mod._TAIPEI_TZ).date().isoformat() == "2030-03-06"
+
+    def test_the_three_copies_agree_with_each_other(self):
+        offsets = {m._TAIPEI_TZ.utcoffset(None) for m in _OUT_OF_SCOPE_COPIES.values()}
+        assert offsets == {shared_const.TAIPEI_TZ.utcoffset(None)}
 
 
 class TestSharedFileIsAPureConstantsModule:
