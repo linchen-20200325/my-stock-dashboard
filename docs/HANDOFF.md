@@ -33,7 +33,7 @@
 
 > 📌 **2026-11-12 REORG3C-REF-SYNC（舊標題與歷史原文不改）**：本節的「現行，2026-10-22」僅為當時命名與分工規則，不代表其下 2026-10／11 舊接手快照仍有效；新對話請先即時驗證 GitHub，再讀**本檔最末尾**最新有效 Safe Handoff／Resume Checkpoint，並核對正式 DECISIONS／BACKLOG／PROJECT_STATE。早期 Safe Handoff 已部分逐字搬至 `docs/archive/historical/HANDOFF_HISTORY_2026-11-12.md`，其餘保留段亦是時點紀錄；依 DEC-172 D2、DEC-173 Q1／Q6 與客戶 REORG3C-REF-SYNC 授權。
 
-> 依客戶 2026-10-22 裁示（DEC-068），本檔改為**短版交接**：只保存 current active work、blocker、next safe point、必要的 main／PR／CI 狀態。完整專案知識見 `docs/PROJECT_STATE.md`；未完成工作見 `docs/BACKLOG.md`；新對話啟動程序見 `PROJECT_RULES.md` 第 15 節。**現況以本節與 GitHub 為準。**
+> 依客戶 2026-10-22 裁示（DEC-068），本檔改為**短版交接**：只保存 current active work、blocker、next safe point、必要的 main／PR／CI 狀態。完整專案知識見 `docs/PROJECT_STATE.md`；未完成工作見 `docs/BACKLOG.md`；新對話啟動入口見 `CLAUDE.md` Governance Sync（`PROJECT_RULES.md` 第 15 節是入口之後的程序本文）。**現況以本節與 GitHub 為準。**
 
 > 2026-11-02 的 Freeze、Architecture、Semantic Correction 歷次交接在歷史分冊；裁示依 DEC-122～124。#997 稽核 m3 對 #996 逐字紀錄的更正可查[此版原文](https://github.com/linchen-20200325/my-stock-dashboard/blob/282983fa869a2dbd25f0401cf0338667dcc7545d/docs/HANDOFF.md#L34-L38)。下表既有必讀規則仍適用。
 
@@ -41,7 +41,7 @@
 
 > 📌 **2026-11-03 presentation 規格入口（DEC-128，append）**：**先讀 `docs/vnext/NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md` 與 `docs/DECISIONS.md` DEC-128**——它們是 New UI2 presentation 的唯一有效讀法（四頁 Human UI 不顯示完整 L2／L3、完整診斷集中 👤 資料健康度、UI VM ≠ Decision Digest）；⛔ 依舊 Wireframes L2／L3 expander 施工。
 
-> 📌 **新永久規則（2026-11-03，DEC-126）**：**多元解法與最小成本決策規則**＝`PROJECT_RULES.md` **第 29 節**。一句話：遇到問題先在內部比較 ≥3 個方案、選 Minimum Sufficient Path，不得在同一路徑原地試錯或用更高模型／更多 Token 掩蓋錯誤路徑；僅 6 種情形才回報客戶 3 方案（須附推薦）。**新 session 先讀 `PROJECT_RULES.md` 第 29 節**（原文逐字見 `docs/DECISIONS.md` DEC-126）。本段僅為索引，非規格 SSOT。
+> 📌 **新永久規則（2026-11-03，DEC-126）**：**多元解法與最小成本決策規則**＝`PROJECT_RULES.md` **第 29 節**。一句話：遇到問題先在內部比較 ≥3 個方案、選 Minimum Sufficient Path，不得在同一路徑原地試錯或用更高模型／更多 Token 掩蓋錯誤路徑；僅 6 種情形才回報客戶 3 方案（須附推薦）。**啟動入口見 `CLAUDE.md` Governance Sync；第 29 節是入口之後的程序本文**（原文逐字見 `docs/DECISIONS.md` DEC-126）。本段僅為索引，非規格 SSOT。
 
 ### 📌 Resume Checkpoint 索引（歷史；原標「現行」，啟動讀序現行見 `CLAUDE.md` Governance Sync；2026-10-29 Phase 1 SSOT Reset／Contract Freeze；DEC-086 欄位＋DEC-109 索引要求）
 
@@ -108,7 +108,7 @@
 - 開任何 Stage 前先讀 `PROJECT_RULES.md` **第 23 節**：新發現分 P0／P1／P2；P0 可插隊、P1 依主線排程、**P2 只能登記不得插隊**；不阻擋主線者只進 BACKLOG、不開新 Stage；不取代既有安全 Gate（以該節原文為準）。
 
 **交接治理教訓（2026-10-27，AI 總管；單組，未獨立驗證）**：
-- `CLAUDE.md` §-2：總管**所有寫入都派子代理**並自己複驗回報；子代理也會錯、過度自信（AB-1 WIP 即為未驗證草稿）。
+- `CLAUDE.md` §-2：依 §-2.T 第 4 條，簡單任務總管直接施工、複雜任務才派子代理（原「所有寫入都派子代理」已收斂）；規則 3／6 複驗不變，總管自己複驗回報；子代理也會錯、過度自信（AB-1 WIP 即為未驗證草稿）。
 - 沙箱缺 `markdown_it`：fast lane 須 deselect 1 項（待 CI 實跑）。
 - 推送只用一般 push（不 force；分類器會拒絕 force）；遠端分支可能在 squash merge 後殘留舊歷史 → 以 `git merge -s ours origin/<branch>` 對齊，不用 force。
 

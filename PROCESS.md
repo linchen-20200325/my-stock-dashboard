@@ -38,6 +38,7 @@
 - **環境與效能**：限用 .py 腳本（禁 .ipynb），維護 requirements.txt。必須確保 st.cache_data 的正確使用以優化 Streamlit 效能。
     - ⭐ **2026-08-27 v3 補註（本條原文一字未刪未改）**：`CLAUDE.md §-1.5.D`（v3）§00 前端/UI 組要求「**固定 3 欄自適應網格、防重繪 st.form 與 Checkbox Gate 延遲載入**」，§03-1 把三者列入**內部自決**。與本條**同向互補**：**gate 擋的是「執行」，cache 擋的是「重算」，兩者都不能省。** ⚠️ **關鍵邊界**：**把一個分頁改排成 3 欄網格＝版面佈局異動 → 落在 v3 §03-2 ①，必須先出線框草稿送客戶**；**不得**引用「Checkbox Gate 屬內部自決」去夾帶版面重排 —— §03-1 自決的是「**要不要用 gate 把重運算擋在點擊之後**」（畫面結構不變），§03-2 ① 管的是「**畫面長什麼樣**」。**手段自決，版面問客戶。** ⚠️ **v3 的「基準 Streamlit 1.56」不寫進本檔**：依 `CLAUDE.md §8.2.A.0` 規則 4，會漂移的量測值不釘死在治理文件，**現場讀 `requirements.txt`**（由 `tests/test_macro_v2_tab.py::TestStreamlitFloorCompatibility` 反解並守衛）。詳見 `CLAUDE.md §-1.5.F` 判定 5 與判定 7。
 - **PR 規範**：請直接 merge PR + 存檔 (STATE.md) 與同步 ARCHITECTURE.md、SPEC.md。
+    - 📌 **2026-12-05 現行註（本條原文未改）**：merge 依現行 Merge Gate：同 head 非作者 QA PASS＋同 head CI 綠＋squash 且 sha pin；具名 Gate 不降（c7431817051；`CLAUDE.md` §-1.5.A-6；`PROJECT_RULES.md` 第 35.2 節）。
 - ~~**跳 PR 直推例外 (Skip-PR Whitelist)**：以下三類改動可走 scripts/quick_merge.sh 直推主分支，免 PR：~~ ⛔ **2026-11-12 起不再有效（D1 廢除，見下方 📌）**
 
     ~~1.STATE.md / CLAUDE.md / 程式註解 / typo 修正~~
