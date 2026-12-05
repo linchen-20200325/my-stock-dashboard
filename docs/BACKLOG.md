@@ -3311,3 +3311,9 @@
 
 > **仍 HOLD／NOT VERIFIED／未做（皆不變，本批無一解除）**：Cloud 部署 SHA／Main file／entrypoint／runtime（NOT VERIFIED）；切換與回退 R1～R4（NOT RUN）；DEC-185 三支停用 workflows；`data_cache/metadata.json` 自述各資料集最後更新（`twii_ohlcv`／`finmind_inst`／`finmind_margin`＝2026-11-09；`finmind_m1m2`＝2026-09-01〔`fetch_outcome=NO_NEW_DATA`〕；`tw_pmi`＝2026-10-01〔`fetch_outcome=UNDETERMINED`〕）——**僅檔內自述，非現行健康證明**；FinMind／Yahoo 衍生值公開顯示與保存、`export_db.yml`、官方 CSV 取得、真持股／OAuth／Sheet／Secrets、正式 LINE、付費 AI／Provider／production caller、#1237 NAS（HOLD merge／部署）、公開 Copy 客戶保留。
 > 本段單組撰寫，**未經非作者 QA**；不得引用為「已驗」。
+
+## 2026-12-05｜P1-PMI-CLAIM-CROSS-TMPDIR-1 登記（只追加；不改既有列；依據 #1317 的獨立 QA（O-1317）K2 實測與任務 STK-1317-FOLLOWUP；登記不等於施工授權；本段單組撰寫，非 QA PASS）
+
+| ID | 狀態 | 內容與邊界 | 依據 |
+|---|---|---|---|
+| **P1-PMI-CLAIM-CROSS-TMPDIR-1** | **BACKLOG 登記，不構成動工授權**（§-1）；觸發條件＝**實作任何 PMI HTTP 取得之前** | 6100 PMI producer 的每日 claim 檔放在系統暫存目錄（`tempfile.gettempdir()`，受 `TMPDIR` 影響），**不同 `TMPDIR`／不同 runner／不同容器的行程各有自己的 claim 空間、彼此不互斥**，即使共用同一個資料目錄。O-1317 K2 實測（轉述自 QA 回報，本登記未重現）：4 個行程共用同一資料目錄、暫存目錄各自不同時，同一台北日 transport 被呼叫 2 次，「每台北日最多 1 次」不成立。**現況不構成風險**：目前沒有任何真 transport 與取得路徑（無 HTTP client、無 CLI、無 workflow 呼叫；transport 只是測試注入點，另有未接線守衛）。**日後實作 HTTP 取得前必補跨 runner 互斥**（例如以資料目錄內帳本的原子寫入，或 repo 層級排他機制；設計不在本批）。已於 `src/services/official_pmi_cache_producer.py` 檔頭「據實限制」段落明文寫入（只改 docstring，零邏輯變更） | #1317；O-1317 K2；STK-1317-FOLLOWUP；`src/services/official_pmi_cache_producer.py` 檔頭 |
