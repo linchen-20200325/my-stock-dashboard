@@ -17,8 +17,9 @@
 | 已授權、0 列  | `T.TEXT_MISSING_NOT_READY`（⛔ 不寫「0 檔」「沒有持股」） |
 | 已授權、有列  | 無狀態字樣（值由呼叫端依 OK 態呈現）   |
 
-⚠️ **DRAFT 字樣**：下方所有 `DRAFT_*` 常數是新增的原因句／按鈕字樣，**尚未經客戶審核**（A-8／v3 §03-2 ①），
-不得當成已核准字樣；PR 描述須逐條列出待審。預設流程（沒有授權介入、`holdings=None`）**不顯示**任何 `DRAFT_*`。
+⚠️ **DRAFT_* 字樣**：下方 19 項 `DRAFT_*` 常數（`DRAFT_TEXTS`）已由 GPT 產品總管 c7428458251 §B 核准（2026-12-05）。
+常數名保留 `DRAFT_` 前綴，只因改名牽動多處 caller 與守衛；凍結測試見 `tests/test_p3_holdings_copy_frozen.py`
+（改字樣須重新取得核准，不得只改測試）。預設流程（沒有授權介入、`holdings=None`）**不顯示**任何 `DRAFT_*`。
 """
 from __future__ import annotations
 
