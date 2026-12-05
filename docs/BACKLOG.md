@@ -3337,7 +3337,7 @@
 
 ### B. #1318（FMTQIK 新鮮度判定）— O-1318 c7430378584、r65 c7430388935
 
-#1318 已 Ready＋squash → main `1c1db970`（r65）；O1 建議中範圍外台北偏移副本、unexpected policy raise 無測試、undeterminable 時 `policy_detail` 帶天數區間三項，由 #1324 處理（AI2 r65 標「UI 接線前必處理」）。
+#1318 已 Ready＋squash → main `1c1db970`（r65 c7430388935）。r65 原文：O1 建議「入 BACKLOG」三項——範圍外台北偏移副本未釘、unexpected policy status raise 無測試、undeterminable 時 `policy_detail` 仍帶天數區間；**其中只有 `policy_detail` 一項標「UI接線前必處理」**，r65 未說明由何 PR 處理。三項後續是否已處理，另依 O-1324（c7430934064／c7431168966）對 #1324 的驗收與合併 diff（#1324 → main `5ed02f83`），見下表各列。
 
 | ID | 來源 | 內容（轉述） | 狀態 |
 |---|---|---|---|
@@ -3413,7 +3413,8 @@
 
 | ID | 來源 | 內容（轉述） | 狀態 |
 |---|---|---|---|
-| **P1-1313-RESUME** | AI2 派工 STK-G-BACKLOG2 第 6 項（跨 session 訊息；#1199 對應原文 NV）；r64 c7430079894（#1313 依 r36 選 C 精確 HOLD，恢復條件照 r36 §1）；GPT r36 c7408565019；O-1315-d c7430637185 §② | #1313（d67eba27，Draft）**仍依 r36 option C 精確 HOLD**（真值／新 head 端到端 NV，不 Ready／merge）。**r36 HOLD 解除時須**：(1) 併 main；(2) 以 `tests/ui2_viewport/measure_viewport.py` 及 `official_market_day_optin_tools` **正式重產 5 份證據 JSON（禁手合）**：`docs/vnext/newui2_batch3b_fixture/viewport_measurements_fixture_driven.json`、`docs/vnext/newui2_batch3b_fixture/viewport_measurements_fixture_driven_streamlit156.json`、`docs/vnext/newui2_realfeed/viewport_measurements.json`、`docs/vnext/newui2_realfeed/viewport_measurements_streamlit156.json`、`docs/vnext/newui2_realfeed/official_market_day_optin_measurements.json`（路徑前綴 `docs/vnext/` 為本登記依 `git ls-files` 補全）；(3) `docs/DECISIONS.md` 的 DEC-229／DEC-230 文字衝突解法＝**兩段並存、229 在前、230 在後**（兩邊都在檔尾追加 DEC-228 之後；僅文字衝突，非編號衝突） | BACKLOG；#1313 仍 HOLD |
-| ↳ 註（更正） | AI2 更正（跨 session 訊息，非 #1199 留言）；O-1315-d c7430637185 §② | **更正**：AI2 派工原寫「6 份證據 JSON」有誤；AI2 實測（`git merge --no-commit origin/main` 於 #1313 `d67eba27`，已 abort）衝突共 6 檔＝`docs/DECISIONS.md`＋上列 **5 份** JSON，與 O-1315-d §② 預判（`git merge-tree`：DECISIONS＋5 個證據 JSON）一致。更正來源＝AI2 實測；本登記未重現。#1315 已合併，恢復時衝突清單須以當時實況重量 | 已更正（數量＝5；實測來源 AI2） |
+| **P1-1313-RESUME（a）r36 恢復條件**（原文） | GPT r36 c7408565019 §1；AI2 r64 c7430079894（#1313 依 r36 選 C 精確 HOLD，恢復條件照 r36 §1） | #1313（d67eba27，Draft）**選 C＝現階段精確 HOLD，不是永久放棄**；真值與新 head 端到端仍 NV，不能 Ready／merge。**恢復條件（r36 原文）**：「具體合法非hosted原授權環境可用，或真正新增且經原權利/安全Gate批准的隔離測試環境（包含是否屬核准用途、正常TLS、可驗證未消耗限額）；無新證據不派探針、不重做既有G/O/Work。」A 方案尚無原 Gate 授權，不允許 GET、開旗標、改 CA／驗證／環境或重試。**只有上述條件成立才算解除 HOLD；下列（b）不是解除條件。** | BACKLOG；#1313 仍 HOLD |
+| **P1-1313-RESUME（b）解除 HOLD 後的合併實務**（**非 r36 條件**） | 出處＝AI2 派工 STK-G-BACKLOG2 第 6 項與 AI2 更正（跨 session 訊息，#1199 對應原文 NV）＝**AI2 本輪實測／派工**；DEC 排序依 O-1315-d c7430637185 §② | **僅在（a）成立、HOLD 已解除之後**才適用的機械步驟：(1) 併 main；(2) 以 `tests/ui2_viewport/measure_viewport.py` 及 `official_market_day_optin_tools` **正式重產 5 份證據 JSON（禁手合）**：`docs/vnext/newui2_batch3b_fixture/viewport_measurements_fixture_driven.json`、`docs/vnext/newui2_batch3b_fixture/viewport_measurements_fixture_driven_streamlit156.json`、`docs/vnext/newui2_realfeed/viewport_measurements.json`、`docs/vnext/newui2_realfeed/viewport_measurements_streamlit156.json`、`docs/vnext/newui2_realfeed/official_market_day_optin_measurements.json`（路徑前綴 `docs/vnext/` 為本登記依 `git ls-files` 補全）；(3) `docs/DECISIONS.md` 的 DEC-229／DEC-230 文字衝突解法＝**兩段並存、229 在前、230 在後**（兩邊都在檔尾追加 DEC-228 之後；僅文字衝突，非編號衝突） | BACKLOG；以 #1313 恢復時實況為準 |
+| ↳ 註（更正） | AI2 更正（跨 session 訊息，非 #1199 留言）；O-1315-d c7430637185 §② | **更正**：AI2 派工原寫「6 份證據 JSON」有誤；AI2 實測（`git merge --no-commit origin/main` 於 #1313 `d67eba27`，已 abort）衝突共 6 檔＝`docs/DECISIONS.md`＋上列 **5 份** JSON，與 O-1315-d §② 預判（`git merge-tree`：DECISIONS＋5 個證據 JSON）一致；O-1325（c7432657284）以 merge-tree 重現同結果。更正來源＝AI2 實測；#1315 已合併，恢復時衝突清單須以當時實況重量 | 已更正（數量＝5） |
 
 > **仍 HOLD／NOT VERIFIED／未做（皆不變，本批無一解除）**：#1313（r36 option C）；PMI 取得權利與任何 HTTP 取得；`is_stale` 未實作；持股真讀（真 OAuth／真 Sheet／Cloud）；持股 Lens；Cloud 部署 SHA／runtime（NOT VERIFIED）；M1–M7 仍依 #1199 最新 CURRENT。本段單組撰寫，**未經非作者 QA**；不得引用為「已驗」。
