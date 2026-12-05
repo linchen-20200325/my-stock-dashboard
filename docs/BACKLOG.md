@@ -3267,7 +3267,7 @@
 |---|---|---|
 | #1237 | `c406fb5f` | NAS 中繼站 fail-closed 安全補丁候選；**HOLD merge／部署**（不變） |
 | #1307 | `e02a52fa` | O-1a 舊承載 PR（#1310 已承接其範圍） |
-| #1309 | `25a88f0b` | No-Fake S4：舊 UI 假持股列／後備 2330／無來源示意數字＋校準腳本取消合成 fallback |
+| #1309 | head 以 LIVE PR 為準 | No-Fake S4：舊 UI 假持股列／後備 2330／無來源示意數字＋校準腳本取消合成 fallback；原固定 head 列：[分冊 L216–L216](archive/historical/CLAUDE_HISTORY_2026-11-12.md#claude-hist-u5-8) |
 | #1311 | `61e33c10` | M5：台灣 PMI 接入 UI2 資料頁（既有官方快取，不連網） |
 | #1313 | `d67eba27` | O-1b：官方大盤開高低收第二端點單次讀取＋同日收盤對帳（旗標預設關） |
 | #1315 | `cbbf961e` | P3：個人持股唯讀接入 Auth contract＋唯讀接線候選（旗標預設關；零真網路） |
@@ -3347,7 +3347,7 @@
 | **O1-1318-NB-4** | c7430378584 建議 4 | `__post_init__` 一致性只涵蓋 status／is_stale／reason／calendar_basis 四欄，可手工構造 `fresh` 卻帶矛盾 lag 欄位的物件；目前唯一產生者是本檔函式，非現行缺陷 | 待辦（非阻擋） |
 | **O1-1318-NB-5** | c7430378584 建議 5 | undeterminable 時 `policy_detail` 仍帶 L0「落後 X～Y 個交易日」區間，與清成 None 的 lag 欄位不一致；UI 接線前必處理 | **已處理（#1324 → main `5ed02f83`）**：O-1324 c7430934064 ①、c7431168966：undeterminable ⇒ `policy_detail=None`，fresh／stale 不變。O 未獨立查 consumer（AI2 稱現無 consumer） |
 | **O1-1318-NB-6** | c7430378584 建議 6、7 | 非 `date` 的 `as_of` 丟裸 `TypeError`（fail-loud，可接受）；`TestChangingASharedValueTurnsTheEquivalenceProbeRed` 為自造突變，不守 repo 檔（真正守衛是前兩類等值測試） | 待辦（nit，可不做） |
-| ↳ NV 沿用 | c7430378584；c7431168966 | notice class 改名理由未查到（PR 說明建議補一句）；UI2 接線後呈現與 `is_stale` 實際消費端未驗；#1324 的 ①② 輸入為合成資料（repo 無已提交官方 FMTQIK 快取）；review threads／branch protection 未查 | NV（維持） |
+| ↳ NV 沿用 | c7430378584；c7431168966 | notice class 改名理由未查到（PR 說明建議補一句）；UI2 接線後呈現與 `is_stale` 實際消費端未驗；#1324 的 ①② 輸入為合成資料（repo 無已提交官方 FMTQIK 快取）；review threads 未查；branch protection：main protected；required check 僅 ui2-browser-gate（app 15368）；enforcement non_admins；rulesets 空；/protection 完整設定 403 讀不到＝review 細節 NV（c7075351789、c7435474504，2026-12-05 重查一致） | NV（維持）；原句：[分冊 L223–L223](archive/historical/CLAUDE_HISTORY_2026-11-12.md#claude-hist-u5-9) |
 
 ### C. #1320（tests-only：aggregator 零 consumer＋market_lens import 禁令）— O-1320 c7431037589
 

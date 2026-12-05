@@ -209,3 +209,32 @@
 - **逐條分流**：AI2 先按問題 ID／別名、有效答覆及精確版本查證。原契約內可逆工程由 AI2 裁決及安排，Plan 仍須獨立 QA 核准才可實作；實作者不得驗收自己，調查與稽核依 §-2 規則 3、4、6 多角度獨立複驗。適用的既有裁示可直接接續。[自主裁決與具名 Gate](https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7431817051)；AI2 對原授權內工程問題負閉環解阻責任、已答不重上拋（c7439063434）。
 
 <!-- CLAUDE_HISTORY_SEGMENT:END lines=21 -->
+
+<a id="claude-hist-u5-8"></a>
+<!-- CLAUDE_HISTORY_SEGMENT:BEGIN src=docs/BACKLOG.md base=e66f7d94 lines=3270 -->
+
+| #1309 | `25a88f0b` | No-Fake S4：舊 UI 假持股列／後備 2330／無來源示意數字＋校準腳本取消合成 fallback |
+
+<!-- CLAUDE_HISTORY_SEGMENT:END lines=3270 -->
+
+<a id="claude-hist-u5-9"></a>
+<!-- CLAUDE_HISTORY_SEGMENT:BEGIN src=docs/BACKLOG.md base=e66f7d94 lines=3350 -->
+
+| ↳ NV 沿用 | c7430378584；c7431168966 | notice class 改名理由未查到（PR 說明建議補一句）；UI2 接線後呈現與 `is_stale` 實際消費端未驗；#1324 的 ①② 輸入為合成資料（repo 無已提交官方 FMTQIK 快取）；review threads／branch protection 未查 | NV（維持） |
+
+<!-- CLAUDE_HISTORY_SEGMENT:END lines=3350 -->
+
+<a id="claude-hist-u5-10"></a>
+<!-- CLAUDE_HISTORY_SEGMENT:BEGIN src=docs/PROJECT_STATE.md base=e66f7d94 lines=1616 -->
+
+- **Preview 被動更新**：僅限客戶已授權之 PR（#1279 Cloud Gate A＝7148847917；#1273／#1280＝7151544405）；不授權主動 deploy／Reboot／production 切換；**Streamlit Cloud 實際追蹤分支／是否被動更新／runtime 畫面＝NOT VERIFIED**（branch protection API 403；手機實機未測）。
+
+<!-- CLAUDE_HISTORY_SEGMENT:END lines=1616 -->
+
+<a id="claude-hist-u5-11"></a>
+<!-- CLAUDE_HISTORY_SEGMENT:BEGIN src=docs/HANDOFF.md base=e66f7d94 lines=1757-1758 -->
+
+- **現況（FACT；`gh api`／`git` 實查，撰寫時 2026-12-05）**：`origin/main`＝`0923d45b7a9d0e8283f2b9432698b5227e2eac28`（#1317）。2026-11-25 之後已合併 PR＝#1274、#1282～#1317（#1284／#1307／#1309／#1311／#1313／#1315 不在其中，其中 #1307／#1309／#1311／#1313／#1315 為 open Draft）；逐筆 merge SHA 見 BACKLOG 補登表 A。**main 會前進；0923d45b 以後一律以 GitHub 為準。**
+- **撰寫時仍 open（皆 Draft、皆未合併）**：#1237（NAS 安全補丁；HOLD merge／部署）、#1307、#1309、#1311、#1313、#1315、#1318、#1319（head 與用途見 BACKLOG 補登表 B；head 為時點快照）。
+
+<!-- CLAUDE_HISTORY_SEGMENT:END lines=1757-1758 -->
