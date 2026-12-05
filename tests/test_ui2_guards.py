@@ -387,6 +387,7 @@ G4B_EXACT_EXCEPTIONS: dict[str, frozenset[tuple[str, str]]] = {
         ("src.services.connection_diag_service", "run_connection_check"),
         ("src.services.stock_local_lookup_service", "run_local_lookup_with_research_evidence"),
         ("src.services.official_market_day_service", "run_official_market_day"),        # R23.162 O-1a（第三 pair）
+        ("src.services.ui2_holdings_readonly_service", "run_holdings_readonly"),         # P3 個人持股唯讀接入（第四 pair；模組在 src/services/ 根而非 src/services/ui2/）
     }),
 }
 
@@ -427,13 +428,15 @@ _G4B_OK = "from src.services.connection_diag_service import run_connection_check
 _G4B_OK2 = "from src.services.stock_local_lookup_service import run_local_lookup_with_research_evidence\n"
 _G4B_OLD2 = "from src.services.stock_local_lookup_service import run_local_lookup\n"            # 舊入口（R23.97 起 app_ui2.py 不再放行）
 _G4B_OK3 = "from src.services.official_market_day_service import run_official_market_day\n"      # R23.162 O-1a 第三 pair
+_G4B_OK4 = "from src.services.ui2_holdings_readonly_service import run_holdings_readonly\n"       # P3 個人持股唯讀接入 第四 pair
 
 
-def test_g4b_exception_dict_is_exactly_three_precise_pairs_for_app_ui2_only():
+def test_g4b_exception_dict_is_exactly_four_precise_pairs_for_app_ui2_only():
     assert G4B_EXACT_EXCEPTIONS == {"app_ui2.py": frozenset({
         ("src.services.connection_diag_service", "run_connection_check"),
         ("src.services.stock_local_lookup_service", "run_local_lookup_with_research_evidence"),
         ("src.services.official_market_day_service", "run_official_market_day"),
+        ("src.services.ui2_holdings_readonly_service", "run_holdings_readonly"),
     })}
     assert check_l5_service_reads(_G4B_OK, "app_ui2.py") == []                 # 原 pair 仍放行
     assert check_l5_service_reads(_G4B_OK2, "app_ui2.py") == []                # 新 pair（薄入口）放行
@@ -441,6 +444,8 @@ def test_g4b_exception_dict_is_exactly_three_precise_pairs_for_app_ui2_only():
     assert check_l5_service_reads(_G4B_OK + _G4B_OK2, "app_ui2.py") == []
     assert check_l5_service_reads(_G4B_OK3, "app_ui2.py") == []                # 第三 pair（R23.162）放行
     assert check_l5_service_reads(_G4B_OK + _G4B_OK2 + _G4B_OK3, "app_ui2.py") == []
+    assert check_l5_service_reads(_G4B_OK4, "app_ui2.py") == []                # 第四 pair（P3）放行
+    assert check_l5_service_reads(_G4B_OK + _G4B_OK2 + _G4B_OK3 + _G4B_OK4, "app_ui2.py") == []
 
 
 @pytest.mark.parametrize("src,rel", [
@@ -495,6 +500,22 @@ def test_g4b_exception_dict_is_exactly_three_precise_pairs_for_app_ui2_only():
     ("from src.services.other_service import run_official_market_day\n", "app_ui2.py"),
     (_G4B_OK3 + "from src.data.stock.twse_openapi_client import fetch_endpoint\n", "app_ui2.py"),          # 第三 pair 旁夾帶 L1
     (_G4B_OK3 + "from src.services.allocation_service import get_allocation\n", "app_ui2.py"),             # 夾帶別的 service
+    # ── 第四 pair（run_holdings_readonly；P3）的負控：只在 app_ui2.py、module＋單一 symbol＋無別名 ──
+    (_G4B_OK4, "src/ui2/views/hold.py"), (_G4B_OK4, "src/ui2/views/me.py"), (_G4B_OK4, "src/ui2/shell/app.py"),
+    (_G4B_OK4, "other_entry.py"), (_G4B_OK4, "app.py"),                                                  # 他檔
+    ("from src.services.ui2_holdings_readonly_service import run_holdings_readonly, other\n", "app_ui2.py"),   # 多 symbol
+    ("from src.services.ui2_holdings_readonly_service import other\n", "app_ui2.py"),
+    ("from src.services.ui2_holdings_readonly_service import PRIVATE_KEYS\n", "app_ui2.py"),               # 同模組其他 symbol
+    ("from src.services.ui2_holdings_readonly_service import run_holdings_readonly as r\n", "app_ui2.py"),  # 別名
+    ("import src.services.ui2_holdings_readonly_service\n", "app_ui2.py"),                                  # 整包 import
+    ("from src.services import ui2_holdings_readonly_service\n", "app_ui2.py"),
+    ("from src.services.ui2_holdings_readonly_service import *\n", "app_ui2.py"),
+    ("from src.services.connection_diag_service import run_holdings_readonly\n", "app_ui2.py"),            # 跨 pair
+    ("from src.services.ui2_holdings_readonly_service import run_connection_check\n", "app_ui2.py"),
+    ("from src.services.other_service import run_holdings_readonly\n", "app_ui2.py"),
+    (_G4B_OK4 + "from src.data.portfolio.sheet_readonly_client import fetch_holdings\n", "app_ui2.py"),       # 第四 pair 旁夾帶 L1
+    (_G4B_OK4 + "from src.data.portfolio.gsheet_portfolio import load_portfolio\n", "app_ui2.py"),            # 夾帶舊 Sheet 取數
+    (_G4B_OK4 + "from src.services.allocation_service import get_allocation\n", "app_ui2.py"),             # 夾帶別的 service
 ])
 def test_g4b_exception_has_teeth(src, rel):
     assert check_l5_service_reads(src, rel), f"L5/L6 守衛沒抓到：{src!r} @ {rel}"

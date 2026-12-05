@@ -16,7 +16,8 @@ from __future__ import annotations
 
 import streamlit as st
 
-from shared.ui2_contract.pages import FEED_REAL, P4_DATA, P4_MARKET, P4_TARGET, PAGE_IDS, PAGE_LABELS
+from shared.ui2_contract.pages import FEED_REAL, P4_DATA, P4_HOLD, P4_ME, P4_MARKET, P4_TARGET, PAGE_IDS, PAGE_LABELS
+from src.services.ui2.holdings_vm import get_holdings_page_vm
 from src.services.ui2.real_canonical import RealFeedSnapshot, get_real_page_vm
 from src.services.ui2.real_feed import read_real_snapshot
 from shared.ui2_contract.text import REAL_FEED_DEGRADED_TEXT, REAL_PREVIEW_BANNER_NOTE
@@ -54,8 +55,9 @@ def _selected_kbar_days(page: str) -> int:
     return KBAR_DAYS_DEFAULT
 
 
-def run(diag_check=None, lookup_input: bool = False, local_lookup=None, market_day=None) -> None:
-    """五頁殼層（**一律 Real-data Preview**）。`market_day`（R23.162 O-1a；L6 注入的 callable 或 None）只傳給市場頁。`lookup_input`（旗標 `ui2_lookup_input`／`UI2_LOOKUP_INPUT`）**單獨**為 True 時不改畫面（Q2；見下方標的頁派發註解）；原三個參數的順序與預設不變（`market_day` 是 R23.162 精確新增的末位參數）。"""
+def run(diag_check=None, lookup_input: bool = False, local_lookup=None, market_day=None, holdings=None) -> None:
+    """五頁殼層（**一律 Real-data Preview**）。`holdings`（個人持股唯讀接入；L6 注入的 `HoldingsPanel` 或 None；末位新增參數）只影響 💼／👤 兩頁，
+    `None`＝與沒有這個功能逐位元相同（未設定態的 panel 亦同）；⛔ 本殼不讀 secrets／query／cookie、不處理授權。`market_day`（R23.162 O-1a；L6 注入的 callable 或 None）只傳給市場頁。`lookup_input`（旗標 `ui2_lookup_input`／`UI2_LOOKUP_INPUT`）**單獨**為 True 時不改畫面（Q2；見下方標的頁派發註解）；原三個參數的順序與預設不變（`market_day` 是 R23.162 精確新增的末位參數）。"""
     st.markdown(CSS, unsafe_allow_html=True)
     if local_lookup is not None:       # 本機日K查詢（opt-in；L6 注入）：僅此時多注入一次結果區 CSS（None＝零額外元素）
         st.markdown(LOCAL_LOOKUP_RESULT_STYLE, unsafe_allow_html=True)
@@ -70,8 +72,12 @@ def run(diag_check=None, lookup_input: bool = False, local_lookup=None, market_d
     except Exception:   # noqa: BLE001 — 僅此邊界、僅 Exception（#1204 G1）；⛔ 不留例外原文／traceback（固定分類 "Exception"）
         degraded = True
         snap = RealFeedSnapshot.of(None, "Exception", None, "Exception", kbar_error="Exception", kbar_days=days)
-    vm = get_real_page_vm(st.session_state[KEY_PAGE], snap,
-                          mode=st.session_state.get(KEY_TARGET_MODE))
+    if holdings is None or not holdings.configured:      # 預設路徑（含未設定態）：與個人持股唯讀接入加入之前逐字相同（同一個呼叫點、同一組參數）
+        vm = get_real_page_vm(st.session_state[KEY_PAGE], snap,
+                              mode=st.session_state.get(KEY_TARGET_MODE))
+    else:                     # 只有 panel 已設定時才走這裡（且只有 💼／👤 的結果不同）（`get_holdings_page_vm` 其餘情形直接委派 `get_real_page_vm`）
+        vm = get_holdings_page_vm(st.session_state[KEY_PAGE], snap, holdings.read,
+                                  mode=st.session_state.get(KEY_TARGET_MODE), operable=holdings.operable)
     # 頂部兩列導覽（fixed；DOM 順序＝Tab 順序最先）。第一列含資料模式標示（Real-data Preview（非正式 production default））。
     _render_nav(vm)
     page = st.session_state[KEY_PAGE]
@@ -85,6 +91,8 @@ def run(diag_check=None, lookup_input: bool = False, local_lookup=None, market_d
         render_with_local_lookup(vm, local_lookup)
     elif page == P4_MARKET and market_day is not None:   # R23.162 O-1a「大盤當日資料」（opt-in；L6 注入；只傳給市場頁；本殼只有 Real 一條路徑（R23.177 No-Fake），原 R23.169「僅 Real 軸」條件因 FAKE 軸已移除而恆成立；None＝既有路徑）
         VIEWS[page](vm, market_day=market_day)
+    elif page in (P4_HOLD, P4_ME) and holdings is not None and holdings.configured:   # 個人持股唯讀接入：只把 panel 傳給 💼／👤（可選元件；未設定態 view 零輸出）
+        VIEWS[page](vm, holdings=holdings)
     else:   # Q2（R23.146 方案 i）：單獨 `lookup_input is True`（沒有 `local_lookup` 注入）**不再**多一個可輸入、可按、但不取數的「查詢」——
         #         一律走既有 VIEWS（旗標關畫面：disabled 搜尋框＋「尚未開放查詢」）；輸入框與「查詢」鈕只在 `local_lookup` 注入的本機取數模式才出現。
         VIEWS[page](vm)

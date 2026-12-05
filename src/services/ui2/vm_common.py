@@ -182,12 +182,13 @@ def build_page_vm(canonical: Spec, *, top_n: int | None = None, mode: str | None
     nxt = canonical.get("next_step")
     next_step = field_from_spec(nxt) if nxt is not None else aggregator_pending_field("下一步")
     cta_spec = canonical["cta"]
+    cta_reason = cta_spec.get("disabled_reason", "此功能尚未開放")     # 明確給 None＝無原因句（不得被 str() 變成字面 "None"）
     first = FirstScreenVM(
         current_state=field_from_spec(canonical["current_state"]),
         action_needed=action,
         next_step=next_step,
         primary_cta=CtaVM(label=str(cta_spec["label"]), enabled=False,
-                          disabled_reason=str(cta_spec.get("disabled_reason", "此功能尚未開放"))),
+                          disabled_reason=None if cta_reason is None else str(cta_reason)),
         context_rows=tuple(field_from_spec(s) for s in canonical.get("context_rows", ())),
         conclusion=(field_from_spec(canonical["conclusion"])
                     if canonical.get("conclusion") is not None else None),

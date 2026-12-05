@@ -107,6 +107,7 @@ _APP_UI2_EXACT = frozenset({
     ("src.services.connection_diag_service", "run_connection_check"),
     ("src.services.stock_local_lookup_service", "run_local_lookup_with_research_evidence"),      # R23.97：替換舊 run_local_lookup（不是新增第三條）
     ("src.services.official_market_day_service", "run_official_market_day"),                       # R23.162 O-1a
+    ("src.services.ui2_holdings_readonly_service", "run_holdings_readonly"),                       # P3 個人持股唯讀接入（第四條）
 })
 _APP_UI2_EXACT_MODULES = frozenset(m for m, _ in _APP_UI2_EXACT)
 

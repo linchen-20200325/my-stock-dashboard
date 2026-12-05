@@ -13,6 +13,10 @@ Real 缺值如實顯示（⬜／STALE），⛔ 不自動 fallback 到任何其�
 「大盤當日資料」（R23.162 客戶核准 O-1a；DEC-181 本機隔離單次取數例外，僅此切片）：環境變數 `UI2_OFFICIAL_MARKET_DAY` 精確為 `"1"` 時才把 L3 薄服務
 注入殼層的 `market_day` 參數；預設關＝市場頁整塊零輸出（不畫標題、灰字、CSS）、零取數。L3 每次呼叫都自行重驗（旗標、loopback、非託管）；取數只發生在使用者按下明示按鈕那一輪。
 
+「個人持股唯讀接入」（P3；僅 💼 持股／👤 我的兩頁；**預設關**）：本檔每個 rerun 呼叫一次 L3 薄入口並把回傳的 panel 交給殼的末位參數。
+旗標與 secret 的判斷**全在 L3**——本檔不讀 secrets、不讀 query／cookie；旗標關或 secret 缺時 L3 回「未設定」panel（0 次網路呼叫、不碰 query、不產生登入連結），
+畫面與沒有這個功能逐位元相同。⛔ 本檔不處理 OAuth 回呼。
+
 ⛔ 本檔不得 import `app.py`／Legacy UI（`src.ui.*`、`src.ui_v2`）。
 `st.set_page_config()` 必須是第一個 Streamlit 呼叫（host 設定，不屬頁面邏輯）。
 入口放 repo 根以避開 `sys.path` 問題（Gate §7.2）。
@@ -26,6 +30,7 @@ st.set_page_config(page_title="New UI2 Preview", page_icon="🧪", layout="wide"
 from src.services.connection_diag_service import run_connection_check  # noqa: E402  (唯一允許的非 src.ui2 import；#1110 D-T2)
 from src.services.stock_local_lookup_service import run_local_lookup_with_research_evidence  # noqa: E402  (第二個精確例外；M2 本機日K查詢＋研究證據，R23.52 U2／R23.61／R23.97)
 from src.services.official_market_day_service import run_official_market_day  # noqa: E402  (第三個精確例外；R23.162 O-1a「大盤當日資料」本機單次讀取，DEC-181 本機隔離例外僅此切片)
+from src.services.ui2_holdings_readonly_service import run_holdings_readonly  # noqa: E402  (第四個精確例外；P3 個人持股唯讀接入——旗標預設關，L3 每次呼叫自行判斷，⛔ 此處不讀 secrets)
 from src.ui2.shell import run  # noqa: E402
 from src.ui2.shell.app import FEED_REAL, lookup_flag_on  # noqa: E402  (常數取自 src.ui2；與 shared.ui2_contract.pages.FEED_REAL 同值，測試釘相等)
 
@@ -100,4 +105,5 @@ def _read_diag_flag() -> bool:
 
 run(diag_check=(run_connection_check if _read_diag_flag() else None), lookup_input=_read_lookup_flag(),
     local_lookup=(run_local_lookup_with_research_evidence if _read_local_ohlcv_opt_in() else None),
-    market_day=(run_official_market_day if _read_market_day_opt_in() else None))
+    market_day=(run_official_market_day if _read_market_day_opt_in() else None),
+    holdings=run_holdings_readonly())

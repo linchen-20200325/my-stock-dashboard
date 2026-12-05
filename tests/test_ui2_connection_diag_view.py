@@ -11,7 +11,7 @@ import requests
 from streamlit.testing.v1 import AppTest
 
 from shared.ui2_contract import diag as D
-from shared.ui2_contract.pages import P4_DATA, P4_MARKET, PAGE_IDS
+from shared.ui2_contract.pages import P4_DATA, P4_HOLD, P4_MARKET, P4_ME, PAGE_IDS
 from src.services import connection_diag_service as S
 from src.ui2.views import VIEWS, data as DATA_VIEW
 
@@ -217,7 +217,7 @@ def test_without_injected_callable_button_is_disabled_and_nothing_probes(net):
 def test_dispatch_only_data_view_takes_diag_check():
     for pid, fn in VIEWS.items():
         params = list(inspect.signature(fn).parameters)
-        expected = ["vm", "diag_check"] if pid == P4_DATA else (["vm", "market_day"] if pid == P4_MARKET else ["vm"])   # R23.162 O-1a：市場頁精確新增 market_day（其餘頁不變）
+        expected = ["vm", "diag_check"] if pid == P4_DATA else (["vm", "market_day"] if pid == P4_MARKET else (["vm", "holdings"] if pid in (P4_HOLD, P4_ME) else ["vm"]))   # R23.162 O-1a：市場頁精確新增 market_day；P3 個人持股唯讀接入：💼／👤 精確新增可選 holdings（其餘頁不變）
         assert params == expected, pid
     src = (ROOT / "src" / "ui2" / "views" / "data.py").read_text(encoding="utf-8")
     assert 'width="stretch"' in src and "KEY_DIAG_RUN" in src

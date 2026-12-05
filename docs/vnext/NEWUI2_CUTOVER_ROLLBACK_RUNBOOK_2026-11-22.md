@@ -207,3 +207,22 @@ Cloud App 網址前綴：…；Main file：…；部署 commit 前 7 碼：…�
 - 未重驗：Audit／Acceptance Checklist §11 勾選狀態、C1～C7 各關最新狀態（GM 基準 2026-11-10）、Cloud 任何設定。
 - 本檔未修改任何既有檔；BACKLOG／GM 內的過時敘述（見 0.A）留待後續獨立批次同步。
 - CI：本檔為 docs-only；slow lane 非阻擋，合併前須人工核對；**文件落地不等於切換授權、不等於可切換**。
+
+---
+
+## 10. 附：2026-12-05 事實欄現況更正（追加；上文一字未改；有意識的更正，不是漏刪；決策者：治理 writer〔事實更新〕；任務 STK-G-DOCS；單組撰寫，待非作者 QA）
+
+> **範圍**：只更新「事實欄」（SHA、PR 狀態、檔案／旗標存在、行號漂移）。**不改任何結論欄**（全文狀態聲明、§2 停止條件、§3 回退判斷、§5 缺口、§7 Gate 一覽、§9 揭露照舊）。**本附註不是 QA PASS，不是「可切換」，不是切換授權。**
+> **實查基準**：`origin/main`＝`0923d45b7a9d0e8283f2b9432698b5227e2eac28`（#1317；2026-12-05T02:05Z；`git`／`grep` 實查；切換當下須重取）。
+
+| 項 | 上文事實（撰稿基線，已過時） | 現況（2026-12-05 實查） |
+|---|---|---|
+| 撰寫基準 main | `a035abfc`（2026-11-22，檔頭、§0.A、§6、§8） | 現 main＝`0923d45b`；2026-11-22 之後已合併 PR 逐筆見 `docs/BACKLOG.md`「2026-12-05｜治理文件事實欄補登」表 A |
+| 查一檔旗標讀取位置（§8「旗標與讀取位置」表） | `app_ui2.py:31-43`；`src/ui2/shell/app.py:77`／`:83`／`:117` | **行號已漂移**。現況：`app_ui2.py::_read_lookup_flag`（第 40 行）；`src/ui2/shell/app.py::lookup_flag_on`（第 38 行；判讀仍為「字串 `'1'`／`'true'`（大小寫不拘、去首尾空白）才開」）；`run(diag_check=None, lookup_input=False, local_lookup=None, market_day=None)`（第 57 行；`lookup_input` 預設仍為 False）。引用須重 grep，勿沿用舊行號 |
+| 旗標清單（§8 只列 `UI2_LOOKUP_INPUT`） | 1 個旗標 | 程式內現有 5 個環境變數旗標名：`UI2_LOOKUP_INPUT`（`_read_lookup_flag`，預設關）、`UI2_LOCAL_OHLCV_DIR` 與 `UI2_LOCAL_FINMIND`（`_read_local_ohlcv_opt_in`，第 55 行；本機 opt-in，後者精確 `"1"`）、`UI2_OFFICIAL_MARKET_DAY`（`_read_market_day_opt_in`，第 70 行；預設關、精確 `"1"`）、`UI2_DIAG_ENABLE`（`_read_diag_flag`，第 86 行；預設關）。**§8 的「停用與回退」程序只針對 `UI2_LOOKUP_INPUT`；其餘旗標的關閉效果與回退證據本附註未驗（NV）** |
+| 「關閉旗標＝與 #1257 合併前逐元素相同」（§8 停用與回退；其證據之一為 `tests/fixtures/ui2_lookup_p1_flag_off_golden.json` 與 `tests/test_ui2_lookup_p1.py`） | 引用 `a035abfc` 當時證據 | golden 檔仍存在於 `tests/fixtures/`；**#1257 之後 UI2 shell 已有多次合併改動（見 BACKLOG 表 A），該「逐元素相同」主張在現 main 是否仍成立＝本批未重驗（NV）**，不得引用為現況已驗 |
+| UI2 預覽入口預設 | 上文未載 | `app_ui2.py` 檔頭自述：一律 Real-data Preview；沒有 query／session／env／dev flag 能切到非 Real（#1308 `a2bb6fae`；R23.177 No-Fake）。`app.py` 無 UI2 路由、不引用 `app_ui2.py`（grep 實查；現況與 §0.C 所述一致） |
+| slow lane（§0.C、全文狀態聲明） | `pr-check.yml:53` `continue-on-error: true` | **仍為** `slow-tests` job（`name: "Slow tests (AppTest, informational)"`）第 53 行 `continue-on-error: true`；紅燈仍不擋 merge、須人工核對 |
+| #1237（NAS） | Draft／HOLD | 撰寫時仍 open Draft（head `c406fb5f`）；HOLD merge／部署不變 |
+| R1～R4 回退演練 | NOT RUN | **本附註未見新演練證據；未重驗；維持 NOT RUN 之表述不變**（#1199 是否有演練回存＝本批未查，NV） |
+| Cloud 部署 SHA／Main file／entrypoint | NOT VERIFIED | 不變（repo 讀不到 Cloud 設定） |

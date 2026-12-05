@@ -352,25 +352,39 @@ def hold_l1_v2_html(title_html: str, fs: FirstScreenVM, delta: FieldVM | None = 
             + delta_below_html(delta) + "</div>")
 
 
-def hold_table_html() -> str:
-    """持股表（Q7）：桌機八欄表頭＋手機四欄（其餘四欄收進每列展開，CSS 控制）＋原因句；⛔ 假列／假成本／假報酬／「0 檔」。"""
+def hold_table_html(slot: FieldVM | None = None) -> str:
+    """持股表（Q7）：桌機八欄表頭＋手機四欄（其餘四欄收進每列展開，CSS 控制）＋原因句；⛔ 假列／假成本／假報酬／「0 檔」。
+
+    `slot`（個人持股唯讀接入；僅在功能實際可操作時由 💼 view 傳入）＝VM 已定好的 `holdings_table` 欄位：改畫該欄位自己的狀態 chip／值／原因，
+    不再寫「需登入…目前尚未開放」（與可登入／可重新讀取的入口矛盾）。純呈現：⛔ 自編字樣、⛔ 補 0、⛔ 假列。
+    `None`（預設）＝與接入之前逐位相同（`⬜ 尚未提供`＋`HOLD_TABLE_REASON`）。"""
     ths = "".join(
         '<th scope="col"' + ("" if mobile else ' class="ui2-ht__x"') + f">{escape(name)}</th>"
         for name, mobile in _T.HOLD_TABLE_COLS)
-    return ('<div class="ui2-h-table" data-ui2-l1="hold_table" data-axis="capability" data-state="not_provided">'
+    if slot is None:
+        axis, state = "capability", "not_provided"
+        empty = f'{_hold_slot_chip()}<span class="ui2-primary-slot__reason">{escape(_T.HOLD_TABLE_REASON)}</span>'
+    else:
+        axis, state = slot.layer, _state_attr(slot)
+        empty = status_chip_html(slot)
+        if slot.value_text is not None:
+            empty += f'<span class="ui2-primary-slot__reason">{escape(slot.value_text)}</span>'
+        if shown(slot.detail):
+            empty += f'<span class="ui2-primary-slot__reason">{escape(slot.detail)}</span>'
+    return (f'<div class="ui2-h-table" data-ui2-l1="hold_table" data-axis="{axis}" data-state="{state}">'
             f'<div role="heading" aria-level="2" class="ui2-section-title">{escape(_T.HOLD_TABLE_TITLE)}</div>'
             f'<table class="ui2-ht" data-ui2-cols="{len(_T.HOLD_TABLE_COLS)}"><thead><tr>{ths}</tr></thead></table>'
             f'<div class="ui2-ht__more">{escape(_T.HOLD_TABLE_EXPAND_HINT)}</div>'
-            f'<div class="ui2-ht__empty">{_hold_slot_chip()}'
-            f'<span class="ui2-primary-slot__reason">{escape(_T.HOLD_TABLE_REASON)}</span></div></div>')
+            f'<div class="ui2-ht__empty">{empty}</div></div>')
 
 
-def hold_body_html(onebrain_html: str = "") -> str:
+def hold_body_html(onebrain_html: str = "", table_slot: FieldVM | None = None) -> str:
     """第一屏之後（DOM＝手機順序：建議持股水位 → OneBrain → Primary 空槽 → 持股表；桌機由 CSS grid 排成
     OneBrain／〔Primary｜建議持股水位〕／持股表，Q1=A：Primary 與建議持股水位在上、持股表在下）。
 
     * Primary（Q2/Q3）：產業曝險／集中度；桌機維持預定高度、手機收成一行（標題＋`⬜ 尚未提供`）；⛔ 圖形元素、假橫條、0。
     * 建議持股水位（Q5）：僅空槽；⛔ 讀 Risk Cap、⛔ 區間數字、⛔ 暗示已有上限。
+    * `table_slot`：持股表槽的欄位（見 `hold_table_html`）；`None`（預設）＝與先前逐位相同。
     """
     cap = ('<div class="ui2-primary-slot ui2-h-cap" data-ui2-l1="hold_cap_slot" data-axis="capability" data-state="not_provided">'
            f'<div role="heading" aria-level="2" class="ui2-section-title">{escape(_T.HOLD_CAP_TITLE)}</div>'
@@ -382,7 +396,7 @@ def hold_body_html(onebrain_html: str = "") -> str:
                f'<div class="ui2-primary-slot__body">{_hold_slot_chip()}'
                f'<span class="ui2-primary-slot__reason">{escape(_T.HOLD_PRIMARY_REASON)}</span></div>'
                f'<div class="ui2-primary-slot__spec" data-ui2-spec="1">{escape(_T.HOLD_PRIMARY_SPEC)}</div></div>')
-    return '<div class="ui2-h-body">' + cap + ob + primary + hold_table_html() + "</div>"
+    return '<div class="ui2-h-body">' + cap + ob + primary + hold_table_html(table_slot) + "</div>"
 
 
 # ════════════════════════════════════════════════════════════════════
