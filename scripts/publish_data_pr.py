@@ -129,6 +129,17 @@ VOLATILE_JSON_KEYS: dict[str, frozenset[str]] = {
     # macro_core._macro_durable_save 每次寫入都蓋 cached_at = now()（實讀 src/data/macro/macro_core.py）
     # fetched_at 與 cached_at 同理（重抓時間戳）；value／date／source 等欄位變動仍為實質
     "data_cache/macro_last_good/tw_pmi.json": frozenset({"cached_at", "fetched_at"}),
+    # P1 S1（官方 11672 FMTQIK 快取；src/data/stock/official_cache_store.py 的檔案格式）：
+    # 中繼檔只有頂層 `fetched_at`（抓取時間戳）是揮發；`body_sha256`／`body_bytes`／`body_file`／`as_of`／`n_rows`／`source`／`dataset` 等一律是實質——
+    # 官方原文（另存於 twse_fmtqik.body.json）或其摘要任何變動都要開 PR。
+    "data_cache/official/twse_fmtqik.json": frozenset({"fetched_at"}),
+    # 官方原文檔（收到的原樣位元組；與中繼檔分開存放）：**沒有任何揮發鍵**（空集合＝逐鍵全為實質，且連頂層也不忽略 `fetched_at`／`updated_at` 同名鍵）。
+    # 位元組完全相同（重抓到相同內容）→ 工作樹無變更、不產生 diff；任何值的變動＝實質。只是縮排／換行不同而 JSON 值相同時，本檔判為非實質，
+    # 但同時中繼檔的 `body_sha256`／`body_bytes` 必然變動（實質）→ 整個 `data_cache/official/` 會一起提交，不會出現「新中繼＋舊原文」。
+    "data_cache/official/twse_fmtqik.body.json": frozenset(),
+    # 嘗試帳本：**沒有任何揮發鍵**（空集合＝逐鍵全為實質）。每一筆嘗試（含失敗、被拒絕）本身就是要保存的事實；
+    # 帳本若被濾掉，下一個臨時 runner 就看不到「今天已嘗試」而可能同日再打一次。
+    "data_cache/official/twse_fmtqik.attempts.json": frozenset(),
     # Issue #1208（2026-11-17）：原 `src/data/etf/etf_managers.json`（etf-managers job）登記已移除 ——
     # 客戶取消 ETF 經理人換手策略，該 workflow／腳本／資料檔整組刪除，本 helper 不再發布它。
 }
