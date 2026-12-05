@@ -163,10 +163,14 @@
 **【收口：Q1 已答，確切插入點待核】**（來源 c7433773302 Q1）：方向採 **A（既有核心卡之後的可見圖，無新 L2／L3 expander）**；**不改五頁、原強制視覺順序、`SHOWN_FOLDS`、OneBrain 或「市場資金與籌碼」位置**；拒絕 B（新 fold 例外）。GPT 並要求「依 DEC-157 及核准視覺原件核確切插入點，若有尚未解除的具名本人線框批准則只保留該範圍，不能以本方向代批」。**本文只列原文，不自行裁定插入點（INFERENCE 標示如下）**：
 - **DEC-157 原文（`docs/DECISIONS.md` DEC-157「新（本條）」）**：「…今日主要風險 → **台股日 K 主圖／誠實空槽 → 核心指標卡（TWII、VIX、US10Y、DXY、利差、PMI，VM 原狀）→ 🤖 OneBrain Outlook**（…）→ 其餘區塊」；並寫明「**本條只取代其中『OneBrain 的位置』**」。
 - **Active Contract §3.1 原文（本檔 §2.1 已逐字節錄）**：「…`🤖 OneBrain Outlook` → Primary 台股主圖（+SPEC）→ 核心指標卡 → 國際 small multiples → **VIX＋既有門檻帶** → **Macro mini** → 圖 C Research 空槽」——即原順序中 **OneBrain 先於 VIX／Macro mini**。
-- **INFERENCE（未經裁定）**：(1) 若「原強制視覺順序」指 DEC-157 的「核心卡 → OneBrain」相鄰關係，則圖區應落在 **OneBrain 之後（＝本檔 A′）**；(2) 若指 Contract 的「核心卡之後才是 VIX／Macro mini」，則兩讀法皆在「核心卡之後」。**這兩種讀法的取捨屬 GPT「依 DEC-157 及核准視覺原件核確切插入點」之範圍**；本文不替它選，**實作前須由 AI2 依原件核定並回存**。圖區的區塊本身（VIX＋Macro mini）、W0 不進程式（§5.1 Q5）、無新 expander 三項不受此影響。
-- 因此本節 §3.1 ASCII 的「圖區在 6 卡之後、OneBrain 之前」**僅為最初撰寫時的位置 A 示意，不是已核定插入點**。
+- **AI2 裁定（2026-12-05，來源：AI2→C1 跨 session 訊息，**非 #1199 留言**；依 c7431817051 自主邊界、c7433773302 Q1「依 DEC-157 及核准視覺原件核確切插入點」；本文引碼／引原文核對如下）**：**採 A′——圖區放在 OneBrain 之後**（落在 `render_sections` 的「其餘區塊」範圍內）。
+  - **依據 1（FACT：本次讀 `src/ui2/views/market.py::render`）**：現行實際順序＝日 K（`kbar_chart_html`／`primary_slot_html`）→ 期間切換 → 今日變化（`delta_below_html`）→ 核心卡（`render_cards`）→ 大盤當日資料（`render_official_market_day`）→ OneBrain → 其餘區塊（`render_sections`）。
+  - **依據 2（引原文）**：Active Contract §3.1 原序中「VIX＋既有門檻帶 → Macro mini」本屬核心卡之後的其餘區塊；DEC-157 原文「**本條只取代其中『OneBrain 的位置』**」，只把 OneBrain 移到核心卡之後、其餘區塊之前。
+  - **結果**：A′＝圖落在原契約 VIX／Macro mini 的槽位，**不推移 OneBrain 位置**，符合 GPT Q1「不改 OneBrain 位置」。本文最初的位置 A（6 卡後、OneBrain 前）**撤回**；§6「位置 A：`render_cards` 之後、`render_official_market_day` 之前」之插入點敘述同此更正。
+  - **未解（INFERENCE，不影響上述）**：圖區在「其餘區塊」內相對「市場資金與籌碼」（OneBrain 下方，客戶 Issue #1136 指定）的先後，本文**不排**；實作前另核。
+- 因此本節 §3.1 ASCII 的「圖區在 6 卡之後、OneBrain 之前」**僅為最初撰寫時的位置 A 示意，已被 A′ 取代，不是插入點**。圖區的區塊本身（VIX＋Macro mini）、W0 不進程式（§5.1 Q5）、無新 expander 三項不受影響。
 
-**高度影響（INFERENCE，未量測）**：W0 的 3 張空槽，手機各約 5～6 行，合計約 +16～18 行、把 OneBrain 往下推。已有量測存證 `OneBrain 位置 1525～1602（手機）`（`viewport_measurements.json`，本批未重測）；若放 A，**必然推遲 OneBrain 與 `scroll_end_bottom`**，須實作後實測，且改 `src/ui2/**` 會使 viewport 存證過期（見 §6）。**這是 §4 推薦「W0 不進程式」的主要理由之一。**
+**高度影響（INFERENCE，未量測；⚠️ 本段針對最初的位置 A，收口後採 A′ 即不推遲 OneBrain，見下方收口段）**：W0 的 3 張空槽，手機各約 5～6 行，合計約 +16～18 行、把 OneBrain 往下推。已有量測存證 `OneBrain 位置 1525～1602（手機）`（`viewport_measurements.json`，本批未重測）；若放 A，**必然推遲 OneBrain 與 `scroll_end_bottom`**，須實作後實測，且改 `src/ui2/**` 會使 viewport 存證過期（見 §6）。**這是 §4 推薦「W0 不進程式」的主要理由之一。**
 
 ### 3.2 VIX 圖位兩版
 
@@ -296,7 +300,7 @@
 | PMI 代理值 | 「代理值，僅供參考」 | 方向核准（Q3：**代理值僅如實標示，不能當真官方序列或以標示代替原權利**）；是否顯示取決於資料是否為代理值（現況：是；工程欄位名不上畫面） |
 | 月頻 meta | 「資料月 YYYY-MM」 | 方向核准（Q3：月頻資料月） |
 
-**meta 行（Q3）**：須滿足 Active Contract §4 正式最小集——**頻率、實際來源、資料日／月、缺值不補**。可沿已落地格式（`資料日 <日期>｜<來源>｜缺值不補`，見 §3.5／§2.5），但**不得手寫值、不得漏必備欄**；缺 `as_of` 照原空態（`⬜ 資料日未提供`）。⚠️ 已落地 meta 行**本身不含「頻率」欄**（見 §2.5 註：與 Contract §4 SPEC 順序不同），故實作時須補足「頻率」欄位使其滿足最小集——這是本文對答覆的**對讀結果（FACT：§2.5 已述；補欄方式屬實作細節，未在本批決定）**。
+**meta 行（Q3）**：須滿足 Active Contract §4 正式最小集——**頻率、實際來源、資料日／月、缺值不補**。可沿已落地格式（`資料日 <日期>｜<來源>｜缺值不補`，見 §3.5／§2.5），但**不得手寫值、不得漏必備欄**；缺 `as_of` 照原空態（`⬜ 資料日未提供`）。⚠️ 已落地 meta 行**本身不含「頻率」欄**（FACT：`src/ui2/components/html.py::kbar_meta_text` 只組「資料日｜來源｜缺值不補」；見 §2.5 註）。**AI2 裁定（跨 session 訊息，非 #1199 留言）**：新圖的 meta 行**必須含 Q3 最小集四欄（頻率、實際來源、資料日／月、缺值不補）**；**已落地格式缺頻率欄，新圖施工時補齊；既有卡是否補頻率另案**；本批不改程式。
 
 ---
 
@@ -359,7 +363,7 @@
 
 | ID | 答覆（摘自 c7433773302） | 對本線框的落實 | 狀態 |
 |---|---|---|---|
-| **Q1** | 方向採 **A**：既有核心卡後可見圖、**無新 L2／L3 expander**；不改五頁、原強制視覺順序、`SHOWN_FOLDS`、OneBrain 或市場資金籌碼位置；拒絕 B（新 fold 例外）。依 DEC-157 及核准視覺原件核確切插入點，若有尚未解除的具名本人線框批准則只保留該範圍，不能以本方向代批 | §3.1 末「收口」段：引 DEC-157 與 Contract §3.1 原文，**插入點（A 或 A′）列為待核，不由本文裁定**；位置 B 與其連動改動（§2.1、§6）**不採** | **已答（方向）；插入點待 AI2 依原件核** |
+| **Q1** | 方向採 **A**：既有核心卡後可見圖、**無新 L2／L3 expander**；不改五頁、原強制視覺順序、`SHOWN_FOLDS`、OneBrain 或市場資金籌碼位置；拒絕 B（新 fold 例外）。依 DEC-157 及核准視覺原件核確切插入點，若有尚未解除的具名本人線框批准則只保留該範圍，不能以本方向代批 | §3.1 末「收口」段：引 DEC-157 與 Contract §3.1 原文；**插入點經 AI2 裁定採 A′（OneBrain 之後）**，依據為 `market.py::render` 實際順序＋DEC-157「只取代 OneBrain 的位置」；位置 B 與其連動改動（§2.1、§6）**不採** | **已答（方向）；插入點＝A′（AI2 裁定，非 GPT／客戶逐字）** |
 | **Q2** | VIX 參考線採既有 SSOT `DangerSpec(vix)` **22／30**，僅圖示既有參考線，不新增或改任何正式門檻、Risk Cap、System Action、配置或股息站 20／25 等各自規則；顯示「**參考線 22**」「**參考線 30**」，**不**額外標「警戒／高度警戒」或暗示下單。GPT 稱已直接核 main `shared/macro_buckets.py` 的 22／30，舊圖本輪未核實 | §3.2 W1 圖例與線名改為中性參考線；§2.4 三組數值**僅採第一組（22／30）**，另兩組（配置 20／25、股息站）**不畫、不引用**；§3.6 移除警戒字樣 | **已答** |
 | **Q3** | 核准 §3.6 候選標題、單位、缺日提示、資料來源／使用條件確認中、月頻資料月等普通 Copy 方向；代理值僅如實標示；圖例沿中性參考線文字；meta 行須滿足 Active Contract §4 最小集（頻率、實際來源、資料日／月、缺值不補），可沿已落地格式，不手寫值或漏必備欄；缺 `as_of` 照原空態；字樣／版面仍走原適用驗收 | §3.6 表重寫（方向核准／採用／已不採用）；meta 行最小集見 §3.6 末段（含已落地格式缺「頻率」欄的對讀） | **已答（Copy 方向）；字樣仍走原驗收** |
 | **Q4** | VIX 固定近 60 筆已完成日線，不新增 20／60 切換、不改既有台股 K 圖 20／60；y 軸涵蓋兩條參考線不截斷；mini 手機單欄、PMI 近 24 月，不補缺日、不畫 MA20；原核准桌機及手機視覺不變；需新增跨域金融語意或原具名視覺例外另核 | §3.2 窗長與 y 軸、§3.3 手機單欄與 PMI 24 月、不畫 MA20（原文已如此）已與答覆一致 | **已答** |
@@ -376,7 +380,7 @@
 
 | 面向 | 項目 |
 |---|---|
-| 檔案 | `shared/ui2_contract/models.py`：新增 L0 圖 VM 型別（仿 `KbarChartVM`：`field`＋序列點＋參考線＋`notes`）；`src/ui2/components/html.py`：新 SVG 元件（仿 `_kbar_svg`／`kbar_chart_html`，**折線＋水平參考線**；無 plotly、無 JS）；`src/ui2/views/market.py::render`：插入點（位置 A：`render_cards` 之後、`render_official_market_day` 之前）；`src/services/ui2/` 新薄服務 ＋ `real_feed.py` ＋ `real_canonical.py` |
+| 檔案 | `shared/ui2_contract/models.py`：新增 L0 圖 VM 型別（仿 `KbarChartVM`：`field`＋序列點＋參考線＋`notes`）；`src/ui2/components/html.py`：新 SVG 元件（仿 `_kbar_svg`／`kbar_chart_html`，**折線＋水平參考線**；無 plotly、無 JS）；`src/ui2/views/market.py::render`：插入點（**收口後採 A′：OneBrain 之後、`render_sections` 的其餘區塊內**，見 §3.1 收口段；原寫「位置 A：`render_cards` 之後、`render_official_market_day` 之前」已撤回）；`src/services/ui2/` 新薄服務 ＋ `real_feed.py` ＋ `real_canonical.py` |
 | 取數邊界 | L3 讀取走**新薄服務**（只讀 git 追蹤快取，零網路）；`real_feed` 由 G2F 精確白名單控管（`tests/test_ui2_guards.py::G2F_IMPORT_ALLOWLIST`）；`tests/test_ui2_real_feed.py::WIRED_PATHS` 精確新增；**UI2 不得 import `src.data`／`src/ui/`**（舊 `src/ui/render/{chart_plotter,ui_widgets,macro_ui_components.sparkline}` UI2 不可用，G4） |
 | 守衛連動 | 位置 B 才需動 `SHOWN_FOLDS` ＋ `EXPECTED_SHOWN_FOLDS` ＋ `test_ui2_market_wired_status`／`test_ui2_digest_excerpt_parity`／`test_ui2_data_freshness_items_w3p1`；位置 A 不需。`test_ui2_p1_human_text.py` 的詞彙守衛對新文案**自動掃描**（候選須全數避開 `ENGINEERING_VOCAB`） |
 | DEC-137 存證 | 改 `src/ui2/**` 任一檔會使 `measure_viewport.source_hash` 改變（`source_hash` 涵蓋 `src/ui2/**/*.py`＋`app_ui2.py`＋量測腳本；來源：`docs/DECISIONS.md` 內 DEC-137 相關條目）→ **4 份 viewport 存證**（realfeed／batch3b × Streamlit 1.59.2／1.56.0）須在真瀏覽器重量測；本沙箱無 Python Playwright，**能否重生 NOT VERIFIED** |
