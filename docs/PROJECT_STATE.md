@@ -1617,3 +1617,17 @@
 - **仍 HOLD**：v1.1、#1237 NAS、Cloud、真持股、Sheet／OAuth、Secrets、正式 LINE、付費 AI／production Provider／caller、未核准來源／公式、歷史快照寫入／比較 producer、DEC-185 三支停用 workflows。OneBrain 仍 `NOT READY`；#1268（FAKE 隔離）、#1278（tests-only 原型）、#1237 仍 Draft。
 - **治理（待入 main）**：DEC-226／`PROJECT_RULES.md` 第 35 節（派工提示語精簡一鍵複製格式、專案 AI O 備援獨立 QA、Hard Output Gate 索引）；僅工作流程。
 - 本段為知識摘要，**不是規範或裁示來源**；以 `docs/DECISIONS.md`、`docs/HANDOFF.md` 與 GitHub live 為準。
+
+## 2026-12-05 事實更新（只追加；既有段落一字未改；單組撰寫，待非作者 QA；非 QA PASS；知識摘要，不是規範或裁示來源）
+
+> 📌 2026-12-05 註記（有意識的更新，不是漏刪；決策者：治理 writer〔事實更新〕）：上方「2026-11-25 New UI2／OneBrain 現況更新」標題與內文寫「隨 PR #1274 提出，合併前不得稱已入 main」——**#1274 已於 2026-11-27 合併（`cb11dedb`）**，DEC-224／225／226 已在 main。該段「預設仍為 FAKE Preview」「尚未入庫 #1268／#1278」等敘述降為歷史：**#1268、#1278 已 closed／未合併（2026-11-28）**；FAKE 預設已由 No-Fake（#1308）取代（見下）。逐 PR 的 merge SHA 見 `docs/BACKLOG.md`「2026-12-05｜治理文件事實欄補登」表 A。
+
+- **基準**：`origin/main`＝`0923d45b7a9d0e8283f2b9432698b5227e2eac28`（#1317；2026-12-05T02:05Z）。本檔狀態快照**低於** GitHub 實況與 `docs/HANDOFF.md`（`PROJECT_RULES.md` §15）；main 前進後以 GitHub 為準。
+- **UI2 Preview 入口（FACT；讀 `app_ui2.py` 檔頭）**：`app_ui2.py` 一律以 Real-data Preview（唯讀）呈現；檔頭自述**沒有任何 query／session／env／dev flag 能切到非 Real**（`?ui2_dev=1`、`?feed=fake`、舊 session 殘留的 `ui2_feed` 一律不影響畫面；殘留值在殼進入前被正規化為 Real）。`app.py` 不引用 `app_ui2.py`、無 UI2 路由（grep 實查；`app_ui2.py` 為 Preview 入口，不是 production default）。測試夾具位於 `tests/fixtures/`；「產品程式不得 import／讀取夾具」為規則（R23.177），**合規證據以 #1308 與其守衛測試為準，本檔未重驗**。
+- **opt-in 旗標（FACT；旗標名與預設描述取自 `app_ui2.py` 各函式說明，實際行為以程式為準）**：`UI2_LOOKUP_INPUT`（標的頁股票代號輸入，預設關）；`UI2_LOCAL_OHLCV_DIR`（本機日 K 檔目錄）與 `UI2_LOCAL_FINMIND`（本人 FinMind 帳號模式；精確 `"1"`）；`UI2_OFFICIAL_MARKET_DAY`（「大盤當日資料」單次明示按鈕，預設關、精確 `"1"`；DEC-181 本機隔離單次取數例外僅此切片）；`UI2_DIAG_ENABLE`（資料頁連線診斷，預設關）。**皆為本機／隔離用途，不構成 Cloud 交付或公開放行。**
+- **已入庫的官方資料構件（FACT；依 PR 標題與 merge 狀態，細節以 PR 為準）**：TWSE 官方 OpenAPI 嚴格單次取數＋解析 L1 基礎件（#1306）與「大盤當日資料」caller（#1310）；官方 11672 FMTQIK 取得→存檔→讀取 producer／store／fact（#1314；dispatch-only、零 GET、不含 UI2 接線）；6100 PMI 官方快取 parser／store／producer／reader（#1317；無 HTTP）與其顯名 NOTICE（#1316）；OneBrain Topic Lens Contract v0＋大盤 Lens 隔離構件（#1312；零 caller）。**這些是構件入庫，不是「已接真資料」或「已可公開顯示」**；接線與公開呈現仍受各 Gate 約束。
+- **資料快取現況（FACT；僅 `data_cache/metadata.json` 自述）**：`twii_ohlcv`／`finmind_inst`／`finmind_margin` 最後更新 2026-11-09；`finmind_m1m2` 2026-09-01（`fetch_outcome=NO_NEW_DATA`）；`tw_pmi` 2026-10-01（`fetch_outcome=UNDETERMINED`）。**這是檔內自述，不是現行健康證明**；DEC-185 三支 workflows 仍停用。
+- **權利研究錨點（G；皆為 #1199 留言，條件式／未驗證，非法律意見，不是授權）**：TWSE OpenAPI 條款與資料集對應 c7347720820；11672／11755 排程取得與公開 repo 保存／公開呈現的條件式判定 c7416889870；6100 資源主機與自動化取得 c7427050890（國發會條款原文讀不到＝NV）；6100 頁面五項 c7417571485；M5 外資／融資官方替代路徑（無新合法路徑）c7415709791；11391 櫃買指數單日卡 c7375335966；11670 臺灣 50（含 FTSE 層，HOLD）c7374508027；央行 M1B／M2 c7377060363；20762 營益（口徑未證，不顯示）c7368144310。**各結論以原留言為準；無一為 PASS。**
+- **CI 事實（FACT；`.github/workflows/pr-check.yml`）**：`slow-tests` job 仍為 `continue-on-error: true`（informational；紅燈不擋 merge，須人工核對）。
+- **仍 HOLD／NOT VERIFIED（不變）**：Cloud 實際入口／部署／secrets（NOT VERIFIED）；切換與回退 R1～R4（NOT RUN）；FinMind／Yahoo 衍生值公開顯示與保存；`export_db.yml`；真持股／OAuth／Sheet／Secrets；正式 LINE；付費 AI／Provider／production caller；#1237 NAS（HOLD merge／部署）；公開 Copy 為客戶保留。
+- 本段為知識摘要，**不是規範或裁示來源**；以 `docs/DECISIONS.md`、`docs/HANDOFF.md` 與 GitHub live 為準。

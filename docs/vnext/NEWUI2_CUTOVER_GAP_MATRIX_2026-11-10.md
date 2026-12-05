@@ -186,3 +186,15 @@ flowchart TD
 - §4 表「Aggregator（#3）…**未實作**」與 §5.1 第 2 點「System Action Aggregator **未實作（NOT FOUND）**…implementation Gate 為 blocked-on-customer，目前沒有授權」：**已更正為** —— implementation Gate 已由客戶核准 M-A1；**M-A2 已合併為 #1255 → `8b39f385`（DEC-222）**：L0 契約＋L3 Aggregator＋A-T1～A-T10；**0 consumer**（`git grep` src／shared／`app.py`／`app_ui2.py`／scripts 無任何接線）；**M-A3～M-A6 未做**，故 C2／C6／C7 的 Aggregator 前置**仍未滿足**，§5.1「目前不可提 cutover」結論**不變**。
 - §5.1 第 4 點「`app.py` 無 UI2 路由、無 `?ui=1` rollback 機制、無 G11…」**仍屬實**，不更正。另：切換與回退操作手冊已落地為 `docs/vnext/NEWUI2_CUTOVER_ROLLBACK_RUNBOOK_2026-11-22.md`（#1259 → `2c6d9081`，docs-only）；**手冊落地 ≠ 切換授權**；Cloud 部署 SHA／Main file／entrypoint NOT VERIFIED，回退 R1～R4 NOT RUN。
 - 其餘列（C1～C7 狀態、資料接線、P2 A2／A3／A4、I1144、DG-*）本批**未重評**，維持 HOLD／未滿足。
+
+## 附：2026-12-05 現況更正（追加；上文一字未改；有意識的更正，不是漏刪；決策者：治理 writer〔事實更新〕；任務 STK-G-DOCS；單組撰寫，待非作者 QA）
+
+> **範圍**：只更正「事實欄」（基準 SHA、PR 狀態、引用行號漂移）；**C1～C7 的狀態欄、阻塞依賴欄、誰能解欄、§2 依賴圖、§3 裁示、§4 建議處置、§5 結論全部不動**——上文結論**未於本批重評（NV）**。本附註不是 QA PASS，不是切換授權。
+> **實查基準**：`origin/main`＝`0923d45b7a9d0e8283f2b9432698b5227e2eac28`（2026-12-05T02:05Z；切換當下須重取）。
+
+1. **基準 SHA**：上文第 3 行基準 `f4d86b4f`（2026-11-10）與 2026-11-22 附註之 `33c3d76a` 皆已過時；現 main＝`0923d45b`。2026-11-10 之後的已合併 PR 逐筆（含 #1255→`8b39f385`、Runbook #1259→`2c6d9081` 之後的 #1282～#1317）見 `docs/BACKLOG.md`「2026-12-05｜治理文件事實欄補登」表 A。
+2. **引用行號漂移**：§1.1 證據欄與 §4 所引 `docs/BACKLOG.md:1201／1202／1203／1204／1270／1279／1327／1357／1499／2158`、`docs/PROJECT_STATE.md:1127／1163`、`docs/HANDOFF.md:4` 等**行號為 2026-11-10 當時值，現已不保證對應**（三檔此後皆有追加／搬移索引）；引用須改以 ID／章節標題重 grep，不得沿用行號。
+3. **PR 狀態**：`#1119`（上文標 HOLD）本批**未重查**（NV，不改）。`#1268`、`#1278`（若於他處被引為「Draft」）已 closed／未合併（2026-11-28）；`#1274` 已合併（`cb11dedb`；2026-11-27）。
+4. **UI2 入口現況（事實）**：`app_ui2.py` 一律 Real-data Preview，沒有任何 query／session／env／dev flag 能切到非 Real（#1308；R23.177 No-Fake）；`app.py` 無 UI2 路由。上文 C1～C7 中引用「FAKE 預設」的證據敘述屬歷史基線，**對應條目的狀態是否因此改變＝未重評（NV）**。
+5. **Cloud／R1～R4**：Cloud 部署 SHA／Main file／entrypoint 仍 NOT VERIFIED；R1～R4 仍 NOT RUN（本批無新證據）；slow lane 仍 `continue-on-error: true`。
+6. **仍 HOLD（本批無一解除）**：`#1237`、`#1107`、DEC-185 三支停用 workflows、真持股／登入／Sheet、OneBrain 正式接線、公開 Copy（客戶保留）、FinMind／Yahoo 衍生值公開顯示與保存。
