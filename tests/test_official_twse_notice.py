@@ -427,7 +427,7 @@ class TestNoticeClauseObligationDesignatedSentenceAndEdition:
         assert semantic_violations(_text()) == []
 
 
-class TestNewChecksHaveTeeth:
+class TestBannedPhraseDesignatedSentenceAndEditionChecksHaveTeeth:
     """拔檢查突變（記憶體內）：三個新判定換成恆回空後，原本紅的負控不再紅。"""
 
     def test_without_the_three_checks_the_new_claims_slip_through(self, monkeypatch):
