@@ -3215,3 +3215,99 @@
 | **UI2-INLINE-EVIDENCE-BLK-1-7** | **待決策／待客戶裁示，不施工** | 行內證據／反證 BLK-1～7（B 7148021302）：Real 無證據欄位、Digest v1 無反證、新文案／D7／C3 未裁、台股抓取時間等資料承載需授權、位階無資料日、首屏 109.0／160 餘裕、「預設展開」vs Contract §3。**不得以 P-1 完成視為已解**；新文案須 Copy／Contract Gate | 7148021302；7154447230 |
 | **GOV-DEC226-SYNC**（本 PR #1274；DEC-226＋`PROJECT_RULES.md` 第 35 節） | **文件同步待完成**：隨 #1274 Draft 提出；待非作者 QA、同 head 五項 CI、總管 Ready／merge | 派工提示語精簡一鍵複製格式、專案 AI O 備援獨立 QA、Hard Output Gate 索引（已有 DEC-104／DEC-118，未新增）；僅工作流程，不授權產品碼／部署／解除 HOLD。**入 main 前不得宣稱已生效** | 7148182082；7148133320；7148028894；DEC-147 |
 | **GOV-HANDOFF-1125**（本 PR） | **文件同步待完成**：`docs/HANDOFF.md`「2026-11-25 最新接手點」；`docs/PROJECT_STATE.md` 本日段 | 保留 #1274 既有 2026-11-23 區塊與 2 行 ID 註記不動；2026-11-23 段「最新接手點」字樣降為歷史（見 HANDOFF 說明） | 本 PR |
+
+## 2026-12-05｜治理文件事實欄補登（STK-G-DOCS；只追加；不改既有列；依據 GitHub 實查與 #1199 留言；單組撰寫，待非作者 QA；不含 DEC 變更）
+
+> **定位**：補登 2026-11-25 之後已合併 PR 與 O 的非阻擋建議。**登記不等於施工授權、不暗示任何 Gate 已解除**；Gate／HOLD 以各 DEC 與 #1199 最新有效指示為準。
+> **事實基準**：`origin/main`＝`0923d45b7a9d0e8283f2b9432698b5227e2eac28`（#1317；2026-12-05T02:05Z）。合併狀態、merge SHA、時間取自 `gh api repos/linchen-20200325/my-stock-dashboard/pulls/<n>`（`merged=true`；`merged_at` 為 UTC）；**main 會前進，引用前須重取**。PR 標題含「[Draft]」字樣者，合併狀態仍以 `merged=true` 為準。
+> **範圍外**：`docs/DECISIONS.md` 本批不碰（#1313／#1315 另有 DEC 候選在途）；本段不重述 Gate 結論。
+
+### A. 已合併 PR 補登（#1282～#1317；merge SHA 為 squash／merge commit 前 8 碼）
+
+| PR | merge SHA | merged_at（UTC 日） | 內容（依 PR 標題摘要；細節以 PR 為準） |
+|---|---|---|---|
+| #1274 | `cb11dedb` | 2026-11-27 | docs：2026-11-23 A 永久交接 Resume Checkpoint（HANDOFF／BACKLOG append-only）；其含的 DEC-226／`PROJECT_RULES.md` 第 35 節已在 main（`docs/DECISIONS.md` 有 DEC-226） |
+| #1282 | `0ceeb971` | 2026-11-26 | New UI2：📊 市場頁尾「接入狀態」（Real Preview；B 線方案 A） |
+| #1283 | `343bd38b` | 2026-11-27 | 📊 市場 Real 日 K 加「期間」radio（20／60／120 日；預設 20） |
+| #1285 | `9cc92561` | 2026-11-27 | 刪除一次性 POC `scripts/poc_finmind_bulk.py`（R23.20 核准，單檔） |
+| #1286 | `9c508e3e` | 2026-11-27 | tests：D6 診斷頁防密鑰測試——結構化區分 widget ID（R23.21） |
+| #1287 | `b2e6fa50` | 2026-11-27 | docs：DEC-227／DEC-228 與 DEC-156 後續紀錄（R23.4 Q1＝A／Q2＝B；R20；append-only） |
+| #1288 | `da6f901f` | 2026-11-27 | 🎯 標的頁即時查一檔冷態不再重畫「查詢摘要」（方案 A） |
+| #1289 | `d90fd66b` | 2026-11-27 | M2 個股最新日 OHLCV L1 薄包裝（FinMind raw HTTP；離線假回應測試） |
+| #1290 | `4aa73d33` | 2026-11-27 | 個股研究事實前置 `build_stock_research_facts`（M2／M6 離線，未接線） |
+| #1291 | `a900903f` | 2026-11-28 | `stock_research_facts` 新增 `basis_verified` |
+| #1292 | `912e1fc9` | 2026-11-28 | M2 本機日 K CSV 純解析（fixture-only）＋ OHLCV 公開薄函式（R23.52 U3） |
+| #1293 | `4d1b250b` | 2026-11-28 | 財報證據 pack `financial_health_evidence`（M2／M6 離線，未接線） |
+| #1294 | `d3464065` | 2026-11-28 | `stock_research_facts` 數值安全（非有限／下溢中間值不得變偽 0；F1） |
+| #1295 | `b3dbe8aa` | 2026-11-28 | 財報證據 pack 重用引擎單位異常防線（#1293 SF-1）＋legacy 轉接責任文件化（SF-2） |
+| #1296 | `2b1d2a10` | 2026-11-29 | 財報期間轉接層 `financial_period_adapter`（離線，未接線） |
+| #1297 | `56a0d2f3` | 2026-11-28 | M2 本機日 K 檔查詢整合（L0 契約＋L3 `run_local_lookup`＋L5 入口＋shell／`app_ui2` opt-in；合成測試，非真資料） |
+| #1298 | `1e97a288` | 2026-11-30 | M2：TWSE 11549 → 單次 facts → 來源綁定研究證據（離線整合／原 Gate） |
+| #1299 | `b9d1ab2c` | 2026-12-01 | M2：MJ 財報證據成對映射＋11549 離線表快取＋有限等待 helper（離線、無 caller／UI／網路） |
+| #1300 | `bd2b356a` | 2026-12-01 | U3 財報證據 STALE 判定精確吸收（N1 局部 HOLD 已隔離） |
+| #1301 | `9e890c06` | 2026-12-01 | M2：11549 使用者提交檔——薄入口精確表頭分流＋L0 來源文案（本機 opt-in，非 Cloud 交付） |
+| #1302 | `644b4a64` | 2026-12-02 | M3：本機 FinMind 帳號查一檔——事件式單次取數＋嚴格模式＋13 碼分態（本機 opt-in） |
+| #1303 | `7fd7450f` | 2026-12-02 | M3：本人 FinMind 憑證來源隔離啟動預檢（fail closed；僅證啟動當下） |
+| #1304 | `59ecdc42` | 2026-12-02 | M2：標的結果卡補顯 MA5／MA60／MA120／RSI14（既有純數值）＋單獨查詢旗標誤導修復（本機 opt-in） |
+| #1305 | `a4d8b866` | 2026-12-02 | S-1：標的結果卡新增第五格「乖離與RSI」（本機 opt-in） |
+| #1306 | `65320606` | 2026-12-02 | R23.159：TWSE 官方 OpenAPI 嚴格單次取數＋解析 L1 基礎件（FMTQIK／MI_5MINS_HIST；零 caller） |
+| #1308 | `a2bb6fae` | 2026-12-03 | No-Fake：產品可達 FAKE 清理（R23.177／R23.178）——入口一律 Real、夾具隔離、守衛補強、DEC-137 證據重測 |
+| #1310 | `021fa0b0` | 2026-12-03 | O-1a：大盤當日資料——承接 #1307＋整合 main＋L1 Y1／Y2／429 加固（相對 #1307 守衛零放寬） |
+| #1312 | `c5c7039a` | 2026-12-05 | M6：OneBrain Topic Lens Contract v0＋大盤 Lens 隔離構件（零 caller） |
+| #1314 | `6581bce8` | 2026-12-05 | P1-S1：官方 11672 FMTQIK 取得→存檔→讀取（producer／store／fact；dispatch-only；零 GET；不含 UI2 接線） |
+| #1316 | `6206da48` | 2026-12-05 | STK-PMI-NOTICE：新增台灣製造業 PMI 資料顯名 NOTICE（dataset 6100） |
+| #1317 | `0923d45b` | 2026-12-05 | STK-P1-PMI-PRODUCER：6100 PMI 官方快取 parser／store／producer／reader（無 HTTP） |
+
+> ↳ 註記（📌 狀態更新，有意識的更新，不是漏刪；2026-12-05；決策者：治理 writer〔事實更新〕；既有列原文未改）：本檔 2026-11-25 段的 `GOV-DEC226-SYNC`／`GOV-HANDOFF-1125` 兩列寫「隨 #1274 提出、待合併」——**#1274 已於 2026-11-27 合併（`cb11dedb`）**，該兩列的「待完成」字樣降為歷史。同日期列的 `UI2-DATA-ITEMS-STALE-UNKNOWN` 已入庫（#1273→`f1be8cd3`）原註記不變。
+> ↳ 註記（同上）：**#1268**（OneBrain 持股 FAKE 示範 Stage2 A1 tests-only）與 **#1278**（G-F4 K2 `decision_digest.v2` tests-only 原型）於 2026-11-28（UTC）以 **closed／未合併**（`merged=false`）收口（#1268 closed_at 06:55:58Z；#1278 06:56:05Z）；舊段「仍 Draft」字樣降為歷史；關閉原因 GitHub API 不載，**本檔不推測（NV）**。
+
+### B. 撰寫時仍為 open Draft 的 PR（時點快照，head 會前進，以 GitHub 為準；全部未合併、非 merge 授權）
+
+| PR | head（撰寫時） | 備註 |
+|---|---|---|
+| #1237 | `c406fb5f` | NAS 中繼站 fail-closed 安全補丁候選；**HOLD merge／部署**（不變） |
+| #1307 | `e02a52fa` | O-1a 舊承載 PR（#1310 已承接其範圍） |
+| #1309 | `25a88f0b` | No-Fake S4：舊 UI 假持股列／後備 2330／無來源示意數字＋校準腳本取消合成 fallback |
+| #1311 | `61e33c10` | M5：台灣 PMI 接入 UI2 資料頁（既有官方快取，不連網） |
+| #1313 | `d67eba27` | O-1b：官方大盤開高低收第二端點單次讀取＋同日收盤對帳（旗標預設關） |
+| #1315 | `cbbf961e` | P3：個人持股唯讀接入 Auth contract＋唯讀接線候選（旗標預設關；零真網路） |
+| #1318 | `ebbf4557` | STK-P1-S2-PREP：FMTQIK 官方快取新鮮度判定（fresh／stale／undeterminable） |
+| #1319 | `22141b65` | STK-MKT-L2-CHARTS-WF：市場頁 L2 M11／M12 文字線框草稿（docs-only） |
+
+### C. O（獨立 QA）非阻擋建議登記（皆「建議」，**非必修**；來源為 #1199 留言，原文以留言為準；本批只登記，不施工、不暗示已修）
+
+| ID | 來源 | 內容（依留言摘要） | 狀態 |
+|---|---|---|---|
+| **O1-1317-NB-1** | O-1317-d1 c7429820861 | reader 的 `fetched_at`「晚 1 天」邊界（`fetched_day > today`）沒有直接邊界測試 | 待決策／不施工；#1317 已合併 |
+| **O1-1317-NB-2** | 同上 | 全 repo import 守衛與 denylist 為字面／AST 規則，存在已知繞過（asyncio、multiprocessing、runpy、`eval`、`getattr(os,"system")`、字串拼接等）＝設計上限，非本 PR 缺陷；`EXCLUDED_ANY_DIRS` 排除目錄為微小風險 | 同上 |
+| **O1-1317-NB-3** | 同上 | 跨 TMPDIR 的 claim 非獨占（T4）：維持 O-1317（c7428691699）已登記限制，不是新問題 | 同上 |
+| **O1-1313-NB-1** | O-1313-FORMAL c7427441297 | （高）L3 OHLC raw 精度 fail-closed 接線無測試（突變 e3／e4 存活）；缺回歸守衛：`TestOhlcSecondEndpoint` 加 16／17 位 raw 的 parametrize | #1313 仍 Draft；O 標「可併入下次必要 push」（非阻擋，取捨由 AI2／總管） |
+| **O1-1313-NB-2** | 同上 | （中）STALE 收盤＋OHLC OK 的 L3 端到端無測試（突變 r1 存活；收盤「過期 N 天」會被悄悄吃掉） | 同上 |
+| **O1-1313-NB-3** | 同上 | （低）OHL 三值顯示範圍檢查無測試（突變 x2 存活） | 同上 |
+| **O1-1313-NB-4** | 同上 | 「候選」措辭仍在 8 處（`official_market_day.py`、`html.py`、`test_official_market_day_contract.py`、DEC-229），與 r23 已核准不一致；DEC-229 漏記 L1 `IndexOhlcRow` 新增 `open/high/low_raw_text` | 同上 |
+| **O1-1313-NB-5** | 同上 | 出處：DEC-229／PR 寫「r20 G 實讀」，r20 原文是 GPT 產品總管實讀；G-OPENAPI-r01 實為 c7347720820 | 同上 |
+| **O1-1313-NB-6** | 同上 | 證據檔：`optin_screens/README.md` 末句「尚待非作者核畫面」已被 Work PASS 超越；橫幅與量測 JSON 的 `git_sha` 關係宜補一句；42 張 PNG 與 manifest 無 CI 測試守護 | 同上 |
+| **O1-1313-NB-7** | 同上 | 三張 `*_p4_market_real.png` 只目視比對 mobile；desktop／1280 未逐張目視 | 同上 |
+| ↳ 附註 | O-1313-SYNC c7430058516 | 另有 3 項建議（共用守衛檔頭 docstring 第 18／8 行矛盾；證據檔 `git_sha` 非任何 PR head；b5／b7／b8 突變僅被單一真檔形狀測試擋住）——**本表不展開，以該留言為準** | 同上 |
+| **O1-1312-NB-1** | O-1312-d1 c7427157263 | 契約 §7 引言日期「2026-12-05」是台北日期，但檔名與標題用 2026-12-04；可標「（台北時間）」 | #1312 已合併；待決策 |
+| **O1-1312-NB-2** | 同上 | 引言引用 c7416880198、PR 描述引用 r50 c7416865253（兩則皆為 AI2 於同時段發布）；可統一引用一則 | 同上 |
+| **O1-1316-NB（NOTICE 守衛詞表）** | O-1316 c7418965760（S1–S6）；O-1316-d1 c7419898576（S1–S5） | `data_cache/NOTICE.md` 的測試守衛強度：O-1316-d1 建議①「R1 回歸守衛」（禁用片語測試，防止「OGDL-Taiwan／條款第 N 條／履行顯名」類未被依據支持的敘述被加回）②自擬顯名格式聲明未被釘住③`_AFFIRM` 詞表尚漏同義說法④版本列外夾帶（「Version: 3」「第 2 版」等）⑤第 60 行「條款全文」宜改「條款頁」。O 標「皆非阻擋；第 1、2 項建議合併前處理」 | #1316 已合併（`6206da48`）；B1 於 c7420063690 回報「回歸守衛已落地」，**O 對合併 head（`f25f0827`）的驗收留言 NOT FOUND（NV）**；是否已覆蓋 ①②，以 `tests/test_tw_pmi_notice.py`／`tests/test_official_twse_notice.py` 實況為準，本檔未重驗 |
+| **PMI-COPY-CACHE-HINT** | D-1311-VF c7426831864；AI2 裁定 c7426881191 | PMI 列文案是否加「快取、非即時」：D1 列為必修候選，**AI2 裁定不是必修、不改產品畫面**（PMI 列文案為客戶 r23 核准逐字顯名；加字屬實質 Copy 變更，須走 Copy Gate）；總管推薦不加 | 建議／可選；要做走 GPT Copy Gate |
+| **P3-LENS-SCOPE** | r47 c7415799548 | P3 計數範圍是整張 `portfolios` 分頁，契約 §B3 要求單一組合；**持股 Lens 接線前必須解掉**，不得把整張分頁當單一組合餵 Lens；持股 Lens 本在 HOLD，不擋 #1315 | BACKLOG；持股 Lens 接線前置 |
+
+### D. M1–M7 ledger（定義取自 #1199 c7235695147「CURRENT_CHECKLIST｜M1–M7」；本 repo 內原無定義）
+
+> 定義為該留言各行開頭（完整條件以該留言為準）；**之後是否有重新定義＝NV**（以關鍵字掃描 #1199 僅命中該留言，不是不存在的證明）。**完成度計數以 #1199 最新有效 CURRENT 為準；撰寫時 #1199 述 M1–M7 為 0/7；本檔不自行判定完成度。**
+
+| 項 | 定義（開頭，逐字節錄） | 登記 |
+|---|---|---|
+| M1 | 市場（A/B/C）：合法新鮮TWII及20/60日K、更新操作、來源/日期、國際指標、資金籌碼、廣度、位階/Risk Cap/System Action、Delta及核心觀察依V1.0/契約；缺廣度不假判 | 計數見 #1199 |
+| M2 | 標的（A/B/C/P）：2330/0050及合法上櫃候選→真行情/日K/量/基本面/估值/籌碼/產業、來源/日期/缺值、失敗/無效代號可操作…不以固定句當AI | 同上 |
+| M3 | 持股（B/C）：合法登入/唯讀組合選擇、清單/成本/現價/損益/集中度/不可評估原因、正式風控/動作、Delta及健檢；Auth/Sheet/真持股HOLD | 同上 |
+| M4 | 我的（B/C）：帳戶/授權/觀察清單、合法設定、Digest/Rule Registry唯讀稽核、證據可追溯；OAuth/真通知/寫入HOLD | 同上 |
+| M5 | 資料（A/G/B）：八項TWII/外資/融資/M1B-M2/PMI/板塊/位階/基本面分項合法來源、日期/新鮮度/錯誤/安全診斷；2/8接線不等有值 | 同上 |
+| M6 | 唯一OneBrain（C/P）：核准Digest證據及正式確定性權威不變；大盤/產業前瞻/持股健檢/反方風險四Lens皆需可追溯支持/反證/缺口…不設第六頁、不讓AI決定正式動作 | 同上 |
+| M7 | 端到端交付（P/O，Cloud管理員必要非敏感證據）：五頁操作、四Lens真有據解釋、真資料日期/來源、失敗/缺值/過期/權限/隔離、390/1280/1440、雙版CI含Slow、非作者QA、正式Gate；正式切換另授權 | 同上 |
+
+> **仍 HOLD／NOT VERIFIED／未做（皆不變，本批無一解除）**：Cloud 部署 SHA／Main file／entrypoint／runtime（NOT VERIFIED）；切換與回退 R1～R4（NOT RUN）；DEC-185 三支停用 workflows；`data_cache/metadata.json` 自述各資料集最後更新（`twii_ohlcv`／`finmind_inst`／`finmind_margin`＝2026-11-09；`finmind_m1m2`＝2026-09-01〔`fetch_outcome=NO_NEW_DATA`〕；`tw_pmi`＝2026-10-01〔`fetch_outcome=UNDETERMINED`〕）——**僅檔內自述，非現行健康證明**；FinMind／Yahoo 衍生值公開顯示與保存、`export_db.yml`、官方 CSV 取得、真持股／OAuth／Sheet／Secrets、正式 LINE、付費 AI／Provider／production caller、#1237 NAS（HOLD merge／部署）、公開 Copy 客戶保留。
+> 本段單組撰寫，**未經非作者 QA**；不得引用為「已驗」。
