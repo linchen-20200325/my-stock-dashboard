@@ -45,3 +45,12 @@ class HoldingsPanel:
     @property
     def configured(self) -> bool:
         return self.read.auth.state is not HoldingsAuthState.UNCONFIGURED
+
+    @property
+    def operable(self) -> bool:
+        """功能實際可操作＝已設定，且畫面上真的有可按的入口（登入連結或重新讀取鈕）。
+
+        只有此時，畫面才可拿掉與「可登入／可重新讀取」互相矛盾的「尚未開放」原因句；
+        已設定但沒有任何入口（例：讀不到瀏覽器綁定值的 fail-closed 錯誤）＝不可操作，原狀態文字維持。
+        （`on_logout` 單獨存在不算：登出不是讀取入口。）"""
+        return self.configured and (self.login_url is not None or self.on_reload is not None)

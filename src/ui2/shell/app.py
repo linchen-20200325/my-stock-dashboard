@@ -77,7 +77,7 @@ def run(diag_check=None, lookup_input: bool = False, local_lookup=None, market_d
                               mode=st.session_state.get(KEY_TARGET_MODE))
     else:                     # 只有 panel 已設定時才走這裡（且只有 💼／👤 的結果不同）（`get_holdings_page_vm` 其餘情形直接委派 `get_real_page_vm`）
         vm = get_holdings_page_vm(st.session_state[KEY_PAGE], snap, holdings.read,
-                                  mode=st.session_state.get(KEY_TARGET_MODE))
+                                  mode=st.session_state.get(KEY_TARGET_MODE), operable=holdings.operable)
     # 頂部兩列導覽（fixed；DOM 順序＝Tab 順序最先）。第一列含資料模式標示（Real-data Preview（非正式 production default））。
     _render_nav(vm)
     page = st.session_state[KEY_PAGE]

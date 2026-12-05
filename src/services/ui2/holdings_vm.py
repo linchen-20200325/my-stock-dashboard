@@ -3,8 +3,13 @@
 **純函式**（G2 照掃：⛔ streamlit／I/O／session_state／時鐘）。輸入＝`real_canonical(page, snap)` 的**公開輸出**＋一個 `HoldingsReadView`；
 輸出＝同形狀的 canonical dict，再交給既有 VM builder（`build_skeleton_page_vm`）。
 
-只替換 💼／👤 的 `current_state` 與（受本功能餵養的）`cards`；`cta`、`context_rows`、`sections`、`next_step`、`action_needed`
-**原樣保留**（CTA 在 VM 契約內恆 disabled；真正可按的登入／登出／重新讀取是 view 層的原生按鈕，見 `src/ui2/views/_holdings_controls.py`）。
+只替換 💼／👤 的 `current_state` 與（受本功能餵養的）`cards`；`context_rows`、`sections` **原樣保留**（CTA 在 VM 契約內恆 disabled；
+真正可按的登入／登出／重新讀取是 view 層的原生按鈕，見 `src/ui2/views/_holdings_controls.py`）。
+
+**可操作時去矛盾（`operable=True`，由殼依 `HoldingsPanel.operable` 傳入；客戶裁示 #1199 c7428458251）**：功能實際可操作（已設定且畫面上有登入連結或重新讀取鈕）時，
+畫面不得與同功能並列「尚未開放」。故只在該情形下，把與本功能直接矛盾的**原因句**拿掉（`reason`／`disabled_reason` → None；⛔ 換成新字樣、⛔ 改狀態字樣）：
+💼 主 CTA 的 disabled_reason；👤 的 action_needed／next_step 的 reason 與主 CTA 的 disabled_reason。其餘未開功能（動作判斷／今日變化／OneBrain／產業曝險…）一律不動。
+`operable=False`（預設；含「已設定但沒有任何入口」的 fail-closed 錯誤）＝與先前逐位元相同。
 
 - **UNCONFIGURED（或 `read is None`）→ 原樣回傳** real_canonical 的輸出（**同一個物件**，逐位元相同；`get_holdings_page_vm` 與 `get_real_page_vm` 結果相等）。
 - 未登入／授權中／失效 ＝ `⬜ 資料未取得`（失效另附 DRAFT「請重新登入」）。
@@ -36,6 +41,13 @@ from src.services.ui2.skeleton_vm import build_skeleton_page_vm
 _FED_CARD_KEY = {P4_HOLD: "holdings_table", P4_ME: "portfolio"}
 #: 與登入有關、但本功能**沒有**餵養的 me 頁 card（google／sheet／watchlist）：已設定態下原本的「需登入…尚未開放」原因句不再成立 → 拿掉原因（仍是 ⬜ 尚未提供）。
 _ME_UNFED_CARDS = frozenset({"google", "sheet", "watchlist"})
+#: 👤 第一屏中，原因句為「需登入 Google 才能顯示，目前尚未開放」的兩列；可操作時與「可登入／可重新讀取」矛盾，故拿掉原因句（欄位本身與其狀態字樣不動）。
+_ME_CONTRADICTED_FIELDS = ("action_needed", "next_step")
+
+
+def _without_cta_reason(cta: Mapping[str, Any]) -> dict:
+    """主 CTA 的 disabled_reason 原本寫「需登入…尚未開放」；可操作時與登入／重新讀取入口矛盾 → None（label 不變、仍 disabled）。"""
+    return {**cta, "disabled_reason": None}
 
 
 def _num_text(value: "float | None") -> str:
@@ -68,8 +80,9 @@ def _rows_value(view: HoldingsReadView) -> "str | None":
     return DRAFT_TEXT_ROW_JOIN.join(_row_text(r) for r in view.rows) if view.rows else None
 
 
-def apply_holdings(canonical: Mapping[str, Any], read: "HoldingsReadView | None") -> Mapping[str, Any]:
-    """canonical → 套用持股讀取結果後的 canonical。UNCONFIGURED／None／非 💼👤 → **原樣回傳同一個物件**。不就地修改輸入。"""
+def apply_holdings(canonical: Mapping[str, Any], read: "HoldingsReadView | None", *, operable: bool = False) -> Mapping[str, Any]:
+    """canonical → 套用持股讀取結果後的 canonical。UNCONFIGURED／None／非 💼👤 → **原樣回傳同一個物件**。不就地修改輸入。
+    `operable`＝功能實際可操作（見模組說明）；只在已設定且為 True 時才拿掉與之矛盾的「尚未開放」原因句。"""
     if read is None:
         return canonical
     if not isinstance(read, HoldingsReadView):
@@ -93,15 +106,23 @@ def apply_holdings(canonical: Mapping[str, Any], read: "HoldingsReadView | None"
             cards.append({**card, "reason": None})
         else:
             cards.append(card)
-    return {**canonical, "current_state": current, "cards": cards}
+    out = {**canonical, "current_state": current, "cards": cards}
+    if operable:
+        out["cta"] = _without_cta_reason(canonical["cta"])
+        if page == P4_ME:
+            for key in _ME_CONTRADICTED_FIELDS:
+                if canonical.get(key) is not None:
+                    out[key] = {**canonical[key], "reason": None}
+    return out
 
 
 def get_holdings_page_vm(page_id: str, snap: RealFeedSnapshot, read: "HoldingsReadView | None", *,
-                         top_n: "int | None" = None, mode: "str | None" = None) -> PageVM:
-    """殼的 VM 入口：沒有持股功能（None／UNCONFIGURED）或非 💼👤 → 與 `get_real_page_vm` 完全相同。"""
+                         top_n: "int | None" = None, mode: "str | None" = None, operable: bool = False) -> PageVM:
+    """殼的 VM 入口：沒有持股功能（None／UNCONFIGURED）或非 💼👤 → 與 `get_real_page_vm` 完全相同。`operable` 見 `apply_holdings`。"""
     if (read is None or not isinstance(read, HoldingsReadView) or read.auth.state is HoldingsAuthState.UNCONFIGURED
             or page_id not in (P4_HOLD, P4_ME)):
         if read is not None and not isinstance(read, HoldingsReadView):
             raise TypeError(f"需要 HoldingsReadView，收到 {type(read)!r}")
         return get_real_page_vm(page_id, snap, top_n=top_n, mode=mode)
-    return build_skeleton_page_vm(dict(apply_holdings(real_canonical(page_id, snap), read)), top_n=top_n, mode=mode)
+    return build_skeleton_page_vm(dict(apply_holdings(real_canonical(page_id, snap), read, operable=operable)),
+                                  top_n=top_n, mode=mode)

@@ -175,21 +175,65 @@ def test_dropped_rows_are_flagged_with_draft_wording():
     assert DRAFT_TEXT_ROWS_DROPPED not in flat(HV.get_holdings_page_vm(P4_HOLD, SNAP, AUTHORIZED_ROWS))
 
 
-def test_me_page_authorized_marks_the_connection_state_and_keeps_cta_unchanged():
+def test_me_page_authorized_marks_the_connection_state_and_keeps_cta_unchanged_when_not_operable():
+    """（原 `..._keeps_cta_unchanged`；2026-12 改）功能**不可操作**（預設 `operable=False`）＝CTA／next_step／action_needed 原樣保留。
+    可操作時的去矛盾見下一個測試。"""
     base = real_canonical(P4_ME, SNAP)
-    got = HV.apply_holdings(base, AUTHORIZED_ROWS)
-    assert DRAFT_TEXT_CONNECTED_READONLY in repr(got["current_state"])
-    assert got["cta"] == base["cta"]                                                     # CTA 在 VM 契約內維持原樣（真按鈕在 view 層）
-    for key in ("page", "title", "context_rows", "sections", "next_step", "action_needed"):
+    for got in (HV.apply_holdings(base, AUTHORIZED_ROWS), HV.apply_holdings(base, AUTHORIZED_ROWS, operable=False)):
+        assert DRAFT_TEXT_CONNECTED_READONLY in repr(got["current_state"])
+        assert got["cta"] == base["cta"]                                                 # 不可操作＝CTA 原樣（真按鈕在 view 層）
+        for key in ("page", "title", "context_rows", "sections", "next_step", "action_needed"):
+            assert got.get(key) == base.get(key), key
+
+
+@pytest.mark.parametrize("read", [view(S.LOGGED_OUT), view(S.EXPIRED, P.REASON_TOKEN_EXPIRED), view(S.ERROR, P.REASON_HTTP_5XX),
+                                  AUTHORIZED_ROWS, AUTHORIZED_ZERO], ids=["logged_out", "expired", "error_5xx", "rows", "zero_rows"])
+def test_me_page_operable_drops_only_the_contradicting_reasons(read):
+    """可操作（`operable=True`）＝👤 的 action_needed／next_step 與主 CTA 不再帶「需登入…尚未開放」原因句；其餘（含欄位與狀態字樣）逐一不變。"""
+    base = real_canonical(P4_ME, SNAP)
+    got = HV.apply_holdings(base, read, operable=True)
+    for key in ("action_needed", "next_step"):
+        assert got[key]["reason"] is None and base[key]["reason"]                        # 前：有原因句；後：None（不是改成別的字）
+        assert {k: v for k, v in got[key].items() if k != "reason"} == {k: v for k, v in base[key].items() if k != "reason"}
+    assert got["cta"]["disabled_reason"] is None and base["cta"]["disabled_reason"]
+    assert got["cta"]["label"] == base["cta"]["label"]                                   # label 不動（仍 disabled，沒有新增動作）
+    for key in ("page", "title", "context_rows", "sections"):
         assert got.get(key) == base.get(key), key
+    vm = HV.get_holdings_page_vm(P4_ME, SNAP, read, operable=True)
+    first = flat(vm.context.first_screen)                                                # 第一屏（連線狀態／異常／下一步／CTA）不得再有「需登入…尚未開放」
+    assert "尚未開放" not in first and "需登入" not in first
+    assert "需登入 Google 才能顯示" not in flat(vm) and "登入與 Sheet 操作尚未開放" not in flat(vm)     # 整頁也不得有（其他未開功能的「此項目尚未開放」不在此限）
+    assert vm.context.first_screen.primary_cta.disabled_reason is None                   # 不是字面 "None"
+
+
+@pytest.mark.parametrize("read", [view(S.LOGGED_OUT), view(S.ERROR, P.REASON_HTTP_5XX), AUTHORIZED_ROWS, AUTHORIZED_ZERO],
+                         ids=["logged_out", "error_5xx", "rows", "zero_rows"])
+def test_hold_page_operable_drops_only_the_cta_reason(read):
+    base = real_canonical(P4_HOLD, SNAP)
+    assert HV.apply_holdings(base, read)["cta"] == base["cta"]                           # 不可操作＝原樣
+    got = HV.apply_holdings(base, read, operable=True)
+    assert got["cta"] == {**base["cta"], "disabled_reason": None} and base["cta"]["disabled_reason"]
+    changed = sorted(k for k in base if got.get(k) != base[k])
+    assert changed == ["cards", "cta", "current_state"], changed                          # 其餘（context_rows／sections／next_step…）不動
+    vm = HV.get_holdings_page_vm(P4_HOLD, SNAP, read, operable=True)
+    assert vm.context.first_screen.primary_cta.disabled_reason is None
+    assert "目前不提供更新" not in flat(vm) and "需登入後才能讀取持股" not in flat(vm)
+
+
+@pytest.mark.parametrize("page", [P4_HOLD, P4_ME])
+def test_operable_flag_changes_nothing_when_unconfigured(page):
+    base = real_canonical(page, SNAP)
+    assert HV.apply_holdings(base, view(S.UNCONFIGURED), operable=True) is base          # 未設定＝同一個物件（旗標不得單獨生效）
+    assert HV.get_holdings_page_vm(page, SNAP, view(S.UNCONFIGURED), operable=True) == get_real_page_vm(page, SNAP)
 
 
 def test_only_the_fed_cards_change_on_hold_page():
     base = real_canonical(P4_HOLD, SNAP)
-    got = HV.apply_holdings(base, AUTHORIZED_ROWS)
-    assert [c["key"] for c in got["cards"]] == [c["key"] for c in base["cards"]]
-    changed = [c["key"] for c, b in zip(got["cards"], base["cards"]) if c != b]
-    assert changed == ["holdings_table"] if any(c["key"] == "holdings_table" for c in base["cards"]) else changed == []
+    for operable in (False, True):                                                       # operable 只動 cta，不動任何 card
+        got = HV.apply_holdings(base, AUTHORIZED_ROWS, operable=operable)
+        assert [c["key"] for c in got["cards"]] == [c["key"] for c in base["cards"]]
+        changed = [c["key"] for c, b in zip(got["cards"], base["cards"]) if c != b]
+        assert changed == ["holdings_table"] if any(c["key"] == "holdings_table" for c in base["cards"]) else changed == []
 
 
 # ════════════════════════════════════════════════════════════════════
