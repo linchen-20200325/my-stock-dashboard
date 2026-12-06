@@ -10,7 +10,7 @@
     - 原 L7–L16 → 分冊 L1378–L1387
     - 原 L32–L89 → 分冊 L1393–L1450
     - 原 L102–L114 → 分冊 L1456–L1468
-    - 原 L162–L1723 → 分冊 L1474–L3035
+    - 原 L162–L1723 → 分冊 L1474–L3021
   - 原 L162–L1723 內各 `##` 段標題（節錄；刪除線與標記略去，原文以分冊為準）：
     - 原 L162 → 分冊 L1474：最新接手點（2026-11-10 晚，Issue #1121；只追加）
     - 原 L176 → 分冊 L1488：最新接手點（2026-11-11，Issue #1127 P-4；只追加）
@@ -32,37 +32,37 @@
     - 原 L710 → 分冊 L2022：2026-11-12｜DEC-177 登錄後（現行有效接手點〔已被檔尾 2026-11-13「UI 實作前調查與裁示單提交後最新接手點」取代
     - 原 L770 → 分冊 L2082：2026-11-13｜UI 實作前調查與裁示單提交後最新接手點（現行有效接手點〔已被檔尾 2026-11-13「Agents 批次後最新接手
     - 原 L859 → 分冊 L2171：2026-11-13｜Agents 批次後最新接手點（現行有效接手點〔已被檔尾「#1178 合併後狀態更新」段取代為現況；15 欄僅作欄位模
-    - 原 L1506 → 分冊 L2818：2026-11-17 Issue #1202 UI2 降級回歸測試結果（append-only；自跑，未經第二組驗證）
-    - 原 L1513 → 分冊 L2825：2026-11-17 Issue #1204 G1 Real feed 全域讀取例外 → 五頁安全降級（append-only；自跑，未經第
-    - 原 L1520 → 分冊 L2832：2026-11-17 Issue #1202 future `as_of`（候選 1）實作結果（append-only；自跑，未經第二組驗證
-    - 原 L1527 → 分冊 L2839：2026-11-17 Issue #1208 ETF 經理人換手策略完整移除（append-only；自跑，未經第二組驗證）
-    - 原 L1534 → 分冊 L2846：2026-11-17 Issue #1208 PR2｜MoneyDJ 全入口零請求止血（append-only；自跑，未經第二組驗證）
-    - 原 L1541 → 分冊 L2853：2026-11-17 Issue #1208 PR2｜文案依 ChatGPT 定稿回修（append-only）
-    - 原 L1546 → 分冊 L2858：2026-11-17 Issue #1208 PR2｜ChatGPT 簽核（PR #1210 留言 6963995185）
-    - 原 L1549 → 分冊 L2861：2026-11-18 DEC-177 首屏方案 C｜合併 main 後複驗（append-only）
-    - 原 L1554 → 分冊 L2866：2026-11-18 C1 TWII 來源字串（append-only；非 QA PASS）
-    - 原 L1561 → 分冊 L2873：2026-11-18 融資來源字樣中性化（DEC-193；append-only）
-    - 原 L1564 → 分冊 L2876：2026-11-18 `_likely_private` 移除（DEC-194；append-only）
-    - 原 L1569 → 分冊 L2881：2026-11-18 New UI2 a11y 三項最小修（DEC-197；append-only；非 QA PASS）
-    - 原 L1574 → 分冊 L2886：2026-11-18｜C 線 OneBrain OB-1 離線鷹架（DEC-195；只追加；非 QA PASS）
-    - 原 L1579 → 分冊 L2891：2026-11-18 舊 UI ETF 診斷三項最小安全修復（DEC-196；append-only）
-    - 原 L1586 → 分冊 L2898：2026-11-18 OneBrain NOTE-1 隔離（DEC-199；append-only）
-    - 原 L1590 → 分冊 L2902：2026-11-18 B 線 New UI2 五頁離線可用收斂（DEC-200；append-only；非 QA PASS）
-    - 原 L1594 → 分冊 L2906：2026-11-19 B 線 N2 未來資料日日 K meta 修正（DEC-201；append-only；非 QA PASS）
-    - 原 L1598 → 分冊 L2910：2026-11-19 B 線 docs：UI2 N1／O1／O2 處置（DEC-202；append-only；非 QA PASS）
-    - 原 L1602 → 分冊 L2914：2026-11-19 B 線：標的即時查一檔視覺原型（DEC-203；append-only；非 QA PASS）
-    - 原 L1607 → 分冊 L2919：2026-11-19 B 線：標的即時查一檔原型 V2 視覺候選（DEC-204；append-only；非 QA PASS）
-    - 原 L1610 → 分冊 L2922：2026-11-19 B 線 docs：查一檔 MVP 決議入庫＋L3 契約候選（DEC-205；append-only；非 QA PASS
-    - 原 L1614 → 分冊 L2926：2026-11-19 B 線 tests-only：UI2 安全降級現況回歸守衛（DEC-206；append-only；非 QA PASS
-    - 原 L1618 → 分冊 L2930：2026-11-19 B 線 bugfix：UI2 D1＋G-5 最小修補（DEC-207；append-only；非 QA PASS）
-    - 原 L1622 → 分冊 L2934：2026-11-20 B 線 UX：UI2 U-1／G-3／UX-1＋G-1(b)（DEC-208；append-only；非 QA PAS
-    - 原 L1628 → 分冊 L2940：2026-11-20 B 線 UI：UI2 W3-P1「各項明細」（DEC-209；append-only；非 QA PASS）
-    - 原 L1635 → 分冊 L2947：2026-11-20 W3-P1／C-OB-USABLE 合併後閉環（純文件 PR；DEC-210；append-only；非 QA PAS
-    - 原 L1642 → 分冊 L2954：2026-11-20 C-OB-UI-FAKE-A1（FAKE 靜態規則摘要節錄）＋B-PREVIEW-VERSION-DEFER（DEC-
-    - 原 L1648 → 分冊 L2960：2026-11-20 B-UI2-STALE-COPY-1（DEC-214；append-only；非 QA PASS）
-    - 原 L1652 → 分冊 L2964：2026-11-21 Resume Checkpoint 2026-11-21（append-only；非 QA PASS；單組撰寫，待兩組
-    - 原 L1675 → 分冊 L2987：2026-11-21 Resume Checkpoint 2026-11-21（第二段）（append-only；非 QA PASS；單組撰
-    - 原 L1693 → 分冊 L3005：2026-11-23 Resume Checkpoint（最新接手點）（永久交接；append-only；非 QA PASS；單組撰寫，待非
+    - 原 L1506 → 分冊 L2818（去重指標行；原文逐字同 `docs/BACKLOG.md`（main `e55d33f1`）第 2850 行）：2026-11-17 Issue #1202 UI2 降級回歸測試結果（append-only；自跑，未經第二組驗證）
+    - 原 L1513 → 分冊 L2820（去重指標行；原文逐字同 `docs/BACKLOG.md`（main `e55d33f1`）第 2857 行）：2026-11-17 Issue #1204 G1 Real feed 全域讀取例外 → 五頁安全降級（append-only；自跑，未經第
+    - 原 L1520 → 分冊 L2823（去重指標行；原文逐字同 `docs/BACKLOG.md`（main `e55d33f1`）第 2864 行）：2026-11-17 Issue #1202 future `as_of`（候選 1）實作結果（append-only；自跑，未經第二組驗證
+    - 原 L1527 → 分冊 L2825：2026-11-17 Issue #1208 ETF 經理人換手策略完整移除（append-only；自跑，未經第二組驗證）
+    - 原 L1534 → 分冊 L2832：2026-11-17 Issue #1208 PR2｜MoneyDJ 全入口零請求止血（append-only；自跑，未經第二組驗證）
+    - 原 L1541 → 分冊 L2839：2026-11-17 Issue #1208 PR2｜文案依 ChatGPT 定稿回修（append-only）
+    - 原 L1546 → 分冊 L2844：2026-11-17 Issue #1208 PR2｜ChatGPT 簽核（PR #1210 留言 6963995185）
+    - 原 L1549 → 分冊 L2847：2026-11-18 DEC-177 首屏方案 C｜合併 main 後複驗（append-only）
+    - 原 L1554 → 分冊 L2852：2026-11-18 C1 TWII 來源字串（append-only；非 QA PASS）
+    - 原 L1561 → 分冊 L2859：2026-11-18 融資來源字樣中性化（DEC-193；append-only）
+    - 原 L1564 → 分冊 L2862：2026-11-18 `_likely_private` 移除（DEC-194；append-only）
+    - 原 L1569 → 分冊 L2867：2026-11-18 New UI2 a11y 三項最小修（DEC-197；append-only；非 QA PASS）
+    - 原 L1574 → 分冊 L2872：2026-11-18｜C 線 OneBrain OB-1 離線鷹架（DEC-195；只追加；非 QA PASS）
+    - 原 L1579 → 分冊 L2877：2026-11-18 舊 UI ETF 診斷三項最小安全修復（DEC-196；append-only）
+    - 原 L1586 → 分冊 L2884：2026-11-18 OneBrain NOTE-1 隔離（DEC-199；append-only）
+    - 原 L1590 → 分冊 L2888：2026-11-18 B 線 New UI2 五頁離線可用收斂（DEC-200；append-only；非 QA PASS）
+    - 原 L1594 → 分冊 L2892：2026-11-19 B 線 N2 未來資料日日 K meta 修正（DEC-201；append-only；非 QA PASS）
+    - 原 L1598 → 分冊 L2896：2026-11-19 B 線 docs：UI2 N1／O1／O2 處置（DEC-202；append-only；非 QA PASS）
+    - 原 L1602 → 分冊 L2900：2026-11-19 B 線：標的即時查一檔視覺原型（DEC-203；append-only；非 QA PASS）
+    - 原 L1607 → 分冊 L2905：2026-11-19 B 線：標的即時查一檔原型 V2 視覺候選（DEC-204；append-only；非 QA PASS）
+    - 原 L1610 → 分冊 L2908：2026-11-19 B 線 docs：查一檔 MVP 決議入庫＋L3 契約候選（DEC-205；append-only；非 QA PASS
+    - 原 L1614 → 分冊 L2912：2026-11-19 B 線 tests-only：UI2 安全降級現況回歸守衛（DEC-206；append-only；非 QA PASS
+    - 原 L1618 → 分冊 L2916：2026-11-19 B 線 bugfix：UI2 D1＋G-5 最小修補（DEC-207；append-only；非 QA PASS）
+    - 原 L1622 → 分冊 L2920：2026-11-20 B 線 UX：UI2 U-1／G-3／UX-1＋G-1(b)（DEC-208；append-only；非 QA PAS
+    - 原 L1628 → 分冊 L2926：2026-11-20 B 線 UI：UI2 W3-P1「各項明細」（DEC-209；append-only；非 QA PASS）
+    - 原 L1635 → 分冊 L2933：2026-11-20 W3-P1／C-OB-USABLE 合併後閉環（純文件 PR；DEC-210；append-only；非 QA PAS
+    - 原 L1642 → 分冊 L2940：2026-11-20 C-OB-UI-FAKE-A1（FAKE 靜態規則摘要節錄）＋B-PREVIEW-VERSION-DEFER（DEC-
+    - 原 L1648 → 分冊 L2946：2026-11-20 B-UI2-STALE-COPY-1（DEC-214；append-only；非 QA PASS）
+    - 原 L1652 → 分冊 L2950：2026-11-21 Resume Checkpoint 2026-11-21（append-only；非 QA PASS；單組撰寫，待兩組
+    - 原 L1675 → 分冊 L2973：2026-11-21 Resume Checkpoint 2026-11-21（第二段）（append-only；非 QA PASS；單組撰
+    - 原 L1693 → 分冊 L2991：2026-11-23 Resume Checkpoint（最新接手點）（永久交接；append-only；非 QA PASS；單組撰寫，待非
 <!-- HANDOFF_HISTORY_INDEX:END -->
 
 <!-- HANDOFF_HISTORY_INDEX:BEGIN lines=13-123 archive=docs/archive/historical/HANDOFF_HISTORY_2026-11-12.md -->

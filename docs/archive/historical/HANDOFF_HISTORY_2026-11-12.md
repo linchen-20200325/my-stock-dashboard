@@ -1370,7 +1370,7 @@ DEC-086 規則已於 main，本表已落地。
 
 > **來源與依據**：`docs/HANDOFF.md`（main `e55d33f1`）原 L7–L16、L32–L89、L102–L114、L162–L1723，共四段，**逐字、依原順序**以行切片搬入，未改字、未重排。**搬移日**：2026-12-06。**依據**：AI2 派工 STK-MEM-DEDUP（客戶優先序 #1199 c7451812043；DEC-173 Q4／Q6 禁刪條件仍有效，AI2 裁示 c7451725701）。**主檔保留**：標題與入口指標、既有三個 `HANDOFF_HISTORY_INDEX` 區塊、原檔尾「2026-11-25 最新接手點」與「2026-12-05 最新接手點」（現行；其 HOLD 清單被 12-05 段引用，故一併保留）。
 > **搬移不是去重**：本段是整段搬移，**實質去重量＝0 位元組**；主檔縮小是因為移到本分冊。分冊內「本檔最末」「上方」「第 0 節」等相對指涉，一律指搬移前的 `docs/HANDOFF.md`。
-> **還原**：各段以 `HANDOFF_HISTORY_SEGMENT` 註解夾住、標原行號；取 BEGIN 註解後一個空行之後、END 註解前一個空行之前的行，依原行號插回主檔，即逐位元組還原；或 `git show e55d33f1:docs/HANDOFF.md`。
+> **還原**：各段以 `HANDOFF_HISTORY_SEGMENT` 註解夾住、標原行號；取 BEGIN 註解後一個空行之後、END 註解前一個空行之前的行，依原行號插回主檔，即逐位元組還原；或 `git show e55d33f1:docs/HANDOFF.md`。　⚠️ **2026-12-06 實質去重例外**：本段內有 4 處以「〔↪ 去重指標〕」單行取代與 `docs/BACKLOG.md` 逐字相同的連續行（指標內載原行範圍、行數、bytes、sha256 與取回指令）；還原時把指標換回 `git show e55d33f1:docs/BACKLOG.md` 的對應行即與搬移前逐位元組相同。
 > **現行規則位階**：本分冊內的「現行」「必讀」「CLAUDE.md §…」「PROCESS.md」等字樣均為搬入前原文；現行規則以 `PROJECT_RULES.md` 為準，舊稱謂換算見該檔 38.7 與 `CLAUDE.md` 對照表。
 
 <!-- HANDOFF_HISTORY_SEGMENT:BEGIN src=docs/HANDOFF.md base=e55d33f1 lines=7-16 -->
@@ -2815,33 +2815,19 @@ Model／Mode／Effort：Sonnet 5.5（不可用則選目前高可靠程式模型�
 - **探測範圍現況**：FinMind／TWSE 端點已移除、固定「尚未檢查」（FinMind 無 token 為「未設定」）；NAS 代理無可探測目標（無設定「未設定」／有設定「尚未檢查」），待 GPT 若指定代理探測端點再處理；只有 Yahoo 首頁與 NAS 中繼站發請求。viewport 證據 realfeed 兩份除資料頁外，p2 chart_state 因資料日 2026-11-09 距量測日超過 7 天由 ok 變 stale、高度值隨之變動，屬日期漂移非程式改動；meta git_sha 為 main 4cdc1494。
 
 
-## 2026-11-17 Issue #1202 UI2 降級回歸測試結果（append-only；自跑，未經第二組驗證）
-- 已補測試：`test_ui2_real_feed.py`（as_of 反例、12 組 is_stale×upstream_state 的 twii_card_spec 整表、五頁壞 regime snapshot 皆 Unavailable、G1 殼）、`test_ui2_guards.py`（`vm_common._banner_for` 兩個 ValueError 分支）。日 K 尾 20 根、volume NaN、16:59/17:00 邊界既有 `test_twii_ohlc_contract.py` 已釘，未重複；tz-aware index 未另補。
-- 最小修補：`real_canonical.validate_twii_fact` 在 ok=True 時，as_of 非 None 必須是存在的 ISO `YYYY-MM-DD`，否則 RealFeedContractError（沿用 CONTRACT_ERROR，無新文案）；as_of=None 維持「資料日未提供」。還原修補則 12 個新測試轉紅。
-- 未修（已知邊界）：as_of 為未來日無法在 services/ui2 驗（G2 禁時鐘），仍靠 L3 age_days<0 -> None（#1140 C2），測試釘住現況。
-- G1 現況：`read_real_snapshot` 丟例外時 `src/ui2/shell/app.py::run` 無 try/except，整頁崩潰（at.exception 帶出例外訊息）；測試為 strict xfail，降級畫面待 ChatGPT 定稿，本批不修。
-- 仍登記待 Gate：D1 `field_from_spec`、D2 `validate_ohlc_window` as_of=None 邊界。#1201（DATA_QA_NOT_VERIFIED）與 Cloud runtime 狀態不變。
+〔↪ 去重指標（STK-MEM-DEDUP 2026-12-06）：原 L1506–L1511（6 行、1309 B、sha256 `9521d16e886185ea7607a11b5084823e5788477458726b67c93bdfcba725df5a`）逐字同於 `docs/BACKLOG.md`（main `e55d33f1`）第 2850–2855 行；取回：`git show e55d33f1:docs/BACKLOG.md | sed -n 2850,2855p`〕
 
-## 2026-11-17 Issue #1204 G1 Real feed 全域讀取例外 → 五頁安全降級（append-only；自跑，未經第二組驗證）
-- 狀態：**IMPLEMENTATION COMPLETE，待非作者 QA／同 head 五項原生 CI／merge**。Cloud runtime **NOT VERIFIED**。
-- 實作：`src/ui2/shell/app.py::run` 僅在 Real 分支、僅接 `Exception`（非 BaseException）於 `read_real_snapshot()` 邊界降級為 `RealFeedSnapshot.of(None,"Exception",None,"Exception",kbar_error="Exception")`，走既有 `get_real_page_vm`；導覽之後、本頁內容之前輸出一條固定警示（`shared/ui2_contract/text.py::REAL_FEED_DEGRADED_TEXT`，重用既有 DANGER chip，無新 CSS；`html.py::degraded_notice_html`）。不記例外原文。
-- 測試：`test_1202_g1_shell_survives_read_real_snapshot_raising` 已移除 strict xfail，改五頁參數化並真 PASS；另增正常 Real／FAKE 控制組與單欄例外控制組（無整頁警示）。突變（移除 try/except、畫面印 str(e)）皆轉紅。viewport 4 份重跑，版面數值零差異，僅 meta 更新；量測腳本不涵蓋降級畫面，未調門檻。
-- #1202 三邊界（as_of 未來日、D1 `field_from_spec`、D2 `validate_ohlc_window`）仍待下一批；#1201 不變。
+〔↪ 去重指標（STK-MEM-DEDUP 2026-12-06）：原 L1513–L1517（5 行、1239 B、sha256 `b40b1c60696b4c3b2bfebca01ad5d396ba01e25e773eefe740f7104d9ff86358`）逐字同於 `docs/BACKLOG.md`（main `e55d33f1`）第 2857–2861 行；取回：`git show e55d33f1:docs/BACKLOG.md | sed -n 2857,2861p`〕
 - **2026-11-17 排版裁示更新（ChatGPT 選 B，PR #1205 留言 6946928156）**：固定警示改為「⚠️ 真實資料讀取失敗，數值已隱藏。」（上段所述舊全文作廢）。真瀏覽器實測（streamlit 1.59.2／1.56.0 相同）：五頁兩視窗皆單行（26px）、role=status、在導覽之下、無橫捲、既有判定全 PASS；手機 📊 降級態 nav margin 162.3px（≥160）。新增 regression `test_real_browser_degraded_alert_is_single_line_and_keeps_nav_margin`（tests/test_ui2_batch2.py；輔助 tests/ui2_viewport/degraded*.py；CI 既有 ui2-browser 流程執行，未改 workflow）。162.3 餘裕僅 2.3px。Cloud NOT VERIFIED。
 
-## 2026-11-17 Issue #1202 future `as_of`（候選 1）實作結果（append-only；自跑，未經第二組驗證）
-- 狀態：**APPROVED（ChatGPT 裁示，Issue #1202 留言 6948919136）→ IMPLEMENTED**；待非作者 QA／同 head 五項原生 CI／merge／main push CI。Cloud runtime **NOT VERIFIED**；ui2_browser 本機因無 playwright 被略過（未跑）。
-- 實作：L3 `market_twii_view_service` 每次呼叫只取一次基準日（注入 `today` 優先，否則 `_taipei_today()`），同一值明確傳給 L1 `load_twii_close/load_twii_ohlc(today=)`、卡片 `as_of_future` 比對（嚴格 `as_of > 基準`）、日 K `validate_ohlc_window(today=)`；`TwiiTrendView.as_of_future: bool|None`（None＝無可信基準或 as_of 缺失／無法解析，不判 future）。`real_feed` 只逐欄拷貝；`real_canonical.TwiiFact.as_of_future`（加性尾欄），`validate_twii_fact` 對 `ok and as_of_future is True` raise 專用子類 `RealFeedFutureAsOfError(RealFeedContractError)`，`exception_code` 給專用代碼 `RealFeedFutureAsOfError`，`twii_card_spec` 映射定稿文案「台股加權指數：資料日期不可信，暫時無法顯示。」（全 repo 僅此一處定義、一處使用；其他 CONTRACT_ERROR 仍為「資料格式異常」）。卡片＝既有紅色 Unavailable、不帶收盤值；日 K 沿用 FUTURE_DATE／INCOMPLETE_BAR 不畫。G2／G2F／G4B／G9／no_second_ai 零改動；`src/ui2/**` 與 `measure_viewport.py` 未動 ⇒ DEC-137 viewport 證據 source_hash 不變（dec137 測試綠）。
-- 台北牆鐘語意：**僅是 UI「資料日期可顯示性」基準**，⛔ 不是官方 `published_at`、交易日公布判準、歷史可得性／PIT 證據。副作用（明示）：未注入 `today` 時，L1 新鮮度基準由 host 本地日改為台北日（舊 UI `_market_blocks` 亦同；僅在 host≠台北日的時窗有差，消除了卡片與日 K 判準錯位）。
-- 測試：新 `tests/test_issue1202_future_as_of.py`（55 項：+1／+3、=基準／基準-1、`>` 邊界、stale 10 天、基準缺失／as_of 缺失或無法解析、fresh／STALE／FAULT／FAKE 控制組、台北日與 host 日不同時 L1／卡片／日 K 同基準、每次呼叫僅取一次時鐘、feed 逐欄拷貝、其他 CONTRACT_ERROR 文案不變、新字串單一定義單一使用）；`test_1202_known_gap_future_as_of_cannot_be_checked_without_a_clock` 改釘新行為（名稱保留，註明已解）；`test_b2_consumer_consistency` 的 loader stub 改 `lambda **_k`（L3 現在恆明確傳 `today=`）。突變 10 組（移除比對、`>`→`>=`、卡片／日 K 分支 today 改回 None、日 K 驗證重取時鐘、validate 不 raise、spec 不轉 unavailable、新字串套泛用 CONTRACT_ERROR、子類代碼塌縮、feed 不拷貝）全數轉紅，驗後復原。
-- 維持登記不動：#1202 (2) `field_from_spec` 空字串／NaN、(3) `validate_ohlc_window(as_of=None)`——Real 路徑不可達。#1201、#1197、NAS/Secrets、Cloud/工作流刪除不變，未混入。
+〔↪ 去重指標（STK-MEM-DEDUP 2026-12-06）：原 L1520–L1525（6 行、3027 B、sha256 `9e13a7af5e68075567088ec7026dee3dcac1e58133d8053a6ce0a3ebcb3c6ae6`）逐字同於 `docs/BACKLOG.md`（main `e55d33f1`）第 2864–2869 行；取回：`git show e55d33f1:docs/BACKLOG.md | sed -n 2864,2869p`〕
 
 ## 2026-11-17 Issue #1208 ETF 經理人換手策略完整移除（append-only；自跑，未經第二組驗證）
 - 狀態：**IMPLEMENTED（本地 commit，未 push／未開 PR）**；下一步＝推分支開 PR → 非作者 QA → 同 head 五項原生 CI → merge → main push CI → 更新／關閉 #1208。
 - 已移除：經理人抓取與換手偵測（L1）、任期門檻常數（L0）、`classify_lag_verdict` 任期例外（現只收 `metrics`）、弱勢度列經理人／任期欄、單檔 ETF 經理人卡、組合頁新經理人提示、health_inspector 經理人診斷／探測／MoneyDJ 經理人深度診斷；刪除 `update_etf_managers.yml`（schedule 與 workflow_dispatch 皆不存在）、`scripts/update_etf_managers.py`、兩個 etf_manager*.json。
 - 保留：持股探測、主動式 ETF 判別、Yuanta 費用率備援、其他 ETF 指標；`publish_data_pr` 其他三 job。`src/ui2/**`、`app_ui2.py`、`measure_viewport.py` 未動（DEC-137 hash 不受影響）。
 - #1201 已 CLOSED／未合併；#1207 CLOSED／NOT_PLANNED；其他 MoneyDJ 權利盤點另案。決策見 DEC-188。
-- 舊鏈守衛同步（有意識，非放寬）：`tests/test_batch_z60.py` 舊 UI 指紋依其 docstring 慣例更新並註明 #1208；`shared/signal_thresholds.py` 被 DEC-074 等還原鏈管 ⇒ 新增鏈頭節 `tests/test_issue1208_revert_chain.py`（基底＝efa0e015 sha），由 `twii_ohlc_revert_for` 開頭先呼叫。本地 fast lane（`pytest`，同 pr-check.yml）＝40035 passed／38 skipped／3 xfailed／0 failed。
+〔↪ 去重指標（STK-MEM-DEDUP 2026-12-06）：原 L1532（1 行、431 B、sha256 `f70a263fd45690d413ac2d7850a9b224338d93999bdb45516236eb129b5d5dbe`）逐字同於 `docs/BACKLOG.md`（main `e55d33f1`）第 2877 行；取回：`git show e55d33f1:docs/BACKLOG.md | sed -n 2877p`〕
 
 ## 2026-11-17 Issue #1208 PR2｜MoneyDJ 全入口零請求止血（append-only；自跑，未經第二組驗證）
 - 狀態：**IMPLEMENTED（本地 commit，未 push／未開 PR）**；下一步＝推分支開 PR → 非作者 QA → 同 head 五項原生 CI → merge → main push CI → 更新 #1208。決策 DEC-189。
