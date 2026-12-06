@@ -1,4 +1,4 @@
-# 重構狀態看板(深層拔毒 v18.369+)
+# 重構狀態看板(深層拔毒 v18.369+)　⚠️【歷史（2026-12-06 註記；GPT #1199 c7454119349，AI2 轉達）】本檔為舊重構狀態看板，**不是現行狀態來源、不是現行規則**；現行狀態以 GitHub 實況、`docs/HANDOFF.md`、`docs/BACKLOG.md` 為準，現行規則以 `PROJECT_RULES.md` 為準。本檔內「寫入序列化（一次一檔）」等舊並行／寫入慣例為歷史，**不得用以否定現行五線規則**（`PROJECT_RULES.md` 第 36.6／第 37 節；#1199 c7453235833）。原文其餘不改。
 
 ## 🚦 2026-09-07 IA v2 頁 3 / 4 / 5 落地 ＋ **五頁全部掛上 `app.py`**(branch `claude/my-stock-dashboard-ui-rewrite-r40gjc`,7 commit,PR #665)
 
@@ -2274,7 +2274,7 @@ user 提 5 條方法論建議,對照 PROCESS.md 誠實盤點後只採 2 條真�
   - **G2** PEP 562 `__getattr__` 轉發套件不能 monkeypatch 套件本身(會建實體屬性遮蔽轉發,`test_zz_proxy_pollution_lock` 鎖死)→ patch 真持有者模組。
   - **G3** 大檔拆分:共享可變 module-state(`_FINMIND_META`)決定哪些函式可安全抽出 → 有共享狀態的整群搬或整群留。
   - **G4** guard test 常把 provenance 字串/行號釘死成 source-text 斷言 → 搬檔必同步 grep 更新。
-- **PROCESS.md §3** 補兩條慣例:並行處理**明確限唯讀**(寫入仍序列化一次一檔,對齊既定 anti-timeout 規則);高風險步驟**預宣告 fallback**(範圍探針後才定案,誠實縮範圍 > 硬湊)。
+- **PROCESS.md §3** 補兩條慣例:並行處理**明確限唯讀**(寫入仍序列化一次一檔,對齊既定 anti-timeout 規則);高風險步驟**預宣告 fallback**(範圍探針後才定案,誠實縮範圍 > 硬湊)。 〔歷史註記（2026-12-06）：「寫入序列化」為舊 `PROCESS.md` §3（現行落點 `PROJECT_RULES.md` 第 37.4～37.6 節）當時語句，不得用以否定現行五線規則（c7453235833）。〕
 - **範圍(誠實)**:純文件,零 `.py` 邏輯。DAG 平行**寫入**建議未採(與 user 自訂「一次一檔」防 API timeout 規則直接衝突);Sub-Planners/Plan-Validate-Execute 已是 §3 三步法現況。
 
 ## 📚 2026-07-22 全域重構 B9｜文檔同步（v19.157,藍圖 B9/9,收尾）
