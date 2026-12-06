@@ -2340,7 +2340,7 @@
 | **DEC176-BATCH-RESULT** | 本批完成：#1169（A 第二組獨立複驗 #1165、B 資料接線決策單、C 資料 PR PIT／cron 調查，三份 `docs/vnext/` 文件）；#1171（CI 容器 job `python -m pip`）；#1168（DEC-175）；#1170（Issue×PR 決策追溯對帳）；#1172（資料 PR 證據缺口 G-01～G-17／決策順序 DPE-1～DPE-7）；#1173（🗂 資料新鮮度總覽三方案文字線框 A／B／C，AI 推薦 A〔展開層沿用 B〕，候選 C-1～C-17）。皆 docs-only（#1171 僅動 workflow 一檔）；皆**不解除任何 Gate、不構成合併／接線授權** | P2 | done（結果登記；非客戶驗收） | DEC-176；各 PR 合併提交訊息（QA／CI 為轉述，見 DEC-176 NOT VERIFIED） | 無（資訊列）。其 QA／CI 數字為合併提交訊息自述，本組未逐 PR 重讀 check runs 〔2026-12-06 GitHub 實況註記（有意識的更新，不是漏刪；決策者 C1，依 AI2 STK-MEM-DEDUP 派工；FACT 部分＝D1 STK-ISSUE-SWEEP-1206 以 gh api 確定性複驗，#1199 c7453111990，base main 5d303b35）：本列所指工作之 merged PR／SHA＝#1169、#1171、#1168、#1170、#1172、#1173；aa98de4c、2a1623e8、169b74ed、40d21c7f、57885e6e、76ed4b7b。「已完成可結案」之語意判斷為 D1 單組推論，待複驗；本列原文與狀態不改。〕 |
 | **DEC176-DATA-PR-EVIDENCE-DECISIONS** | #1172 登記的 17 條證據缺口（G-01～G-17）與 7 個決策節點（DPE-1～DPE-7）待客戶裁示；#1124～#1126 本輪方向已由客戶裁示為「維持 HOLD」（DEC-176(a) 方案 A，經派工訊息轉錄、非逐字），**但這不是合併／關閉／外部對帳授權** | P1 | blocked-on-customer | DEC-176(a)；`docs/vnext/DAILY_DATA_PR_EVIDENCE_GAPS_AND_DECISION_ORDER_2026-11-12.md`；`DAILY_DATA_PR_PIT_CRON_INVESTIGATION_2026-11-12.md` §5；既有 `DEC174-DATA-PR-1124-1126-DISPOSITION` | **AI 推薦（RECOMMENDATION，非裁示）**：若客戶考慮日後放行，最少答 **DPE-3**（外部對帳是否牽涉資料來源使用條款；答「先確認條款」即算答）與 **DPE-6**（貼 Streamlit Cloud 設定頁的 Repository／Branch／Main file，不貼 secrets）；其餘節點預設維持 HOLD、不答覆不產生任何處置動作。禁止順手合併／關閉／rebase #1124～#1126 〔2026-12-06 註記（有意識的更新，不是漏刪；決策者 C1，依 AI2 STK-MEM-DEDUP 派工）：D1 單組推論為已取代／已完成，待複驗（#1199 c7453112251，base main 5d303b35）；本列原文與狀態不改，未結案、未刪除。〕 〔2026-12-06 GitHub 實況（FACT；gh api）：#1124／#1125／#1126 已於 2026-11-15T05:29:26Z／05:29:33Z／05:29:39Z 以 closed、merged=false 關閉（客戶方案 B；PR 留言 c6889767807／c6889768674／c6889769734：「安全結束舊資料發布 PR（Close without merge；非資料品質 PASS）」；來源 D1 STK-ISSUE-SWEEP-1206 #1199 c7453111727，本 PR 已重查 PR 狀態）；本列前述「維持 HOLD／仍在 Open PR」為當時時點敘述，現況＝已關閉未合併；客戶原話不在 repo＝NOT VERIFIED（留言為轉述）。〕 |
 | **DEC176-FRESHNESS-WIREFRAME-PICK** | 🗂 資料新鮮度總覽三方案文字線框（#1173）待客戶拍板 A／B／C；並裁示候選 **C-16**（B 案列順序：依固定清單或依 `data_categories` 分類 SSOT）、**C-17**（C 案「未載入」放「需要注意」或另設區）、以及文件 §10 的 **①**（完整資料健康度落點）**⑥**（A 案 Level 1 逐項狀態在預設收合明細內）**⑦**（本草案與 HANDOFF／五頁稽核 §11「需客戶先裁示」的張力，含是否占用 DEC-174「每批最多三項」名額）。〔補（有意識的更新，不是漏刪；2026-11-12；決策者 AI 總管〔事實更新〕）：#1173 文件頭待確認的「本草案**是否構成** DEC-175 開工指派」，**已由 DEC-176(c) 回答**——DEC-175 不是無條件施工授權；本草案仍僅文字線框；是否占批次名額屬 DEC-174 事項，仍待客戶。〕全部新版面／欄位／文案為**候選，未經客戶核准** | P1 | blocked-on-customer | DEC-176(c)；`docs/vnext/NEWUI2_DATA_FRESHNESS_OVERVIEW_TEXT_WIREFRAME_2026-11-12.md` §7、§9、§10 | **AI 推薦 A（展開層沿用 B）＝RECOMMENDATION，非裁示**；文件 §7.2 有一鍵回覆格式，未答覆項目視為維持 HOLD。客戶拍板前**不得寫任何 UI code**（`PROJECT_RULES.md` 第 38 節 38.2（原 §-1.5.D §03-2 ①）） 〔2026-12-06 GitHub 實況註記（有意識的更新，不是漏刪；決策者 C1，依 AI2 STK-MEM-DEDUP 派工；FACT 部分＝D1 STK-ISSUE-SWEEP-1206 以 gh api 確定性複驗，#1199 c7453111990，base main 5d303b35）：本列所指工作之 merged PR／SHA＝#1176、#1211、#1234；093b323d、8f434fad、52b628e6。「已完成可結案」之語意判斷為 D1 單組推論，待複驗；本列原文與狀態不改。〕 |
-| **DEC176-HEALTH-ESCALATION-1** | 上報點：「完整資料健康度」是否改派 🗂 資料頁承接。Active Contract §5 寫「👤 我的 → 資料健康度（完整資料診斷的唯一集中處）」；2026-11-06 資料頁提案（已標歷史）改由 🗂 承接；DEC-146 核准導覽方向但明文不含真資料健康度欄位／分母／來源；撰寫組**未找到**把完整健康度明確改派 🗂 的客戶裁示。**不自行折衷** | P1 | blocked-on-customer | `NEWUI2_DATA_FRESHNESS_OVERVIEW_TEXT_WIREFRAME_2026-11-12.md` §10 ①；DEC-146；Active Contract §5 | 併入 `DEC176-FRESHNESS-WIREFRAME-PICK` 一併請客戶裁示；本列僅為獨立追蹤，避免被當成已決 |
+| **DEC176-HEALTH-ESCALATION-1** | 上報點：「完整資料健康度」是否改派 🗂 資料頁承接。Active Contract §5 寫「👤 我的 → 資料健康度（完整資料診斷的唯一集中處）」；2026-11-06 資料頁提案（已標歷史）改由 🗂 承接；DEC-146 核准導覽方向但明文不含真資料健康度欄位／分母／來源；撰寫組**未找到**把完整健康度明確改派 🗂 的客戶裁示。**不自行折衷** | P1 | ~~blocked-on-customer~~ 已由 R6 回答（見註） | `NEWUI2_DATA_FRESHNESS_OVERVIEW_TEXT_WIREFRAME_2026-11-12.md` §10 ①；DEC-146；Active Contract §5 | 併入 `DEC176-FRESHNESS-WIREFRAME-PICK` 一併請客戶裁示；本列僅為獨立追蹤，避免被當成已決 〔2026-12-06 STK-R6-INTEG 註記（只追加；上列原文保留）：本上報點**已由 R6（c7454799931）回答**——完整資料健康度落點只在「資料與設定」，不再放「我的」（M4 差額已記於 D.1；依 AI2 c7455170503 之 DEC-236 取代鏈「DEC-177 健康落點→只在『資料與設定』」）。引用 **#1358（DEC-236）**；DEC-236 合併前不得稱已入 main，合併後再對齊本列。`DEC176-FRESHNESS-WIREFRAME-PICK` 不在本註記範圍、不動。〕 |
 | **DEC176-GATE-SHEET-CUSTOMER** | #1169 的 `DATA_WIRING_GATE_DECISION_SHEET_2026-11-12.md`（`DG-SCOPE`／`DG-COV`／`DG-PIT`／`DG-LIC`／`I1144-WIRING-GATE` 的商業語言決策單）待客戶看並裁示。**不解除任何 Gate**；客戶未答的項目維持 HOLD | P1 | blocked-on-customer | DEC-176(a) 裁示 2-B；`DATA_WIRING_GATE_DECISION_SHEET_2026-11-12.md` | 等客戶回覆；回覆前不接線、不新增 API／cron／fetcher |
 | **DEC176-INDEP-REVERIFY-DONE** | 既有 `DEC174-B1-INDEP-QA`（#1165 兩份稽核文件第二組複驗）：#1169 的 `NEWUI2_INDEPENDENT_REVERIFICATION_2026-11-12.md` 已產出（FACT：存在於 main）；該 PR 經兩組獨立 QA ＋修正後複驗皆 PASS（合併提交訊息自述，本組未重查）。**但全稱句仍只能當待驗事項**；是否視為 `DEC174-B1-INDEP-QA`／`DEC175-UI2-DATA-DUAL` 子項已結案，由總管／客戶判定，本列不代為結案 | P2 | open（待判定是否結案） | DEC-176(a)；`DEC174-B1-INDEP-QA`；`DEC175-UI2-DATA-DUAL` | 無新工作；結案判定須有任務觸碰或客戶指派（§-1） |
 
@@ -3305,7 +3305,7 @@
 
 ### D. M1–M7 ledger（定義取自 #1199 c7235695147「CURRENT_CHECKLIST｜M1–M7」；本 repo 內原無定義）
 
-> 定義為該留言各行開頭（完整條件以該留言為準）；**之後是否有重新定義＝NV**（以關鍵字掃描 #1199 僅命中該留言，不是不存在的證明）。**完成度計數以 #1199 最新有效 CURRENT 為準；撰寫時 #1199 述 M1–M7 為 0/7；本檔不自行判定完成度。**
+> 定義為該留言各行開頭（完整條件以該留言為準）；**之後是否有重新定義＝NV**（以關鍵字掃描 #1199 僅命中該留言，不是不存在的證明）。**完成度計數以 #1199 最新有效 CURRENT 為準；撰寫時 #1199 述 M1–M7 為 0/7；本檔不自行判定完成度。**〔2026-12-06 STK-R6-INTEG 註記（只追加）：c7235695147 標題行自述「取代 c7216090383 為現行清單」，且兩者標題不同（R23.61／R23.35），**FACT：二者不同文，c7216090383 為被取代之歷史清單；現行定義＝c7235695147**。R6（c7454799931）之後的差額見下方 D.1；是否另有更新的重新定義仍＝NV。〕
 
 | 項 | 定義（開頭，逐字節錄） | 登記 |
 |---|---|---|
@@ -3319,6 +3319,24 @@
 
 > **仍 HOLD／NOT VERIFIED／未做（皆不變，本批無一解除）**：Cloud 部署 SHA／Main file／entrypoint／runtime（NOT VERIFIED）；切換與回退 R1～R4（NOT RUN）；DEC-185 三支停用 workflows；`data_cache/metadata.json` 自述各資料集最後更新（`twii_ohlcv`／`finmind_inst`／`finmind_margin`＝2026-11-09；`finmind_m1m2`＝2026-09-01〔`fetch_outcome=NO_NEW_DATA`〕；`tw_pmi`＝2026-10-01〔`fetch_outcome=UNDETERMINED`〕）——**僅檔內自述，非現行健康證明**；FinMind／Yahoo 衍生值公開顯示與保存、`export_db.yml`、官方 CSV 取得、真持股／OAuth／Sheet／Secrets、正式 LINE、付費 AI／Provider／production caller、#1237 NAS（HOLD merge／部署）、公開 Copy 客戶保留。
 > 本段單組撰寫，**未經非作者 QA**；不得引用為「已驗」。
+
+#### D.1 R6 差額與現有守衛對映（2026-12-06｜STK-R6-INTEG｜只追加；沿用 M1–M7 編號；不改上表定義）
+
+> 來源：P1 對映表 #1199 c7455159828 §2／§3、D1 覆蓋表 c7455139913 §6、AI2 派工 c7455170503；R6＝c7454799931。**本段轉自上述留言，單組撰寫，未經非作者 QA；不判定任何 M 完成度（完成度以 #1199 最新有效 CURRENT 為準）。** DEC-236 在 #1358 驗收中，合併後再對齊引用。
+
+| 項 | R6 新增差額（P1 §2） | 保留的未結義務（P1 §2） | 現有守衛（D1 §6；其中 NV 為 D1 自述） |
+|---|---|---|---|
+| M1 市場 | 產業／資產類別前瞻、樂觀／基準／悲觀情境與提前風險、資金輪動、頁底頁級分析 | 廣度缺不假判；權利／PIT／正式規則 HOLD | test_ui2_real_feed、test_ui2_market_wired_status、test_ui2_safe_degrade_regression_1202 |
+| M2 標的 | 同類比較、精選、買賣條件（確定性規則）、頁底分析；「session-only Digest」與完整證據母集／分批如何對映＝**未定** | Provider／caller HOLD；固定句非真 AI | test_g3_quarterly_freshness、test_financial_health_*、test_fundamentals_coverage |
+| M3 持股（R6 稱「持有」） | 配置穿透、重疊／集中度、替代標的、What-If、健檢 | Auth／Sheet／真持股 HOLD（DEC-230／232／233）；What-If 不擅自施工 | Auth HOLD；健康未接；test_me_p1_holdings（板塊高亮），其餘 NV |
+| M4 我的 | 候選池、綜合決策提醒、個人期限／風險偏好、條件提醒、歷史訊號驗證與績效歸因；完整資料健康度自「我的」移出 | OAuth／真通知／寫入 HOLD | test_decision_digest_*（含 coverage／invariants） |
+| M5 資料（R6 稱「資料與設定」） | 由八項升為四軸＋三層 UI＋全站覆蓋（待盤點）＋分批證據覆蓋＋設定／診斷；不呼叫 AI | 2/8 接線≠有值；每來源分別解阻；權利（G） | 主責：test_ui2_data_freshness_overview、test_ui2_data_freshness_items_w3p1；Legacy 另見 D1 §6 |
+| M6 OneBrain | 每投資頁頁底單一頁級分析、完整證據母集、滾動前瞻、白話六段、新舊判斷差異記錄 | Provider／caller／Stage F HOLD；AI-off 可用 | test_decision_digest_coverage、test_onebrain_evidence_unknown_contract（④ 軸唯一素材＝digest coverage 側車） |
+| M7 端到端 | 加驗缺漏／過期／錯誤／截斷／跨頁一致性／恢復；「完整必要資料未具備不得宣稱整體可靠」 | Cloud 部署版本 NV；正式切換另授權 | **NV**：未找到跨頁一致性專測（只見單頁測試）；截斷／恢復情境 NV |
+
+**R6 明說「未定」（表中不填，保持未定；P1 §3 原列）**：短中長精確視窗；新鮮度門檻與覆蓋口徑；刷新頻率／通知途徑／預測驗證門檻；全站監控覆蓋清單（待盤點）；手機五格落地方式；色票對比驗收口徑與明暗切換機制；頁底 OneBrain 字數上限；四 Lens 與頁級分析對應；What-If 落點；通知設定／稽核入口落點；「持有」頁程式識別碼；資料與設定頁的設定項目；基金 F5（非本 repo）。
+
+**D1 §6 NV 清單（自述）**：Cloud runtime 實際資料日；TWII 7 曆日／板塊 4 曆日／季頻期數規則的核准溯源；公司數（基本面分母）；tab_stock 內嵌診斷是否構成「診斷牆」；M7 跨頁一致性專測是否存在於 tests 以外位置。
 
 ## 2026-12-05｜P1-PMI-CLAIM-CROSS-TMPDIR-1 登記（只追加；不改既有列；依據 #1317 的獨立 QA（O-1317）K2 實測與任務 STK-1317-FOLLOWUP；登記不等於施工授權；本段單組撰寫，非 QA PASS）
 
@@ -3454,7 +3472,7 @@
 | **GOV-B3-D5** | 38.9 | 編修組判定（非客戶明示）的 F1／F2／F8／E-1 等條，仍待客戶明示確認；沿用至被推翻 | 待客戶確認 |
 | **GOV-B3-D6** | B3 WP4 任務 C 清冊（單組） | `src／tests／shared／scripts／app.py` 內 `.py` 註解與 docstring 的「CLAUDE.md §…」舊稱謂共 402 行／192 檔（量測日 2026-12-06，會漂移）；c3 守衛錯誤訊息亦含該字樣但不是斷言。B3 不改（無行為變更價值、機械改動面大）；靠第 0.1 節「舊引用讀法」與 38.7 換算。唯一硬釘：`tests/test_agent_definitions_guard.py` 要求 `.claude/agents/*.md` 含「§-2」 | 另案；未動 |
 | **GOV-B3-D7** | B3 WP4 待判項（單組） | `docs/HANDOFF.md` 歷史快照段約 70 處、`docs/BACKLOG.md` 約 40 處無 `CLAUDE.md` 前綴的「§-1／§-1.5.A-4」、`.github/workflows/*.yml` 註解的「CLAUDE.md §4.5／§2.3／§5」、`docs/vnext／docs/audit-2026-08／STATE.md／ARCHITECTURE.md` 的舊稱謂：B3 不改歷史／裁示檔，依 0.1／38.7 換算 | 不改；若要消除懸空需人工逐筆確認 |
-| **GOV-B3-D8** | B3 WP3／O-1345 | 第 8 節第 3 點「治理文件」vs 原「四檔」（B2 擴寫）；序言 provenance「DEC 引用清單待第二組獨立 evidence audit」是否仍真實（B1／B2 已有多輪非作者 QA）；第 30 節 audit-surface 仍掛 👤 與 DEC-142 🗂 的關係；24.1 仍寫「四頁」（C-9 未裁）；19.2 五頁改寫未能逐字對上 DEC，已回復原文；DEC-177 Q1–Q7 回覆狀態 | NV／待判 |
+| **GOV-B3-D8** | B3 WP3／O-1345 | 第 8 節第 3 點「治理文件」vs 原「四檔」（B2 擴寫）；序言 provenance「DEC 引用清單待第二組獨立 evidence audit」是否仍真實（B1／B2 已有多輪非作者 QA）；第 30 節 audit-surface 仍掛 👤 與 DEC-142 🗂 的關係；24.1 仍寫「四頁」（C-9 未裁）；19.2 五頁改寫未能逐字對上 DEC，已回復原文；DEC-177 Q1–Q7 回覆狀態 〔2026-12-06 STK-R6-INTEG 註記（只追加；上列原文保留）：依 AI2 c7455170503，**24.1 仍寫「四頁」（C-9）一項已由 R6 五頁方向回答，改由 G1 於 PROJECT_RULES 橫幅／§24.1／§30／§36.8 同步（#1360，Draft）；本項依 AI2 裁示結案，指向 #1360。**未被 c7455170503 明列的其餘子點（第 8 節第 3 點「治理文件」vs「四檔」、序言 provenance、19.2 五頁改寫、DEC-177 Q1–Q7 回覆狀態）是否由 #1360 涵蓋＝**NV**，以 #1360 合併後內容為準，未涵蓋者另以新 ID 登記，不在本列默默消失。GOV-B3-D5 與 R6 無關，不動。〕 | ~~NV／待判~~ 結案（AI2 c7455170503；指向 #1360；其餘子點 NV 見註） |
 | **GOV-B3-D9** | B2 單組自查 | 第 11 節 vnext 必讀清單仍指向 Legacy Presentation Contract；20.2 十五欄／21.5 五欄 checkpoint 並存；16.4 三項停手條件未升為第 4 節 #11～#13；36.4「專案 AI O」與 O1-stock 身分；PC21 突變測試是否有獨立落點；第 18 節「未被取代」僅關鍵字法查證 | NV；未動 |
 | **GOV-B3-D10** | B3 WP4 | `docs/PROJECT_STATE.md` 約 1296 行寫「第 37 節（原 §-2）『每一次任務都派工』」，與 §-2.T 第 4 條（簡單任務總管直接施工）不一致，屬既有不一致 | 未動 |
 | **GOV-B3-D11** | AI2 裁示 #1199 c7451725701（B3 刪檔落點） | B3 不直接刪除舊 `CLAUDE.md`／`PROCESS.md`：兩檔 B3 前完整原文已逐字搬入 `docs/archive/historical/CLAUDE_MD_PRE_B3_2026-12-06.md`、`docs/archive/historical/PROCESS_MD_PRE_B3_2026-12-06.md`（SHA-256 見各檔 BEGIN 註解，與 `git show 0ccec1a1:<檔>` 一致）；`CLAUDE_HISTORY_2026-11-12.md` 含唯一一份舊原文，保留不刪、連結復原。整檔搬入是在條件 1～3 下的保守落地；日後要瘦身須先由非作者 O 逐段落點稽核＋AI2／客戶裁示，不得由編修組單方刪減 | 待 O-1348 逐條落點稽核；瘦身未排程 |
