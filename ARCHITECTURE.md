@@ -683,7 +683,7 @@ my-stock-dashboard/
 | 模組 | 主要外部源 | 快取策略 |
 |------|-----------|---------|
 | `data_loader.py` | TWSE T86、TPEx、FinMind | `@st.cache_data(ttl=3600)` + process-level dict |
-| `daily_checklist.py` | TWSE BFI82U、yfinance、FinMind ADL | 取數實作住 `src/data/daily/daily_data_fetchers.py`：`fetch_institutional` / `fetch_adl` / `fetch_margin_balance` 為 `@st.cache_data(ttl=TTL_30MIN)`（1800 s），`fetch_single` / `fetch_flow_snapshot` 為 `ttl=TTL_1HOUR`（3600 s）（`shared/ttls.py`；量測日 2026-12-06） |
+| `daily_checklist.py` | TWSE BFI82U、yfinance、FinMind ADL | 取數實作住 `src/data/daily/daily_data_fetchers.py`：`fetch_institutional` / `fetch_margin_balance`（及 `_fetch_otc_via_finmind`）為 `@st.cache_data(ttl=TTL_30MIN)`（1800 s）；`fetch_adl` 與被裝飾的私有函式 `_fetch_single_cached` / `_fetch_flow_snapshot_cached` 為 `ttl=TTL_1HOUR`（3600 s）——公開的 `fetch_single` / `fetch_flow_snapshot` 本身不帶 `@st.cache_data`（`fetch_single` 另有 /tmp pkl 30 分層）（`shared/ttls.py`；證據 `src/data/daily/daily_data_fetchers.py` 各函式裝飾器；量測日 2026-12-06） |
 | `leading_indicators.py` | TAIFEX POST、FinMind 未平倉、TWSE 成交量 | `@_safe_cache(ttl=TTL_30MIN)`（1800 s；`src/data/macro/leading_indicators.py` 各 fetcher，`shared/ttls.py::TTL_30MIN`；量測日 2026-12-06） |
 
 **設計原則**：
@@ -1110,8 +1110,8 @@ ETF 回測子頁（render_etf_backtest）額外流程：
 | 快取機制 | 適用資料 | 有效期 | 過期策略 |
 |---------|---------|-------|---------|
 | **`_URL_CACHE` dict（Storm Shield）** | **`fetch_url()` 所有外部 HTTP 請求** | **300 秒** | **相同 URL+params 直接命中記憶體快取，嚴禁重複衝擊 NAS/外部 API** |
-| `@st.cache_data(ttl=3600)` | 個股 OHLCV、法人 | 60 分鐘 | Streamlit 自動失效，重新抓取 |
-| `@st.cache_data(ttl=1800)`（`TTL_30MIN`） | 每日大盤資料（BFI82U / ADL）、先行指標（`leading_indicators.py` 各 fetcher） | 30 分鐘 | 同上 |
+| `@st.cache_data(ttl=3600)` | 個股 OHLCV（`_fetch_single_cached`）、ADL（`fetch_adl`） | 60 分鐘 | Streamlit 自動失效，重新抓取 |
+| `@st.cache_data(ttl=1800)`（`TTL_30MIN`） | 每日大盤資料（BFI82U 三大法人 `fetch_institutional`、融資 `fetch_margin_balance`）、先行指標（`leading_indicators.py` 各 fetcher） | 30 分鐘 | 同上 |
 | `_pkl_get/put` pickle 檔 | 三大法人、融資餘額 | `src/config/data_config.py::TTL_CONFIG`：`institutional`＝`TTL_30MIN`（1800 s）、`margin_balance`＝`TTL_30MIN`（1800 s）（`volume` 為 600 s；量測日 2026-12-06） | 手動按「🔄更新」觸發 `_pkl_clear_all()` 強制清除；跨日自動過期 |
 | `session_state['success_cache']` | `safe_fetch_strict` 成功值 | 同日有效，跨日清除 | 日期比對，昨日快取當日自動視為過期 |
 | `session_state['cl_ts']` | 最後更新時間戳 | 30 分鐘 | 超過後燈號顯示「等待中」，拒絕渲染過期數據 |
