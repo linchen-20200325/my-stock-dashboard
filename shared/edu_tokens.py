@@ -70,7 +70,7 @@ from __future__ import annotations
 
 import math
 import re
-from typing import Iterable, Optional, Sequence
+from typing import Optional, Sequence
 
 from shared.macro_buckets import SPECS_BY_KEY
 from shared.signal_thresholds import (
@@ -337,22 +337,3 @@ def unresolved_tokens(*texts: object) -> set[str]:
     for _t in texts:
         _walk(_t)
     return _found - _known
-
-
-def all_token_names(texts: Iterable[object]) -> set[str]:
-    """回傳這些文字裡出現過的所有 token 字面(含已登記者),供測試做覆蓋率檢查。"""
-    _found: set[str] = set()
-
-    def _walk(o: object) -> None:
-        if isinstance(o, str):
-            _found.update(TOKEN_PATTERN.findall(o))
-        elif isinstance(o, dict):
-            for _v in o.values():
-                _walk(_v)
-        elif isinstance(o, (list, tuple, set)):
-            for _v in o:
-                _walk(_v)
-
-    for _t in texts:
-        _walk(_t)
-    return _found
