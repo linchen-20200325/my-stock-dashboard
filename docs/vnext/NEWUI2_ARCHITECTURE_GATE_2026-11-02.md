@@ -1,6 +1,6 @@
 # New UI2 Architecture Gate（New UI2 Greenfield Presentation Layer 架構閘門）
 
-> 📌 **2026-12-06 R6 錨點註記（STK-R6-INTEG；DEC-236〔G1 起草中〕；append-only，下文一字未動）**：本檔所述「四頁 IA（固定）」（§1.4）與 views 四頁（§4）為**歷史／回歸基線描述**，不是現行產品目標；現行目標＝CURRENT_TARGET R6（[#1199 c7454799931](https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7454799931)）的共同五頁（市場／標的／持有／我的／資料與設定）。R6 取代式整併見 [Active Presentation Contract §13](NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md)。R6 是目標層：**不放行任何 Gate、不宣稱 UI 已變更**。
+> 📌 **2026-12-06 R6 錨點註記（STK-R6-INTEG；DEC-236（已合併，見 `docs/DECISIONS.md`；取代鏈以該條為準）；append-only，下文一字未動）**：本檔所述「四頁 IA（固定）」（§1.4）與 views 四頁（§4）為**歷史／回歸基線描述**，不是現行產品目標；現行目標＝CURRENT_TARGET R6（[#1199 c7454799931](https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7454799931)）的共同五頁（市場／標的／持有／我的／資料與設定）。R6 取代式整併見 [Active Presentation Contract §13](NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md)。R6 是目標層：**不放行任何 Gate、不宣稱 UI 已變更**。
 
 > ⛔ **SUPERSEDED / HISTORICAL — NOT ACTIVE（部分；DEC-128，客戶 2026-11-03）**：本檔下列範圍**已不是現行規則**——§4.3 P9 Digest Viewer 的「L2 raw structured snapshot」位置（MIGRATE→👤 資料健康度 Level 3，S28）。**本檔其餘條文（§1.5 invariant、§4 View Model 邊界、§5 Migration、§7 Preview strategy、§9 守衛）全部仍有效**，DEC-128 對本檔只**補**兩條（見 §1.5 與 §7 的 📌 補註）。**現行唯一有效讀法**＝`docs/vnext/NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md` 與 `docs/DECISIONS.md` DEC-128；與本檔衝突時以該文件為準。**本檔其餘條文仍有效**；舊文一字未刪（歷史證據）；⛔ 不得依本檔被取代的範圍施工。（有意識的政策變更，不是漏刪；決策者 **客戶**（DEC-128）。）
 

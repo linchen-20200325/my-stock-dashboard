@@ -7,7 +7,7 @@
 
 ## R6 對映（2026-12-06；STK-R6-INTEG；append-only，下文一字未動）
 
-> 決策者 客戶〔CURRENT_TARGET R6，[#1199 c7454799931](https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7454799931)〕；整併裁示 AI2〔c7455170503〕；採用與取代鏈見 `docs/DECISIONS.md` DEC-236〔G1 起草中；以合併後為準〕。R6 取代 R5 及舊草案中與 R6 衝突的產品目標與「等待再確認藍圖」讀法。本規格仍是**股票案 v1.0 產品規格基準**；**R6 是目標、不放行任何 Gate，不宣稱 UI 已變更**，第十一章 HOLD 清單不變。現行 Active presentation contract 唯一入口＝[`NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md`](NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md)（含 §13 R6 層）。
+> 決策者 客戶〔CURRENT_TARGET R6，[#1199 c7454799931](https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7454799931)〕；整併裁示 AI2〔c7455170503〕；採用與取代鏈見 `docs/DECISIONS.md` DEC-236（已合併，見 `docs/DECISIONS.md`；取代鏈以該條為準）。R6 取代 R5 及舊草案中與 R6 衝突的產品目標與「等待再確認藍圖」讀法。本規格仍是**股票案 v1.0 產品規格基準**；**R6 是目標、不放行任何 Gate，不宣稱 UI 已變更**，第十一章 HOLD 清單不變。現行 Active presentation contract 唯一入口＝[`NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md`](NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md)（含 §13 R6 層）。
 
 | 章／行 | 本規格原文（保留） | R6 目標 | 處置 |
 |---|---|---|---|

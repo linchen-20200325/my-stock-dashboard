@@ -85,3 +85,9 @@ def test_annotated_docs_note_itself_says_no_gate_release():
         t = _t(n)
         note = t.split("R6 錨點註記", 1)[1].split("\n", 1)[0]
         assert "不放行任何 Gate" in note and "不宣稱 UI 已變更" in note, n
+
+
+def test_dec236_is_formally_cited_not_draft():
+    for p in _V.glob("*.md"):
+        assert "G1 起草中" not in p.read_text(encoding="utf-8"), p.name
+    assert "DEC-236（已合併" in _t(_ACTIVE)

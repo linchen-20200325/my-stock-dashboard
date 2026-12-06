@@ -1,6 +1,6 @@
 # New UI2 手機抽屜式主選單與 Google 登入入口（2026-11-04）
 
-> 📌 **2026-12-06 R6 錨點註記（STK-R6-INTEG；DEC-236〔G1 起草中〕；append-only，下文一字未動）**：本檔所述手機 Drawer 導覽方向。R6 目標為手機上方五格；Drawer 時代守衛（JS_V4：focus、inert、ESC 等）**不得直接刪除**，其轉用依原導航安全 Gate為**歷史／回歸基線描述**，不是現行產品目標；現行目標＝CURRENT_TARGET R6（[#1199 c7454799931](https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7454799931)）的共同五頁（市場／標的／持有／我的／資料與設定）。R6 取代式整併見 [Active Presentation Contract §13](NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md)。R6 是目標層：**不放行任何 Gate、不宣稱 UI 已變更**。
+> 📌 **2026-12-06 R6 錨點註記（STK-R6-INTEG；DEC-236（已合併，見 `docs/DECISIONS.md`；取代鏈以該條為準）；append-only，下文一字未動）**：本檔所述手機 Drawer 導覽方向。R6 目標為手機上方五格；Drawer 時代守衛（JS_V4：focus、inert、ESC 等）**不得直接刪除**，其轉用依原導航安全 Gate為**歷史／回歸基線描述**，不是現行產品目標；現行目標＝CURRENT_TARGET R6（[#1199 c7454799931](https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7454799931)）的共同五頁（市場／標的／持有／我的／資料與設定）。R6 取代式整併見 [Active Presentation Contract §13](NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md)。R6 是目標層：**不放行任何 Gate、不宣稱 UI 已變更**。
 
 > ⚠️ **2026-11-06 新設計方向已取代本抽屜布局之未來適用性（#1030／DEC-142 草案；#1045 收斂中）**：手機與桌機未來改用**頂部五頁導航**（手機橫滑）、頂部 Active Sheet、右上帳號；不再規劃手機 ☰ Drawer 或桌機固定 rail。此份 **2026-11-04 已裁示的抽屜文件仍保留歷史**，現有 JS_V4／focus／keyboard／inert／viewport 守衛**不得直接刪**；須先有核准的新版面、Auth/Sheet 與等價測試後才可退役。這是文件方向註記，**不是 production 已切換或取消安全 Gate**。
 

@@ -1,6 +1,6 @@
 # Final UI Contract Freeze（vNext Final UI Convergence＋Headless Decision Digest＋OneBrain 的正式契約）
 
-> 📌 **2026-12-06 R6 錨點註記（STK-R6-INTEG；DEC-236〔G1 起草中〕；append-only，下文一字未動）**：本檔所述「四頁 Final UI Blueprint」（§2）與 Stage J 四頁 coverage為**歷史／回歸基線描述**，不是現行產品目標；現行目標＝CURRENT_TARGET R6（[#1199 c7454799931](https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7454799931)）的共同五頁（市場／標的／持有／我的／資料與設定）。R6 取代式整併見 [Active Presentation Contract §13](NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md)。R6 是目標層：**不放行任何 Gate、不宣稱 UI 已變更**。
+> 📌 **2026-12-06 R6 錨點註記（STK-R6-INTEG；DEC-236（已合併，見 `docs/DECISIONS.md`；取代鏈以該條為準）；append-only，下文一字未動）**：本檔所述「四頁 Final UI Blueprint」（§2）與 Stage J 四頁 coverage為**歷史／回歸基線描述**，不是現行產品目標；現行目標＝CURRENT_TARGET R6（[#1199 c7454799931](https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7454799931)）的共同五頁（市場／標的／持有／我的／資料與設定）。R6 取代式整併見 [Active Presentation Contract §13](NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md)。R6 是目標層：**不放行任何 Gate、不宣稱 UI 已變更**。
 
 > ⛔ **SUPERSEDED / HISTORICAL — NOT ACTIVE（部分；DEC-128，客戶 2026-11-03）**：本檔下列範圍**已不是現行規則**——§2.0 的「三層」定義（L2＝為什麼／反證／freshness／source、L3＝raw／完整明細／工程診斷作為頁內層）；§2.1～§2.4 表中的 L2／L3 列；§10 「必須外露（L2）」中的完整 calculation；§12.2 Digest Viewer 的 L2 raw structured snapshot；§16.1～§16.4 線框內「↓ …L2／L3 摺疊」「▸ L2／L3」行；§16.5 縮短字句後「下沉」的頁內落點（S29；落點改為 backend Evidence／👤 資料健康度）。**現行唯一有效讀法**＝`docs/vnext/NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md` 與 `docs/DECISIONS.md` DEC-128；與本檔衝突時以該文件為準。**本檔其餘條文仍有效**；舊文一字未刪（歷史證據）；⛔ 不得依本檔被取代的範圍施工。（有意識的政策變更，不是漏刪；決策者 **客戶**（DEC-128）。）
 
