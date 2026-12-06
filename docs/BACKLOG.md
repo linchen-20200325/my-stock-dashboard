@@ -3438,3 +3438,20 @@
 | **P3-HOLD-PRIMARY-REASON-1** | O-DEC230-FULL c7437695342 G-25；AI2 裁定（DEC-233 G-25） | 💼「產業曝險／集中度」槽（`src/ui2/components/html.py` 約 L397）無條件寫入 `HOLD_PRIMARY_REASON`＝「需登入並讀取持股後才會顯示，目前尚未開放」（`shared/ui2_contract/text.py` 約 L126），**含 AUTHORIZED 已讀到持股時**，字面會誤導（已登入仍不顯示）。該槽屬另一功能、該功能確實尚未開放，故現行設計維持（`tests/test_p3_holdings_operable_consistency.py` 約 L140 斷言）；改字動 `text.py` 受 `copy_frozen` 凍結約束，**須另案依 Copy 規則（GPT 核准字樣；必要時先出草稿）**。與既有 `O1-1315-NB-8`／`P3-COPY-RESIDUAL` 同源（本列為其具體化，不取代） | 待辦（非阻擋）；Copy Gate |
 
 > **本段不改變的 HOLD／NV**：P3-LENS-SCOPE；DEC-227 六項 HOLD（列名 NV）、DG-*、I1144-WIRING-GATE；NO-MAIL；Cloud 部署 SHA／runtime（NV）；客戶本人平台操作（GCP OAuth client、Cloud secrets、`enabled`、本人登入）尚未進行。
+
+## 2026-12-06｜STK-GOV-SINGLE-SOURCE B3 後續登記（只追加；不改既有列；登記不等於施工授權）
+
+> 依據：B1 #1344／B2 #1345／B3 PR 的 O 驗收（#1199 c7449460293、c7449851304、c7450482878、c7450814771）與各階段單組自查揭露。以下皆為**未處理或 NV**，不是已解決；B3 沒有改它們，原因見各列。
+
+| ID | 來源 | 內容 | 狀態 |
+|---|---|---|---|
+| **GOV-B3-D1** | O-1344 K1 | `PROJECT_RULES.md` 37.2／37.1「簡單任務由總管直接施工、複雜任務才派子 Agent」的**簡單／複雜分界**未定；原 §-2 規則 5 末句（豁免的是可下判斷，不是可自己動手寫）在第 37 節已不成句。需客戶或 AI2 裁示分界，B3 不補 | Decision Required；未動 |
+| **GOV-B3-D2** | O-1345 K2；AI2 裁示 (1) | 9.3 括號「（只有切換有明顯品質或額度效益時才中斷）」與 18.1「無論升降必須停手」衝突；B2／B3 皆未搬入第 18 節、也未改 9.3 | 待 AI2／客戶判定 |
+| **GOV-B3-D3** | O-1344 K2 | 38.2 v1 fence 為節錄（省略處未補 `[…省略…]`）；38.6「依據」欄改寫讀寬 ②；38.2 現行窗口 bullet 為整合句；38.4 A-6「讓我決定範圍…原文未動」與 41·8.4 不一致；38.7 A7 與 38.5 突變測試重複；41·8.1／8.5 兩邊理由段於 B1 刪除未搬 | 非阻斷；未動 |
+| **GOV-B3-D4** | 38.9（原 §-1.5.G 盲點 2） | 根目錄 `ARCHIVED_FEATURES.md` 與 `docs/ARCHIVED_FEATURES.md` 與 v3 §01-2「已自稱 Archive 的過期檔案」的關係**未查證**（是紀錄或仍活著的檔案清單） | NV；GC 不得據此動工 |
+| **GOV-B3-D5** | 38.9 | 編修組判定（非客戶明示）的 F1／F2／F8／E-1 等條，仍待客戶明示確認；沿用至被推翻 | 待客戶確認 |
+| **GOV-B3-D6** | B3 WP4 任務 C 清冊（單組） | `src／tests／shared／scripts／app.py` 內 `.py` 註解與 docstring 的「CLAUDE.md §…」舊稱謂共 402 行／192 檔（量測日 2026-12-06，會漂移）；c3 守衛錯誤訊息亦含該字樣但不是斷言。B3 不改（無行為變更價值、機械改動面大）；靠第 0.1 節「舊引用讀法」與 38.7 換算。唯一硬釘：`tests/test_agent_definitions_guard.py` 要求 `.claude/agents/*.md` 含「§-2」 | 另案；未動 |
+| **GOV-B3-D7** | B3 WP4 待判項（單組） | `docs/HANDOFF.md` 歷史快照段約 70 處、`docs/BACKLOG.md` 約 40 處無 `CLAUDE.md` 前綴的「§-1／§-1.5.A-4」、`.github/workflows/*.yml` 註解的「CLAUDE.md §4.5／§2.3／§5」、`docs/vnext／docs/audit-2026-08／STATE.md／ARCHITECTURE.md` 的舊稱謂：B3 不改歷史／裁示檔，依 0.1／38.7 換算 | 不改；若要消除懸空需人工逐筆確認 |
+| **GOV-B3-D8** | B3 WP3／O-1345 | 第 8 節第 3 點「治理文件」vs 原「四檔」（B2 擴寫）；序言 provenance「DEC 引用清單待第二組獨立 evidence audit」是否仍真實（B1／B2 已有多輪非作者 QA）；第 30 節 audit-surface 仍掛 👤 與 DEC-142 🗂 的關係；24.1 仍寫「四頁」（C-9 未裁）；19.2 五頁改寫未能逐字對上 DEC，已回復原文；DEC-177 Q1–Q7 回覆狀態 | NV／待判 |
+| **GOV-B3-D9** | B2 單組自查 | 第 11 節 vnext 必讀清單仍指向 Legacy Presentation Contract；20.2 十五欄／21.5 五欄 checkpoint 並存；16.4 三項停手條件未升為第 4 節 #11～#13；36.4「專案 AI O」與 O1-stock 身分；PC21 突變測試是否有獨立落點；第 18 節「未被取代」僅關鍵字法查證 | NV；未動 |
+| **GOV-B3-D10** | B3 WP4 | `docs/PROJECT_STATE.md` 約 1296 行寫「第 37 節（原 §-2）『每一次任務都派工』」，與 §-2.T 第 4 條（簡單任務總管直接施工）不一致，屬既有不一致 | 未動 |
