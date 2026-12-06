@@ -1116,20 +1116,18 @@ GitHub 實況 > code／tests 實際輸出 > 正式文件 > `docs/HANDOFF.md` > `
 
 ## 第 30 節｜Presentation Compression ≠ Information Loss／Human UI ViewModel ≠ Decision Digest（OneBrain）Context 雙 projection（客戶 2026-11-03，DEC-128／DEC-129）
 
-> 永久治理規則；決策者 **客戶**（2026-11-03 指示 (13)，原文逐字見 `docs/DECISIONS.md` DEC-128 fenced block）。本節是條文化重述；與客戶原文不一致時**以 DEC-128 原文為準**。現行唯一有效 presentation contract＝`docs/vnext/NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md`。**本節不改任何資料語意、公式、門檻、Risk Cap、System Action、Decision Digest schema、資料來源，不授權任何新功能或 runtime。** DEC-128 §四 (a)(b)(c) 已由客戶 2026-11-03 (15)（DEC-130）~~PROVISIONAL~~ 升為正式 Active（(a) 有條件同意）；其餘標「撰寫組暫定」者未經客戶覆核。
+> 永久治理規則；決策者 **客戶**（2026-11-03 指示 (13)，原文逐字見 `docs/DECISIONS.md` DEC-128 fenced block）。本節是條文化重述；與客戶原文不一致時**以 DEC-128 原文為準**。現行唯一有效 presentation contract＝`docs/vnext/NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md`。**本節不改任何資料語意、公式、門檻、Risk Cap、System Action、Decision Digest schema、資料來源，不授權任何新功能或 runtime。** DEC-128 §四 (a)(b)(c) 已由客戶 2026-11-03 (15)（DEC-130）升為正式 Active（(a) 有條件同意）；其餘標「撰寫組暫定」者未經客戶覆核。頁數、頁名與導覽位置以 DEC-142／DEC-146 五頁頂部導覽為準（見第 2、9 點）。
 
 1. **簡化原則**：**Presentation Compression ≠ Information Loss**——UI 越簡潔，Decision Context 不能越少；簡單，但不能失去判讀能力。New UI2 Human UI＝簡潔、Chart-first、關鍵判斷優先、少量必要 evidence、source／as_of／freshness micro-tag、⛔ 不堆完整資料清單；完整資料仍保存在 backend Evidence／Decision Context。
-2. **四頁正式 Human UI 與優先順序**：正式主頁只有 📊 市場、🎯 標的、💼 持股、👤 我的（⛔ 第五頁）。每頁優先順序：①狀態／結論 ②是否需注意／正式 Action State ③主要圖表 ④關鍵 evidence ⑤必要數字 ⑥簡短 source／as_of／limitation。（四問是資訊需求，不要求 DOM 逐字 1→2→3→4；DEC-127 不變。）
-   - 📌 **2026-11-04 pointer（append；有意識的更新，不是漏刪；決策者 客戶〔DEC-135〕；本行不改上文任何字句）**：頁數上限部分由 DEC-135 取代；不代表已新增頁；新增頁須獨立任務＋線框＋資料契約＋核准。
-3. **一般四頁不得再顯示完整 L2／L3**：「為什麼」完整 evidence expander、指標完整清單、raw data、完整 provenance、engineering／provider diagnostic、raw JSON、debug dump、大量 Missing 清單、開發者資訊——若用途主要是 OneBrain input／Audit／engineering，從四個投資頁的 Human Presentation 移除。**「從 UI 移除」≠ 刪除資料**。**⛔ 不得因此刪**：adapter、canonical data、deterministic result、health result、provenance、source、as_of、retrieved_at、freshness、Missing／Stale／Unavailable、tests、RuleIDs、Risk Cap evidence、System Action evidence、Decision Context、未來 Decision Digest input、OneBrain 未來需要的 evidence。機制：只改 views 的 render policy，**不改** VM `sections`／canonical（見 Active Contract §8）。
+2. **五頁正式 Human UI 與優先順序**：正式主頁為 📊 市場、🎯 標的、💼 持股、👤 我的、🗂 資料（DEC-142／DEC-146：頂部五頁導覽；頁數上限已由 DEC-135 取代，不再是硬上限；再新增頁須獨立任務＋線框＋資料契約＋核准）。每頁優先順序：①狀態／結論 ②是否需注意／正式 Action State ③主要圖表 ④關鍵 evidence ⑤必要數字 ⑥簡短 source／as_of／limitation。（四問是資訊需求，不要求 DOM 逐字 1→2→3→4；DEC-127 不變。）
+3. **一般投資頁（📊 市場、🎯 標的、💼 持股、👤 我的）不得再顯示完整 L2／L3**：「為什麼」完整 evidence expander、指標完整清單、raw data、完整 provenance、engineering／provider diagnostic、raw JSON、debug dump、大量 Missing 清單、開發者資訊——若用途主要是 OneBrain input／Audit／engineering，從四個投資頁的 Human Presentation 移除。**「從 UI 移除」≠ 刪除資料**。**⛔ 不得因此刪**：adapter、canonical data、deterministic result、health result、provenance、source、as_of、retrieved_at、freshness、Missing／Stale／Unavailable、tests、RuleIDs、Risk Cap evidence、System Action evidence、Decision Context、未來 Decision Digest input、OneBrain 未來需要的 evidence。機制：只改 views 的 render policy，**不改** VM `sections`／canonical（見 Active Contract §8）。
 4. **Chart-first＋Chart SPEC**：能用圖表清楚表達趨勢、比較、強弱、歷史位置、配置、風險時優先用圖。⛔ 為漂亮新增無正式語意的圖、⛔ 不同單位硬疊、⛔ 雙軸造成誤導、⛔ 讓圖表自行產生 investment semantics。每個主要 chart 附**一行精簡 SPEC**（例：`SPEC｜日頻｜TWSE｜資料日 11/03｜缺值不補`；可含標的、期間、normalized base、單位、頻率、最新資料日、Missing handling、comparison rule、source；欄位值只取自 `FieldVM.freshness`／既有 SSOT，⛔ 手寫日期）。
-5. **資料健康度（👤 我的）與分層**：完整資料診斷集中至 👤 我的·資料健康度（涵蓋台股大盤、國際市場、VIX、利率／殖利率／利差、DXY、PMI／景氣、市場廣度、產業、法人／籌碼／融資、個股價格、基本面、估值、持股／portfolio、Risk Cap inputs、System Action inputs、Sheet／settings、其他正式 canonical sources）。三層：**Level 1** 使用者可讀摘要（`✅ 正常`／`◷ 可能過期`／`◇ 資料未備`／`⛔ 來源不可用`／`⬜ 尚未接線`）；**Level 2** 來源／日期／provenance／freshness；**Level 3** developer diagnostics，預設收合。**⛔ 不得一般曝光**：API key、secret、env var 名、raw exception、traceback、module path、credential detail、internal stack。**Active（DEC-130，客戶 (15)(a) 有條件同意；~~⚠ PROVISIONAL~~ 已升格）**：Level 1 符號僅為資料健康度面的**別名**，**只有四個對映 Data State**（`✅`→OK、`◷`→Stale、`◇`→Missing、`⛔`→Unavailable）；**Data State 仍只有五態（OK／Missing／Stale／Unavailable／Not Evaluated），不得新增第六態，Not Evaluated 保留原有正式語意（另以既有字樣呈現，不併入 `⬜`）**；**`⬜ 尚未接線` 不是 Data State，屬 Capability／Implementation Availability 軸，⛔ 映射成 Not Evaluated／Missing／Unavailable／任何第六態**；同一列同時需要兩者時**必須拆成不同欄位**（`狀態(Data State)`／`接線(Capability)`），⛔ 混成單一 status。不改全站 DEC-124／Freeze §5 字樣與其 guard；`⛔` 在該面以「來源不可用」為準、**不外溢**（Freeze §5.3 舊義不變）。稽核面（Audit／Digest Viewer／Rule Registry）保留在 👤、**預設收合、不搶主 UI**；🎯 的選股條件／查看全部候選／CSV／查看此檔為使用者功能，須維持精簡（選股條件只顯示人類可讀版本、完整 rule detail 不上主頁、全部候選／CSV 次層、不得做成資料牆）。
+5. **資料健康度與分層**：完整資料診斷集中至 🗂 資料頁·資料健康度（DEC-142 取代原 👤 我的承載；涵蓋台股大盤、國際市場、VIX、利率／殖利率／利差、DXY、PMI／景氣、市場廣度、產業、法人／籌碼／融資、個股價格、基本面、估值、持股／portfolio、Risk Cap inputs、System Action inputs、Sheet／settings、其他正式 canonical sources；🗂 頁真資料健康度欄位／分母／來源須各自 Gate，欠缺資料只能顯示誠實未接線／無法判定，DEC-146）。三層：**Level 1** 使用者可讀摘要（`✅ 正常`／`◷ 可能過期`／`◇ 資料未備`／`⛔ 來源不可用`／`⬜ 尚未接線`）；**Level 2** 來源／日期／provenance／freshness；**Level 3** developer diagnostics，預設收合。**⛔ 不得一般曝光**：API key、secret、env var 名、raw exception、traceback、module path、credential detail、internal stack。**Active（DEC-130，客戶 (15)(a) 有條件同意）**：Level 1 符號僅為資料健康度面的**別名**，**只有四個對映 Data State**（`✅`→OK、`◷`→Stale、`◇`→Missing、`⛔`→Unavailable）；**Data State 仍只有五態（OK／Missing／Stale／Unavailable／Not Evaluated），不得新增第六態，Not Evaluated 保留原有正式語意（另以既有字樣呈現，不併入 `⬜`）**；**`⬜ 尚未接線` 不是 Data State，屬 Capability／Implementation Availability 軸，⛔ 映射成 Not Evaluated／Missing／Unavailable／任何第六態**；同一列同時需要兩者時**必須拆成不同欄位**（`狀態(Data State)`／`接線(Capability)`），⛔ 混成單一 status。不改全站 DEC-124／Freeze §5 字樣與其 guard；`⛔` 在該面以「來源不可用」為準、**不外溢**（Freeze §5.3 舊義不變）。稽核面（Audit／Digest Viewer／Rule Registry）保留在 👤、**預設收合、不搶主 UI**；🎯 的選股條件／查看全部候選／CSV／查看此檔為使用者功能，須維持精簡（選股條件只顯示人類可讀版本、完整 rule detail 不上主頁、全部候選／CSV 次層、不得做成資料牆）。
 6. **雙 projection invariant（永久）**：Data／Sources → Validation／Normalization → Domain／Deterministic Logic → Risk Cap／System Action → **Complete Evidence Layer**，之後分成兩個 projection——**Human UI ViewModel**（簡化、Chart-first、關鍵 evidence、少量文字）與 **Decision Digest／OneBrain Context**（完整正式 evidence、Missing、provenance、source、as_of、freshness、deterministic results、Risk Cap、System Action、counter-evidence、limitations、cross-page context）。**UI 沒顯示的資料，不代表 OneBrain 不得讀；OneBrain 能讀的資料，也不代表 UI 必須全部呈現。**
 7. **OneBrain 不是 UI Summary Bot**：OneBrain 未來必須讀**完整 Decision Digest**，不是只摘要畫面；整合市場、標的、持股、portfolio、events、data health／freshness、deterministic rules、Risk Cap、System Action、counter-evidence、所有已核准正式 evidence，並遵守既有 Single Action Authority。一般使用者只看 `🤖 OneBrain Outlook` 的精簡結果（summary、outlook、signal consistency／可判定覆蓋、主要 reasons、重要 counter-evidence、limitations）；OneBrain ⛔ 創造 canonical data、⛔ 自己重算正式投資規則、⛔ 覆寫 System Action／Risk Cap、⛔ 建立第二套 action authority。
-8. **Active SSOT 只留一套**：New UI2 presentation 的現行有效讀法**只有** `docs/vnext/NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md` 與 DEC-128；`PROJECT_RULES.md`、New UI2 Architecture、Wireframes、Presentation Contract、tests／guards 不得同時存在兩套互相矛盾的有效規則。因 append-only 保留的舊條文必須明確標 `SUPERSEDED / HISTORICAL — NOT ACTIVE` 並指向最新 DEC／Contract（不得要求新 session 猜哪段較新）；`docs/DECISIONS.md` 維持 append-only（只加 📌 superseded 關係，不改舊客戶原文）。仍強制舊 presentation 的測試是**待更新的舊 contract test**（登記於 `tests/test_ui2_active_contract_docs.py::PENDING_UI_CORRECTION_TESTS` 與 `docs/BACKLOG.md` §5.1.26），**⛔ 不得為了讓舊測試通過而保留錯誤 UI，也⛔ 不得降低真正的資料／語意安全守衛**。Preview 控制屬開發／測試專用面，不屬 production presentation contract（**Active，DEC-130 (c)；~~⚠ PROVISIONAL~~ 已升格**：`?ui2_dev=1` 或等價 developer-only surface；一般使用者不顯示、不放 sidebar、不增正式導航、production 不依賴、不曝光 secret／credential／raw developer diagnostics；**`ui2_dev` query parameter 只能控制 developer preview surface，不得與正式 auth state 混用、不能被當成登入證據**）。
-9. **桌機 Account Area 與導覽（客戶 (14)，DEC-129）**：桌機左側 Navigation Rail＝Product／Logo → Login／Auth Status（compact Account Area）→ 📊🎯💼👤；未登入「登入」＋「⬜ 尚未登入」，已登入「✅ 已登入」＋必要使用者識別＋登出入口；不算第五頁、不增第五個主導航、⛔ 顯示 secret／credential、⛔ 從 URL／query 猜登入狀態；Authentication State 必須來自正式 auth contract（`ui2_account` 帳戶場景只是開發面 FAKE）；**手機仍固定四格導航**。auth 架構本體屬 Opus 5.5＋High Gate。
+8. **Active SSOT 只留一套**：New UI2 presentation 的現行有效讀法**只有** `docs/vnext/NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md` 與 DEC-128；`PROJECT_RULES.md`、New UI2 Architecture、Wireframes、Presentation Contract、tests／guards 不得同時存在兩套互相矛盾的有效規則。因 append-only 保留的舊條文必須明確標 `SUPERSEDED / HISTORICAL — NOT ACTIVE` 並指向最新 DEC／Contract（不得要求新 session 猜哪段較新）；`docs/DECISIONS.md` 維持 append-only（只加 📌 superseded 關係，不改舊客戶原文）。仍強制舊 presentation 的測試是**待更新的舊 contract test**（登記於 `tests/test_ui2_active_contract_docs.py::PENDING_UI_CORRECTION_TESTS` 與 `docs/BACKLOG.md` §5.1.26），**⛔ 不得為了讓舊測試通過而保留錯誤 UI，也⛔ 不得降低真正的資料／語意安全守衛**。Preview 控制屬開發／測試專用面，不屬 production presentation contract（**Active，DEC-130 (c)**：`?ui2_dev=1` 或等價 developer-only surface；一般使用者不顯示、不放 sidebar、不增正式導航、production 不依賴、不曝光 secret／credential／raw developer diagnostics；**`ui2_dev` query parameter 只能控制 developer preview surface，不得與正式 auth state 混用、不能被當成登入證據**）。
+9. **桌機 Account Area 與導覽（客戶 (14)，DEC-129；導覽版型由 DEC-142／DEC-146 取代）**：Account Area＝compact Login／Auth Status，現行置於頂部導覽（第一列 Active Sheet／右上帳號、第二列五頁，手機可橫向捲動；原桌機左側 Navigation Rail 與手機 ☰ Drawer 不再作新版正式呈現）；未登入「登入」＋「⬜ 尚未登入」，已登入「✅ 已登入」＋必要使用者識別＋登出入口；不算主頁、不增主導航項、⛔ 顯示 secret／credential、⛔ 從 URL／query 猜登入狀態；Authentication State 必須來自正式 auth contract（`ui2_account` 帳戶場景只是開發面 FAKE）。auth 架構本體屬 Opus 5.5＋High Gate。
 10. **舊 presentation 假設退出 Active，且 tests／guards 同步清除（客戶 (14) §2、§5）**：要求 L2／L3 必須顯示於四主頁、expander 必須存在、①～④ 題號可見、raw／完整 Missing 在主頁、與新導覽衝突的登入位置、「OneBrain 只能讀 UI slice」等敘述不得是有效規則。保護這些舊假設的測試斷言應移除／改寫為不強制舊行為，並以最新 contract assertion＋防復活 teeth（UI 未改前為 `xfail(strict=True)`）取代；⛔ 不得用 skip／xfail 隱藏資料／語意安全測試，⛔ 不放寬 DEC-124 三軸、G2／G2F／G4／G9、no-write、白名單不變量、禁用字樣。
-11. **與既有規則的關係（撰寫組讀法，單組、未經第二組驗證）**：取代 §24.2「第一屏三層答不出＝FAIL」之第三層判準（已就地刪除線＋📌）；§19.2 資料中心責任落點改 👤 資料健康度；§24.1、§25 位階不變（本 DEC 為最新客戶 DEC）；與第 13 節（投資語意）、第 23 節（Scope Guard）、第 27 節（永久收尾 Gate）、第 28 節、第 29 節同向。`CLAUDE.md` §-1.5.D v3 §03-2 ①（UI 結構變更草稿先行）不受影響：新版面仍須先出文字線框。
 
 ## 第 31 節｜ChatGPT × Claude Code 最小重工責任分工（DEC-139；客戶 2026-11-05）
 
@@ -1137,31 +1135,27 @@ GitHub 實況 > code／tests 實際輸出 > 正式文件 > `docs/HANDOFF.md` > `
 
 | 工作 | 主責 | 必須保留的獨立性／授權 |
 |---|---|---|
-| UI／UX 設計、線框、規格、文字文件與 Decision 記錄 | ChatGPT | 新 Layout／欄位／動線仍需客戶核准；文件 PR 仍走 GitHub Gate／CI／QA |
-| GitHub 狀態、Diff、PR／CI／QA 複驗與文件 PR 治理 | ChatGPT | GitHub 實況優先，PR 不得繞過 required check；不同角色的 QA 不得以自述取代 |
+| 產品規劃、UI／UX 設計、線框、規格、架構、投資語意、需求、Decision Gate 與文件草稿（「文件草稿」為撰寫組推論，待使用者確認） | ChatGPT | 新 Layout／欄位／動線仍需客戶核准；文件 PR 仍走 GitHub Gate／CI／QA |
+| GitHub 狀態、Diff、PR／CI／QA 複驗、PR Merge、Branch 清理與正式治理文件同步（DEC-147） | Claude Code（獨立 QA 組＋PR Merge） | GitHub 實況優先，PR 不得繞過 required check；施工與獨立 QA 必須分離，不同角色的 QA 不得以自述取代；自主 merge 與 Branch 清理條件見 31.2 |
 | 應用程式、CSS／JS、OAuth、資料介接、測試程式實作及除錯 | Claude Code | 依核准規格、Minimum Sufficient Effort、程式安全邊界與既有獨立 QA 派工 |
 | 高風險、權限、費用、不可逆操作及新視覺規格 | 使用者 | 必須取得明確裁示，不得由任何 AI 冒充核准 |
 
 - **避免 Token 浪費**：ChatGPT 已完成的文件、設計、研究，直接作為施工輸入；Claude Code 不再重做同一份設計研究，除非發現實際錯誤或上位治理要求獨立複驗。
-- **最小必要例外**：Claude Code 在程式 PR 內可同步維護測試、技術文件、BACKLOG／HANDOFF 等交接，不必為了分工另外拆 PR；ChatGPT 亦可直接辦理 GitHub 支援的文件變更，但須使用獨立 branch／PR、保存證據，不直接推 main。
-- **衝突與停止**：本節僅界定 ChatGPT 與 Claude Code 的跨工具工作分工；Claude Code 內部的總管／subagent 分工、獨立 QA、資料憲法仍依 `CLAUDE.md`／`PROCESS.md`。出現衝突時先停下相關工作，記錄差異，不以本節悄悄放寬上位規則。
+- **最小必要例外**：Claude Code 在程式 PR 內可同步維護測試、技術文件、BACKLOG／HANDOFF 等交接，不必為了分工另外拆 PR；ChatGPT 亦可直接辦理 GitHub 支援的文件變更，但須使用獨立 branch／PR、保存證據，不直接推 main（正式治理文件同步已改歸 Claude Code，見 31.2）。
+- **衝突與停止**：本節僅界定 ChatGPT 與 Claude Code 的跨工具工作分工；Claude Code 內部的總管／subagent 分工、獨立 QA、資料憲法仍依 `CLAUDE.md`／`PROCESS.md`。出現衝突時先停下相關工作，記錄差異，不以本節悄悄放寬上位規則。 ChatGPT 與 Claude Code 工作範圍重疊時 Claude Code 工作優先（ChatGPT 動手前須做 GitHub Verification Gate＋per-file／per-contract／per-test 衝突比對，重疊則停手／退讓／分批改範圍，不以自己先開 PR 要求 Claude Code 改道）；無完整引用證據、缺少可執行驗證或不能獨立複驗時，只能稽核／出設計文件，**不得刪碼、移資料或宣稱安全合併**（DEC-140）。
 
+### 31.1 本次特例：ChatGPT 直接重構資料分層／死碼（DEC-140；2026-11-05；已被 DEC-147 取代）
 
-### 31.1 本次特例：ChatGPT 直接重構資料分層／死碼（DEC-140；2026-11-05）
-
-- 客戶已特別核准將「資料分層剝離、死碼查證及安全移除」由 ChatGPT **直接負責（包含程式修改）**，是第 31 節一般 Claude Code 程式主責規則的狹義例外，不擴及其他程式需求。
-- **Claude Code 工作優先**：ChatGPT 每次動手前做 GitHub Verification Gate＋per-file/per-contract/per-test 衝突比對；若重疊，ChatGPT 必須停手／退讓／分批改範圍，不能以自己先開 PR 要求 Claude Code 改道。
-- 無完整引用證據、缺少可執行驗證或不能獨立複驗時，只能稽核／出設計文件，**不得刪碼、移資料或宣稱安全合併**；其他既有 PR／CI／客戶風險 Gate 不變。裁示全文見 DEC-140。
+- DEC-140「ChatGPT 直接改程式」特例對未來批次不再適用（見 31.2）；其中「Claude Code 工作優先」「無證據不刪碼」已併入本節「衝突與停止」；DEC-140 全文見 `docs/DECISIONS.md`。
 
 ### 31.2 分工更新（DEC-147；客戶 2026-11-07）
 
-> 屬第 31 節的補註（append-only，不改上文）。正式裁示與兩邊理由見 `docs/DECISIONS.md` DEC-147；進 main 前屬本 docs PR 待合併內容，不得宣稱已生效於 main。
+> 正式裁示與兩邊理由見 `docs/DECISIONS.md` DEC-147。
 
-- **被取代處**（有意識的政策變更，不是漏刪；決策者：使用者）：(1) 第 31 節表中「GitHub 狀態、Diff、PR／CI／QA 複驗與文件 PR 治理」改歸 **Claude Code 獨立 QA 組＋PR Merge**；(2) 「文字文件與 Decision 記錄」中的**正式治理文件同步**改歸 **Claude Code**，ChatGPT 保留產品規劃、UI／UX、架構、投資語意、需求、Decision Gate 與文件草稿；(3) §31.1／DEC-140「ChatGPT 直接改程式」對**未來批次**不再適用（已完成批次與「與 Claude 衝突時 Claude 優先」維持）。其中 (3) 與 ChatGPT 保留「文件草稿」兩點為撰寫組推論，待使用者確認。
-- **其餘第 31 節仍有效**；DEC-001、DEC-004、DEC-009、`PROCESS.md` §4、`CLAUDE.md` §-2 不受影響。
+- **取代關係**（決策者：使用者）：本條取代 DEC-139 中正式治理文件同步、合併治理與獨立驗收歸 ChatGPT 之處（上方表已為現行分工），及 DEC-140「ChatGPT 直接改程式」對**未來批次**的效力（已完成批次與「與 Claude 衝突時 Claude 優先」維持）。其中 DEC-140 之未來批次效力與 ChatGPT 保留「文件草稿」兩點為撰寫組推論，待使用者確認。
 - **自主 merge**＝第 10 節三項（獨立稽核無必修、CI 綠、範圍相符）＋**本決策新增（收緊）**：最新 head 原生 CI 綠含 `ui2-browser-gate`、mergeable、無未解 thread、前後查 main SHA、以 GitHub merged 狀態為證據、squash；禁 force push／admin bypass／繞過 branch protection；施工與獨立 QA 必須分離。
-- **Branch 清理**為使用者對 DEC-012 的有條件授權，單一條件：僅在確認無其他使用者或工作流程依賴、且獨有內容已保存（已入 main 或另存）後才清理；「已 merge」不是免查理由；清理前須列 unique commit 並確認已入 main 或另存。第 10 節「既有遠端分支刪除不得自主執行」一條，改以此條件為準。不得清理 `main`、`data`、`v2`、`auto/recalibrate-20261001`（遠端現已不存在，仍列入保留名單）、`claude/stock-dashboard-handoff-g9dtm0`、含未保存內容或仍有開啟 PR 者。
-- **仍須停止並請使用者裁示**：新 Layout／欄位／動線、付費、權限、不可逆操作、新資料來源／公式／Risk Cap／OneBrain 正式行為、文件無法證明已核准的範圍（現行 c7431817051：先查已答與原核准藍圖，有疑義局部 HOLD、其他 READY 續行，上拋途徑 AI2→GPT→客戶）；#1038 PIT 阻塞維持。
+- **Branch 清理**為使用者對 DEC-012 的有條件授權，單一條件：僅在確認無其他使用者或工作流程依賴、且獨有內容已保存（已入 main 或另存）後才清理；「已 merge」不是免查理由；清理前須列 unique commit 並確認已入 main 或另存。第 10 節「既有遠端分支刪除不得自主執行」一條，改以此條件為準。不得清理 `main`、`data`、`v2`、`auto/recalibrate-20261001`、`claude/stock-dashboard-handoff-g9dtm0`、含未保存內容或仍有開啟 PR 者。
+- **仍須停止並請使用者裁示**：新 Layout／欄位／動線、付費、權限、不可逆操作、新資料來源／公式／Risk Cap／OneBrain 正式行為、文件無法證明已核准的範圍（現行 c7431817051：先查已答與原核准藍圖，有疑義局部 HOLD、其他 READY 續行，上拋途徑 AI2→GPT→客戶）；#1038 PIT 阻塞見 BACKLOG `NUI2-PIT-1038-BLOCK`。
 
 ---
 
@@ -1170,55 +1164,24 @@ GitHub 實況 > code／tests 實際輸出 > 正式文件 > `docs/HANDOFF.md` > `
 > **客戶需求（要點轉述，來源：2026-11-06 ChatGPT 對話）**：使用者因台股對話突然無法使用，要求往後在對話長度／上下文接近不安全時，由 AI 主動先把必要記錄保存到 GitHub，並主動提供更新後的新對話完整提示語。這一條是對既有 durable-memory／Save-Handoff 的**執行補強**，不建立第二套 SSOT，也不凌駕上位治理；現行原則見 第 15 節 Save Check／Context Loss Check、第 20 節 Resume Checkpoint、第 26～27 節 Durable Memory Contract。不能聲稱有可量測的硬性 context/token 剩餘比例或監控已關閉的對話。
 
 1. **提前判斷的觸發訊號（擇一即檢查）**：對話已長到需要大量回溯／反覆檢索才能還原決策；已發生 context compaction 或答覆出現遺忘、狀態漂移／前後矛盾；跨越多個已完成 Batch／PR／重大裁示；對話 UI／工具開始不穩定；使用者主動詢問「是否該換對話」或要求交接。**不發明固定 Token 百分比／訊息數上限**；僅在本次回合有機會工作時檢查，無法在使用者離線或應用程式突然中斷後自行背景救援。
-   - **現行（c7439095791；2026-12-05；原文未改）**：上列訊號是**每批檢查訊號，不是換窗條件**；換窗條件依第 33.2 節第 2 點（上下文失效、反覆誤用已核規則或工具會話不可恢復）。
+   - **現行（c7439095791；2026-12-05）**：上列訊號是**每批檢查訊號，不是換窗條件**；每批結束檢查交接風險；換窗條件與觸發唯一落點＝本檔第 36.11 節（上下文失效、反覆誤用已核規則或工具會話不可恢復）。
 2. **主動執行 Save Gate，不等使用者提醒**：在安全停點先重查當下 GitHub `main SHA`、Open／Draft PR、head SHA、相關 diff、CI／QA、branches（必要時）、正在施工／衝突文件及未合併工作；GitHub 實況優先於聊天記憶、舊 HANDOFF。若 Gate 所需資料不可得，保存可驗證部分並明標 `UNVERIFIED`，不可猜測完成狀態。
-3. **只更新既有權威文件**：新正式裁示 → `docs/DECISIONS.md`；未完成事項 → `docs/BACKLOG.md`；現況／阻塞／唯一 next safe action → `docs/HANDOFF.md`；穩定治理 → 本 `PROJECT_RULES.md`；正式設計／資料契約 → 對應既有 SSOT（遵守 frozen／amendment Gate）。穩定專案知識摘要 → `docs/PROJECT_STATE.md`； 新增的必要查核證據只放 `docs/evidence/`，並在既有權威入口留索引；**不另立 PROJECT_CONTEXT、MEMORY、第二份 HANDOFF 或影子決策帳本**。不要覆寫 Claude Code 或清理 Work 的在製文件。
+3. **只更新既有權威文件**（落點見第 12 節與第 26 節第 3 點）：正式設計／資料契約 → 對應既有 SSOT（遵守 frozen／amendment Gate）；新增的必要查核證據只放 `docs/evidence/`，並在既有權威入口留索引；**不另立 PROJECT_CONTEXT、MEMORY、第二份 HANDOFF 或影子決策帳本**。不要覆寫 Claude Code 或清理 Work 的在製文件。
 4. **交接內容需能零聊天恢復**：包括（a）正確 repo／分支／main 時點；（b）當前正式規則、已裁示與候選／尚待裁示的差別；（c）已完成 vs PR 未合併 vs 未驗收；（d）最新 UI／金融語意／資料契約／OneBrain 邊界；（e）未解阻塞／QA／CI 與衝突的在製工作；（f）單一可安全接續動作；（g）重要出處、檔案路徑、PR／commit／測試證據及限制；（h）不可碰的凍結檔、資料／公式／Risk Cap Gate。**舊記憶先標記 superseded／historical 並保留 provenance，不刪除 Git 歷史，也不能聲稱已刪除 ChatGPT 帳戶 Memory。**
-5. **先落盤再宣告可換對話**：只在獨立 branch／PR 寫入，不直接推 main；檢查 remote file 回讀、PR diff、head SHA、CI、必要獨立 QA。若 CI 或 QA 未完成、PR 尚未合併，明確告知新對話仍必須閱讀該 PR **head 版本**；不得假稱已進 main。與既有工作衝突則退讓／停在安全 checkpoint。
-6. **主動提供『可直接複製的新對話提示語』**：完成可恢復的遠端保存後，由 AI 主動告知「🟡 建議換新對話」／適當的狀態燈，附一份完整提示語，至少寫 repo、GitHub Verification Gate、必讀治理文件、未合併 PR head、正式 vs 候選需求、禁止事項、下一個唯一安全動作、Model／Mode／Minimum Sufficient Effort。**不能只給短摘要、不能只說『看上一個對話』**。若保存失敗則先說明阻塞，提供尚可驗證的手動救援提示語，不宣稱安全落盤。
-   - **現行註（c7439171240；2026-12-05；原文未改）**：此項僅在換窗條件成立（c7439095791）、且需客戶本人在該會話平台開新對話時由該會話直接提出，屬「平台強制指定會話」；其餘一律靜默。
-7. **與靜默巡航併用**：這是「對話不安全／需要安全交接」的明確狀態報告，而非逐 commit／CI 等待的進度碎訊；安全時保持靜默，只有真正接近無法可靠續聊或客戶要求時才提醒一次，避免重複打擾。
-8. **驗收／定義完成**：新對話只靠最新 GitHub main＋必要 Open／Draft PR head＋既有治理檔案即可正確恢復已核准內容、候選方向、阻塞和 next safe action；若恢復不全，交接尚未完成，不能把聊天中的記憶當補洞來源。此項屬文件／流程治理，不授權實作新功能或更動正式投資公式。
-
-
+5. **先落盤再宣告可換對話（順序不得調換）**：**先**把已完成、未完成、HOLD、NOT VERIFIED、待裁示問題寫入 GitHub（只在獨立 branch／PR，不直接推 main，只更新既有權威文件，依第 3 點與第 15 節）→ **驗證** main／PR／CI／QA（以 GitHub 實況為準、不以聊天記憶為準；檢查 remote file 回讀、PR diff、head SHA、CI、必要獨立 QA）→ **然後**才結束舊對話 → 再**依最後狀態**產生新對話提示語（第 6 點）。落盤或驗證未完成，不得宣稱可安全換對話。若 CI 或 QA 未完成、PR 尚未合併，明確告知新對話仍必須閱讀該 PR **head 版本**；不得假稱已進 main。與既有工作衝突則退讓／停在安全 checkpoint。
+6. **主動提供『可直接複製的新對話提示語』**：完成可恢復的遠端保存後，由 AI 主動告知「🟡 建議換新對話」／適當的狀態燈，附一份完整提示語，至少寫 repo、GitHub Verification Gate、必讀治理文件、未合併 PR head、正式 vs 候選需求、禁止事項、下一個唯一安全動作、Model／Mode／Minimum Sufficient Effort。**不能只給短摘要、不能只說『看上一個對話』**。接手提示語**只做入口**：新 session 仍以 GitHub Verification Gate（fetch、main SHA、open PR、check-run）與 GitHub SSOT 為準，GitHub 事實與文件衝突時以 GitHub 為準，讀序依 `CLAUDE.md` Governance Sync（唯一現行啟動入口），不以提示語內容或記憶為事實依據；換窗條件成立時首句固定：「🟡 需要你回覆：建議換新對話。」並簡短說明原因。若保存失敗則先說明阻塞，提供尚可驗證的手動救援提示語，不宣稱安全落盤。
+   - **現行（c7439171240；2026-12-05）**：此項僅在換窗條件成立（c7439095791）、且需客戶本人在該會話平台開新對話時由該會話直接提出，屬「平台強制指定會話」；其餘一律靜默。
+7. （已刪；出聲條件見本檔第 3 節出聲例外與第 36.11 節、第 36.12 節。）
+8. （已刪；驗收標準唯一落點為第 20.10 節與第 26 節第 5 點。）
 
 ## 2026-11-12｜工作優先序與 GitHub 跨對話續接索引（DEC-175；本節只索引，不授權）
-- **現行優先事項**：延續 DEC-174 的 **New UI2 五頁＋既有資料層／資料契約雙軌**；資料層是整理／驗證已存在的資料架構（source→cache→L3→canonical／VM→UI2），不是重建資料庫或繞過資料 Gate。每批最多三項（此為批次項目數，不是實作線數；實作線上限見 c7439336751 五線）。
-- **延後事項**：Actions Run／Artifact 紀錄清理與 Old UI／死碼清理，放在新 UI 接線、測試、正式 cutover／rollback Gate 完成後的收尾；不因有 CSV 候選便取得刪除權限（DEC-175「這」＝Actions 清理與「CSV 候選」皆為 **INFERENCE、來源僅派工對話**；脈絡佐證 Issue #1119 留言 6768487486／6822675191，**未證實等同**）。「安排在收尾階段」只表示順序，**不是日後刪除授權**：Runs／Artifacts 刪除為不可逆操作，屆時仍須客戶逐批明示授權（`CLAUDE.md` §-1.5.D §03-2 ②）；Old UI／死碼清理仍受 Old UI Removal Gate（DEC-019／DEC-020／DEC-097、BACKLOG `UIM-REMOVAL-GATE`／`NUI2-CUTOVER`）與 DEC-173 Q6 拘束。
-- **跨對話保存**：每批結束前依本檔 §0.3 五檔分工（本檔＋DECISIONS＋BACKLOG＋PROJECT_STATE＋HANDOFF）同步；本檔只作導航索引。若該批無新增有效架構知識，PROJECT_STATE 可不更新，但須在 HANDOFF 或 PR 描述明寫「PROJECT_STATE 未更新及原因」（本 PR 即如此：docs-only 優先序與續接索引，無新增架構知識）。新 Agent 先獨立驗證 GitHub main、Open／Draft PR、CI、review、branch、最新 DEC 與 STOP Gates，再讀 HANDOFF；不可讓聊天摘要推翻 GitHub。
-- **不變之禁止**：#1124～#1126 資料 PR HOLD，PIT／cron 先唯讀核查；#1164 與其餘 open PR 不順手處置；I1144-WIRING-GATE、DG-COV／DG-PIT／DG-LIC／DG-SCOPE、資料授權、儲存架構及正式 UI 切換均未因 DEC-175 解除。舊 UI First、線框先行、資料狀態、安全測試與獨立 QA 規則照舊。
+- **延後事項**：Actions Run／Artifact 紀錄清理與 Old UI／死碼清理，放在新 UI 接線、測試、正式 cutover／rollback Gate 完成後的收尾；不因有 CSV 候選便取得刪除權限（DEC-175「這」＝Actions 清理與「CSV 候選」之指稱為 **INFERENCE、來源僅派工對話**，見 DEC-175）。「安排在收尾階段」只表示順序，**不是日後刪除授權**：Runs／Artifacts 刪除為不可逆操作，屆時仍須客戶逐批明示授權（`CLAUDE.md` §-1.5.D §03-2 ②）；Old UI／死碼清理仍受 Old UI Removal Gate（DEC-019／DEC-020／DEC-097、BACKLOG `UIM-REMOVAL-GATE`／`NUI2-CUTOVER`）與 DEC-173 Q6 拘束。
 - 詳細可追溯客戶裁示見 `docs/DECISIONS.md` DEC-175；現行任務列見 `docs/BACKLOG.md`，最新安全接手點見 `docs/HANDOFF.md`。本節不得作為獨立施工授權。
-- **漂移責任（2026-11-12 Delta 修正，QA 項目 7）**：本節的「現行優先事項」與 PR 編號（#1124～#1126、#1164）是 **2026-11-12 的快照索引**；日後狀態變動時，現行值的維護責任在 `docs/HANDOFF.md` 與 `docs/BACKLOG.md`，**以其為準、不回頭改本節**；本節與 DEC-175 不一致時以 DEC-175 為準。本節不新增授權。
-- **DEC-176(c) 釐清（2026-11-12 追加；上文一字未改；只索引，不授權；細節見 `docs/DECISIONS.md` DEC-176(c)，經派工訊息轉錄、逐字一致性 NOT VERIFIED）**：DEC-175 是**已生效的工作優先序、資料架構與交接治理決策，不是無條件的 UI／資料施工授權**；它**不解除** `CLAUDE.md` §-1、文字線框 Gate、資料接線 Gate、獨立 QA、CI 或任何其他既有治理要求；**但既有明確核准的工作不必重新請示，可依已批准範圍繼續**（不因本釐清而擴大任何既有核准的範圍）。此釐清**回答**了先前「DEC-175 是否構成開工指派」的待決問題（結論：不是；`CLAUDE.md` §-1 仍是動工入口）。本段不新增其他規則。
+- **DEC-176(c) 釐清（細節見 `docs/DECISIONS.md` DEC-176(c)，經派工訊息轉錄、逐字一致性 NOT VERIFIED）**：DEC-175 是**已生效的工作優先序、資料架構與交接治理決策，不是無條件的 UI／資料施工授權**；它**不解除** `CLAUDE.md` §-1、文字線框 Gate、資料接線 Gate、獨立 QA、CI 或任何其他既有治理要求；**但既有明確核准的工作不必重新請示，可依已批准範圍繼續**（不因本釐清而擴大任何既有核准的範圍）。此釐清**回答**了先前「DEC-175 是否構成開工指派」的待決問題（結論：不是；`CLAUDE.md` §-1 仍是動工入口）。本段不新增其他規則。
 
-## 第 33 節｜預防性交接制度（客戶 2026-11-12，DEC-177；第 32 節的補充與觸發條件前移，不取代）
+## 第 33 節｜預防性交接制度（已併入本檔第 36.11 節與第 32 節）
 
-> **永久治理規則。來源**：`docs/DECISIONS.md` DEC-177（客戶 2026-11-12「UI 主線恢復與預防性交接制度」第四節「交接要求」，經派工訊息轉錄、逐字 fence、原始對話 repo 內 NOT VERIFIED）。**「已核准」的來源**：客戶該訊息稱其為已核准的預防性交接制度；本節撰寫時 `git grep -n "預防性交接\|三批\|主動換對話"`、`git grep -n "預防性\|風險提前\|累積約"` 皆**未找到更早的客戶核准紀錄**（範圍含本檔、DECISIONS、BACKLOG、HANDOFF、CLAUDE.md、PROCESS.md）→ **依本次客戶訊息（DEC-177）登錄；更早核准紀錄 NOT FOUND**，不編造。本節要點為忠實濃縮，與 DEC-177 fence 有出入以 fence 為準。本節**不授權**任何施工，不解除任何 Gate。
-
-### 33.1 與既有規則的關係（先讀這段）
-
-- **第 32 節原文一字不動、仍然有效。** 本節是其**補充**，並把觸發條件**前移**：第 32 節以「對話已長到需大量回溯／已發生 compaction／跨越多個已完成 Batch…」等**症狀**為觸發；本節增加**以批次節奏為準的預防性檢查**，不必等症狀出現。第 32 節的步驟（Save Gate、只更新既有權威文件、先落盤再宣告可換對話、可直接複製的新對話提示語、與靜默巡航併用、驗收定義）**全部沿用**，本節不另立第二套流程或第二份 handoff（第 20.1 節）。
-- **現行註（c7439095791）**：下列「約三批優先交接」已被取代，不再是換窗條件，現行見 §33.2 第 2 點；原句保留作歷史。
-- **與第 22 節（DEC-088）的張力與讀法**：第 22.1 節寫「若目前 context 仍健康，不得為形式頻繁要求換對話」。本節的「約三批優先交接」**不是**要求每批換對話——它只要求**每批結束做檢查**，且在**累積約三批、或出現長篇 QA／CI、重大決策變動**時**優先安排**安全交接。兩者並讀：沒有上述條件、context 健康時，仍不得為形式要求換對話（第 22.1 節）；出現上述條件時，依客戶 2026-11-12 指示優先安排交接（本節）。第 22 節與第 32 節原文均不改；若日後客戶認為兩者衝突，以客戶裁示為準。〔此並讀為本節撰寫組的 AI 讀法，非客戶逐字。〕
-
-### 33.2 規則（客戶訊息「四、交接要求」的整理）
-
-> (3)(4)(6) 的括號內延伸與「約三批非硬上限」等為撰寫組依第 21、32 節補充，非客戶逐字；「風險提前觸發」出自客戶訊息二.1 與四，不只第四節。
-
-1. **每批結束檢查交接風險。**
-2. **安全交接條件（現行 c7439095791，取代原「累積約三批／長篇 QA／重大決策變動」）**：只有上下文失效、反覆誤用已核規則或工具會話不可恢復，才依交接機制換窗；其餘原地接續。原「約三批」僅作每批檢查交接風險的參考，**不是**換窗條件，也不是精確計數或硬性上限。
-3. **風險提前觸發**：不等對話真正不穩定；有上述徵兆即先做第 4 點。
-4. **順序不得調換**：**先**把已完成、未完成、HOLD、NOT VERIFIED、待裁示問題寫入 GitHub（走獨立 branch／PR，依第 32 節第 3、5 點與第 15 節，只更新既有權威文件）→ **驗證** main／PR／CI／QA（以 GitHub 實況為準，不以聊天記憶為準）→ **然後**才結束舊對話 → 再**依最後狀態**產生新對話提示語（第 32 節第 6 點）。落盤或驗證未完成，不得宣稱可安全換對話。
-5. **不承諾能準確讀取剩餘上下文 Token**（與第 32 節不發明固定 Token 百分比一致）；判斷依批次節奏與上述事件，不依 Token 計量。
-6. **Agent 進度回報最小化**：不要每個 Agent 完成就輸出長篇進度；僅在**需要客戶裁示或需本人操作**時報告（c7439171240：原「真正阻塞」「重大里程碑」出聲已取消，阻塞由 AI2 閉環解阻）（與靜默自主巡航、第 32 節第 7 點、第 21 節 No Silent Stop 並用——不得因此無聲停手；停手須有提示）。
-7. **每批最多三項；未授權的新工作不得自行啟動**（沿 DEC-174、`CLAUDE.md` §-1）。此為批次項目數，不是實作線數（實作線最多五條，c7439336751）。
-
-### 33.3 不是什麼
-
-- 不是施工授權、不是 Gate 解除；不改變任何既有 HOLD。
-- 不要求、也不允許 AI 在客戶離線或應用程式中斷後自行背景救援（第 32 節第 1 點同）。
-- 不新增 SSOT 檔；權威文件分工照第 32 節第 3 點。
-- 本節**單組撰寫，未經非作者獨立 QA**（`CLAUDE.md` §-2 規則 6），不得被引用為「已 QA PASS」。
+- 換窗觸發唯一落點＝第 36.11 節（c7439095791：僅上下文失效、反覆誤用已核規則或工具會話不可恢復才換窗，其餘原地接續）；交接機制＝第 32 節（每批結束檢查交接風險：第 1 點；先落盤→驗證→才結束舊對話→再產生提示語、順序不得調換：第 5、6 點；不承諾可量測 Token：本節前言與第 1 點）；進度回報最小化與不得無聲停手＝第 3 節出聲例外、第 21 節、第 36.12 節；每批最多三項為批次項目數、不是實作線數（第 3 節；實作線上限見第 36.6 節五線），未授權的新工作不得自行啟動＝第 39.1 節。DEC-177 原文見 `docs/DECISIONS.md`。
 
 ## 第 34 節｜專業 Agent 路由（最小規則；客戶 2026-11-13，DEC-178）
 
@@ -1232,22 +1195,19 @@ GitHub 實況 > code／tests 實際輸出 > 正式文件 > `docs/HANDOFF.md` > `
 | 資料來源／品質、`auto/data-*` 資料發布 PR（例如 #1124～#1126；HOLD 中，僅限資料面查證）、PIT、as-of、freshness、缺值、Canonical／Shadow、Consumer 追溯 | `stock-data-integrity` |
 | UI 設計、五頁契約、手機首屏、互動一致性、Old UI First、390／1440 驗收 | `stock-ui-ux`（Write／Edit 工具不可用；實作規則見下方第 2a 點） |
 | PR diff、CI、回歸風險、Merge Gate、資料完整性、金融語意**驗收**（是否符合已核准語意；不判定語意本身） | `stock-independent-qa`（Write／Edit 工具不可用；Bash 唯讀為指示性約束） |
-| 投資公式／Risk Cap／System Action、新資料源或授權、UI 版面變更、Gate 解除 | **不派任何 Agent 自行處理**；總管依 `CLAUDE.md` §-1.5／本檔第 4 節 Stop Gate 經 GPT 一次向客戶提出（c7439171240，先查已答；工程角色不直接向客戶出聲）A／B／C（正確性、風險、速度、Token）＋推薦＋最小變更範圍後停手 |
+| 投資公式／Risk Cap／System Action、新資料源或授權、UI 版面變更、Gate 解除 | **不派任何 Agent 自行處理**；總管依本檔第 38 節（原 `CLAUDE.md` §-1.5）／第 4 節 Stop Gate 經 GPT 一次向客戶提出（c7439171240，先查已答；工程角色不直接向客戶出聲）A／B／C（正確性、風險、速度、Token）＋推薦＋最小變更範圍後停手 |
 | 跨類任務 | 總管拆分；各 Agent 只處理自己面向，不重疊 |
 
 2a. **UI Agent 的寫入與授權**：`stock-ui-ux` 定義**硬性不含寫入工具**。UI 實作須有客戶正式授權（DEC-177 Q1～Q7 回覆前不寫 UI code）；授權後由總管另派一般實作 AI，並以 UI Agent 的 Forbidden／Escalation 為約束。⚠️ 這是撰寫組對客戶「預設唯讀；實作依正式授權」的解讀，**比客戶字面更保守**；客戶若要 UI Agent 可在授權下直接實作，另行裁示。
-3. **「按需」＝怎麼派，不是要不要派**：三個 Agent 預設不全數**派工**，依任務特徵挑選（三個 description 常駐父層 context，成本未量測，NOT VERIFIED，併入工作項 ⑧）；**不改** `CLAUDE.md` §-2 派工規則（規則 1 已由 §-2.T 第 4 條收斂：簡單任務總管直接施工、複雜任務才派子 Agent；規則 3／6 複驗不變）。重疊時順序：Data（事實）→ UI（呈現）→ 實作 → QA（最後、非作者）。
-4. **獨立性**：QA 不得驗收自己修改的檔案或自己派生之 Agent 的產出；同一 PR 至少兩組不同角度（例：事實查證／治理越權）——此為 `CLAUDE.md` §-2 規則 4，Agent 定義不取代它。CI 證據須對應 PR 當前 head SHA。
-5. **不得擴權**：三個 Agent 皆不含 Write／Edit／NotebookEdit／Agent 工具，不得由 Agent 定義取得任何新權限；與第 31 節（ChatGPT×Claude 分工）、第 31.2 節自主 merge 條件、第 33 節預防性交接並存，互不取代。
+3. **「按需」＝怎麼派，不是要不要派**：三個 Agent 預設不全數**派工**，依任務特徵挑選（三個 description 常駐父層 context，成本未量測，NOT VERIFIED，併入工作項 ⑧）；**不改**本檔第 37 節（原 `CLAUDE.md` §-2）派工規則（規則 1 已由第 37.9 節第 4 條〔原 §-2.T 第 4 條〕收斂：簡單任務總管直接施工、複雜任務才派子 Agent；規則 3／6 複驗不變）。重疊時順序：Data（事實）→ UI（呈現）→ 實作 → QA（最後、非作者）。
+4. **獨立性**：QA 不得驗收自己修改的檔案或自己派生之 Agent 的產出；同一 PR 至少兩組不同角度（例：事實查證／治理越權）——此為本檔第 37.3 節規則 4（原 `CLAUDE.md` §-2 規則 4），Agent 定義不取代它。CI 證據須對應 PR 當前 head SHA。
+5. **不得擴權**：三個 Agent 皆不含 Write／Edit／NotebookEdit／Agent 工具，不得由 Agent 定義取得任何新權限；與第 31 節（ChatGPT×Claude 分工）、第 31.2 節自主 merge 條件、第 32 節交接機制並存，互不取代。
 6. **第二批候選（Investment Logic、OneBrain、GitHub Auditor）僅為候選、本批不建立**；日後建立須客戶另行授權並同步守衛測試白名單。
 7. **NOT VERIFIED**：(a) Bash 唯讀僅為內文**指示性約束**，非機械強制，是否有 settings 層強制 NOT VERIFIED（本批不改 `.claude/settings*`；BACKLOG `DEC178-AGENT-BASH-READONLY-ENFORCEMENT`）；(b) 三檔在 Claude Code 實際載入與路由效果（新對話以 `/agents`、`/doctor` 實測；BACKLOG `DEC178-AGENT-LOAD-VERIFY`）；(c) MCP 工具名在其他環境是否存在（官方未明載）。
-8. 本節**單組撰寫，未經非作者獨立 QA**（`CLAUDE.md` §-2 規則 6），不得被引用為「已 QA PASS」。
 
 ## 第 35 節｜總管派工提示語精簡一鍵複製格式／專案 AI O 備援獨立 QA／Hard Output Gate 索引（客戶 2026-11-25，DEC-226）
 
-> **來源與位階**：`docs/DECISIONS.md` DEC-226（#1199 comment 7148182082／7148133320／7148028894；留言全文逐字見該 DEC fence）。本節是**工作流程／輸出格式的索引**，不凌駕 `CLAUDE.md`／`PROCESS.md`，**不授權**任何產品碼、部署、Secrets 變更，不解除任何 HOLD、不新增 Gate、不改任何投資規則；隨 PR #1274 提出，**#1274 合併前不得稱已入 main**（文件同步待完成）。治理 writer＝Claude Code（第 31.2 節／DEC-147）。本節**單組撰寫，未經非作者獨立 QA**（`CLAUDE.md` §-2 規則 6），不得被引用為「已 QA PASS」。
-
-> **現行校正（2026-11-27；有意識的政策變更，不是漏刪；依據 #1199 comment 7194334618／7195062584、CURRENT_PLAN R23.13；歷史原文保留）**：本節 35.2 之「O＝Work 專用條件式備援」及其他涉及 Work 備援之表述為 2026-11-25 時點之歷史快照；凡與本段衝突者以本段為準，被取代之句於下文以 ~~刪除線~~ 保留並緊接「**現行（2026-11-27）**」。現行事實僅三項：(1) 客戶 2026-11-26 裁示（#1199 comment 7194334618）：因 Work 額度用罄，後續 Work 非作者獨立 QA、LIVE Verification、既有正式 Gate 與新增差額複驗改由專案 AI O 承接，Work 暫停；(2) 總管 CURRENT_PLAN 增量覆蓋裁示（#1199 comment 7195062584；CURRENT 正文 R23.13／R23.14）：O 正式接管 Work，Work 停派；(3) 客戶永久授權 r04（#1199 comment 7209828557、7209833546）：總管對「已授權產品範圍、正式 Gate PASS／MF0、LIVE exact head／base／main／CI／reviews 未失效、無適用 HOLD／安全衝突」之 Ready／merge 可具名自主裁決；不得擴權至 deploy、未授權施工、其他線自行合併、繞 Gate、解除其他 HOLD。O 的驗收標準與原 Work 相同（不得降低）；O 仍不得驗自己曾施工的差額，無資格即 HOLD。本校正依 #1199 R23.14（comment 7210385469）具名授權之單一 writer 為之；僅校正衝突句、歷史保留，不新增規則／Gate／角色／DEC 編號／文件，不改任何其他既有 DEC。
+> **來源與位階**：`docs/DECISIONS.md` DEC-226（#1199 comment 7148182082／7148133320／7148028894；留言全文逐字見該 DEC fence）。本節是**工作流程／輸出格式的索引**，不凌駕 `CLAUDE.md`／`PROCESS.md`，**不授權**任何產品碼、部署、Secrets 變更，不解除任何 HOLD、不新增 Gate、不改任何投資規則。治理 writer＝Claude Code（第 31.2 節／DEC-147）。
 
 ### 35.1 總管派工提示語：精簡一鍵複製格式（客戶原句：「之後用這種方式給我提示語即可，幫我寫進治理文件中」；7148182082）
 
@@ -1256,25 +1216,16 @@ GitHub 實況 > code／tests 實際輸出 > 正式文件 > `docs/HANDOFF.md` > `
 > 往後總管對 A/B/C/Work/O 等工作線提供提示語，依優先序逐項展示「派工 N｜角色：任務（必要時標最高優先）」，下一行為建議模型／模式／Effort，下一行為一鍵複製完整提示語的按鈕；不預設展開長篇提示語、不重複展示同一內容。複製內容仍須完整、可獨立開工，包含 Repo、SSOT、READ FIRST、LIVE Gate、任務範圍、授權、驗收、禁止事項及交接。若介面不支援複製按鈕，才提供最小可複製文字區塊。模型及 Effort 依原 Minimum Sufficient Effort，不固定 High。此僅改總管提示語展示，不減少任何安全揭露、裁示或 QA 標準。
 
 - **現行（c7439171240／c7439366988／c7439063434；取代制）**：派工以 SSOT 具名派工與 AI2 send_message 為主；只有平台必須由本人開新會話時才輸出一則提示語（格式依上方逐字原文）；不得讓客戶逐窗傳話或轉貼。
-- **範圍**：只改「總管提示語**展示**」；本展示屬第 3 節 Hard Output Gate 五類之一（例如需客戶手動操作的派工），不構成進度／下一步輸出理由，不改 🔴 ≤12 行限制（裁示請求長度保留；≤5 行完成回報已由 c7439171240 取消）；第 18 節停手等「改好了」Gate 不被取代；複製內容仍須完整可獨立開工（與第 32 節第 6 點新對話提示語須完整、第 22.4 節同向，不取代）。模型／Effort 依第 17 節（Minimum Sufficient Effort），**不固定 High**。
-- **現行（2026-11-27）**：上方逐字引文之對象清單「A/B/C/Work/O」為 2026-11-25 時點原文（不改）；自 2026-11-27 起 Work 停派，提示語不再對 Work 提供；其餘格式規則不變。（有意識的政策變更，不是漏刪；依據 #1199 comment 7194334618／7195062584、CURRENT_PLAN R23.13。）
-- 示例畫面（派工序號｜角色及任務標題；建議模型／模式／Effort；單一「複製…派工」按鈕）**不在 repo**，NOT VERIFIED；以上文字規則為準。
+- **範圍**：只改「總管提示語**展示**」；本展示屬第 3 節 Hard Output Gate 出聲情況之一（例如需客戶手動操作的派工），不構成進度／下一步輸出理由，不改 🔴 ≤12 行限制；第 18 節停手等「改好了」Gate 不被取代；複製內容仍須完整可獨立開工（與第 32 節第 6 點新對話提示語須完整同向，不取代）。模型／Effort 依第 17 節（Minimum Sufficient Effort），**不固定 High**。
+- **現行（2026-11-27）**：上方逐字引文之對象清單「A/B/C/Work/O」為 2026-11-25 時點原文（不改）；自 2026-11-27 起 Work 停派，提示語不再對 Work 提供；其餘格式規則不變。（依據 #1199 comment 7194334618／7195062584、CURRENT_PLAN R23.13。）
 
-### 35.2 專案 AI O：Work 專用條件式備援獨立 QA（7148133320；承 7148028894）
+### 35.2 專案 AI O：Work 專用條件式備援獨立 QA（已併入本檔第 36.4 節）
 
-- **定位**：~~O 為 Work 的**第一順位備援驗收角色，不是第四條施工線**（最多三條活躍工程線不變）；平時待命，僅在 Work 額度不足、工具不可用或確定無法執行**且有未驗差額**時，由總管**具名派工**。**不代表 Work 現已耗盡**；本節也**不證明 O 已被啟用**（NOT VERIFIED）。~~ **現行（2026-11-27）**：O 已由客戶裁示正式接管 Work 的非作者獨立 QA、LIVE Verification、既有正式 Gate 與新增差額複驗（#1199 7194334618；總管覆蓋裁示 7195062584／R23.13）；Work 暫停、停派；O 的驗收標準與原 Work 相同、不得降低。（有意識的政策變更，不是漏刪；依據 #1199 comment 7194334618／7195062584、CURRENT_PLAN R23.13。）
-- **職責**：只接未驗差額、原 Merge Gate 與 main push CI 查證；先核非作者資格、當下 main／head／base、授權及 #1199 最新 closure ledger 留言（總管維護；repo 內無獨立定義）；沿用已 PASS 的同 head 證據、不重跑；**每個差額僅一位驗收 owner**——此為責任歸屬，不減少 `CLAUDE.md` §-2 規則 4 與原需多組獨立 QA 的組數，原需多組獨立 QA 者仍保留。~~**啟用 O 時，須在 #1199 最新 closure ledger 留言或 #1199 回存中記錄 Work 不可執行的具體證據與未驗差額**~~ **現行（2026-11-27）**：Work 已由客戶裁示暫停、停派，不再逐案記錄 Work 不可執行之證據；O 承接之差額仍須在 #1199 回存可回查的驗收證據與未驗差額；O 的驗收回存（由總管具名派工之非作者驗收實例）以 append-only 寫入 #1199（不指定特定 Agent 定義）。
-- **驗收標準與 Work 完全相同**：exact-head diff、五項 CI、Slow AppTest 實際 step、reviews／threads、DEC／Contract／ADR、必要真瀏覽器、正負控、MF／SF、PASS／HOLD／NOT VERIFIED 及可回查證據。
-- **來源讀法**：除引號內客戶原句外，其餘為總管整理；以 #1199 留言原文為準。
-- **無資格不得假稱 PASS**：O（或任何備援）若無必要工具、證據或**非作者資格**，不得假稱 PASS；依 7148028894 交其他合格非作者，或標 NOT VERIFIED／HOLD 停於原 Gate。**不得作者自驗冒充獨立 PASS。** **現行（2026-11-27）**：O 仍不得驗自己曾施工的差額，無資格即 HOLD。
-- **禁止**：不施工、不共編、不 Ready／merge／deploy、不改 Secrets、正式投資規則或解除 HOLD；僅可依派工 append-only 回存驗收證據至 #1199。A／B／C 原 owner、合併順序、部署權限、任何 HOLD 均不因備援而變。 **現行（2026-11-27）**：Ready／merge 權限依 r04（#1199 7209828557、7209833546）由總管具名自主裁決，僅限已授權產品範圍、正式 Gate PASS／MF0、LIVE exact head／base／main／CI／reviews 未失效且無適用 HOLD／安全衝突；不擴權至 deploy、未授權施工、其他線自行合併、繞 Gate、解除其他 HOLD；O 本身仍不 Ready／merge／deploy。
-- ~~**Work 額度耗盡備援交接（7148028894 要點，撰寫組轉述）**~~ **現行（2026-11-27）：Work 額度用罄、暫停且停派，O 已正式接管（見上）。** 以下 7148028894 要點之「非作者」部分仍適用：QA 交**未參與該差額撰寫、修正或共同施工**者；先核實既有 WIP、交接點與非作者資格；~~避免 Work 恢復後重跑；Work 恢復先讀 closure ledger，只接未驗差額、不重派同 head。~~留言內針對當時 #1275／#1273／#1279／#1268 的指派為**時點範例，不是永久名單**。
-- **與第 34 節關係**：O 是**工作角色**，不是 `.claude/agents/` 的 Agent 定義（第 34 節三檔不變）；不新增任何 agent 檔。建議 Model Claude Sonnet 5.5／Mode 唯讀獨立 QA（靜默自主巡航）／Effort High 為留言所列建議，仍依第 17 節。
+- O 的定位（已接管 Work 非作者獨立 QA）、職責、驗收標準、無資格不得假稱 PASS、非作者資格、禁止與合併授權（r04）、與第 34 節關係，現行唯一本文＝第 36.4 節（原第 35.2 節驗收職責）。
 
-### 35.3 Hard Output Gate 索引（**已有條文，本節不新增**）
+### 35.3 Hard Output Gate 索引（已併入本檔第 3 節）
 
-- 既有條文：本檔第 3 節「小節：Hard Output Gate」（DEC-104，客戶原文逐字 fence：五類輸出、Pre-send self-check、明列禁句）、「小節：Customer Decision Gate 輸出硬限制」（DEC-118，🔴 裁示 ≤12 行）、第 3 節「最終回報最多 5 行」。
-- 客戶 2026-11-25 本輪再度重申（強制靜默；禁止收到／開始／進度／等待 CI／等待 Agent／下一步預告；只在真正需要客戶裁示、手動操作、Model／Effort 切換、context 不安全或完整 Stage 結案才輸出；繁中最多五行；完整證據留 GitHub）。**來源＝客戶派工卡（經派工訊息轉述）；#1199 無逐字留言**；上列內容與 DEC-104 五類、第 3 節 5 行上限**同向**，「收到／開始／等待 Agent」屬既有「零過程訊息」同類例示，**未新增規則、未改既有條文**；衝突時取較嚴者（沿第 3 節慣例）。逐字原文若日後貼出，另編 DEC（第 0.1 節）。→ 現行（c7439171240）：上列「完整 Stage 結案」出聲已取消，其餘出聲條件依第 3 節。
+- 唯一本文＝第 3 節（Hard Output Gate〔DEC-104〕、Customer Decision Gate〔DEC-118〕、出聲例外〔c7439171240〕）；客戶 2026-11-25 重申強制靜默屬同向、未新增規則（來源為客戶派工卡，#1199 無逐字留言，見 DEC-226）。
 
 ### 35.4 不是什麼
 
