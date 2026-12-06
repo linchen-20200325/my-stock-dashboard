@@ -1,0 +1,98 @@
+name: Publish Official TWSE Daily (11672 FMTQIK + 11755)
+
+# STK-TWSE-OPENAPI-AUTO PR1：每日一次的窄排程，取得官方 11672（FMTQIK）與 11755（加權指數歷史資料）→ 存入 data_cache/official/ → 開資料 PR。
+# 授權脈絡（原文見 docs/DECISIONS.md DEC-231）：客戶本人就證交所 OpenAPI 這兩個端點直接授權自動取得，範圍＝新窄排程、只寫 data_cache/official/。
+#
+# ⚠️ 本檔是**新的每日 workflow**；舊的 update_official_twse_cache.yml 維持「只有 workflow_dispatch、沒有 schedule」，一字未動。
+#    兩者共用同一支 CLI（scripts/update_official_twse_cache.py）、同一個 job 標籤 official-twse、同一個分支 auto/data-official-twse、
+#    同一個 concurrency group（data-publish-official-twse，不取消進行中的）——不會並行、也不會互相吃掉對方的檔案。
+# ⚠️ 排程只有一行 cron、分鐘不是 0、時刻在台北收盤後（UTC 09:23 ＝ 台北 17:23，平日）。schedule 觸發視為「真跑」（dry_run 不存在）；
+#    手動 workflow_dispatch 的 dry_run 預設 'true'：只判定、不 GET、不寫帳、不寫快取、不發布。
+# ⚠️ 每個端點每台北日最多一次 GET 是**本專案自設的保守規則**（官方未載明任何頻率上限）；單次嘗試、不重試、不 sleep。
+#    403／429／連線層失敗 → 當日兩端點全停；單一端點資料被判無效 → 只該端點記缺值（見 scripts/update_official_twse_cache.py）。
+# ⚠️ 取數步驟不帶任何 secrets（只讀公開 OpenAPI）。發布走 scripts/publish_data_pr.py（獨立資料分支 + PR；main 受 branch protection，不裸 push、不 merge、不 dispatch 任何 workflow）。
+# ⚠️ 本檔合併進 main 之前不會被 GitHub 排程；合併後每日資料 PR 的驗收／合併屬後續獨立 workflow（PR2），不在本檔。
+
+on:
+  schedule:
+    - cron: '23 9 * * 1-5'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "dry run（預設 true：只判定，不取數、不寫檔、不發布；設為 false 才會真的取數並發布 PR）。schedule 觸發一律視為真跑。"
+        required: false
+        type: choice
+        options:
+          - 'true'
+          - 'false'
+        default: 'true'
+
+# 同一 job 的發布串行、不取消進行中的（避免同分支並行 push）；與舊的手動 workflow 共用同一個 group。
+concurrency:
+  group: data-publish-official-twse
+  cancel-in-progress: false
+
+jobs:
+  publish-official-twse-daily:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write        # 推 auto/data-official-twse 分支（不是 main）
+      pull-requests: write   # gh pr create / list / edit。不給 actions: write —— 本流程不 dispatch 任何 workflow
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # 發布 helper 需 merge origin/main 與切換分支
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Cache pip
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: ${{ runner.os }}-pip-${{ hashFiles('requirements.txt') }}
+
+      - name: Install deps
+        run: pip install -r requirements.txt
+
+      # 嘗試帳本隨資料 PR 合併才進 main：前一個資料 PR 還沒合併時，這次的 checkout 看不到前一次的帳本。
+      # 為避免「同一台北日因 PR 未合併而再打一次」，真的要取數（schedule 或 dry_run=false）前先確認沒有開啟中的資料 PR；有就本次不取數（fail closed，缺值顯示為缺值）。
+      - name: Check for an unmerged data PR (real run only)
+        id: pending
+        if: ${{ github.event_name == 'schedule' || github.event.inputs.dry_run == 'false' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          OPEN="$(gh pr list --state open --head auto/data-official-twse --json number --jq 'length')"
+          echo "open=${OPEN}" >> "$GITHUB_OUTPUT"
+          if [ "${OPEN}" != "0" ]; then
+            echo "已有開啟中的 auto/data-official-twse PR：本次不取數（避免帳本尚未合併造成同日重打）。"
+          fi
+
+      - name: Update official TWSE cache
+        id: update
+        # 手動 dry run（非 schedule 且 dry_run 不是 'false'）→ 只判定；其餘（schedule、手動 dry_run=false）一律要先過 pending 閘才取數。
+        if: ${{ (github.event_name != 'schedule' && github.event.inputs.dry_run != 'false') || steps.pending.outputs.open == '0' }}
+        env:
+          # schedule 沒有 inputs → 以事件名稱判定為真跑（'false'）；手動 dispatch 沿用輸入值。
+          DRY_RUN: ${{ github.event_name == 'schedule' && 'false' || github.event.inputs.dry_run }}
+        run: |
+          # 只有明確的 'false' 才會真的取數；其他任何值（含空字串）都視為 dry run。
+          ARGS="--dry-run"
+          if [ "$DRY_RUN" = "false" ]; then ARGS=""; fi
+          python scripts/update_official_twse_cache.py $ARGS
+
+      - name: Publish via data PR (no direct push to main)
+        # !cancelled()：取數失敗（例如被拒絕）時帳本仍要發布，否則下一個 runner 看不到「今天已嘗試」而再打一次；整個 job 仍會因取數步驟失敗而呈紅。
+        if: ${{ !cancelled() && (github.event_name == 'schedule' || github.event.inputs.dry_run == 'false') && steps.pending.outputs.open == '0' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # 無實質變更（例如尚未發布／同日已嘗試而帳本未變）是正常，helper 印「無實質變更」並 exit 0。
+          python scripts/publish_data_pr.py --job official-twse \
+            --paths data_cache/official/ \
+            --commit-msg "官方 TWSE 每日快取更新（OpenAPI／data.gov.tw 11672、11755）"

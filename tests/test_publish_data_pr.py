@@ -948,3 +948,154 @@ def test_p1s1_registered_paths_exact():
     assert pdp.VOLATILE_JSON_KEYS[_OFFICIAL_LEDGER] == frozenset()
     # 兩個路徑都落在 workflow 的 --paths（data_cache/official/）之下
     assert all(p.startswith("data_cache/official/") for p in (_OFFICIAL_CACHE, _OFFICIAL_LEDGER, _OFFICIAL_BODY))
+
+
+# ═════════════ STK-TWSE-OPENAPI-AUTO PR1（G9）：官方 11755 檔案的揮發鍵登記，與「各日快照」逐檔證明 ═════════════
+_MI5_CACHE = "data_cache/official/twse_mi5mins.json"
+_MI5_BODY = "data_cache/official/twse_mi5mins.body.json"
+_MI5_LEDGER = "data_cache/official/twse_mi5mins.attempts.json"
+_G9_EXPECTED_OFFICIAL_REGISTRY = {
+    _OFFICIAL_CACHE: frozenset({"fetched_at"}), _OFFICIAL_BODY: frozenset(), _OFFICIAL_LEDGER: frozenset(),
+    _MI5_CACHE: frozenset({"fetched_at"}), _MI5_BODY: frozenset(), _MI5_LEDGER: frozenset(),
+}
+
+
+def _official_registry_violations(registry: dict) -> list[str]:
+    """`data_cache/official/` 之下已登記的揮發鍵必須恰為上面這六列（純函式；多一個鍵、多一個路徑、少一列都算違規）。"""
+    got = {k: v for k, v in registry.items() if k.startswith("data_cache/official/")}
+    out = [f"missing:{k}" for k in _G9_EXPECTED_OFFICIAL_REGISTRY if k not in got]
+    out += [f"unexpected_path:{k}" for k in got if k not in _G9_EXPECTED_OFFICIAL_REGISTRY]
+    out += [f"keys:{k}={sorted(got[k])}" for k in got if k in _G9_EXPECTED_OFFICIAL_REGISTRY and got[k] != _G9_EXPECTED_OFFICIAL_REGISTRY[k]]
+    return out
+
+
+def test_g9_the_official_registry_is_exactly_the_six_expected_rows():
+    assert _official_registry_violations(pdp.VOLATILE_JSON_KEYS) == []
+    assert pdp.VOLATILE_JSON_KEYS[_MI5_CACHE] == frozenset({"fetched_at"})
+    assert pdp.VOLATILE_JSON_KEYS[_MI5_BODY] == frozenset() and pdp.VOLATILE_JSON_KEYS[_MI5_LEDGER] == frozenset()
+    assert all(p.startswith("data_cache/official/") for p in (_MI5_CACHE, _MI5_BODY, _MI5_LEDGER))      # 落在 workflow 的 --paths 之下
+
+
+@pytest.mark.parametrize("label,mutate", [
+    ("meta_gains_a_volatile_key", lambda r: {**r, _MI5_CACHE: frozenset({"fetched_at", "as_of"})}),
+    ("meta_gains_the_hash_as_volatile", lambda r: {**r, _MI5_CACHE: frozenset({"fetched_at", "body_sha256"})}),
+    ("body_gains_a_volatile_key", lambda r: {**r, _MI5_BODY: frozenset({"fetched_at"})}),
+    ("ledger_gains_a_volatile_key", lambda r: {**r, _MI5_LEDGER: frozenset({"attempted_at"})}),
+    ("meta_loses_fetched_at", lambda r: {**r, _MI5_CACHE: frozenset()}),
+    ("a_row_is_missing", lambda r: {k: v for k, v in r.items() if k != _MI5_LEDGER}),
+    ("a_snapshot_path_is_registered", lambda r: {**r, "data_cache/official/twse_mi5mins.snapshot.2030-03-05.body.json": frozenset({"fetched_at"})}),
+    ("an_unrelated_official_path_is_registered", lambda r: {**r, "data_cache/official/other.json": frozenset()}),
+])
+def test_g9_the_registry_check_has_teeth(label, mutate):
+    assert _official_registry_violations(mutate(dict(pdp.VOLATILE_JSON_KEYS))) != [], label
+
+
+def _mi5_cache(**over) -> dict:
+    d = {"schema": "official-twse-mi5mins-cache/1", "endpoint_id": "e", "source": "src", "dataset": "data.gov.tw:dataset:11755", "url": "u",
+         "fetched_at": "t1", "as_of": "2030-03-05", "n_rows": 2, "body_sha256": "a" * 64, "body_bytes": 2, "body_file": "twse_mi5mins.body.json"}
+    d.update(over)
+    return d
+
+
+def test_g9_mi5mins_meta_only_fetched_at_is_volatile_and_every_other_key_is_substantive():
+    a = json.dumps(_mi5_cache()).encode()
+    assert not pdp.json_substantive_change(_MI5_CACHE, a, json.dumps(_mi5_cache(fetched_at="t2")).encode())
+    for k, v in (("body_bytes", 3), ("body_file", "x.json"), ("body_sha256", "b" * 64), ("as_of", "2030-03-06"), ("n_rows", 3), ("source", "x"),
+                 ("dataset", "x"), ("url", "x"), ("endpoint_id", "x"), ("schema", "x")):
+        assert pdp.json_substantive_change(_MI5_CACHE, a, json.dumps(_mi5_cache(**{k: v})).encode()), k       # 不吞 sha／as_of／n_rows／原文摘要
+    assert pdp.json_substantive_change(_MI5_CACHE, a, json.dumps({**_mi5_cache(), "new_key": 1}).encode())     # 未知鍵＝實質
+
+
+def test_g9_mi5mins_ledger_has_no_volatile_keys_so_a_new_attempt_is_always_substantive():
+    def led(entries):
+        return json.dumps({"schema": "official-attempt-ledger/1", "entries": entries}).encode()
+    e1 = {"taipei_day": "2030-03-05", "attempted_at": "t1", "outcome": "ok"}
+    assert not pdp.json_substantive_change(_MI5_LEDGER, led([e1]), led([e1]))
+    assert pdp.json_substantive_change(_MI5_LEDGER, led([e1]), led([e1, {**e1, "outcome": "rejected"}]))
+    assert pdp.json_substantive_change(_MI5_LEDGER, led([e1]), led([{**e1, "outcome": "rejected"}]))
+    assert pdp.json_substantive_change(_MI5_LEDGER, led([e1]), led([{**e1, "attempted_at": "t2"}]))
+
+
+def test_g9_mi5mins_body_has_no_volatile_keys_even_for_same_named_keys():
+    rows = json.dumps([{"Date": "1190305", "ClosingIndex": "40000.5"}]).encode()
+    assert not pdp.json_substantive_change(_MI5_BODY, rows, rows)
+    assert pdp.json_substantive_change(_MI5_BODY, rows, json.dumps([{"Date": "1190305", "ClosingIndex": "40000.6"}]).encode())
+    assert pdp.json_substantive_change(_MI5_BODY, rows, json.dumps([{"Date": "1190305", "ClosingIndex": "40000.5"}, {"Date": "1190306"}]).encode())
+    d1 = json.dumps({"fetched_at": "t1", "updated_at": "u1", "v": 1}).encode()
+    d2 = json.dumps({"fetched_at": "t2", "updated_at": "u2", "v": 1}).encode()
+    assert pdp.json_substantive_change(_MI5_BODY, d1, d2)
+    assert not pdp.json_substantive_change("data_cache/unregistered_x.json", d1, d2)                      # 對照：預設行為確實會忽略（證明登記有作用）
+
+
+_SNAPSHOT_PATHS = ("data_cache/official/twse_mi5mins.snapshot.2030-03-05.body.json", "data_cache/official/twse_fmtqik.snapshot.2030-03-05.body.json")
+
+
+@pytest.mark.parametrize("path", _SNAPSHOT_PATHS)
+def test_g9_day_snapshots_are_not_registered_and_the_default_equals_an_empty_volatile_set(path):
+    """各日快照檔名含日期、無法逐一登記；逐檔證明：它們是通過解析的官方原文（頂層必為 JSON 陣列），未登記路徑的預設只忽略『頂層』揮發鍵，
+    陣列沒有頂層鍵＝與「登記為空集合」逐一等價——不吞原文、sha、as_of、筆數。"""
+    assert path not in pdp.VOLATILE_JSON_KEYS
+    base = [{"Date": "1190304", "ClosingIndex": "100.0", "fetched_at": "x", "updated_at": "y"}, {"Date": "1190305", "ClosingIndex": "101.0"}]
+    pairs = [
+        (base, [dict(base[0], ClosingIndex="100.5"), base[1]]),                                           # 值變動
+        (base, [dict(base[0], fetched_at="z"), base[1]]),                                                 # 列內同名鍵（巢狀）變動
+        (base, [dict(base[0], updated_at="z"), base[1]]),
+        (base, base + [{"Date": "1190306", "ClosingIndex": "102.0"}]),                                    # 多一列
+        (base, base[:1]),                                                                                 # 少一列
+        (base, list(reversed(base))),                                                                     # 順序
+        (base, base),                                                                                     # 相同
+    ]
+    for old, new in pairs:
+        a, b = json.dumps(old, ensure_ascii=False).encode(), json.dumps(new, ensure_ascii=False).encode()
+        assert pdp.json_substantive_change(path, a, b) == pdp.json_substantive_change(_MI5_BODY, a, b), (old, new)       # 與已登記的空集合逐一等價
+        assert pdp.json_substantive_change(path, a, b) == (old != new)                                                   # 且恰好＝「內容真的不同」
+    assert pdp.is_substantive(path, "A", None, b"[]") is True                                                            # 新增一定是實質
+
+
+def test_g9_the_per_day_snapshot_guarantee_depends_on_the_body_being_a_top_level_array():
+    """上面的等價性只對頂層陣列成立；若有人把物件寫進日快照，預設行為會吞掉頂層 `fetched_at`——所以 producer 只寫通過解析的原文（解析器要求頂層陣列）。"""
+    obj_a = json.dumps({"fetched_at": "t1", "v": 1}).encode()
+    obj_b = json.dumps({"fetched_at": "t2", "v": 1}).encode()
+    assert not pdp.json_substantive_change(_SNAPSHOT_PATHS[0], obj_a, obj_b)          # 物件頂層：預設會忽略（這正是登記無法涵蓋日快照時的唯一風險面）
+    import src.data.stock.twse_market_day as md
+    from datetime import date, datetime, timezone
+    res = md.parse_mi_5mins_hist(obj_a, today=date(2030, 3, 5), fetched_at=datetime(2030, 3, 5, 10, tzinfo=timezone.utc))
+    assert res.state == md.STATE_INVALID_DATA                                          # 解析器拒絕頂層物件 → producer 不會把它寫成日快照
+    res2 = md.parse_fmtqik(obj_a, today=date(2030, 3, 5), fetched_at=datetime(2030, 3, 5, 10, tzinfo=timezone.utc))
+    assert res2.state == md.STATE_INVALID_DATA
+
+
+def test_g9_real_producer_output_every_meta_key_change_is_substantive_except_fetched_at(tmp_path, monkeypatch):
+    """用真 producer（假 transport）產出真正的 11755 檔案，逐檔驗：中繼檔每個鍵（除 fetched_at）改動＝實質；原文／帳本／日快照改動＝實質。"""
+    import src.data.stock.official_cache_store as store
+    import src.services.official_twse_mi5mins_cache_producer as p2
+    from tests._official_twse_testkit import NOW_UTC, FakeTransport, body_of, client_fetch
+    monkeypatch.setattr(store, "CLAIM_DIR", tmp_path / "claims")
+    rows = [{"Date": "1190304", "OpeningIndex": "100.0", "HighestIndex": "110.0", "LowestIndex": "90.0", "ClosingIndex": "105.0"},
+            {"Date": "1190305", "OpeningIndex": "105.0", "HighestIndex": "112.0", "LowestIndex": "95.0", "ClosingIndex": "106.5"}]
+    notice = (Path(__file__).resolve().parents[1] / "data_cache" / "official" / "NOTICE.md").read_text(encoding="utf-8")
+    out = tmp_path / "official"
+    r = p2.run_mi5mins_cache_update(now=NOW_UTC, cache_dir=out, fetch=client_fetch(FakeTransport(body=body_of(rows))), notice_text=notice)
+    assert r.status == "updated"
+    names = sorted(p.name for p in out.iterdir())
+    assert names == sorted([p2.CACHE_FILENAME_MI5MINS, p2.BODY_FILENAME_MI5MINS, p2.LEDGER_FILENAME_MI5MINS, p2.snapshot_filename("mi5mins", "2030-03-05")])
+    # 發布路徑與實際輸出一一對應（登記的三個固定檔都真的由 producer 寫出）
+    assert {f"data_cache/official/{n}" for n in (p2.CACHE_FILENAME_MI5MINS, p2.BODY_FILENAME_MI5MINS, p2.LEDGER_FILENAME_MI5MINS)} == {_MI5_CACHE, _MI5_BODY, _MI5_LEDGER}
+    meta = json.loads((out / p2.CACHE_FILENAME_MI5MINS).read_text(encoding="utf-8"))
+    base = (out / p2.CACHE_FILENAME_MI5MINS).read_bytes()
+    for k in meta:
+        changed = json.dumps({**meta, k: "CHANGED" if isinstance(meta[k], str) else 999999}).encode()
+        assert pdp.json_substantive_change(_MI5_CACHE, base, changed) == (k != "fetched_at"), k
+    ledger = (out / p2.LEDGER_FILENAME_MI5MINS).read_bytes()
+    led = json.loads(ledger)
+    led["entries"][-1]["outcome"] = "rejected"
+    assert pdp.json_substantive_change(_MI5_LEDGER, ledger, json.dumps(led).encode())
+    body = (out / p2.BODY_FILENAME_MI5MINS).read_bytes()
+    changed_rows = json.loads(body)
+    changed_rows[-1]["ClosingIndex"] = "106.6"
+    assert pdp.json_substantive_change(_MI5_BODY, body, json.dumps(changed_rows).encode())
+    snap_path = f"data_cache/official/{p2.snapshot_filename('mi5mins', '2030-03-05')}"
+    snap = (out / p2.snapshot_filename("mi5mins", "2030-03-05")).read_bytes()
+    assert snap == body
+    assert pdp.json_substantive_change(snap_path, snap, json.dumps(changed_rows).encode())
+    assert not pdp.json_substantive_change(snap_path, snap, snap)

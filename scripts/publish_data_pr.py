@@ -140,6 +140,14 @@ VOLATILE_JSON_KEYS: dict[str, frozenset[str]] = {
     # 嘗試帳本：**沒有任何揮發鍵**（空集合＝逐鍵全為實質）。每一筆嘗試（含失敗、被拒絕）本身就是要保存的事實；
     # 帳本若被濾掉，下一個臨時 runner 就看不到「今天已嘗試」而可能同日再打一次。
     "data_cache/official/twse_fmtqik.attempts.json": frozenset(),
+    # STK-TWSE-OPENAPI-AUTO PR1（G9；官方 11755 加權指數歷史資料；格式同上，由 11755 的姊妹 producer 寫）：
+    # 最新中繼檔只有頂層 `fetched_at` 是揮發（其餘 body_sha256／body_bytes／as_of／n_rows／source／dataset／url／endpoint_id／schema／body_file 全是實質）；
+    # 最新原文檔與嘗試帳本沒有任何揮發鍵（原樣位元組／每筆嘗試本身就是要保存的事實）。
+    # 各日快照（`twse_<端點>.snapshot.<台北日>.body.json`，write-once、內容＝通過解析的官方原文，頂層必為 JSON 陣列）**不在此登記**：檔名含日期、無法列舉；
+    # 未登記路徑只忽略「頂層」揮發鍵，而陣列沒有頂層鍵，等價於空集合（逐一證明見 tests/test_publish_data_pr.py 的 `test_g9_*`）。
+    "data_cache/official/twse_mi5mins.json": frozenset({"fetched_at"}),
+    "data_cache/official/twse_mi5mins.body.json": frozenset(),
+    "data_cache/official/twse_mi5mins.attempts.json": frozenset(),
     # Issue #1208（2026-11-17）：原 `src/data/etf/etf_managers.json`（etf-managers job）登記已移除 ——
     # 客戶取消 ETF 經理人換手策略，該 workflow／腳本／資料檔整組刪除，本 helper 不再發布它。
 }

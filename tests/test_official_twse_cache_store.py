@@ -532,3 +532,145 @@ def test_the_cache_schema_version_is_pinned_to_the_split_layout():
     """中繼檔 schema 版本號釘死（/2＝原文另存、中繼檔不含 body_text）；改版必須同步改讀取層與發布登記，不得無聲漂移。"""
     assert store.SCHEMA_FMTQIK_CACHE == "official-twse-fmtqik-cache/2"
 
+
+
+# ═════════════════════ STK-TWSE-OPENAPI-AUTO PR1（G10）：claim 端點範圍、日檔 write-once、顯名檔讀取 ═════════════════════
+from src.data.stock.official_cache_store import (  # noqa: E402
+    CLAIM_ENDPOINT_DEFAULT, NOTICE_FILENAME, read_notice_text, write_bytes_once,
+)
+
+
+class TestClaimEndpointScope:
+    def test_the_default_scope_keeps_the_old_claim_filename_verbatim(self, tmp_path):
+        """預設值＝舊行為：不傳 endpoint 的呼叫端，claim 檔名與先前逐字相同（既有簽章／前綴斷言不動）。"""
+        assert CLAIM_ENDPOINT_DEFAULT == "fmtqik"
+        p = store._claim_path("2030-03-05", tmp_path)
+        key = p.name.split("_claim_")[1].rsplit("_", 1)[0]
+        assert p.name == f".official_twse_fmtqik_claim_{key}_2030-03-05"
+        assert store._claim_path("2030-03-05", tmp_path, "fmtqik") == p
+
+    def test_another_scope_gets_its_own_claim_file_and_does_not_block_the_default_scope(self, tmp_path):
+        assert claim_taipei_day("2030-03-05", cache_dir=tmp_path, endpoint="mi5mins") is True
+        assert claim_taipei_day("2030-03-05", cache_dir=tmp_path, endpoint="mi5mins") is False       # 同範圍第二次仍被擋
+        assert claim_taipei_day("2030-03-05", cache_dir=tmp_path) is True                              # 預設範圍不受影響
+        assert claim_taipei_day("2030-03-05", cache_dir=tmp_path) is False
+        names = sorted(p.name for p in store.CLAIM_DIR.iterdir())
+        assert len(names) == 2 and names[0].startswith(".official_twse_fmtqik_claim_") and names[1].startswith(".official_twse_mi5mins_claim_")
+
+    def test_release_is_scoped_too(self, tmp_path):
+        assert claim_taipei_day("2030-03-05", cache_dir=tmp_path, endpoint="mi5mins") is True
+        assert claim_taipei_day("2030-03-05", cache_dir=tmp_path) is True
+        release_taipei_day_claim("2030-03-05", cache_dir=tmp_path, endpoint="mi5mins")
+        assert claim_taipei_day("2030-03-05", cache_dir=tmp_path, endpoint="mi5mins") is True          # 已釋放
+        assert claim_taipei_day("2030-03-05", cache_dir=tmp_path) is False                              # 預設範圍沒被連帶釋放
+        release_taipei_day_claim("2030-03-05", cache_dir=tmp_path)                                      # 不帶參數＝只釋放預設範圍
+        assert claim_taipei_day("2030-03-05", cache_dir=tmp_path) is True
+        assert claim_taipei_day("2030-03-05", cache_dir=tmp_path, endpoint="mi5mins") is False
+
+    @pytest.mark.parametrize("bad", ["", "A", "mi5-mins", "mi5mins/../x", "x" * 33, None, 5, "mi_5mins", "mi5 mins"])
+    def test_a_bad_scope_is_rejected_before_touching_the_filesystem(self, tmp_path, bad):
+        with pytest.raises(ValueError):
+            claim_taipei_day("2030-03-05", cache_dir=tmp_path, endpoint=bad)                           # type: ignore[arg-type]
+        assert not store.CLAIM_DIR.exists() or list(store.CLAIM_DIR.iterdir()) == []
+
+
+class TestWriteBytesOnce:
+    def test_creates_the_file_verbatim_and_leaves_no_tmp(self, tmp_path):
+        data = b'[\r\n {"a": 1.50}\r\n]\r\n'
+        assert write_bytes_once(data, "twse_x.snapshot.2030-03-05.body.json", cache_dir=tmp_path) is True
+        assert (tmp_path / "twse_x.snapshot.2030-03-05.body.json").read_bytes() == data
+        assert sorted(p.name for p in tmp_path.iterdir()) == ["twse_x.snapshot.2030-03-05.body.json"]
+
+    def test_an_existing_file_is_never_overwritten_even_with_different_or_identical_bytes(self, tmp_path):
+        name = "twse_x.snapshot.2030-03-05.body.json"
+        assert write_bytes_once(b"first", name, cache_dir=tmp_path) is True
+        assert write_bytes_once(b"second", name, cache_dir=tmp_path) is False
+        assert write_bytes_once(b"first", name, cache_dir=tmp_path) is False
+        assert (tmp_path / name).read_bytes() == b"first"
+        assert _tmp_files(tmp_path) == [] and sorted(p.name for p in tmp_path.iterdir()) == [name]
+
+    def test_a_different_day_is_a_different_file(self, tmp_path):
+        assert write_bytes_once(b"a", "twse_x.snapshot.2030-03-05.body.json", cache_dir=tmp_path) is True
+        assert write_bytes_once(b"b", "twse_x.snapshot.2030-03-06.body.json", cache_dir=tmp_path) is True
+
+    def test_a_pre_existing_file_not_written_by_us_is_also_left_alone(self, tmp_path):
+        (tmp_path / "twse_x.snapshot.2030-03-05.body.json").write_bytes(b"manual")
+        assert write_bytes_once(b"ours", "twse_x.snapshot.2030-03-05.body.json", cache_dir=tmp_path) is False
+        assert (tmp_path / "twse_x.snapshot.2030-03-05.body.json").read_bytes() == b"manual"
+
+    def test_os_errors_raise_and_leave_no_tmp_and_no_target(self, tmp_path, monkeypatch):
+        def boom(*a, **k):
+            raise PermissionError("fake")
+        monkeypatch.setattr(os, "link", boom)
+        with pytest.raises(OSError):
+            write_bytes_once(b"x", "twse_x.snapshot.2030-03-05.body.json", cache_dir=tmp_path)
+        assert sorted(p.name for p in tmp_path.iterdir()) == []
+
+    @pytest.mark.parametrize("bad_name", ["../x.json", "a/b.json", "x.txt", "", ".hidden.json"])
+    def test_a_bad_filename_is_rejected(self, tmp_path, bad_name):
+        with pytest.raises(ValueError):
+            write_bytes_once(b"x", bad_name, cache_dir=tmp_path)
+
+    def test_non_bytes_is_rejected(self, tmp_path):
+        with pytest.raises(ValueError):
+            write_bytes_once("text", "twse_x.snapshot.2030-03-05.body.json", cache_dir=tmp_path)       # type: ignore[arg-type]
+
+
+class TestReadNoticeText:
+    def test_returns_the_text_or_none_never_raises(self, tmp_path):
+        assert read_notice_text(cache_dir=tmp_path) is None                                            # 缺檔
+        (tmp_path / NOTICE_FILENAME).write_text("# 顯名\n", encoding="utf-8")
+        assert read_notice_text(cache_dir=tmp_path) == "# 顯名\n"
+        (tmp_path / NOTICE_FILENAME).write_bytes(b"\xff\xfe\x00bad")
+        assert read_notice_text(cache_dir=tmp_path) is None                                            # 非 UTF-8
+        (tmp_path / NOTICE_FILENAME).unlink()
+        (tmp_path / NOTICE_FILENAME).mkdir()
+        assert read_notice_text(cache_dir=tmp_path) is None                                            # 讀不到（是目錄）
+
+    def test_the_default_location_is_the_cache_dir_notice(self):
+        assert NOTICE_FILENAME == "NOTICE.md"
+
+
+def _claim_scope_scenario(mod, tmp_path) -> bool:
+    mod.CLAIM_DIR = tmp_path / "claims"
+    return (mod.claim_taipei_day("2030-03-05", cache_dir=tmp_path, endpoint="mi5mins") is True
+            and mod.claim_taipei_day("2030-03-05", cache_dir=tmp_path) is True
+            and mod.claim_taipei_day("2030-03-05", cache_dir=tmp_path, endpoint="mi5mins") is False)
+
+
+def _claim_default_name_scenario(mod, tmp_path) -> bool:
+    mod.CLAIM_DIR = tmp_path / "claims"
+    return mod._claim_path("2030-03-05", tmp_path).name.startswith(".official_twse_fmtqik_claim_")
+
+
+def _write_once_scenario(mod, tmp_path) -> bool:
+    name = "twse_x.snapshot.2030-03-05.body.json"
+    return (mod.write_bytes_once(b"first", name, cache_dir=tmp_path) is True
+            and mod.write_bytes_once(b"second", name, cache_dir=tmp_path) is False
+            and (tmp_path / name).read_bytes() == b"first" and _tmp_files(tmp_path) == [])
+
+
+class TestStoreG10Mutations:
+    @pytest.mark.parametrize("scenario", [_claim_scope_scenario, _claim_default_name_scenario, _write_once_scenario])
+    def test_the_real_module_passes_every_scenario(self, tmp_path, scenario):
+        assert scenario(store, tmp_path) is True
+
+    @pytest.mark.parametrize("label,scenario,old,new", [
+        ("claim_scope_ignored", _claim_scope_scenario, '    return root / f".official_twse_{endpoint}_claim_{key}_{taipei_day}"',
+         '    return root / f".official_twse_fmtqik_claim_{key}_{taipei_day}"'),
+        ("default_claim_name_changed", _claim_default_name_scenario, "CLAIM_ENDPOINT_DEFAULT = \"fmtqik\"", "CLAIM_ENDPOINT_DEFAULT = \"all\""),
+        ("write_once_overwrites", _write_once_scenario, "            os.link(tmp_name, str(target))\n", "            os.replace(tmp_name, str(target))\n"),
+        ("write_once_not_atomic_direct_write", _write_once_scenario, "            os.link(tmp_name, str(target))\n", "            target.write_bytes(bytes(data))\n"),
+        ("write_once_exists_reported_as_created", _write_once_scenario, "        except FileExistsError:\n            return False\n",
+         "        except FileExistsError:\n            return True\n"),
+    ])
+    def test_removing_a_defence_turns_the_scenario_red(self, tmp_path, label, scenario, old, new):
+        mod = load_mutant(STORE_REL, old, new, name=f"store_g10_mutant_{label}")
+        try:
+            try:
+                ok = scenario(mod, tmp_path)
+            except Exception:
+                ok = False
+            assert ok is False, label
+        finally:
+            drop_mutant(f"store_g10_mutant_{label}")
