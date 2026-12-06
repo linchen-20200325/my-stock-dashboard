@@ -294,6 +294,8 @@ R9（DEC-110）：
 
 ### 13.3 🤖 AI 投資總結入口（R13）
 
+> 📌 **2026-12-06 R6 位置取代註記（STK-R6-INTEG；DEC-236〔G1 起草中〕；下文一字未動）**：下文 **R13**「AI 投資總結入口＝各頁 L1 固定元素（頁首右上／上方明顯區）」之**位置**，R6（[#1199 c7454799931](https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7454799931)）目標改為**各投資頁主功能下方單一頁級分析（桌機頁底全寬）**，且設定／資料頁無投資 AI、不建每頁獨立 AI；「不是第五個主導覽頁、IA 不變」的語意保留。現行契約見 [`NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md`](NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md) §7 與 §13。
+
 - FACT：DEC-091 §三／A 規格 §5：桌面頁首右上／上方明顯區、手機首屏 compact 卡、**不是第五個主導航頁**；`ai_summary.html` 為展開態；現 📊／🎯 為 `HERO_AI_PLACEHOLDER`／`AI_PLACEHOLDER`「🤖 AI 投資總結：⬜ 尚未提供」佔位，💼 為 ⑦ 付費按鈕（約頁面底部）。
 - **R13**：AI 投資總結入口＝**各頁 L1 固定元素**（E2 卡＋展開面板；桌機展開面板、手機全螢幕面板），**計入 Visual Budget**（算 1 張卡，不算 Primary／Secondary Visual）。不是第五頁，**IA 不變** → 不需 page-count Decision Gate（客戶 DEC-109 二十）。
 - 收合態只顯示本頁 slice（市場→市場段＋主要風險；標的→標的機會；持股→持股＋本期行動），slice 規則見 `ONE_AI_BRAIN_BOUNDARY_vNext_2026-10-29.md` §4。新輸出格式（R12）見同檔 §5。
