@@ -1,4 +1,4 @@
-<!-- v18.402 PR template — 對齊本專案 commit message 風格 + CLAUDE.md 治理 -->
+<!-- v18.402 PR template — 對齊本專案 commit message 風格 + PROJECT_RULES.md 治理 -->
 
 ## Summary
 
@@ -33,7 +33,7 @@
 - 完成層級：[ ] Preview（FAKE／REAL shadow）　[ ] Production（正式接線，附證據；無證據標 NOT VERIFIED）
 - UI2 主線 PR 另答 `docs/vnext/NEWUI2_AUDIT_ACCEPTANCE_CHECKLIST_2026-11-02.md` §1 六問（不另設第二套問卷）
 
-## §-1 工作準則對齊
+## 第 39 節（原 §-1）工作準則對齊
 
 <!-- 勾選或留空 -->
 - [ ] user 主動指派
@@ -60,7 +60,7 @@
 
 ## §6 自審 checklist(挑相關項目)
 
-<!-- 對齊 CLAUDE.md §6 11 項自審清單 -->
+<!-- 對齊 PROJECT_RULES.md 第 40 節 §6 11 項自審清單 -->
 - [ ] 無 fillna(0) / 沉默 ffill / except:pass
 - [ ] 量綱一致(% vs ratio / TWD vs USD / YoY vs MoM)
 - [ ] 無 lookahead(release_date vs observation_date)

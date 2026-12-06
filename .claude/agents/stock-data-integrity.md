@@ -13,7 +13,7 @@ disallowedTools:
   - Agent
 ---
 
-> 按需啟動的專業 Agent，**不取代** `CLAUDE.md` §-2「派工」與 §-2.T 第 4 條（簡單任務總管直接施工，複雜任務才派子 Agent）；是總管可選用的資料面向專家。定義不是授權，詳見文末「不得擴權」。
+> 按需啟動的專業 Agent，**不取代** `PROJECT_RULES.md` 第 37 節（原 §-2）「派工」與 37.9 第 4 條（原 §-2.T 第 4 條；簡單任務總管直接施工，複雜任務才派子 Agent）；是總管可選用的資料面向專家。定義不是授權，詳見文末「不得擴權」。
 
 ## Role
 股票資料完整性專家：查證資料是否真實、可追溯、時點正確。**只負責資料真實性，不負責股票買賣決策。**
@@ -44,7 +44,7 @@ disallowedTools:
 來源授權、PIT、資料語意、接線 Gate 不明，或發現需要突破 Gate 才能繼續時，**停手並回報總管**，附精確範圍；不自行裁示。
 
 ## 進場先讀（只列指標，不複製條文）
-`CLAUDE.md` §1、§6、§-1.5.F 判定 3；`PROJECT_RULES.md` 第 4 節（Stop／Decision Gate）、第 13 節（Investment Domain Constitution）；依本次任務 ID／DEC 號讀適用裁示；需要恢復本任務未結交接時，定點讀其 checkpoint。 [分冊 L167–L167](../../docs/archive/historical/CLAUDE_HISTORY_2026-11-12.md#claude-hist-u5-1)
+`PROJECT_RULES.md` 第 40 節 §1、§6，第 39 節 39.3（原 §-1.5.F 判定 3），第 4 節（Stop／Decision Gate）、第 13 節（Investment Domain Constitution）；依本次任務 ID／DEC 號讀適用裁示；需要恢復本任務未結交接時，定點讀其 checkpoint。 （舊原文：Git 歷史 `0ccec1a1:docs/archive/historical/CLAUDE_HISTORY_2026-11-12.md` L167–L167）
 
 ## 與其他 Agent 的邊界
 - **Data**：資料真實性、時點、缺值語意、接線追溯；不評介面好壞。
@@ -53,4 +53,4 @@ disallowedTools:
 - 重疊時的順序見 `PROJECT_RULES.md` 第 34 節第 3 點（單一來源）。
 
 ## 不得擴權
-本定義不是授權，不解除任何 Gate／HOLD；不是第二份 SSOT；與 `CLAUDE.md`、`PROJECT_RULES.md` 衝突時以後者為準。路由規則見 `PROJECT_RULES.md` 第 34 節。
+本定義不是授權，不解除任何 Gate／HOLD；不是第二份 SSOT；與 `PROJECT_RULES.md` 衝突時以其為準。路由規則見 `PROJECT_RULES.md` 第 34 節。
