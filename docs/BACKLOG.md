@@ -1,7 +1,7 @@
 # Backlog ＆ Decision Register
 
 > **用途**：本檔是本 repo **未完成事項的唯一持久化來源**（formal Backlog），並登記**客戶裁示**（Decision Register）。
-> `HANDOFF.md`（分支 `claude/stock-dashboard-handoff-g9dtm0`）只留 **current state／active work／next step／major blocker & decision**，
+> `HANDOFF.md`（分支 `claude/stock-dashboard-handoff-g9dtm0`；2026-10-15 建檔時來源，現況依 main 與 #1199）只留 **current state／active work／next step／major blocker & decision**， [分冊 L181–L181](archive/historical/CLAUDE_HISTORY_2026-11-12.md#claude-hist-u5-3)
 > 細項一律指向本檔。制度來源見 **DR-2026-10-15-4**。
 >
 > 建立：2026-10-15（文件編修組起草；首批自 `HANDOFF.md`「4. 待辦」Correctness 分組 AUD-C3～C16 遷入，並登記同日 Data Gap Audit 後續發現）。
@@ -276,7 +276,7 @@
 | **CV1-DR-01** | Decision Required | **高** | 合規母法「全站不產生任何直接買賣建議」（禁用語含「建議買進、應該加碼」；再平衡只做偏離提示／客觀對照／情境試算），與客戶 2026-10-15 對 Action Layer 的長期目標（明確輸出「建立第一筆部位／加碼／續抱／暫停加碼／減碼／全部退出／無法判定」）字面上衝突；另現行推播已有「汰弱／停利／暫停加碼／加碼」`suggest_action` 語意（DR-2026-10-15-1 要求重用）。客戶未裁示兩者在何範圍內何者優先。 | `docs/v2/spec/S1-6_COMPLIANCE_COPY_GUIDE.md@f0a6c474:23-25`；`H:4668`；客戶訊息 2026-10-15T13:40Z §7（本 session）；`docs/DECISIONS.md` DEC-022、DEC-045 | ~~blocked-on-customer（未送題）~~ **已裁示・結案**（2026-10-16；DR-2026-10-16-6 → `docs/DECISIONS.md` DEC-054；來源：客戶訊息 2026-10-16T16:26Z；治理 PR：#865 `f91dfb56`，main CI run 38939311066 success（2026-10-17 收尾同步補登）） | ~~整理成請示題（附總管推薦方案）；裁示前兩者皆不得被引用來推翻對方~~ 無（2026-10-16 更新：已裁示；後續一致性項見 4.1 `CV1-FU-01`～`04`） |
 | **CV1-DR-02** | Decision Required | 低 | QA 分級 C 級（文件、交接本）「自驗，不派稽核」是否仍適用；客戶 2026-10-16 要求本治理批派獨立 evidence audit，未明示是否全面取代 C 級。另：C 級「自驗」與 `CLAUDE.md` §-2 規則 5（會寫入檔案、會下結論者一律派工；調查／稽核依規則 4 多組獨立）亦有張力，而 `CLAUDE.md` 自稱凌駕全檔 | `H:58`、`H:56-95`；客戶訊息 2026-10-16T13:54Z 第 9 點；DEC-010、DEC-016 | blocked-on-customer（未送題） | 暫行取嚴（`PROJECT_RULES.md` 第 8 節）；擇時送題 |
 | **CV1-DR-03** | Decision Required | 低（切換前才需要） | 2026-10-01 常設藍圖「舊 UI 退場」三關（並行觀察 ≥2 週、先隱藏後刪檔預設不做）是否被 2026-10-13 正式切換路線取代 | `H:128`；`H:1287` 起；DEC-020 | open | 正式入口切換前送題 |
-| **CV1-DR-04** | Decision Required | 低 | PR-f1：`PROCESS.md` §4「merge 後存檔 STATE.md」與登記本（HANDOFF、現又有 `docs/BACKLOG.md`、`docs/HANDOFF.md`）的關係 | `PROCESS.md@f0a6c474:47`；`H:2625`；DEC-004 | blocked-on-customer（舊題，已在 handoff 分支 §5／§6） | 隨 BL-MIGRATE-1 遷移時併入；不另重送（DEC-013） |
+| **CV1-DR-04** | Decision Required | 低 | PR-f1：`PROCESS.md` §4「merge 後存檔 STATE.md」與登記本（HANDOFF、現又有 `docs/BACKLOG.md`、`docs/HANDOFF.md`）的關係 | `PROCESS.md@f0a6c474:47`；`H:2625`；DEC-004 | §1 讀序已調和（#1338；現行 `PROCESS.md` §1） | §4 merge 後同步義務依現行 PROCESS PR 規範逐項核對，保留 BL-MIGRATE-1／DEC-013 關聯；無新增本人問題。 [分冊 L174–L174](archive/historical/CLAUDE_HISTORY_2026-11-12.md#claude-hist-u5-2) |
 | **CV1-DR-05** | Decision Required | 低 | `docs/HANDOFF.md` 建立後，handoff 分支是否算「已安全遷移」而可刪（原裁示：HANDOFF 尚未安全遷移或有明確替代方案前不得刪除） | `H:2488-2515` 區塊；DEC-012 | open | ⛔ 本批不刪；BL-MIGRATE-1 完成後才可送題 |
 | **CV1-DR-06** | Decision Required（確認題） | 中 | Q-z39（9 項明細放哪）、Q-z40（「▸ 詳細」預設收起／展開）、Q-z41（是否採用舊分頁上限）是否已被 DR-2026-10-16-4／-5（#862）實質吸收；DR 未逐題宣告，Q-z40 未見明確對應 | `H:2259`（§6 標題）；本檔 DR-2026-10-16-4／-5；`docs/DECISIONS.md` DEC-051、DEC-052 | open（未結案） | 人工對照後向客戶確認；⛔ 勿逕寫「已裁示」 |
 | **CV1-DR-07** | Decision Required | 低 | `S1-6_COMPLIANCE_COPY_GUIDE.md` §6「待客戶確認清單」（含「燈號可否留」）與 `S2-PRD.md` §7「★ 待客戶拍板清單」各題是否已有裁示 | `docs/v2/spec/S1-6_COMPLIANCE_COPY_GUIDE.md@f0a6c474:1049`；`docs/v2/spec/S2-PRD.md@1510f3f0:557` | open | 另組逐題核對 handoff 分支是否有答；未答者整理送題 |
@@ -3261,13 +3261,19 @@
 > ↳ 註記（📌 狀態更新，有意識的更新，不是漏刪；2026-12-05；決策者：治理 writer〔事實更新〕；既有列原文未改）：本檔 2026-11-25 段的 `GOV-DEC226-SYNC`／`GOV-HANDOFF-1125` 兩列寫「隨 #1274 提出、待合併」——**#1274 已於 2026-11-27 合併（`cb11dedb`）**，該兩列的「待完成」字樣降為歷史。同日期列的 `UI2-DATA-ITEMS-STALE-UNKNOWN` 已入庫（#1273→`f1be8cd3`）原註記不變。
 > ↳ 註記（同上）：**#1268**（OneBrain 持股 FAKE 示範 Stage2 A1 tests-only）與 **#1278**（G-F4 K2 `decision_digest.v2` tests-only 原型）於 2026-11-28（UTC）以 **closed／未合併**（`merged=false`）收口（#1268 closed_at 06:55:58Z；#1278 06:56:05Z）；舊段「仍 Draft」字樣降為歷史；關閉原因 GitHub API 不載，**本檔不推測（NV）**。
 
+### A-2. 未結義務索引（非已合併 PR；未完成，日期欄不填 merged_at）
+
+| 任務 ID | PR／head | 狀態 | 內容 |
+|---|---|---|---|
+| STK-TWSE-OPENAPI-AUTO-BUILD | —（任務索引，非 PR 列） | 未結（HOLD；非 merged） | 別名 STK-11672-AUTO-RIGHTS／STK-TWSE-OPENAPI-AUTO｜11672 FMTQIK＋11755 MI_5MINS_HIST 每日取得（PR1）＋獨立 merge workflow（PR2）｜writer B1｜授權：DEC-231、c7434660054、c7436810446、c7438295884｜設計裁量與最終差額：c7447828853、c7447841335、c7447849480；11755 顯名證據 c7447887080｜狀態：HOLD 僅限受拒動作 c7442258147，待客戶於 B1 原會話放行；產品方案已答不重問（未結義務；本列只寫索引；AI2 授權新增，#1340） |
+
 ### B. 撰寫時仍為 open Draft 的 PR（時點快照，head 會前進，以 GitHub 為準；全部未合併、非 merge 授權）
 
 | PR | head（撰寫時） | 備註 |
 |---|---|---|
 | #1237 | `c406fb5f` | NAS 中繼站 fail-closed 安全補丁候選；**HOLD merge／部署**（不變） |
 | #1307 | `e02a52fa` | O-1a 舊承載 PR（#1310 已承接其範圍） |
-| #1309 | `25a88f0b` | No-Fake S4：舊 UI 假持股列／後備 2330／無來源示意數字＋校準腳本取消合成 fallback |
+| #1309 | head 以 LIVE PR 為準 | No-Fake S4：舊 UI 假持股列／後備 2330／無來源示意數字＋校準腳本取消合成 fallback；原固定 head 列：[分冊 L216–L216](archive/historical/CLAUDE_HISTORY_2026-11-12.md#claude-hist-u5-8) |
 | #1311 | `61e33c10` | M5：台灣 PMI 接入 UI2 資料頁（既有官方快取，不連網） |
 | #1313 | `d67eba27` | O-1b：官方大盤開高低收第二端點單次讀取＋同日收盤對帳（旗標預設關） |
 | #1315 | `cbbf961e` | P3：個人持股唯讀接入 Auth contract＋唯讀接線候選（旗標預設關；零真網路） |
@@ -3347,7 +3353,7 @@
 | **O1-1318-NB-4** | c7430378584 建議 4 | `__post_init__` 一致性只涵蓋 status／is_stale／reason／calendar_basis 四欄，可手工構造 `fresh` 卻帶矛盾 lag 欄位的物件；目前唯一產生者是本檔函式，非現行缺陷 | 待辦（非阻擋） |
 | **O1-1318-NB-5** | c7430378584 建議 5 | undeterminable 時 `policy_detail` 仍帶 L0「落後 X～Y 個交易日」區間，與清成 None 的 lag 欄位不一致；UI 接線前必處理 | **已處理（#1324 → main `5ed02f83`）**：O-1324 c7430934064 ①、c7431168966：undeterminable ⇒ `policy_detail=None`，fresh／stale 不變。O 未獨立查 consumer（AI2 稱現無 consumer） |
 | **O1-1318-NB-6** | c7430378584 建議 6、7 | 非 `date` 的 `as_of` 丟裸 `TypeError`（fail-loud，可接受）；`TestChangingASharedValueTurnsTheEquivalenceProbeRed` 為自造突變，不守 repo 檔（真正守衛是前兩類等值測試） | 待辦（nit，可不做） |
-| ↳ NV 沿用 | c7430378584；c7431168966 | notice class 改名理由未查到（PR 說明建議補一句）；UI2 接線後呈現與 `is_stale` 實際消費端未驗；#1324 的 ①② 輸入為合成資料（repo 無已提交官方 FMTQIK 快取）；review threads／branch protection 未查 | NV（維持） |
+| ↳ NV 沿用 | c7430378584；c7431168966 | notice class 改名理由未查到（PR 說明建議補一句）；UI2 接線後呈現與 `is_stale` 實際消費端未驗；#1324 的 ①② 輸入為合成資料（repo 無已提交官方 FMTQIK 快取）；review threads 未查；branch protection：main protected；required check 僅 ui2-browser-gate（app 15368）；enforcement non_admins；rulesets 空；/protection 完整設定 403 讀不到＝review 細節 NV（c7075351789、c7435474504，2026-12-05 重查一致） | NV（維持）；原句：[分冊 L223–L223](archive/historical/CLAUDE_HISTORY_2026-11-12.md#claude-hist-u5-9) |
 
 ### C. #1320（tests-only：aggregator 零 consumer＋market_lens import 禁令）— O-1320 c7431037589
 

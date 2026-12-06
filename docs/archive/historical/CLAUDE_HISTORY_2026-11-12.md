@@ -155,3 +155,86 @@
 
 <!-- CLAUDE_HISTORY_SEGMENT:END lines=3429 -->
 
+---
+
+## 2026-12-05 追加搬入（STK-DOC-PATCH-5；取代制）
+
+> **來源與依據**：AI2 派工 STK-DOC-PATCH-5（Work c7447597632「仍需修正」2、3；GPT c7447638525；O-1339 c7443237905 非阻斷建議）；取代制——被換掉的現行文字**逐字**搬入本分冊。**base**：main `e66f7d94`（原行號指該 base）。純歷史紀錄，非現行規則。
+
+<a id="claude-hist-u5-1"></a>
+<!-- CLAUDE_HISTORY_SEGMENT:BEGIN src=.claude/agents/stock-data-integrity.md base=e66f7d94 lines=47 -->
+
+`CLAUDE.md` §1、§6、§-1.5.F 判定 3；`PROJECT_RULES.md` 第 4 節（Stop／Decision Gate）、第 13 節（Investment Domain Constitution）；`docs/DECISIONS.md` 最新 DEC；`docs/HANDOFF.md` 檔尾 Resume Checkpoint。
+
+<!-- CLAUDE_HISTORY_SEGMENT:END lines=47 -->
+
+<a id="claude-hist-u5-2"></a>
+<!-- CLAUDE_HISTORY_SEGMENT:BEGIN src=docs/BACKLOG.md base=e66f7d94 lines=279 -->
+
+| **CV1-DR-04** | Decision Required | 低 | PR-f1：`PROCESS.md` §4「merge 後存檔 STATE.md」與登記本（HANDOFF、現又有 `docs/BACKLOG.md`、`docs/HANDOFF.md`）的關係 | `PROCESS.md@f0a6c474:47`；`H:2625`；DEC-004 | blocked-on-customer（舊題，已在 handoff 分支 §5／§6） | 隨 BL-MIGRATE-1 遷移時併入；不另重送（DEC-013） |
+
+<!-- CLAUDE_HISTORY_SEGMENT:END lines=279 -->
+
+<a id="claude-hist-u5-3"></a>
+<!-- CLAUDE_HISTORY_SEGMENT:BEGIN src=docs/BACKLOG.md base=e66f7d94 lines=4 -->
+
+> `HANDOFF.md`（分支 `claude/stock-dashboard-handoff-g9dtm0`）只留 **current state／active work／next step／major blocker & decision**，
+
+<!-- CLAUDE_HISTORY_SEGMENT:END lines=4 -->
+
+<a id="claude-hist-u5-4"></a>
+<!-- CLAUDE_HISTORY_SEGMENT:BEGIN src=CLAUDE.md base=e66f7d94 lines=17 -->
+
+- **共用必讀底線（全部 Claude 角色）**：本小節＋§-2.T＋§1＋自己角色在下表列的條款。新會話、規則版本變更、有疑義或涉安全／授權時，重讀 #1199 適用原件，不能用摘要代替授權；版本未變且上下文有效時不重複讀全文（c7440766371）。平台自動注入的 CLAUDE.md 是會話啟動時的版本；在途會話收到派工單所附治理指紋（最後修改 `CLAUDE.md`／`PROCESS.md`／`PROJECT_RULES.md` 的 main commit）與本地不同時，先 `git fetch`，並從 origin/main 重讀本小節與自己角色條款，不依注入舊版行事（c7440766371：規則指紋與程式 HEAD 分開記、版本變更時重讀）。
+
+<!-- CLAUDE_HISTORY_SEGMENT:END lines=17 -->
+
+<a id="claude-hist-u5-5"></a>
+<!-- CLAUDE_HISTORY_SEGMENT:BEGIN src=PROJECT_RULES.md base=e66f7d94 lines=102 -->
+
+- **回報格式（現行；c7439171240 取代 DEC-060「≤5 行摘要＋PR 連結」之長度原則）**：完整技術／稽核證據留在 PR。落地方式：`CLAUDE.md` §-1.5 v1 第三條「自我審核」五段、第四條／v3 §04 三段式交付報告（含 §-1.5.F 判定 6 清理項目逐檔列出）、`PROCESS.md` §4 四段報告 —— **仍必須完整產出**，寫在 **PR 描述**；不另發完成回報，`PROCESS.md` §1 的 /compact 提醒不對客戶輸出（見現行 `PROCESS.md` §1「換窗與壓縮」）；真正需要客戶裁示時只保留完成裁示所需資訊。⛔ 揭露義務不減（下方限定第 4 條）。原行（含 DEC-060 引文與 2026-10-17 讀法）逐字存 [分冊 L133–L133](docs/archive/historical/CLAUDE_HISTORY_2026-11-12.md#claude-hist-u4-3)
+
+<!-- CLAUDE_HISTORY_SEGMENT:END lines=102 -->
+
+<a id="claude-hist-u5-6"></a>
+<!-- CLAUDE_HISTORY_SEGMENT:BEGIN src=CLAUDE.md base=e66f7d94 lines=45 -->
+
+- **自主**（c7431817051、c7439063434）：AI2 在原授權內閉環解阻，已答的不重問；`GPT_NEEDED`／`CUSTOMER_NEEDED` 舊標籤只用於定位，局部 HOLD 不擋其他 READY；具名保留 Gate 不降，上拋途徑 AI2→GPT→客戶，先查已答。
+
+<!-- CLAUDE_HISTORY_SEGMENT:END lines=45 -->
+
+<a id="claude-hist-u5-7"></a>
+<!-- CLAUDE_HISTORY_SEGMENT:BEGIN src=PROCESS.md base=e66f7d94 lines=21 -->
+
+- **逐條分流**：AI2 先按問題 ID／別名、有效答覆及精確版本查證。原契約內可逆工程由 AI2 裁決及安排，Plan 仍須獨立 QA 核准才可實作；實作者不得驗收自己，調查與稽核依 §-2 規則 3、4、6 多角度獨立複驗。適用的既有裁示可直接接續。[自主裁決與具名 Gate](https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7431817051)；AI2 對原授權內工程問題負閉環解阻責任、已答不重上拋（c7439063434）。
+
+<!-- CLAUDE_HISTORY_SEGMENT:END lines=21 -->
+
+<a id="claude-hist-u5-8"></a>
+<!-- CLAUDE_HISTORY_SEGMENT:BEGIN src=docs/BACKLOG.md base=e66f7d94 lines=3270 -->
+
+| #1309 | `25a88f0b` | No-Fake S4：舊 UI 假持股列／後備 2330／無來源示意數字＋校準腳本取消合成 fallback |
+
+<!-- CLAUDE_HISTORY_SEGMENT:END lines=3270 -->
+
+<a id="claude-hist-u5-9"></a>
+<!-- CLAUDE_HISTORY_SEGMENT:BEGIN src=docs/BACKLOG.md base=e66f7d94 lines=3350 -->
+
+| ↳ NV 沿用 | c7430378584；c7431168966 | notice class 改名理由未查到（PR 說明建議補一句）；UI2 接線後呈現與 `is_stale` 實際消費端未驗；#1324 的 ①② 輸入為合成資料（repo 無已提交官方 FMTQIK 快取）；review threads／branch protection 未查 | NV（維持） |
+
+<!-- CLAUDE_HISTORY_SEGMENT:END lines=3350 -->
+
+<a id="claude-hist-u5-10"></a>
+<!-- CLAUDE_HISTORY_SEGMENT:BEGIN src=docs/PROJECT_STATE.md base=e66f7d94 lines=1616 -->
+
+- **Preview 被動更新**：僅限客戶已授權之 PR（#1279 Cloud Gate A＝7148847917；#1273／#1280＝7151544405）；不授權主動 deploy／Reboot／production 切換；**Streamlit Cloud 實際追蹤分支／是否被動更新／runtime 畫面＝NOT VERIFIED**（branch protection API 403；手機實機未測）。
+
+<!-- CLAUDE_HISTORY_SEGMENT:END lines=1616 -->
+
+<a id="claude-hist-u5-11"></a>
+<!-- CLAUDE_HISTORY_SEGMENT:BEGIN src=docs/HANDOFF.md base=e66f7d94 lines=1757-1758 -->
+
+- **現況（FACT；`gh api`／`git` 實查，撰寫時 2026-12-05）**：`origin/main`＝`0923d45b7a9d0e8283f2b9432698b5227e2eac28`（#1317）。2026-11-25 之後已合併 PR＝#1274、#1282～#1317（#1284／#1307／#1309／#1311／#1313／#1315 不在其中，其中 #1307／#1309／#1311／#1313／#1315 為 open Draft）；逐筆 merge SHA 見 BACKLOG 補登表 A。**main 會前進；0923d45b 以後一律以 GitHub 為準。**
+- **撰寫時仍 open（皆 Draft、皆未合併）**：#1237（NAS 安全補丁；HOLD merge／部署）、#1307、#1309、#1311、#1313、#1315、#1318、#1319（head 與用途見 BACKLOG 補登表 B；head 為時點快照）。
+
+<!-- CLAUDE_HISTORY_SEGMENT:END lines=1757-1758 -->
