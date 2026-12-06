@@ -28,26 +28,8 @@
 - AI read path：既有財務原始指標、現金流、財報跨期差異、規則結果、未評項、負面證據與源時間戳 → headless Complete Evidence/Digest；**欄位是否真的已通達 Digest 必須做 evidence-by-evidence audit，不能因舊 UI 有就宣稱 OneBrain 已看到**。
 - 財報評等仍由確定性規則出，AI 只能做對照解釋、追蹤財務惡化及反證；不能偷偷替換 SSOT 門檻、輸出新正式建議，或將 AI 的文字評語當 objective fact。
 
-## 3. 三方案（Token × 正確性 × 速度）
-
-| 方案 | 原理 | 缺陷/效益 | 結論 |
-|---|---|---|---|
-| A 每頁一套完全獨立 AI＋獨立資料輸入 | 每頁自做 prompts / 新聞讀取 / 財務來源 | 重複資料、費 Token、跨頁衝突與多套 Action Authority | 不採 |
-| B 全站共用一個一次性超長 prompt | 一次裝全部 evidence | 超 context、lost-in-the-middle、低價值資料擠掉反證 | 不採 |
-| **C 共用 Evidence Ledger + per-page scoped analysis + on-demand global synthesis** | 5 頁各有獨立提問入口，視需要讀取自己域的資料包；Global 用同一份 ledger 補足其他關鍵域 | Token 可控，保持獨立責任與全域結論 | **推薦（設計）** |
-
-## 4. 每頁入口職責（只做入口設計，不承諾每次都呼叫 LLM）
-| 頁 | 可見入口 | 最小 domain pack | 跨域必要情境 |
-|---|---|---|---|
-| 📊 市場 | 「🤖 分析市場」 | 台股與國際序列、前夜美股、法人籌碼、宏觀研究 | 遇重要持股／產業風險可檢索完整已核准證據 |
-| 🎯 標的 | 「🤖 深度研究此檔」 | 財務體檢、營收、EPS、估值、籌碼、已核准新聞／訂單 | 需同步讀大盤及該產業，不能用局部價格圖代替 |
-| 💼 持股 | 「🤖 分析持股風險」 | Portfolio + ETF 穿透可得度、持股財報及負面事件 | 需全市場風險 Context 與公司來源 |
-| 👤 我的 | 「🤖 說明設定／稽核」候選 | 已核准設定、決策證據與覆蓋報告 | 不展示憑證、不可執行登入與寫入 |
-| 🗂 資料 | 「🤖 解釋資料缺口」候選 | capability、data state、freshness、失敗原因與 lineage | 不自行 retry/fetch/new API；診斷非投資動作 |
-
-- 預設**用於使用者當頁上下文**，而不是 UI 所見的 Top N：依核准的內部 evidence ID 對全部 relevant facts 檢索。跨域需求由同一 planner 提出 typed 的 internal-only read。問題要求「全站短中長」、「持股對市場」時切到 global integration，並對 Required Evidence Matrix 作 deterministic coverage gate。
-- 出於成本，必要時用純計算／模板而非 LLM（例如資料頁缺欄清單）、snapshot/content-hash + as_of cache 和 delta analysis。**不以「每頁 1 顆入口」代表必須每次開頁發 1 次昂貴推理**。
-- OneBrain runtime 應禁止網際網路搜尋與所有未核准外部取數工具；所有 approved news/data 只能由 AI 外的資料層接入。無法取得就明確 partial/unavailable。
+> 📌 **歷史指標（2026-12-06；STK-GOV-VNEXT-CLASS-1；段級搬冊）**：原 §3「三方案」與 §4「每頁入口職責」（L31–L50，2536 bytes，sha256 `396e6741844098e4167fc3064c2dc5064dd6de49646de38500b8ae4b5a8357f2`；原檔整檔 sha256 `73cd6754d975b24e1f65443a2a29a24cc268ac3dc08372b39426769d2a01e374`）已被 CURRENT_TARGET R6（[#1199 c7454799931](https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7454799931)；DEC-236）取代，**逐字搬入** [`docs/archive/historical/VNEXT_R6_SUPERSEDED_DRAFTS_2026-12-06.md`](../archive/historical/VNEXT_R6_SUPERSEDED_DRAFTS_2026-12-06.md)（錨點 `ONEBRAIN_PAGE_ENTRY_AND_FINANCIAL_HEALTH_REUSE_2026-11-06.md#s3-s4-L31-L50`）。
+> **取代句（R6 原文）**：「同一案各頁共享經核准的證據與分析快取，不建每頁獨立 AI。各投資頁主功能下方單一頁級分析」「設定/資料健康無獨立投資 AI；只顯示確定性健康與對分析的影響」，並採「明亮主題預設」。故本段『每頁五個 OneBrain 入口按鈕』『方案 C 的 5 頁各有獨立提問入口』『🗂 資料頁「解釋資料缺口」入口』已不是現行目標。本檔 §1～§2（財報體檢重用）與 §5～§6 **原位保留、一字未動**。**本指標不放行任何 Gate**。
 
 ## 5. 有界 Token 與 Coverage Gate
 - `RequiredEvidenceManifest`：按公司/頁/問題產生 expected fact IDs 與來源/時間/風險旗標/反證需求（確定性），不靠 AI 自評完整性。
