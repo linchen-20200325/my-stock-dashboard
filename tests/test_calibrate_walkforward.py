@@ -11,7 +11,8 @@ import pytest
 
 def test_synthetic_walkforward_runs_without_error():
     """合成 ^TWII 跑完整 walk-forward，回 dict 不 raise。"""
-    from scripts.calibrate_macro_traffic import synthetic_twii_ohlcv, walk_forward_validate
+    from scripts.calibrate_macro_traffic import walk_forward_validate
+    from tests.fixtures.synthetic_twii import synthetic_twii_ohlcv
     df = synthetic_twii_ohlcv(n_days=500, seed=42)
     wf = walk_forward_validate(df, n_folds=4, h_default=35, s_default=4)
     assert isinstance(wf, dict)
@@ -25,7 +26,8 @@ def test_synthetic_walkforward_runs_without_error():
 
 def test_overfit_guard_falls_back_to_default():
     """TWII-only 合成資料 score 結構性偏低 → drift 大 → 應回退預設。"""
-    from scripts.calibrate_macro_traffic import synthetic_twii_ohlcv, walk_forward_validate
+    from scripts.calibrate_macro_traffic import walk_forward_validate
+    from tests.fixtures.synthetic_twii import synthetic_twii_ohlcv
     df = synthetic_twii_ohlcv(n_days=500, seed=42)
     wf = walk_forward_validate(df, n_folds=4, h_default=35, s_default=4)
     if wf['overfit_warning']:
@@ -36,8 +38,9 @@ def test_overfit_guard_falls_back_to_default():
 def test_evaluate_thresholds_returns_metrics():
     """evaluate_thresholds 對任意 (h, s) 都應回完整 metrics dict。"""
     from scripts.calibrate_macro_traffic import (
-        _backtest_with_inputs_cache, evaluate_thresholds, synthetic_twii_ohlcv,
+        _backtest_with_inputs_cache, evaluate_thresholds,
     )
+    from tests.fixtures.synthetic_twii import synthetic_twii_ohlcv
     df = synthetic_twii_ohlcv(n_days=300, seed=7)
     cache = _backtest_with_inputs_cache(df)
     assert len(cache) > 100, '300 日合成資料應產生 >100 筆 cache'
@@ -50,8 +53,9 @@ def test_evaluate_thresholds_returns_metrics():
 def test_threshold_override_affects_color():
     """提高 BULL_MIN_SCORE 必使部分原本 🟢 的日子降級為 🟡。"""
     from scripts.calibrate_macro_traffic import (
-        _backtest_with_inputs_cache, evaluate_thresholds, synthetic_twii_ohlcv,
+        _backtest_with_inputs_cache, evaluate_thresholds,
     )
+    from tests.fixtures.synthetic_twii import synthetic_twii_ohlcv
     df = synthetic_twii_ohlcv(n_days=400, seed=1)
     cache = _backtest_with_inputs_cache(df)
     m_loose = evaluate_thresholds(cache, h_thr=35, s_thr=2)
@@ -100,7 +104,8 @@ def test_macro_helpers_reads_json_override():
 
 def test_walk_forward_with_insufficient_data_returns_error():
     """資料太少時應 graceful 回 error，不 raise。"""
-    from scripts.calibrate_macro_traffic import synthetic_twii_ohlcv, walk_forward_validate
+    from scripts.calibrate_macro_traffic import walk_forward_validate
+    from tests.fixtures.synthetic_twii import synthetic_twii_ohlcv
     df = synthetic_twii_ohlcv(n_days=150)  # < 4 折 × 60 日門檻
     wf = walk_forward_validate(df, n_folds=4)
     assert wf.get('error') is not None
