@@ -245,7 +245,13 @@ def test_ten_partially_superseded_decisions_have_pointer_line_right_after_headin
 def test_project_rules_old_text_not_deleted():
     pr = _read("PROJECT_RULES.md")
     assert "明顯偏離＝Visual Fidelity FAIL" in pr
-    assert "- 🩺 資料中心：資料來源、資料健康、freshness、缺值與可用性。" in pr
+    # 第 19.2 節頁面責任方向＝現行五頁（DEC-142／146）；舊 🩺 資料中心／⚡ 行動／🛡️ 持股 不得復活為頁面責任列
+    s19 = pr.split("### 19.2 頁面責任方向", 1)[1].split("### 19.3", 1)[0]
+    for page in ("📊 市場", "🎯 標的", "💼 持股", "👤 我的", "🗂 資料"):
+        assert f"- {page}：" in s19, page
+    assert "- 🩺 資料中心：" not in s19
+    assert "- ⚡ 行動：" not in s19
+    assert "- 🛡️ 持股：" not in s19
 
 
 # ---------------------------------------------------------------- (v) 待更新測試登記
