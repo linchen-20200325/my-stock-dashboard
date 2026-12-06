@@ -1,0 +1,231 @@
+# R2 全站資料覆蓋清單（Coverage Inventory）— 2026-12-06
+
+> **性質**：盤點證據，docs-only。**不是 SSOT、不是授權、不是法律意見、不是投資判斷**。不換來源、不定新鮮度門檻、不改任何值、不修任何 code／測試／資料。
+> **量測日**：2026-12-06。**base SHA**：`227c134a4a66a19a0014ffba583ee3f47059e987`（`git rev-parse HEAD`）。
+> **單組產出，未經第二組驗證**（CLAUDE.md §-2 規則 6）：下列每個 FACT 附可重跑指令或 檔案::符號；未附者視為推論。**不得**把本表引為「已查證的事實」去支撐下一步決策，除非另派獨立一組重跑附錄 B 的指令。
+
+## 0. 覆蓋範圍與已知未涵蓋範圍（分類敘述，不下封閉全稱句）
+
+**涵蓋**：
+1. `src/data/core/data_registry.py::DATA_REGISTRY` 的每一筆登記（以 ast 解析計數，E4；DATASTATION.md 附錄的「76」與 ast 解析結果一致）。同實作、同路徑、同狀態的登記合併成一列，列內註明對應的 registry 序號（0 起算）。
+2. `src/data/**` 內有取數／落地實作、但**不在** DATA_REGISTRY 的來源（標「登記外」）。
+3. `data_cache/` 內 git 追蹤的落地檔與其中繼檔（E1）。
+4. 為判讀 consumer，已讀：`docs/vnext/ISSUE1110_DATA_AVAILABILITY_MATRIX_2026-11-10.md`、`DPE3_TERMS_AND_DPE6_CLOUD_CONFIG_EVIDENCE_2026-11-13.md`（權利欄來源）、`data_cache/NOTICE.md`、`data_cache/official/NOTICE.md`。`NEWUI2_FIVE_PAGE_DATA_CONTRACT_AUDIT_2026-11-12.md`、`NEWUI2_CUTOVER_GAP_MATRIX_2026-11-10.md` 僅抽讀開頭與摘要，**未逐列對帳**。
+
+**未涵蓋（已知）**：
+- 非「資料來源」的輸出通道（`src/data/notify/*` 的 LINE／Telegram）、NAS 中繼本身（`src/data/proxy/nas_server.py`，屬基礎設施）。
+- `scripts/` 內僅供診斷的 probe 腳本（`probe_*`）所打的端點，除非同時被 `src/` 使用。
+- `mcp_server/`、`tools/`、`references/`、`scratchpad/`：未檢視。
+- 各 fetcher 內部的備援鏈（多源賽跑）逐源明細：僅列到「鏈」層級，未逐源拆列（PMI 7 源、融資 6 路等）。
+- 函式層級的實際呼叫：舊 UI／views 欄以「首跳直接呼叫者（git grep 符號）」與「模組可達（靜態 import 閉包）」兩種證據表示，**不是**執行期呼叫軌跡。
+- 以動態 import／`getattr`／字串組裝路徑的呼叫：靜態閉包看不到（見附錄 A 的限制）。
+- 任何線上實況（Streamlit Cloud、各 API 實際回應、Secrets 是否載入）：本環境不連網，一律 NV。
+- parquet 內容：本環境 `pyarrow`／`fastparquet` 皆未安裝（E12），**未能開啟任何 parquet**；parquet 的列數／最後資料日只引 `metadata.json` 的記載（那是「中繼檔宣稱」，不是本組對檔案的實測）。
+
+## 1. 讀表說明
+
+- **consumer 記號**：`C`＝實際呼叫點（git grep 符號或 import 鏈可指出的檔案）；`R`＝僅「模組可達」（附錄 A 靜態閉包；過度近似，含經 `__init__` barrel 的字串條目）；`—`＝閉包不可達。
+  - **UI2**＝`app_ui2.py` ∪ `src/ui2/**` ∪ `src/services/ui2/**` 的 import 閉包（含 app_ui2 的四個例外 import）。
+  - **VW**＝`src/ui/views/**` 閉包（IA v2 戰情室；`app.py` 預設載入）。**LG**＝`app.py`（切掉 views 邊）∪ `src/ui/tabs|etf|pages/**` 閉包。⚠️ VW 閉包經 `tab_today` 等會進入 tabs 內容，故 VW 與 LG 的 R 常同時出現。
+- **權利狀態**：只轉錄既有文件已記載的狀態，**不裁決**。縮寫：
+  - **OGDL1**＝`data_cache/NOTICE.md`／`data_cache/official/NOTICE.md` 載明「政府資料開放授權條款第1版」（該 NOTICE 自述部分內容引自 G 單組讀頁、作者組未獨立查證，且「取得合法性：NV」）。
+  - **FM-T**＝FinMind：條款逐字摘錄 PARTIALLY VERIFIED，版本日 2026-10-31，方案等級／商業與否 NV（DPE3 文件 §1.2）。
+  - **無原文**＝DPE3 文件 §1.2／§1.4 記載該來源「repo 內無官方條款原文」（NOT VERIFIED）。
+  - **未登錄**＝DPE3 文件 §1.2 記載 `DG-LIC` 對照表未登錄該來源。
+  - 全站另有 **`DG-LIC`＝HOLD、未解除**（DPE3 文件 §1.3）；本表不對任何一列宣告「可用／不可用」。
+- **接線≠有值 欄**：開頭標 **FACT**＝repo 內有可重跑證據能決定「落地值存在／缺席／宣告結果」；標 **NV**＝缺網路、缺 Secrets、缺 Cloud 或無法開 parquet，寫明缺什麼。**missing≠0**：缺值一律寫缺，不補。
+- 「無落地檔」只表示 repo 內沒有落地快照，**不**推論線上能否取得。「識別字串 0 命中」只表示該字串不在 `src/` 取數程式內，**不**推論無取數（可能以別的拼法實作）。
+
+## 2. 全站覆蓋清單
+
+### 2.1 行情（價量、指數、匯率、市場統計）
+
+| ID | 來源（registry 序號） | 分母（應有欄位／序列數） | 發布週期 | 新 UI2 consumer | 舊 UI／views consumer | 取數路徑（檔案::符號） | 權利狀態 | 接線≠有值 |
+|---|---|---|---|---|---|---|---|---|
+| A01 | Yahoo Chart `^TWII` 加權指數（#11） | 1 序列 × OHLCV 5 欄；metadata 記載 4913 列 | 日；cron UTC 09:00 每日（E6）；Yahoo EOD 翌日 | **C**：`market_twii_view_service::get_twii_trend_view`→`macro_cache_reader::load_twii_close`／`load_twii_ohlc`；`real_feed::read_real_snapshot`（卡片 days=1、主圖 with_ohlc） | VW **C**：`_market_blocks`（import `market_twii_view_service`）；LG **R**（另有線上路徑 `macro_core::fetch_yf_ohlcv`，首跳 `macro_refresh_service`、`market_strategy`） | cron：`scripts/update_macro_history.py::fetch_twii_ohlcv`→`data_cache/twii_ohlcv.parquet`；讀：`src/data/macro/macro_cache_reader.py::load_twii_ohlc` | Yahoo：無原文（NV）；DPE3 §1.5 列為對帳疑點一 | **FACT**：`metadata.json` 記載 `twii_ohlcv` `last_updated=2026-11-09`、`row_count=4913`、`last_error=null`（E3）。距量測日 27 天（純日期差，不套門檻）。parquet 本體未開（E12） |
+| A02 | Yahoo `^TWOII` 櫃買指數（#12） | 1 序列（欄位 NV） | 日 | — | LG／VW **R**：`shared/sector_heatmap.py`、`ui/pages/health_inspector.py` 出現該字串（E11 變體） | 取數函式 NV：`git grep -F '^TWOII' -- src shared` 僅見 sector_heatmap、health_inspector（非 `data_registry`／edu） | Yahoo：無原文 | **NV**：無落地檔（E1）；缺網路實測；未確認是否有真正取數呼叫 |
+| A03 | Yahoo 美股領先市場 `^GSPC` `^IXIC` `^DJI` `^SOX`（#3–#6） | 4 序列（`shared/global_lead_markets.py::LEAD_MARKETS`） | 日；EOD 16:00 ET | — | VW／LG **R**：`macro_cache_reader::fetch_lead_market_changes`（`git grep -lw` 於 ui／services 無首跳呼叫者，E13）；`src/services/daily_checklist.py` 含代號 | `src/data/macro/macro_cache_reader.py::fetch_lead_market_changes`；`macro_core::fetch_yf_ohlcv` | Yahoo：無原文 | **NV**：無落地檔（E1）；DEC-070「只用已完成收盤」於 #1110 §6 記載 `VN1-PG-VIX-ASOF` 未實作，是否適用本列 NV；缺網路 |
+| A04 | Yahoo `DX-Y.NYB` 美元指數 DXY（#7） | 1 序列 | 日 | UI2：`real_canonical` 硬編 `not_provided`（#1110 §2；本組僅引用，未重驗）；模組不可達 | VW／LG **R**：`macro_alert`、`macro_v2_service`、`macro_fetch_orchestrator`、`daily_data_fetchers::fetch_single`（備援鏈 `DX-Y.NYB→DX=F→UUP`，首跳含 `app.py`、`daily_checklist`、`tab_macro_v2`） | `src/data/daily/daily_data_fetchers.py::fetch_single`；`macro_core::_fetch_yf_close_base`（經 `macro_alert`） | Yahoo：無原文 | **NV**：無落地檔（E1）。#1110 §6 記載備援鏈回傳不帶 `source`／`is_proxy`，落到 UUP 時可能被當 DXY；本組僅引文，未重驗；缺網路 |
+| A05 | Yahoo `^TNX`（#8）／FRED `DGS10`（`macro_snapshot::fetch_us10y_block`） | 1 序列（兩口徑並存，客戶口徑 D1 待裁，#1110 §9） | 日 | UI2：`not_provided`（#1110 §2） | LG **C**：`ui/pages/data_coverage.py`、`section_cross_ai.py`（`fetch_us10y_block`，E13）；VW **R** | `src/data/macro/macro_snapshot.py::fetch_us10y_block`（FRED fredgraph.csv、經 `fetch_url`）；`macro_core::fetch_yf_close` | FRED：**未登錄**；Yahoo：無原文 | **NV**：無落地檔（E1）；`^TNX` 刻度現行是否 ÷10 NV（#1110 §10）；缺網路 |
+| A06 | Yahoo `^VIX`（#9） | 1 序列 | 日 | UI2：`not_provided`；模組不可達 | LG **C**：`ui/tabs/macro/section_chips.py`（`fetch_vix_block`，E13）；`dividend_station_service::fetch_vix`；VW **R**（`page_hold`） | `src/data/macro/macro_snapshot.py::fetch_vix_block`；`macro_alert` 另可補抓 | Yahoo：無原文 | **NV**：無落地檔（E1：`data_cache` 追蹤檔無 vix 字樣）；缺網路 |
+| A07 | Yahoo `HG=F` 銅（#10） | 1 序列 | 日 | — | — | 取數程式 NV：`git grep -lF 'HG=F' -- src shared scripts` 僅命中 `data_registry`、`tab_edu` 教學文字（E11） | Yahoo：無原文 | **NV**：src 取數程式內識別字串 0 命中（僅登記與教學字串）；無落地檔；是否另以別名取數 NV |
+| A08 | Yahoo `TWD=X` USDTWD／FRED `DEXTAUS`（#57） | 1 序列 | 日 | — | LG **C**：`ui/etf/etf_tab_portfolio.py`（`fetch_usdtwd_close`，E13）、`tab/macro/section_state`；VW **R** | `src/data/macro/tw_macro.py::fetch_usdtwd_close`；`shared/fred_series.py::FRED_USDTWD` | Yahoo 無原文；FRED 未登錄 | **NV**：無落地檔（E1）；缺網路 |
+| A09 | FinMind `TaiwanStockPrice` 個股日 K（#31） | 每檔 OHLCV 5 欄；母體＝使用者查詢代號 | 日 | **C**：`stock_local_lookup_service`→`stock_latest_ohlcv::fetch_stock_latest_ohlcv`（唯一取數點；旗標預設關，需本機 loopback 證明與使用者按鈕；`app_ui2.py` 第二個例外 import） | LG／VW **R**：`data_loader`、`picker_fetcher::fetch_stock_history_1y`（首跳 `tab_stock_picker`、`rs_leader_service`、`forward_test_service` 等）、`app_stock_fetchers::fetch_price_data`（首跳 `page_inspect`、`tab_stock`） | `src/data/stock/stock_latest_ohlcv.py::fetch_stock_latest_ohlcv`；`picker_fetcher::fetch_stock_history_1y`；`data_loader` | **FM-T** | **NV**：需 `FINMIND_TOKEN` 與網路；無落地檔（個股級）；Cloud 載入 NV（#1110 §3） |
+| A10 | TWSE OpenAPI `FMTQIK` 大盤成交統計（現場取數；#13） | 1 端點 × 欄位 `Date/TradeVolume/TradeValue/Transaction/TAIEX/Change` 6（`twse_market_day` 檔頭宣告） | 日；發布時點官方未載 | **C**：`official_market_day_service::run_official_market_day`→`twse_openapi_client::fetch_endpoint('fmtqik')`（旗標 `UI2_OFFICIAL_MARKET_DAY=1` 預設關＋loopback＋非託管；`app_ui2.py` 第三個例外 import；成交量／金額單位官方未載故 VM 不輸出） | VW／LG：`—`（`twse_openapi_client` 閉包不可達，附錄 A） | `src/data/stock/twse_openapi_client.py::fetch_endpoint`；解析 `src/data/stock/twse_market_day.py` | **OGDL1**（data.gov.tw 11672；`data_cache/official/NOTICE.md`；取得合法性 NV） | **NV**：需網路；現場讀取無落地。UI2 預設旗標關閉＝預設不取數 |
+| A11 | TWSE `FMTQIK` 官方快取快照（producer；#13） | 1 端點；快取檔 3 種（`twse_fmtqik.body.json`／`.json`／`.attempts.json`，依 NOTICE） | 日；cron `23 9 * * 1-5`（UTC，E6） | — | — | `scripts/update_official_twse_cache.py`、`.github/workflows/publish_official_twse_daily.yml`；檔案層 `src/data/stock/official_cache_store.py` | **OGDL1**；取得頻率為本專案自訂保守規則（NOTICE） | **FACT**：`data_cache/official/` 內僅 `NOTICE.md`，**無 `twse_fmtqik.*` 任何快取檔**（E2：`git ls-files data_cache/official` 只列 NOTICE.md）。排程存在≠快取存在 |
+| A12 | TWSE 漲跌家數 ADL（#17；Yahoo `^TWII` 估算＋精確源覆蓋） | 1 序列 | 日 | — | LG **C**：`ui/tabs/macro/section_short.py`、`tab_macro.py`（`fetch_adl`，E13）；VW **R** | `src/data/daily/daily_data_fetchers.py::fetch_adl` | 估算部分取自 Yahoo：無原文；TWSE：無原文 | **NV**：registry 文字（DEC-074 B／DEC-075）註明估算列 `is_proxy=True`，只顯示不計分；無落地檔；缺網路 |
+| A13 | TWSE `STOCK_DAY_AVG_ALL`／`t187ap03_L`／TPEX `tpex_mainboard` 名稱母體（#15、#16、#22） | 全市場上市＋上櫃代號名稱表 | 日／事件 | — | VW／LG **R**：`stock_names_fetcher`（`_build_dynamic_name_cache`）；`market_close_fetcher::fetch_industry_map_bulk`（`t187ap03_L`／`mopsfin_t187ap03_O`） | `src/data/core/stock_names_fetcher.py::_build_dynamic_name_cache`；`src/data/stock/market_close_fetcher.py::fetch_industry_map_bulk` | TWSE／TPEX：無原文 | **FACT**（部分）：`sector_flow/ticker_sector.json` 為 dict，鍵數 3174（E7b：`python3 -c`），代表產業對照落地存在；母體完整性 NV |
+| A14 | TWSE `TWT49U` 除權息預告（#18） | 事件清單 | 事件 | — | LG **R**：`src/data/stock/app_stock_fetchers.py`（取數程式內出現） | `src/data/stock/app_stock_fetchers.py`（符號 NV：僅確認字串出現於該檔） | TWSE：無原文 | **NV**：無落地檔；缺網路 |
+| A15 | TWSE `holidaySchedule` 休市曆（登記外） | 1 端點（年度假日表） | 年／事件 | — | VW／LG **C**：`trading_calendar_service`、`macro_engine_inputs`（`fetch_twse_holiday_calendar`，E13） | `src/data/stock/twse_holiday_fetcher.py::fetch_twse_holiday_calendar` | TWSE：無原文 | **NV**：該檔檔頭自陳寫成時未拿到真實回應比對（DPE3 §1.1 #6）；無落地檔；缺網路 |
+| A16 | 使用者本機日 K CSV／TWSE 日 K CSV 匯入（登記外） | 使用者提供檔；欄位依 `twse_daily_ohlcv`／`stock_local_ohlcv` 解析器 | 使用者決定 | **C**：`stock_local_lookup_service`→`stock_local_ohlcv::parse_local_ohlcv_csv`、`twse_daily_ohlcv::parse_twse_daily_ohlcv_csv`（本機旗標；檔案大小上限 `MAX_FILE_BYTES`） | — | `src/data/stock/stock_local_ohlcv.py::parse_local_ohlcv_csv`；`src/data/stock/twse_daily_ohlcv.py::parse_twse_daily_ohlcv_csv` | 使用者自備檔；既有文件未載其授權（本組未查） | **NV**：無使用者檔即無值；repo 內無樣本資料 |
+
+### 2.2 籌碼（法人、融資融券、期貨選擇權、板塊）
+
+| ID | 來源（registry 序號） | 分母 | 發布週期 | 新 UI2 consumer | 舊 UI／views consumer | 取數路徑 | 權利狀態 | 接線≠有值 |
+|---|---|---|---|---|---|---|---|---|
+| C01 | TWSE `BFI82U` 三大法人合計（#19） | 3 法人（外資／投信／自營）× 日 | 日；TWSE 盤後約 14:30 | — | LG **C**：`daily_data_fetchers::fetch_institutional`（首跳 `daily_checklist`、`macro_refresh_service`、`tab_macro`）；VW **R** | `src/data/daily/daily_data_fetchers.py::fetch_institutional`；`src/data/core/data_loader.py` | TWSE：無原文 | **NV**：無落地檔（`BFI82U` 本身；FinMind 版見 C03）；缺網路 |
+| C02 | TWSE `T86` 個股法人（#20） | 全市場個股 × 3 法人 | 日 | — | LG／VW **R**：`data_loader_inst_fetchers`；cron 側 `scripts/update_sector_flow.py` | `src/data/core/data_loader_inst_fetchers.py`；`scripts/update_sector_flow.py` | TWSE：無原文 | **FACT**：板塊落地 metadata 記載 `20261109` `twse_inst=17119`、`tpex_inst=911`、`written=true`（E7）；單日資料 |
+| C03 | FinMind `TaiwanStockTotalInstitutionalInvestors`（#37） | 1 序列（外資淨買賣超；`fetch_finmind_inst` 只取外資） | 日；cron UTC 09:00 | — | LG **C**：`ui/tabs/hot_money.py`（`fetch_foreign_flow_series`，E13）；`market_strategy`（`fetch_finmind_foreign_investor`）；VW **R**（`macro_cache_reader::load_extreme_risk_legs` 路徑） | cron：`scripts/update_macro_history.py::fetch_finmind_inst`→`data_cache/finmind_inst.parquet`；`src/data/macro/foreign_flow_fetcher.py::fetch_foreign_flow_series` | **FM-T** | **FACT**：`metadata.json` `finmind_inst` `last_updated=2026-11-09`、`row_count=4939`、`last_error=null`（E3）；parquet 本體未開 |
+| C04 | FinMind `TaiwanStockInstitutionalInvestorsBuySell` 個股法人（#36） | 個股 × 3 法人 | 日 | — | LG／VW **R**：`data_loader`、`tab_stock_picker` | `src/data/core/data_loader.py`（字串出現）；`tab_stock_picker` | **FM-T** | **NV**：無落地檔；需 `FINMIND_TOKEN`；缺網路 |
+| C05 | 融資餘額：TWSE `MI_MARGN`／FinMind `TaiwanStockTotalMarginPurchaseShortSale`（#21） | 1 序列（元；門檻在億，見 CLAUDE.md §4.1 單位陷阱） | 日；cron UTC 09:00 | — | LG **C**：`fetch_margin_balance`（首跳 `daily_checklist`、`macro_refresh_service`、`tab_macro`、`health_inspector`；VW `page_find`）；`macro_cache_reader::load_v2_chart_series`（margin） | cron：`scripts/update_macro_history.py::fetch_finmind_margin`→`data_cache/finmind_margin.parquet`；`daily_data_fetchers::fetch_margin_balance`（6 路備援） | TWSE／FinMind：無原文／**FM-T** | **FACT**：`metadata.json` `finmind_margin` `last_updated=2026-11-09`、`row_count=4939`、`last_error=null`（E3）。單位混用疑義：見 `docs/vnext/FINMIND_MARGIN_THREE_LAYER_EVIDENCE_TABLE_2026-11-22.md`（本組未讀內文，NV） |
+| C06 | 融資備援鏈：HiStock／Goodinfo／TWSE `dayMargin`／Wearn（#71–#74） | 同 C05 | 日 | — | LG **R**：`daily_data_fetchers::fetch_margin_balance` 內含 HiStock（`histock.tw/stock/margin.aspx`）、Goodinfo（`ShowMarginChart.asp`） | `src/data/daily/daily_data_fetchers.py::fetch_margin_balance` | T3 站台：無證據（DPE3 §1.4 b） | **NV**：registry 識別字串 `wearn-margin`／`goodinfo-margin`／`dayMargin` 在 `src/` 取數程式 0 命中（E11）；HiStock／Goodinfo 有程式內 URL；鏈實際命中順序需線上實測 |
+| C07 | TPEX 三大法人 `insti_dailyTrade`（#23） | 櫃買個股 × 3 法人 | 日 | — | LG／VW **R**：`data_loader_inst_fetchers::TPEX_INST_URL`（批 Z41 新端點） | `src/data/core/data_loader_inst_fetchers.py`；`scripts/update_sector_flow.py` | TPEX：無原文 | **FACT**：板塊落地 metadata `20261109` `tpex_inst=911`、`tpex_inst_status=ok`（E7）；單日 |
+| C08 | TAIFEX `largeTraderFutQry` 外資期貨留倉（#24） | 外資多空口數 | 日；盤後約 14:00 | — | LG／VW **R**：`leading_indicators`；`ui/tabs/macro/section_chips.py` | `src/data/macro/leading_indicators.py`（符號 NV：函式名未逐一列） | TAIFEX：僅一句無依據（DPE3 §1.2），不可引用 | **NV**：無落地檔；`leading_indicators` 檔內註記免費版 FinMind 無「前五大留倉」資料常態失敗（原碼註解，行為未實測） |
+| C09 | TAIFEX `futContractsDate`／`futDailyMarketReport`／`callsAndPutsDate`（#25–#27） | 契約日資料 | 日 | — | LG／VW **R**：`leading_indicators`、`section_chips` | `src/data/macro/leading_indicators.py::taifex_post` 等 | 同 C08 | **NV**：無落地檔；缺網路 |
+| C10 | TAIFEX `pcRatio` PCR（#28） | 1 序列 | 日 | — | LG／VW **R**：`leading_indicators`、`section_chips`、`health_inspector`；`shared/pcr_scale.py` | `src/data/macro/leading_indicators.py` | 同 C08 | **NV**：無落地檔；缺網路 |
+| C11 | 前五大／前十大留倉（#29、#30） | 2 欄 | 日 | — | LG／VW **R**：`leading_indicators`（回傳欄「前五大留倉」「前十大留倉」） | `src/data/macro/leading_indicators.py`（大額交易人段） | 同 C08 | **NV**：`macro_helpers` 註解記載曾有連續 9 個交易日數值不變的陳舊疑義（原碼註解）；現況需線上實測 |
+| C12 | 板塊資金流快取（TWSE T86＋TPEX＋收盤＋產業對照；登記外） | 46 業別（`n_sectors=46`）× 日；`n_days=37`（`metadata.json`） | 日；cron UTC 09:30 每日（E6） | — | VW **C**：`page_find`→`sector_flow_service::get_sector_flow_view`、`sector_heatmap_service`；LG **C**：`tab_sector_flow` | cron：`scripts/update_sector_flow.py`；讀：`src/data/sector_flow/reader.py::read_sector_flow_cache` | TWSE／TPEX：無原文 | **FACT**：`sector_flow/metadata.json` `last_updated=2026-11-09`、`row_count=1716`、`n_days=37`、`last_error=null`；`n_dropped_missing_price=15761`（資料缺價被剔除的股日，E7）；`bubble_latest.json` 鍵含 `tpex_complete`（E7b） |
+| C13 | 股東持股集中度（`norway.twsthr.info`；登記外） | 個股 | 週／NV | — | LG **C**：`ui/tabs/chip_radar.py`（`fetch_chip_concentration`，E13）；VW — | `src/data/stock/chip_concentration_fetcher.py::fetch_chip_concentration` | 第三方站台：無證據（DPE3 §1.4 b） | **NV**：無落地檔；缺網路 |
+
+### 2.3 總經
+
+| ID | 來源（registry 序號） | 分母 | 發布週期 | 新 UI2 consumer | 舊 UI／views consumer | 取數路徑 | 權利狀態 | 接線≠有值 |
+|---|---|---|---|---|---|---|---|---|
+| M01 | FRED `CPILFESL`（#0）／BLS `CUUR0000SA0`（#2） | 1 序列（+備援） | 月；FRED 月後約 13 天（CLAUDE.md §2.3） | — | LG **C**：`ui/tabs/macro/section_state.py`（`fetch_cpi_block`，E13）；VW **R**（`macro_v2_service`） | `src/data/macro/macro_snapshot.py::fetch_cpi_block`（BLS 為 POST 備援） | FRED：未登錄；BLS：既有文件未見記載 | **NV**：無落地檔（E1）；`FRED_API_KEY` 載入 NV；缺網路 |
+| M02 | 台灣製造業 PMI（7 源賽跑；#1）＋落地 `tw_pmi.parquet`／`macro_last_good/tw_pmi.json` | 1 序列 PMI（parquet 欄 `date/pmi/source/fetched_at`，無 NMI） | 月；data.gov.tw 官方頁更新頻率「每1月」 | — | LG／VW **R**：`macro_cache_reader::load_tw_pmi_history`（首跳 `macro_engine_inputs`、`risk_cap_apply`）；`macro_snapshot::fetch_tw_pmi_block` | cron：`scripts/update_macro_history.py::fetch_tw_pmi_history`；`macro_core::fetch_tw_pmi`（`PMI_SOURCE_REGISTRY`） | **OGDL1**（dataset 6100；NOTICE 引 G 單組讀頁；取得合法性 NV） | **FACT**：`tw_pmi.json` `value=62.5`、`date=2026-10-01`、`is_proxy=true`、`fetched_at=2026-11-09T19:40:36Z`（E8）；`metadata.json` `tw_pmi` `last_updated=2026-10-01`、`row_count=172`、`fetch_outcome=UNDETERMINED`、`last_error=抓取結果為空`（E3）。#1110 §6 另載 `compute_cache_staleness('tw_pmi')` 因 cadence 未登錄必回 stale（本組未重驗） |
+| M03 | NDC 景氣燈號：FinMind `TaiwanBusinessIndicator`／StockFeel／MacroMicro／data.gov.tw 6099（#45–#47） | 1 序列（監測分數＋燈號＋領先指標） | 月 | — | LG **C**：`section_state`（`fetch_ndc_signal_history`、`fetch_ndc_leading_index`，E13）；VW **C**：`page_today`（`fetch_ndc_block`） | `src/data/macro/tw_macro.py::fetch_ndc_signal_history`；`macro_snapshot::fetch_ndc_block` | **FM-T**／data.gov.tw 6099 NV；StockFeel／MacroMicro：無證據 | **NV**：無落地檔；`tw_macro` 註解記載 dgtw 6099 為 ZIP 包 CSV 曾致 production 恆空（原碼註解，已否修復 NV）；缺網路 |
+| M04 | CBC M1B／M2（EF15M01；`ms1.json` 為舊識別）／IMF 備援（#43、#44、#52） | 3 欄 `m1b/m2/m1b_m2_gap`（`fetch_finmind_m1m2` docstring） | 月；EF15M01 月後約 27 天（CLAUDE.md §2.3 實測註記） | — | LG **C**：`section_long.py`、`section_state.py`（`fetch_cbc_m1b_m2`，E13）；`macro_snapshot::fetch_m1b_m2_block`；VW **R** | cron：`scripts/update_macro_history.py::fetch_finmind_m1m2`→`data_cache/finmind_m1m2.parquet`；`src/data/macro/cbc_ef15m01.py` | CBC：無原文；搜尋摘要稱 OGDL v1（DPE3 §1.2，INFERENCE） | **FACT**：`metadata.json` `finmind_m1m2` `last_updated=2026-09-01`、`row_count=239`、`fetch_outcome=NO_NEW_DATA`、`last_error=抓取結果為空`（E3）。`NO_NEW_DATA`≠fresh（#1110 §6） |
+| M05 | 台灣出口：MOF `trade-csv`／`trade-api`／FRED `XTEXVA01TWM664S`／海關 `6053`（#48–#51） | 1 序列 YoY | 月；海關 6053 | — | LG／VW **R**：`macro_snapshot::fetch_export_block`（首跳 `macro_trio_orchestrator`）；`macro_v2_service` | `src/data/macro/macro_snapshot.py::fetch_export_block` | MOF／海關：既有文件未見記載；FRED 未登錄 | **NV**：registry 識別 `trade-csv`／`trade-api` 於 `src/` 取數程式 0 命中（E11）；`XTEXVA01TWM664S`、`dataset/6053` 見於 `macro_snapshot`；無落地檔 |
+| M06 | data.gov.tw `package_search`（#53） | 事件查詢 | 事件 | — | LG／VW **R**：`macro_snapshot`；`scripts/probe_tw_sources.py` | `src/data/macro/macro_snapshot.py`（字串出現） | 無原文 | **NV**：無落地檔；缺網路 |
+| M07 | FinMind `TaiwanCPI_YoY`／`TaiwanUnemployment`（#54、#55；實作走 `TaiwanMacroEconomics`） | 2 序列（CPI YoY、失業率） | 月 | — | **—**：`fetch_tw_cpi_yoy`／`fetch_tw_unemployment` 於 ui／services 無呼叫者（`git grep -lw`，E13） | `src/data/macro/tw_macro.py::fetch_tw_cpi_yoy`／`fetch_tw_unemployment`→`_finmind_macro_series`（`'dataset': 'TaiwanMacroEconomics'`） | **FM-T** | **FACT**：`_finmind_macro_series` 的 dataset 字面值為 `TaiwanMacroEconomics`（E10），同檔註解自述「同病待另源（見 STATE v19.85）」；ui／services 呼叫者為 0（E13）。`TaiwanMacroEconomics` 於 FinMind 是否存在：NV（缺網路） |
+| M08 | FRED `INTDSRTWM193N` CBC 重貼現率（#56） | 1 序列 | 月 | — | **—**（`fetch_cbc_discount_rate` ui／services 無呼叫者，E13） | `src/data/macro/tw_macro.py::fetch_cbc_discount_rate` | FRED：未登錄 | **NV**：無落地檔；無 UI 呼叫者；缺網路 |
+| M09 | FRED 中國 5 序列：`CHNLOLITONOSTSAM`／`BSCICP03CNM665S`／`CPALTT01CNM659N`／`MABMM301CNM189S`／`DEXCHUS`（#58–#62） | 5 序列 | 月（匯率日） | — | LG／VW **R**：`macro_helpers`（`BSCICP03CNM665S`、`MABMM301CNM189S`）、`tab/macro/helpers`；其餘僅 `shared/fred_series.py` 常數 | `shared/fred_series.py`；`macro_core::fetch_fred` | FRED：未登錄 | **NV**：`CHNLOLITONOSTSAM`、`CPALTT01CNM659N` 在 `src/` 取數程式僅見常數定義（E11 變體：`git grep -lF` 僅 `shared/fred_series.py`）；無落地檔 |
+| M10 | FRED 其他 series（登記外；`shared/fred_series.py` 11 個 `FRED_*` 常數，E14） | 11 常數；其中 `FRED_NAPM`／`FRED_ISPMANPMI` 註解為 legacy／停更 | 月 | — | LG／VW **R**：`macro_core::fetch_fred` | `shared/fred_series.py`；`src/data/macro/macro_core.py::fetch_fred` | FRED：未登錄 | **NV**：#1110 §6 與 CLAUDE.md §2.3 記載 ISM PMI 兩 series 已停更；本組未重驗；無落地檔 |
+| M11 | 殖利率差 10Y-2Y／10Y-3M（登記外；定義未訂） | 0（無取數） | — | UI2：`not_provided`（#1110） | — | **無**：`git grep -nE 'DGS2|DGS3MO|T10Y2Y|T10Y3M' -- src shared scripts` 去除 `tab_edu` 後 0 命中（E11） | — | **FACT**：repo 內無該序列取數程式字串（指令可重跑）；定義待客戶（#1110 D3）。屬缺口列，**非**有值 |
+| M12 | 本機位階狀態檔 `macro_state.json`／`risk_cap_state.json`＋`session_state['warroom_summary']`（登記外） | 1 位階事實（regime） | 事件／每次刷新 | **C**：`real_feed`→`allocation_service::get_macro_regime(strict=True, require_valid_risk_cap=True)` | VW **C**：`page_today`、`page_find`（`get_macro_regime`） | `src/services/allocation_service.py::get_macro_regime`；`src/services/macro_state_locker.py` | 本機自產；不適用第三方授權 | **FACT**：兩檔皆不在 git 追蹤（E1：`git ls-files data_cache` 無此二檔；#1110 §2 同載 `.gitignore`），全新 Cloud 部署不會有；值存在與否取決於本機是否跑過刷新 |
+
+### 2.4 基本面與估值
+
+| ID | 來源（registry 序號） | 分母 | 發布週期 | 新 UI2 consumer | 舊 UI／views consumer | 取數路徑 | 權利狀態 | 接線≠有值 |
+|---|---|---|---|---|---|---|---|---|
+| F01 | FinMind `TaiwanStockMonthRevenue`／MOPS `t21sc03`（#32、#41） | 個股月營收；母體＝查詢代號 | 月；約月後 10 天 | — | LG **C**：`tab_stock`（`fetch_monthly_revenue`）；VW／LG **C**：`shortage_screener_service`（`fetch_batch_monthly_revenue`，E13） | `src/data/stock/monthly_revenue_fetcher.py::fetch_monthly_revenue`；`data_loader`（MOPS 備援） | **FM-T**；MOPS：無原文 | **NV**：無落地檔；需 token 與網路 |
+| F02 | FinMind 財報三表＋股本：`TaiwanStockFinancialStatement`／`BalanceSheet`／`CashFlowsStatement`（#33–#35；`share_capital_fetcher` 用 `TaiwanStockBalanceSheet`） | 個股 × 季 | 季；約季後 45 天 | — | LG **C**：`tab_stock`、`tab_stock_grp`、`financial_health_engine`（`fetch_financial_statements`，E13）；VW **C**：`page_inspect`→`financial_health_engine` | `src/data/core/financial_statements_fetcher.py::fetch_financial_statements`；`src/data/stock/quarterly_financials_fetcher.py`；`share_capital_fetcher::fetch_share_capital` | **FM-T** | **NV**：無個股落地檔；需 token 與網路 |
+| F03 | MOPS `ajax_t164sb03`／Goodinfo `StockFinDetail` 財報備援（#40、#42） | 個股 × 季 | 季 | — | LG／VW **R**：`data_loader`、`tw_stock_data_fetcher`（後者三組閉包皆不可達，見附錄 A） | `src/data/core/data_loader.py`；`src/data/stock/tw_stock_data_fetcher.py` | MOPS：無原文；Goodinfo：無證據 | **NV**：無落地檔；缺網路 |
+| F04 | FinMind `TaiwanStockDividend`／yfinance 股利（#38；`dividend_fetcher` 用 `yfinance.Ticker.dividends`） | 個股 × 年 | 年 | — | LG **C**：`valuation_service`、`yield_screener_service`（`fetch_annual_dividends`）；VW **C**：`page_inspect`（`valuation_service::get_stock_dividends`） | `src/data/stock/dividend_fetcher.py::fetch_annual_dividends`；`app_stock_fetchers::fetch_dividend_data` | **FM-T**／Yahoo：無原文 | **NV**：無落地檔；缺網路 |
+| F05 | TWSE `BWIBBU_d`／TPEX `tpex_mainboard_peratio_analysis` 殖利率／本益比／PBR（#14） | 全市場個股 × 3 欄（殖利率／PE／PBR） | 日 | — | LG **C**：`tab_stock`／`yield_screener`（`fetch_twse_yield_pe`，E13）；VW **C**：`page_find`→`valuation_service::get_pe_name_maps` | `src/data/stock/yield_pe_fetcher.py::fetch_twse_yield_pe`／`fetch_tpex_yield_pe` | TWSE／TPEX：無原文 | **NV**：無落地檔；缺網路 |
+| F06 | MOPS 全市場財報彙總（`ajax_t163sb04`／`t163sb05`；登記外）→`data_cache/fundamentals/` | 上市 1083＋上櫃 891＝1974 檔（115Q2） | 季；`update_fundamentals.yml` 僅 `workflow_dispatch`，schedule 已停（E6） | — | VW／LG **C**：`fundamental_screener_service`（`load_fundamentals_snapshot`）；`health_history_service` | `src/data/stock/mops_bulk_fetcher.py::fetch_mops_income_bulk`；讀：`src/data/stock/fundamentals_snapshot_loader.py::load_fundamentals_snapshot` | MOPS：無原文 | **FACT**：`fundamentals/latest.json` `roc_year=115`、`season=2`、`coverage.total=1974`、`prev_total=1968`、`updated_at=2026-09-18`（E9）；追蹤的季檔 `sii_114Q1…115Q2`、`otc_114Q1…115Q2` 各 6，共 12（E1） |
+| F07 | FinMind `TaiwanStockInfo` 公司基本資料（#39） | 全市場 | 事件 | — | LG／VW **R**：`data_loader`、`etf_fetch`、`market_close_fetcher`；`app.py` | `src/data/core/data_loader.py`（字串出現） | **FM-T** | **NV**：無落地檔；缺網路 |
+
+### 2.5 ETF／基金
+
+| ID | 來源（registry 序號） | 分母 | 發布週期 | 新 UI2 consumer | 舊 UI／views consumer | 取數路徑 | 權利狀態 | 接線≠有值 |
+|---|---|---|---|---|---|---|---|---|
+| E01 | yfinance ETF K 線／`Ticker.info`（#63、#64） | 每檔 OHLCV；Info（AUM／Beta／費用率） | 日 | — | LG **C**：`ui/etf/*`（`fetch_etf_price`／`fetch_etf_info`，E13）；VW **C**：`page_hold`（`fetch_etf_info`） | `src/data/etf/etf_fetch.py::fetch_etf_price`／`fetch_etf_info` | Yahoo：無原文 | **NV**：無落地檔；缺網路 |
+| E02 | FinMind `TaiwanETFNetAssetValue`（#65）＋官方折溢價 | 每檔 NAV 序列 | 日 | — | LG **C**：`etf_dashboard`、`etf_tab_single`（`fetch_etf_nav_history`）；`fetch_etf_official_premium` 無 ui／services 呼叫者（E13） | `src/data/etf/etf_fetch.py::fetch_etf_nav_history`／`fetch_etf_official_premium` | **FM-T** | **NV**：無落地檔；缺網路 |
+| E03 | TWSE ETF API（`openapi.twse.com.tw/v1/ETF/`、`mis.twse.com.tw all_etf.txt`）／SITCA 費用率（#66） | 每檔 | 日 | — | LG **R**：`etf_fetch`（`fetch_sitca_expense_ratio`、`fetch_etf_holdings`） | `src/data/etf/etf_fetch.py` | TWSE：無原文；SITCA：無證據 | **NV**：無落地檔；缺網路。registry 識別 `ETF/v1` 為字串形式不同，E11 無法以該字串命中 |
+
+### 2.6 新聞
+
+| ID | 來源（registry 序號） | 分母 | 發布週期 | 新 UI2 consumer | 舊 UI／views consumer | 取數路徑 | 權利狀態 | 接線≠有值 |
+|---|---|---|---|---|---|---|---|---|
+| N01 | Google News RSS 中／英（#67、#68） | 事件文字（非數值） | 事件 | — | LG **C**：`app.py`、`tab_macro`、`tab_stock`（`fetch_macro_news`／`fetch_stock_news`，E13） | `src/data/news/news_fetcher.py::fetch_macro_news`／`fetch_stock_news` | 既有文件未見記載（T4 僅文本，CLAUDE.md §2.1） | **NV**：無落地檔；缺網路 |
+| N02 | CNBC／Yahoo Finance RSS（#69、#70） | 事件文字 | 事件 | — | LG **R**：`news_fetcher`（含 `search.cnbc.com`、`finance.yahoo.com/news` 字串） | `src/data/news/news_fetcher.py` | 同 N01 | **NV**：同 N01 |
+
+### 2.7 其他
+
+| ID | 來源（registry 序號） | 分母 | 發布週期 | 新 UI2 consumer | 舊 UI／views consumer | 取數路徑 | 權利狀態 | 接線≠有值 |
+|---|---|---|---|---|---|---|---|---|
+| X01 | Google Sheet 持股（登記外） | 使用者試算表；工作表欄位依 `sheet_readonly_client` | 使用者編輯 | **C**：`ui2_holdings_readonly_service::run_holdings_readonly`→`sheet_readonly_client::read_portfolio_sheet`（旗標預設關；`app_ui2.py` 第四個例外 import） | VW **C**：`page_hold`／`page_me`（`portfolio_binding_service`）；LG **R**（`gsheet_portfolio`） | `src/data/portfolio/sheet_readonly_client.py::read_portfolio_sheet`；`gsheet_portfolio.py` | 使用者資產；CLAUDE.md §-1.5.1c 判定 3 列為不可由 GC 觸及；授權文件未見 | **NV**：需 `[google_oauth]` 與使用者 Sheet；repo 無樣本 |
+| X02 | Gemini（#75） | 文字生成（非資料來源） | 事件 | — | LG／VW **C**：`app_ai_service`、`ai_qa_service`、`financial_health_engine`、`page_why`、`page_hold` | `src/services/app_ai_service.py::gemini_call` | 既有文件未見記載 | **NV**：UI2 無 Gemini 路徑，OneBrain 硬編 `not_provided`（#1110 §2）；需 `GEMINI_API_KEY` |
+| X03 | 連線診斷探測（Yahoo 首頁＋NAS 中繼；非資料來源） | 最多 4 個請求（`MAX_REQUESTS=4`） | 使用者按鈕 | **C**：`connection_diag_service::run_connection_check`（`app_ui2.py` 第一個例外 import） | VW／LG：`—`（閉包不可達） | `src/services/connection_diag_service.py::run_connection_check` | — | **NV**：僅回連線狀態，不產生資料值；FinMind／TWSE／NAS 代理固定「尚未檢查」（檔頭） |
+| X04 | 系統歷史 Sheet（risk cap；登記外） | 歷史列 | 事件 | — | LG **R**：`src/data/risk_cap/history.py` | `src/data/risk_cap/history.py::read_history_records`；`GspreadWorksheetAdapter` | 本專案自產 | **NV**：檔頭記載「尚未核准正式 production 排程寫入」（`PRODUCTION_WRITE_APPROVED=False`）；repo 無落地樣本 |
+| X05 | 前進式驗證帳本 `data_cache/forward_test/picks.parquet`；`macro_forward_test/signals.parquet`（登記外） | 凍結選股列／總經訊號列 | 月（cron `0 6 2 * *`）；總經訊號日（cron `40 9 * * 1-5`）（E6） | — | LG **R**：`forward_test_store`；`macro_fwd_test_store`：三組閉包皆 — | `src/data/portfolio/forward_test_store.py`；`src/data/macro/macro_fwd_test_store.py` | 本專案自產 | **NV**：兩個 parquet 皆在 git 追蹤（E1）但本環境無法開啟，內容 NV |
+| X06 | `data_cache/health_watchlist.json` | 清單 | — | — | — | `scripts/*`（health history；workflow schedule 已註解停用，E6） | 本專案自產 | **FACT**：`stocks` 為空陣列 `[]`（`cat data_cache/health_watchlist.json`），檔內說明該 workflow 僅保留 `workflow_dispatch` |
+| X07 | PMI 官方快取 producer（`official_pmi_csv`／`official_pmi_store`，登記外） | 1 端點（data.gov.tw 6100 CSV；表頭 `Date,PMI,NMI`） | 月 | — | 三組閉包皆 —（附錄 A：`official_pmi_*` U2／VW／LG 皆不可達；測試 `test_official_pmi_not_imported_by_production.py` 存在） | `src/data/macro/official_pmi_csv.py`；`src/data/macro/official_pmi_store.py`；`src/services/official_pmi_cache_producer.py` | OGDL1（同 M02） | **FACT**：`data_cache/official_pmi/` 目錄不存在（`ls`，E2b）；git 追蹤無該快取檔 |
+
+## 3. 彙總（由附錄 B 的 E15 指令重跑得出；未含逐列人工覆核）
+
+| 項目 | 數 |
+|---|---|
+| 列數（A01–A16、C01–C13、M01–M12、F01–F07、E01–E03、N01–N02、X01–X07） | 60 |
+| 接線≠有值 欄開頭標 FACT 的列 | 16 |
+| 同欄標 NV 的列 | 44 |
+| DATA_REGISTRY 登記數（ast） | 76 |
+
+（計數以附錄 B 的 E15 指令對本檔機器計算；若輸出與本表不符，以指令輸出為準並視為本表錯誤。注意：A13 標 FACT 但僅部分；M12／M11／X06／X07 的 FACT 是「缺席或宣告結果」的事實，不是「有值」。）
+
+## 4. 觀察（不是建議、不是動工授權）
+
+1. **UI2 實際有取數呼叫的來源只有五類**（A01 `^TWII` 落地、A09／A16 本機日 K、A10 FMTQIK 現場取數、M12 本機位階狀態、X01 Google Sheet，另 X03 為連線診斷）。其中 A09、A10、A16、X01 皆為「旗標預設關」，需本機 loopback 與使用者按鈕；M12 兩個狀態檔不在 git 內。
+2. **「有 consumer」與「有落地值」多半不同列**：總經類（A04–A06、M01、M03、M05）在 repo 內完全沒有落地檔（E1），其「值」只存在於線上取數；舊 UI 有呼叫者不等於可在沙箱證明有值。
+3. **登記有、`src/` 取數字串 0 命中**的識別（E11）：`HG=F`、`goodinfo-margin`、`wearn-margin`、`dayMargin`、`trade-csv`、`trade-api`、`NDC_signal_v2` 等；這只是字串層證據，不等於未實作。
+4. **FinMind CPI／失業率取數程式（M07）在 ui／services 無呼叫者**，且其 dataset 字面值於原碼註解被自述為「同病待另源」；與 CLAUDE.md §2.1（姊妹 repo 記載同名 dataset 不存在）相關的真偽 NV。
+5. **FMTQIK 官方快取 producer 有排程（A11）但 `data_cache/official/` 只有 NOTICE.md**。
+
+## 5. 附錄 A：靜態 import 閉包腳本（重跑 consumer 可達性）
+
+```python
+# 於 repo 根目錄執行；只用標準庫。輸出三組閉包大小並可 dump json。
+import ast, os, re, json, sys
+def modfile(m):
+    p = m.replace('.', '/')
+    if os.path.isfile(p + '.py'): return p + '.py'
+    if os.path.isfile(p + '/__init__.py'): return p + '/__init__.py'
+cache = {}
+def imports(f):
+    if f in cache: return cache[f]
+    try: t = ast.parse(open(f, encoding='utf8').read())
+    except Exception: cache[f] = set(); return set()
+    out = set()
+    for n in ast.walk(t):
+        if isinstance(n, ast.Import):
+            for a in n.names: out.add(a.name)
+        elif isinstance(n, ast.ImportFrom) and n.module and n.level == 0:
+            out.add(n.module)
+            for a in n.names: out.add(n.module + '.' + a.name)
+        elif isinstance(n, ast.Constant) and isinstance(n.value, str) and f.endswith('__init__.py'):
+            if re.fullmatch(r'(src|shared|infra)(\.[A-Za-z0-9_]+)+', n.value): out.add(n.value)
+    res = set()
+    for m in out:
+        if m.split('.')[0] in ('src', 'shared', 'infra', 'app', 'app_ui2'):
+            mf = modfile(m)
+            if mf: res.add(mf)
+            parts = m.split('.')
+            for i in range(1, len(parts)):
+                pf = modfile('.'.join(parts[:i]))
+                if pf and pf.endswith('__init__.py'): res.add(pf)
+    cache[f] = res; return res
+def closure(entries, cut=None):
+    seen, st = set(), [e for e in entries if os.path.isfile(e)]
+    while st:
+        f = st.pop()
+        if f in seen or (cut and cut(f)): continue
+        seen.add(f); st.extend(imports(f) - seen)
+    return seen
+def listpy(d): return [os.path.join(r, x) for r, _, fs in os.walk(d) for x in fs if x.endswith('.py')]
+U2 = closure(['app_ui2.py'] + listpy('src/ui2') + listpy('src/services/ui2'))
+VW = closure(listpy('src/ui/views'))
+LG = closure(['app.py'] + listpy('src/ui/tabs') + listpy('src/ui/etf') + listpy('src/ui/pages'),
+             cut=lambda f: f.startswith('src/ui/views/'))
+print(len(U2), len(VW), len(LG))   # 本次量測：127 242 321
+```
+
+**限制**：(1) 只看 `import`／`from … import` 與 `__init__.py` 內的模組路徑字串；動態 import、`importlib`、`getattr`、字串組路徑看不到。(2) 函式層級 import（`def` 內）也算入閉包，故為**過度近似**（如 UI2 閉包含 `macro_core`，是因 `macro_cache_reader` 內有該 import，但 `real_feed` 路徑只呼叫 parquet 讀取函式）。(3) 結果＝「可達」，**不是**「被呼叫」；表內 **C** 皆另以 `git grep -lw <符號>` 或原碼檔頭註記佐證。
+
+## 6. 附錄 B：證據指令（皆於 repo 根目錄、worktree base `227c134a` 執行）
+
+| ID | 指令／檔案 | 本次輸出摘要 |
+|---|---|---|
+| E1 | `git ls-files data_cache` | 31 個追蹤檔：`twii_ohlcv`／`finmind_inst`／`finmind_margin`／`finmind_m1m2`／`tw_pmi` parquet、`metadata.json`、`fundamentals/*`（12 季檔＋`latest.json`）、`sector_flow/*`（5 檔）、`forward_test/picks.parquet`、`macro_forward_test/signals.parquet`、`macro_last_good/tw_pmi.json`、`health_watchlist.json`、`official/NOTICE.md`、`NOTICE.md`、`.gitkeep`；`git ls-files data_cache \| grep -ciE 'vix\|dxy\|tnx\|us10y\|fred\|dgs'` → **0** |
+| E2 | `git ls-files data_cache/official`；`ls data_cache/official` | 僅 `NOTICE.md` |
+| E2b | `ls data_cache/official_pmi` | `No such file or directory` |
+| E3 | `cat data_cache/metadata.json` | `twii_ohlcv` 2026-11-09／4913；`finmind_inst` 2026-11-09／4939；`finmind_margin` 2026-11-09／4939；`finmind_m1m2` 2026-09-01／239／`NO_NEW_DATA`；`tw_pmi` 2026-10-01／172／`UNDETERMINED`；`updated_at=2026-11-09T19:40:36Z` |
+| E4 | 以 `ast.parse` 讀 `src/data/core/data_registry.py`，取 `DATA_REGISTRY` 賦值節點 `ast.literal_eval` 後 `len()` | **76**；各 `category` 計數與 `DATASTATION.md` 分類統計表一致（已逐類核對一致：2／8／8／12／12／16／5／4／4／4／1） |
+| E5 | 附錄 A 腳本 | `127 242 321` |
+| E6 | `grep -n -B2 'cron:' .github/workflows/{update_macro_history,update_sector_flow,update_macro_forward_test,update_forward_test,publish_official_twse_daily}.yml` | 每日 UTC 09:00；每日 UTC 09:30；平日 UTC 09:40；每月 2 日 UTC 06:00；平日 UTC 09:23。`update_fundamentals.yml`（schedule 段已停用）與 `update_health_history.yml`（schedule 已註解）；`update_official_twse_cache.yml` 僅 `workflow_dispatch` |
+| E7 | `cat data_cache/sector_flow/metadata.json` | `last_updated=2026-11-09`、`row_count=1716`、`n_days=37`、`last_error=null`、`per_day.20261109` `twse_inst=17119`、`tpex_inst=911`、`written=true`；`coverage.n_dropped_missing_price=15761`、`n_sectors=46` |
+| E7b | `python3 -c "import json;print(len(json.load(open('data_cache/sector_flow/ticker_sector.json'))));print(list(json.load(open('data_cache/sector_flow/bubble_latest.json'))))"` | `3174`；鍵含 `n_trading_days_used`、`tpex_complete`、`sectors` |
+| E8 | `cat data_cache/macro_last_good/tw_pmi.json` | `value 62.5`、`date 2026-10-01`、`is_proxy true`、`source data.gov.tw/6100` |
+| E9 | `cat data_cache/fundamentals/latest.json` | `roc_year 115`、`season 2`、`coverage` sii 1083／otc 891／total 1974／prev_total 1968 |
+| E10 | `git grep -n "'dataset': *'TaiwanMacroEconomics'" -- src`；`git grep -n '同病待另源' -- src` | `src/data/macro/tw_macro.py` 各 1 命中 |
+| E11 | `git grep -lF -- '<識別字串>' -- src shared scripts app.py`（排除 `data_registry`／`edu`／`tab_edu`） | `HG=F`、`goodinfo-margin`、`wearn-margin`、`dayMargin`、`NDC_signal_v2`、`trade-csv`、`trade-api`、`IMF-M1B`、`ETF/v1`、`cpx-api`、`CUUR0000SA0` → 0 檔；`DGS2\|DGS3MO\|T10Y2Y\|T10Y3M` 去 `tab_edu` 後 0 命中 |
+| E12 | `python3 -c "import pyarrow"`；`python3 -c "import fastparquet"` | 兩者皆 `ModuleNotFoundError`（`pandas` 可用）；故未開任何 parquet |
+| E13 | `git grep -lw <符號> -- src/ui app.py src/services app_ui2.py` | 例：`load_twii_close`→僅 `market_twii_view_service`；`fetch_tw_cpi_yoy`／`fetch_tw_unemployment`／`fetch_cbc_discount_rate`／`fetch_etf_official_premium`／`fetch_mops_income_bulk`／`fetch_tpex_close_day`／`fetch_twse_close_day`→無命中；`read_portfolio_sheet`→僅 `ui2_holdings_readonly_service`；其餘符號見各列 |
+| E14 | `grep -cE '^FRED_' shared/fred_series.py` | 11 |
+| E15 | `grep -E '^\| ([ACMFNX][0-9]+\|E0[0-9]) \|' docs/vnext/R2_COVERAGE_INVENTORY_2026-12-06.md \| awk -F'\|' '{print $(NF-1)}' \| sed 's/^ *//' \| cut -c1-8 \| sort \| uniq -c`（第九欄開頭 `**FACT**`／`**NV**` 計數；模式涵蓋 E01–E03 ETF 列，不含附錄 `E1`–`E15`） | 16 FACT／44 NV（共 60 列） |
+
+## 7. 本組自陳的限制
+
+- 單組產出、單次通讀；consumer 判讀（C／R／—）依附錄 A 與 `git grep` 符號，**未做執行期追蹤**；四個「例外 import」的描述取自 `app_ui2.py` 檔頭註記與各 service 檔頭，未跑測試驗證旗標行為。
+- 權利欄全為既有文件轉錄；其中 data.gov.tw／OGDL 內容引自 NOTICE 自述的 G 單組讀頁；**本組沒有連網、沒有讀過任何官方條款頁**。
+- 本表不含任何 freshness 判定（未套任何天數門檻）；A01 的「距量測日 27 天」只是日期減法。
