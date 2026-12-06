@@ -43,6 +43,7 @@ from __future__ import annotations
 
 import ast
 import os
+import sys
 from collections import defaultdict
 from pathlib import Path
 
@@ -797,6 +798,9 @@ for _f, _m in (
     # scripts/** 在 c3 被分類為 L1，與上列其餘 cron／CLI 腳本同類（entrypoint 呼叫 L3 producer 是設計本意）。
     # ⛔ 只登記這一個精確三元組；該 script 的其他上行 import 一律不在此放行。
     ("scripts/update_official_twse_cache.py", "src.services.official_twse_cache_producer"),
+    # STK-TWSE-OPENAPI-AUTO PR1（G4；客戶本人核准的精確差額）：同一支 CLI 另呼叫 11755 的姊妹 producer（每日 workflow 與手動 dispatch 共用）。
+    # ⛔ 只登記這一個精確三元組（腳本 → 姊妹 producer 模組）；其他腳本 import 它、或該 script 的其他上行 import，一律不在此放行。
+    ("scripts/update_official_twse_cache.py", "src.services.official_twse_mi5mins_cache_producer"),
 ):
     _KNOWN_VIOLATIONS[("R5", _f, _m)] = _TODO_SCRIPTS_LAYER
 
@@ -1065,6 +1069,39 @@ def test_rule5_whitelist_not_stale():
 
 def test_rule5_known_violations_not_stale():
     _assert_not_stale("R5", _KNOWN_VIOLATIONS, "規則 5 待修清單", _STALE_KV_HINT)
+
+
+# ── STK-TWSE-OPENAPI-AUTO PR1（G4）：官方 CLI 的兩個精確三元組＋負控 ──────────────────────────
+_OFFICIAL_CLI = "scripts/update_official_twse_cache.py"
+_OFFICIAL_P1_MODULE = "src.services.official_twse_cache_producer"
+_OFFICIAL_P2_MODULE = "src.services.official_twse_mi5mins_cache_producer"
+
+
+def test_rule5_official_cli_has_exactly_the_two_registered_producer_triples():
+    registered = {(f, m) for (r, f, m) in _KNOWN_VIOLATIONS if r == "R5" and f == _OFFICIAL_CLI}
+    assert registered == {(_OFFICIAL_CLI, _OFFICIAL_P1_MODULE), (_OFFICIAL_CLI, _OFFICIAL_P2_MODULE)}
+    found = {k for k in _rule5_upward() if k[0] == _OFFICIAL_CLI}
+    assert found == registered            # 腳本實際的上行 import 恰為這兩個（反向：登記的兩個都真的存在，不是空登記）
+
+
+def test_rule5_removing_the_new_official_triple_turns_the_guard_red(monkeypatch):
+    monkeypatch.delitem(_KNOWN_VIOLATIONS, ("R5", _OFFICIAL_CLI, _OFFICIAL_P2_MODULE))
+    with pytest.raises(pytest.fail.Exception):
+        _assert_no_new("R5")
+
+
+def test_rule5_another_script_importing_the_new_producer_turns_the_guard_red(monkeypatch):
+    fake = ImportRecord("scripts/another_script.py", 1, f"from {_OFFICIAL_P2_MODULE} import x", _OFFICIAL_P2_MODULE, ("x",), None)
+    monkeypatch.setattr(sys.modules[__name__], "_ALL_IMPORTS", [*_ALL_IMPORTS, fake])
+    with pytest.raises(pytest.fail.Exception):
+        _assert_no_new("R5")
+
+
+def test_rule5_the_cli_importing_a_third_upward_module_turns_the_guard_red(monkeypatch):
+    fake = ImportRecord(_OFFICIAL_CLI, 1, "from src.services.some_other_service import x", "src.services.some_other_service", ("x",), None)
+    monkeypatch.setattr(sys.modules[__name__], "_ALL_IMPORTS", [*_ALL_IMPORTS, fake])
+    with pytest.raises(pytest.fail.Exception):
+        _assert_no_new("R5")
 
 
 def test_rule5_late_imports_are_detected():

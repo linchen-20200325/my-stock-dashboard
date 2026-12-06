@@ -14,9 +14,17 @@ CRONS = {
     # P1 S1（客戶 r47 條件式批准）：官方 FMTQIK 快取。**無 schedule、僅 workflow_dispatch**（見下方 DISPATCH_ONLY 與其專屬斷言）；
     # 其餘發布規則（無裸 push、concurrency、job 權限、fetch-depth、GH_TOKEN、dry_run、paths 不重疊）與三支 cron 同一套檢查。
     "update_official_twse_cache.yml": "official-twse",
+    # STK-TWSE-OPENAPI-AUTO PR1（客戶本人核准的精確差額 G5）：新的**每日**官方 TWSE workflow（schedule＋手動 dispatch）。與舊的手動 workflow 同 job 標籤、同分支、同 concurrency group；
+    # 全部通用發布檢查照跑（G5 收緊），另有專屬的 `scheduled_daily_violations`（見檔尾）。舊 workflow 仍只在 DISPATCH_ONLY。
+    "publish_official_twse_daily.yml": "official-twse",
 }
 #: 刻意**不排程**的 workflow（只能手動 dispatch）。⚠️ 這不是放寬：上面 CRONS 的每一項檢查對它們全部照跑，這裡只是**額外**要求「沒有 schedule」。
 DISPATCH_ONLY = frozenset({"update_official_twse_cache.yml"})
+#: STK-TWSE-OPENAPI-AUTO PR1：**有 schedule** 的每日 workflow（唯一一個；精確檔名）。它必須在 CRONS（通用發布檢查）且通過 `scheduled_daily_violations`。
+SCHEDULED_DAILY = frozenset({"publish_official_twse_daily.yml"})
+#: G6：允許「同寫 data_cache/official/」的**精確一對** workflow（舊手動＋新每日）。
+OFFICIAL_PATH_PAIR = frozenset({"update_official_twse_cache.yml", "publish_official_twse_daily.yml"})
+OFFICIAL_DATA_PATH = "data_cache/official/"
 # 精確兩項：不得有 actions: write（本流程不 dispatch；dispatch 的 checks 不符合 required checks）
 NEED_PERMS = {"contents": "write", "pull-requests": "write"}
 
@@ -63,6 +71,14 @@ def violations(name: str, text: str) -> list[str]:
         out.append("發布步驟缺 GH_TOKEN")
     if not re.search(r"^      (publish_)?dry_run:", code, re.M):
         out.append("缺 dry_run input")
+    # O-1342 (b)2：發布 helper 的 `--job` 與 pending 閘的 `--head` 必須與 CRONS 登記的 job 標籤**精確**對綁（不再是子字串：`--job official-twse-x`、`--head auto/data-official-twse-x`、
+    # 或登記 A 卻呼叫 B 的 job 都轉紅）。`--job` 必須恰出現一次；`--head`（若有，pending 閘用）每一處都必須恰為 `auto/data-<job>`。
+    jobs_called = re.findall(r"--job(?:[ \t]+|=)(\S+)", code)
+    if jobs_called != [job]:
+        out.append(f"發布 helper 的 --job 必須恰一次且等於 CRONS 登記的 {job!r}，實際 {jobs_called}")
+    heads_used = re.findall(r"--head(?:[ \t]+|=)(\S+)", code)
+    if any(h != f"auto/data-{job}" for h in heads_used):
+        out.append(f"--head 必須恰為 auto/data-{job}，實際 {heads_used}")
     return out
 
 
@@ -89,16 +105,167 @@ def _helper_paths(text: str) -> list[str]:
     return m.group(1).split() if m else []
 
 
-def test_job_paths_do_not_overlap():
-    """三個 job 的 --paths 互不重疊（不得互相吃掉對方檔案）。"""
-    allp = {n: _helper_paths((WF / n).read_text(encoding="utf-8")) for n in CRONS}
-    assert all(allp.values())
+def _paths_overlap(a: str, b: str) -> bool:
+    return a == b or a.startswith(b.rstrip("/") + "/") or b.startswith(a.rstrip("/") + "/")
+
+
+_CONCURRENCY_OFFICIAL = re.compile(r"^concurrency:[ \t]*\n  group: data-publish-official-twse[ \t]*\n  cancel-in-progress: false[ \t]*$", re.M)
+
+
+def _official_pair_is_exact(n1: str, n2: str, allp: dict[str, list[str]], texts: dict[str, str]) -> bool:
+    """G6 的窄例外條件：恰為（舊手動，新每日）這一對；兩者 job 標籤同為 official-twse、concurrency group 同為 data-publish-official-twse（cancel-in-progress=false）、
+    各自 --paths 恰為 [data_cache/official/]。任何一項不符＝不豁免。"""
+    if frozenset({n1, n2}) != OFFICIAL_PATH_PAIR:
+        return False
+    if CRONS.get(n1) != "official-twse" or CRONS.get(n2) != "official-twse":
+        return False
+    for n in (n1, n2):
+        if allp.get(n) != [OFFICIAL_DATA_PATH]:
+            return False
+        if not _CONCURRENCY_OFFICIAL.search(_code_lines(texts[n]) + "\n"):
+            return False
+    return True
+
+
+def overlap_violations(allp: dict[str, list[str]], texts: dict[str, str]) -> list[tuple]:
+    """各 workflow 的 --paths 互不重疊；**唯一的例外**是 `OFFICIAL_PATH_PAIR` 這精確一對（見 `_official_pair_is_exact`）。純函式（負控見下方 G6 測試）。"""
     items = [(n, p) for n, ps in allp.items() for p in ps]
+    out = []
     for i, (n1, a) in enumerate(items):
         for n2, b in items[i + 1:]:
-            if n1 == n2:
+            if n1 == n2 or not _paths_overlap(a, b):
                 continue
-            assert not (a == b or a.startswith(b.rstrip("/") + "/") or b.startswith(a.rstrip("/") + "/")), (n1, a, n2, b)
+            if a == b == OFFICIAL_DATA_PATH and _official_pair_is_exact(n1, n2, allp, texts):
+                continue
+            out.append((n1, a, n2, b))
+    return out
+
+
+def _real_overlap_inputs() -> tuple[dict[str, list[str]], dict[str, str]]:
+    texts = {n: (WF / n).read_text(encoding="utf-8") for n in CRONS}
+    return {n: _helper_paths(t) for n, t in texts.items()}, texts
+
+
+def test_job_paths_do_not_overlap():
+    """各 job 的 --paths 互不重疊（不得互相吃掉對方檔案）；唯一例外＝舊手動＋新每日這精確一對（G6，見 `overlap_violations`）。"""
+    allp, texts = _real_overlap_inputs()
+    assert all(allp.values())
+    assert overlap_violations(allp, texts) == []
+
+
+# ═════════════ STK-TWSE-OPENAPI-AUTO PR1 G6：精確一對重疊例外的負控 ═════════════
+def test_g6_the_exact_pair_really_overlaps_so_the_exception_is_not_vacuous():
+    allp, texts = _real_overlap_inputs()
+    assert all(allp[n] == [OFFICIAL_DATA_PATH] for n in OFFICIAL_PATH_PAIR)          # 真的同路徑重疊
+    strict = [(n1, a, n2, b) for i, (n1, a) in enumerate([(n, p) for n, ps in allp.items() for p in ps])
+              for (n2, b) in [(n, p) for n, ps in allp.items() for p in ps][i + 1:] if n1 != n2 and _paths_overlap(a, b)]
+    assert len(strict) == 1 and {strict[0][0], strict[0][2]} == set(OFFICIAL_PATH_PAIR)
+
+
+def test_g6_a_third_workflow_on_the_same_path_turns_red():
+    allp, texts = _real_overlap_inputs()
+    allp["third.yml"] = [OFFICIAL_DATA_PATH]
+    texts["third.yml"] = texts["update_official_twse_cache.yml"]
+    assert overlap_violations(allp, texts)
+
+
+def test_g6_a_third_workflow_on_a_subpath_turns_red():
+    allp, texts = _real_overlap_inputs()
+    allp["third.yml"] = ["data_cache/official/sub/"]
+    texts["third.yml"] = texts["update_official_twse_cache.yml"]
+    assert overlap_violations(allp, texts)
+
+
+def test_g6_different_concurrency_group_between_the_pair_turns_red():
+    allp, texts = _real_overlap_inputs()
+    texts = dict(texts)
+    texts["publish_official_twse_daily.yml"] = texts["publish_official_twse_daily.yml"].replace("group: data-publish-official-twse", "group: data-publish-official-twse-x", 1)
+    assert overlap_violations(allp, texts)
+    texts = dict(_real_overlap_inputs()[1])
+    texts["update_official_twse_cache.yml"] = texts["update_official_twse_cache.yml"].replace("group: data-publish-official-twse", "group: other", 1)
+    assert overlap_violations(allp, texts)
+
+
+def test_g6_cancel_in_progress_true_inside_the_pair_turns_red():
+    allp, texts = _real_overlap_inputs()
+    texts = dict(texts)
+    texts["publish_official_twse_daily.yml"] = texts["publish_official_twse_daily.yml"].replace("cancel-in-progress: false", "cancel-in-progress: true", 1)
+    assert overlap_violations(allp, texts)
+
+
+def test_g6_a_pair_member_with_paths_other_than_the_official_dir_turns_red():
+    allp, texts = _real_overlap_inputs()
+    a2 = {**allp, "publish_official_twse_daily.yml": ["data_cache/official/", "data_cache/other/"]}
+    assert overlap_violations(a2, texts)
+    a3 = {**allp, "publish_official_twse_daily.yml": ["data_cache/official/sub/"]}
+    assert overlap_violations(a3, texts)                       # 子路徑與舊 workflow 的整個目錄重疊，但不是「兩者都恰為 data_cache/official/」
+    a4 = {**allp, "update_official_twse_cache.yml": ["data_cache/"]}
+    assert overlap_violations(a4, texts)
+
+
+def test_g6_the_new_workflow_overlapping_any_other_cron_turns_red():
+    allp, texts = _real_overlap_inputs()
+    for other in ("update_macro_history.yml", "update_sector_flow.yml", "update_macro_forward_test.yml"):
+        a2 = {**allp, "publish_official_twse_daily.yml": [OFFICIAL_DATA_PATH, allp[other][0]]}
+        assert overlap_violations(a2, texts), other
+
+
+def test_g6_job_label_mismatch_inside_the_pair_turns_red(monkeypatch):
+    allp, texts = _real_overlap_inputs()
+    monkeypatch.setitem(CRONS, "publish_official_twse_daily.yml", "official-twse-x")
+    assert overlap_violations(allp, texts)
+
+
+def test_g6_the_exception_applies_to_the_exact_pair_only_not_to_a_renamed_member():
+    allp, texts = _real_overlap_inputs()
+    allp = {("renamed.yml" if n == "publish_official_twse_daily.yml" else n): v for n, v in allp.items()}
+    texts = {("renamed.yml" if n == "publish_official_twse_daily.yml" else n): t for n, t in texts.items()}
+    assert overlap_violations(allp, texts)
+
+
+_BINDING_MUTANTS = {
+    # 檔名 → [(label, old, new)]；每一個都必須讓 `violations` 轉紅（O-1342 (b)2；W12／W20）
+    "publish_official_twse_daily.yml": [
+        ("job_suffix", "--job official-twse \\", "--job official-twse-x \\"),
+        ("job_prefix_only", "--job official-twse \\", "--job official \\"),
+        ("job_swapped_to_another_registered_label", "--job official-twse \\", "--job macro-history \\"),
+        ("head_suffix", "--head auto/data-official-twse --json", "--head auto/data-official-twse-x --json"),
+        ("head_other_job", "--head auto/data-official-twse --json", "--head auto/data-macro-history --json"),
+    ],
+    "update_official_twse_cache.yml": [
+        ("job_suffix", "--job official-twse \\", "--job official-twse-x \\"),
+        ("head_suffix", "--head auto/data-official-twse --json", "--head auto/data-official-twse-x --json"),
+    ],
+    "update_macro_history.yml": [("job_suffix", "--job macro-history ", "--job macro-history-x ")],
+    "update_sector_flow.yml": [("job_swapped", "--job sector-flow \\", "--job macro-history \\")],
+    "update_macro_forward_test.yml": [("job_suffix", "--job macro-forward-test \\", "--job macro-forward-test-x \\")],
+}
+
+
+@pytest.mark.parametrize("name", sorted(_BINDING_MUTANTS))
+def test_o1342_job_and_head_are_bound_exactly_to_the_crons_label(name):
+    text = (WF / name).read_text(encoding="utf-8")
+    assert not any("--job" in v or "--head" in v for v in violations(name, text))
+    for label, old, new in _BINDING_MUTANTS[name]:
+        assert text.count(old) == 1, (name, label, "守衛測試的錨點已不存在")
+        mutated = text.replace(old, new, 1)
+        assert mutated != text
+        got = violations(name, mutated)
+        assert any("--job" in v or "--head" in v for v in got), (name, label, got)
+
+
+def test_o1342_a_crons_label_that_disagrees_with_the_called_job_turns_red(monkeypatch):
+    """登記表（CRONS）改成別的標籤、workflow 不動：精確對綁必須轉紅（不是只看 workflow 內部自洽）。"""
+    name = "publish_official_twse_daily.yml"
+    text = (WF / name).read_text(encoding="utf-8")
+    monkeypatch.setitem(CRONS, name, "official-twse-x")
+    assert any("--job" in v for v in violations(name, text))
+
+
+def test_o1342_a_second_job_flag_turns_red():
+    name = "publish_official_twse_daily.yml"
+    text = (WF / name).read_text(encoding="utf-8")
+    assert any("--job" in v for v in violations(name, text + "\n      - run: python scripts/publish_data_pr.py --job official-twse\n"))
 
 
 def test_macro_history_paths_cover_all_fetchers_and_metadata():
@@ -290,12 +457,13 @@ def _step_block(text: str, name_prefix: str) -> str | None:
     return m.group(1) if m else None
 
 
-def official_fetch_step_violations(text: str) -> list[str]:
+def official_fetch_step_violations(text: str, *, fetch_step: str = "Update official FMTQIK cache") -> list[str]:
+    """`fetch_step` 預設＝舊手動 workflow 的取數步驟名（既有呼叫不變）；G8 以新每日 workflow 的步驟名再套用同一套檢查。"""
     out = []
-    fetch = _step_block(text, "Update official FMTQIK cache")
+    fetch = _step_block(text, fetch_step)
     pending = _step_block(text, "Check for an unmerged data PR")
     if fetch is None:
-        return ["找不到取數步驟（Update official FMTQIK cache）"]
+        return [f"找不到取數步驟（{fetch_step}）"]
     # S1：取數步驟不得取用任何 secrets（取數只走公開 OpenAPI，不帶憑證）
     if "secrets." in fetch:
         out.append("取數步驟含 secrets.（取數不得帶任何憑證）")
@@ -308,7 +476,7 @@ def official_fetch_step_violations(text: str) -> list[str]:
     else:
         if not re.search(r"^        id: pending$", pending, re.M):
             out.append("pending 檢查步驟缺 id: pending")
-        if "gh pr list --state open --head auto/data-official-twse" not in pending:
+        if not re.search(r"gh pr list --state open --head auto/data-official-twse(?=[ \t])", pending):
             out.append("pending 檢查步驟沒有查開啟中的 auto/data-official-twse PR")
     return out
 
@@ -336,3 +504,183 @@ def test_official_fetch_step_guard_has_teeth():
         assert mutated != text, label
         assert official_fetch_step_violations(mutated), label
 
+
+
+# ═════════════ STK-TWSE-OPENAPI-AUTO PR1：新每日 workflow 的專屬檢查（G5／G8）═════════════
+# 與本檔其他檢查同一種方式（縮排 regex、不依賴 yaml）。通用發布檢查（`violations`）對它照跑（它在 CRONS）；這裡是**額外**的收緊：
+# 觸發器恰 schedule＋workflow_dispatch、恰一行 cron、時刻 ≥ UTC 09:00 且分鐘非 0、schedule 視為真跑、pending 閘與發布條件保留、手動 dry_run 預設 'true'。
+_DAILY_WF = "publish_official_twse_daily.yml"
+_DAILY_FETCH_STEP = "Update official TWSE cache"
+_DAILY_FETCH_IF = "${{ (github.event_name != 'schedule' && github.event.inputs.dry_run != 'false') || steps.pending.outputs.open == '0' }}"
+_DAILY_PENDING_IF = "${{ github.event_name == 'schedule' || github.event.inputs.dry_run == 'false' }}"
+_DAILY_PUBLISH_IF = ("${{ !cancelled() && (github.event_name == 'schedule' || github.event.inputs.dry_run == 'false') "
+                     "&& steps.pending.outputs.open == '0' }}")
+_DAILY_DRY_RUN_ENV = "DRY_RUN: ${{ github.event_name == 'schedule' && 'false' || github.event.inputs.dry_run }}"
+
+
+def _step_if(block: str | None) -> str | None:
+    if block is None:
+        return None
+    m = re.search(r"^        if: (.*)$", block, re.M)
+    return m.group(1).strip() if m else None
+
+
+def scheduled_daily_violations(text: str) -> list[str]:
+    """G5：每日 workflow 的排程／觸發器／真跑語意檢查（回違規清單；空＝合規）。"""
+    code = _code_lines(text) + "\n"
+    out = []
+    if _on_triggers(text) != {"schedule", "workflow_dispatch"}:
+        out.append(f"觸發器必須恰為 schedule＋workflow_dispatch，實際 {sorted(_on_triggers(text))}")
+    cron_lines = re.findall(r"^\s*-?\s*cron:.*$", code, re.M)
+    cron_vals = re.findall(r"^\s*-?\s*cron:\s*'([^']*)'\s*$", code, re.M)
+    if len(cron_lines) != 1 or len(cron_vals) != 1:
+        out.append(f"cron 必須恰一行（單引號字串），實際 {len(cron_lines)} 行")
+    else:
+        fields = cron_vals[0].split()
+        if len(fields) != 5 or not (fields[0].isdigit() and fields[1].isdigit()):
+            out.append(f"cron 的分與時必須是純整數：{cron_vals[0]!r}")
+        else:
+            if int(fields[0]) == 0:
+                out.append("cron 分鐘不得為 0（避開整點壅塞）")
+            if int(fields[1]) < 9:
+                out.append("cron 時刻必須 ≥ UTC 09:00（台北 17:00 收盤後）")
+    if not re.search(r"^      dry_run:[ \t]*\n(?:        .*\n)*?        default: 'true'[ \t]*$", code, re.M):
+        out.append("手動 dispatch 的 dry_run input 預設值必須是 'true'")
+    fetch = _step_block(text, _DAILY_FETCH_STEP)
+    pending = _step_block(text, "Check for an unmerged data PR")
+    publish = _step_block(text, "Publish via data PR")
+    if fetch is None or pending is None or publish is None:
+        return out + ["缺少取數／pending／發布步驟"]
+    if _DAILY_DRY_RUN_ENV not in fetch:
+        out.append("schedule 未被視為真跑（取數步驟的 DRY_RUN 必須在 schedule 時為 'false'）")
+    if _step_if(fetch) != _DAILY_FETCH_IF:
+        out.append("取數步驟條件必須恰為「手動 dry run，或 pending 閘 open == '0'」（schedule 不得繞過 pending 閘）")
+    if _step_if(pending) != _DAILY_PENDING_IF:
+        out.append("pending 檢查步驟條件必須恰為 schedule 或 dry_run == 'false'（真跑才查）")
+    if _step_if(publish) != _DAILY_PUBLISH_IF:
+        out.append("發布步驟條件必須恰為 !cancelled()＋（schedule 或 dry_run=='false'）＋pending 閘（dry run 不得發布）")
+    if not re.search(r'ARGS="--dry-run"\n\s+if \[ "\$DRY_RUN" = "false" \]; then ARGS=""; fi', fetch):
+        out.append("取數步驟必須預設 --dry-run，只有 DRY_RUN=false 才拿掉")
+    # O-1342 (b)1：失敗不得當成功。整份每日 workflow（取數步驟、pending、發布步驟、job 層）都不得出現 `continue-on-error`（任何值，含 `false` 以外的表達式）。
+    if re.search(r"continue-on-error", code):
+        out.append("每日 workflow 不得使用 continue-on-error（取數／發布失敗必須讓 job 呈紅，不得當成成功）")
+    return out
+
+
+def daily_all_violations(name: str, text: str) -> list[str]:
+    """對每日 workflow 的**全部**檢查（通用發布檢查＋G5 專屬＋G8 取數步驟）。"""
+    return violations(name, text) + scheduled_daily_violations(text) + official_fetch_step_violations(text, fetch_step=_DAILY_FETCH_STEP)
+
+
+@pytest.mark.parametrize("name", sorted(SCHEDULED_DAILY))
+def test_scheduled_daily_workflow_ok(name):
+    text = (WF / name).read_text(encoding="utf-8")
+    assert name in CRONS and name not in DISPATCH_ONLY
+    assert daily_all_violations(name, text) == []
+
+
+def test_scheduled_daily_set_is_exactly_the_one_new_workflow_and_the_old_one_is_not_in_it():
+    assert SCHEDULED_DAILY == frozenset({_DAILY_WF}) and "update_official_twse_cache.yml" not in SCHEDULED_DAILY
+    assert SCHEDULED_DAILY.isdisjoint(DISPATCH_ONLY)
+    for p in WF.glob("*.yml"):                       # 有 schedule 的檔，每一個都必須有對應的守衛（CRONS）——新 workflow 不得游離在守衛之外
+        code = _code_lines(p.read_text(encoding="utf-8"))
+        if re.search(r"^  schedule:", code, re.M) and "scripts/publish_data_pr.py" in code:
+            assert p.name in CRONS, p.name
+
+
+def _daily_text() -> str:
+    return (WF / _DAILY_WF).read_text(encoding="utf-8")
+
+
+def test_scheduled_daily_check_discriminates_the_other_workflows():
+    """對照組：舊手動 workflow（無 schedule）與三支真 cron（觸發器／步驟名不同）不能被當成合規的每日 workflow（證明檢查不是恆綠）。"""
+    for name in ("update_official_twse_cache.yml", "update_macro_history.yml", "update_sector_flow.yml", "update_macro_forward_test.yml"):
+        assert scheduled_daily_violations((WF / name).read_text(encoding="utf-8")), name
+
+
+@pytest.mark.parametrize("label,old,new", [
+    ("second_cron", "    - cron: '23 9 * * 1-5'\n", "    - cron: '23 9 * * 1-5'\n    - cron: '41 10 * * 1-5'\n"),
+    ("top_of_the_hour_minute", "'23 9 * * 1-5'", "'0 9 * * 1-5'"),
+    ("before_utc_0900", "'23 9 * * 1-5'", "'23 8 * * 1-5'"),
+    ("wildcard_hour", "'23 9 * * 1-5'", "'23 * * * 1-5'"),
+    ("wildcard_minute", "'23 9 * * 1-5'", "'* 9 * * 1-5'"),
+    ("cron_removed_leaving_schedule_key", "    - cron: '23 9 * * 1-5'\n", ""),
+    ("extra_push_trigger", "on:\n  schedule:", "on:\n  push:\n  schedule:"),
+    ("extra_pull_request_trigger", "on:\n  schedule:", "on:\n  pull_request:\n  schedule:"),
+    ("dispatch_only_no_schedule", "  schedule:\n    - cron: '23 9 * * 1-5'\n", ""),
+    ("dry_run_default_false", "default: 'true'", "default: 'false'"),
+    ("schedule_not_treated_as_real_run", _DAILY_DRY_RUN_ENV, "DRY_RUN: ${{ github.event.inputs.dry_run }}"),
+    ("fetch_step_runs_on_schedule_even_with_an_open_pr", _DAILY_FETCH_IF, "${{ github.event.inputs.dry_run != 'false' || steps.pending.outputs.open == '0' }}"),
+    ("pending_gate_dropped_from_fetch", _DAILY_FETCH_IF, "${{ true }}"),
+    ("pending_gate_dropped_from_publish", _DAILY_PUBLISH_IF,
+     "${{ !cancelled() && (github.event_name == 'schedule' || github.event.inputs.dry_run == 'false') }}"),
+    ("pending_step_skips_schedule", _DAILY_PENDING_IF, "${{ github.event.inputs.dry_run == 'false' }}"),
+    ("publish_not_bound_to_dry_run", "(github.event_name == 'schedule' || github.event.inputs.dry_run == 'false')", "true"),
+    ("publish_runs_on_dry_run_dispatch", _DAILY_PUBLISH_IF, "${{ !cancelled() && steps.pending.outputs.open == '0' }}"),
+    ("default_dry_run_arg_removed", 'ARGS="--dry-run"', 'ARGS=""'),
+    ("actions_write_permission", "    permissions:\n", "    permissions:\n      actions: write\n"),
+    ("concurrency_cancels_in_progress", "cancel-in-progress: false", "cancel-in-progress: true"),
+    ("concurrency_group_renamed", "group: data-publish-official-twse", "group: data-publish-official-twse-daily"),
+    ("bare_git_push", "      - name: Publish via data PR", "      - run: git push\n      - name: Publish via data PR"),
+    ("helper_removed", "scripts/publish_data_pr.py --job", "scripts/x.py --job"),
+    ("fetch_step_gets_a_secret", "          DRY_RUN:", "          FINMIND_TOKEN: ${{ secrets.X }}\n          DRY_RUN:"),
+    ("pending_step_removed_entirely", "      - name: Check for an unmerged data PR (real run only)", "      - name: Something else"),
+    ("pending_step_stops_listing_prs", "gh pr list --state open --head auto/data-official-twse", "echo skip"),
+    ("pending_id_removed", "        id: pending\n", ""),
+])
+def test_scheduled_daily_mutation_turns_red(label, old, new):
+    text = _daily_text()
+    assert text.count(old) >= 1, (label, "守衛測試的錨點已不存在")
+    mutated = text.replace(old, new, 1)
+    assert mutated != text
+    assert daily_all_violations(_DAILY_WF, mutated), label
+
+
+@pytest.mark.parametrize("label,old,new", [
+    ("fetch_step_continue_on_error_true", "        id: update\n", "        id: update\n        continue-on-error: true\n"),
+    ("fetch_step_continue_on_error_expression", "        id: update\n", "        id: update\n        continue-on-error: ${{ true }}\n"),
+    ("job_level_continue_on_error", "    runs-on: ubuntu-latest\n", "    runs-on: ubuntu-latest\n    continue-on-error: true\n"),
+    ("publish_step_continue_on_error", "      - name: Publish via data PR (no direct push to main)\n",
+     "      - name: Publish via data PR (no direct push to main)\n        continue-on-error: true\n"),
+    ("pending_step_continue_on_error", "        id: pending\n", "        id: pending\n        continue-on-error: true\n"),
+])
+def test_o1342_continue_on_error_anywhere_in_the_daily_workflow_turns_red(label, old, new):
+    """O-1342 (b)1（W18）：取數步驟（以及整份每日 workflow）加 `continue-on-error` 會讓失敗被當成成功——必須被守衛擋下，且是 `scheduled_daily_violations` 自己擋（不是別條順便紅）。"""
+    text = _daily_text()
+    assert text.count(old) == 1, (label, "守衛測試的錨點已不存在")
+    mutated = text.replace(old, new, 1)
+    assert mutated != text
+    assert any("continue-on-error" in v for v in scheduled_daily_violations(mutated)), label
+    assert not any("continue-on-error" in v for v in scheduled_daily_violations(text))
+
+
+def test_o1342_continue_on_error_check_ignores_comments_only():
+    """註解裡提到 continue-on-error 不算（與本檔其他檢查同一個 `_code_lines` 規則）；真的 step 屬性才算。"""
+    text = _daily_text()
+    assert not any("continue-on-error" in v for v in scheduled_daily_violations("# continue-on-error 不得使用\n" + text))
+
+
+def test_scheduled_daily_the_unmutated_file_is_clean_so_every_red_above_comes_from_its_mutation():
+    assert daily_all_violations(_DAILY_WF, _daily_text()) == []
+
+
+# ── G8：舊 workflow 的取數步驟檢查（`official_fetch_step_violations` 預設參數）一字未變；新 workflow 再套一次同樣的檢查 ──
+def test_g8_the_old_workflow_fetch_step_check_is_unchanged_in_behavior():
+    assert official_fetch_step_violations((WF / _OFFICIAL_WF).read_text(encoding="utf-8")) == []
+    assert official_fetch_step_violations((WF / _OFFICIAL_WF).read_text(encoding="utf-8"), fetch_step=_DAILY_FETCH_STEP)         # 步驟名不同＝找不到＝紅
+
+
+def test_g8_applying_the_fetch_step_check_to_the_daily_workflow_has_teeth():
+    text = _daily_text()
+    assert official_fetch_step_violations(text, fetch_step=_DAILY_FETCH_STEP) == []
+    with_secret = text.replace("          DRY_RUN:", "          FINMIND_TOKEN: ${{ secrets.X }}\n          DRY_RUN:", 1)
+    assert any("secrets." in v for v in official_fetch_step_violations(with_secret, fetch_step=_DAILY_FETCH_STEP))
+    no_gate = text.replace("|| steps.pending.outputs.open == '0' }}", "}}", 1)
+    assert any("pending" in v for v in official_fetch_step_violations(no_gate, fetch_step=_DAILY_FETCH_STEP))
+    no_pending_step = text.replace("      - name: Check for an unmerged data PR (real run only)", "      - name: Other", 1)
+    assert any("pending" in v for v in official_fetch_step_violations(no_pending_step, fetch_step=_DAILY_FETCH_STEP))
+    # O-1342 (b)2：pending 閘查的分支名必須是精確的 auto/data-official-twse（加尾綴、換成別的分支都轉紅；舊檢查是子字串）
+    for label, bad_head in (("suffix", "auto/data-official-twse-x"), ("other_branch", "auto/data-macro-history"), ("prefix_only", "auto/data-official")):
+        mutated = text.replace("--head auto/data-official-twse --json", f"--head {bad_head} --json", 1)
+        assert mutated != text, label
+        assert any("pending" in v for v in official_fetch_step_violations(mutated, fetch_step=_DAILY_FETCH_STEP)), label

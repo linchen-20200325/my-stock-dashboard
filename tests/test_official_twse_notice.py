@@ -438,3 +438,107 @@ class TestBannedPhraseDesignatedSentenceAndEditionChecksHaveTeeth:
                       "本資料為第 2 版", "第二版", "第２版"):
             assert me.semantic_violations(_text() + "\n" + extra + "\n") == [], extra
 
+
+
+# ═════════════════════ STK-TWSE-OPENAPI-AUTO PR1：11755 條目（只新增 11755 要素＋負控；11672 條目與既有檢查一字未動）═════════════════════
+#: 11755 條目必須逐字含的顯名要素（出處：data.gov.tw/dataset/11755 官方頁面原文，見 #1199 G 回報）。
+REQUIRED_VERBATIM_11755 = (
+    "11755「發行量加權股價指數歷史資料」",
+    "https://data.gov.tw/dataset/11755",
+    "金融監督管理委員會證券期貨局",
+    "依政府資料開放授權條款第1版釋出",
+    "https://data.gov.tw/license",
+    "twse_mi5mins.json",
+    "twse_mi5mins.body.json",
+    "twse_mi5mins.attempts.json",
+    "官方頁未載",
+    "不是證交所",
+    "NV",
+)
+_HEADING_11755 = re.compile(r"^## .*11755.*$", re.M)
+
+
+def section_11755(text: str) -> str | None:
+    """11755 條目那一節（標題行含 11755 的 `## ` 節，到下一個 `## ` 標題前）。不恰有一節＝None。"""
+    heads = list(_HEADING_11755.finditer(text))
+    if len(heads) != 1:
+        return None
+    start = heads[0].end()
+    nxt = re.search(r"^## ", text[start:], re.M)
+    return text[start:start + nxt.start()] if nxt else text[start:]
+
+
+def notice_11755_violations(text: str) -> list[str]:
+    sec = section_11755(text)
+    if sec is None:
+        return ["11755 條目不恰有一節"]
+    return [f"11755 節缺顯名要素：{r}" for r in REQUIRED_VERBATIM_11755 if r not in sec]
+
+
+def _mutate_section(text: str, old: str, new: str) -> str:
+    sec = section_11755(text)
+    assert sec is not None and old in sec, old
+    return text.replace(sec, sec.replace(old, new), 1)
+
+
+class TestNotice11755Entry:
+    def test_the_real_notice_has_a_complete_11755_entry(self):
+        assert notice_11755_violations(_text()) == []
+
+    def test_the_whole_notice_still_passes_every_existing_and_semantic_check_with_the_new_section(self):
+        assert semantic_violations(_text()) == []
+
+    def test_the_11672_entry_is_untouched_and_complete_without_the_new_section(self):
+        """11672 條目獨立成立：把 11755 那一節整段拿掉，原有的全部檢查仍然通過（11672 不受 11755 影響）。"""
+        t = _text()
+        sec = section_11755(t)
+        assert sec is not None
+        head = _HEADING_11755.search(t)
+        without = t[:head.start()].rstrip() + "\n"
+        assert section_11755(without) is None
+        assert semantic_violations(without) == []
+
+    def test_the_unknown_year_and_version_rows_are_still_exactly_one_each(self):
+        t = _text()
+        assert _ROW_RE["資料集年份"].findall(t) == [_UNKNOWN] and _ROW_RE["資料集版本號"].findall(t) == [_UNKNOWN]
+
+    def test_the_legality_line_is_still_unique(self):
+        assert legality_line_hits(_text()) == []
+
+    def test_the_provider_is_not_misattributed_to_the_exchange(self):
+        sec = section_11755(_text())
+        assert sec is not None and "不是證交所" in sec
+        assert "| 提供機關 | 金融監督管理委員會證券期貨局 |" in sec
+
+
+class TestNotice11755NegativeControls:
+    @pytest.mark.parametrize("required", REQUIRED_VERBATIM_11755)
+    def test_removing_any_11755_element_from_its_section_is_a_violation(self, required):
+        mutated = _mutate_section(_text(), required, "")
+        assert mutated != _text() and notice_11755_violations(mutated)
+
+    def test_removing_the_section_or_its_heading_marker_is_a_violation(self):
+        t = _text()
+        head = _HEADING_11755.search(t)
+        assert head is not None
+        assert notice_11755_violations(t[:head.start()].rstrip() + "\n")
+        assert notice_11755_violations(t.replace(head.group(0), "## 加權指數歷史資料的資料來源與顯名", 1))
+
+    def test_a_second_heading_mentioning_11755_is_a_violation(self):
+        assert notice_11755_violations(_text() + "\n## 另一個提到 11755 的節\n\n內容\n")
+
+    @pytest.mark.parametrize("extra", ["資料集於２０２４年更新", "二〇二四年", "授權年份 2013", "版本 2", "v2", "1.0", "本專案已獲授權取得並公開保存本資料",
+                                       "官方限制每日僅能取得 1 次", "依官方指定標示", "第 2 版", "履行顯名義務"])
+    def test_a_claim_added_inside_the_11755_section_is_red_by_the_existing_semantic_checks(self, extra):
+        mutated = _mutate_section(_text(), "### 未驗證項目（NV）", f"{extra}\n\n### 未驗證項目（NV）")
+        assert semantic_violations(mutated), extra
+
+    def test_a_second_unknown_year_row_inside_the_11755_section_is_red(self):
+        mutated = _mutate_section(_text(), "| 資料日 |", "| 資料集年份 | 官方頁未載 |\n| 資料日 |")
+        assert year_version_hits(mutated) and semantic_violations(mutated)
+
+    def test_the_endpoint_name_token_must_never_appear_in_the_notice(self):
+        from tests.test_twse_openapi_no_production_caller import EXTRA_TOKENS, MODULE_NAMES
+        for tok in MODULE_NAMES + EXTRA_TOKENS:
+            assert tok not in _text(), tok
+        assert [tok for tok in MODULE_NAMES + EXTRA_TOKENS if tok in _text() + "\nMI_5MINS_HIST\n"] == ["MI_5MINS_HIST"]       # 對照：該檢查對這個字串確實會紅

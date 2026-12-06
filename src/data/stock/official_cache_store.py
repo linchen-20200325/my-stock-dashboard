@@ -17,6 +17,9 @@
      ⚠️ claim 檔**刻意放在系統暫存目錄、不放 `data_cache/official/`**：發布 helper（`scripts/publish_data_pr.py`，`--paths data_cache/official/`、
      `git status -uall`）會把該目錄下任何未追蹤檔偵測為新增並提交；claim 是執行期鎖、不是資料，不得進 PR。檔名含日期，非當日的舊 claim 自然失效（不會被讀）。
      鎖範圍＝**同一台機器／同一暫存目錄**；跨 runner 不在此保證（見 producer 檔頭 NV）。
+     claim 另有「端點範圍」參數（`endpoint`，預設 `fmtqik`＝舊行為、檔名逐字不變）：另一個端點用自己的範圍，同日兩端點的 claim 互不相擋。
+  4. **日快照 write-once**（`write_bytes_once`）：把原樣位元組寫成「不存在才建立」的檔（`os.link` 原子拒絕既有檔）；既有日檔絕不覆寫（PIT）。
+  5. **顯名檔唯讀**（`read_notice_text`）：讀同目錄的 `NOTICE.md` 全文（缺檔／讀不到／非 UTF-8＝`None`）；不解析、不背書內容，供呼叫端核對「顯名條目是否就位」。
 
 §1 Fail Loud
 ============
@@ -67,6 +70,12 @@ LEDGER_MAX_ENTRIES = 30
 CLAIM_DIR: Any = None
 _CLAIM_FILE_MODE = 0o600
 _CLAIM_KEY_HEX_CHARS = 16
+#: claim 的「端點範圍」（STK-TWSE-OPENAPI-AUTO PR1 G10）。**預設值＝舊行為**（`fmtqik`）：既有呼叫端不傳此參數，claim 檔名與先前逐字相同
+#: （`.official_twse_fmtqik_claim_{key}_{day}`）；另一個端點用自己的範圍，同日兩端點的 claim 互不相擋。
+CLAIM_ENDPOINT_DEFAULT = "fmtqik"
+_CLAIM_ENDPOINT_RE = re.compile(r"[a-z0-9]{1,32}")
+#: 顯名檔檔名（與快取檔同目錄；**只讀、不是資料**；生產端只用來核對「顯名條目是否已就位」）。
+NOTICE_FILENAME = "NOTICE.md"
 
 # ── 讀取三態 ──────────────────────────────────────────────────────────
 READ_OK = "ok"
@@ -265,6 +274,46 @@ def restore_bytes_atomic(previous: bytes | None, filename: str = BODY_FILENAME_F
     write_bytes_atomic(previous, name, cache_dir=cache_dir)
 
 
+# ── 日快照（append-only；write-once）──────────────────────────────────────
+def write_bytes_once(data: bytes, filename: str, *, cache_dir: Any = None) -> bool:
+    """**不覆寫**地寫入原樣位元組：目標檔不存在 → 原子建立並回 `True`；目標檔已存在 → **不動它**並回 `False`（不比較內容、不改寫、不 raise）。
+
+    作法：同目錄 tmp（fsync）→ `os.link(tmp, target)`（目標已存在時由作業系統原子拒絕 `FileExistsError`）→ 刪 tmp → 目錄 fsync。
+    因此任何時刻目標檔不是「不存在」就是「完整內容」，且既有日檔絕不會被換掉（PIT：日快照一旦寫下就不再變動）。
+    其他 OS 錯誤（不可寫、檔案系統不支援 hard link 等）raise `OSError`（呼叫端須如實回報，不得當成成功）。"""
+    if not isinstance(data, (bytes, bytearray)):
+        raise ValueError("data must be bytes")
+    name = _checked_name(filename)
+    directory = _dir(cache_dir)
+    directory.mkdir(parents=True, exist_ok=True)
+    target = directory / name
+    fd, tmp_name = tempfile.mkstemp(dir=str(directory), prefix=f".{name}.", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(bytes(data))
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.chmod(tmp_name, _FILE_MODE)
+        try:
+            os.link(tmp_name, str(target))
+        except FileExistsError:
+            return False
+    finally:
+        _discard(tmp_name)
+    _fsync_dir(directory)
+    return True
+
+
+# ── 顯名檔（只讀）────────────────────────────────────────────────────────
+def read_notice_text(*, cache_dir: Any = None) -> str | None:
+    """讀快取目錄內的 `NOTICE.md` 全文。缺檔／讀不到／非 UTF-8 → `None`（呼叫端須 fail closed，不得當成「已顯名」）。不解析、不背書內容。"""
+    try:
+        raw = (_dir(cache_dir) / NOTICE_FILENAME).read_bytes()
+        return raw.decode("utf-8")
+    except (OSError, UnicodeDecodeError):
+        return None
+
+
 # ── 嘗試帳本 ──────────────────────────────────────────────────────────
 def _parse_entries(obj: dict) -> tuple[tuple[LedgerEntry, ...], str | None]:
     if set(obj.keys()) != {"schema", "entries"} or obj.get("schema") != SCHEMA_ATTEMPT_LEDGER:
@@ -315,22 +364,24 @@ def append_ledger(entry: LedgerEntry, filename: str = LEDGER_FILENAME_FMTQIK, *,
 
 
 # ── 同台北日 claim（原子；見模組 docstring 第 3 項）─────────────────────
-def _claim_path(taipei_day: Any, cache_dir: Any) -> Path:
+def _claim_path(taipei_day: Any, cache_dir: Any, endpoint: Any = CLAIM_ENDPOINT_DEFAULT) -> Path:
     if not (isinstance(taipei_day, str) and _DAY_RE.fullmatch(taipei_day)):
         raise ValueError("taipei_day must be an ISO date string")
+    if not (isinstance(endpoint, str) and _CLAIM_ENDPOINT_RE.fullmatch(endpoint)):
+        raise ValueError("endpoint must be a short lowercase alphanumeric scope")
     key = hashlib.sha256(str(_dir(cache_dir).resolve()).encode("utf-8")).hexdigest()[:_CLAIM_KEY_HEX_CHARS]
     root = Path(tempfile.gettempdir()) if CLAIM_DIR is None else Path(CLAIM_DIR)
-    return root / f".official_twse_fmtqik_claim_{key}_{taipei_day}"
+    return root / f".official_twse_{endpoint}_claim_{key}_{taipei_day}"
 
 
-def claim_taipei_day(taipei_day: str, *, cache_dir: Any = None) -> bool:
+def claim_taipei_day(taipei_day: str, *, cache_dir: Any = None, endpoint: str = CLAIM_ENDPOINT_DEFAULT) -> bool:
     """嘗試「認領」這個台北日（對這個快取目錄）。**成功＝True（只有第一個呼叫者）；已被認領＝False**。
 
     以 `os.open(..., O_CREAT|O_EXCL)` 建檔，建立動作對所有行程／執行緒原子。其他 OS 錯誤（暫存目錄不可寫等）一律 raise `OSError`
     （呼叫端須 fail closed，不得當成「認領成功」）。成功認領後**不自動釋放**（由日期命名自然失效）；唯一的釋放時機是呼叫端確定
     「尚未發出任何 GET」時（`release_taipei_day_claim`）。
     """
-    path = _claim_path(taipei_day, cache_dir)
+    path = _claim_path(taipei_day, cache_dir, endpoint)
     path.parent.mkdir(parents=True, exist_ok=True)
     try:
         fd = os.open(str(path), os.O_CREAT | os.O_EXCL | os.O_WRONLY, _CLAIM_FILE_MODE)
@@ -340,9 +391,9 @@ def claim_taipei_day(taipei_day: str, *, cache_dir: Any = None) -> bool:
     return True
 
 
-def release_taipei_day_claim(taipei_day: str, *, cache_dir: Any = None) -> None:
+def release_taipei_day_claim(taipei_day: str, *, cache_dir: Any = None, endpoint: str = CLAIM_ENDPOINT_DEFAULT) -> None:
     """盡力釋放 claim（只限呼叫端確定**沒有發出 GET** 時，例如寫不進帳本）。刪不掉＝這一日維持被認領（保守方向），不 raise。"""
     try:
-        os.unlink(str(_claim_path(taipei_day, cache_dir)))
+        os.unlink(str(_claim_path(taipei_day, cache_dir, endpoint)))
     except OSError:
         return

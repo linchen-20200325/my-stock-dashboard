@@ -784,6 +784,79 @@ def _imports(rel: str) -> set[str]:
     return out
 
 
+#: G7：唯一允許「有 schedule 且跑這支 CLI」的 workflow 檔名（精確；與 `tests/test_cron_workflows_no_direct_push.py::SCHEDULED_DAILY` 互相釘住）。
+SCHEDULED_DAILY_WORKFLOW = "publish_official_twse_daily.yml"
+_SCRIPT_TOKEN = "update_official_twse_cache"
+
+
+def _code_only(text: str) -> str:
+    return "\n".join(l for l in text.splitlines() if not l.lstrip().startswith("#"))
+
+
+def schedule_violations(workflows: dict[str, str]) -> list[str]:
+    """純函式（`{檔名: 內文}` → 違規清單）。含 `schedule:` 且（含註解的全文）提到這支 CLI 的 workflow，只准是精確的新檔名，
+    且該檔須在 `SCHEDULED_DAILY` 並通過每日 workflow 的全部檢查；其餘一律違規。"""
+    from tests.test_cron_workflows_no_direct_push import SCHEDULED_DAILY, daily_all_violations
+    out: list[str] = []
+    for name, text in sorted(workflows.items()):
+        if _SCRIPT_TOKEN not in text or "schedule:" not in _code_only(text):
+            continue
+        if name != SCHEDULED_DAILY_WORKFLOW:
+            out.append(f"{name}: 只有 {SCHEDULED_DAILY_WORKFLOW} 可以有 schedule 並跑這支 CLI")
+        elif name not in SCHEDULED_DAILY:
+            out.append(f"{name}: 不在 SCHEDULED_DAILY")
+        else:
+            out += [f"{name}: {v}" for v in daily_all_violations(name, text)]
+    return out
+
+
+class TestScheduleExceptionIsASingleExactFile:
+    """G7 的負控：其他檔名加 schedule 紅；舊 workflow 加 schedule 紅；新檔未過 G5 紅；新檔不在 SCHEDULED_DAILY 紅。"""
+
+    @staticmethod
+    def _real() -> dict[str, str]:
+        return {wf.name: wf.read_text(encoding="utf-8") for wf in (ROOT / ".github" / "workflows").glob("*.yml")}
+
+    def test_real_repo_is_clean(self):
+        assert schedule_violations(self._real()) == []
+
+    def test_another_filename_with_a_schedule_that_runs_the_script_turns_red(self):
+        wfs = self._real()
+        wfs["publish_official_twse_daily2.yml"] = wfs[SCHEDULED_DAILY_WORKFLOW]
+        assert schedule_violations(wfs)
+        wfs = self._real()
+        wfs["some_other.yml"] = "on:\n  schedule:\n    - cron: '5 9 * * 1-5'\njobs: {}\n# python scripts/update_official_twse_cache.py\n"
+        assert schedule_violations(wfs)
+
+    def test_a_schedule_added_to_the_old_manual_workflow_turns_red(self):
+        wfs = self._real()
+        old = "on:\n  workflow_dispatch:"
+        assert old in wfs["update_official_twse_cache.yml"]
+        wfs["update_official_twse_cache.yml"] = wfs["update_official_twse_cache.yml"].replace(old, "on:\n  schedule:\n    - cron: '23 9 * * 1-5'\n  workflow_dispatch:", 1)
+        assert schedule_violations(wfs)
+
+    @pytest.mark.parametrize("old,new", [
+        ("    - cron: '23 9 * * 1-5'\n", "    - cron: '23 9 * * 1-5'\n    - cron: '41 10 * * 1-5'\n"),
+        ("'23 9 * * 1-5'", "'0 9 * * 1-5'"),
+        ("default: 'true'", "default: 'false'"),
+        ("on:\n  schedule:", "on:\n  push:\n  schedule:"),
+    ])
+    def test_the_new_file_failing_the_daily_checks_turns_red(self, old, new):
+        wfs = self._real()
+        assert old in wfs[SCHEDULED_DAILY_WORKFLOW]
+        wfs[SCHEDULED_DAILY_WORKFLOW] = wfs[SCHEDULED_DAILY_WORKFLOW].replace(old, new, 1)
+        assert schedule_violations(wfs)
+
+    def test_the_new_file_missing_from_scheduled_daily_turns_red(self, monkeypatch):
+        import tests.test_cron_workflows_no_direct_push as cron
+        monkeypatch.setattr(cron, "SCHEDULED_DAILY", frozenset())
+        assert schedule_violations(self._real())
+
+    def test_the_two_constants_are_pinned_to_each_other(self):
+        from tests.test_cron_workflows_no_direct_push import SCHEDULED_DAILY
+        assert SCHEDULED_DAILY == frozenset({SCHEDULED_DAILY_WORKFLOW})
+
+
 class TestScope:
     @pytest.mark.parametrize("rel", [PRODUCER_REL, "src/data/stock/official_cache_store.py", "scripts/update_official_twse_cache.py"])
     def test_production_files_never_import_tests_or_fixtures(self, rel):
@@ -804,10 +877,14 @@ class TestScope:
         assert "official_twse_cache_producer" not in (ROOT / "src/services/__init__.py").read_text(encoding="utf-8")
 
     def test_no_workflow_has_a_schedule_that_runs_the_script(self):
-        for wf in (ROOT / ".github" / "workflows").glob("*.yml"):
-            text = wf.read_text(encoding="utf-8")
-            if "update_official_twse_cache" in text:
-                assert "schedule:" not in "\n".join(l for l in text.splitlines() if not l.lstrip().startswith("#")), wf.name
+        """G7（放寬三處之一，收斂為單一精確檔名）：只有 `publish_official_twse_daily.yml` 可以同時「有 schedule」且「跑這支 CLI」，
+        且它必須在 `SCHEDULED_DAILY` 並通過每日 workflow 的全部檢查（G5／G8）；舊的手動 workflow 與任何其他檔一律不得有 schedule。"""
+        wfs = {wf.name: wf.read_text(encoding="utf-8") for wf in (ROOT / ".github" / "workflows").glob("*.yml")}
+        assert schedule_violations(wfs) == []
+        # 空轉防線：新每日 workflow 真的存在、真的有 schedule、真的跑這支 CLI
+        assert SCHEDULED_DAILY_WORKFLOW in wfs and "update_official_twse_cache" in wfs[SCHEDULED_DAILY_WORKFLOW]
+        assert "schedule:" in _code_only(wfs[SCHEDULED_DAILY_WORKFLOW])
+        assert "schedule:" not in _code_only(wfs["update_official_twse_cache.yml"])
 
 
 # ═════════════════════ 突變：拿掉防線，場景必須轉紅 ═════════════════════
