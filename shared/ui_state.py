@@ -352,11 +352,6 @@ def state_meta(state: str) -> tuple[str, str, str]:
     return UI_STATE_META[state]
 
 
-def requires_upstream_requested_flag() -> str:
-    """回傳本模組的鐵律原文（給測試與錯誤訊息共用，避免兩份文字漂移）。"""
-    return "idle 只能由上游帶下來，禁止由 `if not data:` 推導"
-
-
 def _signature_has_required_requested() -> bool:
     """`requested` 是不是仍為「必填的 keyword-only 參數」。
 
