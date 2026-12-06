@@ -9,6 +9,8 @@
 
 > 📌 **2026-11-08 客戶核准｜New UI2 五步驟規劃前置 Gate（Old UI First）**：每次**啟動新頁面或重大功能規劃**，先 ① 確認頁面目標與已核准規格 → ② 盤點舊 UI 的設計、功能及共用資料層（包含 API／公式／例外／備援／互動）→ ③ 比較保留／改善／捨棄及至少三種可行方案的正確性、風險、速度、Token → ④ 設計符合當前 New UI2 架構的方案 → ⑤ 授權後施工、非作者 QA、最新 head CI、Merge、驗收與 GitHub 紀錄。**已核准**的五頁、Dark-only、Mobile-first、頂部兩列導覽**不重審**；新布局、欄位／動線、資料契約或投資決策語意仍走既有客戶 Gate。舊 UI 為參考而非直接照搬；不得用舊資料可抓到推論今日有效或 PIT 合格。**完整執行流程及具體舊程式入口**見 `docs/governance/OLD_UI_FIRST_ADAPTATION_GATE_2026-11-08.md`（PR #1087，已合併於 main `5eb3ee9`，現行適用）。本索引不授權任何新來源、PIT、Risk Cap、公式、排名、OneBrain runtime 或 Layout 的實作變更。
 
+> 📌 **2026-12-06 R6 更新（客戶核准 CURRENT_TARGET R6，#1199 c7454799931；採用與取代鏈＝`docs/DECISIONS.md` DEC-236；舊文保留，不改）**：上方橫幅的「持股／資料」頁名、「手機可橫滑」「頂部兩列導覽」「Dark-only」及本段「Dark-only、頂部兩列導覽不重審」，其**產品目標**依 DEC-236 改讀為——五頁＝📊市場／🎯標的／💼持有／👤我的／🗂資料與設定；桌機固定左導覽；手機上方五格（避免橫捲）；明亮主題預設、可選暗色；完整資料健康集中在「資料與設定」（四軸＝取得完整度／正確性／新鮮度／OneBrain 分析完整度，加法於既有兩軸）；各投資頁頁底單一頁級 OneBrain 分析、資料與設定頁無投資 AI。Mobile-first、五步驟 Old UI First、Data State／缺值／來源／PIT／Risk Cap／System Action／Digest 安全契約**不變**。**這是產品目標，不是施工授權**：現行程式仍為頂端兩列、Dark-only（`test_drawer_js_is_fully_retired`），實作須依原 amendment 程序與全部具名 Gate（DEC-236「不放行」清單；DEC-138(2) Light 對比停手條件）；「未定」項（頁名程式識別碼、明暗切換機制、五格版型、頁底字數上限、色票對比驗收口徑等）不得擅填。
+
 ## 第 0 節｜位階、射程、文件地圖
 
 ### 0.1 位階（讀任何一條之前先讀）
@@ -108,7 +110,7 @@
   3. 不得回覆「只是通知」「沒有新事項」「與上一則一致」；**不得重複下一步、不得重複 Model×Effort**。
   4. **沒有新的客戶行動需求就保持沉默。**
   5. **只在以下情況出聲**：(a) 真正需要客戶裁示；(b) Model×Effort 需切換且尚未通知；(c) 需客戶手動操作；(d) 已取消（c7439171240；整批完成不出聲）；(e) context／token 不安全需交接；(f) 真實錯誤或 GitHub 狀態衝突（現行限需本人處置或緊急安全／權利／資料風險者，其餘內部處理；c7439171240）。
-  - 與上文關係（撰寫組讀法，單組）：本條**收緊**上方「三種可打斷情況」與禁止清單（同向、取嚴）；(b) 的「尚未通知」限定與第 18 節 DEC-084 切換通知同向——已通知過的切換不得重複；(e)、(f) 與第 11 節（Context Lifecycle）、第 21 節（No Silent Stop）既有規則併讀。上方限定第 4 條揭露義務**不因本條減少**（揭露落點＝PR 描述／SSOT，客戶主動查詢時的簡答亦同；c7439171240）。`docs/HANDOFF.md` Resume Checkpoint 附近有同義顯著提醒。 **現行讀法（取代 (e)(f) 的歧義；c7439095791、c7439171240）**：(e)「context／token 不安全需交接」只在換窗條件成立（上下文失效、反覆誤用已核規則、工具會話不可恢復；唯一落點第 36.11 節）**且**需客戶本人在該會話平台開新對話時才出聲（第 32 節現行段）；一般「預判性落盤」（第 11 節 DEC-079）不出聲。(f) 以本條原括號「限需本人處置或緊急安全／權利／資料風險者」為準。
+  - 與上文關係（撰寫組讀法，單組）：本條**收緊**上方「三種可打斷情況」與禁止清單（同向、取嚴）；(b) 的「尚未通知」限定與第 18 節 DEC-084 切換通知同向——已通知過的切換不得重複；(e)、(f) 與第 11 節（Context Lifecycle）、第 21 節（No Silent Stop）既有規則併讀。上方限定第 4 條揭露義務**不因本條減少**（揭露落點＝PR 描述／SSOT，客戶主動查詢時的簡答亦同；c7439171240）。`docs/HANDOFF.md` Resume Checkpoint 附近有同義顯著提醒。**現行讀法（收斂 (e)(f) 的歧義，不改上方客戶原文；c7439095791、c7439171240）**：(e)「context／token 不安全需交接」只在換窗條件成立（上下文失效、反覆誤用已核規則、工具會話不可恢復；唯一落點第 36.11 節）**且**需客戶本人在該會話平台開新對話時才出聲（第 32 節現行段）；一般「預判性落盤」（第 11 節 DEC-079）不出聲。(f) 以本條原括號「限需本人處置或緊急安全／權利／資料風險者」為準。
 
 - 📌 **零過程訊息（客戶 2026-10-28 第二次指示；決策者＝客戶；append-only，不改上文，收緊上一條「禁止事件回音」）**（來源：客戶 2026-10-28 指示，經總管轉交之要點）：**Process chatter = governance violation.**
   1. **只允許下列 4 種出聲情況**（另適用第 3 節出聲例外第 4 點保留項，不受本條壓縮；c7439171240）：🔴 真正需要客戶裁示；🟡 Model×Effort 需切換且尚未通知；🟡 需客戶手動操作；🟡 context／token 不安全需換新對話交接。
@@ -611,6 +613,7 @@ Effort：Low / Medium / High
 - 🩺 資料中心：資料來源、資料健康、freshness、缺值與可用性。
   - 📌 **MIGRATE BY DEC-128（S23；2026-11-03 有意識的更新，不是漏刪；決策者 客戶）**：「資料中心」不是第五頁（DEC-092），其責任方向（資料來源、資料健康、freshness、缺值與可用性）的落點＝**👤 我的·資料健康度**（第 30 節第 5 點）；四個投資頁只留 micro-tag 與一行狀態入口。
   - 📌 **2026-11-04 pointer（append；有意識的更新，不是漏刪；決策者 客戶〔DEC-135〕；本行不改上文任何字句）**：頁數上限部分由 DEC-135 取代；不代表已新增頁；新增頁須獨立任務＋線框＋資料契約＋核准。
+  - 📌 **2026-12-06 R6 pointer（append；有意識的更新，不是漏刪；決策者 客戶〔R6，DEC-236〕；本行不改上文任何字句）**：目標五頁＝📊市場／🎯標的／💼持有／👤我的／🗂資料與設定；上列責任方向清單為歷史讀法（五頁命名、「行動」頁等與現行目標不同）；「資料中心」責任方向的落點＝**資料與設定**（取代上方 MIGRATE BY DEC-128 的「👤 我的·資料健康度」落點）。頁名程式識別碼與導航落地屬原 IA／amendment Gate（未定），不是施工授權。
 
 可以優化畫面與元件，但不得因小功能增加就反覆改變主要頁面責任與導航定位。重大 IA／頁面責任變更仍屬客戶 Decision Gate。
 
@@ -840,6 +843,7 @@ Scope Inflation Guard
 ### 24.1 Presentation Contract 與 Visual SSOT
 
 - **現行唯一有效 presentation contract（DEC-128，客戶 2026-11-03）**：New UI2 四頁 Human UI＝`docs/vnext/NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md`（第 30 節）。
+- 📌 **2026-12-06（DEC-236；GOV-B3-D8 §24.1 子點結案，其餘子點見 BACKLOG；舊文保留，不改）**：上一條「四頁」是 DEC-128 當時用語；現行產品目標為**五頁**（📊市場／🎯標的／💼持有／👤我的／🗂資料與設定；五頁已見 DEC-142／DEC-146 與第 30 節第 2 點）。Active Contract 檔名與 DEC-128 標題維持原樣（歷史錨點），其內容修訂依 DEC-236 由 P1 在 `docs/vnext` 批次取代式整併；整併前，與 DEC-236 衝突處以 DEC-236 為產品目標、**不構成施工授權**（第 30 節末註記同）。
 - 新 UI 呈現規格＝`docs/vnext/PRESENTATION_CONTRACT_vNext_2026-10-29.md`（原則、Visual Budget、第一屏五問＋三層、主圖 header、下沉清單、metadata／status chips、三要素遷移、Missing 契約不變、UI 簡化不得減少的清單、IA、各頁方向）；其中頁內 L3 摺疊／「▸ 為什麼」等條文已 `SUPERSEDED / HISTORICAL — NOT ACTIVE`（S26，DEC-128），其餘（Visual Budget、五問、Missing、UI 簡化不得減少的清單）仍有效；對 Legacy／Old UI 不變。
 - **blueprint（`docs/vnext/d25_wireframes/*.html`）＝ Visual SSOT／visual acceptance baseline**（客戶 DEC-109 二十四；現行適用於 **Legacy New UI**）；`src/ui_v2/tokens.py` ＝實作 token 來源；色值衝突以 blueprint 為準、Phase 3 收斂（DEC-110 R15）；**客戶裁示色值除外**（CTA 主色、`--sig-neutral`／`-bg`；改否＝W1，`P1R-P3-WF-CUSTOMER-COLORS`）。**New UI2** 的視覺基準＝`NEWUI2_WIREFRAMES_2026-11-02.md` 的有效部分（扣除被取代的 `▸ L2／L3` 行）與 Active Contract（DEC-128）；`d25_wireframes/*.html` 內的 `<details>` 摺疊對 New UI2 **非 active**（版型另見第 25.1 節第 5 點 R1 補註）。
 - 呈現最高優先序：**圖表 > 數字 > 短句 > 長文字**；但 **Visual Priority does not mean Visual Quantity**；**Simple Decision Dashboard, not Report Wall and not Chart Wall**；**Presentation Simplification must never reduce AI Decision Context**（客戶原文）。
@@ -958,6 +962,8 @@ GitHub 實況 > code／tests 實際輸出 > 正式文件 > `docs/HANDOFF.md` > `
 9. **桌機 Account Area 與導覽（客戶 (14)，DEC-129；導覽版型由 DEC-142／DEC-146 取代）**：Account Area＝compact Login／Auth Status，現行置於頂部導覽（第一列 Active Sheet／右上帳號、第二列五頁，手機可橫向捲動（ChatGPT 設計解讀，非客戶逐字；DEC-146）；原桌機左側 Navigation Rail 與手機 ☰ Drawer 不再作新版正式呈現）；未登入「登入」＋「⬜ 尚未登入」，已登入「✅ 已登入」＋必要使用者識別＋登出入口；不算主頁、不增主導航項、⛔ 顯示 secret／credential、⛔ 從 URL／query 猜登入狀態；Authentication State 必須來自正式 auth contract（`ui2_account` 帳戶場景只是開發面 FAKE）。auth 架構本體屬 Opus 5.5＋High Gate。
 10. **舊 presentation 假設退出 Active，且 tests／guards 同步清除（客戶 (14) §2、§5）**：要求 L2／L3 必須顯示於四主頁、expander 必須存在、①～④ 題號可見、raw／完整 Missing 在主頁、與新導覽衝突的登入位置、「OneBrain 只能讀 UI slice」等敘述不得是有效規則。保護這些舊假設的測試斷言應移除／改寫為不強制舊行為，並以最新 contract assertion＋防復活 teeth（UI 未改前為 `xfail(strict=True)`）取代；⛔ 不得用 skip／xfail 隱藏資料／語意安全測試，⛔ 不放寬 DEC-124 三軸、G2／G2F／G4／G9、no-write、白名單不變量、禁用字樣。
 
+- 📌 **2026-12-06 R6 對映註記（DEC-236；本節舊文保留，不改；產品目標改讀，不是施工授權）**：(1) 第 2 點頁名「💼 持股」「🗂 資料」→目標「💼 持有」「🗂 資料與設定」（程式識別碼是否更名＝未定）；(2) 第 3 點「一般投資頁（📊 市場、🎯 標的、💼 持股、👤 我的）」之完整 L2／L3 不顯示原則不變；(3) 第 5 點完整資料診斷落點：「🗂 資料頁·資料健康度」→「資料與設定」**唯一**全站完整健康（DEC-142 已取代 👤 我的承載；DEC-236 另取代 DEC-177 的「完整資料健康度仍在 👤 我的」取向），各頁僅留數值旁必要來源／日期／缺值與健康入口；分層沿用 Level 1／2／3，新增**四軸**（取得完整度／正確性／新鮮度／OneBrain 分析完整度，加法於 Data State／Capability 兩軸，兩軸既有契約保留；「衝突」「未核權利」若需新列舉須過 DEC-124／FieldVM Gate）；(4) 第 7 點 OneBrain 位置：各投資頁主功能下方單一頁級分析（桌機頁底全寬），資料與設定頁**不呼叫投資 AI**；完整 Decision Digest 讀取原則不變；(5) 第 9 點導覽：桌機固定左導覽五頁、手機上方五格（取代頂部兩列／橫滑目標）；登入／Account Area 版型依其後修訂契約；(6) 第 5 點「稽核面（Audit／Digest Viewer／Rule Registry）保留在 👤」（GOV-B3-D8 audit-surface 子點）：**完整資料健康只在「資料與設定」**（DEC-236；不再掛 👤 我的）；稽核面本身（Audit／Digest Viewer／Rule Registry）的新落點 R6 未寫＝**未定（NV）**，本註記不移動它、舊文保留。以上皆須經原 amendment 程序與具名 Gate；舊 tests／guards 動到被釘文字時，同 PR 以標註方式修守衛、不得放寬。
+
 ## 第 31 節｜ChatGPT × Claude Code 最小重工責任分工（DEC-139；客戶 2026-11-05）
 
 > **適用與位階**：本節為客戶最新跨工具協作分工的入口索引，正式裁示見 `docs/DECISIONS.md` DEC-139。它不凌駕第 36～41 節（原 `CLAUDE.md`／`PROCESS.md`），也不自行給予任何產品碼、Auth、資料、Risk Cap、OneBrain 或新 Layout 施工授權。
@@ -1028,7 +1034,7 @@ GitHub 實況 > code／tests 實際輸出 > 正式文件 > `docs/HANDOFF.md` > `
 | 投資公式／Risk Cap／System Action、新資料源或授權、UI 版面變更、Gate 解除 | **不派任何 Agent 自行處理**；總管依本檔第 38 節（原 `CLAUDE.md` §-1.5）／第 4 節 Stop Gate 經 GPT 一次向客戶提出（c7439171240，先查已答；工程角色不直接向客戶出聲）A／B／C（正確性、風險、速度、Token）＋推薦＋最小變更範圍後停手 |
 | 跨類任務 | 總管拆分；各 Agent 只處理自己面向，不重疊 |
 
-2a. **UI Agent 的寫入與授權**：`stock-ui-ux` 定義**硬性不含寫入工具**。UI 實作須有客戶正式授權；授權後由總管另派一般實作 AI，並以 UI Agent 的 Forbidden／Escalation 為約束。⚠️ 這是撰寫組對客戶「預設唯讀；實作依正式授權」的解讀，**比客戶字面更保守**；客戶若要 UI Agent 可在授權下直接實作，另行裁示。**DEC-177 Q1～Q7「回覆前不寫 UI code」的具名適用範圍**（只限 🗂 資料新鮮度總覽，**不是**「新 UI 全案待客戶」，也不擴權）：後續有效裁示＝DEC-190（方案 C＋Q1＝A＋D-5，2026-11-18）、DEC-209（W3-P1「各項明細」客戶特定例外，2026-11-20；其客戶「同意」為 GPT 轉錄、非原生客戶留言）；其餘 Q 未見後續裁示者維持未裁示（NV＝未於 DECISIONS／#1199 查得），不得當成已核准。
+2a. **UI Agent 的寫入與授權**：`stock-ui-ux` 定義**硬性不含寫入工具**。UI 實作須有客戶正式授權；授權後由總管另派一般實作 AI，並以 UI Agent 的 Forbidden／Escalation 為約束。⚠️ 這是撰寫組對客戶「預設唯讀；實作依正式授權」的解讀，**比客戶字面更保守**；客戶若要 UI Agent 可在授權下直接實作，另行裁示。**DEC-177 Q1～Q7「回覆前不寫 UI code」的具名適用範圍**（只限 🗂 資料新鮮度總覽，**不是**「新 UI 全案待客戶」，也不擴權）：起點＝DEC-177（客戶 2026-11-12 裁示：A 首屏＋B 明細、允許最小 UI 第一版實作、不解除任何 Gate；決策單 Q1～Q7 另待裁示）；後續有效裁示＝DEC-190（方案 C＋Q1＝A＋D-5，2026-11-18）、DEC-209（W3-P1「各項明細」客戶特定例外，2026-11-20；其客戶「同意」為 GPT 轉錄、非原生客戶留言）；其餘 Q 未見後續裁示者維持未裁示（NV＝未於 DECISIONS／#1199 查得），不得當成已核准。
 3. **「按需」＝怎麼派，不是要不要派**：三個 Agent 預設不全數**派工**，依任務特徵挑選（三個 description 常駐父層 context，成本未量測，NOT VERIFIED，併入工作項 ⑧）；**不改**本檔第 37 節（原 `CLAUDE.md` §-2）派工規則（規則 1 已由第 37.9 節第 4 條〔原 §-2.T 第 4 條〕收斂：簡單任務總管直接施工、複雜任務才派子 Agent；規則 3／6 複驗不變）。重疊時順序：Data（事實）→ UI（呈現）→ 實作 → QA（最後、非作者）。
 4. **獨立性**：QA 不得驗收自己修改的檔案或自己派生之 Agent 的產出；同一 PR 至少兩組不同角度（例：事實查證／治理越權）——此為本檔第 37.3 節規則 4（原 `CLAUDE.md` §-2 規則 4），Agent 定義不取代它。CI 證據須對應 PR 當前 head SHA。
 5. **不得擴權**：三個 Agent 皆不含 Write／Edit／NotebookEdit／Agent 工具，不得由 Agent 定義取得任何新權限；與第 31 節（ChatGPT×Claude 分工）、第 31.2 節自主 merge 條件、第 32 節交接機制並存，互不取代。
@@ -1123,6 +1129,7 @@ GitHub 實況 > code／tests 實際輸出 > 正式文件 > `docs/HANDOFF.md` > `
 
 - **產品交付優先**（c7437441352）：派工與排序以 New UI2 五頁、OneBrain 四 Lens、M1–M7、合法真資料、正式 Cloud 的實際交付為第一優先；局部 HOLD 不凍結其他合法 READY。
 - **GPT 產品方向驗收**（c7438873523）：GPT 對 New UI2 五頁、OneBrain 四 Lens、Real Data First、正式 Cloud 主動做產品方向驗收；不取代非作者 O 或原具名獨立／真值／權利／金融語意／Cloud／merge Gate，不新增逐 PR 必等批准。
+- **R6 正式產品目標讀法**（客戶核准 CURRENT_TARGET R6，c7454799931；DEC-236）：上兩條所稱「New UI2 五頁」現行目標為📊市場／🎯標的／💼持有／👤我的／🗂資料與設定；股票保全 OneBrain 四 Lens（大盤、產業前瞻、持股健檢、反方風險）與市場／持股 Delta，各投資頁頁底單一頁級分析。R6 是產品目標、**不放行任何 Gate**；整理驗收達成後恢復產品優先的條件由 GPT 核對（現行暫時派工序見 36.7）。
 
 ### 36.9 V2 游標（原 Governance Sync「V2 游標」）
 
