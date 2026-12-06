@@ -18,7 +18,7 @@
 - 本檔**不改變任何既有治理或產品裁示**。對既有裁示的任何變更，都需要一筆**新的客戶 Decision**（追加於 `docs/DECISIONS.md`）。
 - 本檔不帶憲法效力的新增條文：凡寫「規則」者，都附 DEC 編號或既有錨點；附不出來源的一律不寫。
 - 📌 **2026-10-29 補註（append-only；上文一字未改；決策者 客戶（DEC-109）＋AI 總管讀法（DEC-110 R16））**：完整 SSOT 位階（規範軸與事實軸兩條）見**第 25 節**；Conversation 不是 SSOT、GitHub 是 durable memory 見**第 26 節**。
-- 📌 **授權依據（STK-GOV-SINGLE-SOURCE B3；2026-12-06）**：#1199 c7440766371（GPT 轉記：「本規範併入上述唯一 PROJECT_RULES.md」）、c7448108920（客戶：「對 那請執行」）、c7449467520（AI2 會話引述客戶原文；客戶本人收據 NV）；正式登錄：`docs/DECISIONS.md` DEC-__B3__（docs-only DEC）。
+- 📌 **授權依據（STK-GOV-SINGLE-SOURCE B3；2026-12-06）**：#1199 c7440766371（GPT 轉記：「本規範併入上述唯一 PROJECT_RULES.md」）、c7448108920（客戶：「對 那請執行」）、c7449467520（AI2 會話引述客戶原文；客戶本人收據 NV）；正式登錄：`docs/DECISIONS.md` DEC-235（docs-only DEC）。
 
 ### 0.2 射程
 
