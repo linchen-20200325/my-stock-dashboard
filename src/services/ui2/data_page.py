@@ -59,7 +59,6 @@ FRESHNESS_ITEM_LABELS: dict[str, str] = {
 # 明細列用的既有狀態字句（非新字串：全部是上方首屏計數列已在用的既有常數）。
 ITEM_TEXT_IN_RULE = _L_IN_RULE                       # 資料日在規則內
 ITEM_TEXT_STALE = _L_STALE                           # ⚠ 過期或可能已過期
-ITEM_TEXT_MISSING = _L_MISSING                       # ⬜ 資料未備
 ITEM_TEXT_UNAVAILABLE = _L_UNAVAILABLE               # 🔴 來源目前不可用或資料異常
 ITEM_ASOF_FMT = "資料日 {as_of}"
 

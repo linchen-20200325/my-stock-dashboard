@@ -10,7 +10,7 @@
 """
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from typing import Any
 
 from shared.ui2_contract.models import (
@@ -216,7 +216,3 @@ def build_page_vm(canonical: Spec, *, top_n: int | None = None, mode: str | None
         slice=PresentationSlice(top_n=top_n, visible_card_ids=visible, active_mode=active_mode),
         banner_text=banner,
     )
-
-
-def spec_list(items: Sequence[Spec]) -> list[dict]:
-    return [dict(i) for i in items]

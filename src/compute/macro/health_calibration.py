@@ -152,14 +152,6 @@ def ad_ratio_live_parity(twii_open: pd.Series, twii_close: pd.Series) -> pd.Seri
     return pd.Series(ratio, index=cl.index)
 
 
-def breadth_live_parity(twii_open: pd.Series, twii_close: pd.Series) -> pd.Series:
-    """`ad_ratio_live_parity` 的 5 日移動平均 = 與線上等價的 jqavg（旌旗指數）。"""
-    ar = ad_ratio_live_parity(twii_open, twii_close)
-    if ar.empty:
-        return ar
-    return ar.rolling(JQAVG_ROLLING_DAYS).mean()
-
-
 def breadth_from_twii(twii_close: pd.Series) -> pd.Series:
     """由 ^TWII 收盤序列重建 jqavg（大盤廣度 proxy）。
 
