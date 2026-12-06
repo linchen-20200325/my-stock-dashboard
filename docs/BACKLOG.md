@@ -3226,38 +3226,11 @@
 
 | PR | merge SHA | merged_at（UTC 日） | 內容（依 PR 標題摘要；細節以 PR 為準） |
 |---|---|---|---|
-| #1274 | `cb11dedb` | 2026-11-27 | docs：2026-11-23 A 永久交接 Resume Checkpoint（HANDOFF／BACKLOG append-only）；其含的 DEC-226／`PROJECT_RULES.md` 第 35 節已在 main（`docs/DECISIONS.md` 有 DEC-226） |
-| #1282 | `0ceeb971` | 2026-11-26 | New UI2：📊 市場頁尾「接入狀態」（Real Preview；B 線方案 A） |
-| #1283 | `343bd38b` | 2026-11-27 | 📊 市場 Real 日 K 加「期間」radio（20／60／120 日；預設 20） |
-| #1285 | `9cc92561` | 2026-11-27 | 刪除一次性 POC `scripts/poc_finmind_bulk.py`（R23.20 核准，單檔） |
-| #1286 | `9c508e3e` | 2026-11-27 | tests：D6 診斷頁防密鑰測試——結構化區分 widget ID（R23.21） |
-| #1287 | `b2e6fa50` | 2026-11-27 | docs：DEC-227／DEC-228 與 DEC-156 後續紀錄（R23.4 Q1＝A／Q2＝B；R20；append-only） |
-| #1288 | `da6f901f` | 2026-11-27 | 🎯 標的頁即時查一檔冷態不再重畫「查詢摘要」（方案 A） |
-| #1289 | `d90fd66b` | 2026-11-27 | M2 個股最新日 OHLCV L1 薄包裝（FinMind raw HTTP；離線假回應測試） |
-| #1290 | `4aa73d33` | 2026-11-27 | 個股研究事實前置 `build_stock_research_facts`（M2／M6 離線，未接線） |
-| #1291 | `a900903f` | 2026-11-28 | `stock_research_facts` 新增 `basis_verified` |
-| #1292 | `912e1fc9` | 2026-11-28 | M2 本機日 K CSV 純解析（fixture-only）＋ OHLCV 公開薄函式（R23.52 U3） |
-| #1293 | `4d1b250b` | 2026-11-28 | 財報證據 pack `financial_health_evidence`（M2／M6 離線，未接線） |
-| #1294 | `d3464065` | 2026-11-28 | `stock_research_facts` 數值安全（非有限／下溢中間值不得變偽 0；F1） |
-| #1295 | `b3dbe8aa` | 2026-11-28 | 財報證據 pack 重用引擎單位異常防線（#1293 SF-1）＋legacy 轉接責任文件化（SF-2） |
-| #1296 | `2b1d2a10` | 2026-11-29 | 財報期間轉接層 `financial_period_adapter`（離線，未接線） |
-| #1297 | `56a0d2f3` | 2026-11-28 | M2 本機日 K 檔查詢整合（L0 契約＋L3 `run_local_lookup`＋L5 入口＋shell／`app_ui2` opt-in；合成測試，非真資料） |
 | #1298 | `1e97a288` | 2026-11-30 | M2：TWSE 11549 → 單次 facts → 來源綁定研究證據（離線整合／原 Gate） |
 | #1299 | `b9d1ab2c` | 2026-12-01 | M2：MJ 財報證據成對映射＋11549 離線表快取＋有限等待 helper（離線、無 caller／UI／網路） |
 | #1300 | `bd2b356a` | 2026-12-01 | U3 財報證據 STALE 判定精確吸收（N1 局部 HOLD 已隔離） 〔2026-12-06 GitHub 實況註記（有意識的更新，不是漏刪；決策者 C1，依 AI2 STK-MEM-DEDUP 派工；FACT 部分＝D1 STK-ISSUE-SWEEP-1206 以 gh api 確定性複驗，#1199 c7453111990，base main 5d303b35）：本列所指工作之 merged PR／SHA＝#1300；bd2b356a。「已完成可結案」之語意判斷為 D1 單組推論，待複驗；本列原文與狀態不改。〕 |
-| #1301 | `9e890c06` | 2026-12-01 | M2：11549 使用者提交檔——薄入口精確表頭分流＋L0 來源文案（本機 opt-in，非 Cloud 交付） |
-| #1302 | `644b4a64` | 2026-12-02 | M3：本機 FinMind 帳號查一檔——事件式單次取數＋嚴格模式＋13 碼分態（本機 opt-in） |
-| #1303 | `7fd7450f` | 2026-12-02 | M3：本人 FinMind 憑證來源隔離啟動預檢（fail closed；僅證啟動當下） |
-| #1304 | `59ecdc42` | 2026-12-02 | M2：標的結果卡補顯 MA5／MA60／MA120／RSI14（既有純數值）＋單獨查詢旗標誤導修復（本機 opt-in） |
-| #1305 | `a4d8b866` | 2026-12-02 | S-1：標的結果卡新增第五格「乖離與RSI」（本機 opt-in） |
-| #1306 | `65320606` | 2026-12-02 | R23.159：TWSE 官方 OpenAPI 嚴格單次取數＋解析 L1 基礎件（FMTQIK／MI_5MINS_HIST；零 caller） |
-| #1308 | `a2bb6fae` | 2026-12-03 | No-Fake：產品可達 FAKE 清理（R23.177／R23.178）——入口一律 Real、夾具隔離、守衛補強、DEC-137 證據重測 |
-| #1310 | `021fa0b0` | 2026-12-03 | O-1a：大盤當日資料——承接 #1307＋整合 main＋L1 Y1／Y2／429 加固（相對 #1307 守衛零放寬） |
-| #1312 | `c5c7039a` | 2026-12-05 | M6：OneBrain Topic Lens Contract v0＋大盤 Lens 隔離構件（零 caller） |
-| #1314 | `6581bce8` | 2026-12-05 | P1-S1：官方 11672 FMTQIK 取得→存檔→讀取（producer／store／fact；dispatch-only；零 GET；不含 UI2 接線） |
-| #1316 | `6206da48` | 2026-12-05 | STK-PMI-NOTICE：新增台灣製造業 PMI 資料顯名 NOTICE（dataset 6100） |
-| #1317 | `0923d45b` | 2026-12-05 | STK-P1-PMI-PRODUCER：6100 PMI 官方快取 parser／store／producer／reader（無 HTTP） |
-| #1309 | `75f988cc` | 2026-12-06 | No-Fake S4（任務別名 **STK-NOFAKE-S4**）：舊 UI 假持股列／後備 2330／無來源示意數字＋校準腳本取消合成 fallback；非作者 QA PASS：O-1309 c7448093211 |
+
+> ↳ 已搬列（2026-12-06；STK-GOV-STATE-HOT-1 第二批；純搬移）：29 列已合併 PR 補登逐字搬至 `docs/archive/historical/BACKLOG_A_MERGED_PR_LEDGER_ROWS_2026-12-06.md`（每列錨點 `id=#PR號`；全體 sha256 `e3fbc5a5efd0fc19bc4c4f2466dfb847d215d395bdd7719053cce2ecff323f6f`）。已搬 PR：#1274、#1282、#1283、#1285、#1286、#1287、#1288、#1289、#1290、#1291、#1292、#1293、#1294、#1295、#1296、#1297、#1301、#1302、#1303、#1304、#1305、#1306、#1308、#1310、#1312、#1314、#1316、#1317、#1309。本表保留 #1298、#1299、#1300（含 Gate／HOLD／註記）。
 
 > ↳ 註記（📌 狀態更新，有意識的更新，不是漏刪；2026-12-05；決策者：治理 writer〔事實更新〕；既有列原文未改）：本檔 2026-11-25 段的 `GOV-DEC226-SYNC`／`GOV-HANDOFF-1125` 兩列寫「隨 #1274 提出、待合併」——**#1274 已於 2026-11-27 合併（`cb11dedb`）**，該兩列的「待完成」字樣降為歷史。同日期列的 `UI2-DATA-ITEMS-STALE-UNKNOWN` 已入庫（#1273→`f1be8cd3`）原註記不變。
 > ↳ 註記（同上）：**#1268**（OneBrain 持股 FAKE 示範 Stage2 A1 tests-only）與 **#1278**（G-F4 K2 `decision_digest.v2` tests-only 原型）於 2026-11-28（UTC）以 **closed／未合併**（`merged=false`）收口（#1268 closed_at 06:55:58Z；#1278 06:56:05Z）；舊段「仍 Draft」字樣降為歷史；關閉原因 GitHub API 不載，**本檔不推測（NV）**。
