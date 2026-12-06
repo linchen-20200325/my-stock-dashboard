@@ -1,0 +1,63 @@
+name: Merge Official TWSE Data PR (narrow auto-merge, DEC-231)
+
+# STK-TWSE-PR2：每日官方 TWSE 資料 PR 的「窄範圍自動合併」。授權脈絡見 docs/DECISIONS.md DEC-231（客戶 2026-12-05：只限每日證交所資料 PR、
+# 改動只限 data_cache/official/、CI 全綠時自動合併；程式碼與其他資料仍走原本驗收）。本檔本身屬程式變更，須走 PR＋非作者 QA＋同 head CI＋branch protection 才生效。
+#
+# ⚠️ C1（AI2 附加條件）：合併後**所有**觸發路徑一律 dry-run——下方 job 層 MERGE_LIVE 常數為 'false'，腳本只有在它恰為 'true' 且非 dry run 時才會 PUT merge。
+#    第一次真實排程 dry-run 的證據（dispatch run id、5 項 check 的 app id 與結論、mergeable_state）寫回 #1199 後，另開 1 行小 PR 才能改成 'true'。
+# ⚠️ 入口只信「每日 publisher 的排程 run、conclusion=success」；不使用 pull_request_target、不 checkout PR head、不執行 PR 內容、不下載 PR artifact。
+#    GitHub 對 workflow_run 事件的內容一律經 env 傳入腳本，不內插進 shell。只用 GITHUB_TOKEN，不建立也不使用 PAT。
+# ⚠️ 腳本內才是合併的白名單與驗證（唯一 PR、files API 完整分頁、路徑白名單、commit 作者、CI 五項、合併前重驗、sha 綁定 squash）；本檔只負責觸發與最小權限。
+
+on:
+  workflow_run:
+    workflows: ["Publish Official TWSE Daily (11672 FMTQIK + 11755)"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "dry run（預設 true：做全部讀取檢查＋dispatch CI＋輪詢，但不合併）。即使設為 false，若 job 層的合併開關常數不是 'true' 也不會合併。"
+        required: false
+        type: choice
+        options:
+          - 'true'
+          - 'false'
+        default: 'true'
+
+# 同時只跑一個；不取消進行中的（避免 CI 輪詢到一半被砍）。
+concurrency:
+  group: merge-official-twse-data-pr
+  cancel-in-progress: false
+
+jobs:
+  merge-official-twse-data-pr:
+    # D2：publisher 只有 success 才合併（403／429 拒絕日的帳本-only PR 不自動合併）；手動 dispatch 只准從 main 執行；
+    # workflow_run 另加純防禦條件：觸發的 run 必須來自本 repo（非 fork）。
+    if: ${{ (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'schedule' && github.event.workflow_run.head_repository.full_name == github.repository) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 110
+    permissions:
+      actions: write         # dispatch pr-check.yml（含輪詢 run／jobs；write 已含 read）
+      checks: read           # commits/{sha}/check-runs 交叉驗證
+      pull-requests: read    # PR／files／commits
+      contents: write        # PUT merge（sha 綁定 squash）與 update-branch
+    env:
+      # C1：合併開關。'false'＝一律 dry-run；改成 'true' 必須另開 1 行小 PR（同樣走非作者 QA＋CI），且需先有 dry-run 證據。
+      MERGE_LIVE: 'false'
+    steps:
+      - name: Checkout default branch (script only; PR head is never checked out)
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Validate, wait for CI and (only when live) merge the data PR
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT_NAME: ${{ github.event_name }}
+          DRY_RUN_INPUT: ${{ github.event.inputs.dry_run }}
+          WR_NAME: ${{ github.event.workflow_run.name }}
+          WR_EVENT: ${{ github.event.workflow_run.event }}
+          WR_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          WR_PATH: ${{ github.event.workflow_run.path }}
+        run: python3 scripts/merge_official_twse_data_pr.py
