@@ -1,5 +1,7 @@
 # New UI2 Audit／Acceptance Checklist
 
+> 📌 **2026-12-06 R6 錨點註記（STK-R6-INTEG；DEC-236（已合併，見 `docs/DECISIONS.md`；取代鏈以該條為準）；append-only，下文一字未動）**：本檔所述「四頁第一屏四問」（§3）與手機底部四格（W-1）為**歷史／回歸基線描述**，不是現行產品目標；現行目標＝CURRENT_TARGET R6（[#1199 c7454799931](https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7454799931)）的共同五頁（市場／標的／持有／我的／資料與設定）。R6 取代式整併見 [Active Presentation Contract §13](NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md)。R6 是目標層：**不放行任何 Gate、不宣稱 UI 已變更**。
+
 > ⛔ **SUPERSEDED / HISTORICAL — NOT ACTIVE（部分；DEC-128，客戶 2026-11-03）**：本檔下列範圍**已不是現行規則**——§15 C2「每頁 L1／L2／L3」口徑；§17「⛔ L2／L3 插隊」；§19 第 2 點「市場位階（📊 現在狀態＋L2 位階說明…）」中的 L2（S32）。新驗收項見本檔 §20（**未自勾**）。其餘驗收項仍有效。**現行唯一有效讀法**＝`docs/vnext/NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md` 與 `docs/DECISIONS.md` DEC-128；與本檔衝突時以該文件為準。**本檔其餘條文仍有效**；舊文一字未刪（歷史證據）；⛔ 不得依本檔被取代的範圍施工。（有意識的政策變更，不是漏刪；決策者 **客戶**（DEC-128）。）
 
 - **狀態**：**正式清單（客戶 2026-11-02 裁示 (6) 要求同步「Audit / Acceptance checklist」；逐字見 `docs/DECISIONS.md` DEC-123）；隨 #997 獨立稽核＋合併後生效。** 條目來源逐項標註；未標客戶原文者＝AI 總管內部自決（客戶可推翻）。
