@@ -1327,7 +1327,7 @@ DEC-086 規則已於 main，本表已落地。
 
 ### 原「現行接手」條（#1340 合併時內容）
 
-- **現行接手**：最新 AI2 接續卡 #1199 c7447378136 及其後 AI2 留言；main／PR／CI 一律 LIVE；持股本人操作見 `docs/vnext/UI2_1315_REAL_READ_PREREQUISITES_AND_OWNER_STEPS_DRAFT_2026-12-05.md` §4（10 步，以該檔為準）（草稿；依該檔前提提出）。 （舊原文：Git 歷史 `0ccec1a1:docs/archive/historical/CLAUDE_HISTORY_2026-11-12.md` L237–L238）
+- **現行接手**：最新 AI2 接續卡 #1199 c7447378136 及其後 AI2 留言；main／PR／CI 一律 LIVE；持股本人操作見 `docs/vnext/UI2_1315_REAL_READ_PREREQUISITES_AND_OWNER_STEPS_DRAFT_2026-12-05.md` §4（10 步，以該檔為準）（草稿；依該檔前提提出）。 [分冊 L237–L238](archive/historical/CLAUDE_HISTORY_2026-11-12.md#claude-hist-u5-11)
 
 ### 第 d 點更正（AI2 c7448937783 第 2 節「R-02 收口中」為誤記；R-02 已由 DEC-233 收口，G1 c7448974779）——被取代原句逐字
 

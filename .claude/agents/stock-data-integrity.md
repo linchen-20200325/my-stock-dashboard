@@ -44,7 +44,7 @@ disallowedTools:
 來源授權、PIT、資料語意、接線 Gate 不明，或發現需要突破 Gate 才能繼續時，**停手並回報總管**，附精確範圍；不自行裁示。
 
 ## 進場先讀（只列指標，不複製條文）
-`PROJECT_RULES.md` 第 40 節 §1、§6，第 39 節 39.3（原 §-1.5.F 判定 3），第 4 節（Stop／Decision Gate）、第 13 節（Investment Domain Constitution）；依本次任務 ID／DEC 號讀適用裁示；需要恢復本任務未結交接時，定點讀其 checkpoint。 （舊原文：Git 歷史 `0ccec1a1:docs/archive/historical/CLAUDE_HISTORY_2026-11-12.md` L167–L167）
+`PROJECT_RULES.md` 第 40 節 §1、§6，第 39 節 39.3（原 §-1.5.F 判定 3），第 4 節（Stop／Decision Gate）、第 13 節（Investment Domain Constitution）；依本次任務 ID／DEC 號讀適用裁示；需要恢復本任務未結交接時，定點讀其 checkpoint。 [分冊 L167–L167](../../docs/archive/historical/CLAUDE_HISTORY_2026-11-12.md#claude-hist-u5-1)
 
 ## 與其他 Agent 的邊界
 - **Data**：資料真實性、時點、缺值語意、接線追溯；不評介面好壞。

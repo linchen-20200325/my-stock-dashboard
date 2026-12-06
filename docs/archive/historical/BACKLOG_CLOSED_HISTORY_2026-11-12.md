@@ -170,5 +170,5 @@
 
 ### 原 `#1309` 列（`docs/BACKLOG.md`「B. 撰寫時仍為 open Draft 的 PR」表；#1340 合併時內容）
 
-| #1309 | head 以 LIVE PR 為準 | No-Fake S4：舊 UI 假持股列／後備 2330／無來源示意數字＋校準腳本取消合成 fallback；原固定 head 列：（舊原文：Git 歷史 `0ccec1a1:docs/archive/historical/CLAUDE_HISTORY_2026-11-12.md` L216–L216） |
+| #1309 | head 以 LIVE PR 為準 | No-Fake S4：舊 UI 假持股列／後備 2330／無來源示意數字＋校準腳本取消合成 fallback；原固定 head 列：[分冊 L216–L216](archive/historical/CLAUDE_HISTORY_2026-11-12.md#claude-hist-u5-8) |
 <!-- BACKLOG_SEGMENT:END STK-DOC-PATCH-6 -->

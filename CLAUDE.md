@@ -30,6 +30,8 @@
 
 歷史文件（`docs/DECISIONS.md`、`docs/archive/`、`docs/vnext/` 等）內的舊引用不改寫，依上表換算。
 
+B3 前兩檔完整原文（逐字、非現行）：`docs/archive/historical/CLAUDE_MD_PRE_B3_2026-12-06.md`、`docs/archive/historical/PROCESS_MD_PRE_B3_2026-12-06.md`。
+
 ## 不覆蓋
 
 本入口與 `PROJECT_RULES.md` 不一致時，**以 `PROJECT_RULES.md` 為準**。本入口不覆蓋產品藍圖、金融語意、資料權利、安全與既有 Gate；裁示原文只在 #1199。
