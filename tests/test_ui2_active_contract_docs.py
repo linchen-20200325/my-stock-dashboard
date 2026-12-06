@@ -142,10 +142,17 @@ def test_supersede_map_and_project_rules_section_30_are_wired():
     for n in range(1, 10):
         assert f"\n{n}. **" in sec, n
     assert ACTIVE_NAME in sec and "PROVISIONAL" in sec
-    # §24.2 舊判準：原文保留 + 刪除線 + 指向 DEC-128
-    assert "~~第一屏三層答不出＝FAIL（客戶原文）~~" in pr
-    i = pr.index("~~第一屏三層答不出＝FAIL（客戶原文）~~")
-    assert "DEC-128" in pr[i:i + 400]
+    # §24.2 舊判準：單一來源取代制後只留「現行讀法」——不得再被當成現行規則復活：
+    # 舊句仍在（限定為 Legacy／已被 DEC-128 取代）、不得退回劃線舊文，
+    # 且其後 400 字內須同時點明 DEC-128、「不是現行規則」、Legacy 與 Active Contract。
+    old = "第一屏三層答不出＝FAIL（客戶原文）"
+    assert old in pr and f"~~{old}~~" not in pr
+    i = pr.index(old)
+    near = pr[i:i + 400]
+    assert "DEC-128" in near
+    assert "不是現行規則" in near
+    assert "Legacy" in near
+    assert "NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md" in near
 
 
 # ---------------------------------------------------------------- (iii) 橫幅
