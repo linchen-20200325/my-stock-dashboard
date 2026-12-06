@@ -336,7 +336,7 @@ def check_contents(ctx: Ctx, files: list[dict], head_sha: str) -> dict[str, int]
             raise Stop("content_size_mismatch", f"{path}:{len(raw)}!={size}")
         try:
             json.loads(raw.decode("utf-8"))
-        except (UnicodeDecodeError, ValueError) as e:
+        except (UnicodeDecodeError, ValueError, RecursionError) as e:
             raise Stop("content_not_json", path) from e
         sizes[path] = size
     return sizes
@@ -403,7 +403,9 @@ def _runs_ids(ctx: Ctx) -> dict[int, dict]:
     branch = quote(BRANCH, safe="")
     data = ctx.get(f"/actions/workflows/{PR_CHECK_WORKFLOW}/runs?event=workflow_dispatch&branch={branch}&per_page=100")
     runs = data.get("workflow_runs") if isinstance(data, dict) else None
-    if not isinstance(runs, list) or data.get("total_count") != len(runs) or len(runs) >= 100:
+    # 不以「筆數 ≥100」停擺：該分支跨日重用、每次 dispatch 都留一筆；新 run 一定是最新的，必在第一頁，
+    # 而辨識只比較「dispatch 之前沒有、之後新增」的 id 集合（before／after 皆取同一頁）。
+    if not isinstance(runs, list):
         raise Stop("runs_list_shape")
     return {r["id"]: r for r in runs if isinstance(r, dict) and isinstance(r.get("id"), int)}
 
@@ -521,13 +523,14 @@ def run_flow(ctx: Ctx) -> dict:
     snap = snapshot_of(ctx, pr)
     updates = 0
     notes: list[str] = []
+    can_write = ctx.live and not ctx.dry_run                         # 只有 live 且非 dry run 才允許寫入 PR 分支（update-branch）或合併
     while True:
         ctx.evidence["head"] = snap["head"]
         behind = behind_by(ctx, snap["head"])
         ctx.evidence["behind_by"] = behind
         if behind > 0:
-            if not ctx.live:
-                notes.append(f"behind_by={behind}：non-live 不執行 update-branch（live 時會執行至多 {MAX_UPDATE_BRANCH} 次）")
+            if not can_write:
+                notes.append(f"behind_by={behind}：non-live／dry-run 不執行 update-branch（live 且非 dry run 時會執行至多 {MAX_UPDATE_BRANCH} 次）")
             elif updates >= MAX_UPDATE_BRANCH:
                 raise Stop("behind_after_update", f"behind_by={behind}")
             else:
@@ -554,10 +557,10 @@ def run_flow(ctx: Ctx) -> dict:
             behind2 = behind_by(ctx, post["head"])
             ctx.evidence["behind_by_after_ci"] = behind2
             if behind2 > 0:
-                if ctx.live and updates < MAX_UPDATE_BRANCH:
+                if can_write and updates < MAX_UPDATE_BRANCH:
                     snap = post
                     continue
-                if ctx.live:
+                if can_write:
                     raise Stop("base_moved_behind", f"behind_by={behind2}")
                 notes.append(f"CI 期間 main 前移且落後 {behind2}：live 時會 update-branch 並重跑 CI")
         break

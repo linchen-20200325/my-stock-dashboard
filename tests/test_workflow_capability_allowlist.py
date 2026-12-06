@@ -2,9 +2,10 @@
 
 背景：既有守衛只檢查「已登記在 CRONS 的 workflow」；一個「未入 CRONS、手動、帶 actions: write＋發布 helper＋merge PUT」的第三個 workflow
 在 PR2 之前 0 個守衛擋得住。本檔補上三條（對所有 .github/workflows/*.yml，去掉註解後判定）：
-  T1  任何 workflow 呼叫 `scripts/publish_data_pr.py` ⇒ 必須在 `CRONS`（才會受通用發布檢查）。
-  T2  任何 workflow 含 `actions: write`／`gh workflow`／`/dispatches`／`/merge`／`gh pr merge`／`merge_method` ⇒ 必須恰為 `merge_official_twse_data_pr.yml`。
-  T3  `workflow_run` 觸發只准該檔；`pull_request_target` 全 repo 禁用。
+  T1  任何 workflow 碼中出現 `publish_data_pr`（子字串；含 `-m scripts.publish_data_pr`、runpy）⇒ 必須在 `CRONS`（才會受通用發布檢查）。
+  T2  任何 workflow 含 `actions: write`／`write-all`／`gh workflow`／`/dispatches`／`/merge`／`gh pr merge`／`merge_method`／`mergePullRequest`／
+      `enablePullRequestAutoMerge`／`automerge`（不分大小寫）⇒ 必須恰為 `merge_official_twse_data_pr.yml`。
+  T3  `workflow_run` 只准該檔（任何寫法；`\bworkflow_run\b` 全字比對）；`pull_request_target` 全 repo 禁用。
 另：任何寫 `data_cache/official` 的 workflow 必須屬既有的 `OFFICIAL_PATH_PAIR`（merge 檔不寫資料、不在其中；它不含該路徑字面值）。
 純函式 `capability_violations({檔名: 內文})` 供負控以合成 workflow 文字餵入。
 """
@@ -17,7 +18,7 @@ import pytest
 from tests.test_cron_workflows_no_direct_push import CRONS, OFFICIAL_PATH_PAIR, WF
 
 MERGE_WORKFLOW = "merge_official_twse_data_pr.yml"
-PUBLISH_HELPER = "scripts/publish_data_pr.py"
+PUBLISH_HELPER = "publish_data_pr"        # 子字串比對：涵蓋 scripts/publish_data_pr.py、python -m scripts.publish_data_pr、runpy、cd scripts && …
 T2_PATTERNS = (
     r"\bactions:\s*write\b",
     r"\bgh\s+workflow\b",
@@ -25,6 +26,10 @@ T2_PATTERNS = (
     r"/merge\b",
     r"\bgh\s+pr\s+merge\b",
     r"\bmerge_method\b",
+    r"\bwrite-all\b",                 # 任何層級的 permissions: write-all
+    r"mergePullRequest",               # GraphQL 合併
+    r"enablePullRequestAutoMerge",     # GraphQL 啟用 auto-merge
+    r"(?i)automerge",                  # 第三方 automerge action／腳本
 )
 
 
@@ -43,7 +48,7 @@ def capability_violations(workflows: dict[str, str]) -> list[str]:
         for pat in T2_PATTERNS:
             if re.search(pat, code) and name != MERGE_WORKFLOW:
                 out.append(f"T2 {name}: 含合併／dispatch 能力 {pat!r}，只有 {MERGE_WORKFLOW} 可以")
-        if re.search(r"^  workflow_run:", code, re.M) and name != MERGE_WORKFLOW:
+        if re.search(r"\bworkflow_run\b", code) and name != MERGE_WORKFLOW:       # 任何寫法（block／flow／quoted／深縮排）一律違規
             out.append(f"T3 {name}: workflow_run 觸發只准 {MERGE_WORKFLOW}")
         if re.search(r"\bpull_request_target\b", code):
             out.append(f"T3 {name}: pull_request_target 全 repo 禁用")
@@ -167,3 +172,72 @@ def test_negative_control_writing_official_data_from_a_new_workflow_is_caught():
 def test_comments_alone_never_trip_or_hide_the_checks():
     name = "update_sector_flow.yml"
     assert capability_violations(_with(name, BASE[name] + "# actions: write gh workflow /dispatches /merge pull_request_target\n")) == []
+
+
+# ─────────────────────────── 修正輪 MF-2：旁路樣本（O1 QA #1199 c7452123644） ───────────────────────────
+#: O 的旁路：flow 式 `on:`＋`workflow_run`＋`permissions: write-all`（舊版 T2 只認字面 `actions: write`、T3 只認行首 `  workflow_run:`）。
+O_BYPASS = """name: bypass
+on: {workflow_run: {workflows: [x], types: [completed]}}
+permissions: write-all
+jobs:
+  j:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo hi
+"""
+
+BYPASS_SAMPLES = {
+    "T3 O's flow-style on + workflow_run": (O_BYPASS, ("T3", "T2")),
+    "T3 flow list": ("name: b\non: [workflow_run, push]\njobs: {}\n", ("T3",)),
+    "T3 flow mapping inline": ("name: b\non: {workflow_run: {}}\njobs: {}\n", ("T3",)),
+    "T3 nested deeper indent": ("name: b\non:\n    workflow_run:\n      types: [completed]\njobs: {}\n", ("T3",)),
+    "T3 quoted key": ("name: b\non:\n  'workflow_run':\n    types: [completed]\njobs: {}\n", ("T3",)),
+    "T2 write-all": ("name: b\non: push\npermissions: write-all\njobs: {}\n", ("T2",)),
+    "T2 write-all in job permissions": ("name: b\non: push\njobs:\n  j:\n    permissions: write-all\n    runs-on: x\n    steps: []\n", ("T2",)),
+    "T2 graphql mergePullRequest": ("name: b\non: push\njobs:\n  j:\n    runs-on: x\n    steps:\n      - run: gh api graphql -f query='mutation { mergePullRequest(input: {}) { clientMutationId } }'\n", ("T2",)),
+    "T2 graphql enablePullRequestAutoMerge": ("name: b\non: push\njobs:\n  j:\n    runs-on: x\n    steps:\n      - run: gh api graphql -f query='mutation { enablePullRequestAutoMerge(input: {}) { clientMutationId } }'\n", ("T2",)),
+    "T2 third-party automerge action": ("name: b\non: push\njobs:\n  j:\n    runs-on: x\n    steps:\n      - uses: pascalgn/automerge-action@v0.16.4\n", ("T2",)),
+    "T2 AutoMerge casing": ("name: b\non: push\njobs:\n  j:\n    runs-on: x\n    steps:\n      - uses: someone/AutoMerge@v1\n", ("T2",)),
+    "T1 python -m scripts.publish_data_pr": ("name: b\non: push\njobs:\n  j:\n    runs-on: x\n    steps:\n      - run: python -m scripts.publish_data_pr --job x --paths y --commit-msg m\n", ("T1",)),
+    "T1 runpy": ("name: b\non: push\njobs:\n  j:\n    runs-on: x\n    steps:\n      - run: python -c \"import runpy; runpy.run_module('scripts.publish_data_pr', run_name='__main__')\"\n", ("T1",)),
+    "T1 runpy run_path": ("name: b\non: push\njobs:\n  j:\n    runs-on: x\n    steps:\n      - run: python -c \"import runpy; runpy.run_path('scripts/publish_data_pr.py')\"\n", ("T1",)),
+    "T1 relative cd": ("name: b\non: push\njobs:\n  j:\n    runs-on: x\n    steps:\n      - run: cd scripts && python publish_data_pr.py --job x\n", ("T1",)),
+}
+
+
+@pytest.mark.parametrize("label", sorted(BYPASS_SAMPLES))
+def test_mf2_every_bypass_sample_is_caught_by_the_intended_check(label):
+    text, tags = BYPASS_SAMPLES[label]
+    v = capability_violations(_with("evil.yml", text))
+    for tag in tags:
+        assert any(x.startswith(tag) and "evil.yml" in x for x in v), (label, tag, v)
+
+
+def test_mf2_the_same_samples_are_clean_when_placed_in_comments_only():
+    for label, (text, _) in BYPASS_SAMPLES.items():
+        commented = "\n".join("# " + ln for ln in text.splitlines()) + "\n"
+        assert capability_violations(_with("evil.yml", commented)) == [], label
+
+
+def test_mf2_os_bypass_is_red_and_the_merge_workflow_itself_is_still_allowed():
+    assert capability_violations(_with("evil.yml", O_BYPASS))
+    assert capability_violations(BASE) == []
+
+
+def test_mf2_workflow_run_in_the_merge_workflow_is_the_only_allowed_one():
+    renamed = {("zz_" + n if n == MERGE_WORKFLOW else n): t for n, t in BASE.items()}
+    assert any(x.startswith("T3") for x in capability_violations(renamed))
+    for n, t in BASE.items():
+        if n != MERGE_WORKFLOW:
+            assert not re.search(r"\bworkflow_run\b", _code(t)), n
+
+
+def test_mf2_scan_of_every_existing_workflow_has_no_false_positive():
+    """修後對 repo 全部現有 workflow 掃描：新 regex 不得誤紅（若誤判，須回報而不是放寬）。"""
+    wfs = real_workflows()
+    assert len(wfs) >= 10 and capability_violations(wfs) == []
+    for n, t in wfs.items():
+        c = _code(t)
+        for pat in (r"\bwrite-all\b", r"mergePullRequest", r"enablePullRequestAutoMerge", r"(?i)automerge", r"\bworkflow_run\b"):
+            assert (n == MERGE_WORKFLOW and pat == r"\bworkflow_run\b") or not re.search(pat, c), (n, pat)
+        assert ("publish_data_pr" in c) == (n in CRONS), n

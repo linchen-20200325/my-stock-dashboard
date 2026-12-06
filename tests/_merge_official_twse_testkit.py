@@ -44,15 +44,22 @@ def sha_of(i: int) -> str:
     return f"{i:040x}"
 
 
+class RunawayLoop(RuntimeError):
+    """FakeClock 的保險絲：睡眠次數超過上限＝腳本出現失控迴圈（突變負控以此偵測，不靠 OOM／無窮迴圈）。"""
+
+
 class FakeClock:
-    def __init__(self) -> None:
+    def __init__(self, max_sleeps: int = 3000) -> None:
         self.t = 1000.0
         self.slept: list[float] = []
+        self.max_sleeps = max_sleeps
 
     def now(self) -> float:
         return self.t
 
     def sleep(self, s: float) -> None:
+        if len(self.slept) >= self.max_sleeps:
+            raise RunawayLoop(f"more than {self.max_sleeps} sleeps")
         self.slept.append(s)
         self.t += s
 
@@ -121,6 +128,13 @@ class FakeGh:
         self.update_branch_conflict = False
         self.update_changes_head = True
         self.merge_response: Any = None
+        # 以 ref／sha 區分內容的模式（負控用）：True＝contents 對「不是 head 的 ref」回 main_contents、check-runs 對「不是 head 的 sha」回全綠；
+        # False（預設）＝腳本對非 head 的 ref／sha 發出請求就是 AssertionError（MF-1：D10 必須驗 PR head 上的內容）。
+        self.serve_by_ref = False
+        self.main_contents: dict[str, bytes] = {}
+        self.head_check_conclusions: dict[str, str] = {}   # 只影響 head 的 check-run conclusion（job 仍全綠）
+        self.extra_check_runs: list[dict] = []
+        self.completed_overrides: dict[str, Any] = {}      # run 完成時才套上的欄位（例：run_attempt 被 re-run 改成 2）
 
     # ── 劇本建構 ──
     @staticmethod
@@ -188,7 +202,12 @@ class FakeGh:
             path = pth[len("/contents/"):]
             if path in self.content_overrides:
                 return self.content_overrides[path]
-            raw = self.contents[path]
+            ref = q.get("ref")
+            if ref != self.head:
+                assert self.serve_by_ref, ("contents must be read at the PR head SHA", ref, self.head)
+                raw = self.main_contents.get(path, b"[]")
+            else:
+                raw = self.contents[path]
             return {"type": "file", "encoding": "base64", "size": len(raw), "content": base64.b64encode(raw).decode()}
         if pth == "/git/ref/heads/main":
             return {"object": {"sha": self.main_sha}}
@@ -207,14 +226,19 @@ class FakeGh:
             if self.run_polls[rid] >= self.run_polls_needed:
                 self.runs[rid]["status"] = "completed"
                 self.runs[rid]["conclusion"] = "success"
+                self.runs[rid].update(self.completed_overrides)
             return dict(self.runs[rid])
         m = re.fullmatch(r"/actions/runs/(\d+)/jobs", pth)
         if m:
             jobs = self._jobs()
             return {"total_count": len(jobs), "jobs": jobs}
-        m = re.fullmatch(r"/commits/([0-9a-f]{40})/check-runs", pth)
+        m = re.fullmatch(r"/commits/([^/]+)/check-runs", pth)
         if m:
-            crs = self._check_runs()
+            if m.group(1) != self.head:
+                assert self.serve_by_ref, ("check-runs must be read at the PR head SHA", m.group(1), self.head)
+                crs = self._check_runs(green=True)
+            else:
+                crs = self._check_runs()
             return {"total_count": len(crs), "check_runs": crs}
         raise AssertionError(("unexpected GET", pth))
 
@@ -229,15 +253,18 @@ class FakeGh:
     def _suite(self) -> int:
         return self.runs[self.last_polled]["check_suite_id"] if self.runs else SUITE_BASE
 
-    def _check_runs(self) -> list[dict]:
+    def _check_runs(self, green: bool = False) -> list[dict]:
         out = []
         for i, name in enumerate(M.REQUIRED_CHECKS):
             if name in self.drop_check_runs:
                 continue
-            out.append({"id": 100 + i, "name": name, "status": "completed", "conclusion": self.job_conclusions.get(name, "success"),
+            concl = "success" if green else self.head_check_conclusions.get(name, self.job_conclusions.get(name, "success"))
+            out.append({"id": 100 + i, "name": name, "status": "completed", "conclusion": concl,
                         "app": {"id": self.check_app_id.get(name, M.GITHUB_ACTIONS_APP_ID)},
                         "check_suite": {"id": self.check_suite_override.get(name, self._suite())}})
-        return out
+        extras = [] if green else [{"id": 900 + i, "status": "completed", "conclusion": "success", "app": {"id": M.GITHUB_ACTIONS_APP_ID},
+                                    "check_suite": {"id": self._suite()}, **e} for i, e in enumerate(self.extra_check_runs)]
+        return out + extras
 
     def _post(self, pth: str, fields: dict | None) -> Any:
         assert pth == f"/actions/workflows/{M.PR_CHECK_WORKFLOW}/dispatches", pth
@@ -282,9 +309,10 @@ def dispatch_env(dry_run: str = "false", **over: str) -> dict[str, str]:
     return env
 
 
-def run_main(gh: FakeGh, env: dict[str, str] | None = None, mod: types.ModuleType | None = None) -> tuple[int, list[str], FakeClock]:
+def run_main(gh: FakeGh, env: dict[str, str] | None = None, mod: types.ModuleType | None = None,
+             clock: FakeClock | None = None) -> tuple[int, list[str], FakeClock]:
     mod = mod or M
-    clock = FakeClock()
+    clock = clock or FakeClock()
     lines: list[str] = []
     rc = mod.main(gh=gh, env=env if env is not None else wr_env(), clock=clock, out=lines.append)
     return rc, lines, clock

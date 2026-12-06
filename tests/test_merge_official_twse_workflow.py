@@ -20,9 +20,11 @@ PUBLISHER_FILE = "publish_official_twse_daily.yml"
 EXPECTED_MERGE_LIVE = "false"
 
 EXPECTED_IF = ("${{ (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || "
-               "(github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'schedule') }}")
+               "(github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'schedule' && "
+               "github.event.workflow_run.head_repository.full_name == github.repository) }}")
 EXPECTED_PERMISSIONS = [("actions", "write"), ("checks", "read"), ("pull-requests", "read"), ("contents", "write")]
-WR_FIELDS_ALLOWED = {"name", "event", "conclusion", "path"}
+WR_FIELDS_ALLOWED = {"name", "event", "conclusion", "path"}            # 傳進腳本 env 的欄位（嚴格）
+WR_FIELDS_IN_IF = {"conclusion", "event", "head_repository"}            # job `if` 另用的欄位（R7：純防禦的非 fork 條件）
 STEP_ENV_EXPECTED = {
     "GH_TOKEN": "${{ secrets.GITHUB_TOKEN }}",
     "EVENT_NAME": "${{ github.event_name }}",
@@ -131,8 +133,18 @@ def violations(text: str, *, publisher_text: str | None = None) -> list[str]:
     if step_env(code) != STEP_ENV_EXPECTED:
         out.append(f"步驟 env 必須恰為 {sorted(STEP_ENV_EXPECTED)}，實際 {step_env(code)}")
     fields = set(re.findall(r"github\.event\.workflow_run\.([A-Za-z_]+)", code))
-    if fields != WR_FIELDS_ALLOWED:
-        out.append(f"workflow_run.* 欄位必須恰為 {sorted(WR_FIELDS_ALLOWED)}，實際 {sorted(fields)}")
+    if fields != WR_FIELDS_ALLOWED | WR_FIELDS_IN_IF:
+        out.append(f"workflow_run.* 欄位必須恰為 {sorted(WR_FIELDS_ALLOWED | WR_FIELDS_IN_IF)}，實際 {sorted(fields)}")
+    env_fields = set(re.findall(r"github\.event\.workflow_run\.([A-Za-z_]+)", "\n".join(step_env(code).values())))
+    if env_fields != WR_FIELDS_ALLOWED:
+        out.append(f"傳進腳本 env 的 workflow_run.* 欄位必須恰為 {sorted(WR_FIELDS_ALLOWED)}，實際 {sorted(env_fields)}")
+    if re.findall(r"^        default:[ \t]*(.*?)[ \t]*$", code, re.M) != ["'true'"]:
+        out.append("workflow_dispatch 的 dry_run 輸入 default 必須是 'true'")
+    if re.findall(r"^    runs-on:[ \t]*(.*?)[ \t]*$", code, re.M) != ["ubuntu-latest"]:
+        out.append("runs-on 必須恰為 ubuntu-latest（不得 self-hosted）")
+    job_env = re.search(r"^    env:[ \t]*\n((?:      [A-Za-z_]+:.*\n)+)", code, re.M)
+    if not job_env or re.findall(r"^      ([A-Za-z_]+):", job_env.group(1), re.M) != ["MERGE_LIVE"]:
+        out.append("job 層 env 必須只有 MERGE_LIVE 一個鍵")
     if set(re.findall(r"secrets\.([A-Za-z_]+)", code)) != {"GITHUB_TOKEN"}:
         out.append("只准 secrets.GITHUB_TOKEN（不得有 PAT 或其他 secrets）")
     if re.search(r"(?i)\bPAT\b|personal[_ -]?access|GH_PAT|\bapp[_-]?id\b|private[_-]?key", code):
@@ -208,6 +220,13 @@ MUTATIONS = {
     "if drops success": lambda t: _replace_once(t, " && github.event.workflow_run.conclusion == 'success'", ""),
     "if drops schedule": lambda t: _replace_once(t, " && github.event.workflow_run.event == 'schedule'", ""),
     "if drops main-only dispatch": lambda t: _replace_once(t, " && github.ref == 'refs/heads/main'", ""),
+    "if drops fork guard (R7)": lambda t: _replace_once(t, " && github.event.workflow_run.head_repository.full_name == github.repository", ""),
+    "if fork guard inverted (R7)": lambda t: _replace_once(t, "head_repository.full_name == github.repository", "head_repository.full_name != github.repository"),
+    "runs-on self-hosted (R6)": lambda t: _replace_once(t, "runs-on: ubuntu-latest", "runs-on: self-hosted"),
+    "runs-on list (R6)": lambda t: _replace_once(t, "runs-on: ubuntu-latest", "runs-on: [self-hosted, linux]"),
+    "job env extra key (R6)": lambda t: _replace_once(t, "      MERGE_LIVE: 'false'\n", "      MERGE_LIVE: 'false'\n      EXTRA_FLAG: 'x'\n"),
+    "job env extra key before (R6)": lambda t: _replace_once(t, "      MERGE_LIVE: 'false'\n", "      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n      MERGE_LIVE: 'false'\n"),
+    "dry_run default false (R6)": lambda t: _replace_once(t, "        default: 'true'", "        default: 'false'"),
     "merge live true": lambda t: _replace_once(t, "MERGE_LIVE: 'false'", "MERGE_LIVE: 'true'"),
     "merge live unquoted": lambda t: _replace_once(t, "MERGE_LIVE: 'false'", "MERGE_LIVE: false"),
     "merge live moved to step env": lambda t: _replace_once(t, "          WR_PATH: ${{ github.event.workflow_run.path }}\n", "          WR_PATH: ${{ github.event.workflow_run.path }}\n          MERGE_LIVE: 'false'\n"),

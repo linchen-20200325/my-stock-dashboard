@@ -32,8 +32,9 @@ concurrency:
 
 jobs:
   merge-official-twse-data-pr:
-    # D2：publisher 只有 success 才合併（403／429 拒絕日的帳本-only PR 不自動合併）；手動 dispatch 只准從 main 執行。
-    if: ${{ (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'schedule') }}
+    # D2：publisher 只有 success 才合併（403／429 拒絕日的帳本-only PR 不自動合併）；手動 dispatch 只准從 main 執行；
+    # workflow_run 另加純防禦條件：觸發的 run 必須來自本 repo（非 fork）。
+    if: ${{ (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'schedule' && github.event.workflow_run.head_repository.full_name == github.repository) }}
     runs-on: ubuntu-latest
     timeout-minutes: 110
     permissions:

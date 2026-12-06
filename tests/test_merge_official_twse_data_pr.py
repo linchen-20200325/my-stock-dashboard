@@ -10,7 +10,7 @@ import re
 import pytest
 
 from tests._merge_official_twse_testkit import (
-    HEAD, HEAD2, MAIN, MAIN2, NUMBER, ROOT, FakeGh, M, dispatch_env, load_module, make_commit, run_main, sha_of, wr_env,
+    HEAD, HEAD2, MAIN, MAIN2, NUMBER, ROOT, FakeClock, FakeGh, M, RunawayLoop, dispatch_env, load_module, make_commit, run_main, sha_of, wr_env,
 )
 
 GhError = M.GhError
@@ -723,6 +723,36 @@ def _two_runs(gh: FakeGh) -> None:
     gh.dispatch_creates = 2
 
 
+def _head_content_differs(gh: FakeGh) -> None:
+    """MF-1：PR head 上的檔案不是 JSON，但 main 上同名檔案是合法 JSON；只有「在 head SHA 上讀內容」才會擋下。"""
+    gh.serve_by_ref = True
+    name = gh.files[0]["filename"]
+    gh.contents[name] = b"<html>not json at head"
+    gh.main_contents[name] = b"[]"
+
+
+def _head_checks_red_main_green(gh: FakeGh) -> None:
+    """MF-1：head 上的 ui2-browser-gate check-run 是 failure（job 仍回報 success）；其他 sha 的 check-runs 全綠。只有「查 head SHA 的 check-runs」才會擋下。"""
+    gh.serve_by_ref = True
+    gh.head_check_conclusions["ui2-browser-gate"] = "failure"
+
+
+def _attempt_bumped_on_completion(gh: FakeGh) -> None:
+    gh.completed_overrides = {"run_attempt": 2}
+
+
+def _dup_check_run(gh: FakeGh) -> None:
+    gh.extra_check_runs = [{"name": "ui2-browser-gate", "conclusion": "failure"}]
+
+
+def _unlinked_evil_email(gh: FakeGh) -> None:
+    gh.commits = [make_commit(sha_of(1), author=None, committer=None, name=M.BOT_NAME, email="mallory@example.com")]
+
+
+def _unlinked_wrong_name(gh: FakeGh) -> None:
+    gh.commits = [make_commit(sha_of(1), author=None, committer=None, name="Mallory", email=M.BOT_EMAIL_HELPER)]
+
+
 MUTATIONS = [
     ("prefix gate", [("if not isinstance(p, str) or not p.startswith(PATH_PREFIX):", "if not isinstance(p, str):"),
                      ("rest = p[len(PATH_PREFIX):]", "rest = p[20:]")], _bad_prefix),
@@ -744,6 +774,14 @@ MUTATIONS = [
     ("check-run app gate", [("if (cr.get(\"app\") or {}).get(\"id\") != GITHUB_ACTIONS_APP_ID:", "if False:")], _wrong_app),
     ("check-run suite binding", [('(c.get("check_suite") or {}).get("id") == suite', "True")], _wrong_suite),
     ("new-run uniqueness", [("if len(new) >= 2:", "if False:"), ("if again.keys() != new.keys():", "if False:"), ("if len(new) != 1:", "if len(new) < 1:")], _two_runs),
+    ("MF-1 contents read at head (ref=main)", [("?ref={head_sha}", "?ref=main")], _head_content_differs),
+    ("MF-1 contents read without ref", [("?ref={head_sha}", "")], _head_content_differs),
+    ("MF-1 check-runs of the zero sha", [('f"/commits/{head_sha}/check-runs"', 'f"/commits/{\'0\' * 40}/check-runs"')], _head_checks_red_main_green),
+    ("MF-1 check-runs of main", [('f"/commits/{head_sha}/check-runs"', 'f"/commits/main/check-runs"')], _head_checks_red_main_green),
+    ("R5 second run verification after completion", [("_verify_run(ctx, run, head_sha)", "None")], _attempt_bumped_on_completion),
+    ("R5 exactly-one check-run per name", [("if len(crs) != 1 or not isinstance(suite, int):", "if len(crs) < 1 or not isinstance(suite, int):")], _dup_check_run),
+    ("R5 unlinked author email check", [("and email in BOT_EMAILS", "")], _unlinked_evil_email),
+    ("R5 unlinked author name check", [("user is None and name == BOT_NAME", "user is None")], _unlinked_wrong_name),
 ]
 
 
@@ -806,7 +844,7 @@ def test_negative_control_trigger_gates(label, repl, over):
 
 
 def test_negative_control_update_branch_limit():
-    # 把上限拿掉：更新後仍落後時，突變版會再更新第二次（原版只允許 1 次）
+    """更新後 main 又前移而仍落後：原版在第 1 次更新後停止（behind_after_update）；上限放大的突變版會再 update-branch 第 2 次。"""
     mod = load_module([("MAX_UPDATE_BRANCH = 1", "MAX_UPDATE_BRANCH = 5")])
 
     def build() -> FakeGh:
@@ -822,14 +860,10 @@ def test_negative_control_update_branch_limit():
         gh._put = put
         return gh
     g_orig, g_mut = build(), build()
-    run_main(g_orig)
-    # 第二次 update-branch 的 expected_head_sha 斷言（FakeGh 內）會因 head 已是 HEAD2 而通過；以呼叫次數區分
-    try:
-        run_main(g_mut, mod=mod)
-    except AssertionError:
-        pass
-    assert g_orig.count("PUT", r"/update-branch") == 1
-    assert g_mut.count("PUT", r"/update-branch") >= 2
+    rc, lines, _ = run_main(g_orig)
+    assert rc == 1 and stopped_reason(lines) == "behind_after_update" and g_orig.count("PUT", r"/update-branch") == 1
+    run_main(g_mut, mod=mod)                                           # 不吞例外：FakeGh 對第 2 次 update 並不會 raise
+    assert g_mut.count("PUT", r"/update-branch") >= 2 and not merged(g_mut)
 
 
 # ─────────────────────────── drift：常數與其他檔案一致 ───────────────────────────
@@ -979,3 +1013,142 @@ def test_cli_entrypoint_rejects_a_bad_trigger_without_touching_gh_and_writes_the
     assert p.returncode == 1 and "trigger_event_name" in p.stdout
     text = summary.read_text(encoding="utf-8")
     assert "依 DEC-231" in text and "stopped" in text
+
+
+# ─────────────────────────── 修正輪（O1 QA #1199 c7452123644）：MF-1／R1／R2／R3／R6 ───────────────────────────
+@pytest.mark.parametrize("repl", [
+    [("?ref={head_sha}", "?ref=main")],
+    [("?ref={head_sha}", "")],
+    [('f"/commits/{head_sha}/check-runs"', 'f"/commits/{\'0\' * 40}/check-runs"')],
+    [('f"/commits/{head_sha}/check-runs"', 'f"/commits/main/check-runs"')],
+], ids=["contents-ref-main", "contents-no-ref", "check-runs-zero-sha", "check-runs-main"])
+def test_mf1_strict_fake_turns_red_when_the_script_reads_anything_but_the_head(repl):
+    """MF-1：FakeGh 預設嚴格——對非 head 的 ref／sha 發請求就是 AssertionError；原版 0 次，三種（四個）突變版全紅。"""
+    gh = good()
+    assert run_main(gh)[0] == 0 and merged(gh)
+    gh2 = good()
+    with pytest.raises(AssertionError):
+        run_main(gh2, mod=load_module(repl, name="mut_mf1"))
+
+
+def test_mf1_every_contents_and_check_runs_request_uses_the_head_sha_even_after_update_branch():
+    gh = good()
+    gh.behind = 2
+    run_main(gh)
+    assert gh.head == HEAD2
+    reads = [p for m, p, _ in gh.calls if m == "GET" and ("/contents/" in p or "/check-runs" in p)]
+    assert reads and all(p.endswith(f"?ref={HEAD}") or p.endswith(f"?ref={HEAD2}") or f"/commits/{HEAD2}/check-runs" in p for p in reads), reads
+    assert not any("ref=main" in p for p in reads)
+
+
+# R1：dry_run 下絕不 update-branch（即使 MERGE_LIVE='true'）
+def test_r1_live_plus_dry_run_never_updates_the_branch_and_never_merges():
+    gh = good()
+    gh.behind = 3
+    rc, lines, _ = run_main(gh, dispatch_env("true"))            # MERGE_LIVE=true、dry_run 輸入 true
+    assert rc == 0 and not merged(gh)
+    assert gh.count("PUT", r".") == 0 and "behind_by=3" in "\n".join(lines)
+
+
+def test_r1_live_and_not_dry_run_still_updates_the_branch_once():
+    gh = good()
+    gh.behind = 3
+    assert run_main(gh, dispatch_env("false"))[0] == 0
+    assert gh.count("PUT", r"/update-branch") == 1 and merged(gh)
+
+
+def test_r1_base_moving_during_ci_with_dry_run_is_only_recorded():
+    gh = good()
+
+    def hook(g, m, p, f):
+        if m == "GET" and re.search(r"/actions/runs/\d+/jobs", p) and g.main_sha == MAIN:
+            g.main_sha = MAIN2
+            g.behind = 1
+    gh.hooks.append(hook)
+    rc, lines, _ = run_main(gh, dispatch_env("true"))
+    assert rc == 0 and gh.count("PUT", r".") == 0 and "behind_by_after_ci" in "\n".join(lines)
+
+
+@pytest.mark.parametrize("label,repl", [
+    ("initial update gate", [("if not can_write:", "if not ctx.live:")]),
+    ("post-CI update gate", [("if can_write and updates < MAX_UPDATE_BRANCH:", "if ctx.live and updates < MAX_UPDATE_BRANCH:"),
+                             ("if can_write:\n                    raise Stop", "if ctx.live:\n                    raise Stop")]),
+])
+def test_r1_negative_control_mutants_do_update_the_branch_under_dry_run(label, repl):
+    mod = load_module(repl, name="mut_r1")
+    gh = good()
+    gh.behind = 3
+    if label == "post-CI update gate":
+        gh.behind = 0
+
+        def hook(g, m, p, f):
+            if m == "GET" and re.search(r"/actions/runs/\d+/jobs", p) and g.main_sha == MAIN:
+                g.main_sha = MAIN2
+                g.behind = 1
+        gh.hooks.append(hook)
+    run_main(gh, dispatch_env("true"), mod=mod)
+    if label == "post-CI update gate":                                       # 突變版誤入「更新後重跑」分支：CI 被重新 dispatch（原版只 dispatch 1 次）
+        assert gh.count("POST", r"/dispatches") >= 2, label
+    else:
+        assert gh.count("PUT", r"/update-branch") >= 1, label
+
+
+# R2：run 列表不因累積 ≥100 筆而停擺
+def test_r2_many_stale_dispatch_runs_do_not_stall_the_automation():
+    gh = good()
+    gh.existing_runs = [{"id": i, "head_sha": "9" * 40, "event": "workflow_dispatch", "path": M.PR_CHECK_PATH, "run_attempt": 1,
+                         "head_branch": M.BRANCH, "status": "completed", "conclusion": "success", "check_suite_id": i} for i in range(1, 151)]
+    rc, _, _ = run_main(gh)
+    assert rc == 0 and merged(gh)
+    assert gh.count("GET", r"/actions/runs/(?:[1-9]|[1-9]\d|1[0-4]\d|150)(/|$)") == 0                # 舊 run 從沒被讀
+
+
+def test_r2_negative_control_the_old_hundred_run_stop_would_stall():
+    mod = load_module([("if not isinstance(runs, list):", "if not isinstance(runs, list) or len(runs) >= 100:")], name="mut_r2")
+    gh = good()
+    gh.existing_runs = [{"id": i, "event": "workflow_dispatch"} for i in range(1, 121)]
+    rc, lines, _ = run_main(gh, mod=mod)
+    assert rc == 1 and stopped_reason(lines) == "runs_list_shape" and not merged(gh)
+
+
+# R3：深度巢狀 JSON 的 RecursionError 要 fail closed 並寫 step summary
+def test_r3_deeply_nested_json_fails_closed_and_writes_the_summary(tmp_path):
+    gh = good()
+    gh.contents[gh.files[0]["filename"]] = b"[" * 50000 + b"]" * 50000
+    env = wr_env(GITHUB_STEP_SUMMARY=str(tmp_path / "s.md"))
+    rc, lines, _ = run_main(gh, env)
+    assert rc == 1 and stopped_reason(lines) == "content_not_json" and gh.writes == []
+    assert "content_not_json" in (tmp_path / "s.md").read_text(encoding="utf-8")
+
+
+def test_r3_negative_control_without_recursionerror_handling_the_exception_escapes():
+    mod = load_module([("(UnicodeDecodeError, ValueError, RecursionError)", "(UnicodeDecodeError, ValueError)")], name="mut_r3")
+    gh = good()
+    gh.contents[gh.files[0]["filename"]] = b"[" * 50000 + b"]" * 50000
+    with pytest.raises(RecursionError):
+        run_main(gh, mod=mod)
+
+
+# R6：入口預設值與逾時偵測
+def test_r6_dry_run_input_defaults_to_dry_when_missing_and_the_default_flip_is_caught():
+    env = dispatch_env("false")
+    del env["DRY_RUN_INPUT"]
+    mod = load_module([('env.get("DRY_RUN_INPUT", "true") != "false"', 'env.get("DRY_RUN_INPUT", "false") != "false"')], name="mut_r6a")
+    gh = good()
+    run_main(gh, dict(env), mod=mod)
+    assert merged(gh)                                                         # 突變版：缺輸入就當成真跑
+    gh2 = good()
+    run_main(gh2, dict(env))
+    assert not merged(gh2)
+
+
+def test_r6_ci_timeout_mutant_is_detected_by_the_sleep_fuse_not_by_running_away():
+    mod = load_module([("if ctx.clock.now() > deadline:", "if False:")], name="mut_r6b")
+    gh = good()
+    gh.run_polls_needed = 10 ** 9
+    with pytest.raises(RunawayLoop):
+        run_main(gh, mod=mod, clock=FakeClock(max_sleeps=500))              # 保險絲：500 次睡眠就中止，不靠 OOM
+    gh2 = good()
+    gh2.run_polls_needed = 10 ** 9
+    rc, lines, clock = run_main(gh2, clock=FakeClock(max_sleeps=500))
+    assert rc == 1 and stopped_reason(lines) == "ci_timeout" and len(clock.slept) < 500
