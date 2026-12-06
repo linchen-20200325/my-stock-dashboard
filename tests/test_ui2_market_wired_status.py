@@ -445,6 +445,44 @@ BASE_HASHES: dict[str, str] = {
     "skip:twii_future_as_of|p4_data": "8af7abef76ead3ff",
 }
 
+#: #1199 r02 R-5（台灣 PMI 接入 🗂 資料頁第 5 項）後的 🗂 `p4_data` 雜湊；**只覆寫 p4_data**，其餘四頁仍比對上方 base 原值。
+#: 上方 base 原值保留不刪（歷史基準）。換基準的依據（2026-12-03 實測，非推論）：在 origin/main a2bb6fae 上重算 26 組
+#: p4_data 雜湊與上方 base **逐一相同**；再與本分支逐組 diff `legacy_repr`，26 組的差異**只有**三個 FieldVM ——
+#: ① 台灣 PMI 列（⬜ 尚未提供 → 已接入，與台股列同一套字樣／`source=None`）② 首屏「接入狀態」計數
+#: ③ 首屏「新鮮度」計數；其餘欄位逐位相同。PMI 列各態字樣另由 `tests/test_ui2_data_freshness_items_w3p1.py` 鎖。
+#: ⚠️ 2026-12-04 6100 PMI 顯名 Copy 落地：上方 26 組 p4_data 雜湊**再次換基準**（PMI 列於有資料日的 in_rule 態，說明行附加 `TW_PMI_SOURCE_CREDIT`）。
+#: 依據（實測）：把 `real_canonical.TW_PMI_SOURCE_CREDIT` 暫設為空字串，26 組 p4_data 雜湊逐一還原為換基準前的值（⇒ 差額只來自顯名附加）；
+#: 26 組的 PMI fixture 皆為 in_rule（`freshness_states(s)["pmi"]`），故差額只在 PMI 列 detail 一個欄位；其餘四頁雜湊未動。
+R5_DATA_HASHES: dict[str, str] = {
+    "draw:ambiguous_undeterminable|p4_data": "bf5c33e2357ad1de",
+    "draw:breadth_undeterminable|p4_data": "b75c64f5074a9541",
+    "draw:empty_upstream_no_error|p4_data": "dcc04dbb2e23ec1e",
+    "draw:loaded|p4_data": "dcc04dbb2e23ec1e",
+    "draw:missing|p4_data": "2a062ee7debeba9e",
+    "draw:missing_no_date|p4_data": "2a062ee7debeba9e",
+    "draw:no_new_data|p4_data": "dcc04dbb2e23ec1e",
+    "draw:no_new_data_with_error_flag|p4_data": "dcc04dbb2e23ec1e",
+    "draw:stale|p4_data": "b22e9b3dbc0b3ac7",
+    "draw:stale_unknown|p4_data": "024d44dd0e2fed0c",
+    "draw:undetermined|p4_data": "dcc04dbb2e23ec1e",
+    "draw:unloaded|p4_data": "7b1cdbb8f5cb5121",
+    "skip:both_unavailable|p4_data": "94592d81018c1471",
+    "skip:fetch_failed|p4_data": "c142daa0a2698bc8",
+    "skip:fetch_failed_and_missing|p4_data": "2a062ee7debeba9e",
+    "skip:fetch_failed_and_stale|p4_data": "53154703da117158",
+    "skip:fetch_failed_no_flag|p4_data": "c142daa0a2698bc8",
+    "skip:legacy_empty_state_with_error|p4_data": "c142daa0a2698bc8",
+    "skip:mixed_twii_missing_regime_unavailable|p4_data": "bbc82ef41695f020",
+    "skip:mixed_twii_ok_regime_unavailable|p4_data": "6b168bea39a41ad4",
+    "skip:regime_contract_error|p4_data": "47ea71e27c2c0ced",
+    "skip:regime_exception|p4_data": "47ea71e27c2c0ced",
+    "skip:twii_contract_error|p4_data": "8f3c3e1060861a30",
+    "skip:twii_exception|p4_data": "8f3c3e1060861a30",
+    "skip:twii_failed_fact|p4_data": "8f3c3e1060861a30",
+    "skip:twii_future_as_of|p4_data": "8f3c3e1060861a30",
+}
+assert set(R5_DATA_HASHES) == {k for k in BASE_HASHES if k.endswith("|p4_data")}
+
 
 @pytest.mark.parametrize("name", sorted(ALL))
 def test_n9_other_four_pages_and_market_minus_the_block_are_bit_identical_to_base(name):
@@ -454,7 +492,8 @@ def test_n9_other_four_pages_and_market_minus_the_block_are_bit_identical_to_bas
         if p == P4_MARKET:
             vm = dataclasses.replace(vm, context=dataclasses.replace(
                 vm.context, sections=tuple(x for x in vm.context.sections if x.section_id != SEC_ID)))
-        assert _vm_hash(vm) == BASE_HASHES[f"{name}|{p}"], (name, p)
+        key = f"{name}|{p}"
+        assert _vm_hash(vm) == R5_DATA_HASHES.get(key, BASE_HASHES[key]), (name, p)
 
 
 # ═══════════════════════════ N5 識別字 production 只准出現在 real_canonical.py
@@ -574,7 +613,7 @@ def test_shape_guard_accepts_the_real_thing_and_rejects_every_mutation():
         "/1 detail 改字": lambda v: _with_wired_fields(v, lambda fs: [fs[0], dataclasses.replace(fs[1], detail=Q + "。")]),
         "/1 detail 缺": lambda v: _with_wired_fields(v, lambda fs: [fs[0], dataclasses.replace(fs[1], detail=None)]),
         "/0 value 改字": lambda v: _with_wired_fields(v, lambda fs: [dataclasses.replace(fs[0], value_text="固定清單 9 項"), fs[1]]),
-        "/1 value 改字": lambda v: _with_wired_fields(v, lambda fs: [fs[0], dataclasses.replace(fs[1], value_text="已接入畫面 3 項｜尚未提供 5 項")]),
+        "/1 value 改字": lambda v: _with_wired_fields(v, lambda fs: [fs[0], dataclasses.replace(fs[1], value_text=f"已接入畫面 {N_WIRED + 1} 項｜尚未提供 {N_TOTAL - N_WIRED - 1} 項")]),
         "/1 label 改字": lambda v: _with_wired_fields(v, lambda fs: [fs[0], dataclasses.replace(fs[1], label="其中的")]),
         "/0 label 等於標題": lambda v: _with_wired_fields(v, lambda fs: [dataclasses.replace(fs[0], label=TITLE), fs[1]]),
         "/1 label 等於標題": lambda v: _with_wired_fields(v, lambda fs: [fs[0], dataclasses.replace(fs[1], label=TITLE)]),

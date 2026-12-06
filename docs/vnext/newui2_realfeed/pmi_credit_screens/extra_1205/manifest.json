@@ -1,0 +1,32 @@
+{
+ "head_code": "0d4a2b2e（受測程式與 6e9d9a46 相同，僅 docs 差）",
+ "entry": "app_ui2.py Real-data Preview",
+ "network": "非 loopback 請求 0（三次執行皆 0）",
+ "items": [
+  {
+   "file": "data_firstscreen_1280.png",
+   "sha256": "180eb88a1c217ae8f59ba7c35c6d581f478e9840083cb67025807198f0f9722d",
+   "streamlit": "1.59.2"
+  },
+  {
+   "file": "data_firstscreen_390.png",
+   "sha256": "a8699e683a795073ab44617fc2138cab6b78b9be05993441619a57a83defad03",
+   "streamlit": "1.59.2"
+  },
+  {
+   "file": "market_footer_390.png",
+   "sha256": "4f1f1496beb7f71a7e8f8ce6ec0ef3dab8688f8f917524b8c671815a086f32e5",
+   "streamlit": "1.59.2"
+  },
+  {
+   "file": "pmi_corrupt_390.png",
+   "sha256": "db97f681affc8bb5331dfea53a954eaa6b446b018a716adfe470d6ccede876b2",
+   "streamlit": "1.59.2"
+  },
+  {
+   "file": "pmi_missing_390.png",
+   "sha256": "39ae08a3069c8f45010b937390225c0b22109c5790b46f52917e172b46656e96",
+   "streamlit": "1.59.2"
+  }
+ ]
+}

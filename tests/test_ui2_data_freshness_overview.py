@@ -21,7 +21,7 @@ from src.services.ui2 import data_page as DP
 from tests.fixtures.ui2_preview_feed import get_preview_page_vm
 from tests.fixtures.ui2_scenarios import R_DATA_NOT_WIRED as FAKE_R_DATA_NOT_WIRED
 from src.services.ui2.real_canonical import (
-    CONTRACT_ERROR, FUTURE_AS_OF_ERROR, RealFeedContractError, RealFeedSnapshot, RegimeFact, TwiiFact,
+    CONTRACT_ERROR, FUTURE_AS_OF_ERROR, PmiFact, RealFeedContractError, RealFeedSnapshot, RegimeFact, TwiiFact,
     freshness_states, get_real_page_vm, item_state_of_spec,
 )
 from tests import test_ui2_real_feed as RF
@@ -43,8 +43,24 @@ def regime(kind: str) -> RegimeFact:
     }[kind]
 
 
-def snap(t=None, t_err="", r=None, r_err="") -> RealFeedSnapshot:
-    return RealFeedSnapshot.of(t, t_err, r, r_err)
+def pmi(**kw) -> PmiFact:
+    """台灣 PMI 事實（#1199 r02 R-5；第 3 個已接入項）。預設＝規則內（ok、is_stale=False、上游無錯）。"""
+    base = dict(ok=True, value=62.5, as_of="2026-10-01", source="data.gov.tw:dataset:6100",
+                fetched_at="2026-11-02T19:21:46+00:00", is_stale=False, upstream_state="",
+                reason="", failed=False, anomaly=False)
+    base.update(kw)
+    return PmiFact(**base)
+
+
+#: 台灣 PMI 缺資料（`ok=False`；⬜ 資料未備）。
+PMI_MISSING = dict(ok=False, value=None, as_of=None, source="", fetched_at="", is_stale=None,
+                   reason="source_absent_or_unreadable")
+_PMI_DEFAULT = object()
+
+
+def snap(t=None, t_err="", r=None, r_err="", p=_PMI_DEFAULT, p_err="") -> RealFeedSnapshot:
+    """台股／位階組合的 snapshot；PMI 預設為規則內事實（`pmi()`），以 `p`／`p_err` 覆寫（`p=None, p_err=""`＝無 PMI 事實）。"""
+    return RealFeedSnapshot.of(t, t_err, r, r_err, pmi=(pmi() if p is _PMI_DEFAULT else p), pmi_error=p_err)
 
 
 def counts(s: RealFeedSnapshot) -> DP.FreshnessCounts:
@@ -70,26 +86,27 @@ ALL_SNAPS = {f"{tn}|{rn}": snap(t, te, r, re_) for tn, (t, te) in TWII_COMBOS.it
 
 # ── 六種輸入情境（Q5＋#1206）─────────────────────────────────────────
 def test_all_missing():
-    c = counts(snap(twii(ok=False, close=(), as_of=None, is_stale=None), "", regime("bull")))
-    assert (c.total, c.wired, c.not_provided) == (8, 2, 6)
-    assert (c.in_rule, c.stale, c.missing, c.unavailable, c.not_evaluated, c.undeterminable) == (0, 0, 2, 0, 0, 0)
+    c = counts(snap(twii(ok=False, close=(), as_of=None, is_stale=None), "", regime("bull"), "", pmi(**PMI_MISSING)))
+    assert (c.total, c.wired, c.not_provided) == (8, 3, 5)
+    assert (c.in_rule, c.stale, c.missing, c.unavailable, c.not_evaluated, c.undeterminable) == (0, 0, 3, 0, 0, 0)
 
 
 def test_loaded_without_a_date_is_missing_not_in_rule():
     c = counts(snap(twii(as_of=None), "", regime("bull")))
-    assert (c.in_rule, c.missing) == (0, 2)
+    assert (c.in_rule, c.missing) == (1, 2)            # in_rule 1＝預設規則內的台灣 PMI
 
 
 def test_stale_and_unknown_freshness_both_count_as_stale_never_ok():
     assert counts(snap(twii(is_stale=True, age_days=5), "", regime("unloaded"))).stale == 1
     c = counts(snap(twii(is_stale=None, age_days=None), "", regime("unloaded")))
-    assert c.stale == 1 and c.in_rule == 0
+    assert c.stale == 1 and c.in_rule == 1             # in_rule 1＝預設規則內的台灣 PMI（台股未判定仍算過期）
+    assert freshness_states(snap(twii(is_stale=None, age_days=None), "", regime("unloaded")))["twii"] == DP.S_STALE
 
 
 @pytest.mark.parametrize("err", [FUTURE_AS_OF_ERROR, CONTRACT_ERROR, "OSError", "Exception"])
 def test_future_format_error_and_exceptions_follow_the_card_unavailable(err):
     c = counts(snap(None, err, regime("unloaded")))
-    assert (c.unavailable, c.in_rule, c.missing, c.stale) == (1, 0, 0, 0) and c.not_evaluated == 1
+    assert (c.unavailable, c.in_rule, c.missing, c.stale) == (1, 1, 0, 0) and c.not_evaluated == 1   # in_rule＝PMI
 
 
 def test_a_future_fact_that_bypasses_the_feed_fails_loud_like_the_card():
@@ -100,10 +117,10 @@ def test_a_future_fact_that_bypasses_the_feed_fails_loud_like_the_card():
 def test_mixed_with_undeterminable_is_reported_separately():
     s = snap(twii(is_stale=True, age_days=3), "", regime("breadth"))
     c = counts(s)
-    assert (c.stale, c.undeterminable) == (1, 1) and c.in_rule == c.missing == c.unavailable == c.not_evaluated == 0
+    assert (c.stale, c.undeterminable, c.in_rule) == (1, 1, 1) and c.missing == c.unavailable == c.not_evaluated == 0
     r = rows(s)
     assert r[3].detail == DP.FRESHNESS_DISCLAIMER + "　另有 1 項判定結果為無法判定，不計入上列"
-    assert r[2].value_text == "資料日在規則內 0 項｜⚠ 過期或可能已過期 1 項｜⬜ 資料未備 0 項"
+    assert r[2].value_text == "資料日在規則內 1 項｜⚠ 過期或可能已過期 1 項｜⬜ 資料未備 0 項"
 
 
 # ── 免責句字面釘死（QA #1211：不得與 DP.FRESHNESS_DISCLAIMER 自比）──────
@@ -194,16 +211,19 @@ def test_unknown_spec_state_is_rejected_not_defaulted():
 
 
 def test_n_and_k_come_from_the_list_and_unwired_never_enter_states():
-    assert len(DP.FRESHNESS_ITEMS) == DP.FRESHNESS_N == 8 and DP.WIRED_ITEM_KEYS == {"twii", "regime"}
+    assert len(DP.FRESHNESS_ITEMS) == DP.FRESHNESS_N == 8 and DP.WIRED_ITEM_KEYS == {"twii", "pmi", "regime"}
     assert set(freshness_states(snap(twii(), "", regime("unloaded")))) == DP.WIRED_ITEM_KEYS
     with pytest.raises(ValueError):
         DP.counts_from_states({"twii": DP.S_IN_RULE})
     with pytest.raises(ValueError):
-        DP.counts_from_states({"twii": DP.S_IN_RULE, "regime": DP.S_IN_RULE, "pmi": DP.S_IN_RULE})
+        DP.counts_from_states({"twii": DP.S_IN_RULE, "regime": DP.S_IN_RULE})          # 漏 pmi
     with pytest.raises(ValueError):
-        DP.counts_from_states({"twii": "ok", "regime": DP.S_IN_RULE})
+        DP.counts_from_states({"twii": DP.S_IN_RULE, "regime": DP.S_IN_RULE, "pmi": DP.S_IN_RULE,
+                               "margin": DP.S_IN_RULE})                               # 未接入項目不得進狀態
     with pytest.raises(ValueError):
-        DP.FreshnessCounts(8, 2, 1, 0, 0, 0, 0, 0)
+        DP.counts_from_states({"twii": "ok", "regime": DP.S_IN_RULE, "pmi": DP.S_IN_RULE})
+    with pytest.raises(ValueError):
+        DP.FreshnessCounts(8, 3, 1, 0, 0, 0, 0, 0)
 
 
 # ── 獨立算式：由「卡片／位階欄位本身（VM）」另算一次，與四列比對（a+b+c+d+e+n=K）──────────
@@ -229,6 +249,16 @@ def _independent_counts(s: RealFeedSnapshot) -> dict[str, int]:
     else:                                     # 已載入：位階契約沒有 as_of → 資料未備
         assert rg.state is FieldState.OK and rg.freshness.as_of is None
         out["c"] += 1
+    # 台灣 PMI（#1199 r02 R-5）：無市場頁欄位可對照 → 由 snapshot 事實本身另算（不經 `pmi_spec`）
+    pf = s.pmi
+    if pf is None or pf.failed or pf.anomaly:
+        out["d"] += 1
+    elif not pf.ok:
+        out["c"] += 1
+    elif pf.is_stale is not False:
+        out["b"] += 1
+    else:
+        out["a"] += 1
     return out
 
 
@@ -247,7 +277,7 @@ def _parse(s: RealFeedSnapshot) -> dict[str, int]:
 @pytest.mark.parametrize("key", sorted(ALL_SNAPS))
 def test_rows_arithmetic_matches_the_two_existing_facts(key):
     p = _parse(ALL_SNAPS[key])
-    assert (p["total"], p["k"], p["np"]) == (8, 2, 6)
+    assert (p["total"], p["k"], p["np"]) == (8, 3, 5)
     assert p["a"] + p["b"] + p["c"] + p["d"] + p["e"] + p["n"] == p["k"]
     assert {x: p[x] for x in "abcden"} == _independent_counts(ALL_SNAPS[key])
 
@@ -259,7 +289,7 @@ def test_real_counts_follow_the_snapshot_not_a_constant():
 def test_k_line_and_kbar_are_not_double_counted():
     # 台股日 K（kbar）的任何狀態都不改變計數（不是第 9 個 dataset）
     a = counts(snap(twii(), "", regime("unloaded")))
-    s2 = RealFeedSnapshot.of(twii(), "", regime("unloaded"), "", kbar=None, kbar_error="OSError")
+    s2 = RealFeedSnapshot.of(twii(), "", regime("unloaded"), "", kbar=None, kbar_error="OSError", pmi=pmi())
     assert counts(s2) == a
 
 
@@ -417,7 +447,8 @@ def test_allowlist_has_exactly_four_new_context_row_tuples_and_removing_them_tur
     # W3-P1（DEC-209，客戶 2026-11-20 同意）：首屏 4 個 context_rows ＋「各項明細」兩個具名已接列的精確 tuple（索引 0＝twii、6＝regime）；
     # 六個未接列不入豁免。明細區的精確清單／負例另見 tests/test_ui2_data_freshness_items_w3p1.py。
     assert new == {(P4_DATA, f"first/context_rows/{i}") for i in range(4)} | {
-        (P4_DATA, "sections/data_freshness_items/0"), (P4_DATA, "sections/data_freshness_items/6")}
+        (P4_DATA, "sections/data_freshness_items/0"), (P4_DATA, "sections/data_freshness_items/6"),
+        (P4_DATA, "sections/data_freshness_items/4")}      # #1199 r02 R-5：台灣 PMI（索引 4）+1 精確 tuple
     assert not any("*" in p or p.endswith("/") for _, p in RF.WIRED_PATHS)
     # 📊 頁尾「接入狀態」（B 線；#1199 comment 7167315139）新增的兩個 tuple 屬 `P4_MARKET`：上面的等式**先篩 P4_DATA**，原六項不變、
     # 市場項不混入資料頁等式；市場項另以獨立子集合斷言（非資料頁集合的精確 7 項見 test_ui2_data_freshness_items_w3p1.py）。
@@ -429,7 +460,7 @@ def test_allowlist_has_exactly_four_new_context_row_tuples_and_removing_them_tur
 
 
 # ── D-5：降級頁「未評估」守衛的精確局部例外 ─────────────────────────────────────
-_DEG_ROW4 = DP.freshness_rows(DP.counts_from_states({"twii": DP.S_UNAVAILABLE, "regime": DP.S_UNAVAILABLE}))[3]["value"]
+_DEG_ROW4 = DP.freshness_rows(DP.counts_from_states({"twii": DP.S_UNAVAILABLE, "pmi": DP.S_UNAVAILABLE, "regime": DP.S_UNAVAILABLE}))[3]["value"]
 
 
 def test_d5_positive_data_page_row4_wording_is_excepted():
