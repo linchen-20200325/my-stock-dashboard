@@ -59,6 +59,7 @@ my-stock-dashboard/
 ├── CLAUDE.md / PROCESS.md / STATE.md / SPEC.md /
 ├── ARCHITECTURE.md / DATASTATION.md / STRATEGY_MANUAL.md /
 ├── ARCHIVED_FEATURES.md
+│                              # ⚠️ 歷史快照註記（2026-12-06）：本拓樸為 2026-06-30 v18.411 快照，上列 PROCESS.md 現已不存在——B3 併入 PROJECT_RULES.md（原 PROCESS §1／§2／§3／§4／§5 對照見 CLAUDE.md 與該檔 38.7）；CLAUDE.md 現為短入口，治理本文唯一＝PROJECT_RULES.md。快照原文不改。
 ├── pytest.ini / requirements.txt / .gitignore
 │
 ├── docs/                     # 稽核工作產物(B2 v19.152 從 root 歸位)
