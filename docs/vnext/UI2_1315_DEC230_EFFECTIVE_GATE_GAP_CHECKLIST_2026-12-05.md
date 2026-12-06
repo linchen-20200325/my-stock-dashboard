@@ -32,9 +32,9 @@ DEC-230 與 GPT 產品總管 c7428458251 都寫「產品技術方案採認，**�
 |---|---|---|
 | R-07（地點／Cloud 入口／redirect URI） | **已解除**：第一次真讀直接開在**現有、Main file＝`app_ui2.py` 的 Cloud App**；不新開 App、不改 Main file（**不觸** Runbook 停損 5）。`redirect_uri`＝該 App 網址，與 GCP 登記值逐字相同；真網址由客戶自填，不進 repo | 部署 commit 是否含 #1315（`c9437dac`）、Cloud 實際行為＝**NV**（需客戶貼設定頁，不含 Secrets） |
 | R-08／G-12（旗標授權） | **已解除**：`enabled` 由**客戶本人**填 secrets 時自行開啟；AI 不碰 secrets、不替開 | 授權人＝客戶本人；AI 不索取、不接收任何值 |
-| N-1／N-2（DEC-230「真 OAuth／真 Sheet／Cloud 未准許」與 DEC-227「不得接真持股」） | **窄範圍取代（AI2 裁定 c7436635501）**：僅 ① 客戶本人單一帳號（`owner_email`）② 唯讀三 scope ③ 只讀 `portfolios!A:E` ④ 上述 Cloud App ⑤ `enabled` 由客戶本人自開；**範圍外照舊** | DECISIONS 的正式記錄＝**待 G 新 DEC**（只追加）；在其落地前，DEC-230 L11506–11508 **文字**仍寫未准許——本檔不改它 |
+| N-1／N-2（DEC-230「真 OAuth／真 Sheet／Cloud 未准許」與 DEC-227「不得接真持股」） | **窄範圍取代（AI2 裁定 c7436635501）**：僅 ① 客戶本人單一帳號（`owner_email`）② 唯讀三 scope ③ 只讀 `portfolios!A:E` ④ 上述 Cloud App ⑤ `enabled` 由客戶本人自開；**範圍外照舊** | DECISIONS 的正式記錄＝**DEC-233**（#1331 `963bc2d4`，已合併；G1 c7448974779）；DEC-230 L11506–11508 原文不改，逐項處置以 DEC-233 為準，本檔不重述 |
 | P3-LENS-SCOPE（G-13／R-09） | **AI2 裁定**：只擋持股 Lens／OneBrain 接線，**不擋**持股頁唯讀顯示本身；Lens 接線**仍未放行** | 裁定依據為 P1 c7433877835 的原文判讀（INFERENCE，原條文 r47 c7415799548 本檔未讀＝NV）；真讀後計數範圍仍是整張 `portfolios` 分頁（`ui2_holdings_readonly_service.py` 檔頭「未解」），Lens 接線前須另解 |
-| **仍未解除** | R-02（DEC-230 正式生效三要素，G-01／06／07／08、DEC 文字面）、DEC-227 六項 HOLD（列名 NV）、DG-LIC／PIT／COV／SCOPE、I1144-WIRING-GATE、NO-MAIL（維持）、真資料內容正確性／PIT／授權 | 本次裁示**未**解除這些；R-02 由原治理 writer／G 收口 |
+| **仍未解除** | DEC-227 六項 HOLD（列名 NV）、DG-LIC／PIT／COV／SCOPE、I1144-WIRING-GATE、NO-MAIL（維持）、真資料內容正確性／PIT／授權；**R-02 已由 DEC-233 收口**（治理面齊備；Cloud 部署版本 NV＝10 步文件 §4 步驟 1），10 步已由 AI2 於 2026-12-06 一次提出給客戶（c7448983423） | 本次裁示**未**解除上列仍未解除項 |
 
 ## 1. 逐項差額
 

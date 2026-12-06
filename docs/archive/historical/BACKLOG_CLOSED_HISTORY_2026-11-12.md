@@ -160,3 +160,15 @@
 | P1R-PHASE1-CONTRACT-FREEZE | Phase 1 SSOT Reset／Contract Freeze（契約、Gate、Digest、Brain、supersede map、durable memory、migration plan；0 產品程式變更） | #971 | `3bbdaf0f` | Fast checks／Slow tests 皆 success（PR #971 head check-runs；main push CI 以 GitHub 實查） | 原列保留於 §5.1.16（標 done）；#970 superseded 未合併；2026-10-29 |
 
 <!-- BACKLOG_HISTORY_SEGMENT:END -->
+
+<!-- BACKLOG_SEGMENT:START STK-DOC-PATCH-6 -->
+## STK-DOC-PATCH-6 被取代原文逐字存檔（2026-12-06；取代制；現行見 `docs/BACKLOG.md` 的 A-2 與「已合併 PR 補登」表）
+
+### 原 `STK-TWSE-OPENAPI-AUTO-BUILD` 列（`docs/BACKLOG.md` A-2；#1340 合併時內容）
+
+| STK-TWSE-OPENAPI-AUTO-BUILD | —（任務索引，非 PR 列） | 未結（HOLD；非 merged） | 別名 STK-11672-AUTO-RIGHTS／STK-TWSE-OPENAPI-AUTO｜11672 FMTQIK＋11755 MI_5MINS_HIST 每日取得（PR1）＋獨立 merge workflow（PR2）｜writer B1｜授權：DEC-231、c7434660054、c7436810446、c7438295884｜設計裁量與最終差額：c7447828853、c7447841335、c7447849480；11755 顯名證據 c7447887080｜狀態：HOLD 僅限受拒動作 c7442258147，待客戶於 B1 原會話放行；產品方案已答不重問（未結義務；本列只寫索引；AI2 授權新增，#1340） |
+
+### 原 `#1309` 列（`docs/BACKLOG.md`「B. 撰寫時仍為 open Draft 的 PR」表；#1340 合併時內容）
+
+| #1309 | head 以 LIVE PR 為準 | No-Fake S4：舊 UI 假持股列／後備 2330／無來源示意數字＋校準腳本取消合成 fallback；原固定 head 列：[分冊 L216–L216](archive/historical/CLAUDE_HISTORY_2026-11-12.md#claude-hist-u5-8) |
+<!-- BACKLOG_SEGMENT:END STK-DOC-PATCH-6 -->
