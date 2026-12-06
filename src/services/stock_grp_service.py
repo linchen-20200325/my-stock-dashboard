@@ -37,7 +37,7 @@ DATASET_INCOME_STATEMENT: str = _ffs.DATASET_INCOME_STATEMENT
 
 
 # ── L3 wrapper(thin pass-through)─────────────────────────
-# 設計考量:現階段 5 個 fetcher 介面已穩定,L3 不加業務轉換 / 不改變 cache。
+# 設計考量:現階段 4 個 fetcher 介面已穩定,L3 不加業務轉換 / 不改變 cache。
 # 未來若需:統一 TTL / 多源 fallback / 結果後處理,集中在此 file 就近編輯。
 
 def get_industry_category(sid: str) -> Any:
