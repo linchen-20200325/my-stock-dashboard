@@ -768,43 +768,9 @@ CI、GitHub Actions、audit agent、check_suite 等若可自動恢復：不輸�
 
 ---
 
-## 第 22 節｜Proactive Conversation Handoff／主動建議換新對話（客戶 2026-10-26，DEC-088）
+## 第 22 節｜Proactive Conversation Handoff／主動建議換新對話（已併入本檔第 36.11 節與第 32 節）
 
-> **永久治理規則；與第 20、21 節並行，若與舊文字衝突以較嚴者為準；舊文字不改。** 客戶逐字原文見 `docs/DECISIONS.md` DEC-088；本節為忠實濃縮，若有出入以原文為準。
-
-### 22.1 觸發條件
-
-- 專案 AI 判斷目前 conversation 的 context／token／quota／session 狀態，**已不適合安全繼續下一完整工作階段**時觸發。
-- **若目前 context 仍健康，不得為形式頻繁要求換對話。**
-- **現行（c7439095791，比照第 33.2 節第 2 點；2026-12-05）**：只有上下文失效、反覆誤用已核規則或工具會話不可恢復，才依交接機制換窗；其餘為每批檢查訊號，不是換窗條件。
-
-### 22.2 四步順序（不得調換、不得省略）
-
-1. 先完成最近合法 Safe Checkpoint。
-2. 更新 HANDOFF／Resume Checkpoint（第 20 節）。
-3. 確認 branch／PR／CI／next single action 可由新 session 恢復。
-4. 主動回覆，首句固定：「🟡 需要你回覆：建議換新對話。」並簡短說明原因，同時提供一段可直接貼到新 Claude Code 對話的接手提示語。
-   - **現行註（c7439095791／c7439171240）**：僅在上述換窗條件成立時才出聲；開新對話屬客戶本人在該會話平台的操作（「平台強制指定會話」），由該會話直接提出，其餘不出聲。
-
-### 22.3 禁止事項
-
-- 不得 checkpoint 後默默停住（第 21 節 No Silent Stop；此情境屬 🟡）。
-- 不得要求客戶重新解釋做到哪裡。
-
-### 22.4 接手提示語的定位與建議骨架
-
-- 接手提示語**只做入口**；新 session 仍以 GitHub Verification Gate 與 GitHub SSOT 為準，不以提示語內容或記憶為事實依據。
-- 建議骨架（要點，非客戶原文；撰寫組建議）：
-  1. 先做 GitHub Verification Gate（fetch、main SHA、open PR、check-run）。
-  2. 讀序依 `CLAUDE.md` Governance Sync（唯一現行啟動入口）。
-  3. 以 GitHub 事實優先，與文件衝突時以 GitHub 為準。
-  4. 下一個唯一動作（next single action）。
-
-### 22.5 與既有治理的關係
-
-- **強化**第 20 節（Resume Checkpoint）與第 21 節；**不建立第二套狀態 SSOT**；不取代第 18 節 Model／Effort Gate（DEC-084）。
-- **不降低任何 Gate**（Security／Investment／Data／CI／Audit）；不改產品 code、不改投資語意。
-- 若與既有文字衝突，取較嚴者。
+換窗**觸發條件**唯一落點＝第 36.11 節（c7439095791、c7439171240）；換窗**機制**（Save Gate、先落盤再宣告可換對話、可直接複製的新對話提示語）見第 32 節；客戶逐字原文（含固定首句「🟡 需要你回覆：建議換新對話。」、「接手提示語只做入口」）見 `docs/DECISIONS.md` DEC-088。
 
 ---
 
@@ -859,8 +825,7 @@ Scope Inflation Guard
 
 ### 23.1 與既有條文的關係（撰寫組讀法，單組、未經第二組驗證）
 
-- 與第 5 節（Minimum Necessary Change／Scope Control）、`CLAUDE.md` §-1（沒實際 bug／沒具體需求 → 不要動）、`CLAUDE.md` §-1.5.F 判定 3（GC 是任務的收尾義務，不是找任務的理由）**同向（加嚴）**；衝突時取較嚴者。
-- **不取代任何安全 Gate**（原文第 9 條自陳）；不改變第 4 節 Stop／Decision Gate、第 9／18 節 Model／Effort Gate。
+- 與第 5 節（Minimum Necessary Change／Scope Control）、第 39 節（動工閘門與清理範圍；原 `CLAUDE.md` §-1 與 §-1.5.F 判定 3）**同向（加嚴）**；衝突時取較嚴者。**不取代任何安全 Gate**（原文第 9 條自陳）；不改變第 4 節 Stop／Decision Gate、第 9／18 節 Model／Effort Gate。
 - 落地：`docs/BACKLOG.md` 0.3 規則 6（新增列標 P0／P1／P2，既有列不回溯重標）。
 
 ## 第 24 節｜Visual Fidelity Gate＋Presentation Contract（客戶 2026-10-29，DEC-109）
@@ -869,26 +834,23 @@ Scope Inflation Guard
 
 ### 24.1 Presentation Contract 與 Visual SSOT
 
-> 📌 **2026-11-03 現行讀法（DEC-128；補充，下方原文一字未改）**：New UI2 四頁 Human UI 的**現行唯一有效 presentation contract**＝`docs/vnext/NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md`（第 30 節）；本節所指 `PRESENTATION_CONTRACT_vNext_2026-10-29.md` 中的頁內 L3 摺疊／「▸ 為什麼」等條文已 `SUPERSEDED / HISTORICAL — NOT ACTIVE`（S26），其餘（Visual Budget、五問、Missing、UI 簡化不得減少的清單）仍有效；對 Legacy／Old UI 不變。
-
-- 新 UI 呈現規格＝`docs/vnext/PRESENTATION_CONTRACT_vNext_2026-10-29.md`（原則、Visual Budget、第一屏五問＋三層、主圖 header、下沉清單、metadata／status chips、三要素遷移、Missing 契約不變、UI 簡化不得減少的清單、IA、各頁方向）。
-- **blueprint（`docs/vnext/d25_wireframes/*.html`）＝ Visual SSOT／visual acceptance baseline**（客戶 DEC-109 二十四）；`src/ui_v2/tokens.py` ＝實作 token 來源；色值衝突以 blueprint 為準、Phase 3 收斂（DEC-110 R15）；**客戶裁示色值除外**（CTA 主色、`--sig-neutral`／`-bg`；改否＝W1，`P1R-P3-WF-CUSTOMER-COLORS`）。
-  - 📌 **DEC-128（2026-11-03）補**：上述 blueprint HTML 是 **Legacy New UI** 的 Visual SSOT；**New UI2 的視覺基準＝`NEWUI2_WIREFRAMES_2026-11-02.md` 的有效部分（扣除被取代的 `▸ L2／L3` 行）與 Active Contract**；`d25_wireframes/*.html` 內的 `<details>` 摺疊對 New UI2 **非 active**。
+- **現行唯一有效 presentation contract（DEC-128，客戶 2026-11-03）**：New UI2 四頁 Human UI＝`docs/vnext/NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md`（第 30 節）。
+- 新 UI 呈現規格＝`docs/vnext/PRESENTATION_CONTRACT_vNext_2026-10-29.md`（原則、Visual Budget、第一屏五問＋三層、主圖 header、下沉清單、metadata／status chips、三要素遷移、Missing 契約不變、UI 簡化不得減少的清單、IA、各頁方向）；其中頁內 L3 摺疊／「▸ 為什麼」等條文已 `SUPERSEDED / HISTORICAL — NOT ACTIVE`（S26，DEC-128），其餘（Visual Budget、五問、Missing、UI 簡化不得減少的清單）仍有效；對 Legacy／Old UI 不變。
+- **blueprint（`docs/vnext/d25_wireframes/*.html`）＝ Visual SSOT／visual acceptance baseline**（客戶 DEC-109 二十四；現行適用於 **Legacy New UI**）；`src/ui_v2/tokens.py` ＝實作 token 來源；色值衝突以 blueprint 為準、Phase 3 收斂（DEC-110 R15）；**客戶裁示色值除外**（CTA 主色、`--sig-neutral`／`-bg`；改否＝W1，`P1R-P3-WF-CUSTOMER-COLORS`）。**New UI2** 的視覺基準＝`NEWUI2_WIREFRAMES_2026-11-02.md` 的有效部分（扣除被取代的 `▸ L2／L3` 行）與 Active Contract（DEC-128）；`d25_wireframes/*.html` 內的 `<details>` 摺疊對 New UI2 **非 active**（版型另見第 25.1 節第 5 點 R1 補註）。
 - 呈現最高優先序：**圖表 > 數字 > 短句 > 長文字**；但 **Visual Priority does not mean Visual Quantity**；**Simple Decision Dashboard, not Report Wall and not Chart Wall**；**Presentation Simplification must never reduce AI Decision Context**（客戶原文）。
 
 ### 24.2 Visual Fidelity Gate（UI Stage 必過）
 
 - Gate 全文：`docs/governance/UI_VISUAL_FIDELITY_GATE.md`（客戶 11 項＋補充 V1～V11、截圖規格、判定者、例外流程、記錄格式、工具 `tools/visual_fidelity/`）。
-- 每個 UI PR 至少附 **desktop＋mobile 390px** 實際截圖，對核准 blueprint 檢查；**CI／QA／tests／mutation 全綠 ≠ UI Stage complete**；明顯偏離＝Visual Fidelity FAIL；~~第一屏三層答不出＝FAIL（客戶原文）~~ 📌 **SUPERSEDED IN PART BY DEC-128（S21；對 New UI2；Legacy 凍結維持）**：「第三層＝頁內摺疊」的判準已不是現行規則——現行讀法＝第一眼／第二眼在頁內，完整 evidence 層在 backend Evidence／👤 資料健康度（第 30 節；`docs/vnext/NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md`）；第一屏五問與 Visual Budget 維持（2026-11-03 有意識的政策變更，不是漏刪；決策者 **客戶**（DEC-128））。
+- 每個 UI PR 至少附 **desktop＋mobile 390px** 實際截圖，對核准 blueprint 檢查；**CI／QA／tests／mutation 全綠 ≠ UI Stage complete**；明顯偏離＝Visual Fidelity FAIL；第一屏三層答不出＝FAIL（客戶原文）——**對 New UI2，「第三層＝頁內摺疊」的判準已被 DEC-128（S21，客戶 2026-11-03）取代，不是現行規則**：現行讀法＝第一眼／第二眼在頁內，完整 evidence 層在 backend Evidence／👤 資料健康度（第 30 節；`docs/vnext/NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md`）；第一屏五問與 Visual Budget 維持；Legacy（凍結）維持原判準。
 - **DoD 修訂**：UI Stage 完成＝**CI 綠＋Visual Fidelity PASS**（第 7 節 2026-10-29 補註）。
 - 判定者：獨立 QA 組；AI 總管複驗（第 8 節；實作者不得自己驗收自己）。PR 描述須含「Visual Fidelity」段（`.github/PULL_REQUEST_TEMPLATE.md`）。
-- 📌 **2026-10-31 補註（append-only；上文一字未改；有意識的更新，不是漏刪；決策者 **客戶**（DEC-119））**：📊 市場頁兩項 Gate 例外——(1) 手機 Primary 圖高維持約 220px（契約 Q3「mobile ≤140px」內部建議值的明確例外，只限 📊 市場頁圖 A；「不要再為了 140px 壓縮可讀性」），且 DEC-117 Q4「保留正式原生圖」澄清為「保留正式完整主圖的資料與視覺語意」、**不是把 implementation 綁死 `st.line_chart`**（允許為 mobile readability 改用 Streamlit 可承載的自訂圖表元件；⛔ sparkline／mini、⛔ 正規化／改公式／改趨勢定義）；(2) 桌機全頁高約 blueprint 2.02× 登記為客戶接受之已知輕微偏差（⛔ 不得因此展開頁尾結構重構）。登記於 `docs/governance/UI_VISUAL_FIDELITY_GATE.md` §8。他頁／他圖不適用。
-- 屬版面設計變更者仍走 `CLAUDE.md` §-1.5.D v3 §03-2 ① 草稿先行；本 Gate 是內部品質閘門，不是客戶 Gate。
+- **Gate 例外（客戶 2026-10-31，DEC-119）**：📊 市場頁兩項 Gate 例外——(1) 手機 Primary 圖高維持約 220px（契約 Q3「mobile ≤140px」內部建議值的明確例外，只限 📊 市場頁圖 A；「不要再為了 140px 壓縮可讀性」），且 DEC-117 Q4「保留正式原生圖」澄清為「保留正式完整主圖的資料與視覺語意」、**不是把 implementation 綁死 `st.line_chart`**（允許為 mobile readability 改用 Streamlit 可承載的自訂圖表元件；⛔ sparkline／mini、⛔ 正規化／改公式／改趨勢定義）；(2) 桌機全頁高約 blueprint 2.02× 登記為客戶接受之已知輕微偏差（⛔ 不得因此展開頁尾結構重構）。登記於 `docs/governance/UI_VISUAL_FIDELITY_GATE.md` §8。他頁／他圖不適用。
+- 屬版面設計變更者仍走 第 38 節 38.5（原 `CLAUDE.md` §-1.5.D v3 §03-2 ①）草稿先行；本 Gate 是內部品質閘門，不是客戶 Gate。
 
-### 24.3 執行順序與 Scope Guard
+### 24.3 Decision Digest 契約前置
 
-- Phase 1 SSOT Reset／Contract Freeze → Phase 2 Helper／Test Contract Migration → Phase 3 Shared Visual Components → Phase 4 📊 市場 reference → Phase 5 🎯 標的 → Phase 6 💼 持股 → Phase 7 One AI Brain／Decision Digest／AI 投資總結（客戶 DEC-109 三十一；施工計畫 `docs/vnext/PRESENTATION_MIGRATION_PLAN_2026-10-29.md`）。**Decision Digest contract 未凍結前不得直接開始寫新的 LLM prompt／glue**（客戶原文；契約 `docs/vnext/DECISION_DIGEST_CONTRACT_vNext_2026-10-29.md`）。
-- Scope Guard（與第 23 節併讀取較嚴）：不新增資料來源、投資公式、台股／國際趨勢公式；不改 Risk Cap 算法；不新增 EPS×PE production rule；不改投資語意；不做大量 production UI implementation（Phase 1）；不清理無關歷史技術債；發現 → `docs/BACKLOG.md`（P0 correctness／security blocker 除外）。
+- **Decision Digest contract 未凍結前不得直接開始寫新的 LLM prompt／glue**（客戶原文，DEC-109 三十一；DEC-122 重申仍有效；契約 `docs/vnext/DECISION_DIGEST_CONTRACT_vNext_2026-10-29.md`）。施工階段順序見 `docs/vnext/PRESENTATION_MIGRATION_PLAN_2026-10-29.md`（其 Phase 1～7 編號已被 DEC-122 的 Stage A–J 部分取代）。
 
 ## 第 25 節｜SSOT 位階（兩條軸；客戶 2026-10-29 DEC-109 二十九＋AI 總管 DEC-110 R16）
 
@@ -915,14 +877,11 @@ GitHub 實況 > code／tests 實際輸出 > 正式文件 > `docs/HANDOFF.md` > `
 
 - 規範軸 PROJECT_STATE > HANDOFF（知識摘要的效力高於索引）；事實軸 HANDOFF > PROJECT_STATE（熱狀態快照較新）。兩者回答不同問題，**不牴觸**。
 - 呈現衝突：舊 helper／test／wireframe 的呈現要求 vs Presentation Contract → 以 Presentation Contract＋blueprint 為準；資料／投資／安全仍取較嚴（第 19.11 節補註）。**客戶 DEC 的呈現裁示**只有在 DEC-109 或同日前序指示（客戶 2026-10-29T15:18Z）**明確點名**處才被取代；其餘一律「**維持＋列入該頁 phase 線框待拍板**」（Presentation Contract §22），⛔ 以 AI 總管讀法推翻（2026-10-29 第二輪 QA 總管裁定；本句為本 PR 內撰寫之文字，直接改寫）。
-- ✅ **已調和（CV1-DR-04；#1338 已改現行 `PROCESS.md` §1，c7440766371）**：新 session 依第 15 節五檔清單＋`CLAUDE.md` Governance Sync 入口；現行 `PROCESS.md` §1 為 GitHub-first 五步讀序，`STATE.md` 只作歷史／相容來源、不得刪除。原「已知未調和」兩行（含 2026-11-12 補註）逐字存 [分冊 L118–L119](docs/archive/historical/CLAUDE_HISTORY_2026-11-12.md#claude-hist-u4-1)
 
-> 📌 **2026-11-12 客戶裁示 D2～D5 索引（註記；不改第 25.1～25.3 節既有條文語意；有意識的政策變更，不是漏刪；決策者 客戶）**。來源：客戶 2026-11-12 正式裁示（客戶回覆「我同意」；內容轉錄自總派工 §六）；DECISIONS 正式登錄：DEC-172（#1152 合併後補登）。
+> 📌 **2026-11-12 客戶裁示 D3～D4 索引（不改第 25.1～25.3 節既有條文語意；決策者 客戶）**。來源：客戶 2026-11-12 正式裁示（客戶回覆「我同意」；內容轉錄自總派工 §六）；DECISIONS 正式登錄：DEC-172（#1152 合併後補登）。
 >
-> - **D2 讀序（GitHub-first＋五檔 SSOT；現行＝事實查核優先序，Claude 啟動入口見 `CLAUDE.md` Governance Sync，c7439095791）**：① 即時 GitHub main／Open PR／Issue／CI／branches → ② 現行高位階治理（`CLAUDE.md`、`PROCESS.md`、本檔）與相關正式契約 → ③ 五檔 SSOT 中與本任務相關的最新有效部分 → ④ 最新 handoff → ⑤ 必要時才查歷史與原始 Decision。`STATE.md` 保留作歷史／相容來源，不得刪除（現行 `PROCESS.md` §1；其取代前原文見[分冊 L85–L87](docs/archive/historical/CLAUDE_HISTORY_2026-11-12.md#claude-hist-u3-2)）。與第 15 節第 3 點、第 25.2 節事實軸同向。本行取代前原文：[分冊 L126–L126](docs/archive/historical/CLAUDE_HISTORY_2026-11-12.md#claude-hist-u4-2)
 > - **D3 決策來源分類**：有可追溯原文的直接裁示才記為**客戶 Decision**；Issue 轉錄／AI 摘要／AI 研究**不得擴大原授權**，須標來源與範圍；無法確認原始裁示者標 **NOT VERIFIED**；AI 推薦與客戶已批准**分開記**。DEC-155、DEC-158～171 依來源與合併狀態**逐項查核**，不因編號新就推翻未被取代的規範（與第 25.1 節第 4 點「客戶 DEC > AI 總管內部 DEC」同向）。
 > - **D4 CI 與視覺 Gate**：`ui2-browser-gate` 是否為 required check **必須實查**，無權限者標 **NOT VERIFIED**；確認前**不得**以 CI 成功取代 required-check 設定證據、**不得**降低門檻、**不得**自行解除 `UI_VISUAL_FIDELITY_GATE`；New UI2 視覺驗收以最新正式五頁契約（DEC-142／146＋Top-Five Gate，見第 25.1 節第 5 點 R1 補註）為準；既有 Stage Gate 未解除者 **HOLD**。
-> - **D5 文件重整路線**：A 修正入口 → B 建立新骨架 → 分批 C 安全遷移；歷史 Decision、不可逆資料、Git 歷史**不得刪改**；「新增目錄方向已同意」≠「既有文件已准搬移」。
 
 ## 第 26 節｜Durable Memory Contract（客戶 2026-10-29，DEC-109 二十五～二十七）
 
@@ -930,7 +889,7 @@ GitHub 實況 > code／tests 實際輸出 > 正式文件 > `docs/HANDOFF.md` > `
 
 1. **Conversation 不是 SSOT；GitHub 是 durable memory。**（客戶原文）重要結論不得只留在 ChatGPT／Claude conversation。
 2. **必須落 GitHub 的事**（客戶原文）：客戶裁示、Presentation Contract、Visual Fidelity、Decision Digest、One AI Brain architecture、Missing semantics、IA、blueprint、未完成工作、supersede 關係、Next Action。
-3. **落盤位置**：`PROJECT_RULES.md`（跨 Batch 長期治理規則）／`docs/DECISIONS.md`（客戶正式裁示、amendment、supersede）／正式 vNext design／architecture spec（Presentation Contract、Visual SSOT、Visual Fidelity、Decision Digest、One AI Brain、IA／blueprint）／`docs/BACKLOG.md`（未完成工作、Gate、後續 Batch）／`docs/PROJECT_STATE.md`（當前 Stage 與狀態）／`docs/HANDOFF.md`（目前 main、Stop Point、唯一下一步）。
+3. **落盤位置**：依第 12 節落盤表、第 15 節第 2 點與第 0.3 節五檔分工（`PROJECT_RULES.md`／`docs/DECISIONS.md`／`docs/BACKLOG.md`／`docs/PROJECT_STATE.md`／`docs/HANDOFF.md`）；另：Presentation Contract、Visual SSOT、Visual Fidelity、Decision Digest、One AI Brain、IA／blueprint 等正式設計／架構結論 → 正式 vNext design／architecture spec。
 4. **HANDOFF 只是索引，不是規格 SSOT**；HANDOFF 應指向正式文件（客戶原文）。
 5. **新 session 只讀 GitHub 可完整恢復**（中斷／Compact 防遺失驗收；客戶原文）：若立刻 compact、換新對話、額度中斷、換模型、換 AI session，新 session 只讀 GitHub current main、`PROJECT_RULES.md`、`docs/DECISIONS.md`、`docs/BACKLOG.md`、`docs/PROJECT_STATE.md`、`docs/HANDOFF.md`、正式 SSOT 就能完整恢復；**做不到＝本 Stage 尚未完成**。
 6. **Context Loss Check**（第 15 節第 5 點 A～F，加 G）：**G.** 有沒有 Presentation／Visual／Digest／Brain／IA／blueprint 的正式結論或 supersede 關係只在聊天裡？→ 有則落正式 vNext spec 或 DECISIONS。⛔ 任何答案為「有」且未保存：不得宣告交接完成。
@@ -943,9 +902,8 @@ GitHub 實況 > code／tests 實際輸出 > 正式文件 > `docs/HANDOFF.md` > `
 1. **收尾 Gate（客戶原文，逐字）**：「每一批完成前，必須檢查是否出現新的 Rule / Decision / Audit finding / Limitation / Backlog / Migration debt；若有，必須同步 GitHub 正式文件後才能宣告該批完成。」
 2. **可靠專案狀態（客戶原文，逐字）**：「沒有寫進 GitHub的項目，不視為可靠專案狀態。」
 3. **不算落盤的位置**（客戶原文列舉）：scratchpad、聊天、PR 描述、HANDOFF 一句話、Claude memory。
-4. **落點**（沿第 26 節第 3 點）：Rule → `PROJECT_RULES.md`／正式 vNext spec；Decision → `docs/DECISIONS.md`；Audit finding → 正式 spec 或 `docs/BACKLOG.md`；Limitation → 正式 spec「未驗與限制」＋`docs/PROJECT_STATE.md`；Backlog → `docs/BACKLOG.md`；Migration debt → `docs/BACKLOG.md`＋（New UI2）`docs/vnext/NEWUI2_MIGRATION_CUTOVER_CONTRACT_2026-11-02.md`；當前狀態 → `docs/PROJECT_STATE.md`；下一步與 session 紀錄 → `docs/HANDOFF.md` Safe Handoff 區塊。
+4. **落點**（沿第 26 節第 3 點；Decision／Backlog／當前狀態／下一步與 session 紀錄等一般落盤依第 12 節落盤表、第 15 節第 2 點與第 0.3 節五檔分工）：Rule → `PROJECT_RULES.md`／正式 vNext spec；Audit finding → 正式 spec 或 `docs/BACKLOG.md`；Limitation → 正式 spec「未驗與限制」＋`docs/PROJECT_STATE.md`；Migration debt → `docs/BACKLOG.md`＋（New UI2）`docs/vnext/NEWUI2_MIGRATION_CUTOVER_CONTRACT_2026-11-02.md`。
 5. **檢查表**：New UI2 主線另見 `docs/vnext/NEWUI2_AUDIT_ACCEPTANCE_CHECKLIST_2026-11-02.md` §13。
-6. **與既有治理的關係**（撰寫組讀法，單組）：與第 26 節（Conversation 不是 SSOT）、第 20 節（Resume Checkpoint）、`docs/governance/SESSION_CONTINUITY_RULES_2026-10-31.md` C1 同向；本節把「同步正式文件」升為**每一批**的宣告完成前置條件。
 
 ## 第 28 節｜中性命名永久規則＋市場產品主軸（客戶 2026-11-03，DEC-125）
 
@@ -954,10 +912,9 @@ GitHub 實況 > code／tests 實際輸出 > 正式文件 > `docs/HANDOFF.md` > `
 1. **研究文件與 provenance 可以保存原始作者／來源人物**（客戶原文）。例：`docs/` 內的研究框架出處、DEC 來源欄、程式碼註解中的 provenance。
 2. **正式 UI、navigation、card title、indicator name、feature name、OneBrain output、LINE output、production rule identifier，不得使用老師／個人姓名作為 production 功能或邏輯名稱**（客戶原文）。使用中性產品語意，例：「台股大盤情境估值」「EPS × PE 情境矩陣」「台股趨勢」「國際趨勢」「市場估值區間」。
 3. **適用範圍（撰寫組讀法，INFERENCE；客戶可推翻）**：第 2 點的八類名稱是**使用者可見或會被當作規則名稱流通**的位置；內部私有變數名、測試檔名、已去識別化後保留的過渡 alias 屬「命名債」，登記 `docs/BACKLOG.md` §5.1.23 `MKT-RB-NAMING-*`，**不因本節自動構成動工授權**（`CLAUDE.md` §-1）。
-4. **新程式／新文件／New UI2 一律遵守**：New UI2（`src/ui2/**`、`src/services/ui2/**`、`shared/ui2_contract/**`、`app_ui2.py`）的字樣與識別字不得出現人名；v19.174 去識別化（`MJ_*`→`FH_*`、人名檔名改中性名等；`CLAUDE.md` §3.3、`shared/financial_health_thresholds.py` 檔頭）是同方向的既有做法，本節把它升為永久規則。
+4. **新程式／新文件／New UI2 一律遵守**：New UI2（`src/ui2/**`、`src/services/ui2/**`、`shared/ui2_contract/**`、`app_ui2.py`）的字樣與識別字不得出現人名；v19.174 去識別化（`MJ_*`→`FH_*`、人名檔名改中性名等；本檔第 40 節 §3.3（原 `CLAUDE.md` §3.3）、`shared/financial_health_thresholds.py` 檔頭）是同方向的既有做法，本節把它升為永久規則。
 5. **市場趨勢產品主軸只有兩條：台股趨勢、國際趨勢**（客戶 A3；DEC-071 第 5 點再確認）。Old UI／Legacy New UI 只作 capability／logic／source reference，**不得**重新增加第三、第四套市場主軸。規格見 `docs/vnext/MARKET_TREND_RESEARCH_BASELINE_2026-11-03.md` §7。
 6. **Research Baseline 的永久語意**（客戶 A1／A2；規格本體在上列 research spec，此處只索引）：EPS × PE 只是台股大盤情境估值方法之一，不等於完整市場趨勢判斷；EPS source／PE multiple／growth assumption／production formula 不得自行核准或發明，不得由 EPS×PE 直接產生買賣 action；國際趨勢各維度只能作 objective input／research dimension／context overlay，除非 repo 已有正式 validated deterministic contract，不得自行組成多空公式／scoring／Risk Cap rule／System Action／probability。
-7. **與既有規則的關係（撰寫組讀法，單組）**：第 13 節與第 23 節（Scope Guard）同向；第 19 節 Missing 語意與 DEC-124 三軸邊界不受影響；本節未取代任何舊條文，故無刪除線。
 
 ## 第 29 節｜多元解法與最小成本決策規則（Multi-Path Decision & Minimum Cost Rule；客戶 2026-11-03，DEC-126）
 
@@ -971,14 +928,11 @@ GitHub 實況 > code／tests 實際輸出 > 正式文件 > `docs/HANDOFF.md` > `
 6. **必須停止原路徑、重新比較 B／C 的觸發**（任一即是）：同一路徑重複失敗／修改範圍持續擴大／需要新增不必要依賴／Token 成本明顯升高／時間成本明顯高於替代方案／回歸風險持續增加。
 7. **主動性**：專案 AI 應主動比使用者更早發現替代方案，⛔ 不得等使用者提出後才開始思考。
 8. **執行方式**：本規則**不是**要求每次輸出長篇比較。正常情況下 AI 在**內部**完成 3 路徑比較，選出 Minimum Sufficient Path 後直接執行，不為展示比較而浪費 Token。
-9. **只有下列 4 種情形才向客戶回報 3 方案**（現行 c7439063434：原 (1)(6) 已刪，改由 AI2 在原授權內閉環決定；(3) 限縮；上拋途徑 AI2→GPT→客戶，先查已答）：(2) 涉及不可逆變更；(3) 涉及超出核准藍圖的新 source／新依賴／新架構（涉資料權利／Provider／production 來源／付費／權限者仍依第 4 節 #3／#4／#9 與 §31.2，不降）；(4) 涉及 Risk Cap／Action Authority／正式投資語意；(5) 需要客戶裁示。**回報時必須附 AI 總管推薦方案與具體原因，⛔ 不得只丟選項**（`CLAUDE.md` v3 §03「嚴禁拋選擇題」；§8.4 step 4 同款）。 ⚠️ **【併用規則，非客戶原文】**「須附推薦方案、不得只丟選項」係由 `CLAUDE.md` v3 §03 併用加入，不在 DEC-126 客戶原文內。
+9. **只有下列 4 種情形才向客戶回報 3 方案**（現行 c7439063434：DEC-126 原六種情形中的原 (1)(6) 改由 AI2 在原授權內閉環決定；下列 (1)～(4) 對應原 (2)～(5)，其中原 (3) 限縮；上拋途徑 AI2→GPT→客戶，先查已答）：(1) 涉及不可逆變更；(2) 涉及超出核准藍圖的新 source／新依賴／新架構（涉資料權利／Provider／production 來源／付費／權限者仍依第 4 節 #3／#4／#9 與 §31.2，不降）；(3) 涉及 Risk Cap／Action Authority／正式投資語意；(4) 需要客戶裁示。**回報時必須附 AI 總管推薦方案與具體原因，⛔ 不得只丟選項**（第 38 節（原 `CLAUDE.md` v3 §03）「嚴禁拋選擇題」；第 41 節 8.4 step 4 同款）。 ⚠️ **【併用規則，非客戶原文】**「須附推薦方案、不得只丟選項」係由第 38 節（原 `CLAUDE.md` v3 §03）併用加入，不在 DEC-126 客戶原文內。
 10. **與 Minimum Sufficient Effort 綁定（同向）**：同時優化解法路徑、Model、Effort、Test Scope、Token 成本。⛔ **禁止「用更高模型／更多 Token 掩蓋錯誤架構或錯誤路徑」**；若更簡單的 B／C 方案可用較低模型、較少修改、較少測試達成**同等正確性**，應優先採用較小方案。
 11. **自檢問法**：「我現在是在這條路徑上第二次試同一類修法嗎？若是，B／C 是什麼、哪個更便宜且同樣正確？」 ⚠️ **【AI 總管增添，非客戶原文；單組撰寫、未經第二組驗證】**
 12. **與既有條文的關係（撰寫組讀法，單組、未經第二組驗證）**： ⚠️ **【本點為 AI 總管增添，非客戶原文；單組撰寫、未經第二組驗證】**
-    - 第 9.1／第 17 節（Minimum Sufficient Effort／Test Scope）：**同向綁定**，本節把「夠用」從 Effort 擴及解法路徑。
-    - 第 3 節 Silent Autonomous Cruise／Hard Output Gate（第 3 節小節 DEC-104、DEC-118）：**正交**——內部比較**不輸出**；僅第 9 點 6 種情形才對客戶輸出，且仍受輸出硬限制拘束。
-    - `CLAUDE.md` §-2（派工、獨立複驗）：併用——比較/選定路徑由總管負責，實作仍派工；路徑「同等正確」的宣稱屬全稱句，須獨立複驗或明說未驗。
-    - `CLAUDE.md` §8.4 step 4（scope 範圍問客戶）與 v3 §03「嚴禁拋選擇題」：併用——回報 3 方案＝附推薦方案。
+    - 向客戶回報 3 方案仍受第 3 節 Hard Output Gate 拘束（內部比較不輸出）；路徑「同等正確」的宣稱屬全稱句，須依第 37 節（原 `CLAUDE.md` §-2 規則 3／6）獨立複驗或明說未驗。
     - ⛔ **不放寬任何既有 Gate**：Decision Gate、Model Change Gate（第 9.0 節）、Stop Conditions、第 13 節投資語意、第 23 節 Scope Guard 皆不因「選了更小方案」而被跳過；「更小方案」不得以降低正確性或資料語意為代價（排序第 1 條）。
 
 ## 第 30 節｜Presentation Compression ≠ Information Loss／Human UI ViewModel ≠ Decision Digest（OneBrain）Context 雙 projection（客戶 2026-11-03，DEC-128／DEC-129）
