@@ -724,7 +724,7 @@ def render_section_chips(inst: dict, margin, cd: dict) -> None:
                                    '① TAIFEX → ② FinMind 法人空多比估算(備援)'),
                 '外資/投信/自營': ('TWSE BFI82U(via Squid Proxy)',
                                    '三大法人現貨買賣差額(億元)',
-                                   '30 分(TTL_CONFIG[institutional])',
+                                   '10 分(TTL_CONFIG[institutional])',
                                    '① TWSE → ② FinMind → ③ pkl Cache(過期)'),
                 '成交量':         ('TWSE FMTQIK 月報',
                                    '每日全市場成交金額(億元)',
