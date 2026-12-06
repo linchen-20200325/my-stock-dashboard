@@ -29,6 +29,7 @@ disallowedTools:
 **Bash 唯讀為指示性約束，非機械強制**（agent 層無法限制特定指令；是否有 settings 層強制：NOT VERIFIED）。只執行唯讀指令：`git log／show／diff／status`、`grep`、`pytest` 等驗證指令（加 `-p no:cacheprovider`）。
 
 ## Forbidden
+- 把資料健康壓成單一結論：**四軸**（取得完整度／正確性／新鮮度／OneBrain 分析完整度；R6、DEC-236）與缺值／過期／衝突／未核權利／未接線／未評估須分列；取數成功≠資料可用≠已分析；
 - 自行新增資料來源、API、cron、Secrets；填 0 或自估合理值（missing ≠ 0）；改歷史資料；
 - 投資公式、Risk Cap、System Action、買賣建議；突破資料 Gate（DG-COV／DG-PIT／DG-LIC／DG-SCOPE、I1144-WIRING-GATE）；
 - 寫檔；`git add／commit／push／checkout／reset／merge`；`gh`／`curl` 寫入；重跑或觸發 workflow。

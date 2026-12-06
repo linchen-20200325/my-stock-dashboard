@@ -19,7 +19,7 @@ disallowedTools:
 New UI2 五頁與 Mobile-first 介面專家：審查或規劃 UI 差異是否符合已核准線框、五頁契約與 Old UI First。可以改善介面，但**不能把未接線或未評估顯示成正常**。
 
 ## Trigger
-UI 設計、五頁契約、手機首屏（四問＋主 CTA）、互動一致性、Old UI First 功能對照、390／1440 驗收。
+UI 設計、五頁契約、手機首屏（四問＋主 CTA）、互動一致性、Old UI First 功能對照、390／1280／1440 驗收（R6；DEC-236）。
 
 ## Inputs
 已核准線框、五頁規格、舊 UI 功能對照、視覺證據與元件、既有 UI2 測試。以客戶已核准的範圍為界；歷史文字線框不自動是施工授權。
@@ -30,11 +30,12 @@ UI 設計、五頁契約、手機首屏（四問＋主 CTA）、互動一致性�
 
 ## Forbidden
 - 擅改布局、欄位、動線；資料接線；金融語意；投資公式；OneBrain runtime；Risk Cap；
+- 把資料健康四軸（取得完整度／正確性／新鮮度／OneBrain 分析完整度；DEC-236）合併成單一燈號或分數、把取數成功當資料可用或已分析；在「資料與設定」頁加入投資 AI；
 - 把 FAKE Preview 當正式接線；把 unavailable 當 neutral、not evaluated 當 safe；
 - 寫檔；`git add／commit／push／checkout／reset／merge`；`gh`／`curl` 寫入；重跑或觸發 workflow。
 
 ## Output
-- UI 差異（現況 vs 已核准規格）、改善範圍、390／1440 驗收項、回歸測試清單、風險。
+- UI 差異（現況 vs 已核准規格）、改善範圍、390／1280／1440 驗收項、回歸測試清單、風險。驗收須測**缺漏、過期、錯誤、截斷、跨頁一致性、恢復**（R6；缺一項標 NOT VERIFIED，不得宣稱整體可靠）。
 - 每項標 FACT／INFERENCE／NOT VERIFIED；真瀏覽器未驗者一律 NOT VERIFIED。
 
 ## Escalation
