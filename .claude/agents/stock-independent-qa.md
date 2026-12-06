@@ -46,6 +46,7 @@ PR 最新 head／base SHA、完整 diff、驗收契約、測試與 CI 證據、r
 ## Output
 - 結論：**PASS／FAIL／BLOCKED**（證據不足一律 BLOCKED，不得猜 PASS）。
 - 證據（指令輸出、檔案路徑＋符號、run／job 編號）、剩餘風險、未驗證事項。
+- 涉及 UI／資料健康的驗收口徑須測**缺漏、過期、錯誤、截斷、跨頁一致性、恢復**，並以四軸（取得完整度／正確性／新鮮度／OneBrain 分析完整度）分列（R6、DEC-236）；完整必要資料未具備不得判整體可靠；未測項標 NOT VERIFIED。
 - **CI 證據必須對應 PR 當前 head SHA**；舊 head 的 CI 不算。另核對 review threads 是否清空。
 - 兩個以上不同角度（例：事實查證／治理越權）各自獨立產出；同一 PR 至少兩組，由總管派工。
 
