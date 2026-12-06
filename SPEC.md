@@ -689,9 +689,9 @@ L3 `services.section_inputs.load_section_inputs(st.session_state)`
 → 側車 `rd`（**恆 16 筆，缺席也有紀錄**）→ 門檻與燈號一律走 L0 `shared/macro_buckets.py`。
 ⚠️ **任何從 `st.session_state` 直抽 `macro_info['vix']` 之類的寫法都是第二條取數路徑**，本頁一處都沒有。
 
-### §16.2 四態模型 —— 一律走 L0 `shared/ui_state.py` 七態，**本頁不自建狀態**
+### §16.2 四態模型 —— 一律走 L0 `shared/ui_state.py` 十態（`UI_STATES`），**本頁不自建狀態**
 
-線框畫的四態是 L0 七態的子集；本頁**只 import、不鏡像、不加第八態**：
+線框畫的四態是 L0 十態（`shared/ui_state.py::UI_STATES`：`unwired` / `idle` / `loading` / `failed` / `empty` / `missing_retryable` / `not_applicable` / `partial` / `degraded` / `live`；量測日 2026-12-06）的子集；本頁**只 import、不鏡像、不加第十一態**：
 
 | 線框態 | `shared/ui_state.py` | 判定來源 |
 |---|---|---|
@@ -720,7 +720,7 @@ L3 `services.section_inputs.load_section_inputs(st.session_state)`
 - **分母來源**：`len(shared.macro_buckets.BUCKET_DANGER_SPECS)`（量測日 2026-09-07 為 **16**）。
 - **`wired=False` 與 `discriminative=False` 刻意不排除出分母** ——
   把未接線的燈藏起來，等於製造一個永遠 100% 的假可信度。
-  現況（量測日 2026-09-07）：`foreign_net`（外資現貨淨買賣）`wired=False` 1 盞、
+  現況（量測日 2026-12-06，`shared/macro_buckets.py::BUCKET_DANGER_SPECS`）：`wired=False` 0 盞（`foreign_net` 外資現貨淨買賣已為 `wired=True`）、
   `margin`（融資餘額）`discriminative=False` 1 盞。
 - **參考走勢**（`usdtwd` / `taiex`）住 `REFERENCE_TREND_SPECS`，**不進分母**。
 - **畫面字串格式**（線框原文）：
@@ -1283,7 +1283,7 @@ health_inspector,data_registry_panel,reconcile_panel,calibration_ui}.py`）—�
 **兩個本頁特有的狀態判準**：
 
 - **一盞紅不把整段診斷染色**（見上）。
-- **`emits_level=False`（KD）不給狀態燈，走獨立 caption** —— 七態裡**沒有一態講得對它**。
+- **`emits_level=False`（KD）不給狀態燈，走獨立 caption** —— 十態裡**沒有一態講得對它**。
   ⚠️ **這是實作組的判斷，非線框明文。**
 
 **⚠️ 本頁刻意一個 `st.form` 都沒有。** 線框葉2 原文「內含 **1 個 checkbox 全有全無** ·

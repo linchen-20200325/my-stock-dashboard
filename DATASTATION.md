@@ -10,7 +10,8 @@
 
 ```python
 # requirements: streamlit, requests, pandas, numpy, plotly,
-#               yfinance, beautifulsoup4, lxml, finmind
+#               yfinance, beautifulsoup4, lxml
+#               （FinMind SDK 已自 requirements.txt 移除，v19.79；FinMind 走 REST `finmind_get`）
 # 金鑰：FINMIND_TOKEN、GEMINI_API_KEY（st.secrets 或 os.environ）
 # 可選：PROXY_HOST / PROXY_PORT / PROXY_USER / PROXY_PASS（NAS Proxy）
 ```
@@ -409,25 +410,28 @@ print(report)
 
 ## 📡 附錄：第一手資料源中央註冊表 (data_registry.py)
 
-> 由 `data_registry.py` 自動生成 ｜ 最後更新：2026-05-06  
-> 總計 **66** 個資料端點 ｜ 已連動 **27** ｜ 可即時測試 **8** ｜ 需 API Key **14**
+> 現況統計取自 `src/data/core/data_registry.py::DATA_REGISTRY` ｜ 量測日：2026-12-06  
+> 總計 **76** 個資料端點 ｜ 有狀態連動（`state_key`）**35** ｜ 可即時測試（`pingable`）**14** ｜ 需 API Key（`requires_key`）**21**
 
 ### 分類統計
 
 | 類別 | 端點數 |
 |---|---|
-| 🌍 美國總經 | 3 |
+| 🌍 美國總經 | 2 |
 | 🌐 國際金融 | 8 |
 | 🇹🇼 台股大盤 | 8 |
-| 💰 籌碼 | 11 |
+| 💰 籌碼 | 12 |
 | 🏢 個股財報 | 12 |
-| 🇹🇼 台灣總經 | 9 |
-| 🏦 ETF / 基金 | 6 |
-| 📰 新聞 RSS | 5 |
-| 🔄 三方備援 | 3 |
+| 🇹🇼 台灣總經 | 16 |
+| 🇨🇳 中國總經 | 5 |
+| 🏦 ETF / 基金 | 4 |
+| 📰 新聞 RSS | 4 |
+| 🔄 三方備援 | 4 |
 | 🤖 AI 服務 | 1 |
 
 ### 完整端點列表
+
+> 下列逐筆明細為 2026-05-06 快照（尚未隨 `DATA_REGISTRY` 重新產生），筆數與上方分類統計不一致；逐筆事實以 `src/data/core/data_registry.py::DATA_REGISTRY` 為準。
 
 #### 🌍 美國總經
 
