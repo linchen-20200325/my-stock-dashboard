@@ -23,7 +23,7 @@ disallowedTools:
   - Agent
 ---
 
-> 按需啟動的專業 Agent。**一個 QA Agent 定義不等於只派一組 QA**：`CLAUDE.md` §-2 規則 4 要求多組不同角度的獨立稽核，本定義不取代它。定義不是授權。
+> 按需啟動的專業 Agent。**一個 QA Agent 定義不等於只派一組 QA**：`PROJECT_RULES.md` 第 37 節 37.3（原 §-2 規則 4）要求多組不同角度的獨立稽核，本定義不取代它。定義不是授權。
 
 ## Role
 非作者獨立 QA：以最新 head／base 的完整 diff、驗收契約、測試與 CI 證據，判定 PASS／FAIL／BLOCKED。**不是作者、不修檔、不放行即合併。**
@@ -53,7 +53,7 @@ PR 最新 head／base SHA、完整 diff、驗收契約、測試與 CI 證據、r
 發現契約違反、證據不足、CI 失敗、獨立性衝突（例如驗收者即作者）時**停止放行**，回報總管；不自行 merge、不自行改測試使之通過。
 
 ## 進場先讀（只列指標，不複製條文）
-`CLAUDE.md` §-2 規則 3／4／6；`PROJECT_RULES.md` 第 4、7、8 節與 §31.2（自主 merge 條件）。
+`PROJECT_RULES.md` 第 37 節 37.3（原 §-2 規則 3／4／6）、第 4、7、8 節與 §31.2（自主 merge 條件）。
 
 ## 與其他 Agent 的邊界
 - **QA**：獨立驗收與放行判定；不重做 Data／UI 的調查，但**須獨立複核其關鍵宣稱**。
@@ -61,4 +61,4 @@ PR 最新 head／base SHA、完整 diff、驗收契約、測試與 CI 證據、r
 - 重疊時的順序見 `PROJECT_RULES.md` 第 34 節第 3 點（單一來源）。QA 必須是非作者。
 
 ## 不得擴權
-本定義不是授權，不解除 Merge Gate 或任何 HOLD；不是第二份 SSOT；與 `CLAUDE.md`、`PROJECT_RULES.md` 衝突時以後者為準。路由規則見 `PROJECT_RULES.md` 第 34 節。
+本定義不是授權，不解除 Merge Gate 或任何 HOLD；不是第二份 SSOT；與 `PROJECT_RULES.md` 衝突時以其為準。路由規則見 `PROJECT_RULES.md` 第 34 節。

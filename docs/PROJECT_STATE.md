@@ -6,7 +6,7 @@
 > **優先序**：本檔的狀態快照**低於** GitHub 實況與 `docs/HANDOFF.md`（`PROJECT_RULES.md` §15）。
 > **量測**：~~2026-10-22；量測時 `origin/main`＝`d3a3e676`（cron tip；最後非 cron 合併＝#898 `1d9e6c1c`）~~ ~~2026-10-22T18:57Z；量測時 `origin/main`＝`7f58a25a`（#901，最後非 cron 合併；撰寫組 `git fetch` 實查）~~ ~~2026-10-22T20:41Z；量測時 `origin/main`＝`08272e5`（#902，最後非 cron 合併；撰寫組 `git fetch origin main` 實查）（2026-10-22 更新，有意識的變更，不是漏刪，決策者 AI 總管（事實更正））。~~ **現行**：2026-10-29；量測時 `origin/main`＝`978ecedc`（cron；最後非 cron 合併＝#969 `71587857`）（2026-10-29 有意識的更新，不是漏刪，決策者 AI 總管（事實更新）；上一值刪除線保留）。cron 會推進 tip，引用前重查；各節舊量測值為歷史。
 > **標示**：「Approved」＝有 DEC 或硬規則出處；「Candidate／Decision Gate」＝未核准；「GitHub 無定義來源」＝不得推測，待客戶提供或研究後經 Decision Gate。
-> ⚠️ 本檔由單一撰寫組撰寫（`CLAUDE.md` §-2 規則 6）；各段結論以所附出處為準。⛔ 本檔不含任何 secret、credential、private key。
+> ⚠️ 本檔由單一撰寫組撰寫（`PROJECT_RULES.md` 第 37 節 37.3（原 §-2 規則 6））；各段結論以所附出處為準。⛔ 本檔不含任何 secret、credential、private key。
 
 ## 1. North Star／產品定位
 
@@ -82,14 +82,14 @@
 
 ## 10. 已知資料時點、freshness、PIT 問題
 
-- 原則（Approved）：No Look-ahead（DEC-039；D9）；觀測日＝真正所屬交易日（DEC-028）；cache 存活 ≠ 資料新鮮（DEC-029；D8）；FRED 用 release_date（`CLAUDE.md` §2.3）。
+- 原則（Approved）：No Look-ahead（DEC-039；D9）；觀測日＝真正所屬交易日（DEC-028）；cache 存活 ≠ 資料新鮮（DEC-029；D8）；FRED 用 release_date（`PROJECT_RULES.md` 第 40 節 §2.3）。
 - **VIX 暫定日線**：傍晚台北時間的 VIX 標當日日期，但美股尚未收盤 ⇒ 是盤前／未收盤暫定值；現行 freshness 只看日期標籤無法區分（`VN1-PG-VIX-ASOF`）。
 - **^TWII 早上少一根**：yfinance 偶發缺最新 K 棒，`dropna` 不 log（`VN1-PG-L-TWII-DROPNA-LOG`）；導致 MA5 與外資期貨跨日配對（`VN1-PG-PIT-CONSISTENCY`）。
 - **veto 未留痕**：log 未留外資期貨口數、MA5 判定、veto_flags（`VN1-PG-VETO-TRACE`）。
 - ~~**互鎖結論**（2026-10-22 總管分析，AI 研究結論、單組、非客戶裁示）：傍晚跑 → VIX 必為暫定日線；早上跑 → ^TWII 可能少一根 ⇒ **不改程式就沒有任何時段能完整通過 Gate**。三項 MUST 必須一起研究。~~
   **現行**（2026-10-22 更正，有意識的變更，不是漏刪，決策者 AI 總管（研究更正）；**AI 研究結論、四組研究＋總管抽查原碼，非客戶裁示**）：「不改程式仍沒有時段能完整通過」**大致成立**，但**原因更正**為：(1) VIX 問題來自「取最後一根 bar」的選值方式，**不是** VIX 與 ^TWII 結構互斥；改成依日期／收盤完成度選值即與執行時刻無關；(2) ^TWII 缺棒是**獨立**問題，依 DEC-070 Q2 應 Fail-Stop；(3) 根本缺口＝沒有跨輸入日期一致性檢查、沒有「已收盤／已發布」時刻概念。研究證據見 10.1。
-- 欄位：`fetched_at` 只在 `fetch_fred` 落地（`CLAUDE.md` §2.2 S-PROV-1）。**`published_at`／`available_at` 欄位契約：GitHub 無定義來源；不得推測；待客戶提供或研究後經 Decision Gate**（概念見 `VN1-PG-VIX-ASOF`）。
-- 交易日曆：無第三方 trading calendar（`CLAUDE.md` §4.5）；平日國定假日異常 K 棒（`AUD-C13`）。**期貨結算日規則：GitHub 無定義來源；不得推測**（候選 `VN1-C-CALENDAR`）。
+- 欄位：`fetched_at` 只在 `fetch_fred` 落地（`PROJECT_RULES.md` 第 40 節 §2.2 S-PROV-1）。**`published_at`／`available_at` 欄位契約：GitHub 無定義來源；不得推測；待客戶提供或研究後經 Decision Gate**（概念見 `VN1-PG-VIX-ASOF`）。
+- 交易日曆：無第三方 trading calendar（`PROJECT_RULES.md` 第 40 節 §4.5）；平日國定假日異常 K 棒（`AUD-C13`）。**期貨結算日規則：GitHub 無定義來源；不得推測**（候選 `VN1-C-CALENDAR`）。
 
 
 ### 10.1 研究結論摘要（2026-10-22；`VN1-PG-VIX-ASOF`／`VN1-PG-VETO-TRACE`／`VN1-PG-PIT-CONSISTENCY`）
@@ -143,7 +143,7 @@
 | No-Action Zone | Candidate（`VN1-C-NO-ACTION`） |
 | Action Engine | **邊界已裁示**：方向性 Action 有條件允許（DEC-054），但不是實作授權；`VN-09`／`VN-10` 是 DEC-056 的方向登記，引擎規格與狀態轉移規則仍待 Decision Gate（DEC-056 第 3 點；Blueprint §16） |
 
-- **候選構想之間的關係（只是候選構想的關係，不是已定架構）**：Blueprint 的概念稿把 Shadow 結果與正式結果放在同一個 Decision Log 結構比較（Blueprint §19）；Counterfactual 與 Decision Review（`VN-29`）、前進式驗證（`CLAUDE.md` §2.3）相鄰；Conflict Resolver 處理 Regime 與其他訊號方向相反（`AUD-C10`）；No-Action Zone 併 Action 規格批評估。彼此的順序與介面**未定**。
+- **候選構想之間的關係（只是候選構想的關係，不是已定架構）**：Blueprint 的概念稿把 Shadow 結果與正式結果放在同一個 Decision Log 結構比較（Blueprint §19）；Counterfactual 與 Decision Review（`VN-29`）、前進式驗證（`PROJECT_RULES.md` 第 40 節 §2.3）相鄰；Conflict Resolver 處理 Regime 與其他訊號方向相反（`AUD-C10`）；No-Action Zone 併 Action 規格批評估。彼此的順序與介面**未定**。
 
 ## 13. Rule／Parameter versioning
 
@@ -152,20 +152,20 @@
 
 ## 14. Derived dataset persistence 原則
 
-- 可重建（程式＋外部源可重產）vs 不可重建（凍結快照、使用者資產）的刪除界線：`CLAUDE.md` §-1.5.F 判定 3(5)。`data_cache/forward_test/picks.parquet` 屬不可重建，GC 不得碰。
+- 可重建（程式＋外部源可重產）vs 不可重建（凍結快照、使用者資產）的刪除界線：`PROJECT_RULES.md` 第 39 節 39.3（原 §-1.5.F 判定 3(5)）。`data_cache/forward_test/picks.parquet` 屬不可重建，GC 不得碰。
 - Git repo 不當 production datastore（DEC-062 Q4）；系統歷史放系統 Sheet（DEC-063）；新 UI Risk Cap 獨立快照（DEC-052）。
 - derived datasets 持久化 inventory：Candidate（`VN1-C-DERIVED-INVENTORY`）。
 
 ## 15. 自動資料來源 vs Proxy（代理值）
 
-- **已有出處的部分**：代理值只顯示、不計分；停用項明示停用；沒有資料來源不得宣稱通過（DEC-062 Q5）。M1B 代理值只顯示不計分、裁決設有效期限（DEC-037；期限值未查）。官方只缺外資時不跨來源拼 FinMind（DEC-035；D16）。多源依權威分級與 fallback 順序取第一命中、禁止平均（`CLAUDE.md` §2.1）。新增或替換 production 來源屬 Decision Gate（`PROJECT_RULES.md` §4 #3）。
+- **已有出處的部分**：代理值只顯示、不計分；停用項明示停用；沒有資料來源不得宣稱通過（DEC-062 Q5）。M1B 代理值只顯示不計分、裁決設有效期限（DEC-037；期限值未查）。官方只缺外資時不跨來源拼 FinMind（DEC-035；D16）。多源依權威分級與 fallback 順序取第一命中、禁止平均（`PROJECT_RULES.md` 第 40 節 §2.1）。新增或替換 production 來源屬 Decision Gate（`PROJECT_RULES.md` §4 #3）。
 - ~~更廣的「自動來源 vs Proxy」原則：**GitHub 無定義來源；不得推測。**~~（注意：此處 Proxy 指代理值，不是 NAS 網路 proxy。）（2026-10-24 有意識的更新，不是漏刪，決策者 AI 總管（事實更正：B 組治理文件盤點指出本句已過時））
   **現行**：GitHub **已有**出處 —— `PROJECT_RULES.md` 16.1「proxy ≠ real data」（客戶 2026-10-23 Freeze §9 首句；後半句「代理值不得以正式資料的身分顯示或計分」屬撰寫組整理，Freeze §9 全文未入庫）、本檔 §29.3；客戶 2026-10-10〈資料品質、資料來源與公式正確性治理規則〉§六禁止「把 fallback 資料偽裝成主來源」（C 類，handoff 分支 `HANDOFF.md@1510f3f0:563-580`；main 落點 DEC-008 為摘要）。⚠️ 但 BIAS240 估算、PCR 法人估算、台灣 PMI 標記值「算不算代理值」及能否計分，**仍待** `PROXY-SEMANTICS` 裁示（DEC-077 3B；`docs/BACKLOG.md` `CV1-DR-11`；本檔 §31）。
 
 ## 16. cleanup／dead code／old UI 治理
 
-- GC 是任務的收尾義務，不是找任務的理由；本次改動造成的孤兒才在本次清（`CLAUDE.md` §-1.5.F 判定 3；§-1）。
-- New UI 是唯一主線；舊 UI 凍結、實體刪除屬不可逆操作，須客戶裁示（DEC-019、DEC-020；D1／D2）。死碼登記不動工（`PROJECT_RULES.md` §5；`CLAUDE.md` §8.2.A.2）。
+- GC 是任務的收尾義務，不是找任務的理由；本次改動造成的孤兒才在本次清（`PROJECT_RULES.md` 第 39 節 39.3（原 §-1.5.F 判定 3）；§-1）。
+- New UI 是唯一主線；舊 UI 凍結、實體刪除屬不可逆操作，須客戶裁示（DEC-019、DEC-020；D1／D2）。死碼登記不動工（`PROJECT_RULES.md` §5；`PROJECT_RULES.md` 第 41 節 §8.2.A.2）。
 
 ## 17. 重要限制
 
@@ -184,7 +184,7 @@
 
 - **Approved**：`docs/DECISIONS.md` 狀態「生效」的 DEC；`PROJECT_RULES.md` §13 D1～D19；`CLAUDE.md`。
 - **Candidate／Decision Gate**：BACKLOG §4（`CV1-DR-*`／`CV1-RC-*`）、§5（`VN-*`）、5.1.5（`VN1-C-*`）、Blueprint 線框與 `BP-DR-*`。
-- 登記不構成動工授權（`CLAUDE.md` §-1；DEC-002）；DEC-054／056／057 都不是實作授權。須停下問客戶的事項見 `PROJECT_RULES.md` §4。
+- 登記不構成動工授權（`PROJECT_RULES.md` 第 39 節（原 §-1）；DEC-002）；DEC-054／056／057 都不是實作授權。須停下問客戶的事項見 `PROJECT_RULES.md` §4。
 
 ## 20. GitHub 無定義來源（不得推測；待客戶提供或研究後經 Decision Gate）
 
@@ -267,7 +267,7 @@
 | 定位：Risk Cap | 22.3、§4 | 有 | 有（建議持股卡） | 已存在可重用；⛔ 不與其他三者合併 → `VN1-MT-TREND-DEF` |
 | 定位：台股趨勢／國際趨勢 | 無定義 | — | — | 需要 Decision Gate → `VN1-MT-TREND-DEF`；版面 → `VN1-MT-IA`（DEC-003） |
 
-### 22.5 揭露（`CLAUDE.md` §-2 規則 6）
+### 22.5 揭露（`PROJECT_RULES.md` 第 37 節 37.3（原 §-2 規則 6））
 
 - 本節 mapping 由**兩組唯讀盤點＋總管抽查**（總管轉述）、撰寫組彙整並抽查部分符號（`PAGE_LABELS`、`fetch_ndc_leading_index`、`FRED_CHN_OECD_CLI`、`us10y` 方向列、「台股趨勢」0 命中、新 UI `src/ui/views/page_today.py` 只在註解提到 `classify_long_term_regime`）。
 - 「不存在」「0 命中」「未接」類全稱句為 **grep 結果**，**未經第三組驗證**；只能當待驗事項，⛔ 不得作為實作批的前提（實作前須重查）。
@@ -329,7 +329,7 @@
 
 - ⛔ 四概念（市場位階／指標危險度／Risk Cap／台股趨勢）**分離、不得合併、不建綜合分數**（§22.3；DEC-071）。
 
-### 23.5 揭露（`CLAUDE.md` §-2 規則 6）
+### 23.5 揭露（`PROJECT_RULES.md` 第 37 節 37.3（原 §-2 規則 6））
 
 - 方法：四組唯讀盤點＋兩組獨立稽核讀原碼抽驗後修正（總管轉述）；撰寫組只彙整，**未逐項重查**。
 - **未窮舉**：「已接／未接」以 grep `src/ui/views` 為準，**未追動態 import**；「0 讀取」「無 caller」「無 fetcher」類全稱句為 grep 結果。
@@ -365,7 +365,7 @@
   5. 前進式驗證對帳口徑不一（影響「選股是否贏 0050」）→ `DH-FWD-RECON`。
 - 「真正沒有資料來源」與「repo 有、新版沒接」分列於該檔第 4 節（後者完整清單見 §23）；⛔ 研究候選不得升格、四概念不合併、缺資料不得補值或當中性。
 - 資料中心 schema 與全站狀態列只是**規格草案**（該檔第 6、7 節；`DH-DATA-CENTER`），⛔ 未實作，畫面須先出線框（DEC-003）。
-- ⚠️ 揭露（`CLAUDE.md` §-2 規則 6）：稽核內容為總管轉述，撰寫組只抽查部分符號存在；「0 caller」類為 grep 結果、未經第三組驗證，⛔ 不得作為實作批的前提（實作前須重查）。
+- ⚠️ 揭露（`PROJECT_RULES.md` 第 37 節 37.3（原 §-2 規則 6））：稽核內容為總管轉述，撰寫組只抽查部分符號存在；「0 caller」類為 grep 結果、未經第三組驗證，⛔ 不得作為實作批的前提（實作前須重查）。
 
 ## 26. Minimum Sufficient Model／Effort Gate（DEC-073，2026-10-23）
 
@@ -380,7 +380,7 @@
 
 > 2026-10-23 新增。全文只在 `docs/vnext/DATA_HEALTH_REPAIR_PLAN_2026-10-23.md`（**提案**，⛔ 非 Approved、⛔ 非動工授權、範圍待客戶裁示 DR-2026-10-23-3）；待辦與 Decision Gate 只在 BACKLOG 5.1.7（`DH-*`、`DH-GATE-REGIME-FALLBACK`）。本節不複製全表。量測：分支 `ccr-310717b7-37xwl6`，工作樹 HEAD `1196bb7f`（merge of main `50411d33`）。
 
-- **來源**：三組唯讀（A 組 DEC-074 B 落地踩點、B 組其餘 🔴 分批、QA 獨立稽核）；**QA 的 REFUTED／MUST 凌駕前兩組**，已全部套用（MUST-A1 `_wr_ok`／#11 可達性、MUST-B1 `MISSING_STALE` 缺值原因對映、MUST-B2 `DH-FIN-HEALTH-CF`(a) 是公式變更、MUST-B3 `DH-TWII-MA200` 無新 UI 讀者、MUST-D1 五桶側車撞批 A）。三組皆單組，未經第三組驗證（`CLAUDE.md` §-2 規則 6）。
+- **來源**：三組唯讀（A 組 DEC-074 B 落地踩點、B 組其餘 🔴 分批、QA 獨立稽核）；**QA 的 REFUTED／MUST 凌駕前兩組**，已全部套用（MUST-A1 `_wr_ok`／#11 可達性、MUST-B1 `MISSING_STALE` 缺值原因對映、MUST-B2 `DH-FIN-HEALTH-CF`(a) 是公式變更、MUST-B3 `DH-TWII-MA200` 無新 UI 讀者、MUST-D1 五桶側車撞批 A）。三組皆單組，未經第三組驗證（`PROJECT_RULES.md` 第 37 節 37.3（原 §-2 規則 6））。
 - **批 A（DEC-074 B 落地；Effort High，QA CONFIRMED）**：L0 旗標 `BREADTH_PROXY_SCORING_ENABLED=False`＋`shared/macro_provenance` 三支純函式（鏡像 M1B 先例 DEC-037）；L3 `jingqi_calc`／`market_assessment_apply` 入口剝離（`is_proxy` 第 8 鍵、`ad_ratio_is_proxy`）；L2 `calc_traffic_light` 缺旌旗 ⇒ health None（⛔ 不歸一；QA A2 CONFIRMED 現況即重新歸一＝DEC-074 排除路徑）；新 source `SOURCE_UNEVALUATED_BREADTH`＋不指引重抓的文案；五桶 jingqi／adl 兩盞灰不進桶；`compute_ruleset_hash` 加旗標；`DH-TWII-MA200` 併入（同函式 `get_market_assessment`）。不需線框（修正錯誤）；⚠️ 若出現新增卡／列、移除區塊、拿掉五桶盞 → 須先線框。
 - **D-1 Decision Gate `DH-GATE-REGIME-FALLBACK`（送題中）**：健康分因缺真實廣度而 ⬜ 時，市場位階是否也一併 ⬜（總管推薦 (a)）、還是退 `macro_state.json` 規則引擎位階 (b)。QA MUST-A1：現況 health None 時 `get_macro_state._wr_ok` 不讀 warroom `regime_source`，(a) 需改該守衛語意（C1 v19.182）；(b) 下計畫 #11 不可達。⛔ 裁示前不得實作。D-2～D-4 內部拍板。
 - **其餘 🔴 分批**：批 1'（Medium，可選加掛）＝`DH-FOREIGN-FILL0`（⚠️ 新 UI 畫面不變）／`DH-EXPORT-LABEL`（一句業務確認：訂單 vs 金額，推薦改名不換源）／ISM 教學 key（Low）；`DH-LAMP-STALE`(a) 排批 A 之後；批 2（High，併 `VN1-PG-*`）＝`DH-BIAS240-EST`／`DH-PCR-PROXY`／`DH-MACRO-FWD-ASOF`／`DH-REFRESH-STALE`；批 3（High，L1 契約）＝`DH-357-DIV-FIELD`／`DH-KLINE-ADJ`／`DH-INST-FILL0`（QA：`calc_chip_score` 遇 NaN 靜默回 40／0 分，非 NaN 傳播）／`DH-ETF-FFILL`（`page_hold` 只經 L3 間接用）／`DH-REVENUE-ZERO`／`DH-FIN-HEALTH-CF`(a)；批 4 延後＝`DH-SCORE-NEUTRAL50`（總分函式是 `stock_score`，repo 無 `calc_total_score`）／`DH-FWD-RECON`／`DH-FIN-HEALTH-CF`(b)／`DH-WHY-FRED-LAMP`；不排批＝舊 UI 凍結類、研究候選、`DH-DOC-VIX-CBOE` 文件批、`DH-HEALTH-HISTORY` 送題（推薦不啟用）、`DH-DATA-CENTER` 線框。
@@ -398,7 +398,7 @@
 - **狀態**：~~**實作完成、待 PR #910 合併**~~ **已合併 #910（2026-10-24 squash，merge `066f461e`；最後產品碼 commit `9714d0b3`）**（2026-10-24 更新，有意識的更新，不是漏刪，決策者 AI 總管（事實更新））。⛔ 合併＋main CI＋main verification 完成前不得寫成「已上線」（📌 2026-10-24：合併＋main CI＋main verification **已成立**（main `066f461e` PR Check run 39995254045 success；`649f739` run 39999485112 success；`PROJECT_RULES.md` 第 7 節）⇒ 可寫「已上線 main」（2026-10-24 更新，有意識的更新，不是漏刪，決策者 AI 總管（事實更新）））；⛔ 總管確認前不得寫「QA 通過」。
 - **批 A（DEC-074 B 落地＋DEC-075 D-1(a)＋`DH-TWII-MA200`）**：
   - L0 旗標 `BREADTH_PROXY_SCORING_ENABLED=False`（`shared/signal_thresholds`）：代理廣度（`fetch_adl` 由 ^TWII 估算、`jingqi_calc` 大盤估算）**只顯示、不計分**；健康分算不出 ⇒「⬜ 未評估」；**無新權重、無重新歸一化**（DEC-074）。
-  - 健康分因缺正式 breadth 未評估時，市場位階 ⬜、`is_loaded=False`、**不退** `macro_state.json` 規則引擎位階 ~~；含 ^TWII 全滅情境（`04a9bc2e` 補）~~；~~**限 warroom 存在的路徑**（含該路徑下的 ^TWII 全滅情境，`04a9bc2e` 補）；**冷啟動／warroom 不存在路徑未完成（見 `DH-REGIME-NOWARROOM`）**~~ **代理廣度不計分時涵蓋 warroom 存在（含 ^TWII 全滅，`04a9bc2e`）與不存在（冷啟動未載入、warroom 被移除；PR #910 `DH-REGIME-NOWARROOM`）兩條路徑**（2026-10-23 更新，有意識的更新，不是漏刪，決策者 AI 總管（依兩組獨立調查裁定冷啟動屬 DEC-075 D-1(a) 射程；客戶 2026-10-23 指示不得只登 BACKLOG 延後））（⚠️ 實作組自述、待 QA 複驗（`CLAUDE.md` §-2 規則 6））（DEC-075 D-1(a)）（2026-10-23 更新，有意識的更新，不是漏刪，決策者 AI 總管（QA-4 M-1：D-1(a) 只完成 warroom 存在的路徑））。
+  - 健康分因缺正式 breadth 未評估時，市場位階 ⬜、`is_loaded=False`、**不退** `macro_state.json` 規則引擎位階 ~~；含 ^TWII 全滅情境（`04a9bc2e` 補）~~；~~**限 warroom 存在的路徑**（含該路徑下的 ^TWII 全滅情境，`04a9bc2e` 補）；**冷啟動／warroom 不存在路徑未完成（見 `DH-REGIME-NOWARROOM`）**~~ **代理廣度不計分時涵蓋 warroom 存在（含 ^TWII 全滅，`04a9bc2e`）與不存在（冷啟動未載入、warroom 被移除；PR #910 `DH-REGIME-NOWARROOM`）兩條路徑**（2026-10-23 更新，有意識的更新，不是漏刪，決策者 AI 總管（依兩組獨立調查裁定冷啟動屬 DEC-075 D-1(a) 射程；客戶 2026-10-23 指示不得只登 BACKLOG 延後））（⚠️ 實作組自述、待 QA 複驗（`PROJECT_RULES.md` 第 37 節 37.3（原 §-2 規則 6）））（DEC-075 D-1(a)）（2026-10-23 更新，有意識的更新，不是漏刪，決策者 AI 總管（QA-4 M-1：D-1(a) 只完成 warroom 存在的路徑））。
   - `DH-TWII-MA200`：MA200 不足 200 根時回 None＋`ma200_status`，不再以現價頂替；`MA200_WINDOW_DAYS=200` 移入 L0（與 `config.ANNUAL_MA=240` 是不同量測，不合併）。
   - 總經前進式驗證：`ruleset_hash` 納入旗標、schema 2→3；**v2 列與 v3 列不可混比**（健康分口徑不同）。
 - **批 1'**：外資（大盤）FinMind 備援缺值不再 `fillna(0)`；台灣出口燈改名「台灣出口金額 YoY（海關）」（不換源）；台灣 PMI 教學對映改 TW_PMI（歷史數字來自 `data_cache/tw_pmi.parquet`）；`XTEXVA01TWM664S` 教學文字依實際來源鏈 DGBAS → OECD via FRED → 海關 6053 更正；`SPEC.md`／`DATASTATION.md` 以刪除線＋DEC-075 註記同步。⛔ 未新增資料來源、未改投資公式（DEC-075 第 3 點）。
@@ -408,21 +408,21 @@
   3. 總經前進式驗證帳本：**健康欄為 None**；`ruleset_hash` 與 schema（2→3）變更，前後列不可混比。
   4. 台灣出口燈名改為「台灣出口金額 YoY（海關）」（待客戶驗收，`DH-EXPORT-LABEL-READING`）；台灣 PMI 燈的教學與歷史數字改為台灣 PMI（不再是美國 ISM）。
   5. 外資備援缺值時顯示為缺值、不再顯示假的 0 淨額（主要在舊 UI；新 UI 畫面不變）。
-  6. 📌 **冷啟動（`DH-REGIME-NOWARROOM`，PR #910；2026-10-23 新增，有意識的更新，決策者 AI 總管）**：開新 session、尚未按「🚀 更新今日戰情」時（或更新時紅綠燈三源全空、warroom 被移除時），**不再顯示**由規則引擎快照 `macro_state.json` 推出的多空位階 —— 改為灰色「總經尚未載入」，並同句說明「正式廣度來源接上前，載入後位階仍為未評估」。具體：🚦 今天頁卡①③、狀態列「總經」、三欄摘要「位階」為灰色未載入（不是紅色錯誤）；~~🛡️ 持股頁卡④ **不再印 `bull`／`bear`**（灰）；~~ 🛡️ 持股頁卡④ 不再印 `bull`／`bear`，顯示灰色「總經本輪未評估」（⚠️ **QA-6 發現**：`c8e30d84` 時這張卡在 v2 卡面實際畫成**紅卡**「這一格畫不出來」—— 短句表 `V2_SHORT_ROWS` 的摘錄對不上新原文 ⇒ KeyError；卡⑤「建議持股水位」缺真實廣度那一支同型（`f3dd098c` 起即有）。修正 commit 後 AppTest 實測（旗標關、有效空頭檔、按「🚀 跑存股戰情室」）卡④ 為灰（#7），實作組自述、待 QA-7）（2026-10-23 更新，有意識的更新，不是漏刪，決策者 AI 總管（QA-6 MUST-1／S-2））；換股建議攻守 stance 冷啟動為「未評估」（只做汰弱、不套攻守）；🎯 找標的頁冷啟動不套空頭濾網；AI 多因子評分冷啟動拒評、AI 問答「市場狀態」回未評估。**系統風險上限（Risk Cap）不受影響**（7 天有效快照照舊）。**舊 UI 連帶**（共用契約，舊 UI 程式碼未改；DEC-019 揭露）：`app.py` 選股網濾網、`section_batch_fetcher`／`section_portfolio_summary` 評分、`section_op_recommendation`、`section_psy_checklist`、`macro_stock_link`、`tab_macro_v2` 等在冷啟動同樣變 unknown／未評估（走各自既有的未評估處理）。旗標開啟時行為同修前。⚠️ 實作組自述、待 QA 複驗（`CLAUDE.md` §-2 規則 6）
-  7. 📌 **QA-6 補揭露（S-4；2026-10-23 新增，有意識的更新，決策者 AI 總管；數字為 QA-6 量測轉述，實作組未重跑）**：冷啟動自 #910 起還有兩處**方向變化**（都走各自既有的未評估路徑，屬實，但修前沒寫出）：(a) 舊 UI `section_op_recommendation`（凍結，DEC-019）冷啟動＋有效**空頭**檔：修前印「大盤空頭格局…先控制風險」，修後「大盤」項不計分（附既有 caption），結論可能變成「2個訊號共振，中性偏多，可小倉試水溫」—— **建議方向由保守轉為偏積極**；(b) 換股建議：修前空頭檔冷啟動攻守 stance＝defensive、換入候選 **3 檔**；修後 stance＝unknown（只做汰弱、不套攻守）、換入候選 **5 檔**（既有 `_in_n = 3 if _defense else 5`）。另：AI 個股評分冷啟動被擋時的字串（`ai_qa_service._regime_blocked_error`）不再附「按一鍵更新…再問一次」，改為屬實句「可以按更新載入，但正式廣度來源接上前載入後位階仍為未評估」（QA-6 MUST-2 修正；旗標開時舊句照舊）。⚠️ 實作組自述、待 QA-7 複驗（`CLAUDE.md` §-2 規則 6）
+  6. 📌 **冷啟動（`DH-REGIME-NOWARROOM`，PR #910；2026-10-23 新增，有意識的更新，決策者 AI 總管）**：開新 session、尚未按「🚀 更新今日戰情」時（或更新時紅綠燈三源全空、warroom 被移除時），**不再顯示**由規則引擎快照 `macro_state.json` 推出的多空位階 —— 改為灰色「總經尚未載入」，並同句說明「正式廣度來源接上前，載入後位階仍為未評估」。具體：🚦 今天頁卡①③、狀態列「總經」、三欄摘要「位階」為灰色未載入（不是紅色錯誤）；~~🛡️ 持股頁卡④ **不再印 `bull`／`bear`**（灰）；~~ 🛡️ 持股頁卡④ 不再印 `bull`／`bear`，顯示灰色「總經本輪未評估」（⚠️ **QA-6 發現**：`c8e30d84` 時這張卡在 v2 卡面實際畫成**紅卡**「這一格畫不出來」—— 短句表 `V2_SHORT_ROWS` 的摘錄對不上新原文 ⇒ KeyError；卡⑤「建議持股水位」缺真實廣度那一支同型（`f3dd098c` 起即有）。修正 commit 後 AppTest 實測（旗標關、有效空頭檔、按「🚀 跑存股戰情室」）卡④ 為灰（#7），實作組自述、待 QA-7）（2026-10-23 更新，有意識的更新，不是漏刪，決策者 AI 總管（QA-6 MUST-1／S-2））；換股建議攻守 stance 冷啟動為「未評估」（只做汰弱、不套攻守）；🎯 找標的頁冷啟動不套空頭濾網；AI 多因子評分冷啟動拒評、AI 問答「市場狀態」回未評估。**系統風險上限（Risk Cap）不受影響**（7 天有效快照照舊）。**舊 UI 連帶**（共用契約，舊 UI 程式碼未改；DEC-019 揭露）：`app.py` 選股網濾網、`section_batch_fetcher`／`section_portfolio_summary` 評分、`section_op_recommendation`、`section_psy_checklist`、`macro_stock_link`、`tab_macro_v2` 等在冷啟動同樣變 unknown／未評估（走各自既有的未評估處理）。旗標開啟時行為同修前。⚠️ 實作組自述、待 QA 複驗（`PROJECT_RULES.md` 第 37 節 37.3（原 §-2 規則 6））
+  7. 📌 **QA-6 補揭露（S-4；2026-10-23 新增，有意識的更新，決策者 AI 總管；數字為 QA-6 量測轉述，實作組未重跑）**：冷啟動自 #910 起還有兩處**方向變化**（都走各自既有的未評估路徑，屬實，但修前沒寫出）：(a) 舊 UI `section_op_recommendation`（凍結，DEC-019）冷啟動＋有效**空頭**檔：修前印「大盤空頭格局…先控制風險」，修後「大盤」項不計分（附既有 caption），結論可能變成「2個訊號共振，中性偏多，可小倉試水溫」—— **建議方向由保守轉為偏積極**；(b) 換股建議：修前空頭檔冷啟動攻守 stance＝defensive、換入候選 **3 檔**；修後 stance＝unknown（只做汰弱、不套攻守）、換入候選 **5 檔**（既有 `_in_n = 3 if _defense else 5`）。另：AI 個股評分冷啟動被擋時的字串（`ai_qa_service._regime_blocked_error`）不再附「按一鍵更新…再問一次」，改為屬實句「可以按更新載入，但正式廣度來源接上前載入後位階仍為未評估」（QA-6 MUST-2 修正；旗標開時舊句照舊）。⚠️ 實作組自述、待 QA-7 複驗（`PROJECT_RULES.md` 第 37 節 37.3（原 §-2 規則 6））
 - **附帶行為變更（QA-4 S-2 揭露；2026-10-23 補，有意識的更新，決策者 AI 總管；`04a9bc2e` commit 訊息只寫了第 3 項）**：
   1. 🛡️ 持股頁 ④ 總經位階／⑤ 建議持股水位：warroom **存在**、健康分缺、舊 `macro_state.json` 讀壞時，由紅（讀不出來）轉灰（缺真實廣度 ⇒ 未評估）。這兩卡在 warroom 存在時本不讀舊檔（位階不靠舊檔、上限只讀 `risk_cap_state.json`），原本的紅屬假警報（v3 §02）；warroom **不存在**時讀壞**仍紅**（未改）。
   2. 🚦 今天頁卡① 能不能出手、卡③ 市場位階：F1（三源全滅、warroom 仍存在）／F3（^TWII 全滅）由「按更新會原地重抓」（灰）改為「更新資料不會改變、等正式廣度來源」（灰）；兩卡過去就不是紅，沒有紅色被拿掉；本輪取數失敗仍在更新報告逐條列出。
   3. strict 模式：warroom 有、但健康分缺＋舊檔損毀時**不再 raise**（rvrc 關時改帶 `file_error`、rvrc 開時不帶）；warroom 不存在＋損毀**仍 raise**。
   4. 本 PR（QA-4 S-1 回修）：新 UI 廣度未評估說明（今天頁卡①③／狀態列「總經」／三欄摘要「位階」、持股頁④⑤、AI 問答「市場狀態」工具）依「本輪紅綠燈輸入有沒有被擋下的代理值」給「目前只有代理值」或「這一輪連代理值也沒有」；拿不到區分訊號處（`allocation_decision` drivers、訊號讀不出來）改用兩種情境都屬實的中性句；今天頁／持股頁的出口句改為兩態皆屬實。更新報告「整理紅綠燈結論」步驟說明：旗標關時 warroom 在而健康分缺，一律寫缺真實廣度句（不再寫「位階若有可用的 macro_state.json 會改讀它」）。只改文案與選擇邏輯：⛔ 未增刪 st 元件、未改版面／公式／權重／門檻／Risk Cap、未動凍結舊 UI。
 - **已知殘留**（登記於 BACKLOG 5.1.8，⛔ 不在此重複細節）：~~`DH-REGIME-NOWARROOM`（D-1(a) 殘留：warroom 不存在路徑仍回規則引擎位階、`is_loaded=True`；**下一安全段落第一個動作**）~~ `DH-REGIME-NOWARROOM` 本 PR #910 修正（2026-10-23 更新，有意識的更新，不是漏刪，決策者 AI 總管（依兩組獨立調查裁定冷啟動屬 DEC-075 D-1(a) 射程；客戶 2026-10-23 指示不得只登 BACKLOG 延後））、`DH-STATUSBAR-AI-SNAPSHOT-WORDING`、`DH-NOWR-COPY-RESIDUAL`（2026-10-23 新增登記）、`DH-CALIB-CRON`（季度校準在新旗標下健康恆 None、自動 PR 本文「無需調整」有誤導；**期限 2027-01-01 前**）、~~`DH-BREADTH-COPY-NOPROXY`~~ `DH-BREADTH-COPY-NOPROXY`（新 UI 本 PR 修正；殘留僅凍結舊 UI 的 F3 擋燈文案，只登記不改）（2026-10-23 更新，有意識的更新，不是漏刪，決策者 AI 總管（QA-4 S-1））、`DH-FIND-UNEVAL-NOTE`、`DH-OLDUI-PROXY-LABELS`、`DH-NONE-TO-ZERO-RENDER`、`DH-FT-SCHEMA-ASOF`、`DH-MKTSCORE-DENOM`、`DH-EXPORT-LABEL-READING`、`DH-M1B-COVERAGE`、`DH-RISKCAP-OLDFILE-NONRVRC`、`DH-TEST-Z8-ALLOC-NARROW`（2026-10-23 QA-4 新增登記）、`DH-JINGQI-STALE-SESSION`、`DH-REFRESH-HEALTH-NAN`（2026-10-23 QA-5 新增登記）。批 2／VN1-PG：依 DEC-075 第 4 點待重評邊界，**未開始**。
-- ⚠️ 揭露（`CLAUDE.md` §-2 規則 6）：本節實作內容與殘留為**總管轉述**；撰寫組只以 `git grep` 抽查 `BREADTH_PROXY_SCORING_ENABLED`、`MA200_WINDOW_DAYS`、`ma200_status`、新燈名、`shared/macro_forward_test_schema` 的「v2 列與 v3 列不可混比」註記存在，**未重跑任何測試**。本機測試 Python 3.13、CI Python 3.11，以 CI 結果為準。
+- ⚠️ 揭露（`PROJECT_RULES.md` 第 37 節 37.3（原 §-2 規則 6））：本節實作內容與殘留為**總管轉述**；撰寫組只以 `git grep` 抽查 `BREADTH_PROXY_SCORING_ENABLED`、`MA200_WINDOW_DAYS`、`ma200_status`、新燈名、`shared/macro_forward_test_schema` 的「v2 列與 v3 列不可混比」註記存在，**未重跑任何測試**。本機測試 Python 3.13、CI Python 3.11，以 CI 結果為準。
 - 📌 **2026-10-23 Freeze 補註（append-only，上文一字未改；有意識的更新，不是漏刪，決策者 AI 總管（事實更新））**：本節開頭量測行「HEAD `04a9bc2e`」已過時 —— PR #910 其後又有 `0122eec1`（治理文件）、`3003bb3c`（QA-4 S-1 文案）、`f3dd098c`（QA-5 SHOULD-1 測試＋佔位）、**`c8e30d84`（冷啟動修正 `DH-REGIME-NOWARROOM`，最後一個產品碼 commit）**，以及 Freeze 文件 commit（以 PR #910 最新 commit 為準）。**客戶可見**：冷啟動（未按「🚀 更新今日戰情」／三源全空／warroom 被移除）**不再顯示規則引擎（`macro_state.json`）推出的多空位階**，改灰色「總經尚未載入」；Risk Cap `exposure_limit_pct` 不變（見上第 6 項）。QA-6 對 `c8e30d84` 的獨立複驗於 Freeze 撰寫時**進行中、結果未知**。耐久狀態總覽見 **§29**。
 - 📌 **2026-10-24 #910 合併補註（append-only，上文一字未改；有意識的更新，不是漏刪，決策者 AI 總管（事實更新））**：PR #910 已於 2026-10-24 squash 合併進 main（merge `066f461e`）。上方 Freeze 補註「`c8e30d84`＝最後一個產品碼 commit」「QA-6 進行中」已過時 —— **最後產品碼 commit＝`9714d0b3`**（PR 最後 head）。QA 經過：QA-6 對 `c8e30d84` 判**不可合併**（2 MUST：MUST-1 持股頁卡④（冷啟動、缺真實廣度）與卡⑤（缺真實廣度）在 v2 卡面畫成紅卡；MUST-2 AI 個股評分被擋字串冷啟動附不實救法）→ `9714d0b3` 修正 → **QA-7 對 `9714d0b3` 判可合併（0 MUST）**；`9714d0b3` CI Fast＋Slow success；完整判定見 PR #910 留言。上文第 6、7 項「待 QA-7」自此讀作「QA-7 已判可合併」。**客戶可見行為（main 現行）**：正式廣度來源接上前，健康分／市場位階通常 ⬜ 未評估；冷啟動（尚未按更新）位階亦 ⬜（灰色「總經尚未載入」，不退規則引擎位階）；🛡️ 持股頁卡④⑤ 在冷啟動／缺真實廣度時為**灰卡、不是紅卡**；Risk Cap 不受影響。QA-7 SHOULD S-1（灰卡沿用 #7「缺漏 · 可重跑」徽章的語意張力）已登記 BACKLOG `DH-BADGE-RERUN-SEMANTICS`（視覺規格，待客戶裁示）。~~main CI 以 GitHub Actions 為準（撰寫組未查）。~~ main CI＋main verification **已成立**（main `066f461e` PR Check run 39995254045 success；`649f739` run 39999485112 success；`PROJECT_RULES.md` 第 7 節；總管 GitHub Actions API 實查＋撰寫組 `gh api` 獨立複查）（2026-10-24 更新，有意識的更新，不是漏刪，決策者 AI 總管（事實更新））。
 
 ## 29. 2026-10-23 GitHub 交接 Freeze 耐久狀態
 
-> 2026-10-23 新增（客戶同日 Freeze 指示：專案 AI 額度預計 2026-10-24 00:00 台北取消，下一個 AI 只讀 GitHub 也要能無損接手）。本節只放**耐久狀態**；現況與唯一下一步只在 `docs/HANDOFF.md` §0「~~Freeze 版~~ ~~#910 合併後~~ DEC-077 裁示後」段（2026-10-24 更新，有意識的更新，不是漏刪，決策者 AI 總管（事實更新））（2026-10-24 再更新：改指 DEC-077 裁示後段，有意識的更新，不是漏刪，決策者 AI 總管（事實更新））；裁示全文只在 `docs/DECISIONS.md`；待辦只在 `docs/BACKLOG.md`；規則本文只在 `PROJECT_RULES.md`。量測：Freeze 撰寫時 `origin/main`＝`397398a2`（cron tip；`b9ed892d` 之後只多 2 個 cron 資料 commit，無程式變更），PR #910 未合併（總管 `git fetch`／GitHub API 實查轉述，撰寫組未重查）。📌 2026-10-24：PR #910 已合併，main＝`066f461e`（含 #910；撰寫組 `git fetch origin main` 確認）（2026-10-24 更新，有意識的更新，不是漏刪，決策者 AI 總管（事實更新））。⚠️ cron 會推進 tip，引用前重查（`CLAUDE.md` §8.2.A.0 規則 4）。
+> 2026-10-23 新增（客戶同日 Freeze 指示：專案 AI 額度預計 2026-10-24 00:00 台北取消，下一個 AI 只讀 GitHub 也要能無損接手）。本節只放**耐久狀態**；現況與唯一下一步只在 `docs/HANDOFF.md` §0「~~Freeze 版~~ ~~#910 合併後~~ DEC-077 裁示後」段（2026-10-24 更新，有意識的更新，不是漏刪，決策者 AI 總管（事實更新））（2026-10-24 再更新：改指 DEC-077 裁示後段，有意識的更新，不是漏刪，決策者 AI 總管（事實更新））；裁示全文只在 `docs/DECISIONS.md`；待辦只在 `docs/BACKLOG.md`；規則本文只在 `PROJECT_RULES.md`。量測：Freeze 撰寫時 `origin/main`＝`397398a2`（cron tip；`b9ed892d` 之後只多 2 個 cron 資料 commit，無程式變更），PR #910 未合併（總管 `git fetch`／GitHub API 實查轉述，撰寫組未重查）。📌 2026-10-24：PR #910 已合併，main＝`066f461e`（含 #910；撰寫組 `git fetch origin main` 確認）（2026-10-24 更新，有意識的更新，不是漏刪，決策者 AI 總管（事實更新））。⚠️ cron 會推進 tip，引用前重查（`PROJECT_RULES.md` 第 41 節 §8.2.A.0 規則 4）。
 
 ### 29.1 產品階段與新 UI 方向
 
@@ -452,7 +452,7 @@
 
 - **Data Layer** 只負責 acquire、clean、normalize、validate、provenance；**AI Layer** 只能讀已取得、可追溯、驗證狀態清楚的資料做分析／解釋，⛔ 不得補造客觀資料。
 - missing ≠ 0；missing ≠ neutral；missing ≠ normal；missing ≠ HOLD；proxy ≠ real data；缺資料與真 0 必須區分；顏色不得是唯一資訊載體；⛔ 不得為了讓產品「有答案」而製造結論。
-- 規則本文只在 `PROJECT_RULES.md`（資料規則 D 系列，例 D5「missing ≠ 0」）與 `docs/DECISIONS.md`（DEC-026、DEC-040、DEC-054、DEC-062 Q5「代理值只顯示、不計分」）；`CLAUDE.md` §1 Fail Loud。本節只摘要。
+- 規則本文只在 `PROJECT_RULES.md`（資料規則 D 系列，例 D5「missing ≠ 0」）與 `docs/DECISIONS.md`（DEC-026、DEC-040、DEC-054、DEC-062 Q5「代理值只顯示、不計分」）；`PROJECT_RULES.md` 第 40 節 §1 Fail Loud。本節只摘要。
 
 ### 29.4 Data Health 現況
 
@@ -478,12 +478,12 @@
 
 - 遠端 branch ~~共 **8 條**~~ **8 條（量測日 2026-10-23）**（2026-10-23 更新，有意識的更新，不是漏刪，決策者 AI 總管（事實修正））（Freeze 撰寫時 `git branch -r`：`auto/recalibrate-20261001`、`ccr-310717b7-37xwl6`（#910 head）、`ccr-8d5a141e-3fdtwt`、`claude/investment-inbox-product-design-m1lu7v`、`claude/stock-dashboard-handoff-g9dtm0`、`data`、`main`、`v2`）。⚠️ `data` 為 `export_db.yml` 的輸出分支（依其 workflow name）；~~其餘是否含 unique commit **未查**。~~ 各條 unique commit 數已於 `docs/BACKLOG.md` `BR-CLEANUP` 實測（2026-10-23），以該列為準（2026-10-23 更新，有意識的更新，不是漏刪，決策者 AI 總管（事實修正））。
 - 客戶方向：**最後再一次清**；**刪 branch 視為不可逆治理動作**，⛔ 本次交接不刪；未來刪除前須重查 GitHub（unique commit、是否被 workflow 使用）並經客戶核准。
-- ⚠️ 揭露（`CLAUDE.md` §-2 規則 6）：本節 GitHub 實況（main SHA、open PR、#910 commits、QA／CI 狀態）為**總管實查轉述**；workflow 列舉、`PRODUCTION_WRITE_APPROVED`、branch 名、批 2～4 定義為撰寫組 grep；均**未經第二組驗證**，接手時依 `PROJECT_RULES.md` 第 15 節重查。
+- ⚠️ 揭露（`PROJECT_RULES.md` 第 37 節 37.3（原 §-2 規則 6））：本節 GitHub 實況（main SHA、open PR、#910 commits、QA／CI 狀態）為**總管實查轉述**；workflow 列舉、`PRODUCTION_WRITE_APPROVED`、branch 名、批 2～4 定義為撰寫組 grep；均**未經第二組驗證**，接手時依 `PROJECT_RULES.md` 第 15 節重查。
 
 ## 30. Data Health 批 2 × VN1-PG 邊界研究結論（2026-10-24；AI 研究結論、非客戶裁示；四組獨立＋紅隊）
 
 > 2026-10-24 新增（append-only）。⚠️ **本節是 AI 研究結論，不是客戶裁示**；客戶依此送題所作的裁示只在 `docs/DECISIONS.md` **DEC-077**（採方案 C）；待辦與拆分明細只在 `docs/BACKLOG.md` **5.1.10**；現況與唯一下一步只在 `docs/HANDOFF.md` §0「DEC-077 裁示後」段。本節只摘要＋出處。
-> **方法**：A 組（治理文件）、B 組（程式碼重疊）、D 組（資料血緣）、E 組（VN1-PG 失效傳播，沙箱以 stub 取代 streamlit／yfinance、只實跑純函式）四組獨立唯讀調查 → 總管交叉比對 → F 組獨立紅隊否證 14 條承重宣稱（9 成立、4 部分成立已修正、1 條（CI run）由總管以 GitHub Actions API 自查成立）。基準 main `649f7393`。**全部唯讀、未跑 pytest**；缺值清理位置清單**非窮舉**。撰寫組只以 `git grep`／`gh api` 抽查部分符號與 CI run，未重跑實驗（`CLAUDE.md` §-2 規則 6）。
+> **方法**：A 組（治理文件）、B 組（程式碼重疊）、D 組（資料血緣）、E 組（VN1-PG 失效傳播，沙箱以 stub 取代 streamlit／yfinance、只實跑純函式）四組獨立唯讀調查 → 總管交叉比對 → F 組獨立紅隊否證 14 條承重宣稱（9 成立、4 部分成立已修正、1 條（CI run）由總管以 GitHub Actions API 自查成立）。基準 main `649f7393`。**全部唯讀、未跑 pytest**；缺值清理位置清單**非窮舉**。撰寫組只以 `git grep`／`gh api` 抽查部分符號與 CI run，未重跑實驗（`PROJECT_RULES.md` 第 37 節 37.3（原 §-2 規則 6））。
 
 ### 30.1 Dependency Matrix（裁示後採方案 C）
 
@@ -543,7 +543,7 @@
 - **限制（未實測）**：Streamlit Cloud、GitHub Actions cron、Windows cp950 都沒有實機跑；外部 API 用 mock。四欄語意限制（`li_as_of` 可能是補位平日列、`inst_as_of` 淨額全 None 仍記日期、`adl_as_of` 照實反映 `fetch_adl` 可能差一日）登記 BACKLOG `DH-LI-ASOF-SEMANTICS`。
 - **新發現（只登記、未施工）**：`DH-RS-PREP-DROPNA`、`DH-NONUTF8-PRINT`、`DH-LI-ASOF-SEMANTICS`、`DH-TAB-MACRO-LOG-COUNT`（BACKLOG 5.1.10）；`src/compute/macro/macro_forward_test.py::leg_as_of_from_inputs`／`scripts/update_macro_forward_test.py::main` 另有 C1 新增的一般中文 print 未走安全列印，見 BACKLOG `DH-NONUTF8-PRINT`（文件 QA 2026-10-24 讀碼發現，總管確認；未實測）。
 - **階段狀態**：C1 完成後**停下等客戶裁示**；下一步**不是**自動做 C2（DEC-077 第 5 點）。C2 前仍需裁示：`DEC076-CONFIRM` ①②、`PROXY-SEMANTICS`（BIAS240／PCR／台灣 PMI 一起）、`CV1-DR-11`、C2 Decision Gate、`RC-VISIBILITY`（C2 後）。
-- ⚠️ 揭露（`CLAUDE.md` §-2 規則 6）：CI、QA、零輸出驗證結論為**總管查證後轉述**；撰寫組只以 `git show --stat 37cf87e6`、`gh api repos/:owner/:repo/pulls/913` 與 `git grep` 核對 merge／head SHA 與關鍵符號，**未重跑測試、未重做 before／after**。
+- ⚠️ 揭露（`PROJECT_RULES.md` 第 37 節 37.3（原 §-2 規則 6））：CI、QA、零輸出驗證結論為**總管查證後轉述**；撰寫組只以 `git show --stat 37cf87e6`、`gh api repos/:owner/:repo/pulls/913` 與 `git grep` 核對 merge／head SHA 與關鍵符號，**未重跑測試、未重做 before／after**。
 
 ## 31. `PROXY-SEMANTICS`／C2 Decision Gate 研究摘要（2026-10-24，~~待裁示~~ **已裁示 DEC-080**（2026-10-24 有意識的更新，不是漏刪，決策者 客戶；DEC-080））
 
@@ -580,7 +580,7 @@
 
 ### 32.2 AI 總管接手須知（接手操作規則與 current context；來源：客戶 2026-10-24 交接指示，經總管轉交；已有正式規則者以 pointer 引用）
 
-1. 每次判斷前，AI 總管也須**獨立查 GitHub**（main／PR／CI），不得只信 subagent 回報或交接文件 —— `PROJECT_RULES.md` 第 2 節、第 15 節第 3 點；`CLAUDE.md` §-2 規則 3。
+1. 每次判斷前，AI 總管也須**獨立查 GitHub**（main／PR／CI），不得只信 subagent 回報或交接文件 —— `PROJECT_RULES.md` 第 2 節、第 15 節第 3 點；`PROJECT_RULES.md` 第 37 節 37.3（原 §-2 規則 3）。
 2. `docs/HANDOFF.md` **只作參考、不是事實來源** —— `PROJECT_RULES.md` 第 1.3 節、第 15 節第 3 點第 4 款。
 3. 使用者偏好：繁體中文（DEC-069，第 3 節）；極簡回報（DEC-060，原則 ≤5 行）；**表格優先**（本則僅出自客戶 2026-10-24 交接指示，repo 無既有 DEC）；Claude 靜默自主巡航（第 3 節、16.3）。
 4. 給 Claude 的提示語須附**建議模型與建議 Effort**（客戶 2026-10-24 交接指示；相鄰規則：第 9.0 節、第 15 節第 6 點）。
@@ -589,7 +589,7 @@
 7. 不可因 context loss 重開已完成工作（例：C1、C2a-1 已合併，不重做）—— DEC-014「不重新摘要；不重問；不重做」、第 11 節。
 8. 下一對話從 GitHub SSOT 接手，**不要求客戶重講** —— 第 11 節、第 15 節。
 
-⚠️ 揭露（`CLAUDE.md` §-2 規則 6）：本節由單一撰寫組撰寫；「已存在」為 grep＋讀檔結果，未經第二組驗證；C2a-2 稽核發現與 C2b 推算觀察為總管轉述，撰寫組未見稽核報告。
+⚠️ 揭露（`PROJECT_RULES.md` 第 37 節 37.3（原 §-2 規則 6））：本節由單一撰寫組撰寫；「已存在」為 grep＋讀檔結果，未經第二組驗證；C2a-2 稽核發現與 C2b 推算觀察為總管轉述，撰寫組未見稽核報告。
 
 ## 33. C2a-2 接線觀測（2026-10-24；append-only）
 
@@ -608,7 +608,7 @@
 | 下一步 | 合併後：取得真實寫檔輪次的觀測結果 → 準備 C2b Decision Gate（客戶裁示；⛔ 不得開始 C2b）；建議高能力模型／Effort High | 指標（`docs/HANDOFF.md`） |
 | QA 修正（📌 2026-10-24 追加（2026-10-24 有意識的更新，不是漏刪，決策者 AI 總管（事實更正））） | `dc2fa365`：`shared/na_drop_log.py` 新增公開別名 `safe_print`（純別名）；錯誤標記讀端比對；BaseException 往外拋／非 str dict 鍵／list・tuple 分支補測；`_exc_type_name` 失敗時記 `<unrepresentable>`；`tests/test_c2a_risk_cap_shadow.py`（新檔，相對 main）70 tests（實作組自測，含參數化；撰寫組 grep `def test_` 35 個） | 事實（commit 實查）＋測試數總管轉述 |
 
-⚠️ 揭露（`CLAUDE.md` §-2 規則 6）：本節由單一撰寫組撰寫；測試數字、QA 結論、讀者判斷為總管轉述，撰寫組只實查 PR 狀態、CI、旗標與 working tree，未重跑測試、未見 QA 原始報告。
+⚠️ 揭露（`PROJECT_RULES.md` 第 37 節 37.3（原 §-2 規則 6））：本節由單一撰寫組撰寫；測試數字、QA 結論、讀者判斷為總管轉述，撰寫組只實查 PR 狀態、CI、旗標與 working tree，未重跑測試、未見 QA 原始報告。
 
 <!-- PROJECT_STATE_HISTORY_INDEX:BEGIN lines=613-621 archive=docs/archive/historical/PROJECT_STATE_HISTORY_2026-11-12.md -->
 - 📦 **路徑索引（2026-11-12，DEC-173 Q2；只搬不改）**：原 L613–L621 已逐字搬至 `docs/archive/historical/PROJECT_STATE_HISTORY_2026-11-12.md`（分冊 L10–L18）。本處原為下列 1 節（標題逐字）：
@@ -627,7 +627,7 @@
 - **舊 UI**：新版大盤頁正式驗收完成前，舊今天頁不得刪除；本批不刪舊 UI、不刪舊 Sheet CRUD（DEC-019／020、`UIM-REMOVAL-GATE`）。
 - **仍禁止**（DEC-081 第 10 點）：開始 C2b；顯示未核准 Risk Cap 獨立數字；改 Risk Cap 計算／scoring eligibility／Required Core／公式／權重／門檻；自行定義趨勢；新增 EPS 來源；大規模刪 code；`PRODUCTION_WRITE_APPROVED=False` 不變。本批 Effort＝Medium，遇 DEC-081 第 9 點所列事項 → 停在安全點、告知升 High。
 
-⚠️ 揭露（`CLAUDE.md` §-2 規則 6）：本節由單一撰寫組撰寫；客戶原文為總管轉交的關鍵句、非全文；「實作批進行中」為總管轉述，撰寫組未查 PR。
+⚠️ 揭露（`PROJECT_RULES.md` 第 37 節 37.3（原 §-2 規則 6））：本節由單一撰寫組撰寫；客戶原文為總管轉交的關鍵句、非全文；「實作批進行中」為總管轉述，撰寫組未查 PR。
 
 ## 36. 📊 大盤頁實作批與互動覆蓋矩陣初稿（2026-10-25；append-only；**實作完成、~~未驗收~~ 已合併 #922、待客戶驗收**（2026-10-25 有意識的更新，不是漏刪，決策者 AI 總管））
 
@@ -636,7 +636,7 @@
 - **實作**：分支 `claude/determined-euler-32xqjn` @ `6dad38cb`（main `5e2e6e23`＋2 commit；**尚未開 PR、未合併、CI 未驗**，撰寫組 2026-10-25 10:00 台北 `gh api` 實查）。新增 `src/ui/views/page_market.py`（L5）、`shared/market_conclusion.py`（L0）；「📊 大盤」排在導覽第一；「🚦 今天」頁零改動、兩頁並存（DEC-081 Q1＝C）。Gate 檔 W1～W9、X1～X11 已做；全球資金流向、全球風險雷達、外資連續天數、熱錢三角、櫃買、跨頁狀態列未接（`UIX-MKT-*`）。施工結果全文：`docs/vnext/MARKET_PAGE_DECISION_GATE_2026-10-24.md` 附錄 D。
 - **互動覆蓋矩陣初稿**：`docs/vnext/INTERACTION_COVERAGE_MATRIX_2026-10-25.md`（179 個舊 widget 呼叫點 → 六個目標頁；Sheet CRUD 單一 SSOT **提案**；🛡️ dead-end 清單）。重點發現：Sheet URL→ID 解析有 4 份、行為不一致；側欄綁定是獨立 inline 複本；🛡️ 持股有多處指向新版模式下不存在的 📁 組合管理分頁。
 - **下一步**：獨立 QA → 客戶驗收 📊 大盤頁 → 客戶指派下一頁（總管推薦 👤 我的／Sheet SSOT，屬 High）。
-- ⚠️ 揭露（`CLAUDE.md` §-2 規則 6）：矩陣與本節由單一組產出，**沒有第二組驗過**；矩陣「沒有遺漏」未證明，dead-end 清單已知不完整；大盤頁未經 Streamlit 實機驗收。大盤頁直接呼叫 `page_today` 的底線函式，屬已知耦合（`UIX-MKT-TODAY-COUPLING`）。
+- ⚠️ 揭露（`PROJECT_RULES.md` 第 37 節 37.3（原 §-2 規則 6））：矩陣與本節由單一組產出，**沒有第二組驗過**；矩陣「沒有遺漏」未證明，dead-end 清單已知不完整；大盤頁未經 Streamlit 實機驗收。大盤頁直接呼叫 `page_today` 的底線函式，屬已知耦合（`UIX-MKT-TODAY-COUPLING`）。
 - 📌 **QA 回修 done**（2026-10-25；append-only）（2026-10-25 有意識的更新，不是漏刪，決策者 AI 總管）：commit `ad09a04d`——結論句風險上限子句改客戶逐字、位階／危險度子句對齊卡面字樣與徽章、指路修正、X1 來源代碼改人話、X8 三大法人資料日與先行指標沿用揭露、BIAS240 改用 L2 helper（全文見 Gate 檔附錄 D.5）。測試（**實作組自跑**，~~獨立複驗進行中~~ 獨立 QA-A 已複驗，見下一點（2026-10-25 有意識的更新，不是漏刪，決策者 AI 總管））：fast 30119 passed／28 skipped／0 failed；slow 122 passed／5 skipped／0 failed。QA 非阻擋項已登記 BACKLOG 5.1.13 `UIX-MKT-*`。下一步：~~最終 head CI → merge → 客戶驗收 📊 大盤頁 → 客戶指派下一頁（推薦 👤 我的，High）~~ 見下一點（2026-10-25 有意識的更新，不是漏刪，決策者 AI 總管）。舊 UI 未刪、C2b 未開始、`PRODUCTION_WRITE_APPROVED=False` 未變。
 - 📌 **#922 已合併**（2026-10-25；append-only）（2026-10-25 有意識的更新，不是漏刪，決策者 AI 總管）：獨立 QA-A 於 `ad09a04d` 複驗判可合併（fast 30119 passed／28 skipped／0 failed）；PR head `88ccb364` 與 main `286e0075` CI 皆綠；Open PR＝0。下一步：**客戶驗收 📊 大盤頁**；👤 我的只做草稿（Stage A／B），不實作。
 - 📌 **客戶指示（2026-10-25，永久規則；DEC-082）**：所有下一頁先草稿、後施工 —— 新主要頁面／重大互動流程（🎯 標的、⚡ 行動、🛡️ 持股、👤 我的、🩺 資料中心、contextual explainability、Sheet 管理／綁定、Google 登入／連線、跨頁互動控制）一律 Stage A 唯讀盤點（⛔ 不寫正式 UI code）→ Stage B 新版設計草稿 → Stage C 客戶裁示 Gate（草稿完成必須停手）→ 核准後才 Stage D 實作。全文見 `docs/DECISIONS.md` DEC-082。
@@ -652,7 +652,7 @@
 - **未變**：📊 大盤頁仍待客戶 UI 驗收，驗收前不得刪 🚦 今天；舊 UI（🚦 今天、📁 組合管理、側欄 Google、Sheet CRUD、legacy controls）全部保留，刪除須走 Removal Gate 七步；C2b 未開始；`PRODUCTION_WRITE_APPROVED=False`；不改投資公式／門檻／權重、不動不可重建歷史。
 - **施工順序**：落盤 → Sheet Safety 批 → 獨立 QA → CI／merge／main → 👤 我的 P1 → 獨立 QA → CI／merge／main → 停手回報 → 不自行進 P2。
 - **Sheet Safety 修復批（B1～B5）~~done in PR #926（待 CI／合併）~~ done（PR #926 已合併，squash `55601f42` on main）**（2026-10-25 有意識的更新，不是漏刪，決策者 AI 總管（事實更新））（2026-10-25 有意識的更新，不是漏刪，決策者 AI 總管）：讀取真正唯讀、`forward_test_picks` 讀取／對帳零寫入、單一 Sheet ID parser（發布連結明確拒絕）、`oauth_state` 唯一綁定寫入契約（登出同步清綁定、取消唯一本自動綁）、重新讀取只失效本人×本 Sheet（helper 尚無 UI caller，留 P1）；兩組獨立 QA 各一輪回修後皆判「可合併」；殘留 11 項登記於 `docs/BACKLOG.md` 5.1.13（`SHEET-GLOBAL-CLEARS` 起）。~~下一步：merge → main verification → 👤 我的 P1 Stage D。~~ 已合併；~~👤 我的 P1 在 PR #927（待合併）~~ 👤 我的 P1 PR #927 已合併（squash `ab705fbf` on main）（2026-10-25 有意識的更新，不是漏刪，決策者 AI 總管（事實更新）），見 §38（2026-10-25 有意識的更新，不是漏刪，決策者 AI 總管（事實更新））
-- ⚠️ 揭露（`CLAUDE.md` §-2 規則 6）：本節由單一撰寫組產出，**沒有第二組驗過**。
+- ⚠️ 揭露（`PROJECT_RULES.md` 第 37 節 37.3（原 §-2 規則 6））：本節由單一撰寫組產出，**沒有第二組驗過**。
 
 ## 38. 👤 我的 P1（Stage D）實作狀態（PR #927，~~**待合併**~~ **已合併 `ab705fbf`**（2026-10-25 有意識的更新，不是漏刪，決策者 AI 總管（事實更新））；2026-10-25；append-only）
 
@@ -668,7 +668,7 @@
 - **未變（FACT）**：舊 UI 全部保留（側欄 🔐 Google 帳號、📁 組合管理、`portfolio_binder`、🔗 狀態列、Sheet CRUD）；舊 UI 仍經 `_get_active_sheet_id` 退回 secrets 預設；`restore_sheet_binding_from_query` 未改；`get_sheet_title` 未改（仍吞例外，0 production caller）；P2 CRUD 未開始；C2b 未開始。
 - 📌 **head 前進**：本節讀碼基準 `4e8c0876`；撰寫組再查時 head 為 `075e8da7`，該 commit 只改 `app.py` 側欄貼 ID 框（改以 `st.session_state[key] = 值` 明確指定：新版模式指定為空字串、從新版切回「不使用」時指定為目前綁定 ID）＋2 個測試檔（`git diff --stat 6fd083e4..075e8da7`），本節其餘 FACT 不受影響（2026-10-25 有意識的更新，不是漏刪，決策者 AI 總管（事實更新））。
 - **INFERENCE／未驗**：撰寫組沒有在 Streamlit 實機看過 👤 我的；「最多 3 次 Google 讀取／rerun、失敗不退避」為讀碼推論（`ME-READ-BACKOFF`）。
-- ⚠️ 揭露（`CLAUDE.md` §-2 規則 6）：本節由單一撰寫組產出，**沒有第二組驗過**；「舊 UI 全部保留」「入口都是文字」等全稱句為撰寫組 diff／grep 所得，未經第二組驗證。
+- ⚠️ 揭露（`PROJECT_RULES.md` 第 37 節 37.3（原 §-2 規則 6））：本節由單一撰寫組產出，**沒有第二組驗過**；「舊 UI 全部保留」「入口都是文字」等全稱句為撰寫組 diff／grep 所得，未經第二組驗證。
 
 ## 39. Long-lived UI × Sustainable Logic（DEC-085，客戶 2026-10-26；append-only；Approved）
 
@@ -711,11 +711,11 @@
 
 - 裁示：**G1 C｜G2 X｜G3 B｜G4 B｜G5 B｜G6 A｜G7 B｜線框套件（B3～B7）核准｜「⚑／結構性自決項確認表」（24 項）全同意**，另有 7 項補充執行條件；逐字原文見 `docs/DECISIONS.md` DEC-089。
 - 核准範圍：Stage C 的 IA／UX／線框**設計方向**；**不涵蓋** HI-1～HI-6（G7＝B：High 項目分批處理，須另走 High Gate，不得視為已核准施工）；**不**把 INFERENCE 升格為 FACT；不新增或修改投資語意、Risk Cap、threshold、weights、趨勢／估值定義、資料來源。
-- G1＝C：Stage D 須**先出「導覽殼」文字線框並經客戶核准**後才可寫殼的 UI code（Stage B 草稿沒有殼的畫面；`CLAUDE.md` §-1.5.D v3 §03-2 ①）。
+- G1＝C：Stage D 須**先出「導覽殼」文字線框並經客戶核准**後才可寫殼的 UI code（Stage B 草稿沒有殼的畫面；`PROJECT_RULES.md` 第 38 節 38.2（原 §-1.5.D v3 §03-2 ①））。
 - Stage D 前置：以最新 main 實證所有未複驗項（資料契約、欄位可用性、L3 彙總讀法、動態引用），驗不到維持 missing／未確認；依 DEC-084 重做 Model × Effort Check；舊 UI 維持 Removal Gate（不刪）。
 - 狀態：Stage C **已核准**；Stage D **尚未開始**（批次規劃見 `docs/BACKLOG.md` `NEWUI-STAGE-D-*`，各列 `not started`）；0 程式碼、0 測試、0 navigation 變更。
 - 規則落點／依據：DEC-082、DEC-085、DEC-084、DEC-086／087／088、DEC-019／020；Stage B 草稿 `docs/vnext/NEWUI_STAGE_B_DRAFT_2026-10-26.md`（檔頭已追加核准狀態）。
-- ⚠️ 核准範圍與關係為單一撰寫組讀法，無第二組驗過（`CLAUDE.md` §-2 規則 6）。
+- ⚠️ 核准範圍與關係為單一撰寫組讀法，無第二組驗過（`PROJECT_RULES.md` 第 37 節 37.3（原 §-2 規則 6））。
 - 📌 **D0 實證報告已產出（2026-10-26；append-only；待獨立 QA／PR）**：`docs/vnext/NEWUI_STAGE_D0_EVIDENCE_2026-10-26.md`（基準 main `96206a96`；四組唯讀 agent 產出＋總管抽驗；**整份未經獨立 QA**）。耐久重點：(1) G6 逐檔表欄位多數已在 rows，但「健檢等第」只有圖示無字母等第、市值單位為「張·元」、235 燈僅 ETF、週線／布林 z 兩圖只對 ETF 成立、資料日（as_of／stale）不在 rows；(2) G3 三數的第三數「未判」與「訊號可信度 N/M」來自 L4 重算，不在 `build_station_digest`，digest 不跨頁；(3) G4 全站一行狀態**現無可直接呼叫的 L3 彙總**（`@monitored` 僅 9 支、registry 需先更新）；(4) 導覽殼測試對 `app.py`／`ia_nav` 多處逐字斷言，D2 須同步擴充並獨立 QA；rerun 中寫 nav key 的可行性未證（D9 前置）；(5) 全 repo 無 name→code 函式、個股資料無 scoped 失效函式；(6) 草稿 D-21「as_of（INFERENCE：L3 note 含）」不成立。（上述 (3)(5) 為單組讀碼的全稱句，報告第 10.2 節列為待驗事項，不得作為施工前提）。含草稿更正清單 E1～E7、E10（E8／E9 經 QA 移出 errata；草稿本檔未改）。驗不到者維持 MISSING／未確認；不授權施工，各批仍須 DEC-084 Check、獨立 QA、舊 UI 不刪。（有意識的更新，不是漏刪，決策者 AI 總管（事實更新））
 - 📌 **D1 導覽殼線框草稿已產出（2026-10-26；append-only；待客戶核准）**：`docs/vnext/NEWUI_D1_SHELL_WIREFRAME_2026-10-26.md`（三輪獨立 QA 修正已套用；草稿提案，非已選）。🔴 Stop Gate＝客戶核准線框（waiting_for_customer＝true；未回覆＝不核准、不動工）；核准前 0 程式碼、0 導覽變更。內容見該檔，本檔不複製。
 - 📌 **D1 導覽殼線框已核准（DEC-090，客戶 2026-10-26；append-only）**：「D1 採 b｜線框 核准｜②～⑧ 全部要｜⑨ 要｜P-1 同意｜P-2 同意」（逐字原文見 `docs/DECISIONS.md` DEC-090）。形式 (b)＝側欄兩層；⑨＝指路句補「側欄選『不使用』」步驟。為 D2 殼實作的授權依據；不授權投資語意／資料源變更或刪舊 UI；D2 開工前仍須 DEC-084 重判、擴充 `tests/test_ia_v2_sidebar_nav.py`、獨立 QA。本批 0 code、0 測試。上一條「待客戶核准」狀態已由本條取代。⚠️ 逐項對照為單組撰寫，無第二組驗過。
@@ -732,8 +732,8 @@
 - 📌 **NAV-1 四頁導覽殼替換實作完成，~~待 PR／CI／客戶裁示~~ 已合併 PR #957（squash，main `5ff860b3`；CI Fast checks／Slow tests 皆 success，head `3f3c0b5d`）；客戶實機點驗待客戶（`NAV1-CLOUD-MOBILE-VERIFY`），**不是 done-verified**（2026-10-28 有意識的更新，不是漏刪，決策者 AI 總管（事實更新））（2026-10-28；append-only；~~implementation complete／waiting CI／待客戶裁示標的頁葉選擇，**不是 done、尚未合併**~~ → merged）**：新增 L0 `shared/ia_nav4.py`、L5 `src/ui/views/shell_nav4.py`；`app.py` 只動路由；預設入口翻轉為新四頁（桌機 `st.sidebar`、手機底部固定列、同一 SSOT key `_nav4_page`），舊 UI 改為 `?legacy=1`（session 旗標黏性、無可見入口、行為不變、不依賴新模組）；不改 `shared/ia_nav.py`／`PAGE_LABELS`／`src/ui/tabs/**`。`git diff origin/main --stat`＝26 檔、+2870／-52（含 6 支新增 `tests/test_nav1_*`、`tests/test_boot_import_smoke.py` 只加不削、4 支既有 AppTest 只加 legacy 旗標）。規格與交付記錄 `docs/vnext/NEWUI_D25_NAV1_SPEC_2026-10-28.md`；內部設計選擇 `docs/DECISIONS.md` DEC-098（AI 總管內部，非客戶裁示）。**揭露**：QA-A（對抗）、QA-B（語意）＋第三組回修複驗（~~**複驗進行中，勿視為已通過**~~ 第三組兩輪回修複驗皆 PASS，無 BLOCKER／MAJOR，殘餘 MINOR 已補行為測試或登記 BACKLOG（總管轉述）（2026-10-28 有意識的更新，不是漏刪，決策者 AI 總管（事實更新）））；突變依實作組自報 40 項全紅（清單由實作者自列，未獨立複跑）；~~CI 未跑~~ CI 已跑（#957 兩項 success）（2026-10-28 有意識的更新，不是漏刪，決策者 AI 總管（事實更新））；撰寫組未重跑測試。**限制與後續**：Cloud 啟動與手機實機未於沙箱實測，**客戶實機點驗為驗收必要條件**（`NAV1-CLOUD-MOBILE-VERIFY`）；標的頁多一條葉選擇橫排 radio＝偏離 wireframe 過渡項，~~待客戶裁示~~ 客戶已裁示方案 A（DEC-099）（2026-10-28 有意識的更新，不是漏刪，決策者 AI 總管（事實更新））（`NAV1-TARGET-LEAF-SELECTOR`）；預設畫面暫時取不到的舊功能僅 `?legacy=1` 可達（`NAV1-DEFAULT-MISSING-CAPABILITIES`），**不代表通過 Old UI Removal Gate**；`NAV1-WAYFINDING-I1`、`NAV1-PAGE-TODAY-LEGACY-WORDING`。**下一個接手點**：~~NAV-1 PR 合併後~~ NAV-1 已合併 #957 → `CROSS-VIEW-DATA-CONSISTENCY-AUDIT`（見 `docs/HANDOFF.md` Resume Checkpoint）。
 - 📌 **NAV-1 客戶裁示補註（2026-10-28；append-only；決策者＝客戶，DEC-099）**：客戶對 🎯 標的頁「🔍 找標的／🔬 查一檔」切換選方案 A——保留，僅作 NAV-1 → UI-T 之間的過渡控制；非最終 wireframe 設計、非新增正式 IA；UI-T 實作時須整合回單一 🎯 標的頁並移除此切換；不得改功能語意或新增投資規則；PR #957 其他範圍不變。~~**NAV-1 狀態：待 PR #957 合併；客戶裁示已取得（僅限此一項偏離）**，非 done；~~ **NAV-1 狀態：已合併 PR #957（squash，main `5ff860b3`，CI 綠）；客戶裁示已取得（僅限此一項偏離）**；非 done-verified；（2026-10-28 有意識的更新，不是漏刪，決策者 AI 總管（事實更新））客戶實機點驗仍為必要條件（`NAV1-CLOUD-MOBILE-VERIFY`）。DEC-098 仍為 AI 總管內部設計選擇。下一接手點＝~~NAV-1 合併後~~ NAV-1 已合併 → `CROSS-VIEW-DATA-CONSISTENCY-AUDIT`（開工前依 DEC-084 重判 Model×Effort）。
 - 📌 **Cross-View 資料一致性稽核完成＋本批安全小修（2026-10-28；append-only；~~implementation complete／waiting CI，**不是 done、尚未合併**~~ **已合併 PR #959（squash，main `c6ad4567`；CI Fast checks 與 Slow tests 皆 success，head `7a233144`）；Audit 完成並合併；NAV1 實機點驗仍待客戶**（2026-10-28 有意識的更新，不是漏刪，決策者 AI 總管（事實更新）））**：報告 `docs/vnext/NEWUI_D25_XVIEW_AUDIT_2026-10-28.md`（基準 main `739fa361`；三組獨立稽核 A／B／C＋一組複驗 V；38 項不一致：HIGH 4／MED 15／LOW 19，非窮舉）。處置分類與安全小修見 `docs/DECISIONS.md` DEC-100（AI 總管內部，非客戶裁示）：(a) ⑦／LINE AI prompt 有效判斷檔數須有限值且 ≥1 才放「續抱」句；(b) 側欄「🔄 強制刷新數據」help 據實（行為不變，legacy 亦可見）；(c) 🔬 葉2 個股抓價失敗顯示整列錯誤（同列財報分數一併被蓋＝已揭露取捨）；(d) 熱力圖去後綴順序（`etf_smart_analysis` 舊 UI 依 DEC-019 停手）；(e) 本益比表只快取成功＋FailCooldown（模組層共用，冷卻期間所有使用者拿空表＝INFERENCE）。Commits：S1 `188c20e7`／S2 `96880543`／S3 `7dbfaf4b`／S4 `8bc93e8e`／S5 `99e10bc6`；守衛同步 `3c1a7550`；QA 回修 `183dbdc3`；稽核報告 `73e60339`。**揭露**：一組修正 QA 抓到 1 MAJOR＋2 MINOR 已回修，回修後未再經第二組複驗；突變由實作者與 QA 各自自列；沙箱無部署端網路、Cloud 未驗；撰寫組未重跑測試。**後續**：客戶 Gate `XV-H3`／`XV-H1-EXT`／`XV-ASOF`；內部技術 Gate 12 列與登記項見 `docs/BACKLOG.md` §5.1.14；`XV-C05` 須於 `AB4R-WIRE-BUILDER` 前修。
-- 📌 **Cross-View 客戶 Gate 已裁示（DEC-101，客戶 2026-10-28；append-only；Approved）**：`XV-H3`＝A（未定義 FX 來源／時點／成本幣別前，外幣資產不得與 TWD 加總、先排除於總市值並列出代號與原因；不得把剩餘資產包裝成完整 80/20；完整分母不存在時顯示「⬜ 部分外幣資產未納入，總市值／配置比例無法完整判定」；換算另開 `FX-CANONICAL-GATE`）；`XV-H1-EXT`＝A（missing ≠ HOLD、unavailable ≠ safe；缺資料標的「⬜ 資料不足／無法判定」，組合層不得產生「全部續抱」等 blanket conclusion；Z51／Z52 舊語意與測試同步修正）；`XV-ASOF`＝A（價格旁簡潔「資料時間＋來源」，stale／fallback 文字標示、不只靠顏色；**先線框**：`docs/vnext/NEWUI_D25_XVIEW_ASOF_WIREFRAME_2026-10-28.md`，待客戶確認 Q1～Q3）；基金範圍聲明（本 repo 稽核不涵蓋基金，`FUND-REPO-XVIEW-AUDIT`）；內部技術議題授權邊界（純技術一致性可自治；canonical identity／schema／新 provider／公式／投資語意／客戶可見新口徑須另停 Gate；`XV-C05` 須在接摘要前完成並驗證）。**現況**：DEC-101 實作中 —— `XV-H1-EXT`／`XV-H3`／`XV-C05`／`XV-H2-EXT`＋`XV-M1`／`XV-V1`（實作組，分支 `ccr-fa5b6ded-9rhvoj`，未合併）；`XV-ASOF` 線框待客戶確認（0 UI code）。細節以 `docs/DECISIONS.md` DEC-101 為準。⚠️ 單一撰寫組撰寫，未經第二組驗（`CLAUDE.md` §-2 規則 6）。
-- 📌 **DEC-101 實作（2026-10-28；append-only；決策者 AI 總管（事實更新））**：current task＝DEC-101 實作 —— `XV-H1-EXT`（L0 單一判定 `shared/holdings_data_short.py`）／`XV-H3`（L0 暫行判定 `shared/asset_currency_gate.py`，非 canonical）／`XV-C05`／`XV-H2-EXT`＋`XV-M1`／`XV-V1`：~~**implementation complete／PR 待開／waiting CI，未合併**~~ **merged（已合併 PR #961（squash，main `2e97482c`，CI 綠：Fast checks／Slow tests 皆 success，head `5783a59e`））**（2026-10-28 有意識的更新，不是漏刪，決策者 AI 總管（事實更新））；三組獨立 QA（A 對抗、B 語意、C 複驗兩輪）已回修。**待客戶**：`XV-ASOF` 線框 Q1～Q3、`XV-OLDUI-FX-REASON`、`XV-LINE-VIX-LINE`；其他仍待客戶 Gate 不變；`FUND-REPO-XVIEW-AUDIT` 未開始。~~下一接手點＝開 PR → CI → Auto-Ship。~~ 下一接手點＝待客戶裁示（見 `docs/HANDOFF.md` Resume Checkpoint）（2026-10-28 有意識的更新，不是漏刪，決策者 AI 總管（事實更新））。細節以 `docs/DECISIONS.md` DEC-101 實作紀錄為準。⚠️ 單一撰寫組撰寫，未經第二組驗（`CLAUDE.md` §-2 規則 6）。
+- 📌 **Cross-View 客戶 Gate 已裁示（DEC-101，客戶 2026-10-28；append-only；Approved）**：`XV-H3`＝A（未定義 FX 來源／時點／成本幣別前，外幣資產不得與 TWD 加總、先排除於總市值並列出代號與原因；不得把剩餘資產包裝成完整 80/20；完整分母不存在時顯示「⬜ 部分外幣資產未納入，總市值／配置比例無法完整判定」；換算另開 `FX-CANONICAL-GATE`）；`XV-H1-EXT`＝A（missing ≠ HOLD、unavailable ≠ safe；缺資料標的「⬜ 資料不足／無法判定」，組合層不得產生「全部續抱」等 blanket conclusion；Z51／Z52 舊語意與測試同步修正）；`XV-ASOF`＝A（價格旁簡潔「資料時間＋來源」，stale／fallback 文字標示、不只靠顏色；**先線框**：`docs/vnext/NEWUI_D25_XVIEW_ASOF_WIREFRAME_2026-10-28.md`，待客戶確認 Q1～Q3）；基金範圍聲明（本 repo 稽核不涵蓋基金，`FUND-REPO-XVIEW-AUDIT`）；內部技術議題授權邊界（純技術一致性可自治；canonical identity／schema／新 provider／公式／投資語意／客戶可見新口徑須另停 Gate；`XV-C05` 須在接摘要前完成並驗證）。**現況**：DEC-101 實作中 —— `XV-H1-EXT`／`XV-H3`／`XV-C05`／`XV-H2-EXT`＋`XV-M1`／`XV-V1`（實作組，分支 `ccr-fa5b6ded-9rhvoj`，未合併）；`XV-ASOF` 線框待客戶確認（0 UI code）。細節以 `docs/DECISIONS.md` DEC-101 為準。⚠️ 單一撰寫組撰寫，未經第二組驗（`PROJECT_RULES.md` 第 37 節 37.3（原 §-2 規則 6））。
+- 📌 **DEC-101 實作（2026-10-28；append-only；決策者 AI 總管（事實更新））**：current task＝DEC-101 實作 —— `XV-H1-EXT`（L0 單一判定 `shared/holdings_data_short.py`）／`XV-H3`（L0 暫行判定 `shared/asset_currency_gate.py`，非 canonical）／`XV-C05`／`XV-H2-EXT`＋`XV-M1`／`XV-V1`：~~**implementation complete／PR 待開／waiting CI，未合併**~~ **merged（已合併 PR #961（squash，main `2e97482c`，CI 綠：Fast checks／Slow tests 皆 success，head `5783a59e`））**（2026-10-28 有意識的更新，不是漏刪，決策者 AI 總管（事實更新））；三組獨立 QA（A 對抗、B 語意、C 複驗兩輪）已回修。**待客戶**：`XV-ASOF` 線框 Q1～Q3、`XV-OLDUI-FX-REASON`、`XV-LINE-VIX-LINE`；其他仍待客戶 Gate 不變；`FUND-REPO-XVIEW-AUDIT` 未開始。~~下一接手點＝開 PR → CI → Auto-Ship。~~ 下一接手點＝待客戶裁示（見 `docs/HANDOFF.md` Resume Checkpoint）（2026-10-28 有意識的更新，不是漏刪，決策者 AI 總管（事實更新））。細節以 `docs/DECISIONS.md` DEC-101 實作紀錄為準。⚠️ 單一撰寫組撰寫，未經第二組驗（`PROJECT_RULES.md` 第 37 節 37.3（原 §-2 規則 6））。
 - 📌 **DEC-101 第四輪回修（2026-10-28；append-only；決策者 AI 總管（事實更新））**：`9c26106d`（觀察清單判不出計入組合層資料不足，AI 總管決定）／`e4742494`（契約漂移不計入有效判斷檔數、⑦／LINE 點名）／`303c9703`（① 替代句依原因組成）；獨立複驗組 C 三輪，最終 0 BLOCKER／0 MAJOR／3 MINOR（登記 LOW）；fast lane 32325 passed／1 環境失敗（z59）。~~**狀態＝implementation complete／PR 待開／waiting CI，未合併**~~ **狀態＝merged（已合併 PR #961（squash，main `2e97482c`，CI 綠：Fast checks／Slow tests 皆 success，head `5783a59e`））**（2026-10-28 有意識的更新，不是漏刪，決策者 AI 總管（事實更新））。**待客戶裁示**＝`XV-ASOF` 線框 Q1～Q3、`XV-OLDUI-FX-REASON`、`XV-LINE-VIX-LINE`、`XV-FX-ROW-ACTION`（新升客戶 Gate；推薦保留結論＋加註「停利未判：外幣」）。⚠️ 總管轉述，撰寫組未重跑測試、未經第二組驗。
 - 📌 **DEC-101 後續四項客戶裁示（DEC-102，客戶 2026-10-28；append-only；Approved）**：`XV-ASOF` 線框 Q1 A／Q2 A／Q3 A 已核准可實作（表頭下一行共同時間＋例外列標示；「盤中或收盤未確認」不猜收盤；持股沿用總市值下方「價格資料日」位置；不只靠顏色；不擴張版面）；`XV-OLDUI-FX-REASON`＝B（舊 UI 只修外幣錯誤原因句一處，DEC-019／020 其餘不變）；`XV-LINE-VIX-LINE` 同意（資料不足時只陳述 VIX 事實、不附行動句）；`XV-FX-ROW-ACTION` 同意（可證明的「🟢 續抱」保留＋加註「停利未判：外幣」，局部降級）。過期價是否計入市值／損益／停利仍 open。狀態：實作中。⚠️ 單一撰寫組產出，無第二組驗過。
 - 📌 **DEC-102 實作（2026-10-29；append-only；決策者 AI 總管（事實更新））**：`XV-ASOF`（價格旁資料時間＋來源，🔬 P1／P2／葉2、💼 ① E17／⑤；L0 `shared/price_asof_label.py`＋L3 加性非顯示鍵）／`XV-OLDUI-FX-REASON`／`XV-LINE-VIX-LINE`／`XV-FX-ROW-ACTION`＋AI 總結 prompt 同步 —— ~~**已實作，PR #963 待合併**~~ **已合併（PR #963，main `6bdd9af6`）**（2026-10-29 有意識的更新，不是漏刪，決策者 AI 總管（事實更新））；非 done-verified（待客戶實機點驗 NAV1／ASOF）。下一接手點＝UI-M（`docs/vnext/NEWUI_D25_PLAN_2026-10-27.md` §5 序 7；開工前依 DEC-084 重判 Model×Effort）。
@@ -772,11 +772,11 @@
   - Supersede Map：`docs/vnext/PHASE1_SUPERSEDE_MAP_2026-10-29.md`
   - Migration Plan（Phase 2→7）：`docs/vnext/PRESENTATION_MIGRATION_PLAN_2026-10-29.md`
   - 治理：`PROJECT_RULES.md` 第 24 節（Visual Fidelity＋Presentation）、第 25 節（SSOT 位階兩軸）、第 26 節（Durable Memory Contract）；第 7 節 DoD 補註（UI Stage＝CI 綠＋Visual Fidelity PASS）；第 11 節必讀改指新契約；第 19.11 節呈現讀法
-- **Phase 2～7 路線**：2 Helper／Test Contract Migration（畫面零變更）→ 3 Shared Visual Components → 4 📊 市場 reference → 5 🎯 標的 → 6 💼 持股 → 7 One AI Brain／Decision Digest／AI 投資總結（BACKLOG §5.1.16 `P1R-*`）。Digest contract 已凍結最低概念契約；**v2 schema（A1～A7）定案前不寫新 prompt／glue**（客戶 DEC-109 三十一）。Phase 3～7 每個 UI phase 寫 UI code 前先出文字線框（含該頁 W 點、版面差異、總管推薦；`CLAUDE.md` v3 §03-2 ①）。
+- **Phase 2～7 路線**：2 Helper／Test Contract Migration（畫面零變更）→ 3 Shared Visual Components → 4 📊 市場 reference → 5 🎯 標的 → 6 💼 持股 → 7 One AI Brain／Decision Digest／AI 投資總結（BACKLOG §5.1.16 `P1R-*`）。Digest contract 已凍結最低概念契約；**v2 schema（A1～A7）定案前不寫新 prompt／glue**（客戶 DEC-109 三十一）。Phase 3～7 每個 UI phase 寫 UI code 前先出文字線框（含該頁 W 點、版面差異、總管推薦；`PROJECT_RULES.md` 第 38 節 38.2（原 §03-2 ①））。
 - **凍結狀態**：UI 視覺實作凍結（DEC-108 第 3 點）的解除條件改為「Phase 1 契約合併後依 Phase 2→7 推進，每個 UI phase 過 Visual Fidelity Gate」；已合併 UI-M（#965）、UI-T（#968）不自動回退，由 Phase 4／5 回修。
 - **吸收自 #970**：DEC-108 裁示（保留，標部分取代，並補登客戶原文）、§D 能力守恆（契約 §17）、§E 順序（Migration Plan）、A.5 工程字樣（契約 §18）、A.8 token 差異（契約 §14.2）；§C 偏差量測由 Phase 1 已載入量測取代；**冷啟動量測不吸收**，Phase 3 Gate 前重量（BACKLOG `P1R-COLD-START-BASELINE`）。
 - **重要事實（影響未來架構判斷）**：(1) Decision Digest 市場段依賴 session warroom（新 UI 唯一寫入點＝今天頁「🚀 更新今日戰情」，`page_market` 只讀）；(2) 五桶 worst-of 只在 L5、輸入為 session 片段；(3) `build_ai_summary` 是 partial／legacy building block（帶 VIX、觀察清單 235 燈、資料不足、換入候選，不提總經位階），不是 One AI Brain；(4) AB-2a 程式寫死五段；(5) Google login 兩入口並存（側欄＋👤 我的卡①）。
-- **總管改判（2026-10-29）**：AI 總管讀法不得推翻客戶核准過的呈現——DEC-107「選股條件預設展開」、DEC-017 葉1 ②「兩套刻度常駐非摺疊」、卡片「▸ 詳細」、DEC-105 指路說明句、DEC-092 Q5 排序說明句、tokens 客戶裁示色值**維持有效**，改否列各 phase 線框待客戶拍板點 W1～W9（第二輪 QA 追加：W8「最大 1～3 個變化」選取規則〔Phase 7〕、W9 KPI 欄數 vs `CLAUDE.md` v3 §00「固定 3 欄」〔Phase 4，`CV1-DR-12`〕；DEC-021 取代縮到 DEC-083 Q1 明確點名的「換一本／建新 Sheet」；舊 Stage D 能力項目維持 open〔`P1R-STAGE-D-CARRYOVER`〕）（`docs/vnext/PRESENTATION_CONTRACT_vNext_2026-10-29.md` §22；BACKLOG `P1R-P*-WF-*`）。
+- **總管改判（2026-10-29）**：AI 總管讀法不得推翻客戶核准過的呈現——DEC-107「選股條件預設展開」、DEC-017 葉1 ②「兩套刻度常駐非摺疊」、卡片「▸ 詳細」、DEC-105 指路說明句、DEC-092 Q5 排序說明句、tokens 客戶裁示色值**維持有效**，改否列各 phase 線框待客戶拍板點 W1～W9（第二輪 QA 追加：W8「最大 1～3 個變化」選取規則〔Phase 7〕、W9 KPI 欄數 vs `PROJECT_RULES.md` 第 38 節 38.2（原 §00）「固定 3 欄」〔Phase 4，`CV1-DR-12`〕；DEC-021 取代縮到 DEC-083 Q1 明確點名的「換一本／建新 Sheet」；舊 Stage D 能力項目維持 open〔`P1R-STAGE-D-CARRYOVER`〕）（`docs/vnext/PRESENTATION_CONTRACT_vNext_2026-10-29.md` §22；BACKLOG `P1R-P*-WF-*`）。
 - **限制**：五份調查與 Phase 1 文件皆單組、未經第二組驗；量化上限為依 blueprint 量測的建議值；手機實機、Streamlit Cloud、1.56 floor 未驗；`PROCESS.md` §1 與五檔讀序衝突（`CV1-DR-04`）未裁示。
 - **Phase 2 預備實測（未完成、單組）**：存於 `docs/vnext/PRESENTATION_MIGRATION_PLAN_2026-10-29.md` §11（含 `tab_today.py` 的 z60 目錄指紋守衛、真 golden 位置、hover-only 斷言範圍、文件與實測 11 項差異）；下一 session 以當時 main 重測為準。
 - **Phase 2 步驟 0 實測（2026-10-30，main `64fdeae`；待本 PR merge）**：已完成並存於 Migration Plan **§12**（§11 預備實測的更新版；路徑更正 `src/ui/views/`、z60 守衛範圍 91 檔、`v2_short_rows` 計數視口徑（區分大小寫 39 檔／118 次；不分大小寫含常數 40 檔／165 次，見 §12.3）、helper 簽名／caller 修正）；單組各自結論＋總管自驗，未經第二輪 QA。Phase 2 步驟 1～5 尚未開始。
@@ -922,7 +922,7 @@
 
 - **§56 補（獨立 QA 修正；append）**：F3 查一檔 cold 只畫搜尋框＋灰色說明（`LookupResultVM.queried`）；F2 W-4 context／『市場環境』改 Neutral＋文字狀態（只放寬此二處；`NUI2-TARGET-W4-RED-ON-UNAVAILABLE` 更新）；F4 預設道補「市場 L1 之前無 L2／L3」AppTest（mutation 轉紅）；F5 三個自證式 teeth 測試改真實 mutation／刪除；新登記 `NUI2-MARKET-REFRESH-CTA-ORDER`（Batch 2 起的未登記偏離）、`NUI2-ME-DUP-LOGIN-BUTTON`、`NUI2-Q21-RISKCAP-MISSING-WORDING`、`NUI2-MAIN-RISK-NAV-MARGIN`（BACKLOG §5.1.24 末）。證據 JSON／截圖已重量（1.59.2 與 1.56.0）。
 
-- **索引（DEC-126／PROJECT_RULES 第 29 節；append）**：客戶 2026-11-03 新增「多元解法與最小成本決策規則」，逐字見 `docs/DECISIONS.md` DEC-126、規則本體 `PROJECT_RULES.md` 第 29 節（第 9 點為併用 `CLAUDE.md` v3 §03、第 11／12 點為 AI 總管增添，均非客戶原文，已於該處明註）。
+- **索引（DEC-126／PROJECT_RULES 第 29 節；append）**：客戶 2026-11-03 新增「多元解法與最小成本決策規則」，逐字見 `docs/DECISIONS.md` DEC-126、規則本體 `PROJECT_RULES.md` 第 29 節（第 9 點為併用 `PROJECT_RULES.md` 第 38 節 38.2（原 v3 §03）、第 11／12 點為 AI 總管增添，均非客戶原文，已於該處明註）。
 
 ## 57. New UI2 小型 presentation correction（DEC-127，客戶 2026-11-03「#1001 整體接受」；2026-11-03；append-only；實作組單組、待總管複驗）
 
@@ -1001,7 +1001,7 @@
 
 - **做了什麼**：① Preview／FAKE／Real／帳戶場景控制只在 `?ui2_dev=1` 以虛線框「🧪 開發／測試工具（非產品內容）」獨立區塊顯示（頁內容之後、導覽之前；不是 expander／sidebar／導覽項；不佔桌機左導覽）；預設道 0 控制、預設值＝FAKE／cold（`DEFAULT_SCENARIO`）／帳戶 signed_in；`ui2_` 前綴不變；頂部標示單行（FAKE＝`示意資料（FAKE）`＋`非真實行情、持股或建議`；Real＝客戶要求的 `Real-data Preview（非正式 production default）`，手機不附說明以維持單行）；UI2 CSS 隱藏 Streamlit Deploy／⋮。② 四頁使用者畫面：工程術語（Preview／尚未接線／PORT／Gate／Stage／Aggregator／session／路徑 C／OAuth／nonce／契約／DEC-／macro_state／Legacy／規則分支 id…）改簡短人話；可見題號「①②③④」移除（保留 `data-ui2-q`、新增 `data-ui2-qname`）；重複標籤合併（OneBrain 標題＋列標籤）。③ 標題外顯「（L2）」「（L3）」拿掉、「指標明細（16 項）」逐字恢復（區塊仍在，P3 才移除）；`NUI2-COMMENT-DOCSTRING-SYNC` 列出的過時註解／docstring 同步（0 邏輯變更）。
 - **ui2_dev 不是 auth 證據**：`dev_surface_enabled()` 只讀 `st.query_params['ui2_dev']=='1'`，結果只決定是否畫開發面；`check_ui2_dev_not_auth` 保持綠（含 mutation：`dev→signed_in_flag` 紅）；T_new_9 斷言四頁產品內容在 dev／非 dev 逐字相同。帳戶示意態（signed-out／in／unavailable）預設 signed_in，真實 auth contract 不在本批（`NUI2-AUTH-CONTRACT-GATE`）。
-- **關鍵設計選擇（內部自決，CLAUDE.md v3 §03-1；無新客戶裁示、無新 DEC）**：(1) 文案改寫＝只動 canonical 的使用者可見字串，不動 VM 結構／欄位／語意；(2) L0 `regime_arbiter.*_EXPLAIN`（逐字、含 `DEC-074／075`、`macro_state.json`）不改，Human UI 以 render policy（`html.shown()`／`is_dev_only_text`）不畫含治理參照的 `detail`，VM 逐字保留，測試斷言「被略過者只能是這兩個 L0 常數」（`NUI2-P1-L0-EXPLAIN-WITHHELD`）；(3) 原 `html.freshness_html` 對「規則分支 id」來源的處理經查**原本就不渲染**（Real 四頁 DOM 無「規則分支」），故不新增死碼；(4) 紅色錯誤句保留例外型別名（`NUI2-P1-ERROR-TYPE-NAMES`）。
+- **關鍵設計選擇（內部自決，`PROJECT_RULES.md` 第 38 節 38.2（原 §03-1）；無新客戶裁示、無新 DEC）**：(1) 文案改寫＝只動 canonical 的使用者可見字串，不動 VM 結構／欄位／語意；(2) L0 `regime_arbiter.*_EXPLAIN`（逐字、含 `DEC-074／075`、`macro_state.json`）不改，Human UI 以 render policy（`html.shown()`／`is_dev_only_text`）不畫含治理參照的 `detail`，VM 逐字保留，測試斷言「被略過者只能是這兩個 L0 常數」（`NUI2-P1-L0-EXPLAIN-WITHHELD`）；(3) 原 `html.freshness_html` 對「規則分支 id」來源的處理經查**原本就不渲染**（Real 四頁 DOM 無「規則分支」），故不新增死碼；(4) 紅色錯誤句保留例外型別名（`NUI2-P1-ERROR-TYPE-NAMES`）。
 - **測試**：新 `tests/test_ui2_p1_human_text.py`（75 項）；`T_new_2`／`T_new_5`／`T_new_9` 畢業（移除 strict xfail，`GRADUATED_TEETH` 守衛）；`T_new_1` 加結構判準；T13／T5／T10 隨開發面改；`PENDING_UI_CORRECTION_TESTS` 移除 7 項已處理者。**strict xfail 由 15 降為 10 個 test 實例**（原 15＝T_new_1×3 頁、1b×3 頁、2×3 頁、3、5、6、7、8、9；移除 P1 負責的 T_new_2×3＋T_new_5＋T_new_9＝5 個；餘 T_new_1×3、1b×3、3、6、7、8＝10；T_new_2 同時擴為 4 頁〔加 🎯〕且為一般測試）。
 - **實測**：見 BACKLOG §5.1.26「P1 完成補記」；證據 `docs/vnext/newui2_p1/`（`fake/`、`real/`、`real_states/`、`dev/`、`v156/`；各含 JSON，精選截圖）。目視過的截圖：FAKE 手機 `mobile_p4_market_{loaded,unavailable}`／`mobile_p4_target_{loaded,stale_lookup}`／`mobile_p4_me_loaded_signed_out`、桌機 `desktop_p4_market_loaded`；Real 手機 `mobile_p4_market_real`、桌機 `desktop_p4_me_real`／`desktop_p4_target_real_lookup`；Real 固定 snapshot 手機 `mobile_p4_market_{unavailable,stale}`；開發道 `mobile_dev_p4_market_devsurface`／`desktop_dev_p4_me_devsurface`、預設道 `desktop_default_p4_hold_first`。**其餘截圖僅經判定器（viewport 判定＋可見文字詞彙掃描）而未逐張目視**（70＋11＋56＋16 態；誠實揭露）。
 - **限制**：Cloud 上 Deploy／⋮ 未驗；Safari／Firefox／iOS／真機未測；新文案措辭未經客戶看過；詞彙清單掃描非窮舉語意稽核；單組、未經獨立 QA。
@@ -1244,7 +1244,7 @@
 - **三套新鮮度規則並存，尚未統一（FACT；稽核登記為 N-1／`DEC174-N1-STALE-THRESHOLD`）**：(1) `shared/freshness_policy.py::assess_daily`——客戶 2026-10-14 核准的引擎計分輸入規則，落後 > `DAILY_MAX_LAG_TRADING_DAYS`＝**3 個交易日**才過期；休市表取不到時依上界／下界判定（上界 ≤ 3 → FRESH、下界 > 3 → STALE、否則 UNDETERMINED），**`git grep assess_daily` 顯示尚未接到 UI2 的 stale 判定**；(2) `shared/staleness.py::STALE_DAYS_DAILY`＝**7 曆日**（顯示用，經 `macro_cache_reader.compute_cache_staleness`，套用於台股指數／外資／融資）；(3) `shared/sector_flow_thresholds.py::SECTOR_FLOW_STALE_MAX_CALENDAR_DAYS`＝**4 曆日**（板塊）；另有極端風險兩腿 `shared/signal_thresholds.py::EXTREME_STALE_MAX_CALENDAR_DAYS`＝**10 曆日**（現行唯一讀 `finmind_inst` 的 consumer）。同一資料日會在不同日子「翻面」；基準日也不一致（台股卡用主機 `date.today()`，板塊／融資用台北今日，`I1140-TODAY-TZ`）。是否統一屬客戶 Gate，**未裁示**。出處：資料新鮮度文字線框 §1.4；`shared/freshness_policy.py` 模組註解表。
 - **每日資料發布鏈（FACT；讀 workflow／腳本）**：`update_macro_history`（cron 09:00 UTC）、`update_sector_flow`（09:30）、`update_macro_forward_test`（09:40 週一～五）、`update_etf_managers`（週一 20:00）→ `scripts/publish_data_pr.py` → 推 `auto/data-<job>` 分支並以 `GITHUB_TOKEN` 開／更新 PR；**不自動合併**。**INFERENCE（機制）**：`GITHUB_TOKEN` 建立的 push／PR 事件通常不觸發 `pull_request` workflow，所以這些資料 PR 的檢查不會自動跑。**FACT（轉述自 #1172 文件，本組未獨立驗證）**：#1124～#1126 每個 head 都只有結論為 `action_required` 的 pr-check run 紀錄，PR 的 check runs 為空（0）。main 分支保護要求 `ui2-browser-gate`，裸推 main 會 GH006（腳本註解自陳）。**仍以裸 `git push` 直推的 workflow**：`update_fundamentals`（下次排程 11/21，INFERENCE：直推會被同一保護擋下）、`update_forward_test`（每月 2 日）、`calibrate_health_weights`（1／4／7／10 月 1 日）；`update_health_history` 排程已停用（檔內 `schedule` 已註解）；`export_db` 以 `git push -f origin _pub:data` 推獨立 `data` 分支。**因此**主分支上的 `data_cache/` 僅在人工合併資料 PR 後前進：台股卡資料日停在 **2026-11-09**（量測日 2026-11-12）的**最可能**原因是 #1124～#1126 未合併（**INFERENCE，信心高**；排程自 11-09～11-11 皆成功，FACT 轉述 #1169 調查）；台股在分支上缺 11-11 的原因 **NOT VERIFIED**。出處：`DAILY_DATA_PR_PIT_CRON_INVESTIGATION_2026-11-12.md` §1；`DAILY_DATA_PR_EVIDENCE_GAPS_AND_DECISION_ORDER_2026-11-12.md`（#1172，證據缺口 G-01～G-17）。#1124～#1126 目前 HOLD（客戶 DEC-176(a) 方案 A）。
 - **CI 結構（FACT；`.github/workflows/pr-check.yml`）**：`pr-check` 共 **5 項**原生檢查——`Fast checks`、`Slow tests`（`continue-on-error`，資訊性）、`ui2-browser (streamlit 1.56.0)`、`ui2-browser (streamlit 1.59.2)`、`ui2-browser-gate`。`ui2-browser` 在固定 tag＋digest 的 Playwright 容器（`mcr.microsoft.com/playwright:v1.64.1-noble`）內執行，junit tests ≥ 40 且 skipped = 0（`UI2_BROWSER_LANE=required`）；**#1171（`2a1623e8`）起該容器 job 一律用 `python -m pip`**（原因：預建 pip 26.3 下 bare `pip` 在容器內 exit 127；失敗 job 131230664848 日誌重讀為證）。**修正有效性仍 NOT VERIFIED**（偶發故障是否完全消失需後續樣本）；`Fast checks`／`Slow tests` 直接跑在 runner、仍有 bare `pip install`，在預建 pip 26.3 image 上無樣本。出處：DEC-170、DEC-176(b)；BACKLOG `DEC176-CI-1171-VALIDITY`。
-- **DEC-175／DEC-176 權限邊界（FACT：客戶釐清已落盤）**：DEC-175 是已生效的工作優先序、資料架構與交接治理決策，**不是**無條件的 UI／資料施工授權，不解除 `CLAUDE.md` §-1、文字線框 Gate、資料接線 Gate、獨立 QA、CI 或其他既有治理；既有明確核准的工作可依已批准範圍繼續。出處：DEC-176(c)（經派工訊息轉錄，逐字一致性 NOT VERIFIED）。
+- **DEC-175／DEC-176 權限邊界（FACT：客戶釐清已落盤）**：DEC-175 是已生效的工作優先序、資料架構與交接治理決策，**不是**無條件的 UI／資料施工授權，不解除 `PROJECT_RULES.md` 第 39 節（原 §-1）、文字線框 Gate、資料接線 Gate、獨立 QA、CI 或其他既有治理；既有明確核准的工作可依已批准範圍繼續。出處：DEC-176(c)（經派工訊息轉錄，逐字一致性 NOT VERIFIED）。
 - **仍未授權／HOLD／NOT VERIFIED**：`DG-COV`／`DG-PIT`／`DG-LIC`／`DG-SCOPE`、`I1144-WIRING-GATE`、G-F2～G-F6、Digest A3、`market.health`、外資 L3、#1124～#1126、#1164、#1119、Old UI／預設 UI 切換；Cloud UI2／真機、部署端位階實況、Streamlit Cloud 追蹤分支、外部來源對帳。
 - **出處**：DEC-174（含結果指標）、DEC-175、DEC-176；`docs/vnext/` 的 #1165／#1169／#1172／#1173 文件；BACKLOG 檔尾「DEC-176 結果同步」。PR 號：本同步 PR 見 HANDOFF 檔尾。不一致時以出處為準。
 
@@ -1293,7 +1293,7 @@
 - **三個按需專業 Agent 已入庫（本 PR 合併後才算進 main；FACT：檔案存在於本 PR 分支）**：`.claude/agents/stock-data-integrity.md`（資料真實性；Write／Edit 工具不可用）、`stock-ui-ux.md`（New UI2 五頁／Mobile-first；Write／Edit 工具不可用；實作須客戶正式授權，DEC-177 Q1～Q7 回覆前不寫 UI code，授權後由總管另派一般實作 AI 並以其 Forbidden／Escalation 為約束。⚠️ 硬性無寫入工具是撰寫組對客戶「預設唯讀；實作依正式授權」的解讀，比客戶字面更保守）、`stock-independent-qa.md`（非作者獨立 QA；Write／Edit 工具不可用，Bash 唯讀為指示性約束）。角色與 Output 格式只維護於這三檔，**本節與 `PROJECT_RULES.md` 第 34 節不複製其內容**。
 - **權限邊界（FACT；靜態）**：frontmatter 只用 `name`、`description`、`tools`、`disallowedTools`（`model` 等省略＝繼承）；三者 `tools` 皆不含 Write／Edit／NotebookEdit／Agent，並於 `disallowedTools` 明列；只有 QA 列 GitHub **讀取類** MCP 工具（pull_request_read、list_pull_requests、get_commit、list_commits、get_file_contents、actions_get、actions_list、get_job_logs、get_check_run、list_branches），不含 merge／update／review 寫入／留言／觸發 workflow 等寫入工具；不設 `permissionMode`。守衛：`tests/test_agent_definitions_guard.py`（欄位白名單、權限、七節標題、目錄只准三檔、突變測試）。
 - **Bash 唯讀只是指示性約束（FACT＋限制）**：Claude Code 無法在 agent 層限制特定 Bash 指令，三檔內文以 Forbidden 明文禁止寫檔／git 寫入／`gh`·`curl` 寫入／重跑 workflow，**非機械強制**；settings 層是否強制 NOT VERIFIED（BACKLOG `DEC178-AGENT-BASH-READONLY-ENFORCEMENT`；本批未動 `.claude/settings*`）。
-- **Agent 定義不是授權、不是第二份 SSOT**：不解除任何 Gate／HOLD；與 `CLAUDE.md`／`PROJECT_RULES.md` 衝突時以後者為準；「按需」＝挑哪個 Agent（預設不全數**派工**；三個 description 常駐父層 context，成本未量測，NOT VERIFIED，併入工作項 ⑧），**不改** `CLAUDE.md` §-2「每一次任務都派工」與多組獨立稽核要求。第二批候選（Investment Logic、OneBrain、GitHub Auditor）未建立、未授權。
+- **Agent 定義不是授權、不是第二份 SSOT**：不解除任何 Gate／HOLD；與 `CLAUDE.md`／`PROJECT_RULES.md` 衝突時以後者為準；「按需」＝挑哪個 Agent（預設不全數**派工**；三個 description 常駐父層 context，成本未量測，NOT VERIFIED，併入工作項 ⑧），**不改** `PROJECT_RULES.md` 第 37 節（原 §-2）「每一次任務都派工」與多組獨立稽核要求。第二批候選（Investment Logic、OneBrain、GitHub Auditor）未建立、未授權。
 - **NOT VERIFIED**：三檔在 Claude Code 的實際載入（`/agents`、`/doctor`；須新對話，BACKLOG `DEC178-AGENT-LOAD-VERIFY`）；frontmatter 格式：2026-11-13 QA-A 已以官方 sub-agents 文件核對（frontmatter 欄位、tools／disallowedTools 語法、MCP 命名、未知欄位被靜默忽略；單組；回傳被截斷尾段 NOT VERIFIED），實際載入仍 NOT VERIFIED；路由規則的實際效果（Quality Batch 3 ⑦）。
 - **後續**：品質補強分三批（BACKLOG `DEC178-QUALITY-BATCH-1`～`3`），順序與內容見 DEC-178。出處：`docs/DECISIONS.md` DEC-178；`docs/BACKLOG.md` 檔尾「2026-11-13｜DEC-178 登記」；`docs/HANDOFF.md` 檔尾最新接手點。
 
@@ -1340,7 +1340,7 @@
 - **驗證狀態（總管提供，本組未另重取；非作者 QA 原文本組未重讀，NOT VERIFIED）**：同 head `1960423a` 五項原生 CI 皆 `success`（run `43404903462`：ui2-browser 1.56.0／1.59.2、Fast checks、Slow tests、ui2-browser-gate）；review threads 0。非作者獨立 QA：初稿 2 組（事實準確性 FAIL 輕度／治理越權 PASS with fixes）→ 修訂 → Delta 2 組（缺陷複驗 PASS／全新閱讀 內容 PASS）→ 第二輪修訂 → Delta 3（PASS with fixes，2 項 Low）→ **最終文字更正（head `1960423a`）僅由總管核對 diff，未再另派 QA**（如實登記；見 BACKLOG `DEC178-QB3-LAST-EDIT-NO-QA`）。**合併後 main push CI**：run `43407464215`（head `37bfa5d7`）撰寫時 `in_progress`，**NOT VERIFIED**，不得假稱全綠。重查 main push CI（run `43407464215` 及 #1186 合併後新 SHA 的 push run，兩個都要查）後只回報；若要寫回文件，須開 docs-only PR 並經非作者 QA；不另立 NEXT。上一個 main push CI：run `43384735241`（head `ae402ce8`）`success`。
 - **Production 五軸剩餘風險（沿用 §70.19 與 `PRODUCTION_HEALTH_FIVE_AXIS_SNAPSHOT_2026-11-13.md`，本節不重算、逐軸數字 NOT VERIFIED）**：軸1 CI **OK（僅限 CI）**；軸2 資料是否更新 **資料仍停在 2026-11-09**（`data_cache/metadata.json` 的 `twii_ohlcv`／`finmind_inst`／`finmind_margin` `last_updated` 皆 `2026-11-09`，本批兩名 QA 與總管獨立核對屬實），發布 PR #1124～#1126 未併入；DPE-3／DPE-6 待客戶裁示，DPE-7 已定維持 A（觀察），2026-11-19 為保留檢查點，**不是自動放行**，AI 不處置；軸3 **警示**；軸4 正式 UI「未接線」屬實，部署端 NOT VERIFIED；軸5 **警示**，送達／Secrets NOT VERIFIED。Batch 3 為 docs-only，**對五軸零影響**。
 - **本批發現／浪費**：總管曾多派一個無作用的 Explore 等待 agent（證據文件 §3.2）；最終文字更正未另派 QA；HANDOFF 檔頭「2026-11-09 快照」仍易誤導冷啟動接手者，現況段為 `###` 層級；#1124 分支 `twii_ohlcv`＝11-11 與調查文件寫「缺 11-11」不一致（NOT VERIFIED，未處置，待 DPE-3／DPE-6 裁示）。已登記為 BACKLOG `DEC178-QB3-*` P3 候選（需客戶或總管另行指派，**不是授權**）。
-- **唯一 NEXT**：**無工程類 NEXT**（BACKLOG `DEC178-NEXT-AFTER-QB3`，指標列，非待辦工作）。#1186（本同步 PR）若仍開啟，其 QA→CI→Merge Gate 是既有任務的延續，不是新工作，不屬提示語第 11 點的「停手」；是否合併依 `PROCESS.md` §4／`PROJECT_RULES.md` §31.2 的條件（同最新 head 原生 CI 綠含 ui2-browser-gate、無未解 thread、非作者 QA 無必修、前後查 main SHA）；#1186 已合併後，才適用「無工程類 NEXT／停手被動觀察」。grep「唯一 NEXT」時，舊列 `DEC178-QB3-PREREQ` 已被取代，以 `DEC178-NEXT-AFTER-QB3` 為準。#1186 合併後：停手與被動觀察；等待客戶對「🗂 資料新鮮度總覽」Q1～Q7（`DEC177-FRESHNESS-IMPL-DECISION-SHEET`）與 DPE-3／DPE-6 的裁示；2026-11-19 DPE-7 檢查點。**本批沒有新客戶裁示，沒有解除任何 Gate／HOLD。**
+- **唯一 NEXT**：**無工程類 NEXT**（BACKLOG `DEC178-NEXT-AFTER-QB3`，指標列，非待辦工作）。#1186（本同步 PR）若仍開啟，其 QA→CI→Merge Gate 是既有任務的延續，不是新工作，不屬提示語第 11 點的「停手」；是否合併依 `PROJECT_RULES.md` 第 10 節（原 `PROCESS.md` §4）／§31.2 的條件（同最新 head 原生 CI 綠含 ui2-browser-gate、無未解 thread、非作者 QA 無必修、前後查 main SHA）；#1186 已合併後，才適用「無工程類 NEXT／停手被動觀察」。grep「唯一 NEXT」時，舊列 `DEC178-QB3-PREREQ` 已被取代，以 `DEC178-NEXT-AFTER-QB3` 為準。#1186 合併後：停手與被動觀察；等待客戶對「🗂 資料新鮮度總覽」Q1～Q7（`DEC177-FRESHNESS-IMPL-DECISION-SHEET`）與 DPE-3／DPE-6 的裁示；2026-11-19 DPE-7 檢查點。**本批沒有新客戶裁示，沒有解除任何 Gate／HOLD。**
 - **Open PR（總管提供）**：仍只有 #1164（Draft）、#1124、#1125、#1126（不含本同步 PR #1186），皆 HOLD、未動；#1119 為 Issue。
 - **仍 HOLD／未授權**：`DG-COV`／`DG-PIT`／`DG-LIC`／`DG-SCOPE`、`I1144-WIRING-GATE`、DEC-177 Q1～Q7、`REORG3C-Q5-GATE`、#1124～#1126、#1164、#1119（Issue）、D6 偵測器程式修復、DPE-7（維持 A）、`DEC178-AGENT-BASH-READONLY-ENFORCEMENT`、Old UI／正式 UI 切換。**HOLD 以「HANDOFF『存檔完整性補註』第 7 項」＋「BACKLOG『Quality Batch 1 完成同步』段末 blockquote」＋「HANDOFF『狀態更新（#1178 合併後）』段『五之一』」取聯集為準**（本行不窮舉；§70.18 所列補充 ID 同樣有效）。
 - 出處：`docs/vnext/QUALITY_BATCH3_AGENT_TOKEN_ZEROMEMORY_EVIDENCE_2026-11-13.md`；BACKLOG 檔尾「2026-11-13｜DEC-178 Quality Batch 3 完成同步」；HANDOFF 檔尾「📌 Quality Batch 3 完成後最新接手點」。本段涉及的 BACKLOG ID：`DEC178-QUALITY-BATCH-3`（原列）、`DEC178-QB3-PREREQ`、`DEC178-AGENT-LOAD-VERIFY`、`DEC178-QB3-ROUTING-GAPS`、`DEC178-QB3-HANDOFF-HYGIENE`、`DEC178-QB3-TOKEN-AB-PROTOCOL`、`DEC178-QB3-ZEROMEM-V2`、`DEC178-QB3-1124-TWII-1111`、`DEC178-QB3-LAST-EDIT-NO-QA`、`DEC178-NEXT-AFTER-QB3`。本節單組撰寫，未經非作者獨立 QA。
