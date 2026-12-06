@@ -234,7 +234,7 @@ LOC 增加主因:test 覆蓋率 + SSOT 抽出時函式 docstring 補充。
 | ✅ 0 stale 路徑註解 | ⚠️ 本檔 §0.3 目錄樹即有:`daily/ (2) # daily_data_fetchers / daily_checklist` — `daily_checklist.py` 實際位於 `src/services/`(L3),不在 `src/data/daily/` |
 | ✅ 0 §3.3 反捏造違憲 | ⚠️ `src/ui/etf/etf_tab_smart.py` 5 個 `@st.cache_data(ttl=…)` 全為 inline 數字(1800/3600/3600/7200/86400),未走 `shared/ttls.py` SSOT。見 CLAUDE.md **V-SMART-CACHE-1** |
 | ✅ 0 §8.2 高項違憲（只剩三類已登錄例外） | ⚠️ **不成立**。CLAUDE.md §8.2.A.2 現列 9 項待修(V-RADAR-1 / V-L0-NAME-1 / V-FT-STORE-1 / V-CHECKLIST-1 / V-LEAD-RENDER-1 / V-PICKER-PRIV-1 / V-APP-1 / V-UP-APP-1 / V-SMART-CACHE-1)。另 EX-CACHE-1 漏登 12 檔、EX-PASSTHRU-1 漏登逾半(皆屬清單失真,非寫法錯誤) |
-| ✅ 0 L1 → L2/L3 上行 import | ⚠️ **1 處**:`src/data/portfolio/forward_test_store.py` → `from src.compute.screener.forward_test import PICK_SNAPSHOT_HEADERS`。見 **V-FT-STORE-1** |
+| ✅ 0 L1 → L2/L3 上行 import | ~~⚠️ **1 處**:`src/data/portfolio/forward_test_store.py` → `from src.compute.screener.forward_test import PICK_SNAPSHOT_HEADERS`。見 **V-FT-STORE-1**~~ ✅ **已結案（#1355，2026-12-06）**:表頭下沉 L0 `shared/forward_test_thresholds.py::FT_PICK_SNAPSHOT_HEADERS`,`forward_test_store` 改從 L0 取;上列原文保留作歷史 |
 | ✅ 0 L2 → L3 上行 import | ✅ **仍成立**(`src/compute/` 無 `from src.services`)。但 L2 另有 **L2→L1 + L2 做 I/O**:`src/compute/risk/risk_radar.py`。見 **V-RADAR-1** |
 | ✅ 0 L3 → L4/L5 上行 import<br>（原文:「daily_checklist 2 處 `from src.ui.render.macro_ui_components` 為 **L4 import 合規**」） | 🔴 **理由倒置 —— 這正是硬規則明文禁止的方向**。§8.2 寫「L3 不得 import L4/L5」,所以「它是 L4 import」是**違憲的證明**,不是合規的理由。實測 `src/services/daily_checklist.py` 自 `src/ui/render/macro_ui_components` import **8 個畫圖函式**。見 **V-CHECKLIST-1**。<br>（同型錯誤亦見於 CLAUDE.md 原 EX-PASSTHRU-1 註 1 對 `render_leading_table` 的豁免說法,已一併更正） |
 | ✅ 0 commented-out function 區塊 | 未複驗,暫存疑 |
