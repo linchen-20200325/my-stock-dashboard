@@ -310,9 +310,9 @@ implementation → relevant tests（含真實引擎路徑 regression）→ indep
 
 ### 9.0 強制 Model／Effort Gate（現行；DEC-073，客戶 2026-10-23）
 
-> 客戶原文全文逐字收錄於 `docs/DECISIONS.md` DEC-073。本小節是**永久規則**，新對話讀完本檔即自動繼承（第 11 節、第 15 節）。
+> 客戶原文全文逐字收錄於 `docs/DECISIONS.md` DEC-073。本小節是**永久規則**，新對話讀完本檔即自動繼承（第 11 節、第 15 節）。方向（升降級皆停手）、階段邊界、不得中斷時機與回報格式的唯一本文＝**第 18 節**（DEC-084）；本節只保留 9.0 不足時強制停手六步與 9.1 Effort 分級表。
 
-- **不得固定模型或固定 Effort 工作**（客戶原文「專案 AI 不得再依固定模型或固定 Effort 工作。」）。每一個「下一完整工作階段／Batch」開始前，必須依實際工作內容自行判斷兩項：**(1) 所需模型／能力等級；(2) Minimum Sufficient Effort（Low／Medium／High，依 9.1 表）**。判斷時點＝9.2 階段邊界。
+- 每個「下一完整工作階段／Batch」開始前的判斷義務（所需模型／能力等級、Minimum Sufficient Effort）、判斷時點（階段邊界）、不得中斷切換的時機與安全停點：見第 18.1、18.2 節。
 - **不足時強制停手**（客戶原文六步，逐字）：若「目前模型／Effort」低於下一工作所需：
   1. 立即停手。
   2. 不得硬做。
@@ -321,29 +321,12 @@ implementation → relevant tests（含真實引擎路徑 regression）→ indep
   5. 必須向客戶回報：建議模型／能力等級；建議 Effort；為什麼目前設定不足；切換後準備執行的工作。
   6. 等客戶確認已切換後才能繼續。
   - **現行註（c7439171240，2026-12-05；上方原文未改）**：本項屬「必須由客戶本人在該會話平台操作」（切換 Model／Effort），由該會話直接提出，屬 c7439171240 的「平台強制指定會話」；其餘需客戶裁示事項經 GPT 一次提出（先查已答）。
-- **回報格式**（撰寫組依客戶第 5 步四項＋第 6 步訂定；繁體中文，DEC-069）：
-
-```
-⏸️ 模型／Effort 不足，已停手
-建議模型／能力等級：___
-建議 Effort：Low / Medium / High
-目前不足原因：___
-切換後準備執行的工作：___
-請切換後回覆「改好了」確認已切換。
-```
-
-- **高於所需時**：客戶原文「反過來，如果現有能力高於工作所需，不需要為了形式要求客戶降級；遵守 Minimum Sufficient Effort 即可。」—— 不停手、不提醒降級，直接工作。
+- **高於所需時（歷史引文；方向已由第 18 節／DEC-084 取代）**：客戶原文「反過來，如果現有能力高於工作所需，不需要為了形式要求客戶降級；遵守 Minimum Sufficient Effort 即可。」（DEC-073）—— **現行**：建議配置與目前不同，無論升級或降級，一律停手（第 18.1、18.4 節）。
 - **正式例外**：本 Gate 是第 3 節 Silent Autonomous Cruise 的正式例外（客戶原文「即使其他工作應靜默自主執行，遇到 Model / Effort 不足仍必須停下通知客戶。」）。
-- 不得在 9.2 所列「不得要求切換」的時機中途打斷；遇到時先到最近安全停點（第 6 節）再停手回報。⚠️ 但「不足」時**不得**在停點前繼續推進下一完整階段（撰寫組讀法）。
-- 客戶回「改好了」後：直接繼續；不重新摘要；不重問；不重做（DEC-014 續有效）。Gate 不改變派工、獨立稽核、揭露義務（`CLAUDE.md` §-2）；切換本身**不是**產品 Decision Gate。
-- 📌 2026-10-23（append-only；客戶 2026-10-23 Freeze 指示）：「中途風險升高亦同」與「不得默認固定 Opus／High 或 Sonnet／Medium」見**第 16.2 節**（DEC-076）。
-
-
-~~每個下一完整階段開始前自行判斷目前模型／模式／Effort 是否合適；**只有切換有明顯品質或額度效益時才中斷**。~~（2026-10-17 整合進下方 9.1～9.3，決策者客戶，DEC-059；有意識的整合，不是漏刪 —— 「階段開始前自判」保留於 9.1，「有明顯效益才中斷」保留於 9.3（模型／模式），Effort 改依 9.2「明顯應使用不同 Effort 即主動提醒」）
 
 ### 9.1 Minimum Sufficient Effort（推理強度夠用即可；DEC-059）
 
-**原則**：使用「**能可靠完成下一完整階段的最低 Effort**」，避免不必要 token／額度浪費。不得因為 High 比較強就預設 High；若 Low 足夠，不使用 Medium；若 Medium 足夠，不使用 High。專案 AI 在每個「下一完整工作階段」開始前，必須自行判斷所需 Effort（執行方式＝9.2 強制 Effort Check，DEC-061）：
+**原則**：使用「**能可靠完成下一完整階段的最低 Effort**」，避免不必要 token／額度浪費。不得因為 High 比較強就預設 High；若 Low 足夠，不使用 Medium；若 Medium 足夠，不使用 High。專案 AI 在每個「下一完整工作階段」開始前，必須自行判斷所需 Effort（執行方式＝第 18.1 節階段邊界 Check，DEC-061、DEC-084）：
 
 | Effort | 適用（客戶 2026-10-17 原文清單；📌 2026-10-23 DEC-073 新清單併列，取聯集） |
 |---|---|
@@ -351,39 +334,12 @@ implementation → relevant tests（含真實引擎路徑 regression）→ indep
 | **Medium** | 一般 UI／UX 實作；Blueprint／UX Audit；單一模組正常 bug fix；一般測試與低風險 wiring；有一定推理需求、但不涉及核心投資語意的工作 —— 📌 2026-10-23 DEC-073 客戶原文：「一般 UI/UX、單模組 bug fix、一般測試／wiring、跨模組唯讀稽核，以及需要推理但不改變核心投資語意的工作。」（**新增「跨模組唯讀稽核」**） |
 | **High**（只在明顯需要時） | 投資公式；Risk Cap；選股核心邏輯；Action／Position Sizing 核心規則；Thesis 正式判定規則；financial／data semantics；Point-in-Time／look-ahead correctness；跨模組重大架構；高風險 correctness 問題；多個合理方案需要深入權衡 —— 📌 2026-10-23 DEC-073 客戶原文「只有必要時」：核心投資語意／判斷公式；跨模組且高複雜度的核心修改；L3／資料層重大變更；**新資料來源**；**不可逆操作**；**大規模刪除／合併**；**需要重新定義權重、門檻、評分或投資結論**（粗體為相對舊表新增；舊細項未被明示撤銷，撰寫組讀為核心投資語意之例示、續有效） |
 
-- ~~等待 CI、等待 audit、等待 workflow 等待狀態，**不得**要求提高 Effort。~~（2026-10-18 改為 pointer，決策者客戶，DEC-061；有意識的修改，不是漏刪 —— 舊句只講提高方向，已由 9.2 雙向規則「不算新完整階段的短暫狀態」涵蓋，避免重複規則）
-- 等待狀態不觸發 Effort 切換（升或降）：見 9.2。
-- ⚠️ Effort 只決定推理強度，**不改變**派工、獨立稽核與揭露義務（`CLAUDE.md` §-2 規則 1／4／6；第 3 節限定第 2、4 條）：Low 不等於免派工、免稽核。
+- ⚠️ Effort 只決定推理強度，**不改變**派工、獨立稽核與揭露義務（`CLAUDE.md` §-2 規則 1／4／6；第 3 節限定第 2、4 條）：Low 不等於免派工、免稽核；Model／Effort Gate 亦同（`CLAUDE.md` §-2）。
 
-- 📌 **Cross-reference（2026-11-03，DEC-126，append-only）**：Minimum Sufficient Effort 與**解法路徑**綁定——選 Model／Effort／Test Scope 之前先選 Minimum Sufficient Path；⛔ 不得用更高模型／更多 Token 掩蓋錯誤架構或錯誤路徑。規則本文只在**第 29 節**，此處不複製。
+### 9.2 Effort 主動提醒（已併入第 18 節；本小節僅留 DEC-059 客戶追加原文與範例）
 
-### 9.2 Effort 主動提醒（DEC-059；強制 Effort Check 由 DEC-061 強化）
-
-~~如果「下一完整階段」明顯應使用不同 Effort（較高**或較低**），專案 AI 必須在**安全停點**（第 6 節）主動提醒客戶，不得等客戶詢問。~~（2026-10-18 改為下方「強制 Effort Check」，決策者客戶，DEC-061；有意識的修改，不是漏刪 —— 舊句「明顯應使用」是裁量式觸發、沒有強制檢查步驟，「不覺得不同」就不會做檢查，導致 #872 合併後進入收尾同步時漏提醒降級；舊句的雙向、安全停點、不等客戶詢問三要點全數保留於下方）
-
-**強制 Effort Check（現行；DEC-061 強化 DEC-059）**：每個**完整工作階段結束／下一完整階段開始前**（邊界定義見下），專案 AI **必須**先在內部做一次 Effort Check，回答~~兩題~~三題（2026-10-23 修訂，決策者客戶，DEC-073；有意識的修改，不是漏刪 —— 舊「兩題」在 DEC-061 時只檢查 Effort 是正確的；DEC-073 新增「模型／能力等級」為必判項，故第 3 題為 DEC-073 新增）：
-1. 下一階段最低足夠 Effort 是 Low／Medium／High？（依 9.1 表）
-2. 與目前 Effort 是否一致？
-3. 📌（2026-10-23 新增，DEC-073）下一階段所需**模型／能力等級**為何？目前模型是否足夠？
-
-- **一致** → 保持靜默，直接繼續（不報告 Check 結果）。
-- ~~**不一致** → 必須在開始下一完整階段**前**停下，用下方既定格式主動提醒客戶升級或降級，不得等客戶詢問。⚠️ **High → Medium／Low 同樣必須主動提醒，不能只提醒升級**（例：高推理批合併後進入 HANDOFF／BACKLOG 一般同步，依 9.1 屬 Low）。~~（2026-10-23 修訂，決策者客戶，DEC-073；有意識的修改，不是漏刪 —— 舊句理由（仍成立）：降級可避免不必要的 token／額度消耗，DEC-061 曾因 #872 後漏提醒降級而強化；新句理由：客戶原文「反過來，如果現有能力高於工作所需，不需要為了形式要求客戶降級；遵守 Minimum Sufficient Effort 即可。」—— 為形式而停下要求降級本身就打斷巡航、消耗客戶注意力；客戶權衡後只保留「不足」方向的強制停手）
-- **不足**（目前模型或 Effort 低於所需）→ 依 9.0 強制 Gate **停手**，用 9.0 格式回報，等客戶確認已切換（DEC-073）。
-- **高於所需** → 不需為形式要求降級；保持靜默直接工作（DEC-073）。
-- **階段邊界（Check 觸發點，至少包含）**：(a) 新批次開始前；(b) 客戶回覆 Decision Gate 裁示後、依裁示動工前；(c) **實作／PR 已 merge 且 main verification 完成 → 進入收尾文件同步**（`docs/BACKLOG.md`／`docs/HANDOFF.md`／`docs/DECISIONS.md` 同步）—— 收尾同步是**新的完整階段**，不是同一批的延續；(d) 收尾同步完成 → 下一批或停在安全點前。⚠️ 第 3 節巡航鏈與第 7 節 DoD 把收尾同步列在同一條流程內，只表示「不必問客戶、完成定義不變」，**不表示**它與實作屬同一 Effort 階段。
-- **不算新完整階段（不觸發 Check、不切換）**：CI 等待、audit 等待、workflow 等待、commit／push、PR 開啟等短暫狀態；不要頻繁切換。
-
-格式固定精簡為（客戶 2026-10-17 原文格式）：📌 2026-10-23：現行回報格式見 9.0（DEC-073），本格式保留作歷史。
-
-```
-⏸️ 建議切換推理強度
-下一階段：___
-建議 Effort：Low / Medium / High
-原因：___
-切換完成後請回覆「改好了」。
-```
-
-- ~~**雙向提醒**：提醒可升可降。~~（2026-10-23 修訂，決策者客戶，DEC-073；有意識的修改，不是漏刪 —— 「可降」部分改為不需為形式要求降級，見上；下方客戶 2026-10-17 原文與範例保留作歷史紀錄）（歷史，DEC-073 已修訂；現行不主動要求降級）提醒可升可降。客戶 2026-10-17 追加原文：「若客戶目前選擇的 Effort 高於下一階段實際所需，且已到安全停點，也應主動提醒「可以降低 Effort」，以避免不必要的 token／額度消耗。」降低提醒同受下方時機限制。（歷史，DEC-073 已修訂；現行不主動要求降級）範例（客戶原文，逐字）：
+- 現行規則本文＝**第 18 節**（DEC-084；DEC-061 強制 Effort Check 三題＝第 18.1 節三項判斷）：建議配置與目前不同（含高於所需）一律停手，回報格式見第 18.3 節。下列客戶追加原文與範例僅作歷史引文，方向以第 18 節為準。
+- **客戶 2026-10-17 追加原文**（逐字；DEC-059 指向本處）：「若客戶目前選擇的 Effort 高於下一階段實際所需，且已到安全停點，也應主動提醒「可以降低 Effort」，以避免不必要的 token／額度消耗。」範例（客戶原文，逐字）：
 
 ```
 ⏸️ 建議切換推理強度
@@ -393,16 +349,9 @@ implementation → relevant tests（含真實引擎路徑 regression）→ indep
 切換完成後請回覆「改好了」。
 ```
 
-- ~~若目前 Effort 已足夠：不要提醒；不要每次重複報告目前 Effort；直接工作。~~（2026-10-17 同批客戶追加「可以降低 Effort」提醒後改讀，決策者客戶，DEC-059；有意識的修改，不是漏刪 —— 「已足夠」會把「高於所需」也算進去而不提醒，與降低提醒衝突）
-- 若目前 Effort **恰好合適**：不要提醒（📌 2026-10-23：高於所需同樣不提醒，見 9.0（DEC-073））；不要每次重複報告目前 Effort；直接工作。
-- ~~不得在下列時機要求切換：未 commit 的實作中途；PR 尚在修正中途；CI 正在跑；一個不可安全中斷的完整工作階段中。~~（2026-10-18 補列並釐清射程，決策者客戶，DEC-061；有意識的修改，不是漏刪 —— 原四項全數保留，另加客戶原文「PR 修復途中」，並釐清「完整工作階段」不延伸到收尾同步：舊句曾被讀成整批到收尾都不可中斷）
-- 不得在下列時機要求切換（現行）：未 commit 的實作中途；未提交實作（客戶原文）；PR 尚在修正中途／PR 修復途中（客戶原文）；CI 正在跑；一個不可安全中斷的完整工作階段中（客戶原文：不可分割工作階段）。⚠️ 「不可分割的完整工作階段」以上方階段邊界為界 —— merge＋main verification 完成即是邊界，收尾同步前**必須**做 Check。
-- Effort 切換本身**不是**產品 Decision Gate。
-- 客戶回覆「改好了」後：直接繼續；不重新摘要；不重問；不重做；不再解釋（DEC-014，續有效）。
+### 9.3 模型／模式切換（DEC-014，續有效；DEC-084 後僅留 DEC-014 原格式於本處）
 
-### 9.3 模型／模式切換（DEC-014，續有效）
-
-只切換 Effort 時用 9.2 格式。**若同時需要切換模型或模式**（只有切換有明顯品質或額度效益時才中斷），先到安全停點，改用 DEC-014 原格式（客戶 2026-10-16 原文格式），其中 Effort 欄依 9.1 判定：
+**若同時需要切換模型或模式**，先到安全停點，改用 DEC-014 原格式（客戶 2026-10-16 原文格式；一般回報格式與停手規則見第 18.3 節），其中 Effort 欄依 9.1 判定：
 
 ```
 ⏸️ 建議切換模式
@@ -416,11 +365,8 @@ Effort：Low / Medium / High
 
 然後停止。
 
-- 等待 CI／workflow／稽核時**不得**要求切模式，也不回報等待狀態。
-- ~~分級原則（客戶原文要點）：純 GitHub／Backlog／HANDOFF／低風險機械工作 → Low；一般 bug／tests／低風險 UI wiring → Medium；資料語意／財報計算／跨模組 correctness／架構 → High；投資公式／System Risk Cap／look-ahead／重大資料語意 → 高能力模型＋High。~~（2026-10-17 Effort 分級由 9.1 清單取代，決策者客戶，DEC-059；有意識的整合，不是漏刪 —— 舊行的分級方向與 9.1 一致，9.1 更細並加上「最低夠用」原則；舊行「高能力模型」一點仍保留為模型選擇參考，見下一點）
 - 投資公式／System Risk Cap／look-ahead／重大資料語意：除 High 外，建議高能力模型（沿用 DEC-014 舊分級中的模型建議）。
-- ~~不要頻繁切換；模型／模式／Effort 切換**不算**客戶裁示題。~~（2026-10-18 去重，決策者客戶，DEC-061；有意識的修改，不是漏刪 —— 「不要頻繁切換」已統一寫在 9.2，此處改為 pointer；後半句不變）
-- 模型／模式／Effort 切換**不算**客戶裁示題；「不要頻繁切換」見 9.2。
+- 模型／模式／Effort 切換**不算**客戶裁示題（DEC-014）。
 
 ## 第 10 節｜Branch／PR Lifecycle
 
@@ -434,10 +380,8 @@ Effort：Low / Medium / High
 
 ## 第 11 節｜Conversation／Context Lifecycle
 
-（機制依客戶 2026-10-16 列舉之共通治理機制建立，DEC-016。）
-
-- ~~完整階段（milestone）結束時是建議換對話的時點~~ → 現行（c7439095791）：只有上下文失效、反覆誤用已核規則或工具會話不可恢復，才依交接機制換窗，其餘原地接續；換窗前先達到 Safe Checkpoint（第 6 節）並更新~~四檔~~ 五檔（第 15 節 Handoff Save Check；2026-10-22 更新，有意識的變更，不是漏刪，決策者 客戶；DEC-068）。
-- ~~新對話依序讀：`CLAUDE.md` → 本檔 → `docs/HANDOFF.md` → `docs/BACKLOG.md` → `docs/DECISIONS.md`；~~ **新對話的啟動入口＝`CLAUDE.md` Governance Sync；第 15 節五檔清單是入口之後的事實查核／按需讀取程序，不是第二份啟動讀序**（2026-10-22 更新，有意識的變更，不是漏刪，決策者 客戶；DEC-068：舊讀序未含 `docs/PROJECT_STATE.md`，且與第 15 節不同）；舊脈絡查 handoff 分支 `HANDOFF.md`（只讀）。~~做新 UI／產品方向相關工作時另讀 `docs/vnext/VNEXT_PRODUCT_BLUEPRINT.md`（2026-10-17 新增；依據 DEC-056 第 4 點、DEC-057）。~~ **現行（2026-10-29；有意識的政策變更，不是漏刪；決策者 客戶（DEC-109）＋AI 總管（DEC-110））**：做新 UI 工作時必讀 `docs/vnext/PRESENTATION_CONTRACT_vNext_2026-10-29.md`（Presentation Contract＋Visual SSOT）、`docs/governance/UI_VISUAL_FIDELITY_GATE.md`、核准 blueprint `docs/vnext/d25_wireframes/*.html`；做 AI／Digest 工作時另讀 `docs/vnext/DECISION_DIGEST_CONTRACT_vNext_2026-10-29.md` 與 `docs/vnext/ONE_AI_BRAIN_BOUNDARY_vNext_2026-10-29.md`。**做產品方向相關工作時仍讀 `docs/vnext/VNEXT_PRODUCT_BLUEPRINT.md`**（產品方向文件；DEC-056 第 4 點／DEC-057 地位不變）；它**不是新 UI 的視覺／呈現規格**（視覺依上列契約與 blueprint mockup；兩者區分見第 25.1 節第 5 點）。兩邊理由：舊指向在 2026-10-17 時 Blueprint 是唯一方向文件（成立）；其後 D2.5（DEC-091／092）與 DEC-109 已產生正式契約，繼續指 Blueprint 會讓新 session 讀到過期版面。
+- 換窗觸發條件的唯一本文＝第 36 節 36.11（c7439095791：完整階段結束不是換窗時點）；換窗前先達到 Safe Checkpoint（第 6 節）並更新五檔（第 15 節 Handoff Save Check；DEC-068）。
+- **新對話的啟動入口＝`CLAUDE.md` Governance Sync；第 15 節五檔清單是入口之後的事實查核／按需讀取程序，不是第二份啟動讀序**（DEC-068）；舊脈絡查 handoff 分支 `HANDOFF.md`（只讀）。做新 UI 工作時必讀 `docs/vnext/PRESENTATION_CONTRACT_vNext_2026-10-29.md`（Presentation Contract＋Visual SSOT）、`docs/governance/UI_VISUAL_FIDELITY_GATE.md`、核准 blueprint `docs/vnext/d25_wireframes/*.html`；做 AI／Digest 工作時另讀 `docs/vnext/DECISION_DIGEST_CONTRACT_vNext_2026-10-29.md` 與 `docs/vnext/ONE_AI_BRAIN_BOUNDARY_vNext_2026-10-29.md`（客戶 DEC-109＋AI 總管 DEC-110，2026-10-29）。**做產品方向相關工作時仍讀 `docs/vnext/VNEXT_PRODUCT_BLUEPRINT.md`**（產品方向文件；DEC-056 第 4 點／DEC-057 地位不變）；它**不是新 UI 的視覺／呈現規格**（視覺依上列契約與 blueprint mockup；兩者區分見第 25.1 節第 5 點）。
 - 本檔（含第 3 節靜默巡航、第 9 節 Effort 自主管理）是**永久規則**：新對話讀完本檔即自動繼承，不需客戶再次提醒；不得只寫在 HANDOFF、對話或單次 prompt（DEC-059）。
 - **不得要求客戶重講已落盤資訊**（`PROCESS.md` §1「嚴禁要求使用者重複解釋」；DEC-014「不重新摘要；不重問；不重做」）。
 - AI 自動產生的對話壓縮摘要**不是客戶原文**，不得當 Decision 來源（DEC 來源類別規則，`docs/DECISIONS.md` 0.1）。
@@ -485,12 +429,10 @@ Effort：Low / Medium / High
 | D15 | 凍結的歷史 cohort／Decision 不改寫；方法版本切換須保留 | DEC-050、DEC-049、DEC-052 |
 | D16 | 法人口徑統一官方口徑；**官方只缺外資時不跨來源拼 FinMind**，誠實顯示「未取得」（範圍限此情形；既有已核准的 fallback 鏈 —— DEC-008 Level 2、`CLAUDE.md` §2.1 衝突裁決 —— 不受影響） | DEC-033、DEC-035 |
 | D17 | 正式加減碼比例未經「資料驗證 → 規則設計 → 回測／Shadow Mode → 客戶裁示」不得進 production | DEC-053 |
-| D18 | 公式、資料語意、新／替換 production source、API／MCP 接入 production 資料鏈、重大 UI flow → **Decision Gate**（第 4 節） | DEC-009、DEC-008、DEC-003 |
-| D19 | ~~全站不產生直接買賣建議（合規母法）—— ⚠️ 與客戶 2026-10-15 Action Layer 長期目標有**未調和張力**，見 `CV1-DR-01`；裁示前兩者皆不得被引用來推翻對方~~（2026-10-16 更新：`CV1-DR-01` 已裁示）<br>**方向性 Action 允許但有條件**（七種 Action；須可追溯資料＋正式規則、理由、as-of／freshness、關鍵風險；資料不足 →「無法判定」；不得繞過 Risk Cap；禁無證據強斷言；強 Action 不得只靠生成式 AI）；DEC-022 各護欄的去留逐項見 **DEC-054 承接表**（再平衡射程待確認，`CV1-FU-02`）；⚠️ 不是實作授權。~~⚠️ `S1-6_COMPLIANCE_COPY_GUIDE.md` 尚未同步（`CV1-FU-01`）；撰寫組讀法：該指南中由「全面禁止」推導出的判準，在改版前不得被引用來推翻 DEC-054。~~ `S1-6_COMPLIANCE_COPY_GUIDE.md` 已依 DEC-054 同步（2026-10-16，`CV1-FU-01` 結案；客戶訊息 2026-10-16T22:15Z）；再平衡仍依 DEC-022（`CV1-FU-02`）。 | DEC-054、DEC-055（S1-6 對齊；2026-10-17 補指標）、DEC-022（部分取代） |
+| D18 | （重複列已刪，編號保留）公式、資料語意、新／替換 production source、API／MCP 接入 production 資料鏈、重大 UI flow 的 Decision Gate 本文＝第 4 節表 #1～#4、#7 | DEC-009、DEC-008、DEC-003 |
+| D19 | **方向性 Action 允許但有條件**（七種 Action；須可追溯資料＋正式規則、理由、as-of／freshness、關鍵風險；資料不足 →「無法判定」；不得繞過 Risk Cap；禁無證據強斷言；強 Action 不得只靠生成式 AI）；DEC-022 各護欄的去留逐項見 **DEC-054 承接表**（再平衡射程待確認，`CV1-FU-02`）；⚠️ 不是實作授權。`S1-6_COMPLIANCE_COPY_GUIDE.md` 已依 DEC-054 同步（2026-10-16，`CV1-FU-01` 結案；客戶訊息 2026-10-16T22:15Z）；再平衡仍依 DEC-022（`CV1-FU-02`）。 | DEC-054、DEC-055（S1-6 對齊；2026-10-17 補指標）、DEC-022（部分取代） |
 
-**產品方向原則（Research Candidate，不是硬規則）**：客戶 2026-10-15 MSG 1 §1～§17 的 Core Decision＋Context Overlay、雙軌 Track A／B、Per-decision Core、Structured Thesis、Decision Log 瘦身、Live／Historical 分離、Safe Effective Cutoff、Event 來源分級、產業雷達不得假精確分數、Mobile 讀最新有效快照等，客戶自陳為方向與候選策略、尚無規格落地 → `docs/BACKLOG.md` `CV1-RC-01`（MSG 1 §18 推播「未來研究方向」與 §26 最終產品原則 → `CV1-RC-07`，2026-10-17 補指標）。施工前須依第 4 節走 Decision Gate。（2026-10-16 加註：MSG 1 §7 的 Action Layer **方向**已由 DEC-054 採用（D19）；DEC-054 稱為「既有風險護欄」的 Thesis、Core Decision／Context Overlay 在本 repo 仍無正式規格 → `CV1-FU-04`；本段其餘不變。）
-
-📌 **2026-10-23 指標（append-only；客戶 2026-10-23 Freeze 指示）**：missing ≠ normal／HOLD、proxy ≠ real data、不得為了讓產品「有答案」而製造結論三條全站通則，見**第 16.1 節**（DEC-076）；上表 D1～D19 不變。
+**產品方向原則（Research Candidate，不是硬規則）**：客戶 2026-10-15 MSG 1 §1～§17 的產品方向，客戶自陳為方向與候選策略、尚無規格落地 → `docs/BACKLOG.md` `CV1-RC-01`（候選項清單本體在該列；MSG 1 §18 推播「未來研究方向」與 §26 最終產品原則 → `CV1-RC-07`，2026-10-17 補指標）。施工前須依第 4 節走 Decision Gate。MSG 1 §7 的 Action Layer **方向**已由 DEC-054 採用（D19）；DEC-054 稱為「既有風險護欄」的 Thesis、Core Decision／Context Overlay 在本 repo 仍無正式規格 → `CV1-FU-04`。
 
 📌 **2026-10-17 指標（append-only）**：新 UI 產品方向「投資決策 OS／Investment Inbox」由客戶核准**方向**（不是實作授權）→ `docs/DECISIONS.md` **DEC-056**；方向項目 → `docs/BACKLOG.md` **第 5 節（`VN-*`）**。
 
@@ -503,21 +445,19 @@ Effort：Low / Medium / High
 > 客戶 2026-10-22 頒布（經總管轉交；要點逐條收錄）。裁示紀錄見 `docs/DECISIONS.md` DEC-067；同日修訂見 DEC-068（客戶原文：「把以下規則正式納入 PROJECT_RULES，並與現有 §15 / DEC-067 整合，不建立競爭規則」）。本節是入口之後的**程序本文**（Save Check／五檔 SSOT 清單仍有效）；**Claude 角色的啟動入口與讀序現行以 `CLAUDE.md` Governance Sync 為唯一入口**（c7439095791／c7439346657），本節不自成另一個入口；第 11 節讀序同。
 
 1. GitHub 是跨 ChatGPT、Claude Code 與新舊對話之間的專案共同 SSOT。
-2. ~~任何完整工作階段／對話準備結束前，執行 **Handoff Save Check**：永久治理變更 → `PROJECT_RULES.md`；客戶正式裁示 → `docs/DECISIONS.md`；未完成工作 → `docs/BACKLOG.md`；current state／blockers／next safe point → `docs/HANDOFF.md`。~~（2026-10-22 更新，有意識的變更，不是漏刪，決策者 客戶；DEC-068：加第五項）
-   **現行**：任何完整工作階段／對話準備結束前，執行 **Handoff Save Check**：
+2. 任何完整工作階段／對話準備結束前，執行 **Handoff Save Check**（DEC-068）：
    1. 新永久規則 → `PROJECT_RULES.md`；
    2. 客戶正式裁示 → `docs/DECISIONS.md`；
    3. 所有未完成事項 → `docs/BACKLOG.md`；
    4. current／blocker／next safe point → `docs/HANDOFF.md`（短版）；
    5. 仍有效的完整專案狀態、架構關係、重要背景與限制 → `docs/PROJECT_STATE.md`。
-3. ~~任何新 ChatGPT／Claude Code 對話開始時：(1) 先重新取得 GitHub 最新實況；(2) 讀 `PROJECT_RULES.md`／`docs/DECISIONS.md`／`docs/BACKLOG.md`／`docs/HANDOFF.md`；(3) 驗證 main SHA、open／draft PR、CI／QA 與相關 branch；(4) GitHub 實況優先於 HANDOFF、AI memory、舊聊天摘要；(5) 發現不一致時不得自行猜測，依正式證據校正。~~（2026-10-22 更新，有意識的變更，不是漏刪，決策者 客戶；DEC-068：讀檔加 PROJECT_STATE、驗證加 relevant commits／diffs、優先序加 PROJECT_STATE 一層、不一致時必要修正文件）
-   **現行（c7439171240／c7439366988）**：Claude 角色啟動入口＝`CLAUDE.md` Governance Sync 小節（唯一現行啟動讀序；下列五檔清單是入口之後的事實查核／按需讀取程序，不是第二份啟動讀序）；ChatGPT 依 GPT V2.0。任何新的 Claude Code 或 ChatGPT 完整專案對話開始時：
+3. Claude 角色啟動入口＝`CLAUDE.md` Governance Sync 小節（唯一現行啟動讀序；下列五檔清單是入口之後的事實查核／按需讀取程序，不是第二份啟動讀序）；ChatGPT 依 GPT V2.0（c7439171240／c7439366988）。任何新的 Claude Code 或 ChatGPT 完整專案對話開始時：
    1. `git fetch` 最新 GitHub。
    2. 讀：`PROJECT_RULES.md`、`docs/DECISIONS.md`、`docs/BACKLOG.md`、`docs/HANDOFF.md`、`docs/PROJECT_STATE.md`。⚠️ 撰寫組讀法（非客戶原文）：`CLAUDE.md` 依第 0.1 節是上位憲法，客戶清單未列**不代表免讀**；做新 UI／產品方向工作時另讀 Blueprint（第 11 節）。
    3. 驗證：main SHA、open／draft PR、relevant commits／diffs、CI／QA、relevant branches。
    4. 優先序：**GitHub factual reality > `docs/HANDOFF.md` > `docs/PROJECT_STATE.md` 中的狀態快照 > AI memory／conversation summary**（與第 1.1 節 Fact Truth 同向；這是判斷「現在實際是什麼」的順序，不是規範效力順序）。
    5. 文件與 GitHub 實況不一致時：以 GitHub evidence 為準；不得猜測；必要時修正正式文件。
-   - 📌 **2026-11-12 補註（上列 1～5 原文一字未刪未改）**：客戶 2026-11-12 **D2** 裁示的查核順序（GitHub → 高位階治理與正式契約 → 五檔相關有效部分 → 最新 handoff → 必要時歷史）見第 25 節末「D2～D5 索引」；兩者同向，衝突時以 D2 為準。DECISIONS 正式登錄：DEC-172（#1152 合併後補登）。
+   - 📌 **2026-11-12 補註**：客戶 2026-11-12 **D2** 裁示的查核順序（GitHub → 高位階治理與正式契約 → 五檔相關有效部分 → 最新 handoff → 必要時歷史）見第 25 節末「D2～D5 索引」；兩者同向，衝突時以 D2 為準。DECISIONS 正式登錄：DEC-172（#1152 合併後補登）。
 4. 不得把完整聊天紀錄、腦暴或未裁示想法大量寫入 GitHub；只保存會影響未來工作的正式專案狀態。
 5. **Context Loss Check**（2026-10-22 新增，DEC-068）：Claude 或 ChatGPT 的完整專案對話結束前，必須問：「如果下一個 AI 完全看不到目前聊天內容，只讀 GitHub，它能否正確理解目前專案並安全接手？」至少檢查：
    - **A.** 有沒有正式裁示只存在聊天裡？→ 有則分類進 `docs/DECISIONS.md`。
@@ -525,19 +465,16 @@ Effort：Low / Medium / High
    - **C.** 有沒有永久治理規則只存在聊天裡？→ 有則分類進 `PROJECT_RULES.md`。
    - **D.** 有沒有目前 blocker／next safe point 只存在聊天裡？→ 有則分類進 `docs/HANDOFF.md`。
    - **E.** 有沒有會影響未來架構判斷的重要背景、研究結論、限制或模組關係，只存在聊天裡？→ 有則分類進 `docs/PROJECT_STATE.md`。
-   - **F.**（2026-10-23 新增，DEC-073）`docs/HANDOFF.md` 是否已記錄**下一階段建議模型／能力等級與建議 Effort**？→ 否則補記於 HANDOFF 第 0 節。
-   - 📌 **2026-11-12 REF-SYNC（舊 F 原文保留）**：「HANDOFF 第 0 節」是舊位置用語；請以 `docs/HANDOFF.md` 檔尾最新有效 15 欄 Resume Checkpoint 為目前紀錄點，並在動工前依當下 GitHub 實況重驗。
+   - **F.**（DEC-073）`docs/HANDOFF.md` 是否已記錄**下一階段建議模型／能力等級與建議 Effort**？→ 否則補記於 `docs/HANDOFF.md` 檔尾最新有效 15 欄 Resume Checkpoint（動工前依當下 GitHub 實況重驗）。
    - ⛔ **任何答案為「有」且尚未保存時：不得宣告交接完成。**
    - 分類時：尚未核准的構想一律進 BACKLOG 的 Candidate／Decision Gate，⛔ 禁止升格成 Approved；已正式存在者不重複登記。
-6. **Model／Effort Gate 納入啟動與交接**（2026-10-23 新增，DEC-073；客戶原文「並納入 Context Loss Check／交接規則，確保新 Claude 對話也會自動讀到，不再依賴客戶每次提醒。」）：(1) 新對話完成第 3 點啟動程序後、以及每個下一完整階段／Batch 開始前，**必須執行第 9.0 節強制 Model／Effort Gate**；(2) `docs/HANDOFF.md` 第 0 節須記錄**下一階段建議模型／能力等級與建議 Effort**（Context Loss Check F 項）；(3) HANDOFF 記錄的建議只是參考，新對話仍須依實際工作重新判斷，不得當成已切換的證明（客戶原文第 3 步「不得自行假設模型或 Effort 已切換」）。
-7. **預判性觸發**（2026-10-24 新增，DEC-079）：額度／context 預判不足時不等歸零，提前執行本節 Handoff Save Check 與 Context Loss Check；規則見第 11 節「預判性觸發」。
-   - 📌 2026-10-26 追加指標（DEC-086，append-only，不改上文）：Resume Checkpoint 欄位、80%／90% 額度風險模式與 Resume 流程見第 20 節。
+6. **Model／Effort Gate 納入啟動與交接**（2026-10-23 新增，DEC-073；客戶原文「並納入 Context Loss Check／交接規則，確保新 Claude 對話也會自動讀到，不再依賴客戶每次提醒。」）：(1) 新對話完成第 3 點啟動程序後、以及每個下一完整階段／Batch 開始前，**必須執行第 9.0 節強制 Model／Effort Gate**；(2) `docs/HANDOFF.md` 須記錄**下一階段建議模型／能力等級與建議 Effort**（Context Loss Check F 項）；(3) HANDOFF 記錄的建議只是參考，新對話仍須依實際工作重新判斷，不得當成已切換的證明（客戶原文第 3 步「不得自行假設模型或 Effort 已切換」）。
 
 
 ## 第 16 節｜交接 Freeze 永久規則（客戶 2026-10-23 Freeze 指示）
 
 > 出處：**客戶 2026-10-23 Freeze 指示**（2026-10-23 約 23:05 台北訊息，經總管轉交，撰寫組依轉交全文逐字比對；客戶第 9、13、14、15、16、21、22 節）。裁示紀錄與產品語意部分見 `docs/DECISIONS.md` **DEC-076**。
-> 本節**不重寫**既有條文：已存在者只列引用；只有「既有條文未涵蓋」的部分才在此新增（標 🆕）。與既有條文衝突時依第 0.1 節，並登記 `docs/BACKLOG.md` 第 4 節；撰寫組比對未發現硬衝突（單組，⚠️ 待第二組驗，`CLAUDE.md` §-2 規則 6）。
+> 與既有條文衝突時依第 0.1 節，並登記 `docs/BACKLOG.md` 第 4 節。
 
 ### 16.1 Data ≠ AI Reasoning（客戶第 9 節）
 
@@ -545,21 +482,17 @@ Effort：Low / Medium / High
 
 | 客戶永久規則 | 既有位置 | 狀態 |
 |---|---|---|
-| Data Layer／AI Layer 分工 | 第 13 節 D3、D4（DEC-027） | 已存在；客戶第 9 節分工清單為本則補充措辭 |
-| missing ≠ 0 | D5（DEC-026、`CLAUDE.md` §1） | 已存在 |
-| missing ≠ neutral | D6（DEC-040、DEC-041） | 已存在 |
-| 🆕 missing ≠ normal | DEC-074 客戶原文「不得把缺少真實 breadth 當成 0、中性或正常」（限 breadth） | **本節擴為全站通則** |
-| 🆕 missing ≠ HOLD | 無既有條文 | **本節新增**：缺資料不得被呈現為「維持／續抱／不動作」這類看似已判斷的 Action；應顯示「無法判定／資料不足」（後半句為撰寫組讀法；D10、D13 同向） |
-| 🆕 proxy ≠ real data | DEC-037（M1B 代理只顯示不計分）、DEC-062 Q5、DEC-074（代理廣度不得計分） | **本節擴為全站通則**：代理值不得以正式資料的身分顯示或計分；顯示時須標明是代理 |
-| 缺資料與真 0 必須區分 | D5 | 已存在 |
-| 顏色不得是唯一資訊載體 | D12（DEC-040、DEC-051） | 已存在 |
-| 🆕 不得為了讓產品「有答案」而製造結論 | DEC-074「不得因為產品希望「有結論」而補出投資結論」、DEC-075「缺資料不得為了維持畫面結論而補結論」 | **本節擴為全站通則**（不限 breadth／位階） |
+| missing ≠ normal | DEC-074 客戶原文「不得把缺少真實 breadth 當成 0、中性或正常」（限 breadth） | **本節擴為全站通則** |
+| missing ≠ HOLD | 無既有條文 | **本節新增**：缺資料不得被呈現為「維持／續抱／不動作」這類看似已判斷的 Action；應顯示「無法判定／資料不足」（後半句為撰寫組讀法；D10、D13 同向） |
+| proxy ≠ real data | DEC-037（M1B 代理只顯示不計分）、DEC-062 Q5、DEC-074（代理廣度不得計分） | **本節擴為全站通則**：代理值不得以正式資料的身分顯示或計分；顯示時須標明是代理 |
+| 不得為了讓產品「有答案」而製造結論 | DEC-074「不得因為產品希望「有結論」而補出投資結論」、DEC-075「缺資料不得為了維持畫面結論而補結論」 | **本節擴為全站通則**（不限 breadth／位階） |
+
+其餘（Data／AI 分工、missing ≠ 0、missing ≠ neutral、缺資料與真 0 必須區分、顏色不得是唯一資訊載體）已在第 13 節 D3～D6、D12，不重列。
 
 ### 16.2 Model／Effort Escalation Gate（客戶第 13 節）
 
-- **已存在**：第 9.0 節（DEC-073）＋第 15 節第 6 點；Low／Medium／High 清單見 9.1，與客戶第 13 節清單同向。
-- 🆕 客戶第 13 節補充（原文）：「不得：默認固定 Opus / High；默認固定 Sonnet / Medium；靜默用不足能力繼續；假設客戶已切換模型。」
-- 🆕 **中途風險升高亦同**（客戶原文「中途風險升高亦同。」）：工作進行中發現風險／複雜度升高到超出目前模型或 Effort 時，同樣適用 9.0 停手規則 —— 先到最近安全停點（第 6 節）再停手回報，⛔ 不得以「已經開始了」為由用不足能力繼續推進。
+- 客戶第 13 節補充（原文）：「不得：默認固定 Opus / High；默認固定 Sonnet / Medium；靜默用不足能力繼續；假設客戶已切換模型。」
+- **中途風險升高亦同**（客戶原文「中途風險升高亦同。」）：工作進行中發現風險／複雜度升高到超出目前模型或 Effort 時，同樣適用 9.0 停手規則 —— 先到最近安全停點（第 6 節）再停手回報，⛔ 不得以「已經開始了」為由用不足能力繼續推進。
 - 客戶原文：「這是 Silent Autonomous Cruise 的正式例外。」（與 9.0 同向）
 
 ### 16.3 Silent Autonomous Cruise（客戶第 14 節）
@@ -572,38 +505,30 @@ Effort：Low / Medium / High
 
 | 客戶列舉 | 既有位置 | 狀態 |
 |---|---|---|
-| layout／information architecture change requiring decision | 第 4 節 #7（DEC-003） | 已存在 |
-| irreversible action | 第 4 節 #8 | 已存在 |
-| investment semantics | 第 4 節 #1、#2 | 已存在 |
-| 🆕 L3 data layer | 第 9.1 節 High 清單（DEC-073）只作 Effort 判斷 | **本節新增為停手條件**：涉及 L3／資料層語意的變更（不含已授權批內的修正）→ 停手請示 |
-| new external source | 第 4 節 #3、#4 | 已存在 |
-| 🆕 new wording／spec gap requiring customer decision | 無明文 | **本節新增**：規格沒寫、且需要客戶決定的新文案／語意空白 → 停手請示（純技術空白仍內部自決，`CLAUDE.md` §-1.5.A-4 判準） |
-| threshold／formula／weight change | 第 4 節 #1 | 已存在 |
-| customer decision required | 第 4 節 #10 | 已存在 |
-| same-file retry limit | 第 4 節「客觀停手門檻」（DEC-005、DEC-010） | 已存在 |
-| 🆕 CI／QA real failure and next fix not already authorized | 無明文 | **本節新增**：CI／QA 出現真實失敗，且下一個修法不在既有授權範圍 → 停手（現行 c7439063434：AI2 先查已答並在原授權內閉環，確需新授權才依 AI2→GPT→客戶上拋）；修法單一且在授權內者仍依第 4 節反向禁令自行修 |
+| L3 data layer | 第 9.1 節 High 清單（DEC-073）只作 Effort 判斷 | **本節新增為停手條件**：涉及 L3／資料層語意的變更（不含已授權批內的修正）→ 停手請示 |
+| new wording／spec gap requiring customer decision | 無明文 | **本節新增**：規格沒寫、且需要客戶決定的新文案／語意空白 → 停手請示（純技術空白仍內部自決，`CLAUDE.md` §-1.5.A-4 判準） |
+| CI／QA real failure and next fix not already authorized | 無明文 | **本節新增**：CI／QA 出現真實失敗，且下一個修法不在既有授權範圍 → 停手（現行 c7439063434：AI2 先查已答並在原授權內閉環，確需新授權才依 AI2→GPT→客戶上拋）；修法單一且在授權內者仍依第 4 節反向禁令自行修 |
+
+其餘客戶列舉已在第 4 節，不重列：layout／information architecture change → #7；irreversible action → #8；investment semantics → #1、#2；new external source → #3、#4；threshold／formula／weight change → #1；customer decision required → #10；same-file retry limit → 「客觀停手門檻」（DEC-005、DEC-010）。
 
 ### 16.5 舊 UI 不得提前刪除（客戶第 16 節）
 
-- **已存在**：第 13 節 D2（DEC-019、DEC-020）、第 4 節 #8。
-- 🆕 客戶第 16 節原文：「新 UI 成立以前，舊 UI 是重要 capability / logic reference。只有完成：capability inventory、new UI mapping、implementation、coverage validation、regression、customer approval 後，才進入舊 UI removal Decision Gate。不得把「新版已經比較漂亮」當作刪除舊 UI 的理由。」
+- 客戶第 16 節原文：「新 UI 成立以前，舊 UI 是重要 capability / logic reference。只有完成：capability inventory、new UI mapping、implementation、coverage validation、regression、customer approval 後，才進入舊 UI removal Decision Gate。不得把「新版已經比較漂亮」當作刪除舊 UI 的理由。」
 - 讀法（撰寫組）：與 DEC-020 路線**取聯集**，兩邊的前置步驟都要做；DEC-020「不得追求 100% parity 無限延後」不變（客戶第 5 節所稱是「重要能力」承接，不是 100% parity）。追蹤項見 `docs/BACKLOG.md`（Old UI Capability → New UI Coverage Matrix，由 BACKLOG 撰寫組登記）。
 
 ### 16.6 Branch 刪除（客戶第 21 節）
 
-- **已存在**：第 10 節、第 4 節 #8（DEC-012）。
-- 🆕 客戶第 21 節原文：「客戶既有方向：最後再一次清。本次交接不要為了乾淨而刪歷史 branch。只需記錄：relevant branch、哪些可能是 cleanup candidate、是否存在 unique commit。未來刪除前重新查 GitHub。branch deletion 視為不可逆治理動作。」
+- 客戶第 21 節原文：「客戶既有方向：最後再一次清。本次交接不要為了乾淨而刪歷史 branch。只需記錄：relevant branch、哪些可能是 cleanup candidate、是否存在 unique commit。未來刪除前重新查 GitHub。branch deletion 視為不可逆治理動作。」
 - 落點：branch 清單與 cleanup candidate 屬狀態，記在 `docs/HANDOFF.md`／`docs/PROJECT_STATE.md`，⛔ 不是刪除授權。
 
 ### 16.7 Production 安全狀態（客戶第 22 節）
 
-- 🆕 客戶第 22 節原文：「重新核實並保存：PRODUCTION_WRITE_APPROVED、Daily Schedule、production write、external side effects。如果仍是：PRODUCTION_WRITE_APPROVED=False 就明確保存。不要因交接而自行開啟。」
-- 規則：`shared/risk_cap_history_policy.py::PRODUCTION_WRITE_APPROVED` 的開啟只能走 DEC-066 A 的獨立 PR 流程並經客戶核准；⛔ 交接、Freeze、文件同步、CI 修復**一律不得**改動此旗標；Daily Schedule 仍 NOT APPROVED（DEC-066 F）。現值以程式為準（2026-10-23 Freeze 實查為 `False`，~~見 `docs/HANDOFF.md`~~ 見 `docs/HANDOFF.md` §0 Freeze 版「Production」列與 `docs/PROJECT_STATE.md` §29.5（2026-10-23 更新，有意識的變更，不是漏刪，決策者 AI 總管（事實修正）））。
+- 客戶第 22 節原文：「重新核實並保存：PRODUCTION_WRITE_APPROVED、Daily Schedule、production write、external side effects。如果仍是：PRODUCTION_WRITE_APPROVED=False 就明確保存。不要因交接而自行開啟。」
+- 規則：`shared/risk_cap_history_policy.py::PRODUCTION_WRITE_APPROVED` 的開啟只能走 DEC-066 A 的獨立 PR 流程並經客戶核准；⛔ 交接、Freeze、文件同步、CI 修復**一律不得**改動此旗標；Daily Schedule 仍 NOT APPROVED（DEC-066 F）。現值以程式為準；背景見 `docs/PROJECT_STATE.md` §29.5。
 
 ### 16.8 交接優先順序與新 AI 接手（客戶第 1、2、13 節）
 
 - **交接優先順序**：**GitHub 實況 > `docs/HANDOFF.md` > `docs/PROJECT_STATE.md` > AI 記憶／聊天摘要**（客戶第 1 節原文「GitHub 實況 > HANDOFF > PROJECT_STATE > AI 記憶／聊天摘要。若文件與 GitHub 不一致：先修正文件。」）。已存在於第 15 節第 3 點第 4 款、第 1.1 節，同向；本款只重申。
-- **新 AI 接手時**：(1) `git fetch` 並實查 GitHub；(2) 讀序依 `CLAUDE.md` Governance Sync（Claude 角色唯一現行啟動入口）；(3) **動工前先跑第 9.0 節 Model／Effort Gate**。已存在於第 15 節第 3、6 點；本款只重申。
 
 ## 第 17 節｜Minimum Sufficient Effort／Test Scope（客戶 2026-10-24，DEC-078）
 
