@@ -3,6 +3,9 @@
 
 # New UI2｜總結 OneBrain（跨域複核＋白話文）設計提案 v0.1
 
+> 📌 **2026-12-06 R6 歷史標註（STK-R6-INTEG；append-only，下文一字未動；DEC-236（已合併，見 `docs/DECISIONS.md`；取代鏈以該條為準））**：R6（[#1199 c7454799931](https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7454799931)）把本檔列為**歷史驗收設計來源**之一（候選≠已驗收、不是現行施工依據）。本檔與 R6 **衝突的三處已為歷史錨點，不得照做**：①§1「📊市場／🎯標的／💼持股／🗂資料各頁可以顯示『分析此頁』入口」——R6：各投資頁主功能下方單一頁級分析，**設定／資料頁無投資 AI**；②§4「對資料頁，先用 deterministic 的失敗清單…必要才用 LLM」——R6：資料與設定頁**不呼叫 AI**，只顯示確定性健康與對分析的影響；③§5「全站總結入口建議放 📊 市場的『🤖 總結 OneBrain』」「各頁 OneBrain 按鈕」——R6：綜合決策區在「我的」，各投資頁為頁底單一頁級分析，不建每頁獨立 AI。與 R6 **一致的方向**（分域 typed evidence reports＋ledger 參照＋deterministic coverage gate＋可回查總結；白話文不可省略風險／反證／缺口；短中長不固定 3/6/9 個月）保留為設計參考。
+
+
 > 2026-11-06 客戶新增方向：除各頁 OneBrain 專家分析外，再提供一個上層**總結 OneBrain**，重新檢視所有已完成分域分析，產出人人可讀的短／中／長期白話報告；**每一層 AI 回覆都要白話文**。本文件 PROPOSED / docs-only；不代表實際 LLM runtime、額外模型費用、完整 coverage、來源授權或投資動作已上線。以 base main `343f0e0e`、本 PR 既有 Evidence / Token 治理文件為設計前提。
 
 ## 1. 不是五套互不相干的大腦

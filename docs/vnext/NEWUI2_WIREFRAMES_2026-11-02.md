@@ -1,5 +1,7 @@
 # New UI2 四頁 Textual Wireframe（Mobile-first）
 
+> 📌 **2026-12-06 R6 錨點註記（STK-R6-INTEG；DEC-236（已合併，見 `docs/DECISIONS.md`；取代鏈以該條為準）；append-only，下文一字未動）**：本檔所述四頁線框與手機底部四格（W-1）為**歷史／回歸基線描述**，不是現行產品目標；現行目標＝CURRENT_TARGET R6（[#1199 c7454799931](https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7454799931)）的共同五頁（市場／標的／持有／我的／資料與設定）。R6 取代式整併見 [Active Presentation Contract §13](NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md)。R6 是目標層：**不放行任何 Gate、不宣稱 UI 已變更**。
+
 > **⚠ 歷史線框，非施工腳本；僅未被取代的版面條文仍有效（2026-11-04 文件整理）**：新 UI2 應從 [`NEWUI2_UI_EXECUTION_SPEC_2026-11-04.md`](NEWUI2_UI_EXECUTION_SPEC_2026-11-04.md) 取得四頁乾淨施工順序，再以 [`NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md`](NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md) 核對正式語意。**被取代範圍（舊 L2/L3 展開、工程診斷、資料中心分流、桌機左側只有 4 項）已退出 Active，範圍以下方 DEC-128／DEC-129 橫幅為準**；其餘版面條文（順序、CTA 位置、tile、W-1～W-11、DEC-127、W-4，及 §1／§6／§9）仍有效，與 Active Contract 衝突時以 Active Contract 為準。不可引用本檔被取代段落當作現行規則。歷史線框保留作 DEC 追溯／原先版面決策比對（append-only/freeze），不因其存在恢復失效呈現。
 
 
