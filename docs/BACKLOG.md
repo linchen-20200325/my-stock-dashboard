@@ -3257,6 +3257,7 @@
 | #1314 | `6581bce8` | 2026-12-05 | P1-S1：官方 11672 FMTQIK 取得→存檔→讀取（producer／store／fact；dispatch-only；零 GET；不含 UI2 接線） |
 | #1316 | `6206da48` | 2026-12-05 | STK-PMI-NOTICE：新增台灣製造業 PMI 資料顯名 NOTICE（dataset 6100） |
 | #1317 | `0923d45b` | 2026-12-05 | STK-P1-PMI-PRODUCER：6100 PMI 官方快取 parser／store／producer／reader（無 HTTP） |
+| #1309 | `75f988cc` | 2026-12-06 | No-Fake S4（任務別名 **STK-NOFAKE-S4**）：舊 UI 假持股列／後備 2330／無來源示意數字＋校準腳本取消合成 fallback；非作者 QA PASS：O-1309 c7448093211 |
 
 > ↳ 註記（📌 狀態更新，有意識的更新，不是漏刪；2026-12-05；決策者：治理 writer〔事實更新〕；既有列原文未改）：本檔 2026-11-25 段的 `GOV-DEC226-SYNC`／`GOV-HANDOFF-1125` 兩列寫「隨 #1274 提出、待合併」——**#1274 已於 2026-11-27 合併（`cb11dedb`）**，該兩列的「待完成」字樣降為歷史。同日期列的 `UI2-DATA-ITEMS-STALE-UNKNOWN` 已入庫（#1273→`f1be8cd3`）原註記不變。
 > ↳ 註記（同上）：**#1268**（OneBrain 持股 FAKE 示範 Stage2 A1 tests-only）與 **#1278**（G-F4 K2 `decision_digest.v2` tests-only 原型）於 2026-11-28（UTC）以 **closed／未合併**（`merged=false`）收口（#1268 closed_at 06:55:58Z；#1278 06:56:05Z）；舊段「仍 Draft」字樣降為歷史；關閉原因 GitHub API 不載，**本檔不推測（NV）**。
@@ -3265,7 +3266,7 @@
 
 | 任務 ID | PR／head | 狀態 | 內容 |
 |---|---|---|---|
-| STK-TWSE-OPENAPI-AUTO-BUILD | —（任務索引，非 PR 列） | 未結（HOLD；非 merged） | 別名 STK-11672-AUTO-RIGHTS／STK-TWSE-OPENAPI-AUTO｜11672 FMTQIK＋11755 MI_5MINS_HIST 每日取得（PR1）＋獨立 merge workflow（PR2）｜writer B1｜授權：DEC-231、c7434660054、c7436810446、c7438295884｜設計裁量與最終差額：c7447828853、c7447841335、c7447849480；11755 顯名證據 c7447887080｜狀態：HOLD 僅限受拒動作 c7442258147，待客戶於 B1 原會話放行；產品方案已答不重問（未結義務；本列只寫索引；AI2 授權新增，#1340） |
+| STK-TWSE-OPENAPI-AUTO-BUILD | —（任務索引，非 PR 列） | 未結（PR1 #1342 QA 中；PR2 另派；非 merged；以 LIVE 為準） | 別名 STK-11672-AUTO-RIGHTS／STK-TWSE-OPENAPI-AUTO｜11672 FMTQIK＋11755 MI_5MINS_HIST 每日取得（PR1）＋獨立 merge workflow（PR2）｜writer B1｜授權：DEC-231、c7434660054、c7436810446、c7438295884｜設計裁量與最終差額：c7447828853、c7447841335、c7447849480；11755 顯名證據 c7447887080｜**客戶已核准 G1–G11：c7447946058；B1 會話已放行：c7448796228（取代原「HOLD 待放行」）**；原 HOLD 僅限受拒動作 c7442258147（歷史）；產品方案已答不重問；PR1＝#1342（Draft，QA 中，以 LIVE 為準）（未結義務；本列只寫索引；AI2 授權新增，#1340；STK-DOC-PATCH-6 更新）。 |
 
 ### B. 撰寫時仍為 open Draft 的 PR（時點快照，head 會前進，以 GitHub 為準；全部未合併、非 merge 授權）
 
@@ -3273,7 +3274,6 @@
 |---|---|---|
 | #1237 | `c406fb5f` | NAS 中繼站 fail-closed 安全補丁候選；**HOLD merge／部署**（不變） |
 | #1307 | `e02a52fa` | O-1a 舊承載 PR（#1310 已承接其範圍） |
-| #1309 | head 以 LIVE PR 為準 | No-Fake S4：舊 UI 假持股列／後備 2330／無來源示意數字＋校準腳本取消合成 fallback；原固定 head 列：[分冊 L216–L216](archive/historical/CLAUDE_HISTORY_2026-11-12.md#claude-hist-u5-8) |
 | #1311 | `61e33c10` | M5：台灣 PMI 接入 UI2 資料頁（既有官方快取，不連網） |
 | #1313 | `d67eba27` | O-1b：官方大盤開高低收第二端點單次讀取＋同日收盤對帳（旗標預設關） |
 | #1315 | `cbbf961e` | P3：個人持股唯讀接入 Auth contract＋唯讀接線候選（旗標預設關；零真網路） |
