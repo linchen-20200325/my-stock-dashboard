@@ -1321,3 +1321,11 @@ DEC-086 規則已於 main，本表已落地。
 
 <!-- HANDOFF_HISTORY_SEGMENT:END lines=327-1400 -->
 
+
+<!-- HANDOFF_SEGMENT:START STK-DOC-PATCH-6 -->
+## STK-DOC-PATCH-6 被取代原文逐字存檔（2026-12-06；取代制；現行見 `docs/HANDOFF.md` 檔尾「2026-12-05 最新接手點」第一條）
+
+### 原「現行接手」條（#1340 合併時內容）
+
+- **現行接手**：最新 AI2 接續卡 #1199 c7447378136 及其後 AI2 留言；main／PR／CI 一律 LIVE；持股本人操作見 `docs/vnext/UI2_1315_REAL_READ_PREREQUISITES_AND_OWNER_STEPS_DRAFT_2026-12-05.md` §4（10 步，以該檔為準）（草稿；依該檔前提提出）。 [分冊 L237–L238](archive/historical/CLAUDE_HISTORY_2026-11-12.md#claude-hist-u5-11)
+<!-- HANDOFF_SEGMENT:END STK-DOC-PATCH-6 -->

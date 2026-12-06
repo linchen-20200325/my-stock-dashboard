@@ -1754,7 +1754,7 @@ Model／Mode／Effort：Sonnet 5.5（不可用則選目前高可靠程式模型�
 
 > 📌 2026-12-05 註記（有意識的更新，不是漏刪；決策者：治理 writer〔事實更新〕；既有段落一字未改）：上方「2026-11-25 最新接手點」寫「隨 #1274 提出、合併前不得稱已入 main」——**#1274 已於 2026-11-27 合併（`cb11dedb`）**，該段降為歷史；其「尚未入庫、仍 Draft 的 PR」清單中 **#1268、#1278 已 closed／未合併**（2026-11-28），其餘見下。本段與 `docs/BACKLOG.md`「2026-12-05｜治理文件事實欄補登」互為索引，**逐 PR 清單只放 BACKLOG，不在此重抄**。
 
-- **現行接手**：最新 AI2 接續卡 #1199 c7447378136 及其後 AI2 留言；main／PR／CI 一律 LIVE；持股本人操作見 `docs/vnext/UI2_1315_REAL_READ_PREREQUISITES_AND_OWNER_STEPS_DRAFT_2026-12-05.md` §4（10 步，以該檔為準）（草稿；依該檔前提提出）。 [分冊 L237–L238](archive/historical/CLAUDE_HISTORY_2026-11-12.md#claude-hist-u5-11)
+- **現行接手**：最新接手＝#1199 最後一則以「AI2｜接續卡」開頭的留言（現為 c7448937783；治理指紋 ec4cdc13）；main／PR／CI 一律 LIVE。持股本人操作見 `docs/vnext/UI2_1315_REAL_READ_PREREQUISITES_AND_OWNER_STEPS_DRAFT_2026-12-05.md` §4（10 步，以該檔為準；草稿）；**前提：R-02（DEC-230 正式生效）收口前不得提出 10 步；R-02 由 AI 端（G1 STK-DEC230-R02-CLOSE）收口中；10 步未曾提出給客戶**（出處 c7448937783 第 2 節）。
 - **本批文件範圍**：HANDOFF／PROJECT_STATE／BACKLOG 事實欄補登；Runbook／Gap Matrix 只追加「事實欄現況」附註（不改結論欄）；**`docs/DECISIONS.md` 本批未碰**（#1313／#1315 的 DEC 候選另案）。
 - **M1–M7**：定義只在 #1199 c7235695147（BACKLOG 補登表 D 已錄）；**完成度以 #1199 最新有效 CURRENT 為準，本檔不判定**。
 - **HOLD／NOT VERIFIED（皆未被本段解除）**：同「2026-11-25 最新接手點」HOLD 清單，並維持：Cloud 部署／runtime（NOT VERIFIED）；R1～R4（NOT RUN）；DEC-185 三支停用 workflows；FinMind／Yahoo 衍生值公開顯示與保存；`export_db.yml`；真持股／OAuth／Sheet／Secrets；正式 LINE；付費 AI／Provider／production caller；#1237；公開 Copy 為客戶保留。`data_cache/metadata.json` 僅自述資料集最後更新（見 BACKLOG 補登表尾註），**不是現行健康證明**。
