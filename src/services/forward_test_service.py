@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import pandas as pd
 
+from shared.forward_test_thresholds import FT_PICK_SNAPSHOT_HEADERS   # L0 SSOT:凍結表頭
+
 
 def is_freeze_available() -> bool:
     """Google Sheet 是否已設定(可凍結存檔)。未設定 → UI 顯示提示、不給按。"""
@@ -72,7 +74,7 @@ def freeze_current_picks_local(codes, *, factors, cohort: str, names: dict | Non
     return _n, _miss
 
 
-_FROZEN_COLS = ["cohort", "stock_id", "name", "entry_price", "factors", "frozen_at"]
+_FROZEN_COLS = list(FT_PICK_SNAPSHOT_HEADERS)   # L0 SSOT(shared/forward_test_thresholds.py)
 
 #: Sheet Safety 批 B2(DEC-083):雲端凍結紀錄讀不進來時給使用者看的白話說明(§3.3)。
 #: 「還沒選 Sheet / 分頁還沒建 / 空表」是正常狀態 ⇒ 不出聲(與修前相同);只有下面兩種要講。

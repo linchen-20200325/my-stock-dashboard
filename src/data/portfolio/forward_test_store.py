@@ -9,7 +9,7 @@ repo 端不可稽核 → 卡在 0 樣本）。本檔加一份 **git 追蹤的本
 `data_cache/*.parquet` 頂層規則，同 data_cache/fundamentals/ 手法，git 可追蹤）。
 以 repo root 相對定位，免受 CWD 影響。
 
-Schema 對齊 L2 forward_test.PICK_SNAPSHOT_HEADERS（cohort/stock_id/name/entry_price/factors/frozen_at）。
+Schema 取自 L0 shared.forward_test_thresholds.FT_PICK_SNAPSHOT_HEADERS（cohort/stock_id/name/entry_price/factors/frozen_at）。
 §5 冪等：同 (cohort, stock_id) 重跑不新增、不覆蓋（保留最早那筆進場價 = 真進場價）。
 §8.2 L1：純檔案 I/O，無 streamlit、無業務邏輯。
 """
@@ -19,7 +19,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from src.compute.screener.forward_test import PICK_SNAPSHOT_HEADERS
+from shared.forward_test_thresholds import FT_PICK_SNAPSHOT_HEADERS
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 FORWARD_TEST_STORE_PATH = _REPO_ROOT / "data_cache" / "forward_test" / "picks.parquet"
@@ -28,7 +28,7 @@ _KEY_COLS = ["cohort", "stock_id"]   # 一列 = 一個 (批次, 個股) 凍結
 
 
 def load_picks_local() -> list[dict]:
-    """讀本地凍結紀錄 → list[dict]（欄 = PICK_SNAPSHOT_HEADERS）。檔不存在 / 壞 → []。"""
+    """讀本地凍結紀錄 → list[dict]（欄 = FT_PICK_SNAPSHOT_HEADERS）。檔不存在 / 壞 → []。"""
     if not FORWARD_TEST_STORE_PATH.exists():
         return []
     try:
@@ -71,7 +71,7 @@ def append_picks_local(rows: list[dict]) -> int:
 
     # 既有在前 → 同鍵 keep='first' 保留最早進場價；欄序對齊 SSOT。
     _merged = _merged.drop_duplicates(subset=_KEY_COLS, keep="first").reset_index(drop=True)
-    _ordered = [c for c in PICK_SNAPSHOT_HEADERS if c in _merged.columns]
+    _ordered = [c for c in FT_PICK_SNAPSHOT_HEADERS if c in _merged.columns]
     _merged = _merged[_ordered + [c for c in _merged.columns if c not in _ordered]]
 
     FORWARD_TEST_STORE_PATH.parent.mkdir(parents=True, exist_ok=True)

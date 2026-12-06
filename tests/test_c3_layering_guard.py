@@ -685,13 +685,6 @@ _KNOWN_VIOLATIONS[("R1", "scripts/update_macro_forward_test.py", "streamlit")] =
 )
 
 # ── 規則 5:跨層上行 import ─────────────────────────────────────────
-_KNOWN_VIOLATIONS[("R5", "src/data/portfolio/forward_test_store.py", "src.compute.screener.forward_test")] = (
-    "TODO(C3-d):L1 → L2。module-level import,為了拿 PICK_SNAPSHOT_HEADERS 這個 "
-    "schema 常數。諷刺的是本檔 docstring 還寫著「§8.2 L1:純檔案 I/O」。"
-    "未修原因:正解是把 PICK_SNAPSHOT_HEADERS 下沉到 L0(shared/,如 "
-    "shared/schemas.py 或新開 shared/forward_test_schema.py),兩層都 import L0。"
-    "屬 SSOT 搬遷,低風險但要動 L2 caller,留給獨立 PR。"
-)
 # ── 規則 5:cron orchestrator import L2(scripts 分層問題 = 同 TODO C3-a)──
 _KNOWN_VIOLATIONS[("R5", "scripts/update_sector_flow.py", "src.compute.sector_flow")] = (
     "板塊資金泡泡圖 Stage 1 cron:module-level import L2 純函式 compute_sector_daily_net "

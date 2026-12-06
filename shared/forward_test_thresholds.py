@@ -13,3 +13,13 @@ FORWARD_TEST_MIN_COHORT_PICKS: int = 3
 
 FORWARD_TEST_FREEZE_TOP_N: int = 20
 """每月 cron 自動凍結「綜合評分前 N 名」當該期 cohort(v19.147;對齊 UI 手動凍結的前 20 名)。"""
+
+FT_PICK_SNAPSHOT_HEADERS: tuple[str, ...] = (
+    "cohort", "stock_id", "name", "entry_price", "factors", "frozen_at",
+)
+"""前進式驗證「凍結選股紀錄」6 欄表頭的**唯一來源**(L0 SSOT;順序即欄序,= Google Sheet 表頭 A–F)。
+
+三個消費者各自維持原型別、值逐字不變:L2 `forward_test.PICK_SNAPSHOT_HEADERS`(tuple)、
+L1 `gsheet_portfolio._FT_HEADERS`(list,Sheet 表頭比對/寫入需 list)、
+L3 `forward_test_service._FROZEN_COLS`(list)。L1 `forward_test_store` 亦從此處取(不再 import L2,解 V-FT-STORE-1)。
+⛔ 改動此常數 = 改 Google Sheet 表頭契約與 picks.parquet 欄序,屬資料契約變更。"""
