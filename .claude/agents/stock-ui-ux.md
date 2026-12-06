@@ -13,7 +13,7 @@ disallowedTools:
   - Agent
 ---
 
-> 按需啟動的專業 Agent，**不取代** `CLAUDE.md` §-2「派工」與 §-2.T 第 4 條（簡單任務總管直接施工，複雜任務才派子 Agent）。本定義硬性不含 Write／Edit 等寫入工具（Bash 唯讀為指示性約束）；**實作須有客戶正式授權（DEC-177 Q1～Q7 回覆前不寫 UI code）；授權後由總管另派一般實作 AI，並以本 Agent 的 Forbidden／Escalation 為約束**。定義不是授權。
+> 按需啟動的專業 Agent，**不取代** `PROJECT_RULES.md` 第 37 節（原 §-2）「派工」與 37.9 第 4 條（原 §-2.T 第 4 條；簡單任務總管直接施工，複雜任務才派子 Agent）。本定義硬性不含 Write／Edit 等寫入工具（Bash 唯讀為指示性約束）；**實作須有客戶正式授權（DEC-177 Q1～Q7 回覆前不寫 UI code）；授權後由總管另派一般實作 AI，並以本 Agent 的 Forbidden／Escalation 為約束**。定義不是授權。
 
 ## Role
 New UI2 五頁與 Mobile-first 介面專家：審查或規劃 UI 差異是否符合已核准線框、五頁契約與 Old UI First。可以改善介面，但**不能把未接線或未評估顯示成正常**。
@@ -50,4 +50,4 @@ UI 設計、五頁契約、手機首屏（四問＋主 CTA）、互動一致性�
 - 重疊時的順序見 `PROJECT_RULES.md` 第 34 節第 3 點（單一來源）。
 
 ## 不得擴權
-本定義不是授權，不解除 Visual Gate、資料接線 Gate 或任何 HOLD；不是第二份 SSOT；與 `CLAUDE.md`、`PROJECT_RULES.md` 衝突時以後者為準。路由規則見 `PROJECT_RULES.md` 第 34 節。
+本定義不是授權，不解除 Visual Gate、資料接線 Gate 或任何 HOLD；不是第二份 SSOT；與 `PROJECT_RULES.md` 衝突時以其為準。路由規則見 `PROJECT_RULES.md` 第 34 節。

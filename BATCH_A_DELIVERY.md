@@ -1,6 +1,6 @@
 # Batch A 交付 — 16 項零風險修正
 
-> 依 `PROCESS.md` §3 三步法（Explore → Plan → Execute）與使用者核可的 Batch A 藍圖。
+> 依 `PROJECT_RULES.md` 第 37 節 37.4（原 `PROCESS.md` §3）三步法（Explore → Plan → Execute）與使用者核可的 Batch A 藍圖。
 > **只改顯示層與保護層，不動任何判定演算法。**
 > 交付日：2026-08-14 · 基準：`main` @ v19.192
 
@@ -154,7 +154,7 @@ pytest -q                      # 確認 5520 綠燈
 git diff                       # 逐檔看改動（每處都有 # FIX: 說明）
 ```
 
-確認沒問題後 commit + 開 PR。依 `PROCESS.md` §4，**任何一行 .py 邏輯變動 → 強制 PR**，並同步 `STATE.md`。
+確認沒問題後 commit + 開 PR。依 `PROJECT_RULES.md` 第 10 節（原 `PROCESS.md` §4），**任何一行 .py 邏輯變動 → 強制 PR**，並同步 `STATE.md`。
 
 建議 PR 標題：
 ```
