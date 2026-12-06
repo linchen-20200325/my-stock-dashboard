@@ -3531,6 +3531,7 @@
 - **FACT（D1 §2，O-RR §1 確認）**：板塊快取（`data_cache/sector_flow/metadata.json`）停在 2026-11-09；總經燈號每日落地／Update Macro History／Update Sector Flow 三支舊 workflow 仍 `disabled_manually`；DEC-231 只涵蓋 TWSE 11672／11755，**沒有板塊／融資／外資的等價授權**＝R6 M5 八項的真正缺口（連到 `RR1206-CARD-6`）。
 - **NV**：客戶本輪『全面解阻』原文（只見 AI2 轉述）；平台拒絕關閉 #1307 的原始訊息；R5 其餘 22 列分類與 R3 條件式列的分類（單組判斷）；OpenAPI 是否有融資／三大法人／板塊等價資料集；`DG-SCOPE`／`G-F2` 是否另有答覆（僅 grep）；#1237 NAS 狀態；`c7440766371`（GPT RULE-FIX 補核）與 `c7447869344`（AI2 落盤）皆為轉記，『客戶逐字』沿用既有 NV；M3 客戶是否已完成 GCP OAuth（#1199 無完成回報）。
 
+
 ## 2026-12-06｜STK-GOV-DATACONTRACT-MAP 登記（只追加；不改既有列；依據 #1199 c7459539458〔B1-stock 唯讀盤點，main 4bd4461a〕；AI2 派工 a–d；Audit First，本階段不改碼、不改門檻、不改資料來源）
 
 | ID | 內容（FACT 引自 c7459539458，C1 未重跑；掃描範圍與 NV 見該留言） | 狀態 | owner | Gate／處置 |
@@ -3540,3 +3541,10 @@
 
 > ↳ 併入／引用（不另開重複列）：(c) 日頻過期口徑差異（`DAILY_MAX_LAG_TRADING_DAYS`＝3 交易日 vs `STALE_DAYS_DAILY`＝7 曆日／`market_strategy` 內聯 `> 7`）已以尾註併入既有 `DEC174-N1-STALE-THRESHOLD`（R2）列。(d) 四軸健康（DEC-236）：B1 FACT＝`*.py` 內 `四軸／four_axis／取得完整度／分析完整度` 0 命中，四軸分母無程式落點；已查 BACKLOG D.1／M1–M7——M5 列（「由八項升為四軸…」）與 `DEC176-HEALTH-ESCALATION-1` 已涵蓋四軸需求與 UI 承接，**只補引用、不新增列**（程式落點缺口＝M5 既有「待盤點」範圍內）。
 > ↳ 未登記項（非遺漏；AI2 派工限 a–d）：c7459539458 表內 #1、#3～#5、#7、#8、#10～#12（TTL 文件／程式差異、VIX 備援、`MACRO_THRESHOLDS` 數量、旌旗定義、VIX／PMI 多用途門檻、OHLC 價格下界、文件陳舊、字面複製）僅存於該留言，如需登記須另派。
+
+## 2026-12-06｜STK-GOV-DATACONTRACT 追加登記：顯示字串 TTL 與實值不符（只追加；不改既有列；依據 AI2 轉達 B1 #1369 實測）
+
+| ID | 內容 | 狀態 | owner | Gate／處置 |
+|---|---|---|---|---|
+| **DATACONTRACT-CHIPS-TTL-LABEL** | `src/ui/tabs/macro/section_chips.py` L727 顯示字串「10 分(TTL_CONFIG[institutional])」與實值不符：`src/config/data_config.py` 的 `TTL_CONFIG["institutional"]`＝`TTL_30MIN`（`shared/ttls.py`＝1800 秒＝30 分）（FACT：C1 以 `grep` 於 main `4bd4461a` 重驗；同檔 L731「10 分(TTL_CONFIG[volume])」之 volume 為 600 秒，未見不符）。直接改字串會牴觸 batch z10～z35 還原鏈的 `BASE_SHA` 鎖（`tests/` 多檔含 `BASE_SHA`；B1 #1369 實測約 70 測試轉紅，已 revert——**該數字為 B1 轉述，C1 未重跑，NV**）；須在還原鏈鏈頭加節後才能改 | open（小修項；階段 2 產品施工；**不是現在動工**） | 待派（來源 B1 #1369；AI2 轉達） | 不動投資公式／門檻；僅顯示字串；改動前須處理還原鏈 `BASE_SHA` 鎖（鏈頭加節）；不構成動工授權 |
+
