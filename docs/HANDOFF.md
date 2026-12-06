@@ -5,7 +5,7 @@
 <!-- GOVERNANCE_SYNC_V1_2026_12_05:END -->
 
 <!-- HANDOFF_HISTORY_INDEX:BEGIN lines=7-16,32-89,102-114,162-1723 archive=docs/archive/historical/HANDOFF_HISTORY_2026-11-12.md -->
-- 📦 **路徑索引（2026-12-06，STK-MEM-DEDUP；只搬不改，不是去重）**：原 L7–L16、L32–L89、L102–L114、L162–L1723（main `e55d33f1`）已逐字搬至 `docs/archive/historical/HANDOFF_HISTORY_2026-11-12.md` 檔尾「2026-12-06 追加搬入」。**現行接手點仍在本檔末尾**（「2026-11-25 最新接手點」＋「2026-12-05 最新接手點」）；舊 `## 0. 短版交接`、2026-11-09 快照、DEC-103／DEC-126 必讀規則提示、2026-11-10～12-05 前各 Safe Handoff 皆在分冊（規則本文以 `PROJECT_RULES.md` 為準）。
+- 📦 **路徑索引（2026-12-06，STK-MEM-DEDUP；以逐字搬移為主；其中 4 段與 `docs/BACKLOG.md` 逐字相同者改為單行去重指標，實質去重毛 6,006 B／淨 4,803 B，其餘為搬移非去重）**：原 L7–L16、L32–L89、L102–L114、L162–L1723（main `e55d33f1`）已逐字搬至 `docs/archive/historical/HANDOFF_HISTORY_2026-11-12.md` 檔尾「2026-12-06 追加搬入」。**現行接手點仍在本檔末尾**（「2026-11-25 最新接手點」＋「2026-12-05 最新接手點」）；舊 `## 0. 短版交接`、2026-11-09 快照、DEC-103／DEC-126 必讀規則提示、2026-11-10～12-05 前各 Safe Handoff 皆在分冊（規則本文以 `PROJECT_RULES.md` 為準）。
   - 原行範圍→分冊起始行（依原順序）：
     - 原 L7–L16 → 分冊 L1378–L1387
     - 原 L32–L89 → 分冊 L1393–L1450
@@ -78,11 +78,11 @@
     - 原 L77 → 分冊 L73：最新接手點（2026-11-08｜#1057／#1054／#1059／#1060／ #106…
 <!-- HANDOFF_HISTORY_INDEX:END -->
 
-- #1121 以前的 Safe Handoff 多數逐字收於 [歷史分冊](archive/historical/HANDOFF_HISTORY_2026-11-12.md)，三個 HANDOFF_HISTORY_INDEX 列原行對照。#1160 獨立 QA 確認主檔也保留部分快照、DEC-126、必讀規則與治理教訓。當前接手以 #1199、即時 GitHub 與檔尾最新段落為準。
+- #1121 以前的 Safe Handoff 多數逐字收於 [歷史分冊](archive/historical/HANDOFF_HISTORY_2026-11-12.md)，三個 HANDOFF_HISTORY_INDEX 列原行對照。#1160 獨立 QA 確認主檔也保留部分快照、DEC-126、必讀規則與治理教訓。當前接手以 #1199、即時 GitHub 與檔尾最新段落為準。 〔2026-12-06 更正（有意識的更新，不是漏刪；O-1350 MUST-FIX）：本句所稱「保留」之段落（原 L124–L176 以外之舊 §0 段、必讀規則四條、交接治理教訓、部分快照／DEC-126 等）已隨 STK-MEM-DEDUP 逐字搬入分冊，現位置見上方 `HANDOFF_HISTORY_INDEX`；本檔現僅保留 2026-11-25／2026-12-05 兩段接手點與索引。〕
 
 <!-- HANDOFF_HISTORY_INDEX:BEGIN lines=178-297 archive=docs/archive/historical/HANDOFF_HISTORY_2026-11-12.md -->
 - 📦 **路徑索引（2026-11-12，DEC-173 Q1；只搬不改）**：原 L178–L297 已逐字搬至 `docs/archive/historical/HANDOFF_HISTORY_2026-11-12.md`（分冊 L124–L243）。
-  - **「HANDOFF 第 0 節」（`PROJECT_RULES.md` §15-5F／§15-6／§20 等引用）的新位置**：本檔 `## 0.` 標題、前言指標與「Resume Checkpoint 索引」（15 欄，原 L124–L176）**原位保留**；其下必讀規則四條＋交接治理教訓（原 L298–L325）**原位保留**；第 0 節其餘舊段（原 L178–L297、原 L327–L642）在分冊。
+  - **「HANDOFF 第 0 節」（`PROJECT_RULES.md` §15-5F／§15-6／§20 等引用）的新位置**：本檔 `## 0.` 標題、前言指標與「Resume Checkpoint 索引」（15 欄，原 L124–L176）**原位保留**；其下必讀規則四條＋交接治理教訓（原 L298–L325）**原位保留**；第 0 節其餘舊段（原 L178–L297、原 L327–L642）在分冊。 〔2026-12-06 更正（有意識的更新，不是漏刪；O-1350 MUST-FIX）：本句所稱「保留」之段落（原 L124–L176 以外之舊 §0 段、必讀規則四條、交接治理教訓、部分快照／DEC-126 等）已隨 STK-MEM-DEDUP 逐字搬入分冊，現位置見上方 `HANDOFF_HISTORY_INDEX`；本檔現僅保留 2026-11-25／2026-12-05 兩段接手點與索引。〕
   - 原 L178–L237 2026-10-30／31 補註表（D7=B、Phase 4 步驟 0、DEC-117、P4-1 以後）；原 L239–L291「Resume Checkpoint（DEC-086）— ⛔ HISTORICAL」；原 L293–L296 AB-1／AB-2a／AB-4r 條目。
   - 各段標題（節錄；刪除線內文與 markdown 標記略去，原文以分冊為準）：
     - 原 L178 → 分冊 L124：📌 2026-10-30 站殼間距 D7=B 施工補註（ 已過時：D7=B 已隨 #981 …
