@@ -86,7 +86,6 @@ MONTH_REASON_NO_OBSERVATION = "no_observation"          # 無該月觀測
 MONTH_REASON_MISSING_BASE = "missing_base"              # 缺去年同月基期
 MONTH_REASON_YOY_NOT_COMPUTABLE = "yoy_not_computable"  # YoY 不可算(基期為 0)
 MONTH_REASON_NOT_YET_DUE = "not_yet_due"                # 未到公告時點
-MONTH_REASON_DATE_UNPARSEABLE = "date_unparseable"      # 日期/年月無法解析
 MONTH_REASON_AS_OF_MISSING = "as_of_missing"            # 呼叫端沒給 as_of → 目標月無法定
 MONTH_REASON_FAIL_CLOSED = "contract_fail_closed"       # 整體 fail-closed
 

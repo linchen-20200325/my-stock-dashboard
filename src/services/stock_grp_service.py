@@ -4,7 +4,6 @@
 讓 lazy import failure → fail-loud 一致(原 5 處各自 try/except / 不一致)。
 
 收斂的 L1 fetcher:
-- `fetch_bps`(src.data.core)
 - `fetch_industry_category`(src.data.core)
 - `_fetch_news_for`(src.data.etf)
 - `fetch_financial_statements`(src.data.core,fallback app.py)
@@ -25,7 +24,6 @@ from typing import Any
 # 失敗即 ImportError 全頁炸(§1 Fail Loud)— 取代原 tab_stock_grp 5 處散落
 # lazy import 各自 try/except 的不一致行為。
 from src.data.core import (
-    fetch_bps,
     fetch_industry_category,
     fetch_financial_statements,
 )
@@ -41,11 +39,6 @@ DATASET_INCOME_STATEMENT: str = _ffs.DATASET_INCOME_STATEMENT
 # ── L3 wrapper(thin pass-through)─────────────────────────
 # 設計考量:現階段 5 個 fetcher 介面已穩定,L3 不加業務轉換 / 不改變 cache。
 # 未來若需:統一 TTL / 多源 fallback / 結果後處理,集中在此 file 就近編輯。
-
-def get_bps(sid: str) -> Any:
-    """取得 BPS(book value per share)。"""
-    return fetch_bps(sid)
-
 
 def get_industry_category(sid: str) -> Any:
     """取得個股產業分類。"""
