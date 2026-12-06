@@ -205,3 +205,11 @@
 - **停止條件與不得做**：超出上述、需動 HOLD 項、需解鎖任一 Gate、需 Ready／merge 即停手；本段不是 QA PASS；零假資料、missing≠0、proxy≠real 全數適用。
 <!-- ARCHIVE_VERBATIM:END id=h6-1205-checkpoint -->
 
+
+## 2026-12-06 追加搬入（STK-PHASE1-VERBATIM-GAP-C）
+
+> #1371 重寫前的原 L8「路徑索引」句逐字（來源 commit 07055f84＝#1371 base，`docs/HANDOFF.md` L8；⛔ 非現況，僅供追溯）。
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=HANDOFF.md base=07055f84 id=h0-index-sentence-orig-L8 line=8 sha256=29652e1d08698f5735a6a0d47e98e566f3c1b158cc46898973afa21021cb517a -->
+- 📦 **路徑索引（2026-12-06，STK-MEM-DEDUP；以逐字搬移為主；其中 4 段與 `docs/BACKLOG.md` 逐字相同者改為單行去重指標，實質去重毛 6,006 B／淨 4,803 B，其餘為搬移非去重）**：原 L7–L16、L32–L89、L102–L114、L162–L1723（main `e55d33f1`）已逐字搬至 `docs/archive/historical/HANDOFF_HISTORY_2026-11-12.md` 檔尾「2026-12-06 追加搬入」。**現行接手點仍在本檔末尾**（「2026-11-25 最新接手點」＋「2026-12-05 最新接手點」）；舊 `## 0. 短版交接`、2026-11-09 快照、DEC-103／DEC-126 必讀規則提示、2026-11-10～12-05 前各 Safe Handoff 皆在分冊（規則本文以 `PROJECT_RULES.md` 為準）。
+<!-- ARCHIVE_VERBATIM:END id=h0-index-sentence-orig-L8 -->

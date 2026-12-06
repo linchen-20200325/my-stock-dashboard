@@ -125,3 +125,17 @@
 <!-- ARCHIVE_VERBATIM:BEGIN src=BACKLOG.md base=4bd4461a id=#1309 line=3260 sha256=4d456593fe939c013e8fbae4263c31f56d8dd49c9eefebb41032bc03e4950109 -->
 | #1309 | `75f988cc` | 2026-12-06 | No-Fake S4（任務別名 **STK-NOFAKE-S4**）：舊 UI 假持股列／後備 2330／無來源示意數字＋校準腳本取消合成 fallback；非作者 QA PASS：O-1309 c7448093211 |
 <!-- ARCHIVE_VERBATIM:END id=#1309 -->
+
+## 2026-12-06 追加搬入（STK-PHASE1-VERBATIM-GAP-C）
+
+> #1368 就地改寫前的 `DEC174-N1-STALE-THRESHOLD` 原列逐字（來源 commit 31ed7ab7 `docs/BACKLOG.md` L2302，即 #1368 base 同列；⛔ 非現況，現行列仍在 `docs/BACKLOG.md`）。
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=BACKLOG.md base=31ed7ab7 id=dec174-n1-stale-threshold-orig line=2302 sha256=8997f67b57268092ea32007d539f028476cb30c011e93e9a960e919e0c569619 -->
+| **DEC174-N1-STALE-THRESHOLD** | 市場資金與籌碼三項並列時的新鮮度**閾值**語意不一致：板塊 4 日曆天（`SECTOR_FLOW_STALE_MAX_CALENDAR_DAYS`）vs 融資／外資／TWII 7 日（`STALE_DAYS_DAILY`）；皆不看交易日曆。基準日台北／主機之差異屬既有 `I1140-TODAY-TZ`（併入判斷為 INFERENCE；該 BACKLOG 原文範圍較窄，見市場契約 §4／§9.2），**不在本列** | P1 | open | DEC-174；市場契約 §4、§5（N-1）；五頁稽核 §4（X-08） | 技術面先判斷是否需統一；若要統一「過期」語意則屬業務語意，轉 blocked-on-customer 並附推薦方案。接線前（`I1144-WIRING-GATE`）不動 〔2026-12-06 RR-1206（#1199 c7457287353；O-RR c7457280295；原文不改）：**R5→R2，不出客戶決策卡**（AI2 c7457024837；O-RR §5 同意）：`shared/freshness_policy.py` 檔頭登記表已逐條登記各尺用途，並明禁『拿其中任何一條當成第二套計分新鮮度門檻』與『因重複就順手刪掉』，故本列『語意不一致』係舊資訊，不是規則衝突。R6 四軸③落地＝**不改任何門檻值、不新增門檻**：(1) 每個來源顯示**資料日**與**距今天數**；(2) 狀態燈只用該來源**已有**規則，並在第三層註明檔案::名稱；(3) 無任何既有規則的來源顯示『⬜ 門檻未定』，只呈現資料日與天數，不自訂、不補值；(4) 日後若要統一或改值才屬門檻變更 Gate（AI2 出卡給 GPT），現不出卡也不問客戶。**O-RR 限定**：①登記表**不止 5 條**——另有 `market_strategy::_days_old > 7`（其與 `Index_Below_MA5` 判定的關係**仍待決**，為**工程待決點、非客戶項**）、`_STALE_MAX_AGE_MIN`、`EXTREME_STALE_MAX_CALENDAR_DAYS`、`LEAD_QUOTE_MAX_AGE_DAYS`、`FROZEN_STALE_PERIODS_LEADING`；②`FRESHNESS_POLICY` 9 項皆為**總經計分輸入**，**不涵蓋**板塊／外資／融資／基本面／ETF，故四軸③對這些來源在各自門檻 Gate 核准前**只顯示資料日與天數**（交付說明必須寫明，不可被讀成『已完成新鮮度判定』）；③顯示常數（`STALE_DAYS_DAILY` 7、`SECTOR_FLOW_STALE_MAX_CALENDAR_DAYS` 4）**不是**客戶核准的門檻——R2 的理由是『各有用途登記、現不改值』，**不可寫成客戶已核准這些門檻**；客戶已核准者僅 `MACRO_VERDICT_MAX_AGE_DAYS` 與 Q-z37／Q-z38 規則〕 |
+<!-- ARCHIVE_VERBATIM:END id=dec174-n1-stale-threshold-orig -->
+
+> 下列為 `docs/BACKLOG.md` L983（`P1R-ROOT-LEGACY-DOCS` 原列，來源 commit ac8ea4b7）舊根目錄路徑句逐字；#1367 已將四檔搬至 `docs/archive/historical/`，現行列改為新路徑（⛔ 非現況）。
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=BACKLOG.md base=ac8ea4b7 id=p1r-root-legacy-docs-orig line=983 sha256=f43df29ccf33dba65650faab3f9bb7223ec3b0779dea1d0ef87b5ad5bb662a1d -->
+| **P1R-ROOT-LEGACY-DOCS** | **P2** | 根目錄 D 類候選：`HANDOFF_2026-08-15.md`（0 引用）、`PLAN_T1_T2.md`、`PLAN_T4.md`、`BATCH_A_DELIVERY.md`（只被前者引用）；「已被 `STATE.md` 吸收」未逐項驗證（R17） | open（登記，不刪不改） | — | 逐項比對後才可刪（四條件） | 1 |
+<!-- ARCHIVE_VERBATIM:END id=p1r-root-legacy-docs-orig -->
