@@ -13,7 +13,7 @@
 
 ### 0.1 位階（讀任何一條之前先讀）
 
-- **本檔（`PROJECT_RULES.md`）是唯一現行規則本文**（STK-GOV-SINGLE-SOURCE；授權依據見本節末「授權依據」）。`CLAUDE.md` 只是平台自動注入的短入口，不含規則、不另列讀序，與本檔不一致以本檔為準；原 `PROCESS.md` 已併入本檔（兩檔 B3 前完整原文逐字存放於 `docs/archive/historical/CLAUDE_MD_PRE_B3_2026-12-06.md`、`docs/archive/historical/PROCESS_MD_PRE_B3_2026-12-06.md`，為歷史分冊、非現行規則）。**本檔內部位階**（編修組判定，非客戶明示，沿用至被推翻；AI2 裁示 #1199 c7452420065 採 O-1348 M1 建議）：第 37 節（含 37.9；原 §-2／§-2.T，凌駕本檔其餘各節；37.9 與 37.1–37.8 衝突處以 37.9 為準）＞第 36 節（入口＋索引；原 Governance Sync；**不覆蓋第 37 節**，也不覆蓋產品藍圖、金融語意、資料權利、安全與既有 Gate）＞第 38 節（原 §-1.5）＞第 39 節（原 §-1）＞第 40／41 節（原 §0～§8）＞原 `PROCESS.md` 併入各節（§1→第 36 節、§2→第 39 節、§4→第 10 節、§3／§5→第 37 節；**位階依其在 `PROCESS.md` 的原位階計，不因所在節號自行上升**）＞本檔第 0～35 節其餘；第 25.1 節範圍＝第 0～41 節。
+- **本檔（`PROJECT_RULES.md`）是唯一現行規則本文**（STK-GOV-SINGLE-SOURCE；授權依據見本節末「授權依據」）。`CLAUDE.md` 只是平台自動注入的短入口，不含規則、不另列讀序，與本檔不一致以本檔為準；原 `PROCESS.md` 已併入本檔（兩檔 B3 前完整原文逐字存放於 `docs/archive/historical/CLAUDE_MD_PRE_B3_2026-12-06.md`、`docs/archive/historical/PROCESS_MD_PRE_B3_2026-12-06.md`，為歷史分冊、非現行規則）。**本檔內部位階**（編修組判定，非客戶明示，沿用至被推翻；AI2 裁示 #1199 c7452770588 採 O-1348（c7452420065，QA 留言）M1 建議）：第 37 節（含 37.9；原 §-2／§-2.T，凌駕本檔其餘各節；37.9 與 37.1–37.8 衝突處以 37.9 為準）＞第 36 節（入口＋索引；原 Governance Sync；**不覆蓋第 37 節**，也不覆蓋產品藍圖、金融語意、資料權利、安全與既有 Gate）＞第 38 節（原 §-1.5）＞第 39 節（原 §-1）＞第 40／41 節（原 §0～§8）＞原 `PROCESS.md` 併入各節（§1→第 36 節、§2→第 39 節、§4→第 10 節、§3／§5→第 37 節；**位階依其在 `PROCESS.md` 的原位階計，不因所在節號自行上升**）＞本檔第 0～35 節其餘；第 25.1 節範圍＝第 0～41 節。
 - **舊引用讀法**：原 `CLAUDE.md`／`PROCESS.md` 的條文併入本檔時**不改語意**；舊引用（`CLAUDE.md` Governance Sync／§-2／§-2.T／§-1.5／§-1／§0～§8、`PROCESS.md` §1～§5）依第 38.7 節對照表與各節標題「原 …」換算為現行節號；歷史文件（`docs/DECISIONS.md`、`docs/archive/`、`docs/vnext/`、`docs/handoff/` 等）內的舊引用不改寫；原檔全文以上述兩個歷史分冊為準（客戶原文、Decision 引文、hash 證據與逐字條文皆在其中，AI2 裁示 #1199 c7451725701）。本檔各節之間牴觸時依上列位階，並把牴觸登記到 `docs/BACKLOG.md` 第 4 節。
 - 本檔**不改變任何既有治理或產品裁示**。對既有裁示的任何變更，都需要一筆**新的客戶 Decision**（追加於 `docs/DECISIONS.md`）。
 - 本檔不帶憲法效力的新增條文：凡寫「規則」者，都附 DEC 編號或既有錨點；附不出來源的一律不寫。
@@ -1567,7 +1567,7 @@ AI 總管不寫死硬編碼目錄，但必須嚴格遵循 「依題目動態歸�
 
 > **標籤：編修組判定（非客戶明示），沿用至被推翻。** 本小節的並存解釋（處置原則 3）與各項收斂讀法，是編修組依 v3 與 v1 兩份客戶頒布本文推導的，不是客戶逐字明示。
 
-**處置原則 1、2（修訂既有條文的慣例；原 §-1.5.E 處置原則 1、2 與處置原則 3 理由 (c)，仍為有效規範；逐字原文見 `docs/archive/historical/CLAUDE_MD_PRE_B3_2026-12-06.md` L636–L662；本段為等義改寫，AI2 裁示 #1199 c7452420065 M2）**
+**處置原則 1、2（修訂既有條文的慣例；原 §-1.5.E 處置原則 1、2 與處置原則 3 理由 (c)，仍為有效規範；逐字原文見 `docs/archive/historical/CLAUDE_MD_PRE_B3_2026-12-06.md` L636–L662；本段為等義改寫，AI2 裁示 #1199 c7452770588 M2（O-1348＝c7452420065，QA 留言））**
 
 - 客戶逐字頒布原文（fence、blockquote）**不在其內畫刪除線、不改寫**——在逐字封存上動刀＝竄改封存本身；被收斂的舊表述改在對照表或補註內標示。
 - 修訂既有條文：**舊條文保留不刪、舊句加刪除線、兩邊理由並陳**；標示一律附「有意識的政策變更，不是漏刪」＋日期＋決策者。「沒提到就自動失效」與此慣例正面牴觸（處置原則 3 理由 (c)）。取代制下失效或重複的文字另依 DEC-235 處理；客戶逐字原文、Decision 引文、hash 證據與仍有效規範不屬「失效或重複」（c7451725701）。
@@ -2420,7 +2420,7 @@ except ImportError:
   (2) **即使日後有任務碰到它，也不得直接拔** —— 移除／合併一個分頁＝**分頁動線異動**，落在 v3 §03-2 ①，**必須先出文字線框草稿送客戶拍板**（本檔第 38 節）。⛔ **不得**以「v3 §01-2 嚴禁兩個重複總經 Tab」為由跳過 ① 的草稿 gate —— 兩條都是 v3 自己的條文，交集處取嚴：§01-2 說「不該有兩個」，§03-2 ① 說「動分頁前先問」，合起來是「**該收，但要先問怎麼收**」，不是「可以直接砍」；
   (3) 先由**獨立一組**查證是否真重複（不可由想動手的那一組自己查）。
 - **「同一資料來源全站只能有一處取數實作」在本 repo 的落實程度**（登記，**未窮舉查證**）：v3 §01-2 點名**美債／VIX／匯率**。本 repo 既有機制與此同向（本檔第 40 節·§2.1 來源註冊清單 SSOT ＋ 多源賽跑取第一命中、禁止平均）。舊稽核只掃了 VIX（取數實作僅 `fetch_yf_close` 一個，其餘命中是 caller 與教學字串）；⚠️ **美債（US10Y / DGS10 / `^TNX`）與匯率（USDTWD / DXY）從未掃** —— **不得**把上句讀成「三個來源都已確認無重複實作」（VIX 結論亦為單組自查，未經第二組驗證，現況未重驗）。⚠️ **必須分清**：v3 禁的是「**兩套重複的抓取實作**」，**不是**「一個 fetcher 有很多 caller」；**把「多個 caller」誤判成「重複取數」而去做一次集中化重構，就是 41·8.4 step 4 點名的自作主張大重構。**
-- **未判定：`scripts/**` 分層標籤**（尚待 user 裁示）：41·8.2 把 `scripts/**` 歸為 L1 Data，但其中的 cron / CLI entrypoint（orchestrator）職責等同 L6 App，呼叫 L2/L3 是設計本意而非違憲。c3 以常數 `_TODO_SCRIPTS_LAYER`（`tests/test_c3_layering_guard.py`）把這批 `scripts/**` 登進 `_KNOWN_VIOLATIONS`；該常數**自述**：正解可能是**改分層標籤**（把 CLI entrypoint 獨立成一層／歸 L6），而不是改這些 script，**需 user 裁示，不自行決定**。**c3 `_KNOWN_VIOLATIONS` 共 52 條**（import 實測，量測日 2026-12-06；細分口徑**未驗證**：顯式登錄 7＋`scripts/**` 批量登錄 44，另一口徑為 46 含 `scripts/`＋5），其中不在 41·8.2.A.2 表內的三條顯式登錄：R4 `src/ui/pages/calibration_ui.py` → `scripts.calibrate_macro_traffic`、R1 `scripts/update_macro_forward_test.py` → `streamlit`、R5 `scripts/update_sector_flow.py` → `src.compute.sector_flow`（與 `scripts/**` 同根因與否：未驗證）。
+- **未判定：`scripts/**` 分層標籤**（尚待 user 裁示）：41·8.2 把 `scripts/**` 歸為 L1 Data，但其中的 cron / CLI entrypoint（orchestrator）職責等同 L6 App，呼叫 L2/L3 是設計本意而非違憲。c3 以常數 `_TODO_SCRIPTS_LAYER`（`tests/test_c3_layering_guard.py`）把這批 `scripts/**` 登進 `_KNOWN_VIOLATIONS`；該常數**自述**：正解可能是**改分層標籤**（把 CLI entrypoint 獨立成一層／歸 L6），而不是改這些 script，**需 user 裁示，不自行決定**。**c3 `_KNOWN_VIOLATIONS` 共 52 條**（import 實測，量測日 2026-12-06；細分口徑**未驗證**：`scripts/` 開頭 47＋其餘 5＝52（O-1348-d c7452764609 實測）），其中不在 41·8.2.A.2 表內的三條顯式登錄：R4 `src/ui/pages/calibration_ui.py` → `scripts.calibrate_macro_traffic`、R1 `scripts/update_macro_forward_test.py` → `streamlit`、R5 `scripts/update_sector_flow.py` → `src.compute.sector_flow`（與 `scripts/**` 同根因與否：未驗證）。
 - **`ARCHIVED_FEATURES.md` 有兩個同名不同內容的檔**，皆保留：根目錄 `ARCHIVED_FEATURES.md`（引用者 `src/ui/tabs/tab_macro.py`）與 `docs/ARCHIVED_FEATURES.md`（引用者 `tests/test_pr_q5c_singles.py`、`src/compute/health/monthly_revenue_calc.py`、`src/ui/tabs/__init__.py`）；兩者內容差異未比對。**它們與 v3 §01-2「已自稱 Archive 的過期檔案實體刪除」條款的關係未驗證**（未結義務，B1 登記 BACKLOG 一行）。
 
 > **audit 起點**：audit 時以 41·8.2.A.2 待修表 ＋ 本節「尚未判定」項為準，**不要**假設那就是全部（實測補上）。
