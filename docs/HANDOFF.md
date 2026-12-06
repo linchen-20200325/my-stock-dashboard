@@ -173,9 +173,10 @@
 
 > 📌 2026-12-05 註記（有意識的更新，不是漏刪；決策者：治理 writer〔事實更新〕；既有段落一字未改）：上方「2026-11-25 最新接手點」寫「隨 #1274 提出、合併前不得稱已入 main」——**#1274 已於 2026-11-27 合併（`cb11dedb`）**，該段降為歷史；其「尚未入庫、仍 Draft 的 PR」清單中 **#1268、#1278 已 closed／未合併**（2026-11-28），其餘見下。本段與 `docs/BACKLOG.md`「2026-12-05｜治理文件事實欄補登」互為索引，**逐 PR 清單只放 BACKLOG，不在此重抄**。
 
+- **現行接手點（2026-12-06 更新，STK-R6-INTEG；只追加，下方 2026-12-05 條目原文保留為歷史）**：**R6 整併中**（#1358 DEC-236、#1359 docs/vnext、#1360 PROJECT_RULES／agents、本 PR 的 BACKLOG／HANDOFF 部分；依據 #1199 c7455170503）→ **整併驗收（O1 非作者）與 GPT 核對完成後，恢復產品交付五線**。本檔不指定任何產品施工項，也不授權任何 Gate 放行；R6 列為「未定」的數值與保留裁示一律維持未定（清單見 `docs/BACKLOG.md` D.1）。
 - **現行接手**：最新接手＝#1199 最後一則以「AI2｜接續卡」開頭的留言（現為 c7448937783；治理指紋 ec4cdc13）；main／PR／CI 一律 LIVE。持股本人操作見 `docs/vnext/UI2_1315_REAL_READ_PREREQUISITES_AND_OWNER_STEPS_DRAFT_2026-12-05.md` §4（10 步，以該檔為準）；**R-02（DEC-230 正式生效）已由 DEC-233 收口（治理面齊備；Cloud 部署版本 NV＝§4 步驟 1）；10 步已由 AI2 於 2026-12-06 一次提出給客戶**（出處：#1199 c7448983423；G1 c7448974779）。
 - **本批文件範圍**：HANDOFF／PROJECT_STATE／BACKLOG 事實欄補登；Runbook／Gap Matrix 只追加「事實欄現況」附註（不改結論欄）；**`docs/DECISIONS.md` 本批未碰**（#1313／#1315 的 DEC 候選另案）。
-- **M1–M7**：定義只在 #1199 c7235695147（BACKLOG 補登表 D 已錄）；**完成度以 #1199 最新有效 CURRENT 為準，本檔不判定**。
+- **M1–M7**：定義只在 #1199 c7235695147（BACKLOG 補登表 D 已錄）；**完成度以 #1199 最新有效 CURRENT 為準，本檔不判定**。〔2026-12-06 註記：R6 後的差額與現有守衛對映見 `docs/BACKLOG.md`「D.1」（P1 c7455159828 §2／D1 c7455139913 §6）；c7235695147 與 c7216090383 **不同文**（前者自述取代後者）。〕
 - **HOLD／NOT VERIFIED（皆未被本段解除）**：同「2026-11-25 最新接手點」HOLD 清單，並維持：Cloud 部署／runtime（NOT VERIFIED）；R1～R4（NOT RUN）；DEC-185 三支停用 workflows；FinMind／Yahoo 衍生值公開顯示與保存；`export_db.yml`；真持股／OAuth／Sheet／Secrets；正式 LINE；付費 AI／Provider／production caller；#1237；公開 Copy 為客戶保留。`data_cache/metadata.json` 僅自述資料集最後更新（見 BACKLOG 補登表尾註），**不是現行健康證明**。
 - **下一個唯一安全接手點**：**重做 LIVE GitHub Verification Gate**（main SHA、Open／Draft PR 的 head／base、同 head 原生 CI 五項、review threads、#1199 最新有效指示），再依 #1199 最新有效派工續行；**本檔不指定任何產品施工項，也不授權任何 Ready／merge／deploy**。本文件 PR 由非作者 QA 驗收後，Ready／merge 由總管依既有 Gate 裁決。
 - **新對話第一步**：依 `PROJECT_RULES.md` 第 36 節（Claude 角色唯一現行啟動入口）；並重做 LIVE GitHub Verification Gate（main SHA、Open／Draft PR head／base、同 head 原生 CI、review threads、#1199 最新有效指示）。
