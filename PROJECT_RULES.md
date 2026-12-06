@@ -219,7 +219,7 @@ Hard Output Gate 不只判斷「能不能說」，還要判斷「最少要說多
   5. **GitHub／repo 為 SSOT；compact summary 不得成為新的 SSOT。**
   6. 若 context 已不安全：先完成安全交接落盤；`/compact` 後仍有規則漂移或狀態不確定，換窗依 `PROCESS.md` §1「換窗與壓縮」與 `CLAUDE.md` Governance Sync「窗口與換窗」條件（上下文失效、反覆誤用已核規則、工具會話不可恢復；c7439095791）；客戶溝通經 GPT 一次提出，平台強制操作才由該會話提出（c7439171240、c7439366988）。
   7. `/compact` 本身屬內部維護，**不向客戶回報**「正在 compact／compact 完成」；與上一條「零過程訊息」併存，同樣不得作為過程訊息輸出。
-  - 與既有條文關係（撰寫組讀法，單組、未經第二組驗證）：與第 11 節（Context Lifecycle）、第 15／20 節（Handoff Save Check／Resume Checkpoint）、第 22 節（Proactive Conversation Handoff，DEC-088）**併讀、取較嚴者**。第 22 節觸發條件不變（context 仍健康時不得為形式要求換對話）；本條只補「可在安全 checkpoint 自行 `/compact`」，**不取代**第 22 節的換新對話交接。
+  - 與既有條文關係（撰寫組讀法，單組、未經第二組驗證）：與第 11 節（Context Lifecycle）、第 15／20 節（Handoff Save Check／Resume Checkpoint）、第 22 節（已併入第 36.11 節與第 32 節；Proactive Conversation Handoff，DEC-088）**併讀、取較嚴者**。第 22 節觸發條件不變（context 仍健康時不得為形式要求換對話）；本條只補「可在安全 checkpoint 自行 `/compact`」，**不取代**第 22 節的換新對話交接。
 
 ## 第 4 節｜Stop／Decision Gate
 
@@ -457,7 +457,7 @@ Effort：Low / Medium / High
    3. 驗證：main SHA、open／draft PR、relevant commits／diffs、CI／QA、relevant branches。
    4. 優先序：**GitHub factual reality > `docs/HANDOFF.md` > `docs/PROJECT_STATE.md` 中的狀態快照 > AI memory／conversation summary**（與第 1.1 節 Fact Truth 同向；這是判斷「現在實際是什麼」的順序，不是規範效力順序）。
    5. 文件與 GitHub 實況不一致時：以 GitHub evidence 為準；不得猜測；必要時修正正式文件。
-   - 📌 **2026-11-12 補註**：客戶 2026-11-12 **D2** 裁示的查核順序（GitHub → 高位階治理與正式契約 → 五檔相關有效部分 → 最新 handoff → 必要時歷史）見第 25 節末「D2～D5 索引」；兩者同向，衝突時以 D2 為準。DECISIONS 正式登錄：DEC-172（#1152 合併後補登）。
+   - 📌 **2026-11-12 補註**：客戶 2026-11-12 **D2** 裁示的查核順序（GitHub → 高位階治理與正式契約 → 五檔相關有效部分 → 最新 handoff → 必要時歷史）見本檔第 36.3 節（讀序）與第 25 節 D3～D4 索引；兩者同向，衝突時以 D2 為準。DECISIONS 正式登錄：DEC-172（#1152 合併後補登）。
 4. 不得把完整聊天紀錄、腦暴或未裁示想法大量寫入 GitHub；只保存會影響未來工作的正式專案狀態。
 5. **Context Loss Check**（2026-10-22 新增，DEC-068）：Claude 或 ChatGPT 的完整專案對話結束前，必須問：「如果下一個 AI 完全看不到目前聊天內容，只讀 GitHub，它能否正確理解目前專案並安全接手？」至少檢查：
    - **A.** 有沒有正式裁示只存在聊天裡？→ 有則分類進 `docs/DECISIONS.md`。
@@ -993,7 +993,7 @@ GitHub 實況 > code／tests 實際輸出 > 正式文件 > `docs/HANDOFF.md` > `
 6. **主動提供『可直接複製的新對話提示語』**：完成可恢復的遠端保存後，由 AI 主動告知「🟡 建議換新對話」／適當的狀態燈，附一份完整提示語，至少寫 repo、GitHub Verification Gate、必讀治理文件、未合併 PR head、正式 vs 候選需求、禁止事項、下一個唯一安全動作、Model／Mode／Minimum Sufficient Effort。**不能只給短摘要、不能只說『看上一個對話』**。接手提示語**只做入口**：新 session 仍以 GitHub Verification Gate（fetch、main SHA、open PR、check-run）與 GitHub SSOT 為準，GitHub 事實與文件衝突時以 GitHub 為準，讀序依 `CLAUDE.md` Governance Sync（唯一現行啟動入口），不以提示語內容或記憶為事實依據；換窗條件成立時首句固定：「🟡 需要你回覆：建議換新對話。」並簡短說明原因。若保存失敗則先說明阻塞，提供尚可驗證的手動救援提示語，不宣稱安全落盤。
    - **現行（c7439171240；2026-12-05）**：此項僅在換窗條件成立（c7439095791）、且需客戶本人在該會話平台開新對話時由該會話直接提出，屬「平台強制指定會話」；其餘一律靜默。
 7. （已刪；出聲條件見本檔第 3 節出聲例外與第 36.11 節、第 36.12 節。）
-8. （已刪；驗收標準唯一落點為第 20.10 節與第 26 節第 5 點。）
+8. （已刪；驗收標準唯一落點為第 20.8 節與第 26 節第 5 點。）
 
 ## 2026-11-12｜工作優先序與 GitHub 跨對話續接索引（DEC-175；本節只索引，不授權）
 - **延後事項**：Actions Run／Artifact 紀錄清理與 Old UI／死碼清理，放在新 UI 接線、測試、正式 cutover／rollback Gate 完成後的收尾；不因有 CSV 候選便取得刪除權限（DEC-175「這」＝Actions 清理與「CSV 候選」之指稱為 **INFERENCE、來源僅派工對話**，見 DEC-175）。「安排在收尾階段」只表示順序，**不是日後刪除授權**：Runs／Artifacts 刪除為不可逆操作，屆時仍須客戶逐批明示授權（`CLAUDE.md` §-1.5.D §03-2 ②）；Old UI／死碼清理仍受 Old UI Removal Gate（DEC-019／DEC-020／DEC-097、BACKLOG `UIM-REMOVAL-GATE`／`NUI2-CUTOVER`）與 DEC-173 Q6 拘束。
