@@ -68,6 +68,7 @@ try:
 except ImportError:
     st = None
 
+from shared.forward_test_thresholds import FT_PICK_SNAPSHOT_HEADERS   # L0 SSOT:前進式驗證凍結表頭
 from shared.oauth_session_policy import OAUTH_LOGIN_EXPIRED_MSG   # L0 SSOT:1.0-B2 逾時訊息
 from shared.ttls import TTL_15MIN   # L0 SSOT(§3.3):Google Sheet 讀取快取 TTL
 
@@ -1476,7 +1477,7 @@ def _load_stock_watchlist_codes(*, name: str, sheet_id: str) -> list[str]:
 
 # ── 前進式驗證:選股凍結紀錄(獨立 worksheet,不污染 portfolios)── FT-2 v19.142
 _FT_WORKSHEET_NAME = 'forward_test_picks'
-_FT_HEADERS = ['cohort', 'stock_id', 'name', 'entry_price', 'factors', 'frozen_at']
+_FT_HEADERS = list(FT_PICK_SNAPSHOT_HEADERS)   # L0 SSOT;Sheet 表頭比對/append_row 需 list
 
 
 #: B2:讀取狀態另一種 ——「還沒選 Sheet / 還沒登入」(前進式驗證只用本地紀錄,不是故障)。
