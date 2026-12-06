@@ -1,6 +1,6 @@
 # docs/vnext 已被 R6 整份取代之草案分冊（歷史分冊；⛔ 非現行規則、非 SSOT、非接手點）
 
-> **來源**：`docs/vnext/` 下兩份檔，依 STK-GOV-VNEXT-CLASS-1（AI2 派工；口徑 #1199 c7457724761）自 main `4bd4461a` **逐字**搬入；原位改留指標（含 sha256）。
+> **來源**：`docs/vnext/` 下兩份檔（整檔）與一份檔的一段，依 STK-GOV-VNEXT-CLASS-1（AI2 派工；口徑 #1199 c7457724761）自 main `4bd4461a` **逐字**搬入；原位改留指標（含 sha256）。
 > **定位**：歷史證據。現行目標＝CURRENT_TARGET R6（[#1199 c7454799931](https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7454799931)）／`docs/DECISIONS.md` DEC-236；現行契約＝`docs/vnext/NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md`（含 §13）。本分冊內的「現行」「推薦」「Dark-only」「批次授權」等字樣皆為**搬移前原文**，不再是現行規則；其所列批次（D1～I5）**一律未授權**，現行授權只以 DECISIONS／BACKLOG／#1199 為準。
 > **逐字核對**：每段 `BEGIN-VERBATIM`／`END-VERBATIM` 註解之間＝原檔位元組（`git show 4bd4461a:docs/vnext/<檔名>`）；段內不改一字；sha256 為原檔整檔位元組雜湊（`tests/test_vnext_archive_volume.py` 逐段重算）。
 > **搬移判準**（三條全成立才搬）：①整份被 R6 取代；②無任何 consumer（tests／src／scripts／守衛）引用；③無未結義務（無具名 Gate 本文、無安全回歸條款）。
@@ -8,6 +8,7 @@
 ## 索引
 - `NEWUI2_BLUEPRINT_TO_CLAUDE_BUILD_HANDOFF_2026-11-06.md`｜7611 bytes／50 行｜sha256 `bc6db01d186f61241174503a0c66a32f567b410809b438a0bf3c48ec4034bd9c`
 - `NEWUI2_LEGACY_REUSE_REPLANNED_FIVE_PAGE_BLUEPRINT_2026-11-06.md`｜7195 bytes／41 行｜sha256 `32fd0bd1b997acd975268ddbf39ae0fbc750392f1f42ce5ce2185150bd0236dc`
+- `ONEBRAIN_PAGE_ENTRY_AND_FINANCIAL_HEALTH_REUSE_2026-11-06.md#s3-s4-L31-L50`｜（段級；原檔 §3『三方案』＋§4『每頁入口職責』）｜2536 bytes／20 行｜sha256 `396e6741844098e4167fc3064c2dc5064dd6de49646de38500b8ae4b5a8357f2`
 
 ## NEWUI2_BLUEPRINT_TO_CLAUDE_BUILD_HANDOFF_2026-11-06.md
 
@@ -110,3 +111,27 @@ C **研究候選不得啟用**：大盤 EPS×PE（缺正式 index forward EPS）
 - 新 UI2 **Dark-only**；基金截圖僅供導覽與 OneBrain 佈局參考，禁止將基金領域決策搬到股票專案。
 <!-- END-VERBATIM NEWUI2_LEGACY_REUSE_REPLANNED_FIVE_PAGE_BLUEPRINT_2026-11-06.md -->
 
+## ONEBRAIN_PAGE_ENTRY_AND_FINANCIAL_HEALTH_REUSE_2026-11-06.md#s3-s4-L31-L50
+
+<!-- BEGIN-VERBATIM ONEBRAIN_PAGE_ENTRY_AND_FINANCIAL_HEALTH_REUSE_2026-11-06.md#s3-s4-L31-L50 sha256=396e6741844098e4167fc3064c2dc5064dd6de49646de38500b8ae4b5a8357f2 -->
+## 3. 三方案（Token × 正確性 × 速度）
+
+| 方案 | 原理 | 缺陷/效益 | 結論 |
+|---|---|---|---|
+| A 每頁一套完全獨立 AI＋獨立資料輸入 | 每頁自做 prompts / 新聞讀取 / 財務來源 | 重複資料、費 Token、跨頁衝突與多套 Action Authority | 不採 |
+| B 全站共用一個一次性超長 prompt | 一次裝全部 evidence | 超 context、lost-in-the-middle、低價值資料擠掉反證 | 不採 |
+| **C 共用 Evidence Ledger + per-page scoped analysis + on-demand global synthesis** | 5 頁各有獨立提問入口，視需要讀取自己域的資料包；Global 用同一份 ledger 補足其他關鍵域 | Token 可控，保持獨立責任與全域結論 | **推薦（設計）** |
+
+## 4. 每頁入口職責（只做入口設計，不承諾每次都呼叫 LLM）
+| 頁 | 可見入口 | 最小 domain pack | 跨域必要情境 |
+|---|---|---|---|
+| 📊 市場 | 「🤖 分析市場」 | 台股與國際序列、前夜美股、法人籌碼、宏觀研究 | 遇重要持股／產業風險可檢索完整已核准證據 |
+| 🎯 標的 | 「🤖 深度研究此檔」 | 財務體檢、營收、EPS、估值、籌碼、已核准新聞／訂單 | 需同步讀大盤及該產業，不能用局部價格圖代替 |
+| 💼 持股 | 「🤖 分析持股風險」 | Portfolio + ETF 穿透可得度、持股財報及負面事件 | 需全市場風險 Context 與公司來源 |
+| 👤 我的 | 「🤖 說明設定／稽核」候選 | 已核准設定、決策證據與覆蓋報告 | 不展示憑證、不可執行登入與寫入 |
+| 🗂 資料 | 「🤖 解釋資料缺口」候選 | capability、data state、freshness、失敗原因與 lineage | 不自行 retry/fetch/new API；診斷非投資動作 |
+
+- 預設**用於使用者當頁上下文**，而不是 UI 所見的 Top N：依核准的內部 evidence ID 對全部 relevant facts 檢索。跨域需求由同一 planner 提出 typed 的 internal-only read。問題要求「全站短中長」、「持股對市場」時切到 global integration，並對 Required Evidence Matrix 作 deterministic coverage gate。
+- 出於成本，必要時用純計算／模板而非 LLM（例如資料頁缺欄清單）、snapshot/content-hash + as_of cache 和 delta analysis。**不以「每頁 1 顆入口」代表必須每次開頁發 1 次昂貴推理**。
+- OneBrain runtime 應禁止網際網路搜尋與所有未核准外部取數工具；所有 approved news/data 只能由 AI 外的資料層接入。無法取得就明確 partial/unavailable。
+<!-- END-VERBATIM ONEBRAIN_PAGE_ENTRY_AND_FINANCIAL_HEALTH_REUSE_2026-11-06.md#s3-s4-L31-L50 -->
