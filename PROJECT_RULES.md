@@ -178,17 +178,7 @@ implementation → relevant tests（含真實引擎路徑 regression）→ indep
 
 > 客戶原文全文逐字收錄於 `docs/DECISIONS.md` DEC-073。本小節是**永久規則**，新對話讀完本檔即自動繼承（第 11 節、第 15 節）。
 
-- 每個「下一完整工作階段／Batch」開始前的判斷義務（所需模型／能力等級、Minimum Sufficient Effort）、判斷時點（階段邊界）、不得中斷切換的時機與安全停點：見第 18.1、18.2 節。
-- **不足時強制停手**（客戶原文六步，逐字）：若「目前模型／Effort」低於下一工作所需：
-  1. 立即停手。
-  2. 不得硬做。
-  3. 不得自行假設模型或 Effort 已切換。
-  4. 不得自行降低問題複雜度以繞過 Gate。
-  5. 必須向客戶回報：建議模型／能力等級；建議 Effort；為什麼目前設定不足；切換後準備執行的工作。
-  6. 等客戶確認已切換後才能繼續。
-  - **現行註（c7439171240，2026-12-05；上方原文未改）**：本項屬「必須由客戶本人在該會話平台操作」（切換 Model／Effort），由該會話直接提出，屬 c7439171240 的「平台強制指定會話」；其餘需客戶裁示事項經 GPT 一次提出（先查已答）。
-- **高於所需時（歷史引文；方向已由第 18 節／DEC-084 取代）**：客戶原文「反過來，如果現有能力高於工作所需，不需要為了形式要求客戶降級；遵守 Minimum Sufficient Effort 即可。」（DEC-073）—— **現行**：建議配置與目前不同，無論升級或降級，一律停手（第 18.1、18.4 節）。
-- **正式例外**：本 Gate 是第 3 節 Silent Autonomous Cruise 的正式例外（客戶原文「即使其他工作應靜默自主執行，遇到 Model / Effort 不足仍必須停下通知客戶。」）。
+- **指標**：本 Gate 的停手規則唯一本文＝第 18 節（18.1 判斷義務與階段邊界、18.2 安全停點、18.3 固定回報格式）；Effort 分級＝9.1、測試範圍＝第 17 節。不足時強制停手、不得硬做、不得假設已切換、不得降低問題複雜度繞過、回報建議模型／Effort／原因／切換後工作、等客戶確認已切換才繼續——要點已併入 18.1／18.3；DEC-073 六步逐字、現行註、高於所需引文與正式例外原句見 分冊（HOT-DEDUP-3） 錨點 `h3-s9-0-gate`。
 
 ### 9.1 Minimum Sufficient Effort（推理強度夠用即可；DEC-059）
 
@@ -236,11 +226,11 @@ Effort：Low / Medium / High
 
 ## 第 10 節｜Branch／PR Lifecycle
 
-- merge PR 屬常設授權（DEC-004）；前置條件不得省：獨立稽核無必修、CI 綠、改動範圍與派工相符。
+- **Merge Gate（唯一本文；第 31.2、34、36.4 節只引用）**：merge PR 屬常設授權（DEC-004）；前置條件不得省：獨立稽核無必修、CI 綠、改動範圍與派工相符。**自主 merge 另加（DEC-147，收緊）**：最新 head 原生 CI 綠含 `ui2-browser-gate`、mergeable、無未解 thread、前後查 main SHA、以 GitHub merged 狀態為證據、squash；禁 force push／admin bypass／繞過 branch protection；施工與獨立 QA 必須分離。（DEC-147 原句逐字見 [`PROJECT_RULES_HOT_DEDUP3_HISTORY_2026-12-06.md`](docs/archive/historical/PROJECT_RULES_HOT_DEDUP3_HISTORY_2026-12-06.md) 錨點 `h3-s31-2-merge`；本批其餘搬移段同冊。）
 - ⛔ 不 force push、不改寫已推送歷史、不為對齊報告改寫 Git history（客戶訊息 2026-10-16T13:48Z〈MSG 9〉第 8 點：「禁止：…- force push - 為了對齊報告而改寫 Git history」；該訊息的前提已被 MSG 10 更正，但第 8 點禁令為客戶原文、仍有效，見 `docs/DECISIONS.md` 0.1）。
 - ⛔ **既有遠端分支刪除不得自主執行**，須客戶核准清單（DEC-012）。`main`、`data`、`v2`、`auto/recalibrate-20261001`、`claude/stock-dashboard-handoff-g9dtm0` 保留；handoff 分支是否已滿足「安全遷移」未裁示（`CV1-DR-05`）。
 - 不恢復已刪除的舊 audit branch（DEC-012）。
-- **PR 規範與 merge 後同步（原 PROCESS §4 PR 規範）**：請直接 merge PR；merge 依現行 Merge Gate（本檔第 10 節、第 31.2 節；merge 常設授權僅涵蓋 merge 本身，界線見本檔第 38 節），具名 Gate 不降（c7431817051）；merge 後現況同步依五檔 SSOT（HANDOFF／BACKLOG／DECISIONS／PROJECT_STATE），並同步 `ARCHITECTURE.md`、`SPEC.md`。
+- **PR 規範與 merge 後同步（原 PROCESS §4 PR 規範）**：請直接 merge PR；merge 依現行 Merge Gate（本檔第 10 節第一條；merge 常設授權僅涵蓋 merge 本身，界線見本檔第 38 節），具名 Gate 不降（c7431817051）；merge 後現況同步依五檔 SSOT（HANDOFF／BACKLOG／DECISIONS／PROJECT_STATE），並同步 `ARCHITECTURE.md`、`SPEC.md`。
 - **廢除 Skip-PR 直推例外（原 PROCESS §4 取代註記 D1；客戶 2026-11-12 正式裁示，DEC-172）**：正式檔案修改**一律**走 PR、獨立 QA、同 head CI 與分支保護；**typo／文件／版本字串亦不得 bypass**。本裁示**不改 branch protection 設定**。其他一律走 PR 流程，保留 CI gate 與變更紀錄；任何一行 .py 邏輯變動 → 強制 PR（射程為全部正式檔案）。
 - **殘留舊歷史的對齊方式（操作慣例，非客戶規則；單組撰寫，未獨立驗證；出處：`docs/HANDOFF.md`「交接治理教訓」2026-10-27）**：推送只用一般 push（不 force；分類器會拒絕 force）；遠端分支可能在 squash merge 後殘留舊歷史 → 以 `git merge -s ours origin/<branch>` 對齊，不用 force。
 
@@ -352,8 +342,7 @@ Effort：Low / Medium / High
 ### 16.2 Model／Effort Escalation Gate（客戶第 13 節）
 
 - 客戶第 13 節補充（原文）：「不得：默認固定 Opus / High；默認固定 Sonnet / Medium；靜默用不足能力繼續；假設客戶已切換模型。」
-- **中途風險升高亦同**（客戶原文「中途風險升高亦同。」）：工作進行中發現風險／複雜度升高到超出目前模型或 Effort 時，同樣適用 9.0 停手規則 —— 先到最近安全停點（第 6 節）再停手回報，⛔ 不得以「已經開始了」為由用不足能力繼續推進。
-- 客戶原文：「這是 Silent Autonomous Cruise 的正式例外。」（與 9.0 同向）
+- **指標**：中途風險升高亦同、停手規則與正式例外＝第 18 節唯一本文（要點在 18.1）；原兩條逐字見 分冊（HOT-DEDUP-3） 錨點 `h3-s16-2-escalation`。
 
 ### 16.3 Silent Autonomous Cruise（客戶第 14 節）
 
@@ -413,7 +402,7 @@ Effort：Low / Medium / High
   3. 與客戶目前設定是否一致。
 - **階段邊界（Check 觸發點，至少包含）**：(a) 新批次開始前；(b) 客戶回覆 Decision Gate 裁示後、依裁示動工前；(c) **實作／PR 已 merge 且 main verification 完成 → 進入收尾文件同步**（`docs/BACKLOG.md`／`docs/HANDOFF.md`／`docs/DECISIONS.md` 同步）—— 收尾同步是**新的完整階段**，不是同一批的延續；(d) 收尾同步完成 → 下一批或停在安全點前。⚠️ 第 3 節巡航鏈與第 7 節 DoD 把收尾同步列在同一條流程內，只表示「不必問客戶、完成定義不變」，**不表示**它與實作屬同一 Effort 階段。
 - **一致** → 維持 Silent Autonomous Cruise，直接繼續，不回報檢查結果。
-- **不一致（無論升級或降級）** → **必須停手**，通知客戶建議切到哪個模型／Effort，然後**等待客戶手動修改並回覆「改好了」後才能繼續下一階段**。
+- **不一致（無論升級或降級）** → **必須停手**，通知客戶建議切到哪個模型／Effort，然後**等待客戶手動修改並回覆「改好了」後才能繼續下一階段**。不足時另依 DEC-073：不得硬做、不得自行假設已切換、不得降低問題複雜度繞過 Gate；**工作進行中發現風險／複雜度升高到超出目前設定亦同**——先到最近安全停點（第 6 節）停手回報，⛔ 不得以「已經開始了」為由用不足能力繼續推進（原句見 分冊（HOT-DEDUP-3） 錨點 `h3-s9-0-gate`、`h3-s16-2-escalation`）。
 - 這個雙向停手規則涵蓋：Low → Medium／High、Medium → High、High → Medium／Low、Medium → Low，以及需要切換模型／模式的情況。
 - 目的：落實 Minimum Sufficient Effort，避免不必要的 High／較高能力模型 token／額度消耗；不得因「目前設定也做得動」而繼續用明顯高於下一階段所需的設定。
 
@@ -422,7 +411,7 @@ Effort：Low / Medium / High
 - **不得**為了切換而中斷一個已開始且不可安全中斷的原子工作單元。先到最近 Safe Checkpoint（第 6 節）再停手；但「不足」時**不得**在停點前繼續推進下一完整階段（撰寫組讀法）。
 - 不得要求切換的時機：未 commit 的實作中途；未提交實作（客戶原文）；PR 尚在修正中途／PR 修復途中（客戶原文）；CI 正在跑；一個不可安全中斷的完整工作階段中（客戶原文：不可分割工作階段）。⚠️ 「不可分割的完整工作階段」以 18.1 階段邊界為界 —— merge＋main verification 完成即是邊界，收尾同步前**必須**做 Check。
 - CI 等待、QA／audit 等待、workflow 等待、commit／push、PR 開啟等**短暫狀態不算新完整階段**（不觸發 Check、不切換；等待 CI／workflow／稽核時不得要求切換，也不回報等待狀態）；不要頻繁切換。
-- 一旦完整子批／原子工作單元完成、風險性質改變、或進入下一完整階段，就重新做雙向 Check。
+- 一旦完整子批／原子工作單元完成、風險性質改變、或進入下一完整階段，就重新做雙向 Check。不得為省額度把一個完整 Batch 人為切成大量小段（重讀 context 反增 token；節省原則是降低不必要的模型／Effort，不是增加切換次數；原文見 分冊（HOT-DEDUP-3） 錨點 `h3-policy-s3`）。
 - 目前正在進行的工作若已用核准的較高 Effort 開始，不需做到一半停下來降級；在下一個安全 checkpoint 才套用本節。
 
 ### 18.3 固定回報格式
@@ -436,7 +425,7 @@ Effort：Low / Medium / High
 請切換後回覆「改好了」。
 ```
 
-- 通知後**不得自行假設已切換**、不得繼續下一階段、不得把問題縮小來繞過 Gate。
+- 通知後**不得自行假設已切換**、不得繼續下一階段、不得把問題縮小來繞過 Gate。通知須同時列**目前與建議**的 Model／Effort（DEC-084 補充規範）；客戶只改其中一項、另一項仍與建議不同 → **維持停手**（`docs/governance/MODEL_EFFORT_POLICY_2026-10-25.md` 第 2 節已改為指標，原文見 分冊（HOT-DEDUP-3） 錨點 `h3-policy-s2`）。
 - 客戶回覆「改好了」後：直接繼續；不重新摘要、不重問、不重做、不再解釋（DEC-014 續有效）。
 - Model／Effort 切換本身**不是產品 Decision Gate**；模型／模式／Effort 切換不算客戶裁示題。
 
@@ -846,7 +835,7 @@ GitHub 實況 > code／tests 實際輸出 > 正式文件 > `docs/HANDOFF.md` > `
 
 - **取代關係**（決策者：使用者）：本條取代 DEC-139 中正式治理文件同步、合併治理與獨立驗收歸 ChatGPT 之處（上方表已為現行分工），及 DEC-140「ChatGPT 直接改程式」對**未來批次**的效力（已完成批次與「與 Claude 衝突時 Claude 優先」維持）。其中 DEC-140 之未來批次效力與 ChatGPT 保留「文件草稿」兩點為撰寫組推論，待使用者確認。
 - **其餘第 31 節仍有效**；DEC-001、DEC-004、DEC-009、第 10 節（原 `PROCESS.md` §4）、第 37 節（原 `CLAUDE.md` §-2）不受影響。
-- **自主 merge**＝第 10 節三項（獨立稽核無必修、CI 綠、範圍相符）＋**本決策新增（收緊）**：最新 head 原生 CI 綠含 `ui2-browser-gate`、mergeable、無未解 thread、前後查 main SHA、以 GitHub merged 狀態為證據、squash；禁 force push／admin bypass／繞過 branch protection；施工與獨立 QA 必須分離。
+- **自主 merge**（指標）：條件唯一本文＝第 10 節第一條（DEC-147 收緊條件已併入；原句逐字見 分冊（HOT-DEDUP-3） 錨點 `h3-s31-2-merge`）。
 - **Branch 清理**為使用者對 DEC-012 的有條件授權，單一條件：僅在確認無其他使用者或工作流程依賴、且獨有內容已保存（已入 main 或另存）後才清理；「已 merge」不是免查理由；清理前須列 unique commit 並確認已入 main 或另存。第 10 節「既有遠端分支刪除不得自主執行」一條，改以此條件為準。不得清理 `main`、`data`、`v2`、`auto/recalibrate-20261001`、`claude/stock-dashboard-handoff-g9dtm0`、含未保存內容或仍有開啟 PR 者。
 - **仍須停止並請使用者裁示**：新 Layout／欄位／動線、付費、權限、不可逆操作、新資料來源／公式／Risk Cap／OneBrain 正式行為、文件無法證明已核准的範圍（現行 c7431817051：先查已答與原核准藍圖，有疑義局部 HOLD、其他 READY 續行，上拋途徑 AI2→GPT→客戶）；#1038 PIT 阻塞見 BACKLOG `NUI2-PIT-1038-BLOCK`。
 
@@ -975,7 +964,7 @@ GitHub 實況 > code／tests 實際輸出 > 正式文件 > `docs/HANDOFF.md` > `
 
 ### 36.6 五線動態平行（原 Governance Sync「五線動態平行」）
 
-- **五線動態平行**（c7439336751）：最多五條獨立產品實作線，不是固定五個部門、不強制填滿；等 CI／QA／PR／授權／部署只代表**該線**等待，其他無依賴合法 READY 在容量允許時補位；每個寫入範圍唯一 Writer。唯讀研究／CI 監看／非作者 QA 不占線；寫入型工作一律納入 AI2 容量管理，不得偽裝成唯讀。（寫入隔離與序列化細則見本檔第 37 節；本檔第 3 節「一批最多 3 個緊密相關項目」是批次項目數，不是實作線數。）
+- **五線動態平行**（c7439336751）：最多五條獨立產品實作線，不是固定五個部門、不強制填滿；等 CI／QA／PR／授權／部署只代表**該線**等待，其他無依賴合法 READY 在容量允許時補位；每個寫入範圍唯一 Writer。唯讀研究／CI 監看／非作者 QA 不占線；寫入型工作一律納入 AI2 容量管理，不得偽裝成唯讀。**階段與重算線**（客戶 2026-12-06 14:53Z 原文逐字轉錄於 c7459879860；清理優先序＝c7459079324；GPT c7458978713；AI2 重算 c7459421600）：階段順序＝階段 1 完成治理、規範、分類、去重、歷史保全及正式驗收 → 階段 2 驗收成立後自主恢復新版產品五線平行施工 → 階段 3 完成 UI、OneBrain、真實資料、資料健康度及金融契約驗收 → 階段 4 正式產品交付及上線驗收 → 階段 5 產品交付完成後，才處理非必要舊 PR、分支、Actions、快取及歷史儲存空間清理（優先序裁示，非刪除授權；屆時先查依賴、權利、證據與原具名刪除授權，未核不刪）。**不得提前執行第五階段，也不得在前一階段正式驗收完成後等待客戶再次啟動。**AI2 於工作完成、阻塞、退回、CI 結束或切換階段時，依治理優先、單 writer 與原 Gate 重算 READY／ACTIVE／WAIT／HOLD／唯讀支援；某線無法補位時須寫**原因＋owner＋恢復條件**；**不得為填滿五線而新增工作**、不提前解禁產品、不重派；局部 CI／平台 HOLD 不阻無依賴的合法工作。（寫入隔離與序列化細則見本檔第 37 節；本檔第 3 節「一批最多 3 個緊密相關項目」是批次項目數，不是實作線數。）
 
 ### 36.7 資源參考（原 Governance Sync「資源參考」）
 
@@ -1117,7 +1106,7 @@ GitHub 實況 > code／tests 實際輸出 > 正式文件 > `docs/HANDOFF.md` > `
 11. 自動觸發必須有防重複執行、單一任務鎖、有限重試與停止條件；禁止無限自我觸發。
 12. ⛔ 不得因節省 Token 降低產品功能、資料真實性（§1）、安全、權利或必要驗收標準。
 
-對照（編修指標，非客戶原文）：上列第 2 條「同 `PROCESS.md` §5」＝本節 37.8；第 4 條「§-2 規則 1／2／5」＝本節 37.2；第 12 條「§1」＝本檔第 40 節 §1（Fail Loud）；第 5 條與本檔第 9.1、17 節（Minimum Sufficient Effort）同向，**不降低**第 9.0 節 Model／Effort Gate（DEC-073）；第 7 條與第 17 節同向。
+對照（編修指標，非客戶原文）：上列第 2 條「同 `PROCESS.md` §5」＝本節 37.8；第 4 條「§-2 規則 1／2／5」＝本節 37.2；第 12 條「§1」＝本檔第 40 節 §1（Fail Loud）；第 5 條與本檔第 9.1、17 節（Minimum Sufficient Effort）同向，**不降低**第 9.0 節 Model／Effort Gate（DEC-073）；第 3 條的查重＝第 36.14 節「查重先於索取」、第 5 條的模型／Effort 停手＝第 18 節（唯一本文）、第 10 條的預判落盤＝第 11 節預判性觸發指標；第 7 條與第 17 節同向。
 
 ## 第 38 節｜客戶交付模式與請示邊界（原 §-1.5）
 
@@ -1806,7 +1795,7 @@ v3 §02（原文見本檔第 38 節 v3 原文）與 §1 同向：§1 是**原則
 - **US PMI**：FRED（NAPM/ISPMANPMI）> DBnomics（ISM/pmi）> ISM 官網 > MacroMicro（evidence: `macro_core.py`）
 - **VIX**：Yahoo `^VIX` 主、CBOE CDN 備
 - **TW 月營收**：FinMind 主、MOPS 備、Goodinfo 第三（evidence: `data_registry.py`）
-- **TW 融資餘額**：TWSE 主 → HiStock → Wearn（evidence: `data_registry.py`）
+- **TW 融資餘額**（指標；以程式為唯一權威）：即時取數順序由 `src/data/daily/daily_data_fetchers.py::fetch_margin_balance` 本體決定（現行 FinMind 為首；不在本檔重抄完整鏈，以該符號為準）；`data_config.PRIORITY` 無讀取者、`data_registry` 融資項只供教學卡與測試，不控制順序（B1 #1199 c7459588560，單組碼讀；線上實際命中哪一源＝NV）。單位註記：TWSE MI_MARGN 金額為仟元、FinMind 為元（見 40·§4.1）。舊句逐字見 分冊（HOT-DEDUP-3） 錨點 `h3-s40-margin`。
 - **TW 季報**：FinMind 主、MOPS 備、Goodinfo 第三
 
 （`data_registry.py` 全路徑為 `src/data/core/data_registry.py`、`macro_core.py` 為 `src/data/macro/macro_core.py`。本節不寫行號，以「路徑＋符號」定位；行號會在重構後失效。）
