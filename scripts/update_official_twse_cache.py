@@ -11,7 +11,8 @@
 - 單一端點的資料被嚴格解析判為 `no_data`／`invalid_data` → **只該端點**記缺值；另一端點照常執行，各自每台北日 ≤1 次。
 - 每個端點都只有一次 GET、不重試、不 sleep（單次嘗試的保證在各 producer 與 L1）。
 
-日快照（F）：FMTQIK 取數並寫檔成功後，本檔呼叫 11755 姊妹檔提供的 `snapshot_fmtqik_day` 補寫當日 write-once 日快照（不動 FMTQIK producer）；11755 的日快照由其 producer 自己寫。
+日快照（F）：FMTQIK 取數並寫檔成功後，本檔呼叫 11755 姊妹檔提供的 `snapshot_fmtqik_day`，以該輪結果的資料日 `as_of`（不是取數日）補寫 write-once 日快照（不動 FMTQIK producer）；
+11755 的日快照由其 producer 自己寫（同樣以資料日 `as_of` 為檔名）。台股休市的平日取數日≠`as_of`，同一份原文不會以不同日期重複寫入。
 
 退出碼：0＝成功或刻意不動作；1＝這一輪嘗試了但沒有取得可用資料；2＝fail closed（沒取數／寫入失敗／顯名條目未就位，需人工看）。
 
@@ -69,9 +70,9 @@ def main(argv: list[str] | None = None, *, runner: object = None, mi5mins_runner
     first = run_first(dry_run=args.dry_run)
     print(_line(first))
     code = first.exit_code
-    if take_snapshot is not None and not args.dry_run and getattr(first, "wrote_cache", False) and first.taipei_day:
-        snap = take_snapshot(first.taipei_day)
-        print(f"official_twse_snapshot endpoint=fmtqik taipei_day={first.taipei_day} status={snap}")
+    if take_snapshot is not None and not args.dry_run and getattr(first, "wrote_cache", False) and first.as_of:
+        snap = take_snapshot(first.as_of)
+        print(f"official_twse_snapshot endpoint=fmtqik as_of={first.as_of} status={snap}")
         if snap not in (SNAPSHOT_CREATED, SNAPSHOT_EXISTS):
             code = max(code, EXIT_FAIL_CLOSED)
     if run_second is None:

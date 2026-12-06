@@ -71,6 +71,14 @@ def violations(name: str, text: str) -> list[str]:
         out.append("發布步驟缺 GH_TOKEN")
     if not re.search(r"^      (publish_)?dry_run:", code, re.M):
         out.append("缺 dry_run input")
+    # O-1342 (b)2：發布 helper 的 `--job` 與 pending 閘的 `--head` 必須與 CRONS 登記的 job 標籤**精確**對綁（不再是子字串：`--job official-twse-x`、`--head auto/data-official-twse-x`、
+    # 或登記 A 卻呼叫 B 的 job 都轉紅）。`--job` 必須恰出現一次；`--head`（若有，pending 閘用）每一處都必須恰為 `auto/data-<job>`。
+    jobs_called = re.findall(r"--job(?:[ \t]+|=)(\S+)", code)
+    if jobs_called != [job]:
+        out.append(f"發布 helper 的 --job 必須恰一次且等於 CRONS 登記的 {job!r}，實際 {jobs_called}")
+    heads_used = re.findall(r"--head(?:[ \t]+|=)(\S+)", code)
+    if any(h != f"auto/data-{job}" for h in heads_used):
+        out.append(f"--head 必須恰為 auto/data-{job}，實際 {heads_used}")
     return out
 
 
@@ -213,6 +221,51 @@ def test_g6_the_exception_applies_to_the_exact_pair_only_not_to_a_renamed_member
     allp = {("renamed.yml" if n == "publish_official_twse_daily.yml" else n): v for n, v in allp.items()}
     texts = {("renamed.yml" if n == "publish_official_twse_daily.yml" else n): t for n, t in texts.items()}
     assert overlap_violations(allp, texts)
+
+
+_BINDING_MUTANTS = {
+    # 檔名 → [(label, old, new)]；每一個都必須讓 `violations` 轉紅（O-1342 (b)2；W12／W20）
+    "publish_official_twse_daily.yml": [
+        ("job_suffix", "--job official-twse \\", "--job official-twse-x \\"),
+        ("job_prefix_only", "--job official-twse \\", "--job official \\"),
+        ("job_swapped_to_another_registered_label", "--job official-twse \\", "--job macro-history \\"),
+        ("head_suffix", "--head auto/data-official-twse --json", "--head auto/data-official-twse-x --json"),
+        ("head_other_job", "--head auto/data-official-twse --json", "--head auto/data-macro-history --json"),
+    ],
+    "update_official_twse_cache.yml": [
+        ("job_suffix", "--job official-twse \\", "--job official-twse-x \\"),
+        ("head_suffix", "--head auto/data-official-twse --json", "--head auto/data-official-twse-x --json"),
+    ],
+    "update_macro_history.yml": [("job_suffix", "--job macro-history ", "--job macro-history-x ")],
+    "update_sector_flow.yml": [("job_swapped", "--job sector-flow \\", "--job macro-history \\")],
+    "update_macro_forward_test.yml": [("job_suffix", "--job macro-forward-test \\", "--job macro-forward-test-x \\")],
+}
+
+
+@pytest.mark.parametrize("name", sorted(_BINDING_MUTANTS))
+def test_o1342_job_and_head_are_bound_exactly_to_the_crons_label(name):
+    text = (WF / name).read_text(encoding="utf-8")
+    assert not any("--job" in v or "--head" in v for v in violations(name, text))
+    for label, old, new in _BINDING_MUTANTS[name]:
+        assert text.count(old) == 1, (name, label, "守衛測試的錨點已不存在")
+        mutated = text.replace(old, new, 1)
+        assert mutated != text
+        got = violations(name, mutated)
+        assert any("--job" in v or "--head" in v for v in got), (name, label, got)
+
+
+def test_o1342_a_crons_label_that_disagrees_with_the_called_job_turns_red(monkeypatch):
+    """登記表（CRONS）改成別的標籤、workflow 不動：精確對綁必須轉紅（不是只看 workflow 內部自洽）。"""
+    name = "publish_official_twse_daily.yml"
+    text = (WF / name).read_text(encoding="utf-8")
+    monkeypatch.setitem(CRONS, name, "official-twse-x")
+    assert any("--job" in v for v in violations(name, text))
+
+
+def test_o1342_a_second_job_flag_turns_red():
+    name = "publish_official_twse_daily.yml"
+    text = (WF / name).read_text(encoding="utf-8")
+    assert any("--job" in v for v in violations(name, text + "\n      - run: python scripts/publish_data_pr.py --job official-twse\n"))
 
 
 def test_macro_history_paths_cover_all_fetchers_and_metadata():
@@ -423,7 +476,7 @@ def official_fetch_step_violations(text: str, *, fetch_step: str = "Update offic
     else:
         if not re.search(r"^        id: pending$", pending, re.M):
             out.append("pending 檢查步驟缺 id: pending")
-        if "gh pr list --state open --head auto/data-official-twse" not in pending:
+        if not re.search(r"gh pr list --state open --head auto/data-official-twse(?=[ \t])", pending):
             out.append("pending 檢查步驟沒有查開啟中的 auto/data-official-twse PR")
     return out
 
@@ -508,6 +561,9 @@ def scheduled_daily_violations(text: str) -> list[str]:
         out.append("發布步驟條件必須恰為 !cancelled()＋（schedule 或 dry_run=='false'）＋pending 閘（dry run 不得發布）")
     if not re.search(r'ARGS="--dry-run"\n\s+if \[ "\$DRY_RUN" = "false" \]; then ARGS=""; fi', fetch):
         out.append("取數步驟必須預設 --dry-run，只有 DRY_RUN=false 才拿掉")
+    # O-1342 (b)1：失敗不得當成功。整份每日 workflow（取數步驟、pending、發布步驟、job 層）都不得出現 `continue-on-error`（任何值，含 `false` 以外的表達式）。
+    if re.search(r"continue-on-error", code):
+        out.append("每日 workflow 不得使用 continue-on-error（取數／發布失敗必須讓 job 呈紅，不得當成成功）")
     return out
 
 
@@ -580,6 +636,30 @@ def test_scheduled_daily_mutation_turns_red(label, old, new):
     assert daily_all_violations(_DAILY_WF, mutated), label
 
 
+@pytest.mark.parametrize("label,old,new", [
+    ("fetch_step_continue_on_error_true", "        id: update\n", "        id: update\n        continue-on-error: true\n"),
+    ("fetch_step_continue_on_error_expression", "        id: update\n", "        id: update\n        continue-on-error: ${{ true }}\n"),
+    ("job_level_continue_on_error", "    runs-on: ubuntu-latest\n", "    runs-on: ubuntu-latest\n    continue-on-error: true\n"),
+    ("publish_step_continue_on_error", "      - name: Publish via data PR (no direct push to main)\n",
+     "      - name: Publish via data PR (no direct push to main)\n        continue-on-error: true\n"),
+    ("pending_step_continue_on_error", "        id: pending\n", "        id: pending\n        continue-on-error: true\n"),
+])
+def test_o1342_continue_on_error_anywhere_in_the_daily_workflow_turns_red(label, old, new):
+    """O-1342 (b)1（W18）：取數步驟（以及整份每日 workflow）加 `continue-on-error` 會讓失敗被當成成功——必須被守衛擋下，且是 `scheduled_daily_violations` 自己擋（不是別條順便紅）。"""
+    text = _daily_text()
+    assert text.count(old) == 1, (label, "守衛測試的錨點已不存在")
+    mutated = text.replace(old, new, 1)
+    assert mutated != text
+    assert any("continue-on-error" in v for v in scheduled_daily_violations(mutated)), label
+    assert not any("continue-on-error" in v for v in scheduled_daily_violations(text))
+
+
+def test_o1342_continue_on_error_check_ignores_comments_only():
+    """註解裡提到 continue-on-error 不算（與本檔其他檢查同一個 `_code_lines` 規則）；真的 step 屬性才算。"""
+    text = _daily_text()
+    assert not any("continue-on-error" in v for v in scheduled_daily_violations("# continue-on-error 不得使用\n" + text))
+
+
 def test_scheduled_daily_the_unmutated_file_is_clean_so_every_red_above_comes_from_its_mutation():
     assert daily_all_violations(_DAILY_WF, _daily_text()) == []
 
@@ -599,3 +679,8 @@ def test_g8_applying_the_fetch_step_check_to_the_daily_workflow_has_teeth():
     assert any("pending" in v for v in official_fetch_step_violations(no_gate, fetch_step=_DAILY_FETCH_STEP))
     no_pending_step = text.replace("      - name: Check for an unmerged data PR (real run only)", "      - name: Other", 1)
     assert any("pending" in v for v in official_fetch_step_violations(no_pending_step, fetch_step=_DAILY_FETCH_STEP))
+    # O-1342 (b)2：pending 閘查的分支名必須是精確的 auto/data-official-twse（加尾綴、換成別的分支都轉紅；舊檢查是子字串）
+    for label, bad_head in (("suffix", "auto/data-official-twse-x"), ("other_branch", "auto/data-macro-history"), ("prefix_only", "auto/data-official")):
+        mutated = text.replace("--head auto/data-official-twse --json", f"--head {bad_head} --json", 1)
+        assert mutated != text, label
+        assert any("pending" in v for v in official_fetch_step_violations(mutated, fetch_step=_DAILY_FETCH_STEP)), label

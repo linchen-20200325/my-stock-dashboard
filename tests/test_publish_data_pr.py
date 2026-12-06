@@ -1065,6 +1065,65 @@ def test_g9_the_per_day_snapshot_guarantee_depends_on_the_body_being_a_top_level
     assert res2.state == md.STATE_INVALID_DATA
 
 
+def _assert_day_snapshots_are_top_level_arrays(directory: Path) -> list[str]:
+    """O-1342 (c)：目錄內每一個日快照檔（`twse_*.snapshot.*.body.json`）的頂層都必須是 JSON 陣列（G9 等價證明的前提）。回傳檢查過的檔名；有任何非陣列即 AssertionError。"""
+    names = sorted(p.name for p in directory.iterdir() if ".snapshot." in p.name)
+    for n in names:
+        top = json.loads((directory / n).read_bytes())
+        assert isinstance(top, list), f"{n}: 日快照頂層必須是 JSON 陣列，實際 {type(top).__name__}（G9 以『日快照無頂層鍵』為前提）"
+    return names
+
+
+def test_g9_every_real_day_snapshot_of_both_endpoints_is_a_top_level_json_array(tmp_path, monkeypatch):
+    """O-1342 (c)：對 11672（FMTQIK）與 11755（MI_5MINS_HIST）兩種日快照都釘——用真 producer＋CLI 補寫流程產出的日快照，頂層必為 JSON 陣列。"""
+    import src.data.stock.official_cache_store as store
+    import src.services.official_twse_cache_producer as p1
+    import src.services.official_twse_mi5mins_cache_producer as p2
+    from tests._official_twse_testkit import DEFAULT_BODY, NOW_UTC, FakeTransport, body_of, client_fetch
+    monkeypatch.setattr(store, "CLAIM_DIR", tmp_path / "claims")
+    notice = (Path(__file__).resolve().parents[1] / "data_cache" / "official" / "NOTICE.md").read_text(encoding="utf-8")
+    out = tmp_path / "official"
+    rows = [{"Date": "1190304", "OpeningIndex": "100.0", "HighestIndex": "110.0", "LowestIndex": "90.0", "ClosingIndex": "105.0"},
+            {"Date": "1190305", "OpeningIndex": "105.0", "HighestIndex": "112.0", "LowestIndex": "95.0", "ClosingIndex": "106.5"}]
+    r1 = p1.run_fmtqik_cache_update(now=NOW_UTC, cache_dir=out, fetch=client_fetch(FakeTransport(body=DEFAULT_BODY)))
+    assert r1.status == "updated" and p2.snapshot_fmtqik_day(r1.as_of, cache_dir=out) == p2.SNAPSHOT_CREATED
+    r2 = p2.run_mi5mins_cache_update(now=NOW_UTC, cache_dir=out, fetch=client_fetch(FakeTransport(body=body_of(rows))), notice_text=notice)
+    assert r2.status == "updated" and r2.snapshot == p2.SNAPSHOT_CREATED
+    checked = _assert_day_snapshots_are_top_level_arrays(out)
+    assert checked == sorted([p2.snapshot_filename("fmtqik", "2030-03-05"), p2.snapshot_filename("mi5mins", "2030-03-05")])      # 兩種都檢查到了（不是空迴圈）
+
+
+@pytest.mark.parametrize("filename", ["twse_fmtqik.snapshot.2030-03-05.body.json", "twse_mi5mins.snapshot.2030-03-05.body.json"])
+def test_g9_a_top_level_object_in_a_day_snapshot_turns_the_guard_red(tmp_path, filename):
+    """負控：日快照頂層若是物件（預設的揮發鍵處理會吞掉頂層 `fetched_at`），這個檢查必須紅——對兩種日快照各一。"""
+    (tmp_path / filename).write_bytes(json.dumps({"fetched_at": "t", "v": 1}).encode())
+    with pytest.raises(AssertionError, match="頂層必須是 JSON 陣列"):
+        _assert_day_snapshots_are_top_level_arrays(tmp_path)
+    (tmp_path / filename).write_bytes(b"[]")
+    assert _assert_day_snapshots_are_top_level_arrays(tmp_path) == [filename]                    # 對照：陣列（含空陣列）通過
+
+
+@pytest.mark.parametrize("parser_name", ["parse_fmtqik", "parse_mi_5mins_hist"])
+def test_g9_a_producer_never_writes_a_day_snapshot_from_a_top_level_object_body(tmp_path, monkeypatch, parser_name):
+    """producer 端的來源保證：頂層物件的回應連快取都不會寫（嚴格解析 → invalid_data），更不會有日快照。"""
+    import src.data.stock.official_cache_store as store
+    import src.services.official_twse_cache_producer as p1
+    import src.services.official_twse_mi5mins_cache_producer as p2
+    from tests._official_twse_testkit import NOW_UTC, FakeTransport, client_fetch
+    monkeypatch.setattr(store, "CLAIM_DIR", tmp_path / "claims")
+    notice = (Path(__file__).resolve().parents[1] / "data_cache" / "official" / "NOTICE.md").read_text(encoding="utf-8")
+    obj = json.dumps({"Date": "1190305", "fetched_at": "t"}).encode()
+    out = tmp_path / "official"
+    if parser_name == "parse_fmtqik":
+        r = p1.run_fmtqik_cache_update(now=NOW_UTC, cache_dir=out, fetch=client_fetch(FakeTransport(body=obj)))
+        assert r.status == "invalid_data" and r.wrote_cache is False
+        assert p2.snapshot_fmtqik_day("2030-03-05", cache_dir=out) == p2.SNAPSHOT_SOURCE_INVALID
+    else:
+        r = p2.run_mi5mins_cache_update(now=NOW_UTC, cache_dir=out, fetch=client_fetch(FakeTransport(body=obj)), notice_text=notice)
+        assert r.status == "invalid_data" and r.wrote_cache is False and r.snapshot is None
+    assert [p.name for p in out.iterdir() if ".snapshot." in p.name] == []
+
+
 def test_g9_real_producer_output_every_meta_key_change_is_substantive_except_fetched_at(tmp_path, monkeypatch):
     """用真 producer（假 transport）產出真正的 11755 檔案，逐檔驗：中繼檔每個鍵（除 fetched_at）改動＝實質；原文／帳本／日快照改動＝實質。"""
     import src.data.stock.official_cache_store as store

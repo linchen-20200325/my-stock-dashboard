@@ -203,6 +203,30 @@ class TestNoticeGateFailsClosed:
     def test_the_real_repo_notice_attests_11755(self):
         assert p2.notice_attests_11755(NOTICE_REAL) is True
 
+    def test_the_required_elements_are_pinned_exactly(self):
+        """O-1342 (a)3：必備要素元組逐字釘死（上面的參數化測試是對常數本身迭代，常數被改小時它會跟著變小而不會紅）。少一項、多一項、改一個字、換順序都必須紅。"""
+        assert p2.NOTICE_SECTION_REQUIRED == (
+            "11755「發行量加權股價指數歷史資料」",
+            "https://data.gov.tw/dataset/11755",
+            "金融監督管理委員會證券期貨局",
+            "依政府資料開放授權條款第1版釋出",
+            "https://data.gov.tw/license",
+        )
+        assert isinstance(p2.NOTICE_SECTION_REQUIRED, tuple) and p2.NOTICE_HEADING_MARKER == "11755"
+
+    @pytest.mark.parametrize("label,old,new", [
+        ("drop_the_license_url", '    "https://data.gov.tw/license",\n', ""),
+        ("drop_the_agency", '    "金融監督管理委員會證券期貨局",\n', ""),
+        ("loosen_the_license_name", "依政府資料開放授權條款第1版釋出", "政府資料開放授權條款"),
+        ("add_an_element", '    "https://data.gov.tw/license",\n', '    "https://data.gov.tw/license",\n    "extra",\n'),
+    ])
+    def test_changing_the_required_elements_is_detected_by_the_pin(self, label, old, new):
+        mod = load_mutant(P2_REL, old, new, name=f"p2_mutant_pin_{label}")
+        try:
+            assert mod.NOTICE_SECTION_REQUIRED != p2.NOTICE_SECTION_REQUIRED, label
+        finally:
+            drop_mutant(f"p2_mutant_pin_{label}")
+
     @pytest.mark.parametrize("item", p2.NOTICE_SECTION_REQUIRED)
     def test_removing_any_required_element_from_the_section_stops_everything(self, tmp_path, item):
         head = next(i for i, l in enumerate(NOTICE_REAL.splitlines()) if l.startswith("## ") and "11755" in l)
@@ -377,6 +401,33 @@ class TestDaySnapshots:
         meta = read_cache(p2.CACHE_FILENAME_MI5MINS, cache_dir=tmp_path).data
         assert hashlib.sha256((tmp_path / _snap(DAY)).read_bytes()).hexdigest() == meta["body_sha256"]
 
+    def test_the_snapshot_is_named_by_the_data_date_as_of_not_by_the_fetch_day(self, tmp_path):
+        """O-1342（B1 設計 c7434291201 `<as_of>`）：取數日 DAY 拿到的最後一列資料日是前一天 → 檔名是資料日，不是取數日。"""
+        prior_day_body = body_of([ohlc_row("1190301"), ohlc_row("1190304", c="104.0")])
+        r = _run(tmp_path, FakeTransport(body=prior_day_body))
+        assert (r.status, r.snapshot, r.as_of, r.taipei_day) == ("updated", "created", "2030-03-04", DAY)
+        assert [n for n in _files(tmp_path) if ".snapshot." in n] == [_snap("2030-03-04")]
+        assert _snap(DAY) not in _files(tmp_path)
+
+    def test_a_non_trading_weekday_with_the_same_data_date_does_not_duplicate_or_overwrite_the_snapshot(self, tmp_path):
+        """休市平日：取數日 NEXT_DAY ≠ as_of（資料日沒前進）。同一份原文不以另一個日期重複寫入；既有日檔原樣不動；其餘（最新檔、帳本）照常。"""
+        t1 = FakeTransport(body=OHLC_BODY)
+        assert _run(tmp_path, t1).snapshot == "created"
+        first_bytes = (tmp_path / _snap(DAY)).read_bytes()
+        t2 = FakeTransport(body=OHLC_BODY)
+        r = _run(tmp_path, t2, now=NOW_NEXT_DAY_UTC)
+        assert (r.status, r.snapshot, r.as_of, r.taipei_day, t2.gets) == ("updated", "exists", DAY, NEXT_DAY, 1)
+        assert [n for n in _files(tmp_path) if ".snapshot." in n] == [_snap(DAY)]                    # 沒有以取數日（NEXT_DAY）為名的重複檔
+        assert (tmp_path / _snap(DAY)).read_bytes() == first_bytes
+        assert _outcomes(tmp_path) == ["in_flight", "ok", "in_flight", "ok"]                           # 帳本照常記每個台北日的嘗試
+
+    def test_a_revised_body_for_an_already_seen_data_date_keeps_the_first_seen_snapshot(self, tmp_path):
+        _run(tmp_path, FakeTransport(body=OHLC_BODY))
+        revised = body_of([ohlc_row("1190304"), ohlc_row("1190305", c="999.0", h="999.5")])
+        r = _run(tmp_path, FakeTransport(body=revised), now=NOW_NEXT_DAY_UTC)
+        assert (r.status, r.snapshot, r.as_of) == ("updated", "exists", DAY)
+        assert (tmp_path / _snap(DAY)).read_bytes() == OHLC_BODY and (tmp_path / p2.BODY_FILENAME_MI5MINS).read_bytes() == revised
+
     def test_the_dry_run_writes_no_snapshot_and_makes_no_get(self, tmp_path):
         f = CountingFetch()
         r = p2.run_mi5mins_cache_update(now=NOW_UTC, cache_dir=tmp_path, fetch=f, dry_run=True, notice_text=NOTICE_REAL)
@@ -400,8 +451,26 @@ class TestFmtqikDaySnapshot:
         self._prime(tmp_path)
         assert p2.snapshot_fmtqik_day(DAY, cache_dir=tmp_path) == p2.SNAPSHOT_CREATED
         p1.run_fmtqik_cache_update(now=NOW_NEXT_DAY_UTC, cache_dir=tmp_path, fetch=client_fetch(FakeTransport(body=body_of([{**json.loads(DEFAULT_BODY)[0]}, {**json.loads(DEFAULT_BODY)[1]}, {"Date": "1190306", "TradeVolume": "1100", "TradeValue": "2100", "Transaction": "31", "TAIEX": "40020.5", "Change": "9.75"}])), now_utc=NOW_NEXT_DAY_UTC))
-        assert p2.snapshot_fmtqik_day(DAY, cache_dir=tmp_path) == p2.SNAPSHOT_EXISTS                    # 同一個台北日的檔不會被改寫
+        # 最新檔的資料日已前進到 NEXT_DAY：再要求替舊資料日（DAY）補快照＝來源與要求的資料日不符 → fail closed、不寫；既有日檔原樣不動
+        assert p2.snapshot_fmtqik_day(DAY, cache_dir=tmp_path) == p2.SNAPSHOT_SOURCE_INVALID
         assert (tmp_path / p2.snapshot_filename(p2.SNAPSHOT_STEM_FMTQIK, DAY)).read_bytes() == DEFAULT_BODY
+
+    def test_the_same_as_of_again_never_overwrites_even_if_the_bytes_differ(self, tmp_path):
+        """同一個資料日第二次看到（內容位元組不同的修訂版）：日檔維持第一次看到的原文（first-seen；PIT），回 EXISTS。"""
+        self._prime(tmp_path)
+        assert p2.snapshot_fmtqik_day(DAY, cache_dir=tmp_path) == p2.SNAPSHOT_CREATED
+        revised = body_of([*json.loads(DEFAULT_BODY)[:1], {**json.loads(DEFAULT_BODY)[1], "TAIEX": "40011.5"}])
+        r = p1.run_fmtqik_cache_update(now=NOW_NEXT_DAY_UTC, cache_dir=tmp_path, fetch=client_fetch(FakeTransport(body=revised), now_utc=NOW_NEXT_DAY_UTC))
+        assert r.status == "updated" and r.as_of == DAY
+        assert p2.snapshot_fmtqik_day(DAY, cache_dir=tmp_path) == p2.SNAPSHOT_EXISTS
+        assert (tmp_path / p2.snapshot_filename(p2.SNAPSHOT_STEM_FMTQIK, DAY)).read_bytes() == DEFAULT_BODY != revised
+
+    def test_a_mismatching_as_of_is_source_invalid_and_writes_nothing(self, tmp_path):
+        """O-1342：日快照以資料日為鍵；要求的資料日與最新中繼檔的 `as_of` 不符（含「用取數日當資料日」）＝fail closed，不寫。"""
+        self._prime(tmp_path)
+        for wrong in (NEXT_DAY, "2030-03-04", "2030-03-06"):
+            assert p2.snapshot_fmtqik_day(wrong, cache_dir=tmp_path) == p2.SNAPSHOT_SOURCE_INVALID
+        assert [n for n in _files(tmp_path) if ".snapshot." in n] == []
 
     def test_a_latest_body_that_does_not_match_the_meta_hash_is_never_snapshotted(self, tmp_path):
         self._prime(tmp_path)
@@ -423,6 +492,36 @@ class TestFmtqikDaySnapshot:
             raise OSError("fake")
         monkeypatch.setattr(p2, "write_bytes_once", boom)
         assert p2.snapshot_fmtqik_day(DAY, cache_dir=tmp_path) == p2.SNAPSHOT_FAILED
+
+
+class TestSnapshotDateFollowsTheCliAsOf:
+    """O-1342：CLI 以第一端點「本輪結果的資料日 as_of」補寫 FMTQIK 日快照（不是取數日）。"""
+
+    def test_a_holiday_weekday_rerun_writes_no_second_snapshot_for_either_endpoint(self, tmp_path, capsys):
+        h = Harness(tmp_path, first=FakeTransport(body=DEFAULT_BODY), second=FakeTransport(body=OHLC_BODY))
+        assert h.run() == 0
+        before = {n: (tmp_path / n).read_bytes() for n in _files(tmp_path) if ".snapshot." in n}
+        assert sorted(before) == sorted([p2.snapshot_filename(p2.SNAPSHOT_STEM_FMTQIK, DAY), _snap(DAY)])
+        capsys.readouterr()
+        h.t1, h.t2, h.now = FakeTransport(body=DEFAULT_BODY), FakeTransport(body=OHLC_BODY), NOW_NEXT_DAY_UTC     # 下一個平日，資料日沒前進（休市）
+        assert h.run() == 0 and (h.t1.gets, h.t2.gets) == (1, 1)
+        out = capsys.readouterr().out
+        assert _statuses(out) == ["status=updated", "status=exists", "status=updated"] and "as_of=2030-03-05" in out
+        assert {n: (tmp_path / n).read_bytes() for n in _files(tmp_path) if ".snapshot." in n} == before     # 不新增、不改動
+
+    def test_the_snapshot_line_names_the_as_of_not_the_fetch_day(self, tmp_path, capsys):
+        body = body_of([row_fmtqik("1190301"), row_fmtqik("1190304")])
+        h = Harness(tmp_path, first=FakeTransport(body=body), second=FakeTransport(body=OHLC_BODY))
+        assert h.run() == 0
+        out = capsys.readouterr().out
+        assert "official_twse_snapshot endpoint=fmtqik as_of=2030-03-04 status=created" in out
+        assert p2.snapshot_filename(p2.SNAPSHOT_STEM_FMTQIK, "2030-03-04") in _files(tmp_path)
+        assert p2.snapshot_filename(p2.SNAPSHOT_STEM_FMTQIK, DAY) not in _files(tmp_path)
+
+
+def row_fmtqik(roc_date: str) -> dict:
+    from tests._official_twse_testkit import row
+    return row(roc_date)
 
 
 # ═════════════════════ 常數／結果型別 ═════════════════════
@@ -553,7 +652,14 @@ def _corrupt_ledger_scenario(mod, tmp_path) -> bool:
     return f.calls == [] and r.status == "ledger_unreadable"
 
 
-_SCENARIOS = [_gate_scenario, _scope_scenario, _write_once_scenario, _ledger_gate_scenario, _claim_scenario, _failure_keeps_old_scenario,
+def _holiday_scenario(mod, tmp_path) -> bool:
+    """O-1342：資料日（as_of）沒前進的下一個平日（休市）再取一次：同一份原文**不得**以取數日為名重複寫入日快照。"""
+    mod.run_mi5mins_cache_update(now=NOW_UTC, cache_dir=tmp_path, fetch=CountingFetch(), notice_text=NOTICE_REAL)
+    mod.run_mi5mins_cache_update(now=NOW_NEXT_DAY_UTC, cache_dir=tmp_path, fetch=CountingFetch(now=NOW_NEXT_DAY_UTC), notice_text=NOTICE_REAL)
+    return [n for n in _files(tmp_path) if ".snapshot." in n] == [_snap(DAY)]
+
+
+_SCENARIOS = [_gate_scenario, _scope_scenario, _write_once_scenario, _holiday_scenario, _ledger_gate_scenario, _claim_scenario, _failure_keeps_old_scenario,
               _write_ahead_scenario, _dry_run_scenario, _hour_scenario, _snapshot_failure_scenario, _corrupt_ledger_scenario]
 
 
@@ -569,8 +675,10 @@ class TestProducer2Mutations:
         ("gate_reads_the_whole_text_not_the_section", _gate_scenario, "    section = \"\\n\".join(lines[start:end])\n", "    section = notice_text\n"),
         ("claim_scope_dropped", _scope_scenario, "claimed = claim_taipei_day(day_iso, cache_dir=cache_dir, endpoint=CLAIM_ENDPOINT_MI5MINS)",
          "claimed = claim_taipei_day(day_iso, cache_dir=cache_dir)"),
-        ("snapshot_overwrites", _write_once_scenario, "        created = write_bytes_once(body, snapshot_filename(stem, day_iso), cache_dir=cache_dir)\n",
-         "        write_bytes_atomic(body, snapshot_filename(stem, day_iso), cache_dir=cache_dir)\n        created = True\n"),
+        ("snapshot_overwrites", _write_once_scenario, "        created = write_bytes_once(body, snapshot_filename(stem, as_of), cache_dir=cache_dir)\n",
+         "        write_bytes_atomic(body, snapshot_filename(stem, as_of), cache_dir=cache_dir)\n        created = True\n"),
+        ("snapshot_named_by_fetch_day_not_as_of", _holiday_scenario, '_write_day_snapshot(SNAPSHOT_STEM_MI5MINS, meta["as_of"], body, cache_dir)',
+         "_write_day_snapshot(SNAPSHOT_STEM_MI5MINS, day_iso, body, cache_dir)"),
         ("same_day_check_removed", _ledger_gate_scenario, "    if same_day:\n", "    if False:\n"),
         ("claim_removed", _claim_scenario, "    if not claimed:\n        return Mi5minsResult(status=STATUS_CLAIMED_BY_OTHER, taipei_day=day_iso)\n", ""),
         ("cache_written_on_invalid_data", _failure_keeps_old_scenario, "    if result.error_code is not None:", "    if False:"),
@@ -704,7 +812,7 @@ class TestEndpointFailureSemantics:
 
     def test_the_exit_code_is_the_larger_of_the_two_and_a_snapshot_failure_is_never_swallowed(self, tmp_path, capsys):
         script = _load_script()
-        ok1 = p1.ProducerResult(status="updated", taipei_day=DAY, attempted=True, outcome="ok", wrote_cache=True)
+        ok1 = p1.ProducerResult(status="updated", taipei_day=DAY, attempted=True, outcome="ok", wrote_cache=True, as_of=DAY)
         ok2 = p2.Mi5minsResult(status="rejected", taipei_day=DAY, attempted=True, outcome="rejected")
         assert script.main([], runner=lambda *, dry_run: ok1, mi5mins_runner=lambda *, dry_run: ok2, snapshot=lambda d: "created") == 1
         assert script.main([], runner=lambda *, dry_run: ok1, mi5mins_runner=lambda *, dry_run: p2.Mi5minsResult(status="updated"), snapshot=lambda d: "failed") == 2
@@ -720,6 +828,175 @@ class TestEndpointFailureSemantics:
         h.run()
         out = capsys.readouterr().out
         assert "http" not in out and "openapi" not in out.lower() and "11755" not in out
+
+
+class _ProductionRig:
+    """O-1342 M1：不注入任何 runner／snapshot，跑 CLI 的 **production 預設路徑**（＝workflow 實際跑的那條）。
+    只在網路層與時鐘換成假的：兩支 producer 模組的 `fetch_endpoint`（改走真 L1 client＋假 transport）與 `_current_utc`；快取目錄走 autouse fixture 換成的拋棄式預設目錄。
+    ⚠️ 零真實網路（socket 層另有 autouse 全攔）。"""
+
+    def __init__(self, monkeypatch, *, first: FakeTransport, second: FakeTransport, now=NOW_UTC, with_notice: bool = True):
+        self.t1, self.t2, self.cache = first, second, store.DEFAULT_CACHE_DIR
+        monkeypatch.setattr(p1, "_current_utc", lambda: now)
+        monkeypatch.setattr(p2, "_current_utc", lambda: now)
+        monkeypatch.setattr(p1, "fetch_endpoint", client_fetch(first, now_utc=now))
+        monkeypatch.setattr(p2, "fetch_endpoint", client_fetch(second, now_utc=now))
+        if with_notice:
+            (self.cache / NOTICE_FILENAME).write_text(NOTICE_REAL, encoding="utf-8")
+
+    def files(self) -> list[str]:
+        return sorted(p.name for p in self.cache.iterdir())
+
+
+class TestProductionDefaultPath:
+    def test_the_default_run_fetches_and_stores_both_endpoints_and_both_day_snapshots(self, monkeypatch, capsys):
+        rig = _ProductionRig(monkeypatch, first=FakeTransport(body=DEFAULT_BODY), second=FakeTransport(body=OHLC_BODY))
+        assert _load_script().main([]) == 0
+        assert (rig.t1.gets, rig.t2.gets) == (1, 1)                                                   # 兩個端點各恰一次 GET
+        assert rig.t1.calls != rig.t2.calls and rig.t2.calls == [URL_MI_5MINS_HIST]
+        assert _statuses(capsys.readouterr().out) == ["status=updated", "status=created", "status=updated"]
+        assert set(rig.files()) == {NOTICE_FILENAME, BODY_FILENAME_FMTQIK, CACHE_FILENAME_FMTQIK, LEDGER_FILENAME_FMTQIK,
+                                    p2.BODY_FILENAME_MI5MINS, p2.CACHE_FILENAME_MI5MINS, p2.LEDGER_FILENAME_MI5MINS,
+                                    p2.snapshot_filename(p2.SNAPSHOT_STEM_FMTQIK, DAY), _snap(DAY)}
+        assert (rig.cache / p2.snapshot_filename(p2.SNAPSHOT_STEM_FMTQIK, DAY)).read_bytes() == DEFAULT_BODY
+        assert (rig.cache / _snap(DAY)).read_bytes() == OHLC_BODY
+        assert _load_script().main([]) == 0 and (rig.t1.gets, rig.t2.gets) == (1, 1)                  # 同日再跑：各自不再打
+
+    def test_the_default_dry_run_fetches_and_writes_nothing_for_either_endpoint(self, monkeypatch, capsys):
+        rig = _ProductionRig(monkeypatch, first=FakeTransport(body=DEFAULT_BODY), second=FakeTransport(body=OHLC_BODY))
+        assert _load_script().main(["--dry-run"]) == 0
+        assert (rig.t1.gets, rig.t2.gets) == (0, 0) and rig.files() == [NOTICE_FILENAME]
+        assert _statuses(capsys.readouterr().out) == ["status=dry_run_would_fetch", "status=dry_run_would_fetch"]
+
+    def test_the_default_run_stops_the_second_endpoint_after_a_403_on_the_first(self, monkeypatch, capsys):
+        rig = _ProductionRig(monkeypatch, first=FakeTransport(status=403, body=b"no"), second=FakeTransport(body=OHLC_BODY))
+        assert _load_script().main([]) == 1 and (rig.t1.gets, rig.t2.gets) == (1, 0)
+        assert _statuses(capsys.readouterr().out) == ["status=rejected", "status=skipped_other_endpoint_stopped"]
+        assert [n for n in rig.files() if ".snapshot." in n] == []
+
+    def test_the_default_run_without_the_11755_notice_entry_costs_only_the_second_endpoint(self, monkeypatch, capsys):
+        rig = _ProductionRig(monkeypatch, first=FakeTransport(body=DEFAULT_BODY), second=FakeTransport(body=OHLC_BODY), with_notice=False)
+        assert _load_script().main([]) == 2 and (rig.t1.gets, rig.t2.gets) == (1, 0)
+        assert _statuses(capsys.readouterr().out) == ["status=updated", "status=created", "status=notice_unverified"]
+
+    def test_an_injected_runner_alone_is_not_the_production_path(self, monkeypatch):
+        """對照：只注入第一個 runner → 不是 production（只跑第一端點；不會碰任何網路層替身）。"""
+        rig = _ProductionRig(monkeypatch, first=FakeTransport(body=DEFAULT_BODY), second=FakeTransport(body=OHLC_BODY))
+        assert _load_script().main([], runner=lambda *, dry_run: p1.ProducerResult(status="updated")) == 0
+        assert (rig.t1.gets, rig.t2.gets) == (0, 0)
+
+
+class TestProductionDefaultPathHasTeeth:
+    """O-1342 M1 的突變：production 預設路徑上的兩個關鍵選擇被拿掉，上面的場景必須轉紅（這裡驗證「轉紅」本身）。"""
+
+    @staticmethod
+    def _run_mutant(monkeypatch, old: str, new: str, name: str):
+        mod = load_mutant("scripts/update_official_twse_cache.py", old, new, name=name)
+        try:
+            rig = _ProductionRig(monkeypatch, first=FakeTransport(body=DEFAULT_BODY), second=FakeTransport(body=OHLC_BODY))
+            code = mod.main([])
+            return rig, code
+        finally:
+            drop_mutant(name)
+
+    def test_production_never_fetching_11755_is_detected(self, monkeypatch):
+        rig, code = self._run_mutant(monkeypatch, "    run_second = run_mi5mins_cache_update if production else mi5mins_runner\n",
+                                     "    run_second = None if production else mi5mins_runner\n", "cli_prod_mutant_no11755")
+        assert rig.t2.gets == 0 and _snap(DAY) not in rig.files()                                    # 原場景要求 (1, 1) 與 11755 日快照存在 → 紅
+
+    def test_production_never_writing_the_fmtqik_day_snapshot_is_detected(self, monkeypatch):
+        rig, code = self._run_mutant(monkeypatch, "    take_snapshot = snapshot_fmtqik_day if (production and snapshot is None) else snapshot\n",
+                                     "    take_snapshot = None\n", "cli_prod_mutant_nosnap")
+        assert p2.snapshot_filename(p2.SNAPSHOT_STEM_FMTQIK, DAY) not in rig.files()                 # 原場景要求該檔存在 → 紅
+        assert rig.t2.gets == 1                                                                      # 其餘行為未變：只有這一個選擇被拿掉
+
+    def test_production_detection_broken_is_detected(self, monkeypatch):
+        rig, code = self._run_mutant(monkeypatch, "    production = runner is None and mi5mins_runner is None\n", "    production = False\n", "cli_prod_mutant_notprod")
+        assert rig.t2.gets == 0 and p2.snapshot_filename(p2.SNAPSHOT_STEM_FMTQIK, DAY) not in rig.files()
+
+
+class TestCarryOfSameDayStops:
+    """O-1342 (a)1／(a)4：同日重跑時，第一端點先前的失敗／被拒結果（帳本的 prior_outcome）也算「當日已停」；`ledger_changed_after_claim` 同樣屬於承接狀態。"""
+
+    @pytest.mark.parametrize("prior", ["rejected", "transient", "refused"])
+    def test_a_stop_outcome_left_by_an_earlier_run_the_same_day_still_stops_the_second_endpoint(self, tmp_path, capsys, prior):
+        (tmp_path / NOTICE_FILENAME).write_text(NOTICE_REAL, encoding="utf-8")
+        append_ledger(LedgerEntry(taipei_day=DAY, attempted_at="x", outcome=prior), LEDGER_FILENAME_FMTQIK, cache_dir=tmp_path)
+        h = Harness(tmp_path, first=FakeTransport(body=DEFAULT_BODY), second=FakeTransport(body=OHLC_BODY))
+        assert h.run() == 0 and (h.t1.gets, h.t2.gets) == (0, 0)
+        assert _statuses(capsys.readouterr().out) == ["status=already_attempted_today", "status=skipped_other_endpoint_stopped"]
+        assert p2.LEDGER_FILENAME_MI5MINS not in _files(tmp_path)
+
+    def test_a_real_transient_failure_then_a_rerun_the_same_day_never_touches_the_second_endpoint(self, tmp_path, capsys):
+        h = Harness(tmp_path, first=RaisingTransport(), second=FakeTransport(body=OHLC_BODY))
+        assert h.run() == 1 and (h.t1.gets, h.t2.gets) == (1, 0)
+        assert _outcomes_of(tmp_path, LEDGER_FILENAME_FMTQIK) == ["in_flight", "transient"]
+        capsys.readouterr()
+        for _ in range(2):
+            assert h.run() == 0 and (h.t1.gets, h.t2.gets) == (1, 0)
+        assert _statuses(capsys.readouterr().out)[:2] == ["status=already_attempted_today", "status=skipped_other_endpoint_stopped"]
+
+    @pytest.mark.parametrize("prior", ["ok", "no_data", "invalid_data", "in_flight", "cache_write_failed"])
+    def test_a_non_stop_outcome_left_earlier_the_same_day_does_not_stop_the_second_endpoint(self, tmp_path, prior):
+        """對照組（不過停）：同日已有嘗試但不是被拒／連線層失敗 → 第二端點照常（這些只是該端點自己的缺值／狀態）。"""
+        (tmp_path / NOTICE_FILENAME).write_text(NOTICE_REAL, encoding="utf-8")
+        append_ledger(LedgerEntry(taipei_day=DAY, attempted_at="x", outcome=prior), LEDGER_FILENAME_FMTQIK, cache_dir=tmp_path)
+        h = Harness(tmp_path, first=FakeTransport(body=DEFAULT_BODY), second=FakeTransport(body=OHLC_BODY))
+        h.run()
+        assert (h.t1.gets, h.t2.gets) == (0, 1)
+
+    def test_the_carry_status_set_is_pinned_and_includes_ledger_changed_after_claim(self):
+        """(a)4：`_CARRY_STATUSES` 精確等於這兩個狀態（`ledger_changed_after_claim`＝認領後別的行程已寫帳，其 prior_outcome 與 `already_attempted_today` 同義）；
+        FMTQIK／11755 兩支 producer 的對應狀態常數與此字串逐字相同（不漂移）。"""
+        script = _load_script()
+        assert script._CARRY_STATUSES == frozenset({"already_attempted_today", "ledger_changed_after_claim"})
+        assert script._STOP_PRIOR_OUTCOMES == frozenset({"rejected", "transient", "refused"})
+        assert script._STOP_STATUSES == frozenset({"rejected", "fetch_failed"})
+        assert p1.STATUS_LEDGER_CHANGED_AFTER_CLAIM == p2.STATUS_LEDGER_CHANGED_AFTER_CLAIM == "ledger_changed_after_claim"
+        assert p1.STATUS_ALREADY_ATTEMPTED == p2.STATUS_ALREADY_ATTEMPTED == "already_attempted_today"
+
+    @pytest.mark.parametrize("prior,expected", [("rejected", True), ("transient", True), ("refused", True), ("ok", False), ("no_data", False), ("invalid_data", False), (None, False)])
+    @pytest.mark.parametrize("status", ["already_attempted_today", "ledger_changed_after_claim"])
+    def test_day_is_stopped_by_the_prior_outcome_for_both_carry_statuses(self, status, prior, expected):
+        script = _load_script()
+        for result_type in (p1.ProducerResult, p2.Mi5minsResult):
+            assert script.day_is_stopped(result_type(status=status, prior_outcome=prior)) is expected
+
+    def test_other_statuses_with_a_prior_outcome_do_not_stop_the_day(self):
+        script = _load_script()
+        for status in ("updated", "no_data", "invalid_data", "dry_run_would_fetch", "claimed_by_other", "ledger_unreadable"):
+            assert script.day_is_stopped(p1.ProducerResult(status=status, prior_outcome="rejected")) is False, status
+        for status in ("rejected", "fetch_failed"):
+            assert script.day_is_stopped(p1.ProducerResult(status=status)) is True, status
+
+    def test_ledger_changed_after_claim_with_a_stop_outcome_really_stops_the_second_endpoint(self, tmp_path, capsys, monkeypatch):
+        """端到端：第一端點認領後發現別的行程已寫入「rejected」→ 回 `ledger_changed_after_claim`（退出碼 2）＋第二端點不取數。"""
+        (tmp_path / NOTICE_FILENAME).write_text(NOTICE_REAL, encoding="utf-8")
+        real = p1.claim_taipei_day
+
+        def claim_then_someone_records_a_rejection(*a, **k):
+            ok = real(*a, **k)
+            append_ledger(LedgerEntry(taipei_day=DAY, attempted_at="x", outcome="rejected"), LEDGER_FILENAME_FMTQIK, cache_dir=tmp_path)
+            return ok
+        monkeypatch.setattr(p1, "claim_taipei_day", claim_then_someone_records_a_rejection)
+        h = Harness(tmp_path, first=FakeTransport(body=DEFAULT_BODY), second=FakeTransport(body=OHLC_BODY))
+        assert h.run() == 2 and (h.t1.gets, h.t2.gets) == (0, 0)
+        assert _statuses(capsys.readouterr().out) == ["status=ledger_changed_after_claim", "status=skipped_other_endpoint_stopped"]
+
+    def test_dropping_ledger_changed_after_claim_from_the_carry_set_is_detected(self, tmp_path):
+        """負控：把它從 `_CARRY_STATUSES` 拿掉 → 上面的端到端場景會讓第二端點被打到（原場景要求 0 次）。"""
+        mod = load_mutant("scripts/update_official_twse_cache.py", '_CARRY_STATUSES = frozenset({"already_attempted_today", "ledger_changed_after_claim"})',
+                          '_CARRY_STATUSES = frozenset({"already_attempted_today"})', name="cli_mutant_nocarry2")
+        try:
+            result = p1.ProducerResult(status="ledger_changed_after_claim", prior_outcome="rejected")
+            assert mod.day_is_stopped(result) is False                                              # 突變後不再視為已停；真模組為 True（上面的參數化測試已鎖）
+            assert _load_script().day_is_stopped(result) is True
+        finally:
+            drop_mutant("cli_mutant_nocarry2")
+
+
+def _outcomes_of(tmp_path, ledger_name: str) -> list[str]:
+    return [e.outcome for e in read_ledger(ledger_name, cache_dir=tmp_path).entries]
 
 
 class TestEndpointFailureSemanticsHaveTeeth:
@@ -774,7 +1051,7 @@ class TestEndpointFailureSemanticsHaveTeeth:
             drop_mutant("cli_mutant_swallow")
 
     def test_dropping_the_snapshot_step_is_detected(self, tmp_path):
-        mod = self._mutant("    if take_snapshot is not None and not args.dry_run and getattr(first, \"wrote_cache\", False) and first.taipei_day:\n",
+        mod = self._mutant("    if take_snapshot is not None and not args.dry_run and getattr(first, \"wrote_cache\", False) and first.as_of:\n",
                            "    if False:\n", "cli_mutant_nosnap")
         try:
             h = self._drive(mod, tmp_path, FakeTransport(body=DEFAULT_BODY), FakeTransport(body=OHLC_BODY))

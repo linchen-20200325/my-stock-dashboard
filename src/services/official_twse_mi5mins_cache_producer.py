@@ -26,8 +26,10 @@ FMTQIK 那支 producer 的**同層姊妹檔**（sibling）：同一套保守限�
 檔案（皆在 `data_cache/official/`；原文與中繼分開，與 FMTQIK 同格式）
 =====================================================================
 - 最新原文 `twse_mi5mins.body.json`（官方回應**原樣位元組**）、最新中繼 `twse_mi5mins.json`（schema `official-twse-mi5mins-cache/1`，不含原文）、帳本 `twse_mi5mins.attempts.json`。
-- **日快照（F，append-only、write-once）**：`twse_<端點>.snapshot.<台北日>.body.json`＝當日取得並通過解析的原文原樣位元組；平放日期入檔名、不開子目錄；
-  **既有日檔不得覆寫**（`write_bytes_once`）；延遲／缺日不補、不外推（沒取到那天就沒有那個檔）。FMTQIK 的日快照由 `snapshot_fmtqik_day` 在 CLI 取數成功後補寫（不動 FMTQIK producer）。
+- **日快照（F，append-only、write-once）**：`twse_<端點>.snapshot.<資料日 as_of>.body.json`＝通過解析的原文原樣位元組；檔名日期是**資料日 `as_of`**（解析後最後一列資料日），
+  **不是取數日**（B1 設計 c7434291201：`<as_of>.body.json`、「存在即跳過（冪等）、永不覆寫、缺日不補」；c7447813189 只把路徑改成平放、鍵未改）。
+  → 台股休市的平日取數日 ≠ `as_of`，同一份原文不會以不同日期重複寫入；既有日檔不得覆寫（`write_bytes_once`，第一次看到該資料日的原文＝PIT 的 first-seen），
+  平放日期入檔名、不開子目錄；延遲／缺日不補、不外推（沒取到那個資料日就沒有那個檔）。FMTQIK 的日快照由 `snapshot_fmtqik_day` 在 CLI 取數成功後補寫（不動 FMTQIK producer）。
 
 時鐘：核心 `_update` 不碰時鐘（`now` 由薄包裝取一次）。
 ⚠️ 據實限制：claim 只涵蓋同機同暫存目錄；跨 runner 只靠 workflow 的 `concurrency` 與「有開啟中資料 PR 就不取數」；兩檔寫入不是單一交易（讀取層以 sha256 比對判 invalid）；
@@ -159,14 +161,14 @@ def _current_utc() -> datetime:
     return datetime.now(timezone.utc)
 
 
-def snapshot_filename(stem: str, taipei_day: str) -> str:
-    """日快照檔名（平放、日期入檔名）：`twse_<stem>.snapshot.<YYYY-MM-DD>.body.json`。stem 不在白名單或日期格式不符＝ValueError。"""
+def snapshot_filename(stem: str, as_of: str) -> str:
+    """日快照檔名（平放、**資料日 `as_of`** 入檔名）：`twse_<stem>.snapshot.<YYYY-MM-DD>.body.json`。stem 不在白名單或日期格式不符＝ValueError。"""
     if stem not in _SNAPSHOT_STEMS:
         raise ValueError("unknown snapshot stem")
-    if not (isinstance(taipei_day, str) and len(taipei_day) == 10 and taipei_day[4] == "-" and taipei_day[7] == "-"
-            and taipei_day[:4].isascii() and taipei_day[:4].isdigit() and taipei_day[5:7].isdigit() and taipei_day[8:].isdigit()):
-        raise ValueError("taipei_day must be an ISO date string")
-    return f"twse_{stem}.snapshot.{taipei_day}.body.json"
+    if not (isinstance(as_of, str) and len(as_of) == 10 and as_of[4] == "-" and as_of[7] == "-"
+            and as_of[:4].isascii() and as_of[:4].isdigit() and as_of[5:7].isdigit() and as_of[8:].isdigit()):
+        raise ValueError("as_of must be an ISO date string")
+    return f"twse_{stem}.snapshot.{as_of}.body.json"
 
 
 def notice_attests_11755(notice_text: object) -> bool:
@@ -225,29 +227,29 @@ def _write_body_then_meta(body: bytes, meta: dict, cache_dir: object) -> str | N
     return None
 
 
-def _write_day_snapshot(stem: str, day_iso: str, body: bytes, cache_dir: object) -> str:
-    """日快照（write-once）。→ `SNAPSHOT_CREATED`／`SNAPSHOT_EXISTS`／`SNAPSHOT_FAILED`。永不覆寫既有日檔。"""
+def _write_day_snapshot(stem: str, as_of: str, body: bytes, cache_dir: object) -> str:
+    """日快照（write-once；檔名＝資料日 `as_of`）。→ `SNAPSHOT_CREATED`／`SNAPSHOT_EXISTS`／`SNAPSHOT_FAILED`。永不覆寫既有日檔。"""
     try:
-        created = write_bytes_once(body, snapshot_filename(stem, day_iso), cache_dir=cache_dir)
+        created = write_bytes_once(body, snapshot_filename(stem, as_of), cache_dir=cache_dir)
     except (OSError, ValueError):
         return SNAPSHOT_FAILED
     return SNAPSHOT_CREATED if created else SNAPSHOT_EXISTS
 
 
-def snapshot_fmtqik_day(taipei_day: str, *, cache_dir: object = None) -> str:
-    """把 FMTQIK 的**最新原文檔**補寫成當日日快照（write-once）。只在 CLI 確認「本輪 FMTQIK 取數並寫檔成功」後呼叫。
+def snapshot_fmtqik_day(as_of: str, *, cache_dir: object = None) -> str:
+    """把 FMTQIK 的**最新原文檔**補寫成「資料日 `as_of`」的日快照（write-once）。只在 CLI 確認「本輪 FMTQIK 取數並寫檔成功」後呼叫，`as_of` 取自該輪結果。
 
-    先驗：最新原文檔讀得到、最新中繼檔讀得到且 `body_sha256` 與原文重算相符；不符（含缺檔）→ `SNAPSHOT_SOURCE_INVALID`，**不寫**（fail closed；
-    不把可能是舊日的檔當成今天的快照）。日檔已存在 → `SNAPSHOT_EXISTS`（不覆寫）。寫入失敗 → `SNAPSHOT_FAILED`。"""
+    先驗：最新原文檔讀得到、最新中繼檔讀得到且 `body_sha256` 與原文重算相符、**中繼檔的 `as_of` 與傳入的 `as_of` 相同**；不符（含缺檔）→ `SNAPSHOT_SOURCE_INVALID`，
+    **不寫**（fail closed；不把可能是舊日的檔當成這個資料日的快照）。日檔已存在 → `SNAPSHOT_EXISTS`（不覆寫；休市平日取數日≠as_of 也走這條）。寫入失敗 → `SNAPSHOT_FAILED`。"""
     try:
-        name = snapshot_filename(SNAPSHOT_STEM_FMTQIK, taipei_day)
+        name = snapshot_filename(SNAPSHOT_STEM_FMTQIK, as_of)
     except ValueError:
         return SNAPSHOT_SOURCE_INVALID
     body = read_bytes_file(BODY_FILENAME_FMTQIK, cache_dir=cache_dir)
     meta = read_cache(CACHE_FILENAME_FMTQIK, cache_dir=cache_dir)
     if body.state != READ_OK or meta.state != READ_OK or not isinstance(body.data, bytes) or meta.data is None:
         return SNAPSHOT_SOURCE_INVALID
-    if meta.data.get("body_sha256") != hashlib.sha256(body.data).hexdigest():
+    if meta.data.get("body_sha256") != hashlib.sha256(body.data).hexdigest() or meta.data.get("as_of") != as_of:
         return SNAPSHOT_SOURCE_INVALID
     try:
         created = write_bytes_once(body.data, name, cache_dir=cache_dir)
@@ -357,7 +359,7 @@ def _update(moment: datetime, *, cache_dir: object, fetch: object, dry_run: bool
     if write_failed is not None:
         return Mi5minsResult(status=STATUS_CACHE_WRITE_FAILED, taipei_day=day_iso, attempted=True, outcome=OUTCOME_CACHE_WRITE_FAILED,
                              ledger_recorded=_record(OUTCOME_CACHE_WRITE_FAILED), reason=write_failed or None)
-    snapshot = _write_day_snapshot(SNAPSHOT_STEM_MI5MINS, day_iso, body, cache_dir)
+    snapshot = _write_day_snapshot(SNAPSHOT_STEM_MI5MINS, meta["as_of"], body, cache_dir)
     if snapshot == SNAPSHOT_FAILED:                          # 日快照寫不進去＝不宣稱成功（最新檔可能已更新；需人工看）
         return Mi5minsResult(status=STATUS_CACHE_WRITE_FAILED, taipei_day=day_iso, attempted=True, outcome=OUTCOME_CACHE_WRITE_FAILED,
                              wrote_cache=True, ledger_recorded=_record(OUTCOME_CACHE_WRITE_FAILED), reason=REASON_SNAPSHOT_WRITE_FAILED,
