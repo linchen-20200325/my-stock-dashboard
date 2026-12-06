@@ -6,6 +6,7 @@
 
 <!-- HANDOFF_HISTORY_INDEX:BEGIN lines=7-16,32-89,102-114,162-1723 archive=docs/archive/historical/HANDOFF_HISTORY_2026-11-12.md -->
 - 📦 **路徑索引（2026-12-06，STK-MEM-DEDUP；以逐字搬移為主；其中 4 段與 `docs/BACKLOG.md` 逐字相同者改為單行去重指標，實質去重毛 6,006 B／淨 4,803 B，其餘為搬移非去重）**：原 L7–L16、L32–L89、L102–L114、L162–L1723（main `e55d33f1`）已逐字搬至 `docs/archive/historical/HANDOFF_HISTORY_2026-11-12.md` 檔尾「2026-12-06 追加搬入」。**現行接手點仍在本檔末尾**（「2026-11-25 最新接手點」＋「2026-12-05 最新接手點」）；舊 `## 0. 短版交接`、2026-11-09 快照、DEC-103／DEC-126 必讀規則提示、2026-11-10～12-05 前各 Safe Handoff 皆在分冊（規則本文以 `PROJECT_RULES.md` 為準）。
+  - 📌 **歷史註記（2026-12-06；GPT #1199 c7454119349、AI2 轉達）**：分冊內原 L63「unresolved true Stop Gates」列所列 `CV1-DR-04` 為搬移前語句；**已調和**（讀序由 #1338 調和，無新增本人問題），現況見 `docs/BACKLOG.md` `CV1-DR-04` 列（merge 後同步義務另核，有則保留）。分冊內原 L247／L252 的舊讀序（`CLAUDE.md` §-2…→ `PROCESS.md`）與「最終回報 ≤5 行」皆為歷史，**不得當現行規則**；現行以 `PROJECT_RULES.md` 為準。
   - 原行範圍→分冊起始行（依原順序）：
     - 原 L7–L16 → 分冊 L1378–L1387
     - 原 L32–L89 → 分冊 L1393–L1450
