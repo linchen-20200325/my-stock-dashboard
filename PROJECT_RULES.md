@@ -12,18 +12,18 @@
 
 ### 0.1 位階（讀任何一條之前先讀）
 
-- **`CLAUDE.md`（資料完整性憲法）自稱「AI 協作的最高行為準則」，凌駕本檔全篇。** `PROCESS.md`（Core Protocol v2.0）同樣**不因本檔改變**。
-- 本檔只做**彙整與索引**：**不修改、不重新解釋** `CLAUDE.md` 或 `PROCESS.md` 任何一條；本檔與兩者牴觸時，**以 `CLAUDE.md` 為準**，並把牴觸登記到 `docs/BACKLOG.md` 第 4 節。
+- **本檔（`PROJECT_RULES.md`）是唯一現行規則本文**（STK-GOV-SINGLE-SOURCE；授權依據見本節末「授權依據」）。`CLAUDE.md` 只是平台自動注入的短入口，不含規則、不另列讀序，與本檔不一致以本檔為準；原 `PROCESS.md` 已併入本檔並刪除。**本檔內部位階**（編修組判定，非客戶明示，沿用至被推翻）：第 36 節（入口＋索引；不覆蓋產品藍圖、金融語意、資料權利、安全與既有 Gate）與第 37 節（派工與 Token 節流）同層——36 管入口與索引、37 管派工，不互相覆蓋；其下依序為 第 37 節（原 §-2／§-2.T）＞第 38 節（原 §-1.5）＞第 39 節（原 §-1）＞第 40／41 節（原 §0～§8）＞原 `PROCESS.md` 併入各節（§1→第 36 節、§2→第 39 節、§4→第 10 節、§3／§5→第 37 節；依其在 `PROCESS.md` 的原位階）＞本檔第 0～35 節其餘；第 25.1 節範圍＝第 0～41 節。
+- **舊引用讀法**：原 `CLAUDE.md`／`PROCESS.md` 的條文併入本檔時**不改語意**；舊引用（`CLAUDE.md` Governance Sync／§-2／§-2.T／§-1.5／§-1／§0～§8、`PROCESS.md` §1～§5）依第 38.7 節對照表與各節標題「原 …」換算為現行節號；歷史文件（`docs/DECISIONS.md`、`docs/archive/`、`docs/vnext/`、`docs/handoff/` 等）內的舊引用不改寫。本檔各節之間牴觸時依上列位階，並把牴觸登記到 `docs/BACKLOG.md` 第 4 節。
 - 本檔**不改變任何既有治理或產品裁示**。對既有裁示的任何變更，都需要一筆**新的客戶 Decision**（追加於 `docs/DECISIONS.md`）。
 - 本檔不帶憲法效力的新增條文：凡寫「規則」者，都附 DEC 編號或既有錨點；附不出來源的一律不寫。
-- 📌 **2026-10-29 補註（append-only；上文一字未改；決策者 客戶（DEC-109）＋AI 總管讀法（DEC-110 R16））**：完整 SSOT 位階（規範軸與事實軸兩條）見**第 25 節**；Conversation 不是 SSOT、GitHub 是 durable memory 見**第 26 節**。本補註不改變本節「`CLAUDE.md` 與 `PROCESS.md` 凌駕本檔」的位階。
-- 📌 **過渡聲明（STK-GOV-SINGLE-SOURCE B1；2026-12-06）**：第 36～41 節為 STK-GOV-SINGLE-SOURCE 待生效的單一本文（B1 加法）；B3 合併前不生效，與 `CLAUDE.md`／`PROCESS.md` 現行原文不一致時以現行原文為準；B3 以同一 PR 切換入口、位階並縮短 `CLAUDE.md`、刪 `PROCESS.md`。B3 合併前，現行唯一啟動入口仍＝`CLAUDE.md` Governance Sync，位階仍＝`CLAUDE.md`（§-2＞§-1.5＞§-1＞§0～§8）＞`PROCESS.md`＞`PROJECT_RULES.md`，上列各條不變。客戶核准依據：AI2 會話原文 #1199 c7449467520；GPT 轉記 c7440766371（「本規範併入上述唯一 PROJECT_RULES.md」）＋AI2 D1 c7448413955；不另開 DEC。
+- 📌 **2026-10-29 補註（append-only；上文一字未改；決策者 客戶（DEC-109）＋AI 總管讀法（DEC-110 R16））**：完整 SSOT 位階（規範軸與事實軸兩條）見**第 25 節**；Conversation 不是 SSOT、GitHub 是 durable memory 見**第 26 節**。
+- 📌 **授權依據（STK-GOV-SINGLE-SOURCE B3；2026-12-06）**：#1199 c7440766371（GPT 轉記：「本規範併入上述唯一 PROJECT_RULES.md」）、c7448108920（客戶：「對 那請執行」）、c7449467520（AI2 會話引述客戶原文；客戶本人收據 NV）；正式登錄：`docs/DECISIONS.md` DEC-__B3__（docs-only DEC）。
 
 ### 0.2 射程
 
 - **管**：專案 AI 怎麼查證、派工、停手、請示、稽核、交付、交接、落盤。
-- **不管**：畫面、文案、公式、門檻、資料契約的本文 —— 那些以 `CLAUDE.md` §1～§8、正式規格與客戶裁示為準。第 13 節只是**索引**。
-- **登記不構成動工授權**（`CLAUDE.md` §-1；DEC-002）：本檔任何一句都不得被讀成「可以主動找事做」。
+- **不管**：畫面、文案、公式、門檻、資料契約的本文 —— 那些以本檔第 40、41 節（原 `CLAUDE.md` §1～§8）、正式規格與客戶裁示為準。第 13 節只是**索引**。
+- **登記不構成動工授權**（第 39 節，原 §-1；DEC-002）：本檔任何一句都不得被讀成「可以主動找事做」。
 
 ### 0.3 五檔分工（Governance Truth＋共用專案知識；DEC-068）
 
@@ -39,7 +39,7 @@
 
 **Blueprint 指標**（2026-10-17 新增，DEC-057）：`docs/vnext/VNEXT_PRODUCT_BLUEPRINT.md` ＝ DEC-056 第 4 點「Blueprint：最終產品方向」的承載者（附 `docs/vnext/UI_AUDIT_2026-10-17.md`）。⚠️ 它**不是實作授權**、不帶 Decision 效力；其中線框與 `BP-DR-*` 未經客戶裁示前不得施工（DEC-003、DEC-057）；與上表五檔或 `CLAUDE.md` 牴觸時以後者為準；Blueprint 不列入上表。
 
-**上位與既有文件**：`CLAUDE.md`、`PROCESS.md`、`ARCHITECTURE.md`、`SPEC.md`、`STATE.md`、`docs/v2/spec/*`。
+**既有文件**：`ARCHITECTURE.md`、`SPEC.md`、`STATE.md`、`docs/v2/spec/*`（原 `CLAUDE.md`、`PROCESS.md` 已併入本檔第 36～41 節；`CLAUDE.md` 現為短入口）。
 **歷史全文**：分支 `claude/stock-dashboard-handoff-g9dtm0` 的 `HANDOFF.md`（約 5150 行，含舊待辦、等你答、逐字收錄的客戶裁示）—— **未刪除、未凍結宣告**；其中尚未遷入的待辦見 `docs/BACKLOG.md` `BL-MIGRATE-1` 📌 註。
 
 ### 0.4 GitHub 對話知識與第一版資料資格的保存／驗收（客戶 2026-11-06；DEC-143 已於 main 生效）
@@ -858,13 +858,13 @@ Scope Inflation Guard
 
 ## 第 25 節｜SSOT 位階（兩條軸；客戶 2026-10-29 DEC-109 二十九＋AI 總管 DEC-110 R16）
 
-> 客戶原文：「請正式建立 precedence。至少要讓新 session 不需要猜：哪份規格有效。」「若 repo 現有 constitution 有更高 precedence：遵守既有 constitution，並在其下整合。不得無聲覆寫更高階規則。」客戶建議序（PROJECT_RULES／permanent governance 第一）**置於既有憲法之下整合**（第 0.1 節：`CLAUDE.md`、`PROCESS.md` 凌駕本檔）。
+> 客戶原文：「請正式建立 precedence。至少要讓新 session 不需要猜：哪份規格有效。」「若 repo 現有 constitution 有更高 precedence：遵守既有 constitution，並在其下整合。不得無聲覆寫更高階規則。」客戶建議序（PROJECT_RULES／permanent governance 第一）**置於既有憲法之下整合**（第 0.1 節：既有憲法即原 `CLAUDE.md`、`PROCESS.md`，現已併入本檔第 36～41 節，位階依第 0.1 節）。
 
 ### 25.1 規範軸（「哪份規則／規格有效」）
 
-1. `CLAUDE.md`（內部 §-2 > §-1.5（v3 現行）> §-1 > §0～§8）
-2. `PROCESS.md`
-3. `PROJECT_RULES.md`＋`docs/governance/*`（例 `MODEL_EFFORT_POLICY_2026-10-25.md`、`UI_VISUAL_FIDELITY_GATE.md`）
+1. `PROJECT_RULES.md` 第 36～41 節（內部順序依第 0.1 節；原 `CLAUDE.md`：第 37 節〔原 §-2〕> 第 38 節〔原 §-1.5，v3 現行〕> 第 39 節〔原 §-1〕> 第 40／41 節〔原 §0～§8〕）
+2. 原 `PROCESS.md` 併入各節（§1→第 36 節、§2→第 39 節、§4→第 10 節、§3／§5→第 37 節；依其原位階）
+3. `PROJECT_RULES.md` 第 0～35 節其餘＋`docs/governance/*`（例 `MODEL_EFFORT_POLICY_2026-10-25.md`、`UI_VISUAL_FIDELITY_GATE.md`）
 4. 最新有效 DEC（`docs/DECISIONS.md`；**客戶 DEC > AI 總管內部 DEC**；被取代者看條頭 📌 與第 5 節取代鏈）
 5. 正式契約／Visual SSOT：Phase 1 新文件（Presentation Contract、Decision Digest Contract、One AI Brain Boundary、Migration Plan、Supersede Map）＋D2.5 A／B／C 規格（`docs/vnext/NEWUI_D25_{A,B,C}_*.md`；與 Phase 1 契約衝突時以 Phase 1 契約為準）＋核准 blueprint（`docs/vnext/d25_wireframes/*.html`）。⚠️ **用語區分**：小寫 **blueprint**＝DEC-092 核准的 d25 mockup（`docs/vnext/d25_wireframes/*.html`），是 **Visual SSOT**（視覺驗收基準）；大寫 **Blueprint**＝產品方向文件 `docs/vnext/VNEXT_PRODUCT_BLUEPRINT.md`（DEC-056 第 4 點／DEC-057；最終產品方向，非實作授權、非視覺規格）。產品方向相關工作讀 Blueprint；視覺／呈現依 blueprint 與 Presentation Contract。
    - 📌 **2026-11-12 補註 R1（第 5 點原文一字未刪未改；有意識的政策變更，不是漏刪；決策者 客戶，D4 裁示＋DEC-142／DEC-146）**：**New UI2 正式契約**＝ `docs/vnext/NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md`（**語意／規則**）＋ DEC-142／DEC-146 五頁導覽與 `docs/vnext/NEWUI2_TOP_FIVE_APPROVED_VISUAL_AND_SAFETY_GATE_2026-11-07.md`（**版型**）。上列 Legacy Presentation Contract（`PRESENTATION_CONTRACT_vNext_2026-10-29.md`）、D2.5 A／B／C 規格與 d25 blueprint（`docs/vnext/d25_wireframes/*.html`）屬 **Legacy New UI 歷史／參考**，**不再是 New UI2 的施工或視覺驗收基準**；第 5 點其餘 Phase 1 文件（Decision Digest Contract、One AI Brain Boundary、Migration Plan、Supersede Map）地位本註不變。兩邊理由：舊列在 2026-10-29 時是唯一正式契約（成立）；其後 DEC-128 起的 Active Contract 與 DEC-142／146 五頁導覽＋Top-Five Gate 已接手 New UI2 的語意與版型，續列為第 5 層會讓新 session 依舊版型施工。來源：客戶 2026-11-12 正式裁示（客戶回覆「我同意」；內容轉錄自總派工 §六）；DECISIONS 正式登錄：DEC-172（#1152 合併後補登）。
@@ -881,11 +881,11 @@ GitHub 實況 > code／tests 實際輸出 > 正式文件 > `docs/HANDOFF.md` > `
 
 - 規範軸 PROJECT_STATE > HANDOFF（知識摘要的效力高於索引）；事實軸 HANDOFF > PROJECT_STATE（熱狀態快照較新）。兩者回答不同問題，**不牴觸**。
 - 呈現衝突：舊 helper／test／wireframe 的呈現要求 vs Presentation Contract → 以 Presentation Contract＋blueprint 為準；資料／投資／安全仍取較嚴（第 19.11 節補註）。**客戶 DEC 的呈現裁示**只有在 DEC-109 或同日前序指示（客戶 2026-10-29T15:18Z）**明確點名**處才被取代；其餘一律「**維持＋列入該頁 phase 線框待拍板**」（Presentation Contract §22），⛔ 以 AI 總管讀法推翻（2026-10-29 第二輪 QA 總管裁定；本句為本 PR 內撰寫之文字，直接改寫）。
-- ✅ **已調和（CV1-DR-04；#1338 已改現行 `PROCESS.md` §1，c7440766371）**：新 session 依第 15 節五檔清單＋`CLAUDE.md` Governance Sync 入口；現行 `PROCESS.md` §1 為 GitHub-first 五步讀序，`STATE.md` 只作歷史／相容來源、不得刪除。原「已知未調和」兩行（含 2026-11-12 補註）逐字存 [分冊 L118–L119](docs/archive/historical/CLAUDE_HISTORY_2026-11-12.md#claude-hist-u4-1)
+- ✅ **已調和（CV1-DR-04；#1338 已改現行 `PROCESS.md` §1，c7440766371）**：新 session 依第 15 節五檔清單＋第 36 節入口；現行第 36.3 節（原 `PROCESS.md` §1）為 GitHub-first 五步讀序，`STATE.md` 只作歷史／相容來源、不得刪除。原「已知未調和」兩行（含 2026-11-12 補註）舊原文：Git 歷史 `0ccec1a1:docs/archive/historical/CLAUDE_HISTORY_2026-11-12.md` L118–L119
 
 > 📌 **2026-11-12 客戶裁示 D2～D5 索引（註記；不改第 25.1～25.3 節既有條文語意；有意識的政策變更，不是漏刪；決策者 客戶）**。來源：客戶 2026-11-12 正式裁示（客戶回覆「我同意」；內容轉錄自總派工 §六）；DECISIONS 正式登錄：DEC-172（#1152 合併後補登）。
 >
-> - **D2 讀序（GitHub-first＋五檔 SSOT；現行＝事實查核優先序，Claude 啟動入口見 `CLAUDE.md` Governance Sync，c7439095791）**：① 即時 GitHub main／Open PR／Issue／CI／branches → ② 現行高位階治理（`CLAUDE.md`、`PROCESS.md`、本檔）與相關正式契約 → ③ 五檔 SSOT 中與本任務相關的最新有效部分 → ④ 最新 handoff → ⑤ 必要時才查歷史與原始 Decision。`STATE.md` 保留作歷史／相容來源，不得刪除（現行 `PROCESS.md` §1；其取代前原文見[分冊 L85–L87](docs/archive/historical/CLAUDE_HISTORY_2026-11-12.md#claude-hist-u3-2)）。與第 15 節第 3 點、第 25.2 節事實軸同向。本行取代前原文：[分冊 L126–L126](docs/archive/historical/CLAUDE_HISTORY_2026-11-12.md#claude-hist-u4-2)
+> - **D2 讀序（GitHub-first＋五檔 SSOT；現行＝事實查核優先序，Claude 啟動入口見第 36 節，c7439095791）**：① 即時 GitHub main／Open PR／Issue／CI／branches → ② 現行高位階治理（本檔與短 `CLAUDE.md` 入口）與相關正式契約 → ③ 五檔 SSOT 中與本任務相關的最新有效部分 → ④ 最新 handoff → ⑤ 必要時才查歷史與原始 Decision。`STATE.md` 保留作歷史／相容來源，不得刪除（現行第 36.3 節；其取代前原文：Git 歷史 `0ccec1a1:docs/archive/historical/CLAUDE_HISTORY_2026-11-12.md` L85–L87）。與第 15 節第 3 點、第 25.2 節事實軸同向。本行取代前原文：Git 歷史 `0ccec1a1:docs/archive/historical/CLAUDE_HISTORY_2026-11-12.md` L126
 > - **D3 決策來源分類**：有可追溯原文的直接裁示才記為**客戶 Decision**；Issue 轉錄／AI 摘要／AI 研究**不得擴大原授權**，須標來源與範圍；無法確認原始裁示者標 **NOT VERIFIED**；AI 推薦與客戶已批准**分開記**。DEC-155、DEC-158～171 依來源與合併狀態**逐項查核**，不因編號新就推翻未被取代的規範（與第 25.1 節第 4 點「客戶 DEC > AI 總管內部 DEC」同向）。
 > - **D4 CI 與視覺 Gate**：`ui2-browser-gate` 是否為 required check **必須實查**，無權限者標 **NOT VERIFIED**；確認前**不得**以 CI 成功取代 required-check 設定證據、**不得**降低門檻、**不得**自行解除 `UI_VISUAL_FIDELITY_GATE`；New UI2 視覺驗收以最新正式五頁契約（DEC-142／146＋Top-Five Gate，見第 25.1 節第 5 點 R1 補註）為準；既有 Stage Gate 未解除者 **HOLD**。
 > - **D5 文件重整路線**：A 修正入口 → B 建立新骨架 → 分批 C 安全遷移；歷史 Decision、不可逆資料、Git 歷史**不得刪改**；「新增目錄方向已同意」≠「既有文件已准搬移」。
@@ -1064,21 +1064,19 @@ GitHub 實況 > code／tests 實際輸出 > 正式文件 > `docs/HANDOFF.md` > `
 
 ## 第 36 節｜管理、角色→條款、驗收與日常執行（原 Governance Sync V1.0｜2026-12-05；原 PROCESS §1；原第 35.2 節驗收部分）
 
-> **過渡聲明**：第 36～41 節為 STK-GOV-SINGLE-SOURCE 待生效的單一本文（B1 加法）；B3 合併前不生效，與 `CLAUDE.md`／`PROCESS.md` 現行原文不一致時以現行原文為準；B3 以同一 PR 切換入口、位階並縮短 `CLAUDE.md`、刪 `PROCESS.md`。B3 合併前，現行唯一啟動入口仍＝`CLAUDE.md` Governance Sync；下列「唯一啟動入口」「位階」皆指 B3 生效後。
+> 第 36～41 節（原 `CLAUDE.md` Governance Sync／§-2／§-1.5／§-1／§0～§8 與原 `PROCESS.md`）自 STK-GOV-SINGLE-SOURCE B3 起為現行唯一規則本文；位階見第 0.1 節，舊引用讀法見第 0.1 節與第 38.7 節。
 >
-> **B3 生效後位階（預列；B3 合併前不生效；編修組判定，非客戶明示，沿用至被推翻）**：保留既有相對順序不變——第 36 節（入口＋索引；不覆蓋產品藍圖、金融語意、資料權利、安全與既有 Gate）→ 第 37 節（原 §-2／§-2.T）＞第 38 節（原 §-1.5）＞第 39 節（原 §-1）＞第 40／41 節（原 §0～§8）＞原 `PROCESS.md` 併入各節（`PROCESS.md` §1→第 36 節、§2→第 39 節、§4→第 10 節、§3／§5→第 37 節；依其在 `PROCESS.md` 的原位階）＞本檔第 0～35 節其餘；第 25.1 範圍屆時一律寫第 0～41 節。
->
-> 本節是全部 Claude 角色**B3 生效後之唯一啟動入口**（短 `CLAUDE.md`、`docs/HANDOFF.md` 與本檔其他啟動段只指向這裡，不另列讀序）；與本檔第 37 節（Token 節流與防無效循環）併讀。**不覆蓋產品藍圖、金融語意、資料權利、安全與既有 Gate。** 裁示原文只在 #1199（`https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-<ID>`）；下列每條只列「規則一句＋權威出處 comment ID」，同一有效規則只一處原文、其餘指向，歷史留言不作執行指令。設立索引 c7437782067；股票產品藍圖基底 HOT／HANDOFF r16 c7409177475。
+> 本節是全部 Claude 角色**唯一啟動入口**（短 `CLAUDE.md`、`docs/HANDOFF.md` 與本檔其他啟動段只指向這裡，不另列讀序）；與本檔第 37.9 節（Token 節流與防無效循環）併讀。**不覆蓋產品藍圖、金融語意、資料權利、安全與既有 Gate。** 裁示原文只在 #1199（`https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-<ID>`）；下列每條只列「規則一句＋權威出處 comment ID」，同一有效規則只一處原文、其餘指向，歷史留言不作執行指令。設立索引 c7437782067；股票產品藍圖基底 HOT／HANDOFF r16 c7409177475。
 
 ### 36.1 共用必讀底線與治理指紋（原 Governance Sync「共用必讀底線」）
 
-- **共用必讀底線（全部 Claude 角色）**：本節＋本檔第 37 節（Token 節流與防無效循環）＋本檔第 40 節 §1＋自己角色在 36.2 表列的條款。新會話、規則版本變更、有疑義或涉安全／授權時，重讀 #1199 適用原件，不能用摘要代替授權；版本未變且上下文有效時不重複讀全文（c7440766371）。平台自動注入的 `CLAUDE.md` 是會話啟動時的版本；派工單有附治理指紋（最後修改 `CLAUDE.md`／`PROJECT_RULES.md` 的 main commit）時，在途會話若與本地不同，先 `git fetch`，並從 origin/main 重讀本節與自己角色條款，不依注入舊版行事（c7440766371：規則指紋與程式 HEAD 分開記、版本變更時重讀）。
+- **共用必讀底線（全部 Claude 角色）**：本節＋本檔第 37.9 節（Token 節流與防無效循環）＋本檔第 40 節 §1＋自己角色在 36.2 表列的條款。新會話、規則版本變更、有疑義或涉安全／授權時，重讀 #1199 適用原件，不能用摘要代替授權；版本未變且上下文有效時不重複讀全文（c7440766371）。平台自動注入的 `CLAUDE.md` 是會話啟動時的版本；派工單有附治理指紋（最後修改 `CLAUDE.md`／`PROJECT_RULES.md` 的 main commit）時，在途會話若與本地不同，先 `git fetch`，並從 origin/main 重讀本節與自己角色條款，不依注入舊版行事（c7440766371：規則指紋與程式 HEAD 分開記、版本變更時重讀）。
 
 ### 36.2 角色→必要條款（原 Governance Sync「角色→必要條款」）
 
 **角色→必要條款**（節名以本 repo 實際存在者為準；查無者一律「依派工單」；c7440766371）
 
-| 角色 | 必讀（本節與本檔第 37 節 Token 節流之外） |
+| 角色 | 必讀（本節與本檔第 37.9 節 Token 節流之外） |
 |---|---|
 | GPT | 不在 repo 啟動；讀產品與裁決（#1199） |
 | AI2 | 本檔第 37 節（派工與複驗；規劃、核准與平行施工）、本檔第 38 節（請示邊界；A-6）、本檔第 39 節（動工閘門與 GC 範圍；判定 3）、判定 8 見本檔第 38 節與第 41 節 8.4、本檔第 10 節／第 31.2 節、`docs/DECISIONS.md`（按任務 ID／DEC 號查需要條目，不讀全檔）、#1199（自上次已讀留言 ID 之後的差額；c7440766371 按需讀取）。 |
@@ -1136,11 +1134,11 @@ GitHub 實況 > code／tests 實際輸出 > 正式文件 > `docs/HANDOFF.md` > `
 
 - **窗口與換窗**（c7439095791）：GPT＝客戶唯一窗口與產品總管；Claude 總管＝工程規劃、派工、施工、CI 監看。超出原授權、金融語意、權利、安全、費用、部署或正式 Gate 的保留事項仍升級 GPT／客戶。上下文有效時原地接續；僅上下文失效、反覆誤用已核規則或工具會話不可恢復時才依交接機制換窗。
 - **換窗與壓縮**（c7439171240、c7439095791）：階段任務完成不對客戶輸出提醒，也不提醒客戶執行 `/compact`；上下文有效則原地接續，僅上下文失效、反覆誤用已核規則或工具會話不可恢復時，依交接機制安全換窗，保留未推送成果與未結義務（`/compact` 本身屬內部維護，細則見本檔第 3 節）。
-- **換窗觸發唯一落點＝本條**；換窗**機制**（交接步驟、提示語骨架）見本檔第 32 節。本檔第 11、22、32、33 節對觸發條件的其他敘述依其原文；其與本條的關係（含「預判性觸發」與本條「不提醒」）待 AI2 判斷（未驗證）。
+- **換窗觸發唯一落點＝本條**；換窗**機制**（交接步驟、提示語骨架）見本檔第 32 節。本檔第 11、32 節對觸發條件的其他敘述依其原文（第 22、33 節已併入本條與第 32 節）；其與本條的關係（含「預判性觸發」與本條「不提醒」）待 AI2 判斷（未驗證）。
 
 ### 36.12 靜默（指標；原 Governance Sync「靜默」）
 
-- **靜默**（c7439171240、c7440566301）：**唯一本文在本檔第 3 節（出聲例外）**，本節不重述。下列三子句均在本檔第 3 節：①「平台強制工具卡不可控，可控文字一律不輸出」；②禁止清單：客戶未主動查詢且無真正需本人回答／操作的問題時，不發可見的 ACK、完成報告、進度、計畫、等待、CI／QA／PR 狀態或「不需回覆」「繼續執行」訊息；③「必要證據寫原 SSOT／PR 或內部通道（send_message）」。只在真正需本人回答／操作或依法／平台必須通知時出聲；出聲例外（平台強制；緊急安全／權利／資料風險；DEC-073 Effort Gate；依法或平台必須通知）以本檔第 3 節為準，出處 c7439171240、c7440566301。工程真正要提問先找 AI2。
+- **靜默**（c7439171240、c7440566301）：**唯一本文在本檔第 3 節（出聲例外）**，本節不重述。下列三子句均在本檔第 3 節：①「平台強制工具卡不可控，可控文字一律不輸出」；②禁止清單：客戶未主動查詢且無真正需本人回答／操作的問題時，不發可見的 ACK、完成報告、進度、計畫、等待、CI／QA／PR 狀態或「不需回覆」「繼續執行」訊息；③「必要證據寫原 SSOT／PR 或內部通道（send_message）」。只在真正需本人回答／操作或依法／平台必須通知時出聲；出聲例外以本檔第 3 節為準，出處 c7439171240、c7440566301。工程真正要提問先找 AI2。
 
 ### 36.13 自主（原 Governance Sync「自主」）
 
@@ -1198,6 +1196,7 @@ GitHub 實況 > code／tests 實際輸出 > 正式文件 > `docs/HANDOFF.md` > `
 
 - **三步法**：先唯讀 Explore，再提出 3 句話 Plan，逐條取得適用核准才 Execute。簡單任務由總管直接施工；複雜任務的探索與實作派給對應執行者，發回原執行者續做亦屬派工（37.2）。具名 writer、原檔界及非作者要求優先。
 - **逐條分流**：AI2 先按問題 ID／別名、有效答覆及精確版本查證。原契約內可逆工程由 AI2 裁決及安排，Plan 仍須獨立 QA 核准才可實作；實作者不得驗收自己，調查與稽核依 37.3 規則 3、4、6 多角度獨立複驗。適用的既有裁示可直接接續。[自主裁決與具名 Gate](https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7431817051)；AI2 對原授權內工程問題負閉環解阻責任、已答不重上拋（c7439063434；查重規則見本檔第 36 節「記憶分工」）。
+- **保留事項**（原 PROCESS §3「保留事項」）：依本檔第 38.4 節（原 §-1.5.A-4），以客戶能回答的業務語言逐項分流，送客戶時附總管推薦方案；重大藍圖、跨域契約或超工程權限送 GPT；要問客戶的事一律由 GPT 一次提出，先查已答（c7439171240、c7439366988）；依法或平台必須通知／確認者仍遵守，緊急安全／權利／資料風險立即停受影響線（c7439171240、c7439346657），工程角色不直接向客戶提問。業務定義／金融語意、改源與權利、不可逆操作、第 41 節 8.4 步驟 4 擴大重構範圍及新布局走各自原 Gate；適用的 UI 線框須先核准，成品仍由客戶最終業務驗收。
 
 ### 37.5 並行與隔離（原 PROCESS §3 並行與隔離；原 §-1.5 第一條 2）
 
@@ -1604,6 +1603,24 @@ AI 總管不寫死硬編碼目錄，但必須嚴格遵循 「依題目動態歸�
 
 | 舊稱謂 | 內容 | 現行落點 |
 |---|---|---|
+| **族〇：原 `CLAUDE.md`／`PROCESS.md` 節級稱謂（B3 起兩檔已併入本檔；`CLAUDE.md` 現為短入口、`PROCESS.md` 已刪）** | | |
+| Governance Sync V1.0 | 共用必讀、角色→條款、驗收、Work 職責、五線、靜默、自主、記憶分工、回報 | 第 36 節 |
+| §-2（規則 1～6、實證、與既有條文關係） | AI 總管與執行分工 | 第 37.1～37.3 節 |
+| §-2.T | 永久 Token 節流與防無效循環 | 第 37.9 節 |
+| §-1.5 | 客戶交付模式（v1、v3、A～G） | 第 38 節（下列各族對照） |
+| §-1 | 動工閘門／工作準則 | 第 39 節 |
+| §0 | 填寫紀錄 | 歷史紀錄，不成現行規則 |
+| §1／§1.A | Fail Loud, Never Fake／v3 §02 四條 | 第 40 節 §1／§1.A |
+| §2.1～§2.4 | SSOT、Provenance、Point-in-Time、Freshness | 第 40 節 §2.x |
+| §3.1～§3.4 | 邊界契約、範圍檢查、反捏造、統計異常 | 第 40 節 §3.x |
+| §4.1～§4.6 | 量綱、不變量、對帳、數值穩定、時序、邊界 | 第 40 節 §4.x |
+| §5／§6／§7 | 流程層／AI 自審清單／新功能動工前對齊 | 第 40 節 §5／§6／§7 |
+| §8.1～§8.5（含 8.2.A.x） | 架構先行、分層與依賴硬規則、例外與待修、灰色地帶、盤點、收尾 | 第 41 節 8.x |
+| `PROCESS.md` §1 | 狀態與記憶管理（讀序、換窗與壓縮） | 第 36.3、36.11 節 |
+| `PROCESS.md` §2 | 動工前大掃除 | 第 39.5 節 |
+| `PROCESS.md` §3 | 規劃與多線程（三步法、逐條分流、保留事項、並行與隔離、預宣告 Fallback） | 第 37.4～37.6 節 |
+| `PROCESS.md` §4 | 鋼鐵自省與交付（四段報告、PR 規範） | 第 10 節、第 37.7 節 |
+| `PROCESS.md` §5 | 卡關救援（Anti-Loop） | 第 37.8 節 |
 | **族一：v1 條號與 v3 條號** | | |
 | v1 前言（角色定位） | 客戶只驗收成品與提供業務回饋、不參與底層技術修補 | 38.1；38.3（C6）；v3 §00 → 38.2 |
 | v1 第一條 | 虛擬公司標準作業流程（內部閉環三步） | 38.3；v3 對應 §00 團隊編制＋§01＋§04 → 38.2 |
