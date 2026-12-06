@@ -33,8 +33,6 @@ from shared.dividend_frequency import (
     PAY_FREQ_SEMIANNUAL_MIN,
 )
 
-_MONTH_LABELS = [f'{m}月' for m in range(1, 13)]
-
 
 def classify_pay_frequency(n_payments) -> str:
     """近 1 年配息次數 → 頻率標籤。門檻走 shared/dividend_frequency SSOT。"""
