@@ -141,11 +141,22 @@ def test_supersede_map_and_project_rules_section_30_are_wired():
     sec = pr[pr.index("## 第 30 節｜"):]
     for n in range(1, 10):
         assert f"\n{n}. **" in sec, n
-    assert ACTIVE_NAME in sec and "PROVISIONAL" in sec
-    # §24.2 舊判準：原文保留 + 刪除線 + 指向 DEC-128
-    assert "~~第一屏三層答不出＝FAIL（客戶原文）~~" in pr
-    i = pr.index("~~第一屏三層答不出＝FAIL（客戶原文）~~")
-    assert "DEC-128" in pr[i:i + 400]
+    sec30 = pr[pr.index("## 第 30 節｜"):pr.index("## 第 31 節｜")]
+    assert ACTIVE_NAME in sec30
+    # DEC-130 後 (a)(b)(c) 已升正式 Active：第 30 節現行本文以 DEC-130 為據，不得再出現 PROVISIONAL（含劃線；防復活）
+    assert "DEC-130" in sec30
+    assert "PROVISIONAL" not in sec30
+    # §24.2 舊判準：單一來源取代制後只留「現行讀法」——不得再被當成現行規則復活：
+    # 舊句仍在（限定為 Legacy／已被 DEC-128 取代）、不得退回劃線舊文，
+    # 且其後 400 字內須同時點明 DEC-128、「不是現行規則」、Legacy 與 Active Contract。
+    old = "第一屏三層答不出＝FAIL（客戶原文）"
+    assert old in pr and f"~~{old}~~" not in pr
+    i = pr.index(old)
+    near = pr[i:i + 400]
+    assert "DEC-128" in near
+    assert "不是現行規則" in near
+    assert "Legacy" in near
+    assert "NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md" in near
 
 
 # ---------------------------------------------------------------- (iii) 橫幅
