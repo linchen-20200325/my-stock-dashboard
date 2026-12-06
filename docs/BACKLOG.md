@@ -3255,12 +3255,17 @@
 | #1310 | `021fa0b0` | 2026-12-03 | O-1a：大盤當日資料——承接 #1307＋整合 main＋L1 Y1／Y2／429 加固（相對 #1307 守衛零放寬） |
 | #1312 | `c5c7039a` | 2026-12-05 | M6：OneBrain Topic Lens Contract v0＋大盤 Lens 隔離構件（零 caller） |
 | #1314 | `6581bce8` | 2026-12-05 | P1-S1：官方 11672 FMTQIK 取得→存檔→讀取（producer／store／fact；dispatch-only；零 GET；不含 UI2 接線） |
-| STK-TWSE-OPENAPI-AUTO-BUILD | PR／head 以 LIVE 為準 | 2026-12-05 | 別名 STK-11672-AUTO-RIGHTS／STK-TWSE-OPENAPI-AUTO｜11672 FMTQIK＋11755 MI_5MINS_HIST 每日取得（PR1）＋獨立 merge workflow（PR2）｜writer B1｜授權：DEC-231、c7434660054、c7436810446、c7438295884｜設計裁量與最終差額：c7447828853、c7447841335、c7447849480；11755 顯名證據 c7447887080｜狀態：HOLD 僅限受拒動作 c7442258147，待客戶於 B1 原會話放行；產品方案已答不重問（未結義務；本列只寫索引；AI2 授權新增，#1340） |
 | #1316 | `6206da48` | 2026-12-05 | STK-PMI-NOTICE：新增台灣製造業 PMI 資料顯名 NOTICE（dataset 6100） |
 | #1317 | `0923d45b` | 2026-12-05 | STK-P1-PMI-PRODUCER：6100 PMI 官方快取 parser／store／producer／reader（無 HTTP） |
 
 > ↳ 註記（📌 狀態更新，有意識的更新，不是漏刪；2026-12-05；決策者：治理 writer〔事實更新〕；既有列原文未改）：本檔 2026-11-25 段的 `GOV-DEC226-SYNC`／`GOV-HANDOFF-1125` 兩列寫「隨 #1274 提出、待合併」——**#1274 已於 2026-11-27 合併（`cb11dedb`）**，該兩列的「待完成」字樣降為歷史。同日期列的 `UI2-DATA-ITEMS-STALE-UNKNOWN` 已入庫（#1273→`f1be8cd3`）原註記不變。
 > ↳ 註記（同上）：**#1268**（OneBrain 持股 FAKE 示範 Stage2 A1 tests-only）與 **#1278**（G-F4 K2 `decision_digest.v2` tests-only 原型）於 2026-11-28（UTC）以 **closed／未合併**（`merged=false`）收口（#1268 closed_at 06:55:58Z；#1278 06:56:05Z）；舊段「仍 Draft」字樣降為歷史；關閉原因 GitHub API 不載，**本檔不推測（NV）**。
+
+### A-2. 未結義務索引（非已合併 PR；未完成，日期欄不填 merged_at）
+
+| 任務 ID | PR／head | 狀態 | 內容 |
+|---|---|---|---|
+| STK-TWSE-OPENAPI-AUTO-BUILD | —（任務索引，非 PR 列） | 未結（HOLD；非 merged） | 別名 STK-11672-AUTO-RIGHTS／STK-TWSE-OPENAPI-AUTO｜11672 FMTQIK＋11755 MI_5MINS_HIST 每日取得（PR1）＋獨立 merge workflow（PR2）｜writer B1｜授權：DEC-231、c7434660054、c7436810446、c7438295884｜設計裁量與最終差額：c7447828853、c7447841335、c7447849480；11755 顯名證據 c7447887080｜狀態：HOLD 僅限受拒動作 c7442258147，待客戶於 B1 原會話放行；產品方案已答不重問（未結義務；本列只寫索引；AI2 授權新增，#1340） |
 
 ### B. 撰寫時仍為 open Draft 的 PR（時點快照，head 會前進，以 GitHub 為準；全部未合併、非 merge 授權）
 
