@@ -129,3 +129,46 @@ def test_all_factors_missing_still_none():
     assert not pd.isna(_score["HAS"])       # 2/2 → 進榜
     # NONE 是「全無資料」(非「有部分但不足過半」)→ 不計入涵蓋門檻提示數
     assert "涵蓋" not in note
+
+
+# ── 數值斷言（STK-TESTGAP-1206／BACKLOG DEC178-QB2-MUTATION-SURVIVOR-DENOM）──────
+# 上方單因子測試只斷言「排序／有無分數」，不釘「分母 = 有資料的因子數」的數值；
+# 若有人把 `sum(_present) / len(_present)` 的分母改成 `max(len(_present), 2)`，
+# 單因子股的綜合分會被腰斬而排序不變 → 上面的測試全綠（mutation 存活）。
+# 以下只新增數值斷言，不改上方任何既有斷言。
+def _composite_by_code(df):
+    return {r["代碼"]: r["綜合分"] for _, r in df.iterrows()}
+
+
+def test_single_ticked_factor_composite_equals_factor_percentile_value():
+    """只勾 1 因子：綜合分 = 該因子百分位分本身（分母 = 1），不是被除以 2 的一半。
+
+    eps [1, 9, 5]：百分位 rank(pct)*100 → A=33.3、C=66.7、B=100.0。
+    """
+    df, _ = composite_rank_candidates(_surv(["A", "B", "C"], [1, 9, 5]), factors=["eps_high"])
+    _s = _composite_by_code(df)
+    assert _s == {"A": 33.3, "B": 100.0, "C": 66.7}
+
+
+def test_unscanned_factor_single_present_composite_is_not_halved():
+    """勾 eps+shortage、shortage 未掃：只有 eps 一個有效因子 → 綜合分 = eps 百分位分（分母 = 1）。
+
+    eps [3, 1]：A=100.0、B=50.0。分母若被誤抬為 2，會變成 50.0 / 25.0。
+    """
+    df, _ = composite_rank_candidates(
+        _surv(["A", "B"], [3, 1]), factors=["eps_high", "shortage"], shortage_rows=None)
+    assert _composite_by_code(df) == {"A": 100.0, "B": 50.0}
+
+
+def test_two_of_two_composite_is_mean_of_two_percentiles():
+    """對照組：兩因子都有 → 綜合分 = 兩百分位分平均（分母 = 2）。
+
+    pe_low：A(PE 8) 較低較好 → 100.0、B(PE 30) → 50.0；rs：A(1.0)=50.0、B(2.0)=100.0；
+    兩檔平均皆 75.0。證明『分母 = 有資料因子數』在 n=1、n=2 兩端都成立。
+    """
+    df, _ = composite_rank_candidates(
+        _surv(["A", "B"]),
+        factors=["pe_low", "rs_leader"],
+        pe_map={"A": 8, "B": 30},
+        rs_rows=[{"代碼": "A", "RS(σ)": 1.0}, {"代碼": "B", "RS(σ)": 2.0}])
+    assert _composite_by_code(df) == {"A": 75.0, "B": 75.0}
