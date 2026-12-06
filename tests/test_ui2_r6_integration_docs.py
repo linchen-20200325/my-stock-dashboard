@@ -57,3 +57,31 @@ def test_annotated_docs_carry_r6_marker_and_keep_original():
         t = _t(n)
         assert m in t, n
         assert "不放行" in t or "未定" in t or "不宣稱" in t or "歷史" in t, n
+
+
+# ── O-1359 M1：釘住三個核心宣稱（突變時轉紅）──────────────────────────────────
+import re
+
+
+def test_sec13_pins_core_claims():
+    s = _sec13()
+    for m in (
+        "全站完整健康唯一集中於「資料與設定」",
+        "不得因 UI 簡化、五頁整併、OneBrain 或去重而取消、分散完整診斷或降級",
+        "設定／資料頁無投資 AI",
+        "本檔仍是唯一的 Active presentation contract",
+        "不宣稱既有 UI 已變更",
+        "避免橫捲",
+        "AI2 裁示",
+    ):
+        assert m in s, m
+    assert not re.search(r"已(獲)?放行|放行了|已實作|宣稱(既有 )?UI 已(變更|實作)(?!.*不)", s.replace("不宣稱既有 UI 已變更", ""))
+    assert "第二份 Active" not in s.replace("不並存第二份 Active", "")
+
+
+def test_annotated_docs_note_itself_says_no_gate_release():
+    for n in ("NEWUI2_MIGRATION_CUTOVER_CONTRACT_2026-11-02.md", "FINAL_UI_CONTRACT_FREEZE_2026-11-02.md",
+              "NEWUI2_WIREFRAMES_2026-11-02.md", "NEWUI2_MOBILE_DRAWER_NAV_CONTRACT_2026-11-04.md"):
+        t = _t(n)
+        note = t.split("R6 錨點註記", 1)[1].split("\n", 1)[0]
+        assert "不放行任何 Gate" in note and "不宣稱 UI 已變更" in note, n
