@@ -2299,7 +2299,7 @@
 
 | ID | 標題 | P | status | 來源 | next action |
 |---|---|---|---|---|---|
-| **DEC174-N1-STALE-THRESHOLD** | 市場資金與籌碼三項並列時的新鮮度**閾值**語意不一致：板塊 4 日曆天（`SECTOR_FLOW_STALE_MAX_CALENDAR_DAYS`）vs 融資／外資／TWII 7 日（`STALE_DAYS_DAILY`）；皆不看交易日曆。基準日台北／主機之差異屬既有 `I1140-TODAY-TZ`（併入判斷為 INFERENCE；該 BACKLOG 原文範圍較窄，見市場契約 §4／§9.2），**不在本列** | P1 | open | DEC-174；市場契約 §4、§5（N-1）；五頁稽核 §4（X-08） | 技術面先判斷是否需統一；若要統一「過期」語意則屬業務語意，轉 blocked-on-customer 並附推薦方案。接線前（`I1144-WIRING-GATE`）不動 〔2026-12-06 RR-1206（#1199 c7457287353；O-RR c7457280295；原文不改）：**R5→R2，不出客戶決策卡**（AI2 c7457024837；O-RR §5 同意）：`shared/freshness_policy.py` 檔頭登記表已逐條登記各尺用途，並明禁『拿其中任何一條當成第二套計分新鮮度門檻』與『因重複就順手刪掉』，故本列『語意不一致』係舊資訊，不是規則衝突。R6 四軸③落地＝**不改任何門檻值、不新增門檻**：(1) 每個來源顯示**資料日**與**距今天數**；(2) 狀態燈只用該來源**已有**規則，並在第三層註明檔案::名稱；(3) 無任何既有規則的來源顯示『⬜ 門檻未定』，只呈現資料日與天數，不自訂、不補值；(4) 日後若要統一或改值才屬門檻變更 Gate（AI2 出卡給 GPT），現不出卡也不問客戶。**O-RR 限定**：①登記表**不止 5 條**——另有 `market_strategy::_days_old > 7`（其與 `Index_Below_MA5` 判定的關係**仍待決**，為**工程待決點、非客戶項**）、`_STALE_MAX_AGE_MIN`、`EXTREME_STALE_MAX_CALENDAR_DAYS`、`LEAD_QUOTE_MAX_AGE_DAYS`、`FROZEN_STALE_PERIODS_LEADING`；②`FRESHNESS_POLICY` 9 項皆為**總經計分輸入**，**不涵蓋**板塊／外資／融資／基本面／ETF，故四軸③對這些來源在各自門檻 Gate 核准前**只顯示資料日與天數**（交付說明必須寫明，不可被讀成『已完成新鮮度判定』）；③顯示常數（`STALE_DAYS_DAILY` 7、`SECTOR_FLOW_STALE_MAX_CALENDAR_DAYS` 4）**不是**客戶核准的門檻——R2 的理由是『各有用途登記、現不改值』，**不可寫成客戶已核准這些門檻**；客戶已核准者僅 `MACRO_VERDICT_MAX_AGE_DAYS` 與 Q-z37／Q-z38 規則〕 |
+| **DEC174-N1-STALE-THRESHOLD** | 市場資金與籌碼三項並列時的新鮮度**閾值**語意不一致：板塊 4 日曆天（`SECTOR_FLOW_STALE_MAX_CALENDAR_DAYS`）vs 融資／外資／TWII 7 日（`STALE_DAYS_DAILY`）；皆不看交易日曆。基準日台北／主機之差異屬既有 `I1140-TODAY-TZ`（併入判斷為 INFERENCE；該 BACKLOG 原文範圍較窄，見市場契約 §4／§9.2），**不在本列** | P1 | open | DEC-174；市場契約 §4、§5（N-1）；五頁稽核 §4（X-08） | 技術面先判斷是否需統一；若要統一「過期」語意則屬業務語意，轉 blocked-on-customer 並附推薦方案。接線前（`I1144-WIRING-GATE`）不動 〔2026-12-06 RR-1206（#1199 c7457287353；O-RR c7457280295；原文不改）：**R5→R2，不出客戶決策卡**（AI2 c7457024837；O-RR §5 同意）：`shared/freshness_policy.py` 檔頭登記表已逐條登記各尺用途，並明禁『拿其中任何一條當成第二套計分新鮮度門檻』與『因重複就順手刪掉』，故本列『語意不一致』係舊資訊，不是規則衝突。R6 四軸③落地＝**不改任何門檻值、不新增門檻**：(1) 每個來源顯示**資料日**與**距今天數**；(2) 狀態燈只用該來源**已有**規則，並在第三層註明檔案::名稱；(3) 無任何既有規則的來源顯示『⬜ 門檻未定』，只呈現資料日與天數，不自訂、不補值；(4) 日後若要統一或改值才屬門檻變更 Gate（AI2 出卡給 GPT），現不出卡也不問客戶。**O-RR 限定**：①登記表**不止 5 條**——另有 `market_strategy::_days_old > 7`（其與 `Index_Below_MA5` 判定的關係**仍待決**，為**工程待決點、非客戶項**）、`_STALE_MAX_AGE_MIN`、`EXTREME_STALE_MAX_CALENDAR_DAYS`、`LEAD_QUOTE_MAX_AGE_DAYS`、`FROZEN_STALE_PERIODS_LEADING`；②`FRESHNESS_POLICY` 9 項皆為**總經計分輸入**，**不涵蓋**板塊／外資／融資／基本面／ETF，故四軸③對這些來源在各自門檻 Gate 核准前**只顯示資料日與天數**（交付說明必須寫明，不可被讀成『已完成新鮮度判定』）；③顯示常數（`STALE_DAYS_DAILY` 7、`SECTOR_FLOW_STALE_MAX_CALENDAR_DAYS` 4）**不是**客戶核准的門檻——R2 的理由是『各有用途登記、現不改值』，**不可寫成客戶已核准這些門檻**；客戶已核准者僅 `MACRO_VERDICT_MAX_AGE_DAYS` 與 Q-z37／Q-z38 規則〕 〔2026-12-06 DATACONTRACT-MAP（B1 唯讀盤點 #1199 c7459539458；FACT 以該留言為準，C1 未重跑）：日頻『多舊算過期』兩套口徑並存——計分用 `DAILY_MAX_LAG_TRADING_DAYS`＝3 交易日，其消費者 `official_twse_freshness` 在 src／shared／scripts／app 內無 production 呼叫點（掃描不含動態匯入，NV）；實際使用 `STALE_DAYS_DAILY`＝7 曆日（如 `official_market_day_service`），`market_strategy` 另有內聯 `> 7`。是否為設計＝NV；併入本列，不另開重複列；不改值、不構成門檻裁示〕 |
 | **DEC174-N2-FOREIGN-DOC** | Mapping 文件 `NEWUI2_MARKET_CHIPS_OLD_UI_FIRST_MAPPING_2026-11-11.md` §1.1 對 `finmind_inst` `:Foreign` 標籤斷點只寫「2017-12-18 前」，與 `fetch_finmind_inst` docstring 的三時期說法不完整對應；`:Foreign` 成分 NOT VERIFIED（docstring 自述未重抓驗證） | P2 | open | DEC-174；市場契約 §3.3（N-2） | §-1：有任務碰到該 Mapping 文件才以刪除線＋註明更正；成分需重抓驗證（新來源／新儲存須另授權），不主動動 〔2026-12-06 RR-1206（#1199 c7457287353；O-RR c7457280295；原文不改）：docs 刪除線更正無 Gate；成分驗證才需重抓（屬新來源／新儲存）併 `I1140-SECTOR-UNOBS-LABELS` 決策；docs 部分可即做（G1／C1）〕 |
 | **DEC174-N3-PARTIAL-MAP** | 板塊 `completeness` 的 `partial`／`unknown` 不在 `FieldState` 五態（DEC-124 釘「恰為五個」），目前**無映射、無測試** | P1 | open | DEC-174；市場契約 §4、§6.2 GG-5（N-3）；五頁稽核 §8 | 接線前須先有映射設計（例：OK＋chip）；涉畫面則先出文字線框。`I1144-WIRING-GATE` 解除前不實作 |
 | **DEC174-N4-DROPPED-PRICE-EXPOSE** | 缺價剔除股數 `n_dropped_missing_price` 在 `sector_flow_fact_service` 不外露（只取三個診斷 key），使用者看不到「合計」背後被剔除的股數；其含義本身仍 NOT VERIFIED（見 `I1140-SECTOR-DROPPED-PRICE`） | P2 | open | DEC-174；市場契約 §2、§6.2 GG-6（N-4） | 先解 `I1140-SECTOR-DROPPED-PRICE` 含義；外露方式（含如何避免被讀成覆蓋率）接線 Gate 重審時併案 〔2026-12-06 RR-1206（#1199 c7457287353；O-RR c7457280295；原文不改）：先釐清 `n_dropped_missing_price` 含義（同 `I1140-SECTOR-DROPPED-PRICE`，不需 Gate）；外露方式屬接線→併 `I1144-WIRING-GATE`；拆計數另見 `RR1206-COVERAGE-SPLIT`〕 |
@@ -3226,38 +3226,11 @@
 
 | PR | merge SHA | merged_at（UTC 日） | 內容（依 PR 標題摘要；細節以 PR 為準） |
 |---|---|---|---|
-| #1274 | `cb11dedb` | 2026-11-27 | docs：2026-11-23 A 永久交接 Resume Checkpoint（HANDOFF／BACKLOG append-only）；其含的 DEC-226／`PROJECT_RULES.md` 第 35 節已在 main（`docs/DECISIONS.md` 有 DEC-226） |
-| #1282 | `0ceeb971` | 2026-11-26 | New UI2：📊 市場頁尾「接入狀態」（Real Preview；B 線方案 A） |
-| #1283 | `343bd38b` | 2026-11-27 | 📊 市場 Real 日 K 加「期間」radio（20／60／120 日；預設 20） |
-| #1285 | `9cc92561` | 2026-11-27 | 刪除一次性 POC `scripts/poc_finmind_bulk.py`（R23.20 核准，單檔） |
-| #1286 | `9c508e3e` | 2026-11-27 | tests：D6 診斷頁防密鑰測試——結構化區分 widget ID（R23.21） |
-| #1287 | `b2e6fa50` | 2026-11-27 | docs：DEC-227／DEC-228 與 DEC-156 後續紀錄（R23.4 Q1＝A／Q2＝B；R20；append-only） |
-| #1288 | `da6f901f` | 2026-11-27 | 🎯 標的頁即時查一檔冷態不再重畫「查詢摘要」（方案 A） |
-| #1289 | `d90fd66b` | 2026-11-27 | M2 個股最新日 OHLCV L1 薄包裝（FinMind raw HTTP；離線假回應測試） |
-| #1290 | `4aa73d33` | 2026-11-27 | 個股研究事實前置 `build_stock_research_facts`（M2／M6 離線，未接線） |
-| #1291 | `a900903f` | 2026-11-28 | `stock_research_facts` 新增 `basis_verified` |
-| #1292 | `912e1fc9` | 2026-11-28 | M2 本機日 K CSV 純解析（fixture-only）＋ OHLCV 公開薄函式（R23.52 U3） |
-| #1293 | `4d1b250b` | 2026-11-28 | 財報證據 pack `financial_health_evidence`（M2／M6 離線，未接線） |
-| #1294 | `d3464065` | 2026-11-28 | `stock_research_facts` 數值安全（非有限／下溢中間值不得變偽 0；F1） |
-| #1295 | `b3dbe8aa` | 2026-11-28 | 財報證據 pack 重用引擎單位異常防線（#1293 SF-1）＋legacy 轉接責任文件化（SF-2） |
-| #1296 | `2b1d2a10` | 2026-11-29 | 財報期間轉接層 `financial_period_adapter`（離線，未接線） |
-| #1297 | `56a0d2f3` | 2026-11-28 | M2 本機日 K 檔查詢整合（L0 契約＋L3 `run_local_lookup`＋L5 入口＋shell／`app_ui2` opt-in；合成測試，非真資料） |
 | #1298 | `1e97a288` | 2026-11-30 | M2：TWSE 11549 → 單次 facts → 來源綁定研究證據（離線整合／原 Gate） |
 | #1299 | `b9d1ab2c` | 2026-12-01 | M2：MJ 財報證據成對映射＋11549 離線表快取＋有限等待 helper（離線、無 caller／UI／網路） |
 | #1300 | `bd2b356a` | 2026-12-01 | U3 財報證據 STALE 判定精確吸收（N1 局部 HOLD 已隔離） 〔2026-12-06 GitHub 實況註記（有意識的更新，不是漏刪；決策者 C1，依 AI2 STK-MEM-DEDUP 派工；FACT 部分＝D1 STK-ISSUE-SWEEP-1206 以 gh api 確定性複驗，#1199 c7453111990，base main 5d303b35）：本列所指工作之 merged PR／SHA＝#1300；bd2b356a。「已完成可結案」之語意判斷為 D1 單組推論，待複驗；本列原文與狀態不改。〕 |
-| #1301 | `9e890c06` | 2026-12-01 | M2：11549 使用者提交檔——薄入口精確表頭分流＋L0 來源文案（本機 opt-in，非 Cloud 交付） |
-| #1302 | `644b4a64` | 2026-12-02 | M3：本機 FinMind 帳號查一檔——事件式單次取數＋嚴格模式＋13 碼分態（本機 opt-in） |
-| #1303 | `7fd7450f` | 2026-12-02 | M3：本人 FinMind 憑證來源隔離啟動預檢（fail closed；僅證啟動當下） |
-| #1304 | `59ecdc42` | 2026-12-02 | M2：標的結果卡補顯 MA5／MA60／MA120／RSI14（既有純數值）＋單獨查詢旗標誤導修復（本機 opt-in） |
-| #1305 | `a4d8b866` | 2026-12-02 | S-1：標的結果卡新增第五格「乖離與RSI」（本機 opt-in） |
-| #1306 | `65320606` | 2026-12-02 | R23.159：TWSE 官方 OpenAPI 嚴格單次取數＋解析 L1 基礎件（FMTQIK／MI_5MINS_HIST；零 caller） |
-| #1308 | `a2bb6fae` | 2026-12-03 | No-Fake：產品可達 FAKE 清理（R23.177／R23.178）——入口一律 Real、夾具隔離、守衛補強、DEC-137 證據重測 |
-| #1310 | `021fa0b0` | 2026-12-03 | O-1a：大盤當日資料——承接 #1307＋整合 main＋L1 Y1／Y2／429 加固（相對 #1307 守衛零放寬） |
-| #1312 | `c5c7039a` | 2026-12-05 | M6：OneBrain Topic Lens Contract v0＋大盤 Lens 隔離構件（零 caller） |
-| #1314 | `6581bce8` | 2026-12-05 | P1-S1：官方 11672 FMTQIK 取得→存檔→讀取（producer／store／fact；dispatch-only；零 GET；不含 UI2 接線） |
-| #1316 | `6206da48` | 2026-12-05 | STK-PMI-NOTICE：新增台灣製造業 PMI 資料顯名 NOTICE（dataset 6100） |
-| #1317 | `0923d45b` | 2026-12-05 | STK-P1-PMI-PRODUCER：6100 PMI 官方快取 parser／store／producer／reader（無 HTTP） |
-| #1309 | `75f988cc` | 2026-12-06 | No-Fake S4（任務別名 **STK-NOFAKE-S4**）：舊 UI 假持股列／後備 2330／無來源示意數字＋校準腳本取消合成 fallback；非作者 QA PASS：O-1309 c7448093211 |
+
+> ↳ 已搬列（2026-12-06；STK-GOV-STATE-HOT-1 第二批；純搬移）：29 列已合併 PR 補登逐字搬至 `docs/archive/historical/BACKLOG_A_MERGED_PR_LEDGER_ROWS_2026-12-06.md`（每列錨點 `id=#PR號`；全體 sha256 `e3fbc5a5efd0fc19bc4c4f2466dfb847d215d395bdd7719053cce2ecff323f6f`）。已搬 PR：#1274、#1282、#1283、#1285、#1286、#1287、#1288、#1289、#1290、#1291、#1292、#1293、#1294、#1295、#1296、#1297、#1301、#1302、#1303、#1304、#1305、#1306、#1308、#1310、#1312、#1314、#1316、#1317、#1309。本表保留 #1298、#1299、#1300（含 Gate／HOLD／註記）。
 
 > ↳ 註記（📌 狀態更新，有意識的更新，不是漏刪；2026-12-05；決策者：治理 writer〔事實更新〕；既有列原文未改）：本檔 2026-11-25 段的 `GOV-DEC226-SYNC`／`GOV-HANDOFF-1125` 兩列寫「隨 #1274 提出、待合併」——**#1274 已於 2026-11-27 合併（`cb11dedb`）**，該兩列的「待完成」字樣降為歷史。同日期列的 `UI2-DATA-ITEMS-STALE-UNKNOWN` 已入庫（#1273→`f1be8cd3`）原註記不變。
 > ↳ 註記（同上）：**#1268**（OneBrain 持股 FAKE 示範 Stage2 A1 tests-only）與 **#1278**（G-F4 K2 `decision_digest.v2` tests-only 原型）於 2026-11-28（UTC）以 **closed／未合併**（`merged=false`）收口（#1268 closed_at 06:55:58Z；#1278 06:56:05Z）；舊段「仍 Draft」字樣降為歷史；關閉原因 GitHub API 不載，**本檔不推測（NV）**。
@@ -3558,8 +3531,20 @@
 - **FACT（D1 §2，O-RR §1 確認）**：板塊快取（`data_cache/sector_flow/metadata.json`）停在 2026-11-09；總經燈號每日落地／Update Macro History／Update Sector Flow 三支舊 workflow 仍 `disabled_manually`；DEC-231 只涵蓋 TWSE 11672／11755，**沒有板塊／融資／外資的等價授權**＝R6 M5 八項的真正缺口（連到 `RR1206-CARD-6`）。
 - **NV**：客戶本輪『全面解阻』原文（只見 AI2 轉述）；平台拒絕關閉 #1307 的原始訊息；R5 其餘 22 列分類與 R3 條件式列的分類（單組判斷）；OpenAPI 是否有融資／三大法人／板塊等價資料集；`DG-SCOPE`／`G-F2` 是否另有答覆（僅 grep）；#1237 NAS 狀態；`c7440766371`（GPT RULE-FIX 補核）與 `c7447869344`（AI2 落盤）皆為轉記，『客戶逐字』沿用既有 NV；M3 客戶是否已完成 GCP OAuth（#1199 無完成回報）。
 
+
+## 2026-12-06｜STK-GOV-DATACONTRACT-MAP 登記（只追加；不改既有列；依據 #1199 c7459539458〔B1-stock 唯讀盤點，main 4bd4461a〕；AI2 派工 a–d；Audit First，本階段不改碼、不改門檻、不改資料來源）
+
+| ID | 內容（FACT 引自 c7459539458，C1 未重跑；掃描範圍與 NV 見該留言） | 狀態 | owner | Gate／處置 |
+|---|---|---|---|---|
+| **DATACONTRACT-MARGIN-CHAIN-ORDER** | 融資備援鏈三處順序與 production 不同。**production 權威（B1 c7459588560 碼讀 FACT，C1 未重跑）**＝`src/data/daily/daily_data_fetchers.py::fetch_margin_balance`：FinMind→TWSE rwd MI_MARGN（只試最近交易日）→HiStock→Goodinfo→Yahoo→鉅亨（單位：TWSE 仟元、FinMind 元；回值為純 float，無 as_of／來源標籤／is_stale，全敗回 None）。**文件性／死設定**：`data_config.PRIORITY`（FinMind→Wearn→TWSE→Cache）在 `*.py` 內無任何讀取者（僅定義與 `src/config/__init__.py` 再匯出）；`data_registry` 融資項只供 tab_edu 教學卡與測試，不控制順序（dayMargin／Wearn 無對應取數程式）；`PROJECT_RULES.md` 第 40 節 §2.1「TWSE 主→HiStock→Wearn」與實際鏈不符（同字串亦見 `macro_refresh_service`、`tab_edu`、測試的顯示文字，皆非控制邏輯）——**PROJECT_RULES 舊鏈由 G1 在 HOT-DEDUP-3 更正（AI2 轉述，C1 不動 PROJECT_RULES）**。**NV**：TWSE／FinMind 融資盤後發布時點；`nas_server` `margin_balance` 端點是否有 production 呼叫者；線上實際命中哪一源；`PRIORITY` 非 .py 引用與動態存取；融資為 None 時下游燈號與分數影響。〔本列首版（同日、同 PR 較早 commit）寫「權威 NV，待 B1 查 production 路徑」，已由 B1 c7459588560 補證取代〕 | open（文件性差異＋死設定；權威＝`fetch_margin_balance`〔INFERENCE，B1〕） | B1 已查；後續 AI2／G1（PROJECT_RULES 更正屬 G1） | 不改順序、不換來源；刪除 `PRIORITY` 死設定屬程式清理，**延後至產品階段再判**（AI2 轉述）；若須改實際鏈順序或來源＝Decision Gate（客戶）；不構成動工授權 |
+| **DATACONTRACT-PMI-RANGE** | PMI 有效值域：SSOT `PMI_VALID_MIN/MAX`＝[30,70]（`macro_core` 內聯亦 [30,70]）vs `scripts/update_macro_history` 內聯 [20,80]（docstring 自述「實務 30–65 留 ±15」）。B1 判讀：SSOT 為準、腳本為字面複製且不一致（INFERENCE，B1） | open（audit） | B1；階段 3 資料契約驗收 | **門檻差異→Decision Gate 候選**（正式門檻／資料語意，客戶裁示後才改）；本階段只登記，不改任何值；不構成動工授權 |
+
+> ↳ 併入／引用（不另開重複列）：(c) 日頻過期口徑差異（`DAILY_MAX_LAG_TRADING_DAYS`＝3 交易日 vs `STALE_DAYS_DAILY`＝7 曆日／`market_strategy` 內聯 `> 7`）已以尾註併入既有 `DEC174-N1-STALE-THRESHOLD`（R2）列。(d) 四軸健康（DEC-236）：B1 FACT＝`*.py` 內 `四軸／four_axis／取得完整度／分析完整度` 0 命中，四軸分母無程式落點；已查 BACKLOG D.1／M1–M7——M5 列（「由八項升為四軸…」）與 `DEC176-HEALTH-ESCALATION-1` 已涵蓋四軸需求與 UI 承接，**只補引用、不新增列**（程式落點缺口＝M5 既有「待盤點」範圍內）。
+> ↳ 未登記項（非遺漏；AI2 派工限 a–d）：c7459539458 表內 #1、#3～#5、#7、#8、#10～#12（TTL 文件／程式差異、VIX 備援、`MACRO_THRESHOLDS` 數量、旌旗定義、VIX／PMI 多用途門檻、OHLC 價格下界、文件陳舊、字面複製）僅存於該留言，如需登記須另派。
+
 ## 2026-12-06｜STK-GOV-DATACONTRACT 追加登記：顯示字串 TTL 與實值不符（只追加；不改既有列；依據 AI2 轉達 B1 #1369 實測）
 
 | ID | 內容 | 狀態 | owner | Gate／處置 |
 |---|---|---|---|---|
 | **DATACONTRACT-CHIPS-TTL-LABEL** | `src/ui/tabs/macro/section_chips.py` L727 顯示字串「10 分(TTL_CONFIG[institutional])」與實值不符：`src/config/data_config.py` 的 `TTL_CONFIG["institutional"]`＝`TTL_30MIN`（`shared/ttls.py`＝1800 秒＝30 分）（FACT：C1 以 `grep` 於 main `4bd4461a` 重驗；同檔 L731「10 分(TTL_CONFIG[volume])」之 volume 為 600 秒，未見不符）。直接改字串會牴觸 batch z10～z35 還原鏈的 `BASE_SHA` 鎖（`tests/` 多檔含 `BASE_SHA`；B1 #1369 實測約 70 測試轉紅，已 revert——**該數字為 B1 轉述，C1 未重跑，NV**）；須在還原鏈鏈頭加節後才能改 | open（小修項；階段 2 產品施工；**不是現在動工**） | 待派（來源 B1 #1369；AI2 轉達） | 不動投資公式／門檻；僅顯示字串；改動前須處理還原鏈 `BASE_SHA` 鎖（鏈頭加節）；不構成動工授權 |
+
