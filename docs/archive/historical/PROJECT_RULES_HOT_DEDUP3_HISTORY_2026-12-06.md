@@ -12,6 +12,13 @@
 - [`h3-s40-margin`](#h3-s40-margin)：§40·§2.1｜TW 融資餘額舊優先序句
 - [`h3-policy-s2`](#h3-policy-s2)：MODEL_EFFORT_POLICY §2｜雙向切換：任何變更都必須停手等待（含固定格式）
 - [`h3-policy-s3`](#h3-policy-s3)：MODEL_EFFORT_POLICY §3｜只在完整階段邊界重評
+- [`h3-gap-L239`](#h3-gap-L239)：第 10 節｜第 239 行就地改寫前原文（補件）
+- [`h3-gap-L243`](#h3-gap-L243)：第 10 節｜第 243 行就地改寫前原文（補件）
+- [`h3-gap-L416`](#h3-gap-L416)：18.1 核心規則｜第 416 行就地改寫前原文（補件）
+- [`h3-gap-L425`](#h3-gap-L425)：18.2 安全停點與禁止頻繁切換｜第 425 行就地改寫前原文（補件）
+- [`h3-gap-L439`](#h3-gap-L439)：18.3 固定回報格式｜第 439 行就地改寫前原文（補件）
+- [`h3-gap-L978`](#h3-gap-L978)：36.6 五線動態平行｜第 978 行就地改寫前原文（補件）
+- [`h3-gap-L1120`](#h3-gap-L1120)：37.9 永久 Token 節流與防無效循環規則｜第 1120 行就地改寫前原文（補件）
 
 <a id="h3-s31-2-merge"></a>
 ## §31.2｜自主 merge 條件（DEC-147）
@@ -116,4 +123,55 @@
 - 同一修復流程中的短暫狀態。
 
 不得為了省一點模型額度，把一個完整 Batch 人為切成大量小段，導致反覆重讀 context、增加 token 消耗。**節省原則是降低不必要的模型／投入程度，不是增加切換次數。**
+<!-- ARCHIVE_VERBATIM:END -->
+
+<!-- 補件（STK-PHASE1-VERBATIM-GAP-G；AI2 依 D1 M1 c7466870221）：下列各段為該批 PR 就地改寫之單行原文，逐字取自 base commit，原未入冊。 -->
+
+<a id="h3-gap-L239"></a>
+## 第 10 節｜第 239 行就地改寫前原文（補件）
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=31ed7ab7 lines=239-239 sha256=a79db0ddd705707a707f23454013912f04a4cbf73dbdbe3816741106a71988e0 -->
+- merge PR 屬常設授權（DEC-004）；前置條件不得省：獨立稽核無必修、CI 綠、改動範圍與派工相符。
+<!-- ARCHIVE_VERBATIM:END -->
+
+<a id="h3-gap-L243"></a>
+## 第 10 節｜第 243 行就地改寫前原文（補件）
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=31ed7ab7 lines=243-243 sha256=29d5c749aa4ff5b5ff5f0af65cdb6d5ba0a61995028ec700c6cf6cf685dcc148 -->
+- **PR 規範與 merge 後同步（原 PROCESS §4 PR 規範）**：請直接 merge PR；merge 依現行 Merge Gate（本檔第 10 節、第 31.2 節；merge 常設授權僅涵蓋 merge 本身，界線見本檔第 38 節），具名 Gate 不降（c7431817051）；merge 後現況同步依五檔 SSOT（HANDOFF／BACKLOG／DECISIONS／PROJECT_STATE），並同步 `ARCHITECTURE.md`、`SPEC.md`。
+<!-- ARCHIVE_VERBATIM:END -->
+
+<a id="h3-gap-L416"></a>
+## 18.1 核心規則｜第 416 行就地改寫前原文（補件）
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=31ed7ab7 lines=416-416 sha256=c100d510580c0d14c24294385df6bc27b0f4b6fd795d1ee08069d31e1747d446 -->
+- **不一致（無論升級或降級）** → **必須停手**，通知客戶建議切到哪個模型／Effort，然後**等待客戶手動修改並回覆「改好了」後才能繼續下一階段**。
+<!-- ARCHIVE_VERBATIM:END -->
+
+<a id="h3-gap-L425"></a>
+## 18.2 安全停點與禁止頻繁切換｜第 425 行就地改寫前原文（補件）
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=31ed7ab7 lines=425-425 sha256=292b8565340d670a0cb27c7f825eb57f97ae46d4c7efbaa44568c4b3464df90b -->
+- 一旦完整子批／原子工作單元完成、風險性質改變、或進入下一完整階段，就重新做雙向 Check。
+<!-- ARCHIVE_VERBATIM:END -->
+
+<a id="h3-gap-L439"></a>
+## 18.3 固定回報格式｜第 439 行就地改寫前原文（補件）
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=31ed7ab7 lines=439-439 sha256=d2023956cd3292e7362b864e3f4ce9d5cacaf553cfde9c622a0f4b9f06423235 -->
+- 通知後**不得自行假設已切換**、不得繼續下一階段、不得把問題縮小來繞過 Gate。
+<!-- ARCHIVE_VERBATIM:END -->
+
+<a id="h3-gap-L978"></a>
+## 36.6 五線動態平行｜第 978 行就地改寫前原文（補件）
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=31ed7ab7 lines=978-978 sha256=43f5457860ed436456e58da88efe34770c2861e69397c5cbbba874645c6ef9b0 -->
+- **五線動態平行**（c7439336751）：最多五條獨立產品實作線，不是固定五個部門、不強制填滿；等 CI／QA／PR／授權／部署只代表**該線**等待，其他無依賴合法 READY 在容量允許時補位；每個寫入範圍唯一 Writer。唯讀研究／CI 監看／非作者 QA 不占線；寫入型工作一律納入 AI2 容量管理，不得偽裝成唯讀。（寫入隔離與序列化細則見本檔第 37 節；本檔第 3 節「一批最多 3 個緊密相關項目」是批次項目數，不是實作線數。）
+<!-- ARCHIVE_VERBATIM:END -->
+
+<a id="h3-gap-L1120"></a>
+## 37.9 永久 Token 節流與防無效循環規則｜第 1120 行就地改寫前原文（補件）
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=31ed7ab7 lines=1120-1120 sha256=f15e196c68804b01805938028ef615457db311acedac96868cec2666cd452666 -->
+對照（編修指標，非客戶原文）：上列第 2 條「同 `PROCESS.md` §5」＝本節 37.8；第 4 條「§-2 規則 1／2／5」＝本節 37.2；第 12 條「§1」＝本檔第 40 節 §1（Fail Loud）；第 5 條與本檔第 9.1、17 節（Minimum Sufficient Effort）同向，**不降低**第 9.0 節 Model／Effort Gate（DEC-073）；第 7 條與第 17 節同向。
 <!-- ARCHIVE_VERBATIM:END -->
