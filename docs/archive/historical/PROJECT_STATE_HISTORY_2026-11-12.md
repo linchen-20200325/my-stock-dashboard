@@ -965,3 +965,15 @@
 
 
 <!-- PROJECT_STATE_HISTORY_SEGMENT:END lines=1446-1612 -->
+
+## 2026-12-06 追加搬入（STK-GOV-STATE-HOT-1；被取代的陳舊句，逐字存證）
+
+> 兩行為 `docs/PROJECT_STATE.md`（main `4bd4461a`）原整行逐字；現行段已改寫為重驗後事實句（見 PROJECT_STATE 對應行）。⛔ 下列句子**不再是現行事實**：F40「`fetched_at` 只在 `fetch_fred`」經 `git grep` 重驗不成立；F08 的「尚未接到 UI2」僅對直接 import 成立。
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_STATE.md base=4bd4461a id=state-f40-fetched-at-only-fred line=91 sha256=ceac9b7989d45e7a9e9da2bc502de7087e5ac91cf92ccae80777c680e9e86ae6 -->
+- 欄位：`fetched_at` 只在 `fetch_fred` 落地（`PROJECT_RULES.md` 第 40 節 §2.2 S-PROV-1）。**`published_at`／`available_at` 欄位契約：GitHub 無定義來源；不得推測；待客戶提供或研究後經 Decision Gate**（概念見 `VN1-PG-VIX-ASOF`）。
+<!-- ARCHIVE_VERBATIM:END id=state-f40-fetched-at-only-fred -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_STATE.md base=4bd4461a id=state-f08-assess-daily-not-ui2 line=679 sha256=496d7e2ef3ac48004d7f23961bc30fc92fa494329cb9f430d82485c2e02401e3 -->
+- **三套新鮮度規則並存，尚未統一（FACT；稽核登記為 N-1／`DEC174-N1-STALE-THRESHOLD`）**：(1) `shared/freshness_policy.py::assess_daily`——客戶 2026-10-14 核准的引擎計分輸入規則，落後 > `DAILY_MAX_LAG_TRADING_DAYS`＝**3 個交易日**才過期；休市表取不到時依上界／下界判定（上界 ≤ 3 → FRESH、下界 > 3 → STALE、否則 UNDETERMINED），**`git grep assess_daily` 顯示尚未接到 UI2 的 stale 判定**；(2) `shared/staleness.py::STALE_DAYS_DAILY`＝**7 曆日**（顯示用，經 `macro_cache_reader.compute_cache_staleness`，套用於台股指數／外資／融資）；(3) `shared/sector_flow_thresholds.py::SECTOR_FLOW_STALE_MAX_CALENDAR_DAYS`＝**4 曆日**（板塊）；另有極端風險兩腿 `shared/signal_thresholds.py::EXTREME_STALE_MAX_CALENDAR_DAYS`＝**10 曆日**（現行唯一讀 `finmind_inst` 的 consumer）。同一資料日會在不同日子「翻面」；基準日也不一致（台股卡用主機 `date.today()`，板塊／融資用台北今日，`I1140-TODAY-TZ`）。是否統一屬客戶 Gate，**未裁示**。出處：資料新鮮度文字線框 §1.4；`shared/freshness_policy.py` 模組註解表。
+<!-- ARCHIVE_VERBATIM:END id=state-f08-assess-daily-not-ui2 -->
