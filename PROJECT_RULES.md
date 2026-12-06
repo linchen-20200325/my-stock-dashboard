@@ -38,7 +38,7 @@
 
 📌 **五檔讀法（2026-10-22 新增，DEC-068）**：⛔ **不新增 `PROJECT_CONTEXT.md`**（客戶原文「不要再新增 PROJECT_CONTEXT.md，避免與 PROJECT_STATE 重疊」）。`docs/PROJECT_STATE.md` 是知識摘要，**不是規範或裁示來源**：涉及 Governance Truth（第 1.2 節）時指本檔／DECISIONS／BACKLOG／HANDOFF；涉及跨對話保存與讀取時依第 15 節讀作五檔。
 
-**Blueprint 指標**（2026-10-17 新增，DEC-057）：`docs/vnext/VNEXT_PRODUCT_BLUEPRINT.md` ＝ DEC-056 第 4 點「Blueprint：最終產品方向」的承載者（附 `docs/vnext/UI_AUDIT_2026-10-17.md`）。⚠️ 它**不是實作授權**、不帶 Decision 效力；其中線框與 `BP-DR-*` 未經客戶裁示前不得施工（DEC-003、DEC-057）；與上表五檔或 `CLAUDE.md` 牴觸時以後者為準；Blueprint 不列入上表。
+**Blueprint 指標**（2026-10-17 新增，DEC-057）：`docs/vnext/VNEXT_PRODUCT_BLUEPRINT.md` ＝ DEC-056 第 4 點「Blueprint：最終產品方向」的承載者（附 `docs/vnext/UI_AUDIT_2026-10-17.md`）。⚠️ 它**不是實作授權**、不帶 Decision 效力；其中線框與 `BP-DR-*` 未經客戶裁示前不得施工（DEC-003、DEC-057）；與上表五檔或第 36～41 節（原 `CLAUDE.md`）牴觸時以後者為準；Blueprint 不列入上表。
 
 **既有文件**：`ARCHITECTURE.md`、`SPEC.md`、`STATE.md`、`docs/v2/spec/*`（原 `CLAUDE.md`、`PROCESS.md` 已併入本檔第 36～41 節；`CLAUDE.md` 現為短入口）。
 **歷史全文**：分支 `claude/stock-dashboard-handoff-g9dtm0` 的 `HANDOFF.md`（約 5150 行，含舊待辦、等你答、逐字收錄的客戶裁示）—— **未刪除、未凍結宣告**；其中尚未遷入的待辦見 `docs/BACKLOG.md` `BL-MIGRATE-1` 📌 註。
@@ -59,7 +59,7 @@
 
 1. **GitHub**：main SHA、PR 狀態、check-run conclusion、遠端分支；
 2. **code 與 tests 的實際輸出**；
-3. 正式文件（`CLAUDE.md`、`PROCESS.md`、`docs/v2/spec/*`）—— ⚠️ 本層為撰寫組讀法插入，客戶原文只有三層（見下）；
+3. 正式文件（本檔第 36～41 節〔原 `CLAUDE.md`、`PROCESS.md`〕、`docs/v2/spec/*`）—— ⚠️ 本層為撰寫組讀法插入，客戶原文只有三層（見下）；
 4. 五檔 SSOT（本檔、`docs/DECISIONS.md`、`docs/BACKLOG.md`、`docs/HANDOFF.md`；其中 `docs/PROJECT_STATE.md` 的狀態快照排在 `docs/HANDOFF.md` 之後、AI memory 之前，與第 15 節一致；DEC-068）
 5. 聊天內容與舊回報。
 
@@ -67,7 +67,7 @@
 
 ### 1.2 Governance Truth（「應該怎麼做」）
 
-- 以本檔、`docs/DECISIONS.md`、`docs/BACKLOG.md`、`docs/HANDOFF.md`（`docs/PROJECT_STATE.md` 不是規範或裁示來源，見 0.3）＋`CLAUDE.md`＋`PROCESS.md` 為準；上列四份內部衝突以 `docs/DECISIONS.md` 較新且有來源者為準，仍不明 → 登記 `docs/BACKLOG.md` 第 4 節。
+- 以本檔、`docs/DECISIONS.md`、`docs/BACKLOG.md`、`docs/HANDOFF.md`（`docs/PROJECT_STATE.md` 不是規範或裁示來源，見 0.3）＋本檔第 36～41 節（原 `CLAUDE.md`、`PROCESS.md`）為準；上列四份內部衝突以 `docs/DECISIONS.md` 較新且有來源者為準，仍不明 → 登記 `docs/BACKLOG.md` 第 4 節。
 - 程式現況與規格不一致時：**記錄 discrepancy → 判斷是 bug 還是待裁示 → 不得偷改其中一方**。
 
 ### 1.3 HANDOFF 不是完成證明
@@ -87,7 +87,7 @@
 - **禁止為了「報進度」而輸出**（客戶 2026-10-17 原文清單，逐項）：已開始／已派工／正在研究／正在修改／已 commit／已 push／PR 已開／等 CI／某一個 CI 已綠／等另一個 CI／正在 audit／audit 尚未完成／稍後再看／subscribed／monitoring／沒有新資訊／重複上一則狀態／workflow 還在跑。這些狀態由專案 AI 自己處理。
 - 📌 **2026-10-20 客戶補充禁回報清單**（append-only；客戶訊息 2026-10-20T07:23Z 原文逐項；與上一條重疊者照列、取聯集）：「agent 已派出／正在跑／等待 agent」「CI 正在跑／等待 CI」「QA 正在複驗／等待 QA」「notification／subscription 狀態」「commit 已 push」「draft PR 已開」「第幾輪回修正在進行」「0 MUST-FIX / NIT 等尚未形成 Decision Gate 的中間結果」「「接下來我會……」」「任何單純狀態更新」。客戶同訊息：「這些全部在背景自行處理。」「如果只是 NIT、文件補漏、既有規格內的小修，請自行處理後繼續，直到整個 Batch 完成再一次回報。」（本條只補禁回報項目；可打斷情況仍以下一條為準）
 - **客戶回報語言（DEC-069）**：客戶原文「所有客戶回報一律使用繁體中文；除程式碼、正式欄位名稱、log 原文外，不得改用英文。」—— 繁體中文（台灣）；適用所有對客戶的回報（含完成回報與裁示題）。
-- **靜默三子句（本節為全檔唯一本文；現行＝#1199 c7439171240、c7440566301）**：平台強制工具卡不可控，**可控文字一律不輸出**；不發可見的 ACK、完成報告、進度、計畫、等待、CI／QA／PR 狀態，也不發「不需回覆」「繼續執行」訊息；必要證據寫原 SSOT／PR 或內部通道（send_message）。出聲只限下列出聲例外。（第 36 節僅留指標；R1-05）
+- **靜默三子句（本節為全檔唯一本文；現行＝#1199 c7439171240、c7440566301）**：平台強制工具卡不可控，**可控文字一律不輸出**；不發可見的 ACK、完成報告、進度、計畫、等待、CI／QA／PR 狀態，也不發「不需回覆」「繼續執行」訊息；必要證據寫原 SSOT／PR 或內部通道（send_message）。（第 36.12 節僅留指標）
 - **出聲例外（本節為全檔唯一本文；現行＝#1199 c7439171240，取代 DEC-059／DEC-060／DEC-104 中允許主動輸出一般進度、階段／里程碑完成、CI／QA／PR／派工狀態、例行阻塞、接續確認的出聲例外）**：客戶未主動查詢且無真正需本人回答／操作的問題時，聊天不輸出；必要證據照舊回存 SSOT／PR。只有下列情況可以主動打斷客戶：
   1. **完整階段完成**：**不出聲**（c7439171240）；完整證據留 PR／SSOT，客戶主動查詢時依實證簡答（仍帶揭露義務）。
   2. **真正需要客戶裁示或本人平台操作**（c7439171240：超出既有授權且不可替代者；工程問題先找 AI2，上拋途徑 AI2→GPT→客戶，先查已答、一次只提最小必要問題）：即第 4 節「必須停下問客戶」表（客戶 2026-10-17 清單的逐項對映見該表下方註）；已經有正式 DEC 的問題不得重新詢問（DEC-013）。可超過 5 行，但只保留完成裁示所需資訊（DEC-060）。
@@ -454,7 +454,7 @@ Effort：Low / Medium / High
    5. 仍有效的完整專案狀態、架構關係、重要背景與限制 → `docs/PROJECT_STATE.md`。
 3. Claude 角色啟動入口＝第 36 節（原 `CLAUDE.md` Governance Sync 小節；唯一現行啟動讀序；下列五檔清單是入口之後的事實查核／按需讀取程序，不是第二份啟動讀序）；ChatGPT 依 GPT V2.0（c7439171240／c7439366988）。任何新的 Claude Code 或 ChatGPT 完整專案對話開始時：
    1. `git fetch` 最新 GitHub。
-   2. 讀：`PROJECT_RULES.md`、`docs/DECISIONS.md`、`docs/BACKLOG.md`、`docs/HANDOFF.md`、`docs/PROJECT_STATE.md`。⚠️ 撰寫組讀法（非客戶原文）：`CLAUDE.md` 依第 0.1 節是上位憲法，客戶清單未列**不代表免讀**；做新 UI／產品方向工作時另讀 Blueprint（第 11 節）。
+   2. 讀：`PROJECT_RULES.md`、`docs/DECISIONS.md`、`docs/BACKLOG.md`、`docs/HANDOFF.md`、`docs/PROJECT_STATE.md`。⚠️ 撰寫組讀法（非客戶原文）：第 36～41 節（原 `CLAUDE.md`）依第 0.1 節位階為上位條文，客戶清單未列**不代表免讀**；做新 UI／產品方向工作時另讀 Blueprint（第 11 節）。
    3. 驗證：main SHA、open／draft PR、relevant commits／diffs、CI／QA、relevant branches。
    4. 優先序：**GitHub factual reality > `docs/HANDOFF.md` > `docs/PROJECT_STATE.md` 中的狀態快照 > AI memory／conversation summary**（與第 1.1 節 Fact Truth 同向；這是判斷「現在實際是什麼」的順序，不是規範效力順序）。
    5. 文件與 GitHub 實況不一致時：以 GitHub evidence 為準；不得猜測；必要時修正正式文件。
@@ -960,7 +960,7 @@ GitHub 實況 > code／tests 實際輸出 > 正式文件 > `docs/HANDOFF.md` > `
 
 ## 第 31 節｜ChatGPT × Claude Code 最小重工責任分工（DEC-139；客戶 2026-11-05）
 
-> **適用與位階**：本節為客戶最新跨工具協作分工的入口索引，正式裁示見 `docs/DECISIONS.md` DEC-139。它不凌駕 `CLAUDE.md`／`PROCESS.md`，也不自行給予任何產品碼、Auth、資料、Risk Cap、OneBrain 或新 Layout 施工授權。
+> **適用與位階**：本節為客戶最新跨工具協作分工的入口索引，正式裁示見 `docs/DECISIONS.md` DEC-139。它不凌駕第 36～41 節（原 `CLAUDE.md`／`PROCESS.md`），也不自行給予任何產品碼、Auth、資料、Risk Cap、OneBrain 或新 Layout 施工授權。
 
 | 工作 | 主責 | 必須保留的獨立性／授權 |
 |---|---|---|
@@ -971,7 +971,7 @@ GitHub 實況 > code／tests 實際輸出 > 正式文件 > `docs/HANDOFF.md` > `
 
 - **避免 Token 浪費**：ChatGPT 已完成的文件、設計、研究，直接作為施工輸入；Claude Code 不再重做同一份設計研究，除非發現實際錯誤或上位治理要求獨立複驗。
 - **最小必要例外**：Claude Code 在程式 PR 內可同步維護測試、技術文件、BACKLOG／HANDOFF 等交接，不必為了分工另外拆 PR；ChatGPT 亦可直接辦理 GitHub 支援的文件變更，但須使用獨立 branch／PR、保存證據，不直接推 main（正式治理文件同步已改歸 Claude Code，見 31.2）。
-- **衝突與停止**：本節僅界定 ChatGPT 與 Claude Code 的跨工具工作分工；Claude Code 內部的總管／subagent 分工、獨立 QA、資料憲法仍依 `CLAUDE.md`／`PROCESS.md`。出現衝突時先停下相關工作，記錄差異，不以本節悄悄放寬上位規則。 ChatGPT 與 Claude Code 工作範圍重疊時 Claude Code 工作優先（ChatGPT 動手前須做 GitHub Verification Gate＋per-file／per-contract／per-test 衝突比對，重疊則停手／退讓／分批改範圍，不以自己先開 PR 要求 Claude Code 改道）；無完整引用證據、缺少可執行驗證或不能獨立複驗時，只能稽核／出設計文件，**不得刪碼、移資料或宣稱安全合併**（DEC-140）。
+- **衝突與停止**：本節僅界定 ChatGPT 與 Claude Code 的跨工具工作分工；Claude Code 內部的總管／subagent 分工、獨立 QA、資料憲法仍依第 36～41 節（原 `CLAUDE.md`／`PROCESS.md`）。出現衝突時先停下相關工作，記錄差異，不以本節悄悄放寬上位規則。 ChatGPT 與 Claude Code 工作範圍重疊時 Claude Code 工作優先（ChatGPT 動手前須做 GitHub Verification Gate＋per-file／per-contract／per-test 衝突比對，重疊則停手／退讓／分批改範圍，不以自己先開 PR 要求 Claude Code 改道）；無完整引用證據、缺少可執行驗證或不能獨立複驗時，只能稽核／出設計文件，**不得刪碼、移資料或宣稱安全合併**（DEC-140）。
 
 ### 31.1 本次特例：ChatGPT 直接重構資料分層／死碼（DEC-140；2026-11-05；已被 DEC-147 取代）
 
@@ -1015,7 +1015,7 @@ GitHub 實況 > code／tests 實際輸出 > 正式文件 > `docs/HANDOFF.md` > `
 
 ## 第 34 節｜專業 Agent 路由（最小規則；客戶 2026-11-13，DEC-178）
 
-> **來源與位階**：`docs/DECISIONS.md` DEC-178（客戶 2026-11-13「專業 AI Agent＋六項品質補強」，經派工訊息轉錄、逐字 fence、原始對話 repo 內 NOT VERIFIED）。本節是**路由索引**，不是授權、不解除任何 Gate／HOLD、不是第二份 SSOT；與 `CLAUDE.md`／本檔其他節衝突時以後者為準。Agent 的 Role／Trigger／Inputs／Tools／Forbidden／Output／Escalation 只維護於 `.claude/agents/`，**本節不複製其內容**。
+> **來源與位階**：`docs/DECISIONS.md` DEC-178（客戶 2026-11-13「專業 AI Agent＋六項品質補強」，經派工訊息轉錄、逐字 fence、原始對話 repo 內 NOT VERIFIED）。本節是**路由索引**，不是授權、不解除任何 Gate／HOLD、不是第二份 SSOT；與第 36～41 節／本檔其他節衝突時以後者為準。Agent 的 Role／Trigger／Inputs／Tools／Forbidden／Output／Escalation 只維護於 `.claude/agents/`，**本節不複製其內容**。
 
 1. **定義位置**：`.claude/agents/stock-data-integrity.md`、`stock-ui-ux.md`、`stock-independent-qa.md`。結構與權限由 `tests/test_agent_definitions_guard.py` 守衛（目錄內只准這三檔）。
 2. **路由表（任務特徵 → Agent）**：
@@ -1037,7 +1037,7 @@ GitHub 實況 > code／tests 實際輸出 > 正式文件 > `docs/HANDOFF.md` > `
 
 ## 第 35 節｜總管派工提示語精簡一鍵複製格式／專案 AI O 備援獨立 QA／Hard Output Gate 索引（客戶 2026-11-25，DEC-226）
 
-> **來源與位階**：`docs/DECISIONS.md` DEC-226（#1199 comment 7148182082／7148133320／7148028894；留言全文逐字見該 DEC fence）。本節是**工作流程／輸出格式的索引**，不凌駕 `CLAUDE.md`／`PROCESS.md`，**不授權**任何產品碼、部署、Secrets 變更，不解除任何 HOLD、不新增 Gate、不改任何投資規則。治理 writer＝Claude Code（第 31.2 節／DEC-147）。
+> **來源與位階**：`docs/DECISIONS.md` DEC-226（#1199 comment 7148182082／7148133320／7148028894；留言全文逐字見該 DEC fence）。本節是**工作流程／輸出格式的索引**，不凌駕第 36～41 節（原 `CLAUDE.md`／`PROCESS.md`），**不授權**任何產品碼、部署、Secrets 變更，不解除任何 HOLD、不新增 Gate、不改任何投資規則。治理 writer＝Claude Code（第 31.2 節／DEC-147）。
 
 ### 35.1 總管派工提示語：精簡一鍵複製格式（客戶原句：「之後用這種方式給我提示語即可，幫我寫進治理文件中」；7148182082）
 
