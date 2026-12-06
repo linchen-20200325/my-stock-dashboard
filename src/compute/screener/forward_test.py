@@ -32,13 +32,13 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from shared.forward_test_thresholds import FORWARD_TEST_MIN_COHORT_PICKS
+from shared.forward_test_thresholds import FORWARD_TEST_MIN_COHORT_PICKS, FT_PICK_SNAPSHOT_HEADERS
 
 # picks 必備欄(每列一「凍結持股」)。cohort = 凍結批次標籤(通常為凍結日字串)。
 REQUIRED_COLS = ("cohort", "stock_id", "entry_price")
 
 # 凍結紀錄(存 gsheet / 對帳)欄序。cohort=凍結批次(通常凍結日);factors=當時勾的因子組。
-PICK_SNAPSHOT_HEADERS = ("cohort", "stock_id", "name", "entry_price", "factors", "frozen_at")
+PICK_SNAPSHOT_HEADERS = FT_PICK_SNAPSHOT_HEADERS   # L0 SSOT(shared/forward_test_thresholds.py),型別維持 tuple
 
 
 def build_pick_snapshot_rows(
