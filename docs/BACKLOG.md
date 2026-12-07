@@ -3557,3 +3557,11 @@
 |---|---|---|---|---|
 | **M7-ASOF-LATENT** | #1380「發現 1」：台股快照**有值但 `as_of=None`** 時，📊 頁 status_text 由 `src/services/ui2/real_canonical.py::twii_card_spec`（約 L503）→ `src/services/ui2/vm_common.py::field_from_spec`（L82）判為 `FieldState.OK`、無 chip（`freshness_html` 仍畫「⬜ 資料日未提供」）；🗂 頁由 `item_state_of_spec`（L779 `as_of is None`）判 `S_MISSING`。**兩頁狀態語不一致**。D-M7-ASOF-REACH（#1199 c7468826280）：production producer **不可達**——`ok=True` 時 L3 以 index 末日補 `as_of`；`'NaT'` 被 `validate_twii_fact` 擋成 contract error；僅 fixture 可建（INFERENCE：未另行重跑 producer）。 | **Deferred**（**P3**；潛伏） | TBD | 恢復條件＝producer 契約變更使 `as_of` 可為空時才修（改 VM 狀態判定，屬工程修正；不涉投資語意、不改門檻公式）；不為本列單獨開工；本列不是授權 |
 | **R2-FOURAXIS-AXIS4-FULL** | 四軸④目前僅實作「各段有值比例」（O-1381 c7469084742 提醒）；R6 ④ 的**應讀／已讀／未讀／拒收**、批次、反證、版本期限**尚未實作**。射程標示由 B1 切片 `R2-FOURAXIS-AXIS4-SCOPE` 處理（本列不含）。 | **Deferred**（**P2**） | TBD | 恢復條件＝資料層能提供逐來源應讀／已讀清單；本列只登記，不是施工授權；出處 O-1381 c7469084742（AI2 轉述） |
+
+## 2026-12-07｜RIGHTS-TWSTHR-CHIP 登記（只追加；不改既有列；AI2 派工；出處 G c7469941617、A1 c7469898824）
+
+> 本節只登記，**不處置**：權利屬 GPT／客戶裁決；不換來源、不改程式、不授權施工。以下 FACT 為 C1 於 main `939674e9` 以 `grep` 複核（`src/services/ui2` 無 `chip_concentration` 引用＝New UI2 consumer 0）；站台條款、上游 OGDL 11452 不涵蓋 twsthr 等為 G／A1 之核證，C1 未獨立複核（NV）。
+
+| ID | 內容 | 狀態 | owner | Gate／處置 |
+|---|---|---|---|---|
+| **RIGHTS-TWSTHR-CHIP** | 現行集保／籌碼集中度取數為**第三方站台 `norway.twsthr.info` 爬取**（`src/ui/tabs/chip_radar.py` L3、L108；`src/data/stock/chip_concentration_fetcher.py` L8、L54〔`TWSTHR_URL`〕）；**權利未登錄**（DG-LIC／DPE3／矩陣／DECISIONS 皆無，據 G c7469941617）；站台條款 **NV**。消費面：New UI2 consumer 0（C1 grep 複核）；舊 UI `chip_radar.py` 有顯示；`scripts/push_daily_signals.py` 外送（排程已停）。上游官方 OGDL 資料集 11452 存在但**不涵蓋 twsthr**（據 G／A1）。 | **Open**（**P1**） | GPT | 恢復條件＝GPT／客戶裁示：續用需權利證據，或改官方來源（屬換來源 Gate）；本列只登記，**不是處置授權**；missing≠0、proxy≠real 照舊 |
