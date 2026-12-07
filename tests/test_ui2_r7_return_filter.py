@@ -260,6 +260,22 @@ def test_submitted_valid_text_is_kept_but_the_result_is_not_and_nothing_is_fetch
     assert [c.op for c in world.calls].count(OP_QUERY) == queries and 'data-ui2-l1="local_lookup_result"' not in md(at)
 
 
+def test_flag_only_input_component_keeps_submitted_valid_text_and_not_unsubmitted(monkeypatch):
+    """旗標單獨開（無本機查詢注入）的輸入元件路徑（`render_with_lookup`）：同一套保留規則（已提交且驗證通過才保留）。"""
+    import src.ui2.views as views
+    monkeypatch.setitem(views.VIEWS, P4_TARGET, TGT.render_with_lookup)
+    at = app()
+    at.text_input(key="ui2_lookup_text").set_value("0050").run(timeout=60)      # 只打字
+    assert "ui2_keep_lookup_text" not in _state(at)
+    at.button[0].click().run(timeout=60)                                         # 提交
+    assert at.session_state["ui2_keep_lookup_text"] == "0050"
+    _leave_and_return(at)
+    assert at.text_input(key="ui2_lookup_text").value == "0050"
+    at.text_input(key="ui2_lookup_text").set_value("abc").run(timeout=60)
+    at.button[0].click().run(timeout=60)                                         # 無效提交
+    assert at.session_state["ui2_keep_lookup_text"] == "0050"
+
+
 def test_returning_then_pressing_submit_queries_exactly_once(world):
     put(world, "a.csv")
     at = submit(app(), symbol="0050", filename="a.csv")
