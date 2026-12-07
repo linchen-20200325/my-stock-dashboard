@@ -140,7 +140,7 @@
 
 ## 第 7 節｜Definition of Done
 
-implementation → relevant tests（含真實引擎路徑 regression）→ independent audit／red team → required fixes → push → PR → CI → merge → **main verification**（main SHA＋main CI conclusion）→ 更新 `docs/BACKLOG.md`（結案列附 PR＋merge sha＋main CI run）、`docs/DECISIONS.md`（若有新裁示）、`docs/HANDOFF.md`。
+implementation → relevant tests（含真實引擎路徑 regression）→ independent audit／red team → required fixes → push → PR → CI → merge → **main verification**（main SHA＋main CI conclusion）→ 更新 `docs/BACKLOG.md`（結案列附 PR＋merge sha＋main CI run）、`docs/DECISIONS.md`（若有新裁示）、`docs/HANDOFF.md`（merge 後完整同步清單唯一本文＝第 10 節 PR 規範；PROJECT_STATE 不更新的例外見 36.14）。
 
 - 沒跑的就寫沒跑；不得虛構驗證；不得把自己的結果寫成第二組已複驗。
 - 來源：客戶 MSG 1 §24、MSG 2 第 6 點（研究 → 實作 → tests → independent audit → push → PR → CI → fix → merge → main verification → handover）；`docs/BACKLOG.md` 0.3 第 1 條；第 37 節 37.3 規則 3、6。
@@ -662,7 +662,7 @@ Scope Inflation Guard
 
 ### 24.1 Presentation Contract 與 Visual SSOT
 
-- **現行唯一有效 presentation contract（DEC-128，客戶 2026-11-03）**：New UI2 四頁 Human UI＝`docs/vnext/NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md`（第 30 節）。
+- **現行唯一有效 presentation contract（DEC-128，客戶 2026-11-03；射程＝R7 之下，產品目標以 R7 為準）**：New UI2 四頁 Human UI＝`docs/vnext/NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md`（第 30 節）。
 - 📌 **2026-12-06（DEC-236；GOV-B3-D8 §24.1 子點結案，其餘子點見 BACKLOG；舊文保留，不改）**：上一條「四頁」是 DEC-128 當時用語；現行產品目標為**五頁**（📊市場／🎯標的／💼持有／👤我的／🗂資料與設定；五頁已見 DEC-142／DEC-146 與第 30 節第 2 點）。Active Contract 檔名與 DEC-128 標題維持原樣（歷史錨點），其內容修訂依 DEC-236 由 P1 在 `docs/vnext` 批次取代式整併；整併前，與 DEC-236 衝突處以 DEC-236 為產品目標、**不構成施工授權**（第 30 節末註記同）。
 - 新 UI 呈現規格＝`docs/vnext/PRESENTATION_CONTRACT_vNext_2026-10-29.md`（原則、Visual Budget、第一屏五問＋三層、主圖 header、下沉清單、metadata／status chips、三要素遷移、Missing 契約不變、UI 簡化不得減少的清單、IA、各頁方向）；其中頁內 L3 摺疊／「▸ 為什麼」等條文已 `SUPERSEDED / HISTORICAL — NOT ACTIVE`（S26，DEC-128），其餘（Visual Budget、五問、Missing、UI 簡化不得減少的清單）仍有效；對 Legacy／Old UI 不變。
 - **blueprint（`docs/vnext/d25_wireframes/*.html`）＝ Visual SSOT／visual acceptance baseline**（客戶 DEC-109 二十四；現行適用於 **Legacy New UI**）；`src/ui_v2/tokens.py` ＝實作 token 來源；色值衝突以 blueprint 為準、Phase 3 收斂（DEC-110 R15）；**客戶裁示色值除外**（CTA 主色、`--sig-neutral`／`-bg`；改否＝W1，`P1R-P3-WF-CUSTOMER-COLORS`）。**New UI2** 的視覺基準＝`NEWUI2_WIREFRAMES_2026-11-02.md` 的有效部分（扣除被取代的 `▸ L2／L3` 行）與 Active Contract（DEC-128）；`d25_wireframes/*.html` 內的 `<details>` 摺疊對 New UI2 **非 active**（版型另見第 25.1 節第 5 點 R1 補註）。
@@ -797,7 +797,7 @@ GitHub 實況 > code／tests 實際輸出 > 正式文件 > `docs/HANDOFF.md` > `
 
 - **避免 Token 浪費**：ChatGPT 已完成的文件、設計、研究，直接作為施工輸入；Claude Code 不再重做同一份設計研究，除非發現實際錯誤或上位治理要求獨立複驗。
 - **最小必要例外**：Claude Code 在程式 PR 內可同步維護測試、技術文件、BACKLOG／HANDOFF 等交接，不必為了分工另外拆 PR；ChatGPT 亦可直接辦理 GitHub 支援的文件變更，但須使用獨立 branch／PR、保存證據，不直接推 main（正式治理文件同步已改歸 Claude Code，見 31.2）。
-- **衝突與停止**：本節僅界定 ChatGPT 與 Claude Code 的跨工具工作分工；Claude Code 內部的總管／subagent 分工、獨立 QA、資料憲法仍依第 36～41 節（原 `CLAUDE.md`／`PROCESS.md`）。出現衝突時先停下相關工作，記錄差異，不以本節悄悄放寬上位規則。 ChatGPT 與 Claude Code 工作範圍重疊時 Claude Code 工作優先（ChatGPT 動手前須做 GitHub Verification Gate＋per-file／per-contract／per-test 衝突比對，重疊則停手／退讓／分批改範圍，不以自己先開 PR 要求 Claude Code 改道）；無完整引用證據、缺少可執行驗證或不能獨立複驗時，只能稽核／出設計文件，**不得刪碼、移資料或宣稱安全合併**（DEC-140）。
+- **衝突與停止**：本節僅界定 ChatGPT 與 Claude Code 的跨工具工作分工；Claude Code 內部的總管／subagent 分工、獨立 QA、資料憲法仍依第 36～41 節（原 `CLAUDE.md`／`PROCESS.md`）。出現衝突時先停下相關工作，記錄差異，不以本節悄悄放寬上位規則。 ChatGPT 與 Claude Code 工作範圍重疊時 Claude Code 工作優先（重疊判定依 36.13：工程權責內由 AI2 自主，產品及規格問題由 GPT 裁決；ChatGPT 動手前須做 GitHub Verification Gate＋per-file／per-contract／per-test 衝突比對，重疊則停手／退讓／分批改範圍，不以自己先開 PR 要求 Claude Code 改道）；無完整引用證據、缺少可執行驗證或不能獨立複驗時，只能稽核／出設計文件，**不得刪碼、移資料或宣稱安全合併**（DEC-140）。
 
 ### 31.1 本次特例：ChatGPT 直接重構資料分層／死碼（DEC-140；2026-11-05；已被 DEC-147 取代）
 
@@ -961,7 +961,7 @@ GitHub 實況 > code／tests 實際輸出 > 正式文件 > `docs/HANDOFF.md` > `
 
 ### 36.11 窗口與換窗（原 Governance Sync「窗口與換窗」；原 PROCESS §1「換窗與壓縮」）
 
-- **窗口與換窗**（c7439095791）：GPT＝客戶唯一窗口與產品總管；Claude 總管＝工程規劃、派工、施工、CI 監看。超出原授權、金融語意、權利、安全、費用、部署或正式 Gate 的保留事項仍升級 GPT／客戶。上下文有效時原地接續；僅上下文失效、反覆誤用已核規則或工具會話不可恢復時才依交接機制換窗。
+- **窗口與換窗**（c7439095791）：GPT＝客戶唯一窗口與產品總管；Claude 總管＝工程規劃、派工、施工、CI 監看（CI 監看／失敗分類的日常執行 owner 依 36.5 D1；本句為角色摘要）。超出原授權、金融語意、權利、安全、費用、部署或正式 Gate 的保留事項仍升級 GPT／客戶。上下文有效時原地接續；僅上下文失效、反覆誤用已核規則或工具會話不可恢復時才依交接機制換窗。
 - **換窗與壓縮**（c7439171240、c7439095791）：階段任務完成不對客戶輸出提醒，也不提醒客戶執行 `/compact`；上下文有效則原地接續，僅上下文失效、反覆誤用已核規則或工具會話不可恢復時，依交接機制安全換窗，保留未推送成果與未結義務（`/compact` 本身屬內部維護，細則見本檔第 3 節）。
 - **換窗觸發唯一落點＝本條**；換窗**機制**（交接步驟、提示語骨架）見本檔第 32 節。**第 11 節「預判性觸發」（DEC-079）與本條的關係（已查文本）**：FACT——DEC-079 要點 1～3 為「預判不足→先到最近 Safe Checkpoint 落盤 GitHub→紀錄完成後才換對話」，其動作是**落盤**、不是換窗；第 32 節現行段（「上列訊號是每批檢查訊號，不是換窗條件」；僅在換窗條件成立且需客戶本人開新對話時出聲）同讀。故讀法＝預判性觸發只觸發落盤（不出聲）；**換窗**仍只依本條三類。INFERENCE／NV：①「額度耗盡」是否屬「工具會話不可恢復」未見明文裁示（未驗證；邊界不清取嚴＝先落盤）；②DEC-079 客戶逐字原文未於本批重核。**來源分界**：c7439095791 為 Claude AI2 留言（非客戶原話），本條「GPT＝客戶唯一窗口」等語依該留言；客戶是否須本人操作新對話，以平台實際要求為準（第 32 節現行段），不以本條推定。
 
@@ -2296,7 +2296,7 @@ except ImportError:
 
 ### 41·8.5 共同收尾（原 §8.5）
 
-核准後**一次只寫 / 改一個模組**,每完成一個跑本檔第 40 節·§6 自審。本句與下句「已核准的架構」中的「核准」，讀作「**經內部核准**」；**唯有**落在客戶請示白名單者（v3 兩類封閉列舉＋41·8.4 step 4 的重構範圍；刪生產資料與正式下架舊功能仍須請示，見 38.4 A-6）才是**客戶核准**。兩種讀法都不得省略「一次只寫 / 改一個模組」與 §6 自審 —— 換的是核准者，不是紀律。
+核准後**一次只寫 / 改一個模組**（序列化單位＝同一條線／同一 PR，依 37.5；跨線並行依 36.6）,每完成一個跑本檔第 40 節·§6 自審。本句與下句「已核准的架構」中的「核准」，讀作「**經內部核准**」；**唯有**落在客戶請示白名單者（v3 兩類封閉列舉＋41·8.4 step 4 的重構範圍；刪生產資料與正式下架舊功能仍須請示，見 38.4 A-6）才是**客戶核准**。兩種讀法都不得省略「一次只寫 / 改一個模組」與 §6 自審 —— 換的是核准者，不是紀律。
 
 **禁止中途偏離已核准的架構**；若發現架構需要改,**先停手**。停下來之後：重跑 41·8.1 的架構踩點並派獨立一組複驗（本檔第 37 節複驗規則），**內部**拍板新架構；**只有**落在客戶請示白名單時才問客戶，且須附總管推薦方案。無論走哪一條，**與原核准架構的差異都必須寫進 PR 描述**（交付報告落點，本檔第 38 節），不得默默改掉。
 
