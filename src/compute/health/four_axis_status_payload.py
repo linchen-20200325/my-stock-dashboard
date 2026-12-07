@@ -195,8 +195,19 @@ def _str_or_none(v: Any) -> str | None:
     return v if isinstance(v, str) else None
 
 
+REASON_RATIO_OUT_OF_RANGE = "ratio_out_of_range"
+
+
 def _ratio_or_none(v: Any) -> float | None:
-    return float(v) if type(v) is float and math.isfinite(v) else None
+    """ratio 數學定義域 [0,1]（非門檻；0 與 1 合法）。非有限值或越界 ⇒ None（不夾值、不補 0）。
+    AI2 工程裁定：ratio 定義域 [0,1]。"""
+    return float(v) if type(v) is float and math.isfinite(v) and 0.0 <= v <= 1.0 else None
+
+
+def _ratio_reason(v: Any) -> tuple:
+    """有限但越界的 ratio ⇒ ("ratio_out_of_range",)；其餘（含非有限值）維持現行處置、不加碼。"""
+    return (REASON_RATIO_OUT_OF_RANGE,) if (
+        type(v) is float and math.isfinite(v) and not 0.0 <= v <= 1.0) else ()
 
 
 def _reasons(v: Any) -> tuple:
@@ -209,7 +220,7 @@ def _acquisition_status(ax: AcquisitionAxis) -> AxisStatus:
             source_id=_str_or_none(i.source_id), expected_count=_int_or_none(i.expected_count),
             acquired_count=_int_or_none(i.acquired_count), ratio=_ratio_or_none(i.ratio),
             missing_count=_int_or_none(i.missing_count), judgement=i.judgement,
-            reasons=_reasons(i.reasons), source_ref=_str_or_none(i.source_ref),
+            reasons=_reasons(i.reasons) + _ratio_reason(i.ratio), source_ref=_str_or_none(i.source_ref),
             measured_commit=_str_or_none(i.measured_commit),
         ) for i in ax.items
     )
@@ -259,7 +270,8 @@ def _onebrain_status(ax: OneBrainAxis) -> AxisStatus:
         valued_segment_count=valued, segment_count=total, ratio=_ratio_or_none(ax.ratio),
     )
     return AxisStatus(
-        axis_id=AXIS_ONEBRAIN, judgement=ax.judgement, reasons=_reasons(ax.reasons), counts=counts,
+        axis_id=AXIS_ONEBRAIN, judgement=ax.judgement,
+        reasons=_reasons(ax.reasons) + _ratio_reason(ax.ratio), counts=counts,
         segments=tuple(SegmentStatus(s.segment, s.valued, _str_or_none(s.withheld_reason)) for s in ax.segments),
         scope=_str_or_none(ax.scope),
         uncovered_items=tuple(UncoveredStatus(u.item, u.status) for u in ax.uncovered_items),
