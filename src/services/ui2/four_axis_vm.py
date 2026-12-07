@@ -500,6 +500,28 @@ def _freshness(ax: dict | None, prov: dict) -> AxisVM:
 # ══════════════════════════════════════════════════════════════════════
 # ④ OneBrain 分析完整度（僅各段有值比例）
 # ══════════════════════════════════════════════════════════════════════
+#: ④ 逐段「未採用」(valued=False) 的 withheld_reason → 狀態。機器語意：shared/decision_digest_coverage.py:59-66。
+#: 只映射到既有五態＋UNDETERMINABLE 與既有 L1 字樣（DEC-124；⛔ 新增狀態／字串）。
+#:   stale        → STALE（證據存在、僅過期；⛔ 說成「資料未取得」）
+#:   undetermined → UNDET（新鮮度／抓取結果無法判定；⛔ 說成「資料未取得」）
+#:   no_stamp／fetch_failed → MISSING（沒有證據或無日期戳／上游抓取明確失敗＝確實沒取得）
+#:   fetch_failed 不升級為 UNAVAILABLE：語意會升級成警示（AI2 裁示）。
+#: GAP（無既有核定狀態／字樣可貼切承接 → 維持原行為 MISSING，待客戶／GPT 裁示，⛔ 自編）：
+#:   pit_violation（證據在但違規）、partial（證據在但只部分可用）、not_loaded（證據可用但上游未載入；
+#:   已查證：_STATUS_TEXT 無任何狀態渲染 TEXT_NOT_LOADED「⬜ 尚未載入」，
+#:   NOT_EVALUATED 列字樣為「⬜ 尚未評估」；且 test_four_axis_vm.py 斷言 not_loaded 列為 MISSING ⇒ 維持 gap）；無 withheld_reason／未知碼亦維持 MISSING。
+_WITHHELD_STATE: dict = {
+    "stale": FieldState.STALE,
+    "undetermined": UNDET,
+    "no_stamp": FieldState.MISSING,
+    "fetch_failed": FieldState.MISSING,
+}
+
+
+def _withheld_state(wr: str | None):
+    return _WITHHELD_STATE.get(wr, FieldState.MISSING) if wr else FieldState.MISSING
+
+
 def _onebrain(ax: dict | None, prov: dict) -> AxisVM:
     j, reasons, c, fail = _axis_header(AXIS_ONEBRAIN, ax)
     if fail:
@@ -514,7 +536,7 @@ def _onebrain(ax: dict | None, prov: dict) -> AxisVM:
             rows.append(_bad_row(prov, "segment_invalid"))
             continue
         wr = _str(d.get("withheld_reason"))
-        st = FieldState.OK if d["valued"] else FieldState.MISSING
+        st = FieldState.OK if d["valued"] else _withheld_state(wr)
         cells = (CountVM(key="valued", label=LABEL_TEXT["valued"].text, value=1 if d["valued"] else 0,
                          text="1" if d["valued"] else "0"),)
         rows.append(_row(d["segment"], st, cells, (wr,) if wr else (), prov))
