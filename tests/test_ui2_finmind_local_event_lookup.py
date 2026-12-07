@@ -35,7 +35,7 @@ from shared.staleness import expected_latest_trading_day
 from src.data.core import finmind_client as fc
 from src.data.stock import stock_latest_ohlcv as l1_mod
 from tests.test_stock_local_lookup_finmind import FakeFinmind, real_fetch_with, synth_rows
-from tests.test_ui2_lookup_p1 import _golden, _snapshot
+from tests.test_ui2_lookup_p1 import _golden, _snapshot, _snapshot_ex_slot
 from tests.test_ui2_m2_lookup_integration import (
     GOOD_HEADERS, _Ctx, _sh, assert_no_reason_codes, md, session_items,
 )
@@ -190,7 +190,7 @@ def test_flags_off_even_with_token_present_is_identical_to_existing_golden(fw, s
     at.session_state["ui2_target_mode"] = mode
     at.run(timeout=60)
     assert not at.exception
-    assert _snapshot(at) == _golden()[f"{scenario}|{mode}"]
+    assert _snapshot_ex_slot(at) == _golden()[f"{scenario}|{mode}"]
     assert fw.calls == [] and not any("ui2-ll" in m.value for m in at.markdown) and F1 not in md(at)
 
 

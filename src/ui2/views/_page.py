@@ -71,6 +71,18 @@ def section_l1_html(sec) -> str:
     return f'<div role="heading" aria-level="2" class="ui2-section-title">{escape(sec.title)}</div>' + rows
 
 
+BOTTOM_SLOT_SECTION_ID = "onebrain"
+
+
+def render_page_bottom_slot(vm: PageVM) -> None:
+    """R6-UI-S3：頁底單一 OneBrain 槽（客戶 c7471280909 ⑤；Active Contract §14 ⑤）。只畫 VM 既有的 L1 `onebrain` 區塊
+    （內容／文字原樣；目前＝`⬜ 此功能尚未開放`）；VM 沒有該區塊 → 零輸出（🗂 資料頁恆如此：不呼叫投資 AI）。
+    呼叫端須在頁面所有其他內容之後呼叫，並以 `render_sections(skip={BOTTOM_SLOT_SECTION_ID})` 避免重複。"""
+    sec = next((s for s in vm.context.sections if s.section_id == BOTTOM_SLOT_SECTION_ID and s.level == "L1"), None)
+    if sec is not None:
+        _md(f'<div class="ui2-m-onebrain" data-ui2-l1="onebrain">{section_l1_html(sec)}</div>')
+
+
 def render_sections(vm: PageVM, *, mode: str | None = None, extra=(), skip: frozenset[str] | set[str] = frozenset()) -> None:
     """L1 區塊直接畫；L2／L3 只畫 `SHOWN_FOLDS` 白名單內者（預設收合），其餘 evidence 不渲染（VM 不動，見檔頭）。
     `mode` 給定時只畫該模式（或與模式無關）的區塊（⛔ 同時完整展開）。
