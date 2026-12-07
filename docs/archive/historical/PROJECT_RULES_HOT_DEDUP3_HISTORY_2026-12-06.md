@@ -305,3 +305,29 @@
 - **加嚴 DEC-059／DEC-061**：由「雙向提醒」提升為「雙向停手＋等待客戶改好」。
 <!-- ARCHIVE_VERBATIM:END -->
 
+
+## 2026-12-07 C-WORK-REPL-1 首批取代｜PROJECT_RULES.md（base bbdb2b4e）檔頭三橫幅與 §41 V-FT-STORE-1 列取代前原文
+
+### L3｜2026-11-06 客戶後續產品方向橫幅
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=bbdb2b4e lines=3-3 sha256=784bf38a3db3592407623909e0445e59a9bddb91b113dd5a2d4348f40cc2c9d1 -->
+> 📌 **2026-11-06 客戶後續產品方向（見 DEC-142 原 Draft #1030／收斂 PR #1045）**：New UI2 下版目標採 **📊市場／🎯標的／💼持股／👤我的／🗂資料五頁**、桌機與手機頂部五頁導覽（手機可橫滑）、頂部 Active Sheet、右上帳號、Dark-only；**不再以 §30 四頁、👤我的完整資料健康度、桌機左 rail 或手機 ☰ Drawer 的舊版型作下一輪施工指令**。本檔舊條文保留作歷史與現行程式安全回歸基線；**新 Layout、登入／Sheet、JS_V4 替換、路由及瀏覽器／a11y 守衛須另有經核准的 390/1440 視覺契約與安全 Gate 才可改碼**。保留 Data State、缺值、來源/PIT、Risk Cap、System Action 與 Digest/Evidence 安全契約；此註不授權任何新程式施工。
+<!-- ARCHIVE_VERBATIM:END -->
+
+### L10｜2026-11-08 Old UI First 橫幅
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=bbdb2b4e lines=10-10 sha256=8c1c7dd31278be9622f87b4037203c9fed1d997a60bf2bc983a46a922771fddd -->
+> 📌 **2026-11-08 客戶核准｜New UI2 五步驟規劃前置 Gate（Old UI First）**：每次**啟動新頁面或重大功能規劃**，先 ① 確認頁面目標與已核准規格 → ② 盤點舊 UI 的設計、功能及共用資料層（包含 API／公式／例外／備援／互動）→ ③ 比較保留／改善／捨棄及至少三種可行方案的正確性、風險、速度、Token → ④ 設計符合當前 New UI2 架構的方案 → ⑤ 授權後施工、非作者 QA、最新 head CI、Merge、驗收與 GitHub 紀錄。**已核准**的五頁、Dark-only、Mobile-first、頂部兩列導覽**不重審**；新布局、欄位／動線、資料契約或投資決策語意仍走既有客戶 Gate。舊 UI 為參考而非直接照搬；不得用舊資料可抓到推論今日有效或 PIT 合格。**完整執行流程及具體舊程式入口**見 `docs/governance/OLD_UI_FIRST_ADAPTATION_GATE_2026-11-08.md`（PR #1087，已合併於 main `5eb3ee9`，現行適用）。本索引不授權任何新來源、PIT、Risk Cap、公式、排名、OneBrain runtime 或 Layout 的實作變更。
+<!-- ARCHIVE_VERBATIM:END -->
+
+### L12｜2026-12-06 R6 更新橫幅
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=bbdb2b4e lines=12-12 sha256=9aa726915dcdc1dee4926984039a1e442588e407600bf82e4d8a3f3db7c89928 -->
+> 📌 **2026-12-06 R6 更新（客戶核准 CURRENT_TARGET R6，#1199 c7454799931；採用與取代鏈＝`docs/DECISIONS.md` DEC-236；舊文保留，不改）**：上方橫幅的「持股／資料」頁名、「手機可橫滑」「頂部兩列導覽」「Dark-only」及本段「Dark-only、頂部兩列導覽不重審」，其**產品目標**依 DEC-236 改讀為——五頁＝📊市場／🎯標的／💼持有／👤我的／🗂資料與設定；桌機固定左導覽；手機上方五格（避免橫捲）；明亮主題預設、可選暗色；完整資料健康集中在「資料與設定」（四軸＝取得完整度／正確性／新鮮度／OneBrain 分析完整度，加法於既有兩軸）；各投資頁頁底單一頁級 OneBrain 分析、資料與設定頁無投資 AI。Mobile-first、五步驟 Old UI First、Data State／缺值／來源／PIT／Risk Cap／System Action／Digest 安全契約**不變**。**這是產品目標，不是施工授權**：現行程式仍為頂端兩列、Dark-only（`test_drawer_js_is_fully_retired`），實作須依原 amendment 程序與全部具名 Gate（DEC-236「不放行」清單；DEC-138(2) Light 對比停手條件）；「未定」項（頁名程式識別碼、明暗切換機制、五格版型、頁底字數上限、色票對比驗收口徑等）不得擅填。
+<!-- ARCHIVE_VERBATIM:END -->
+
+### L2263｜§41 待修表 V-FT-STORE-1 整列
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=bbdb2b4e lines=2263-2263 sha256=5d3a70dee90cbd1300835b0fca218237bf52b6fcd10f7d472783fa48986ba4f2 -->
+| ~~**V-FT-STORE-1**~~ **已結案（#1355，STK-DEDUP-CODE S2；2026-12-06）** | ~~`src/data/portfolio/forward_test_store.py` — `from src.compute.screener.forward_test import PICK_SNAPSHOT_HEADERS`~~ | L1 不得 import L2 | 只為取一個 schema 常數。修法:`PICK_SNAPSHOT_HEADERS` 下沉 `shared/forward_test_thresholds.py`(L0),L1+L2 都從 L0 取 → 反向消除。**低風險、高 ROI**。c3：`_KNOWN_VIOLATIONS` R5 已登錄。v3 三層粒度看不到此項 → 依 41·8.2 原判定不變；**現況**：6 欄表頭已下沉 L0 `shared/forward_test_thresholds.py::FT_PICK_SNAPSHOT_HEADERS`（唯一來源），`forward_test_store` 改從 L0 取，c3 `_KNOWN_VIOLATIONS` 該條已移除；守衛＝c3 規則 5 反向守衛＋`tests/test_ft_pick_headers_ssot.py`。上列原文保留作歷史 |
+<!-- ARCHIVE_VERBATIM:END -->
