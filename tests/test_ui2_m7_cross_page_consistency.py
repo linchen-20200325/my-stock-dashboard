@@ -30,7 +30,28 @@ from tests import test_ui2_data_freshness_overview as OV
 from tests.fixtures.ui2_fake_contract import ACCOUNT_IDS
 from tests.fixtures.ui2_preview_feed import get_preview_page_vm
 from tests.fixtures.ui2_scenarios import SCENARIO_IDS
-from tests.test_ui2_market_wired_status import _all_fields
+
+def _all_fields(vm):
+    """PageVM 內全部 FieldVM（首屏、主要風險、卡片、區塊、🎯 查詢區）；本檔自備，不 import 其他守衛測試檔。"""
+    fs = vm.context.first_screen
+    for f in (fs.current_state, fs.action_needed, fs.next_step, fs.conclusion, vm.context.main_risk, vm.context.delta):
+        if f is not None:
+            yield "first/*", f
+    for i, f in enumerate(fs.context_rows):
+        yield f"first/context_rows/{i}", f
+    for c in vm.context.cards:
+        yield f"cards/{c.card_id}", c.field
+    for s in vm.context.sections:
+        for i, f in enumerate(s.fields):
+            yield f"sections/{s.section_id}/{i}", f
+    t = vm.context.target
+    if t is not None:
+        for s in t.lookup.sections:
+            for i, f in enumerate(s.fields):
+                yield f"lookup/sections/{s.section_id}/{i}", f
+        for i, f in enumerate(t.lookup.snapshot):
+            yield f"lookup/snapshot/{i}", f
+
 
 _DIGIT = re.compile(r"\d")
 
