@@ -3307,7 +3307,7 @@
 | M6 OneBrain | 每投資頁頁底單一頁級分析、完整證據母集、滾動前瞻、白話六段、新舊判斷差異記錄 | Provider／caller／Stage F HOLD；AI-off 可用 | test_decision_digest_coverage、test_onebrain_evidence_unknown_contract（④ 軸唯一素材＝digest coverage 側車） |
 | M7 端到端 | 加驗缺漏／過期／錯誤／截斷／跨頁一致性／恢復；「完整必要資料未具備不得宣稱整體可靠」 | Cloud 部署版本 NV；正式切換另授權 | **跨頁一致性專測已有**（#1380，`tests/test_ui2_crosspage_consistency_m7.py`）；**NV**：截斷／恢復情境（原句逐字存於 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w3-backlog-m7-l3308`，sha256 `e0aa1cf7290bb264e0d211ea2d2dd1787c707536656a49c8d8e77ca93efb5aa1`） |
 
-**R6 明說「未定」（表中不填，保持未定；P1 §3 原列）**：短中長精確視窗；新鮮度門檻與覆蓋口徑；刷新頻率／通知途徑／預測驗證門檻；全站監控覆蓋清單（待盤點）；手機五格落地方式；色票對比驗收口徑與明暗切換機制；頁底 OneBrain 字數上限；四 Lens 與頁級分析對應；What-If 落點；通知設定／稽核入口落點；「持有」頁程式識別碼；資料與設定頁的設定項目；基金 F5（非本 repo）。
+**R6 明說「未定」（表中不填，保持未定；P1 §3 原列）**：短中長精確視窗；新鮮度門檻與覆蓋口徑；刷新頻率／通知途徑／預測驗證門檻；全站監控覆蓋清單（待盤點）；手機五格落地方式；色票對比驗收口徑與明暗切換機制；頁底 OneBrain 字數上限（摘要項數／句數僅為 R7 §6 呈現候選、非硬上限；字數上限仍未定）；四 Lens 與頁級分析對應；通知設定／稽核入口落點；「持有」頁程式識別碼；資料與設定頁的設定項目；基金 F5（非本 repo）。（本行改動前原文逐字存於 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w4-backlog-l3310`，sha256 `c646b7348de74b3941e9c3d8832aac224b4078a8f03389fc361a41d98c84b388`）
 
 **D1 §6 NV 清單（自述）**：Cloud runtime 實際資料日；TWII 7 曆日／板塊 4 曆日／季頻期數規則的核准溯源；公司數（基本面分母）；tab_stock 內嵌診斷是否構成「診斷牆」；M7 跨頁一致性專測是否存在於 tests 以外位置。
 
@@ -3603,7 +3603,7 @@
 
 | ID | 內容 | 狀態 | owner | Gate／處置 |
 |---|---|---|---|---|
-| **FLAKY-P3-HOLDINGS-ID-HASH** | **FACT**（AI2 轉述）：#1401 head `bb4495c5` run `47754008871`，Fast 唯一失敗 `tests/test_p3_holdings_shell.py::test_logged_out_screen_has_no_holdings_value_zero_or_count`，`AssertionError ('p4_hold','0050')`；`'0050'` 出現於 Streamlit 元件 id 雜湊字串（`$$ID-…-ui2_nav`）內；同 head 本機單跑 1 passed；main `3539d859` 綠；平台 rerun 403。測試斷言為 `bad not in text`（子字串比對，`bad` 含 `"0050"`；測試檔 L170），`text` 取自 `proto` 字串化（L160），故元件 id 雜湊含 `0050` 即會誤判。**INFERENCE**：疑為雜湊碰撞，非持股資料外洩；斷言對元件 id 雜湊不穩健。**NV**：實際 proto 失敗字串全文、是否為具名守衛（是否屬 Gate 保護測試）、他處同型斷言（如 L199 `0050`、`2330`）是否同樣易碎。 | **已由 #1409（`6688d34c`）修測試；#1410 補負控待合；GPT 確認待 c7474263104**（**P2**） | TBD | #1409 以精確格式 `$$ID-<32hex>-<key>` 剔除元件 id 後再比對，既有檢查項不減（O1 c7474253170、GPT c7474263104 事後確認待）；若 GPT 判屬須客戶裁示之守衛則回復並送裁；**不得放寬斷言**；需 D1／O1 非作者驗收；不是施工授權。 |
+| **FLAKY-P3-HOLDINGS-ID-HASH** | **FACT**（AI2 轉述）：#1401 head `bb4495c5` run `47754008871`，Fast 唯一失敗 `tests/test_p3_holdings_shell.py::test_logged_out_screen_has_no_holdings_value_zero_or_count`，`AssertionError ('p4_hold','0050')`；`'0050'` 出現於 Streamlit 元件 id 雜湊字串（`$$ID-…-ui2_nav`）內；同 head 本機單跑 1 passed；main `3539d859` 綠；平台 rerun 403。測試斷言為 `bad not in text`（子字串比對，`bad` 含 `"0050"`；測試檔 L170），`text` 取自 `proto` 字串化（L160），故元件 id 雜湊含 `0050` 即會誤判。**INFERENCE**：疑為雜湊碰撞，非持股資料外洩；斷言對元件 id 雜湊不穩健。**NV**：實際 proto 失敗字串全文、是否為具名守衛（是否屬 Gate 保護測試）、他處同型斷言（如 L199 `0050`、`2330`）是否同樣易碎。 | **已由 #1409（`6688d34c`）修測試；#1410、#1420（B-SEC-FIX1：元件 id 過濾只剝 hash 前綴、保留 key 後綴）、#1421（FIX1b：元件 id regex 補負控）已 merged；形似元件 id 的可見 hash 剩餘缺口未全修，不冒全修；GPT 確認待 c7474263104**（**P2**） | TBD | #1409 以精確格式 `$$ID-<32hex>-<key>` 剔除元件 id 後再比對，既有檢查項不減（O1 c7474253170、GPT c7474263104 事後確認待）；若 GPT 判屬須客戶裁示之守衛則回復並送裁；**不得放寬斷言**；需 D1／O1 非作者驗收；不是施工授權。 （本行改動前原文逐字存於 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w4-backlog-flaky`，sha256 `8252dc2b38c537b81f9a8a10abe9d7866cc7089bfc460baea3db2471502ac85e`） |
 
 ## 2026-12-07｜頁內舊稱殘留登記（只追加；不改既有列；AI2 派工 C-WORK-REPL-2；出處 P1 #1412 揭露）
 
@@ -3621,3 +3621,31 @@
 | ID | 內容 | 狀態 | owner | Gate／處置 |
 |---|---|---|---|---|
 | **FOURAXIS-AXIS-AGGREGATION-OPEN** | **FACT**（O1 c7476006554）：#1413（B-FOURAXIS-VM-S1）原 ③④ 軸級狀態映射（③ stale>0→STALE、判不出或無 fresh→無法判定、否則 OK；④ valued==total→OK、否則 MISSING）repo 內無既有軸級／整體聚合規則可依（`shared.freshness_policy`、DEC-029 只定逐項；DEC-124 只定五態不定聚合），屬新聚合規則；風險＝STALE 蓋過未判、OK 易被讀成整體健康。**FACT**（GPT c7477436404）：#1413 採「不自創軸級聚合態」之 B 方案（軸級不給狀態，只列計數＋scope 字樣＋逐列狀態）；#1416 L3 已合併；非 UI 全接線。**未決**：是否／如何定軸級聚合口徑（O1 方案 C：stale 與判不出並列、OK 僅在 `out_of_scope_count==0` 且 `incomplete==0` 才給、補「判不出」分支測試）。 | **Open**（**P2**；B 暫行） | GPT／客戶（口徑）→B1 | 在口徑裁示前維持 B（軸級不給狀態）；若改 A／C 須先走 Decision Gate 並補 O1 指出的 (c) 測試；不得以新聚合態繞過「並列、不合成」。 |
+
+
+## 2026-12-07｜R7 待查證清單與相關登記（只追加；不改既有列；C-WORK-REPL-4；出處 R7 `docs/vnext/NEWUI2_CURRENT_TARGET_R7_2026-12-07.md`〔c7479212103〕§10、D1 c7479334298、AI2 派工）
+
+> 本節只登記，**不是生效規則、不是施工授權**；R7 是目標層、不放行任何原 Gate；每列「恢復條件」＝該列由 owner 提出具名最小差額並經對應 Gate 核定。原 owner→GPT／必要本人裁示，非全面停工。
+
+| ID | 內容（R7 章節對照） | 狀態 | owner | 恢復條件／Gate |
+|---|---|---|---|---|
+| **R7-S10-SOURCE-DENOM** | 逐來源精確資料鍵、獨立分母清單／去重身份、歷史可得性、合法使用與發布節奏／休市／日期、來源門檻；ok 缺證據／no_row／分母 0 的正式 VM／Copy 映射、正確性全套檢查、逐項合理範圍與對帳（R7 §10 第 1 點；§3）。無實證不判定；未定母集／分母 0＝無法判定，不顯示 0/0 或 100%。 | **Open**（待查證） | 原資料 owner（B1／A1）→GPT；權利 G1 | 逐來源實證與分母清單經 O1＋D1／G1 核；不得因缺漏縮分母、不得新增未核取數 |
+| **R7-S10-ONEBRAIN-EVIDENCE** | OneBrain Required／Optional／Excluded、證據母集／分母／反證／PIT／批次／version／Digest schema／producer／caller、權利與私資料隔離、實際免費額度；按需／自動觸發百分比、頻率與冷卻數值屬校準候選（R7 §10 第 2 點；§6）。 | **Open**（待查證） | OneBrain owner（A1）→GPT | 具名最小差額＋實測額度＋權利核；候選值不得當金融或上線授權；無 producer／caller 不稱完整 |
+| **R7-S10-RULES-WINDOW** | 研究視窗、正式買賣及配置規則／門檻／費稅／風控、樣本量與回測通過標準、通知渠道與實際部署（R7 §10 第 3 點；§7、§9）。 | **Open**（待查證） | GPT／客戶（正式規則） | 原 Gate：Audit 先行→Decision Gate；未核公式／門檻只研究觀察，不自動交易 |
+| **R7-S10-LEDGER** | 原帳務對帳資料、成本算法與事件、費稅／匯率／舍入、舊快照／真空組合語意、新寫入／匯入 schema 與權利；無法對帳明示（R7 §10 第 4 點；§5）。 | **Open**（待查證） | 原帳務 owner→GPT／G1 | 對帳實證與權利核；不授權新 schema／Sheet／私人讀寫；既有核准公式不擅改 |
+| **R7-S10-COPY** | 白話文案：股票 58 原因碼＋19 標籤與空狀態 9 題**已核**（GPT c7479834491；客戶 A3 c7480644972：未列改寫者用原稿、列改寫者用 GPT 版），#1418 對照表不再待裁；仍待：基金原 Copy／八原因／衝突、未審新詞需原 Copy Gate；「應有項目數」「尚無法判定」「資料適用範圍不符」「有資料的分析段數」不得改變機器語意，不把有值當已完成分析（R7 §10 第 5 點）。文案核准不等於版面驗收。 | **已核範圍；施工／驗收待續** | B1→GPT／P1 | 第二組逐列對映、具名契約與實測仍須核；有合法可信 VM 才按核准映射呈現，缺證才顯示無法判定；未核聚合維持無法判定 |
+| **R7-S10-LAYOUT-RETURN** | 各案實際版面／偏好機制、跨頁返回篩選的最小安全實作與實測；V1.0 必達＝保留原篩選條件，保留捲動位置非必達（R7 §10 第 6 點；§2〔客戶口述原稱第 6.2 節〕）。#1426 設計稿已合併（設計層，非實作）；客戶已核准四個具名 session 鍵（見 `R7-RETURN-KEYS-1426`）。 | **Open**（實作未完成） | P1→GPT | 原導航／持久化 Gate；私人資料／帳號／交易不放網址；現行 runtime 無跨頁跳轉 |
+| **R7-ALERT-HYSTERESIS-PARAMS** | 提醒遲滯參數：遲滯上下界、觸發與解除分門檻、連續兩次有效觀測候選與校準、冷卻候選（一般 24h、機會 3 適用交易日、提前警戒 24h、配置 7 日曆日）；示例 VIX 20/18 僅測試候選，**不是**正式風險門檻；只限制重複提醒、不停止監控、不延遲正式風控（R7 §8；D1 SHOULD ④）。 | **Open**（校準候選，**不生效**） | GPT／客戶（逐規則）→B1 | 逐規則歷史校準＋原 Gate；外送／通知原 Gate 不變 |
+| **R7-DEGRADE-L1L2-POPULATION** | 功能級降級 L1／L2 的判定母集與分界（各功能必要／選備、哪些缺漏屬次要／部分關鍵）未定；L0–L4 **不是**新增 Data State 列舉，「不適用」不是第六態，PARTIAL 非正式 Data State（R7 §4；D1 SHOULD ④）。 | **Open**（待定義） | GPT→B1／A1 | 判定母集經 Decision Gate 定義後才可顯示等級；原金融 fail-closed 與真全域 Stop 不變 |
+| **R6-PAGENAME-INPAGE-OPEN** | **FACT**：`src/services/ui2/data_page.py:171`「動作權威＝💼 持股」與 `src/services/ui2/real_canonical.py:664`「持股頁與 OneBrain…」仍為舊頁名；兩句落於 `ui2_p3_evidence_baseline.json`（sha 釘）、`ui2_lookup_p1_flag_off_golden.json` 與 DEC-220 核准原文（出處 AI2；P1 停手報告 Decision Gate 方案 B）。現行裁定 A＝不動。 | **Open**（P3；現行不動） | P1→客戶 | 改字須客戶明示核准後走 DEC 四步驟；不得以改 baseline／golden 掩飾 |
+| **R7-ES-S5-CRON-EMPTY-NOTICE** | **FACT**：`scripts/push_holdings_daily.py:160-166` `_empty_notice` 未分「未設定／缺分頁／空」；觸外送通知與 push_holdings 既有權責，維持不動（出處 AI2；R7 §4 空狀態區分）。 | **Open**（維持不動） | 原 push_holdings owner→GPT | 原 owner 提差額經裁示；通知／外送原 Gate 不變 |
+| **R7-EMPTY-STATE-AUDIT** | 空狀態審查（#1199 c7479404936；R7 §4 空狀態四分：未設定／讀取失敗／確證空組合／部分缺漏）：**S4**（OneBrain 接線前補守衛，非 ok 一律 None）已由 #1427 完成；**S1–S3** 文案已依 A3（客戶 c7480644972；GPT c7479834491 空狀態 9 題）核准，待施工；**S5** cron 空通知拆未設／缺分頁／空＝待辦（見 `R7-ES-S5-CRON-EMPTY-NOTICE`，維持不動）。 | **S4 已完成；S1–S3 待施工；S5 待辦** | P1／B1 | S1–S3 依核准文案施工，仍須第二組逐列對映與實測；不將 None 映成空清單；動畫面字樣先走草稿與 UI／Copy Gate |
+| **R7-S10-PEER-COMPARE** | 同類比較口徑與來源：股票按產業／可比商業模式，基金按資產類型、級別、幣別、基準（R7 §2；c7479382478）。 | **Open**（待核） | 原 owner→GPT | 口徑與合法來源經原 Gate 核定 |
+| **R7-S10-HISTORY-AVAIL** | 歷史可得性與年限：股票日行情 5 年以上、基金 NAV 5 年或成立至今、總經 10 年以上、財報 20 季為**蒐集候選目標，非 V1.0 硬年限**（R7 §9；c7479382478）；實際可得性逐來源另核。 | **Open**（待核） | 原資料 owner→GPT／G1 | 逐來源實證與合法使用核；不得硬湊資料或新增取數權利 |
+| **R7-S10-SUMMARY-FIELDS** | 摘要及 OneBrain 輸出欄位對映；摘要項數／句數僅為 R7 §6 呈現候選、非硬上限，原更嚴 Copy 保留（c7479382478、c7480496477）。 | **Open**（待核） | A1／B1→GPT | 欄位對映經 Copy／Contract Gate 核定 |
+| **R7-S10-EVENT-ID-DEDUP** | 提醒事件 ID、去重與保存期（私值不外送）（R7 §8）。 | **Open**（待核） | 原 owner→GPT | 逐規則核；外送／通知原 Gate 不變 |
+| **R7-S10-CACHE-ISOLATION** | OneBrain 快取位置與同案／身分隔離、失效鍵（R7 §6）。 | **Open**（待核） | A1→GPT／G1 | 不新增未核持久化；原 caller／權利／額度 Gate |
+| **R7-S10-ME-LAUNCH-AUTH** | 「我的」功能上線序及 Auth／G1（R7 §10；c7479382478）。 | **Open**（待核） | P1／G1→GPT | Auth／OAuth／Sheet 原 Gate；真持有讀寫仍 HOLD |
+| **R7-THEME-URL-1422** | 客戶核准（c7480537551 ①）：唯一網址白名單 theme∈{light,dark}，僅外觀；非法／重複值回明亮、不回顯；不含帳號／持股／交易／OAuth／其他偏好；只在原合法檔界對 `app_ui2.py` 等受保護文字作精確 amendment 並新增不變量守衛。#1422 設計核證稿已合併；**實作與驗收未完成**。 | **核准待實作** | P1／D／O／G | 原 M1–M12 雙版真殼測試、刷新／換頁／分享／OAuth 清參數／首繪與負控；未驗不稱完成 |
+| **R7-RETURN-KEYS-1426** | 客戶核准（c7480537551 ②）：僅 `ui2_ret_origin`、`ui2_keep_kbar_days`、`ui2_keep_target_mode`、`ui2_keep_lookup_text` 四個具名 session 鍵（D 須對照實碼逐鍵確認；不允許前綴白名單）；`ALLOWED_UI2_WRITES` 與 `session_write_log==[]` 第二斷言之限定 amendment，其餘守衛不放寬。#1426 設計稿已合併；**實作與驗收未完成**。 | **核准待實作** | P1／D／O／G | 同身分同 session、不入網址／持久化／log／外送／共享快取、登出／撤權／身份切換清除；真殼與合成負控；任何額外鍵或非法值負控必紅 |
+| **A-PREUNBLOCK-SIX** | 客戶 c7480644972 附 GPT 六項前置解阻安排（**安排非成果**，不是研究完成，不是放行）：①新增來源來源矩陣（B／D／G）②金融候選公式僅離線回測（B／D／O）③平台拒絕合規替代研究（AI2／G／D）④私人資料合成驗證（G／D）⑤真交易維持禁止（B／G／D）⑥費用免費優先（AI2／G）。 | **Open**（安排；各 owner 依現有能力） | 各原 owner→GPT 獨立核證 | 先查重、無成熟證據不問客戶；成熟後精確集中；現行權限見 PROJECT_RULES 38.4「2026-12-07 客戶 A1–A8」 |
