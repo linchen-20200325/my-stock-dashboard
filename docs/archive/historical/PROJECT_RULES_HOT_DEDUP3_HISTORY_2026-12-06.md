@@ -246,3 +246,62 @@
 | **AI 總管**（主對話） | 拆任務、定規格、派工、**複驗回報**、對 user 負責；簡單任務直接施工 | 複雜任務的實作（派給執行 AI） |
 <!-- ARCHIVE_VERBATIM:END -->
 
+
+## 2026-12-07 追加（二）：STK-RULE-REPLACE-1207 D1 掃描定點（#1199 c7469299157）取代前原文
+
+> 同上：整行逐字；PROJECT_RULES 行號＝main `23231087`，MODEL_EFFORT_POLICY 行號＝同 commit 該檔（⛔ 非現行）。
+
+## §3 第 2 點 (b)（原第 1 點 (b)）｜PROJECT_RULES.md 第 91 行取代前原文
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=23231087 lines=91-91 sha256=f5c45f674ae1b4e269fa37efe1d61c76b5e1f356d9c699c672a27a09026c674f -->
+2. **只有下列情況可主動出聲**：(a) 🔴 真正需要客戶裁示——超出既有授權且不可替代者，經 GPT 一次提出、先查已答（第 36.14 節「查重先於索取」；已有正式 DEC 不重問，DEC-013／187）、一次只提最小必要問題；(b) 🟡 Model／Effort 必須切換且尚未通知（第 9.0 節、第 18 節；DEC-073／084）；(c) 🟡 需客戶本人操作；(d) 🟡 換窗條件成立且需客戶本人開新對話（第 36.11 節為唯一落點）。**保留項**（不是新增出聲理由）：依法或平台必須通知／確認者，與緊急安全／權利／資料風險（按原 Gate 立即停受影響線；由 GPT 或平台強制指定會話一次提出）。階段／批次完成、CI／QA／PR 狀態、例行阻塞一律不出聲；真實錯誤或 GitHub 狀態衝突若需客戶裁示或本人操作，落入 (a)／(c)，否則內部處理。
+<!-- ARCHIVE_VERBATIM:END -->
+
+## 21.2 🟡 例句｜PROJECT_RULES.md 第 594 行取代前原文
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=23231087 lines=594-594 sha256=81cde85dca3d5ba83138b05a62c0df18f902302e009710121113883c89f08bb3 -->
+- **🟡 需要你回覆**：後續因「需要客戶做一個明確動作」而停住時必用（例：Model／Effort 需切換、需檔案／憑證／實機結果、需完成外部操作、需回覆固定確認語）。必須同時告知三要素：① 為什麼停 ② 要做什麼 ③ 做完後精確回覆什麼。例：「🟡 需要你回覆 ／ 請切換為 Sonnet + Medium，完成後只要回覆『改好了』。」禁止只說「我先停在這裡」。
+<!-- ARCHIVE_VERBATIM:END -->
+
+## 21.3 禁止無提示停手｜Gate 句｜PROJECT_RULES.md 第 604 行取代前原文
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=23231087 lines=604-604 sha256=a5904ef909bbc357e0deb21e9c2f3b66e9f0a577b74da3da56851180b5dbb16f -->
+- Model × Effort Gate 觸發後不標 🟡；
+<!-- ARCHIVE_VERBATIM:END -->
+
+## 37.5 並行與隔離｜五線句｜PROJECT_RULES.md 第 1064 行取代前原文
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=23231087 lines=1064-1064 sha256=e1ffd711eda12e3901cd3d39587eb30c80e4de588a9c3b0a02e7462484bd7022 -->
+- **並行與隔離**：唯讀探索可拆分並共享 API Context Cache。AI2 依已授權工作池重算獨立 READY，最多五條獨立產品實作線（c7439336751，取代原三線數字，其餘條件不變；唯讀研究／CI 監看／非作者 QA 不占線，寫入型工作一律納入 AI2 容量管理；五線動態平行本文見本檔第 36 節），每個寫入範圍僅一名具名唯一 writer、依原授權寫入，隔離檔界，具名特例從其原件；同一條線／同一 PR 內寫入仍序列化、一次一檔，共用副作用逐步驗證。等待 CI、QA 或 merge 的依賴只約束該線。[平行施工原裁示](https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7426940726)
+<!-- ARCHIVE_VERBATIM:END -->
+
+## 20 checkpoint 觸發點｜PROJECT_RULES.md 第 545 行取代前原文
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=23231087 lines=545-545 sha256=fc2482cb8661aba9079fb38a2f975b8502b8fe079aa1a649c187cf5032bc2d8b -->
+除第 15 節 Handoff Save Check／Context Loss Check 外，在 meaningful safe checkpoint 更新：實作小批完成、commit 完成、PR 建立、稽核／review 完成、PR 合併、Model／Effort 切換前、下一完整工作階段開始前、長工作即將跨 session／conversation。避免為極小操作製造文件 commit；優先跟著目前合法 feature／docs branch 一起保存。
+<!-- ARCHIVE_VERBATIM:END -->
+
+## 一句執行原則｜docs/governance/MODEL_EFFORT_POLICY_2026-10-25.md 第 168 行取代前原文
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/governance/MODEL_EFFORT_POLICY_2026-10-25.md base=23231087 lines=168-168 sha256=476295a2ecfb83f974da36119b095470a5c2e628cf0009c8547fd1e6788aa7e4 -->
+每批從 **Haiku + Low** 開始判斷；只有工作本身證明需要更高能力時才逐級升級；只要建議 Model 或 Effort 與目前不同，就停手讓客戶切換。
+<!-- ARCHIVE_VERBATIM:END -->
+
+## §2 標題｜docs/governance/MODEL_EFFORT_POLICY_2026-10-25.md 第 171 行取代前原文
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/governance/MODEL_EFFORT_POLICY_2026-10-25.md base=23231087 lines=171-171 sha256=e76acf1f404f4949b2e4998e1b5cdfc13921fad0a7ae410c3715b93653994503 -->
+## 2. 雙向切換：任何變更都必須停手等待
+<!-- ARCHIVE_VERBATIM:END -->
+
+## §4 部分取代 DEC-073｜docs/governance/MODEL_EFFORT_POLICY_2026-10-25.md 第 182 行取代前原文
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/governance/MODEL_EFFORT_POLICY_2026-10-25.md base=23231087 lines=182-182 sha256=038a25c6aec3ea9f0bfcfb4d2aeabb43228426c1b40a1e7049c08162d96fe241 -->
+- **部分取代 DEC-073** 中「目前能力高於所需時，可以不提醒降級並保持靜默直接工作」的方向：自 DEC-084 起，只要下一完整階段的建議模型或投入程度不同，無論升級或降級都必須停手等待客戶修改。
+<!-- ARCHIVE_VERBATIM:END -->
+
+## §4 加嚴 DEC-059／061｜docs/governance/MODEL_EFFORT_POLICY_2026-10-25.md 第 183 行取代前原文
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/governance/MODEL_EFFORT_POLICY_2026-10-25.md base=23231087 lines=183-183 sha256=8fdf32a3160bca7b28f4a397567ee7d9b47192f399d2425c17392eb3f4994b59 -->
+- **加嚴 DEC-059／DEC-061**：由「雙向提醒」提升為「雙向停手＋等待客戶改好」。
+<!-- ARCHIVE_VERBATIM:END -->
+
