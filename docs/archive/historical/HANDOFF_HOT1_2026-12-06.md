@@ -679,3 +679,111 @@ UI 設計、五頁契約、手機首屏（四問＋主 CTA）、互動一致性�
 <!-- ARCHIVE_VERBATIM:BEGIN src=docs/BACKLOG.md base=c422c0b0 id=w9-backlog-l3650 lines=3650 sha256=337ac919b140a692ed0265ebc561e0973c8f3694651814d34575d72970099f72 -->
 | **R7-RETURN-KEYS-1426** | 客戶核准（c7480537551 ②）：僅 `ui2_ret_origin`、`ui2_keep_kbar_days`、`ui2_keep_target_mode`、`ui2_keep_lookup_text` 四個具名 session 鍵（D 須對照實碼逐鍵確認；不允許前綴白名單）；`ALLOWED_UI2_WRITES` 與 `session_write_log==[]` 第二斷言之限定 amendment，其餘守衛不放寬。#1426 設計稿已合併；**實作與驗收未完成**。 | **核准待實作** | P1／D／O／G | 同身分同 session、不入網址／持久化／log／外送／共享快取、登出／撤權／身份切換清除；真殼與合成負控；任何額外鍵或非法值負控必紅 |
 <!-- ARCHIVE_VERBATIM:END id=w9-backlog-l3650 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=eac2e765 id=w12-rules-l9-2-example lines=199 sha256=108d761605d46b4d44132220f1687c4f69d95d60337bfa696362749bb9174269 -->
+```
+⏸️ 建議切換推理強度
+下一階段：一般文件同步
+建議 Effort：Low
+原因：工作機械性且規格明確，目前 High 無必要。
+切換完成後請回覆「改好了」。
+```
+<!-- ARCHIVE_VERBATIM:END id=w12-rules-l9-2-example -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=eac2e765 id=w12-rules-l9-3-format lines=211 sha256=fe5205f48761238c874da8ad7770a5d4850971cacf0b8fe5372c9402725db893 -->
+```
+⏸️ 建議切換模式
+下一階段：___
+建議模型：___
+建議模式：___
+Effort：Low / Medium / High
+原因：___
+切換完成後請只回覆「改好了」。
+```
+
+然後停止。
+<!-- ARCHIVE_VERBATIM:END id=w12-rules-l9-3-format -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=eac2e765 id=w12-rules-l9-3-intro lines=209 sha256=498aa508b0a97e04a7cce210f000d9a448d9b45d83e18abf5c25d49a82129b71 -->
+**若同時需要切換模型或模式**，先到安全停點，改用 DEC-014 原格式（客戶 2026-10-16 原文格式；一般回報格式與停手規則見第 18.3 節），其中 Effort 欄依 9.1 判定：
+<!-- ARCHIVE_VERBATIM:END id=w12-rules-l9-3-intro -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/governance/MODEL_EFFORT_POLICY_2026-10-25.md base=eac2e765 id=w12-policy-rule10 lines=137 sha256=61111958c71b746061c4866a83f4c49ca9fe38e8d93e00df6f714e174900e14b -->
+重新判斷後，若 **Model 不同，或 Effort 不同**（不論升級或降級）：
+
+1. 立即在安全 checkpoint 停手；
+2. 告知客戶建議的新 Model + Effort，並說明一句原因；
+3. 等客戶手動調整並回覆「改好了」；
+4. 才開始下一完整工作階段。
+
+相同則不回報，直接維持 Silent Autonomous Cruise。
+<!-- ARCHIVE_VERBATIM:END id=w12-policy-rule10 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/BACKLOG.md base=eac2e765 id=w12-backlog-l119 lines=119 sha256=b267397ddeede656e9bac5f31e07190f8504e4190c0a5f138431c93a63460297 -->
+| **DR-2026-10-23-2**（Model／Effort Gate；Breadth Gate 裁示） | 2026-10-23 | (1) 模型／Effort 是否固定、不足時怎麼辦？（客戶主動提出）(2) `DH-GATE-BREADTH`：移除代理廣度後健康分怎麼辦？（總管送題，推薦 A） | (1) 客戶原文摘錄（逐字全文見 DEC-073）：「專案 AI 不得再依固定模型或固定 Effort 工作。」「若「目前模型／Effort」低於下一工作所需：1. 立即停手。」「這是 "Silent Autonomous Cruise" 的正式例外」「如果現有能力高於工作所需，不需要為了形式要求客戶降級」(2) 客戶原文摘錄（逐字全文見 DEC-074）：「客戶不同意為了維持健康分而立即重新設計 0.6／0.4 權重。」「推估的漲跌家數／proxy breadth 不得計分。」「受 breadth 影響且無法依既有正式規則可靠計算的健康分 → "⬜ 未評估／資料不足"」＝選 B，A 不採用。⛔ (2) 非實作授權 | `PROJECT_RULES.md` 第 3／9／15 節；5.1.7 `DH-GATE-BREADTH`／`DH-ADL-PROXY`／`DH-JINGQI-HEALTH`；`docs/DECISIONS.md` DEC-073、DEC-074 |
+<!-- ARCHIVE_VERBATIM:END id=w12-backlog-l119 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/PROJECT_STATE.md base=eac2e765 id=w12-ps-l26-body lines=363 sha256=5ee521fed5795be4676a3c196d943bfd04bef356984ae53202d60c3c4b76c8b3 -->
+- 目前設定**低於**所需 → 立即停手、不硬做、不假設已切換、不降低問題複雜度繞過；回報建議模型／Effort、不足原因、切換後工作，等客戶確認已切換。這是 Silent Autonomous Cruise 的正式例外。
+- 目前設定**高於**所需 → 不需為形式要求降級（修訂 DEC-059／DEC-061 的降級主動提醒）。
+<!-- ARCHIVE_VERBATIM:END id=w12-ps-l26-body -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=eac2e765 id=w12-rules-l214 lines=230 sha256=86c680fe6f21f942a609ea9229b6e265056918a5f7cb2b1bf9ecd7cd978bb386 -->
+- ⛔ **既有遠端分支刪除不得自主執行**，須客戶核准清單（DEC-012）。`main`、`data`、`v2`、`auto/recalibrate-20261001`、`claude/stock-dashboard-handoff-g9dtm0` 保留；handoff 分支是否已滿足「安全遷移」未裁示（`CV1-DR-05`）。
+<!-- ARCHIVE_VERBATIM:END id=w12-rules-l214 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=eac2e765 id=w12-rules-l813 lines=839 sha256=f5a768d07cedb696509894bf3b0ea7407eb609aa585f1ffef414785bf34b962a -->
+- **Branch 清理**為使用者對 DEC-012 的有條件授權，單一條件：僅在確認無其他使用者或工作流程依賴、且獨有內容已保存（已入 main 或另存）後才清理；「已 merge」不是免查理由；清理前須列 unique commit 並確認已入 main 或另存。第 10 節「既有遠端分支刪除不得自主執行」一條，改以此條件為準。不得清理 `main`、`data`、`v2`、`auto/recalibrate-20261001`、`claude/stock-dashboard-handoff-g9dtm0`、含未保存內容或仍有開啟 PR 者。
+<!-- ARCHIVE_VERBATIM:END id=w12-rules-l813 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=eac2e765 id=w12-rules-l781 lines=807 sha256=c40c623dae29c598c66ceabfc68a510da960c3b3b1b27a3286426a22bd2fb337 -->
+8. **Active SSOT 只留一套**：New UI2 presentation 的現行有效讀法**只有** `docs/vnext/NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md` 與 DEC-128；`PROJECT_RULES.md`、New UI2 Architecture、Wireframes、Presentation Contract、tests／guards 不得同時存在兩套互相矛盾的有效規則。因 append-only 保留的舊條文必須明確標 `SUPERSEDED / HISTORICAL — NOT ACTIVE` 並指向最新 DEC／Contract（不得要求新 session 猜哪段較新）；`docs/DECISIONS.md` 維持 append-only（只加 📌 superseded 關係，不改舊客戶原文）。仍強制舊 presentation 的測試是**待更新的舊 contract test**（登記於 `tests/test_ui2_active_contract_docs.py::PENDING_UI_CORRECTION_TESTS` 與 `docs/BACKLOG.md` §5.1.26），**⛔ 不得為了讓舊測試通過而保留錯誤 UI，也⛔ 不得降低真正的資料／語意安全守衛**。Preview 控制屬開發／測試專用面，不屬 production presentation contract（**Active，DEC-130 (c)**：`?ui2_dev=1` 或等價 developer-only surface；一般使用者不顯示、不放 sidebar、不增正式導航、production 不依賴、不曝光 secret／credential／raw developer diagnostics；**`ui2_dev` query parameter 只能控制 developer preview surface，不得與正式 auth state 混用、不能被當成登入證據**）。
+<!-- ARCHIVE_VERBATIM:END id=w12-rules-l781 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/vnext/NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md base=eac2e765 id=w12-ac-l1 lines=1 sha256=781a88d2209fb74deff03791ba7f48c0402722f11efb9e032f6a8fba1fdcaf04 -->
+# New UI2 Active Presentation Contract（現行唯一有效的 presentation contract；2026-11-03）
+<!-- ARCHIVE_VERBATIM:END id=w12-ac-l1 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/vnext/NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md base=eac2e765 id=w12-ac-l3 lines=3 sha256=202ced502e568951effa73874e97e7dc053d23059a4e1c13b46ae412bd442d17 -->
+> 📌 **2026-11-15 GitHub 現況適用性更正（僅事實／優先序，不更改客戶原文或設計 Gate）**：原檔 2026-11-06／07 橫幅所述「等待文件 PR 合併」「目前四頁 runtime」「尚未實作五頁」，乃當時的時點快照；**目前 main 已有 `shared/ui2_contract/pages.py::PAGE_IDS` 五頁與 `src/ui2/shell/app.py` 頂部兩列導覽的 New UI2 Preview 實作**（非正式 production cutover）。現行**五頁布局／🗂資料頁／頂部導覽**一律依較新 DEC-142／DEC-146 及 `NEWUI2_TOP_FIVE_APPROVED_VISUAL_AND_SAFETY_GATE_2026-11-07.md`；本檔下方四頁硬上限、Drawer、rail、👤我的承載完整資料健康度、手機底部四格等條文僅作歷史／安全回歸基線，**不可作新施工指令**。本檔仍有效的 Presentation Compression≠Information Loss、Missing、Risk Cap、Evidence/Digest 等語意依 DEC-128 繼續適用；上述仍有效語意與其他文件衝突時，以本文件與 DEC-128 為準。不得依舊 L2／L3 expander 條文施工。🗂資料頁仍是未接線的誠實空殼；Cloud、正式 Auth／Sheet／來源、OneBrain、完整 C1～C7 驗收均**未因此通過**。不得因實作已出現而倒改已核准設計契約。
+<!-- ARCHIVE_VERBATIM:END id=w12-ac-l3 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/vnext/NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md base=eac2e765 id=w12-ac-l7 lines=7 sha256=c65f2abbb17281b70664fd2ba37d3521e8ca3331358c4093d0a89250bb21ee58 -->
+> 📌 **2026-11-07 新客戶 DEC-146（待本 docs PR 合併進 main）— 下一版五頁頂部導覽方向已核准**：以 [五頁核准視覺方向與安全 Gate](NEWUI2_TOP_FIVE_APPROVED_VISUAL_AND_SAFETY_GATE_2026-11-07.md) 為後續施工邊界：第一列 Active Sheet/帳號、第二列五頁（手機可橫滑）、🗂資料第五，不做臨時五頁 Drawer B0；現行四頁＋Drawer/rail 仍是**目前 code 的安全回歸基準**，而非下一版施工目標。此註只就新布局方向取代下方四頁硬上限/舊抽屜呈現要求；**既有 Missing/Risk Cap/Digest/JS_V4/a11y/viewport 等守衛依舊有效，真瀏覽器與 CI/QA 未過不得合併工程 PR**。未核准正式 Auth/Sheet/source/schema/公式/OneBrain runtime。
+<!-- ARCHIVE_VERBATIM:END id=w12-ac-l7 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/vnext/NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md base=eac2e765 id=w12-ac-l14 lines=14 sha256=e6b967c150da19fcd79d46fedfce48d8311d217a67cea138c0dacf367056b11e -->
+> 📌 **2026-11-04 較新客戶導航裁示（DEC-134）**：手機由「固定底部四格為唯一導航」改為「☰ 可收合左側抽屜四頁導航＋Google 登入入口」（正式細節待線框 Gate），桌機固定左 rail 不變。此較新裁示取代本檔與歷史 Wireframes 內**手機固定底部四格的定位／呈現規則**；四頁資訊架構仍然只有四頁。詳見 [NEWUI2_MOBILE_DRAWER_NAV_CONTRACT_2026-11-04.md](NEWUI2_MOBILE_DRAWER_NAV_CONTRACT_2026-11-04.md)。原文歷史保留、不因舊文仍在而恢復底部四格。
+<!-- ARCHIVE_VERBATIM:END id=w12-ac-l14 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/vnext/NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md base=eac2e765 id=w12-ac-l44 lines=44 sha256=7321e65a7886634f843344880fd59e67d3c4120c42dcff89747daa2705e3e75d -->
+正式主頁只有四個：**1. 📊 市場　2. 🎯 標的　3. 💼 持股　4. 👤 我的**（不得新增第五頁／第五導覽項）。
+<!-- ARCHIVE_VERBATIM:END id=w12-ac-l44 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/vnext/NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md base=eac2e765 id=w12-ac-l63 lines=63 sha256=c43aca1ebe23bd7ff2f7614dd4a6c6bd2975c7cfca8f508024f29cc6a93817c4 -->
+- **桌機（1440）結構**：Product／Logo → Login／Auth Status（compact Account Area）→ 📊 市場 → 🎯 標的 → 💼 持股 → 👤 我的。~~**手機仍固定底部四格**，登入主要由 👤 我的承接~~ 📌 已由 DEC-134 取代（手機＝☰ 左側抽屜；登入入口於抽屜，細節待線框 Gate；原文保留）（Wireframes §0.4 手機部分、DEC-127 導覽餘裕不變）。
+<!-- ARCHIVE_VERBATIM:END id=w12-ac-l63 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/vnext/NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md base=eac2e765 id=w12-ac-l193 lines=193 sha256=ffca872a9aabcdac2e299641a8313c22ad12e73a6b6814e7e4fa14c50f0973d9 -->
+- 未啟用前（Stage G 前）＝ `🤖 OneBrain Outlook ⬜ 尚未提供`＋資料狀態 coverage chip（⛔ 寫成 confidence）。位置依 Wireframes §2.1／§2.2（今日主要風險之後、Primary 圖之前）。
+<!-- ARCHIVE_VERBATIM:END id=w12-ac-l193 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/vnext/NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md base=eac2e765 id=w12-ac-l233 lines=233 sha256=3ab5a5dc97d8c244c34257198124b8ab0c72c017a11071474c71fb2207655b3d -->
+- 📊 缺 Primary 圖／VIX／國際圖槽（只能先放 honest `⬜` 槽）；🤖 OneBrain 槽位置偏後。🎯 缺「查看全部候選」入口。💼 CTA 位置偏後、缺持股表／建議水位卡；桌機 W-11 三 tile 未實作。👤 重複連線卡／CTA、桌機兩欄未實作。
+<!-- ARCHIVE_VERBATIM:END id=w12-ac-l233 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=eac2e765 id=w12-rules-l115 lines=115 sha256=0757438a4212bc26a46cccb6c430b3b52ae5a1360cab01a07146dad32a8b3142 -->
+| 10 | 業務邏輯互斥；有多個合理方向且有產品意義；blocker（現行 c7439063434：原授權內 blocker 由 AI2 閉環解阻；兩輪熔斷後 HOLD／NV＋最小必要例外經 GPT 上拋，授權有疑義局部 HOLD、其他 READY 續行） | DEC-003、DEC-009、c7439063434 |
+<!-- ARCHIVE_VERBATIM:END id=w12-rules-l115 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=eac2e765 id=w12-rules-37-9-9 lines=1103 sha256=efc523ad038510d59fd065d831dc041d79c5659da3cb862011d7c542068557a6 -->
+9. 局部 HOLD → 切換其他可交付任務；所有合法任務都受阻 → 立即停止，不空轉。
+<!-- ARCHIVE_VERBATIM:END id=w12-rules-37-9-9 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/PROJECT_STATE.md base=eac2e765 id=w12-ps-l533 lines=534 sha256=8343ff4c10a6fe89ed97e706e80f7c940c2c3d4dcabc6b48a54f6308d00a1066 -->
+- **五頁目標**：📊市場／🎯標的／💼持股／👤我的／🗂資料。手機與桌機**頂部五頁導覽**（手機可橫滑）、頂部 Active Sheet 選擇與右上帳號、Dark-only、Mobile-first；完整資料來源健康度集中🗂資料。四頁、桌機左 rail、手機 Drawer、健康度牆留👤我的屬**舊版面歷史**；現行已寫的 JS_V4／安全守衛不得無等價 Gate 擅刪。〔已更新（2026-11-07 晚，#1055 `5bd4a7ea`）：五頁頂部導覽已在 main，JS_V4 已以零 JS 守衛＋原生鍵盤測試等價取代而退役，見 §70.4。〕文件適用性註記 PR #1046 已合併（`08bf2b68`）。
+<!-- ARCHIVE_VERBATIM:END id=w12-ps-l533 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/HANDOFF.md (main@1c06ee03 現行行) base=eac2e765 id=w12-handoff-l46 lines=46 sha256=e97d0157d20e3c269f7672a1fc2e452b79b40035a0366805883352c4bd3bfd8b -->
+- **下一個唯一安全接手點**：重做 LIVE GitHub Verification Gate，再依 #1199 最新有效派工續行；#1428 已合併；C1 目前在做 C-P0-DOCS-R7-CLOSE（文件取代專項，GPT c7483450798、c7483501759），之後待命，恢復＝在途產品 PR（#1429／#1430／#1431 等）合併後 HANDOFF 取代同步；（本行舊句逐字存 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w8-handoff-l30`，sha256 `e9041e2a3dff921bcbacf3fce1ac0bfb943932f448c432cfeed5a784b22486f9`）本檔不指定產品施工項。（本行改動前原文逐字存於 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w4-handoff-l30`，sha256 `cb35119a0fa335e72ae8f454c258f4d65a3cd23e060109663547f4abe694bf2a`）
+<!-- ARCHIVE_VERBATIM:END id=w12-handoff-l46 -->
