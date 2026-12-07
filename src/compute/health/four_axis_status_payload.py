@@ -1,0 +1,283 @@
+"""src/compute/health/four_axis_status_payload.py — 資料與設定頁「四軸狀態 payload」純組裝（L2，R6）。
+
+只把已算好的 `FourAxisDataHealth`、分母母集 `DenominatorUniverse`（可為 None）與呼叫端提供的
+provenance 組成一個 frozen payload，並提供可 JSON 序列化的 `to_plain_dict()`。不重算、不裁決。
+
+硬界（寫死）：
+- 四軸並列、**不合成**：無總分／總燈／加權／overall 欄位。
+- missing ≠ 0：缺值一律 None（＋原因碼），不補 0；缺漏數只有在分母與已取得皆可靠時才有數字。
+  ① 軸合計（分母／已取得／缺漏）採「全有或全無」：任一來源無法判定 ⇒ 三者皆 None，不做部分加總。
+- 不新增列舉／門檻／中文文案：判定重用 `JudgementState`（None＝該軸可量測，由各 item 自述）；
+  只放機器碼（axis id、reason、kind 等既有字串常數）。顯示字串由 UI 之後定。
+- 零 I/O、零 streamlit、不 import src.data.*、不呼叫 AI。
+"""
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+from typing import Any
+
+from shared.ui2_contract.models import JudgementState
+from src.compute.health.four_axis_data_health import (
+    AXIS_ACQUISITION,
+    AXIS_CORRECTNESS,
+    AXIS_FRESHNESS,
+    AXIS_ONEBRAIN,
+    AcquisitionAxis,
+    FourAxisDataHealth,
+    OneBrainAxis,
+    UndecidedAxis,
+)
+from src.compute.health.four_axis_denominator_universe import DenominatorUniverse
+
+
+@dataclass(frozen=True)
+class PayloadProvenance:
+    """呼叫端提供、原樣帶回的來源註記（不驗證、不解讀）。"""
+    as_of: str | None = None
+    source: str | None = None
+    measured_commit: str | None = None
+
+
+@dataclass(frozen=True)
+class AxisCounts:
+    """軸級計數。任何欄位為 None＝不可得（≠ 0）。ratio 只有 ④ 會有（① 不合成總比例）。"""
+    denominator_count: int | None = None
+    acquired_count: int | None = None
+    missing_count: int | None = None
+    valued_segment_count: int | None = None
+    segment_count: int | None = None
+    ratio: float | None = None
+
+
+@dataclass(frozen=True)
+class ItemStatus:
+    """① 的逐來源列。"""
+    source_id: str | None
+    expected_count: int | None
+    acquired_count: int | None
+    ratio: float | None
+    missing_count: int | None
+    judgement: JudgementState | None
+    reasons: tuple
+    source_ref: str | None
+    measured_commit: str | None
+
+
+@dataclass(frozen=True)
+class SegmentStatus:
+    """④ 的逐段列。"""
+    segment: str
+    valued: bool
+    withheld_reason: str | None
+
+
+@dataclass(frozen=True)
+class UncoveredStatus:
+    item: str
+    status: str
+
+
+@dataclass(frozen=True)
+class SegmentProblemStatus:
+    segment: str
+    problem: str
+    withheld_reason: str | None
+
+
+@dataclass(frozen=True)
+class AxisStatus:
+    axis_id: str
+    judgement: JudgementState | None
+    reasons: tuple
+    counts: AxisCounts
+    items: tuple = ()                       # ①：ItemStatus
+    unmatched_acquired_ids: tuple = ()      # ①
+    segments: tuple = ()                    # ④：SegmentStatus
+    scope: str | None = None                # ④
+    uncovered_items: tuple = ()             # ④：UncoveredStatus
+    segment_problems: tuple = ()            # ④：SegmentProblemStatus
+
+
+@dataclass(frozen=True)
+class ExclusionStatus:
+    kind: str
+    ref: str | int | None
+    label: str | None
+    reason: str
+
+
+@dataclass(frozen=True)
+class CandidateStatus:
+    source_id: str
+    name: str
+    expected_count: int | None
+    expected_count_status: str
+
+
+@dataclass(frozen=True)
+class UniverseStatus:
+    """分母母集摘要。provided=False＝呼叫端未提供母集（≠ 母集為空）。"""
+    provided: bool
+    judgement: JudgementState | None
+    reasons: tuple
+    registry_total: int | None
+    r2_row_total: int | None
+    candidate_count: int | None
+    exclusion_count: int | None
+    exclusions_by_reason: tuple             # ((reason, n), ...)
+    candidates: tuple                       # CandidateStatus
+    exclusions: tuple                       # ExclusionStatus
+    source_ref: str | None
+    measured_commit: str | None
+
+
+@dataclass(frozen=True)
+class FourAxisStatusPayload:
+    """四軸狀態 payload。⛔ 無總分／總燈／加權欄位。axes 固定順序：①②③④。"""
+    axes: tuple
+    denominator_universe: UniverseStatus
+    provenance: PayloadProvenance
+
+    def to_plain_dict(self) -> dict:
+        return _plain(self)
+
+
+# ── 內部：型別消毒（缺值→None，不補 0、不猜）────────────────────────────────
+def _int_or_none(v: Any) -> int | None:
+    return v if type(v) is int else None
+
+
+def _str_or_none(v: Any) -> str | None:
+    return v if isinstance(v, str) else None
+
+
+def _ratio_or_none(v: Any) -> float | None:
+    return float(v) if type(v) is float and math.isfinite(v) else None
+
+
+def _reasons(v: Any) -> tuple:
+    return tuple(r for r in v if isinstance(r, str)) if isinstance(v, (tuple, list)) else ()
+
+
+def _acquisition_status(ax: AcquisitionAxis) -> AxisStatus:
+    items = tuple(
+        ItemStatus(
+            source_id=_str_or_none(i.source_id), expected_count=_int_or_none(i.expected_count),
+            acquired_count=_int_or_none(i.acquired_count), ratio=_ratio_or_none(i.ratio),
+            missing_count=_int_or_none(i.missing_count), judgement=i.judgement,
+            reasons=_reasons(i.reasons), source_ref=_str_or_none(i.source_ref),
+            measured_commit=_str_or_none(i.measured_commit),
+        ) for i in ax.items
+    )
+    reliable = (
+        len(items) > 0 and ax.judgement is None
+        and all(i.judgement is None and i.expected_count is not None
+                and i.acquired_count is not None and i.missing_count is not None for i in items)
+    )
+    counts = AxisCounts(
+        denominator_count=sum(i.expected_count for i in items) if reliable else None,
+        acquired_count=sum(i.acquired_count for i in items) if reliable else None,
+        missing_count=sum(i.missing_count for i in items) if reliable else None,
+    )
+    return AxisStatus(
+        axis_id=AXIS_ACQUISITION, judgement=ax.judgement, reasons=_reasons(ax.reasons),
+        counts=counts, items=items,
+        unmatched_acquired_ids=tuple(s for s in ax.unmatched_acquired_ids if isinstance(s, str)),
+    )
+
+
+def _undecided_status(axis_id: str, ax: UndecidedAxis) -> AxisStatus:
+    # ②③ 恆無法判定：不論輸入為何，輸出一律 UNDETERMINABLE（不讀取 ax.judgement 以外的結論）。
+    return AxisStatus(
+        axis_id=axis_id, judgement=JudgementState.UNDETERMINABLE,
+        reasons=_reasons(ax.reasons), counts=AxisCounts(),
+    )
+
+
+def _onebrain_status(ax: OneBrainAxis) -> AxisStatus:
+    valued = _int_or_none(ax.valued_count)
+    total = _int_or_none(ax.total_count)
+    ok = valued is not None and total is not None
+    counts = AxisCounts(
+        denominator_count=total if ok else None,
+        acquired_count=valued, missing_count=(total - valued) if ok else None,
+        valued_segment_count=valued, segment_count=total, ratio=_ratio_or_none(ax.ratio),
+    )
+    return AxisStatus(
+        axis_id=AXIS_ONEBRAIN, judgement=ax.judgement, reasons=_reasons(ax.reasons), counts=counts,
+        segments=tuple(SegmentStatus(s.segment, s.valued, _str_or_none(s.withheld_reason)) for s in ax.segments),
+        scope=_str_or_none(ax.scope),
+        uncovered_items=tuple(UncoveredStatus(u.item, u.status) for u in ax.uncovered_items),
+        segment_problems=tuple(
+            SegmentProblemStatus(p.segment, p.problem, _str_or_none(p.withheld_reason))
+            for p in ax.segment_problems),
+    )
+
+
+def _universe_status(u: DenominatorUniverse | None) -> UniverseStatus:
+    if u is None:
+        return UniverseStatus(
+            provided=False, judgement=None, reasons=(), registry_total=None, r2_row_total=None,
+            candidate_count=None, exclusion_count=None, exclusions_by_reason=(),
+            candidates=(), exclusions=(), source_ref=None, measured_commit=None)
+    if type(u) is not DenominatorUniverse:
+        raise TypeError("denominator_universe must be DenominatorUniverse or None")
+    t = u.totals
+    undetermined = u.judgement is not None
+    return UniverseStatus(
+        provided=True, judgement=u.judgement, reasons=_reasons(u.reasons),
+        registry_total=_int_or_none(t.registry_total), r2_row_total=_int_or_none(t.r2_row_total),
+        candidate_count=None if undetermined else _int_or_none(t.candidate_count),
+        exclusion_count=None if undetermined else _int_or_none(t.exclusion_count),
+        exclusions_by_reason=tuple((r, n) for r, n in t.exclusions_by_reason),
+        candidates=tuple(CandidateStatus(c.source_id, c.name, _int_or_none(c.expected_count),
+                                         c.expected_count_status) for c in u.candidates),
+        exclusions=tuple(ExclusionStatus(
+            e.kind, e.ref if type(e.ref) in (int, str) else None, _str_or_none(e.label), e.reason)
+            for e in u.exclusions),
+        source_ref=_str_or_none(u.source_ref), measured_commit=_str_or_none(u.measured_commit),
+    )
+
+
+def build_four_axis_status_payload(
+    health: FourAxisDataHealth,
+    denominator_universe: DenominatorUniverse | None = None,
+    *,
+    provenance: PayloadProvenance | None = None,
+) -> FourAxisStatusPayload:
+    """純組裝：不重算、不合成。型別錯誤直接 TypeError（不靜默吞）。"""
+    if type(health) is not FourAxisDataHealth:
+        raise TypeError("health must be FourAxisDataHealth")
+    if provenance is not None and type(provenance) is not PayloadProvenance:
+        raise TypeError("provenance must be PayloadProvenance or None")
+    return FourAxisStatusPayload(
+        axes=(
+            _acquisition_status(health.acquisition),
+            _undecided_status(AXIS_CORRECTNESS, health.correctness),
+            _undecided_status(AXIS_FRESHNESS, health.freshness),
+            _onebrain_status(health.onebrain),
+        ),
+        denominator_universe=_universe_status(denominator_universe),
+        provenance=provenance if provenance is not None else PayloadProvenance(),
+    )
+
+
+def _plain(o: Any) -> Any:
+    """dataclass／tuple／Enum → 純 dict／list／str／int／float／bool／None。"""
+    if o is None or type(o) in (bool, int, float, str):
+        return o
+    if isinstance(o, JudgementState):
+        return o.value
+    if hasattr(o, "__dataclass_fields__"):
+        return {k: _plain(getattr(o, k)) for k in o.__dataclass_fields__}
+    if isinstance(o, (tuple, list)):
+        return [_plain(x) for x in o]
+    raise TypeError(f"unsupported type in payload: {type(o).__name__}")
+
+
+__all__ = [
+    "PayloadProvenance", "AxisCounts", "ItemStatus", "SegmentStatus", "UncoveredStatus",
+    "SegmentProblemStatus", "AxisStatus", "ExclusionStatus", "CandidateStatus", "UniverseStatus",
+    "FourAxisStatusPayload", "build_four_axis_status_payload",
+]

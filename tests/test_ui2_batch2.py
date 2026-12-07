@@ -55,39 +55,59 @@ def test_w1_nav_is_keyed_container_with_ui2_prefixed_radio():
         assert forbidden not in APP_SRC, f"導覽不得改用 {forbidden}（多頁路由風險）"
 
 
+NAV_MARK = "/* ── R6-UI-S1"
+
+
 def _nav_css(css: str = CSS) -> str:
-    return css[css.index("/* ── DEC-146"):css.index("/* ── Batch 3")]
+    return css[css.index(NAV_MARK):css.index("/* ── Batch 3")]
 
 
 def check_top_nav_css(css: str) -> list[str]:
-    """DEC-146（取代舊 `check_mobile_drawer_css`／左 rail 守衛）：頂部兩列導覽的 CSS 契約。
-    等價或更嚴：仍鎖 `position:fixed`、手機內容底部保留 5rem、safe-area `env()`、reduced-motion 無動畫依賴；
-    新增鎖「頂端 top:0／左右貼齊」「第二列只在自身容器橫向捲動」「觸控目標 44px」「⛔ 左 rail／Drawer／☰／底部固定 53px 殘留」
-    「讓位 padding-top 由 --ui2-nav-h 計算（⛔ 固定 2.75rem 舊保留帶）」。不再覆蓋的舊斷言（需求改變）：左側 rail／抽屜／☰ 的全部規則。"""
+    """R6-UI-S1（客戶核准 #1199 c7471280909；取代 DEC-142／146 頂部兩列、舊 `check_top_nav_css`）：左側固定導覽＋手機五格＋明暗主題的 CSS 契約。
+    沿用並加嚴：fixed、44px 觸控目標、選中態＝●＋粗體＋邊線（顏色不是唯一載體）、讓位 padding 由 --ui2-nav-h 計算、手機底部保留 5rem＋safe-area、
+    reduced-motion、⛔ Drawer／☰／底部 53px 殘留。新增：桌機左欄（可收合）、手機五格**無橫向捲動**（候選 F：等寬＋折行）、明亮預設＋暗色變數集、⛔ JS／外部儲存。
+    不再覆蓋（需求改變）：頂部兩列第二列 overflow-x:auto 橫向捲動、桌機五項平分頂列。"""
     bad = []
-    nav = re.sub(r"/\*.*?\*/", "", _nav_css(css), flags=re.S) if "/* ── DEC-146" in css and "/* ── Batch 3" in css else ""
+    nav = re.sub(r"/\*.*?\*/", "", _nav_css(css), flags=re.S) if NAV_MARK in css and "/* ── Batch 3" in css else ""
     if not nav:
-        return ["缺 DEC-146 導覽區段"]
-    if ".st-key-ui2_nav{position:fixed;top:0;left:0;right:0;" not in nav:
-        bad.append("導覽不是 fixed 且貼齊視窗頂端左右")
-    if "overflow-x:auto" not in nav or "flex-wrap:nowrap" not in nav:
-        bad.append("第二列未設為自身容器內橫向捲動（overflow-x:auto＋nowrap）")
+        return ["缺 R6-UI-S1 導覽區段"]
+    if ".st-key-ui2_nav{position:fixed;top:0;left:0;bottom:0;width:var(--ui2-rail-w);" not in nav:
+        bad.append("桌機導覽不是 fixed 左欄（頂／左／底貼齊、寬 --ui2-rail-w）")
+    if ".st-key-ui2_status{position:fixed;top:0;left:var(--ui2-rail-w);right:0;" not in nav:
+        bad.append("狀態列不是 fixed 且讓出左欄")
+    if "--ui2-rail-w:64px" not in nav or ".st-key-ui2_nav_collapsed input:checked" not in nav:
+        bad.append("桌機左欄缺收合態（64px）")
+    mob = nav[nav.index("@media (max-width:768px){"):] if "@media (max-width:768px){" in nav else ""
+    if "flex:1 1 0;min-width:0" not in mob or "white-space:normal" not in mob:
+        bad.append("手機五格未等寬折行（候選 F：flex:1 1 0＋min-width:0＋white-space:normal）")
+    if "overflow-x:auto" in nav or "overflow-x:scroll" in nav:
+        bad.append("導覽出現橫向捲動（手機五格必須無橫捲）")
     if "height:44px" not in nav:
-        bad.append("第二列觸控目標小於 44px")
-    if 'p::before{content:"● "' not in nav or "label:has(input:checked){font-weight:700;border-bottom-color:currentColor}" not in nav:
-        bad.append("選中態缺 ● 符號／粗體／底線（顏色不是唯一載體）")
+        bad.append("導覽觸控目標小於 44px")
+    if 'p::before{content:"● "' not in nav or "label:has(input:checked){font-weight:700;border-left-color" not in nav:
+        bad.append("選中態缺 ● 符號／粗體／邊線（顏色不是唯一載體）")
+    if "label:has(input:checked){border-bottom-color:var(--ui2-accent)}" not in mob:
+        bad.append("手機選中態缺底線")
     if "calc(var(--ui2-nav-h)" not in css or "padding-top:2.75rem" in css:
         bad.append("內容讓位不是由 --ui2-nav-h 計算（或殘留舊 2.75rem 保留帶）")
     if "padding-bottom:5rem" not in css:
         bad.append("手機內容底部保留量 5rem 消失")
     if "env(safe-area-inset-bottom" not in css or "env(safe-area-inset-left" not in nav:
         bad.append("safe-area 不再套用")
-    if "min-width:769px" in nav and "flex:1 1 0" not in nav:
-        bad.append("桌機五項未平分寬度")
-    if "@media (prefers-reduced-motion:reduce){.st-key-ui2_nav,.st-key-ui2_nav *{transition:none !important;animation:none !important" not in nav:
+    if "@media (prefers-reduced-motion:reduce){.st-key-ui2_nav,.st-key-ui2_nav *,.st-key-ui2_status,.st-key-ui2_status *{transition:none !important;animation:none !important" not in nav:
         bad.append("缺 prefers-reduced-motion 規則（Streamlit 1.56 BaseWeb 內部元件有 transition）")
     if re.search(r"transition\s*:\s*(?!none)|animation\s*:\s*(?!none)", nav):
         bad.append("導覽出現動畫宣告（只准 reduced-motion 內的 none）")
+    light = re.search(r"\.stApp\{(--ui2-bg:#F5F7FA[^}]*)\}", nav)
+    dark = re.search(r"\.stApp:has\(\.st-key-ui2_dark input:checked\)\{(--ui2-bg:#0D1420[^}]*)\}", nav)
+    if not light or not dark:
+        bad.append("缺明亮預設（#F5F7FA）或暗色（#0D1420，ui2_dark 開）變數集")
+    else:
+        names = lambda body: set(re.findall(r"(--ui2-[\w-]+):", body))   # noqa: E731
+        if names(light.group(1)) != names(dark.group(1)):
+            bad.append(f"明暗兩組變數名不一致：{sorted(names(light.group(1)) ^ names(dark.group(1)))}")
+    if "<script" in css.lower() or "localStorage" in css or "document.cookie" in css:
+        bad.append("CSS 出現 JS／外部儲存")
     for dead in ("translateX", "ui2-dr", "padding-left:12.5rem", "width:11rem", "height:53px", "bottom:0;height"):
         if dead in css:
             bad.append(f"殘留舊 Drawer／rail／底部列規則：{dead}")
@@ -99,18 +119,25 @@ def test_w1_top_nav_css_contract():
 
 
 @pytest.mark.parametrize("name,mut", [
-    ("非 fixed", lambda c: c.replace(".st-key-ui2_nav{position:fixed;", ".st-key-ui2_nav{position:static;")),
-    ("第二列不可橫向捲動", lambda c: c.replace("overflow-x:auto;overflow-y:hidden", "overflow-x:visible;overflow-y:hidden")),
+    ("桌機非 fixed 左欄", lambda c: c.replace(".st-key-ui2_nav{position:fixed;top:0;left:0;bottom:0;", ".st-key-ui2_nav{position:static;top:0;left:0;bottom:0;")),
+    ("狀態列不讓出左欄", lambda c: c.replace("top:0;left:var(--ui2-rail-w);right:0;", "top:0;left:0;right:0;")),
+    ("拔掉收合態", lambda c: c.replace("--ui2-rail-w:64px", "--ui2-rail-w:200px")),
+    ("手機五格不等寬", lambda c: c.replace("{flex:1 1 0;min-width:0;justify-content:center", "{flex:0 0 auto;min-width:0;justify-content:center")),
+    ("手機文字不折行", lambda c: c.replace("white-space:normal;text-align:center", "white-space:nowrap;text-align:center")),
+    ("手機加回橫向捲動", lambda c: c.replace("flex-direction:row;padding-top:0;overflow:hidden", "flex-direction:row;padding-top:0;overflow-x:auto")),
     ("觸控目標縮小", lambda c: c.replace("height:44px", "height:30px")),
-    ("選中態拔掉底線", lambda c: c.replace("font-weight:700;border-bottom-color:currentColor", "font-weight:700")),
+    ("選中態拔掉邊線", lambda c: c.replace("font-weight:700;border-left-color:var(--ui2-accent)", "font-weight:700")),
     ("拔掉 ● 符號", lambda c: c.replace('p::before{content:"● "', 'p::before{content:""')),
+    ("手機選中態拔掉底線", lambda c: c.replace("label:has(input:checked){border-bottom-color:var(--ui2-accent)}", "label:has(input:checked){}")),
     ("讓位改回固定保留帶", lambda c: c.replace("padding-top:calc(var(--ui2-nav-h)", "padding-top:2.75rem;x:calc(var(--ui2-nav-h)")),
     ("手機底部留白消失", lambda c: c.replace("@media (max-width:768px){.block-container{padding-bottom:5rem !important}}", "")),
     ("safe-area 拔掉", lambda c: c.replace("env(safe-area-inset-left", "xenv(safe-area-inset-lx")),
-    ("殘留左 rail", lambda c: c.replace("/* ── Batch 3", ".block-container{padding-left:12.5rem}\n/* ── Batch 3", 1)),
+    ("殘留左 rail 舊值", lambda c: c.replace("/* ── Batch 3", ".block-container{padding-left:12.5rem}\n/* ── Batch 3", 1)),
     ("加回 Drawer 動畫", lambda c: c.replace(".st-key-ui2_nav{position:fixed;", ".st-key-ui2_nav{transition:transform .2s;position:fixed;")),
-    ("拔掉 reduced-motion 規則", lambda c: c.replace("@media (prefers-reduced-motion:reduce){.st-key-ui2_nav,.st-key-ui2_nav *{transition:none", "@media (prefers-reduced-motion:no-preference){.st-key-ui2_nav,.st-key-ui2_nav *{transition:none")),
-    ("桌機不平分", lambda c: c.replace("{flex:1 1 0;min-width:0}", "{flex:0 0 auto}")),
+    ("拔掉 reduced-motion 規則", lambda c: c.replace("@media (prefers-reduced-motion:reduce){.st-key-ui2_nav,", "@media (prefers-reduced-motion:no-preference){.st-key-ui2_nav,")),
+    ("拔掉暗色變數集", lambda c: c.replace("--ui2-bg:#0D1420", "--ui2-bgx:#0D1420")),
+    ("明暗變數名不一致", lambda c: c.replace("--ui2-line:#2A3B52;", "")),
+    ("拔掉明亮預設", lambda c: c.replace("--ui2-bg:#F5F7FA", "--ui2-bg:#0D1420", 1)),
 ])
 def test_w1_top_nav_css_guard_has_teeth(name, mut):
     m = mut(CSS)
@@ -122,7 +149,7 @@ def test_w1_current_page_is_marked_beyond_color():
     """當前頁：粗體＋『● 』符號前綴＋底線（border-bottom，非僅文字色）；原生 radio `checked` 為語意狀態。"""
     nav = _nav_css()
     assert 'p::before{content:"● "' in nav
-    assert "label:has(input:checked){font-weight:700;border-bottom-color:currentColor}" in nav
+    assert "label:has(input:checked){font-weight:700;border-left-color" in nav
 
 
 def test_w1_nav_css_does_not_depend_on_streamlit_internal_classes():
@@ -361,16 +388,18 @@ def test_first_screen_has_the_four_questions_in_order(page):
 
 
 def _good_mobile() -> dict:
-    """DEC-146 手機頂部兩列導覽（真實量測形狀：fixed 貼齊頂端左右、第一列兩行 40px＋第二列 44px＋邊線＝導覽底緣 85；底部保留線 791）。"""
+    """R6-UI-S1 手機導覽（真實量測形狀：狀態列 fixed 貼頂 40px；其下五格導覽 45px＝底緣 85、貼齊左右、等寬、無橫捲；底部保留線 791）。"""
     return {
         "viewport": {"w": 390, "h": 844},
-        "nav": {"top": 0.0, "bottom": 85.0, "left": 0.0, "right": 390.0, "width": 390.0, "position": "fixed", "visibility": "visible",
+        "nav": {"top": 40.0, "bottom": 85.0, "left": 0.0, "right": 390.0, "width": 390.0, "height": 45.0, "position": "fixed", "visibility": "visible",
                 "labels": list(MV.NAV_LABELS), "label_tops": [40.0] * 5, "label_lefts": [0.0, 78.0, 156.0, 234.0, 312.0],
-                "label_heights": [44.0] * 5,
+                "label_rights": [78.0, 156.0, 234.0, 312.0, 390.0], "label_heights": [44.0] * 5,
                 "checked_count": 1, "checked_index": 0, "marker_contents": ['"● "', '""', '""', '""', '""']},
         "top_nav": {"page_radiogroups": 1, "bottom_fixed_navs": 0, "drawer_dom": 0, "rail_padding": False,
-                    "group": {"overflow_x": "auto", "scroll_w": 400.0, "client_w": 390.0, "last_right": 400.0,
-                              "last_left_after_scroll": 322.0, "last_right_after_scroll": 390.0}},
+                    "status": {"top": 0.0, "bottom": 40.0, "left": 0.0, "right": 390.0, "width": 390.0, "height": 40.0},
+                    "chrome_bottom": 85.0, "content_left": 14.0, "status_bottom_fixed": True,
+                    "group": {"overflow_x": "hidden", "scroll_w": 390.0, "client_w": 390.0, "scroll_h": 44.0, "client_h": 44.0, "last_right": 390.0,
+                              "last_left_after_scroll": 312.0, "last_right_after_scroll": 390.0}},
         "elements": [{"q": q, "text": q, "top": 130.0 + i * 60, "bottom": 180.0 + i * 60, "left": 14.0, "right": 376.0,
                       "height": 50.0, "width": 362.0} for i, q in enumerate(MV.FIRST_SCREEN_QS)],
         "hscroll": {"doc": {"scrollWidth": 390, "clientWidth": 390}, "main": {"scrollWidth": 390, "clientWidth": 390},
@@ -381,18 +410,21 @@ def _good_mobile() -> dict:
 
 
 def _good_desktop() -> dict:
+    """R6-UI-S1 桌機：左側固定導覽 200px（頂／左／底貼齊）、五項同一直欄、狀態列 28px 緊接其右、內容左緣 224。"""
     m = _good_mobile()
     m["viewport"] = {"w": 1440, "h": 900}
-    m["nav"].update(top=0.0, bottom=73.0, left=0.0, right=1440.0, width=1440.0, label_tops=[29.0] * 5,
-                    label_lefts=[0.0, 288.0, 576.0, 864.0, 1152.0])
-    m["top_nav"]["group"] = {"overflow_x": "auto", "scroll_w": 1440.0, "client_w": 1440.0, "last_right": 1440.0,
-                             "last_left_after_scroll": 1152.0, "last_right_after_scroll": 1440.0}
-    m["title"] = {"top": 81.0, "bottom": 111.0, "banner_bottom": 22.0, "qa_top": 115.0}
+    m["nav"].update(top=0.0, bottom=900.0, left=0.0, right=200.0, width=200.0, height=900.0, label_tops=[8.0, 52.0, 96.0, 140.0, 184.0],
+                    label_lefts=[0.0] * 5, label_rights=[200.0] * 5)
+    m["top_nav"].update(status={"top": 0.0, "bottom": 28.0, "left": 200.0, "right": 1440.0, "width": 1240.0, "height": 28.0},
+                        chrome_bottom=28.0, content_left=224.0)
+    m["top_nav"]["group"] = {"overflow_x": "visible", "scroll_w": 200.0, "client_w": 200.0, "scroll_h": 228.0, "client_h": 228.0,
+                             "last_right": 200.0, "last_left_after_scroll": 0.0, "last_right_after_scroll": 200.0}
+    m["title"] = {"top": 52.0, "bottom": 82.0, "banner_bottom": 22.0, "qa_top": 90.0}
     for i, e in enumerate(m["elements"]):
-        e.update(top=120.0 + i * 60, bottom=170.0 + i * 60, left=200.0)
+        e.update(top=120.0 + i * 60, bottom=170.0 + i * 60, left=224.0)
     m["hscroll"] = {"doc": {"scrollWidth": 1440, "clientWidth": 1440}, "main": {"scrollWidth": 1440, "clientWidth": 1440},
                     "qa_clipped": False, "top1_clipped": False}
-    m["last_content"] = {"bottom": 880.0, "left": 200.0}
+    m["last_content"] = {"bottom": 880.0, "left": 224.0}
     return m
 
 
@@ -431,32 +463,38 @@ def test_evaluator_has_teeth_horizontal_scroll():
 
 
 def test_evaluator_has_teeth_top_five_nav():
-    """DEC-146（取代 `test_evaluator_has_teeth_nav_not_bottom_fixed`／`..._fifth_page`；需求由左 Drawer／rail 四頁改頂部五頁）：
-    等價或更嚴——仍鎖：導覽非 fixed、底部固定主導覽、雙主導覽、桌機未同列、缺量測鍵、checked≠1、項目數；
-    新增鎖：未貼齊頂端左右、☰／Drawer／左 rail 殘留、觸控目標過小、手機第二列不可捲或第 5 項不可達、桌機五項未全可見。
-    不再覆蓋的舊斷言（Drawer 不存在）：收合態在視窗外且 hidden、☰ (0,0) 44×44、四項垂直排列。"""
+    """R6-UI-S1（取代 DEC-146 頂部兩列的 teeth；客戶核准 c7471280909／c7471691237 F=A 跟隨式更新）：
+    沿用：導覽非 fixed、底部固定主導覽、雙主導覽、缺量測鍵、checked≠1、項目數、觸控目標過小、☰／Drawer 殘留、遮住第一屏（含主 CTA）。
+    新增：手機導覽未緊接狀態列／未貼齊左右、手機可橫捲（不准）、手機超出視窗／不等寬、桌機非左側固定欄、內容被左欄遮住、桌機五項非同一直欄／需捲動。
+    不再覆蓋（需求改變）：手機第二列『必須可橫捲、捲到最右第 5 項可達』、桌機五項同一橫列、『左 rail 讓位殘留』。"""
     K = "nav_fixed_five_top"
     assert K in _mut(_good_mobile, lambda m: m["nav"].update(position="static"))
     assert K in _mut(_good_mobile, lambda m: m["top_nav"].update(bottom_fixed_navs=1))               # 導覽放回底部
     assert K in _mut(_good_mobile, lambda m: m["top_nav"].update(page_radiogroups=2))                # 雙主導覽
     assert K in _mut(_good_mobile, lambda m: m["top_nav"].update(drawer_dom=1))                      # ☰／Drawer 殘留
-    assert K in _mut(_good_mobile, lambda m: m["top_nav"].update(rail_padding=True))                 # 左 rail 讓位殘留
-    assert K in _mut(_good_mobile, lambda m: m["nav"].update(top=12.0))                              # 未貼齊頂端
+    assert K in _mut(_good_mobile, lambda m: m["nav"].update(top=12.0))                              # 手機導覽未緊接狀態列
     assert K in _mut(_good_mobile, lambda m: m["nav"].update(width=300.0))                           # 未貼齊左右
     assert K in _mut(_good_mobile, lambda m: m["nav"].update(label_tops=[40.0, 40.0, 88.0, 88.0, 88.0]))   # 五項不同列
     assert K in _mut(_good_mobile, lambda m: m["nav"].update(label_heights=[44.0, 44.0, 30.0, 44.0, 44.0]))  # 觸控目標過小
-    assert K in _mut(_good_mobile, lambda m: m["top_nav"]["group"].update(overflow_x="hidden"))      # 手機第二列不可捲
-    assert K in _mut(_good_mobile, lambda m: m["top_nav"]["group"].update(last_right_after_scroll=470.0))  # 第 5 項捲到底仍不可達
-    assert K in _mut(_good_mobile, lambda m: m["top_nav"]["group"].update(last_left_after_scroll=-20.0))
-    assert K in _mut(_good_desktop, lambda m: m["top_nav"]["group"].update(scroll_w=1700.0))         # 桌機需捲動＝五項未全可見
-    assert K in _mut(_good_desktop, lambda m: m["top_nav"]["group"].update(last_right=1500.0))
+    assert K in _mut(_good_mobile, lambda m: m["top_nav"]["group"].update(overflow_x="auto"))        # 手機導覽可橫捲（R6 禁止）
+    assert K in _mut(_good_mobile, lambda m: m["top_nav"]["group"].update(scroll_w=470.0))           # 五格超出容器
+    assert K in _mut(_good_mobile, lambda m: m["nav"].update(label_rights=[78.0, 156.0, 234.0, 312.0, 470.0]))   # 第 5 項超出視窗
+    assert K in _mut(_good_mobile, lambda m: m["nav"].update(label_rights=[60.0, 156.0, 234.0, 312.0, 390.0]))   # 不等寬
+    assert K in _mut(_good_desktop, lambda m: m["nav"].update(position="static"))
+    assert K in _mut(_good_desktop, lambda m: m["nav"].update(width=1440.0, right=1440.0))           # 桌機不是左側固定欄
+    assert K in _mut(_good_desktop, lambda m: m["nav"].update(height=300.0))                         # 非頂到底
+    assert K in _mut(_good_desktop, lambda m: m["top_nav"].update(content_left=150.0))               # 內容被左欄遮住
+    assert K in _mut(_good_desktop, lambda m: m["top_nav"]["status"].update(left=0.0))               # 狀態列未讓出左欄
+    assert K in _mut(_good_desktop, lambda m: m["nav"].update(label_lefts=[0.0, 40.0, 0.0, 0.0, 0.0]))   # 非同一直欄
+    assert K in _mut(_good_desktop, lambda m: m["nav"].update(label_tops=[8.0] * 5))                 # 桌機五項擠同一橫列
+    assert K in _mut(_good_desktop, lambda m: m["top_nav"]["group"].update(scroll_h=400.0))          # 桌機需捲動＝五項未全可見
     assert K in _mut(_good_mobile, lambda m: m.pop("top_nav"))                                       # 缺量測鍵＝紅
     assert K in _mut(_good_mobile, lambda m: m["nav"]["labels"].append("⚙ 設定"))                    # 第六頁
     assert K in _mut(_good_mobile, lambda m: m["nav"]["labels"].pop())                               # 少一頁
     assert K in _mut(_good_mobile, lambda m: m["nav"].update(checked_count=2))
-    # 頂部導覽遮住第一屏（含主 CTA）
+    # 頂部固定列遮住第一屏（含主 CTA）
     assert "first_screen_above_nav" in _mut(_good_mobile, lambda m: m["elements"][3].update(top=60.0))
-    assert "first_screen_above_nav" in _mut(_good_desktop, lambda m: m["elements"][0].update(top=40.0))
+    assert "first_screen_above_nav" in _mut(_good_desktop, lambda m: m["elements"][0].update(top=20.0))
     assert "first_screen_above_nav" in _mut(_good_mobile, lambda m: m["elements"][3].update(bottom=800.0))
 
 
@@ -510,7 +548,7 @@ def test_evaluator_has_teeth_title_overlap():
     assert "no_title_overlap" in _mut(_good_mobile, lambda m: m["title"].update(top=40.0))
     assert "no_title_overlap" in _mut(_good_mobile, lambda m: m["title"].update(qa_top=80.0))
     assert "no_title_overlap" in _mut(_good_mobile, lambda m: m["title"].update(top=60.0, banner_bottom=30.0))   # 標題被頂部導覽（底緣 85）遮住
-    assert "no_title_overlap" in _mut(_good_desktop, lambda m: m["title"].update(top=50.0, banner_bottom=22.0))
+    assert "no_title_overlap" in _mut(_good_desktop, lambda m: m["title"].update(top=20.0, banner_bottom=10.0))     # 標題被桌機狀態列（底緣 28）遮住
 
 
 # ════════════════════════════════════════════════════════════════════
