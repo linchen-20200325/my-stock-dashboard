@@ -1,7 +1,7 @@
 # R2 全站資料覆蓋清單（Coverage Inventory）— 2026-12-06
 
 > **性質**：盤點證據，docs-only。**不是 SSOT、不是授權、不是法律意見、不是投資判斷**。不換來源、不定新鮮度門檻、不改任何值、不修任何 code／測試／資料。
-> **量測日**：2026-12-06。**base SHA**：`227c134a4a66a19a0014ffba583ee3f47059e987`（`git rev-parse HEAD`）。
+> **量測日**：2026-12-06。**base SHA**：初稿量測於 `227c134a4a66a19a0014ffba583ee3f47059e987`；已於 main `6f7b0315` 經 O-1378 複驗（本次補正僅重跑 E02 相關 `git grep` 與 E15，其餘指令未重跑）。
 > **單組產出，未經第二組驗證**（舊 CLAUDE.md §-2 規則 6：`docs/archive/historical/CLAUDE_MD_PRE_B3_2026-12-06.md` L91；現行 `PROJECT_RULES.md` 第 37 節 37.3 規則 6）：下列每個 FACT 附可重跑指令或 檔案::符號；未附者視為推論。**不得**把本表引為「已查證的事實」去支撐下一步決策，除非另派獨立一組重跑附錄 B 的指令。
 
 ## 0. 覆蓋範圍與已知未涵蓋範圍（分類敘述，不下封閉全稱句）
@@ -114,7 +114,7 @@
 | ID | 來源（registry 序號） | 分母 | 發布週期 | 新 UI2 consumer | 舊 UI／views consumer | 取數路徑 | 權利狀態 | 接線≠有值 |
 |---|---|---|---|---|---|---|---|---|
 | E01 | yfinance ETF K 線／`Ticker.info`（#63、#64） | 每檔 OHLCV；Info（AUM／Beta／費用率） | 日 | — | LG **C**：`ui/etf/*`（`fetch_etf_price`／`fetch_etf_info`，E13）；VW **C**：`page_hold`（`fetch_etf_info`） | `src/data/etf/etf_fetch.py::fetch_etf_price`／`fetch_etf_info` | Yahoo：無原文 | **NV**：無落地檔；缺網路 |
-| E02 | FinMind `TaiwanETFNetAssetValue`（#65）＋官方折溢價 | 每檔 NAV 序列 | 日 | — | LG **C**：`etf_dashboard`、`etf_tab_single`（`fetch_etf_nav_history`）；`fetch_etf_official_premium` 無 ui／services 呼叫者（E13） | `src/data/etf/etf_fetch.py::fetch_etf_nav_history`／`fetch_etf_official_premium` | **FM-T** | **NV**：無落地檔；缺網路 |
+| E02 | FinMind `TaiwanETFNetAssetValue`（#65）＋官方折溢價 | 每檔 NAV 序列 | 日 | — | LG **C**：`etf_dashboard`、`etf_tab_single`（`fetch_etf_nav_history`）；`fetch_etf_official_premium` 於 ui／services 無直接呼叫（E13），唯一呼叫處為 `src/compute/etf/etf_calc.py::calc_premium_discount`；該函式再往上有舊 UI 呼叫者 `src/ui/etf/etf_tab_single.py`（直接）、`src/ui/etf/etf_dashboard.py` 經 `etf_calc.py::_compute_etf_warroom_row`、`src/services/dividend_station_service.py::fetch_metrics`、`src/compute/etf/etf_scoring_helpers.py::build_etf_score_row`（其上游 consumer 未逐一追，NV）；New UI2（`src/ui2`／`app_ui2.py`／`src/services/ui2`）對 `etf_calc`／`dividend_station_service` 無命中（E13b）；`dividend_station_service::fetch_metrics` 上游是否有 New UI2 consumer：NV | `src/data/etf/etf_fetch.py::fetch_etf_nav_history`／`fetch_etf_official_premium` | **FM-T** | **NV**：無落地檔；缺網路 |
 | E03 | TWSE ETF API（`openapi.twse.com.tw/v1/ETF/`、`mis.twse.com.tw all_etf.txt`）／SITCA 費用率（#66） | 每檔 | 日 | — | LG **R**：`etf_fetch`（`fetch_sitca_expense_ratio`、`fetch_etf_holdings`） | `src/data/etf/etf_fetch.py` | **TWSE-T**；SITCA：無條款原文，`docs/DECISIONS.md` DEC-189「邊界」條載「替代來源（含 SITCA）之使用權利屬 DG-LIC、NOT VERIFIED」 | **NV**：無落地檔；缺網路。registry 識別 `ETF/v1` 為字串形式不同，E11 無法以該字串命中 |
 
 ### 2.6 新聞
@@ -205,7 +205,7 @@ print(len(U2), len(VW), len(LG))   # 本次量測：127 242 321
 
 **限制**：(1) 只看 `import`／`from … import` 與 `__init__.py` 內的模組路徑字串；動態 import、`importlib`、`getattr`、字串組路徑看不到。(2) 函式層級 import（`def` 內）也算入閉包，故為**過度近似**（如 UI2 閉包含 `macro_core`，是因 `macro_cache_reader` 內有該 import，但 `real_feed` 路徑只呼叫 parquet 讀取函式）。(3) 結果＝「可達」，**不是**「被呼叫」；表內 **C** 皆另以 `git grep -lw <符號>` 或原碼檔頭註記佐證。
 
-## 6. 附錄 B：證據指令（皆於 repo 根目錄、worktree base `227c134a` 執行）
+## 6. 附錄 B：證據指令（皆於 repo 根目錄執行；初稿量測於 base `227c134a`，已於 main `6f7b0315` 經 O-1378 複驗，本次補正僅重跑 E02 相關 `git grep` 與 E15）
 
 | ID | 指令／檔案 | 本次輸出摘要 |
 |---|---|---|
@@ -224,6 +224,7 @@ print(len(U2), len(VW), len(LG))   # 本次量測：127 242 321
 | E11 | `git grep -lF -- '<識別字串>' -- src shared scripts app.py`（排除 `data_registry`／`edu`／`tab_edu`） | `HG=F`、`goodinfo-margin`、`wearn-margin`、`dayMargin`、`NDC_signal_v2`、`trade-csv`、`trade-api`、`IMF-M1B`、`ETF/v1`、`cpx-api`、`CUUR0000SA0` → 0 檔；`DGS2\|DGS3MO\|T10Y2Y\|T10Y3M` 去 `tab_edu` 後 0 命中 |
 | E12 | `python3 -c "import pyarrow"`；`python3 -c "import fastparquet"` | 兩者皆 `ModuleNotFoundError`（`pandas` 可用）；故未開任何 parquet |
 | E13 | `git grep -lw <符號> -- src/ui app.py src/services app_ui2.py` | 例：`load_twii_close`→僅 `market_twii_view_service`；`fetch_tw_cpi_yoy`／`fetch_tw_unemployment`／`fetch_cbc_discount_rate`／`fetch_etf_official_premium`／`fetch_mops_income_bulk`／`fetch_tpex_close_day`／`fetch_twse_close_day`→無命中；`read_portfolio_sheet`→僅 `ui2_holdings_readonly_service`；其餘符號見各列 |
+| E13b | `git grep -n -E 'etf_calc\|dividend_station_service' -- src/ui2 src/services/ui2 app_ui2.py`；`git grep -n calc_premium_discount -- src/ui src/services app.py` | 前者無命中（New UI2 側）；後者命中 `etf_tab_single`、`etf_dashboard`（import）、`dividend_station_service::fetch_metrics`（2026-12-07 補正實跑） |
 | E14 | `grep -cE '^FRED_' shared/fred_series.py` | 11 |
 | E15 | `grep -E '^\| ([ACMFNX][0-9]+\|E0[0-9]) \|' docs/vnext/R2_COVERAGE_INVENTORY_2026-12-06.md \| awk -F'\|' '{print $(NF-1)}' \| sed 's/^ *//' \| cut -c1-8 \| sort \| uniq -c`（第九欄開頭 `**FACT**`／`**NV**` 計數；模式涵蓋 E01–E03 ETF 列，不含附錄 `E1`–`E15`） | 17 FACT／44 NV（共 61 列） |
 
