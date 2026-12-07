@@ -81,3 +81,58 @@ def test_mixed_one_item_has_value_other_not_obtained():
                                              "reasons": []})
     r = _rows(build_four_axis_vm(p))["freshness"]
     assert r[0].as_of == "2026-12-04" and r[1].as_of is None and r[1].as_of_text == TEXT_ASOF_MISSING
+
+
+# ── 負控：無 item 的列（_bad_row 各路徑＋④ uncovered_items）不得吃頁級 provenance ──────────
+def _itemless_payload(page_as_of, page_source=R2):
+    """每個 `_bad_row` 呼叫點＋④ uncovered_items 有效列（_row 未傳 item）各一列。"""
+    p = _payload(page_as_of)
+    p["payload"]["provenance"]["source"] = page_source
+    ax = {a["axis_id"]: a for a in p["payload"]["axes"]}
+    ax["acquisition"]["items"] = ["not-a-dict"]                      # ① _bad_row
+    ax["correctness"]["items"] = [42]                                # ② _bad_row
+    ax["freshness"]["items"] = [None]                                # ③ _bad_row
+    ax["onebrain_completeness"]["segments"] = [
+        {"segment": "x"},                                            # 缺 valued ⇒ _bad_row("segment_invalid")
+        "bad-seg",                                                   # 非 dict ⇒ _bad_row("segment_invalid")
+    ]
+    ax["onebrain_completeness"]["uncovered_items"] = [
+        {"item": "uncov-a"},                                         # 有效 ⇒ _row(...) 無 item
+        {"no_item_key": 1},                                          # 無效 ⇒ _bad_row
+        7,                                                           # 非 dict ⇒ _bad_row
+    ]
+    ax["onebrain_completeness"]["segment_problems"] = [{"x": 1}, "bad"]   # 缺 problem ⇒ _bad_row
+    return p
+
+
+def _itemless_rows(vm):
+    r = _rows(vm)
+    return [("acquisition", r["acquisition"]), ("correctness", r["correctness"]),
+            ("freshness", r["freshness"]), ("onebrain_completeness", r["onebrain_completeness"])]
+
+
+def test_itemless_rows_are_not_obtained_even_with_populated_page_provenance():
+    vm = build_four_axis_vm(_itemless_payload("2026-12-07"))
+    n = 0
+    for aid, rows in _itemless_rows(vm):
+        assert rows, aid
+        for r in rows:
+            n += 1
+            assert r.as_of is None and r.as_of_text == TEXT_ASOF_MISSING, (aid, r.row_id)
+            assert r.source is None and r.source_text == TEXT_MISSING_NOT_FETCHED, (aid, r.row_id)
+            assert R2 not in r.source_text and "2026-12-07" not in r.as_of_text
+    # ①②③ 各 1、④ segments 2＋uncovered 3＋problems 2
+    assert n == 1 + 1 + 1 + 2 + 3 + 2
+
+
+def test_itemless_rows_ignore_distinct_sentinel_page_values():
+    a = _itemless_rows(build_four_axis_vm(_itemless_payload("2026-12-07", R2)))
+    b = _itemless_rows(build_four_axis_vm(_itemless_payload("SENTINEL-AS-OF-2099", "SENTINEL-SOURCE")))
+    c = _itemless_rows(build_four_axis_vm(_itemless_payload(None, None)))
+    for (aid, ra), (_, rb), (_, rc) in zip(a, b, c):
+        assert len(ra) == len(rb) == len(rc), aid
+        for x, y, z in zip(ra, rb, rc):
+            key = lambda r: (r.as_of, r.as_of_text, r.source, r.source_text)
+            assert key(x) == key(y) == key(z) == (None, TEXT_ASOF_MISSING, None, TEXT_MISSING_NOT_FETCHED), aid
+            for r in (x, y, z):
+                assert "SENTINEL" not in f"{r.as_of_text}{r.source_text}"
