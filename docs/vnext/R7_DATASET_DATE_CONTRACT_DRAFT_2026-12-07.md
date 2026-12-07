@@ -2,10 +2,10 @@
 
 > **狀態：草稿／證據文件。非正式門檻、非核准、非生效規則。** 不放行任何原保留 Gate；不新增新鮮度門檻、日曆或 production 接線；`RIGHTS_VERIFIED_SOURCE_AVAILABLE` 未碰。
 > 出處：#1199 c7485564845（B-DS-FRESH-CONTRACT-RESEARCH 結果）、AI2 裁決（採 B＋負控測試；候選 A 程式碼暫不建，待 producer 接入時再做，列 BACKLOG 由 C1 收；候選 C 須客戶裁示，裁示前一律 undeterminable）。
-> 讀法：FACT＝讀碼可驗（附 檔:符號，不寫行號）；INFERENCE＝推論；NV＝未證。全稱判斷皆單組 grep、未經第二組驗證（D1 驗收中）。
+> 讀法：FACT＝讀碼可驗（附 檔:符號，不寫行號）；INFERENCE＝推論；NV＝未證。全稱判斷原為單組 grep；D1 已以 AST import 圖與突變複核（#1199 c7485640056：引擎前向閉包 51 模組、含 official／mi5mins／twse_market_day 者 0；11755 無 registry 條目），其餘 FACT 仍以各列標註為準。
 > 配套負控測試：`tests/test_dataset_date_not_engine_guard.py`（純新增；鎖「FRESHNESS_POLICY 無資料集鍵」「DATA_REGISTRY 無以數字 11672／11755 出現的條目」「引擎側模組不 import 官方資料集模組」「以資料集數字 11672／11755 出現的 src／shared 檔＝精確集合」；與 `test_twse_openapi_no_production_caller.py`（EXTRA_TOKENS 含 `MI_5MINS_HIST`）已覆蓋的端點名／import 情形**不重複**（D1 #1199 c7485640056 更正））。
 
-方法：只讀 /tmp/p1/wt_fresh；未連網、未寫 repo。FACT 皆附「檔:符號」。全稱句均附 grep 並標「未經第二組驗證」。
+方法：只讀 repo main c422c0b0；未連網、未寫 repo。FACT 皆附「檔:符號」。全稱句均附 grep；D1 複核見檔頭。
 
 ## 0. 結論優先
 1. **「三個資料集」實為兩個**：FMTQIK 是 data.gov.tw **11672** 的 OpenAPI 端點名（`src/data/stock/official_cache_store.py:DATASET_FMTQIK = "data.gov.tw:dataset:11672"`；`shared/ui2_contract/official_market_day.py:URL_DATASET`）；11755 對應 `MI_5MINS_HIST`（`src/services/official_twse_mi5mins_cache_producer.py:DATASET_MI5MINS`、`docs/DECISIONS.md` DEC-231 範圍句）。
@@ -49,7 +49,7 @@
 | `tests/test_official_twse_freshness_consistency.py` | 結果物件不可自相矛盾（突變測試） |
 | `tests/test_twse_openapi_no_production_caller.py` | 限制 L1/producer/fact 的 caller 與 import 形狀 |
 | `tests/test_twse_market_day.py` | 解析 fail-closed、零量/缺值不補 0 |
-| 缺口（INFERENCE）：**沒有任何測試鎖「11755 無 registry 條目／無 fact reader」**，也無測試鎖「資料集日期不得當引擎 as_of」；新契約需補這兩類負控。 |
+| 缺口（依 D1 c7485640056 縮窄）：`test_twse_openapi_no_production_caller.py`（EXTRA_TOKENS 含 `MI_5MINS_HIST`＋AST import 掃描）已鎖 11755 的**具名形態**（registry／reader／producer 匯入）；真缺口僅 (1) 不含該字樣、只以數字 `11672`／`11755` 出現的 registry 條目或 src／shared 檔，(2) 「資料集日期不得當引擎 as_of」無專屬測試（原僅由 import 圖結構保證）。本 PR 的 `tests/test_dataset_date_not_engine_guard.py` 補此兩項：引擎側模組的**傳遞 import 閉包**（AST）不得含官方資料集模組、FRESHNESS_POLICY 鍵集無資料集鍵、數字形態精確集合；限制＝動態匯入僅以字串常數補強，起點清單為寫死（新增引擎根檔須同步）。 |
 
 ## 4. 欄位映射對照（資料集日期欄 → 現有 consumer 欄）
 | 資料集欄 | 現有 consumer 欄 | 狀態 |
