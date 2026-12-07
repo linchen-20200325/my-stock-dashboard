@@ -3,6 +3,7 @@
 > **草稿—待 D1 核、非生效規則。** 本檔只含事實查證、映射與設計草案；**不是授權、不是放行、不改任何 Gate**。
 > 純文件：未改任何 code／守衛／測試／文案字串；未取任何資料（全程離線）；未新擬任何客戶文案。
 > 基準：origin/main `add02313e8615e613a69d41b256872fbc4778b01`（#1426；2026-12-07）。單一作者；**未經第二組獨立複驗**（見 §0.3）。
+> **修訂（2026-12-07，同日第二版）**：已依 GPT c7482775146（對 Q1–Q12 的產品讀法／工程分流）與 AI2（總管）裁示修訂，摘要與逐項處置見 **§4「依 c7482775146 修訂」**；§1–§3 原文事實不動（僅 §2.7 一處行號更正，見該處）。c7482775146 的 Q4／Q7／其餘新文案為**產品候選、非正式核准**；本稿仍**不新擬任何客戶文案**。
 > 讀法標記：**FACT**＝本組讀檔或實跑所得（檔:行已在基準 SHA 讀過）；**INFERENCE**＝由 FACT 推得、未獨立驗證；**OPEN**＝需 GPT／客戶／D1 回答。
 
 ## 0. 摘要與限制
@@ -466,7 +467,7 @@ provenance gaps=[] as_of=None commit=None
 
 ### 2.7 `TEXT_RISK_CAP_UNDETERMINABLE`：不可借用 vs 現況（FACT）
 - **`four_axis_vm.py` 目前引用它**：:28（import）、:170（`_STATUS_TEXT[UNDETERMINABLE]`＝所有 `undeterminable` 狀態字樣）、:316（`_count_vm`：None 計數文字）、:357（`_fail_closed_axis` 的 headline）、:480（③ 落後 None 文字）；檔頭 docstring :12 亦寫明。測試亦斷言此字串（`tests/test_four_axis_vm.py:95,97,142,171,241,269,410`）。
-- 該常數在 L0 的定位：`shared/ui2_contract/text.py:34-38`（「Risk Cap 在 Q1 數值 Gate 前恆「無法判定」…語意歸類＝Unable to Determine…亦為一般「無法判定」的預設字樣」）；同檔 :82-84 `JUDGEMENT_STATUS_PREFIXES["undeterminable"]` 只收 `(TEXT_RISK_CAP_UNDETERMINABLE, TEXT_NOT_EVALUATED_DATA_SHORT)` 兩個字樣；另一個含「無法判定」尾綴的混合字樣 `TEXT_NOT_APPROVED`（:28-30 註）被明文 ⛔ 使用。**兩條註解並存**，與 O-GAP-AUDIT-b 讀法一致。
+- 該常數在 L0 的定位：`shared/ui2_contract/text.py:35-38`（~~34-38~~ 2026-12-07 修訂版行號更正：註解起於 :35，:34 為段落標題註解；「Risk Cap 在 Q1 數值 Gate 前恆「無法判定」…語意歸類＝Unable to Determine…亦為一般「無法判定」的預設字樣」）；同檔 :82-84 `JUDGEMENT_STATUS_PREFIXES["undeterminable"]` 只收 `(TEXT_RISK_CAP_UNDETERMINABLE, TEXT_NOT_EVALUATED_DATA_SHORT)` 兩個字樣；另一個含「無法判定」尾綴的混合字樣 `TEXT_NOT_APPROVED`（:28-30 註）被明文 ⛔ 使用。**兩條註解並存**，與 O-GAP-AUDIT-b 讀法一致。
 - 其他 L3 VM 已把它當一般「無法判定」使用：`src/services/ui2/vm_common.py:28,70`。
 - GPT c7482285495：「勿借 Risk Cap 專用語意」；AI2 c7481998555／O1 c7482032352：「不可直接當四軸字樣借用…不作可借用判定」。
 - **本稿結論**：現況＝**已經在引用**；是否接受「既有 L0 一般預設字樣」讀法、或需新常數／L0 判定字樣表修改（受保護契約）＝ **OPEN（Q1）**。本稿**不新擬任何取代字串**，也不建議在 render 前先改。
@@ -528,7 +529,7 @@ provenance gaps=[] as_of=None commit=None
 ### 3.6 OPEN 問題（給 GPT／客戶／D1）
 | # | 問題 | 為何卡住 |
 |---|---|---|
-| **Q1** | `TEXT_RISK_CAP_UNDETERMINABLE` 現已被 `four_axis_vm` 引用（5 處）：是否接受「L0 一般預設字樣」讀法，或需新字樣／修改 `JUDGEMENT_STATUS_PREFIXES`（受保護契約）？ | c7482285495／O1 皆稱不可借用；`text.py` 兩條註解並存 |
+| **Q1**（處置見 §4.1） | `TEXT_RISK_CAP_UNDETERMINABLE` 現已被 `four_axis_vm` 引用（5 處）：是否接受「L0 一般預設字樣」讀法，或需新字樣／修改 `JUDGEMENT_STATUS_PREFIXES`（受保護契約）？ | c7482285495／O1 皆稱不可借用；`text.py` 兩條註解並存 |
 | **Q2** | D1／D2：逐列「資料日」「來源」現為頁級值／分母來源檔。render 應（a）不顯示逐列資料日／來源欄、或（b）先修 payload 帶逐項資料日（compute／payload 變更）？ | 否則誤導；修 payload 不屬 render-only |
 | **Q3** | ① 列是否要顯示 R2 候選名稱（VM 需帶 `CandidateStatus.name`）？76 列的呈現層級（只摘要，或第 2 層）？ | 現為 `registry:N` |
 | **Q4** | 四軸區塊位置（第一屏後？連線診斷前／後？）；與 `data_page.py:19-22`「完整資料健康度尚未開放…」及「資料新鮮度總覽」的並存／取代方式 | 文案被測試釘；R7「唯一全站四軸」 |
@@ -541,8 +542,246 @@ provenance gaps=[] as_of=None commit=None
 | **Q11** | ④ 逐段狀態字樣（D8：未採用一律「資料未取得」）是否接受？ | 與原因字樣並列時語意不順 |
 | **Q12** | `draft` 旗標與 `TestCopyDraft` 的處置（何時翻、由誰核、測試同步方式） | 測試釘 `draft is True` |
 
+> **§3.6 各 Q 於 2026-12-07 修訂版的處置**：GPT c7482775146 已逐題給產品讀法／工程分流，逐題對應與 FACT 見 §4；上表問題原文保留，不重寫。
+
 ### 3.7 這份草稿的未驗證項（再列一次）
 - 未經第二組複驗；§1 輸出為本組單次本機離線自跑；無真實資料、無真實休市表、無瀏覽器／AppTest／viewport。
 - §3.3 的守衛影響為讀測試原文推論，未對任何草案實作實跑。
 - #1418 是否已合併、主 CI 現況、c7482285495 之後是否有新裁示：**未查**。
 - 「全 repo 無 `four_axis` 引用」「`threshold_not_decided` 不會被產生」「`calendar_kind_for_registry_identifier` 無非測試呼叫端」均為 `git grep -- '*.py'` 單次結果（不含 `.md`、`.yml`、動態呼叫），**不宣稱窮舉**。
+
+
+---
+
+## 4. 依 c7482775146 修訂（2026-12-07 第二版；GPT 產品讀法＋AI2 總管裁示）
+
+> 性質：仍為**草稿—待 D1 核、非生效規則**。c7482775146 自述為「既有 R7/A3 產品語意與前置準備答覆，非新 Copy 核准或守衛／接線放行」；本節只記**事實查證與準備清單**，不翻 `draft`、不改守衛、不新擬字串。
+> 基準：改稿時 worktree HEAD `c5e399a2`（#1432 head）；本節新增 FACT 皆於該 worktree 讀檔／離線實跑（`PYTHONPATH=. python3 -I …`，不連網）。
+
+### 4.0 本輪最重要的三句（先講）
+1. **四軸目前無 producer，不當交付**：生產入口 `get_four_axis_page_vm()` 在無 producer 下四軸皆「無法判定」；任何「已顯示四軸」都只是誠實的全未知，**不得**當成功能交付或資料健康證明（§4.9 grep 證據）。
+2. **GPT 的假設有三處與程式事實不符或需修正**（§4.11 彙整）：①第一層 headline 現為「缺漏數」而非「已取得項目數」（Q8）；②「未採用」目前被映成「⬜ 資料未取得」且 `partial`／`stale` 等原因其實是「證據在、但未完整採用」（Q11）；③「工作日」與 code 自述的「平日」語意不同（Q9）。
+3. **逐項真 provenance 目前幾乎全數丟失**（§4.2）：①②③④ 的逐項資料日／來源在 payload 層即被丟棄或僅頁級值，故第一階段**不得**顯逐列資料日與來源（GPT Q2 同向）。
+
+### 4.1 Q1：「無法判定」是一般判定狀態（AI2 裁示：由 D1 核適用性；有語意衝突才提精確 amendment）
+- **FACT（L0 原文；逐行讀自 `shared/ui2_contract/text.py`，未改動受保護 L0）**：
+  - :35 `#: Risk Cap 在 Q1 數值 Gate 前恆「無法判定」（Freeze §0.1.4 第 3 點；逐字）。⛔ 此處不判定任何數值。`
+  - :36 `#: 語意歸類＝Unable to Determine（必要輸入「目前曝險」無正式來源）；⛔ 等同 Not evaluated（DEC-124）。`
+  - :37 `#: 亦為一般「無法判定」的預設字樣。無法判定 ≠ safe／neutral／no action／無需調整／可加碼。`
+  - :38 `TEXT_RISK_CAP_UNDETERMINABLE = "⬜ 無法判定"`
+  - :82–84 `JUDGEMENT_STATUS_PREFIXES["undeterminable"] = (TEXT_RISK_CAP_UNDETERMINABLE, TEXT_NOT_EVALUATED_DATA_SHORT)`（只收這兩個字樣）。
+  - 他處 L3 VM 已作一般用途：`src/services/ui2/vm_common.py:28,70`。
+- **判讀（INFERENCE）**：:37 的「亦為一般『無法判定』的預設字樣」是**程式註解**（非客戶逐字契約條文），文字上支持「一般預設字樣」讀法；與 GPT c7482775146 Q1（四軸「無法判定」是一般判定狀態，不承接 Risk Cap 金融語意）同向。**但**註解 :36 把字樣的「語意歸類」寫成 Risk Cap 的「目前曝險無正式來源」，四軸沿用時語意是否一致，由 D1 核；**未發現必須 amendment 的衝突（本組讀到的範圍）**。
+- **處置**：由 **D1 核適用性**；**有語意衝突才提精確 amendment**（單字樣、不動 `JUDGEMENT_STATUS_PREFIXES` 結構）。本稿**不動受保護 L0**、不建議新常數。
+- 未驗：「:37 是否為客戶核定語意」＝未查（只讀到程式註解，未回查 DEC-124／Freeze 原文）。
+
+### 4.2 Q2：第一階段不顯逐列資料日與來源；逐項真 provenance 合法映射缺漏清單
+**GPT 讀法**：不可把頁級日期／分母檔冒充逐列資料日／來源；首階段不顯誤導性逐列欄；另由 B1 核逐項真 provenance 的合法映射，未取得明示缺漏，後續明細不得省略真來源義務。與 §1.5-D1／D2 一致。
+
+**缺漏清單（FACT：逐段讀碼；「輸入有／payload 無」指資料在輸入結構存在、但往下游被丟棄）**
+
+| 軸 | 逐項資料日 | 逐項來源 | 證據（檔:行） | 缺漏／說明 |
+|---|---|---|---|---|
+| ① 取得完整度 | 無 | 登記項 `source`（提供者名，如 FRED）存在於 `DenominatorCandidate`，**未進 payload**；payload 只有 `source_id/name/expected_count/expected_count_status` | `src/compute/health/four_axis_denominator_universe.py:69-80`（`DenominatorCandidate` 欄位含 `source`／`identifier`／`frequency`／`source_ref`）；`src/compute/health/four_axis_status_payload.py:161-165`（`CandidateStatus` 四欄） | 逐項資料日：**缺（無取得數來源）**；逐項來源：registry 有、payload 丟；`source_ref` 是 R2 清單檔（分母來源），**不是**資料來源 |
+| ② 結構檢查 | 輸入有（`CorrectnessRecord.as_of`） | 輸入有（`CorrectnessRecord.source`） | `src/compute/health/four_axis_data_health.py:269-278`；payload `CorrectnessItemStatus` 僅 `record_id/scope/checked/judgement/missing_fields/reasons`（`four_axis_status_payload.py:86-92`） | 輸入層有、payload 丟；且今日無任何傳入者（§4.9） |
+| ③ 新鮮度 | 輸入有（`FreshnessInput.as_of`） | 無（輸入無 source 欄） | `src/compute/health/four_axis_data_health.py:337-343`；`FreshnessItemStatus` 無 `as_of`（`four_axis_status_payload.py:96-103`） | 資料日：輸入有、payload 丟（即 D2）；來源：**缺** |
+| ④ 分析完整度 | 無（`SegmentInput` 只有 `segment/used/withheld_reason`） | 無 | `src/compute/health/four_axis_data_health.py:487-491` | 上游 Digest 側車 `SegmentEvidence` **有** `source`／`as_of`（`shared/decision_digest_coverage.py:70-85`），但轉入 `SegmentInput` 時未帶；`SegmentStatus` 亦無（`four_axis_status_payload.py:118-122`） |
+| 頁級（四軸共用） | `provenance.as_of`＝呼叫端傳入量測日 | `provenance.source`＝R2 清單檔路徑 | `src/services/four_axis_data_health_service.py:216-221`（`PayloadProvenance(as_of=…, source=R2_INVENTORY_RELPATH, …)`） | 這是**量測基準**，不是逐項資料日／來源（D1） |
+
+- **「未取得」明示缺漏**（供日後明細層使用，**不擬字串**）：①逐項資料日、③逐項來源、④逐項資料日與來源、①②④ 的逐項來源在 payload 層皆為「未取得」。映射需 compute／payload 變更（不屬 render-only）→ 由 B1 核可行性與權利；本稿**不建議**在 render 前以頁級值代填。
+- 權利：無機器可讀逐源權利欄（`src/compute/health/four_axis_data_health.py:79-82` `RIGHTS_VERIFIED_SOURCE_AVAILABLE = False`），故任何逐源顯示的權利狀態一律「未核」。
+- 未驗：「Digest 側車在生產是否真產出 `source`／`as_of`」＝未查（只讀型別定義）。
+
+### 4.3 Q3：76 列使用可讀名稱；名稱與映射由 B1 核權利；置第 2 層，首層只摘要
+- **GPT 讀法**：使用者明細用合法核定的可讀名稱，不顯示 `registry:N`；76 列放第 2 層按需，第一層只摘要，不擴母集；名稱／映射由 B1 自決並核權利。
+- **FACT（合法可讀名稱來源是否存在）**：
+  - `DATA_REGISTRY` 的 `name` 欄在檔頭自述為「資料中文名稱」（`src/data/core/data_registry.py:16`），76 筆（量測：ast 解析 76 項，見附錄 A）。
+  - payload 已帶 `name`：`denominator_universe.candidates[i] = {source_id, name, expected_count, expected_count_status}`（離線實跑：`registry:9` → `VIX 恐慌指數`）；VM 不帶（D3）。故**名稱來源在 repo 內存在**；缺的是 VM 欄位與「顯示是否合規」的核定。
+  - R2 清單另有各列 `label`（`InventoryRow.label`，`four_axis_denominator_universe.py:58-65`）；R2 檔「權利狀態」欄為**既有文件的文字轉錄、不裁決**，多為「無原文」／NV（`docs/vnext/R2_COVERAGE_INVENTORY_2026-12-06.md` §1 讀表說明）。
+  - 權利／使用核定：**無機器可讀欄**（`four_axis_data_health.py:79-82`）→ 全部「未核（NV）」；名稱本身能否外顯給使用者屬 B1 核。
+- **附錄 A** 為 76 列「registry 序號 → 候選可讀名稱 → 檔:行 → 權利」草表（**僅映射草稿；名稱逐字取自 registry、未改寫、未新擬**；registry 無來源者本稿一律不編名稱——本次 76 筆皆有 `name`，無空缺）。
+- 已知名稱風險（FACT）：`個股法人買賣超` 出現兩次（registry:20 TWSE、:36 FinMind）→ 單用名稱無法區分，區分字需另核；registry:17 的 `source` 註明含估算；registry:63 的 `identifier` 為彙總描述。
+- 未驗：registry 名稱是否「清晰不誤導」的產品判斷（例：「前五大留倉」是否可單獨顯示）＝未審。
+
+### 4.4 Q4：四軸摘要位置（產品候選詞，非核准）
+- GPT 候選（原樣轉錄，**僅產品候選詞**）：四軸摘要置首屏內或緊接首屏、在低頻連線診斷前，保留必要缺漏可見；候選說明「目前顯示四項資料健康檢查；尚未取得或無法判定的資料會明確標示。」依真實接線情境修正；原 Copy／首屏釘與線框 Gate 保留；新舊新鮮度區只保留有區別的資訊、不刪證據，先線框。
+- FACT（與 §3.3 一致，未變）：現行資料頁順序為標題 → 第一屏 → 連線診斷 → 卡片 → 區塊（`src/ui2/views/data.py:105-110`）；首屏文案「完整資料健康度尚未開放…」被測試釘（`src/services/ui2/data_page.py:19-22`），與新功能並存會自相矛盾（§3.3、§3.6-Q4）。
+- 處置：**待線框**（UI 版面變更＝先出線框草稿等客戶拍板）；本稿不擬說明句、不改首屏字串。
+
+### 4.5 Q5／Q6：列為「待集中例外」（本輪未被詢問）
+- **Q5（G4B 第五 pair）**：GPT 讀法＝第五 pair 未放行；AI2 先核有無合法既有注入界面且不改守衛路徑；若無，才提精確 pair＋無 I/O 副作用／權利邊界／其他 import 負控＋同 head 獨立證據，再集中客戶例外，不用替代角色繞。本稿 §3.1／§3.3 的路線 B 描述仍有效，**不再推進**。
+- **Q6（第 2／3 層 expander＋白名單）**：GPT 讀法＝第 2 層按需、第 3 層預設收合；具名實作草稿及 expander 白名單仍原 Gate；不暴露內部或私人資料；第 2／3 層待裁不阻擋無關摘要前置。
+- 兩者均在「**待集中例外**」清單（本輪不向客戶單獨請示，成熟後集中）；§3.2 的 D-1a（只做第 1 層摘要）不依賴 Q6。
+
+### 4.6 Q7：軸名「正確性」＋限定語（產品候選詞，非核准）
+- GPT 候選（原樣轉錄）：正式軸名「正確性」，另清楚限定「目前僅檢查資料結構，未證實內容正確」；權利逐源獨立、不算四軸分數；未核權利可限制資料使用、不能顯示正確／通過；既有 `TestAxis2NoClaim` 保護不能直接改，名稱與判定聲明區分需具名草稿／負控及原 Gate。
+- **FACT（與候選詞直接相撞的守衛）**：`tests/test_four_axis_vm.py:35` `FORBIDDEN_WORDS = ("正確", "通過")`；`TestAxis2NoClaim`（:275 起）斷言 ② 軸整段序列化內容、`LABEL_TEXT[AXIS_CORRECTNESS]`、`LABEL_TEXT[SCOPE_STRUCTURAL_ONLY]`、四個②原因碼文字皆不含該二詞。⇒ 「正確性」或「…未證實內容正確」若放在 ② 軸的 VM 字串內，**會讓該測試轉紅**；若改放呈現層而不進 VM，則需另核（受 P3 人類文字／其他守衛）。這與 GPT「不能直接改」同向。
+- 處置：待具名草稿＋負控＋原 Gate；本稿**不改** `LABEL_TEXT`、不改測試。
+- 與 D6／§3.6-Q7 的關係：GPT 讀法＝權利不入四軸分數、逐源獨立；VM 目前 ② 仍帶 `rights_unverified`（§1.5-D6）——是否保留為原因碼，待 D1。
+
+### 4.7 Q8：①②③ 計數按實際意義分列；① 候選「已取得項目數」
+- GPT 候選（僅產品候選詞）：①「已取得項目數」；0／未知不顯比率，不改機器碼或母集，不創聚合規則；②③ 計數按實際意義分列，不把已判定當正確／新鮮。
+- **FACT（本輪離線小實跑；`assess_four_axis_data_health` → `build_four_axis_status_payload` → `build_four_axis_vm`；FIXTURE，非真實取得資料）**：
+
+| 輸入（分母／已取得） | ① headline | counts（分母／已取得／缺漏數） | 列 cells | 有無比率 |
+|---|---|---|---|---|
+| 3／0 | `缺漏數：3` | 3／0／3 | `['3','0','3']` | 無（VM 無 ratio 欄；序列化結果不含 `ratio`） |
+| 3／None | `缺漏數：⬜ 無法判定` | ⬜／⬜／⬜ | `['3','⬜ 無法判定','⬜ 無法判定']` | 無 |
+| None／0 | `缺漏數：⬜ 無法判定` | ⬜／⬜／⬜ | `['⬜ 無法判定','0','⬜ 無法判定']` | 無 |
+| 0／0 | `缺漏數：⬜ 無法判定` | ⬜／⬜／⬜ | `['0','0','⬜ 無法判定']` | 無 |
+
+  - 真 0 顯示「0」、未知顯示「⬜ 無法判定」；**VM 沒有任何比率欄**，0／未知時「不顯比率」目前成立（FACT）。
+  - 生產入口（無 producer）：分母 `expected_count` 恆 None（`expected_count_status='no_reliable_field'`，`four_axis_denominator_universe.py` 檔頭「expected_count 不編造」）；已取得數固定傳 `None`（`src/services/four_axis_data_health_service.py:212-214` 註解「目前無可靠來源 → None（不補 0）」）→ ① 今日**不可能出現任何數值**，皆「⬜ 無法判定」。
+- **缺口（與 GPT 假設的差異）**：① 第一層 headline 現為「缺漏數：…」（`src/services/ui2/four_axis_vm.py:426` `_headline([missing])`），**不是**「已取得項目數」；`acquired_count` 的標籤現為原稿「已取得」（L6，GPT 未取代）。GPT 候選「已取得項目數」＝新詞，不在 58＋19 內；若第一層要以它為主，需改 VM headline 組成（VM 變更、非 render-only）。
+- 另 D7 仍成立：② ③ 共用 `complete_count`／`incomplete_count` 鍵（§1.5-D7）；GPT 讀法＝按實際意義分列。
+
+### 4.8 Q9／Q10／Q11：機器語意 FACT 與候選詞適用性
+**Q9（未知原因、`weekday`／`trading_day` 單位、有值標示）**
+- 未知原因：GPT 讀法＝顯「原因尚未辨識」候選，不外露任意 code／原值（§1.5-D5：目前 `ReasonVM(code=<任意字串>, text=None)`）。**候選詞僅為產品候選**；是否改變 VM 輸出（現行會帶 code 原值）＝VM 變更。
+- **`lag_unit` 值的實際定義（FACT）**：
+  - `weekday`（`shared/freshness_policy.py:127`）：`count_weekdays_after(as_of, today)`＝(as_of, today] 內**週一至週五**的天數，**不看任何休市表、不扣國定假日**（`shared/trading_days.py:161-168`）；程式自己的說明為「落後 {n} 個平日（上限 {max_lag}；美股以平日計，不扣美國假日）」（`shared/freshness_policy.py:264-268`）。目前只有 `^VIX` 映射為 `weekday`（`src/compute/health/registry_calendar_map.py`）。
+  - `trading_day`（`shared/freshness_policy.py:126`）：(as_of, today] 內**台股交易日數**，依 `CalendarSets` 休市表（`shared/trading_days.py:134-`）。休市表有缺口時走區間法：**FRESH 取上界（「落後至多」）、STALE 取下界（「落後至少」）**（`shared/freshness_policy.py:277-285`、`FreshnessVerdict` docstring :196-197）；此時 VM 顯示的 `lag` 是**界線值、非精確值**，而 VM 只顯示數字＋單位原碼，**沒有「至多／至少」標示**（`src/services/ui2/four_axis_vm.py:479-481`）。
+  - `period`（`shared/freshness_policy.py:128`）：月頻，③ 不評估（`frequency_out_of_scope`）。
+- **候選詞適用性**：GPT 候選「交易日」→ 與 `trading_day`（台股交易日）**語意相符**，但須附帶上界／下界缺口的處理（NV：是否要標「至多／至少」）；GPT 候選「工作日」→ 與 `weekday` 的實際語意（**週一至週五，不扣假日**；程式自稱「平日」）**不完全相符**（「工作日」通常暗示已扣假日）→ **NV／待 D/B 核；程式自己的用詞是「平日」**。本稿不選詞。
+- 「有值標示是／否僅在確證時」：④ 逐列 `valued` 現為 `1`／`0`（`four_axis_vm.py:518-519`，§2.5-f）；`valued=False` 一律映成 `FieldState.MISSING`（見 Q11）。確證條件＝`used is True` 且無 `withheld_reason`（`src/compute/health/four_axis_data_health.py:494-499`），`not_evaluated` 的子項（uncovered）不可顯示為「否」（未評估≠否）。
+**Q10（軸級狀態）**：沿已核合法狀態映射；`_axis_level`（`four_axis_vm.py:361-368` 一帶）使四軸 `summary.state` 在所有已測情境皆 `undeterminable`；無軸級核定不稱正常／可用；只於缺證顯「無法判定」，不硬填全軸（與 D9 同向，無新增事實）。
+**Q11（「未採用」≠資料未取得）**
+- **「未採用」(withheld) 的機器語意（FACT）**：`SegmentEvidence.used=False` 且必有 `withheld_reason`∈ 七值封閉集（`shared/decision_digest_coverage.py:59-66`；四軸端自宣同集 `src/compute/health/four_axis_data_health.py:92-94`）：
+  - `no_stamp`：沒有證據，或證據沒有日期戳（:59）；
+  - `stale`：freshness 判為過期（:60）——證據**存在**；
+  - `fetch_failed`：上游抓取明確失敗（:61）；
+  - `undetermined`：新鮮度／抓取結果無法判定，保守不採用（:62）；
+  - `pit_violation`：as_of／fetched_at 時序違反（:63）——證據存在但違規；
+  - `not_loaded`：證據可用，但上游這一段根本沒載入／沒提供（:64）；
+  - `partial`：證據可用，但只有一部分事實可用（:65）。
+  - 檔頭第 5 點：`used` 的語意是「該段證據**完整**採用」，被拒用或只採到一部分（partial）都是 False（`decision_digest_coverage.py:35`）。
+- **與現行 VM 的差距（FACT，同 D8）**：`valued=False` 一律映成 `FieldState.MISSING` → 狀態字樣「⬜ 資料未取得」（`four_axis_vm.py:517`、`_STATUS_TEXT` :164-171），即使原因是 `stale`／`partial`／`pit_violation`（證據存在）。這與 GPT「未採用≠資料未取得」**相反**；故 GPT 要求「不改 Data State／Capability 列舉、依原因分列」在現行 VM **無法僅靠 render 達成**（需 VM 狀態映射調整＋Copy／負控）。
+- **候選詞適用性**：「未採用」作**原因文字**時語意相符（`used=False`）；作**狀態字樣**不相符（會把 `stale`／`partial` 說成未取得，或反之）。GPT 讀法本即「候選『未採用』只作原因文字」；其他分列用語（例如區分 `fetch_failed` 與 `not_loaded`）＝NV。
+- 未驗：七個原因值各自的使用者可懂說法＝未擬、未審。
+
+### 4.9 「四軸目前無 producer，不當交付」——grep 證據（FACT，含限制）
+- **指令（repo 根、基準＝本 worktree HEAD `c5e399a2`）**：
+  1. `git grep -nE "get_four_axis_page_vm|get_four_axis_status_supply|build_four_axis_vm|build_four_axis_status_payload" -- '*.py' ':!tests'` 去除 `def`／`__all__`／定義檔自身後，**非測試的呼叫端為 0**：命中僅 `four_axis_data_health_service.py`（`get_four_axis_status_supply` 內部呼叫 `build_four_axis_status_payload`，:216）與各檔 `__all__`／定義；**無任何 `app*.py`／`src/ui2`／`src/ui` 的呼叫**。
+  2. `git grep -nE "four_axis|FourAxis" -- '*.py' ':!tests' ':!src/compute/health' ':!src/services/four_axis*' ':!src/services/ui2/four_axis_vm.py'` → **0 命中**（退出碼 1 為無命中）。
+  3. `git grep -nE "correctness_records|freshness_items" -- '*.py' ':!tests'`（去 four_axis 檔）→ 只剩 `src/services/ui2/data_page.py:53` 與 `src/ui2/views/_page.py:60` 的**既有字串鍵 `data_freshness_items`**（與四軸無關的另一區塊鍵名）。
+- **意義**：`segments`／`correctness_records`／`freshness_items` 三個 producer 輸入在非測試程式碼內**沒有任何呼叫端會傳**；生產入口四軸皆「無法判定」。**全未知／無 producer 的畫面不得當作交付或「資料已檢查」的證明。**
+- **限制（不宣稱窮舉）**：僅 `-- '*.py'`；不含 `.md`／`.yml`／workflow／腳本以外的啟動檔；動態呼叫（`getattr`、字串組裝 import）看不到；本組未跑 CI／部署。
+
+### 4.10 Q12：逐列「draft → final」翻譯清單（只列、不翻、不擬字串）
+> GPT：AI2 安排 D/O 逐列核 c7479834491＋客戶 A3 及新候選清單、適用原 Copy／凍結 Gate 後，才能按**精確範圍**翻 `draft` 並同步守衛；**禁止整包先翻**。
+
+- **現況（FACT）**：`REASON_TEXT` 58 條＋`LABEL_TEXT` 19 條在 `src/services/ui2/four_axis_vm.py` 皆以 `_d(...)` 建立（`draft=True`）；`tests/test_four_axis_vm.py::TestCopyDraft`（:505-510）釘 `draft is True`、`FourAxisVM.copy_is_draft`。**目前 77 條全部仍為 draft。**
+- **清單 A：改採 GPT 字串後翻 final（原因 22）**（逐列「現行→GPT 取代」見 §2.2）：R2、R3、R6、R7、R8、R9、R10、R11、R12、R13、R20、R21、R33、R34、R35、R36、R39、R41、R42、R47、R57、R58。
+- **清單 B：維持原稿、僅翻 final（原因 36）**：R1、R4、R5、R14、R15、R16、R17、R18、R19、R22、R23、R24、R25、R26、R27、R28、R29、R30、R31、R32、R37、R38、R40、R43、R44、R45、R46、R48、R49、R50、R51、R52、R53、R54、R55、R56（共 36；見 §2.2「（無；原稿接受）」）。
+- **清單 C：標籤改採 GPT 字串（8）**：L5、L8、L9、L11、L13、L15、L16、L19。
+- **清單 D：標籤維持原稿（11）**：L1、L2、L3、L4、L6、L7、L10、L12、L14、L17、L18。
+- **清單 E：「D/O 逐列核對」須先過、不得機械翻的列（與 GPT 取代字串／語意相關，FACT 於上文）**：
+  - R6（④ 0/0 路徑重用，§2.5-d）、L15（單位顯示，§2.5-e／§4.8）、L16（`valued` 1／0，§2.5-f）、L8／L9（②③共用鍵，D7）、L2（②標題 vs 「正確性」，§4.6）、R1（含「門檻」，D12）、R42／R41（「未採用」詞與狀態字樣的關係，§4.8）。
+  - 以上列於清單 A–D 的歸屬不變，另需**額外**核對；本稿**不給最終字串**。
+- **守衛同步（FACT，翻 `draft` 的連動面）**：`TestCopyDraft`、`TestAxis2NoClaim`（`FORBIDDEN_WORDS`）、`tests/test_ui2_p1_human_text.py` 的 `ENGINEERING_VOCAB`／圈號規則（D12）；任何翻轉需同批更新並實跑，**不得整包先翻**。
+- **不在 58＋19 內、仍無已審字串的外露類別**：§2.6 的 11 類（列代號名稱、④ 四段名、②明細格欄名、單位顯示、區塊標題／空狀態、未知原因碼、兩條限制句等）；GPT 本輪對 Q4／Q7 給的是**產品候選詞**，不等同已審字串。
+
+### 4.11 與先前草稿／GPT 假設的矛盾與修正（FACT 彙整）
+| # | 內容 | 性質 |
+|---|---|---|
+| 1 | ① 第一層 headline＝「缺漏數」，非「已取得項目數」；GPT 候選為新詞，需 VM headline 變更（§4.7） | 與 GPT Q8 假設不符 |
+| 2 | 「未採用」現被映成「⬜ 資料未取得」；`partial`／`stale`／`pit_violation` 的證據其實存在（§4.8）；「不改列舉、依原因分列」無法僅靠 render | 與 GPT Q11 假設不符 |
+| 3 | `weekday`＝週一至週五不扣假日（程式自稱「平日」），GPT 候選「工作日」語意不完全相符；`trading_day` 區間法時顯示的是上／下界（§4.8） | 候選詞適用性風險 |
+| 4 | 逐項 provenance：② 輸入有 source／as_of、③ 輸入有 as_of、④ 上游側車有 source／as_of，**全在 payload 層被丟**；①的逐項來源在 payload 丟（§4.2）。先前 §1.5-D2 只講到 ③ | 擴充先前 D2 |
+| 5 | `text.py` 引用行號：註解為 :35–38（§2.7 原寫 :34-38，已於該行更正） | 先前稿行號小誤 |
+| 6 | `TestAxis2NoClaim` 的 `FORBIDDEN_WORDS=("正確","通過")` 與 GPT 候選軸名「正確性」及限定語直接相撞（§4.6） | 守衛衝突，非矛盾；需具名草稿＋負控 |
+| 7 | ① 今日不可能有數值：分母 `expected_count` 恆 None、已取得數固定 None（§4.7） | 補強先前 D3／S1 |
+
+### 4.12 AI2／D1／O1 後續核對清單（本稿不處理）
+1. Q1：D1 核「一般預設字樣」適用性；回查 DEC-124／Freeze 原文（本組未查）。
+2. Q2：B1 核逐項 provenance 合法映射（需 payload／VM 變更）。
+3. Q3：B1 對附錄 A 逐項核名稱外顯權利與區分字（含重複名稱）；R2 `label` 與 registry `name` 是否一致未比對。
+4. Q8／Q11：VM headline／狀態映射變更是否在「render-only」範圍外（本稿判讀：是）。
+5. Q9：D／B 核 `weekday`／`trading_day` 單位用語；上／下界標示需求。
+6. Q5／Q6：待集中例外。
+7. Q12：D/O 逐列核＋精確範圍翻 `draft`＋守衛同步。
+8. 本節全部為單一作者草稿，**未經第二組獨立複驗**；§4.8 七個 `withheld_reason` 與 `weekday`／`trading_day` 語意為讀碼所得，**未對真實資料實跑**。
+
+---
+
+## 附錄 A：76 個登記項「可讀名稱候選」草表（草稿；不是核定）
+> 來源：`src/data/core/data_registry.py` 的 `DATA_REGISTRY`（本組以 ast 解析取 `name`／`frequency`／dict 起始行；`registry:N`＝0 起算序號，與 ① 列代號 `registry:N` 一致）。名稱**逐字取自 registry**，未改寫、未新擬。「權利／使用核定」＝無機器可讀欄（`src/compute/health/four_axis_data_health.py:79-82`）→ 一律「未核（NV）」；R2 清單的權利欄為文字轉錄（不裁決）。行號為 dict 起始行（量測日 2026-12-07；會隨 registry 改動漂移，使用前請現場重跑）。
+
+| registry 序號 | 候選可讀名稱（registry `name`） | 來源（檔:行） | 頻率 | 權利／使用核定 | 備註 |
+|---|---|---|---|---|---|
+| registry:0 | 美國核心 CPI 年增率 | `src/data/core/data_registry.py:72` | monthly | 未核（NV） |  |
+| registry:1 | 台灣製造業 PMI (CIER) | `src/data/core/data_registry.py:80` | monthly | 未核（NV） |  |
+| registry:2 | BLS CPI 備援 | `src/data/core/data_registry.py:86` | monthly | 未核（NV） |  |
+| registry:3 | 道瓊工業指數 | `src/data/core/data_registry.py:95` | daily | 未核（NV） |  |
+| registry:4 | S&P 500 | `src/data/core/data_registry.py:100` | daily | 未核（NV） |  |
+| registry:5 | 那斯達克 | `src/data/core/data_registry.py:105` | daily | 未核（NV） |  |
+| registry:6 | 費城半導體 SOX | `src/data/core/data_registry.py:110` | daily | 未核（NV） |  |
+| registry:7 | 美元指數 DXY | `src/data/core/data_registry.py:115` | daily | 未核（NV） |  |
+| registry:8 | 美債 10Y 殖利率 | `src/data/core/data_registry.py:120` | daily | 未核（NV） |  |
+| registry:9 | VIX 恐慌指數 | `src/data/core/data_registry.py:125` | daily | 未核（NV） |  |
+| registry:10 | 銅博士 | `src/data/core/data_registry.py:130` | daily | 未核（NV） |  |
+| registry:11 | 加權指數 OHLCV | `src/data/core/data_registry.py:139` | daily | 未核（NV） |  |
+| registry:12 | 櫃買指數 OHLCV | `src/data/core/data_registry.py:145` | daily | 未核（NV） |  |
+| registry:13 | 大盤成交統計 | `src/data/core/data_registry.py:150` | daily | 未核（NV） |  |
+| registry:14 | 個股本益比/殖利率/PBR | `src/data/core/data_registry.py:156` | daily | 未核（NV） |  |
+| registry:15 | 個股日均價 | `src/data/core/data_registry.py:164` | daily | 未核（NV） |  |
+| registry:16 | 上市公司基本資料 | `src/data/core/data_registry.py:169` | event | 未核（NV） |  |
+| registry:17 | 漲跌家數 ADL | `src/data/core/data_registry.py:174` | daily | 未核（NV） | `source` 註明為估算＋精確源覆蓋（見 R2 A12）；名稱不得外顯為精確源（NV） |
+| registry:18 | 除權息預告 | `src/data/core/data_registry.py:180` | event | 未核（NV） |  |
+| registry:19 | 三大法人現貨買賣超 | `src/data/core/data_registry.py:189` | daily | 未核（NV） |  |
+| registry:20 | 個股法人買賣超 | `src/data/core/data_registry.py:194` | daily | 未核（NV） | 名稱與他列重複（registry:20／:36），單用名稱無法區分，區分字 NV |
+| registry:21 | 融資餘額 | `src/data/core/data_registry.py:199` | daily | 未核（NV） |  |
+| registry:22 | OTC 主板每日報價 | `src/data/core/data_registry.py:204` | daily | 未核（NV） |  |
+| registry:23 | OTC 三大法人 | `src/data/core/data_registry.py:210` | daily | 未核（NV） |  |
+| registry:24 | 外資期貨留倉 | `src/data/core/data_registry.py:216` | daily | 未核（NV） |  |
+| registry:25 | 期貨契約日資料 | `src/data/core/data_registry.py:221` | daily | 未核（NV） |  |
+| registry:26 | 期貨日盤行情 | `src/data/core/data_registry.py:226` | daily | 未核（NV） |  |
+| registry:27 | 選擇權契約日資料 | `src/data/core/data_registry.py:231` | daily | 未核（NV） |  |
+| registry:28 | PCR Put/Call Ratio | `src/data/core/data_registry.py:236` | daily | 未核（NV） |  |
+| registry:29 | 前五大留倉 | `src/data/core/data_registry.py:242` | daily | 未核（NV） |  |
+| registry:30 | 前十大留倉 | `src/data/core/data_registry.py:247` | daily | 未核（NV） |  |
+| registry:31 | 個股 K線 OHLCV | `src/data/core/data_registry.py:256` | daily | 未核（NV） |  |
+| registry:32 | 月營收 | `src/data/core/data_registry.py:261` | monthly | 未核（NV） |  |
+| registry:33 | 季財報（IS） | `src/data/core/data_registry.py:266` | quarterly | 未核（NV） |  |
+| registry:34 | 季資產負債表 | `src/data/core/data_registry.py:271` | quarterly | 未核（NV） |  |
+| registry:35 | 季現金流量表 | `src/data/core/data_registry.py:276` | quarterly | 未核（NV） |  |
+| registry:36 | 個股法人買賣超 | `src/data/core/data_registry.py:281` | daily | 未核（NV） | 名稱與他列重複（registry:20／:36），單用名稱無法區分，區分字 NV |
+| registry:37 | 三大法人合計 | `src/data/core/data_registry.py:287` | daily | 未核（NV） |  |
+| registry:38 | 配息歷史 | `src/data/core/data_registry.py:293` | yearly | 未核（NV） |  |
+| registry:39 | 公司基本資料 | `src/data/core/data_registry.py:298` | event | 未核（NV） |  |
+| registry:40 | MOPS 財報 備援 | `src/data/core/data_registry.py:304` | quarterly | 未核（NV） |  |
+| registry:41 | MOPS 月營收彙總 備援 | `src/data/core/data_registry.py:310` | monthly | 未核（NV） |  |
+| registry:42 | Goodinfo 財報 備援 | `src/data/core/data_registry.py:316` | quarterly | 未核（NV） |  |
+| registry:43 | M1B / M2 貨幣供給 | `src/data/core/data_registry.py:335` | monthly | 未核（NV） |  |
+| registry:44 | 央行貨幣供給 API | `src/data/core/data_registry.py:341` | monthly | 未核（NV） |  |
+| registry:45 | NDC 景氣燈號（FinMind 官方鏡像） | `src/data/core/data_registry.py:349` | monthly | 未核（NV） |  |
+| registry:46 | NDC 景氣燈號（StockFeel） | `src/data/core/data_registry.py:355` | monthly | 未核（NV） |  |
+| registry:47 | NDC 景氣燈號（MacroMicro） | `src/data/core/data_registry.py:361` | monthly | 未核（NV） |  |
+| registry:48 | 財政部出口統計 | `src/data/core/data_registry.py:367` | monthly | 未核（NV） |  |
+| registry:49 | MOF 出口 API | `src/data/core/data_registry.py:373` | monthly | 未核（NV） |  |
+| registry:50 | FRED 台灣出口 備援 | `src/data/core/data_registry.py:378` | monthly | 未核（NV） |  |
+| registry:51 | data.gov.tw 海關進出口 | `src/data/core/data_registry.py:384` | monthly | 未核（NV） |  |
+| registry:52 | IMF M1B 備援 | `src/data/core/data_registry.py:390` | monthly | 未核（NV） |  |
+| registry:53 | 政府開放資料 | `src/data/core/data_registry.py:396` | event | 未核（NV） |  |
+| registry:54 | TW CPI 年增率 | `src/data/core/data_registry.py:406` | monthly | 未核（NV） |  |
+| registry:55 | TW 失業率 | `src/data/core/data_registry.py:412` | monthly | 未核（NV） |  |
+| registry:56 | CBC 重貼現率 | `src/data/core/data_registry.py:418` | monthly | 未核（NV） |  |
+| registry:57 | USDTWD 匯率 | `src/data/core/data_registry.py:425` | daily | 未核（NV） |  |
+| registry:58 | 中國 OECD 領先指標 | `src/data/core/data_registry.py:436` | monthly | 未核（NV） |  |
+| registry:59 | 中國商業信心(PMI proxy) | `src/data/core/data_registry.py:443` | monthly | 未核（NV） |  |
+| registry:60 | 中國 CPI 年增率 | `src/data/core/data_registry.py:450` | monthly | 未核（NV） |  |
+| registry:61 | 中國 M2 廣義貨幣 | `src/data/core/data_registry.py:457` | monthly | 未核（NV） |  |
+| registry:62 | USDCNY 匯率 | `src/data/core/data_registry.py:464` | daily | 未核（NV） |  |
+| registry:63 | ETF K線 OHLCV | `src/data/core/data_registry.py:475` | daily | 未核（NV） | `identifier` 為彙總描述，非單一序列 |
+| registry:64 | ETF 規模/Beta/費用率 | `src/data/core/data_registry.py:480` | daily | 未核（NV） |  |
+| registry:65 | ETF NAV 淨值 | `src/data/core/data_registry.py:485` | daily | 未核（NV） |  |
+| registry:66 | TWSE ETF API | `src/data/core/data_registry.py:491` | daily | 未核（NV） |  |
+| registry:67 | Google News (中文) | `src/data/core/data_registry.py:502` | event | 未核（NV） |  |
+| registry:68 | Google News (英文) | `src/data/core/data_registry.py:507` | event | 未核（NV） |  |
+| registry:69 | CNBC 新聞 | `src/data/core/data_registry.py:517` | event | 未核（NV） |  |
+| registry:70 | Yahoo Finance 新聞 | `src/data/core/data_registry.py:523` | event | 未核（NV） |  |
+| registry:71 | HiStock 融資餘額 | `src/data/core/data_registry.py:533` | daily | 未核（NV） |  |
+| registry:72 | Goodinfo 融資餘額 | `src/data/core/data_registry.py:538` | daily | 未核（NV） |  |
+| registry:73 | TWSE rwd dayMargin | `src/data/core/data_registry.py:544` | daily | 未核（NV） |  |
+| registry:74 | Wearn 早期資料 | `src/data/core/data_registry.py:549` | daily | 未核（NV） |  |
+| registry:75 | Google Gemini | `src/data/core/data_registry.py:558` | event | 未核（NV） |  |
