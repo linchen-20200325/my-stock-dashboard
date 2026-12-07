@@ -22,7 +22,7 @@
 |---|---|---|
 | 導覽結構 | `src/ui2/shell/app.py::_render_nav`：`st.container(key="ui2_nav")` 內第一列狀態列（資料模式標示＋Sheet／帳號）＋第二列 `st.radio(horizontal=True)` 五項；零 JS | DEC-142／DEC-146：頂部兩列、不留左 rail |
 | 導覽幾何 | `src/ui2/shell/css.py`：`.st-key-ui2_nav{position:fixed;top:0;left:0;right:0}`；桌機 `--ui2-nav-h:73px`、≤768px `85px`；桌機五項平分、手機第二列容器內橫向捲動 | 選中態＝`● `＋粗體＋底線＋原生 radio checked（顏色不是唯一載體） |
-| 頁名 | `shared/ui2_contract/pages.py::PAGE_LABELS`＝📊 市場／🎯 標的／💼 持股／👤 我的／🗂 資料（前四項取自 `shared/ia_nav4.PAGE4_LABELS`，Legacy 共用） | 守衛 `tests/test_ui2_active_contract_docs.py::test_nav_has_exactly_the_five_pages` 釘住五個標籤 |
+| 頁名 | `shared/ui2_contract/pages.py::PAGE_LABELS`＝📊 市場／🎯 標的／💼 持股／👤 我的／🗂 資料（前四項取自 `shared/ia_nav4.PAGE4_LABELS`，Legacy 共用） | 守衛 `tests/test_ui2_registration_and_boot.py:218`（`test_nav_has_exactly_the_five_pages`；Active Contract §13.4 同路徑）釘住五個標籤 |
 | 主題 | `.streamlit/config.toml`：`base="dark"`、`backgroundColor #0e1117`、`secondaryBackgroundColor #161b22`、`textColor #e6edf3`、`primaryColor #1f6feb`；DEC-138：Dark-only | 無 light 設定、無切換 |
 | 狀態色 | `src/ui2/shell/css.py`：`.ui2-chip--positive #3fb950`／`--warning #d29922`／`--danger #ff7b72`（對深色底調校，註解稱對 #0e1117 ≥4.5:1） | 對淺底不合格（§4） |
 | K 棒色 | 同檔 `.ui2-kbar__sw--up #ef5564`／`--down #25be87`／`--flat #9aaec0` | DEC-156：`close>open` 紅、`<` 綠、`==` 灰十字線 |
@@ -38,7 +38,7 @@
 | D | 首屏短摘要（今日變化、關鍵風險／觀察、可用性）；核心圖表 8 欄＋右側重點／資金／風險 4 欄；下一列資料卡／詳細功能 | 版位定義 | 各頁「不強迫所有圖表一致」；市場頁既有順序（DEC-157：日 K 主圖→核心指標卡→OneBrain）與 R6 同向，**保留**；市場以外各頁的細部版位＝**未定**，另畫 |
 | E | 頁底完整寬 OneBrain 本頁摘要（先核心結論，再條件、反證、來源按需） | 取代 Active Contract §7 現行位置（今日主要風險之後、Primary 圖之前） | 字數上限**未定**；Provider／caller／Stage F HOLD 不變；AI-off 仍可用；設定／資料頁**無**投資 AI；位置落地須 amendment＋線框拍板 |
 | F | 手機：上方五格導覽；單欄「狀態→主圖→重點卡→詳細內容→本頁 OneBrain」；**避免橫捲** | 第二列容器內橫滑→五格 | 五格是否等寬、版型細節＝一般工程細節（AI2 裁示 c7455170503 第 4 點），但**避免橫捲是 R6 原句，不弱化**；390／1280／1440 與雙版／瀏覽器／可及性 Gate 依原範圍 |
-| G | 明亮主題預設＋可選暗色；色票（§4）；不以色彩單獨傳意 | Dark-only→Light 預設＋Dark 選用 | **DEC-138(2) 停手條件保留**：Light 可達且對比不合格須停手回報、不得自行調色硬上；切換機制（跟系統／記住）＝**未定** |
+| G | 明亮主題預設＋可選暗色；色票（§4）；不以色彩單獨傳意 | Dark-only→Light 預設＋Dark 選用 | **DEC-138(2) 停手條件保留**：Light 可達且對比不合格須停手回報、不得自行調色硬上；切換機制（跟系統／記住）＝**未定**（出自 DEC-236 取代鏈第 4 列；R6 原文只寫「可選暗色」） |
 | H | 資料與設定：全站唯一總覽、四軸（取得完整度／正確性／新鮮度／OneBrain 分析完整度）、逐來源明細、進階診斷預設收合；資訊三層（30 秒摘要／3 分鐘圖表重點／深入證據診斷） | 現 🗂 資料頁（八項）→ 三層 | 四軸是**加法**、兩軸（Data State 五態＋Capability）保留；**不得新增第六態**（DEC-124／FieldVM Gate）；覆蓋清單「待盤點」＝**未定**；不呼叫投資 AI |
 | I | 台股慣例紅漲 #C62828、綠跌 #15803D；漲跌另有 +／-、箭頭、文字 | K 棒色值替換 | **只取代色值**；DEC-156 語意（`close>open` 紅、`<` 綠、`==` 灰十字線）不變；灰十字線色值 R6 未給＝**未定** |
 
@@ -85,7 +85,7 @@
 └──────────────────────────────────────┘
 ```
 
-- **FACT（算術）**：390px ÷ 5 ≈ 78px／格；`資料與設定` 六字＋圖示在 78px 內是否折行／截斷＝**NV**，須實機量測；若放不下，格內短名或兩行文字＝待客戶拍板（V2、V3），**不得**以橫滑繞過（R6「避免橫捲」）。
+- **FACT（算術）**：390px ÷ 5 ≈ 78px／格；`資料與設定` 六字＋圖示在 78px 內是否折行／截斷＝**NV**，須實機量測；若放不下，格內短名或兩行文字＝待客戶拍板（V3 僅限 emoji／樣式；格內短名屬 §7 末「內部自決」之工程細節），**不得**以橫滑繞過（R6 原句「避免橫捲」；但 DEC-236 取代鏈第 3 列同時寫「是否不橫滑＝**未定**」，兩者有張力，本檔不裁，列待 GPT／AI2 判讀）。
 - 現行第二列橫滑（容器內捲動）與 ☰ Drawer 都**不是**本目標；Drawer 時代守衛（JS_V4 等）**不得直接刪除**，其轉用依原導航安全 Gate（Active Contract §13.1 #3）。
 
 ### 3.3 資料與設定（桌機；三層 UI＋單一全站總覽）
@@ -161,21 +161,23 @@
 | ID | 項目 | 本檔狀態 |
 |---|---|---|
 | V1 | 桌機左導覽寬度、是否可收合、選中態樣式（現行＝●＋粗體＋底線） | 未定 |
-| V2 | 手機上方五格：等寬排版與格內文字（78px／格；`資料與設定` 長名處理）；R6 要求避免橫捲 | 版型細節未定 |
-| V3 | 導覽顯示字：持有 vs 持股、資料與設定 vs 資料；是否保留 emoji | R6 頁名已定，顯示字樣式未定 |
-| V4 | 明暗切換位置與記憶方式（跟系統／手動／記住） | 未定（R6 明列未定） |
+| V2 | （已移出，見本節末「內部自決」） | — |
+| V3 | 導覽 emoji／顯示樣式（頁名已由 R6／DEC-236 取代鏈第 1 列定案：持有、資料與設定，**不重問**） | 樣式未定 |
+| V4 | 明暗切換位置與記憶方式（跟系統／手動／記住） | 未定（DEC-236 取代鏈第 4 列） |
 | V5 | 暗色下紅／綠／警戒／錯誤的暗色變體；Light 次文字灰 #64748B 疊 #F5F7FA 的處置（4.43:1）；chip 三色重新定義 | 未定／須 DEC-138(2) 停手裁示 |
 | V6 | 頁底 OneBrain：字數上限、第二層（條件／反證／來源）預設收合或展開 | 字數上限未定 |
 | V7 | 「資料與設定」三層 UI：四軸呈現（chips／表／條）與缺漏數樣式；設定項目內容 | 呈現未定；設定項目未定 |
 | V8 | 頂列欄位排列（頁名／資料日期／狀態／帳號）與現行資料模式標示的併排 | 未定 |
 | V9 | 各投資頁「健康入口」位置與樣式 | 未定 |
-| V10 | 1280 寬時右側 4 欄是否下移、各頁 8／4 欄比例 | 未定 |
+| V10 | （已移出，見本節末「內部自決」） | — |
 | V11 | 灰十字線（平盤）色值 | 未定（R6 未給） |
 | V12 | 通知設定與稽核入口落點（GOV-B3-D8）、「我的」頁版位 | 未定 |
 
+**內部自決（PROJECT_RULES 第 38 節，一般工程細節，實作 PR 揭露、不上客戶待拍板）**：V2 手機五格等寬排版與格內文字處理（78px／格；放不下時用短名或兩行，不得橫滑除非 GPT／AI2 另判）、V10 1280 寬右側 4 欄是否下移與各頁 8／4 欄比例（依既有 viewport 守衛量測）。依據：R6「一般工程細節依本目標自主細化」、Active Contract §13.1 #3。
+
 ## 8. 施工前須同步處理（實作 PR 才做；現在不動）
 
-- Active Contract amendment（導覽、主題、頁底 OneBrain 位置）與必要的 DEC；修 `tests/test_ui2_active_contract_docs.py`、`test_ui2_r6_integration_docs.py` 中被釘住的 Dark-only／頂端導覽文字（**只跟隨、不放寬**）。
+- Active Contract amendment（導覽、主題、頁底 OneBrain 位置）與必要的 DEC；修實作當下仍釘住 Dark-only／頂端導覽的守衛（**只跟隨、不放寬**）；具體檔案以實作 PR 當時 grep 為準（**NV**；Active Contract §13.4 列舉者：`test_ui2_registration_and_boot.py`、`test_ui2_batch2.py`、`test_ui2_drawer_browser.py`、`test_ui2_chip_contrast.py`、`test_ui2_twii_kbar.py`、`test_ui2_real_feed.py`）。
 - `src/ui2` 變動後重存 `measure_viewport`、重算 `source_hash`（DEC-137）；390／1280／1440 與兩版 Streamlit（1.56／1.59）瀏覽器矩陣；可及性（鍵盤、focus-visible、非色彩載體）。
 - 色票：先過 §4 三項疑點的客戶裁示，再落 token；不得沿用現行 chip 三色上 Light。
 
