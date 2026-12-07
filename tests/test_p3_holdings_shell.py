@@ -215,6 +215,46 @@ def test_id_filter_negative_control_same_line_visible_text_after_id_still_fails(
         _assert_no_holdings_leak(line, "", "x")
 
 
+_H31_0050 = "8be995c0b0960050765f650c97e183a"        # 31 位 hex（含 0050）
+_H32_0050 = "8b0050c0b096d3fd765f650c97e183ae"        # 32 位 hex（含 0050）
+assert len(_H31_0050) == 31 and len(_H32_0050) == 32
+
+
+@pytest.mark.parametrize("line", [
+    '$$ID-0050-ui2_nav',                                  # 短 hex（4 位）含 0050：不是 32 位，不得被剝
+    '$$ID-a2330b-ui2_nav',                                # 短 hex（6 位）含 2330
+    f'$$ID-{_H31_0050}-ui2_nav',                          # 31 位 hex：差一位也不得被剝
+    f'$$ID-{_H32_0050}0-ui2_nav',                         # 33 位 hex：超長不得被剝
+], ids=["short4_0050", "short6_2330", "hex31", "hex33"])
+def test_id_filter_negative_control_hex_length_must_be_exactly_32(line):
+    with pytest.raises(AssertionError):                    # 擋住 `[0-9a-f]+` 之類長度不限的放寬
+        _assert_no_holdings_leak(line, "", "x")
+
+
+def test_id_filter_negative_control_requires_dollar_id_prefix():
+    with pytest.raises(AssertionError):                    # 擋住拿掉 `$$ID-` 前綴錨點
+        _assert_no_holdings_leak(f'{_H32_0050}-ui2_nav', "", "x")
+    with pytest.raises(AssertionError):
+        _assert_no_holdings_leak(f'ID-{_H32_0050}-ui2_nav', "", "x")
+
+
+def test_id_filter_negative_control_requires_trailing_dash():
+    with pytest.raises(AssertionError):                    # 擋住不要求結尾 `-`
+        _assert_no_holdings_leak(f'$$ID-{_H32_0050}ui2_nav', "", "x")
+    with pytest.raises(AssertionError):
+        _assert_no_holdings_leak(f'$$ID-{_H32_0050} 2330', "", "x")
+
+
+@pytest.mark.parametrize("line", [
+    '$$ID-xx0050xx-ui2_nav',                              # 非 hex 字元：`.*-`／`[^-]*-` 會誤剝
+    '$$ID-zz2330-ui2_nav',
+    f'$$ID-{_H32}-ui2_nav text: "0050" a-b',              # 貪婪 `.*-` 會一路吃到最後一個 `-`，吞掉可見的 0050
+], ids=["nonhex_0050", "nonhex_2330", "greedy_swallows_visible"])
+def test_id_filter_negative_control_only_hex_chars_and_non_greedy(line):
+    with pytest.raises(AssertionError):
+        _assert_no_holdings_leak(line, "", "x")
+
+
 def test_id_filter_negative_control_hash_only_0050_does_not_fail():
     _assert_no_holdings_leak('id: "$$ID-8b0050c0b096d3fd765f650c97e183ae-ui2_nav"', "", "x")
     _assert_no_holdings_leak('id: "$$ID-00500050005000500050005000500050-ui2_page"', "", "x")
