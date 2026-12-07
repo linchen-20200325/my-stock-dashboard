@@ -11,16 +11,16 @@
 | 3 | current PR | #1452（W-SSOT 第 1 份）；其餘開啟 PR 見下節 |
 | 4 | current task / batch | W-SSOT（B1）：`HANDOFF` → `PROJECT_STATE` → `BACKLOG` 逐份全文真取代（#1199 c7499557643 R18；客戶 c7499427581、c7499443484；GPT c7499491644） |
 | 5 | completed in this batch | 本批（W-SSOT）：145 列全文件盤點（#1199 c7499358085／7499358418／7499358834）、本檔改寫。專案層已合併項一律以 main／LIVE `gh api` 為準，不在本檔成列 |
-| 6 | exact current stopping point | 本檔 Draft PR 待 O1＋D1 非作者全文驗收；`PROJECT_STATE`、`BACKLOG` 尚未開始 |
+| 6 | exact current stopping point | 本檔（#1452）與 R7 載體（#1453）驗收進度以 LIVE 為準；`docs/PROJECT_STATE.md`、`docs/BACKLOG.md` 尚未改寫入 repo |
 | 7 | next single action | 本檔驗收後，依序改寫 `docs/PROJECT_STATE.md`、`docs/BACKLOG.md`（每份一個 Draft PR；`41·8.5` 一次一檔） |
 | 8 | tests / CI 已完成 | 本機：`tests/test_ui2_active_contract_docs.py`、`tests/test_agent_definitions_guard.py` 136 passed；#1452 原生 CI 以 LIVE 為準 |
 | 9 | tests / CI 尚未完成 | 非作者驗收；GPT 讀 main 全文驗收（未取得前不宣告文件整理完成） |
 | 10 | unresolved true Stop Gates | 見「HOLD 與具名 Gate」 |
-| 11 | uncommitted / unpushed work | 撰寫時無；`docs/PROJECT_STATE.md` 草稿在本機備料，未入 repo |
+| 11 | uncommitted / unpushed work | 撰寫時本機無未推送的 repo 變更；`PROJECT_STATE` 草稿在 scratch、未入 repo |
 | 12 | relevant evidence location | #1199 c7499557643、c7499358085／7499358418／7499358834；各 PR 描述 |
 | 13 | recommended Model | Sonnet 5.5（本批文件改寫；治理語意高風險時由 AI2 另裁） |
 | 14 | recommended Effort | Medium |
-| 15 | last checkpoint timestamp | 2026-12-07T23:41Z |
+| 15 | last checkpoint timestamp | 2026-12-07T23:45Z |
 
 ## 現行階段
 
@@ -30,18 +30,20 @@
 
 客戶 2026-12-07 裁示存證（#1199 c7498997731）：核准 #1447 Copy Gate 字樣；核准 S1 方案 X（僅限 S1，限三組具名守衛更新）；DEDUP-CODE-A1 暫不重做並結案（AI2 c7499050672、D1 c7499174632）。
 
-## 開啟中的 PR（LIVE 為準；撰寫時）
+## 開啟中的 PR（只記 PR 號、線、Gate 類型；QA／CI 進度一律以 GitHub LIVE 為準）
 
-| PR | 狀態與 Gate |
-|---|---|
-| #1447 | Draft。R7-U1 外觀／通知偏好集中於「資料與設定」（方案 X）；Copy Gate 已核；非作者驗收已有 PASS 留言（#1447 c7499577025）；待 Merge Gate |
-| #1451 | Draft。R7-ES-S1 持股空狀態三分（方案 X，僅 S1）；D1 已有 PASS 留言（#1451 c7499567287，驗過的 head 以該留言為準）；待 O1 與 Merge Gate |
-| #1450 | Draft。C-P0-R4（C1）；舊局部批，AC／PROJECT_STATE／BACKLOG 全文真取代歸 W-PROD／W-SSOT |
-| #1431 | Draft。通知／外觀偏好 IA 線框稿；已由 #1447 取代（c7499557643） |
-| #1311 | Draft。M5 台灣 PMI；僅權利缺口 6100 HOLD |
-| #1313 | Draft。O-1b 官方大盤開高低收；NV：2026-12-07 首跑讀回與 dry-run 證據（`RR1206-PORT-1313`） |
-| #1237 | Draft。NAS fail-closed；HOLD merge／部署（`RR1206-CARD-3`） |
-| #1307 | Draft。維持 open、標 superseded；平台拒關；不列客戶待辦 |
+| PR | 線／writer | Gate 類型 |
+|---|---|---|
+| #1447 | 產品 P1：R7-U1 外觀／通知偏好集中於「資料與設定」（方案 X） | Merge Gate；Copy Gate 已核（c7498997731） |
+| #1451 | 產品 P1：R7-ES-S1 持股空狀態三分（方案 X，僅 S1） | Merge Gate；具名守衛更新須雙非作者驗收與負控（38.4 A-6） |
+| #1450 | W-GOV C1：C-P0-R4 局部批 | 局部批；AC、PROJECT_STATE、BACKLOG 全文真取代歸 W-PROD／W-SSOT |
+| #1452 | W-SSOT B1：本檔 | Merge Gate；GPT 讀 main 全文驗收 |
+| #1453 | W-PROD A1：R7 載體 | Merge Gate；GPT 讀 main 全文驗收 |
+| #1431 | R7-U1 IA 線框稿；已由 #1447 取代（c7499557643） | 不合併；取代後處置依原程序 |
+| #1311 | M5 台灣 PMI | HOLD：權利缺口 6100 |
+| #1313 | O-1b 官方大盤開高低收 | HOLD：NV，2026-12-07 首跑讀回與 dry-run 證據（`RR1206-PORT-1313`） |
+| #1237 | NAS fail-closed | HOLD merge／部署（`RR1206-CARD-3`） |
+| #1307 | O-1a 大盤當日資料 | 維持 open、標 superseded；平台拒關；不列客戶待辦 |
 
 ## 待裁與待驗（責任人）
 
@@ -59,7 +61,7 @@
 
 - **HOLD**：v1.1（Catalyst Radar／Signal Log）；#1237 NAS；Cloud（#1107；被動更新僅限客戶已授權的 PR，不授權主動 deploy／Reboot／production 切換）與 Cloud 部署／runtime；真持股；Sheet／OAuth；Secrets；正式 LINE；付費 AI／Provider／production caller；未核准來源／公式；歷史快照寫入／比較 producer；AI 快取寫入／排程；DEC-185 三支停用 workflows（`update_macro_history`、`update_sector_flow`、`update_macro_forward_test`）；`export_db.yml`；FinMind／Yahoo 衍生值公開顯示與保存；公開 Copy 為客戶保留；桌機 grid（平台拒絕）；R1～R4（NOT RUN）。
 - **具名 Gate**：`DG-LIC`／`DG-PIT`／`DG-COV`／`DG-SCOPE`、`I1144-WIRING-GATE`；Level／Delta Strip 新文案與正式 AI 功能仍須另過 Copy／Contract Gate（DEC-225）；行內證據／反證 BLK-1～7（`UI2-INLINE-EVIDENCE-BLK-1-7`）未裁，不得自行開工。
-- **持股本人操作**：R-02（DEC-230）已由 DEC-233 收口；等待客戶回報本人操作步驟（見 `docs/DECISIONS.md` DEC-230、DEC-233；操作文件的現行權威由 W-PROD 改寫後再由 `docs/BACKLOG.md` 指向）；Cloud 部署版本 NV，不由 AI 代驗。
+- **持股本人操作**：R-02（DEC-230）已由 DEC-233 收口；10 步操作已一次提出，之後只等客戶回報步驟 1（部署版本）與步驟 8（畫面狀態字樣）（AI2 提出紀錄 #1199 c7448983423；不再重提；AI 不索取、不接收任何 Secrets）。操作步驟文件：`docs/vnext/UI2_1315_REAL_READ_PREREQUISITES_AND_OWNER_STEPS_DRAFT_2026-12-05.md`（W-PROD 改寫為現行操作文件後，本條改指該文件）。Cloud 部署版本 NV，不由 AI 代驗。
 
 ## NOT VERIFIED
 
