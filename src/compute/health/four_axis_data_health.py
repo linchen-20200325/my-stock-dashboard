@@ -265,6 +265,14 @@ def _finite_number(v: Any) -> bool:
     return type(v) in (int, float) and math.isfinite(v)
 
 
+def _prov_str(v: Any) -> str | None:
+    """逐項血緣欄（as_of／source）原樣透傳成純字串：date／datetime → isoformat、非空 str → 原樣，
+    其餘（None／空字串／其他型別）→ None。⛔ 不推算、不用今天、不用頁級值頂替；只改表示法，不改語意。"""
+    if isinstance(v, (date, datetime)):
+        return v.isoformat()
+    return v if isinstance(v, str) and v.strip() else None
+
+
 @dataclass(frozen=True)
 class CorrectnessRecord:
     """② 的逐筆輸入：五欄自帶。`has_value` 為真時才檢查 `value` 是否有限數值。"""
@@ -287,6 +295,9 @@ class CorrectnessItem:
     judgement: JudgementState | None
     missing_fields: tuple
     reasons: tuple
+    # 逐項血緣（上游 CorrectnessRecord.as_of／.source 原樣透傳；缺＝None；不參與任何判定）
+    as_of: str | None = None
+    source: str | None = None
 
 
 @dataclass(frozen=True)
@@ -315,8 +326,10 @@ def _assess_record(rec: Any) -> CorrectnessItem:
     if rec.has_value is True and not _finite_number(rec.value):
         reasons.append(REASON_VALUE_NOT_FINITE)
     if reasons:
-        return CorrectnessItem(rid, SCOPE_STRUCTURAL_ONLY, None, UNDETERMINABLE, missing, tuple(reasons))
-    return CorrectnessItem(rid, SCOPE_STRUCTURAL_ONLY, CHECKED_STRUCTURAL_COMPLETE, None, (), ())
+        return CorrectnessItem(rid, SCOPE_STRUCTURAL_ONLY, None, UNDETERMINABLE, missing, tuple(reasons),
+                               _prov_str(rec.as_of), _prov_str(rec.source))
+    return CorrectnessItem(rid, SCOPE_STRUCTURAL_ONLY, CHECKED_STRUCTURAL_COMPLETE, None, (), (),
+                           _prov_str(rec.as_of), _prov_str(rec.source))
 
 
 def assess_correctness(records: Any = None, *, provenance: Any = None) -> CorrectnessAxis:
@@ -362,6 +375,9 @@ class FreshnessItem:
     lag: int | None
     lag_unit: str | None
     reasons: tuple
+    # 逐項資料日（上游 FreshnessInput.as_of 原樣透傳；缺＝None）。FreshnessInput 無 source 欄 ⇒ 恆 None（GAP，不推算）。
+    as_of: str | None = None
+    source: str | None = None
 
 
 @dataclass(frozen=True)
@@ -380,8 +396,9 @@ class FreshnessAxis:
     stale_count: int | None = None
 
 
-def _fresh_undet(item_id: Any, reason: str) -> FreshnessItem:
-    return FreshnessItem(item_id, SCOPE_DAILY_TRADING_DAY_ONLY, None, UNDETERMINABLE, None, None, (reason,))
+def _fresh_undet(item_id: Any, reason: str, as_of: Any = None) -> FreshnessItem:
+    return FreshnessItem(item_id, SCOPE_DAILY_TRADING_DAY_ONLY, None, UNDETERMINABLE, None, None, (reason,),
+                         _prov_str(as_of))
 
 
 def _assess_fresh_item(it: Any, today: date, calendar: CalendarSets | None) -> FreshnessItem:
@@ -389,21 +406,21 @@ def _assess_fresh_item(it: Any, today: date, calendar: CalendarSets | None) -> F
         return _fresh_undet(None, REASON_AS_OF_MISSING)
     iid = it.item_id if type(it.item_id) is str else None
     if it.frequency != FRESHNESS_FREQUENCY_IN_SCOPE:
-        return _fresh_undet(iid, REASON_FREQUENCY_OUT_OF_SCOPE)
+        return _fresh_undet(iid, REASON_FREQUENCY_OUT_OF_SCOPE, it.as_of)
     if it.as_of is None:
         return _fresh_undet(iid, REASON_AS_OF_MISSING)
     if isinstance(it.as_of, datetime) or not isinstance(it.as_of, date) or it.as_of > today:
-        return _fresh_undet(iid, REASON_AS_OF_INVALID)
+        return _fresh_undet(iid, REASON_AS_OF_INVALID, it.as_of)
     if it.calendar_kind not in _CALENDAR_KINDS:   # None／未知 → 無出處，不自行指派
-        return _fresh_undet(iid, REASON_CALENDAR_UNAVAILABLE)
+        return _fresh_undet(iid, REASON_CALENDAR_UNAVAILABLE, it.as_of)
     if it.calendar_kind == "twse" and calendar is None:
-        return _fresh_undet(iid, REASON_CALENDAR_UNAVAILABLE)
+        return _fresh_undet(iid, REASON_CALENDAR_UNAVAILABLE, it.as_of)
     v = assess_daily(it.as_of, today=today, calendar=calendar, calendar_kind=it.calendar_kind)
     if v.status is FreshnessStatus.FRESH:
-        return FreshnessItem(iid, SCOPE_DAILY_TRADING_DAY_ONLY, FieldState.OK, None, v.lag, v.lag_unit, ())
+        return FreshnessItem(iid, SCOPE_DAILY_TRADING_DAY_ONLY, FieldState.OK, None, v.lag, v.lag_unit, (), _prov_str(it.as_of))
     if v.status is FreshnessStatus.STALE:
-        return FreshnessItem(iid, SCOPE_DAILY_TRADING_DAY_ONLY, FieldState.STALE, None, v.lag, v.lag_unit, ())
-    return _fresh_undet(iid, REASON_LAG_UNKNOWN_CALENDAR)
+        return FreshnessItem(iid, SCOPE_DAILY_TRADING_DAY_ONLY, FieldState.STALE, None, v.lag, v.lag_unit, (), _prov_str(it.as_of))
+    return _fresh_undet(iid, REASON_LAG_UNKNOWN_CALENDAR, it.as_of)
 
 
 def assess_freshness(items: Any = None, today: date | None = None, calendar: CalendarSets | None = None,
@@ -437,6 +454,9 @@ class SegmentHealth:
     segment: str
     valued: bool
     withheld_reason: str | None
+    # 逐段血緣（上游 SegmentEvidence.source／.as_of 經 SegmentInput 原樣透傳；缺＝None；不參與判定）
+    source: str | None = None
+    as_of: str | None = None
 
 
 @dataclass(frozen=True)
@@ -489,6 +509,9 @@ class SegmentInput:
     segment: str
     used: bool
     withheld_reason: str | None = None
+    # 血緣透傳（producer 由 SegmentEvidence.source／.as_of 轉入；預設 None ＝未提供）。不參與 _segment_ok／判定。
+    source: str | None = None
+    as_of: Any = None
 
 
 def _segment_ok(s: SegmentInput) -> bool:
@@ -531,7 +554,7 @@ def assess_onebrain_completeness(segments: Any) -> OneBrainAxis:
     if not all(_segment_ok(s) for s in segments):
         problems = tuple(p for p in (_segment_problem(x) for x in segments) if p is not None)
         return _undetermined_onebrain((REASON_SEGMENT_INVALID,), problems)
-    health = tuple(SegmentHealth(s.segment, s.used, s.withheld_reason) for s in segments)
+    health = tuple(SegmentHealth(s.segment, s.used, s.withheld_reason, _prov_str(s.source), _prov_str(s.as_of)) for s in segments)
     valued = sum(1 for h in health if h.valued)
     return OneBrainAxis(ratio=valued / len(SEGMENTS), valued_count=valued, total_count=len(SEGMENTS),
                         segments=health, judgement=None, reasons=())

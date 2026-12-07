@@ -53,8 +53,17 @@ def test_correctness_item_shape_and_no_correct_word():
     ax = m.assess_correctness([_rec()])
     it = ax.items[0]
     assert ax.scope == it.scope == "structural_only" and it.reasons == (m.REASON_RIGHTS_UNVERIFIED,)
+    # A-6 單調加嚴：維持「精確集合相等」，僅具名新增兩個逐項血緣鍵（無萬用字元）
     assert {f.name for f in dataclasses.fields(it)} == {
-        "record_id", "scope", "checked", "judgement", "missing_fields", "reasons"}
+        "record_id", "scope", "checked", "judgement", "missing_fields", "reasons", "as_of", "source"}
+    # 新鍵值域：as_of＝None 或嚴格 YYYY-MM-DD 真實日曆日；source＝None 或非空字串（上游原樣透傳）
+    assert it.as_of is None or (isinstance(it.as_of, str) and len(it.as_of) == 10
+                                and date.fromisoformat(it.as_of).isoformat() == it.as_of)
+    assert it.source is None or (isinstance(it.source, str) and it.source.strip() != "")
+    assert (it.as_of, it.source) == ("2026-12-04", "FRED")   # 本筆 fixture 自帶值，逐字不變
+    # 缺值走 None，不補任何值
+    none_it = m.assess_correctness([_rec(as_of=None, source=None)]).items[0]
+    assert (none_it.as_of, none_it.source) == (None, None)
 
 
 @pytest.mark.parametrize("fld", m.CORRECTNESS_REQUIRED_FIELDS)
@@ -242,11 +251,16 @@ def test_service_does_not_fabricate_records_and_passes_through():
     assert d2["axes"][1]["counts"]["complete_count"] == 0 and d2["axes"][2]["items"][0]["field_state"] == "ok"
 
 
-# ── ①④ 輸出逐字不變（基準 sha 取自 base 13f6adfe 的實跑）──────────────────
-_BASE_SHA = "f98d6b8a385d3ac9a4b413a7134ec00bf896cd4f339701c2718e1ebc18e9609d"
+# ── ①④ 輸出逐字不變 ─────────────────────────────────────────────────────
+# A-6 單調加嚴：_OLD_SHA 為 base 13f6adfe 實跑之原 golden（原斷言所守）；_NEW_SHA 為加入 as_of／source
+# 逐項血緣鍵後、**未剝除任何鍵**之完整輸出 golden。另以「只剝除新鍵」之同一序列化重算並斷言＝_OLD_SHA，
+# 證明判定內容（①④ 全部既有欄位）逐字不變——兩個 sha 皆寫死，剝除僅限 ④ segments 的 as_of／source 兩鍵。
+_OLD_SHA = "f98d6b8a385d3ac9a4b413a7134ec00bf896cd4f339701c2718e1ebc18e9609d"
+_NEW_SHA = "fa3253a80b278a9a8354a59a70fc778df58b5f092cfeb9acaec9458b26f306c1"
+_NEW_SEG_REPR_TAIL = ", source=None, as_of=None)"   # SegmentHealth repr 新增之尾端（此情境輸入皆無血緣 ⇒ 恆 None）
 
 
-def test_axis1_and_axis4_output_verbatim_unchanged():
+def _axis14_serialise(strip_new_keys: bool):
     from src.compute.health.four_axis_denominator_universe import DenominatorUniverse  # noqa: F401
     G = [SegmentInput("market", True), SegmentInput("risk_cap", True),
          SegmentInput("holdings", False, "stale"), SegmentInput("actions", True)]
@@ -257,11 +271,26 @@ def test_axis1_and_axis4_output_verbatim_unchanged():
     for acq, seg in (({"a": 3, "c": 4, "zz": 1}, G), (None, B), ({"a": "7"}, None)):
         h = assess_four_axis_data_health(D, acq, seg)
         p = build_four_axis_status_payload(h).to_plain_dict()
-        out.append(json.dumps({"acq": p["axes"][0], "ob": p["axes"][3], "u": p["denominator_universe"],
+        ob, ob_repr = p["axes"][3], repr(h.onebrain)
+        if strip_new_keys:
+            ob = dict(ob)
+            if "segments" in ob:
+                new_keys = {"as_of", "source"}
+                assert all(set(sg) >= new_keys for sg in ob["segments"])   # 新鍵確實存在才剝（不存在＝剝除無意義）
+                ob["segments"] = [{k: v for k, v in sg.items() if k not in new_keys} for sg in ob["segments"]]
+            ob_repr = ob_repr.replace(_NEW_SEG_REPR_TAIL, ")")
+        out.append(json.dumps({"acq": p["axes"][0], "ob": ob, "u": p["denominator_universe"],
                                "pv": p["provenance"]}, sort_keys=True, ensure_ascii=False))
         out.append(repr(h.acquisition))
-        out.append(repr(h.onebrain))
-    assert hashlib.sha256("\n".join(out).encode()).hexdigest() == _BASE_SHA
+        out.append(ob_repr)
+    return hashlib.sha256("\n".join(out).encode()).hexdigest()
+
+
+def test_axis1_and_axis4_output_verbatim_unchanged():
+    # 新 golden：完整輸出（不剝任何鍵）
+    assert _axis14_serialise(strip_new_keys=False) == _NEW_SHA
+    # 只剝除兩個新鍵後，必須逐字等於原 golden ⇒ 判定內容未變
+    assert _axis14_serialise(strip_new_keys=True) == _OLD_SHA
 
 
 def test_axis1_and_axis4_output_unaffected_by_axis23_inputs():

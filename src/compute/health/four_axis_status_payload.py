@@ -90,6 +90,8 @@ class CorrectnessItemStatus:
     judgement: JudgementState | None
     missing_fields: tuple
     reasons: tuple
+    as_of: str | None = None   # 逐項血緣透傳（缺＝None）
+    source: str | None = None
 
 
 @dataclass(frozen=True)
@@ -101,6 +103,8 @@ class FreshnessItemStatus:
     lag: int | None
     lag_unit: str | None
     reasons: tuple
+    as_of: str | None = None   # 逐項資料日透傳（缺＝None）
+    source: str | None = None  # 上游 FreshnessInput 無 source ⇒ 恆 None（GAP）
 
 
 @dataclass(frozen=True)
@@ -120,6 +124,8 @@ class SegmentStatus:
     segment: str
     valued: bool
     withheld_reason: str | None
+    source: str | None = None   # 逐段血緣透傳（缺＝None）
+    as_of: str | None = None
 
 
 @dataclass(frozen=True)
@@ -253,12 +259,14 @@ def _undecided_status(axis_id: str, ax: Any) -> ScopedAxisStatus:
     if type(ax) is CorrectnessAxis:
         items = tuple(CorrectnessItemStatus(
             _str_or_none(i.record_id), i.scope, _str_or_none(i.checked), i.judgement,
-            tuple(f for f in i.missing_fields if isinstance(f, str)), _reasons(i.reasons)) for i in ax.items)
+            tuple(f for f in i.missing_fields if isinstance(f, str)), _reasons(i.reasons),
+            _str_or_none(i.as_of), _str_or_none(i.source)) for i in ax.items)
         counts = ScopedAxisCounts(_int_or_none(ax.complete_count), _int_or_none(ax.incomplete_count), None)
     elif type(ax) is FreshnessAxis:
         items = tuple(FreshnessItemStatus(
             _str_or_none(i.item_id), i.scope, i.field_state, i.judgement, _int_or_none(i.lag),
-            _str_or_none(i.lag_unit), _reasons(i.reasons)) for i in ax.items)
+            _str_or_none(i.lag_unit), _reasons(i.reasons),
+            _str_or_none(i.as_of), _str_or_none(i.source)) for i in ax.items)
         counts = FreshnessAxisCounts(_int_or_none(ax.complete_count), _int_or_none(ax.incomplete_count),
                                      _int_or_none(ax.out_of_scope_count),
                                      _int_or_none(ax.fresh_count), _int_or_none(ax.stale_count))
@@ -280,7 +288,8 @@ def _onebrain_status(ax: OneBrainAxis) -> AxisStatus:
     return AxisStatus(
         axis_id=AXIS_ONEBRAIN, judgement=ax.judgement,
         reasons=_reasons(ax.reasons) + _ratio_reason(ax.ratio), counts=counts,
-        segments=tuple(SegmentStatus(s.segment, s.valued, _str_or_none(s.withheld_reason)) for s in ax.segments),
+        segments=tuple(SegmentStatus(s.segment, s.valued, _str_or_none(s.withheld_reason),
+                                  _str_or_none(s.source), _str_or_none(s.as_of)) for s in ax.segments),
         scope=_str_or_none(ax.scope),
         uncovered_items=tuple(UncoveredStatus(u.item, u.status) for u in ax.uncovered_items),
         segment_problems=tuple(
