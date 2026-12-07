@@ -260,11 +260,18 @@ def test_submitted_valid_text_is_kept_but_the_result_is_not_and_nothing_is_fetch
     assert [c.op for c in world.calls].count(OP_QUERY) == queries and 'data-ui2-l1="local_lookup_result"' not in md(at)
 
 
+def _flag_only_app(monkeypatch) -> AppTest:
+    """**真正**走 `_render_lookup_input`（旗標單獨輸入元件；沒有本機查詢注入＝沒有檔案清單／選單）的標的頁（同 P1 的 `_app_input` 手法）。"""
+    from tests.test_ui2_lookup_p1 import _app_input
+    at = _app_input(monkeypatch, mode=MODE_LOOKUP)
+    assert [w for w in at.text_input if w.key == "ui2_lookup_text"] and not [w for w in at.selectbox if w.key == "ui2_local_file"], \
+        "前提：此路徑沒有本機檔案選單（＝`_render_lookup_input`，不是本機查詢區塊）"
+    return at
+
+
 def test_flag_only_input_component_keeps_submitted_valid_text_and_not_unsubmitted(monkeypatch):
-    """旗標單獨開（無本機查詢注入）的輸入元件路徑（`render_with_lookup`）：同一套保留規則（已提交且驗證通過才保留）。"""
-    import src.ui2.views as views
-    monkeypatch.setitem(views.VIEWS, P4_TARGET, TGT.render_with_lookup)
-    at = app()
+    """旗標單獨開（無本機查詢注入）的輸入元件路徑（`render_with_lookup`→`_render_lookup_input`）：同一套保留規則。"""
+    at = _flag_only_app(monkeypatch)
     at.text_input(key="ui2_lookup_text").set_value("0050").run(timeout=60)      # 只打字
     assert "ui2_keep_lookup_text" not in _state(at)
     at.button[0].click().run(timeout=60)                                         # 提交
@@ -276,16 +283,45 @@ def test_flag_only_input_component_keeps_submitted_valid_text_and_not_unsubmitte
     assert at.session_state["ui2_keep_lookup_text"] == "0050"
 
 
+def _s1_flag_only_flow(monkeypatch) -> None:
+    """A-1438-T2：S1 流程走旗標單獨輸入元件路徑：有效提交→無效提交→離頁→回頁。"""
+    at = _flag_only_app(monkeypatch)
+    at.text_input(key="ui2_lookup_text").set_value("0050")
+    at.button[0].click().run(timeout=60)
+    at.text_input(key="ui2_lookup_text").set_value("abc")
+    at.button[0].click().run(timeout=60)
+    assert _INVALID_MARK in md(at), "前提：無效提交當下本來就要顯示提示"
+    _leave_and_return(at)
+    assert _INVALID_MARK not in md(at), "返回後不得殘留「代號無效」提示"
+    assert at.text_input(key="ui2_lookup_text").value == "0050"
+    assert at.session_state["ui2_keep_lookup_text"] == "0050"
+    assert not _state(at).get("ui2_lookup_symbol")
+
+
+def test_a1438_t2_s1_flow_through_the_real_flag_only_branch(monkeypatch):
+    _s1_flag_only_flow(monkeypatch)
+
+
+def test_a1438_t2_teeth_deleting_the_entry_clear_in_render_lookup_input_turns_it_red(monkeypatch):
+    """負控 M1：刪掉 `_render_lookup_input` 內的 `_forget_stale_query_on_entry()` 呼叫 ⇒ 返回後「代號無效」提示殘留 ⇒ 上案紅。
+    （該路徑沒有其他呼叫點；以原始碼層級移除該呼叫後重載行為，不動檔案。）"""
+    import inspect
+    import textwrap
+    src = textwrap.dedent(inspect.getsource(TGT._render_lookup_input))
+    assert src.count("    _forget_stale_query_on_entry()\n") == 1
+    ns = dict(vars(TGT))
+    exec(src.replace("    _forget_stale_query_on_entry()\n", "    pass\n"), ns)                   # noqa: S102 — 測試內的 mutation 注入
+    monkeypatch.setattr(TGT, "_render_lookup_input", ns["_render_lookup_input"])
+    with pytest.raises(AssertionError):
+        _s1_flag_only_flow(monkeypatch)
+
+
 _INVALID_MARK = 'data-ui2-lookup-state="quote_view_selection_invalid"'
 
 
-@pytest.mark.parametrize("flag_only", [False, True], ids=["local_lookup", "flag_only_input"])
-def test_invalid_submit_then_leave_and_return_shows_no_invalid_notice_and_keeps_last_valid_text(world, monkeypatch, flag_only):
-    """A-1438-S1（P-1438 SHOULD-1）：無效提交留下的「代號無效」提示不得在返回後與帶回的上一個有效文字並列；不自動重查。"""
-    import src.ui2.views as views
+def test_invalid_submit_then_leave_and_return_shows_no_invalid_notice_and_keeps_last_valid_text(world):
+    """A-1438-S1（P-1438 SHOULD-1）：無效提交留下的「代號無效」提示不得在返回後與帶回的上一個有效文字並列；不自動重查。（本機查詢區塊路徑）"""
     put(world, "a.csv")
-    if flag_only:
-        monkeypatch.setitem(views.VIEWS, P4_TARGET, TGT.render_with_lookup)
     at = app()
     at.text_input(key="ui2_lookup_text").set_value("0050")
     at.button[0].click().run(timeout=60)                                         # 有效提交 → 保留 "0050"
