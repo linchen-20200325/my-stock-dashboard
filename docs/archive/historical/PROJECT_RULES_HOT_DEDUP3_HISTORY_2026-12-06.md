@@ -175,3 +175,74 @@
 <!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=31ed7ab7 lines=1120-1120 sha256=f15e196c68804b01805938028ef615457db311acedac96868cec2666cd452666 -->
 對照（編修指標，非客戶原文）：上列第 2 條「同 `PROCESS.md` §5」＝本節 37.8；第 4 條「§-2 規則 1／2／5」＝本節 37.2；第 12 條「§1」＝本檔第 40 節 §1（Fail Loud）；第 5 條與本檔第 9.1、17 節（Minimum Sufficient Effort）同向，**不降低**第 9.0 節 Model／Effort Gate（DEC-073）；第 7 條與第 17 節同向。
 <!-- ARCHIVE_VERBATIM:END -->
+
+## 2026-12-07 追加：STK-RULE-REPLACE-1207 取代前原文（客戶核准 c7469103078；GPT c7469004640；AI2 派工）
+
+> 下列為 `PROJECT_RULES.md`（main `23231087`）被取代之整行逐字（⛔ 非現行規則）；現行本文見該檔對應節。
+
+## 9.2 Effort 主動提醒｜首段「一律停手」句｜第 197 行取代前原文
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=23231087 lines=197-197 sha256=e1010f22667fa6d6bdb0d163f77ea8961804659da0fa3ccc2cf341855059c18e -->
+- 現行規則本文＝**第 18 節**（DEC-084；DEC-061 強制 Effort Check 三題＝第 18.1 節三項判斷）：建議配置與目前不同（含高於所需）一律停手，回報格式見第 18.3 節。下列客戶追加原文與範例僅作歷史引文，方向以第 18 節為準。
+<!-- ARCHIVE_VERBATIM:END -->
+
+## 18.1 核心規則｜「不一致（無論升級或降級）」句｜第 405 行取代前原文
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=23231087 lines=405-405 sha256=5c64942d71c94c1980a629df27ae3cb50ede128a1aede835633f699ae897339b -->
+- **不一致（無論升級或降級）** → **必須停手**，通知客戶建議切到哪個模型／Effort，然後**等待客戶手動修改並回覆「改好了」後才能繼續下一階段**。不足時另依 DEC-073：不得硬做、不得自行假設已切換、不得降低問題複雜度繞過 Gate；**工作進行中發現風險／複雜度升高到超出目前設定亦同**——先到最近安全停點（第 6 節）停手回報，⛔ 不得以「已經開始了」為由用不足能力繼續推進（原句見 分冊（HOT-DEDUP-3） 錨點 `h3-s9-0-gate`、`h3-s16-2-escalation`）。
+<!-- ARCHIVE_VERBATIM:END -->
+
+## 18.1 核心規則｜雙向涵蓋句｜第 406 行取代前原文
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=23231087 lines=406-406 sha256=7ba3b831c9b0da483d6e597dd999b0fe2ce3e5dec594ce3e425cf3d5278fd157 -->
+- 這個雙向停手規則涵蓋：Low → Medium／High、Medium → High、High → Medium／Low、Medium → Low，以及需要切換模型／模式的情況。
+<!-- ARCHIVE_VERBATIM:END -->
+
+## 18.1 核心規則｜「目的」句｜第 407 行取代前原文
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=23231087 lines=407-407 sha256=c9a8823a9fc3cb88332f1d94440a9c73a3d7c7c67a668f0c4ee722880f9448a4 -->
+- 目的：落實 Minimum Sufficient Effort，避免不必要的 High／較高能力模型 token／額度消耗；不得因「目前設定也做得動」而繼續用明顯高於下一階段所需的設定。
+<!-- ARCHIVE_VERBATIM:END -->
+
+## 18.4 與既有規則的關係｜「恢復並加嚴」句｜第 435 行取代前原文
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=23231087 lines=435-435 sha256=c2767b4ee91e96a42b380083e2af895302a6914cd65b98d3ad5e8510ce34d93c -->
+- **恢復並加嚴 DEC-059／DEC-061 的雙向提醒方向**：不只是「提醒可以降」，而是**升級／降級都必須在安全停點停手，等客戶完成切換後再繼續**。
+<!-- ARCHIVE_VERBATIM:END -->
+
+## 36.6 五線動態平行｜AI2 重算句｜第 967 行取代前原文
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=23231087 lines=967-967 sha256=5abad21f4147c0a480854dd3a11a4a665e38f58a5373c6b390514c38e439fff8 -->
+- **五線動態平行**（c7439336751）：最多五條獨立產品實作線，不是固定五個部門、不強制填滿；等 CI／QA／PR／授權／部署只代表**該線**等待，其他無依賴合法 READY 在容量允許時補位；每個寫入範圍唯一 Writer。唯讀研究／CI 監看／非作者 QA 不占線；寫入型工作一律納入 AI2 容量管理，不得偽裝成唯讀。**階段與重算線**（客戶 2026-12-06 14:53Z 原文逐字轉錄於 c7459879860；清理優先序＝c7459079324；GPT c7458978713；AI2 重算 c7459421600）：階段順序＝階段 1 完成治理、規範、分類、去重、歷史保全及正式驗收 → 階段 2 驗收成立後自主恢復新版產品五線平行施工 → 階段 3 完成 UI、OneBrain、真實資料、資料健康度及金融契約驗收 → 階段 4 正式產品交付及上線驗收 → 階段 5 產品交付完成後，才處理非必要舊 PR、分支、Actions、快取及歷史儲存空間清理（優先序裁示，非刪除授權；屆時先查依賴、權利、證據與原具名刪除授權，未核不刪）。**不得提前執行第五階段，也不得在前一階段正式驗收完成後等待客戶再次啟動。**客戶 c7459879860 逐字：「已完成任務立即釋放容量，驗收失敗退回原責任人，阻塞解除即恢復原任務。」AI2 於工作完成、阻塞、退回、CI 結束或切換階段時，依治理優先、單 writer 與原 Gate 重算 READY／ACTIVE／WAIT／HOLD／唯讀支援；某線無法補位時須寫**原因＋owner＋恢復條件**；**不得為填滿五線而新增工作**、不提前解禁產品、不重派；局部 CI／平台 HOLD 不阻無依賴的合法工作。（寫入隔離與序列化細則見本檔第 37 節；本檔第 3 節「一批最多 3 個緊密相關項目」是批次項目數，不是實作線數。）
+<!-- ARCHIVE_VERBATIM:END -->
+
+## 36.7 資源參考｜80／15／5 句｜第 971 行取代前原文
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=23231087 lines=971-971 sha256=8c7f94c289411e611f55b7a316997aca70a28f4713618f6c40a1f1c86b878613 -->
+- **資源參考（非強制配額，c7439346657、c7439336751）**：團隊 **80% 產品交付／15% 必要解阻整合驗收／5% 一般管理與歷史整理**；95％＝產品＋必要工作合計；普通清理最多約 5%，可為 0%；Work **70／25／5** 只在客戶另行指派的額外專項內有效。安全、權利、資料正確性、正式驗收不得省略。
+<!-- ARCHIVE_VERBATIM:END -->
+
+## 36.7 資源參考｜「現行派工優先序（暫時）」條（已由 c7467912202 階段 1 PASS 解除；整條刪除，不留雙重優先序）｜第 972 行取代前原文
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=23231087 lines=972-972 sha256=e197b360d96d2fbf76ac5ad6ba6ff587ff6f87b8028721381911f0ff9215ff02 -->
+- **現行派工優先序（暫時；與上條永久產品目標分開，不改產品藍圖）**：客戶 2026-12-06 優先序裁示 c7451812043（客戶原話「那先處理這問題，產品晚點做」，GPT 轉記）＝新功能派工暫緩、深度去重與解阻優先；在途產品任務由原 writer 安全收口或保留可恢復 checkpoint，必要 CI、安全維護、資料完整性義務不取消；恢復產品優先的條件由 GPT 核對。c7452801739 第 4 點同向（不再硬套舊 80／15／5）。上條 80／15／5 與 36.8 產品交付優先仍為永久產品目標，不因本條失效。
+<!-- ARCHIVE_VERBATIM:END -->
+
+## 36.8 R6 正式產品目標讀法｜末句指標｜第 978 行取代前原文
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=23231087 lines=978-978 sha256=e0b2ff65c5ced9c30a366858bbc2d8a99c412f8550ea7be09bda8b183b6e2d2f -->
+- **R6 正式產品目標讀法**（客戶核准 CURRENT_TARGET R6，c7454799931；DEC-236）：上兩條所稱「New UI2 五頁」現行目標為📊市場／🎯標的／💼持有／👤我的／🗂資料與設定；股票保全 OneBrain 四 Lens（大盤、產業前瞻、持股健檢、反方風險）與市場／持股 Delta，各投資頁頁底單一頁級分析。R6 是產品目標、**不放行任何 Gate**；整理驗收達成後恢復產品優先的條件由 GPT 核對（現行暫時派工序見 36.7）。
+<!-- ARCHIVE_VERBATIM:END -->
+
+## 36.13 自主｜上拋句｜第 1001 行取代前原文
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=23231087 lines=1001-1001 sha256=d6c909729c3ec8581f318d2a6f65d5ac22c04241e387fee8da12ead11ff21e85 -->
+- **自主**（c7431817051、c7439063434）：AI2 在原授權內閉環解阻，已答不重問等查重規則見 36.14「查重先於索取」；`GPT_NEEDED`／`CUSTOMER_NEEDED` 舊標籤只用於定位，局部 HOLD 不擋其他 READY；具名保留 Gate 不降，上拋途徑 AI2→GPT→客戶，先查已答。（具名保留 Gate 表見本檔第 4 節。）
+<!-- ARCHIVE_VERBATIM:END -->
+
+## 37.1 角色分工｜AI 總管列｜第 1025 行取代前原文
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=23231087 lines=1025-1025 sha256=5b9fabf222d884444e4792acd98ef26e84836c70a81d5621ca3726cd807908c6 -->
+| **AI 總管**（主對話） | 拆任務、定規格、派工、**複驗回報**、對 user 負責；簡單任務直接施工 | 複雜任務的實作（派給執行 AI） |
+<!-- ARCHIVE_VERBATIM:END -->
+
