@@ -7,7 +7,22 @@
 
 ## 0. 研究執行限制（先看）
 
-本次會話網路只放行少數主機。**實際可讀**：`data.gov.tw`（含 license 頁）、`openapi.twse.com.tw`（僅 Swagger 殼，無端點清單）、`www.twse.com.tw`。**無法讀取（DNS／proxy 403，本檔不推測其內容）**：`fred.stlouisfed.org`、`www.federalreserve.gov`、`home.treasury.gov`、`fiscaldata.treasury.gov`、`opendata.tdcc.com.tw`、`openapi.tdcc.com.tw`、`www.tpex.org.tw`、`www.sitca.org.tw`。因此 §1～§3（美債系列）的來源屬性只有 FACT-S，授權條款**原文未讀到**；§4（TDCC）部分 FACT-F；§5（ETF）多為 NV。**建議（RECOMMENDATION）**：由 AI2／客戶決定是否為第二輪研究放行上列主機（環境網路設定，非本切片可自行變更）；放行前本檔各 NV 不得被當事實引用。
+本次會話網路只放行少數主機。**實際可讀**：`data.gov.tw`（含 license 頁）、`openapi.twse.com.tw`（僅 Swagger 殼，無端點清單）、`www.twse.com.tw`。**無法讀取（DNS／proxy 403，本檔不推測其內容）**：`fred.stlouisfed.org`、`www.federalreserve.gov`、`home.treasury.gov`、`fiscaldata.treasury.gov`、`opendata.tdcc.com.tw`、`openapi.tdcc.com.tw`、`www.tpex.org.tw`、`www.sitca.org.tw`。因此 §1～§3（美債系列）的來源屬性只有 FACT-S，授權條款**原文未讀到**；§4（TDCC）部分 FACT-F；§5（ETF）多為 NV。逐項失敗原因（WebFetch 子代理＋本機 curl，2026-12-07；皆 NV，不推測內容）：
+
+| URL／主機 | 結果 | 原因（原文摘要） |
+|---|---|---|
+| `fred.stlouisfed.org`（`/series/DGS2`、`/series/DFII10`、`T10Y2Y`、`T10Y3M`、`/docs/api/terms_of_use.html`、`/legal/terms_of_use.html`） | NOT FETCHED | WebFetch：DNS 解析失敗（`getaddrinfo ENOTFOUND`，工具稱＝主機不在會話允許網域）；curl：`CONNECT tunnel failed, response 403` |
+| `www.federalreserve.gov/releases/h15/` | NOT FETCHED | WebFetch：DNS 解析失敗 |
+| `home.treasury.gov`（Par Yield／Real Yield／interest-rate-statistics） | NOT FETCHED | WebFetch：DNS 解析失敗；curl：proxy 403 |
+| `fiscaldata.treasury.gov/api-documentation/` | NOT FETCHED | WebFetch：DNS 解析失敗 |
+| `opendata.tdcc.com.tw/getOD.ashx?id=1-5`、`openapi.tdcc.com.tw` | NOT FETCHED | WebFetch：DNS 解析失敗；curl：proxy 403 |
+| `www.tpex.org.tw/openapi/`、`www.sitca.org.tw` | NOT FETCHED | WebFetch：DNS 解析失敗 |
+| `openapi.twse.com.tw/` | 讀到但無用 | HTTP 200，內文僅「Swagger UI」，端點清單為動態載入，未得 |
+| `data.gov.tw/en/datasets/search?qs=ETF` | NOT FETCHED | HTTP 500（伺服器錯誤，未重試） |
+| `www.twse.com.tw/zh/ETFortune/dividendCalendar` | 未讀 | 本輪未對該 URL 發請求（首頁 FACT-F 已讀；`www.twse.com.tw` 可達） |
+
+已用 WebSearch 補第二手摘要（FACT-S）；同 URL 重試預期同樣失敗，未重試。
+**建議（RECOMMENDATION）**：第二輪是否放行上列主機由 AI2／客戶決定（環境網路設定，本切片不變更）；放行前本檔各 NV 不得被當事實引用。
 
 ## 1. NSR-US2Y（美國 2 年期公債殖利率）
 
