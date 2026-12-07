@@ -9,6 +9,8 @@
 """
 from __future__ import annotations
 
+import re
+
 import pytest
 from streamlit.testing.v1 import AppTest
 
@@ -161,15 +163,44 @@ def _page_text(at: AppTest) -> str:
     return "\n".join(str(getattr(e, "proto", "")) for e in at.main)
 
 
-def test_logged_out_screen_has_no_holdings_value_zero_or_count():
-    import re
+# Streamlit 內部元件 id（形如 `$$ID-<32 位 hex>-ui2_nav`）：hex 部分隨機，偶爾含「0050」等數字串，
+# 不是使用者可見文字。只錨定這個確切格式移除；一般文字（含單獨的 0050）不受影響。
+_COMPONENT_ID_RE = re.compile(r"\$\$ID-[0-9a-f]{32}-[A-Za-z0-9_\-]*")
+
+
+def _strip_component_ids(text: str) -> str:
+    return _COMPONENT_ID_RE.sub("", text)
+
+
+def _assert_no_holdings_leak(text: str, base: str, page) -> None:
     zero_pct = re.compile(r"(?<![0-9.])0%")                                          # 不是 100%／10% 的尾巴
+    text, base = _strip_component_ids(text), _strip_component_ids(base)
+    for bad in ("2330", "0050", "0 檔", "0檔", "lots", "avg_price", H.DRAFT_TEXT_CONNECTED_READONLY):
+        assert bad not in text, (page, bad)
+    assert len(zero_pct.findall(text)) <= len(zero_pct.findall(base)), page           # 沒有比「沒有這個功能」多出任何 0%
+
+
+def test_logged_out_screen_has_no_holdings_value_zero_or_count():
     for page in (P4_HOLD, P4_ME):
         text = _page_text(start(LOGGED_OUT, page=page))
         base = _page_text(start(None, pass_holdings=False, page=page))
-        for bad in ("2330", "0050", "0 檔", "0檔", "lots", "avg_price", H.DRAFT_TEXT_CONNECTED_READONLY):
-            assert bad not in text, (page, bad)
-        assert len(zero_pct.findall(text)) <= len(zero_pct.findall(base)), page       # 沒有比「沒有這個功能」多出任何 0%
+        _assert_no_holdings_leak(text, base, page)
+
+
+def test_id_filter_negative_control_visible_text_still_fails():
+    with pytest.raises(AssertionError):
+        _assert_no_holdings_leak('text: "持股 0050"', "", "x")                         # 可見文字含 0050 仍紅
+    with pytest.raises(AssertionError):
+        _assert_no_holdings_leak('text: "2330（lots 3）"', "", "x")
+    with pytest.raises(AssertionError):
+        _assert_no_holdings_leak('text: "0 檔"', "", "x")
+    with pytest.raises(AssertionError):                                              # id 旁邊的可見文字也不被吃掉
+        _assert_no_holdings_leak('id: "$$ID-8be995c0b096d3fd765f650c97e183ae-ui2_nav"\ntext: "0050"', "", "x")
+
+
+def test_id_filter_negative_control_hash_only_0050_does_not_fail():
+    _assert_no_holdings_leak('id: "$$ID-8b0050c0b096d3fd765f650c97e183ae-ui2_nav"', "", "x")
+    _assert_no_holdings_leak('id: "$$ID-00500050005000500050005000500050-ui2_page"', "", "x")
 
 
 def test_authorized_hold_screen_shows_only_raw_sheet_values():
