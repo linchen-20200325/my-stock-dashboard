@@ -14,7 +14,7 @@ FACT（本檔撰寫時以 AST 與執行期實測確認）：
 2. 動態：以 AppTest 跑完 搜尋（輸入）／查詢／連續查多檔／模式切換／跨頁／日 K 期間／暗色切換，並**逐一點擊現有的非 OneBrain 按鈕**；
    探針（post_gemini、_default_gemini_call、requests／socket 對 AI 主機、AI SDK 模組載入）呼叫數必須＝0。
 3. 負控：以 5 種管道注入「自動 caller」→ 探針必須轉紅（證明探針有牙，不是空轉）。
-範圍外（NV）：OneBrain 手動點擊後「確實會呼叫」的行為（Stage F HOLD、尚無 caller）；Real 取數的網路面（另有各自守衛）。
+範圍外（NV）：OneBrain 手動點擊後「確實會呼叫」的行為（Stage F HOLD、尚無 caller）；Real 取數的網路面（本檔 Real 軸以 `_feed` 固定輸入、零網路；網路面另有各自守衛，不宣稱）。
 """
 from __future__ import annotations
 
@@ -30,7 +30,9 @@ import src.services.ai_fetcher as AIF
 import src.services.macro_state_locker as MSL
 import src.services.stock_local_lookup_service as svc
 from shared.ui2_contract.pages import MODE_CURATED, MODE_LOOKUP, P4_DATA, P4_HOLD, P4_MARKET, P4_ME, P4_TARGET
+from streamlit.testing.v1 import AppTest
 from tests.test_ui2_m2_lookup_integration import app, put, world  # noqa: F401  (world 是 fixture)
+from tests.test_ui2_real_feed import _feed as _real_feed          # 固定 Real 輸入（真 feed；只換兩個 canonical service，零網路）
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -118,6 +120,69 @@ def test_static_the_only_llm_capable_modules_in_closure_are_the_two_definers():
     assert defs == LLM_DEFINERS, defs
 
 
+#: 定義檔內「會發出／轉發 LLM 請求」的 call site（檔, 外層函式, 被呼叫者）——**固定集合**。新增任何一個（例如在 get_macro_state 首行
+#: 呼叫 `_default_gemini_call`）→ 紅，須先經 Gate 並同步更新此表。含 HTTP 層（requests.post）與注入式 `self._llm`。
+PINNED_DEFINER_SITES = {
+    ("src/services/ai_fetcher.py", "post_gemini", "requests.post"),
+    ("src/services/macro_state_locker.py", "_default_gemini_call", "post_gemini"),
+    ("src/services/macro_state_locker.py", "MacroStateLocker.execute_and_lock", "self._llm"),
+}
+_HTTP_CALLEES = {"requests.post", "requests.get", "requests.request", "requests.put"}
+
+
+def definer_sites(source: str, rel: str) -> set[tuple[str, str, str]]:
+    out: set[tuple[str, str, str]] = set()
+
+    def walk(node, stack):
+        for c in ast.iter_child_nodes(node):
+            st = stack + [c.name] if isinstance(c, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) else stack
+            if isinstance(c, ast.Call):
+                full = ast.unparse(c.func)
+                name = c.func.id if isinstance(c.func, ast.Name) else c.func.attr if isinstance(c.func, ast.Attribute) else None
+                if name in LLM_CALL_NAMES or name == "_llm" or full in _HTTP_CALLEES:
+                    out.add((rel, ".".join(stack), full))
+            walk(c, st)
+
+    walk(ast.parse(source), [])
+    return out
+
+
+def _all_definer_sites() -> set[tuple[str, str, str]]:
+    res: set[tuple[str, str, str]] = set()
+    for rel in sorted(LLM_DEFINERS):
+        res |= definer_sites((ROOT / rel).read_text(encoding="utf-8"), rel)
+    return res
+
+
+def test_static_llm_call_sites_inside_the_definer_files_are_pinned():
+    """D-QA-1425 SHOULD①：定義檔內也固定 call site 集合——在 `get_macro_state` 等讀檔函式裡偷加 LLM 呼叫會紅。"""
+    assert _all_definer_sites() == PINNED_DEFINER_SITES, _all_definer_sites() ^ PINNED_DEFINER_SITES
+
+
+@pytest.mark.parametrize("rel,anchor,injected", [
+    ("src/services/macro_state_locker.py", "def get_macro_state(", "_default_gemini_call('p')"),     # D1 實證注入：首行加 _default_gemini_call
+    ("src/services/macro_state_locker.py", "def get_macro_state(", "post_gemini('k','p')"),
+    ("src/services/macro_state_locker.py", "def get_macro_state(", "MacroStateLocker().execute_and_lock({})"),
+    ("src/services/ai_fetcher.py", "def _build_payload(", "requests.post('https://x', json={})"),
+], ids=["get_macro_state+_default_gemini_call", "get_macro_state+post_gemini", "get_macro_state+execute_and_lock", "ai_fetcher+requests.post"])
+def test_negative_control_an_llm_call_injected_into_a_definer_file_changes_the_pinned_set(rel, anchor, injected):
+    """真原始碼注入：在函式本體第一行插入 LLM 呼叫（保持語法正確），固定集合必須改變。"""
+    text = (ROOT / rel).read_text(encoding="utf-8")
+    tree = ast.parse(text)
+    fn = next(n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and anchor.startswith(f"def {n.name}("))
+    lines = text.splitlines()
+    first = fn.body[0]
+    if isinstance(first, ast.Expr) and isinstance(getattr(first, "value", None), ast.Constant) and isinstance(first.value.value, str):
+        first = fn.body[1]                                          # 跳過 docstring
+    indent = " " * first.col_offset
+    lines.insert(first.lineno - 1, f"{indent}{injected}")
+    mutated = "\n".join(lines)
+    ast.parse(mutated)                                              # 注入後語法正確
+    new = definer_sites(mutated, rel) - definer_sites(text, rel)
+    assert new, "注入沒被固定集合偵測到"
+    assert (_all_definer_sites() | new) != PINNED_DEFINER_SITES          # 注入後的總集合不再等於固定集合
+
+
 @pytest.mark.parametrize("src,expect", [
     ("from x import post_gemini\ndef f():\n    return post_gemini('k','p')\n", 1),
     ("import m\nm.MacroStateLocker(llm_client=None).execute_and_lock({})\n", 2),
@@ -199,12 +264,23 @@ def _click_all_non_onebrain_buttons(at) -> int:
     return n
 
 
-def run_browsing_flows(world) -> dict:                             # noqa: F811
+def _real_entry(world, *, mode=MODE_LOOKUP) -> AppTest:           # noqa: F811
+    """產品入口 `app_ui2.py`（Real）：先以 `_feed` 固定 Real 輸入（零網路），再用與 FAKE 軸相同的 world（本機 CSV opt-in＋loopback 標頭）。"""
+    _real_feed(world.monkeypatch)
+    at = AppTest.from_file(str(ROOT / "app_ui2.py"), default_timeout=60)
+    at.session_state["ui2_page"] = P4_TARGET
+    at.session_state["ui2_target_mode"] = mode
+    at.run(timeout=60)
+    assert not at.exception, at.exception
+    return at
+
+
+def run_browsing_flows(world, entry: str = "fake") -> dict:       # noqa: F811
     """搜尋／查詢／連續查多檔／模式切換／跨頁／日 K 期間／暗色切換／逐一點擊現有按鈕——全程不點任何 OneBrain 觸發點。"""
     stats = {"pages": 0, "queries": 0, "clicks": 0, "radio": 0}
     for sym in ("0050", "2330", "0056"):
         put(world, f"{sym}.csv")
-    at = app(world, mode=MODE_LOOKUP)
+    at = app(world, mode=MODE_LOOKUP) if entry == "fake" else _real_entry(world)
     for sym in ("0050", "2330", "0056", "0050"):                  # 連續查多檔（快速瀏覽）
         at.text_input(key="ui2_lookup_text").set_value(sym)       # 搜尋輸入
         at.selectbox(key="ui2_local_file").set_value(f"{sym}.csv")
@@ -234,9 +310,13 @@ def run_browsing_flows(world) -> dict:                             # noqa: F811
     return stats
 
 
-def test_browsing_search_query_and_cross_page_make_zero_ai_calls(world, probe):
-    stats = run_browsing_flows(world)
-    assert stats["queries"] == 4 and stats["pages"] == 6 and stats["clicks"] >= 1, stats      # 流程真的跑到（防空轉）；日 K 期間 radio 只在有 K 棒資料的 Real 才出現，FAKE 夾具沒有 → 不強制（NV）
+@pytest.mark.parametrize("entry", ["fake", "real"])
+def test_browsing_search_query_and_cross_page_make_zero_ai_calls(world, probe, entry):
+    """FAKE 夾具軸（場景可控）＋Real 產品入口 `app_ui2.py`（D-QA-1425 SHOULD②）。Real 另含日 K 期間 radio（20／60）。"""
+    stats = run_browsing_flows(world, entry)
+    assert stats["queries"] == 4 and stats["pages"] == 6 and stats["clicks"] >= 1, stats      # 流程真的跑到（防空轉）
+    if entry == "real":
+        assert stats["radio"] >= 2, stats                      # Real 才有日 K 期間 radio；FAKE 夾具不畫（不強制）
     assert probe.events == [], probe.events
     assert probe.sdk_loaded() == set(), probe.sdk_loaded()
 
@@ -271,7 +351,8 @@ def _inject_via_sdk_import():
 
 @pytest.mark.parametrize("inject", [_inject_via_post_gemini, _inject_via_default_gemini_call, _inject_via_requests, _inject_via_dns,
                                     _inject_via_sdk_import], ids=lambda f: f.__name__.replace("_inject_via_", ""))
-def test_negative_control_an_automatic_caller_in_the_lookup_flow_turns_the_probe_red(world, probe, monkeypatch, inject):
+@pytest.mark.parametrize("entry", ["fake", "real"])
+def test_negative_control_an_automatic_caller_in_the_lookup_flow_turns_the_probe_red(world, probe, monkeypatch, inject, entry):
     """把『自動 caller』掛進查詢流程（每次查詢都呼叫）→ 同一套流程的探針必須非零。"""
     real = svc.run_local_lookup_with_research_evidence
 
@@ -282,7 +363,7 @@ def test_negative_control_an_automatic_caller_in_the_lookup_flow_turns_the_probe
     monkeypatch.setattr(svc, "run_local_lookup_with_research_evidence", with_auto_ai)
     monkeypatch.delitem(sys.modules, "anthropic", raising=False)
     try:
-        run_browsing_flows(world)
+        run_browsing_flows(world, entry)
         assert probe.total > 0, f"注入 {inject.__name__} 沒被探針抓到"
     finally:
         sys.modules.pop("anthropic", None)
