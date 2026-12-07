@@ -947,7 +947,7 @@ GitHub 實況 > code／tests 實際輸出 > 正式文件 > `docs/HANDOFF.md` > `
 
 本節所稱「Work」＝ChatGPT Work；其現行狀態以下列「ChatGPT Work」條為準。
 
-- **Work 日常職責**（c7437737655）：**CI 監看＝AI2 自動監看（QA 角色不轉報；#1199 c7487941426 L7；AI2 工程裁示，依 36.13 工程歸 AI2＋客戶 2026-12-07 指示）**；失敗分類／根因／工程稽核／日常 QA 整合驗收／研究證據整理＝**D1-stock**（AI2 裁定；owner 紀錄 c7439557296，GPT 督導 c7438135827）。（舊文逐字存 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w15-rules-l936`，sha256 `c09e3b54ec307f9aa0116c68cf1c2e1e75ce2fd5258c1f3eace055378be8c450`）GitHub Actions 執行 CI；**AI 監看≠CI PASS**。D1／O1 均不得驗自己寫的東西。
+- **Work 日常職責**（c7437737655）：**CI 監看＝AI2 自動監看（QA 角色不轉報；#1199 c7488403416；AI2 工程裁示，依 36.13 工程歸 AI2；客戶依據＝客戶 2026-12-07 對 AI2 的直接指示）**；失敗分類／根因／工程稽核／日常 QA 整合驗收／研究證據整理＝**D1-stock**（AI2 裁定；owner 紀錄 c7439557296，GPT 督導 c7438135827）。（舊文逐字存 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w15-rules-l936`，sha256 `c09e3b54ec307f9aa0116c68cf1c2e1e75ce2fd5258c1f3eace055378be8c450`）GitHub Actions 執行 CI；**AI 監看≠CI PASS**。D1／O1 均不得驗自己寫的東西。
 - **ChatGPT Work**（c7440566301）：第一／二輪成果（含 #1333 已合併者）與資料庫唯讀專項證據保留；第三輪 Work 文件／Token 瘦身專項已取消（不因額度恢復自動啟動），第四輪備案不啟動；Work 無固定任務、不是固定依賴，只在客戶日後另行明示指派新專項時才啟動；原具名不可替代的獨立／外部 Gate 保留，缺證據維持 HOLD／NV。
 
 ### 36.6 五線動態平行（原 Governance Sync「五線動態平行」）
@@ -1050,7 +1050,7 @@ GitHub 實況 > code／tests 實際輸出 > 正式文件 > `docs/HANDOFF.md` > `
   >    - 拆解任務並派工，嚴格隔離不同模組的檔案修改範圍（File Boundary）。
   >    - 隨做隨存進度 Checkpoint，防止上下文遺失。
 - **Checkpoint 兩種並存（持續型 vs 事件型）**：上列「隨做隨存進度 Checkpoint」是**持續型**——工作進行中隨時存；本檔第 6 節 Safe Checkpoint 是**事件型**——換對話、換模式、大型階段切換、不可逆動作前、長工作結束、context 過長之前才觸發的確認清單。兩者各自獨立，互不取代。
-- **並行與隔離**：唯讀探索可拆分並共享 API Context Cache。AI2 依已授權工作池重算獨立 READY（五線上限、不占線規則與動態支援池的唯一本文＝本檔第 36.6／36.7 節，本處不重述），每個寫入範圍僅一名具名唯一 writer、依原授權寫入，隔離檔界，具名特例從其原件；同一條線／同一 PR 內寫入仍序列化、一次一檔，共用副作用逐步驗證。等待 CI、QA 或 merge 的依賴只約束該線。[平行施工原裁示](https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7426940726)（舊文逐字存 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w10-rules-l1053`，sha256 `8ed3d2e46680a63a2ee0b1b3fca370f2eb87e3bb9d43c90fb50aa6bfb9c0d6d5`）
+- **並行與隔離**：唯讀探索可拆分並共享 API Context Cache。AI2 依已授權工作池重算獨立 READY（五線上限、不占線規則與動態支援池的唯一本文＝本檔第 36.6／36.7 節，本處不重述），每個寫入範圍僅一名具名唯一 writer、依原授權寫入，隔離檔界，具名特例從其原件；寫入序列化的單位與規則唯一本文＝第 41 節·8.5（本處只引用、不重述），共用副作用逐步驗證。等待 CI、QA 或 merge 的依賴只約束該線。[平行施工原裁示](https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7426940726)（舊文逐字存 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w10-rules-l1053`，sha256 `8ed3d2e46680a63a2ee0b1b3fca370f2eb87e3bb9d43c90fb50aa6bfb9c0d6d5`）
 - **多 Agent 派工防撞與序列化取嚴併讀（編修組判定，非客戶明示，沿用至被推翻）**：v3 §00 總管職責「多 Agent 派工防撞」與上列「同一條線／同一 PR 內寫入仍序列化、一次一檔」**取嚴併讀** —— 「防撞邊界由總管拍板」講**誰劃界**，序列化講**界怎麼劃**，兩條不互相取代。
 
 ### 37.6 高風險步驟預宣告 Fallback 與誠實縮範圍（原 PROCESS §3）

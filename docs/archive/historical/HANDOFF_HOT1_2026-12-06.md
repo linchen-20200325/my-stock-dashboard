@@ -837,3 +837,9 @@ Effort：Low / Medium / High
 <!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=66f15d50 id=w15-rules-l936 lines=936 sha256=c09e3b54ec307f9aa0116c68cf1c2e1e75ce2fd5258c1f3eace055378be8c450 -->
 - **Work 日常職責**（c7437737655）：CI 監看／失敗分類／根因／工程稽核／日常 QA 整合驗收／研究證據整理＝**D1-stock**（AI2 裁定；owner 紀錄 c7439557296，GPT 督導 c7438135827）。GitHub Actions 執行 CI；**AI 監看≠CI PASS**。D1／O1 均不得驗自己寫的東西。
 <!-- ARCHIVE_VERBATIM:END id=w15-rules-l936 -->
+
+## 2026-12-07 追加搬入（C-P0-R3 修正輪；base 33ea2829＝#1448 中間版，未曾進入 main）
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/PROJECT_STATE.md base=33ea2829 id=w15-ps-l533b lines=533 sha256=06654a8a749d33bd7d1f5dc92df0d56958d050b8c4c73a45fe96fd8747a86b0e -->
+- **五頁目標**（現行＝R7 頁名：📊市場／🎯標的／💼持有／👤我的／🗂資料與設定）：導覽／主題／頁責任依 R7 載體 §2（桌機固定左導覽、手機上方五格不橫捲、明亮預設可選暗色）、Mobile-first；完整資料來源健康度集中🗂資料與設定。舊四頁／手機 Drawer／健康度牆留👤我的／頂部五頁導覽（手機可橫滑）／Dark-only 屬舊版面歷史，不得作現行；現行已寫的 JS_V4／安全守衛不得無等價 Gate 擅刪。〔已更新（2026-11-07 晚，#1055 `5bd4a7ea`）：五頁頂部導覽已在 main，JS_V4 已以零 JS 守衛＋原生鍵盤測試等價取代而退役，見 §70.4。〕文件適用性註記 PR #1046 已合併（`08bf2b68`）。（較早封存 `w12-ps-l533`＝8343ff4c10a6fe89ed97e706e80f7c940c2c3d4dcabc6b48a54f6308d00a1066；舊行逐字存 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w15-ps-l533`，sha256 `7915038c8c0c978e32e8749b12a0d1148ef633400ceb089ecab3d7c1da7378cd`）
+<!-- ARCHIVE_VERBATIM:END id=w15-ps-l533b -->
