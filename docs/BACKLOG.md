@@ -3548,3 +3548,12 @@
 |---|---|---|---|---|
 | **DATACONTRACT-CHIPS-TTL-LABEL** | `src/ui/tabs/macro/section_chips.py` L727 顯示字串「10 分(TTL_CONFIG[institutional])」與實值不符：`src/config/data_config.py` 的 `TTL_CONFIG["institutional"]`＝`TTL_30MIN`（`shared/ttls.py`＝1800 秒＝30 分）（FACT：C1 以 `grep` 於 main `4bd4461a` 重驗；同檔 L731「10 分(TTL_CONFIG[volume])」之 volume 為 600 秒，未見不符）。直接改字串會牴觸 batch z10～z35 還原鏈的 `BASE_SHA` 鎖（`tests/` 多檔含 `BASE_SHA`；B1 #1369 實測約 70 測試轉紅，已 revert——**該數字為 B1 轉述，C1 未重跑，NV**）；須在還原鏈鏈頭加節後才能改 | open（小修項；階段 2 產品施工；**不是現在動工**） | 待派（來源 B1 #1369；AI2 轉達） | 不動投資公式／門檻；僅顯示字串；改動前須處理還原鏈 `BASE_SHA` 鎖（鏈頭加節）；不構成動工授權 |
 
+
+## 2026-12-07｜STK-BACKLOG-M7-ASOF 登記（只追加；不改既有列；AI2 派工；來源 O-1380 c7468808440、D-M7-ASOF-REACH #1199 c7468826280）
+
+> 本節只登記，不授權施工、不改 VM 狀態判定。行號為 main `e28ba174` 實查（FACT）；AI2 轉述的 `real_canonical.py` L503 實為 `twii_card_spec`（L473 起）函式內的回傳行、`vm_common.py` L82 為 `field_from_spec`（L54 起）末尾的 `FieldState.OK` 回傳、`real_canonical.py` L779 為 `item_state_of_spec`（L763 起）內 `as_of is None` 判斷——三處與轉述一致。
+
+| ID | 內容 | 狀態 | owner | Gate／處置 |
+|---|---|---|---|---|
+| **M7-ASOF-LATENT** | #1380「發現 1」：台股快照**有值但 `as_of=None`** 時，📊 頁 status_text 由 `src/services/ui2/real_canonical.py::twii_card_spec`（約 L503）→ `src/services/ui2/vm_common.py::field_from_spec`（L82）判為 `FieldState.OK`、無 chip（`freshness_html` 仍畫「⬜ 資料日未提供」）；🗂 頁由 `item_state_of_spec`（L779 `as_of is None`）判 `S_MISSING`。**兩頁狀態語不一致**。D-M7-ASOF-REACH（#1199 c7468826280）：production producer **不可達**——`ok=True` 時 L3 以 index 末日補 `as_of`；`'NaT'` 被 `validate_twii_fact` 擋成 contract error；僅 fixture 可建（INFERENCE：未另行重跑 producer）。 | **Deferred**（**P3**；潛伏） | TBD | 恢復條件＝producer 契約變更使 `as_of` 可為空時才修（改 VM 狀態判定，屬工程修正；不涉投資語意、不改門檻公式）；不為本列單獨開工；本列不是授權 |
+| **R2-FOURAXIS-AXIS4-FULL** | 四軸④目前僅實作「各段有值比例」（O-1381 c7469084742 提醒）；R6 ④ 的**應讀／已讀／未讀／拒收**、批次、反證、版本期限**尚未實作**。射程標示由 B1 切片 `R2-FOURAXIS-AXIS4-SCOPE` 處理（本列不含）。 | **Deferred**（**P2**） | TBD | 恢復條件＝資料層能提供逐來源應讀／已讀清單；本列只登記，不是施工授權；出處 O-1381 c7469084742（AI2 轉述） |
