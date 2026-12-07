@@ -33,7 +33,7 @@ from shared.ui2_contract.local_lookup_request import (
     LocalLookupRequest, LocalLookupResponse,
 )
 from shared.ui2_contract.pages import MODE_CURATED, MODE_LOOKUP, P4_TARGET
-from tests.test_ui2_lookup_p1 import _golden, _snapshot
+from tests.test_ui2_lookup_p1 import _golden, _snapshot, _snapshot_ex_slot
 from tests.fixtures.ui2_fake_harness import LAUNCHER as FAKE_LAUNCHER  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -192,7 +192,7 @@ def test_flag_off_identical_to_existing_golden(monkeypatch, scenario, mode):
     at.session_state["ui2_target_mode"] = mode
     at.run(timeout=60)
     assert not at.exception
-    assert _snapshot(at) == _golden()[f"{scenario}|{mode}"]
+    assert _snapshot_ex_slot(at) == _golden()[f"{scenario}|{mode}"]
     assert not any("ui2-ll" in m.value for m in at.markdown)
 
 

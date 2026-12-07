@@ -4,8 +4,8 @@
 AI2 派工 #1199（R6-UI-S3-ONEBRAIN-BOTTOM）。**只動位置，不動內容**：槽內一律維持現行 `⬜ 此功能尚未開放`
 （無合法輸入；Stage F／Provider／caller HOLD）。
 
-本切片範圍（S3-a）：**💼 OneBrain 移到頁底**；📊 已是頁底（本檔鎖住）；🗂 無槽（本檔鎖住）。🎯／👤 新增頁底槽會改變
-既有 golden／baseline 輸出（需調整守衛期望值），**不在本切片**（待客戶／GPT 裁示後另批）。
+本切片範圍：S3-a＝**💼 OneBrain 移到頁底**；S3-b（客戶 c7471691237 F=A）＝🎯／👤 新增頁底單一槽（既有 golden／baseline 期望值不改、
+比對前剔除該槽；見 tests/fixtures/ui2_onebrain_slot.py）；📊 已是頁底（本檔鎖住）；🗂 無槽（本檔鎖住）。
 
 釘的契約（REAL 與 FAKE 夾具皆驗）：
 1. 📊／💼：各**恰好 1 個** OneBrain 槽，且是該頁**最後**一個內容區塊（📊 REAL 之後最多只可有一個既有頁尾區塊）。
@@ -18,7 +18,7 @@ import re
 
 import pytest
 
-from shared.ui2_contract.pages import P4_DATA, P4_HOLD, P4_MARKET
+from shared.ui2_contract.pages import P4_DATA, P4_HOLD, P4_MARKET, P4_ME, P4_TARGET
 from src.services.ui2.real_canonical import get_real_page_vm
 from src.ui2.views import _page
 from tests.fixtures.ui2_preview_feed import get_preview_page_vm
@@ -47,8 +47,8 @@ def _onebrain_sections(vm):
 
 
 # ── 1) VM：恰好一個 L1 onebrain 區塊（📊💼🎯👤）；🗂 沒有 ────────────────────────────
-@pytest.mark.parametrize("page", [P4_MARKET, P4_HOLD])
-def test_market_and_hold_pages_have_exactly_one_onebrain_slot_in_vm(page):
+@pytest.mark.parametrize("page", [P4_MARKET, P4_HOLD, P4_TARGET, P4_ME])
+def test_market_hold_target_me_pages_have_exactly_one_onebrain_slot_in_vm(page):
     for label, vm in _vm_cases(page):
         secs = _onebrain_sections(vm)
         assert len(secs) == 1, (page, label)
@@ -98,3 +98,84 @@ def test_hold_onebrain_is_the_last_block_inside_hold_body(monkeypatch):
         order = re.findall(r'data-ui2-l1="(hold_cap_slot|hold_primary_slot|hold_table|onebrain)"', blob)
         assert order == ["hold_cap_slot", "hold_primary_slot", "hold_table", "onebrain"], (label, order)
         assert _last_l1_marker(chunks) == "onebrain", label
+
+
+def test_me_onebrain_is_the_last_block_and_unique(monkeypatch):
+    """👤（S3-b）：頁底恰好一個槽、在稽核入口（sysinfo）之後；VM 最後一個區塊。"""
+    from src.ui2.views import me
+    for label, vm in _vm_cases(P4_ME):
+        assert vm.context.sections[-1].section_id == "onebrain", label
+        chunks = _chunks(me, vm, monkeypatch)
+        assert "\n".join(chunks).count(OB) == 1, label
+        assert _last_l1_marker(chunks) == "onebrain", label
+
+
+def test_target_onebrain_is_the_last_element_in_both_modes():
+    """🎯（S3-b）：兩種模式皆恰好一個槽且是整頁最後一個元素（golden 測試另以剔除後逐元素相同鎖住其餘內容）。"""
+    from streamlit.testing.v1 import AppTest
+    from tests.test_ui2_lookup_p1 import _app, _snapshot
+    for sc in ("cold", "loaded"):
+        for mode in ("curated", "lookup"):
+            s = _snapshot(_app(scenario=sc, mode=mode))
+            hits = [i for i, r in enumerate(s) if r[0] == "Markdown" and OB in r[1]]
+            assert hits == [len(s) - 1], (sc, mode, hits)
+            assert _OB_TITLES & {t for t in _OB_TITLES if t in s[-1][1]} and _STAGE_G_TEXT in s[-1][1]
+
+
+# ── S3-b 加強（O1 c7475598828 SHOULD）：標題全頁恰 1 次＋剔除 helper 自身 teeth ─────────────────────────────
+def _onebrain_title_count(chunks: list[str]) -> int:
+    return "\n".join(chunks).count("🤖 OneBrain Outlook")
+
+
+@pytest.mark.parametrize("page,modname", [(P4_ME, "me")])
+def test_onebrain_title_appears_exactly_once_on_the_page_and_dropping_skip_turns_red(monkeypatch, page, modname):
+    """頁底槽只畫一次：`render_sections(skip=…)` 被拿掉（突變）→ 區塊在中段又畫一次 → 標題出現 2 次，檢查必須轉紅。"""
+    import importlib
+    mod = importlib.import_module(f"src.ui2.views.{modname}")
+    for label, vm in _vm_cases(page):
+        assert _onebrain_title_count(_chunks(mod, vm, monkeypatch)) == 1, label
+    real = mod.render_sections
+    monkeypatch.setattr(mod, "render_sections", lambda vm_, **kw: real(vm_, **{k: v for k, v in kw.items() if k != "skip"}))
+    _, vm = next(iter(_vm_cases(page)))
+    assert _onebrain_title_count(_chunks(mod, vm, monkeypatch)) == 2         # 突變成立（重複），故上面的「恰 1」檢查有牙
+
+
+def test_strip_helper_has_teeth_against_weakened_assertions():
+    """剔除 helper 的兩道斷言（恰 1 個且 L1／必須最後）各自有牙：缺少、重複、非 L1、不在最後 → 全部 AssertionError。"""
+    import dataclasses
+    from tests.fixtures.ui2_onebrain_slot import strip_onebrain_slot
+    vm = get_preview_page_vm(P4_ME, "loaded")
+    secs = list(vm.context.sections)
+    ob = secs[-1]
+    assert ob.section_id == "onebrain" and strip_onebrain_slot(vm).context.sections == tuple(secs[:-1])
+
+    def with_secs(new):
+        return dataclasses.replace(vm, context=dataclasses.replace(vm.context, sections=tuple(new)))
+    bad = {
+        "missing": with_secs(secs[:-1]),
+        "duplicate": with_secs([*secs, ob]),
+        "not_L1": with_secs([*secs[:-1], dataclasses.replace(ob, level="L2")]),
+        "not_last": with_secs([ob, *secs[:-1]]),
+    }
+    for name, v in bad.items():
+        with pytest.raises(AssertionError):
+            strip_onebrain_slot(v)
+        assert name
+
+
+def test_snapshot_ex_slot_has_teeth():
+    """AppTest 版剔除（`_snapshot_ex_slot`）：槽不在最後／重複／缺少 → AssertionError。"""
+    from tests.test_ui2_lookup_p1 import _snapshot_ex_slot
+    slot = ["Markdown", f"<div {OB}>x</div>", "None"]
+    other = ["Markdown", "<div>y</div>", "None"]
+
+    import tests.test_ui2_lookup_p1 as L
+    orig = L._snapshot
+    try:
+        L._snapshot = lambda a: a
+        assert _snapshot_ex_slot([other, slot]) == [other]
+        for bad in ([slot, other], [other, slot, slot], [other, other]):
+            with pytest.raises(AssertionError):
+                _snapshot_ex_slot(bad)
+    finally:
+        L._snapshot = orig

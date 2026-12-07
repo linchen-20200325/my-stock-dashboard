@@ -673,6 +673,9 @@ def _target(snap: RealFeedSnapshot) -> dict:
              "fields": [_not_provided("cond_f", "選股條件", _R_NOT_IN_BATCH)]},
             {"key": "full", "title": "完整 6 欄表／跨季趨勢", "level": "L3", "mode": MODE_CURATED,
              "fields": [_not_provided("full_f", "完整表", _R_NOT_IN_BATCH)]},
+            # R6-UI-S3（客戶 c7471280909 ⑤）：頁底單一 OneBrain 槽；文字沿用既有「🤖 OneBrain Outlook」（Copy〔未核〕，不新造）；無合法輸入。
+            {"key": "onebrain", "title": "🤖 OneBrain Outlook", "level": "L1",
+             "fields": [_not_provided("onebrain_f", "OneBrain Outlook", _R_STAGE_G)]},
         ],
         "target": {
             "modes": [{"id": m, "label": MODE_LABELS[m]} for m in (MODE_CURATED, MODE_LOOKUP)],
@@ -755,6 +758,9 @@ def _me() -> dict:
              "fields": [_not_provided("fresh_f", "Data Freshness", _R_NOT_IN_BATCH)]},
             {"key": "sysinfo", "title": "Audit：System Information", "level": "L2",
              "fields": [_not_provided("sys_f", "System Information", _R_NOT_IN_BATCH)]},
+            # R6-UI-S3（客戶 c7471280909 ⑤）：頁底單一 OneBrain 槽；文字沿用既有「🤖 OneBrain Outlook」（Copy〔未核〕，不新造）；無合法輸入。
+            {"key": "onebrain", "title": "🤖 OneBrain Outlook", "level": "L1",
+             "fields": [_not_provided("onebrain_f", "OneBrain Outlook", _R_STAGE_G)]},
         ],
         # account＝None：Real-data Preview 不知道真實帳戶狀態（⛔ 假裝 signed-in／signed-out）。
     }

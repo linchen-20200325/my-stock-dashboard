@@ -26,7 +26,7 @@ from shared.ui2_contract import text as T
 from shared.ui2_contract.models import (
     CandleVM, FieldState, FieldVM, FreshnessInfo, JudgementState, KbarChartVM,
 )
-from shared.ui2_contract.pages import P4_DATA, P4_HOLD, P4_MARKET, PAGE_IDS
+from shared.ui2_contract.pages import P4_DATA, P4_HOLD, P4_MARKET, P4_ME, P4_TARGET, PAGE_IDS
 from tests.fixtures.ui2_fake_contract import SCENARIO_IDS  # noqa: E402
 from src.services import allocation_service, market_twii_view_service as TWS
 from src.services.market_twii_view_service import TWII_SOURCE_TEXT, TwiiTrendView
@@ -959,11 +959,15 @@ def test_default_path_is_byte_identical_to_the_pre_change_baseline(monkeypatch):
     from tests.fixtures.ui2_vm_repr_baseline import legacy_repr          # No-Fake S3：補回已移除的兩個恆值欄位後，仍與原封不動的舊基準逐位相同
     # R6-UI-S2（客戶核准 c7471280909／c7471691237）：💼 持股→💼 持有、🗂 資料→🗂 資料與設定，只有該兩頁 VM 的 `title` 欄改變；
     # 等價證明＝把 title 還原成 base 舊值後逐位等於未改的 base 基準（基準值本身不動）。
+    # R6-UI-S3-b（F=A；§14⑤）：🎯／👤 尾端新增一個 OneBrain 槽，剔除後仍逐位相同。
     import dataclasses
+    from tests.fixtures.ui2_onebrain_slot import strip_onebrain_slot
     _OLD_TITLES = {P4_HOLD: ("💼 持有", "💼 持股"), P4_DATA: ("🗂 資料與設定", "🗂 資料")}
 
     def _repr_for_base(p):
         vm = get_real_page_vm(p, snap)
+        if p in (P4_TARGET, P4_ME):
+            vm = strip_onebrain_slot(vm)
         if p in _OLD_TITLES:
             new, old = _OLD_TITLES[p]
             assert vm.title == new, (p, vm.title)

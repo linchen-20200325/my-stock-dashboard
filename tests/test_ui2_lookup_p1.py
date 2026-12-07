@@ -74,6 +74,19 @@ def _snapshot(at: AppTest) -> list[list[str]]:
     return [[type(n).__name__, str(getattr(n, "value", None)), str(getattr(n, "label", None))] for n in at.main]
 
 
+ONEBRAIN_MARK = 'data-ui2-l1="onebrain"'
+
+
+def _snapshot_ex_slot(at: AppTest) -> list[list[str]]:
+    """R6-UI-S3-b（客戶 c7471691237 F=A；Active Contract §14⑤）：標的頁頁底新增**恰好一個** OneBrain 槽（`⬜ 此功能尚未開放`）。
+    golden 於改動前擷取、**逐元素內容不改**；比對時先要求「最後一個元素恰為該槽、且全頁只出現一次」，剔除後其餘必須與 golden 逐元素相同
+    （＝新舊只差這一個新槽；槽不在最後／重複／缺少 → AssertionError）。"""
+    s = _snapshot(at)
+    hits = [i for i, row in enumerate(s) if row[0] == "Markdown" and ONEBRAIN_MARK in row[1]]
+    assert hits == [len(s) - 1], hits
+    return s[:-1]
+
+
 def _status(at: AppTest) -> list[str]:
     return [m.value for m in at.markdown if "ui2-lookup-status" in m.value]
 
@@ -149,7 +162,7 @@ def _golden() -> dict:
 @pytest.mark.parametrize("scenario", ["cold", "loaded", "missing", "unavailable"])
 @pytest.mark.parametrize("mode", [MODE_CURATED, MODE_LOOKUP])
 def test_flag_off_identical_to_golden(scenario, mode):
-    got = _snapshot(_app(scenario=scenario, mode=mode))
+    got = _snapshot_ex_slot(_app(scenario=scenario, mode=mode))
     assert got == _golden()[f"{scenario}|{mode}"]
     assert any('role="searchbox"' in row[1] for row in got)           # 仍是現行 disabled searchbox
 
@@ -269,7 +282,7 @@ def test_status_html_escapes():
 # ── 突變 has-teeth（以 monkeypatch 注入壞實作，同一檢查器必須轉紅）──────────
 def _viol_flag_off() -> list[str]:
     return [f"{sc}|{m}" for sc in ("cold", "loaded") for m in (MODE_CURATED, MODE_LOOKUP)
-            if _snapshot(_app(scenario=sc, mode=m)) != _golden()[f"{sc}|{m}"]]
+            if _snapshot_ex_slot(_app(scenario=sc, mode=m)) != _golden()[f"{sc}|{m}"]]
 
 
 def _viol_invalid_red(monkeypatch) -> list[str]:
@@ -377,7 +390,7 @@ def test_single_flag_true_screen_is_element_for_element_the_flag_off_screen(monk
 def test_single_flag_on_identical_to_golden_through_the_real_entrypoint(monkeypatch, scenario, mode):
     """旗標以環境變數／secrets 打開（真入口 `app_ui2.py`）後的標的頁，與旗標關閉的 golden 逐元素相同。"""
     for env, secret in (("1", None), (None, "true")):
-        got = _snapshot(_app(env=env, secret=secret, scenario=scenario, mode=mode, monkeypatch=monkeypatch))
+        got = _snapshot_ex_slot(_app(env=env, secret=secret, scenario=scenario, mode=mode, monkeypatch=monkeypatch))
         assert got == _golden()[f"{scenario}|{mode}"], (scenario, mode, env, secret)
         assert any('role="searchbox"' in row[1] for row in got) and not any(row[0] in ("TextInput", "Button") for row in got)
 
@@ -424,7 +437,7 @@ def test_mutant_q2_reverted_single_flag_shows_the_input_is_caught(monkeypatch):
     monkeypatch.setitem(views.VIEWS, P4_TARGET, TG.render_with_lookup)
     at = _app(env="1", monkeypatch=monkeypatch)
     assert _has_input(at) and at.button                                 # 退回舊行為＝可輸入、可按的「查詢」
-    assert _snapshot(at) != _golden()["cold|curated"]
+    assert _snapshot_ex_slot(at) != _golden()["cold|curated"]
 
 
 def test_mutant_local_mode_also_closed_is_caught(monkeypatch):

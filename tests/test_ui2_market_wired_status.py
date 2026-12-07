@@ -31,7 +31,7 @@ import pytest
 
 from shared.ui2_contract import text as T
 from shared.ui2_contract.models import CapabilityState, FieldState, FieldVM, FreshnessInfo, PageVM, SectionVM
-from shared.ui2_contract.pages import P4_DATA, P4_HOLD, P4_MARKET, P4_ME, PAGE_IDS, PAGE_LABELS
+from shared.ui2_contract.pages import P4_DATA, P4_HOLD, P4_MARKET, P4_ME, P4_TARGET, PAGE_IDS, PAGE_LABELS
 from tests.fixtures.ui2_fake_contract import ACCOUNT_IDS, SCENARIO_IDS  # noqa: E402
 from shared.upstream_state import UPSTREAM_TEXT_FETCH_FAILED
 from src.services.ui2 import data_page as DP
@@ -275,6 +275,9 @@ def test_n4_fake_pages_never_carry_the_block_and_match_the_p3_baseline_exactly(p
     base = json.loads(BASELINE.read_text(encoding="utf-8"))
     for acct in (ACCOUNT_IDS if page == P4_ME else (None,)):
         vm = get_preview_page_vm(page, scenario, account=acct)
+        if page in (P4_TARGET, P4_ME):        # R6-UI-S3-b（F=A；§14⑤）：頁底新增恰好一個 OneBrain 槽；剔除後與 P3 baseline 逐值相等
+            from tests.fixtures.ui2_onebrain_slot import strip_onebrain_slot
+            vm = strip_onebrain_slot(vm)
         assert wired_secs(vm) == []
         blob = vm_visible_text(vm)
         assert TITLE not in blob and "已接入畫面" not in blob and Q not in blob and LABEL1 not in {f.label for _, f in _all_fields(vm)}
@@ -451,6 +454,9 @@ def test_n9_other_four_pages_and_market_minus_the_block_are_bit_identical_to_bas
     s = ALL[name]
     for p in PAGE_IDS:
         vm = get_real_page_vm(p, s)
+        if p in (P4_TARGET, P4_ME):           # R6-UI-S3-b（F=A；§14⑤）：頁底新增恰好一個 OneBrain 槽；剔除後與 base 雜湊逐位相同
+            from tests.fixtures.ui2_onebrain_slot import strip_onebrain_slot
+            vm = strip_onebrain_slot(vm)
         if p == P4_MARKET:
             vm = dataclasses.replace(vm, context=dataclasses.replace(
                 vm.context, sections=tuple(x for x in vm.context.sections if x.section_id != SEC_ID)))

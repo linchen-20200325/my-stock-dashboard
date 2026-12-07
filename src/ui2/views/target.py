@@ -36,7 +36,7 @@ from src.ui2.components.html import (
     LOOKUP_P1_STATES, chip_html, local_lookup_result_html, lookup_result_html, lookup_status_html, search_html,
     target_first_screen_html,
 )
-from src.ui2.views._page import _md, render_cards, render_sections, render_title
+from src.ui2.views._page import BOTTOM_SLOT_SECTION_ID, _md, render_cards, render_page_bottom_slot, render_sections, render_title
 
 KEY_TARGET_MODE = "ui2_target_mode"       # 純 UI 狀態（目前展開的模式）
 KEY_TARGET_MODE_BOX = "ui2_target_mode_box"   # container key（CSS／量測錨點；非 session_state）
@@ -387,7 +387,7 @@ def _render(vm: PageVM, *, lookup_input: bool, local_lookup=None) -> None:
     # ④ 只展開目前模式
     if mode == MODE_CURATED:
         render_cards(vm, content_mode=MODE_CURATED)
-        render_sections(vm, mode=MODE_CURATED)
+        render_sections(vm, mode=MODE_CURATED, skip={BOTTOM_SLOT_SECTION_ID})
     elif local.html is not None:
         _md(local.html)                                     # 本機查詢結果／固定失敗畫面（取代舊結果區）
     elif local.replaces_lookup:
@@ -395,4 +395,5 @@ def _render(vm: PageVM, *, lookup_input: bool, local_lookup=None) -> None:
     else:
         _md(lookup_result_html(t.lookup))
         if t.lookup.queried:
-            render_sections(vm, mode=MODE_LOOKUP, extra=t.lookup.sections)
+            render_sections(vm, mode=MODE_LOOKUP, extra=t.lookup.sections, skip={BOTTOM_SLOT_SECTION_ID})
+    render_page_bottom_slot(vm)      # R6-UI-S3：頁底單一 OneBrain 槽（兩模式共用；內容原樣）
