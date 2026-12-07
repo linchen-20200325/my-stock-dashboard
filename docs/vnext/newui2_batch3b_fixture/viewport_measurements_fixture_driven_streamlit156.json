@@ -4,9 +4,9 @@
   "feed": "fake",
   "evidence_kind": "fixture-driven, not product evidence",
   "streamlit_version": "1.56.0",
-  "git_sha": "b30cec8e7d0ef54de697c762ed120855529bc2ea",
-  "source_hash": "ed4c331241d4adce808ff4531f549056b3f6a69acd3fbd0db58f3d4d7099d535",
-  "generated_at": "2026-12-07T15:42:30+00:00",
+  "git_sha": "ae03eeb747bd68a5a908d0c342c8b8de4378dcf8",
+  "source_hash": "83ad925c86af9da2035d3e41df74802cd7b836d2afe08d160ff8d9efc9ab1a92",
+  "generated_at": "2026-12-07T16:02:03+00:00",
   "playwright_version": "1.65.2",
   "chromium_version": "158.0.8127.36",
   "external_requests": {
@@ -1952,7 +1952,7 @@
     },
     {
      "q": "q1",
-     "text": "精選摘要 產業 Top 5 · 候選 10／完整 50（FAKE）",
+     "text": "查詢摘要 FAKE-0001 FAKE 示意公司 · 類型 股票",
      "top": 289.2,
      "bottom": 324.2,
      "left": 27.4,
@@ -2066,35 +2066,20 @@
     "banner_bottom": 17.4,
     "qa_top": 284.2
    },
-   "last_content_bottom": 501.9,
-   "card_heights": [
-    143,
-    143
-   ],
-   "expanders": [
-    {
-     "title": "keyboard_arrow_right 選股條件（收合）",
-     "open": false
-    }
-   ],
+   "last_content_bottom": 502.7,
+   "card_heights": [],
+   "expanders": [],
    "p2": {
     "onebrain": {
-     "top": 714.1,
-     "bottom": 790.9,
+     "top": 767.0,
+     "bottom": 843.7,
      "left": 14.4,
      "right": 375.6,
      "height": 76.8,
      "width": 361.2
     },
     "slot": null,
-    "grid": {
-     "top": 494.8,
-     "bottom": 638.1,
-     "left": 14.4,
-     "right": 375.6,
-     "height": 143.4,
-     "width": 361.2
-    },
+    "grid": null,
     "slot_graphics": 0,
     "slot_text": null,
     "spec_text": null,
@@ -2128,22 +2113,29 @@
       "即時查一檔"
      ],
      "checked_count": 1,
-     "checked_index": 0
+     "checked_index": 1
     },
     "mode_content": {
-     "curated": true,
-     "lookup": false
+     "curated": false,
+     "lookup": true
     },
     "font_sizes": {
      "q1": 16,
      "ctx": 12.48
     },
     "account": null,
-    "snapshot_labels": [],
-    "first_block_after_l1_top": 494.8,
+    "snapshot_labels": [
+     "基本面",
+     "估值",
+     "籌碼",
+     "趨勢",
+     "產業",
+     "市場環境"
+    ],
+    "first_block_after_l1_top": 767.0,
     "risk_line_height": null,
-    "scroll_end_bottom": 763.7,
-    "nav_margin_after_risk": 296.2
+    "scroll_end_bottom": 764.5,
+    "nav_margin_after_risk": 24.0
    },
    "failures": {},
    "pass": true
@@ -3383,7 +3375,7 @@
     },
     {
      "q": "q1",
-     "text": "精選摘要 ⬜ 資料未備",
+     "text": "查詢摘要 ⬜ 資料未備",
      "top": 289.2,
      "bottom": 325.0,
      "left": 27.4,
@@ -3497,35 +3489,20 @@
     "banner_bottom": 17.4,
     "qa_top": 284.2
    },
-   "last_content_bottom": 502.4,
-   "card_heights": [
-    143,
-    143
-   ],
-   "expanders": [
-    {
-     "title": "keyboard_arrow_right 選股條件（收合）",
-     "open": false
-    }
-   ],
+   "last_content_bottom": 502.1,
+   "card_heights": [],
+   "expanders": [],
    "p2": {
     "onebrain": {
-     "top": 741.6,
-     "bottom": 818.4,
+     "top": 795.4,
+     "bottom": 872.1,
      "left": 14.4,
      "right": 375.6,
      "height": 76.8,
      "width": 361.2
     },
     "slot": null,
-    "grid": {
-     "top": 522.2,
-     "bottom": 665.6,
-     "left": 14.4,
-     "right": 375.6,
-     "height": 143.4,
-     "width": 361.2
-    },
+    "grid": null,
     "slot_graphics": 0,
     "slot_text": null,
     "spec_text": null,
@@ -3559,22 +3536,29 @@
       "即時查一檔"
      ],
      "checked_count": 1,
-     "checked_index": 0
+     "checked_index": 1
     },
     "mode_content": {
-     "curated": true,
-     "lookup": false
+     "curated": false,
+     "lookup": true
     },
     "font_sizes": {
      "q1": 16,
      "ctx": 12.48
     },
     "account": null,
-    "snapshot_labels": [],
-    "first_block_after_l1_top": 522.2,
+    "snapshot_labels": [
+     "基本面",
+     "估值",
+     "籌碼",
+     "趨勢",
+     "產業",
+     "市場環境"
+    ],
+    "first_block_after_l1_top": 795.4,
     "risk_line_height": null,
-    "scroll_end_bottom": 764.1,
-    "nav_margin_after_risk": 268.8
+    "scroll_end_bottom": 763.9,
+    "nav_margin_after_risk": -4.4
    },
    "failures": {},
    "pass": true
@@ -4814,7 +4798,7 @@
     },
     {
      "q": "q1",
-     "text": "精選摘要 產業 Top 5 · 候選 10／完整 50（FAKE）⚠ 過期 3 天",
+     "text": "查詢摘要 FAKE-0001 FAKE 示意公司 · 類型 股票⚠ 過期 3 天",
      "top": 289.2,
      "bottom": 349.0,
      "left": 27.4,
@@ -4929,34 +4913,19 @@
     "qa_top": 284.2
    },
    "last_content_bottom": 502.1,
-   "card_heights": [
-    166,
-    166
-   ],
-   "expanders": [
-    {
-     "title": "keyboard_arrow_right 選股條件（收合）",
-     "open": false
-    }
-   ],
+   "card_heights": [],
+   "expanders": [],
    "p2": {
     "onebrain": {
-     "top": 788.3,
-     "bottom": 865.1,
+     "top": 819.4,
+     "bottom": 896.1,
      "left": 14.4,
      "right": 375.6,
      "height": 76.8,
      "width": 361.2
     },
     "slot": null,
-    "grid": {
-     "top": 546.2,
-     "bottom": 712.3,
-     "left": 14.4,
-     "right": 375.6,
-     "height": 166.1,
-     "width": 361.2
-    },
+    "grid": null,
     "slot_graphics": 0,
     "slot_text": null,
     "spec_text": null,
@@ -4990,22 +4959,29 @@
       "即時查一檔"
      ],
      "checked_count": 1,
-     "checked_index": 0
+     "checked_index": 1
     },
     "mode_content": {
-     "curated": true,
-     "lookup": false
+     "curated": false,
+     "lookup": true
     },
     "font_sizes": {
      "q1": 16,
      "ctx": 12.48
     },
     "account": null,
-    "snapshot_labels": [],
-    "first_block_after_l1_top": 546.2,
+    "snapshot_labels": [
+     "基本面",
+     "估值",
+     "籌碼",
+     "趨勢",
+     "產業",
+     "市場環境"
+    ],
+    "first_block_after_l1_top": 819.4,
     "risk_line_height": null,
-    "scroll_end_bottom": 763.8,
-    "nav_margin_after_risk": 244.8
+    "scroll_end_bottom": 763.9,
+    "nav_margin_after_risk": -28.4
    },
    "failures": {},
    "pass": true
@@ -6245,7 +6221,7 @@
     },
     {
      "q": "q1",
-     "text": "精選摘要 🔴 來源目前不可用 FAKE 來源逾時（示意）",
+     "text": "查詢摘要 🔴 來源目前不可用 FAKE 來源逾時（示意）",
      "top": 289.2,
      "bottom": 344.1,
      "left": 27.4,
@@ -6359,35 +6335,20 @@
     "banner_bottom": 17.4,
     "qa_top": 284.2
    },
-   "last_content_bottom": 502.1,
-   "card_heights": [
-    166,
-    166
-   ],
-   "expanders": [
-    {
-     "title": "keyboard_arrow_right 選股條件（收合）",
-     "open": false
-    }
-   ],
+   "last_content_bottom": 502.0,
+   "card_heights": [],
+   "expanders": [],
    "p2": {
     "onebrain": {
-     "top": 802.3,
-     "bottom": 879.1,
+     "top": 871.2,
+     "bottom": 948.0,
      "left": 14.4,
      "right": 375.6,
      "height": 76.8,
      "width": 361.2
     },
     "slot": null,
-    "grid": {
-     "top": 560.6,
-     "bottom": 726.3,
-     "left": 14.4,
-     "right": 375.6,
-     "height": 165.7,
-     "width": 361.2
-    },
+    "grid": null,
     "slot_graphics": 0,
     "slot_text": null,
     "spec_text": null,
@@ -6421,22 +6382,29 @@
       "即時查一檔"
      ],
      "checked_count": 1,
-     "checked_index": 0
+     "checked_index": 1
     },
     "mode_content": {
-     "curated": true,
-     "lookup": false
+     "curated": false,
+     "lookup": true
     },
     "font_sizes": {
      "q1": 16,
      "ctx": 12.48
     },
     "account": null,
-    "snapshot_labels": [],
-    "first_block_after_l1_top": 560.6,
+    "snapshot_labels": [
+     "基本面",
+     "估值",
+     "籌碼",
+     "趨勢",
+     "產業",
+     "市場環境"
+    ],
+    "first_block_after_l1_top": 871.2,
     "risk_line_height": null,
-    "scroll_end_bottom": 763.8,
-    "nav_margin_after_risk": 230.4
+    "scroll_end_bottom": 763.7,
+    "nav_margin_after_risk": -80.2
    },
    "failures": {},
    "pass": true
@@ -7676,7 +7644,7 @@
     },
     {
      "q": "q1",
-     "text": "精選摘要 ⬜ 未評估／資料不足",
+     "text": "查詢摘要 ⬜ 未評估／資料不足",
      "top": 289.2,
      "bottom": 326.0,
      "left": 27.4,
@@ -7790,35 +7758,20 @@
     "banner_bottom": 17.4,
     "qa_top": 284.2
    },
-   "last_content_bottom": 502.2,
-   "card_heights": [
-    143,
-    143
-   ],
-   "expanders": [
-    {
-     "title": "keyboard_arrow_right 選股條件（收合）",
-     "open": false
-    }
-   ],
+   "last_content_bottom": 502.6,
+   "card_heights": [],
+   "expanders": [],
    "p2": {
     "onebrain": {
-     "top": 744.4,
-     "bottom": 821.2,
+     "top": 839.8,
+     "bottom": 916.6,
      "left": 14.4,
      "right": 375.6,
      "height": 76.8,
      "width": 361.2
     },
     "slot": null,
-    "grid": {
-     "top": 525.2,
-     "bottom": 668.4,
-     "left": 14.4,
-     "right": 375.6,
-     "height": 143.2,
-     "width": 361.2
-    },
+    "grid": null,
     "slot_graphics": 0,
     "slot_text": null,
     "spec_text": null,
@@ -7852,22 +7805,29 @@
       "即時查一檔"
      ],
      "checked_count": 1,
-     "checked_index": 0
+     "checked_index": 1
     },
     "mode_content": {
-     "curated": true,
-     "lookup": false
+     "curated": false,
+     "lookup": true
     },
     "font_sizes": {
      "q1": 16,
      "ctx": 12.48
     },
     "account": null,
-    "snapshot_labels": [],
-    "first_block_after_l1_top": 525.2,
+    "snapshot_labels": [
+     "基本面",
+     "估值",
+     "籌碼",
+     "趨勢",
+     "產業",
+     "市場環境"
+    ],
+    "first_block_after_l1_top": 839.8,
     "risk_line_height": null,
-    "scroll_end_bottom": 764.0,
-    "nav_margin_after_risk": 265.8
+    "scroll_end_bottom": 764.3,
+    "nav_margin_after_risk": -48.8
    },
    "failures": {},
    "pass": true
@@ -10755,7 +10715,7 @@
     },
     {
      "q": "q1",
-     "text": "精選摘要 產業 Top 5 · 候選 10／完整 50（FAKE）",
+     "text": "查詢摘要 FAKE-0001 FAKE 示意公司 · 類型 股票",
      "top": 235.3,
      "bottom": 270.3,
      "left": 237,
@@ -10870,34 +10830,19 @@
     "qa_top": 230.3
    },
    "last_content_bottom": 605.9,
-   "card_heights": [
-    100,
-    100
-   ],
-   "expanders": [
-    {
-     "title": "keyboard_arrow_right 選股條件（收合）",
-     "open": false
-    }
-   ],
+   "card_heights": [],
+   "expanders": [],
    "p2": {
     "onebrain": {
-     "top": 605.3,
-     "bottom": 646.9,
+     "top": 597.3,
+     "bottom": 638.9,
      "left": 224,
      "right": 1360,
      "height": 41.6,
      "width": 1136
     },
     "slot": null,
-    "grid": {
-     "top": 440.9,
-     "bottom": 541.3,
-     "left": 224,
-     "right": 1360,
-     "height": 100.5,
-     "width": 1136
-    },
+    "grid": null,
     "slot_graphics": 0,
     "slot_text": null,
     "spec_text": null,
@@ -10931,19 +10876,26 @@
       "即時查一檔"
      ],
      "checked_count": 1,
-     "checked_index": 0
+     "checked_index": 1
     },
     "mode_content": {
-     "curated": true,
-     "lookup": false
+     "curated": false,
+     "lookup": true
     },
     "font_sizes": {
      "q1": 16,
      "ctx": 12.48
     },
     "account": null,
-    "snapshot_labels": [],
-    "first_block_after_l1_top": 440.9,
+    "snapshot_labels": [
+     "基本面",
+     "估值",
+     "籌碼",
+     "趨勢",
+     "產業",
+     "市場環境"
+    ],
+    "first_block_after_l1_top": 609.3,
     "risk_line_height": null,
     "scroll_end_bottom": 867.7,
     "nav_margin_after_risk": null
@@ -12108,7 +12060,7 @@
     },
     {
      "q": "q1",
-     "text": "精選摘要 ⬜ 資料未備",
+     "text": "查詢摘要 ⬜ 資料未備",
      "top": 235.3,
      "bottom": 271.1,
      "left": 237,
@@ -12222,35 +12174,20 @@
     "banner_bottom": 20.7,
     "qa_top": 230.3
    },
-   "last_content_bottom": 606.4,
-   "card_heights": [
-    123,
-    123
-   ],
-   "expanders": [
-    {
-     "title": "keyboard_arrow_right 選股條件（收合）",
-     "open": false
-    }
-   ],
+   "last_content_bottom": 606.7,
+   "card_heights": [],
+   "expanders": [],
    "p2": {
     "onebrain": {
-     "top": 628.8,
-     "bottom": 670.4,
+     "top": 598.1,
+     "bottom": 639.7,
      "left": 224,
      "right": 1360,
      "height": 41.6,
      "width": 1136
     },
     "slot": null,
-    "grid": {
-     "top": 441.6,
-     "bottom": 564.8,
-     "left": 224,
-     "right": 1360,
-     "height": 123.2,
-     "width": 1136
-    },
+    "grid": null,
     "slot_graphics": 0,
     "slot_text": null,
     "spec_text": null,
@@ -12284,21 +12221,28 @@
       "即時查一檔"
      ],
      "checked_count": 1,
-     "checked_index": 0
+     "checked_index": 1
     },
     "mode_content": {
-     "curated": true,
-     "lookup": false
+     "curated": false,
+     "lookup": true
     },
     "font_sizes": {
      "q1": 16,
      "ctx": 12.48
     },
     "account": null,
-    "snapshot_labels": [],
-    "first_block_after_l1_top": 441.6,
+    "snapshot_labels": [
+     "基本面",
+     "估值",
+     "籌碼",
+     "趨勢",
+     "產業",
+     "市場環境"
+    ],
+    "first_block_after_l1_top": 610.1,
     "risk_line_height": null,
-    "scroll_end_bottom": 868.1,
+    "scroll_end_bottom": 868.4,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -13461,7 +13405,7 @@
     },
     {
      "q": "q1",
-     "text": "精選摘要 產業 Top 5 · 候選 10／完整 50（FAKE）⚠ 過期 3 天",
+     "text": "查詢摘要 FAKE-0001 FAKE 示意公司 · 類型 股票⚠ 過期 3 天",
      "top": 235.3,
      "bottom": 271.1,
      "left": 237,
@@ -13576,34 +13520,19 @@
     "qa_top": 230.3
    },
    "last_content_bottom": 606.4,
-   "card_heights": [
-    123,
-    123
-   ],
-   "expanders": [
-    {
-     "title": "keyboard_arrow_right 選股條件（收合）",
-     "open": false
-    }
-   ],
+   "card_heights": [],
+   "expanders": [],
    "p2": {
     "onebrain": {
-     "top": 628.8,
-     "bottom": 670.4,
+     "top": 619.8,
+     "bottom": 661.4,
      "left": 224,
      "right": 1360,
      "height": 41.6,
      "width": 1136
     },
     "slot": null,
-    "grid": {
-     "top": 441.6,
-     "bottom": 564.8,
-     "left": 224,
-     "right": 1360,
-     "height": 123.2,
-     "width": 1136
-    },
+    "grid": null,
     "slot_graphics": 0,
     "slot_text": null,
     "spec_text": null,
@@ -13637,21 +13566,28 @@
       "即時查一檔"
      ],
      "checked_count": 1,
-     "checked_index": 0
+     "checked_index": 1
     },
     "mode_content": {
-     "curated": true,
-     "lookup": false
+     "curated": false,
+     "lookup": true
     },
     "font_sizes": {
      "q1": 16,
      "ctx": 12.48
     },
     "account": null,
-    "snapshot_labels": [],
-    "first_block_after_l1_top": 441.6,
+    "snapshot_labels": [
+     "基本面",
+     "估值",
+     "籌碼",
+     "趨勢",
+     "產業",
+     "市場環境"
+    ],
+    "first_block_after_l1_top": 631.8,
     "risk_line_height": null,
-    "scroll_end_bottom": 868.1,
+    "scroll_end_bottom": 868.2,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -14814,7 +14750,7 @@
     },
     {
      "q": "q1",
-     "text": "精選摘要 🔴 來源目前不可用 FAKE 來源逾時（示意）",
+     "text": "查詢摘要 🔴 來源目前不可用 FAKE 來源逾時（示意）",
      "top": 235.3,
      "bottom": 290.2,
      "left": 237,
@@ -14928,35 +14864,20 @@
     "banner_bottom": 20.7,
     "qa_top": 230.3
    },
-   "last_content_bottom": 606.0,
-   "card_heights": [
-    146,
-    146
-   ],
-   "expanders": [
-    {
-     "title": "keyboard_arrow_right 選股條件（收合）",
-     "open": false
-    }
-   ],
+   "last_content_bottom": 606.6,
+   "card_heights": [],
+   "expanders": [],
    "p2": {
     "onebrain": {
-     "top": 670.4,
-     "bottom": 712.0,
+     "top": 639,
+     "bottom": 680.6,
      "left": 224,
      "right": 1360,
      "height": 41.6,
      "width": 1136
     },
     "slot": null,
-    "grid": {
-     "top": 460.8,
-     "bottom": 606.4,
-     "left": 224,
-     "right": 1360,
-     "height": 145.7,
-     "width": 1136
-    },
+    "grid": null,
     "slot_graphics": 0,
     "slot_text": null,
     "spec_text": null,
@@ -14990,21 +14911,28 @@
       "即時查一檔"
      ],
      "checked_count": 1,
-     "checked_index": 0
+     "checked_index": 1
     },
     "mode_content": {
-     "curated": true,
-     "lookup": false
+     "curated": false,
+     "lookup": true
     },
     "font_sizes": {
      "q1": 16,
      "ctx": 12.48
     },
     "account": null,
-    "snapshot_labels": [],
-    "first_block_after_l1_top": 460.8,
+    "snapshot_labels": [
+     "基本面",
+     "估值",
+     "籌碼",
+     "趨勢",
+     "產業",
+     "市場環境"
+    ],
+    "first_block_after_l1_top": 651,
     "risk_line_height": null,
-    "scroll_end_bottom": 867.8,
+    "scroll_end_bottom": 868.3,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -16167,7 +16095,7 @@
     },
     {
      "q": "q1",
-     "text": "精選摘要 ⬜ 未評估／資料不足",
+     "text": "查詢摘要 ⬜ 未評估／資料不足",
      "top": 235.3,
      "bottom": 272.1,
      "left": 237,
@@ -16282,34 +16210,19 @@
     "qa_top": 230.3
    },
    "last_content_bottom": 606.4,
-   "card_heights": [
-    123,
-    123
-   ],
-   "expanders": [
-    {
-     "title": "keyboard_arrow_right 選股條件（收合）",
-     "open": false
-    }
-   ],
+   "card_heights": [],
+   "expanders": [],
    "p2": {
     "onebrain": {
-     "top": 629.8,
-     "bottom": 671.4,
+     "top": 622.8,
+     "bottom": 664.4,
      "left": 224,
      "right": 1360,
      "height": 41.6,
      "width": 1136
     },
     "slot": null,
-    "grid": {
-     "top": 442.6,
-     "bottom": 565.8,
-     "left": 224,
-     "right": 1360,
-     "height": 123.2,
-     "width": 1136
-    },
+    "grid": null,
     "slot_graphics": 0,
     "slot_text": null,
     "spec_text": null,
@@ -16343,21 +16256,28 @@
       "即時查一檔"
      ],
      "checked_count": 1,
-     "checked_index": 0
+     "checked_index": 1
     },
     "mode_content": {
-     "curated": true,
-     "lookup": false
+     "curated": false,
+     "lookup": true
     },
     "font_sizes": {
      "q1": 16,
      "ctx": 12.48
     },
     "account": null,
-    "snapshot_labels": [],
-    "first_block_after_l1_top": 442.6,
+    "snapshot_labels": [
+     "基本面",
+     "估值",
+     "籌碼",
+     "趨勢",
+     "產業",
+     "市場環境"
+    ],
+    "first_block_after_l1_top": 634.8,
     "risk_line_height": null,
-    "scroll_end_bottom": 868.1,
+    "scroll_end_bottom": 868.2,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -19270,7 +19190,7 @@
     },
     {
      "q": "q1",
-     "text": "精選摘要 產業 Top 5 · 候選 10／完整 50（FAKE）",
+     "text": "查詢摘要 FAKE-0001 FAKE 示意公司 · 類型 股票",
      "top": 235.3,
      "bottom": 270.3,
      "left": 237,
@@ -19385,34 +19305,19 @@
     "qa_top": 230.3
    },
    "last_content_bottom": 605.9,
-   "card_heights": [
-    100,
-    100
-   ],
-   "expanders": [
-    {
-     "title": "keyboard_arrow_right 選股條件（收合）",
-     "open": false
-    }
-   ],
+   "card_heights": [],
+   "expanders": [],
    "p2": {
     "onebrain": {
-     "top": 605.3,
-     "bottom": 646.9,
+     "top": 597.3,
+     "bottom": 638.9,
      "left": 224,
      "right": 1200,
      "height": 41.6,
      "width": 976
     },
     "slot": null,
-    "grid": {
-     "top": 440.9,
-     "bottom": 541.3,
-     "left": 224,
-     "right": 1200,
-     "height": 100.5,
-     "width": 976
-    },
+    "grid": null,
     "slot_graphics": 0,
     "slot_text": null,
     "spec_text": null,
@@ -19446,19 +19351,26 @@
       "即時查一檔"
      ],
      "checked_count": 1,
-     "checked_index": 0
+     "checked_index": 1
     },
     "mode_content": {
-     "curated": true,
-     "lookup": false
+     "curated": false,
+     "lookup": true
     },
     "font_sizes": {
      "q1": 16,
      "ctx": 12.48
     },
     "account": null,
-    "snapshot_labels": [],
-    "first_block_after_l1_top": 440.9,
+    "snapshot_labels": [
+     "基本面",
+     "估值",
+     "籌碼",
+     "趨勢",
+     "產業",
+     "市場環境"
+    ],
+    "first_block_after_l1_top": 609.3,
     "risk_line_height": null,
     "scroll_end_bottom": 867.7,
     "nav_margin_after_risk": null
@@ -20623,7 +20535,7 @@
     },
     {
      "q": "q1",
-     "text": "精選摘要 ⬜ 資料未備",
+     "text": "查詢摘要 ⬜ 資料未備",
      "top": 235.3,
      "bottom": 271.1,
      "left": 237,
@@ -20738,34 +20650,19 @@
     "qa_top": 230.3
    },
    "last_content_bottom": 606.4,
-   "card_heights": [
-    123,
-    123
-   ],
-   "expanders": [
-    {
-     "title": "keyboard_arrow_right 選股條件（收合）",
-     "open": false
-    }
-   ],
+   "card_heights": [],
+   "expanders": [],
    "p2": {
     "onebrain": {
-     "top": 628.8,
-     "bottom": 670.4,
+     "top": 619.8,
+     "bottom": 661.4,
      "left": 224,
      "right": 1200,
      "height": 41.6,
      "width": 976
     },
     "slot": null,
-    "grid": {
-     "top": 441.6,
-     "bottom": 564.8,
-     "left": 224,
-     "right": 1200,
-     "height": 123.2,
-     "width": 976
-    },
+    "grid": null,
     "slot_graphics": 0,
     "slot_text": null,
     "spec_text": null,
@@ -20799,21 +20696,28 @@
       "即時查一檔"
      ],
      "checked_count": 1,
-     "checked_index": 0
+     "checked_index": 1
     },
     "mode_content": {
-     "curated": true,
-     "lookup": false
+     "curated": false,
+     "lookup": true
     },
     "font_sizes": {
      "q1": 16,
      "ctx": 12.48
     },
     "account": null,
-    "snapshot_labels": [],
-    "first_block_after_l1_top": 441.6,
+    "snapshot_labels": [
+     "基本面",
+     "估值",
+     "籌碼",
+     "趨勢",
+     "產業",
+     "市場環境"
+    ],
+    "first_block_after_l1_top": 631.8,
     "risk_line_height": null,
-    "scroll_end_bottom": 868.1,
+    "scroll_end_bottom": 868.2,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -21976,7 +21880,7 @@
     },
     {
      "q": "q1",
-     "text": "精選摘要 產業 Top 5 · 候選 10／完整 50（FAKE）⚠ 過期 3 天",
+     "text": "查詢摘要 FAKE-0001 FAKE 示意公司 · 類型 股票⚠ 過期 3 天",
      "top": 235.3,
      "bottom": 271.1,
      "left": 237,
@@ -22091,34 +21995,19 @@
     "qa_top": 230.3
    },
    "last_content_bottom": 606.4,
-   "card_heights": [
-    123,
-    123
-   ],
-   "expanders": [
-    {
-     "title": "keyboard_arrow_right 選股條件（收合）",
-     "open": false
-    }
-   ],
+   "card_heights": [],
+   "expanders": [],
    "p2": {
     "onebrain": {
-     "top": 628.8,
-     "bottom": 670.4,
+     "top": 619.8,
+     "bottom": 661.4,
      "left": 224,
      "right": 1200,
      "height": 41.6,
      "width": 976
     },
     "slot": null,
-    "grid": {
-     "top": 441.6,
-     "bottom": 564.8,
-     "left": 224,
-     "right": 1200,
-     "height": 123.2,
-     "width": 976
-    },
+    "grid": null,
     "slot_graphics": 0,
     "slot_text": null,
     "spec_text": null,
@@ -22152,21 +22041,28 @@
       "即時查一檔"
      ],
      "checked_count": 1,
-     "checked_index": 0
+     "checked_index": 1
     },
     "mode_content": {
-     "curated": true,
-     "lookup": false
+     "curated": false,
+     "lookup": true
     },
     "font_sizes": {
      "q1": 16,
      "ctx": 12.48
     },
     "account": null,
-    "snapshot_labels": [],
-    "first_block_after_l1_top": 441.6,
+    "snapshot_labels": [
+     "基本面",
+     "估值",
+     "籌碼",
+     "趨勢",
+     "產業",
+     "市場環境"
+    ],
+    "first_block_after_l1_top": 631.8,
     "risk_line_height": null,
-    "scroll_end_bottom": 868.1,
+    "scroll_end_bottom": 868.2,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -23329,7 +23225,7 @@
     },
     {
      "q": "q1",
-     "text": "精選摘要 🔴 來源目前不可用 FAKE 來源逾時（示意）",
+     "text": "查詢摘要 🔴 來源目前不可用 FAKE 來源逾時（示意）",
      "top": 235.3,
      "bottom": 290.2,
      "left": 237,
@@ -23443,35 +23339,20 @@
     "banner_bottom": 20.7,
     "qa_top": 230.3
    },
-   "last_content_bottom": 606.0,
-   "card_heights": [
-    146,
-    146
-   ],
-   "expanders": [
-    {
-     "title": "keyboard_arrow_right 選股條件（收合）",
-     "open": false
-    }
-   ],
+   "last_content_bottom": 606.6,
+   "card_heights": [],
+   "expanders": [],
    "p2": {
     "onebrain": {
-     "top": 670.4,
-     "bottom": 712.0,
+     "top": 639,
+     "bottom": 680.6,
      "left": 224,
      "right": 1200,
      "height": 41.6,
      "width": 976
     },
     "slot": null,
-    "grid": {
-     "top": 460.8,
-     "bottom": 606.4,
-     "left": 224,
-     "right": 1200,
-     "height": 145.7,
-     "width": 976
-    },
+    "grid": null,
     "slot_graphics": 0,
     "slot_text": null,
     "spec_text": null,
@@ -23505,21 +23386,28 @@
       "即時查一檔"
      ],
      "checked_count": 1,
-     "checked_index": 0
+     "checked_index": 1
     },
     "mode_content": {
-     "curated": true,
-     "lookup": false
+     "curated": false,
+     "lookup": true
     },
     "font_sizes": {
      "q1": 16,
      "ctx": 12.48
     },
     "account": null,
-    "snapshot_labels": [],
-    "first_block_after_l1_top": 460.8,
+    "snapshot_labels": [
+     "基本面",
+     "估值",
+     "籌碼",
+     "趨勢",
+     "產業",
+     "市場環境"
+    ],
+    "first_block_after_l1_top": 651,
     "risk_line_height": null,
-    "scroll_end_bottom": 867.8,
+    "scroll_end_bottom": 868.3,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -24682,7 +24570,7 @@
     },
     {
      "q": "q1",
-     "text": "精選摘要 ⬜ 未評估／資料不足",
+     "text": "查詢摘要 ⬜ 未評估／資料不足",
      "top": 235.3,
      "bottom": 272.1,
      "left": 237,
@@ -24797,34 +24685,19 @@
     "qa_top": 230.3
    },
    "last_content_bottom": 606.4,
-   "card_heights": [
-    123,
-    123
-   ],
-   "expanders": [
-    {
-     "title": "keyboard_arrow_right 選股條件（收合）",
-     "open": false
-    }
-   ],
+   "card_heights": [],
+   "expanders": [],
    "p2": {
     "onebrain": {
-     "top": 629.8,
-     "bottom": 671.4,
+     "top": 622.8,
+     "bottom": 664.4,
      "left": 224,
      "right": 1200,
      "height": 41.6,
      "width": 976
     },
     "slot": null,
-    "grid": {
-     "top": 442.6,
-     "bottom": 565.8,
-     "left": 224,
-     "right": 1200,
-     "height": 123.2,
-     "width": 976
-    },
+    "grid": null,
     "slot_graphics": 0,
     "slot_text": null,
     "spec_text": null,
@@ -24858,21 +24731,28 @@
       "即時查一檔"
      ],
      "checked_count": 1,
-     "checked_index": 0
+     "checked_index": 1
     },
     "mode_content": {
-     "curated": true,
-     "lookup": false
+     "curated": false,
+     "lookup": true
     },
     "font_sizes": {
      "q1": 16,
      "ctx": 12.48
     },
     "account": null,
-    "snapshot_labels": [],
-    "first_block_after_l1_top": 442.6,
+    "snapshot_labels": [
+     "基本面",
+     "估值",
+     "籌碼",
+     "趨勢",
+     "產業",
+     "市場環境"
+    ],
+    "first_block_after_l1_top": 634.8,
     "risk_line_height": null,
-    "scroll_end_bottom": 868.1,
+    "scroll_end_bottom": 868.2,
     "nav_margin_after_risk": null
    },
    "failures": {},
