@@ -27,16 +27,20 @@ CSS = """
   overflow-wrap:anywhere}
 .ui2-card__title{font-size:.85rem;opacity:.8}
 .ui2-card__value{font-size:1.25rem;font-weight:700;margin:2px 0;line-height:1.3}
-.ui2-card__value--blank{opacity:.5}
+.ui2-card__value--blank{opacity:.7}   /* R6-UI-S1：.5 對明亮底 2.98:1 < 4.5（量測）→ .7 */
 .ui2-card__chips{display:flex;flex-wrap:wrap;gap:4px;margin:2px 0}
 .ui2-card__detail,.ui2-row__detail{font-size:.8rem;opacity:.75}
 .ui2-chip{display:inline-block;border:1px solid currentColor;border-radius:999px;padding:1px 8px;
   font-size:.78rem;line-height:1.5;background:rgba(128,128,128,.08)}
-/* 文字色對深色底 #0e1117（.streamlit/config.toml backgroundColor）與疊 tint 後皆 ≥4.5:1（Visual Fidelity Gate V8；
+/* 文字色對背景與疊 tint 後皆 ≥4.5:1（Visual Fidelity Gate V8；
    tests/test_ui2_chip_contrast.py 解析本檔強制）。tint 的 rgba 沿用原色相，不隨文字色改。 */
-.ui2-chip--positive{color:#3fb950;background:rgba(26,127,55,.12)}
-.ui2-chip--warning{color:#d29922;background:rgba(183,121,31,.14)}
-.ui2-chip--danger{color:#ff7b72;background:rgba(198,40,40,.12);font-weight:600}
+.ui2-chip--positive{color:#166534;background:rgba(26,127,55,.12)}
+.ui2-chip--warning{color:#92400e;background:rgba(183,121,31,.14)}
+.ui2-chip--danger{color:#991b1b;background:rgba(198,40,40,.12);font-weight:600}
+/* R6-UI-S1：以上為明亮預設（對 #F5F7FA／#FFFFFF 疊 tint 後 ≥4.5:1）；暗色（`ui2_dark` 開）沿用原深色驗證值（對 #0D1420／#162233）。 */
+.stApp:has(.st-key-ui2_dark input:checked) .ui2-chip--positive{color:#3fb950}
+.stApp:has(.st-key-ui2_dark input:checked) .ui2-chip--warning{color:#d29922}
+.stApp:has(.st-key-ui2_dark input:checked) .ui2-chip--danger{color:#ff7b72}
 .ui2-chip--neutral{opacity:.85}
 /* 三語意軸的第二載體（樣式；字樣本身已互斥）：資料語意＝實線、判定結果＝雙線、capability＝虛線 */
 .ui2-chip--axis-data{border-style:solid}
@@ -56,7 +60,7 @@ CSS = """
 .ui2-row__value{font-weight:600}
 .ui2-ctawrap{margin:2px 0 0 0}
 .ui2-cta{display:inline-block;border:2px solid currentColor;border-radius:8px;padding:6px 14px;font-weight:700}
-.ui2-cta--disabled{opacity:.5;border-style:dashed}
+.ui2-cta--disabled{opacity:.7;border-style:dashed}   /* R6-UI-S1：.5 對明亮底 2.98:1 < 4.5（量測）→ .7；仍以虛線＋aria-disabled＋原因文字表達不可用 */
 /* A11Y-D1（GPT §B 三項最小修）：disabled CTA 不得顯示可點擊的手形游標。Streamlit 對 `button:not(:disabled)` 設 cursor:pointer，
    CTA 被包在 st.markdown 內仍繼承到；用 `.ui2-ctawrap .ui2-cta.ui2-cta--disabled`（3 class）壓過它。行為不變（仍無點擊效果、aria-disabled）。 */
 .ui2-ctawrap .ui2-cta.ui2-cta--disabled{cursor:not-allowed}
@@ -64,54 +68,96 @@ CSS = """
 .ui2-section-title{font-weight:700;margin:12px 0 2px 0}
 @media (max-width:640px){.ui2-pagetitle{font-size:1.2rem}.ui2-card__value{font-size:1.1rem}}
 
-/* ── DEC-146 頂部兩列導覽（桌機＝手機同一份 DOM；⛔ 左 rail、⛔ Drawer、⛔ JS）──
-   第一列（.ui2-top1）＝Active Sheet／帳號入口狀態（Capability `⬜ 尚未提供`，非互動）；第二列＝五頁 radiogroup。
-   fixed 在視窗頂端；內容以 `.block-container` 的 padding-top 讓出同高（--ui2-nav-h：桌機 28＋44＋1px；手機第一列 40px 兩行→ 85px）。
-   手機：第二列在**自身容器內**橫向捲動（overflow-x:auto；頁面本身 ⛔ 水平捲動），第 5 項（🗂 資料）可觸控滑動／Tab／方向鍵到達；
-   桌機：五項平分寬度全可見。選中態＝`● ` 符號＋粗體＋底線＋原生 radio checked（顏色不是唯一載體）。
-   選擇器不依賴 Streamlit 內部 class（1.56＝BaseWeb `data-baseweb`、1.59＝react-aria `stRadioOption`，兩代 DOM 不同）：
-   只用 `.st-key-ui2_nav`（container key）＋ `[role=radiogroup] > label` ＋ `input:checked`。 */
-:root{--ui2-nav-bg:#161b22;--ui2-nav-fg:#e6edf3;--ui2-nav-h:73px}
-.st-key-ui2_nav{position:fixed;top:0;left:0;right:0;z-index:999995;margin:0 !important;padding:0 !important;gap:0 !important;
-  box-sizing:border-box;background:var(--ui2-nav-bg);color:var(--ui2-nav-fg);border-bottom:1px solid rgba(128,128,128,.45);
+/* ── R6-UI-S1 導覽與主題（客戶核准 #1199 c7471280909；取代 DEC-142/146 頂部兩列、⛔ JS 仍成立）──
+   桌機（≥769px）：左側固定五頁導覽（200px；可收合為 64px，收合＝原生 st.toggle `ui2_nav_collapsed`＋`:has(input:checked)`）；
+   頂端細狀態列（Active Sheet／資料模式標示／帳號占位＋暗色切換）在導覽右側。
+   手機（≤768px）：頂端狀態列（40px 兩行）＋其下五格導覽（候選 F：flex:1 1 0 等寬、圖示保留、文字自然折行；**無橫向捲動**，320px 可用）。
+   主題：明亮預設；暗色＝原生 st.toggle `ui2_dark`（session 記憶；⛔ 新外部儲存／JS／cookie；重新整理後回明亮預設）。
+   選擇器只用 container key（`st-key-ui2_*`）＋ `[role=radiogroup] > label` ＋ `input:checked`（不依賴 Streamlit 內部 class）。
+   選中態＝`● ` 符號＋粗體＋底線／左邊線＋原生 radio checked（顏色不是唯一載體）。 */
+:root{--ui2-status-h:28px;--ui2-nav-h:28px;--ui2-rail-w:200px}
+.stApp{--ui2-bg:#F5F7FA;--ui2-panel:#FFFFFF;--ui2-fg:#172B45;--ui2-fg2:#586A82;--ui2-accent:#1E3A5F;--ui2-link:#2563EB;--ui2-line:#E2E8F0;
+  --ui2-nav-bg:#FFFFFF;--ui2-nav-fg:#172B45;--ui2-nav-line:#CBD5E1;
+  --ui2-up:#C62828;--ui2-down:#15803D;--ui2-k-up:#C62828;--ui2-k-down:#15803D;--ui2-k-flat:#586A82;--ui2-warn:#B45309;--ui2-err:#B91C1C;--ui2-unk:#586A82}
+.stApp:has(.st-key-ui2_dark input:checked){--ui2-bg:#0D1420;--ui2-panel:#162233;--ui2-fg:#E8EEF6;--ui2-fg2:#9CAFC4;--ui2-accent:#60A5FA;--ui2-link:#60A5FA;--ui2-line:#2A3B52;
+  --ui2-nav-bg:#162233;--ui2-nav-fg:#E8EEF6;--ui2-nav-line:#2A3B52;
+  --ui2-up:#FF7B7B;--ui2-down:#4ADE80;--ui2-k-up:#ef5564;--ui2-k-down:#25be87;--ui2-k-flat:#9aaec0;--ui2-warn:#FBBF24;--ui2-err:#FF7B7B;--ui2-unk:#9CAFC4}
+.stApp,[data-testid="stAppViewContainer"]{background:var(--ui2-bg) !important;color:var(--ui2-fg)}
+[data-testid="stHeader"]{background:transparent !important}
+.stApp [data-testid="stMarkdownContainer"],.stApp [data-testid="stMarkdownContainer"] :is(p,li,h1,h2,h3,h4,h5,h6,td,th,strong,em),
+.stApp [data-testid="stWidgetLabel"],.stApp [data-testid="stWidgetLabel"] p{color:var(--ui2-fg)}
+.st-key-ui2_status{position:fixed;top:0;left:var(--ui2-rail-w);right:0;width:auto !important;height:var(--ui2-status-h);z-index:999995;box-sizing:border-box;margin:0 !important;
+  padding:0 !important;gap:0 !important;display:flex !important;flex-direction:row !important;align-items:center;flex-wrap:nowrap;
+  background:var(--ui2-nav-bg);color:var(--ui2-nav-fg);border-bottom:1px solid var(--ui2-nav-line);
   padding-left:env(safe-area-inset-left,0px) !important;padding-right:env(safe-area-inset-right,0px) !important}
-.st-key-ui2_nav>*,.st-key-ui2_nav [data-testid="stRadio"]{width:100% !important;max-width:none !important;margin:0 !important;padding:0 !important}
-.st-key-ui2_nav [data-testid="stWidgetLabel"]{display:none}
-.st-key-ui2_nav [data-testid="stMarkdownContainer"]{margin:0 !important}   /* Streamlit 預設 margin-bottom:-1rem 會把第一列壓扁成 12px */
-.ui2-top1{display:flex;justify-content:space-between;align-items:center;gap:0 8px;height:28px;box-sizing:border-box;padding:0 12px;
+.st-key-ui2_status>*{width:auto !important;max-width:none !important;margin:0 !important;padding:0 !important}
+.st-key-ui2_status>*:first-child{flex:1 1 auto;min-width:0}
+.st-key-ui2_status>*:not(:first-child){flex:0 0 auto;padding-right:10px !important}
+.st-key-ui2_status [data-testid="stMarkdownContainer"],.st-key-ui2_nav [data-testid="stMarkdownContainer"]{margin:0 !important}   /* Streamlit 預設 margin-bottom:-1rem 會把列壓扁 */
+.st-key-ui2_status [data-testid="stMarkdownContainer"] p{margin:0}
+.ui2-top1{display:flex;justify-content:space-between;align-items:center;gap:0 8px;height:var(--ui2-status-h);box-sizing:border-box;padding:0 12px;
   font-size:.75rem;line-height:1.2;overflow:hidden}
 .ui2-top1__item{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;min-width:0}
 .ui2-top1 .ui2-chip{font-size:.7rem;line-height:1.3;padding:0 6px}
-/* 資料模式標示（併入第一列；沿用 .ui2-banner 的 role=note 與文字契約）：單行、不折行、不截斷 */
+/* 資料模式標示（併入狀態列；沿用 .ui2-banner 的 role=note 與文字契約）：單行、不折行、不截斷 */
 .ui2-top1__mode{display:inline-flex;align-items:center;min-width:0;flex:0 1 auto}
 .ui2-top1 .ui2-banner{border:0;border-radius:0;padding:0;margin:0;background:none;font-size:.75rem;line-height:1.2;white-space:nowrap}
 .ui2-top1 .ui2-banner__note{font-size:.7rem}
-@media (max-width:768px){   /* 手機：第一列固定兩行（標示一行、Sheet／帳號一行），高度固定、導覽讓位同步加高 */
-  .ui2-top1{flex-wrap:wrap;height:40px;align-content:center;gap:2px 8px}
-  .ui2-top1__mode{order:-1;flex:1 0 100%}
-  :root{--ui2-nav-h:85px}
-}
-@media (max-width:359px){.ui2-top1 .ui2-banner{font-size:.68rem}.ui2-top1 .ui2-banner__note{font-size:.64rem}}
-.st-key-ui2_nav [role="radiogroup"]{display:flex !important;flex-wrap:nowrap !important;gap:0 !important;width:100%;margin:0;
-  align-items:stretch !important;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:none;scroll-padding-inline:5.5rem}   /* 方向鍵／Tab 聚焦（input 在 label 左端）時連同整個 label 捲入視野 */
-.st-key-ui2_nav [role="radiogroup"]::-webkit-scrollbar{display:none}
-/* position:relative：Streamlit 的視覺隱藏 radio（絕對定位 1px）才會錨在各自的 label 而非固定導覽左緣；否則方向鍵／Tab 聚焦時瀏覽器不會把該項捲入視野 */
-.st-key-ui2_nav [role="radiogroup"]>label{position:relative;flex:1 0 auto;margin:0 !important;cursor:pointer;height:44px;box-sizing:border-box;
-  display:flex !important;align-items:center;justify-content:center;border:0 solid transparent;border-bottom-width:3px;padding:0 14px}
-.st-key-ui2_nav [role="radiogroup"]>label div:not(:empty){display:flex;align-items:center;justify-content:inherit;
-  width:100%;min-width:0;margin:0}
-.st-key-ui2_nav [role="radiogroup"]>label *:has(>div:empty):not(:has(p)){display:none !important}   /* 隱藏圓點：當前頁改用符號＋粗體＋底線 */
-.st-key-ui2_nav [role="radiogroup"]>label p{margin:0;font-size:.85rem;line-height:1.2;white-space:nowrap}
-.st-key-ui2_nav [role="radiogroup"]>label:has(input:checked){font-weight:700;border-bottom-color:currentColor}
+.st-key-ui2_status [data-testid="stToggle"] label,.st-key-ui2_status label{min-height:0;margin:0;font-size:.75rem;white-space:nowrap}
+.st-key-ui2_status [data-testid="stWidgetLabel"] p{font-size:.75rem;color:var(--ui2-nav-fg)}
+.st-key-ui2_nav{position:fixed;top:0;left:0;bottom:0;width:var(--ui2-rail-w);z-index:999996;margin:0 !important;padding:0 !important;gap:0 !important;
+  box-sizing:border-box;background:var(--ui2-nav-bg);color:var(--ui2-nav-fg);border-right:1px solid var(--ui2-nav-line);
+  display:flex !important;flex-direction:column;overflow:hidden auto;padding-left:env(safe-area-inset-left,0px) !important}
+.st-key-ui2_nav>*,.st-key-ui2_nav [data-testid="stRadio"]{width:100% !important;max-width:none !important;margin:0 !important;padding:0 !important}
+.st-key-ui2_nav [data-testid="stWidgetLabel"]{display:none}
+.st-key-ui2_nav [role="radiogroup"]{display:flex !important;flex-direction:column;flex-wrap:nowrap !important;gap:0 !important;width:100%;margin:0;align-items:stretch !important;padding-top:8px}
+/* position:relative：Streamlit 的視覺隱藏 radio（絕對定位 1px）才會錨在各自的 label，方向鍵／Tab 聚焦時瀏覽器才不會把整個導覽捲位 */
+.st-key-ui2_nav [role="radiogroup"]>label{position:relative;margin:0 !important;cursor:pointer;height:44px;box-sizing:border-box;
+  display:flex !important;align-items:center;justify-content:flex-start;border:0 solid transparent;border-left-width:3px;padding:0 14px}
+.st-key-ui2_nav [role="radiogroup"]>label div:not(:empty){display:flex;align-items:center;justify-content:inherit;width:100%;min-width:0;margin:0}
+.st-key-ui2_nav [role="radiogroup"]>label *:has(>div:empty):not(:has(p)){display:none !important}   /* 隱藏圓點：當前頁改用符號＋粗體＋邊線 */
+.st-key-ui2_nav [role="radiogroup"]>label p{margin:0;font-size:.9rem;line-height:1.2;white-space:nowrap;color:var(--ui2-nav-fg)}
+.st-key-ui2_nav [role="radiogroup"]>label:has(input:checked){font-weight:700;border-left-color:var(--ui2-accent);background:var(--ui2-bg)}
 .st-key-ui2_nav [role="radiogroup"]>label:has(input:checked) p::before{content:"● ";font-size:.7em}
 .st-key-ui2_nav [role="radiogroup"]>label:has(input:focus-visible){outline:2px solid currentColor;outline-offset:-2px}
-@media (min-width:769px){
-  .st-key-ui2_nav [role="radiogroup"]>label{flex:1 1 0;min-width:0}
+.st-key-ui2_nav>*:last-child{margin-top:auto !important}
+.st-key-ui2_navtools{padding:8px 12px !important}
+.st-key-ui2_navtools label p{font-size:.78rem;color:var(--ui2-nav-fg)}
+.stApp:has(.st-key-ui2_nav_collapsed input:checked){--ui2-rail-w:64px}
+.stApp:has(.st-key-ui2_nav_collapsed input:checked) .st-key-ui2_nav [role="radiogroup"]>label{padding:0;justify-content:center}
+.stApp:has(.st-key-ui2_nav_collapsed input:checked) .st-key-ui2_nav [role="radiogroup"]>label p{font-size:0;line-height:0}
+.stApp:has(.st-key-ui2_nav_collapsed input:checked) .st-key-ui2_nav [role="radiogroup"]>label p::first-letter{font-size:1.3rem;line-height:1.2}
+.stApp:has(.st-key-ui2_nav_collapsed input:checked) .st-key-ui2_nav [role="radiogroup"]>label p::before{content:none !important}
+.stApp:has(.st-key-ui2_nav_collapsed input:checked) .st-key-ui2_navtools label p{font-size:0}
+/* 狀態列 container 是第二個 fixed 容器：其 0 高的外層包裝在 Streamlit 的 1rem 元素間距上再多佔 1rem（導覽那個已由下方 -2rem 扣掉）→ 以負 margin 扣回 */
+*:has(>.st-key-ui2_status){margin-top:-1rem !important}
+.block-container{padding-top:calc(var(--ui2-nav-h) + .25rem - 2rem) !important;padding-left:calc(var(--ui2-rail-w) + 1.5rem) !important}
+@media (max-width:768px){
+  :root{--ui2-status-h:40px;--ui2-nav-h:85px;--ui2-rail-w:0px}
+  .stApp:has(.st-key-ui2_nav_collapsed input:checked){--ui2-rail-w:0px}
+  .ui2-top1{flex-wrap:wrap;align-content:center;gap:2px 8px;padding-right:48px}
+  /* 暗色切換：手機貼狀態列右緣、整列高（觸控 ≥44 寬×40 高）；文字標籤視覺隱藏（仍在無障礙樹），只留開關 */
+  .st-key-ui2_status>*:not(:first-child){position:absolute;top:0;right:0;bottom:0;width:48px;padding:0 !important;display:flex;align-items:center;justify-content:center}
+  .st-key-ui2_status>*:not(:first-child) [data-testid="stWidgetLabel"] p,.st-key-ui2_status>*:not(:first-child) label>div:last-child{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .ui2-top1__mode{order:-1;flex:1 0 100%}
+  .st-key-ui2_nav{top:var(--ui2-status-h);left:0;right:0;bottom:auto;width:auto;height:45px;border-right:0;border-bottom:1px solid var(--ui2-nav-line);
+    padding-right:env(safe-area-inset-right,0px) !important;overflow:hidden;display:block !important}
+  .st-key-ui2_nav [role="radiogroup"]{flex-direction:row;padding-top:0;overflow:hidden}
+  /* 候選 F（R6 NAV 量測；Chromium＋Streamlit 1.59.2：390/375/360/320 溢出 0、格高 44）：等寬、保留圖示、文字自然折行 */
+  .st-key-ui2_nav [role="radiogroup"]>label{flex:1 1 0;min-width:0;justify-content:center;border-left-width:0;border-bottom-width:3px;padding:0 2px}
+  .st-key-ui2_nav [role="radiogroup"]>label p{white-space:normal;text-align:center;line-height:1.15;overflow-wrap:anywhere;font-size:.8rem}
+  .st-key-ui2_nav [role="radiogroup"]>label:has(input:checked){border-bottom-color:var(--ui2-accent)}
+  .st-key-ui2_navtools{display:none !important}
+  .block-container{padding-left:.9rem !important}
 }
-/* 讓位高度＝導覽高 + 4px − 2rem：導覽 container 在 DOM 最前（Tab 順序最先），其 0 高的外層包裝在 Streamlit 的 1rem 元素間距上多佔 1rem（連同 CSS 注入元素共 2rem），
-   這裡扣回（⛔ 讓第一個內容元素比「導覽高 + 4px」更低；量測見 evidence 的 title.top） */
-@media (prefers-reduced-motion:reduce){.st-key-ui2_nav,.st-key-ui2_nav *{transition:none !important;animation:none !important;scroll-behavior:auto !important}}   /* 1.56（BaseWeb）的 radio 內部元件帶 .2s transition */
-.block-container{padding-top:calc(var(--ui2-nav-h) + .25rem - 2rem) !important}
+/* 中寬桌機（769–1279px，左欄 200px 後內容區 <1080px）：狀態列一行放不下（標示＋說明＋Sheet／帳號＋暗色切換）→ 沿用手機的兩行排法（標示一行、Sheet／帳號一行），高 40px */
+@media (min-width:769px) and (max-width:1279px){
+  :root{--ui2-status-h:40px;--ui2-nav-h:40px}
+  .ui2-top1{flex-wrap:wrap;align-content:center;gap:2px 8px}
+  .ui2-top1__mode{order:-1;flex:1 0 100%}
+}
+@media (max-width:359px){.ui2-top1{padding-left:8px}.ui2-top1 .ui2-banner{font-size:.68rem}.ui2-top1 .ui2-banner__note{font-size:.64rem}}
+@media (prefers-reduced-motion:reduce){.st-key-ui2_nav,.st-key-ui2_nav *,.st-key-ui2_status,.st-key-ui2_status *{transition:none !important;animation:none !important;scroll-behavior:auto !important}}
 @media (max-width:768px){.block-container{padding-bottom:5rem !important}}
 /* 內容底部保留量加上 safe-area（iOS 家的指示條）：僅在瀏覽器支援 env() 時覆寫；Chromium 實測為 0（不變）、iOS 未驗 */
 @supports (padding-bottom:env(safe-area-inset-bottom)){
@@ -222,9 +268,14 @@ CSS = """
 .ui2-kbar__svg{flex:1 1 0;min-width:0;display:block;overflow:visible}
 .ui2-kbar__legend{font-size:.75rem;line-height:1.6;overflow-wrap:anywhere}
 .ui2-kbar__sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 4px 0 0;vertical-align:-1px}
-.ui2-kbar__sw--up{background:#ef5564}
-.ui2-kbar__sw--down{background:#25be87}
-.ui2-kbar__sw--flat{background:#9aaec0}
+.ui2-kbar__sw--up{background:var(--ui2-k-up)}
+.ui2-kbar__sw--down{background:var(--ui2-k-down)}
+.ui2-kbar__sw--flat{background:var(--ui2-k-flat)}
+/* R6-UI-S1：K 棒色在明亮底（原 #25be87／#9aaec0 對 #F5F7FA 僅 2.2:1 < 圖形 3:1）改用 R6 紅漲 #C62828／綠跌 #15803D／平盤灰 #586A82（皆 ≥4.5:1）；
+   暗色沿用原色（對 #0D1420 ≥5.4:1）。以 CSS 覆寫 SVG 呈現屬性（css 優先於 fill／stroke 屬性）；方向語意（DEC-156：收盤＞開盤紅、＜綠、＝灰十字）與 html.py 的 KBAR_COLOR 不動。 */
+.ui2-kbar__c--up line{stroke:var(--ui2-k-up)}.ui2-kbar__c--up rect{fill:var(--ui2-k-up)}
+.ui2-kbar__c--down line{stroke:var(--ui2-k-down)}.ui2-kbar__c--down rect{fill:var(--ui2-k-down)}
+.ui2-kbar__c--flat line{stroke:var(--ui2-k-flat)}.ui2-kbar__c--flat rect{fill:var(--ui2-k-flat)}
 /* 市場頁更新 CTA 列（頂部）：按鈕與原因同列（手機窄時才折行），省去原本獨立一行的原因高度 */
 .ui2-qrow--cta-top .ui2-ctawrap{display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;margin:0}
 .ui2-qrow--cta-top .ui2-cta__reason{margin:0}
@@ -247,6 +298,26 @@ CSS = """
 .ui2-diag__row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid rgba(128,128,128,.2)}
 .ui2-diag__row--sub{padding-left:14px}
 .ui2-diag__group{font-size:.8rem;opacity:.75;padding:6px 0 0 0}
+/* ── R6-UI-S1 原生元件主題（明亮／暗色；只用 `data-testid`＋語意屬性，不依賴 emotion class；`.streamlit/config.toml` 不改） ──
+   `.streamlit/config.toml` 是舊 UI 與 UI2 共用的暗色底；明亮預設時，Streamlit 原生元件（expander／button／輸入／toggle／radio 圓點）要隨 `--ui2-*` 變數。 */
+.stApp [data-testid="stExpander"] details{background:var(--ui2-panel);border:1px solid var(--ui2-line);color:var(--ui2-fg)}
+.stApp [data-testid="stExpander"] summary,.stApp [data-testid="stExpander"] summary:hover,.stApp [data-testid="stExpander"] summary:focus,
+.stApp [data-testid="stExpander"] details[open]>summary{background:var(--ui2-panel) !important;color:var(--ui2-fg) !important}
+.stApp [data-testid="stExpander"] summary *{color:inherit !important}
+.stApp [data-testid="stExpander"] summary:focus-visible{outline:2px solid var(--ui2-link);outline-offset:-2px}
+.stApp [data-testid="stButton"] button,.stApp [data-testid="stDownloadButton"] button{background:var(--ui2-panel);color:var(--ui2-fg);border:1px solid var(--ui2-fg2)}
+.stApp [data-testid="stButton"] button:hover:not(:disabled){border-color:var(--ui2-link);color:var(--ui2-link)}
+.stApp [data-testid="stButton"] button:disabled{opacity:.75}
+.stApp [data-testid="stButton"] button *{color:inherit}
+.stApp input:not([type="radio"]):not([type="checkbox"]),.stApp textarea{background:var(--ui2-panel) !important;color:var(--ui2-fg) !important;caret-color:var(--ui2-fg)}
+.stApp [data-baseweb="input"],.stApp [data-baseweb="select"]>div,.stApp [data-baseweb="textarea"]{background:var(--ui2-panel) !important;border-color:var(--ui2-fg2) !important;color:var(--ui2-fg) !important}
+.stApp input::placeholder,.stApp textarea::placeholder{color:var(--ui2-fg2) !important;opacity:1}
+/* toggle：1.59＝label＋input[role=switch]；1.56＝label[data-baseweb=checkbox]＋input[type=checkbox]。兩版軌道都是「含空 thumb div 的 div」（文字容器不含空 div）。 */
+.stApp label:has(input[role="switch"])>div:has(>div:empty),.stApp label[data-baseweb="checkbox"]>div:has(>div:empty){background:var(--ui2-fg2) !important}
+.stApp label:has(input[role="switch"]:checked)>div:has(>div:empty),.stApp label[data-baseweb="checkbox"]:has(input:checked)>div:has(>div:empty){background:var(--ui2-link) !important}
+.stApp label:has(input[role="switch"])>div:has(>div:empty)>div:empty,.stApp label[data-baseweb="checkbox"]>div:has(>div:empty)>div:empty{background:var(--ui2-bg) !important}
+.stApp [role="radiogroup"] label:has(input[type="radio"]:not(:checked)) div:has(>div:empty){background:var(--ui2-panel) !important;border:2px solid var(--ui2-fg2) !important;box-sizing:border-box}
+.stApp [role="radiogroup"] label:has(input[type="radio"]:not(:checked)) div:has(>div:empty)>div:empty{background:transparent !important}   /* 未選圓點：原為暗色主題的深色實心點，明亮底看起來像「已選」 */
 /* A11Y-D3（GPT §B 三項最小修）：Streamlit 把 `<section data-testid="stMain" tabindex="0">` 做成第一個 Tab 停駐點，但無可見焦點框。
    ⚠ 例外聲明：本檔原則上不依賴 Streamlit 內部 class；此處僅用其穩定的 `data-testid`（實測（見 docs/DECISIONS.md A11Y 三項最小修）1.56.0 與 1.59.2 皆有 tabindex="0"）；
    無對應元素時此規則無害（不匹配）。本規則刻意放在檔尾、不在 DEC-146 導覽區段內（`test_w1_nav_css_does_not_depend_on_streamlit_internal_classes` 禁導覽 CSS 出現 stMain）。顏色重用既有 token（--ui2-nav-fg，定義於 :root）；offset -2px 使框畫在元素內側，不改版面。

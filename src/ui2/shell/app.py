@@ -29,6 +29,10 @@ from src.ui2.views.target import render_with_local_lookup
 
 KEY_PAGE = "ui2_page"
 KEY_NAV = "ui2_nav"          # container key（CSS 錨點 `.st-key-ui2_nav`；非 session_state）
+KEY_STATUS = "ui2_status"    # 狀態列 container key（CSS 錨點 `.st-key-ui2_status`）
+KEY_NAVTOOLS = "ui2_navtools"        # 導覽工具區 container key（桌機左欄底部；手機隱藏）
+KEY_DARK = "ui2_dark"                # 暗色切換（原生 st.toggle；純 UI 狀態；預設＝明亮；session 內記憶）
+KEY_NAV_COLLAPSED = "ui2_nav_collapsed"      # 桌機左欄收合（原生 st.toggle；純 UI 狀態；預設＝展開）
 KEY_TARGET_MODE = "ui2_target_mode"    # 🎯 標的頁模式（widget 在 views/target.py；須與該檔常數相同）
 KEY_KBAR_DAYS = "ui2_kbar_days"        # 📊 日 K 期間（widget 在 views/market.py；須與該檔常數相同；純 UI 狀態）
 #: 舊版「資料來源」session key。**本殼不再讀它**（只有 Real 一條路徑）；常數只留給入口 `app_ui2.py` 把舊 session 的殘留值
@@ -99,15 +103,21 @@ def run(diag_check=None, lookup_input: bool = False, local_lookup=None, market_d
 
 
 def _render_nav(vm) -> None:
-    """DEC-146 頂部兩列導覽（桌機與手機同一份 DOM；⛔ 左 rail、⛔ Drawer、⛔ JS）。
+    """R6-UI-S1 導覽（客戶核准 #1199 c7471280909；取代 DEC-142／146 頂部兩列；⛔ JS／Drawer／外部儲存）。
 
-    第一列＝Active Sheet｜資料模式標示（Real-data Preview）｜帳號入口狀態（Sheet／帳號為固定占位的 Capability `⬜ 尚未提供`，非互動）；第二列＝五頁主導覽。
-    用 `st.container(key=...)`（`st-key-ui2_nav` class）當唯一 CSS 錨點；元件仍是 `st.radio`（key=`ui2_page`；
-    原生 radiogroup／checked＝當前頁語意、方向鍵切換、Tab 進出；AppTest 可切頁）。⛔ 新增 session key；
-    第一列不讀 `ui2_account`／`ui2_dev`／query／session。位置由 CSS `position:fixed` 決定（手機第二列只在自身容器內橫向捲動）。
+    桌機＝左側固定五頁導覽（可收合；`ui2_nav_collapsed`）；手機＝頂端狀態列＋其下五格導覽（無橫捲）；位置與外觀全由 CSS 決定（同一份 DOM）。
+    狀態列（`ui2_status`）＝Active Sheet｜資料模式標示（Real-data Preview）｜帳號入口狀態（Sheet／帳號為固定占位的 Capability `⬜ 尚未提供`，非互動）
+    ＋「暗色」切換（原生 st.toggle `ui2_dark`；預設明亮；僅 session 內記憶，重新整理回明亮——不引入 cookie／localStorage／JS）。
+    導覽 container（`st-key-ui2_nav`）內仍是 `st.radio`（key=`ui2_page`；原生 radiogroup／checked＝當前頁語意、方向鍵切換、Tab 進出；AppTest 可切頁）。
+    新增的兩個 session key（`ui2_dark`／`ui2_nav_collapsed`）只是純 UI 偏好；⛔ 投資狀態。狀態列不讀 `ui2_account`／`ui2_dev`／query／session。
     """
     with st.container(key=KEY_NAV):
-        note = REAL_PREVIEW_BANNER_NOTE if vm.banner_text else ""
-        st.markdown(top_status_row_html(vm.banner_text, note, note_hidden_on_mobile=True), unsafe_allow_html=True)
         st.radio("導覽", PAGE_IDS, key=KEY_PAGE, horizontal=True,
                  format_func=lambda p: PAGE_LABELS[p], label_visibility="collapsed")
+        with st.container(key=KEY_NAVTOOLS):
+            st.toggle("收合導覽", key=KEY_NAV_COLLAPSED)
+    # DOM 順序：導覽在前（Tab 序列最先進導覽；狀態列內的暗色切換在其後）；位置全由 CSS fixed 決定
+    with st.container(key=KEY_STATUS):
+        note = REAL_PREVIEW_BANNER_NOTE if vm.banner_text else ""
+        st.markdown(top_status_row_html(vm.banner_text, note, note_hidden_on_mobile=True), unsafe_allow_html=True)
+        st.toggle("暗色", key=KEY_DARK)
