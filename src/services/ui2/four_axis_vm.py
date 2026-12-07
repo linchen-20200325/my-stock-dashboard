@@ -1,0 +1,608 @@
+"""src/services/ui2/four_axis_vm.py — 「🗂 資料與設定」四軸狀態 View Model（L3 純函式；B-FOURAXIS-VM-S1）。
+
+輸入：`FourAxisStatusPayload.to_plain_dict()` 的輸出（JSON-clean dict；亦接受
+`FourAxisStatusSupply.to_plain_dict()` 的 `{"payload": ..., "provenance_gaps": [...]}` 外層）。
+輸出：`FourAxisVM`（frozen dataclass）。四軸固定順序 ①②③④、**並列、不合成**（無總分／總燈／加權）。
+
+硬界（寫死）：
+- 只 import 標準庫與 `shared.*`；⛔ src.compute／src.data／streamlit／時鐘（G2 守衛 + 測試 AST 自檢）。
+- 輸入一律以 dict 鍵讀取；缺鍵／型別不符／空容器 ⇒ 該軸 fail closed 為「無法判定」＋原因碼，
+  ⛔ raise 到呼叫端、⛔ 補 0。
+- 狀態只用 DEC-124 既有五態（`FieldState`）＋ `JudgementState.UNDETERMINABLE`；⛔ 第 6 態。
+- missing ≠ 0：None 的計數一律顯示 `TEXT_RISK_CAP_UNDETERMINABLE`（⬜ 無法判定），數值 0 才顯示「0」；
+  bool 不當 int。
+- ② 恆 fail-closed（權利未核）：任何位置 ⛔「正確」「通過」類字樣，且 scope 須帶出。
+- ③ 僅 DEC-029 原射程（scope=daily_trading_day_only）；④ 僅 segment_valued_ratio_only。
+- 文案：既有字樣一律取自 `shared.ui2_contract.text`；原因碼／標籤的白話對照在 `REASON_TEXT`／`LABEL_TEXT`，
+  **全部為 draft（待 GPT／客戶定稿，UI render 前不得上線）**。
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, fields, is_dataclass
+from enum import Enum
+from typing import Any
+
+from shared.ui2_contract.models import FieldState, JudgementState
+from shared.ui2_contract.text import (
+    ALLOWED_STATUS_PREFIXES, TEXT_ASOF_MISSING, TEXT_MISSING_NOT_FETCHED, TEXT_NOT_EVALUATED,
+    TEXT_RISK_CAP_UNDETERMINABLE, TEXT_UNAVAILABLE,
+)
+
+# ── 軸識別／scope（字串機器碼；與 compute 端常數由測試對照，本檔不 import compute）──────────────
+AXIS_ACQUISITION = "acquisition"
+AXIS_CORRECTNESS = "correctness"
+AXIS_FRESHNESS = "freshness"
+AXIS_ONEBRAIN = "onebrain_completeness"
+#: 固定順序 ①②③④（⛔ 重排、⛔ 增減）。
+AXIS_ORDER: tuple = (AXIS_ACQUISITION, AXIS_CORRECTNESS, AXIS_FRESHNESS, AXIS_ONEBRAIN)
+SCOPE_STRUCTURAL_ONLY = "structural_only"
+SCOPE_DAILY_TRADING_DAY_ONLY = "daily_trading_day_only"
+SCOPE_SEGMENT_VALUED_RATIO_ONLY = "segment_valued_ratio_only"
+_EXPECTED_SCOPE: dict = {
+    AXIS_CORRECTNESS: SCOPE_STRUCTURAL_ONLY,
+    AXIS_FRESHNESS: SCOPE_DAILY_TRADING_DAY_ONLY,
+    AXIS_ONEBRAIN: SCOPE_SEGMENT_VALUED_RATIO_ONLY,
+}
+
+# ── VM 自有原因碼（輸入結構不合時 fail closed 用；非資料語意態）──────────────────────────────
+VM_REASON_PAYLOAD_INVALID = "payload_invalid"
+VM_REASON_AXIS_MISSING = "axis_missing"
+VM_REASON_AXIS_INVALID = "axis_invalid"
+VM_REASON_JUDGEMENT_INVALID = "judgement_invalid"
+VM_REASON_REASONS_MISSING = "reasons_missing"
+VM_REASON_COUNTS_MISSING = "counts_missing"
+VM_REASON_ITEM_INVALID = "item_invalid"
+VM_REASON_SCOPE_UNEXPECTED = "scope_unexpected"
+VM_REASON_AXIS_AGGREGATE_RULE_UNDEFINED = "axis_aggregate_rule_undefined"   # ①③④ 軸級聚合口徑未決
+
+# ══════════════════════════════════════════════════════════════════════
+# 文案：全部 draft（待 GPT／客戶定稿；UI render 前不得上線）
+# ══════════════════════════════════════════════════════════════════════
+REASON_TEXT_DRAFT = True
+
+
+@dataclass(frozen=True)
+class DraftText:
+    """白話對照單項。`draft=True`＝未經客戶／GPT 定稿，⛔ 直接上線。"""
+    text: str
+    draft: bool = True
+
+
+def _d(text: str) -> DraftText:
+    return DraftText(text=text, draft=True)
+
+
+#: 原因碼 → 白話（draft）。涵蓋 compute 端全部 REASON_*／UNIV_REASON_*／PROBLEM_*／SVC_REASON_*／GAP_*
+#: 與 VM 自有碼（完整性由測試對照 compute 常數強制）。②相關字句 ⛔「正確」「通過」。
+REASON_TEXT: dict = {
+    "threshold_not_decided": _d("門檻尚未核定"),
+    "no_denominators": _d("沒有任何分母"),
+    "invalid_denominator_object": _d("分母物件格式不符"),
+    "invalid_source_id": _d("來源代號格式不符"),
+    "duplicate_source_id": _d("來源代號重複"),
+    "denominator_missing": _d("分母缺漏"),
+    "denominator_zero": _d("分母為 0，比例無意義"),
+    "denominator_invalid": _d("分母格式不符"),
+    "acquired_missing": _d("已取得數缺漏"),
+    "acquired_invalid": _d("已取得數格式不符"),
+    "acquired_exceeds_denominator": _d("已取得數超過分母"),
+    "acquired_container_invalid": _d("已取得數容器格式不符"),
+    "digest_coverage_missing": _d("分析覆蓋資料缺漏"),
+    "digest_coverage_invalid": _d("分析覆蓋資料格式不符"),
+    "segments_incomplete": _d("分段資料不齊"),
+    "segment_invalid": _d("分段資料自相矛盾或格式不符"),
+    "records_missing": _d("沒有逐筆紀錄"),
+    "field_missing": _d("必要欄位缺漏"),
+    "rights_unverified": _d("權利尚未核定，不放行"),
+    "value_not_finite": _d("數值不是有限數"),
+    "frequency_out_of_scope": _d("非日頻，不在本軸範圍"),
+    "as_of_missing": _d("缺資料日"),
+    "calendar_unavailable": _d("交易日曆不可用"),
+    "lag_unknown_calendar": _d("休市表有缺口，落後天數不明"),
+    "as_of_invalid": _d("資料日格式不符或晚於評估日"),
+    "ratio_out_of_range": _d("比例超出合理範圍"),
+    "registry_missing": _d("登記清單缺漏"),
+    "inventory_missing": _d("盤點清單缺漏"),
+    "duplicate_row_id": _d("盤點列代號重複"),
+    "r2_inventory_unreadable": _d("盤點檔無法讀取"),
+    "r2_section_missing": _d("盤點檔缺少必要章節"),
+    "r2_row_malformed": _d("盤點列格式不符"),
+    "r2_declared_totals_missing": _d("盤點檔缺少自述總數"),
+    "r2_row_count_mismatch": _d("盤點列數與自述不符"),
+    "r2_row_ids_mismatch": _d("盤點列代號與自述不符"),
+    "registry_count_mismatch": _d("登記數與盤點自述不符"),
+    "as_of_not_provided": _d("呼叫端未提供資料日"),
+    "measured_commit_not_provided": _d("呼叫端未提供量測版本"),
+    "used_not_bool": _d("段落使用旗標不是布林值"),
+    "used_with_withheld_reason": _d("段落同時標示使用與拒用"),
+    "withheld_reason_missing": _d("段落缺拒用原因"),
+    "withheld_reason_invalid": _d("段落拒用原因不在已知集合"),
+    # 段落拒用原因（WITHHELD_REASONS）
+    "no_stamp": _d("缺資料戳記"),
+    "stale": _d("資料過期"),
+    "fetch_failed": _d("取得失敗"),
+    "undetermined": _d("無法判定"),
+    "pit_violation": _d("違反時點規則"),
+    "not_loaded": _d("尚未載入"),
+    "partial": _d("僅部分取得"),
+    # VM 自有碼
+    VM_REASON_PAYLOAD_INVALID: _d("四軸資料結構不符，無法讀取"),
+    VM_REASON_AXIS_MISSING: _d("缺少此軸資料"),
+    VM_REASON_AXIS_INVALID: _d("此軸資料結構不符"),
+    VM_REASON_JUDGEMENT_INVALID: _d("判定欄位缺漏或格式不符"),
+    VM_REASON_REASONS_MISSING: _d("無法判定但未附原因"),
+    VM_REASON_COUNTS_MISSING: _d("計數缺漏或格式不符"),
+    VM_REASON_ITEM_INVALID: _d("明細列格式不符"),
+    VM_REASON_SCOPE_UNEXPECTED: _d("射程標示缺漏或與預期不符"),
+    VM_REASON_AXIS_AGGREGATE_RULE_UNDEFINED: _d("本軸整體判定口徑尚未核定，僅列各項狀態"),
+}
+
+#: 軸標題／欄位標籤／scope 說明（draft）。②標題 ⛔ 含「正確」。
+LABEL_TEXT: dict = {
+    AXIS_ACQUISITION: _d("取得完整度"),
+    AXIS_CORRECTNESS: _d("結構檢查（權利未核）"),
+    AXIS_FRESHNESS: _d("新鮮度（日頻）"),
+    AXIS_ONEBRAIN: _d("OneBrain 分析完整度"),
+    "denominator_count": _d("分母"),
+    "acquired_count": _d("已取得"),
+    "missing_count": _d("缺漏數"),
+    "complete_count": _d("已判"),
+    "incomplete_count": _d("判不出"),
+    "out_of_scope_count": _d("範圍外"),
+    "fresh_count": _d("新鮮"),
+    "stale_count": _d("過期"),
+    "valued_segment_count": _d("有值段數"),
+    "segment_count": _d("總段數"),
+    "lag": _d("落後"),
+    "valued": _d("有值"),
+    SCOPE_STRUCTURAL_ONLY: _d("僅結構檢查"),
+    SCOPE_DAILY_TRADING_DAY_ONLY: _d("僅日頻交易日"),
+    SCOPE_SEGMENT_VALUED_RATIO_ONLY: _d("僅各段有值比例"),
+}
+
+#: 狀態字樣只取既有常數；OK 態不外露字樣。
+_STATUS_TEXT: dict = {
+    FieldState.OK: None,
+    FieldState.MISSING: TEXT_MISSING_NOT_FETCHED,
+    FieldState.STALE: ALLOWED_STATUS_PREFIXES["stale"][0],
+    FieldState.UNAVAILABLE: TEXT_UNAVAILABLE,
+    FieldState.NOT_EVALUATED: TEXT_NOT_EVALUATED,
+    JudgementState.UNDETERMINABLE: TEXT_RISK_CAP_UNDETERMINABLE,
+}
+UNDET = JudgementState.UNDETERMINABLE
+
+
+# ══════════════════════════════════════════════════════════════════════
+# VM 型別
+# ══════════════════════════════════════════════════════════════════════
+@dataclass(frozen=True)
+class ReasonVM:
+    code: str
+    text: str | None          # 白話（draft）；未知碼 ⇒ None（呈現層只顯示碼，⛔ 自編說明）
+    draft: bool = True
+
+
+@dataclass(frozen=True)
+class CountVM:
+    key: str
+    label: str                # draft
+    value: int | None         # None＝不可得（≠ 0）
+    text: str                 # None ⇒ ⬜ 無法判定；0 ⇒ "0"
+
+
+@dataclass(frozen=True)
+class SummaryVM:
+    state: FieldState | JudgementState
+    status_text: str | None
+    headline: str             # 一句摘要（draft 標籤 + 既有字樣）
+
+
+@dataclass(frozen=True)
+class RowVM:
+    row_id: str | None
+    state: FieldState | JudgementState
+    status_text: str | None
+    cells: tuple              # tuple[CountVM, ...]（含非整數明細；value None）
+    as_of: str | None
+    as_of_text: str           # 有值＝資料日；缺＝TEXT_ASOF_MISSING
+    source: str | None
+    source_text: str          # 有值＝來源；缺＝TEXT_MISSING_NOT_FETCHED
+    reasons: tuple            # tuple[ReasonVM, ...]
+    scope: str | None = None
+
+
+@dataclass(frozen=True)
+class AxisVM:
+    axis_id: str
+    order: int                # 1..4
+    title: str                # draft
+    scope: str | None
+    scope_text: str | None    # draft
+    summary: SummaryVM        # 第一層
+    reasons: tuple            # 第二層：tuple[ReasonVM, ...]
+    counts: tuple             # tuple[CountVM, ...]
+    rows: tuple               # 第三層：tuple[RowVM, ...]
+
+
+@dataclass(frozen=True)
+class ProvenanceVM:
+    as_of: str | None
+    as_of_text: str
+    source: str | None
+    source_text: str
+    measured_commit: str | None
+    gaps: tuple               # tuple[ReasonVM, ...]
+
+
+@dataclass(frozen=True)
+class FourAxisVM:
+    """⛔ 無總分／總燈／加權／overall。`axes` 固定 ①②③④。"""
+    axes: tuple
+    provenance: ProvenanceVM
+    copy_is_draft: bool = REASON_TEXT_DRAFT
+
+    def to_plain_dict(self) -> dict:
+        return _plain(self)
+
+
+def _plain(o: Any) -> Any:
+    if o is None or type(o) in (bool, int, float, str):
+        return o
+    if isinstance(o, Enum):
+        return o.value
+    if is_dataclass(o) and not isinstance(o, type):
+        return {f.name: _plain(getattr(o, f.name)) for f in fields(o)}
+    if isinstance(o, (tuple, list)):
+        return [_plain(x) for x in o]
+    raise TypeError("unsupported type in VM")
+
+
+# ══════════════════════════════════════════════════════════════════════
+# 輸入讀取（全部 fail closed；⛔ 補 0、⛔ raise）
+# ══════════════════════════════════════════════════════════════════════
+_INVALID = object()
+_FIELD_STATE_BY_VALUE = {s.value: s for s in FieldState}
+
+
+def _dict(v: Any) -> dict | None:
+    return v if isinstance(v, dict) else None
+
+
+def _list(v: Any) -> list | None:
+    return list(v) if isinstance(v, (list, tuple)) else None
+
+
+def _count(v: Any) -> int | None:
+    """嚴格非負 int；bool／float／str／負數 ⇒ None（bool 不當 int；None 不變 0）。"""
+    return v if type(v) is int and v >= 0 else None
+
+
+def _str(v: Any) -> str | None:
+    return v if isinstance(v, str) and v != "" else None
+
+
+def _codes(v: Any) -> tuple:
+    """原因碼清單（只收非空 str；去重保序）。"""
+    out: list = []
+    for r in (v if isinstance(v, (list, tuple)) else ()):
+        if isinstance(r, str) and r and r not in out:
+            out.append(r)
+    return tuple(out)
+
+
+def _judgement(d: dict, key: str = "judgement") -> Any:
+    """None ⇒ None（可量測）；'undeterminable' ⇒ UNDET；鍵缺／其他 ⇒ _INVALID。"""
+    if key not in d:
+        return _INVALID
+    v = d[key]
+    if v is None:
+        return None
+    if isinstance(v, str) and v == JudgementState.UNDETERMINABLE.value:
+        return UNDET
+    if isinstance(v, str) and v in _FIELD_STATE_BY_VALUE:
+        return _FIELD_STATE_BY_VALUE[v]      # 合法五態：原樣呈現（⛔ 不由計數推導）
+    return _INVALID
+
+
+def _reason_vm(code: str) -> ReasonVM:
+    t = REASON_TEXT.get(code)
+    return ReasonVM(code=code, text=t.text if t else None, draft=t.draft if t else True)
+
+
+def _count_vm(key: str, v: Any) -> CountVM:
+    n = _count(v)
+    return CountVM(key=key, label=LABEL_TEXT[key].text if key in LABEL_TEXT else key, value=n,
+                   text=str(n) if n is not None else TEXT_RISK_CAP_UNDETERMINABLE)
+
+
+def _summary(state: FieldState | JudgementState, headline: str) -> SummaryVM:
+    return SummaryVM(state=state, status_text=_STATUS_TEXT[state], headline=headline)
+
+
+def _headline(parts: list) -> str:
+    return "；".join(f"{c.label}：{c.text}" for c in parts)
+
+
+def _row(row_id: Any, state: Any, cells: tuple, reasons: tuple, prov: dict, *, source: Any = None,
+         scope: str | None = None) -> RowVM:
+    as_of = _str(prov.get("as_of"))
+    src = _str(source) or _str(prov.get("source"))
+    return RowVM(
+        row_id=_str(row_id), state=state, status_text=_STATUS_TEXT[state], cells=cells,
+        as_of=as_of, as_of_text=as_of if as_of else TEXT_ASOF_MISSING,
+        source=src, source_text=src if src else TEXT_MISSING_NOT_FETCHED,
+        reasons=tuple(_reason_vm(c) for c in reasons), scope=scope)
+
+
+def _bad_row(prov: dict, why: str = VM_REASON_ITEM_INVALID) -> RowVM:
+    return _row(None, UNDET, (), (why,), prov)
+
+
+def _axis_vm(axis_id: str, *, scope: str | None, summary: SummaryVM, reasons: tuple, counts: tuple,
+             rows: tuple) -> AxisVM:
+    return AxisVM(
+        axis_id=axis_id, order=AXIS_ORDER.index(axis_id) + 1, title=LABEL_TEXT[axis_id].text,
+        scope=scope, scope_text=LABEL_TEXT[scope].text if scope in LABEL_TEXT else None,
+        summary=summary, reasons=tuple(_reason_vm(c) for c in reasons), counts=counts, rows=rows)
+
+
+def _fail_closed_axis(axis_id: str, codes: tuple, *, scope: str | None = None) -> AxisVM:
+    """整軸無法判定（任何缺鍵／型別不符／空容器的最終落點）。計數全 None（≠ 0）。"""
+    sc = scope if scope is not None else _EXPECTED_SCOPE.get(axis_id)
+    if axis_id == AXIS_CORRECTNESS and "rights_unverified" not in codes:
+        codes = ("rights_unverified",) + tuple(codes)      # ② 恆帶「權利未核」
+    return _axis_vm(
+        axis_id, scope=sc,
+        summary=_summary(UNDET, TEXT_RISK_CAP_UNDETERMINABLE),
+        reasons=tuple(codes) if codes else (VM_REASON_AXIS_INVALID,), counts=(), rows=())
+
+
+def _axis_level(j: Any, reasons: tuple, extra: tuple = ()) -> tuple:
+    """軸級狀態：**只**取 payload 的 judgement 原樣呈現；⛔ 由計數推導 OK／STALE／MISSING。
+    無 judgement ⇒ 無法判定＋axis_aggregate_rule_undefined（軸級聚合口徑未決，待 GPT／客戶）。"""
+    codes = reasons + extra
+    if j is None:
+        return UNDET, codes + (VM_REASON_AXIS_AGGREGATE_RULE_UNDEFINED,)
+    if j is UNDET:
+        return UNDET, codes or (VM_REASON_REASONS_MISSING,)
+    return j, codes
+
+
+def _axis_header(axis_id: str, ax: dict | None) -> tuple:
+    """共用前置：回 (judgement, reasons, counts_dict, failure_codes|None)。"""
+    if ax is None:
+        return None, (), {}, (VM_REASON_AXIS_INVALID,)
+    j = _judgement(ax)
+    if j is _INVALID:
+        return None, (), {}, (VM_REASON_JUDGEMENT_INVALID,)
+    counts = _dict(ax.get("counts"))
+    if counts is None:
+        return j, _codes(ax.get("reasons")), {}, None   # counts 缺 ⇒ 各計數 None（≠ 0），由各軸決定是否 fail
+    return j, _codes(ax.get("reasons")), counts, None
+
+
+def _scope_of(axis_id: str, ax: dict) -> tuple:
+    """回 (scope, scope_ok)。scope 不符預期 ⇒ scope_ok False（該軸 fail closed）。"""
+    exp = _EXPECTED_SCOPE.get(axis_id)
+    sc = _str(ax.get("scope"))
+    return sc, (exp is None or sc == exp)
+
+
+# ══════════════════════════════════════════════════════════════════════
+# ① 取得完整度
+# ══════════════════════════════════════════════════════════════════════
+def _acquisition(ax: dict | None, prov: dict) -> AxisVM:
+    j, reasons, c, fail = _axis_header(AXIS_ACQUISITION, ax)
+    if fail:
+        return _fail_closed_axis(AXIS_ACQUISITION, fail)
+    counts = tuple(_count_vm(k, c.get(k)) for k in ("denominator_count", "acquired_count", "missing_count"))
+    rows = []
+    for it in (_list(ax.get("items")) or []):
+        d = _dict(it)
+        if d is None:
+            rows.append(_bad_row(prov))
+            continue
+        ij = _judgement(d)
+        icells = tuple(_count_vm(k, d.get(src)) for k, src in
+                       (("denominator_count", "expected_count"), ("acquired_count", "acquired_count"),
+                        ("missing_count", "missing_count")))
+        icodes = _codes(d.get("reasons"))
+        miss = _count(d.get("missing_count"))
+        if ij is _INVALID:
+            st, icodes = UNDET, (VM_REASON_JUDGEMENT_INVALID,)
+        elif ij is UNDET or miss is None:
+            st = UNDET
+            icodes = icodes or (VM_REASON_REASONS_MISSING if ij is UNDET else VM_REASON_COUNTS_MISSING,)
+        else:
+            st = FieldState.MISSING if miss > 0 else FieldState.OK
+        rows.append(_row(d.get("source_id"), st, icells, icodes, prov, source=d.get("source_ref")))
+    missing = counts[2]
+    for r in rows:                      # 第二層也要看得到逐來源原因（軸級 reasons 常為空；各來源才自述）
+        for rv in r.reasons:
+            if rv.code not in reasons:
+                reasons = reasons + (rv.code,)
+    state, codes = _axis_level(j, reasons)
+    return _axis_vm(
+        AXIS_ACQUISITION, scope=None, summary=_summary(state, _headline([missing])),
+        reasons=codes, counts=counts, rows=tuple(rows))
+
+
+# ══════════════════════════════════════════════════════════════════════
+# ② 結構檢查（恆 fail closed：權利未核）
+# ══════════════════════════════════════════════════════════════════════
+def _correctness(ax: dict | None, prov: dict) -> AxisVM:
+    j, reasons, c, fail = _axis_header(AXIS_CORRECTNESS, ax)
+    if fail:
+        return _fail_closed_axis(AXIS_CORRECTNESS, fail)
+    sc, scope_ok = _scope_of(AXIS_CORRECTNESS, ax)
+    codes = ["rights_unverified"] + [r for r in reasons if r != "rights_unverified"]
+    if not scope_ok:
+        codes.append(VM_REASON_SCOPE_UNEXPECTED)
+    counts = tuple(_count_vm(k, c.get(k)) for k in ("complete_count", "incomplete_count"))
+    rows = []
+    for it in (_list(ax.get("items")) or []):
+        d = _dict(it)
+        if d is None:
+            rows.append(_bad_row(prov))
+            continue
+        icodes = ["rights_unverified"] + [r for r in _codes(d.get("reasons")) if r != "rights_unverified"]
+        miss = _codes(d.get("missing_fields"))
+        cells = (CountVM(key="missing_fields", label="missing_fields", value=len(miss) if miss else 0,
+                         text=",".join(miss) if miss else "-"),)
+        # fail closed：不論 payload 的 judgement／checked 為何，② 任何列都不放行。
+        rows.append(_row(d.get("record_id"), UNDET, cells, tuple(icodes), prov,
+                         source=d.get("source"), scope=_str(d.get("scope"))))
+    headline = LABEL_TEXT[SCOPE_STRUCTURAL_ONLY].text
+    return _axis_vm(
+        AXIS_CORRECTNESS, scope=sc if sc else SCOPE_STRUCTURAL_ONLY,
+        summary=_summary(UNDET, headline), reasons=tuple(codes), counts=counts, rows=tuple(rows))
+
+
+# ══════════════════════════════════════════════════════════════════════
+# ③ 新鮮度（僅 DEC-029 原射程）
+# ══════════════════════════════════════════════════════════════════════
+def _freshness(ax: dict | None, prov: dict) -> AxisVM:
+    j, reasons, c, fail = _axis_header(AXIS_FRESHNESS, ax)
+    if fail:
+        return _fail_closed_axis(AXIS_FRESHNESS, fail)
+    sc, scope_ok = _scope_of(AXIS_FRESHNESS, ax)
+    keys = ("fresh_count", "stale_count", "out_of_scope_count", "complete_count", "incomplete_count")
+    counts = tuple(_count_vm(k, c.get(k)) for k in keys)
+    rows = []
+    for it in (_list(ax.get("items")) or []):
+        d = _dict(it)
+        if d is None:
+            rows.append(_bad_row(prov))
+            continue
+        ij = _judgement(d)
+        fs = _FIELD_STATE_BY_VALUE.get(d.get("field_state")) if isinstance(d.get("field_state"), str) else None
+        lag, unit = _count(d.get("lag")), _str(d.get("lag_unit"))
+        lag_text = (str(lag) + (f" {unit}" if unit else "")) if lag is not None else TEXT_RISK_CAP_UNDETERMINABLE
+        cells = (CountVM(key="lag", label=LABEL_TEXT["lag"].text, value=lag, text=lag_text),)
+        icodes = _codes(d.get("reasons"))
+        if ij is _INVALID:
+            st, icodes = UNDET, (VM_REASON_JUDGEMENT_INVALID,)
+        elif ij is UNDET:
+            st, icodes = UNDET, icodes or (VM_REASON_REASONS_MISSING,)
+        elif fs is None:
+            st, icodes = UNDET, icodes + (VM_REASON_ITEM_INVALID,)
+        else:
+            st = fs
+        rows.append(_row(d.get("item_id"), st, cells, icodes, prov, scope=_str(d.get("scope"))))
+    headline = _headline([counts[0], counts[1], counts[2]])
+    # ③ 軸級：只取 payload judgement；無則無法判定＋axis_aggregate_rule_undefined（⛔ 由 fresh／stale 計數推導）。
+    state, codes = _axis_level(j, reasons, (VM_REASON_SCOPE_UNEXPECTED,) if not scope_ok else ())
+    if not scope_ok:
+        state = UNDET
+    return _axis_vm(
+        AXIS_FRESHNESS, scope=sc if scope_ok else _EXPECTED_SCOPE[AXIS_FRESHNESS],
+        summary=_summary(state, headline), reasons=codes, counts=counts, rows=tuple(rows))
+
+
+# ══════════════════════════════════════════════════════════════════════
+# ④ OneBrain 分析完整度（僅各段有值比例）
+# ══════════════════════════════════════════════════════════════════════
+def _onebrain(ax: dict | None, prov: dict) -> AxisVM:
+    j, reasons, c, fail = _axis_header(AXIS_ONEBRAIN, ax)
+    if fail:
+        return _fail_closed_axis(AXIS_ONEBRAIN, fail)
+    sc, scope_ok = _scope_of(AXIS_ONEBRAIN, ax)
+    counts = tuple(_count_vm(k, c.get(k)) for k in ("valued_segment_count", "segment_count"))
+    valued, total = counts[0].value, counts[1].value
+    rows = []
+    for s in (_list(ax.get("segments")) or []):
+        d = _dict(s)
+        if d is None or not isinstance(d.get("valued"), bool) or _str(d.get("segment")) is None:
+            rows.append(_bad_row(prov, "segment_invalid"))
+            continue
+        wr = _str(d.get("withheld_reason"))
+        st = FieldState.OK if d["valued"] else FieldState.MISSING
+        cells = (CountVM(key="valued", label=LABEL_TEXT["valued"].text, value=1 if d["valued"] else 0,
+                         text="1" if d["valued"] else "0"),)
+        rows.append(_row(d["segment"], st, cells, (wr,) if wr else (), prov))
+    for u in (_list(ax.get("uncovered_items")) or []):
+        d = _dict(u)
+        if d is None or _str(d.get("item")) is None:
+            rows.append(_bad_row(prov))
+            continue
+        rows.append(_row(d["item"], FieldState.NOT_EVALUATED, (), (), prov))
+    for p in (_list(ax.get("segment_problems")) or []):
+        d = _dict(p)
+        pr = _str(d.get("problem")) if d else None
+        if pr is None:
+            rows.append(_bad_row(prov))
+            continue
+        wr = _str(d.get("withheld_reason"))
+        rows.append(_row(d.get("segment"), UNDET, (), (pr,) + ((wr,) if wr else ()), prov))
+    headline = _headline([counts[0], counts[1]])
+    state, codes = _axis_level(j, reasons, (VM_REASON_SCOPE_UNEXPECTED,) if not scope_ok else ())
+    if not scope_ok:
+        state = UNDET
+    if valued is None or total is None or valued > total:
+        state, codes = UNDET, codes + (VM_REASON_COUNTS_MISSING,)
+    elif total == 0:       # 0／0：可判定分母為 0 ⇒ 無法判定（不除以 0、不補 0、不回 OK）
+        state, codes = UNDET, codes + ("denominator_missing",)
+    return _axis_vm(
+        AXIS_ONEBRAIN, scope=sc if scope_ok else _EXPECTED_SCOPE[AXIS_ONEBRAIN],
+        summary=_summary(state, headline), reasons=codes, counts=counts, rows=tuple(rows))
+
+
+# ══════════════════════════════════════════════════════════════════════
+# 入口
+# ══════════════════════════════════════════════════════════════════════
+_BUILDERS = {
+    AXIS_ACQUISITION: _acquisition, AXIS_CORRECTNESS: _correctness,
+    AXIS_FRESHNESS: _freshness, AXIS_ONEBRAIN: _onebrain,
+}
+
+
+def _provenance(p: dict, gaps: Any) -> ProvenanceVM:
+    as_of, src = _str(p.get("as_of")), _str(p.get("source"))
+    return ProvenanceVM(
+        as_of=as_of, as_of_text=as_of if as_of else TEXT_ASOF_MISSING,
+        source=src, source_text=src if src else TEXT_MISSING_NOT_FETCHED,
+        measured_commit=_str(p.get("measured_commit")),
+        gaps=tuple(_reason_vm(g) for g in _codes(gaps)))
+
+
+def build_four_axis_vm(payload: Any) -> FourAxisVM:
+    """純函式。任何輸入（None／[]／{}／型別錯／缺鍵）都回完整四軸 VM，缺的軸＝無法判定＋原因碼；不 raise。"""
+    top = _dict(payload)
+    gaps: Any = ()
+    if top is not None and "axes" not in top and isinstance(top.get("payload"), dict):
+        gaps = top.get("provenance_gaps")
+        top = top["payload"]
+    prov = _dict(top.get("provenance")) if top is not None else None
+    if top is None or prov is None and top.get("axes") is None:
+        bad = (VM_REASON_PAYLOAD_INVALID,)
+        return FourAxisVM(axes=tuple(_fail_closed_axis(a, bad) for a in AXIS_ORDER),
+                          provenance=_provenance({}, gaps))
+    prov = prov or {}
+    by_id: dict = {}
+    dup: set = set()
+    for a in (_list(top.get("axes")) or []):
+        aid = a.get("axis_id") if isinstance(a, dict) else None
+        if isinstance(aid, str):
+            if aid in by_id:
+                dup.add(aid)
+            else:
+                by_id[aid] = a
+    axes = []
+    for aid in AXIS_ORDER:
+        if aid in dup:
+            axes.append(_fail_closed_axis(aid, (VM_REASON_AXIS_INVALID,)))
+        elif aid not in by_id:
+            axes.append(_fail_closed_axis(aid, (VM_REASON_AXIS_MISSING,)))
+        else:
+            try:
+                axes.append(_BUILDERS[aid](by_id[aid], prov))
+            except (KeyError, TypeError, ValueError, AttributeError, IndexError):
+                axes.append(_fail_closed_axis(aid, (VM_REASON_AXIS_INVALID,)))   # 明示無法判定，非靜默吞
+    return FourAxisVM(axes=tuple(axes), provenance=_provenance(prov, gaps))
+
+
+__all__ = [
+    "AXIS_ORDER", "REASON_TEXT", "REASON_TEXT_DRAFT", "LABEL_TEXT", "DraftText",
+    "ReasonVM", "CountVM", "SummaryVM", "RowVM", "AxisVM", "ProvenanceVM", "FourAxisVM",
+    "build_four_axis_vm",
+]
