@@ -312,9 +312,10 @@ CSS = """
 .stApp input:not([type="radio"]):not([type="checkbox"]),.stApp textarea{background:var(--ui2-panel) !important;color:var(--ui2-fg) !important;caret-color:var(--ui2-fg)}
 .stApp [data-baseweb="input"],.stApp [data-baseweb="select"]>div,.stApp [data-baseweb="textarea"]{background:var(--ui2-panel) !important;border-color:var(--ui2-fg2) !important;color:var(--ui2-fg) !important}
 .stApp input::placeholder,.stApp textarea::placeholder{color:var(--ui2-fg2) !important;opacity:1}
-.stApp label:has(input[role="switch"])>div:not([data-testid="stWidgetLabel"]){background:var(--ui2-fg2) !important}
-.stApp label:has(input[role="switch"]:checked)>div:not([data-testid="stWidgetLabel"]){background:var(--ui2-link) !important}
-.stApp label:has(input[role="switch"])>div:not([data-testid="stWidgetLabel"])>div{background:var(--ui2-bg) !important}
+/* toggle：1.59＝label＋input[role=switch]；1.56＝label[data-baseweb=checkbox]＋input[type=checkbox]。兩版軌道都是「含空 thumb div 的 div」（文字容器不含空 div）。 */
+.stApp label:has(input[role="switch"])>div:has(>div:empty),.stApp label[data-baseweb="checkbox"]>div:has(>div:empty){background:var(--ui2-fg2) !important}
+.stApp label:has(input[role="switch"]:checked)>div:has(>div:empty),.stApp label[data-baseweb="checkbox"]:has(input:checked)>div:has(>div:empty){background:var(--ui2-link) !important}
+.stApp label:has(input[role="switch"])>div:has(>div:empty)>div:empty,.stApp label[data-baseweb="checkbox"]>div:has(>div:empty)>div:empty{background:var(--ui2-bg) !important}
 .stApp [role="radiogroup"] label:has(input[type="radio"]:not(:checked)) div:has(>div:empty){background:var(--ui2-panel) !important;border:2px solid var(--ui2-fg2) !important;box-sizing:border-box}
 .stApp [role="radiogroup"] label:has(input[type="radio"]:not(:checked)) div:has(>div:empty)>div:empty{background:transparent !important}   /* 未選圓點：原為暗色主題的深色實心點，明亮底看起來像「已選」 */
 /* A11Y-D3（GPT §B 三項最小修）：Streamlit 把 `<section data-testid="stMain" tabindex="0">` 做成第一個 Tab 停駐點，但無可見焦點框。

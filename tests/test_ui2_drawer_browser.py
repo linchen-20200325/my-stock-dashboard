@@ -756,7 +756,7 @@ const lum=c=>{const f=v=>{v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.05
 const cr=(a,b)=>{const x=lum(a),y=lum(b);return Math.round((Math.max(x,y)+.05)/(Math.min(x,y)+.05)*100)/100};
 const bgOf=el=>{const ch=[];for(let e=el;e;e=e.parentElement){const c=parse(getComputedStyle(e).backgroundColor);if(c&&c.a>0){ch.push(c);if(c.a>=1)break}}let b={r:255,g:255,b:255,a:1};for(let i=ch.length-1;i>=0;i--)b=over(ch[i],b);return b};
 const out=[];const add=(name,need,fgc,bg)=>{const f=over(parse(fgc),bg);out.push({name,need,ratio:cr(f,bg)})};
-for(const l of document.querySelectorAll('label:has(input[role=switch])')){const tr=[...l.children].find(c=>c.tagName==='DIV'&&!c.dataset.testid);if(!tr)continue;
+for(const l of document.querySelectorAll('label:has(input[role=switch]),label[data-baseweb=checkbox]')){const tr=[...l.children].find(c=>c.tagName==='DIV'&&c.firstElementChild&&c.firstElementChild.tagName==='DIV'&&!c.firstElementChild.children.length&&!c.firstElementChild.textContent);if(!tr)continue;
   add('toggle-track',3,getComputedStyle(tr).backgroundColor,bgOf(l));if(tr.firstElementChild)add('toggle-thumb',3,getComputedStyle(tr.firstElementChild).backgroundColor,parse(getComputedStyle(tr).backgroundColor))}
 for(const b of document.querySelectorAll('[data-testid=stButton] button'))add('button-border',3,getComputedStyle(b).borderTopColor,bgOf(b.parentElement));
 for(const d of document.querySelectorAll('[data-testid=stExpander] summary'))add('expander-summary-text',4.5,getComputedStyle(d).color,bgOf(d));
@@ -794,7 +794,7 @@ def test_native_widgets_contrast_light_and_dark(desk_real, dark):
 
 
 @pytest.mark.parametrize("name,css", [
-    ("toggle 軌道回暗色主題色", 'html body .stApp label:has(input[role="switch"])>div:not([data-testid="stWidgetLabel"]){background:#f5f7fa !important}'),
+    ("toggle 軌道回暗色主題色", 'html body .stApp label>div:has(>div:empty):not(#z){background:#f5f7fa !important}'),
     ("按鈕框與底同色", '.stApp [data-testid="stButton"] button{border-color:#f5f7fa !important;background:#f5f7fa !important}'),
     ("expander 標題字與底同色", 'html body .stApp [data-testid="stExpander"] summary:not(#z),html body .stApp [data-testid="stExpander"] summary:not(#z) *{color:#f5f7fa !important}'),
     ("未選 radio 圓點填滿", 'html body .stApp [role="radiogroup"] label:has(input[type="radio"]:not(:checked)) div:has(>div:empty)>div:empty{background:#0e1117 !important}'),
@@ -802,7 +802,7 @@ def test_native_widgets_contrast_light_and_dark(desk_real, dark):
 def test_teeth_native_widgets_contrast(desk_real, name, css):
     ui = desk_real
     # 突變必須落在「該元件實際存在」的頁：逐頁找含該元件的頁（radio＝未選項、button、expander、toggle 皆全頁存在）
-    probe = {"toggle": "input[role=switch]", "按鈕": "[data-testid=stButton] button", "expander": "[data-testid=stExpander] summary",
+    probe = {"toggle": "label:has(input[role=switch]),label[data-baseweb=checkbox]", "按鈕": "[data-testid=stButton] button", "expander": "[data-testid=stExpander] summary",
              "未選": "[role=radiogroup] label:not(.st-key-ui2_nav *) input[type=radio]:not(:checked)"}
     sel = next(v for k, v in probe.items() if k in name)
     for label, pid in zip(PAGES, PAGE_IDS):
