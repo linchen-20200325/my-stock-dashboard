@@ -28,6 +28,7 @@ from shared.ui2_contract.local_lookup_result import (
 from shared.ui2_contract.models import PageVM
 from shared.ui2_contract.pages import MODE_CURATED, MODE_LOOKUP
 from shared.ui2_contract.quote_view import QuoteView, QuoteViewState, build_quote_view
+from shared.ui2_contract.return_keep import valid_lookup_text, valid_mode
 from shared.ui2_contract.target_selection import parse_ticker_input
 from shared.ui2_contract.text import LOOKUP_INPUT_LABEL, LOOKUP_SUBMIT_LABEL
 from shared.ui2_contract.tones import ChipTone
@@ -51,6 +52,43 @@ KEY_LOCAL_QUERIED = "ui2_local_queried"       # "1"＝最近一次提交有效�
 KEY_LOCAL_SUBMITTED_FILE = "ui2_local_submitted_file"   # 已送出的檔名（basename 字串）；重查前須仍等於目前選單且在最新清單內
 
 
+#: R7-RETURN-FILTER：客戶核准的具名鍵（與 `shared/ui2_contract/return_keep.py` 同值，測試釘相等；G9 要求本檔自有頂層常數）。
+KEY_KEEP_TARGET_MODE = "ui2_keep_target_mode"
+KEY_KEEP_LOOKUP_TEXT = "ui2_keep_lookup_text"
+_MODE_IDS = (MODE_CURATED, MODE_LOOKUP)
+
+
+def kept_target_mode() -> str | None:
+    """R7-RETURN-FILTER：離頁再回時的標的模式初值＝session 內保留值（必經模式枚舉驗證；不合法／沒有＝None＝走預設）。"""
+    return valid_mode(st.session_state.get(KEY_KEEP_TARGET_MODE), _MODE_IDS)
+
+
+def _remember_target_mode() -> None:
+    """`on_change`：使用者改選模式時，把**已驗證**的值寫進保留鍵（不合法＝不寫）。"""
+    picked = valid_mode(st.session_state.get(KEY_TARGET_MODE), _MODE_IDS)
+    if picked is not None:
+        st.session_state[KEY_KEEP_TARGET_MODE] = picked
+
+
+def kept_lookup_text() -> str:
+    """R7-RETURN-FILTER：輸入框初值＝上一次**已提交且驗證通過**的查詢文字（必經代號格式驗證；沒有／不合法＝空字串＝與原預設相同）。"""
+    return valid_lookup_text(st.session_state.get(KEY_KEEP_LOOKUP_TEXT)) or ""
+
+
+def _remember_lookup_text(view: QuoteView) -> None:
+    """提交處理段寫回（form 內 widget 不可掛 `on_change`）：只存**驗證通過**的正規化代號；無效提交＝不動保留值。"""
+    kept = valid_lookup_text(view.symbol)
+    if kept is not None:
+        st.session_state[KEY_KEEP_LOOKUP_TEXT] = kept
+
+
+def _forget_stale_query_on_entry() -> None:
+    """剛進頁（輸入框 widget 尚未建立＝離頁後 Streamlit 已丟掉其狀態）時，清掉舊的「最近一次提交有效」旗標：
+    輸入框現在帶回保留文字，若旗標仍在會讓舊查詢在沒有使用者動作下自動重跑（違反零自動取數）。結果永不保留。"""
+    if KEY_LOOKUP_TEXT not in st.session_state and st.session_state.get(KEY_LOCAL_QUERIED) == "1":
+        st.session_state[KEY_LOCAL_QUERIED] = ""
+
+
 def lookup_submission_view(raw: object) -> QuoteView:
     """提交時的唯一處理：驗證代號 → 畫面狀態。P1 無資料（loaded=False）⇒ 只會得到 SELECTION_INVALID 或 NOT_LOADED。"""
     return build_quote_view(parse_ticker_input(raw), loaded=False, fetch_error=None, close=None,
@@ -61,10 +99,11 @@ def _render_lookup_input(placeholder: str) -> None:
     """頂端輸入元件：st.form（僅在 submit 時處理一次）。⛔ 取數／持股／Sheet；『加入觀察』維持 disabled（在結果區，未動）。"""
     with st.form(KEY_LOOKUP_FORM, border=False):
         raw = st.text_input(LOOKUP_INPUT_LABEL, key=KEY_LOOKUP_TEXT, placeholder=placeholder,
-                            label_visibility="collapsed")
+                            label_visibility="collapsed", value=kept_lookup_text())
         submitted = st.form_submit_button(LOOKUP_SUBMIT_LABEL)
     if submitted:                                   # 未提交＝不驗證、不呼叫 parse
         view = lookup_submission_view(raw)
+        _remember_lookup_text(view)
         st.session_state[KEY_LOOKUP_STATE] = view.state.value
         st.session_state[KEY_LOOKUP_SYMBOL] = view.symbol or ""
     try:
@@ -306,13 +345,15 @@ def _render_local_block(placeholder: str, local_lookup, *, show_result: bool, se
         return LocalOutcome(None, True, False)
     if st.session_state.get(KEY_LOCAL_FILE) not in names:        # 檔案被移走／竄改：fail closed 回預設
         st.session_state.pop(KEY_LOCAL_FILE, None)
+    _forget_stale_query_on_entry()
     with st.form(KEY_LOOKUP_FORM, border=False):
         raw = st.text_input(LOOKUP_INPUT_LABEL, key=KEY_LOOKUP_TEXT, placeholder=placeholder,
-                            label_visibility="collapsed")
+                            label_visibility="collapsed", value=kept_lookup_text())
         picked = st.selectbox(TEXT_LOCAL_FILE_LABEL, list(names), key=KEY_LOCAL_FILE)
         submitted = st.form_submit_button(LOOKUP_SUBMIT_LABEL)
     if submitted:
         view = lookup_submission_view(raw)
+        _remember_lookup_text(view)
         st.session_state[KEY_LOOKUP_STATE] = view.state.value
         st.session_state[KEY_LOOKUP_SYMBOL] = view.symbol or ""
         st.session_state[KEY_LOCAL_SUBMITTED_FILE] = picked if isinstance(picked, str) else ""
@@ -368,8 +409,11 @@ def _render(vm: PageVM, *, lookup_input: bool, local_lookup=None) -> None:
     render_title(vm, mode=mode)
     # ① 模式切換（W-3：兩模式都外露搜尋框；膠囊式 radio，與導覽同一套 DOM 無關 CSS 技巧）
     with st.container(key=KEY_TARGET_MODE_BOX):
-        st.radio("模式", [m.mode_id for m in t.modes], key=KEY_TARGET_MODE, horizontal=True,
-                 format_func=lambda m: labels[m], label_visibility="collapsed")
+        mode_ids = [m.mode_id for m in t.modes]
+        kept_mode = kept_target_mode()
+        st.radio("模式", mode_ids, key=KEY_TARGET_MODE, horizontal=True,
+                 format_func=lambda m: labels[m], label_visibility="collapsed",
+                 index=mode_ids.index(kept_mode) if kept_mode in mode_ids else 0, on_change=_remember_target_mode)
     # ② 搜尋框＋搜尋 CTA（兩模式都在）。lookup_input 預設關＝與原路徑逐字相同；開＝頂端輸入元件取代 disabled searchbox。
     local = LocalOutcome(None, False, False)
     if local_lookup is not None:

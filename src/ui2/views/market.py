@@ -40,12 +40,15 @@ from src.ui2.components.html import (
 )
 from src.ui2.views._page import _md, render_cards, render_sections, render_title, section_l1_html
 from src.ui2.views.target import derive_local_proof
+from shared.ui2_contract.return_keep import valid_kbar_days
 
 ONEBRAIN_SECTION_ID = "onebrain"
 TWII_CARD_ID = "twii"
 
 #: 📊 日 K「期間」radio（純 UI 狀態；`ui2_` 前綴＋模組頂層字串常數，G9）。殼（`shell/app.py`）以同值常數讀取所選值（測試釘相等）。
 KEY_KBAR_DAYS = "ui2_kbar_days"
+#: R7-RETURN-FILTER：離頁再回時保留的期間（客戶核准的四把具名鍵之一；與 `shared/ui2_contract/return_keep.py` 同值，測試釘相等；G9 要求本檔自有頂層常數）。
+KEY_KEEP_KBAR_DAYS = "ui2_keep_kbar_days"
 KEY_KBAR_DAYS_BOX = "ui2_kbar_days_box"     # container key（CSS／量測錨點 `.st-key-ui2_kbar_days_box`；非 session_state）
 #: 核准選項（客戶 R20 具名授權 #1199 留言 7191058929：全裝置 20／60 日；⛔ 120 另案、⛔ 252）；第一個＝預設。與 feed／canonical 各一份，測試釘相等。
 KBAR_DAY_OPTIONS: tuple[int, ...] = (20, 60)
@@ -63,10 +66,25 @@ def kbar_days_label(days: int) -> str:
     return f"{days} 日"
 
 
+def kept_kbar_days() -> int:
+    """R7-RETURN-FILTER：離頁再回時的期間初值＝session 內保留值（必經 `KBAR_DAY_OPTIONS` 驗證；不合法／沒有＝預設）。"""
+    kept = valid_kbar_days(st.session_state.get(KEY_KEEP_KBAR_DAYS), KBAR_DAY_OPTIONS)
+    return KBAR_DAYS_DEFAULT if kept is None else kept
+
+
+def _remember_kbar_days() -> None:
+    """`on_change`：使用者改選期間時，把**已驗證**的值寫進保留鍵（只此一處寫入；不合法＝不寫）。"""
+    picked = valid_kbar_days(st.session_state.get(KEY_KBAR_DAYS), KBAR_DAY_OPTIONS)
+    if picked is not None:
+        st.session_state[KEY_KEEP_KBAR_DAYS] = picked
+
+
 def _kbar_period_picker() -> None:
-    """圖外原生 radio（horizontal；原生 radiogroup／checked＝選中態語意、方向鍵切換、Tab 進出）。value＝int 天數。"""
+    """圖外原生 radio（horizontal；原生 radiogroup／checked＝選中態語意、方向鍵切換、Tab 進出）。value＝int 天數。
+    初值經 `index=` 還原（⛔ 不寫 widget key）；改選時 `on_change` 寫回保留鍵。"""
     with st.container(key=KEY_KBAR_DAYS_BOX):
-        st.radio(KBAR_DAYS_LABEL, KBAR_DAY_OPTIONS, key=KEY_KBAR_DAYS, horizontal=True, format_func=kbar_days_label)
+        st.radio(KBAR_DAYS_LABEL, KBAR_DAY_OPTIONS, key=KEY_KBAR_DAYS, horizontal=True, format_func=kbar_days_label,
+                 index=KBAR_DAY_OPTIONS.index(kept_kbar_days()), on_change=_remember_kbar_days)
 
 
 # ════════════════════════════════════════════════════════════════════
