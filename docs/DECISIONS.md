@@ -1,6 +1,6 @@
 # DECISIONS — 裁示與正式決策紀錄（my-stock-dashboard）
 
-> **位階**：本檔受 `PROJECT_RULES.md` 第 0 節約束。`CLAUDE.md`（資料完整性憲法，自稱最高準則）與 `PROCESS.md` **凌駕本檔**；本檔**不修改、不重新解釋**兩者任何一條。本檔條目與兩者牴觸時，以 `CLAUDE.md` 為準，並把牴觸登記到 `docs/BACKLOG.md` 第 4 節。
+> **位階**：本檔受 `PROJECT_RULES.md` 第 0 節約束；`PROJECT_RULES.md` 是唯一現行規則本文（第 0.1 節；STK-GOV-SINGLE-SOURCE，DEC-235）。`CLAUDE.md` 只是平台自動注入的短入口，原 `PROCESS.md` 已併入 `PROJECT_RULES.md`。本檔**不修改、不重新解釋**其任何一條；本檔條目與其牴觸時，以 `PROJECT_RULES.md` 為準，並把牴觸登記到 `docs/BACKLOG.md` 第 4 節。歷史條目內對原 `CLAUDE.md`／`PROCESS.md` 的引用不改寫，依 `PROJECT_RULES.md` 第 0.1、38.7 節換讀。（原句逐字存於 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w1-decisions-head-l3`，sha256 `ff251bba413be897b0a3e4eaef5168e32045a10d5308957d82ab30e0e668cde8`）
 > **建立**：2026-10-16，Project AI Constitution v1.0 治理批（客戶 MSG 10 裁示，見 DEC-016）。
 > ⚠️ **provenance 揭露（`CLAUDE.md` §-2 規則 6）**：本檔所有 DEC 條目由**單一撰寫組**依兩份獨立證據清單（文件／客戶裁示角度、git history 角度）合併、去重、交叉核對後撰寫，**待第二組獨立 evidence audit**。行號與 SHA 為撰寫組 2026-10-16 實測（`git show <sha>:<path> | sed -n`）；稽核通過後本註保留作 provenance。
 > **登記不構成動工授權**（`CLAUDE.md` §-1）：一條裁示被記在這裡，不代表其所涉工作可以開工。

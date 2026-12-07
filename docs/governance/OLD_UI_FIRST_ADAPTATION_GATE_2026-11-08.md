@@ -4,7 +4,7 @@
 
 ## 1. 新頁面／重大功能啟動的五步驟（必走，不重複已核准 Gate）
 
-每當**開始規劃新 UI2 頁面或重大功能擴充**，先依序執行五步驟。這是「先設計、後施工」的前置流程，並非要求每次重新核准已通過的 Layout。現行五頁 📊市場／🎯標的／💼持股／👤我的／🗂資料、Dark-only、Mobile-first、頂部兩列導覽已核准，**直接沿用**；只有新布局、欄位增減、分頁動線或新商業語意才啟動相應 Wireframe／Decision Gate。既有純修 bug、無頁面／能力設計變更的最小修正，按原有治理 Gate 走，不強迫製造新線框。
+每當**開始規劃新 UI2 頁面或重大功能擴充**，先依序執行五步驟。這是「先設計、後施工」的前置流程，並非要求每次重新核准已通過的 Layout。現行 New UI2 五頁（📊市場／🎯標的／💼持有／👤我的／🗂資料與設定）、桌機固定左導覽、手機上方五格、明亮主題預設可選暗色、Mobile-first，依 R6 核准原件（#1199 c7454799931）、`docs/DECISIONS.md` DEC-236、Active 契約 §13–14 與導覽文案核准（c7471691237）已核准，**直接沿用**（本檔舊稱「持股／資料／Dark-only／頂部兩列導覽」依此換讀；原句逐字存於 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w1-oldui-s1-l7`，sha256 `7df0e23c38a8090d96f328613281e390cebcec2ca71634ec17375d29f92be55e`）；只有新布局、欄位增減、分頁動線或新商業語意才啟動相應 Wireframe／Decision Gate。既有純修 bug、無頁面／能力設計變更的最小修正，按原有治理 Gate 走，不強迫製造新線框。
 
 1. **確認新頁面目標與已核准規格**：寫清楚使用者任務、頁面輸出與成功條件；區分已核准／待裁示／僅研究候選，查最新 main、Open/Draft PR 與有效契約，避免重做。新設計才送 Wireframe／Decision Gate，已核准項目不重審。
 2. **盤點 Old UI／Legacy New UI 與共用資料層**：先檢視相應舊頁面設計、資訊架構、標題、欄位、圖表、互動、篩選、例外與缺值處理，以及舊 UI 是否有新 UI2 尚未承接的有效功能。若涉及資料，追到實際 caller → L3 service → L1 fetcher → source／fallback → schema／tests；檢查 API、Proxy／NAS、Token 引用、Retry、快取、計算、時間與證據資格。沒有舊對應功能時，明記「無對應」而非臆造。
@@ -16,7 +16,7 @@
 
 每批至少留下「舊頁面／功能 → 新 UI2 目標 → 保留／改善／捨棄理由」對照。研究舊版時確認：
 
-- **設計與互動**：舊版資訊分組、圖表、使用者操作順序與重要例外；依已核准五頁契約重新組織，避免功能流失，不恢復 Drawer／rail／JS_V4。
+- **設計與互動**：舊版資訊分組、圖表、使用者操作順序與重要例外；依已核准五頁契約重新組織，避免功能流失，不恢復 Drawer／舊 rail／JS_V4（R6 固定左導覽依 Active 契約 §13–14 另行實作，不是恢復舊 rail；原句逐字存於 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w1-oldui-s1-l19`，sha256 `e6d7a9b0221fe817af340e8016638a377eef71683850e0a80022706a16cf8eb8`）。
 - **來源與網路**：API endpoint、dataset、參數、合法權限／憑證引用（不讀出秘密）、quota、Proxy／NAS／Session、HTTP／JSON status 判讀、Retry、timeout、冷卻、快取及 fallback；不得為了 DRY 破壞舊版曾有效的不同路由／錯誤處理。
 - **語意與資格**：欄位、單位、月季歸屬、公告／觀測／抓取時間、provenance、as_of、freshness、PIT、missing、schema；**程式存在 ≠ 今天實測成功，曾抓到資料 ≠ 能直接作正式投資證據**。
 - **新架構接線**：經驗證的 L1／L3 canonical service 優先；必要時使用薄唯讀 adapter → UI2 Evidence／VM／Decision Digest，不讓新 UI2 import `app.py` 或舊 render；AI 不自行取數或寫回。
