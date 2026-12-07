@@ -977,6 +977,160 @@ def test_text_probe_ignores_disabled_controls_per_wcag(mob_real):
 
 
 # ════════════════════════════════════════════════════════════════════
+# R7-320-NOSCROLL（R7 §2「手機 320px 自然折行、無橫捲、內容單欄」；P-1424 差額④「各頁 320 未量」）
+# Real 產品入口 × 五頁 × 明亮／暗色 × 320／390（展開全部 expander）：
+#   ① document scrollWidth ≤ clientWidth（無頁面橫捲）；② 無元素右／左緣超出視窗（被自身祖先 overflow 裁切／捲動者除外＝合法內部捲動）；
+#   ③ 主內容單欄：st.columns 的子項不得並排、主垂直區塊的可見子項彼此不得左右並排。
+# 既有 `test_no_page_horizontal_scroll_and_row1_not_clipped` 只量 FAKE 夾具軸、只量 document 一項、只有明亮、未展開 expander；本測試補 Real／暗色／元素級／單欄。
+# 只加測試；不動 src／CSS／golden。
+# ════════════════════════════════════════════════════════════════════
+_SCROLL_JS = r"""() => {
+const vw=document.documentElement.clientWidth;
+const PAGE_LEVEL='[data-testid=stMain],[data-testid=stAppViewContainer],[data-testid=stMainBlockContainer],.stApp,.block-container,[data-testid=stVerticalBlock]';
+const clipped=el=>{for(let p=el.parentElement;p&&p!==document.body&&p!==document.documentElement;p=p.parentElement){
+  if(p.matches(PAGE_LEVEL))continue;                 /* 頁面級容器（含 stMain：Streamlit 的實際捲動容器）永不構成豁免：在那裡橫捲／被切＝內容超出頁面 */
+  const o=getComputedStyle(p).overflowX;
+  if(o==='auto'||o==='scroll'||o==='hidden'||o==='clip'){const r=p.getBoundingClientRect();if(r.right<=vw+0.5)return p}}   /* 元件自己的內部捲動／裁切 */
+  return null};
+const vis=el=>{const s=getComputedStyle(el);if(s.display==='none'||s.visibility==='hidden')return false;const r=el.getBoundingClientRect();return r.width>0&&r.height>0};
+const over=[];let n=0;
+for(const el of document.body.querySelectorAll('*')){
+  if(el.closest('script,style,svg,[hidden]')||!vis(el))continue;
+  if(el.closest('[data-testid=stSidebar]'))continue;
+  n++;const r=el.getBoundingClientRect();
+  if(r.right>vw+0.5||r.left<-0.5){const c=clipped(el);if(!c)over.push({tag:el.tagName.toLowerCase(),cls:(el.className&&el.className.baseVal===undefined?el.className:'').toString().slice(0,60),tid:el.getAttribute('data-testid')||'',left:Math.round(r.left),right:Math.round(r.right),w:Math.round(r.width)})}
+}
+const cols=[];
+for(const hb of document.querySelectorAll('[data-testid=stHorizontalBlock]')){
+  if(!vis(hb))continue;
+  const kids=[...hb.children].filter(vis);const tops=kids.map(k=>Math.round(k.getBoundingClientRect().top));
+  const side=tops.some((t,i)=>tops.some((u,j)=>j!==i&&Math.abs(t-u)<=2));
+  if(side)cols.push({kids:kids.length,tops})
+}
+const mb=document.querySelector('.block-container [data-testid=stVerticalBlock]');
+const kids=mb?[...mb.children].filter(vis):[];
+const rects=kids.map(k=>k.getBoundingClientRect());
+let side2=0;
+for(let i=0;i<rects.length;i++)for(let j=i+1;j<rects.length;j++){const a=rects[i],b=rects[j];
+  const vo=Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top);const ho=Math.min(a.right,b.right)-Math.max(a.left,b.left);
+  if(vo>2&&ho<=0)side2++}
+const sm=document.querySelector('[data-testid=stMain]');
+return {mainSW:sm?sm.scrollWidth:0,mainCW:sm?sm.clientWidth:0,mainKids:kids.length,mainSideBySide:side2,vw,docSW:document.documentElement.scrollWidth,bodySW:document.body.scrollWidth,n,over:over.slice(0,8),overN:over.length,sideBySide:cols}}"""
+
+
+def check_no_hscroll_single_column(ui: Ui) -> list[str]:
+    r = ui.pg.evaluate(_SCROLL_JS)
+    bad: list[str] = []
+    if r["docSW"] > r["vw"] or r["bodySW"] > r["vw"] + 1:
+        bad.append(f"頁面橫捲：document.scrollWidth={r['docSW']}／body.scrollWidth={r['bodySW']} > viewport {r['vw']}")
+    if r["mainSW"] > r["mainCW"]:
+        bad.append(f"stMain（Streamlit 實際捲動容器）橫捲：scrollWidth={r['mainSW']} > clientWidth={r['mainCW']}")
+    for o in r["over"]:
+        bad.append(f"元素溢出視窗：<{o['tag']}> data-testid={o['tid']!r} class={o['cls']!r} left={o['left']} right={o['right']} width={o['w']}（視窗 {r['vw']}）")
+    if r["overN"] > len(r["over"]):
+        bad.append(f"另有 {r['overN'] - len(r['over'])} 個溢出元素未列出")
+    for c in r["sideBySide"]:
+        bad.append(f"st.columns 並排（非單欄）：{c['kids']} 欄、top={c['tops']}")
+    if r["mainSideBySide"]:
+        bad.append(f"主垂直區塊有 {r['mainSideBySide']} 組子項左右並排（非單欄）")
+    if r["n"] < 40 or r["mainKids"] < 2:
+        bad.append(f"掃到的元素過少（n={r['n']}、主區塊子項={r['mainKids']}），量測空轉")
+    return bad
+
+
+@pytest.mark.parametrize("dark", [False, True], ids=["light", "dark"])
+@pytest.mark.parametrize("w,h", [(320, 640), (390, 844)], ids=["320", "390"])
+def test_r7_real_every_page_has_no_hscroll_no_overflow_and_single_column(browser, real_url, w, h, dark):
+    ui = Ui(browser, real_url, {"width": w, "height": h}, mobile=True)
+    try:
+        if dark:
+            ui.pg.locator(".st-key-ui2_dark label").first.click()
+            ui.pg.wait_for_timeout(600)
+        for label, pid in zip(PAGES, PAGE_IDS):
+            ui.click_page(label, pid)
+            _open_all_and_park(ui)
+            assert check_no_hscroll_single_column(ui) == [], (w, dark, pid)
+    finally:
+        ui.close()
+
+
+# 負控：注入「固定寬 400px 元素」等破壞，必須轉紅；移除後回綠
+_SCROLL_INJECTIONS = [
+    ("固定寬 400px 元素（P-1424 指定）", ".ui2-pagetitle", ".ui2-pagetitle{display:block !important;width:400px !important;min-width:400px !important}"),
+    ("固定寬 400px 的內容區塊", ".ui2-section-title", ".ui2-section-title{display:block !important;width:400px !important;min-width:400px !important}"),
+    ("主區塊改橫向排列（非單欄）", ".block-container", ".block-container [data-testid=\"stVerticalBlock\"]{flex-direction:row !important;flex-wrap:nowrap !important}"),
+    ("頁面 min-width 超寬", ".block-container", ".block-container{min-width:500px !important}"),
+]
+
+
+@pytest.mark.parametrize("dark", [False, True], ids=["light", "dark"])
+@pytest.mark.parametrize("w,h", [(320, 640), (390, 844)], ids=["320", "390"])
+@pytest.mark.parametrize("name,sel,css", _SCROLL_INJECTIONS, ids=[i[0].split("（")[0] for i in _SCROLL_INJECTIONS])
+def test_teeth_r7_hscroll_and_single_column_injection_turns_red_and_removal_turns_green(browser, real_url, name, sel, css, w, h, dark):
+    ui = Ui(browser, real_url, {"width": w, "height": h}, mobile=True)
+    try:
+        if dark:
+            ui.pg.locator(".st-key-ui2_dark label").first.click()
+            ui.pg.wait_for_timeout(600)
+        for label, pid in zip(PAGES, PAGE_IDS):
+            ui.click_page(label, pid)
+            if ui.pg.locator(sel).count():
+                break
+        _open_all_and_park(ui)
+        assert check_no_hscroll_single_column(ui) == [], "production 應為綠"
+        handle = ui.pg.add_style_tag(content=css)
+        ui.pg.wait_for_timeout(250)
+        assert check_no_hscroll_single_column(ui), f"沒抓到：{name}"
+        handle.evaluate("e => e.remove()")
+        ui.pg.wait_for_timeout(250)
+        assert check_no_hscroll_single_column(ui) == [], f"移除注入後應回綠：{name}"
+    finally:
+        ui.close()
+
+
+def test_teeth_r7_each_measurement_has_its_own_signal(browser, real_url):
+    """逐量測負控：五個量測欄位（document／body、stMain、元素溢出、st.columns 並排、主區塊並排）各由一個『只踩它』的注入單獨翻轉
+    （整合負控因多重覆蓋，單獨放寬某一項不一定轉紅；本測試確保每一項量測本身有訊號）。"""
+    ui = Ui(browser, real_url, {"width": 320, "height": 640}, mobile=True)
+    try:
+        ui.click_page(PAGES[0], PAGE_IDS[0])
+        base = ui.pg.evaluate(_SCROLL_JS)
+        assert base["docSW"] <= base["vw"] and base["mainSW"] <= base["mainCW"] and base["overN"] == 0
+        assert base["sideBySide"] == [] and base["mainSideBySide"] == 0
+
+        h = ui.pg.add_style_tag(content="html{min-width:500px !important}")
+        ui.pg.wait_for_timeout(200)
+        assert ui.pg.evaluate(_SCROLL_JS)["docSW"] > base["vw"]                      # document 橫捲訊號
+        h.evaluate("e => e.remove()")
+
+        h = ui.pg.add_style_tag(content=".block-container{min-width:500px !important}")
+        ui.pg.wait_for_timeout(200)
+        r = ui.pg.evaluate(_SCROLL_JS)
+        assert r["mainSW"] > r["mainCW"] or r["overN"] > 0                           # stMain／元素溢出訊號（min-width 把 stMain 撐出橫捲）
+        h.evaluate("e => e.remove()")
+
+        h = ui.pg.add_style_tag(content=".ui2-pagetitle{display:block !important;width:400px !important;min-width:400px !important}")
+        ui.pg.wait_for_timeout(200)
+        r = ui.pg.evaluate(_SCROLL_JS)
+        assert r["overN"] > 0 and any(o["w"] >= 400 for o in r["over"])             # 元素溢出訊號
+        h.evaluate("e => e.remove()")
+
+        ui.pg.evaluate("""() => { const d = document.createElement('div'); d.id = 'zz-cols'; d.setAttribute('data-testid', 'stHorizontalBlock');
+          d.style.cssText = 'display:flex;flex-direction:row'; d.innerHTML = '<div>左欄</div><div>右欄</div>'; document.querySelector('.block-container').appendChild(d); }""")
+        r = ui.pg.evaluate(_SCROLL_JS)
+        assert r["sideBySide"], r                                                    # st.columns 並排訊號
+        ui.pg.evaluate("() => document.getElementById('zz-cols').remove()")
+
+        h = ui.pg.add_style_tag(content='.block-container [data-testid="stVerticalBlock"]{flex-direction:row !important;flex-wrap:nowrap !important}')
+        ui.pg.wait_for_timeout(200)
+        assert ui.pg.evaluate(_SCROLL_JS)["mainSideBySide"] > 0                      # 主區塊並排訊號
+        h.evaluate("e => e.remove()")
+        assert check_no_hscroll_single_column(ui) == []
+    finally:
+        ui.close()
+
+
+# ════════════════════════════════════════════════════════════════════
 # R7-THEME-IMPL（客戶核准 #1199 c7480537551 ①）：明暗主題網址 `theme` 白名單鏡像——真殼 `app_ui2.py`，雙版 Streamlit 皆實跑
 # ════════════════════════════════════════════════════════════════════
 _DARK_JS = "() => { const i = document.querySelector('.st-key-ui2_dark input'); return !!i && i.checked; }"

@@ -1,0 +1,187 @@
+# R7 §10 獨立分母盤點（市場頁／標的頁）— 2026-12-07
+
+> **草稿—待 D1 核、非生效規則。** 本檔是盤點證據（docs-only），**不是** SSOT、不是授權、不是法律意見、不是投資判斷、不是 CURRENT_TARGET 的修訂。
+> 不改任何 code／測試／資料；不取數；不補未知值（未知一律寫 **NV**）；**不推定任何來源的權利已核**。
+> 對應 `docs/vnext/NEWUI2_CURRENT_TARGET_R7_2026-12-07.md` §3（獨立需求母集／分母）與 §10 第 1 條待查證項（「逐來源精確資料鍵、獨立分母清單／去重身份、歷史可得性、合法使用與發布節奏／休市／日期、來源門檻」）。
+> 本檔**不**裁決：哪些項目該進分母、分母數字、門檻、完整度公式、`ok缺證據／no_row／分母0` 的 VM／Copy 映射。
+> 遵守 R7 §3 與 DEC-124：缺值 ≠ 0（missing≠0）；分母 0／未定母集不得顯示比例、不得顯示 0/0 或 100%；不新增第六個資料語意態；四軸彼此不合成；不含投資建議。
+> **單組產出，未經第二組獨立驗證**（舊 CLAUDE.md §-2 規則 6；現行見 `PROJECT_RULES.md` 第 37 節 37.3）。每個 FACT 附 `檔:行`，行號為 `origin/main` `add02313` 當日讀檔所得；**會漂移**，引用前請現場重讀。
+
+---
+
+## 0. 量測基準、範圍與方法
+
+- **基準 HEAD**：`add02313e8615e613a69d41b256872fbc4778b01`（`origin/main`，2026-12-07）。
+- **盤點對象 = 「現行程式碼實際會顯示」的資料項**（從 code 讀，不從文件抄）。兩套 UI 並存，**同一需求出現在兩套只計一次**，頁面欄標明出現處：
+  - **NewUI2**：`app_ui2.py`（Preview 入口，非 `app.py` 預設；`app_ui2.py:1`）→ `src/ui2/views/*`（`market.py`／`target.py`）← `src/services/ui2/*`（`real_feed.py`→`real_canonical.py`→VM）。R7 的五頁目標即指此套。
+  - **IA v2**：`app.py` 預設載入的 `src/ui/views/page_market.py`／`_market_blocks.py`（📊 市場）與 `page_target.py`／`_target_blocks.py`（🎯 標的），資料多來自 `session_state`（由「🚀 更新今日戰情」寫入，見 §0.2）。R2 清單稱其為 VW（`R2_COVERAGE_INVENTORY_2026-12-06.md` §1）。
+- **未涵蓋（已知；不下「只有 N 處」封閉全稱句）**：
+  1. 持有／我的／資料與設定三頁（不在本任務範圍）。
+  2. IA v2 的 `src/ui/views/page_today.py`、`src/ui/views/page_find.py`、`src/ui/views/page_inspect.py` 內**未被市場頁／標的頁呼叫**的區塊。
+  3. IA v2 標的頁各卡的**每一個子欄位**：本檔只到「該卡由哪個 loader 供給、dataclass 有哪些欄」層級，未逐一展開所有 facts 列（NV）。
+  4. 各 fetcher 內部備援鏈逐源（PMI 7 源、融資 6 路…）：只到「鏈」層級，沿用 R2 §0 的同一限制。
+  5. 線上實況（Streamlit Cloud、API 實際回應、Secrets 是否載入）：本環境不連網，一律 NV。
+  6. parquet 內容：本環境未開啟任何 parquet（同 R2 §0 末條）；列數／最後資料日不在本檔斷言。
+- **方法**：(a) 讀 R7 §3／§10；(b) 讀四軸 compute（`src/compute/health/four_axis_data_health.py`、`four_axis_status_payload.py`、`four_axis_denominator_universe.py`、`registry_calendar_map.py`、`shared/freshness_policy.py`）與 `DATA_REGISTRY`；(c) 從市場／標的頁的 view → VM／service → loader 逐層讀出「畫面上實際出現的資料項」；(d) 與 `R2_COVERAGE_INVENTORY_2026-12-06.md` 的 ID（A01…）對帳，**權利狀態與發布節奏只轉錄 R2／DPE3 既有記載，不新裁決**；(e) 本機純計算（無網路、無寫入）：以 `four_axis_data_health_service.build_denominator_universe` 實測 ① 候選母集總數（見 §3.3）。
+- **§0.2 IA v2 的資料何時才有值（FACT）**：`load_macro_readout` 在 `upstream_requested(session)` 為 False 時連算都不算（`src/ui/views/page_today.py:1291`）；各 session key 由 `macro_refresh_service.refresh_macro_now` 的步驟寫入（`STEP_WRITES`，`src/services/macro_refresh_service.py:176-184`；`cl_data`／`li_latest` 等在 `src/compute/macro/macro_session_patch.py:68`）。故 IA v2 市場頁冷啟動**無值**，不是「有值但空」。
+
+### 0.1 欄位與記號
+
+| 欄 | 意義 |
+|---|---|
+| ID | `M`＝市場頁、`T`＝標的頁；僅供本檔引用，非 registry 序號。 |
+| 頁面（UI） | 該項出現在哪個頁、哪套 UI（NewUI2／IA v2）。 |
+| 類別 | **原始**＝需外部取得的獨立資料；**衍生**＝由另一項計算而得（不獨立進分母，待裁）；**自產**＝本專案本機狀態；**缺口**＝畫面有此需求、現無來源或定義；**後設**＝計數／文案等非資料項。 |
+| 唯一識別 | 標的／面向／觀測窗／頻率／必要欄（R7 §3）。 |
+| 現行來源 | `檔:行`。多來源只計一次：主來源在前，「alt:」後為替代來源。 |
+| 資料日期欄 | 欄位名；沒有則寫「NV（…）」。 |
+| 發布節奏 | 轉錄 R2／既有常數並註引用；未知寫 NV。 |
+| 權利狀態 | **「已核 DEC-xxx」本檔無任何一列使用**（未發現可獨立支撐「已核可用」的記載）；其餘為「未核（原因）」或 NV。**不推定已核**。 |
+| 四軸分母 | 本欄答「是否已在四軸取得分母」。**全表結論見 §3.3**：四軸 ① 的 `expected_count` 恆為 `None`（`src/compute/health/four_axis_denominator_universe.py:207`），故沒有任何一項「已取得分母數」。本欄另註 registry 候選序號與③日曆對照。 |
+| FACT／INF | **F**＝repo 內可讀證據；**I**＝推論（寫明）；**T**＝轉錄 R2／DPE3 等既有文件，本組未重驗。 |
+
+權利縮寫沿用 R2 §1：**FM-T**＝FinMind 條款 PARTIALLY VERIFIED（方案等級／商業與否 NV）；**TWSE-T**＝TWSE 使用條款現行頁有原文但「是否涵蓋各端點＝未判定」；**OGDL1**＝NOTICE 載明政府資料開放授權第1版（取得合法性 NV）；**DG-LIC**＝全站 HOLD、未解除。**DEC-231** 僅對證交所 OpenAPI 11672／11755 兩端點的「取得」直接授權，**不外推、不等於已核可用**。
+
+---
+
+## 1. 市場頁
+
+> 「四軸分母」欄統一寫法：**否**＝無分母數（`expected_count=None`）；`#n`＝`DATA_REGISTRY`（`src/data/core/data_registry.py:68`；實測 76 筆、每筆 11 欄、無日曆欄、無權利欄）第 n 筆（0 起算）；「③日曆對照」僅 `^VIX` 一筆已登（`src/compute/health/registry_calendar_map.py:27`）。
+
+| ID | 頁面（UI） | 類別 | 資料項 | 唯一識別 | 現行來源（檔:行） | 資料日期欄 | 發布節奏 | 權利狀態 | 四軸分母 | F/I |
+|---|---|---|---|---|---|---|---|---|---|---|
+| M01 | 市場（NewUI2 卡＋日 K 主圖；IA v2 圖 A＋X5「加權指數收盤」） | 原始 | 台股加權指數 日 K（最新收盤、OHLC、20／60 根；IA v2 為近 252 交易日收盤＋MA 參考線） | `^TWII`／指數 OHLC（收盤另獨立顯示）／窗＝1、20、60（NewUI2）、`TRADING_DAYS_PER_YEAR`（IA v2）／日／必要欄 date,open,high,low,close | 主：`src/services/ui2/real_feed.py:63`（卡）、`:87`（日 K）→`src/services/market_twii_view_service.py:121`→`src/data/macro/macro_cache_reader.py:291`（close）／`:346`（OHLC）→`data_cache/twii_ohlcv.parquet`；IA v2 圖 A 同 service：`src/ui/views/_market_blocks.py:1183`、窗長 `:223`。alt：`mkt_info.index_price`（`src/ui/views/page_market.py:144`，由 `STEP_MARKET` 寫入 `macro_refresh_service.py:181`→`src/services/market_strategy.py:417`）；`cl_data['tw']` 的「台股加權指數」（`daily_checklist.py:65`）；官方 FMTQIK 的 `TAIEX`（見 M27）。 | NewUI2：`TwiiFact.as_of`（`src/services/ui2/real_canonical.py:129`）／`TwiiKbarFact.as_of`（`:203`）；IA v2：`view.as_of`、`mkt_info.index_as_of`（`page_market.py:146`） | R2:A01：日；cron UTC 09:00；Yahoo EOD 翌日 04:00 TW（T） | 未核（R2:A01 Yahoo 無條款原文；DG-LIC HOLD） | 否（#11；無③日曆對照：`registry_calendar_map.py` 明文不登 `^TWII`）。另為舊「八項新鮮度總覽」第 1 項（`src/services/ui2/data_page.py:46`，非四軸）。 | F（來源鏈／日期欄）；I（alt 之間是否同源 NV） |
+| M02 | 市場（IA v2） | 衍生 | 加權指數衍生：MA5／MA60／MA120／MA200（＋ma200 說明、收盤是否低於 MA5）；乖離 BIAS20／60／240、MA240、乖離資料天數 | 衍生自 M01／窗 5、60、120、200；BIAS 20、60、240 | `page_market.py:144`（X5_FIELDS）；`mkt_info`←`market_strategy.py:417`；`bias_info`←`STEP_TRIO`（`macro_refresh_service.py:178`）；圖 A 參考線 `_market_blocks.py:623` | `mkt_info.index_as_of`、`bias_info.as_of`（`page_market.py:146,158`） | NV（衍生；沿用 M01） | 同 M01：未核 | 否（無獨立條目；I：上游為 #11） | F／I |
+| M03 | 市場＋標的（NewUI2：市場目前狀態／位階說明／標的頁市場環境；IA v2：市場位階卡） | 自產 | 市場位階（規則仲裁結果與分支 id；`RegimeFact` 為**同一份**事實三處顯示） | 單值 regime＋light＋source 分支／無外部序列 | `src/services/ui2/real_feed.py:107`→`src/services/allocation_service.py:342`（`get_macro_regime(strict=True)`）；IA v2 `src/ui/views/page_today.py:2595`（同函式）；NewUI2 顯示處 `real_canonical.py:449`（`regime_spec`）、`:647`（標的頁） | **NV（契約無 as_of）**：`regime_spec` 的 `as_of` 恆 None（`real_canonical.py:451`）；IA v2 明文「逐項資料日：尚未提供」`page_market.py:116` | R2:M12「事件／每次刷新」（T） | NV（R2:M12 記為本機自產、不適用第三方授權；其輸入各源權利另計；本檔不裁決） | 否（R2:M12 為登記外：實測被 ① 母集排除，`outside_registry`，見 §3.3） | F |
+| M04 | 市場＋標的（NewUI2 Risk Cap 列恆「⬜ 無法判定」；IA v2 建議總持股水位／風險上限） | 自產／缺口 | Risk Cap／建議總持股水位 | 單值（核心齊全＋現行規則版本）／NewUI2 不讀值 | NewUI2：`real_canonical.py:598`（`_risk_cap_row`，⛔ 讀 exposure）；IA v2：`src/ui/views/page_today.py:2430`→`allocation_service.py:235`（`get_allocation(require_valid_risk_cap=True)`；讀 `risk_cap_state.json`／`macro_state.json`） | NV | R2:M12「事件／每次刷新」（T） | NV（同 M03） | 否（R2:M12 登記外） | F |
+| M05 | 市場（NewUI2 VIX 卡＝尚未提供；IA v2 VIX 燈＋X6） | 原始 | VIX 恐慌指數（current、20 日均、資料日、來源） | `^VIX`／日／current,ma20,date,source | NewUI2：`real_canonical.py:623`（`_not_provided`，無取數）；IA v2：燈 `shared/macro_buckets.py:387`、X6 `page_market.py:164`←`src/data/macro/macro_snapshot.py:171`（`fetch_vix_block`，`STEP_TRIO`） | `macro_info.vix.date`（`page_market.py:166`） | R2:A06：日（T） | 未核（R2:A06 Yahoo 無原文） | 否（#9；**③日曆對照已登**：`registry_calendar_map.py:27`→`FRESHNESS_POLICY["VIX_Index"]` weekday，`shared/freshness_policy.py:180`） | F |
+| M06 | 市場（NewUI2 US 10Y 卡＝尚未提供；IA v2 燈＋X7＋圖 B） | 原始 | 美國 10 年期公債殖利率 | FRED `DGS10`（DEC-158 D1 已核准資料口徑；`^TNX` 為 alt；DEC-158 僅核准資料口徑，**不核准**新增 adapter、新來源、fetcher、排程或正式 UI 接線，實作須另行授權）／日 | NewUI2：`real_canonical.py:624`；IA v2：燈 `macro_buckets.py:396`；X7 `macro_info.us10y`（FRED，`page_market.py:191`←`macro_snapshot.py:668`）；alt：圖 B `INTL_MAP`「10Y公債殖利率」`^TNX`（`daily_checklist.py:63`，`_market_blocks.py:235`） | `macro_info.us10y.date`（X7）；圖 B 為 `IntlSeries.last_date`（`_market_blocks.py:750`） | R2:A05：日（T） | 未核（R2:A05 FRED 未登錄；Yahoo 無原文） | 否（#8＝`^TNX`；`DGS10` 在 registry 無條目，實測 grep 0 命中） | F／T |
+| M07 | 市場（NewUI2 DXY 卡＝尚未提供；IA v2 燈＋圖 B） | 原始 | 美元指數 DXY | `DX-Y.NYB`／日 | NewUI2：`real_canonical.py:626`；IA v2：燈 `macro_buckets.py:401`；圖 B `daily_checklist.py:63`←`src/data/daily/daily_data_fetchers.py:190`（`fetch_single`） | `IntlSeries.last_date`（`_market_blocks.py:750`） | R2:A04：日（T） | 未核（R2:A04 Yahoo 無原文） | 否（#7） | F／T |
+| M08 | 市場（NewUI2 利差卡＝尚未提供） | 缺口 | 殖利率差／利差 | **定義未訂**（10Y-2Y／10Y-3M／M1B-M2 擇一，待定義：`real_canonical.py:625` 原文） | 無取數；R2:M11「登記外；定義未訂」 | NV | NV | NV | 否（無條目，R2:M11 登記外） | F |
+| M09 | 市場（NewUI2 PMI／景氣卡＝尚未提供；IA v2 PMI 燈＋X7） | 原始 | 台灣製造業 PMI（及前期） | 台灣 PMI（CIER，session key 沿用 `ism_pmi`）／月；**NewUI2 卡「PMI／景氣」與 NDC 燈號意義不同，用哪個待定義**（`real_canonical.py:627`） | IA v2：燈 `macro_buckets.py:366`；X7 `macro_info.ism_pmi`（`page_market.py:171`）←`macro_snapshot.py:814`（`fetch_tw_pmi_block`；7 源賽跑） | `macro_info.ism_pmi.date`（`page_market.py:173`） | R2:M02：月；data.gov.tw「每1月」（T）；`shared/staleness.py:234`（月後第 1 營業日） | 未核（R2:M02 OGDL1；取得合法性 NV） | 否（#1；`FRESHNESS_POLICY` 有 `ISM_PMI_or_OECD_CLI` 月頻規則 `freshness_policy.py:186`，但 registry 與其無對照表登錄） | F／T |
+| M10 | 市場（IA v2 NDC 燈＋X7；NewUI2 無對應卡） | 原始 | 國發會景氣對策信號（分數＋燈號） | NDC 景氣燈號／月／score,signal | 燈 `macro_buckets.py:356`；X7 `macro_info.ndc_signal`（`page_market.py:174`）←`macro_snapshot.py:862`；alt：同需求另 2 備援源（registry #46、#47） | `macro_info.ndc_signal.date`（`page_market.py:177`） | R2:M03：月；`shared/staleness.py:238`（月後約 27 天） | 未核（R2:M03：FM-T／data.gov.tw 6099 NV；StockFeel／MacroMicro 無證據） | 否（#45；alt #46、#47） | F／T |
+| M11 | 市場（IA v2 M1B-M2 燈＋X7；NewUI2 無對應卡，利差候選之一見 M08） | 原始 | M1B／M2 年增率（及 gap、資料月、來源） | M1B、M2／月／m1b_yoy,m2_yoy,data_month；gap 為**已停用不計分**（`page_market.py:182` 註記） | 燈 `macro_buckets.py:360`；X7 `page_market.py:182-186`←`macro_snapshot.py:233`（`fetch_m1b_m2_block`，`STEP_TRIO`） | `m1b_m2_info.data_month`（`page_market.py:185`） | R2:M04：月；EF15M01 約月後 27 天（T）；`shared/staleness.py`（`m1b_m2` 鍵，R2 §M04 引用） | 未核（R2:M04 CBC 無原文；OGDL v1 為搜尋摘要 INFERENCE） | 否（#43；alt #44、#52） | F／T |
+| M12 | 市場（IA v2 CPI 燈＋X7） | 原始 | 美國核心 CPI 年增率（及前期） | `CPILFESL`／月／yoy,prev_yoy,date | 燈 `macro_buckets.py:369`；X7 `page_market.py:187-189`←`macro_snapshot.py:544` | `macro_info.us_core_cpi.date`（`page_market.py:189`） | R2:M01：月後約 13 天（T）；`shared/staleness.py:236` | 未核（R2:M01 FRED 未登錄） | 否（#0；alt #2 BLS） | F／T |
+| M13 | 市場（IA v2 X7） | 原始 | Fed 利率（current／前期） | FRED `FEDFUNDS`／月／current,prev,date | X7 `page_market.py:190-192`←`macro_snapshot.py:721` | `macro_info.fed_funds.date` | R2:M10（登記外）；`shared/staleness.py:237`「月後數日」（F） | 未核（R2:M10 FRED 未登錄） | 否（**registry 無條目**：以字串 `FEDFUNDS` 檢索 `DATA_REGISTRY` 0 命中，單組檢索非窮舉；R2:M10 登記外） | F／T |
+| M14 | 市場（IA v2 出口燈＋X7） | 原始 | 台灣出口金額年增率（海關） | 海關出口金額 YoY／月／yoy,date,source | 燈 `macro_buckets.py:376`；X7 `page_market.py:178-180`←`macro_snapshot.py:1053` | `macro_info.tw_export.date`（`page_market.py:180`） | R2:M05：月（T）；`shared/staleness.py:235`（月後約 8-10 天） | NV（R2:M05 MOF／海關「既有文件未見記載」；FRED 未登錄） | 否（#48；alt #49、#50、#51） | F／T |
+| M15 | 市場（IA v2 ADL 燈＋X5 ADL 逐日） | 原始 | 漲跌家數 ADL（市場廣度） | TWSE 全市場漲跌家數／日／逐日序列；**主值為 `^TWII` 反推估算（`is_proxy=True`），精確值抓到才覆蓋**（registry #17 usage 自述） | 燈 `macro_buckets.py:408`；X5 ADL `page_market.py:540`（`_render_x5`）←`daily_data_fetchers.py:454`（`fetch_adl`），`cl_data['adl']` | NV（DataFrame 日期索引，欄名未讀） | R2:A12：日（T） | 未核（R2:A12 估算部分 Yahoo 無原文；TWSE-T） | 否（#17） | F／T |
+| M16 | 市場（IA v2 旌旗燈＋X5） | 衍生 | 旌旗指數（上漲佔比 5 日均）＋來源 | 衍生自 M15（`compute_and_store_jingqi`） | 燈 `macro_buckets.py:467`；X5 `page_market.py:161`；`src/services/jingqi_calc.py:41` | **NV**（X5 該兩列只有 avg／source，無日期欄：`page_market.py:161-162`） | NV（衍生） | 同 M15：未核 | 否（無獨立條目；I：上游 #17） | F／I |
+| M17 | 市場（IA v2 健康燈） | 衍生 | 總經健康評分 | 衍生（旌旗 ＋ 大盤評分；`macro_buckets.py:331` 註記「此分只有 2 個輸入」） | `macro_buckets.py:331` | NV | NV | NV | 否（無獨立條目） | F |
+| M18 | 市場（IA v2 外資期貨燈＋X8 先行指標） | 原始 | 外資期貨淨口 | TAIFEX `largeTraderFutQry`／日／li_latest「外資大小」 | 燈 `macro_buckets.py:415`；X8 `page_market.py:198`（LEADING_COLUMNS）←`src/data/macro/leading_indicators.py:1122`（`build_leading_indicators`） | li_latest「日期」欄（`page_market.py:199`） | R2:C08：日；盤後約 14:00（T） | 未核（R2:C08 TAIFEX 僅一句無依據，不可引用） | 否（#24；`registry_calendar_map.py` 明文不登 `largeTraderFutQry`） | F／T |
+| M19 | 市場（IA v2 外資現貨燈＋X8 三大法人） | 原始 | 三大法人現貨淨買賣超（外資／投信／自營；億元） | TWSE `BFI82U`／日／外資、投信、自營 net | 燈 `macro_buckets.py:484`；X8 `page_market.py:362`（`inst_rows`）←`daily_data_fetchers.py:394`（`fetch_institutional`）；alt：li_latest「外資／投信／自營」欄；備援 FinMind `TaiwanStockTotalInstitutionalInvestors`（R2:C03） | `cl_data['inst_date']`（`page_market.py:366`）；沿用上次值時標「上一次有效值」 | R2:C01：日；盤後約 14:30（T） | 未核（R2:C01 TWSE-T；C03 FM-T） | 否（#19；alt #37） | F／T |
+| M20 | 市場（IA v2 融資燈＋X8） | 原始 | 融資餘額（大盤；億元） | TWSE `MI_MARGN`／日／純量 | 燈 `macro_buckets.py:433`；X8 `page_market.py:574`（`_render_x8`）←`daily_data_fetchers.py:674`（`fetch_margin_balance`）；alt：li_latest「融資餘額」欄；備援鏈 R2:C06（#71–#74） | **NV**（X8 該列只有 項目／原始值／註記 三欄，無日期欄）；註記「歷史單位混用區間屬資料疑義」 | R2:C05：日（T） | 未核（R2:C05 TWSE-T／FM-T；備援站台無證據） | 否（#21；alt #71–#74） | F／T |
+| M21 | 市場（IA v2 X8 先行指標） | 原始 | 選擇權 PCR（「選PCR」法人估算）與「外(選)」 | **識別未定**：「選PCR」標註「法人估算」，是否即 TAIFEX `pcRatio`（#28）NV；「外(選)」身分 NV | `page_market.py:198`（LEADING_COLUMNS「選PCR」「外(選)」）←`leading_indicators.py:1122` | li_latest「日期」欄 | R2:C10 同 C08（T） | 未核（R2:C10 同 C08） | 否（I：#28 候選；`FRESHNESS_POLICY["PCR"]` 為台股日頻 `freshness_policy.py:182`，但 registry 無對照登錄） | F／I |
+| M22 | 市場（IA v2 X8 先行指標） | 衍生 | 韭菜指數（散戶指標） | NV（來源欄未讀；`page_market.py:198` 註記「散戶指標」） | `page_market.py:198` | li_latest「日期」欄 | NV | NV | 否 | F |
+| M23 | 市場（IA v2 新聞燈） | 原始 | 系統性風險新聞則數 | RSS 新聞（Google／CNBC／Yahoo）／事件 | 燈 `macro_buckets.py:491`；`session['_macro_news_items']`（`src/services/section_inputs.py:105` 區段） | NV | R2:N01／N02：事件（T） | NV（R2:N01／N02「既有文件未見記載」） | 否（#67–#70） | F／T |
+| M24 | 市場（IA v2 圖 B＋X6） | 原始 | 海外指數 3 序列：道瓊 DJI、納斯達克 IXIC、費城半導體 SOX | 3 個 `^DJI`／`^IXIC`／`^SOX`／日／close | `daily_checklist.py:63`（`INTL_MAP`）、分組 `_market_blocks.py:235`；`cl_data['intl']` | `IntlSeries.last_date`（`_market_blocks.py:750`）；X6 表「資料日」 | R2:A03：日；EOD 16:00 ET（T） | 未核（R2:A03 Yahoo 無原文） | 否（#3、#5、#6；`^GSPC`＝#4 在 registry 但本頁不顯示） | F／T |
+| M25 | 市場（IA v2 X5「新台幣匯率」） | 原始 | USDTWD 新台幣匯率 | `TWD=X`／日 | `daily_checklist.py:65`（`TW_MAP`）；`page_market.py:354`（`frame_rows`） | `frame_last_close` 的最後一筆日期（`page_market.py:333`） | R2:A08：日（T） | 未核（R2:A08 Yahoo 無原文；FRED 未登錄） | 否（#57） | F／T |
+| M26 | 市場（IA v2 X6「美股科技巨頭」） | 原始 | 美股科技 7 序列：TSM ADR、MSFT、AAPL、GOOGL、NVDA、AMD、AVGO | 7 個代號／日／close | `daily_checklist.py:67`（`TECH_MAP`）；`page_market.py:559`（`_render_x6`） | `frame_last_close` 日期欄 | NV（R2 無對應列；I：Yahoo EOD 同 A03 家族） | NV（R2 無對應列；I：Yahoo 無原文同 A03） | 否（**registry 無條目**：以代號字串檢索 `DATA_REGISTRY`（MSFT／TSM／AAPL／NVDA）皆 0 命中；R2 亦無列＝**覆蓋清單缺口**） | F／I |
+| M27 | 市場（NewUI2「大盤當日資料」；旗標預設關＋loopback＋按鈕） | 原始 | 官方單日大盤資料：收盤指數與**官方漲跌點數**（`TAIEX` 另為 M01 的 alt） | TWSE OpenAPI `FMTQIK`（data.gov.tw 11672）／日／單日／TAIEX,Change（成交量金額單位官方未載，VM 不輸出） | `app_ui2.py:106-108`、`:75`（旗標）；`src/services/official_market_day_service.py:313`（唯一 `fetch_endpoint` 呼叫）←`src/data/stock/twse_openapi_client.py:354`；端點 id `src/data/stock/twse_market_day.py:65`；VM `shared/ui2_contract/official_market_day.py:161` | `OfficialMarketDayVM.as_of`（`official_market_day.py:166`）＋抓取時間（≠發布時間） | R2:A10：日；**發布時點官方未載（NV）** | 未核（R2:A10 OGDL1；DEC-231 僅「取得」授權；法律充分性 NV；DG-LIC HOLD） | 否（#13；R2:A11 快取 producer 實測無快取檔） | F／T |
+| M28 | 市場（NewUI2 今日結論／今日主要風險＝尚未提供；IA v2 結論句、今日主要風險、⚡需要處理、圖 D、更新報告） | 後設 | 衍生展示：結論句、風險摘要、警示清單 | 無獨立資料（由 M03、M05–M23 衍生） | NewUI2：`real_canonical.py:641-642`；IA v2：`page_market.py:617`（`render_page_market`）、警示 `src/ui/views/page_today.py:2662` | NV | — | — | 不適用（衍生展示項，不進分母；I） | F |
+| M29 | 市場（兩套 UI 皆標示） | 缺口 | 台股／國際「趨勢結論」 | **尚未定義**（IA v2 圖 A／B 固定「⬜ 尚未定義」；NewUI2 標的頁 `dim_trend` 同） | `real_canonical.py:652`；`_market_blocks.py`（`TREND_DEFINITION_NOTE` 引用處 `:810` 一帶） | NV | NV | NV | 否 | F |
+| M30 | 市場（IA v2 X9 區塊） | 缺口 | 研究中三項：大盤 EPS×PE 情境估值、長天期殖利率×景氣領先、AI 資本支出→EPS | 定義與來源皆無（`page_market.py:131-137`「目前沒有資料」） | `page_market.py:131` | NV | NV | NV | 否 | F |
+| M31 | 市場（NewUI2 OneBrain 槽＝尚未提供；IA v2 AI 狀態一行） | 缺口 | OneBrain Outlook／分析（四軸 ④ 的對象） | 無 producer／caller（`src/services/ui2/market_lens.py` 檔頭自述 0 production caller） | NewUI2：`real_canonical.py:631`；IA v2：`_market_blocks.py:958` | NV | NV | NV | 否（④ 僅「四段有值比例」`four_axis_data_health.py` ONEBRAIN_SCOPE；Digest 側車無 production producer，`four_axis_data_health_service.py` 檔頭自述） | F |
+| M32 | 市場（NewUI2「今日變化」） | 缺口 | 與前版比較的變化 | 比較管線未開放，恆「不可比較」 | `src/services/ui2/vm_common.py:47`（`delta_not_comparable_field`） | NV | NV | NV | 否 | F |
+| M33 | 市場（NewUI2 頁尾「接入狀態」） | 後設 | 「已接入 K／固定清單 N」計數（八項清單，現 2／8） | 固定八項：twii、foreign_flow、margin、m1b_m2、pmi、sector_flow、regime、fundamental | `src/services/ui2/real_canonical.py:869`（`_wired_status_section`）；`data_page.py:46`（`FRESHNESS_ITEMS`） | 無（計數） | — | — | 不適用（**此八項清單是目前唯一具名固定清單，但屬舊新鮮度總覽，非四軸 ① 分母**；與 R7 §3 的獨立母集關係待裁，見 §4 Q1） | F |
+
+---
+
+## 2. 標的頁
+
+> 標的頁的母集**依查詢標的而變**（個股／ETF 面向不同）。表內「唯一識別」以「(代號, 面向, 窗, 頻率)」表示；母集是「頁面級固定清單」或「每次查詢動態產生」見 §4 Q2。NewUI2 即時查一檔（`src/ui2/views/target.py`）預設**關**（旗標，`app_ui2.py:45`、`:60`），且其「市場精選」模式全部為「尚未提供」。
+
+| ID | 頁面（UI） | 類別 | 資料項 | 唯一識別 | 現行來源（檔:行） | 資料日期欄 | 發布節奏 | 權利狀態 | 四軸分母 | F/I |
+|---|---|---|---|---|---|---|---|---|---|---|
+| T01 | 標的（NewUI2 即時查一檔；IA v2 現價／價格時間） | 原始 | 個股日 K 價量（開高低收量；IA v2 取現價與價格時間） | (單一代號, 日 K OHLCV, 近約 400 日曆日（FinMind 預設 `DEFAULT_LOOKBACK_DAYS`）, 日) | NewUI2 FinMind：`src/data/stock/stock_latest_ohlcv.py:106`（`TaiwanStockPrice`）、`:402`←`src/services/stock_local_lookup_service.py:725`（唯一呼叫點）；NewUI2 本機 CSV：`stock_local_lookup_service.py:573`←`src/data/stock/stock_local_ohlcv.py:269`；IA v2：`src/services/dividend_station_service.py:625`（個股 `StockDataLoader`：yfinance→FinMind→.TWO）、`:751`（ETF `fetch_etf_price`） | NewUI2：`StockLatestOhlcv.as_of`（`stock_latest_ohlcv.py:207`）；IA v2：`PriceAsOf.as_of`（`shared/price_asof_label.py:124`） | R2:A09：日（T） | 未核（R2:A09 FM-T；Yahoo 無原文；本機 CSV 為使用者自備檔，R2:A16 未載授權） | 否（#31；ETF 為 #63） | F／T |
+| T02 | 標的（NewUI2 結果區） | 衍生 | MA20、MA240 | 衍生自 T01／窗 20、240 | `shared/ui2_contract/local_lookup_result.py:166`（INDICATOR_KEYS）←`src/compute/strategy/stock_research_facts.py:384` | 同 T01 | 同 T01 | 同 T01 | 否（無獨立條目） | F |
+| T03 | 標的（NewUI2 證據區） | 衍生 | MA5、MA60、MA120、RSI14 | 衍生自 T01／窗 5、60、120、14 | `local_lookup_result.py:146`（`EVIDENCE_EXTRA_TO_CELL_KEY`）；證據項集合 `shared/ui2_contract/stock_research_evidence.py:103`（`ITEM_KEYS`） | 同 T01 | 同 T01 | 同 T01 | 否 | F |
+| T04 | 標的（NewUI2） | 衍生 | 乖離 20、量比 5、支撐、壓力（根數不足時標實際根數） | 衍生自 T01 | `local_lookup_result.py:166`、`:305`（`build_local_lookup_result`） | 同 T01 | 同 T01 | 同 T01 | 否 | F |
+| T05 | 標的（NewUI2） | 衍生 | 乖離與 RSI（過熱評估「N／2 項偏高」） | 衍生自 T01 | `local_lookup_result.py:156`（`EVIDENCE_OVERHEAT_CELL_KEY`） | 同 T01 | 同 T01 | 同 T01 | 否 | F |
+| T06 | 標的（NewUI2 基本面維度＝尚未提供；IA v2 財報體檢卡） | 原始 | 個股季財報三表（損益、資產負債、現金流） | (單一代號, 三表, 季, 季) | IA v2：`dividend_station_service.py:625`（`_fetch_stock_metrics`，走 `fetch_financial_statements`）；NewUI2：`real_canonical.py:649`（`dim_fundamental`＝尚未提供） | **NV**（`StockReadout` 欄位無財報資料日：`src/ui/views/page_inspect.py:1020-1050`） | R2:F02：季；約季後 45 天（T） | 未核（R2:F02 FM-T；備援 MOPS／Goodinfo 無原文／無證據） | 否（#33、#34、#35；alt #40、#42） | F／T |
+| T07 | 標的（IA v2 財報體檢卡；NewUI2＝尚未提供） | 衍生 | 財報體檢（score_pct、grade、headline、fail_items） | 衍生自 T06 | `src/ui/views/page_inspect.py:1020`（`StockReadout`）、`:1093`（`load_stock_readout`） | 同 T06（NV） | 同 T06 | 同 T06 | 否 | F |
+| T08 | 標的（IA v2「EPS／營收」區的文字判讀） | 衍生 | 跨季財報趨勢文字判讀（`trend_verdict`） | 衍生自 T06；EPS 趨勢圖**尚未建置** | `src/ui/views/_target_blocks.py:164-165`（`EPS_BLOCK`／`EPS_PLACEHOLDER`）、`:1326`（`render_stock_blocks`） | NV | NV | 同 T06 | 否 | F |
+| T09 | 標的（IA v2 獲利能力三格） | 衍生 | 毛利率、營業利益率、安全邊際 | 衍生自 T06（損益表） | `src/ui/views/page_inspect.py:1209`（`ProfitabilityReadout`）、`:1248`（`load_profitability`） | NV（無日期欄） | 同 T06 | 同 T06 | 否 | F |
+| T10 | 標的（IA v2 357 存股評價；NewUI2 估值維度＝尚未提供） | 原始 | 配息歷史（估計殖利率、位階、平均配息、配息年數、來源） | (單一代號, 配息紀錄, 年, 年) ＋現價 | `src/ui/views/page_inspect.py:1352`（`ValuationReadout`）、`:1399`（`load_valuation`）；NewUI2：`real_canonical.py:650` | 價格時間 `price_asof`（`src/ui/views/page_inspect.py:1349` 一帶欄位）；配息資料日 NV | R2:F04：年（T） | 未核（R2:F04 FM-T／Yahoo 無原文） | 否（#38） | F／T |
+| T11 | 標的（IA v2 籌碼卡與候選表籌碼欄；NewUI2 籌碼維度＝尚未提供） | 原始 | 近 20 日個股籌碼（集中度、連續性、訊號、異常值徽章） | (單一代號, 法人買賣超＋成交量, 近 20 日, 日)；「期間」只決定載入日線長度，非判讀窗 | `src/ui/views/page_inspect.py:1496`（`ChipsView`）、`:1553`（`load_chips`）→`src/services/stock_chips_service.py:277`；候選表 `_target_blocks.py:1073`（`chips_cell`）；NewUI2：`real_canonical.py:651` | **NV**（`ChipsView` 欄位無日期欄：`src/ui/views/page_inspect.py:1496-1530`） | R2:C02／C04：日（T） | 未核（R2:C02 TWSE-T；C04 FM-T） | 否（#20、#36；I：個股法人候選） | F／T／I |
+| T12 | 標的（IA v2 ETF 版型） | 原始 | ETF 折溢價（％） | (單一代號, 折溢價, 日) | `src/ui/views/page_inspect.py:1616`（`EtfReadout`）、`:1651`（`load_etf_readout`）→`dividend_station_service.py:751`（`FAILED_PREMIUM` `:747`） | NV（`EtfReadout` 欄位無日期欄：`src/ui/views/page_inspect.py:1616-1650`） | R2:E02：日（T） | 未核（R2:E02 FM-T；官方折溢價 NV） | 否（#65；alt #66） | F／T |
+| T13 | 標的（IA v2 ETF 版型） | 原始 | ETF 年化配息率 | (單一代號, 配息序列, 年, 事件) | `src/ui/views/page_inspect.py:1651`→`dividend_station_service.py:751`（`FAILED_DIVIDEND` `:746`） | NV | R2:E01／F04（T）；精確 NV | 未核（Yahoo 無原文；FM-T） | 否（#63／#38 擇一，I） | F／I |
+| T14 | 標的（IA v2 ETF 版型） | 原始 | ETF 同儕排名（各月數分位） | (單一代號, 同儕分位, 1／3／6…月, 日) | `src/ui/views/page_inspect.py:1651`→`dividend_station_service.py:751`（`FAILED_PEER` `:748`） | NV | NV | NV | 否 | F |
+| T15 | 標的（IA v2 ETF 版型） | 原始 | ETF 品質：內扣費用、規模(AUM)、Beta、殖利率 CV；夏普、3 年年化報酬、成立年數 | (單一代號, ETF 資訊, 單點, 日) | `src/ui/views/page_inspect.py:1616`（`quality`、`sharpe`、`ann_return_3y_pct`、`inception_years` 欄位） | NV | R2:E01／E03（T）；SITCA 費用率節奏 NV | 未核（R2:E01 Yahoo 無原文；E03 SITCA 使用權利屬 DG-LIC NOT VERIFIED） | 否（#64、#66） | F／T |
+| T16 | 標的（IA v2 單檔卡） | 原始 | 標的中文名稱 | (單一代號, 名稱, 事件) | `src/ui/views/page_inspect.py:1093`（`name=`）；名稱母體 R2:A13（`src/data/core/stock_names_fetcher.py`） | NV | R2:A13：日／事件（T） | 未核（R2:A13 TWSE-T；TPEX 無原文） | 否（#15、#16、#22） | F／T |
+| T17 | 標的（NewUI2 產業機會 Top 5＝尚未提供；IA v2 第一區產業機會） | 原始 | 板塊資金流：各產業近 N 日法人累計淨流入（億）、象限、交易日數、旗標 | (產業, 法人淨流入, 近 `WINDOW_X` 日, 日) | IA v2：`_target_blocks.py:868`（`render_zone_industry`）→`src/ui/views/page_find.py:1434`（`load_sector_flow`）→`src/services/sector_flow_service.py:88`→`src/data/sector_flow/reader.py:140`（讀快取）；NewUI2：`real_canonical.py:668` | `SectorFlowReadout.observation_date`（`src/ui/views/page_find.py:1397`；`updated_at` 是排程執行時間、**非**資料日） | R2:C12：日；cron UTC 09:30（T） | 未核（R2:C12 TWSE-T；TPEX 無原文） | 否（R2:C12 為**登記外**：實測被 ① 母集排除，`outside_registry`，見 §3.3） | F／T |
+| T18 | 標的（IA v2 產業×維度矩陣） | 缺口 | 矩陣「基本面成長」「相對強弱」「估值」三欄 | 定義與來源皆無（`NOT_BUILT`；只有「法人／籌碼」欄有資料） | `_target_blocks.py:100`（`MATRIX_COLS`）、`:118`（`ZONE1_MISSING_DIMS`）、`:573` | NV | NV | NV | 否 | F |
+| T19 | 標的（IA v2 熱力圖／泡泡圖展開區） | 原始 | 類股期間報酬（熱力圖） | (類股宇宙, 期間報酬, `period_label`, 日) | `src/services/sector_heatmap_service.py:56`→`src/services/etf_sector_service.py:24`（`get_sector_returns`）；卡 `src/ui/views/page_find.py:1791`（`build_heatmap_card`） | NV | NV（R2 無專列） | NV | 否（registry 無對應條目，I：與 #63 yfinance ETF K 線可能同源，NV） | F／I |
+| T20 | 標的（IA v2 候選表產業欄；NewUI2 產業維度＝尚未定義） | 原始 | 個股→產業對照表 | (代號, 產業, 靜態對照, 事件) | `src/services/target_industry_service.py:38`（`get_ticker_sector_map`）；R2:A13 記 `sector_flow/ticker_sector.json` 鍵數 3174（F，R2 E7b） | NV | R2:A13：日／事件（T） | 未核（R2:A13 TWSE-T；TPEX 無原文） | 否（#16；R2:A13） | F／T |
+| T21 | 標的（NewUI2 候選 Top 10＝尚未提供；IA v2 第二區候選表） | 原始 | 選股候選與「綜合分」（存活池＋缺貨＋RS＋跨季＋總經位階） | (全市場候選池, 綜合分, 即時掃描, 月／季) | IA v2：`src/ui/views/page_find.py:1228`（`load_screen_result`）→`src/services/fundamental_screener_service.py:480`（`get_ranked_picks`）；候選列 `_target_blocks.py:1091`；NewUI2：`real_canonical.py:669` | NV（`ScreenResult` 無統一資料日；各因子 NV） | R2:F01 月、F02 季、F06「`update_fundamentals.yml` 僅 `workflow_dispatch`，schedule 已停」（T） | 未核（R2:F01／F02 FM-T；MOPS 無原文） | 否（#32、#33…；因子母集 NV） | F／T |
+| T22 | 標的（IA v2 候選表估值欄） | 原始 | 個股當日本益比 | (全市場代號, 本益比, 日) | `src/ui/views/page_find.py:1182`（`_load_pe_name_maps`）；R2:F05 `BWIBBU_d` | NV | R2:F05：日（T） | 未核（R2:F05 TWSE-T；TPEX 無原文） | 否（#14） | F／T |
+| T23 | 標的（NewUI2 估值明細／基本面明細＝尚未提供） | 缺口 | 估值（EPS basis／PE 口徑）、基本面明細 | **口徑未定**（`lk_f2` 標題即「EPS basis／PE 口徑」） | `real_canonical.py:697`、`:699` | NV | NV | NV | 否 | F |
+| T24 | 標的（IA v2「風險」區塊） | 缺口 | 個股風險指標 | 無來源（`RISK_PLACEHOLDER`「⬜ 個股風險指標尚未提供」） | `_target_blocks.py:169-170` | NV | NV | NV | 否 | F |
+| T25 | 標的（兩套 UI 皆標示） | 缺口 | 個股「趨勢」「產業」維度 | **尚未定義**（NewUI2 `dim_trend`／`dim_industry` 為 `not_evaluated＋TEXT_NOT_DEFINED`） | `real_canonical.py:652-655` | NV | NV | NV | 否 | F |
+| T26 | 標的（NewUI2 研究解釋＝尚未提供；IA v2 AI 投資總結＝尚未提供） | 缺口 | OneBrain／研究解釋 | 無 producer／caller | `real_canonical.py:678`、`:701`；IA v2 `_target_blocks.py:86` | NV | NV | NV | 否（同 M31） | F |
+| T27 | 標的（NewUI2「是否需要行動」＝本頁無法查詢是否持有） | 缺口 | 該標的是否持有 | 需持有證據（Sheet）；本頁不讀 | `real_canonical.py:664` | NV | — | NV（R2:X01 使用者資產；真 OAuth／持有／寫入仍原 Gate，R7 邊界段） | 否 | F |
+| T28 | 標的（NewUI2 市場環境維度；標的頁 context_rows） | 自產 | 市場位階／Risk Cap（與 M03、M04 **同一事實**） | 見 M03、M04 | `real_canonical.py:647`（`_target`） | 見 M03 | 見 M03 | 見 M03 | 見 M03（只計一次） | F |
+
+---
+
+## 3. 結尾四項
+
+### 3.1 候選獨立分母清單（供 ① 取得完整度；**僅列舉＋分類，不裁決、不給數字比例**）
+
+> 依 R7 §3：「逐項唯一識別…同需求多來源只計一次…已定義但無合法來源仍列需求缺口，不因缺漏縮分母」。下列為**本表整理出的候選**，是否納入、粒度（序列級／欄位級）、是否排除衍生項，全部待 D1 核。**不計算任何比例**（母集未定，R7 §3「未定母集／分母0 不可計比例」）。
+
+**A. 市場頁 — 原始（外部取得）候選識別**（以序列／欄位級列舉，編號 1–28）
+1. `^TWII` 日 K OHLC（M01）；2. `^VIX`（M05）；3. 美 10Y 殖利率（M06；口徑 DEC-158 D1 已核准、實作未授權）；4. `DX-Y.NYB`（M07）；5. `TWD=X`（M25）；6–8. `^DJI`／`^IXIC`／`^SOX`（M24，3 序列）；9–15. TSM／MSFT／AAPL／GOOGL／NVDA／AMD／AVGO（M26，7 序列）；16. 台灣 PMI（M09）；17. NDC 景氣燈號（M10）；18. M1B／M2（M11）；19. 美核心 CPI（M12）；20. Fed 利率（M13）；21. 台灣出口 YoY（M14）；22. ADL（M15）；23. 外資期貨淨口（M18）；24. 三大法人現貨（M19）；25. 融資餘額（M20）；26. 選 PCR（M21；身分待定）；27. 系統性風險新聞則數（M23）；28. 官方單日漲跌點數（M27；`TAIEX` 為 M01 的 alt）。
+> 筆數說明：上列編號 1–28 為序列／欄位級識別（M24 佔 3 條、M26 佔 7 條，M21 身分未定仍計 1 條）；此為本表整理，**非**封閉全稱，亦非建議分母。
+
+**B. 市場頁 — 自產（本機狀態）**：市場位階（M03）、Risk Cap（M04）— **是否屬「獨立需求母集」待裁**（Q4）。
+
+**C. 市場頁 — 缺口（已定義但無合法來源／定義；R7 §3 要求仍列需求缺口，不縮分母）**：利差定義（M08）、趨勢結論（M29）、研究中三項（M30）、OneBrain（M31）、今日變化（M32）。
+
+**D. 標的頁 — 原始候選識別**（維度，非固定筆數）：個股日 K（T01）；季財報三表（T06）；配息歷史（T10）；個股法人買賣超（T11）；ETF 折溢價（T12）；ETF 配息（T13）；ETF 同儕（T14）；ETF 品質資訊（T15）；標的名稱（T16）；板塊資金流（T17）；類股期間報酬（T19）；個股→產業對照（T20）；選股候選池（T21）；當日本益比（T22）— 共 **14 個維度**。其「分母」是**每個查詢標的各一份**（個股：T01、T06、T10、T11、T16、T22；ETF：T01、T12–T15、T16），還是頁面級固定清單，見 Q2。
+
+**E. 標的頁 — 缺口**：基本面成長／相對強弱／估值（T18）；估值口徑（T23）；個股風險（T24）；趨勢／產業（T25）；研究解釋（T26）；是否持有（T27）。
+
+**F. 衍生項（建議不獨立進分母，待裁）**：M02、M16、M17、M22、T02–T05、T07–T09。**後設**：M28、M33。
+
+### 3.2 缺口（無 registry 條目／無日曆／無權利／無日期欄）
+
+1. **registry 無條目但畫面有顯示**：M13 Fed 利率（`FEDFUNDS` 0 命中）、M26 美股科技 7 序列（0 命中）、M06 的 `DGS10`（0 命中）；R2 另標登記外且畫面有用：板塊資金流 R2:C12（T17）、本機位階狀態檔 R2:M12（M03、M04）、`ticker_sector.json`（T20）。檢索為字串比對，**單組、非窮舉**。
+2. **registry 條目有、四軸日曆對照無**：M01–M27 中除 M05（`^VIX`）外，**無任何一項**有③日曆對照（`registry_calendar_map.py:27` 僅一筆）；`FRESHNESS_POLICY` 共 9 個鍵（`shared/freshness_policy.py:179`：VIX、BIAS240、PCR、Futures_Net_Short、Index_Below_MA5、PMI、PMI_Prev_Month、M1B、M2），其中 M02（BIAS240）、M18（Futures_Net_Short）、M21（PCR）、M09（PMI）、M11（M1B／M2）雖有 policy 鍵，但**registry 識別與 policy 鍵的對照未登錄**（該檔明文：「⛔ 不登 …其餘 NV 項」）。
+3. **權利欄**：`DATA_REGISTRY` 無權利欄（`tests/test_four_axis_axis23_scoped.py:147` 鎖定）；`RIGHTS_VERIFIED_SOURCE_AVAILABLE=False`（`four_axis_data_health.py:82`）使 ② 恆 `rights_unverified`。本表權利欄全為 R2／DPE3 轉錄，**無任何一列可標「已核 DEC-xxx」**。
+4. **畫面顯示但無資料日期欄**：M03、M04（位階契約無 as_of）、M16、M20、M23（NV）、T06、T09、T11、T12 等；IA v2 16 盞燈**逐指標皆無 as_of**（`src/ui/views/page_today.py:961`「readiness 側車與 L3 總經契約都沒有逐指標的 as_of／timestamp 欄位（實測）」）。
+5. **R2 覆蓋清單缺列**：M26（美股科技 7 序列）；R2 沒有 `FEDFUNDS` 之外的此類列。
+6. **畫面佔位（需求已畫出、無來源）**：M05、M06、M07（NewUI2 卡＝尚未提供，IA v2 有值）、M08、M09 卡定義、M29–M32、T18、T23–T27。
+7. **四軸模組現況**：`get_four_axis_page_vm`／`build_four_axis_vm` 在 production **無 caller**（`git grep` 非 tests 只有定義處與互相引用）；四軸尚未接到任何畫面。
+
+### 3.3 與四軸現況差額
+
+- **registry 規模（實測）**：`DATA_REGISTRY` **76 筆**、每筆 11 欄（category、endpoint、frequency、identifier、name、ping_url、pingable、requires_key、source、state_key、usage），**無日曆欄、無權利欄**（`tests/test_four_axis_axis23_scoped.py:147`）；頻率分佈 daily 39／monthly 22／event 9／quarterly 5／yearly 1。
+- **① 候選母集（本機純計算，無網路）**：`build_denominator_universe(measured_commit="add02313")`（`src/services/four_axis_data_health_service.py:160`）→ `judgement=None`、`registry_total=76`、`r2_row_total=61`、`candidate_count=76`、`exclusion_count=15`（`outside_registry` 13、`not_a_data_source` 1、`no_registry_reference` 1）；被排除 R2 列：A15、A16、A17、C12、C13、M10、M11、M12、F06、X01、X03、X04、X05、X06、X07。**其中與本頁顯示直接相關者：C12（板塊資金流，T17）、M12（位階／Risk Cap，M03／M04）、M10（Fed 利率，M13）、M11（殖利率差定義，M08）、X01（持有 Sheet，T27）。**
+- **① 分母數**：所有候選的 `expected_count` 恆 `None`（`four_axis_denominator_universe.py:207`；`EXPECTED_COUNT_NOT_AVAILABLE`）⇒ 每項判「分母缺漏／無法判定」，**沒有任何一項已有分母數**；且 registry 條目粒度（76 筆）與本表畫面識別粒度（序列級、欄位級）**不同**，二者不能直接相除。
+- **② 正確性**：僅結構檢查（五欄 source／as_of／unit／currency／rights_status），權利一律未核（`four_axis_data_health.py:82-84`）。
+- **③ 新鮮度**：僅日頻＋交易日曆（`assess_daily`），門檻 `DAILY_MAX_LAG_TRADING_DAYS=3`（`shared/freshness_policy.py:115`，DEC-029）；registry→policy 對照只登 `^VIX`（見 3.2-2）。月頻、`PreviousMonthOfPolicy` 在 `FRESHNESS_POLICY` 內有規則（`shared/freshness_policy.py:179`），但**四軸 ③ 不評**（`REASON_FREQUENCY_OUT_OF_SCOPE`，`four_axis_data_health.py` 常數段）。
+- **④ OneBrain 分析完整度**：僅「四段有值比例」（`ONEBRAIN_SCOPE_SEGMENT_VALUED_RATIO_ONLY`）；R7 §3 要的「合格證據母集／批次版本／有效期」子項（`ONEBRAIN_UNCOVERED_ITEMS`）未實作。
+- **與 R7 §3 的差額（摘要）**：R7 要求母集「逐項唯一識別（標的／級別／面向／觀測窗／頻率／必要欄）」；現行 registry 粒度為來源／端點級，**缺「觀測窗」「必要欄」「標的級」**。標的頁的母集更是依查詢標的而變，現行 registry 無此維度。
+
+### 3.4 給 GPT／客戶的待決問題（本檔不代答）
+
+1. **Q1 母集粒度與出處**：獨立分母以「序列／欄位」級（如 §3.1-A 的 28 條）還是以 registry 條目（76 筆）級計？舊「八項新鮮度總覽」（`data_page.py:46`）與四軸 ① 的母集是什麼關係（併入、取代、並存）？
+2. **Q2 標的頁母集**：是否每個查詢標的各有一份動態母集（個股面向集合≠ETF 面向集合），還是頁面級固定清單？個股與 ETF 的面向集合由誰定義？
+3. **Q3 衍生項**：MA／RSI／乖離／健康評分／旌旗等衍生項是否**不**進 ①（只計其上游原始序列）？若進，粒度為何？
+4. **Q4 自產項**：市場位階、Risk Cap（本機狀態檔）是否屬「獨立需求母集」？R2:M12 為登記外，現被 ① 母集排除。
+5. **Q5 同需求多來源**：`^TWII`（Yahoo parquet）與 FMTQIK `TAIEX`、NDC 三源，哪個為「唯一識別」下的主、哪個為替代？US10Y 資料口徑已裁示（DEC-158 D1：FRED `DGS10`，標示 source／as_of／missing／stale；`^TNX` 為 alt）；剩餘僅「實作授權」——DEC-158 不核准 adapter／新來源／fetcher／排程／UI 接線，實作須另行授權。註：R2:A05 仍寫「待裁」，屬 R2 既有文字（超出本檔範圍），另行登記。
+6. **Q6 發布節奏與休市**：各月頻（PMI／NDC／M1B／出口／CPI）的「下一應有正式發布」日曆從哪來？`MACRO_PUBLICATION_LAG_DAYS` 為常數表（`shared/staleness.py:233-238`），是否為「來源日曆」的正式替代？官方發布時點（M27 FMTQIK）官方未載如何處理？
+7. **Q7 權利**：R7 §3「權利逐源獨立，不入四軸、不推定已核」——權利狀態應落在哪個機器可讀欄（現無）？是否另立權利台帳，以及與 DG-LIC 逐資料集矩陣（DEC-184）的關係？
+8. **Q8 缺資料日期欄的項目**：M03、M04、M16、M20、T06、T09、T11、T12 等畫面項沒有資料日期欄，③ 只能判「無法判定」；是否需新增契約欄位（屬 R7 §10 邊界：不得越過公式／文案 Gate）？
+9. **Q9 R2 缺列**：M26（美股科技 7 序列）補進 R2 覆蓋清單與 registry——屬文件維護（B1／A1），不需 GPT／客戶裁示。
+10. **Q10 NewUI2 佔位卡**：M05–M07（VIX／US10Y／DXY）在 NewUI2 為「尚未提供」、IA v2 有值——R7 §3「已定義但無合法來源仍列需求缺口」是否即指這類？取得是否須先過 §10 權利／口徑項（不得因此觸發未核取數）？
+
+---
+
+## 附：本檔使用的可重跑指令（單行、repo 根執行、不連網）
+
+- registry 規模：`python3 -c "import sys;sys.path.insert(0,'.');from src.data.core.data_registry import DATA_REGISTRY as R;print(len(R), sorted({k for e in R for k in e}))"`（會印 Streamlit 無害警告）。
+- ① 候選母集：`python3 -c "import sys;sys.path.insert(0,'.');from src.services import four_axis_data_health_service as S;u=S.build_denominator_universe(measured_commit='add02313');print(u.judgement,u.totals)"`。
+- 四軸無 production caller：`git grep -n "get_four_axis_page_vm\|build_four_axis_vm" -- '*.py'` 後濾掉 `tests/`。
+- 登記對照：`git grep -n "REGISTRY_IDENTIFIER_TO_POLICY_KEYS" -- src/compute/health/registry_calendar_map.py`。
+- 以上指令的輸出轉述於 §3.3；**本組未做負控測試**（本檔不引入任何負控字串，見 §-2.A 第 8 款精神）。
