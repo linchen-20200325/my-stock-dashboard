@@ -860,6 +860,12 @@ return out}"""
 _TEXT_VIEWPORTS = [(320, 640), (390, 844), (1440, 900)]
 
 
+#: 各頁「可見文字節點」下限＝實測基線（Real 產品入口、展開全部 expander、320／390／1440 × 明亮／暗色；
+#: 📊 84／🎯 50／💼 48（桌機 53）／👤 64／🗂 84）最小值的 80%。節點數被截到此下限以下＝探測空轉（掃不到字）→ 紅。
+#: 基線改變（頁面內容大改）時須同步更新此表並說明，不得靠調低下限過關。
+_TEXT_NODE_FLOOR = {"p4_market": 67, "p4_target": 40, "p4_hold": 38, "p4_me": 51, "p4_data": 67}
+
+
 def check_text_contrast(ui: Ui, min_nodes: int = 20) -> list[str]:
     """回傳低於 4.5:1 的可見文字；掃到的文字節點少於 `min_nodes` 也算問題（避免空轉＝假綠）。"""
     rows = ui.pg.evaluate(_TEXT_JS)
@@ -887,7 +893,7 @@ def test_all_visible_text_contrast_every_page_mobile_and_desktop(browser, real_u
         for label, pid in zip(PAGES, PAGE_IDS):
             ui.click_page(label, pid)
             _open_all_and_park(ui)
-            assert check_text_contrast(ui) == [], (w, dark, pid)
+            assert check_text_contrast(ui, min_nodes=_TEXT_NODE_FLOOR[pid]) == [], (w, dark, pid)
     finally:
         ui.close()
 
@@ -933,6 +939,27 @@ def test_teeth_text_contrast_injection_turns_red_and_removal_turns_green(browser
         handle.evaluate("e => e.remove()")
         ui.pg.wait_for_timeout(200)
         assert check_text_contrast(ui) == [], f"移除注入後應回綠：{name}"
+    finally:
+        ui.close()
+
+
+@pytest.mark.parametrize("w,h", [(320, 640), (390, 844), (1440, 900)], ids=["320", "390", "1440"])
+def test_teeth_text_node_floor_turns_red_when_the_probe_sees_too_few_nodes(browser, real_url, w, h):
+    """負控（D-QA-1423 SHOULD）：把頁面內容截掉（只留前 3 個元素容器）→ 節點數低於該頁基線下限 → 必須紅；移除後回綠。"""
+    ui = Ui(browser, real_url, {"width": w, "height": h}, mobile=w <= 768)
+    try:
+        for label, pid in zip(PAGES, PAGE_IDS):
+            ui.click_page(label, pid)
+            _open_all_and_park(ui)
+            floor = _TEXT_NODE_FLOOR[pid]
+            assert check_text_contrast(ui, min_nodes=floor) == [], f"production 應為綠：{pid}"
+            handle = ui.pg.add_style_tag(content='.block-container [data-testid="stElementContainer"]:nth-child(n+4){display:none !important}')
+            ui.pg.wait_for_timeout(200)
+            cut = check_text_contrast(ui, min_nodes=floor)
+            assert any("探測空轉" in m for m in cut), (pid, cut[:2])
+            handle.evaluate("e => e.remove()")
+            ui.pg.wait_for_timeout(200)
+            assert check_text_contrast(ui, min_nodes=floor) == [], f"移除截斷後應回綠：{pid}"
     finally:
         ui.close()
 
