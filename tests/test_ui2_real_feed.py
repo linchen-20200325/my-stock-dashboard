@@ -1263,8 +1263,19 @@ def test_batch3b_fixture_revalidation_matches_the_historical_state_set(hist, fix
     def key(r):
         return (r["viewport_name"], r["page"], r["scenario"], r.get("mode"), r.get("account"))
     assert [key(r) for r in f["results"]] == [key(r) for r in h["results"]] and len(f["results"]) == 120
-    for k in ("viewports", "nav_mobile_h", "thresholds"):
+    for k in ("viewports", "nav_mobile_h"):
         assert f["meta"][k] == h["meta"][k], k
+    # R6-UI-S1（客戶核准 c7471691237 F=A 跟隨式守衛更新）：25 條門檻的 id 與順序逐字相同；23 條 rule／source 逐字相等；
+    # 只有隨導覽重做而必須改寫判定敘述的 2 條（導覽版位）允許改字，且必須明載 R6-UI-S1 與核准 comment 作為出處（⛔ 刪／降門檻）。
+    R6_REWORDED = {"first_screen_above_nav", "nav_fixed_five_top"}
+    assert [t["id"] for t in f["meta"]["thresholds"]] == [t["id"] for t in h["meta"]["thresholds"]]
+    for ft, ht in zip(f["meta"]["thresholds"], h["meta"]["thresholds"]):
+        if ft["id"] in R6_REWORDED:
+            assert "R6-UI-S1" in ft["rule"] and ft["source"], ft["id"]
+            if ft["id"] == "nav_fixed_five_top":
+                assert "c7471691237" in ft["source"], ft["source"]
+        else:
+            assert ft == ht, ft["id"]
     assert len(f["meta"]["thresholds"]) == 25
     assert f["summary"]["failed"] == [] and all(r["pass"] for r in f["results"])
     assert f["meta"]["streamlit_version"].split(".")[:2] == h["meta"]["streamlit_version"].split(".")[:2]
