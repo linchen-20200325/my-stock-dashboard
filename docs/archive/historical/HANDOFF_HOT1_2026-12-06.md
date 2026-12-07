@@ -843,3 +843,13 @@ Effort：Low / Medium / High
 <!-- ARCHIVE_VERBATIM:BEGIN src=docs/PROJECT_STATE.md base=33ea2829 id=w15-ps-l533b lines=533 sha256=06654a8a749d33bd7d1f5dc92df0d56958d050b8c4c73a45fe96fd8747a86b0e -->
 - **五頁目標**（現行＝R7 頁名：📊市場／🎯標的／💼持有／👤我的／🗂資料與設定）：導覽／主題／頁責任依 R7 載體 §2（桌機固定左導覽、手機上方五格不橫捲、明亮預設可選暗色）、Mobile-first；完整資料來源健康度集中🗂資料與設定。舊四頁／手機 Drawer／健康度牆留👤我的／頂部五頁導覽（手機可橫滑）／Dark-only 屬舊版面歷史，不得作現行；現行已寫的 JS_V4／安全守衛不得無等價 Gate 擅刪。〔已更新（2026-11-07 晚，#1055 `5bd4a7ea`）：五頁頂部導覽已在 main，JS_V4 已以零 JS 守衛＋原生鍵盤測試等價取代而退役，見 §70.4。〕文件適用性註記 PR #1046 已合併（`08bf2b68`）。（較早封存 `w12-ps-l533`＝8343ff4c10a6fe89ed97e706e80f7c940c2c3d4dcabc6b48a54f6308d00a1066；舊行逐字存 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w15-ps-l533`，sha256 `7915038c8c0c978e32e8749b12a0d1148ef633400ceb089ecab3d7c1da7378cd`）
 <!-- ARCHIVE_VERBATIM:END id=w15-ps-l533b -->
+
+## 2026-12-07 追加搬入（C-P0-R3 修正輪 2；base 85bc03aa＝#1448 中間版，未曾進入 main）
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=85bc03aa id=w15-rules-l2313b lines=2313 sha256=9bb644461472cdda6cafae92d96eb9f68ef2469dcf02b9bee4e35078bab1eb18 -->
+核准後**一次只寫 / 改一個模組**（序列化單位＝同一條線內逐模組，依 37.5；跨線並行依 36.6）,每完成一個跑本檔第 40 節·§6 自審。本句與下句「已核准的架構」中的「核准」，讀作「**經內部核准**」；**唯有**落在客戶請示白名單者（v3 兩類封閉列舉＋41·8.4 step 4 的重構範圍；刪生產資料與正式下架舊功能仍須請示，見 38.4 A-6）才是**客戶核准**。兩種讀法都不得省略「一次只寫 / 改一個模組」與 §6 自審 —— 換的是核准者，不是紀律。
+<!-- ARCHIVE_VERBATIM:END id=w15-rules-l2313b -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=66f15d50 id=w15-rules-l1054 lines=1040 sha256=f22f3eb86e1994081962b50c1ed8b461790621602886ac2e8253c0fe45296a3f -->
+- **多 Agent 派工防撞與序列化取嚴併讀（編修組判定，非客戶明示，沿用至被推翻）**：v3 §00 總管職責「多 Agent 派工防撞」與上列「同一條線／同一 PR 內寫入仍序列化、一次一檔」**取嚴併讀** —— 「防撞邊界由總管拍板」講**誰劃界**，序列化講**界怎麼劃**，兩條不互相取代。
+<!-- ARCHIVE_VERBATIM:END id=w15-rules-l1054 -->
