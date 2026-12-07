@@ -787,3 +787,7 @@ Effort：Low / Medium / High
 <!-- ARCHIVE_VERBATIM:BEGIN src=docs/HANDOFF.md (main@1c06ee03 現行行) base=eac2e765 id=w12-handoff-l46 lines=46 sha256=e97d0157d20e3c269f7672a1fc2e452b79b40035a0366805883352c4bd3bfd8b -->
 - **下一個唯一安全接手點**：重做 LIVE GitHub Verification Gate，再依 #1199 最新有效派工續行；#1428 已合併；C1 目前在做 C-P0-DOCS-R7-CLOSE（文件取代專項，GPT c7483450798、c7483501759），之後待命，恢復＝在途產品 PR（#1429／#1430／#1431 等）合併後 HANDOFF 取代同步；（本行舊句逐字存 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w8-handoff-l30`，sha256 `e9041e2a3dff921bcbacf3fce1ac0bfb943932f448c432cfeed5a784b22486f9`）本檔不指定產品施工項。（本行改動前原文逐字存於 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w4-handoff-l30`，sha256 `cb35119a0fa335e72ae8f454c258f4d65a3cd23e060109663547f4abe694bf2a`）
 <!-- ARCHIVE_VERBATIM:END id=w12-handoff-l46 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=eac2e765 id=w13-rules-l19-2-tail lines=506 sha256=b683f0f3398d106da09a32ce7c3fba2355fae1aac0efda648b80dd795b56fb5b -->
+- ⛔ 本節不授權任何施工：不開 P2、不刪舊 UI、不改 nav、不改投資規則。
+<!-- ARCHIVE_VERBATIM:END id=w13-rules-l19-2-tail -->
