@@ -334,22 +334,45 @@ class TestAxis3AndAxis4Edges:
             if payload["axes"][ai]["judgement"] is None and ai != 1:
                 assert "axis_aggregate_rule_undefined" in [r.code for r in a.reasons]
 
-    def test_payload_judgement_passthrough_only_if_legal(self):
+    def test_payload_judgement_only_none_or_undeterminable_accepted(self):
+        # 舊：d["axes"][0]["judgement"]="ok" 原樣呈現為 FieldState.OK → 新：payload 不會產生五態 judgement，
+        # 一律 fail closed 為 judgement_invalid（D1 SHOULD；出處 four_axis_status_payload 各 judgement 欄型別＋data_health 建構點）。
         d = _known_good_payload()
-        d["axes"][0]["judgement"] = "ok"
-        assert build_four_axis_vm(d).axes[0].summary.state is FieldState.OK
-        for bad in ("partial", "safe", 1, True, []):
+        for bad in ("ok", "missing", "stale", "unavailable", "not_evaluated", "partial", "safe", 1, True, []):
             d["axes"][0]["judgement"] = bad
             a = build_four_axis_vm(d).axes[0]
             assert a.summary.state is JudgementState.UNDETERMINABLE
             assert "judgement_invalid" in [r.code for r in a.reasons]
+        d["axes"][0]["judgement"] = "undeterminable"
+        a = build_four_axis_vm(d).axes[0]
+        assert a.summary.state is JudgementState.UNDETERMINABLE
+        assert "judgement_invalid" not in [r.code for r in a.reasons]
 
-    def test_axis4_passthrough_ok_still_blocked_on_zero_over_zero(self):
+    @pytest.mark.parametrize("ai", [0, 1, 2, 3])
+    def test_every_real_payload_judgement_is_none_or_undeterminable(self, ai):
+        """列舉依據的實測：真實 payload（含全無法判定與有值）每個 judgement 欄只會是 None／'undeterminable'。"""
+        for payload in (_known_good_payload(), _real_supply().to_plain_dict()["payload"],
+                        get_four_axis_status_supply().to_plain_dict()["payload"]):
+            ax = payload["axes"][ai]
+            vals = [ax["judgement"]] + [i.get("judgement") for i in ax.get("items", [])]
+            assert all(v in (None, "undeterminable") for v in vals), vals
+
+    def test_axis4_zero_over_zero_with_none_judgement_is_denominator_missing(self):
         d = _known_good_payload()
-        d["axes"][3]["judgement"] = "ok"
         d["axes"][3]["counts"].update(valued_segment_count=0, segment_count=0)
         a = build_four_axis_vm(d).axes[3]
         assert a.summary.state is JudgementState.UNDETERMINABLE and "denominator_missing" in [r.code for r in a.reasons]
+
+    @pytest.mark.parametrize("valued,total", [(1, 0), (5, 4), (3, 2)])
+    def test_axis4_valued_greater_than_total_is_counts_missing_not_other(self, valued, total):
+        """valued>total 守衛的突變牙：移除該守衛後 (1,0) 會落到 denominator_missing、(5,4)(3,2) 不帶 counts_missing。"""
+        d = _known_good_payload()
+        d["axes"][3]["counts"].update(valued_segment_count=valued, segment_count=total)
+        a = build_four_axis_vm(d).axes[3]
+        codes = [r.code for r in a.reasons]
+        assert a.summary.state is JudgementState.UNDETERMINABLE
+        assert "counts_missing" in codes
+        assert "denominator_missing" not in codes
 
     @pytest.mark.parametrize("valued,total", [(0, 0), (1, 0)])
     def test_axis4_zero_denominator_not_ok(self, valued, total):

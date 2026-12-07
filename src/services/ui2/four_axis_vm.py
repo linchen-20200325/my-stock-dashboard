@@ -291,7 +291,10 @@ def _codes(v: Any) -> tuple:
 
 
 def _judgement(d: dict, key: str = "judgement") -> Any:
-    """None ⇒ None（可量測）；'undeterminable' ⇒ UNDET；鍵缺／其他 ⇒ _INVALID。"""
+    """None ⇒ None（可量測）；'undeterminable' ⇒ UNDET；鍵缺／其他（含 FieldState 五態字面值）⇒ _INVALID。
+
+    收窄依據（D1 SHOULD）：payload 各 judgement 欄型別皆為 `JudgementState | None`（four_axis_status_payload 各 dataclass、
+    four_axis_data_health 各 judgement=None／UNDETERMINABLE 建構點），且 JudgementState 只有 UNDETERMINABLE 一員。"""
     if key not in d:
         return _INVALID
     v = d[key]
@@ -299,9 +302,7 @@ def _judgement(d: dict, key: str = "judgement") -> Any:
         return None
     if isinstance(v, str) and v == JudgementState.UNDETERMINABLE.value:
         return UNDET
-    if isinstance(v, str) and v in _FIELD_STATE_BY_VALUE:
-        return _FIELD_STATE_BY_VALUE[v]      # 合法五態：原樣呈現（⛔ 不由計數推導）
-    return _INVALID
+    return _INVALID      # payload 的 judgement 欄只會是 None／JudgementState.UNDETERMINABLE（FieldState 五態只出現在 field_state 欄）
 
 
 def _reason_vm(code: str) -> ReasonVM:
