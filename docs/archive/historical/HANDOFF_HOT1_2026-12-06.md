@@ -213,3 +213,12 @@
 <!-- ARCHIVE_VERBATIM:BEGIN src=HANDOFF.md base=07055f84 id=h0-index-sentence-orig-L8 line=8 sha256=29652e1d08698f5735a6a0d47e98e566f3c1b158cc46898973afa21021cb517a -->
 - 📦 **路徑索引（2026-12-06，STK-MEM-DEDUP；以逐字搬移為主；其中 4 段與 `docs/BACKLOG.md` 逐字相同者改為單行去重指標，實質去重毛 6,006 B／淨 4,803 B，其餘為搬移非去重）**：原 L7–L16、L32–L89、L102–L114、L162–L1723（main `e55d33f1`）已逐字搬至 `docs/archive/historical/HANDOFF_HISTORY_2026-11-12.md` 檔尾「2026-12-06 追加搬入」。**現行接手點仍在本檔末尾**（「2026-11-25 最新接手點」＋「2026-12-05 最新接手點」）；舊 `## 0. 短版交接`、2026-11-09 快照、DEC-103／DEC-126 必讀規則提示、2026-11-10～12-05 前各 Safe Handoff 皆在分冊（規則本文以 `PROJECT_RULES.md` 為準）。
 <!-- ARCHIVE_VERBATIM:END id=h0-index-sentence-orig-L8 -->
+
+## 2026-12-07 追加搬入（STK-HANDOFF-PHASE2；階段 1→2 取代）
+
+> 下列兩行為 `docs/HANDOFF.md`「現行接手點」段於階段 1 的撰寫時狀態與階段句（來源 main 6f7b0315 L16、L19）；⛔ 非現況，現況見 HANDOFF 現行段。
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=HANDOFF.md base=6f7b0315 id=h7-phase1-stage-lines lines=16,19 sha256=34a0e336dfa60c26fa699827b4df5a37bd37d99a224326a8bc5a28dce97425f9 -->
+> 本段只寫現況與下一個唯一安全接手點；不是 QA PASS，不授權任何 Ready／merge／deploy，不解除任何 Gate。**main／規則指紋／PR 狀態一律 LIVE 重查**；下列為**撰寫時**（2026-12-06）`gh api` 實查（FACT）：main `31ed7ab7`、規則指紋 `31ed7ab7`；之後以 LIVE 為準。
+- **現行接手留言**：#1199 AI2 c7459421600（`PHASE1-1206-R1` 工作線；其後以 #1199 最新 `AI2｜` 指示為準）。階段：**階段 1 治理收口進行中**；產品施工待階段 1 驗收後；歷史 PR／分支／Actions 清理延後到正式交付後（客戶 c7459079324，以 #1199 為準）。
+<!-- ARCHIVE_VERBATIM:END id=h7-phase1-stage-lines -->
