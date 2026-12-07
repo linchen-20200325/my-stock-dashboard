@@ -547,7 +547,7 @@
 
 ### 70.4 New UI2 現況更新｜五頁＋頂部兩列導覽已在 main（2026-11-07 晚；#1055 squash `5bd4a7ea`，head `da2dfb34`）【歷史：2026-11-07 時點；現行導覽與頁名＝R7 §2】
 
-> 本小節只更新「現況」，不改 §70.1～70.3 歷史敘述；**FACT／INFERENCE／RECOMMENDATION** 分開寫。與 GitHub 最新不一致時以 GitHub 為準。（本節標題改動前原文逐字存 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w16-ps-h704`，sha256 `eaf72c6e1c06a38a04ab77aa128c57407f392ea1855dfa9b0918f1765ad4736f`）
+> 本小節只更新「現況」，不改 §70.1～70.3 歷史敘述；**FACT／INFERENCE／RECOMMENDATION** 分開寫。與 GitHub 最新不一致時以 GitHub 為準。
 
 **FACT（來自 #1055 合併事實與獨立 QA／原生 CI 回報）**
 - 五頁 Preview：📊市場／🎯標的／💼持股／👤我的／🗂資料，頂部兩列導覽；UI2 自有五頁登錄於 `shared/ui2_contract/pages.py`，`shared/ia_nav4` 未動。

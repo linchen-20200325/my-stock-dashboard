@@ -24,7 +24,7 @@
 >
 > - **決策來源**：客戶 2026-11-03 指示 (13)（逐字見 DEC-128 fence）與追加裁示 (14)（逐字見 DEC-129 fence；**優先於 (13) 衝突處**）。**本文件不是新的客戶裁示**。📌 **2026-11-03 客戶 (15) 覆核（`docs/DECISIONS.md` DEC-130，逐字 fence）**：DEC-128 §四 (a)(b)(c) 三項已由 ~~PROVISIONAL~~ **升為正式 Active interpretation**——(a) 為**有條件同意**（Data State 五態與 Capability／Implementation Availability 兩軸分離，見 §5）、(b)(c) 同意並附客戶新增限制（§3.2／§3.4／§6）。凡標「撰寫組暫定」者（非 (a)(b)(c)）仍是 AI 總管暫定讀法、未經客戶覆核（見 §11）。
 > - **src 註解與 docstring 若與本契約衝突，以本契約為準**（現存過時註解已登記 `docs/BACKLOG.md` §5.1.26 `NUI2-COMMENT-DOCSTRING-SYNC`，待 UI 批 P1／P3 改；本批不改 src）。
-> - **範圍**：只管 New UI2（`src/ui2/**`、`src/services/ui2/**`、`shared/ui2_contract/**`、`app_ui2.py`）的**四個正式投資頁（歷史範圍；現行五頁＝R7 §2）** Human Presentation 與其周邊（資料健康度、Preview 控制、OneBrain Outlook 區塊、projection 邊界）。Old UI／Legacy New UI 不在範圍（凍結，不刪不改）。（舊行逐字存 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w16-ac-l29`，sha256 `1879003716a6f6010ef3abe0cf27f726f255a22166637979cb0368bbb529a409`）
+> - **範圍**：只管 New UI2（`src/ui2/**`、`src/services/ui2/**`、`shared/ui2_contract/**`、`app_ui2.py`）的**四個正式投資頁（歷史範圍；現行五頁＝R7 §2）** Human Presentation 與其周邊（資料健康度、Preview 控制、OneBrain Outlook 區塊、projection 邊界）。Old UI／Legacy New UI 不在範圍（凍結，不刪不改）。
 > - **不改**：資料語意（DEC-124）、Single Action Authority、Risk Cap、System Action 語意、Decision Digest schema、任何公式／門檻／source。
 > - **本批沒有改任何 UI 程式**（只改 docs 與測試清理，DEC-129 §四）：現行 Preview 與本文件有落差，屬 **implementation deviation**（§9），由後續 UI correction 批（`docs/BACKLOG.md` §5.1.26）修正；**⛔ 不得反過來改本文件去配合現行 UI**（客戶 (12)-6）。
 
@@ -305,11 +305,11 @@ Data / Sources → Validation / Normalization → Domain / Deterministic Logic
 ## §12 怎麼用（給新 session）
 
 1. 先讀本文件＋DEC-128；再讀 `docs/PROJECT_STATE.md` §59、`docs/HANDOFF.md` 最末 Safe Handoff。
-2. 要施工 UI：以 R7 載體（`NEWUI2_CURRENT_TARGET_R7_2026-12-07.md`）與 #1199 AI2 最新工作池為準；本文件只管 presentation 語意與安全回歸基線；UI 批每批 ≤3 項（DEC-006，生效；已查 R7、`PROJECT_RULES.md`、`docs/DECISIONS.md` 無解除或改寫，#1199 留言未逐則查＝NV）（歷史：`docs/BACKLOG.md` §5.1.26 的 P1～P7 與附件 `NEWUI2_UI_EXECUTION_SPEC_2026-11-04.md`）；舊文件的 L2／L3 `▸` 行一律不照做。（舊行逐字存 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w16-ac-s12-2`，sha256 `576282b26bfe9be036bf4282e8b5f061852f9c35d24cb1888443e21966ecc2bb`）
+2. 要施工 UI：以 R7 載體（`NEWUI2_CURRENT_TARGET_R7_2026-12-07.md`）與 #1199 AI2 最新工作池為準；本文件只管 presentation 語意與安全回歸基線；UI 批每批 ≤3 項（DEC-006，生效；已查 R7、`PROJECT_RULES.md`、`docs/DECISIONS.md` 無解除或改寫，#1199 留言未逐則查＝NV）（歷史：`docs/BACKLOG.md` §5.1.26 的 P1～P7 與附件 `NEWUI2_UI_EXECUTION_SPEC_2026-11-04.md`）；舊文件的 L2／L3 `▸` 行一律不照做。
 3. 遇到衝突：本文件／DEC-128 > 其他文件。若本文件與客戶原文（DEC-128 fence）不一致，以 fence 為準並修本文件。
 4. 版面結構（新區塊版型、桌機兩欄）仍須先出文字線框草稿（`CLAUDE.md` §-1.5.D v3 §03-2 ①）；把壞畫面修回本 contract 不在此限。
 
-5. **目標層（R7）**：產品目標的現行讀法＝R7 載體（`NEWUI2_CURRENT_TARGET_R7_2026-12-07.md`；§13 為 R6 歷史層／未變需求索引；不放行 Gate、不宣稱 UI 已變更）。§1～§12 是安全語意與回歸基線；兩層衝突時，**目標層以 R7 為準、現行 runtime 事實與守衛以 §1～§12 與 main 為準**，直到實作 PR 經原 amendment 程序落地。（舊行逐字存 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w16-ac-s12-5`，sha256 `5745e99a32167d0809ebd0250655dcfb9790246ed90183e007f49993bcab6962`）
+5. **目標層（R7）**：產品目標的現行讀法＝R7 載體（`NEWUI2_CURRENT_TARGET_R7_2026-12-07.md`；§13 為 R6 歷史層／未變需求索引；不放行 Gate、不宣稱 UI 已變更）。§1～§12 是安全語意與回歸基線；兩層衝突時，**目標層以 R7 為準、現行 runtime 事實與守衛以 §1～§12 與 main 為準**，直到實作 PR 經原 amendment 程序落地。
 
 ## §13 R6 取代式整併層（2026-12-06；STK-R6-INTEG；目標層，非現行 UI）
 
@@ -394,5 +394,3 @@ V1、V3–V9、V11–V13 依本次核准方向收口（c7471280909）；**V2（�
 > 已加射程「R7 之下、與 R7 衝突時以 R7 為準」；產品目標唯一權威＝R7，治理規則唯一本文＝`PROJECT_RULES.md`。（首行舊文逐字存 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w12-ac-l1`，sha256 `781a88d2209fb74deff03791ba7f48c0402722f11efb9e032f6a8fba1fdcaf04`）
 > 另：頂端 L3／L7／L14 與 L44／L63／L193／L233 已於 C-P0-R3 取代式改寫（舊行逐字存封存檔 `w15-ac-*` 區塊，區塊內含較早的 `w12-ac-*` 指標）；較早封存（base eac2e765 原行）id＝sha256：`w12-ac-l3`＝202ced502e568951effa73874e97e7dc053d23059a4e1c13b46ae412bd442d17、`w12-ac-l7`＝c65f2abbb17281b70664fd2ba37d3521e8ca3331358c4093d0a89250bb21ee58、`w12-ac-l14`＝e6b967c150da19fcd79d46fedfce48d8311d217a67cea138c0dacf367056b11e、`w12-ac-l44`＝7321e65a7886634f843344880fd59e67d3c4120c42dcff89747daa2705e3e75d、`w12-ac-l63`＝c43aca1ebe23bd7ff2f7614dd4a6c6bd2975c7cfca8f508024f29cc6a93817c4、`w12-ac-l193`＝ffca872a9aabcdac2e299641a8313c22ad12e73a6b6814e7e4fa14c50f0973d9、`w12-ac-l233`＝3ab5a5dc97d8c244c34257198124b8ab0c72c017a11071474c71fb2207655b3d；檔 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md`。
 
-> 📌 **C-P0-R4 取代註（檔首 L5／L9／L16／L17 的舊行封存指標；放檔尾以免擠出首 4000 字守衛視窗）**：`w16-ac-l5`＝sha256 `24605243d46995b09e76eeab72b92a5b3a83444b1a8c990e91c4dcfdc392d3ef`；`w16-ac-l9`＝sha256 `3eb119495f91e1d1e506d545259d55f7cefad8f48165b16dab47b5251dab4bbb`；`w16-ac-l16`＝sha256 `18f200f19a535df333f9a27ce0893970530099d6b05100968f459c476c777cb8`；`w16-ac-l17`＝sha256 `ae61a37cd42b58dfb3861211a9582426d4e349198f92dec868fe581e17cf9ac8`（皆存 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md`）。
-> 📌 **C-P0-R4 取代註（追加）**：檔首 L3 與 L5 兩條橫幅合併為單一條（安全語意併入 L3）；L3 舊行逐字存 `w16-ac-l3`，sha256 `e50c46689233a3139ff5b8ca24474d784d5a3fcd077d5288b1918d6f1d1c9647`（其前版 `w15-ac-l3`，sha256 `345f529f6cccd0eeffb2de7a4cf990b185d17ca0c9e83124655dde6498db88c9`）。
