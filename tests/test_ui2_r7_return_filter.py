@@ -276,6 +276,48 @@ def test_flag_only_input_component_keeps_submitted_valid_text_and_not_unsubmitte
     assert at.session_state["ui2_keep_lookup_text"] == "0050"
 
 
+_INVALID_MARK = 'data-ui2-lookup-state="quote_view_selection_invalid"'
+
+
+@pytest.mark.parametrize("flag_only", [False, True], ids=["local_lookup", "flag_only_input"])
+def test_invalid_submit_then_leave_and_return_shows_no_invalid_notice_and_keeps_last_valid_text(world, monkeypatch, flag_only):
+    """A-1438-S1（P-1438 SHOULD-1）：無效提交留下的「代號無效」提示不得在返回後與帶回的上一個有效文字並列；不自動重查。"""
+    import src.ui2.views as views
+    put(world, "a.csv")
+    if flag_only:
+        monkeypatch.setitem(views.VIEWS, P4_TARGET, TGT.render_with_lookup)
+    at = app()
+    at.text_input(key="ui2_lookup_text").set_value("0050")
+    at.button[0].click().run(timeout=60)                                         # 有效提交 → 保留 "0050"
+    at.text_input(key="ui2_lookup_text").set_value("abc")
+    at.button[0].click().run(timeout=60)                                         # 無效提交
+    assert _INVALID_MARK in md(at), "前提：無效提交當下本來就要顯示提示"
+    queries = [c.op for c in world.calls].count(OP_QUERY)
+    _leave_and_return(at)
+    assert _INVALID_MARK not in md(at), "返回後不得殘留「代號無效」提示"
+    assert at.text_input(key="ui2_lookup_text").value == "0050"                  # 帶回的是上一個有效值，不是無效輸入
+    assert [c.op for c in world.calls].count(OP_QUERY) == queries                # 不自動重查
+    assert at.session_state["ui2_keep_lookup_text"] == "0050"                    # 四鍵行為不退步
+
+
+def test_teeth_without_clearing_the_stale_invalid_state_the_notice_reappears(world, monkeypatch):
+    """負控：只清旗標、不清提交狀態（舊行為）⇒ 返回後「代號無效」提示殘留（證明新清除承重）。"""
+    put(world, "a.csv")
+    st_mod = TGT.st
+
+    def only_flag() -> None:
+        if "ui2_lookup_text" not in st_mod.session_state and st_mod.session_state.get("ui2_local_queried") == "1":
+            st_mod.session_state["ui2_local_queried"] = ""
+    monkeypatch.setattr(TGT, "_forget_stale_query_on_entry", only_flag)
+    at = app()
+    at.text_input(key="ui2_lookup_text").set_value("0050")
+    at.button[0].click().run(timeout=60)
+    at.text_input(key="ui2_lookup_text").set_value("abc")
+    at.button[0].click().run(timeout=60)
+    _leave_and_return(at)
+    assert _INVALID_MARK in md(at)
+
+
 def test_returning_then_pressing_submit_queries_exactly_once(world):
     put(world, "a.csv")
     at = submit(app(), symbol="0050", filename="a.csv")

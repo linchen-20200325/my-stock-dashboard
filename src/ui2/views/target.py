@@ -83,10 +83,17 @@ def _remember_lookup_text(view: QuoteView) -> None:
 
 
 def _forget_stale_query_on_entry() -> None:
-    """剛進頁（輸入框 widget 尚未建立＝離頁後 Streamlit 已丟掉其狀態）時，清掉舊的「最近一次提交有效」旗標：
-    輸入框現在帶回保留文字，若旗標仍在會讓舊查詢在沒有使用者動作下自動重跑（違反零自動取數）。結果永不保留。"""
-    if KEY_LOOKUP_TEXT not in st.session_state and st.session_state.get(KEY_LOCAL_QUERIED) == "1":
+    """剛進頁（輸入框 widget 尚未建立＝離頁後 Streamlit 已丟掉其狀態）時，清掉上一輪留下的「提交結局」殘留：
+    ①「最近一次提交有效」旗標——輸入框現在帶回保留文字，旗標若仍在會讓舊查詢在沒有使用者動作下自動重跑（違反零自動取數）；
+    ② 提交狀態與已解析代號——無效提交留下的「代號無效」提示不得在返回後與帶回的上一個有效文字並列（誤導）。結果／提示永不保留。"""
+    if KEY_LOOKUP_TEXT in st.session_state:
+        return
+    if st.session_state.get(KEY_LOCAL_QUERIED) == "1":
         st.session_state[KEY_LOCAL_QUERIED] = ""
+    if st.session_state.get(KEY_LOOKUP_STATE, QuoteViewState.NOT_LOADED.value) != QuoteViewState.NOT_LOADED.value:
+        st.session_state[KEY_LOOKUP_STATE] = QuoteViewState.NOT_LOADED.value
+    if st.session_state.get(KEY_LOOKUP_SYMBOL):
+        st.session_state[KEY_LOOKUP_SYMBOL] = ""
 
 
 def lookup_submission_view(raw: object) -> QuoteView:
@@ -97,6 +104,7 @@ def lookup_submission_view(raw: object) -> QuoteView:
 
 def _render_lookup_input(placeholder: str) -> None:
     """頂端輸入元件：st.form（僅在 submit 時處理一次）。⛔ 取數／持股／Sheet；『加入觀察』維持 disabled（在結果區，未動）。"""
+    _forget_stale_query_on_entry()
     with st.form(KEY_LOOKUP_FORM, border=False):
         raw = st.text_input(LOOKUP_INPUT_LABEL, key=KEY_LOOKUP_TEXT, placeholder=placeholder,
                             label_visibility="collapsed", value=kept_lookup_text())
