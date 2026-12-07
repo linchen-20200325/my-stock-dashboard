@@ -200,6 +200,68 @@ def test_onebrain_contradictory_segment_not_counted():
     assert m.assess_onebrain_completeness(_cov(unused_no_reason)).reasons == (m.REASON_SEGMENT_INVALID,)
 
 
+# ── ④ 射程明示與逐段原因（新增欄位）──────────────────────────────────
+_EXPECTED_UNCOVERED = ("evidence_read_status", "batch_completion",
+                       "counter_evidence_coverage", "analysis_version_validity")
+
+
+def _all_onebrain_results():
+    segs_bad = (m.SegmentInput("market", True, WITHHELD_STALE),) + tuple(_seg(n) for n in SEGMENTS[1:])
+    return [m.assess_onebrain_completeness(_cov()),
+            m.assess_onebrain_completeness(_cov(tuple(_seg(n, False, WITHHELD_NOT_LOADED) for n in SEGMENTS))),
+            m.assess_onebrain_completeness(None),
+            m.assess_onebrain_completeness(_cov(segs_bad))]
+
+
+def test_onebrain_scope_and_uncovered_items_always_present():
+    for r in _all_onebrain_results():
+        assert r.scope == "segment_valued_ratio_only"
+        assert tuple(u.item for u in r.uncovered_items) == _EXPECTED_UNCOVERED
+        assert all(u.status == "not_implemented" for u in r.uncovered_items)
+        # 未實作：不得有比例／計數／通過欄位
+        assert {f.name for f in dataclasses.fields(r.uncovered_items[0])} == {"item", "status"}
+        assert "PASS" not in repr(r.uncovered_items).upper()
+    assert m.ONEBRAIN_UNCOVERED_ITEMS == _EXPECTED_UNCOVERED
+
+
+def test_onebrain_segment_problems_kept_when_axis_undeterminable():
+    cases = [
+        (m.SegmentInput("market", True, WITHHELD_STALE), "market", m.PROBLEM_USED_WITH_WITHHELD_REASON, WITHHELD_STALE),
+        (m.SegmentInput("market", False), "market", m.PROBLEM_WITHHELD_REASON_MISSING, None),
+        (m.SegmentInput("market", False, "bogus"), "market", m.PROBLEM_WITHHELD_REASON_INVALID, "bogus"),
+        (m.SegmentInput("market", 1), "market", m.PROBLEM_USED_NOT_BOOL, None),
+    ]
+    for first, seg, prob, reason in cases:
+        r = m.assess_onebrain_completeness(_cov((first,) + tuple(_seg(n) for n in SEGMENTS[1:])))
+        assert r.judgement is JudgementState.UNDETERMINABLE and r.ratio is None
+        assert r.reasons == (m.REASON_SEGMENT_INVALID,)
+        assert r.segment_problems == (m.SegmentProblem(seg, prob, reason),)
+    # 兩段同時矛盾 → 兩筆，依段序
+    two = (m.SegmentInput("market", True, WITHHELD_STALE), _seg("risk_cap"),
+           m.SegmentInput("holdings", False), _seg("actions"))
+    r = m.assess_onebrain_completeness(_cov(two))
+    assert [(p.segment, p.problem) for p in r.segment_problems] == [
+        ("market", m.PROBLEM_USED_WITH_WITHHELD_REASON), ("holdings", m.PROBLEM_WITHHELD_REASON_MISSING)]
+
+
+def test_onebrain_segment_problems_empty_when_not_segment_contradiction():
+    assert m.assess_onebrain_completeness(_cov()).segment_problems == ()
+    assert m.assess_onebrain_completeness(None).segment_problems == ()
+    assert m.assess_onebrain_completeness(_cov(tuple(_seg(n) for n in SEGMENTS[:3]))).segment_problems == ()
+
+
+def test_onebrain_new_fields_have_defaults_and_old_construction_works():
+    r = m.OneBrainAxis(ratio=None, valued_count=None, total_count=4, segments=(),
+                       judgement=JudgementState.UNDETERMINABLE, reasons=())
+    assert r.scope == "segment_valued_ratio_only" and r.segment_problems == ()
+    assert len(r.uncovered_items) == 4
+
+
+def test_onebrain_existing_output_fields_unchanged():
+    r = m.assess_onebrain_completeness(_cov())
+    assert (r.ratio, r.valued_count, r.total_count, r.judgement, r.reasons) == (1.0, 4, 4, None, ())
+
+
 # ── 組合：不合成 ─────────────────────────────────────────────────────
 def test_four_axis_no_single_score_field():
     r = m.assess_four_axis_data_health([_den("a", 4)], {"a": 2}, _cov(), provenance="p")

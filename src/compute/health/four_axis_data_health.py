@@ -20,7 +20,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from shared.ui2_contract.models import JudgementState
@@ -59,6 +59,25 @@ SEGMENTS: tuple = ("market", "risk_cap", "holdings", "actions")
 WITHHELD_REASONS: frozenset = frozenset({
     "no_stamp", "stale", "fetch_failed", "undetermined", "pit_violation", "not_loaded", "partial",
 })
+
+
+#: ④ 目前的射程（唯一已實作者）：僅「四段有值比例」。後續 UI 不得把 ratio 讀成完整的 ④。
+ONEBRAIN_SCOPE_SEGMENT_VALUED_RATIO_ONLY = "segment_valued_ratio_only"
+#: 「未實作」語意值：該子項本模組不量測；不是 0、不是比例、不是通過。
+NOT_IMPLEMENTED = "not_implemented"
+#: R6 ④ 未涵蓋的子項（逐項明列；封閉常數，不是狀態列舉）。
+ONEBRAIN_UNCOVERED_ITEMS: tuple = (
+    "evidence_read_status",       # 合格證據：應讀／已讀／未讀／拒收
+    "batch_completion",          # 批次完成
+    "counter_evidence_coverage",  # 反證覆蓋
+    "analysis_version_validity",  # 分析版本／有效期
+)
+
+# 單段自相矛盾的類型（本檔自有字串常數，不是狀態列舉）
+PROBLEM_USED_NOT_BOOL = "used_not_bool"
+PROBLEM_USED_WITH_WITHHELD_REASON = "used_with_withheld_reason"
+PROBLEM_WITHHELD_REASON_MISSING = "withheld_reason_missing"
+PROBLEM_WITHHELD_REASON_INVALID = "withheld_reason_invalid"
 
 
 def _strict_int(v: Any) -> bool:
@@ -230,19 +249,47 @@ class SegmentHealth:
 
 
 @dataclass(frozen=True)
+class UncoveredItem:
+    """R6 ④ 未涵蓋子項：`status` 恆為 NOT_IMPLEMENTED；無 ratio／count／通過欄位。"""
+    item: str
+    status: str = NOT_IMPLEMENTED
+
+
+@dataclass(frozen=True)
+class SegmentProblem:
+    """④ 單段自相矛盾的逐段原因（哪一段、哪種矛盾；withheld_reason 原樣帶回供對照）。"""
+    segment: str
+    problem: str
+    withheld_reason: Any = None
+
+
+def _uncovered_default() -> tuple:
+    return tuple(UncoveredItem(i) for i in ONEBRAIN_UNCOVERED_ITEMS)
+
+
+@dataclass(frozen=True)
 class OneBrainAxis:
-    """④ 軸結果。可量測時 judgement 為 None、ratio＝有值段數／段總數（0.0 為真 0）。"""
+    """④ 軸結果。可量測時 judgement 為 None、ratio＝有值段數／段總數（0.0 為真 0）。
+
+    新增（皆有預設，不影響既有判定欄位）：
+    - `scope`：明示射程＝只涵蓋「各段有值比例」，不是完整 ④。
+    - `uncovered_items`：R6 ④ 未涵蓋子項，逐項「未實作」。
+    - `segment_problems`：整軸因單段矛盾而無法判定時，逐段原因（整軸判定不變）。
+    """
     ratio: float | None
     valued_count: int | None
     total_count: int
     segments: tuple
     judgement: JudgementState | None
     reasons: tuple
+    scope: str = ONEBRAIN_SCOPE_SEGMENT_VALUED_RATIO_ONLY
+    uncovered_items: tuple = field(default_factory=_uncovered_default)
+    segment_problems: tuple = ()
 
 
-def _undetermined_onebrain(reasons: tuple) -> OneBrainAxis:
+def _undetermined_onebrain(reasons: tuple, segment_problems: tuple = ()) -> OneBrainAxis:
     return OneBrainAxis(ratio=None, valued_count=None, total_count=len(SEGMENTS), segments=(),
-                        judgement=UNDETERMINABLE, reasons=reasons)
+                        judgement=UNDETERMINABLE, reasons=reasons, segment_problems=segment_problems)
 
 
 @dataclass(frozen=True)
@@ -261,6 +308,21 @@ def _segment_ok(s: SegmentInput) -> bool:
     return type(s.withheld_reason) is str and s.withheld_reason in WITHHELD_REASONS
 
 
+def _segment_problem(s: SegmentInput) -> SegmentProblem | None:
+    """與 `_segment_ok` 同判準；回報該段自相矛盾的類型（無矛盾回 None）。"""
+    if type(s.used) is not bool:
+        return SegmentProblem(s.segment, PROBLEM_USED_NOT_BOOL, s.withheld_reason)
+    if s.used:
+        if s.withheld_reason is not None:
+            return SegmentProblem(s.segment, PROBLEM_USED_WITH_WITHHELD_REASON, s.withheld_reason)
+        return None
+    if s.withheld_reason is None:
+        return SegmentProblem(s.segment, PROBLEM_WITHHELD_REASON_MISSING, None)
+    if not (type(s.withheld_reason) is str and s.withheld_reason in WITHHELD_REASONS):
+        return SegmentProblem(s.segment, PROBLEM_WITHHELD_REASON_INVALID, s.withheld_reason)
+    return None
+
+
 def assess_onebrain_completeness(segments: Any) -> OneBrainAxis:
     """④：輸入為恰好四段、依序的 `SegmentInput` 序列（tuple／list）。有值＝used 為真且無 withheld_reason。
 
@@ -276,7 +338,8 @@ def assess_onebrain_completeness(segments: Any) -> OneBrainAxis:
     if [s.segment for s in segments] != list(SEGMENTS):
         return _undetermined_onebrain((REASON_SEGMENTS_INCOMPLETE,))
     if not all(_segment_ok(s) for s in segments):
-        return _undetermined_onebrain((REASON_SEGMENT_INVALID,))
+        problems = tuple(p for p in (_segment_problem(x) for x in segments) if p is not None)
+        return _undetermined_onebrain((REASON_SEGMENT_INVALID,), problems)
     health = tuple(SegmentHealth(s.segment, s.used, s.withheld_reason) for s in segments)
     valued = sum(1 for h in health if h.valued)
     return OneBrainAxis(ratio=valued / len(SEGMENTS), valued_count=valued, total_count=len(SEGMENTS),
@@ -314,6 +377,9 @@ __all__ = [
     "REASON_ACQUIRED_INVALID", "REASON_ACQUIRED_EXCEEDS_DENOMINATOR", "REASON_ACQUIRED_CONTAINER_INVALID",
     "REASON_DIGEST_COVERAGE_MISSING", "REASON_DIGEST_COVERAGE_INVALID", "REASON_SEGMENTS_INCOMPLETE",
     "REASON_SEGMENT_INVALID",
+    "ONEBRAIN_SCOPE_SEGMENT_VALUED_RATIO_ONLY", "NOT_IMPLEMENTED", "ONEBRAIN_UNCOVERED_ITEMS",
+    "PROBLEM_USED_NOT_BOOL", "PROBLEM_USED_WITH_WITHHELD_REASON", "PROBLEM_WITHHELD_REASON_MISSING",
+    "PROBLEM_WITHHELD_REASON_INVALID", "UncoveredItem", "SegmentProblem",
     "SEGMENTS", "WITHHELD_REASONS", "SegmentInput", "Denominator", "AcquisitionItem", "AcquisitionAxis", "UndecidedAxis", "SegmentHealth", "OneBrainAxis",
     "FourAxisDataHealth", "assess_acquisition", "assess_acquisition_axis", "assess_correctness",
     "assess_freshness", "assess_onebrain_completeness", "assess_four_axis_data_health",
