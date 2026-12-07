@@ -238,3 +238,14 @@
   | DATACONTRACT | AI2→GPT | `DATACONTRACT-CHIPS-TTL-LABEL`（BACKLOG 登記列） | **WAIT**：修法需改 95 個守衛 digest／還原鏈；GPT 指示「勿無授權改守衛」；責任 AI2→GPT；不得自行改守衛 |
   | HOLD 不變 | — | #1311、#1313、#1237、#1307 | 見下方 Open PR 與 HOLD 行 |
 <!-- ARCHIVE_VERBATIM:END id=h8-state-lines-1207 -->
+
+## 2026-12-07 追加搬入（STK-HANDOFF-SYNC-1207B；撰寫時 main 54ce941f→a11a4b35 取代）
+
+> 下列為 `docs/HANDOFF.md`「現行接手點」段先前的四行（撰寫時狀態句、在途、待 GPT／本人、下一個唯一安全接手點；原行號 16,21,22,28）；來源 main a11a4b35；⛔ 非現況，現況見 HANDOFF 現行段。
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=HANDOFF.md base=a11a4b35 id=h9-state-lines-1207b lines=16,21,22,28 sha256=c54213b79de0f6e4d89ab00bba246f93ed2cf022f507fd8a96fc1f8ef57fc2ea -->
+> 本段只寫現況與下一個唯一安全接手點；不是 QA PASS，不授權任何 Ready／merge／deploy，不解除任何 Gate。**main／規則指紋／PR 狀態一律 LIVE 重查**；下列為**撰寫時**（2026-12-07）狀態（FACT，出處 #1199 AI2 派工；PR 狀態以 `gh api` 實查）：main `54ce941f`、規則指紋 `aa635605`；之後以 LIVE 為準。前版撰寫時狀態句與線表已取代，原文逐字存於 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `h8-state-lines-1207`（sha256 `465246024f61c9d361ae7158867a63d0d6366ece56119fd5ad5b6d4a6d5a770b`）。
+- **在途（撰寫時 draft，狀態以 LIVE 為準）**：#1390（R2 清單 C13 consumer 補列）、#1392（NSR 研究 §7 改述為 G1 已核證範圍）。
+- **待 GPT／本人**：視覺 V 清單（含 V13）；`NSR-HOSTS`（#1199 c7469889761）；`RIGHTS-TWSTHR-CHIP`（#1199 c7469951777；BACKLOG 已登記）。**WAIT**：`DATACONTRACT-CHIPS-TTL-LABEL`（修法需改 95 個守衛 digest／還原鏈；GPT 指示「勿無授權改守衛」；責任 AI2→GPT）。**HOLD 不變**：#1311、#1313、#1237、#1307（見下方 Open PR 與 HOLD 行）。
+- **下一個唯一安全接手點**：重做 LIVE GitHub Verification Gate，再依 #1199 最新有效派工續行；本檔不指定產品施工項。
+<!-- ARCHIVE_VERBATIM:END id=h9-state-lines-1207b -->
