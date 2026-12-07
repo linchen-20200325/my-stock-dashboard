@@ -177,6 +177,8 @@ def _me_sections() -> list[dict]:
             _fixed_not_provided("fresh_f", "Data Freshness", _R_EMPTY)]},
         {"key": "sysinfo", "title": "Audit：System Information", "level": "L2", "fields": [
             _fixed_not_provided("sys_f", "System Information", _R_EMPTY)]},
+        {"key": "onebrain", "title": "🤖 OneBrain Outlook", "level": "L1", "fields": [      # R6-UI-S3：頁底單一槽（與 REAL 同文字）
+            _fixed_not_provided("onebrain_f", "OneBrain Outlook", _R_NOT_OPEN)]},
     ]
 
 
@@ -313,6 +315,8 @@ def _base(page: str) -> dict:
                  "fields": [_fixed_not_provided("cond_f", "選股條件", _R_EMPTY)]},
                 {"key": "full", "title": "完整 6 欄表／跨季趨勢", "level": "L3", "mode": MODE_CURATED,
                  "fields": [_fixed_not_provided("full_f", "完整表", _R_EMPTY)]},
+                {"key": "onebrain", "title": "🤖 OneBrain Outlook", "level": "L1", "fields": [      # R6-UI-S3：頁底單一槽（與 REAL 同文字）
+                    _fixed_not_provided("onebrain_f", "OneBrain Outlook", _R_NOT_OPEN)]},
             ],
             "target": _target_block(),
         }

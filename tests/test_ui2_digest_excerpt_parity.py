@@ -140,6 +140,12 @@ def _real_vm_problems(page, name, vm, base_fp) -> list[str]:
     （應畫的 📊 組合恰 1、其餘頁／組合恰 0）與位置（必須在尾端），再只剪那唯一一項，其餘逐值相等。"""
     from tests.test_ui2_market_wired_status import SEC_ID as _WIRED_SEC
     bad = []
+    if page in (P4_TARGET, P4_ME):        # R6-UI-S3-b（F=A；§14⑤）：頁底新增恰好一個 OneBrain 槽；期望值不改、比對前剔除（數量／位置不符→紅）
+        from tests.fixtures.ui2_onebrain_slot import strip_onebrain_slot
+        try:
+            vm = strip_onebrain_slot(vm)
+        except AssertionError:
+            bad.append("OneBrain 槽數量／位置不符")
     ids = [x.section_id for x in vm.context.sections]
     want = 1 if (page == P4_MARKET and name in _DRAWN) else 0
     if ids.count(_WIRED_SEC) != want:
@@ -165,7 +171,11 @@ def test_real_fingerprints_and_non_digest_fake_fingerprints_equal_committed_base
     for page in PAGE_IDS:
         for sc in SCENARIO_IDS:
             for acct in (ACCOUNT_IDS if page == P4_ME else (None,)):
-                cur = fingerprint(get_preview_page_vm(page, sc, account=acct))
+                fvm = get_preview_page_vm(page, sc, account=acct)
+                if page in (P4_TARGET, P4_ME):        # R6-UI-S3-b：同上（剔除唯一的頁底 OneBrain 槽後逐值相等）
+                    from tests.fixtures.ui2_onebrain_slot import strip_onebrain_slot
+                    fvm = strip_onebrain_slot(fvm)
+                cur = fingerprint(fvm)
                 old = base[f"fake/{page}/{sc}/{acct}"]
                 if page == P4_ME:
                     cur["sections"].pop("digest")
@@ -222,7 +232,7 @@ def test_no_new_expander_and_gates_unchanged():
     assert ALLOWED_CALLERS == frozenset()
     # 節錄只掛在既有 digest 區塊：👤 的 section id 集合不變
     ids = [s.section_id for s in get_preview_page_vm(P4_ME, "loaded").context.sections]
-    assert ids == ["settings", "digest", "registry", "fresh", "sysinfo"]
+    assert ids == ["settings", "digest", "registry", "fresh", "sysinfo", "onebrain"]      # R6-UI-S3-b：舊→新＝尾端新增頁底 OneBrain 槽（§14⑤）
 
 
 # ═══════════════════════════ 3. 不新增 production Digest import／caller ═══════════════════════════

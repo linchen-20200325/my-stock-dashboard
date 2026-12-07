@@ -26,7 +26,7 @@ from shared.ui2_contract import text as T
 from shared.ui2_contract.models import (
     CandleVM, FieldState, FieldVM, FreshnessInfo, JudgementState, KbarChartVM,
 )
-from shared.ui2_contract.pages import P4_MARKET, PAGE_IDS
+from shared.ui2_contract.pages import P4_MARKET, P4_ME, P4_TARGET, PAGE_IDS
 from tests.fixtures.ui2_fake_contract import SCENARIO_IDS  # noqa: E402
 from src.services import allocation_service, market_twii_view_service as TWS
 from src.services.market_twii_view_service import TWII_SOURCE_TEXT, TwiiTrendView
@@ -957,7 +957,9 @@ def test_default_path_is_byte_identical_to_the_pre_change_baseline(monkeypatch):
         assert html == H.kbar_chart_html(get_real_page_vm(P4_MARKET, b).context.kbar)
     snap = _feed(monkeypatch)
     from tests.fixtures.ui2_vm_repr_baseline import legacy_repr          # No-Fake S3：補回已移除的兩個恆值欄位後，仍與原封不動的舊基準逐位相同
-    assert {p: _sha(legacy_repr(get_real_page_vm(p, snap))) for p in PAGE_IDS} == _BASE_VM_SHA
+    from tests.fixtures.ui2_onebrain_slot import strip_onebrain_slot      # R6-UI-S3-b（F=A；§14⑤）：🎯／👤 尾端新增一個 OneBrain 槽，剔除後仍逐位相同
+    assert {p: _sha(legacy_repr(strip_onebrain_slot(get_real_page_vm(p, snap)) if p in (P4_TARGET, P4_ME) else get_real_page_vm(p, snap)))
+            for p in PAGE_IDS} == _BASE_VM_SHA
 
 
 @pytest.mark.parametrize("days", [60])
