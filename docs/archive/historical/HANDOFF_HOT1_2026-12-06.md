@@ -260,3 +260,26 @@
 - **待 GPT／本人**：②③＋Stage F 合併裁示包（GPT）；`RIGHTS-TWSTHR-CHIP`（c7469951777；GPT c7470593539／c7471250225：不新增／擴大／外傳／升格，不列全線等待；官方替代接入＝換來源 Gate〔本人〕）；`NSR-HOSTS`（c7469889761；GPT 判非必要、維持 NV）。**WAIT**：`DATACONTRACT-CHIPS-TTL-LABEL`（修法需改 95 個守衛 digest／還原鏈；GPT 指示「勿無授權改守衛」；責任 AI2→GPT）。**HOLD 不變**：#1311、#1313、#1237、#1307（見下方 Open PR 與 HOLD 行）。
 - **下一個唯一安全接手點**：重做 LIVE GitHub Verification Gate，再依 #1199 最新有效派工續行；C1 目前無獨立寫入項，待命，恢復＝本批合併後 HANDOFF 同步；本檔不指定產品施工項。
 <!-- ARCHIVE_VERBATIM:END id=h10-state-lines-1207c -->
+
+## 2026-12-07 追加搬入（C-WORK-REPL-2；撰寫時 main 0bb30c45 取代）
+
+> 下列為 Old UI First §1（L7、L19）、`docs/DECISIONS.md` 檔頭 L3 與 `docs/HANDOFF.md`「現行接手點」四行取代前的原文，逐字搬入。
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/governance/OLD_UI_FIRST_ADAPTATION_GATE_2026-11-08.md base=0bb30c45 id=w1-oldui-s1-l7 lines=7 sha256=7df0e23c38a8090d96f328613281e390cebcec2ca71634ec17375d29f92be55e -->
+每當**開始規劃新 UI2 頁面或重大功能擴充**，先依序執行五步驟。這是「先設計、後施工」的前置流程，並非要求每次重新核准已通過的 Layout。現行五頁 📊市場／🎯標的／💼持股／👤我的／🗂資料、Dark-only、Mobile-first、頂部兩列導覽已核准，**直接沿用**；只有新布局、欄位增減、分頁動線或新商業語意才啟動相應 Wireframe／Decision Gate。既有純修 bug、無頁面／能力設計變更的最小修正，按原有治理 Gate 走，不強迫製造新線框。
+<!-- ARCHIVE_VERBATIM:END id=w1-oldui-s1-l7 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/governance/OLD_UI_FIRST_ADAPTATION_GATE_2026-11-08.md base=0bb30c45 id=w1-oldui-s1-l19 lines=19 sha256=e6d7a9b0221fe817af340e8016638a377eef71683850e0a80022706a16cf8eb8 -->
+- **設計與互動**：舊版資訊分組、圖表、使用者操作順序與重要例外；依已核准五頁契約重新組織，避免功能流失，不恢復 Drawer／rail／JS_V4。
+<!-- ARCHIVE_VERBATIM:END id=w1-oldui-s1-l19 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/DECISIONS.md base=0bb30c45 id=w1-decisions-head-l3 lines=3 sha256=ff251bba413be897b0a3e4eaef5168e32045a10d5308957d82ab30e0e668cde8 -->
+> **位階**：本檔受 `PROJECT_RULES.md` 第 0 節約束。`CLAUDE.md`（資料完整性憲法，自稱最高準則）與 `PROCESS.md` **凌駕本檔**；本檔**不修改、不重新解釋**兩者任何一條。本檔條目與兩者牴觸時，以 `CLAUDE.md` 為準，並把牴觸登記到 `docs/BACKLOG.md` 第 4 節。
+<!-- ARCHIVE_VERBATIM:END id=w1-decisions-head-l3 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=HANDOFF.md base=0bb30c45 id=h11-state-lines-1207d lines=16,22,23,29 sha256=284d11714fe3c010985f241774c71bb39db423adfe03fe286642e516a083fe74 -->
+> 本段只寫現況與下一個唯一安全接手點；不是 QA PASS，不授權任何 Ready／merge／deploy，不解除任何 Gate。**main／規則指紋／PR 狀態一律 LIVE 重查**；下列為**撰寫時**（2026-12-07）狀態（FACT，出處 #1199 GPT c7471670126、客戶核准 c7471280909／c7471691237、AI2 c7472619787／c7472916942／c7473164837；PR 狀態以 `gh api` 實查）：main `b5e271a4`、規則指紋 `aa635605`；之後以 LIVE 為準。前版撰寫時狀態句、Current Task、待 GPT／本人與下一接手點行已取代，原文逐字存於 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `h10-state-lines-1207c`（sha256 `37b86d295add5984ea9be09b91cf958d9d056036ae6d5d61e55dd8f28a52ca86`）。
+- **Current Task（階段 2 五線；AI2 R8 c7472916942，撰寫時；狀態以 LIVE 為準）**：UI（P1）：S0 #1394、S1 #1406 已 merged，**S2 待開**；OneBrain（A1）：#1404（S3-a 頁底移位）→#1407（S3-b 單一 OneBrain 槽，頁底維持「⬜ 此功能尚未開放」占位）在途；四軸（B1）：#1401 已 merged；#1403（②③ scoped）→#1405（registry→calendar 對照，僅 FACT 的 ^VIX）依序跟 main，`ratio_out_of_range` 排後；測試：#1410（持股洩漏負控補強）在途（#1409 已修偶發 `0050` 誤判）；權利（G1）無依賴件，待命；驗收＝O1＋D1 非作者；未合併不得標交付。
+- **待 GPT／本人**：**暗色持久記憶**（客戶核准 c7471280909 ③「明亮預設、可切換暗色並記憶」；#1406 現為 Streamlit session 內記憶、重新整理回明亮；AI2 推薦 A＝網址參數 `?theme=dark`，待 GPT 判定，c7473164837）；**Stage F**（GPT c7471670126 不採 G-F5(c)；AI2 推薦 **B0 維持 HOLD**，c7472619787，不需客戶回覆即維持現狀）；②③＋Stage F 合併裁示包（GPT）；`RIGHTS-TWSTHR-CHIP`（c7469951777；GPT c7470593539／c7471250225：不新增／擴大／外傳／升格；官方替代接入＝換來源 Gate〔本人〕）；`NSR-HOSTS`（c7469889761；GPT 判非必要、維持 NV）。**已核（FACT）**：具名守衛僅限 R6-UI S1–S3 直接相依的跟隨式更新（客戶 c7471691237：F=A，斷言強度不降、雙非作者驗收；導覽文案「📊 市場」「🎯 標的」「💼 持有」「👤 我的」「🗂 資料與設定」）；不放行任何原保留 Gate。**WAIT**：`DATACONTRACT-CHIPS-TTL-LABEL`（修法需改 95 個守衛 digest／還原鏈；責任 AI2→GPT）。**HOLD 不變**：#1311、#1313、#1237、#1307（見下方 Open PR 與 HOLD 行）。
+- **下一個唯一安全接手點**：重做 LIVE GitHub Verification Gate，再依 #1199 最新有效派工續行；C1 目前無獨立寫入項，待命，恢復＝S1 之後 S2／S3／四軸（#1403／#1405）合併後 HANDOFF 取代同步；本檔不指定產品施工項。
+<!-- ARCHIVE_VERBATIM:END id=h11-state-lines-1207d -->
