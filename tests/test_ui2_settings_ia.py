@@ -266,3 +266,13 @@ def test_unit_wiring_guards_have_teeth_when_the_kwarg_is_dropped(monkeypatch):
     assert "Notifications" in html_without or "Display preference" in html_without
     dvm = get_real_page_vm(P4_DATA, next(iter(_SNAPS.values())))
     assert _render_html(dvm).count(DP.SETTINGS_DISPLAY_TEXT) == 0      # 沒有 field_notes
+
+
+def test_unit_settings_section_title_is_the_customer_approved_literal_general_settings():
+    """客戶已核准（#1199 c7498997731）的區塊標題「一般設定」逐字釘住：寫死字面，不引用常數（引用常數＝改名不會紅）。"""
+    assert DP.SETTINGS_SECTION_TITLE == "一般設定"
+    vm = get_real_page_vm(P4_DATA, next(iter(_SNAPS.values())))
+    sec = next(s for s in vm.context.sections if s.section_id == DP.SETTINGS_SECTION_KEY)
+    assert sec.title == "一般設定"
+    html = _render_html(vm, field_notes=DATA_VIEW.DATA_FIELD_NOTES)
+    assert html.count("一般設定") == 1
