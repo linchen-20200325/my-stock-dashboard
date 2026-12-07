@@ -211,3 +211,58 @@ def test_guard_bases_are_unchanged_values_only_the_added_block_is_stripped():
     out = strip_settings_block(vm)
     others = [s for s in vm.context.sections if s.section_id != DP.SETTINGS_SECTION_KEY]
     assert list(out.context.sections) == others and out.title == vm.title and out.context.first_screen == vm.context.first_screen
+
+
+# ── unit 層接線／欄名守衛（D1 SHOULD-1；不依賴瀏覽器 lane：M4／M5／M7 以前只有瀏覽器會紅）──────────────
+_LITERAL_DISPLAY = "外觀偏好"      # 客戶 9 點第 4 點逐字；刻意寫死字面，不引用常數（引用常數＝同義反覆，改名不會紅）
+_LITERAL_NOTIFY = "通知偏好"
+
+
+def _record_render_call(view, vm, monkeypatch, **render_kw) -> dict:
+    """以記錄器取代 view 模組的 `render_sections`，回傳 `render(vm)` 實際傳給它的 kwargs（其餘畫面函式改為空操作）。"""
+    seen: dict = {}
+
+    def _rec(vm_, **kw):
+        seen.update(kw)
+
+    for name in ("render_title", "render_cards", "render_diag", "render_holdings_controls", "render_page_bottom_slot", "_md"):
+        if hasattr(view, name):
+            monkeypatch.setattr(view, name, lambda *a, **k: None)
+    monkeypatch.setattr(view, "render_sections", _rec)
+    view.render(vm, **render_kw)
+    return seen
+
+
+def test_unit_data_view_passes_field_notes_and_they_produce_exactly_one_display_note_M4(monkeypatch):
+    vm = get_real_page_vm(P4_DATA, next(iter(_SNAPS.values())))
+    kw = _record_render_call(DATA_VIEW, vm, monkeypatch)
+    assert kw.get("field_notes"), "data.py 必須把 field_notes 傳給 render_sections（M4）"
+    html = _render_html(vm, **kw)
+    assert html.count(DP.SETTINGS_DISPLAY_TEXT) == 1 and html.count(_LITERAL_DISPLAY) == 1
+
+
+def test_unit_me_view_passes_hide_fields_and_they_hide_both_duplicates_but_keep_strategy_M7(monkeypatch):
+    vm = get_real_page_vm(P4_ME, next(iter(_SNAPS.values())))
+    kw = _record_render_call(ME_VIEW, vm, monkeypatch)
+    assert kw.get("hide_fields"), "me.py 必須把 hide_fields 傳給 render_sections（M7）"
+    html = _render_html(vm, **{k: v for k, v in kw.items() if k in ("hide_fields", "field_notes")})
+    assert "Notifications" not in html and "Display preference" not in html
+    assert "Strategy" in html
+
+
+def test_unit_notify_and_display_labels_are_the_customer_approved_literals_on_the_data_page_M5():
+    vm = get_real_page_vm(P4_DATA, next(iter(_SNAPS.values())))
+    sec = next(s for s in vm.context.sections if s.section_id == DP.SETTINGS_SECTION_KEY)
+    assert [f.label for f in sec.fields] == [_LITERAL_DISPLAY, _LITERAL_NOTIFY]
+    assert (DP.SETTINGS_LABEL_DISPLAY, DP.SETTINGS_LABEL_NOTIFY) == (_LITERAL_DISPLAY, _LITERAL_NOTIFY)
+    html = _render_html(vm, field_notes=DATA_VIEW.DATA_FIELD_NOTES)
+    assert html.count(_LITERAL_NOTIFY) == 1 and html.count(_LITERAL_DISPLAY) == 1
+
+
+def test_unit_wiring_guards_have_teeth_when_the_kwarg_is_dropped(monkeypatch):
+    """負控：模擬「接線被拿掉」（render_sections 收不到 kwargs）時，以上守衛所用的斷言確實會判紅。"""
+    vm = get_real_page_vm(P4_ME, next(iter(_SNAPS.values())))
+    html_without = _render_html(vm)                       # 沒有 hide_fields
+    assert "Notifications" in html_without or "Display preference" in html_without
+    dvm = get_real_page_vm(P4_DATA, next(iter(_SNAPS.values())))
+    assert _render_html(dvm).count(DP.SETTINGS_DISPLAY_TEXT) == 0      # 沒有 field_notes
