@@ -11,7 +11,7 @@
 1. **「三個資料集」實為兩個**：FMTQIK 是 data.gov.tw **11672** 的 OpenAPI 端點名（`src/data/stock/official_cache_store.py:DATASET_FMTQIK = "data.gov.tw:dataset:11672"`；`shared/ui2_contract/official_market_day.py:URL_DATASET`）；11755 對應 `MI_5MINS_HIST`（`src/services/official_twse_mi5mins_cache_producer.py:DATASET_MI5MINS`、`docs/DECISIONS.md` DEC-231 範圍句）。
 2. **repo 內沒有任何一份真實發布證據**：`data_cache/official/` 只有 `NOTICE.md`（ls 實測）；所有 fixtures 為合成資料（`tests/_official_twse_testkit.py:row/body_of`）。官方「實際發布時點」＝NV（`src/data/stock/twse_market_day.py` 檔頭自述「官方發布時點未知」）。排程的「台北 17:23」是**本專案取數時點**，不是官方發布時點。
 3. **現存新鮮度機制全是「別人的門檻」**：`official_twse_freshness`＝引擎 3 交易日（限制 4 禁用為正式）；O-1a 服務用 `STALE_DAYS_DAILY=7` 曆日（`shared/staleness.py`）。兩者皆非資料集自有契約。
-4. 推薦：**候選 A（只契約化「日期可呈現、新鮮度＝無法判定」＋身分/日期/去重鍵）**，門檻與日曆另列客戶裁示（候選 C）。
+4. （研究組推薦；**AI2 已裁決：採 B＋負控測試，候選 A 暫不建**）推薦：**候選 A（只契約化「日期可呈現、新鮮度＝無法判定」＋身分/日期/去重鍵）**，門檻與日曆另列客戶裁示（候選 C）。
 
 ## 1. 三名稱／兩資料集 身分與屬性對照
 | 項目 | 11672（端點 FMTQIK） | 11755（端點 MI_5MINS_HIST） |
