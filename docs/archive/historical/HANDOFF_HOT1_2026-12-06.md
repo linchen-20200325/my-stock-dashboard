@@ -318,3 +318,101 @@
 <!-- ARCHIVE_VERBATIM:BEGIN src=CLAUDE.md base=bb7887c4 id=w3b-claude-row lines=18 sha256=178e13be5b5d4cd7f1f9417a9dfe24232977bf7f8de354b2eaa6b18c749439bf -->
 | 客戶交付模式、請示邊界、UI 草稿先行 | 第 38 節 |
 <!-- ARCHIVE_VERBATIM:END id=w3b-claude-row -->
+
+## 2026-12-07 追加搬入（C-WORK-REPL-4＋R7；base f6ada574）
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=f6ada574 id=w4-rules-l3 lines=3 sha256=5f3577244c9e2174b120165a7324a39b5df608146b3d9d687eab9a4b06eb6a04 -->
+> **New UI2 正式產品目標**見 [R6 核准原件](https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7454799931) 與 `docs/DECISIONS.md` DEC-236：五頁＝📊市場／🎯標的／💼持有／👤我的／🗂資料與設定；桌機固定左導覽、手機上方五格（避免橫捲）、明亮主題預設並可選暗色；完整資料健康集中在「資料與設定」（四軸＝取得完整度／正確性／新鮮度／OneBrain 分析完整度，加法於既有兩軸）；各投資頁頁底單一頁級 OneBrain 分析、資料與設定頁無投資 AI。導覽、主題、頁底 OneBrain 與集中資料健康依 `docs/vnext/NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md` §13–14；視覺依[客戶核准](https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7471280909)；導覽文案與直接相依的跟隨式守衛範圍依[客戶核准](https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7471691237)。實作狀態依對應功能在 main 的程式、原生 CI 與適用的實測紀錄查證，本段**是產品目標，不是施工授權**；R6 核准原件的「未定」項（頁名程式識別碼、明暗切換機制、五格版型、頁底字數上限、色票對比驗收口徑等）不得擅填，後續客戶核准已明定者除外，**僅限其實際明定項目**（導覽文案 c7471691237；視覺方向 c7471280909）；視覺細節（細部欄寬、字數、圖示／選中樣式、切換位置、色票、版位）由工程依方向細化，不得冒稱客戶逐字核准；對比不合格不得上線（逐字沿 c7471280909）。Data State、缺值、來源／PIT、Risk Cap、System Action 與 Digest/Evidence 安全契約不變；登入／Sheet、JS_V4 替換、路由及瀏覽器／a11y 守衛、DEC-138(2) 對比停手條件及 DEC-236「不放行」清單沿用各自授權邊界。 原 2026-11-06（Dark-only／頂部兩列）與 2026-12-06 R6 兩橫幅已於本處取代（原文逐字存於：`docs/archive/historical/PROJECT_RULES_HOT_DEDUP3_HISTORY_2026-12-06.md`「L3」小節區塊，sha256 `784bf38a3db3592407623909e0445e59a9bddb91b113dd5a2d4348f40cc2c9d1`、「L12」小節區塊，sha256 `9aa726915dcdc1dee4926984039a1e442588e407600bf82e4d8a3f3db7c89928`；`docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w3-rules-l3-nit`（本句原文），sha256 `ace930ca70c495a4797fe37cac9b9f3b2f83bdc8a39b596318c12d254f70e585`）
+<!-- ARCHIVE_VERBATIM:END id=w4-rules-l3 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=f6ada574 id=w4-rules-r6-read lines=977 sha256=535f46afb4413336229f9790d8206b25763c57a3dffdb71e71add378cabdf0e2 -->
+- **R6 正式產品目標讀法**（客戶核准 CURRENT_TARGET R6，c7454799931；DEC-236）：上兩條所稱「New UI2 五頁」現行目標為📊市場／🎯標的／💼持有／👤我的／🗂資料與設定；股票保全 OneBrain 四 Lens（大盤、產業前瞻、持股健檢、反方風險）與市場／持股 Delta，各投資頁頁底單一頁級分析。R6 是產品目標、**不放行任何 Gate**；整理驗收達成後恢復產品優先的條件由 GPT 核對（階段 1 已於 GPT c7467912202 驗收 PASS；階段 2 起依 36.6、36.7）。
+<!-- ARCHIVE_VERBATIM:END id=w4-rules-r6-read -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/vnext/UI2_ONEBRAIN_FULL_PRODUCT_SPEC_V1_0_2026-11-23.md base=f6ada574 id=w4-v10-hdr lines=10 sha256=c166c92229107d1cb2c0667368f03f7e7478056927aed5c24a858fb67fc98362 -->
+> 決策者 客戶〔CURRENT_TARGET R6，[#1199 c7454799931](https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7454799931)〕；整併裁示 AI2〔c7455170503〕；採用與取代鏈見 `docs/DECISIONS.md` DEC-236（已合併，見 `docs/DECISIONS.md`；取代鏈以該條為準）。R6 取代 R5 及舊草案中與 R6 衝突的產品目標與「等待再確認藍圖」讀法。本規格仍是**股票案 v1.0 產品規格基準**；**R6 是目標、不放行任何 Gate，不宣稱 UI 已變更**，第十一章 HOLD 清單不變。現行 Active presentation contract 唯一入口＝[`NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md`](NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md)（含 §13 R6 層）。
+<!-- ARCHIVE_VERBATIM:END id=w4-v10-hdr -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/vnext/UI2_ONEBRAIN_FULL_PRODUCT_SPEC_V1_0_2026-11-23.md base=f6ada574 id=w4-v10-r32 lines=19 sha256=d3d76550c1e632646ca599f0ed7ae9fe2e99014e10dd90c51f106c9b14fcfd3c -->
+| 3.2 :42 | What-If 在 🎯標的（唯讀記憶體、合成輸入、禁止寫 Sheet／下單） | What-If 列於「持有」（配置穿透、重疊／集中度、替代標的）；標的新增同類比較 | 取代（位置）；唯讀／不寫／不下單**保留**；是否兩頁皆有＝**未定**；同類比較在股票案的定義＝**未定** |
+<!-- ARCHIVE_VERBATIM:END id=w4-v10-r32 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/vnext/UI2_ONEBRAIN_FULL_PRODUCT_SPEC_V1_0_2026-11-23.md base=f6ada574 id=w4-v10-r6c lines=23 sha256=d50532f3fc659973fb3062531095cae9be1a6f30ea0bb173776a878844154c29 -->
+| 第六章 :67 | 「不增加新的正式狀態列舉」；Level 0–2 | 缺值／過期／衝突／未核權利／未接線／未評估分列 | 補充（潛在衝突）：「衝突」「未核權利」若需新列舉須先過 DEC-124／FieldVM Gate＝**未定**；Level 0–2 與四軸對應＝**未定** |
+<!-- ARCHIVE_VERBATIM:END id=w4-v10-r6c -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/vnext/UI2_ONEBRAIN_FULL_PRODUCT_SPEC_V1_0_2026-11-23.md base=f6ada574 id=w4-v10-r83 lines=25 sha256=409064ac5f62a93b35bd2766997415f465e61ca4041f5792a78cdc5713549254 -->
+| 第八章 :83 | 首屏 Text Budget（≤3 句且<100 字）；證據「預設展開」 | 頁底頁級分析：先核心結論，再條件／反證／來源**按需** | 取代（「預設展開」與「按需」衝突；展開方式須原 Active Contract／線框 Gate）；字數預算在頁底是否沿用＝**未定** |
+<!-- ARCHIVE_VERBATIM:END id=w4-v10-r83 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/vnext/UI2_ONEBRAIN_FULL_PRODUCT_SPEC_V1_0_2026-11-23.md base=f6ada574 id=w4-v10-r35 lines=22 sha256=97d2acc55a67b7b192cd9712b3270ede125de4e44c613be0274d4d33f274d86c -->
+| 3.5 :51 | 固定八項「資料可得性／新鮮度」 | 資料與設定：全站唯一總覽；四軸（取得完整度／正確性／新鮮度／OneBrain 分析完整度）；三層 UI；逐來源明細；不呼叫投資 AI | 補充：八項為最低集、不是全站母集；覆蓋清單「待盤點」＝**未定** |
+<!-- ARCHIVE_VERBATIM:END id=w4-v10-r35 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/vnext/UI2_ONEBRAIN_V1_0_ACTIVE_PRESENTATION_CONTRACT_DELTA_2026-11-24.md base=f6ada574 id=w4-delta-l5 lines=5 sha256=7007f640172a5ca5588c70e46def8e707666e4b5447938ccbef19bfe02a53e78 -->
+> 📌 **2026-12-06 R6 讀法（STK-R6-INTEG；append-only，下表與下文一字未動；決策者 客戶〔[#1199 c7454799931](https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7454799931)〕；DEC-236（已合併，見 `docs/DECISIONS.md`；取代鏈以該條為準））**：本檔仍是 DIFF、**不是契約覆寫**；R6 取代 R5 及舊草案中與 R6 衝突的產品目標，**不放行任何 Gate、不宣稱 UI 已變更**。對下表的影響：①「五頁與 390 首屏」「OneBrain 首屏」列：R6 的 OneBrain 位置為**各投資頁主功能下方、桌機頁底全寬**（先核心結論、再按需展開），取代下表「OneBrain 移首屏／證據預設展開」的新目標；頁名目標為市場／標的／持有／我的／資料與設定；桌機左導覽、手機上方五格、明亮預設屬 R6 目標層，**須經原 amendment 程序**；「不擅動 navigation」的**現行**邊界在 amendment 落地前仍有效。②「🎯 What-If」列：R6 將 What-If 列於「持有」，是否兩頁皆有＝**未定**。③「Level 0–2」「Delta Strip」「欄位語意」「Cache／開頁」「LINE 與 v1.1」列：無衝突，R6 補充見 Active Presentation Contract §13 與 V1.0 規格文首〈R6 對映〉。④下方 Owner／Gate 的 A／B／C／Work 分工為 11-24 快照＝歷史錨點；R6 後為五線動態平行（單 writer）。現行 Active presentation contract＝[`NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md`](NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md)。
+<!-- ARCHIVE_VERBATIM:END id=w4-delta-l5 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/vnext/NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md base=f6ada574 id=w4-active-l318 lines=318 sha256=b40241618b27921e4e302aec5481f61ae945fcfacac8b3da73e6bbdf4ae7fece -->
+> **來源與地位**：CURRENT_TARGET R6（客戶核准，[#1199 c7454799931](https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7454799931)）取代 R5（[c7216114645](https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7216114645)）及舊草案中與 R6 衝突的產品目標與「等待再確認藍圖」讀法；整併裁示 AI2 [c7455170503](https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7455170503)；P1 對映表 [c7455159828](https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7455159828)；採用與取代鏈＝`docs/DECISIONS.md` DEC-236（已合併，見 `docs/DECISIONS.md`；取代鏈以該條為準）。
+<!-- ARCHIVE_VERBATIM:END id=w4-active-l318 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/vnext/NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md base=f6ada574 id=w4-active-r4 lines=333 sha256=539fa8d9f5bd495c7ea4799e637be6ce5826b54957b76ff2f66481f125ee0a7b -->
+| 4 | §3.3 💼 持股 | 「持有」：成本、報酬、配置、健檢；配置穿透、重疊／集中度、替代標的、What-If | **補充**；What-If 原列 🎯標的（V1.0 規格 3.2），R6 列於「持有」，是否兩頁皆有＝**未定**；唯讀記憶體、不寫 Sheet、不下單；真持股／OAuth／Sheet HOLD 不變 |
+<!-- ARCHIVE_VERBATIM:END id=w4-active-r4 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/vnext/NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md base=f6ada574 id=w4-active-l350 lines=350 sha256=dafccb8bd4160fb1c91a94d96400673da4eb36ebac480659a70904c0de26eecc -->
+短中長精確視窗（沿股票 DEC-142，不是固定 3/6/9 月；精確視窗另核）；新鮮度門檻與覆蓋口徑；刷新頻率、通知途徑、預測驗證門檻；全站監控覆蓋清單（待盤點）；What-If 落點（標的或持有或兩者）；通知設定與稽核入口落點；四 Lens 與「每頁單一頁級分析」的對應；頁底 OneBrain 字數預算；「持有」頁的程式識別碼是否更名（`PAGE_IDS` 與頁名標籤分開）；資料與設定頁的設定項目清單；C-tier 前瞻研究兩份互相取代（`NEWUI2_C_TIER_RESEARCH_SCOPE…` vs `…FORWARD_RESEARCH_VALIDATION_PLAN…`）R6 未指明沿用哪份，具體研究切片（C-R1～R4）**不視為已重啟**，依原 Gate 另行派工（c7455170503 第 3 點）。
+<!-- ARCHIVE_VERBATIM:END id=w4-active-l350 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/vnext/NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md base=f6ada574 id=w4-active-l91 lines=91 sha256=9e766d6dcb1464382afe3e56283316c458e7f1c8a4888ef28b3ce4aa5badc775 -->
+> 📌 **R6（見 §13.1 #4）**：R6 頁名定為「持有」（成本、報酬、配置、健檢；配置穿透、重疊／集中度、替代標的、What-If）。What-If 原列 🎯標的（V1.0 規格 3.2），R6 列於「持有」，是否兩頁皆有＝**未定**。唯讀記憶體、不寫 Sheet、不下單；真持股／OAuth／Sheet HOLD 不變。
+<!-- ARCHIVE_VERBATIM:END id=w4-active-l91 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/BACKLOG.md base=f6ada574 id=w4-backlog-l3310 lines=3310 sha256=c646b7348de74b3941e9c3d8832aac224b4078a8f03389fc361a41d98c84b388 -->
+**R6 明說「未定」（表中不填，保持未定；P1 §3 原列）**：短中長精確視窗；新鮮度門檻與覆蓋口徑；刷新頻率／通知途徑／預測驗證門檻；全站監控覆蓋清單（待盤點）；手機五格落地方式；色票對比驗收口徑與明暗切換機制；頁底 OneBrain 字數上限；四 Lens 與頁級分析對應；What-If 落點；通知設定／稽核入口落點；「持有」頁程式識別碼；資料與設定頁的設定項目；基金 F5（非本 repo）。
+<!-- ARCHIVE_VERBATIM:END id=w4-backlog-l3310 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/HANDOFF.md base=f6ada574 id=w4-handoff-l16 lines=16 sha256=e6ad37627af27db6ba8eb7741e3a1a86063bad9ca2a61c25fb32b98ce7afe1bc -->
+> 本段只寫現況與下一個唯一安全接手點；不是 QA PASS，不授權任何 Ready／merge／deploy，不解除任何 Gate。**main／規則指紋／PR 狀態一律 LIVE 重查**；下列為**撰寫時**（2026-12-07）狀態（FACT，出處 #1199 GPT c7473634846、c7473882310、AI2 c7472916942／c7472619787；PR 狀態以 `gh api` 實查）：main `0bb30c45`、規則指紋 `aa635605`；之後以 LIVE 為準。前版撰寫時狀態句、Current Task、待 GPT／本人與下一接手點行已取代，原文逐字存於 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `h11-state-lines-1207d`（sha256 `284d11714fe3c010985f241774c71bb39db423adfe03fe286642e516a083fe74`）。
+<!-- ARCHIVE_VERBATIM:END id=w4-handoff-l16 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/HANDOFF.md base=f6ada574 id=w4-handoff-l22 lines=22 sha256=1c1f3f0f9eb5b37e434378c6a1f1737f0b94ebcf52d0c858b3a71042bc7c39af -->
+- **Current Task（階段 2 五線；AI2 R8 c7472916942，撰寫時；狀態以 LIVE 為準）**：UI（P1）：S0 #1394、S1 #1406 已 merged；**S2 #1412**（導覽頁名＝持有／資料與設定）在途；OneBrain（A1）：#1404（S3-a）已 merged；**#1407**（S3-b 單一 OneBrain 槽，頁底維持「⬜ 此功能尚未開放」占位）在途；四軸（B1）：#1401、#1403、#1405 已 merged；**#1413**（四軸狀態 View Model，B-FOURAXIS-VM-S1）在途，`ratio_out_of_range` 排後；測試：#1409（修偶發 `0050` 誤判）、#1410（持股洩漏負控補強）已 merged；文件（C1／Work 專項，GPT c7473882310 P0）：**#1414**（C-WORK-REPL-1 首批：PROJECT_RULES 檔頭、§41）、C-WORK-REPL-2（Old UI First §1、DECISIONS 檔頭、本檔）在途；權利（G1）無依賴件，待命；驗收＝O1＋D1 非作者；未合併不得標交付。
+<!-- ARCHIVE_VERBATIM:END id=w4-handoff-l22 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/HANDOFF.md base=f6ada574 id=w4-handoff-l30 lines=29 sha256=cb35119a0fa335e72ae8f454c258f4d65a3cd23e060109663547f4abe694bf2a -->
+- **下一個唯一安全接手點**：重做 LIVE GitHub Verification Gate，再依 #1199 最新有效派工續行；C1 目前在做 C-WORK-REPL-1／2（文件取代專項，GPT c7473882310），之後待命，恢復＝S2／S3／四軸 VM（#1412／#1407／#1413）與文件專項合併後 HANDOFF 取代同步；本檔不指定產品施工項。
+<!-- ARCHIVE_VERBATIM:END id=w4-handoff-l30 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/BACKLOG.md base=f6ada574 id=w4-backlog-flaky lines=3606 sha256=8252dc2b38c537b81f9a8a10abe9d7866cc7089bfc460baea3db2471502ac85e -->
+| **FLAKY-P3-HOLDINGS-ID-HASH** | **FACT**（AI2 轉述）：#1401 head `bb4495c5` run `47754008871`，Fast 唯一失敗 `tests/test_p3_holdings_shell.py::test_logged_out_screen_has_no_holdings_value_zero_or_count`，`AssertionError ('p4_hold','0050')`；`'0050'` 出現於 Streamlit 元件 id 雜湊字串（`$$ID-…-ui2_nav`）內；同 head 本機單跑 1 passed；main `3539d859` 綠；平台 rerun 403。測試斷言為 `bad not in text`（子字串比對，`bad` 含 `"0050"`；測試檔 L170），`text` 取自 `proto` 字串化（L160），故元件 id 雜湊含 `0050` 即會誤判。**INFERENCE**：疑為雜湊碰撞，非持股資料外洩；斷言對元件 id 雜湊不穩健。**NV**：實際 proto 失敗字串全文、是否為具名守衛（是否屬 Gate 保護測試）、他處同型斷言（如 L199 `0050`、`2330`）是否同樣易碎。 | **已由 #1409（`6688d34c`）修測試；#1410 補負控待合；GPT 確認待 c7474263104**（**P2**） | TBD | #1409 以精確格式 `$$ID-<32hex>-<key>` 剔除元件 id 後再比對，既有檢查項不減（O1 c7474253170、GPT c7474263104 事後確認待）；若 GPT 判屬須客戶裁示之守衛則回復並送裁；**不得放寬斷言**；需 D1／O1 非作者驗收；不是施工授權。 |
+<!-- ARCHIVE_VERBATIM:END id=w4-backlog-flaky -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/vnext/NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md base=f6ada574 id=w5-active-r10 lines=339 sha256=e7c1932e52bc9c98fef5c2ba43c37ac7d3b4ab48af142b37a45f6e509d2c7bbe -->
+| 10 | §7 `🤖 OneBrain Outlook`（位置：今日主要風險之後、Primary 圖之前；DEC-157 同序）；歷史草案「資料頁也有分析此頁」 | 各投資頁主功能下方單一頁級分析（桌機頁底全寬；先核心結論，再條件／反證／來源按需）；不建每頁獨立 AI；設定／資料頁無投資 AI | **取代（位置）**＋**取代（資料頁 AI 入口）**；§7「不得創造 canonical data／覆寫 Risk Cap／System Action／建立第二套 action authority」「讀完整 Digest」**保留**；AI-off 仍須可用。頁底字數預算（V1.0 規格「≤3 句、<100 字」）是否沿用＝**未定** |
+<!-- ARCHIVE_VERBATIM:END id=w5-active-r10 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/vnext/NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md base=f6ada574 id=w5-active-l379 lines=379 sha256=5abd2670e0ef2280f3b2071c1ac1e4eea46fbfb15310bca8373f214183ce06aa -->
+| — | 延續：R6 五頁名稱（市場／標的／持有／我的／資料與設定）、8＋4 格線、頁首資料日期／狀態／帳號、各頁必要健康入口 | 〔客戶〕不重問 | 頁名顯示字落地若需改 `shared/ui2_contract/pages.py` 與其守衛（`tests/test_ui2_registration_and_boot.py` 等），屬 `src/ui2/shell/**` 以外的寫入，須 AI2 另核寫入範圍；`shared/ia_nav4.PAGE4_LABELS`（Legacy 共用）不得動 |
+<!-- ARCHIVE_VERBATIM:END id=w5-active-l379 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/vnext/UI2_ONEBRAIN_FULL_PRODUCT_SPEC_V1_0_2026-11-23.md base=f6ada574 id=w5-v10-r31 lines=17 sha256=b20646f86fe9ff7df450ec6843738784b377c657b342da636b107f82404b019a -->
+| 3.1 :37,:39 | 目標首屏③OneBrain 四主題膠囊；日 K／核心指標卡次序（DEC-157） | 各投資頁主功能下方單一頁級分析，桌機頁底全寬，先核心結論再按需展開；市場首屏短摘要（今日變化、關鍵風險／觀察、可用性） | 取代（OneBrain 位置：首屏→頁底）；DEC-157 順序與 R6 同向＝保留；Delta Strip 保留；「首屏」稱呼是否仍適用＝**未定** |
+<!-- ARCHIVE_VERBATIM:END id=w5-v10-r31 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/HANDOFF.md base=f6ada574 id=w5-handoff-l24 lines=23 sha256=68caf882a20222333c009449e7f4a6fd2ce8b79dabfa2ec688c03fadab471e10 -->
+- **待 GPT／本人**：**暗色持久記憶**（客戶核准 c7471280909 ③「明亮預設、可切換暗色並記憶」；#1406 現為 Streamlit session 內記憶、重新整理回明亮；GPT c7473634846：session 記憶可作 S1 中間切片，但**不算已滿足**刷新後偏好記憶、不得選 C 結案；A＝網址純 UI 偏好提案可先按既有安全範圍做設計差額〔不得從 URL 猜帳號／寫私資料〕，新增儲存／依賴／路由若觸具名 Gate 才送最小裁決；不授權新機制上線）；**Stage F**：GPT c7473634846 採 **B0 維持實際 caller HOLD**，不以僅 TWII 代完整母集；缺口／分母／合法來源沿原解阻；②③＋Stage F 合併裁示包（GPT）；`RIGHTS-TWSTHR-CHIP`（c7469951777；GPT c7470593539／c7471250225：不新增／擴大／外傳／升格；官方替代接入＝換來源 Gate〔本人〕）；`NSR-HOSTS`（c7469889761；GPT 判非必要、維持 NV）。**已核（FACT）**：具名守衛僅限 R6-UI S1–S3 直接相依的跟隨式更新（客戶 c7471691237：F=A，斷言強度不降、雙非作者驗收；導覽文案「📊 市場」「🎯 標的」「💼 持有」「👤 我的」「🗂 資料與設定」）；不放行任何原保留 Gate。**WAIT**：`DATACONTRACT-CHIPS-TTL-LABEL`（修法需改 95 個守衛 digest／還原鏈；責任 AI2→GPT）。**HOLD 不變**：#1311、#1313、#1237、#1307（見下方 Open PR 與 HOLD 行）。
+<!-- ARCHIVE_VERBATIM:END id=w5-handoff-l24 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=f6ada574 id=w6-rules-l981 lines=981 sha256=e4f975d878a1f87dd037af71ee966debeb473eb2f9146a064204aa7e91395482 -->
+- **V2 游標**（c7439246741）：基金 V2 雙軌游標限縮試行；股票維持既有游標／CORE／DEC-GATE／RECONCILE／WAKE 與靜默規則，**未擴用**，待基金試行驗證後另行確認。（有條件的未結義務：基金試行驗證後另行確認前，不擴用。）
+<!-- ARCHIVE_VERBATIM:END id=w6-rules-l981 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=f6ada574 id=w6-rules-l982 lines=982 sha256=c6b342aafb1157869e8a43e5b85bae4019a9027fa8aaeb2655cf10f0236520d3 -->
+- **兩件事分開讀（不互相證明）**：①基金 V2 雙軌游標的**舊限縮試行**（c7439246741；股票未擴用，待基金試行驗證後另行確認——上條原義不變）；②c7452801739（客戶 2026-12-06 核准「GPT 排程雙軌解阻取代制」，客戶原話「聽你的建議」）＝**股票獨立經客戶核准**的 GPT 執行機制，**不是**舊基金試行的 PASS，也不是自動擴用舊試行。原游標 c7414915167、RECONCILE 禁 WAKE、pending／last_wake 與具名 Gate 不變。
+<!-- ARCHIVE_VERBATIM:END id=w6-rules-l982 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/vnext/NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md base=f6ada574 id=w7-active-l190 lines=190 sha256=db756593e37684571ef4c46a21acda1e010afd435b297547373f9d51f9a4ba2f -->
+> 📌 **R6（2026-12-06；DEC-236；見 §13.1 #10）**：R6 目標＝各投資頁**主功能下方**單一頁級 OneBrain 分析（桌機頁底全寬；先核心結論，再條件／反證／來源按需），**不建每頁獨立 AI**；**設定／資料頁無投資 AI**。本節現行位置（今日主要風險之後、Primary 圖之前；DEC-157）仍是現行契約，R6 位置須經原 Active Contract／線框 Gate 與 amendment 才落地，**不得以本註直接改 UI**。本節「不得創造 canonical data／覆寫 Risk Cap／System Action／建立第二套 action authority」「讀完整 Decision Digest」**保留**。
+<!-- ARCHIVE_VERBATIM:END id=w7-active-l190 -->
