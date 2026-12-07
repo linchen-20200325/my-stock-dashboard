@@ -212,7 +212,7 @@ _JS_NOTE = """() => {
           text_right: Math.max(0, ...rects.map(x => x.right)), text_left: Math.min(1e9, ...rects.map(x => x.left))};
 }"""
 
-PAGES = ["📊 市場", "🎯 標的", "💼 持股", "👤 我的", "🗂 資料"]
+PAGES = ["📊 市場", "🎯 標的", "💼 持有", "👤 我的", "🗂 資料與設定"]
 MOBILE_VPS = [(390, 844), (360, 640), (320, 568)]
 HIDDEN_VPS = [(1280, 900), (1440, 900), (641, 800), (740, 800)]
 _REPORT: dict[str, object] = {}

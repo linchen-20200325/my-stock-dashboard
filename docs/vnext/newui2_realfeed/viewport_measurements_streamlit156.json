@@ -3,10 +3,10 @@
   "tool": "tests/ui2_viewport/measure_viewport.py",
   "feed": "real",
   "evidence_kind": "product: Real-data Preview",
-  "git_sha": "b9daa02d065bfad0fd860310e77d03620edb825c",
-  "source_hash": "c74c3860f6ea85e2460c08b29a2b2b0942d7f5a60079622334e09e506cbcde9a",
-  "generated_at": "2026-12-07T08:16:25+00:00",
-  "playwright_version": "1.65.3",
+  "git_sha": "8142009663247ffe7c0c7a698a776bbbd496fae5",
+  "source_hash": "3f6cbcab43f09c31e3bd4480216889a59a4b99200763c0a2515a1092f70bcbdc",
+  "generated_at": "2026-12-07T09:20:36+00:00",
+  "playwright_version": "1.65.2",
   "chromium_version": "158.0.8127.36",
   "external_requests": {
    "count": 0,
@@ -265,9 +265,9 @@
     "labels": [
      "📊 市場",
      "🎯 標的",
-     "💼 持股",
+     "💼 持有",
      "👤 我的",
-     "🗂 資料"
+     "🗂 資料與設定"
     ],
     "checked_index": 0
    },
@@ -454,12 +454,12 @@
        "start": 20,
        "key": "ArrowLeft",
        "nav_before": "📊 市場",
-       "nav_after": "🗂 資料",
+       "nav_after": "🗂 資料與設定",
        "market_after": false,
        "picker_present": false,
        "focus_in_picker": false,
        "focus_in_nav": true,
-       "active_label": "🗂 資料",
+       "active_label": "🗂 資料與設定",
        "picker_after": null
       },
       {
@@ -478,12 +478,12 @@
        "start": 20,
        "key": "ArrowUp",
        "nav_before": "📊 市場",
-       "nav_after": "🗂 資料",
+       "nav_after": "🗂 資料與設定",
        "market_after": false,
        "picker_present": false,
        "focus_in_picker": false,
        "focus_in_nav": true,
-       "active_label": "🗂 資料",
+       "active_label": "🗂 資料與設定",
        "picker_after": null
       },
       {
@@ -549,9 +549,9 @@
      ],
      "arrow_leak": {
       "observed": true,
-      "left_from_20": "導覽→🗂 資料",
+      "left_from_20": "導覽→🗂 資料與設定",
       "right_from_60": "焦點→導覽",
-      "up_from_20": "導覽→🗂 資料",
+      "up_from_20": "導覽→🗂 資料與設定",
       "down_from_60": "焦點→導覽",
       "input_names": {
        "nav": [
@@ -751,9 +751,9 @@
     "labels": [
      "📊 市場",
      "🎯 標的",
-     "💼 持股",
+     "💼 持有",
      "👤 我的",
-     "🗂 資料"
+     "🗂 資料與設定"
     ],
     "checked_index": 1
    },
@@ -972,9 +972,9 @@
     "labels": [
      "📊 市場",
      "🎯 標的",
-     "💼 持股",
+     "💼 持有",
      "👤 我的",
-     "🗂 資料"
+     "🗂 資料與設定"
     ],
     "checked_index": 1
    },
@@ -1178,9 +1178,9 @@
     "labels": [
      "📊 市場",
      "🎯 標的",
-     "💼 持股",
+     "💼 持有",
      "👤 我的",
-     "🗂 資料"
+     "🗂 資料與設定"
     ],
     "checked_index": 2
    },
@@ -1458,9 +1458,9 @@
     "labels": [
      "📊 市場",
      "🎯 標的",
-     "💼 持股",
+     "💼 持有",
      "👤 我的",
-     "🗂 資料"
+     "🗂 資料與設定"
     ],
     "checked_index": 3
    },
@@ -1699,9 +1699,9 @@
     "labels": [
      "📊 市場",
      "🎯 標的",
-     "💼 持股",
+     "💼 持有",
      "👤 我的",
-     "🗂 資料"
+     "🗂 資料與設定"
     ],
     "checked_index": 4
    },
@@ -1958,9 +1958,9 @@
     "labels": [
      "📊 市場",
      "🎯 標的",
-     "💼 持股",
+     "💼 持有",
      "👤 我的",
-     "🗂 資料"
+     "🗂 資料與設定"
     ],
     "checked_index": 0
    },
@@ -2147,12 +2147,12 @@
        "start": 20,
        "key": "ArrowLeft",
        "nav_before": "📊 市場",
-       "nav_after": "🗂 資料",
+       "nav_after": "🗂 資料與設定",
        "market_after": false,
        "picker_present": false,
        "focus_in_picker": false,
        "focus_in_nav": true,
-       "active_label": "🗂 資料",
+       "active_label": "🗂 資料與設定",
        "picker_after": null
       },
       {
@@ -2171,12 +2171,12 @@
        "start": 20,
        "key": "ArrowUp",
        "nav_before": "📊 市場",
-       "nav_after": "🗂 資料",
+       "nav_after": "🗂 資料與設定",
        "market_after": false,
        "picker_present": false,
        "focus_in_picker": false,
        "focus_in_nav": true,
-       "active_label": "🗂 資料",
+       "active_label": "🗂 資料與設定",
        "picker_after": null
       },
       {
@@ -2242,9 +2242,9 @@
      ],
      "arrow_leak": {
       "observed": true,
-      "left_from_20": "導覽→🗂 資料",
+      "left_from_20": "導覽→🗂 資料與設定",
       "right_from_60": "焦點→導覽",
-      "up_from_20": "導覽→🗂 資料",
+      "up_from_20": "導覽→🗂 資料與設定",
       "down_from_60": "焦點→導覽",
       "input_names": {
        "nav": [
@@ -2342,9 +2342,9 @@
     "labels": [
      "📊 市場",
      "🎯 標的",
-     "💼 持股",
+     "💼 持有",
      "👤 我的",
-     "🗂 資料"
+     "🗂 資料與設定"
     ],
     "checked_index": 1
    },
@@ -2563,9 +2563,9 @@
     "labels": [
      "📊 市場",
      "🎯 標的",
-     "💼 持股",
+     "💼 持有",
      "👤 我的",
-     "🗂 資料"
+     "🗂 資料與設定"
     ],
     "checked_index": 1
    },
@@ -2769,9 +2769,9 @@
     "labels": [
      "📊 市場",
      "🎯 標的",
-     "💼 持股",
+     "💼 持有",
      "👤 我的",
-     "🗂 資料"
+     "🗂 資料與設定"
     ],
     "checked_index": 2
    },
@@ -3073,9 +3073,9 @@
     "labels": [
      "📊 市場",
      "🎯 標的",
-     "💼 持股",
+     "💼 持有",
      "👤 我的",
-     "🗂 資料"
+     "🗂 資料與設定"
     ],
     "checked_index": 3
    },
@@ -3314,9 +3314,9 @@
     "labels": [
      "📊 市場",
      "🎯 標的",
-     "💼 持股",
+     "💼 持有",
      "👤 我的",
-     "🗂 資料"
+     "🗂 資料與設定"
     ],
     "checked_index": 4
    },
@@ -3474,9 +3474,9 @@
     "height_final": 1868.0,
     "height_samples": [
      1256.0,
-     1714.0,
+     1674.0,
      1841.0,
-     1866.0,
+     1865.0,
      1868.0,
      1868.0,
      1868.0,
@@ -3573,9 +3573,9 @@
     "labels": [
      "📊 市場",
      "🎯 標的",
-     "💼 持股",
+     "💼 持有",
      "👤 我的",
-     "🗂 資料"
+     "🗂 資料與設定"
     ],
     "checked_index": 0
    },
@@ -3762,12 +3762,12 @@
        "start": 20,
        "key": "ArrowLeft",
        "nav_before": "📊 市場",
-       "nav_after": "🗂 資料",
+       "nav_after": "🗂 資料與設定",
        "market_after": false,
        "picker_present": false,
        "focus_in_picker": false,
        "focus_in_nav": true,
-       "active_label": "🗂 資料",
+       "active_label": "🗂 資料與設定",
        "picker_after": null
       },
       {
@@ -3786,12 +3786,12 @@
        "start": 20,
        "key": "ArrowUp",
        "nav_before": "📊 市場",
-       "nav_after": "🗂 資料",
+       "nav_after": "🗂 資料與設定",
        "market_after": false,
        "picker_present": false,
        "focus_in_picker": false,
        "focus_in_nav": true,
-       "active_label": "🗂 資料",
+       "active_label": "🗂 資料與設定",
        "picker_after": null
       },
       {
@@ -3857,9 +3857,9 @@
      ],
      "arrow_leak": {
       "observed": true,
-      "left_from_20": "導覽→🗂 資料",
+      "left_from_20": "導覽→🗂 資料與設定",
       "right_from_60": "焦點→導覽",
-      "up_from_20": "導覽→🗂 資料",
+      "up_from_20": "導覽→🗂 資料與設定",
       "down_from_60": "焦點→導覽",
       "input_names": {
        "nav": [
@@ -3957,9 +3957,9 @@
     "labels": [
      "📊 市場",
      "🎯 標的",
-     "💼 持股",
+     "💼 持有",
      "👤 我的",
-     "🗂 資料"
+     "🗂 資料與設定"
     ],
     "checked_index": 1
    },
@@ -4178,9 +4178,9 @@
     "labels": [
      "📊 市場",
      "🎯 標的",
-     "💼 持股",
+     "💼 持有",
      "👤 我的",
-     "🗂 資料"
+     "🗂 資料與設定"
     ],
     "checked_index": 1
    },
@@ -4384,9 +4384,9 @@
     "labels": [
      "📊 市場",
      "🎯 標的",
-     "💼 持股",
+     "💼 持有",
      "👤 我的",
-     "🗂 資料"
+     "🗂 資料與設定"
     ],
     "checked_index": 2
    },
@@ -4688,9 +4688,9 @@
     "labels": [
      "📊 市場",
      "🎯 標的",
-     "💼 持股",
+     "💼 持有",
      "👤 我的",
-     "🗂 資料"
+     "🗂 資料與設定"
     ],
     "checked_index": 3
    },
@@ -4929,9 +4929,9 @@
     "labels": [
      "📊 市場",
      "🎯 標的",
-     "💼 持股",
+     "💼 持有",
      "👤 我的",
-     "🗂 資料"
+     "🗂 資料與設定"
     ],
     "checked_index": 4
    },

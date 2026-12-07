@@ -51,7 +51,7 @@ APP_UI2 = ROOT / "app_ui2.py"
 # ── 核准文案（逐字釘死；⛔ 不從 production 取，否則自比永遠綠）──
 SEC_ID = "market_wired_status"
 TITLE = "接入狀態"
-LABEL0 = "🗂 資料"
+LABEL0 = "🗂 資料與設定"
 LABEL1 = "其中"
 Q = "已接入只表示畫面已有讀取路徑，不代表今日有值，也不是市場判斷依據。"
 N_TOTAL = len(DP.FRESHNESS_ITEMS)
@@ -460,6 +460,15 @@ def test_n9_other_four_pages_and_market_minus_the_block_are_bit_identical_to_bas
         if p == P4_MARKET:
             vm = dataclasses.replace(vm, context=dataclasses.replace(
                 vm.context, sections=tuple(x for x in vm.context.sections if x.section_id != SEC_ID)))
+        if p == P4_DATA:
+            # R6-UI-S2（客戶核准 c7471280909／c7471691237）：🗂 頁名改為「🗂 資料與設定」→ 該頁 VM 只有 `title` 欄跟著改。
+            # 等價證明：把 title 還原成 base 舊值後，逐位雜湊仍須等於未改的 base 基準（不改任何基準值；其餘欄位一字不差）。
+            assert vm.title == PAGE_LABELS[P4_DATA] == "🗂 資料與設定", vm.title
+            vm = dataclasses.replace(vm, title="🗂 資料")
+        if p == P4_HOLD:
+            # 同上：💼 頁名改「💼 持有」→ 該頁 VM 只有 `title` 欄改變；還原舊值後須逐位等於 base 基準。
+            assert vm.title == PAGE_LABELS[P4_HOLD] == "💼 持有", vm.title
+            vm = dataclasses.replace(vm, title="💼 持股")
         assert _vm_hash(vm) == BASE_HASHES[f"{name}|{p}"], (name, p)
 
 

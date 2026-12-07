@@ -57,7 +57,7 @@ FIRST_SCREEN_QS = ("q1", "q2", "q3", "q4")
 HOLD_FIRST_SCREEN_QS = ("q1", "q2", "q4")
 #: 頂部導覽第二列觸控目標下限（統一施工規格 §5；通用準則，非客戶裁示；DEC-146 沿用 ☰ 的 44px）。
 NAV_TOUCH_MIN_PX = 44
-NAV_LABELS = ("📊 市場", "🎯 標的", "💼 持股", "👤 我的", "🗂 資料")
+NAV_LABELS = ("📊 市場", "🎯 標的", "💼 持有", "👤 我的", "🗂 資料與設定")
 
 #: 判定門檻與出處（⛔ 新門檻）。`id` 對應 `evaluate()` 的 check key。
 THRESHOLDS: list[dict[str, str]] = [
@@ -837,7 +837,7 @@ _JS = r"""
   const nr = nav ? R(nav) : null;
   const labels = nav ? [...nav.querySelectorAll('[role="radiogroup"] > label')] : [];
   // DEC-146 頂部導覽：頁面 radiogroup 數（全 DOM，以五頁 label 判定）、視窗底部固定主導覽數、☰／Drawer 殘留、第二列捲動與第 5 項可達
-  const PAGE_LABELS = ['📊 市場', '🎯 標的', '💼 持股', '👤 我的', '🗂 資料'];
+  const PAGE_LABELS = ['📊 市場', '🎯 標的', '💼 持有', '👤 我的', '🗂 資料與設定'];
   const pageGroups = [...document.querySelectorAll('[role="radiogroup"]')].filter(g => [...g.querySelectorAll('label')].some(l => PAGE_LABELS.includes(l.textContent.trim())));
   const bottomFixed = pageGroups.filter(g => { const r = R(g); let e = g, fx = false; while (e && e !== document.body) { if (getComputedStyle(e).position === 'fixed') { fx = true; break; } e = e.parentElement; }
     return fx && r.bottom >= innerHeight - 1 && r.right > 0 && r.left < innerWidth && r.top < innerHeight && getComputedStyle(g).visibility === 'visible'; }).length;
