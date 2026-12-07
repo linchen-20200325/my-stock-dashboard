@@ -1265,3 +1265,62 @@ def test_m9b_theme_never_changes_page_or_data_surface(browser, real_url):
     finally:
         a.close()
         b.close()
+
+
+# ══════════════════════════════════════════════════════════════════
+# A-1430-S1-PREP（#1430 D-QA-1430 SHOULD-1，issuecomment-7482541970）：逐條件單調性
+# 既有 `test_teeth_r7_each_measurement_has_its_own_signal` 只斷言 **JS 回傳欄位** 翻轉（量得到），不經過 `check_no_hscroll_single_column`
+# 的 Python 判斷（判得出）。本組對**每個單一量測注入**斷言 `check_no_hscroll_single_column` 的**回傳訊息含對應前綴**，
+# 使單獨弱化任一條 Python 條件（拿掉 document／body、stMain、元素溢出、st.columns 並排、主區塊並排）都會轉紅。
+# 純新增；不改任何既有斷言、不動 src。
+# ══════════════════════════════════════════════════════════════════
+_MSG_DOC = "頁面橫捲"
+_MSG_MAIN = "stMain（Streamlit 實際捲動容器）橫捲"
+_MSG_OVER = "元素溢出視窗"
+_MSG_COLS = "st.columns 並排"
+_MSG_MAINSBS = "主垂直區塊有"
+
+
+def _has_msg(msgs: list[str], prefix: str) -> bool:
+    return any(m.startswith(prefix) for m in msgs)
+
+
+def test_teeth_r7_each_single_injection_message_names_its_own_condition(browser, real_url):
+    """每個單一量測注入 ⇒ `check_no_hscroll_single_column` 回傳訊息含**對應前綴**（五條 Python 條件各自被釘）；移除注入後回綠。"""
+    ui = Ui(browser, real_url, {"width": 320, "height": 640}, mobile=True)
+    try:
+        ui.click_page(PAGES[0], PAGE_IDS[0])
+        assert check_no_hscroll_single_column(ui) == [], "production 應為綠"
+
+        h = ui.pg.add_style_tag(content="html{min-width:500px !important}")                    # document／body 橫捲
+        ui.pg.wait_for_timeout(250)
+        msgs = check_no_hscroll_single_column(ui)
+        assert _has_msg(msgs, _MSG_DOC), msgs
+        h.evaluate("e => e.remove()")
+
+        h = ui.pg.add_style_tag(content=".block-container{min-width:500px !important}")       # stMain 橫捲（實際捲動容器）
+        ui.pg.wait_for_timeout(250)
+        msgs = check_no_hscroll_single_column(ui)
+        assert _has_msg(msgs, _MSG_MAIN), msgs
+        h.evaluate("e => e.remove()")
+
+        h = ui.pg.add_style_tag(content=".ui2-pagetitle{display:block !important;width:400px !important;min-width:400px !important}")   # 元素溢出
+        ui.pg.wait_for_timeout(250)
+        msgs = check_no_hscroll_single_column(ui)
+        assert _has_msg(msgs, _MSG_OVER), msgs
+        h.evaluate("e => e.remove()")
+
+        ui.pg.evaluate("""() => { const d = document.createElement('div'); d.id = 'zz-cols'; d.setAttribute('data-testid', 'stHorizontalBlock');
+          d.style.cssText = 'display:flex;flex-direction:row'; d.innerHTML = '<div>左欄</div><div>右欄</div>'; document.querySelector('.block-container').appendChild(d); }""")
+        msgs = check_no_hscroll_single_column(ui)                                               # st.columns 並排
+        assert _has_msg(msgs, _MSG_COLS), msgs
+        ui.pg.evaluate("() => document.getElementById('zz-cols').remove()")
+
+        h = ui.pg.add_style_tag(content='.block-container [data-testid="stVerticalBlock"]{flex-direction:row !important;flex-wrap:nowrap !important}')
+        ui.pg.wait_for_timeout(250)
+        msgs = check_no_hscroll_single_column(ui)                                               # 主垂直區塊並排
+        assert _has_msg(msgs, _MSG_MAINSBS), msgs
+        h.evaluate("e => e.remove()")
+        assert check_no_hscroll_single_column(ui) == [], "移除所有注入後應回綠"
+    finally:
+        ui.close()
