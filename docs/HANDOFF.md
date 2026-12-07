@@ -20,7 +20,7 @@
 | 12 | relevant evidence location | #1199 c7499557643、c7499358085／7499358418／7499358834；各 PR 描述 |
 | 13 | recommended Model | Sonnet 5.5（本批文件改寫；治理語意高風險時由 AI2 另裁） |
 | 14 | recommended Effort | Medium |
-| 15 | last checkpoint timestamp | 2026-12-07T23:50Z（不晚於本檔 commit 時間） |
+| 15 | last checkpoint timestamp | 2026-12-07T23:41Z |
 
 ## 現行階段
 
