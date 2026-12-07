@@ -532,3 +532,49 @@ def test_a_tampered_theme_never_reaches_the_keep_values_and_keep_values_never_re
     at.radio(key="ui2_kbar_days").set_value(60).run(timeout=60)
     assert set(at.query_params.keys()) <= {"theme"}                              # 保留值絕不進網址
     assert "60" not in str(dict(at.query_params))
+
+
+def _toggle_light_to_dark_with_kept_values() -> AppTest:
+    """明亮（無 theme）起手，先把四鍵能寫的值都寫進 session，再把 toggle 由明亮切到暗色（鏡像寫網址）。"""
+    at = _real_app()
+    _go(at, P4_MARKET)
+    at.radio(key="ui2_kbar_days").set_value(60).run(timeout=60)
+    _go(at, P4_TARGET)
+    at.radio(key="ui2_target_mode").set_value(MODE_LOOKUP).run(timeout=60)
+    assert _state(at)["ui2_keep_kbar_days"] == 60 and _state(at)["ui2_keep_target_mode"] == MODE_LOOKUP
+    assert "theme" not in at.query_params
+    at.toggle(key="ui2_dark").set_value(True).run(timeout=60)
+    assert not at.exception, at.exception
+    return at
+
+
+def test_a1438_t1_light_to_dark_writes_only_theme_to_the_url_never_the_kept_values():
+    """A-1438-T1（D1 NIT）：明亮→暗色 toggle 寫網址時，四保留鍵的值不得出現在 query_params（URL 僅 theme=dark）。"""
+    at = _toggle_light_to_dark_with_kept_values()
+    qp = {k: (v if isinstance(v, list) else [v]) for k, v in dict(at.query_params).items()}   # AppTest 的 query_params 是 dict（值可為 str 或 list）
+    assert qp == {"theme": ["dark"]}, qp                                         # 網址只有 theme=dark
+    url = repr(qp)
+    for k in FOUR:
+        assert k not in url
+    for v in ("60", MODE_LOOKUP, MODE_CURATED, "0050"):
+        assert v not in url.replace("dark", ""), v
+    assert _state(at)["ui2_keep_kbar_days"] == 60                               # 四鍵仍在 session（沒被鏡像吃掉）
+
+
+@pytest.mark.parametrize("leak", [
+    lambda st: st.query_params.__setitem__("k", str(st.session_state.get("ui2_keep_kbar_days"))),
+    lambda st: st.query_params.__setitem__("ui2_keep_target_mode", str(st.session_state.get("ui2_keep_target_mode"))),
+    lambda st: st.query_params.__setitem__("theme", "dark," + str(st.session_state.get("ui2_keep_kbar_days"))),
+], ids=["extra_param_with_days", "extra_param_named_like_the_key", "theme_value_piggybacks_days"])
+def test_a1438_t1_teeth_a_mirror_that_leaks_kept_values_into_the_url_turns_red(monkeypatch, leak):
+    """負控（D1 所述存活變異）：鏡像函式若把保留值帶進網址（另開參數／同名參數／夾帶在 theme 值），上一案必紅。"""
+    import streamlit as st
+    from src.ui2.shell import app as SHELL
+    real = SHELL._mirror_theme_to_url
+
+    def leaky() -> None:
+        real()
+        leak(st)
+    monkeypatch.setattr(SHELL, "_mirror_theme_to_url", leaky)
+    with pytest.raises(AssertionError):
+        test_a1438_t1_light_to_dark_writes_only_theme_to_the_url_never_the_kept_values()
