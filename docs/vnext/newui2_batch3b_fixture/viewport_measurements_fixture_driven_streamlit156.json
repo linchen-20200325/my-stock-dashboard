@@ -4,9 +4,9 @@
   "feed": "fake",
   "evidence_kind": "fixture-driven, not product evidence",
   "streamlit_version": "1.56.0",
-  "git_sha": "1140126f4db9f4b57142c88437adbf52c9169ca3",
-  "source_hash": "6e427bb5403b06090f036b8a9f7c1e211c9d1c3d61c5ce2031d998bc47d30692",
-  "generated_at": "2026-12-07T08:31:38+00:00",
+  "git_sha": "8142009663247ffe7c0c7a698a776bbbd496fae5",
+  "source_hash": "3f6cbcab43f09c31e3bd4480216889a59a4b99200763c0a2515a1092f70bcbdc",
+  "generated_at": "2026-12-07T09:24:28+00:00",
   "playwright_version": "1.65.2",
   "chromium_version": "158.0.8127.36",
   "external_requests": {
@@ -642,7 +642,7 @@
     "banner_bottom": 17.4,
     "qa_top": 284.2
    },
-   "last_content_bottom": 446.6,
+   "last_content_bottom": 502.3,
    "card_heights": [
     139,
     139
@@ -654,7 +654,14 @@
     }
    ],
    "p2": {
-    "onebrain": null,
+    "onebrain": {
+     "top": 775.6,
+     "bottom": 852.3,
+     "left": 14.4,
+     "right": 375.6,
+     "height": 76.8,
+     "width": 361.2
+    },
     "slot": null,
     "grid": {
      "top": 560.6,
@@ -711,7 +718,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 560.6,
     "risk_line_height": null,
-    "scroll_end_bottom": 764.3,
+    "scroll_end_bottom": 764.1,
     "nav_margin_after_risk": 230.4
    },
    "failures": {},
@@ -856,11 +863,18 @@
     "banner_bottom": 17.4,
     "qa_top": 284.2
    },
-   "last_content_bottom": 486.6,
+   "last_content_bottom": 502.4,
    "card_heights": [],
    "expanders": [],
    "p2": {
-    "onebrain": null,
+    "onebrain": {
+     "top": 580.6,
+     "bottom": 657.4,
+     "left": 14.4,
+     "right": 375.6,
+     "height": 76.8,
+     "width": 361.2
+    },
     "slot": null,
     "grid": null,
     "slot_graphics": 0,
@@ -908,10 +922,10 @@
     },
     "account": null,
     "snapshot_labels": [],
-    "first_block_after_l1_top": null,
+    "first_block_after_l1_top": 580.6,
     "risk_line_height": null,
-    "scroll_end_bottom": 764.3,
-    "nav_margin_after_risk": null
+    "scroll_end_bottom": 764.1,
+    "nav_margin_after_risk": 210.4
    },
    "failures": {},
    "pass": true
@@ -1335,7 +1349,7 @@
     "banner_bottom": 17.4,
     "qa_top": 134.0
    },
-   "last_content_bottom": 390,
+   "last_content_bottom": 501.8,
    "card_heights": [
     139,
     139,
@@ -1402,7 +1416,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 543.5,
     "risk_line_height": null,
-    "scroll_end_bottom": 763.8,
+    "scroll_end_bottom": 763.5,
     "nav_margin_after_risk": 247.5
    },
    "failures": {},
@@ -2052,7 +2066,7 @@
     "banner_bottom": 17.4,
     "qa_top": 284.2
    },
-   "last_content_bottom": 446.1,
+   "last_content_bottom": 501.9,
    "card_heights": [
     143,
     143
@@ -2064,7 +2078,14 @@
     }
    ],
    "p2": {
-    "onebrain": null,
+    "onebrain": {
+     "top": 714.1,
+     "bottom": 790.9,
+     "left": 14.4,
+     "right": 375.6,
+     "height": 76.8,
+     "width": 361.2
+    },
     "slot": null,
     "grid": {
      "top": 494.8,
@@ -2121,7 +2142,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 494.8,
     "risk_line_height": null,
-    "scroll_end_bottom": 763.9,
+    "scroll_end_bottom": 763.7,
     "nav_margin_after_risk": 296.2
    },
    "failures": {},
@@ -2266,11 +2287,18 @@
     "banner_bottom": 17.4,
     "qa_top": 284.2
    },
-   "last_content_bottom": 502.0,
+   "last_content_bottom": 502.7,
    "card_heights": [],
    "expanders": [],
    "p2": {
-    "onebrain": null,
+    "onebrain": {
+     "top": 767.0,
+     "bottom": 843.7,
+     "left": 14.4,
+     "right": 375.6,
+     "height": 76.8,
+     "width": 361.2
+    },
     "slot": null,
     "grid": null,
     "slot_graphics": 0,
@@ -2325,10 +2353,10 @@
      "產業",
      "市場環境"
     ],
-    "first_block_after_l1_top": null,
+    "first_block_after_l1_top": 767.0,
     "risk_line_height": null,
-    "scroll_end_bottom": 763.7,
-    "nav_margin_after_risk": null
+    "scroll_end_bottom": 764.5,
+    "nav_margin_after_risk": 24.0
    },
    "failures": {},
    "pass": true
@@ -2752,7 +2780,7 @@
     "banner_bottom": 17.4,
     "qa_top": 134.0
    },
-   "last_content_bottom": 390.3,
+   "last_content_bottom": 502.1,
    "card_heights": [
     121,
     121,
@@ -2819,7 +2847,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 507.8,
     "risk_line_height": null,
-    "scroll_end_bottom": 764.1,
+    "scroll_end_bottom": 763.9,
     "nav_margin_after_risk": 283.2
    },
    "failures": {},
@@ -3469,7 +3497,7 @@
     "banner_bottom": 17.4,
     "qa_top": 284.2
    },
-   "last_content_bottom": 446.6,
+   "last_content_bottom": 502.4,
    "card_heights": [
     143,
     143
@@ -3481,7 +3509,14 @@
     }
    ],
    "p2": {
-    "onebrain": null,
+    "onebrain": {
+     "top": 741.6,
+     "bottom": 818.4,
+     "left": 14.4,
+     "right": 375.6,
+     "height": 76.8,
+     "width": 361.2
+    },
     "slot": null,
     "grid": {
      "top": 522.2,
@@ -3538,7 +3573,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 522.2,
     "risk_line_height": null,
-    "scroll_end_bottom": 764.3,
+    "scroll_end_bottom": 764.1,
     "nav_margin_after_risk": 268.8
    },
    "failures": {},
@@ -3683,11 +3718,18 @@
     "banner_bottom": 17.4,
     "qa_top": 284.2
    },
-   "last_content_bottom": 502.4,
+   "last_content_bottom": 502.1,
    "card_heights": [],
    "expanders": [],
    "p2": {
-    "onebrain": null,
+    "onebrain": {
+     "top": 795.4,
+     "bottom": 872.1,
+     "left": 14.4,
+     "right": 375.6,
+     "height": 76.8,
+     "width": 361.2
+    },
     "slot": null,
     "grid": null,
     "slot_graphics": 0,
@@ -3742,10 +3784,10 @@
      "產業",
      "市場環境"
     ],
-    "first_block_after_l1_top": null,
+    "first_block_after_l1_top": 795.4,
     "risk_line_height": null,
-    "scroll_end_bottom": 764.1,
-    "nav_margin_after_risk": null
+    "scroll_end_bottom": 763.9,
+    "nav_margin_after_risk": -4.4
    },
    "failures": {},
    "pass": true
@@ -4169,7 +4211,7 @@
     "banner_bottom": 17.4,
     "qa_top": 134.0
    },
-   "last_content_bottom": 389.9,
+   "last_content_bottom": 502.7,
    "card_heights": [
     143,
     143,
@@ -4236,7 +4278,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 485.9,
     "risk_line_height": null,
-    "scroll_end_bottom": 763.7,
+    "scroll_end_bottom": 764.5,
     "nav_margin_after_risk": 305.1
    },
    "failures": {},
@@ -4886,7 +4928,7 @@
     "banner_bottom": 17.4,
     "qa_top": 284.2
    },
-   "last_content_bottom": 446.3,
+   "last_content_bottom": 502.1,
    "card_heights": [
     166,
     166
@@ -4898,7 +4940,14 @@
     }
    ],
    "p2": {
-    "onebrain": null,
+    "onebrain": {
+     "top": 788.3,
+     "bottom": 865.1,
+     "left": 14.4,
+     "right": 375.6,
+     "height": 76.8,
+     "width": 361.2
+    },
     "slot": null,
     "grid": {
      "top": 546.2,
@@ -4955,7 +5004,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 546.2,
     "risk_line_height": null,
-    "scroll_end_bottom": 764.0,
+    "scroll_end_bottom": 763.8,
     "nav_margin_after_risk": 244.8
    },
    "failures": {},
@@ -5100,11 +5149,18 @@
     "banner_bottom": 17.4,
     "qa_top": 284.2
    },
-   "last_content_bottom": 502.4,
+   "last_content_bottom": 502.1,
    "card_heights": [],
    "expanders": [],
    "p2": {
-    "onebrain": null,
+    "onebrain": {
+     "top": 819.4,
+     "bottom": 896.1,
+     "left": 14.4,
+     "right": 375.6,
+     "height": 76.8,
+     "width": 361.2
+    },
     "slot": null,
     "grid": null,
     "slot_graphics": 0,
@@ -5159,10 +5215,10 @@
      "產業",
      "市場環境"
     ],
-    "first_block_after_l1_top": null,
+    "first_block_after_l1_top": 819.4,
     "risk_line_height": null,
-    "scroll_end_bottom": 764.1,
-    "nav_margin_after_risk": null
+    "scroll_end_bottom": 763.9,
+    "nav_margin_after_risk": -28.4
    },
    "failures": {},
    "pass": true
@@ -5586,7 +5642,7 @@
     "banner_bottom": 17.4,
     "qa_top": 134.0
    },
-   "last_content_bottom": 389.9,
+   "last_content_bottom": 502.7,
    "card_heights": [
     143,
     143,
@@ -5653,7 +5709,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 509.9,
     "risk_line_height": null,
-    "scroll_end_bottom": 763.7,
+    "scroll_end_bottom": 764.5,
     "nav_margin_after_risk": 281.1
    },
    "failures": {},
@@ -6303,7 +6359,7 @@
     "banner_bottom": 17.4,
     "qa_top": 284.2
    },
-   "last_content_bottom": 446.3,
+   "last_content_bottom": 502.1,
    "card_heights": [
     166,
     166
@@ -6315,7 +6371,14 @@
     }
    ],
    "p2": {
-    "onebrain": null,
+    "onebrain": {
+     "top": 802.3,
+     "bottom": 879.1,
+     "left": 14.4,
+     "right": 375.6,
+     "height": 76.8,
+     "width": 361.2
+    },
     "slot": null,
     "grid": {
      "top": 560.6,
@@ -6372,7 +6435,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 560.6,
     "risk_line_height": null,
-    "scroll_end_bottom": 764.0,
+    "scroll_end_bottom": 763.8,
     "nav_margin_after_risk": 230.4
    },
    "failures": {},
@@ -6517,11 +6580,18 @@
     "banner_bottom": 17.4,
     "qa_top": 284.2
    },
-   "last_content_bottom": 502.2,
+   "last_content_bottom": 502.0,
    "card_heights": [],
    "expanders": [],
    "p2": {
-    "onebrain": null,
+    "onebrain": {
+     "top": 871.2,
+     "bottom": 948.0,
+     "left": 14.4,
+     "right": 375.6,
+     "height": 76.8,
+     "width": 361.2
+    },
     "slot": null,
     "grid": null,
     "slot_graphics": 0,
@@ -6576,10 +6646,10 @@
      "產業",
      "市場環境"
     ],
-    "first_block_after_l1_top": null,
+    "first_block_after_l1_top": 871.2,
     "risk_line_height": null,
-    "scroll_end_bottom": 763.9,
-    "nav_margin_after_risk": null
+    "scroll_end_bottom": 763.7,
+    "nav_margin_after_risk": -80.2
    },
    "failures": {},
    "pass": true
@@ -7003,7 +7073,7 @@
     "banner_bottom": 17.4,
     "qa_top": 134.0
    },
-   "last_content_bottom": 390.4,
+   "last_content_bottom": 502.2,
    "card_heights": [
     166,
     166,
@@ -7070,7 +7140,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 543.5,
     "risk_line_height": null,
-    "scroll_end_bottom": 764.2,
+    "scroll_end_bottom": 764.0,
     "nav_margin_after_risk": 247.5
    },
    "failures": {},
@@ -7720,7 +7790,7 @@
     "banner_bottom": 17.4,
     "qa_top": 284.2
    },
-   "last_content_bottom": 446.4,
+   "last_content_bottom": 502.2,
    "card_heights": [
     143,
     143
@@ -7732,7 +7802,14 @@
     }
    ],
    "p2": {
-    "onebrain": null,
+    "onebrain": {
+     "top": 744.4,
+     "bottom": 821.2,
+     "left": 14.4,
+     "right": 375.6,
+     "height": 76.8,
+     "width": 361.2
+    },
     "slot": null,
     "grid": {
      "top": 525.2,
@@ -7789,7 +7866,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 525.2,
     "risk_line_height": null,
-    "scroll_end_bottom": 764.2,
+    "scroll_end_bottom": 764.0,
     "nav_margin_after_risk": 265.8
    },
    "failures": {},
@@ -7934,11 +8011,18 @@
     "banner_bottom": 17.4,
     "qa_top": 284.2
    },
-   "last_content_bottom": 501.8,
+   "last_content_bottom": 502.6,
    "card_heights": [],
    "expanders": [],
    "p2": {
-    "onebrain": null,
+    "onebrain": {
+     "top": 839.8,
+     "bottom": 916.6,
+     "left": 14.4,
+     "right": 375.6,
+     "height": 76.8,
+     "width": 361.2
+    },
     "slot": null,
     "grid": null,
     "slot_graphics": 0,
@@ -7993,10 +8077,10 @@
      "產業",
      "市場環境"
     ],
-    "first_block_after_l1_top": null,
+    "first_block_after_l1_top": 839.8,
     "risk_line_height": null,
-    "scroll_end_bottom": 763.5,
-    "nav_margin_after_risk": null
+    "scroll_end_bottom": 764.3,
+    "nav_margin_after_risk": -48.8
    },
    "failures": {},
    "pass": true
@@ -8420,7 +8504,7 @@
     "banner_bottom": 17.4,
     "qa_top": 134.0
    },
-   "last_content_bottom": 389.9,
+   "last_content_bottom": 502.7,
    "card_heights": [
     143,
     143,
@@ -8487,7 +8571,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 488.9,
     "risk_line_height": null,
-    "scroll_end_bottom": 763.7,
+    "scroll_end_bottom": 764.5,
     "nav_margin_after_risk": 302.1
    },
    "failures": {},
@@ -8795,7 +8879,7 @@
     "banner_bottom": 17.4,
     "qa_top": 134.0
    },
-   "last_content_bottom": 390.7,
+   "last_content_bottom": 502.5,
    "card_heights": [
     139,
     139,
@@ -8862,7 +8946,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 460.2,
     "risk_line_height": null,
-    "scroll_end_bottom": 764.4,
+    "scroll_end_bottom": 764.2,
     "nav_margin_after_risk": 330.8
    },
    "failures": {},
@@ -8997,7 +9081,7 @@
     "banner_bottom": 17.4,
     "qa_top": 134.0
    },
-   "last_content_bottom": 390.1,
+   "last_content_bottom": 501.8,
    "card_heights": [
     159,
     159,
@@ -9064,7 +9148,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 456.1,
     "risk_line_height": null,
-    "scroll_end_bottom": 763.8,
+    "scroll_end_bottom": 763.6,
     "nav_margin_after_risk": 334.9
    },
    "failures": {},
@@ -9439,7 +9523,7 @@
     "banner_bottom": 20.7,
     "qa_top": 230.3
    },
-   "last_content_bottom": 549.9,
+   "last_content_bottom": 606.5,
    "card_heights": [
     142,
     142
@@ -9451,7 +9535,14 @@
     }
    ],
    "p2": {
-    "onebrain": null,
+    "onebrain": {
+     "top": 666.9,
+     "bottom": 708.5,
+     "left": 224,
+     "right": 1360,
+     "height": 41.6,
+     "width": 1136
+    },
     "slot": null,
     "grid": {
      "top": 460.8,
@@ -9508,7 +9599,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 460.8,
     "risk_line_height": null,
-    "scroll_end_bottom": 867.7,
+    "scroll_end_bottom": 868.2,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -9653,11 +9744,18 @@
     "banner_bottom": 20.7,
     "qa_top": 230.3
    },
-   "last_content_bottom": 436.8,
+   "last_content_bottom": 494.4,
    "card_heights": [],
    "expanders": [],
    "p2": {
-    "onebrain": null,
+    "onebrain": {
+     "top": 468.8,
+     "bottom": 510.4,
+     "left": 224,
+     "right": 1360,
+     "height": 41.6,
+     "width": 1136
+    },
     "slot": null,
     "grid": null,
     "slot_graphics": 0,
@@ -9705,9 +9803,9 @@
     },
     "account": null,
     "snapshot_labels": [],
-    "first_block_after_l1_top": null,
+    "first_block_after_l1_top": 480.8,
     "risk_line_height": null,
-    "scroll_end_bottom": 714.5,
+    "scroll_end_bottom": 756.1,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -10156,7 +10254,7 @@
     "banner_bottom": 20.7,
     "qa_top": 80.1
    },
-   "last_content_bottom": 494.7,
+   "last_content_bottom": 606.5,
    "card_heights": [
     142,
     142,
@@ -10223,7 +10321,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 442.0,
     "risk_line_height": null,
-    "scroll_end_bottom": 868.4,
+    "scroll_end_bottom": 868.2,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -10771,7 +10869,7 @@
     "banner_bottom": 20.7,
     "qa_top": 230.3
    },
-   "last_content_bottom": 533.3,
+   "last_content_bottom": 605.9,
    "card_heights": [
     100,
     100
@@ -10783,7 +10881,14 @@
     }
    ],
    "p2": {
-    "onebrain": null,
+    "onebrain": {
+     "top": 605.3,
+     "bottom": 646.9,
+     "left": 224,
+     "right": 1360,
+     "height": 41.6,
+     "width": 1136
+    },
     "slot": null,
     "grid": {
      "top": 440.9,
@@ -10840,7 +10945,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 440.9,
     "risk_line_height": null,
-    "scroll_end_bottom": 851.1,
+    "scroll_end_bottom": 867.7,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -10985,11 +11090,18 @@
     "banner_bottom": 20.7,
     "qa_top": 230.3
    },
-   "last_content_bottom": 581.3,
+   "last_content_bottom": 605.9,
    "card_heights": [],
    "expanders": [],
    "p2": {
-    "onebrain": null,
+    "onebrain": {
+     "top": 597.3,
+     "bottom": 638.9,
+     "left": 224,
+     "right": 1360,
+     "height": 41.6,
+     "width": 1136
+    },
     "slot": null,
     "grid": null,
     "slot_graphics": 0,
@@ -11044,9 +11156,9 @@
      "產業",
      "市場環境"
     ],
-    "first_block_after_l1_top": null,
+    "first_block_after_l1_top": 609.3,
     "risk_line_height": null,
-    "scroll_end_bottom": 843.1,
+    "scroll_end_bottom": 867.7,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -11495,7 +11607,7 @@
     "banner_bottom": 20.7,
     "qa_top": 80.1
    },
-   "last_content_bottom": 494.3,
+   "last_content_bottom": 606.1,
    "card_heights": [
     100,
     100,
@@ -11562,7 +11674,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 382.3,
     "risk_line_height": null,
-    "scroll_end_bottom": 868.0,
+    "scroll_end_bottom": 867.8,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -12110,7 +12222,7 @@
     "banner_bottom": 20.7,
     "qa_top": 230.3
    },
-   "last_content_bottom": 549.8,
+   "last_content_bottom": 606.4,
    "card_heights": [
     123,
     123
@@ -12122,7 +12234,14 @@
     }
    ],
    "p2": {
-    "onebrain": null,
+    "onebrain": {
+     "top": 628.8,
+     "bottom": 670.4,
+     "left": 224,
+     "right": 1360,
+     "height": 41.6,
+     "width": 1136
+    },
     "slot": null,
     "grid": {
      "top": 441.6,
@@ -12179,7 +12298,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 441.6,
     "risk_line_height": null,
-    "scroll_end_bottom": 867.5,
+    "scroll_end_bottom": 868.1,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -12324,11 +12443,18 @@
     "banner_bottom": 20.7,
     "qa_top": 230.3
    },
-   "last_content_bottom": 582.1,
+   "last_content_bottom": 606.7,
    "card_heights": [],
    "expanders": [],
    "p2": {
-    "onebrain": null,
+    "onebrain": {
+     "top": 598.1,
+     "bottom": 639.7,
+     "left": 224,
+     "right": 1360,
+     "height": 41.6,
+     "width": 1136
+    },
     "slot": null,
     "grid": null,
     "slot_graphics": 0,
@@ -12383,9 +12509,9 @@
      "產業",
      "市場環境"
     ],
-    "first_block_after_l1_top": null,
+    "first_block_after_l1_top": 610.1,
     "risk_line_height": null,
-    "scroll_end_bottom": 843.8,
+    "scroll_end_bottom": 868.4,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -12834,7 +12960,7 @@
     "banner_bottom": 20.7,
     "qa_top": 80.1
    },
-   "last_content_bottom": 494.2,
+   "last_content_bottom": 606.0,
    "card_heights": [
     123,
     123,
@@ -12901,7 +13027,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 384.4,
     "risk_line_height": null,
-    "scroll_end_bottom": 867.9,
+    "scroll_end_bottom": 867.7,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -13449,7 +13575,7 @@
     "banner_bottom": 20.7,
     "qa_top": 230.3
    },
-   "last_content_bottom": 549.8,
+   "last_content_bottom": 606.4,
    "card_heights": [
     123,
     123
@@ -13461,7 +13587,14 @@
     }
    ],
    "p2": {
-    "onebrain": null,
+    "onebrain": {
+     "top": 628.8,
+     "bottom": 670.4,
+     "left": 224,
+     "right": 1360,
+     "height": 41.6,
+     "width": 1136
+    },
     "slot": null,
     "grid": {
      "top": 441.6,
@@ -13518,7 +13651,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 441.6,
     "risk_line_height": null,
-    "scroll_end_bottom": 867.5,
+    "scroll_end_bottom": 868.1,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -13663,11 +13796,18 @@
     "banner_bottom": 20.7,
     "qa_top": 230.3
    },
-   "last_content_bottom": 603.8,
+   "last_content_bottom": 606.4,
    "card_heights": [],
    "expanders": [],
    "p2": {
-    "onebrain": null,
+    "onebrain": {
+     "top": 619.8,
+     "bottom": 661.4,
+     "left": 224,
+     "right": 1360,
+     "height": 41.6,
+     "width": 1136
+    },
     "slot": null,
     "grid": null,
     "slot_graphics": 0,
@@ -13722,9 +13862,9 @@
      "產業",
      "市場環境"
     ],
-    "first_block_after_l1_top": null,
+    "first_block_after_l1_top": 631.8,
     "risk_line_height": null,
-    "scroll_end_bottom": 865.6,
+    "scroll_end_bottom": 868.2,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -14173,7 +14313,7 @@
     "banner_bottom": 20.7,
     "qa_top": 80.1
    },
-   "last_content_bottom": 494.2,
+   "last_content_bottom": 606.0,
    "card_heights": [
     123,
     123,
@@ -14240,7 +14380,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 384.4,
     "risk_line_height": null,
-    "scroll_end_bottom": 867.9,
+    "scroll_end_bottom": 867.7,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -14788,7 +14928,7 @@
     "banner_bottom": 20.7,
     "qa_top": 230.3
    },
-   "last_content_bottom": 550.4,
+   "last_content_bottom": 606.0,
    "card_heights": [
     146,
     146
@@ -14800,7 +14940,14 @@
     }
    ],
    "p2": {
-    "onebrain": null,
+    "onebrain": {
+     "top": 670.4,
+     "bottom": 712.0,
+     "left": 224,
+     "right": 1360,
+     "height": 41.6,
+     "width": 1136
+    },
     "slot": null,
     "grid": {
      "top": 460.8,
@@ -14857,7 +15004,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 460.8,
     "risk_line_height": null,
-    "scroll_end_bottom": 868.2,
+    "scroll_end_bottom": 867.8,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -15002,11 +15149,18 @@
     "banner_bottom": 20.7,
     "qa_top": 230.3
    },
-   "last_content_bottom": 606,
+   "last_content_bottom": 606.6,
    "card_heights": [],
    "expanders": [],
    "p2": {
-    "onebrain": null,
+    "onebrain": {
+     "top": 639,
+     "bottom": 680.6,
+     "left": 224,
+     "right": 1360,
+     "height": 41.6,
+     "width": 1136
+    },
     "slot": null,
     "grid": null,
     "slot_graphics": 0,
@@ -15061,9 +15215,9 @@
      "產業",
      "市場環境"
     ],
-    "first_block_after_l1_top": null,
+    "first_block_after_l1_top": 651,
     "risk_line_height": null,
-    "scroll_end_bottom": 867.8,
+    "scroll_end_bottom": 868.3,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -15512,7 +15666,7 @@
     "banner_bottom": 20.7,
     "qa_top": 80.1
    },
-   "last_content_bottom": 494.2,
+   "last_content_bottom": 606.0,
    "card_heights": [
     146,
     146,
@@ -15579,7 +15733,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 442.0,
     "risk_line_height": null,
-    "scroll_end_bottom": 868.0,
+    "scroll_end_bottom": 867.7,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -16127,7 +16281,7 @@
     "banner_bottom": 20.7,
     "qa_top": 230.3
    },
-   "last_content_bottom": 549.8,
+   "last_content_bottom": 606.4,
    "card_heights": [
     123,
     123
@@ -16139,7 +16293,14 @@
     }
    ],
    "p2": {
-    "onebrain": null,
+    "onebrain": {
+     "top": 629.8,
+     "bottom": 671.4,
+     "left": 224,
+     "right": 1360,
+     "height": 41.6,
+     "width": 1136
+    },
     "slot": null,
     "grid": {
      "top": 442.6,
@@ -16196,7 +16357,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 442.6,
     "risk_line_height": null,
-    "scroll_end_bottom": 867.5,
+    "scroll_end_bottom": 868.1,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -16341,11 +16502,18 @@
     "banner_bottom": 20.7,
     "qa_top": 230.3
    },
-   "last_content_bottom": 605.8,
+   "last_content_bottom": 606.4,
    "card_heights": [],
    "expanders": [],
    "p2": {
-    "onebrain": null,
+    "onebrain": {
+     "top": 622.8,
+     "bottom": 664.4,
+     "left": 224,
+     "right": 1360,
+     "height": 41.6,
+     "width": 1136
+    },
     "slot": null,
     "grid": null,
     "slot_graphics": 0,
@@ -16400,9 +16568,9 @@
      "產業",
      "市場環境"
     ],
-    "first_block_after_l1_top": null,
+    "first_block_after_l1_top": 634.8,
     "risk_line_height": null,
-    "scroll_end_bottom": 867.6,
+    "scroll_end_bottom": 868.2,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -16851,7 +17019,7 @@
     "banner_bottom": 20.7,
     "qa_top": 80.1
    },
-   "last_content_bottom": 494.2,
+   "last_content_bottom": 606.0,
    "card_heights": [
     125,
     125,
@@ -16918,7 +17086,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 387.4,
     "risk_line_height": null,
-    "scroll_end_bottom": 867.9,
+    "scroll_end_bottom": 867.7,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -17226,7 +17394,7 @@
     "banner_bottom": 20.7,
     "qa_top": 80.1
    },
-   "last_content_bottom": 494.0,
+   "last_content_bottom": 606.7,
    "card_heights": [
     142,
     142,
@@ -17293,7 +17461,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 382.3,
     "risk_line_height": null,
-    "scroll_end_bottom": 867.7,
+    "scroll_end_bottom": 868.5,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -17428,7 +17596,7 @@
     "banner_bottom": 20.7,
     "qa_top": 80.1
    },
-   "last_content_bottom": 493.9,
+   "last_content_bottom": 606.6,
    "card_heights": [
     142,
     142,
@@ -17495,7 +17663,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 402.2,
     "risk_line_height": null,
-    "scroll_end_bottom": 867.6,
+    "scroll_end_bottom": 868.4,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -17870,7 +18038,7 @@
     "banner_bottom": 20.7,
     "qa_top": 230.3
    },
-   "last_content_bottom": 549.9,
+   "last_content_bottom": 606.5,
    "card_heights": [
     142,
     142
@@ -17882,7 +18050,14 @@
     }
    ],
    "p2": {
-    "onebrain": null,
+    "onebrain": {
+     "top": 666.9,
+     "bottom": 708.5,
+     "left": 224,
+     "right": 1200,
+     "height": 41.6,
+     "width": 976
+    },
     "slot": null,
     "grid": {
      "top": 460.8,
@@ -17939,7 +18114,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 460.8,
     "risk_line_height": null,
-    "scroll_end_bottom": 867.7,
+    "scroll_end_bottom": 868.2,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -18084,11 +18259,18 @@
     "banner_bottom": 20.7,
     "qa_top": 230.3
    },
-   "last_content_bottom": 436.8,
+   "last_content_bottom": 494.4,
    "card_heights": [],
    "expanders": [],
    "p2": {
-    "onebrain": null,
+    "onebrain": {
+     "top": 468.8,
+     "bottom": 510.4,
+     "left": 224,
+     "right": 1200,
+     "height": 41.6,
+     "width": 976
+    },
     "slot": null,
     "grid": null,
     "slot_graphics": 0,
@@ -18136,9 +18318,9 @@
     },
     "account": null,
     "snapshot_labels": [],
-    "first_block_after_l1_top": null,
+    "first_block_after_l1_top": 480.8,
     "risk_line_height": null,
-    "scroll_end_bottom": 714.5,
+    "scroll_end_bottom": 756.1,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -18587,7 +18769,7 @@
     "banner_bottom": 20.7,
     "qa_top": 80.1
    },
-   "last_content_bottom": 494.7,
+   "last_content_bottom": 606.5,
    "card_heights": [
     142,
     142,
@@ -18654,7 +18836,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 442.0,
     "risk_line_height": null,
-    "scroll_end_bottom": 868.4,
+    "scroll_end_bottom": 868.2,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -19202,7 +19384,7 @@
     "banner_bottom": 20.7,
     "qa_top": 230.3
    },
-   "last_content_bottom": 533.3,
+   "last_content_bottom": 605.9,
    "card_heights": [
     100,
     100
@@ -19214,7 +19396,14 @@
     }
    ],
    "p2": {
-    "onebrain": null,
+    "onebrain": {
+     "top": 605.3,
+     "bottom": 646.9,
+     "left": 224,
+     "right": 1200,
+     "height": 41.6,
+     "width": 976
+    },
     "slot": null,
     "grid": {
      "top": 440.9,
@@ -19271,7 +19460,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 440.9,
     "risk_line_height": null,
-    "scroll_end_bottom": 851.1,
+    "scroll_end_bottom": 867.7,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -19416,11 +19605,18 @@
     "banner_bottom": 20.7,
     "qa_top": 230.3
    },
-   "last_content_bottom": 581.3,
+   "last_content_bottom": 605.9,
    "card_heights": [],
    "expanders": [],
    "p2": {
-    "onebrain": null,
+    "onebrain": {
+     "top": 597.3,
+     "bottom": 638.9,
+     "left": 224,
+     "right": 1200,
+     "height": 41.6,
+     "width": 976
+    },
     "slot": null,
     "grid": null,
     "slot_graphics": 0,
@@ -19475,9 +19671,9 @@
      "產業",
      "市場環境"
     ],
-    "first_block_after_l1_top": null,
+    "first_block_after_l1_top": 609.3,
     "risk_line_height": null,
-    "scroll_end_bottom": 843.1,
+    "scroll_end_bottom": 867.7,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -19926,7 +20122,7 @@
     "banner_bottom": 20.7,
     "qa_top": 80.1
    },
-   "last_content_bottom": 494.5,
+   "last_content_bottom": 606.3,
    "card_heights": [
     124,
     124,
@@ -19993,7 +20189,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 382.3,
     "risk_line_height": null,
-    "scroll_end_bottom": 868.2,
+    "scroll_end_bottom": 868.0,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -20541,7 +20737,7 @@
     "banner_bottom": 20.7,
     "qa_top": 230.3
    },
-   "last_content_bottom": 549.8,
+   "last_content_bottom": 606.4,
    "card_heights": [
     123,
     123
@@ -20553,7 +20749,14 @@
     }
    ],
    "p2": {
-    "onebrain": null,
+    "onebrain": {
+     "top": 628.8,
+     "bottom": 670.4,
+     "left": 224,
+     "right": 1200,
+     "height": 41.6,
+     "width": 976
+    },
     "slot": null,
     "grid": {
      "top": 441.6,
@@ -20610,7 +20813,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 441.6,
     "risk_line_height": null,
-    "scroll_end_bottom": 867.5,
+    "scroll_end_bottom": 868.1,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -20755,11 +20958,18 @@
     "banner_bottom": 20.7,
     "qa_top": 230.3
    },
-   "last_content_bottom": 603.8,
+   "last_content_bottom": 606.4,
    "card_heights": [],
    "expanders": [],
    "p2": {
-    "onebrain": null,
+    "onebrain": {
+     "top": 619.8,
+     "bottom": 661.4,
+     "left": 224,
+     "right": 1200,
+     "height": 41.6,
+     "width": 976
+    },
     "slot": null,
     "grid": null,
     "slot_graphics": 0,
@@ -20814,9 +21024,9 @@
      "產業",
      "市場環境"
     ],
-    "first_block_after_l1_top": null,
+    "first_block_after_l1_top": 631.8,
     "risk_line_height": null,
-    "scroll_end_bottom": 865.6,
+    "scroll_end_bottom": 868.2,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -21265,7 +21475,7 @@
     "banner_bottom": 20.7,
     "qa_top": 80.1
    },
-   "last_content_bottom": 494.4,
+   "last_content_bottom": 606.1,
    "card_heights": [
     146,
     146,
@@ -21332,7 +21542,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 384.4,
     "risk_line_height": null,
-    "scroll_end_bottom": 868.1,
+    "scroll_end_bottom": 867.9,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -21880,7 +22090,7 @@
     "banner_bottom": 20.7,
     "qa_top": 230.3
    },
-   "last_content_bottom": 549.8,
+   "last_content_bottom": 606.4,
    "card_heights": [
     123,
     123
@@ -21892,7 +22102,14 @@
     }
    ],
    "p2": {
-    "onebrain": null,
+    "onebrain": {
+     "top": 628.8,
+     "bottom": 670.4,
+     "left": 224,
+     "right": 1200,
+     "height": 41.6,
+     "width": 976
+    },
     "slot": null,
     "grid": {
      "top": 441.6,
@@ -21949,7 +22166,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 441.6,
     "risk_line_height": null,
-    "scroll_end_bottom": 867.5,
+    "scroll_end_bottom": 868.1,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -22094,11 +22311,18 @@
     "banner_bottom": 20.7,
     "qa_top": 230.3
    },
-   "last_content_bottom": 603.8,
+   "last_content_bottom": 606.4,
    "card_heights": [],
    "expanders": [],
    "p2": {
-    "onebrain": null,
+    "onebrain": {
+     "top": 619.8,
+     "bottom": 661.4,
+     "left": 224,
+     "right": 1200,
+     "height": 41.6,
+     "width": 976
+    },
     "slot": null,
     "grid": null,
     "slot_graphics": 0,
@@ -22153,9 +22377,9 @@
      "產業",
      "市場環境"
     ],
-    "first_block_after_l1_top": null,
+    "first_block_after_l1_top": 631.8,
     "risk_line_height": null,
-    "scroll_end_bottom": 865.6,
+    "scroll_end_bottom": 868.2,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -22604,7 +22828,7 @@
     "banner_bottom": 20.7,
     "qa_top": 80.1
    },
-   "last_content_bottom": 494.4,
+   "last_content_bottom": 606.1,
    "card_heights": [
     146,
     146,
@@ -22671,7 +22895,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 384.4,
     "risk_line_height": null,
-    "scroll_end_bottom": 868.1,
+    "scroll_end_bottom": 867.9,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -23219,7 +23443,7 @@
     "banner_bottom": 20.7,
     "qa_top": 230.3
    },
-   "last_content_bottom": 550.4,
+   "last_content_bottom": 606.0,
    "card_heights": [
     146,
     146
@@ -23231,7 +23455,14 @@
     }
    ],
    "p2": {
-    "onebrain": null,
+    "onebrain": {
+     "top": 670.4,
+     "bottom": 712.0,
+     "left": 224,
+     "right": 1200,
+     "height": 41.6,
+     "width": 976
+    },
     "slot": null,
     "grid": {
      "top": 460.8,
@@ -23288,7 +23519,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 460.8,
     "risk_line_height": null,
-    "scroll_end_bottom": 868.2,
+    "scroll_end_bottom": 867.8,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -23433,11 +23664,18 @@
     "banner_bottom": 20.7,
     "qa_top": 230.3
    },
-   "last_content_bottom": 606,
+   "last_content_bottom": 606.6,
    "card_heights": [],
    "expanders": [],
    "p2": {
-    "onebrain": null,
+    "onebrain": {
+     "top": 639,
+     "bottom": 680.6,
+     "left": 224,
+     "right": 1200,
+     "height": 41.6,
+     "width": 976
+    },
     "slot": null,
     "grid": null,
     "slot_graphics": 0,
@@ -23492,9 +23730,9 @@
      "產業",
      "市場環境"
     ],
-    "first_block_after_l1_top": null,
+    "first_block_after_l1_top": 651,
     "risk_line_height": null,
-    "scroll_end_bottom": 867.8,
+    "scroll_end_bottom": 868.3,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -23943,7 +24181,7 @@
     "banner_bottom": 20.7,
     "qa_top": 80.1
    },
-   "last_content_bottom": 494.4,
+   "last_content_bottom": 606.2,
    "card_heights": [
     169,
     169,
@@ -24010,7 +24248,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 442.0,
     "risk_line_height": null,
-    "scroll_end_bottom": 868.1,
+    "scroll_end_bottom": 867.9,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -24558,7 +24796,7 @@
     "banner_bottom": 20.7,
     "qa_top": 230.3
    },
-   "last_content_bottom": 549.8,
+   "last_content_bottom": 606.4,
    "card_heights": [
     123,
     123
@@ -24570,7 +24808,14 @@
     }
    ],
    "p2": {
-    "onebrain": null,
+    "onebrain": {
+     "top": 629.8,
+     "bottom": 671.4,
+     "left": 224,
+     "right": 1200,
+     "height": 41.6,
+     "width": 976
+    },
     "slot": null,
     "grid": {
      "top": 442.6,
@@ -24627,7 +24872,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 442.6,
     "risk_line_height": null,
-    "scroll_end_bottom": 867.5,
+    "scroll_end_bottom": 868.1,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -24772,11 +25017,18 @@
     "banner_bottom": 20.7,
     "qa_top": 230.3
    },
-   "last_content_bottom": 605.8,
+   "last_content_bottom": 606.4,
    "card_heights": [],
    "expanders": [],
    "p2": {
-    "onebrain": null,
+    "onebrain": {
+     "top": 622.8,
+     "bottom": 664.4,
+     "left": 224,
+     "right": 1200,
+     "height": 41.6,
+     "width": 976
+    },
     "slot": null,
     "grid": null,
     "slot_graphics": 0,
@@ -24831,9 +25083,9 @@
      "產業",
      "市場環境"
     ],
-    "first_block_after_l1_top": null,
+    "first_block_after_l1_top": 634.8,
     "risk_line_height": null,
-    "scroll_end_bottom": 867.6,
+    "scroll_end_bottom": 868.2,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -25282,7 +25534,7 @@
     "banner_bottom": 20.7,
     "qa_top": 80.1
    },
-   "last_content_bottom": 494.4,
+   "last_content_bottom": 606.1,
    "card_heights": [
     148,
     148,
@@ -25349,7 +25601,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 387.4,
     "risk_line_height": null,
-    "scroll_end_bottom": 868.1,
+    "scroll_end_bottom": 867.9,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -25657,7 +25909,7 @@
     "banner_bottom": 20.7,
     "qa_top": 80.1
    },
-   "last_content_bottom": 494.0,
+   "last_content_bottom": 606.7,
    "card_heights": [
     142,
     142,
@@ -25724,7 +25976,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 382.3,
     "risk_line_height": null,
-    "scroll_end_bottom": 867.7,
+    "scroll_end_bottom": 868.5,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -25859,7 +26111,7 @@
     "banner_bottom": 20.7,
     "qa_top": 80.1
    },
-   "last_content_bottom": 493.9,
+   "last_content_bottom": 606.6,
    "card_heights": [
     142,
     142,
@@ -25926,7 +26178,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 402.2,
     "risk_line_height": null,
-    "scroll_end_bottom": 867.6,
+    "scroll_end_bottom": 868.4,
     "nav_margin_after_risk": null
    },
    "failures": {},
