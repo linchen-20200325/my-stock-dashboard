@@ -6,7 +6,9 @@
 （Architecture Gate §7／§8；Cutover 另走 Gate）。**一律以 Real-data Preview（唯讀）呈現**
 （客戶 D2=A，#1199 comment 7052908287；客戶永久裁示 R23.177 No-Fake：產品零假資料）。
 Real 缺值如實顯示（⬜／STALE），⛔ 不自動 fallback 到任何其他來源；⛔ 沒有任何 query／session／env／dev flag 能切到非 Real
-（`?ui2_dev=1`、`?feed=fake`、舊 session 殘留的 `ui2_feed` 等一律不影響畫面）。本檔在殼的進入呼叫之前，**無論殘留值為何**
+（`?ui2_dev=1`、`?feed=fake`、舊 session 殘留的 `ui2_feed` 等一律不影響畫面）。
+**唯一例外（R7-THEME-IMPL；客戶核准 #1199 c7480537551 ①）**：網址參數 `theme`（精確 `dark`／`light`）**只**決定明暗主題外觀；非法／重複值一律明亮、不回顯，
+不影響頁面、資料、Real 來源、授權、`ui2_dev` 或路由，也不攜帶任何帳號／持股／OAuth／其他偏好資料。本檔在殼的進入呼叫之前，**無論殘留值為何**
 （任何 ≠ Real 的值：fake／空字串／None／非字串）一律把舊 session 的 `ui2_feed` 正規化為 Real；已是 Real 就不重寫（避免每次 rerun
 都寫 session）。殼本身也不讀該 key。
 
