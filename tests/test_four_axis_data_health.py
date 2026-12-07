@@ -132,19 +132,18 @@ def test_axis_has_no_aggregate_ratio():
     assert not names & {"ratio", "score", "total", "overall"}
 
 
-# ── ②③ 恆為無法判定 ─────────────────────────────────────────────────
-@pytest.mark.parametrize("fn", [m.assess_correctness, m.assess_freshness])
-def test_undecided_axes_constant(fn):
-    base = fn()
-    for prov in (None, {"x": 1}, "whatever", 0):
-        r = fn(provenance=prov)
-        assert r.judgement is JudgementState.UNDETERMINABLE
-        assert r.reasons == (m.REASON_THRESHOLD_NOT_DECIDED,)
-        assert r.provenance == prov
-        assert (r.axis, r.judgement, r.reasons) == (base.axis, base.judgement, base.reasons)
-    text = repr(base).upper()
-    assert "PASS" not in text
-    assert {f.name for f in dataclasses.fields(base)} == {"axis", "judgement", "reasons", "provenance"}
+# ── ②③ 無逐筆輸入 → 無法判定（不造紀錄）──────────────────────────────
+@pytest.mark.parametrize("fn,reason,scope", [
+    (m.assess_correctness, m.REASON_RECORDS_MISSING, m.SCOPE_STRUCTURAL_ONLY),
+    (m.assess_freshness, m.REASON_AS_OF_MISSING, m.SCOPE_DAILY_TRADING_DAY_ONLY)])
+def test_axes_without_input_undeterminable(fn, reason, scope):
+    for empty in (None, (), []):
+        r = fn(empty)
+        assert r.judgement is JudgementState.UNDETERMINABLE and r.reasons == (reason,)
+        assert r.scope == scope and r.items == ()
+        assert r.complete_count is None and r.incomplete_count is None  # missing ≠ 0
+    assert fn(provenance={"x": 1}).provenance == {"x": 1}
+    assert "PASS" not in repr(fn()).upper()
 
 
 # ── ④ OneBrain 分析完整度 ────────────────────────────────────────────

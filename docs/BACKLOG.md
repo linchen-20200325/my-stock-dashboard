@@ -3599,8 +3599,8 @@
 
 ## 2026-12-07｜FLAKY-P3-HOLDINGS-ID-HASH 登記（只追加；不改既有列；AI2 派工；來源 #1401 head bb4495c5、run 47754008871）
 
-> 本節只登記，**不改測試、不改碼、不放寬任何守衛**。FACT 來自 AI2 派工訊息；INFERENCE 與 NV 已分列。
+> 本節登記；**測試已由 #1409（`6688d34c`）修（精確剔除 Streamlit 元件 id 雜湊，斷言清單不變、不放寬），#1410 補同行負控待合；GPT 確認待 c7474263104**（O1 c7474253170 備註）。不改碼、不放寬任何守衛。（原文逐字存於 `docs/archive/historical/BACKLOG_CLOSED_HISTORY_2026-11-12.md` 區塊 `b1-flaky-p3-lines-1207c`，sha256 `cdccff97a73d6911de181878d7fb1a433785c8e6aeb341c3bbb71d157b1358b5`） FACT 來自 AI2 派工訊息；INFERENCE 與 NV 已分列。
 
 | ID | 內容 | 狀態 | owner | Gate／處置 |
 |---|---|---|---|---|
-| **FLAKY-P3-HOLDINGS-ID-HASH** | **FACT**（AI2 轉述）：#1401 head `bb4495c5` run `47754008871`，Fast 唯一失敗 `tests/test_p3_holdings_shell.py::test_logged_out_screen_has_no_holdings_value_zero_or_count`，`AssertionError ('p4_hold','0050')`；`'0050'` 出現於 Streamlit 元件 id 雜湊字串（`$$ID-…-ui2_nav`）內；同 head 本機單跑 1 passed；main `3539d859` 綠；平台 rerun 403。測試斷言為 `bad not in text`（子字串比對，`bad` 含 `"0050"`；測試檔 L170），`text` 取自 `proto` 字串化（L160），故元件 id 雜湊含 `0050` 即會誤判。**INFERENCE**：疑為雜湊碰撞，非持股資料外洩；斷言對元件 id 雜湊不穩健。**NV**：實際 proto 失敗字串全文、是否為具名守衛（是否屬 Gate 保護測試）、他處同型斷言（如 L199 `0050`、`2330`）是否同樣易碎。 | **待稽核**（**P2**） | TBD | 只登記。稽核先查證是否為具名守衛；修法（例如比對時排除元件 id）須依守衛 Gate，**不得放寬斷言**；需 D1／O1 非作者驗收；不是施工授權。 |
+| **FLAKY-P3-HOLDINGS-ID-HASH** | **FACT**（AI2 轉述）：#1401 head `bb4495c5` run `47754008871`，Fast 唯一失敗 `tests/test_p3_holdings_shell.py::test_logged_out_screen_has_no_holdings_value_zero_or_count`，`AssertionError ('p4_hold','0050')`；`'0050'` 出現於 Streamlit 元件 id 雜湊字串（`$$ID-…-ui2_nav`）內；同 head 本機單跑 1 passed；main `3539d859` 綠；平台 rerun 403。測試斷言為 `bad not in text`（子字串比對，`bad` 含 `"0050"`；測試檔 L170），`text` 取自 `proto` 字串化（L160），故元件 id 雜湊含 `0050` 即會誤判。**INFERENCE**：疑為雜湊碰撞，非持股資料外洩；斷言對元件 id 雜湊不穩健。**NV**：實際 proto 失敗字串全文、是否為具名守衛（是否屬 Gate 保護測試）、他處同型斷言（如 L199 `0050`、`2330`）是否同樣易碎。 | **已由 #1409（`6688d34c`）修測試；#1410 補負控待合；GPT 確認待 c7474263104**（**P2**） | TBD | #1409 以精確格式 `$$ID-<32hex>-<key>` 剔除元件 id 後再比對，既有檢查項不減（O1 c7474253170、GPT c7474263104 事後確認待）；若 GPT 判屬須客戶裁示之守衛則回復並送裁；**不得放寬斷言**；需 D1／O1 非作者驗收；不是施工授權。 |

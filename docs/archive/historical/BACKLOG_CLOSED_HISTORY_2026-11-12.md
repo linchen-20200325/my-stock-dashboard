@@ -172,3 +172,10 @@
 
 | #1309 | head 以 LIVE PR 為準 | No-Fake S4：舊 UI 假持股列／後備 2330／無來源示意數字＋校準腳本取消合成 fallback；原固定 head 列：[分冊 L216–L216](archive/historical/CLAUDE_HISTORY_2026-11-12.md#claude-hist-u5-8) |
 <!-- BACKLOG_SEGMENT:END STK-DOC-PATCH-6 -->
+
+## 2026-12-07 追加搬入（STK-HANDOFF-SYNC-1207C；BACKLOG FLAKY-P3-HOLDINGS-ID-HASH 節註與列取代）
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=BACKLOG.md base=b5e271a4 id=b1-flaky-p3-lines-1207c lines=3602,3606 sha256=cdccff97a73d6911de181878d7fb1a433785c8e6aeb341c3bbb71d157b1358b5 -->
+> 本節只登記，**不改測試、不改碼、不放寬任何守衛**。FACT 來自 AI2 派工訊息；INFERENCE 與 NV 已分列。
+| **FLAKY-P3-HOLDINGS-ID-HASH** | **FACT**（AI2 轉述）：#1401 head `bb4495c5` run `47754008871`，Fast 唯一失敗 `tests/test_p3_holdings_shell.py::test_logged_out_screen_has_no_holdings_value_zero_or_count`，`AssertionError ('p4_hold','0050')`；`'0050'` 出現於 Streamlit 元件 id 雜湊字串（`$$ID-…-ui2_nav`）內；同 head 本機單跑 1 passed；main `3539d859` 綠；平台 rerun 403。測試斷言為 `bad not in text`（子字串比對，`bad` 含 `"0050"`；測試檔 L170），`text` 取自 `proto` 字串化（L160），故元件 id 雜湊含 `0050` 即會誤判。**INFERENCE**：疑為雜湊碰撞，非持股資料外洩；斷言對元件 id 雜湊不穩健。**NV**：實際 proto 失敗字串全文、是否為具名守衛（是否屬 Gate 保護測試）、他處同型斷言（如 L199 `0050`、`2330`）是否同樣易碎。 | **待稽核**（**P2**） | TBD | 只登記。稽核先查證是否為具名守衛；修法（例如比對時排除元件 id）須依守衛 Gate，**不得放寬斷言**；需 D1／O1 非作者驗收；不是施工授權。 |
+<!-- ARCHIVE_VERBATIM:END id=b1-flaky-p3-lines-1207c -->
