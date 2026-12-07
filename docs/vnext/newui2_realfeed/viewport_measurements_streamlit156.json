@@ -3,10 +3,10 @@
   "tool": "tests/ui2_viewport/measure_viewport.py",
   "feed": "real",
   "evidence_kind": "product: Real-data Preview",
-  "git_sha": "f951f4c58e8cba900f6d82eafc0a6751141b2ee9",
-  "source_hash": "d0ecd86eac726f0410a45fd48f54ec197e1f75c6ba0528f6e9707ffe3c4c8620",
-  "generated_at": "2026-12-07T05:59:11+00:00",
-  "playwright_version": "1.65.2",
+  "git_sha": "57e2fbbb9c803f58c1b64c96d8beb94f858e37c7",
+  "source_hash": "159c5e1c08395cce9af1fe44aeff93d59f631da79d52404e87bf7e90118e89fb",
+  "generated_at": "2026-12-07T06:48:15+00:00",
+  "playwright_version": "1.65.3",
   "chromium_version": "158.0.8127.36",
   "external_requests": {
    "count": 0,
@@ -1232,8 +1232,8 @@
    "expanders": [],
    "p2": {
     "onebrain": {
-     "top": 714.4,
-     "bottom": 803.2,
+     "top": 991.5,
+     "bottom": 1080.2,
      "left": 14.4,
      "right": 375.6,
      "height": 88.8,
@@ -1293,16 +1293,16 @@
      ]
     },
     "onebrain": {
-     "top": 714.390625,
-     "bottom": 803.171875,
+     "top": 991.453125,
+     "bottom": 1080.234375,
      "left": 14.390625,
      "right": 375.609375,
      "height": 88.78125,
      "width": 361.21875
     },
     "primary": {
-     "top": 819.171875,
-     "bottom": 868.765625,
+     "top": 722.390625,
+     "bottom": 771.984375,
      "left": 14.390625,
      "right": 375.609375,
      "height": 49.59375,
@@ -1310,8 +1310,8 @@
      "graphics": 0,
      "danger": 0,
      "text": "產業曝險／集中度 ⬜ 尚未提供",
-     "title_cy": 842.96875,
-     "chip_cy": 840.96875
+     "title_cy": 746.1875,
+     "chip_cy": 744.1875
     },
     "cap": {
      "top": 601.609375,
@@ -1324,8 +1324,8 @@
      "text": "建議持股水位（市場端） ⬜ 尚未提供 市場端建議區間尚未開放；這不是投資上限"
     },
     "table": {
-     "top": 884.765625,
-     "bottom": 1080.234375,
+     "top": 787.984375,
+     "bottom": 983.453125,
      "left": 14.390625,
      "right": 375.609375,
      "height": 195.46875,
@@ -3432,9 +3432,9 @@
     "height_final": 1868.0,
     "height_samples": [
      1256.0,
-     1674.0,
-     1833.0,
-     1864.0,
+     1714.0,
+     1841.0,
+     1866.0,
      1868.0,
      1868.0,
      1868.0,
@@ -5027,8 +5027,8 @@
     "height_samples": [
      1256.0,
      1674.0,
-     1833.0,
-     1864.0,
+     1841.0,
+     1865.0,
      1868.0,
      1868.0,
      1868.0,

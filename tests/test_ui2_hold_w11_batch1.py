@@ -80,8 +80,8 @@ def check_action_row(first: str) -> list[str]:
 def check_body(body: str) -> list[str]:
     bad = []
     order = [m for m in re.findall(r'data-ui2-l1="(hold_cap_slot|onebrain|hold_primary_slot|hold_table)"', body)]
-    if order != ["hold_cap_slot", "onebrain", "hold_primary_slot", "hold_table"]:
-        bad.append(f"DOM 順序不是 建議持股水位→OneBrain→Primary→持股表：{order}")
+    if order != ["hold_cap_slot", "hold_primary_slot", "hold_table", "onebrain"]:     # R6-UI-S3：OneBrain 移到頁底（#1199 c7471280909 ⑤）
+        bad.append(f"DOM 順序不是 建議持股水位→Primary→持股表→OneBrain（頁底）：{order}")
     prim = re.search(r'<div class="ui2-primary-slot ui2-h-primary".*?</div></div>', body, re.S)
     cap = re.search(r'<div class="ui2-primary-slot ui2-h-cap".*?</div></div>', body, re.S)
     if not prim or T.HOLD_PRIMARY_TITLE not in prim.group(0) or T.TEXT_NOT_PROVIDED not in prim.group(0):
@@ -232,10 +232,10 @@ def _h1(mobile: bool) -> dict:
         th = [{"text": n, "left": 14 + i * 80, "right": 90 + i * 80, "clipped": False} for i, n in enumerate(MV.H1_COLS_MOBILE)]
         return {"vw": 390, "status": {**_box(130, 170, 14, 376), "segs": segs},
                 "cap": {**_box(400, 460, 14, 376), "danger": 0, "text": "建議持股水位（市場端） ⬜ 尚未提供"},
-                "onebrain": _box(470, 510, 14, 376),
-                "primary": {**_box(520, 562, 14, 376), "graphics": 0, "danger": 0, "text": "產業曝險／集中度 ⬜ 尚未提供",
-                            "title_cy": 541.0, "chip_cy": 541.0},
-                "table": {**_box(572, 700, 14, 376), "data_rows": 0, "more_visible": True, "th": th}}
+                "primary": {**_box(470, 512, 14, 376), "graphics": 0, "danger": 0, "text": "產業曝險／集中度 ⬜ 尚未提供",
+                            "title_cy": 491.0, "chip_cy": 491.0},
+                "table": {**_box(522, 650, 14, 376), "data_rows": 0, "more_visible": True, "th": th},
+                "onebrain": _box(660, 700, 14, 376)}
     th = [{"text": n, "left": 220 + i * 120, "right": 330 + i * 120, "clipped": False} for i, n in enumerate(MV.H1_COLS_DESKTOP)]
     return {"vw": 1440, "status": {**_box(70, 90, 200, 1400), "segs": segs},
             "cap": {**_box(400, 650, 1000, 1400), "danger": 0, "text": "建議持股水位（市場端） ⬜ 尚未提供"},
@@ -289,7 +289,8 @@ def test_hold_requires_q1_q2_q4_but_other_pages_still_need_q3():
     (True, "手機 Primary 標題與 chip 不同列", lambda h: h["primary"].update(title_cy=530.0, chip_cy=560.0)),
     (True, "手機八欄", lambda h: h["table"].update(th=[{"text": n, "left": 14 + i * 40, "right": 50 + i * 40, "clipped": False} for i, n in enumerate(MV.H1_COLS_DESKTOP)])),
     (True, "手機缺展開提示", lambda h: h["table"].update(more_visible=False)),
-    (True, "手機順序：Primary 跑到 OneBrain 之上", lambda h: h["primary"].update(**_box(400, 442, 14, 376))),
+    (True, "手機順序：Primary 跑到建議持股水位之上", lambda h: h["primary"].update(**_box(400, 442, 14, 376))),
+    (True, "手機順序：OneBrain 跑到持股表之上（應在頁底）", lambda h: h["onebrain"].update(**_box(560, 600, 14, 376))),
     (True, "手機欄名被裁切", lambda h: h["table"]["th"][0].update(clipped=True)),
     (False, "出現假資料列", lambda h: h["table"].update(data_rows=3)),
     (False, "Primary 含假圖", lambda h: h["primary"].update(graphics=1)),
