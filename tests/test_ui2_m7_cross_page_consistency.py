@@ -227,6 +227,80 @@ def test_y4_negative_controls_turn_red_and_negation_is_allowed():
     assert all_ok and all(claim_problems(c[3]) == [] for c in all_ok)
 
 
+def _raw(state, **kw) -> FieldVM:
+    """繞過 FieldVM 建構期驗證，直接造出『壞欄位』——讓本檔檢查器的每一條規則都能被單獨驗牙。"""
+    f = object.__new__(FieldVM)
+    vals = dict(label="測試", state=state, value_text=None, status_text=None, detail=None,
+                freshness=FieldVM.__dataclass_fields__["freshness"].default, capability=CapabilityState.PROVIDED)
+    vals.update(kw)
+    for k, v in vals.items():
+        object.__setattr__(f, k, v)
+    return f
+
+
+# (規則名, 壞欄位, 該規則專屬的訊息片段)：每條規則各自有一個『只踩該規則』的案例；任何一條被放寬 → 該案例轉綠 → 此測試轉紅。
+_RULE_CASES = [
+    ("OK 不得有狀態字", _raw(FieldState.OK, value_text="1", status_text="⚠ x"), "OK 欄位不應有狀態字"),
+    ("尚未提供 家族前綴", _raw(None, capability=CapabilityState.NOT_PROVIDED, status_text="⬜ 資料未備"), "尚未提供 家族前綴不符"),
+    ("非 OK 必有狀態字", _raw(FieldState.MISSING, status_text=None), "缺狀態字"),
+    ("狀態字前綴家族", _raw(FieldState.MISSING, status_text="🔴 來源目前不可用"), "前綴不屬"),
+    ("STALE 必含過期", _raw(FieldState.STALE, value_text="1", status_text="⚠ 舊資料"), "缺 '過期'"),
+    ("STALE 禁字：最新", _raw(FieldState.STALE, value_text="1", status_text="⚠ 過期但最新"), "禁字 '最新'"),
+    ("STALE 禁字：正常", _raw(FieldState.STALE, value_text="1", status_text="⚠ 過期但正常"), "禁字 '正常'"),
+    ("STALE 禁字：新鮮", _raw(FieldState.STALE, value_text="1", status_text="⚠ 過期但新鮮"), "禁字 '新鮮'"),
+    ("非 STALE 不得說過期", _raw(FieldState.UNAVAILABLE, status_text="🔴 來源目前不可用（過期）"), "含「過期」"),
+    ("缺漏類不帶 value_text", _raw(FieldState.MISSING, value_text="x", status_text="⬜ 資料未備"), "帶了 value_text"),
+    ("缺漏類狀態字不含數字", _raw(FieldState.MISSING, status_text="⬜ 資料未備 0"), "含數字"),
+]
+
+
+@pytest.mark.parametrize("name,f,frag", _RULE_CASES, ids=[c[0] for c in _RULE_CASES])
+def test_y1_y2_y3_every_single_rule_has_its_own_teeth(name, f, frag):
+    """逐規則負控：該壞欄位必須被檢查器抓到，且訊息指向『該條規則』（放寬任一條規則都會使本案轉紅）。"""
+    assert any(frag in m for m in field_problems(f)), (name, field_problems(f))
+
+
+@pytest.mark.parametrize("state", ["missing", "unavailable", "not_evaluated", "undeterminable"])  # 寫死，不從被測集合推導
+def test_y2_each_no_value_state_is_individually_guarded(state):
+    """四個不能帶值的態各自被守（不得只守其中一個）。"""
+    st = {"missing": "⬜ 資料未備", "unavailable": "🔴 來源目前不可用", "not_evaluated": "⬜ 尚未評估",
+          "undeterminable": "⬜ 無法判定"}[state]
+    en = JudgementState.UNDETERMINABLE if state == "undeterminable" else FieldState(state)
+    assert any("value_text" in m for m in field_problems(_raw(en, value_text="1", status_text=st)))
+    assert any("數字" in m for m in field_problems(_raw(en, status_text=st + " 0")))
+
+
+@pytest.mark.parametrize("word", ["可靠", "正常", "安全", "穩定", "無虞", "良好"])
+def test_y4_each_positive_word_is_individually_detected(word):
+    import dataclasses
+    vm = next(c[3] for c in _cases() if c[0] == "real" and claim_problems(c[3]) == [] and
+              any(_state_key(f) not in (None, "ok", "not_provided") for _, f in _all_fields(c[3]))
+              and (c[3].context.first_screen.conclusion or c[3].context.first_screen.current_state))
+    fs = vm.context.first_screen
+    slot = "conclusion" if fs.conclusion is not None else "current_state"
+    base = getattr(fs, slot)
+    mk = lambda d: dataclasses.replace(vm, context=dataclasses.replace(vm.context, first_screen=dataclasses.replace(
+        fs, **{slot: dataclasses.replace(base, detail=d)})))
+    assert claim_problems(mk(f"整體資料{word}"))
+    for neg in ("不等於", "不代表", "不是", "並非", "不可視為", "不得視為"):
+        assert claim_problems(mk(f"{neg}{word}")) == [], neg          # 否定句各前綴皆放行
+    assert claim_problems(mk(f"不等於安全，但整體{word}"))             # 否定範圍止於標點，不可吞掉後句
+
+
+def test_y4_rule_is_gated_on_a_non_ok_field_existing():
+    """全 OK 的頁面不適用 Y4（正向詞不被擋）；有非 OK 欄位才適用——兩側都要有牙。"""
+    import dataclasses
+    c = next(c for c in _cases() if all(_state_key(f) in (None, "ok", "not_provided") for _, f in _all_fields(c[3]))
+             and (c[3].context.first_screen.conclusion or c[3].context.first_screen.current_state))
+    vm = c[3]
+    fs = vm.context.first_screen
+    slot = "conclusion" if fs.conclusion is not None else "current_state"
+    base = getattr(fs, slot)
+    vm2 = dataclasses.replace(vm, context=dataclasses.replace(vm.context, first_screen=dataclasses.replace(
+        fs, **{slot: dataclasses.replace(base, detail="整體資料可靠")})))
+    assert claim_problems(vm2) == []
+
+
 # ── Y5 恢復（FAKE）──────────────────────────────────────────────────────────────
 def _fake_all(sc):
     return {(p, a): get_preview_page_vm(p, sc, account=a) for p in PAGE_IDS for a in (ACCOUNT_IDS if p == P4_ME else (None,))}
