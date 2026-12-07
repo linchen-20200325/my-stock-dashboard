@@ -115,6 +115,19 @@ def _drop_private_state(sess) -> None:
             del sess[key]
 
 
+#: R7-RETURN-FILTER 客戶核准的四把具名保留鍵（與 `shared/ui2_contract/return_keep.py` 的 `KEEP_KEYS` 同值，測試釘相等；
+#: 服務層 import 白名單不放寬，故此處自有字面量）。
+_KEEP_KEYS = ("ui2_ret_origin", "ui2_keep_kbar_days", "ui2_keep_target_mode", "ui2_keep_lookup_text")
+
+
+def _drop_keep_state(sess) -> None:
+    """R7：保留的篩選／查詢文字屬「同身分同 session」的私性狀態；登出／撤權／失效／fail closed／換身份時清除。
+    ⛔ 不放進 `_drop_private_state`：它在「功能未設定」的每個 rerun 都會被呼叫，會讓一般使用者的保留值每輪被清掉。"""
+    for key in _KEEP_KEYS:
+        if key in sess:
+            del sess[key]
+
+
 def _unconfigured_panel() -> HoldingsPanel:
     return HoldingsPanel(HoldingsReadView(HoldingsAuthView(HoldingsAuthState.UNCONFIGURED)))
 
@@ -206,6 +219,7 @@ def _discard_tokens(sess, transport_fn, *, revoke: bool) -> None:
     for key in (P.SESSION_KEY_TOKENS, _KEY_READ, _KEY_RELOAD, _KEY_RECORD):
         if key in sess:
             del sess[key]
+    _drop_keep_state(sess)                                     # R7：登出／撤權／失效同時清保留鍵
 
 
 def _read_into_session(sess, cfg, transport_fn, now) -> None:
@@ -321,6 +335,7 @@ def _fail_closed(session, transport, exc: BaseException) -> HoldingsPanel:
             except Exception as revoke_exc:  # noqa: BLE001 — 盡力撤銷；失敗不阻擋丟棄（只記步驟碼＋類別名）
                 C.report_failsafe_step_failure(P.FAILSAFE_STEP_REVOKE, revoke_exc)
         _drop_private_state(sess)
+        _drop_keep_state(sess)
         _set_failure(sess, HoldingsAuthState.ERROR, P.REASON_UNEXPECTED_ERROR)   # 下一輪仍看得到「錯誤」＋可再登入（沒有 token）
     except Exception as session_exc:  # noqa: BLE001 — session 都碰不了就只回面板（只記步驟碼＋類別名）
         C.report_failsafe_step_failure(P.FAILSAFE_STEP_SESSION, session_exc)

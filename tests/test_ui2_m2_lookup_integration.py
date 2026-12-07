@@ -759,15 +759,19 @@ def test_sf1_page_switch_and_back_clears_stale_result(world):
     _two_files(world)
     at = submit(app(), symbol="0050", filename="b.csv")
     assert LOCAL_RESULT in md(at)
+    queries_before = [c.op for c in world.calls].count(OP_QUERY)
     at.session_state["ui2_page"] = "p4_market"
     at.run(timeout=60)
     assert not at.exception
     at.session_state["ui2_page"] = P4_TARGET
     at.run(timeout=60)
     assert not at.exception
-    assert at.text_input(key="ui2_lookup_text").value == ""                      # widget 狀態被清空（Streamlit 行為）
+    # R7-RETURN-FILTER（old→new）：舊＝輸入框回空字串（widget 狀態被清空）；新＝帶回「已提交且驗證通過」的文字（客戶核准的保留鍵）。
+    # 不變的核心：**查詢結果仍不顯示**、**不自動再查一次**（結果永不保留；沒有使用者動作＝零呼叫）。
+    assert at.text_input(key="ui2_lookup_text").value == "0050"
     assert not any(LOCAL_RESULT in m.value for m in at.markdown) and "130.50" not in md(at)
-    assert "ui2-lookup-status__symbol" not in md(at), "狀態列不得顯示已失效的舊代號"
+    assert [c.op for c in world.calls].count(OP_QUERY) == queries_before, "返回頁面不得自動重新取數"
+    assert at.session_state["ui2_local_queried"] == ""
 
 
 def test_sf1_stale_flags_without_matching_widgets_never_show_a_result(world):

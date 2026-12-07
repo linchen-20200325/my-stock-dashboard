@@ -673,3 +673,9 @@ UI 設計、五頁契約、手機首屏（四問＋主 CTA）、互動一致性�
 <!-- ARCHIVE_VERBATIM:BEGIN src=docs/PROJECT_STATE.md base=eac2e765 id=w11-ps-l409 lines=409 sha256=1e7d785978efe8b98510f95a45c52e1a4b6d78c01e99716bc9f4e5064055f251 -->
 - 規則：任何 user-visible 回覆首行標 🟢／🟡／🔴；🟡 必須說明為何停、要做什麼、精確回覆什麼；🔴 必須列問題、選項、總管推薦與客戶只需回覆的內容；禁止無提示停手；可自動恢復的外部等待（CI／audit／check_suite）屬 🟢。
 <!-- ARCHIVE_VERBATIM:END id=w11-ps-l409 -->
+
+## 2026-12-07 追加搬入（C-BL-1435-NIT＋C-BL-4AX-PRODUCER-GATE；base c422c0b0）
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/BACKLOG.md base=c422c0b0 id=w9-backlog-l3650 lines=3650 sha256=337ac919b140a692ed0265ebc561e0973c8f3694651814d34575d72970099f72 -->
+| **R7-RETURN-KEYS-1426** | 客戶核准（c7480537551 ②）：僅 `ui2_ret_origin`、`ui2_keep_kbar_days`、`ui2_keep_target_mode`、`ui2_keep_lookup_text` 四個具名 session 鍵（D 須對照實碼逐鍵確認；不允許前綴白名單）；`ALLOWED_UI2_WRITES` 與 `session_write_log==[]` 第二斷言之限定 amendment，其餘守衛不放寬。#1426 設計稿已合併；**實作與驗收未完成**。 | **核准待實作** | P1／D／O／G | 同身分同 session、不入網址／持久化／log／外送／共享快取、登出／撤權／身份切換清除；真殼與合成負控；任何額外鍵或非法值負控必紅 |
+<!-- ARCHIVE_VERBATIM:END id=w9-backlog-l3650 -->
