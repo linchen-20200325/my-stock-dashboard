@@ -25,9 +25,11 @@ import math
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import date, datetime
-from typing import Any
+from typing import Any, get_args
 
-from shared.freshness_policy import FreshnessStatus, assess_daily
+from shared.freshness_policy import (
+    FRESHNESS_POLICY, CalendarKind, DailyPolicy, FreshnessStatus, assess_daily,
+)
 from shared.trading_days import CalendarSets
 from shared.ui2_contract.models import FieldState, JudgementState
 
@@ -74,8 +76,10 @@ SCOPE_STRUCTURAL_ONLY = "structural_only"
 SCOPE_DAILY_TRADING_DAY_ONLY = "daily_trading_day_only"
 #: ② 單筆通過結構檢查時的 `checked` 值（⛔ 不是「正確」）。
 CHECKED_STRUCTURAL_COMPLETE = "structural_complete"
-#: rights_status 視為「已核」的值（本檔自宣；其餘一律 rights_unverified，不放行）。
-RIGHTS_VERIFIED_VALUES: frozenset = frozenset({"verified", "已核"})
+#: 權利核定：repo 內**沒有**既有、機器可讀的權利狀態欄（DATA_REGISTRY／shared／src/data 皆無），
+#: 故本檔 fail closed —— 每一筆一律 rights_unverified、不放行；⛔ 不以字串比對推定「已核」。
+#: 日後若有核定來源，須由該來源接線並改此行（不得在本檔自訂「已核」字面值）。
+RIGHTS_VERIFIED_SOURCE_AVAILABLE = False
 #: ② 每筆必備的五欄（順序即回報順序）。
 CORRECTNESS_REQUIRED_FIELDS: tuple = ("source", "as_of", "unit", "currency", "rights_status")
 #: ③ 唯一評估的頻率。
@@ -306,7 +310,7 @@ def _assess_record(rec: Any) -> CorrectnessItem:
     reasons: list = []
     if missing:
         reasons.append(REASON_FIELD_MISSING)
-    if "rights_status" not in missing and rec.rights_status not in RIGHTS_VERIFIED_VALUES:
+    if not RIGHTS_VERIFIED_SOURCE_AVAILABLE:   # 無既有權利欄 → 一律未核（rights_status 輸入值不參與判定）
         reasons.append(REASON_RIGHTS_UNVERIFIED)
     if rec.has_value is True and not _finite_number(rec.value):
         reasons.append(REASON_VALUE_NOT_FINITE)
@@ -331,11 +335,21 @@ def assess_correctness(records: Any = None, *, provenance: Any = None) -> Correc
 
 @dataclass(frozen=True)
 class FreshnessInput:
-    """③ 的逐項輸入。`calendar_kind`＝assess_daily 的既有參數（twse／weekday）。"""
+    """③ 的逐項輸入。`calendar_kind` 必須取自既有設定（`shared.freshness_policy.CalendarKind`，
+    例：`calendar_kind_from_policy(key)`）；None／不在 CalendarKind ＝ 無出處 → calendar_unavailable。"""
     item_id: str | None = None
     frequency: Any = None
     as_of: Any = None
-    calendar_kind: str = "twse"
+    calendar_kind: Any = None
+
+
+_CALENDAR_KINDS: tuple = get_args(CalendarKind)
+
+
+def calendar_kind_from_policy(policy_key: str) -> str | None:
+    """讀 `FRESHNESS_POLICY` 既有設定的日曆種類；key 不在表或非 DailyPolicy → None（無出處）。"""
+    pol = FRESHNESS_POLICY.get(policy_key) if type(policy_key) is str else None
+    return pol.calendar if type(pol) is DailyPolicy else None
 
 
 @dataclass(frozen=True)
@@ -377,7 +391,7 @@ def _assess_fresh_item(it: Any, today: date, calendar: CalendarSets | None) -> F
         return _fresh_undet(iid, REASON_AS_OF_MISSING)
     if isinstance(it.as_of, datetime) or not isinstance(it.as_of, date) or it.as_of > today:
         return _fresh_undet(iid, REASON_AS_OF_INVALID)
-    if it.calendar_kind not in ("twse", "weekday"):
+    if it.calendar_kind not in _CALENDAR_KINDS:   # None／未知 → 無出處，不自行指派
         return _fresh_undet(iid, REASON_CALENDAR_UNAVAILABLE)
     if it.calendar_kind == "twse" and calendar is None:
         return _fresh_undet(iid, REASON_CALENDAR_UNAVAILABLE)
@@ -553,9 +567,9 @@ __all__ = [
     "REASON_RIGHTS_UNVERIFIED", "REASON_VALUE_NOT_FINITE", "REASON_FREQUENCY_OUT_OF_SCOPE",
     "REASON_AS_OF_MISSING", "REASON_CALENDAR_UNAVAILABLE", "REASON_LAG_UNKNOWN_CALENDAR",
     "REASON_AS_OF_INVALID", "SCOPE_STRUCTURAL_ONLY", "SCOPE_DAILY_TRADING_DAY_ONLY",
-    "CHECKED_STRUCTURAL_COMPLETE", "RIGHTS_VERIFIED_VALUES", "CORRECTNESS_REQUIRED_FIELDS",
+    "CHECKED_STRUCTURAL_COMPLETE", "RIGHTS_VERIFIED_SOURCE_AVAILABLE", "CORRECTNESS_REQUIRED_FIELDS",
     "FRESHNESS_FREQUENCY_IN_SCOPE", "CorrectnessRecord", "CorrectnessItem", "CorrectnessAxis",
-    "FreshnessInput", "FreshnessItem", "FreshnessAxis",
+    "FreshnessInput", "calendar_kind_from_policy", "FreshnessItem", "FreshnessAxis",
     "ONEBRAIN_SCOPE_SEGMENT_VALUED_RATIO_ONLY", "NOT_IMPLEMENTED", "ONEBRAIN_UNCOVERED_ITEMS",
     "PROBLEM_USED_NOT_BOOL", "PROBLEM_USED_WITH_WITHHELD_REASON", "PROBLEM_WITHHELD_REASON_MISSING",
     "PROBLEM_WITHHELD_REASON_INVALID", "UncoveredItem", "SegmentProblem",

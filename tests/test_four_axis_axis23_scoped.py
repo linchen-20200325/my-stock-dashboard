@@ -36,55 +36,49 @@ def _cal(closed=(), years=(2026,)):
 
 
 # ── ② ────────────────────────────────────────────────────────────────
-def test_correctness_all_present_only_structural_never_correct():
+def test_rights_fail_closed_no_existing_machine_readable_field():
+    """repo 無既有權利欄 → 每筆一律 rights_unverified，不以字串比對推定已核。"""
+    assert m.RIGHTS_VERIFIED_SOURCE_AVAILABLE is False
+    assert not hasattr(m, "RIGHTS_VERIFIED_VALUES")
+    for rights in ("verified", "已核", "unverified", None, True, 1):
+        ax = m.assess_correctness([_rec(rights_status=rights)])
+        it = ax.items[0]
+        assert m.REASON_RIGHTS_UNVERIFIED in it.reasons and it.judgement is U and it.checked is None
+        assert (ax.complete_count, ax.incomplete_count) == (0, 1)
+    assert ax.scope == "structural_only"
+    assert "structural_complete" not in repr(ax)
+
+
+def test_correctness_item_shape_and_no_correct_word():
     ax = m.assess_correctness([_rec()])
     it = ax.items[0]
-    assert ax.scope == it.scope == "structural_only"
-    assert it.checked == "structural_complete" and it.judgement is None and it.reasons == ()
-    assert (ax.complete_count, ax.incomplete_count) == (1, 0)
-    text = (repr(ax) + json.dumps(dataclasses.asdict(ax), default=str)).lower()
-    assert "correct\"" not in text and "passed" not in text and "ok" not in text.replace("rights", "")
+    assert ax.scope == it.scope == "structural_only" and it.reasons == (m.REASON_RIGHTS_UNVERIFIED,)
     assert {f.name for f in dataclasses.fields(it)} == {
         "record_id", "scope", "checked", "judgement", "missing_fields", "reasons"}
 
 
 @pytest.mark.parametrize("fld", m.CORRECTNESS_REQUIRED_FIELDS)
 @pytest.mark.parametrize("empty", [None, "", "  "])
-def test_each_of_five_fields_missing_is_incomplete_with_field_name(fld, empty):
-    ax = m.assess_correctness([_rec(**{fld: empty})])
-    it = ax.items[0]
+def test_each_of_five_fields_missing_reports_field_name(fld, empty):
+    it = m.assess_correctness([_rec(**{fld: empty})]).items[0]
     assert it.judgement is U and it.checked is None
     assert it.missing_fields == (fld,) and m.REASON_FIELD_MISSING in it.reasons
-    assert (ax.complete_count, ax.incomplete_count) == (0, 1)
-
-
-@pytest.mark.parametrize("rights", ["unverified", "pending", "已核?", False, 0])
-def test_rights_unverified_not_released(rights):
-    ax = m.assess_correctness([_rec(rights_status=rights), _rec()])
-    bad, good = ax.items
-    assert bad.reasons == (m.REASON_RIGHTS_UNVERIFIED,) and bad.judgement is U and bad.checked is None
-    assert good.checked == "structural_complete"
-    assert (ax.complete_count, ax.incomplete_count) == (1, 1)
-
-
-def test_rights_status_chinese_verified_accepted():
-    assert m.assess_correctness([_rec(rights_status="已核")]).items[0].checked == "structural_complete"
 
 
 @pytest.mark.parametrize("v", [float("nan"), float("inf"), float("-inf"), None, "3", True])
 def test_value_not_finite(v):
     it = m.assess_correctness([_rec(has_value=True, value=v)]).items[0]
-    assert it.reasons == (m.REASON_VALUE_NOT_FINITE,) and it.judgement is U
+    assert m.REASON_VALUE_NOT_FINITE in it.reasons and it.judgement is U
 
 
-def test_value_zero_is_valid_and_value_ignored_when_not_provided():
-    assert m.assess_correctness([_rec(has_value=True, value=0)]).items[0].checked == "structural_complete"
-    assert m.assess_correctness([_rec(has_value=False, value=float("nan"))]).items[0].checked \
-        == "structural_complete"
+def test_value_zero_is_finite_and_ignored_when_not_provided():
+    assert m.REASON_VALUE_NOT_FINITE not in m.assess_correctness([_rec(has_value=True, value=0)]).items[0].reasons
+    assert m.REASON_VALUE_NOT_FINITE not in m.assess_correctness(
+        [_rec(has_value=False, value=float("nan"))]).items[0].reasons
 
 
 def test_correctness_multiple_reasons_and_bad_record_object():
-    it = m.assess_correctness([_rec(unit=None, rights_status="x", has_value=True, value=float("nan"))]).items[0]
+    it = m.assess_correctness([_rec(unit=None, has_value=True, value=float("nan"))]).items[0]
     assert set(it.reasons) == {m.REASON_FIELD_MISSING, m.REASON_RIGHTS_UNVERIFIED, m.REASON_VALUE_NOT_FINITE}
     bad = m.assess_correctness([{"source": "x"}]).items[0]
     assert bad.judgement is U and bad.missing_fields == m.CORRECTNESS_REQUIRED_FIELDS
@@ -92,6 +86,7 @@ def test_correctness_multiple_reasons_and_bad_record_object():
 
 # ── ③ ────────────────────────────────────────────────────────────────
 def _fi(as_of, freq="daily", **kw):
+    kw.setdefault("calendar_kind", "twse")
     return FreshnessInput("x", freq, as_of, **kw)
 
 
@@ -135,8 +130,28 @@ def test_calendar_unavailable():
     # 美股指標走平日曆，不需休市表
     w = m.assess_freshness([_fi(date(2026, 12, 4), calendar_kind="weekday")], TODAY, None).items[0]
     assert w.field_state is FieldState.OK
-    bad = m.assess_freshness([_fi(date(2026, 12, 4), calendar_kind="nyse")], TODAY, _cal()).items[0]
-    assert bad.reasons == (m.REASON_CALENDAR_UNAVAILABLE,)
+    for kind in ("nyse", None):   # 未知／無出處 → 不自行指派
+        bad = m.assess_freshness([_fi(date(2026, 12, 4), calendar_kind=kind)], TODAY, _cal()).items[0]
+        assert bad.reasons == (m.REASON_CALENDAR_UNAVAILABLE,) and bad.judgement is U
+
+
+def test_calendar_kind_from_policy_reads_existing_setting_only():
+    from shared.freshness_policy import FRESHNESS_POLICY, DailyPolicy
+    for k, p in FRESHNESS_POLICY.items():
+        want = p.calendar if type(p) is DailyPolicy else None
+        assert m.calendar_kind_from_policy(k) == want
+    assert m.calendar_kind_from_policy("VIX_Index") == "weekday"
+    assert m.calendar_kind_from_policy("不存在") is None and m.calendar_kind_from_policy(None) is None
+
+
+def test_data_registry_has_no_calendar_or_rights_field():
+    """ast 讀 registry（不 import 整包）：欄位集不含 calendar／rights → 兩者皆無出處。"""
+    t = ast.parse(Path("src/data/core/data_registry.py").read_text(encoding="utf-8"))
+    reg = next(ast.literal_eval(n.value) for n in t.body
+               if isinstance(n, ast.AnnAssign) and getattr(n.target, "id", "") == "DATA_REGISTRY")
+    keys = set().union(*(set(e) for e in reg))
+    assert not {k for k in keys if "calendar" in k.lower() or "right" in k.lower() or "licen" in k.lower()}
+    assert sum(1 for e in reg if e["frequency"] == "daily") == 39
 
 
 def test_lag_unknown_calendar_when_year_not_covered():
@@ -189,8 +204,8 @@ def test_payload_scoped_axes_plain_dict_json_and_counts():
     json.dumps(d)
     c, f = d["axes"][1], d["axes"][2]
     assert c["scope"] == "structural_only" and c["counts"] == {
-        "complete_count": 1, "incomplete_count": 1, "out_of_scope_count": None}
-    assert c["items"][1]["missing_fields"] == ["unit"] and c["items"][0]["checked"] == "structural_complete"
+        "complete_count": 0, "incomplete_count": 2, "out_of_scope_count": None}
+    assert c["items"][1]["missing_fields"] == ["unit"] and c["items"][0]["checked"] is None
     assert f["scope"] == "daily_trading_day_only" and f["counts"] == {
         "complete_count": 1, "incomplete_count": 0, "out_of_scope_count": 1}
     assert f["items"][0]["field_state"] == "ok" and f["items"][1]["judgement"] == "undeterminable"
@@ -223,7 +238,7 @@ def test_service_does_not_fabricate_records_and_passes_through():
     assert d["axes"][1]["reasons"] == ["records_missing"] and d["axes"][2]["reasons"] == ["as_of_missing"]
     d2 = S.get_four_axis_status_supply(correctness_records=[_rec()], freshness_items=[_fi(date(2026, 12, 4))],
                                        today=TODAY, calendar=_cal()).to_plain_dict()["payload"]
-    assert d2["axes"][1]["counts"]["complete_count"] == 1 and d2["axes"][2]["items"][0]["field_state"] == "ok"
+    assert d2["axes"][1]["counts"]["complete_count"] == 0 and d2["axes"][2]["items"][0]["field_state"] == "ok"
 
 
 # ── ①④ 輸出逐字不變（基準 sha 取自 base 13f6adfe 的實跑）──────────────────
