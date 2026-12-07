@@ -1,0 +1,46 @@
+"""#1311 PMI 顯名畫面證據：Real-data Preview（產品入口 app_ui2.py；唯讀本地快取、零連外）→ 🗂 資料頁 → 展開『各項明細』→ 對『台灣 PMI』列裁切截圖。
+用法：python cap_pmi.py <WT> <PYV> <TAG> <OUT_DIR>"""
+import os, socket, subprocess, sys, time, urllib.request
+from urllib.parse import urlparse
+WT, PYV, TAG, OUT = sys.argv[1:5]
+sys.path.insert(0, WT)
+from playwright.sync_api import sync_playwright
+from tests.ui2_viewport import measure_viewport as MV
+from shared.ui2_contract.pages import PAGE_LABELS, P4_DATA
+s = socket.socket(); s.bind(("127.0.0.1", 0)); port = s.getsockname()[1]; s.close()
+env = {k: v for k, v in os.environ.items() if not any(x in k.upper() for x in ("PROXY", "TOKEN", "SECRET", "KEY", "FINMIND", "GEMINI", "API", "UI2_", "STREAMLIT"))}
+env["PYTHONDONTWRITEBYTECODE"] = "1"
+proc = subprocess.Popen([PYV, "-m", "streamlit", "run", "app_ui2.py", "--server.headless", "true", "--server.address", "127.0.0.1",
+                         "--server.port", str(port), "--browser.gatherUsageStats", "false"], cwd=WT, env=env,
+                        stdout=open(f"{OUT}/srv_{TAG}.log", "w"), stderr=subprocess.STDOUT)
+url = f"http://127.0.0.1:{port}"
+for _ in range(120):
+    try: urllib.request.urlopen(url + "/_stcore/health", timeout=1); break
+    except Exception: time.sleep(0.5)
+aborted = []
+try:
+    with sync_playwright() as p:
+        br = MV.launch_chromium(p)
+        for vp, (w, h) in {"390": (390, 844), "1280": (1280, 900), "1440": (1440, 900)}.items():
+            page = br.new_page(viewport={"width": w, "height": h})
+            def handler(route):
+                pu = urlparse(route.request.url)
+                if pu.scheme in ("data", "blob", "about") or pu.hostname in ("127.0.0.1", "localhost"): route.continue_()
+                else: aborted.append(route.request.url[:100]); route.abort()
+            page.route("**/*", handler)
+            page.goto(url + "/"); page.wait_for_selector(".ui2-qa", timeout=40000)
+            MV.click_nav(page, PAGE_LABELS[P4_DATA]); page.wait_for_timeout(800)
+            page.get_by_text("各項明細", exact=True).first.click(); page.wait_for_timeout(800)
+            page.set_viewport_size({"width": w, "height": 2600}); page.wait_for_timeout(900)
+            g = page.evaluate("""() => { const ex = [...document.querySelectorAll('details')].find(d => d.innerText.includes('各項明細'));
+               if (!ex) return null; const r = ex.getBoundingClientRect(); const b = [...ex.querySelectorAll('*')].map(e => e.getBoundingClientRect().bottom);
+               return {top: r.top, bottom: Math.max(r.bottom, ...b), w: document.documentElement.clientWidth, txt: ex.innerText}}""")
+            if g is None: raise SystemExit("找不到各項明細 expander")
+            y = max(0, g["top"] - 8)
+            page.screenshot(path=f"{OUT}/{TAG}_{vp}.png", clip={"x": 0, "y": y, "width": g["w"], "height": g["bottom"] - y + 16})
+            open(f"{OUT}/txt_{TAG}_{vp}.txt", "w").write(g["txt"])
+            page.close()
+        br.close()
+finally:
+    proc.terminate()
+print("aborted non-loopback requests:", len(aborted), aborted[:3])

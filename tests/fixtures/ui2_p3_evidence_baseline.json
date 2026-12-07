@@ -10081,7 +10081,7 @@
     null,
     null,
     null,
-    "bb64d731cd06a1cfda60678b9ac6914c2ba5df17",
+    "6d9ea57dddd8707b5037028c19d81b3e685acd3e",
     null
    ],
    [
@@ -10107,7 +10107,7 @@
     null,
     null,
     "67d55ce3ff6e60f3785fc94721c228b137610f92",
-    "b439255607f4187186f6c5dc38d145c20cd93df1",
+    "99b4f3afde6ef1e572fdc9643bacb8eac0a76f90",
     null
    ]
   ],
@@ -10210,16 +10210,16 @@
      ],
      [
       "台灣 PMI",
-      "capability",
-      null,
-      true,
+      "data",
+      "unavailable",
+      false,
       false,
       null,
       null,
       null,
-      "9514a451bd25db1255e5a71e239c3ed91a69609f",
       null,
-      "9ff52d3aba9006f1ea7e4c8d1b24189fb1a6c5f0"
+      null,
+      "4812fc04c9c6bfd88b4eff2b4ab84c610c399212"
      ],
      [
       "板塊資金流",
@@ -10339,7 +10339,7 @@
     null,
     null,
     null,
-    "bb64d731cd06a1cfda60678b9ac6914c2ba5df17",
+    "6d9ea57dddd8707b5037028c19d81b3e685acd3e",
     null
    ],
    [
@@ -10352,7 +10352,7 @@
     null,
     null,
     null,
-    "94e61e01a07d2b487872b3f67e06e8bbbd366a33",
+    "72f1d9d2c1bdf2c5ad712156252bf6c3953f5e54",
     null
    ],
    [
@@ -10468,16 +10468,16 @@
      ],
      [
       "台灣 PMI",
-      "capability",
-      null,
+      "data",
+      "ok",
       true,
-      false,
+      true,
       null,
+      "2026-10-01",
       null,
-      null,
-      "9514a451bd25db1255e5a71e239c3ed91a69609f",
-      null,
-      "9ff52d3aba9006f1ea7e4c8d1b24189fb1a6c5f0"
+      "e83a9ab7288640b94aa1bc5038c27c18b1f18773",
+      "3d324edfe4facb18e73008085063bba2badbf391",
+      null
      ],
      [
       "板塊資金流",
@@ -10597,7 +10597,7 @@
     null,
     null,
     null,
-    "bb64d731cd06a1cfda60678b9ac6914c2ba5df17",
+    "6d9ea57dddd8707b5037028c19d81b3e685acd3e",
     null
    ],
    [
@@ -10610,7 +10610,7 @@
     null,
     null,
     null,
-    "a7add0c33aaa1ad5b389b0a080325b02ce0f00c4",
+    "bf376eac254f7a97cb559422adcf882805443b2a",
     null
    ],
    [
@@ -10726,16 +10726,16 @@
      ],
      [
       "台灣 PMI",
-      "capability",
-      null,
-      true,
+      "data",
+      "missing",
+      false,
       false,
       null,
       null,
       null,
-      "9514a451bd25db1255e5a71e239c3ed91a69609f",
       null,
-      "9ff52d3aba9006f1ea7e4c8d1b24189fb1a6c5f0"
+      null,
+      "85d7f180a526eeb495eaec92328e5f68a526f4c3"
      ],
      [
       "板塊資金流",
@@ -10855,7 +10855,7 @@
     null,
     null,
     null,
-    "bb64d731cd06a1cfda60678b9ac6914c2ba5df17",
+    "6d9ea57dddd8707b5037028c19d81b3e685acd3e",
     null
    ],
    [
@@ -10868,7 +10868,7 @@
     null,
     null,
     null,
-    "0d1763279fc9e04599f1a78dc15e9b1a5e8e7137",
+    "ee552ef88b52c322d110cd969617841e6c95fc83",
     null
    ],
    [
@@ -10984,16 +10984,16 @@
      ],
      [
       "台灣 PMI",
-      "capability",
-      null,
+      "data",
+      "stale",
       true,
-      false,
+      true,
       null,
+      "2026-10-01",
       null,
-      null,
-      "9514a451bd25db1255e5a71e239c3ed91a69609f",
-      null,
-      "9ff52d3aba9006f1ea7e4c8d1b24189fb1a6c5f0"
+      "fd4f08246134aa928ef9be978dca372b13016003",
+      "45cc8c32f78fd2f808077152413360075ee98424",
+      "72acf211e70269a31e696f88fd070d9c5d9dade7"
      ],
      [
       "板塊資金流",
@@ -11113,7 +11113,7 @@
     null,
     null,
     null,
-    "bb64d731cd06a1cfda60678b9ac6914c2ba5df17",
+    "6d9ea57dddd8707b5037028c19d81b3e685acd3e",
     null
    ],
    [
@@ -11126,7 +11126,7 @@
     null,
     null,
     null,
-    "0d1763279fc9e04599f1a78dc15e9b1a5e8e7137",
+    "ee552ef88b52c322d110cd969617841e6c95fc83",
     null
    ],
    [
@@ -11242,16 +11242,16 @@
      ],
      [
       "台灣 PMI",
-      "capability",
-      null,
+      "data",
+      "stale",
       true,
-      false,
+      true,
       null,
+      "2026-10-01",
       null,
-      null,
-      "9514a451bd25db1255e5a71e239c3ed91a69609f",
-      null,
-      "9ff52d3aba9006f1ea7e4c8d1b24189fb1a6c5f0"
+      "fd4f08246134aa928ef9be978dca372b13016003",
+      "45cc8c32f78fd2f808077152413360075ee98424",
+      "f22bdc127877b2a138228f54afd0bf2554eb604e"
      ],
      [
       "板塊資金流",
@@ -11371,7 +11371,7 @@
     null,
     null,
     null,
-    "bb64d731cd06a1cfda60678b9ac6914c2ba5df17",
+    "6d9ea57dddd8707b5037028c19d81b3e685acd3e",
     null
    ],
    [
@@ -11397,7 +11397,7 @@
     null,
     null,
     "67d55ce3ff6e60f3785fc94721c228b137610f92",
-    "b439255607f4187186f6c5dc38d145c20cd93df1",
+    "99b4f3afde6ef1e572fdc9643bacb8eac0a76f90",
     null
    ]
   ],
@@ -11500,16 +11500,16 @@
      ],
      [
       "台灣 PMI",
-      "capability",
-      null,
-      true,
+      "data",
+      "unavailable",
+      false,
       false,
       null,
       null,
       null,
-      "9514a451bd25db1255e5a71e239c3ed91a69609f",
       null,
-      "9ff52d3aba9006f1ea7e4c8d1b24189fb1a6c5f0"
+      null,
+      "4812fc04c9c6bfd88b4eff2b4ab84c610c399212"
      ],
      [
       "板塊資金流",
@@ -11629,7 +11629,7 @@
     null,
     null,
     null,
-    "bb64d731cd06a1cfda60678b9ac6914c2ba5df17",
+    "6d9ea57dddd8707b5037028c19d81b3e685acd3e",
     null
    ],
    [
@@ -11642,7 +11642,7 @@
     null,
     null,
     null,
-    "f6ee93f7ede6045e0dfc47ef24aa1f5e4098c052",
+    "11c40737345ffd62ec451527817995464674969f",
     null
    ],
    [
@@ -11758,16 +11758,16 @@
      ],
      [
       "台灣 PMI",
-      "capability",
-      null,
+      "data",
+      "ok",
       true,
-      false,
+      true,
       null,
+      "2026-10-01",
       null,
-      null,
-      "9514a451bd25db1255e5a71e239c3ed91a69609f",
-      null,
-      "9ff52d3aba9006f1ea7e4c8d1b24189fb1a6c5f0"
+      "e83a9ab7288640b94aa1bc5038c27c18b1f18773",
+      "3d324edfe4facb18e73008085063bba2badbf391",
+      null
      ],
      [
       "板塊資金流",
@@ -11887,7 +11887,7 @@
     null,
     null,
     null,
-    "bb64d731cd06a1cfda60678b9ac6914c2ba5df17",
+    "6d9ea57dddd8707b5037028c19d81b3e685acd3e",
     null
    ],
    [
@@ -11900,7 +11900,7 @@
     null,
     null,
     null,
-    "f6ee93f7ede6045e0dfc47ef24aa1f5e4098c052",
+    "11c40737345ffd62ec451527817995464674969f",
     null
    ],
    [
@@ -12016,16 +12016,16 @@
      ],
      [
       "台灣 PMI",
-      "capability",
-      null,
+      "data",
+      "ok",
       true,
-      false,
+      true,
       null,
+      "2026-10-01",
       null,
-      null,
-      "9514a451bd25db1255e5a71e239c3ed91a69609f",
-      null,
-      "9ff52d3aba9006f1ea7e4c8d1b24189fb1a6c5f0"
+      "e83a9ab7288640b94aa1bc5038c27c18b1f18773",
+      "3d324edfe4facb18e73008085063bba2badbf391",
+      null
      ],
      [
       "板塊資金流",
@@ -12145,7 +12145,7 @@
     null,
     null,
     null,
-    "bb64d731cd06a1cfda60678b9ac6914c2ba5df17",
+    "6d9ea57dddd8707b5037028c19d81b3e685acd3e",
     null
    ],
    [
@@ -12158,7 +12158,7 @@
     null,
     null,
     null,
-    "f6ee93f7ede6045e0dfc47ef24aa1f5e4098c052",
+    "11c40737345ffd62ec451527817995464674969f",
     null
    ],
    [
@@ -12274,16 +12274,16 @@
      ],
      [
       "台灣 PMI",
-      "capability",
-      null,
+      "data",
+      "ok",
       true,
-      false,
+      true,
       null,
+      "2026-10-01",
       null,
-      null,
-      "9514a451bd25db1255e5a71e239c3ed91a69609f",
-      null,
-      "9ff52d3aba9006f1ea7e4c8d1b24189fb1a6c5f0"
+      "3c9852a36fa162010dba59403671c2257d42f9a4",
+      "3d324edfe4facb18e73008085063bba2badbf391",
+      null
      ],
      [
       "板塊資金流",

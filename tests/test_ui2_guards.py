@@ -185,11 +185,14 @@ G2F_IMPORT_ALLOWLIST: dict[str, frozenset[str] | None] = {
     "__future__": frozenset({"annotations"}),
     "src.services.market_twii_view_service": frozenset({"get_twii_trend_view"}),
     "src.services.allocation_service": frozenset({"get_macro_regime"}),
+    # #1199 r02 R-5（台灣 PMI 接入 🗂 各項明細第 5 項）：+1 模組、恰 1 名稱；唯讀 L3（讀本地 git 追蹤 parquet，⛔ 網路／快取／寫檔）。
+    "src.services.tw_pmi_fact_service": frozenset({"get_tw_pmi_fact"}),
     # 複驗 P2-3：改具名（不再 None）
     "src.services.ui2.real_canonical": frozenset({
         "ERROR_CODE_RE", "RealFeedSnapshot", "RegimeFact", "TwiiFact", "exception_code",
         "validate_regime_fact", "validate_twii_fact",
-        "twii_kbar_fact_of"}),   # Issue #1099 PR-2：+1 名稱；純函式（⛔ I/O／時鐘／session／producer），`.open` 欄位讀取留在 G2 照掃的 real_canonical
+        "twii_kbar_fact_of",     # Issue #1099 PR-2：+1 名稱；純函式（⛔ I/O／時鐘／session／producer），`.open` 欄位讀取留在 G2 照掃的 real_canonical
+        "pmi_fact_of"}),         # #1199 r02 R-5：+1 名稱；純函式（L3 PMI 事實 → PmiFact＋驗契約），G2 照掃
     # 明列的 shared 模組：目前無（需要時逐一具名加入）。
 }
 #: feed 內任何位置（Name／Attribute／import 名稱）都不得出現的識別字：動態取用、反射、檔案／序列化、producer、寫入。

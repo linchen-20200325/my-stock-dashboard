@@ -2,7 +2,7 @@
 
     Existing Canonical Services → **本檔（UI2 Feed Adapter）** → `real_canonical`（純函式）→ 既有 VM builder → UI2
 
-只呼叫兩個既有 L3 canonical service（**唯讀、無 session 寫入、無網路**；實查見
+只呼叫三個 L3 canonical service（**唯讀、無 session 寫入、無網路**；前兩個實查見
 `docs/vnext/NEWUI2_REAL_FEED_MAPPING_2026-11-03.md` §2）：
 1. `market_twii_view_service.get_twii_trend_view(1)`：讀 git 追蹤的 `data_cache/twii_ohlcv.parquet`（不快取、不碰 session）。
    Issue #1099 PR-2：同一個函式再呼叫一次 `get_twii_trend_view(TWII_KBAR_DAYS, with_ohlc=True)` 供 📊 主圖日 K
@@ -11,6 +11,8 @@
    （只 `session_state.get('warroom_summary')` ＋ 讀本地 `macro_state.json`／`risk_cap_state.json`）；
    **strict**：讀壞了 ≠ 未評估（非 strict 會把例外吞成未評估）。`require_valid_risk_cap=True` 與 Legacy New UI
    市場頁同一呼叫；回傳的 Risk Cap 欄位**不收**（UI2 Risk Cap 恆 `⬜ 無法判定`）。
+3. `tw_pmi_fact_service.get_tw_pmi_fact()`（#1199 r02 R-5）：讀 git 追蹤的 `data_cache/tw_pmi.parquet`（L1 既有
+   `load_tw_pmi_history`；data.gov.tw dataset 6100）＋同目錄 `metadata.json`（新鮮度／上游三態）；不快取、不碰 session。
 
 本檔**不**：轉語意（交給 `real_canonical`）、快取、寫 session／檔案、連網、呼叫任何 producer／寫入函式
 （`refresh_macro_now`、`get_allocation`〔寫 `_alloc_*` session〕、`register_*`、`apply_*`、
@@ -27,8 +29,8 @@
 from __future__ import annotations
 
 from src.services.ui2.real_canonical import (
-    ERROR_CODE_RE, RealFeedSnapshot, RegimeFact, TwiiFact, exception_code, twii_kbar_fact_of, validate_regime_fact,
-    validate_twii_fact,
+    ERROR_CODE_RE, RealFeedSnapshot, RegimeFact, TwiiFact, exception_code, pmi_fact_of, twii_kbar_fact_of,
+    validate_regime_fact, validate_twii_fact,
 )
 
 #: 卡片只顯示最新一筆收盤（取尾端 1 個交易日；「畫幾天」屬呈現決策，卡片＝1）。
@@ -119,6 +121,20 @@ def _read_regime() -> tuple[RegimeFact | None, str]:
         return None, _code(e)
 
 
+def _read_pmi():
+    """🗂 台灣 PMI（#1199 r02 R-5）：L3 `tw_pmi_fact_service.get_tw_pmi_fact()`（讀 git 追蹤的本地 `tw_pmi.parquet`；唯讀、
+    ⛔ 網路、⛔ 快取、⛔ 寫檔）。與其他事實隔離：例外／契約違反 → 只有 PMI 列紅色不可用，台股／位階／日 K 照常。"""
+    try:
+        from src.services.tw_pmi_fact_service import get_tw_pmi_fact
+        v = get_tw_pmi_fact()
+        if v.reason:
+            print(f"[ui2.real_feed] 台灣 PMI 不可用原因碼（只進 log）：{v.reason}")
+        return pmi_fact_of(v), ""
+    except Exception as e:  # noqa: BLE001 — 讀不到就講出來（§1）：log 全文、snapshot 只留型別名代碼、畫面只放固定態
+        print(f"[ui2.real_feed] 台灣 PMI 讀取失敗：{exception_code(e)}: {e}")
+        return None, _code(e)
+
+
 def read_real_snapshot(days: int = TWII_KBAR_DAYS) -> RealFeedSnapshot:
     """一次 rerun 的真資料快照（唯讀；台股卡片／市場位階／台股日 K 三個事實各自隔離）。
     `days`＝日 K 所選期間（預設 20＝無參呼叫，行為與期間切換之前相同）；非核准值 → `ValueError`，**先於任何讀取**。"""
@@ -126,4 +142,6 @@ def read_real_snapshot(days: int = TWII_KBAR_DAYS) -> RealFeedSnapshot:
     twii, twii_err = _read_twii()
     regime, regime_err = _read_regime()
     kbar, kbar_err = _read_twii_kbar(days)
-    return RealFeedSnapshot.of(twii, twii_err, regime, regime_err, kbar=kbar, kbar_error=kbar_err, kbar_days=days)
+    pmi, pmi_err = _read_pmi()
+    return RealFeedSnapshot.of(twii, twii_err, regime, regime_err, kbar=kbar, kbar_error=kbar_err, kbar_days=days,
+                               pmi=pmi, pmi_error=pmi_err)
