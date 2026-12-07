@@ -207,7 +207,8 @@ def test_payload_scoped_axes_plain_dict_json_and_counts():
         "complete_count": 0, "incomplete_count": 2, "out_of_scope_count": None}
     assert c["items"][1]["missing_fields"] == ["unit"] and c["items"][0]["checked"] is None
     assert f["scope"] == "daily_trading_day_only" and f["counts"] == {
-        "complete_count": 1, "incomplete_count": 0, "out_of_scope_count": 1}
+        "complete_count": 1, "incomplete_count": 0, "out_of_scope_count": 1,
+        "fresh_count": 1, "stale_count": 0}
     assert f["items"][0]["field_state"] == "ok" and f["items"][1]["judgement"] == "undeterminable"
     assert f["items"][1]["reasons"] == ["frequency_out_of_scope"]
     forbidden = {"score", "overall", "weighted", "composite", "light", "grade", "total_score"}
@@ -279,3 +280,29 @@ def test_module_still_pure_and_no_digest_import():
     mods = {a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
     mods |= {n.module or "" for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)}
     assert not any("digest" in x or x.startswith(("src.data", "src.services", "streamlit")) for x in mods)
+
+
+# ── ③ fresh／stale 分計（D-QA-1403 SHOULD，AI2 採納）────────────────────
+def test_freshness_fresh_stale_split_mixed():
+    ax = m.assess_freshness(
+        [_fi(date(2026, 12, 4)), _fi(date(2026, 12, 3)), _fi(date(2026, 12, 2)), _fi(date(2026, 12, 1)),
+         _fi(date(2026, 11, 20)), _fi(None), _fi(date(2026, 12, 4), freq="monthly")],
+        TODAY, _cal())
+    assert (ax.fresh_count, ax.stale_count) == (3, 2)
+    assert ax.complete_count == 5 and ax.incomplete_count == 1 and ax.out_of_scope_count == 1
+    assert ax.fresh_count + ax.stale_count == ax.complete_count   # ≤ 可判定數
+    d = build_four_axis_status_payload(_health(freshness_items=[_fi(date(2026, 12, 4)), _fi(date(2026, 12, 1))],
+                                               today=TODAY, calendar=_cal())).to_plain_dict()
+    c = d["axes"][2]["counts"]
+    assert (c["complete_count"], c["fresh_count"], c["stale_count"]) == (2, 1, 1)
+    assert "fresh_count" not in d["axes"][1]["counts"]   # ② 不受影響
+
+
+def test_freshness_split_none_when_nothing_judgeable():
+    ax = m.assess_freshness([_fi(None), _fi(date(2026, 12, 4), freq="monthly")], TODAY, _cal())
+    assert (ax.fresh_count, ax.stale_count) == (None, None)
+    assert ax.complete_count == 0
+    empty = m.assess_freshness(None, TODAY, _cal())
+    assert (empty.fresh_count, empty.stale_count) == (None, None)
+    d = build_four_axis_status_payload(_health(freshness_items=[_fi(None)], today=TODAY, calendar=_cal())).to_plain_dict()
+    assert d["axes"][2]["counts"]["fresh_count"] is None and d["axes"][2]["counts"]["stale_count"] is None

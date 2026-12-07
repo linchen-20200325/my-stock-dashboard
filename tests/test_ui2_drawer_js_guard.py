@@ -454,9 +454,10 @@ def test_top_row_account_guard_has_teeth(which, old, new):
 
 
 def test_allowed_ui2_writes_unchanged_by_top_nav():
-    """頂部導覽不新增 session key：允許寫入的 key 只有 3 個（No-Fake R23.177 自 5 個收窄：移除已不存在於產品的 `ui2_scenario`／`ui2_account`）。"""
+    """導覽不新增投資／資料 session key：允許寫入的 key 只有 5 個（No-Fake R23.177 自 5 個收窄後為 3 個；R6-UI-S1 客戶核准 c7471280909／c7471691237
+    只新增 2 個純 UI 偏好 toggle：`ui2_dark`（暗色）、`ui2_nav_collapsed`（左欄收合）；`ui2_scenario`／`ui2_account` 仍不得出現）。"""
     from tests.test_ui2_real_feed import ALLOWED_UI2_WRITES
-    assert ALLOWED_UI2_WRITES == frozenset({"ui2_page", "ui2_feed", "ui2_target_mode"})
+    assert ALLOWED_UI2_WRITES == frozenset({"ui2_page", "ui2_feed", "ui2_target_mode", "ui2_dark", "ui2_nav_collapsed"})
 
 
 # ════════════════════════════════════════════════════════════════════

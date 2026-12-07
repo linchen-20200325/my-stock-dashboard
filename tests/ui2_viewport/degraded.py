@@ -20,7 +20,8 @@ _JS = """() => {
   const chip = d.querySelector('.ui2-chip'); const r = d.getBoundingClientRect();
   const rg = document.createRange(); rg.selectNodeContents(chip);
   const tops = new Set([...rg.getClientRects()].map(x => Math.round(x.top)));
-  const nav = document.querySelector('.st-key-ui2_nav').getBoundingClientRect();
+  // R6-UI-S1：頂部固定列底緣（手機＝狀態列＋五格導覽的導覽底緣；桌機導覽是左欄 → 取狀態列底緣）
+  const nav = (innerWidth <= 768 ? document.querySelector('.st-key-ui2_nav') : document.querySelector('.st-key-ui2_status')).getBoundingClientRect();
   return {role: d.getAttribute('role'), top: r.top, h: r.height, text_lines: tops.size, nav_bottom: nav.bottom,
           visible: r.width > 0 && r.height > 0 && r.top < innerHeight, text: d.innerText,
           body_leak: /secret-token|Traceback/.test(document.body.innerText)}

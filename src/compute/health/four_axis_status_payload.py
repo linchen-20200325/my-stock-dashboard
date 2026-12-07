@@ -76,6 +76,13 @@ class ScopedAxisCounts:
 
 
 @dataclass(frozen=True)
+class FreshnessAxisCounts(ScopedAxisCounts):
+    """③ 專用：於 complete 內再分 fresh／stale（D-QA-1403 SHOULD）。None＝不可得（≠ 0）；不是分數。"""
+    fresh_count: int | None = None
+    stale_count: int | None = None
+
+
+@dataclass(frozen=True)
 class CorrectnessItemStatus:
     record_id: str | None
     scope: str
@@ -252,8 +259,9 @@ def _undecided_status(axis_id: str, ax: Any) -> ScopedAxisStatus:
         items = tuple(FreshnessItemStatus(
             _str_or_none(i.item_id), i.scope, i.field_state, i.judgement, _int_or_none(i.lag),
             _str_or_none(i.lag_unit), _reasons(i.reasons)) for i in ax.items)
-        counts = ScopedAxisCounts(_int_or_none(ax.complete_count), _int_or_none(ax.incomplete_count),
-                                  _int_or_none(ax.out_of_scope_count))
+        counts = FreshnessAxisCounts(_int_or_none(ax.complete_count), _int_or_none(ax.incomplete_count),
+                                     _int_or_none(ax.out_of_scope_count),
+                                     _int_or_none(ax.fresh_count), _int_or_none(ax.stale_count))
     else:
         raise TypeError("②③ axis must be CorrectnessAxis or FreshnessAxis")
     return ScopedAxisStatus(axis_id=axis_id, scope=ax.scope, judgement=ax.judgement,

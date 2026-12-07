@@ -375,6 +375,9 @@ class FreshnessAxis:
     judgement: JudgementState | None
     reasons: tuple
     provenance: Any = None
+    # D-QA-1403 SHOULD：已判（complete）內再分 FRESH／STALE；None＝不可得（≠ 0）。不改 complete_count 語意。
+    fresh_count: int | None = None
+    stale_count: int | None = None
 
 
 def _fresh_undet(item_id: Any, reason: str) -> FreshnessItem:
@@ -418,8 +421,11 @@ def assess_freshness(items: Any = None, today: date | None = None, calendar: Cal
     out = tuple(_assess_fresh_item(i, today, calendar) for i in its)
     done = sum(1 for i in out if i.field_state is not None)
     oos = sum(1 for i in out if i.reasons == (REASON_FREQUENCY_OUT_OF_SCOPE,))
+    # 全不可判（done==0）→ None，不補 0（missing≠0）
+    fresh = sum(1 for i in out if i.field_state is FieldState.OK) if done else None
+    stale = sum(1 for i in out if i.field_state is FieldState.STALE) if done else None
     return FreshnessAxis(SCOPE_DAILY_TRADING_DAY_ONLY, out, done, len(out) - done - oos, oos, None, (),
-                         provenance)
+                         provenance, fresh, stale)
 
 
 # ══════════════════════════════════════════════════════════════════════
