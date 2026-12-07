@@ -3,19 +3,13 @@ from __future__ import annotations
 
 import ast
 import dataclasses
-from datetime import date
 from pathlib import Path
 
 import pytest
 
-from shared.decision_digest_coverage import (
-    COVERAGE_SCHEMA_VERSION,
-    SEGMENTS,
-    WITHHELD_NOT_LOADED,
-    WITHHELD_STALE,
-    DigestCoverage,
-    SegmentEvidence,
-)
+SEGMENTS = ("market", "risk_cap", "holdings", "actions")
+WITHHELD_NOT_LOADED = "not_loaded"
+WITHHELD_STALE = "stale"
 from shared.ui2_contract.models import JudgementState
 from src.compute.health import four_axis_data_health as m
 
@@ -27,26 +21,20 @@ def _den(sid="s1", n=10, ref="docs/inv.md", commit="abc123"):
 
 
 def _seg(name, used=True, reason=None):
-    if used:
-        return SegmentEvidence(name, True, "src", date(2026, 12, 1), None)
-    return SegmentEvidence(name, False, None, None, reason)
+    return m.SegmentInput(name, used, None if used else reason)
 
 
 def _cov(segs=None):
+    """四段輸入（tuple）；名稱沿用舊 helper 以減少改動。"""
     if segs is None:
         segs = tuple(_seg(n) for n in SEGMENTS)
-    return DigestCoverage(
-        actions_total_eligible=0, actions_shown=0, actions_omitted_count=0, actions_max=_max(),
-        excluded_invalid_rows=0, unkeyed_held_count=0, station_rows_unmatched=0,
-        holdings_without_station_row=0, station_non_mapping_rows=0, holdings_non_mapping_rows=0,
-        unrecognized_action_code_rows=0, duplicate_station_ticker_rows=0,
-        digest_holdings_available=True, digest_actions_available=True, segments=segs,
-        schema_version=COVERAGE_SCHEMA_VERSION)
+    return segs
 
 
-def _max():
-    from shared.decision_digest import MAX_ACTIONS
-    return MAX_ACTIONS
+def test_local_constants_match_digest_sidecar():
+    from shared import decision_digest_coverage as dc
+    assert m.SEGMENTS == dc.SEGMENTS
+    assert m.WITHHELD_REASONS == dc.WITHHELD_REASONS
 
 
 # ── ① 取得完整度 ─────────────────────────────────────────────────────
@@ -183,6 +171,10 @@ def test_onebrain_true_zero():
     assert r.ratio == 0.0 and r.judgement is None and r.valued_count == 0
 
 
+def test_onebrain_list_input_ok():
+    assert m.assess_onebrain_completeness(list(_cov())).ratio == 1.0
+
+
 def test_onebrain_none_or_wrong_type():
     assert m.assess_onebrain_completeness(None).reasons == (m.REASON_DIGEST_COVERAGE_MISSING,)
     r = m.assess_onebrain_completeness({"segments": ()})
@@ -197,15 +189,14 @@ def test_onebrain_missing_or_misordered_segments():
     assert m.assess_onebrain_completeness(_cov(swapped)).reasons == (m.REASON_SEGMENTS_INCOMPLETE,)
     dup = tuple(_seg("market") for _ in SEGMENTS)
     assert m.assess_onebrain_completeness(_cov(dup)).judgement is JudgementState.UNDETERMINABLE
-    assert m.assess_onebrain_completeness(_cov(list(_cov().segments))).judgement is JudgementState.UNDETERMINABLE
 
 
 def test_onebrain_contradictory_segment_not_counted():
-    bad = (SegmentEvidence("market", True, "s", date(2026, 12, 1), WITHHELD_STALE),) + tuple(
+    bad = (m.SegmentInput("market", True, WITHHELD_STALE),) + tuple(
         _seg(n) for n in SEGMENTS[1:])
     r = m.assess_onebrain_completeness(_cov(bad))
     assert r.judgement is JudgementState.UNDETERMINABLE and r.reasons == (m.REASON_SEGMENT_INVALID,)
-    unused_no_reason = (SegmentEvidence("market", False),) + tuple(_seg(n) for n in SEGMENTS[1:])
+    unused_no_reason = (m.SegmentInput("market", False),) + tuple(_seg(n) for n in SEGMENTS[1:])
     assert m.assess_onebrain_completeness(_cov(unused_no_reason)).reasons == (m.REASON_SEGMENT_INVALID,)
 
 
@@ -247,4 +238,5 @@ def test_module_is_pure_by_ast():
     for mod in mods:
         assert not any(mod == f or mod.startswith(f + ".") for f in forbidden), mod
     calls = {n.func.id for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)}
+    assert not any("decision_digest" in x for x in mods)
     assert "open" not in calls and "print" not in calls

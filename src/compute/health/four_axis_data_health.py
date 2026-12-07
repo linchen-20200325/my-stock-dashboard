@@ -23,12 +23,6 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from shared.decision_digest_coverage import (
-    SEGMENTS,
-    WITHHELD_REASONS,
-    DigestCoverage,
-    SegmentEvidence,
-)
 from shared.ui2_contract.models import JudgementState
 
 #: 唯一的「判不出來」值（重用既有 `JudgementState`，不新增）。
@@ -57,6 +51,14 @@ REASON_DIGEST_COVERAGE_MISSING = "digest_coverage_missing"
 REASON_DIGEST_COVERAGE_INVALID = "digest_coverage_invalid"
 REASON_SEGMENTS_INCOMPLETE = "segments_incomplete"          # 段數不齊／重複／順序或名稱不符
 REASON_SEGMENT_INVALID = "segment_invalid"                  # 單段欄位自相矛盾或型別錯
+
+
+#: ④ 的四段名（本檔自宣；與 Digest 側車的固定四段同名同序，由測試對照）。
+SEGMENTS: tuple = ("market", "risk_cap", "holdings", "actions")
+#: 被拒用原因的封閉集合（本檔自宣；由測試與側車常數對照）。
+WITHHELD_REASONS: frozenset = frozenset({
+    "no_stamp", "stale", "fetch_failed", "undetermined", "pit_violation", "not_loaded", "partial",
+})
 
 
 def _strict_int(v: Any) -> bool:
@@ -243,7 +245,15 @@ def _undetermined_onebrain(reasons: tuple) -> OneBrainAxis:
                         judgement=UNDETERMINABLE, reasons=reasons)
 
 
-def _segment_ok(s: SegmentEvidence) -> bool:
+@dataclass(frozen=True)
+class SegmentInput:
+    """④ 的輸入段（本檔自有結構；呼叫端由 Digest 側車四段轉入）。只含段名／是否採用／拒用原因。"""
+    segment: str
+    used: bool
+    withheld_reason: str | None = None
+
+
+def _segment_ok(s: SegmentInput) -> bool:
     if type(s.used) is not bool:
         return False
     if s.used:
@@ -251,24 +261,23 @@ def _segment_ok(s: SegmentEvidence) -> bool:
     return type(s.withheld_reason) is str and s.withheld_reason in WITHHELD_REASONS
 
 
-def assess_onebrain_completeness(coverage: Any) -> OneBrainAxis:
-    """④：只讀 `DigestCoverage.segments` 的 used／withheld_reason，不新增欄位、不改側車。
+def assess_onebrain_completeness(segments: Any) -> OneBrainAxis:
+    """④：輸入為恰好四段、依序的 `SegmentInput` 序列（tuple／list）。有值＝used 為真且無 withheld_reason。
 
-    ⚠️ 本比例**不是** `DigestCoverage.is_complete`：它不含 omitted／excluded 等「未能讀入」計數，
+    ⚠️ 本比例**不是**側車的 is_complete：它不含 omitted／excluded 等「未能讀入」計數，
     只回答「四段證據有幾段完整採用」。
     """
-    if coverage is None:
+    if segments is None:
         return _undetermined_onebrain((REASON_DIGEST_COVERAGE_MISSING,))
-    if type(coverage) is not DigestCoverage:
+    if type(segments) not in (tuple, list):
         return _undetermined_onebrain((REASON_DIGEST_COVERAGE_INVALID,))
-    segs = coverage.segments
-    if type(segs) is not tuple or any(type(s) is not SegmentEvidence for s in segs):
+    if any(type(s) is not SegmentInput for s in segments):
         return _undetermined_onebrain((REASON_SEGMENTS_INCOMPLETE,))
-    if [s.segment for s in segs] != list(SEGMENTS):
+    if [s.segment for s in segments] != list(SEGMENTS):
         return _undetermined_onebrain((REASON_SEGMENTS_INCOMPLETE,))
-    if not all(_segment_ok(s) for s in segs):
+    if not all(_segment_ok(s) for s in segments):
         return _undetermined_onebrain((REASON_SEGMENT_INVALID,))
-    health = tuple(SegmentHealth(s.segment, s.used, s.withheld_reason) for s in segs)
+    health = tuple(SegmentHealth(s.segment, s.used, s.withheld_reason) for s in segments)
     valued = sum(1 for h in health if h.valued)
     return OneBrainAxis(ratio=valued / len(SEGMENTS), valued_count=valued, total_count=len(SEGMENTS),
                         segments=health, judgement=None, reasons=())
@@ -286,14 +295,14 @@ class FourAxisDataHealth:
     onebrain: OneBrainAxis
 
 
-def assess_four_axis_data_health(denominators: Any, acquired: Any, digest_coverage: Any,
+def assess_four_axis_data_health(denominators: Any, acquired: Any, onebrain_segments: Any,
                                  *, provenance: Any = None) -> FourAxisDataHealth:
     """組合入口：只是把四個軸並列，不做任何合成。"""
     return FourAxisDataHealth(
         acquisition=assess_acquisition_axis(denominators, acquired),
         correctness=assess_correctness(provenance=provenance),
         freshness=assess_freshness(provenance=provenance),
-        onebrain=assess_onebrain_completeness(digest_coverage),
+        onebrain=assess_onebrain_completeness(onebrain_segments),
     )
 
 
@@ -305,7 +314,7 @@ __all__ = [
     "REASON_ACQUIRED_INVALID", "REASON_ACQUIRED_EXCEEDS_DENOMINATOR", "REASON_ACQUIRED_CONTAINER_INVALID",
     "REASON_DIGEST_COVERAGE_MISSING", "REASON_DIGEST_COVERAGE_INVALID", "REASON_SEGMENTS_INCOMPLETE",
     "REASON_SEGMENT_INVALID",
-    "Denominator", "AcquisitionItem", "AcquisitionAxis", "UndecidedAxis", "SegmentHealth", "OneBrainAxis",
+    "SEGMENTS", "WITHHELD_REASONS", "SegmentInput", "Denominator", "AcquisitionItem", "AcquisitionAxis", "UndecidedAxis", "SegmentHealth", "OneBrainAxis",
     "FourAxisDataHealth", "assess_acquisition", "assess_acquisition_axis", "assess_correctness",
     "assess_freshness", "assess_onebrain_completeness", "assess_four_axis_data_health",
 ]
