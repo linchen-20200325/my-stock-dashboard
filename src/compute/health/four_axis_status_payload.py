@@ -7,6 +7,8 @@ provenance 組成一個 frozen payload，並提供可 JSON 序列化的 `to_plai
 - 四軸並列、**不合成**：無總分／總燈／加權／overall 欄位。
 - missing ≠ 0：缺值一律 None（＋原因碼），不補 0；缺漏數只有在分母與已取得皆可靠時才有數字。
   ① 軸合計（分母／已取得／缺漏）採「全有或全無」：任一來源無法判定 ⇒ 三者皆 None，不做部分加總。
+- ②③ 為 scoped 軸（structural_only／daily_trading_day_only）：獨立 dataclass，**不改動** ①④ 的輸出欄位；
+  ②③ 的三個計數（齊備／不齊／範圍外）互不加總、不成分數。
 - 不新增列舉／門檻／中文文案：判定重用 `JudgementState`（None＝該軸可量測，由各 item 自述）；
   只放機器碼（axis id、reason、kind 等既有字串常數）。顯示字串由 UI 之後定。
 - 零 I/O、零 streamlit、不 import src.data.*、不呼叫 AI。
@@ -17,16 +19,17 @@ import math
 from dataclasses import dataclass
 from typing import Any
 
-from shared.ui2_contract.models import JudgementState
+from shared.ui2_contract.models import FieldState, JudgementState
 from src.compute.health.four_axis_data_health import (
     AXIS_ACQUISITION,
     AXIS_CORRECTNESS,
     AXIS_FRESHNESS,
     AXIS_ONEBRAIN,
     AcquisitionAxis,
+    CorrectnessAxis,
     FourAxisDataHealth,
+    FreshnessAxis,
     OneBrainAxis,
-    UndecidedAxis,
 )
 from src.compute.health.four_axis_denominator_universe import DenominatorUniverse
 
@@ -62,6 +65,53 @@ class ItemStatus:
     reasons: tuple
     source_ref: str | None
     measured_commit: str | None
+
+
+@dataclass(frozen=True)
+class ScopedAxisCounts:
+    """②③ 的逐項計數。None＝不可得（≠ 0）。三者互不加總、不成比例／分數。out_of_scope 僅 ③。"""
+    complete_count: int | None = None
+    incomplete_count: int | None = None
+    out_of_scope_count: int | None = None
+
+
+@dataclass(frozen=True)
+class FreshnessAxisCounts(ScopedAxisCounts):
+    """③ 專用：於 complete 內再分 fresh／stale（D-QA-1403 SHOULD）。None＝不可得（≠ 0）；不是分數。"""
+    fresh_count: int | None = None
+    stale_count: int | None = None
+
+
+@dataclass(frozen=True)
+class CorrectnessItemStatus:
+    record_id: str | None
+    scope: str
+    checked: str | None
+    judgement: JudgementState | None
+    missing_fields: tuple
+    reasons: tuple
+
+
+@dataclass(frozen=True)
+class FreshnessItemStatus:
+    item_id: str | None
+    scope: str
+    field_state: FieldState | None
+    judgement: JudgementState | None
+    lag: int | None
+    lag_unit: str | None
+    reasons: tuple
+
+
+@dataclass(frozen=True)
+class ScopedAxisStatus:
+    """②③ 軸狀態。`scope` 必有；judgement None＝有逐項可讀（各 item 自述）。"""
+    axis_id: str
+    scope: str
+    judgement: JudgementState | None
+    reasons: tuple
+    counts: ScopedAxisCounts
+    items: tuple = ()
 
 
 @dataclass(frozen=True)
@@ -152,8 +202,19 @@ def _str_or_none(v: Any) -> str | None:
     return v if isinstance(v, str) else None
 
 
+REASON_RATIO_OUT_OF_RANGE = "ratio_out_of_range"
+
+
 def _ratio_or_none(v: Any) -> float | None:
-    return float(v) if type(v) is float and math.isfinite(v) else None
+    """ratio 數學定義域 [0,1]（非門檻；0 與 1 合法）。非有限值或越界 ⇒ None（不夾值、不補 0）。
+    AI2 工程裁定：ratio 定義域 [0,1]。"""
+    return float(v) if type(v) is float and math.isfinite(v) and 0.0 <= v <= 1.0 else None
+
+
+def _ratio_reason(v: Any) -> tuple:
+    """有限但越界的 ratio ⇒ ("ratio_out_of_range",)；其餘（含非有限值）維持現行處置、不加碼。"""
+    return (REASON_RATIO_OUT_OF_RANGE,) if (
+        type(v) is float and math.isfinite(v) and not 0.0 <= v <= 1.0) else ()
 
 
 def _reasons(v: Any) -> tuple:
@@ -166,7 +227,7 @@ def _acquisition_status(ax: AcquisitionAxis) -> AxisStatus:
             source_id=_str_or_none(i.source_id), expected_count=_int_or_none(i.expected_count),
             acquired_count=_int_or_none(i.acquired_count), ratio=_ratio_or_none(i.ratio),
             missing_count=_int_or_none(i.missing_count), judgement=i.judgement,
-            reasons=_reasons(i.reasons), source_ref=_str_or_none(i.source_ref),
+            reasons=_reasons(i.reasons) + _ratio_reason(i.ratio), source_ref=_str_or_none(i.source_ref),
             measured_commit=_str_or_none(i.measured_commit),
         ) for i in ax.items
     )
@@ -187,12 +248,24 @@ def _acquisition_status(ax: AcquisitionAxis) -> AxisStatus:
     )
 
 
-def _undecided_status(axis_id: str, ax: UndecidedAxis) -> AxisStatus:
-    # ②③ 恆無法判定：不論輸入為何，輸出一律 UNDETERMINABLE（不讀取 ax.judgement 以外的結論）。
-    return AxisStatus(
-        axis_id=axis_id, judgement=JudgementState.UNDETERMINABLE,
-        reasons=_reasons(ax.reasons), counts=AxisCounts(),
-    )
+def _undecided_status(axis_id: str, ax: Any) -> ScopedAxisStatus:
+    """②③：不重算；沒有逐項（judgement 為 UNDETERMINABLE）時計數全 None（missing≠0）。"""
+    if type(ax) is CorrectnessAxis:
+        items = tuple(CorrectnessItemStatus(
+            _str_or_none(i.record_id), i.scope, _str_or_none(i.checked), i.judgement,
+            tuple(f for f in i.missing_fields if isinstance(f, str)), _reasons(i.reasons)) for i in ax.items)
+        counts = ScopedAxisCounts(_int_or_none(ax.complete_count), _int_or_none(ax.incomplete_count), None)
+    elif type(ax) is FreshnessAxis:
+        items = tuple(FreshnessItemStatus(
+            _str_or_none(i.item_id), i.scope, i.field_state, i.judgement, _int_or_none(i.lag),
+            _str_or_none(i.lag_unit), _reasons(i.reasons)) for i in ax.items)
+        counts = FreshnessAxisCounts(_int_or_none(ax.complete_count), _int_or_none(ax.incomplete_count),
+                                     _int_or_none(ax.out_of_scope_count),
+                                     _int_or_none(ax.fresh_count), _int_or_none(ax.stale_count))
+    else:
+        raise TypeError("②③ axis must be CorrectnessAxis or FreshnessAxis")
+    return ScopedAxisStatus(axis_id=axis_id, scope=ax.scope, judgement=ax.judgement,
+                            reasons=_reasons(ax.reasons), counts=counts, items=items)
 
 
 def _onebrain_status(ax: OneBrainAxis) -> AxisStatus:
@@ -205,7 +278,8 @@ def _onebrain_status(ax: OneBrainAxis) -> AxisStatus:
         valued_segment_count=valued, segment_count=total, ratio=_ratio_or_none(ax.ratio),
     )
     return AxisStatus(
-        axis_id=AXIS_ONEBRAIN, judgement=ax.judgement, reasons=_reasons(ax.reasons), counts=counts,
+        axis_id=AXIS_ONEBRAIN, judgement=ax.judgement,
+        reasons=_reasons(ax.reasons) + _ratio_reason(ax.ratio), counts=counts,
         segments=tuple(SegmentStatus(s.segment, s.valued, _str_or_none(s.withheld_reason)) for s in ax.segments),
         scope=_str_or_none(ax.scope),
         uncovered_items=tuple(UncoveredStatus(u.item, u.status) for u in ax.uncovered_items),
@@ -267,7 +341,7 @@ def _plain(o: Any) -> Any:
     """dataclass／tuple／Enum → 純 dict／list／str／int／float／bool／None。"""
     if o is None or type(o) in (bool, int, float, str):
         return o
-    if isinstance(o, JudgementState):
+    if isinstance(o, (JudgementState, FieldState)):
         return o.value
     if hasattr(o, "__dataclass_fields__"):
         return {k: _plain(getattr(o, k)) for k in o.__dataclass_fields__}
@@ -277,7 +351,8 @@ def _plain(o: Any) -> Any:
 
 
 __all__ = [
-    "PayloadProvenance", "AxisCounts", "ItemStatus", "SegmentStatus", "UncoveredStatus",
+    "PayloadProvenance", "AxisCounts", "ScopedAxisCounts", "CorrectnessItemStatus",
+    "FreshnessItemStatus", "ScopedAxisStatus", "ItemStatus", "SegmentStatus", "UncoveredStatus",
     "SegmentProblemStatus", "AxisStatus", "ExclusionStatus", "CandidateStatus", "UniverseStatus",
     "FourAxisStatusPayload", "build_four_axis_status_payload",
 ]

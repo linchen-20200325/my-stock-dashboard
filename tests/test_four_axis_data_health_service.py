@@ -10,7 +10,6 @@ import pytest
 from src.compute.health.four_axis_data_health import (
     REASON_DENOMINATOR_MISSING,
     REASON_DIGEST_COVERAGE_MISSING,
-    REASON_THRESHOLD_NOT_DECIDED,
     SegmentInput,
 )
 from src.services import four_axis_data_health_service as S
@@ -82,9 +81,11 @@ class TestRealInventory:
 
     def test_correctness_and_freshness_always_undeterminable(self):
         d = _plain()
-        for a in ("correctness", "freshness"):
+        for a, reason, scope in (("correctness", "records_missing", "structural_only"),
+                                 ("freshness", "as_of_missing", "daily_trading_day_only")):
             ax = _axis(d, a)
-            assert ax["judgement"] == UNDET and ax["reasons"] == [REASON_THRESHOLD_NOT_DECIDED]
+            assert ax["judgement"] == UNDET and ax["reasons"] == [reason] and ax["scope"] == scope
+            assert all(v is None for v in ax["counts"].values()) and ax["items"] == []  # 不造紀錄、missing≠0
 
     def test_onebrain_without_segments_is_undeterminable(self):
         ax = _axis(_plain(), "onebrain_completeness")
@@ -248,7 +249,7 @@ class TestMutation:
         """突變：把已取得補 0。守衛：① 各列不得有 acquired_count==0 或 ratio。"""
         real = S.assess_four_axis_data_health
         monkeypatch.setattr(S, "assess_four_axis_data_health",
-                            lambda dens, acquired, seg: real(dens, {d.source_id: 0 for d in dens}, seg))
+                            lambda dens, acquired, seg, **kw: real(dens, {d.source_id: 0 for d in dens}, seg, **kw))
         ax = _axis(_plain(), "acquisition")
         with pytest.raises(AssertionError):
             for it in ax["items"]:

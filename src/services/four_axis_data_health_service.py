@@ -8,7 +8,8 @@
 行為界線（寫死）：
 - ① 只做到母集列舉（候選與排除）。「已取得數」目前無可靠來源 ⇒ 傳 None ⇒ ① 各列判無法判定
   （原因碼由 L2 給），母集 totals 仍照實帶出。
-- ② ③ 恆無法判定（threshold_not_decided，L2 給）。
+- ② ③ 僅當呼叫端傳入逐筆紀錄（correctness_records／freshness_items）才評估；DATA_REGISTRY 無
+  unit／currency／rights／as_of 欄、本服務不造紀錄 ⇒ 預設仍無法判定（records_missing／as_of_missing，L2 給）。
 - ④ 需要 digest coverage 側車四段；目前無 production producer。`segments` 未提供 ⇒ ④ 無法判定
   （digest_coverage_missing，L2 給）。`segments` 為日後呼叫端預留，本輪不接。
 - Fail Loud：R2 清單讀不到／表格形狀被破壞／與自述總數對不上／registry 缺 ⇒ 母集「無法判定」＋原因碼；
@@ -192,18 +193,26 @@ def get_four_axis_status_supply(
     as_of: str | None = None,
     measured_commit: str | None = None,
     segments: Any = None,
+    correctness_records: Any = None,
+    freshness_items: Any = None,
+    today: Any = None,          # date（台北當日；有 freshness_items 時必填）
+    calendar: Any = None,       # shared.trading_days.CalendarSets | None
 ) -> FourAxisStatusSupply:
     """資料與設定頁用：組出四軸狀態 payload。
 
     `as_of`／`measured_commit` 由呼叫端傳入（本檔不跑 git、不讀時鐘）；`segments` 為 ④ 的
     `SegmentInput` 四段（日後 producer 接上才傳；None ⇒ ④ 無法判定）。
+    ②③ 的 `correctness_records`／`freshness_items`（＋`today`／`calendar`）只有呼叫端傳入才評估；
+    本函式不自行造紀錄（None ⇒ ②③ 無法判定）。
     """
     for name, v in (("as_of", as_of), ("measured_commit", measured_commit)):
         if v is not None and not isinstance(v, str):
             raise TypeError(f"{name} must be str or None")
     universe = build_denominator_universe(measured_commit=measured_commit)
     # ① 已取得數：目前無可靠來源 → None（不補 0）。無法判定的母集 to_denominators 回空 tuple。
-    health = assess_four_axis_data_health(to_denominators(universe), None, segments)
+    health = assess_four_axis_data_health(
+        to_denominators(universe), None, segments, correctness_records=correctness_records,
+        freshness_items=freshness_items, today=today, calendar=calendar)
     payload = build_four_axis_status_payload(
         health, universe,
         provenance=PayloadProvenance(as_of=as_of, source=R2_INVENTORY_RELPATH,

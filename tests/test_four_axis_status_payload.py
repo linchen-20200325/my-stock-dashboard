@@ -10,7 +10,7 @@ from shared.ui2_contract.models import JudgementState
 from src.compute.health import four_axis_status_payload as P
 from src.compute.health.four_axis_data_health import (
     AXIS_ACQUISITION, AXIS_CORRECTNESS, AXIS_FRESHNESS, AXIS_ONEBRAIN,
-    REASON_THRESHOLD_NOT_DECIDED, Denominator, SegmentInput, assess_four_axis_data_health,
+    REASON_AS_OF_MISSING, REASON_RECORDS_MISSING, Denominator, SegmentInput, assess_four_axis_data_health,
 )
 from src.compute.health.four_axis_denominator_universe import (
     InventoryRow, build_denominator_candidates,
@@ -52,9 +52,9 @@ def _axis(d, axis_id):
 def check_invariants(d):
     """突變測試共用的不變量檢查：違反即 AssertionError。"""
     assert not (set(_walk_keys(d)) & FORBIDDEN_KEYS), "出現總分類欄位"
-    for ax in (AXIS_CORRECTNESS, AXIS_FRESHNESS):
+    for ax, rs in ((AXIS_CORRECTNESS, REASON_RECORDS_MISSING), (AXIS_FRESHNESS, REASON_AS_OF_MISSING)):
         a = _axis(d, ax)
-        assert a["judgement"] == U and a["reasons"] == [REASON_THRESHOLD_NOT_DECIDED]
+        assert a["judgement"] == U and a["reasons"] == [rs]
     for it in _axis(d, AXIS_ACQUISITION)["items"]:
         if it["judgement"] == U:
             assert it["ratio"] is None and it["missing_count"] is None, "無法判定卻有數字"
@@ -139,9 +139,9 @@ def test_no_denominators_axis_undeterminable():
 @pytest.mark.parametrize("acq", [{"a": 1}, None, {}])
 def test_correctness_freshness_always_undeterminable(acq):
     d = _plain([Denominator("a", 1)], acq, GOOD_SEGS)
-    for ax in (AXIS_CORRECTNESS, AXIS_FRESHNESS):
+    for ax, rs in ((AXIS_CORRECTNESS, REASON_RECORDS_MISSING), (AXIS_FRESHNESS, REASON_AS_OF_MISSING)):
         a = _axis(d, ax)
-        assert a["judgement"] == U and a["reasons"] == [REASON_THRESHOLD_NOT_DECIDED]
+        assert a["judgement"] == U and a["reasons"] == [rs]
         assert all(v is None for v in a["counts"].values())
 
 
