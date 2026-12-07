@@ -3566,6 +3566,14 @@
 |---|---|---|---|---|
 | **RIGHTS-TWSTHR-CHIP** | 現行集保／籌碼集中度取數為**第三方站台 `norway.twsthr.info` 爬取**（`src/ui/tabs/chip_radar.py` L3、L108；`src/data/stock/chip_concentration_fetcher.py` L8、L54〔`TWSTHR_URL`〕）；**權利未登錄**（DG-LIC／DPE3／矩陣／DECISIONS 皆無，據 G c7469941617）；站台條款 **NV**。消費面：New UI2 consumer 0（C1 grep 複核）；舊 UI `chip_radar.py` 有顯示；`scripts/push_daily_signals.py` 外送（排程已停）。上游官方 OGDL 資料集 11452 存在但**不涵蓋 twsthr**（據 G／A1）。 | **Open**（**P1**） | GPT | 恢復條件＝GPT／客戶裁示：續用需權利證據，或改官方來源（屬換來源 Gate）；本列只登記，**不是處置授權**；missing≠0、proxy≠real 照舊 |
 
+## 2026-12-07｜DH-PUSH-HOLDINGS-DEGRADED 登記（只追加；不改既有列；AI2 派工；出處 G c7471397621）
+
+> 本節只登記，**不處置**：不停／不改排程、不重試、不改 workflow／secrets／variables、不改碼。以下 FACT 取自 GitHub Actions run 47744313103 之 log（head `a11a4b35`，event=schedule，2026-12-07T03:43:16Z 起，conclusion=success）；secret／variable 值**未讀**（NV）。
+
+| ID | 內容 | 狀態 | owner | Gate／處置 |
+|---|---|---|---|---|
+| **DH-PUSH-HOLDINGS-DEGRADED** | 每日 `push_holdings_daily.yml`（schedule `30 22 * * 0-4`）run 47744313103 對下列來源**降級而 workflow 仍 success**（FACT，log 可見）：(1) `www.yuantaetfs.com/product/detail/00982A[/profile]` **HTTP 404**；(2) `api.stlouisfed.org/fred/series/observations` **HTTP 400「Variable api_key is not set」**；(3) `fred.stlouisfed.org/graph/fredgraph.csv` **timeout（attempt 1）**。「success」不代表上述來源資料已取得（missing≠0；降級結果不得當真值）。**NV**：log 只留錯誤與告警，成功呼叫之完整主機清單未取得；`FRED_API_KEY` 等 secret 是否設定與其值未讀；其他 run 是否同樣降級未逐日比對；降級後訊息實際缺哪些欄位未逐則審。 | **Open** | Data Health 稽核 | 待 Data Health 稽核；**換源、補 key 均屬 Decision Gate／憑證 Gate，AI 不自行處理**；本列只登記，**不是處置或施工授權** |
+
 
 ## 2026-12-07｜RIGHTS-PUSH-HOLDINGS-SOURCES 登記（只追加；不改既有列；GPT 裁 c7471670126、AI2 派工；出處 G c7471397621、c7471459523）
 
