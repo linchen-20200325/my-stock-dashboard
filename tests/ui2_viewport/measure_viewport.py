@@ -623,7 +623,7 @@ def _evaluate_h1(m: dict, out: dict[str, list[str]]) -> None:
             out[k].append(f"手機 Primary 空槽高 {pr['height']:.0f}px > {H1_PRIMARY_MOBILE_MAX_PX}px（未收成一行）")
         if pr.get("title_cy") is None or pr.get("chip_cy") is None or abs(pr["title_cy"] - pr["chip_cy"]) > 8:
             out[k].append("手機 Primary 標題與 `⬜ 尚未提供` 不同列")
-        seq = [("建議持股水位", cap)] + ([("OneBrain", ob)] if ob else []) + [("Primary", pr), ("持股表", tb)]
+        seq = [("建議持股水位", cap), ("Primary", pr), ("持股表", tb)] + ([("OneBrain", ob)] if ob else [])   # R6-UI-S3：OneBrain 頁底
         for (an, a_), (bn, b_) in zip(seq, seq[1:]):
             if b_["top"] < a_["bottom"] - 0.5:
                 out[k].append(f"手機順序錯：{bn} top {b_['top']:.0f} 早於 {an} 底緣 {a_['bottom']:.0f}")
