@@ -17,7 +17,7 @@
 | `fiscaldata.treasury.gov/api-documentation/` | NOT FETCHED | WebFetch：DNS 解析失敗 |
 | `opendata.tdcc.com.tw/getOD.ashx?id=1-5`、`openapi.tdcc.com.tw` | NOT FETCHED | WebFetch：DNS 解析失敗；curl：proxy 403 |
 | `www.tpex.org.tw/openapi/`、`www.sitca.org.tw` | NOT FETCHED | WebFetch：DNS 解析失敗 |
-| `openapi.twse.com.tw/` | 讀到但無用 | HTTP 200，內文僅「Swagger UI」，端點清單為動態載入，未得 |
+| `openapi.twse.com.tw/` | 讀到但無用（本輪） | HTTP 200，內文僅「Swagger UI」，端點清單為動態載入；G1 另讀 `/v1/swagger.json` 得 143 path（見 §5） |
 | `data.gov.tw/en/datasets/search?qs=ETF` | NOT FETCHED | HTTP 500（伺服器錯誤，未重試） |
 | `www.twse.com.tw/zh/ETFortune/dividendCalendar` | 未讀 | 本輪未對該 URL 發請求（首頁 FACT-F 已讀；`www.twse.com.tw` 可達） |
 
@@ -74,9 +74,9 @@
 | 現況（FACT-R） | `src/services/data_registry_scanner.py:337` 註解「籌碼集中度(TDCC 集保股權分散,週五更 → weekly 門檻 7/30 日)」；舊 UI 有「集保大戶」（BACKLOG L668）。FACT-R：現行集保取數為**第三方網站爬取**——`src/ui/tabs/chip_radar.py:3,108` 與 `src/data/stock/chip_concentration_fetcher.py:8,54`（`TWSTHR_URL = https://norway.twsthr.info/StockHolders.aspx?stock={ticker}`，註解稱「集保戶股權分散表，每週更新」、經 proxy 並隨機 User-Agent 防爬）。**這不是官方來源**；改用官方（data.gov.tw／TDCC）＝**換來源，屬客戶 Gate**，本檔僅研究、不接入。 |
 | 官方來源（FACT-F，`https://data.gov.tw/en/datasets/11452`） | 資料集「Shareholder Ownership Dispersion Table」（集保戶股權分散表）；Agency「Securities and Futures Bureau, Financial Supervisory Commission, Executive Yuan, R.O.C.」；資料由臺灣集中保管結算所（TDCC）提供；CSV 連結 `https://opendata.tdcc.com.tw/getOD.ashx?id=1-5`（**本次該主機不可達，連結未驗**）；OAS API 文件 `https://openapi.tdcc.com.tw/tdcc-opendata-api-docs`（**未讀**）。 |
 | 單位／欄位 | 依持股張數級距之人數、股數、占集保庫存比（FACT-S，搜尋摘要）；欄位名稱本次頁面抽取為空（**NV**）。 |
-| 發布頻率 | **來源互相矛盾（須複驗）**：頁面抽取（FACT-F）寫「Every 1 month」、Updated time 2026-12-01 09:36、Publish date 2015-02-10；搜尋摘要（FACT-S）寫「每 7 天」、最後更新 2026-03-01；repo 註解為週頻（FACT-R：`data_registry_scanner.py:337` 與上列 `chip_radar.py`／`chip_concentration_fetcher.py` 之「每週更新」；**後兩者的出處是第三方網站自述，不是 TDCC／官方證據**）。**本檔不裁**；發布頻率與延遲以 TDCC 官方 API 文件／實測為準（**NV**）。 |
+| 發布頻率 | **來源互相矛盾（須複驗）**：頁面抽取（FACT-F，WebFetch 讀英文頁 `/en/datasets/11452`）寫「Every 1 month」、Updated time 2026-12-01 09:36、Publish date 2015-02-10；**G1 另讀中文頁 `/dataset/11452`（G-NSR-RIGHTS c7469916927，FACT-F）：詮釋資料更新時間＝2026-06-26 15:00、更新頻率＝每 1 月、未見 2026-12-01 09:36**——兩值因語系／讀取時點不同並列、**不裁**；資料實際最新一期只有 CSV 端點可證＝NV；搜尋摘要（FACT-S）寫「每 7 天」、最後更新 2026-03-01；repo 註解為週頻（FACT-R：`data_registry_scanner.py:337` 與上列 `chip_radar.py`／`chip_concentration_fetcher.py` 之「每週更新」；**後兩者的出處是第三方網站自述，不是 TDCC／官方證據**）。**本檔不裁**；發布頻率與延遲以 TDCC 官方 API 文件／實測為準（**NV**）。 |
 | PIT／修訂 | **NV**：是否只提供最新一期、有無歷史／修訂未知；若僅最新期，歷史 PIT 只能靠我方每期存快照（資料層 provenance），且回補不可得 → 歷史缺值⬜，不得補。 |
-| 授權條款原文（FACT-F，`https://data.gov.tw/license`，政府資料開放授權條款第 1 版） | 2.1「perpetual, worldwide, non-exclusive, irrevocable, royalty-free copyright license」，得重製、散布、編輯、改作「for any purpose」；2.2「User can sublicense the copyrights which he/she is granted through 2.1. to others.」；3.2「When User makes use of the Open Data and its Derivative Work, he/she must make an explicit notice of statement as attribution requested …」「If User fails to comply with the attribution requirement, the rights granted under this License shall be deemed to have been void ab initio.」；5.1 提供機關得停止提供全部或部分開放資料、使用者不得請求賠償；4.2 與 CC BY 4.0 相容；7.1 準據法為中華民國法律。頁面**無** API key、rate limit、快取條款（FACT-F）。**是否構成可用權利交 G1。** |
+| 授權條款原文（FACT-F，`https://data.gov.tw/license`，政府資料開放授權條款第 1 版） | 2.1「perpetual, worldwide, non-exclusive, irrevocable, royalty-free copyright license」，得重製、散布、編輯、改作「for any purpose」；2.2「User can sublicense the copyrights which he/she is granted through 2.1. to others.」；3.2「When User makes use of the Open Data and its Derivative Work, he/she must make an explicit notice of statement as attribution requested …」「If User fails to comply with the attribution requirement, the rights granted under this License shall be deemed to have been void ab initio.」；5.1 提供機關得停止提供全部或部分開放資料、使用者不得請求賠償；4.2 與 CC BY 4.0 相容；7.1 準據法為中華民國法律。**OGDL 條款全文與資料集頁**無 API key、rate limit、快取條款（FACT-F；限定此兩處）；**TDCC 取得端點（`opendata.tdcc.com.tw`）與 TDCC 站台本身的使用條款＝NV**。**權利結論（照 G1 c7469916927，不放行）**：授權為 OGDL 第 1 版，**必須顯名**（3.2；年份／版本號資料集頁未載，不得自編）；取得端點條款 NV；DEC-231 僅涵蓋 11672／11755、**不涵蓋 TDCC**；DG-LIC 對 TDCC 逐資料集未登錄 → **不可放行**。**是否構成可用權利交 G1。** |
 | 費用 | 免費（FACT-F：Charge＝free）。 |
 | 維護風險 | 中：來源可停供（5.1）；頻率矛盾；欄位／端點穩定性未驗。 |
 | 整合複雜度 | 低～中（CSV／OpenAPI；歷史需自存）。 |
@@ -88,9 +88,9 @@
 | 項目 | 內容 |
 |---|---|
 | 現況（FACT-R） | 相鄰 `DH-357-DIV-FIELD`（個股配息欄位）、`fetch_etf_holdings`（L1）；口徑與正式來源未查證（BACKLOG L669）。 |
-| 官方候選（皆**未驗端點**） | TWSE e添富「配息資訊」頁 `/zh/ETFortune/dividendCalendar`（FACT-F 見選單；頁面本身未讀）；TWSE OpenAPI `https://openapi.twse.com.tw/`（FACT-F：頁面僅 Swagger UI 殼，**端點清單未讀到**，是否有 ETF 配息／成分端點＝**NV**）；TPEx OpenAPI、SITCA（投信投顧公會）、各投信官網＝**NV**（主機不可達）。 |
+| 官方候選（皆**未驗端點**） | TWSE e添富「配息資訊」頁 `/zh/ETFortune/dividendCalendar`（FACT-F 見選單；頁面本身未讀）；TWSE OpenAPI `https://openapi.twse.com.tw/`（本輪 WebFetch 僅得 Swagger UI 殼；**G1 讀 `openapi.twse.com.tw/v1/swagger.json`（FACT-F，G-NSR-RIGHTS c7469916927）：143 個 path，ETF 相關僅 `/ETFReport/ETFRank`（定期定額交易戶數統計排行月報表）與 `/opendata/t187ap47_L`（基金基本資料彙總表），無 ETF 配息／成分端點**）；TPEx OpenAPI、SITCA（投信投顧公會）、各投信官網＝**NV**（主機不可達）。 |
 | 單位／頻率／延遲／PIT | **NV**。配息涉除息日／發放日／基準日多日期，口徑須逐欄確認。 |
-| 授權條款原文（FACT-F，`https://www.twse.com.tw/zh/ETFortune/` 使用條款第 6 項） | 禁止「透過包括但不限於自動化裝置、指令碼、自動程式、蜘蛛程式、爬蟲程式或擷取程式等方式」下載軟體或資料（除非 TWSE 同意）；同條款稱 TWSE 已授權政府資料開放平臺向公眾提供其資料；引用或重製須明確標示來源。頁尾「Copyright © 2023 TWSE. All rights reserved.」。**含意（INFERENCE，非裁定）**：不得爬 e添富網頁；應走 data.gov.tw／TWSE OpenAPI 等官方開放管道。**交 G1。** |
+| 授權條款原文（FACT-F，`https://www.twse.com.tw/zh/ETFortune/` 使用條款頁 `/zh/terms/use.html`，小標題〈下載軟體或資料〉〈智慧財產權〉；條款頁文字無編號，先前「第 6 項」為版面序，已改引小標題） | 禁止「透過包括但不限於自動化裝置、指令碼、自動程式、蜘蛛程式、爬蟲程式或擷取程式等方式」下載軟體或資料（除非 TWSE 同意）；同條款稱 TWSE 已授權政府資料開放平臺向公眾提供其資料；引用或重製須明確標示來源。頁尾「Copyright © 2023 TWSE. All rights reserved.」。**含意（INFERENCE，非裁定）**：不得爬 e添富網頁；應走 data.gov.tw／TWSE OpenAPI 等官方開放管道。**交 G1。** |
 | 費用 | 官方開放資料：免費（若屬 data.gov.tw 資料集則 OGDL 1.0，見 §4；個別資料集須逐一確認，**NV**）。 |
 | 資料語意風險 | 配息≠含息報酬；ETF 成分為某基準日快照，非即時；成分比重加總≠100% 時不得正規化補齊；成分缺→⬜；`fetch_etf_holdings`（既有 L1，來源待查）不得因本研究被視為已驗。 |
 | **RECOMMENDATION** | 本輪**不足以推薦單一來源**（端點全 NV）。建議：(1) 放行 `openapi.twse.com.tw` 端點清單、`www.tpex.org.tw`、`www.sitca.org.tw` 後做第二輪；(2) 優先尋找 data.gov.tw 上由 TWSE／TPEx 發布的 ETF 配息／成分資料集（本次 `data.gov.tw` 搜尋頁回 HTTP 500，未得結果）；(3) 禁止爬 e添富網頁。 |
