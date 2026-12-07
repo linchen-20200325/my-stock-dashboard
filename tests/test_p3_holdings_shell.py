@@ -164,8 +164,9 @@ def _page_text(at: AppTest) -> str:
 
 
 # Streamlit 內部元件 id（形如 `$$ID-<32 位 hex>-ui2_nav`）：hex 部分隨機，偶爾含「0050」等數字串，
-# 不是使用者可見文字。只錨定這個確切格式移除；一般文字（含單獨的 0050）不受影響。
-_COMPONENT_ID_RE = re.compile(r"\$\$ID-[0-9a-f]{32}-[A-Za-z0-9_\-]*")
+# 不是使用者可見文字。只剝「$$ID-＋32 位 hex＋-」這段隨機前綴；key 後綴完整保留給下方原掃描，
+# 一般文字（含單獨的 0050）不受影響。
+_COMPONENT_ID_RE = re.compile(r"\$\$ID-[0-9a-f]{32}-")
 
 
 def _strip_component_ids(text: str) -> str:
@@ -217,6 +218,18 @@ def test_id_filter_negative_control_same_line_visible_text_after_id_still_fails(
 def test_id_filter_negative_control_hash_only_0050_does_not_fail():
     _assert_no_holdings_leak('id: "$$ID-8b0050c0b096d3fd765f650c97e183ae-ui2_nav"', "", "x")
     _assert_no_holdings_leak('id: "$$ID-00500050005000500050005000500050-ui2_page"', "", "x")
+
+
+@pytest.mark.parametrize("line", [
+    f'text: "$$ID-{_H32}-0050"',                                                    # A key 後綴即代號
+    f'text: "$$ID-{_H32}-ui2_hold0050"',                                             # B key 內嵌代號
+    f'body: "$$ID-{_H32}-ui2_hold_2330"',                                            # C key 內嵌 2330
+    f'text: "$$ID-{_H32}-lots"',                                                     # D key 後綴為禁字 lots
+    f'id: "$$ID-{_H32}-ui2_hold_2330"',                                              # E 真 id 欄位、key 含代號
+], ids=["A_key_0050", "B_key_hold0050", "C_key_hold_2330", "D_key_lots", "E_id_field_key_2330"])
+def test_id_filter_negative_control_key_suffix_with_holding_token_still_fails(line):
+    with pytest.raises(AssertionError):
+        _assert_no_holdings_leak(line, "", "x")
 
 
 def test_authorized_hold_screen_shows_only_raw_sheet_values():
