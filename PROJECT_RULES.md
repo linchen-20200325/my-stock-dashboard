@@ -477,7 +477,7 @@ UI layout、component、copy 調整不得偷偷改變 threshold、weights、elig
 
 ### 19.11 不授權施工；Stage A～D；呈現讀法
 
-- ⛔ 本節只為指向，不構成任何施工授權；施工授權以各 Decision Gate 的客戶裁示為準。（舊句逐字存 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w13-rules-l19-2-tail`，sha256 `b683f0f3398d106da09a32ce7c3fba2355fae1aac0efda648b80dd795b56fb5b`）
+- ⛔ 本節只為指向，不構成任何施工授權；施工授權以各 Decision Gate 的客戶裁示為準。（含不刪舊 UI、不改 nav、不改投資規則；見 39.4／第 13 節）（舊句逐字存 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w13-rules-l19-2-tail`，sha256 `b683f0f3398d106da09a32ce7c3fba2355fae1aac0efda648b80dd795b56fb5b`）
 - **Stage A～D 現行讀法**（依 DEC-082；`docs/DECISIONS.md` DEC-085 更正註記，客戶 2026-10-26 裁示；本節為濃縮文，此為撰寫組／AI 判讀，非客戶逐字）：**Stage A＝唯讀盤點；Stage B＝可產出 wireframe／IA／互動草稿與方案；Stage C＝正式客戶 Decision Gate；Stage D＝須 Stage C 客戶核准後才可施工**。
 - **呈現讀法**（決策者 客戶（DEC-109「舊 helper／test／wireframe 的 presentation requirement 與新 Presentation Contract 衝突時以新 Visual SSOT 為準」，見 DEC-109 附錄同日前序指示）＋AI 總管讀法）：本節「衝突時以較嚴者為準」在**資料、投資、安全**面照舊取較嚴；在**呈現位置**面，舊 helper／test／wireframe 的呈現要求與 Presentation Contract 衝突時**以新 Visual SSOT 為準**（「外露」不因字面較多就算「較嚴」）。客戶既有裁示的**內容**保留；**位置只在 DEC-109／同日前序指示（15:18Z）明確點名處改，其餘維持＋列契約 §22 線框待拍板點**（`docs/vnext/PRESENTATION_CONTRACT_vNext_2026-10-29.md` §15、§16、§22）。
 
