@@ -134,14 +134,7 @@ CI 等待、push、merge、PR 更新、測試排隊**不算**工作性質改變�
 
 ### Rule 10｜只要建議配置有變，就執行 Change Gate
 
-重新判斷後，若 **Model 不同，或 Effort 不同**（不論升級或降級）：
-
-1. 立即在安全 checkpoint 停手；
-2. 告知客戶建議的新 Model + Effort，並說明一句原因；
-3. 等客戶手動調整並回覆「改好了」；
-4. 才開始下一完整工作階段。
-
-相同則不回報，直接維持 Silent Autonomous Cruise。
+本條舊文（不論升降級一律停手等「改好了」）已被客戶核准 c7469103078 取代，移出正文；現行唯一本文＝`PROJECT_RULES.md` 第 18 節（能力足夠續行；降級／高於所需只建議、不停工；僅能力不足或必要手動調整才停手，且限受影響角色／任務）。（舊文逐字存 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w12-policy-rule10`，sha256 `61111958c71b746061c4866a83f4c49ca9fe38e8d93e00df6f714e174900e14b`）
 
 ### Rule 11｜成本優先順序
 

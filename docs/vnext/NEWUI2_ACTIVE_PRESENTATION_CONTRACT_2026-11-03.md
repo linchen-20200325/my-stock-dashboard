@@ -1,17 +1,17 @@
-# New UI2 Active Presentation Contract（現行唯一有效的 presentation contract；2026-11-03）
+# New UI2 Active Presentation Contract（R7 之下現行唯一有效；以 R7 為準；2026-11-03）
 
-> 📌 **2026-11-15 GitHub 現況適用性更正（僅事實／優先序，不更改客戶原文或設計 Gate）**：原檔 2026-11-06／07 橫幅所述「等待文件 PR 合併」「目前四頁 runtime」「尚未實作五頁」，乃當時的時點快照；**目前 main 已有 `shared/ui2_contract/pages.py::PAGE_IDS` 五頁與 `src/ui2/shell/app.py` 頂部兩列導覽的 New UI2 Preview 實作**（非正式 production cutover）。現行**五頁布局／🗂資料頁／頂部導覽**一律依較新 DEC-142／DEC-146 及 `NEWUI2_TOP_FIVE_APPROVED_VISUAL_AND_SAFETY_GATE_2026-11-07.md`；本檔下方四頁硬上限、Drawer、rail、👤我的承載完整資料健康度、手機底部四格等條文僅作歷史／安全回歸基線，**不可作新施工指令**。本檔仍有效的 Presentation Compression≠Information Loss、Missing、Risk Cap、Evidence/Digest 等語意依 DEC-128 繼續適用；上述仍有效語意與其他文件衝突時，以本文件與 DEC-128 為準。不得依舊 L2／L3 expander 條文施工。🗂資料頁仍是未接線的誠實空殼；Cloud、正式 Auth／Sheet／來源、OneBrain、完整 C1～C7 驗收均**未因此通過**。不得因實作已出現而倒改已核准設計契約。
+> 📌 **2026-11-15 GitHub 現況適用性更正（僅事實／優先序，不更改客戶原文或設計 Gate）**：原檔 2026-11-06／07 橫幅所述「等待文件 PR 合併」「目前四頁 runtime」「尚未實作五頁」，乃當時的時點快照；**（2026-11-15 時點快照；現行實作與產品目標讀 R7 §2）**。現行**五頁布局／🗂資料頁／導覽**依 R7 §2（DEC-142／DEC-146 為歷史）；本檔下方四頁硬上限、Drawer、rail、👤我的承載完整資料健康度、手機底部四格等條文僅作歷史／安全回歸基線，**不可作新施工指令**。本檔仍有效的 Presentation Compression≠Information Loss、Missing、Risk Cap、Evidence/Digest 等語意依 DEC-128 繼續適用；上述仍有效語意與其他文件衝突時，以本文件與 DEC-128 為準。不得依舊 L2／L3 expander 條文施工。🗂資料頁仍是未接線的誠實空殼；Cloud、正式 Auth／Sheet／來源、OneBrain、完整 C1～C7 驗收均**未因此通過**。不得因實作已出現而倒改已核准設計契約。
 
 > 📌 **2026-12-06 CURRENT_TARGET R6 取代式整併（STK-R6-INTEG；append-only，下方原文一字未動；有意識的整併，不是漏刪；決策者 客戶〔R6 核准，[#1199 c7454799931](https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7454799931)〕；整併裁示 AI2〔c7455170503〕；採用與取代鏈見 `docs/DECISIONS.md` DEC-236（已合併，見 `docs/DECISIONS.md`；取代鏈以該條為準））**：R6 取代 R5〔c7216114645〕及舊草案中與 R6 衝突的**產品目標**與「等待再確認藍圖」讀法。R6 的共同五頁目標＝**市場／標的／持有／我的／資料與設定**；各投資頁主功能下方單一頁級 OneBrain；設定／資料頁無投資 AI；全站資料健康唯一集中於「資料與設定」（四軸＋三層 UI）；明亮預設主題；桌機固定左導覽；手機上方五格。**R6 是目標層：不是已發行產品、不放行任何 Gate**（資料權利、Auth、Provider、部署、金融公式、通知皆不變），**不宣稱既有 UI 已變更**。本檔 §1～§12 繼續作為**現行契約與回歸基線**，R6 差額一律見 **§13「R6 取代式整併層」**；§2／§2.5／§3.3／§3.4／§5／§7 的標題與正文**保留不動**（被守衛釘住），僅在節內加 📌 指向 §13。仍然只有這一套 Active SSOT，不並存第二份。
 
-> 📌 **2026-11-07 新客戶 DEC-146（待本 docs PR 合併進 main）— 下一版五頁頂部導覽方向已核准**：以 [五頁核准視覺方向與安全 Gate](NEWUI2_TOP_FIVE_APPROVED_VISUAL_AND_SAFETY_GATE_2026-11-07.md) 為後續施工邊界：第一列 Active Sheet/帳號、第二列五頁（手機可橫滑）、🗂資料第五，不做臨時五頁 Drawer B0；現行四頁＋Drawer/rail 仍是**目前 code 的安全回歸基準**，而非下一版施工目標。此註只就新布局方向取代下方四頁硬上限/舊抽屜呈現要求；**既有 Missing/Risk Cap/Digest/JS_V4/a11y/viewport 等守衛依舊有效，真瀏覽器與 CI/QA 未過不得合併工程 PR**。未核准正式 Auth/Sheet/source/schema/公式/OneBrain runtime。
+> 📌 **2026-11-07 新客戶 DEC-146（待本 docs PR 合併進 main）— 下一版五頁頂部導覽方向已核准**：以 [五頁核准視覺方向與安全 Gate](NEWUI2_TOP_FIVE_APPROVED_VISUAL_AND_SAFETY_GATE_2026-11-07.md) 為後續施工邊界：第一列 Active Sheet/帳號、第二列五頁（歷史；現行桌機左導覽、手機上方五格不橫捲，見 R7 §2）、🗂資料第五，不做臨時五頁 Drawer B0；現行四頁＋Drawer/rail 仍是**目前 code 的安全回歸基準**，而非下一版施工目標。此註只就新布局方向取代下方四頁硬上限/舊抽屜呈現要求；**既有 Missing/Risk Cap/Digest/JS_V4/a11y/viewport 等守衛依舊有效，真瀏覽器與 CI/QA 未過不得合併工程 PR**。未核准正式 Auth/Sheet/source/schema/公式/OneBrain runtime。
 
 > 📌 **適用性更新（客戶 2026-11-06 五頁方向；來源 #1030，正式裁示收斂 #1045）**：本文件仍記錄**目前四頁 UI2 runtime 與舊版面回歸基線**，但其「正式主頁只能四頁／健康度只在👤我的／桌機左 rail／手機 Drawer」的**產品布局目標已被較新的五頁頂部導覽方向取代，僅在該呈現射程標 `SUPERSEDED FOR NEXT DESIGN`**。目標：📊市場、🎯標的、💼持股、👤我的、🗂資料；完整來源健康度集中資料頁、投資頁保留必要 source/as_of/缺值；頂部 Active Sheet 與右上帳號。**尚未獲准直接改 Layout、OAuth/Sheet、路由、JS、正式資料或 OneBrain Runtime**；正式新五頁可施工 Contract、390/1440 真機/視覺及等價安全/a11y 測試未完成前，此文件已批准的投資語意、Missing、Risk Cap、Digest、Dark-only 與目前安全回歸要求繼續有效。不要把此註當「已實作五頁」。
 
 
 > ## ⛔ 讀我先：這是**現行唯一有效**的 New UI2 presentation contract
 >
-> 📌 **2026-11-04 較新客戶導航裁示（DEC-134）**：手機由「固定底部四格為唯一導航」改為「☰ 可收合左側抽屜四頁導航＋Google 登入入口」（正式細節待線框 Gate），桌機固定左 rail 不變。此較新裁示取代本檔與歷史 Wireframes 內**手機固定底部四格的定位／呈現規則**；四頁資訊架構仍然只有四頁。詳見 [NEWUI2_MOBILE_DRAWER_NAV_CONTRACT_2026-11-04.md](NEWUI2_MOBILE_DRAWER_NAV_CONTRACT_2026-11-04.md)。原文歷史保留、不因舊文仍在而恢復底部四格。
+> 📌 **2026-11-04 較新客戶導航裁示（DEC-134）**：（歷史；手機 Drawer 已退役，現行手機＝上方五格，見 R7 §2）手機由「固定底部四格為唯一導航」改為「☰ 可收合左側抽屜四頁導航＋Google 登入入口」，桌機固定左 rail 不變。此較新裁示取代本檔與歷史 Wireframes 內**手機固定底部四格的定位／呈現規則**；四頁資訊架構仍然只有四頁。詳見 [NEWUI2_MOBILE_DRAWER_NAV_CONTRACT_2026-11-04.md](NEWUI2_MOBILE_DRAWER_NAV_CONTRACT_2026-11-04.md)。原文歷史保留、不因舊文仍在而恢復底部四格。
 >
 > 📌 **2026-11-04 較新客戶裁示（DEC-135，視覺參考及頁面彈性）**：以客戶提供四面板設計參考作為後續視覺基準；**四頁為目前核心，不再是永久硬上限**。本檔出現「不得新增第五頁」等條文，僅其**頁數上限部分**被較新裁示取代。新增主頁或次層頁須先論證獨立使用者任務、比較方案、提供正式線框與資料契約，未指定立即增加任何頁。見 [NEWUI2_VISUAL_REFERENCE_AND_PAGE_EXPANSION_2026-11-04.md](NEWUI2_VISUAL_REFERENCE_AND_PAGE_EXPANSION_2026-11-04.md)。附圖中的數值與投資訊號均非正式證據。
 >
@@ -41,7 +41,7 @@
 
 ## §2 四頁正式 Human UI 與每頁優先順序
 
-正式主頁只有四個：**1. 📊 市場　2. 🎯 標的　3. 💼 持股　4. 👤 我的**（不得新增第五頁／第五導覽項）。
+正式主頁只有四個：**1. 📊 市場　2. 🎯 標的　3. 💼 持股　4. 👤 我的**（不得新增第五頁／第五導覽項）。（歷史；現行五頁目標＝R7 §2，頁數上限已由 DEC-135 取代）（舊文逐字存 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w12-ac-l44`，sha256 `7321e65a7886634f843344880fd59e67d3c4120c42dcff89747daa2705e3e75d`）
 
 > 📌 **R6（2026-12-06；DEC-236；目標層，見 §13.1 #1）**：本節「只有四個…不得新增第五頁」的**頁數上限**早已被 DEC-135／DEC-142／DEC-146 取代為五頁（📊🎯💼👤🗂）；R6 進一步把共同五頁目標定名為**市場／標的／持有／我的／資料與設定**（持股→持有、資料→資料與設定）。標題與上段原文保留為歷史錨點；各頁「優先順序」維持有效。
 
@@ -60,7 +60,7 @@
 
 > 📌 **R6（2026-12-06；DEC-236；見 §13.1 #2～#3）**：桌機現行（DEC-146）為頂端兩列導覽、不留左 rail；R6 目標改為**桌機固定左導覽五頁＋頂列頁名／資料日期／狀態／帳號**、手機**上方五格**（取代 DEC-146 第二列橫滑）。**目前 main 實作（R6-UI-S1，#1406）：桌機＝左側固定五頁導覽（可收合）、手機＝頂端狀態列＋其下五格導覽；手機 drawer 已退役、零 JS；R6 稱「股票現行 drawer」為現況描述過時，事實更正見 §13 開頭**（原句逐字存於 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w3-active-l61`，sha256 `e43e0075c7155aa6366831ab967122c46a92c365160972db4c058b3531601501`）。本節 Account Area 規則（⛔ 顯示 secret／credential、⛔ 從 URL 猜登入、Auth State 只來自正式 auth contract）**保留**。
 
-- **桌機（1440）結構**：Product／Logo → Login／Auth Status（compact Account Area）→ 📊 市場 → 🎯 標的 → 💼 持股 → 👤 我的。~~**手機仍固定底部四格**，登入主要由 👤 我的承接~~ 📌 已由 DEC-134 取代（手機＝☰ 左側抽屜；登入入口於抽屜，細節待線框 Gate；原文保留）（Wireframes §0.4 手機部分、DEC-127 導覽餘裕不變）。
+- **桌機（1440）結構**：Product／Logo → Login／Auth Status（compact Account Area）→ 📊 市場 → 🎯 標的 → 💼 持股 → 👤 我的。~~**手機仍固定底部四格**，登入主要由 👤 我的承接~~ 📌 已由 DEC-134 取代（手機＝☰ 左側抽屜；登入入口於抽屜，細節待線框 Gate；原文保留）（Wireframes §0.4 手機部分、DEC-127 導覽餘裕不變）。（歷史；桌機現行＝固定左導覽，手機＝上方五格，見 R7 §2）（舊文逐字存 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w12-ac-l63`，sha256 `c43aca1ebe23bd7ff2f7614dd4a6c6bd2975c7cfca8f508024f29cc6a93817c4`）
 - **未登入**：「登入」＋「⬜ 尚未登入」（客戶明示採用該字面）；**已登入**：「✅ 已登入」＋必要使用者識別＋登出入口。可選一行 Sheet／Portfolio selection compact status——**僅限已有正式 contract**，⛔ 新語意。
 - **Account Area 不算第五頁、不增第五個主導航；⛔ 顯示 secret／credential；⛔ 從 URL／query parameter 猜登入狀態。**
 - **Authentication State 必須來自正式 auth contract。⚠ 目前 repo 沒有 New UI2 用的正式 auth contract**：Preview 殼的 `ui2_account` selectbox（signed_out／signed_in／unavailable）只是**開發面 FAKE 場景**，**不是 auth contract**，不得當登入狀態來源；真實 auth 架構（OAuth 本體）屬 Opus 5.5＋High Gate（`NUI2-AUTH-CONTRACT-GATE`），本文件**不設計它**。
@@ -190,7 +190,7 @@ SPEC｜日頻｜FRED｜單位 %｜資料日 11/02（T+1）｜缺值不補     �
 > 📌 **R6（2026-12-06；DEC-236；見 §13.1 #10）**：R6 目標＝各投資頁**主功能下方**單一頁級 OneBrain 分析（桌機頁底全寬；先核心結論，再條件／反證／來源按需），**不建每頁獨立 AI**；**設定／資料頁無投資 AI**。本節原位置（今日主要風險之後、Primary 圖之前；DEC-157）的目標位置已由 A2（客戶 c7480644972）取代為四投資頁統一頁底全寬唯一槽；現行 UI 契約的改動仍須走原 Active Contract／線框 Gate 與 amendment，**不得以本註直接改 UI**。本節「不得創造 canonical data／覆寫 Risk Cap／System Action／建立第二套 action authority」「讀完整 Decision Digest」**保留**。（本行改動前原文逐字存於 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w7-active-l190`，sha256 `db756593e37684571ef4c46a21acda1e010afd435b297547373f9d51f9a4ba2f`）
 
 - **一般使用者只看適合人的精簡結果**：summary、outlook、signal consistency／可判定覆蓋資訊（依 Freeze §15.2 正式 contract）、主要 reasons、重要 counter-evidence、limitations。完整底層 evidence **不必**全部展示。
-- 未啟用前（Stage G 前）＝ `🤖 OneBrain Outlook ⬜ 尚未提供`＋資料狀態 coverage chip（⛔ 寫成 confidence）。位置依 Wireframes §2.1／§2.2（今日主要風險之後、Primary 圖之前）。
+- 未啟用前（Stage G 前）＝ `🤖 OneBrain Outlook ⬜ 尚未提供`＋資料狀態 coverage chip（⛔ 寫成 confidence）。位置依 Wireframes §2.1／§2.2（今日主要風險之後、Primary 圖之前）。（歷史；現行位置＝R7 §2／§6：各投資頁頁底全寬唯一槽）（舊文逐字存 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w12-ac-l193`，sha256 `ffca872a9aabcdac2e299641a8313c22ad12e73a6b6814e7e4fa14c50f0973d9`）
 - **OneBrain 不得**：創造 canonical data、自己重算正式投資規則、覆寫 System Action、覆寫 Risk Cap、建立第二套 action authority（Single Action Authority 不變）。
 - **OneBrain 不是 UI Summary Bot**：它讀**完整 Decision Digest**（市場、標的、持股、portfolio、events、data health／freshness、deterministic rules、Risk Cap、System Action、counter-evidence、所有已核准正式 evidence），不是摘要畫面（§8）。Digest 是否補 data health／freshness 區塊＝需另案 Opus High Gate（`NUI2-DIGEST-DATAHEALTH-XREF`），本文件不授權。
 
@@ -230,7 +230,7 @@ Data / Sources → Validation / Normalization → Domain / Deterministic Logic
 
 - 📌 **P1（2026-11-03）已修下列「首屏工程字樣」「題號鷹架可見」「Preview 控制 expander 畫在頁面內」「Streamlit Deploy／⋮ 外露」四項（以 `docs/BACKLOG.md` §5.1.26「P1 完成補記」為準）；其餘仍為快照。**
 - 四頁共有：L2／L3 expander（📊 3、🎯 2～3、💼 2、👤 4〔Audit〕）；Real 模式 expander 內可見約 437 字（📊）；首屏工程字樣（Real：📊 13／32、👤 27／39 個 jargon token，手機／桌機）；題號鷹架可見；Preview 控制 expander 畫在頁面內（四頁皆是）；Streamlit Deploy／⋮ 外露。
-- 📊 缺 Primary 圖／VIX／國際圖槽（只能先放 honest `⬜` 槽）；🤖 OneBrain 槽位置偏後。🎯 缺「查看全部候選」入口。💼 CTA 位置偏後、缺持股表／建議水位卡；桌機 W-11 三 tile 未實作。👤 重複連線卡／CTA、桌機兩欄未實作。
+- 📊 缺 Primary 圖／VIX／國際圖槽（只能先放 honest `⬜` 槽）；🤖 OneBrain 槽位置偏後（§9 落差快照；位置判準現行讀 R7 §2／§6）。（舊文逐字存 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w12-ac-l233`，sha256 `3ab5a5dc97d8c244c34257198124b8ab0c72c017a11071474c71fb2207655b3d`）🎯 缺「查看全部候選」入口。💼 CTA 位置偏後、缺持股表／建議水位卡；桌機 W-11 三 tile 未實作。👤 重複連線卡／CTA、桌機兩欄未實作。
 - ⚠ 缺的圖／持股表／候選清單需要資料或 VM 欄位，**不是純 presentation**（只能先放 honest `⬜` 槽；功能留在 `NUI2-COMPONENT-GAP` 與各 PORT 項）。
 
 ## §10 取代對照表（文件→段落→狀態；歷史證據保留，原文不刪）
@@ -391,3 +391,7 @@ V1、V3–V9、V11–V13 依本次核准方向收口（c7471280909）；**V2（�
 - **R6-UI-S0（本節）**：docs-only，把核准寫成契約條款。
 - **R6-UI-S1 導覽殼＋主題**（AI2 派工）：寫入限 `src/ui2/shell/**` 與其測試；不碰 views 內容與資料層；先跑既有 ui2 守衛與雙版 browser 測試；對比實測值附報告；動 `src/ui2` 後須重量測並重算 `source_hash`（DEC-137）。S0 合併前 S1 不 Ready。
 - 其餘（⑤⑥⑦ 的內容落地）依各自原 Gate 與 AI2 後續派工，**本節不構成其施工授權**。
+
+> 📌 **2026-12-07 射程註記（C-P0-R2）**：首行標題舊文（「現行唯一有效的 presentation contract」未限射程）
+> 已加射程「R7 之下、與 R7 衝突時以 R7 為準」；產品目標唯一權威＝R7，治理規則唯一本文＝`PROJECT_RULES.md`。（首行舊文逐字存 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w12-ac-l1`，sha256 `781a88d2209fb74deff03791ba7f48c0402722f11efb9e032f6a8fba1fdcaf04`）
+> 另：頂端 DEC-134／DEC-146／2026-11-15 三則橫幅已各加「歷史；現行讀 R7 §2」限定（舊行逐字封存：L3 `w12-ac-l3`、L7 `w12-ac-l7`、L14 `w12-ac-l14`；指標：L3 sha256 `202ced502e568951effa73874e97e7dc053d23059a4e1c13b46ae412bd442d17`、L7 `c65f2abbb17281b70664fd2ba37d3521e8ca3331358c4093d0a89250bb21ee58`、L14 `e6b967c150da19fcd79d46fedfce48d8311d217a67cea138c0dacf367056b11e`；檔 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md`）。

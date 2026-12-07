@@ -265,7 +265,33 @@ def test_ten_partially_superseded_decisions_have_pointer_line_right_after_headin
 def test_project_rules_old_text_not_deleted():
     pr = _read("PROJECT_RULES.md")
     assert "明顯偏離＝Visual Fidelity FAIL" in pr
-    assert "- 🩺 資料中心：資料來源、資料健康、freshness、缺值與可用性。" in pr
+    # P0-R2-T：§19.2 舊六頁責任清單已移出現行正文（R7 §2 為現行目標）；原六行逐字保全於 archive 區塊，
+    # 強度等同「舊文不得遺失」＋防復活「舊責任方向不得以現行正文形式重新出現」。
+    import hashlib
+    import re
+    old_bullets = (
+        "- 📊 大盤：市場狀態、大盤、台股趨勢、國際趨勢與必要風險脈絡。",
+        "- 🎯 標的：尋找、篩選、探索值得進一步研究的標的。",
+        "- ⚡ 行動：把既有資料與規則轉成「目前需要注意／處理什麼」。",
+        "- 🛡️ 持股：持股、組合、觀察清單、風險與持續追蹤。",
+        "- 👤 我的：登入、Sheet 綁定、個人設定、目前使用中的組合／觀察清單。",
+        "- 🩺 資料中心：資料來源、資料健康、freshness、缺值與可用性。",
+    )
+    arc = _read("docs/archive/historical/HANDOFF_HOT1_2026-12-06.md")
+    m = re.search(
+        r"<!-- ARCHIVE_VERBATIM:BEGIN [^\n]*id=w10-rules-l19-2 [^\n]*sha256=([0-9a-f]{64}) -->\n(.*?)<!-- ARCHIVE_VERBATIM:END id=w10-rules-l19-2 -->",
+        arc,
+        re.S,
+    )
+    assert m, "archive 區塊 w10-rules-l19-2 遺失"
+    assert hashlib.sha256(m.group(2).encode("utf-8")).hexdigest() == m.group(1)  # (a) sha256 相符
+    for b in old_bullets:  # (a) 原六行逐字存在於 archive
+        assert b in m.group(2), b
+    sec192 = pr[pr.index("### 19.2 "):pr.index("### 19.3 ")]
+    assert "docs/vnext/NEWUI2_CURRENT_TARGET_R7_2026-12-07.md" in sec192  # (b) 精確指向 R7 §2
+    assert "w10-rules-l19-2" in sec192 and m.group(1) in sec192  # (b) 指向 archive 區塊（含 sha256）
+    for b in old_bullets:  # (c) 防復活：舊責任方向不得以現行正文形式重新出現
+        assert b not in pr, b
 
 
 # ---------------------------------------------------------------- (v) 待更新測試登記
