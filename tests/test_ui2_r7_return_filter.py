@@ -484,3 +484,51 @@ def test_validators(fn, args, expect):
 def test_validate_keep_value_rejects_any_unlisted_key():
     for k in ("ui2_keep_other", "ui2_keep_", "ui2_page", "", "ui2_kbar_days"):
         assert not RK.validate_keep_value(k, 60, kbar_options=(20, 60), mode_ids=("curated", "lookup"))
+
+
+# ════════════════════════════════════════════════════════════════════
+# 10. A-1438-SYNC：與 R7-THEME（網址 `theme` 白名單鏡像；#1422/#1435）共存
+# ════════════════════════════════════════════════════════════════════
+def _real_app(theme: str | None = None) -> AppTest:
+    at = AppTest.from_file(str(ROOT / "app_ui2.py"), default_timeout=60)
+    if theme is not None:
+        at.query_params["theme"] = theme
+    at.run(timeout=60)
+    assert not at.exception, at.exception
+    return at
+
+
+def test_theme_and_the_four_keys_coexist_neither_eats_the_other():
+    at = _real_app(theme="dark")
+    assert at.toggle(key="ui2_dark").value is True                               # theme=dark 決定初始主題
+    _go(at, P4_MARKET)
+    at.radio(key="ui2_kbar_days").set_value(60).run(timeout=60)
+    _go(at, P4_TARGET)
+    at.radio(key="ui2_target_mode").set_value(MODE_LOOKUP).run(timeout=60)
+    assert at.toggle(key="ui2_dark").value is True                               # 四鍵寫入沒有吃掉主題
+    assert at.query_params["theme"] == ["dark"] if isinstance(at.query_params["theme"], list) else at.query_params["theme"] == "dark"
+    _go(at, P4_HOLD)
+    _go(at, P4_MARKET)
+    assert at.radio(key="ui2_kbar_days").value == 60 and at.toggle(key="ui2_dark").value is True
+    at.toggle(key="ui2_dark").set_value(False).run(timeout=60)                   # 切回明亮：鏡像刪 theme
+    assert "theme" not in at.query_params
+    st_ = _state(at)
+    assert st_["ui2_keep_kbar_days"] == 60 and st_["ui2_keep_target_mode"] == MODE_LOOKUP   # 主題切換沒有清掉四鍵
+    _go(at, P4_HOLD)
+    _go(at, P4_MARKET)
+    assert at.radio(key="ui2_kbar_days").value == 60 and at.toggle(key="ui2_dark").value is False
+
+
+def test_theme_param_does_not_seed_or_pollute_the_four_keys_and_illegal_theme_stays_light():
+    for theme in ("dark", "light", "DARK", "x" * 300, "<script>"):
+        at = _real_app(theme=theme)
+        assert not any(k in _state(at) for k in FOUR), theme
+        assert at.toggle(key="ui2_dark").value is (theme == "dark"), theme
+
+
+def test_a_tampered_theme_never_reaches_the_keep_values_and_keep_values_never_reach_the_url():
+    at = _real_app(theme="dark")
+    _go(at, P4_MARKET)
+    at.radio(key="ui2_kbar_days").set_value(60).run(timeout=60)
+    assert set(at.query_params.keys()) <= {"theme"}                              # 保留值絕不進網址
+    assert "60" not in str(dict(at.query_params))
