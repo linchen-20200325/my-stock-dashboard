@@ -129,8 +129,26 @@ class TestEndToEndReal:
         vm = build_four_axis_vm(_real_supply(as_of=None, measured_commit=None).to_plain_dict())
         assert [g.code for g in vm.provenance.gaps] == ["as_of_not_provided", "measured_commit_not_provided"]
         assert vm.provenance.as_of is None and vm.provenance.as_of_text == TEXT_ASOF_MISSING
-        # 列級 as_of 缺 ⇒ 明確缺漏標示（不留空白）
-        assert all(r.as_of_text == TEXT_ASOF_MISSING for a in vm.axes for r in a.rows)
+        # 頁級 as_of 缺 ⇒ 不得影響列級：A-6 單調加嚴——不以「排除自帶 as_of 的列」豁免，而逐列精確斷言。
+        # 自帶逐項血緣的列（② 一筆、③ 三筆；皆為 _real_supply fixture 原值）精確等於其自帶值；
+        # 其餘所有列（①、④ 全部）維持缺漏標示（TEXT_ASOF_MISSING／TEXT_MISSING_NOT_FETCHED），不得被頁級值或空白頂替。
+        own = {
+            H.AXIS_CORRECTNESS: [("2026-12-04", "FRED")],
+            H.AXIS_FRESHNESS: [("2026-12-04", None), ("2026-11-20", None), ("2026-11-01", None)],
+        }
+        for a in vm.axes:
+            rows = list(a.rows)
+            if a.axis_id in own:
+                assert len(rows) == len(own[a.axis_id]), a.axis_id
+                for r, (asof, src) in zip(rows, own[a.axis_id]):
+                    assert r.as_of == asof and r.as_of_text == asof, (a.axis_id, r.as_of, r.as_of_text)
+                    assert r.source == src, (a.axis_id, r.source)
+                    assert r.source_text == (src if src else TEXT_MISSING_NOT_FETCHED), a.axis_id
+            else:
+                assert rows, a.axis_id
+                for r in rows:
+                    assert r.as_of is None and r.as_of_text == TEXT_ASOF_MISSING, (a.axis_id, r.as_of_text)
+                    assert r.source is None and r.source_text == TEXT_MISSING_NOT_FETCHED, a.axis_id
 
     def test_axis1_all_undeterminable_with_reason_codes(self):
         a = _axis(self.vm, H.AXIS_ACQUISITION)
