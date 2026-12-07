@@ -43,7 +43,7 @@ def test_w1_nav_is_exactly_five_top_pages():
     第五頁 `🗂 資料` 為 **UI2 自有登錄**（`shared/ui2_contract/pages.py`），⛔ 擴充舊 UI 共用的 `shared/ia_nav4`（仍固定四頁）。"""
     from shared import ia_nav4
     assert len(PAGE_IDS) == 5
-    assert [PAGE_LABELS[p] for p in PAGE_IDS] == list(MV.NAV_LABELS) == ["📊 市場", "🎯 標的", "💼 持股", "👤 我的", "🗂 資料"]
+    assert [PAGE_LABELS[p] for p in PAGE_IDS] == list(MV.NAV_LABELS) == ["📊 市場", "🎯 標的", "💼 持有", "👤 我的", "🗂 資料與設定"]
     assert tuple(PAGE4_LABELS) == PAGE_IDS[:4] and len(ia_nav4.PAGE4_LABELS) == 4      # 舊四頁 SSOT 未被擴充
 
 

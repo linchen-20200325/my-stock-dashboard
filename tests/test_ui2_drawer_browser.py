@@ -37,7 +37,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 MOBILE = {"width": 390, "height": 844}
 DESKTOP = {"width": 1440, "height": 900}
 NAV_LABEL = ".st-key-ui2_nav [role='radiogroup'] > label"
-PAGES = ["📊 市場", "🎯 標的", "💼 持股", "👤 我的", "🗂 資料"]
+PAGES = ["📊 市場", "🎯 標的", "💼 持有", "👤 我的", "🗂 資料與設定"]
 PAGE_IDS = ["p4_market", "p4_target", "p4_hold", "p4_me", "p4_data"]
 
 
@@ -326,7 +326,7 @@ def test_mobile_five_cells_fit_320_without_scroll(narrow):
     assert g["docSW"] <= g["docCW"], "頁面本身不得水平捲動"
     assert check_layout(narrow) == []
     assert check_last_item_reachable_by_touch_and_keyboard(narrow) == []
-    narrow.pg.locator(NAV_LABEL, has_text="🗂 資料").tap()
+    narrow.pg.locator(NAV_LABEL, has_text="🗂 資料與設定").tap()
     narrow.wait_page("p4_data")
 
 
@@ -529,7 +529,7 @@ def test_row1_real_mode_label_is_complete_and_not_production(mob_real):
 
 
 def test_data_page_is_honest_not_wired_shell(mob):
-    mob.click_page("🗂 資料", "p4_data")
+    mob.click_page("🗂 資料與設定", "p4_data")
     txt = mob.pg.evaluate("() => document.querySelector('.block-container').innerText.replace(/\\s+/g, ' ')")
     assert "⬜ 尚未提供" in txt and "尚未開放" in txt
     for forbidden in ("retrieved_at", "proxy", "更新時間", "刷新", "OneBrain runtime", "Risk Cap 0", "0%"):

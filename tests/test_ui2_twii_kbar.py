@@ -26,7 +26,7 @@ from shared.ui2_contract import text as T
 from shared.ui2_contract.models import (
     CandleVM, FieldState, FieldVM, FreshnessInfo, JudgementState, KbarChartVM,
 )
-from shared.ui2_contract.pages import P4_MARKET, PAGE_IDS
+from shared.ui2_contract.pages import P4_DATA, P4_HOLD, P4_MARKET, PAGE_IDS
 from tests.fixtures.ui2_fake_contract import SCENARIO_IDS  # noqa: E402
 from src.services import allocation_service, market_twii_view_service as TWS
 from src.services.market_twii_view_service import TWII_SOURCE_TEXT, TwiiTrendView
@@ -652,8 +652,8 @@ def _arrow_cases(*, leak: bool = False, **over) -> list[dict]:
                  "picker_present": True, "focus_in_picker": True, "focus_in_nav": False, "active_label": "期間",
                  "picker_after": 60 if start == 20 else 20}
             if leak:
-                c.update(nav_after="🗂 資料", market_after=False, picker_present=False, focus_in_picker=False,
-                         focus_in_nav=True, active_label="🗂 資料", picker_after=None)
+                c.update(nav_after="🗂 資料與設定", market_after=False, picker_present=False, focus_in_picker=False,
+                         focus_in_nav=True, active_label="🗂 資料與設定", picker_after=None)
             out.append(c)
     out[0].update(over)
     return out
@@ -695,7 +695,7 @@ def test_arrow_required_policy_passes_the_good_record():
 
 
 @pytest.mark.parametrize("over", [
-    dict(nav_after="🗂 資料", market_after=False),                      # 離開市場頁
+    dict(nav_after="🗂 資料與設定", market_after=False),                      # 離開市場頁
     dict(market_after=False),
     dict(nav_after="🎯 標的"),                                           # 導覽選中項改變（即使 market_after 仍 True）
     dict(picker_present=False),                                        # 期間 radio 消失
@@ -957,7 +957,23 @@ def test_default_path_is_byte_identical_to_the_pre_change_baseline(monkeypatch):
         assert html == H.kbar_chart_html(get_real_page_vm(P4_MARKET, b).context.kbar)
     snap = _feed(monkeypatch)
     from tests.fixtures.ui2_vm_repr_baseline import legacy_repr          # No-Fake S3：補回已移除的兩個恆值欄位後，仍與原封不動的舊基準逐位相同
-    assert {p: _sha(legacy_repr(get_real_page_vm(p, snap))) for p in PAGE_IDS} == _BASE_VM_SHA
+    # R6-UI-S2（客戶核准 c7471280909／c7471691237）：💼 持股→💼 持有、🗂 資料→🗂 資料與設定，只有該兩頁 VM 的 `title` 欄改變；
+    # 等價證明＝把 title 還原成 base 舊值後逐位等於未改的 base 基準（基準值本身不動）。
+    import dataclasses
+    _OLD_TITLES = {P4_HOLD: ("💼 持有", "💼 持股"), P4_DATA: ("🗂 資料與設定", "🗂 資料")}
+
+    def _repr_for_base(p):
+        vm = get_real_page_vm(p, snap)
+        if p in _OLD_TITLES:
+            new, old = _OLD_TITLES[p]
+            assert vm.title == new, (p, vm.title)
+            vm = dataclasses.replace(vm, title=old)
+        txt = legacy_repr(vm)
+        if p == P4_MARKET:       # 📊 的「接入狀態」區塊第一欄 label 沿用 `PAGE_LABELS[P4_DATA]`（real_canonical）：只此一處字串隨頁名改變
+            assert txt.count("🗂 資料與設定") == 1, txt.count("🗂 資料與設定")
+            txt = txt.replace("🗂 資料與設定", "🗂 資料")
+        return txt
+    assert {p: _sha(_repr_for_base(p)) for p in PAGE_IDS} == _BASE_VM_SHA
 
 
 @pytest.mark.parametrize("days", [60])

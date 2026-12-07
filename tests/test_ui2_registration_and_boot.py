@@ -219,7 +219,7 @@ def test_nav_has_exactly_the_five_pages(at):
     """DEC-146：導覽恰五頁（取代 `..._four_pages`；需求由四頁改五頁）。"""
     nav = at.radio(key="ui2_page")
     assert list(nav.options) == [PAGE_LABELS[p] for p in PAGE_IDS]
-    assert list(nav.options) == ["📊 市場", "🎯 標的", "💼 持股", "👤 我的", "🗂 資料"]
+    assert list(nav.options) == ["📊 市場", "🎯 標的", "💼 持有", "👤 我的", "🗂 資料與設定"]
 
 
 @pytest.mark.parametrize("scenario", SCENARIO_IDS)

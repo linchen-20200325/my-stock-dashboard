@@ -704,7 +704,7 @@ def _target(snap: RealFeedSnapshot) -> dict:
 
 def _hold() -> dict:
     return {
-        "page": P4_HOLD, "title": PAGE4_LABELS[P4_HOLD],
+        "page": P4_HOLD, "title": PAGE_LABELS[P4_HOLD],
         "current_state": _not_provided("portfolio", "組合狀態", _R_PATH_C),
         "context_rows": [
             _risk_cap_row(),

@@ -275,7 +275,7 @@ def _base(page: str) -> dict:
         return data_page_canonical()
     if page == P4_MARKET:
         return {
-            "page": page, "title": PAGE4_LABELS[page],
+            "page": page, "title": PAGE_LABELS[page],
             "current_state": _spec("regime", "市場目前狀態", "震盪"),
             "context_rows": [_risk_cap_row()],
             "next_step": None,
@@ -292,7 +292,7 @@ def _base(page: str) -> dict:
         }
     if page == P4_TARGET:
         return {
-            "page": page, "title": PAGE4_LABELS[page],
+            "page": page, "title": PAGE_LABELS[page],
             "current_state": _spec("pick_summary", "精選摘要", "產業 Top 5 · 候選 10／完整 50（FAKE）"),
             # W-4：市場位階＋Risk Cap 一行 context（輕量 chip 行；同一份 FAKE market context）
             "context_rows": [_spec("market_regime", "市場位階", "震盪"), _risk_cap_row()],
@@ -318,7 +318,7 @@ def _base(page: str) -> dict:
         }
     if page == P4_HOLD:
         return {
-            "page": page, "title": PAGE4_LABELS[page],
+            "page": page, "title": PAGE_LABELS[page],
             "current_state": _spec("portfolio", "組合狀態", "FAKE 組合 · 12 檔"),
             "context_rows": [
                 _risk_cap_row(),
