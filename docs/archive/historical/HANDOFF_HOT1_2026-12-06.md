@@ -222,3 +222,19 @@
 > 本段只寫現況與下一個唯一安全接手點；不是 QA PASS，不授權任何 Ready／merge／deploy，不解除任何 Gate。**main／規則指紋／PR 狀態一律 LIVE 重查**；下列為**撰寫時**（2026-12-06）`gh api` 實查（FACT）：main `31ed7ab7`、規則指紋 `31ed7ab7`；之後以 LIVE 為準。
 - **現行接手留言**：#1199 AI2 c7459421600（`PHASE1-1206-R1` 工作線；其後以 #1199 最新 `AI2｜` 指示為準）。階段：**階段 1 治理收口進行中**；產品施工待階段 1 驗收後；歷史 PR／分支／Actions 清理延後到正式交付後（客戶 c7459079324，以 #1199 為準）。
 <!-- ARCHIVE_VERBATIM:END id=h7-phase1-stage-lines -->
+
+## 2026-12-07 追加搬入（STK-HANDOFF-SYNC-1207；撰寫時 main 3c467e2e→54ce941f 取代）
+
+> 下列為 `docs/HANDOFF.md`「現行接手點」段先前的撰寫時狀態句（L16）與線表（L20–L27）；來源 main 54ce941f；⛔ 非現況，現況見 HANDOFF 現行段。
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=HANDOFF.md base=54ce941f id=h8-state-lines-1207 lines=16,20-27 sha256=465246024f61c9d361ae7158867a63d0d6366ece56119fd5ad5b6d4a6d5a770b -->
+> 本段只寫現況與下一個唯一安全接手點；不是 QA PASS，不授權任何 Ready／merge／deploy，不解除任何 Gate。**main／規則指紋／PR 狀態一律 LIVE 重查**；下列為**撰寫時**（2026-12-07）狀態（FACT，出處 #1199 AI2 派工與 GPT c7467912202）：main `3c467e2e`、規則指紋 `ac8ea4b7`；之後以 LIVE 為準。階段 1 舊句已取代，原文逐字存於 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `h7-phase1-stage-lines`（sha256 `34a0e336dfa60c26fa699827b4df5a37bd37d99a224326a8bc5a28dce97425f9`）。
+- **線表（撰寫時；PR／驗收狀態以 LIVE 為準）**：
+  | 線 | 負責 | 項目 | 狀態（撰寫時） |
+  |---|---|---|---|
+  | A1 | A1 | `R2-M7-CROSSPAGE-TESTS` | 寫入中 |
+  | P1 | P1 | #1377 線框 | 驗收中 |
+  | B1 | B1 | #1378 覆蓋清單（已合併）→ `R2-FOURAXIS-PURE` | ACTIVE（寫入 `src/compute/health/` 新檔＋tests 新檔） |
+  | DATACONTRACT | AI2→GPT | `DATACONTRACT-CHIPS-TTL-LABEL`（BACKLOG 登記列） | **WAIT**：修法需改 95 個守衛 digest／還原鏈；GPT 指示「勿無授權改守衛」；責任 AI2→GPT；不得自行改守衛 |
+  | HOLD 不變 | — | #1311、#1313、#1237、#1307 | 見下方 Open PR 與 HOLD 行 |
+<!-- ARCHIVE_VERBATIM:END id=h8-state-lines-1207 -->
