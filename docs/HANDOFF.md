@@ -2,25 +2,25 @@
 
 > 只寫現行接手點。啟動入口與讀序：`PROJECT_RULES.md` 第 36 節。未結義務：`docs/BACKLOG.md`。裁示與取代鏈：`docs/DECISIONS.md`（#1199 為原始留言）。仍有效的產品與架構知識：`docs/PROJECT_STATE.md`。本檔不是 QA PASS，不授權 Ready／merge／deploy，不解除任何 Gate。main、規則指紋、PR 狀態一律 LIVE 重查（`gh api`）。
 
-## Resume Checkpoint（`PROJECT_RULES.md` 20.2 的 15 欄；撰寫時 2026-12-08 UTC）
+## Resume Checkpoint（`PROJECT_RULES.md` 20.2 的 15 欄；撰寫時間見第 15 欄）
 
 | # | 欄位 | 內容 |
 |---|---|---|
 | 1 | latest verified main SHA | `fe03bcc3`（#1449）；規則指紋 `4df45fb5`；以 LIVE 為準 |
 | 2 | current working branch | `w-ssot-handoff`（W-SSOT 第 1 份） |
-| 3 | current PR | 本檔 Draft PR（W-SSOT）；其餘開啟 PR 見下節 |
+| 3 | current PR | #1452（W-SSOT 第 1 份）；其餘開啟 PR 見下節 |
 | 4 | current task / batch | W-SSOT（B1）：`HANDOFF` → `PROJECT_STATE` → `BACKLOG` 逐份全文真取代（#1199 c7499557643 R18；客戶 c7499427581、c7499443484；GPT c7499491644） |
-| 5 | completed in this batch | 145 列全文件盤點（#1199 c7499358085／7499358418／7499358834）；本檔改寫 |
+| 5 | completed in this batch | 本批（W-SSOT）：145 列全文件盤點（#1199 c7499358085／7499358418／7499358834）、本檔改寫。專案層已合併項一律以 main／LIVE `gh api` 為準，不在本檔成列 |
 | 6 | exact current stopping point | 本檔 Draft PR 待 O1＋D1 非作者全文驗收；`PROJECT_STATE`、`BACKLOG` 尚未開始 |
 | 7 | next single action | 本檔驗收後，依序改寫 `docs/PROJECT_STATE.md`、`docs/BACKLOG.md`（每份一個 Draft PR；`41·8.5` 一次一檔） |
-| 8 | tests / CI 已完成 | 以各 PR 同 head 原生 CI 為準 |
+| 8 | tests / CI 已完成 | 本機：`tests/test_ui2_active_contract_docs.py`、`tests/test_agent_definitions_guard.py` 136 passed；#1452 原生 CI 以 LIVE 為準 |
 | 9 | tests / CI 尚未完成 | 非作者驗收；GPT 讀 main 全文驗收（未取得前不宣告文件整理完成） |
 | 10 | unresolved true Stop Gates | 見「HOLD 與具名 Gate」 |
-| 11 | uncommitted / unpushed work | 以 LIVE `git status` 為準 |
+| 11 | uncommitted / unpushed work | 撰寫時無；`docs/PROJECT_STATE.md` 草稿在本機備料，未入 repo |
 | 12 | relevant evidence location | #1199 c7499557643、c7499358085／7499358418／7499358834；各 PR 描述 |
 | 13 | recommended Model | Sonnet 5.5（本批文件改寫；治理語意高風險時由 AI2 另裁） |
 | 14 | recommended Effort | Medium |
-| 15 | last checkpoint timestamp | 2026-12-08T00:00Z |
+| 15 | last checkpoint timestamp | 2026-12-07T23:50Z（不晚於本檔 commit 時間） |
 
 ## 現行階段
 
@@ -34,10 +34,10 @@
 
 | PR | 狀態與 Gate |
 |---|---|
-| #1447 | Draft。R7-U1 外觀／通知偏好集中於「資料與設定」（方案 X）；Copy Gate 已核；待守衛、O1／D1、Merge Gate |
-| #1451 | Draft。R7-ES-S1 持股空狀態三分（方案 X，僅 S1）；待雙非作者驗收與負控 |
+| #1447 | Draft。R7-U1 外觀／通知偏好集中於「資料與設定」（方案 X）；Copy Gate 已核；非作者驗收已有 PASS 留言（#1447 c7499577025）；待 Merge Gate |
+| #1451 | Draft。R7-ES-S1 持股空狀態三分（方案 X，僅 S1）；D1 已有 PASS 留言（#1451 c7499567287，驗過的 head 以該留言為準）；待 O1 與 Merge Gate |
 | #1450 | Draft。C-P0-R4（C1）；舊局部批，AC／PROJECT_STATE／BACKLOG 全文真取代歸 W-PROD／W-SSOT |
-| #1431 | Draft。通知／外觀偏好 IA 線框稿；#1447 取代（AI2 裁示；本檔不判定） |
+| #1431 | Draft。通知／外觀偏好 IA 線框稿；已由 #1447 取代（c7499557643） |
 | #1311 | Draft。M5 台灣 PMI；僅權利缺口 6100 HOLD |
 | #1313 | Draft。O-1b 官方大盤開高低收；NV：2026-12-07 首跑讀回與 dry-run 證據（`RR1206-PORT-1313`） |
 | #1237 | Draft。NAS fail-closed；HOLD merge／部署（`RR1206-CARD-3`） |
@@ -52,17 +52,18 @@
 - **軸級聚合**：`FOURAXIS-AXIS-AGGREGATION-OPEN`。四軸目前無 production producer，四軸值全為未知／資料未取得，不得視為已交付能力（GPT c7482775146）。
 - **`DATACONTRACT-CHIPS-TTL-LABEL`**：WAIT；修法需改 95 個守衛 digest／還原鏈（責任 AI2→GPT）。
 - **`RIGHTS-TWSTHR-CHIP`**：不新增、不擴大、不外傳、不升格；官方替代接入屬換來源 Gate（本人）。
+- **已實作未驗證（產品驗收未完成；合併不等於產品完成）**：S1 #1406 左導覽、S2 #1412 頁名、S3 #1404／#1407 頁底單一 OneBrain 槽（手機實機觸控 NV）；#1425 新標的未點擊零 AI 呼叫守衛（守衛屬測試層，runtime 實測另核）；四軸純計算層／payload／VM（#1381／#1383／#1400／#1401／#1403／#1413／#1416）——限定：四軸目前無 production producer，四軸值全為未知／資料未取得，不得視為已交付能力（GPT c7482775146）。#1422 主題網址與 #1426 跨頁返回的實作已合併，驗收同樣未完成（見上節）。
 - **A1–A8 預解阻安排**：`A-PREUNBLOCK-SIX`（安排非結果）。
 
 ## HOLD 與具名 Gate（皆未解除）
 
 - **HOLD**：v1.1（Catalyst Radar／Signal Log）；#1237 NAS；Cloud（#1107；被動更新僅限客戶已授權的 PR，不授權主動 deploy／Reboot／production 切換）與 Cloud 部署／runtime；真持股；Sheet／OAuth；Secrets；正式 LINE；付費 AI／Provider／production caller；未核准來源／公式；歷史快照寫入／比較 producer；AI 快取寫入／排程；DEC-185 三支停用 workflows（`update_macro_history`、`update_sector_flow`、`update_macro_forward_test`）；`export_db.yml`；FinMind／Yahoo 衍生值公開顯示與保存；公開 Copy 為客戶保留；桌機 grid（平台拒絕）；R1～R4（NOT RUN）。
 - **具名 Gate**：`DG-LIC`／`DG-PIT`／`DG-COV`／`DG-SCOPE`、`I1144-WIRING-GATE`；Level／Delta Strip 新文案與正式 AI 功能仍須另過 Copy／Contract Gate（DEC-225）；行內證據／反證 BLK-1～7（`UI2-INLINE-EVIDENCE-BLK-1-7`）未裁，不得自行開工。
-- **持股本人操作**：R-02（DEC-230）已由 DEC-233 收口；10 步操作以 `docs/vnext/UI2_1315_REAL_READ_PREREQUISITES_AND_OWNER_STEPS_DRAFT_2026-12-05.md` §4 為準；Cloud 部署版本 NV，不由 AI 代驗。
+- **持股本人操作**：R-02（DEC-230）已由 DEC-233 收口；等待客戶回報本人操作步驟（見 `docs/DECISIONS.md` DEC-230、DEC-233；操作文件的現行權威由 W-PROD 改寫後再由 `docs/BACKLOG.md` 指向）；Cloud 部署版本 NV，不由 AI 代驗。
 
 ## NOT VERIFIED
 
-Streamlit Cloud 實際追蹤分支與是否被動更新、runtime 畫面；手機實機觸控；Real 場景資料新鮮度（沙箱快取）；branch protection（API 403）；`data_cache/metadata.json` 僅自述資料集最後更新，不是現行健康證明；TWSE 官方日資料首跑讀回（排程讀回 2026-12-08，結果以 #1199 為準）。
+Streamlit Cloud 實際追蹤分支與是否被動更新、runtime 畫面；手機實機觸控；`NSR-HOSTS`（c7469889761；GPT 判非必要，維持 NV）；Real 場景資料新鮮度（沙箱快取）；branch protection（API 403）；`data_cache/metadata.json` 僅自述資料集最後更新，不是現行健康證明；TWSE 官方日資料首跑讀回（排程讀回 2026-12-08，結果以 #1199 為準）。
 
 ## 下一個唯一安全接手點
 
@@ -70,4 +71,4 @@ Streamlit Cloud 實際追蹤分支與是否被動更新、runtime 畫面；手�
 
 ## 停止條件
 
-超出上述範圍、需動 HOLD 項或解鎖任一 Gate 即停該項（其他無依賴合法任務照行，`36.13`／`37.9` 第 9 點）。Ready／merge 依 `PROJECT_RULES.md` 第 10 節與 `36.4`（QA／G 角色不 merge）。零假資料、missing≠0、proxy≠real 全數適用。
+超出上述範圍、需動 HOLD 項或解鎖任一 Gate 即停該項（其他無依賴合法任務照行，`36.13`／`37.9` 第 9 點）。Ready／merge 依 `PROJECT_RULES.md` 第 10 節常設授權與 `38.4` A-6／`36.4`（QA／G 角色不 merge；外露字樣與具名守衛變更須客戶核准並雙非作者驗收）。零假資料、missing≠0、proxy≠real 全數適用。
