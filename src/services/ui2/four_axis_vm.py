@@ -505,9 +505,11 @@ def _freshness(ax: dict | None, prov: dict) -> AxisVM:
 #:   stale        → STALE（證據存在、僅過期；⛔ 說成「資料未取得」）
 #:   undetermined → UNDET（新鮮度／抓取結果無法判定；⛔ 說成「資料未取得」）
 #:   no_stamp／fetch_failed → MISSING（沒有證據或無日期戳／上游抓取明確失敗＝確實沒取得）
+#:   fetch_failed 不升級為 UNAVAILABLE：語意會升級成警示（AI2 裁示）。
 #: GAP（無既有核定狀態／字樣可貼切承接 → 維持原行為 MISSING，待客戶／GPT 裁示，⛔ 自編）：
 #:   pit_violation（證據在但違規）、partial（證據在但只部分可用）、not_loaded（證據可用但上游未載入；
-#:   候選 TEXT_NOT_LOADED 屬 not_evaluated 表，狀態字樣映射未核）；無 withheld_reason／未知碼亦維持 MISSING。
+#:   已查證：_STATUS_TEXT 無任何狀態渲染 TEXT_NOT_LOADED「⬜ 尚未載入」，
+#:   NOT_EVALUATED 列字樣為「⬜ 尚未評估」；且 test_four_axis_vm.py 斷言 not_loaded 列為 MISSING ⇒ 維持 gap）；無 withheld_reason／未知碼亦維持 MISSING。
 _WITHHELD_STATE: dict = {
     "stale": FieldState.STALE,
     "undetermined": UNDET,
