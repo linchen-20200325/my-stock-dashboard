@@ -1,7 +1,7 @@
 # HANDOFF — 現行交接（my-stock-dashboard）
 
 <!-- GOVERNANCE_SYNC_V1_2026_12_05:BEGIN -->
-> **Claude 角色唯一現行啟動入口與讀序見 `PROJECT_RULES.md` 第 36 節**（本檔不另列讀序）。以下 CURRENT_RESUME_SNAPSHOT 為 2026-11-09 歷史快照，最新狀態以 LIVE GitHub 與 #1199 為準。
+> **Claude 角色唯一現行啟動入口與讀序見 `PROJECT_RULES.md` 第 36 節**（本檔不另列讀序）。現行接手點見本檔「現行接手點」段；舊 CURRENT_RESUME_SNAPSHOT（2026-11-09 歷史快照）已不在本檔，最新狀態以 LIVE GitHub 與 #1199 為準。（本行改動前原文逐字存 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w11-handoff-l4`，sha256 `461f86313822eb70f6be1d2a658db914245ab83e9fa14e42e422ee9a64b84e82`）
 <!-- GOVERNANCE_SYNC_V1_2026_12_05:END -->
 
 <!-- HANDOFF_HISTORY_INDEX:BEGIN lines=7-16,32-89,102-114,162-1723 archive=docs/archive/historical/HANDOFF_HISTORY_2026-11-12.md -->
@@ -44,4 +44,4 @@
 - **持股本人操作（R-02／DEC-233）**：R-02（DEC-230 正式生效）已由 DEC-233 收口（治理面齊備；Cloud 部署版本 NV）；10 步操作以 `docs/vnext/UI2_1315_REAL_READ_PREREQUISITES_AND_OWNER_STEPS_DRAFT_2026-12-05.md` §4 為準。
 - **NOT VERIFIED**：Streamlit Cloud 實際追蹤分支／是否被動更新／runtime 畫面；手機實機觸控；Real 場景資料新鮮度（沙箱快取）；branch protection（API 403）；`data_cache/metadata.json` 僅自述資料集最後更新，**不是現行健康證明**。
 - **下一個唯一安全接手點**：重做 LIVE GitHub Verification Gate，再依 #1199 最新有效派工續行；#1428 已合併；C1 目前在做 C-P0-DOCS-R7-CLOSE（文件取代專項，GPT c7483450798、c7483501759），之後待命，恢復＝在途產品 PR（#1429／#1430／#1431 等）合併後 HANDOFF 取代同步；（本行舊句逐字存 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w8-handoff-l30`，sha256 `e9041e2a3dff921bcbacf3fce1ac0bfb943932f448c432cfeed5a784b22486f9`）本檔不指定產品施工項。（本行改動前原文逐字存於 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w4-handoff-l30`，sha256 `cb35119a0fa335e72ae8f454c258f4d65a3cd23e060109663547f4abe694bf2a`）
-- **停止條件與不得做**：超出上述、需動 HOLD 項、需解鎖任一 Gate、需 Ready／merge 即停手；零假資料、missing≠0、proxy≠real 全數適用。
+- **停止條件與不得做**：超出上述、需動 HOLD 項、需解鎖任一 Gate 即停該項（其他無依賴合法任務照行，依 36.13／37.9 第 9 條）；Ready／merge 依 `PROJECT_RULES.md` 第 10 節常設授權與 38.4 A-6／36.4 條件，非即停；（本行改動前原文逐字存 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w11-handoff-l47`，sha256 `c8b7c3342133fd204aeb7360f05e76eaae9342e49574e8caa6d9bf39e57f7b32`）零假資料、missing≠0、proxy≠real 全數適用。

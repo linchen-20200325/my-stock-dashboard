@@ -203,7 +203,7 @@
 
 - 新對話啟動、優先序、Handoff Save Check、Context Loss Check：`PROJECT_RULES.md` §15（DEC-067、DEC-068）。
 - 靜默自主巡航與回報格式：`PROJECT_RULES.md` §3（DEC-059、DEC-060）；客戶回報語言：DEC-069。
-- Minimum Sufficient Effort 與階段邊界 Effort Check：`PROJECT_RULES.md` §9（DEC-059、DEC-061）。
+- Minimum Sufficient Effort 與階段邊界 Effort Check：`PROJECT_RULES.md` §9（DEC-059、DEC-061）；Gate 停手本文＝§18。（本行改動前原文逐字存 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w11-ps-l207`，sha256 `b0bcb2228fc08dd662d3b39a93519d8dff479264016a9499110c0bc1d3a9584c`）
 - 額度／context 預判不足時的提前落盤（預判性 Safe Checkpoint）：`PROJECT_RULES.md` §11（DEC-079）。
 - Scope Inflation Guard（新發現分 P0／P1／P2，P2 只登記不插隊、不因此開新 Stage）：`PROJECT_RULES.md` §23（DEC-103，客戶 2026-10-28；append-only）。
 
@@ -357,7 +357,7 @@
 
 ## 26. Minimum Sufficient Model／Effort Gate（DEC-073，2026-10-23）
 
-> 2026-10-23 新增。規則本文只在 `PROJECT_RULES.md` 第 9.0 節（另見第 3、15 節）；客戶原文全文只在 `docs/DECISIONS.md` DEC-073。本節只是摘要，⛔ 不是規範來源。
+> 2026-10-23 新增。規則本文＝`PROJECT_RULES.md` 第 18 節（第 9.0 節為指標；另見第 3、15 節）（本行改動前原文逐字存 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w11-ps-l360`，sha256 `dad2ab62d3e589103e1a1226deae5bf838db62e05112fba846e64cbc0be2280f`）；客戶原文全文只在 `docs/DECISIONS.md` DEC-073。本節只是摘要，⛔ 不是規範來源。
 
 - 每個下一完整工作階段／Batch 開始前，必判**模型／能力等級＋Minimum Sufficient Effort**（Low／Medium／High；分級見 9.1）。
 - 目前設定**低於**所需 → 立即停手、不硬做、不假設已切換、不降低問題複雜度繞過；回報建議模型／Effort、不足原因、切換後工作，等客戶確認已切換。這是 Silent Autonomous Cruise 的正式例外。
@@ -406,7 +406,7 @@
 
 ## 41. No Silent Stop／禁止無提示停手（DEC-087，客戶 2026-10-26；append-only；Approved）
 
-- 規則：任何 user-visible 回覆首行標 🟢／🟡／🔴；🟡 必須說明為何停、要做什麼、精確回覆什麼；🔴 必須列問題、選項、總管推薦與客戶只需回覆的內容；禁止無提示停手；可自動恢復的外部等待（CI／audit／check_suite）屬 🟢。
+- 規則：任何 user-visible 回覆首行標 🟢／🟡／🔴；🟡 必須說明為何停、要做什麼、精確回覆什麼；🔴 必須列問題、選項、總管推薦與客戶只需回覆的內容；禁止無提示停手；可自動恢復的外部等待（CI／audit／check_suite）屬 🟢（舊摘要；現行第 3 節第 1 點：不為外部等待另發「不需回覆」，本行非規範來源）。（本行改動前原文逐字存 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w11-ps-l409`，sha256 `1e7d785978efe8b98510f95a45c52e1a4b6d78c01e99716bc9f4e5064055f251`）
 - 因 🟡／🔴 停手時，Resume Checkpoint 同步記 stop reason／waiting_for_customer／exact customer action／exact resume condition／next single action（第 21 節）。
 - 規則落點 `PROJECT_RULES.md` 第 21 節；逐字原文與關係見 `docs/DECISIONS.md` DEC-087。
 - 強化 DEC-067／068／079／086；同向 DEC-084；不取代 Silent Autonomous Cruise；不降低任何 Gate；不改產品 code／投資語意。
@@ -728,7 +728,7 @@
 - **三個按需專業 Agent 已入庫（本 PR 合併後才算進 main；FACT：檔案存在於本 PR 分支）**：`.claude/agents/stock-data-integrity.md`（資料真實性；Write／Edit 工具不可用）、`stock-ui-ux.md`（New UI2 五頁／Mobile-first；Write／Edit 工具不可用；實作須客戶正式授權，DEC-177 Q1～Q7 回覆前不寫 UI code，授權後由總管另派一般實作 AI 並以其 Forbidden／Escalation 為約束。⚠️ 硬性無寫入工具是撰寫組對客戶「預設唯讀；實作依正式授權」的解讀，比客戶字面更保守）、`stock-independent-qa.md`（非作者獨立 QA；Write／Edit 工具不可用，Bash 唯讀為指示性約束）。角色與 Output 格式只維護於這三檔，**本節與 `PROJECT_RULES.md` 第 34 節不複製其內容**。
 - **權限邊界（FACT；靜態）**：frontmatter 只用 `name`、`description`、`tools`、`disallowedTools`（`model` 等省略＝繼承）；三者 `tools` 皆不含 Write／Edit／NotebookEdit／Agent，並於 `disallowedTools` 明列；只有 QA 列 GitHub **讀取類** MCP 工具（pull_request_read、list_pull_requests、get_commit、list_commits、get_file_contents、actions_get、actions_list、get_job_logs、get_check_run、list_branches），不含 merge／update／review 寫入／留言／觸發 workflow 等寫入工具；不設 `permissionMode`。守衛：`tests/test_agent_definitions_guard.py`（欄位白名單、權限、七節標題、目錄只准三檔、突變測試）。
 - **Bash 唯讀只是指示性約束（FACT＋限制）**：Claude Code 無法在 agent 層限制特定 Bash 指令，三檔內文以 Forbidden 明文禁止寫檔／git 寫入／`gh`·`curl` 寫入／重跑 workflow，**非機械強制**；settings 層是否強制 NOT VERIFIED（BACKLOG `DEC178-AGENT-BASH-READONLY-ENFORCEMENT`；本批未動 `.claude/settings*`）。
-- **Agent 定義不是授權、不是第二份 SSOT**：不解除任何 Gate／HOLD；與 `CLAUDE.md`／`PROJECT_RULES.md` 衝突時以後者為準；「按需」＝挑哪個 Agent（預設不全數**派工**；三個 description 常駐父層 context，成本未量測，NOT VERIFIED，併入工作項 ⑧），**不改** `PROJECT_RULES.md` 第 37 節（原 §-2）「每一次任務都派工」與多組獨立稽核要求〔指向（2026-12-06；有意識的更新，不是漏刪；GOV-B3-D10，AI2 裁示 #1199 c7453156560）：「每一次任務都派工」之簡單／複雜分界以 `PROJECT_RULES.md` 第 37 節為準（含 37.9 第 4 條：簡單任務總管可直接施工）；本句原文不改〕。第二批候選（Investment Logic、OneBrain、GitHub Auditor）未建立、未授權。
+- **Agent 定義不是授權、不是第二份 SSOT**：不解除任何 Gate／HOLD；與 `PROJECT_RULES.md` 衝突時以其為準（`CLAUDE.md` 現為不含規則本文的短入口）（本行改動前原文逐字存 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w11-ps-l731`，sha256 `109c705ee1ca741565d9e9087b94750fd246e62b7bd635ca3333ad8cede1b2c1`）；「按需」＝挑哪個 Agent（預設不全數**派工**；三個 description 常駐父層 context，成本未量測，NOT VERIFIED，併入工作項 ⑧），**不改** `PROJECT_RULES.md` 第 37 節（原 §-2）「每一次任務都派工」與多組獨立稽核要求〔指向（2026-12-06；有意識的更新，不是漏刪；GOV-B3-D10，AI2 裁示 #1199 c7453156560）：「每一次任務都派工」之簡單／複雜分界以 `PROJECT_RULES.md` 第 37 節為準（含 37.9 第 4 條：簡單任務總管可直接施工）；本句原文不改〕。第二批候選（Investment Logic、OneBrain、GitHub Auditor）未建立、未授權。
 - **NOT VERIFIED**：三檔在 Claude Code 的實際載入（`/agents`、`/doctor`；須新對話，BACKLOG `DEC178-AGENT-LOAD-VERIFY`）；frontmatter 格式：2026-11-13 QA-A 已以官方 sub-agents 文件核對（frontmatter 欄位、tools／disallowedTools 語法、MCP 命名、未知欄位被靜默忽略；單組；回傳被截斷尾段 NOT VERIFIED），實際載入仍 NOT VERIFIED；路由規則的實際效果（Quality Batch 3 ⑦）。
 - **後續**：品質補強分三批（BACKLOG `DEC178-QUALITY-BATCH-1`～`3`），順序與內容見 DEC-178。出處：`docs/DECISIONS.md` DEC-178；`docs/BACKLOG.md` 檔尾「2026-11-13｜DEC-178 登記」；`docs/HANDOFF.md` 檔尾最新接手點。
 

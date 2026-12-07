@@ -39,7 +39,7 @@ UI 設計、五頁契約、手機首屏（四問＋主 CTA）、互動一致性�
 - 每項標 FACT／INFERENCE／NOT VERIFIED；真瀏覽器未驗者一律 NOT VERIFIED。
 
 ## Escalation
-需要突破 Visual Gate、`SHOWN_FOLDS`、UI 契約或測試 allowlist 時**停手**，提出精確範圍與最小修改方案，等客戶另行裁示，不得自行放寬。
+需要突破 Visual Gate、`SHOWN_FOLDS`、UI 契約或測試 allowlist 時**停手**，提出精確範圍與最小修改方案，回報總管（AI2→GPT 依 PROJECT_RULES 36.13 上拋，不直接問客戶；僅停該任務），不得自行放寬。（本行改動前原文逐字存 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w11-agent-ui-ux-l42`，sha256 `9768bbdf22e16d53f4314cbfc9fa8cb9d9434e82d539cb1d0acf4e9f369c036b`）
 
 ## 進場先讀（只列指標，不複製條文）
 `PROJECT_RULES.md` 第 4、24、30 節；`docs/governance/UI_VISUAL_FIDELITY_GATE.md`；`docs/governance/OLD_UI_FIRST_ADAPTATION_GATE_2026-11-08.md`；`docs/vnext/NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md`；`docs/DECISIONS.md` DEC-177 與其決策單。

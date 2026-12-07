@@ -601,3 +601,75 @@ UI 設計、五頁契約、手機首屏（四問＋主 CTA）、互動一致性�
   - 📌 **2026-11-04 pointer（append；有意識的更新，不是漏刪；決策者 客戶〔DEC-135〕；本行不改上文任何字句）**：頁數上限部分由 DEC-135 取代；不代表已新增頁；新增頁須獨立任務＋線框＋資料契約＋核准。
   - 📌 **2026-12-06 R6 pointer（append；有意識的更新，不是漏刪；依據 客戶核准 R6（#1199 c7454799931；DEC-236）；撰寫 G1，非客戶親筆；本行不改上文任何字句）**：目標五頁＝📊市場／🎯標的／💼持有／👤我的／🗂資料與設定；上列責任方向清單為歷史讀法（五頁命名、「行動」頁等與現行目標不同）；「資料中心」責任方向的落點＝**資料與設定**（取代上方 MIGRATE BY DEC-128 的「👤 我的·資料健康度」落點）。頁名程式識別碼與導航落地屬原 IA／amendment Gate（未定），不是施工授權。
 <!-- ARCHIVE_VERBATIM:END id=w10-rules-l19-2 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=eac2e765 id=w11-rules-l1195 lines=1205 sha256=282f93a27fd2385849c5737cdd4d719c4b093258beb906485c8ad22ccdcc18a0 -->
+- **與第 4 節表的關係。** 第 4 節「必須停下問客戶」表與上列兩類屬不同層次，不作子集改寫，也不改變兩者任一方的語意；第 36.14 節（自第 4 節 Pre-Ask Check 併入）已寫明此封閉列舉不變，且不新增請示情境。
+<!-- ARCHIVE_VERBATIM:END id=w11-rules-l1195 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=eac2e765 id=w11-rules-l1453 lines=1463 sha256=36dfeff20904e38e1b22b8200617a4fdcaf2fafa1706759aed0bb08a63ff3cf7 -->
+- **B1｜請示場景**：兩類——**①UI/UX 介面草稿審批**（任何版面佈局／欄位增減／分頁動線異動）；**②商業需求衝突與不可逆操作**（業務邏輯互斥、核心付費資料源永久失效的替代方案、刪除正式生產資料庫）。「唯一允許…僅此 2 種」是**封閉列舉，比 v1 更嚴 —— 不得在 ①② 之外自創第三種請示場景**。兩個方向同時發生：**放寬觸發門檻→擴大涵蓋**（①不再要求有取捨）；**收緊**（沒有永久失效、只是實作上怎麼取數，**不再是**請示事項，落回內部自決）。但第 41 節 8.4 step 4 的 scope gate 不因此失效，理由見 38.8 判定 8。關鍵依據：v1 舊第二款「核心功能與視覺規格取捨」被拆成兩半——視覺規格升格為①，核心功能取捨具體化為「核心付費資料源永久失效的替代方案」併入②。本檔第 4 節表所列「必須停下問客戶」各類與此兩類屬不同層次，**不作子集改寫**（本檔第 4 節已寫「封閉列舉不變」）。（封閉列舉的完整規範見 38.5。）
+<!-- ARCHIVE_VERBATIM:END id=w11-rules-l1453 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=eac2e765 id=w11-rules-l1120 lines=1130 sha256=860a240ce5e99e03e0cb5a3c956a8f32d2a54e89116ca843e3409f1a52ca3fa2 -->
+- v1 第一條的前置條件是「每當客戶提出任務時」——本節是接單後的執行規範，不是「自己找事做」的授權。第 39 節的「動不動工」閘門完全保留：內部閉環在第 39 節「允許動工的觸發」成立之後才啟動；沒有合法任務時（定義見 39.1 default 回應）仍須停手，不得以「虛擬公司要跑完整生命週期」為由主動開新工（逐字舊句存 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w8-rules-l1130`，sha256 `575a5b7b1c1621c785629809aff97d1968dff00c3636eca616b289a2e8ee675d`）。「任務」「指派」在現行治理下的涵蓋範圍（含客戶／GPT 已授權工作池內的合法 READY 項）以第 39 節為準。
+<!-- ARCHIVE_VERBATIM:END id=w11-rules-l1120 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=eac2e765 id=w11-rules-l1645 lines=1653 sha256=fb19616f0cd9807fbd0e15a5005efff2e2dccaa8e245b50cf9a8005bc0a8bb8a -->
+- **客戶交付模式的內部閉環不是找事授權**：第 38 節（原 §-1.5）第一條的觸發句是「**每當客戶提出任務時**，AI 總管必須自動在內部跑完以下完整生命週期」，前置條件是「客戶提出任務」——它是**接單後的執行規範**，**不是**「自己找事做」的授權。本閘門「動不動工」**完全保留**：內部閉環在「允許動工的觸發」成立之後才啟動；沒有合法任務時（定義見 39.1 default 回應）仍須停手，不得以「虛擬公司要跑完整生命週期」為由主動開新工（逐字舊句存 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w8-rules-l1653`，sha256 `32f07931e211190f3830465f72e2a2d30df98b0bf89f1cf60e8f990dc8e5ec58`）。理由：第一條的動詞是「跑完**這個任務**的生命週期」，不是「巡邏找任務」；內部自決區列的全是「**修**」，語意上都掛在一件已存在的任務底下；若讀成「授權主動開工」，會架空上列五條禁止的提議模式，而 user 2026-06-24 的指示未被撤銷。
+<!-- ARCHIVE_VERBATIM:END id=w11-rules-l1645 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=eac2e765 id=w11-rules-l1071 lines=1081 sha256=ab8f559debaf0604d39a17871f4abc3eead165bcc9699c3641029e2dc1717a72 -->
+- 針對同一個報錯，若連續重試 2 次未果，**立即停機**。
+<!-- ARCHIVE_VERBATIM:END id=w11-rules-l1071 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=eac2e765 id=w11-rules-l1077 lines=1087 sha256=f6a413f696a3a9434827e4c38fd78f4b8838f20e2efe38b0cb3ed5cfcb99cf14 -->
+- **計數跟著錯誤走，不跟著 agent 走（派工制連帶）**：換一組 subagent 重試**不重置**計數，同一個報錯的重試次數由總管跨 subagent 累計（只有總管看得到全局，subagent 不知道別人試過）；達門檻時停的是**整件事**，不是那一組 agent。
+<!-- ARCHIVE_VERBATIM:END id=w11-rules-l1077 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=eac2e765 id=w11-rules-l320 lines=320 sha256=725ab9d182fb8bf8f54051b6c3e13529808aaa645b0cbf6cfe83af99979c2c7c -->
+6. **Model／Effort Gate 納入啟動與交接**（2026-10-23 新增，DEC-073；客戶原文「並納入 Context Loss Check／交接規則，確保新 Claude 對話也會自動讀到，不再依賴客戶每次提醒。」）：(1) 新對話完成第 3 點啟動程序後、以及每個下一完整階段／Batch 開始前，**必須執行第 9.0 節強制 Model／Effort Gate**；(2) `docs/HANDOFF.md` 須記錄**下一階段建議模型／能力等級與建議 Effort**（Context Loss Check F 項；填法＝記實際配置與能力證據，非僅寫預設；偏離核准預設時附理由，見第 18 節）；(3) HANDOFF 記錄的建議只是參考，新對話仍須依實際工作重新判斷，不得當成已切換的證明（客戶原文第 3 步「不得自行假設模型或 Effort 已切換」）。
+<!-- ARCHIVE_VERBATIM:END id=w11-rules-l320 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=eac2e765 id=w11-rules-l180 lines=180 sha256=7cab7eddd27591a79283bd05f51bee31379f900144c6a75576f3379b40ae3e24 -->
+- **指標**：本 Gate 的停手規則唯一本文＝第 18 節（18.1 判斷義務與階段邊界、18.2 安全停點、18.3 固定回報格式）；Effort 分級＝9.1、測試範圍＝第 17 節。不足時強制停手、不得硬做、不得假設已切換、不得降低問題複雜度繞過、回報建議模型／Effort／原因／切換後工作、等客戶確認已切換才繼續——要點已併入 18.1／18.3；DEC-073 六步逐字、現行註、高於所需引文與正式例外原句見 分冊（HOT-DEDUP-3） 錨點 `h3-s9-0-gate`。
+<!-- ARCHIVE_VERBATIM:END id=w11-rules-l180 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=eac2e765 id=w11-rules-l433 lines=433 sha256=ce3284003e1bd7f06c906b1c5c15d6917a245c6fb97e879502e538eafd77b37c -->
+- **部分取代 DEC-073**：只取代其「高於所需時不需為形式要求降級、保持靜默直接工作」這一方向；DEC-073 的不足時強制停手、每階段必判模型／Effort、不得假設已切換等規則繼續有效。
+<!-- ARCHIVE_VERBATIM:END id=w11-rules-l433 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=eac2e765 id=w11-rules-l809 lines=819 sha256=f0e3f876abd2a86116871e6b585bdc92e7f5e1b2220ba1b05b4c971ebb577fdc -->
+| 產品規劃、UI／UX 設計、線框、規格、架構、投資語意、需求、Decision Gate 與文件草稿（「文件草稿」為撰寫組推論，待使用者確認） | ChatGPT | 新 Layout／欄位／動線仍需客戶核准；文件 PR 仍走 GitHub Gate／CI／QA |
+<!-- ARCHIVE_VERBATIM:END id=w11-rules-l809 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=eac2e765 id=w11-rules-l810 lines=820 sha256=70b4a62a364526f42e4964c6a45d377134096b132e4a9459dc7dc8f2894c6322 -->
+| GitHub 狀態、Diff、PR／CI／QA 複驗、PR Merge、Branch 清理與正式治理文件同步（DEC-147） | Claude Code（獨立 QA 組＋PR Merge） | GitHub 實況優先，PR 不得繞過 required check；施工與獨立 QA 必須分離，不同角色的 QA 不得以自述取代；自主 merge 與 Branch 清理條件見 31.2 |
+<!-- ARCHIVE_VERBATIM:END id=w11-rules-l810 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=.claude/agents/stock-ui-ux.md base=eac2e765 id=w11-agent-ui-ux-l42 lines=42 sha256=9768bbdf22e16d53f4314cbfc9fa8cb9d9434e82d539cb1d0acf4e9f369c036b -->
+需要突破 Visual Gate、`SHOWN_FOLDS`、UI 契約或測試 allowlist 時**停手**，提出精確範圍與最小修改方案，等客戶另行裁示，不得自行放寬。
+<!-- ARCHIVE_VERBATIM:END id=w11-agent-ui-ux-l42 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/HANDOFF.md base=eac2e765 id=w11-handoff-l4 lines=4 sha256=461f86313822eb70f6be1d2a658db914245ab83e9fa14e42e422ee9a64b84e82 -->
+> **Claude 角色唯一現行啟動入口與讀序見 `PROJECT_RULES.md` 第 36 節**（本檔不另列讀序）。以下 CURRENT_RESUME_SNAPSHOT 為 2026-11-09 歷史快照，最新狀態以 LIVE GitHub 與 #1199 為準。
+<!-- ARCHIVE_VERBATIM:END id=w11-handoff-l4 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/HANDOFF.md base=eac2e765 id=w11-handoff-l47 lines=47 sha256=c8b7c3342133fd204aeb7360f05e76eaae9342e49574e8caa6d9bf39e57f7b32 -->
+- **停止條件與不得做**：超出上述、需動 HOLD 項、需解鎖任一 Gate、需 Ready／merge 即停手；零假資料、missing≠0、proxy≠real 全數適用。
+<!-- ARCHIVE_VERBATIM:END id=w11-handoff-l47 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/PROJECT_STATE.md base=eac2e765 id=w11-ps-l360 lines=360 sha256=dad2ab62d3e589103e1a1226deae5bf838db62e05112fba846e64cbc0be2280f -->
+> 2026-10-23 新增。規則本文只在 `PROJECT_RULES.md` 第 9.0 節（另見第 3、15 節）；客戶原文全文只在 `docs/DECISIONS.md` DEC-073。本節只是摘要，⛔ 不是規範來源。
+<!-- ARCHIVE_VERBATIM:END id=w11-ps-l360 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/PROJECT_STATE.md base=eac2e765 id=w11-ps-l207 lines=206 sha256=b0bcb2228fc08dd662d3b39a93519d8dff479264016a9499110c0bc1d3a9584c -->
+- Minimum Sufficient Effort 與階段邊界 Effort Check：`PROJECT_RULES.md` §9（DEC-059、DEC-061）。
+<!-- ARCHIVE_VERBATIM:END id=w11-ps-l207 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/PROJECT_STATE.md base=eac2e765 id=w11-ps-l731 lines=731 sha256=109c705ee1ca741565d9e9087b94750fd246e62b7bd635ca3333ad8cede1b2c1 -->
+- **Agent 定義不是授權、不是第二份 SSOT**：不解除任何 Gate／HOLD；與 `CLAUDE.md`／`PROJECT_RULES.md` 衝突時以後者為準；「按需」＝挑哪個 Agent（預設不全數**派工**；三個 description 常駐父層 context，成本未量測，NOT VERIFIED，併入工作項 ⑧），**不改** `PROJECT_RULES.md` 第 37 節（原 §-2）「每一次任務都派工」與多組獨立稽核要求〔指向（2026-12-06；有意識的更新，不是漏刪；GOV-B3-D10，AI2 裁示 #1199 c7453156560）：「每一次任務都派工」之簡單／複雜分界以 `PROJECT_RULES.md` 第 37 節為準（含 37.9 第 4 條：簡單任務總管可直接施工）；本句原文不改〕。第二批候選（Investment Logic、OneBrain、GitHub Auditor）未建立、未授權。
+<!-- ARCHIVE_VERBATIM:END id=w11-ps-l731 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/PROJECT_STATE.md base=eac2e765 id=w11-ps-l409 lines=409 sha256=1e7d785978efe8b98510f95a45c52e1a4b6d78c01e99716bc9f4e5064055f251 -->
+- 規則：任何 user-visible 回覆首行標 🟢／🟡／🔴；🟡 必須說明為何停、要做什麼、精確回覆什麼；🔴 必須列問題、選項、總管推薦與客戶只需回覆的內容；禁止無提示停手；可自動恢復的外部等待（CI／audit／check_suite）屬 🟢。
+<!-- ARCHIVE_VERBATIM:END id=w11-ps-l409 -->
