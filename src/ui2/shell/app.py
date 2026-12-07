@@ -111,12 +111,13 @@ def _render_nav(vm) -> None:
     導覽 container（`st-key-ui2_nav`）內仍是 `st.radio`（key=`ui2_page`；原生 radiogroup／checked＝當前頁語意、方向鍵切換、Tab 進出；AppTest 可切頁）。
     新增的兩個 session key（`ui2_dark`／`ui2_nav_collapsed`）只是純 UI 偏好；⛔ 投資狀態。狀態列不讀 `ui2_account`／`ui2_dev`／query／session。
     """
-    with st.container(key=KEY_STATUS):
-        note = REAL_PREVIEW_BANNER_NOTE if vm.banner_text else ""
-        st.markdown(top_status_row_html(vm.banner_text, note, note_hidden_on_mobile=True), unsafe_allow_html=True)
-        st.toggle("暗色", key=KEY_DARK)
     with st.container(key=KEY_NAV):
         st.radio("導覽", PAGE_IDS, key=KEY_PAGE, horizontal=True,
                  format_func=lambda p: PAGE_LABELS[p], label_visibility="collapsed")
         with st.container(key=KEY_NAVTOOLS):
             st.toggle("收合導覽", key=KEY_NAV_COLLAPSED)
+    # DOM 順序：導覽在前（Tab 序列最先進導覽；狀態列內的暗色切換在其後）；位置全由 CSS fixed 決定
+    with st.container(key=KEY_STATUS):
+        note = REAL_PREVIEW_BANNER_NOTE if vm.banner_text else ""
+        st.markdown(top_status_row_html(vm.banner_text, note, note_hidden_on_mobile=True), unsafe_allow_html=True)
+        st.toggle("暗色", key=KEY_DARK)

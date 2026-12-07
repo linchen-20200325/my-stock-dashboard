@@ -166,7 +166,10 @@ _GEOM_JS = """() => {
   const nav = document.querySelector('.st-key-ui2_nav'); const g = nav.querySelector('[role=radiogroup]');
   const ls = [...g.querySelectorAll('label')];
   const last = ls[ls.length - 1];
-  return {nav: R(nav), navPos: getComputedStyle(nav).position, g: R(g), gScroll: {sw: g.scrollWidth, cw: g.clientWidth, ox: getComputedStyle(g).overflowX},
+  const st = document.querySelector('.st-key-ui2_status');
+  return {nav: R(nav), navPos: getComputedStyle(nav).position, g: R(g), gScroll: {sw: g.scrollWidth, cw: g.clientWidth, sh: g.scrollHeight, ch: g.clientHeight, ox: getComputedStyle(g).overflowX},
+    status: st ? R(st) : null, statusPos: st ? getComputedStyle(st).position : null,
+    content: (() => { const b = document.querySelector('.block-container'); return b ? b.getBoundingClientRect().left + parseFloat(getComputedStyle(b).paddingLeft) : null; })(),
     docSW: document.documentElement.scrollWidth, docCW: document.documentElement.clientWidth,
     labels: ls.map(l => ({t: l.textContent.trim(), ...R(l)})), last: R(last),
     toggle: !!document.querySelector('.ui2-dr-toggle, .ui2-dr-btn, .ui2-dr-scrim'),
@@ -174,22 +177,41 @@ _GEOM_JS = """() => {
     groups: [...document.querySelectorAll('[role=radiogroup]')].filter(x => [...x.querySelectorAll('label')].some(l => l.textContent.trim() === '📊 市場')).length,
     padL: getComputedStyle(document.querySelector('.block-container')).paddingLeft,
     checked: ls.map(l => { const p = l.querySelector('p'); const cs = getComputedStyle(l);
-      return {on: l.querySelector('input').checked, mark: p ? getComputedStyle(p, '::before').content : '', fw: cs.fontWeight, bb: cs.borderBottomWidth, bc: cs.borderBottomColor}; })};
+      return {on: l.querySelector('input').checked, mark: p ? getComputedStyle(p, '::before').content : '', fw: cs.fontWeight, bb: cs.borderBottomWidth, bc: cs.borderBottomColor,
+              bl: cs.borderLeftWidth, blc: cs.borderLeftColor}; })};
 }"""
 
 
 def check_layout(ui: Ui) -> list[str]:
-    """頂部兩列導覽版面判準（手機／桌機通用）。"""
+    """R6-UI-S1 導覽版面判準（手機／桌機通用；取代頂部兩列判準）。
+    手機：狀態列 fixed 貼頂、五格導覽緊接其下貼齊左右、同一列、等寬、無橫向捲動（320px 可用）。
+    桌機：左側固定欄（頂／左／底貼齊、寬 200 或收合 64）、五項同一直欄全可見、內容左緣不被左欄遮住、狀態列緊接左欄右側。"""
     g = ui.pg.evaluate(_GEOM_JS)
-    vw = ui.vp["width"]
+    vw, vh = ui.vp["width"], ui.vp["height"]
     bad = []
-    if g["navPos"] != "fixed" or abs(g["nav"]["top"]) > 0.5 or abs(g["nav"]["left"]) > 0.5 or abs(g["nav"]["width"] - vw) > 1:
-        bad.append(f"導覽不是貼齊視窗頂端左右的 fixed 列：{g['navPos']} {g['nav']}")
+    st = g["status"]
+    if g["navPos"] != "fixed" or g["statusPos"] != "fixed" or st is None:
+        bad.append(f"導覽或狀態列不是 fixed：{g['navPos']} / {g['statusPos']}")
+    elif vw > 768:
+        if abs(g["nav"]["top"]) > 0.5 or abs(g["nav"]["left"]) > 0.5 or abs(g["nav"]["height"] - vh) > 1 or round(g["nav"]["width"]) not in (64, 200):
+            bad.append(f"桌機導覽不是左側固定欄：{g['nav']}")
+        if abs(st["top"]) > 0.5 or abs(st["left"] - g["nav"]["right"]) > 1 or abs(st["right"] - vw) > 1:
+            bad.append(f"桌機狀態列未緊接左欄右側頂端：{st}")
+        if g["content"] is not None and g["content"] < g["nav"]["right"] - 0.5:
+            bad.append(f"內容被左欄遮住：content.left={g['content']} nav.right={g['nav']['right']}")
+    else:
+        if abs(st["top"]) > 0.5 or abs(st["left"]) > 0.5 or abs(st["width"] - vw) > 1:
+            bad.append(f"手機狀態列未貼齊視窗頂端左右：{st}")
+        if abs(g["nav"]["top"] - st["bottom"]) > 1 or abs(g["nav"]["left"]) > 0.5 or abs(g["nav"]["width"] - vw) > 1:
+            bad.append(f"手機導覽未緊接狀態列下方並貼齊左右：{g['nav']} status={st}")
     if g["toggle"] or g["groups"] != 1:
         bad.append(f"殘留 ☰／遮罩，或頁面 radiogroup 數 {g['groups']} ≠ 1")
     if [x["t"] for x in g["labels"]] != PAGES:
         bad.append(f"導覽項 {[x['t'] for x in g['labels']]}")
-    if len({round(x["top"]) for x in g["labels"]}) != 1:
+    if vw > 768:
+        if len({round(x["left"]) for x in g["labels"]}) != 1 or len({round(x["top"]) for x in g["labels"]}) != 5:
+            bad.append("桌機五項不在同一直欄")
+    elif len({round(x["top"]) for x in g["labels"]}) != 1:
         bad.append("五項不在同一列")
     if any(x["height"] < 43.5 for x in g["labels"]):
         bad.append("觸控目標高度 < 44px")
@@ -197,14 +219,17 @@ def check_layout(ui: Ui) -> list[str]:
         bad.append(f"頁面水平溢出 {g['docSW']} > {g['docCW']}")
     if g["inert"]:
         bad.append(f"殘留 inert 元素 {g['inert']}")
-    if g["padL"] not in ("0px", "14.4px", "14px") and vw > 768 and g["padL"] == "200px":
-        bad.append("內容仍為左 rail 讓位")
     if vw > 768:     # 桌機：五項全可見，不需捲動
-        if g["gScroll"]["sw"] > g["gScroll"]["cw"] + 0.5 or g["last"]["right"] > vw + 0.5:
+        if g["gScroll"]["sh"] > g["gScroll"]["ch"] + 0.5 or any(x["bottom"] > vh + 0.5 for x in g["labels"]):
             bad.append("桌機五項未全部可見")
-    else:            # 手機：只在自身容器內橫向捲動
-        if g["gScroll"]["ox"] not in ("auto", "scroll"):
-            bad.append("手機第二列不是自身容器內橫向捲動")
+    else:            # 手機：五格全在視窗內、等寬、**無橫向捲動**（R6 客戶核准②）
+        if g["gScroll"]["ox"] in ("auto", "scroll"):
+            bad.append("手機導覽不得橫向捲動")
+        if g["gScroll"]["sw"] > g["gScroll"]["cw"] + 0.5 or any(x["left"] < -0.5 or x["right"] > vw + 0.5 for x in g["labels"]):
+            bad.append("手機五格未全部在視窗內")
+        ws = [round(x["width"]) for x in g["labels"]]
+        if max(ws) - min(ws) > 2:
+            bad.append(f"手機五格不等寬：{ws}")
     return bad
 
 
@@ -222,10 +247,13 @@ def check_selected_not_color_only(ui: Ui) -> list[str]:
         bad.append("未選項也有 ● 符號")
     if int(on[0]["fw"]) < 600 or int(on[0]["fw"]) <= max(int(c["fw"]) for c in off):
         bad.append("選中項非粗體")
-    def underline(c):      # 底線可見＝寬度 ≥2px 且顏色不透明
-        return float(c["bb"].replace("px", "")) >= 2 and not c["bc"].replace(" ", "").endswith(",0)")
+    desktop = ui.vp["width"] > 768
+
+    def underline(c):      # 邊線可見＝寬度 ≥2px 且顏色不透明（桌機左欄＝左邊線；手機五格＝底線）
+        w, col = (c["bl"], c["blc"]) if desktop else (c["bb"], c["bc"])
+        return float(w.replace("px", "")) >= 2 and not col.replace(" ", "").endswith(",0)")
     if not underline(on[0]) or any(underline(c) for c in off):
-        bad.append("選中項缺底線（或未選項也有底線）")
+        bad.append("選中項缺邊線／底線（或未選項也有）")
     return bad
 
 
@@ -246,15 +274,12 @@ def touch_swipe_nav(ui: Ui, dx: int) -> None:
 
 
 def check_last_item_reachable_by_touch_and_keyboard(ui: Ui) -> list[str]:
-    """手機：最後一項（🗂 資料）可由**真實觸控滑動**到達（完全進入視窗）。鍵盤到達另見
-    `test_keyboard_arrow_keys_switch_pages_and_scroll_last_item_into_view`。"""
+    """手機：最後一項（🗂 資料）**不需任何捲動**即完整在視窗內（R6：無橫捲）；仍以真實觸控滑動嘗試（不得因此位移）。
+    鍵盤到達另見 `test_keyboard_arrow_keys_switch_pages_and_scroll_last_item_into_view`。"""
     vw = ui.vp["width"]
-    ui.pg.evaluate("() => { document.querySelector('.st-key-ui2_nav [role=radiogroup]').scrollLeft = 0; }")
     touch_swipe_nav(ui, -240)
     r = ui.pg.evaluate("() => { const ls = document.querySelectorAll('.st-key-ui2_nav [role=radiogroup] > label'); const r = ls[ls.length - 1].getBoundingClientRect(); return {l: r.left, r: r.right}; }")
-    bad = [] if (r["l"] >= -0.5 and r["r"] <= vw + 0.5) else [f"觸控滑動後第 5 項仍未完整進入視窗 {r}"]
-    ui.pg.evaluate("() => { document.querySelector('.st-key-ui2_nav [role=radiogroup]').scrollLeft = 0; }")
-    return bad
+    return [] if (r["l"] >= -0.5 and r["r"] <= vw + 0.5) else [f"第 5 項未完整進入視窗 {r}"]
 
 
 def _nav_focus(ui: Ui):
@@ -294,13 +319,13 @@ def narrow(browser, url):
     u.close()
 
 
-def test_mobile_last_item_reachable_by_touch_scroll(narrow):
-    """320px 寬（390 時五項剛好放得下，不需捲動；更窄才需要）：第二列在**自身容器**內橫向捲動，觸控滑動後第 5 項完整進入視窗、可點。"""
+def test_mobile_five_cells_fit_320_without_scroll(narrow):
+    """R6-UI-S1（取代『第二列需橫捲、觸控滑動到第 5 項』）：320px 寬五格等寬全在視窗內、導覽容器與頁面皆無橫向捲動；第 5 項（🗂 資料）直接可點。"""
     g = narrow.pg.evaluate(_GEOM_JS)
-    assert g["gScroll"]["sw"] > g["gScroll"]["cw"] + 1, "320px 寬度下第二列應需橫向捲動（否則此測無意義）"
-    assert g["docSW"] <= g["docCW"], "頁面本身不得水平捲動（只有第二列容器可捲）"
+    assert g["gScroll"]["sw"] <= g["gScroll"]["cw"] + 0.5, "320px 導覽容器不得需要橫向捲動"
+    assert g["docSW"] <= g["docCW"], "頁面本身不得水平捲動"
+    assert check_layout(narrow) == []
     assert check_last_item_reachable_by_touch_and_keyboard(narrow) == []
-    touch_swipe_nav(narrow, -240)
     narrow.pg.locator(NAV_LABEL, has_text="🗂 資料").tap()
     narrow.wait_page("p4_data")
 
@@ -410,7 +435,8 @@ def test_reload_and_resize_leave_no_residue(browser, url):
 def test_nav_stays_fixed_when_page_scrolls(mob):
     mob.pg.evaluate("() => { const m = document.querySelector('[data-testid=stMain]'); m.scrollTo({top: m.scrollHeight, behavior: 'instant'}); }")
     mob.pg.wait_for_timeout(200)
-    assert mob.pg.evaluate("() => document.querySelector('.st-key-ui2_nav').getBoundingClientRect().top") == 0
+    assert mob.pg.evaluate("() => document.querySelector('.st-key-ui2_status').getBoundingClientRect().top") == 0      # R6：狀態列貼頂、其下五格導覽不隨頁捲動
+    assert mob.pg.evaluate("() => document.querySelector('.st-key-ui2_nav').getBoundingClientRect().top") == mob.pg.evaluate("() => document.querySelector('.st-key-ui2_status').getBoundingClientRect().bottom")
 
 
 # ════════════════════════════════════════════════════════════════════
@@ -427,7 +453,7 @@ def test_first_screen_margin_160_every_fake_scenario(mob, scenario):
     assert margin >= 160, (scenario, margin)
     assert MV.evaluate(m)["p2_nav_margin_160"] == []
     q4 = [e for e in m["elements"] if e["q"] == "q4"]
-    assert q4 and q4[0]["bottom"] <= 791 and q4[0]["top"] >= m["nav"]["bottom"] - 0.5, q4      # 主 CTA 在導覽之下、首屏內
+    assert q4 and q4[0]["bottom"] <= 791 and q4[0]["top"] >= m["top_nav"]["chrome_bottom"] - 0.5, q4      # 主 CTA 在導覽之下、首屏內
 
 
 @pytest.mark.parametrize("w,h", [(390, 844), (360, 640), (320, 568), (740, 360), (1280, 900), (1440, 900)])
@@ -439,7 +465,8 @@ def test_no_page_horizontal_scroll_and_row1_not_clipped(browser, url, w, h):
             assert ui.pg.evaluate("() => document.documentElement.scrollWidth <= document.documentElement.clientWidth"), (w, pid)
             r = ui.pg.evaluate("""() => { const row = document.querySelector('.ui2-top1'); const b = document.querySelector('.ui2-top1 .ui2-banner');
               const items = [...row.querySelectorAll('[data-ui2-top-item]')];
-              const rr = row.getBoundingClientRect(); const nav = document.querySelector('.st-key-ui2_nav').getBoundingClientRect();
+              const rr = row.getBoundingClientRect();
+              const nav = innerWidth <= 768 ? document.querySelector('.st-key-ui2_nav').getBoundingClientRect() : document.querySelector('.st-key-ui2_status').getBoundingClientRect();   // 頂部固定列底緣（桌機導覽是左欄）
               const t = document.querySelector('.ui2-pagetitle').getBoundingClientRect();
               return {rowClip: row.scrollWidth > row.clientWidth + 1 || row.scrollHeight > row.clientHeight + 1,
                       itemClip: items.some(i => i.scrollWidth > i.clientWidth + 1), bClip: b ? b.scrollWidth > b.clientWidth + 1 : null,
@@ -542,9 +569,10 @@ def _mutate(ui: Ui, css: str):
 
 @pytest.mark.parametrize("name,css,checker", [
     ("導覽改成非 fixed", ".st-key-ui2_nav{position:static !important}", check_layout),
-    ("第二列不可橫向捲動（overflow hidden）", ".st-key-ui2_nav [role=radiogroup]{overflow-x:hidden !important}", check_layout),
+    ("狀態列改成非 fixed", ".st-key-ui2_status{position:static !important}", check_layout),
+    ("手機五格改回橫向捲動", "@media (max-width:768px){.st-key-ui2_nav [role=radiogroup]{overflow-x:auto !important}}", check_layout),
     ("觸控目標縮小", ".st-key-ui2_nav [role=radiogroup]>label{height:30px !important}", check_layout),
-    ("拔掉選中底線", ".st-key-ui2_nav [role=radiogroup]>label{border-bottom-width:0 !important}", check_selected_not_color_only),
+    ("拔掉選中邊線／底線", ".st-key-ui2_nav [role=radiogroup]>label{border-bottom-width:0 !important;border-left-width:0 !important}", check_selected_not_color_only),
     ("拔掉選中粗體", ".st-key-ui2_nav [role=radiogroup]>label{font-weight:400 !important}", check_selected_not_color_only),
     ("拔掉 ● 符號", '.st-key-ui2_nav [role=radiogroup]>label p::before{content:"" !important}', check_selected_not_color_only),
 ])
@@ -554,10 +582,10 @@ def test_teeth_layout_and_selected_state(mob, name, css, checker):
     assert checker(mob), f"沒抓到：{name}"
 
 
-def test_teeth_last_item_unreachable_when_container_cannot_scroll(narrow):
+def test_teeth_last_item_unreachable_when_cells_do_not_shrink(narrow):
     assert check_last_item_reachable_by_touch_and_keyboard(narrow) == []
-    _mutate(narrow, ".st-key-ui2_nav [role=radiogroup]{overflow-x:hidden !important}")
-    assert check_last_item_reachable_by_touch_and_keyboard(narrow), "容器不可捲動時第 5 項應判為不可達"
+    _mutate(narrow, "@media (max-width:768px){.st-key-ui2_nav [role=radiogroup]>label{flex:0 0 auto !important;padding:0 14px !important}.st-key-ui2_nav [role=radiogroup]>label p{white-space:nowrap !important}}")
+    assert check_last_item_reachable_by_touch_and_keyboard(narrow) or check_layout(narrow), "五格不縮時應被判紅（超出視窗或溢出）"
 
 
 def test_teeth_inert_residue_is_detected(mob):
@@ -636,7 +664,7 @@ def check_first_tab_stop_focus_ring(ui: Ui) -> list[str]:
       const c = getComputedStyle(a); return {on: true, st: c.outlineStyle, w: c.outlineWidth, col: c.outlineColor, off: c.outlineOffset}; }""")
     if not r["on"]:
         return ["第一次 Tab 不在 stMain（Streamlit 結構改變？請重新確認第一個停駐點）"]
-    if r["st"] != "solid" or r["w"] != "2px" or r["col"] != "rgb(230, 237, 243)" or r["off"] != "-2px":
+    if r["st"] != "solid" or r["w"] != "2px" or r["col"] != "rgb(23, 43, 69)" or r["off"] != "-2px":
         return [f"stMain 焦點框不符：{r}"]
     return []
 

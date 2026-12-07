@@ -66,19 +66,19 @@ THRESHOLDS: list[dict[str, str]] = [
              "的元素底緣 ≤ 可用高：手機 = 844 − 底部導覽 53 = 791px；桌機 = 900px。",
      "source": "Freeze §16 視窗說明＋§0.1.6-2、Gate §3、Wireframes §0.4／§1／§8（px 數值出自 Freeze §16『可用高約 791px』）"},
     {"id": "first_screen_above_nav",
-     "rule": "（DEC-146 頂部兩列導覽；取代舊『不與 ☰ 相交／桌機不入左 rail』）第一屏元素：手機底緣 ≤ 底部保留線（844 − 53 = 791）；"
-             "手機與桌機頂緣 ≥ 頂部導覽底緣（不被固定在頂端的兩列導覽遮住）；主 CTA（q4）因此必在導覽之下、首屏之內＝可操作。",
+     "rule": "（R6-UI-S1；沿用 DEC-146 的判定意圖）第一屏元素：手機底緣 ≤ 底部保留線（844 − 53 = 791）；"
+             "手機與桌機頂緣 ≥ 頂部固定列底緣（手機＝狀態列＋五格導覽；桌機＝狀態列；左欄另由 nav_fixed_five_top 判內容左緣）；主 CTA（q4）因此必在固定列之下、首屏之內＝可操作。",
      "source": "Wireframes §0.4（W-1）／Freeze §16；DEC-134（底部保留帶）；DEC-146（頂部兩列）"},
     {"id": "no_horizontal_scroll",
      "rule": "document／stMain 的 scrollWidth ≤ clientWidth（無水平捲動）；第一屏區塊內容不被橫向裁切；"
              "頂部第一列（Active Sheet｜模式標示｜帳號）不被裁切（scrollWidth ≤ clientWidth 且 scrollHeight ≤ clientHeight）。",
      "source": "Gate §3（Mobile-first）、Audit Checklist 手機項（客戶 (5)-9）；DEC-146（第一列併入標示，不得截斷）"},
     {"id": "nav_fixed_five_top",
-     "rule": "（DEC-146；取代舊 nav_fixed_four）導覽恰 5 項（📊 市場／🎯 標的／💼 持股／👤 我的／🗂 資料）；全 DOM 恰 1 個頁面 radiogroup；恰一項為當前頁。"
-             "手機與桌機同一份 DOM：fixed 於視窗頂端（top≈0、left≈0、寬＝視窗寬）、五項同一列、觸控目標高 ≥44px、"
-             "⛔ ☰／遮罩／Drawer／左 rail／視窗底部固定主導覽。桌機＝五項全可見、無需捲動；"
-             "手機＝第二列在自身容器內橫向捲動（overflow-x:auto/scroll），捲到最右後第 5 項（🗂 資料）完整進入視窗。",
-     "source": "DEC-146（客戶核准頂部兩列五頁）；Wireframes §0.4／§7 W-1；NEWUI2_TOP_FIVE_APPROVED_VISUAL_AND_SAFETY_GATE §2／§4"},
+     "rule": "（R6-UI-S1；取代 DEC-146 頂部兩列）導覽恰 5 項（頁名字面沿用現行 PAGE_LABELS；S2 才改名）；全 DOM 恰 1 個頁面 radiogroup；恰一項為當前頁；觸控目標高 ≥44px；"
+             "⛔ ☰／遮罩／Drawer／視窗底部固定主導覽。桌機＝左側固定導覽（頂／左／底貼齊視窗、寬 200 或收合 64）、五項同一直欄全可見、"
+             "內容左緣不被左欄遮住、狀態列緊接左欄右側頂端；手機＝狀態列在最上、五格導覽緊接其下貼齊左右、等寬同一列、"
+             "**無橫向捲動**（overflow-x 非 auto/scroll、scrollWidth≤clientWidth、五格全在視窗內；320px 可用）。",
+     "source": "客戶核准 #1199 c7471280909（①左側固定可收合導覽、②手機五格無橫捲 320px）＋c7471691237（F=A 跟隨式守衛更新）；Active Contract §14；取代 DEC-146"},
     {"id": "nav_current_marked_not_by_color_only",
      "rule": "當前頁除顏色外另有符號（`● ` 前綴 pseudo-element）與原生 radio `checked` 狀態。",
      "source": "Freeze §4.1（顏色不是唯一載體）"},
@@ -192,6 +192,7 @@ def evaluate(m: dict) -> dict[str, list[str]]:
     mobile = vw <= MOBILE_MAX_W
     nav = m["nav"]
     limit = (vh - NAV_MOBILE_H) if mobile else vh
+    cb = (m.get("top_nav") or {}).get("chrome_bottom")      # R6-UI-S1：頂部固定 chrome 底緣（手機＝五格導覽底緣；桌機＝狀態列底緣）
     line = _nav_line(m)
     present = {e["q"] for e in m["elements"]}
     for q in (HOLD_FIRST_SCREEN_QS if m.get("page") == "p4_hold" else FIRST_SCREEN_QS):
@@ -203,8 +204,8 @@ def evaluate(m: dict) -> dict[str, list[str]]:
                 f"{e['q']}（{e['text'][:12]}）底緣 y={e['bottom']:.0f} > 可用高 {limit}")
         if mobile and line is not None and e["bottom"] > line + 0.5:
             out["first_screen_above_nav"].append(f"{e['q']} 底緣 {e['bottom']:.0f} > 底部保留線 {line:.0f}")
-        if nav.get("bottom") is not None and e["top"] < nav["bottom"] - 0.5:     # DEC-146：頂部導覽不得遮住第一屏（含主 CTA）
-            out["first_screen_above_nav"].append(f"{e['q']} 頂緣 {e['top']:.0f} < 頂部導覽底緣 {nav['bottom']:.0f}（被導覽遮住）")
+        if cb is not None and e["top"] < cb - 0.5:     # R6-UI-S1：頂部固定 chrome（手機＝狀態列＋五格導覽；桌機＝狀態列）不得遮住第一屏（含主 CTA）
+            out["first_screen_above_nav"].append(f"{e['q']} 頂緣 {e['top']:.0f} < 頂部固定列底緣 {cb:.0f}（被遮住）")
     h = m["hscroll"]
     for k in ("doc", "main"):
         if h[k]["scrollWidth"] > h[k]["clientWidth"] + 0.5:
@@ -230,23 +231,43 @@ def evaluate(m: dict) -> dict[str, list[str]]:
             out["nav_fixed_five_top"].append(f"視窗底部出現 {tn['bottom_fixed_navs']} 個固定主導覽（導覽只在頂部）")
         if tn.get("drawer_dom", 0):
             out["nav_fixed_five_top"].append(f"殘留 ☰／遮罩／Drawer DOM {tn['drawer_dom']} 個（DEC-146 不留 Drawer）")
-        if tn.get("rail_padding"):
-            out["nav_fixed_five_top"].append("內容仍為左 rail 讓位（padding-left）")
-        if not (abs(nav.get("top") or 0) <= 1 and abs(nav.get("left") or 0) <= 1 and abs((nav.get("width") or 0) - vw) <= 1):
-            out["nav_fixed_five_top"].append(f"導覽未貼齊視窗頂端左右：top={nav.get('top')} left={nav.get('left')} width={nav.get('width')}")
+        if not nav.get("width") or not nav.get("height"):
+            out["nav_fixed_five_top"].append("導覽未取得尺寸量測")
         g = tn.get("group") or {}
+        st_ = tn.get("status") or {}
         if not g:
-            out["nav_fixed_five_top"].append("缺第二列容器量測")
+            out["nav_fixed_five_top"].append("缺導覽 radiogroup 容器量測")
         elif mobile:
-            if g.get("overflow_x") not in ("auto", "scroll"):
-                out["nav_fixed_five_top"].append(f"手機第二列不是自身容器內橫向捲動（overflow-x={g.get('overflow_x')!r}）")
-            if g.get("last_right_after_scroll") is None or g["last_right_after_scroll"] > vw + 0.5 or g.get("last_left_after_scroll", 0) < -0.5:
-                out["nav_fixed_five_top"].append(f"手機捲到最右後第 5 項未完整進入視窗：{g.get('last_left_after_scroll')}～{g.get('last_right_after_scroll')}")
+            # 手機：狀態列在最上（top≈0、寬＝視窗）；五格導覽緊接其下、貼齊左右、等寬、**無橫向捲動**（客戶核准②；320px 可用）
+            if not (abs(nav.get("left") or 0) <= 1 and abs((nav.get("width") or 0) - vw) <= 1
+                    and abs((nav.get("top") or 0) - (st_.get("bottom") or -99)) <= 1):
+                out["nav_fixed_five_top"].append(f"手機導覽未緊接狀態列下方並貼齊左右：top={nav.get('top')} left={nav.get('left')} width={nav.get('width')} status_bottom={st_.get('bottom')}")
+            if g.get("overflow_x") in ("auto", "scroll"):
+                out["nav_fixed_five_top"].append(f"手機導覽不得橫向捲動（overflow-x={g.get('overflow_x')!r}）")
+            if g.get("scroll_w", 0) > g.get("client_w", 0) + 0.5:
+                out["nav_fixed_five_top"].append(f"手機五格超出容器（scrollWidth {g.get('scroll_w')} > clientWidth {g.get('client_w')}）")
+            if any(r_ > vw + 0.5 for r_ in nav.get("label_rights", [])) or any(l_ < -0.5 for l_ in nav["label_lefts"]):
+                out["nav_fixed_five_top"].append("手機五格未全部在視窗內")
+            ws = [round(r_ - l_) for l_, r_ in zip(nav["label_lefts"], nav.get("label_rights", []))]
+            if ws and max(ws) - min(ws) > 2:
+                out["nav_fixed_five_top"].append(f"手機五格不等寬：{ws}")
         else:
-            if g.get("scroll_w", 0) > g.get("client_w", 0) + 0.5 or g.get("last_right", 1e9) > vw + 0.5:
+            # 桌機：左側固定導覽（頂／左／底貼齊視窗、寬 64 或 200）、五項同一直欄全可見；內容不被左欄遮住；狀態列在左欄右側
+            if not (abs(nav.get("top") or 0) <= 1 and abs(nav.get("left") or 0) <= 1 and abs((nav.get("height") or 0) - vh) <= 1
+                    and round(nav.get("width") or 0) in (64, 200)):
+                out["nav_fixed_five_top"].append(f"桌機導覽不是左側固定欄：top={nav.get('top')} left={nav.get('left')} width={nav.get('width')} height={nav.get('height')}")
+            if g.get("scroll_h", 0) > g.get("client_h", 0) + 0.5 or any(t_ + 44 > vh + 0.5 for t_ in nav["label_tops"]):
                 out["nav_fixed_five_top"].append("桌機五項未全部可見（需捲動或超出視窗）")
-    if len({round(t) for t in nav["label_tops"]}) != 1:
+            if tn.get("content_left") is not None and tn["content_left"] < (nav.get("right") or 0) - 0.5:
+                out["nav_fixed_five_top"].append(f"內容左緣 {tn['content_left']:.0f} 被左欄（右緣 {nav.get('right')}）遮住")
+            if not (st_ and abs((st_.get("left") or 0) - (nav.get("right") or 0)) <= 1 and abs(st_.get("top") or 0) <= 1):
+                out["nav_fixed_five_top"].append(f"桌機狀態列未緊接左欄右側頂端：{st_}")
+    if not mobile and len({round(t) for t in nav["label_lefts"]}) != 1:
+        out["nav_fixed_five_top"].append("桌機五項應在同一直欄")
+    if mobile and len({round(t) for t in nav["label_tops"]}) != 1:
         out["nav_fixed_five_top"].append("五項應在同一列")
+    if not mobile and len({round(t) for t in nav["label_tops"]}) != 5:
+        out["nav_fixed_five_top"].append("桌機五項應各占一列（垂直排列）")
     if any(h_ < NAV_TOUCH_MIN_PX - 0.5 for h_ in nav.get("label_heights", [])):
         out["nav_fixed_five_top"].append(f"導覽觸控目標高 {nav.get('label_heights')} < {NAV_TOUCH_MIN_PX}px")
     if nav["checked_count"] != 1:
@@ -285,8 +306,8 @@ def evaluate(m: dict) -> dict[str, list[str]]:
         out["no_title_overlap"].append("標題與 banner 重疊")
     if t["qa_top"] is not None and t["qa_top"] < t["bottom"] - 0.5:
         out["no_title_overlap"].append("標題與第一屏區塊重疊")
-    if nav.get("bottom") is not None and t["top"] is not None and t["top"] < nav["bottom"] - 0.5:
-        out["no_title_overlap"].append(f"標題頂緣 {t['top']:.0f} 被頂部導覽（底緣 {nav['bottom']:.0f}）遮住")
+    if cb is not None and t["top"] is not None and t["top"] < cb - 0.5:
+        out["no_title_overlap"].append(f"標題頂緣 {t['top']:.0f} 被頂部固定列（底緣 {cb:.0f}）遮住")
     _evaluate_p1(m, out)
     _evaluate_p2(m, out)
     _evaluate_h1(m, out)
@@ -827,10 +848,16 @@ _JS = r"""
     const lastL = labels[labels.length - 1]; const gs = getComputedStyle(grpEl);
     const before = grpEl.scrollLeft; const lr0 = R(lastL);
     grpEl.scrollLeft = grpEl.scrollWidth; const lr1 = R(lastL); grpEl.scrollLeft = before;      // 量完還原
-    topGroup = {overflow_x: gs.overflowX, scroll_w: grpEl.scrollWidth, client_w: grpEl.clientWidth, last_right: lr0.right,
+    topGroup = {overflow_x: gs.overflowX, scroll_w: grpEl.scrollWidth, client_w: grpEl.clientWidth, scroll_h: grpEl.scrollHeight, client_h: grpEl.clientHeight, last_right: lr0.right,
                 last_left_after_scroll: lr1.left, last_right_after_scroll: lr1.right};
   }
   const row1El = document.querySelector('.ui2-top1');
+  // R6-UI-S1：狀態列（頂端）與「頂部固定 chrome 底緣」＝手機：導覽（狀態列之下的五格）底緣；桌機：狀態列底緣（導覽是左欄，不佔頂部）
+  const statusEl = document.querySelector('.st-key-ui2_status');
+  const statusR = statusEl ? R(statusEl) : null;
+  const chromeBottom = innerWidth <= 768 ? (nr ? nr.bottom : null) : (statusR ? statusR.bottom : null);
+  const bcL = document.querySelector('.block-container');
+  const contentLeft = bcL ? R(bcL).left + parseFloat(getComputedStyle(bcL).paddingLeft) : null;
   const elements = [...document.querySelectorAll('[data-ui2-q]')].map(e => ({q: e.dataset.ui2Q, text: e.innerText.replace(/\s+/g,' ').trim(), ...R(e)}));
   const qa = document.querySelector('.ui2-m-l1') || document.querySelector('.ui2-qa');
   const title = document.querySelector('.ui2-pagetitle');
@@ -938,11 +965,12 @@ _JS = r"""
     snapshot_labels: snap,
     top_nav: {page_radiogroups: pageGroups.length, bottom_fixed_navs: bottomFixed, group: topGroup,
       drawer_dom: document.querySelectorAll('.ui2-dr-toggle, .ui2-dr-btn, .ui2-dr-scrim, .ui2-dr-wrap').length,
-      rail_padding: parseFloat(getComputedStyle(document.querySelector('.block-container')).paddingLeft) > 150},
+      rail_padding: false, status: statusR, chrome_bottom: chromeBottom, content_left: contentLeft,
+      status_bottom_fixed: statusEl ? getComputedStyle(statusEl).position === 'fixed' : false},
     nav: nr && {...nr, position: getComputedStyle(nav).position, visibility: getComputedStyle(nav).visibility,
       labels: labels.map(l => l.textContent.trim()),
       label_tops: labels.map(l => l.getBoundingClientRect().top), label_lefts: labels.map(l => l.getBoundingClientRect().left),
-      label_heights: labels.map(l => l.getBoundingClientRect().height),
+      label_heights: labels.map(l => l.getBoundingClientRect().height), label_rights: labels.map(l => l.getBoundingClientRect().right),
       checked_count: labels.filter(l => l.querySelector('input').checked).length, checked_index: checkedIdx,
       marker_contents: labels.map(l => { const p = l.querySelector('p'); return p ? getComputedStyle(p, '::before').content : ''; })},
     elements,

@@ -129,6 +129,8 @@ CSS = """
 .stApp:has(.st-key-ui2_nav_collapsed input:checked) .st-key-ui2_nav [role="radiogroup"]>label p::first-letter{font-size:1.3rem;line-height:1.2}
 .stApp:has(.st-key-ui2_nav_collapsed input:checked) .st-key-ui2_nav [role="radiogroup"]>label p::before{content:none !important}
 .stApp:has(.st-key-ui2_nav_collapsed input:checked) .st-key-ui2_navtools label p{font-size:0}
+/* 狀態列 container 是第二個 fixed 容器：其 0 高的外層包裝在 Streamlit 的 1rem 元素間距上再多佔 1rem（導覽那個已由下方 -2rem 扣掉）→ 以負 margin 扣回 */
+*:has(>.st-key-ui2_status){margin-top:-1rem !important}
 .block-container{padding-top:calc(var(--ui2-nav-h) + .25rem - 2rem) !important;padding-left:calc(var(--ui2-rail-w) + 1.5rem) !important}
 @media (max-width:768px){
   :root{--ui2-status-h:40px;--ui2-nav-h:85px;--ui2-rail-w:0px}

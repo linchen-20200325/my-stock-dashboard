@@ -388,16 +388,18 @@ def test_first_screen_has_the_four_questions_in_order(page):
 
 
 def _good_mobile() -> dict:
-    """DEC-146 手機頂部兩列導覽（真實量測形狀：fixed 貼齊頂端左右、第一列兩行 40px＋第二列 44px＋邊線＝導覽底緣 85；底部保留線 791）。"""
+    """R6-UI-S1 手機導覽（真實量測形狀：狀態列 fixed 貼頂 40px；其下五格導覽 45px＝底緣 85、貼齊左右、等寬、無橫捲；底部保留線 791）。"""
     return {
         "viewport": {"w": 390, "h": 844},
-        "nav": {"top": 0.0, "bottom": 85.0, "left": 0.0, "right": 390.0, "width": 390.0, "position": "fixed", "visibility": "visible",
+        "nav": {"top": 40.0, "bottom": 85.0, "left": 0.0, "right": 390.0, "width": 390.0, "height": 45.0, "position": "fixed", "visibility": "visible",
                 "labels": list(MV.NAV_LABELS), "label_tops": [40.0] * 5, "label_lefts": [0.0, 78.0, 156.0, 234.0, 312.0],
-                "label_heights": [44.0] * 5,
+                "label_rights": [78.0, 156.0, 234.0, 312.0, 390.0], "label_heights": [44.0] * 5,
                 "checked_count": 1, "checked_index": 0, "marker_contents": ['"● "', '""', '""', '""', '""']},
         "top_nav": {"page_radiogroups": 1, "bottom_fixed_navs": 0, "drawer_dom": 0, "rail_padding": False,
-                    "group": {"overflow_x": "auto", "scroll_w": 400.0, "client_w": 390.0, "last_right": 400.0,
-                              "last_left_after_scroll": 322.0, "last_right_after_scroll": 390.0}},
+                    "status": {"top": 0.0, "bottom": 40.0, "left": 0.0, "right": 390.0, "width": 390.0, "height": 40.0},
+                    "chrome_bottom": 85.0, "content_left": 14.0, "status_bottom_fixed": True,
+                    "group": {"overflow_x": "hidden", "scroll_w": 390.0, "client_w": 390.0, "scroll_h": 44.0, "client_h": 44.0, "last_right": 390.0,
+                              "last_left_after_scroll": 312.0, "last_right_after_scroll": 390.0}},
         "elements": [{"q": q, "text": q, "top": 130.0 + i * 60, "bottom": 180.0 + i * 60, "left": 14.0, "right": 376.0,
                       "height": 50.0, "width": 362.0} for i, q in enumerate(MV.FIRST_SCREEN_QS)],
         "hscroll": {"doc": {"scrollWidth": 390, "clientWidth": 390}, "main": {"scrollWidth": 390, "clientWidth": 390},
@@ -408,18 +410,21 @@ def _good_mobile() -> dict:
 
 
 def _good_desktop() -> dict:
+    """R6-UI-S1 桌機：左側固定導覽 200px（頂／左／底貼齊）、五項同一直欄、狀態列 28px 緊接其右、內容左緣 224。"""
     m = _good_mobile()
     m["viewport"] = {"w": 1440, "h": 900}
-    m["nav"].update(top=0.0, bottom=73.0, left=0.0, right=1440.0, width=1440.0, label_tops=[29.0] * 5,
-                    label_lefts=[0.0, 288.0, 576.0, 864.0, 1152.0])
-    m["top_nav"]["group"] = {"overflow_x": "auto", "scroll_w": 1440.0, "client_w": 1440.0, "last_right": 1440.0,
-                             "last_left_after_scroll": 1152.0, "last_right_after_scroll": 1440.0}
-    m["title"] = {"top": 81.0, "bottom": 111.0, "banner_bottom": 22.0, "qa_top": 115.0}
+    m["nav"].update(top=0.0, bottom=900.0, left=0.0, right=200.0, width=200.0, height=900.0, label_tops=[8.0, 52.0, 96.0, 140.0, 184.0],
+                    label_lefts=[0.0] * 5, label_rights=[200.0] * 5)
+    m["top_nav"].update(status={"top": 0.0, "bottom": 28.0, "left": 200.0, "right": 1440.0, "width": 1240.0, "height": 28.0},
+                        chrome_bottom=28.0, content_left=224.0)
+    m["top_nav"]["group"] = {"overflow_x": "visible", "scroll_w": 200.0, "client_w": 200.0, "scroll_h": 228.0, "client_h": 228.0,
+                             "last_right": 200.0, "last_left_after_scroll": 0.0, "last_right_after_scroll": 200.0}
+    m["title"] = {"top": 52.0, "bottom": 82.0, "banner_bottom": 22.0, "qa_top": 90.0}
     for i, e in enumerate(m["elements"]):
-        e.update(top=120.0 + i * 60, bottom=170.0 + i * 60, left=200.0)
+        e.update(top=120.0 + i * 60, bottom=170.0 + i * 60, left=224.0)
     m["hscroll"] = {"doc": {"scrollWidth": 1440, "clientWidth": 1440}, "main": {"scrollWidth": 1440, "clientWidth": 1440},
                     "qa_clipped": False, "top1_clipped": False}
-    m["last_content"] = {"bottom": 880.0, "left": 200.0}
+    m["last_content"] = {"bottom": 880.0, "left": 224.0}
     return m
 
 
@@ -458,32 +463,38 @@ def test_evaluator_has_teeth_horizontal_scroll():
 
 
 def test_evaluator_has_teeth_top_five_nav():
-    """DEC-146（取代 `test_evaluator_has_teeth_nav_not_bottom_fixed`／`..._fifth_page`；需求由左 Drawer／rail 四頁改頂部五頁）：
-    等價或更嚴——仍鎖：導覽非 fixed、底部固定主導覽、雙主導覽、桌機未同列、缺量測鍵、checked≠1、項目數；
-    新增鎖：未貼齊頂端左右、☰／Drawer／左 rail 殘留、觸控目標過小、手機第二列不可捲或第 5 項不可達、桌機五項未全可見。
-    不再覆蓋的舊斷言（Drawer 不存在）：收合態在視窗外且 hidden、☰ (0,0) 44×44、四項垂直排列。"""
+    """R6-UI-S1（取代 DEC-146 頂部兩列的 teeth；客戶核准 c7471280909／c7471691237 F=A 跟隨式更新）：
+    沿用：導覽非 fixed、底部固定主導覽、雙主導覽、缺量測鍵、checked≠1、項目數、觸控目標過小、☰／Drawer 殘留、遮住第一屏（含主 CTA）。
+    新增：手機導覽未緊接狀態列／未貼齊左右、手機可橫捲（不准）、手機超出視窗／不等寬、桌機非左側固定欄、內容被左欄遮住、桌機五項非同一直欄／需捲動。
+    不再覆蓋（需求改變）：手機第二列『必須可橫捲、捲到最右第 5 項可達』、桌機五項同一橫列、『左 rail 讓位殘留』。"""
     K = "nav_fixed_five_top"
     assert K in _mut(_good_mobile, lambda m: m["nav"].update(position="static"))
     assert K in _mut(_good_mobile, lambda m: m["top_nav"].update(bottom_fixed_navs=1))               # 導覽放回底部
     assert K in _mut(_good_mobile, lambda m: m["top_nav"].update(page_radiogroups=2))                # 雙主導覽
     assert K in _mut(_good_mobile, lambda m: m["top_nav"].update(drawer_dom=1))                      # ☰／Drawer 殘留
-    assert K in _mut(_good_mobile, lambda m: m["top_nav"].update(rail_padding=True))                 # 左 rail 讓位殘留
-    assert K in _mut(_good_mobile, lambda m: m["nav"].update(top=12.0))                              # 未貼齊頂端
+    assert K in _mut(_good_mobile, lambda m: m["nav"].update(top=12.0))                              # 手機導覽未緊接狀態列
     assert K in _mut(_good_mobile, lambda m: m["nav"].update(width=300.0))                           # 未貼齊左右
     assert K in _mut(_good_mobile, lambda m: m["nav"].update(label_tops=[40.0, 40.0, 88.0, 88.0, 88.0]))   # 五項不同列
     assert K in _mut(_good_mobile, lambda m: m["nav"].update(label_heights=[44.0, 44.0, 30.0, 44.0, 44.0]))  # 觸控目標過小
-    assert K in _mut(_good_mobile, lambda m: m["top_nav"]["group"].update(overflow_x="hidden"))      # 手機第二列不可捲
-    assert K in _mut(_good_mobile, lambda m: m["top_nav"]["group"].update(last_right_after_scroll=470.0))  # 第 5 項捲到底仍不可達
-    assert K in _mut(_good_mobile, lambda m: m["top_nav"]["group"].update(last_left_after_scroll=-20.0))
-    assert K in _mut(_good_desktop, lambda m: m["top_nav"]["group"].update(scroll_w=1700.0))         # 桌機需捲動＝五項未全可見
-    assert K in _mut(_good_desktop, lambda m: m["top_nav"]["group"].update(last_right=1500.0))
+    assert K in _mut(_good_mobile, lambda m: m["top_nav"]["group"].update(overflow_x="auto"))        # 手機導覽可橫捲（R6 禁止）
+    assert K in _mut(_good_mobile, lambda m: m["top_nav"]["group"].update(scroll_w=470.0))           # 五格超出容器
+    assert K in _mut(_good_mobile, lambda m: m["nav"].update(label_rights=[78.0, 156.0, 234.0, 312.0, 470.0]))   # 第 5 項超出視窗
+    assert K in _mut(_good_mobile, lambda m: m["nav"].update(label_rights=[60.0, 156.0, 234.0, 312.0, 390.0]))   # 不等寬
+    assert K in _mut(_good_desktop, lambda m: m["nav"].update(position="static"))
+    assert K in _mut(_good_desktop, lambda m: m["nav"].update(width=1440.0, right=1440.0))           # 桌機不是左側固定欄
+    assert K in _mut(_good_desktop, lambda m: m["nav"].update(height=300.0))                         # 非頂到底
+    assert K in _mut(_good_desktop, lambda m: m["top_nav"].update(content_left=150.0))               # 內容被左欄遮住
+    assert K in _mut(_good_desktop, lambda m: m["top_nav"]["status"].update(left=0.0))               # 狀態列未讓出左欄
+    assert K in _mut(_good_desktop, lambda m: m["nav"].update(label_lefts=[0.0, 40.0, 0.0, 0.0, 0.0]))   # 非同一直欄
+    assert K in _mut(_good_desktop, lambda m: m["nav"].update(label_tops=[8.0] * 5))                 # 桌機五項擠同一橫列
+    assert K in _mut(_good_desktop, lambda m: m["top_nav"]["group"].update(scroll_h=400.0))          # 桌機需捲動＝五項未全可見
     assert K in _mut(_good_mobile, lambda m: m.pop("top_nav"))                                       # 缺量測鍵＝紅
     assert K in _mut(_good_mobile, lambda m: m["nav"]["labels"].append("⚙ 設定"))                    # 第六頁
     assert K in _mut(_good_mobile, lambda m: m["nav"]["labels"].pop())                               # 少一頁
     assert K in _mut(_good_mobile, lambda m: m["nav"].update(checked_count=2))
-    # 頂部導覽遮住第一屏（含主 CTA）
+    # 頂部固定列遮住第一屏（含主 CTA）
     assert "first_screen_above_nav" in _mut(_good_mobile, lambda m: m["elements"][3].update(top=60.0))
-    assert "first_screen_above_nav" in _mut(_good_desktop, lambda m: m["elements"][0].update(top=40.0))
+    assert "first_screen_above_nav" in _mut(_good_desktop, lambda m: m["elements"][0].update(top=20.0))
     assert "first_screen_above_nav" in _mut(_good_mobile, lambda m: m["elements"][3].update(bottom=800.0))
 
 
@@ -537,7 +548,7 @@ def test_evaluator_has_teeth_title_overlap():
     assert "no_title_overlap" in _mut(_good_mobile, lambda m: m["title"].update(top=40.0))
     assert "no_title_overlap" in _mut(_good_mobile, lambda m: m["title"].update(qa_top=80.0))
     assert "no_title_overlap" in _mut(_good_mobile, lambda m: m["title"].update(top=60.0, banner_bottom=30.0))   # 標題被頂部導覽（底緣 85）遮住
-    assert "no_title_overlap" in _mut(_good_desktop, lambda m: m["title"].update(top=50.0, banner_bottom=22.0))
+    assert "no_title_overlap" in _mut(_good_desktop, lambda m: m["title"].update(top=20.0, banner_bottom=10.0))     # 標題被桌機狀態列（底緣 28）遮住
 
 
 # ════════════════════════════════════════════════════════════════════
