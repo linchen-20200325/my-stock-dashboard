@@ -141,7 +141,8 @@ class TestEndToEndReal:
         # 每一列：計數 None ⇒ 無法判定，不是 0
         assert a.rows and all(c.value is None and c.text == TEXT_RISK_CAP_UNDETERMINABLE
                               for r in a.rows for c in r.cells)
-        assert a.rows[0].source == SV.R2_INVENTORY_RELPATH and a.rows[0].as_of == "2026-12-07"
+        # 逐列來源／資料日不得由頁級 provenance（R2 路徑／量測日）頂替（見 test_four_axis_vm_row_provenance.py）
+        assert a.rows[0].source is None and a.rows[0].as_of is None
 
     def test_axis2_always_fail_closed_scope_carried(self):
         a = _axis(self.vm, H.AXIS_CORRECTNESS)
