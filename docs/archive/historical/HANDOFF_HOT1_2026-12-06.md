@@ -506,3 +506,9 @@ user 沒指派、沒有實際 bug／測試錯誤 → **停手等指令**。
 <!-- ARCHIVE_VERBATIM:BEGIN src=docs/HANDOFF.md base=ed8ed105 id=w8-handoff-l30 lines=30 sha256=e9041e2a3dff921bcbacf3fce1ac0bfb943932f448c432cfeed5a784b22486f9 -->
 - **下一個唯一安全接手點**：重做 LIVE GitHub Verification Gate，再依 #1199 最新有效派工續行；C1 目前在做 #1428（REPL-4＋R7＋C-SYNC-1207D＋C-1428-FIX；文件取代專項，GPT c7473882310／c7477857810／c7480714433；R7 c7479212103），之後待命，恢復＝在途產品 PR（#1429／#1430／#1431 等）合併後 HANDOFF 取代同步；本檔不指定產品施工項。（本行改動前原文逐字存於 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w4-handoff-l30`，sha256 `cb35119a0fa335e72ae8f454c258f4d65a3cd23e060109663547f4abe694bf2a`）
 <!-- ARCHIVE_VERBATIM:END id=w8-handoff-l30 -->
+
+## 2026-12-07 追加搬入（C-BL-1435-NIT＋C-BL-4AX-PRODUCER-GATE；base c422c0b0）
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/BACKLOG.md base=c422c0b0 id=w9-backlog-l3650 lines=3650 sha256=337ac919b140a692ed0265ebc561e0973c8f3694651814d34575d72970099f72 -->
+| **R7-RETURN-KEYS-1426** | 客戶核准（c7480537551 ②）：僅 `ui2_ret_origin`、`ui2_keep_kbar_days`、`ui2_keep_target_mode`、`ui2_keep_lookup_text` 四個具名 session 鍵（D 須對照實碼逐鍵確認；不允許前綴白名單）；`ALLOWED_UI2_WRITES` 與 `session_write_log==[]` 第二斷言之限定 amendment，其餘守衛不放寬。#1426 設計稿已合併；**實作與驗收未完成**。 | **核准待實作** | P1／D／O／G | 同身分同 session、不入網址／持久化／log／外送／共享快取、登出／撤權／身份切換清除；真殼與合成負控；任何額外鍵或非法值負控必紅 |
+<!-- ARCHIVE_VERBATIM:END id=w9-backlog-l3650 -->
