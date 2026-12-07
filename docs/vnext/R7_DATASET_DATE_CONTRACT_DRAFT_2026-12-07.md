@@ -28,7 +28,7 @@
 | as_of 口徑 | 最後一列 `Date`（`rows[-1]`）；與 `fetched_at`（UTC，抓取時間，非發布時間）分離；讀取層驗 `as_of==最後列`、`as_of_after_fetch_day`（FACT `official_twse_cache_fact_service:REASON_AS_OF_MISMATCH/REASON_AS_OF_AFTER_FETCH`） | 同（producer `meta["as_of"]`） |
 | 讀取層（fact） | **有** `official_twse_cache_fact_service.get_official_close_fact` | **無**（grep `mi5mins` 非 tests 僅 producer＋3 個 scripts：`update_official_twse_cache.py`、`publish_data_pr.py`、`merge_official_twse_data_pr.py`）。未經第二組驗證 |
 | 休市判斷 | 解析層：週末拒絕、**平日國定假日無法判**；休市表由 `twse_holiday_fetcher`（官方 holidaySchedule，Date 亦 7 碼民國；檔頭自述沙箱未拿到真實回應＝**格式 INFERENCE**）轉 `CalendarSets` | 同 |
-| 授權 | NOTICE：OGDL 第1版；NOTICE 自述「取得合法性與排程授權 NV／HOLD」；DEC-231 客戶就 11672／11755 取得權利授權、**不外推**（FACT docs/DECISIONS.md DEC-231） | 11755 NOTICE 節缺＝producer fail-closed `notice_unverified`（FACT） |
+| 授權 | NOTICE：OGDL 第1版；NOTICE 自述「取得合法性與排程授權 NV／HOLD」；DEC-231 客戶就 11672／11755 取得權利授權、**不外推**；DEC-238 另於專案層級涵蓋較寬的 TWSE／TPEx 官方 OpenAPI，逐集條款仍待證（本草稿不將任何資料集升為已核可來源）（FACT docs/DECISIONS.md DEC-231） | 11755 NOTICE 節缺＝producer fail-closed `notice_unverified`（FACT） |
 
 標記：身分、欄名、格式、去重鍵＝FACT（讀碼）。「官方實際發布時點、11755 窗口列數、真實回應是否恆為此形狀」＝NV。
 
@@ -79,4 +79,4 @@
 ## 6. NV 清單
 官方實際發布時點；11755 窗口列數與真實回應形狀；holidaySchedule 真實回應格式（來源檔自述未驗）；repo 無真實快取樣本可驗節奏；授權/排程合法性（NOTICE 自述 NV/HOLD）；「11755 無 consumer/registry」之全稱判斷（grep 見上，未經第二組驗證）。
 
-（本檔即定稿；沙箱路徑已移除）
+（本檔為草稿，非生效規則；沙箱路徑已移除）
