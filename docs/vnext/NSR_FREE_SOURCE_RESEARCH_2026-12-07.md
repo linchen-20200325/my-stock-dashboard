@@ -109,7 +109,9 @@
 
 ## 7. 揭露
 
-- 單組撰寫、未經 G1 權利核證、未經 D1 非作者 QA；不是 QA PASS、不是權利裁定、不是接入授權。
-- FACT-S 條目（FRED 頁／條款摘要）取自搜尋結果摘要，**可能不準**；G1 須回讀原頁。
+- **核證範圍（G1，唯讀、只核證不放行）**：`#1199 c7469916927`（G-NSR-RIGHTS）與 `c7469951347`（G-NSR-RIGHTS-R2，五項差額已落實）。**已核證**：NSR-TDCC 的條款層證據（data.gov.tw 資料集頁＋政府資料開放授權條款第 1 版全文，署名義務 3.2）、TWSE 使用條款對自動化下載之限制、TWSE OpenAPI `swagger.json` 無 ETF 配息／成分端點。**仍為 NV、未核證**：FRED／Federal Reserve／Treasury 之授權條款（本會話與 G1 沙箱皆不可達，FRED 條款摘要僅 FACT-S 搜尋摘要）、TDCC 取得端點站台條款、TPEx／SITCA／投信官網。
+- **本檔不得作為授權依據**：不是權利裁定、不是取得／存放／顯示授權、不是接入授權；FRED／Fed／Treasury 相關內容（NSR-US2Y／YIELD-SPREADS／TIPS）的授權一律 **NV**，不得以本檔引文當條款原文；TDCC 條款層無禁止字句亦不等於可放行（取得端點條款 NV、DEC-231 不涵蓋 TDCC、DG-LIC 逐資料集未登錄）。
+- 本檔經 G1 權利核證與 D1 非作者 QA（D-QA-1388）；以上核證範圍外之內容仍為單組撰寫。
+- FACT-S 條目取自搜尋結果摘要，**可能不準**；後續須回讀原頁。
 - 未改任何 src／tests／workflow／Secrets；未呼叫任何付費服務；未寫 fetcher。
 - 本檔不放行任何 Gate；所有 HOLD 不變。
