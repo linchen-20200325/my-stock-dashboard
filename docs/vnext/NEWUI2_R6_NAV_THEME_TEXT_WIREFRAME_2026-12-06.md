@@ -99,6 +99,8 @@
   - 若**不**縮內距而直接把目標頁名放進現行排版（單行、`flex:1 0 auto`、內距 14px）：390 溢出 29px、375 溢出 44px、360 溢出 59px（`資料與設定` 格寬 112px）→ **會橫捲**；故「只改字、不改排版」不可行（FACT）。
   - 各候選可點區：高 44px，最小寬 64px（320）／72px（360）／78px（390），均 ≥44×44（INFERENCE：符合常見觸控最小尺寸；非本專案已釘死門檻）。
   - 頁面層（document）水平溢出在所有候選／視窗均為 0；現行 360 的 19px 溢出只在導覽容器內（`overflow-x:auto`）。
+  - **候選 G／H 之數字（FACT 僅限作者量測）**：G（320 折 3 行截切 1 格）、H（選中時兩行）為撰寫者單組量測，**D1 於 D-QA-1384 未獨立重現（NV，非判錯）**；現行與候選 F 之數字已由 D1 獨立重做且一致。
+  - **重跑方式（最小片段；不入庫、不改 src）**：以 `MV.start_server(ROOT, script=MV.FAKE_LAUNCHER_REL)`（`tests/ui2_viewport/measure_viewport.py`）起離線 FAKE 夾具；Playwright `is_mobile=True, has_touch=True`、`viewport={390|375|360|320 × 高}`，開 `?ui2_dev=1`、等 `.ui2-qa`；於頁內注入 `<style>` 與替換各 `.st-key-ui2_nav [role=radiogroup]>label p` 文字。候選 F／G／H 共用 CSS：`@media(max-width:768px){.st-key-ui2_nav [role=radiogroup]>label{flex:1 1 0 !important;min-width:0;padding:0 2px !important}.st-key-ui2_nav [role=radiogroup]>label p{white-space:normal !important;text-align:center;line-height:1.15 !important;overflow-wrap:anywhere}}`；頁名＝市場／標的／持有／我的／資料與設定（F 前綴 emoji＋空白；G 為 `emoji<br>名稱` 以 innerHTML 置換；H 無 emoji）。量測：radiogroup `scrollWidth−clientWidth`、`documentElement.scrollWidth−clientWidth`、各 `label` 寬高、`p` 高÷line-height 為行數。
   - **未量／NV**：320 以下、真機（iOS Safari／Android）字型寬度、系統字級放大、`資料與設定` 選中（`● ` 前綴）以外的狀態、深色主題。
   - **未決選項（V13，只列）**：F（保留 emoji、自然折行）／G（emoji 上名下，視覺最整齊但 320 截切）／H（無 emoji）／現行橫滑維持；是否以 320 為最低支援寬。
 - 現行第二列橫滑（容器內捲動）與 ☰ Drawer 都**不是**本目標；Drawer 時代守衛（JS_V4 等）**不得直接刪除**，其轉用依原導航安全 Gate（Active Contract §13.1 #3）。
@@ -189,7 +191,7 @@
 | V12 | 通知設定與稽核入口落點（GOV-B3-D8）、「我的」頁版位 | 未定 |
 | V13 | 手機五格橫向捲動：採「無橫向捲動」（等寬＋可折兩行，候選 F／G／H，量測見 §3.2）或維持現行容器內橫滑；最低支援寬（320／360）；與 DEC-236 取代鏈第 3 列「是否不橫滑＝未定」之判讀 | 建議方案已量測；仍待客戶視覺拍板 |
 
-**內部自決（一般工程細節，實作 PR 揭露、不上客戶待拍板）**：V2 手機五格等寬排版與格內文字處理（78px／格；放不下時用短名或兩行，不得橫滑除非 GPT／AI2 另判）、V10 1280 寬右側 4 欄是否下移與各頁 8／4 欄比例（依既有 viewport 守衛量測）。依據：R6「一般工程細節依本目標自主細化」、Active Contract §13.1 #3。
+**內部自決（一般工程細節，實作 PR 揭露、不上客戶待拍板）**：V2 手機五格等寬排版與格內文字處理（78px／格；放不下時用短名或兩行；**橫滑與否一律由 V13 承接**，不屬本段自決）、V10 1280 寬右側 4 欄是否下移與各頁 8／4 欄比例（依既有 viewport 守衛量測）。依據：R6「一般工程細節依本目標自主細化」、Active Contract §13.1 #3。
 
 ## 8. 施工前須同步處理（實作 PR 才做；現在不動）
 
