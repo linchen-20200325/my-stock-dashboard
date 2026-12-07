@@ -4,9 +4,9 @@
   "feed": "fake",
   "evidence_kind": "fixture-driven, not product evidence",
   "streamlit_version": "1.59.2",
-  "git_sha": "732e561e34c559adbd4712113391604ef77f719c",
-  "source_hash": "7c844225f84ba9ea7e0f83c04be5e44f448f5a21ffa2fb400cda3fe8e3cced3c",
-  "generated_at": "2026-12-07T05:32:47+00:00",
+  "git_sha": "f951f4c58e8cba900f6d82eafc0a6751141b2ee9",
+  "source_hash": "d0ecd86eac726f0410a45fd48f54ec197e1f75c6ba0528f6e9707ffe3c4c8620",
+  "generated_at": "2026-12-07T06:01:08+00:00",
   "playwright_version": "1.65.2",
   "chromium_version": "158.0.8127.36",
   "external_requests": {
