@@ -1,10 +1,12 @@
-"""四軸 payload 存活突變補殺測試（②③ 強制無法判定／bool 當 int／NaN·inf ratio）。
+"""四軸 payload（`four_axis_status_payload.py`）存活突變補殺測試。
 
-⚠️ 誠實註明：突變點為 B1 依 AI2 提供的三個名稱自行設計，**非 O1 原文；O1 原突變未取得**。
-- (a) `_undecided_status` 把 ②③ 的 judgement 強制成 UNDETERMINABLE
-- (b) `_int_or_none` 改成 `isinstance(v, int)`（bool 被當 int）
-- (c) `_ratio_or_none` 放行 NaN／inf
-各測試以「實際改壞→紅→還原→綠」驗證（證據見 PR 描述）。
+出處：**O1 原文（經 AI2 轉貼）** 對 #1400 的三個存活突變點：
+(1) `_undecided_status`：`judgement=JudgementState.UNDETERMINABLE` → `judgement=ax.judgement`
+    —— 缺「非 UNDETERMINABLE 輸入仍一律無法判定」負控；#1403 之後 ②③ 改為軸自述（`ax.judgement`），
+    故負控對齊為：**UndecidedAxis（舊路徑）一律不得以可讀態通過**；有合法輸入的 ②③ 亦不得被壓成 UNDETERMINABLE。
+(2) `_int_or_none`：`type(v) is int` → `isinstance(v, int)` —— 缺 True／False 負控。
+(3) `_ratio_or_none`：去掉 `math.isfinite` —— 缺 NaN／inf 負控。
+各測試以「實際套用突變→紅→還原→綠」驗證（證據見 PR 描述）。
 """
 from __future__ import annotations
 
@@ -116,3 +118,16 @@ def test_finite_ratio_still_passes_through_including_zero():
     d = _plain(dataclasses.replace(h, onebrain=dataclasses.replace(h.onebrain, ratio=0.0)))
     r = _ax(d, "onebrain_completeness")["counts"]["ratio"]
     assert r == 0.0 and r is not None and not math.isnan(r)
+
+
+# ── (1) UndecidedAxis（舊路徑）：非 UNDETERMINABLE 輸入也不得以可讀態通過 ──────────
+def test_undecided_axis_legacy_path_never_readable():
+    from src.compute.health.four_axis_status_payload import _undecided_status
+    for judgement in (None, "ok"):
+        legacy = m.UndecidedAxis("correctness", judgement, (), None)  # type: ignore[arg-type]
+        try:
+            st = _undecided_status("correctness", legacy)
+        except TypeError:
+            continue                                   # fail loud：可接受
+        assert st.judgement is m.UNDETERMINABLE        # 否則必須強制無法判定
+        assert st.counts.complete_count is None and st.items == ()
