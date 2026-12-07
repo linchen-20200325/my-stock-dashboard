@@ -203,7 +203,7 @@ implementation → relevant tests（含真實引擎路徑 regression）→ indep
 
 ### 9.2 Effort 主動提醒（DEC-059）
 
-- 現行規則本文＝**第 18 節**（DEC-084；DEC-061 強制 Effort Check 三題＝18.1 三項判斷）：停手與否一律依第 18 節（不足或必要手動調整才停手；高於所需只建議降級、不停工）；回報格式見 18.3。客戶目前選擇的 Effort 高於下一階段實際所需且已到安全停點時，可主動提醒「可以降低 Effort」，以避免不必要的 token／額度消耗（建議、不停工）。
+- 現行規則本文＝**第 18 節**（DEC-084；DEC-061 強制 Effort Check 三題＝18.1 三項判斷）：停手與否一律依第 18 節（不足或必要手動調整才停手；高於所需只建議降級、不停工）；回報格式見 18.3。客戶目前選擇的 Effort 高於下一階段實際所需時，降級僅作建議，不通知、不停工（依 18.1、第 3 節）。
 
 ### 9.3 模型／模式切換（DEC-014）
 
@@ -351,7 +351,7 @@ implementation → relevant tests（含真實引擎路徑 regression）→ indep
 ### 16.5 舊 UI 不得提前刪除（客戶第 16 節）
 
 - 客戶第 16 節原文：「新 UI 成立以前，舊 UI 是重要 capability / logic reference。只有完成：capability inventory、new UI mapping、implementation、coverage validation、regression、customer approval 後，才進入舊 UI removal Decision Gate。不得把「新版已經比較漂亮」當作刪除舊 UI 的理由。」
-- 讀法（撰寫組）：與 DEC-020 路線**取聯集**，兩邊的前置步驟都要做；DEC-020「不得追求 100% parity 無限延後」不變（客戶第 5 節所稱是「重要能力」承接，不是 100% parity）。追蹤項見 `docs/BACKLOG.md`（Old UI Capability → New UI Coverage Matrix，由 BACKLOG 撰寫組登記）。
+- 讀法（撰寫組）：與 DEC-020 路線**取聯集**，兩邊的前置步驟都要做；DEC-020「不得追求 100% parity 無限延後」不變（客戶第 5 節所稱是「重要能力」承接，不是 100% parity）。追蹤項見 `docs/BACKLOG.md`（Old UI Capability → New UI Coverage Matrix；已登記為 UIM-COVERAGE-MATRIX）。
 
 ### 16.6 Branch 刪除（客戶第 21 節）
 
@@ -511,7 +511,7 @@ HANDOFF 維持一個極短 Resume Checkpoint，至少含 15 欄：
 
 要求：只記目前狀態；不寫長篇流水帳；不複製完整 BACKLOG／DECISIONS；不把 inference 寫成 FACT；不把未完成寫成完成；必須讓完全沒有聊天 context 的 Claude 直接理解下一步。
 
-- **現行讀法**（依 DEC-172 D2、DEC-173 Q1／Q6、#1156／#1160）：現行交接必先 GitHub-first 查核，再讀 `docs/HANDOFF.md` 檔尾最新有效 Safe Handoff／15 欄 Resume Checkpoint；`HANDOFF.md` 第 0 節現存 2026-10-29 索引僅作歷史，不得覆寫最新接手狀態。
+- **現行讀法**（依 DEC-172 D2、DEC-173 Q1／Q6、#1156／#1160）：現行交接必先 GitHub-first 查核，再讀 `docs/HANDOFF.md` 檔尾最新有效 Safe Handoff／15 欄 Resume Checkpoint。
 - **欄位同源**（撰寫組讀法，非客戶原文）：第 13、14 欄（recommended Model／Effort）與第 15 節 F 項的「下一階段建議模型／Effort」為同一份資料；模型／Effort 必寫入最新有效 Resume Checkpoint 一處，禁止在歷史索引重複維護第二份現行值。**填法＝記實際配置與能力證據，非僅寫預設；偏離核准預設時附理由（第 18 節）。**
 
 ### 20.3 觸發時機
@@ -824,7 +824,7 @@ GitHub 實況 > code／tests 實際輸出 > 正式文件 > `docs/HANDOFF.md` > `
 
 | 任務特徵 | Agent |
 |---|---|
-| 資料來源／品質、`auto/data-*` 資料發布 PR（例如 #1124～#1126；HOLD 中，僅限資料面查證）、PIT、as-of、freshness、缺值、Canonical／Shadow、Consumer 追溯 | `stock-data-integrity` |
+| 資料來源／品質、`auto/data-*` 資料發布 PR、PIT、as-of、freshness、缺值、Canonical／Shadow、Consumer 追溯 | `stock-data-integrity` |
 | UI 設計、五頁契約、手機首屏、互動一致性、Old UI First、390／1440 驗收 | `stock-ui-ux`（Write／Edit 工具不可用；實作規則見下方第 2a 點） |
 | PR diff、CI、回歸風險、Merge Gate、資料完整性、金融語意**驗收**（是否符合已核准語意；不判定語意本身） | `stock-independent-qa`（Write／Edit 工具不可用；Bash 唯讀為指示性約束） |
 | 投資公式／Risk Cap／System Action、新資料源或授權、UI 版面變更、Gate 解除 | **不派任何 Agent 自行處理**；總管依本檔第 38 節／第 4 節 Stop Gate 經 GPT 一次向客戶提出（c7439171240，先查已答；工程角色不直接向客戶出聲）A／B／C（正確性、風險、速度、Token）＋推薦＋最小變更範圍後停手 |
@@ -905,7 +905,7 @@ GitHub 實況 > code／tests 實際輸出 > 正式文件 > `docs/HANDOFF.md` > `
 
 ### 36.6 五線動態平行
 
-- **五線動態平行**（c7439336751）：最多五條獨立產品實作線，不是固定五個部門、不強制填滿；等 CI／QA／PR／授權／部署只代表**該線**等待，其他無依賴合法 READY 在容量允許時補位；每個寫入範圍唯一 Writer。唯讀研究／CI 監看／非作者 QA 不占線；寫入型工作一律納入 AI2 容量管理，不得偽裝成唯讀。READY／ACTIVE／WAIT／HOLD 的定義、本地備料與同 writer 不重複計入線數、無合法 READY 時可少於五條，依 #1199 c7477857810 ②。READY 池＝c7477857810 所定，加上 AI2 於 #1199 的最新工作池留言與 BACKLOG READY 列；五線是動態線位、不綁固定角色，A1／B1／C1 等是角色名、不是線名（只寫引用，不新增規則；依據客戶 2026-12-07 指示與 AI2 #1199 c7486605792／c7486889099）。**階段與重算線**（客戶 2026-12-06 14:53Z 原文逐字轉錄於 c7459879860；清理優先序＝c7459079324；GPT c7458978713；AI2 重算 c7459421600）：階段順序＝階段 1 完成治理、規範、分類、去重、歷史保全及正式驗收 → 階段 2 驗收成立後自主恢復新版產品五線平行施工 → 階段 3 完成 UI、OneBrain、真實資料、資料健康度及金融契約驗收 → 階段 4 正式產品交付及上線驗收 → 階段 5 產品交付完成後，才處理非必要舊 PR、分支、Actions、快取及歷史儲存空間清理（優先序裁示，非刪除授權；屆時先查依賴、權利、證據與原具名刪除授權，未核不刪）。**不得提前執行第五階段，也不得在前一階段正式驗收完成後等待客戶再次啟動。**客戶 c7459879860 逐字：「已完成任務立即釋放容量，驗收失敗退回原責任人，阻塞解除即恢復原任務。」**動態支援池**（客戶核准 c7469103078；沿既有 `docs/BACKLOG.md`／`docs/HANDOFF.md`／SSOT、角色與授權，不建新池檔、不增角色）：AI2 於工作完成、阻塞、退回、CI 終態、切換階段或**裁示收件**時，依治理優先、單 writer 與原 Gate 重算全部角色的 READY／ACTIVE／WAIT／HOLD／唯讀支援，並查可承接的原未結工作；**優先序＝產品實作 → 合法解阻／下一批備料 → 必要獨立驗收**。**WAIT 只阻依賴線**；**HOLD 先查有效授權／既有解法／替代方案，不重試平台拒絕、不重派、不造工作**；無合法候選才寫**實際排除原因＋owner＋恢復條件**；**不得為填滿五線而新增工作**、不提前解禁產品或未核具名 Gate；局部 CI／平台 HOLD 不阻無依賴的合法工作。**階段 2 已具原授權的獨立切片不等其他切片或整體審查**，切片 QA 先行；階段 3 整體驗收不取消。（寫入隔離與序列化細則見本檔第 37 節；本檔第 3 節「一批最多 3 個緊密相關項目」是批次項目數，不是實作線數。）
+- **五線動態平行**（c7439336751）：最多五條獨立產品實作線，不是固定五個部門、不強制填滿；等 CI／QA／PR／授權／部署只代表**該線**等待，其他無依賴合法 READY 在容量允許時補位；每個寫入範圍唯一 Writer。唯讀研究／CI 監看／非作者 QA 不占線；寫入型工作一律納入 AI2 容量管理，不得偽裝成唯讀。READY／ACTIVE／WAIT／HOLD 的定義、本地備料與同 writer 不重複計入線數、無合法 READY 時可少於五條，依 #1199 c7477857810 ②。READY 池＝c7477857810 所定，加上 AI2 於 #1199 的最新工作池留言與 BACKLOG READY 列；五線是動態線位、不綁固定角色，A1／B1／C1 等是角色名、不是線名（只寫引用，不新增規則；依據客戶 2026-12-07 指示與 AI2 #1199 c7486605792／c7486889099）。**階段與重算線**（客戶 2026-12-06 14:53Z 原文逐字轉錄於 c7459879860；清理優先序＝c7459079324；GPT c7458978713；AI2 重算 c7459421600）：階段順序＝階段 1 完成治理、規範、分類、去重、歷史保全及正式驗收 → 階段 2 驗收成立後自主恢復新版產品五線平行施工 → 階段 3 完成 UI、OneBrain、真實資料、資料健康度及金融契約驗收 → 階段 4 正式產品交付及上線驗收 → 階段 5 產品交付完成後，才處理非必要舊 PR、分支、Actions、快取及歷史儲存空間清理（優先序裁示，非刪除授權；屆時先查依賴、權利、證據與原具名刪除授權，未核不刪）。**不得提前執行第五階段，也不得在前一階段正式驗收完成後等待客戶再次啟動。**客戶 c7459879860 逐字：「已完成任務立即釋放容量，驗收失敗退回原責任人，阻塞解除即恢復原任務。」**動態支援池**（客戶核准 c7469103078；沿既有 `docs/BACKLOG.md`／`docs/HANDOFF.md`／SSOT、角色與授權，不建新池檔、不增角色）：AI2 於工作完成、阻塞、退回、CI 終態、切換階段或**裁示收件**時，依治理優先、單 writer 與原 Gate 重算全部角色的 READY／ACTIVE／WAIT／HOLD／唯讀支援，並查可承接的原未結工作；**優先序＝產品實作 → 合法解阻／下一批備料 → 必要獨立驗收**。**WAIT 只阻依賴線**；**HOLD 先查有效授權／既有解法／替代方案，不重試平台拒絕、不重派、不造工作**；無合法候選才寫**實際排除原因＋owner＋恢復條件**；**不得為填滿五線而新增工作**、不提前解禁產品或未核具名 Gate；局部 CI／平台 HOLD 不阻無依賴的合法工作。**階段 2 已具原授權的獨立切片不等其他切片或整體審查**，切片 QA 先行；階段 3 整體驗收不取消。（寫入隔離與序列化細則見本檔第 41 節 8.5；本檔第 3 節「一批最多 3 個緊密相關項目」是批次項目數，不是實作線數。）
 
 ### 36.7 資源參考
 
@@ -1516,7 +1516,7 @@ v3 §00 寫的「基準 Streamlit 1.56」是**頒布當下的量測值**，不�
 
 **(2) 39.1 的入口閘門不動搖。**
 沒有合法任務（定義見 39.1 default 回應）、沒有實際 bug／測試錯誤 → **停手等指令**。
-⛔ **不得**引用 v3 §01-2 去發動「全站掃孤兒檔」「全站找重複取數」「把 8.2.A.2 待修表清一輪」這類**巡邏型**工作。第 41 節 8.2.A.2 前言的「**本表不構成主動動工的授權**」與 8.3 各條的「**無 bug 觸發，§-1 不主動動工**」（即本節 39.1）**全部仍然有效**。
+⛔ **不得**引用 v3 §01-2 去發動「全站掃孤兒檔」「全站找重複取數」「把 8.2.A.2 待修表清一輪」這類**巡邏型**工作。第 41 節 8.2.A.2 前言的「**本表不構成主動動工的授權**」與 8.3 各「尚未判定」項**同樣不構成動工授權**（依本節 39.1）**全部仍然有效**。
 
 **(3) 但 v3 確實擴大了「本次任務的檔案邊界」——這是本判定真正的政策變更。**
 「內部自修是**修這次弄到的東西**，不是**趁機清全 repo**」（39.2 邊界段）**仍然有效**；變的是「**這次弄到的東西**」的定義——v3 之下**明文包含**下列三類：
@@ -2109,7 +2109,7 @@ except ImportError:
 |---|---|---|---|
 | **V-RADAR-1** | `src/compute/risk/risk_radar.py` — module-level `from src.data.macro import fetch_fred, fetch_yf_close`;函式內 `from src.data.proxy import fetch_url` + 呼叫 + `pd.read_csv(io.StringIO(r.text))` | L2 不得 import `requests`/`proxy_helper`/yfinance;L2↛L1 | **規則字面點名禁止的 `proxy_helper`**,經 `src.data.proxy` barrel(PEP 562 `__getattr__`)轉發而躲過人工 grep。且 L2 純函式層直接做 HTTP + CSV 解析。修法:抽 fetch 至 L1,`risk_radar` 只收 DataFrame。c3：`_KNOWN_VIOLATIONS` R2 已登錄。v3：與「Services 是**純 Python 計算**」明文同向 |
 | **V-L0-NAME-1** | `src/config/stock_names.py` — `get_stock_name` / `refresh` 內 late import `from src.data.core.stock_names_fetcher import ...` | L0 不得依賴任何 L1+ | late import **不改變依賴方向**,只是把違憲藏在函式體內躲過 module-level grep。檔內註解自陳「lazy import 避 L0 啟動時拉 requests」= 已知有依賴。修法:靜態表留 L0,動態查詢介面上移。c3：`_KNOWN_VIOLATIONS` R3 已登錄。v3 三層粒度看不到此項 → 依 41·8.2 原判定不變 |
-| **V-CHECKLIST-1** | `src/services/daily_checklist.py` — `from src.ui.render.macro_ui_components import` 8 個畫圖函式(`sparkline` / `multi_chart` / `bar_chart_institutional` / `stat_card` / `margin_card` / `section_header` / `_hex2rgba` / `_base_layout`) | L3 不得 import L4/L5 | `ARCHITECTURE.md §0.10` 曾把這條寫成「**為 L4 import 合規**」— **理由倒置**（L3→L4 正是硬規則明文禁止的方向；該句現是否仍在：未驗證）。本檔現為純 re-export barrel,這 8 個 re-export 是為了讓舊 caller `from daily_checklist import sparkline` 不用改。修法:caller 改直接 import L4,barrel 刪掉這段。c3：`_KNOWN_VIOLATIONS` R5 已登錄。v3 三層粒度看不到此項 → 依 41·8.2 原判定不變 |
+| **V-CHECKLIST-1** | `src/services/daily_checklist.py` — `from src.ui.render.macro_ui_components import` 8 個畫圖函式(`sparkline` / `multi_chart` / `bar_chart_institutional` / `stat_card` / `margin_card` / `section_header` / `_hex2rgba` / `_base_layout`) | L3 不得 import L4/L5 | `ARCHITECTURE.md §0.10` 曾把這條寫成「**為 L4 import 合規**」— **理由倒置**（L3→L4 正是硬規則明文禁止的方向；`ARCHITECTURE.md` §0.10 已更正）。本檔現為純 re-export barrel,這 8 個 re-export 是為了讓舊 caller `from daily_checklist import sparkline` 不用改。修法:caller 改直接 import L4,barrel 刪掉這段。c3：`_KNOWN_VIOLATIONS` R5 已登錄。v3 三層粒度看不到此項 → 依 41·8.2 原判定不變 |
 | **V-LEAD-RENDER-1** | `src/data/macro/leading_indicators.py` — `def render_leading_table(df)`（L1 檔內定義 render 函式）;consumer:`src/ui/tabs/macro/section_chips.py`、`src/ui/tabs/tab_macro.py` | L1 不得 import streamlit / 不得含 UI | 理由倒置的反例（見 41·8.2.A.0 規則 5）:它是 render fn ⇒ 它不該住 L1。修法:整個函式移至 `src/ui/render/`(L4),L1 只留資料。**c3 不守此項**（不在 `_KNOWN_VIOLATIONS`；該檔 streamlit 以 EX-CACHE-1 白名單過關）。v3：這是**反方向**的同一個病 —— v3 三層同時禁「UI 裡有資料」與「**資料層裡有 UI**」，不要只讀到一半 |
 | **V-PICKER-PRIV-1** | `src/ui/tabs/tab_stock_picker.py` — 4 處 `from src.data.core.data_loader import _fm_raw_headers`（`tab_stock_picker.py` 內 4 處 import 仍成立，量測日 2026-12-06） | L5 不得直呼 L1（且 EX-PASSTHRU-1 不涵蓋 private symbol） | 跨層直取**底線開頭的私有符號**,連 pass-through 的前提(public API)都不成立。修法:`_fm_raw_headers` 若真要跨層用就轉 public + 登記;否則改走 L3。v3 之下從「pass-through 前提不成立」升級為**明文違憲**（EX-PASSTHRU-1 排除項③）。c3：該檔 `src.data.core.data_loader` 被登記在 EX-PASSTHRU-1 白名單區塊下 —— 排除項未機械化（見 41·8.2.A.0 規則 3） |
 | **V-APP-1**(部分結案) | `app.py` — **剩餘**:選股網區塊(整段 UI + 編排,L5)。`_bps()` / `gemini_call()` / `build_llm_context()` **已修** | L6 應僅 orchestrate | 已收：`_bps` → L1 `src/data/proxy/proxy_helper.py::build_unverified_proxy_session`;`gemini_call` + 金鑰池 + `build_llm_context` → L3 `src/services/app_ai_service.py`(邏輯一字未改;**刻意不**改寫成 `ai_fetcher.post_gemini` 的 wrapper —— 兩者 endpoint 版本 / sleep 策略不等價,合併屬行為變更需另案)。守衛：`tests/test_f2_app_decomposition.py`。**未修**:選股網移 L5（動工閘門：無 user 指派不主動動工）。`build_llm_context`（現名無底線）0 production caller 是舊稽核結論，現僅見 docstring／註解引用，**未重驗**；它是死碼，是否刪屬內部拍板（**「不問、也不做」；一旦有任務動到 `app.py` 該段，刪它就是本次任務的收尾義務**，判準見上）。v3「主動搬遷歷史代碼」直接命中本列，動工仍受閘門拘束 |
@@ -2135,7 +2135,7 @@ except ImportError:
   (2) **即使日後有任務碰到它，也不得直接拔** —— 移除／合併一個分頁＝**分頁動線異動**，落在 v3 §03-2 ①，**必須先出文字線框草稿送客戶拍板**（本檔第 38 節）。⛔ **不得**以「v3 §01-2 嚴禁兩個重複總經 Tab」為由跳過 ① 的草稿 gate —— 兩條都是 v3 自己的條文，交集處取嚴：§01-2 說「不該有兩個」，§03-2 ① 說「動分頁前先問」，合起來是「**該收，但要先問怎麼收**」，不是「可以直接砍」；
   (3) 先由**獨立一組**查證是否真重複（不可由想動手的那一組自己查）。
 - **「同一資料來源全站只能有一處取數實作」在本 repo 的落實程度**（登記，**未窮舉查證**）：v3 §01-2 點名**美債／VIX／匯率**。本 repo 既有機制與此同向（本檔第 40 節·§2.1 來源註冊清單 SSOT ＋ 多源賽跑取第一命中、禁止平均）。舊稽核只掃了 VIX（取數實作僅 `fetch_yf_close` 一個，其餘命中是 caller 與教學字串）；⚠️ **美債（US10Y / DGS10 / `^TNX`）與匯率（USDTWD / DXY）從未掃** —— **不得**把上句讀成「三個來源都已確認無重複實作」（VIX 結論亦為單組自查，未經第二組驗證，現況未重驗）。⚠️ **必須分清**：v3 禁的是「**兩套重複的抓取實作**」，**不是**「一個 fetcher 有很多 caller」；**把「多個 caller」誤判成「重複取數」而去做一次集中化重構，就是 41·8.4 step 4 點名的自作主張大重構。**
-- **未判定：`scripts/**` 分層標籤**（尚待 user 裁示）：41·8.2 把 `scripts/**` 歸為 L1 Data，但其中的 cron / CLI entrypoint（orchestrator）職責等同 L6 App，呼叫 L2/L3 是設計本意而非違憲。c3 以常數 `_TODO_SCRIPTS_LAYER`（`tests/test_c3_layering_guard.py`）把這批 `scripts/**` 登進 `_KNOWN_VIOLATIONS`；該常數**自述**：正解可能是**改分層標籤**（把 CLI entrypoint 獨立成一層／歸 L6），而不是改這些 script，**需 user 裁示，不自行決定**。**c3 `_KNOWN_VIOLATIONS` 共 51 條**（import 實測，量測日 2026-12-07；細分口徑**未驗證**），其中不在 41·8.2.A.2 表內的三條顯式登錄：R4 `src/ui/pages/calibration_ui.py` → `scripts.calibrate_macro_traffic`、R1 `scripts/update_macro_forward_test.py` → `streamlit`、R5 `scripts/update_sector_flow.py` → `src.compute.sector_flow`（與 `scripts/**` 同根因與否：未驗證）。
+- **未判定：`scripts/**` 分層標籤**（技術性待辦，依 38.4 A-6 內部拍板；無觸發不動工）：41·8.2 把 `scripts/**` 歸為 L1 Data，但其中的 cron / CLI entrypoint（orchestrator）職責等同 L6 App，呼叫 L2/L3 是設計本意而非違憲。c3 以常數 `_TODO_SCRIPTS_LAYER`（`tests/test_c3_layering_guard.py`）把這批 `scripts/**` 登進 `_KNOWN_VIOLATIONS`；該常數**自述**：正解可能是**改分層標籤**（把 CLI entrypoint 獨立成一層／歸 L6），而不是改這些 script，**需 user 裁示，不自行決定**。**c3 `_KNOWN_VIOLATIONS` 共 51 條**（import 實測，量測日 2026-12-07；細分口徑**未驗證**），其中不在 41·8.2.A.2 表內的三條顯式登錄：R4 `src/ui/pages/calibration_ui.py` → `scripts.calibrate_macro_traffic`、R1 `scripts/update_macro_forward_test.py` → `streamlit`、R5 `scripts/update_sector_flow.py` → `src.compute.sector_flow`（與 `scripts/**` 同根因與否：未驗證）。
 - **`ARCHIVED_FEATURES.md` 有兩個同名不同內容的檔**，皆保留：根目錄 `ARCHIVED_FEATURES.md`（引用者 `src/ui/tabs/tab_macro.py`）與 `docs/ARCHIVED_FEATURES.md`（引用者 `tests/test_pr_q5c_singles.py`、`tests/_legacy_monthly_revenue_calc_snapshot.py`、`src/compute/health/monthly_revenue_calc.py`、`src/ui/tabs/__init__.py`）；兩者內容差異未比對。**它們與 v3 §01-2「已自稱 Archive 的過期檔案實體刪除」條款的關係未驗證**（未結義務，B1 登記 BACKLOG 一行）。
 
 > **audit 起點**：audit 時以 41·8.2.A.2 待修表 ＋ 本節「尚未判定」項為準，**不要**假設那就是全部（實測補上）。
