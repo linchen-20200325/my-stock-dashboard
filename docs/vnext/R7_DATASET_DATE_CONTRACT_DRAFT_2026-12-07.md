@@ -3,7 +3,7 @@
 > **狀態：草稿／證據文件。非正式門檻、非核准、非生效規則。** 不放行任何原保留 Gate；不新增新鮮度門檻、日曆或 production 接線；`RIGHTS_VERIFIED_SOURCE_AVAILABLE` 未碰。
 > 出處：#1199 c7485564845（B-DS-FRESH-CONTRACT-RESEARCH 結果）、AI2 裁決（採 B＋負控測試；候選 A 程式碼暫不建，待 producer 接入時再做，列 BACKLOG 由 C1 收；候選 C 須客戶裁示，裁示前一律 undeterminable）。
 > 讀法：FACT＝讀碼可驗（附 檔:符號，不寫行號）；INFERENCE＝推論；NV＝未證。全稱判斷皆單組 grep、未經第二組驗證（D1 驗收中）。
-> 配套負控測試：`tests/test_dataset_date_not_engine_guard.py`（純新增；鎖「FRESHNESS_POLICY 無資料集鍵」「DATA_REGISTRY 無 11755／mi5mins 條目」「引擎側模組不 import 官方資料集模組」「提及 11755／mi5mins 的 src／shared 檔＝精確三檔」）。
+> 配套負控測試：`tests/test_dataset_date_not_engine_guard.py`（純新增；鎖「FRESHNESS_POLICY 無資料集鍵」「DATA_REGISTRY 無以數字 11672／11755 出現的條目」「引擎側模組不 import 官方資料集模組」「以資料集數字 11672／11755 出現的 src／shared 檔＝精確集合」；與 `test_twse_openapi_no_production_caller.py`（EXTRA_TOKENS 含 `MI_5MINS_HIST`）已覆蓋的端點名／import 情形**不重複**（D1 #1199 c7485640056 更正））。
 
 方法：只讀 /tmp/p1/wt_fresh；未連網、未寫 repo。FACT 皆附「檔:符號」。全稱句均附 grep 並標「未經第二組驗證」。
 
