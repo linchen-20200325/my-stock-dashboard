@@ -379,8 +379,8 @@ def hold_table_html(slot: FieldVM | None = None) -> str:
 
 
 def hold_body_html(onebrain_html: str = "", table_slot: FieldVM | None = None) -> str:
-    """第一屏之後（DOM＝手機順序：建議持股水位 → OneBrain → Primary 空槽 → 持股表；桌機由 CSS grid 排成
-    OneBrain／〔Primary｜建議持股水位〕／持股表，Q1=A：Primary 與建議持股水位在上、持股表在下）。
+    """第一屏之後（DOM＝手機順序：建議持股水位 → Primary 空槽 → 持股表 → OneBrain（頁底；R6-UI-S3，客戶 c7471280909 ⑤、
+    Active Contract §14 ⑤ 取代 DEC-157 原順序）；桌機 grid 位置由 shell CSS 決定（`.ui2-h-ob` grid-area，S1 後同步移到最後一列、全寬））。
 
     * Primary（Q2/Q3）：產業曝險／集中度；桌機維持預定高度、手機收成一行（標題＋`⬜ 尚未提供`）；⛔ 圖形元素、假橫條、0。
     * 建議持股水位（Q5）：僅空槽；⛔ 讀 Risk Cap、⛔ 區間數字、⛔ 暗示已有上限。
@@ -396,7 +396,7 @@ def hold_body_html(onebrain_html: str = "", table_slot: FieldVM | None = None) -
                f'<div class="ui2-primary-slot__body">{_hold_slot_chip()}'
                f'<span class="ui2-primary-slot__reason">{escape(_T.HOLD_PRIMARY_REASON)}</span></div>'
                f'<div class="ui2-primary-slot__spec" data-ui2-spec="1">{escape(_T.HOLD_PRIMARY_SPEC)}</div></div>')
-    return '<div class="ui2-h-body">' + cap + ob + primary + hold_table_html(table_slot) + "</div>"
+    return '<div class="ui2-h-body">' + cap + primary + hold_table_html(table_slot) + ob + "</div>"
 
 
 # ════════════════════════════════════════════════════════════════════

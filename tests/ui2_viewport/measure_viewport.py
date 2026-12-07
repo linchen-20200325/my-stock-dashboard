@@ -173,7 +173,7 @@ THRESHOLDS: list[dict[str, str]] = [
                "其餘一律判失敗＝未獲核准／未量測（<1.56、1.56.1 以上的 1.56.x、1.57.x、1.58.x、≥1.60、無法解析；R23.8 #1199 7206382160 取代先前對 1.57／1.58 的放寬）。"},
     {"id": "w11_hold_layout",
      "rule": "（DEC-141 W-11 批 1）💼 持股：組合狀態行三段齊全且『資料日』段顯示 `⬜ 資料日未提供`、不被截斷；"
-             "DOM／座標順序：桌機＝OneBrain → 〔Primary｜建議持股水位（市場端）〕同列並排 → 持股表；手機＝建議持股水位 → OneBrain → Primary → 持股表；"
+             "DOM／座標順序：桌機＝OneBrain → 〔Primary｜建議持股水位（市場端）〕同列並排 → 持股表；手機＝建議持股水位 → Primary → 持股表 → OneBrain（R6-UI-S3／§14 ⑤頁底；桌機 css 待 R6-UI-S1）；"
              "Primary 空槽桌機高度 ≥ 240px、手機收成一行（高 ≤ 64px 且標題與 `⬜ 尚未提供` 同列）、0 個圖形元素、無紅色；"
              "持股表可見欄名桌機＝八欄（代碼／名稱／持股比例／成本／現價／報酬／策略／System Action）、手機＝四欄（代碼／名稱／報酬／System Action）+ 展開提示；"
              "0 個資料列（⛔ 假列）；欄名不被裁切。",
@@ -602,7 +602,7 @@ def _evaluate_h1(m: dict, out: dict[str, list[str]]) -> None:
             out[k].append(f"手機 Primary 空槽高 {pr['height']:.0f}px > {H1_PRIMARY_MOBILE_MAX_PX}px（未收成一行）")
         if pr.get("title_cy") is None or pr.get("chip_cy") is None or abs(pr["title_cy"] - pr["chip_cy"]) > 8:
             out[k].append("手機 Primary 標題與 `⬜ 尚未提供` 不同列")
-        seq = [("建議持股水位", cap)] + ([("OneBrain", ob)] if ob else []) + [("Primary", pr), ("持股表", tb)]
+        seq = [("建議持股水位", cap), ("Primary", pr), ("持股表", tb)] + ([("OneBrain", ob)] if ob else [])   # R6-UI-S3：OneBrain 頁底
         for (an, a_), (bn, b_) in zip(seq, seq[1:]):
             if b_["top"] < a_["bottom"] - 0.5:
                 out[k].append(f"手機順序錯：{bn} top {b_['top']:.0f} 早於 {an} 底緣 {a_['bottom']:.0f}")
