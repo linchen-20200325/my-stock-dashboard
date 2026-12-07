@@ -947,7 +947,7 @@ GitHub 實況 > code／tests 實際輸出 > 正式文件 > `docs/HANDOFF.md` > `
 
 本節所稱「Work」＝ChatGPT Work；其現行狀態以下列「ChatGPT Work」條為準。
 
-- **Work 日常職責**（c7437737655）：**CI 監看＝AI2 自動監看（QA 角色不轉報；AI2 派工 C-P0-R3 指示）**；失敗分類／根因／工程稽核／日常 QA 整合驗收／研究證據整理＝**D1-stock**（AI2 裁定；owner 紀錄 c7439557296，GPT 督導 c7438135827）。（舊文逐字存 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w15-rules-l936`，sha256 `c09e3b54ec307f9aa0116c68cf1c2e1e75ce2fd5258c1f3eace055378be8c450`）GitHub Actions 執行 CI；**AI 監看≠CI PASS**。D1／O1 均不得驗自己寫的東西。
+- **Work 日常職責**（c7437737655）：**CI 監看＝AI2 自動監看（QA 角色不轉報；#1199 c7487941426 L7；AI2 工程裁示，依 36.13 工程歸 AI2＋客戶 2026-12-07 指示）**；失敗分類／根因／工程稽核／日常 QA 整合驗收／研究證據整理＝**D1-stock**（AI2 裁定；owner 紀錄 c7439557296，GPT 督導 c7438135827）。（舊文逐字存 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w15-rules-l936`，sha256 `c09e3b54ec307f9aa0116c68cf1c2e1e75ce2fd5258c1f3eace055378be8c450`）GitHub Actions 執行 CI；**AI 監看≠CI PASS**。D1／O1 均不得驗自己寫的東西。
 - **ChatGPT Work**（c7440566301）：第一／二輪成果（含 #1333 已合併者）與資料庫唯讀專項證據保留；第三輪 Work 文件／Token 瘦身專項已取消（不因額度恢復自動啟動），第四輪備案不啟動；Work 無固定任務、不是固定依賴，只在客戶日後另行明示指派新專項時才啟動；原具名不可替代的獨立／外部 Gate 保留，缺證據維持 HOLD／NV。
 
 ### 36.6 五線動態平行（原 Governance Sync「五線動態平行」）
