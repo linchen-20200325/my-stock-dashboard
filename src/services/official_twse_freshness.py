@@ -25,7 +25,7 @@ from datetime import date, datetime
 from shared.freshness_policy import DAILY_MAX_LAG_TRADING_DAYS, FreshnessStatus, assess_daily
 from shared.official_twse_cache_constants import TAIPEI_TZ
 from shared.trading_days import CalendarSets, count_trading_days_after
-from src.services.official_twse_cache_fact_service import FACT_INVALID, FACT_MISSING, OfficialCloseFact
+from src.services.official_twse_cache_fact_service import FACT_INVALID, FACT_MISSING, FACT_OK, OfficialCloseFact
 
 # ── 狀態 ──────────────────────────────────────────────────────────────
 STATUS_FRESH = "fresh"
@@ -87,6 +87,44 @@ class OfficialCloseFreshness:
             raise ValueError("reason inconsistent with status")
         if self.calendar_basis not in (CALENDAR_PROVIDED, CALENDAR_NONE):
             raise ValueError("unknown calendar_basis")
+        self._check_cross_field_consistency()
+
+    def _check_cross_field_consistency(self) -> None:
+        """手工構造也不得出現矛盾組合（O1-1318-NB-4）。只涵蓋 `assess_official_close_freshness` 全部合法輸出皆滿足的不變量
+        （本檔不自設整數常數，故以 `abs`／真值判斷表達「非負」「為 0」）。"""
+        lo, hi, span_end = self.lag_trading_days_lower, self.lag_trading_days_upper, self.evaluated_on
+        if (lo is None) != (hi is None):
+            raise ValueError("lag bounds must be both None or both set")
+        if lo is not None:
+            if isinstance(lo, bool) or isinstance(hi, bool) or not isinstance(lo, int) or not isinstance(hi, int):
+                raise ValueError("lag bounds must be ints")
+            if lo != abs(lo) or lo > hi:                                      # 0 <= lower <= upper
+                raise ValueError("lag bounds must satisfy 0 <= lower <= upper")
+            if self.calendar_basis == CALENDAR_NONE and lo:                   # 無休市表時下界恆為 0
+                raise ValueError("lag lower bound must be 0 without a calendar")
+        if self.status != STATUS_UNDETERMINABLE:                              # fresh／stale
+            if (self.data_date is None) != (lo is None):
+                raise ValueError("fresh/stale: data_date and lag bounds must be both set or both None")
+            if self.fact_state not in (None, FACT_OK) or self.fact_reason is not None:
+                raise ValueError("fresh/stale requires an ok fact without fact_reason")
+            if self.data_date is not None:
+                if self.data_date > span_end or hi > (span_end - self.data_date).days or not self.policy_detail:
+                    raise ValueError("fresh/stale: lag bounds/policy_detail inconsistent with data_date..evaluated_on")
+            return
+        # undeterminable：永不帶區間與 policy_detail
+        if lo is not None or self.policy_detail is not None:
+            raise ValueError("undeterminable must not carry lag bounds or policy_detail")
+        if self.reason in (REASON_FACT_MISSING, REASON_FACT_INVALID):
+            expected = FACT_MISSING if self.reason == REASON_FACT_MISSING else FACT_INVALID
+            if self.data_date is not None or self.fact_state != expected or not self.fact_reason:
+                raise ValueError("non-ok fact reason inconsistent with data_date/fact_state/fact_reason")
+            return
+        if self.data_date is None or self.fact_state != FACT_OK or self.fact_reason is not None:
+            raise ValueError("undeterminable (ok fact) requires data_date, ok fact_state and no fact_reason")
+        if (self.data_date > span_end) != (self.reason == REASON_DATA_DATE_IN_FUTURE):
+            raise ValueError("data_date_in_future if and only if data_date is after evaluated_on")
+        if self.reason != REASON_DATA_DATE_IN_FUTURE and (self.reason == REASON_CALENDAR_UNAVAILABLE) != (self.calendar_basis == CALENDAR_NONE):
+            raise ValueError("calendar reason inconsistent with calendar_basis")
 
 
 def assess_official_close_freshness(fact: OfficialCloseFact, *, now: datetime,
