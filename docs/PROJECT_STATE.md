@@ -7,6 +7,7 @@
 > **量測**：~~2026-10-22；量測時 `origin/main`＝`d3a3e676`（cron tip；最後非 cron 合併＝#898 `1d9e6c1c`）~~ ~~2026-10-22T18:57Z；量測時 `origin/main`＝`7f58a25a`（#901，最後非 cron 合併；撰寫組 `git fetch` 實查）~~ ~~2026-10-22T20:41Z；量測時 `origin/main`＝`08272e5`（#902，最後非 cron 合併；撰寫組 `git fetch origin main` 實查）（2026-10-22 更新，有意識的變更，不是漏刪，決策者 AI 總管（事實更正））。~~ **現行**：2026-10-29；量測時 `origin/main`＝`978ecedc`（cron；最後非 cron 合併＝#969 `71587857`）（2026-10-29 有意識的更新，不是漏刪，決策者 AI 總管（事實更新）；上一值刪除線保留）。cron 會推進 tip，引用前重查；各節舊量測值為歷史。
 > **標示**：「Approved」＝有 DEC 或硬規則出處；「Candidate／Decision Gate」＝未核准；「GitHub 無定義來源」＝不得推測，待客戶提供或研究後經 Decision Gate。
 > ⚠️ 本檔由單一撰寫組撰寫（`PROJECT_RULES.md` 第 37 節 37.3（原 §-2 規則 6））；各段結論以所附出處為準。⛔ 本檔不含任何 secret、credential、private key。
+> 📌 **現行／歷史讀法（C-P0-R4）**：本檔是 append-only 的帶日期累積。**現行**＝§70.1（五頁目標，依 R7）與 R7 載體 `docs/vnext/NEWUI2_CURRENT_TARGET_R7_2026-12-07.md`；其餘各節（含 §23.2「新四頁候選」、§59、§70.2～§70.33、2026-11-25／2026-12-05 追加段）是**時點快照／歷史**，是否仍成立以各節出處、`docs/DECISIONS.md`、GitHub 實況與 `docs/HANDOFF.md` 為準；與 R7 衝突處以 R7 為準。刪除線＝已取代，原文保留、不批量刪除。
 
 ## 1. North Star／產品定位
 
@@ -545,9 +546,9 @@
 - 下一個 session **先重新 GitHub Verification Gate**（main、Open/Draft PR head/diff、CI/QA、branches），再參照 DECISIONS、BACKLOG、HANDOFF；舊文件原文保留歷史，不把歷史 next action 當今日工作。
 - 新五頁 Layout、Auth/Sheet、JS 安全遷移、正式 Evidence Schema／OneBrain runtime、來源/金融公式/Risk Cap 均須各自 Gate；**本節不代表已核准施工**。
 
-### 70.4 New UI2 現況更新｜五頁＋頂部兩列導覽已在 main（2026-11-07 晚；#1055 squash `5bd4a7ea`，head `da2dfb34`）
+### 70.4 New UI2 現況更新｜五頁＋頂部兩列導覽已在 main（2026-11-07 晚；#1055 squash `5bd4a7ea`，head `da2dfb34`）【歷史：2026-11-07 時點；現行導覽與頁名＝R7 §2】
 
-> 本小節只更新「現況」，不改 §70.1～70.3 歷史敘述；**FACT／INFERENCE／RECOMMENDATION** 分開寫。與 GitHub 最新不一致時以 GitHub 為準。
+> 本小節只更新「現況」，不改 §70.1～70.3 歷史敘述；**FACT／INFERENCE／RECOMMENDATION** 分開寫。與 GitHub 最新不一致時以 GitHub 為準。（本節標題改動前原文逐字存 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w16-ps-h704`，sha256 `eaf72c6e1c06a38a04ab77aa128c57407f392ea1855dfa9b0918f1765ad4736f`）
 
 **FACT（來自 #1055 合併事實與獨立 QA／原生 CI 回報）**
 - 五頁 Preview：📊市場／🎯標的／💼持股／👤我的／🗂資料，頂部兩列導覽；UI2 自有五頁登錄於 `shared/ui2_contract/pages.py`，`shared/ia_nav4` 未動。

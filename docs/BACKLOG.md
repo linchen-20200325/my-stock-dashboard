@@ -8,6 +8,8 @@
 >
 > 📌 **2026-10-16 Constitution v1.0 指標（append-only 加註；本檔既有列一字未改）**：專案 AI 工作規則見 `PROJECT_RULES.md`；裁示與正式決策的 DEC 索引見 `docs/DECISIONS.md`（本檔 §1 的 DR-* 列照舊保留於此，DECISIONS 以 DEC 編號互指）；現況見 `docs/HANDOFF.md`。Constitution 遷移時**未升格**為 Decision 的項目登記於本檔**第 4 節**（`CV1-*`）。
 
+> 📌 **現行／歷史讀法（C-P0-R4）**：本檔是 append-only 累積。**現行未完成工作**＝狀態仍為 open／READY／WAIT／HOLD、且未被刪除線、`done`、`SUPERSEDED`、`HISTORICAL` 或歷史標示取代的列（含「R7 待查證」節），派工順序以 #1199 AI2 最新工作池留言為準；§F（2026-10-23 Freeze）與 R6 層（如 §D.1）是帶日期的歷史／證據，現行目標＝R7（`docs/vnext/NEWUI2_CURRENT_TARGET_R7_2026-12-07.md`）。刪除線＝已取代，原文保留、不批量刪除。
+
 ## F. Freeze 2026-10-23 未完成工作總索引（交接入口；append-only）
 
 > 📌 **2026-10-29：HISTORICAL**（有意識的更新，不是漏刪；決策者 AI 總管（事實更新），依客戶 DEC-109 二十八 B「更新／清除過期 active instructions」）：本節是 2026-10-23 Freeze 時點的交接索引，**已非現行交接入口**。現行接手點見 `docs/HANDOFF.md` 置頂「Resume Checkpoint 索引」；現行未完成工作見 §5.1.16（`P1R-*`）與各節原表。本節原文一字未改。
@@ -3293,9 +3295,9 @@
 > **仍 HOLD／NOT VERIFIED／未做（皆不變，本批無一解除）**：Cloud 部署 SHA／Main file／entrypoint／runtime（NOT VERIFIED）；切換與回退 R1～R4（NOT RUN）；DEC-185 三支停用 workflows；`data_cache/metadata.json` 自述各資料集最後更新（`twii_ohlcv`／`finmind_inst`／`finmind_margin`＝2026-11-09；`finmind_m1m2`＝2026-09-01〔`fetch_outcome=NO_NEW_DATA`〕；`tw_pmi`＝2026-10-01〔`fetch_outcome=UNDETERMINED`〕）——**僅檔內自述，非現行健康證明**；FinMind／Yahoo 衍生值公開顯示與保存、`export_db.yml`、官方 CSV 取得、真持股／OAuth／Sheet／Secrets、正式 LINE、付費 AI／Provider／production caller、#1237 NAS（HOLD merge／部署）、公開 Copy 客戶保留。
 > 本段單組撰寫，**未經非作者 QA**；不得引用為「已驗」。
 
-#### D.1 R6 差額與現有守衛對映（2026-12-06｜STK-R6-INTEG｜只追加；沿用 M1–M7 編號；不改上表定義）
+#### D.1 R6 差額與現有守衛對映（2026-12-06｜STK-R6-INTEG｜歷史：R6 層，現行目標＝R7；只追加；沿用 M1–M7 編號；不改上表定義）
 
-> 來源：P1 對映表 #1199 c7455159828 §2／§3、D1 覆蓋表 c7455139913 §6、AI2 派工 c7455170503；R6＝c7454799931。**本段轉自上述留言，單組撰寫，未經非作者 QA；不判定任何 M 完成度（完成度以 #1199 最新有效 CURRENT 為準）。** DEC-236 已由 #1358 合併（main `ff9634e9`；2026-12-06 對齊）。
+> 來源：P1 對映表 #1199 c7455159828 §2／§3、D1 覆蓋表 c7455139913 §6、AI2 派工 c7455170503；R6＝c7454799931。**本段轉自上述留言，單組撰寫，未經非作者 QA；不判定任何 M 完成度（完成度以 #1199 最新有效 CURRENT 為準）。** DEC-236 已由 #1358 合併（main `ff9634e9`；2026-12-06 對齊）。（本節標題改動前原文逐字存 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w16-bl-d1`，sha256 `9bb508e2c6d5e5c3e6ac2483d93ccf1e5cf251dc570f269bbeeb776bda0be8e2`）
 
 | 項 | R6 新增差額（P1 §2） | 保留的未結義務（P1 §2） | 現有守衛（D1 §6；其中 NV 為 D1 自述） |
 |---|---|---|---|
