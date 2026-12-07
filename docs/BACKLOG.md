@@ -3305,7 +3305,7 @@
 | M4 我的 | 候選池、綜合決策提醒、個人期限／風險偏好、條件提醒、歷史訊號驗證與績效歸因；完整資料健康度自「我的」移出 | OAuth／真通知／寫入 HOLD | test_decision_digest_*（含 coverage／invariants） |
 | M5 資料（R6 稱「資料與設定」） | 由八項升為四軸＋三層 UI＋全站覆蓋（待盤點）＋分批證據覆蓋＋設定／診斷；不呼叫 AI | 2/8 接線≠有值；每來源分別解阻；權利（G） | 主責：test_ui2_data_freshness_overview、test_ui2_data_freshness_items_w3p1；Legacy 另見 D1 §6 |
 | M6 OneBrain | 每投資頁頁底單一頁級分析、完整證據母集、滾動前瞻、白話六段、新舊判斷差異記錄 | Provider／caller／Stage F HOLD；AI-off 可用 | test_decision_digest_coverage、test_onebrain_evidence_unknown_contract（④ 軸唯一素材＝digest coverage 側車） |
-| M7 端到端 | 加驗缺漏／過期／錯誤／截斷／跨頁一致性／恢復；「完整必要資料未具備不得宣稱整體可靠」 | Cloud 部署版本 NV；正式切換另授權 | **NV**：未找到跨頁一致性專測（只見單頁測試）；截斷／恢復情境 NV |
+| M7 端到端 | 加驗缺漏／過期／錯誤／截斷／跨頁一致性／恢復；「完整必要資料未具備不得宣稱整體可靠」 | Cloud 部署版本 NV；正式切換另授權 | **跨頁一致性專測已有**（#1380，`tests/test_ui2_crosspage_consistency_m7.py`）；**NV**：截斷／恢復情境（原句逐字存於 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w3-backlog-m7-l3308`，sha256 `e0aa1cf7290bb264e0d211ea2d2dd1787c707536656a49c8d8e77ca93efb5aa1`） |
 
 **R6 明說「未定」（表中不填，保持未定；P1 §3 原列）**：短中長精確視窗；新鮮度門檻與覆蓋口徑；刷新頻率／通知途徑／預測驗證門檻；全站監控覆蓋清單（待盤點）；手機五格落地方式；色票對比驗收口徑與明暗切換機制；頁底 OneBrain 字數上限；四 Lens 與頁級分析對應；What-If 落點；通知設定／稽核入口落點；「持有」頁程式識別碼；資料與設定頁的設定項目；基金 F5（非本 repo）。
 
@@ -3612,3 +3612,12 @@
 | ID | 內容 | 狀態 | owner | Gate／處置 |
 |---|---|---|---|---|
 | **UI2-LEGACY-LABELS-SYNC** | 頁內舊稱殘留（例如 `src/services/ui2/data_page.py` L171 附近「動作權威＝💼 持股」字樣；`tests/test_ui2_batch3.py` 有 FAKE 場景斷言，見 `docs/DECISIONS.md` DEC 條「`動作權威＝💼 持股` 斷言：僅測 FAKE 場景」）待依客戶導覽文案核准（#1199 c7471691237：「📊 市場」「🎯 標的」「💼 持有」「👤 我的」「🗂 資料與設定」）同步；**NV**：全站完整殘留清單未盤點。 | **Open**（**P3**） | P1（UI） | 屬導覽字面與直接對應短標映射，範圍依 c7471691237；超出者另循原 Gate；涉及守衛釘住文字須沿原具名 amendment 與等強度驗收；不得以改測試掩飾。 |
+
+
+## 2026-12-07｜四軸軸級聚合規則未決登記（只追加；不改既有列；AI2 派工 C-WORK-REPL-3；出處 O1 c7476006554、GPT c7477436404）
+
+> 本節只登記，不是施工授權；不改測試、不改碼、不放寬任何守衛。
+
+| ID | 內容 | 狀態 | owner | Gate／處置 |
+|---|---|---|---|---|
+| **FOURAXIS-AXIS-AGGREGATION-OPEN** | **FACT**（O1 c7476006554）：#1413（B-FOURAXIS-VM-S1）原 ③④ 軸級狀態映射（③ stale>0→STALE、判不出或無 fresh→無法判定、否則 OK；④ valued==total→OK、否則 MISSING）repo 內無既有軸級／整體聚合規則可依（`shared.freshness_policy`、DEC-029 只定逐項；DEC-124 只定五態不定聚合），屬新聚合規則；風險＝STALE 蓋過未判、OK 易被讀成整體健康。**FACT**（GPT c7477436404）：#1413 採「不自創軸級聚合態」之 B 方案（軸級不給狀態，只列計數＋scope 字樣＋逐列狀態）；#1416 L3 已合併；非 UI 全接線。**未決**：是否／如何定軸級聚合口徑（O1 方案 C：stale 與判不出並列、OK 僅在 `out_of_scope_count==0` 且 `incomplete==0` 才給、補「判不出」分支測試）。 | **Open**（**P2**；B 暫行） | GPT／客戶（口徑）→B1 | 在口徑裁示前維持 B（軸級不給狀態）；若改 A／C 須先走 Decision Gate 並補 O1 指出的 (c) 測試；不得以新聚合態繞過「並列、不合成」。 |
