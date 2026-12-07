@@ -111,7 +111,7 @@ def test_product_builder_rejects_account_and_foreign_scenario():
 def test_allowed_session_writes_exclude_the_removed_axes():
     from tests.test_ui2_real_feed import ALLOWED_UI2_WRITES
     assert "ui2_scenario" not in ALLOWED_UI2_WRITES and "ui2_account" not in ALLOWED_UI2_WRITES
-    assert ALLOWED_UI2_WRITES == frozenset({"ui2_page", "ui2_feed", "ui2_target_mode"})
+    assert ALLOWED_UI2_WRITES == frozenset({"ui2_page", "ui2_feed", "ui2_target_mode", "ui2_dark", "ui2_nav_collapsed"})   # R6-UI-S1：+2 純 UI 偏好 toggle
 
 
 # ───────────────────────── teeth（mutation）

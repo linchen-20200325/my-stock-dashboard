@@ -603,7 +603,8 @@ def test_snapshot_requires_exactly_value_or_error():
 # ════════════════════════════════════════════════════════════════════
 #: 殼允許寫入的 session key（純 UI 控制；明列）。其餘任何 key 的寫入＝失敗。
 #: No-Fake（R23.177）只收窄、不新增：`ui2_scenario`／`ui2_account` 屬已移除的示意軸（只存在於測試夾具的 launcher），產品殼不得寫入。
-ALLOWED_UI2_WRITES = frozenset({"ui2_page", "ui2_feed", "ui2_target_mode"})
+#: R6-UI-S1：`ui2_dark`（暗色切換）／`ui2_nav_collapsed`（左欄收合）＝純 UI 狀態的原生 st.toggle（預設 False＝明亮／展開）；只登記預設值，⛔ 投資狀態。
+ALLOWED_UI2_WRITES = frozenset({"ui2_page", "ui2_feed", "ui2_target_mode", "ui2_dark", "ui2_nav_collapsed"})
 #: #1110 D-T2：session_state **存在的 key** 另允許資料頁「檢查連線」按鈕的 widget 狀態 `ui2_diag_run`＋點擊後的安全枚舉報告
 #: `ui2_diag_report`（本測試不點擊故後者不會出現）。**程式寫入紀錄（ALLOWED_UI2_WRITES）不放寬**。
 ALLOWED_UI2_STATE_KEYS = ALLOWED_UI2_WRITES | {"ui2_diag_run", "ui2_diag_report"}
@@ -1262,8 +1263,19 @@ def test_batch3b_fixture_revalidation_matches_the_historical_state_set(hist, fix
     def key(r):
         return (r["viewport_name"], r["page"], r["scenario"], r.get("mode"), r.get("account"))
     assert [key(r) for r in f["results"]] == [key(r) for r in h["results"]] and len(f["results"]) == 120
-    for k in ("viewports", "nav_mobile_h", "thresholds"):
+    for k in ("viewports", "nav_mobile_h"):
         assert f["meta"][k] == h["meta"][k], k
+    # R6-UI-S1（客戶核准 c7471691237 F=A 跟隨式守衛更新）：25 條門檻的 id 與順序逐字相同；23 條 rule／source 逐字相等；
+    # 只有隨導覽重做而必須改寫判定敘述的 2 條（導覽版位）允許改字，且必須明載 R6-UI-S1 與核准 comment 作為出處（⛔ 刪／降門檻）。
+    R6_REWORDED = {"first_screen_above_nav", "nav_fixed_five_top"}
+    assert [t["id"] for t in f["meta"]["thresholds"]] == [t["id"] for t in h["meta"]["thresholds"]]
+    for ft, ht in zip(f["meta"]["thresholds"], h["meta"]["thresholds"]):
+        if ft["id"] in R6_REWORDED:
+            assert "R6-UI-S1" in ft["rule"] and ft["source"], ft["id"]
+            if ft["id"] == "nav_fixed_five_top":
+                assert "c7471691237" in ft["source"], ft["source"]
+        else:
+            assert ft == ht, ft["id"]
     assert len(f["meta"]["thresholds"]) == 25
     assert f["summary"]["failed"] == [] and all(r["pass"] for r in f["results"])
     assert f["meta"]["streamlit_version"].split(".")[:2] == h["meta"]["streamlit_version"].split(".")[:2]
