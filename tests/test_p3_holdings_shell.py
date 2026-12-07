@@ -198,6 +198,22 @@ def test_id_filter_negative_control_visible_text_still_fails():
         _assert_no_holdings_leak('id: "$$ID-8be995c0b096d3fd765f650c97e183ae-ui2_nav"\ntext: "0050"', "", "x")
 
 
+_H32 = "8be995c0b096d3fd765f650c97e183ae"
+
+
+@pytest.mark.parametrize("line", [
+    f'id: "$$ID-{_H32}-ui2_nav" text: "0050"',                                      # id 後同一行緊接可見文字
+    f'$$ID-{_H32}-ui2_page 2330',                                                    # id 後空白接代號
+    f'$$ID-{_H32}-ui2_nav 0 檔',                                                     # id 後接「0 檔」
+    f'text: "2330" id: "$$ID-{_H32}-ui2_nav"',                                       # id 前有可見文字
+    f'0050 $$ID-{_H32}-ui2_page 2330',                                               # id 前後各一
+    f'id: "$$ID-{_H32}-ui2_nav" text: "lots 3" id: "$$ID-{_H32}-ui2_page"',         # 兩個 id 夾可見文字
+])
+def test_id_filter_negative_control_same_line_visible_text_after_id_still_fails(line):
+    with pytest.raises(AssertionError):
+        _assert_no_holdings_leak(line, "", "x")
+
+
 def test_id_filter_negative_control_hash_only_0050_does_not_fail():
     _assert_no_holdings_leak('id: "$$ID-8b0050c0b096d3fd765f650c97e183ae-ui2_nav"', "", "x")
     _assert_no_holdings_leak('id: "$$ID-00500050005000500050005000500050-ui2_page"', "", "x")
