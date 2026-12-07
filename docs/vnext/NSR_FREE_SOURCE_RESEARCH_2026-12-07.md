@@ -46,7 +46,7 @@
 | 項目 | 內容 |
 |---|---|
 | 現況 | `PROJECT_RULES.md` 第 40 節 §3.2 有範圍定義（BACKLOG L663）；repo 內 10Y-3M 僅作內部用（BACKLOG L1278，MKT-RB-YCURVE）。 |
-| 來源 | 候選 A（**我方計算**）：同一來源同一日 `DGS10 − DGS2`、`DGS10 − DTB3`（兩腿皆 H.15 日頻，FACT-S 僅證實 `DGS2`；`DGS10`／`DTB3` 為 repo 既用名 FACT-R，來源屬性 NV）。候選 B：FRED 預算系列 `T10Y2Y`／`T10Y3M`（**NV**：本次無法讀頁，不確認是否由 FRED 計算、來源標示為何、與我方計算是否一致）。 |
+| 來源 | 候選 A（**我方計算**）：同一來源同一日 `DGS10 − DGS2`、`DGS10 − DTB3`（H.15 日頻；FACT-S 僅證實 `DGS2`。FACT-R 更正：repo 內 `DGS10` 有 production 取數（`src/compute/risk/risk_radar.py:270`），`DTB3` 全 repo **0 命中**（先前草稿稱「repo 既用名」為錯，已更正）；3 個月腿僅見教學頁 `src/ui/tabs/tab_edu.py:356` 列 `DGS3MO`（未見 production 取數），10Y-3M 的 production 3 個月腿系列／來源＝**NV**；`DGS3MO`／`DTB3` 之 H.15 屬性與差異亦 **NV**）。候選 B：FRED 預算系列 `T10Y2Y`／`T10Y3M`（**NV**：本次無法讀頁，不確認是否由 FRED 計算、來源標示為何、與我方計算是否一致）。 |
 | 單位／頻率 | 百分點（利差）；日頻（隨兩腿）。 |
 | PIT／修訂 | 隨兩腿；**NV**。 |
 | 授權 | 同 §1；若選候選 B，另須讀 `T10Y2Y`／`T10Y3M` 各頁版權標示（**NV**）。 |
@@ -71,10 +71,10 @@
 
 | 項目 | 內容 |
 |---|---|
-| 現況（FACT-R） | `src/services/data_registry_scanner.py:337` 註解「籌碼集中度(TDCC 集保股權分散,週五更 → weekly 門檻 7/30 日)」；舊 UI 有「集保大戶」（BACKLOG L668）。production 取數狀態：**NV**（本次僅 grep，未追完整路徑）。 |
+| 現況（FACT-R） | `src/services/data_registry_scanner.py:337` 註解「籌碼集中度(TDCC 集保股權分散,週五更 → weekly 門檻 7/30 日)」；舊 UI 有「集保大戶」（BACKLOG L668）。FACT-R：現行集保取數為**第三方網站爬取**——`src/ui/tabs/chip_radar.py:3,108` 與 `src/data/stock/chip_concentration_fetcher.py:8,54`（`TWSTHR_URL = https://norway.twsthr.info/StockHolders.aspx?stock={ticker}`，註解稱「集保戶股權分散表，每週更新」、經 proxy 並隨機 User-Agent 防爬）。**這不是官方來源**；改用官方（data.gov.tw／TDCC）＝**換來源，屬客戶 Gate**，本檔僅研究、不接入。 |
 | 官方來源（FACT-F，`https://data.gov.tw/en/datasets/11452`） | 資料集「Shareholder Ownership Dispersion Table」（集保戶股權分散表）；Agency「Securities and Futures Bureau, Financial Supervisory Commission, Executive Yuan, R.O.C.」；資料由臺灣集中保管結算所（TDCC）提供；CSV 連結 `https://opendata.tdcc.com.tw/getOD.ashx?id=1-5`（**本次該主機不可達，連結未驗**）；OAS API 文件 `https://openapi.tdcc.com.tw/tdcc-opendata-api-docs`（**未讀**）。 |
 | 單位／欄位 | 依持股張數級距之人數、股數、占集保庫存比（FACT-S，搜尋摘要）；欄位名稱本次頁面抽取為空（**NV**）。 |
-| 發布頻率 | **來源互相矛盾（須複驗）**：頁面抽取（FACT-F）寫「Every 1 month」、Updated time 2026-12-01 09:36、Publish date 2015-02-10；搜尋摘要（FACT-S）寫「每 7 天」、最後更新 2026-03-01；repo 註解為週頻（FACT-R）。**本檔不裁**；發布頻率與延遲以 TDCC 官方 API 文件／實測為準（**NV**）。 |
+| 發布頻率 | **來源互相矛盾（須複驗）**：頁面抽取（FACT-F）寫「Every 1 month」、Updated time 2026-12-01 09:36、Publish date 2015-02-10；搜尋摘要（FACT-S）寫「每 7 天」、最後更新 2026-03-01；repo 註解為週頻（FACT-R：`data_registry_scanner.py:337` 與上列 `chip_radar.py`／`chip_concentration_fetcher.py` 之「每週更新」；**後兩者的出處是第三方網站自述，不是 TDCC／官方證據**）。**本檔不裁**；發布頻率與延遲以 TDCC 官方 API 文件／實測為準（**NV**）。 |
 | PIT／修訂 | **NV**：是否只提供最新一期、有無歷史／修訂未知；若僅最新期，歷史 PIT 只能靠我方每期存快照（資料層 provenance），且回補不可得 → 歷史缺值⬜，不得補。 |
 | 授權條款原文（FACT-F，`https://data.gov.tw/license`，政府資料開放授權條款第 1 版） | 2.1「perpetual, worldwide, non-exclusive, irrevocable, royalty-free copyright license」，得重製、散布、編輯、改作「for any purpose」；2.2「User can sublicense the copyrights which he/she is granted through 2.1. to others.」；3.2「When User makes use of the Open Data and its Derivative Work, he/she must make an explicit notice of statement as attribution requested …」「If User fails to comply with the attribution requirement, the rights granted under this License shall be deemed to have been void ab initio.」；5.1 提供機關得停止提供全部或部分開放資料、使用者不得請求賠償；4.2 與 CC BY 4.0 相容；7.1 準據法為中華民國法律。頁面**無** API key、rate limit、快取條款（FACT-F）。**是否構成可用權利交 G1。** |
 | 費用 | 免費（FACT-F：Charge＝free）。 |
