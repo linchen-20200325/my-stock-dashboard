@@ -58,7 +58,7 @@
 
 ### §2.5 桌機左側 Navigation Rail 與 compact Account Area（客戶 (14) §1；DEC-129）
 
-> 📌 **R6（2026-12-06；DEC-236；見 §13.1 #2～#3）**：桌機現行（DEC-146）為頂端兩列導覽、不留左 rail；R6 目標改為**桌機固定左導覽五頁＋頂列頁名／資料日期／狀態／帳號**、手機**上方五格**（取代 DEC-146 第二列橫滑）。**目前 main 實作仍是頂端兩列**（手機 drawer 已退役、零 JS；R6 稱「股票現行 drawer」為現況描述過時，事實更正見 §13 開頭）。本節 Account Area 規則（⛔ 顯示 secret／credential、⛔ 從 URL 猜登入、Auth State 只來自正式 auth contract）**保留**。
+> 📌 **R6（2026-12-06；DEC-236；見 §13.1 #2～#3）**：桌機現行（DEC-146）為頂端兩列導覽、不留左 rail；R6 目標改為**桌機固定左導覽五頁＋頂列頁名／資料日期／狀態／帳號**、手機**上方五格**（取代 DEC-146 第二列橫滑）。**目前 main 實作（R6-UI-S1，#1406）：桌機＝左側固定五頁導覽（可收合）、手機＝頂端狀態列＋其下五格導覽；手機 drawer 已退役、零 JS；R6 稱「股票現行 drawer」為現況描述過時，事實更正見 §13 開頭**（原句逐字存於 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w3-active-l61`，sha256 `e43e0075c7155aa6366831ab967122c46a92c365160972db4c058b3531601501`）。本節 Account Area 規則（⛔ 顯示 secret／credential、⛔ 從 URL 猜登入、Auth State 只來自正式 auth contract）**保留**。
 
 - **桌機（1440）結構**：Product／Logo → Login／Auth Status（compact Account Area）→ 📊 市場 → 🎯 標的 → 💼 持股 → 👤 我的。~~**手機仍固定底部四格**，登入主要由 👤 我的承接~~ 📌 已由 DEC-134 取代（手機＝☰ 左側抽屜；登入入口於抽屜，細節待線框 Gate；原文保留）（Wireframes §0.4 手機部分、DEC-127 導覽餘裕不變）。
 - **未登入**：「登入」＋「⬜ 尚未登入」（客戶明示採用該字面）；**已登入**：「✅ 已登入」＋必要使用者識別＋登出入口。可選一行 Sheet／Portfolio selection compact status——**僅限已有正式 contract**，⛔ 新語意。
@@ -319,7 +319,7 @@ Data / Sources → Validation / Normalization → Domain / Deterministic Logic
 >
 > **R6 自述**：不是已發行產品、程式合併、部署或全部具名 Gate 放行。本節**不放行任何 Gate**：資料權利、Auth／OAuth／Sheet、Provider／caller、部署、金融公式、通知、真持股、#1237、DEC-227 六項 HOLD、P3-LENS-SCOPE 等原保留項**一律不變**；本節**不宣稱既有 UI 已變更**。實作留到產品交付階段，動 `src/ui2`／`app_ui2.py` 須先過原 amendment 程序並重量測（DEC-137 `source_hash`）。
 >
-> **事實更正（c7455170503 第 1 點）**：R6 稱「股票現行 drawer」——現況是 UI2 手機 drawer 已退役、零 JS，現為頂端兩列導覽（`tests/test_ui2_drawer_js_guard.py::test_drawer_js_is_fully_retired`）。這只是 R6 對現況的描述過時；R6 的**目標**「手機上方五格」不受影響。
+> **事實更正（c7455170503 第 1 點）**：R6 稱「股票現行 drawer」——現況是 UI2 手機 drawer 已退役、零 JS，現為桌機左側固定五頁導覽＋手機頂端狀態列下五格導覽（R6-UI-S1，#1406；`tests/test_ui2_drawer_js_guard.py::test_drawer_js_is_fully_retired` 仍守 drawer 零 JS）（原句逐字存於 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w3-active-l322`，sha256 `094b59b9eabd3ad4800a74b4297e77f61e786cea9823552e497c46b255bc4318`）。這只是 R6 對現況的描述過時；R6 的**目標**「手機上方五格」不受影響。
 >
 > **append-only**：下表「保留」「取代」皆指**目標讀法**；DEC 原文與客戶 fence（DEC-128～133）不改，取代一律走新 DEC 的取代鏈；被守衛釘住的標題與原文（`## §2 四頁正式 Human UI`、`### §2.5 桌機左側 Navigation Rail…`、`## §5 👤 我的 → 資料健康度`、`### §5.1 Level 1 兩軸分離` 等）保留為歷史錨點。
 
