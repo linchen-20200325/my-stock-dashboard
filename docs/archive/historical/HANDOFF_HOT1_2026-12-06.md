@@ -795,3 +795,45 @@ Effort：Low / Medium / High
 <!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md (PR #1444 中間版 d47d0c6a／cc23c242 L436；未曾進入 main) base=PR1444-intermediate id=w14-rules-l19-2-p1 lines=436 sha256=91098b37531fffab7d9cf3cb2d725b472caa3b399ad17d5b2bf06f1eed053e55 -->
 客戶列的責任方向已由現行目標取代：**現行五頁、頁面責任與導航＝R7 載體 §2**（`docs/vnext/NEWUI2_CURRENT_TARGET_R7_2026-12-07.md`；客戶核准 #1199 c7479212103）。舊六頁責任方向清單、「資料中心→我的·資料健康度」舊落點與 DEC-128／DEC-135／R6 疊註已移出現行正文，逐字存 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w10-rules-l19-2`（sha256 `a8d8dbbdfc0097c613e26c36bb6d0017df2872085770881492cd95c9f10ca2d8`）；歷史取代鏈 DEC-128／DEC-135／DEC-236 見 `docs/DECISIONS.md`。頁名程式識別碼與導航落地屬原 IA／amendment Gate（未定）；本節不是新增 UI 規格，也不授權任何施工（含 #1431 X 方案）。
 <!-- ARCHIVE_VERBATIM:END id=w14-rules-l19-2-p1 -->
+
+## 2026-12-07 追加搬入（C-P0-R3；base 66f15d50）
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/vnext/NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md base=66f15d50 id=w15-ac-l3 lines=3 sha256=345f529f6cccd0eeffb2de7a4cf990b185d17ca0c9e83124655dde6498db88c9 -->
+> 📌 **2026-11-15 GitHub 現況適用性更正（僅事實／優先序，不更改客戶原文或設計 Gate）**：原檔 2026-11-06／07 橫幅所述「等待文件 PR 合併」「目前四頁 runtime」「尚未實作五頁」，乃當時的時點快照；**（2026-11-15 時點快照；現行實作與產品目標讀 R7 §2）**。現行**五頁布局／🗂資料頁／導覽**依 R7 §2（DEC-142／DEC-146 為歷史）；本檔下方四頁硬上限、Drawer、rail、👤我的承載完整資料健康度、手機底部四格等條文僅作歷史／安全回歸基線，**不可作新施工指令**。本檔仍有效的 Presentation Compression≠Information Loss、Missing、Risk Cap、Evidence/Digest 等語意依 DEC-128 繼續適用；上述仍有效語意與其他文件衝突時，以本文件與 DEC-128 為準。不得依舊 L2／L3 expander 條文施工。🗂資料頁仍是未接線的誠實空殼；Cloud、正式 Auth／Sheet／來源、OneBrain、完整 C1～C7 驗收均**未因此通過**。不得因實作已出現而倒改已核准設計契約。
+<!-- ARCHIVE_VERBATIM:END id=w15-ac-l3 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/vnext/NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md base=66f15d50 id=w15-ac-l7 lines=7 sha256=c6a0245c9f57a4377f924de659c0af63641bdf56084d2ef5edad18348a176954 -->
+> 📌 **2026-11-07 新客戶 DEC-146（待本 docs PR 合併進 main）— 下一版五頁頂部導覽方向已核准**：以 [五頁核准視覺方向與安全 Gate](NEWUI2_TOP_FIVE_APPROVED_VISUAL_AND_SAFETY_GATE_2026-11-07.md) 為後續施工邊界：第一列 Active Sheet/帳號、第二列五頁（歷史；現行桌機左導覽、手機上方五格不橫捲，見 R7 §2）、🗂資料第五，不做臨時五頁 Drawer B0；現行四頁＋Drawer/rail 仍是**目前 code 的安全回歸基準**，而非下一版施工目標。此註只就新布局方向取代下方四頁硬上限/舊抽屜呈現要求；**既有 Missing/Risk Cap/Digest/JS_V4/a11y/viewport 等守衛依舊有效，真瀏覽器與 CI/QA 未過不得合併工程 PR**。未核准正式 Auth/Sheet/source/schema/公式/OneBrain runtime。
+<!-- ARCHIVE_VERBATIM:END id=w15-ac-l7 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/vnext/NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md base=66f15d50 id=w15-ac-l14 lines=14 sha256=8b0fe89de6637a236c3bfcd2b9e547a0337ff897ff074cfc7a02abe02b036099 -->
+> 📌 **2026-11-04 較新客戶導航裁示（DEC-134）**：（歷史；手機 Drawer 已退役，現行手機＝上方五格，見 R7 §2）手機由「固定底部四格為唯一導航」改為「☰ 可收合左側抽屜四頁導航＋Google 登入入口」，桌機固定左 rail 不變。此較新裁示取代本檔與歷史 Wireframes 內**手機固定底部四格的定位／呈現規則**；四頁資訊架構仍然只有四頁。詳見 [NEWUI2_MOBILE_DRAWER_NAV_CONTRACT_2026-11-04.md](NEWUI2_MOBILE_DRAWER_NAV_CONTRACT_2026-11-04.md)。原文歷史保留、不因舊文仍在而恢復底部四格。
+<!-- ARCHIVE_VERBATIM:END id=w15-ac-l14 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/vnext/NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md base=66f15d50 id=w15-ac-l44 lines=44 sha256=265f546226903574a3df966657dee56605119fb165c8e2ade2265637a35df290 -->
+正式主頁只有四個：**1. 📊 市場　2. 🎯 標的　3. 💼 持股　4. 👤 我的**（不得新增第五頁／第五導覽項）。（歷史；現行五頁目標＝R7 §2，頁數上限已由 DEC-135 取代）（舊文逐字存 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w12-ac-l44`，sha256 `7321e65a7886634f843344880fd59e67d3c4120c42dcff89747daa2705e3e75d`）
+<!-- ARCHIVE_VERBATIM:END id=w15-ac-l44 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/vnext/NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md base=66f15d50 id=w15-ac-l63 lines=63 sha256=fd87f2a26029fe9e9b75bd2b1bd14c567e7c8d1d02f0139b54e3a598727ff1b1 -->
+- **桌機（1440）結構**：Product／Logo → Login／Auth Status（compact Account Area）→ 📊 市場 → 🎯 標的 → 💼 持股 → 👤 我的。~~**手機仍固定底部四格**，登入主要由 👤 我的承接~~ 📌 已由 DEC-134 取代（手機＝☰ 左側抽屜；登入入口於抽屜，細節待線框 Gate；原文保留）（Wireframes §0.4 手機部分、DEC-127 導覽餘裕不變）。（歷史；桌機現行＝固定左導覽，手機＝上方五格，見 R7 §2）（舊文逐字存 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w12-ac-l63`，sha256 `c43aca1ebe23bd7ff2f7614dd4a6c6bd2975c7cfca8f508024f29cc6a93817c4`）
+<!-- ARCHIVE_VERBATIM:END id=w15-ac-l63 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/vnext/NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md base=66f15d50 id=w15-ac-l193 lines=193 sha256=a1eb0904b4982cdab227cb10d4dcc2f0db25120f63e85f7055d33e8e5263176d -->
+- 未啟用前（Stage G 前）＝ `🤖 OneBrain Outlook ⬜ 尚未提供`＋資料狀態 coverage chip（⛔ 寫成 confidence）。位置依 Wireframes §2.1／§2.2（今日主要風險之後、Primary 圖之前）。（歷史；現行位置＝R7 §2／§6：各投資頁頁底全寬唯一槽）（舊文逐字存 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w12-ac-l193`，sha256 `ffca872a9aabcdac2e299641a8313c22ad12e73a6b6814e7e4fa14c50f0973d9`）
+<!-- ARCHIVE_VERBATIM:END id=w15-ac-l193 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/vnext/NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md base=66f15d50 id=w15-ac-l233 lines=233 sha256=7c5b820b14d6325df9dc77b6b814a1595b619539f2947b1c7fa47386810962ac -->
+- 📊 缺 Primary 圖／VIX／國際圖槽（只能先放 honest `⬜` 槽）；🤖 OneBrain 槽位置偏後（§9 落差快照；位置判準現行讀 R7 §2／§6）。（舊文逐字存 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w12-ac-l233`，sha256 `3ab5a5dc97d8c244c34257198124b8ab0c72c017a11071474c71fb2207655b3d`）🎯 缺「查看全部候選」入口。💼 CTA 位置偏後、缺持股表／建議水位卡；桌機 W-11 三 tile 未實作。👤 重複連線卡／CTA、桌機兩欄未實作。
+<!-- ARCHIVE_VERBATIM:END id=w15-ac-l233 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/PROJECT_STATE.md base=66f15d50 id=w15-ps-l533 lines=533 sha256=7915038c8c0c978e32e8749b12a0d1148ef633400ceb089ecab3d7c1da7378cd -->
+- **五頁目標**（R7 頁名：📊市場／🎯標的／💼持有／👤我的／🗂資料與設定；本行下列「💼持股」「🗂資料」為舊頁名）：現行導覽／主題／頁責任依 R7 載體 §2（桌機固定左導覽、手機上方五格不橫捲、明亮預設可選暗色；舊「頂部五頁導覽／手機橫滑／Dark-only」為歷史）、Mobile-first；（舊文逐字存 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w12-ps-l533`，sha256 `8343ff4c10a6fe89ed97e706e80f7c940c2c3d4dcabc6b48a54f6308d00a1066`）完整資料來源健康度集中🗂資料。四頁、手機 Drawer、健康度牆留👤我的屬**舊版面歷史**（桌機左導覽現行已回歸，見 R7 §2）；現行已寫的 JS_V4／安全守衛不得無等價 Gate 擅刪。〔已更新（2026-11-07 晚，#1055 `5bd4a7ea`）：五頁頂部導覽已在 main，JS_V4 已以零 JS 守衛＋原生鍵盤測試等價取代而退役，見 §70.4。〕文件適用性註記 PR #1046 已合併（`08bf2b68`）。
+<!-- ARCHIVE_VERBATIM:END id=w15-ps-l533 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=66f15d50 id=w15-rules-l778 lines=778 sha256=b3f5b902c48ecac0784af9baf599d995e0c188962f62ed36fc5048728fb4e271 -->
+5. **資料健康度與分層**：完整資料診斷集中至「資料與設定」（R7 §2／§3 唯一全站完整健康；舊落點 DEC-142／DEC-236 取代鏈為歷史（舊文逐字存 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w10-rules-l804`，sha256 `3cb93d7e0c96d297756f61ddf79091704893da160186be5866179c989ec31678`）；涵蓋台股大盤、國際市場、VIX、利率／殖利率／利差、DXY、PMI／景氣、市場廣度、產業、法人／籌碼／融資、個股價格、基本面、估值、持股／portfolio、Risk Cap inputs、System Action inputs、Sheet／settings、其他正式 canonical sources；資料與設定頁真資料健康度欄位／分母／來源須各自 Gate，欠缺資料只能顯示誠實未接線／無法判定，DEC-146）。三層：**Level 1** 使用者可讀摘要（`✅ 正常`／`◷ 可能過期`／`◇ 資料未備`／`⛔ 來源不可用`／`⬜ 尚未接線`）；**Level 2** 來源／日期／provenance／freshness；**Level 3** developer diagnostics，預設收合。**⛔ 不得一般曝光**：API key、secret、env var 名、raw exception、traceback、module path、credential detail、internal stack。**Active（DEC-130，客戶 (15)(a) 有條件同意）**：Level 1 符號僅為資料健康度面的**別名**，**只有四個對映 Data State**（`✅`→OK、`◷`→Stale、`◇`→Missing、`⛔`→Unavailable）；**Data State 仍只有五態（OK／Missing／Stale／Unavailable／Not Evaluated），不得新增第六態，Not Evaluated 保留原有正式語意（另以既有字樣呈現，不併入 `⬜`）**；**`⬜ 尚未接線` 不是 Data State，屬 Capability／Implementation Availability 軸，⛔ 映射成 Not Evaluated／Missing／Unavailable／任何第六態**；同一列同時需要兩者時**必須拆成不同欄位**（`狀態(Data State)`／`接線(Capability)`），⛔ 混成單一 status。不改全站 DEC-124／Freeze §5 字樣與其 guard；`⛔` 在該面以「來源不可用」為準、**不外溢**（Freeze §5.3 舊義不變）。稽核面（Audit／Digest Viewer／Rule Registry）保留在 👤、**預設收合、不搶主 UI**；🎯 的選股條件／查看全部候選／CSV／查看此檔為使用者功能，須維持精簡（選股條件只顯示人類可讀版本、完整 rule detail 不上主頁、全部候選／CSV 次層、不得做成資料牆）。
+<!-- ARCHIVE_VERBATIM:END id=w15-rules-l778 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=66f15d50 id=w15-rules-l936 lines=936 sha256=c09e3b54ec307f9aa0116c68cf1c2e1e75ce2fd5258c1f3eace055378be8c450 -->
+- **Work 日常職責**（c7437737655）：CI 監看／失敗分類／根因／工程稽核／日常 QA 整合驗收／研究證據整理＝**D1-stock**（AI2 裁定；owner 紀錄 c7439557296，GPT 督導 c7438135827）。GitHub Actions 執行 CI；**AI 監看≠CI PASS**。D1／O1 均不得驗自己寫的東西。
+<!-- ARCHIVE_VERBATIM:END id=w15-rules-l936 -->
