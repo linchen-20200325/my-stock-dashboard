@@ -120,3 +120,62 @@ def test_target_onebrain_is_the_last_element_in_both_modes():
             hits = [i for i, r in enumerate(s) if r[0] == "Markdown" and OB in r[1]]
             assert hits == [len(s) - 1], (sc, mode, hits)
             assert _OB_TITLES & {t for t in _OB_TITLES if t in s[-1][1]} and _STAGE_G_TEXT in s[-1][1]
+
+
+# ── S3-b 加強（O1 c7475598828 SHOULD）：標題全頁恰 1 次＋剔除 helper 自身 teeth ─────────────────────────────
+def _onebrain_title_count(chunks: list[str]) -> int:
+    return "\n".join(chunks).count("🤖 OneBrain Outlook")
+
+
+@pytest.mark.parametrize("page,modname", [(P4_ME, "me")])
+def test_onebrain_title_appears_exactly_once_on_the_page_and_dropping_skip_turns_red(monkeypatch, page, modname):
+    """頁底槽只畫一次：`render_sections(skip=…)` 被拿掉（突變）→ 區塊在中段又畫一次 → 標題出現 2 次，檢查必須轉紅。"""
+    import importlib
+    mod = importlib.import_module(f"src.ui2.views.{modname}")
+    for label, vm in _vm_cases(page):
+        assert _onebrain_title_count(_chunks(mod, vm, monkeypatch)) == 1, label
+    real = mod.render_sections
+    monkeypatch.setattr(mod, "render_sections", lambda vm_, **kw: real(vm_, **{k: v for k, v in kw.items() if k != "skip"}))
+    _, vm = next(iter(_vm_cases(page)))
+    assert _onebrain_title_count(_chunks(mod, vm, monkeypatch)) == 2         # 突變成立（重複），故上面的「恰 1」檢查有牙
+
+
+def test_strip_helper_has_teeth_against_weakened_assertions():
+    """剔除 helper 的兩道斷言（恰 1 個且 L1／必須最後）各自有牙：缺少、重複、非 L1、不在最後 → 全部 AssertionError。"""
+    import dataclasses
+    from tests.fixtures.ui2_onebrain_slot import strip_onebrain_slot
+    vm = get_preview_page_vm(P4_ME, "loaded")
+    secs = list(vm.context.sections)
+    ob = secs[-1]
+    assert ob.section_id == "onebrain" and strip_onebrain_slot(vm).context.sections == tuple(secs[:-1])
+
+    def with_secs(new):
+        return dataclasses.replace(vm, context=dataclasses.replace(vm.context, sections=tuple(new)))
+    bad = {
+        "missing": with_secs(secs[:-1]),
+        "duplicate": with_secs([*secs, ob]),
+        "not_L1": with_secs([*secs[:-1], dataclasses.replace(ob, level="L2")]),
+        "not_last": with_secs([ob, *secs[:-1]]),
+    }
+    for name, v in bad.items():
+        with pytest.raises(AssertionError):
+            strip_onebrain_slot(v)
+        assert name
+
+
+def test_snapshot_ex_slot_has_teeth():
+    """AppTest 版剔除（`_snapshot_ex_slot`）：槽不在最後／重複／缺少 → AssertionError。"""
+    from tests.test_ui2_lookup_p1 import _snapshot_ex_slot
+    slot = ["Markdown", f"<div {OB}>x</div>", "None"]
+    other = ["Markdown", "<div>y</div>", "None"]
+
+    import tests.test_ui2_lookup_p1 as L
+    orig = L._snapshot
+    try:
+        L._snapshot = lambda a: a
+        assert _snapshot_ex_slot([other, slot]) == [other]
+        for bad in ([slot, other], [other, slot, slot], [other, other]):
+            with pytest.raises(AssertionError):
+                _snapshot_ex_slot(bad)
+    finally:
+        L._snapshot = orig
