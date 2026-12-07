@@ -83,7 +83,7 @@
 
 | PoC | 🗂 側怎麼拿到那兩列 | 實測（FACT） | 判讀 |
 |---|---|---|---|
-| A：🗂 VM 新增 L1 區塊 `settings`（兩欄，`data_page.py`） | 走 PageVM（符合「view 只渲染 PageVM」） | **43 failed／6323**。其中 5 為預期的 DEC-137 新鮮度（重量測即解）；**其餘 38 落在 4 組 🗂 專屬或「他頁逐位元相同」守衛**：`test_ui2_data_freshness_items_w3p1`（🗂 區塊結構「恰一個 L2、固定序」，3 項紅）、`test_ui2_digest_excerpt_parity`（committed fingerprint，2 項紅）、`test_ui2_market_wired_status::test_n9_…_bit_identical_to_base`（他頁／🗂 與 base 逐位元相同，30 項紅）、`test_ui2_twii_kbar::test_default_path_is_byte_identical…`（1 項紅）。**受保護 P3 baseline（`ui2_p3_evidence_baseline.json`）與 `test_ui2_digest_excerpt_parity.py` L235 區塊序斷言皆維持綠** | 👤 側「VM／baseline 不變」成立；但🗂 VM 新增區塊＝**資料頁 VM 變更**，會觸發上述守衛，**不是「無 VM 變更」** |
+| A：🗂 VM 新增 L1 區塊 `settings`（兩欄，`data_page.py`） | 走 PageVM（符合「view 只渲染 PageVM」） | **43 failed／6323**。其中 5 為預期的 DEC-137 新鮮度（重量測即解）；**其餘 38 項落在 4 個檔案的 🗂 專屬或「與 base 逐位元相同」守衛**（各檔精確項數未逐檔記錄，不在此宣稱）：`test_ui2_data_freshness_items_w3p1`（🗂 區塊結構「恰一個 L2、固定序」等）、`test_ui2_digest_excerpt_parity`（committed fingerprint 比對）、`test_ui2_market_wired_status::test_n9_…_bit_identical_to_base`（他頁／🗂 與 base 逐位元相同；參數化最多）、`test_ui2_twii_kbar::test_default_path_is_byte_identical_to_the_pre_change_baseline`。**受保護 P3 baseline（`ui2_p3_evidence_baseline.json`）與 `test_ui2_digest_excerpt_parity.py` L235 區塊序斷言皆維持綠** | 👤 側「VM／baseline 不變」成立；但🗂 VM 新增區塊＝**資料頁 VM 變更**，會觸發上述守衛，**不是「無 VM 變更」** |
 | B：不改任何 VM，在 `views/data.py` 內直接畫兩列（字串與 `FieldVM` 寫在 view） | 繞過 VM | 結果含我 PoC 的 `_md` 區域變數錯誤造成的大量連帶紅（**不採計**）；**與設計本質相關、可採計的 2 項**：`test_ui2_guards`「`src/ui2/views/data.py` capability marker NOT_PROVIDED 不在 Preview 允許清單」、`test_ui2_a11y_three::test_d2_every_section_title_site_is_level2_heading`（標題站點 9≠8） | 違反「view 只渲染 PageVM」與 view 層不得自帶 capability／標題字串的守衛；**不可行** |
 
 **結論（INFERENCE，依上列實測）**
