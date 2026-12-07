@@ -173,3 +173,17 @@ def test_unconfigured_keeps_the_original_wording(page):
     text = _page_text(start(UNCONFIGURED, page=page))
     for keep in ([T.HOLD_TABLE_REASON, HOLD_CTA_REASON] if page == P4_HOLD else [_R_ME, ME_CTA_REASON]):
         assert keep in text
+
+
+# ── R7-ES-S1-e（G1 SHOULD）：頁面層——Q3 只出現在「全部列被丟」那一列；每個畫面區塊最多一次 ────────────────
+# 事實：💼 的組合狀態行與持股表槽、👤 的連線狀態與持股 card 本來就由同一個 `_spec` 餵同一份說明句（舊「部分…」句同樣出現兩次），
+# 故整頁為 2 次、分屬 2 個不同區塊；本守衛釘「其他情況 0 次、drop_all 每頁恰 2 次且每個區塊 ≤1 次」。
+@pytest.mark.parametrize("page", [P4_HOLD, P4_ME])
+@pytest.mark.parametrize("name,panel,hold_must,me_must", OPERABLE, ids=IDS)
+def test_q3_sentence_appears_only_for_authorized_drop_all_and_at_most_once_per_block(page, name, panel, hold_must, me_must):
+    at = start(panel, page=page)
+    per_block = [len(_Q3_RE.findall(re.sub(r"<[^>]+>", " ", re.sub(r"\s+", " ", m.value)))) for m in at.markdown]
+    if name == "authorized_drop_all":
+        assert max(per_block) == 1 and sum(per_block) == 2, (page, per_block)
+    else:
+        assert sum(per_block) == 0, (page, name, per_block)
