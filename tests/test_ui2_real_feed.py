@@ -603,7 +603,8 @@ def test_snapshot_requires_exactly_value_or_error():
 # ════════════════════════════════════════════════════════════════════
 #: 殼允許寫入的 session key（純 UI 控制；明列）。其餘任何 key 的寫入＝失敗。
 #: No-Fake（R23.177）只收窄、不新增：`ui2_scenario`／`ui2_account` 屬已移除的示意軸（只存在於測試夾具的 launcher），產品殼不得寫入。
-ALLOWED_UI2_WRITES = frozenset({"ui2_page", "ui2_feed", "ui2_target_mode"})
+#: R6-UI-S1：`ui2_dark`（暗色切換）／`ui2_nav_collapsed`（左欄收合）＝純 UI 狀態的原生 st.toggle（預設 False＝明亮／展開）；只登記預設值，⛔ 投資狀態。
+ALLOWED_UI2_WRITES = frozenset({"ui2_page", "ui2_feed", "ui2_target_mode", "ui2_dark", "ui2_nav_collapsed"})
 #: #1110 D-T2：session_state **存在的 key** 另允許資料頁「檢查連線」按鈕的 widget 狀態 `ui2_diag_run`＋點擊後的安全枚舉報告
 #: `ui2_diag_report`（本測試不點擊故後者不會出現）。**程式寫入紀錄（ALLOWED_UI2_WRITES）不放寬**。
 ALLOWED_UI2_STATE_KEYS = ALLOWED_UI2_WRITES | {"ui2_diag_run", "ui2_diag_report"}

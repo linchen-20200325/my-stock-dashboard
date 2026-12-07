@@ -55,39 +55,59 @@ def test_w1_nav_is_keyed_container_with_ui2_prefixed_radio():
         assert forbidden not in APP_SRC, f"導覽不得改用 {forbidden}（多頁路由風險）"
 
 
+NAV_MARK = "/* ── R6-UI-S1"
+
+
 def _nav_css(css: str = CSS) -> str:
-    return css[css.index("/* ── DEC-146"):css.index("/* ── Batch 3")]
+    return css[css.index(NAV_MARK):css.index("/* ── Batch 3")]
 
 
 def check_top_nav_css(css: str) -> list[str]:
-    """DEC-146（取代舊 `check_mobile_drawer_css`／左 rail 守衛）：頂部兩列導覽的 CSS 契約。
-    等價或更嚴：仍鎖 `position:fixed`、手機內容底部保留 5rem、safe-area `env()`、reduced-motion 無動畫依賴；
-    新增鎖「頂端 top:0／左右貼齊」「第二列只在自身容器橫向捲動」「觸控目標 44px」「⛔ 左 rail／Drawer／☰／底部固定 53px 殘留」
-    「讓位 padding-top 由 --ui2-nav-h 計算（⛔ 固定 2.75rem 舊保留帶）」。不再覆蓋的舊斷言（需求改變）：左側 rail／抽屜／☰ 的全部規則。"""
+    """R6-UI-S1（客戶核准 #1199 c7471280909；取代 DEC-142／146 頂部兩列、舊 `check_top_nav_css`）：左側固定導覽＋手機五格＋明暗主題的 CSS 契約。
+    沿用並加嚴：fixed、44px 觸控目標、選中態＝●＋粗體＋邊線（顏色不是唯一載體）、讓位 padding 由 --ui2-nav-h 計算、手機底部保留 5rem＋safe-area、
+    reduced-motion、⛔ Drawer／☰／底部 53px 殘留。新增：桌機左欄（可收合）、手機五格**無橫向捲動**（候選 F：等寬＋折行）、明亮預設＋暗色變數集、⛔ JS／外部儲存。
+    不再覆蓋（需求改變）：頂部兩列第二列 overflow-x:auto 橫向捲動、桌機五項平分頂列。"""
     bad = []
-    nav = re.sub(r"/\*.*?\*/", "", _nav_css(css), flags=re.S) if "/* ── DEC-146" in css and "/* ── Batch 3" in css else ""
+    nav = re.sub(r"/\*.*?\*/", "", _nav_css(css), flags=re.S) if NAV_MARK in css and "/* ── Batch 3" in css else ""
     if not nav:
-        return ["缺 DEC-146 導覽區段"]
-    if ".st-key-ui2_nav{position:fixed;top:0;left:0;right:0;" not in nav:
-        bad.append("導覽不是 fixed 且貼齊視窗頂端左右")
-    if "overflow-x:auto" not in nav or "flex-wrap:nowrap" not in nav:
-        bad.append("第二列未設為自身容器內橫向捲動（overflow-x:auto＋nowrap）")
+        return ["缺 R6-UI-S1 導覽區段"]
+    if ".st-key-ui2_nav{position:fixed;top:0;left:0;bottom:0;width:var(--ui2-rail-w);" not in nav:
+        bad.append("桌機導覽不是 fixed 左欄（頂／左／底貼齊、寬 --ui2-rail-w）")
+    if ".st-key-ui2_status{position:fixed;top:0;left:var(--ui2-rail-w);right:0;" not in nav:
+        bad.append("狀態列不是 fixed 且讓出左欄")
+    if "--ui2-rail-w:64px" not in nav or ".st-key-ui2_nav_collapsed input:checked" not in nav:
+        bad.append("桌機左欄缺收合態（64px）")
+    mob = nav[nav.index("@media (max-width:768px){"):] if "@media (max-width:768px){" in nav else ""
+    if "flex:1 1 0;min-width:0" not in mob or "white-space:normal" not in mob:
+        bad.append("手機五格未等寬折行（候選 F：flex:1 1 0＋min-width:0＋white-space:normal）")
+    if "overflow-x:auto" in nav or "overflow-x:scroll" in nav:
+        bad.append("導覽出現橫向捲動（手機五格必須無橫捲）")
     if "height:44px" not in nav:
-        bad.append("第二列觸控目標小於 44px")
-    if 'p::before{content:"● "' not in nav or "label:has(input:checked){font-weight:700;border-bottom-color:currentColor}" not in nav:
-        bad.append("選中態缺 ● 符號／粗體／底線（顏色不是唯一載體）")
+        bad.append("導覽觸控目標小於 44px")
+    if 'p::before{content:"● "' not in nav or "label:has(input:checked){font-weight:700;border-left-color" not in nav:
+        bad.append("選中態缺 ● 符號／粗體／邊線（顏色不是唯一載體）")
+    if "label:has(input:checked){border-bottom-color:var(--ui2-accent)}" not in mob:
+        bad.append("手機選中態缺底線")
     if "calc(var(--ui2-nav-h)" not in css or "padding-top:2.75rem" in css:
         bad.append("內容讓位不是由 --ui2-nav-h 計算（或殘留舊 2.75rem 保留帶）")
     if "padding-bottom:5rem" not in css:
         bad.append("手機內容底部保留量 5rem 消失")
     if "env(safe-area-inset-bottom" not in css or "env(safe-area-inset-left" not in nav:
         bad.append("safe-area 不再套用")
-    if "min-width:769px" in nav and "flex:1 1 0" not in nav:
-        bad.append("桌機五項未平分寬度")
-    if "@media (prefers-reduced-motion:reduce){.st-key-ui2_nav,.st-key-ui2_nav *{transition:none !important;animation:none !important" not in nav:
+    if "@media (prefers-reduced-motion:reduce){.st-key-ui2_nav,.st-key-ui2_nav *,.st-key-ui2_status,.st-key-ui2_status *{transition:none !important;animation:none !important" not in nav:
         bad.append("缺 prefers-reduced-motion 規則（Streamlit 1.56 BaseWeb 內部元件有 transition）")
     if re.search(r"transition\s*:\s*(?!none)|animation\s*:\s*(?!none)", nav):
         bad.append("導覽出現動畫宣告（只准 reduced-motion 內的 none）")
+    light = re.search(r"\.stApp\{(--ui2-bg:#F5F7FA[^}]*)\}", nav)
+    dark = re.search(r"\.stApp:has\(\.st-key-ui2_dark input:checked\)\{(--ui2-bg:#0D1420[^}]*)\}", nav)
+    if not light or not dark:
+        bad.append("缺明亮預設（#F5F7FA）或暗色（#0D1420，ui2_dark 開）變數集")
+    else:
+        names = lambda body: set(re.findall(r"(--ui2-[\w-]+):", body))   # noqa: E731
+        if names(light.group(1)) != names(dark.group(1)):
+            bad.append(f"明暗兩組變數名不一致：{sorted(names(light.group(1)) ^ names(dark.group(1)))}")
+    if "<script" in css.lower() or "localStorage" in css or "document.cookie" in css:
+        bad.append("CSS 出現 JS／外部儲存")
     for dead in ("translateX", "ui2-dr", "padding-left:12.5rem", "width:11rem", "height:53px", "bottom:0;height"):
         if dead in css:
             bad.append(f"殘留舊 Drawer／rail／底部列規則：{dead}")
@@ -99,18 +119,25 @@ def test_w1_top_nav_css_contract():
 
 
 @pytest.mark.parametrize("name,mut", [
-    ("非 fixed", lambda c: c.replace(".st-key-ui2_nav{position:fixed;", ".st-key-ui2_nav{position:static;")),
-    ("第二列不可橫向捲動", lambda c: c.replace("overflow-x:auto;overflow-y:hidden", "overflow-x:visible;overflow-y:hidden")),
+    ("桌機非 fixed 左欄", lambda c: c.replace(".st-key-ui2_nav{position:fixed;top:0;left:0;bottom:0;", ".st-key-ui2_nav{position:static;top:0;left:0;bottom:0;")),
+    ("狀態列不讓出左欄", lambda c: c.replace("top:0;left:var(--ui2-rail-w);right:0;", "top:0;left:0;right:0;")),
+    ("拔掉收合態", lambda c: c.replace("--ui2-rail-w:64px", "--ui2-rail-w:200px")),
+    ("手機五格不等寬", lambda c: c.replace("{flex:1 1 0;min-width:0;justify-content:center", "{flex:0 0 auto;min-width:0;justify-content:center")),
+    ("手機文字不折行", lambda c: c.replace("white-space:normal;text-align:center", "white-space:nowrap;text-align:center")),
+    ("手機加回橫向捲動", lambda c: c.replace("flex-direction:row;padding-top:0;overflow:hidden", "flex-direction:row;padding-top:0;overflow-x:auto")),
     ("觸控目標縮小", lambda c: c.replace("height:44px", "height:30px")),
-    ("選中態拔掉底線", lambda c: c.replace("font-weight:700;border-bottom-color:currentColor", "font-weight:700")),
+    ("選中態拔掉邊線", lambda c: c.replace("font-weight:700;border-left-color:var(--ui2-accent)", "font-weight:700")),
     ("拔掉 ● 符號", lambda c: c.replace('p::before{content:"● "', 'p::before{content:""')),
+    ("手機選中態拔掉底線", lambda c: c.replace("label:has(input:checked){border-bottom-color:var(--ui2-accent)}", "label:has(input:checked){}")),
     ("讓位改回固定保留帶", lambda c: c.replace("padding-top:calc(var(--ui2-nav-h)", "padding-top:2.75rem;x:calc(var(--ui2-nav-h)")),
     ("手機底部留白消失", lambda c: c.replace("@media (max-width:768px){.block-container{padding-bottom:5rem !important}}", "")),
     ("safe-area 拔掉", lambda c: c.replace("env(safe-area-inset-left", "xenv(safe-area-inset-lx")),
-    ("殘留左 rail", lambda c: c.replace("/* ── Batch 3", ".block-container{padding-left:12.5rem}\n/* ── Batch 3", 1)),
+    ("殘留左 rail 舊值", lambda c: c.replace("/* ── Batch 3", ".block-container{padding-left:12.5rem}\n/* ── Batch 3", 1)),
     ("加回 Drawer 動畫", lambda c: c.replace(".st-key-ui2_nav{position:fixed;", ".st-key-ui2_nav{transition:transform .2s;position:fixed;")),
-    ("拔掉 reduced-motion 規則", lambda c: c.replace("@media (prefers-reduced-motion:reduce){.st-key-ui2_nav,.st-key-ui2_nav *{transition:none", "@media (prefers-reduced-motion:no-preference){.st-key-ui2_nav,.st-key-ui2_nav *{transition:none")),
-    ("桌機不平分", lambda c: c.replace("{flex:1 1 0;min-width:0}", "{flex:0 0 auto}")),
+    ("拔掉 reduced-motion 規則", lambda c: c.replace("@media (prefers-reduced-motion:reduce){.st-key-ui2_nav,", "@media (prefers-reduced-motion:no-preference){.st-key-ui2_nav,")),
+    ("拔掉暗色變數集", lambda c: c.replace("--ui2-bg:#0D1420", "--ui2-bgx:#0D1420")),
+    ("明暗變數名不一致", lambda c: c.replace("--ui2-line:#2A3B52;", "")),
+    ("拔掉明亮預設", lambda c: c.replace("--ui2-bg:#F5F7FA", "--ui2-bg:#0D1420", 1)),
 ])
 def test_w1_top_nav_css_guard_has_teeth(name, mut):
     m = mut(CSS)
@@ -122,7 +149,7 @@ def test_w1_current_page_is_marked_beyond_color():
     """當前頁：粗體＋『● 』符號前綴＋底線（border-bottom，非僅文字色）；原生 radio `checked` 為語意狀態。"""
     nav = _nav_css()
     assert 'p::before{content:"● "' in nav
-    assert "label:has(input:checked){font-weight:700;border-bottom-color:currentColor}" in nav
+    assert "label:has(input:checked){font-weight:700;border-left-color" in nav
 
 
 def test_w1_nav_css_does_not_depend_on_streamlit_internal_classes():
