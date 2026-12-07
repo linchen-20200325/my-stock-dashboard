@@ -88,7 +88,7 @@
 
 ### 3.3 💼 持股
 
-> 📌 **R6（見 §13.1 #4）**：R6 頁名定為「持有」（成本、報酬、配置、健檢；配置穿透、重疊／集中度、替代標的、What-If）。What-If 原列 🎯標的（V1.0 規格 3.2），R6 列於「持有」，是否兩頁皆有＝**未定**。唯讀記憶體、不寫 Sheet、不下單；真持股／OAuth／Sheet HOLD 不變。
+> 📌 **R6（見 §13.1 #4）**：R6 頁名定為「持有」（成本、報酬、配置、健檢；配置穿透、重疊／集中度、替代標的、What-If）。What-If 原列 🎯標的（V1.0 規格 3.2），R6 列於「持有」；現行 R7 §7：What-If 主在「持有」、標的可作候選比較。唯讀記憶體、不寫 Sheet、不下單；真持股／OAuth／Sheet HOLD 不變。（本行改動前原文逐字存於 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w4-active-l91`，sha256 `9e766d6dcb1464382afe3e56283316c458e7f1c8a4888ef28b3ce4aa5badc775`）
 
 | 應有 | 不應有 | 新去處 |
 |---|---|---|
@@ -315,7 +315,7 @@ Data / Sources → Validation / Normalization → Domain / Deterministic Logic
 
 ## §13 R6 取代式整併層（2026-12-06；STK-R6-INTEG；目標層，非現行 UI）
 
-> **來源與地位**：CURRENT_TARGET R6（客戶核准，[#1199 c7454799931](https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7454799931)）取代 R5（[c7216114645](https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7216114645)）及舊草案中與 R6 衝突的產品目標與「等待再確認藍圖」讀法；整併裁示 AI2 [c7455170503](https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7455170503)；P1 對映表 [c7455159828](https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7455159828)；採用與取代鏈＝`docs/DECISIONS.md` DEC-236（已合併，見 `docs/DECISIONS.md`；取代鏈以該條為準）。
+> **來源與地位**：現行正式產品目標＝CURRENT_TARGET R7（客戶核准 [#1199 c7479212103](https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7479212103)；`NEWUI2_CURRENT_TARGET_R7_2026-12-07.md`；單一權威，見 §15）；本節 R6 層轉為歷史證據／未變需求索引，R7 未改處沿用；R6（客戶核准，[#1199 c7454799931](https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7454799931)）取代 R5（[c7216114645](https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7216114645)）及舊草案中與 R6 衝突的產品目標與「等待再確認藍圖」讀法；整併裁示 AI2 [c7455170503](https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7455170503)；P1 對映表 [c7455159828](https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7455159828)；採用與取代鏈＝`docs/DECISIONS.md` DEC-236（已合併，見 `docs/DECISIONS.md`；取代鏈以該條為準）。（本行改動前原文逐字存於 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w4-active-l318`，sha256 `b40241618b27921e4e302aec5481f61ae945fcfacac8b3da73e6bbdf4ae7fece`）
 >
 > **R6 自述**：不是已發行產品、程式合併、部署或全部具名 Gate 放行。本節**不放行任何 Gate**：資料權利、Auth／OAuth／Sheet、Provider／caller、部署、金融公式、通知、真持股、#1237、DEC-227 六項 HOLD、P3-LENS-SCOPE 等原保留項**一律不變**；本節**不宣稱既有 UI 已變更**。實作留到產品交付階段，動 `src/ui2`／`app_ui2.py` 須先過原 amendment 程序並重量測（DEC-137 `source_hash`）。
 >
@@ -330,7 +330,7 @@ Data / Sources → Validation / Normalization → Domain / Deterministic Logic
 | 1 | §2「正式主頁只有四個…不得新增第五頁」與標題「四頁正式 Human UI」 | 共同五頁：市場／標的／持有／我的／資料與設定 | **取代**（頁數與頁名目標；頁數上限早被 DEC-135／142／146 取代）；標題文字為守衛釘住的歷史錨點。各頁優先順序（狀態→行動→圖→evidence→數字→source）**保留** |
 | 2 | §2.5 桌機左 rail＋compact Account Area；現行實作＝DEC-146 頂端兩列、不留 rail | 桌機固定左導覽五頁、12 欄；頂列頁名／資料日期／狀態／帳號 | **取代**（桌機導覽目標；DEC-146「桌機不留 rail」與 DEC-135 曾保留 rail 的時序由 DEC-236 取代鏈處理，舊 DEC 原文保留）。Account Area 規則（⛔ secret／credential、⛔ 從 URL 猜登入、Auth State 只來自正式 auth contract）**保留** |
 | 3 | §2.5 手機底部四格（已由 DEC-134 抽屜、DEC-146 第二列橫滑逐層取代） | 手機上方五格；單欄「狀態→主圖→重點卡→詳細→本頁 OneBrain」；避免橫捲 | **取代**（手機導覽目標）。R6 要求避免橫捲，不弱化；五格版型細節（是否等寬等）屬一般工程細節，實作時決定並寫入 PR 揭露（AI2 裁示 c7455170503 第 4 點）；390／1280／1440 與既有雙版／瀏覽器／可及性 Gate 依原適用範圍 |
-| 4 | §3.3 💼 持股 | 「持有」：成本、報酬、配置、健檢；配置穿透、重疊／集中度、替代標的、What-If | **補充**；What-If 原列 🎯標的（V1.0 規格 3.2），R6 列於「持有」，是否兩頁皆有＝**未定**；唯讀記憶體、不寫 Sheet、不下單；真持股／OAuth／Sheet HOLD 不變 |
+| 4 | §3.3 💼 持股 | 「持有」：成本、報酬、配置、健檢；配置穿透、重疊／集中度、替代標的、What-If | **補充**；What-If 原列 🎯標的（V1.0 規格 3.2），R6 列於「持有」，What-If 主在「持有」、標的可作候選比較（R7 §7）；唯讀記憶體、不寫 Sheet、不下單；真持股／OAuth／Sheet HOLD 不變 （本行改動前原文逐字存於 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w4-active-r4`，sha256 `539fa8d9f5bd495c7ea4799e637be6ce5826b54957b76ff2f66481f125ee0a7b`） |
 | 5 | §3.4 👤 我的 | 「我的」＝候選池、觀察清單、綜合決策提醒、帳號（另：個人期限／風險偏好、條件提醒、歷史訊號驗證與績效歸因） | **補充＋取代**（完整資料健康度移出「我的」）。通知設定與 Digest／Rule Registry 稽核入口落點＝**未定**（`docs/BACKLOG.md` GOV-B3-D8）；稽核面預設收合（DEC-130 (b)）保留 |
 | 6 | §5 標題「👤 我的 → 資料健康度（完整資料診斷的唯一集中處）」；DEC-128 標題、DEC-177「完整資料健康度仍在👤我的…不搬移入口」 | 全站完整健康唯一集中於「資料與設定」（R6 原句：不得因 UI 簡化、五頁整併、OneBrain 或去重而取消、分散完整診斷或降級，也不因集中而刪除必要證據）；各投資頁只留必要來源／日期／缺值與健康入口；「我的」無完整診斷牆 | **取代**（落點；由 DEC-236 取代鏈處理 DEC-177 該點，DEC-128 標題與 DEC-177 原文保留）。「四個投資頁只留 micro-tag 與一行入口」**保留** |
 | 7 | §5 三層 Level 1／2／3（Level 2「預設收合或點開」為撰寫組暫定） | 首屏摘要及覆蓋範圍→完整逐項可篩選清單→進階診斷預設收合 | **補充**；R6 第二層為「完整逐項可篩選清單」，取代「Level 2 預設收合」這個**撰寫組暫定**讀法（客戶原文只規定進階診斷預設收合）；DEC-209 八項預設收合明細沿用至實作時對齊 |
@@ -347,7 +347,7 @@ V1.0 規格（`UI2_ONEBRAIN_FULL_PRODUCT_SPEC_V1_0_2026-11-23.md`）仍是股票
 
 ### 13.3 R6 明說未定／保留（不擅填）
 
-短中長精確視窗（沿股票 DEC-142，不是固定 3/6/9 月；精確視窗另核）；新鮮度門檻與覆蓋口徑；刷新頻率、通知途徑、預測驗證門檻；全站監控覆蓋清單（待盤點）；What-If 落點（標的或持有或兩者）；通知設定與稽核入口落點；四 Lens 與「每頁單一頁級分析」的對應；頁底 OneBrain 字數預算；「持有」頁的程式識別碼是否更名（`PAGE_IDS` 與頁名標籤分開）；資料與設定頁的設定項目清單；C-tier 前瞻研究兩份互相取代（`NEWUI2_C_TIER_RESEARCH_SCOPE…` vs `…FORWARD_RESEARCH_VALIDATION_PLAN…`）R6 未指明沿用哪份，具體研究切片（C-R1～R4）**不視為已重啟**，依原 Gate 另行派工（c7455170503 第 3 點）。
+短中長精確視窗（沿股票 DEC-142，不是固定 3/6/9 月；精確視窗另核）；新鮮度門檻與覆蓋口徑；刷新頻率、通知途徑、預測驗證門檻；全站監控覆蓋清單（待盤點）；通知設定與稽核入口落點；四 Lens 與「每頁單一頁級分析」的對應；頁底 OneBrain 字數上限（項數／句數已依 R7 §6：預設最多五項、每項 1–2 句；字數上限仍未定）；「持有」頁的程式識別碼是否更名（`PAGE_IDS` 與頁名標籤分開）；資料與設定頁的設定項目清單；C-tier 前瞻研究兩份互相取代（`NEWUI2_C_TIER_RESEARCH_SCOPE…` vs `…FORWARD_RESEARCH_VALIDATION_PLAN…`）R6 未指明沿用哪份，具體研究切片（C-R1～R4）**不視為已重啟**，依原 Gate 另行派工（c7455170503 第 3 點）。（本行改動前原文逐字存於 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w4-active-l350`，sha256 `dafccb8bd4160fb1c91a94d96400673da4eb36ebac480659a70904c0de26eecc`）
 
 ### 13.4 實作與守衛提示（給後續 writer）
 
@@ -387,3 +387,20 @@ V1、V3–V9、V11–V13 依本次核准方向收口（c7471280909）；**V2（�
 - **R6-UI-S0（本節）**：docs-only，把核准寫成契約條款。
 - **R6-UI-S1 導覽殼＋主題**（AI2 派工）：寫入限 `src/ui2/shell/**` 與其測試；不碰 views 內容與資料層；先跑既有 ui2 守衛與雙版 browser 測試；對比實測值附報告；動 `src/ui2` 後須重量測並重算 `source_hash`（DEC-137）。S0 合併前 S1 不 Ready。
 - 其餘（⑤⑥⑦ 的內容落地）依各自原 Gate 與 AI2 後續派工，**本節不構成其施工授權**。
+
+## §15 R7 現行目標讀法（2026-12-07；C-WORK-REPL-4；目標層，非現行 UI）
+
+> **來源與地位**：客戶正式核准 [#1199 c7479212103](https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7479212103)；載體 `NEWUI2_CURRENT_TARGET_R7_2026-12-07.md`（客戶定稿原文，不改）。**現行正式產品目標單一權威＝R7**；§13／§14 的 R6 層為歷史證據／未變需求索引，R7 未改處沿用。本節只引用 R7 節號、不複製 R7 內文；R7 是目標層，不放行任何 Gate，不宣稱既有 UI 已變更；原 HOLD 與具名 Gate 不變。
+
+| # | 本檔條文 | R7 讀法 | 處置 |
+|---|---|---|---|
+| 1 | §13.1 #4、§13.3「What-If 落點」未定 | What-If 主在「持有」、標的可作候選比較；V1.1 起新增／減少／轉換／市場下跌／匯率情境唯讀，不寫真帳、不下單（R7 §7） | 取代（落點）；唯讀／不寫／不下單保留 |
+| 2 | §13.3「頁底 OneBrain 字數預算」 | 摘要預設最多五項、每項 1–2 句（不覆寫原更嚴的適用文字契約）；字數上限未定（R7 §6） | 項數／句數取代；字數上限仍**未定**，不得擅填 |
+| 3 | 跨頁導航（§2.5、§13.1 #3 等） | V1.0 必達：返回原頁保留原篩選條件；保留捲動位置**非** V1.0 必達（有餘裕再做）；私人資料／帳號／交易不放網址（R7 §2、§10） | 補充；導航與持久化仍依原 Gate |
+| 4 | §7 OneBrain 區塊 | 新查詢標的無有效快取：先呈現確定性數據／圖表，OneBrain 由使用者手動點擊觸發；瀏覽／翻頁／跨頁跳轉／搜尋不自動呼叫；有效快取可展示；按需觸發仍須原 caller／權利／額度 Gate（R7 §6） | 補充（V1.0 觸發方式） |
+| 5 | §13.1 #8 四軸、#9 涵蓋項目 | 四軸母集各自獨立：需求母集與來源台帳、合法可用母集、實際取得、分析合格證據不混用；**未定母集或分母 0＝無法判定**，不顯示 0/0 或 100%，真 0 須有證據；未核軸級聚合維持無法判定，計數與明細保留（R7 §3） | 補充；不新增／替代既有 Data State／Capability 列舉 |
+| 6 | §5.1 兩軸、V1.0 規格第六章「不增加新的正式狀態列舉」 | 功能級降級 L0–L4 不是新增狀態列舉；空狀態區分未設定／讀取失敗／確證空組合／部分缺漏；「不適用」**不是**第六態；PARTIAL **不是**正式 Data State（R7 §4、§3） | 補充；原金融 fail-closed 與真全域 Stop 不變 |
+| 7 | 版本切分 | V1.0 必達／V1.1 強化／V2.0 進階；V1.0 不延後安全、資料可靠性、必要證據完整性、正式規則驗證及原 Gate（R7 §1） | 補充；不以版本名稱放行原 HOLD |
+
+**不改（受保護原文，只列）**：V1.0 規格原文章節、本檔 §1～§12 受保護原文與守衛釘住的標題、凍結 baseline、PROJECT_RULES §7(c)；若需 amendment 另列差額交 AI2。R7 §10 待查證清單併入 `docs/BACKLOG.md`（每列 owner＋恢復條件，不當生效規則）。
+
