@@ -324,10 +324,14 @@ def _headline(parts: list) -> str:
     return "；".join(f"{c.label}：{c.text}" for c in parts)
 
 
-def _row(row_id: Any, state: Any, cells: tuple, reasons: tuple, prov: dict, *, source: Any = None,
+def _row(row_id: Any, state: Any, cells: tuple, reasons: tuple, prov: dict, *, item: Any = None,
          scope: str | None = None) -> RowVM:
-    as_of = _str(prov.get("as_of"))
-    src = _str(source) or _str(prov.get("source"))
+    # 逐列資料日／來源只取該項自己的 payload 欄位（`as_of`／`source`）；缺＝「未取得」標示。
+    # ⛔ 不以頁級 provenance（量測日、R2 清單路徑）頂替：那不是該項的資料日／來源（R7 D1／D2）。
+    # `prov` 保留於簽章僅供呼叫端相容，本函式刻意不讀。
+    it = item if isinstance(item, dict) else {}
+    as_of = _str(it.get("as_of"))
+    src = _str(it.get("source"))
     return RowVM(
         row_id=_str(row_id), state=state, status_text=_STATUS_TEXT[state], cells=cells,
         as_of=as_of, as_of_text=as_of if as_of else TEXT_ASOF_MISSING,
@@ -415,7 +419,7 @@ def _acquisition(ax: dict | None, prov: dict) -> AxisVM:
             icodes = icodes or (VM_REASON_REASONS_MISSING if ij is UNDET else VM_REASON_COUNTS_MISSING,)
         else:
             st = FieldState.MISSING if miss > 0 else FieldState.OK
-        rows.append(_row(d.get("source_id"), st, icells, icodes, prov, source=d.get("source_ref")))
+        rows.append(_row(d.get("source_id"), st, icells, icodes, prov, item=d))
     missing = counts[2]
     for r in rows:                      # 第二層也要看得到逐來源原因（軸級 reasons 常為空；各來源才自述）
         for rv in r.reasons:
@@ -451,7 +455,7 @@ def _correctness(ax: dict | None, prov: dict) -> AxisVM:
                          text=",".join(miss) if miss else "-"),)
         # fail closed：不論 payload 的 judgement／checked 為何，② 任何列都不放行。
         rows.append(_row(d.get("record_id"), UNDET, cells, tuple(icodes), prov,
-                         source=d.get("source"), scope=_str(d.get("scope"))))
+                         item=d, scope=_str(d.get("scope"))))
     headline = LABEL_TEXT[SCOPE_STRUCTURAL_ONLY].text
     return _axis_vm(
         AXIS_CORRECTNESS, scope=sc if sc else SCOPE_STRUCTURAL_ONLY,
@@ -488,7 +492,7 @@ def _freshness(ax: dict | None, prov: dict) -> AxisVM:
             st, icodes = UNDET, icodes + (VM_REASON_ITEM_INVALID,)
         else:
             st = fs
-        rows.append(_row(d.get("item_id"), st, cells, icodes, prov, scope=_str(d.get("scope"))))
+        rows.append(_row(d.get("item_id"), st, cells, icodes, prov, item=d, scope=_str(d.get("scope"))))
     headline = _headline([counts[0], counts[1], counts[2]])
     # ③ 軸級：只取 payload judgement；無則無法判定＋axis_aggregate_rule_undefined（⛔ 由 fresh／stale 計數推導）。
     state, codes = _axis_level(j, reasons, (VM_REASON_SCOPE_UNEXPECTED,) if not scope_ok else ())
@@ -539,7 +543,7 @@ def _onebrain(ax: dict | None, prov: dict) -> AxisVM:
         st = FieldState.OK if d["valued"] else _withheld_state(wr)
         cells = (CountVM(key="valued", label=LABEL_TEXT["valued"].text, value=1 if d["valued"] else 0,
                          text="1" if d["valued"] else "0"),)
-        rows.append(_row(d["segment"], st, cells, (wr,) if wr else (), prov))
+        rows.append(_row(d["segment"], st, cells, (wr,) if wr else (), prov, item=d))
     for u in (_list(ax.get("uncovered_items")) or []):
         d = _dict(u)
         if d is None or _str(d.get("item")) is None:
@@ -553,7 +557,7 @@ def _onebrain(ax: dict | None, prov: dict) -> AxisVM:
             rows.append(_bad_row(prov))
             continue
         wr = _str(d.get("withheld_reason"))
-        rows.append(_row(d.get("segment"), UNDET, (), (pr,) + ((wr,) if wr else ()), prov))
+        rows.append(_row(d.get("segment"), UNDET, (), (pr,) + ((wr,) if wr else ()), prov, item=d))
     headline = _headline([counts[0], counts[1]])
     state, codes = _axis_level(j, reasons, (VM_REASON_SCOPE_UNEXPECTED,) if not scope_ok else ())
     if valued is None or total is None or valued > total:
