@@ -792,6 +792,6 @@ Effort：Low / Medium / High
 - ⛔ 本節不授權任何施工：不開 P2、不刪舊 UI、不改 nav、不改投資規則。
 <!-- ARCHIVE_VERBATIM:END id=w13-rules-l19-2-tail -->
 
-<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md (main@c422c0b0 現行行) base=eac2e765 id=w14-rules-l19-2-p1 lines=436 sha256=91098b37531fffab7d9cf3cb2d725b472caa3b399ad17d5b2bf06f1eed053e55 -->
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md (PR #1444 中間版 d47d0c6a／cc23c242 L436；未曾進入 main) base=PR1444-intermediate id=w14-rules-l19-2-p1 lines=436 sha256=91098b37531fffab7d9cf3cb2d725b472caa3b399ad17d5b2bf06f1eed053e55 -->
 客戶列的責任方向已由現行目標取代：**現行五頁、頁面責任與導航＝R7 載體 §2**（`docs/vnext/NEWUI2_CURRENT_TARGET_R7_2026-12-07.md`；客戶核准 #1199 c7479212103）。舊六頁責任方向清單、「資料中心→我的·資料健康度」舊落點與 DEC-128／DEC-135／R6 疊註已移出現行正文，逐字存 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w10-rules-l19-2`（sha256 `a8d8dbbdfc0097c613e26c36bb6d0017df2872085770881492cd95c9f10ca2d8`）；歷史取代鏈 DEC-128／DEC-135／DEC-236 見 `docs/DECISIONS.md`。頁名程式識別碼與導航落地屬原 IA／amendment Gate（未定）；本節不是新增 UI 規格，也不授權任何施工（含 #1431 X 方案）。
 <!-- ARCHIVE_VERBATIM:END id=w14-rules-l19-2-p1 -->
