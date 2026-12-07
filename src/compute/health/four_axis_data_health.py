@@ -2,8 +2,9 @@
 
 四軸（客戶 R6「資料健康核心要求」）：
   ① 取得完整度   ＝ 已取得 ／ 分母（分母由呼叫端帶入，本模組不讀覆蓋清單檔、不寫死任何成績）
-  ② 正確性       ＝ 門檻 R6 未定 → 一律「無法判定」
-  ③ 新鮮度       ＝ 門檻 R6 未定 → 一律「無法判定」
+  ② 正確性       ＝ 僅結構檢查（scope=structural_only）：逐筆五欄齊備＋權利已核＋值有限；⛔ 不輸出「正確」
+  ③ 新鮮度       ＝ 僅日頻＋交易日曆（scope=daily_trading_day_only，走 shared.freshness_policy.assess_daily）；
+                    其餘一律「無法判定」＋原因碼
   ④ OneBrain 分析完整度 ＝ DigestCoverage 側車四段（market／risk_cap／holdings／actions）有值的比例
 
 硬界（寫死）：
@@ -12,18 +13,25 @@
 - 不新增狀態列舉：「無法判定」重用既有 `shared.ui2_contract.models.JudgementState.UNDETERMINABLE`；
   原因為本檔自有的字串常數（`REASON_*`），不是資料語意態、也不是第六態。
 - 四軸彼此**不合成**單一總分／一顆燈：`FourAxisDataHealth` 只並列四個結果。
-- ②③ 不輸出任何通過／分數／門檻數值；無法判定是唯一結果。
+- ② 只回「結構齊備」或無法判定，不輸出正確／通過；③ 的門檻只 import `DAILY_MAX_LAG_TRADING_DAYS`（不新增數字）；
+  ②③ 無逐筆輸入（records／items 缺）→ 無法判定（records_missing／as_of_missing），不造紀錄。
 - 輸入異常（None、負數、非整數、bool、已取得 > 分母、段數不齊…）一律回報無法判定＋原因，
   不截斷成 100%、不補值。
 - 零 I/O、零 streamlit、不 import src.data.*、不呼叫 AI。
 """
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from typing import Any
+from datetime import date, datetime
+from typing import Any, get_args
 
-from shared.ui2_contract.models import JudgementState
+from shared.freshness_policy import (
+    FRESHNESS_POLICY, CalendarKind, DailyPolicy, FreshnessStatus, assess_daily,
+)
+from shared.trading_days import CalendarSets
+from shared.ui2_contract.models import FieldState, JudgementState
 
 #: 唯一的「判不出來」值（重用既有 `JudgementState`，不新增）。
 UNDETERMINABLE: JudgementState = JudgementState.UNDETERMINABLE
@@ -51,6 +59,31 @@ REASON_DIGEST_COVERAGE_MISSING = "digest_coverage_missing"
 REASON_DIGEST_COVERAGE_INVALID = "digest_coverage_invalid"
 REASON_SEGMENTS_INCOMPLETE = "segments_incomplete"          # 段數不齊／重複／順序或名稱不符
 REASON_SEGMENT_INVALID = "segment_invalid"                  # 單段欄位自相矛盾或型別錯
+# ② 正確性（閉集）
+REASON_RECORDS_MISSING = "records_missing"                  # 沒有逐筆紀錄（None／空／容器錯）
+REASON_FIELD_MISSING = "field_missing"                      # 五欄任一缺（欄名逐筆回報於 missing_fields）
+REASON_RIGHTS_UNVERIFIED = "rights_unverified"              # rights_status 未核：該筆不放行
+REASON_VALUE_NOT_FINITE = "value_not_finite"                # 有帶值但非有限數值
+# ③ 新鮮度
+REASON_FREQUENCY_OUT_OF_SCOPE = "frequency_out_of_scope"    # 非 daily：DEC-029 月頻等未有核定規格
+REASON_AS_OF_MISSING = "as_of_missing"                      # 無逐項資料日（或整軸沒有逐項）
+REASON_CALENDAR_UNAVAILABLE = "calendar_unavailable"        # 需台股休市表但取不到
+REASON_LAG_UNKNOWN_CALENDAR = "lag_unknown_calendar"        # 休市表有缺口，落後區間跨過上限
+REASON_AS_OF_INVALID = "as_of_invalid"                      # 資料日型別錯或晚於評估日（本檔補：閉集之外的輸入錯誤）
+
+#: 軸 scope（機器碼，非狀態）。②③ 的輸出一律帶，不得冒充完整正確性／完整新鮮度。
+SCOPE_STRUCTURAL_ONLY = "structural_only"
+SCOPE_DAILY_TRADING_DAY_ONLY = "daily_trading_day_only"
+#: ② 單筆通過結構檢查時的 `checked` 值（⛔ 不是「正確」）。
+CHECKED_STRUCTURAL_COMPLETE = "structural_complete"
+#: 權利核定：repo 內**沒有**既有、機器可讀的權利狀態欄（DATA_REGISTRY／shared／src/data 皆無），
+#: 故本檔 fail closed —— 每一筆一律 rights_unverified、不放行；⛔ 不以字串比對推定「已核」。
+#: 日後若有核定來源，須由該來源接線並改此行（不得在本檔自訂「已核」字面值）。
+RIGHTS_VERIFIED_SOURCE_AVAILABLE = False
+#: ② 每筆必備的五欄（順序即回報順序）。
+CORRECTNESS_REQUIRED_FIELDS: tuple = ("source", "as_of", "unit", "currency", "rights_status")
+#: ③ 唯一評估的頻率。
+FRESHNESS_FREQUENCY_IN_SCOPE = "daily"
 
 
 #: ④ 的四段名（本檔自宣；與 Digest 側車的固定四段同名同序，由測試對照）。
@@ -213,28 +246,186 @@ def assess_acquisition_axis(denominators: Any, acquired: Any) -> AcquisitionAxis
 
 
 # ══════════════════════════════════════════════════════════════════════
-# ②③ 正確性／新鮮度：門檻未定 → 恆為無法判定
+# ② 正確性（僅結構）／③ 新鮮度（僅日頻）
 # ══════════════════════════════════════════════════════════════════════
 @dataclass(frozen=True)
 class UndecidedAxis:
-    """門檻未核准的軸。`judgement` 恆為 UNDETERMINABLE；沒有 ratio／score／通過欄位。
-
-    `provenance` 為呼叫端傳入、原樣帶回的備註（不影響結果）。
-    """
+    """（舊）門檻未核准的軸；②③ 已改用 CorrectnessAxis／FreshnessAxis，本型別僅供相容保留。"""
     axis: str
     judgement: JudgementState
     reasons: tuple
     provenance: Any = None
 
 
-def assess_correctness(*, provenance: Any = None) -> UndecidedAxis:
-    """② 正確性：R6 未定門檻 → 無法判定。輸入不影響結果。"""
-    return UndecidedAxis(AXIS_CORRECTNESS, UNDETERMINABLE, (REASON_THRESHOLD_NOT_DECIDED,), provenance)
+def _present(v: Any) -> bool:
+    return v is not None and not (isinstance(v, str) and not v.strip())
 
 
-def assess_freshness(*, provenance: Any = None) -> UndecidedAxis:
-    """③ 新鮮度：R6 未定門檻 → 無法判定。輸入不影響結果。"""
-    return UndecidedAxis(AXIS_FRESHNESS, UNDETERMINABLE, (REASON_THRESHOLD_NOT_DECIDED,), provenance)
+def _finite_number(v: Any) -> bool:
+    return type(v) in (int, float) and math.isfinite(v)
+
+
+@dataclass(frozen=True)
+class CorrectnessRecord:
+    """② 的逐筆輸入：五欄自帶。`has_value` 為真時才檢查 `value` 是否有限數值。"""
+    record_id: str | None = None
+    source: Any = None
+    as_of: Any = None
+    unit: Any = None
+    currency: Any = None
+    rights_status: Any = None
+    has_value: bool = False
+    value: Any = None
+
+
+@dataclass(frozen=True)
+class CorrectnessItem:
+    """② 單筆。`checked` 只有 structural_complete 或 None；⛔ 沒有「正確」。"""
+    record_id: str | None
+    scope: str
+    checked: str | None
+    judgement: JudgementState | None
+    missing_fields: tuple
+    reasons: tuple
+
+
+@dataclass(frozen=True)
+class CorrectnessAxis:
+    """② 軸。counts 為 None＝不可得（≠ 0）；齊備／不齊兩者不合成比例或分數。"""
+    scope: str
+    items: tuple
+    complete_count: int | None
+    incomplete_count: int | None
+    judgement: JudgementState | None
+    reasons: tuple
+    provenance: Any = None
+
+
+def _assess_record(rec: Any) -> CorrectnessItem:
+    if type(rec) is not CorrectnessRecord:
+        return CorrectnessItem(None, SCOPE_STRUCTURAL_ONLY, None, UNDETERMINABLE,
+                               CORRECTNESS_REQUIRED_FIELDS, (REASON_FIELD_MISSING,))
+    rid = rec.record_id if type(rec.record_id) is str else None
+    missing = tuple(f for f in CORRECTNESS_REQUIRED_FIELDS if not _present(getattr(rec, f)))
+    reasons: list = []
+    if missing:
+        reasons.append(REASON_FIELD_MISSING)
+    if not RIGHTS_VERIFIED_SOURCE_AVAILABLE:   # 無既有權利欄 → 一律未核（rights_status 輸入值不參與判定）
+        reasons.append(REASON_RIGHTS_UNVERIFIED)
+    if rec.has_value is True and not _finite_number(rec.value):
+        reasons.append(REASON_VALUE_NOT_FINITE)
+    if reasons:
+        return CorrectnessItem(rid, SCOPE_STRUCTURAL_ONLY, None, UNDETERMINABLE, missing, tuple(reasons))
+    return CorrectnessItem(rid, SCOPE_STRUCTURAL_ONLY, CHECKED_STRUCTURAL_COMPLETE, None, (), ())
+
+
+def assess_correctness(records: Any = None, *, provenance: Any = None) -> CorrectnessAxis:
+    """② 正確性（僅結構）：逐筆檢查五欄、權利已核、值有限。全數齊備仍只輸出 structural_only。
+
+    `records` 為 None／空／非序列 → 無法判定（records_missing）；不造紀錄。
+    """
+    recs = tuple(records) if type(records) in (tuple, list) else ()
+    if not recs:
+        return CorrectnessAxis(SCOPE_STRUCTURAL_ONLY, (), None, None, UNDETERMINABLE,
+                               (REASON_RECORDS_MISSING,), provenance)
+    items = tuple(_assess_record(r) for r in recs)
+    done = sum(1 for i in items if i.checked == CHECKED_STRUCTURAL_COMPLETE)
+    return CorrectnessAxis(SCOPE_STRUCTURAL_ONLY, items, done, len(items) - done, None, (), provenance)
+
+
+@dataclass(frozen=True)
+class FreshnessInput:
+    """③ 的逐項輸入。`calendar_kind` 必須取自既有設定（`shared.freshness_policy.CalendarKind`，
+    例：`calendar_kind_from_policy(key)`）；None／不在 CalendarKind ＝ 無出處 → calendar_unavailable。"""
+    item_id: str | None = None
+    frequency: Any = None
+    as_of: Any = None
+    calendar_kind: Any = None
+
+
+_CALENDAR_KINDS: tuple = get_args(CalendarKind)
+
+
+def calendar_kind_from_policy(policy_key: str) -> str | None:
+    """讀 `FRESHNESS_POLICY` 既有設定的日曆種類；key 不在表或非 DailyPolicy → None（無出處）。"""
+    pol = FRESHNESS_POLICY.get(policy_key) if type(policy_key) is str else None
+    return pol.calendar if type(pol) is DailyPolicy else None
+
+
+@dataclass(frozen=True)
+class FreshnessItem:
+    """③ 單項。FRESH→FieldState.OK、STALE→FieldState.STALE；判不出→judgement=UNDETERMINABLE＋原因碼。"""
+    item_id: str | None
+    scope: str
+    field_state: FieldState | None
+    judgement: JudgementState | None
+    lag: int | None
+    lag_unit: str | None
+    reasons: tuple
+
+
+@dataclass(frozen=True)
+class FreshnessAxis:
+    """③ 軸。三個計數互不加總：complete＝已判（FRESH／STALE）、incomplete＝範圍內但判不出、out_of_scope＝非 daily。"""
+    scope: str
+    items: tuple
+    complete_count: int | None
+    incomplete_count: int | None
+    out_of_scope_count: int | None
+    judgement: JudgementState | None
+    reasons: tuple
+    provenance: Any = None
+    # D-QA-1403 SHOULD：已判（complete）內再分 FRESH／STALE；None＝不可得（≠ 0）。不改 complete_count 語意。
+    fresh_count: int | None = None
+    stale_count: int | None = None
+
+
+def _fresh_undet(item_id: Any, reason: str) -> FreshnessItem:
+    return FreshnessItem(item_id, SCOPE_DAILY_TRADING_DAY_ONLY, None, UNDETERMINABLE, None, None, (reason,))
+
+
+def _assess_fresh_item(it: Any, today: date, calendar: CalendarSets | None) -> FreshnessItem:
+    if type(it) is not FreshnessInput:
+        return _fresh_undet(None, REASON_AS_OF_MISSING)
+    iid = it.item_id if type(it.item_id) is str else None
+    if it.frequency != FRESHNESS_FREQUENCY_IN_SCOPE:
+        return _fresh_undet(iid, REASON_FREQUENCY_OUT_OF_SCOPE)
+    if it.as_of is None:
+        return _fresh_undet(iid, REASON_AS_OF_MISSING)
+    if isinstance(it.as_of, datetime) or not isinstance(it.as_of, date) or it.as_of > today:
+        return _fresh_undet(iid, REASON_AS_OF_INVALID)
+    if it.calendar_kind not in _CALENDAR_KINDS:   # None／未知 → 無出處，不自行指派
+        return _fresh_undet(iid, REASON_CALENDAR_UNAVAILABLE)
+    if it.calendar_kind == "twse" and calendar is None:
+        return _fresh_undet(iid, REASON_CALENDAR_UNAVAILABLE)
+    v = assess_daily(it.as_of, today=today, calendar=calendar, calendar_kind=it.calendar_kind)
+    if v.status is FreshnessStatus.FRESH:
+        return FreshnessItem(iid, SCOPE_DAILY_TRADING_DAY_ONLY, FieldState.OK, None, v.lag, v.lag_unit, ())
+    if v.status is FreshnessStatus.STALE:
+        return FreshnessItem(iid, SCOPE_DAILY_TRADING_DAY_ONLY, FieldState.STALE, None, v.lag, v.lag_unit, ())
+    return _fresh_undet(iid, REASON_LAG_UNKNOWN_CALENDAR)
+
+
+def assess_freshness(items: Any = None, today: date | None = None, calendar: CalendarSets | None = None,
+                     *, provenance: Any = None) -> FreshnessAxis:
+    """③ 新鮮度（僅 daily）：門檻只用 `DAILY_MAX_LAG_TRADING_DAYS`（assess_daily 預設，不新增數字）。
+
+    `items` 為 None／空／非序列 → 無法判定（as_of_missing）；不造紀錄。有逐項時 `today` 必須是 date。
+    """
+    its = tuple(items) if type(items) in (tuple, list) else ()
+    if not its:
+        return FreshnessAxis(SCOPE_DAILY_TRADING_DAY_ONLY, (), None, None, None, UNDETERMINABLE,
+                             (REASON_AS_OF_MISSING,), provenance)
+    if isinstance(today, datetime) or not isinstance(today, date):
+        raise TypeError(f"today 必須是 datetime.date：{today!r}")
+    out = tuple(_assess_fresh_item(i, today, calendar) for i in its)
+    done = sum(1 for i in out if i.field_state is not None)
+    oos = sum(1 for i in out if i.reasons == (REASON_FREQUENCY_OUT_OF_SCOPE,))
+    # 全不可判（done==0）→ None，不補 0（missing≠0）
+    fresh = sum(1 for i in out if i.field_state is FieldState.OK) if done else None
+    stale = sum(1 for i in out if i.field_state is FieldState.STALE) if done else None
+    return FreshnessAxis(SCOPE_DAILY_TRADING_DAY_ONLY, out, done, len(out) - done - oos, oos, None, (),
+                         provenance, fresh, stale)
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -353,18 +544,20 @@ def assess_onebrain_completeness(segments: Any) -> OneBrainAxis:
 class FourAxisDataHealth:
     """四軸並列結果。⛔ 沒有總分、總燈、加權、overall 欄位（四軸彼此不合成）。"""
     acquisition: AcquisitionAxis
-    correctness: UndecidedAxis
-    freshness: UndecidedAxis
+    correctness: CorrectnessAxis
+    freshness: FreshnessAxis
     onebrain: OneBrainAxis
 
 
 def assess_four_axis_data_health(denominators: Any, acquired: Any, onebrain_segments: Any,
-                                 *, provenance: Any = None) -> FourAxisDataHealth:
-    """組合入口：只是把四個軸並列，不做任何合成。"""
+                                 *, provenance: Any = None, correctness_records: Any = None,
+                                 freshness_items: Any = None, today: date | None = None,
+                                 calendar: CalendarSets | None = None) -> FourAxisDataHealth:
+    """組合入口：只是把四個軸並列，不做任何合成。②③ 無逐筆輸入則無法判定。"""
     return FourAxisDataHealth(
         acquisition=assess_acquisition_axis(denominators, acquired),
-        correctness=assess_correctness(provenance=provenance),
-        freshness=assess_freshness(provenance=provenance),
+        correctness=assess_correctness(correctness_records, provenance=provenance),
+        freshness=assess_freshness(freshness_items, today, calendar, provenance=provenance),
         onebrain=assess_onebrain_completeness(onebrain_segments),
     )
 
@@ -376,7 +569,13 @@ __all__ = [
     "REASON_DENOMINATOR_ZERO", "REASON_DENOMINATOR_INVALID", "REASON_ACQUIRED_MISSING",
     "REASON_ACQUIRED_INVALID", "REASON_ACQUIRED_EXCEEDS_DENOMINATOR", "REASON_ACQUIRED_CONTAINER_INVALID",
     "REASON_DIGEST_COVERAGE_MISSING", "REASON_DIGEST_COVERAGE_INVALID", "REASON_SEGMENTS_INCOMPLETE",
-    "REASON_SEGMENT_INVALID",
+    "REASON_SEGMENT_INVALID", "REASON_RECORDS_MISSING", "REASON_FIELD_MISSING",
+    "REASON_RIGHTS_UNVERIFIED", "REASON_VALUE_NOT_FINITE", "REASON_FREQUENCY_OUT_OF_SCOPE",
+    "REASON_AS_OF_MISSING", "REASON_CALENDAR_UNAVAILABLE", "REASON_LAG_UNKNOWN_CALENDAR",
+    "REASON_AS_OF_INVALID", "SCOPE_STRUCTURAL_ONLY", "SCOPE_DAILY_TRADING_DAY_ONLY",
+    "CHECKED_STRUCTURAL_COMPLETE", "RIGHTS_VERIFIED_SOURCE_AVAILABLE", "CORRECTNESS_REQUIRED_FIELDS",
+    "FRESHNESS_FREQUENCY_IN_SCOPE", "CorrectnessRecord", "CorrectnessItem", "CorrectnessAxis",
+    "FreshnessInput", "calendar_kind_from_policy", "FreshnessItem", "FreshnessAxis",
     "ONEBRAIN_SCOPE_SEGMENT_VALUED_RATIO_ONLY", "NOT_IMPLEMENTED", "ONEBRAIN_UNCOVERED_ITEMS",
     "PROBLEM_USED_NOT_BOOL", "PROBLEM_USED_WITH_WITHHELD_REASON", "PROBLEM_WITHHELD_REASON_MISSING",
     "PROBLEM_WITHHELD_REASON_INVALID", "UncoveredItem", "SegmentProblem",

@@ -249,3 +249,14 @@
 - **待 GPT／本人**：視覺 V 清單（含 V13）；`NSR-HOSTS`（#1199 c7469889761）；`RIGHTS-TWSTHR-CHIP`（#1199 c7469951777；BACKLOG 已登記）。**WAIT**：`DATACONTRACT-CHIPS-TTL-LABEL`（修法需改 95 個守衛 digest／還原鏈；GPT 指示「勿無授權改守衛」；責任 AI2→GPT）。**HOLD 不變**：#1311、#1313、#1237、#1307（見下方 Open PR 與 HOLD 行）。
 - **下一個唯一安全接手點**：重做 LIVE GitHub Verification Gate，再依 #1199 最新有效派工續行；本檔不指定產品施工項。
 <!-- ARCHIVE_VERBATIM:END id=h9-state-lines-1207b -->
+
+## 2026-12-07 追加搬入（STK-HANDOFF-SYNC-1207C；撰寫時 main a11a4b35→85fcb16d 取代）
+
+> 下列為 `docs/HANDOFF.md`「現行接手點」段先前的四行（撰寫時狀態句、Current Task、待 GPT／本人、下一個唯一安全接手點），逐字搬入。
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=HANDOFF.md base=85fcb16d id=h10-state-lines-1207c lines=16,22,23,29 sha256=37b86d295add5984ea9be09b91cf958d9d056036ae6d5d61e55dd8f28a52ca86 -->
+> 本段只寫現況與下一個唯一安全接手點；不是 QA PASS，不授權任何 Ready／merge／deploy，不解除任何 Gate。**main／規則指紋／PR 狀態一律 LIVE 重查**；下列為**撰寫時**（2026-12-07）狀態（FACT，出處 #1199 GPT c7471250225、客戶核准 c7471280909、AI2 線表 c7471366896；PR 狀態以 `gh api` 實查）：main `a11a4b35`、規則指紋 `aa635605`；之後以 LIVE 為準。前版撰寫時狀態句、在途行、待 GPT／本人行與下一接手點行已取代，原文逐字存於 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `h9-state-lines-1207b`（sha256 `c54213b79de0f6e4d89ab00bba246f93ed2cf022f507fd8a96fc1f8ef57fc2ea`）。
+- **Current Task（階段 2 五線；AI2 線表 c7471366896，撰寫時；狀態以 LIVE 為準）**：P1 `R6-UI-S0`（#1394 Active Contract §14 amendment）→ S1 導覽殼＋主題 → S2；B1 `R2-FOURAXIS-DENOM`（四軸①母集；不定門檻、不接 UI）；G1 DEC-237 登錄客戶視覺核准；`OB-ASSEMBLER-G1-TESTS`（AI2 本次派工所列，未見於 c7471366896）；唯讀支援：A1 `ONEBRAIN-STAGEF-PREREQ`、D1 `FOURAXIS-23-NAMED-RULING`、G1 `G-PUSH-HOLDINGS-PATH`；O1 驗收佇列。
+- **待 GPT／本人**：②③＋Stage F 合併裁示包（GPT）；`RIGHTS-TWSTHR-CHIP`（c7469951777；GPT c7470593539／c7471250225：不新增／擴大／外傳／升格，不列全線等待；官方替代接入＝換來源 Gate〔本人〕）；`NSR-HOSTS`（c7469889761；GPT 判非必要、維持 NV）。**WAIT**：`DATACONTRACT-CHIPS-TTL-LABEL`（修法需改 95 個守衛 digest／還原鏈；GPT 指示「勿無授權改守衛」；責任 AI2→GPT）。**HOLD 不變**：#1311、#1313、#1237、#1307（見下方 Open PR 與 HOLD 行）。
+- **下一個唯一安全接手點**：重做 LIVE GitHub Verification Gate，再依 #1199 最新有效派工續行；C1 目前無獨立寫入項，待命，恢復＝本批合併後 HANDOFF 同步；本檔不指定產品施工項。
+<!-- ARCHIVE_VERBATIM:END id=h10-state-lines-1207c -->
