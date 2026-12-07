@@ -416,3 +416,93 @@
 <!-- ARCHIVE_VERBATIM:BEGIN src=docs/vnext/NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md base=f6ada574 id=w7-active-l190 lines=190 sha256=db756593e37684571ef4c46a21acda1e010afd435b297547373f9d51f9a4ba2f -->
 > 📌 **R6（2026-12-06；DEC-236；見 §13.1 #10）**：R6 目標＝各投資頁**主功能下方**單一頁級 OneBrain 分析（桌機頁底全寬；先核心結論，再條件／反證／來源按需），**不建每頁獨立 AI**；**設定／資料頁無投資 AI**。本節現行位置（今日主要風險之後、Primary 圖之前；DEC-157）仍是現行契約，R6 位置須經原 Active Contract／線框 Gate 與 amendment 才落地，**不得以本註直接改 UI**。本節「不得創造 canonical data／覆寫 Risk Cap／System Action／建立第二套 action authority」「讀完整 Decision Digest」**保留**。
 <!-- ARCHIVE_VERBATIM:END id=w7-active-l190 -->
+
+## 2026-12-07 追加搬入（C-P0-DOCS-R7-CLOSE；base ed8ed105）
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=ed8ed105 id=w8-rules-l1647 lines=1647 sha256=ebe2550a56a0ec261f811134fbfb5be0c5931eeef50d777ec3239e6975796433 -->
+**標準 default 回應**:user 沒明確指派時 → **停手等指令**,不主動找事。
+<!-- ARCHIVE_VERBATIM:END id=w8-rules-l1647 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=ed8ed105 id=w8-rules-l1649 lines=1649 sha256=38c0d3a5e3857de66c9d42da5f21017e496fda93b7b49868f0c7965c19a82891 -->
+📌 現行讀法（AI2，2026-12-05）：「指派」含客戶／GPT 已授權工作池內的合法 READY 項（依第 36 節 Governance Sync V1.0 與第 37 節 Token 節流第 9 條）；BACKLOG／CLAUDE.md 待議標籤本身不構成觸發（上列禁止的提議模式不變）。接續順序見第 37 節（原 PROCESS §3）。
+<!-- ARCHIVE_VERBATIM:END id=w8-rules-l1649 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=ed8ed105 id=w8-rules-l1653 lines=1653 sha256=32f07931e211190f3830465f72e2a2d30df98b0bf89f1cf60e8f990dc8e5ec58 -->
+- **客戶交付模式的內部閉環不是找事授權**：第 38 節（原 §-1.5）第一條的觸發句是「**每當客戶提出任務時**，AI 總管必須自動在內部跑完以下完整生命週期」，前置條件是「客戶提出任務」——它是**接單後的執行規範**，**不是**「自己找事做」的授權。本閘門「動不動工」**完全保留**：內部閉環在「允許動工的觸發」成立之後才啟動；user 沒指派時，標準 default 仍是**停手等指令**，不得以「虛擬公司要跑完整生命週期」為由主動開新工。理由：第一條的動詞是「跑完**這個任務**的生命週期」，不是「巡邏找任務」；內部自決區列的全是「**修**」，語意上都掛在一件已存在的任務底下；若讀成「授權主動開工」，會架空上列五條禁止的提議模式，而 user 2026-06-24 的指示未被撤銷。
+<!-- ARCHIVE_VERBATIM:END id=w8-rules-l1653 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=ed8ed105 id=w8-rules-l1130 lines=1130 sha256=575a5b7b1c1621c785629809aff97d1968dff00c3636eca616b289a2e8ee675d -->
+- v1 第一條的前置條件是「每當客戶提出任務時」——本節是接單後的執行規範，不是「自己找事做」的授權。第 39 節的「動不動工」閘門完全保留：內部閉環在第 39 節「允許動工的觸發」成立之後才啟動；user 沒指派時，standard default 仍是停手等指令，不得以「虛擬公司要跑完整生命週期」為由主動開新工。「任務」「指派」在現行治理下的涵蓋範圍（含客戶／GPT 已授權工作池內的合法 READY 項）以第 39 節為準。
+<!-- ARCHIVE_VERBATIM:END id=w8-rules-l1130 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=ed8ed105 id=w8-rules-l1670 lines=1670 sha256=8ab187884d1418620d1475ab90539582ea22dbd9afb5ea19156279c29e5dcf46 -->
+user 沒指派、沒有實際 bug／測試錯誤 → **停手等指令**。
+<!-- ARCHIVE_VERBATIM:END id=w8-rules-l1670 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=ed8ed105 id=w8-rules-l1407 lines=1407 sha256=5bc029dd4997ce1580d82c7615bfd50c8096e20be3bc03a5c1f276e767faa186 -->
+| 主動找事做（沒有任務、沒有 bug 觸發） | **不做**（停手等指令） | 第 39 節＋38.1（A-2） |
+<!-- ARCHIVE_VERBATIM:END id=w8-rules-l1407 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=ed8ed105 id=w8-rules-l1418 lines=1418 sha256=5400dcff9bf65809f4358e7a3f6c2f7e4129541470f9175e7effd6aff71a3d83 -->
+| 「全站掃一輪孤兒檔／重複取數」這件事本身 | **不做**（巡邏型工作，停手等指令） | 第 39 節（GC 判定 3(2)） |
+<!-- ARCHIVE_VERBATIM:END id=w8-rules-l1418 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=ed8ed105 id=w8-rules-l1664 lines=1664 sha256=30bbab0f35875c36f2176116abf3c12bf0293e880ff8a34268ed106624b57a67 -->
+**張力是真的**：v3 §01-2 用的是「**必須自動執行清理**」，39.1 用的是「**user 沒明確指派時 → 停手等指令**」。兩者照字面同時執行，會得到「一邊要我主動清、一邊要我不要主動」。**判定如下，(1)–(4) 四條缺一不可。**
+<!-- ARCHIVE_VERBATIM:END id=w8-rules-l1664 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=ed8ed105 id=w8-rules-l97 lines=95 sha256=bd4a464ee31aa67f984616ce4ade7b43036de02b7bfa8615ba3f4c714140c622 -->
+7. **限定**：只在已指派或已核准範圍巡航（DEC-002、DEC-006、DEC-015）；擴大的是「不必問客戶」、不是「不必派工」（DEC-001；衝突以第 37.9 節為準）；本批外新發現只登記、不夾帶（第 12 節）。
+<!-- ARCHIVE_VERBATIM:END id=w8-rules-l97 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/vnext/NEWUI2_CURRENT_TARGET_R7_2026-12-07.md base=ed8ed105 id=w8-r7-l8 lines=8 sha256=871f3b94cd77f12394885d720fc7f94804d1e8d882aae3ae7fceda4b7a98e02e -->
+股票應有分類：全球市場（台美指數/成交量/波動率/匯率）、總經（利率/通膨/就業/PMI/貨幣供給）、市場籌碼（外資/投信/自營商/融資券）、產業（分類/報酬/資金/需求）、行情（OHLCV/歷史/除權息）、基本面（營收/獲利/財報/現金流/負債/估值）、持有（數量/成本/交易/報酬/配置）、決策證據（訊號/正反證/風控）；產品分類不取代 DEC-209 既有八項/適用監控範圍。保留四 Lens、六領域原架構與 DEC-156 紅漲綠跌平盤灰。Sheets portfolios 原 name/ticker/lots/avg_price/updated_at，真 OAuth/持有/寫入、零持有契約仍原Gate；#1418 58+19 Copy 待逐列裁；#1422 URL方案仍設計未核上線；桌機grid平台拒絕、Stage F/caller、#1311/#1313/#1307/#1237 既有 HOLD不變。原 R6 UI c7471280909、有限授權 c7477616655、統一 c7477857810、記憶核證 c7477799623；原V1.0及Active Contract屬在途C1單writer，本文不直接修改其受保護原文。
+<!-- ARCHIVE_VERBATIM:END id=w8-r7-l8 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/vnext/NEWUI2_CURRENT_TARGET_R7_2026-12-07.md base=ed8ed105 id=w8-r7-l23 lines=23 sha256=4c156d53673d3fbd7f090346433f9ac6b6199c47e09d717ddba0986f7b342c3e -->
+五頁市場／標的／持有／我的／資料與設定；桌機左導覽、核心圖表8欄＋重點4欄、頁底兩欄之後全寬單一 OneBrain 槽；手機上方五格、320px自然折行無橫捲、內容單欄。明亮預設、暗色與刷新偏好分列，兩案沿各自已核色票及安全限制，不強制同碼。每投資頁首屏摘要、核心圖表、詳細資料、頁底白話分析；資料與設定無投資AI。現行ID不因改名而遷移。標的同類比較按產業/可比商業模式（股票）或資產類型、級別、幣別、基準（基金）。市場/持有/我的的標的可跳標的頁；提醒跳對應分析，健康警示跳資料與設定明細。**V1.0 必達返回原頁保留原篩選條件；捲動位置非 V1.0 必達，有餘裕再做**。不把私人資料/帳號/交易放網址，導航、持久化仍依原 Gate。三層資訊：首屏摘要固定、完整明細按需展開、進階脫敏診斷預設收合；重要缺漏/風險不藏第三層。雙版/viewport/可及性及非色彩辨識依原驗收。
+<!-- ARCHIVE_VERBATIM:END id=w8-r7-l23 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/vnext/NEWUI2_CURRENT_TARGET_R7_2026-12-07.md base=ed8ed105 id=w8-r7-l27 lines=27 sha256=d60e1469c699dc97de44bab53340f559ead1807a8ee7425f11c72a4fda204e98 -->
+應有資料產品清單按各案下列分類；獨立需求母集與來源台帳、合法可用母集、實際取得、分析合格證據四者不可混用。逐項唯一識別（標的/級別/資料面向/觀測窗/頻率及必要欄），同需求多來源只計一次，來源健康分列。已定義但無合法來源仍列需求缺口，不因缺漏縮分母；不得因此觸發未核取數。未定母集/分母0不可計比例、不可顯示0/0或100%；真0須有證據。取得完整度=實際取得的必要項目/已定義的應有項目；ok缺來源/日期等證據者可列取得但另列證據缺漏及不可用，缺狀態列獨立揭露，非0或成功；可供分析項目數另列。既有未裁定VM數值口徑先維持，不以本目標越過公式/文案 Gate。
+<!-- ARCHIVE_VERBATIM:END id=w8-r7-l27 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/vnext/NEWUI2_CURRENT_TARGET_R7_2026-12-07.md base=ed8ed105 id=w8-r7-l40 lines=40 sha256=72c5602787abce35d4685a3281460fbfbc1b9ad5800c6b0cc8249304ef596bdd -->
+每案唯一核心，資料層提供合法證據ledger→分域包（總經、市場、產業/資產、標的、持有、反方風險）→分批/快取/增量→統一跨域核對→各頁輸出；不自行上網/取數/寫資料或改規則。每投資頁白話：目前變化、為何、短中長展望、支持/反證、本人影響、替代與風險、下一步、重新評估時點及條件。摘要預設最多五項、每項1–2句（不覆寫原更嚴的適用文字契約），明細與證據可展開；每結論追溯ID、版本、日期/限制。跨頁同證據版本結論一致；不同時間窗/條件造成差異須說明，正式風控優先，不以AI覆寫。
+<!-- ARCHIVE_VERBATIM:END id=w8-r7-l40 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/vnext/NEWUI2_CURRENT_TARGET_R7_2026-12-07.md base=ed8ed105 id=w8-r7-l53 lines=53 sha256=d580590522759b9efab9610ef457a52b6cc26d0cd5a4dd1f54d9462317992c5b -->
+歷史蒐集目標股票日行情5年以上、基金NAV5年或成立至今、總經10年以上、財報20季或合法可得範圍，非硬湊資料或新取數權利。正式規則必要的PIT/發布時點、樣本外與滾動驗證不得延後；保留原判斷及資料版本、不使用未來資料、不事後改寫。逐規則方向正確率、漏報/誤報、預警提前時間、報酬/回撤/成本/適用基準/跨景氣穩定性；未核金融門檻、績效標準及樣本量不自造。完整回測介面V1.1、進階V2.0。必要測試：缺漏/空狀態/權利fail-closed、UI Top-N不截證據、跨頁一致/篩選返回、新標的未點擊零AI呼叫、快取隔離/失效、累積變動、提醒遲滯/升級、帳務對帳與事件、兩主題/適用viewport/非色彩/真機NV、原非作者O/D/P/G及exact-head CI、main後驗、正式上線獨立驗收。
+<!-- ARCHIVE_VERBATIM:END id=w8-r7-l53 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/vnext/NEWUI2_CURRENT_TARGET_R7_2026-12-07.md base=ed8ed105 id=w8-r7-l60 lines=60 sha256=06740936af827e332a0727f762b90efe49c5c803a805bf31d5321c20396e50b9 -->
+- 白話文案逐列（股票58原因碼+19標籤，基金原Copy及八原因/衝突等），新詞需原Copy Gate；「應有項目數」「尚無法判定」「資料適用範圍不符」「有資料的分析段數」等不得改變機器語意，不把有值當已完成分析。
+<!-- ARCHIVE_VERBATIM:END id=w8-r7-l60 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/vnext/NEWUI2_CURRENT_TARGET_R7_2026-12-07.md base=ed8ed105 id=w8-r7-l61 lines=61 sha256=d141735756cfa6e70f9080432c326b76cc589333927c380248783ca9e43e9005 -->
+- 各案實際版面/偏好機制、跨頁返回篩選的最小安全實作及實測；捲動位置非必達。保留已核主題方向與各案獨立具名Gate。
+<!-- ARCHIVE_VERBATIM:END id=w8-r7-l61 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/vnext/NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md base=ed8ed105 id=w8-active-r12 lines=341 sha256=ad002e20f485c5054744f96004730019296a0ef7692073b83aef233046c5beca -->
+| 12 | 本檔「Dark-only」相關條文（第 7 行等）與 DEC-138／142 | 明亮預設（#F5F7FA／#FFFFFF／#172B45…）、可選暗色；台股紅漲 #C62828、綠跌 #15803D；警戒 #B45309、錯誤 #B91C1C、未知 #64748B；不以色彩單獨傳意 | **取代（主題目標）**；DEC-138 (2)「Light 若可達且對比不合格須停手」**保留為驗收條件**；明暗切換機制、對比驗收（R6 原文：色票／對比／既有 K 棒語意須依原適用視覺契約驗收及合法修訂；「依 WCAG 4.5:1」為 AI2 裁示 c7455170503 第 4 點的內部決定，非客戶核准的 R6 原文）屬一般工程細節，實作時決定並寫 PR；K 棒色（DEC-156）依 R6 色票透過 DEC-236 取代鏈落地、DEC-156 原文保留 |
+<!-- ARCHIVE_VERBATIM:END id=w8-active-r12 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/BACKLOG.md base=ed8ed105 id=w8-backlog-l3636 lines=3636 sha256=45d72e44a3c4f8b182a1a91fd1bad03ac3cac4b83061a098ee2f4d3644cf8790 -->
+| **R7-S10-COPY** | 白話文案：股票 58 原因碼＋19 標籤與空狀態 9 題**已核**（GPT c7479834491；客戶 A3 c7480644972：未列改寫者用原稿、列改寫者用 GPT 版），#1418 對照表不再待裁；仍待：基金原 Copy／八原因／衝突、未審新詞需原 Copy Gate；「應有項目數」「尚無法判定」「資料適用範圍不符」「有資料的分析段數」不得改變機器語意，不把有值當已完成分析（R7 §10 第 5 點）。文案核准不等於版面驗收。 | **已核範圍；施工／驗收待續** | B1→GPT／P1 | 第二組逐列對映、具名契約與實測仍須核；有合法可信 VM 才按核准映射呈現，缺證才顯示無法判定；未核聚合維持無法判定 |
+<!-- ARCHIVE_VERBATIM:END id=w8-backlog-l3636 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/HANDOFF.md base=ed8ed105 id=w8-handoff-l24 lines=24 sha256=0b6d7b4310c22ee3e313bfebb9340848e8a1f19acbb98821e2ba4c9e434a4b08 -->
+- **待 GPT／本人**：**暗色持久記憶**（客戶核准 c7471280909 ③；#1406 現為 Streamlit session 內記憶、重新整理回明亮，**尚不算已滿足**）：客戶已於 c7480537551 核准單一 theme 網址白名單（僅外觀；非法／重複值回明亮、不回顯；不含帳號／持股／交易／OAuth／其他偏好），**實作與驗收未完成**（BACKLOG `R7-THEME-URL-1422`）；**Stage F**：GPT c7473634846 採 **B0 維持實際 caller HOLD**，不以僅 TWII 代完整母集；缺口／分母／合法來源沿原解阻；②③＋Stage F 合併裁示包（GPT）；`RIGHTS-TWSTHR-CHIP`（c7469951777；GPT c7470593539／c7471250225：不新增／擴大／外傳／升格；官方替代接入＝換來源 Gate〔本人〕）；`NSR-HOSTS`（c7469889761；GPT 判非必要、維持 NV）。**已核（FACT）**：具名守衛僅限 R6-UI S1–S3 直接相依的跟隨式更新（客戶 c7471691237：F=A，斷言強度不降、雙非作者驗收；導覽文案「📊 市場」「🎯 標的」「💼 持有」「👤 我的」「🗂 資料與設定」）；不放行任何原保留 Gate。**WAIT**：`DATACONTRACT-CHIPS-TTL-LABEL`（修法需改 95 個守衛 digest／還原鏈；責任 AI2→GPT）。**HOLD 不變**：#1311、#1313、#1237、#1307（見下方 Open PR 與 HOLD 行）。（本行改動前原文逐字存於 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w5-handoff-l24`，sha256 `68caf882a20222333c009449e7f4a6fd2ce8b79dabfa2ec688c03fadab471e10`）
+<!-- ARCHIVE_VERBATIM:END id=w8-handoff-l24 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/HANDOFF.md base=ed8ed105 id=w8-handoff-l16 lines=16 sha256=86d2c626bd3e8ef65f68ed67d5b426bd4ddfc446cb3f2f028744c209617c64f9 -->
+> 本段只寫現況與下一個唯一安全接手點；不是 QA PASS，不授權任何 Ready／merge／deploy，不解除任何 Gate。**main／規則指紋／PR 狀態一律 LIVE 重查**；下列為**撰寫時**（2026-12-07）狀態（FACT，出處 #1199 GPT c7473634846、c7473882310、c7477857810、c7479212103、AI2 c7472916942／c7472619787、c7479384266；PR 狀態以 `gh api` 實查）：main `add02313`、規則指紋 `1f5145e6`；之後以 LIVE 為準。本行撰寫時狀態句前版原文逐字存於 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w4-handoff-l16`（sha256 `e6ad37627af27db6ba8eb7741e3a1a86063bad9ca2a61c25fb32b98ce7afe1bc`）。前版撰寫時狀態句、Current Task、待 GPT／本人與下一接手點行已取代，原文逐字存於 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `h11-state-lines-1207d`（sha256 `284d11714fe3c010985f241774c71bb39db423adfe03fe286642e516a083fe74`）。
+<!-- ARCHIVE_VERBATIM:END id=w8-handoff-l16 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/HANDOFF.md base=ed8ed105 id=w8-handoff-l23 lines=23 sha256=84fb008fbfb848c66fefbfe5357e2a55357aed60d672e653dab5a9cf9c783a45 -->
+- **Current Task（階段 2 五線；撰寫時；狀態以 LIVE 為準；前版原文逐字存於 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w4-handoff-l22`，sha256 `1c1f3f0f9eb5b37e434378c6a1f1737f0b94ebcf52d0c858b3a71042bc7c39af`）**：UI（P1）：S0 #1394、S1 #1406、S2 #1412、S3-b #1407 已 merged；#1422（明暗主題設計核證稿）、#1423（A-CONTRAST-FIX）、#1425（新標的零 AI 呼叫守衛）、#1426（跨頁返回設計稿）、#1427（OneBrain 持有輸入守衛 R7-ES-S4）已 merged；#1429（R7 §10 獨立分母盤點草稿）、#1430（320／390 無橫捲量測守衛）、#1431（通知／外觀偏好 IA 線框稿）撰寫時為 open draft；客戶已核准 #1422 單一 theme 網址白名單與 #1426 四個 session 鍵（c7480537551），**實作與驗收未完成**，見 BACKLOG `R7-THEME-URL-1422`、`R7-RETURN-KEYS-1426`；OneBrain（A1）：#1404 已 merged；四軸（B1）：#1413、#1416、#1418 已 merged，軸級聚合規則未決見 BACKLOG `FOURAXIS-AXIS-AGGREGATION-OPEN`；測試：#1409、#1410、#1417、#1420、#1421 已 merged；文件（C1／Work 專項 P0）：C-WORK-REPL-1／2／3（#1414／#1415／#1419）已 merged，**REPL-4＋R7＋C-SYNC-1207D＋C-1428-FIX 併批**（#1428；GPT c7480496477、c7480714433、c7481495406 差額已原處整合）；權利（G1）待命；驗收＝O1＋D1 非作者；未合併不得標交付。
+<!-- ARCHIVE_VERBATIM:END id=w8-handoff-l23 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/HANDOFF.md base=ed8ed105 id=w8-handoff-l30 lines=30 sha256=e9041e2a3dff921bcbacf3fce1ac0bfb943932f448c432cfeed5a784b22486f9 -->
+- **下一個唯一安全接手點**：重做 LIVE GitHub Verification Gate，再依 #1199 最新有效派工續行；C1 目前在做 #1428（REPL-4＋R7＋C-SYNC-1207D＋C-1428-FIX；文件取代專項，GPT c7473882310／c7477857810／c7480714433；R7 c7479212103），之後待命，恢復＝在途產品 PR（#1429／#1430／#1431 等）合併後 HANDOFF 取代同步；本檔不指定產品施工項。（本行改動前原文逐字存於 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w4-handoff-l30`，sha256 `cb35119a0fa335e72ae8f454c258f4d65a3cd23e060109663547f4abe694bf2a`）
+<!-- ARCHIVE_VERBATIM:END id=w8-handoff-l30 -->
