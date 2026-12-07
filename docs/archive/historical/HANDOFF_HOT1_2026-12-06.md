@@ -388,3 +388,19 @@
 <!-- ARCHIVE_VERBATIM:BEGIN src=docs/BACKLOG.md base=f6ada574 id=w4-backlog-flaky lines=3606 sha256=8252dc2b38c537b81f9a8a10abe9d7866cc7089bfc460baea3db2471502ac85e -->
 | **FLAKY-P3-HOLDINGS-ID-HASH** | **FACT**（AI2 轉述）：#1401 head `bb4495c5` run `47754008871`，Fast 唯一失敗 `tests/test_p3_holdings_shell.py::test_logged_out_screen_has_no_holdings_value_zero_or_count`，`AssertionError ('p4_hold','0050')`；`'0050'` 出現於 Streamlit 元件 id 雜湊字串（`$$ID-…-ui2_nav`）內；同 head 本機單跑 1 passed；main `3539d859` 綠；平台 rerun 403。測試斷言為 `bad not in text`（子字串比對，`bad` 含 `"0050"`；測試檔 L170），`text` 取自 `proto` 字串化（L160），故元件 id 雜湊含 `0050` 即會誤判。**INFERENCE**：疑為雜湊碰撞，非持股資料外洩；斷言對元件 id 雜湊不穩健。**NV**：實際 proto 失敗字串全文、是否為具名守衛（是否屬 Gate 保護測試）、他處同型斷言（如 L199 `0050`、`2330`）是否同樣易碎。 | **已由 #1409（`6688d34c`）修測試；#1410 補負控待合；GPT 確認待 c7474263104**（**P2**） | TBD | #1409 以精確格式 `$$ID-<32hex>-<key>` 剔除元件 id 後再比對，既有檢查項不減（O1 c7474253170、GPT c7474263104 事後確認待）；若 GPT 判屬須客戶裁示之守衛則回復並送裁；**不得放寬斷言**；需 D1／O1 非作者驗收；不是施工授權。 |
 <!-- ARCHIVE_VERBATIM:END id=w4-backlog-flaky -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/vnext/NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md base=f6ada574 id=w5-active-r10 lines=339 sha256=e7c1932e52bc9c98fef5c2ba43c37ac7d3b4ab48af142b37a45f6e509d2c7bbe -->
+| 10 | §7 `🤖 OneBrain Outlook`（位置：今日主要風險之後、Primary 圖之前；DEC-157 同序）；歷史草案「資料頁也有分析此頁」 | 各投資頁主功能下方單一頁級分析（桌機頁底全寬；先核心結論，再條件／反證／來源按需）；不建每頁獨立 AI；設定／資料頁無投資 AI | **取代（位置）**＋**取代（資料頁 AI 入口）**；§7「不得創造 canonical data／覆寫 Risk Cap／System Action／建立第二套 action authority」「讀完整 Digest」**保留**；AI-off 仍須可用。頁底字數預算（V1.0 規格「≤3 句、<100 字」）是否沿用＝**未定** |
+<!-- ARCHIVE_VERBATIM:END id=w5-active-r10 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/vnext/NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md base=f6ada574 id=w5-active-l379 lines=379 sha256=5abd2670e0ef2280f3b2071c1ac1e4eea46fbfb15310bca8373f214183ce06aa -->
+| — | 延續：R6 五頁名稱（市場／標的／持有／我的／資料與設定）、8＋4 格線、頁首資料日期／狀態／帳號、各頁必要健康入口 | 〔客戶〕不重問 | 頁名顯示字落地若需改 `shared/ui2_contract/pages.py` 與其守衛（`tests/test_ui2_registration_and_boot.py` 等），屬 `src/ui2/shell/**` 以外的寫入，須 AI2 另核寫入範圍；`shared/ia_nav4.PAGE4_LABELS`（Legacy 共用）不得動 |
+<!-- ARCHIVE_VERBATIM:END id=w5-active-l379 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/vnext/UI2_ONEBRAIN_FULL_PRODUCT_SPEC_V1_0_2026-11-23.md base=f6ada574 id=w5-v10-r31 lines=17 sha256=b20646f86fe9ff7df450ec6843738784b377c657b342da636b107f82404b019a -->
+| 3.1 :37,:39 | 目標首屏③OneBrain 四主題膠囊；日 K／核心指標卡次序（DEC-157） | 各投資頁主功能下方單一頁級分析，桌機頁底全寬，先核心結論再按需展開；市場首屏短摘要（今日變化、關鍵風險／觀察、可用性） | 取代（OneBrain 位置：首屏→頁底）；DEC-157 順序與 R6 同向＝保留；Delta Strip 保留；「首屏」稱呼是否仍適用＝**未定** |
+<!-- ARCHIVE_VERBATIM:END id=w5-v10-r31 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/HANDOFF.md base=f6ada574 id=w5-handoff-l24 lines=23 sha256=68caf882a20222333c009449e7f4a6fd2ce8b79dabfa2ec688c03fadab471e10 -->
+- **待 GPT／本人**：**暗色持久記憶**（客戶核准 c7471280909 ③「明亮預設、可切換暗色並記憶」；#1406 現為 Streamlit session 內記憶、重新整理回明亮；GPT c7473634846：session 記憶可作 S1 中間切片，但**不算已滿足**刷新後偏好記憶、不得選 C 結案；A＝網址純 UI 偏好提案可先按既有安全範圍做設計差額〔不得從 URL 猜帳號／寫私資料〕，新增儲存／依賴／路由若觸具名 Gate 才送最小裁決；不授權新機制上線）；**Stage F**：GPT c7473634846 採 **B0 維持實際 caller HOLD**，不以僅 TWII 代完整母集；缺口／分母／合法來源沿原解阻；②③＋Stage F 合併裁示包（GPT）；`RIGHTS-TWSTHR-CHIP`（c7469951777；GPT c7470593539／c7471250225：不新增／擴大／外傳／升格；官方替代接入＝換來源 Gate〔本人〕）；`NSR-HOSTS`（c7469889761；GPT 判非必要、維持 NV）。**已核（FACT）**：具名守衛僅限 R6-UI S1–S3 直接相依的跟隨式更新（客戶 c7471691237：F=A，斷言強度不降、雙非作者驗收；導覽文案「📊 市場」「🎯 標的」「💼 持有」「👤 我的」「🗂 資料與設定」）；不放行任何原保留 Gate。**WAIT**：`DATACONTRACT-CHIPS-TTL-LABEL`（修法需改 95 個守衛 digest／還原鏈；責任 AI2→GPT）。**HOLD 不變**：#1311、#1313、#1237、#1307（見下方 Open PR 與 HOLD 行）。
+<!-- ARCHIVE_VERBATIM:END id=w5-handoff-l24 -->
