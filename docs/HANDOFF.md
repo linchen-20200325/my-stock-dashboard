@@ -13,7 +13,7 @@
 
 ## 現行接手點（2026-12-06 重寫；STK-GOV-STATE-HOT-1；取代原「2026-11-25 最新接手點」「2026-12-05 最新接手點」兩段，原文逐字存於 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `h5-1125-rest`〔sha256 `102ed694cb719bad6186c7212095c5f58726adea1fa70049b803ed68948d26d0`〕、`h6-1205-checkpoint`〔sha256 `5675ea2d940619c1517fd5a02ff86cee0a9582ce2bf26cf431807b71344b7351`〕）
 
-> 本段只寫現況與下一個唯一安全接手點；不是 QA PASS，不授權任何 Ready／merge／deploy，不解除任何 Gate。**main／規則指紋／PR 狀態一律 LIVE 重查**；下列為**撰寫時**（2026-12-07）狀態（FACT，出處 #1199 AI2 派工與 GPT c7467912202）：main `6f7b0315`、規則指紋 `ac8ea4b7`；之後以 LIVE 為準。階段 1 舊句已取代，原文逐字存於 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `h7-phase1-stage-lines`（sha256 `34a0e336dfa60c26fa699827b4df5a37bd37d99a224326a8bc5a28dce97425f9`）。
+> 本段只寫現況與下一個唯一安全接手點；不是 QA PASS，不授權任何 Ready／merge／deploy，不解除任何 Gate。**main／規則指紋／PR 狀態一律 LIVE 重查**；下列為**撰寫時**（2026-12-07）狀態（FACT，出處 #1199 AI2 派工與 GPT c7467912202）：main `3c467e2e`、規則指紋 `ac8ea4b7`；之後以 LIVE 為準。階段 1 舊句已取代，原文逐字存於 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `h7-phase1-stage-lines`（sha256 `34a0e336dfa60c26fa699827b4df5a37bd37d99a224326a8bc5a28dce97425f9`）。
 
 - **LIVE 驗證步驟**：依 `PROJECT_RULES.md` 第 36 節（唯一現行啟動入口與讀序）；重做 GitHub Verification Gate——main SHA 與 `PROJECT_RULES.md` 治理指紋、Open／Draft PR 的 head／base、同 head 原生 CI、review threads、#1199 最新有效指示。
 - **現行接手留言／階段**：**階段＝2（產品五線）**；階段 1 治理範圍已驗收 PASS（GPT #1199 c7467912202）。其餘出處：c7467363680、P1 c7466848341；其後以 #1199 最新 `AI2｜` 指示為準。**第五階段（歷史 PR／分支／Actions 清理）延後到正式交付後**（客戶 c7459079324）。
@@ -22,7 +22,7 @@
   |---|---|---|---|
   | A1 | A1 | `R2-M7-CROSSPAGE-TESTS` | 寫入中 |
   | P1 | P1 | #1377 線框 | 驗收中 |
-  | B1 | B1 | #1378 覆蓋清單 | 驗收中；合併後 B1 接 `R2-FOURAXIS-PURE` |
+  | B1 | B1 | #1378 覆蓋清單（已合併）→ `R2-FOURAXIS-PURE` | ACTIVE（寫入 `src/compute/health/` 新檔＋tests 新檔） |
   | DATACONTRACT | AI2→GPT | `DATACONTRACT-CHIPS-TTL-LABEL`（BACKLOG 登記列） | **WAIT**：修法需改 95 個守衛 digest／還原鏈；GPT 指示「勿無授權改守衛」；責任 AI2→GPT；不得自行改守衛 |
   | HOLD 不變 | — | #1311、#1313、#1237、#1307 | 見下方 Open PR 與 HOLD 行 |
 - **Open PR**：**一律 LIVE 為準**（`gh api 'repos/linchen-20200325/my-stock-dashboard/pulls?state=open&per_page=100'`），本檔不列清單。HOLD 中且有具名 Gate 的 PR 與其 Gate：#1311（M5 台灣 PMI；僅權利缺口 6100 HOLD）、#1313（O-1b；待 2026-12-07 dry-run，`RR1206-PORT-1313`）、#1237（NAS fail-closed；**HOLD merge／部署**；`RR1206-CARD-3`）、#1307（維持 open、標 superseded；平台拒關；不列客戶待辦）。逐 PR 細節只放 `docs/BACKLOG.md`（含「STK-RELEASE-REVIEW-1206 落盤」）。
