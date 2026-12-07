@@ -2,11 +2,11 @@
 
 > 📌 **現行讀法（C-P0-R3 取代式整併）**：現行產品目標與五頁布局／🗂資料與設定頁／導覽＝R7（`docs/vnext/NEWUI2_CURRENT_TARGET_R7_2026-12-07.md` §2、§3）。本檔仍有效者為 Presentation Compression≠Information Loss、Missing、Risk Cap、Evidence/Digest 等語意（依 DEC-128；與其他文件衝突時以本文件與 DEC-128 為準，R7 另有規定者除外）；本檔下方四頁硬上限、Drawer、rail、👤我的承載完整資料健康度、手機底部四格等條文僅作歷史／安全回歸基線，**不可作新施工指令**，亦不得依舊 L2／L3 expander 條文施工。🗂資料頁、Cloud、正式 Auth／Sheet／來源、OneBrain、完整 C1～C7 驗收的現況以 HANDOFF／PROJECT_STATE 為準，不因本檔而視為通過。（舊行逐字存 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w15-ac-l3`，sha256 `345f529f6cccd0eeffb2de7a4cf990b185d17ca0c9e83124655dde6498db88c9`）
 
-> 📌 **現行入口（R7 單一入口）**：現行產品目標與五頁布局／🗂資料與設定頁／導覽＝R7（`docs/vnext/NEWUI2_CURRENT_TARGET_R7_2026-12-07.md` §2、§3；客戶核准 [#1199 c7479212103](https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7479212103)）。2026-12-06 R6 取代式整併（STK-R6-INTEG；客戶核准 R6〔[c7454799931](https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7454799931)〕；整併裁示 AI2〔c7455170503〕；採用與取代鏈見 `docs/DECISIONS.md` DEC-236（已合併，見 `docs/DECISIONS.md`；取代鏈以該條為準））已由 R7 取代為歷史層：**§13「R6 取代式整併層」只作歷史證據／未變需求索引**（標題與守衛釘住，保留），R7 未改處沿用。目標層**不是已發行產品、不放行任何 Gate**（資料權利、Auth、Provider、部署、金融公式、通知皆不變），**不宣稱既有 UI 已變更**。§1～§12 原文保留作**安全語意與回歸基線**（非新施工指令）；§2／§2.5／§3.3／§3.4／§5／§7 的標題與正文保留（被守衛釘住）。仍然只有這一套 Active SSOT，不並存第二份。
+> 📌 **現行入口（R7 單一入口）**：現行產品目標與五頁布局／🗂資料與設定頁／導覽＝R7（`docs/vnext/NEWUI2_CURRENT_TARGET_R7_2026-12-07.md` §2、§3；客戶核准 #1199 c7479212103）。2026-12-06 R6 取代式整併（STK-R6-INTEG；客戶核准 R6〔c7454799931〕；整併裁示 AI2〔c7455170503〕；採用與取代鏈見 `docs/DECISIONS.md` DEC-236（已合併，見 `docs/DECISIONS.md`；取代鏈以該條為準））已由 R7 取代為歷史層：**§13「R6 取代式整併層」只作歷史證據／未變需求索引**（標題與守衛釘住，保留），R7 未改處沿用。目標層**不是已發行產品、不放行任何 Gate**（資料權利、Auth、Provider、部署、金融公式、通知皆不變），**不宣稱既有 UI 已變更**。§1～§12 原文保留作**安全語意與回歸基線**（非新施工指令）；§2／§2.5／§3.3／§3.4／§5／§7 的標題與正文保留（被守衛釘住）。仍然只有這一套 Active SSOT，不並存第二份。
 
 > 📌 **2026-11-07 DEC-146（歷史）**：當時方向為頂部兩列導覽；現行導覽＝R7 §2（桌機固定左導覽、手機上方五格不橫捲）。既有 Missing/Risk Cap/Digest/JS_V4/a11y/viewport 等守衛依舊有效，真瀏覽器與 CI/QA 未過不得合併工程 PR；未核准正式 Auth/Sheet/source/schema/公式/OneBrain runtime。五頁核准視覺方向見 [五頁核准視覺方向與安全 Gate](NEWUI2_TOP_FIVE_APPROVED_VISUAL_AND_SAFETY_GATE_2026-11-07.md)。（舊行逐字存 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w15-ac-l7`，sha256 `c6a0245c9f57a4377f924de659c0af63641bdf56084d2ef5edad18348a176954`）
 
-> 📌 **範圍（R7 單一入口）**：本檔 §1～§12 所述四頁 runtime、頂部五頁導覽（2026-11-06 方向，#1030／#1045）、桌機左 rail／手機 Drawer 與 Dark-only 等舊布局，**僅作歷史與安全回歸基線**，已被 R7 取代；現行五頁（📊市場／🎯標的／💼持有／👤我的／🗂資料與設定）、導覽（桌機固定左導覽、手機上方五格）與主題＝R7 §2。完整來源健康度集中🗂資料與設定、投資頁保留必要 source／as_of／缺值。**尚未獲准直接改 Layout、OAuth／Sheet、路由、JS、正式資料或 OneBrain Runtime**；此文件已批准的投資語意、Missing、Risk Cap、Digest 與目前安全回歸要求繼續有效。不要把此註當「已實作五頁」。
+> 📌 **範圍（R7 單一入口）**：本檔 §1～§12 所述四頁 runtime、頂部五頁導覽（2026-11-06 方向，#1030／#1045）、桌機左 rail／手機 Drawer 與 Dark-only 等舊布局，**僅作歷史與安全回歸基線**，已被 R7 取代；現行五頁（📊市場／🎯標的／💼持有／👤我的／🗂資料與設定）、導覽（桌機固定左導覽、手機上方五格）與主題＝R7 §2。完整來源健康度集中🗂資料與設定、投資頁保留必要 source／as_of／缺值。**尚未獲准直接改 Layout、OAuth／Sheet、路由、JS、正式資料或 OneBrain Runtime**；R7 可施工 Contract、390／1440 真機／視覺及等價安全／a11y 測試未完成前，已批准的投資語意、Missing、Risk Cap、Digest 與目前安全回歸要求繼續有效（解除依據查無，見 §12 第 2 點）。不要把此註當「已實作五頁」。
 
 
 > ## ⛔ 讀我先：這是**現行唯一有效**的 New UI2 presentation contract
@@ -307,7 +307,7 @@ Data / Sources → Validation / Normalization → Domain / Deterministic Logic
 ## §12 怎麼用（給新 session）
 
 1. 先讀本文件＋DEC-128；再讀 `docs/PROJECT_STATE.md` §59、`docs/HANDOFF.md` 最末 Safe Handoff。
-2. 要施工 UI：以 R7 載體（`NEWUI2_CURRENT_TARGET_R7_2026-12-07.md`）與 #1199 AI2 最新工作池為準；本文件只管 presentation 語意與安全回歸基線（歷史：`docs/BACKLOG.md` §5.1.26 的 P1～P7 與附件 `NEWUI2_UI_EXECUTION_SPEC_2026-11-04.md`）；舊文件的 L2／L3 `▸` 行一律不照做。（舊行逐字存 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w16-ac-s12-2`，sha256 `576282b26bfe9be036bf4282e8b5f061852f9c35d24cb1888443e21966ecc2bb`）
+2. 要施工 UI：以 R7 載體（`NEWUI2_CURRENT_TARGET_R7_2026-12-07.md`）與 #1199 AI2 最新工作池為準；本文件只管 presentation 語意與安全回歸基線；UI 批每批 ≤3 項（DEC-006，生效；已查 R7、`PROJECT_RULES.md`、`docs/DECISIONS.md` 無解除或改寫，#1199 留言未逐則查＝NV）（歷史：`docs/BACKLOG.md` §5.1.26 的 P1～P7 與附件 `NEWUI2_UI_EXECUTION_SPEC_2026-11-04.md`）；舊文件的 L2／L3 `▸` 行一律不照做。（舊行逐字存 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w16-ac-s12-2`，sha256 `576282b26bfe9be036bf4282e8b5f061852f9c35d24cb1888443e21966ecc2bb`）
 3. 遇到衝突：本文件／DEC-128 > 其他文件。若本文件與客戶原文（DEC-128 fence）不一致，以 fence 為準並修本文件。
 4. 版面結構（新區塊版型、桌機兩欄）仍須先出文字線框草稿（`CLAUDE.md` §-1.5.D v3 §03-2 ①）；把壞畫面修回本 contract 不在此限。
 
