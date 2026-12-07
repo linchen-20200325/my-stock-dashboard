@@ -1,6 +1,6 @@
 # R7-U1-IA-WIREFRAME｜通知／外觀偏好落點（👤 我的 → 🗂 資料與設定）IA 線框稿｜2026-12-07
 
-> 派工 `R7-U1-IA-WIREFRAME`（AI2 → P1；依據 R7 §2：「資料與設定」含通知／外觀偏好、「我的」含帳號與本人風險期限偏好；O-GAP-AUDIT-b PASS c7482032352）。基準 main `add02313`。
+> 派工 `R7-U1-IA-WIREFRAME`（AI2 → P1；依據 R7 §2：「資料與設定」含通知／外觀偏好、「我的」含帳號與本人風險期限偏好；O-GAP-AUDIT-b PASS c7482032352）。初稿基準 main `add02313`；**R7-U1-b 修訂（2026-12-07）**依 GPT c7482285495 與 AI2 對 D-U1-1～4 的裁定改寫 §3／§5／§6，並新增 §9（D-U1-4 研究）。修訂時 main＝`ed8ed105`，本修訂只動本檔（docs），`src/`、`tests/`、受保護 baseline 零變更。
 > **本檔只是 UI 草稿先行（第 38 節）的文字線框：`src/`、`tests/` 零變更；不是實作、不是 Copy Gate 核准、不是 O1 PASS。** 不改 `PAGE_LABELS`、不動 OneBrain 位置、不碰 #1422 主題記憶／#1426 返回篩選、不碰桌機 grid。FACT＝讀 main（檔:行）；INFERENCE／RECOMMENDATION 另標。
 
 ## 1. 現況（FACT）
@@ -22,9 +22,11 @@
 | # | 舊位置（我的 `settings`） | 新位置 | 能力處置 | 備註 |
 |---|---|---|---|---|
 | 1 | `Notifications`（⬜，C1） | 🗂 偏好區塊內的「通知」列 | 原樣搬移（仍 ⬜＋既有原因；**不新增通知功能**，R7 §8 站內提醒本身未實作） | 站內提醒的「有效／歷史提醒」屬 👤，不在此表 |
-| 2 | `Display preference`（⬜，C1） | 🗂 偏好區塊內的「外觀」列 | 原樣搬移（占位）；**既有真控制（C3 暗色／收合導覽）不搬**，維持原位 | 理由：①不刪能力、②S1 CSS／證據依賴狀態列位置、③避免與 #1422 的 `theme` 鏡像交疊（INFERENCE）。「外觀」列是否另放說明連到實際控制＝待裁（D-U1-2） |
-| 3 | `Strategy`（⬜，C1） | **留在 👤 我的**（對應 R7「本人風險期限偏好」） | 原樣保留 | 「Strategy」與「風險期限偏好」是否同一概念＝**待裁（D-U1-1）**；本稿不自擬對應 |
-| 4 | 區塊標題「一般設定」 | 🗂 新偏好區塊沿用同標題；👤 保留 `Strategy` 時亦沿用 | 標題重用既有字串 | 兩頁各一個同名區塊可接受（頁名已區分）；是否改名＝新字串，交 Copy Gate（D-U1-3） |
+| 2 | `Display preference`（⬜，C1） | 🗂 偏好區塊內的「外觀」列（候選名 N1「外觀偏好」） | 搬移（占位態不變）；**既有真控制（C3 暗色／收合導覽）不搬、不複製**，維持原位 | D-U1-2＝方向 B：該列帶一句**說明**指向既有控制（候選 N2），**不**新增第二顆同 key 的暗色 toggle、**不**做假控制。理由：①不刪能力、②S1 CSS／證據依賴狀態列位置、③避免與 #1422 的 `theme` 鏡像交疊（INFERENCE） |
+| 3 | `Strategy`（⬜，C1） | **留在 👤 我的**（D-U1-1 已裁） | 原樣保留，**不改名**、不宣稱與 R7「本人風險期限偏好」同義（N3） | 「Strategy」與「風險期限偏好」是否同一概念＝未核對，本稿不自擬對應 |
+| 4 | 區塊標題「一般設定」 | 🗂 新偏好區塊沿用同標題「一般設定」；👤 保留 `Strategy` 的區塊亦沿用 | 標題重用既有字串（D-U1-3 已裁；N4 不改名） | 兩頁各一個同名區塊，頁名已區分 |
+
+> **語意風險 R-1（INFERENCE，需 Copy Gate 先判）**：原 `Display preference` 欄是 `⬜ 尚未提供`（此項目尚未開放）。但外觀其實**已有真控制**（暗色、收合導覽）。若搬到 🗂 後該列仍顯示 `⬜ 此項目尚未開放`，同時又附一句「暗色可在頁面上方切換…」，同一列會同時說「未開放」與「可用」。建議該列的**狀態**不是「已提供」也不是 ⬜ 的錯誤暗示，而是「說明列」（以 N2 為主文、不套 ⬜ 狀態）。如何呈現（沿用 ⬜＋說明，或改為說明列）＝Copy／UI Gate，不由本稿決定。
 
 ## 4. 資料與設定 新順序（手機單欄；桌機只沿 DOM 順序，**不動 grid**）
 `標題 → 首屏（資料健康度／下一步／CTA）→ 🔌 連線診斷 → 資料來源與連線 → 一般設定（通知、外觀）→ 各項明細（預設收合）`
@@ -34,7 +36,7 @@
 | **320px** | 同 390；列內文字自然折行（既有 `overflow-wrap`）、無橫捲；偏好區塊兩列（通知／外觀）各自一行 `label＋⬜ 此項目尚未開放` |
 | 設計理由（INFERENCE） | 偏好屬低頻設定：置於診斷與來源之後、明細之前；不擠首屏摘要（R7「首屏摘要固定」）；四軸（未接入，另案）日後預期放在連線診斷之前或之後，**本稿不預占位** |
 
-## 5. 字串清單（只標出，不自擬）
+## 5. 字串清單（沿用＝附出處；新字串＝產品草稿候選，非客戶核准）
 **沿用（既有字串，附出處）**
 | 字串 | 出處 |
 |---|---|
@@ -44,20 +46,23 @@
 | `⬜ 尚未提供`（占位狀態字） | `shared/ui2_contract/text.py`（`TEXT_NOT_PROVIDED`） |
 | 頁名「🗂 資料與設定」「👤 我的」 | `shared/ui2_contract/pages.py` |
 
-**需要新字串（只標出，交 Copy Gate；不自擬）**
-| # | 位置 | 為何需要 |
-|---|---|---|
-| N1 | 「通知」「外觀」兩列的中文欄名 | 現為英文 `Notifications`／`Display preference`；是否中文化＝文案決定 |
-| N2 | 若「外觀」列要指向實際暗色／收合控制的一句說明（D-U1-2） | 目前無此說明字串 |
-| N3 | 👤 我的「風險期限偏好」欄名（若與 `Strategy` 合併或更名；D-U1-1） | R7 用詞「本人風險期限偏好」，現行欄名為 `Strategy` |
-| N4 | 兩頁同名「一般設定」若需區分（D-U1-3） | 同名可接受，改名＝新字串 |
+**需要新字串（產品草稿候選；非客戶核准文案；仍須過 Copy／UI Gate）**
+| # | 位置 | 候選（草稿） | 說明 |
+|---|---|---|---|
+| N1 | 🗂「一般設定」兩列的中文欄名 | 「通知偏好」「外觀偏好」 | 現為英文 `Notifications`／`Display preference`；是否中文化＝文案決定 |
+| N2 | 「外觀偏好」列的說明（D-U1-2 方向 B） | 「暗色可在頁面上方切換，導覽收合可在導覽區調整。」 | 指向既有控制（C3）；**不是控制本身**；依 R-1 另判呈現方式 |
+| N3 | 👤 我的 `Strategy` 欄名 | **不改**；不強制改名、不宣稱同義於「風險期限偏好」 | D-U1-1：Strategy 留 👤 |
+| N4 | 兩頁同名「一般設定」 | **不改名** | D-U1-3：同名 |
 
-## 6. 待裁（Decision Gate）
-| 決定 | 方案 | 優點 | 缺點／風險 | 推薦 |
-|---|---|---|---|---|
-| D-U1-1 `Strategy` 去向 | A 留 👤、暫不改名｜B 併入並改稱「風險期限偏好」（N3） | A 零新字串、不預設與 R7 用詞同義；B 貼 R7 用詞 | B 需 Copy Gate 且須確認二者語意相同（`Strategy` 在現行契約的定義待核） | **A** |
-| D-U1-2 外觀實際控制是否在 🗂 提供入口 | A 不搬、不指向（維持狀態列）｜B 🗂「外觀」列加一句指向說明（N2）｜C 在 🗂 另放第二顆暗色 toggle | A 最小、無新字串；B 可發現性較好 | C 兩個 toggle 共用 `ui2_dark`＝Streamlit 重複 key 衝突（FACT：同 key 重複 widget 會報錯）且與 #1422 交疊；B 需新字串 | **A**（B 待 Copy Gate 後再議；**不建議 C**） |
-| D-U1-3 兩頁同名區塊 | A 同名｜B 區分命名 | A 零新字串 | B 新字串 | **A** |
+## 6. 決定（AI2 依 GPT c7482285495 裁定；原待裁表於下方「歷史」保留）
+| 決定 | 裁定 | 在本稿的落點 |
+|---|---|---|
+| D-U1-1 `Strategy` 去向 | 留在 👤 我的 | §3 第 3 列 |
+| D-U1-2 外觀實際控制 | 方向 B：🗂 偏好區塊加外觀偏好說明，指向既有控制（狀態列暗色 toggle＋導覽收合 toggle）；不做第二顆同 key toggle、不做假控制 | §3 第 2 列、§5 N2、R-1 |
+| D-U1-3 兩頁同名區塊 | 同名「一般設定」 | §3 第 4 列、§5 N4 |
+| D-U1-4 搬移的保護契約處理 | 先研究「Human-UI-only 搬移、VM／evidence 不變、無重複顯示」可行性；不可行才做逐欄逐情境等價證明並由 O／D／G 獨立驗，再送客戶裁示保護契約；不改守衛、不接受單純 regen 或永久寬泛豁免 | §9 |
+
+**歷史（初稿待裁表；已被上表取代）**：D-U1-1 推薦 A（留 👤）→ 已採；D-U1-2 初稿推薦 A（不指向），AI2 改裁方向 B；D-U1-3 推薦 A → 已採。
 
 ## 7. 實作階段注意（非本稿決定；INFERENCE／風險）
 1. 搬移會改 👤 VM 區塊（移除 `settings` 的兩欄）與 🗂 VM（新增區塊）：須同步改 `test_ui2_digest_excerpt_parity.py` L235 與受保護 P3 baseline／preservation 測試；**baseline 受 sha256 保護**，更新程序與是否屬「舊→新必須全保留」＝需 O1＋D1 先判（先例 S3-b 只有「尾端新增」，本案是「移動」，**不假設可比照**）。
@@ -70,3 +75,36 @@
 - [ ] §3 每個舊欄位都有新位置，無能力被刪（含 C3 真控制維持原位）。
 - [ ] §5 沿用字串皆有出處；新字串僅「標出」，未自擬。
 - [ ] 未改 PAGE_LABELS／OneBrain 位置／#1422／#1426／桌機 grid。
+
+## 9. D-U1-4 研究：「Human-UI-only 搬移（VM／evidence 不變、無重複顯示）」是否可行（R7-U1-b）
+> 方法：在**拋棄式** worktree（`origin/claude/stk-r7-u1-ia-wireframe-1796645000` 7aaae798 上）做兩個 PoC，各跑 `-m "not ui2_browser" tests/test_ui2_*.py tests/test_c3_layering_guard.py`（Streamlit 1.59.2）；**PoC 不 commit、不進任何 PR**，已 `git checkout src` 還原。FACT＝實測；INFERENCE／RECOMMENDATION 另標。
+
+**共同做法**：👤 VM 的 `settings`（`Strategy`／`Notifications`／`Display preference`）**一字不動**；在 Human UI 渲染層（`views/_page.render_sections` 新增 field 層級隱藏，以 `(section_id, label)` 為鍵；`views/me.py` 傳入 `Notifications`／`Display preference`）不畫那兩欄。既有先例＝`render_sections(skip=…)`「只影響在哪畫、不影響 VM」（`_page.py`）與 L2／L3「VM 完整保留、Human UI 不渲染」（P3 設計）。
+
+| PoC | 🗂 側怎麼拿到那兩列 | 實測（FACT） | 判讀 |
+|---|---|---|---|
+| A：🗂 VM 新增 L1 區塊 `settings`（兩欄，`data_page.py`） | 走 PageVM（符合「view 只渲染 PageVM」） | **43 failed／6323**。其中 5 為預期的 DEC-137 新鮮度（重量測即解）；**其餘 38 落在 4 組 🗂 專屬或「他頁逐位元相同」守衛**：`test_ui2_data_freshness_items_w3p1`（🗂 區塊結構「恰一個 L2、固定序」，3 項紅）、`test_ui2_digest_excerpt_parity`（committed fingerprint，2 項紅）、`test_ui2_market_wired_status::test_n9_…_bit_identical_to_base`（他頁／🗂 與 base 逐位元相同，30 項紅）、`test_ui2_twii_kbar::test_default_path_is_byte_identical…`（1 項紅）。**受保護 P3 baseline（`ui2_p3_evidence_baseline.json`）與 `test_ui2_digest_excerpt_parity.py` L235 區塊序斷言皆維持綠** | 👤 側「VM／baseline 不變」成立；但🗂 VM 新增區塊＝**資料頁 VM 變更**，會觸發上述守衛，**不是「無 VM 變更」** |
+| B：不改任何 VM，在 `views/data.py` 內直接畫兩列（字串與 `FieldVM` 寫在 view） | 繞過 VM | 結果含我 PoC 的 `_md` 區域變數錯誤造成的大量連帶紅（**不採計**）；**與設計本質相關、可採計的 2 項**：`test_ui2_guards`「`src/ui2/views/data.py` capability marker NOT_PROVIDED 不在 Preview 允許清單」、`test_ui2_a11y_three::test_d2_every_section_title_site_is_level2_heading`（標題站點 9≠8） | 違反「view 只渲染 PageVM」與 view 層不得自帶 capability／標題字串的守衛；**不可行** |
+
+**結論（INFERENCE，依上列實測）**
+1. 嚴格版「VM 與 evidence **完全不變**、只改 Human UI」：**不可行**——🗂 要顯示就必須有資料來源：走 VM（PoC A）會改 🗂 VM 並觸發 🗂 專屬／bit-identical 守衛；不走 VM（PoC B）違反 view 層守衛。
+2. 「**👤 VM／受保護 P3 baseline 不變**＋ 🗂 VM 純新增區塊」**技術可行**，且 P3 baseline 與 L235 維持綠；但需要**同批**更新 4 組 🗂 守衛的 base／fingerprint，這些守衛各自釘著「他頁與 base 逐位元相同」「🗂 區塊結構固定」——**這就是「保護契約」要客戶裁示的範圍**，不是單純 regen。
+3. 另有**重複來源風險**（INFERENCE）：同樣兩個欄位同時存在於 👤 VM（不畫）與 🗂 VM（畫），文案若分別維護會漂移；需一條同源守衛（兩處 label／狀態／原因必須相等、且 `hide_fields` 的 label 必須存在於 👤 VM，否則改名時會靜默變成「兩頁都顯示」）。
+
+**D-U1-4 下一步（依 AI2 裁定順序）**：因嚴格版不可行，下列為「逐欄逐情境等價證明」的**準備清單**（本稿只列計畫，未執行；不放寬任何守衛、不 regen baseline）：
+| 證明項 | 範圍 | 負向對照（必須紅） |
+|---|---|---|
+| E1 👤 VM 等價 | P3 baseline 全部 `p4_me` 鍵（FAKE 六場景×三帳戶＋Real 九態）：`Strategy`／`Notifications`／`Display preference` 每欄 label／state／value／status／detail／來源／資料日雜湊與 baseline 相同 | 刪欄、改 state、改 detail、偷換 value 各自使 baseline 紅（既有行為，逐項實證） |
+| E2 🗂 新欄位同源 | 🗂 兩欄（label／capability／原因）逐欄等於 👤 對應欄，涵蓋 Real 全部態與 FAKE 全部場景 | 任一欄缺、label 漂移、狀態被改為「已提供」、原因字串改動 → 紅 |
+| E3 Human UI 單一顯示 | 每場景 DOM：`Notifications`／`Display preference` 只出現在 🗂、不在 👤；`Strategy` 仍在 👤 | 隱藏鍵拼錯、誤隱藏 `Strategy`、兩頁同時出現 → 各自紅 |
+| E4 他頁不變 | 📊／🎯／💼 與 base 逐位元相同；🗂 除新增區塊外逐位元相同 | 意外動到他頁欄位 → n9 紅（既有） |
+| E5 獨立驗證 | O／D／G 非作者各自重跑 E1–E4 與負向對照 | — |
+完成 E5 後才進入「客戶裁示保護契約」（Decision Gate：改 🗂 守衛的 base 與 fingerprint 範圍）；**在此之前不改任何守衛、不 regen、不接受永久寬泛豁免**。
+
+### Decision Gate 預告（尚未送客戶；待 E5）
+| 方案 | 優點 | 缺點／風險 |
+|---|---|---|
+| X 依本節「👤 VM 不變＋🗂 VM 純新增＋同批更新 4 組 🗂 守衛」 | 👤 evidence 完整保留；搬移後單一顯示；最小範圍 | 需客戶核准改 🗂 守衛的 base；同源守衛要新增 |
+| Y 暫不搬、只在 🗂 加純說明列（N2 指向既有控制），`Notifications`／`Display preference` 維持在 👤 | 不動 👤；風險最小 | 與 R7「通知／外觀偏好在資料與設定」尚未對齊（部分達成） |
+| Z 永久寬泛豁免守衛 | 實作快 | **不接受**（AI2 已排除） |
+**AI 總管推薦：Y 先行（可立刻做、風險最小）→ X 待 E1–E5 證明後再送客戶**。理由：Y 不觸及受保護契約，且仍能先解決「使用者找不到外觀入口」；X 的守衛範圍須客戶裁示。
