@@ -820,3 +820,156 @@ def test_teeth_native_widgets_contrast(desk_real, name, css):
     _mutate(ui, css)
     dbg = [r for r in ui.pg.evaluate(_NATIVE_JS) if "expander" in r["name"]]
     assert check_native_widgets(ui), f"沒抓到：{name} {dbg}"
+
+
+# ════════════════════════════════════════════════════════════════════
+# A-CONTRAST-FIX：全頁「可見文字」對比（手機 320／390＋桌機 1440 × 明亮／暗色 × 五頁）
+# 補 `_NATIVE_JS` 的覆蓋差額（D-CONTRAST-GAP，#1199 c7478783677）：原探測只掃 5 類原生元件、只跑桌機 1440，
+# 對「頁標題同底色／祖先 opacity／chip opacity／段落低對比／狀態列低對比」皆 0 抓出。
+# 本探測改為遍歷**全部可見文字節點**，並計入祖先**累積 opacity**（含其底色一併被淡化）。
+# 門檻不變：一律 4.5（不套大字 3:1 放寬，較 WCAG 更嚴）；不動色票／金融紅漲綠跌／共用 config。
+# 範圍外（NV，不宣稱）：textarea／select／popover／input 在五頁不存在；停用元件依 WCAG 1.4.3 免列（`[disabled]`／`aria-disabled`）；
+# 背景為 image／gradient 的文字（五頁實測無）；偽元素文字（::before 內容）。
+# ════════════════════════════════════════════════════════════════════
+_TEXT_JS = r"""() => {
+const parse=c=>{const m=c.match(/rgba?\(([^)]+)\)/);if(!m)return null;const p=m[1].split(/[ ,\/]+/).filter(Boolean).map(Number);return {r:p[0],g:p[1],b:p[2],a:p.length>3?p[3]:1}};
+const over=(f,b)=>({r:f.r*f.a+b.r*(1-f.a),g:f.g*f.a+b.g*(1-f.a),b:f.b*f.a+b.b*(1-f.a),a:1});
+const lum=c=>{const f=v=>{v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)};return .2126*f(c.r)+.7152*f(c.g)+.0722*f(c.b)};
+const cr=(a,b)=>{const x=lum(a),y=lum(b);return Math.round((Math.max(x,y)+.05)/(Math.min(x,y)+.05)*100)/100};
+const chain=el=>{const a=[];for(let e=el;e&&e.nodeType===1;e=e.parentElement)a.push(e);return a.reverse()};
+const out=[];
+const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+let n;
+while((n=w.nextNode())){
+  const t=n.nodeValue.replace(/\s+/g,' ').trim(); if(!t)continue;
+  const el=n.parentElement; if(!el||el.closest('script,style,noscript,svg,[hidden]'))continue;
+  const rg=document.createRange();rg.selectNodeContents(n);const rs=[...rg.getClientRects()].filter(r=>r.width>0&&r.height>0);if(!rs.length)continue;
+  const ch=chain(el);let hid=false;
+  for(const e of ch){const s=getComputedStyle(e);if(s.display==='none'||s.visibility==='hidden'){hid=true;break}}
+  if(hid)continue;
+  if(el.closest('[disabled],[aria-disabled=true]'))continue;   // WCAG 1.4.3 免列：停用元件
+  let canvas={r:255,g:255,b:255,a:1},cum=1;
+  for(const e of ch){const s=getComputedStyle(e);cum*=parseFloat(s.opacity);const bg=parse(s.backgroundColor);
+    if(bg&&bg.a>0)canvas=over({...bg,a:bg.a*cum},canvas)}
+  const cs=getComputedStyle(el);const fg=parse(cs.color);if(!fg)continue;
+  const f=over({...fg,a:fg.a*cum},canvas);
+  out.push({t,ratio:cr(f,canvas),need:4.5,op:cum});
+}
+return out}"""
+
+_TEXT_VIEWPORTS = [(320, 640), (390, 844), (1440, 900)]
+
+
+#: 各頁「可見文字節點」下限＝實測基線（Real 產品入口、展開全部 expander、320／390／1440 × 明亮／暗色；
+#: 📊 84／🎯 50／💼 48（桌機 53）／👤 64／🗂 84）最小值的 80%。節點數被截到此下限以下＝探測空轉（掃不到字）→ 紅。
+#: 基線改變（頁面內容大改）時須同步更新此表並說明，不得靠調低下限過關。
+_TEXT_NODE_FLOOR = {"p4_market": 67, "p4_target": 40, "p4_hold": 38, "p4_me": 51, "p4_data": 67}
+
+
+def check_text_contrast(ui: Ui, min_nodes: int = 20) -> list[str]:
+    """回傳低於 4.5:1 的可見文字；掃到的文字節點少於 `min_nodes` 也算問題（避免空轉＝假綠）。"""
+    rows = ui.pg.evaluate(_TEXT_JS)
+    bad = [f"{r['t'][:24]!r} 對比 {r['ratio']} < {r['need']}（累積 opacity {r['op']:.2f}）" for r in rows if r["ratio"] < r["need"]]
+    if len(rows) < min_nodes:
+        bad.append(f"只掃到 {len(rows)} 個可見文字節點（<{min_nodes}），探測空轉")
+    return bad
+
+
+def _open_all_and_park(ui: Ui) -> None:
+    for sm in ui.pg.locator("summary").all():          # 展開全部 expander，游標移開（避免 :hover 蓋過）
+        sm.click()
+        ui.pg.wait_for_timeout(150)
+    ui.pg.mouse.move(5, 500)
+
+
+@pytest.mark.parametrize("dark", [False, True], ids=["light", "dark"])
+@pytest.mark.parametrize("w,h", _TEXT_VIEWPORTS, ids=[f"{w}" for w, _ in _TEXT_VIEWPORTS])
+def test_all_visible_text_contrast_every_page_mobile_and_desktop(browser, real_url, w, h, dark):
+    ui = Ui(browser, real_url, {"width": w, "height": h}, mobile=w <= 768)
+    try:
+        if dark:
+            ui.pg.locator(".st-key-ui2_dark label").first.click()
+            ui.pg.wait_for_timeout(600)
+        for label, pid in zip(PAGES, PAGE_IDS):
+            ui.click_page(label, pid)
+            _open_all_and_park(ui)
+            assert check_text_contrast(ui, min_nodes=_TEXT_NODE_FLOOR[pid]) == [], (w, dark, pid)
+    finally:
+        ui.close()
+
+
+def _bg_hex(ui: Ui) -> str:
+    return ui.pg.evaluate("""() => { const c = getComputedStyle(document.querySelector('.stApp')).backgroundColor; return c; }""")
+
+
+# 注入：(名稱, 目標選擇器（該頁必須存在）, 產生 CSS 的函式(bg) )——皆為 D1 建議的 5 條漏抓注入
+_TEXT_INJECTIONS = [
+    ("頁標題與底同色", ".ui2-pagetitle", lambda bg: f".ui2-pagetitle,.ui2-pagetitle *{{color:{bg} !important}}"),
+    ("祖先 opacity .25", ".block-container", lambda bg: ".block-container{opacity:.25 !important}"),
+    ("chip opacity .3", ".ui2-chip", lambda bg: ".ui2-chip{opacity:.3 !important}"),
+    ("段落低對比", ".stApp p", lambda bg: f".stApp [data-testid=stMarkdownContainer] p{{color:{bg} !important}}"),
+    ("狀態列低對比", ".st-key-ui2_status", lambda bg: f".st-key-ui2_status,.st-key-ui2_status *{{color:{bg} !important}}"),
+    # 門檻邊界（約 3.4:1，介於 3 與 4.5 之間）：若有人把 4.5 放寬到 3 以下（或套大字 3:1）→ 本案轉綠＝測試轉紅
+    ("段落約 3.4:1（門檻邊界）", ".stApp p", lambda bg: ".stApp [data-testid=stMarkdownContainer] p{color:%s !important}"
+        % ("#6b6b6b" if int(bg.split("(")[1].split(",")[0]) < 128 else "#8c8c8c")),
+]
+
+
+@pytest.mark.parametrize("dark", [False, True], ids=["light", "dark"])
+@pytest.mark.parametrize("w,h", [(320, 640), (390, 844)], ids=["320", "390"])
+@pytest.mark.parametrize("name,sel,mk", _TEXT_INJECTIONS, ids=[i[0] for i in _TEXT_INJECTIONS])
+def test_teeth_text_contrast_injection_turns_red_and_removal_turns_green(browser, real_url, name, sel, mk, w, h, dark):
+    """注入→紅、移除→綠（兩側都要有牙）；手機 320／390 × 雙主題。注入必須落在『該元素實際存在』的頁（逐頁找）。"""
+    ui = Ui(browser, real_url, {"width": w, "height": h}, mobile=True)
+    try:
+        if dark:
+            ui.pg.locator(".st-key-ui2_dark label").first.click()
+            ui.pg.wait_for_timeout(600)
+        for label, pid in zip(PAGES, PAGE_IDS):
+            ui.click_page(label, pid)
+            if ui.pg.locator(sel).count():
+                break
+        else:
+            raise AssertionError(f"沒有任何頁含 {sel}，無法做負向對照")
+        _open_all_and_park(ui)
+        assert check_text_contrast(ui) == [], "production 應為綠"
+        handle = ui.pg.add_style_tag(content=mk(_bg_hex(ui)))
+        ui.pg.wait_for_timeout(200)
+        assert check_text_contrast(ui), f"沒抓到：{name}"
+        handle.evaluate("e => e.remove()")
+        ui.pg.wait_for_timeout(200)
+        assert check_text_contrast(ui) == [], f"移除注入後應回綠：{name}"
+    finally:
+        ui.close()
+
+
+@pytest.mark.parametrize("w,h", [(320, 640), (390, 844), (1440, 900)], ids=["320", "390", "1440"])
+def test_teeth_text_node_floor_turns_red_when_the_probe_sees_too_few_nodes(browser, real_url, w, h):
+    """負控（D-QA-1423 SHOULD）：把頁面內容截掉（只留前 3 個元素容器）→ 節點數低於該頁基線下限 → 必須紅；移除後回綠。"""
+    ui = Ui(browser, real_url, {"width": w, "height": h}, mobile=w <= 768)
+    try:
+        for label, pid in zip(PAGES, PAGE_IDS):
+            ui.click_page(label, pid)
+            _open_all_and_park(ui)
+            floor = _TEXT_NODE_FLOOR[pid]
+            assert check_text_contrast(ui, min_nodes=floor) == [], f"production 應為綠：{pid}"
+            handle = ui.pg.add_style_tag(content='.block-container [data-testid="stElementContainer"]:nth-child(n+4){display:none !important}')
+            ui.pg.wait_for_timeout(200)
+            cut = check_text_contrast(ui, min_nodes=floor)
+            assert any("探測空轉" in m for m in cut), (pid, cut[:2])
+            handle.evaluate("e => e.remove()")
+            ui.pg.wait_for_timeout(200)
+            assert check_text_contrast(ui, min_nodes=floor) == [], f"移除截斷後應回綠：{pid}"
+    finally:
+        ui.close()
+
+
+def test_text_probe_ignores_disabled_controls_per_wcag(mob_real):
+    """停用元件依 WCAG 1.4.3 免列：把一個停用按鈕的文字調成與底同色，不得被當成低對比（同時證明『免列』是刻意的，不是漏掃）。"""
+    ui = mob_real
+    ui.pg.evaluate("""() => { const b = document.createElement('button'); b.disabled = true; b.id = 'zz-dis'; b.textContent = '停用測試';
+      b.style.cssText = 'color:#ffffff;background:#ffffff'; document.body.appendChild(b); }""")
+    texts = [r["t"] for r in ui.pg.evaluate(_TEXT_JS)]
+    assert "停用測試" not in texts
+    ui.pg.evaluate("() => { const b = document.getElementById('zz-dis'); b.disabled = false; }")
+    assert "停用測試" in [r["t"] for r in ui.pg.evaluate(_TEXT_JS)], "解除停用後應被掃到（證明免列只來自 disabled）"
