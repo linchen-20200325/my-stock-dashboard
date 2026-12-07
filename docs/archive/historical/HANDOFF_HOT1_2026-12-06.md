@@ -283,3 +283,38 @@
 - **待 GPT／本人**：**暗色持久記憶**（客戶核准 c7471280909 ③「明亮預設、可切換暗色並記憶」；#1406 現為 Streamlit session 內記憶、重新整理回明亮；AI2 推薦 A＝網址參數 `?theme=dark`，待 GPT 判定，c7473164837）；**Stage F**（GPT c7471670126 不採 G-F5(c)；AI2 推薦 **B0 維持 HOLD**，c7472619787，不需客戶回覆即維持現狀）；②③＋Stage F 合併裁示包（GPT）；`RIGHTS-TWSTHR-CHIP`（c7469951777；GPT c7470593539／c7471250225：不新增／擴大／外傳／升格；官方替代接入＝換來源 Gate〔本人〕）；`NSR-HOSTS`（c7469889761；GPT 判非必要、維持 NV）。**已核（FACT）**：具名守衛僅限 R6-UI S1–S3 直接相依的跟隨式更新（客戶 c7471691237：F=A，斷言強度不降、雙非作者驗收；導覽文案「📊 市場」「🎯 標的」「💼 持有」「👤 我的」「🗂 資料與設定」）；不放行任何原保留 Gate。**WAIT**：`DATACONTRACT-CHIPS-TTL-LABEL`（修法需改 95 個守衛 digest／還原鏈；責任 AI2→GPT）。**HOLD 不變**：#1311、#1313、#1237、#1307（見下方 Open PR 與 HOLD 行）。
 - **下一個唯一安全接手點**：重做 LIVE GitHub Verification Gate，再依 #1199 最新有效派工續行；C1 目前無獨立寫入項，待命，恢復＝S1 之後 S2／S3／四軸（#1403／#1405）合併後 HANDOFF 取代同步；本檔不指定產品施工項。
 <!-- ARCHIVE_VERBATIM:END id=h11-state-lines-1207d -->
+
+## 2026-12-07 追加搬入（C-WORK-REPL-3；Active Presentation Contract 現況句取代前原文，base bb7887c4）
+
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/vnext/NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md base=bb7887c4 id=w3-active-l61 lines=61 sha256=e43e0075c7155aa6366831ab967122c46a92c365160972db4c058b3531601501 -->
+> 📌 **R6（2026-12-06；DEC-236；見 §13.1 #2～#3）**：桌機現行（DEC-146）為頂端兩列導覽、不留左 rail；R6 目標改為**桌機固定左導覽五頁＋頂列頁名／資料日期／狀態／帳號**、手機**上方五格**（取代 DEC-146 第二列橫滑）。**目前 main 實作仍是頂端兩列**（手機 drawer 已退役、零 JS；R6 稱「股票現行 drawer」為現況描述過時，事實更正見 §13 開頭）。本節 Account Area 規則（⛔ 顯示 secret／credential、⛔ 從 URL 猜登入、Auth State 只來自正式 auth contract）**保留**。
+<!-- ARCHIVE_VERBATIM:END id=w3-active-l61 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/vnext/NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md base=bb7887c4 id=w3-active-l322 lines=322 sha256=094b59b9eabd3ad4800a74b4297e77f61e786cea9823552e497c46b255bc4318 -->
+> **事實更正（c7455170503 第 1 點）**：R6 稱「股票現行 drawer」——現況是 UI2 手機 drawer 已退役、零 JS，現為頂端兩列導覽（`tests/test_ui2_drawer_js_guard.py::test_drawer_js_is_fully_retired`）。這只是 R6 對現況的描述過時；R6 的**目標**「手機上方五格」不受影響。
+<!-- ARCHIVE_VERBATIM:END id=w3-active-l322 -->
+
+## 2026-12-07 追加搬入（C-WORK-REPL-3；PROJECT_RULES L3 限定語與 BACKLOG M7 列取代前原文，base bb7887c4）
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=bb7887c4 id=w3-rules-l3-nit lines=3 sha256=ace930ca70c495a4797fe37cac9b9f3b2f83bdc8a39b596318c12d254f70e585 -->
+> **New UI2 正式產品目標**見 [R6 核准原件](https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7454799931) 與 `docs/DECISIONS.md` DEC-236：五頁＝📊市場／🎯標的／💼持有／👤我的／🗂資料與設定；桌機固定左導覽、手機上方五格（避免橫捲）、明亮主題預設並可選暗色；完整資料健康集中在「資料與設定」（四軸＝取得完整度／正確性／新鮮度／OneBrain 分析完整度，加法於既有兩軸）；各投資頁頁底單一頁級 OneBrain 分析、資料與設定頁無投資 AI。導覽、主題、頁底 OneBrain 與集中資料健康依 `docs/vnext/NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md` §13–14；視覺依[客戶核准](https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7471280909)；導覽文案與直接相依的跟隨式守衛範圍依[客戶核准](https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7471691237)。實作狀態依對應功能在 main 的程式、原生 CI 與適用的實測紀錄查證，本段**是產品目標，不是施工授權**；R6 核准原件的「未定」項（頁名程式識別碼、明暗切換機制、五格版型、頁底字數上限、色票對比驗收口徑等）不得擅填，後續客戶核准已明定者除外（導覽文案 c7471691237、視覺 c7471280909）。Data State、缺值、來源／PIT、Risk Cap、System Action 與 Digest/Evidence 安全契約不變；登入／Sheet、JS_V4 替換、路由及瀏覽器／a11y 守衛、DEC-138(2) 對比停手條件及 DEC-236「不放行」清單沿用各自授權邊界。 原 2026-11-06（Dark-only／頂部兩列）與 2026-12-06 R6 兩橫幅已於本處取代（原文逐字存於 `docs/archive/historical/PROJECT_RULES_HOT_DEDUP3_HISTORY_2026-12-06.md` 「L3」小節區塊，sha256 `784bf38a3db3592407623909e0445e59a9bddb91b113dd5a2d4348f40cc2c9d1`）（原文逐字存於 `docs/archive/historical/PROJECT_RULES_HOT_DEDUP3_HISTORY_2026-12-06.md` 「L12」小節區塊，sha256 `9aa726915dcdc1dee4926984039a1e442588e407600bf82e4d8a3f3db7c89928`）。
+<!-- ARCHIVE_VERBATIM:END id=w3-rules-l3-nit -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/BACKLOG.md base=bb7887c4 id=w3-backlog-m7-l3308 lines=3308 sha256=e0aa1cf7290bb264e0d211ea2d2dd1787c707536656a49c8d8e77ca93efb5aa1 -->
+| M7 端到端 | 加驗缺漏／過期／錯誤／截斷／跨頁一致性／恢復；「完整必要資料未具備不得宣稱整體可靠」 | Cloud 部署版本 NV；正式切換另授權 | **NV**：未找到跨頁一致性專測（只見單頁測試）；截斷／恢復情境 NV |
+<!-- ARCHIVE_VERBATIM:END id=w3-backlog-m7-l3308 -->
+
+## 2026-12-07 追加搬入（C-WORK-REPL-3b；有限自主裁決授權整合前原文，base bb7887c4）
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=bb7887c4 id=w3b-rules-b2a lines=1207 sha256=1066a1bc2688e8c5e2fa74a030dc129d90285aa2db802d9fc0c635f07347047b -->
+- **內部自決區。** v3 §03-1 的內部自決四類（資料庫結構與搬遷排程、代碼與資料修復、框架與效能優化、品管與 CI 守衛）一律內部拍板，嚴禁向客戶拋出選擇題；「目錄如何動態拆分、資料夾如何命名、先搬哪個模組、過期代碼何時刪除」明文屬內部自決。「缺失值處理」屬內部自決，但第 40 節 §1 Fail Loud 未被鬆動：自決的是「怎麼處理」（顯式標註／raise／帶 `is_imputed` 旗標），不是「可以自己決定填一個值」。
+<!-- ARCHIVE_VERBATIM:END id=w3b-rules-b2a -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=bb7887c4 id=w3b-rules-b2b lines=1457 sha256=6a3a00491a1a248a46de1ebe6e3df5e85eb8f08a9b0ec635967ae3e3cb0dee03 -->
+- **B2｜內部自決區**：四類——**資料庫結構與搬遷排程**／**代碼與資料修復**／**框架與效能優化**／**品管與 CI 守衛**。新增的第一類最重要：「目錄如何動態拆分、資料夾如何命名、先搬哪個模組、過期代碼何時刪除」**明文內部自決**，一律不准問客戶，連做成選擇題丟過去都不行。「缺失值處理」屬內部自決，但**第 40 節 §1 Fail Loud 未被鬆動**——自決的是**怎麼處理**（顯式標註／raise／帶 `is_imputed` 旗標），**不是**「可以自己決定填一個值」。
+<!-- ARCHIVE_VERBATIM:END id=w3b-rules-b2b -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=CLAUDE.md base=bb7887c4 id=w3b-claude-row lines=18 sha256=178e13be5b5d4cd7f1f9417a9dfe24232977bf7f8de354b2eaa6b18c749439bf -->
+| 客戶交付模式、請示邊界、UI 草稿先行 | 第 38 節 |
+<!-- ARCHIVE_VERBATIM:END id=w3b-claude-row -->
