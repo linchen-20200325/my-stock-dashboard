@@ -109,9 +109,8 @@ def test_mobile_nav_stays_top_two_rows_in_css():
     完整契約與突變見 test_ui2_batch2::test_w1_top_nav_css_guard_has_teeth。"""
     from src.ui2.shell.css import CSS
     assert "ui2_nav" in CSS
-    assert ".st-key-ui2_nav{position:fixed;top:0;left:0;bottom:0;width:var(--ui2-rail-w);" in CSS      # R6-UI-S1：桌機左欄
-    assert ".st-key-ui2_status{position:fixed;top:0;left:var(--ui2-rail-w);right:0;" in CSS
-    assert "overflow-x:auto" not in CSS[CSS.index("/* ── R6-UI-S1"):CSS.index("/* ── Batch 3")]       # 手機五格無橫捲
+    assert ".st-key-ui2_nav{position:fixed;top:0;left:0;right:0;" in CSS
+    assert "overflow-x:auto" in CSS
     for dead in ("bottom:0;height:53px", "translateX(-105%)", ".ui2-dr-toggle", "padding-left:12.5rem"):
         assert dead not in CSS, dead
 

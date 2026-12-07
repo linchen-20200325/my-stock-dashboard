@@ -1,8 +1,8 @@
-"""New UI2 chip 文字色對比守衛（Visual Fidelity Gate V8 / Exec Spec §1；R6-UI-S1 擴為明亮＋暗色兩套）。
+"""New UI2 chip 文字色對比守衛（Visual Fidelity Gate V8 / Exec Spec §1）。
 
 純 CSS 解析：從 `src/ui2/shell/css.py::CSS` 取出 `.ui2-chip--positive/--warning/--danger` 的文字色與 tint，
-依 WCAG 2.x 相對亮度公式算對比；文字色須對該主題的頁面底／面板底與「疊 tint 後的底色」皆 ≥ 4.5:1（chip 字級 .78rem＝小字）。
-明亮預設＝基礎規則的 color；暗色＝`ui2_dark` 開時的覆寫規則。背景色值取自 R6 palette（常數見本檔頂端）。
+依 WCAG 2.x 相對亮度公式算對比；文字色須對深色底（`.streamlit/config.toml` backgroundColor）與
+「疊 tint 後的底色」皆 ≥ 4.5:1（chip 字級 .78rem＝小字）。底色從 config.toml 讀，不寫死。
 """
 from __future__ import annotations
 
@@ -19,19 +19,9 @@ MIN_RATIO = 4.5
 TONES = ("positive", "warning", "danger")
 
 
-LIGHT_BGS = ("#F5F7FA", "#FFFFFF")      # R6 明亮：頁面底／面板底（`.stApp` 的 --ui2-bg／--ui2-panel）
-DARK_BGS = ("#0D1420", "#162233")       # R6 暗色：頁面底／面板底
-DARK_SEL = r"\.stApp:has\(\.st-key-ui2_dark input:checked\) \.ui2-chip--%s\{color:(#[0-9a-fA-F]{6})\}"
-
-
-def _bgs(theme: str) -> list[tuple[int, int, int]]:
-    return [_hex(h) for h in (LIGHT_BGS if theme == "light" else DARK_BGS)]
-
-
-def _dark_fg(css: str, tone: str) -> tuple[int, int, int]:
-    m = re.search(DARK_SEL % tone, css)
-    assert m, f"暗色 .ui2-chip--{tone} 覆寫規則不存在"
-    return _hex(m.group(1))
+def _bg() -> tuple[int, int, int]:
+    cfg = tomllib.loads((ROOT / ".streamlit" / "config.toml").read_text(encoding="utf-8"))
+    return _hex(cfg["theme"]["backgroundColor"])
 
 
 def _hex(h: str) -> tuple[int, int, int]:
@@ -70,15 +60,13 @@ def _parse(css: str) -> dict[str, tuple[tuple[int, int, int], tuple[int, int, in
     return out
 
 
-@pytest.mark.parametrize("theme", ["light", "dark"])
 @pytest.mark.parametrize("tone", TONES)
-def test_chip_text_contrast_on_bg_and_on_tint(tone, theme):
-    fg0, tint_rgb, alpha = _parse(CSS)[tone]
-    fg = fg0 if theme == "light" else _dark_fg(CSS, tone)
-    for bg in _bgs(theme):
-        assert _ratio(fg, bg) >= MIN_RATIO, f"{theme} {tone} 對底 {_ratio(fg, bg):.2f} < {MIN_RATIO}"
-        on_tint = _over(tint_rgb, alpha, bg)
-        assert _ratio(fg, on_tint) >= MIN_RATIO, f"{theme} {tone} 對疊 tint 底 {_ratio(fg, on_tint):.2f} < {MIN_RATIO}"
+def test_chip_text_contrast_on_bg_and_on_tint(tone):
+    fg, tint_rgb, alpha = _parse(CSS)[tone]
+    bg = _bg()
+    assert _ratio(fg, bg) >= MIN_RATIO, f"{tone} 對底 {_ratio(fg, bg):.2f} < {MIN_RATIO}"
+    on_tint = _over(tint_rgb, alpha, bg)
+    assert _ratio(fg, on_tint) >= MIN_RATIO, f"{tone} 對疊 tint 底 {_ratio(fg, on_tint):.2f} < {MIN_RATIO}"
 
 
 def test_wcag_formula_sanity():
@@ -95,18 +83,11 @@ def test_tint_and_size_not_changed():
     assert "font-size:.78rem;line-height:1.5" in CSS and "padding:1px 8px" in CSS
 
 
-@pytest.mark.parametrize("tone,wrong_light", [("positive", "#3fb950"), ("warning", "#d29922"), ("danger", "#ff7b72")])
-def test_negative_mutation_dark_colours_on_light_fail(tone, wrong_light):
-    """負向突變：明亮預設誤用暗色文字色（對明亮底 ≈2.5:1）必須轉紅——證明守衛有牙。"""
-    mutated = re.sub(r"(\.ui2-chip--%s\{color:)#[0-9a-fA-F]{6}" % tone, r"\g<1>" + wrong_light, CSS, count=1)
+@pytest.mark.parametrize("tone,old", [("positive", "#1a7f37"), ("warning", "#b7791f"), ("danger", "#c62828")])
+def test_negative_mutation_old_colours_fail(tone, old):
+    """負向突變：換回舊色（對深色底不足）必須轉紅——證明守衛有牙。"""
+    mutated = re.sub(r"(\.ui2-chip--%s\{color:)#[0-9a-fA-F]{6}" % tone, r"\g<1>" + old, CSS, count=1)
     assert mutated != CSS
     fg, tint_rgb, alpha = _parse(mutated)[tone]
-    assert any(_ratio(fg, bg) < MIN_RATIO or _ratio(fg, _over(tint_rgb, alpha, bg)) < MIN_RATIO for bg in _bgs("light"))
-
-
-@pytest.mark.parametrize("tone,wrong_dark", [("positive", "#166534"), ("warning", "#92400e"), ("danger", "#991b1b")])
-def test_negative_mutation_light_colours_on_dark_fail(tone, wrong_dark):
-    """負向突變：暗色覆寫誤用明亮文字色（對暗色底 <3:1）必須轉紅。"""
-    mutated = re.sub(DARK_SEL % tone, lambda m: m.group(0).replace(m.group(1), wrong_dark), CSS, count=1)
-    assert mutated != CSS
-    assert any(_ratio(_dark_fg(mutated, tone), bg) < MIN_RATIO for bg in _bgs("dark"))
+    bg = _bg()
+    assert (_ratio(fg, bg) < MIN_RATIO) or (_ratio(fg, _over(tint_rgb, alpha, bg)) < MIN_RATIO)
