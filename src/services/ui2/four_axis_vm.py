@@ -281,6 +281,22 @@ def _str(v: Any) -> str | None:
     return v if isinstance(v, str) and v != "" else None
 
 
+def _iso_date(v: Any) -> str | None:
+    """逐列資料日格式驗證：只收嚴格 ISO `YYYY-MM-DD` 且為真實日曆日；其餘（含時間戳、非 str）⇒ None（走未取得標示）。
+    不 import re／datetime（本檔 import 守衛）：以字元檢查＋月天數表（閏年規則）等價 `date.fromisoformat`。"""
+    if not isinstance(v, str) or len(v) != 10 or v[4] != "-" or v[7] != "-":
+        return None
+    ys, ms, ds = v[:4], v[5:7], v[8:]
+    if not all(c in "0123456789" for c in ys + ms + ds):
+        return None
+    y, m, d = int(ys), int(ms), int(ds)
+    if y < 1 or not 1 <= m <= 12:
+        return None
+    leap = y % 4 == 0 and (y % 100 != 0 or y % 400 == 0)
+    mdays = (31, 29 if leap else 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)[m - 1]
+    return v if 1 <= d <= mdays else None
+
+
 def _codes(v: Any) -> tuple:
     """原因碼清單（只收非空 str；去重保序）。"""
     out: list = []
@@ -330,8 +346,8 @@ def _row(row_id: Any, state: Any, cells: tuple, reasons: tuple, prov: dict, *, i
     # ⛔ 不以頁級 provenance（量測日、R2 清單路徑）頂替：那不是該項的資料日／來源（R7 D1／D2）。
     # `prov` 保留於簽章僅供呼叫端相容，本函式刻意不讀。
     it = item if isinstance(item, dict) else {}
-    as_of = _str(it.get("as_of"))
-    src = _str(it.get("source"))
+    as_of = _iso_date(it.get("as_of"))
+    src = _str(it.get("source"))   # 無既有「資料來源識別碼」集合可供 L3 引用（見 PR 缺口）⇒ 只擋空值
     return RowVM(
         row_id=_str(row_id), state=state, status_text=_STATUS_TEXT[state], cells=cells,
         as_of=as_of, as_of_text=as_of if as_of else TEXT_ASOF_MISSING,
