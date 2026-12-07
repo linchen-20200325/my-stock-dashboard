@@ -28,16 +28,16 @@
   - **歷史（不再待辦）**：R6 c7454799931／DEC-236（轉歷史證據）；「暗色記憶待 GPT／本人」舊句（已被 c7480537551 核准取代）。
   - **本人旗標（保留）**：持股本人操作 R-02／DEC-233（見下方持股行）；`RIGHTS-TWSTHR-CHIP` 換來源 Gate；Cloud 部署版本 NV 不由 AI 代驗。不放行任何原保留 Gate。
   - **十項能力分級（正式已核規格／已核未實作／已實作未驗證／研究候選與真正待裁／HOLD 與平台限制；詳列與出處見 BACKLOG「R7 待查證清單與相關登記」；候選數值一律不是正式門檻）**：
-    - 五頁 UI：**規格**＝R7 §2、Active §13；**已實作未驗證**＝S1 #1406 左導覽、S2 #1412 頁名、S3 #1404／#1407 頁底單一 OneBrain 槽（手機實機觸控 NV）；**已核未實作**＝#1422、#1426；**HOLD**＝桌機 grid 平台拒絕。
-    - 四軸：**規格**＝R7 §3；**已實作未驗證**＝純計算層／payload／VM（#1381／#1383、#1400、#1401、#1403、#1413、#1416）；**待裁**＝軸級聚合（`FOURAXIS-AXIS-AGGREGATION-OPEN`）；**研究候選**＝獨立分母盤點 #1429（草稿、非生效）。
+    - 五頁 UI：**規格**＝R7 §2、Active §13；**已實作未驗證**＝S1 #1406 左導覽、S2 #1412 頁名、S3 #1404／#1407 頁底單一 OneBrain 槽（手機實機觸控 NV）；**已核未實作**＝#1422、#1426（現況以 main／BACKLOG 為準）；**HOLD**＝桌機 grid 平台拒絕。
+    - 四軸：**規格**＝R7 §3；**已實作未驗證**＝純計算層／payload／VM（#1381／#1383、#1400、#1401、#1403、#1413、#1416）——**限定：四軸目前無 production producer，四軸值全為未知／資料未取得，不得視為已交付能力**（GPT c7482775146）；**待裁**＝軸級聚合（`FOURAXIS-AXIS-AGGREGATION-OPEN`）；**研究候選**＝獨立分母盤點 #1429（草稿、非生效）。
     - OneBrain 證據母集：**規格**＝R7 §6／§10；**待裁／研究**＝`R7-S10-ONEBRAIN-EVIDENCE`、`R7-S10-SOURCE-DENOM`；**HOLD**＝Stage F／實際 caller（B0）。
     - 分批分析：**規格**＝R7 §6（分批／快取／增量）；觸發百分比（大盤2%、持有股票3%、持有基金NAV2%、產業3%）＝**校準候選**；**HOLD**＝AI 快取寫入／排程、付費 AI／production caller。
     - 滾動前瞻：**規格**＝R7 §7（V1.0 基本滾動前瞻）；研究窗（股票短1–20、中21–120、長121以上交易日等）＝**候選**，待裁 `R7-S10-RULES-WINDOW`。
     - 買賣點位：已核確定性規則為唯一正式 Action／Risk Cap 來源（**規格**）；任何新門檻／公式／費稅＝Decision Gate（**待裁**，未核不自造）。
     - 風險配置：**規格**＝V1.0 基本配置曝險；V1.1 八面向＝後續；本人期限／風險容忍缺則不猜固定比例；What-If 主在持有（V1.1 擴充）。
     - 提醒：**規格**＝V1.0 站內提醒；遲滯／冷卻數值＝**候選**（`R7-ALERT-HYSTERESIS-PARAMS`）；**HOLD**＝正式 LINE。
-    - 主題：**已核未實作**＝#1422（單一 `theme∈{light,dark}` 白名單）。
-    - 跨頁操作：**已核未實作**＝#1426 四個 session 鍵；新標的未點擊零 AI 呼叫＝**已實作未驗證**（#1425 守衛屬測試層，runtime 實測另核）。
+    - 主題：**已核未實作**＝#1422（單一 `theme∈{light,dark}` 白名單；現況以 main／BACKLOG 為準）。
+    - 跨頁操作：**已核未實作**＝#1426 四個 session 鍵（現況以 main／BACKLOG 為準）；新標的未點擊零 AI 呼叫＝**已實作未驗證**（#1425 守衛屬測試層，runtime 實測另核）。
 - **Open PR**：**一律 LIVE 為準**（`gh api 'repos/linchen-20200325/my-stock-dashboard/pulls?state=open&per_page=100'`），本檔不列清單。HOLD 中且有具名 Gate 的 PR 與其 Gate：#1311（M5 台灣 PMI；僅權利缺口 6100 HOLD）、#1313（O-1b；待 2026-12-07 dry-run，`RR1206-PORT-1313`）、#1237（NAS fail-closed；**HOLD merge／部署**；`RR1206-CARD-3`）、#1307（維持 open、標 superseded；平台拒關；不列客戶待辦）。逐 PR 細節只放 `docs/BACKLOG.md`（含「STK-RELEASE-REVIEW-1206 落盤」）。
 - **HOLD（皆未解除）**：v1.1（Catalyst Radar／Signal Log）；#1237 NAS；Cloud（#1107，被動更新僅限客戶已授權的 PR；不授權主動 deploy／Reboot／production 切換）與 Cloud 部署／runtime（NOT VERIFIED）；真持股；Sheet／OAuth；Secrets；正式 LINE；付費 AI／Provider／production caller；未核准來源／公式；歷史快照寫入／比較 producer；AI 快取寫入／排程；DEC-185 三支停用 workflows（`update_macro_history`、`update_sector_flow`、`update_macro_forward_test`）；`export_db.yml`；FinMind／Yahoo 衍生值公開顯示與保存；公開 Copy 為客戶保留；R1～R4（NOT RUN）。
 - **具名 Gate（皆未解除）**：`DG-LIC`／`DG-PIT`／`DG-COV`／`DG-SCOPE`、`I1144-WIRING-GATE`；Level／Delta Strip 新文案與正式 AI 功能仍須另過 Copy／Contract Gate（DEC-225）；新文案／D7／C3 仍未裁，行內證據／反證 BLK-1～7 見 BACKLOG `UI2-INLINE-EVIDENCE-BLK-1-7`——不得自行開工。M1–M7 定義只在 #1199 c7235695147；R6 後差額見 BACKLOG D.1；完成度以 #1199 最新有效 CURRENT 為準，本檔不判定。
