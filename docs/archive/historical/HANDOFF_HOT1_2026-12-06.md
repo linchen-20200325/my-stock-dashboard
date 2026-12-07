@@ -377,11 +377,11 @@
 > 本段只寫現況與下一個唯一安全接手點；不是 QA PASS，不授權任何 Ready／merge／deploy，不解除任何 Gate。**main／規則指紋／PR 狀態一律 LIVE 重查**；下列為**撰寫時**（2026-12-07）狀態（FACT，出處 #1199 GPT c7473634846、c7473882310、AI2 c7472916942／c7472619787；PR 狀態以 `gh api` 實查）：main `0bb30c45`、規則指紋 `aa635605`；之後以 LIVE 為準。前版撰寫時狀態句、Current Task、待 GPT／本人與下一接手點行已取代，原文逐字存於 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `h11-state-lines-1207d`（sha256 `284d11714fe3c010985f241774c71bb39db423adfe03fe286642e516a083fe74`）。
 <!-- ARCHIVE_VERBATIM:END id=w4-handoff-l16 -->
 
-<!-- ARCHIVE_VERBATIM:BEGIN src=docs/HANDOFF.md base=f6ada574 id=w4-handoff-l22 lines=23 sha256=1c1f3f0f9eb5b37e434378c6a1f1737f0b94ebcf52d0c858b3a71042bc7c39af -->
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/HANDOFF.md base=f6ada574 id=w4-handoff-l22 lines=22 sha256=1c1f3f0f9eb5b37e434378c6a1f1737f0b94ebcf52d0c858b3a71042bc7c39af -->
 - **Current Task（階段 2 五線；AI2 R8 c7472916942，撰寫時；狀態以 LIVE 為準）**：UI（P1）：S0 #1394、S1 #1406 已 merged；**S2 #1412**（導覽頁名＝持有／資料與設定）在途；OneBrain（A1）：#1404（S3-a）已 merged；**#1407**（S3-b 單一 OneBrain 槽，頁底維持「⬜ 此功能尚未開放」占位）在途；四軸（B1）：#1401、#1403、#1405 已 merged；**#1413**（四軸狀態 View Model，B-FOURAXIS-VM-S1）在途，`ratio_out_of_range` 排後；測試：#1409（修偶發 `0050` 誤判）、#1410（持股洩漏負控補強）已 merged；文件（C1／Work 專項，GPT c7473882310 P0）：**#1414**（C-WORK-REPL-1 首批：PROJECT_RULES 檔頭、§41）、C-WORK-REPL-2（Old UI First §1、DECISIONS 檔頭、本檔）在途；權利（G1）無依賴件，待命；驗收＝O1＋D1 非作者；未合併不得標交付。
 <!-- ARCHIVE_VERBATIM:END id=w4-handoff-l22 -->
 
-<!-- ARCHIVE_VERBATIM:BEGIN src=docs/HANDOFF.md base=f6ada574 id=w4-handoff-l30 lines=30 sha256=cb35119a0fa335e72ae8f454c258f4d65a3cd23e060109663547f4abe694bf2a -->
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/HANDOFF.md base=f6ada574 id=w4-handoff-l30 lines=29 sha256=cb35119a0fa335e72ae8f454c258f4d65a3cd23e060109663547f4abe694bf2a -->
 - **下一個唯一安全接手點**：重做 LIVE GitHub Verification Gate，再依 #1199 最新有效派工續行；C1 目前在做 C-WORK-REPL-1／2（文件取代專項，GPT c7473882310），之後待命，恢復＝S2／S3／四軸 VM（#1412／#1407／#1413）與文件專項合併後 HANDOFF 取代同步；本檔不指定產品施工項。
 <!-- ARCHIVE_VERBATIM:END id=w4-handoff-l30 -->
 
