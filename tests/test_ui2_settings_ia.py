@@ -14,7 +14,7 @@ import re
 
 import pytest
 
-from shared.ui2_contract.models import CapabilityState
+from shared.ui2_contract.models import CapabilityState, FieldState
 from shared.ui2_contract.pages import P4_DATA, P4_HOLD, P4_ME, P4_MARKET, P4_TARGET
 from src.services.ui2 import data_page as DP
 from src.services.ui2.real_canonical import real_canonical
@@ -163,3 +163,48 @@ def test_real_shell_renders_without_exception():
     from streamlit.testing.v1 import AppTest
     root = pathlib.Path(__file__).resolve().parents[1]
     assert not AppTest.from_file(str(root / "app_ui2.py"), default_timeout=60).run().exception
+
+
+# ⑥ 守衛基準剔除器本身的牙齒（四組具名守衛都經 `strip_settings_block`；它必須在區塊缺／重複／換位／內容被改時轉紅）
+def _data_vm():
+    return get_real_page_vm(P4_DATA, next(iter(_SNAPS.values())))
+
+
+def _with_sections(vm, secs):
+    return dataclasses.replace(vm, context=dataclasses.replace(vm.context, sections=tuple(secs)))
+
+
+def test_strip_settings_block_is_green_on_the_real_page_and_returns_the_old_base_shape():
+    from tests.fixtures.ui2_settings_block import strip_settings_block
+    vm = _data_vm()
+    out = strip_settings_block(vm)
+    assert [s.section_id for s in out.context.sections] == ["data_overview", DP.ITEMS_SECTION_KEY]
+
+
+def test_strip_settings_block_turns_red_on_missing_duplicate_moved_and_tampered_block():
+    from tests.fixtures.ui2_settings_block import strip_settings_block
+    vm = _data_vm()
+    secs = list(vm.context.sections)
+    blk = next(s for s in secs if s.section_id == DP.SETTINGS_SECTION_KEY)
+    cases = {
+        "缺少": [s for s in secs if s is not blk],
+        "重複": [*secs, blk],
+        "換位（排到最後）": [*[s for s in secs if s is not blk], blk],
+        "改標題": [dataclasses.replace(s, title="x") if s is blk else s for s in secs],
+        "改欄 label": [dataclasses.replace(s, fields=(dataclasses.replace(s.fields[0], label="外觀"), *s.fields[1:])) if s is blk else s for s in secs],
+        "偷帶資料值": [dataclasses.replace(s, fields=(dataclasses.replace(s.fields[0], capability=CapabilityState.PROVIDED, state=FieldState.OK, value_text="暗色", status_text=None), *s.fields[1:])) if s is blk else s for s in secs],
+        "改原因句": [dataclasses.replace(s, fields=(s.fields[0], dataclasses.replace(s.fields[1], detail="已開放"))) if s is blk else s for s in secs],
+    }
+    for name, new in cases.items():
+        with pytest.raises((AssertionError, ValueError)):
+            strip_settings_block(_with_sections(vm, new))
+            raise AssertionError(f"剔除器未攔下：{name}")
+
+
+def test_guard_bases_are_unchanged_values_only_the_added_block_is_stripped():
+    """期望值一字不改：被 strip 的只有 `settings` 區塊；其餘區塊逐值不動（把任一其餘區塊改一個字就會讓 base 雜湊不等）。"""
+    from tests.fixtures.ui2_settings_block import strip_settings_block
+    vm = _data_vm()
+    out = strip_settings_block(vm)
+    others = [s for s in vm.context.sections if s.section_id != DP.SETTINGS_SECTION_KEY]
+    assert list(out.context.sections) == others and out.title == vm.title and out.context.first_screen == vm.context.first_screen
