@@ -304,3 +304,17 @@
 <!-- ARCHIVE_VERBATIM:BEGIN src=docs/BACKLOG.md base=bb7887c4 id=w3-backlog-m7-l3308 lines=3308 sha256=e0aa1cf7290bb264e0d211ea2d2dd1787c707536656a49c8d8e77ca93efb5aa1 -->
 | M7 端到端 | 加驗缺漏／過期／錯誤／截斷／跨頁一致性／恢復；「完整必要資料未具備不得宣稱整體可靠」 | Cloud 部署版本 NV；正式切換另授權 | **NV**：未找到跨頁一致性專測（只見單頁測試）；截斷／恢復情境 NV |
 <!-- ARCHIVE_VERBATIM:END id=w3-backlog-m7-l3308 -->
+
+## 2026-12-07 追加搬入（C-WORK-REPL-3b；有限自主裁決授權整合前原文，base bb7887c4）
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=bb7887c4 id=w3b-rules-b2a lines=1207 sha256=1066a1bc2688e8c5e2fa74a030dc129d90285aa2db802d9fc0c635f07347047b -->
+- **內部自決區。** v3 §03-1 的內部自決四類（資料庫結構與搬遷排程、代碼與資料修復、框架與效能優化、品管與 CI 守衛）一律內部拍板，嚴禁向客戶拋出選擇題；「目錄如何動態拆分、資料夾如何命名、先搬哪個模組、過期代碼何時刪除」明文屬內部自決。「缺失值處理」屬內部自決，但第 40 節 §1 Fail Loud 未被鬆動：自決的是「怎麼處理」（顯式標註／raise／帶 `is_imputed` 旗標），不是「可以自己決定填一個值」。
+<!-- ARCHIVE_VERBATIM:END id=w3b-rules-b2a -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=bb7887c4 id=w3b-rules-b2b lines=1457 sha256=6a3a00491a1a248a46de1ebe6e3df5e85eb8f08a9b0ec635967ae3e3cb0dee03 -->
+- **B2｜內部自決區**：四類——**資料庫結構與搬遷排程**／**代碼與資料修復**／**框架與效能優化**／**品管與 CI 守衛**。新增的第一類最重要：「目錄如何動態拆分、資料夾如何命名、先搬哪個模組、過期代碼何時刪除」**明文內部自決**，一律不准問客戶，連做成選擇題丟過去都不行。「缺失值處理」屬內部自決，但**第 40 節 §1 Fail Loud 未被鬆動**——自決的是**怎麼處理**（顯式標註／raise／帶 `is_imputed` 旗標），**不是**「可以自己決定填一個值」。
+<!-- ARCHIVE_VERBATIM:END id=w3b-rules-b2b -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=CLAUDE.md base=bb7887c4 id=w3b-claude-row lines=18 sha256=178e13be5b5d4cd7f1f9417a9dfe24232977bf7f8de354b2eaa6b18c749439bf -->
+| 客戶交付模式、請示邊界、UI 草稿先行 | 第 38 節 |
+<!-- ARCHIVE_VERBATIM:END id=w3b-claude-row -->
