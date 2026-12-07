@@ -17,7 +17,7 @@
 | 已授權、0 列  | `T.TEXT_MISSING_NOT_READY`（⛔ 不寫「0 檔」「沒有持股」） |
 | 已授權、有列  | 無狀態字樣（值由呼叫端依 OK 態呈現）   |
 
-⚠️ **DRAFT_* 字樣**：下方 19 項 `DRAFT_*` 常數（`DRAFT_TEXTS`）已由 GPT 產品總管 c7428458251 §B 核准（2026-12-05）。
+⚠️ **DRAFT_* 字樣**：下方 21 項 `DRAFT_*` 常數（`DRAFT_TEXTS`）已由 GPT 產品總管 c7428458251 §B 核准（2026-12-05）。
 常數名保留 `DRAFT_` 前綴，只因改名牽動多處 caller 與守衛；凍結測試見 `tests/test_p3_holdings_copy_frozen.py`
 （改字樣須重新取得核准，不得只改測試）。預設流程（沒有授權介入、`holdings=None`）**不顯示**任何 `DRAFT_*`。
 """
@@ -65,6 +65,11 @@ DRAFT_CATEGORY_OTHER = "讀取失敗"
 # ── Phase 2 追加（已授權態的呈現；同樣未經客戶審核；純追加，Phase 1 既有常數與函式行為一字未動）──
 DRAFT_TEXT_CONNECTED_READONLY = "已連線（唯讀）"
 DRAFT_TEXT_ROWS_DROPPED = "部分資料列格式不合，未顯示"
+# ── R7-ES-S1 追加（客戶方案 X，#1199 c7498997731；文案＝GPT c7479834491 Q3／Q6 已核原句，逐字）──
+#: Q3：已授權、讀到資料列但**全部**格式不符。N＝已讀資料列數（`rows_seen`），不是持股檔數（Q9）。
+DRAFT_TEXT_ALL_ROWS_INVALID = "已讀到{n}列資料，但全部格式不符，未顯示（不代表沒有持股）"
+#: Q6：沒有可靠列數可述、或沒有任何可顯示的列時的保守句（不稱確證空、不帶數字）。
+DRAFT_TEXT_NO_DISPLAYABLE_ROWS = "目前未讀到可顯示的持股資料"
 # ── 持股列文字的模板片段（P3 QA M2：原本寫在 VM 內的字面值，文字一字未改，只是常數化並納入待審清單）──
 # 組合方式：`<ticker>` + OPEN + `<lots>` + SEP + `<avg_price>` + CLOSE，列與列之間用 JOIN。
 # 例：`2330（lots 3、avg_price 600.5）；0050（lots ⬜ 資料未備、avg_price 150）`
@@ -80,6 +85,7 @@ DRAFT_TEXTS: tuple[str, ...] = (
     DRAFT_CATEGORY_RATE_LIMIT, DRAFT_CATEGORY_NETWORK, DRAFT_CATEGORY_SCHEMA, DRAFT_CATEGORY_OTHER,
     DRAFT_TEXT_CONNECTED_READONLY, DRAFT_TEXT_ROWS_DROPPED,
     DRAFT_TEXT_ROW_LOTS_OPEN, DRAFT_TEXT_ROW_AVG_PRICE_SEP, DRAFT_TEXT_ROW_CLOSE, DRAFT_TEXT_ROW_JOIN,
+    DRAFT_TEXT_ALL_ROWS_INVALID, DRAFT_TEXT_NO_DISPLAYABLE_ROWS,
 )
 
 #: 原因碼 → 原因類別字樣（DRAFT）。沒列到的原因一律 `DRAFT_CATEGORY_OTHER`（⛔ 不猜）。
@@ -196,3 +202,21 @@ def holdings_detail_text(view: HoldingsReadView) -> "str | None":
     if view.auth.state is HoldingsAuthState.EXPIRED:
         return DRAFT_TEXT_RELOGIN
     return None
+
+
+def holdings_empty_state_text(view: HoldingsReadView) -> "str | None":
+    """已授權、**沒有任何可顯示列**時的說明句（R7-ES-S1；三種情況分開）：
+
+    - **全部資料列格式不符**（`rows_seen == rows_dropped > 0`，N 取自經 `HoldingsReadView` 驗證過的 `rows_seen`）→ Q3「已讀到N列資料，但全部格式不符，未顯示（不代表沒有持股）」。
+    - **沒讀到可顯示的資料**（`rows_seen == 0`；或列數無法證明可靠）→ Q6「目前未讀到可顯示的持股資料」（⛔ 不稱確證空、⛔ 不帶數字、⛔ 不填 0）。
+    - **未取得資料**（未登入／授權中／失效／錯誤）→ None（沿用既有「⬜ 資料未取得」／「來源目前不可用」；不在本函式）。
+    - 有可顯示列、或非 AUTHORIZED → None。
+    """
+    if view.auth.state is not HoldingsAuthState.AUTHORIZED or view.rows:
+        return None
+    n, dropped = view.rows_seen, view.rows_dropped
+    reliable = (isinstance(n, int) and not isinstance(n, bool) and isinstance(dropped, int)
+                and not isinstance(dropped, bool) and n > 0 and dropped == n)
+    if reliable:
+        return DRAFT_TEXT_ALL_ROWS_INVALID.format(n=n)
+    return DRAFT_TEXT_NO_DISPLAYABLE_ROWS
