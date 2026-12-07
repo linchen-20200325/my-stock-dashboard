@@ -8,7 +8,7 @@
 >
 > 📌 **2026-10-16 Constitution v1.0 指標（append-only 加註；本檔既有列一字未改）**：專案 AI 工作規則見 `PROJECT_RULES.md`；裁示與正式決策的 DEC 索引見 `docs/DECISIONS.md`（本檔 §1 的 DR-* 列照舊保留於此，DECISIONS 以 DEC 編號互指）；現況見 `docs/HANDOFF.md`。Constitution 遷移時**未升格**為 Decision 的項目登記於本檔**第 4 節**（`CV1-*`）。
 
-> 📌 **現行／歷史讀法（C-P0-R4）**：本檔是 append-only 累積。**現行未完成工作**＝狀態仍為 open／READY／WAIT／HOLD、且未被刪除線、`done`、`SUPERSEDED`、`HISTORICAL` 或歷史標示取代的列（含「R7 待查證」節），派工順序與五線／READY 池定義唯一本文＝`PROJECT_RULES.md` 36.6／36.7（本處不另寫定義）；現行工作池以 #1199 AI2 最新留言為準；§F（2026-10-23 Freeze）與 R6 層（如 §D.1）是帶日期的歷史／證據，現行目標＝R7（`docs/vnext/NEWUI2_CURRENT_TARGET_R7_2026-12-07.md`）。刪除線＝已取代，原文保留、不批量刪除。
+> 📌 **派工順序**：五線與 READY 池定義唯一本文＝`PROJECT_RULES.md` 36.6／36.7（本處不另寫定義）。
 
 ## F. Freeze 2026-10-23 未完成工作總索引（交接入口；append-only）
 
