@@ -1265,3 +1265,47 @@ def test_m9b_theme_never_changes_page_or_data_surface(browser, real_url):
     finally:
         a.close()
         b.close()
+
+
+# ── R7-U1（客戶裁示 X）：外觀偏好／通知偏好集中於 🗂；👤 同名兩欄隱藏、Strategy 留 👤；說明句＝實際控制 ──────────────────
+def _stapp_text(ui):
+    return ui.pg.evaluate("() => document.querySelector('.stApp').innerText.replace(/\\s+/g, ' ')")
+
+
+def _toggle_visible(ui, text):
+    loc = ui.pg.locator("label", has_text=text)
+    return loc.count() > 0 and loc.first.is_visible()
+
+
+@pytest.mark.parametrize("vp", [MOBILE, DESKTOP], ids=["390", "1440"])
+def test_u1_single_display_me_vs_data_and_note_matches_the_real_controls(browser, real_url, vp):
+    ui = Ui(browser, real_url, vp)
+    try:
+        ui.click_page("👤 我的", "p4_me")
+        me = _stapp_text(ui)
+        assert me.count("Strategy") == 1 and me.count("Notifications") == 0 and me.count("Display preference") == 0
+        assert me.count("外觀偏好") == 0 and me.count("通知偏好") == 0
+        ui.click_page("🗂 資料與設定", "p4_data")
+        data = _stapp_text(ui)
+        assert data.count("外觀偏好") == 1 and data.count("通知偏好") == 1
+        assert data.count("Strategy") == data.count("Notifications") == data.count("Display preference") == 0
+        note = "暗色：頁面上方開關（桌機、手機皆可）；導覽收合：僅桌機，於左側導覽區調整"
+        assert data.count(note) == 1
+        # 說明句描述的控制確實存在：暗色兩種寬度都在；收合導覽只在桌機可見（手機沒有，故文字註明「僅桌機」）
+        assert _toggle_visible(ui, "暗色")
+        assert _toggle_visible(ui, "收合導覽") == (vp["width"] >= 1000)
+        assert ui.errs == []
+        assert ui.pg.evaluate("() => document.documentElement.scrollWidth <= innerWidth + 1")
+    finally:
+        ui.close()
+
+
+def test_u1_no_other_page_shows_the_two_preference_labels(browser, real_url):
+    ui = Ui(browser, real_url, MOBILE)
+    try:
+        for label, pid in (("📊 市場", "p4_market"), ("🎯 標的", "p4_target"), ("💼 持有", "p4_hold")):
+            ui.click_page(label, pid)
+            t = _stapp_text(ui)
+            assert not any(s in t for s in ("Notifications", "Display preference", "外觀偏好", "通知偏好")), pid
+    finally:
+        ui.close()

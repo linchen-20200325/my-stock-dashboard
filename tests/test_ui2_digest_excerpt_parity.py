@@ -146,6 +146,12 @@ def _real_vm_problems(page, name, vm, base_fp) -> list[str]:
             vm = strip_onebrain_slot(vm)
         except AssertionError:
             bad.append("OneBrain 槽數量／位置不符")
+    if page == P4_DATA:                   # R7-U1（客戶裁示 X）：🗂 新增恰好一個 L1 `settings` 區塊；內容恰為預期才剔除（否則記為問題）
+        from tests.fixtures.ui2_settings_block import strip_settings_block
+        try:
+            vm = strip_settings_block(vm)
+        except AssertionError:
+            bad.append("settings 區塊數量／位置／內容不符")
     ids = [x.section_id for x in vm.context.sections]
     want = 1 if (page == P4_MARKET and name in _DRAWN) else 0
     if ids.count(_WIRED_SEC) != want:

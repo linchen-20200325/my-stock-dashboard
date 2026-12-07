@@ -114,7 +114,10 @@ def test_real_data_page_has_exactly_one_collapsed_l2_items_section_in_fixed_orde
     assert tuple(f.label for f in sec.fields) == tuple(DP.FRESHNESS_ITEM_LABELS[k] for k, _ in DP.FRESHNESS_ITEMS)
     assert [k for k, _ in DP.FRESHNESS_ITEMS][TWII_I] == "twii" and [k for k, _ in DP.FRESHNESS_ITEMS][REGIME_I] == "regime"
     assert [k for k, fact in DP.FRESHNESS_ITEMS if fact is None] == [DP.FRESHNESS_ITEMS[i][0] for i in UNWIRED_IS]
-    assert [s.section_id for s in vm.context.sections] == ["data_overview", SEC_ID]
+    # R7-U1（客戶裁示 X）：🗂 新增恰好一個 L1 `settings` 區塊（內容先驗再比對）；明細區改以 section_id 取用（穩定識別，不靠位置）。
+    from tests.fixtures.ui2_settings_block import assert_settings_block_exact
+    assert [s.section_id for s in vm.context.sections] == ["data_overview", "settings", SEC_ID]
+    assert_settings_block_exact(vm.context.sections[1])
 
 
 @pytest.mark.parametrize("name", sorted(EVERY_SNAP))
@@ -532,8 +535,8 @@ def test_an_unwired_row_that_carries_data_is_rejected_by_the_existing_checker(i)
     """未接六項**不在**豁免內：帶值／來源／資料日／失敗態一律被既有檢查器擋下。"""
     base = _vms(snap(twii(), "", regime("unloaded")))
     for kw in (dict(value_text="1", state=FieldState.OK, status_text=None, capability=CapabilityState.PROVIDED),
-               dict(freshness=dataclasses.replace(base[P4_DATA].context.sections[1].fields[i].freshness, as_of="2026-11-13")),
-               dict(freshness=dataclasses.replace(base[P4_DATA].context.sections[1].fields[i].freshness, source="X")),
+               dict(freshness=dataclasses.replace(items_section(base[P4_DATA]).fields[i].freshness, as_of="2026-11-13")),
+               dict(freshness=dataclasses.replace(items_section(base[P4_DATA]).fields[i].freshness, source="X")),
                dict(detail=None)):
         bad = {**base, P4_DATA: _replace_item(base[P4_DATA], i, **kw)}
         assert RF.check_only_wired_fields_carry_data(bad), (i, kw)
@@ -653,7 +656,7 @@ def _base():
 
 @pytest.mark.parametrize("what, mutate", [
     ("twii 帶 source", lambda v: _replace_item(v, TWII_I, freshness=dataclasses.replace(
-        v.context.sections[1].fields[TWII_I].freshness, source="TWII"))),
+        items_section(v).fields[TWII_I].freshness, source="TWII"))),
     ("twii 日期被改格式", lambda v: _replace_item(v, TWII_I, detail="資料日 2026/11/13")),
     ("twii in_rule 缺日期", lambda v: _replace_item(v, TWII_I, detail=None)),
     ("twii 寫成『最新』", lambda v: _replace_item(v, TWII_I, value_text="最新資料日在規則內")),
@@ -661,13 +664,13 @@ def _base():
     ("twii 帶 fetched_at", lambda v: _replace_item(v, TWII_I, detail="資料日 2026-11-13；fetched_at")),
     ("regime 補日期", lambda v: _replace_item(v, REGIME_I, detail=f"{ASOF_MISSING}　2026-11-13")),
     ("regime 帶 as_of", lambda v: _replace_item(v, REGIME_I, freshness=dataclasses.replace(
-        v.context.sections[1].fields[REGIME_I].freshness, as_of="2026-11-13"))),
+        items_section(v).fields[REGIME_I].freshness, as_of="2026-11-13"))),
     ("regime 缺日被拿掉（只剩狀態）", lambda v: _replace_item(v, REGIME_I, detail=None)),
     ("regime 帶規則分支來源", lambda v: _replace_item(v, REGIME_I, freshness=dataclasses.replace(
-        v.context.sections[1].fields[REGIME_I].freshness, source="規則分支 id：x（非資料來源）"))),
+        items_section(v).fields[REGIME_I].freshness, source="規則分支 id：x（非資料來源）"))),
     ("regime 洩漏位階標籤", lambda v: _replace_item(v, REGIME_I, detail=f"{ASOF_MISSING}；震盪")),
     ("未接列帶資料日", lambda v: _replace_item(v, 1, freshness=dataclasses.replace(
-        v.context.sections[1].fields[1].freshness, as_of="2026-11-13"))),
+        items_section(v).fields[1].freshness, as_of="2026-11-13"))),
     ("未接列原因被改", lambda v: _replace_item(v, 3, detail="x")),
     ("未接列被標成失敗", lambda v: _replace_item(v, 4, state=FieldState.UNAVAILABLE, status_text=UNAVAIL,
                                                   capability=CapabilityState.PROVIDED)),
@@ -678,21 +681,21 @@ def test_items_shape_checker_has_teeth_against_illegal_data_on_the_exempted_path
 
 def test_items_shape_checker_rejects_reorder_missing_section_and_wrong_title():
     vm = _base()
-    sec = vm.context.sections[1]
+    sec = items_section(vm)
     swapped = dataclasses.replace(sec, fields=(sec.fields[1], sec.fields[0]) + sec.fields[2:])
     retitled = dataclasses.replace(sec, title="明細")
     relevel = dataclasses.replace(sec, level="L1")
     for bad_sec in (swapped, retitled, relevel):
-        v = dataclasses.replace(vm, context=dataclasses.replace(vm.context, sections=(vm.context.sections[0], bad_sec)))
+        v = dataclasses.replace(vm, context=dataclasses.replace(vm.context, sections=tuple(x for x in vm.context.sections if x.section_id != SEC_ID) + (bad_sec,)))
         assert check_items_shapes(v)
-    nosec = dataclasses.replace(vm, context=dataclasses.replace(vm.context, sections=vm.context.sections[:1]))
+    nosec = dataclasses.replace(vm, context=dataclasses.replace(vm.context, sections=tuple(x for x in vm.context.sections if x.section_id != SEC_ID)))
     assert check_items_shapes(nosec)
 
 
 def test_second_items_section_or_an_items_section_on_another_page_is_not_wired():
     """明細區只放行 🗂 的那兩個精確路徑：同 id 的區塊出現在別頁、或 🗂 多一個同 id 區塊，仍被既有檢查器擋。"""
     base = _vms(snap(twii(), "", regime("unloaded")))
-    sec = base[P4_DATA].context.sections[1]
+    sec = items_section(base[P4_DATA])
     other = dataclasses.replace(base[P4_MARKET], context=dataclasses.replace(
         base[P4_MARKET].context, sections=base[P4_MARKET].context.sections + (sec,)))
     assert RF.check_only_wired_fields_carry_data({**base, P4_MARKET: other})
