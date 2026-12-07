@@ -155,7 +155,9 @@ class TestEndToEndReal:
         assert a.scope == "daily_trading_day_only"
         c = {x.key: x.value for x in a.counts}
         assert (c["fresh_count"], c["stale_count"], c["out_of_scope_count"]) == (1, 1, 1)
-        assert a.summary.state is FieldState.STALE
+        # 舊：assert a.summary.state is FieldState.STALE（D1 c7476001376／AI2 B-FOURAXIS-VM-S1b）
+        assert a.summary.state is JudgementState.UNDETERMINABLE
+        assert "axis_aggregate_rule_undefined" in [r.code for r in a.reasons]
         by = {r.row_id: r for r in a.rows}
         assert by["a"].state is FieldState.OK and by["b"].state is FieldState.STALE
         assert by["c"].state is JudgementState.UNDETERMINABLE
@@ -172,7 +174,9 @@ class TestEndToEndReal:
     def test_axis4_measured_with_withheld_row(self):
         a = _axis(self.vm, H.AXIS_ONEBRAIN)
         assert a.scope == "segment_valued_ratio_only"
-        assert a.summary.state is FieldState.MISSING
+        # 舊：a.summary.state is FieldState.MISSING（由計數推導）→ 新：軸級無 judgement ⇒ 無法判定（D1 c7476006554／AI2 B-FOURAXIS-VM-S1b）
+        assert a.summary.state is JudgementState.UNDETERMINABLE
+        assert "axis_aggregate_rule_undefined" in [r.code for r in a.reasons]
         c = {x.key: x.value for x in a.counts}
         assert (c["valued_segment_count"], c["segment_count"]) == (3, 4)
         rows = {r.row_id: r for r in a.rows}
@@ -206,14 +210,18 @@ class TestKnownGoodNumbers:
         a = _axis(vm, H.AXIS_ACQUISITION)
         c = {x.key: x for x in a.counts}
         assert (c["denominator_count"].value, c["acquired_count"].value, c["missing_count"].value) == (7, 5, 2)
-        assert a.summary.state is FieldState.MISSING and "2" in a.summary.headline
+        # 舊：a.summary.state is FieldState.MISSING（由計數推導）→ 新：無法判定＋axis_aggregate_rule_undefined
+        assert a.summary.state is JudgementState.UNDETERMINABLE and "2" in a.summary.headline
+        assert "axis_aggregate_rule_undefined" in [r.code for r in a.reasons]
         rows = {r.row_id: r for r in a.rows}
         # 真 0 缺漏 ⇒ "0"（不是無法判定），且 OK 態
         z = next(x for x in rows["src_b"].cells if x.key == "missing_count")
         assert z.value == 0 and z.text == "0" and rows["src_b"].state is FieldState.OK
         assert rows["src_a"].state is FieldState.MISSING
         b = _axis(vm, H.AXIS_ONEBRAIN)
-        assert b.summary.state is FieldState.OK and b.reasons == ()
+        # 舊：b.summary.state is FieldState.OK and b.reasons == ()（0 缺口由計數推 OK）→ 新：不推導
+        assert b.summary.state is JudgementState.UNDETERMINABLE
+        assert [r.code for r in b.reasons] == ["axis_aggregate_rule_undefined"]
         check_invariants(vm)
 
 
@@ -296,6 +304,60 @@ class TestAxis2NoClaim:
         a = _axis(build_four_axis_vm(d), H.AXIS_CORRECTNESS)
         assert a.scope == "structural_only"
         assert [r.code for r in a.reasons][:2] == ["rights_unverified", "axis_missing"]
+
+
+class TestAxis3AndAxis4Edges:
+    def test_axis3_never_aggregates_to_ok_or_stale(self):
+        for kw in ({}, {"freshness_items": [FreshnessInput("a", "daily", date(2026, 12, 4), "twse")]},
+                   {"freshness_items": [FreshnessInput("b", "daily", date(2026, 11, 20), "twse")]}):
+            a = _axis(build_four_axis_vm(_real_supply(**kw).to_plain_dict()), H.AXIS_FRESHNESS)
+            assert a.summary.state is JudgementState.UNDETERMINABLE
+            assert "axis_aggregate_rule_undefined" in [r.code for r in a.reasons]
+            assert V.REASON_TEXT["axis_aggregate_rule_undefined"].draft is True
+
+    def test_axis3_all_fresh_payload_still_undeterminable_axis_level(self):
+        d = _real_supply().to_plain_dict()["payload"]
+        ax = d["axes"][2]
+        ax["items"] = [i for i in ax["items"] if i["item_id"] == "a"]
+        ax["counts"].update(fresh_count=1, stale_count=0, out_of_scope_count=0, complete_count=1,
+                            incomplete_count=0)
+        a = _axis(build_four_axis_vm(d), H.AXIS_FRESHNESS)
+        assert a.summary.state is JudgementState.UNDETERMINABLE
+        assert a.rows[0].state is FieldState.OK       # 逐項照 payload
+
+    @pytest.mark.parametrize("ai", [0, 2, 3])
+    def test_no_axis_derives_state_from_counts(self, ai):
+        """任何軸：即使計數「全齊」也不得推出 OK／STALE／MISSING；唯 payload 帶合法 judgement 才原樣呈現。"""
+        for payload in (_known_good_payload(), _real_supply().to_plain_dict()["payload"]):
+            a = build_four_axis_vm(payload).axes[ai]
+            assert a.summary.state is JudgementState.UNDETERMINABLE
+            if payload["axes"][ai]["judgement"] is None and ai != 1:
+                assert "axis_aggregate_rule_undefined" in [r.code for r in a.reasons]
+
+    def test_payload_judgement_passthrough_only_if_legal(self):
+        d = _known_good_payload()
+        d["axes"][0]["judgement"] = "ok"
+        assert build_four_axis_vm(d).axes[0].summary.state is FieldState.OK
+        for bad in ("partial", "safe", 1, True, []):
+            d["axes"][0]["judgement"] = bad
+            a = build_four_axis_vm(d).axes[0]
+            assert a.summary.state is JudgementState.UNDETERMINABLE
+            assert "judgement_invalid" in [r.code for r in a.reasons]
+
+    def test_axis4_passthrough_ok_still_blocked_on_zero_over_zero(self):
+        d = _known_good_payload()
+        d["axes"][3]["judgement"] = "ok"
+        d["axes"][3]["counts"].update(valued_segment_count=0, segment_count=0)
+        a = build_four_axis_vm(d).axes[3]
+        assert a.summary.state is JudgementState.UNDETERMINABLE and "denominator_missing" in [r.code for r in a.reasons]
+
+    @pytest.mark.parametrize("valued,total", [(0, 0), (1, 0)])
+    def test_axis4_zero_denominator_not_ok(self, valued, total):
+        d = _real_supply().to_plain_dict()["payload"]
+        d["axes"][3]["counts"].update(valued_segment_count=valued, segment_count=total)
+        a = _axis(build_four_axis_vm(d), H.AXIS_ONEBRAIN)
+        assert a.summary.state is JudgementState.UNDETERMINABLE
+        assert {r.code for r in a.reasons} & {"denominator_missing", "counts_missing"}
 
 
 # ══════════════════════════════════════════════════════════════════════

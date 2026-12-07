@@ -53,6 +53,7 @@ VM_REASON_REASONS_MISSING = "reasons_missing"
 VM_REASON_COUNTS_MISSING = "counts_missing"
 VM_REASON_ITEM_INVALID = "item_invalid"
 VM_REASON_SCOPE_UNEXPECTED = "scope_unexpected"
+VM_REASON_AXIS_AGGREGATE_RULE_UNDEFINED = "axis_aggregate_rule_undefined"   # ①③④ 軸級聚合口徑未決
 
 # ══════════════════════════════════════════════════════════════════════
 # 文案：全部 draft（待 GPT／客戶定稿；UI render 前不得上線）
@@ -133,6 +134,7 @@ REASON_TEXT: dict = {
     VM_REASON_COUNTS_MISSING: _d("計數缺漏或格式不符"),
     VM_REASON_ITEM_INVALID: _d("明細列格式不符"),
     VM_REASON_SCOPE_UNEXPECTED: _d("射程標示缺漏或與預期不符"),
+    VM_REASON_AXIS_AGGREGATE_RULE_UNDEFINED: _d("本軸整體判定口徑尚未核定，僅列各項狀態"),
 }
 
 #: 軸標題／欄位標籤／scope 說明（draft）。②標題 ⛔ 含「正確」。
@@ -259,6 +261,7 @@ def _plain(o: Any) -> Any:
 # 輸入讀取（全部 fail closed；⛔ 補 0、⛔ raise）
 # ══════════════════════════════════════════════════════════════════════
 _INVALID = object()
+_FIELD_STATE_BY_VALUE = {s.value: s for s in FieldState}
 
 
 def _dict(v: Any) -> dict | None:
@@ -294,8 +297,10 @@ def _judgement(d: dict, key: str = "judgement") -> Any:
     v = d[key]
     if v is None:
         return None
-    if v == JudgementState.UNDETERMINABLE.value and isinstance(v, str):
+    if isinstance(v, str) and v == JudgementState.UNDETERMINABLE.value:
         return UNDET
+    if isinstance(v, str) and v in _FIELD_STATE_BY_VALUE:
+        return _FIELD_STATE_BY_VALUE[v]      # 合法五態：原樣呈現（⛔ 不由計數推導）
     return _INVALID
 
 
@@ -352,6 +357,17 @@ def _fail_closed_axis(axis_id: str, codes: tuple, *, scope: str | None = None) -
         reasons=tuple(codes) if codes else (VM_REASON_AXIS_INVALID,), counts=(), rows=())
 
 
+def _axis_level(j: Any, reasons: tuple, extra: tuple = ()) -> tuple:
+    """軸級狀態：**只**取 payload 的 judgement 原樣呈現；⛔ 由計數推導 OK／STALE／MISSING。
+    無 judgement ⇒ 無法判定＋axis_aggregate_rule_undefined（軸級聚合口徑未決，待 GPT／客戶）。"""
+    codes = reasons + extra
+    if j is None:
+        return UNDET, codes + (VM_REASON_AXIS_AGGREGATE_RULE_UNDEFINED,)
+    if j is UNDET:
+        return UNDET, codes or (VM_REASON_REASONS_MISSING,)
+    return j, codes
+
+
 def _axis_header(axis_id: str, ax: dict | None) -> tuple:
     """共用前置：回 (judgement, reasons, counts_dict, failure_codes|None)。"""
     if ax is None:
@@ -405,12 +421,7 @@ def _acquisition(ax: dict | None, prov: dict) -> AxisVM:
         for rv in r.reasons:
             if rv.code not in reasons:
                 reasons = reasons + (rv.code,)
-    if j is UNDET:
-        state, codes = UNDET, reasons or (VM_REASON_REASONS_MISSING,)
-    elif all(x.value is not None for x in counts):
-        state, codes = (FieldState.MISSING if missing.value > 0 else FieldState.OK), reasons
-    else:
-        state, codes = UNDET, reasons + (VM_REASON_COUNTS_MISSING,)
+    state, codes = _axis_level(j, reasons)
     return _axis_vm(
         AXIS_ACQUISITION, scope=None, summary=_summary(state, _headline([missing])),
         reasons=codes, counts=counts, rows=tuple(rows))
@@ -450,9 +461,6 @@ def _correctness(ax: dict | None, prov: dict) -> AxisVM:
 # ══════════════════════════════════════════════════════════════════════
 # ③ 新鮮度（僅 DEC-029 原射程）
 # ══════════════════════════════════════════════════════════════════════
-_FIELD_STATE_BY_VALUE = {s.value: s for s in FieldState}
-
-
 def _freshness(ax: dict | None, prov: dict) -> AxisVM:
     j, reasons, c, fail = _axis_header(AXIS_FRESHNESS, ax)
     if fail:
@@ -460,7 +468,6 @@ def _freshness(ax: dict | None, prov: dict) -> AxisVM:
     sc, scope_ok = _scope_of(AXIS_FRESHNESS, ax)
     keys = ("fresh_count", "stale_count", "out_of_scope_count", "complete_count", "incomplete_count")
     counts = tuple(_count_vm(k, c.get(k)) for k in keys)
-    cv = {x.key: x.value for x in counts}
     rows = []
     for it in (_list(ax.get("items")) or []):
         d = _dict(it)
@@ -483,18 +490,10 @@ def _freshness(ax: dict | None, prov: dict) -> AxisVM:
             st = fs
         rows.append(_row(d.get("item_id"), st, cells, icodes, prov, scope=_str(d.get("scope"))))
     headline = _headline([counts[0], counts[1], counts[2]])
-    if j is UNDET:
-        state, codes = UNDET, reasons or (VM_REASON_REASONS_MISSING,)
-    elif not scope_ok:
-        state, codes = UNDET, reasons + (VM_REASON_SCOPE_UNEXPECTED,)
-    elif cv["fresh_count"] is None or cv["stale_count"] is None or cv["incomplete_count"] is None:
-        state, codes = UNDET, reasons + (VM_REASON_COUNTS_MISSING,)
-    elif cv["stale_count"] > 0:
-        state, codes = FieldState.STALE, reasons
-    elif cv["incomplete_count"] > 0 or cv["fresh_count"] == 0:
-        state, codes = UNDET, reasons or (VM_REASON_COUNTS_MISSING,)
-    else:
-        state, codes = FieldState.OK, reasons
+    # ③ 軸級：只取 payload judgement；無則無法判定＋axis_aggregate_rule_undefined（⛔ 由 fresh／stale 計數推導）。
+    state, codes = _axis_level(j, reasons, (VM_REASON_SCOPE_UNEXPECTED,) if not scope_ok else ())
+    if not scope_ok:
+        state = UNDET
     return _axis_vm(
         AXIS_FRESHNESS, scope=sc if scope_ok else _EXPECTED_SCOPE[AXIS_FRESHNESS],
         summary=_summary(state, headline), reasons=codes, counts=counts, rows=tuple(rows))
@@ -536,14 +535,13 @@ def _onebrain(ax: dict | None, prov: dict) -> AxisVM:
         wr = _str(d.get("withheld_reason"))
         rows.append(_row(d.get("segment"), UNDET, (), (pr,) + ((wr,) if wr else ()), prov))
     headline = _headline([counts[0], counts[1]])
-    if j is UNDET:
-        state, codes = UNDET, reasons or (VM_REASON_REASONS_MISSING,)
-    elif not scope_ok:
-        state, codes = UNDET, reasons + (VM_REASON_SCOPE_UNEXPECTED,)
-    elif valued is None or total is None:
-        state, codes = UNDET, reasons + (VM_REASON_COUNTS_MISSING,)
-    else:
-        state, codes = (FieldState.OK if valued == total else FieldState.MISSING), reasons
+    state, codes = _axis_level(j, reasons, (VM_REASON_SCOPE_UNEXPECTED,) if not scope_ok else ())
+    if not scope_ok:
+        state = UNDET
+    if valued is None or total is None or valued > total:
+        state, codes = UNDET, codes + (VM_REASON_COUNTS_MISSING,)
+    elif total == 0:       # 0／0：可判定分母為 0 ⇒ 無法判定（不除以 0、不補 0、不回 OK）
+        state, codes = UNDET, codes + ("denominator_missing",)
     return _axis_vm(
         AXIS_ONEBRAIN, scope=sc if scope_ok else _EXPECTED_SCOPE[AXIS_ONEBRAIN],
         summary=_summary(state, headline), reasons=codes, counts=counts, rows=tuple(rows))
