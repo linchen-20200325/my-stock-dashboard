@@ -853,3 +853,13 @@ Effort：Low / Medium / High
 <!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=66f15d50 id=w15-rules-l1054 lines=1040 sha256=f22f3eb86e1994081962b50c1ed8b461790621602886ac2e8253c0fe45296a3f -->
 - **多 Agent 派工防撞與序列化取嚴併讀（編修組判定，非客戶明示，沿用至被推翻）**：v3 §00 總管職責「多 Agent 派工防撞」與上列「同一條線／同一 PR 內寫入仍序列化、一次一檔」**取嚴併讀** —— 「防撞邊界由總管拍板」講**誰劃界**，序列化講**界怎麼劃**，兩條不互相取代。
 <!-- ARCHIVE_VERBATIM:END id=w15-rules-l1054 -->
+
+## 2026-12-07 追加搬入（C-SYNC-1207E；base 4df45fb5）
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/HANDOFF.md base=4df45fb5 id=w16-handoff-l23 lines=23 sha256=d328157f820ac4f19f4a3328a1ff1b241b2d930e82f424c77dfbd502b4408321 -->
+- **Current Task（階段 2 五線；撰寫時；狀態以 LIVE 為準；前版原文逐字存於 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w4-handoff-l22`，sha256 `1c1f3f0f9eb5b37e434378c6a1f1737f0b94ebcf52d0c858b3a71042bc7c39af`）**：UI（P1）：S0 #1394、S1 #1406、S2 #1412、S3-b #1407 已 merged；#1422（明暗主題設計核證稿）、#1423（A-CONTRAST-FIX）、#1425（新標的零 AI 呼叫守衛）、#1426（跨頁返回設計稿）、#1427（OneBrain 持有輸入守衛 R7-ES-S4）已 merged；#1429（R7 §10 獨立分母盤點草稿）、#1430（320／390 無橫捲量測守衛）、#1431（通知／外觀偏好 IA 線框稿）撰寫時為 open draft；客戶已核准 #1422 單一 theme 網址白名單與 #1426 四個 session 鍵（c7480537551），**實作與驗收未完成**，見 BACKLOG `R7-THEME-URL-1422`、`R7-RETURN-KEYS-1426`；OneBrain（A1）：#1404 已 merged；四軸（B1）：#1413、#1416、#1418 已 merged，軸級聚合規則未決見 BACKLOG `FOURAXIS-AXIS-AGGREGATION-OPEN`；測試：#1409、#1410、#1417、#1420、#1421 已 merged；文件（C1／Work 專項 P0）：C-WORK-REPL-1／2／3（#1414／#1415／#1419）已 merged，REPL-4＋R7＋C-SYNC-1207D＋C-1428-FIX 併批已合併（#1428，main `ed8ed105`）；**C-P0-DOCS-R7-CLOSE** 進行中（§39 單一現行正文、R7 載體差額、HANDOFF 分類；GPT c7483450798、c7483501759）；（本行舊句逐字存 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w8-handoff-l23`，sha256 `84fb008fbfb848c66fefbfe5357e2a55357aed60d672e653dab5a9cf9c783a45`）權利（G1）待命；驗收＝O1＋D1 非作者；未合併不得標交付。
+<!-- ARCHIVE_VERBATIM:END id=w16-handoff-l23 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/HANDOFF.md base=4df45fb5 id=w16-handoff-l46 lines=46 sha256=3e09fada9b53d28c98c16d07b4f73cbe01043916e17bf6b7abc6085e7e8373a8 -->
+- **下一個唯一安全接手點**：重做 LIVE GitHub Verification Gate，再依 #1199 最新有效派工續行；#1428 已合併；C1 目前在做 C-P0-DOCS-R7-CLOSE（文件取代專項，GPT c7483450798、c7483501759），之後接續已授權池 READY（依 39.1／36.13；局部阻塞≠全域停止；在途產品 PR 合併後的 HANDOFF 取代同步屬池內項）（本行改動前原文逐字存 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w12-handoff-l46`，sha256 `e97d0157d20e3c269f7672a1fc2e452b79b40035a0366805883352c4bd3bfd8b`）；（本行舊句逐字存 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w8-handoff-l30`，sha256 `e9041e2a3dff921bcbacf3fce1ac0bfb943932f448c432cfeed5a784b22486f9`）本檔不指定產品施工項。（本行改動前原文逐字存於 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w4-handoff-l30`，sha256 `cb35119a0fa335e72ae8f454c258f4d65a3cd23e060109663547f4abe694bf2a`）
+<!-- ARCHIVE_VERBATIM:END id=w16-handoff-l46 -->
