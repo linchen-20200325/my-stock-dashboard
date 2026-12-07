@@ -72,7 +72,7 @@ CSS = """
    桌機（≥769px）：左側固定五頁導覽（200px；可收合為 64px，收合＝原生 st.toggle `ui2_nav_collapsed`＋`:has(input:checked)`）；
    頂端細狀態列（Active Sheet／資料模式標示／帳號占位＋暗色切換）在導覽右側。
    手機（≤768px）：頂端狀態列（40px 兩行）＋其下五格導覽（候選 F：flex:1 1 0 等寬、圖示保留、文字自然折行；**無橫向捲動**，320px 可用）。
-   主題：明亮預設；暗色＝原生 st.toggle `ui2_dark`（session 記憶；⛔ 新外部儲存／JS／cookie；重新整理後回明亮預設）。
+   主題：明亮預設；暗色＝原生 st.toggle `ui2_dark`（session 記憶＋網址 `theme` 白名單鏡像（R7-THEME-IMPL）；⛔ 新外部儲存／JS／cookie；無 `theme` 參數的新分頁／刷新＝明亮預設）。
    選擇器只用 container key（`st-key-ui2_*`）＋ `[role=radiogroup] > label` ＋ `input:checked`（不依賴 Streamlit 內部 class）。
    選中態＝`● ` 符號＋粗體＋底線／左邊線＋原生 radio checked（顏色不是唯一載體）。 */
 :root{--ui2-status-h:28px;--ui2-nav-h:28px;--ui2-rail-w:200px}

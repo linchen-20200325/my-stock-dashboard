@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import os
 import pathlib
+import re
 
 import pytest
 
@@ -973,3 +974,140 @@ def test_text_probe_ignores_disabled_controls_per_wcag(mob_real):
     assert "停用測試" not in texts
     ui.pg.evaluate("() => { const b = document.getElementById('zz-dis'); b.disabled = false; }")
     assert "停用測試" in [r["t"] for r in ui.pg.evaluate(_TEXT_JS)], "解除停用後應被掃到（證明免列只來自 disabled）"
+
+
+# ════════════════════════════════════════════════════════════════════
+# R7-THEME-IMPL（客戶核准 #1199 c7480537551 ①）：明暗主題網址 `theme` 白名單鏡像——真殼 `app_ui2.py`，雙版 Streamlit 皆實跑
+# ════════════════════════════════════════════════════════════════════
+_DARK_JS = "() => { const i = document.querySelector('.st-key-ui2_dark input'); return !!i && i.checked; }"
+_BG_JS = "() => getComputedStyle(document.querySelector('.stApp')).backgroundColor"
+
+
+def _theme_state(ui: Ui) -> dict:
+    return {"dark": ui.pg.evaluate(_DARK_JS), "bg": ui.pg.evaluate(_BG_JS), "url": ui.pg.url, "hist": ui.pg.evaluate("() => history.length")}
+
+
+def _is_dark_bg(bg: str) -> bool:
+    nums = [int(x) for x in re.findall(r"\d+", bg)[:3]]
+    return sum(nums) / 3 < 100
+
+
+def _toggle_dark(ui: Ui) -> None:
+    ui.pg.locator(".st-key-ui2_dark label").first.click()
+    ui.pg.wait_for_timeout(900)
+
+
+def _wait_theme_url(ui: Ui, want: bool) -> None:
+    ui.pg.wait_for_function("(w) => new URL(location.href).searchParams.getAll('theme').join(',') === (w ? 'dark' : '')", arg=want, timeout=15000)
+
+
+@pytest.mark.parametrize("vp,mobile", [(MOBILE, True), (DESKTOP, False)], ids=["mobile", "desktop"])
+def test_m4_share_link_theme_dark_first_dom_dark(browser, real_url, vp, mobile):
+    ui = Ui(browser, real_url, vp, "theme=dark", mobile=mobile)
+    try:
+        s = _theme_state(ui)
+        assert s["dark"] is True and _is_dark_bg(s["bg"]), s
+        assert "theme=dark" in s["url"]
+        assert ui.errs == []
+    finally:
+        ui.close()
+
+
+def test_m1_m2_toggle_mirrors_url_page_switch_keeps_theme_and_history_reload_keeps(browser, real_url):
+    ui = Ui(browser, real_url, MOBILE)
+    try:
+        assert _theme_state(ui)["dark"] is False and "theme" not in ui.pg.url
+        _toggle_dark(ui)
+        _wait_theme_url(ui, True)
+        s0 = _theme_state(ui)
+        assert s0["dark"] and _is_dark_bg(s0["bg"])
+        for label, pid in zip(PAGES, PAGE_IDS):                                  # M1 五頁
+            ui.click_page(label, pid)
+            s = _theme_state(ui)
+            assert s["dark"] and _is_dark_bg(s["bg"]) and "theme=dark" in s["url"], (pid, s)
+            assert s["hist"] == s0["hist"], (pid, s["hist"], s0["hist"])           # 換頁不增歷史
+        ui.pg.reload()                                                             # M2 暗色刷新保持
+        ui.pg.wait_for_selector(".ui2-qa", timeout=40000)
+        ui.pg.wait_for_timeout(600)
+        assert _theme_state(ui)["dark"] is True and _is_dark_bg(_theme_state(ui)["bg"])
+        _toggle_dark(ui)                                                           # 回明亮：網址乾淨（不寫 theme=light）
+        _wait_theme_url(ui, False)
+        assert "theme" not in ui.pg.url
+        ui.pg.reload()
+        ui.pg.wait_for_selector(".ui2-qa", timeout=40000)
+        ui.pg.wait_for_timeout(600)
+        s = _theme_state(ui)
+        assert s["dark"] is False and not _is_dark_bg(s["bg"]) and "theme" not in s["url"]
+        assert ui.errs == []
+    finally:
+        ui.close()
+
+
+def test_m3_new_context_without_param_is_light_and_independent(browser, real_url):
+    a = Ui(browser, real_url, MOBILE, "theme=dark")
+    b = Ui(browser, real_url, MOBILE)
+    try:
+        assert _theme_state(a)["dark"] is True
+        sb = _theme_state(b)
+        assert sb["dark"] is False and not _is_dark_bg(sb["bg"]) and "theme" not in sb["url"]
+    finally:
+        a.close()
+        b.close()
+
+
+@pytest.mark.parametrize("q", ["theme=light", "theme=", "theme=Dark", "theme=DARK", "theme=dark%20", "theme=dark&theme=dark",
+                               "theme=dark&theme=light", "theme=darker", "theme=1", "theme=%3Cscript%3Ealert(1)%3C/script%3E",
+                               "theme=%3Cb%3Edark%3C/b%3E"])
+def test_m5_invalid_or_duplicate_is_light_not_echoed_url_untouched(browser, real_url, q):
+    ui = Ui(browser, real_url, MOBILE, q)
+    try:
+        s = _theme_state(ui)
+        assert s["dark"] is False and not _is_dark_bg(s["bg"]), (q, s)
+        assert s["url"].endswith("?" + q), s["url"]                                # 網址不被改寫
+        html = ui.pg.content()
+        assert "<script>alert(1)" not in html and "<b>dark</b>" not in html
+        assert ui.errs == []
+    finally:
+        ui.close()
+
+
+def test_m6_reconnect_keeps_dark(browser, real_url):
+    ui = Ui(browser, real_url, MOBILE, "theme=dark")
+    try:
+        ui.ctx.set_offline(True)
+        ui.pg.wait_for_timeout(1500)
+        ui.ctx.set_offline(False)
+        ui.pg.wait_for_timeout(6000)
+        ui.pg.wait_for_selector(".ui2-qa", timeout=40000)
+        s = _theme_state(ui)
+        assert s["dark"] is True and _is_dark_bg(s["bg"]), s
+    finally:
+        ui.close()
+
+
+def test_m9_other_params_coexist_only_theme_added_and_removed(browser, real_url):
+    ui = Ui(browser, real_url, MOBILE, "sheet=abc&ui2_dev=1")
+    try:
+        _toggle_dark(ui)
+        _wait_theme_url(ui, True)
+        q = ui.pg.evaluate("() => Object.fromEntries(new URL(location.href).searchParams)")
+        assert q == {"sheet": "abc", "ui2_dev": "1", "theme": "dark"}, q
+        assert ui.pg.locator("select, [data-testid='stSelectbox']").count() == 0      # ui2_dev 對產品仍無效（無開發面控制）
+        _toggle_dark(ui)
+        _wait_theme_url(ui, False)
+        q = ui.pg.evaluate("() => Object.fromEntries(new URL(location.href).searchParams)")
+        assert q == {"sheet": "abc", "ui2_dev": "1"}, q
+    finally:
+        ui.close()
+
+
+def test_m9b_theme_never_changes_page_or_data_surface(browser, real_url):
+    a = Ui(browser, real_url, MOBILE)
+    b = Ui(browser, real_url, MOBILE, "theme=dark")
+    try:
+        assert a.page_id() == b.page_id()
+        strip = "() => document.querySelector('.stApp').innerText.replace(/\\s+/g, ' ')"
+        assert a.pg.evaluate(strip) == b.pg.evaluate(strip)                             # 文字內容逐字相同（只有外觀差）
+    finally:
+        a.close()
+        b.close()
