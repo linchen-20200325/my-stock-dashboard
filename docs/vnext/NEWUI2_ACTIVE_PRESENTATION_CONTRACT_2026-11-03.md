@@ -187,7 +187,7 @@ SPEC｜日頻｜FRED｜單位 %｜資料日 11/02（T+1）｜缺值不補     �
 
 ## §7 `🤖 OneBrain Outlook` 區塊
 
-> 📌 **R6（2026-12-06；DEC-236；見 §13.1 #10）**：R6 目標＝各投資頁**主功能下方**單一頁級 OneBrain 分析（桌機頁底全寬；先核心結論，再條件／反證／來源按需），**不建每頁獨立 AI**；**設定／資料頁無投資 AI**。本節現行位置（今日主要風險之後、Primary 圖之前；DEC-157）仍是現行契約，R6 位置須經原 Active Contract／線框 Gate 與 amendment 才落地，**不得以本註直接改 UI**。本節「不得創造 canonical data／覆寫 Risk Cap／System Action／建立第二套 action authority」「讀完整 Decision Digest」**保留**。
+> 📌 **R6（2026-12-06；DEC-236；見 §13.1 #10）**：R6 目標＝各投資頁**主功能下方**單一頁級 OneBrain 分析（桌機頁底全寬；先核心結論，再條件／反證／來源按需），**不建每頁獨立 AI**；**設定／資料頁無投資 AI**。本節原位置（今日主要風險之後、Primary 圖之前；DEC-157）的目標位置已由 A2（客戶 c7480644972）取代為四投資頁統一頁底全寬唯一槽；現行 UI 契約的改動仍須走原 Active Contract／線框 Gate 與 amendment，**不得以本註直接改 UI**。本節「不得創造 canonical data／覆寫 Risk Cap／System Action／建立第二套 action authority」「讀完整 Decision Digest」**保留**。（本行改動前原文逐字存於 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w7-active-l190`，sha256 `db756593e37684571ef4c46a21acda1e010afd435b297547373f9d51f9a4ba2f`）
 
 - **一般使用者只看適合人的精簡結果**：summary、outlook、signal consistency／可判定覆蓋資訊（依 Freeze §15.2 正式 contract）、主要 reasons、重要 counter-evidence、limitations。完整底層 evidence **不必**全部展示。
 - 未啟用前（Stage G 前）＝ `🤖 OneBrain Outlook ⬜ 尚未提供`＋資料狀態 coverage chip（⛔ 寫成 confidence）。位置依 Wireframes §2.1／§2.2（今日主要風險之後、Primary 圖之前）。

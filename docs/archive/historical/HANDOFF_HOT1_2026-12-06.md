@@ -412,3 +412,7 @@
 <!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=f6ada574 id=w6-rules-l982 lines=982 sha256=c6b342aafb1157869e8a43e5b85bae4019a9027fa8aaeb2655cf10f0236520d3 -->
 - **兩件事分開讀（不互相證明）**：①基金 V2 雙軌游標的**舊限縮試行**（c7439246741；股票未擴用，待基金試行驗證後另行確認——上條原義不變）；②c7452801739（客戶 2026-12-06 核准「GPT 排程雙軌解阻取代制」，客戶原話「聽你的建議」）＝**股票獨立經客戶核准**的 GPT 執行機制，**不是**舊基金試行的 PASS，也不是自動擴用舊試行。原游標 c7414915167、RECONCILE 禁 WAKE、pending／last_wake 與具名 Gate 不變。
 <!-- ARCHIVE_VERBATIM:END id=w6-rules-l982 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/vnext/NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md base=f6ada574 id=w7-active-l190 lines=190 sha256=db756593e37684571ef4c46a21acda1e010afd435b297547373f9d51f9a4ba2f -->
+> 📌 **R6（2026-12-06；DEC-236；見 §13.1 #10）**：R6 目標＝各投資頁**主功能下方**單一頁級 OneBrain 分析（桌機頁底全寬；先核心結論，再條件／反證／來源按需），**不建每頁獨立 AI**；**設定／資料頁無投資 AI**。本節現行位置（今日主要風險之後、Primary 圖之前；DEC-157）仍是現行契約，R6 位置須經原 Active Contract／線框 Gate 與 amendment 才落地，**不得以本註直接改 UI**。本節「不得創造 canonical data／覆寫 Risk Cap／System Action／建立第二套 action authority」「讀完整 Decision Digest」**保留**。
+<!-- ARCHIVE_VERBATIM:END id=w7-active-l190 -->
