@@ -82,3 +82,26 @@ def test_map_holds_no_calendar_rights_values():
 def test_registry_field_lock_still_holds():
     keys = set().union(*(set(e) for e in _registry()))
     assert not {k for k in keys if "calendar" in k.lower() or "right" in k.lower() or "licen" in k.lower()}
+
+
+# --- D-QA-1405 SHOULD（AI2 採納）：多 policy key 分支負控（fail closed）---
+def _patch_map(monkeypatch, keys):
+    monkeypatch.setattr(rm, "REGISTRY_IDENTIFIER_TO_POLICY_KEYS", {"X_ID": tuple(keys)})
+
+
+def test_multi_key_same_calendar_returns_calendar(monkeypatch):
+    _patch_map(monkeypatch, ("PCR", "Futures_Net_Short"))  # 兩者皆 twse
+    assert calendar_kind_for_registry_identifier("X_ID") == "twse"
+
+
+def test_multi_key_inconsistent_calendar_returns_none(monkeypatch):
+    _patch_map(monkeypatch, ("VIX_Index", "PCR"))  # weekday vs twse
+    assert calendar_kind_for_registry_identifier("X_ID") is None
+
+
+def test_multi_key_with_missing_policy_key_returns_none(monkeypatch):
+    assert "NO_SUCH_POLICY_KEY" not in FRESHNESS_POLICY
+    _patch_map(monkeypatch, ("PCR", "NO_SUCH_POLICY_KEY"))
+    assert calendar_kind_for_registry_identifier("X_ID") is None
+    _patch_map(monkeypatch, ("NO_SUCH_POLICY_KEY", "PCR"))
+    assert calendar_kind_for_registry_identifier("X_ID") is None
