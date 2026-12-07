@@ -150,6 +150,12 @@ CSS = """
   .st-key-ui2_navtools{display:none !important}
   .block-container{padding-left:.9rem !important}
 }
+/* 中寬桌機（769–1279px，左欄 200px 後內容區 <1080px）：狀態列一行放不下（標示＋說明＋Sheet／帳號＋暗色切換）→ 沿用手機的兩行排法（標示一行、Sheet／帳號一行），高 40px */
+@media (min-width:769px) and (max-width:1279px){
+  :root{--ui2-status-h:40px;--ui2-nav-h:40px}
+  .ui2-top1{flex-wrap:wrap;align-content:center;gap:2px 8px}
+  .ui2-top1__mode{order:-1;flex:1 0 100%}
+}
 @media (max-width:359px){.ui2-top1{padding-left:8px}.ui2-top1 .ui2-banner{font-size:.68rem}.ui2-top1 .ui2-banner__note{font-size:.64rem}}
 @media (prefers-reduced-motion:reduce){.st-key-ui2_nav,.st-key-ui2_nav *,.st-key-ui2_status,.st-key-ui2_status *{transition:none !important;animation:none !important;scroll-behavior:auto !important}}
 @media (max-width:768px){.block-container{padding-bottom:5rem !important}}
@@ -292,6 +298,25 @@ CSS = """
 .ui2-diag__row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid rgba(128,128,128,.2)}
 .ui2-diag__row--sub{padding-left:14px}
 .ui2-diag__group{font-size:.8rem;opacity:.75;padding:6px 0 0 0}
+/* ── R6-UI-S1 原生元件主題（明亮／暗色；只用 `data-testid`＋語意屬性，不依賴 emotion class；`.streamlit/config.toml` 不改） ──
+   `.streamlit/config.toml` 是舊 UI 與 UI2 共用的暗色底；明亮預設時，Streamlit 原生元件（expander／button／輸入／toggle／radio 圓點）要隨 `--ui2-*` 變數。 */
+.stApp [data-testid="stExpander"] details{background:var(--ui2-panel);border:1px solid var(--ui2-line);color:var(--ui2-fg)}
+.stApp [data-testid="stExpander"] summary,.stApp [data-testid="stExpander"] summary:hover,.stApp [data-testid="stExpander"] summary:focus,
+.stApp [data-testid="stExpander"] details[open]>summary{background:var(--ui2-panel) !important;color:var(--ui2-fg) !important}
+.stApp [data-testid="stExpander"] summary *{color:inherit !important}
+.stApp [data-testid="stExpander"] summary:focus-visible{outline:2px solid var(--ui2-link);outline-offset:-2px}
+.stApp [data-testid="stButton"] button,.stApp [data-testid="stDownloadButton"] button{background:var(--ui2-panel);color:var(--ui2-fg);border:1px solid var(--ui2-fg2)}
+.stApp [data-testid="stButton"] button:hover:not(:disabled){border-color:var(--ui2-link);color:var(--ui2-link)}
+.stApp [data-testid="stButton"] button:disabled{opacity:.75}
+.stApp [data-testid="stButton"] button *{color:inherit}
+.stApp input:not([type="radio"]):not([type="checkbox"]),.stApp textarea{background:var(--ui2-panel) !important;color:var(--ui2-fg) !important;caret-color:var(--ui2-fg)}
+.stApp [data-baseweb="input"],.stApp [data-baseweb="select"]>div,.stApp [data-baseweb="textarea"]{background:var(--ui2-panel) !important;border-color:var(--ui2-fg2) !important;color:var(--ui2-fg) !important}
+.stApp input::placeholder,.stApp textarea::placeholder{color:var(--ui2-fg2) !important;opacity:1}
+.stApp label:has(input[role="switch"])>div:not([data-testid="stWidgetLabel"]){background:var(--ui2-fg2) !important}
+.stApp label:has(input[role="switch"]:checked)>div:not([data-testid="stWidgetLabel"]){background:var(--ui2-link) !important}
+.stApp label:has(input[role="switch"])>div:not([data-testid="stWidgetLabel"])>div{background:var(--ui2-bg) !important}
+.stApp [role="radiogroup"] label:has(input[type="radio"]:not(:checked)) div:has(>div:empty){background:var(--ui2-panel) !important;border:2px solid var(--ui2-fg2) !important;box-sizing:border-box}
+.stApp [role="radiogroup"] label:has(input[type="radio"]:not(:checked)) div:has(>div:empty)>div:empty{background:transparent !important}   /* 未選圓點：原為暗色主題的深色實心點，明亮底看起來像「已選」 */
 /* A11Y-D3（GPT §B 三項最小修）：Streamlit 把 `<section data-testid="stMain" tabindex="0">` 做成第一個 Tab 停駐點，但無可見焦點框。
    ⚠ 例外聲明：本檔原則上不依賴 Streamlit 內部 class；此處僅用其穩定的 `data-testid`（實測（見 docs/DECISIONS.md A11Y 三項最小修）1.56.0 與 1.59.2 皆有 tabindex="0"）；
    無對應元素時此規則無害（不匹配）。本規則刻意放在檔尾、不在 DEC-146 導覽區段內（`test_w1_nav_css_does_not_depend_on_streamlit_internal_classes` 禁導覽 CSS 出現 stMain）。顏色重用既有 token（--ui2-nav-fg，定義於 :root）；offset -2px 使框畫在元素內側，不改版面。

@@ -456,7 +456,7 @@ def test_first_screen_margin_160_every_fake_scenario(mob, scenario):
     assert q4 and q4[0]["bottom"] <= 791 and q4[0]["top"] >= m["top_nav"]["chrome_bottom"] - 0.5, q4      # 主 CTA 在導覽之下、首屏內
 
 
-@pytest.mark.parametrize("w,h", [(390, 844), (360, 640), (320, 568), (740, 360), (1280, 900), (1440, 900)])
+@pytest.mark.parametrize("w,h", [(390, 844), (360, 640), (320, 568), (740, 360), (900, 700), (1024, 768), (1280, 900), (1440, 900)])   # R6-UI-S1：+900／1024（中寬桌機狀態列兩行）
 def test_no_page_horizontal_scroll_and_row1_not_clipped(browser, url, w, h):
     ui = Ui(browser, url, {"width": w, "height": h}, "", mobile=w <= 768)
     try:
@@ -744,3 +744,79 @@ def test_teeth_a11y_heading_semantics_removed(mob):
     assert check_headings(mob) == [], "production 應為綠"
     mob.pg.evaluate("""() => document.querySelectorAll('.ui2-pagetitle, .ui2-section-title').forEach(e => { e.removeAttribute('role'); e.removeAttribute('aria-level'); })""")
     assert check_headings(mob), "拔掉 role=heading／aria-level 後應被判紅"
+
+
+# ════════════════════════════════════════════════════════════════════
+# R6-UI-S1：Streamlit 原生元件在明亮／暗色的對比（<閾值＝0 才可上線；AI2 裁定限制③）
+# ════════════════════════════════════════════════════════════════════
+_NATIVE_JS = """() => {
+const parse=c=>{const m=c.match(/rgba?\\(([^)]+)\\)/);if(!m)return null;const p=m[1].split(/[ ,\\/]+/).filter(Boolean).map(Number);return {r:p[0],g:p[1],b:p[2],a:p.length>3?p[3]:1}};
+const over=(f,b)=>({r:f.r*f.a+b.r*(1-f.a),g:f.g*f.a+b.g*(1-f.a),b:f.b*f.a+b.b*(1-f.a),a:1});
+const lum=c=>{const f=v=>{v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)};return .2126*f(c.r)+.7152*f(c.g)+.0722*f(c.b)};
+const cr=(a,b)=>{const x=lum(a),y=lum(b);return Math.round((Math.max(x,y)+.05)/(Math.min(x,y)+.05)*100)/100};
+const bgOf=el=>{const ch=[];for(let e=el;e;e=e.parentElement){const c=parse(getComputedStyle(e).backgroundColor);if(c&&c.a>0){ch.push(c);if(c.a>=1)break}}let b={r:255,g:255,b:255,a:1};for(let i=ch.length-1;i>=0;i--)b=over(ch[i],b);return b};
+const out=[];const add=(name,need,fgc,bg)=>{const f=over(parse(fgc),bg);out.push({name,need,ratio:cr(f,bg)})};
+for(const l of document.querySelectorAll('label:has(input[role=switch])')){const tr=[...l.children].find(c=>c.tagName==='DIV'&&!c.dataset.testid);if(!tr)continue;
+  add('toggle-track',3,getComputedStyle(tr).backgroundColor,bgOf(l));if(tr.firstElementChild)add('toggle-thumb',3,getComputedStyle(tr.firstElementChild).backgroundColor,parse(getComputedStyle(tr).backgroundColor))}
+for(const b of document.querySelectorAll('[data-testid=stButton] button'))add('button-border',3,getComputedStyle(b).borderTopColor,bgOf(b.parentElement));
+for(const d of document.querySelectorAll('[data-testid=stExpander] summary'))add('expander-summary-text',4.5,getComputedStyle(d).color,bgOf(d));
+for(const i of document.querySelectorAll('input:not([type=radio]):not([type=checkbox])'))add('input-text',4.5,getComputedStyle(i).color,bgOf(i));
+for(const l of document.querySelectorAll('[role=radiogroup] label')){if(l.closest('.st-key-ui2_nav'))continue;const r=l.querySelector('div:has(>div:empty)');if(!r)continue;
+  const on=l.querySelector('input').checked;const c=getComputedStyle(r);const col=on?c.backgroundColor:c.borderTopColor;add('radio-ring-'+(on?'on':'off'),3,col,bgOf(l));
+  if(!on){const dot=r.querySelector(':scope>div:empty');if(dot&&parse(getComputedStyle(dot).backgroundColor).a>0)out.push({name:'radio-off-dot-filled',need:0,ratio:-1})}}
+return out}"""
+
+
+def check_native_widgets(ui: Ui) -> list[str]:
+    bad = []
+    for r in ui.pg.evaluate(_NATIVE_JS):
+        if r["ratio"] < r["need"]:
+            bad.append(f"{r['name']} 對比 {r['ratio']} < {r['need']}")
+    return bad
+
+
+@pytest.mark.parametrize("dark", [False, True], ids=["light", "dark"])
+def test_native_widgets_contrast_light_and_dark(desk_real, dark):
+    ui = desk_real
+    if dark:
+        ui.pg.locator(".st-key-ui2_dark label").first.click()
+        ui.pg.wait_for_timeout(600)
+    seen = set()
+    for label, pid in zip(PAGES, PAGE_IDS):
+        ui.click_page(label, pid)
+        for sm in ui.pg.locator("summary").all():          # 展開全部 expander（含開啟態／游標離開）
+            sm.click()
+            ui.pg.wait_for_timeout(200)
+        ui.pg.mouse.move(5, 500)
+        seen |= {r["name"] for r in ui.pg.evaluate(_NATIVE_JS)}
+        assert check_native_widgets(ui) == [], (dark, pid)
+    assert {"toggle-track", "toggle-thumb", "button-border", "expander-summary-text", "radio-ring-on", "radio-ring-off"} <= seen, seen
+
+
+@pytest.mark.parametrize("name,css", [
+    ("toggle 軌道回暗色主題色", 'html body .stApp label:has(input[role="switch"])>div:not([data-testid="stWidgetLabel"]){background:#f5f7fa !important}'),
+    ("按鈕框與底同色", '.stApp [data-testid="stButton"] button{border-color:#f5f7fa !important;background:#f5f7fa !important}'),
+    ("expander 標題字與底同色", 'html body .stApp [data-testid="stExpander"] summary:not(#z),html body .stApp [data-testid="stExpander"] summary:not(#z) *{color:#f5f7fa !important}'),
+    ("未選 radio 圓點填滿", 'html body .stApp [role="radiogroup"] label:has(input[type="radio"]:not(:checked)) div:has(>div:empty)>div:empty{background:#0e1117 !important}'),
+])
+def test_teeth_native_widgets_contrast(desk_real, name, css):
+    ui = desk_real
+    # 突變必須落在「該元件實際存在」的頁：逐頁找含該元件的頁（radio＝未選項、button、expander、toggle 皆全頁存在）
+    probe = {"toggle": "input[role=switch]", "按鈕": "[data-testid=stButton] button", "expander": "[data-testid=stExpander] summary",
+             "未選": "[role=radiogroup] label:not(.st-key-ui2_nav *) input[type=radio]:not(:checked)"}
+    sel = next(v for k, v in probe.items() if k in name)
+    for label, pid in zip(PAGES, PAGE_IDS):
+        ui.click_page(label, pid)
+        if ui.pg.locator(sel).count():
+            break
+    else:
+        raise AssertionError(f"沒有任何頁含 {sel}，無法做負向對照")
+    if "expander" in name:
+        ui.pg.locator("[data-testid=stExpander] summary").first.click()
+        ui.pg.wait_for_timeout(300)
+        ui.pg.mouse.move(5, 500)      # 游標離開，避免 :hover 規則權重蓋過突變
+        ui.pg.wait_for_timeout(200)
+    assert check_native_widgets(ui) == [], "production 應為綠"
+    _mutate(ui, css)
+    dbg = [r for r in ui.pg.evaluate(_NATIVE_JS) if "expander" in r["name"]]
+    assert check_native_widgets(ui), f"沒抓到：{name} {dbg}"
