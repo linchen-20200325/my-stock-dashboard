@@ -196,9 +196,12 @@ def test_strip_settings_block_turns_red_on_missing_duplicate_moved_and_tampered_
         "改原因句": [dataclasses.replace(s, fields=(s.fields[0], dataclasses.replace(s.fields[1], detail="已開放"))) if s is blk else s for s in secs],
     }
     for name, new in cases.items():
-        with pytest.raises((AssertionError, ValueError)):
+        caught = False
+        try:
             strip_settings_block(_with_sections(vm, new))
-            raise AssertionError(f"剔除器未攔下：{name}")
+        except (AssertionError, ValueError):
+            caught = True
+        assert caught, f"剔除器未攔下：{name}"
 
 
 def test_guard_bases_are_unchanged_values_only_the_added_block_is_stripped():
