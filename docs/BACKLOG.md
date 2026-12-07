@@ -3556,3 +3556,4 @@
 | ID | 內容 | 狀態 | owner | Gate／處置 |
 |---|---|---|---|---|
 | **M7-ASOF-LATENT** | #1380「發現 1」：台股快照**有值但 `as_of=None`** 時，📊 頁 status_text 由 `src/services/ui2/real_canonical.py::twii_card_spec`（約 L503）→ `src/services/ui2/vm_common.py::field_from_spec`（L82）判為 `FieldState.OK`、無 chip（`freshness_html` 仍畫「⬜ 資料日未提供」）；🗂 頁由 `item_state_of_spec`（L779 `as_of is None`）判 `S_MISSING`。**兩頁狀態語不一致**。D-M7-ASOF-REACH（#1199 c7468826280）：production producer **不可達**——`ok=True` 時 L3 以 index 末日補 `as_of`；`'NaT'` 被 `validate_twii_fact` 擋成 contract error；僅 fixture 可建（INFERENCE：未另行重跑 producer）。 | **Deferred**（**P3**；潛伏） | TBD | 恢復條件＝producer 契約變更使 `as_of` 可為空時才修（改 VM 狀態判定，屬工程修正；不涉投資語意、不改門檻公式）；不為本列單獨開工；本列不是授權 |
+| **R2-FOURAXIS-AXIS4-FULL** | 四軸④目前僅實作「各段有值比例」（O-1381 c7469084742 提醒）；R6 ④ 的**應讀／已讀／未讀／拒收**、批次、反證、版本期限**尚未實作**。射程標示由 B1 切片 `R2-FOURAXIS-AXIS4-SCOPE` 處理（本列不含）。 | **Deferred**（**P2**） | TBD | 恢復條件＝資料層能提供逐來源應讀／已讀清單；本列只登記，不是施工授權；出處 O-1381 c7469084742（AI2 轉述） |
