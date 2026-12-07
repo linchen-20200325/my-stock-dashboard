@@ -404,3 +404,11 @@
 <!-- ARCHIVE_VERBATIM:BEGIN src=docs/HANDOFF.md base=f6ada574 id=w5-handoff-l24 lines=23 sha256=68caf882a20222333c009449e7f4a6fd2ce8b79dabfa2ec688c03fadab471e10 -->
 - **待 GPT／本人**：**暗色持久記憶**（客戶核准 c7471280909 ③「明亮預設、可切換暗色並記憶」；#1406 現為 Streamlit session 內記憶、重新整理回明亮；GPT c7473634846：session 記憶可作 S1 中間切片，但**不算已滿足**刷新後偏好記憶、不得選 C 結案；A＝網址純 UI 偏好提案可先按既有安全範圍做設計差額〔不得從 URL 猜帳號／寫私資料〕，新增儲存／依賴／路由若觸具名 Gate 才送最小裁決；不授權新機制上線）；**Stage F**：GPT c7473634846 採 **B0 維持實際 caller HOLD**，不以僅 TWII 代完整母集；缺口／分母／合法來源沿原解阻；②③＋Stage F 合併裁示包（GPT）；`RIGHTS-TWSTHR-CHIP`（c7469951777；GPT c7470593539／c7471250225：不新增／擴大／外傳／升格；官方替代接入＝換來源 Gate〔本人〕）；`NSR-HOSTS`（c7469889761；GPT 判非必要、維持 NV）。**已核（FACT）**：具名守衛僅限 R6-UI S1–S3 直接相依的跟隨式更新（客戶 c7471691237：F=A，斷言強度不降、雙非作者驗收；導覽文案「📊 市場」「🎯 標的」「💼 持有」「👤 我的」「🗂 資料與設定」）；不放行任何原保留 Gate。**WAIT**：`DATACONTRACT-CHIPS-TTL-LABEL`（修法需改 95 個守衛 digest／還原鏈；責任 AI2→GPT）。**HOLD 不變**：#1311、#1313、#1237、#1307（見下方 Open PR 與 HOLD 行）。
 <!-- ARCHIVE_VERBATIM:END id=w5-handoff-l24 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=f6ada574 id=w6-rules-l981 lines=981 sha256=e4f975d878a1f87dd037af71ee966debeb473eb2f9146a064204aa7e91395482 -->
+- **V2 游標**（c7439246741）：基金 V2 雙軌游標限縮試行；股票維持既有游標／CORE／DEC-GATE／RECONCILE／WAKE 與靜默規則，**未擴用**，待基金試行驗證後另行確認。（有條件的未結義務：基金試行驗證後另行確認前，不擴用。）
+<!-- ARCHIVE_VERBATIM:END id=w6-rules-l981 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=f6ada574 id=w6-rules-l982 lines=982 sha256=c6b342aafb1157869e8a43e5b85bae4019a9027fa8aaeb2655cf10f0236520d3 -->
+- **兩件事分開讀（不互相證明）**：①基金 V2 雙軌游標的**舊限縮試行**（c7439246741；股票未擴用，待基金試行驗證後另行確認——上條原義不變）；②c7452801739（客戶 2026-12-06 核准「GPT 排程雙軌解阻取代制」，客戶原話「聽你的建議」）＝**股票獨立經客戶核准**的 GPT 執行機制，**不是**舊基金試行的 PASS，也不是自動擴用舊試行。原游標 c7414915167、RECONCILE 禁 WAKE、pending／last_wake 與具名 Gate 不變。
+<!-- ARCHIVE_VERBATIM:END id=w6-rules-l982 -->
