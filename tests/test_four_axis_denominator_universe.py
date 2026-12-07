@@ -251,3 +251,20 @@ class TestUnit:
 
     def test_exclusion_constants_distinct(self):
         assert len(set(U.EXCLUSION_REASONS)) == len(U.EXCLUSION_REASONS) == 8
+
+
+class TestRegistryIndexBoundary:
+    """R2 引用序號為 0-based：合法範圍 0..n_reg-1；index==n_reg 為越界（殺 `>=`→`>` 突變）。"""
+
+    @pytest.mark.parametrize("delta,in_range", [(-1, True), (0, False), (1, False)])
+    def test_boundary_around_n_reg(self, delta, in_range):
+        n_reg = len(REG)
+        idx = n_reg + delta
+        u = build_denominator_candidates(REG, [InventoryRow("R1", "r", (idx,))])
+        out = [x for x in u.exclusions
+               if x.kind == U.KIND_R2_REFERENCE and x.reason == U.EXCL_R2_REFERENCE_OUT_OF_RANGE]
+        cands = {c.registry_index for c in u.candidates}
+        if in_range:
+            assert out == [] and idx in cands
+        else:
+            assert [x.ref for x in out] == [f"R1#{idx}"] and idx not in cands
