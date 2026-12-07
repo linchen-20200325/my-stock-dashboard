@@ -13,6 +13,9 @@ Batch 3：標題／本文拆成可重用片段，供 📊 市場（今日結論�
 """
 from __future__ import annotations
 
+import dataclasses
+from collections.abc import Mapping
+
 from html import escape
 
 import streamlit as st
@@ -65,9 +68,19 @@ def is_shown_fold(page_id: str, section_id: str) -> bool:
     return (page_id, section_id) in SHOWN_FOLDS
 
 
-def section_l1_html(sec) -> str:
-    """一個 L1 區塊的 HTML（標題＋各欄位列）。供 `render_sections` 與需要自行安排位置的頁（📊 的 OneBrain）共用，內容一致。"""
-    rows = "".join(field_row_html(f, hide_label=_label_repeats_title(sec, f)) for f in sec.fields)
+def static_note_row_html(label: str, text: str) -> str:
+    """畫面層靜態說明列（R7-U1）：重用既有 `ui2-row` 版型（⛔ 新 CSS）；不帶狀態晶片、不是資料值（VM 欄位仍是 NOT_PROVIDED）。一律 escape。"""
+    return (f'<div class="ui2-row" data-axis="static_note" data-state="static_note">'
+            f'<div class="ui2-row__label">{escape(label)}</div>'
+            f'<div class="ui2-row__body"><span class="ui2-row__value">{escape(text)}</span></div></div>')
+
+
+def section_l1_html(sec, *, notes: "Mapping[tuple[str, str], str] | None" = None) -> str:
+    """一個 L1 區塊的 HTML（標題＋各欄位列）。供 `render_sections` 與需要自行安排位置的頁（📊 的 OneBrain）共用，內容一致。
+    `notes`：`(section_id, label)`→靜態說明句；命中的欄改畫 `static_note_row_html`（只影響畫面，不改 VM）。預設 None＝與先前逐字相同。"""
+    rows = "".join(
+        static_note_row_html(f.label, notes[(sec.section_id, f.label)]) if notes and (sec.section_id, f.label) in notes
+        else field_row_html(f, hide_label=_label_repeats_title(sec, f)) for f in sec.fields)
     return f'<div role="heading" aria-level="2" class="ui2-section-title">{escape(sec.title)}</div>' + rows
 
 
@@ -83,9 +96,13 @@ def render_page_bottom_slot(vm: PageVM) -> None:
         _md(f'<div class="ui2-m-onebrain" data-ui2-l1="onebrain">{section_l1_html(sec)}</div>')
 
 
-def render_sections(vm: PageVM, *, mode: str | None = None, extra=(), skip: frozenset[str] | set[str] = frozenset()) -> None:
+def render_sections(vm: PageVM, *, mode: str | None = None, extra=(), skip: frozenset[str] | set[str] = frozenset(),
+                    hide_fields: frozenset[tuple[str, str]] = frozenset(),
+                    field_notes: "Mapping[tuple[str, str], str] | None" = None) -> None:
     """L1 區塊直接畫；L2／L3 只畫 `SHOWN_FOLDS` 白名單內者（預設收合），其餘 evidence 不渲染（VM 不動，見檔頭）。
     `mode` 給定時只畫該模式（或與模式無關）的區塊（⛔ 同時完整展開）。
+    `hide_fields`：`(section_id, label)`——該 L1 區塊畫面層不畫這些欄（只影響「畫不畫」，不影響 VM；R7-U1：👤 的外觀／通知偏好改在 🗂）。
+    `field_notes`：`(section_id, label)`→靜態說明句，見 `section_l1_html`（R7-U1：🗂 的外觀偏好）。
     `skip`：呼叫端已自行安排位置畫過的 section_id（P2：📊 的 `onebrain` 上移）；只影響「在哪畫」，不影響 VM。"""
     for sec in (*vm.context.sections, *extra):
         if sec.section_id in skip:
@@ -93,7 +110,9 @@ def render_sections(vm: PageVM, *, mode: str | None = None, extra=(), skip: froz
         if mode is not None and sec.mode not in (None, mode):
             continue
         if sec.level == "L1":
-            _md(section_l1_html(sec))
+            if hide_fields:
+                sec = dataclasses.replace(sec, fields=tuple(f for f in sec.fields if (sec.section_id, f.label) not in hide_fields))
+            _md(section_l1_html(sec, notes=field_notes))
         elif is_shown_fold(vm.page_id, sec.section_id):
             rows = "".join(field_row_html(f, hide_label=_label_repeats_title(sec, f)) for f in sec.fields)
             with st.expander(sec.title, expanded=False):   # Streamlit 自帶展開箭頭；不再加文字「▸」（雙箭頭）

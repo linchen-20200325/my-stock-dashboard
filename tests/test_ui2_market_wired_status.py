@@ -461,6 +461,9 @@ def test_n9_other_four_pages_and_market_minus_the_block_are_bit_identical_to_bas
             vm = dataclasses.replace(vm, context=dataclasses.replace(
                 vm.context, sections=tuple(x for x in vm.context.sections if x.section_id != SEC_ID)))
         if p == P4_DATA:
+            # R7-U1（客戶裁示 X）：🗂 新增恰好一個 L1 `settings` 區塊；先驗證內容恰為預期再剔除，之後仍逐位等於未改的 base 基準。
+            from tests.fixtures.ui2_settings_block import strip_settings_block
+            vm = strip_settings_block(vm)
             # R6-UI-S2（客戶核准 c7471280909／c7471691237）：🗂 頁名改為「🗂 資料與設定」→ 該頁 VM 只有 `title` 欄跟著改。
             # 等價證明：把 title 還原成 base 舊值後，逐位雜湊仍須等於未改的 base 基準（不改任何基準值；其餘欄位一字不差）。
             assert vm.title == PAGE_LABELS[P4_DATA] == "🗂 資料與設定", vm.title
