@@ -506,3 +506,84 @@ user 沒指派、沒有實際 bug／測試錯誤 → **停手等指令**。
 <!-- ARCHIVE_VERBATIM:BEGIN src=docs/HANDOFF.md base=ed8ed105 id=w8-handoff-l30 lines=30 sha256=e9041e2a3dff921bcbacf3fce1ac0bfb943932f448c432cfeed5a784b22486f9 -->
 - **下一個唯一安全接手點**：重做 LIVE GitHub Verification Gate，再依 #1199 最新有效派工續行；C1 目前在做 #1428（REPL-4＋R7＋C-SYNC-1207D＋C-1428-FIX；文件取代專項，GPT c7473882310／c7477857810／c7480714433；R7 c7479212103），之後待命，恢復＝在途產品 PR（#1429／#1430／#1431 等）合併後 HANDOFF 取代同步；本檔不指定產品施工項。（本行改動前原文逐字存於 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w4-handoff-l30`，sha256 `cb35119a0fa335e72ae8f454c258f4d65a3cd23e060109663547f4abe694bf2a`）
 <!-- ARCHIVE_VERBATIM:END id=w8-handoff-l30 -->
+
+## 2026-12-07 追加搬入（C-P0-R2；base eac2e765）
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=eac2e765 id=w10-rules-l1642 lines=1642 sha256=a0a1f418d777eff01079845fa78a40ee4741af7f0ac5eaf4955bc44f9d28d242 -->
+**允許動工的觸發**:
+- ✅ user 主動要求新功能 / bug fix
+- ✅ 跑測試 / 使用時遇到實際錯誤
+- ✅ 既有功能維護(security / 依賴升級必要)
+<!-- ARCHIVE_VERBATIM:END id=w10-rules-l1642 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=eac2e765 id=w10-rules-l1647 lines=1647 sha256=7bea4d3eb21733fb12b620015412bfce48bc86064c600b5f6d76e25e39adee30 -->
+**標準 default 回應（單一現行讀法，取代舊「user 沒明確指派 → 停手等指令」與 2026-12-05 現行讀法）**：**沒有合法任務時才停手等指令**。「合法任務」僅限：(a) user 主動指派；(b) 客戶／GPT 已授權工作池內的 READY 項，及 AI2 依該池下達的派工（第 36 節、37.9）；(c) 實際 bug／測試錯誤觸發；(d) 必要維護（security／依賴升級）。已授權工作池與 AI2 派工**可續行，不必逐項再請示**；池內沒有合法任務才停手。BACKLOG／CLAUDE.md 待議標籤、未授權新工、巡邏型工作一律不是任務；上列五條禁止的提議模式與本節 Gate **不降低**。（舊句已取代，逐字存 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w8-rules-l1647`，sha256 `ebe2550a56a0ec261f811134fbfb5be0c5931eeef50d777ec3239e6975796433`）
+<!-- ARCHIVE_VERBATIM:END id=w10-rules-l1647 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=eac2e765 id=w10-rules-l801 lines=801 sha256=1906d8553cecf5fd471359ce4685afd9958403aca77484f4662cdf46bde2fc6f -->
+2. **五頁正式 Human UI 與優先順序**：正式主頁為 📊 市場、🎯 標的、💼 持股、👤 我的、🗂 資料（DEC-142／DEC-146：頂部五頁導覽；頁數上限已由 DEC-135 取代，不再是硬上限；再新增頁須獨立任務＋線框＋資料契約＋核准）。每頁優先順序：①狀態／結論 ②是否需注意／正式 Action State ③主要圖表 ④關鍵 evidence ⑤必要數字 ⑥簡短 source／as_of／limitation。（四問是資訊需求，不要求 DOM 逐字 1→2→3→4；DEC-127 不變。）
+<!-- ARCHIVE_VERBATIM:END id=w10-rules-l801 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=eac2e765 id=w10-rules-l802 lines=802 sha256=1c8cc7ab59c16f1d11217b64957199f9e58af14d0940e6c1884abe394adb6aaf -->
+3. **一般投資頁（📊 市場、🎯 標的、💼 持股、👤 我的）不得再顯示完整 L2／L3**：「為什麼」完整 evidence expander、指標完整清單、raw data、完整 provenance、engineering／provider diagnostic、raw JSON、debug dump、大量 Missing 清單、開發者資訊——若用途主要是 OneBrain input／Audit／engineering，從四個投資頁的 Human Presentation 移除。**「從 UI 移除」≠ 刪除資料**。**⛔ 不得因此刪**：adapter、canonical data、deterministic result、health result、provenance、source、as_of、retrieved_at、freshness、Missing／Stale／Unavailable、tests、RuleIDs、Risk Cap evidence、System Action evidence、Decision Context、未來 Decision Digest input、OneBrain 未來需要的 evidence。機制：只改 views 的 render policy，**不改** VM `sections`／canonical（見 Active Contract §8）。
+<!-- ARCHIVE_VERBATIM:END id=w10-rules-l802 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=eac2e765 id=w10-rules-l804 lines=804 sha256=3cb93d7e0c96d297756f61ddf79091704893da160186be5866179c989ec31678 -->
+5. **資料健康度與分層**：完整資料診斷集中至 🗂 資料頁·資料健康度（DEC-142 取代原 👤 我的承載；涵蓋台股大盤、國際市場、VIX、利率／殖利率／利差、DXY、PMI／景氣、市場廣度、產業、法人／籌碼／融資、個股價格、基本面、估值、持股／portfolio、Risk Cap inputs、System Action inputs、Sheet／settings、其他正式 canonical sources；🗂 頁真資料健康度欄位／分母／來源須各自 Gate，欠缺資料只能顯示誠實未接線／無法判定，DEC-146）。三層：**Level 1** 使用者可讀摘要（`✅ 正常`／`◷ 可能過期`／`◇ 資料未備`／`⛔ 來源不可用`／`⬜ 尚未接線`）；**Level 2** 來源／日期／provenance／freshness；**Level 3** developer diagnostics，預設收合。**⛔ 不得一般曝光**：API key、secret、env var 名、raw exception、traceback、module path、credential detail、internal stack。**Active（DEC-130，客戶 (15)(a) 有條件同意）**：Level 1 符號僅為資料健康度面的**別名**，**只有四個對映 Data State**（`✅`→OK、`◷`→Stale、`◇`→Missing、`⛔`→Unavailable）；**Data State 仍只有五態（OK／Missing／Stale／Unavailable／Not Evaluated），不得新增第六態，Not Evaluated 保留原有正式語意（另以既有字樣呈現，不併入 `⬜`）**；**`⬜ 尚未接線` 不是 Data State，屬 Capability／Implementation Availability 軸，⛔ 映射成 Not Evaluated／Missing／Unavailable／任何第六態**；同一列同時需要兩者時**必須拆成不同欄位**（`狀態(Data State)`／`接線(Capability)`），⛔ 混成單一 status。不改全站 DEC-124／Freeze §5 字樣與其 guard；`⛔` 在該面以「來源不可用」為準、**不外溢**（Freeze §5.3 舊義不變）。稽核面（Audit／Digest Viewer／Rule Registry）保留在 👤、**預設收合、不搶主 UI**；🎯 的選股條件／查看全部候選／CSV／查看此檔為使用者功能，須維持精簡（選股條件只顯示人類可讀版本、完整 rule detail 不上主頁、全部候選／CSV 次層、不得做成資料牆）。
+<!-- ARCHIVE_VERBATIM:END id=w10-rules-l804 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=eac2e765 id=w10-rules-l808 lines=808 sha256=85c2f43b38908f32ad452dc76662c1392a2b92a4d6c6a1f2a660d20d77b79d4d -->
+9. **桌機 Account Area 與導覽（客戶 (14)，DEC-129；導覽版型由 DEC-142／DEC-146 取代）**：Account Area＝compact Login／Auth Status，現行置於頂部導覽（第一列 Active Sheet／右上帳號、第二列五頁，手機可橫向捲動（ChatGPT 設計解讀，非客戶逐字；DEC-146）；原桌機左側 Navigation Rail 與手機 ☰ Drawer 不再作新版正式呈現）；未登入「登入」＋「⬜ 尚未登入」，已登入「✅ 已登入」＋必要使用者識別＋登出入口；不算主頁、不增主導航項、⛔ 顯示 secret／credential、⛔ 從 URL／query 猜登入狀態；Authentication State 必須來自正式 auth contract（`ui2_account` 帳戶場景只是開發面 FAKE）。auth 架構本體屬 Opus 5.5＋High Gate。
+<!-- ARCHIVE_VERBATIM:END id=w10-rules-l808 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=eac2e765 id=w10-rules-l811 lines=811 sha256=b335871f4f958f7d62a467b9a7e609e899aa2103cc412856b59942bac7849a17 -->
+- 📌 **2026-12-06 R6 對映註記（DEC-236；本節舊文保留，不改；產品目標改讀，不是施工授權）**：(1) 第 2 點頁名「💼 持股」「🗂 資料」→目標「💼 持有」「🗂 資料與設定」（程式識別碼是否更名＝未定）；(2) 第 3 點「一般投資頁（📊 市場、🎯 標的、💼 持股、👤 我的）」之完整 L2／L3 不顯示原則不變；(3) 第 5 點完整資料診斷落點：「🗂 資料頁·資料健康度」→「資料與設定」**唯一**全站完整健康（DEC-142 已取代 👤 我的承載；DEC-236 另取代 DEC-177 的「完整資料健康度仍在 👤 我的」取向），各頁僅留數值旁必要來源／日期／缺值與健康入口；分層沿用 Level 1／2／3，新增**四軸**（取得完整度／正確性／新鮮度／OneBrain 分析完整度，加法於 Data State／Capability 兩軸，兩軸既有契約保留；「衝突」「未核權利」若需新列舉須過 DEC-124／FieldVM Gate）；(4) 第 7 點 OneBrain 位置：各投資頁主功能下方單一頁級分析（桌機頁底全寬），資料與設定頁**不呼叫投資 AI**；完整 Decision Digest 讀取原則不變；(5) 第 9 點導覽：桌機固定左導覽五頁、手機上方五格（取代頂部兩列／橫滑目標）；登入／Account Area 版型依其後修訂契約；(6) 第 5 點「稽核面（Audit／Digest Viewer／Rule Registry）保留在 👤」（GOV-B3-D8 audit-surface 子點）：**完整資料健康只在「資料與設定」**（DEC-236；不再掛 👤 我的）；稽核面本身（Audit／Digest Viewer／Rule Registry）的新落點 R6 未寫＝**未定（NV）**，本註記不移動它、舊文保留。以上皆須經原 amendment 程序與具名 Gate；舊 tests／guards 動到被釘文字時，同 PR 以標註方式修守衛、不得放寬。
+<!-- ARCHIVE_VERBATIM:END id=w10-rules-l811 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=eac2e765 id=w10-rules-l1000 lines=1000 sha256=88c2b5f057561cdbc9378e277adb19a18eace2ac301bea8a1131ca0054aed0b6 -->
+- **自主**（c7431817051、c7439063434）：AI2 在原授權內閉環解阻，已答不重問等查重規則見 36.14「查重先於索取」；`GPT_NEEDED`／`CUSTOMER_NEEDED` 舊標籤只用於定位，局部 HOLD 不擋其他 READY；具名保留 Gate 不降。**問題路由**（客戶核准 c7469103078）：一般工程／CI／測試／派工／原授權修正歸 AI2；規範矛盾、產品方向／驗收、原保留裁決歸 GPT；G 只做權利證據核證、不自行放行；具名本人 Gate／不可替代操作由 AI2→GPT 集中最小差額交本人；已答查原文直接承接、不再問。**等待分流**：區分等 AI2／GPT／本人／QA・CI・依賴／平台・證據；每筆保留原 ID、真正責任人、精確問題與證據、可獨立續行範圍、恢復點；GPT 只在原保留範圍裁決，不成逐 PR 必等批准。（具名保留 Gate 表見本檔第 4 節。）
+<!-- ARCHIVE_VERBATIM:END id=w10-rules-l1000 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=eac2e765 id=w10-rules-l97 lines=95 sha256=f1d6f7416a6ebe297320647d1ee022ff89beeacecf3327387e3ae2eba04aa3ff -->
+7. **限定**：只在已指派或已核准範圍巡航（「已指派」含客戶／GPT 已授權工作池內的 READY 項與 AI2 派工，定義見 39.1 default 回應；DEC-002、DEC-006、DEC-015）（逐字舊句存 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w8-rules-l97`，sha256 `bd4a464ee31aa67f984616ce4ade7b43036de02b7bfa8615ba3f4c714140c622`）；擴大的是「不必問客戶」、不是「不必派工」（DEC-001；衝突以第 37.9 節為準）；本批外新發現只登記、不夾帶（第 12 節）。
+<!-- ARCHIVE_VERBATIM:END id=w10-rules-l97 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=eac2e765 id=w10-rules-l965 lines=975 sha256=e719e39fd2daeb833ca6e842edcaf58d861bc65919e7384a8cb96427b36a37ed -->
+- **產品交付優先**（c7437441352）：派工與排序以 New UI2 五頁、OneBrain 四 Lens、M1–M7、合法真資料、正式 Cloud 的實際交付為第一優先；局部 HOLD 不凍結其他合法 READY。
+<!-- ARCHIVE_VERBATIM:END id=w10-rules-l965 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=eac2e765 id=w10-rules-l840 lines=840 sha256=b36ff78ff3e0459b29953b0b3208ab6d250578505fe85bc0f5d8160a2064e992 -->
+- **仍須停止並請使用者裁示**：新 Layout／欄位／動線、付費、權限、不可逆操作、新資料來源／公式／Risk Cap／OneBrain 正式行為、文件無法證明已核准的範圍（現行 c7431817051：先查已答與原核准藍圖，有疑義局部 HOLD、其他 READY 續行，上拋途徑 AI2→GPT→客戶）；#1038 PIT 阻塞見 BACKLOG `NUI2-PIT-1038-BLOCK`。
+<!-- ARCHIVE_VERBATIM:END id=w10-rules-l840 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=eac2e765 id=w10-rules-l827 lines=837 sha256=7eb6bc8edc6bfe555c0d090e636d798cda95598aff0070efd950d6eedd1716cb -->
+- **其餘第 31 節仍有效**；DEC-001、DEC-004、DEC-009、第 10 節（原 `PROCESS.md` §4）、第 37 節（原 `CLAUDE.md` §-2）不受影響。
+<!-- ARCHIVE_VERBATIM:END id=w10-rules-l827 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=eac2e765 id=w10-rules-l967 lines=976 sha256=84031ef405887277292b7f30c74d13e9276bf6685ceb55856edf88b86f6c4a24 -->
+- **GPT 產品方向驗收**（c7438873523）：GPT 對 New UI2 五頁、OneBrain 四 Lens、Real Data First、正式 Cloud 主動做產品方向驗收；不取代非作者 O 或原具名獨立／真值／權利／金融語意／Cloud／merge Gate，不新增逐 PR 必等批准。
+<!-- ARCHIVE_VERBATIM:END id=w10-rules-l967 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=PROJECT_RULES.md base=eac2e765 id=w10-rules-l1053 lines=1063 sha256=8ed3d2e46680a63a2ee0b1b3fca370f2eb87e3bb9d43c90fb50aa6bfb9c0d6d5 -->
+- **並行與隔離**：唯讀探索可拆分並共享 API Context Cache。AI2 依已授權工作池重算獨立 READY，最多五條獨立產品實作線（c7439336751，取代原三線數字，其餘條件不變；唯讀研究／CI 監看／非作者 QA 不占線，寫入型工作一律納入 AI2 容量管理；五線動態平行與動態支援池（依 c7469103078）本文見本檔第 36.6／36.7 節），每個寫入範圍僅一名具名唯一 writer、依原授權寫入，隔離檔界，具名特例從其原件；同一條線／同一 PR 內寫入仍序列化、一次一檔，共用副作用逐步驗證。等待 CI、QA 或 merge 的依賴只約束該線。[平行施工原裁示](https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7426940726)
+<!-- ARCHIVE_VERBATIM:END id=w10-rules-l1053 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=.claude/agents/stock-ui-ux.md base=eac2e765 id=w10-agent-ux-l22 lines=22 sha256=0c7c276628f3ed9071e4a6c477fc955a3920a2ae4e617276bddbe9e327864751 -->
+UI 設計、五頁契約、手機首屏（四問＋主 CTA）、互動一致性、Old UI First 功能對照、390／1280／1440 驗收（R6；DEC-236）。
+<!-- ARCHIVE_VERBATIM:END id=w10-agent-ux-l22 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=.claude/agents/stock-ui-ux.md base=eac2e765 id=w10-agent-ux-l33 lines=33 sha256=a6004264fbf70da5ed48252baae0fc6590774e636d13237e700c0083d06132d2 -->
+- 把資料健康四軸（取得完整度／正確性／新鮮度／OneBrain 分析完整度；DEC-236）合併成單一燈號或分數、把取數成功當資料可用或已分析；在「資料與設定」頁加入投資 AI；
+<!-- ARCHIVE_VERBATIM:END id=w10-agent-ux-l33 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=.claude/agents/stock-ui-ux.md base=eac2e765 id=w10-agent-ux-l38 lines=38 sha256=b556239b91e7f2ae28a993a3ad0e0149ef43df7ec2a385e1d300e69d9d0f14d1 -->
+- UI 差異（現況 vs 已核准規格）、改善範圍、390／1280／1440 驗收項、回歸測試清單、風險。驗收須測**缺漏、過期、錯誤、截斷、跨頁一致性、恢復**（R6；缺一項標 NOT VERIFIED，不得宣稱整體可靠）。
+<!-- ARCHIVE_VERBATIM:END id=w10-agent-ux-l38 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=.claude/agents/stock-data-integrity.md base=eac2e765 id=w10-agent-di-l32 lines=32 sha256=11330236c2a9de69194cd26badf7bdf0b2650116be08de8261bb01958e4825ad -->
+- 把資料健康壓成單一結論：**四軸**（取得完整度／正確性／新鮮度／OneBrain 分析完整度；R6、DEC-236）與缺值／過期／衝突／未核權利／未接線／未評估須分列；取數成功≠資料可用≠已分析；
+<!-- ARCHIVE_VERBATIM:END id=w10-agent-di-l32 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=.claude/agents/stock-independent-qa.md base=eac2e765 id=w10-agent-qa-l49 lines=49 sha256=885e428e08393d890099b025e8688c9e1f388b1bf6907aa44fff969688328469 -->
+- 涉及 UI／資料健康的驗收口徑須測**缺漏、過期、錯誤、截斷、跨頁一致性、恢復**，並以四軸（取得完整度／正確性／新鮮度／OneBrain 分析完整度）分列（R6、DEC-236）；完整必要資料未具備不得判整體可靠；未測項標 NOT VERIFIED。
+<!-- ARCHIVE_VERBATIM:END id=w10-agent-qa-l49 -->
