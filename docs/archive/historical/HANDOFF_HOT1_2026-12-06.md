@@ -901,3 +901,7 @@ Effort：Low / Medium / High
 <!-- ARCHIVE_VERBATIM:BEGIN src=docs/BACKLOG.md base=fe03bcc3 id=w16-bl-d1 lines=3296 sha256=9bb508e2c6d5e5c3e6ac2483d93ccf1e5cf251dc570f269bbeeb776bda0be8e2 -->
 #### D.1 R6 差額與現有守衛對映（2026-12-06｜STK-R6-INTEG｜只追加；沿用 M1–M7 編號；不改上表定義）
 <!-- ARCHIVE_VERBATIM:END id=w16-bl-d1 -->
+
+<!-- ARCHIVE_VERBATIM:BEGIN src=docs/vnext/NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md base=fe03bcc3 id=w16-ac-l3 lines=3 sha256=e50c46689233a3139ff5b8ca24474d784d5a3fcd077d5288b1918d6f1d1c9647 -->
+> 📌 **現行讀法（C-P0-R3 取代式整併）**：現行產品目標與五頁布局／🗂資料與設定頁／導覽＝R7（`docs/vnext/NEWUI2_CURRENT_TARGET_R7_2026-12-07.md` §2、§3）。本檔仍有效者為 Presentation Compression≠Information Loss、Missing、Risk Cap、Evidence/Digest 等語意（依 DEC-128；與其他文件衝突時以本文件與 DEC-128 為準，R7 另有規定者除外）；本檔下方四頁硬上限、Drawer、rail、👤我的承載完整資料健康度、手機底部四格等條文僅作歷史／安全回歸基線，**不可作新施工指令**，亦不得依舊 L2／L3 expander 條文施工。🗂資料頁、Cloud、正式 Auth／Sheet／來源、OneBrain、完整 C1～C7 驗收的現況以 HANDOFF／PROJECT_STATE 為準，不因本檔而視為通過。（舊行逐字存 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w15-ac-l3`，sha256 `345f529f6cccd0eeffb2de7a4cf990b185d17ca0c9e83124655dde6498db88c9`）
+<!-- ARCHIVE_VERBATIM:END id=w16-ac-l3 -->
