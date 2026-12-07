@@ -610,18 +610,48 @@ ALLOWED_UI2_WRITES = frozenset({"ui2_page", "ui2_feed", "ui2_target_mode", "ui2_
 ALLOWED_UI2_STATE_KEYS = ALLOWED_UI2_WRITES | {"ui2_diag_run", "ui2_diag_report"}
 
 
+class _WriteLog(list):
+    """`(方法, key)` 紀錄（既有形狀不變）＋ `.values`：與之一一對應的 `(key, 寫入值)`（R7 更嚴守衛需驗值；刪除類寫入值為 None）。"""
+
+    def __init__(self):
+        super().__init__()
+        self.values: list[tuple[str, object]] = []
+
+    def clear(self) -> None:          # 兩份紀錄必須同步清空（否則 zip 對位錯開）
+        super().clear()
+        self.values.clear()
+
+
 @pytest.fixture
 def session_write_log(monkeypatch):
     from streamlit.runtime.state.session_state_proxy import SessionStateProxy
-    log: list[tuple[str, str]] = []
+    log = _WriteLog()
     for meth in ("__setitem__", "__delitem__", "__setattr__", "__delattr__"):
         orig = getattr(SessionStateProxy, meth)
 
         def rec(self, key, *a, _orig=orig, _m=meth):
             log.append((_m, str(key)))
+            log.values.append((str(key), a[0] if a else None))
             return _orig(self, key, *a)
         monkeypatch.setattr(SessionStateProxy, meth, rec)
     return log
+
+
+def unapproved_session_writes(log) -> list:
+    """R7-RETURN-FILTER（客戶核准 #1199 c7480537551 ②；取代原本的 `session_write_log == []`，是它的**更嚴等價**）：
+    「Real 模式期間的寫入」只能是客戶核准的**四把具名保留鍵**（`ui2_ret_origin`／`ui2_keep_kbar_days`／`ui2_keep_target_mode`／`ui2_keep_lookup_text`），
+    且只能是 `__setitem__`、**每個寫入值**必須通過該鍵各自的白名單（頁 id／`KBAR_DAY_OPTIONS`／模式枚舉／代號格式）。
+    回傳違規清單；空＝合規。⛔ 前綴放行（`ui2_keep_*` 以外、或同前綴的第五把鍵）一律列為違規。"""
+    from shared.ui2_contract.pages import MODE_CURATED, MODE_LOOKUP
+    from shared.ui2_contract.return_keep import KEEP_KEYS, validate_keep_value
+    from src.ui2.views.market import KBAR_DAY_OPTIONS
+    bad: list = []
+    for (meth, key), (_k, value) in zip(log, log.values, strict=True):
+        if meth != "__setitem__" or key not in KEEP_KEYS:
+            bad.append((meth, key))
+        elif not validate_keep_value(key, value, kbar_options=KBAR_DAY_OPTIONS, mode_ids=(MODE_CURATED, MODE_LOOKUP)):
+            bad.append((meth, key, "illegal value"))
+    return bad
 
 
 def _at(dev: bool = False, fake: bool = False):
@@ -647,8 +677,8 @@ def test_runtime_real_mode_writes_no_session_state_beyond_listed_ui2_keys(sessio
         if p == P4_TARGET:                                   # 標的頁再切『即時查一檔』（widget 狀態，不經 proxy）
             at.radio(key="ui2_target_mode").set_value("lookup").run(timeout=60)
             assert not at.exception
-    assert session_write_log == [], f"Real 模式期間出現 session 寫入：{session_write_log}"
-    assert set(at.session_state.filtered_state) <= ALLOWED_UI2_STATE_KEYS
+    assert unapproved_session_writes(session_write_log) == [], f"Real 模式期間出現未核准的 session 寫入：{session_write_log}"
+    assert set(at.session_state.filtered_state) <= ALLOWED_UI2_STATE_KEYS | set(__import__("shared.ui2_contract.return_keep", fromlist=["KEEP_KEYS"]).KEEP_KEYS)
 
 
 def test_runtime_recorder_has_teeth(session_write_log):
