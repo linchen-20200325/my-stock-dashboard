@@ -3,14 +3,14 @@
   "tool": "tests/ui2_viewport/measure_viewport.py",
   "feed": "real",
   "evidence_kind": "product: Real-data Preview",
-  "git_sha": "5a01f64b6f544e2fbefe5ec84e3dacc5a0185c75",
-  "source_hash": "6be359834b8206424090014fd62f2111a3b98bb3218e2898ad8cbdb5bba807ef",
-  "generated_at": "2026-12-07T05:18:51+00:00",
+  "git_sha": "57e2fbbb9c803f58c1b64c96d8beb94f858e37c7",
+  "source_hash": "159c5e1c08395cce9af1fe44aeff93d59f631da79d52404e87bf7e90118e89fb",
+  "generated_at": "2026-12-07T06:46:51+00:00",
   "playwright_version": "1.65.3",
   "chromium_version": "158.0.8127.36",
   "external_requests": {
    "count": 0,
-   "total_requests": 222,
+   "total_requests": 231,
    "hosts": [],
    "allowed_hosts": [
     "127.0.0.1",
@@ -51,7 +51,7 @@
    },
    {
     "id": "first_screen_above_nav",
-    "rule": "（DEC-146 頂部兩列導覽；取代舊『不與 ☰ 相交／桌機不入左 rail』）第一屏元素：手機底緣 ≤ 底部保留線（844 − 53 = 791）；手機與桌機頂緣 ≥ 頂部導覽底緣（不被固定在頂端的兩列導覽遮住）；主 CTA（q4）因此必在導覽之下、首屏之內＝可操作。",
+    "rule": "（R6-UI-S1；沿用 DEC-146 的判定意圖）第一屏元素：手機底緣 ≤ 底部保留線（844 − 53 = 791）；手機與桌機頂緣 ≥ 頂部固定列底緣（手機＝狀態列＋五格導覽；桌機＝狀態列；左欄另由 nav_fixed_five_top 判內容左緣）；主 CTA（q4）因此必在固定列之下、首屏之內＝可操作。",
     "source": "Wireframes §0.4（W-1）／Freeze §16；DEC-134（底部保留帶）；DEC-146（頂部兩列）"
    },
    {
@@ -61,8 +61,8 @@
    },
    {
     "id": "nav_fixed_five_top",
-    "rule": "（DEC-146；取代舊 nav_fixed_four）導覽恰 5 項（📊 市場／🎯 標的／💼 持股／👤 我的／🗂 資料）；全 DOM 恰 1 個頁面 radiogroup；恰一項為當前頁。手機與桌機同一份 DOM：fixed 於視窗頂端（top≈0、left≈0、寬＝視窗寬）、五項同一列、觸控目標高 ≥44px、⛔ ☰／遮罩／Drawer／左 rail／視窗底部固定主導覽。桌機＝五項全可見、無需捲動；手機＝第二列在自身容器內橫向捲動（overflow-x:auto/scroll），捲到最右後第 5 項（🗂 資料）完整進入視窗。",
-    "source": "DEC-146（客戶核准頂部兩列五頁）；Wireframes §0.4／§7 W-1；NEWUI2_TOP_FIVE_APPROVED_VISUAL_AND_SAFETY_GATE §2／§4"
+    "rule": "（R6-UI-S1；取代 DEC-146 頂部兩列）導覽恰 5 項（頁名字面沿用現行 PAGE_LABELS；S2 才改名）；全 DOM 恰 1 個頁面 radiogroup；恰一項為當前頁；觸控目標高 ≥44px；⛔ ☰／遮罩／Drawer／視窗底部固定主導覽。桌機＝左側固定導覽（頂／左／底貼齊視窗、寬 200 或收合 64）、五項同一直欄全可見、內容左緣不被左欄遮住、狀態列緊接左欄右側頂端；手機＝狀態列在最上、五格導覽緊接其下貼齊左右、等寬同一列、**無橫向捲動**（overflow-x 非 auto/scroll、scrollWidth≤clientWidth、五格全在視窗內；320px 可用）。",
+    "source": "客戶核准 #1199 c7471280909（①左側固定可收合導覽、②手機五格無橫捲 320px）＋c7471691237（F=A 跟隨式守衛更新）；Active Contract §14；取代 DEC-146"
    },
    {
     "id": "nav_current_marked_not_by_color_only",
@@ -254,11 +254,11 @@
     }
    ],
    "nav": {
-    "top": 0,
+    "top": 40,
     "bottom": 85,
     "left": 0,
     "right": 390,
-    "height": 85,
+    "height": 45,
     "width": 390,
     "position": "fixed",
     "visibility": "visible",
@@ -275,27 +275,40 @@
     "page_radiogroups": 1,
     "bottom_fixed_navs": 0,
     "group": {
-     "overflow_x": "auto",
+     "overflow_x": "hidden",
      "scroll_w": 390,
      "client_w": 390,
+     "scroll_h": 44,
+     "client_h": 44,
      "last_right": 390,
-     "last_left_after_scroll": 316.234375,
+     "last_left_after_scroll": 312,
      "last_right_after_scroll": 390
     },
     "drawer_dom": 0,
-    "rail_padding": false
+    "rail_padding": false,
+    "status": {
+     "top": 0,
+     "bottom": 40,
+     "left": 0,
+     "right": 390,
+     "height": 40,
+     "width": 390
+    },
+    "chrome_bottom": 85,
+    "content_left": 14.4,
+    "status_bottom_fixed": true
    },
    "banner_box": {
     "height": 14.390625,
     "lineHeight": 14.4,
     "fontSize": 12,
-    "top": 3.515625,
-    "bottom": 17.90625,
+    "top": 3.015625,
+    "bottom": 17.40625,
     "left": 12,
     "right": 264.21875,
     "clipped": false,
-    "row_top": 0,
-    "row_bottom": 40
+    "row_top": -0.5,
+    "row_bottom": 39.5
    },
    "hscroll": {
     "doc": {
@@ -312,7 +325,7 @@
    "title": {
     "top": 132.8,
     "bottom": 157.8,
-    "banner_bottom": 17.9,
+    "banner_bottom": 17.4,
     "qa_top": 173.8
    },
    "last_content_bottom": 764.2,
@@ -615,7 +628,7 @@
     }
    ],
    "nav": {
-    "top": 0,
+    "top": 40,
     "bottom": 85,
     "position": "fixed"
    },
@@ -706,11 +719,11 @@
     }
    ],
    "nav": {
-    "top": 0,
+    "top": 40,
     "bottom": 85,
     "left": 0,
     "right": 390,
-    "height": 85,
+    "height": 45,
     "width": 390,
     "position": "fixed",
     "visibility": "visible",
@@ -727,27 +740,40 @@
     "page_radiogroups": 1,
     "bottom_fixed_navs": 0,
     "group": {
-     "overflow_x": "auto",
+     "overflow_x": "hidden",
      "scroll_w": 390,
      "client_w": 390,
+     "scroll_h": 44,
+     "client_h": 44,
      "last_right": 390,
-     "last_left_after_scroll": 316.234375,
+     "last_left_after_scroll": 312,
      "last_right_after_scroll": 390
     },
     "drawer_dom": 0,
-    "rail_padding": false
+    "rail_padding": false,
+    "status": {
+     "top": 0,
+     "bottom": 40,
+     "left": 0,
+     "right": 390,
+     "height": 40,
+     "width": 390
+    },
+    "chrome_bottom": 85,
+    "content_left": 14.4,
+    "status_bottom_fixed": true
    },
    "banner_box": {
     "height": 14.390625,
     "lineHeight": 14.4,
     "fontSize": 12,
-    "top": 3.515625,
-    "bottom": 17.90625,
+    "top": 3.015625,
+    "bottom": 17.40625,
     "left": 12,
     "right": 264.21875,
     "clipped": false,
-    "row_top": 0,
-    "row_bottom": 40
+    "row_top": -0.5,
+    "row_bottom": 39.5
    },
    "hscroll": {
     "doc": {
@@ -764,7 +790,7 @@
    "title": {
     "top": 132.8,
     "bottom": 157.8,
-    "banner_bottom": 17.9,
+    "banner_bottom": 17.4,
     "qa_top": 324.0
    },
    "last_content_bottom": 707.6,
@@ -907,11 +933,11 @@
     }
    ],
    "nav": {
-    "top": 0,
+    "top": 40,
     "bottom": 85,
     "left": 0,
     "right": 390,
-    "height": 85,
+    "height": 45,
     "width": 390,
     "position": "fixed",
     "visibility": "visible",
@@ -928,27 +954,40 @@
     "page_radiogroups": 1,
     "bottom_fixed_navs": 0,
     "group": {
-     "overflow_x": "auto",
+     "overflow_x": "hidden",
      "scroll_w": 390,
      "client_w": 390,
+     "scroll_h": 44,
+     "client_h": 44,
      "last_right": 390,
-     "last_left_after_scroll": 316.234375,
+     "last_left_after_scroll": 312,
      "last_right_after_scroll": 390
     },
     "drawer_dom": 0,
-    "rail_padding": false
+    "rail_padding": false,
+    "status": {
+     "top": 0,
+     "bottom": 40,
+     "left": 0,
+     "right": 390,
+     "height": 40,
+     "width": 390
+    },
+    "chrome_bottom": 85,
+    "content_left": 14.4,
+    "status_bottom_fixed": true
    },
    "banner_box": {
     "height": 14.390625,
     "lineHeight": 14.4,
     "fontSize": 12,
-    "top": 3.515625,
-    "bottom": 17.90625,
+    "top": 3.015625,
+    "bottom": 17.40625,
     "left": 12,
     "right": 264.21875,
     "clipped": false,
-    "row_top": 0,
-    "row_bottom": 40
+    "row_top": -0.5,
+    "row_bottom": 39.5
    },
    "hscroll": {
     "doc": {
@@ -965,7 +1004,7 @@
    "title": {
     "top": 132.8,
     "bottom": 157.8,
-    "banner_bottom": 17.9,
+    "banner_bottom": 17.4,
     "qa_top": 324.0
    },
    "last_content_bottom": 653.1,
@@ -1093,11 +1132,11 @@
     }
    ],
    "nav": {
-    "top": 0,
+    "top": 40,
     "bottom": 85,
     "left": 0,
     "right": 390,
-    "height": 85,
+    "height": 45,
     "width": 390,
     "position": "fixed",
     "visibility": "visible",
@@ -1114,27 +1153,40 @@
     "page_radiogroups": 1,
     "bottom_fixed_navs": 0,
     "group": {
-     "overflow_x": "auto",
+     "overflow_x": "hidden",
      "scroll_w": 390,
      "client_w": 390,
+     "scroll_h": 44,
+     "client_h": 44,
      "last_right": 390,
-     "last_left_after_scroll": 316.234375,
+     "last_left_after_scroll": 312,
      "last_right_after_scroll": 390
     },
     "drawer_dom": 0,
-    "rail_padding": false
+    "rail_padding": false,
+    "status": {
+     "top": 0,
+     "bottom": 40,
+     "left": 0,
+     "right": 390,
+     "height": 40,
+     "width": 390
+    },
+    "chrome_bottom": 85,
+    "content_left": 14.4,
+    "status_bottom_fixed": true
    },
    "banner_box": {
     "height": 14.390625,
     "lineHeight": 14.4,
     "fontSize": 12,
-    "top": 3.515625,
-    "bottom": 17.90625,
+    "top": 3.015625,
+    "bottom": 17.40625,
     "left": 12,
     "right": 264.21875,
     "clipped": false,
-    "row_top": 0,
-    "row_bottom": 40
+    "row_top": -0.5,
+    "row_bottom": 39.5
    },
    "hscroll": {
     "doc": {
@@ -1151,7 +1203,7 @@
    "title": {
     "top": 132.8,
     "bottom": 157.8,
-    "banner_bottom": 17.9,
+    "banner_bottom": 17.4,
     "qa_top": 224.5
    },
    "last_content_bottom": 764.2,
@@ -1360,11 +1412,11 @@
     }
    ],
    "nav": {
-    "top": 0,
+    "top": 40,
     "bottom": 85,
     "left": 0,
     "right": 390,
-    "height": 85,
+    "height": 45,
     "width": 390,
     "position": "fixed",
     "visibility": "visible",
@@ -1381,27 +1433,40 @@
     "page_radiogroups": 1,
     "bottom_fixed_navs": 0,
     "group": {
-     "overflow_x": "auto",
+     "overflow_x": "hidden",
      "scroll_w": 390,
      "client_w": 390,
+     "scroll_h": 44,
+     "client_h": 44,
      "last_right": 390,
-     "last_left_after_scroll": 316.234375,
+     "last_left_after_scroll": 312,
      "last_right_after_scroll": 390
     },
     "drawer_dom": 0,
-    "rail_padding": false
+    "rail_padding": false,
+    "status": {
+     "top": 0,
+     "bottom": 40,
+     "left": 0,
+     "right": 390,
+     "height": 40,
+     "width": 390
+    },
+    "chrome_bottom": 85,
+    "content_left": 14.4,
+    "status_bottom_fixed": true
    },
    "banner_box": {
     "height": 14.390625,
     "lineHeight": 14.4,
     "fontSize": 12,
-    "top": 3.515625,
-    "bottom": 17.90625,
+    "top": 3.015625,
+    "bottom": 17.40625,
     "left": 12,
     "right": 264.21875,
     "clipped": false,
-    "row_top": 0,
-    "row_bottom": 40
+    "row_top": -0.5,
+    "row_bottom": 39.5
    },
    "hscroll": {
     "doc": {
@@ -1418,7 +1483,7 @@
    "title": {
     "top": 132.8,
     "bottom": 157.8,
-    "banner_bottom": 17.9,
+    "banner_bottom": 17.4,
     "qa_top": 173.8
    },
    "last_content_bottom": 651.7,
@@ -1581,11 +1646,11 @@
     }
    ],
    "nav": {
-    "top": 0,
+    "top": 40,
     "bottom": 85,
     "left": 0,
     "right": 390,
-    "height": 85,
+    "height": 45,
     "width": 390,
     "position": "fixed",
     "visibility": "visible",
@@ -1602,27 +1667,40 @@
     "page_radiogroups": 1,
     "bottom_fixed_navs": 0,
     "group": {
-     "overflow_x": "auto",
+     "overflow_x": "hidden",
      "scroll_w": 390,
      "client_w": 390,
+     "scroll_h": 44,
+     "client_h": 44,
      "last_right": 390,
-     "last_left_after_scroll": 308.609375,
+     "last_left_after_scroll": 312,
      "last_right_after_scroll": 390
     },
     "drawer_dom": 0,
-    "rail_padding": false
+    "rail_padding": false,
+    "status": {
+     "top": 0,
+     "bottom": 40,
+     "left": 0,
+     "right": 390,
+     "height": 40,
+     "width": 390
+    },
+    "chrome_bottom": 85,
+    "content_left": 14.4,
+    "status_bottom_fixed": true
    },
    "banner_box": {
     "height": 14.390625,
     "lineHeight": 14.4,
     "fontSize": 12,
-    "top": 3.515625,
-    "bottom": 17.90625,
+    "top": 3.015625,
+    "bottom": 17.40625,
     "left": 12,
     "right": 264.21875,
     "clipped": false,
-    "row_top": 0,
-    "row_bottom": 40
+    "row_top": -0.5,
+    "row_bottom": 39.5
    },
    "hscroll": {
     "doc": {
@@ -1639,7 +1717,7 @@
    "title": {
     "top": 132.8,
     "bottom": 157.8,
-    "banner_bottom": 17.9,
+    "banner_bottom": 17.4,
     "qa_top": 173.8
    },
    "last_content_bottom": 708.5,
@@ -1735,13 +1813,14 @@
      }
     },
     "height_stable": true,
-    "height_wait_ms": 840,
+    "height_wait_ms": 960,
     "height_final": 2099.0,
     "height_samples": [
      1486.0,
      1904.0,
      2064.0,
      2096.0,
+     1486.0,
      2099.0,
      2099.0,
      2099.0,
@@ -1768,71 +1847,71 @@
     {
      "q": "q4",
      "text": "🚀 更新今日戰情 目前不提供更新",
-     "top": 125.1,
-     "bottom": 179.1,
-     "left": 80,
+     "top": 80.1,
+     "bottom": 134.1,
+     "left": 224,
      "right": 1360,
      "height": 54,
-     "width": 1280
+     "width": 1136
     },
     {
      "q": "concl",
      "text": "今日結論 ⬜ 尚未提供 今日結論尚未提供",
-     "top": 187.1,
-     "bottom": 261.8,
-     "left": 80,
+     "top": 142.1,
+     "bottom": 216.8,
+     "left": 224,
      "right": 1360,
      "height": 74.7,
-     "width": 1280
+     "width": 1136
     },
     {
      "q": "q1",
      "text": "市場目前狀態 ⬜ 尚未載入 ⬜ 資料日未提供（市場位階未提供資料日）；原因：尚缺正式的市場廣度（漲跌家數）資料。尚無可用的市場位階資料，暫不顯示判讀。",
-     "top": 269.8,
-     "bottom": 346.9,
-     "left": 80,
-     "right": 501.3,
-     "height": 77.1,
-     "width": 421.3
+     "top": 224.8,
+     "bottom": 321.0,
+     "left": 224,
+     "right": 597.3,
+     "height": 96.3,
+     "width": 373.3
     },
     {
      "q": "ctx",
      "text": "Risk Cap ⬜ 無法判定 必要輸入不足：目前曝險尚無正式來源",
-     "top": 269.8,
-     "bottom": 346.9,
-     "left": 509.3,
-     "right": 930.7,
-     "height": 77.1,
-     "width": 421.3
+     "top": 224.8,
+     "bottom": 321.0,
+     "left": 605.3,
+     "right": 978.7,
+     "height": 96.3,
+     "width": 373.3
     },
     {
      "q": "q2",
      "text": "是否需要行動 ⬜ 尚未提供（待系統動作整合） 動作判斷功能尚未開放",
-     "top": 354.9,
-     "bottom": 412.8,
-     "left": 80,
+     "top": 329.0,
+     "bottom": 387.0,
+     "left": 224,
      "right": 1360,
      "height": 57.9,
-     "width": 1280
+     "width": 1136
     },
     {
      "q": "q3",
      "text": "下一步 ⬜ 尚未提供（待系統動作整合） 動作判斷功能尚未開放",
-     "top": 420.8,
-     "bottom": 478.7,
-     "left": 80,
+     "top": 395.0,
+     "bottom": 452.9,
+     "left": 224,
      "right": 1360,
      "height": 57.9,
-     "width": 1280
+     "width": 1136
     }
    ],
    "nav": {
     "top": 0,
-    "bottom": 73,
+    "bottom": 900,
     "left": 0,
-    "right": 1440,
-    "height": 73,
-    "width": 1440,
+    "right": 200,
+    "height": 900,
+    "width": 200,
     "position": "fixed",
     "visibility": "visible",
     "labels": [
@@ -1848,27 +1927,40 @@
     "page_radiogroups": 1,
     "bottom_fixed_navs": 0,
     "group": {
-     "overflow_x": "auto",
-     "scroll_w": 1440,
-     "client_w": 1440,
-     "last_right": 1440,
-     "last_left_after_scroll": 1152,
-     "last_right_after_scroll": 1440
+     "overflow_x": "visible",
+     "scroll_w": 199,
+     "client_w": 199,
+     "scroll_h": 228,
+     "client_h": 228,
+     "last_right": 199,
+     "last_left_after_scroll": 0,
+     "last_right_after_scroll": 199
     },
     "drawer_dom": 0,
-    "rail_padding": false
+    "rail_padding": false,
+    "status": {
+     "top": 0,
+     "bottom": 28,
+     "left": 200,
+     "right": 1440,
+     "height": 28,
+     "width": 1240
+    },
+    "chrome_bottom": 28,
+    "content_left": 224,
+    "status_bottom_fixed": true
    },
    "banner_box": {
     "height": 14.4375,
     "lineHeight": 14.4,
     "fontSize": 12,
-    "top": 6.78125,
-    "bottom": 21.21875,
-    "left": 425.296875,
-    "right": 1052.296875,
+    "top": 6.28125,
+    "bottom": 20.71875,
+    "left": 488.296875,
+    "right": 1115.296875,
     "clipped": false,
-    "row_top": 0,
-    "row_bottom": 28
+    "row_top": -0.5,
+    "row_bottom": 27.5
    },
    "hscroll": {
     "doc": {
@@ -1883,12 +1975,12 @@
     "top1_clipped": false
    },
    "title": {
-    "top": 81,
-    "bottom": 109.1,
-    "banner_bottom": 21.2,
-    "qa_top": 125.1
+    "top": 36,
+    "bottom": 64.1,
+    "banner_bottom": 20.7,
+    "qa_top": 80.1
    },
-   "last_content_bottom": 867.7,
+   "last_content_bottom": 867.9,
    "card_heights": [
     183,
     183,
@@ -1900,33 +1992,33 @@
    "expanders": [],
    "p2": {
     "onebrain": {
-     "top": 1194.0,
-     "bottom": 1235.5,
-     "left": 80,
+     "top": 1168.1,
+     "bottom": 1209.7,
+     "left": 224,
      "right": 1360,
      "height": 41.6,
-     "width": 1280
+     "width": 1136
     },
     "slot": null,
     "grid": {
-     "top": 1002.9,
-     "bottom": 1186.0,
-     "left": 80,
+     "top": 977.1,
+     "bottom": 1160.1,
+     "left": 224,
      "right": 1360,
      "height": 183.1,
-     "width": 1280
+     "width": 1136
     },
     "slot_graphics": 0,
     "slot_text": null,
     "spec_text": null,
     "slot_danger": 0,
     "chart": {
-     "top": 494.7,
-     "bottom": 850.2,
-     "left": 80,
+     "top": 468.9,
+     "bottom": 824.4,
+     "left": 224,
      "right": 1360,
      "height": 355.5,
-     "width": 1280
+     "width": 1136
     },
     "chart_state": "stale",
     "chart_bars": 20,
@@ -1936,12 +2028,12 @@
     "chart_text": "🇹🇼 台股趨勢 加權指數日 K｜單位：指數點｜顏色只比較當日開盤與收盤，不是相對前一日漲跌 ⚠ 過期 28 天 50,500 47,155 43,810 40,465 37,120 2026-10-08 2026-11-09 紅｜收盤＞開盤 綠｜收盤＜開盤 灰｜收盤＝開盤 資料日 2026-11-09｜本地加權指數歷史快取（來源 Yahoo）｜缺值不補",
     "chart_danger": 0,
     "kbar_picker": {
-     "top": 858.2,
-     "bottom": 926.2,
-     "left": 80,
+     "top": 832.4,
+     "bottom": 900.4,
+     "left": 224,
      "right": 1360,
      "height": 68,
-     "width": 1280
+     "width": 1136
     },
     "kbar_picker_title": "期間",
     "kbar_picker_labels": [
@@ -1954,12 +2046,12 @@
    "h1": null,
    "batch3": {
     "risk": {
-     "top": 269.8,
-     "bottom": 346.9,
-     "left": 938.7,
+     "top": 224.8,
+     "bottom": 321.0,
+     "left": 986.7,
      "right": 1360,
-     "height": 77.1,
-     "width": 421.3,
+     "height": 96.3,
+     "width": 373.3,
      "inside_l1": true,
      "text": "今日主要風險 ⬜ 尚未提供 今日風險摘要尚未開放"
     },
@@ -1971,9 +2063,9 @@
     },
     "account": null,
     "snapshot_labels": [],
-    "first_block_after_l1_top": 505.7,
+    "first_block_after_l1_top": 479.9,
     "risk_line_height": 24,
-    "scroll_end_bottom": 867.7,
+    "scroll_end_bottom": 867.9,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -1986,20 +2078,20 @@
     "last_date": "2026-11-09",
     "aria_label": "台股加權指數日 K，2026-08-10 至 2026-11-09 共 60 根；紅＝收盤高於開盤，綠＝收盤低於開盤，灰＝收盤等於開盤",
     "meta": "資料日 2026-11-09｜本地加權指數歷史快取（來源 Yahoo）｜缺值不補",
-    "slot_px": 20.03,
-    "body_w_px": 11.06,
-    "body_gap_px_min": 8.89,
-    "svg_w": 1202,
+    "slot_px": 17.63,
+    "body_w_px": 9.73,
+    "body_gap_px_min": 7.83,
+    "svg_w": 1058,
     "doc_scroll_w": 1440,
     "doc_client_w": 1440,
     "nav_margin_after_risk": null,
     "picker": {
-     "top": 858.2,
-     "bottom": 926.2,
-     "left": 80,
+     "top": 832.4,
+     "bottom": 900.4,
+     "left": 224,
      "right": 1360,
      "height": 68,
-     "width": 1280
+     "width": 1136
     },
     "picker_labels": [
      "20 日",
@@ -2128,61 +2220,61 @@
     {
      "q": "q4",
      "text": "🔍 代碼／名稱 查詢",
-     "top": 177.1,
-     "bottom": 218.7,
-     "left": 80,
+     "top": 132.1,
+     "bottom": 173.7,
+     "left": 224,
      "right": 1360,
      "height": 41.6,
-     "width": 1280
+     "width": 1136
     },
     {
      "q": "q1",
      "text": "精選摘要 ⬜ 尚未提供 精選尚未開放（需連網取得，且候選的組合方式尚待定義）",
-     "top": 280.3,
-     "bottom": 335.2,
-     "left": 93,
+     "top": 235.3,
+     "bottom": 290.2,
+     "left": 237,
      "right": 1347,
      "height": 54.9,
-     "width": 1254
+     "width": 1110
     },
     {
      "q": "ctx",
      "text": "市場位階 ⬜ 尚未載入 ⬜ 資料日未提供（市場位階未提供資料日）；原因：尚缺正式的市場廣度（漲跌家數）資料。尚無可用的市場位階資料，暫不顯示判讀。 Risk Cap ⬜ 無法判定 必要輸入不足：目前曝險尚無正式來源",
-     "top": 335.2,
-     "bottom": 390.2,
-     "left": 93,
+     "top": 290.2,
+     "bottom": 345.2,
+     "left": 237,
      "right": 1347,
      "height": 54.9,
-     "width": 1254
+     "width": 1110
     },
     {
      "q": "q2",
      "text": "是否需要行動 ⬜ 尚未提供 本頁不產生持股動作，目前也無法查詢是否持有；持股頁與 OneBrain 的 Real 功能尚未開放",
-     "top": 390.2,
-     "bottom": 445.1,
-     "left": 93,
+     "top": 345.2,
+     "bottom": 400.1,
+     "left": 237,
      "right": 1347,
      "height": 54.9,
-     "width": 1254
+     "width": 1110
     },
     {
      "q": "q3",
      "text": "下一步 ⬜ 尚未提供 選一檔後進入研究頁（尚未提供）",
-     "top": 445.1,
-     "bottom": 500.0,
-     "left": 93,
+     "top": 400.1,
+     "bottom": 455.0,
+     "left": 237,
      "right": 1347,
      "height": 54.9,
-     "width": 1254
+     "width": 1110
     }
    ],
    "nav": {
     "top": 0,
-    "bottom": 73,
+    "bottom": 900,
     "left": 0,
-    "right": 1440,
-    "height": 73,
-    "width": 1440,
+    "right": 200,
+    "height": 900,
+    "width": 200,
     "position": "fixed",
     "visibility": "visible",
     "labels": [
@@ -2198,27 +2290,40 @@
     "page_radiogroups": 1,
     "bottom_fixed_navs": 0,
     "group": {
-     "overflow_x": "auto",
-     "scroll_w": 1440,
-     "client_w": 1440,
-     "last_right": 1440,
-     "last_left_after_scroll": 1152,
-     "last_right_after_scroll": 1440
+     "overflow_x": "visible",
+     "scroll_w": 199,
+     "client_w": 199,
+     "scroll_h": 228,
+     "client_h": 228,
+     "last_right": 199,
+     "last_left_after_scroll": 0,
+     "last_right_after_scroll": 199
     },
     "drawer_dom": 0,
-    "rail_padding": false
+    "rail_padding": false,
+    "status": {
+     "top": 0,
+     "bottom": 28,
+     "left": 200,
+     "right": 1440,
+     "height": 28,
+     "width": 1240
+    },
+    "chrome_bottom": 28,
+    "content_left": 224,
+    "status_bottom_fixed": true
    },
    "banner_box": {
     "height": 14.4375,
     "lineHeight": 14.4,
     "fontSize": 12,
-    "top": 6.78125,
-    "bottom": 21.21875,
-    "left": 425.296875,
-    "right": 1052.296875,
+    "top": 6.28125,
+    "bottom": 20.71875,
+    "left": 488.296875,
+    "right": 1115.296875,
     "clipped": false,
-    "row_top": 0,
-    "row_bottom": 28
+    "row_top": -0.5,
+    "row_bottom": 27.5
    },
    "hscroll": {
     "doc": {
@@ -2233,12 +2338,12 @@
     "top1_clipped": false
    },
    "title": {
-    "top": 81,
-    "bottom": 109.1,
-    "banner_bottom": 21.2,
-    "qa_top": 275.3
+    "top": 36,
+    "bottom": 64.1,
+    "banner_bottom": 20.7,
+    "qa_top": 230.3
    },
-   "last_content_bottom": 659.1,
+   "last_content_bottom": 614.1,
    "card_heights": [
     142,
     142
@@ -2253,12 +2358,12 @@
     "onebrain": null,
     "slot": null,
     "grid": {
-     "top": 525.0,
-     "bottom": 667.1,
-     "left": 80,
+     "top": 480.0,
+     "bottom": 622.1,
+     "left": 224,
      "right": 1360,
      "height": 142.1,
-     "width": 1280
+     "width": 1136
     },
     "slot_graphics": 0,
     "slot_text": null,
@@ -2282,12 +2387,12 @@
    "batch3": {
     "risk": null,
     "mode_box": {
-     "top": 117.1,
-     "bottom": 157.1,
-     "left": 80,
+     "top": 72.1,
+     "bottom": 112.1,
+     "left": 224,
      "right": 1360,
      "height": 40,
-     "width": 1280,
+     "width": 1136,
      "labels": [
       "市場精選",
       "即時查一檔"
@@ -2305,9 +2410,9 @@
     },
     "account": null,
     "snapshot_labels": [],
-    "first_block_after_l1_top": 525.0,
+    "first_block_after_l1_top": 480.0,
     "risk_line_height": null,
-    "scroll_end_bottom": 715.1,
+    "scroll_end_bottom": 670.1,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -2329,61 +2434,61 @@
     {
      "q": "q4",
      "text": "🔍 代碼／名稱 查詢",
-     "top": 177.1,
-     "bottom": 218.7,
-     "left": 80,
+     "top": 132.1,
+     "bottom": 173.7,
+     "left": 224,
      "right": 1360,
      "height": 41.6,
-     "width": 1280
+     "width": 1136
     },
     {
      "q": "q1",
      "text": "查詢摘要 ⬜ 尚未提供 即時查一檔尚未開放",
-     "top": 280.3,
-     "bottom": 335.2,
-     "left": 93,
+     "top": 235.3,
+     "bottom": 290.2,
+     "left": 237,
      "right": 1347,
      "height": 54.9,
-     "width": 1254
+     "width": 1110
     },
     {
      "q": "ctx",
      "text": "市場位階 ⬜ 尚未載入 ⬜ 資料日未提供（市場位階未提供資料日）；原因：尚缺正式的市場廣度（漲跌家數）資料。尚無可用的市場位階資料，暫不顯示判讀。 Risk Cap ⬜ 無法判定 必要輸入不足：目前曝險尚無正式來源",
-     "top": 335.2,
-     "bottom": 390.2,
-     "left": 93,
+     "top": 290.2,
+     "bottom": 345.2,
+     "left": 237,
      "right": 1347,
      "height": 54.9,
-     "width": 1254
+     "width": 1110
     },
     {
      "q": "q2",
      "text": "是否需要行動 ⬜ 尚未提供 本頁不產生持股動作，目前也無法查詢是否持有；持股頁與 OneBrain 的 Real 功能尚未開放",
-     "top": 390.2,
-     "bottom": 445.1,
-     "left": 93,
+     "top": 345.2,
+     "bottom": 400.1,
+     "left": 237,
      "right": 1347,
      "height": 54.9,
-     "width": 1254
+     "width": 1110
     },
     {
      "q": "q3",
      "text": "下一步 ⬜ 尚未提供 選一檔後進入研究頁（尚未提供）",
-     "top": 445.1,
-     "bottom": 500.0,
-     "left": 93,
+     "top": 400.1,
+     "bottom": 455.0,
+     "left": 237,
      "right": 1347,
      "height": 54.9,
-     "width": 1254
+     "width": 1110
     }
    ],
    "nav": {
     "top": 0,
-    "bottom": 73,
+    "bottom": 900,
     "left": 0,
-    "right": 1440,
-    "height": 73,
-    "width": 1440,
+    "right": 200,
+    "height": 900,
+    "width": 200,
     "position": "fixed",
     "visibility": "visible",
     "labels": [
@@ -2399,27 +2504,40 @@
     "page_radiogroups": 1,
     "bottom_fixed_navs": 0,
     "group": {
-     "overflow_x": "auto",
-     "scroll_w": 1440,
-     "client_w": 1440,
-     "last_right": 1440,
-     "last_left_after_scroll": 1152,
-     "last_right_after_scroll": 1440
+     "overflow_x": "visible",
+     "scroll_w": 199,
+     "client_w": 199,
+     "scroll_h": 228,
+     "client_h": 228,
+     "last_right": 199,
+     "last_left_after_scroll": 0,
+     "last_right_after_scroll": 199
     },
     "drawer_dom": 0,
-    "rail_padding": false
+    "rail_padding": false,
+    "status": {
+     "top": 0,
+     "bottom": 28,
+     "left": 200,
+     "right": 1440,
+     "height": 28,
+     "width": 1240
+    },
+    "chrome_bottom": 28,
+    "content_left": 224,
+    "status_bottom_fixed": true
    },
    "banner_box": {
     "height": 14.4375,
     "lineHeight": 14.4,
     "fontSize": 12,
-    "top": 6.78125,
-    "bottom": 21.21875,
-    "left": 425.296875,
-    "right": 1052.296875,
+    "top": 6.28125,
+    "bottom": 20.71875,
+    "left": 488.296875,
+    "right": 1115.296875,
     "clipped": false,
-    "row_top": 0,
-    "row_bottom": 28
+    "row_top": -0.5,
+    "row_bottom": 27.5
    },
    "hscroll": {
     "doc": {
@@ -2434,12 +2552,12 @@
     "top1_clipped": false
    },
    "title": {
-    "top": 81,
-    "bottom": 109.1,
-    "banner_bottom": 21.2,
-    "qa_top": 275.3
+    "top": 36,
+    "bottom": 64.1,
+    "banner_bottom": 20.7,
+    "qa_top": 230.3
    },
-   "last_content_bottom": 501.0,
+   "last_content_bottom": 456.0,
    "card_heights": [],
    "expanders": [],
    "p2": {
@@ -2468,12 +2586,12 @@
    "batch3": {
     "risk": null,
     "mode_box": {
-     "top": 117.1,
-     "bottom": 157.1,
-     "left": 80,
+     "top": 72.1,
+     "bottom": 112.1,
+     "left": 224,
      "right": 1360,
      "height": 40,
-     "width": 1280,
+     "width": 1136,
      "labels": [
       "市場精選",
       "即時查一檔"
@@ -2493,7 +2611,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": null,
     "risk_line_height": null,
-    "scroll_end_bottom": 517.0,
+    "scroll_end_bottom": 472.0,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -2515,48 +2633,48 @@
     {
      "q": "q1",
      "text": "組合狀態 ⬜ 尚未提供 需登入並讀取 Sheet，目前尚未開放",
-     "top": 169.4,
-     "bottom": 228.3,
-     "left": 938.7,
+     "top": 124.4,
+     "bottom": 183.3,
+     "left": 986.7,
      "right": 1360,
      "height": 58.9,
-     "width": 421.3
+     "width": 373.3
     },
     {
      "q": "ctx",
      "text": "Risk Cap ⬜ 無法判定 必要輸入不足：目前曝險尚無正式來源",
-     "top": 169.4,
-     "bottom": 228.3,
-     "left": 80,
-     "right": 501.3,
+     "top": 124.4,
+     "bottom": 183.3,
+     "left": 224,
+     "right": 597.3,
      "height": 58.9,
-     "width": 421.3
+     "width": 373.3
     },
     {
      "q": "ctx",
      "text": "目前曝險 ⬜ 資料未備 無現金／總資產來源",
-     "top": 169.4,
-     "bottom": 228.3,
-     "left": 509.3,
-     "right": 930.7,
+     "top": 124.4,
+     "bottom": 183.3,
+     "left": 605.3,
+     "right": 978.7,
      "height": 58.9,
-     "width": 421.3
+     "width": 373.3
     },
     {
      "q": "q2",
      "text": "今日需處理 ⬜ 尚未提供（待系統動作整合） 動作判斷功能尚未開放",
-     "top": 236.3,
-     "bottom": 294.2,
-     "left": 80,
+     "top": 191.3,
+     "bottom": 249.2,
+     "left": 224,
      "right": 1360,
      "height": 57.9,
-     "width": 1280
+     "width": 1136
     },
     {
      "q": "q4",
      "text": "🚀 更新持股戰情 目前不提供更新；需登入後才能讀取持股",
-     "top": 77,
-     "bottom": 139.7,
+     "top": 32,
+     "bottom": 94.7,
      "left": 1135.6,
      "right": 1360,
      "height": 62.7,
@@ -2565,11 +2683,11 @@
    ],
    "nav": {
     "top": 0,
-    "bottom": 73,
+    "bottom": 900,
     "left": 0,
-    "right": 1440,
-    "height": 73,
-    "width": 1440,
+    "right": 200,
+    "height": 900,
+    "width": 200,
     "position": "fixed",
     "visibility": "visible",
     "labels": [
@@ -2585,27 +2703,40 @@
     "page_radiogroups": 1,
     "bottom_fixed_navs": 0,
     "group": {
-     "overflow_x": "auto",
-     "scroll_w": 1440,
-     "client_w": 1440,
-     "last_right": 1440,
-     "last_left_after_scroll": 1152,
-     "last_right_after_scroll": 1440
+     "overflow_x": "visible",
+     "scroll_w": 199,
+     "client_w": 199,
+     "scroll_h": 228,
+     "client_h": 228,
+     "last_right": 199,
+     "last_left_after_scroll": 0,
+     "last_right_after_scroll": 199
     },
     "drawer_dom": 0,
-    "rail_padding": false
+    "rail_padding": false,
+    "status": {
+     "top": 0,
+     "bottom": 28,
+     "left": 200,
+     "right": 1440,
+     "height": 28,
+     "width": 1240
+    },
+    "chrome_bottom": 28,
+    "content_left": 224,
+    "status_bottom_fixed": true
    },
    "banner_box": {
     "height": 14.4375,
     "lineHeight": 14.4,
     "fontSize": 12,
-    "top": 6.78125,
-    "bottom": 21.21875,
-    "left": 425.296875,
-    "right": 1052.296875,
+    "top": 6.28125,
+    "bottom": 20.71875,
+    "left": 488.296875,
+    "right": 1115.296875,
     "clipped": false,
-    "row_top": 0,
-    "row_bottom": 28
+    "row_top": -0.5,
+    "row_bottom": 27.5
    },
    "hscroll": {
     "doc": {
@@ -2620,22 +2751,22 @@
     "top1_clipped": false
    },
    "title": {
-    "top": 77,
-    "bottom": 141,
-    "banner_bottom": 21.2,
-    "qa_top": 169.4
+    "top": 32,
+    "bottom": 96,
+    "banner_bottom": 20.7,
+    "qa_top": 124.4
    },
-   "last_content_bottom": 782.6,
+   "last_content_bottom": 737.6,
    "card_heights": [],
    "expanders": [],
    "p2": {
     "onebrain": {
-     "top": 354.9,
-     "bottom": 396.5,
-     "left": 80,
+     "top": 309.9,
+     "bottom": 351.5,
+     "left": 224,
      "right": 1360.0,
      "height": 41.6,
-     "width": 1280.0
+     "width": 1136.0
     },
     "slot": null,
     "grid": null,
@@ -2660,122 +2791,122 @@
    "h1": {
     "vw": 1440,
     "status": {
-     "top": 141,
-     "bottom": 161.390625,
-     "left": 80,
+     "top": 96,
+     "bottom": 116.390625,
+     "left": 224,
      "right": 1360,
      "height": 20.390625,
-     "width": 1280,
+     "width": 1136,
      "segs": [
       {
        "seg": "portfolio",
        "text": "組合：⬜ 尚未提供",
-       "left": 80,
-       "right": 194.859375,
+       "left": 224,
+       "right": 338.859375,
        "clipped": false
       },
       {
        "seg": "asof",
        "text": "資料日 ⬜ 資料日未提供",
-       "left": 208.859375,
-       "right": 353.625,
+       "left": 352.859375,
+       "right": 497.625,
        "clipped": false
       },
       {
        "seg": "judged",
        "text": "判得出 ⬜ 尚未提供",
-       "left": 367.625,
-       "right": 485.203125,
+       "left": 511.625,
+       "right": 629.203125,
        "clipped": false
       }
      ]
     },
     "onebrain": {
-     "top": 354.921875,
-     "bottom": 396.515625,
-     "left": 80,
+     "top": 309.921875,
+     "bottom": 351.515625,
+     "left": 224,
      "right": 1359.984375,
      "height": 41.59375,
-     "width": 1279.984375
+     "width": 1135.984375
     },
     "primary": {
-     "top": 412.515625,
-     "bottom": 652.515625,
-     "left": 80,
-     "right": 925.328125,
+     "top": 367.515625,
+     "bottom": 607.515625,
+     "left": 224,
+     "right": 973.328125,
      "height": 240,
-     "width": 845.328125,
+     "width": 749.328125,
      "graphics": 0,
      "danger": 0,
      "text": "產業曝險／集中度 ⬜ 尚未提供 需登入並讀取持股後才會顯示，目前尚未開放 SPEC｜單位 %（產業別占持股比例）｜來源 ⬜ 尚未提供｜資料日 ⬜ 資料日未提供｜缺值不補",
-     "title_cy": 436.3125,
-     "chip_cy": 464.46875
+     "title_cy": 391.3125,
+     "chip_cy": 419.46875
     },
     "cap": {
-     "top": 412.515625,
-     "bottom": 652.515625,
-     "left": 937.328125,
+     "top": 367.515625,
+     "bottom": 607.515625,
+     "left": 985.328125,
      "right": 1359.984375,
      "height": 240,
-     "width": 422.65625,
+     "width": 374.65625,
      "danger": 0,
      "text": "建議持股水位（市場端） ⬜ 尚未提供 市場端建議區間尚未開放；這不是投資上限"
     },
     "table": {
-     "top": 668.515625,
-     "bottom": 798.578125,
-     "left": 80,
+     "top": 623.515625,
+     "bottom": 753.578125,
+     "left": 224,
      "right": 1359.984375,
      "height": 130.0625,
-     "width": 1279.984375,
+     "width": 1135.984375,
      "data_rows": 0,
      "more_visible": false,
      "th": [
       {
        "text": "代碼",
-       "left": 93.5,
-       "right": 250.109375,
+       "left": 237.5,
+       "right": 376.109375,
        "clipped": false
       },
       {
        "text": "名稱",
-       "left": 250.109375,
-       "right": 406.71875,
+       "left": 376.109375,
+       "right": 514.71875,
        "clipped": false
       },
       {
        "text": "持股比例",
-       "left": 406.71875,
-       "right": 563.328125,
+       "left": 514.71875,
+       "right": 653.328125,
        "clipped": false
       },
       {
        "text": "成本",
-       "left": 563.328125,
-       "right": 719.9375,
+       "left": 653.328125,
+       "right": 791.9375,
        "clipped": false
       },
       {
        "text": "現價",
-       "left": 719.9375,
-       "right": 876.546875,
+       "left": 791.9375,
+       "right": 930.546875,
        "clipped": false
       },
       {
        "text": "報酬",
-       "left": 876.546875,
-       "right": 1033.15625,
+       "left": 930.546875,
+       "right": 1069.15625,
        "clipped": false
       },
       {
        "text": "策略",
-       "left": 1033.15625,
-       "right": 1189.765625,
+       "left": 1069.15625,
+       "right": 1207.765625,
        "clipped": false
       },
       {
        "text": "System Action",
-       "left": 1189.765625,
+       "left": 1207.765625,
        "right": 1346.484375,
        "clipped": false
       }
@@ -2792,9 +2923,9 @@
     },
     "account": null,
     "snapshot_labels": [],
-    "first_block_after_l1_top": 366.9,
+    "first_block_after_l1_top": 321.9,
     "risk_line_height": null,
-    "scroll_end_bottom": 782.6,
+    "scroll_end_bottom": 737.6,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -2816,51 +2947,51 @@
     {
      "q": "q1",
      "text": "連線狀態 ⬜ 尚未提供 需登入 Google 才能顯示，目前尚未開放",
-     "top": 130.1,
-     "bottom": 185.0,
-     "left": 93,
+     "top": 85.1,
+     "bottom": 140.0,
+     "left": 237,
      "right": 1347,
      "height": 54.9,
-     "width": 1254
+     "width": 1110
     },
     {
      "q": "q2",
      "text": "連線異常 ⬜ 尚未提供 需登入 Google 才能顯示，目前尚未開放",
-     "top": 185.0,
-     "bottom": 239.9,
-     "left": 93,
+     "top": 140.0,
+     "bottom": 194.9,
+     "left": 237,
      "right": 1347,
      "height": 54.9,
-     "width": 1254
+     "width": 1110
     },
     {
      "q": "q3",
      "text": "下一步 ⬜ 尚未提供 需登入 Google 才能顯示，目前尚未開放",
-     "top": 239.9,
-     "bottom": 294.8,
-     "left": 93,
+     "top": 194.9,
+     "bottom": 249.8,
+     "left": 237,
      "right": 1347,
      "height": 54.9,
-     "width": 1254
+     "width": 1110
     },
     {
      "q": "q4",
      "text": "帳戶管理 登入與 Sheet 操作尚未開放",
-     "top": 294.8,
-     "bottom": 368.5,
-     "left": 93,
+     "top": 249.8,
+     "bottom": 323.5,
+     "left": 237,
      "right": 1347,
      "height": 73.7,
-     "width": 1254
+     "width": 1110
     }
    ],
    "nav": {
     "top": 0,
-    "bottom": 73,
+    "bottom": 900,
     "left": 0,
-    "right": 1440,
-    "height": 73,
-    "width": 1440,
+    "right": 200,
+    "height": 900,
+    "width": 200,
     "position": "fixed",
     "visibility": "visible",
     "labels": [
@@ -2876,27 +3007,40 @@
     "page_radiogroups": 1,
     "bottom_fixed_navs": 0,
     "group": {
-     "overflow_x": "auto",
-     "scroll_w": 1440,
-     "client_w": 1440,
-     "last_right": 1440,
-     "last_left_after_scroll": 1152,
-     "last_right_after_scroll": 1440
+     "overflow_x": "visible",
+     "scroll_w": 199,
+     "client_w": 199,
+     "scroll_h": 228,
+     "client_h": 228,
+     "last_right": 199,
+     "last_left_after_scroll": 0,
+     "last_right_after_scroll": 199
     },
     "drawer_dom": 0,
-    "rail_padding": false
+    "rail_padding": false,
+    "status": {
+     "top": 0,
+     "bottom": 28,
+     "left": 200,
+     "right": 1440,
+     "height": 28,
+     "width": 1240
+    },
+    "chrome_bottom": 28,
+    "content_left": 224,
+    "status_bottom_fixed": true
    },
    "banner_box": {
     "height": 14.4375,
     "lineHeight": 14.4,
     "fontSize": 12,
-    "top": 6.78125,
-    "bottom": 21.21875,
-    "left": 425.296875,
-    "right": 1052.296875,
+    "top": 6.28125,
+    "bottom": 20.71875,
+    "left": 488.296875,
+    "right": 1115.296875,
     "clipped": false,
-    "row_top": 0,
-    "row_bottom": 28
+    "row_top": -0.5,
+    "row_bottom": 27.5
    },
    "hscroll": {
     "doc": {
@@ -2911,12 +3055,12 @@
     "top1_clipped": false
    },
    "title": {
-    "top": 81,
-    "bottom": 109.1,
-    "banner_bottom": 21.2,
-    "qa_top": 125.1
+    "top": 36,
+    "bottom": 64.1,
+    "banner_bottom": 20.7,
+    "qa_top": 80.1
    },
-   "last_content_bottom": 756.2,
+   "last_content_bottom": 752.2,
    "card_heights": [
     142,
     142,
@@ -2937,12 +3081,12 @@
     "onebrain": null,
     "slot": null,
     "grid": {
-     "top": 393.5,
-     "bottom": 535.6,
-     "left": 80,
+     "top": 348.5,
+     "bottom": 490.6,
+     "left": 224,
      "right": 1360,
      "height": 142.1,
-     "width": 1280
+     "width": 1136
     },
     "slot_graphics": 0,
     "slot_text": null,
@@ -2973,9 +3117,9 @@
     },
     "account": null,
     "snapshot_labels": [],
-    "first_block_after_l1_top": 393.5,
+    "first_block_after_l1_top": 348.5,
     "risk_line_height": null,
-    "scroll_end_bottom": 868.2,
+    "scroll_end_bottom": 864.2,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -2997,91 +3141,91 @@
     {
      "q": "q1",
      "text": "資料健康度 ⬜ 尚未提供 完整資料健康度尚未開放；本頁先顯示資料新鮮度摘要",
-     "top": 130.1,
-     "bottom": 185.0,
-     "left": 93,
+     "top": 85.1,
+     "bottom": 140.0,
+     "left": 237,
      "right": 1347,
      "height": 54.9,
-     "width": 1254
+     "width": 1110
     },
     {
      "q": "ctx",
      "text": "資料新鮮度總覽 固定清單 8 項",
-     "top": 185.0,
-     "bottom": 220.0,
-     "left": 93,
+     "top": 140.0,
+     "bottom": 175.0,
+     "left": 237,
      "right": 1347,
      "height": 35,
-     "width": 1254
+     "width": 1110
     },
     {
      "q": "ctx",
      "text": "接入狀態 已接入畫面 2 項｜尚未提供 6 項",
-     "top": 220.0,
-     "bottom": 255.0,
-     "left": 93,
+     "top": 175.0,
+     "bottom": 210.0,
+     "left": 237,
      "right": 1347,
      "height": 35,
-     "width": 1254
+     "width": 1110
     },
     {
      "q": "ctx",
      "text": "新鮮度 資料日在規則內 0 項｜⚠ 過期或可能已過期 1 項｜⬜ 資料未備 0 項",
-     "top": 255.0,
-     "bottom": 290.0,
-     "left": 93,
+     "top": 210.0,
+     "bottom": 245.0,
+     "left": 237,
      "right": 1347,
      "height": 35,
-     "width": 1254
+     "width": 1110
     },
     {
      "q": "ctx",
      "text": "其他狀態 🔴 來源目前不可用或資料異常 0 項｜⬜ 尚未評估 1 項 資料日在規則內只表示資料日未超過規則，不是買賣訊號。",
-     "top": 290.0,
-     "bottom": 344.2,
-     "left": 93,
+     "top": 245.0,
+     "bottom": 299.2,
+     "left": 237,
      "right": 1347,
      "height": 54.2,
-     "width": 1254
+     "width": 1110
     },
     {
      "q": "q2",
      "text": "是否需要行動 ⬜ 尚未提供 本頁不產生持股動作；動作權威＝💼 持股",
-     "top": 344.2,
-     "bottom": 399.1,
-     "left": 93,
+     "top": 299.2,
+     "bottom": 354.1,
+     "left": 237,
      "right": 1347,
      "height": 54.9,
-     "width": 1254
+     "width": 1110
     },
     {
      "q": "q3",
      "text": "下一步 ⬜ 尚未提供 完整資料健康度開放後才可查看",
-     "top": 399.1,
-     "bottom": 454.0,
-     "left": 93,
+     "top": 354.1,
+     "bottom": 409.0,
+     "left": 237,
      "right": 1347,
      "height": 54.9,
-     "width": 1254
+     "width": 1110
     },
     {
      "q": "q4",
      "text": "查看資料健康度 完整資料健康度尚未開放",
-     "top": 454.0,
-     "bottom": 527.7,
-     "left": 93,
+     "top": 409.0,
+     "bottom": 482.7,
+     "left": 237,
      "right": 1347,
      "height": 73.7,
-     "width": 1254
+     "width": 1110
     }
    ],
    "nav": {
     "top": 0,
-    "bottom": 73,
+    "bottom": 900,
     "left": 0,
-    "right": 1440,
-    "height": 73,
-    "width": 1440,
+    "right": 200,
+    "height": 900,
+    "width": 200,
     "position": "fixed",
     "visibility": "visible",
     "labels": [
@@ -3097,27 +3241,40 @@
     "page_radiogroups": 1,
     "bottom_fixed_navs": 0,
     "group": {
-     "overflow_x": "auto",
-     "scroll_w": 1440,
-     "client_w": 1440,
-     "last_right": 1440,
-     "last_left_after_scroll": 1152,
-     "last_right_after_scroll": 1440
+     "overflow_x": "visible",
+     "scroll_w": 199,
+     "client_w": 199,
+     "scroll_h": 228,
+     "client_h": 228,
+     "last_right": 199,
+     "last_left_after_scroll": 0,
+     "last_right_after_scroll": 199
     },
     "drawer_dom": 0,
-    "rail_padding": false
+    "rail_padding": false,
+    "status": {
+     "top": 0,
+     "bottom": 28,
+     "left": 200,
+     "right": 1440,
+     "height": 28,
+     "width": 1240
+    },
+    "chrome_bottom": 28,
+    "content_left": 224,
+    "status_bottom_fixed": true
    },
    "banner_box": {
     "height": 14.4375,
     "lineHeight": 14.4,
     "fontSize": 12,
-    "top": 6.78125,
-    "bottom": 21.21875,
-    "left": 425.296875,
-    "right": 1052.296875,
+    "top": 6.28125,
+    "bottom": 20.71875,
+    "left": 488.296875,
+    "right": 1115.296875,
     "clipped": false,
-    "row_top": 0,
-    "row_bottom": 28
+    "row_top": -0.5,
+    "row_bottom": 27.5
    },
    "hscroll": {
     "doc": {
@@ -3132,10 +3289,10 @@
     "top1_clipped": false
    },
    "title": {
-    "top": 81,
-    "bottom": 109.1,
-    "banner_bottom": 21.2,
-    "qa_top": 125.1
+    "top": 36,
+    "bottom": 64.1,
+    "banner_bottom": 20.7,
+    "qa_top": 80.1
    },
    "last_content_bottom": 811.8,
    "card_heights": [],
@@ -3178,7 +3335,7 @@
     },
     "account": null,
     "snapshot_labels": [],
-    "first_block_after_l1_top": 556.7,
+    "first_block_after_l1_top": 511.7,
     "risk_line_height": null,
     "scroll_end_bottom": 867.8,
     "nav_margin_after_risk": null
@@ -3189,10 +3346,10 @@
     "collapsed_before": true,
     "open": true,
     "expander_box": {
-     "top": 1228.8,
-     "bottom": 1881.5,
+     "top": 1183.8,
+     "bottom": 1836.5,
      "height": 652.7,
-     "left": 80,
+     "left": 224,
      "right": 1360
     },
     "row_count": 8,
@@ -3231,16 +3388,16 @@
     },
     "height_stable": true,
     "height_wait_ms": 840,
-    "height_final": 1913.0,
+    "height_final": 1868.0,
     "height_samples": [
-     1301.0,
-     1719.0,
-     1886.0,
-     1910.0,
-     1913.0,
-     1913.0,
-     1913.0,
-     1913.0
+     1256.0,
+     1674.0,
+     1833.0,
+     1864.0,
+     1868.0,
+     1868.0,
+     1868.0,
+     1868.0
     ],
     "collapse_height_stable": true,
     "collapse_height_wait_ms": 840,
@@ -3263,71 +3420,71 @@
     {
      "q": "q4",
      "text": "🚀 更新今日戰情 目前不提供更新",
-     "top": 125.1,
-     "bottom": 179.1,
-     "left": 80,
+     "top": 80.1,
+     "bottom": 134.1,
+     "left": 224,
      "right": 1200,
      "height": 54,
-     "width": 1120
+     "width": 976
     },
     {
      "q": "concl",
      "text": "今日結論 ⬜ 尚未提供 今日結論尚未提供",
-     "top": 187.1,
-     "bottom": 261.8,
-     "left": 80,
+     "top": 142.1,
+     "bottom": 216.8,
+     "left": 224,
      "right": 1200,
      "height": 74.7,
-     "width": 1120
+     "width": 976
     },
     {
      "q": "q1",
      "text": "市場目前狀態 ⬜ 尚未載入 ⬜ 資料日未提供（市場位階未提供資料日）；原因：尚缺正式的市場廣度（漲跌家數）資料。尚無可用的市場位階資料，暫不顯示判讀。",
-     "top": 269.8,
-     "bottom": 366.0,
-     "left": 80,
-     "right": 448,
+     "top": 224.8,
+     "bottom": 321.0,
+     "left": 224,
+     "right": 544,
      "height": 96.3,
-     "width": 368
+     "width": 320
     },
     {
      "q": "ctx",
      "text": "Risk Cap ⬜ 無法判定 必要輸入不足：目前曝險尚無正式來源",
-     "top": 269.8,
-     "bottom": 366.0,
-     "left": 456,
-     "right": 824,
+     "top": 224.8,
+     "bottom": 321.0,
+     "left": 552,
+     "right": 872,
      "height": 96.3,
-     "width": 368
+     "width": 320
     },
     {
      "q": "q2",
      "text": "是否需要行動 ⬜ 尚未提供（待系統動作整合） 動作判斷功能尚未開放",
-     "top": 374.0,
-     "bottom": 432.0,
-     "left": 80,
+     "top": 329.0,
+     "bottom": 387.0,
+     "left": 224,
      "right": 1200,
      "height": 57.9,
-     "width": 1120
+     "width": 976
     },
     {
      "q": "q3",
      "text": "下一步 ⬜ 尚未提供（待系統動作整合） 動作判斷功能尚未開放",
-     "top": 440.0,
-     "bottom": 497.9,
-     "left": 80,
+     "top": 395.0,
+     "bottom": 452.9,
+     "left": 224,
      "right": 1200,
      "height": 57.9,
-     "width": 1120
+     "width": 976
     }
    ],
    "nav": {
     "top": 0,
-    "bottom": 73,
+    "bottom": 900,
     "left": 0,
-    "right": 1280,
-    "height": 73,
-    "width": 1280,
+    "right": 200,
+    "height": 900,
+    "width": 200,
     "position": "fixed",
     "visibility": "visible",
     "labels": [
@@ -3343,27 +3500,40 @@
     "page_radiogroups": 1,
     "bottom_fixed_navs": 0,
     "group": {
-     "overflow_x": "auto",
-     "scroll_w": 1280,
-     "client_w": 1280,
-     "last_right": 1280,
-     "last_left_after_scroll": 1024,
-     "last_right_after_scroll": 1280
+     "overflow_x": "visible",
+     "scroll_w": 199,
+     "client_w": 199,
+     "scroll_h": 228,
+     "client_h": 228,
+     "last_right": 199,
+     "last_left_after_scroll": 0,
+     "last_right_after_scroll": 199
     },
     "drawer_dom": 0,
-    "rail_padding": false
+    "rail_padding": false,
+    "status": {
+     "top": 0,
+     "bottom": 28,
+     "left": 200,
+     "right": 1280,
+     "height": 28,
+     "width": 1080
+    },
+    "chrome_bottom": 28,
+    "content_left": 224,
+    "status_bottom_fixed": true
    },
    "banner_box": {
     "height": 14.4375,
     "lineHeight": 14.4,
     "fontSize": 12,
-    "top": 6.78125,
-    "bottom": 21.21875,
-    "left": 345.296875,
-    "right": 972.296875,
+    "top": 6.28125,
+    "bottom": 20.71875,
+    "left": 408.296875,
+    "right": 1035.296875,
     "clipped": false,
-    "row_top": 0,
-    "row_bottom": 28
+    "row_top": -0.5,
+    "row_bottom": 27.5
    },
    "hscroll": {
     "doc": {
@@ -3378,50 +3548,50 @@
     "top1_clipped": false
    },
    "title": {
-    "top": 81,
-    "bottom": 109.1,
-    "banner_bottom": 21.2,
-    "qa_top": 125.1
+    "top": 36,
+    "bottom": 64.1,
+    "banner_bottom": 20.7,
+    "qa_top": 80.1
    },
-   "last_content_bottom": 867.9,
+   "last_content_bottom": 868.4,
    "card_heights": [
-    183,
-    183,
-    183,
-    183,
-    183,
-    183
+    204,
+    204,
+    204,
+    204,
+    204,
+    204
    ],
    "expanders": [],
    "p2": {
     "onebrain": {
-     "top": 1213.1,
-     "bottom": 1254.7,
-     "left": 80,
+     "top": 1188.6,
+     "bottom": 1230.2,
+     "left": 224,
      "right": 1200,
      "height": 41.6,
-     "width": 1120
+     "width": 976
     },
     "slot": null,
     "grid": {
-     "top": 1022.1,
-     "bottom": 1205.1,
-     "left": 80,
+     "top": 977.1,
+     "bottom": 1180.6,
+     "left": 224,
      "right": 1200,
-     "height": 183.1,
-     "width": 1120
+     "height": 203.5,
+     "width": 976
     },
     "slot_graphics": 0,
     "slot_text": null,
     "spec_text": null,
     "slot_danger": 0,
     "chart": {
-     "top": 513.9,
-     "bottom": 869.4,
-     "left": 80,
+     "top": 468.9,
+     "bottom": 824.4,
+     "left": 224,
      "right": 1200,
      "height": 355.5,
-     "width": 1120
+     "width": 976
     },
     "chart_state": "stale",
     "chart_bars": 20,
@@ -3431,12 +3601,12 @@
     "chart_text": "🇹🇼 台股趨勢 加權指數日 K｜單位：指數點｜顏色只比較當日開盤與收盤，不是相對前一日漲跌 ⚠ 過期 28 天 50,500 47,155 43,810 40,465 37,120 2026-10-08 2026-11-09 紅｜收盤＞開盤 綠｜收盤＜開盤 灰｜收盤＝開盤 資料日 2026-11-09｜本地加權指數歷史快取（來源 Yahoo）｜缺值不補",
     "chart_danger": 0,
     "kbar_picker": {
-     "top": 877.4,
-     "bottom": 945.4,
-     "left": 80,
+     "top": 832.4,
+     "bottom": 900.4,
+     "left": 224,
      "right": 1200,
      "height": 68,
-     "width": 1120
+     "width": 976
     },
     "kbar_picker_title": "期間",
     "kbar_picker_labels": [
@@ -3449,12 +3619,12 @@
    "h1": null,
    "batch3": {
     "risk": {
-     "top": 269.8,
-     "bottom": 366.0,
-     "left": 832,
+     "top": 224.8,
+     "bottom": 321.0,
+     "left": 880,
      "right": 1200,
      "height": 96.3,
-     "width": 368,
+     "width": 320,
      "inside_l1": true,
      "text": "今日主要風險 ⬜ 尚未提供 今日風險摘要尚未開放"
     },
@@ -3466,9 +3636,9 @@
     },
     "account": null,
     "snapshot_labels": [],
-    "first_block_after_l1_top": 524.9,
+    "first_block_after_l1_top": 479.9,
     "risk_line_height": 24,
-    "scroll_end_bottom": 867.9,
+    "scroll_end_bottom": 868.4,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -3481,20 +3651,20 @@
     "last_date": "2026-11-09",
     "aria_label": "台股加權指數日 K，2026-08-10 至 2026-11-09 共 60 根；紅＝收盤高於開盤，綠＝收盤低於開盤，灰＝收盤等於開盤",
     "meta": "資料日 2026-11-09｜本地加權指數歷史快取（來源 Yahoo）｜缺值不補",
-    "slot_px": 17.37,
-    "body_w_px": 9.59,
-    "body_gap_px_min": 7.71,
-    "svg_w": 1042,
+    "slot_px": 14.97,
+    "body_w_px": 8.26,
+    "body_gap_px_min": 6.65,
+    "svg_w": 898,
     "doc_scroll_w": 1280,
     "doc_client_w": 1280,
     "nav_margin_after_risk": null,
     "picker": {
-     "top": 877.4,
-     "bottom": 945.4,
-     "left": 80,
+     "top": 832.4,
+     "bottom": 900.4,
+     "left": 224,
      "right": 1200,
      "height": 68,
-     "width": 1120
+     "width": 976
     },
     "picker_labels": [
      "20 日",
@@ -3623,61 +3793,61 @@
     {
      "q": "q4",
      "text": "🔍 代碼／名稱 查詢",
-     "top": 177.1,
-     "bottom": 218.7,
-     "left": 80,
+     "top": 132.1,
+     "bottom": 173.7,
+     "left": 224,
      "right": 1200,
      "height": 41.6,
-     "width": 1120
+     "width": 976
     },
     {
      "q": "q1",
      "text": "精選摘要 ⬜ 尚未提供 精選尚未開放（需連網取得，且候選的組合方式尚待定義）",
-     "top": 280.3,
-     "bottom": 335.2,
-     "left": 93,
+     "top": 235.3,
+     "bottom": 290.2,
+     "left": 237,
      "right": 1187,
      "height": 54.9,
-     "width": 1094
+     "width": 950
     },
     {
      "q": "ctx",
      "text": "市場位階 ⬜ 尚未載入 ⬜ 資料日未提供（市場位階未提供資料日）；原因：尚缺正式的市場廣度（漲跌家數）資料。尚無可用的市場位階資料，暫不顯示判讀。 Risk Cap ⬜ 無法判定 必要輸入不足：目前曝險尚無正式來源",
-     "top": 335.2,
-     "bottom": 390.2,
-     "left": 93,
+     "top": 290.2,
+     "bottom": 391.1,
+     "left": 237,
      "right": 1187,
-     "height": 54.9,
-     "width": 1094
+     "height": 100.8,
+     "width": 950
     },
     {
      "q": "q2",
      "text": "是否需要行動 ⬜ 尚未提供 本頁不產生持股動作，目前也無法查詢是否持有；持股頁與 OneBrain 的 Real 功能尚未開放",
-     "top": 390.2,
-     "bottom": 445.1,
-     "left": 93,
+     "top": 391.1,
+     "bottom": 446.0,
+     "left": 237,
      "right": 1187,
      "height": 54.9,
-     "width": 1094
+     "width": 950
     },
     {
      "q": "q3",
      "text": "下一步 ⬜ 尚未提供 選一檔後進入研究頁（尚未提供）",
-     "top": 445.1,
-     "bottom": 500.0,
-     "left": 93,
+     "top": 446.0,
+     "bottom": 500.9,
+     "left": 237,
      "right": 1187,
      "height": 54.9,
-     "width": 1094
+     "width": 950
     }
    ],
    "nav": {
     "top": 0,
-    "bottom": 73,
+    "bottom": 900,
     "left": 0,
-    "right": 1280,
-    "height": 73,
-    "width": 1280,
+    "right": 200,
+    "height": 900,
+    "width": 200,
     "position": "fixed",
     "visibility": "visible",
     "labels": [
@@ -3693,27 +3863,40 @@
     "page_radiogroups": 1,
     "bottom_fixed_navs": 0,
     "group": {
-     "overflow_x": "auto",
-     "scroll_w": 1280,
-     "client_w": 1280,
-     "last_right": 1280,
-     "last_left_after_scroll": 1024,
-     "last_right_after_scroll": 1280
+     "overflow_x": "visible",
+     "scroll_w": 199,
+     "client_w": 199,
+     "scroll_h": 228,
+     "client_h": 228,
+     "last_right": 199,
+     "last_left_after_scroll": 0,
+     "last_right_after_scroll": 199
     },
     "drawer_dom": 0,
-    "rail_padding": false
+    "rail_padding": false,
+    "status": {
+     "top": 0,
+     "bottom": 28,
+     "left": 200,
+     "right": 1280,
+     "height": 28,
+     "width": 1080
+    },
+    "chrome_bottom": 28,
+    "content_left": 224,
+    "status_bottom_fixed": true
    },
    "banner_box": {
     "height": 14.4375,
     "lineHeight": 14.4,
     "fontSize": 12,
-    "top": 6.78125,
-    "bottom": 21.21875,
-    "left": 345.296875,
-    "right": 972.296875,
+    "top": 6.28125,
+    "bottom": 20.71875,
+    "left": 408.296875,
+    "right": 1035.296875,
     "clipped": false,
-    "row_top": 0,
-    "row_bottom": 28
+    "row_top": -0.5,
+    "row_bottom": 27.5
    },
    "hscroll": {
     "doc": {
@@ -3728,12 +3911,12 @@
     "top1_clipped": false
    },
    "title": {
-    "top": 81,
-    "bottom": 109.1,
-    "banner_bottom": 21.2,
-    "qa_top": 275.3
+    "top": 36,
+    "bottom": 64.1,
+    "banner_bottom": 20.7,
+    "qa_top": 230.3
    },
-   "last_content_bottom": 659.1,
+   "last_content_bottom": 660,
    "card_heights": [
     142,
     142
@@ -3748,12 +3931,12 @@
     "onebrain": null,
     "slot": null,
     "grid": {
-     "top": 525.0,
-     "bottom": 667.1,
-     "left": 80,
+     "top": 525.9,
+     "bottom": 668,
+     "left": 224,
      "right": 1200,
      "height": 142.1,
-     "width": 1120
+     "width": 976
     },
     "slot_graphics": 0,
     "slot_text": null,
@@ -3777,12 +3960,12 @@
    "batch3": {
     "risk": null,
     "mode_box": {
-     "top": 117.1,
-     "bottom": 157.1,
-     "left": 80,
+     "top": 72.1,
+     "bottom": 112.1,
+     "left": 224,
      "right": 1200,
      "height": 40,
-     "width": 1120,
+     "width": 976,
      "labels": [
       "市場精選",
       "即時查一檔"
@@ -3800,9 +3983,9 @@
     },
     "account": null,
     "snapshot_labels": [],
-    "first_block_after_l1_top": 525.0,
+    "first_block_after_l1_top": 525.9,
     "risk_line_height": null,
-    "scroll_end_bottom": 715.1,
+    "scroll_end_bottom": 716,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -3824,61 +4007,61 @@
     {
      "q": "q4",
      "text": "🔍 代碼／名稱 查詢",
-     "top": 177.1,
-     "bottom": 218.7,
-     "left": 80,
+     "top": 132.1,
+     "bottom": 173.7,
+     "left": 224,
      "right": 1200,
      "height": 41.6,
-     "width": 1120
+     "width": 976
     },
     {
      "q": "q1",
      "text": "查詢摘要 ⬜ 尚未提供 即時查一檔尚未開放",
-     "top": 280.3,
-     "bottom": 335.2,
-     "left": 93,
+     "top": 235.3,
+     "bottom": 290.2,
+     "left": 237,
      "right": 1187,
      "height": 54.9,
-     "width": 1094
+     "width": 950
     },
     {
      "q": "ctx",
      "text": "市場位階 ⬜ 尚未載入 ⬜ 資料日未提供（市場位階未提供資料日）；原因：尚缺正式的市場廣度（漲跌家數）資料。尚無可用的市場位階資料，暫不顯示判讀。 Risk Cap ⬜ 無法判定 必要輸入不足：目前曝險尚無正式來源",
-     "top": 335.2,
-     "bottom": 390.2,
-     "left": 93,
+     "top": 290.2,
+     "bottom": 391.1,
+     "left": 237,
      "right": 1187,
-     "height": 54.9,
-     "width": 1094
+     "height": 100.8,
+     "width": 950
     },
     {
      "q": "q2",
      "text": "是否需要行動 ⬜ 尚未提供 本頁不產生持股動作，目前也無法查詢是否持有；持股頁與 OneBrain 的 Real 功能尚未開放",
-     "top": 390.2,
-     "bottom": 445.1,
-     "left": 93,
+     "top": 391.1,
+     "bottom": 446.0,
+     "left": 237,
      "right": 1187,
      "height": 54.9,
-     "width": 1094
+     "width": 950
     },
     {
      "q": "q3",
      "text": "下一步 ⬜ 尚未提供 選一檔後進入研究頁（尚未提供）",
-     "top": 445.1,
-     "bottom": 500.0,
-     "left": 93,
+     "top": 446.0,
+     "bottom": 500.9,
+     "left": 237,
      "right": 1187,
      "height": 54.9,
-     "width": 1094
+     "width": 950
     }
    ],
    "nav": {
     "top": 0,
-    "bottom": 73,
+    "bottom": 900,
     "left": 0,
-    "right": 1280,
-    "height": 73,
-    "width": 1280,
+    "right": 200,
+    "height": 900,
+    "width": 200,
     "position": "fixed",
     "visibility": "visible",
     "labels": [
@@ -3894,27 +4077,40 @@
     "page_radiogroups": 1,
     "bottom_fixed_navs": 0,
     "group": {
-     "overflow_x": "auto",
-     "scroll_w": 1280,
-     "client_w": 1280,
-     "last_right": 1280,
-     "last_left_after_scroll": 1024,
-     "last_right_after_scroll": 1280
+     "overflow_x": "visible",
+     "scroll_w": 199,
+     "client_w": 199,
+     "scroll_h": 228,
+     "client_h": 228,
+     "last_right": 199,
+     "last_left_after_scroll": 0,
+     "last_right_after_scroll": 199
     },
     "drawer_dom": 0,
-    "rail_padding": false
+    "rail_padding": false,
+    "status": {
+     "top": 0,
+     "bottom": 28,
+     "left": 200,
+     "right": 1280,
+     "height": 28,
+     "width": 1080
+    },
+    "chrome_bottom": 28,
+    "content_left": 224,
+    "status_bottom_fixed": true
    },
    "banner_box": {
     "height": 14.4375,
     "lineHeight": 14.4,
     "fontSize": 12,
-    "top": 6.78125,
-    "bottom": 21.21875,
-    "left": 345.296875,
-    "right": 972.296875,
+    "top": 6.28125,
+    "bottom": 20.71875,
+    "left": 408.296875,
+    "right": 1035.296875,
     "clipped": false,
-    "row_top": 0,
-    "row_bottom": 28
+    "row_top": -0.5,
+    "row_bottom": 27.5
    },
    "hscroll": {
     "doc": {
@@ -3929,12 +4125,12 @@
     "top1_clipped": false
    },
    "title": {
-    "top": 81,
-    "bottom": 109.1,
-    "banner_bottom": 21.2,
-    "qa_top": 275.3
+    "top": 36,
+    "bottom": 64.1,
+    "banner_bottom": 20.7,
+    "qa_top": 230.3
    },
-   "last_content_bottom": 501.0,
+   "last_content_bottom": 501.9,
    "card_heights": [],
    "expanders": [],
    "p2": {
@@ -3963,12 +4159,12 @@
    "batch3": {
     "risk": null,
     "mode_box": {
-     "top": 117.1,
-     "bottom": 157.1,
-     "left": 80,
+     "top": 72.1,
+     "bottom": 112.1,
+     "left": 224,
      "right": 1200,
      "height": 40,
-     "width": 1120,
+     "width": 976,
      "labels": [
       "市場精選",
       "即時查一檔"
@@ -3988,7 +4184,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": null,
     "risk_line_height": null,
-    "scroll_end_bottom": 517.0,
+    "scroll_end_bottom": 517.9,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -4010,48 +4206,48 @@
     {
      "q": "q1",
      "text": "組合狀態 ⬜ 尚未提供 需登入並讀取 Sheet，目前尚未開放",
-     "top": 169.4,
-     "bottom": 228.3,
-     "left": 832,
+     "top": 124.4,
+     "bottom": 183.3,
+     "left": 880,
      "right": 1200,
      "height": 58.9,
-     "width": 368
+     "width": 320
     },
     {
      "q": "ctx",
      "text": "Risk Cap ⬜ 無法判定 必要輸入不足：目前曝險尚無正式來源",
-     "top": 169.4,
-     "bottom": 228.3,
-     "left": 80,
-     "right": 448,
+     "top": 124.4,
+     "bottom": 183.3,
+     "left": 224,
+     "right": 544,
      "height": 58.9,
-     "width": 368
+     "width": 320
     },
     {
      "q": "ctx",
      "text": "目前曝險 ⬜ 資料未備 無現金／總資產來源",
-     "top": 169.4,
-     "bottom": 228.3,
-     "left": 456,
-     "right": 824,
+     "top": 124.4,
+     "bottom": 183.3,
+     "left": 552,
+     "right": 872,
      "height": 58.9,
-     "width": 368
+     "width": 320
     },
     {
      "q": "q2",
      "text": "今日需處理 ⬜ 尚未提供（待系統動作整合） 動作判斷功能尚未開放",
-     "top": 236.3,
-     "bottom": 294.2,
-     "left": 80,
+     "top": 191.3,
+     "bottom": 249.2,
+     "left": 224,
      "right": 1200,
      "height": 57.9,
-     "width": 1120
+     "width": 976
     },
     {
      "q": "q4",
      "text": "🚀 更新持股戰情 目前不提供更新；需登入後才能讀取持股",
-     "top": 77,
-     "bottom": 139.7,
+     "top": 32,
+     "bottom": 94.7,
      "left": 975.6,
      "right": 1200,
      "height": 62.7,
@@ -4060,11 +4256,11 @@
    ],
    "nav": {
     "top": 0,
-    "bottom": 73,
+    "bottom": 900,
     "left": 0,
-    "right": 1280,
-    "height": 73,
-    "width": 1280,
+    "right": 200,
+    "height": 900,
+    "width": 200,
     "position": "fixed",
     "visibility": "visible",
     "labels": [
@@ -4080,27 +4276,40 @@
     "page_radiogroups": 1,
     "bottom_fixed_navs": 0,
     "group": {
-     "overflow_x": "auto",
-     "scroll_w": 1280,
-     "client_w": 1280,
-     "last_right": 1280,
-     "last_left_after_scroll": 1024,
-     "last_right_after_scroll": 1280
+     "overflow_x": "visible",
+     "scroll_w": 199,
+     "client_w": 199,
+     "scroll_h": 228,
+     "client_h": 228,
+     "last_right": 199,
+     "last_left_after_scroll": 0,
+     "last_right_after_scroll": 199
     },
     "drawer_dom": 0,
-    "rail_padding": false
+    "rail_padding": false,
+    "status": {
+     "top": 0,
+     "bottom": 28,
+     "left": 200,
+     "right": 1280,
+     "height": 28,
+     "width": 1080
+    },
+    "chrome_bottom": 28,
+    "content_left": 224,
+    "status_bottom_fixed": true
    },
    "banner_box": {
     "height": 14.4375,
     "lineHeight": 14.4,
     "fontSize": 12,
-    "top": 6.78125,
-    "bottom": 21.21875,
-    "left": 345.296875,
-    "right": 972.296875,
+    "top": 6.28125,
+    "bottom": 20.71875,
+    "left": 408.296875,
+    "right": 1035.296875,
     "clipped": false,
-    "row_top": 0,
-    "row_bottom": 28
+    "row_top": -0.5,
+    "row_bottom": 27.5
    },
    "hscroll": {
     "doc": {
@@ -4115,22 +4324,22 @@
     "top1_clipped": false
    },
    "title": {
-    "top": 77,
-    "bottom": 141,
-    "banner_bottom": 21.2,
-    "qa_top": 169.4
+    "top": 32,
+    "bottom": 96,
+    "banner_bottom": 20.7,
+    "qa_top": 124.4
    },
-   "last_content_bottom": 782.6,
+   "last_content_bottom": 737.6,
    "card_heights": [],
    "expanders": [],
    "p2": {
     "onebrain": {
-     "top": 354.9,
-     "bottom": 396.5,
-     "left": 80,
+     "top": 309.9,
+     "bottom": 351.5,
+     "left": 224,
      "right": 1200,
      "height": 41.6,
-     "width": 1120
+     "width": 976
     },
     "slot": null,
     "grid": null,
@@ -4155,122 +4364,122 @@
    "h1": {
     "vw": 1280,
     "status": {
-     "top": 141,
-     "bottom": 161.390625,
-     "left": 80,
+     "top": 96,
+     "bottom": 116.390625,
+     "left": 224,
      "right": 1200,
      "height": 20.390625,
-     "width": 1120,
+     "width": 976,
      "segs": [
       {
        "seg": "portfolio",
        "text": "組合：⬜ 尚未提供",
-       "left": 80,
-       "right": 194.859375,
+       "left": 224,
+       "right": 338.859375,
        "clipped": false
       },
       {
        "seg": "asof",
        "text": "資料日 ⬜ 資料日未提供",
-       "left": 208.859375,
-       "right": 353.625,
+       "left": 352.859375,
+       "right": 497.625,
        "clipped": false
       },
       {
        "seg": "judged",
        "text": "判得出 ⬜ 尚未提供",
-       "left": 367.625,
-       "right": 485.203125,
+       "left": 511.625,
+       "right": 629.203125,
        "clipped": false
       }
      ]
     },
     "onebrain": {
-     "top": 354.921875,
-     "bottom": 396.515625,
-     "left": 80,
+     "top": 309.921875,
+     "bottom": 351.515625,
+     "left": 224,
      "right": 1200,
      "height": 41.59375,
-     "width": 1120
+     "width": 976
     },
     "primary": {
-     "top": 412.515625,
-     "bottom": 652.515625,
-     "left": 80,
-     "right": 818.65625,
+     "top": 367.515625,
+     "bottom": 607.515625,
+     "left": 224,
+     "right": 866.65625,
      "height": 240,
-     "width": 738.65625,
+     "width": 642.65625,
      "graphics": 0,
      "danger": 0,
      "text": "產業曝險／集中度 ⬜ 尚未提供 需登入並讀取持股後才會顯示，目前尚未開放 SPEC｜單位 %（產業別占持股比例）｜來源 ⬜ 尚未提供｜資料日 ⬜ 資料日未提供｜缺值不補",
-     "title_cy": 436.3125,
-     "chip_cy": 464.46875
+     "title_cy": 391.3125,
+     "chip_cy": 419.46875
     },
     "cap": {
-     "top": 412.515625,
-     "bottom": 652.515625,
-     "left": 830.65625,
+     "top": 367.515625,
+     "bottom": 607.515625,
+     "left": 878.65625,
      "right": 1200,
      "height": 240,
-     "width": 369.34375,
+     "width": 321.34375,
      "danger": 0,
      "text": "建議持股水位（市場端） ⬜ 尚未提供 市場端建議區間尚未開放；這不是投資上限"
     },
     "table": {
-     "top": 668.515625,
-     "bottom": 798.578125,
-     "left": 80,
+     "top": 623.515625,
+     "bottom": 753.578125,
+     "left": 224,
      "right": 1200,
      "height": 130.0625,
-     "width": 1120,
+     "width": 976,
      "data_rows": 0,
      "more_visible": false,
      "th": [
       {
        "text": "代碼",
-       "left": 93.5,
-       "right": 230.125,
+       "left": 237.5,
+       "right": 356.125,
        "clipped": false
       },
       {
        "text": "名稱",
-       "left": 230.125,
-       "right": 366.75,
+       "left": 356.125,
+       "right": 474.75,
        "clipped": false
       },
       {
        "text": "持股比例",
-       "left": 366.75,
-       "right": 503.375,
+       "left": 474.75,
+       "right": 593.375,
        "clipped": false
       },
       {
        "text": "成本",
-       "left": 503.375,
-       "right": 640,
+       "left": 593.375,
+       "right": 712,
        "clipped": false
       },
       {
        "text": "現價",
-       "left": 640,
-       "right": 776.625,
+       "left": 712,
+       "right": 830.625,
        "clipped": false
       },
       {
        "text": "報酬",
-       "left": 776.625,
-       "right": 913.25,
+       "left": 830.625,
+       "right": 949.25,
        "clipped": false
       },
       {
        "text": "策略",
-       "left": 913.25,
-       "right": 1049.875,
+       "left": 949.25,
+       "right": 1067.875,
        "clipped": false
       },
       {
        "text": "System Action",
-       "left": 1049.875,
+       "left": 1067.875,
        "right": 1186.5,
        "clipped": false
       }
@@ -4287,9 +4496,9 @@
     },
     "account": null,
     "snapshot_labels": [],
-    "first_block_after_l1_top": 366.9,
+    "first_block_after_l1_top": 321.9,
     "risk_line_height": null,
-    "scroll_end_bottom": 782.6,
+    "scroll_end_bottom": 737.6,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -4311,51 +4520,51 @@
     {
      "q": "q1",
      "text": "連線狀態 ⬜ 尚未提供 需登入 Google 才能顯示，目前尚未開放",
-     "top": 130.1,
-     "bottom": 185.0,
-     "left": 93,
+     "top": 85.1,
+     "bottom": 140.0,
+     "left": 237,
      "right": 1187,
      "height": 54.9,
-     "width": 1094
+     "width": 950
     },
     {
      "q": "q2",
      "text": "連線異常 ⬜ 尚未提供 需登入 Google 才能顯示，目前尚未開放",
-     "top": 185.0,
-     "bottom": 239.9,
-     "left": 93,
+     "top": 140.0,
+     "bottom": 194.9,
+     "left": 237,
      "right": 1187,
      "height": 54.9,
-     "width": 1094
+     "width": 950
     },
     {
      "q": "q3",
      "text": "下一步 ⬜ 尚未提供 需登入 Google 才能顯示，目前尚未開放",
-     "top": 239.9,
-     "bottom": 294.8,
-     "left": 93,
+     "top": 194.9,
+     "bottom": 249.8,
+     "left": 237,
      "right": 1187,
      "height": 54.9,
-     "width": 1094
+     "width": 950
     },
     {
      "q": "q4",
      "text": "帳戶管理 登入與 Sheet 操作尚未開放",
-     "top": 294.8,
-     "bottom": 368.5,
-     "left": 93,
+     "top": 249.8,
+     "bottom": 323.5,
+     "left": 237,
      "right": 1187,
      "height": 73.7,
-     "width": 1094
+     "width": 950
     }
    ],
    "nav": {
     "top": 0,
-    "bottom": 73,
+    "bottom": 900,
     "left": 0,
-    "right": 1280,
-    "height": 73,
-    "width": 1280,
+    "right": 200,
+    "height": 900,
+    "width": 200,
     "position": "fixed",
     "visibility": "visible",
     "labels": [
@@ -4371,27 +4580,40 @@
     "page_radiogroups": 1,
     "bottom_fixed_navs": 0,
     "group": {
-     "overflow_x": "auto",
-     "scroll_w": 1280,
-     "client_w": 1280,
-     "last_right": 1280,
-     "last_left_after_scroll": 1024,
-     "last_right_after_scroll": 1280
+     "overflow_x": "visible",
+     "scroll_w": 199,
+     "client_w": 199,
+     "scroll_h": 228,
+     "client_h": 228,
+     "last_right": 199,
+     "last_left_after_scroll": 0,
+     "last_right_after_scroll": 199
     },
     "drawer_dom": 0,
-    "rail_padding": false
+    "rail_padding": false,
+    "status": {
+     "top": 0,
+     "bottom": 28,
+     "left": 200,
+     "right": 1280,
+     "height": 28,
+     "width": 1080
+    },
+    "chrome_bottom": 28,
+    "content_left": 224,
+    "status_bottom_fixed": true
    },
    "banner_box": {
     "height": 14.4375,
     "lineHeight": 14.4,
     "fontSize": 12,
-    "top": 6.78125,
-    "bottom": 21.21875,
-    "left": 345.296875,
-    "right": 972.296875,
+    "top": 6.28125,
+    "bottom": 20.71875,
+    "left": 408.296875,
+    "right": 1035.296875,
     "clipped": false,
-    "row_top": 0,
-    "row_bottom": 28
+    "row_top": -0.5,
+    "row_bottom": 27.5
    },
    "hscroll": {
     "doc": {
@@ -4406,12 +4628,12 @@
     "top1_clipped": false
    },
    "title": {
-    "top": 81,
-    "bottom": 109.1,
-    "banner_bottom": 21.2,
-    "qa_top": 125.1
+    "top": 36,
+    "bottom": 64.1,
+    "banner_bottom": 20.7,
+    "qa_top": 80.1
    },
-   "last_content_bottom": 756.2,
+   "last_content_bottom": 752.2,
    "card_heights": [
     142,
     142,
@@ -4432,12 +4654,12 @@
     "onebrain": null,
     "slot": null,
     "grid": {
-     "top": 393.5,
-     "bottom": 535.6,
-     "left": 80,
+     "top": 348.5,
+     "bottom": 490.6,
+     "left": 224,
      "right": 1200,
      "height": 142.1,
-     "width": 1120
+     "width": 976
     },
     "slot_graphics": 0,
     "slot_text": null,
@@ -4468,9 +4690,9 @@
     },
     "account": null,
     "snapshot_labels": [],
-    "first_block_after_l1_top": 393.5,
+    "first_block_after_l1_top": 348.5,
     "risk_line_height": null,
-    "scroll_end_bottom": 868.2,
+    "scroll_end_bottom": 864.2,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -4492,91 +4714,91 @@
     {
      "q": "q1",
      "text": "資料健康度 ⬜ 尚未提供 完整資料健康度尚未開放；本頁先顯示資料新鮮度摘要",
-     "top": 130.1,
-     "bottom": 185.0,
-     "left": 93,
+     "top": 85.1,
+     "bottom": 140.0,
+     "left": 237,
      "right": 1187,
      "height": 54.9,
-     "width": 1094
+     "width": 950
     },
     {
      "q": "ctx",
      "text": "資料新鮮度總覽 固定清單 8 項",
-     "top": 185.0,
-     "bottom": 220.0,
-     "left": 93,
+     "top": 140.0,
+     "bottom": 175.0,
+     "left": 237,
      "right": 1187,
      "height": 35,
-     "width": 1094
+     "width": 950
     },
     {
      "q": "ctx",
      "text": "接入狀態 已接入畫面 2 項｜尚未提供 6 項",
-     "top": 220.0,
-     "bottom": 255.0,
-     "left": 93,
+     "top": 175.0,
+     "bottom": 210.0,
+     "left": 237,
      "right": 1187,
      "height": 35,
-     "width": 1094
+     "width": 950
     },
     {
      "q": "ctx",
      "text": "新鮮度 資料日在規則內 0 項｜⚠ 過期或可能已過期 1 項｜⬜ 資料未備 0 項",
-     "top": 255.0,
-     "bottom": 290.0,
-     "left": 93,
+     "top": 210.0,
+     "bottom": 245.0,
+     "left": 237,
      "right": 1187,
      "height": 35,
-     "width": 1094
+     "width": 950
     },
     {
      "q": "ctx",
      "text": "其他狀態 🔴 來源目前不可用或資料異常 0 項｜⬜ 尚未評估 1 項 資料日在規則內只表示資料日未超過規則，不是買賣訊號。",
-     "top": 290.0,
-     "bottom": 344.2,
-     "left": 93,
+     "top": 245.0,
+     "bottom": 299.2,
+     "left": 237,
      "right": 1187,
      "height": 54.2,
-     "width": 1094
+     "width": 950
     },
     {
      "q": "q2",
      "text": "是否需要行動 ⬜ 尚未提供 本頁不產生持股動作；動作權威＝💼 持股",
-     "top": 344.2,
-     "bottom": 399.1,
-     "left": 93,
+     "top": 299.2,
+     "bottom": 354.1,
+     "left": 237,
      "right": 1187,
      "height": 54.9,
-     "width": 1094
+     "width": 950
     },
     {
      "q": "q3",
      "text": "下一步 ⬜ 尚未提供 完整資料健康度開放後才可查看",
-     "top": 399.1,
-     "bottom": 454.0,
-     "left": 93,
+     "top": 354.1,
+     "bottom": 409.0,
+     "left": 237,
      "right": 1187,
      "height": 54.9,
-     "width": 1094
+     "width": 950
     },
     {
      "q": "q4",
      "text": "查看資料健康度 完整資料健康度尚未開放",
-     "top": 454.0,
-     "bottom": 527.7,
-     "left": 93,
+     "top": 409.0,
+     "bottom": 482.7,
+     "left": 237,
      "right": 1187,
      "height": 73.7,
-     "width": 1094
+     "width": 950
     }
    ],
    "nav": {
     "top": 0,
-    "bottom": 73,
+    "bottom": 900,
     "left": 0,
-    "right": 1280,
-    "height": 73,
-    "width": 1280,
+    "right": 200,
+    "height": 900,
+    "width": 200,
     "position": "fixed",
     "visibility": "visible",
     "labels": [
@@ -4592,27 +4814,40 @@
     "page_radiogroups": 1,
     "bottom_fixed_navs": 0,
     "group": {
-     "overflow_x": "auto",
-     "scroll_w": 1280,
-     "client_w": 1280,
-     "last_right": 1280,
-     "last_left_after_scroll": 1024,
-     "last_right_after_scroll": 1280
+     "overflow_x": "visible",
+     "scroll_w": 199,
+     "client_w": 199,
+     "scroll_h": 228,
+     "client_h": 228,
+     "last_right": 199,
+     "last_left_after_scroll": 0,
+     "last_right_after_scroll": 199
     },
     "drawer_dom": 0,
-    "rail_padding": false
+    "rail_padding": false,
+    "status": {
+     "top": 0,
+     "bottom": 28,
+     "left": 200,
+     "right": 1280,
+     "height": 28,
+     "width": 1080
+    },
+    "chrome_bottom": 28,
+    "content_left": 224,
+    "status_bottom_fixed": true
    },
    "banner_box": {
     "height": 14.4375,
     "lineHeight": 14.4,
     "fontSize": 12,
-    "top": 6.78125,
-    "bottom": 21.21875,
-    "left": 345.296875,
-    "right": 972.296875,
+    "top": 6.28125,
+    "bottom": 20.71875,
+    "left": 408.296875,
+    "right": 1035.296875,
     "clipped": false,
-    "row_top": 0,
-    "row_bottom": 28
+    "row_top": -0.5,
+    "row_bottom": 27.5
    },
    "hscroll": {
     "doc": {
@@ -4627,10 +4862,10 @@
     "top1_clipped": false
    },
    "title": {
-    "top": 81,
-    "bottom": 109.1,
-    "banner_bottom": 21.2,
-    "qa_top": 125.1
+    "top": 36,
+    "bottom": 64.1,
+    "banner_bottom": 20.7,
+    "qa_top": 80.1
    },
    "last_content_bottom": 811.8,
    "card_heights": [],
@@ -4673,7 +4908,7 @@
     },
     "account": null,
     "snapshot_labels": [],
-    "first_block_after_l1_top": 556.7,
+    "first_block_after_l1_top": 511.7,
     "risk_line_height": null,
     "scroll_end_bottom": 867.8,
     "nav_margin_after_risk": null
@@ -4684,10 +4919,10 @@
     "collapsed_before": true,
     "open": true,
     "expander_box": {
-     "top": 1228.8,
-     "bottom": 1881.5,
+     "top": 1183.8,
+     "bottom": 1836.5,
      "height": 652.7,
-     "left": 80,
+     "left": 224,
      "right": 1200
     },
     "row_count": 8,
@@ -4726,16 +4961,16 @@
     },
     "height_stable": true,
     "height_wait_ms": 840,
-    "height_final": 1913.0,
+    "height_final": 1868.0,
     "height_samples": [
-     1301.0,
-     1719.0,
-     1878.0,
-     1909.0,
-     1913.0,
-     1913.0,
-     1913.0,
-     1913.0
+     1256.0,
+     1674.0,
+     1841.0,
+     1865.0,
+     1868.0,
+     1868.0,
+     1868.0,
+     1868.0
     ],
     "collapse_height_stable": true,
     "collapse_height_wait_ms": 840,
