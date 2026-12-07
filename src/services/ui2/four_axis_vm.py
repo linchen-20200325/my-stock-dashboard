@@ -359,14 +359,13 @@ def _fail_closed_axis(axis_id: str, codes: tuple, *, scope: str | None = None) -
 
 
 def _axis_level(j: Any, reasons: tuple, extra: tuple = ()) -> tuple:
-    """軸級狀態：**只**取 payload 的 judgement 原樣呈現；⛔ 由計數推導 OK／STALE／MISSING。
-    無 judgement ⇒ 無法判定＋axis_aggregate_rule_undefined（軸級聚合口徑未決，待 GPT／客戶）。"""
+    """軸級狀態：恆為「無法判定」；⛔ 由計數推導 OK／STALE／MISSING。
+    `j` 只會是 None（可量測但軸級聚合口徑未決 ⇒ 附 axis_aggregate_rule_undefined，待 GPT／客戶）
+    或 UNDET（無法判定 ⇒ 無原因時補 reasons_missing）；其餘值已由 `_axis_header` 擋為 judgement_invalid。"""
     codes = reasons + extra
     if j is None:
         return UNDET, codes + (VM_REASON_AXIS_AGGREGATE_RULE_UNDEFINED,)
-    if j is UNDET:
-        return UNDET, codes or (VM_REASON_REASONS_MISSING,)
-    return j, codes
+    return UNDET, codes or (VM_REASON_REASONS_MISSING,)
 
 
 def _axis_header(axis_id: str, ax: dict | None) -> tuple:
@@ -493,8 +492,6 @@ def _freshness(ax: dict | None, prov: dict) -> AxisVM:
     headline = _headline([counts[0], counts[1], counts[2]])
     # ③ 軸級：只取 payload judgement；無則無法判定＋axis_aggregate_rule_undefined（⛔ 由 fresh／stale 計數推導）。
     state, codes = _axis_level(j, reasons, (VM_REASON_SCOPE_UNEXPECTED,) if not scope_ok else ())
-    if not scope_ok:
-        state = UNDET
     return _axis_vm(
         AXIS_FRESHNESS, scope=sc if scope_ok else _EXPECTED_SCOPE[AXIS_FRESHNESS],
         summary=_summary(state, headline), reasons=codes, counts=counts, rows=tuple(rows))
@@ -537,12 +534,10 @@ def _onebrain(ax: dict | None, prov: dict) -> AxisVM:
         rows.append(_row(d.get("segment"), UNDET, (), (pr,) + ((wr,) if wr else ()), prov))
     headline = _headline([counts[0], counts[1]])
     state, codes = _axis_level(j, reasons, (VM_REASON_SCOPE_UNEXPECTED,) if not scope_ok else ())
-    if not scope_ok:
-        state = UNDET
     if valued is None or total is None or valued > total:
-        state, codes = UNDET, codes + (VM_REASON_COUNTS_MISSING,)
-    elif total == 0:       # 0／0：可判定分母為 0 ⇒ 無法判定（不除以 0、不補 0、不回 OK）
-        state, codes = UNDET, codes + ("denominator_missing",)
+        codes = codes + (VM_REASON_COUNTS_MISSING,)
+    elif total == 0:       # 0／0：分母為 0 ⇒ 附 denominator_missing（不除以 0、不補 0；軸級狀態恆為無法判定）
+        codes = codes + ("denominator_missing",)
     return _axis_vm(
         AXIS_ONEBRAIN, scope=sc if scope_ok else _EXPECTED_SCOPE[AXIS_ONEBRAIN],
         summary=_summary(state, headline), reasons=codes, counts=counts, rows=tuple(rows))
