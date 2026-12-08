@@ -173,7 +173,6 @@ BANNERED = (
     "docs/vnext/FINAL_UI_CONTRACT_FREEZE_2026-11-02.md",
     "docs/vnext/PRESENTATION_CONTRACT_vNext_2026-10-29.md",
     "docs/vnext/FINAL_UI_CAPABILITY_MAP_2026-11-02.md",
-    "docs/vnext/NEWUI2_ARCHITECTURE_GATE_2026-11-02.md",
     "docs/vnext/NEWUI2_MIGRATION_CUTOVER_CONTRACT_2026-11-02.md",
     "docs/vnext/NEWUI2_REAL_FEED_MAPPING_2026-11-03.md",
     "docs/governance/UI_VISUAL_FIDELITY_GATE.md",
@@ -669,7 +668,6 @@ def test_second_batch_of_legacy_era_documents_are_bannered(rel):
 
 
 @pytest.mark.parametrize("rel,needle", (
-    ("docs/vnext/NEWUI2_ARCHITECTURE_GATE_2026-11-02.md", "DEC-128 S38"),
     ("docs/governance/UI_VISUAL_FIDELITY_GATE.md", "DEC-128 S39"),
     ("docs/vnext/PRESENTATION_CONTRACT_vNext_2026-10-29.md", "DEC-128 S26/S40"),
     ("docs/vnext/FINAL_UI_CONTRACT_FREEZE_2026-11-02.md", "DEC-128 S43"),
@@ -1052,3 +1050,49 @@ def test_strict_xfail_count_is_three_after_p2():
     src = _read(TEETH_REL)
     assert src.count("@_xfail(") + src.count("@_xfail130(") == 3        # T_new_3／7／8
 
+
+
+ARCH_DOC = "docs/vnext/NEWUI2_ARCHITECTURE_GATE_2026-11-02.md"
+
+
+def _arch_violations(t: str) -> list:
+    bad = []
+    if "R6 錨點註記" in t or "~~" in t or BANNER in t or "SUPERSEDED / HISTORICAL" in t or "📌" in t:
+        bad.append("superseded-layer")
+    if "### §1.4 四頁 IA" in t or "## §3 四頁 textual wireframe" in t or "只維持 **1. 📊 市場　2. 🎯 標的　3. 💼 持股　4. 👤 我的**" in t:
+        bad.append("four-page-as-current")
+    if "PENDING G1" in t or "PENDING G2" in t or "待客戶核准" in t:
+        bad.append("pending-gate-as-current")
+    for stale in ("（）", "舊稱「」", "（尚不存在；", "0 production caller", "Aggregator 仍未實作", "System Action State` 層**不存在**",
+                  "每頁底部固定 OneBrain", "檔頭標題仍為「四頁」歷史線框", "尚無線框（待補）"):
+        if stale in t:
+            bad.append("stale-or-empty:" + stale)
+    for must in ("`src/ui2/**`（shell／components／views）", "DEC-222", "⛔ cutover 前改 `app.py` 預設入口", "舊稱「系統動作彙整層」停用",
+                 "`PAGE_LABELS` 為準", "全寬單一 OneBrain 分析槽", "「資料與設定」頁不呼叫投資 AI", "「資料與設定」整頁線框未核准"):
+        if must not in t:
+            bad.append("missing:" + must)
+    for must in ("NEWUI2_CURRENT_TARGET_R7_2026-12-07.md", "### §1.4 五頁 IA（現行，R7）", "資料與設定", "## §4 View Model boundary",
+                 "### §4.6 System Action Aggregator 正式契約", "## §11 Decision Gates（已裁示）", "Q1=A", "Q2=A", "Q4=A",
+                 "Human UI ViewModel ≠ Decision Digest", "?ui2_dev=1", "Cutover ≠ Removal", "undeterminable"):
+        if must not in t:
+            bad.append("missing:" + must)
+    return bad
+
+
+def test_architecture_gate_is_current_five_page_and_keeps_approved_boundaries():
+    t = _read(ARCH_DOC)
+    assert _arch_violations(t) == []
+    assert "superseded-layer" in _arch_violations(t + "\n~~舊~~")
+    assert "superseded-layer" in _arch_violations(t + "\n📌 舊註")
+    assert "four-page-as-current" in _arch_violations(t + "\n### §1.4 四頁 IA")
+    assert "pending-gate-as-current" in _arch_violations(t + "\n待客戶核准")
+    assert any(v.startswith("missing:") for v in _arch_violations(t.replace("Cutover ≠ Removal", "")))
+    assert any(v.startswith("missing:") for v in _arch_violations(t.replace("Q2=A", "")))
+    assert "stale-or-empty:（）" in _arch_violations(t + "\nSystem Action Aggregator（）")
+    assert "stale-or-empty:舊稱「」" in _arch_violations(t + "\n舊稱「」停用")
+    assert "stale-or-empty:（尚不存在；" in _arch_violations(t + "\n（尚不存在；§6 提案")
+    assert "stale-or-empty:0 production caller" in _arch_violations(t + "\n0 production caller")
+    assert any(v.startswith("missing:") for v in _arch_violations(t.replace("⛔ cutover 前改 `app.py` 預設入口", "")))
+    assert "stale-or-empty:每頁底部固定 OneBrain" in _arch_violations(t + "\n每頁底部固定 OneBrain 欄位")
+    assert "stale-or-empty:檔頭標題仍為「四頁」歷史線框" in _arch_violations(t + "\n檔頭標題仍為「四頁」歷史線框")
+    assert any(v.startswith("missing:") for v in _arch_violations(t.replace("「資料與設定」頁不呼叫投資 AI", "")))
