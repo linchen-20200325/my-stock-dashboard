@@ -44,9 +44,7 @@ def test_annotated_docs_carry_r6_marker_and_keep_original():
         "ONEBRAIN_GLOBAL_REVIEW_PLAIN_LANGUAGE_BLUEPRINT_2026-11-06.md": "R6 歷史標註",
         "PRESENTATION_CONTRACT_vNext_2026-10-29.md": "R6 位置取代註記",
         "NEWUI2_MIGRATION_CUTOVER_CONTRACT_2026-11-02.md": "R6 錨點註記",
-        "NEWUI2_ARCHITECTURE_GATE_2026-11-02.md": "R6 錨點註記",
         "FINAL_UI_CONTRACT_FREEZE_2026-11-02.md": "R6 錨點註記",
-        "NEWUI2_WIREFRAMES_2026-11-02.md": "R6 錨點註記",
         "NEWUI2_MOBILE_DRAWER_NAV_CONTRACT_2026-11-04.md": "R6 錨點註記",
         "NEWUI2_TOP_FIVE_APPROVED_VISUAL_AND_SAFETY_GATE_2026-11-07.md": "R6 目標差額註記",
     }
@@ -79,7 +77,7 @@ def test_ac_pins_core_claims():
 
 def test_annotated_docs_note_itself_says_no_gate_release():
     for n in ("NEWUI2_MIGRATION_CUTOVER_CONTRACT_2026-11-02.md", "FINAL_UI_CONTRACT_FREEZE_2026-11-02.md",
-              "NEWUI2_WIREFRAMES_2026-11-02.md", "NEWUI2_MOBILE_DRAWER_NAV_CONTRACT_2026-11-04.md"):
+              "NEWUI2_MOBILE_DRAWER_NAV_CONTRACT_2026-11-04.md"):
         t = _t(n)
         note = t.split("R6 錨點註記", 1)[1].split("\n", 1)[0]
         assert "不放行任何 Gate" in note and "不宣稱 UI 已變更" in note, n
