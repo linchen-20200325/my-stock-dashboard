@@ -23,7 +23,7 @@ D5 原文（STK-R29-D5，#1199 comment 7410454731 §4 表 D5 列，FACT 已讀�
 | R-06 | **本人登入同意**（以授權的 Google 帳號登入一次） | **客戶本人** | 尚未進行（INFERENCE：旗標預設關、無真 OAuth 核准） | D5 原文 |
 | R-07 | **Cloud／入口／redirect URI 相依** | 客戶 | **已解除（c7435964201＋AI2 c7436635501）**：開在**現有、Main file＝`app_ui2.py` 的 Cloud App**，不新開 App、不改 Main file（不觸 Runbook 停損 5）；`redirect_uri`＝該 App 網址、與 GCP 登記值逐字相同，真網址由客戶自填、不進 repo。**NV**：該 App 現部署 commit 是否含 #1315、Cloud 實際行為（需客戶貼設定頁，不含 Secrets）；正式記錄＝DEC-233（DEC-230 正式生效已收口） | c7435964201；c7436635501；`.streamlit/secrets.toml.example`（`[ui2_holdings_readonly]` 區段內 `redirect_uri = "https://<your-app>.streamlit.app/"` 為註解佔位） |
 | R-08 | **旗標授權**（`enabled`） | **客戶本人**（填 secrets 時自行開啟；AI 不碰、不替開） | **已解除**（c7435964201；見 §3） | c7435964201 |
-| R-09 | P3-LENS-SCOPE | GPT | **Lens 接線仍未放行**；**AI2 裁定（c7436635501）**：只擋持股 Lens／OneBrain 接線，**不擋**持股頁唯讀顯示本身（依據 P1 c7433877835 原文判讀＝INFERENCE；原條文 r47 c7415799548 未讀＝NV） | `docs/BACKLOG.md` `P3-LENS-SCOPE`（兩列）；DEC-230 的 Lens 範圍條文 |
+| R-09 | P3-LENS-SCOPE | GPT | **Lens 接線仍未放行**；**AI2 裁定（c7436635501）**：只擋持股 Lens／OneBrain 接線，**不擋**持股頁唯讀顯示本身（依據 P1 c7433877835 原文判讀＝INFERENCE；原條文 r47 c7415799548 未讀＝NV） | `docs/BACKLOG.md` `P3-LENS-SCOPE`（兩列：「C. O（獨立 QA）非阻擋建議登記」表、「F. AI2 裁定衍生待辦」表）；DEC-230 的 Lens 範圍條文 |
 | R-10 | DEC-227 六項 HOLD、DG-LIC／PIT／COV／SCOPE、I1144-WIRING-GATE | 依各 Gate 原文 | 維持 HOLD；六項列名 NV（DEC-227 只寫「六項 HOLD」未列名） | DEC-227（`docs/DECISIONS.md`）；差額清單 G-15、G-16 |
 | R-11 | NO-MAIL | 客戶 | 維持有效。**原文＝#1199 客戶 c7416804517**（STK-R29-D1-MAIL：不對 TWSE OpenAPI／證期局／其他外部窗口寄信）；範圍針對 TWSE 排程與對外聯繫，**與持股真讀前置無直接關係**（O-1328 建議 3），非 R-xx 的 Gate | c7416804517；GPT c7428458251 §A、c7433773302 Q6 |
 
