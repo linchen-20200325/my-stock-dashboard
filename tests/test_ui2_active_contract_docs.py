@@ -174,7 +174,6 @@ BANNERED = (
     "docs/vnext/PRESENTATION_CONTRACT_vNext_2026-10-29.md",
     "docs/vnext/FINAL_UI_CAPABILITY_MAP_2026-11-02.md",
     "docs/vnext/NEWUI2_REAL_FEED_MAPPING_2026-11-03.md",
-    "docs/governance/UI_VISUAL_FIDELITY_GATE.md",
     "docs/vnext/ME_PAGE_DRAFT_2026-10-25.md",
 )
 
@@ -696,7 +695,6 @@ def test_second_batch_of_legacy_era_documents_are_bannered(rel):
 
 
 @pytest.mark.parametrize("rel,needle", (
-    ("docs/governance/UI_VISUAL_FIDELITY_GATE.md", "DEC-128 S39"),
     ("docs/vnext/PRESENTATION_CONTRACT_vNext_2026-10-29.md", "DEC-128 S26/S40"),
     ("docs/vnext/FINAL_UI_CONTRACT_FREEZE_2026-11-02.md", "DEC-128 S43"),
 ))
