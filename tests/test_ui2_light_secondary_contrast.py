@@ -3,7 +3,7 @@
 只守 `src/ui2/shell/css.py` 的現況（src 零改動）：
 - 明亮 `--ui2-fg2`／`--ui2-k-flat`／`--ui2-unk` 恆為 `#586A82`，不得退回舊值；
 - 暗色規則（`.stApp:has(.st-key-ui2_dark input:checked)`）整組變數值逐值不變（任一值被改即紅）；
-- 對 `#F5F7FA`（背景）與 `#FFFFFF`（面板）以 WCAG 2.x 相對亮度公式算出的對比 ≥ 4.5:1（實值寫進斷言訊息）。
+- 對明亮底色（自 css.py 明亮區塊實讀 `--ui2-bg`／`--ui2-panel`／`--ui2-nav-bg`，不寫死色值）以 WCAG 2.x 相對亮度公式算出的對比 ≥ 4.5:1（實值寫進斷言訊息）；改任一底色變數使對比不足必紅。
 重跑：`python -m pytest tests/test_ui2_light_secondary_contrast.py -q`
 """
 from __future__ import annotations
@@ -15,7 +15,7 @@ from src.ui2.shell import css as C
 LIGHT_SECONDARY = "#586A82"
 OLD_SECONDARY = "#" + "64748" + "B"          # 以拼接避免字面值出現在 repo（舊色字面在 src／tests 須維持 0 命中）
 LIGHT_SECONDARY_VARS = ("--ui2-fg2", "--ui2-k-flat", "--ui2-unk")
-LIGHT_BACKDROPS = ("#F5F7FA", "#FFFFFF")                    # R7 §2 明亮背景／面板
+BACKDROP_VARS = ("--ui2-bg", "--ui2-panel", "--ui2-nav-bg")      # 次要文字實際落在的明亮底色：頁面背景、面板、導覽列（皆自 css.py 實讀，不寫死）
 MIN_RATIO = 4.5
 
 #: 暗色規則整組變數（現況逐值快照；「暗色不變」＝此表不變）。
@@ -53,11 +53,15 @@ def contrast(a: str, b: str) -> float:
     return (hi + 0.05) / (lo + 0.05)
 
 
-def _violations(css: str, backdrops: tuple = LIGHT_BACKDROPS) -> list:
+def _violations(css: str, backdrops: tuple | None = None) -> list:
     bad = []
     light, dark = _vars(_light_block(css)), _vars(_dark_block(css))
     if not light or not dark:
         return ["block-missing"]
+    if backdrops is None:
+        backdrops = tuple(light.get(v, "").strip() for v in BACKDROP_VARS)
+        if not all(re.fullmatch(r"#[0-9A-Fa-f]{6}", b) for b in backdrops):
+            return ["backdrop-var-missing-or-not-hex6"]
     for v in LIGHT_SECONDARY_VARS:
         val = light.get(v, "").strip()
         if val.upper() != LIGHT_SECONDARY:
@@ -79,14 +83,16 @@ def test_light_secondary_is_586a82_dark_unchanged_and_contrast_meets_wcag_aa():
     assert _violations(C.CSS) == []
     light = _vars(_light_block(C.CSS))
     for v in LIGHT_SECONDARY_VARS:
-        for bg in LIGHT_BACKDROPS:
+        for bv in BACKDROP_VARS:
+            bg = light[bv].strip()
             r = contrast(light[v].strip(), bg)
-            assert r >= MIN_RATIO, f"{v} {light[v]} on {bg}: {r:.3f}:1 < {MIN_RATIO}"
+            assert r >= MIN_RATIO, f"{v} {light[v]} on {bv}={bg}: {r:.3f}:1 < {MIN_RATIO}"
 
 
 def test_old_secondary_would_fail_aa_on_the_page_background():
     """為何不能退回舊值：對 #F5F7FA 的對比 < 4.5（以公式現算，不寫死結果）。"""
-    assert contrast(OLD_SECONDARY, "#F5F7FA") < MIN_RATIO <= contrast(OLD_SECONDARY, "#FFFFFF")
+    light = _vars(_light_block(C.CSS))
+    assert contrast(OLD_SECONDARY, light["--ui2-bg"].strip()) < MIN_RATIO
 
 
 def test_guard_negative_controls_each_mutation_turns_red():
@@ -109,7 +115,16 @@ def test_guard_negative_controls_each_mutation_turns_red():
 
 
 def test_contrast_guard_has_teeth_independent_of_the_equality_check():
-    """即使值仍是 #586A82，若背景色票被調深使對比 < 4.5，對比判準也要紅（門檻本身有咬）。"""
-    got = _violations(C.CSS, backdrops=("#F5F7FA", "#6B7F99"))
-    assert any(x.startswith("contrast:--ui2-fg2 on #6B7F99=") for x in got), got
-    assert _violations(C.CSS, backdrops=("#F5F7FA", "#FFFFFF")) == []
+    """值仍是 #586A82，但明亮底色變數被改成使對比不足的色 ⇒ 對比判準必紅（含 --ui2-bg／--ui2-panel／--ui2-nav-bg 各自）。"""
+    base = C.CSS
+    light = _light_block(base)
+    for bv in BACKDROP_VARS:
+        old = _vars(light)[bv].strip()
+        assert f"{bv}:{old}" in light, bv
+        mutated = base.replace(light, light.replace(f"{bv}:{old}", f"{bv}:#6B7F99", 1), 1)
+        assert mutated != base
+        got = _violations(mutated)
+        assert any(x.startswith("contrast:") and "#6B7F99" in x for x in got), (bv, got)
+    mutated = base.replace(light, light.replace("--ui2-bg:", "--ui2-bgx:", 1), 1)     # 底色變數消失／改名也不得假綠
+    assert _violations(mutated) != []
+    assert _violations(C.CSS, backdrops=("#F5F7FA", "#6B7F99")) != []                 # 顯式傳入亦可驗
