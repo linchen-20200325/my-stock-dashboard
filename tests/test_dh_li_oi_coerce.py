@@ -50,16 +50,17 @@ class TestFinmindFutOi:
         assert first == _GOLDEN_OI
 
     @pytest.mark.parametrize('col', [_LO, _SH])
-    def test_nan_row_day_is_none_no_exception(self, monkeypatch, col):
+    def test_nan_row_whole_window_falls_back_to_taifex_no_exception(self, monkeypatch, col):
+        # AI2 裁定 B：含 NaN ⇒ 比照修前整窗走 TAIFEX 備援（本測離線 ⇒ {}），不補 0、不拋例外
+        seen = []
+        _orig = LI.ymd_to_slash   # 只有 TAIFEX 備援會呼叫 ⇒ 以此偵測「備援確實被觸發」
+        monkeypatch.setattr(LI, 'ymd_to_slash', lambda x: seen.append(x) or _orig(x))
         first, *_ = _oi(monkeypatch, _with(_frame(_TX), 1, col, NAN), _frame(_MTX))
-        exp = dict(_GOLDEN_OI)
-        exp[_DK[1]] = None
-        assert first == exp
+        assert first == {} and seen
 
-    def test_mtx_nan_day_is_none(self, monkeypatch):
+    def test_mtx_nan_whole_window_falls_back(self, monkeypatch):
         first, *_ = _oi(monkeypatch, _frame(_TX), _with(_frame(_MTX), 2, _LO, NAN))
-        assert first[_DK[2]] is None
-        assert {k: v for k, v in first.items() if k != _DK[2]} == {k: v for k, v in _GOLDEN_OI.items() if k != _DK[2]}
+        assert first == {}
 
     def test_missing_column_never_zero_filled(self, monkeypatch):
         first, *_ = _oi(monkeypatch, _with(_frame(_TX), 0, _LO, 'DROP'), _frame(_MTX))
@@ -191,8 +192,8 @@ class TestTaifexLeekFallback:
 class TestBadDaysNotCached:
     def test_finmind_fut_oi_bad_day_not_cached(self, monkeypatch):
         first, second, n1, n2 = _oi(monkeypatch, _with(_frame(_TX), 1, _SH, NAN), _frame(_MTX), ctx=True)
-        assert first == second and first[_DK[1]] is None
-        assert n1 == 2 and n2 == 2          # 第二次照樣重抓（含壞日的結果不入快取）
+        assert first == second == {}
+        assert n1 == 2 and n2 == 2          # 第二次照樣重抓（含壞日 ⇒ 備援且不入快取）
 
     def test_finmind_fut_oi_clean_still_cached(self, monkeypatch):
         _f, _s, n1, n2 = _oi(monkeypatch, _frame(_TX), _frame(_MTX), ctx=True)
@@ -262,27 +263,19 @@ OI_COERCE_REVERT_PAIRS = (('\n'
   '                    long_  = int(row.get("long_open_interest_balance_volume",  0) or 0)\n'
   '                    short_ = int(row.get("short_open_interest_balance_volume", 0) or 0)\n'
   '                    _part[dk] = _part.get(dk, 0) + (long_ - short_) * factor\n'),
- ('                    _part[dk] = _part.get(dk, 0) + (long_ - short_) * factor\n'
-  '            for _dk_bad in _fut_bad:\n'
-  '                for _pp in _fut_parts.values():\n'
-  '                    _pp.pop(_dk_bad, None)\n'
+ ('            _tx_p, _mtx_p = _fut_parts["TX"], _fut_parts["MTX"]\n'
   '            if _fut_bad:\n'
-  '                _cacheable = False   # DH-LI-OI-COERCE：含 NaN／缺欄壞日 ⇒ 本次結果不入快取（DEC-038 類1）\n'
-  '                print(f"[fut_oi] ⚠️ FinMind 外資 OI 含 NaN／缺欄 {len(_fut_bad)} 天 → 記缺值(不補 '
-  '0):{sorted(_fut_bad)[:5]}")\n'
-  '            _tx_p, _mtx_p = _fut_parts["TX"], _fut_parts["MTX"]\n',
-  '                    _part[dk] = _part.get(dk, 0) + (long_ - short_) * factor\n'
-  '            _tx_p, _mtx_p = _fut_parts["TX"], _fut_parts["MTX"]\n'),
- ('            if set(_tx_p) & set(_mtx_p):\n'
-  '                result = {dk: (_tx_p[dk] + _mtx_p[dk] if (dk in _tx_p and dk in _mtx_p and dk not in '
-  '_fut_bad) else None)\n'
-  '                          for dk in dict.fromkeys([*_tx_p, *_mtx_p, *sorted(_fut_bad)])}   # 鍵序同修前(TX '
-  '先)；缺值日附在尾端\n'
-  '                _half = sorted(dk for dk, v in result.items() if v is None)\n',
+  '                # DH-LI-OI-COERCE（AI2 裁定 B）：窗口內含 NaN／缺欄 ⇒ 比照修前「主源失敗」整窗走 TAIFEX 備援、本次不快取\n'
+  '                #   （修前由 `int(NaN)` 例外間接觸發；現改為明確判定＋log；觸發條件不變，不補 0）。\n'
+  '                print(f"[fut_oi] ⚠️ FinMind 外資 OI 含 NaN／缺欄 {len(_fut_bad)} 天{sorted(_fut_bad)[:5]} → "\n'
+  '                      f"視同主源失敗，整窗走 TAIFEX 備援、本次不快取(不補 0)")\n'
+  '                result = {}\n'
+  '                _cacheable = False\n'
+  '            elif set(_tx_p) & set(_mtx_p):\n'
+  '                result = {dk: (_tx_p[dk] + _mtx_p[dk] if (dk in _tx_p and dk in _mtx_p) else None)\n',
+  '            _tx_p, _mtx_p = _fut_parts["TX"], _fut_parts["MTX"]\n'
   '            if set(_tx_p) & set(_mtx_p):\n'
-  '                result = {dk: (_tx_p[dk] + _mtx_p[dk] if (dk in _tx_p and dk in _mtx_p) else None)\n'
-  '                          for dk in dict.fromkeys([*_tx_p, *_mtx_p])}   # 鍵序同修前(TX 先)\n'
-  '                _half = sorted(dk for dk, v in result.items() if v is None)\n'),
+  '                result = {dk: (_tx_p[dk] + _mtx_p[dk] if (dk in _tx_p and dk in _mtx_p) else None)\n'),
  ('            long_sum = short_sum = 0\n'
   '            _oi_bad = False   # DH-LI-OI-COERCE：任一法人列多／空口數缺值 ⇒ 整日韭菜缺值（None），不補 0\n'
   '            in_mtx = False\n',

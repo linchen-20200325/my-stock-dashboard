@@ -475,16 +475,17 @@ def finmind_fut_oi(start_ymd, end_ymd, token=""):
                         _fut_bad.add(dk)
                         continue
                     _part[dk] = _part.get(dk, 0) + (long_ - short_) * factor
-            for _dk_bad in _fut_bad:
-                for _pp in _fut_parts.values():
-                    _pp.pop(_dk_bad, None)
-            if _fut_bad:
-                _cacheable = False   # DH-LI-OI-COERCE：含 NaN／缺欄壞日 ⇒ 本次結果不入快取（DEC-038 類1）
-                print(f"[fut_oi] ⚠️ FinMind 外資 OI 含 NaN／缺欄 {len(_fut_bad)} 天 → 記缺值(不補 0):{sorted(_fut_bad)[:5]}")
             _tx_p, _mtx_p = _fut_parts["TX"], _fut_parts["MTX"]
-            if set(_tx_p) & set(_mtx_p):
-                result = {dk: (_tx_p[dk] + _mtx_p[dk] if (dk in _tx_p and dk in _mtx_p and dk not in _fut_bad) else None)
-                          for dk in dict.fromkeys([*_tx_p, *_mtx_p, *sorted(_fut_bad)])}   # 鍵序同修前(TX 先)；缺值日附在尾端
+            if _fut_bad:
+                # DH-LI-OI-COERCE（AI2 裁定 B）：窗口內含 NaN／缺欄 ⇒ 比照修前「主源失敗」整窗走 TAIFEX 備援、本次不快取
+                #   （修前由 `int(NaN)` 例外間接觸發；現改為明確判定＋log；觸發條件不變，不補 0）。
+                print(f"[fut_oi] ⚠️ FinMind 外資 OI 含 NaN／缺欄 {len(_fut_bad)} 天{sorted(_fut_bad)[:5]} → "
+                      f"視同主源失敗，整窗走 TAIFEX 備援、本次不快取(不補 0)")
+                result = {}
+                _cacheable = False
+            elif set(_tx_p) & set(_mtx_p):
+                result = {dk: (_tx_p[dk] + _mtx_p[dk] if (dk in _tx_p and dk in _mtx_p) else None)
+                          for dk in dict.fromkeys([*_tx_p, *_mtx_p])}   # 鍵序同修前(TX 先)
                 _half = sorted(dk for dk, v in result.items() if v is None)
                 if _half:
                     print(f"[fut_oi] ⚠️ TX／MTX 缺一 {len(_half)} 天 → 記缺值(不補 0):{_half[:5]}")
