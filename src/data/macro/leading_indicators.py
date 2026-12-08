@@ -479,6 +479,7 @@ def finmind_fut_oi(start_ymd, end_ymd, token=""):
                 for _pp in _fut_parts.values():
                     _pp.pop(_dk_bad, None)
             if _fut_bad:
+                _cacheable = False   # DH-LI-OI-COERCE：含 NaN／缺欄壞日 ⇒ 本次結果不入快取（DEC-038 類1）
                 print(f"[fut_oi] ⚠️ FinMind 外資 OI 含 NaN／缺欄 {len(_fut_bad)} 天 → 記缺值(不補 0):{sorted(_fut_bad)[:5]}")
             _tx_p, _mtx_p = _fut_parts["TX"], _fut_parts["MTX"]
             if set(_tx_p) & set(_mtx_p):
@@ -756,6 +757,7 @@ def taifex_mtx_data(date_ymd):
             tbl = find_data_table(html1, ["小型臺指期貨", "外資", "投信", "自營"])
             matrix = expand_table_elem(tbl)
             long_sum = short_sum = 0
+            _oi_bad = False   # DH-LI-OI-COERCE：任一法人列多／空口數缺值 ⇒ 整日韭菜缺值（None），不補 0
             in_mtx = False
             for row in matrix:
                 n = len(row)
@@ -767,18 +769,21 @@ def taifex_mtx_data(date_ymd):
                 if not in_mtx: continue
                 if n == 15:
                     identity = str(row[2]).strip()
-                    lo = to_num(row[9],  as_int=True) or 0
-                    so = to_num(row[11], as_int=True) or 0
+                    lo = to_num(row[9],  as_int=True)
+                    so = to_num(row[11], as_int=True)
                 elif n == 13:
                     identity = str(row[0]).strip()
-                    lo = to_num(row[7],  as_int=True) or 0
-                    so = to_num(row[9],  as_int=True) or 0
+                    lo = to_num(row[7],  as_int=True)
+                    so = to_num(row[9],  as_int=True)
                 else:
                     continue
                 if identity in ("自營商","投信","外資","外資及陸資"):
+                    if lo is None or so is None:
+                        _oi_bad = True
+                        continue
                     long_sum  += lo
                     short_sum += so
-            if long_sum + short_sum > 0:
+            if long_sum + short_sum > 0 and not _oi_bad:
                 inst_long, inst_short = long_sum, short_sum
     except Exception as _e:  # v18.241 D3 (§1 Fail Loud)
         print(f"[taifex_mtx_data:legacy] swallow: {type(_e).__name__}: {_e}", file=sys.stderr)
@@ -1390,6 +1395,7 @@ def build_leading_fast(days=7, token=""):
     #   兩支都有的日子：各支內逐列 round 後相加，與修前同一個 int（整數加法與順序無關）。
     _fut_parts = {"TX": {}, "MTX": {}}
     _fut_bad2 = set()   # DH-LI-OI-COERCE：任一支該日有 NaN／缺欄 ⇒ 該日整日缺值
+    _oi_any_bad = False  # DH-LI-OI-COERCE：本次任一路徑有 NaN／缺欄壞日 ⇒ 結果不入 pkl 快取（DEC-038 類1）
     for df, factor, _cid in [(df_tx, 1.0, "TX"),
                              (df_mtx, _MTX_TO_TX_FACTOR, "MTX")]:
         if df.empty: continue
@@ -1413,9 +1419,10 @@ def build_leading_fast(days=7, token=""):
     fut_net = {dk: (_tx_net[dk] + _mtx_net[dk] if (dk in _tx_net and dk in _mtx_net and dk not in _fut_bad2) else None)
                for dk in dict.fromkeys([*_tx_net, *_mtx_net, *sorted(_fut_bad2)])}   # 鍵序同修前(TX 先)；缺值日附在尾端
     if _fut_bad2:
+        _oi_any_bad = True
         print(f"[LI-v8] ⚠️ 外資期貨 OI 含 NaN／缺欄 {len(_fut_bad2)} 天 → 記缺值(不補 0):{sorted(_fut_bad2)[:5]}")
     # 任一支整體沒有可用的外資列（空表／缺欄／白名單 0 命中）⇒ 本次結果不寫快取（函式尾）。
-    _fut_complete = bool(_tx_net) and bool(_mtx_net)
+    _fut_complete = bool(_tx_net) and bool(_mtx_net) and not _fut_bad2
     _fut_half = sorted(dk for dk, v in fut_net.items() if v is None)
     print(f"[LI-v8] 外資期貨 {len(fut_net)} 天")
     if _fut_half:
@@ -1460,6 +1467,7 @@ def build_leading_fast(days=7, token=""):
             if dk not in _opt_bad:
                 opt_dict[dk] = round((b["extBC"] - b["extSC"] - b["extBP"] + b["extSP"]) / 10)
         if _pcr_bad or _opt_bad:
+            _oi_any_bad = True
             print(f"[LI-v8] ⚠️ TXO 含 NaN／缺欄:PCR 缺值 {len(_pcr_bad)} 天、外(選) 缺值 {len(_opt_bad)} 天(不補 0)")
         print(f"[LI-v8] PCR(FinMind估算)={len(pcr_dict)} 天  外(選)={len(opt_dict)} 天")
 
@@ -1713,6 +1721,7 @@ def build_leading_fast(days=7, token=""):
                         _s1 = _oi_int(_mr.get("short_open_interest_balance_volume"))
                         if _l1 is None or _s1 is None:          # DH-LI-OI-COERCE：NaN／缺欄 ⇒ 該日韭菜比缺值，不補 0
                             _leek_bad = True
+                            _oi_any_bad = True
                             continue
                         _inst_l += _l1
                         _inst_s += _s1
@@ -1824,7 +1833,9 @@ def build_leading_fast(days=7, token=""):
     # 批 Z25（Z19-n5，§1.A-3(a)）：TX／MTX 任一支整體失敗＝半套結果 ⇒ 同樣不快取（回傳內容不變）。
     if _fm_ok and not _fut_complete:
         print("[LI-v8] ⚠️ 外資期貨 TX／MTX 任一支整體未取得 → 本次結果不寫快取")
-    if _fm_ok and _fut_complete:
+    if _fm_ok and _fut_complete and _oi_any_bad:
+        print("[LI-v8] ⚠️ 未平倉欄含 NaN／缺欄壞日 → 本次結果不寫快取(DEC-038 類1)")
+    if _fm_ok and _fut_complete and not _oi_any_bad:
         try:
             with open(_ck_li, 'wb') as _f_li:
                 _pk_li.dump(df, _f_li)

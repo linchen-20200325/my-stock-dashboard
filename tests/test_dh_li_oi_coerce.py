@@ -152,6 +152,67 @@ class TestNegativeControl:
             assert first == exp
 
 
+class TestTaifexLeekFallback:
+    """TAIFEX 韭菜備援（`taifex_mtx_data`）：法人列多／空口數缺值 ⇒ 該日 None，不補 0。"""
+
+    @staticmethod
+    def _run(monkeypatch, rows, oi='100'):
+        calls = iter([rows, [['MTX'] + [''] * 11 + [oi]]])
+        monkeypatch.setattr(LI, 'taifex_post', lambda *a, **k: '<html/>')
+        monkeypatch.setattr(LI, 'find_data_table', lambda *a, **k: None)
+        monkeypatch.setattr(LI, 'expand_table_elem', lambda t: next(calls))
+        fn = getattr(LI.taifex_mtx_data, '__wrapped__', LI.taifex_mtx_data)
+        return fn('20261201')
+
+    @staticmethod
+    def _row(ident, lo, so):
+        r = [''] * 13
+        r[0], r[7], r[9] = ident, lo, so
+        return r
+
+    def _rows(self, lo='10', so='30'):
+        head = ['0', '小型臺指期貨'] + [''] * 13
+        return [head, self._row('外資', lo, so), self._row('投信', '5', '5')]
+
+    def test_valid_unchanged(self, monkeypatch):
+        r = self._run(monkeypatch, self._rows())
+        assert r == (round((35 - 15) / 100 * 1000) / 10, 100)
+
+    @pytest.mark.parametrize('bad', ['', '-', 'nan', 'NaN', '--'])
+    def test_missing_cell_is_none_not_zero(self, monkeypatch, bad):
+        assert self._run(monkeypatch, self._rows(lo=bad)) is None
+        assert self._run(monkeypatch, self._rows(so=bad)) is None
+
+    def test_true_zero_stays_zero(self, monkeypatch):
+        r = self._run(monkeypatch, self._rows(lo='0', so='0'))
+        assert r is not None
+
+
+class TestBadDaysNotCached:
+    def test_finmind_fut_oi_bad_day_not_cached(self, monkeypatch):
+        first, second, n1, n2 = _oi(monkeypatch, _with(_frame(_TX), 1, _SH, NAN), _frame(_MTX), ctx=True)
+        assert first == second and first[_DK[1]] is None
+        assert n1 == 2 and n2 == 2          # 第二次照樣重抓（含壞日的結果不入快取）
+
+    def test_finmind_fut_oi_clean_still_cached(self, monkeypatch):
+        _f, _s, n1, n2 = _oi(monkeypatch, _frame(_TX), _frame(_MTX), ctx=True)
+        assert n1 == 2 and n2 == 0
+
+    @pytest.mark.parametrize('kind', ['fut', 'txo'])
+    def test_build_leading_fast_bad_day_no_pkl(self, monkeypatch, tmp_path, kind):
+        import os
+        tx = _with(_frame(_TX), 1, _SH, NAN) if kind == 'fut' else _frame(_TX)
+        txo = _txo(2, _LO) if kind == 'txo' else None
+        _fast(monkeypatch, tmp_path, tx, _frame(_MTX), txo)
+        assert not any(f.endswith('.pkl') for f in os.listdir(tmp_path))
+
+    def test_build_leading_fast_clean_writes_pkl(self, monkeypatch, tmp_path):
+        import os
+        _fast(monkeypatch, tmp_path, _frame(_TX), _frame(_MTX))
+        assert any(f.endswith('.pkl') for f in os.listdir(tmp_path))
+
+
+
 # ══════════════════════════════════════════════════════════════════════════
 # 還原鏈（本 repo 慣例；寫法照 `tests/test_c1_observability.py::c1_revert_for`）
 # `OI_COERCE_REVERT_PAIRS`：「修後逐字 → 修前逐字」；`oi_coerce_revert_for` 換回修前（無 pair／已換回則原樣，只套一次）。
@@ -206,6 +267,7 @@ OI_COERCE_REVERT_PAIRS = (('\n'
   '                for _pp in _fut_parts.values():\n'
   '                    _pp.pop(_dk_bad, None)\n'
   '            if _fut_bad:\n'
+  '                _cacheable = False   # DH-LI-OI-COERCE：含 NaN／缺欄壞日 ⇒ 本次結果不入快取（DEC-038 類1）\n'
   '                print(f"[fut_oi] ⚠️ FinMind 外資 OI 含 NaN／缺欄 {len(_fut_bad)} 天 → 記缺值(不補 '
   '0):{sorted(_fut_bad)[:5]}")\n'
   '            _tx_p, _mtx_p = _fut_parts["TX"], _fut_parts["MTX"]\n',
@@ -221,8 +283,41 @@ OI_COERCE_REVERT_PAIRS = (('\n'
   '                result = {dk: (_tx_p[dk] + _mtx_p[dk] if (dk in _tx_p and dk in _mtx_p) else None)\n'
   '                          for dk in dict.fromkeys([*_tx_p, *_mtx_p])}   # 鍵序同修前(TX 先)\n'
   '                _half = sorted(dk for dk, v in result.items() if v is None)\n'),
+ ('            long_sum = short_sum = 0\n'
+  '            _oi_bad = False   # DH-LI-OI-COERCE：任一法人列多／空口數缺值 ⇒ 整日韭菜缺值（None），不補 0\n'
+  '            in_mtx = False\n',
+  '            long_sum = short_sum = 0\n            in_mtx = False\n'),
+ ('                    identity = str(row[2]).strip()\n'
+  '                    lo = to_num(row[9],  as_int=True)\n'
+  '                    so = to_num(row[11], as_int=True)\n'
+  '                elif n == 13:\n',
+  '                    identity = str(row[2]).strip()\n'
+  '                    lo = to_num(row[9],  as_int=True) or 0\n'
+  '                    so = to_num(row[11], as_int=True) or 0\n'
+  '                elif n == 13:\n'),
+ ('                    identity = str(row[0]).strip()\n'
+  '                    lo = to_num(row[7],  as_int=True)\n'
+  '                    so = to_num(row[9],  as_int=True)\n'
+  '                else:\n',
+  '                    identity = str(row[0]).strip()\n'
+  '                    lo = to_num(row[7],  as_int=True) or 0\n'
+  '                    so = to_num(row[9],  as_int=True) or 0\n'
+  '                else:\n'),
+ ('                if identity in ("自營商","投信","外資","外資及陸資"):\n'
+  '                    if lo is None or so is None:\n'
+  '                        _oi_bad = True\n'
+  '                        continue\n'
+  '                    long_sum  += lo\n',
+  '                if identity in ("自營商","投信","外資","外資及陸資"):\n                    long_sum  += lo\n'),
+ ('                    short_sum += so\n'
+  '            if long_sum + short_sum > 0 and not _oi_bad:\n'
+  '                inst_long, inst_short = long_sum, short_sum\n',
+  '                    short_sum += so\n'
+  '            if long_sum + short_sum > 0:\n'
+  '                inst_long, inst_short = long_sum, short_sum\n'),
  ('    _fut_parts = {"TX": {}, "MTX": {}}\n'
   '    _fut_bad2 = set()   # DH-LI-OI-COERCE：任一支該日有 NaN／缺欄 ⇒ 該日整日缺值\n'
+  '    _oi_any_bad = False  # DH-LI-OI-COERCE：本次任一路徑有 NaN／缺欄壞日 ⇒ 結果不入 pkl 快取（DEC-038 類1）\n'
   '    for df, factor, _cid in [(df_tx, 1.0, "TX"),\n',
   '    _fut_parts = {"TX": {}, "MTX": {}}\n    for df, factor, _cid in [(df_tx, 1.0, "TX"),\n'),
  ('            dk = str(row["date"]).replace("-", "")\n'
@@ -251,12 +346,19 @@ OI_COERCE_REVERT_PAIRS = (('\n'
   '               for dk in dict.fromkeys([*_tx_net, *_mtx_net, *sorted(_fut_bad2)])}   # 鍵序同修前(TX '
   '先)；缺值日附在尾端\n'
   '    if _fut_bad2:\n'
+  '        _oi_any_bad = True\n'
   '        print(f"[LI-v8] ⚠️ 外資期貨 OI 含 NaN／缺欄 {len(_fut_bad2)} 天 → 記缺值(不補 0):{sorted(_fut_bad2)[:5]}")\n'
   '    # 任一支整體沒有可用的外資列（空表／缺欄／白名單 0 命中）⇒ 本次結果不寫快取（函式尾）。\n',
   '    _tx_net, _mtx_net = _fut_parts["TX"], _fut_parts["MTX"]\n'
   '    fut_net = {dk: (_tx_net[dk] + _mtx_net[dk] if (dk in _tx_net and dk in _mtx_net) else None)\n'
   '               for dk in dict.fromkeys([*_tx_net, *_mtx_net])}   # 鍵序同修前(TX 先)\n'
   '    # 任一支整體沒有可用的外資列（空表／缺欄／白名單 0 命中）⇒ 本次結果不寫快取（函式尾）。\n'),
+ ('    # 任一支整體沒有可用的外資列（空表／缺欄／白名單 0 命中）⇒ 本次結果不寫快取（函式尾）。\n'
+  '    _fut_complete = bool(_tx_net) and bool(_mtx_net) and not _fut_bad2\n'
+  '    _fut_half = sorted(dk for dk, v in fut_net.items() if v is None)\n',
+  '    # 任一支整體沒有可用的外資列（空表／缺欄／白名單 0 命中）⇒ 本次結果不寫快取（函式尾）。\n'
+  '    _fut_complete = bool(_tx_net) and bool(_mtx_net)\n'
+  '    _fut_half = sorted(dk for dk, v in fut_net.items() if v is None)\n'),
  ('        agg = {}\n'
   '        _pcr_bad, _opt_bad = set(), set()   # DH-LI-OI-COERCE：該日 PCR／外(選) 含 NaN／缺欄\n'
   '        for _, row in df_txo.iterrows():\n',
@@ -312,6 +414,7 @@ OI_COERCE_REVERT_PAIRS = (('\n'
   '            if dk not in _opt_bad:\n'
   '                opt_dict[dk] = round((b["extBC"] - b["extSC"] - b["extBP"] + b["extSP"]) / 10)\n'
   '        if _pcr_bad or _opt_bad:\n'
+  '            _oi_any_bad = True\n'
   '            print(f"[LI-v8] ⚠️ TXO 含 NaN／缺欄:PCR 缺值 {len(_pcr_bad)} 天、外(選) 缺值 {len(_opt_bad)} 天(不補 0)")\n'
   '        print(f"[LI-v8] PCR(FinMind估算)={len(pcr_dict)} 天  外(選)={len(opt_dict)} 天")\n',
   '                pcr_src[dk] = PCR_SRC_FINMIND_EST\n'
@@ -326,6 +429,7 @@ OI_COERCE_REVERT_PAIRS = (('\n'
   '                        _s1 = _oi_int(_mr.get("short_open_interest_balance_volume"))\n'
   '                        if _l1 is None or _s1 is None:          # DH-LI-OI-COERCE：NaN／缺欄 ⇒ 該日韭菜比缺值，不補 0\n'
   '                            _leek_bad = True\n'
+  '                            _oi_any_bad = True\n'
   '                            continue\n'
   '                        _inst_l += _l1\n'
   '                        _inst_s += _s1\n'
@@ -341,8 +445,15 @@ OI_COERCE_REVERT_PAIRS = (('\n'
   '                    # 法人淨空比（方向指標，非精確韭菜指數）\n',
   '                _inst_total = _inst_l + _inst_s\n'
   '                if _inst_total > 0:\n'
-  '                    # 法人淨空比（方向指標，非精確韭菜指數）\n'))
-
+  '                    # 法人淨空比（方向指標，非精確韭菜指數）\n'),
+ ('        print("[LI-v8] ⚠️ 外資期貨 TX／MTX 任一支整體未取得 → 本次結果不寫快取")\n'
+  '    if _fm_ok and _fut_complete and _oi_any_bad:\n'
+  '        print("[LI-v8] ⚠️ 未平倉欄含 NaN／缺欄壞日 → 本次結果不寫快取(DEC-038 類1)")\n'
+  '    if _fm_ok and _fut_complete and not _oi_any_bad:\n'
+  '        try:\n',
+  '        print("[LI-v8] ⚠️ 外資期貨 TX／MTX 任一支整體未取得 → 本次結果不寫快取")\n'
+  '    if _fm_ok and _fut_complete:\n'
+  '        try:\n'))
 
 def oi_coerce_revert_for(file_path, code: str) -> str:
     import pathlib
