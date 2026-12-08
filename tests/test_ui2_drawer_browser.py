@@ -1395,7 +1395,9 @@ def _rk_start(tmp_path_factory, mode: str = ""):
 
     d = tmp_path_factory.mktemp("rk_ohlcv")
     (d / "a.csv").write_bytes(_csv("0050"))
-    env = dict(os.environ, UI2_LOCAL_OHLCV_DIR=str(d), UI2_RK_MODE=mode)
+    count_file = d / "calls.log"
+    count_file.write_text("", encoding="utf-8")
+    env = dict(os.environ, UI2_LOCAL_OHLCV_DIR=str(d), UI2_RK_MODE=mode, UI2_RK_COUNT_FILE=str(count_file))
     for k in ("STREAMLIT_SHARING_MODE", "STREAMLIT_RUNTIME_ENV"):
         env.pop(k, None)
     s = socket.socket()
@@ -1410,26 +1412,60 @@ def _rk_start(tmp_path_factory, mode: str = ""):
     for _ in range(80):
         try:
             urllib.request.urlopen(u + "/_stcore/health", timeout=1)
+            proc.rk_count_file = count_file   # M12：launcher 的外部呼叫計數檔（正常路徑應為空）
             return proc, u
-        except Exception:
+        except OSError:        # 連線拒絕／逾時（URLError、ConnectionError 皆為 OSError）＝還沒就緒，重試
             time.sleep(0.5)
     proc.kill()
     raise RuntimeError("R7 launcher 未在 40 秒內就緒")
 
 
+_RK_SELECTED_JS = (
+    "(k) => { const c = document.querySelector('.st-key-' + k); if (!c) return null;"
+    " const o = [...c.querySelectorAll('label')].find(l => { const i = l.querySelector('input[type=radio]'); return i && i.checked; });"
+    " return o ? o.innerText.trim() : null; }")
+
+
 def _rk_selected(ui, key: str):
-    """某 radio 容器（st-key-<key>）目前被選的選項文字；找不到容器＝None（不當成預設）。
+    """某 radio 容器（st-key-<key>）目前被選的選項文字；條件等待到容器出現且有選中項，逾時＝None（不當成預設）。
     以 `label` 內 `input[type=radio]` 的 checked 判定，**不依賴** Streamlit 版本專屬的 testid／data-selected
     （1.56.0 是 `label[data-baseweb=radio]`、1.59.x 是 `label[data-testid=stRadioOption]`；CI 兩版皆跑）。"""
-    return ui.pg.evaluate(
-        "(k) => { const c = document.querySelector('.st-key-' + k); if (!c) return null;"
-        " const o = [...c.querySelectorAll('label')].find(l => { const i = l.querySelector('input[type=radio]'); return i && i.checked; });"
-        " return o ? o.innerText.trim() : null; }", key)
+    from playwright.sync_api import TimeoutError as PwTimeout
+    try:
+        ui.pg.wait_for_function(f"(k) => !!({_RK_SELECTED_JS})(k)", arg=key, timeout=15000)
+    except PwTimeout:      # 容器沒出現或沒有選中項＝None，由判準判失敗（其他例外照常上拋）
+        return None
+    return ui.pg.evaluate(_RK_SELECTED_JS, key)
+
+
+def _rk_pick(ui, key: str, label: str) -> None:
+    """點 radio 選項並條件等待它真的被選中（取代固定 sleep）。"""
+    ui.pg.locator(f".st-key-{key} label:has(input[type=radio])", has_text=label).click()
+    ui.pg.wait_for_function(f"([k, l]) => ({_RK_SELECTED_JS})(k) === l", arg=[key, label], timeout=15000)
+
+
+_RK_INPUT = 'input[aria-label="股票代號"]'
 
 
 def _rk_lookup_text(ui):
-    return ui.pg.evaluate("() => { const i = [...document.querySelectorAll('input[type=text]')]"
-                          ".find(x => x.getAttribute('aria-label') === '股票代號'); return i ? i.value : null; }")
+    """查一檔輸入框目前的值；條件等待輸入框出現，逾時＝None（不在查一檔模式／沒出現）。"""
+    from playwright.sync_api import TimeoutError as PwTimeout
+    try:
+        ui.pg.wait_for_selector(_RK_INPUT, timeout=10000)
+    except PwTimeout:      # 沒出現（不在查一檔模式）＝None；其他例外照常上拋
+        return None
+    return ui.pg.input_value(_RK_INPUT)
+
+
+def _rk_submit(ui, text: str) -> None:
+    """填入並按「查詢」，條件等待結果區出現（本機日K 的『資料正常』）。"""
+    ui.pg.get_by_label("股票代號").fill(text)
+    ui.pg.get_by_role("button", name="查詢").click()
+    ui.pg.wait_for_function("() => document.body.innerText.includes('資料正常')", timeout=20000)
+
+
+def _rk_body(ui) -> str:
+    return ui.pg.evaluate("() => document.body.innerText")
 
 
 def _rk_snapshot(ui, where: str) -> dict:
@@ -1451,14 +1487,10 @@ def observe_return(browser, url, vp) -> dict:
         urls = [ui.pg.url]
         ui.click_page("📊 市場", "p4_market")
         assert _rk_selected(ui, "ui2_kbar_days") == RK_KBAR_DEFAULT, "起點必須是預設（否則往返無意義）"
-        ui.pg.locator(".st-key-ui2_kbar_days label:has(input[type=radio])", has_text=RK_KBAR_PICK).click()
-        ui.pg.wait_for_timeout(800)
+        _rk_pick(ui, "ui2_kbar_days", RK_KBAR_PICK)
         ui.click_page("🎯 標的", "p4_target")
-        ui.pg.locator(".st-key-ui2_target_mode label:has(input[type=radio])", has_text=RK_MODE_PICK).click()
-        ui.pg.wait_for_timeout(1500)
-        ui.pg.get_by_label("股票代號").fill(RK_TEXT)
-        ui.pg.get_by_role("button", name="查詢").click()
-        ui.pg.wait_for_timeout(1500)
+        _rk_pick(ui, "ui2_target_mode", RK_MODE_PICK)
+        _rk_submit(ui, RK_TEXT)
         urls.append(ui.pg.url)
         obs = {"selected": {"kbar": RK_KBAR_PICK, "mode": RK_MODE_PICK, "text": RK_TEXT}}
         # 離開（持有、我的）→ 返回
@@ -1470,23 +1502,19 @@ def observe_return(browser, url, vp) -> dict:
         # 刷新＝新 session：回預設
         ui.pg.reload()
         ui.pg.wait_for_selector(".ui2-qa", timeout=40000)
-        ui.pg.wait_for_timeout(800)
+        ui.wait_page("p4_market")
         obs["reload"] = _rk_snapshot(ui, "reload")
         urls.append(obs["reload"]["url"])
         # 刷新後重新設一次，再走登出（真 on_logout）
         ui.click_page("📊 市場", "p4_market")
-        ui.pg.locator(".st-key-ui2_kbar_days label:has(input[type=radio])", has_text=RK_KBAR_PICK).click()
-        ui.pg.wait_for_timeout(800)
+        _rk_pick(ui, "ui2_kbar_days", RK_KBAR_PICK)
         ui.click_page("🎯 標的", "p4_target")
-        ui.pg.locator(".st-key-ui2_target_mode label:has(input[type=radio])", has_text=RK_MODE_PICK).click()
-        ui.pg.wait_for_timeout(1500)
-        ui.pg.get_by_label("股票代號").fill(RK_TEXT)
-        ui.pg.get_by_role("button", name="查詢").click()
-        ui.pg.wait_for_timeout(1500)
+        _rk_pick(ui, "ui2_target_mode", RK_MODE_PICK)
+        _rk_submit(ui, RK_TEXT)
         obs["pre_logout"] = _rk_snapshot(ui, "pre_logout")
         ui.click_page("💼 持有", "p4_hold")
         ui.pg.locator(".st-key-ui2_holdings_logout button").click()
-        ui.pg.wait_for_timeout(2000)
+        ui.pg.wait_for_selector(".st-key-ui2_holdings_logout", state="detached", timeout=20000)   # 登出完成＝按鈕不再存在
         obs["post_logout"] = _rk_snapshot(ui, "post_logout")
         urls.append(obs["post_logout"]["url"])
         obs["urls"] = urls
@@ -1731,3 +1759,209 @@ def test_left_nav_64px_guard_negative_controls(browser, real_url):
         assert _nav_violations(ui.pg.evaluate(_NAV_JS), True) == []
     finally:
         ui.close()
+
+
+# ═════════════════════════════════════════════════════════════════════
+# W-PROD-R7-1426-BROWSER-M3M10M12：設計稿 §6 M3／M10／M12 的真瀏覽器缺測（G1 對 #1508 的 SHOULD1）
+# ═════════════════════════════════════════════════════════════════════
+# M3  標的模式離頁返回保留；已提交文字保留、**未提交**不保留；查詢**結果**不顯示舊值；form 內不得出現 StreamlitInvalidFormCallbackError。
+# M10 雙版等價：同一組判準在 1.56.0 與 1.59.2 都成立（CI matrix 各跑一次）；並把兩版的觀察值寫進 junit property 供逐版比對。
+# M12 零自動呼叫：只做跳轉／返回／切模式（不按查詢）時，launcher 記到的外部呼叫（transport.send、非 loopback socket connect）＝0。
+# ⛔ 不測返回鈕（不存在；R7-S10-LAYOUT-RETURN 仍 OPEN）。每判準各有負控（UI2_RK_MODE）。
+RK_UNSUBMITTED = "2330"
+_RK_STALE_RESULT_MARKERS = ("資料正常", "130.00", "本機匯入")
+_RK_FORM_ERR = "StreamlitInvalidFormCallbackError"
+
+
+def _rk_form_error_count(ui) -> int:
+    """頁上 Streamlit 例外元素數＋頁面文字出現 form callback 錯誤的次數。"""
+    return ui.pg.evaluate("() => document.querySelectorAll('[data-testid=stException]').length") + _rk_body(ui).count(_RK_FORM_ERR)
+
+
+def observe_m3(browser, url, vp) -> dict:
+    """M3 兩條流程：A）已提交 0050→再輸入 2330 不提交→離頁返回；B）全新 session 只輸入 2330 不提交→離頁返回。"""
+    out = {"form_errors": []}
+    ui = Ui(browser, url, vp)
+    try:
+        ui.click_page("🎯 標的", "p4_target")
+        _rk_pick(ui, "ui2_target_mode", RK_MODE_PICK)
+        _rk_submit(ui, RK_TEXT)
+        out["a_result_before"] = all(m in _rk_body(ui) for m in _RK_STALE_RESULT_MARKERS)   # 前提：提交後結果確實顯示
+        out["form_errors"].append(_rk_form_error_count(ui))
+        ui.pg.get_by_label("股票代號").fill(RK_UNSUBMITTED)                                 # 不提交
+        ui.click_page("💼 持有", "p4_hold")
+        ui.click_page("🎯 標的", "p4_target")
+        out["a_mode"] = _rk_selected(ui, "ui2_target_mode")
+        out["a_text"] = _rk_lookup_text(ui)
+        body = _rk_body(ui)
+        out["a_stale_markers"] = [m for m in _RK_STALE_RESULT_MARKERS if m in body]
+        out["a_not_queried_shown"] = "尚未查詢" in body
+        out["form_errors"].append(_rk_form_error_count(ui))
+    finally:
+        ui.close()
+    ui = Ui(browser, url, vp)
+    try:
+        ui.click_page("🎯 標的", "p4_target")
+        _rk_pick(ui, "ui2_target_mode", RK_MODE_PICK)
+        assert _rk_lookup_text(ui) == "", "全新 session 的輸入框必須為空"
+        ui.pg.get_by_label("股票代號").fill(RK_UNSUBMITTED)                                 # 不提交
+        ui.click_page("👤 我的", "p4_me")
+        ui.click_page("🎯 標的", "p4_target")
+        out["b_mode"] = _rk_selected(ui, "ui2_target_mode")
+        out["b_text"] = _rk_lookup_text(ui)
+        out["form_errors"].append(_rk_form_error_count(ui))
+    finally:
+        ui.close()
+    return out
+
+
+def rk_m3_mode_and_submitted_kept(o) -> bool:
+    return o["a_mode"] == RK_MODE_PICK and o["a_text"] == RK_TEXT and o["b_mode"] == RK_MODE_PICK
+
+
+def rk_m3_unsubmitted_not_kept(o) -> bool:
+    return o["a_text"] != RK_UNSUBMITTED and o["b_text"] == ""
+
+
+def rk_m3_no_stale_result(o) -> bool:
+    return o["a_result_before"] is True and o["a_stale_markers"] == [] and o["a_not_queried_shown"] is True
+
+
+def rk_m3_no_form_callback_error(o) -> bool:
+    return len(o["form_errors"]) == 3 and all(n == 0 for n in o["form_errors"])
+
+
+def _rk_count_lines(count_file) -> list:
+    return [x for x in pathlib.Path(count_file).read_text(encoding="utf-8").splitlines() if x.strip()]
+
+
+def _rk_wait_runs_exceed(count_file, n: int, cap_s: float = 30.0) -> None:
+    """等 launcher 的腳本重跑次數（`run` 行）超過 n（確定訊號，有上限；不看 UI 忙碌指示——它在 widget 尚未出現時就為「不忙」）。"""
+    import time
+    deadline = time.monotonic() + cap_s
+    while time.monotonic() < deadline:
+        if sum(1 for x in _rk_count_lines(count_file) if x == "run") > n:
+            return
+        time.sleep(0.1)
+    raise AssertionError(f"launcher 在 {cap_s}s 內沒有新的腳本重跑（計數器沒在動）")
+
+
+def observe_no_auto_calls(browser, url, vp, count_file) -> dict:
+    """M12：只跳轉／返回／切模式／切期間／刷新（不按查詢、不按持有頁的重新讀取／登出）→ 讀 launcher 計數檔。
+    最後一步刷新後，以「重跑次數增加」＋「頁面 id 出現」確認最後一輪腳本確實跑完，才讀計數。"""
+    ui = Ui(browser, url, vp)
+    try:
+        for label, pid in (("📊 市場", "p4_market"), ("🎯 標的", "p4_target"), ("💼 持有", "p4_hold"),
+                           ("👤 我的", "p4_me"), ("🗂 資料與設定", "p4_data"), ("📊 市場", "p4_market")):
+            ui.click_page(label, pid)
+        _rk_pick(ui, "ui2_kbar_days", RK_KBAR_PICK)
+        ui.click_page("🎯 標的", "p4_target")
+        _rk_pick(ui, "ui2_target_mode", RK_MODE_PICK)
+        ui.click_page("💼 持有", "p4_hold")
+        ui.click_page("🎯 標的", "p4_target")
+        runs_before = sum(1 for x in _rk_count_lines(count_file) if x == "run")
+        ui.pg.reload()
+        _rk_wait_runs_exceed(count_file, runs_before)
+        ui.pg.wait_for_selector(".ui2-qa", timeout=40000)
+        ui.wait_page("p4_market")
+    finally:
+        ui.close()
+    lines = _rk_count_lines(count_file)
+    return {"runs": sum(1 for x in lines if x == "run"), "calls": [x for x in lines if x != "run"]}
+
+
+def rk_zero_auto_calls(o) -> bool:
+    """外部呼叫計數＝0，且計數器確實在動（有 run 行；防「檔案永遠是空的」假綠）。"""
+    return o["runs"] > 0 and o["calls"] == []
+
+
+@pytest.fixture(scope="module")
+def rk_m3_normal(browser, tmp_path_factory):
+    proc, u = _rk_start(tmp_path_factory)
+    try:
+        yield {"desktop": observe_m3(browser, u, DESKTOP), "mobile": observe_m3(browser, u, MOBILE)}
+    finally:
+        proc.kill()
+
+
+@pytest.mark.parametrize("vp", ["desktop", "mobile"])
+def test_r7_m3_mode_and_submitted_text_kept(rk_m3_normal, vp):
+    assert rk_m3_mode_and_submitted_kept(rk_m3_normal[vp]), rk_m3_normal[vp]
+
+
+@pytest.mark.parametrize("vp", ["desktop", "mobile"])
+def test_r7_m3_unsubmitted_text_not_kept(rk_m3_normal, vp):
+    assert rk_m3_unsubmitted_not_kept(rk_m3_normal[vp]), rk_m3_normal[vp]
+
+
+@pytest.mark.parametrize("vp", ["desktop", "mobile"])
+def test_r7_m3_query_result_does_not_show_stale_value(rk_m3_normal, vp):
+    assert rk_m3_no_stale_result(rk_m3_normal[vp]), rk_m3_normal[vp]
+
+
+@pytest.mark.parametrize("vp", ["desktop", "mobile"])
+def test_r7_m3_no_form_callback_error(rk_m3_normal, vp):
+    assert rk_m3_no_form_callback_error(rk_m3_normal[vp]), rk_m3_normal[vp]
+
+
+@pytest.mark.parametrize("mode,criterion", [
+    ("keep_unsubmitted", rk_m3_unsubmitted_not_kept),
+    ("stale_result", rk_m3_no_stale_result),
+    ("form_cb_error", rk_m3_no_form_callback_error),
+    ("drop_each_run", rk_m3_mode_and_submitted_kept),
+], ids=["keep_unsubmitted", "stale_result", "form_cb_error", "drop_each_run"])
+def test_r7_m3_negative_controls_bite(browser, tmp_path_factory, mode, criterion):
+    proc, u = _rk_start(tmp_path_factory, mode)
+    try:
+        o = observe_m3(browser, u, DESKTOP)
+    finally:
+        proc.kill()
+    assert not criterion(o), f"負控 {mode} 沒有讓 {criterion.__name__} 失敗＝判準空轉：{o}"
+
+
+@pytest.mark.parametrize("vp", ["desktop", "mobile"])
+def test_r7_m12_navigation_makes_zero_automatic_external_calls(browser, tmp_path_factory, vp):
+    proc, u = _rk_start(tmp_path_factory)
+    try:
+        o = observe_no_auto_calls(browser, u, DESKTOP if vp == "desktop" else MOBILE, proc.rk_count_file)
+    finally:
+        proc.kill()
+    assert rk_zero_auto_calls(o), o
+
+
+_RK_M12_CONTROLS = {                       # 模式 → 該模式預期出現在計數檔的事件前綴
+    "autocall": "transport.send", "autoconnect": "socket.connect", "autodns": "socket.getaddrinfo",
+    "autorequests": "requests.Session.request",
+}
+
+
+@pytest.mark.parametrize("mode", sorted(_RK_M12_CONTROLS))
+def test_r7_m12_negative_controls_bite(browser, tmp_path_factory, mode):
+    proc, u = _rk_start(tmp_path_factory, mode)
+    try:
+        o = observe_no_auto_calls(browser, u, DESKTOP, proc.rk_count_file)
+    finally:
+        proc.kill()
+    assert not rk_zero_auto_calls(o), f"負控 {mode} 沒有讓零呼叫計數失敗＝計數器空轉：{o}"
+    assert any(x.startswith(_RK_M12_CONTROLS[mode]) for x in o["calls"]), o
+
+
+def test_r7_m10_same_criteria_on_the_matrix_streamlit_version(rk_normal, rk_m3_normal, record_property):
+    """M10：本 job 的 Streamlit 版本＝matrix 宣告版本（CI 設 UI2_EXPECT_STREAMLIT），且同一組判準在該版本全部成立；
+    觀察值寫進 junit property（兩個 matrix cell 的 junit 可逐項比對＝雙版等價證據）。"""
+    import streamlit
+
+    expect = os.environ.get("UI2_EXPECT_STREAMLIT")
+    if expect:
+        assert streamlit.__version__ == expect, (streamlit.__version__, expect)
+    record_property("streamlit_version", streamlit.__version__)
+    for vp in ("desktop", "mobile"):
+        r, m = rk_normal[vp], rk_m3_normal[vp]
+        verdict = {
+            "keeps_after_return": rk_keeps_after_return(r), "reload_defaults": rk_reload_returns_defaults(r),
+            "logout_clears": rk_logout_clears(r), "not_in_url": rk_not_in_url(r),
+            "m3_mode_and_submitted_kept": rk_m3_mode_and_submitted_kept(m), "m3_unsubmitted_not_kept": rk_m3_unsubmitted_not_kept(m),
+            "m3_no_stale_result": rk_m3_no_stale_result(m), "m3_no_form_callback_error": rk_m3_no_form_callback_error(m),
+        }
+        record_property(f"r7_verdict_{vp}", repr(sorted(verdict.items())))
+        assert all(verdict.values()), (vp, verdict)
