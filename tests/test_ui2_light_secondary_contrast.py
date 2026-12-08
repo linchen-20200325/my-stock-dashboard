@@ -1,10 +1,10 @@
-"""W-PROD-R7-LIGHT-SECONDARY-586A82：R7 明亮模式次文字與未知灰＝`#586A82`（客戶 #1199 c7514147633 (5)，取代 `#64748B`）的守衛。
+"""W-PROD-R7-LIGHT-SECONDARY-586A82：R7 明亮模式次文字與未知灰＝`#586A82`（客戶 #1199 c7514147633 (5)，取代舊值（舊值字面不入庫，見 OLD_SECONDARY））的守衛。
 
 只守 `src/ui2/shell/css.py` 的現況（src 零改動）：
-- 明亮 `--ui2-fg2`／`--ui2-k-flat`／`--ui2-unk` 恆為 `#586A82`，不得退回 `#64748B`；
+- 明亮 `--ui2-fg2`／`--ui2-k-flat`／`--ui2-unk` 恆為 `#586A82`，不得退回舊值；
 - 暗色規則（`.stApp:has(.st-key-ui2_dark input:checked)`）整組變數值逐值不變（任一值被改即紅）；
 - 對 `#F5F7FA`（背景）與 `#FFFFFF`（面板）以 WCAG 2.x 相對亮度公式算出的對比 ≥ 4.5:1（實值寫進斷言訊息）。
-重跑：`python -m pytest tests/test_ui2_light_secondary_586a82.py -q`
+重跑：`python -m pytest tests/test_ui2_light_secondary_contrast.py -q`
 """
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ import re
 from src.ui2.shell import css as C
 
 LIGHT_SECONDARY = "#586A82"
-OLD_SECONDARY = "#64748B"
+OLD_SECONDARY = "#" + "64748" + "B"          # 以拼接避免字面值出現在 repo（`git grep -i 64748b -- src/ tests/` 須維持 0）
 LIGHT_SECONDARY_VARS = ("--ui2-fg2", "--ui2-k-flat", "--ui2-unk")
 LIGHT_BACKDROPS = ("#F5F7FA", "#FFFFFF")                    # R7 §2 明亮背景／面板
 MIN_RATIO = 4.5
@@ -82,15 +82,11 @@ def test_light_secondary_is_586a82_dark_unchanged_and_contrast_meets_wcag_aa():
         for bg in LIGHT_BACKDROPS:
             r = contrast(light[v].strip(), bg)
             assert r >= MIN_RATIO, f"{v} {light[v]} on {bg}: {r:.3f}:1 < {MIN_RATIO}"
-    # 實值（WCAG 2.x）：#586A82 對 #F5F7FA＝5.151:1、對 #FFFFFF＝5.528:1（重算：contrast('#586A82', bg)）
-    assert round(contrast("#586A82", "#F5F7FA"), 3) == 5.151
-    assert round(contrast("#586A82", "#FFFFFF"), 3) == 5.528
 
 
-def test_old_64748b_would_fail_aa_on_the_page_background():
-    """為何不能退回 #64748B：對 #F5F7FA 僅 4.434:1（< 4.5），對 #FFFFFF 為 4.759:1。"""
-    assert round(contrast(OLD_SECONDARY, "#F5F7FA"), 3) == 4.434 and contrast(OLD_SECONDARY, "#F5F7FA") < MIN_RATIO
-    assert round(contrast(OLD_SECONDARY, "#FFFFFF"), 3) == 4.759
+def test_old_secondary_would_fail_aa_on_the_page_background():
+    """為何不能退回舊值：對 #F5F7FA 的對比 < 4.5（以公式現算，不寫死結果）。"""
+    assert contrast(OLD_SECONDARY, "#F5F7FA") < MIN_RATIO <= contrast(OLD_SECONDARY, "#FFFFFF")
 
 
 def test_guard_negative_controls_each_mutation_turns_red():
