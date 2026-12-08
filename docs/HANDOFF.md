@@ -6,25 +6,25 @@
 
 | # | 欄位 | 內容 |
 |---|---|---|
-| 1 | latest verified main SHA | `fe03bcc3`（#1449）；規則指紋 `4df45fb5`；以 LIVE 為準 |
-| 2 | current working branch | `w-ssot-handoff`（W-SSOT 第 1 份） |
-| 3 | current PR | #1452（W-SSOT 第 1 份）；其餘開啟 PR 見下節 |
-| 4 | current task / batch | W-SSOT（B1）：`HANDOFF` → `PROJECT_STATE` → `BACKLOG` 逐份全文真取代（#1199 c7499557643 R18；客戶 c7499427581、c7499443484；GPT c7499491644） |
-| 5 | completed in this batch | 本批（W-SSOT）：145 列全文件盤點（#1199 c7499358085／7499358418／7499358834）、本檔改寫。專案層已合併項一律以 main／LIVE `gh api` 為準，不在本檔成列 |
-| 6 | exact current stopping point | W-SSOT 逐份提交驗收：每份文件一個 Draft PR，未合併者以 LIVE 為準 |
-| 7 | next single action | 本檔驗收後，依序改寫 `docs/PROJECT_STATE.md`、`docs/BACKLOG.md`（每份一個 Draft PR；`41·8.5` 一次一檔） |
-| 8 | tests / CI 已完成 | 本機：`tests/test_ui2_active_contract_docs.py`、`tests/test_agent_definitions_guard.py` 136 passed；#1452 原生 CI 以 LIVE 為準 |
-| 9 | tests / CI 尚未完成 | 非作者驗收；GPT 讀 main 全文驗收（未取得前不宣告文件整理完成） |
+| 1 | latest verified main SHA | 撰寫時：main `8ee83f3d`，規則指紋 `46e24422`；以 LIVE 為準（`git log -1 -- CLAUDE.md PROJECT_RULES.md`） |
+| 2 | current working branch | `w-handoff`（HANDOFF／PROJECT_STATE 現況刷新） |
+| 3 | current PR | 本刷新 PR；R18 殘餘 PR 見第 4 欄；其餘開啟 PR 見下節 |
+| 4 | current task / batch | R18 殘餘：#1479／#1483／#1489／#1495／#1496／#1497 收尾；`UI_VISUAL_FIDELITY_GATE`（C1）；vnext 現行義務層掃描（A1） |
+| 5 | completed in this batch | W-SSOT 三份（HANDOFF／PROJECT_STATE／BACKLOG）全文真取代已合併；#1494（ARCH-F5 登記）已合併。其餘已合併項一律以 main／LIVE `gh api` 為準，不在本檔成列 |
+| 6 | exact current stopping point | R18 殘餘各 PR 待非作者驗收與 CI；未合併者以 LIVE 為準 |
+| 7 | next single action | 上列 PR 合併 → main 後驗 → GPT 讀 main 全文驗收（#1199） |
+| 8 | tests / CI 已完成 | 以各 PR 的 LIVE CI 為準；本檔不記本機測試數字 |
+| 9 | tests / CI 尚未完成 | 非作者驗收（O1／D1，守衛類加 G1）；GPT 讀 main 全文驗收（未取得前不宣告文件整理完成） |
 | 10 | unresolved true Stop Gates | 見「HOLD 與具名 Gate」 |
-| 11 | uncommitted / unpushed work | 撰寫時本機無未推送的 repo 變更；`PROJECT_STATE` 草稿在 scratch、未入 repo |
-| 12 | relevant evidence location | #1199 c7499557643、c7499358085／7499358418／7499358834；各 PR 描述 |
+| 11 | uncommitted / unpushed work | 撰寫時無未推送的 repo 變更（以 LIVE 為準） |
+| 12 | relevant evidence location | #1199 c7499557643（R18 真取代口徑）；各 PR 描述（①–⑤） |
 | 13 | recommended Model | Sonnet 5.5（本批文件改寫；治理語意高風險時由 AI2 另裁） |
 | 14 | recommended Effort | Medium |
-| 15 | last checkpoint timestamp | 2026-12-07T23:49Z |
+| 15 | last checkpoint timestamp | 2026-12-08T05:15Z（撰寫時；以 LIVE 為準） |
 
 ## 現行階段
 
-階段 2（產品五線）；P0 文件真取代並行（W-GOV＝C1、W-SSOT＝B1、W-PROD＝A1）。第五階段（歷史 PR／分支／Actions 清理）延後到正式交付後（客戶 c7459079324）。其後以 #1199 最新 `AI2｜` 指示為準。
+階段 2（產品五線）；P0 文件真取代（W-GOV、W-SSOT、W-PROD）已合併，現為 R18 殘餘收尾（第 4 欄）。第五階段（歷史 PR／分支／Actions 清理）延後到正式交付後（客戶 c7459079324）。其後以 #1199 最新 `AI2｜` 指示為準。
 
 現行正式產品目標＝R7（客戶核准 c7479212103；載體 `docs/vnext/NEWUI2_CURRENT_TARGET_R7_2026-12-07.md`）；R7 是目標層，不放行任何原保留 Gate。客戶已核准 R6 UI 視覺方向（c7471280909）與 #1422 主題網址、#1426 四個 session 鍵（c7480537551）；兩者實作皆已合併（#1435、#1438），產品驗收未完成（`R7-THEME-URL-1422`、`R7-RETURN-KEYS-1426`）。
 
@@ -67,7 +67,7 @@ Streamlit Cloud 實際追蹤分支與是否被動更新、runtime 畫面；手�
 
 ## 下一個唯一安全接手點
 
-重做 LIVE GitHub Verification Gate → 依 #1199 AI2 最新工作池留言續行（`39.1`／`36.13`；局部阻塞不是全域停止）。W-SSOT 線：本檔驗收後改寫 `docs/PROJECT_STATE.md`，再改寫 `docs/BACKLOG.md`。
+重做 LIVE GitHub Verification Gate → 依 #1199 AI2 最新工作池留言續行（`39.1`／`36.13`；局部阻塞不是全域停止）。R18 殘餘 PR 合併後，由 GPT 讀 main 全文驗收（第 4、7 欄）。
 
 ## 停止條件
 
