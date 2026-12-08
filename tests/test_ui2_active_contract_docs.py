@@ -612,7 +612,7 @@ def test_active_contract_no_longer_uses_provisional_abc_as_current_status():
     t = _read(ACTIVE_REL)
     live = _strip_struck(t)
     assert _PROV_ABC.findall(live) == [], _PROV_ABC.findall(live)
-    assert "DEC-130" in t and "正式 Active" in t
+    assert "DEC-130 (a)(b)(c) 已是正式 Active" in t
     # 殘留的「撰寫組暫定」必須誠實標明、不得被寫成客戶已核准
     assert "撰寫組暫定" in t and "未經客戶覆核" in t
 
@@ -792,7 +792,7 @@ def test_fresh_sysinfo_is_recorded_as_customer_ruling_not_overridable_reading():
     b = _read("docs/BACKLOG.md")
     row = next(l for l in b.splitlines() if l.startswith("| **NUI2-P3-FRESH-SYSINFO-HIDDEN**"))
     assert "DEC-132" in row and "客戶裁示" in row and "維持不在四頁一般 Human UI" in row
-    assert "**實作組讀法，可由總管／客戶推翻**" in row
+    assert "~~**實作組讀法，可由總管／客戶推翻**~~" in row          # 原文刪除線保留，不刪
     full = next(l for l in b.splitlines() if l.startswith("| **NUI2-P3-FULL-TABLE-HIDDEN**"))
     assert "DEC-132" in full and "設計候選" in full and "不是核准功能" in full
     c = _read(ACTIVE_REL)

@@ -72,6 +72,8 @@ def test_ac_pins_core_claims():
         "仍然只有這一套 Active SSOT，不並存第二份",
         "不宣稱既有 UI 已變更",
         "無橫向捲動",
+        "AI2 裁示」者＝AI 總管裁示，**不是客戶逐字**",
+        "DEC-236",
     ):
         assert m in s, m
     assert not re.search(r"已(獲)?放行|放行了|已實作|宣稱(既有 )?UI 已(變更|實作)(?!.*不)", s.replace("不宣稱既有 UI 已變更", ""))
