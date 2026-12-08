@@ -526,25 +526,123 @@ def test_real_ui_string_constants_unchanged_vs_e23ff2f():
     assert not changed, [(r[:120], scrub_secrets(r)[:120]) for r in changed[:10]]
 
 
+#: W-GUARD-SSOT-9C-R2：掃描集合 ＝ git 索引裡「所有」追蹤的 `.md`（獨立列出，≡ `git ls-files '*.md'`），扣掉下列明列排除項。
+#: 排除項每一條必附理由；目前為空 —— 全部追蹤 md（含 `.claude/`、`.github/`、`data_cache/`、`mcp_server/` 等）都掃。
+_SCAN_EXCLUDED: dict[str, str] = {}
+
+
+def _tracked_md_all() -> frozenset:
+    """索引中全部追蹤的 `.md` 相對路徑（⛔ 不呼叫 git：`tests/test_zz_test_portability` 禁止；讀索引檔）。
+
+    經 `_git_tracked.tracked_paths`（模組屬性，測試可 monkeypatch）；讀不到 → `IndexUnavailable`（不退回檔案系統掃描）。
+    """
+    from tests import _git_tracked
+    tracked = _git_tracked.tracked_paths(_ROOT)
+    if tracked is None:
+        raise _git_tracked.IndexUnavailable(f"{_ROOT}：讀不到 git 追蹤清單")
+    return frozenset(t for t in tracked if t.endswith(".md"))
+
+
+def _scan_candidates() -> list:
+    return [_ROOT / r for r in sorted(_tracked_md_all() - set(_SCAN_EXCLUDED))]
+
+
+def _scan_gap(scanned_rel, tracked_md, excluded) -> list:
+    """追蹤 md 全集 − 明列排除 − 實際掃描集合；非空 ⇒ 有檔案被少掃。"""
+    return sorted(set(tracked_md) - set(excluded) - set(scanned_rel))
+
+
+@functools.lru_cache(maxsize=1)
+def _tracked_md_files() -> tuple:
+    """追蹤的全部 `.md`（索引檔列出，扣 `_SCAN_EXCLUDED`）。未追蹤檔不混入（SEC-r26：本機與 CI 須同結果）。"""
+    return tuple(only_tracked(_ROOT, _scan_candidates(), min_tracked=REPO_MIN_TRACKED, min_kept=15))
+
+
+_CORPUS_READ: set = set()   # 語料函式「實際讀入」的相對路徑（每次呼叫重設）
+
+
 @functools.lru_cache(maxsize=1)
 def _tracked_md_lines() -> tuple[str, ...]:
-    """根目錄與 `docs/` 底下的 `.md` 段落（純 Python 掃描；`tests/test_zz_test_portability` 禁止呼叫 git）。
-
-    ⚠️ 只掃這兩處（都是 repo 追蹤的文件區），不 `rglob` 整個工作目錄 —— 未追蹤檔混進語料會讓本機與 CI 結果不同
-    （SEC-r26 指出的同型問題）。
-    """
-    #: SEC-r26 餘項（批 S4）：兩處底下的未追蹤檔（`docs/` 裡的暫存筆記等）也排除 —— 讀 git 索引檔、⛔ 不呼叫 git。
-    files = only_tracked(_ROOT, [*sorted(_ROOT.glob("*.md")), *sorted(_ROOT.joinpath("docs").rglob("*.md"))],
-                         min_tracked=REPO_MIN_TRACKED, min_kept=15)
     out: list[str] = []
-    for p in files:
+    #: SEC-r26 結構守衛要求語料函式自己經過 `only_tracked` 並帶規模下限（索引讀空／過小 ⇒ 失敗，不空轉）。
+    #: 實際讀入的檔案另記進 `_CORPUS_READ`，由 `test_corpus_actually_reads_exactly_the_scan_set` 與 `_scan_gap` 對帳。
+    _CORPUS_READ.clear()
+    for p in only_tracked(_ROOT, _scan_candidates(), min_tracked=REPO_MIN_TRACKED, min_kept=15):
+        _CORPUS_READ.add(p.relative_to(_ROOT).as_posix())
         out.extend(p.read_text(encoding="utf-8", errors="replace").split("\n\n"))
     return tuple(out)
 
 
+#: W-GUARD-SSOT-9C C7：原 `len(paras) > 1000` 容量下限（文件瘦身後必然失效）改為等強判定——
+#: 必掃檔清單：這幾份核心治理／記憶文件必須在掃描集合內且各有內容；少掃任何一份即紅。
+_REQUIRED_SCAN_FILES = ("CLAUDE.md", "PROJECT_RULES.md", "docs/BACKLOG.md", "docs/DECISIONS.md",
+                        "docs/HANDOFF.md", "docs/PROJECT_STATE.md")
+
+
+def _missing_required(scanned_rel, required=_REQUIRED_SCAN_FILES) -> list:
+    return sorted(set(required) - set(scanned_rel))
+
+
+def test_required_scan_files_detector_negative_controls():
+    """負控：少一份必掃檔 ⇒ 偵測器必回報該檔（不得因文件變小而放行少掃）。"""
+    assert _missing_required({"a.md", "b.md"}, ("a.md", "b.md")) == []
+    assert _missing_required({"a.md"}, ("a.md", "b.md")) == ["b.md"]
+    assert _missing_required(set(), ("a.md",)) == ["a.md"]
+
+
+def test_scan_set_equals_tracked_md_minus_exclusions():
+    """掃描集合必等於追蹤 md 全集扣明列排除；每個排除項須附理由且確為追蹤檔（不得放著過期的排除）。"""
+    rel = {p.relative_to(_ROOT).as_posix() for p in _tracked_md_files()}
+    allmd = _tracked_md_all()
+    assert not _scan_gap(rel, allmd, _SCAN_EXCLUDED), _scan_gap(rel, allmd, _SCAN_EXCLUDED)
+    assert rel <= allmd and len(rel) >= 15
+    for k, why in _SCAN_EXCLUDED.items():
+        assert k in allmd and why.strip(), k
+
+
+def test_scan_gap_negative_controls():
+    """負控：從掃描集合拿掉任一個非核心追蹤 md ⇒ 偵測必紅；排除項放行；多掃不誤報。"""
+    rel = {p.relative_to(_ROOT).as_posix() for p in _tracked_md_files()}
+    allmd = _tracked_md_all()
+    noncore = sorted(rel - set(_REQUIRED_SCAN_FILES))
+    assert len(noncore) >= 10
+    for victim in noncore:                       # 每一個非核心檔逐一拿掉都要被抓到
+        assert _scan_gap(rel - {victim}, allmd, {}) == [victim], victim
+    assert _scan_gap(rel - {noncore[0]}, allmd, {noncore[0]: "x"}) == []
+    assert _scan_gap(rel | {"extra.md"}, allmd, {}) == []
+    assert _scan_gap({"a.md"}, {"a.md", "b.md"}, {}) == ["b.md"]
+
+
+def test_corpus_actually_reads_exactly_the_scan_set():
+    """餵進 mask-drift 的語料「實際讀入」的檔案集合 ≡ 追蹤 md 全集 − 明列排除（與 `_scan_gap` 同一把尺）。"""
+    _tracked_md_lines()
+    assert _CORPUS_READ and not _scan_gap(_CORPUS_READ, _tracked_md_all(), _SCAN_EXCLUDED), \
+        _scan_gap(_CORPUS_READ, _tracked_md_all(), _SCAN_EXCLUDED)
+
+
+def test_corpus_reading_one_file_fewer_goes_red(monkeypatch):
+    """負控（突變）：語料函式少讀任一非核心檔 ⇒ 對帳必紅；對每個非核心檔逐一驗。"""
+    allmd = _tracked_md_all()
+    full = _scan_candidates()
+    noncore = [p for p in full if p.relative_to(_ROOT).as_posix() not in _REQUIRED_SCAN_FILES]
+    assert len(noncore) >= 10
+    raw = getattr(_tracked_md_lines, "__wrapped__", _tracked_md_lines)
+    for victim in noncore[:: max(1, len(noncore) // 12)] + [noncore[-1]]:        # 抽樣 12+ 檔（全 235 檔逐一太慢）
+        monkeypatch.setattr(sys.modules[__name__], "_scan_candidates", lambda v=victim: [p for p in full if p != v])
+        raw()
+        assert _scan_gap(_CORPUS_READ, allmd, _SCAN_EXCLUDED) == [victim.relative_to(_ROOT).as_posix()], victim
+    monkeypatch.undo()
+    raw()                                                                            # 還原後必綠，且重設全域狀態
+    assert not _scan_gap(_CORPUS_READ, allmd, _SCAN_EXCLUDED)
+
+
 def test_tracked_markdown_paragraphs_unchanged_vs_e23ff2f():
     paras = _tracked_md_lines()
-    assert len(paras) > 1000
+    rel = {p.relative_to(_ROOT).as_posix(): p for p in _tracked_md_files()}
+    assert not _missing_required(rel), _missing_required(rel)   # 9C C7：必掃檔清單取代 len(paras) > 1000
+    for name in _REQUIRED_SCAN_FILES:
+        assert rel[name].read_text(encoding="utf-8", errors="replace").strip(), name   # 必掃檔不得為空
+    assert paras
     changed = [p for p in paras if scrub_secrets(p) != _OLD(p)]
     assert not changed, [(p[:120], scrub_secrets(p)[:120]) for p in changed[:5]]
 
