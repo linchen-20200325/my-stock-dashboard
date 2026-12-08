@@ -18,7 +18,7 @@ _GOOD = pd.DataFrame({
     "open": [1.0, 2.0, 3.0], "high": [2.0, 3.0, 4.0], "low": [1.0, 1.0, 2.0], "close": [1.5, 2.5, 3.5],
     "volume": [1, 2, 3], "fetched_at": ["2026-12-05T10:00:00Z"] * 3,
 })
-_RED = ("truncated", "random_bytes", "missing_close_col", "close_not_numeric")          # 卡與日 K 都紅
+_RED = ("truncated", "random_bytes", "missing_close_col", "close_not_numeric", "empty_no_required_cols")          # 卡與日 K 都紅
 _RED_KBAR_ONLY = ("missing_ohlc_col", "open_not_numeric")      # close 讀得到（卡正常）、日 K 欄位缺／轉型錯 → 只日 K 紅
 _GRAY = ("missing_file", "empty_table")
 
@@ -41,6 +41,10 @@ def _write(case: str, p) -> None:
         _GOOD.assign(close=["a", "b", "c"]).to_parquet(p)
     elif case == "open_not_numeric":
         _GOOD.assign(open=["a", "b", "c"]).to_parquet(p)
+    elif case == "empty_no_required_cols":          # 0 列且缺必要欄位（只有 date）＝ schema 不符，不是合法空表 → 紅
+        _GOOD[["date"]].iloc[0:0].to_parquet(p)
+    elif case == "all_nan_close":                    # close 全 NaN：裁示未涵蓋（待 GPT 裁定），現況維持灰
+        _GOOD.assign(close=np.nan).to_parquet(p)
     elif case == "empty_table":
         _GOOD.iloc[0:0].to_parquet(p)
     elif case == "valid":
@@ -195,3 +199,28 @@ def test_kbar_only_red_keeps_card_normal_and_kbar_red(cache, ui2, case):
     assert card.get("state") != "unavailable" and card.get("missing_kind") is None, (case, card)   # 卡不受影響
     kb = RC.kbar_chart_spec(snap)
     assert kb["field"]["state"] == "unavailable" and kb["candles"] == [], (case, kb)
+
+
+def test_empty_table_with_required_columns_is_gray_but_without_them_is_red(cache):
+    """MUST-1（O1 QA c7530201352）：合法空表（0 列、欄位齊全）灰；0 列且缺必要欄位紅 —— 判定順序釘死。"""
+    p = cache / "twii_ohlcv.parquet"
+    _write("empty_table", p)
+    assert R.load_twii_close(cache).attrs["read_status"] == R.READ_STATUS_EMPTY
+    assert R.load_twii_ohlc(cache).attrs["read_status"] == R.READ_STATUS_EMPTY
+    _write("empty_no_required_cols", p)
+    assert R.load_twii_close(cache).attrs["read_status"] == R.READ_STATUS_MISSING_COLUMNS
+    assert R.load_twii_ohlc(cache).attrs["read_status"] == R.READ_STATUS_MISSING_COLUMNS
+
+
+def test_all_nan_close_is_unclassified_and_stays_gray_as_before(cache, monkeypatch):
+    """SHOULD-1（O1 QA c7530201352）：close 全 NaN 的歸類**未經裁示**（待 GPT 裁定；BACKLOG NUI2-TWII-CORRUPT-AS-MISSING 已登記）。
+    現況＝回空且無 read_status → L3 灰；這是**修改前就有的行為（非本 PR 退步）**。本測試只釘現況，不代表已核准歸類；
+    日後裁示後須同步改本測試與 L1 註解。"""
+    from src.services import market_twii_view_service as M
+    p = cache / "twii_ohlcv.parquet"
+    _write("all_nan_close", p)
+    out = R.load_twii_close(cache)
+    assert len(out) == 0 and "read_status" not in out.attrs
+    monkeypatch.setattr(R, "load_twii_close", lambda *a, **k: out)      # L3 吃到的就是這份「全 NaN → 空、無 read_status」
+    v = M.get_twii_trend_view(5)
+    assert v.ok is False and v.failed is False

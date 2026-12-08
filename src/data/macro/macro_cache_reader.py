@@ -273,7 +273,7 @@ READ_STATUS_RED: frozenset = frozenset(
 
 
 def _read_parquet_with_status(path: Path, required_cols: set, *, quiet: bool = False) -> tuple:
-    """同 `load_parquet_safe` 的判定順序，但回 `(df|None, read_status, detail)`（僅 TWII 兩個 loader 使用）。
+    """與 `load_parquet_safe` 同樣的「讀不到→None」，但判定順序為缺欄先於空表（見下），回 `(df|None, read_status, detail)`（僅 TWII 兩個 loader 使用）。
     `quiet=True`：不印 log（呼叫端已印過；避免同一次失敗重複出聲）。"""
     if not path.exists():
         return None, READ_STATUS_MISSING_FILE, ""
@@ -283,13 +283,14 @@ def _read_parquet_with_status(path: Path, required_cols: set, *, quiet: bool = F
         if not quiet:
             print(f"[macro_cache_reader/load_parquet_safe] {path.name} 讀檔失敗:{e}")
         return None, READ_STATUS_CORRUPT, f"{type(e).__name__}: {e}"
-    if df.empty:
-        return None, READ_STATUS_EMPTY, ""
+    # 先判缺欄、再判 0 列：「0 列且缺必要欄位」不是合法空表（schema 不符 → 紅）；0 列但欄位齊全才是合法空表（灰）。
     _missing = sorted(set(required_cols) - set(df.columns))
     if _missing:
         if not quiet:
             print(f"[macro_cache_reader/load_parquet_safe] {path.name} 缺必要欄位:{_missing}")
         return None, READ_STATUS_MISSING_COLUMNS, f"缺必要欄位 {_missing}"
+    if df.empty:
+        return None, READ_STATUS_EMPTY, ""
     return df, "", ""
 
 
