@@ -35,6 +35,9 @@ KEY_DARK = "ui2_dark"                # 暗色切換（原生 st.toggle；純 UI 
 #: 明暗主題的網址鏡像（R7-THEME-IMPL；客戶核准 #1199 c7480537551 ①）：**唯一**允許的網址參數鍵，值域精確 `dark`／`light`，**只影響外觀**。
 THEME_PARAM = "theme"
 THEME_DARK = "dark"
+
+#: 暗色首繪變數（與 `css.py` 的 `.stApp:has(.st-key-ui2_dark input:checked){…}` 逐值相同；`tests/test_ui2_theme_url.py` 守衛兩處數值相等，防漂移）。
+DARK_FIRSTPAINT_CSS = "<style>.stApp{--ui2-bg:#0D1420;--ui2-panel:#162233;--ui2-fg:#E8EEF6;--ui2-fg2:#9CAFC4;--ui2-accent:#60A5FA;--ui2-link:#60A5FA;--ui2-line:#2A3B52;--ui2-nav-bg:#162233;--ui2-nav-fg:#E8EEF6;--ui2-nav-line:#2A3B52;--ui2-up:#FF7B7B;--ui2-down:#4ADE80;--ui2-k-up:#ef5564;--ui2-k-down:#25be87;--ui2-k-flat:#9aaec0;--ui2-warn:#FBBF24;--ui2-err:#FF7B7B;--ui2-unk:#9CAFC4}</style>"
 KEY_NAV_COLLAPSED = "ui2_nav_collapsed"      # 桌機左欄收合（原生 st.toggle；純 UI 狀態；預設＝展開）
 KEY_TARGET_MODE = "ui2_target_mode"    # 🎯 標的頁模式（widget 在 views/target.py；須與該檔常數相同）
 KEY_KBAR_DAYS = "ui2_kbar_days"        # 📊 日 K 期間（widget 在 views/market.py；須與該檔常數相同；純 UI 狀態）
@@ -88,13 +91,15 @@ def _mirror_theme_to_url() -> None:
 def run(diag_check=None, lookup_input: bool = False, local_lookup=None, market_day=None, holdings=None) -> None:
     """五頁殼層（**一律 Real-data Preview**）。`holdings`（個人持股唯讀接入；L6 注入的 `HoldingsPanel` 或 None；末位新增參數）只影響 💼／👤 兩頁，
     `None`＝與沒有這個功能逐位元相同（未設定態的 panel 亦同）；⛔ 本殼不讀 secrets／cookie、不處理授權；網址參數只有 `theme`（白名單 dark／light，僅外觀；見 `_theme_from_url_is_dark`），其餘 query 一律不影響畫面。`market_day`（R23.162 O-1a；L6 注入的 callable 或 None）只傳給市場頁。`lookup_input`（旗標 `ui2_lookup_input`／`UI2_LOOKUP_INPUT`）**單獨**為 True 時不改畫面（Q2；見下方標的頁派發註解）；原三個參數的順序與預設不變（`market_day` 是 R23.162 精確新增的末位參數）。"""
-    st.markdown(CSS, unsafe_allow_html=True)
+    if KEY_DARK not in st.session_state:       # 首次 run、widget 建立之前：依網址白名單決定初始主題（之後以 session 為準，不再讀網址）
+        st.session_state[KEY_DARK] = _theme_from_url_is_dark()
+    # 暗色首繪（W-PROD-DARK-FIRSTPAINT-FIX）：`css.py` 的暗色規則靠 `:has(.st-key-ui2_dark input:checked)`，要等 toggle 進 DOM 才生效，
+    # 暗色分享連結因此先閃明亮底。此處以 session 值在**同一個** CSS 元素內直接給暗色變數（不加新元素、不動版面）；明亮／回明亮＝不輸出。
+    st.markdown(CSS + (DARK_FIRSTPAINT_CSS if st.session_state[KEY_DARK] is True else ""), unsafe_allow_html=True)
     if local_lookup is not None:       # 本機日K查詢（opt-in；L6 注入）：僅此時多注入一次結果區 CSS（None＝零額外元素）
         st.markdown(LOCAL_LOOKUP_RESULT_STYLE, unsafe_allow_html=True)
     if KEY_PAGE not in st.session_state:
         st.session_state[KEY_PAGE] = PAGE_IDS[0]
-    if KEY_DARK not in st.session_state:       # 首次 run、widget 建立之前：依網址白名單決定初始主題（之後以 session 為準，不再讀網址）
-        st.session_state[KEY_DARK] = _theme_from_url_is_dark()
     degraded = False     # Real 讀取整體失敗（#1204）；僅此當次 render
     # 每 rerun 只讀一次；只建目前頁的 VM（四頁共用同一個 snapshot 函式與轉換，位階三處同一次呼叫結果）。
     days = _selected_kbar_days(st.session_state[KEY_PAGE])

@@ -1598,15 +1598,17 @@ def _bg_settle(pg, final: str) -> list[str]:
 
 
 def _bg_violations(default_seq: list[str], dark_seq: list[str], dark_after_rerun: list[str], default_after_rerun: list[str]) -> list[str]:
-    """判準（空＝通過）。old＝無 theme 參數（S1 現況行為）；new＝`theme=dark` 分享連結。
-    ① 明亮預設終點＝LIGHT_BG，且序列從未出現 DARK_BG；② 暗色連結終點＝DARK_BG；③ 暗色連結相對 old 的**新增色階恰為 {DARK_BG}**（不引入其他新色）；
-    ④ rerun（換頁）不新增任何色階（兩種模式皆然）。"""
+    """判準（空＝通過）。old＝無 theme 參數；new＝`theme=dark` 分享連結。
+    ① 明亮預設終點＝LIGHT_BG，且序列從未出現 DARK_BG；② 暗色連結終點＝DARK_BG；③ **暗色連結序列不得含 LIGHT_BG**（W-PROD-DARK-FIRSTPAINT-FIX；修前會紅）；
+    ④ 暗色連結相對 old 不得新增 DARK_BG 以外的色階；⑤ rerun（換頁）不新增任何色階（兩種模式皆然）。"""
     bad = []
     if not default_seq or default_seq[-1] != LIGHT_BG or DARK_BG in default_seq:
         bad.append("default-not-light-only")
     if not dark_seq or dark_seq[-1] != DARK_BG:
         bad.append("dark-link-not-dark")
-    if set(dark_seq) - set(default_seq) != {DARK_BG}:
+    if LIGHT_BG in dark_seq:                              # W-PROD-DARK-FIRSTPAINT-FIX：暗色連結首繪不得經過明亮底
+        bad.append("dark-link-flashed-light")
+    if set(dark_seq) - set(default_seq) - {DARK_BG}:
         bad.append("new-colors:" + ",".join(sorted(set(dark_seq) - set(default_seq) - {DARK_BG})))
     if dark_after_rerun != dark_seq:
         bad.append("dark-rerun-added")
@@ -1616,8 +1618,8 @@ def _bg_violations(default_seq: list[str], dark_seq: list[str], dark_after_rerun
 
 
 def test_m8_first_paint_and_rerun_background_sequences_old_to_new(browser, real_url):
-    """M8：首繪與 rerun 的 `.stApp` 背景色序列。old＝無參數；new＝theme=dark。換頁（rerun）不得新增色階；暗色連結相對 old 只多 DARK_BG。
-    FACT（本機實測，序列含 Streamlit 自身預設底色 #FFFFFF／#0E1117）：old＝[#FFFFFF,#0E1117,#F5F7FA]；new＝old＋[#0D1420]（暗色連結首繪**會先經過明亮色再轉暗**，此為現況，本測試釘住『不再增加』而非宣稱無閃爍）。"""
+    """M8：首繪與 rerun 的 `.stApp` 背景色序列。old＝無參數；new＝theme=dark。
+    修前（FACT，實測）：new＝old＋[#0D1420]，暗色連結首繪先經 #F5F7FA 才轉暗（O1 7514671919）；修後（W-PROD-DARK-FIRSTPAINT-FIX）：序列不得含 LIGHT_BG，換頁不得新增色階。"""
     d_ctx, d = _bg_seq_page(browser, real_url, DESKTOP, "")
     k_ctx, k = _bg_seq_page(browser, real_url, DESKTOP, "theme=dark")
     try:
@@ -1637,15 +1639,17 @@ def test_m8_first_paint_and_rerun_background_sequences_old_to_new(browser, real_
 
 def test_m8_guard_negative_controls():
     old = ["rgb(255, 255, 255)", "rgb(14, 17, 23)", LIGHT_BG]
-    new = old + [DARK_BG]
-    assert _bg_violations(old, new, new, old) == []
-    extra = old + ["rgb(1, 2, 3)", DARK_BG]
-    assert _bg_violations(old, extra, extra, old) == ["new-colors:rgb(1, 2, 3)"]                                     # 新增非預期色階
-    assert _bg_violations(old, new, new + [LIGHT_BG], old) == ["dark-rerun-added"]                                   # rerun 閃回明亮
-    assert _bg_violations(old, new, new, old + [DARK_BG]) == ["default-rerun-added"]                                  # 明亮預設 rerun 誤閃暗色
+    fixed = ["rgb(255, 255, 255)", "rgb(14, 17, 23)", DARK_BG]                                                          # 修後：不經明亮底
+    prefix = old + [DARK_BG]                                                                                            # 修前：先明亮再轉暗
+    assert _bg_violations(old, fixed, fixed, old) == []
+    assert _bg_violations(old, prefix, prefix, old) == ["dark-link-flashed-light"]                                       # 修前序列＝紅
+    extra = ["rgb(255, 255, 255)", "rgb(1, 2, 3)", DARK_BG]
+    assert _bg_violations(old, extra, extra, old) == ["new-colors:rgb(1, 2, 3)"]                                         # 新增非預期色階
+    assert _bg_violations(old, fixed, fixed + [LIGHT_BG], old) == ["dark-rerun-added"]                                   # rerun 閃回明亮
+    assert _bg_violations(old, fixed, fixed, old + [DARK_BG]) == ["default-rerun-added"]                                 # 明亮預設 rerun 誤閃暗色
     flashed = old + [DARK_BG]
-    assert _bg_violations(flashed, new, new, flashed)[0] == "default-not-light-only"                                 # 明亮預設首繪誤含暗色
-    assert _bg_violations(old, old, old, old) == ["dark-link-not-dark", "new-colors:"]                                   # 暗色連結沒變暗
+    assert _bg_violations(flashed, fixed, fixed, flashed)[0] == "default-not-light-only"                                 # 明亮預設首繪誤含暗色
+    assert _bg_violations(old, old, old, old) == ["dark-link-not-dark", "dark-link-flashed-light"]                       # 暗色連結沒變暗
 
 
 def test_m8_teeth_live_injected_flash_turns_guard_red(browser, real_url):
@@ -1657,7 +1661,7 @@ def test_m8_teeth_live_injected_flash_turns_guard_red(browser, real_url):
         k.wait_for_function("() => window.__bgseq[window.__bgseq.length - 1] === 'rgb(18, 52, 86)'", timeout=10000)
         after = k.evaluate("() => window.__bgseq")
         assert after != before
-        assert _bg_violations([*before[:-1]], before, after, [*before[:-1]]) != []                                   # dark-rerun-added
+        assert _bg_violations([*before[:-1]], before, after, [*before[:-1]]) != []                                   # dark-rerun-added（已穩定的暗色序列再多一色）
         h.evaluate("e => e.remove()")
     finally:
         k_ctx.close()
