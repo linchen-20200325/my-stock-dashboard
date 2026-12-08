@@ -39,7 +39,7 @@
 
 ### §0.4 導覽（W-1）
 
-- 現行導覽依 R7 §2：五頁（市場／標的／持有／我的／資料與設定）；桌機固定左導覽（Product／Logo → Login／Auth Status 的 compact Account Area → 各頁；Account Area 不算頁面、Authentication State 須來自正式 auth contract、⛔ 由 URL／query 猜）；手機上方五格、320px 自然折行、無水平捲動；明亮預設。導覽版型細節與施工安全驗收見 Top-Five Gate，本檔不另畫。
+- 現行導覽依 R7 §2：五頁（市場／標的／持有／我的／資料與設定）；桌機固定左導覽（DEC-129：Product／Logo → Login／Auth Status 的 compact Account Area → 各頁；Account Area 不算頁面、Authentication State 須來自正式 auth contract、⛔ 由 URL／query 猜）；手機上方五格、320px 自然折行、無水平捲動；明亮預設。導覽版型細節與施工安全驗收見 Top-Five Gate，本檔不另畫。
 - Audit 是 👤 我的頁內區塊、標的雙模式是 🎯 頁內切換，⛔ 變成導覽項。
 
 ---

@@ -208,6 +208,8 @@ def _wf_violations(t: str) -> list:
             bad.append("r7-conflict:" + pat)
     if "「四頁 wireframe 核准」" not in t.split("## §9 ")[1]:
         bad.append("q3-quote-not-verbatim")
+    if "DEC-129：Product／Logo → Login／Auth Status" not in t:
+        bad.append("missing-dec129-nav")
     if "| 🗂 資料與設定 | 首屏摘要" not in t:
         bad.append("missing-data-settings-state-row")
     for must in ("NEWUI2_CURRENT_TARGET_R7_2026-12-07.md", "## §1 第一屏四問對照表", "## §6 各頁狀態矩陣", "## §9 客戶裁示 Q3",
@@ -230,6 +232,7 @@ def test_wireframes_is_current_five_page_and_keeps_approved_layout_points():
     assert "r7-conflict:Notifications ⬜" in _wf_violations(t.replace("## §9 ", "Notifications ⬜ 尚未提供\n## §9 ", 1))
     assert "r7-conflict:💼 持股" in _wf_violations(t.replace("## §9 ", "💼 持股\n## §9 ", 1))
     assert "q3-quote-not-verbatim" in _wf_violations(t.replace("「四頁 wireframe 核准」", "「wireframe 核准」"))
+    assert "missing-dec129-nav" in _wf_violations(t.replace("DEC-129：Product", "Product"))
     assert "missing-data-settings-state-row" in _wf_violations(t.replace("| 🗂 資料與設定 | 首屏摘要", "| x | 首屏摘要"))
 
 
