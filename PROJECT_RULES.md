@@ -299,7 +299,7 @@ implementation → relevant tests（含真實引擎路徑 regression）→ indep
    3. 驗證：main SHA、open／draft PR、relevant commits／diffs、CI／QA、relevant branches。
    4. 優先序：**GitHub factual reality > `docs/HANDOFF.md` > `docs/PROJECT_STATE.md` 中的狀態快照 > AI memory／conversation summary**（與第 1.1 節 Fact Truth 同向；這是判斷「現在實際是什麼」的順序，不是規範效力順序）。
    5. 文件與 GitHub 實況不一致時：以 GitHub evidence 為準；不得猜測；先修正文件（客戶第 1 節原文「若文件與 GitHub 不一致：先修正文件」）。
-   - 客戶 2026-11-12 **D2** 裁示的查核順序（GitHub → 高位階治理與正式契約 → 五檔相關有效部分 → 最新 handoff → 必要時歷史）見第 25 節末「D2～D5 索引」；兩者同向，衝突時以 D2 為準。DECISIONS 正式登錄：DEC-172（#1152 合併後補登）。
+   - 客戶 2026-11-12 **D2** 裁示的查核順序（GitHub → 高位階治理與正式契約 → 五檔相關有效部分 → 最新 handoff → 必要時歷史）見第 25 節末「D2～D5 索引」；本款優先序僅為取證權威排序（事實軸，同第 25.2 節）；讀取順序一律依第 36.3 節。DECISIONS 正式登錄：DEC-172（#1152 合併後補登）。
 4. 不得把完整聊天紀錄、腦暴或未裁示想法大量寫入 GitHub；只保存會影響未來工作的正式專案狀態。
 5. **Context Loss Check**（2026-10-22 新增，DEC-068）：Claude 或 ChatGPT 的完整專案對話結束前，必須問：「如果下一個 AI 完全看不到目前聊天內容，只讀 GitHub，它能否正確理解目前專案並安全接手？」至少檢查：
    - **A.** 有沒有正式裁示只存在聊天裡？→ 有則分類進 `docs/DECISIONS.md`。
@@ -562,7 +562,7 @@ HANDOFF 維持一個極短 Resume Checkpoint，至少含 15 欄：
 
 回覆第一行必須明確標示下列三者之一：**🟢 不需要你回覆**／**🟡 需要你回覆**／**🔴 需要你裁示**。**本節只用於合法出聲（第 3 節第 2 點）或客戶主動查詢的回覆**；其餘一律不輸出（第 3 節唯一本文）。
 
-- **🟢 不需要你回覆**（c7439171240：本標記只用於客戶主動查詢的回覆，主動輸出不再使用；🟡／🔴 定義保留）：Claude 會自行繼續；等 CI／audit／check_suite 且有自動喚醒；純進度資訊；整批已完成。未完成但會自行繼續時須寫明，例：「🟢 不需要你回覆（我會自行繼續）」「🟢 不需要你回覆（等待 CI；事件喚醒後自動繼續）」。不得讓客戶自行猜測。
+- **🟢 不需要你回覆**（c7439171240：本標記只用於客戶主動查詢的回覆，主動輸出不再使用；🟡／🔴 定義保留）：Claude 會自行繼續；等 CI／audit／check_suite 且有自動喚醒；純進度資訊；整批已完成。客戶主動查詢時，未完成但會自行繼續須寫明，例：「🟢 不需要你回覆（我會自行繼續）」「🟢 不需要你回覆（等待 CI；事件喚醒後自動繼續）」。不得讓客戶自行猜測。
 - **🟡 需要你回覆**：後續因「需要客戶做一個明確動作」而停住時必用（例：實際須本人切換 Model／Effort（依第 18.3 格式通知；降級建議不通知、不停）、需檔案／憑證／實機結果、需完成外部操作、需回覆固定確認語）。必須同時告知三要素：① 為什麼停 ② 要做什麼 ③ 做完後精確回覆什麼。例：「🟡 需要你回覆 ／ 請切換為 Sonnet + Medium，完成後只要回覆『改好了』。」禁止只說「我先停在這裡」。
 - **🔴 需要你裁示**：僅限真正 Customer Decision Gate；輸出形式一律依第 3 節第 3 點（DEC-118 萃取）。**技術細節 AI 總管能自行判斷者，不得丟給客戶裁示。**
 
@@ -660,7 +660,7 @@ Scope Inflation Guard
 ### 24.2 Visual Fidelity Gate（UI Stage 必過）
 
 - Gate 全文：`docs/governance/UI_VISUAL_FIDELITY_GATE.md`（客戶 11 項＋補充 V1～V11、截圖規格、判定者、例外流程、記錄格式、工具 `tools/visual_fidelity/`）。
-- 每個 UI PR 至少附 **desktop＋mobile 390px** 實際截圖，對核准 blueprint 檢查；**CI／QA／tests／mutation 全綠 ≠ UI Stage complete**；明顯偏離＝Visual Fidelity FAIL；第一屏三層答不出＝FAIL（客戶原文）——**對 New UI2，「第三層＝頁內摺疊」的判準已被 DEC-128（S21，客戶 2026-11-03）取代，不是現行規則**：現行讀法＝第一眼／第二眼在頁內，完整 evidence 層在 backend Evidence／資料與設定的完整健康（第 30 節第 5 點；`docs/vnext/NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md`）；第一屏五問與 Visual Budget 維持；Legacy（凍結）維持原判準。
+- 每個 UI PR 至少附 **desktop＋mobile 390px** 實際截圖，對核准基準檢查（New UI2＝R7 → Active Contract；Legacy＝blueprint）；**CI／QA／tests／mutation 全綠 ≠ UI Stage complete**；明顯偏離＝Visual Fidelity FAIL；第一屏三層答不出＝FAIL（客戶原文）——**對 New UI2，「第三層＝頁內摺疊」的判準已被 DEC-128（S21，客戶 2026-11-03）取代，不是現行規則**：現行讀法＝第一眼／第二眼在頁內，完整 evidence 層在 backend Evidence／資料與設定的完整健康（第 30 節第 5 點；`docs/vnext/NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md`）；第一屏五問與 Visual Budget 維持；Legacy（凍結）維持原判準。
 - **DoD 修訂**：UI Stage 完成＝**CI 綠＋Visual Fidelity PASS**（第 7 節 2026-10-29 補註）。
 - 判定者：獨立 QA 組；AI 總管複驗（第 8 節；實作者不得自己驗收自己）。PR 描述須含「Visual Fidelity」段（`.github/PULL_REQUEST_TEMPLATE.md`）。
 - **Gate 例外（客戶 2026-10-31，DEC-119）**：📊 市場頁兩項 Gate 例外——(1) 手機 Primary 圖高維持約 220px（契約 Q3「mobile ≤140px」內部建議值的明確例外，只限 📊 市場頁圖 A；「不要再為了 140px 壓縮可讀性」），且 DEC-117 Q4「保留正式原生圖」澄清為「保留正式完整主圖的資料與視覺語意」、**不是把 implementation 綁死 `st.line_chart`**（允許為 mobile readability 改用 Streamlit 可承載的自訂圖表元件；⛔ sparkline／mini、⛔ 正規化／改公式／改趨勢定義）；(2) 桌機全頁高約 blueprint 2.02× 登記為客戶接受之已知輕微偏差（⛔ 不得因此展開頁尾結構重構）。登記於 `docs/governance/UI_VISUAL_FIDELITY_GATE.md` §8。他頁／他圖不適用。
@@ -784,7 +784,7 @@ GitHub 實況 > code／tests 實際輸出 > 正式文件 > `docs/HANDOFF.md` > `
 
 - **避免 Token 浪費**：ChatGPT 已完成的文件、設計、研究，直接作為施工輸入；Claude Code 不再重做同一份設計研究，除非發現實際錯誤或上位治理要求獨立複驗。
 - **最小必要例外**：Claude Code 在程式 PR 內可同步維護測試、技術文件、BACKLOG／HANDOFF 等交接，不必為了分工另外拆 PR；ChatGPT 亦可直接辦理 GitHub 支援的文件變更，但須使用獨立 branch／PR、保存證據，不直接推 main（正式治理文件同步歸 Claude Code，見 31.2）。
-- **衝突與停止**：本節僅界定 ChatGPT 與 Claude Code 的跨工具工作分工；Claude Code 內部的總管／subagent 分工、獨立 QA、資料憲法仍依第 36～41 節。出現衝突時先停下相關工作，記錄差異，不以本節悄悄放寬上位規則。 ChatGPT 與 Claude Code 工作範圍重疊時 Claude Code 工作優先（重疊判定依 36.13：工程權責內由 AI2 自主，產品及規格問題由 GPT 裁決；ChatGPT 動手前須做 GitHub Verification Gate＋per-file／per-contract／per-test 衝突比對，重疊則停手／退讓／分批改範圍，不以自己先開 PR 要求 Claude Code 改道）；無完整引用證據、缺少可執行驗證或不能獨立複驗時，只能稽核／出設計文件，**不得刪碼、移資料或宣稱安全合併**（DEC-140）。
+- **衝突與停止**：本節僅界定 ChatGPT 與 Claude Code 的跨工具工作分工；Claude Code 內部的總管／subagent 分工、獨立 QA、資料憲法仍依第 36～41 節。出現衝突時先停下相關工作，記錄差異，不以本節悄悄放寬上位規則。 ChatGPT 與 Claude Code 工作範圍重疊時，工程權責內 Claude Code 工作優先、產品及規格問題仍由 GPT 裁決（重疊判定依 36.13：工程權責內由 AI2 自主，產品及規格問題由 GPT 裁決；ChatGPT 動手前須做 GitHub Verification Gate＋per-file／per-contract／per-test 衝突比對，重疊則停手／退讓／分批改範圍，不以自己先開 PR 要求 Claude Code 改道）；無完整引用證據、缺少可執行驗證或不能獨立複驗時，只能稽核／出設計文件，**不得刪碼、移資料或宣稱安全合併**（DEC-140）。
 
 ### 31.2 分工更新（DEC-147；客戶 2026-11-07）
 
@@ -1429,7 +1429,7 @@ v3 §00 寫的「基準 Streamlit 1.56」是**頒布當下的量測值**，不�
 
 - **結論**：兩條並存：第 41 節 8.4 step 4 原文保留，呈現方式受 v3 §03-2 請示規範約束。為什麼並存、強制條件三項、⚠️防誤用（豁免只給 scope）、撤銷條件的唯一本文＝第 41 節 8.4「step 4 與 v3『嚴禁向客戶拋出選擇題』並存」段（與本判定為同一判定的兩處引用）。
 
-待客戶或獨立稽核確認的推導判定（38.7 處置原則 3、38.8 判定 1／2／8、F 判定全部、兩個總經 Tab 是否重複、`ARCHIVED_FEATURES.md` 關係）：現況與 ID 見 `docs/BACKLOG.md` GOV-B3-D5；未確認前不得寫成「經核准」。
+待客戶或獨立稽核確認的推導判定（38.7 處置原則 3、38.8 判定 1／2／8、F 判定全部、兩個總經 Tab 是否重複、`ARCHIVED_FEATURES.md` 關係）：現況與 ID 見 `docs/BACKLOG.md` GOV-B3-D5（`ARCHIVED_FEATURES.md` 關係另見 GOV-B3-D4）；未確認前不得寫成「經核准」。
 
 ## 第 39 節｜動工閘門與清理範圍
 
@@ -2018,7 +2018,7 @@ etf_fetch.py (L1, I/O) → etf_calc.py (L2, 純函式) → etf_render.py (L4, �
 - **排除項尚未機械化**：c3 R4 白名單以（檔，模組）為鍵，已把 `src/ui/tabs/tab_stock_picker.py` 登記於 EX-PASSTHRU-1 區塊下（含 `src.data.core.data_loader`），與 41·8.2.A.1 EX-PASSTHRU-1「**明確排除** private symbol」的文字矛盾 —— 即排除項（①②③）未被 c3 機械化守住（見 41·8.2.A.2 **V-PICKER-PRIV-1**）。
 - 41·8.2 五條硬規則字面只點名 L5／L6；「L4 Render 不得直呼 L1」的表述來自 c3 註解（EX-RENDER-1 退役後，L4 lazy fallback 的三處登記見 EX-PASSTHRU-1），不是五條硬規則的字面。（未驗證 c3 對 L4 掃描的全部語意。）
 
-**規則 4｜會漂移的量測值一律標日期或不寫。** LOC / 檔數 / 「N 處」都屬此類。若非寫不可,格式為「〈值〉(量測日 YYYY-MM-DD)」,讓讀者一眼知道它可能過期;否則直接不寫。部署環境版本（例：Streamlit）**同理不釘死在本檔**：QA 做相容性測試時**現場讀 `requirements.txt`**（v3 寫的 1.56 是頒布當下的量測值，不是永久宣告；守衛見 `tests/test_macro_v2_tab.py::TestStreamlitFloorCompatibility`）。
+**規則 4｜會漂移的量測值一律標日期或不寫。** LOC / 檔數 / 「N 處」都屬此類。若非寫不可,格式為「〈值〉(量測日 YYYY-MM-DD)」,讓讀者一眼知道它可能過期;否則直接不寫。部署環境版本（例：Streamlit）**同理不釘死在本檔**：QA 做相容性測試時**現場讀 `requirements.txt`**（判定見 38.8 判定 5）。
 
 **規則 5｜豁免理由必須是「為什麼這個位置是對的」,不是「它長得像什麼」。** 反例：把 `render_leading_table` 寫成合憲（「它是 render fn 而非 fetcher」）—— 但該函式定義在 `src/data/macro/leading_indicators.py`（**L1**），「它是 render fn」正是它**不該住 L1** 的理由,不是豁免理由。**理由倒置 = 把違憲寫成合憲。**（現況見 41·8.2.A.2 **V-LEAD-RENDER-1**。）寫豁免理由前先自問:我在解釋這個設計為何正確,還是在替一個已知錯誤找說法?(對照本檔第 40 節·§1 判斷準則)
 
@@ -2098,7 +2098,7 @@ except ImportError:
   (2) **即使日後有任務碰到它，也不得直接拔** —— 移除／合併一個分頁＝**分頁動線異動**，落在 v3 §03-2 ①，**必須先出文字線框草稿送客戶拍板**（本檔第 38 節）。⛔ **不得**以「v3 §01-2 嚴禁兩個重複總經 Tab」為由跳過 ① 的草稿 gate —— 兩條都是 v3 自己的條文，交集處取嚴：§01-2 說「不該有兩個」，§03-2 ① 說「動分頁前先問」，合起來是「**該收，但要先問怎麼收**」，不是「可以直接砍」；
   (3) 先由**獨立一組**查證是否真重複（不可由想動手的那一組自己查）。
 - **「同一資料來源全站只能有一處取數實作」在本 repo 的落實程度**（登記，**未窮舉查證**）：v3 §01-2 點名**美債／VIX／匯率**。本 repo 既有機制與此同向（本檔第 40 節·§2.1 來源註冊清單 SSOT ＋ 多源賽跑取第一命中、禁止平均）。舊稽核只掃了 VIX（取數實作僅 `fetch_yf_close` 一個，其餘命中是 caller 與教學字串）；⚠️ **美債（US10Y / DGS10 / `^TNX`）與匯率（USDTWD / DXY）從未掃** —— **不得**把上句讀成「三個來源都已確認無重複實作」（VIX 結論亦為單組自查，未經第二組驗證，現況未重驗）。⚠️ **必須分清**：v3 禁的是「**兩套重複的抓取實作**」，**不是**「一個 fetcher 有很多 caller」；**把「多個 caller」誤判成「重複取數」而去做一次集中化重構，就是 41·8.4 step 4 點名的自作主張大重構。**
-- **未判定：`scripts/**` 分層標籤**（技術性待辦，依 38.4 A-6 內部拍板；無觸發不動工）：41·8.2 把 `scripts/**` 歸為 L1 Data，但其中的 cron / CLI entrypoint（orchestrator）職責等同 L6 App，呼叫 L2/L3 是設計本意而非違憲。c3 以常數 `_TODO_SCRIPTS_LAYER`（`tests/test_c3_layering_guard.py`）把這批 `scripts/**` 登進 `_KNOWN_VIOLATIONS`；該常數**自述**：正解可能是**改分層標籤**（把 CLI entrypoint 獨立成一層／歸 L6），而不是改這些 script，**需 user 裁示，不自行決定**。**c3 `_KNOWN_VIOLATIONS` 共 51 條**（import 實測，量測日 2026-12-07；細分口徑**未驗證**），其中不在 41·8.2.A.2 表內的三條顯式登錄：R4 `src/ui/pages/calibration_ui.py` → `scripts.calibrate_macro_traffic`、R1 `scripts/update_macro_forward_test.py` → `streamlit`、R5 `scripts/update_sector_flow.py` → `src.compute.sector_flow`（與 `scripts/**` 同根因與否：未驗證）。
+- **未判定：`scripts/**` 分層標籤**（技術性待辦，依 38.4 A-6 內部拍板；無觸發不動工）：41·8.2 把 `scripts/**` 歸為 L1 Data，但其中的 cron / CLI entrypoint（orchestrator）職責等同 L6 App，呼叫 L2/L3 是設計本意而非違憲。c3 以常數 `_TODO_SCRIPTS_LAYER`（`tests/test_c3_layering_guard.py`）把這批 `scripts/**` 登進 `_KNOWN_VIOLATIONS`；該常數**自述**：正解可能是**改分層標籤**（把 CLI entrypoint 獨立成一層／歸 L6），而不是改這些 script（常數自述「需 user 裁示」；現行處置＝AI2 依 38.4 A-6 內部拍板，標籤變更不自行擴大範圍）。**c3 `_KNOWN_VIOLATIONS` 共 51 條**（import 實測，量測日 2026-12-07；細分口徑**未驗證**），其中不在 41·8.2.A.2 表內的三條顯式登錄：R4 `src/ui/pages/calibration_ui.py` → `scripts.calibrate_macro_traffic`、R1 `scripts/update_macro_forward_test.py` → `streamlit`、R5 `scripts/update_sector_flow.py` → `src.compute.sector_flow`（與 `scripts/**` 同根因與否：未驗證）。
 - **`ARCHIVED_FEATURES.md` 有兩個同名不同內容的檔**，皆保留：根目錄 `ARCHIVED_FEATURES.md`（引用者 `src/ui/tabs/tab_macro.py`）與 `docs/ARCHIVED_FEATURES.md`（引用者 `tests/test_pr_q5c_singles.py`、`tests/_legacy_monthly_revenue_calc_snapshot.py`、`src/compute/health/monthly_revenue_calc.py`、`src/ui/tabs/__init__.py`）；兩者內容差異未比對。**它們與 v3 §01-2「已自稱 Archive 的過期檔案實體刪除」條款的關係未驗證**（未結義務，B1 登記 BACKLOG 一行）。
 
 > **audit 起點**：audit 時以 41·8.2.A.2 待修表 ＋ 本節「尚未判定」項為準，**不要**假設那就是全部（實測補上）。
