@@ -416,3 +416,5 @@ git grep -l -F "twii_ohlcv.parquet" -- src shared scripts app.py app_ui2.py .git
 - 12 個 identifier 逐字不在 R2 對應列（§8.1 第 3 點）未逐項人工對讀；NV。
 - 「可研究」只轉錄 c7529394336 的通則；「可正式用」因 `DG-LIC` HOLD 一律不可宣告，**不是**對任何來源的法律判斷。
 - 本節 FACT 指令見各小節「重跑指令」；§8.1 對帳腳本全文見 PR 描述。
+
+### 8.4 D9-3 data_cache 31 檔六類分流與重建性（施工中）
