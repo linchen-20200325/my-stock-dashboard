@@ -209,7 +209,23 @@ R7 §2：每投資頁首屏摘要→核心圖表→詳細資料→頁底白話�
 - [ ] 本批 diff 僅含 `docs/`；DEC 圍欄文字與 AC 一字未動；未宣稱 iOS／Android 真機、Cloud、CSP、VoiceOver／TalkBack、Firefox／WebKit 已驗
 - [ ] 客戶／治理判斷項：JS Gate；線框驗收；DEC 落盤；CI required check（user 在 GitHub 設定）
 
-## §22 各批驗收證據的落點（指標，不重抄；本節不構成驗收項）
+## §22 UI2 測試與呈現不變量（自歷史批次驗收併入的現行有效項）
+
+- [ ] **strict xfail／GRADUATED_TEETH**：`tests/test_ui2_contract_teeth_pending.py` 的 `T_new_*` strict xfail 皆為新 UI 行為斷言（非現有安全測試）；某項真正修好時**必須**轉為一般測試並移除 xfail（`GRADUATED_TEETH` 守衛綠）；⛔ 新增 xfail／skip；⛔ 降低既有資料／語意安全守衛
+- [ ] **兩個 Streamlit 版本**：floor 1.56.0 與現行 1.59.2 的 UI2 測試皆綠、viewport 量測全部態皆過
+- [ ] **無人名字樣**：`src/ui2`、`src/services/ui2`、`shared/ui2_contract`、`app_ui2.py` 原始碼與渲染 VM 無人名（`PROJECT_RULES.md` 第 28 節）
+- [ ] **範圍 diff**：除該批授權範圍外，`git diff --name-only origin/main -- app.py requirements.txt tools scripts .github src/ui src/ui_v2 src/data src/compute` 為空；`shared` 只動 `ui2_contract`；`src/services` 只動 `ui2/`；未碰 Risk Cap／System Action／Digest／OAuth／資料來源；未刪 VM 欄位／canonical／provenance
+- [ ] **今日結論**：各判斷獨立並列（「；」）、缺值／Stale／Unavailable／未評估明寫；⛔「但／因此」；⛔ 方向（多頭／空頭／偏多／偏空…）與動作字樣；VM 原樣帶出、⛔ 由位階／指標推導；FAKE 示意句明標 `FAKE 示意結論`
+- [ ] **今日主要風險**：退化／護欄句與 Legacy 原始碼逐字一致（`未評估不等於安全`／`無法判定`／`尚未載入`／真錯誤）；冷啟動灰（⛔ 紅）、真錯誤才紅；⛔ 捏造風險項或「無風險」
+- [ ] **標的頁雙模式與搜尋（Preview 期）**：頂部恰兩項（市場精選／即時查一檔）、恰一項當前（符號＋粗體＋邊框，⛔ 只靠顏色）；不同時完整展開（DOM 只有一個 `data-ui2-mode-content`）；兩模式內容都在 `PageVM.context`、切換只改 slice；搜尋框＋CTA 為 disabled 示意（⛔ 真查詢／`<input>`／`<form>`）；fake ticker 標 FAKE 且無真實代號樣式；加入觀察 CTA 恆 disabled；session-only：只寫 `ui2_` 前綴 key（AppTest＋AST 守衛）、⛔ 持股／觀察／候選池／strategy／Sheet；⛔ 買賣判斷字樣；查一檔 cold 只有搜尋框＋灰色說明
+- [ ] **我的頁三態（Preview 期）**：signed-out／signed-in／unavailable 各有狀態標示、動作列（全 disabled）與依狀態的主 CTA；連線事實全在資料語意軸；⛔「尚未登入」誤歸為錯誤
+- [ ] **三軸不混層**：今日主要風險／結論／查一檔 Snapshot／帳戶卡的 `layer` 與字樣表一致；Unable to Determine ≠ Not Evaluated；capability 不帶 state〔DEC-124〕
+- [ ] **工程字樣與題號**：使用者畫面（FAKE 各場景×兩模式×各帳戶態、Real 各 snapshot）無 `ENGINEERING_VOCAB` 詞彙、無 `L1～L6`、無可見題號；`data-ui2-q`／`data-ui2-qname`／aria 結構保留；OneBrain 標題與列標籤只出現一次；FAKE 來源／資料日為「FAKE 示意資料／FAKE 示意」（FAKE 前綴保留）；無「冷啟動」「占位」「FAKE·scenario」「FAKE-ASOF」；⛔ 宣稱「已無工程字樣」為窮舉語意稽核（詞彙清單掃描非窮舉）
+- [ ] **P3 evidence baseline**：baseline 指紋含 detail／value_text／status_text 雜湊，被偷換的 mutation 轉紅；baseline 檔 sha256 已釘；`_evaluate_p3` 缺鍵判紅；RuleID 現況鎖定（VM 尚無 RuleID 欄位）
+- [ ] **手機導覽餘裕**：FAKE stale／unavailable 最窄態 `p2_nav_margin_160` ≥160px（歷史實測 162.5px）；不達則停手回報，⛔ 改門檻
+- [ ] **其他**：`BREADTH_PROXY_SCORING_ENABLED` 前提測試綠；`html.shown()` 對未知治理參照句 print 警告；capability 字樣表未新增字樣（`TEXT_NOT_PROVIDED_AGGREGATOR` 仍以 `⬜ 尚未提供` 開頭）；L0 `regime_arbiter` 說明常數逐字未改
+
+## §23 各批驗收證據的落點（指標，不重抄；本節不構成驗收項）
 
 | 批次 | 證據落點 |
 |---|---|

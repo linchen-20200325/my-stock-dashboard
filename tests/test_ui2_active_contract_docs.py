@@ -207,7 +207,7 @@ def _audit_violations(t: str) -> list:
         bad.append("four-page-current")
     for must in ("NEWUI2_CURRENT_TARGET_R7_2026-12-07.md", "六問", "G5′", "NUI2-CAPABILITY-MARKER-CUTOVER-ZERO",
                  "不得勾選為 C5 通過", "ui2_dev` 只控制開發面是否顯示，不得當登入證據", "Digest evidence coverage 缺口維持 open",
-                 "無平均總分", "`⬜ 尚未提供` 只表示功能尚未實作", "## §13 永久收尾 Gate", "## §1 每批 PR 驗收六問"):
+                 "無平均總分", "`⬜ 尚未提供` 只表示功能尚未實作", "GRADUATED_TEETH", "無人名字樣", "## §22 UI2 測試與呈現不變量", "`ENGINEERING_VOCAB`", "FAKE 示意結論", "## §13 永久收尾 Gate", "## §1 每批 PR 驗收六問"):
         if must not in t:
             bad.append("missing:" + must)
     return bad
@@ -222,6 +222,8 @@ def test_audit_checklist_is_current_not_self_checked_and_keeps_obligations():
     assert "superseded-layer" in _audit_violations(t + "\n" + BANNER)
     assert any(v.startswith("missing:") for v in _audit_violations(t.replace("無平均總分", "")))
     assert any(v.startswith("missing:") for v in _audit_violations(t.replace("不得勾選為 C5 通過", "")))
+    assert any(v.startswith("missing:") for v in _audit_violations(t.replace("GRADUATED_TEETH", "")))
+    assert any(v.startswith("missing:") for v in _audit_violations(t.replace("無人名字樣", "")))
 
 
 LEGACY_ERA = (
