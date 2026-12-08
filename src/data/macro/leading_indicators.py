@@ -731,6 +731,9 @@ def taifex_calls_puts_day(date_ymd):
     return None
 
 
+_TAIFEX_OI_BAD_DAYS: set = set()   # DH-LI-OI-COERCE：最近一次 taifex_mtx_data 遇法人列缺值的日期（供 build_leading_fast 判定不寫 pkl）
+
+
 @_safe_cache(ttl=TTL_30MIN, show_spinner=False)
 def taifex_mtx_data(date_ymd):
     """
@@ -743,6 +746,7 @@ def taifex_mtx_data(date_ymd):
     ② futDailyMarketReport（queryDate）→ MTX 各月未沖銷契約量加總（全體OI）
     """
     inst_long = inst_short = total_oi = None
+    _oi_bad = False   # DH-LI-OI-COERCE：任一法人列多／空口數缺值 ⇒ 整日韭菜缺值（None），不補 0、不快取
     try:
         # ① futContractsDate - 正確參數（瀏覽器確認）
         url1 = "https://www.taifex.com.tw/cht/3/futContractsDate"
@@ -758,7 +762,6 @@ def taifex_mtx_data(date_ymd):
             tbl = find_data_table(html1, ["小型臺指期貨", "外資", "投信", "自營"])
             matrix = expand_table_elem(tbl)
             long_sum = short_sum = 0
-            _oi_bad = False   # DH-LI-OI-COERCE：任一法人列多／空口數缺值 ⇒ 整日韭菜缺值（None），不補 0
             in_mtx = False
             for row in matrix:
                 n = len(row)
@@ -810,6 +813,10 @@ def taifex_mtx_data(date_ymd):
     except Exception as _e:  # v18.241 D3 (§1 Fail Loud)
         print(f"[taifex_mtx_data:oi] swallow: {type(_e).__name__}: {_e}", file=sys.stderr)
 
+    if _oi_bad:
+        _TAIFEX_OI_BAD_DAYS.add(date_ymd)
+        raise _CachedFailure(None)   # 壞日 ⇒ 回 None 但不入快取（DEC-038 類1；_safe_cache 取回 payload）
+    _TAIFEX_OI_BAD_DAYS.discard(date_ymd)
     if inst_long is None or inst_short is None or total_oi is None:
         return None
     leek_val = round((inst_short - inst_long) / total_oi * 1000) / 10
@@ -1680,6 +1687,8 @@ def build_leading_fast(days=7, token=""):
           try:
             # taifex_mtx_data returns (leek, total_oi) or just leek
             _mtx_result = taifex_mtx_data(_td)
+            if _td in _TAIFEX_OI_BAD_DAYS:
+                _oi_any_bad = True   # DH-LI-OI-COERCE：TAIFEX 韭菜備援壞日 ⇒ 本次結果不寫 pkl
             if isinstance(_mtx_result, tuple) and len(_mtx_result) == 2:
                 _leek_val, _oi_val = _mtx_result
                 if _oi_val: taifex_mtx_oi[_td] = _oi_val
