@@ -192,6 +192,38 @@ def test_superseded_documents_carry_banner_pointing_to_dec128_and_active_contrac
     assert "仍有效" in line or "整份為 HISTORICAL" in line, rel         # 部分取代必須講清楚「其餘仍有效」（或整份歷史）
 
 
+UI_EXEC_DOC = "docs/vnext/NEWUI2_UI_EXECUTION_SPEC_2026-11-04.md"
+
+
+def _ui_exec_violations(t: str) -> list:
+    bad = []
+    if "R6 錨點註記" in t or "~~" in t or BANNER in t or "HISTORICAL／REFERENCE" in t:
+        bad.append("superseded-layer")
+    if "新 UI2 四頁 UI 施工說明" in t or "不新增第五導航頁" in t or "REMOVE**；統一「👤 我的 → 資料健康度」" in t:
+        bad.append("four-page-as-current")
+    for must in ("NEWUI2_CURRENT_TARGET_R7_2026-12-07.md", "## 0. 不可退化的六項設計原則", "Presentation Compression ≠ Information Loss",
+                 "Chart-first 但不是 Chart Wall", "## 5.", "## 6. OneBrain", "## 7. 過時規則清理清單", "## 8. 施工／驗收",
+                 "FORBID**；auth 只能正式 contract", "Data State 僅 OK／Missing／Stale／Unavailable／Not Evaluated",
+                 "不得出現兩種登入真相", "DEC-132", "禁止將本文視為 client approval for pending layout",
+                 "本文件中沒有任何「請恢復 L2／L3」的施工步驟", "## 5. 👤 我的／🗂 資料與設定", "待 BACKLOG M5／FUI-FOUR-STATE-MAP 處理，本檔不定"):
+        if must not in t:
+            bad.append("missing:" + must)
+    if "⚙ 資料與設定" in t:
+        bad.append("settings-icon-drift")
+    return bad
+
+
+def test_ui_execution_spec_is_current_five_page_and_keeps_obligations():
+    t = _read(UI_EXEC_DOC)
+    assert _ui_exec_violations(t) == []
+    assert "superseded-layer" in _ui_exec_violations(t + "\n~~舊~~")
+    assert "four-page-as-current" in _ui_exec_violations(t + "\n不新增第五導航頁")
+    assert any(v.startswith("missing:") for v in _ui_exec_violations(t.replace("不得出現兩種登入真相", "")))
+    assert any(v.startswith("missing:") for v in _ui_exec_violations(t.replace("Chart-first 但不是 Chart Wall", "")))
+    assert "settings-icon-drift" in _ui_exec_violations(t + "\n⚙ 資料與設定")
+    assert any(v.startswith("missing:") for v in _ui_exec_violations(t.replace("FUI-FOUR-STATE-MAP", "")))
+
+
 AUDIT_DOC = "docs/vnext/NEWUI2_AUDIT_ACCEPTANCE_CHECKLIST_2026-11-02.md"
 
 
