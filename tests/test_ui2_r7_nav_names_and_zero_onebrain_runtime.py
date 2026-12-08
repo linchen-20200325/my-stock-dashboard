@@ -10,9 +10,15 @@
   不釘「點擊後會呼叫」（Stage F／caller 仍 HOLD；點擊後行為本機未涵蓋）。
   計數替身包住 OneBrain／LLM 的實際入口：`onebrain_shadow.run_shadow`、`FakeProvider.propose_summary`（SummaryProvider 實作）、
   `ai_fetcher.post_gemini`、`macro_state_locker._default_gemini_call`／`MacroStateLocker.execute_and_lock`。
-網路層攔截點共 8 層：requests.Session.request／Session.send／HTTPAdapter.send、urllib3 HTTPConnectionPool.urlopen／
-urllib3 HTTPConnection.connect、urllib.request.urlopen、http.client.HTTPConnection.connect、socket.getaddrinfo
-（皆已實測存在於本環境 requests 2.34／urllib3 2.8；每層各有負控，另有三個「渲染路徑突變」案例）。
+網路層攔截點共 15 層：原 8 層＝requests.Session.request／Session.send／HTTPAdapter.send、urllib3 HTTPConnectionPool.urlopen／
+urllib3 HTTPConnection.connect、urllib.request.urlopen、http.client.HTTPConnection.connect、socket.getaddrinfo；
+W-PROD-R7-ZEROAI-PROBE-GAP5 補 7 層＝urllib3 PoolManager.urlopen、urllib3 HTTPSConnection.connect（2.x 自有實作、不呼叫被攔的基底 connect）、
+urllib.request OpenerDirector.open（build_opener 路徑不經 urlopen）、socket.socket.connect／connect_ex（C 層直接解主機名、不經 Python 的
+getaddrinfo）、socket.gethostbyname／gethostbyname_ex（另一支解析函式）。其中 socket.connect／connect_ex／gethostbyname／gethostbyname_ex 是
+**原 8 層真的攔不到**的直呼面（有「舊八層攔不到、新層攔得到」的證明測項）；其餘三層為縱深（舊層本來就會在更底層攔到）。
+（皆已實測存在於本環境 requests 2.34／urllib3 2.8；每層各有負控，另有三個「渲染路徑突變」案例。）
+httpx／aiohttp／anthropic／openai／google.genai 本環境與 requirements.txt 皆未安裝、src 無 import → 不加層（以 AI_SDKS「模組不得被載入」守住）；
+grpc／websockets 雖可 import（grpcio 為依賴、websockets 為 streamlit 依賴），但 src／shared／app_ui2.py 無任何 import → 非產品路徑可載入面，不加層。
 負控：② 對 `PAGE_LABELS` 以 monkeypatch 改一字後走真實渲染，斷言必須轉紅；④ 把計數替身掛進渲染路徑呼叫一次，斷言必須轉紅。
 """
 from __future__ import annotations
@@ -235,9 +241,9 @@ def _is_ai(x) -> bool:
     return any(h in str(x) for h in AI_HOSTS)
 
 
-@pytest.fixture
-def netprobe(monkeypatch) -> NetProbe:
-    """網路層探針：對 AI 主機的 requests／urllib／http.client／socket 任一層出口計數並擋下（不真連線）。"""
+def _build_netprobe(monkeypatch, *, with_gap5_layers: bool) -> NetProbe:
+    """網路層探針：對 AI 主機的 requests／urllib／http.client／socket 任一層出口計數並擋下（不真連線）。
+    `with_gap5_layers=False`＝原 8 層（只給「舊八層攔不到」的證明測項用）；正式探針一律 True（15 層）。"""
     p = NetProbe()
     real_req = requests.sessions.Session.request
     real_open = urllib.request.urlopen
@@ -305,7 +311,77 @@ def netprobe(monkeypatch) -> NetProbe:
     monkeypatch.setattr(urllib.request, "urlopen", spy_open)
     monkeypatch.setattr(http.client.HTTPConnection, "connect", spy_conn)
     monkeypatch.setattr(socket, "getaddrinfo", spy_gai)
+    if with_gap5_layers:
+        _install_gap5_layers(monkeypatch, p)
     return p
+
+
+def _install_gap5_layers(monkeypatch, p: NetProbe) -> None:
+    """W-PROD-R7-ZEROAI-PROBE-GAP5 新增 7 層（對 AI 主機計數並擋下；非 AI 主機原樣放行）。"""
+    import urllib3.poolmanager
+    real_pm_urlopen = urllib3.poolmanager.PoolManager.urlopen
+    real_https_connect = urllib3.connection.HTTPSConnection.connect
+    real_opener_open = urllib.request.OpenerDirector.open
+    real_sock_connect = socket.socket.connect
+    real_sock_connect_ex = socket.socket.connect_ex
+    real_ghbn = socket.gethostbyname
+    real_ghbn_ex = socket.gethostbyname_ex
+
+    def spy_pm_urlopen(self, method, url, *a, **k):
+        if _is_ai(url):
+            p.hit(f"PoolManager.urlopen→{url}")
+            raise OSError("probe")
+        return real_pm_urlopen(self, method, url, *a, **k)
+
+    def spy_https_connect(self, *a, **k):
+        if _is_ai(self.host):
+            p.hit(f"urllib3.https.connect→{self.host}")
+            raise OSError("probe")
+        return real_https_connect(self, *a, **k)
+
+    def spy_opener_open(self, fullurl, *a, **k):
+        u = getattr(fullurl, "full_url", fullurl)
+        if _is_ai(u):
+            p.hit(f"OpenerDirector.open→{u}")
+            raise OSError("probe")
+        return real_opener_open(self, fullurl, *a, **k)
+
+    def spy_sock_connect(self, address):
+        if isinstance(address, tuple) and address and _is_ai(address[0]):
+            p.hit(f"socket.connect→{address[0]}")
+            raise OSError("probe")
+        return real_sock_connect(self, address)
+
+    def spy_sock_connect_ex(self, address):
+        if isinstance(address, tuple) and address and _is_ai(address[0]):
+            p.hit(f"socket.connect_ex→{address[0]}")
+            raise OSError("probe")
+        return real_sock_connect_ex(self, address)
+
+    def spy_ghbn(host):
+        if _is_ai(host):
+            p.hit(f"gethostbyname→{host}")
+            raise socket.gaierror("probe")
+        return real_ghbn(host)
+
+    def spy_ghbn_ex(host):
+        if _is_ai(host):
+            p.hit(f"gethostbyname_ex→{host}")
+            raise socket.gaierror("probe")
+        return real_ghbn_ex(host)
+
+    monkeypatch.setattr(urllib3.poolmanager.PoolManager, "urlopen", spy_pm_urlopen)
+    monkeypatch.setattr(urllib3.connection.HTTPSConnection, "connect", spy_https_connect)
+    monkeypatch.setattr(urllib.request.OpenerDirector, "open", spy_opener_open)
+    monkeypatch.setattr(socket.socket, "connect", spy_sock_connect)
+    monkeypatch.setattr(socket.socket, "connect_ex", spy_sock_connect_ex)
+    monkeypatch.setattr(socket, "gethostbyname", spy_ghbn)
+    monkeypatch.setattr(socket, "gethostbyname_ex", spy_ghbn_ex)
+
+
+@pytest.fixture
+def netprobe(monkeypatch) -> NetProbe:
+    return _build_netprobe(monkeypatch, with_gap5_layers=True)
 
 
 def assert_zero_net(p: NetProbe, c: Counter, where: str) -> None:
@@ -393,7 +469,62 @@ def test_R7第6節_瀏覽翻頁跨頁搜尋全程網路層與五入口皆零呼�
     _run_r7_s6_flow(world, counter, netprobe)
 
 
-@pytest.mark.parametrize("route", ["requests", "urlopen", "http.client", "getaddrinfo", "五入口_post_gemini", "Session.send", "HTTPAdapter.send", "urllib3.urlopen", "urllib3.connect"])
+_OLD8_LABELS = {          # 原 8 層：路由 → 該層記錄事件的前綴（R2：舊負控改為斷言「該層自己」的事件，否則被更底層順手攔到就不會轉紅）
+    "requests": "requests→", "urlopen": "urlopen→", "http.client": "http.client→", "getaddrinfo": "getaddrinfo→",
+    "Session.send": "Session.send→", "HTTPAdapter.send": "HTTPAdapter.send→", "urllib3.urlopen": "urllib3.urlopen→",
+    "urllib3.connect": "urllib3.connect→",
+}
+_GAP5_LABELS = {          # 路由 → 該新層記錄事件的前綴
+    "PoolManager.urlopen": "PoolManager.urlopen→", "urllib3.https.connect": "urllib3.https.connect→",
+    "OpenerDirector.open": "OpenerDirector.open→", "socket.connect": "socket.connect→", "socket.connect_ex": "socket.connect_ex→",
+    "gethostbyname": "gethostbyname→", "gethostbyname_ex": "gethostbyname_ex→",
+}
+_LAYER_LABELS = {**_OLD8_LABELS, **_GAP5_LABELS}      # 15 層（「五入口_post_gemini」是入口計數路由，不屬網路層）
+_AI_HOST = "api.anthropic.com"
+
+
+def _fire_gap_route(route: str) -> None:
+    """四個「舊八層攔不到」的直呼面；結果例外（被探針擋下或離線）一律吞掉，只看探針事件。"""
+    try:
+        if route in ("socket.connect", "socket.connect_ex"):
+            with socket.socket() as s:
+                getattr(s, route.split(".")[1])((_AI_HOST, 443))
+        elif route == "gethostbyname":
+            socket.gethostbyname(_AI_HOST)
+        elif route == "gethostbyname_ex":
+            socket.gethostbyname_ex(_AI_HOST)
+        else:
+            raise AssertionError(route)
+    except OSError:
+        pass
+
+
+@pytest.mark.parametrize("route", ["socket.connect", "socket.connect_ex", "gethostbyname", "gethostbyname_ex"])
+def test_新層_舊八層確實攔不到而新層攔得到(monkeypatch, route):
+    """缺口證明：只裝原 8 層時，這四個直呼面對 AI 主機**零事件**（缺口真實存在）；再疊上新層後，同一呼叫必被**新層**記到並擋下。
+    ⛔ 全程不真連線、不真解析：先把最底層動作換成「離線」替身，兩組探針都疊在替身上方（舊八層不碰這些函式，所以放行到替身）。"""
+    def _gai(*a, **k):
+        raise socket.gaierror("offline")
+
+    def _oserr(*a, **k):
+        raise OSError("offline")
+
+    monkeypatch.setattr(socket.socket, "connect", _oserr)
+    monkeypatch.setattr(socket.socket, "connect_ex", lambda self, address: 111)
+    monkeypatch.setattr(socket, "gethostbyname", _gai)
+    monkeypatch.setattr(socket, "gethostbyname_ex", _gai)
+    old = _build_netprobe(monkeypatch, with_gap5_layers=False)
+    _fire_gap_route(route)
+    assert old.events == [], f"舊八層竟然記到事件＝這不是缺口：{old.events}"
+    full = NetProbe()
+    _install_gap5_layers(monkeypatch, full)
+    _fire_gap_route(route)
+    assert any(e.startswith(_GAP5_LABELS[route]) for e in full.events), full.events
+
+
+@pytest.mark.parametrize("route", ["requests", "urlopen", "http.client", "getaddrinfo", "五入口_post_gemini", "Session.send", "HTTPAdapter.send", "urllib3.urlopen", "urllib3.connect",
+                                   "PoolManager.urlopen", "urllib3.https.connect", "OpenerDirector.open", "socket.connect", "socket.connect_ex",
+                                   "gethostbyname", "gethostbyname_ex"])
 def test_負控_自動AI呼叫掛進頁面切換流程網路層與入口計數必須轉紅(world, counter, netprobe, monkeypatch, route):      # noqa: F811
     """負控（真實流程）：把『對 AI 主機的呼叫』掛進查詢服務，經與探針相同的底層送出 → 同一斷言 `assert_zero_net` 必須 AssertionError。"""
     real = svc.run_local_lookup_with_research_evidence
@@ -417,6 +548,22 @@ def test_負控_自動AI呼叫掛進頁面切換流程網路層與入口計數�
                 urllib3.connectionpool.HTTPConnectionPool("generativelanguage.googleapis.com").urlopen("POST", "/", retries=False)
             elif route == "urllib3.connect":
                 urllib3.connection.HTTPConnection("generativelanguage.googleapis.com").connect()
+            elif route == "PoolManager.urlopen":
+                urllib3.PoolManager().urlopen("POST", url, retries=False)
+            elif route == "urllib3.https.connect":
+                urllib3.connection.HTTPSConnection("generativelanguage.googleapis.com").connect()
+            elif route == "OpenerDirector.open":
+                urllib.request.build_opener().open(url, timeout=1)
+            elif route == "socket.connect":
+                with socket.socket() as s:
+                    s.connect(("api.anthropic.com", 443))
+            elif route == "socket.connect_ex":
+                with socket.socket() as s:
+                    s.connect_ex(("api.anthropic.com", 443))
+            elif route == "gethostbyname":
+                socket.gethostbyname("api.anthropic.com")
+            elif route == "gethostbyname_ex":
+                socket.gethostbyname_ex("api.anthropic.com")
             else:
                 AIF.post_gemini("k", "p")
         except (requests.exceptions.RequestException, OSError, urllib3.exceptions.HTTPError):
@@ -435,6 +582,8 @@ def test_負控_自動AI呼叫掛進頁面切換流程網路層與入口計數�
     assert netprobe.total + counter.n >= 1, "注入沒被偵測（負控空轉）"
     with pytest.raises(AssertionError):
         assert_zero_net(netprobe, counter, "負控")
+    if route in _LAYER_LABELS:                    # 必須是**該層自己**記到事件（不是被更底層／別的層順手攔到）：每層各自有偵測力
+        assert any(e.startswith(_LAYER_LABELS[route]) for e in netprobe.events), (route, netprobe.events)
 
 
 @pytest.mark.parametrize("預載", [False, True], ids=["未預載SDK", "已預載SDK"])
