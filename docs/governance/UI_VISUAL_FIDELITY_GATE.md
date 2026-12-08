@@ -8,7 +8,7 @@
 - **日期**：2026-10-29
 - **決策來源**：Gate 的存在、「UI Stage 完成條件」地位、每個 UI PR 至少附 desktop＋mobile 390px 截圖、對核准 blueprint 檢查 11 項、「CI／QA／tests／mutation 全綠 ≠ UI Stage complete」、明顯偏離＝Visual Fidelity FAIL、第一屏三層答不出＝FAIL ＝ **客戶 2026-10-29（`docs/DECISIONS.md` DEC-109 四、二十三、二十四，逐字收錄於該條）**；本檔的量化門檻、截圖規格、判定流程、補充檢查 V1～V11、工具 ＝ **AI 總管內部決定（DEC-110，依 `PROJECT_RULES.md` 第 38 節 38.2（原 §-1.5.D v3 §03-1）；客戶可推翻）**。
 - **上位**：`PROJECT_RULES.md`（位階見第 36 節；第 24 節為本檔治理入口）＋`docs/governance/*`（本檔）> 最新有效 DEC。
-- **配套**：呈現規格＝`docs/vnext/PRESENTATION_CONTRACT_vNext_2026-10-29.md`（下稱「契約」）；baseline＝核准 blueprint `docs/vnext/d25_wireframes/*.html`（DEC-092；DEC-109 二十四定為 Visual SSOT）；現況 baseline 量測＝`docs/vnext/visual_fidelity/phase1_baseline/VISUAL_GAP_AUDIT_2026-10-29.md`；工具＝`tools/visual_fidelity/`。
+- **配套**：New UI2 現行呈現規格＝`docs/vnext/NEWUI2_CURRENT_TARGET_R7_2026-12-07.md`（R7）→ `docs/vnext/NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md`（下稱「契約」）；`PRESENTATION_CONTRACT_vNext_2026-10-29.md` 與 `d25_wireframes/*.html` 僅適用 Legacy New UI／Old UI baseline（DEC-092；DEC-109），不作 New UI2 現行依據；現況 baseline 量測＝`docs/vnext/visual_fidelity/phase1_baseline/VISUAL_GAP_AUDIT_2026-10-29.md`；工具＝`tools/visual_fidelity/`。
 - ⚠️ **揭露（`PROJECT_RULES.md` 第 37 節 37.3（原 §-2 規則 6））**：本檔單組撰寫，未經第二組獨立驗證；門檻數字依 blueprint 量測推出（契約 §19），是建議值。
 
 ---

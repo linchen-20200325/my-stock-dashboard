@@ -289,6 +289,9 @@ def test_project_rules_old_text_not_deleted():
         assert b in m.group(2), b
     sec192 = pr[pr.index("### 19.2 "):pr.index("### 19.3 ")]
     assert "docs/vnext/NEWUI2_CURRENT_TARGET_R7_2026-12-07.md" in sec192  # (b) 精確指向 R7 §2
+    # (b2) R18：現行本文不得再帶 archive 指標／sha256 附屬層（歷史只在 archive 與 Git；archive 本體完整性由 test_archive_verbatim_integrity 守）
+    assert "w10-rules-l19-2" not in sec192 and m.group(1) not in sec192 and "sha256" not in sec192
+    assert not re.search(r"\b[0-9a-f]{64}\b", sec192), "§19.2 不得帶任何 64-hex 裸 hash"
     for b in old_bullets:  # (c) 防復活：舊責任方向不得以現行正文形式重新出現
         assert b not in pr, b
 
