@@ -200,11 +200,13 @@ def _top_five_violations(t: str) -> list:
     bad = []
     if "R6 目標差額註記" in t or "~~" in t or BANNER in t:
         bad.append("superseded-layer")
+    if "第一批只做獨立 Preview View" in t:
+        bad.append("stale-first-batch-limit")
     if "Dark-only、Mobile-first，" in t or "桌機不留左 rail" in t:
         bad.append("old-layout-as-current")
     for must in ("NEWUI2_CURRENT_TARGET_R7_2026-12-07.md", "不做臨時過渡導航", "p2_nav_margin_160", "≥160px",
                  "NOT VERIFIED", "只在使用者主動點擊", "Streamlit rerun 不得自動對外探測", "fail-closed",
-                 "GitHub code/CI PASS ≠ Cloud runtime NAS/APIs PASS", "## 7. 2026-11-16 裁示", "### 7.2", "### 7.3"):
+                 "GitHub code/CI PASS ≠ Cloud runtime NAS/APIs PASS", "DEC-177", "A 首屏＋B 展開明細", "⛔ 新增 `fetched_at`／`published_at` 欄位", "`SHOWN_FOLDS`", "## 7. 2026-11-16 裁示", "### 7.2", "### 7.3"):
         if must not in t:
             bad.append("missing:" + must)
     return bad
@@ -216,6 +218,8 @@ def test_top_five_gate_is_current_and_keeps_safety_obligations():
     assert "superseded-layer" in _top_five_violations(t + "\n~~舊~~")
     assert "old-layout-as-current" in _top_five_violations(t + "\n桌機不留左 rail")
     assert any(v.startswith("missing:") for v in _top_five_violations(t.replace("≥160px", "")))
+    assert any(v.startswith("missing:") for v in _top_five_violations(t.replace("DEC-177", "")))
+    assert "stale-first-batch-limit" in _top_five_violations(t + "\n第一批只做獨立 Preview View、正確導航")
     assert any(v.startswith("missing:") for v in _top_five_violations(t.replace("只在使用者主動點擊", "")))
 
 
