@@ -106,6 +106,7 @@
 | **NUI2-SOURCE-LIVE-PROBE-AND-FALLBACK** | OPEN | 已核准來源逐項只讀實測：可達性/授權/更新日/欄位/缺值/失敗備援；無憑證不猜、不擅開新 API 或 Research Sheet。owner C1。DEC-143。 |
 | **NUI2-EVIDENCE-COVERAGE-PREFLIGHT** | OPEN | OneBrain evidence coverage preflight：required evidence manifest、正反證/失效原因、missing/omissions、Token 分包 partial；有 production caller＋覆蓋測試才可稱完整 Evidence；Digest 是否涵蓋 UI evidence 未驗(DEC-132)；Digest 獨立性守衛（tests/test_ui2_p3_evidence_preservation.py）只是 AST 靜態 import 傳遞閉包，偵測不到動態 import（importlib／__import__）與 PEP 562 barrel 轉發，只證明 Digest 輸入不依賴 UI2 渲染；不得宣稱 OneBrain 可讀完整資料。 |
 | **NUI2-P3-FULL-TABLE-HIDDEN** | GATE | 🎯 完整 6 欄表／跨季趨勢（L3）：客戶裁示（DEC-132）暫不恢復舊 L3 expander；保留為後續使用者分析能力的設計候選，不是核准功能；資料來源、EPS 口徑、版型待驗證，不自行開工或新增公式；VM 保存不得刪。owner：客戶。 |
+| **UI2-DISCLOSURE-REPEAT-RENDERER** | OPEN | 每個 block 重複印同一句 as-of 規則文字的處理，須由 UI2 呈現層（renderer 端）落實單次揭露（原 wf_page_why.js「須由 renderer 端處理」開放事項；warroom_ia_v2.html 已不在 repo）；R7 對應條文由 A1 W-PROD-R7-a 整合客戶 2026-09-14 審稿原話後補指標。NV |
 | **NUI2-GOV-1034-DEC-STALE** | OPEN | DECISIONS.md DEC-143/144/145 文末仍寫「落盤 #1034／合併前未生效」過期字樣(實測行7710/7718 仍在)；依訂正慣例另批更正；docs-only，P2。 |
 | **C4-D-real** | OPEN | C4-D-real：FinMind 月營收 revenue_year/month 與 date 語意、公告時點需合法 token 真實取樣；probe_finmind_monthrev.yml(#1084)已併未執行，客戶本人點 Run workflow(RR1206-CARD-1)；全市場 STRONG 維持 0、BATCH_SOURCE_MONTH_KEY_VERIFIED=False。DEC-153/154。；probe_finmind_monthrev 守衛為正則(約 6 類繞過)，日後改 yaml 結構白名單；P3 備忘，主任務見 C4-D-real。RR-1206 D1。 |
 | **BL-L2007** | OPEN | TWII 2026-11-09 收盤(較 11-06 +4.94% 約 2.7σ)無第二獨立來源，NOT VERIFIED；已標示未改值；補第二來源對帳前不得當已驗。 |
