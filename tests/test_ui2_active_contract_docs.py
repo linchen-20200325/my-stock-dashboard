@@ -300,6 +300,14 @@ def test_migration_cutover_contract_is_current_and_keeps_core_obligations():
 WF_DOC = "docs/vnext/NEWUI2_WIREFRAMES_2026-11-02.md"
 
 
+ME_WF_PHRASES = (
+    "### §5.4 候選池＋綜合決策（文字線框第一批｜草稿，待客戶簽核；本檔不授權施工）",
+    "客戶簽核前不得寫任何 UI 程式", "新文案一律「待 Copy Gate」", "認證流程不在此畫",
+    "無候選不得顯示為 0 筆（missing ≠ 0）", "`⬜ 無法判定`", "`⬜ 未登入`", "`⬜ 尚未提供`（空槽）",
+    "本批不畫", "預設收合（DEC-130 (b)）",
+)
+
+
 def _wf_violations(t: str) -> list:
     bad = []
     if "R6 錨點註記" in t or "~~" in t or BANNER in t or "歷史線框，非施工腳本" in t:
@@ -322,7 +330,7 @@ def _wf_violations(t: str) -> list:
         bad.append("missing-data-settings-state-row")
     for must in ("NEWUI2_CURRENT_TARGET_R7_2026-12-07.md", "## §1 第一屏四問對照表", "## §6 各頁狀態矩陣", "## §9 客戶裁示 Q3",
                  "### §5.3 🗂 資料與設定（線框待補）", "W-4", "W-5", "W-9", "W-10", "W-11", "可判定覆蓋度", "建議持股區間不得被誤寫成已啟用的 Portfolio Risk Cap",
-                 "⛔ 自行選一邊", "禁止先做 desktop 再縮手機", "DEC-127", "P1R-P6-WF-TWO-SCALES", "missing ≠ 0"):
+                 "⛔ 自行選一邊", "禁止先做 desktop 再縮手機", "DEC-127", "P1R-P6-WF-TWO-SCALES", "missing ≠ 0") + ME_WF_PHRASES:
         if must not in t:
             bad.append("missing:" + must)
     return bad
@@ -335,6 +343,8 @@ def test_wireframes_is_current_five_page_and_keeps_approved_layout_points():
     assert "l2-l3-layer" in _wf_violations(t + "\n│ ▸ 為什麼（L2）")
     assert "four-page-bottom-nav-as-current" in _wf_violations(t + "\n手機底部固定列 4 格")
     assert any(v.startswith("missing:") for v in _wf_violations(t.replace("可判定覆蓋度", "")))
+    for ph in ME_WF_PHRASES:
+        assert _wf_violations(t.replace(ph, "")) == ["missing:" + ph], ph
     assert any(v.startswith("missing:") for v in _wf_violations(t.replace("⛔ 自行選一邊", "")))
     assert "r7-conflict:（2 欄堆疊）" in _wf_violations(t.replace("## §9 ", "核心指標卡（2 欄堆疊）\n## §9 ", 1))
     assert "r7-conflict:Notifications ⬜" in _wf_violations(t.replace("## §9 ", "Notifications ⬜ 尚未提供\n## §9 ", 1))
