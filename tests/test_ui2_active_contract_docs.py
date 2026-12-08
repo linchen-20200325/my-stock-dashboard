@@ -53,6 +53,33 @@ def _handoff_chain() -> str:
     return _read(HANDOFF_HISTORY_REL) + _read("docs/HANDOFF.md")
 
 
+_HANDOFF_ANCHOR_PREFIX = "Safe Handoff（"
+
+
+def _block_of(chain: str, key: str) -> str:
+    """依錨點鍵取該 Safe Handoff 段：鍵最末一次出現處起，至下一個 `Safe Handoff（` 錨點或鏈尾。
+
+    W-GUARD-SSOT-9C A9：原斷言取「錨點至鏈尾」（含其後各段，位置耦合）；改為只看該錨點自己的段落，語意更嚴；
+    錨點不存在時 `rindex` 直接 ValueError（不放寬）。
+    """
+    i = chain.rindex(key)
+    j = chain.find(_HANDOFF_ANCHOR_PREFIX, i + len(key))
+    return chain[i:] if j == -1 else chain[i:j]
+
+
+def _handoff_block(key: str) -> str:
+    return _block_of(_handoff_chain(), key)
+
+
+def test_handoff_block_helper_negative_controls():
+    """負控：helper 必須能區分「內容在本段」與「內容只在別段」，且缺錨點會報錯。"""
+    chain = "Safe Handoff（A）甲乙 Safe Handoff（B）丙丁"
+    assert "甲" in _block_of(chain, "Safe Handoff（A）") and "丙" not in _block_of(chain, "Safe Handoff（A）")
+    assert "丙" in _block_of(chain, "Safe Handoff（B）") and "甲" not in _block_of(chain, "Safe Handoff（B）")
+    with pytest.raises(ValueError):
+        _block_of(chain, "Safe Handoff（C）")
+
+
 def _dec128() -> str:
     t = _read("docs/DECISIONS.md")
     i = t.index("### DEC-128｜")
@@ -1021,23 +1048,58 @@ def test_fresh_sysinfo_is_recorded_as_customer_ruling_not_overridable_reading():
     assert "是**總管可推翻的讀法**" in _read("docs/DECISIONS.md")
 
 
-def test_p2_text_wireframe_exists_declares_pending_acceptance_and_has_sections_a_to_g():
+def _p2wf_violations(w: str) -> list:
+    """P2 文字線框（現行義務版）的不變量；回傳違規名稱（供注入式負控驗證）。"""
+    bad = []
+    head = w[:1500]
+    if "P2 已施工" not in head or "DEC-133" not in head or "不授權任何實作" not in head:
+        bad.append("status-not-current")
+    if "~~" in w or "📌" in w or "待客戶驗收" in w or "有意識的狀態更新" in w:
+        bad.append("superseded-layer")
+    if "OneBrain Outlook 位置" in w and "DEC-157" not in w:
+        bad.append("onebrain-order-stale")
+    for stale in ("手機四格", "手機底部四格", "## A. 現況首屏", "## G. 待客戶確認項", "▸ L2", "（L3）"):
+        if stale in w:
+            bad.append("stale:" + stale)
+    if "，每日更新）」" in w and "已拿掉" not in w:
+        bad.append("stale-source-text")
+    if "來源字串「每日更新」" in w.replace("DEC-191 已刻意拿掉來源字串的「每日更新」", ""):
+        bad.append("stale-frequency-evidence")
+    if re.search(r"[A-Za-z_/]+\.py:\d+", w):
+        bad.append("line-number-pointer")
+    if "`OneBrain Outlook`（§7）→ Primary" in w or "「🤖 OneBrain Outlook ⬜ 尚未提供 …」→「Primary" in w:
+        bad.append("old-onebrain-order-row")
+    for must in ("DEC-191", "本欄不引", "NEWUI2_CURRENT_TARGET_R7_2026-12-07.md", "DEC-157", "以 Wireframes §2.1", "DEC-122 Q3=A", "DEC-127",
+                 "TWII 最新收盤值≠歷史圖表資料", "不繪製假走勢線", "TWII_SOURCE_TEXT", "get_twii_trend_view(n)",
+                 "⛔ 手寫「日頻」", "DEC-133 G-1＝A", "DEC-133 G-2＝B", "G-3＝A", "≥160px", "T_new_6", "`GRADUATED_TEETH`",
+                 "⛔ 改寫成 TWSE", "⛔ 補今天", "freshness", "不增不減", "## 2. P2 現行呈現義務", "## 3. 驗收準則與施工邊界",
+                 "## 4. 資料位置對照", "## 5. 限制與未驗"):
+        if must not in w:
+            bad.append("missing:" + must)
+    return bad
+
+
+def test_p2_text_wireframe_is_current_obligation_doc_not_pending_acceptance():
     w = _read(P2_WIREFRAME_REL)
-    head = w[:1200]
-    assert "待客戶驗收" in head and "不授權實作" in head
-    for sec in ("## A. 現況首屏", "## B. ", "## C. P2 最小差異", "## D. 保留清單核對", "## E. 資料位置對照",
-                "## F. 驗收準則與施工邊界", "## G. 待客戶確認項"):
-        assert sec in w, sec
-    for must in ("以 Wireframes §2.1", "DEC-122 Q3=A", "DEC-127", "TWII 最新收盤值≠歷史圖表資料",
-                 "⛔ 不繪製假走勢線".replace("⛔ ", ""), "TWII_SOURCE_TEXT", "get_twii_trend_view(n)", "T_new_6"):
-        assert must in w, must
+    assert _p2wf_violations(w) == []
+    # 注入式負控（同強度）：任一違規注入後守衛必轉紅
+    assert "superseded-layer" in _p2wf_violations(w + "\n~~舊~~")
+    assert "superseded-layer" in _p2wf_violations(w + "\n待客戶驗收")
+    assert "status-not-current" in _p2wf_violations(w.replace("P2 已施工", "P2 待施工"))
+    assert "stale:## G. 待客戶確認項" in _p2wf_violations(w + "\n## G. 待客戶確認項")
+    assert "stale-source-text" in _p2wf_violations(w.replace("來源 Yahoo）」", "來源 Yahoo，每日更新）」").replace("已拿掉", "已刪"))
+    assert "line-number-pointer" in _p2wf_violations(w + "\nreal_feed.py:30")
+    assert "stale-frequency-evidence" in _p2wf_violations(w + "\n來源字串「每日更新」")
+    assert "old-onebrain-order-row" in _p2wf_violations(w + "\n「🤖 OneBrain Outlook ⬜ 尚未提供 …」→「Primary")
+    assert "stale:手機底部四格" in _p2wf_violations(w + "\n手機底部四格")
+    for must in ("⛔ 手寫「日頻」", "⛔ 改寫成 TWSE", "不繪製假走勢線", "G-3＝A", "DEC-157", "TWII_SOURCE_TEXT"):
+        assert any(v.startswith("missing:") for v in _p2wf_violations(w.replace(must, ""))), must
 
 
 def test_dec132_is_wired_into_backlog_state_handoff_and_checklist():
     assert "DEC-132" in _index_row("NUI2-P3-FRESH-SYSINFO-HIDDEN")
     assert "## 63. DEC-132" in _state_chain()
-    h = _handoff_chain()   # DEC-173 Q1：原 _read("docs/HANDOFF.md")；錨點已搬入歷史分冊
-    tail = h[h.rindex("Safe Handoff（2026-11-04 DEC-132"):]
+    tail = _handoff_block("Safe Handoff（2026-11-04 DEC-132")   # 9C A9：ID 鍵取段
     assert "客戶驗收 P2 文字線框" in tail and "驗收通過前不得實作" in tail and "設計候選" in tail
     assert "## §20 DEC-128／DEC-130／DEC-132" in _read(AUDIT_DOC)
     op, _ = _backlog_parts()
@@ -1063,9 +1125,9 @@ def test_audit_checklist_section_24_is_not_self_checked_and_wireframe_discloses_
     sec = c[c.index("## §20 DEC-128／DEC-130／DEC-132"):]
     assert "[ ]" in sec and not re.search(r"\[[xX]\]", sec), "§20 不得自勾"
     w = _read(P2_WIREFRAME_REL)
-    assert "G-3" in w and "≥160px" in w and "第一屏不增不減」不實" in w
-    # G-2：頻率欄預設省略，「日頻」須明示同意（自相矛盾已修）
-    assert "推薦 B**" in w and "沉默不等於同意" in w
+    assert "G-3＝A" in w and "≥160px" in w and "不增不減" in w
+    # G-2＝B：頻率欄省略，不得手寫「日頻」（DEC-133 客戶裁示）
+    assert "DEC-133 G-2＝B" in w and "⛔ 手寫「日頻」" in w
 
 
 # ---------------------------------------------------------------- (xiv) DEC-133（客戶 (19)：P2 線框有條件通過、P2 施工、最新收盤參考誠實性）
@@ -1096,8 +1158,8 @@ def test_dec133_is_wired_into_backlog_state_handoff_checklist_and_contract():
     r = _index_row("NUI2-ACTIVE-CONTRACT-VS-WIREFRAME-RISK-ORDER")
     assert "DEC-133" in r and "客戶已確認" in r
     assert "## 64. New UI2 UI Correction P2" in _state_chain()
-    h = _handoff_chain()   # DEC-173 Q1：原 _read("docs/HANDOFF.md")；錨點已搬入歷史分冊
-    tail = h[h.rindex("Safe Handoff（2026-11-04 DEC-133"):]
+    h = _handoff_chain()
+    tail = _handoff_block("Safe Handoff（2026-11-04 DEC-133")   # 9C A9：ID 鍵取段
     assert "待客戶從 P6" in tail and "P7" in tail and "客戶未選定不動工" in tail and "設計候選" in tail
     assert h.rindex("Safe Handoff（2026-11-04 DEC-133") > h.rindex("Safe Handoff（2026-11-04 DEC-132")   # 最末（DEC-173 Q1 後＝串接鏈中的時序先後）
     c = _read(AUDIT_DOC)
@@ -1106,7 +1168,7 @@ def test_dec133_is_wired_into_backlog_state_handoff_checklist_and_contract():
     ac = _read(ACTIVE_REL)
     assert "DEC-133" in ac and "客戶確認" in ac and "**手機**：市場目前狀態（五態；⛔ 偏多／中性／偏空）→ Risk Cap" in ac
     w = _read(P2_WIREFRAME_REL)
-    assert "已施工" in w[:600] and "DEC-133" in w[:600] and "~~**狀態：待客戶驗收。本文件不授權實作。**~~" in w[:900]
+    assert "P2 已施工" in w[:600] and "DEC-133" in w[:600] and "~~" not in w          # 現行義務版：無刪除線／待驗收狀態
     # 舊 DEC 原文不改：DEC-132 fence 的 sha256 仍釘（見 _FENCE_SHA256）；此處只確認 DEC-132 區段仍在
     assert "### DEC-132｜" in _read("docs/DECISIONS.md")
 
@@ -1172,3 +1234,27 @@ def test_architecture_gate_is_current_five_page_and_keeps_approved_boundaries():
     assert "stale-or-empty:每頁底部固定 OneBrain" in _arch_violations(t + "\n每頁底部固定 OneBrain 欄位")
     assert "stale-or-empty:檔頭標題仍為「四頁」歷史線框" in _arch_violations(t + "\n檔頭標題仍為「四頁」歷史線框")
     assert any(v.startswith("missing:") for v in _arch_violations(t.replace("「資料與設定」頁不呼叫投資 AI", "")))
+
+
+def _ac_pc_row(t: str) -> str:
+    return next((ln for ln in t.split("\n") if ln.startswith("| `PRESENTATION_CONTRACT_vNext` |")), "")
+
+
+def _ac_topn_row_violations(row: str) -> list:
+    """AC §10 表 PRESENTATION_CONTRACT_vNext 列須保留契約 §10 Top-N（DEC-128／SUPERSEDE_MAP S2 皆未取代）。"""
+    bad = []
+    if "§9、§10 Top-N、§11 R10" not in row:
+        bad.append("missing-topn-keep")
+    if "各頁實際 N 以 WIREFRAMES／DEC-121 為準" not in row:
+        bad.append("missing-topn-note")
+    if "DEFAULT_TOP_N" in row or "Top 5～10" in row:
+        bad.append("rule-body-copied")
+    return bad
+
+
+def test_active_contract_cross_doc_row_keeps_presentation_contract_top_n():
+    row = _ac_pc_row(_read("docs/vnext/" + ACTIVE_NAME))
+    assert row and _ac_topn_row_violations(row) == []
+    assert "missing-topn-keep" in _ac_topn_row_violations(row.replace("§10 Top-N、", ""))
+    assert "missing-topn-note" in _ac_topn_row_violations(row.replace("各頁實際 N 以 WIREFRAMES／DEC-121 為準", ""))
+    assert "rule-body-copied" in _ac_topn_row_violations(row + "Top 5～10")
