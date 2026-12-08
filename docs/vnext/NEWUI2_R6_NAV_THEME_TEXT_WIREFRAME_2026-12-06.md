@@ -22,7 +22,7 @@
 |---|---|---|
 | 導覽結構 | `src/ui2/shell/app.py::_render_nav`：`st.container(key="ui2_nav")` 內第一列狀態列（資料模式標示＋Sheet／帳號）＋第二列 `st.radio(horizontal=True)` 五項；零 JS | DEC-142／DEC-146：頂部兩列、不留左 rail |
 | 導覽幾何 | `src/ui2/shell/css.py`：`.st-key-ui2_nav{position:fixed;top:0;left:0;right:0}`；桌機 `--ui2-nav-h:73px`、≤768px `85px`；桌機五項平分、手機第二列容器內橫向捲動 | 選中態＝`● `＋粗體＋底線＋原生 radio checked（顏色不是唯一載體） |
-| 頁名 | `shared/ui2_contract/pages.py::PAGE_LABELS`＝📊 市場／🎯 標的／💼 持股／👤 我的／🗂 資料（前四項取自 `shared/ia_nav4.PAGE4_LABELS`，Legacy 共用） | 守衛 `tests/test_ui2_registration_and_boot.py:218`（`test_nav_has_exactly_the_five_pages`；同路徑）釘住五個標籤 |
+| 頁名 | `shared/ui2_contract/pages.py::PAGE_LABELS`＝📊 市場／🎯 標的／💼 持股／👤 我的／🗂 資料（前四項取自 `shared/ia_nav4.PAGE4_LABELS`，Legacy 共用） | 守衛 `tests/test_ui2_registration_and_boot.py:218`（`test_nav_has_exactly_the_five_pages`；Active Contract §13.4 同路徑）釘住五個標籤 |
 | 主題 | `.streamlit/config.toml`：`base="dark"`、`backgroundColor #0e1117`、`secondaryBackgroundColor #161b22`、`textColor #e6edf3`、`primaryColor #1f6feb`；DEC-138：Dark-only | 無 light 設定、無切換 |
 | 狀態色 | `src/ui2/shell/css.py`：`.ui2-chip--positive #3fb950`／`--warning #d29922`／`--danger #ff7b72`（對深色底調校，註解稱對 #0e1117 ≥4.5:1） | 對淺底不合格（§4） |
 | K 棒色 | 同檔 `.ui2-kbar__sw--up #ef5564`／`--down #25be87`／`--flat #9aaec0` | DEC-156：`close>open` 紅、`<` 綠、`==` 灰十字線 |
@@ -103,7 +103,7 @@
   - **重跑方式（最小片段；不入庫、不改 src）**：以 `MV.start_server(ROOT, script=MV.FAKE_LAUNCHER_REL)`（`tests/ui2_viewport/measure_viewport.py`）起離線 FAKE 夾具；Playwright `is_mobile=True, has_touch=True`、`viewport={390|375|360|320 × 高}`，開 `?ui2_dev=1`、等 `.ui2-qa`；於頁內注入 `<style>` 與替換各 `.st-key-ui2_nav [role=radiogroup]>label p` 文字。候選 F／G／H 共用 CSS：`@media(max-width:768px){.st-key-ui2_nav [role=radiogroup]>label{flex:1 1 0 !important;min-width:0;padding:0 2px !important}.st-key-ui2_nav [role=radiogroup]>label p{white-space:normal !important;text-align:center;line-height:1.15 !important;overflow-wrap:anywhere}}`；頁名＝市場／標的／持有／我的／資料與設定（F 前綴 emoji＋空白；G 為 `emoji<br>名稱` 以 innerHTML 置換；H 無 emoji）。量測：radiogroup `scrollWidth−clientWidth`、`documentElement.scrollWidth−clientWidth`、各 `label` 寬高、`p` 高÷line-height 為行數。
   - **未量／NV**：320 以下、真機（iOS Safari／Android）字型寬度、系統字級放大、`資料與設定` 選中（`● ` 前綴）以外的狀態、深色主題。
   - **未決選項（V13，只列）**：F（保留 emoji、自然折行）／G（emoji 上名下，視覺最整齊但 320 截切）／H（無 emoji）／現行橫滑維持；是否以 320 為最低支援寬。
-- 現行第二列橫滑（容器內捲動）與 ☰ Drawer 都**不是**本目標；Drawer 時代守衛（JS_V4 等）**不得直接刪除**，其轉用依原導航安全 Gate（Active Contract §14 ②）。
+- 現行第二列橫滑（容器內捲動）與 ☰ Drawer 都**不是**本目標；Drawer 時代守衛（JS_V4 等）**不得直接刪除**，其轉用依原導航安全 Gate（Active Contract §13.1 #3）。
 
 ### 3.3 資料與設定（桌機；三層 UI＋單一全站總覽）
 
@@ -191,11 +191,11 @@
 | V12 | 通知設定與稽核入口落點（GOV-B3-D8）、「我的」頁版位 | 未定 |
 | V13 | 手機五格橫向捲動：採「無橫向捲動」（等寬＋可折兩行，候選 F／G／H，量測見 §3.2）或維持現行容器內橫滑；最低支援寬（320／360）；與 DEC-236 取代鏈第 3 列「是否不橫滑＝未定」之判讀 | 建議方案已量測；仍待客戶視覺拍板 |
 
-**內部自決（一般工程細節，實作 PR 揭露、不上客戶待拍板）**：V2 手機五格等寬排版與格內文字處理（78px／格；放不下時用短名或兩行；**橫滑與否一律由 V13 承接**，不屬本段自決）、V10 1280 寬右側 4 欄是否下移與各頁 8／4 欄比例（依既有 viewport 守衛量測）。依據：R6「一般工程細節依本目標自主細化」、Active Contract §14 ②。
+**內部自決（一般工程細節，實作 PR 揭露、不上客戶待拍板）**：V2 手機五格等寬排版與格內文字處理（78px／格；放不下時用短名或兩行；**橫滑與否一律由 V13 承接**，不屬本段自決）、V10 1280 寬右側 4 欄是否下移與各頁 8／4 欄比例（依既有 viewport 守衛量測）。依據：R6「一般工程細節依本目標自主細化」、Active Contract §13.1 #3。
 
 ## 8. 施工前須同步處理（實作 PR 才做；現在不動）
 
-- Active Contract amendment（導覽、主題、頁底 OneBrain 位置）與必要的 DEC；修實作當下仍釘住 Dark-only／頂端導覽的守衛（**只跟隨、不放寬**）；具體檔案以實作 PR 當時 grep 為準（**NV**；舊整併節列舉者：`test_ui2_registration_and_boot.py`、`test_ui2_batch2.py`、`test_ui2_drawer_browser.py`、`test_ui2_chip_contrast.py`、`test_ui2_twii_kbar.py`、`test_ui2_real_feed.py`）。
+- Active Contract amendment（導覽、主題、頁底 OneBrain 位置）與必要的 DEC；修實作當下仍釘住 Dark-only／頂端導覽的守衛（**只跟隨、不放寬**）；具體檔案以實作 PR 當時 grep 為準（**NV**；Active Contract §13.4 列舉者：`test_ui2_registration_and_boot.py`、`test_ui2_batch2.py`、`test_ui2_drawer_browser.py`、`test_ui2_chip_contrast.py`、`test_ui2_twii_kbar.py`、`test_ui2_real_feed.py`）。
 - `src/ui2` 變動後重存 `measure_viewport`、重算 `source_hash`（DEC-137）；390／1280／1440 與兩版 Streamlit（1.56／1.59）瀏覽器矩陣；可及性（鍵盤、focus-visible、非色彩載體）。
 - 色票：先過 §4 三項疑點的客戶裁示，再落 token；不得沿用現行 chip 三色上 Light。
 
