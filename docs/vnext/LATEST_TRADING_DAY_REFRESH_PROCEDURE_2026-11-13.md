@@ -3,7 +3,7 @@
 > **性質**：證據＋程序規劃文件（docs-only，新增單檔）。**不是決策來源**：決策只在 `docs/DECISIONS.md`（DEC-181、DEC-182）；本文件不新增第二份 SSOT。
 > **基準**：`origin/main`＝`138e081bbec24f5b20f1301c1da634d4ab8d9551`（`git rev-parse` 實查）；#1124 head `3cd3f525c345327ef9f90b71b28f2e262202d5dd`、#1125 head `cf4739c525052f38410d991eec24da83966f4738`、#1126 head `1654ae6096c31157417c0fe2731bb214d4a2b077`（本地 `origin/auto/*` ref 實查，與總管 2026-11-13 22:20 台北的 GitHub 查詢相同；皆時點快照，cron 每日推進，一律重查）。
 > ⚠️ **`file:line` 皆為 2026-11-13、main `138e081` 時點的行號快照，會漂移**；引用前請重跑 `grep -n`。本地為淺層複製。
-> **單組聲明**：本文件由寫入組單組撰寫（素材為總管整合的三組單組稽核＋寫入組對 file:line 與 parquet 的重新核對），**未經非作者獨立 QA**（`CLAUDE.md` §-2 規則 6）；**不是 QA PASS，不是授權，不是法律意見**。QA 結果由總管於 PR 補記。
+> **單組聲明**：本文件由寫入組單組撰寫（素材為總管整合的三組單組稽核＋寫入組對 file:line 與 parquet 的重新核對），**未經非作者獨立 QA**（`PROJECT_RULES.md` 第 37.3 節 規則 6）；**不是 QA PASS，不是授權，不是法律意見**。QA 結果由總管於 PR 補記。
 > **客戶授權出處**：DEC-181（資料更新程序規劃、唯讀）、DEC-182（恢復 CI 續工；「可立即執行的已授權步驟」與「仍待核准事項」的分界）。
 
 **TL;DR（5 行）**
@@ -87,7 +87,7 @@ repo 無靜態休市表（`tests/fixtures/twse_holiday_schedule_115_synthetic.js
 判準（至少同時滿足；缺一即不能稱「最新有效」）：
 
 1. **是交易日**（G-07，NOT VERIFIED）。
-2. **來源已發布**：Yahoo EOD 約翌日 04:00 台北（`CLAUDE.md` §2.3 表）；TWSE 17:00 後可信。
+2. **來源已發布**：Yahoo EOD 約翌日 04:00 台北（`PROJECT_RULES.md` 資料時序表）；TWSE 17:00 後可信。
 3. **通過 UI2 日 K 契約**：`shared/twii_ohlc_contract.py` L29 `TWII_BAR_TRUSTED_AFTER_TAIPEI_HOUR=17`；L187-189 判斷該列 `fetched_at`（台北）須晚於該日、或同日 ≥17:00，否則整段日 K 判 `INCOMPLETE_BAR`。該檔 L134 自述 `fetched_at` **不是** PIT 可得時間證據。CLAUDE.md 的 T+1 規則與此 17:00 契約文件未調和（INFERENCE）。
 4. **OHLC 有效**（§2.2）。
 5. 成交量**不可**當完整性判準。

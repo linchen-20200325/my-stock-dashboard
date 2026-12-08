@@ -1,11 +1,11 @@
 # OneBrain AI Architecture vNext（AI Reasoning & Orchestration Layer）
 
-> 📌 **DEC-128 交叉參照（2026-11-03；補充、非取代）**：Decision Digest／OneBrain Context 是 Complete Evidence Layer 的**完整 projection**，與 Human UI ViewModel 互不決定對方（永久 invariant：**UI 沒顯示的資料，不代表 OneBrain 不得讀；OneBrain 能讀的資料，也不代表 UI 必須全部呈現**）；OneBrain 必須讀完整 Digest、不是 UI Summary Bot，並整合 data health／freshness。**本註不新增任何 Digest schema 欄位**——Digest 是否補 data health／freshness 區塊＝`NUI2-DIGEST-DATAHEALTH-XREF`（`docs/BACKLOG.md` §5.1.26，需另案 Opus 5.5＋High Gate）。見 `docs/vnext/NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md` §7～§8。
+> **DEC-128 交叉參照**（補充）：Decision Digest／OneBrain Context 是 Complete Evidence Layer 的**完整 projection**，與 Human UI ViewModel 互不決定對方（永久 invariant：**UI 沒顯示的資料，不代表 OneBrain 不得讀；OneBrain 能讀的資料，也不代表 UI 必須全部呈現**）；OneBrain 必須讀完整 Digest、不是 UI Summary Bot，並整合 data health／freshness。**本註不新增任何 Digest schema 欄位**——Digest 是否補 data health／freshness 區塊＝`NUI2-DIGEST-DATAHEALTH-XREF`（`docs/BACKLOG.md` §5.1.26，需另案 Opus 5.5＋High Gate）。見 `docs/vnext/NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md` §7～§8。
 
 - **狀態**：正式方向紀錄／Architecture & Governance only；本輪禁止大規模 runtime 實作。
 - **日期**：2026-10-31
 - **GitHub 基準**：開工前 `origin/main = 4c1546b5797e94c3fa8c5e91a6da7ded15e9e225`（PR #984 merge）；另有 Draft PR #985（P4-2）在 `ccr-c8ef17de-9tw7yt`，本文件分支不碰其 WIP。
-- **上位**：`CLAUDE.md` > `PROCESS.md` > `PROJECT_RULES.md`＋`docs/governance/*` > 最新有效 DEC > 本檔。
+- **上位**：`CLAUDE.md` 入口 → `PROJECT_RULES.md`＋`docs/governance/*` > 最新有效 DEC > 本檔。
 - **既有配套 SSOT**：
   - `docs/vnext/DECISION_DIGEST_CONTRACT_vNext_2026-10-29.md`
   - `docs/vnext/ONE_AI_BRAIN_BOUNDARY_vNext_2026-10-29.md`
@@ -376,24 +376,27 @@ onebrain/
 
 ## 11. Structured Output
 
-> 📌 **下方概念 schema 部分取代 BY DEC-122**（2026-11-02 有意識的政策變更，不是漏刪；決策者 **客戶**（DEC-122，`docs/DECISIONS.md`）；append-only，本節原文一字未改；判讀出處 `docs/vnext/FINAL_UI_SUPERSEDE_MAP_2026-11-02.md` §1 S15）：OneBrain output 最低集改為客戶 2026-11-02 §35：`summary`、`outlook`、`signal_consistency`、`reasons[]`、`counter_evidence[]`、`limitations[]`、`evidence_refs[]`；有 action explanation 時 `system_action_ref`；AI 不產生 independent action；`confidence` 依 No Uncalibrated Probability 不納入。`outlook`／`signal_consistency` 值域**未定義**，延到 Stage G 線框與 AB-2b 一併送客戶 Gate。**本節硬規則全部仍有效**（只用既有正式詞彙、新詞走 Customer Decision Gate、evidence 回指 Digest／provenance／RuleRef、raw text 不是 final result）。Grounding 加嚴（不違反 Risk Cap、不產生禁用 action、不產生偽 probability、不創造 Rule ID）見 `docs/vnext/FINAL_UI_CONTRACT_FREEZE_2026-11-02.md` §15。
 
 正式 OneBrain 不以自由文字作唯一正式結果。
 
-概念 schema：
+概念 schema（現行；客戶 2026-11-02 §35，DEC-122）：
 
 ```json
 {
-  "status": "<existing approved vocabulary only>",
-  "confidence": "<only if existing formal semantics exists>",
-  "evidence": [],
-  "risks": [],
-  "contradictions": [],
-  "reasoning_summary": "...",
-  "action_context": "...",
-  "missing_data": []
+  "summary": "...",
+  "outlook": "<值域未定義>",
+  "signal_consistency": "<值域未定義>",
+  "reasons": [],
+  "counter_evidence": [],
+  "limitations": [],
+  "evidence_refs": [],
+  "system_action_ref": "<有 action explanation 時>"
 }
 ```
+
+- AI 不產生 independent action；`confidence` 依 No Uncalibrated Probability 不納入。
+- `outlook`／`signal_consistency` 值域**未定義**，延到 Stage G 線框與 AB-2b 一併送客戶 Gate。
+- Grounding 加嚴（不違反 Risk Cap、不產生禁用 action、不產生偽 probability、不創造 Rule ID）見 `docs/vnext/FINAL_UI_CONTRACT_FREEZE_2026-11-02.md` §15。
 
 硬規則：
 - 只可用本專案既有正式詞彙。

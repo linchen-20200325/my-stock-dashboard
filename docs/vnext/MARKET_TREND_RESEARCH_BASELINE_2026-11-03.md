@@ -1,7 +1,7 @@
 # 市場趨勢 Research Baseline（台股趨勢／國際趨勢）— 正式 vNext research／market spec
 
-> 2026-11-03 新增（append-only 文件）。決策者 **客戶**（2026-11-03 指示 (10) A 節 A1～A5，逐字見 `docs/DECISIONS.md` DEC-125）；撰寫＝文件組（單組產出，**未經第二組獨立複驗**，`CLAUDE.md` §-2 規則 6）。
-> **性質**：Research Baseline ＋ 市場產品主軸規格。**不是** production rule、**不是** Decision（DEC-125 才是）、**不是**動工授權（`CLAUDE.md` §-1）。
+> 2026-11-03 新增（append-only 文件）。決策者 **客戶**（2026-11-03 指示 (10) A 節 A1～A5，逐字見 `docs/DECISIONS.md` DEC-125）；撰寫＝文件組（單組產出，**未經第二組獨立複驗**，`PROJECT_RULES.md` 第 37.3 節 規則 6）。
+> **性質**：Research Baseline ＋ 市場產品主軸規格。**不是** production rule、**不是** Decision（DEC-125 才是）、**不是**動工授權（`PROJECT_RULES.md` 第 39.1 節）。
 > **不建立第二份 SSOT**：本檔只做「維度清單＋定位＋禁止事項＋Pending＋現況盤點」的**收斂索引**；下列既有落盤原樣有效，本檔只 cross-reference，不改其一字：
 >
 > | 既有落盤（原樣有效） | 保存什麼 |
@@ -42,7 +42,7 @@
 |---|---|---|---|---|
 | 1 | EPS × 合理 PE 的加權指數情境估值 | research dimension（**Research Gate**） | ✅ DEC-091(g)／DEC-092／Freeze §11／BACKLOG `DEC092-EPSPE-HIGH-GATE`、`VN1-MT-VALUATION`／PROJECT_STATE §22.2 | 永久語意、Pending 清單（§4）、與單檔估值分離（§6） |
 | 2 | 外資籌碼 | objective input（既有燈）＋research dimension | ✅ PROJECT_STATE §22.2「外資籌碼是台股趨勢的重要觀察面向」；§22.4 對照 | 定位 |
-| 3 | 融資 | objective input（既有 `margin` 燈；單位混用「資料疑義」） | ⚠️ 只在 Gate 檔 X8／F10、CLAUDE.md §1.A 資料疑義規則；**未**列為趨勢研究維度 | **新補**為趨勢 research dimension |
+| 3 | 融資 | objective input（既有 `margin` 燈；單位混用「資料疑義」） | ⚠️ 只在 Gate 檔 X8／F10、PROJECT_RULES 第 40 節 §1.A 資料疑義規則；**未**列為趨勢研究維度 | **新補**為趨勢 research dimension |
 | 4 | 市場擁擠度 | research dimension（**無定義**） | ❌ 無（grep「擁擠」只命中與本題無關之處；`docs/vnext` 無市場擁擠度定義） | **新補**＋Pending（§4 `MKT-RB-CROWDING`） |
 | 5 | 回撤／市場風險 | research dimension；相鄰既有物件見 §5（不得混同） | ❌ 無（grep「回撤」於 PROJECT_RULES／docs 0 命中） | **新補**＋Pending（`MKT-RB-DRAWDOWN`） |
 | 6 | 市場廣度 | objective input（既有 `adl`、`jingqi` 燈）＋research dimension | ⚠️ 只散見 Gate 檔 C06／X5、BACKLOG `VN1-MT-SSOT-ADL-LABEL`、`NSR-*`（真實廣度）；**未**列為趨勢研究維度 | **新補**為趨勢 research dimension |

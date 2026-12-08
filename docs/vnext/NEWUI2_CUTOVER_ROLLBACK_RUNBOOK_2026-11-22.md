@@ -5,7 +5,7 @@
 - **目的**：把 A 線「New UI2 切換與回退操作手冊」（v0＋§4 補丁）落地為 repo 正式文件，供日後 `NUI2-CUTOVER`／`NUI2-ROLLBACK` 批使用；並補註撰稿後已過時的基線，以及 P1 查一檔旗標的停用與回退。
 - **適用範圍**：Streamlit 入口 `app.py`（Legacy New UI nav4 預設／Old UI `?legacy=1`）與 `app_ui2.py`（New UI2 Preview）之間的切換前核對、停止條件、回退路徑、恢復後確認與 #1199 回存格式。
 - **撰寫基準**：`origin/main` = `a035abfcdaeb3c4bc52cc4837739c4719c7c95af`（2026-11-22；本檔所有「當前 main」事實以此 SHA 實查，切換當下須重取）。
-- **撰寫者／狀態**：B 線單一 writer；**單組撰寫，未經非作者 QA（`CLAUDE.md` §-2 規則 6）**。**不是 QA PASS，不是「可切換」**。
+- **撰寫者／狀態**：B 線單一 writer；**單組撰寫，未經非作者 QA（`PROJECT_RULES.md` 第 37.3 節 規則 6）**。**不是 QA PASS，不是「可切換」**。
 - **來源清單**（#1199 comment id，原文以 `gh api repos/linchen-20200325/my-stock-dashboard/issues/comments/<id> --jq .body` 取得）：
   - `7062619091`：A 線手冊 v0（§0 現況、§1 切換前核對、§2 切換／停止條件、§3 回退、§4 恢復確認、§5 缺口）。
   - `7063221555`：v0 §4 補丁（A. 修正 v0 §4 第二列；B. 逐路徑確認表；C. 現況可填 vs 不可填）。
@@ -56,7 +56,7 @@
 | 0-4 | 已知一個 Cloud App Main file＝`app_ui2.py`、Branch＝main；更新需手動 Reboot | **客戶陳述／轉述日誌，非設定頁證據**；本次未重驗（repo 外）。見 `docs/vnext/UI2_NO_DATA_ROOT_CAUSE_NAS_AND_DPE6_CLOUD_EVIDENCE_2026-11-13.md` §1（客戶陳述：`main`＋`app_ui2.py`＋Streamlit 1.59.2＋Python 3.14.10；無日期、無 commit、無 owner） | 無法由 repo 核實＝NOT VERIFIED |
 | 0-5 | 是否仍有 Main file＝`app.py` 的正式 App、owner、部署 commit | **NOT VERIFIED** | 同上 |
 | 0-6 | 切換前不存在「從 UI2 退回」的程式路徑（UI2 尚非任何入口預設） | INFERENCE（由 0-1～0-3；重驗後前提仍成立） | — |
-| 0-7 | ~~Aggregator 未合併（#1255 Draft）；UI2 動作欄為 `⬜ 尚未提供`~~ **更正**：Aggregator L0／L3 **已合併**（#1255，`8b39f385`）但**未接任何 consumer**；UI2 動作欄仍為 `⬜ 尚未提供`（`CapabilityState.NOT_PROVIDED`） | FACT | `git grep -n NOT_PROVIDED -- src/ui2` 有命中（如 `src/ui2/components/html.py:61`）；consumer 接線屬 M-A3／M-A4，未開始 |
+| 0-7 | Aggregator L0／L3 **已合併**（#1255，`8b39f385`）但**未接任何 consumer**；UI2 動作欄仍為 `⬜ 尚未提供`（`CapabilityState.NOT_PROVIDED`） | FACT | `git grep -n NOT_PROVIDED -- src/ui2` 有命中（如 `src/ui2/components/html.py:61`）；consumer 接線屬 M-A3／M-A4，未開始 |
 | 0-8 | `NUI2-CUTOVER`、`NUI2-ROLLBACK` open；C1～C7 依 GM 無一已滿足 | FACT（重驗；GM 基準為 2026-11-10，**未更新**） | `git grep -n -E 'NUI2-CUTOVER\|NUI2-ROLLBACK' -- docs/BACKLOG.md`：`docs/BACKLOG.md:1181` `NUI2-CUTOVER` **open**；`:1182` `NUI2-ROLLBACK` **open**（前置＝`NUI2-CUTOVER`；內容「`?ui=1`、`?legacy=1` 保留；回滾一行；⛔ 先刪程式」）。GM §1.1 結論「C2、C5、C6、C7 未滿足；C1、C3、C4 部分；無任何一條已滿足」未被其後任何文件推翻（本檔未重評 C1～C7） |
 
 ### 0.C 其他重驗項
@@ -134,7 +134,7 @@ v0 §4 第二列原寫「Cloud 部署 commit＝revert 後 main SHA」——**僅
 | 項 | R1 `?legacy=1` | R4-a revert 切換 PR | R4-b Cloud 端指回舊 Main file／舊 App |
 |---|---|---|---|
 | 適用前提 | Main file＝`app.py` 的 App（FACT：`app.py::_nav4_resolve_legacy`）；在 `app_ui2.py` App 無作用（FACT：`app_ui2.py`、`src/ui2` 無小寫 `legacy` 路由）。該 App 是否存在＝NOT VERIFIED | 已有「切換 `app.py` 預設」的 merge PR（MC §1.1 C7、§2）。**現況不存在**，無可 revert 對象 | 知道舊 App／舊 Main file／舊 Branch 設定（UI2 證據文件 §13 第 3 項）；現況 NOT VERIFIED |
-| 操作者與參數 | 使用者／客戶於網址加 `?legacy=1`；清除用 `?legacy=0`（只認 `'1'`／`'0'`，空值亂值維持現旗標）。無 Cloud 操作 | AI 開 `git revert <切換 merge SHA>` PR（`PROCESS.md` §4：非作者 QA＋同 head CI＋branch protection）；merge 後由 Cloud 管理員 Reboot（客戶陳述需手動，未實測） | Cloud 管理員於 Cloud 設定改 Main file／Branch，或改用舊 App 網址；僅用既有文件名詞（Repository／Branch／Main file path／Reboot），不新增介面細節 |
+| 操作者與參數 | 使用者／客戶於網址加 `?legacy=1`；清除用 `?legacy=0`（只認 `'1'`／`'0'`，空值亂值維持現旗標）。無 Cloud 操作 | AI 開 `git revert <切換 merge SHA>` PR（`PROJECT_RULES.md` 第 10 節、37.7：非作者 QA＋同 head CI＋branch protection）；merge 後由 Cloud 管理員 Reboot（客戶陳述需手動，未實測） | Cloud 管理員於 Cloud 設定改 Main file／Branch，或改用舊 App 網址；僅用既有文件名詞（Repository／Branch／Main file path／Reboot），不新增介面細節 |
 | 預期入口 | Old UI：側欄 D2 雙層 radio（**INFERENCE**）＋舊 7 頁籤 `tab_market, tab_stocks, tab_etf_main, tab_tools, tab_warroom, tab_mgmt, tab_ai`；側欄初始 collapsed（FACT：`app.py` `_NAV4_LEGACY` 分支、`initial_sidebar_state`）。`?legacy=0` 回預設 Legacy New UI 四頁 nav4 | revert 後 `app.py` 預設回切換前行為＝Legacy New UI 四頁 nav4（INFERENCE：由現行預設；切換 PR 內容未知）；`?legacy=1` 仍為 Old UI（MC §2 規定保留） | 取決於恢復到哪個 Main file：`app.py`→同左兩欄；`app_ui2.py`→New UI2 Preview（Real-data、唯讀、無 `?legacy`）。實際指向 NOT VERIFIED |
 | 目標 SHA 定義 | **無 SHA 變更**；核「原 `app.py` 部署 commit」＝切換前 `main` SHA 或現部署 commit，來源＝Cloud 管理員（Manage app 畫面）；切換未發生時＝現部署 commit | revert PR 的 merge SHA＝回退後 `main` SHA（`git rev-parse origin/main`）；另記被 revert 的切換 merge SHA | 舊 App 的 Main file／Branch 與其最近成功部署 commit（含時間）；`main` SHA 不必然等於部署 commit。現況 NOT VERIFIED |
 | 確認證據 | 截圖：無參數入口、`?legacy=1` 入口（遮蔽 NAS 網址）；Manage app 部署 commit 前 7 碼＋時間；資料日 | 截圖同左；revert PR 號與 merge SHA；Manage app 部署 commit 前 7 碼須＝merge SHA 前 7 碼（看不到則 NOT VERIFIED）；資料日 | Cloud 設定頁（遮蔽 Secrets）顯示 Repository／Branch／Main file；部署 commit 前 7 碼＋時間；入口截圖；資料日；事後 #1199 回存 |
@@ -158,7 +158,7 @@ Cloud App 網址前綴：…；Main file：…；部署 commit 前 7 碼：…�
 
 1. **部署真相不可證**：Cloud 設定頁（owner／Main file／部署 commit）只有轉述，且不確定是否仍有 `app.py` 正式 App；UI2 畫面無版本字串。**Owner：客戶／Cloud 管理員；解阻證據：設定頁四欄＋最近成功部署 commit／時間（非敏感）。**
 2. **回退程式路徑未建**：`?ui=1`、UI2 版 G11、可 revert 的切換 PR 皆未實作；R1 只在 `app.py` App 有效、守的是 nav4；slow lane 不擋 merge → 屬 `NUI2-CUTOVER` 批，需授權。
-3. **前置與演練全缺**：~~Aggregator 未合併（#1255 Draft）~~（**撰稿時基線，已過時**：#1255 已合併 `8b39f385`，但**未接 consumer，M-A3／M-A4 未做**，動作欄仍 `⬜ 尚未提供`）、C1～C6 無一已滿足；R1～R4 全 NOT RUN、Cloud Reboot 未實測。
+3. **前置與演練全缺**：Aggregator 已合併（#1255 `8b39f385`），但**未接 consumer，M-A3／M-A4 未做**，動作欄仍 `⬜ 尚未提供`）、C1～C6 無一已滿足；R1～R4 全 NOT RUN、Cloud Reboot 未實測。
 
 ## 6. 補丁 C：現況可填 vs 不可填
 
@@ -200,7 +200,7 @@ Cloud App 網址前綴：…；Main file：…；部署 commit 前 7 碼：…�
 - **Cloud 上實際旗標狀態＝NOT VERIFIED**（repo 讀不到 Cloud Secrets／環境變數）。
 - 旗標 ON 時的行為（僅供辨識，非授權）：標的頁頂端 `st.form`（`ui2_` 前綴）輸入、提交時驗證代號、灰態「尚未查詢／代號無效」；不接資料、不產生 OK／STALE／MISSING／FETCH_FAILED、不顯示價格。
 
-## 9. 已知限制與揭露（`CLAUDE.md` §-2 規則 6）
+## 9. 已知限制與揭露（`PROJECT_RULES.md` 第 37.3 節 規則 6）
 
 - 本檔**單組撰寫、未經非作者 QA**；第 0 節各項重驗為本組於 `a035abfc` 以 `git`／`grep` 實查，**無第二組複驗**。
 - 舊 UI 側欄 D2 雙層 radio 的「預期入口」描述僅依註解與位置推論＝INFERENCE。
