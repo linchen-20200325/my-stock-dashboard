@@ -460,7 +460,7 @@ def test_active_contract_lists_the_eleven_points_and_account_area_and_no_old_mus
     assert "桌機固定左導覽" in t and "手機為上方五格導航" in t
     assert "手機仍只有四格導航" not in t                 # 防復活：過期現行主張不得回到本契約
     assert re.search(r"^###? §2\.5 .*Account Area", t, re.M)
-    assert "不是 auth contract" in t and "從 URL／query parameter 猜登入狀態" in t and "不算第五頁" in t
+    assert "不是 auth contract" in t and "從 URL／query parameter 猜登入狀態" in t and "不算獨立頁面" in t and "不開第六項" in t
     r7 = _read("docs/vnext/NEWUI2_CURRENT_TARGET_R7_2026-12-07.md")
     for must in ("桌機左導覽", "手機上方五格", "不把私人資料/帳號/交易放網址", "真 OAuth"):
         assert must in r7, must

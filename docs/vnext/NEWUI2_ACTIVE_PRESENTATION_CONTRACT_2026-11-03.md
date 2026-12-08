@@ -42,7 +42,7 @@
 ### §2.5 Account Area（compact 帳號區；客戶 (14) §1；DEC-129）
 
 - **未登入**：「登入」＋「⬜ 尚未登入」（客戶明示採用該字面）；**已登入**：「✅ 已登入」＋必要使用者識別＋登出入口。可選一行 Sheet／Portfolio selection compact status——**僅限已有正式 contract**，⛔ 新語意。
-- **Account Area 不算第五頁、不增第五個主導航；⛔ 顯示 secret／credential；⛔ 從 URL／query parameter 猜登入狀態。**
+- **Account Area 不算獨立頁面、不增導覽項（五頁之外不開第六項）；⛔ 顯示 secret／credential；⛔ 從 URL／query parameter 猜登入狀態。**
 - **Authentication State 必須來自正式 auth contract。⚠ 目前 repo 沒有 New UI2 用的正式 auth contract**：Preview 殼的 `ui2_account` selectbox（signed_out／signed_in／unavailable）只是**開發面 FAKE 場景**，**不是 auth contract**，不得當登入狀態來源；真實 auth 架構（OAuth 本體）屬 Opus 5.5＋High Gate（`NUI2-AUTH-CONTRACT-GATE`），本文件**不設計它**。
 - 與 👤 我的頁內「連線狀態」的分工：頁內連線卡只出現一次（§3.4）；Account Area 只放 compact 狀態，兩者資料來源須同一個 auth contract（避免兩套登入狀態）。
 
@@ -76,11 +76,11 @@
 
 ### 3.4 👤 我的
 
-我的＝候選池、觀察清單、綜合決策提醒、帳號（另：個人期限／風險偏好、條件提醒、歷史訊號驗證與績效歸因；R7 §2）；**完整資料健康度不由「我的」承載**（集中於 🗂 資料與設定，§5）。通知設定與 Digest／Rule Registry 稽核入口的落點＝**未定**（`docs/BACKLOG.md` GOV-B3-D8）；稽核面「預設收合、不搶主 UI」（DEC-130 (b)）。
+我的＝候選池、觀察清單、綜合決策提醒、帳號（另：個人期限／風險偏好、條件提醒、歷史訊號驗證與績效歸因；R7 §2）；**完整資料健康度不由「我的」承載**（集中於 🗂 資料與設定，§5）。稽核入口方向＝「我的」（客戶 §14 ⑦）；通知設定與稽核面落點的**內容**受 `docs/BACKLOG.md` GOV-B3-D8 約束；稽核面「預設收合、不搶主 UI」（DEC-130 (b)）。通知／外觀偏好屬 🗂 資料與設定（§3.5）。
 
 | 應有 | 不應有 | 新去處 |
 |---|---|---|
-| 連線狀態（Google／Sheet）＋主 CTA（**各只出現一次**）→ 一般設定（Portfolio、Watchlist、Strategy、Notifications、Display）→ **稽核面**（Audit：Decision Digest Viewer L1 句型、Rule Registry 唯讀；預設收合、不搶主 UI；**Active：DEC-130 (b)**） | 同一連線狀態或 CTA 重複出現；「OAuth…nonce…路徑 C」等工程句；Digest 的 raw structured snapshot／Registry 明細／工程診斷放在 Audit 一般層 | Data Freshness、System Information→**資料健康度 Level 1／2**；Digest raw snapshot、工程診斷→**資料健康度 Level 3（預設收合）**；過 `scrub_secrets`，⛔ 外露 §5 禁曝險清單 |
+| 候選池、觀察清單、綜合決策提醒、帳號、個人期限／風險偏好、條件提醒、歷史訊號驗證與績效歸因（R7 §2）；連線狀態（Google／Sheet）＋主 CTA（**各只出現一次**）→ 一般設定（Portfolio、Watchlist、Strategy；各項歸屬依 R7 §2，不在此擅定）→ **稽核面**（Audit：Decision Digest Viewer L1 句型、Rule Registry 唯讀；預設收合、不搶主 UI；**Active：DEC-130 (b)**） | 同一連線狀態或 CTA 重複出現；「OAuth…nonce…路徑 C」等工程句；Digest 的 raw structured snapshot／Registry 明細／工程診斷放在 Audit 一般層 | Data Freshness、System Information→**資料健康度 Level 1／2**；Digest raw snapshot、工程診斷→**資料健康度 Level 3（預設收合）**；過 `scrub_secrets`，⛔ 外露 §5 禁曝險清單 |
 
 ### 3.5 🗂 資料與設定
 
@@ -155,6 +155,7 @@ SPEC｜日頻｜FRED｜單位 %｜資料日 11/02（T+1）｜缺值不補     �
 | 估值 | （不適用） | ⬜ 尚未接線 | — | — |
 
 - 不改全站 DEC-124／Freeze §5.1 既有字樣、`shared/ui2_contract/text.py` 與其 guard；全站統一需客戶另裁示。
+- **Digest `DataStatus` 六值 vs UI2 `FieldState` 五值：無核准對映**，不得在本節或實作中自行對映；現行落點見 `docs/BACKLOG.md` `FUI-FOUR-STATE-MAP`（#1456 矩陣 §0「資料語意對映」）。
 - **守衛**：`tests/test_ui2_guards.py` `check_axis_separation`（FieldState 恰五態、capability 不共用成員、Data State 欄不得含「尚未接線／尚未提供」）；`tests/test_ui2_contract_teeth_pending.py` `T_new_8`（待 P6，strict xfail）。
 
 ## §6 Preview 控制的去向（FAKE／Real 切換、場景、帳戶）
@@ -232,6 +233,10 @@ Data / Sources → Validation / Normalization → Domain / Deterministic Logic
 | `DECISION_DIGEST_CONTRACT_vNext` | §1 Data View ≠ Decision Context；A6 資料健康 | KEEP | (13)-8 要求 Digest 含 data health／freshness → `NUI2-DIGEST-DATAHEALTH-XREF`（另案 Gate） |
 | `ONEBRAIN_ARCHITECTURE` | 「不把大量 raw 無差別塞 LLM」 | KEEP | Digest 是結構化，不是 raw dump |
 | `BACKLOG.md` | `NUI2-PREVIEW-CONTROL-AXES` | KEEP | S35 |
+| `FINAL_UI_CAPABILITY_MAP` | 落點欄 L2／L3（M06、M11～M17、T、H、E10 …） | MIGRATE | S31（能力一個都不消失；原文見 DEC-128 §二 S31） |
+| `NEWUI2_AUDIT_ACCEPTANCE_CHECKLIST`、`NEWUI2_MIGRATION_CUTOVER_CONTRACT` | §15 C2、§17 L2／L3 插隊、§19-2；C2「L1／L2／L3」 | MIGRATE／SUPERSEDE | S32（驗收口徑改依本文件；四頁整頁 0 evidence expander 的現行讀法見 DEC-128 S32 用語澄清） |
+| `NEWUI2_REAL_FEED_MAPPING` | M1b／M15～M17／E13／E14；§11-6；§11-9 | MIGRATE | S33（L2 落點與指引改指資料健康度） |
+| `BACKLOG.md` | `DH-DATA-CENTER`、`UIX-DATACENTER-CONTROLS`、`NEWUI-STAGE-D8-DATA-CENTER`、`NEWUI-STAGE-D10-SHARED-COMPONENTS`、`UIX-MKT-ENTRY-BUTTONS`、`NUI2-REALFEED-REGIME-L1-BRIEF` | MIGRATE | S34（能力保存義務） |
 | `PROJECT_RULES.md` 第 40 節 §1.A-4 | 灰＝未載入、紅＝真錯誤 | KEEP（不動） | 與 `⛔ 來源不可用` 色張力見 §5.1（沿 Unavailable 紅，撰寫組讀法） |
 
 Legacy 測試（`test_uim_market_page.py`、`test_p4_1_market_first_screen.py`、`test_p4_2_market_charts.py`、`test_p05_why_v2_cards.py`、`test_uim_revert_chain.py`、`test_nav1_revert_chain.py`、`test_batch_z54.py`）鎖的是 **Legacy-only**，不是 New UI2 active contract，保留不動；New UI2 待改測試清單見 `docs/BACKLOG.md` §5.1.26 與 `tests/test_ui2_active_contract_docs.py::PENDING_UI_CORRECTION_TESTS`。
@@ -245,6 +250,9 @@ Legacy 測試（`test_uim_market_page.py`、`test_p4_1_market_first_screen.py`�
 - **INFERENCE**：題號鷹架可見文字應移除；工程字樣擴及各投資頁全部 Human UI（PC §18 擴大）。
 - **未驗（NV）**：FAKE 非 loaded 場景截圖；Safari／Firefox／iOS／真機；Cloud 上 Deploy 按鈕；AppTest query_params 在 Streamlit 1.56 floor 的支援（1.59.2 已實測；DEC-130）；本文件由單組撰寫（獨立 QA 見 `docs/vnext/NEWUI2_AUDIT_ACCEPTANCE_CHECKLIST_2026-11-02.md` §20，**未自勾**）。
 
+- **R6 明說未定／保留（不擅填）**：短中長精確視窗（沿股票 DEC-142，不是固定 3/6/9 月；精確視窗另核）；新鮮度門檻與覆蓋口徑；刷新頻率、通知途徑、預測驗證門檻；全站監控覆蓋清單（待盤點）；通知設定與稽核入口落點；四 Lens 與「每頁單一頁級分析」的對應；頁底 OneBrain 字數上限（摘要項數／句數僅為 R7 呈現候選、非硬上限）；「持有」頁的程式識別碼是否更名（`PAGE_IDS` 與頁名標籤分開）；資料與設定頁的設定項目清單；C-tier 前瞻研究兩份互相取代（`NEWUI2_C_TIER_RESEARCH_SCOPE…` vs `…FORWARD_RESEARCH_VALIDATION_PLAN…`），具體研究切片（C-R1～R4）**不視為已重啟**，依原 Gate 另行派工（c7455170503 第 3 點）。
+- **色票守衛**：色票唯一定義＝R7 §2；落地時須新增對應色票與對比守衛（現行 `tests/test_ui2_chip_contrast.py`）；守衛只能跟契約改，不得放寬。
+
 ## §12 怎麼用（給新 session）
 
 1. 先讀本文件＋DEC-128＋R7；再讀 `docs/PROJECT_STATE.md`、`docs/HANDOFF.md`。
@@ -253,7 +261,7 @@ Legacy 測試（`test_uim_market_page.py`、`test_p4_1_market_first_screen.py`�
 4. 版面結構（新區塊版型、桌機兩欄）仍須先出文字線框草稿（`PROJECT_RULES.md` 38.5 A-8）；把壞畫面修回本 contract 不在此限。
 5. **守衛只能跟著契約改，不得為通過而放寬**：實作 PR 會觸及 `tests/test_ui2_registration_and_boot.py::test_nav_has_exactly_the_five_pages`（整串標籤）、`tests/test_ui2_batch2.py`（PAGE_LABELS）、`tests/test_ui2_drawer_browser.py`、`tests/test_ui2_chip_contrast.py`、`tests/test_ui2_twii_kbar.py`、`tests/test_ui2_real_feed.py`（DEC-137 `source_hash`）；`tests/test_ui2_drawer_js_guard.py::test_drawer_js_is_fully_retired` 守 drawer 零 JS。改頁名時勿動 `shared/ia_nav4.PAGE4_LABELS`（Legacy 四頁守衛共用），應於 `shared/ui2_contract/pages.py` 覆寫。動 `src/ui2`／`app_ui2.py` 須先過原 amendment 程序並重量測（DEC-137 `source_hash`）。
 
-## §13 視覺核准條款（客戶 c7471280909；R6-UI-S0）
+## §14 視覺核准條款（客戶 c7471280909；R6-UI-S0）
 
 > 客戶正式核准 [#1199 c7471280909](https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7471280909)（客戶逐字：「核准上述 UI 方案」），承接 GPT c7471250225、線框 `NEWUI2_R6_NAV_THEME_TEXT_WIREFRAME_2026-12-06.md`。**〔客戶〕**＝客戶核准的方向；**〔工程〕**＝工程依方向細化、**不是**客戶逐字核准的精確值，須於實作 PR 揭露實際值；**〔未核〕**＝仍須最小差額送審。
 >
