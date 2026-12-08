@@ -13,7 +13,7 @@ import re
 from src.ui2.shell import css as C
 
 LIGHT_SECONDARY = "#586A82"
-OLD_SECONDARY = "#" + "64748" + "B"          # 以拼接避免字面值出現在 repo（`git grep -i 64748b -- src/ tests/` 須維持 0）
+OLD_SECONDARY = "#" + "64748" + "B"          # 以拼接避免字面值出現在 repo（舊色字面在 src／tests 須維持 0 命中）
 LIGHT_SECONDARY_VARS = ("--ui2-fg2", "--ui2-k-flat", "--ui2-unk")
 LIGHT_BACKDROPS = ("#F5F7FA", "#FFFFFF")                    # R7 §2 明亮背景／面板
 MIN_RATIO = 4.5
@@ -68,7 +68,7 @@ def _violations(css: str, backdrops: tuple = LIGHT_BACKDROPS) -> list:
             if r < MIN_RATIO:
                 bad.append(f"contrast:{v} on {bg}={r:.3f}")
     if OLD_SECONDARY.lower() in _light_block(css).lower():
-        bad.append("old-64748B-present")
+        bad.append("old-secondary-present")
     for k in sorted(set(dark) | set(DARK_VARS)):
         if dark.get(k, "").strip() != DARK_VARS.get(k):
             bad.append(f"dark:{k}")
@@ -93,7 +93,7 @@ def test_guard_negative_controls_each_mutation_turns_red():
     base = C.CSS
     light = _light_block(base)
     assert light.count("--ui2-fg2:#586A82") == 1 and light.count("--ui2-k-flat:#586A82") == 1 and light.count("--ui2-unk:#586A82") == 1
-    for v in LIGHT_SECONDARY_VARS:                                                   # 任一明亮變數退回 #64748B ⇒ 紅
+    for v in LIGHT_SECONDARY_VARS:                                                   # 任一明亮變數退回舊值 ⇒ 紅
         mutated = base.replace(f"{v}:#586A82", f"{v}:{OLD_SECONDARY}", 1)
         assert mutated != base
         got = _violations(mutated)
