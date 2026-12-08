@@ -5,15 +5,14 @@
 
 ## 0. 怎麼讀、怎麼改
 
+### 0.3 更新規則
+
 1. 完成時，該條改為「已完成事項驗收索引」一行（PR 號、merge sha、main CI run 或 DEC 號）；歷史過程不寫在本檔。
 2. 新客戶裁示先登記於 `docs/DECISIONS.md`，再在受影響條目引用 DEC 號；本檔不另建 Decision Register。
 3. `docs/HANDOFF.md` 只寫「見 `docs/BACKLOG.md` <ID>」，不在 HANDOFF 重複維護細項。
-4. 新增條目須標 P0／P1／P2（定義與排程規則依 `PROJECT_RULES.md` 第 23 節 Scope Inflation Guard；P2 只能登記、不得自動插隊）；既有條目不回溯重標。
-5. 新增條目須在來源欄寫規格／需求 ID（DEC-NNN、BACKLOG ID 或規格文件名），並註明 Producer／Consumer（可寫「無」）；對應 `.github/PULL_REQUEST_TEMPLATE.md`「需求 ID／核准／Gate／Impact」小節與 `PROJECT_RULES.md` 第 7 節（DoR）。本規則不解除任何 Gate、不授權任何施工。
-6. 不寫「共 N 處」「全部查過」這類會漂移的窮舉宣稱；必要的量測值附量測日。
-
-未結條目共 702 項（OPEN 591／HOLD 37／GATE 74）。
-
+4. 新增條目須在來源欄寫規格／需求 ID（DEC-NNN、BACKLOG ID 或規格文件名），並註明 Producer／Consumer（可寫「無」）；對應 `.github/PULL_REQUEST_TEMPLATE.md`「需求 ID／核准／Gate／Impact」小節。
+5. 不寫「共 N 處」「全部查過」這類會漂移的窮舉宣稱與計數；必要的量測值附量測日。
+6. 新增條目須標 P0／P1／P2（定義與排程規則依 `PROJECT_RULES.md` 第 23 節 Scope Inflation Guard；P2 只能登記、不得自動插隊）；既有條目不回溯重標。
 
 ## 1. 資料真實性、來源權利與 PIT
 
@@ -159,8 +158,8 @@
 | **BL-L3333** | OPEN | O1-1317-NB-4：NMI 無值域（0／-999 照原值）、跳月不偵測、來源白名單接受路徑形字串、PR 描述 NV 句宜首行；非阻擋，觸發＝有任務碰該 reader。 |
 | **BL-L3335** | OPEN | #1317 NV 沿用：reader is_stale 未實作（UI 接線前必補）；值域 [30,70] vs update_macro_history [20,80]（見 DATACONTRACT-PMI-RANGE）；PMI 取得權利見 STK-6100-ACQ-NV；merge commit SSH 簽章未驗。 |
 | **BL-L3349** | OPEN | NV 沿用：#1318／#1324 notice class 改名理由、UI2 接線後 is_stale 實際消費端、合成輸入（無已提交官方 FMTQIK 快取）、review threads、/protection 完整設定 403；#1320／#1323 SSH 簽章、Windows 可攜性、Slow 8 skipped 歸因、毫秒精度。由 O1 可查者順手標註。 |
-| **BL-L3401** | HOLD | SG10-REGIME-ASOF：位階無真實資料日維持 D＋F4（不造 as_of、首屏維持 Level 0 誠實 ⬜、不擴 RegimeFact）；重開條件＝位階首次具真實值且兩個另案 Gate（廣度真實來源／BREADTH_PROXY_SCORING_ENABLED；UI2 headless 位階來源）全解除，重開時以現況重量 S5／S8 檔數（O1-1322-NB-1）。 |
-| **GOV-B3-D5** | OPEN | 待客戶或獨立稽核確認（未確認前不得寫成經核准；PROJECT_RULES 38.9 只留指向本條一句）：①38.7 處置原則 3（v1 有而 v3 未重複者仍有效；三條邊界）及依其立論的 38.3／38.4／38.5（v1 第二條未重述例、C1–C6、A 系列）——非客戶逐字明示，客戶若本意「v3 全文取代 v1」即撤銷；②38.8 判定 1（三層 vs 七層 rollup）、判定 2（EX-PASSTHRU-1 收窄與三條排除）、判定 8（41·8.4 step 4 與「嚴禁選擇題」並存；撤銷條件見判定 8）——承重判定，推導未經客戶明示；③38.8 F 判定全部（含 3–7）單組產出，未經第二組獨立複驗；④兩個總經 Tab 是否真重複（41·8.3）NV；⑤根目錄 `ARCHIVED_FEATURES.md` 與 `docs/ARCHIVED_FEATURES.md` 同 v3 §01-2「已自稱 Archive 的過期檔案」之關係（`GOV-B3-D4`）未查證，GC 不得據此動工；⑥原 31.2 補註 DEC-140 未來批次效力與 ChatGPT 保留「文件草稿」兩點為撰寫組推論，待使用者確認（原文已自 PROJECT_RULES 移出）。舊稱謂（第 22／33 節、35.2／35.3 等已刪節）一律依 PROJECT_RULES 38.7 對照表換讀。owner：客戶／獨立稽核。 |
+| **SG10-REGIME-ASOF** | HOLD | SG10-REGIME-ASOF：位階無真實資料日維持 D＋F4（不造 as_of、首屏維持 Level 0 誠實 ⬜、不擴 RegimeFact）；重開條件＝位階首次具真實值且兩個另案 Gate（廣度真實來源／BREADTH_PROXY_SCORING_ENABLED；UI2 headless 位階來源）全解除，重開時以現況重量 S5／S8 檔數（O1-1322-NB-1）。 |
+| **GOV-B3-D5** | OPEN | 待客戶或獨立稽核確認（未確認前不得寫成經核准；PROJECT_RULES 38.8 只留指向本條一句）：①38.7 處置原則 3（v1 有而 v3 未重複者仍有效；三條邊界）及依其立論的 38.3／38.4／38.5（v1 第二條未重述例、C1–C6、A 系列）——非客戶逐字明示，客戶若本意「v3 全文取代 v1」即撤銷；②38.8 判定 1（三層 vs 七層 rollup）、判定 2（EX-PASSTHRU-1 收窄與三條排除）、判定 8（41·8.4 step 4 與「嚴禁選擇題」並存；撤銷條件見判定 8）——承重判定，推導未經客戶明示；③38.8 F 判定全部（含 3–7）單組產出，未經第二組獨立複驗；④兩個總經 Tab 是否真重複（41·8.3）NV；⑤根目錄 `ARCHIVED_FEATURES.md` 與 `docs/ARCHIVED_FEATURES.md` 同 v3 §01-2「已自稱 Archive 的過期檔案」之關係（`GOV-B3-D4`）未查證，GC 不得據此動工；⑥原 31.2 補註 DEC-140 未來批次效力與 ChatGPT 保留「文件草稿」兩點為撰寫組推論，待使用者確認（原文已自 PROJECT_RULES 移出）。舊稱謂（第 22／33 節、35.2／35.3 等已刪節）一律依 PROJECT_RULES 38.7 對照表換讀。owner：客戶／獨立稽核。 |
 | **BL-L3472** | OPEN | FinMind 探針 workflow 日後守衛改 yaml 結構白名單（P3 備忘）；餘併 C4-D-real 主條。 |
 | **RR1206-CARD-1** | GATE | RR1206-CARD-1：客戶本人於 GitHub Actions 對 probe_finmind_monthrev.yml 點一次 Run workflow（AI 被 403，R4，不重試不規避）；涵蓋 C4-D-real；真要取 FinMind 月營收樣本時才提。 |
 | **RR1206-CARD-4** | GATE | RR1206-CARD-4：投資邏輯（缺貨資格、diff_failed、月腿門檻、G2／G3、比例 Action）；要動排名／評級公式前才出，僅含未答子項（新資料來源與缺貨資格門檻 DEC-154）；涵蓋 DH-REVENUE-ZERO／DH-SCORE-NEUTRAL50／NUI2-SHORTAGE-VERIFIED-EVIDENCE／NUI2-FIN-CHANGE-QUALIFICATION／FUI-PROPORTIONAL-ACTION-RULES。 |
@@ -754,406 +753,569 @@
 | **BL-L1586** | OPEN | NV：併入上條；承接於資料與設定頁驗收。NV |
 | **BL-L1894** | OPEN | NV：C4-D-real 補：單股 OpenAPI 備援的 ym 由 date 衍生、month_key_verified 為自證，C4-D-real 取得真實樣本後須一併複核。NV |
 
+## 8. 自完成索引與引用完整性補回之未結項
+
+| ID | 狀態 | 現況、下一步與 owner |
+|---|---|---|
+| **Data Health 批 A／批 1'-餘項** | OPEN | DH-ADL-PROXY 與 DH-EXPORT-LABEL 在 PR #910 之外的未完成部分仍 open，依 5.1.7 各自條文追蹤，不得視為批 A／1' 已全部完成。 |
+| **RC-VISIBILITY-揭露線框** | OPEN | RC-VISIBILITY：7 天沿用揭露（沿用天數、最舊有效資料日、carried-forward 狀態）須先出線框／文字草稿，客戶確認前不得改正式畫面；blocked-on-customer，C2 後另開 UI Decision Gate。 |
+| **UIA-01-餘項** | OPEN | UIA-01 (b) 部分資料時燈色語意仍待 BP-DR-19（DEC-062 Q5=A）落地；後續見 UIA-FU-1、UIA-FU-4（open／blocked）。 |
+| **VN1-Q2-餘項** | OPEN | 保持登入須待客戶於正式網站驗收（B2-FU-1～5 仍 open）；可行性未定，驗不過依裁示退回 A（可先以 secrets oauth_silent_reauth=false 關閉）。 |
+| **VN1-Q3-餘項** | OPEN | production 是否設定系統帳號（Service Account）仍 unknown，須依 gates 檔 VN1-Q3 節檢查確認。 |
+| **VN1-PG-WIF-餘項** | OPEN | WIF 正向驗證（production_write 換 token）未實測（NV），首次正向驗證留待 Step 4 首次 production 寫入。 |
+| **DH-BREADTH-COPY-NOPROXY-餘項** | OPEN | 凍結舊 UI 的 F3 擋燈仍為「可一鍵更新」語意（QA-4 NIT-4），只登記不改，併 UIM-REMOVAL-GATE 處理。 |
+| **UIX-ME-SHEET-SSOT-餘項** | OPEN | Sheet CRUD 單一 SSOT 流程屬 ME-P2，未授權；須客戶指派、線框送審、High，且不得刪舊 UI Sheet CRUD。 |
+| **UIX-HOLD-DEADEND-餘項** | OPEN | 持股頁入口仍只是文字（無可點按鈕）、本頁無重新載入鈕、不顯示 Sheet 名稱＋末 6 碼；殘留見 ME-HOLD-COUNT-DIVERGED 等條。 |
+| **DEC092-STRATEGY-CLASS-寫入面** | OPEN | 策略分類寫入面未做，屬 AB-4w／HI-5 Gate，須客戶 Gate；未分類不得預設、AI 不得猜。 |
+| **NAV1-CLOUD-MOBILE-VERIFY** | OPEN | NAV-1 須客戶於實機（Streamlit Cloud 手機）點驗，尚非 done-verified（NAV1-CLOUD-MOBILE-VERIFY）。 |
+| **UIX-ME-DEADENDS-餘項** | OPEN | D2～D6 仍屬半 dead-end 直到 ME-P2；D10（render_login_cta 未設定句）、D11（選股網舊模式）未動；D9 指路步驟僅在「👤 我的 ▸ 詳細」。 |
+| **XV-ASOF-餘項** | OPEN | 過期價是否仍計入市值／損益／停利仍 open（推薦不計入、標資料過期、轉 uncounted），須客戶裁示。 |
+| **P1R-ROOT-LEGACY-DOCS-刪除** | OPEN | 「已被 STATE.md 吸收」未逐項驗證（R17）；須逐項比對（四條件）通過才可刪除，目前只登記、不刪不改。 |
+| **NUI2-PREVIEW** | OPEN | Preview App／Secrets／OAuth 仍＝NUI2-PREVIEW-APP-MANUAL，未發 Manual Action Gate；人工部分待客戶／總管發 Gate 後處理。 |
+| **NUI2-PREVIEW-MOBILE-MEASURE** | OPEN | 真資料／真機第一屏量測仍 open，併 NUI2-VIEWPORT-FAKE-ONLY／NUI2-ACC-REAL-DEVICE／Stage I；不得宣稱已含真機量測。 |
+| **NUI2-DATA-SHORT-CLASSIFICATION-REVIEW** | OPEN | Old UI／Legacy New UI 的 health／位階對應 caller 仍未盤點（範圍外），隨 NUI2-REMOVAL-GATE 處理；若判 Not Evaluated 須回送客戶，不得自行改字。 |
+| **NUI2-PREVIEW-CONTROL-AXES** | OPEN | cutover 時整個 Preview 控制連同 FAKE scenario 須一併移除，併 NUI2-CAPABILITY-MARKER-CUTOVER-ZERO；cutover 前清零。 |
+| **NUI2-MAIN-RISK-NAV-MARGIN** | OPEN | iOS safe-area／Safari／Firefox／真機導覽餘裕未驗（NOT VERIFIED），沿 NUI2-ACC-REAL-DEVICE／NUI2-VIEWPORT-FAKE-ONLY 追蹤。 |
+| **NUI2-PREVIEW-DEV-SURFACE** | OPEN | ?ui2_dev=1 的 AppTest query_params 於 Streamlit 1.56 floor 未驗（NOT VERIFIED；1.59.2 已實測可用）；驗證前不得宣稱 floor 相容。 |
+| **NUI2-VISUAL-BATCH1** | OPEN | 仍 open：💼 Primary 圖／建議持股區間／持股表（B 類，需草稿裁示）；Light theme 對比若可達須停手回報（新三色約 2.1～2.2 不合格，Cloud 未驗）；三 tile／CTA 幾何守衛缺口、CTA 變可用後重評 DOM 順序、真機／Cloud／iOS／Real feed 視覺截圖未驗（NOT VERIFIED）。 |
+| **NUI2-DATA-1054-REVIEW** | OPEN | #1054 發布端到端與 Cloud 部署 NOT VERIFIED；D2 後續另案：(a) macro_cache_reader 檔頭過期 docstring（被 z40／z63／c1 revert-pair 釘死，需同步還原鏈）(b) _leg_series 未來日期同型缺陷 (c) 畫面 age_days 負值顯示；須客戶／總管指派。 |
+| **NUI2-DATA-1054-REVIEW-D1** | OPEN | 舊版 tab_sector_flow.py 仍顯示執行時間標籤；改動屬畫面文案，須客戶核准（v3 §03-2 ①）並更新 z60 指紋，無指派不動（§-1）。 |
+| **NUI2-DATA-1054-REVIEW-D3B2** | OPEN | 已提交 metadata 缺 fetch_outcome 判 UNDETERMINED，calibrate_health_weights 每季 workflow 會被擋，直到下次 Update Macro History 寫入 fetch_outcome；發布端到端仍 NOT VERIFIED。 |
+| **C4-D-MONTH-KEY-PLUMBING** | OPEN | 真實資料驗證前不得宣稱全市場 STRONG 已恢復（BATCH_SOURCE_MONTH_KEY_VERIFIED=False，STRONG 暫為 0 為 fail-closed 過渡）；FinMind C4-D-real 真實取樣 BLOCKED／NOT VERIFIED；護欄靠 caller 傳 verified 旗標、非結構性阻擋。 |
+| **SHORTAGE-G1-ELIGIBILITY-DISPLAY** | OPEN | 待 Gate：缺貨 G2／G3、n_ok=1～3 低分是否進正式百分位、get_ranked_picks 輸出追溯欄、N_SIGNALS_TOTAL=4 移 SSOT；未核准前不動排名。 |
+| **DATA-PR-1088-MERGE** | OPEN | 發布端到端仍 NOT VERIFIED；tw_pmi UNDETERMINED 使 calibrate_health_weights check_inputs_fresh 可能阻擋（NOT VERIFIED）；proxy PMI 62.5 不得成為正式訊號。 |
+| **NUI2-MARKET-ORDER-B** | OPEN | #1107 Cloud 驗收仍 PARTIAL，不因本項關閉；Cloud 線上實況 NOT VERIFIED。 |
+| **ISSUE1127-P4-DIGEST-ASSEMBLE** | OPEN | 仍待客戶裁示（未授權）：A2 stale 入 Digest 需 Digest v2；A5／A6／A7 嵌入式 coverage 需 v2 Gate（側車不得成第二 SSOT）；接線前須先修 XV-C05；TEST-DATE-DEP-1 修復 commit 僅作者端驗證、未另送獨立 QA。 |
+| **ISSUE1132-GF1-DEC161** | OPEN | 待客戶裁示：恢復廣度資料是否等於新增來源（不改 BREADTH_PROXY_SCORING_ENABLED）；G-F2～G-F6；tw_pmi 不在 CACHE_DATASET_CADENCE 補登記需另授權；signals.parquet 無禁讀測試（低優先，無授權不動）。 |
+| **ISSUE1134-DEC162** | OPEN | 未授權缺口：融資「資料疑義」資料層逐列旗標缺（v3 §02）；finmind_inst.parquet 僅外資、三類法人 headless 缺；憲法 §2.1 融資備援鏈字樣與程式不一致待對齊；無裁示不動工。 |
+| **ISSUE1136-DEC163** | OPEN | runtime UI 接線仍需新 Gate：折疊需 Active Contract §3.1 例外＋SHOWN_FOLDS、板塊 Top／Bottom N 屬新排名語意需另 Gate、OneBrain 下方須實測 scroll_end_bottom 與 market_stress_reachable（NOT VERIFIED）。 |
+| **ISSUE1138-DUAL-LINE-RESULT** | OPEN | #1139 同 head 原生 CI／獨立 QA 紀錄未記（NOT VERIFIED）；限制 c（field_from_spec 對 ""／NaN 產出 OK）等 production 缺口須 Gate、無裁示不動工。 |
+| **I1144-UI2-PREGATE** | OPEN | DG-COV／DG-PIT／DG-LIC／DG-SCOPE／WIRING-GATE 全 HOLD，UI2 市場資金與籌碼 runtime 接線未授權；AI 推薦方案 B 屬 RECOMMENDATION，須客戶 Gate 裁示。 |
+| **I1144-B8-NAS-RELAY-PROBE** | OPEN | 既有 Proxy 與 NAS 中繼本環境未配置、未測試（NOT VERIFIED）；DG-LIC 維持 NOT VERIFIED。 |
+| **I1144-COV-POP-LICENSE-EVIDENCE** | OPEN | FinMind PARTIALLY VERIFIED、TWSE／TPEX／data.gov.tw 授權 NOT VERIFIED；Coverage 母體暫不改、未設門檻、未關閉任何 Gate，COV-A／COV-C 取捨待客戶 Gate。 |
+| **I1144-PUBLIC-DATA-AUDIT** | OPEN | 授權僅 FinMind PARTIALLY VERIFIED、其餘 NOT VERIFIED；data_cache 個股級 15 檔曝露與儲存架構方案 A／B／C 待客戶裁示；未下法律定論。 |
+| **DEC176-INDEP-REVERIFY-DONE** | OPEN | 待判定 DEC174-B1-INDEP-QA／DEC175-UI2-DATA-DUAL 是否視為結案；複驗文件全稱句仍屬待驗，須有任務觸碰或客戶指派（§-1）。 |
+| **DEC178-PUSH-CI-C56AFD45** | OPEN | 重查 #1178 合併後 main push CI run 43350471209 的結論並寫回；非 success 先判是否 D6 已知非決定性紅燈，不得以 rerun 通過宣稱已修（NOT VERIFIED）。 |
+| **DEC178-QB3-9-ZERO-MEMORY-HANDOFF** | OPEN | 限制未解：同 session 子 agent、n=1、判定者為出題者；真正冷啟動 CLI／換模型／ /agents 載入 NOT VERIFIED。 |
+| **ISSUE1138-COMPLETED** | OPEN | #1139 同 head 原生 CI／獨立 QA 紀錄未記（NOT VERIFIED），缺口見 ISSUE-RECORD-GAPS-1114；優先序見 UI2-1138-PRIORITY-RULE。 |
+| **ISSUE1138-TESTS-ONLY-BATCH-1114** | OPEN | 非作者 QA 與同 head 五項原生 CI 紀錄未記；Cloud／真機 NOT VERIFIED；#1139 限制 c、e、f、g、h、i 仍開放。 |
+| **ISSUE1110-T2-CONN-DIAG** | OPEN | 非作者 QA／同 head 原生 CI 紀錄未記；Cloud runtime NAS／Secrets／deployment SHA NOT VERIFIED；NAS 代理探測端點待 GPT 指定；#1197 DG-LIC／DG-PIT HOLD 不變。 |
+| **ISSUE-1202-FUTURE-ASOF-CLOUD-NV** | OPEN | Cloud runtime 與 ui2_browser 實機（作者本機無 playwright 未跑）NOT VERIFIED；於可辨識版本的 Cloud 部署驗證未來資料日顯示。 |
+| **ISSUE-1204-G1-DEGRADE-CLOUD-NV** | OPEN | G1 降級畫面之 Cloud runtime 實機驗收 NOT VERIFIED；於 Cloud 部署版確認降級警示與導覽間距。 |
+| **ISSUE-1208-MONEYDJ-RIGHTS-AUDIT** | OPEN | 另案：其他 MoneyDJ 呼叫入口（費用率／持股／中文名／追蹤指數、macro PMI fallback）之權利盤點維持獨立唯讀任務，不得視為已授權；#1119 workflow 清理與 branch protection／Secrets／NAS／Proxy 不動。 |
+| **ETF-DEADCODE-ERR-NAV-ALL-TRIED** | OPEN | LOW 登記：etf_tab_single._ERR_NAV_ALL_TRIED（無 caller）與不可達之 `elif _is_active:` 分支屬死碼，且被 tests/test_issue1208_moneydj_zero_requests.py::TestGptFinalCopy 原始碼字串測試釘住；再動該檔時須同步清理並改測試（Owner 專案 AI）。 |
+| **DEC191-C1-QA-NV** | OPEN | C1 仍 NOT VERIFIED：非作者 QA 紀錄、main CI 與 Cloud 實機顯示新來源字串。 |
+| **DEC192-C2-QA-NV** | OPEN | C2 仍 NOT VERIFIED：非作者 QA、exact-head CI、main CI（Owner 專案 AI；觸發：非作者 QA）。 |
+| **UI2-DATA-HEALTH-COVERAGE-GAP** | OPEN | 資料頁尚缺：完整資料健康度、FinMind／TWSE／NAS 代理無核准健康端點、Cloud 連線結果均 NOT VERIFIED，需新授權後再做。 |
+| **NUI2-LOOKUP-PROTOTYPE-VISUAL-GATE** | OPEN | 待使用者最終 Visual 確認；原型不得併入正式 New UI2；正式接線三 Gate（個股權利／PIT／Schema → L3 lookup service contract → OneBrain）HOLD，未授權。 |
+| **HEADLESS-MVP-IMPLEMENTATION** | OPEN | LOOKUP-MVP L3 契約候選結論 headless 邊界 NO-GO；HEADLESS-MVP-IMPLEMENTATION 須另送 Decision Gate，證據達標前不得施工。 |
+| **UI2-GAP-D1-OUTLIER-CHECK** | OPEN | 日 K 離群檢核屬 L0／業務決策，仍另議未做（與 D2／D3 同屬另案 Domain Gate）；Cloud 實機 NOT VERIFIED。 |
+| **UI2-GAP-G5-REASON-COPY** | OPEN | G-5 未做：卡片原因句（新文案 Gate）；cron 是否真會寫入重複日 NOT VERIFIED；NaN＋重複混合列為已登記邊界。 |
+| **C-OB-USABLE-RUNTIME-GATE** | OPEN | UI2 OneBrain 仍空殼，runtime 不可測（WORK-OB-USABILITY-DELTA）；真 Provider／正式 caller／W8／個資／paid API 無授權，須新決策。 |
+| **WORK-OB-UI-DELTA** | OPEN | 新 FAKE Audit 畫面之 Cloud 實機一次差額驗收 NOT VERIFIED；真正從完整 Digest 取證須另開單一 caller 的 Stage F、coverage、安全與正式 UI Gate，未開啟。 |
+| **C-OB-EVIDENCE-CONTRACT-SNAPSHOT-SYNC** | OPEN | 該測試斷言 1、2 為目前契約快照；OB-1-D3／Digest v2 經批准後須同步更新，且不得用於放行 Stage F。 |
+| **B-UI2-STALE-COPY-1-CLOUD-NV** | OPEN | B-UI2-STALE-COPY-1 的 Cloud 部署畫面仍 NOT VERIFIED。 |
+| **B-UI2-REAL-HOLDINGS-EXPECTATION-COPY-1-CLOUD-NV** | OPEN | 該文案之 Cloud 部署畫面 NOT VERIFIED。 |
+| **C-OB-GX1-Q2-DEFERRED** | OPEN | G-X1 Q2 仍延後；該 tally 不是 completeness PASS、不是獨立 expected；OneBrain 仍 NOT READY。 |
+| **B-UI2-PUBLIC-TICKER-WIRING-GATE** | OPEN | 無 production caller，使用者仍不能在 Real 查股；接線受 I1144-WIRING-GATE 與 DG-* 閘，未解除。 |
+| **C-OB-L1-DIGEST-ELIGIBILITY-CLOSEOUT-NV** | OPEN | C 線結案留言 NOT VERIFIED（#1199 與 #1251 皆查無）；僅引用 GPT 總管 7058201887，須補 C 結案紀錄。 |
+| **NUI2-AGGREGATOR-IMPL-MA3-MA6** | OPEN | M-A3～M-A6 與 A-T11 未做；cutover 前置 C2／C6／C7 仍含 M-A3／M-A4，尚未滿足。 |
+| **B-UI2-LOOKUP-P2-QUOTE-DISPLAY** | OPEN | P2 行情顯示仍待 A2／A3／A4；旗標未在任何環境啟用；真瀏覽器提交互動 NOT VERIFIED。 |
+| **NUI2-CUTOVER-RUNBOOK-R1-R4-NV** | OPEN | Cloud 部署 SHA／Main file／entrypoint NOT VERIFIED；回退 R1～R4 NOT RUN；手冊待非作者 QA，不得引用為已驗或可切換。 |
+| **PR-1315-HOLDINGS-GATE** | OPEN | 正式生效仍待其 Gate；真持股讀取見 RR1206-CARD-2。 |
+| **O1-1318-NB-5-CONSUMER-CHECK** | OPEN | O 未獨立查 consumer（AI2 稱現無 consumer）；UI 接線前須確認無 consumer 依賴舊區間字樣。 |
+| **P3-G05-LAUNCHER-1-UNCOVERED** | OPEN | #1334 未涵蓋：僅跑 Streamlit 1.59.2、未跑 1.56 floor、未測真實 Sheet 等，須另行補驗。 |
+| **NUI2-P3-FRESH-SYSINFO-P6-TAKEOVER** | OPEN | 資料健康度（P6）須承接 Data Freshness／System Information，原列狀態仍為 open。 |
+| **AUD-M1** | HOLD | Mobile 可用性（低；暫不施工）：殘留缺口＝`leading_indicators` 模組載入即建 `_TWSE_S=_bps()`；舊版新 UI 預設／URL 項已被 New UI2 取代（DEC-123），指路「按上方」字樣已不在 main；版面類須先出線框（v3 §03-2 ①）；手機驗收併 NUI2-ACC-MOBILE。出處 Data Gap Audit 2026-10-15。 |
+| **BP-DR-07** | GATE | 雙軌選股（各軌必要資料、條件、門檻）與現行「四項全過」的關係未定：研究批定義→Shadow Mode 並存比較→客戶裁示後才上線；1.0 沿用現行規則只改呈現，不得改公式（Gate G1／G5）。關聯 VN-05／VN-06。owner 客戶。出處 Blueprint §9、DEC-056。 |
+| **BP-DR-08** | GATE | 七種 Action 的正式規則、狀態轉移、有效期、是否封閉清單、Action 卡免責未定：先做 Action 規格批（只寫規格不寫 code）送裁示；規格未定前不顯示七種 Action。併 CV1-FU-03／VN-09。owner 客戶。出處 DEC-054、Blueprint §16。 |
+| **BP-DR-09** | GATE | Thesis（投資理由）要記哪些條件、如何判定成立／轉弱／破壞、存在哪：2.0 再開規格批，不得自行創作（DEC-056 第 7 點）。併 CV1-FU-04／AUD-L9／VN-13／VN-14。owner 客戶。 |
+| **BP-DR-14** | GATE | 持股首屏四組（需要處理／注意／正常／無法判定）如何從既有訊號對映未定：用既有訊號建對映表送裁示、不新增公式；DEC-062 Q1=B 延 2.0；AUD-C10 一併處理。owner 客戶。 |
+| **BP-DR-15** | GATE | 「接近機會」定義未定（repo 無正式 trigger）：2.0 與雙軌條件一起定，線框不寫具體觸發價或條件，不得自創。關聯 VN-08／BP-DR-07。owner 客戶。 |
+| **BP-DR-20** | GATE | AB-2b（AI 出口）Decision Gate：AI 解釋放進哪些「為什麼」、自動或按鈕生成、能否轉述正式買賣判斷未裁；1.0 不擴大（只保留現有兩個 AI 呼叫點），先解 CV1-FU-05／06；為 Stage G 前置。owner 客戶。出處 DEC-009-AI。 |
+| **BP-DR-21** | GATE | 系統風險上限的畫面名稱：1.0 沿用「系統風險上限」、一卡一數字；「風險預算」等新說法待 2.0 有現金欄後送裁示，不得讀成可買額度，上限與建議持股區間不得並列混淆。關聯 VN-12。owner 客戶。 |
+| **CV1-DR-05** | GATE | handoff 分支（claude/stock-dashboard-handoff-g9dtm0）在 HANDOFF 建立後是否算已安全遷移而可刪，未裁示；BL-MIGRATE-1 完成前本批不刪、不送題；遠端分支刪除不得自主（DEC-012、PROJECT_RULES）。owner 客戶。 |
+| **DATA-REUSE-GITHUB-CANONICAL-RULE** | OPEN | 資料架構原則（非工作項）：GitHub Actions 已可靠取得、驗證並落地的 canonical 資料，New UI2 優先唯讀重用，不為同一指標在 Streamlit Cloud 重複抓取；不授權新增 API／cron／adapter／接線，仍受 DG-LIC／DG-PIT／DG-COV／DG-SCOPE、I1144-WIRING-GATE 拘束；落地≠已接線不得推定。出處 DEC-183（五）C、Issue #1110。 |
+| **DEC177-TOPFIVE-GATE-DOC-SUPERSEDE-NOTE** | OPEN | docs 同步（內部，P3）：`NEWUI2_TOP_FIVE_APPROVED_VISUAL_AND_SAFETY_GATE_2026-11-07.md` 寫 🗂 第一批「不新增真實來源健康度欄位、分母」，與 DEC-177／DEC-190（客戶、較新）授權固定清單＋計數不一致；以 append-only 註記同步，不改原文；位階解讀為 INFERENCE，客戶可推翻。owner 總管。NV |
+| **DEC180-UI2-VERSION-STAMP-GATE** | HOLD | UI2 畫面無 commit／build／版本字串，使用者與稽核者無法分辨「舊部署」與「新部署但資料舊」；建議加「版本＋資料日」小標（RECOMMENDATION，屬 UI 版面變更）：客戶要求前不動，先出文字線框草稿再拍板。P2。出處 DEC-180；關聯 WORK-UI2-CLOUD-DELTA。 |
+| **DEC181-LATEST-TRADING-DAY-REFRESH** | HOLD | 台股資料更新到最新有效交易日未完成：main 資料仍停 2026-11-09；#1124～#1126 於 2026-11-15 Close without merge（方案 B）；任何更新須先過 DG-LIC／DG-PIT，不得手動 dispatch／bootstrap／回補。關聯 DEC181-INST-1111-1112-ANOMALY。owner 客戶。 |
+| **DH-LAMP-NO-ASOF** | OPEN | 16 燈中 margin（`cl_data` 裸 float、冷啟動沿用上一輪）、news_systemic（無核准新鮮度規則）、health（推導值）無可用 as_of：C1′ 日期閘（BL-L696）設計時須排除這三盞；margin 補 as_of 屬 L1 資料契約，須另案、客戶指派。出處 DEC-076①、研究發現 8。 |
+| **DH-PLAN-22-DRIFT** | OPEN | 修復計畫 DATA_HEALTH_REPAIR_PLAN §2.2 與程式不符待更正：(a) BIAS240 改動面漏列 16 燈 bias_240 燈；(b)「risk_cap_gate 讀 meta」與純函式實況不符；(c) 改不計分後揭露會寫「未取得」與「有值但估算」不符；C1′／C2 設計時以刪除線更正計畫檔。NV |
+| **I1140-FUTURE-ASOF-ASYM** | HOLD | 未來 `as_of`：TWII 卡片（Stale＋不顯示負天數＋「⚠ 可能已過期」）與日 K（`FUTURE_DATE` 拒用）不對稱，屬已知設計取捨（DEC-164 內部拍板 3；#1141）；客戶要求兩者一致時才處理。owner 總管。 |
+| **NEWUI-STAGE-D2-BOOT-INCIDENT** | HOLD | D2（#944）合併後 Streamlit Cloud 啟動 app.py ImportError（shared.ia_nav），CI 全綠、沙箱無法重現；實機已恢復（DEC-092 Q6），根因未確認，不得寫成已證實為 stale module。守衛 tests/test_boot_import_smoke.py 保留。重開條件：Cloud 再現並取得完整 traceback。 |
+| **NUI2-GUARD-STATIC-LIMITS** | OPEN | P3 已知限制：UI2 AST 守衛（G2／G2F／G9）是 defense-in-depth、非窮舉，無法擋別名再綁定、回傳物件方法鏈、動態 import、import 期 I/O、monkeypatch；主要 no-write 證明是 runtime（tests/test_ui2_real_feed.py §6）。有實際繞過案例才補 runtime 測試；全域監看改用 sys.addaudithook（併 NUI2-REALFEED-FINGERPRINT-SCOPE）。 |
+| **NUI2-P3-REAL-STATES-APPTEST-ONLY** | OPEN | P3 限制：Real 固定 snapshot（unavailable／stale／missing／contract_error）僅以 AppTest 渲染層＋VM baseline 驗證；真瀏覽器只跑活 Real feed 與 FAKE，未對固定 snapshot 逐張截圖。未宣稱 Safari／真機／Cloud 已驗；需要時重跑。 |
+| **NUI2-P6-WIREFRAME-CUSTOMER-DECISIONS** | GATE | 待客戶：P6 線框 H-12（TWII 來源字串原樣呈現與否，現值「本地加權指數歷史快取（來源 Yahoo）」）。H-11 與抽屜 J-6 已採 B（DEC-137）；抽屜已退役（DEC-146），J 表其餘項多數失效。P6 線框屬四頁時代，R7 五頁資料與設定頁另出線框時重列。AI 推薦僅供參考。 |
+| **NUI2-UI-CORRECTION-P7** | OPEN | P7 桌機導覽 Account Area（Logo→登入／狀態→頁面；未登入「⬜ 尚未登入」）仍未做，tests/test_ui2_contract_teeth_pending.py::test_T_new_7 為 xfail P7；是否隨 R7 五頁導覽作廢見 BL-L1585。版型須先出文字線框；真 auth 屬 NUI2-AUTH-CONTRACT-GATE，不得自行實作。 |
+| **O1-1315-NB-4** | OPEN | tests/test_p3_holdings_slot_escape.py::assert_inert 以 p.text.count(payload)==1 判定，docstring 稱「逐字相等」；改為文字節點 join 後相等（nit，非阻擋）。#1315 已合併，PR 描述僅供追溯。 |
+| **P1R-P4-V9-BAR-SYMBOL** | OPEN | P2 NV：Legacy 📊 市場頁 cold ⚡ bar 取卡上 note.now 句（`_market_blocks.alerts_bar_line`），不帶 ⬜，與 tile `NOT_LOADED` 不一致；僅文字一致性，不改客戶原句，內部自決；Legacy 退場（NUI2-REMOVAL-GATE）後可能不適用。出處 P4-3 Gate。 |
+| **P1R-TOKENS-CONVERGE** | OPEN | P2 NV：Legacy `src/ui_v2/tokens.py` 與 blueprint 的色值／幾何差異（契約 §14.2；R15 blueprint 為準）原定 Phase 4～6 逐頁收斂（DEC-115 D1b=B）；客戶裁示色值（CTA 主色、`--sig-neutral`）不在射程。現況未重驗；R7 New UI2 另立 `src/ui2`、不用此 tokens，Legacy 退場後可能不適用。 |
+| **P2R-STEP2-SCENARIO-GAPS** | OPEN | P2 NV：Legacy ui_v2 Phase 2 步驟 2 兩個 mutation 缺口目前無場景觸發——M34 inspect 頁 `_long`（被摘過的完整原文）、M35 hold 頁 fold-only「查看依據」fact；是『情境沒打到』非『已驗過沒事』。日後有場景或版面觸及時補場景＋mutation；非現在要做。出處 Migration Plan Phase 2。 |
+| **R6-PAGENAME-INPAGE-OPEN** | OPEN | P3 FACT：`src/services/ui2/data_page.py` 內「動作權威＝💼 持股」與 `real_canonical.py` 內「持股頁與 OneBrain…」仍為舊頁名；兩句見 `ui2_p3_evidence_baseline.json`（sha 釘）、`ui2_lookup_p1_flag_off_golden.json` 與 DEC-220 核准原文；裁定 A＝不動。改字須客戶明示核准並走 DEC 四步驟，不得改 baseline／golden 掩飾。owner 客戶。 |
+| **TWII-ONLY-PUBLISH-SPLIT** | GATE | 台股卡安全更新最小路徑候選（DEC-184 (五)，PROPOSED，非施工授權）：workflow 只發 twii（新 `--job`）、metadata 二選一，並同步改 `test_cron_workflows_no_direct_push.py` 集合相等斷言；不新增來源／Secret／儲存。前置＝DG-LIC 書面答案（Yahoo ^TWII 日K可否公開存放）＋客戶批准；三支 workflow 現停用（WORKFLOW-PAUSE-3-DATA）。見 DGLIC-PER-DATASET-MATRIX。 |
+| **UIA-FU-2** | GATE | 資料體檢（Legacy 📖 憑什麼，`page_why.py::build_source_card`）空來源卡徽章為 #7「缺漏 · 可重跑」，內文卻寫分不出是否失敗；需新增「空且不宣稱可否重跑」徽章＝視覺規格變更，須先過 BP-DR-16／DEC-003 ①（隨 VN1-Q1 狀態配色）；未裁示前不改。owner：客戶。Legacy 退場後可能不適用。 |
+| **UIM-UPDATE-BUTTON-WORDING** | OPEN | P2 NV：A 規格 E20 要更新鈕改「🚀 更新市場資料」，UI-M 未改（`shared/ia_nav.ACTION_LABELS` 仍為「🚀 更新今日戰情」）；因與 Legacy 🚦今天頁共用同一 form（`today._render_update_form`），DEC-081 Q1=C 今天頁驗收前不改。今天頁驗收後連同 ia_nav 字樣一次改（過 ia_nav／app.py boot smoke）；Legacy 退場後可能不適用。 |
+| **UIX-MKT-BADGE-RERUN** | OPEN | P2 NV（Legacy 徽章層既有落差）：缺真實廣度時位階卡 v2 徽章為 #7「缺漏 · 可重跑」，卡上原因句卻說重抓不會改變（DEC-074）；大盤頁結論句刻意不帶「可重跑」。要修須先改 v2 契約層（`page_today.V2_STATE_VOCAB`／`v2_page.resolve_badge`），連帶影響多頁；同源 UIA-FU-2。 |
+| **UIX-MKT-STATUSBAR** | OPEN | P2 NV：跨頁狀態列（交易日／總經／Sheet）Legacy 📊 大盤頁未做；原併資料中心（DH-DATA-CENTER）線框，須先出線框送客戶（DEC-003 ①）；R7 以「資料與設定」頁承接資料狀態，是否仍要狀態列待確認，Legacy 退場後可能不適用。 |
+| **UIX-MKT-UPDATE-LABEL** | OPEN | P2 NV：Legacy 大盤頁更新鈕沿用今天頁 form，字樣仍為「🚀 更新今日戰情」，與 Gate 檔 §1.1 已裁示線框的「🚀 更新大盤資料」不同；改字樣須不動今天頁（例：form 加 label 參數）或等今天頁退場（DEC-081 Q1）；客戶驗收時確認。同源 UIM-UPDATE-BUTTON-WORDING。 |
+| **UIX-MKT-X1-WORDING** | OPEN | P2 NV：Legacy 大盤頁 X1「位階生效來源」人話對照 `page_market.REGIME_SOURCE_TEXT`（對應 `shared.regime_arbiter.SOURCE_*`）為實作組依 docstring 自擬，未經客戶核定字樣；請客戶看過或由客戶給字；未登錄代碼照實顯示。Legacy 退場後可能不適用。 |
+| **VN1-C-COUNTERFACTUAL** | OPEN | Counterfactual evaluation（C，Candidate，非授權）：依 VN-29 Decision Review、PROJECT_RULES forward-test 條款；送 Decision Gate。owner：客戶。 |
+| **VN1-C-DECISION-SNAPSHOT** | OPEN | Market Decision Snapshot（C，Candidate，非授權）：依 VN-27 Decision Log、BP-DR-13（上次有效快照；DEC-062 Q4）；送 Decision Gate。owner：客戶。 |
+| **VN1-C-NO-ACTION** | OPEN | No-Action Zone／Action Engine UI（C，Candidate，非授權）：依 VN-09／VN-10、BP-DR-08（Action 規格批）；No-Action Zone 查無既有定義；併 Action 規格批評估。owner：客戶。 |
+| **UIM-MKTGATE-DOC-DRIFT** | OPEN | UIM-MKTGATE-DOC-DRIFT（OPEN,P2）：SPEC.md §16.5『客戶2026-08-27裁示並列揭露』補DEC出處或改標；PROJECT_STATE §22.3/§23.4 不合併清單改五項；ARCHITECTURE §0.13／SPEC §16頭註過期，併文件同步批。 |
+| **P1R-WF-FOLD-LABEL** | OPEN | 新增OPEN(NV)：確認R7持有頁摺疊標籤沿用「▸詳細／🔍查看依據」或改統一標籤；改字樣須客戶裁示，併FUI-TERMINOLOGY。 |
+| **NUI2-P3-CONDITIONS-TITLE-PAREN** | OPEN | NUI2-P3-CONDITIONS-TITLE-PAREN｜OPEN｜P3：real_canonical conditions 標題含冗字「（收合）」；動選股條件區時連同 VM 文案、baseline／golden 一併改（--regen 流程）。 |
+| **NUI2-TWII-KBAR-NIT-TWO-READS** | OPEN | 新增 P3 條 NUI2-TWII-KBAR-NIT-TWO-READS：real_feed 卡片與日K分兩次讀 parquet，跨 cron／午夜會出現一次不一致紅字（fail-closed）；無觸發不動工，R7 重定市場頁時評估單次讀取。 |
+| **NUI2-TWII-KBAR-NIT-COPY-SEP** | OPEN | 新增 P3 條 NUI2-TWII-KBAR-NIT-COPY-SEP：錯誤句「台股日 K暫時無法讀取」缺空格，僅文案外觀；須連動 tests/test_ui2_twii_kbar.py 與 test_ui2_real_feed.py 斷言；無觸發不動工。 |
+| **NUI2-MARKET-ORDER-B-NIT-STALE-DOCS** | OPEN | 新增 P3 條 NUI2-MARKET-ORDER-B-NIT-STALE-DOCS：舊順序文件(P2線框、Wireframes§2.1/2.2、Active Contract§3.1)須加註「被 DEC-157／R7 取代」；docs-only，須先有決定，未授權不修。 |
+| **I1140-MACRO-BARREL-ST** | OPEN | I1140-MACRO-BARREL-ST｜OPEN：macro barrel eager 載入 streamlit（既有性質，FACT）；有 headless 需求時評估 lazy，無觸發不動、不列阻塞。NV owner 總管（與 I1140-C12-PATH-NOT-EXHAUSTIVE 同型條件式） |
+| **DEC178-AGENT-LOAD-VERIFY** | OPEN | DEC178-AGENT-QA-GITHUB-TOOLS｜OPEN P3：stock-independent-qa 定義宣告 mcp__github__* 但實呼叫未載入；派工者須貼資料或用 gh，不得假設能自查 GitHub；是否修 frontmatter NV |
+| **DEC178-AGENT-LOW-NOTES** | OPEN | DEC178-AGENT-LOW-NOTES｜OPEN P3：E1 PROJECT_RULES 第 34 節補「HOLD 不是處置授權」；E2 UI Agent 唯讀審查邊界加註；E3 test_agent_definitions_guard 不檢 Forbidden 內容，補須含突變測試且不放寬。有任務碰到時處理 |
+| **DH-RC-CARRY-AGE** | OPEN | P2：Risk Cap 7 天沿用以快照寫入時間計、不看輸入 as-of，沿用期末實際資料年齡可 >10 天（日頻）；卡面不說「沿用 N 天前的上限」（今天頁只在 hover 列、持股頁在「▸ 詳細」顯示快照時間）；揭露（不改計算），UI 上卡須線框。落點 `macro_state_locker.py::macro_state_is_expired`／`_read_risk_cap_snapshot`；DEC-048、DEC-070；現況因 `RC-VISIBILITY` 整卡看不到，只登記。 |
+| **DEC176-CI-FASTSLOW-BARE-PIP** | OPEN | P2（觀察項，無故障不動）：`pr-check.yml` 的 Fast checks／Slow tests job 仍有 bare `pip install`（`python -m pip install --upgrade pip` 後接 `pip install -r requirements.txt`）；這兩個 job 不在容器內，於預建 pip 26.3 image 上無失敗／成功樣本，是否同樣受影響 NV（多半不受影響屬 INFERENCE，未讀預建 pip 腳本）；若出現同類 exit 127 併入 `I1144-CI-ENV-MAINT` 並走獨立 PR。來源 DEC-176(b)。 |
+| **DH-LAMP-RC-DIVERGENCE** | OPEN | P1：同一指標兩系統取法不同——VIX 燈用過期值判燈（10/14 的 36.0 `state=ok`）而 Risk Cap 判 stale 不計分；外資期貨燈／交通燈看末列（`_df_last`／`iloc[-1]`）而 Risk Cap 逐欄往回取，同輪可取不同列（實測燈 missing、Risk Cap 10/22 fresh）。落點 `src/compute/macro/macro_helpers.py`、`dated_inputs.py`；隨 C1′（燈號側）／C2（Risk Cap 側），與 `DH-FUT-FROZEN-MISMATCH`、`DH-LAMP-STALE` 部分重疊；DEC-076① 未裁示前不改燈號。只登記、不施工。 |
+| **DH-EXPORT-FRESHNESS** | OPEN | P2：出口燈 freshness——`fetch_export_block` FRED 路徑（`XTEXVA01TWM664S`，`src/data/macro/macro_snapshot.py`）無資料月新鮮度閘，停更舊月份照判燈；隨 C1′（16 燈日期閘），與 `DH-LAMP-STALE`(a)、DEC-029、`DH-EXPORT-LABEL-READING` 相關；本輪不修。 |
+| **DH-BADGE-RERUN-SEMANTICS** | OPEN | P2：缺真實廣度與冷啟動的灰卡沿用既有 #7「缺漏 · 可重跑」徽章，與卡面「更新不會改變／載入後仍未評估」語意有張力（QA-7 S-1，對 `9714d0b3`；讀點非窮舉：🛡️ 持股頁卡④⑤、今天頁卡①③／狀態列／三欄摘要缺廣度分支）；換徽章屬視覺規格，須客戶裁示（`BP-DR-16`；`UIA-FU-2` 只涵蓋 `page_why`），不得內部自決；QA-7 轉述，未重跑畫面。NV |
+| **GOV-OLD-LABEL-LINKS** | OPEN | P2：src／tests 註解與現行文件中的舊稱謂（§-2、§-1.5.x、原 CLAUDE §x 等，約 187 檔）改為現行節連結的機械 PR（只改註解字串，不動邏輯）；DECISIONS 等 append-only 檔除外（靠 PROJECT_RULES 38.7 兩欄表）。範圍追加：FREEZE L3、MOBILE_DRAWER L3「Active Presentation Contract §13」→ R7 §2＋AC §14；`handlers.py:170`「§-1.5.4」→ PROJECT_RULES 38.5。時點：#1454、#1460 合併後。owner：總管。 |
+| **GOV-IA-AMENDMENT-GATE-SOURCE** | OPEN | NV：PROJECT_RULES 的「IA／amendment Gate（未定）」於 DECISIONS 查無裁示來源（C1 P2-12）；待客戶或 GPT 確認來源，在確認前不得視為已裁示。owner：客戶。 |
+| **DEC174-GG1-MARGIN-WORD-GUARD** | OPEN | P2：無守衛禁止融資 L3 使用者可見常數含「全市場」（`MARGIN_SOURCE_TEXT` 含「FinMind 全市場融資金額」；板塊側有「不稱全市場」守衛、融資側沒有；FinMind 該 dataset 是否含上櫃 NV）。擴充既有 `I1140-MARGIN-SOURCE-TEXT`，本列只管守衛缺口；接線 Gate 重審時併案。來源 DEC-174、市場契約 §0-6／§6.2 GG-1。 |
+| **GOV-HANDOFF-CHECKPOINT-LIVE-NOTE** | OPEN | P2：HANDOFF checkpoint 為撰寫時 SHA；下輪 HANDOFF 更新時須寫明「撰寫時；以 LIVE 為準」。owner：總管。 |
+
 ## 已完成事項驗收索引（只留索引；過程在 Git 與 `docs/DECISIONS.md`）
 
 | 事項 | 索引（PR／DEC） |
 |---|---|
-| F 表 PR #910 | PR #910 已合併（merge 066f461e） |
-| F 表 Data Health 批 A／批 1' | PR #910 已合併；DH-ADL-PROXY／DH-EXPORT-LABEL 未完成部分見各自 5.1.7 條 |
-| DR-2026-10-15-1 | DEC-045（DECISIONS.md 已有原文） |
-| DR-2026-10-15-2 | DEC-046（DECISIONS.md 已有原文） |
-| DR-2026-10-15-3 | DEC-047（DECISIONS.md 已有原文） |
-| DR-2026-10-15-4 | DEC-011（DECISIONS.md 已有原文） |
-| DR-2026-10-16-1 | DEC-048（DECISIONS.md 已有原文） |
-| DR-2026-10-16-2 | DEC-049（DECISIONS.md 已有原文） |
-| DR-2026-10-16-3 | DEC-050（DECISIONS.md 已有原文） |
-| DR-2026-10-16-4 | DEC-051（DECISIONS.md 已有原文） |
-| DR-2026-10-16-5 | DEC-052（DECISIONS.md 已有原文） |
-| DR-2026-10-16-6 | DEC-054（DECISIONS.md 已有原文） |
-| DR-2026-10-16-7 | DEC-055（DECISIONS.md 已有原文） |
-| DR-2026-10-17-1 | DEC-056（DECISIONS.md 已有原文） |
-| DR-2026-10-17-2 | DEC-057（DECISIONS.md 已有原文） |
-| DR-2026-10-17-3 | DEC-058（DECISIONS.md 已有原文） |
-| DR-2026-10-17-4 | DEC-059（DECISIONS.md 已有原文） |
-| DR-2026-10-17-5 | DEC-060（DECISIONS.md 已有原文） |
-| DR-2026-10-18-1 | DEC-061（DECISIONS.md 已有原文） |
-| DR-2026-10-18-3 | DEC-062（DECISIONS.md 已有原文） |
-| DR-2026-10-19-1 | DEC-062（DECISIONS.md 已有原文） |
-| DR-2026-10-19-2 | DEC-063／DEC-064（DECISIONS.md 已有原文） |
-| DR-2026-10-20-1 | DEC-065（DECISIONS.md 已有原文） |
-| DR-2026-10-20-2 | DEC-064（DECISIONS.md 已有原文） |
-| DR-2026-10-20-3 | DEC-066（DECISIONS.md 已有原文） |
-| DR-2026-10-22-1 | DEC-068（DECISIONS.md 已有原文） |
-| DR-2026-10-22-2 | DEC-069（DECISIONS.md 已有原文） |
-| DR-2026-10-22-3 | DEC-070（DECISIONS.md 已有原文） |
-| DR-2026-10-22-4 | DEC-071（DECISIONS.md 已有原文） |
-| DR-2026-10-23-1 | DEC-072（DECISIONS.md 已有原文） |
-| DR-2026-10-23-2 | DEC-073／DEC-074（DECISIONS.md 已有原文） |
-| DR-2026-10-23-3 | DEC-075（DECISIONS.md 已有原文） |
-| DR-2026-10-23-4 | DEC-076（DECISIONS.md 已有原文） |
-| DR-2026-10-24-1 | DEC-077（DECISIONS.md 已有原文） |
-| DR-2026-10-24-2 | DEC-080（DECISIONS.md 已有原文） |
-| DR-2026-10-25-1 | DEC-081（DECISIONS.md 已有原文） |
-| DR-2026-11-02-1 | DEC-122（DECISIONS.md 已有原文） |
-| DR-2026-11-02-2 | DEC-117／DEC-120／DEC-122（DECISIONS.md 已有原文） |
-| DR-2026-11-02-3 | DEC-123（DECISIONS.md 已有原文） |
-| DR-2026-11-02-4 | DEC-123（DECISIONS.md 已有原文） |
-| PQ-C4-1 | DEC-050（revenue_yoy 單季，已裁示） |
-| PQ-C6-1 | DEC-048（Required Core） |
-| PQ-C6-2 | DEC-048（Core 缺→無法判定） |
-| PQ-C7-1 | DEC-049（M1B-M2 停用計分） |
-| PQ-C6-3 | DEC-051／PR #862 |
-| VN1-Q1～Q5 | DEC-062（Q4 保存方式未核准→VN1-STORE） |
-| PROXY-SEMANTICS／C2 Gate／RC-VISIBILITY | DEC-080（①方案2 provenance×freshness；②C2 拆 C2a／C2b；④CV1-DR-11）；③RC-VISIBILITY 揭露線框仍待→併 5.1.10 RC-VISIBILITY 條 |
-| FUI-Q1-RISKCAP-GATE | DEC-122 裁示 A |
-| FUI-Q2-ACTION-VOCAB | DEC-122 裁示 A |
-| FUI-Q3-MARKET-MOBILE | DEC-122 裁示 A |
-| NUI2-G1-PREVIEW | DEC-123 Q1=A |
-| NUI2-G2-CUTOVER | DEC-123 Q4=A |
-| NUI2-G3-SYSTEM-ACTION-SUMMARY | DEC-123 Q2=A′ |
-| NUI2-WIREFRAME-APPROVAL | DEC-123 Q3 核准 |
-| NUI2-G4-MERGE-996 | DEC-123（#996 可合併） |
-| CV1-DR-01 | DEC-054／PR #865 |
-| CV1-DR-04 | PR #1338／PROJECT_RULES 第36節（讀序調和）；merge 後同步義務依 PROJECT_RULES 第10節 |
-| CV1-DR-10 | DEC-060 |
-| CV1-DR-11 | DEC-080（PROXY-SEMANTICS） |
-| CV1-DR-12 | DEC-117 Q1=B（市場頁桌機3核心tile、手機2＋1） |
-| CV1-FU-01 | DEC-055／PR #866 |
-| SEC-1 | PR #870（7b803b4f） |
-| SEC-2 | PR #877／DEC-062 Q2=B |
-| SEC-3 | PR #877／DEC-062 Q3=A |
-| UIA-01 | PR #872（c41ee3fb） |
-| UIA-02 | PR #872 |
-| UIA-07 | PR #872 |
-| BP-ERR-01 | PR #869／DEC-058 |
-| BP-DR-04 | DEC-062 Q2=B（保持登入；後續驗證見 B2-FU-1） |
-| BP-DR-06 | DEC-062 Q3=A（匿名不經 SA 讀私人 Sheet） |
-| BP-DR-13 | DEC-062 Q4（和上次比）；保存方式見 VN1-STORE／VN1-PG |
-| BP-DR-17 | DEC-062 Q1-B／DEC-123 Q4（兩入口與 cutover） |
-| BP-DR-18 | DEC-062 Q2 附帶同意（PR #877） |
-| BP-DR-19 | DEC-062 Q5=A（代理值不計分、「正常」綁 Required Core） |
-| VN1-Q1 | DEC-062 Q1=B |
-| VN1-Q2 | DEC-062 Q2=B；PR #877／#879；production 驗證見 B2-FU-1 |
-| VN1-Q3 | DEC-062 Q3=A；PR #877 |
-| VN1-Q4 | DEC-062 Q4=A；保存方式見 DEC-063／VN1-PG |
-| VN1-Q5 | DEC-062 Q5=A |
-| VN1-PG-ENV | GitHub Environment production-risk-cap 已建（2026-10-21，DEC-066 C Step1） |
-| VN1-PG-WIRE | PR #894（DEC-066 C Step2） |
-| VN1-PG-WIF | WIF condition 已加 environment／event_name（2026-10-21，DEC-066 C Step3） |
-| VN1-PG-L-TWII-DROPNA-LOG | PR #913（DH-C1-NA-DROP-LOG，merge 37cf87e6） |
-| DH-EXPORT-LABEL | PR #910／DEC-075（燈名改「台灣出口金額 YoY（海關）」）；業務驗收見 DH-EXPORT-LABEL-READING。 |
-| DH-BREADTH-COPY-NOPROXY | PR #910（新 UI 廣度未評估文案）；舊 UI 殘留併 UIM-REMOVAL-GATE。 |
-| DH-FT-SCHEMA-ASOF | PR #913（C1 per-leg as_of 純新增四欄，schema 維持 3）。 |
-| DH-C1-NA-DROP-LOG | PR #913／DEC-077（C1：DH-C1-NA-DROP-LOG／PCR-SRC／FWD-LEG-ASOF）。 |
-| DH-C1-PCR-SRC | PR #913／DEC-077（C1：DH-C1-NA-DROP-LOG／PCR-SRC／FWD-LEG-ASOF）。 |
-| DH-C1-FWD-LEG-ASOF | PR #913／DEC-077（C1：DH-C1-NA-DROP-LOG／PCR-SRC／FWD-LEG-ASOF）。 |
-| C2a | PR #918（C2a-1）／#920（C2a-2）／DEC-080：Risk Cap 輸入 provenance×freshness shadow 觀測，零投資輸出變更。 |
-| PROXY-SEMANTICS | DEC-080（BIAS240／PCR／台灣 PMI proxy 語意三者一次裁示，方案2：provenance 與 freshness 分開）；實施併 C2b。 |
-| ／ （研究發現 5，併入既有，不另立） | PR #913（schema 預告註解已加刪除線）。 |
-| UIX-ME-SHEET-SSOT | PR #926／#927／DEC-083（👤 我的 P1 Sheet 綁定單一流程）；Sheet CRUD 屬 ME-P2 未授權。 |
-| UIX-HOLD-DEADEND | PR #927／DEC-083（持股頁 dead-end 消除）。 |
-| DEC092-STRATEGY-CLASS-CONTRACT | PR #955／DEC-092 Q1（策略分類資料契約：portfolio_id+symbol→存股／資本利得／未分類，唯讀）。 |
-| DEC092-DECISION-DIGEST-CONTRACT | PR #949／DEC-093（AB-0 Decision Digest 契約，純 L0）。 |
-| AB1-RULE-ID-ALLOWLIST | PR #951／DEC-093（rule_id 權威允許名單與 Q4 排序）。 |
-| AB-PORTFOLIO-ID-SEQUENCING | PR #955／DEC-096（portfolio_id 來源＝pfv1-+sha256 前20hex）。 |
-| AB1-BUILDER | PR #951／DEC-093（AB-1 Digest Builder）。 |
-| AB2A-GROUNDING-VALIDATOR | PR #953／DEC-095（AB-2a Grounding／Validator G1~G6＋降級四態）。 |
-| NAV1-DEC097-REQS | PR #957／DEC-097（NAV-1 手機底部四按鈕、舊 UI 預設隱藏）；四頁導覽已被 R7 五頁取代。 |
-| BUG-SHEET-PUBLINK | PR #926（shared/sheet_id 單一 parser，發布連結與字面值 e 拒絕）。 |
-| BUG-SHEET-READWRITE | PR #926／DEC-083（讀取路徑不再建分頁／寫表頭，讀寫分離）。 |
-| UIX-ME-DEADENDS | PR #927／DEC-083（新版 dead-end D1~D12 指路修正）。 |
-| SHEET-SAFETY-B4-SINGLE-WRITER | PR #926／DEC-083 B4（Sheet 綁定單一寫入契約、登出清 Sheet 綁定）。 |
-| SHEET-SAFETY-B5-CACHE | PR #926／#927／DEC-083 B5（重新讀取只失效本人×active Sheet）。 |
-| ME-P1 | PR #927／DEC-083（👤 我的 P1）；Sheet CRUD 由 ME-P2 未授權。 |
-| CROSS-VIEW-DATA-CONSISTENCY-AUDIT | DEC-100（Cross-View 資料一致性稽核，報告 NEWUI_D25_XVIEW_AUDIT；後續項見 XV-*）。 |
-| XV-H3 | PR #961／DEC-101(1)（外幣不與 TWD 直加）；正式換算定義見 FX-CANONICAL-GATE。 |
-| XV-H1-EXT | PR #961／DEC-101(2)（資料不足不再說續抱）。 |
-| XV-ASOF | PR #963／DEC-102（現價 as_of／來源／stale 標示）；後續見 XV-ASOF-HOLIDAY 等。 |
-| XV-M1 | PR #961／DEC-101（macro_core 成功快取清除路徑）。 |
-| XV-C05 | PR #961／DEC-101（AB-4r／Digest 鍵大小寫不一致）。 |
-| XV-H2-EXT | PR #961／DEC-101（強制刷新說明文字對齊 st.cache_data 範圍）。 |
-| XV-V1 | PR #961／DEC-101（.tw／.TW 大小寫）。 |
-| XV-OLDUI-FX-REASON | PR #963／DEC-102（舊 UI 外幣錯誤原因句）。 |
-| XV-LINE-VIX-LINE | PR #963／DEC-102（LINE VIX 分級句資料不足不照印）。 |
-| XV-FX-ROW-ACTION | PR #963／DEC-102（外幣列層動作不再給續抱）。 |
-| XV-WATCHLIST-SCOPE | PR #961／DEC-101（觀察清單判不出計入組合層資料不足）。 |
-| P1R-PHASE1-CONTRACT-FREEZE | PR #971／DEC-109/110（Phase 1 SSOT Reset／Contract Freeze）。 |
-| P1R-PHASE4-MARKET | PR #987／DEC-117（Phase 4 市場 reference implementation closed）。 |
-| P1R-ROOT-LEGACY-DOCS | PR #1367（根目錄舊文件已搬 docs/archive/historical）。 |
-| P1R-P4-A8-EXPOSED-TEXT | PR #987／DEC-119（市場頁 P4-4 外露文字修正，QA 複驗通過） |
-| P1R-P4-PRIMARY-LEGEND-MOBILE-FIX | DEC-119／P4-5 |
-| P1R-P4-GATE-YELLOW-ACCEPTED | DEC-120／PR #987（市場頁四項🟡已接受，僅市場頁） |
-| P5-FRESHNESS-LONG-SENTENCES | PR #994／DEC-107／109（P5-3 freshness 改 chip、外露>32字 0 處） |
-| P5-TOOL-MEASURE-APP | PR #994（P5-3 量測工具修正） |
-| P1R-ONEBRAIN-OB0 | PR #986（2e034a69；OneBrain OB-0 架構治理，Provider-neutral，啟用須客戶 Gate） |
-| FUI-FREEZE | PR #995／DEC-122（Final UI Contract Freeze，驗收兩輪 PASS） |
-| FUI-FREEZE-SECOND-AUDIT | DEC-122（Freeze 獨立驗收第二輪 PASS） |
-| NUI2-ARCH-GATE | PR #997／DEC-123（Architecture Gate 核准並凍結） |
-| NUI2-ARCH-SECOND-AUDIT | PR #997（獨立稽核兩輪 PASS） |
-| NUI2-G1-PREVIEW | DEC-123 Q1=A（獨立 Streamlit Cloud Preview） |
-| NUI2-G2-CUTOVER | DEC-123 Q4=A（Cutover 鏈＋rollback＋不得先刪） |
-| NUI2-G3-SYSTEM-ACTION-SUMMARY | DEC-123 Q2=A（新 runtime，實作見 NUI2-AGGREGATOR-IMPL） |
-| NUI2-WIREFRAME-APPROVAL | DEC-123 Q3（四頁線框核准；後由 R7 五頁取代） |
-| NUI2-G4-MERGE-996 | PR #996／#997 |
-| NUI2-GUARD-REGISTRATION | DEC-123／New UI2 Batch 1（c3 guard 登記 src/ui2/） |
-| NUI2-PREVIEW | DEC-123（Batch 1 骨架；Preview App／Secrets／OAuth 見 NUI2-PREVIEW-APP-MANUAL） |
-| NUI2-VM-BOUNDARY | DEC-123（Batch 1：shared/ui2_contract、src/services/ui2、G2／G3／G5 守衛） |
-| NUI2-BATCH1-DONE | DEC-123（New UI2 Batch 1：Guard 登記／VM boundary／Preview 入口） |
-| NUI2-STATE-NOT-PROVIDED-AUDIT | DEC-124（FieldState 五態＋CapabilityState.NOT_PROVIDED 語意邊界） |
-| NUI2-NAV-W1-FIDELITY | DEC-124／New UI2 Batch 2（W-1 手機底部固定四格／桌機左側導覽）；#1277／#1430 量測守衛 |
-| NUI2-PREVIEW-MOBILE-MEASURE | New UI2 Batch 2（FAKE 量測 48/48）；真機量測見 NUI2-ACC-REAL-DEVICE |
-| NUI2-SEMANTIC-CORRECTION-DONE | DEC-124（FieldState 恰五態、Risk Cap 無法判定＝UNDETERMINABLE、守衛） |
-| NUI2-DATA-SHORT-CLASSIFICATION-REVIEW | DEC-124（資料不足歸 Unable to Determine，獨立稽核同意）；Legacy caller 隨 NUI2-REMOVAL-GATE |
-| NUI2-AGGREGATOR-UTD-CLASS | DEC-124／DEC-222（M-A2 Aggregator 已實作 undeterminable 第五類） |
-| NUI2-BATCH2-DONE | New UI2 Batch 2（W-1 導覽／三軸呈現／viewport 量測；DEC-124 後） |
-| MKT-RB-DONE | DEC-125（Research Baseline 落盤，獨立複驗 PASS with fixes） |
-| NUI2-BATCH3-DONE | New UI2 Batch 3（市場今日結論／標的雙模式／我的帳戶 skeleton；DEC-081 Q2-1、DEC-117 Q6） |
-| NUI2-PREVIEW-CONTROL-AXES | DEC-128（Preview 控制移至 ?ui2_dev=1 開發面，預設道 0 個） |
-| NUI2-MAIN-RISK-NAV-MARGIN | DEC-127 項 3（手機導覽餘裕 2.5px→42px） |
-| NUI2-REALFEED-A-DONE | New UI2 REAL-FEED A 批（A1 mapping／A2 real_feed／A3 shadow acceptance；僅接台股加權指數與市場位階） |
-| NUI2-REALFEED-ERROR-SCRUB | New UI2 REAL-FEED QA 必修 2（畫面只顯示例外型別名＋固定句，原文只 log） |
-| UI correction P1 | DEC-128／DEC-130（工程字樣／題號／Preview 控制移至開發面） |
-| NUI2-P1-ERROR-TYPE-NAMES | New UI2 UI Correction P1 QA 修正（錯誤句改固定句） |
-| NUI2-P1-REAL-LOOKUP-SUMMARY-DUP | PR #1288（標的頁即時查一檔冷態不再重畫查詢摘要） |
+| PR #910 | PR #910（Data Health 批 A＋批 1'＋冷啟動修正）已合併（merge 066f461e，QA-7 判可合併，head 9714d0b3 CI Fast＋Slow 綠）。 |
+| Data Health 批 A／批 1' | Data Health 批 A／批 1' 隨 PR #910 合併（066f461e）結案，main CI run 39995254045 success。 |
+| DR-2026-10-15-1 | 客戶裁示：第一個 correctness Batch 先做 AUD-C3 推播行動一致性（只重用 suggest_action、不新增公式），已落盤為 DEC-045（docs/DECISIONS.md）。 |
+| DR-2026-10-15-2 | 客戶裁示：不接受 N/8 門檻，AUD-C6／C7 先做 semantics audit，Required Core 缺失才無法判定，已落盤為 DEC-046（docs/DECISIONS.md）。 |
+| DR-2026-10-15-3 | 客戶裁示：AUD-C4 季財報累計值先拆單季再算趨勢，多語意時再停下送裁示，已落盤為 DEC-047（docs/DECISIONS.md）。 |
+| DR-2026-10-15-4 | 客戶裁示：formal Backlog 與 HANDOFF 分離，未完成事項放 BACKLOG，已落盤為 DEC-011（docs/DECISIONS.md）。 |
+| DR-2026-10-16-1 | 客戶裁示（Q1）：Required Core＝VIX／PMI 當期／PMI 前月／外資期貨＋MA5，Core 缺則無法判定（實作 #860），已落盤為 DEC-048（docs/DECISIONS.md）。 |
+| DR-2026-10-16-2 | 客戶裁示（Q2）：M1B−M2 自 System Risk Cap 正式計分停用（實作 #860 ef7cf41c），已落盤為 DEC-049（docs/DECISIONS.md）。 |
+| DR-2026-10-16-3 | 客戶裁示（Q3）：revenue_yoy 改單季對去年同季單季（實作 #859，凍結 picks 不改寫），已落盤為 DEC-050（docs/DECISIONS.md）。 |
+| DR-2026-10-16-4 | 客戶裁示：Risk Cap 卡面直接揭露 Optional 資料完整性、不寫「上限可能偏寬」（實作 #862），已落盤為 DEC-051（docs/DECISIONS.md）。 |
+| DR-2026-10-16-5 | 客戶裁示：新 UI 改用獨立 Risk Cap 狀態檔、舊 UI 原檔不改（實作 #862 fa26914b），已落盤為 DEC-052（docs/DECISIONS.md）。 |
+| DR-2026-10-16-6 | 客戶裁示（CV1-DR-01）：解除「全站不得給直接買賣建議」之全面禁止，改允許有證據的方向性 Action，已落盤為 DEC-054（docs/DECISIONS.md）。 |
+| DR-2026-10-16-7 | 客戶裁示（CV1-FU-01）：S1-6 合規指南與 AI_QA_DISCLOSURE 對齊 DEC-054（實作 PR #866），已落盤為 DEC-055（docs/DECISIONS.md）。 |
+| DR-2026-10-17-1 | 客戶裁示：新 UI 長期方向為「投資決策 OS／Investment Inbox」（僅方向，非實作授權），已落盤為 DEC-056（docs/DECISIONS.md）。 |
+| DR-2026-10-17-2 | 客戶裁示：指派建立 vNext Product Blueprint（VN-00），只設計不施工，已落盤為 DEC-057（docs/DECISIONS.md）。 |
+| DR-2026-10-17-3 | 客戶裁示：授權 BP-ERR-01 第 4 輪最小必要文件修正（已結案 PR #869），已落盤為 DEC-058（docs/DECISIONS.md）。 |
+| DR-2026-10-17-4 | 客戶裁示：永久治理 Minimum Sufficient Effort、Effort 雙向主動提醒、靜默自主巡航，已落盤為 DEC-059（docs/DECISIONS.md）。 |
+| DR-2026-10-17-5 | 客戶裁示（CV1-DR-10）：完整證據留 PR、一般完成回報 ≤5 行、需裁示時只留裁示所需資訊，已落盤為 DEC-060（docs/DECISIONS.md）。 |
+| DR-2026-10-18-1 | 客戶裁示：每個完整階段邊界強制內部 Effort Check（含 High→Medium／Low 主動降級提醒），已落盤為 DEC-061（docs/DECISIONS.md）。 |
+| DR-2026-10-18-3 | 客戶裁示：VN1-Q1～Q5 = B／B／A／A／A，vNext 1.0 分安全小批次執行，已落盤為 DEC-062（docs/DECISIONS.md）。 |
+| DR-2026-10-19-1 | 客戶裁示：1.0-B2 第 3 輪小修授權（Sheet 只信任 session 設定值，不得再進第四輪），已落盤為 DEC-062 附註（docs/DECISIONS.md）。 |
+| DR-2026-10-19-2 | 客戶裁示：VN1-STORE 保存位置採系統專用 Google Sheet，只核准方向與最小 PoC（PoC 已合併 #882），已落盤為 DEC-063／DEC-064（docs/DECISIONS.md）。 |
+| DR-2026-10-20-1 | 客戶裁示：VN1-STORE 權限測試一次性例外 secret，P1／P2／R1～R5 全 PASS 且已清理，已落盤為 DEC-065（docs/DECISIONS.md）。 |
+| DR-2026-10-20-2 | 客戶裁示：VN1-STORE Production Wiring 批（寫入仍 OFF），已由 PR #890 合併，已落盤為 DEC-064（docs/DECISIONS.md）。 |
+| DR-2026-10-20-3 | 客戶裁示：VN1-STORE Production Gate（一次性旗標、先 dry-run、Environment＋WIF 先行），已落盤為 DEC-066（docs/DECISIONS.md）。 |
+| DR-2026-10-22-1 | 客戶裁示：GitHub 為跨 AI 長期專案記憶 SSOT，五檔分工與 Context Loss Check，已落盤為 DEC-068（docs/DECISIONS.md）。 |
+| DR-2026-10-22-2 | 客戶裁示：客戶回報一律使用繁體中文，已落盤為 DEC-069（docs/DECISIONS.md）。 |
+| DR-2026-10-22-3 | 客戶裁示：Risk Cap 每日代表時點採盤後版；Yahoo 缺 ^TWII 必要 K 棒 Fail-Stop，已落盤為 DEC-070（docs/DECISIONS.md）。 |
+| DR-2026-10-22-4 | 客戶裁示：新 UI 視覺方向維持、主頁以大盤／市場趨勢為核心、導航後續改名，已落盤為 DEC-071（docs/DECISIONS.md）。 |
+| DR-2026-10-23-1 | 客戶裁示：產品方向「底層能力完整、前台流程極簡」，主流程暫定大盤／標的／行動／持股，已落盤為 DEC-072（docs/DECISIONS.md）。 |
+| DR-2026-10-23-2 | 客戶裁示：模型／Effort 不得固定（Gate 見 PROJECT_RULES 第 18 節）；代理廣度不得計分（Breadth Gate B），已落盤為 DEC-073／DEC-074（docs/DECISIONS.md）。 |
+| DR-2026-10-23-3 | 客戶裁示：D-1 位階一併顯示未評估，指派 Data Health 批 A 與批 1'（已由 #910 合併），已落盤為 DEC-075（docs/DECISIONS.md）。 |
+| DR-2026-10-23-4 | 客戶裁示：Freeze 指示——五個 SSOT 落盤、Freeze 期間禁止新 Batch 與不可逆清理，已落盤為 DEC-076（docs/DECISIONS.md）。 |
+| DR-2026-10-24-1 | 客戶裁示：Data Health 批 2 採方案 C 拆批，C1 指派（已由 #913 合併），已落盤為 DEC-077（docs/DECISIONS.md）。 |
+| DR-2026-10-24-2 | 客戶裁示：資料身分／計分契約採方案 2，BIAS240 估算與 PCR 法人估算不計分，C2 拆 C2a／C2b，已落盤為 DEC-080（docs/DECISIONS.md）。 |
+| DR-2026-10-25-1 | 客戶裁示：📊 大盤頁接替今天頁大盤功能、舊今天頁驗收前不得刪，並要求互動控制完整性，已落盤為 DEC-081（docs/DECISIONS.md）。 |
+| DR-2026-11-02-1 | 客戶裁示：先做 docs-only Final UI Contract Freeze，不開始 Stage A，已落盤為 DEC-122（docs/DECISIONS.md）。 |
+| DR-2026-11-02-2 | 客戶裁示：Freeze Q1～Q3 皆選 A，Final UI Contract Freeze 正式完成，已落盤為 DEC-117／DEC-120／DEC-122（docs/DECISIONS.md）。 |
+| DR-2026-11-02-3 | 客戶裁示：停止原 Stage A 路線，改走 New UI2 Greenfield Presentation Layer，已落盤為 DEC-123（docs/DECISIONS.md）。 |
+| DR-2026-11-02-4 | 客戶裁示：New UI2 Architecture Gate Q1～Q4 核准，#996 可合併，已落盤為 DEC-123（docs/DECISIONS.md）。 |
+| PQ-C4-1 | revenue_yoy 定義已裁示為單季對單季（DEC-050），實作於 PR #859。 |
+| PQ-C6-1 | 是否設 Required Core 已裁示：設，成員 VIX／PMI 當期／PMI 前月／外資期貨＋MA5（DEC-048，PR #860）。 |
+| PQ-C6-2 | Core 缺失處置已裁示：無法判定，可沿用 7 天內快照，不得放寬風控（DEC-048，PR #860）。 |
+| PQ-C7-1 | M1B−M2 腿已裁示於 Risk Cap 計分停用（DEC-049），PR #860 實作。 |
+| PQ-C6-3 | Risk Cap 卡面揭露未評估 Optional 項已裁示（DEC-051），PR #862 fa26914b 實作。 |
+| VN1-Q1～Q5-GATE總表 | VN1 五題總表已全數裁示（DEC-062，2026-10-18）；Q4 保存方式另走 VN1-STORE（DEC-063）。 |
+| C2-GATE-三項裁示總表 | PROXY-SEMANTICS 方案 2、C2 拆 C2a／C2b、CV1-DR-11 已由 DEC-080 裁示（2026-10-24），C1 已併 #913。 |
+| FUI-Q1-RISKCAP-GATE | Risk Cap 曝險分母閘門客戶裁示 A：Freeze 只定規則形狀，目前曝險不可得則顯示無法判定，數值啟用另開 Gate（DEC-122）。 |
+| FUI-Q2-ACTION-VOCAB | 持股動作詞彙客戶裁示 A：沿用既有分支原名，無動作顯示「今日無需調整」，減碼 1/2／全出不產生（DEC-122）。 |
+| FUI-Q3-MARKET-MOBILE | 市場頁手機第一屏客戶裁示 A：「是否行動」進第一屏並正式取代 DEC-117 Q1／DEC-118 手機排法（DEC-122）。 |
+| NUI2-G1-PREVIEW | New UI2 預覽方式客戶裁示 A：獨立入口 app_ui2.py＋獨立 Streamlit Cloud Preview，正式站不動（DEC-123 Q1）。 |
+| NUI2-G2-CUTOVER | New UI2 正式切換客戶裁示 A：四頁逐頁預覽驗收後一次切預設、Old UI 留 ?legacy=1、回滾一行（DEC-123 Q4）。 |
+| NUI2-G3-SYSTEM-ACTION-SUMMARY | System Action Aggregator 客戶裁示 A′（屬新 runtime，只凍結 interface，實作另經 Gate）（DEC-123 Q2）。 |
+| NUI2-WIREFRAME-APPROVAL | New UI2 四頁線框（W-4、W-5、W-9、W-10、W-11）客戶核准（DEC-123 Q3）。 |
+| NUI2-G4-MERGE-996 | 客戶裁示 PR #996 可合併（DEC-123）；#996 已合併。 |
+| CV1-DR-01 | 合規母法與 Action Layer 衝突已裁示結案（DEC-054），治理 PR #865 f91dfb56 已合併。 |
+| CV1-DR-04 | PROCESS.md 與登記本讀序已調和（PR #1338，現行 PROJECT_RULES 第 36 節）；merge 後同步義務依第 10 節。 |
+| CV1-DR-10 | 回報格式張力已裁示結案（DEC-060），隨 #870 7b803b4f 合併，CLAUDE.md／PROCESS.md／PROJECT_RULES 已同步。 |
+| CV1-DR-11 | 代理值計分規則衝突已由 DEC-080 裁示結案（資料身分採方案 2）。 |
+| CV1-DR-12 | 固定 3 欄網格衝突已裁示（DEC-117 Q1=B）：市場頁桌機 3 核心 tile、手機 2＋1。 |
+| CV1-FU-01 | S1-6 合規指南與 AI_QA_DISCLOSURE 已對齊 DEC-054（DEC-055），PR #866 2647a0fd 已合併。 |
+| SEC-1 | 持股／觀察清單讀取快取改依使用者分離，PR #870（7b803b4f）已合併，main CI 綠。 |
+| SEC-2 | Google 登入 OAuth state 防偽造已修，PR #877（a9ba83c1）已合併，依 DEC-062 Q2=B。 |
+| SEC-3 | 匿名訪客不得經 Service Account 讀私人 Sheet，PR #877 已合併，依 DEC-062 Q3=A。 |
+| UIA-01 | 今天頁部分指標有值時不再顯示全綠，PR #872（c41ee3fb）已合併。 |
+| UIA-02 | 憑什麼頁資料源回 0 列不再顯示運作中，PR #872 已合併；未處理部分另列 UIA-FU-2／3。 |
+| UIA-07 | 今天頁更新失敗不再顯示為尚未載入，PR #872 已合併。 |
+| BP-ERR-01 | Blueprint §8.9 分母與 §29.3 自查句已修，PR #869（15bc173e）已合併，依 DEC-058。 |
+| BP-DR-04 | 保持登入裁示 Q2=B（DEC-062）；實作與驗證依 VN1-Q2／B2-FU-1。 |
+| BP-DR-06 | 匿名不經 Service Account 讀私人 Sheet 已裁示 Q3=A（DEC-062），SEC-3 已實作（PR #877）。 |
+| BP-DR-13 | 「和上次比」裁示 Q4=A（DEC-062）；保存方式依 DEC-063 與 VN1-STORE。 |
+| BP-DR-17 | 新舊 UI 兩入口、不設 production 預設裁示 Q1=B（DEC-062），切換依 DEC-123 Q4。 |
+| BP-DR-18 | SEC-2 防偽造採伺服器端短期儲存，附帶同意已裁示（DEC-062 Q2），實作 PR #877。 |
+| BP-DR-19 | 部分資料時燈色與「資料正常」定義已裁示 Q5=A（DEC-062），代理值不計分、正常綁 Required Core。 |
+| VN1-Q1 | 1.0 送審範圍已裁示 B：先核准 1.0 重點線框，持股四組分組延後（DEC-062）。 |
+| VN1-Q2 | 保持登入已裁示 B（DEC-062）；SEC-2 與 1.0-B2 程式已合併（PR #877／#879）。 |
+| VN1-Q3 | 匿名不得讀持股已裁示 A（DEC-062），SEC-3 已實作（PR #877）。 |
+| VN1-Q4 | 「和上次比」裁示 A，過渡採 B；保存方式另走 DEC-063／VN1-STORE，repo 追蹤檔未核准（DEC-062）。 |
+| VN1-Q5 | 資料不齊顯示規則已裁示 A：代理值不計分、停用明示、無來源不得宣稱通過（DEC-062）。 |
+| VN1-PG-ENV | 客戶已建立 GitHub Environment production-risk-cap（2026-10-21，DEC-066 C Step 1，設定與規格 8.11 一致）。 |
+| VN1-PG-WIRE | production_write job 已掛 environment: production-risk-cap 並同步守衛測試（PR #894，DEC-066 C Step 2）。 |
+| VN1-PG-WIF | WIF 條件已加 environment／event_name，反向驗證 run 39589906182 預期失敗 PASS（2026-10-21，DEC-066 C Step 3）。 |
+| VN1-PG-L-TWII-DROPNA-LOG | ^TWII dropna 丟筆數 log 已補，隨 DH-C1-NA-DROP-LOG 由 PR #913（37cf87e6）合併。 |
+| DH-EXPORT-LABEL | 出口燈名改「台灣出口金額 YoY（海關）」、教學來源鏈更正，PR #910／DEC-075 已合併。 |
+| DH-BREADTH-COPY-NOPROXY | 新 UI 廣度未評估文案依代理值是否被擋下二選一，PR #910 已合併（QA-4 S-1）。 |
+| DH-FT-SCHEMA-ASOF | 前進式驗證 per-leg as_of 以純新增四欄落地，schema 維持 3（PR #913，DEC-077 C1）。 |
+| DH-C1-NA-DROP-LOG | 缺值清理（dropna）筆數記錄已完成，PR #913（merge 37cf87e6）合併，DEC-077 C1。 |
+| DH-C1-PCR-SRC | PCR 每日來源類型標記已完成（只記錄不改計分），PR #913／DEC-077 C1。 |
+| DH-C1-FWD-LEG-ASOF | 前進式驗證帳本 per-leg as_of 欄已新增，既有語意不變，PR #913／DEC-077 C1。 |
+| C2a | C2a 資料身分×新鮮度契約層與 Risk Cap 觀測欄已完成（PR #918 契約層、PR #920 接線），零投資輸出變更，DEC-080。 |
+| PROXY-SEMANTICS | BIAS240、PCR、台灣 PMI 資料契約採方案 2（provenance 與 freshness 分開），DEC-080；計分面併 C2b。 |
+| 研究發現5-schema預告註解 | schema version 預告註解衝突已處理（預告註解加刪除線），隨 PR #913（37cf87e6）合併。 |
+| UIX-ME-SHEET-SSOT | 👤 我的 P1 完成單一 Sheet 綁定流程（綁定、Drive 清單、切換、重新讀取），PR #927／DEC-083。 |
+| UIX-HOLD-DEADEND | 持股頁缺 Sheet 時指路改為「👤 我的」，dead-end 大部分消除，PR #927／DEC-083。 |
+| DEC092-STRATEGY-CLASS-CONTRACT | 策略分類唯讀契約（portfolio_id＋symbol→存股／資本利得／未分類）已完成，PR #955／DEC-092 Q1、DEC-096。 |
+| DEC092-DECISION-DIGEST-CONTRACT | AB-0 Decision Digest 純 L0 契約與測試已完成，PR #949／DEC-093。 |
+| AB1-RULE-ID-ALLOWLIST | rule_id 權威允許名單、Q4 優先序與 text 逐字比對已入 main，隨 AB-1 PR #951／DEC-093。 |
+| AB-PORTFOLIO-ID-SEQUENCING | portfolio_id 來源已定（pfv1-＋sha256 前 20 hex）並合併，PR #955／DEC-096。 |
+| AB1-BUILDER | AB-1 Digest Builder 已完成，PR #951（main 6a4c0628）合併，DEC-094；production 在 AB-4r 接線前不可達。 |
+| AB2A-GROUNDING-VALIDATOR | AB-2a Grounding／Validator（G1～G6）與四態降級已完成，PR #953（main 5c9b2750）／DEC-095，無 production caller。 |
+| NAV1-DEC097-REQS | NAV-1 手機底部四按鈕與舊 UI 預設隱藏已合併，PR #957（main 5ff860b3）／DEC-097、DEC-099。 |
+| BUG-SHEET-PUBLINK | Sheet 發布連結與字面值 e 一律拒絕，新增 shared/sheet_id.py 單一 parser，PR #926。 |
+| BUG-SHEET-READWRITE | 讀取路徑不再建分頁／寫表頭，forward_test_picks 讀取零寫入，PR #926／DEC-083。 |
+| UIX-ME-DEADENDS | 新版模式 dead-end D1、D7、D8、D12 已關，D2～D6 改指路句，PR #927／DEC-083。 |
+| SHEET-SAFETY-B4-SINGLE-WRITER | Sheet 綁定收斂為單一寫入契約（apply／clear／restore_from_query），登出清綁定，PR #926／DEC-083 B4。 |
+| SHEET-SAFETY-B5-CACHE | 重新讀取只失效本人×active Sheet（read_gen 世代鍵、不呼叫 .clear()），PR #926／#927／DEC-083 B5。 |
+| ME-P1 | 👤 我的 P1（page_me、me_account_service、共用登出）已完成，PR #927（squash ab705fbf）／DEC-083。 |
+| CROSS-VIEW-DATA-CONSISTENCY-AUDIT | Cross-View 稽核完成（報告 NEWUI_D25_XVIEW_AUDIT），安全小修已合併 PR #959，DEC-100；後續見 XV-*。 |
+| XV-H3 | 外幣持股先排除並標紅、不與 TWD 直加，PR #961（main 2e97482c）／DEC-101；換算定義見 FX-CANONICAL-GATE。 |
+| XV-H1-EXT | 資料不足、抓取失敗不再說續抱，改事實句，PR #961／DEC-101。 |
+| XV-ASOF | 新四頁現價顯示 as_of／來源／stale 標示，PR #963（main 6bdd9af6）／DEC-102，線框 Q1～Q3 核准。 |
+| XV-M1 | macro_core 成功快取新增 clear_module_caches 清除路徑，PR #961／DEC-101。 |
+| XV-C05 | AB-4r／Digest 鍵大小寫不一致已修，PR #961／DEC-101；接線前必修項已完成。 |
+| XV-H2-EXT | 強制刷新說明與清除範圍對齊（只清成功快取、不清退避表），PR #961／DEC-101。 |
+| XV-V1 | etf_fetch／health_inspector 的 .tw→.TW 後綴改大小寫不敏感，PR #961／DEC-101。 |
+| XV-OLDUI-FX-REASON | 舊 UI 外幣持股錯誤原因句已改，PR #963／DEC-102（legacy 最小改動）。 |
+| XV-LINE-VIX-LINE | LINE VIX 分級句在持股資料不足時不再照印行動句，PR #963／DEC-102。 |
+| XV-FX-ROW-ACTION | 外幣個股列層不再給續抱，加註停利未判：外幣，PR #963／DEC-102。 |
+| XV-WATCHLIST-SCOPE | 觀察清單判不出時計入組合層資料不足，PR #961（9c26106d）／DEC-101。 |
+| P1R-PHASE1-CONTRACT-FREEZE | Phase 1 契約凍結（SSOT Reset）完成，PR #971（squash 3bbdaf0f）／DEC-109／DEC-110，0 產品程式變更。 |
+| P1R-PHASE4-MARKET | 📊 市場頁 reference implementation 與 Visual Fidelity Gate 完成，PR #984／#985／#987（f42ce0e6）／DEC-117。 |
+| P1R-ROOT-LEGACY-DOCS | 根目錄舊文件（HANDOFF_2026-08-15、PLAN_T1_T2、PLAN_T4、BATCH_A_DELIVERY）已搬至 docs/archive/historical，PR #1367。 |
+| P1R-P4-A8-EXPOSED-TEXT | 市場頁外露 >32 字文字已縮短（loaded 態 0 塊），守衛 test_p4_4_market_exposed_text，PR #987／DEC-119。 |
+| P1R-P4-PRIMARY-LEGEND-MOBILE-FIX | 手機圖 A 圖例改自訂圖表完整呈現 5 項，P4-5 closed，DEC-119／PR #987。 |
+| P1R-P4-GATE-YELLOW-ACCEPTED | 市場頁 A2／A4／A10／A11 四項 🟡 客戶接受為已知合理偏離，Gate PASS，DEC-120／PR #987。 |
+| P5-FRESHNESS-LONG-SENTENCES | freshness 整句改 chip、PICK_NOTE 縮句、外露 >32 字 0 處，PR #994（P5-3）／DEC-107／109。 |
+| P5-TOOL-MEASURE-APP | measure_app.js 修正（先展開選股條件再按開始選股），PR #994（P5-3）。 |
+| P1R-ONEBRAIN-OB0 | OneBrain OB-0 架構治理（Provider-neutral、未啟用 production Claude API）已合併，PR #986（2e034a69）。 |
+| FUI-FREEZE | Final UI Contract Freeze（docs-only）完成：PR #995／#996 合併，客戶拍板 Q1～Q3=A，獨立驗收兩輪 PASS，DEC-122。 |
+| FUI-FREEZE-SECOND-AUDIT | Freeze 獨立驗收兩輪完成（第一輪 PASS with fixes、第二輪 PASS），DEC-122；單組驗收已揭露。 |
+| NUI2-ARCH-GATE | New UI2 Architecture Gate 經客戶核准並以 PR #997 合併凍結，DEC-123。 |
+| NUI2-ARCH-SECOND-AUDIT | New UI2 Architecture Gate 獨立稽核兩輪完成（PASS with fixes→PASS），PR #997／DEC-123。 |
+| NUI2-GUARD-REGISTRATION | c3 登記 src/ui2/ 與 app_ui2.py 入 _SCAN_FILES 並有 G2／G4／G9／G10 守衛，test_ui2_guards.py 等已在 main（DEC-123，PR #998）。 |
+| NUI2-VM-BOUNDARY | L0 shared/ui2_contract、L3 src/services/ui2 VM 骨架與 G2／G3／G5 守衛已落地，PR #998 merged（DEC-123）；Aggregator 另見 DEC-222。 |
+| NUI2-BATCH1-DONE | Batch 1 三項（守衛登記／VM 邊界／Preview 入口）已隨 PR #998 merged；app_ui2.py 與 test_ui2_registration_and_boot.py 在 main（DEC-123）。 |
+| NUI2-STATE-NOT-PROVIDED-AUDIT | 客戶 DEC-124 推翻兩項暫定歸類，採選項 A（FieldState 恰五態、CapabilityState.NOT_PROVIDED 獨立軸），PR #999 merged。 |
+| NUI2-NAV-W1-FIDELITY | W-1 手機底部固定四格／桌機左側導覽已於 Batch 2 實作（PR #1000 merged；DEC-124）；#1277／#1430 量測守衛已併。 |
+| NUI2-SEMANTIC-CORRECTION-DONE | DEC-124 三項（FieldState 五態、Risk Cap 無法判定＝UNDETERMINABLE、守衛）已實作，PR #999 merged。 |
+| NUI2-AGGREGATOR-UTD-CLASS | Aggregator 第五類 undeterminable 與 undeterminable_n 已實作（M-A2，DEC-124／DEC-222；system_action_aggregator.py 在 main）。 |
+| NUI2-BATCH2-DONE | Batch 2（W-1 導覽保真／三軸共用元件／viewport 量測）純 presentation，PR #1000 merged（DEC-124 後）。 |
+| MKT-RB-DONE | Research Baseline 與 PROJECT_RULES 第 28 節等 docs 落盤，獨立複驗 PASS with fixes（2026-11-03，DEC-125）。 |
+| NUI2-BATCH3-DONE | Batch 3（今日結論／標的雙模式／我的三態，全 FAKE）PR #1001 merged，客戶 DEC-127「#1001 整體接受」。 |
+| NUI2-REALFEED-A-DONE | REAL-FEED A 批（A1 mapping／A2 real_feed.py＋real_canonical／A3 tests/test_ui2_real_feed.py）已在 main，僅接台股加權指數與市場位階。 |
+| NUI2-REALFEED-ERROR-SCRUB | real feed 錯誤畫面只顯示例外型別名＋固定句、原文只 log，植入 token 測試證明不外洩（兩組獨立 QA 必修 2）。 |
+| UI correction P1 | P1 工程字樣改人話、題號鷹架移除、Preview 控制移至 ?ui2_dev=1 已完成，依 DEC-128／DEC-130（T_new_2／T_new_5 守衛畢業）。 |
+| NUI2-P1-ERROR-TYPE-NAMES | 紅色 Unavailable 錯誤句改固定句、型別名只留 snapshot 錯誤代碼與 log，ENGINEERING_VOCAB 掃描加 Error／Exception 規則（P1 QA 修，2026-11-03）。 |
+| NUI2-P1-REAL-LOOKUP-SUMMARY-DUP | 🎯 即時查一檔冷態不再重畫查詢摘要，PR #1288 merged（方案 A）。 |
 | NUI2-DATA-HEALTH-SYMBOLS-CONFIRM | DEC-130（Level 1 符號有條件同意，兩軸分離） |
-| NUI2-PREVIEW-DEV-SURFACE | DEC-130（Preview 控制移至 ?ui2_dev=1，不得與 auth state 混用） |
 | NUI2-AUDIT-SURFACE-CONFIRM | DEC-130（稽核面預設收合） |
-| T-new-2 | DEC-128／P1（T_new_2 畢業轉綠） |
-| T-new-5 | DEC-128／P1（T_new_5 畢業轉綠） |
-| -  NUI2-VISUAL-BATCH | NUI2-VISUAL-BATCH1 chip 對比／💼 重排：DEC-138（tests/test_ui2_chip_contrast.py，明亮＋暗色 ≥4.5:1） |
-| -  NUI2-VISUAL-BATCH | NUI2-VISUAL-BATCH1 獨立 QA 0 FAIL：DEC-138 |
-| P0-FWD-STORE-FAILCLO | P0-FWD-STORE-FAILCLOSED：PR #1041（macro_fwd_test_store LedgerReadError，fail-closed） |
-| P0-FWD-STORE-ATOMIC- | P0-FWD-STORE-ATOMIC-WRITE：PR #1042（原子寫入）＋#1043（孤兒 tmp 不入資料 PR）＋#1049（精確比對） |
-| NUI2-TOPNAV｜五頁頂部導覽 B | 五頁頂部兩列導覽：PR #1055／DEC-146 |
-| L1825 | NUI2-DATA-1054-REVIEW：#1054 稽核；D2 #1060、D1 #1063、D3 #1064／#1067 已併 |
-| NUI2-DATA-1054-REVIEW | D1 板塊資金潮汐新鮮度改取觀測日：PR #1063 |
-| NUI2-DATA-1054-REVIEW | D3 B1 空抓取三態 NO_NEW_DATA／FETCH_FAILED／UNDETERMINED：PR #1064（DEC-148） |
-| NUI2-DATA-1054-REVIEW | D3 B2 三態消費端一致：PR #1067 |
-| C4 Batch A 月份契約    已 | C4 Batch A 月份資料契約：PR #1075 |
-| C4 Batch B 評分修復    已 | C4 Batch B 月營收 YoY 依月份契約評分：PR #1076（DEC-151） |
-| C4-D（下一批）    open；可安 | C4-D 月份鍵 plumbing：PR #1077（DEC-152） |
-| B. C4-D（plumbing）狀態 | C4-D plumbing：PR #1077 |
-| -  Decision Gate 候選｜ | C4 未驗證月份鍵不得 STEADY/STRONG：PR #1079（DEC-153） |
-| NUI2-DEC153｜2026-11- | DEC-153（FinMind B／缺貨缺值 B／未驗證年月鍵 C4 B） |
-| C4 月份鍵未驗證上限   open， | C4 未驗證月份鍵上限 5 分：PR #1079 |
-| Batch B｜C4 未驗證月份鍵上限（ | C4-E 未驗證月份鍵上限：PR #1079（DEC-154 保留 5 分） |
-| NUI2-DEC154｜2026-11- | DEC-154（C4 保留 5 分、FinMind 探針 B、缺貨 G1 診斷先行、G2/G3 未核准） |
-| C4 未驗證月份鍵 5 分    方向已 | C4 5 分：PR #1079 |
-| 缺貨缺值 G1    已核准診斷先行；實 | 缺貨 G1 資料資格顯示：PR #1083 |
-| G1 缺貨資料資格顯示    已合併 | 缺貨 G1：PR #1083（排名逐位元不變）；餘 G2/G3 見行1791 |
-| UNDETERMINED | #1088 資料 PR 合併(main da97d193；QA 解碼 parquet)：DEC-155 |
-| NUI2-MARKET-ORDER-B | 市場頁順序 日K→指標卡→OneBrain：PR #1109（DEC-157） |
-| ISSUE1110-SEC-LEGACY-PARTIAL-KEY-MASK | 舊 UI 診斷頁／側欄 Secret 部分遮罩移除：PR #1114（D6，非作者資安 QA PASS） |
-| - 📌  2026-11-11｜Issu | Digest P-4 S7/S8 headless 組裝＋省略揭露側車：PR #1128（DEC-159；第四輪獨立 QA PASS，無 production caller） |
-| TEST-DATE-DEP-1 | #1128 已併(main 720ccbed)，第四輪獨立 QA PASS |
-| G-F1 已裁 | DEC-161（G-F1 方案 A；Issue #1132） |
-| Issue #1134 DEC-162 | DEC-162 |
-| Issue #1136 DEC-163 | DEC-163（文字線框；G-1～G-10 以 DEC-164 為準） |
-| Issue #1138 雙線結果 | Issue #1138／tests-only |
-| a. close≤0 | PR #1141（C1） |
-| b. stale_text 負數 | PR #1141（C2） |
-| d. Digest 詞彙白名單 | PR #1146（A2） |
-| f. no_stamp 原因誤記 | PR #1196 |
-| f 補註 #1196 | PR #1196 |
-| Issue #1140 三批 | DEC-164；PR #1141／#1142 |
-| 批1 #1141 | PR #1141 |
-| 批2 #1142 | PR #1142 |
-| 批3 docs | DEC-164 |
-| I1140-MARGIN-SOURCE-TEXT | PR #1213／DEC-193（融資來源字樣中性措辭） |
-| I1140-DIGEST-A2-IMPL | PR #1146／DEC-165、DEC-166 |
-| Issue #1144 DEC-165 | DEC-165 |
-| I1144-A2-IMPL | PR #1146 |
-| I1144-UI2-PREGATE | PR #1147／DEC-166；#1148／DEC-167 |
-| DG-DIGEST-A2 | DEC-165（已關閉；實作 PR #1146） |
-| Issue #1144 結果 DEC-166 | DEC-166 |
-| I1144-A2-IMPL 結果 | PR #1146 |
-| I1144-UI2-PREGATE 結果 | PR #1147 |
-| #1144 後續 DEC-167 | DEC-167 |
-| UI2-PREGATE-SUPPLEMENT | PR #1148 |
-| #1144 後續 DEC-168 | DEC-168 |
-| B8-NAS-RELAY-PROBE | PR #1149 |
-| #1144 後續 DEC-169 | DEC-169 |
-| COV-POP-LICENSE-EVIDENCE | PR #1149 |
-| #1144 後續 DEC-170 | DEC-170 |
-| I1144-CI-ENV-FIX | PR #1150／#1151 |
-| #1144 後續 DEC-171 | DEC-171 |
-| I1144-PUBLIC-DATA-AUDIT | PR #1152 |
-| 文件重整 3C 收尾 DEC-173 | DEC-173；PR #1153～#1163 |
-| REORG3C-DEC092-L309-MOVE | PR #1164 |
-| REORG3C-SEC3-HEADER | PR #1163 |
-| Batch 1 收尾 DEC-174 | DEC-174；PR #1165 |
-| DEC174-GG1-MARGIN-WORD-GUARD | PR #1213／DEC-193 |
-| DEC174-DATA-PR-1124-1126-DISPOSITION | 客戶方案 B：2026-11-15 #1124～#1126 Close without merge（非資料品質 PASS）；DEC-183 |
-| DEC174-B1-INDEP-QA | PR #1169（獨立複驗文件） |
-| DEC-175 工作優先序 | DEC-175 |
-| DEC175-DATA-PR-PIT-READONLY | PR #1169／#1172（唯讀 PIT／cron 調查） |
-| DEC-176 結果同步 Batch 3 | DEC-176；PR #1169～#1174 |
-| DEC176-BATCH-RESULT | PR #1169～#1173 |
-| DEC176-DATA-PR-EVIDENCE-DECISIONS | DEC-176(a)／DEC-181／DEC-183；#1124～#1126 於 2026-11-15 close without merge |
-| DEC176-FRESHNESS-WIREFRAME-PICK | DEC-177／DEC-190（方案 C＋Q1=A＋D-5） |
-| DEC176-INDEP-REVERIFY-DONE | PR #1169 |
-| DEC-177 登記 | DEC-177 |
-| DEC177-SHOWN-FOLDS-QUESTION | DEC-209／PR #1234 |
-| DEC-177 實作前調查 | DEC-177；PR #1177 |
-| 註記 SHOWN-FOLDS | DEC-209 |
-| DEC-178 登記 | DEC-178 |
-| DEC178-AGENTS-BATCH-A | PR #1177／#1178／#1179 |
-| DEC178-QUALITY-BATCH-1 | PR #1181 |
-| DEC178-QUALITY-BATCH-2 | PR #1183 |
-| DEC178-QUALITY-BATCH-3 | PR #1185（殘留見 2613、2623、2624） |
-| DEC178-PUSH-CI-C56AFD45 | main push CI run 43350471209 success |
-| Quality Batch 1 完成同步 | PR #1181／#1182 |
-| QB1 ① 稽核 | PR #1181 |
-| QB1 ② DoR／DoD | PR #1181（PR 範本無機械強制，純文件慣例） |
-| QB1 ③ 五頁矩陣 | PR #1181（索引矩陣；Production 完成 0 欄位） |
-| Quality Batch 2 完成同步 | PR #1183 |
-| QB2 ④ E2E／Golden | PR #1183（離線契約，非 Production E2E） |
-| QB2 ⑤ PR Impact Check | PR #1183（純文件慣例，無機械強制） |
-| QB2 ⑥ Production 健康度五軸 | PR #1183（時點快照 2026-11-13，已過期） |
-| Quality Batch 3 完成同步 | PR #1185／#1186 |
-| QB3 ⑨ 零記憶接手 | PR #1185（PASS 附限制） |
-| 20261113｜DEC179資料優先裁 | DEC-179 |
-| 20261113｜DEC180DPE6C | DEC-180 |
-| DEC180-UI2-FAKE-COLD-COPY-GATE | PR #1236／DEC-208 |
-| 20261113｜DEC181／DEC1 | DEC-181／DEC-182 |
-| 20261114｜DEC1831124發 | DEC-183 |
-| 20261114｜決策閉環與OpenIt | DEC-184～187 |
-| PR1164-STATE-NOTE | PR #1164 |
-| PREASK-GUARD-1 | PR #1191／DEC-187 |
-| Issue1138COMPLETED（＝ | Issue #1138／#1139、#1141、#1142、#1146 |
-| PR1164HOLD（Draft）（20 | PR #1164 |
-| 📌20261114（appendonly | Issue #1138 tests-only：I1138-EVIDENCE-MATRIX-GUARD／UI2-NO-SECOND-AI-GUARD／UI2-REAL-VIEWPORT-CI |
-| 📌20261117（appendonly | Issue #1110 T2 連線診斷（DEC-200 後續已入庫） |
-| 20261117Issue1202UI2 | Issue #1202 |
-| 已補測試：test_ui2_real_f | Issue #1202 降級回歸測試與 validate_twii_fact 補修 |
-| 最小修補：real_canonical. | Issue #1202 降級回歸測試與 validate_twii_fact 補修 |
-| 未修（已知邊界）：as_of為未來日無法 | Issue #1202 future as_of（見 L2864） |
-| G1現況：read_real_snaps | Issue #1204／PR #1205 |
-| 20261117Issue1204G1R | Issue #1204／PR #1205 |
-| 狀態：IMPLEMENTATIONCOM | PR #1205 |
-| 實作：src/ui2/shell/app | PR #1205 |
-| 測試：test_1202_g1_shel | PR #1205 |
-| 20261117排版裁示更新（ChatG | PR #1205（ChatGPT 選 B 排版） |
-| 20261117Issue1202fut | Issue #1202 future as_of（候選1） |
-| 狀態：APPROVED（ChatGPT裁 | Issue #1202 future as_of |
-| 實作：L3market_twii_vie | Issue #1202 future as_of |
-| 台北牆鐘語意：僅是UI「資料日期可顯示性 | Issue #1202 future as_of |
-| 測試：新tests/test_issue | Issue #1202 future as_of |
-| 20261117Issue1208ETF | PR #1209／DEC-188 |
-| 狀態：IMPLEMENTED（本地com | PR #1209／DEC-188 |
-| 範圍：客戶20261117取消換手策略（ | PR #1209／DEC-188 |
-| caller矩陣：fetch_etf_m | PR #1209／DEC-188 |
-| 測試：新增tests/test_issu | PR #1209／DEC-188 |
-| 未做（另案）：其他MoneyDJ呼叫入口 | PR #1210／DEC-189 |
-| 舊鏈守衛同步（有意識，非放寬）：test | PR #1209／DEC-188 |
-| 20261117Issue1208PR2 | PR #1210／DEC-189 |
-| 狀態：IMPLEMENTED（本地com | PR #1210／DEC-189 |
-| 移除：P1PMI競速MoneyDJ段（8 | PR #1210／DEC-189 |
-| 費用率鏈：SITCA→元大(主動式)→y | PR #1210／DEC-189 |
-| 不改：input_provenance_ | PR #1210／DEC-189 |
-| 測試：新tests/test_issue | PR #1210／DEC-189 |
-| 本地fastlane（pytest，同p | PR #1210／DEC-189 |
-| 上一段「🔴使用者可見文案待ChatGPT | PR #1210 |
-| 依定稿條件選句：費用率缺值句只對主動式列 | PR #1210 |
-| 另修ARCHITECTURE.md主動E | PR #1210 |
-| 回修後本地fastlane＝40064p | PR #1210 |
-| 20261117Issue1208PR2 | PR #1210 |
-| 更正前段宣稱：「15項依GPT定稿逐字施 | PR #1210 |
-| ChatGPT簽核N1（被動式_err_ | PR #1210 |
-| 20261118DEC177首屏方案C｜ | DEC-177 首屏方案 C／DEC-190 |
-| 作者環境：全fastlane（git初始 | DEC-190 |
-| 20261118C1｜TWII來源字串拿 | DEC-191 |
-| 完成DEC177/DEC190延後項(1 | DEC-191 |
-| 殘留（歷史證據，不改）：docs/vne | DEC-191 |
-| 仍NOTVERIFIED：非作者QA、e | DEC-191 |
-| C2D5例外守衛位置敏感化（202611 | DEC-192 |
-| 已做（測試限定）：regime_labe | DEC-192 |
-| 仍NOTVERIFIED：非作者QA、e | DEC-192 |
-| 20261118I1140MARGINS | DEC-193 |
-| MARGIN_SOURCE_TEXT已改 | DEC-193 |
-| 20261118_likely_priv | DEC-194 |
-| 已做：移除由三缺值推斷私募；ETF身分一 | DEC-194 |
-| OPEN1｜health_inspect | DEC-196 |
-| OPEN2｜海外ETFAUM列的錯誤宣稱 | DEC-196 |
-| OPEN3｜台股主動式ETF的真實失敗被 | DEC-196 |
-| 20261118NewUI2a11y三項 | DEC-197 |
-| A11YF3｜FAKEcold文案指向已 | DEC-208 |
-| OB1離線鷹架進度（20261118；D | DEC-195 |
-| [x]ProviderProtocol／ | DEC-195／#1216 |
-| [x]影子執行run_shadow（sr | DEC-195／#1216 |
-| [x]FakeProvider＋守衛測試 | DEC-195／#1216 |
-| [x]PIT邊界矩陣補強（fetched | DEC-195／#1216 |
-| []非作者QA／exactheadCI／ | DEC-195／#1216 |
-| 20261118DEC194OPEN1／ | DEC-196 |
-| OPEN1_nav_okstaleNAV | DEC-196 |
-| 20261118DEC196QA後續（a | DEC-196 |
-| 已修NOTE1（台股主動式NAV有值時措 | DEC-196／DEC-198 |
-| OPEN｜NOTE3未來日期NAV仍🟢： | DEC-198 |
-| OPEN｜NOTE3未來日期NAV仍🟢（ | DEC-196／DEC-198 |
-| 20261118DEC199OneBra | DEC-199 |
-| 1216NOTE1：run_shadow | DEC-199 |
-| 🗂資料資料新鮮度總覽（Real）、連線診 | DEC-200 |
-| 狀態：GB1／GB2IMPLEMENTE | DEC-200 |
-| 20261119B線N2結案＋N1／O1 | DEC-201 |
-| N2｜📊市場頁Realfeed：TWII | DEC-201 |
-| 20261119UI2PRODUCTCL | DEC-202 |
-| 20261119NUI2TARGETLO | DEC-203 |
-| 20261119NUI2TARGETLO | DEC-204 |
-| 20261119LOOKUPMVP｜DG | DEC-205 |
-| LOOKUPMVPL3CONTRACTC | DEC-205 LOOKUP-MVP-L3-CONTRACT-CANDIDATE（docs，headless 邊界 NO-GO） |
-| 20261119UI2SAFEDEGRA | DEC-206 |
-| UI2GAPD1OPEN已核准並修復（2 | PR #1231／DEC-207 |
-| UI2GAPG5OPEN已核准並修復（2 | PR #1231／DEC-207 |
-| 20261119OneBrainOB2性 | PR #1230／DEC-207 |
-| [x]規格候選已產出：docs/vnex | PR #1230 |
-| []非作者QA、nativeCI、mer | PR #1230 |
-| UX2SEARCHHINT1｜🎯搜尋hi | DEC-208／PR #1236 |
-| 20261120｜W3P1登記＋Acti | DEC-209 |
-| B-UI2-W3P1 | PR #1234／DEC-209 |
-| C-OB-USABLE | PR #1233／DEC-210 |
-| 20261120｜W3P1／COBUSA | DEC-210 |
-| UI2-DATA-ITEMS-STALE-UNKNOWN | PR #1273／main f1be8cd3 |
-| 20261120｜COBUIFAKEA1 | DEC-211 |
-| C-OB-UI-FAKE-A1 | PR #1236／DEC-211 |
-| 20261120｜COBEVIDENCE | DEC-212 |
-| C-OB-EVIDENCE-UNKNOWN-TESTS | DEC-212（C-OB-EVIDENCE-UNKNOWN-TESTS） |
-| 20261120｜OBASSEMBLER | DEC-213 |
-| 20261120｜BUI2STALECO | DEC-214 |
-| B-UI2-STALE-COPY-1 | PR #1240／DEC-214 |
-| D2-A-UI2-REAL-DEFAULT-1 | PR #1243／DEC-216 |
-| B-UI2-FAKE-LABEL-ACCURACY-1 | PR #1244／DEC-217 |
-| C-OB-GX2-CONTRACT-TESTS-1 | PR #1242 |
-| DEC-215～218 引用 | DEC-215～218（#1241／#1243／#1244／#1245） |
-| B-UI2-REAL-HOLDINGS-EXPECTATION-COPY-1 | PR #1248／DEC-220 |
-| C-OB-GX1-L1-ADDITIVE-TALLY-1 | PR #1249／DEC-219（L1 純加性計數 dormant；G-X1 Q2 見 3154） |
-| B-UI2-PUBLIC-TICKER-CONTRACT-MINSLICE-1 | PR #1250／DEC-221（Real 查股接線仍受 I1144-WIRING-GATE 閘） |
-| C-OB-L1-DIGEST-ELIGIBILITY-HEADLESS-QA-1 | PR #1251（tests-only，無 DEC） |
-| NUI2-AGGREGATOR-IMPL（M-A2；更正上方舊列） | PR #1255／DEC-222（M-A3～M-A6 與 A-T11 見 NUI2-AGGREGATOR-IMPL 主條） |
-| B-UI2-PUBLIC-QUOTE-VIEW-CONTRACT-1 | PR #1253（L0 quote_view 契約） |
-| B-UI2-LOOKUP-P1-INPUT-1（更正上方舊列） | PR #1257／DEC-223（旗標預設 OFF；P2 見 3187） |
-| C-OB-HOLDINGS-INPUT-CONTRACT-1（C 線；僅列 SH | PR #1254（OneBrain 持股輸入契約 docs＋tests） |
-| B-UI2-CUTOVER-ROLLBACK-RUNBOOK-DOCS-1 | PR #1259（切換／回退手冊 docs-only；R1～R4 NOT RUN 與部署 SHA 屬 NUI2-CUTOVER／ROLLBACK／#1107） |
-| ↳ 註記：UI2-DATA-ITEMS-STALE-UNKNOWN（📌 狀態更新 | PR #1273（main f1be8cd3）；UI2-DATA-ITEMS-REGIME-LOADED-WORDING／POSITION-1 另列未解 |
-| GOV-DEC226-SYNC（本 PR #1274；DEC-226＋PROJ | PR #1274（DEC-226＋PROJECT_RULES 第 35 節；main cb11dedb） |
-| GOV-HANDOFF-1125（本 PR） | PR #1274（HANDOFF／PROJECT_STATE 2026-11-25 同步） |
-| #1298 | PR #1298（main 1e97a288） |
-| #1299 | PR #1299（main b9d1ab2c） |
-| #1300 | PR #1300（main bd2b356a；N1 局部 HOLD 見 DEC174-N1-STALE-THRESHOLD 主條） |
-| #1315 | PR #1315（main c9437dac）／DEC-230（正式生效仍待其 Gate；真持股讀取見 RR1206-CARD-2） |
-| #1318 | PR #1318（main 1c1db970） |
-| O1-1317-NB-1 去向更新 | PR #1323（main 0cd1c8fc）：reader fetched_at 晚 1 天邊界測試 |
-| ↳ O-1317 原建議 1–4 | PR #1317／#1323（O-1317 原建議 1–4 已落地） |
-| O1-1318-NB-1 | #1318 PR 描述已更正（NB-1） |
-| O1-1318-NB-2 | PR #1324（main 5ed02f83）；常數完整搬移見 P1-S2-CONST-MOVE |
-| O1-1318-NB-5 | PR #1324（undeterminable ⇒ policy_detail=None） |
-| O1-1315-NB-2 | PR #1315 head 4ba99b80：槽 HTML 出口 escape 測試（tests/test_p3_holdings_slot_escape.py） |
-| P3-G05-LAUNCHER-1 | PR #1334（main 0ab77c29）：官方 holdings_operable launcher／shots（fixture） |
-| GOV-B3-D13 | AI2 裁示 #1199 c7452770588：0.1 內部位階還原 37＞36＞38＞39＞40／41 |
-| DEC178-QB2-MUTATION-SURVIVOR-DENOM、DE | PR #1351（main 0f1eedf4）；D1 突變實測 c7453627479／c7453999524 |
-| DEC178-AGENT-LOAD-VERIFY | DEC178-AGENT-LOAD-VERIFY 已結案（見 2479 主條） |
+| T-new-2 | T_new_2 四頁 Human 文字不含工程字樣的守衛已畢業轉綠（DEC-128／P1；tests/test_ui2_contract_teeth_pending.py）。 |
+| T-new-5 | T_new_5 預設道 0 個 Preview 控制的守衛已畢業轉綠（DEC-128／P1；tests/test_ui2_contract_teeth_pending.py）。 |
+| P0-FWD-STORE-FAILCLOSED | 總經燈號帳本讀取失敗改 fail-closed（LedgerReadError，不再以空帳本覆寫），PR #1041 merged。 |
+| P0-FWD-STORE-ATOMIC-WRITE | 總經燈號帳本改原子寫入（_atomic_write_parquet）PR #1042，孤兒 tmp 不入資料 PR #1043，精確比對 #1049，皆 merged。 |
+| NUI2-TOPNAV | 五頁頂部兩列導覽（含 🗂 資料 Preview 空殼）PR #1055 merged，方向經客戶 DEC-146 核准。 |
+| NUI2-DATA-1054-REVIEW-D3B1 | 空抓取三態 NO_NEW_DATA／FETCH_FAILED／UNDETERMINED（producer 端）PR #1064 merged（DEC-148）。 |
+| C4-BATCH-A-MONTH-CONTRACT | C4 Batch A 月營收月份資料契約（producer 端 additive，不改分數與 tier）PR #1075 merged。 |
+| C4-BATCH-B-SCORING-FIX | 月營收 YoY 依月份契約評分、缺月不再壓縮成連續加速，PR #1076 merged（DEC-151）。 |
+| C4-E-UNVERIFIED-MONTH-KEY-CAP | 未驗證月份鍵不得 STEADY／STRONG、C4 最高 5 分，PR #1079 merged（DEC-153／DEC-154 保留 5 分），非作者 QA 通過。 |
+| DEC-153 落盤 | 客戶 DEC-153 裁示（FinMind B／缺貨缺值 B／未驗證年月鍵 C4 B）已落盤為 BACKLOG 追溯索引。 |
+| DEC-154 落盤 | 客戶 DEC-154 四項續行方向（C4 保留 5 分、FinMind 探針 B、缺貨 G1 診斷先行、G2／G3 未核准）已落盤。 |
+| ISSUE1110-SEC-LEGACY-PARTIAL-KEY-MASK | 舊 UI 診斷頁與 Proxy 側欄移除 Secret 部分遮罩／敏感回應顯示，PR #1114 merged（D6，非作者資安 QA PASS）。 |
+| ISSUE1138-FINDING-A-CLOSE-LE0 | UI2 卡片路徑價格≤0 與日 K 一致拒用，PR #1141（C1）merged。 |
+| ISSUE1138-FINDING-B-STALE-NEGATIVE | 未來 as_of 不再顯示負過期天數，PR #1141（C2）merged。 |
+| ISSUE1138-FINDING-D-DIGEST-VOCAB | Digest regime／light 詞彙白名單驗證，PR #1146（A2）merged。 |
+| ISSUE1138-FINDING-F-NO-STAMP-REASON | 無戳證據的拒用原因改記真實 fetch_failed／undetermined，PR #1196 merged（withheld 結果不變）。 |
+| ISSUE1140-DEC164-三批登記 | Issue #1140 三批完成登記（批 1 #1141、批 2 #1142、批 3 docs）落盤，依據 DEC-164。 |
+| ISSUE1140-BATCH1-PR1141 | 批 1：價格≤0 一致拒用（C1）與未來 as_of 不顯示負過期天數（C2），PR #1141 merged，QA 20 個突變全殺。 |
+| ISSUE1140-BATCH2-PR1142 | 批 2：融資事實／板塊事實唯讀 L3 與 sector_flow_fact_thresholds 常數檔，PR #1142 merged，不接 UI。 |
+| ISSUE1140-BATCH3-DOCS | 批 3 docs-only：DIGEST_REGIME_LIGHT_COMPAT_GATE 研究文件與 DEC-164 登記已在 main。 |
+| I1140-MARGIN-SOURCE-TEXT | 融資來源字樣 MARGIN_SOURCE_TEXT 改中性措辭，PR #1213 merged（DEC-193）；test_margin_fact_service.py 禁詞「全市場」守衛已在 main。 |
+| I1140-DIGEST-A2-IMPL | Digest regime／light 方案 A2 經客戶同意（DEC-165）並實作，PR #1146 merged。 |
+| ISSUE1144-DEC165 | Issue #1144 客戶同意方案 A，授權 Digest A2 與 UI2 前置 Gate 研究，依據 DEC-165。 |
+| I1144-A2-IMPL | Digest builder A2 白名單驗證＋反例測試，PR #1146 merged（main d4f7b3f；DEC-166），獨立 QA PASS。 |
+| DG-DIGEST-A2 | Digest A2 授權 Gate 已關閉：客戶同意方案 A（DEC-165），實作 PR #1146 merged。 |
+| ISSUE1144-RESULT-DEC166 | Issue #1144 結果落盤：A2 完成（#1146）、B 線前置 Gate 研究文件產出（#1147），依據 DEC-166。 |
+| ISSUE1144-FOLLOWUP-DEC167 | 客戶「同意 B」證據補強落盤，依據 DEC-167；補強文件由 PR #1148 merged。 |
+| I1144-UI2-PREGATE-SUPPLEMENT | UI2 runtime 前置證據補強文件 UI2_RUNTIME_PREGATE_EVIDENCE_SUPPLEMENT，PR #1148 merged（docs-only，DEC-167）。 |
+| ISSUE1144-FOLLOWUP-DEC168 | B8 NAS 中繼站備援查證落盤，依據 DEC-168（docs-only，PR #1149）。 |
+| ISSUE1144-FOLLOWUP-DEC169 | Coverage 母體收斂與官方條款證據落盤，依據 DEC-169（docs-only，PR #1149）。 |
+| ISSUE1144-FOLLOWUP-DEC170 | CI 環境最小修復裁示落盤（方案 A 失敗再評估 B），依據 DEC-170；PR #1151 同步。 |
+| I1144-CI-ENV-FIX | ui2-browser job 改用固定 digest 的 Playwright 官方容器，PR #1150 merged（main 96cb7614；DEC-170），Browser 守衛全保留、獨立 QA PASS。 |
+| ISSUE1144-FOLLOWUP-DEC171 | 公開 Repository 資料曝露／來源授權／儲存架構唯讀稽核裁示落盤，依據 DEC-171。 |
+| DEC-173 落盤 | 文件重整 3C 收尾落盤：DEC-173 Q1～Q4 由 PR #1153～#1163 merged 完成（DEC-172 就地註記 #1153）。 |
+| REORG3C-DEC092-L309-MOVE | DEC092 AB-0 結案段逐字歸檔至 BACKLOG_CLOSED_HISTORY 分冊，PR #1164 merged（DEC-173 Q3）。 |
+| REORG3C-SEC3-HEADER | §3 結案表六欄表頭修復，PR #1163 merged（DEC-173）。 |
+| DEC-174 落盤 | 方案 B Batch 1 載體 PR #1165 merged（五頁資料契約稽核＋市場契約驗證），結果與待辦登記，依據 DEC-174。 |
+| DEC174-DATA-PR-1124-1126-DISPOSITION | 客戶方案 B：#1124～#1126 於 2026-11-15 close without merge（非資料品質 PASS），依據 DEC-183。 |
+| DEC174-B1-INDEP-QA | #1165 兩份稽核文件的第二組獨立複驗 NEWUI2_INDEPENDENT_REVERIFICATION 已產出，PR #1169 merged（DEC-176）。 |
+| DEC-175 落盤 | DEC-175 工作優先序與續接落盤（UI2 與既有資料層整理優先、Actions／死碼清理延後）。 |
+| DEC175-DATA-PR-PIT-READONLY | 資料 PR PIT／cron 唯讀調查完成：#1169 與 #1172 證據缺口文件 merged；#1124～#1126 已 close without merge。 |
+| DEC-176 落盤 | DEC-176 結果同步 Batch 3：#1169～#1174 docs 合併登記（皆 merged）。 |
+| DEC176-BATCH-RESULT | Batch 3 結果：#1169 複驗／決策單／PIT 調查、#1171 CI 容器、#1172 證據缺口、#1173 線框皆 docs-only merged，不解除任何 Gate。 |
+| DEC176-DATA-PR-EVIDENCE-DECISIONS | #1124～#1126 於 2026-11-15 依客戶方案 B close without merge，證據缺口決策已由 DEC-176(a)／DEC-181／DEC-183 處置。 |
+| DEC176-FRESHNESS-WIREFRAME-PICK | 🗂 資料新鮮度總覽線框客戶核准方案 C＋Q1=A＋D-5，依據 DEC-177／DEC-190。 |
+| DEC-177 落盤 | DEC-177 UI 主線恢復與預防性交接制度裁示登記落盤。 |
+| DEC177-SHOWN-FOLDS-QUESTION | 客戶同意 🗂 Real 軸新增 SHOWN_FOLDS 條目，依據 DEC-209，UI2 W3-P1 PR #1234 merged。 |
+| DEC-177 實作前調查 | 🗂 資料新鮮度總覽實作前調查與裁示單（Q1～Q7）落盤，PR #1177 merged（DEC-177）。 |
+| DEC-178 落盤 | DEC-178 專業 AI Agent＋六項品質補強登記落盤（三批，每批最多三項）。 |
+| DEC178-AGENTS-BATCH-A | 三個專業 Agent 與 PROJECT_RULES 第 34 節路由入庫，PR #1178 merged；.claude/agents 與 test_agent_definitions_guard.py 在 main。 |
+| DEC178-QUALITY-BATCH-1 | 品質補強 Batch 1（覆蓋缺口稽核／DoR-DoD／五頁索引矩陣）PR #1181 merged（記憶同步 #1182）。 |
+| DEC178-QUALITY-BATCH-2 | 品質補強 Batch 2（離線 E2E 契約測試／PR Impact Check／五軸健康度快照）PR #1183 merged。 |
+| DEC178-QUALITY-BATCH-3 | 品質補強 Batch 3（Agent 路由／Token 返工基準／零記憶接手測試）PR #1185 merged（同步 #1186）。 |
+| DEC178-QB1-SYNC | Quality Batch 1 完成同步，#1181／#1182 merged。 |
+| DEC178-QB1-1-COVERAGE-AUDIT | 覆蓋與缺口稽核文件已入 main（#1181），單組撰寫＋非作者 QA，優先序為 RECOMMENDATION。 |
+| DEC178-QB1-2-DOR-DOD | DoR／DoD 最小入口（PR 範本小節＋PROJECT_RULES 第 7 節補註）PR #1181 merged；僅文件慣例，無機械強制。 |
+| DEC178-QB1-3-FIVE-PAGE-MATRIX | New UI2 五頁資料／功能／驗收矩陣（索引矩陣）PR #1181 merged；Production 完成 0 欄位。 |
+| DEC178-QB2-SYNC | Quality Batch 2 完成同步，#1183 merged。 |
+| DEC178-QB2-4-E2E-GOLDEN | 離線契約測試 test_push_weekly_report_main.py、test_pick_chain_to_line_contract.py 在 main（#1183）；非 Production E2E。 |
+| DEC178-QB2-5-PR-IMPACT | 最小 PR Impact Check（範本兩項＋PROJECT_RULES 第 7 節對照表）PR #1183 merged；僅文件慣例。 |
+| DEC178-QB2-6-HEALTH-FIVE-AXIS | Production 健康度五軸定義與 2026-11-13 時點快照文件已入 main（#1183），快照已過期、僅供判讀規則參考。 |
+| DEC178-QB3-SYNC | Quality Batch 3 完成同步，#1185／#1186 merged。 |
+| DEC-179 落盤 | 客戶資料優先裁示落盤：整體策略方案 A、DPE-3＝D（先確認來源條款）、DPE-6＝B（客戶貼設定），依據 DEC-179。 |
+| DEC-180 落盤 | DPE-6 Cloud 證據補登與 UI2／NAS 取數路徑稽核授權落盤，依據 DEC-180。 |
+| DEC180-UI2-FAKE-COLD-COPY-GATE | FAKE cold 理由句／下一步／🎯 說明改為非命令式字串，依據 DEC-208（PR #1236）。 |
+| DEC-181／182 落盤 | 最新交易日資料更新程序規劃與恢復 CI 續工授權落盤，依據 DEC-181／DEC-182。 |
+| DEC-183 落盤 | #1124 發布 Gate 有條件裁示與 Batch 1 規則補登落盤，依據 DEC-183。 |
+| DEC-184～187 落盤 | 決策閉環與 Open Items 對帳 Batch 1 落盤，PR #1191 merged（DEC-184～DEC-187）。 |
+| PR1164-STATE-NOTE | PR #1164（DEC092 結案段歸檔）依客戶 2026-11-15 方案 B 文件修正＋驗收後已 merged。 |
+| PREASK-GUARD-1 | 防重問守衛（PROJECT_RULES 第 4 節請示前查證）隨 PR #1191 merged，已追加註記轉 COMPLETED（DEC-187）。 |
+| ISSUE-1202-DEGRADE-REGRESSION | Issue #1202 的 UI2 五頁降級回歸測試與 validate_twii_fact 要求 as_of 為有效 ISO 日期已完成，PR #1203 merged（tests/test_ui2_real_feed.py、test_ui2_safe_degrade_regression_1202.py）。 |
+| ISSUE-1202-FUTURE-ASOF | Issue #1202 未來 as_of 已修：L3 單一台北基準日，未來資料日卡片走 Unavailable，PR #1206 merged（tests/test_issue1202_future_as_of.py）。 |
+| ISSUE-1204-G1-DEGRADE | Issue #1204 G1：read_real_snapshot 例外改為五頁安全降級並顯示固定單行警示，PR #1205 merged（tests/test_1202_g1_shell_survives…五頁參數化）。 |
+| ISSUE-1208-PR1-MANAGER-REMOVAL | Issue #1208 ETF 經理人換手策略完整移除（程式、workflow、資料檔、測試守衛），PR #1209 merged，DEC-188。 |
+| ISSUE-1208-PR2-MONEYDJ-ZERO-REQ | Issue #1208 PR2 MoneyDJ 全入口零請求止血（PMI 8→7 源、費用率鏈 SITCA→元大→yfinance），PR #1210 merged，DEC-189，tests/test_issue1208_moneydj_zero_requests.py。 |
+| ISSUE-1208-PR2-COPY-FINAL | #1208 PR2 使用者可見文案依 ChatGPT 定稿施工（14 項逐字＋被動式費用率句推導）並更正前段宣稱，PR #1210 merged，DEC-189。 |
+| DEC177-FIRST-SCREEN-PLAN-C | DEC-177 首屏方案 C（資料新鮮度總覽 Real 軸四列計數）合併後作者環境複驗：fast lane 40209 passed、ui2_browser 43 passed，PR #1211 merged，DEC-190。 |
+| DEC191-C1-TWII-SOURCE-TEXT | C1：TWII_SOURCE_TEXT 拿掉「每日更新」，改為「本地加權指數歷史快取（來源 Yahoo）」，PR #1212 merged，DEC-191，tests/test_c1_twii_source_text.py。 |
+| DEC192-C2-D5-GUARD | C2 D-5 例外守衛位置敏感化：regime_label_residue 例外只剪資料頁第 4 個 ctx 列一次，PR #1214 merged，DEC-192（測試限定）。 |
+| DEC193-MARGIN-SOURCE-TEXT | I1140-MARGIN-SOURCE-TEXT／DEC174-GG1：MARGIN_SOURCE_TEXT 改為中性措辭（移除全市場／FinMind／每日更新／元換算宣稱），PR #1213 merged，DEC-193；非接線核准。 |
+| DEC194-LIKELY-PRIVATE-REMOVAL | 移除 etf_tab_single._likely_private 三缺值推斷私募，ETF 身分一律未知並加 stale NAV 專用句，PR #1215 merged，DEC-194。 |
+| DEC196-ETF-DIAG-FIXES | ETF 診斷 OPEN-1/2/3（stale NAV 偽綠燈、海外 AUM 主動式宣稱、台股主動式真失敗被遮蔽）與 NOTE-1/2 已修，PR #1217 merged，DEC-196。 |
+| DEC198-ETF-FUTURE-NAV | NOTE-3 未來日期 NAV 偽綠燈已修：NAV 診斷 caller 日期晚於今日改 fail-closed 🔴，PR #1220 merged，DEC-198。 |
+| DEC199-ONEBRAIN-NOTE1 | #1216 NOTE-1 run_shadow 讀取 ProviderError.kind 的惡意 property 逃逸已修，PR #1219 merged，DEC-199。 |
+| UI2-A11Y-F3-FAKE-COLD-COPY | A11Y-F3 FAKE cold 文案誘導 disabled CTA 已結案：清除「按…更新」字樣並採 G-1(b) 例外，PR #1232 merged，DEC-208（UX-1）。 |
+| OB1-OFFLINE-SCAFFOLD | OneBrain OB-1 完全離線鷹架（Provider Protocol、run_shadow、FakeProvider、PIT 邊界矩陣）已完成並入庫，PR #1216 merged，DEC-195。 |
+| UI2-DATA-PAGE-GB1-GB2 | 🗂 資料頁 G-B1 冷卻提示殘留與 G-B2 壞形狀診斷報告崩潰已修（fail closed），PR #1221 merged，DEC-200。 |
+| UI2-N2-FUTURE-KBAR-META | N2 已修：TWII 未來資料日時日 K meta 行不帶不可信日期，PR #1223 merged，DEC-201，tests/test_ui2_n2_future_kbar_meta.py。 |
+| UI2-PRODUCT-CLOSURE-DEC202 | UI2 產品結案文件：N1 切頁捲動未重置降為 P2 已知限制、O1／O2 判定非缺陷並揭露，docs-only，PR #1224 merged，DEC-202。 |
+| NUI2-TARGET-LOOKUP-PROTOTYPE | 標的即時查一檔隔離離線視覺原型 V1 與 V2 候選已交付並入庫，PR #1225／#1226 merged，DEC-203／DEC-204（隔離、非正式 New UI2）。 |
+| LOOKUP-MVP-DECISIONS-DEC205 | 查一檔 MVP 決議入庫：DG-PIT＝B＋X、DG-LIC＝A，並產出 L3 契約候選文件，docs-only，PR #1227 merged，DEC-205。 |
+| UI2-SAFE-DEGRADE-GUARD-1202 | UI2 安全降級現況回歸守衛（tests/test_ui2_safe_degrade_regression_1202.py）已入庫，tests-only，PR #1229 merged，DEC-206。 |
+| UI2-GAP-D1-KBAR-YAXIS | UI2-GAP-D1 日 K y 軸負刻度已修：下界夾 ≥ 0 並重算 ticks，PR #1231 merged，DEC-207，tests/test_ui2_d1_kbar_yaxis_floor.py。 |
+| UI2-GAP-G5-DUP-DATE | UI2-GAP-G5 最新日重複列卡片已 fail-closed 顯示無法判定，PR #1231 merged，DEC-207，tests/test_ui2_g5_latest_date_duplicate.py。 |
+| ONEBRAIN-OB2-PROPERTY-SPEC | OneBrain OB-2 性質規格與可失敗負例候選文件（CANDIDATE／NOT ENABLED／NO CODE）已入庫，PR #1230 merged。 |
+| UX2-SEARCH-HINT-1 | 🎯 搜尋 hint 命令式誘導已修：搜尋 CTA disabled 時改「名稱搜尋」label＋⬜ 尚未提供，PR #1232 merged，DEC-208。 |
+| B-UI2-W3P1 | W3-P1：🗂 Real-data Preview 預設收合「各項明細」（八項固定順序）已完成，PR #1234 merged（52b628e6），DEC-209。 |
+| C-OB-USABLE | C-OB-USABLE：OneBrain／Decision Digest 匿名離線示意（tests／CLI，非 UI）已完成，PR #1233 merged（401bcd4f）。 |
+| W3P1-COB-USABLE-CLOSURE | W3-P1／C-OB-USABLE 合併後閉環補登（狀態更新與編號更正）已入庫，純文件，PR #1235 merged，DEC-210。 |
+| UI2-DATA-ITEMS-STALE-UNKNOWN | 明細列 is_stale=None 逐字沿用「新鮮度未判定」（TEXT_STALE_UNKNOWN），不改首屏計數歸類，PR #1273 merged（main f1be8cd3）。 |
+| C-OB-UI-FAKE-A1 | 👤 Audit：Decision Digest 區於 FAKE Preview 顯示固定匿名規則摘要節錄（非 OneBrain runtime），PR #1236 merged（3163e49d），DEC-211，tests/test_ui2_digest_excerpt_parity.py。 |
+| C-OB-EVIDENCE-UNKNOWN-TESTS | 新增 tests/test_onebrain_evidence_unknown_contract.py（25 測試，tests-only）釘住證據不可用⇒unknown 契約，PR #1238 merged，DEC-212。 |
+| OB-ASSEMBLER-FULL-INPUT-INVARIANT-DOC | OB-ASSEMBLER 完整 eligible 輸入驗收準則候選（含對稱截斷反例補充）docs 已入庫，PR #1239 merged，DEC-213。 |
+| B-UI2-STALE-COPY-1 | UI2 Real 台股卡與日 K 不再原樣輸出 L1 stale_reason 工程字樣（方案 B），PR #1240 merged（b522ecf3），DEC-214。 |
+| D2-A-UI2-REAL-DEFAULT-1 | 獨立 Preview 一般入口預設 Real-data Preview（客戶 D2=A），PR #1243 merged（2cc632f），DEC-216。 |
+| B-UI2-FAKE-LABEL-ACCURACY-1 | 開發面 feed 選單 FAKE 標籤改為準確的「FAKE 場景」，PR #1244 merged（cc9da75），DEC-217。 |
+| C-OB-GX2-CONTRACT-TESTS-1 | OneBrain 上游剔除點契約證據表與缺口釘住測試（docs＋tests），PR #1242 merged（85a194f），無新 DEC。 |
+| DEC-215-218-INDEX | DEC-215＝#1241（c7be5eb）、DEC-216＝#1243、DEC-217＝#1244、DEC-218＝#1245（a862fae）皆已 merged，對應見 git log 與 DECISIONS.md。 |
+| B-UI2-REAL-HOLDINGS-EXPECTATION-COPY-1 | Real 標的頁據實告知目前無法查詢是否持有、持股頁與 OneBrain Real 功能尚未開放（僅一處文案），PR #1248 merged（5963cc46），DEC-220。 |
+| C-OB-GX1-L1-ADDITIVE-TALLY-1 | L1 純加性持股讀取計數 API（dormant、0 production caller）已入庫，PR #1249 merged（40abe505），DEC-219。 |
+| B-UI2-PUBLIC-TICKER-CONTRACT-MINSLICE-1 | 公開股票選取／跨頁代號 identity 純離線契約（shared/ui2_contract/target_selection.py）＋合成測試，PR #1250 merged（702918c0），DEC-221。 |
+| C-OB-L1-DIGEST-ELIGIBILITY-HEADLESS-QA-1 | L1 tally × Digest fail-closed 離線負測（tests/test_onebrain_l1_digest_eligibility_headless.py，tests-only），PR #1251 merged（bff4a626），無 DEC。 |
+| NUI2-AGGREGATOR-IMPL-MA2 | M-A2 System Action Aggregator（L0 契約＋L3 Aggregator＋A-T1～A-T10）已入庫但 0 consumer，PR #1255 merged（8b39f385），DEC-222。 |
+| B-UI2-PUBLIC-QUOTE-VIEW-CONTRACT-1 | 單檔公開行情畫面狀態離線契約（shared/ui2_contract/quote_view.py）＋合成測試＋文字線框，PR #1253 merged（7917a818）。 |
+| B-UI2-LOOKUP-P1-INPUT-1 | 標的頁查一檔 P1 無資料輸入（旗標 ui2_lookup_input／UI2_LOOKUP_INPUT 預設關），PR #1257 merged（a035abfc），DEC-223。 |
+| C-OB-HOLDINGS-INPUT-CONTRACT-1 | OneBrain 持股讀取→Digest 輸入離線契約與合成驗收案例（docs＋tests），PR #1254 merged（cca7a290）。 |
+| B-UI2-CUTOVER-ROLLBACK-RUNBOOK-DOCS-1 | New UI2 切換與回退操作手冊（docs-only）已入庫，PR #1259 merged（2c6d9081）。 |
+| GOV-DEC226-SYNC | DEC-226 與 PROJECT_RULES 第 35 節（派工提示語、專案 AI O 備援獨立 QA、Hard Output Gate 索引）文件同步，PR #1274 merged（cb11dedb）。 |
+| GOV-HANDOFF-1125 | docs/HANDOFF.md「2026-11-25 最新接手點」與 PROJECT_STATE 本日段同步，PR #1274 merged（cb11dedb）。 |
+| PR-1298-M2-TWSE-11549 | M2：TWSE 11549 → 單次 facts → 來源綁定研究證據（離線整合），PR #1298 merged（main 1e97a288）。 |
+| PR-1299-M2-MJ-PAIRING | M2：MJ 財報證據成對映射＋11549 離線表快取＋有限等待 helper（離線、無 caller／UI／網路），PR #1299 merged（main b9d1ab2c）。 |
+| PR-1300-U3-STALE | U3 財報證據 STALE 判定精確吸收，PR #1300 merged（main bd2b356a）。 |
+| PR-1315-P3-HOLDINGS-READONLY | P3 個人持股唯讀接入 Auth contract＋唯讀接線候選（旗標預設關、零真網路），PR #1315 merged（main c9437dac），DEC-230。 |
+| PR-1318-FMTQIK-FRESHNESS | STK-P1-S2-PREP：FMTQIK 官方快取新鮮度判定（fresh／stale／undeterminable），PR #1318 merged（main 1c1db970）。 |
+| O1-1317-NB-1 | reader fetched_at 晚 1 天邊界測試已補：對真實 reader 8 種突變全轉紅，PR #1323 merged（main 0cd1c8fc）。 |
+| O-1317-REC-1-4 | O-1317 原建議 1–4（非 UTF-8、NMI 過長、全 repo 生產 import 守衛、as_of 倒退復原路徑文件）已落地，PR #1317／#1323 merged。 |
+| O1-1318-NB-1 | #1318 PR 描述的測試項數錯誤已更正（實測 6 項），依據 AI2 r65 c7430388935。 |
+| O1-1318-NB-2 | 三份台北偏移副本各 2 種突變 6/6 轉紅，PR #1324 merged（main 5ed02f83）。 |
+| O1-1318-NB-5 | undeterminable 時 policy_detail 改為 None，fresh／stale 不變，PR #1324 merged（main 5ed02f83）。 |
+| O1-1315-NB-2 | 槽 HTML 出口 escape 測試（tests/test_p3_holdings_slot_escape.py，突變矩陣轉紅）已新增，PR #1315 head 4ba99b80。 |
+| P3-G05-LAUNCHER-1 | 官方 holdings_operable launcher／shots（fixture 注入 HoldingsPanel）已完成，PR #1334 merged（main 0ab77c29），未改 measure_viewport.py。 |
+| GOV-B3-D13 | 0.1 內部位階已還原為 37＞36＞38＞39＞40／41，AI2 裁示 c7452770588 結案。 |
+| DEC178-QB2-MUTATION-DENOM | DEC178-QB2-MUTATION-SURVIVOR-DENOM 與 DEC178-QB2-DAILY-WATCHLIST-MAIN-UNTESTED 已結案，PR #1351 merged（main 0f1eedf4）。 |
 | GOV-B3-D2 | 客戶 c7469103078 已取代原「無論升降一律停手」，現行本文 PROJECT_RULES 18.1 |
-| STK-DEDUP-CODE／DEDUP-CODE-A1 | 暫不重做並結案（客戶 #1199 c7498997731；AI2 c7499050672；D1 c7499174632 PASS） |
+| STK-DEDUP-CODE | STK-DEDUP-CODE／DEDUP-CODE-A1 暫不重做並結案：客戶 #1199 c7498997731、AI2 c7499050672、D1 c7499174632 PASS。 |
 | NUI2-PLAN1007-P3-T1B-TENSION | closed（DEC-131）：T_new_1b 改驗渲染層無 L2／L3 evidence expander、VM 完整保留（tests/test_ui2_p3_evidence_preservation.py，baseline sha256 釘住） |
 | NUI2-P3-FRESH-SYSINFO-HIDDEN | 客戶裁示（DEC-132）：Data Freshness／System Information 維持不在一般 Human UI，由資料與設定的資料健康度承接；不得刪 VM／資料來源／provenance／Evidence |
-| UI correction P2 | DEC-133（OneBrain 位置＋台股主圖空槽；SPEC 行標「最新收盤參考」，不代表歷史序列已接；後續 DEC-156 日K／DEC-157 順序） |
+| UI-CORRECTION-P2-DEC133 | UI correction P2：OneBrain 位置與台股主圖空槽（SPEC 行標最新收盤參考）已施工，DEC-133。 |
 | NUI2-ACTIVE-CONTRACT-VS-WIREFRAME-RISK-ORDER | 已判定且客戶已確認（DEC-133）：以 Wireframes §2.1／§2.2＋DEC-122 Q3=A＋DEC-127＋DEC-117 Q1／Q5 為準 |
+| AB1-RESTORE-DROPPED-FIELDS | 併入主條 P1R-DIGEST-V2-A1..A8（原條義務由主條承接） |
+| BP-DR-01 | 本題已被回答：四主導航由 DEC-091／DEC-092 Q6／DEC-097 定案，後續由 DEC-142 五頁頂部導航承接；PHASE1_SUPERSEDE_MAP_2026-10-29 已標 superseded。 |
+| BP-DR-03 | 首屏登入晶片位置已由 DEC-062 Q1=B 納入送審範圍，並由 DEC-142 改為「頂部 Active Sheet 選擇器＋右上帳號入口」取代，無殘留裁示。 |
+| BP-DR-05 | Sheet 選擇位置、持股唯讀、預設讀持股已由 DEC-062 Q1=B 納入範圍，位置由 DEC-142 頂部 Active Sheet 選擇器取代；Sheet CRUD 另見 ME-P2。 |
+| BP-DR-16 | 標【1.0】線框是否核准已被取代：DEC-123 Q3 核准四頁線框，其後由 R7 五頁（DEC-142／DEC-236）取代，舊 1.0 線框不再作 UI 依據。 |
+| BP-ERR-02 | 已知限制無殘留：(1)(3) 已於 BP-ERR-01 第 4 輪處理；(2)(4) 前提 BP-DR-19／13 已由 DEC-062 裁示，線框已被 DEC-123 取代。 |
+| DEC091-EPSPE-HIGH-GATE | 併入主條 DEC092-EPSPE-HIGH-GATE（原條義務由主條承接） |
+| DEC174-COPY-DRIFT-2ITEMS | 開發面文案漂移已修：`REAL_PREVIEW_BANNER_NOTE` 現為「目前僅部分台股資料已接入…」，`_FEED_LABELS`／「只接 2 項」字樣已不在 main（PR #1267 merged）。 |
+| DEC174-GUARD-G2-REAL-BROWSER-EVIDENCE | Real 軸瀏覽器量測已補：`newui2_realfeed` 證據於 PR #1308（merged）重測，並由 test_ui2_real_feed.py source_hash 守衛保護。 |
+| DEC174-N4-DROPPED-PRICE-EXPOSE | 併入主條 I1140-SECTOR-DROPPED-PRICE（原條義務由主條承接） |
+| DEC176-CI-1171-VALIDITY | 併入主條 I1144-CI-ENV-MAINT（原條義務由主條承接） |
+| DEC176-HEALTH-ESCALATION-1 | 上報點已回答：完整資料健康度落點只在「資料與設定」，不再放「我的」；DEC-236（PR #1358 merged）取代鏈已對齊。 |
+| DEC176-VG1-VG2-PENDING-TRACK | 併入主條 DEC174-VG1-FAKE-REAL-LOOK（原條義務由主條承接） |
+| DEC178-NEXT-AFTER-QB3 | 指標列已過期：#1186 已合併，「唯一 NEXT」不再維護於 BACKLOG；現行接手點只在 docs/HANDOFF.md，DEC-178 後續段已取代。 |
+| DEC179-DPE6-CLOUD-CONFIG-INPUT | 併入主條 UI2-1107-ACCEPTANCE-LEDGER（原條義務由主條承接） |
+| DEC180-UI2-NO-DATA-ROOT-CAUSE | 結論列無待辦：根因稽核已落 DEC-180；假說 A（預設 FAKE）已由 PR #1308（入口一律 Real）處置；Cloud 端 NV 項併 UI2-1107-ACCEPTANCE-LEDGER。 |
+| DEC181-ACTIONS-AVAILABILITY | 結論列：客戶於 DEC-182 澄清公開 Repository 的 Actions 可正常執行、不阻擋，不得因「帳務」停工；無待辦。 |
+| DEC183-1124-RELEASE-GATES | #1124 已於 2026-11-15 Close without merge（客戶方案 B）；DG-LIC／DG-PIT 由 DGLIC-PER-DATASET-MATRIX／DGPIT-LAYERED-GAPS 承接。 |
+| DH-BIAS240-EST | 併入主條 BL-L702（原條義務由主條承接） |
+| DH-CHINA-DRAG | 併入主條 BL-L566（原條義務由主條承接） |
+| DH-LAMP-RC-CARRY-AGE | 併入主條 RC-VISIBILITY（原條義務由主條承接） |
+| DH-PCR-PROXY | 併入主條 BL-L702（原條義務由主條承接） |
+| DH-SHORT-UNIT | 併入主條 BL-L566（原條義務由主條承接） |
+| FUI-CHIP-NEUTRAL-INFO | DEC-123 停止 Stage A 路線；Neutral／Info tone 已由 UI2 契約承接（`ChipTone.NEUTRAL_INFO`）；改名另見 FUI-UNAVAILABLE-KIND-RENAME。 |
+| FUI-MARKET-MOBILE-FIRST-SCREEN | 併入主條 NUI2-ACC-MOBILE（原條義務由主條承接） |
+| FUI-ME-HARNESS | 舊 harness 補 👤 我的頁已被取代：UI2 以自有 `tests/ui2_viewport/measure_viewport.py` 量測（DEC-137 三視窗，PR #1267 merged）。 |
+| FUI-PUSH-ACTION-CONSISTENCY | 併入主條 FUI-STAGE-H（原條義務由主條承接） |
+| FUI-RISKCAP-CROSSPAGE | 併入主條 FUI-RC-NUMERIC-GATE（原條義務由主條承接） |
+| FUI-STAGE-A | DEC-123（2026-11-02）客戶裁示停止原 Stage A／現有 New UI 延續路線，施工改走 New UI2；語意項已移作 UI2 components 需求。 |
+| FUI-STAGE-B | 📊 市場頁 Final UI 已被取代：DEC-123 停止舊 New UI 路線，市場頁由 New UI2 五頁（DEC-142／R7）承接；Stage F～J 保留（FUI-STAGE-F／G／H／I／J）。 |
+| FUI-SYSTEM-ACTION-LAYER | 併入主條 FUI-STAGE-F（原條義務由主條承接） |
+| ME-HOLD-CARDFACE-PHRASE | 舊版新 UI 卡面短句 `page_hold._V2_OLD_UI` 已不在 main（git grep 0 命中）；該路線已被 DEC-123 取代，凍結殘留隨 UIM-REMOVAL-GATE。 |
+| ME-HOLD-COUNT-DIVERGED | 舊版新 UI 的 `COUNT_NOT_BOUND_NOW` 標題已不在 main（git grep 0 命中）；該路線已被 DEC-123 取代，凍結殘留隨 UIM-REMOVAL-GATE。 |
+| ME-LEAF-SETUP-TITLE | 併入主條 UIM-REMOVAL-GATE（原條義務由主條承接） |
+| ME-OLD-TAB-POINTERS | 併入主條 UIM-REMOVAL-GATE（原條義務由主條承接） |
+| ME-UI-STRINGS-REVIEW | 併入主條 UIM-REMOVAL-GATE（原條義務由主條承接） |
+| NAV1-PAGE-TODAY-LEGACY-WORDING | 併入主條 UIM-REMOVAL-GATE（原條義務由主條承接） |
+| NAV1-WAYFINDING-I1 | 併入主條 UIM-REMOVAL-GATE（原條義務由主條承接） |
+| NEWUI-STAGE-A-GAPS | Stage A 的 S1～S28 已由 Stage B 草稿 B9.2 收斂，並經 Stage C 客戶核准（DEC-089）。 |
+| NEWUI-STAGE-D-UNSCHEDULED | 併入主條 P1R-STAGE-D-CARRYOVER（原條義務由主條承接） |
+| NEWUI-STAGE-D0-EVIDENCE | Stage D0 實證報告已產出並由 PR #941 合併（兩組獨立 QA 已套用）。 |
+| NEWUI-STAGE-D2-SHELL-IMPL | D2 導覽殼已由 PR #944 合併，之後被 NAV-1 四頁導覽（#957）取代。 |
+| NUI2-CAPABILITY-MARKER-COUNT-UP | 併入主條 NUI2-CAPABILITY-MARKER-CUTOVER-ZERO（原條義務由主條承接） |
+| NUI2-DRAWER-NEW-JS-GATE | 手機抽屜已退役、UI2 維持零 JS（DEC-146），新 JS Gate 不再需要。 |
+| NUI2-LINE-REGIME-SOURCE | 併入主條 NUI2-LINE-UI-ACTION-CONVERGENCE（原條義務由主條承接） |
+| NUI2-NAV-THEME-LIGHT | UI2 導覽改用 --ui2-* 明暗雙主題 token（R6-UI-S1），不再寫死深色底，PR #1435 已合併。 |
+| NUI2-P3-DIGEST-CLOSURE-STATIC-ONLY | 併入主條 NUI2-EVIDENCE-COVERAGE-PREFLIGHT（原條義務由主條承接） |
+| NUI2-WIREFRAME-FIRST-SCREEN-EXTRAS | 第一屏四項已以 FAKE／disabled skeleton 落地（Batch 3）；真資料由 NUI2-CONCLUSION-REAL-FEED 等承接。 |
+| O1-1315-NB-1 | 併入主條 O1-1315-NB-3（原條義務由主條承接） |
+| O1-1315-NB-5 | 併入主條 O1-1315-NB-3（原條義務由主條承接） |
+| O1-1315-NB-6 | DRAFT_TEXTS 逐字凍結測試已由 PR #1328 合併（tests/test_p3_holdings_copy_frozen.py）。 |
+| O1-1315-NB-7 | 併入主條 O1-1315-NB-3（原條義務由主條承接） |
+| O1-1315-NB-8 | 併入主條 P3-COPY-RESIDUAL（原條義務由主條承接） |
+| P1R-COLD-START-BASELINE | 冷啟動 baseline 已在 Phase 4 P4-3 Gate 量測（app_market_cold_*），PR #987 合併。 |
+| P1R-FLOOR-156-API | floor 1.56.0 獨立 venv 實跑完成，metric／bar_chart／form 內 expander／segmented_control 皆可用。 |
+| P1R-GOOGLE-LOGIN-SIDEBAR-GATE | 併入主條 NUI2-REMOVAL-GATE（原條義務由主條承接） |
+| P1R-LEGACY-DUP | 併入主條 UIM-REMOVAL-GATE（原條義務由主條承接） |
+| P1R-P3-BG-THREE-SOURCES | 三個頁底色來源的統一已由客戶裁示延到 Phase 4～6 逐頁（DEC-115 D1b=B）。 |
+| P1R-P3-CHART-A-SIX-CHIPS | 圖 A 外露 5 顆 chip、來源進摺疊、兩護欄各自獨立，已由客戶裁示 D10=(a)（DEC-115）。 |
+| P1R-P3-COLD-GAP | 冷啟動圖槽空白已由客戶裁示 D6=B（主圖同高、次要圖縮一行）結案（DEC-115）。 |
+| P1R-P3-D1B-TRANSITION-PALETTE | 客戶接受 D1b=B 過渡期新舊色並存（DEC-115）；逐頁換色路線已被 New UI2 自有明暗 token 取代。 |
+| P1R-P3-KPI-VALUE-WIDTH | KPI 主值寬度已隨 Phase 4 三 tile 排法（DEC-117 Q1=B）與 P4-3 Gate PASS（DEC-120）定案。 |
+| P1R-P3-LEGACY-SPARKLINE-FORKS | 併入主條 UIM-REMOVAL-GATE（原條義務由主條承接） |
+| P1R-P3-NATIVE-VS-SVG | 原生 Vega 與內嵌 SVG 一致性已於 Migration Plan §16 步驟 5 離線預覽與元件層自評完成。 |
+| P1R-P3-READABLE-VS-UNDEFINED | 「可讀」與「尚未定義」並排誤讀已於 Phase 4 線框 §4.1 處置（護欄在左、可讀在最右）。 |
+| P1R-P3-SHELL-SCOPE | 站殼間距已量測並由客戶裁示 D7=B 最小改動，PR #981 已合併。 |
+| P1R-P3-WF-CUSTOMER-COLORS | tokens 客戶裁示色值全部維持（D1a=A），已由 DEC-115 結案。 |
+| P1R-P4-CHART-D-COLUMN | 圖 D 已改為 header 護欄 chip＋兩欄表，每列不再重複「是否惡化」。 |
+| P1R-P4-CHART-D-MOBILE-HEIGHT | 圖 D 手機 723px 併入 A11，客戶接受為已知合理偏離（DEC-120），PR #987 已合併。 |
+| P1R-P4-HARNESS-COLD-NOT-TRUE | harness 冷啟動仍為假 L3 的限制已於 P4-3 Gate 報告 F6 據實標示，Gate PASS（DEC-120）。 |
+| P1R-P4-HEADER-FORM-HEIGHT | 更新動作列實高已於 P4-1 實量（桌機 128／手機 106px），P4-3 Gate 以 A10 接受（DEC-120）。 |
+| P1R-P4-KPI-BLOCK-MOBILE | 手機 KPI 區塊高度（A11）客戶接受為已知偏離（DEC-120），其後手機結構由 DEC-122 Q3=A 取代。 |
+| P1R-P4-PRIMARY-EDGE-REPORT-STATE | 桌機 report 態 Primary 圖上緣出第一屏（A2）客戶接受為已知偏離（DEC-120），PR #987 已合併。 |
+| P1R-P4-Q11-MOBILE | 手機結論句頂端位置（A10）客戶接受為已知偏離（DEC-120），其後由 DEC-122 Q3=A 取代手機結構。 |
+| P1R-P4-REGIME-FOLD-ENG-WORDS | 併入主條 UIM-REMOVAL-GATE（原條義務由主條承接） |
+| P1R-P4-RISK-TILE-FACE-DENSITY | 風險 tile 卡面字數超標（A4）客戶接受為已知偏離（DEC-120），超標句為客戶要求逐字外露。 |
+| P1R-P4-RISK-TILE-FIRST-SCREEN | 手機風險卡僅露上半已於 P4-3 Gate 呈現實量（露 42px），Gate PASS（DEC-120），手機結構後由 DEC-122 Q3=A 取代。 |
+| P1R-P4-SM-NAME-LEN | 小倍數 9 字系列名已加顯示名對映（那指 IXIC／費半 SOX），INTL 鍵未改。 |
+| P1R-P4-SPEED-HINT-HEADER-WORD | 併入主條 UIM-REMOVAL-GATE（原條義務由主條承接） |
+| P1R-P4-V3-CHIP-COUNT | 桌機第一屏 chip 計數經獨立 QA 複驗改判通過（契約 B3：圖 header chip 歸 §4，第一屏計 5）；PR #987 已合併。 |
+| P1R-P4-WF-POINTS | W2 指路說明句已依 DEC-117 Q2=A′ 縮短維持（保留「指標危險度」「指標明細（16 項）」「最上方」，不改 chip）；PR #987 已合併。 |
+| P1R-P5-WF-POINTS | W5／W6 已裁示：DEC-121 Q2=B 整頁順序不變、Q3=A 排序依據維持一句說明不改 chip；Phase 5 PR #992～#994 已合併。 |
+| P1R-PHASE5-TARGET | Legacy 🎯 標的頁 Phase 5 PR1～PR3（#992～#994）已合併；DEC-121 Q1～Q3 已裁示；其後整頁改版由 DEC-122 Final UI 承接。 |
+| P1R-SPARK-TRUSTED-HTML | Phase 3 首個 spark caller 已定案：`compact.py` 的 `SafeHtml`（私有 token 建構）；`markup.card_html(spark=)` 目前 0 caller。 |
+| P1R-UIM-PREFIX-COLLISION | `UIM-*` 前綴撞名僅為閱讀註記：不回溯改 ID、新 ID 不用 `UIM-`；無殘留義務。 |
+| P2R-P3-SHELL-SPACING-CUSTOMER-DECISION | 站殼間距 D7 已裁示 B（DEC-116）並施工：`shell_nav4.py` 注入 padding-top 72px；`test_nav1_shell_nav4.py::TestCss` 守衛。 |
+| SHEET-ID-SHORTWORDS | 併入主條 SHEET-LOGOUT-SECRETS-DEFAULT（原條義務由主條承接） |
+| SHEET-LOGOUT-DRIVE-LIST | 併入主條 SHEET-LOGOUT-SECRETS-DEFAULT（原條義務由主條承接） |
+| SHEET-MULTITAB | 併入主條 SHEET-LOGOUT-SECRETS-DEFAULT（原條義務由主條承接） |
+| SHEET-RESTORE-PER-KEY | 併入主條 SHEET-LOGOUT-SECRETS-DEFAULT（原條義務由主條承接） |
+| SIDEBAR-BAD-LINK-RESIDUE | 併入主條 SHEET-LOGOUT-SECRETS-DEFAULT（原條義務由主條承接） |
+| T-new-1 | T-new-1 已畢業為永久守衛（DEC-131）：`test_T_new_1_human_pages_have_no_full_evidence_expander`（GRADUATED_TEETH，不得再掛 xfail）。 |
+| T-new-6 | T-new-6 已畢業（DEC-133）：`test_T_new_6_main_chart_has_short_spec_line` 斷言預設頁含 `SPEC｜`，不得再掛 xfail。 |
+| UI-T-ACCEPT-NAV1-TRANSITION | UI-T 驗收條件已達成：PR #968 已合併，標的頁為單頁 `page_target`，main 已無 `NAV4_TARGET_LEAF_KEY`／`render_target_leaf_selector`。 |
+| UI2-1138-PRIORITY-RULE | #1138 工作優先序（先收尾已授權可驗收工作、雙軌不取消、不重訂 UI Gate）為結論列，已記於 DEC-183 (五) B；非工作項。 |
+| UIM-COVERAGE-MATRIX | 併入主條 UIM-INVENTORY（原條義務由主條承接） |
+| UIM-MAPPING | 併入主條 UIM-INVENTORY（原條義務由主條承接） |
+| UIX-ACTION-PAGE | 併入主條 UIM-INVENTORY（原條義務由主條承接） |
+| UIX-FIND-INPUTS | 併入主條 UIM-INVENTORY（原條義務由主條承接） |
+| UIX-INTERACTION-COVERAGE | 併入主條 UIM-INVENTORY（原條義務由主條承接） |
+| UIX-MKT-FOREIGN-STREAK | 併入主條 VN1-MT-LEGACY-GAP（原條義務由主條承接） |
+| UIX-MKT-GLOBAL-FLOW | 併入主條 BL-L835（原條義務由主條承接） |
+| UIX-MKT-HOTMONEY | 併入主條 VN1-MT-LEGACY-GAP（原條義務由主條承接） |
+| UIX-MKT-OTC | 併入主條 BL-L835（原條義務由主條承接） |
+| UIX-MKT-RADAR | 併入主條 BL-L835（原條義務由主條承接） |
+| UIX-MKT-REPORT-PUSHDOWN | 更新報告位置已由 DEC-117 Q5=B 核准順序處置：報告主體預設收合，不再把結論句推出第一屏；PR #987 已合併。 |
+| VN-00 | vNext Product Blueprint v1 已建立（DEC-057）：`docs/vnext/VNEXT_PRODUCT_BLUEPRINT.md`；對 UI2 已 SUPERSEDED（DEC-128）。 |
+| VN-02 | Mobile-first／今天頁重設已被取代：DEC-081 Q1=C 大盤接替今天頁，現行目標 R7 §2 五頁（手機上方五格、單欄）。 |
+| VN-03 | 使用者面中文化／工程術語下沉已由 DEC-128 落地：`test_T_new_2_human_text_has_no_engineering_tokens` 為永久守衛；文案另見 R7-S10-COPY。 |
+| VN-04 | 併入主條 NUI2-ACC-MISSING-STALE-FAILURE（原條義務由主條承接） |
+| VN-36 | 桌機與手機不同資訊密度已由 R7 §2 定案：桌機左導覽＋8:4，手機上方五格單欄；手機真機驗收併 FUI-STAGE-I。 |
+| VN1-MT-HOME | 主頁核心「大盤」已裁示：DEC-072 方向、DEC-081 Q1=C 接替今天頁，DEC-091／097 定四頁並由 UI-M（PR #965）實作；現行目標 R7 五頁。 |
+| VN1-MT-IA | 大盤頁資訊架構已由 DEC-081 Q1～Q4、DEC-091、DEC-092、DEC-105 回答並由 UI-M（PR #965）實作；現行目標 R7 五頁。 |
+| VN1-MT-NAV | 導航命名已由 DEC-091 §二與 DEC-097 定案（`shared/ia_nav4.PAGE4_LABELS`）；現行目標 R7 五頁（市場／標的／持有／我的／資料與設定）。 |
+| XV-TEST-SYMMETRY-C4 | 併入主條 XV-LOW-REGISTER（原條義務由主條承接） |
+| UI correction P2 | DEC-133（OneBrain 位置＋台股主圖空槽；SPEC 行標「最新收盤參考」，不代表歷史序列已接；後續 DEC-156 日K／DEC-157 順序） |
+| STK-DEDUP-CODE／DEDUP-CODE-A1 | 暫不重做並結案（客戶 #1199 c7498997731；AI2 c7499050672；D1 c7499174632 PASS） |
+| NUI2-PREVIEW（已完成部分） | New UI2 Preview 骨架 app_ui2.py＋src/ui2/{shell,components,views} 已在 main（DEC-123，PR #998 merged）。 |
+| NUI2-PREVIEW-MOBILE-MEASURE（已完成部分） | Preview（FAKE）手機第一屏量測完成（四頁×六場景 48/48，Streamlit 1.59.2＋1.56.0），PR #1000 merged；measure_viewport.py 在 main。 |
+| NUI2-DATA-SHORT-CLASSIFICATION-REVIEW（已完成部分） | 「⬜ 未評估／資料不足」歸 Unable to Determine，第二組獨立稽核同意（DEC-124 稽核 PASS with fixes），字樣不改。 |
+| NUI2-PREVIEW-CONTROL-AXES（已完成部分） | Preview 控制（資料來源／場景／帳戶狀態）已搬至 ?ui2_dev=1 開發面、預設道 0 個（DEC-128／DEC-130）。 |
+| NUI2-MAIN-RISK-NAV-MARGIN（已完成部分） | 手機 stale／unavailable 首屏導覽餘裕 2.5px→42px，presentation-only 小修，依客戶 DEC-127 項 3（FAKE 壓力態實測）。 |
+| NUI2-PREVIEW-DEV-SURFACE（已完成部分） | Preview 控制移至 ?ui2_dev=1 開發面、預設 0 個且不得與 auth state 混用，守衛 check_ui2_dev_not_auth／T_new_9，依 DEC-130 (c)。 |
+| NUI2-VISUAL-BATCH1（已完成部分） | 視覺批 1：chip 文字色對比 ≥4.5:1（test_ui2_chip_contrast.py）與 💼 桌機首屏重排（test_ui2_hold_header.py），獨立 QA 0 FAIL，DEC-138。 |
+| NUI2-DATA-1054-REVIEW（已完成部分） | #1054 三組獨立稽核（檔案語意 PASS）；D2 未來日不判新鮮 #1060、D1 #1063、D3 #1064／#1067 皆 merged。 |
+| NUI2-DATA-1054-REVIEW-D1（已完成部分） | 板塊資金潮汐新鮮度改取 metadata.last_updated 觀測日，cron 時間不再冒充資料日，PR #1063 merged（DEC-148）。 |
+| NUI2-DATA-1054-REVIEW-D3B2（已完成部分） | 空抓取三態消費端一致（新 shared/upstream_state.py，FETCH_FAILED／UNDETERMINED 不放行）PR #1067 merged（DEC-148）。 |
+| C4-D-MONTH-KEY-PLUMBING（已完成部分） | C4-D 月份鍵 plumbing（revenue_year／revenue_month、source_month_key_verified）PR #1077 merged（DEC-152），非作者 QA 通過。 |
+| SHORTAGE-G1-ELIGIBILITY-DISPLAY（已完成部分） | 缺貨 G1 資料資格顯示（n/4、不把缺值寫成缺貨弱）PR #1083 merged，排名／百分位／composite／權重逐位元不變（DEC-154）。 |
+| DATA-PR-1088-MERGE（已完成部分） | 自動資料 PR #1088（macro-history 2026-11-08）squash 合併 main da97d193，QA 解碼 parquet 僅 fetched_at 一格不同（DEC-155）。 |
+| NUI2-MARKET-ORDER-B（已完成部分） | 📊 市場頁順序改為日 K→核心指標卡→OneBrain Outlook，PR #1109 merged（Issue #1108，DEC-157）。 |
+| ISSUE1127-P4-DIGEST-ASSEMBLE（已完成部分） | Digest P-4 S7 headless 組裝＋S8 省略揭露側車 PR #1128 merged（main 720ccbed；DEC-159；第四輪獨立 QA PASS，無 production caller）。 |
+| ISSUE1132-GF1-DEC161（已完成部分） | G-F1 方案 A：headless 唯讀市場契約文件 STAGE_F_GF1_HEADLESS_MARKET_CONTRACT 落盤（docs-only，DEC-161）。 |
+| ISSUE1134-DEC162（已完成部分） | 市場頁 Old-UI-First 三項資料唯讀盤點與接線設計落盤（NEWUI2_MARKET_CHIPS_OLD_UI_FIRST_MAPPING，DEC-162）。 |
+| ISSUE1136-DEC163（已完成部分） | 市場頁「市場資金與籌碼」文字線框草案落盤（DEC-163）；G-1～G-10 以 DEC-164 正式裁示為準。 |
+| ISSUE1138-DUAL-LINE-RESULT（已完成部分） | Issue #1138 雙線 tests-only（digest 不變量守衛 31 項、UI2 渲染護欄 27 項）PR #1139 merged，production 0 改動。 |
+| I1144-UI2-PREGATE（已完成部分） | UI2 runtime 接線前置 Gate 研究文件 PR #1147 merged（DEC-166），獨立 QA PASS 附三項小修已修。 |
+| I1144-B8-NAS-RELAY-PROBE（已完成部分） | B8 NAS 中繼備援查證補充文件 §9，PR #1149 merged（DEC-168）：Direct 失敗，官方 GitHub 僅 FinMind README 成功。 |
+| I1144-COV-POP-LICENSE-EVIDENCE（已完成部分） | Coverage 母體收斂（§10）、官方授權對照矩陣（§11）、抽查降級紀錄（§12），PR #1149 merged（DEC-169）。 |
+| I1144-PUBLIC-DATA-AUDIT（已完成部分） | 公開資料曝露與授權架構唯讀稽核文件 PUBLIC_DATA_EXPOSURE_LICENSE_ARCH_AUDIT 產出，PR #1152 merged（DEC-171），未動任何檔。 |
+| DEC178-QB3-9-ZERO-MEMORY-HANDOFF（已完成部分） | 零記憶接手測試 ⑨-A／⑨-B 皆 PASS 附限制，PR #1185 merged。 |
+| ISSUE1138-COMPLETED（已完成部分） | Issue #1138 授權範圍內工作已合併：#1139、#1141、#1142、#1146。 |
+| ISSUE1138-TESTS-ONLY-BATCH-1114（已完成部分） | tests-only 三守衛（Evidence 矩陣、UI2 禁第二 AI、real viewport CI）在 main，Digest v1 schema 未動。 |
+| ISSUE1110-T2-CONN-DIAG（已完成部分） | 🗂資料→🔌連線診斷最小施工（diag.py 契約、connection_diag_service.py、ui2 data 區塊）已在 main，依 #1110 方案 A′。 |
+| DEC178-AGENT-LOAD-VERIFY（已完成部分） | DEC178-AGENT-LOAD-VERIFY 已結案（見 2479 主條）。 |
+| P1R-WF-FOLD-LABEL（已完成部分） | W3 摺疊標籤已裁示：DEC-117 Q3=A（📊）、DEC-121 Q3=A（🎯）各自維持；持有頁隨 DEC-122／R7 重畫，不另沿此題。 |
