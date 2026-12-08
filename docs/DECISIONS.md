@@ -12085,7 +12085,7 @@ AI2 現在沿既有文件整理批次，讓原單一 writer 在各案既有權�
 > 2026-12-08 補登（ID 取下一個未用號；DEC-240 為上一號）。**來源類別（依 DEC-172 D3）**：載體＝#1199 comment 7527759854（https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7527759854），由 GPT 轉錄；文內寫明客戶於 GPT 對話就 #1199 c7521033327 方案 A 回覆「聽你的建議，另外治理文件、藍圖詳細內容，是否也已經修正了」。客戶原訊息本身 repo 內未見，逐字一致性 NOT VERIFIED。
 - **決策者**：客戶（2026-12-08，經 GPT 對話與 #1199 轉錄）。｜**效力日期**：2026-12-08 起。｜**狀態**：核准方案 A 範圍；施工與驗收依任務 W-TWII-CORRUPT-A（B1 唯一 writer；見該 PR 與 `docs/BACKLOG.md` NUI2-TWII-CORRUPT-AS-MISSING 列）。
 
-#### 載體原文（逐字；fence 內未改一字；GPT 轉錄，非客戶本人逐字）— fence 內容 sha256＝`2c9392fe62ea5aca77d250fbe7e9ccdba7783b586146add068c21ef41e897092`
+#### 載體原文（逐字；fence 內未改一字；GPT 轉錄，非客戶本人逐字）— fence 內容 sha256＝`deb0409dbaf3ea3e919b4f05ce2a42a86a32c473514240887c2617479ff6fdb0`
 
 ```
 【客戶裁示｜DG-TWII-CORRUPT-STATE｜採方案A｜非WAKE】客戶於本次GPT對話就GPT建議採 #1199 c7521033327 方案A，明確回覆：「聽你的建議，另外治理文件、藍圖詳細內容，是否也已經修正了」。因此核准原具名方案A，限 TWII 卡與日K：壞檔／截斷／無法解讀／必要欄位缺失或結構錯誤→紅色既有固定文案「台股加權指數暫時無法讀取」；缺檔／合法空表→灰色「資料未取得」。不補0、不改金融判定、不新增來源、不擴至margin／PMI或其他頁；L1簽名與舊欄位不變，僅依方案A空結果附read_status，其他8呼叫點行為不得改。原B1唯一writer，先核實際依賴與最小計畫，High effort必要性依現行模型Gate，原6條sha還原鏈同PR按原程序等強或更強，G1及原具名非作者QA、正負控（壞檔/缺欄紅、缺檔/空表灰、拔除分支負控、其他caller不變）、exact-head CI 5/5、AI2親核與main後驗不減；未通過不合併。沿原任務登錄DEC與適用規格/BACKLOG原位同步，不另建專項、不重問、不擴權、不解其他HOLD、不新增排程或WAKE。已核方案A非已施工或驗收。LIVE main 7f693c7d5be1b24a1c5dec5e80083500dbd2fc94，main run48131941366 success；其餘合法READY照行，正常靜默。
@@ -12101,6 +12101,7 @@ AI2 現在沿既有文件整理批次，讓原單一 writer 在各案既有權�
 | 4 | 不補 0、不改金融判定、不新增來源 |
 | 5 | L1 簽名與舊欄位不變，僅依方案 A 在空結果附 `read_status`；其他 8 個呼叫點行為不得改 |
 | 6 | 原 6 條 sha 還原鏈同 PR 按原程序、等強或更強；G1 與原具名非作者 QA、正負控、exact-head CI 5/5、AI2 親核與 main 後驗不減 |
+| 7 | （AI2 依「限 TWII 卡與日 K、不擴至其他頁」裁定，G1 QA c7530450490 MUST-3）舊 UI 行為維持修前：圖 A 等既有 consumer 讀的 `failed`／`error` 語意不變，壞檔仍灰、不顯示例外字串；紅色只經 `TwiiTrendView.read_corrupt` 獨立欄位供 UI2 TWII 卡／日 K 讀取 |
 
 #### 範圍外／NOT VERIFIED
 

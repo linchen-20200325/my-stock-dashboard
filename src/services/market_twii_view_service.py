@@ -45,9 +45,10 @@ class TwiiTrendView:
             （原樣 last_error）**各自獨立**；`""` ＝ 沒有上游問題。attrs 缺此欄但有 `upstream_error`（舊快取讀取路徑）→
             由 `upstream_error` 單獨判定（純標記字串 → UNDETERMINED，不預設成功）。
         error: `ok=False` 時的原因；`ok=True` 則 ""。
-        failed: True ＝ 讀取時丟了**例外**，或（方案 A，DG-TWII-CORRUPT-STATE）L1 空結果的 `read_status` 屬壞檔類
-            （壞檔／截斷／必要欄位缺失／結構轉型錯誤；系統真出錯，L5 可標紅）；False 的 `ok=False` ＝ 檔不存在／合法空表
-            （「讀不到」，L5 標灰）。v3 §02 灰紅分離。
+        failed: True ＝ 讀取時丟了**例外**（系統真出錯，L5 可標紅）；False 的 `ok=False` ＝ 檔不存在／壞檔／缺欄／空
+            （「讀不到」，L5 標灰）。v3 §02 灰紅分離。**語意不變**（舊 UI 等既有 consumer 依此）。
+        read_corrupt／read_corrupt_error: W-TWII-CORRUPT-A（方案 A，DEC-241）新增的**獨立**欄位：L1 空結果的 `read_status`
+            屬壞檔類（壞檔／截斷／必要欄位缺失／結構轉型錯誤）→ True；只有 UI2 TWII 卡與日 K 的紅色路徑讀它，`failed`／`error` 不動。
         source: 資料來源說明。
         ohlc_requested: 呼叫端是否要求日 K（`with_ohlc=True`）。
         ohlc_ok: 日 K 視窗是否通過 L0 `shared.twii_ohlc_contract.validate_ohlc_window`；
@@ -90,6 +91,11 @@ class TwiiTrendView:
     high: tuple[float, ...] = ()
     low: tuple[float, ...] = ()
     n_ohlc: int = 0
+    # ── W-TWII-CORRUPT-A（DEC-241）：壞檔類讀取（獨立欄位；⛔ 不動 `failed` 的語意——舊 UI 等既有 consumer 仍把它當灰態）──
+    #: True ＝ L1 `read_status` 屬壞檔類（壞檔／截斷／必要欄位缺失／結構轉型錯誤）；只有 UI2 TWII 卡與日 K 的紅色路徑讀它。
+    read_corrupt: bool = False
+    #: 壞檔類的說明（`ParquetCorrupt: {read_status}: {detail}`）；⛔ 不外露到使用者畫面（UI2 只取型別名＋固定句），只進 log。
+    read_corrupt_error: str = ""
     # ── Issue #1202：未來資料日旗標（加性尾欄、預設 None ⇒ 既有建構方式不受影響）──
     as_of_future: bool | None = None
     # ── G-5：最新觀測日重複 → 來源歧義旗標（加性尾欄、預設 False ⇒ 既有建構方式不受影響）──
@@ -145,9 +151,10 @@ def get_twii_trend_view(n_trading_days: int, *, with_ohlc: bool = False, today=N
     if _s is None or len(_s) == 0:
         _bad_read = _corrupt_read_error(_s)
         if _bad_read:
-            # 方案 A（DG-TWII-CORRUPT-STATE）：壞檔／截斷／必要欄位缺失／結構錯誤 ＝ 系統真錯誤 → failed（紅，既有固定文案）；
+            # 方案 A（DG-TWII-CORRUPT-STATE）：壞檔／截斷／必要欄位缺失／結構錯誤 ＝ 系統真錯誤 → `read_corrupt`（UI2 紅，既有固定文案）；
             # 缺檔／合法空表（無紅色原因碼）維持下一行的灰「資料未取得」。
-            return TwiiTrendView(ok=False, failed=True, error=_bad_read)
+            # `failed` 維持 False、`error` 維持既有灰態說明：舊 UI（圖 A 等）行為不變；UI2 讀 `read_corrupt` 走紅。
+            return TwiiTrendView(ok=False, error=_UNREADABLE_TEXT, read_corrupt=True, read_corrupt_error=_bad_read)
         return TwiiTrendView(ok=False, error=_UNREADABLE_TEXT)
     _attrs = getattr(_s, "attrs", {}) or {}
     _amb = _latest_date_ambiguity(_s)
@@ -315,9 +322,9 @@ def _get_twii_trend_view_with_ohlc(n_trading_days: int, *, today=None) -> TwiiTr
         if _df is None or len(_df) == 0:
             _bad_read = _corrupt_read_error(_df)
             if _bad_read:
-                # 方案 A：壞檔類 → 沿用既有 failed=True 紅路徑（日 K 一律不畫；ohlc_error 同既有讀取失敗碼）。
-                return TwiiTrendView(ok=False, failed=True, error=_bad_read, ohlc_requested=True, ohlc_ok=False,
-                                     ohlc_error=READ_FAILED, ohlc_detail=_bad_read)
+                # 方案 A：壞檔類 → `read_corrupt`（UI2 紅；日 K 一律不畫；ohlc_error 同既有讀取失敗碼）；`failed` 不動。
+                return TwiiTrendView(ok=False, error=_UNREADABLE_TEXT, read_corrupt=True, read_corrupt_error=_bad_read,
+                                     ohlc_requested=True, ohlc_ok=False, ohlc_error=READ_FAILED, ohlc_detail=_bad_read)
             return TwiiTrendView(ok=False, error=_UNREADABLE_TEXT, ohlc_requested=True, ohlc_ok=False,
                                  ohlc_error=EMPTY, ohlc_detail=_UNREADABLE_TEXT)
         _attrs = dict(getattr(_df, "attrs", {}) or {})

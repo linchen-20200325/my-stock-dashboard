@@ -60,6 +60,16 @@ def _type_of_service_error(text: str) -> str:
     return head if ERROR_CODE_RE.match(head) else "ServiceError"
 
 
+def _red_error_type(v) -> str:
+    """紅色事實的例外型別名：L3 `failed`（讀取例外）→ 取 `error` 的型別；W-TWII-CORRUPT-A（DEC-241）`read_corrupt`
+    （壞檔類）→ 取 `read_corrupt_error` 的型別（`ParquetCorrupt`）；其餘（灰／正常）→ ""。只取型別名，說明文字不外露。"""
+    if v.failed:
+        return _type_of_service_error(v.error)
+    if v.read_corrupt:
+        return _type_of_service_error(v.read_corrupt_error)
+    return ""
+
+
 def _read_twii() -> tuple[TwiiFact | None, str]:
     try:
         from src.services.market_twii_view_service import get_twii_trend_view
@@ -68,13 +78,15 @@ def _read_twii() -> tuple[TwiiFact | None, str]:
             print(f"[ui2.real_feed] 台股快取上游最近一次錯誤（只進 log）：{v.upstream_error}")
         if v.error:
             print(f"[ui2.real_feed] 台股讀取說明（只進 log）：{v.error}")
+        if v.read_corrupt:
+            print(f"[ui2.real_feed] 台股快取壞檔類（只進 log）：{v.read_corrupt_error}")
         # B2(DEC-148):三態由 L3 service(TwiiTrendView,經 L0 `shared.upstream_state` 統一判定)給出;feed 只拷貝。
         fact = TwiiFact(
             ok=bool(v.ok), close=tuple(v.close), as_of=v.as_of, is_stale=v.is_stale,
             stale_reason=str(v.stale_reason or ""), age_days=v.age_days,
             has_upstream_error=(v.upstream_state == "FETCH_FAILED"),
-            error_type=_type_of_service_error(v.error) if v.failed else "",
-            failed=bool(v.failed), source=str(v.source), upstream_state=v.upstream_state,
+            error_type=_red_error_type(v),
+            failed=bool(v.failed or v.read_corrupt), source=str(v.source), upstream_state=v.upstream_state,
             as_of_future=v.as_of_future,       # #1202：只拷貝 L3 以單一台北基準日比對的結果（本檔不讀時鐘）
             as_of_ambiguous=bool(v.as_of_ambiguous))   # G-5：只拷貝 L3 的最新日重複判定（本檔不讀序列、不去重）
         validate_twii_fact(fact)                # 讀取期驗契約：違反 → 本事實 Unavailable，另一事實照常
@@ -97,7 +109,7 @@ def _read_twii_kbar(days: int = TWII_KBAR_DAYS):
             print(f"[ui2.real_feed] 台股日 K 不合格說明（只進 log）：{v.ohlc_error} {v.ohlc_detail}")
         if v.error:
             print(f"[ui2.real_feed] 台股日 K 讀取說明（只進 log）：{v.error}")
-        fact = twii_kbar_fact_of(v, error_type=_type_of_service_error(v.error) if v.failed else "", days=days)
+        fact = twii_kbar_fact_of(v, error_type=_red_error_type(v), days=days)
         return fact, ""
     except Exception as e:  # noqa: BLE001 — 讀不到就講出來（§1）：log 全文、snapshot 只留型別名代碼、畫面只放固定句
         print(f"[ui2.real_feed] 台股日 K 讀取失敗：{exception_code(e)}: {e}")

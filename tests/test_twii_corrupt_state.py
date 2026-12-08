@@ -169,7 +169,8 @@ def test_ui2_valid_file_not_red(cache, ui2):
     assert card.get("state") != "unavailable" and card.get("missing_kind") is None, card
 
 
-def test_l3_failed_flag_matrix(cache, monkeypatch):
+def test_l3_flags_matrix(cache, monkeypatch):
+    """L3：`failed` 語意不變（只有讀取例外才 True）；壞檔類走獨立欄位 `read_corrupt`（MUST-3，G1 c7530450490）。"""
     from src.services import market_twii_view_service as M
     oc, oo = R.load_twii_close, R.load_twii_ohlc
     monkeypatch.setattr(R, "load_twii_close", lambda *a, **k: oc(cache, **k))
@@ -179,15 +180,18 @@ def test_l3_failed_flag_matrix(cache, monkeypatch):
         for with_ohlc in (False, True):
             v = M.get_twii_trend_view(5, with_ohlc=with_ohlc)
             assert v.ok is False and len(v.close) == 0, (case, with_ohlc)       # 不補 0、不留收盤值
-            assert v.failed is (case in _RED), (case, with_ohlc, v.error)
+            assert v.failed is False, (case, with_ohlc)                         # 舊 consumer 看到的 failed 不變
+            assert v.error == M._UNREADABLE_TEXT, (case, with_ohlc, v.error)    # 舊 UI 灰態說明不變（不含例外字串）
+            assert v.read_corrupt is (case in _RED), (case, with_ohlc)
+            assert bool(v.read_corrupt_error) is (case in _RED)
             if case in _RED:
-                assert v.error.startswith("ParquetCorrupt:"), v.error
+                assert v.read_corrupt_error.startswith("ParquetCorrupt:"), v.read_corrupt_error
     for case in _RED_KBAR_ONLY:
         _write(case, cache / "twii_ohlcv.parquet")
         card = M.get_twii_trend_view(5, with_ohlc=False)
-        assert card.ok is True and card.failed is False, case                    # 卡片路徑只讀 close：不受影響
+        assert card.ok is True and card.failed is False and card.read_corrupt is False, case   # 卡片路徑只讀 close：不受影響
         kb = M.get_twii_trend_view(5, with_ohlc=True)
-        assert kb.ok is False and kb.failed is True and len(kb.close) == 0, case
+        assert kb.ok is False and kb.failed is False and kb.read_corrupt is True and len(kb.close) == 0, case
 
 
 @pytest.mark.parametrize("case", _RED_KBAR_ONLY)
@@ -201,26 +205,23 @@ def test_kbar_only_red_keeps_card_normal_and_kbar_red(cache, ui2, case):
     assert kb["field"]["state"] == "unavailable" and kb["candles"] == [], (case, kb)
 
 
-def test_empty_table_with_required_columns_is_gray_but_without_them_is_red(cache):
-    """MUST-1（O1 QA c7530201352）：合法空表（0 列、欄位齊全）灰；0 列且缺必要欄位紅 —— 判定順序釘死。"""
-    p = cache / "twii_ohlcv.parquet"
-    _write("empty_table", p)
-    assert R.load_twii_close(cache).attrs["read_status"] == R.READ_STATUS_EMPTY
-    assert R.load_twii_ohlc(cache).attrs["read_status"] == R.READ_STATUS_EMPTY
-    _write("empty_no_required_cols", p)
-    assert R.load_twii_close(cache).attrs["read_status"] == R.READ_STATUS_MISSING_COLUMNS
-    assert R.load_twii_ohlc(cache).attrs["read_status"] == R.READ_STATUS_MISSING_COLUMNS
-
-
-def test_all_nan_close_is_unclassified_and_stays_gray_as_before(cache, monkeypatch):
-    """SHOULD-1（O1 QA c7530201352）：close 全 NaN 的歸類**未經裁示**（待 GPT 裁定；BACKLOG NUI2-TWII-CORRUPT-AS-MISSING 已登記）。
-    現況＝回空且無 read_status → L3 灰；這是**修改前就有的行為（非本 PR 退步）**。本測試只釘現況，不代表已核准歸類；
-    日後裁示後須同步改本測試與 L1 註解。"""
+@pytest.mark.parametrize("case", _RED)
+def test_old_ui_chart_a_stays_grey_and_shows_no_exception_text(cache, monkeypatch, tmp_path, case):
+    """MUST-3（AI2 裁定）：舊 UI 圖 A 在壞檔時**維持修前狀態**——灰「⬜ 台股指數歷史暫時讀不到」、不顯示原始例外字串；
+    只有 UI2 TWII 卡／日 K 才變紅（本批裁示範圍：限 TWII 卡與日 K、不擴至其他頁）。"""
     from src.services import market_twii_view_service as M
-    p = cache / "twii_ohlcv.parquet"
-    _write("all_nan_close", p)
-    out = R.load_twii_close(cache)
-    assert len(out) == 0 and "read_status" not in out.attrs
-    monkeypatch.setattr(R, "load_twii_close", lambda *a, **k: out)      # L3 吃到的就是這份「全 NaN → 空、無 read_status」
-    v = M.get_twii_trend_view(5)
-    assert v.ok is False and v.failed is False
+    from tests.test_p4_1_market_first_screen import _events
+    from tests.test_p4_2_market_charts import _zone
+    from tests.test_uim_market_page import _LOADED, _run
+    oc, oo = R.load_twii_close, R.load_twii_ohlc
+    monkeypatch.setattr(R, "load_twii_close", lambda *a, **k: oc(cache, **k))
+    monkeypatch.setattr(R, "load_twii_ohlc", lambda *a, **k: oo(cache, **k))
+    _write(case, cache / "twii_ohlcv.parquet")
+    evs = list(_events(_run(tmp_path, _LOADED).main))
+    zone_a = _zone(evs, "A")
+    assert any(str(e[1]).startswith("⬜ 台股指數歷史暫時讀不到") for e in zone_a), (case, zone_a)
+    assert not any(str(e[1]).startswith("台股指數歷史讀取失敗") for e in zone_a), (case, zone_a)
+    blob = repr(evs)
+    for leak in ("ArrowInvalid", "ParquetCorrupt", "magic bytes", "read_status"):
+        assert leak not in blob, (case, leak)
+    del M

@@ -3,14 +3,14 @@
 ═══ 為什麼需要 ════════════════════════════════════════════════
 本批在 `src/data/macro/macro_cache_reader.py` 新增 `READ_STATUS_*`／`_read_parquet_with_status`／`_mark_read_status`，
 並讓 `load_twii_close`／`load_twii_ohlc` 在**空結果**上掛 `.attrs["read_status"]`；`src/services/market_twii_view_service.py`
-新增 `_corrupt_read_error` 並在壞檔類時回 `failed=True`（紅）。這兩檔被舊鏈（TWII-OHLC／B2／D2／Z40／Z63／C1／P4…）以
+新增 `_corrupt_read_error`＋獨立欄位 `read_corrupt`（`failed` 語意不變）；`real_feed.py`／`real_canonical.py` 讓 UI2 讀它走紅。這四檔被舊鏈（TWII-OHLC／B2／D2／Z40／Z63／C1／P4…）以
 「新寫法 → 舊寫法」錨點還原成各自基底 sha256；本批改動落在它們的比對範圍之內 ⇒ 在鏈頭**往前再接一節**：
 `mm_revert_for` 開頭先呼叫本節 `twii_corrupt_revert_for`（比照 MM 對 S4 的作法；⛔ 不動任何舊表與舊基底 sha、
 不放寬任何斷言、不 skip）。有意識的接鏈，不是漏改。
 
 基底 ＝ 本批開工前的 origin/main `9e45783b`。可重跑驗證（每檔 sha 皆應等於下表 `TWII_CORRUPT_BASE_SHA`）：
 
-    for f in src/data/macro/macro_cache_reader.py src/services/market_twii_view_service.py; do echo "$f $(git show 9e45783b:$f | sha256sum | cut -d' ' -f1)"; done
+    for f in src/data/macro/macro_cache_reader.py src/services/market_twii_view_service.py src/services/ui2/real_feed.py src/services/ui2/real_canonical.py; do echo "$f $(git show 9e45783b:$f | sha256sum | cut -d' ' -f1)"; done
 
 測試不依賴 git（sha 與還原組皆寫死）。還原組由 difflib 逐區塊自動產生（含必要上下文；每個 new 片段在現行檔恰 1 次、
 在基底 0 次），並於產生時驗證「依序套用後逐位元組等於基底」。
@@ -23,7 +23,9 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 
 TWII_CORRUPT_BASE_SHA = {'src/data/macro/macro_cache_reader.py': '0a7fe6d3be1830694cb98850c1626c12cf0c9c4f832aca575f610f0ccc03126e',
- 'src/services/market_twii_view_service.py': 'c59d64c7f63d871e7b8157fef9fae745856b6830217f0a136c1b930ca9add1b4'}
+ 'src/services/market_twii_view_service.py': 'c59d64c7f63d871e7b8157fef9fae745856b6830217f0a136c1b930ca9add1b4',
+ 'src/services/ui2/real_canonical.py': '89b55dcbf87eac8d7972953e8419115f4fbfc188ae32eb2d05f31a02a1dbb3b1',
+ 'src/services/ui2/real_feed.py': '90fcec0ef4afe0a278aa42560bbc5f743055bac64cdc1f16bb477d87c21a7201'}
 
 TWII_CORRUPT_REVERT_PAIRS = {'src/data/macro/macro_cache_reader.py': (('import functools\n', ''),
                                           ('#: 方案 A（DG-TWII-CORRUPT-STATE，客戶裁示 #1199 c7527759854）：TWII '
@@ -126,19 +128,32 @@ TWII_CORRUPT_REVERT_PAIRS = {'src/data/macro/macro_cache_reader.py': (('import f
                                            '欄位轉型失敗（檔案可讀、欄位齊全）")\n'
                                            '    return out\n',
                                            '')),
- 'src/services/market_twii_view_service.py': (('        failed: True ＝ 讀取時丟了**例外**，或（方案 '
-                                               'A，DG-TWII-CORRUPT-STATE）L1 空結果的 `read_status` 屬壞檔類\n'
-                                               '            （壞檔／截斷／必要欄位缺失／結構轉型錯誤；系統真出錯，L5 可標紅）；False 的 '
-                                               '`ok=False` ＝ 檔不存在／合法空表\n',
-                                               '        failed: True ＝ 讀取時丟了**例外**（系統真出錯，L5 可標紅）；False 的 '
-                                               '`ok=False` ＝ 檔不存在／壞檔／缺欄／空\n'),
+ 'src/services/market_twii_view_service.py': (('            （「讀不到」，L5 標灰）。v3 §02 灰紅分離。**語意不變**（舊 UI 等既有 '
+                                               'consumer 依此）。\n'
+                                               '        read_corrupt／read_corrupt_error: W-TWII-CORRUPT-A（方案 '
+                                               'A，DEC-241）新增的**獨立**欄位：L1 空結果的 `read_status`\n'
+                                               '            屬壞檔類（壞檔／截斷／必要欄位缺失／結構轉型錯誤）→ True；只有 UI2 TWII 卡與日 '
+                                               'K 的紅色路徑讀它，`failed`／`error` 不動。\n',
+                                               '            （「讀不到」，L5 標灰）。v3 §02 灰紅分離。\n'),
+                                              ('    # ── W-TWII-CORRUPT-A（DEC-241）：壞檔類讀取（獨立欄位；⛔ 不動 `failed` '
+                                               '的語意——舊 UI 等既有 consumer 仍把它當灰態）──\n'
+                                               '    #: True ＝ L1 `read_status` 屬壞檔類（壞檔／截斷／必要欄位缺失／結構轉型錯誤）；只有 '
+                                               'UI2 TWII 卡與日 K 的紅色路徑讀它。\n'
+                                               '    read_corrupt: bool = False\n'
+                                               '    #: 壞檔類的說明（`ParquetCorrupt: {read_status}: {detail}`）；⛔ '
+                                               '不外露到使用者畫面（UI2 只取型別名＋固定句），只進 log。\n'
+                                               '    read_corrupt_error: str = ""\n',
+                                               ''),
                                               ('        _bad_read = _corrupt_read_error(_s)\n'
                                                '        if _bad_read:\n'
                                                '            # 方案 A（DG-TWII-CORRUPT-STATE）：壞檔／截斷／必要欄位缺失／結構錯誤 '
-                                               '＝ 系統真錯誤 → failed（紅，既有固定文案）；\n'
+                                               '＝ 系統真錯誤 → `read_corrupt`（UI2 紅，既有固定文案）；\n'
                                                '            # 缺檔／合法空表（無紅色原因碼）維持下一行的灰「資料未取得」。\n'
-                                               '            return TwiiTrendView(ok=False, failed=True, '
-                                               'error=_bad_read)\n',
+                                               '            # `failed` 維持 False、`error` 維持既有灰態說明：舊 UI（圖 A '
+                                               '等）行為不變；UI2 讀 `read_corrupt` 走紅。\n'
+                                               '            return TwiiTrendView(ok=False, '
+                                               'error=_UNREADABLE_TEXT, read_corrupt=True, '
+                                               'read_corrupt_error=_bad_read)\n',
                                                ''),
                                               ('\n'
                                                '\n'
@@ -165,13 +180,48 @@ TWII_CORRUPT_REVERT_PAIRS = {'src/data/macro/macro_cache_reader.py': (('import f
                                                ''),
                                               ('            _bad_read = _corrupt_read_error(_df)\n'
                                                '            if _bad_read:\n'
-                                               '                # 方案 A：壞檔類 → 沿用既有 failed=True 紅路徑（日 K '
-                                               '一律不畫；ohlc_error 同既有讀取失敗碼）。\n'
-                                               '                return TwiiTrendView(ok=False, failed=True, '
-                                               'error=_bad_read, ohlc_requested=True, ohlc_ok=False,\n'
-                                               '                                     ohlc_error=READ_FAILED, '
+                                               '                # 方案 A：壞檔類 → `read_corrupt`（UI2 紅；日 K '
+                                               '一律不畫；ohlc_error 同既有讀取失敗碼）；`failed` 不動。\n'
+                                               '                return TwiiTrendView(ok=False, '
+                                               'error=_UNREADABLE_TEXT, read_corrupt=True, '
+                                               'read_corrupt_error=_bad_read,\n'
+                                               '                                     ohlc_requested=True, '
+                                               'ohlc_ok=False, ohlc_error=READ_FAILED, '
                                                'ohlc_detail=_bad_read)\n',
-                                               ''))}
+                                               '')),
+ 'src/services/ui2/real_canonical.py': (('            ok=bool(v.ok), failed=bool(v.failed or '
+                                         'v.read_corrupt), error_type=error_type, ohlc_ok=v.ohlc_ok,\n',
+                                         '            ok=bool(v.ok), failed=bool(v.failed), '
+                                         'error_type=error_type, ohlc_ok=v.ohlc_ok,\n'),),
+ 'src/services/ui2/real_feed.py': (('def _red_error_type(v) -> str:\n'
+                                    '    """紅色事實的例外型別名：L3 `failed`（讀取例外）→ 取 `error` '
+                                    '的型別；W-TWII-CORRUPT-A（DEC-241）`read_corrupt`\n'
+                                    '    （壞檔類）→ 取 `read_corrupt_error` 的型別（`ParquetCorrupt`）；其餘（灰／正常）→ '
+                                    '""。只取型別名，說明文字不外露。"""\n'
+                                    '    if v.failed:\n'
+                                    '        return _type_of_service_error(v.error)\n'
+                                    '    if v.read_corrupt:\n'
+                                    '        return _type_of_service_error(v.read_corrupt_error)\n'
+                                    '    return ""\n'
+                                    '\n'
+                                    '\n',
+                                    ''),
+                                   ('        if v.read_corrupt:\n'
+                                    '            print(f"[ui2.real_feed] 台股快取壞檔類（只進 '
+                                    'log）：{v.read_corrupt_error}")\n',
+                                    ''),
+                                   ('            error_type=_red_error_type(v),\n'
+                                    '            failed=bool(v.failed or v.read_corrupt), '
+                                    'source=str(v.source), upstream_state=v.upstream_state,\n',
+                                    '            error_type=_type_of_service_error(v.error) if v.failed else '
+                                    '"",\n'
+                                    '            failed=bool(v.failed), source=str(v.source), '
+                                    'upstream_state=v.upstream_state,\n'),
+                                   ('        fact = twii_kbar_fact_of(v, error_type=_red_error_type(v), '
+                                    'days=days)\n',
+                                    '        fact = twii_kbar_fact_of(v, '
+                                    'error_type=_type_of_service_error(v.error) if v.failed else "", '
+                                    'days=days)\n'))}
 
 
 def _rel(file_path) -> str:
