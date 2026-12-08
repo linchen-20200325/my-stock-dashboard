@@ -373,10 +373,10 @@ mapping 5 項不變、state ACTIVE；修改後 describe 由客戶確認一致，
 
 | Step | 誰 | 內容 | 狀態 |
 |---|---|---|---|
-| 1 | 客戶 | 建 Environment（8.6） | ✅ 2026-10-21 |
-| 2 | 開發批 | `production_write` 加 `environment: production-risk-cap`＋守衛 | ✅ PR #894（merge `17e8ee44`） |
-| 3 | 客戶＋比對 | 取 WIF provider 完整 describe 原文 → 確認原條件 → 才修改（不得猜測現行 condition；UI 與盤點不同則停下回報） | ✅ 2026-10-21（8.7） |
-| 4 | 開發批＋客戶 | 開旗標 PR → 當天 dry-run → production-write → readback → 立即改回 `False` 的 PR | ⛔ blocked（Fail-Stop，8.11.1） |
+| 1 | 客戶 | 建 Environment（8.6）；BACKLOG `VN1-PG-ENV` | ✅ 2026-10-21 |
+| 2 | 開發批 | `production_write` 加 `environment: production-risk-cap`＋守衛；`VN1-PG-WIRE` | ✅ PR #894（merge `17e8ee44`） |
+| 3 | 客戶＋比對 | 取 WIF provider 完整 describe 原文 → 確認原條件 → 才修改（不得猜測現行 condition；UI 與盤點不同則停下回報）；`VN1-PG-WIF` | ✅ 2026-10-21（8.7） |
+| 4 | 開發批＋客戶 | 開旗標 PR → 當天 dry-run → production-write → readback → 立即改回 `False` 的 PR；`VN1-PG-FIRST` | ⛔ blocked（Fail-Stop，8.11.1） |
 
 #### 8.11.3 首次寫入 Runbook（重開 Gate 後使用）
 
