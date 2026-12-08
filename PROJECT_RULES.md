@@ -396,6 +396,7 @@ L3 資料層語意、new wording／spec gap、CI／QA 真實失敗且修法未�
 - CI 等待、QA／audit 等待、workflow 等待、commit／push、PR 開啟等**短暫狀態不算新完整階段**（不觸發 Check、不切換；等待 CI／workflow／稽核時不得要求切換，也不回報等待狀態）；不要頻繁切換。
 - 一旦完整子批／原子工作單元完成、風險性質改變、或進入下一完整階段，就重新做雙向 Check。不得為省額度把一個完整 Batch 人為切成大量小段（重讀 context 反增 token；節省原則是降低不必要的模型／Effort，不是增加切換次數）。
 - 目前正在進行的工作若已用核准的較高 Effort 開始，不需做到一半停下來降級；在下一個安全 checkpoint 才套用本節。
+- **恢復工作時重新評估**：依實際下一步重評 Minimum Sufficient Effort；不得僅因前一階段用過高成本模型就沿用；若實際 Model×Effort 已符合建議，不得要求客戶重新確認。
 
 ### 18.3 固定回報格式
 
@@ -516,7 +517,7 @@ HANDOFF 維持一個極短 Resume Checkpoint，至少含 15 欄：
 
 ### 20.3 觸發時機
 
-除第 15 節 Handoff Save Check／Context Loss Check 外，在 meaningful safe checkpoint 更新：實作小批完成、commit 完成、PR 建立、稽核／review 完成、PR 合併、Model／Effort 升級切換前、下一完整工作階段開始前、長工作即將跨 session／conversation。避免為極小操作製造文件 commit；優先跟著目前合法 feature／docs branch 一起保存。
+除第 15 節 Handoff Save Check／Context Loss Check 外，在 meaningful safe checkpoint 更新：實作小批完成、commit 完成、PR 建立、稽核／review 完成、PR 合併、Model／Effort 升級切換前、下一完整工作階段開始前、長工作即將跨 session／conversation。避免為極小操作製造文件 commit；優先跟著目前合法 feature／docs branch 一起保存。**客戶明示要求因額度或 context 耗盡而存檔、交接、暫停、停止或保護進度時，該指示優先於自動續行**：先建立或同步 durable checkpoint，並在客戶恢復前不得開始下一個實作批次。
 
 ### 20.4 額度風險模式
 
@@ -890,7 +891,7 @@ GitHub 實況 > code／tests 實際輸出 > 正式文件 > `docs/HANDOFF.md` > `
 - **驗收**（c7437386712）：股票例行非作者驗收、整合驗收優先由 **O1-stock**（AI2 指定；AI2 owner 紀錄 c7439557296，GPT 督導 c7438135827）負責（O 不適任或為作者時，AI2 另指派合格非作者）；**作者≠驗收**，原 Gate 要求特定外部／雙組／Cloud E2E 能力而 Claude 無法合法滿足時標 HOLD／NV 並升級 GPT，不以自驗替代。
 - **專案 AI O 接管 Work 的驗收職責**（#1199 c7194334618、c7195062584〔R23.13〕；c7148133320、c7148028894；DEC-226）：O 已由客戶裁示正式接管 Work 的非作者獨立 QA、LIVE Verification、既有正式 Gate 與新增差額複驗；Work 暫停、停派；O 的驗收標準與原 Work 相同、不得降低。（AI2 裁示 #1199 c7453156560，非客戶字句：專案 AI O＝O1-stock〔AI2 owner 紀錄 c7439557296、GPT 督導 c7438135827〕；r04 授權主體「總管」在股票專案的現行對應＝AI2。）
 - **職責**：只接未驗差額、原 Merge Gate 與 main push CI 查證；先核非作者資格、當下 main／head／base、授權及 #1199 最新 closure ledger 留言（總管維護；repo 內無獨立定義）；沿用已 PASS 的同 head 證據、不重跑；**每個差額僅一位驗收 owner**——此為責任歸屬，不減少本檔第 37 節規則 4（實作與稽核分離、多組獨立複驗）與原需多組獨立 QA 的組數，原需多組獨立 QA 者仍保留。O 承接之差額仍須在 #1199 回存可回查的驗收證據與未驗差額；O 的驗收回存（由總管具名派工之非作者驗收實例）以 append-only 寫入 #1199（不指定特定 Agent 定義）。
-- **驗收標準與 Work 完全相同**：exact-head diff、五項 CI、Slow AppTest 實際 step、reviews／threads、DEC／Contract／ADR、必要真瀏覽器、正負控、MF／SF、PASS／HOLD／NOT VERIFIED 及可回查證據。（「五項 CI」「Slow AppTest」與現行 CI 結構是否同步＝未驗證。）
+- **驗收標準與 Work 完全相同**：exact-head diff、五項 CI、Slow AppTest 實際 step、reviews／threads、DEC／Contract／ADR、必要真瀏覽器、正負控、MF／SF、PASS／HOLD／NOT VERIFIED 及可回查證據。（現行 CI 結構〔FACT，`.github/workflows/pr-check.yml`〕：4 個 job＝fast-checks、slow-tests（AppTest step）、ui2-browser（streamlit 1.56.0／1.59.2 matrix）、ui2-browser-gate，合計 5 個 check run；Merge Gate 見第 10 節。）
 - **無資格不得假稱 PASS**：O（或任何備援）若無必要工具、證據或**非作者資格**，不得假稱 PASS；依 7148028894 交其他合格非作者，或標 NOT VERIFIED／HOLD 停於原 Gate。**不得作者自驗冒充獨立 PASS。** O 仍不得驗自己曾施工的差額，無資格即 HOLD。
 - **非作者資格**（c7148028894；c7194334618）：QA 交**未參與該差額撰寫、修正或共同施工**者；先核實既有 WIP、交接點與非作者資格。
 - **禁止與合併授權**：O 不施工、不共編、不 Ready／merge／deploy、不改 Secrets、正式投資規則或解除 HOLD；僅可依派工 append-only 回存驗收證據至 #1199。原 owner、合併順序、部署權限、任何 HOLD 均不因備援而變。Ready／merge 權限依 r04（#1199 c7209828557、c7209833546）由總管具名自主裁決（Merge 條件唯一本文＝第 10 節 Merge Gate，此處只引用），僅限已授權產品範圍、正式 Gate PASS／MF0、LIVE exact head／base／main／CI／reviews 未失效且無適用 HOLD／安全衝突；不擴權至 deploy、未授權施工、其他線自行合併、繞 Gate、解除其他 HOLD。
@@ -1370,6 +1371,7 @@ AI 總管不寫死硬編碼目錄，但必須嚴格遵循 「依題目動態歸�
 | 舊稱謂／已刪節號 | 現行落點 |
 |---|---|
 | 原 `CLAUDE.md` Governance Sync V1.0 | 第 36 節 |
+| `SESSION_CONTINUITY_RULES_2026-10-31.md`（C1～C4；已刪檔） | C1：20.2／20.4（＋第 15 節）；C2：20.3；C3：第 3 節；C4：18.2 |
 | §-2（規則 1～6）／§-2.T | 第 37.1～37.3 節／第 37.9 節 |
 | §-1.5（v1 條號：第一～第四條；v3 §00～§04） | 第 38 節（v1 → 38.3；v3 → 38.2） |
 | §-1.5.A-1／A-2；A-3／A-7／A-8；A-4／A-5／A-6 | 38.1；38.5；38.4 |
@@ -1964,7 +1966,7 @@ np.isclose(a, b, rtol=1e-9, atol=1e-12)
 | **L2 Compute** | 純函式運算 / 評分 / 策略 / 風控 | `src/compute/scoring/scoring_engine.py`、`src/compute/strategy/v4_strategy_engine.py`、`src/compute/strategy/v5_modules.py`、`src/compute/macro/macro_helpers.py`、`src/compute/etf/etf_calc.py`、`src/compute/etf/etf_quality.py`、`src/compute/risk/risk_control.py`、`src/compute/scoring/exit_signals.py`(含 `compute_macd` + `weekly_macd_hist` MACD SSOT kernel)、`src/compute/screener/{fundamental_prescreen,shortage_screener,rs_leader_screener,cross_quarter_trends,forward_test}.py`、`src/compute/risk/{risk_contribution,risk_radar,concentration}.py`(⚠️ `risk_radar` 見 41·8.2.A.2 **V-RADAR-1**) |
 | **L3 Service** | 業務邏輯編排 / AI 整合 / 摘要 | `src/services/market_strategy.py`、`src/services/ai_structured_summary.py`、`src/services/daily_checklist.py`、`src/services/macro_state_locker.py`(`get_macro_state` canonical 總經契約 + `normalize_regime` 中→英)、`src/services/{fundamental_screener_service,rs_leader_service,shortage_screener_service,forward_test_service}.py`(選股網編排;`fundamental_screener_service.get_ranked_picks` = 畫面/cron 同源排名)、`src/services/ui2/`(New UI2 View Model 層:純函式 VM builder＋**FAKE** scenario＋Preview feed;⛔ streamlit／src.data／session_state／時鐘／聚合動作;守衛 `tests/test_ui2_guards.py` G2) |
 | **L4 Render** | 圖表生成 / 通用 UI 元件（無 Streamlit container） | `src/ui/render/chart_plotter.py`、`src/ui/render/etf_render.py`、`src/ui/render/ui_widgets.py`、`src/ui/render/risk_contribution_render.py` |
-| **L5 UI Tabs** | Streamlit Tab 級組裝 | `src/ui/tabs/tab_macro.py`、`src/ui/tabs/tab_stock.py`、`src/ui/tabs/tab_stock_grp.py`、`src/ui/tabs/tab_stock_picker.py`、`src/ui/tabs/pattern_targets_ui.py`(型態目標價,`render_pattern_targets_for_ticker` 內嵌 🔬 個股 + 🏆 個股組合;組合為**批次表 + 下鑽共用批次 df**,無獨立分頁)、`src/ui/etf/etf_dashboard.py`、`src/ui/etf/etf_tab_*.py`(含 `etf_tab_smart.py` — ⚠️ L5 自建 cache 層,見 41·8.2.A.2 **V-SMART-CACHE-1**)、`src/ui/views/`(IA v2 五頁戰情室 View 層,逐頁落地中;與 tabs/etf/pages 同為 L5)、`src/ui2/`(**New UI2** 全新 Presentation Layer:shell／components／views,只吃 VM;⚠️ `src/ui2/` ≠ Legacy New UI 的 `src/ui_v2/`;⛔ import `src.ui.*`／`src.ui_v2`／`app`,⛔ producer,session key 限 `ui2_` 前綴;守衛 G4／G9) |
+| **L5 UI Tabs** | Streamlit Tab 級組裝 | `src/ui/tabs/tab_macro.py`、`src/ui/tabs/tab_stock.py`、`src/ui/tabs/tab_stock_grp.py`、`src/ui/tabs/tab_stock_picker.py`、`src/ui/tabs/pattern_targets_ui.py`(型態目標價,`render_pattern_targets_for_ticker` 內嵌 🔬 個股 + 🏆 個股組合;組合為**批次表 + 下鑽共用批次 df**,無獨立分頁)、`src/ui/etf/etf_dashboard.py`、`src/ui/etf/etf_tab_*.py`(含 `etf_tab_smart.py` — ⚠️ L5 自建 cache 層,見 41·8.2.A.2 **V-SMART-CACHE-1**)、`src/ui/views/`(IA v2 View 層,現存 `page_today`／`page_find`／`page_market`／`page_inspect`／`page_hold`／`page_target`／`page_why`／`page_me` 等頁檔;與 tabs/etf/pages 同為 L5)、`src/ui2/`(**New UI2** 全新 Presentation Layer:shell／components／views,只吃 VM;⚠️ `src/ui2/` ≠ Legacy New UI 的 `src/ui_v2/`;⛔ import `src.ui.*`／`src.ui_v2`／`app`,⛔ producer,session key 限 `ui2_` 前綴;守衛 G4／G9) |
 | **L6 App** | session_state 路由 + 全域編排 | `app.py` — ⚠️ **仍不是純 orchestrator**:`_bps()`(→ L1 `proxy_helper.build_unverified_proxy_session`)、`gemini_call()` + 金鑰池(→ L3 `services/app_ai_service.py`)、`build_llm_context()`(→ 同上)已下沉,`_AppProxy` / `sys.modules['app']` 劫持已刪除。**剩「選股網整段內嵌 UI+編排邏輯(L5)」未修** → 見 41·8.2.A.2 **V-APP-1**<br>另:`app_ui2.py`(repo 根;**New UI2 Preview 獨立入口**,L6,只 import `src.ui2`;`app.py` 不引用、production default 不動;c3 `_SCAN_FILES` 已納入) |
 
 > 已退役（不得引用）：`merrill_clock.py`、`macro_signal_lookback_tw.py` 及其封閉死簇（`macro_validation_tw`／`signal_threshold_optimization`／`multi_factor_optimization`／`tw_backtest`）、`ai_engine.py`、`unified_decision.py`。
