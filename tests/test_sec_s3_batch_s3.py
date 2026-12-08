@@ -32,7 +32,7 @@ import pytest
 
 from shared import secret_scrub as SSC
 from shared.secret_scrub import MASK, scrub_prose_secrets, scrub_secrets
-from tests._git_tracked import REPO_MIN_TRACKED, only_tracked
+from tests._git_tracked import REPO_MIN_TRACKED, tracked_paths
 from tests.test_sec_s3_0928 import _is_masking_of, _mutant, _secret_corpus, _ui_corpus
 
 _ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -526,16 +526,27 @@ def test_real_ui_string_constants_unchanged_vs_e23ff2f():
     assert not changed, [(r[:120], scrub_secrets(r)[:120]) for r in changed[:10]]
 
 
+#: W-GUARD-SSOT-9C-R2：掃描集合 ＝ git 索引裡「所有」追蹤的 `.md`（獨立列出，≡ `git ls-files '*.md'`），扣掉下列明列排除項。
+#: 排除項每一條必附理由；目前為空 —— 全部追蹤 md（含 `.claude/`、`.github/`、`data_cache/`、`mcp_server/` 等）都掃。
+_SCAN_EXCLUDED: dict[str, str] = {}
+
+
+def _tracked_md_all() -> frozenset:
+    """索引中全部追蹤的 `.md` 相對路徑（⛔ 不呼叫 git：`tests/test_zz_test_portability` 禁止；讀索引檔）。"""
+    tracked = tracked_paths(_ROOT)
+    assert tracked is not None and len(tracked) >= REPO_MIN_TRACKED, "讀不到 git 追蹤清單或語料空轉"
+    return frozenset(t for t in tracked if t.endswith(".md"))
+
+
+def _scan_gap(scanned_rel, tracked_md, excluded) -> list:
+    """追蹤 md 全集 − 明列排除 − 實際掃描集合；非空 ⇒ 有檔案被少掃。"""
+    return sorted(set(tracked_md) - set(excluded) - set(scanned_rel))
+
+
 @functools.lru_cache(maxsize=1)
 def _tracked_md_files() -> tuple:
-    """根目錄與 `docs/` 底下、repo 追蹤的 `.md` 檔（純 Python 掃描；`tests/test_zz_test_portability` 禁止呼叫 git）。
-
-    ⚠️ 只掃這兩處（都是 repo 追蹤的文件區），不 `rglob` 整個工作目錄 —— 未追蹤檔混進語料會讓本機與 CI 結果不同
-    （SEC-r26 指出的同型問題）。
-    """
-    #: SEC-r26 餘項（批 S4）：兩處底下的未追蹤檔（`docs/` 裡的暫存筆記等）也排除 —— 讀 git 索引檔、⛔ 不呼叫 git。
-    return tuple(only_tracked(_ROOT, [*sorted(_ROOT.glob("*.md")), *sorted(_ROOT.joinpath("docs").rglob("*.md"))],
-                              min_tracked=REPO_MIN_TRACKED, min_kept=15))
+    """追蹤的全部 `.md`（索引檔列出，扣 `_SCAN_EXCLUDED`）。未追蹤檔不混入（SEC-r26：本機與 CI 須同結果）。"""
+    return tuple(_ROOT / r for r in sorted(_tracked_md_all() - set(_SCAN_EXCLUDED)))
 
 
 @functools.lru_cache(maxsize=1)
@@ -561,6 +572,29 @@ def test_required_scan_files_detector_negative_controls():
     assert _missing_required({"a.md", "b.md"}, ("a.md", "b.md")) == []
     assert _missing_required({"a.md"}, ("a.md", "b.md")) == ["b.md"]
     assert _missing_required(set(), ("a.md",)) == ["a.md"]
+
+
+def test_scan_set_equals_tracked_md_minus_exclusions():
+    """掃描集合必等於追蹤 md 全集扣明列排除；每個排除項須附理由且確為追蹤檔（不得放著過期的排除）。"""
+    rel = {p.relative_to(_ROOT).as_posix() for p in _tracked_md_files()}
+    allmd = _tracked_md_all()
+    assert not _scan_gap(rel, allmd, _SCAN_EXCLUDED), _scan_gap(rel, allmd, _SCAN_EXCLUDED)
+    assert rel <= allmd and len(rel) >= 15
+    for k, why in _SCAN_EXCLUDED.items():
+        assert k in allmd and why.strip(), k
+
+
+def test_scan_gap_negative_controls():
+    """負控：從掃描集合拿掉任一個非核心追蹤 md ⇒ 偵測必紅；排除項放行；多掃不誤報。"""
+    rel = {p.relative_to(_ROOT).as_posix() for p in _tracked_md_files()}
+    allmd = _tracked_md_all()
+    noncore = sorted(rel - set(_REQUIRED_SCAN_FILES))
+    assert len(noncore) >= 10
+    for victim in noncore:                       # 每一個非核心檔逐一拿掉都要被抓到
+        assert _scan_gap(rel - {victim}, allmd, {}) == [victim], victim
+    assert _scan_gap(rel - {noncore[0]}, allmd, {noncore[0]: "x"}) == []
+    assert _scan_gap(rel | {"extra.md"}, allmd, {}) == []
+    assert _scan_gap({"a.md"}, {"a.md", "b.md"}, {}) == ["b.md"]
 
 
 def test_tracked_markdown_paragraphs_unchanged_vs_e23ff2f():
