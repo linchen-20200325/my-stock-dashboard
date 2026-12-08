@@ -24,7 +24,7 @@
 | §10 | Consumer boundary（UI2／LINE／Decision Digest／OneBrain） | 現行 |
 | §11 | Decision Gates 裁示結果 | 已裁示 |
 | §12 | Governance 同步 | 現行 |
-| §13 | 完成條件 | 見該節 |
+| §13 | 完成條件 | 已完成（凍結） |
 | §14 | 未驗與限制 | 現行 |
 
 ---
@@ -44,7 +44,7 @@
 |---|---|---|---|---|
 | **Old UI** | `src/ui/tabs/**`、`src/ui/etf/**`、`src/ui/pages/**`、`src/ui/render/**`、`app.py` 內嵌區塊（舊 7 頁籤） | 「只讀 Logic／Capability Reference。**禁止修改**。」 | `?legacy=1`（`app._nav4_resolve_legacy`；DEC-097 不放可見連結） | ⛔ 修改、⛔ 刪除〔客戶 (5)-1〕；UI2 ⛔ import（§6 G4）；需要的業務邏輯走 §5 PORT（新位置另建＋parity 測試，**Old UI 原檔一字不改**） |
 | **現有 New UI → Legacy New UI／Reuse Candidate** | `src/ui/views/**`（四頁＋五頁 legacy 依賴樞紐）、`src/ui_v2/**`（共用元件與五頁版面契約） | 「改為 Legacy New UI／Reuse Candidate。**停止把持續 patch 當正式主線**。」 | 預設頁面對應（`shared/ia_nav4.PAGE4_TO_VIEW`；導覽常數以程式實況為準） | ⛔ 刪除〔客戶 (5)-1〕；**不再當主線 patch**；只在 (a) 線上真 bug 觸發（`CLAUDE.md` §-1）或 (b) §5 PORT 需要把純函式搬出時才動，且以 byte-identical 守衛證明零行為變更 |
-| **New UI2** | （尚不存在；§6 提案 `src/ui2/**` 等） | 「**未來唯一主要 Presentation Layer**。」 | （尚無；§7 Preview＝Q1=A、§8 Cutover＝Q4=A（客戶已核准）） | 本批只做 Architecture Gate；⛔ production coding〔客戶 (5)-5〕 |
+| **New UI2** | `src/ui2/**`（shell／components／views）、`app_ui2.py`（repo 根，Preview 獨立入口）、`shared/ui2_contract/**`（實查 main：皆已存在；§6 為目錄提案與邊界） | 「**未來唯一主要 Presentation Layer**。」 | `app_ui2.py`＝Preview 入口（Q1=A）；正式預設切換須走 Q4=A cutover 鏈（現況以 `docs/BACKLOG.md`／`docs/PROJECT_STATE.md` 為準） | 依各 Gate 施工；⛔ 越過 Gate 的 production 動作〔客戶 (5)-5〕 |
 
 - **Cutover ≠ Removal**（INFERENCE，同 NAV-1 先例）：UI2 成為預設只是路由翻轉；Old UI 與 Legacy New UI 的刪除各自走 Removal Gate（Freeze §19 六條件∪DEC-083 第 11 點 E 段七步）。UI2 帶來第三代 → Capability Map 須擴成 **Old → Legacy New → UI2** 三欄（BACKLOG `NUI2-CAPMAP-3COL`）。
 
@@ -93,11 +93,11 @@ OneBrain summary
 「**New UI2 與 LINE 都是 consumer。**」〔客戶 (5)-3〕
 
 - 與 Freeze §0.1.2 正式架構鏈（Canonical Data → Rules → Risk Cap → System Action State → Decision Digest → OneBrain → UI）**同向**（INFERENCE）：本鏈把「View Model／Presentation Contract」明確放在 System Action State 與 UI2 之間；Digest／OneBrain 成熟後，View Model 的輸入由「System Action State＋既有規則輸出」換成「Decision Digest」（§10.2）。
-- **FACT（現況缺口，invC §9 N7／N11、invD §5.1）**：`System Action State` 層**不存在**（grep `system_action|SystemAction` 0 命中，非窮舉）；`decision_digest_builder.build_decision_digest` **0 production caller**；`st.session_state` 是事實上的狀態匯流排。⇒ UI2 第一版能讀到的「System Action」只能是既有正式分支（ETF `action_branch` 七分支、個股 `swap_level` 四級）與 Risk Cap 閘門輸出——這個過渡安排是 **§4.6 System Action Aggregator**（客戶 Q2：只凍結契約、implementation Gate 後實作；cutover 前必須完成，§4.6.5）。
+- **FACT（2026-12-08 對 main 實查；grep，非窮舉）**：`shared/system_action_contract.py` 與 `src/services/system_action_aggregator.py` 已存在（M-A2，DEC-222；L0 契約＋L3 Aggregator），尚無 production consumer import；`src/services/decision_digest_assembly.py:316` 呼叫 `build_decision_digest`，assembly 本身無 production 呼叫端；`st.session_state` 仍是事實上的狀態匯流排。⇒ UI2 能讀到的「System Action」在 consumer 接上前仍是既有正式分支（ETF `action_branch` 七分支、個股 `swap_level` 四級）與 Risk Cap 閘門輸出；過渡安排是 **§4.6 System Action Aggregator**（客戶 Q2；cutover 前必須完成接線與驗收，§4.6.5；實作 QA／cutover-ready 狀態 NV，以 BACKLOG 為準）。
 
 ### §1.4 五頁 IA（現行，R7）
 
-現行唯一產品目標＝`docs/vnext/NEWUI2_CURRENT_TARGET_R7_2026-12-07.md`（R7）：五頁＝**市場／標的／持有／我的／資料與設定**；桌機固定左側導覽、手機頂部五格（320px 不橫向捲動）、預設亮色；「資料與設定」承載全站唯一四軸健康與完整明細；每頁底部固定 OneBrain 欄位，標的新查詢採手動點擊 OneBrain。⛔ 新增第六個主要頁面。SSOT 沿用 `shared/ia_nav4.PAGE4_LABELS` 與現行導覽常數（以程式實況為準）；標的頁「市場精選／即時查一檔」是**頁內模式切換**，⛔ 新 IA 層；我的頁 Audit 是**頁內區塊**。與 R7 §2 衝突時以 R7 為準。
+現行唯一產品目標＝`docs/vnext/NEWUI2_CURRENT_TARGET_R7_2026-12-07.md`（R7）：五頁＝**市場／標的／持有／我的／資料與設定**；桌機固定左側導覽、手機頂部五格（320px 不橫向捲動）、預設亮色；「資料與設定」承載全站唯一四軸健康與完整明細；每頁底部固定 OneBrain 欄位，標的新查詢採手動點擊 OneBrain。⛔ 新增第六個主要頁面。Legacy 導覽沿用 `shared/ia_nav4.PAGE4_LABELS`（四頁）；UI2 五頁 id／顯示名以 `shared/ui2_contract/pages.py` 的 `PAGE_LABELS` 為準；標的頁「市場精選／即時查一檔」是**頁內模式切換**，⛔ 新 IA 層；我的頁 Audit 是**頁內區塊**。與 R7 §2 衝突時以 R7 為準。
 
 ---
 
@@ -121,7 +121,7 @@ OneBrain summary
 
 每頁第一屏（手機 390×844 優先）**優先回答**：**1. 現在狀態　2. 是否需要行動　3. 下一步　4. 主 CTA**。「**禁止先做 desktop 再縮手機。**」〔客戶 (5)-9〕
 - 與 Freeze §0.1.6（Q3=A 市場頁手機第一屏四必要項）、Freeze §16 各頁「不用滑」項目**疊加取嚴**（INFERENCE）：四問是**每頁的通用框架**；各頁的「不用滑」必要項（市場：市場目前狀態／Risk Cap／是否需要行動／主 Update CTA；標的：mode／search／查詢摘要；持股：portfolio status／Risk Cap／是否需要處理；我的：connection state／primary management actions）是**該頁對四問的具體答案**。對照與逐頁版面見線框檔 §1。
-- 「是否需要行動」**只能讀 System Action State／既有正式分支**（invC N13）；⛔ 由市場位階或 UI 自行推導（推導＝新投資語意）。市場頁 ⚡ N 的過渡來源（System Action Aggregator（）建好前維持既有 `_market_blocks.render_alerts_block` 語意或 `⬜ 尚未提供`）＝線框 **W-10**，客戶已核准（Q3，transitional contract；線框 §9）。判不出 → `⬜ 尚未評估`，⛔ 寫「今日無需調整」（Freeze §0.1.5 第 4 點）。
+- 「是否需要行動」**只能讀 System Action State／既有正式分支**（invC N13）；⛔ 由市場位階或 UI 自行推導（推導＝新投資語意）。市場頁 ⚡ N 的過渡來源（System Action Aggregator建好前維持既有 `_market_blocks.render_alerts_block` 語意或 `⬜ 尚未提供`）＝線框 **W-10**，客戶已核准（Q3，transitional contract；線框 §9）。判不出 → `⬜ 尚未評估`，⛔ 寫「今日無需調整」（Freeze §0.1.5 第 4 點）。
 
 ---
 
@@ -135,7 +135,7 @@ OneBrain summary
 
 ## §3 頁面線框（指向）
 
-正式版＝`docs/vnext/NEWUI2_WIREFRAMES_2026-11-02.md`（五頁；「資料與設定」線框待補）。每頁先手機 390×844、再桌機 1440×900；每頁第一屏回答四問；標的雙模式；持有第一屏；我的三態；冷啟動／Missing／Stale／Unavailable／Not evaluated 態。⛔ 線框未涵蓋的版面由 R7 與 Active Presentation Contract 定義。
+線框檔＝`docs/vnext/NEWUI2_WIREFRAMES_2026-11-02.md`：檔頭標題仍為「四頁」歷史線框，僅**未被取代的版面條文**有效（頁內內容順序、CTA 位置、W-1～W-11、第一屏四問、狀態矩陣、§9 Q3 條件）。五頁版型以 R7 §2＋Active Presentation Contract 為準；「資料與設定」頁**尚無線框**（待補）。線框核准前 ⛔ 寫 UI2 頁面 code（草稿先行，現行規則見 `PROJECT_RULES.md` 第 38 節）。每頁先手機 390×844、再桌機 1440×900；標的雙模式；冷啟動／Missing／Stale／Unavailable／Not evaluated 態。
 
 ---
 
@@ -152,7 +152,7 @@ View Model（VM）＝**把既有正式輸出（L3 service 回傳值；未來＝D
 1. **純函式**：VM builder 輸入＝已取好的 feed 結果（L3 回傳物件），輸出＝L0 VM 型別（frozen dataclass）；⛔ I/O、⛔ 網路、⛔ cache、⛔ 讀時鐘以外的外部狀態（時間由參數傳入）。
 2. **只讀既有 L3 輸出**：VM ⛔ import `src.data.*`（L1）、⛔ import `src.ui*`（Old UI／Legacy New UI）、⛔ import `streamlit`。取數唯一入口＝`*_feed.py`（§6），feed 只**原樣帶出**既有 service 結果（同 `market_twii_view_service` 先例：薄 L3、帶 provenance／is_stale）。
 3. **⛔ 新增任何寫入**：VM 與 feed ⛔ 寫 `st.session_state` 投資狀態 key、⛔ 寫檔、⛔ 寫 Sheet；feed 呼叫既有服務時**只觸發既有服務的既有副作用**（例：`allocation_service.get_allocation` 的 cache key、主 Update CTA 觸發的既有 `refresh_macro_now` 鏈），⛔ 新增任何副作用；UI2 L5 只可寫 `ui2_` 前綴的**純 UI 狀態**（目前頁、模式、展開）（invD C-SS-1／C-SS-3）。
-4. **⛔ 聚合動作**：動作的彙整（合併 ETF 七分支與個股四級、加／留／換／減計數、「沒事 vs 判不出」、加碼列 Risk Cap 標註、跨頁 ⚡ N）**只屬System Action Aggregator（）（§4.6）**；VM 只把彙整結果轉成呈現，⛔ 自己算。
+4. **⛔ 聚合動作**：動作的彙整（合併 ETF 七分支與個股四級、加／留／換／減計數、「沒事 vs 判不出」、加碼列 Risk Cap 標註、跨頁 ⚡ N）**只屬System Action Aggregator（§4.6）**；VM 只把彙整結果轉成呈現，⛔ 自己算。
 5. **⛔ 創造投資規則**：VM ⛔ 新門檻、⛔ 新分支、⛔ 新比例、⛔ 新排序規則、⛔ 改既有分支觸發條件或優先序、⛔ 由 regime 推導「是否需要行動」、⛔ 為缺值補 0／中性／續抱／safe。
 6. **VM 輸出分兩層**（Freeze §13 Presentation Slice ≠ Decision Context）：`context`（全量，與 UI 切片無關）＋`slice`（呈現切片：Top-N、收合、手機堆疊）；`slice` 只能由 `context` 截取，⛔ 反向影響 `context`；VM 函式簽名 ⛔ 讓 `top_n`／`expanded`／`tab` 影響 `context`（§9 G3 測試）。
 
@@ -165,10 +165,10 @@ View Model（VM）＝**把既有正式輸出（L3 service 回傳值；未來＝D
 | P1 | **四態語意層**（Missing／Stale／Unavailable／Not evaluated）＋十態→四態 map | Freeze §5.2 已給完整對映表；四態是語意分類層，十態不改符號 | ⛔ 第 11 態（DEC-110 R8）；L1 字樣取 Freeze §5.1 |
 | P2 | **Field-level freshness 物件**（value／state／as_of／source） | Freeze §9；原料在 `DatedValue`／`staleness`／`price_asof_label`／fetcher `source`、`fetched_at` | 補不到 → `⬜ 資料日未提供`；⛔ 共用全域更新時間；⛔ 補推估日期 |
 | P3 | **Chip 語意色調**（Positive／Warning／Danger／Neutral-Info） | Freeze §4 四 tone | `guard_chip` 只限客戶逐字護欄句（§4.2）；Danger 文字 ≠ 取得失敗文字 |
-| P4 | **「沒事 vs 判不出」的呈現**（「今日無需調整」vs `⬜ 尚未評估`） | 判定由**System Action Aggregator（）（§4.6；Q2 核准契約、implementation Gate 後才有）**產出（沿用既有 `station_cards.cruise_or_gap`＋L0 `holdings_data_short` 規則，Freeze §0.1.5 第 3、4 點）；VM 只把結果轉成字樣 | VM ⛔ 自行判定；Aggregator 實作前顯示 `⬜ 尚未提供（待 System Action Aggregator）` |
-| P5 | **加／留／換／減分組的呈現** | 分組與計數由**System Action Aggregator（）**產出（Freeze §0.1.5 第 2 點「只是排版」）；VM 只排版 | 分支名原名照寫；分組外觀與「哪幾組計入今日需處理」屬線框 **W-5** 客戶已核准（Q3：W-5=A）；⛔ 讀成新規則 |
+| P4 | **「沒事 vs 判不出」的呈現**（「今日無需調整」vs `⬜ 尚未評估`） | 判定由**System Action Aggregator（§4.6；Q2 核准契約、implementation Gate 後才有）**產出（沿用既有 `station_cards.cruise_or_gap`＋L0 `holdings_data_short` 規則，Freeze §0.1.5 第 3、4 點）；VM 只把結果轉成字樣 | VM ⛔ 自行判定；Aggregator 實作前顯示 `⬜ 尚未提供（待 System Action Aggregator）` |
+| P5 | **加／留／換／減分組的呈現** | 分組與計數由**System Action Aggregator**產出（Freeze §0.1.5 第 2 點「只是排版」）；VM 只排版 | 分支名原名照寫；分組外觀與「哪幾組計入今日需處理」屬線框 **W-5** 客戶已核准（Q3：W-5=A）；⛔ 讀成新規則 |
 | P6 | **中立 VM 卡片型別**（取代 Old UI `tab_today.Card`） | 純型別 | — |
-| P7 | **Risk Cap 閘門呈現**（`⬜ 無法判定`／`🔴 Risk Cap 超限 · 禁止新增曝險`） | Freeze §0.1.4；字串 PORT 自既有 `risk_cap_gate`（逐字不改，下沉 L0）；**加碼列的「Risk Cap 無法判定」標註由System Action Aggregator（）產出**，VM 只呈現 | Q1=A：數值未啟用前恆 `⬜ 無法判定`；⛔ 曝險分母／現金／總資產替代值 |
+| P7 | **Risk Cap 閘門呈現**（`⬜ 無法判定`／`🔴 Risk Cap 超限 · 禁止新增曝險`） | Freeze §0.1.4；字串 PORT 自既有 `risk_cap_gate`（逐字不改，下沉 L0）；**加碼列的「Risk Cap 無法判定」標註由System Action Aggregator產出**，VM 只呈現 | Q1=A：數值未啟用前恆 `⬜ 無法判定`；⛔ 曝險分母／現金／總資產替代值 |
 | P8 | **Rule Registry 讀取模型**（只讀 `RULE_ID_ALLOWLIST` 6 id＋版本常數） | Freeze §12.1 | ⛔ 編造 rule id；version／effective_from 不可得 → `⬜ 資料未備` |
 | P9 | **Digest Viewer 模型**（L1 human-readable／L2 raw，過 `scrub_secrets`） | Freeze §12.2 | 真資料依賴 Stage F；之前 `⬜ 尚未提供（待 Headless Digest）` |
 | P10 | **OneBrain summary container** | 槽位 | 值域詞彙 → `FUI-ONEBRAIN-VOCAB-GATE`；Stage G 前 `🤖 ⬜ 尚未提供` |
@@ -191,7 +191,7 @@ View Model（VM）＝**把既有正式輸出（L3 service 回傳值；未來＝D
 | X11 | **市場層「是否需要行動」由 regime 推導** | 推導＝新投資語意（invC N13） | 只讀 System Action State；未就緒 `⬜ 尚未提供` |
 | X12 | **在 VM／UI2 內做任何動作聚合**；以及 System Action State **完整版**（Canonical Snapshot、Digest 組裝、新規則） | 聚合屬 L3 deterministic 組裝，**不是** UI2 presentation 工作（invC N7）；最小彙整切片的提前與否＝**G3′**（§4.6；Q2 核准契約、implementation Gate 後才有），完整版屬 Stage F | `FUI-SYSTEM-ACTION-LAYER`；`NUI2-G3-SYSTEM-ACTION-SUMMARY`；UI2 只消費 |
 
-⚠️ 承重提醒：P4／P5／P7 的**判定**都在System Action Aggregator（），這是「呈現既有規則」與「新規則」的分界最細處；彙整層實作批須由 Opus 5.5＋High 撰寫＋獨立 QA，並以 Freeze §0.1.4／§0.1.5 表格驅動測試（§9 G6／G7）。
+⚠️ 承重提醒：P4／P5／P7 的**判定**都在System Action Aggregator，這是「呈現既有規則」與「新規則」的分界最細處；彙整層實作須由 Opus 5.5＋High 撰寫＋獨立 QA，並以 Freeze §0.1.4／§0.1.5 表格驅動測試（§9 G6／G7）。
 
 ### §4.5 （已由 §4.6 取代）
 
@@ -201,7 +201,7 @@ View Model（VM）＝**把既有正式輸出（L3 service 回傳值；未來＝D
 
 > 出處：客戶 2026-11-02 裁示 Q2（逐字見 DEC-123「客戶裁示 Q1～Q4」）。〔客戶 Q2〕＝客戶原文；其餘欄位名、模組名、測試編號＝AI 總管暫定（客戶可推翻）。
 
-**§4.6.1 正式名稱**：**System Action Aggregator**（客戶核准用語：「共用 System Action Aggregation Layer」）。舊稱「」停用。
+**§4.6.1 正式名稱**：**System Action Aggregator**（客戶核准用語：「共用 System Action Aggregation Layer」）。舊稱「系統動作彙整層」停用。
 
 **§4.6.2 定位（客戶原文，逐字）**：
 
@@ -331,7 +331,7 @@ Existing Formal Rules + Risk Cap
 |---|---|---|---|---|
 | M1 | **Old UI 業務邏輯 11 列前置**（OLD-1～OLD-11 中屬 UI2 需要者）：`tab_today.Card`／`Note`／`MAX_COLS`／`scrub_state_glyphs`／`classify_macro_contract`…；`tab_macro_v2.build_rows`／`bucket_summary`／`summary_coverage`／`overall_verdict`；`station_cards.judged_count`／`is_fully_judged`／`aggregate_judged`／`tally_states`／`cruise_or_gap`；`macro_v2_cards.band_meta`／`threshold_text`；`tab_stock_picker.summarize_factor_hits`；`section_357_valuation` 歷史河流純計算（只搬歷史實際值）；`app.py` 選股網 regime 濾網解析規則 | Old UI（一字不改） | L0 contract（型別、字樣）／L2-L3 純函式（判態、彙整）＋parity 測試 | OLD-1～OLD-6、OLD-8 |
 | M1 | **`risk_cap_gate`**（`has_system_risk_cap`、`SYSTEM_RISK_CAP_NAME`、`RISK_CAP_UNAVAILABLE_NOW`…；零 st） | `src/ui/views/risk_cap_gate.py`（L5） | L0 `shared/`（VM 依 R5 ⛔ import L5，故須下沉 L0） | V10 |
-| M1 | **`cruise_or_gap`**（「沒事 vs 判不出」gate；docstring 明寫刻意不進 L2 因同時餵 LINE） | `src/ui/render/station_cards.py`（L4，Old UI，原處不改） | System Action Aggregator（）（§4.6；Q2 核准契約、implementation Gate 後才建）（⛔ 改 `suggest_action`） | OLD-3 |
+| M1 | **`cruise_or_gap`**（「沒事 vs 判不出」gate；docstring 明寫刻意不進 L2 因同時餵 LINE） | `src/ui/render/station_cards.py`（L4，Old UI，原處不改） | System Action Aggregator（§4.6；Q2 核准契約、implementation Gate 後才建）（⛔ 改 `suggest_action`） | OLD-3 |
 | M2 | **私有符號 public 化**：`data_loader._fm_raw_headers`（V-PICKER-PRIV-1）、`yield_pe_fetcher._twse_official_pbratio`、`src.data.etf._fetch_news_for`／`_fetch_sector_returns`／`_fetch_holdings_yahoo_tw` | L1 private | public L3 介面（thin） | L1-9 |
 | M2 | **New UI 可重用純函式**（`page_market`／`_market_blocks`／`_target_blocks`／`page_hold`／`page_me`／`page_today`／`page_find`／`page_inspect`／`page_why` 的 pure builder，逐函式挑選） | Legacy New UI | L0 contract／L3 `*_vm` | V1～V2、V4～V8 |
 | M2 | **`src/ui_v2/compact`／`markup` 解耦**（切斷 `compact → markup → blocks → page_*` 對五頁版面契約的傳遞依賴；`unavailable`→`unwired` 改名、新增 Danger／Positive／Neutral tone 只加不改） | Legacy New UI | UI2 components（WRAP `tokens`／`components`） | U1～U3 |
@@ -503,8 +503,8 @@ New UI2
 | G3 | **Presentation Slice independence** | 同一份 canonical 輸入 → VM `context`（將來＝Digest）在 Top5／Top10／collapsed／never-rendered 四情境**逐欄相等**（Freeze §13-2 判準）；mutation：讓 VM 讀 UI top_n → 紅 | 首個 VM PR |
 | G4 | **UI2 獨立性** | `src/ui2`／`src/services/ui2`／`shared/ui2_contract` ⛔ import `src.ui.views`／`src.ui.tabs`／`src.ui.etf`／`src.ui.pages`／`src.ui.render`／`app`；`src.ui_v2` 只走明列允許清單 | UI2 首個實作 PR |
 | G5 | **四態** | 每個 VM 欄位狀態 ∈ {ok, missing, stale, unavailable, not_evaluated}（DEC-124：此為**資料語意**軸，恰五個；另有**判定結果** `undeterminable`（⛔ 併入 not_evaluated）與**capability** `not_provided`（Preview-only、與資料語意正交、⛔ 算第 6 資料態），三軸型別互斥）；四態 ⛔ 映射 0／中性／續抱／safe；L1 字樣取 Freeze §5.1 常數；property-based：任一輸入缺 → 該欄非 ok | 首個 VM PR |
-| G6 | **Risk Cap 不得 unrestricted add** | 表格驅動：cap ∈ {valid, invalid, missing, exceeded} × action ∈ 七分支＋四級：`⬜ 無法判定`／`🔴 超限` 時 ⛔ 任何「加碼」可執行 CTA 或無標註文字；加碼列必帶「Risk Cap 無法判定」；⛔ 出現曝險分母／現金／總資產替代值 | System Action Aggregator（） PR（Q2 核准、implementation Gate 後）＋💼 持股 VM PR（Opus 5.5＋High） |
-| G7 | **Single Action Authority** | VM 動作字串集合 ⊆ deterministic 原名；⛔「減碼 1/2」「全出」；「今日無需調整」只在「W-5 計入組 0 個正式動作且 0 個未評估」；計入範圍以 W-5 核准結果為準；VM ⛔ 自行聚合（AST：VM ⛔ import `src.compute.etf.dividend_station` 規則函式） | System Action Aggregator（） PR＋💼 持股 VM PR |
+| G6 | **Risk Cap 不得 unrestricted add** | 表格驅動：cap ∈ {valid, invalid, missing, exceeded} × action ∈ 七分支＋四級：`⬜ 無法判定`／`🔴 超限` 時 ⛔ 任何「加碼」可執行 CTA 或無標註文字；加碼列必帶「Risk Cap 無法判定」；⛔ 出現曝險分母／現金／總資產替代值 | System Action Aggregator PR（Q2 核准、implementation Gate 後）＋💼 持股 VM PR（Opus 5.5＋High） |
+| G7 | **Single Action Authority** | VM 動作字串集合 ⊆ deterministic 原名；⛔「減碼 1/2」「全出」；「今日無需調整」只在「W-5 計入組 0 個正式動作且 0 個未評估」；計入範圍以 W-5 核准結果為準；VM ⛔ 自行聚合（AST：VM ⛔ import `src.compute.etf.dividend_station` 規則函式） | System Action Aggregator PR＋💼 持股 VM PR |
 | G8 | **手機第一屏量測** | UI2 harness＋measure：390×844 第一屏內可見各頁「不用滑」項目（線框檔 §1）；市場頁「今日主要風險」緊接第一屏後；DOM 順序 AppTest 粗守衛進 CI，Playwright 量測進 VF Gate 附件 | 各頁 PR |
 | G9 | **Producer 禁令** | UI2 AST：⛔ 呼叫 `*_apply`、`refresh_macro_now`（主 Update CTA 例外：只經登記的單一 L3 入口）、`gemini_call`、`post_gemini`、`build_ai_summary`、`run_agent`；⛔ 寫非 `ui2_` 前綴 session key | UI2 首個實作 PR |
 | G10 | **入口 boot smoke＋floor** | `app_ui2.py` 納入 `tests/test_boot_import_smoke.py` 與 `tests/test_macro_v2_tab.py::TestStreamlitFloorCompatibility` 掃描目標（FACT：floor 守衛現只掃 `src/**`＋`app.py`） | UI2 首個實作 PR |
@@ -545,8 +545,8 @@ Freeze §13-2 四情境（Top 5／Top 10／collapsed／never rendered）→ 在 
 |---|---|---|---|---|
 | Deterministic Rules／Risk Cap | L0 `shared/*`、L2 `src/compute/**`、L3 `macro_state_locker`／`risk_cap_apply`／`allocation_service`／`dividend_station_service` | 既有函式（change-frozen） | 同左 | 同左 |
 | **System Action State** | L3 新組裝層（Stage F；`FUI-SYSTEM-ACTION-LAYER`）——**只彙整**既有分支＋Risk Cap 封鎖紀錄，⛔ 新規則 | 單一唯讀物件（含 rule result、Risk Cap 封鎖、未評估清單、加／留／換／減計數、跨頁 ⚡ N） | **不存在**；Q2：System Action Aggregator 契約凍結（§4.6）、implementation Gate 後實作；實作前 UI2 動作欄位 `⬜ 尚未提供` | UI2 VM、Digest、LINE 皆從此讀 |
-| **Decision Digest** | L0 `shared/decision_digest*`（契約）＋L3 `decision_digest_builder` | `DecisionDigest`（`SCHEMA_VERSION`） | 0 production caller；UI2 Viewer `⬜ 尚未提供` | Headless 組裝；UI2 VM／LINE formatter／OneBrain 共同唯一輸入 |
-| **View Model** | L3 `src/services/ui2/*_vm.py`＋L0 `shared/ui2_contract` | VM 型別 | 輸入＝feed（既有規則輸出）＋System Action Aggregator（）（Q2 核准、implementation Gate 後） | 輸入＝Digest（只換 feed 來源，VM／畫面不重做） |
+| **Decision Digest** | L0 `shared/decision_digest*`（契約）＋L3 `decision_digest_builder` | `DecisionDigest`（`SCHEMA_VERSION`） | `decision_digest_assembly.py` 已呼叫 `build_decision_digest`、assembly 本身無 production 呼叫端（grep，非窮舉）；UI2 Viewer `⬜ 尚未提供` | Headless 組裝；UI2 VM／LINE formatter／OneBrain 共同唯一輸入 |
+| **View Model** | L3 `src/services/ui2/*_vm.py`＋L0 `shared/ui2_contract` | VM 型別 | 輸入＝feed（既有規則輸出）＋System Action Aggregator（Q2 核准、implementation Gate 後） | 輸入＝Digest（只換 feed 來源，VM／畫面不重做） |
 | **New UI2** | L5 `src/ui2/**`＋L6 `app_ui2.py` | — | consumer | consumer |
 | **LINE formatter** | L2 `src/compute/notify/*`＋`scripts/push_*`（**DO NOT TOUCH**） | `dispatch.send_notification` | **維持現狀**（station digest＋自建定調＋各自 Gemini） | 改讀 Digest（另批、另 Gate） |
 | **OneBrain** | Stage G（provider-neutral） | 結構化輸出（Freeze §15.2） | ⛔（Stage F 合格前不得開始） | 只讀完整 Digest；grounding；deterministic fallback |
@@ -580,14 +580,14 @@ Freeze §13-2 四情境（Top 5／Top 10／collapsed／never rendered）→ 在 
 
 | Gate | 裁示 | 落點 |
 |---|---|---|
-| G1 預覽 | **Q1=A**：獨立 Streamlit Cloud Preview＋成本控制四點；正式網站入口不動 | §7.3 |
+| G1 預覽 | **Q1=A**：獨立 Streamlit Cloud Preview＋成本控制四點；正式網站入口不動 | §7.3；理由見 DEC-123「客戶裁示 Q1～Q4」原文（本檔不重述） |
 | G3′ System Action Aggregator | **Q2=A，修正分類**：仍屬「新的 runtime component」；只凍結 interface／ownership／input-output contract／tests／migration plan，本批不得實作 production runtime | §4.6 |
 | 線框核准 | **Q3 核准**，附 W-4／W-5／W-9／W-10／W-11 條件 | `NEWUI2_WIREFRAMES_2026-11-02.md` §9 |
 | G2 切換 | **Q4=A**：獨立 Preview → 逐頁驗收 → 全數通過 → 一次切成 default；保留 rollback path；不得先刪程式；正式切換後另進 Removal Gate | §8.3 |
 
 > 判題原則（AI 總管）：只問「需要客戶人工操作」「何時／如何碰 production」「使用者可見的版面與回退」「投資語意流向」；目錄名、層別、守衛、前綴、feed／VM 拆法、測試設計＝內部自決。LINE 維持現狀、不改 LINE production 為客戶已明說，不送題。
 
-**現行禁止**：⛔ 任何 UI2 production code 越過現行已授權範圍；⛔ 實作 System Action Aggregator 之外未經 implementation Gate 的 runtime；⛔ 提前要求客戶建 Preview app（需要時才發 Manual Action Gate）；⛔ 刪 Legacy New UI／Old UI（先 Cutover，後 Removal Gate）。
+**現行禁止**：⛔ 在 implementation Gate 前實作 System Action Aggregator 的 production runtime 或把它接到 consumer；⛔ 其他未經 implementation Gate 的 runtime；⛔ cutover 前改 `app.py` 預設入口（切預設屬 Q4=A cutover 動作）；⛔ 提前要求客戶建 Preview app（需要時才發 Manual Action Gate）；⛔ 刪 Legacy New UI／Old UI（先 Cutover，後 Removal Gate）。（原「開始原 Stage A」已被 Architecture 取代而失效，理由列於 PR 說明移除清單。）
 
 ---
 
@@ -616,10 +616,10 @@ Freeze §13-2 四情境（Top 5／Top 10／collapsed／never rendered）→ 在 
 
 ## §14 未驗與限制
 
-- 全文單組撰寫；invC／invD 皆單組；「0 命中／只有」皆 grep、**非窮舉**；未跑任何 runtime、未在 Streamlit Cloud／手機實機／Python 3.14 驗。
+- 2026-11-02 撰寫當時：全文單組撰寫；invC／invD 皆單組；「0 命中／只有」皆 grep、**非窮舉**；未跑任何 runtime、未在 Streamlit Cloud／手機實機／Python 3.14 驗。
 - OAuth 轉跳後旗標遺失（C-OAUTH-1）為讀碼推論、**未實機驗**；`streamlit run src/<pkg>/entry.py` 的 `sys.path` 行為未驗；`st.navigation` 與現行路由互動未驗。
 - cron 中 regime＝`unknown`（§10.3 L3）未實跑 cron 驗證。
-- tests 分類（≈298／≈130／≈148／≈77）為 regex 啟發式量級。
+- tests 分類（≈298／≈130／≈148／≈77；2026-11-02 當時）為 regex 啟發式量級。
 - 撰寫組未見客戶原訊息本身，只見總管轉交逐字檔（`customer_directive_2026-11-02.md` 第 (5) 段）；若有出入以原訊息為準。
 - 待第二組獨立驗證（`NUI2-ARCH-SECOND-AUDIT`）後，本註保留作 provenance。
-- DEC-124：§4.6.6 O1／O2／`unjudged` 列與 §9.2 G5 的語意修正為實作組單組產出（Aggregator 仍未實作；實作批 A-T2／A-T4 須以 `undeterminable` 與 `not_evaluated` 分列的表格驅動測試落地），待總管複驗與獨立 QA。
+- DEC-124：§4.6.6 O1／O2／`unjudged` 列與 §9.2 G5 的語意修正為實作組單組產出（Aggregator 模組已存在〔DEC-222 M-A2〕；A-T2／A-T4 須以 `undeterminable` 與 `not_evaluated` 分列的表格驅動測試落地；QA 狀態 NV，以 BACKLOG 為準）。

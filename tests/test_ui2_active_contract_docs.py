@@ -910,6 +910,13 @@ def _arch_violations(t: str) -> list:
         bad.append("four-page-as-current")
     if "PENDING G1" in t or "PENDING G2" in t or "待客戶核准" in t:
         bad.append("pending-gate-as-current")
+    for stale in ("（）", "舊稱「」", "（尚不存在；", "0 production caller", "Aggregator 仍未實作", "System Action State` 層**不存在**"):
+        if stale in t:
+            bad.append("stale-or-empty:" + stale)
+    for must in ("`src/ui2/**`（shell／components／views）", "DEC-222", "⛔ cutover 前改 `app.py` 預設入口", "舊稱「系統動作彙整層」停用",
+                 "檔頭標題仍為「四頁」歷史線框", "`PAGE_LABELS` 為準"):
+        if must not in t:
+            bad.append("missing:" + must)
     for must in ("NEWUI2_CURRENT_TARGET_R7_2026-12-07.md", "### §1.4 五頁 IA（現行，R7）", "資料與設定", "## §4 View Model boundary",
                  "### §4.6 System Action Aggregator 正式契約", "## §11 Decision Gates（已裁示）", "Q1=A", "Q2=A", "Q4=A",
                  "Human UI ViewModel ≠ Decision Digest", "?ui2_dev=1", "Cutover ≠ Removal", "undeterminable"):
@@ -927,3 +934,8 @@ def test_architecture_gate_is_current_five_page_and_keeps_approved_boundaries():
     assert "pending-gate-as-current" in _arch_violations(t + "\n待客戶核准")
     assert any(v.startswith("missing:") for v in _arch_violations(t.replace("Cutover ≠ Removal", "")))
     assert any(v.startswith("missing:") for v in _arch_violations(t.replace("Q2=A", "")))
+    assert "stale-or-empty:（）" in _arch_violations(t + "\nSystem Action Aggregator（）")
+    assert "stale-or-empty:舊稱「」" in _arch_violations(t + "\n舊稱「」停用")
+    assert "stale-or-empty:（尚不存在；" in _arch_violations(t + "\n（尚不存在；§6 提案")
+    assert "stale-or-empty:0 production caller" in _arch_violations(t + "\n0 production caller")
+    assert any(v.startswith("missing:") for v in _arch_violations(t.replace("⛔ cutover 前改 `app.py` 預設入口", "")))
