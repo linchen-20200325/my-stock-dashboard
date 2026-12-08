@@ -25,7 +25,7 @@
 |---|---|---|
 | `level` | 0 或 2 | Level 1 待 #1275 DEC Gate（`LEVEL_1_HOLD`，建構即拒收） |
 | `status_text` | Level 2＝`ok`；Level 0＝既有 L0 字樣（`shared/ui2_contract/text.py` 的 `TEXT_*`） | ⛔ 新造狀態字樣 |
-| `headline` | 首屏核心觀察 1～3 句、合計 <100 字 | 產品目標，非已生效驗收（規格 第八章）；Lens 內部上限 |
+| `headline` | 頁底單一全寬 OneBrain 槽的核心觀察（現行對帳見上列；摘要項數／句數為 R7 §6 候選、非硬限，字數未定，保留原有更嚴格的適用 Copy）；舊「首屏 1～3 句、合計 <100 字」只作歷史出處 | Lens 內部實作上限（`market_lens.py` 的 `HEADLINE_MAX_SENTENCES`／`HEADLINE_MAX_CHARS`）僅供隔離驗證，非已生效驗收 |
 | `support`／`counter` | 支持證據／反證句 | Level 0 兩者皆空（禁止投資結論） |
 | `gaps` | 缺口句（反證、Risk Cap、短中長期、資料日、新鮮度…） | 照實寫，⛔ 省略、⛔ 寫成中性 |
 | `evidence` | `LensEvidence(evidence_id, fact, rule, source, as_of, status)` | 每一句的 `evidence_ids` 必須全部存在於此 |
