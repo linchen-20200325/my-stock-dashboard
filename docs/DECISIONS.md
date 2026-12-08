@@ -1,10 +1,10 @@
 # DECISIONS — 裁示與正式決策紀錄（my-stock-dashboard）
 
 > **位階**：本檔受 `PROJECT_RULES.md` 第 0 節約束；`PROJECT_RULES.md` 是唯一現行規則本文（第 0.1 節；STK-GOV-SINGLE-SOURCE，DEC-235）。`CLAUDE.md` 只是平台自動注入的短入口，`PROCESS.md` 內容已在 `PROJECT_RULES.md`（第 37.8 節）。本檔**不修改、不重新解釋**其任何一條；本檔條目與其牴觸時，以 `PROJECT_RULES.md` 為準，並把牴觸登記到 `docs/BACKLOG.md` 第 4 節。歷史條目內對 `CLAUDE.md`／`PROCESS.md` 舊讀序的引用不改寫，一律依 `PROJECT_RULES.md` 第 0.1 節現行位階讀。
-> **R7 讀法（2026-12-07）**：DEC-236 所稱 CURRENT_TARGET R6 的「現行正式產品目標」讀法，現行改依 R7（客戶核准 #1199 c7479212103；`docs/vnext/NEWUI2_CURRENT_TARGET_R7_2026-12-07.md`；單一權威）；DEC-236 條文保留為歷史證據與未變義務稽核依據，不改寫。市場 DEC-157／持有 Q1=A 的 OneBrain 位置已由客戶 A2（c7480644972）取代，舊 DEC 原文保留。
+> **R7 讀法（2026-12-07）**：DEC-236 所稱 CURRENT_TARGET R6 的「現行正式產品目標」讀法，現行改依 R7（客戶核准 #1199 c7479212103；`docs/vnext/NEWUI2_CURRENT_TARGET_R7_2026-12-07.md`；定義見 `PROJECT_RULES.md` 第 30 節第 8 點）；DEC-236 條文保留為歷史證據與未變義務稽核依據，不改寫。市場 DEC-157／持有 Q1=A 的 OneBrain 位置已由客戶 A2（c7480644972）取代，舊 DEC 原文保留。
 > **建立**：2026-10-16，Project AI Constitution v1.0 治理批（客戶 MSG 10 裁示，見 DEC-016）。
-> ⚠️ **provenance 揭露（`CLAUDE.md` §-2 規則 6）**：本檔所有 DEC 條目由**單一撰寫組**依兩份獨立證據清單（文件／客戶裁示角度、git history 角度）合併、去重、交叉核對後撰寫，**待第二組獨立 evidence audit**。行號與 SHA 為撰寫組 2026-10-16 實測（`git show <sha>:<path> | sed -n`）；稽核通過後本註保留作 provenance。
-> **登記不構成動工授權**（`CLAUDE.md` §-1）：一條裁示被記在這裡，不代表其所涉工作可以開工。
+> ⚠️ **provenance 揭露**：本檔 DEC 條目由單一撰寫組建檔，第二組獨立 evidence audit 尚未完成（現無完成證據）；本檔 DEC 條目的來源類別與可信度依 0.1 逐條標示；行號與 SHA 為 2026-10-16 建檔實測，可用 `git show <sha>:<path> | sed -n` 重驗。未經獨立 evidence audit 的條目，不得寫成「已核准」。
+> **登記不構成動工授權**（`PROJECT_RULES.md` 第 39 節）：一條裁示被記在這裡，不代表其所涉工作可以開工。
 
 ## 0. 怎麼讀
 
