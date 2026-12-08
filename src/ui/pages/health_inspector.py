@@ -577,7 +577,7 @@ def render_data_health_raw():
            'CIER-EN／政府資料開放平臺／NDC／CIER 首頁／StockFeel／鉅亨／CIER cid8（7 源並行）', 'monthly',  # #1208 GPT 2026-11-17 定稿
            date_str=str((_ma_g.get('ism_pmi') or {}).get('date',''))[:10] or None,
            indicator='ism_pmi')
-    _g_add('NDC 景氣燈號',      'StockFeel+MacroMicro 雙源', 'monthly',
+    _g_add('NDC 景氣燈號',      'FinMind-TBI+data.gov.tw+StockFeel 三源', 'monthly',
            date_str=str((_ma_g.get('ndc_signal') or {}).get('date',''))[:10] or None,
            indicator='ndc_signal')
     _g_add('台灣出口 YoY',      'stat.gov.tw+FRED+data.gov.tw/6053(海關新臺幣)+CKAN 5段', 'monthly',
@@ -777,8 +777,8 @@ def render_data_health_raw():
              'CIER-EN／政府資料開放平臺／NDC／CIER 首頁／StockFeel／鉅亨／CIER cid8（7 源並行）',
              'cier.edu.tw / data.gov.tw/dataset/6100 / index.ndc / stockfeel / cnyes', True),
             ('NDC 景氣燈號分數',        'ndc_signal',  'monthly', '_err_ndc',
-             'FinMind-TBI+StockFeel+MacroMicro 三源',
-             'TaiwanBusinessIndicator / stockfeel/biz-light + charts/2',           True),
+             'FinMind-TBI+data.gov.tw+StockFeel 三源',
+             'TaiwanBusinessIndicator / data.gov.tw 6099 / stockfeel/biz-light',           True),
             ('台灣出口 YoY',           'tw_export',   'monthly', '_err_export',
              'stat.gov.tw+FRED+data.gov.tw+CKAN 5段', 'XTEXVA01TWM664S',             True),
         ]:

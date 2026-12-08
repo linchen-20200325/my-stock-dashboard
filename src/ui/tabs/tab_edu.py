@@ -336,6 +336,12 @@ def _fetch_fred_series_edu(series_id: str, units: str = 'lin', months: int = 24)
 #: （tests/test_issue1208_pr2_revert_chain.py::i1208pr2_restore_edu_text；⛔ 不是洗掉本批改動）。
 _TW_PMI_SOURCE_MAP_TEXT = '台灣 PMI：7 源並行（CIER-EN、政府資料開放平臺、NDC、CIER 首頁、StockFeel、鉅亨、CIER cid8）。'
 
+#: ⓪ 資料來源地圖「📈 美國總經指標」列的備援鏈欄。
+#: W-DATA-MACROMICRO-FAILCLOSED（2026-12）：MacroMicro 無權利證據，已自取數路徑移除 → 鏈尾不再列它。
+#: 抽成模組常數，讓舊批次「整頁 golden」測試可暫時換回修前原文
+#: （tests/test_w_mm_revert_chain.py::mm_restore_edu_text；⛔ 不是洗掉本批改動）。
+_US_MACRO_FALLBACK_TEXT = 'FRED → DBnomics → ISM 官網'
+
 
 def render_tab_edu():
     st.markdown('## 📖 系統說明書 — 公式、策略與資料來源完整說明')
@@ -355,7 +361,7 @@ def render_tab_edu():
             ('📈 美國總經指標', '🌍 總經',
              'FRED API（NAPM / DGS10 / DGS2 / DGS3MO / BAMLH0A0HYM2 / M2SL / WALCL / CPIAUCSL / FEDFUNDS / UNRATE / PPIACO）',
              'FRED 30min / 月後 ~13 天（CPI/NFP 有修正）',
-             'FRED → DBnomics → ISM 官網 → MacroMicro'),
+             _US_MACRO_FALLBACK_TEXT),   # W-DATA-MACROMICRO-FAILCLOSED：見模組常數註解
             ('📊 VIX / DXY / 銅', '🌍 總經',
              'Yahoo Chart（^VIX / DX-Y.NYB / HG=F）',
              'Yahoo 1hr / EOD 翌日 04:00 TW',

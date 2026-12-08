@@ -74,8 +74,6 @@ TARGETS: list[tuple[str, str, str]] = [
      'https://index.ndc.gov.tw/app/data/indicator/PMI', 'PMI'),
     ('PMI|data.gov.tw 6100 meta(現役第2源,cron 已證死)',
      'https://data.gov.tw/api/v2/rest/dataset/6100', 'result'),
-    ('PMI|MacroMicro taiwan-pmi(現役第4源)',
-     'https://www.macromicro.me/charts/22/taiwan-pmi', 'PMI'),
     ('PMI|Cnyes 新聞 API(現役第7源)',
      'https://news.cnyes.com/api/v3/news/category/headline?limit=30&q=%E5%8F%B0%E7%81%A3+PMI',
      'title'),

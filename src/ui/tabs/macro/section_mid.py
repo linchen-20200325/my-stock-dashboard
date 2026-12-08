@@ -164,7 +164,7 @@ def render_section_mid(_load_heavy: bool, intl_s: dict, tech_s: dict, tw_s: dict
             st.markdown(unified_indicator_card_pending(
                 title='NDC 景氣燈號', nickname='台灣景氣紅綠燈',
                 principle='國發會 9 項指標合成的景氣對策信號分數(9~45),分數越高景氣越熱',
-                source_note='9分藍燈→45分紅燈（StockFeel+MacroMicro）',
+                source_note='9分藍燈→45分紅燈（FinMind／data.gov.tw／StockFeel）',
             ), unsafe_allow_html=True)
 
     with _s8c1[1]:

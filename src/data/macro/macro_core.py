@@ -860,7 +860,7 @@ def fetch_macro_compass(range_: str = "6mo") -> dict:
 #
 # 為什麼 5 段？
 #   FRED NAPM / ISPMANPMI 自 2016-08 ISM 收回授權後停更，但保留以防重啟；
-#   MacroMicro / ISM World 為主存活源但 HTML 結構易變動；
+#   ISM World 為主存活源但 HTML 結構易變動（MacroMicro 段已移除：無權利證據，fail-closed）；
 #   DBnomics 為 ISM JSON 鏡像（無需 key）；
 #   OECD US Business Confidence 在 FRED 上仍持續更新，作為「概念替代指標」，
 #   值約 98–102（非 PMI 的 30–70 區間），與 ISM PMI 相關性 ~0.7。
@@ -910,34 +910,7 @@ def fetch_ism_pmi(fred_api_key: str = "", *, max_age_days: int = 90) -> dict:
                 errs.append(f'FRED.{sid}:{type(e).__name__}')
                 print(f'[macro_core/PMI/FRED/{sid}] ❌ {e}')
 
-    # ── 方案 3: MacroMicro 財經 M 平方（中文 HTML）──
-    try:
-        from bs4 import BeautifulSoup
-        for url in ('https://www.macromicro.me/charts/950/us-ism-mfg-pmi',
-                    'https://www.macromicro.me/charts/2/economic-monitor-pmi'):
-            r = fetch_url(url, timeout=12, attempts=1)
-            if r is None:
-                continue
-            r.encoding = 'utf-8'
-            txt = BeautifulSoup(r.text, 'html.parser').get_text(' ', strip=True)
-            m = _re.search(
-                r'(?:ISM[^。]{0,40}?PMI|製造業\s*PMI)[^。]{0,200}?'
-                r'(\d{2}\.\d)[^。]{0,80}?(20\d{2})[\s/年-]+(\d{1,2})',
-                txt)
-            if m:
-                v = float(m.group(1)); yr = m.group(2); mo = int(m.group(3))
-                if 30 <= v <= 70 and 1 <= mo <= 12:
-                    date = f'{yr}-{mo:02d}-01'
-                    print(f'[macro_core/PMI/MacroMicro] ✅ {v} date={date}')
-                    return {'value': v, 'date': date,
-                            'label': 'MacroMicro ISM PMI',
-                            # S-PROV-1 v18.296 phase 3:source 帶 chart ID(SSOT 精確度)
-                            'source': 'MacroMicro:us-ism-mfg-pmi', 'is_proxy': False,
-                            'series_id': '950',
-                            'fetched_at': pd.Timestamp.now('UTC').isoformat()}
-    except Exception as e:
-        errs.append(f'MacroMicro:{type(e).__name__}')
-        print(f'[macro_core/PMI/MacroMicro] ❌ {e}')
+    # ── 方案 3：第三方財經站，無權利證據，已自取數路徑移除（fail-closed）；段號 4 起沿用歷史編號、不重排 ──
 
     # ── 方案 4: ISM World 官方月報（英文 HTML，最一手）──
     try:
@@ -1519,8 +1492,9 @@ def _pmi_src_ndc(today, max_age_days, errs):
 
 
 # (v19.113 拔除)_pmi_src_macromicro — 探針 run 29182317622 實錘
-# macromicro.me host 級無回應(NAS+直連皆敗,charts/22 與 /16 同域同攔),
+# 該站 host 級無回應(NAS+直連皆敗,charts/22 與 /16 同域同攔),
 # 留著只是每輪賽跑多等一個必死源。user 核准提案②移除(§-1 實錯觸發)。
+# 2026-12 補:該站亦無權利證據(客戶 HOLD)→ 全站取數路徑一律移除、不再有任何請求(fail-closed)。
 
 
 def _pmi_src_cier21(today, max_age_days, errs):

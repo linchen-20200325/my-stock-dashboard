@@ -829,7 +829,7 @@ def _ndc_prev_month_keys(df, value_col: str, cur_date: str) -> dict:
     """同一次抓取、同一份 DataFrame 的「上一列」→ additive 鍵（2026-09-26，燈卡「變化方向」用）。
 
     只在 FinMind-TBI / 6099-ZIP 兩條分支呼叫（它們手上本來就有整段月序列）；
-    StockFeel / MacroMicro 分支只有單點 → 不帶，方向列顯示無資料。
+    StockFeel 分支只有單點 → 不帶，方向列顯示無資料。
     **不新增任何抓取**。回 ``{'prev_score': int, 'prev_date': 'YYYY-MM-DD'}`` 或 ``{}``：
     - 少於 2 列、上一列非數值、超出 [9,45] sanity → ``{}``（§1：不補值）；
     - 兩列月份**不相鄰**（中間缺月）→ ``{}`` —— 否則「較上月」其實是較三個月前。
@@ -860,7 +860,7 @@ def _ndc_prev_month_keys(df, value_col: str, cur_date: str) -> dict:
 
 @_cache_success_only(ttl=TTL_1HOUR)   # v19.113:失敗不進快取
 def fetch_ndc_block() -> dict:
-    """NDC 景氣對策信號(FinMind-TBI + StockFeel + MacroMicro 三源)。
+    """NDC 景氣對策信號(FinMind-TBI + data.gov.tw 6099 + StockFeel 三源;MacroMicro 無權利證據,已自取數路徑移除、fail-closed)。
 
     v10.57.0 復活時「舊源全廢(FinMind/NDC JSON/CKAN/行動版 HTML 都失效)」的
     FinMind 判定為誤診 — 當年打的 dataset 名不存在,真名 `TaiwanBusinessIndicator`
@@ -969,28 +969,8 @@ def fetch_ndc_block() -> dict:
     except Exception as _e_sf:
         print(f'[NDC/StockFeel] ❌ {type(_e_sf).__name__}: {_e_sf}')
 
-    # 方案 B: MacroMicro 財經 M 平方(UGC Charts 公開頁面)
-    try:
-        _mm_url = 'https://www.macromicro.me/collections/10/tw-monitoring-indicators-relative'
-        _mm_r = _fu_ndc(_mm_url, timeout=12, attempts=1)
-        if _mm_r is not None:
-            _mm_r.encoding = 'utf-8'
-            _txt_mm = _BS_ndc(_mm_r.text, 'html.parser').get_text(' ', strip=True)
-            _m_mm = _re_ndc.search(
-                r'景氣對策信號[^。]{0,200}?(\d{1,2})\s*分',
-                _txt_mm)
-            if _m_mm:
-                _sc_mm = int(_m_mm.group(1))
-                if 9 <= _sc_mm <= 45:
-                    print(f'[NDC/MacroMicro] ✅ score={_sc_mm}')
-                    return {'ndc_signal': {'score': _sc_mm, 'signal': None,
-                                           'date': '', 'source': 'MacroMicro'}}
-            print('[NDC/MacroMicro] ⚠️ 未匹配「景氣對策信號...N分」')
-    except Exception as _e_mm:
-        print(f'[NDC/MacroMicro] ❌ {type(_e_mm).__name__}: {_e_mm}')
-
-    print('[NDC] ⚠️ 三源皆失敗,回 _err_ndc 標記')
-    return {'_err_ndc': 'FinMind-TBI + StockFeel + MacroMicro 三源皆失敗'}
+    print('[NDC] ⚠️ 三源皆失敗(FinMind-TBI / data.gov.tw 6099 / StockFeel),回 _err_ndc 標記')
+    return {'_err_ndc': 'FinMind-TBI + data.gov.tw 6099 + StockFeel 三源皆失敗'}
 
 
 def _parse_customs_export_csv(text: str):
