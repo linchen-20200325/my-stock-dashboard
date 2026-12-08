@@ -1,6 +1,6 @@
 # 市場趨勢 Research Baseline（台股趨勢／國際趨勢）— 正式 vNext research／market spec
 
-> 2026-11-03 新增（append-only 文件）。決策者 **客戶**（2026-11-03 指示 (10) A 節 A1～A5，逐字見 `docs/DECISIONS.md` DEC-125）；撰寫＝文件組（單組產出，**未經第二組獨立複驗**，`PROJECT_RULES.md` 第 37.3 節 規則 6）。
+> 2026-11-03 新增。決策者 **客戶**（2026-11-03 指示 (10) A 節 A1～A5，逐字見 `docs/DECISIONS.md` DEC-125）；撰寫＝文件組（單組產出，**未經第二組獨立複驗**，`PROJECT_RULES.md` 第 37.3 節 規則 6）。
 > **性質**：Research Baseline ＋ 市場產品主軸規格。**不是** production rule、**不是** Decision（DEC-125 才是）、**不是**動工授權（`PROJECT_RULES.md` 第 39.1 節）。
 > **不建立第二份 SSOT**：本檔只做「維度清單＋定位＋禁止事項＋Pending＋現況盤點」的**收斂索引**；下列既有落盤原樣有效，本檔只 cross-reference，不改其一字：
 >
