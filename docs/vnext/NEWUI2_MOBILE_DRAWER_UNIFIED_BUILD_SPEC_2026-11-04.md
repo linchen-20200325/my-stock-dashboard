@@ -109,7 +109,7 @@
 - 抽屜與桌機 rail 的帳戶摘要**固定占位**：標題 `Google 帳號`；能力軸（**Capability 軸**，不是「狀態」欄）字樣 `⬜ 尚未提供`（`shared/ui2_contract/text.py` 的 `TEXT_NOT_PROVIDED` 已存在，**B 不需擴字樣表**）；`Google 登入` 按鈕 **disabled**；原因句 `登入與 Sheet 操作尚未開放`；一行小字「完整設定在 👤 我的」（僅指向，非第二個登入流程）。
 - **DEC-130 兩軸分離**：「狀態」（Data State 五態）與「接線／能力」（Capability）分欄；`⬜ 尚未提供／尚未接線` **不得放進「狀態」欄**、不新增第六態。
 - **不讀** `ui2_account`／`ui2_dev`／`st.query_params` 決定任何登入狀態（AST 守衛沿用 `check_ui2_dev_not_auth` 風格新增）。
-- **FAKE 預設影響隔離**：`src/ui2/shell/app.py` 把 `ui2_account` 預設設為 `ACCOUNT_SIGNED_IN`（FAKE 預設道 👤 顯示「已登入（FAKE）」）。**抽屜／rail 帳戶摘要固定占位，不隨 `ui2_account` 變化**；FAKE 帳戶情境只留在開發面（`?ui2_dev=1`）與 👤 的 FAKE 示意。三處（rail／抽屜／👤）不一致的處置屬 H-11（P6）——仍待客戶一次回答兩份適用。
+- **帳戶示意值隔離**：產品入口一律 Real，`ui2_account`／`?ui2_dev=1` 不影響畫面（AC §6）；帳戶三態的合成輸入只在 `tests/fixtures/`。**抽屜／rail 帳戶摘要固定占位，不隨帳戶示意值變化**。三處（rail／抽屜／👤）不一致的處置屬 H-11（P6）——仍待客戶一次回答兩份適用。
 - 🚫 DEC-129 的「⬜ 尚未登入」字面**僅在正式 auth contract 具備後**才適用（`NUI2-AUTH-CONTRACT-GATE`，Opus 5.5＋High）；本規格**不撤銷** DEC-129。正式 auth 前一律不宣稱「已登入／未登入」。
 - 全站不得出現兩個可用的主要登入入口。
 

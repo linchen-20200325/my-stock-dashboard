@@ -43,7 +43,7 @@
 
 - **未登入**：「登入」＋「⬜ 尚未登入」（客戶明示採用該字面）；**已登入**：「✅ 已登入」＋必要使用者識別＋登出入口。可選一行 Sheet／Portfolio selection compact status——**僅限已有正式 contract**，⛔ 新語意。
 - **Account Area 不算獨立頁面、不增導覽項（五頁之外不開第六項）；⛔ 顯示 secret／credential；⛔ 從 URL／query parameter 猜登入狀態。**
-- **Authentication State 必須來自正式 auth contract。⚠ 目前 repo 沒有 New UI2 用的正式 auth contract**：Preview 殼的 `ui2_account` selectbox（signed_out／signed_in／unavailable）只是**開發面 FAKE 場景**，**不是 auth contract**，不得當登入狀態來源；真實 auth 架構（OAuth 本體）屬 Opus 5.5＋High Gate（`NUI2-AUTH-CONTRACT-GATE`），本文件**不設計它**。
+- **Authentication State 必須來自正式 auth contract。⚠ 目前 repo 沒有 New UI2 用的正式 auth contract**：`?ui2_account` 等 query／session 值不影響畫面（`app_ui2.py` 檔頭；帳戶三態的合成輸入只在 `tests/fixtures/`，產品入口無此控制），**不是 auth contract**，不得當登入狀態來源；真實 auth 架構（OAuth 本體）屬 Opus 5.5＋High Gate（`NUI2-AUTH-CONTRACT-GATE`），本文件**不設計它**。
 - 與 👤 我的頁內「連線狀態」的分工：頁內連線卡只出現一次（§3.4）；Account Area 只放 compact 狀態，兩者資料來源須同一個 auth contract（避免兩套登入狀態）。
 
 ## §3 各頁「應有／不應有」（L1 為主；L2／L3 明細移出的內容改放哪裡）
@@ -160,12 +160,10 @@ SPEC｜日頻｜FRED｜單位 %｜資料日 11/02（T+1）｜缺值不補     �
 
 ## §6 Preview 控制的去向（FAKE／Real 切換、場景、帳戶）
 
-- **不是正式產品資訊架構**；⛔ 不得讓它看起來像產品內容（**Active：DEC-130 (c)**）。
-- **去向**：開發／測試專用面——僅當 `?ui2_dev=1`（或等價的 developer-only surface）時顯示；明顯標示「非產品內容」；外觀與產品區隔（虛線框、等寬字）。客戶 (15)(c) 要求（Active）：**①一般使用者 UI 不顯示 ②不放 sidebar（亦與桌機左導覽衝突）③不增加正式導航（不開第六導覽項）④production presentation 不依賴它 ⑤不曝光 secret／credential／raw developer diagnostics ⑥`ui2_dev` query parameter 只能控制 developer preview surface，⛔ 不得與正式 auth state 混用、⛔ 不能被當成登入證據**（Authentication State 只來自正式 auth contract，§2.5）。守衛：`tests/test_ui2_guards.py` `check_ui2_dev_not_auth`（defense-in-depth）；`T_new_5`／`T_new_9`（待 P1）。
-- 預設道（無旗標）**0 個** Preview 控制（含 `ui2_account` 帳戶場景——它只屬開發面 FAKE，非 auth contract）；預設 feed＝FAKE 不變。session key 仍限 `ui2_` 前綴（`ALLOWED_UI2_WRITES` 不擴）。
-- FAKE／Real 與場景維度（loaded／cold／missing／stale／unavailable／not_evaluated）、帳戶三態**保留供測試**，不屬 production presentation contract；cutover 前移除（`NUI2-PREVIEW-CONTROL-AXES` 不變）。
-- 橫幅（「New UI2 Preview（fake data）」／Real 版）屬 Preview 標示，保留至 cutover（客戶 (11) A3）。
-- **未驗（NV）**：Cloud 上 Streamlit Deploy／⋮ 按鈕可見性（UI2 CSS 已隱藏、本機實測不可見；`NUI2-P1-TOOLBAR-CLOUD-UNVERIFIED`）。
+- **現行正文**（依 D2=A〔客戶 #1199 comment 7052908287〕、R23.177〔comment 7368574215〕第 3／4 點、R23.178〔comment 7369585675〕S0）：獨立 `app_ui2.py` Preview 一般入口採 Real-data Preview，限既有核准唯讀事實；任何 dev／query／session／env 旗標（含 `?ui2_dev=1`、`?feed=fake`、舊 session 殘留的 `ui2_feed`）均不得啟用產品 FAKE 路徑。一般入口 **0 個** Preview 控制，不設 FAKE／場景／假帳戶切換或 fake data 橫幅。產品只剩 Real 單軸（`SCENARIO_REAL`／`PageVM.scenario_id="real"`）。FAKE、其餘場景（loaded／cold／missing／stale／unavailable／not_evaluated）與帳戶三態的最小合成輸入僅供隔離測試，置於 `tests/fixtures/`（守衛 `tests/test_no_fake_in_product.py`），產品不得讀取、匯入或回退。Real 缺值、失敗、過期依既有安全降級如實呈現（⬜／STALE），不以假值或零補值，不改既有合法來源契約。session key 仍限 `ui2_` 前綴（`ALLOWED_UI2_WRITES` 不擴）。
+- **不是正式產品資訊架構**；⛔ 不得讓開發資訊看起來像產品內容（**Active：DEC-130 (c)**）。客戶 (15)(c) 要求（Active，仍有效）：**①一般使用者 UI 不顯示 ②不放 sidebar（亦與桌機左導覽衝突）③不增加正式導航（不開第六導覽項）④production presentation 不依賴它（developer-only surface 亦然） ⑤不曝光 secret／credential／raw developer diagnostics ⑥`ui2_dev` query parameter 只能控制 developer preview surface，⛔ 不得與正式 auth state 混用、⛔ 不能被當成登入證據**（Authentication State 只來自正式 auth contract，§2.5）。守衛：`tests/test_ui2_guards.py` `check_ui2_dev_not_auth`（defense-in-depth）；`T_new_5`／`T_new_9`（待 P1）；`tests/test_no_fake_in_product.py`。
+- `NEWUI2_MIGRATION_CUTOVER_CONTRACT_2026-11-02.md`（現行契約）L104 該列已同批就地取代為本節現況；原正式部署／cutover Gate 不變（`NUI2-PREVIEW-CONTROL-AXES`）。
+- **未驗（NV）**：Cloud 上 Streamlit Deploy／⋮ 按鈕可見性（UI2 CSS 已隱藏、本機實測不可見；`NUI2-P1-TOOLBAR-CLOUD-UNVERIFIED`）。本節是文件事實更新，不是程式或產品驗收。
 
 ## §7 `🤖 OneBrain Outlook` 區塊
 
@@ -190,18 +188,18 @@ Data / Sources → Validation / Normalization → Domain / Deterministic Logic
 
 **從 Human UI 移除時，⛔ 不得刪除（必須仍可供 OneBrain／Audit／QA 取得）**：adapter、canonical data、deterministic result、health result、provenance、source、as_of、retrieved_at、freshness、Missing／Stale／Unavailable、tests、RuleIDs、Risk Cap evidence、System Action evidence、Decision Context、未來 Digest input、OneBrain 未來需要的 evidence。
 
-**機制**：只改 views 的 render policy（例如 `render_sections` 只畫 L1）；**不改** `PageVM`／`PageContext.sections` 內容、`real_canonical`、`real_feed`、`scenarios`。若需把「給人看的一句話」與「debug detail」分開成兩個欄位，屬 VM schema 變更，須先過 Gate。
+**機制**：只改 views 的 render policy（例如 `render_sections` 只畫 L1）；**不改** `PageVM`／`PageContext.sections` 內容、`real_canonical`、`real_feed`（產品樹已無 `scenarios`；場景合成輸入只在 `tests/fixtures/ui2_scenarios.py`）。若需把「給人看的一句話」與「debug detail」分開成兩個欄位，屬 VM schema 變更，須先過 Gate。
 
 | 離開 Human UI 的內容 | 必須保留於 | 上游 |
 |---|---|---|
 | 📊 為什麼／指標明細／原始表／工程診斷 | VM `sections`（why／detail／raw）；資料健康度（市場位階項 L2、工程 L3） | `real_canonical._market`＋`regime_spec(brief=False)`；L0 `regime_arbiter.*_EXPLAIN` 常數；`shared/macro_buckets.DangerSpec`（16 項） |
 | 位階規則分支 id 等 provenance | `FieldVM.freshness.source`；資料健康度 L2 | `RegimeFact.source` |
-| 工程原因句（尚未接線／PORT／Gate／Stage…） | `FieldVM.detail`／`state`／`capability`／`layer`／`status_text`（capability marker 是 `NUI2-CAPABILITY-MARKER-CUTOVER-ZERO` 的追蹤標的）；資料健康度 L3 | `real_canonical._R_*`、`scenarios.py` |
+| 工程原因句（尚未接線／PORT／Gate／Stage…） | `FieldVM.detail`／`state`／`capability`／`layer`／`status_text`（capability marker 是 `NUI2-CAPABILITY-MARKER-CUTOVER-ZERO` 的追蹤標的）；資料健康度 L3 | `real_canonical._R_*`（`scenarios.py` 已不在產品樹，僅 `tests/fixtures/ui2_scenarios.py`） |
 | 卡片 microtag as_of／source | `FieldVM.freshness` | `TwiiFact` |
 | Risk Cap 無法判定的 evidence | `context_rows[risk_cap]` | `_risk_cap_row()` |
 | 持股 rule IDs／80/20／停利／VaR 明細 | `sections[why/raw]`；Digest | `RULE_ID_ALLOWLIST` |
 | 👤 Audit 內容 | `sections[digest/registry/fresh/sysinfo]`；Digest 本體 | `decision_digest_builder` |
-| FAKE／Real 標記 | `PageVM.is_fake`／`scenario_id`／`banner_text` | `preview_feed`／`real_canonical` |
+| Real 標記 | `PageVM.scenario_id`／`banner_text`（無 `is_fake` 欄；產品 VM builder 拒絕 `is_fake` canonical，`src/services/ui2/vm_common.py`） | `real_canonical`（`preview_feed` 已不在產品樹） |
 
 > **T_new_1b 驗收對象（P3，客戶 2026-11-03 (17) A2；DEC-131）**：「Human UI 不渲染 L2／L3 evidence expander」與「`PageVM`／`PageContext.sections`／lookup sections 仍完整保存 evidence」是**兩件事、都要驗**——前者驗渲染層（`T_new_1`）、後者驗 VM 層（`tests/test_ui2_p3_evidence_preservation.py` baseline）。渲染白名單＝`src/ui2/views/_page.py::SHOWN_FOLDS`（🎯 選股條件、👤 Decision Digest／Rule Registry 稽核入口；🗂 Real-data 資料頁各項明細，DEC-209）。
 
@@ -226,7 +224,7 @@ Data / Sources → Validation / Normalization → Domain / Deterministic Logic
 | `FINAL_UI_CONTRACT_FREEZE` | §0.1、§1、§5、§6～§9、§13～§15、§16.5 後半 | KEEP | §16.5「下沉」落點→Evidence／資料健康度（MIGRATE） |
 | `NEWUI2_WIREFRAMES` | §1、§6、§9（W-1～W-11、DEC-127、W-4）及版面其餘 | KEEP | L2／L3 `▸` 行已取代（S30） |
 | `NEWUI2_ARCHITECTURE_GATE` | §1.5 invariant、§4.2-6、§7 Preview strategy、§9 守衛 | KEEP | 加 projection 與 Preview 控制位置補註（S35） |
-| `NEWUI2_MIGRATION_CUTOVER_CONTRACT` | 新債 Preview 控制 cutover 前移除 | KEEP | |
+| `NEWUI2_MIGRATION_CUTOVER_CONTRACT` | Preview 控制與 FAKE 維度已自產品移除（一般入口 0 個；R23.177），cutover Gate 不變 | KEEP | |
 | `NEWUI2_REUSE_MATRIX` | `src/ui2` 重用分類 | KEEP | render policy 只改 views |
 | `NEWUI2_REAL_FEED_MAPPING` | 四頁 canonical 對映、跨頁一致性、白名單 | KEEP | |
 | `docs/governance/UI_VISUAL_FIDELITY_GATE` | Decision Density | KEEP | |
@@ -248,7 +246,7 @@ Legacy 測試（`test_uim_market_page.py`、`test_p4_1_market_first_screen.py`�
 - **🎯 跨季趨勢／完整分析**（客戶 2026-11-04 (18)／DEC-132）：暫不恢復舊 L3 expander；保留為後續使用者分析能力的**設計候選**（精簡圖卡優先；資料來源、EPS 口徑、版型另行驗證；不自行開工或新增公式）——**仍 Pending／設計候選，不是核准功能**；另 👤 Data Freshness／System Information 維持不在一般 Human UI、由 P6 承接（`NUI2-P3-FRESH-SYSINFO-HIDDEN` 為客戶裁示）。
 - **過渡期限制（P3）**：L0 市場位階**完整說明**（`regime_arbiter.*_EXPLAIN` 逐字常數；VM `位階說明` 列）保留在 VM／canonical，Human UI 不再渲染 L2，過渡期使用者看不到完整說明——L1 只保留 `REGIME_SEE_WHY` 一句簡短原因；完整說明由 P6 資料健康度承接。**Decision Digest 是否涵蓋未驗**（實測 Digest builder 不含位階完整說明、指標明細、lookup 基本面／估值；`NUI2-P3-DIGEST-CLOSURE-STATIC-ONLY`），未來 OneBrain 批須先核對 Digest 缺欄（`NUI2-P1-L0-EXPLAIN-WITHHELD`）。
 - **INFERENCE**：題號鷹架可見文字應移除；工程字樣擴及各投資頁全部 Human UI（PC §18 擴大）。
-- **未驗（NV）**：FAKE 非 loaded 場景截圖；Safari／Firefox／iOS／真機；Cloud 上 Deploy 按鈕；AppTest query_params 在 Streamlit 1.56 floor 的支援（1.59.2 已實測；DEC-130）；本文件由單組撰寫（獨立 QA 見 `docs/vnext/NEWUI2_AUDIT_ACCEPTANCE_CHECKLIST_2026-11-02.md` §20，**未自勾**）。
+- **未驗（NV）**：（已不適用：產品入口無 FAKE 場景，見 §6）；Safari／Firefox／iOS／真機；Cloud 上 Deploy 按鈕；AppTest query_params 在 Streamlit 1.56 floor 的支援（1.59.2 已實測；DEC-130）；本文件由單組撰寫（獨立 QA 見 `docs/vnext/NEWUI2_AUDIT_ACCEPTANCE_CHECKLIST_2026-11-02.md` §20，**未自勾**）。
 
 - **R6 明說未定／保留（不擅填）**：短中長精確視窗（沿股票 DEC-142，不是固定 3/6/9 月；精確視窗另核）；新鮮度門檻與覆蓋口徑；刷新頻率、通知途徑、預測驗證門檻；全站監控覆蓋清單（待盤點）；通知設定與稽核入口落點；四 Lens 與「每頁單一頁級分析」的對應；頁底 OneBrain 字數上限（摘要項數／句數僅為 R7 呈現候選、非硬上限）；「持有」頁的程式識別碼是否更名（`PAGE_IDS` 與頁名標籤分開）；資料與設定頁的設定項目清單；C-tier 前瞻研究兩份互相取代（`NEWUI2_C_TIER_RESEARCH_SCOPE…` vs `…FORWARD_RESEARCH_VALIDATION_PLAN…`），具體研究切片（C-R1～R4）**不視為已重啟**，依原 Gate 另行派工（c7455170503 第 3 點）。
 - **出處揭露**：本文件及相關文件中標示「AI2 裁示」者＝AI 總管裁示，**不是客戶逐字**；R6→R7 取代鏈以 `docs/DECISIONS.md` DEC-236 為準，現行目標＝R7（客戶核准 #1199 c7479212103）。
