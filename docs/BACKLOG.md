@@ -327,6 +327,7 @@
 | **R7-S10-SUMMARY-FIELDS** | OPEN | R7-S10-SUMMARY-FIELDS：摘要與 OneBrain 輸出欄位對映；項數／句數僅呈現候選非硬上限，原更嚴 Copy 保留；經 Copy／Contract Gate。owner A1／B1→GPT。 |
 | **R7-4AX-PG-B** | OPEN | #1441（2ca97948）資料集日期契約草稿＋引擎隔離負控已合併；G1 終 head 737ed039 已 PASS（c7487002290）；main 後驗與 GPT 驗收 NV；全 repo 仍無四軸 producer，驗收未終前四軸值維持未知。owner AI2／B1。 |
 | **R7-IMPL-UNVERIFIED** | OPEN | 已實作未驗證（產品驗收未完成；merged 不等於完成）：S1 #1406 左導覽、S2 #1412 頁名、S3 #1404／#1407 頁底單一 OneBrain 槽（手機實機觸控 NV）、#1425 零 AI 呼叫守衛（runtime 另核）、#1435 主題網址、#1438 跨頁返回、#1447 外觀／通知偏好、四軸純計算層（#1381／#1383／#1400／#1401／#1403／#1413／#1416；無 production producer）。owner：P1／A1 驗收。 |
+| **R7-IMPL-TESTS-B** | DONE（待 O1／CI） | R7 已實作項補測試：#1412 導覽顯示名逐字斷言＋#1425 新標的點擊前零 OneBrain／AI 呼叫 runtime 測試（含負控），檔 `tests/test_ui2_r7_nav_names_and_zero_onebrain_runtime.py`。只釘現行行為，不改產品碼；不含桌機 OneBrain 頁底（客戶 HOLD）。`nui2_target_lookup_prototype*` 瀏覽器測試 SKIPPED 原因：fast lane 不裝 Playwright（`importorskip`）、ui2-browser lane 只跑 `test_ui2_drawer_browser`／`test_ui2_batch2` 兩個指名檔 ⇒ 該兩檔瀏覽器斷言在 CI 任一 lane 皆不執行（設計如此，但為覆蓋缺口，是否納入 lane 由 AI2 另派）。owner：P1／A1 驗收。 |
 | **NUI2-P3-DIGEST-DYNAMIC-IMPORT-BLIND** | OPEN | NV：於 NUI2-EVIDENCE-COVERAGE-PREFLIGHT 加一句：Digest 閉包守衛為靜態 AST，不涵蓋動態 import／barrel 轉發；Digest builder 缺位階完整說明／指標明細／lookup 基本面估值欄，OneBrain 批須先對照 §8 清單，未證實前不得宣稱可讀完整資料。 |
 
 ## 4. New UI2／R7 畫面與文案
