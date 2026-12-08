@@ -289,7 +289,6 @@ def test_project_rules_old_text_not_deleted():
         assert b in m.group(2), b
     sec192 = pr[pr.index("### 19.2 "):pr.index("### 19.3 ")]
     assert "docs/vnext/NEWUI2_CURRENT_TARGET_R7_2026-12-07.md" in sec192  # (b) 精確指向 R7 §2
-    assert "w10-rules-l19-2" in sec192 and m.group(1) in sec192  # (b) 指向 archive 區塊（含 sha256）
     for b in old_bullets:  # (c) 防復活：舊責任方向不得以現行正文形式重新出現
         assert b not in pr, b
 

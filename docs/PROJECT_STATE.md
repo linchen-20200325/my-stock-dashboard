@@ -2,7 +2,7 @@
 
 > 只寫仍有效、會影響下一個 AI 判斷的耐久知識與產品實際狀態。未結義務與任務只在 `docs/BACKLOG.md`（本檔只引 ID）；現行接手點只在 `docs/HANDOFF.md`；裁示與取代鏈只在 `docs/DECISIONS.md`；規則本文只在 `PROJECT_RULES.md`（本檔不複製）。本檔不授權施工、merge、deploy，不解除任何 Gate。
 > 狀態分三格寫：**已實作未驗證**、**已驗收**、**待查證（NV）**。PR 合併不等於產品完成。與 GitHub 實況不一致時以 GitHub 為準。
-> 量測：撰寫時基準：`origin/main`＝`042acbf5`（#1447），規則指紋 `4df45fb5`，2026-12-08；main 會被資料 cron 與其他 PR 推進，引用前重查。本檔不含任何 secret。
+> 量測：撰寫時基準：`origin/main`＝`2f35191a`（#1455），規則指紋 `4df45fb5`，2026-12-08；main 會被資料 cron 與其他 PR 推進，引用前重查。本檔不含任何 secret。
 
 ## 1. 產品方向與現行目標
 
@@ -82,8 +82,8 @@
 - 真資料接入：UI2 讀取路徑目前只有台股加權指數（日 K）與市場位階（Cloud 上恆可能為「尚未載入」，部署端 NV）；融資、板塊 L3（`margin_fact_service`、`sector_flow_fact_service`）無 UI2 呼叫端；外資無 L3；全部受 `I1144-WIRING-GATE` 約束。Digest builder 白名單驗證（regime／light）已合併（DEC-166）；A3 配對一致性、`market.health` 範圍驗證未授權。
 
 **R7 項目狀態**
-- 已實作未驗證（產品驗收未完成；merged 不等於完成）：#1435 主題網址鏡像（單一 `theme∈{light,dark}` 白名單；`R7-THEME-URL-1422`）；#1438 跨頁返回保留篩選（四個 session 鍵；`R7-RETURN-KEYS-1426`）；#1447 外觀偏好／通知偏好集中於「資料與設定」（R7-U1，客戶方案 X，Copy Gate 字樣已核）。三者皆已 merged。
-- 已驗收：R7 項目目前沒有任何已驗收條目（#1435、#1438、#1447 均未出產品驗收結論）。
+- 已實作未驗證（產品驗收未完成；merged 不等於完成）：#1435 主題網址鏡像（單一 `theme∈{light,dark}` 白名單；`R7-THEME-URL-1422`）；#1438 跨頁返回保留篩選（四個 session 鍵；`R7-RETURN-KEYS-1426`）；#1447 外觀偏好／通知偏好集中於「資料與設定」（R7-U1，客戶方案 X，Copy Gate 字樣已核）；#1451 持股空狀態三分（Q3／Q6／未取得；R7-ES-S1，客戶方案 X 僅 S1，三組具名守衛 base 已依授權更新）。四者皆已 merged。
+- 已驗收：R7 項目目前沒有任何已驗收條目（#1435、#1438、#1447、#1451 均未出產品驗收結論）。
 - 開啟中 PR 以 GitHub LIVE 為準，本檔不記清單；有具名 HOLD Gate 的 PR（#1311 權利缺口 6100、#1313 `RR1206-PORT-1313`、#1237 `RR1206-CARD-3`、#1307 superseded 平台拒關）見 `docs/HANDOFF.md`。
 - 🗂 資料與設定現況：首屏採 DEC-177 方案 C（DEC-190；`docs/vnext/NEWUI2_DATA_FRESHNESS_FIRST_SCREEN_DESIGN_2026-11-18.md` §6.1）；目前只有台股加權指數卡與市場位階兩項帶值（`real_canonical.freshness_item_specs`），其餘仍為固定空殼；#1447 之後外觀偏好說明與通知偏好（「此項目尚未開放」）也集中於本頁。帶值欄位新增須先過下述守衛與 `I1144-WIRING-GATE`。
 - 產品語意約束（DEC-224／DEC-225；R7 之下仍有效）：UI2 × OneBrain 產品目標 v1.0 與五項安全修正僅是產品目標，不是施工／合併／部署 Gate；正式判定二分 FORMAL／UNDETERMINABLE，Level 0～2 只作用於呈現／投影層，不新增 Enum、DataStatus 或信心分數；新文案仍須另過 Copy／Contract Gate。
