@@ -188,8 +188,8 @@ def validate_agent(stem: str, text: str) -> list[str]:
 
 def _content_checks(stem: str, body: str) -> list[str]:
     errs: list[str] = []
-    if "§-2" not in body:
-        errs.append("內文須引用 CLAUDE.md §-2（每次任務都派工；按需不取代它）")
+    if "第 37 節" not in body:
+        errs.append("內文須引用 PROJECT_RULES.md 第 37 節（每次任務都派工；按需不取代它）")
     if "不得擴權" not in body:
         errs.append("缺少『不得擴權』聲明")
     if "Bash" in body and "指示性約束" not in body:
@@ -323,7 +323,7 @@ class TestMutationTeeth:
 
     @pytest.mark.parametrize("stem", REGISTERED_AGENTS)
     def test_removing_section_2_reference_is_rejected(self, stem):
-        self._must_fail(stem, lambda t: t.replace("§-2", "§"), "§-2")
+        self._must_fail(stem, lambda t: t.replace("第 37 節", "第 X 節"), "第 37 節")
 
     def test_qa_missing_not_only_one_group_phrase_is_rejected(self):
         self._must_fail(QA_AGENT, lambda t: t.replace("不等於只派一組", "等於"), "不等於只派一組")
