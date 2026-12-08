@@ -30,7 +30,7 @@
 
 ### 仍有效的客戶原文規則（母法中未被 DEC-054 取代的部分）
 
-> 「母法」＝客戶 2026-09 的原文禁令（「全站不產生任何直接買賣建議」＋禁用語＋再平衡整句）；其中被 DEC-054 取代的部分見下方「現行規則」，未被取代的部分列於本小節。
+> 「母法」＝客戶原文禁令（「全站不產生任何直接買賣建議」＋禁用語＋再平衡整句）；其中被 DEC-054 取代的部分見下方「現行規則」，未被取代的部分列於本小節。
 
 > **禁用語：必漲、目標價。**
 > 再平衡一律「**偏離提示、客觀對照、情境試算**」，**嚴禁一鍵再平衡按鈕、嚴禁預設最佳配置推薦**。
@@ -1077,7 +1077,7 @@ src/ui/views/page_hold.py:1882
 
 | # | 實例 | 證據 |
 |---|---|---|
-| 1 | 235 燈缺資料偵測：`assess_holding` 開頭已先 `raise` 掉空序列，判斷式 `weekly_close is None` 在 production 恆為 False —— 而 commit `db4c139` 的訊息宣稱「順帶修掉」 | `PROJECT_RULES.md` 第 37.3 節 逐字記載 |
+| 1 | 235 燈缺資料偵測：`assess_holding` 開頭已先 `raise` 掉空序列，判斷式 `weekly_close is None` 在 production 恆為 False —— 而 commit `db4c139` 的訊息宣稱「順帶修掉」 | `PROJECT_RULES.md` 第 37.2 節 逐字記載 |
 | 2 | `oi_state == FIELD_ABSENT` 恆 False（fetcher 查無回 `0.0`，不回 sentinel） | `tests/test_financial_health_missing_data.py:625-635` 的 class docstring 自陳：「③ 領域規則要**真的會觸發** —— `FIELD_ABSENT` 在 production 恆為 False」 |
 | 3 | PCR 未換算 → `126.80 > 1.5` **恆真** ⇒ 曝險分數系統性 −10 | `tests/test_b2b_pcr_scale.py:16-17` 檔頭 |
 | 4 | **`'便宜' in val` 五個分支恆 False** —— 唯一 production caller 硬寫空字串 | `app_ai_service.py:296, 299, 332, 336, 338` 的判讀 ＋ `section_op_recommendation.py:104-105` `'val_label': '', 'trend': '',`（同檔 `:102-103` 註解自陳「`_357_label2` / `_trend_text2` 從未被定義，故 `dir()` 永遠 False，**實質 ''**」） |
@@ -1126,7 +1126,7 @@ R1 只證明**函式自己**走得到。第 4 例的坑在**呼叫點**：函式
 > ⚠️ **這一條會在今天就紅。** 那是**正確的** —— 它紅的意思是
 > 「你有一段掛著合規風險字串、卻永遠跑不到的死碼」。
 > **處置是修接線或刪死碼，不是把這條測試拿掉。**
-> （`PROJECT_RULES.md` 第 39 節（原 F 判定 3(4)；38.8）：因本次改動才變成沒用的東西要在本次清掉；
+> （`PROJECT_RULES.md` 第 39.3 節：因本次改動才變成沒用的東西要在本次清掉；
 > 但這一段是**本次改動之前就已經**是死碼 → 依第 39 節 **登記，不動**，
 > 守衛標成 `KNOWN_UNREACHABLE` 並附證據，**不得**用 `ALLOWED` 混過去。）
 
