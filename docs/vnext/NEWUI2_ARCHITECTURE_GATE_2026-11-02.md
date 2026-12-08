@@ -43,7 +43,7 @@
 | 代 | 程式位置（FACT） | 定位（客戶原文） | 現行入口（FACT，讀碼） | 本批與 UI2 施工期的處置 |
 |---|---|---|---|---|
 | **Old UI** | `src/ui/tabs/**`、`src/ui/etf/**`、`src/ui/pages/**`、`src/ui/render/**`、`app.py` 內嵌區塊（舊 7 頁籤） | 「只讀 Logic／Capability Reference。**禁止修改**。」 | `?legacy=1`（`app._nav4_resolve_legacy`；DEC-097 不放可見連結） | ⛔ 修改、⛔ 刪除〔客戶 (5)-1〕；UI2 ⛔ import（§6 G4）；需要的業務邏輯走 §5 PORT（新位置另建＋parity 測試，**Old UI 原檔一字不改**） |
-| **現有 New UI → Legacy New UI／Reuse Candidate** | `src/ui/views/**`（四頁＋五頁 legacy 依賴樞紐）、`src/ui_v2/**`（共用元件與五頁版面契約） | 「改為 Legacy New UI／Reuse Candidate。**停止把持續 patch 當正式主線**。」 | 預設頁面對應（`shared/ia_nav4.PAGE4_TO_VIEW`；導覽常數以程式實況為準） | ⛔ 刪除〔客戶 (5)-1〕；**不再當主線 patch**；只在 (a) 線上真 bug 觸發（`CLAUDE.md` §-1）或 (b) §5 PORT 需要把純函式搬出時才動，且以 byte-identical 守衛證明零行為變更 |
+| **現有 New UI → Legacy New UI／Reuse Candidate** | `src/ui/views/**`（四頁＋五頁 legacy 依賴樞紐）、`src/ui_v2/**`（共用元件與五頁版面契約） | 「改為 Legacy New UI／Reuse Candidate。**停止把持續 patch 當正式主線**。」 | 預設頁面對應（`shared/ia_nav4.PAGE4_TO_VIEW`；導覽常數以程式實況為準） | ⛔ 刪除〔客戶 (5)-1〕；**不再當主線 patch**；只在 (a) 線上真 bug 觸發（`PROJECT_RULES.md` 第 39 節）或 (b) §5 PORT 需要把純函式搬出時才動，且以 byte-identical 守衛證明零行為變更 |
 | **New UI2** | `src/ui2/**`（shell／components／views）、`app_ui2.py`（repo 根，Preview 獨立入口）、`shared/ui2_contract/**`（實查 main：皆已存在；§6 為目錄提案與邊界） | 「**未來唯一主要 Presentation Layer**。」 | `app_ui2.py`＝Preview 入口（Q1=A）；正式預設切換須走 Q4=A cutover 鏈（現況以 `docs/BACKLOG.md`／`docs/PROJECT_STATE.md` 為準） | 依各 Gate 施工；⛔ 越過 Gate 的 production 動作〔客戶 (5)-5〕 |
 
 - **Cutover ≠ Removal**（INFERENCE，同 NAV-1 先例）：UI2 成為預設只是路由翻轉；Old UI 與 Legacy New UI 的刪除各自走 Removal Gate（Freeze §19 六條件∪DEC-083 第 11 點 E 段七步）。UI2 帶來第三代 → Capability Map 須擴成 **Old → Legacy New → UI2** 三欄（BACKLOG `NUI2-CAPMAP-3COL`）。
@@ -396,7 +396,7 @@ src/services/system_action_aggregator.py   L3  System Action Aggregator（純函
 
 - **FACT**：既有 `src/ui_v2/`＝2026-09 的「戰情室 v2 UI」共用元件層（tokens／components／compact／markup／render＋五頁版面契約），現屬 **Legacy New UI**；客戶的「**New UI2**」是全新 Presentation Layer。兩者一字之差，極易混淆。
 - **處置（AI 總管暫定）**：(a) 目錄用 `src/ui2/`（貼合客戶用語）；(b) 套件 docstring 第一行寫明「New UI2（`src/ui2/`）≠ Legacy New UI 的 `src/ui_v2/`」；(c) UI2 對 `src.ui_v2` 的 reuse 只走 G4 明列允許清單（`tokens`／`components` WRAP；`compact`／`markup` 解耦後才可）；(d) 文件一律寫「New UI2（`src/ui2/`）」與「Legacy New UI（`src/ui/views/`＋`src/ui_v2/`）」。替代名 `src/ui_next/`（客戶可推翻）。
-- `CLAUDE.md` §8.2 七層表「L5 UI Tabs 代表檔」需補 `src/ui2/`、L6 補 `app_ui2.py`——**於 UI2 首個實作 PR 同步**（本批不動 `CLAUDE.md`；BACKLOG `NUI2-GUARD-REGISTRATION`）。
+- `PROJECT_RULES.md` 第 41 節 8.2 七層表「L5 UI Tabs 代表檔」需補 `src/ui2/`、L6 補 `app_ui2.py`——**於 UI2 首個實作 PR 同步**（本批不動 `CLAUDE.md`；BACKLOG `NUI2-GUARD-REGISTRATION`）。
 
 ### §6.3 不推薦（理由）
 
@@ -525,7 +525,7 @@ Freeze §13-2 四情境（Top 5／Top 10／collapsed／never rendered）→ 在 
 
 ### §9.5 Floor 驗證
 
-`requirements.txt` floor（現場讀，憲法不釘版本號；`CLAUDE.md` §8.2.A.0 規則 4）由 AST 守衛（CI）＋手動 `tools/phase3_verify/appttest_floor156.py`（非 CI）驗；UI2 用到的新 API 須先查 floor 是否存在（invD C-ENV-2）；`st.html` 在 floor 會剝行內 `<svg>`（DOC）→ sparkline 沿用 `src/ui_v2/compact.sparkline_svg` 既有解法。
+`requirements.txt` floor（現場讀，憲法不釘版本號；`PROJECT_RULES.md` 第 41 節 8.2.A.0 規則 4）由 AST 守衛（CI）＋手動 `tools/phase3_verify/appttest_floor156.py`（非 CI）驗；UI2 用到的新 API 須先查 floor 是否存在（invD C-ENV-2）；`st.html` 在 floor 會剝行內 `<svg>`（DOC）→ sparkline 沿用 `src/ui_v2/compact.sparkline_svg` 既有解法。
 
 ### §9.6 真資料／真機驗收
 
