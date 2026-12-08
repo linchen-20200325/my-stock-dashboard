@@ -274,6 +274,29 @@ _FGN_ALIASES = ("外資", "外資及陸資")
 # 原本 0.25 在 finmind_fut_oi / build_leading_fast 兩處 inline,抽此常數統一。
 _MTX_TO_TX_FACTOR = 0.25
 
+
+def _oi_num(v):
+    """未平倉欄位的數值化：NaN／None／缺欄／非有限值／不可轉 ⇒ None（缺值），真 0 ⇒ 0.0，有效值 ⇒ float。
+
+    DH-LI-OI-COERCE（DEC-038 類2「缺值不填 0」＋類3「擋非有限值」；DEC-026）：
+    舊寫法 `int(x or 0)`／`float(x or 0)` 的 `or 0` 擋不住 NaN（NaN 為 truthy）⇒ `int(NaN)` 拋 ValueError、
+    `float(NaN)` 把 NaN 傳下去；`row.get(欄, 0)` 與 `None or 0` 又把缺欄／None 默默補成 0。
+    呼叫端遇 None 須把「該日」記缺值（沿用既有 None 規則），不得補 0 或其他中性值。
+    """
+    if v is None:
+        return None
+    try:
+        x = float(pd.to_numeric(v, errors="coerce"))
+    except (TypeError, ValueError):
+        return None
+    return x if math.isfinite(x) else None
+
+
+def _oi_int(v):
+    """同 `_oi_num`，但有效值依舊式 `int()` 截斷（與修前逐位相同）；缺值回 None。"""
+    x = _oi_num(v)
+    return None if x is None else int(x)
+
 # ════════════════════════════════════════════════════════
 # C1 DH-C1-PCR-SRC(DEC-077 第 2 點,客戶 2026-10-24):每日「選PCR」的來源標記(純觀測)
 # ════════════════════════════════════════════════════════
@@ -434,6 +457,7 @@ def finmind_fut_oi(start_ymd, end_ymd, token=""):
             #   （修前 `result.get(dk, 0)` 把缺的那支當 0 ⇒ TX 限流回空表時只剩 0.25×MTX，低估約 4 倍）。
             #   兩支都有的日子：同一組浮點加法（整數與 0.25 倍數皆精確），round 後與修前同值。
             _fut_parts = {"TX": {}, "MTX": {}}
+            _fut_bad = set()   # DH-LI-OI-COERCE：任一支該日有 NaN／缺欄 ⇒ 該日整日缺值
             for df, factor, _cid in [(df_tx, 1.0, "TX"),
                                      (df_mtx, _MTX_TO_TX_FACTOR, "MTX")]:
                 if df.empty: continue
@@ -445,11 +469,23 @@ def finmind_fut_oi(start_ymd, end_ymd, token=""):
                 _part = _fut_parts[_cid]
                 for _, row in df_fi.iterrows():
                     dk = str(row["date"]).replace("-","")
-                    long_  = int(row.get("long_open_interest_balance_volume",  0) or 0)
-                    short_ = int(row.get("short_open_interest_balance_volume", 0) or 0)
+                    long_  = _oi_int(row.get("long_open_interest_balance_volume"))
+                    short_ = _oi_int(row.get("short_open_interest_balance_volume"))
+                    if long_ is None or short_ is None:        # DH-LI-OI-COERCE：NaN／缺欄 ⇒ 該日缺值，不補 0
+                        _fut_bad.add(dk)
+                        continue
                     _part[dk] = _part.get(dk, 0) + (long_ - short_) * factor
             _tx_p, _mtx_p = _fut_parts["TX"], _fut_parts["MTX"]
-            if set(_tx_p) & set(_mtx_p):
+            if _fut_bad:
+                # DH-LI-OI-COERCE（AI2 裁定 B）：窗口內含壞值 ⇒ 視同「主源失敗」整窗走 TAIFEX 備援、本次不快取。
+                #   與修前逐值對照：NaN／inf／pd.NA／不可解析字串＝修前拋例外→備援，修後同（等價）；
+                #   None／空字串／缺欄＝修前靜默補 0（不備援），修後視為缺值並觸發備援（DEC-038 類2，多觸發，屬修錯）；
+                #   "12.5" 字串小數＝修前拋例外→備援，修後取 12 不觸發（少觸發；FinMind 實為數值型，影響可忽略）。
+                print(f"[fut_oi] ⚠️ FinMind 外資 OI 含 NaN／非有限／缺值(None／空／缺欄) {len(_fut_bad)} 天{sorted(_fut_bad)[:5]} → "
+                      f"視同主源失敗，整窗走 TAIFEX 備援、本次不快取(不補 0)")
+                result = {}
+                _cacheable = False
+            elif set(_tx_p) & set(_mtx_p):
                 result = {dk: (_tx_p[dk] + _mtx_p[dk] if (dk in _tx_p and dk in _mtx_p) else None)
                           for dk in dict.fromkeys([*_tx_p, *_mtx_p])}   # 鍵序同修前(TX 先)
                 _half = sorted(dk for dk, v in result.items() if v is None)
@@ -697,6 +733,13 @@ def taifex_calls_puts_day(date_ymd):
     return None
 
 
+import threading as _th_oi
+# DH-LI-OI-COERCE：本執行緒最近一次 taifex_mtx_data 遇法人列缺值的日期（供 build_leading_fast 判定不寫 pkl）。
+#   以 thread-local 而非模組全域：Streamlit 多 session／多執行緒下，A 的壞日標記不會被 B 的乾淨結果解除（無跨緒共享可變狀態）；
+#   壞日不入快取 ⇒ 該次必在呼叫緒內實際執行函式，旗標與呼叫同緒；快取命中者必為乾淨結果（呼叫端先清旗標）。
+_TAIFEX_OI_TL = _th_oi.local()
+
+
 @_safe_cache(ttl=TTL_30MIN, show_spinner=False)
 def taifex_mtx_data(date_ymd):
     """
@@ -709,6 +752,7 @@ def taifex_mtx_data(date_ymd):
     ② futDailyMarketReport（queryDate）→ MTX 各月未沖銷契約量加總（全體OI）
     """
     inst_long = inst_short = total_oi = None
+    _oi_bad = False   # DH-LI-OI-COERCE：任一法人列多／空口數缺值 ⇒ 整日韭菜缺值（None），不補 0、不快取
     try:
         # ① futContractsDate - 正確參數（瀏覽器確認）
         url1 = "https://www.taifex.com.tw/cht/3/futContractsDate"
@@ -735,18 +779,21 @@ def taifex_mtx_data(date_ymd):
                 if not in_mtx: continue
                 if n == 15:
                     identity = str(row[2]).strip()
-                    lo = to_num(row[9],  as_int=True) or 0
-                    so = to_num(row[11], as_int=True) or 0
+                    lo = to_num(row[9],  as_int=True)
+                    so = to_num(row[11], as_int=True)
                 elif n == 13:
                     identity = str(row[0]).strip()
-                    lo = to_num(row[7],  as_int=True) or 0
-                    so = to_num(row[9],  as_int=True) or 0
+                    lo = to_num(row[7],  as_int=True)
+                    so = to_num(row[9],  as_int=True)
                 else:
                     continue
                 if identity in ("自營商","投信","外資","外資及陸資"):
+                    if lo is None or so is None:
+                        _oi_bad = True
+                        continue
                     long_sum  += lo
                     short_sum += so
-            if long_sum + short_sum > 0:
+            if long_sum + short_sum > 0 and not _oi_bad:
                 inst_long, inst_short = long_sum, short_sum
     except Exception as _e:  # v18.241 D3 (§1 Fail Loud)
         print(f"[taifex_mtx_data:legacy] swallow: {type(_e).__name__}: {_e}", file=sys.stderr)
@@ -772,6 +819,10 @@ def taifex_mtx_data(date_ymd):
     except Exception as _e:  # v18.241 D3 (§1 Fail Loud)
         print(f"[taifex_mtx_data:oi] swallow: {type(_e).__name__}: {_e}", file=sys.stderr)
 
+    if _oi_bad:
+        _TAIFEX_OI_TL.bad_day = date_ymd
+        raise _CachedFailure(None)   # 壞日 ⇒ 回 None 但不入快取（DEC-038 類1；_safe_cache 取回 payload）
+    _TAIFEX_OI_TL.bad_day = None
     if inst_long is None or inst_short is None or total_oi is None:
         return None
     leek_val = round((inst_short - inst_long) / total_oi * 1000) / 10
@@ -1357,6 +1408,8 @@ def build_leading_fast(days=7, token=""):
     #   （修前 `fut_net.get(dk, 0)` 把缺的那支當 0 ⇒ TX 限流回空表時只剩 0.25×MTX，低估約 4 倍）。
     #   兩支都有的日子：各支內逐列 round 後相加，與修前同一個 int（整數加法與順序無關）。
     _fut_parts = {"TX": {}, "MTX": {}}
+    _fut_bad2 = set()   # DH-LI-OI-COERCE：任一支該日有 NaN／缺欄 ⇒ 該日整日缺值
+    _oi_any_bad = False  # DH-LI-OI-COERCE：本次任一路徑有 NaN／缺欄壞日 ⇒ 結果不入 pkl 快取（DEC-038 類1）
     for df, factor, _cid in [(df_tx, 1.0, "TX"),
                              (df_mtx, _MTX_TO_TX_FACTOR, "MTX")]:
         if df.empty: continue
@@ -1367,14 +1420,23 @@ def build_leading_fast(days=7, token=""):
         _part = _fut_parts[_cid]
         for _, row in df[_m_fgn].iterrows():
             dk = str(row["date"]).replace("-", "")
-            lo = int(pd.to_numeric(row.get("long_open_interest_balance_volume",  0), errors="coerce") or 0)
-            sh = int(pd.to_numeric(row.get("short_open_interest_balance_volume", 0), errors="coerce") or 0)
+            lo = _oi_int(row.get("long_open_interest_balance_volume"))
+            sh = _oi_int(row.get("short_open_interest_balance_volume"))
+            if lo is None or sh is None:                   # DH-LI-OI-COERCE：NaN／缺欄 ⇒ 該日缺值，不補 0
+                _fut_bad2.add(dk)
+                continue
             _part[dk] = _part.get(dk, 0) + round((lo - sh) * factor)
+    for _dk_bad in _fut_bad2:
+        for _pp in _fut_parts.values():
+            _pp.pop(_dk_bad, None)
     _tx_net, _mtx_net = _fut_parts["TX"], _fut_parts["MTX"]
-    fut_net = {dk: (_tx_net[dk] + _mtx_net[dk] if (dk in _tx_net and dk in _mtx_net) else None)
-               for dk in dict.fromkeys([*_tx_net, *_mtx_net])}   # 鍵序同修前(TX 先)
+    fut_net = {dk: (_tx_net[dk] + _mtx_net[dk] if (dk in _tx_net and dk in _mtx_net and dk not in _fut_bad2) else None)
+               for dk in dict.fromkeys([*_tx_net, *_mtx_net, *sorted(_fut_bad2)])}   # 鍵序同修前(TX 先)；缺值日附在尾端
+    if _fut_bad2:
+        _oi_any_bad = True
+        print(f"[LI-v8] ⚠️ 外資期貨 OI 含 NaN／缺欄 {len(_fut_bad2)} 天 → 記缺值(不補 0):{sorted(_fut_bad2)[:5]}")
     # 任一支整體沒有可用的外資列（空表／缺欄／白名單 0 命中）⇒ 本次結果不寫快取（函式尾）。
-    _fut_complete = bool(_tx_net) and bool(_mtx_net)
+    _fut_complete = bool(_tx_net) and bool(_mtx_net) and not _fut_bad2
     _fut_half = sorted(dk for dk, v in fut_net.items() if v is None)
     print(f"[LI-v8] 外資期貨 {len(fut_net)} 天")
     if _fut_half:
@@ -1387,6 +1449,7 @@ def build_leading_fast(days=7, token=""):
     opt_dict = {}
     if not df_txo.empty:
         agg = {}
+        _pcr_bad, _opt_bad = set(), set()   # DH-LI-OI-COERCE：該日 PCR／外(選) 含 NaN／缺欄
         for _, row in df_txo.iterrows():
             dk = str(row["date"]).replace("-", "")
             if dk not in agg:
@@ -1394,22 +1457,32 @@ def build_leading_fast(days=7, token=""):
             b   = agg[dk]
             cp  = str(row.get("call_put", ""))
             ii  = str(row.get("institutional_investors", ""))
-            loV = int(pd.to_numeric(row.get("long_open_interest_balance_volume",  0), errors="coerce") or 0)
-            shV = int(pd.to_numeric(row.get("short_open_interest_balance_volume", 0), errors="coerce") or 0)
-            loA = float(pd.to_numeric(row.get("long_open_interest_balance_amount",  0), errors="coerce") or 0)
-            shA = float(pd.to_numeric(row.get("short_open_interest_balance_amount", 0), errors="coerce") or 0)
+            loV = _oi_int(row.get("long_open_interest_balance_volume"))
+            shV = _oi_int(row.get("short_open_interest_balance_volume"))
+            loA = _oi_num(row.get("long_open_interest_balance_amount"))
+            shA = _oi_num(row.get("short_open_interest_balance_amount"))
             ext = ("外資" in ii) and ("自營" not in ii)
+            if "買權" in cp or "賣權" in cp:
+                # DH-LI-OI-COERCE：NaN／缺欄 ⇒ 該日對應指標缺值（PCR 用口數；外(選) 只用外資列的金額），不補 0
+                if loV is None or shV is None:
+                    _pcr_bad.add(dk)
+                if ext and (loA is None or shA is None):
+                    _opt_bad.add(dk)
             if "買權" in cp:
-                b["callV"] += loV + shV
-                if ext: b["extBC"] += loA; b["extSC"] += shA
+                if loV is not None and shV is not None: b["callV"] += loV + shV
+                if ext and loA is not None and shA is not None: b["extBC"] += loA; b["extSC"] += shA
             elif "賣權" in cp:
-                b["putV"]  += loV + shV
-                if ext: b["extBP"] += loA; b["extSP"] += shA
+                if loV is not None and shV is not None: b["putV"]  += loV + shV
+                if ext and loA is not None and shA is not None: b["extBP"] += loA; b["extSP"] += shA
         for dk, b in agg.items():
-            if b["callV"] > 0:
+            if b["callV"] > 0 and dk not in _pcr_bad:
                 pcr_dict[dk] = round(b["putV"] / b["callV"] * 100, 1)
                 pcr_src[dk] = PCR_SRC_FINMIND_EST
-            opt_dict[dk] = round((b["extBC"] - b["extSC"] - b["extBP"] + b["extSP"]) / 10)
+            if dk not in _opt_bad:
+                opt_dict[dk] = round((b["extBC"] - b["extSC"] - b["extBP"] + b["extSP"]) / 10)
+        if _pcr_bad or _opt_bad:
+            _oi_any_bad = True
+            print(f"[LI-v8] ⚠️ TXO 含 NaN／缺欄:PCR 缺值 {len(_pcr_bad)} 天、外(選) 缺值 {len(_opt_bad)} 天(不補 0)")
         print(f"[LI-v8] PCR(FinMind估算)={len(pcr_dict)} 天  外(選)={len(opt_dict)} 天")
 
     # ═══ 4. 三大法人現貨 ════════════════════════════════════════
@@ -1619,7 +1692,10 @@ def build_leading_fast(days=7, token=""):
         if _taifex_reachable:
           try:
             # taifex_mtx_data returns (leek, total_oi) or just leek
+            _TAIFEX_OI_TL.bad_day = None
             _mtx_result = taifex_mtx_data(_td)
+            if getattr(_TAIFEX_OI_TL, 'bad_day', None) == _td:
+                _oi_any_bad = True   # DH-LI-OI-COERCE：TAIFEX 韭菜備援壞日 ⇒ 本次結果不寫 pkl
             if isinstance(_mtx_result, tuple) and len(_mtx_result) == 2:
                 _leek_val, _oi_val = _mtx_result
                 if _oi_val: taifex_mtx_oi[_td] = _oi_val
@@ -1655,12 +1731,19 @@ def build_leading_fast(days=7, token=""):
                 #   詳見 _INST_ALIASES / _inst_mask 的說明。
                 _m_inst = _inst_mask(_mtx_d, tag=f":leek:{d}")
                 _inst_l = _inst_s = 0
+                _leek_bad = False
                 if _m_inst is not None:
                     for _, _mr in _mtx_d[_m_inst].iterrows():
-                        _inst_l += int(pd.to_numeric(_mr.get("long_open_interest_balance_volume",0), errors="coerce") or 0)
-                        _inst_s += int(pd.to_numeric(_mr.get("short_open_interest_balance_volume",0), errors="coerce") or 0)
+                        _l1 = _oi_int(_mr.get("long_open_interest_balance_volume"))
+                        _s1 = _oi_int(_mr.get("short_open_interest_balance_volume"))
+                        if _l1 is None or _s1 is None:          # DH-LI-OI-COERCE：NaN／缺欄 ⇒ 該日韭菜比缺值，不補 0
+                            _leek_bad = True
+                            _oi_any_bad = True
+                            continue
+                        _inst_l += _l1
+                        _inst_s += _s1
                 _inst_total = _inst_l + _inst_s
-                if _inst_total > 0:
+                if _inst_total > 0 and not _leek_bad:
                     # 法人淨空比（方向指標，非精確韭菜指數）
                     _leek = round((_inst_s - _inst_l) / _inst_total * 100, 1)
                     _leek = max(-99, min(99, _leek))
@@ -1767,7 +1850,9 @@ def build_leading_fast(days=7, token=""):
     # 批 Z25（Z19-n5，§1.A-3(a)）：TX／MTX 任一支整體失敗＝半套結果 ⇒ 同樣不快取（回傳內容不變）。
     if _fm_ok and not _fut_complete:
         print("[LI-v8] ⚠️ 外資期貨 TX／MTX 任一支整體未取得 → 本次結果不寫快取")
-    if _fm_ok and _fut_complete:
+    if _fm_ok and _fut_complete and _oi_any_bad:
+        print("[LI-v8] ⚠️ 未平倉欄含 NaN／缺欄壞日 → 本次結果不寫快取(DEC-038 類1)")
+    if _fm_ok and _fut_complete and not _oi_any_bad:
         try:
             with open(_ck_li, 'wb') as _f_li:
                 _pk_li.dump(df, _f_li)
