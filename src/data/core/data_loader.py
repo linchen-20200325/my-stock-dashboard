@@ -291,6 +291,11 @@ def _fetch_finmind_inst_raw(stock_id: str, df: pd.DataFrame, start_str: str, *,
     return df
 
 
+#: XV-M3:`_fetch_finmind_price_raw` 回的**空表**在 `attrs` 帶此鍵 ＝ FinMind 價格那一腿**確定抓取失敗**
+#: (非 200／例外)。200＋空 list(真空表)不帶。只供 `_get_combined_data_body` 判斷「查無資料」可不可以快取。
+PRICE_FETCH_FAILED_ATTR = "price_fetch_failed"
+
+
 def _fetch_finmind_price_raw(stock_id: str, start_str: str, end_str: str) -> pd.DataFrame:
     """FinMind 原始 API 取個股日K（不依賴 Python SDK），供 DataLoader=None 時備援。
 
@@ -319,8 +324,16 @@ def _fetch_finmind_price_raw(stock_id: str, start_str: str, end_str: str) -> pd.
                 _df_out['fetched_at'] = pd.Timestamp.now('UTC').isoformat()
             return _df_out
         print(f'[FM-Raw price] {stock_id}: status={_j.get("status")} msg={_j.get("msg","")}')
+        if _j.get('status') != 200:
+            # XV-M3:API 回非 200(例:402 額度用罄)≠ 查無資料 → 空表帶失敗旗標(200＋空 list 不帶＝真空表)
+            _df_fail = pd.DataFrame()
+            _df_fail.attrs[PRICE_FETCH_FAILED_ATTR] = f'FinMind status={_j.get("status")}'
+            return _df_fail
     except Exception as _e:
         print(f'[FM-Raw price] {stock_id}: ❌ {_e}')
+        _df_fail = pd.DataFrame()
+        _df_fail.attrs[PRICE_FETCH_FAILED_ATTR] = f'FinMind {type(_e).__name__}'
+        return _df_fail
     return pd.DataFrame()
 
 
@@ -535,6 +548,10 @@ class StockDataLoader:
                         yf_symbol = f"{stock_id}.TWO"
                         df_yf = _yf_dl(yf_symbol, start=start_date, progress=False)
                     if df_yf.empty:
+                        if PRICE_FETCH_FAILED_ATTR in getattr(df_price, 'attrs', {}):
+                            # XV-M3:FinMind 確定失敗＋Yahoo 回空 → 回傳值與「查無資料」逐字相同,
+                            # 但不入快取(冷卻期內不重抓);真空表(200＋空 list)照舊快取。
+                            raise _CachedFailure((None, "❌ 查無資料", None))
                         return None, "❌ 查無資料", None
 
                     df_yf = df_yf.reset_index()
