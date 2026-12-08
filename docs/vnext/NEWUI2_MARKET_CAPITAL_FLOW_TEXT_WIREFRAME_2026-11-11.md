@@ -23,7 +23,7 @@
 | L1 字樣（`shared/ui2_contract/text.py`） | `⬜ 資料未取得`／`⬜ 資料未備`／`⬜ 資料日未提供`／`⚠ 過期 {n} 天`／`⚠ 可能已過期`／`🔴 來源目前不可用`（後接原因）／`⬜ 尚未評估`／`⬜ 尚未定義`／`⬜ 尚未載入`／`⬜ 無法判定`／`⬜ 尚未提供` |
 | 數值／日期格式 | 數值 `f"{x:,.2f}"`；資料日 `YYYY-MM-DD`；SPEC 行『SPEC｜<來源>｜資料日 <日期>｜缺值不補』 |
 | chip 四族 | POSITIVE ✅／WARNING ⚠／DANGER 🔴／NEUTRAL_INFO ℹ（符號為第二載體）；`shared/ui2_contract/tones.py` 僅稱 Positive／Allowed 為『真正正向的 deterministic state』（FACT） |
-| **INFERENCE** | 『淨買超／正值不得用 Positive 綠』是**本文推論**，非 tones.py 原文：依 tones.py 對 Positive 的定義（真正正向）與 `FINAL_UI_CONTRACT_FREEZE_2026-11-02.md` §4.1 四種語意 tone，淨買超屬客觀資金方向、不是『確定性正向』，故本線框改用 NEUTRAL_INFO ℹ。待客戶確認 |
+| **INFERENCE** | 『淨買超／正值不得用 Positive 綠』是**本文推論**，非 tones.py 原文：依 tones.py 對 Positive 的定義（真正正向）與 `FINAL_UI_CONTRACT_FREEZE_2026-11-02.md` §4.1 四種語意 tone，淨買超屬客觀資金方向、不是『確定性正向』，故本線框改用 NEUTRAL_INFO ℹ。G-4 已由 DEC-164 裁示（＋／−＋「淨買超／淨賣超」標籤、中性色，不以負值紅暗示賣出建議）；本列僅說明 tone 選用推論，不改裁示語意 |
 | 色彩 | Dark-only：背景 `#0e1117`、次背景 `#161b22`、文字 `#e6edf3`、`.ui2-chip--neutral` opacity .85；K 棒紅綠僅限收盤對開盤，**不得沿用到本區塊** |
 | 視窗 | 手機 390×844：內容寬 361.2、頂部導覽 85px、可用高 791；桌機 1440×900：內容寬 1280、導覽 73px、≥769px 三 tile；換行 `overflow-wrap:anywhere`、無水平捲動 |
 | 現行實測（Real，手機） | `nav_margin_after_risk=168.8`、`scroll_end_bottom=763.8`（≤791）；OneBrain 位置 1525～1602（手機）／1031～1072（桌機）；來源 `docs/vnext/newui2_realfeed/viewport_measurements.json`，**本批未重測** |
@@ -289,7 +289,7 @@
 1. **狀態**：市場頁頁底 OneBrain 槽之上新增『市場資金與籌碼』文字線框（390／1440）；G-1／G-3 B／G-5／G-10 客戶已核（DEC-239）；G-11 沿既核 R7 §2／A2。
 2. **內容**：外資淨買賣超（僅外資，非三大法人）、融資餘額（億元，無門檻燈號）、板塊資金流（最新交易日淨額；**口徑為三大法人合計，與外資項不同**，G-10）。
 3. **配色**：中性色＋明確正負號＋文字標籤，不用紅綠、不當買賣訊號。
-4. **已核／未裁**：板塊採 B（全列固定序，不做排名與摘要聚合，G-3 已核）；G-2／G-4／G-6／G-7／G-8 沿 DEC-164 原裁示不變更（G-2 不折疊）。
+4. **已核／沿原裁示**：板塊採 B（全列固定序，不做排名與摘要聚合，G-3 已核）；G-2／G-4／G-6／G-7／G-8 沿 DEC-164 原裁示不變更（G-2 不折疊）。
 5. **位置**：OneBrain 為頁底全寬單一槽（R7 §2／A2），本區塊在其上方（G-11 沿既核 R7 §2／A2）。
 6. **風險**：新增捲動長度，`scroll_end_bottom` 與 stress 須實作後實測；本線框未經真機／Cloud 驗證。
 7. **缺口**：融資『資料疑義』資料層旗標未落實，故不顯示固定句；上游授權未驗。
