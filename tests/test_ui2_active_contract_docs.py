@@ -176,7 +176,6 @@ BANNERED = (
     "docs/vnext/FINAL_UI_CAPABILITY_MAP_2026-11-02.md",
     "docs/vnext/NEWUI2_ARCHITECTURE_GATE_2026-11-02.md",
     "docs/vnext/NEWUI2_MIGRATION_CUTOVER_CONTRACT_2026-11-02.md",
-    "docs/vnext/NEWUI2_AUDIT_ACCEPTANCE_CHECKLIST_2026-11-02.md",
     "docs/vnext/NEWUI2_REAL_FEED_MAPPING_2026-11-03.md",
     "docs/governance/UI_VISUAL_FIDELITY_GATE.md",
     "docs/vnext/ME_PAGE_DRAFT_2026-10-25.md",
@@ -191,6 +190,38 @@ def test_superseded_documents_carry_banner_pointing_to_dec128_and_active_contrac
     line = next(ln for ln in head.split("\n") if BANNER in ln)       # 橫幅是單一行：同一行內必須指向 DEC-128 與 Active Contract
     assert "DEC-128" in line and ACTIVE_NAME in line, rel
     assert "仍有效" in line or "整份為 HISTORICAL" in line, rel         # 部分取代必須講清楚「其餘仍有效」（或整份歷史）
+
+
+AUDIT_DOC = "docs/vnext/NEWUI2_AUDIT_ACCEPTANCE_CHECKLIST_2026-11-02.md"
+
+
+def _audit_violations(t: str) -> list:
+    """現行驗收清單的不變量；回傳違規名稱（供負向對照以注入驗證守衛會轉紅）。"""
+    bad = []
+    if re.search(r"\[[xX]\]", t):
+        bad.append("self-checked")
+    if BANNER in t or "~~" in t or "R6 錨點註記" in t or "📌" in t:
+        bad.append("superseded-layer")
+    disclaimer = "「四頁」「手機底部四格」是舊口徑，不是現行驗收對象"
+    if disclaimer not in t or "四頁正式 Human UI" in t or "手機底部四格" in t.replace(disclaimer, ""):
+        bad.append("four-page-current")
+    for must in ("NEWUI2_CURRENT_TARGET_R7_2026-12-07.md", "六問", "G5′", "NUI2-CAPABILITY-MARKER-CUTOVER-ZERO",
+                 "不得勾選為 C5 通過", "ui2_dev` 只控制開發面是否顯示，不得當登入證據", "Digest evidence coverage 缺口維持 open",
+                 "無平均總分", "`⬜ 尚未提供` 只表示功能尚未實作", "## §13 永久收尾 Gate", "## §1 每批 PR 驗收六問"):
+        if must not in t:
+            bad.append("missing:" + must)
+    return bad
+
+
+def test_audit_checklist_is_current_not_self_checked_and_keeps_obligations():
+    t = _read(AUDIT_DOC)
+    assert _audit_violations(t) == []
+    # 負向對照（同強度）：注入任一違規，守衛必轉紅
+    assert "self-checked" in _audit_violations(t + "\n- [x] 注入")
+    assert "superseded-layer" in _audit_violations(t + "\n~~舊~~")
+    assert "superseded-layer" in _audit_violations(t + "\n" + BANNER)
+    assert any(v.startswith("missing:") for v in _audit_violations(t.replace("無平均總分", "")))
+    assert any(v.startswith("missing:") for v in _audit_violations(t.replace("不得勾選為 C5 通過", "")))
 
 
 LEGACY_ERA = (
@@ -816,7 +847,7 @@ def test_dec132_is_wired_into_backlog_state_handoff_and_checklist():
     h = _handoff_chain()   # DEC-173 Q1：原 _read("docs/HANDOFF.md")；錨點已搬入歷史分冊
     tail = h[h.rindex("Safe Handoff（2026-11-04 DEC-132"):]
     assert "客戶驗收 P2 文字線框" in tail and "驗收通過前不得實作" in tail and "設計候選" in tail
-    assert "## §24 DEC-132" in _read("docs/vnext/NEWUI2_AUDIT_ACCEPTANCE_CHECKLIST_2026-11-02.md")
+    assert "## §20 DEC-128／DEC-130／DEC-132" in _read(AUDIT_DOC)
     b = _read("docs/BACKLOG.md")
     row = next(l for l in b.splitlines() if l.startswith("| **NUI2-ACTIVE-CONTRACT-VS-WIREFRAME-RISK-ORDER**"))
     assert "已判定" in row and "~~open~~" in row
@@ -834,9 +865,9 @@ def test_no_document_claims_onebrain_can_read_complete_data():
 
 
 def test_audit_checklist_section_24_is_not_self_checked_and_wireframe_discloses_g3():
-    c = _read("docs/vnext/NEWUI2_AUDIT_ACCEPTANCE_CHECKLIST_2026-11-02.md")
-    sec = c[c.index("## §24 DEC-132"):]
-    assert "[ ]" in sec and not re.search(r"\[[xX]\]", sec), "§24 不得自勾"
+    c = _read(AUDIT_DOC)
+    sec = c[c.index("## §20 DEC-128／DEC-130／DEC-132"):]
+    assert "[ ]" in sec and not re.search(r"\[[xX]\]", sec), "§20 不得自勾"
     w = _read(P2_WIREFRAME_REL)
     assert "G-3" in w and "≥160px" in w and "第一屏不增不減」不實" in w
     # G-2：頻率欄預設省略，「日頻」須明示同意（自相矛盾已修）
@@ -876,9 +907,9 @@ def test_dec133_is_wired_into_backlog_state_handoff_checklist_and_contract():
     tail = h[h.rindex("Safe Handoff（2026-11-04 DEC-133"):]
     assert "待客戶從 P6" in tail and "P7" in tail and "客戶未選定不動工" in tail and "設計候選" in tail
     assert h.rindex("Safe Handoff（2026-11-04 DEC-133") > h.rindex("Safe Handoff（2026-11-04 DEC-132")   # 最末（DEC-173 Q1 後＝串接鏈中的時序先後）
-    c = _read("docs/vnext/NEWUI2_AUDIT_ACCEPTANCE_CHECKLIST_2026-11-02.md")
-    sec = c[c.index("## §25 UI Correction P2"):]
-    assert "[ ]" in sec and not re.search(r"\[[xX]\]", sec), "§25 不得自勾"
+    c = _read(AUDIT_DOC)
+    assert "[ ]" in c and not re.search(r"\[[xX]\]", c), "清單全檔不得自勾"
+    assert "SPEC｜最新收盤參考｜<來源>｜資料日 <as_of>｜缺值不補" in c and "不寫「日頻」" in c
     ac = _read(ACTIVE_REL)
     assert "最小文字勘誤" in ac and "DEC-133" in ac and "~~市場目前狀態（五態；⛔ 偏多／中性／偏空）／Risk Cap" in ac   # 原文刪除線保留
     w = _read(P2_WIREFRAME_REL)
