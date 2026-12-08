@@ -45,7 +45,8 @@ class TwiiTrendView:
             （原樣 last_error）**各自獨立**；`""` ＝ 沒有上游問題。attrs 缺此欄但有 `upstream_error`（舊快取讀取路徑）→
             由 `upstream_error` 單獨判定（純標記字串 → UNDETERMINED，不預設成功）。
         error: `ok=False` 時的原因；`ok=True` 則 ""。
-        failed: True ＝ 讀取時丟了**例外**（系統真出錯，L5 可標紅）；False 的 `ok=False` ＝ 檔不存在／壞檔／缺欄／空
+        failed: True ＝ 讀取時丟了**例外**，或（方案 A，DG-TWII-CORRUPT-STATE）L1 空結果的 `read_status` 屬壞檔類
+            （壞檔／截斷／必要欄位缺失／結構轉型錯誤；系統真出錯，L5 可標紅）；False 的 `ok=False` ＝ 檔不存在／合法空表
             （「讀不到」，L5 標灰）。v3 §02 灰紅分離。
         source: 資料來源說明。
         ohlc_requested: 呼叫端是否要求日 K（`with_ohlc=True`）。
@@ -142,6 +143,11 @@ def get_twii_trend_view(n_trading_days: int, *, with_ohlc: bool = False, today=N
         print(f"[market_twii_view_service] load_twii_close 失敗：{_e!r}")
         return TwiiTrendView(ok=False, failed=True, error=f"{type(_e).__name__}: {_e}")
     if _s is None or len(_s) == 0:
+        _bad_read = _corrupt_read_error(_s)
+        if _bad_read:
+            # 方案 A（DG-TWII-CORRUPT-STATE）：壞檔／截斷／必要欄位缺失／結構錯誤 ＝ 系統真錯誤 → failed（紅，既有固定文案）；
+            # 缺檔／合法空表（無紅色原因碼）維持下一行的灰「資料未取得」。
+            return TwiiTrendView(ok=False, failed=True, error=_bad_read)
         return TwiiTrendView(ok=False, error=_UNREADABLE_TEXT)
     _attrs = getattr(_s, "attrs", {}) or {}
     _amb = _latest_date_ambiguity(_s)
@@ -161,6 +167,21 @@ def get_twii_trend_view(n_trading_days: int, *, with_ohlc: bool = False, today=N
 
 #: 讀不到（檔不存在／壞檔／缺欄／空）時的說明（灰，非例外）。
 _UNREADABLE_TEXT: str = "加權指數歷史快取讀不到（檔案不存在、壞檔、缺欄或內容為空）"
+
+
+def _corrupt_read_error(_obj) -> str:
+    """方案 A：L1 空結果的 `.attrs["read_status"]` 屬壞檔類（`READ_STATUS_RED`）→ 回 `ParquetCorrupt: …`（供 `failed=True`），
+    否則（缺檔／合法空表／沒有 read_status）回 `""`。⛔ 不重讀檔、不補值；error 字串的型別前綴沿用 `Type: msg` 慣例。"""
+    try:
+        from src.data.macro.macro_cache_reader import READ_STATUS_RED
+        _a = getattr(_obj, "attrs", None) or {}
+        _st = _a.get("read_status")
+        if _st in READ_STATUS_RED:
+            return f"ParquetCorrupt: {_st}: {_a.get('read_error') or '—'}"
+    except Exception as _e:  # noqa: BLE001 — 判定本身出錯不得改變既有灰態（保守維持原行為），但要講出來（§1）
+        print(f"[market_twii_view_service] 讀取原因碼判定失敗（維持灰態）：{_e!r}")
+        return ""
+    return ""
 
 
 def _latest_date_ambiguity(_s) -> str:
@@ -292,6 +313,11 @@ def _get_twii_trend_view_with_ohlc(n_trading_days: int, *, today=None) -> TwiiTr
         from src.data.macro.macro_cache_reader import load_twii_ohlc
         _df = load_twii_ohlc(today=_base_in)
         if _df is None or len(_df) == 0:
+            _bad_read = _corrupt_read_error(_df)
+            if _bad_read:
+                # 方案 A：壞檔類 → 沿用既有 failed=True 紅路徑（日 K 一律不畫；ohlc_error 同既有讀取失敗碼）。
+                return TwiiTrendView(ok=False, failed=True, error=_bad_read, ohlc_requested=True, ohlc_ok=False,
+                                     ohlc_error=READ_FAILED, ohlc_detail=_bad_read)
             return TwiiTrendView(ok=False, error=_UNREADABLE_TEXT, ohlc_requested=True, ohlc_ok=False,
                                  ohlc_error=EMPTY, ohlc_detail=_UNREADABLE_TEXT)
         _attrs = dict(getattr(_df, "attrs", {}) or {})

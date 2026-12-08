@@ -41,6 +41,7 @@
 """
 from __future__ import annotations
 
+import functools
 from pathlib import Path
 from typing import Optional
 
@@ -258,6 +259,50 @@ def load_parquet_safe(path: Path, required_cols: set) -> Optional[pd.DataFrame]:
         return None
 
 
+#: 方案 A（DG-TWII-CORRUPT-STATE，客戶裁示 #1199 c7527759854）：TWII 讀檔「空結果」的原因碼。
+#: 只由 `load_twii_close` / `load_twii_ohlc` 在**回空**時掛在 `.attrs["read_status"]`（`read_error` 為說明字串）；
+#: 讀成功時不掛（既有 `.attrs` 完全不變）。⛔ `load_parquet_safe` 本體與其他呼叫點不變。
+READ_STATUS_MISSING_FILE = "missing_file"          # 缺檔 → 灰（資料未取得）
+READ_STATUS_EMPTY = "empty"                        # 合法空表（0 列）→ 灰（資料未取得）
+READ_STATUS_CORRUPT = "corrupt"                    # 壞檔／截斷／無法解讀（parquet 讀取丟例外）→ 紅
+READ_STATUS_MISSING_COLUMNS = "missing_columns"    # 必要欄位缺失 → 紅
+READ_STATUS_MALFORMED = "malformed"                # 讀得到但結構／轉型錯誤（如 close 非數值）→ 紅
+#: 應走紅色（系統真錯誤）的原因碼；其餘（缺檔／合法空表）走灰。L3 以此判定，不自行重讀檔。
+READ_STATUS_RED: frozenset = frozenset(
+    {READ_STATUS_CORRUPT, READ_STATUS_MISSING_COLUMNS, READ_STATUS_MALFORMED})
+
+
+def _read_parquet_with_status(path: Path, required_cols: set, *, quiet: bool = False) -> tuple:
+    """同 `load_parquet_safe` 的判定順序，但回 `(df|None, read_status, detail)`（僅 TWII 兩個 loader 使用）。
+    `quiet=True`：不印 log（呼叫端已印過；避免同一次失敗重複出聲）。"""
+    if not path.exists():
+        return None, READ_STATUS_MISSING_FILE, ""
+    try:
+        df = pd.read_parquet(path)
+    except Exception as e:  # noqa: BLE001
+        if not quiet:
+            print(f"[macro_cache_reader/load_parquet_safe] {path.name} 讀檔失敗:{e}")
+        return None, READ_STATUS_CORRUPT, f"{type(e).__name__}: {e}"
+    if df.empty:
+        return None, READ_STATUS_EMPTY, ""
+    _missing = sorted(set(required_cols) - set(df.columns))
+    if _missing:
+        if not quiet:
+            print(f"[macro_cache_reader/load_parquet_safe] {path.name} 缺必要欄位:{_missing}")
+        return None, READ_STATUS_MISSING_COLUMNS, f"缺必要欄位 {_missing}"
+    return df, "", ""
+
+
+def _mark_read_status(empty_obj, status: str, detail: str):
+    """在**空結果**上掛 `read_status`／`read_error`（schema-additive；極舊 pandas 無 `.attrs` 時不影響資料）。"""
+    try:
+        empty_obj.attrs["read_status"] = status
+        empty_obj.attrs["read_error"] = detail
+    except Exception:  # noqa: BLE001
+        pass
+    return empty_obj
+
+
 #: 台灣 PMI 月資料歷史 parquet 檔名(cron `scripts/update_macro_history.py` 寫入,dgtw 6100)。
 #: 實測 schema(2026-10-14):`date`(object,值為 `datetime.date`,每月 1 日)/ `pmi`(float64)/
 #: `source`(str)/ `fetched_at`(str,ISO UTC);2012-07 ~ 2026-09 共 171 列、無重複月。
@@ -308,9 +353,9 @@ def load_twii_close(
         若檔不存在 / 壞 / 缺欄,回空 Series(name 保留)
     """
     path = cache_dir / "twii_ohlcv.parquet"
-    df = load_parquet_safe(path, {"date", "close"})
+    df, _rs, _rd = _read_parquet_with_status(path, {"date", "close"})
     if df is None:
-        return pd.Series(dtype=float, name="twii_close")
+        return _mark_read_status(pd.Series(dtype=float, name="twii_close"), _rs, _rd)
     try:
         _raw = df
         df = df.copy()
@@ -329,7 +374,8 @@ def load_twii_close(
                                  df=_raw, today=today)
     except Exception as e:  # noqa: BLE001
         print(f"[macro_cache_reader/load_twii_close] 處理失敗:{e}")
-        return pd.Series(dtype=float, name="twii_close")
+        return _mark_read_status(pd.Series(dtype=float, name="twii_close"),
+                                 READ_STATUS_MALFORMED, f"{type(e).__name__}: {e}")
 
 
 #: `load_twii_ohlc` 回傳的欄位(Issue #1099 PR-1;順序固定)。
@@ -381,6 +427,29 @@ def load_twii_ohlc(
     except Exception as e:  # noqa: BLE001 — 轉型失敗就講出來(§1),回空讓 L3 走「讀不到」
         print(f"[macro_cache_reader/load_twii_ohlc] 處理失敗:{e}")
         return _empty_twii_ohlc()
+
+
+# 方案 A：`load_twii_ohlc` **本體一字不動**（#1099 PR-1 還原鏈錨點涵蓋整個函式）；空結果的 `read_status` 由此薄包裝補上。
+# 只在回空時才重判原因（`quiet=True` 不重複印 log）；讀成功的路徑零額外 I/O、`.attrs` 不變。
+# 回空且檔案可讀、非空、欄位齊全 ⇒ 只可能是本體 try 內的轉型失敗 ⇒ `READ_STATUS_MALFORMED`（本體不 dropna，無「全 NaN」空結果）。
+_load_twii_ohlc_body = load_twii_ohlc
+
+
+@functools.wraps(_load_twii_ohlc_body)
+def load_twii_ohlc(
+    cache_dir: Path = DEFAULT_PARQUET_CACHE_DIR,
+    *,
+    today=None,
+) -> pd.DataFrame:
+    out = _load_twii_ohlc_body(cache_dir, today=today)
+    if len(out) == 0:
+        _df, _rs, _rd = _read_parquet_with_status(
+            cache_dir / "twii_ohlcv.parquet", {"date", *TWII_OHLC_COLUMNS}, quiet=True)
+        if _df is None:
+            _mark_read_status(out, _rs, _rd)
+        else:
+            _mark_read_status(out, READ_STATUS_MALFORMED, "日 K 欄位轉型失敗（檔案可讀、欄位齊全）")
+    return out
 
 
 # ══════════════════════════════════════════════════════════════════════
