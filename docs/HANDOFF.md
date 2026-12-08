@@ -1,47 +1,74 @@
 # HANDOFF — 現行交接（my-stock-dashboard）
 
-<!-- GOVERNANCE_SYNC_V1_2026_12_05:BEGIN -->
-> **Claude 角色唯一現行啟動入口與讀序見 `PROJECT_RULES.md` 第 36 節**（本檔不另列讀序）。現行接手點見本檔「現行接手點」段；舊 CURRENT_RESUME_SNAPSHOT（2026-11-09 歷史快照）已不在本檔，最新狀態以 LIVE GitHub 與 #1199 為準。（本行改動前原文逐字存 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w11-handoff-l4`，sha256 `461f86313822eb70f6be1d2a658db914245ab83e9fa14e42e422ee9a64b84e82`）
-<!-- GOVERNANCE_SYNC_V1_2026_12_05:END -->
+> 只寫現行接手點。啟動入口與讀序：`PROJECT_RULES.md` 第 36 節。未結義務：`docs/BACKLOG.md`。裁示與取代鏈：`docs/DECISIONS.md`（#1199 為原始留言）。仍有效的產品與架構知識：`docs/PROJECT_STATE.md`。本檔不是 QA PASS，不授權 Ready／merge／deploy，不解除任何 Gate。main、規則指紋、PR 狀態一律 LIVE 重查（`gh api`）。
 
-<!-- HANDOFF_HISTORY_INDEX:BEGIN lines=7-16,32-89,102-114,162-1723 archive=docs/archive/historical/HANDOFF_HISTORY_2026-11-12.md -->
-- 📦 **路徑索引（2026-12-06，STK-MEM-DEDUP；以逐字搬移為主；其中 4 段與 `docs/BACKLOG.md` 逐字相同者改為單行去重指標，實質去重毛 6,006 B／淨 4,803 B，其餘為搬移非去重）**：原 L7–L16、L32–L89、L102–L114、L162–L1723（main `e55d33f1`）已逐字搬至 `docs/archive/historical/HANDOFF_HISTORY_2026-11-12.md` 檔尾「2026-12-06 追加搬入」。**現行接手點在本檔末尾「現行接手點（2026-12-06 重寫）」段**（原「2026-11-25 最新接手點」「2026-12-05 最新接手點」兩段已逐字入 `HANDOFF_HOT1_2026-12-06.md`）；舊 `## 0. 短版交接`、2026-11-09 快照、DEC-103／DEC-126 必讀規則提示、2026-11-10～12-05 前各 Safe Handoff 皆在分冊（規則本文以 `PROJECT_RULES.md` 為準）。
-  - 📌 **歷史註記（2026-12-06；GPT #1199 c7454119349、AI2 轉達）**：分冊內原 L63「unresolved true Stop Gates」列所列 `CV1-DR-04` 為搬移前語句；**已調和**（讀序由 #1338 調和，無新增本人問題），現況見 `docs/BACKLOG.md` `CV1-DR-04` 列（merge 後同步義務另核，有則保留）。分冊內原 L247／L252 的舊讀序（`CLAUDE.md` §-2…→ `PROCESS.md`）與「最終回報 ≤5 行」皆為歷史，**不得當現行規則**；現行以 `PROJECT_RULES.md` 為準。
-  - 📦 **逐段標題索引已搬出（2026-12-06；STK-GOV-STATE-HOT-1；純搬移）**：原 L10–L139（「原行範圍→分冊起始行」與各 `##` 標題索引）逐字搬至 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `h1-index`（sha256 `a0eb10d7c1cd5799a7d4ba656ff38b95f7cda9a21c6fcc772e3a1df74d14334d`）；索引所指歷史本體仍在 `docs/archive/historical/HANDOFF_HISTORY_2026-11-12.md`。
-<!-- HANDOFF_HISTORY_INDEX:END -->
+## Resume Checkpoint（`PROJECT_RULES.md` 20.2 的 15 欄；撰寫時間見第 15 欄）
 
+| # | 欄位 | 內容 |
+|---|---|---|
+| 1 | latest verified main SHA | `fe03bcc3`（#1449）；規則指紋 `4df45fb5`；以 LIVE 為準 |
+| 2 | current working branch | `w-ssot-handoff`（W-SSOT 第 1 份） |
+| 3 | current PR | #1452（W-SSOT 第 1 份）；其餘開啟 PR 見下節 |
+| 4 | current task / batch | W-SSOT（B1）：`HANDOFF` → `PROJECT_STATE` → `BACKLOG` 逐份全文真取代（#1199 c7499557643 R18；客戶 c7499427581、c7499443484；GPT c7499491644） |
+| 5 | completed in this batch | 本批（W-SSOT）：145 列全文件盤點（#1199 c7499358085／7499358418／7499358834）、本檔改寫。專案層已合併項一律以 main／LIVE `gh api` 為準，不在本檔成列 |
+| 6 | exact current stopping point | W-SSOT 逐份提交驗收：每份文件一個 Draft PR，未合併者以 LIVE 為準 |
+| 7 | next single action | 本檔驗收後，依序改寫 `docs/PROJECT_STATE.md`、`docs/BACKLOG.md`（每份一個 Draft PR；`41·8.5` 一次一檔） |
+| 8 | tests / CI 已完成 | 本機：`tests/test_ui2_active_contract_docs.py`、`tests/test_agent_definitions_guard.py` 136 passed；#1452 原生 CI 以 LIVE 為準 |
+| 9 | tests / CI 尚未完成 | 非作者驗收；GPT 讀 main 全文驗收（未取得前不宣告文件整理完成） |
+| 10 | unresolved true Stop Gates | 見「HOLD 與具名 Gate」 |
+| 11 | uncommitted / unpushed work | 撰寫時本機無未推送的 repo 變更；`PROJECT_STATE` 草稿在 scratch、未入 repo |
+| 12 | relevant evidence location | #1199 c7499557643、c7499358085／7499358418／7499358834；各 PR 描述 |
+| 13 | recommended Model | Sonnet 5.5（本批文件改寫；治理語意高風險時由 AI2 另裁） |
+| 14 | recommended Effort | Medium |
+| 15 | last checkpoint timestamp | 2026-12-07T23:49Z |
 
-## 現行接手點（2026-12-06 重寫；STK-GOV-STATE-HOT-1；取代原「2026-11-25 最新接手點」「2026-12-05 最新接手點」兩段，原文逐字存於 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `h5-1125-rest`〔sha256 `102ed694cb719bad6186c7212095c5f58726adea1fa70049b803ed68948d26d0`〕、`h6-1205-checkpoint`〔sha256 `5675ea2d940619c1517fd5a02ff86cee0a9582ce2bf26cf431807b71344b7351`〕）
+## 現行階段
 
-> 本段只寫現況與下一個唯一安全接手點；不是 QA PASS，不授權任何 Ready／merge／deploy，不解除任何 Gate。**main／規則指紋／PR 狀態一律 LIVE 重查**；下列為**撰寫時**（2026-12-07）狀態（FACT，出處 #1199 GPT c7473634846、c7473882310、c7477857810、c7479212103、AI2 c7472916942／c7472619787、c7479384266；PR 狀態以 `gh api` 實查）：main `986f1843`、規則指紋 `ed8ed105`（#1428 合併後；若再有合併以合併時 main 為準）；之後以 LIVE 為準。（本行舊句逐字存 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w8-handoff-l16`，sha256 `86d2c626bd3e8ef65f68ed67d5b426bd4ddfc446cb3f2f028744c209617c64f9`）本行撰寫時狀態句前版原文逐字存於 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w4-handoff-l16`（sha256 `e6ad37627af27db6ba8eb7741e3a1a86063bad9ca2a61c25fb32b98ce7afe1bc`）。前版撰寫時狀態句、Current Task、待 GPT／本人與下一接手點行已取代，原文逐字存於 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `h11-state-lines-1207d`（sha256 `284d11714fe3c010985f241774c71bb39db423adfe03fe286642e516a083fe74`）。
+階段 2（產品五線）；P0 文件真取代並行（W-GOV＝C1、W-SSOT＝B1、W-PROD＝A1）。第五階段（歷史 PR／分支／Actions 清理）延後到正式交付後（客戶 c7459079324）。其後以 #1199 最新 `AI2｜` 指示為準。
 
-- **LIVE 驗證步驟**：依 `PROJECT_RULES.md` 第 36 節（唯一現行啟動入口與讀序）；重做 GitHub Verification Gate——main SHA 與 `PROJECT_RULES.md` 治理指紋、Open／Draft PR 的 head／base、同 head 原生 CI、review threads、#1199 最新有效指示。
-- **現行接手留言／階段**：**階段＝2（產品五線）**；階段 1 治理範圍已驗收 PASS（GPT #1199 c7467912202）。其餘出處：c7467363680、P1 c7466848341；其後以 #1199 最新 `AI2｜` 指示為準。**第五階段（歷史 PR／分支／Actions 清理）延後到正式交付後**（客戶 c7459079324）。
-- **本輪已合併（撰寫時；#1380–#1391 中已 merged 者）**：#1380 M7 跨頁一致性專測；#1381／#1383 R2 四軸資料健康純計算層（①④）與④明示射程；#1382 BACKLOG 登記（`M7-ASOF-LATENT`、`R2-FOURAXIS-AXIS4-FULL`）；#1384 手機五格無橫捲建議；#1385 規則取代（流程改制）；#1386 R2 覆蓋清單補正；#1387 freshness 跨欄位一致性；#1388 NSR 五項合法免費來源研究（**研究≠接入**）；#1389 線框補件（V13 承接）；#1391 `RIGHTS-TWSTHR-CHIP` 登記。**另：**#1390（`de70a3ff`）、#1392（`811b77b2`）、#1393（HANDOFF 同步）亦已 merged。**本輪再合併（撰寫時，`gh api` 實查）：**#1394（R6-UI-S0）、#1395、#1396（DEC-237）、#1397、#1398、#1399、#1400、#1402、#1406（R6-UI-S1）、#1401（`b5e271a4`；四軸資料健康 payload 供應者）、#1408、#1409、#1403、#1404、#1405、#1410、#1411（HANDOFF／BACKLOG 同步）。**R7 批再合併（`gh api` 實查）：**#1407、#1412、#1413、#1414、#1415、#1416、#1417、#1418、#1419、#1420、#1421、#1422、#1423、#1424（R7 載體）、#1425、#1426、#1427（#1422／#1423／#1425／#1426／#1427 為設計或測試層，非 runtime 實作）。
-- **客戶正式核准 R6 UI 視覺**（2026-12-07；#1199 c7471280909，客戶逐字「核准上述 UI 方案」；承接 GPT c7471250225）：方向①～⑦（桌機左導覽可收合；手機五格無橫捲 320px 候選 F；明亮預設＋暗色記憶；對比修正；頁底全寬 OneBrain 白話摘要；資料與設定集中四軸；我的含候選池／提醒／綜合決策／稽核入口）依該留言；**不放行任何原保留 Gate**（Stage F／G、實際 OneBrain caller、真持股、金融公式、資料權利、通知、部署、守衛改動）；細值屬工程細化、非客戶逐字核准；對比不合格不得上線；V2／V10 內部自決。
-- **現行正式產品目標＝R7**（客戶核准 #1199 c7479212103；載體 `docs/vnext/NEWUI2_CURRENT_TARGET_R7_2026-12-07.md`，客戶定稿原文、#1424 已合併；R6 c7454799931 轉歷史證據／未變需求索引）：R7 是目標層，**不放行任何原保留 Gate**；兩項微調＝跨頁返回 V1.0 必達保留篩選條件（捲動位置非必達）、新查詢標的無有效快取時 OneBrain 由使用者手動點擊；現行契約落地見 R7 §2／§3 與 Active Contract §14、V1.0 規格〈R6 對映〉R7 讀法（原 R6 對映層，現行已改 R7）；R7 §10 待查證項已併入 `docs/BACKLOG.md` 「R7 待查證」節（每列 owner＋恢復條件，不是生效規則）。
-- **Current Task（階段 2 五線；撰寫時；狀態以 LIVE 為準；前版原文逐字存於 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w4-handoff-l22`，sha256 `1c1f3f0f9eb5b37e434378c6a1f1737f0b94ebcf52d0c858b3a71042bc7c39af`）**：UI（P1）：S0 #1394、S1 #1406、S2 #1412、S3-b #1407 已 merged；#1422（明暗主題設計核證稿）、#1423（A-CONTRAST-FIX）、#1425（新標的零 AI 呼叫守衛）、#1426（跨頁返回設計稿）、#1427（OneBrain 持有輸入守衛 R7-ES-S4）已 merged；#1429（R7 §10 獨立分母盤點草稿）、#1430（320／390 無橫捲量測守衛）亦已 merged（GitHub 實查）；#1431（通知／外觀偏好 IA 線框稿）仍為 open draft，其方案 X 另開 #1447（PR 內稱不沿用 #1431；正式取代關係 NV，以客戶／AI2 裁示為準），#1447 為 Draft、等客戶 Copy Gate（第 3、4 列新說明句須客戶逐字核准）；客戶已核准 #1422 單一 theme 網址白名單與 #1426 四個 session 鍵（c7480537551），**實作與驗收未完成**，見 BACKLOG `R7-THEME-URL-1422`、`R7-RETURN-KEYS-1426`；OneBrain（A1）：#1404 已 merged；四軸（B1）：#1413、#1416、#1418 已 merged，軸級聚合規則未決見 BACKLOG `FOURAXIS-AXIS-AGGREGATION-OPEN`；測試：#1409、#1410、#1417、#1420、#1421 已 merged；文件（C1／Work 專項 P0）：C-WORK-REPL-1／2／3（#1414／#1415／#1419）已 merged，REPL-4＋R7＋C-SYNC-1207D＋C-1428-FIX 併批已合併（#1428，main `ed8ed105`）；P0 治理線 #1439（C-P0-DOCS-R7-CLOSE）、#1444（C-P0-R2）、#1446（DEC-147 📌）、#1448（C-P0-R3）已 merged，main `4df45fb5`（規則指紋 4df45fb5）；P0 治理修正等 GPT 獨立驗收（#1199 c7489919505）；S1（持股空狀態文案）等客戶 X／Y／Z 裁示（#1199 c7486051417）；DEDUP-CODE-A1 等客戶三選一（#1199 c7487980840）；（本行改動前原文逐字存 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w16-handoff-l23`，sha256 `d328157f820ac4f19f4a3328a1ff1b241b2d930e82f424c77dfbd502b4408321`）（本行舊句逐字存 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w8-handoff-l23`，sha256 `84fb008fbfb848c66fefbfe5357e2a55357aed60d672e653dab5a9cf9c783a45`）權利（G1）待命；驗收＝O1＋D1 非作者；未合併不得標交付。
-- **待辦分類（2026-12-07 取代原「待 GPT／本人」混列句；逐字舊句存 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w8-handoff-l24`，sha256 `0b6d7b4310c22ee3e313bfebb9340848e8a1f19acbb98821e2ba4c9e434a4b08`；LIVE 為準，候選數值一律不是正式門檻）**：
-  - **已核待實作**（客戶／GPT 已核，尚未實作或未驗收）：①（已移出，見「十項能力分級」主題列：#1422 已實作未驗證，實作 #1435，main 986f1843）；②跨頁返回保留篩選：四個 session 鍵（BACKLOG `R7-RETURN-KEYS-1426`；實作 PR #1438 Draft 審查中）；③股票 58 原因碼＋19 標籤與空狀態 9 題文案（GPT c7479834491／客戶 A3 c7480644972）；④A1–A8 六項預解阻安排（BACKLOG `A-PREUNBLOCK-SIX`；安排非結果）；⑤具名守衛僅限 R6-UI S1–S3 直接相依的跟隨式更新（客戶 c7471691237：F=A，斷言強度不降、雙非作者驗收；導覽文案「📊 市場」「🎯 標的」「💼 持有」「👤 我的」「🗂 資料與設定」）。
-  - **真正待裁**（責任人明列）：Stage F（GPT c7473634846 採 **B0 維持實際 caller HOLD**，不以僅 TWII 代完整母集；缺口／分母／合法來源沿原解阻；②③＋Stage F 合併裁示包＝GPT）；`RIGHTS-TWSTHR-CHIP`（c7469951777；GPT c7470593539／c7471250225：不新增／擴大／外傳／升格；官方替代接入＝換來源 Gate〔本人〕）；R7 §10 待查證未定項（BACKLOG `R7-S10-*`、`R7-ALERT-HYSTERESIS-PARAMS`、`R7-DEGRADE-L1L2-POPULATION`、`R6-PAGENAME-INPAGE-OPEN`；owner 依各列）；`DATACONTRACT-CHIPS-TTL-LABEL`（**WAIT**：修法需改 95 個守衛 digest／還原鏈；責任 AI2→GPT）。基金原 Copy 等屬基金案，僅跨案引用，**不列為股票阻塞**。
-  - **平台 HOLD**（皆未解除）：#1311（M5 台灣 PMI；僅權利缺口 6100 HOLD）、#1313（O-1b）、#1237 NAS、#1307；桌機 grid 平台拒絕；Cloud 部署／runtime（**NOT VERIFIED**）；`NSR-HOSTS`（c7469889761；GPT 判非必要、維持 NV）；其餘 HOLD 見下方 HOLD 行。
-  - **歷史（不再待辦）**：R6 c7454799931／DEC-236（轉歷史證據）；「暗色記憶待 GPT／本人」舊句（已被 c7480537551 核准取代）。
-  - **本人旗標（保留）**：持股本人操作 R-02／DEC-233（見下方持股行）；`RIGHTS-TWSTHR-CHIP` 換來源 Gate；Cloud 部署版本 NV 不由 AI 代驗。不放行任何原保留 Gate。
-  - **十項能力分級（正式已核規格／已核未實作／已實作未驗證／研究候選與真正待裁／HOLD 與平台限制；詳列與出處見 BACKLOG「R7 待查證清單與相關登記」；候選數值一律不是正式門檻）**：
-    - 五頁 UI：**規格**＝R7 §2、Active §13；**已實作未驗證**＝S1 #1406 左導覽、S2 #1412 頁名、S3 #1404／#1407 頁底單一 OneBrain 槽（手機實機觸控 NV）；**已核未實作**＝#1426（實作 PR #1438 Draft 審查中；現況以 main／BACKLOG 為準）；**已實作未驗證**＝#1422 主題網址（#1435，main 986f1843）；**HOLD**＝桌機 grid 平台拒絕。
-    - 四軸：**規格**＝R7 §3；**已實作未驗證**＝純計算層／payload／VM（#1381／#1383、#1400、#1401、#1403、#1413、#1416）——**限定：四軸目前無 production producer，四軸值全為未知／資料未取得，不得視為已交付能力**（GPT c7482775146）；**待裁**＝軸級聚合（`FOURAXIS-AXIS-AGGREGATION-OPEN`）；**研究候選**＝獨立分母盤點 #1429（草稿、非生效）。
-    - OneBrain 證據母集：**規格**＝R7 §6／§10；**待裁／研究**＝`R7-S10-ONEBRAIN-EVIDENCE`、`R7-S10-SOURCE-DENOM`；**HOLD**＝Stage F／實際 caller（B0）。
-    - 分批分析：**規格**＝R7 §6（分批／快取／增量）；觸發百分比（大盤2%、持有股票3%、持有基金NAV2%、產業3%）＝**校準候選**；**HOLD**＝AI 快取寫入／排程、付費 AI／production caller。
-    - 滾動前瞻：**規格**＝R7 §7（V1.0 基本滾動前瞻）；研究窗（股票短1–20、中21–120、長121以上交易日等）＝**候選**，待裁 `R7-S10-RULES-WINDOW`。
-    - 買賣點位：已核確定性規則為唯一正式 Action／Risk Cap 來源（**規格**）；任何新門檻／公式／費稅＝Decision Gate（**待裁**，未核不自造）。
-    - 風險配置：**規格**＝V1.0 基本配置曝險；V1.1 八面向＝後續；本人期限／風險容忍缺則不猜固定比例；What-If 主在持有（V1.1 擴充）。
-    - 提醒：**規格**＝V1.0 站內提醒；遲滯／冷卻數值＝**候選**（`R7-ALERT-HYSTERESIS-PARAMS`）；**HOLD**＝正式 LINE。
-    - 主題：**已實作未驗證**＝#1422 單一 `theme∈{light,dark}` 網址白名單（實作 #1435，main 986f1843；產品驗收以 #1435 評論與 main CI 為準；#1406 的 session 記憶為前置）。
-    - 跨頁操作：**已核未實作**＝#1426 四個 session 鍵（實作 PR #1438 Draft 審查中；現況以 main／BACKLOG 為準）；新標的未點擊零 AI 呼叫＝**已實作未驗證**（#1425 守衛屬測試層，runtime 實測另核）。
-- **Open PR**：**一律 LIVE 為準**（`gh api 'repos/linchen-20200325/my-stock-dashboard/pulls?state=open&per_page=100'`），本檔不列清單。HOLD 中且有具名 Gate 的 PR 與其 Gate：#1311（M5 台灣 PMI；僅權利缺口 6100 HOLD）、#1313（O-1b；待 2026-12-07 dry-run，`RR1206-PORT-1313`）、#1237（NAS fail-closed；**HOLD merge／部署**；`RR1206-CARD-3`）、#1307（維持 open、標 superseded；平台拒關；不列客戶待辦）。逐 PR 細節只放 `docs/BACKLOG.md`（含「STK-RELEASE-REVIEW-1206 落盤」）。
-- **HOLD（皆未解除）**：v1.1（Catalyst Radar／Signal Log）；#1237 NAS；Cloud（#1107，被動更新僅限客戶已授權的 PR；不授權主動 deploy／Reboot／production 切換）與 Cloud 部署／runtime（NOT VERIFIED）；真持股；Sheet／OAuth；Secrets；正式 LINE；付費 AI／Provider／production caller；未核准來源／公式；歷史快照寫入／比較 producer；AI 快取寫入／排程；DEC-185 三支停用 workflows（`update_macro_history`、`update_sector_flow`、`update_macro_forward_test`）；`export_db.yml`；FinMind／Yahoo 衍生值公開顯示與保存；公開 Copy 為客戶保留；R1～R4（NOT RUN）。
-- **具名 Gate（皆未解除）**：`DG-LIC`／`DG-PIT`／`DG-COV`／`DG-SCOPE`、`I1144-WIRING-GATE`；Level／Delta Strip 新文案與正式 AI 功能仍須另過 Copy／Contract Gate（DEC-225）；新文案／D7／C3 仍未裁，行內證據／反證 BLK-1～7 見 BACKLOG `UI2-INLINE-EVIDENCE-BLK-1-7`——不得自行開工。M1–M7 定義只在 #1199 c7235695147；R6 後差額見 BACKLOG D.1；完成度以 #1199 最新有效 CURRENT 為準，本檔不判定。
-- **持股本人操作（R-02／DEC-233）**：R-02（DEC-230 正式生效）已由 DEC-233 收口（治理面齊備；Cloud 部署版本 NV）；10 步操作以 `docs/vnext/UI2_1315_REAL_READ_PREREQUISITES_AND_OWNER_STEPS_DRAFT_2026-12-05.md` §4 為準。
-- **NOT VERIFIED**：Streamlit Cloud 實際追蹤分支／是否被動更新／runtime 畫面；手機實機觸控；Real 場景資料新鮮度（沙箱快取）；branch protection（API 403）；`data_cache/metadata.json` 僅自述資料集最後更新，**不是現行健康證明**。
-- **下一個唯一安全接手點**：重做 LIVE GitHub Verification Gate → 依 #1199 AI2 最新工作池留言續行（依 39.1／36.13；局部阻塞≠全域停止；在途產品 PR 合併後的 HANDOFF 取代同步屬池內項）（本行改動前原文逐字存 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w16-handoff-l46`，sha256 `3e09fada9b53d28c98c16d07b4f73cbe01043916e17bf6b7abc6085e7e8373a8`）（本行改動前原文逐字存 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w12-handoff-l46`，sha256 `e97d0157d20e3c269f7672a1fc2e452b79b40035a0366805883352c4bd3bfd8b`）；（本行舊句逐字存 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w8-handoff-l30`，sha256 `e9041e2a3dff921bcbacf3fce1ac0bfb943932f448c432cfeed5a784b22486f9`）本檔不指定產品施工項。（本行改動前原文逐字存於 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w4-handoff-l30`，sha256 `cb35119a0fa335e72ae8f454c258f4d65a3cd23e060109663547f4abe694bf2a`）
-- **停止條件與不得做**：超出上述、需動 HOLD 項、需解鎖任一 Gate 即停該項（其他無依賴合法任務照行，依 36.13／37.9 第 9 條）；Ready／merge 依 `PROJECT_RULES.md` 第 10 節常設授權與 38.4 A-6／36.4 條件，非即停（merge 角色依第 10 節 Merge Gate 與 36.4：QA／G 角色不 merge）；（本行改動前原文逐字存 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w11-handoff-l47`，sha256 `c8b7c3342133fd204aeb7360f05e76eaae9342e49574e8caa6d9bf39e57f7b32`）零假資料、missing≠0、proxy≠real 全數適用。
+現行正式產品目標＝R7（客戶核准 c7479212103；載體 `docs/vnext/NEWUI2_CURRENT_TARGET_R7_2026-12-07.md`）；R7 是目標層，不放行任何原保留 Gate。客戶已核准 R6 UI 視覺方向（c7471280909）與 #1422 主題網址、#1426 四個 session 鍵（c7480537551）；兩者實作皆已合併（#1435、#1438），產品驗收未完成（`R7-THEME-URL-1422`、`R7-RETURN-KEYS-1426`）。
+
+客戶 2026-12-07 裁示存證（#1199 c7498997731）：核准 #1447 Copy Gate 字樣；核准 S1 方案 X（僅限 S1，限三組具名守衛更新）；DEDUP-CODE-A1 暫不重做並結案（AI2 c7499050672、D1 c7499174632）。
+
+## 開啟中的 PR
+
+開啟中 PR 以 GitHub LIVE 為準（`gh api 'repos/linchen-20200325/my-stock-dashboard/pulls?state=open&per_page=100'`），本檔不逐項記 QA／CI 進度。僅記有具名 Gate 的 HOLD PR 與一項取代關係：
+
+| PR | Gate |
+|---|---|
+| #1311 | M5 台灣 PMI；HOLD：權利缺口 6100 |
+| #1313 | O-1b 官方大盤開高低收；HOLD：NV，2026-12-07 首跑讀回與 dry-run 證據（`RR1206-PORT-1313`） |
+| #1237 | NAS fail-closed；HOLD merge／部署（`RR1206-CARD-3`） |
+| #1307 | O-1a 大盤當日資料；維持 open、標 superseded；平台拒關；不列客戶待辦 |
+
+#1431（R7-U1 IA 線框稿）已由 #1447 取代（c7499557643）。
+
+## 待裁與待驗（責任人）
+
+- **Stage F**：B0 維持實際 caller HOLD，不以僅 TWII 代完整母集（GPT c7473634846）；缺口、分母、合法來源沿原解阻。
+- **58 原因碼＋19 標籤與空狀態文案**：對照表 `docs/vnext/R7_REASON_CODE_COPY_MAP_2026-12-07.md`；文案定稿待 GPT／客戶。
+- **P0 治理修正**：GPT 已驗第一段（c7498788477）；新差額與真取代口徑見 c7499491644、c7499557643。
+- **R7 §10 待查證項**：`R7-S10-*`、`R7-ALERT-HYSTERESIS-PARAMS`、`R7-DEGRADE-L1L2-POPULATION`、`R6-PAGENAME-INPAGE-OPEN`（owner 依各列，見 `docs/BACKLOG.md`）。
+- **軸級聚合**：`FOURAXIS-AXIS-AGGREGATION-OPEN`。四軸目前無 production producer，四軸值全為未知／資料未取得，不得視為已交付能力（GPT c7482775146）。
+- **`DATACONTRACT-CHIPS-TTL-LABEL`**：WAIT；修法需改 95 個守衛 digest／還原鏈（責任 AI2→GPT）。
+- **`RIGHTS-TWSTHR-CHIP`**：不新增、不擴大、不外傳、不升格；官方替代接入屬換來源 Gate（本人）。
+- **已實作未驗證（產品驗收未完成；合併不等於產品完成）**：S1 #1406 左導覽、S2 #1412 頁名、S3 #1404／#1407 頁底單一 OneBrain 槽（手機實機觸控 NV）；#1425 新標的未點擊零 AI 呼叫守衛（守衛屬測試層，runtime 實測另核）；四軸純計算層／payload／VM（#1381／#1383／#1400／#1401／#1403／#1413／#1416）——限定：四軸目前無 production producer，四軸值全為未知／資料未取得，不得視為已交付能力（GPT c7482775146）。#1422 主題網址與 #1426 跨頁返回的實作已合併，驗收同樣未完成（見上節）。
+- **A1–A8 預解阻安排**：`A-PREUNBLOCK-SIX`（安排非結果）。
+
+## HOLD 與具名 Gate（皆未解除）
+
+- **HOLD**：v1.1（Catalyst Radar／Signal Log）；#1237 NAS；Cloud（#1107；被動更新僅限客戶已授權的 PR，不授權主動 deploy／Reboot／production 切換）與 Cloud 部署／runtime；真持股；Sheet／OAuth；Secrets；正式 LINE；付費 AI／Provider／production caller；未核准來源／公式；歷史快照寫入／比較 producer；AI 快取寫入／排程；DEC-185 三支停用 workflows（`update_macro_history`、`update_sector_flow`、`update_macro_forward_test`）；`export_db.yml`；FinMind／Yahoo 衍生值公開顯示與保存；公開 Copy 為客戶保留；桌機 grid（平台拒絕）；R1～R4（NOT RUN）。
+- **具名 Gate**：`DG-LIC`／`DG-PIT`／`DG-COV`／`DG-SCOPE`、`I1144-WIRING-GATE`；Level／Delta Strip 新文案與正式 AI 功能仍須另過 Copy／Contract Gate（DEC-225）；行內證據／反證 BLK-1～7（`UI2-INLINE-EVIDENCE-BLK-1-7`）未裁，不得自行開工。
+- **持股本人操作**：R-02（DEC-230）已由 DEC-233 收口；剩客戶本人操作：10 步已一次提出，之後只需客戶回報步驟 1（部署版本）與步驟 8（畫面狀態字樣）（出處 DEC-233＋#1199 c7448983423；不再重提；AI 不索取、不接收任何 Secrets）。操作步驟文件：`docs/vnext/UI2_1315_REAL_READ_PREREQUISITES_AND_OWNER_STEPS_DRAFT_2026-12-05.md`（W-PROD 改寫為現行操作文件後，本條改指該文件）。Cloud 部署版本 NV，不由 AI 代驗。
+
+## NOT VERIFIED
+
+Streamlit Cloud 實際追蹤分支與是否被動更新、runtime 畫面；手機實機觸控；`NSR-HOSTS`（c7469889761；GPT 判非必要，維持 NV）；Real 場景資料新鮮度（沙箱快取）；branch protection（API 403）；`data_cache/metadata.json` 僅自述資料集最後更新，不是現行健康證明；TWSE 官方日資料首跑讀回（排程讀回 2026-12-08，結果以 #1199 為準）。
+
+## 下一個唯一安全接手點
+
+重做 LIVE GitHub Verification Gate → 依 #1199 AI2 最新工作池留言續行（`39.1`／`36.13`；局部阻塞不是全域停止）。W-SSOT 線：本檔驗收後改寫 `docs/PROJECT_STATE.md`，再改寫 `docs/BACKLOG.md`。
+
+## 停止條件
+
+超出上述範圍、需動 HOLD 項或解鎖任一 Gate 即停該項（其他無依賴合法任務照行，`36.13`／`37.9` 第 9 點）。Ready／merge 依 `PROJECT_RULES.md` 第 10 節常設授權與 `38.4` A-6／`36.4`（QA／G 角色不 merge；外露字樣與具名守衛變更須客戶核准並雙非作者驗收）。零假資料、missing≠0、proxy≠real 全數適用。
