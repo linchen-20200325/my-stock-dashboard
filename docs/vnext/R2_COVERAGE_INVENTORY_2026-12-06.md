@@ -235,6 +235,185 @@ print(len(U2), len(VW), len(LG))   # 本次量測：127 242 321
 - 權利欄全為既有文件轉錄；其中 data.gov.tw／OGDL 內容引自 NOTICE 自述的 G 單組讀頁；**本組沒有連網、沒有讀過任何官方條款頁**。
 - 本表不含任何 freshness 判定（未套任何天數門檻）；A01 的「距量測日 27 天」只是日期減法。
 
-## 8. W-D9-1-2 增補（只讀；施工中）
+## 8. W-D9-1-2 增補（只讀；#1199 c7529394336；AI2 派工 W-D9-1-2）
 
-> 本節依 #1199 c7529394336、AI2 派工 W-D9-1-2 原位增補；計畫見 PR 描述。
+> **性質**：盤點證據增補，docs-only。**不是 SSOT、不是授權、不是法律意見、不是投資判斷**；不換來源、不改任何值、不解 `DG-LIC`／FinMind 商業權利 HOLD。**不重做 §2 原盤點，只補缺口**。作者＝A1（單組）；非作者驗收（G1 權利＋O1）前，本節 FACT 未經第二組複驗＝**NV**。
+
+### 8.1 D9-1 登記 × 落地 × 權利對帳
+
+**量測**：main `9e45783b`（本 PR 分支基底）；2026-12-08。**只讀、不連網、不改任何值**。本節是對帳證據，不是授權、不是法律意見、不解 `DG-LIC`（HOLD 未解除，DPE3 §1.3）。
+
+**重跑指令**（repo 根目錄；輸出為本節第 1、2 點的計數與清單）：
+
+```bash
+python3 - <<'PY'
+import ast,re
+t=ast.parse(open('src/data/core/data_registry.py').read())
+for n in t.body:
+    if isinstance(n,(ast.Assign,ast.AnnAssign)):
+        tg=n.targets[0] if isinstance(n,ast.Assign) else n.target
+        if getattr(tg,'id','')=='DATA_REGISTRY': print(len(ast.literal_eval(n.value)))
+PY
+python3 - <<'PY'
+import re
+r=[l for l in open('docs/vnext/R2_COVERAGE_INVENTORY_2026-12-06.md',encoding='utf-8') if re.match(r'\| [A-Z]\d{2} \|',l) and len([c for c in l.strip().strip('|').split(' | ')])==9]
+print(len(r))   # 61＝R2 §2 九欄列（E10–E15 為附錄 B 的三欄列，不計）
+PY
+```
+
+**對帳結果（FACT，腳本見 PR 描述）**
+
+1. `DATA_REGISTRY` ast 解析＝**76** 項（與 §0 第 1 點、DATASTATION.md 附錄「76」一致）。
+2. 以 R2 §2 九欄表（61 列）「來源（registry 序號）」欄解析 `#N`：registry 序號 0–75 **全部**至少被一列引用（無「登記有、R2 無」）；R2 引用序號無超出 0–75（無「R2 有、登記無」）；**唯一一個序號被兩列引用＝#13（A10 現場取數、A11 官方快取 producer，屬同一 registry 項對兩個落地角色，非錯誤）**。
+3. 序號在對應 R2 列全文「逐字」找不到 identifier 的 12 項（**不判為錯誤**：R2 以別名／來源名描述，需人工對讀確認；NV＝未逐項人工確認）：#1 cier-pmi、#17 MI_INDEX、#35 TaiwanStockCashFlowsStatement、#44 cpx-api、#46 NDC_signal_v2、#47 NDC_signal_dgtw6099、#52 IMF-M1B、#67 gnews-tw、#68 gnews-en、#69 cnbc-rss、#70 yahoo-finance-rss、#75 gemini-2.5-flash。
+4. **R2 有列、但無 registry 序號者（15 列，＝登記外或非資料來源，FACT：解析結果）**：A15、A16、A17、C12、C13、M10、M11、M12、F06、X01、X03、X04、X05、X06、X07。其權利／落地狀態見 R2 原列，本節不重做。
+5. **落地×NOTICE**：git 追蹤 `data_cache/` 共 31 檔＝3 個非資料檔（`.gitkeep`、`NOTICE.md`、`official/NOTICE.md`）＋28 個資料檔。`data_cache/NOTICE.md` 自述只涵蓋 `tw_pmi.parquet`、`macro_last_good/tw_pmi.json`（2 檔），「不涵蓋 data_cache 內其他檔案」；`data_cache/official/NOTICE.md` 涵蓋 `data_cache/official/` 內 FMTQIK 三檔，但該目錄 git **只追蹤 NOTICE.md 本身**（無快取檔）。故其餘 **26 個資料檔無 NOTICE 顯名涵蓋＝NV（不推論有／無授權）**。
+
+**欄位定義**（避免推論）：
+- **可研究**：只轉錄 GPT c7529394336 的原文「允許既有合法唯讀盤點、來源權利、業務鍵／日期／版本／單位／PIT／consumer、……免費來源及舊引擎重用研究現在並行」；個別來源另有禁止研究的依據＝repo 內未見，故為「是（c7529394336）」；非資料來源（Gemini）＝NV。**研究≠接入**，真資料寫入、搬移、刪除、權限、部署仍逐項 Gate。
+- **可正式用**：只轉錄既有文件對該來源的權利記載；`DG-LIC` 全站 HOLD 未解除（DPE3 §1.3）→ **無任何一列可在本節標「可」**；一律寫「NV／不可宣告」並附該來源既有權利記載。
+
+| # | identifier | 來源 | R2 列 | DPE3 §1.2 對應 | R2 權利欄（轉錄） | 可研究 | 可正式用 |
+|---|---|---|---|---|---|---|---|
+| 0 | CPILFESL | FRED | M01 | FRED：未登錄（NOT VERIFIED） | M01:FRED：未登錄；BLS：既有文件未見記載 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 1 | cier-pmi | CIER-EN／政府資料開放平臺／NDC／CIER 首頁／S… | M02 | data.gov.tw：PARTIALLY VERIFIED（OGDL 轉錄本；適用本專案 NV） | M02:OGDL1（dataset 6100；NOTICE 引 G 單組讀頁；取得合法性 NV） | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 2 | CUUR0000SA0 | BLS | M01 | §1.2 無此來源列＝NV | M01:FRED：未登錄；BLS：既有文件未見記載 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 3 | ^DJI | yfinance | A03 | Yahoo：NOT VERIFIED（無官方文字） | A03:Yahoo：無原文 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 4 | ^GSPC | yfinance | A03 | Yahoo：NOT VERIFIED（無官方文字） | A03:Yahoo：無原文 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 5 | ^IXIC | yfinance | A03 | Yahoo：NOT VERIFIED（無官方文字） | A03:Yahoo：無原文 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 6 | ^SOX | yfinance | A03 | Yahoo：NOT VERIFIED（無官方文字） | A03:Yahoo：無原文 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 7 | DX-Y.NYB | yfinance | A04 | Yahoo：NOT VERIFIED（無官方文字） | A04:Yahoo：無原文 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 8 | ^TNX | yfinance | A05 | Yahoo：NOT VERIFIED（無官方文字） | A05:FRED：未登錄；Yahoo：無原文 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 9 | ^VIX | yfinance | A06 | Yahoo：NOT VERIFIED（無官方文字） | A06:Yahoo：無原文 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 10 | HG=F | yfinance | A07 | Yahoo：NOT VERIFIED（無官方文字） | A07:Yahoo：無原文 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 11 | ^TWII | yfinance | A01 | Yahoo：NOT VERIFIED（無官方文字） | A01:Yahoo：無條款原文（NV；BACKLOG DGLIC-PER-DATASET-MATRIX〔DEC-184 (三)〕… | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 12 | ^TWOII | yfinance | A02 | Yahoo：NOT VERIFIED（無官方文字） | A02:Yahoo：無原文 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 13 | FMTQIK | TWSE OpenAPI | A10、A11 | TWSE：§1.2 原為無原文；R2 補正＝TWSE-T 現行頁已有原文，涵蓋各端點未判定 | A10:OGDL1（data.gov.tw 11672；data_cache/official/NOTICE.md；取得合法性 …；A11:OGDL1；取得頻率為本專案自訂保守規則（NOTICE）；另：客戶 DEC-231（#1199 c7434089683）… | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 14 | BWIBBU_d | TWSE OpenAPI | F05 | TWSE：§1.2 原為無原文；R2 補正＝TWSE-T 現行頁已有原文，涵蓋各端點未判定 | F05:TWSE-T；TPEX：無原文 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 15 | STOCK_DAY_AVG_ALL | TWSE OpenAPI | A13 | TWSE：§1.2 原為無原文；R2 補正＝TWSE-T 現行頁已有原文，涵蓋各端點未判定 | A13:TWSE-T；TPEX：無原文 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 16 | t187ap03_L | TWSE OpenAPI | A13 | TWSE：§1.2 原為無原文；R2 補正＝TWSE-T 現行頁已有原文，涵蓋各端點未判定 | A13:TWSE-T；TPEX：無原文 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 17 | MI_INDEX | yfinance ^TWII 估算(主)+精確源覆蓋 | A12 | Yahoo：NOT VERIFIED（無官方文字） | A12:估算部分取自 Yahoo：無原文；TWSE-T | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 18 | TWT49U | TWSE | A14 | TWSE：§1.2 原為無原文；R2 補正＝TWSE-T 現行頁已有原文，涵蓋各端點未判定 | A14:TWSE-T | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 19 | BFI82U | TWSE | C01 | TWSE：§1.2 原為無原文；R2 補正＝TWSE-T 現行頁已有原文，涵蓋各端點未判定 | C01:TWSE-T | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 20 | T86 | TWSE | C02 | TWSE：§1.2 原為無原文；R2 補正＝TWSE-T 現行頁已有原文，涵蓋各端點未判定 | C02:TWSE-T | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 21 | MI_MARGN | TWSE | C05 | TWSE：§1.2 原為無原文；R2 補正＝TWSE-T 現行頁已有原文，涵蓋各端點未判定 | C05:TWSE-T／FM-T | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 22 | tpex_mainboard | TPEX OpenAPI | A13 | TPEX：NOT VERIFIED（無原文） | A13:TWSE-T；TPEX：無原文 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 23 | insti_dailyTrade | TPEX | C07 | TPEX：NOT VERIFIED（無原文） | C07:TPEX：無原文 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 24 | largeTraderFutQry | TAIFEX | C08 | TAIFEX：僅一句無依據，不可引用（NOT VERIFIED） | C08:TAIFEX：僅一句無依據（DPE3 §1.2），不可引用 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 25 | futContractsDate | TAIFEX | C09 | TAIFEX：僅一句無依據，不可引用（NOT VERIFIED） | C09:同 C08 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 26 | futDailyMarketReport | TAIFEX | C09 | TAIFEX：僅一句無依據，不可引用（NOT VERIFIED） | C09:同 C08 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 27 | callsAndPutsDate | TAIFEX | C09 | TAIFEX：僅一句無依據，不可引用（NOT VERIFIED） | C09:同 C08 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 28 | pcRatio | TAIFEX | C10 | TAIFEX：僅一句無依據，不可引用（NOT VERIFIED） | C10:同 C08 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 29 | 前五大留倉 | TAIFEX | C11 | TAIFEX：僅一句無依據，不可引用（NOT VERIFIED） | C11:同 C08 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 30 | 前十大留倉 | TAIFEX | C11 | TAIFEX：僅一句無依據，不可引用（NOT VERIFIED） | C11:同 C08 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 31 | TaiwanStockPrice | FinMind | A09 | FinMind：PARTIALLY VERIFIED（條款摘錄 2026-10-31；方案等級／商業 NV） | A09:FM-T | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 32 | TaiwanStockMonthRevenue | FinMind | F01 | FinMind：PARTIALLY VERIFIED（條款摘錄 2026-10-31；方案等級／商業 NV） | F01:FM-T；MOPS：無原文 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 33 | TaiwanStockFinancialStatement | FinMind | F02 | FinMind：PARTIALLY VERIFIED（條款摘錄 2026-10-31；方案等級／商業 NV） | F02:FM-T | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 34 | TaiwanStockBalanceSheet | FinMind | F02 | FinMind：PARTIALLY VERIFIED（條款摘錄 2026-10-31；方案等級／商業 NV） | F02:FM-T | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 35 | TaiwanStockCashFlowsStatement | FinMind | F02 | FinMind：PARTIALLY VERIFIED（條款摘錄 2026-10-31；方案等級／商業 NV） | F02:FM-T | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 36 | TaiwanStockInstitutionalInvestorsBuySell | FinMind | C04 | FinMind：PARTIALLY VERIFIED（條款摘錄 2026-10-31；方案等級／商業 NV） | C04:FM-T | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 37 | TaiwanStockTotalInstitutionalInvestors | FinMind | C03 | FinMind：PARTIALLY VERIFIED（條款摘錄 2026-10-31；方案等級／商業 NV） | C03:FM-T | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 38 | TaiwanStockDividend | FinMind | F04 | FinMind：PARTIALLY VERIFIED（條款摘錄 2026-10-31；方案等級／商業 NV） | F04:FM-T／Yahoo：無原文 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 39 | TaiwanStockInfo | FinMind | F07 | FinMind：PARTIALLY VERIFIED（條款摘錄 2026-10-31；方案等級／商業 NV） | F07:FM-T | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 40 | ajax_t164sb03 | MOPS | F03 | MOPS：NOT VERIFIED（無原文） | F03:MOPS：無原文；Goodinfo：無證據 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 41 | t21sc03 | MOPS | F01 | MOPS：NOT VERIFIED（無原文） | F01:FM-T；MOPS：無原文 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 42 | StockFinDetail | Goodinfo | F03 | §1.2 無此來源列＝NV | F03:MOPS：無原文；Goodinfo：無證據 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 43 | ms1.json | CBC | M04 | CBC：NOT VERIFIED（無原文） | M04:CBC：無原文；搜尋摘要稱 OGDL v1（DPE3 §1.2，INFERENCE） | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 44 | cpx-api | CBC | M04 | CBC：NOT VERIFIED（無原文） | M04:CBC：無原文；搜尋摘要稱 OGDL v1（DPE3 §1.2，INFERENCE） | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 45 | TaiwanBusinessIndicator | FinMind | M03 | FinMind：PARTIALLY VERIFIED（條款摘錄 2026-10-31；方案等級／商業 NV） | M03:FM-T／data.gov.tw 6099 NV；StockFeel／MacroMicro：無證據 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 46 | NDC_signal_v2 | StockFeel | M03 | §1.2 無此來源列＝NV | M03:FM-T／data.gov.tw 6099 NV；StockFeel／MacroMicro：無證據 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 47 | NDC_signal_dgtw6099 | data.gov.tw | M03 | data.gov.tw：PARTIALLY VERIFIED（OGDL 轉錄本；適用本專案 NV） | M03:FM-T／data.gov.tw 6099 NV；StockFeel／MacroMicro：無證據 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 48 | trade-csv | MOF | M05 | §1.2 無此來源列＝NV | M05:MOF／海關：既有文件未見記載；FRED 未登錄 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 49 | trade-api | MOF | M05 | §1.2 無此來源列＝NV | M05:MOF／海關：既有文件未見記載；FRED 未登錄 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 50 | XTEXVA01TWM664S | FRED | M05 | FRED：未登錄（NOT VERIFIED） | M05:MOF／海關：既有文件未見記載；FRED 未登錄 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 51 | dataset/6053 | data.gov.tw | M05 | data.gov.tw：PARTIALLY VERIFIED（OGDL 轉錄本；適用本專案 NV） | M05:MOF／海關：既有文件未見記載；FRED 未登錄 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 52 | IMF-M1B | IMF | M04 | §1.2 無此來源列＝NV | M04:CBC：無原文；搜尋摘要稱 OGDL v1（DPE3 §1.2，INFERENCE） | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 53 | package_search | data.gov.tw | M06 | data.gov.tw：PARTIALLY VERIFIED（OGDL 轉錄本；適用本專案 NV） | M06:無原文 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 54 | TaiwanCPI_YoY | FinMind | M07 | FinMind：PARTIALLY VERIFIED（條款摘錄 2026-10-31；方案等級／商業 NV） | M07:FM-T | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 55 | TaiwanUnemployment | FinMind | M07 | FinMind：PARTIALLY VERIFIED（條款摘錄 2026-10-31；方案等級／商業 NV） | M07:FM-T | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 56 | INTDSRTWM193N | FRED | M08 | CBC：NOT VERIFIED（無原文） | M08:FRED：未登錄 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 57 | TWD=X | Yahoo | A08 | Yahoo：NOT VERIFIED（無官方文字） | A08:Yahoo 無原文；FRED 未登錄 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 58 | CHNLOLITONOSTSAM | FRED | M09 | FRED：未登錄（NOT VERIFIED） | M09:FRED：未登錄 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 59 | BSCICP03CNM665S | FRED | M09 | FRED：未登錄（NOT VERIFIED） | M09:FRED：未登錄 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 60 | CPALTT01CNM659N | FRED | M09 | FRED：未登錄（NOT VERIFIED） | M09:FRED：未登錄 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 61 | MABMM301CNM189S | FRED | M09 | FRED：未登錄（NOT VERIFIED） | M09:FRED：未登錄 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 62 | DEXCHUS | FRED | M09 | FRED：未登錄（NOT VERIFIED） | M09:FRED：未登錄 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 63 | (各 ETF .TW) | yfinance | E01 | Yahoo：NOT VERIFIED（無官方文字） | E01:Yahoo：無原文 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 64 | Ticker.info | yfinance | E01 | Yahoo：NOT VERIFIED（無官方文字） | E01:Yahoo：無原文 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 65 | TaiwanETFNetAssetValue | FinMind | E02 | FinMind：PARTIALLY VERIFIED（條款摘錄 2026-10-31；方案等級／商業 NV） | E02:FM-T | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 66 | ETF/v1 | TWSE OpenAPI | E03 | TWSE：§1.2 原為無原文；R2 補正＝TWSE-T 現行頁已有原文，涵蓋各端點未判定 | E03:TWSE-T；SITCA：無條款原文，docs/DECISIONS.md DEC-189「邊界」條載「替代來源（含 SI… | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 67 | gnews-tw | Google News | N01 | §1.2 無此來源列＝NV | N01:既有文件未見記載（T4 僅文本，歸檔 CLAUDE.md §2.1 T4 列 L1192） | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 68 | gnews-en | Google News | N01 | §1.2 無此來源列＝NV | N01:既有文件未見記載（T4 僅文本，歸檔 CLAUDE.md §2.1 T4 列 L1192） | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 69 | cnbc-rss | CNBC | N02 | §1.2 無此來源列＝NV | N02:同 N01 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 70 | yahoo-finance-rss | Yahoo Finance | N02 | Yahoo：NOT VERIFIED（無官方文字） | N02:同 N01 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 71 | margin.aspx | HiStock | C06 | §1.2 無此來源列＝NV | C06:T3 站台：無證據（DPE3 §1.4 b） | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 72 | goodinfo-margin | Goodinfo | C06 | §1.2 無此來源列＝NV | C06:T3 站台：無證據（DPE3 §1.4 b） | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 73 | dayMargin | TWSE | C06 | TWSE：§1.2 原為無原文；R2 補正＝TWSE-T 現行頁已有原文，涵蓋各端點未判定 | C06:T3 站台：無證據（DPE3 §1.4 b） | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 74 | wearn-margin | Wearn | C06 | §1.2 無此來源列＝NV | C06:T3 站台：無證據（DPE3 §1.4 b） | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 75 | gemini-2.5-flash | Google | X02 | §1.2 無此來源列＝NV | X02:既有文件未見記載 | NV（非資料來源） | NV（DG-LIC HOLD；不可宣告） |
+
+
+### 8.2 D9-2 `data_cache/` git 追蹤 31 檔欄位矩陣
+
+**方法（只讀）**：`git ls-files data_cache`＝31 檔；parquet 只用 `pyarrow.parquet.read_schema`／`read_metadata`（本環境 pyarrow 24.0.0），**不讀資料列、不開啟資料值、不改寫任何檔**；JSON 只讀頂層鍵。因此：
+- 「業務鍵」＝**由欄位名稱推出的候選**（INFERENCE）；**唯一性／重複列是否存在＝NV**（要驗須讀資料列，本批不做）。
+- 「觀測日 vs fetched_at」＝欄位是否存在與型別（FACT）；兩者先後關係、是否有落差＝NV（需讀值）。
+- 「單位／幣別」「版本／修訂」「PIT」：schema 未宣告者一律 NV；有欄位名或既有文件佐證者轉錄並標出處。**fetched_at／cached_at 是「取得時點」，不是 PIT（as-of）證明**。
+- consumer＝`git grep -l -F <檔名>` 的字串命中（`src shared scripts app.py app_ui2.py .github mcp_server tools`），**過度近似、非執行期呼叫軌跡**；動態 import／字串組路徑／Cloud／NAS／Sheets／線上實況＝NV。
+
+**重跑指令**
+
+```bash
+git ls-files data_cache | wc -l                      # 31
+python3 - <<'PY'
+import subprocess
+import pyarrow.parquet as pq
+for f in subprocess.check_output(['git','ls-files','data_cache'],text=True).split():
+    if f.endswith('.parquet'):
+        s=pq.read_schema(f); m=pq.read_metadata(f)
+        print(f, m.num_rows, m.num_row_groups, [(x.name,str(x.type)) for x in s])
+PY
+git grep -l -F "twii_ohlcv.parquet" -- src shared scripts app.py app_ui2.py .github mcp_server tools   # 換檔名即得該檔 consumer
+```
+
+| 檔 | 型式 | 列數 | 欄位（read_schema） | 業務鍵（候選＝INFERENCE；唯一性 NV） | 觀測日 vs fetched_at | 單位／幣別 | 版本／修訂 | PIT | consumer（字串命中） |
+|---|---|---|---|---|---|---|---|---|---|
+| `data_cache/.gitkeep` | gitkeep | — | — | — | — | — | — | — | 非資料檔（說明／佔位）；`NOTICE.md` 涵蓋範圍見 §8.1 第 5 點 |
+| `data_cache/NOTICE.md` | md | — | — | — | — | — | — | — | 非資料檔（說明／佔位）；`NOTICE.md` 涵蓋範圍見 §8.1 第 5 點 |
+| `data_cache/finmind_inst.parquet` | parquet | 4939 | date:date32[day], foreign_buy:double, source:large_string, fetched_at:large_string | `date`（單序列） | `date`:date32[day]；`fetched_at`:large_string | NV（`foreign_buy`；R2 C03 記「外資淨買賣超」，單位未於 schema 宣告） | 無；FinMind 修訂政策 NV | `fetched_at`=取得時點；無 as-of 欄＝NV | 寫側/排程：`.github/workflows/update_macro_history.yml`、`scripts/analyze_ring1_gate.py`、`scripts/calibrate_health_weights.py`、`scripts/calibrate_macro_traffic.py`、`scripts/export_stock_db.py`…；讀側/常數：`src/data/macro/macro_cache_reader.py`（命中共 7 檔） |
+| `data_cache/finmind_m1m2.parquet` | parquet | 239 | date:date32[day], m1b:int64, m2:int64, m1b_m2_gap:double, source:large_string, fetched_at:large_string | `date` | `date`:date32[day]；`fetched_at`:large_string | NV（`m1b`/`m2`/`m1b_m2_gap`；單位 schema 未宣告） | 無；CBC 修訂政策 NV | `fetched_at`=取得時點；無 as-of 欄＝NV | 寫側/排程：`.github/workflows/update_macro_history.yml`、`scripts/calibrate_health_weights.py`、`scripts/calibrate_macro_traffic.py`、`scripts/export_stock_db.py`、`scripts/update_macro_history.py`；讀側/常數：`shared/lamp_direction_thresholds.py`、`shared/signal_thresholds.py`、`src/compute/macro/health_calibration.py`、`src/compute/macro/lamp_direction.py`、`src/data/macro/cbc_ef15m01.py`…（命中共 14 檔） |
+| `data_cache/finmind_margin.parquet` | parquet | 4939 | date:date32[day], margin_balance:int64, source:large_string, fetched_at:large_string | `date` | `date`:date32[day]；`fetched_at`:large_string | `margin_balance`：契約＝元（`shared/margin_schema.py:36-39`）；⚠ 同檔 :21-22 記載歷史序列曾有「張／元」混口徑（4,929 列中約 40% 元、36% 張、25% 不明；引原文，本批未重驗）；parquet schema 本身未宣告 | 無 | `fetched_at`=取得時點；無 as-of 欄＝NV | 寫側/排程：`.github/workflows/update_macro_history.yml`、`scripts/_out/margin_units_report.txt`、`scripts/analyze_ring1_gate.py`、`scripts/calibrate_macro_traffic.py`、`scripts/diagnose_margin_units.py`…；讀側/常數：`shared/margin_schema.py`、`src/data/macro/macro_cache_reader.py`（命中共 9 檔） |
+| `data_cache/forward_test/picks.parquet` | parquet | 100 | cohort:large_string, stock_id:large_string, name:large_string, entry_price:double, factors:large_string, frozen_at:large_string | `cohort`＋`stock_id` | 無觀測日欄；`frozen_at`:large_string（凍結時點）；無 `fetched_at` | `entry_price`：價格（幣別 NV；台股應為 TWD＝INFERENCE） | `cohort` 為批次標籤；無 schema_version／hash 欄 | `frozen_at`＝凍結時點（前進式帳本語意；PIT 完整性＝NV，需讀值與 git 歷史） | 寫側/排程：`.github/workflows/update_forward_test.yml`、`scripts/update_forward_test_freeze.py`；讀側/常數：`shared/forward_test_thresholds.py`、`src/compute/screener/cross_quarter_trends.py`、`src/data/portfolio/forward_test_store.py`（命中共 5 檔） |
+| `data_cache/fundamentals/latest.json` | json | 208 bytes | 頂層鍵：roc_year, season, prev_roc_year, updated_at, coverage | `roc_year`＋`season`（最新期別指標） | `updated_at`；`coverage` | NV | `prev_roc_year`；無版本欄 | `updated_at`=更新時點；非 PIT | 寫側/排程：`scripts/publish_data_pr.py`、`scripts/update_fundamentals_snapshot.py`；讀側/常數：`src/data/stock/fundamentals_snapshot_loader.py`、`src/services/fundamental_screener_service.py`（命中共 4 檔） |
+| `data_cache/fundamentals/otc_114Q1.parquet` | parquet | 875 | stock_id, revenue, gross_profit, op_income, net_income, eps, market, roc_year, season, source, fetched_at, total_assets, total_liab, current_assets, total_equity | `stock_id`＋（`roc_year`,`season`,`market`） | 無逐列觀測日；期別＝`roc_year`+`season`（int／str 型別見 `read_schema`）；`fetched_at`=large_string | NV（金額欄單位／幣別 schema 未宣告） | `roc_year`/`season` 為期別；無修訂／版本欄；重編報表處理＝NV | 無 as-of／公告日欄；`fetched_at` 非 PIT＝**PIT 不可由本檔證明（NV）** | 寫側/排程：無命中；讀側/常數：無命中（命中共 0 檔） |
+| `data_cache/fundamentals/otc_114Q2.parquet` | parquet | 891 | stock_id, revenue, gross_profit, op_income, net_income, eps, market, roc_year, season, source, fetched_at, total_assets, total_liab, current_assets, total_equity | `stock_id`＋（`roc_year`,`season`,`market`） | 無逐列觀測日；期別＝`roc_year`+`season`（int／str 型別見 `read_schema`）；`fetched_at`=large_string | NV（金額欄單位／幣別 schema 未宣告） | `roc_year`/`season` 為期別；無修訂／版本欄；重編報表處理＝NV | 無 as-of／公告日欄；`fetched_at` 非 PIT＝**PIT 不可由本檔證明（NV）** | 寫側/排程：無命中；讀側/常數：無命中（命中共 0 檔） |
+| `data_cache/fundamentals/otc_114Q3.parquet` | parquet | 891 | stock_id, revenue, gross_profit, op_income, net_income, eps, market, roc_year, season, source, fetched_at, total_assets, total_liab, current_assets, total_equity | `stock_id`＋（`roc_year`,`season`,`market`） | 無逐列觀測日；期別＝`roc_year`+`season`（int／str 型別見 `read_schema`）；`fetched_at`=large_string | NV（金額欄單位／幣別 schema 未宣告） | `roc_year`/`season` 為期別；無修訂／版本欄；重編報表處理＝NV | 無 as-of／公告日欄；`fetched_at` 非 PIT＝**PIT 不可由本檔證明（NV）** | 寫側/排程：無命中；讀側/常數：無命中（命中共 0 檔） |
+| `data_cache/fundamentals/otc_114Q4.parquet` | parquet | 891 | stock_id, revenue, gross_profit, op_income, net_income, eps, market, roc_year, season, source, fetched_at, total_assets, total_liab, current_assets, total_equity | `stock_id`＋（`roc_year`,`season`,`market`） | 無逐列觀測日；期別＝`roc_year`+`season`（int／str 型別見 `read_schema`）；`fetched_at`=large_string | NV（金額欄單位／幣別 schema 未宣告） | `roc_year`/`season` 為期別；無修訂／版本欄；重編報表處理＝NV | 無 as-of／公告日欄；`fetched_at` 非 PIT＝**PIT 不可由本檔證明（NV）** | 寫側/排程：無命中；讀側/常數：無命中（命中共 0 檔） |
+| `data_cache/fundamentals/otc_115Q1.parquet` | parquet | 891 | stock_id, revenue, gross_profit, op_income, net_income, eps, market, roc_year, season, source, fetched_at, total_assets, total_liab, current_assets, total_equity | `stock_id`＋（`roc_year`,`season`,`market`） | 無逐列觀測日；期別＝`roc_year`+`season`（int／str 型別見 `read_schema`）；`fetched_at`=large_string | NV（金額欄單位／幣別 schema 未宣告） | `roc_year`/`season` 為期別；無修訂／版本欄；重編報表處理＝NV | 無 as-of／公告日欄；`fetched_at` 非 PIT＝**PIT 不可由本檔證明（NV）** | 寫側/排程：無命中；讀側/常數：無命中（命中共 0 檔） |
+| `data_cache/fundamentals/otc_115Q2.parquet` | parquet | 891 | stock_id, revenue, gross_profit, op_income, net_income, eps, market, roc_year, season, source, fetched_at, total_assets, total_liab, current_assets, total_equity | `stock_id`＋（`roc_year`,`season`,`market`） | 無逐列觀測日；期別＝`roc_year`+`season`（int／str 型別見 `read_schema`）；`fetched_at`=large_string | NV（金額欄單位／幣別 schema 未宣告） | `roc_year`/`season` 為期別；無修訂／版本欄；重編報表處理＝NV | 無 as-of／公告日欄；`fetched_at` 非 PIT＝**PIT 不可由本檔證明（NV）** | 寫側/排程：無命中；讀側/常數：無命中（命中共 0 檔） |
+| `data_cache/fundamentals/sii_114Q1.parquet` | parquet | 1059 | stock_id, revenue, gross_profit, op_income, net_income, eps, market, roc_year, season, source, fetched_at, total_assets, total_liab, current_assets, total_equity | `stock_id`＋（`roc_year`,`season`,`market`） | 無逐列觀測日；期別＝`roc_year`+`season`（int／str 型別見 `read_schema`）；`fetched_at`=large_string | NV（金額欄單位／幣別 schema 未宣告） | `roc_year`/`season` 為期別；無修訂／版本欄；重編報表處理＝NV | 無 as-of／公告日欄；`fetched_at` 非 PIT＝**PIT 不可由本檔證明（NV）** | 寫側/排程：無命中；讀側/常數：無命中（命中共 0 檔） |
+| `data_cache/fundamentals/sii_114Q2.parquet` | parquet | 1077 | stock_id, revenue, gross_profit, op_income, net_income, eps, market, roc_year, season, source, fetched_at, total_assets, total_liab, current_assets, total_equity | `stock_id`＋（`roc_year`,`season`,`market`） | 無逐列觀測日；期別＝`roc_year`+`season`（int／str 型別見 `read_schema`）；`fetched_at`=large_string | NV（金額欄單位／幣別 schema 未宣告） | `roc_year`/`season` 為期別；無修訂／版本欄；重編報表處理＝NV | 無 as-of／公告日欄；`fetched_at` 非 PIT＝**PIT 不可由本檔證明（NV）** | 寫側/排程：無命中；讀側/常數：無命中（命中共 0 檔） |
+| `data_cache/fundamentals/sii_114Q3.parquet` | parquet | 1079 | stock_id, revenue, gross_profit, op_income, net_income, eps, market, roc_year, season, source, fetched_at, total_assets, total_liab, current_assets, total_equity | `stock_id`＋（`roc_year`,`season`,`market`） | 無逐列觀測日；期別＝`roc_year`+`season`（int／str 型別見 `read_schema`）；`fetched_at`=large_string | NV（金額欄單位／幣別 schema 未宣告） | `roc_year`/`season` 為期別；無修訂／版本欄；重編報表處理＝NV | 無 as-of／公告日欄；`fetched_at` 非 PIT＝**PIT 不可由本檔證明（NV）** | 寫側/排程：無命中；讀側/常數：無命中（命中共 0 檔） |
+| `data_cache/fundamentals/sii_114Q4.parquet` | parquet | 1078 | stock_id, revenue, gross_profit, op_income, net_income, eps, market, roc_year, season, source, fetched_at, total_assets, total_liab, current_assets, total_equity | `stock_id`＋（`roc_year`,`season`,`market`） | 無逐列觀測日；期別＝`roc_year`+`season`（int／str 型別見 `read_schema`）；`fetched_at`=large_string | NV（金額欄單位／幣別 schema 未宣告） | `roc_year`/`season` 為期別；無修訂／版本欄；重編報表處理＝NV | 無 as-of／公告日欄；`fetched_at` 非 PIT＝**PIT 不可由本檔證明（NV）** | 寫側/排程：無命中；讀側/常數：無命中（命中共 0 檔） |
+| `data_cache/fundamentals/sii_115Q1.parquet` | parquet | 1078 | stock_id, revenue, gross_profit, op_income, net_income, eps, market, roc_year, season, source, fetched_at, total_assets, total_liab, current_assets, total_equity | `stock_id`＋（`roc_year`,`season`,`market`） | 無逐列觀測日；期別＝`roc_year`+`season`（int／str 型別見 `read_schema`）；`fetched_at`=large_string | NV（金額欄單位／幣別 schema 未宣告） | `roc_year`/`season` 為期別；無修訂／版本欄；重編報表處理＝NV | 無 as-of／公告日欄；`fetched_at` 非 PIT＝**PIT 不可由本檔證明（NV）** | 寫側/排程：無命中；讀側/常數：無命中（命中共 0 檔） |
+| `data_cache/fundamentals/sii_115Q2.parquet` | parquet | 1083 | stock_id, revenue, gross_profit, op_income, net_income, eps, market, roc_year, season, source, fetched_at, total_assets, total_liab, current_assets, total_equity | `stock_id`＋（`roc_year`,`season`,`market`） | 無逐列觀測日；期別＝`roc_year`+`season`（int／str 型別見 `read_schema`）；`fetched_at`=large_string | NV（金額欄單位／幣別 schema 未宣告） | `roc_year`/`season` 為期別；無修訂／版本欄；重編報表處理＝NV | 無 as-of／公告日欄；`fetched_at` 非 PIT＝**PIT 不可由本檔證明（NV）** | 寫側/排程：無命中；讀側/常數：無命中（命中共 0 檔） |
+| `data_cache/health_watchlist.json` | json | 737 bytes | 頂層鍵：_說明, _格式, stocks | `stocks`（R2 X06：FACT 為空陣列） | 無 | — | 無 | —（設定清單） | 寫側/排程：`.github/workflows/update_health_history.yml`、`scripts/update_health_history.py`；讀側/常數：`src/services/health_history_service.py`（命中共 3 檔） |
+| `data_cache/macro_forward_test/signals.parquet` | parquet | 47 | date:large_string, captured_at:large_string, date_source:large_string, icon:large_string, label:large_string, effective_regime:large_string, regime_source:large_string, defense:bool, health:double, health_partial:bool, score:double, max_score:null, jqavg:double, conf:int64, conf_groups:large_string, missing_sources:large_string, twii_close:double, inputs_as_of:large_string, git_sha:large_string, ruleset_hash:large_string, schema_version:int64, score_index_as_of:large_string, inst_as_of:large_string, adl_as_of:large_string, li_as_of:large_string | `date`（單序列；`captured_at` 為擷取時點） | `date`:large_string；`captured_at`:large_string；多個 `*_as_of`（`inputs_as_of`、`score_index_as_of`、`inst_as_of`、`adl_as_of`、`li_as_of`） | `twii_close`＝指數點；`score`/`max_score`＝無單位分數；其餘 NV | `schema_version`、`ruleset_hash`、`git_sha` 欄（FACT：欄位存在；值未讀） | 有 `inputs_as_of`／各輸入 `*_as_of` 欄（FACT：欄位存在）；是否真為 PIT＝**NV（需讀值驗證）** | 寫側/排程：`scripts/publish_data_pr.py`；讀側/常數：`shared/lamp_direction_thresholds.py`、`shared/macro_forward_test_schema.py`、`src/data/macro/macro_fwd_test_store.py`（命中共 4 檔） |
+| `data_cache/macro_last_good/tw_pmi.json` | json | 291 bytes | 頂層鍵：value, date, label, source, is_proxy, series_id, fetched_at, cached_at | `series_id`＋`date` | `date`、`fetched_at`、`cached_at`（三者並存） | `value`；`is_proxy` 欄標 proxy 與否（FACT：欄位存在） | 無版本欄；`label` | `fetched_at`／`cached_at`=時點；非 PIT | 寫側/排程：`scripts/export_stock_db.py`、`scripts/publish_data_pr.py`、`scripts/update_macro_history.py`；讀側/常數：無命中（命中共 3 檔） |
+| `data_cache/metadata.json` | json | 1107 bytes | 頂層鍵：updated_at, datasets | `datasets`（內層鍵見檔；本批未逐項展開） | `updated_at`（頂層） | NV | 無版本欄（頂層） | `updated_at`=更新時點；非 PIT | 寫側/排程：`.github/workflows/update_macro_history.yml`、`scripts/analyze_ring1_gate.py`、`scripts/calibrate_health_weights.py`、`scripts/export_stock_db.py`、`scripts/publish_data_pr.py`…；讀側/常數：`shared/fetch_outcome.py`、`shared/staleness.py`、`shared/upstream_state.py`、`src/data/macro/macro_cache_reader.py`、`src/data/sector_flow/reader.py`…（命中共 13 檔） |
+| `data_cache/official/NOTICE.md` | md | — | — | — | — | — | — | — | 非資料檔（說明／佔位）；`NOTICE.md` 涵蓋範圍見 §8.1 第 5 點 |
+| `data_cache/sector_flow/bubble_latest.json` | json | 15105 bytes | 頂層鍵：updated_at, window_size, n_trading_days_used, n_days_tpex_ok, tpex_complete, n_absent_cells, sector_aliases_version, sectors | `sectors`（各業別） | `updated_at`；`window_size`/`n_trading_days_used` | NV | `sector_aliases_version`（FACT：鍵存在） | `updated_at`=更新時點；非 PIT | 寫側/排程：`scripts/publish_data_pr.py`、`scripts/update_sector_flow.py`；讀側/常數：`shared/sector_flow_thresholds.py`、`src/data/sector_flow/reader.py`、`src/services/sector_flow_fact_service.py`、`src/ui/render/sector_flow_render.py`、`src/ui/views/page_find.py`（命中共 7 檔） |
+| `data_cache/sector_flow/daily_net.parquet` | parquet | 1716 | date:timestamp[ns], sector:large_string, net_amt_yi:double, foreign_yi:double, trust_yi:double, dealer_yi:double, n_stocks:int64, twse_ok:bool, tpex_ok:bool, source:large_string, industry_ok:bool, industry_scheme:large_string, fetched_at:large_string | `date`＋`sector` | `date`:timestamp[ns]；`fetched_at`:large_string | `*_yi`＝億（欄名；幣別 NV）；`n_stocks`＝家數 | `industry_scheme`（欄）；`sector_aliases_version` 在 `metadata.json`／`bubble_latest.json` | `fetched_at`=取得時點；無 as-of 欄＝NV | 寫側/排程：`scripts/probe_tw_sources.py`、`scripts/publish_data_pr.py`、`scripts/update_sector_flow.py`；讀側/常數：`shared/industry_codes.py`、`shared/sector_flow_thresholds.py`、`src/data/sector_flow/reader.py`、`src/services/sector_flow_fact_service.py`（命中共 7 檔） |
+| `data_cache/sector_flow/industry_raw.json` | json | 875758 bytes | 頂層鍵：codes, fetched_at, finmind_status, official_status, scheme, scheme_written, sources, unavailable_markets, warnings | `codes`（代號→業別） | `fetched_at` | NV | `scheme`／`scheme_written`；`sources`、`*_status` 鍵 | `fetched_at`=取得時點；非 PIT | 寫側/排程：`scripts/publish_data_pr.py`、`scripts/update_sector_flow.py`；讀側/常數：`src/data/stock/market_close_fetcher.py`（命中共 3 檔） |
+| `data_cache/sector_flow/metadata.json` | json | 3019 bytes | 頂層鍵：updated_at, last_updated, row_count, n_days, fetch_diag, coverage, last_error, warnings, per_day, markets_summary, unresolved_days, backfilled_days, tpex_backfill, bubble_window, sector_aliases_versio | `per_day`（逐日診斷；本批未展開） | `updated_at`、`last_updated` | NV | `sector_aliases_version`；`industry` | `updated_at`=更新時點；非 PIT | 寫側/排程：`.github/workflows/update_macro_history.yml`、`scripts/analyze_ring1_gate.py`、`scripts/calibrate_health_weights.py`、`scripts/export_stock_db.py`、`scripts/publish_data_pr.py`…；讀側/常數：`shared/fetch_outcome.py`、`shared/staleness.py`、`shared/upstream_state.py`、`src/data/macro/macro_cache_reader.py`、`src/data/sector_flow/reader.py`…（命中共 13 檔） |
+| `data_cache/sector_flow/ticker_sector.json` | json | 85070 bytes | 頂層鍵：00400A, 00401A, 00402A, 00403A, 00404A, 00405A, 00406A, 00407A, 00408A, 00409A, 00410A, 00411A, 00412A, 00415A, 00416A, 0050, 0051, 0052, 0053, 0054, 0055, 0056, 0057, 0058, 0059, 0060, 0061, 006201,  | 代號（頂層鍵＝ticker） | 無 | — | 無 | —（對照表） | 寫側/排程：`scripts/probe_tw_sources.py`、`scripts/publish_data_pr.py`、`scripts/update_sector_flow.py`；讀側/常數：`shared/sector_flow_thresholds.py`、`shared/sector_heatmap.py`、`src/data/sector_flow/reader.py`、`src/services/sector_flow_service.py`、`src/services/target_industry_service.py`…（命中共 9 檔） |
+| `data_cache/tw_pmi.parquet` | parquet | 172 | date:date32[day], pmi:double, source:large_string, fetched_at:large_string | `date` | `date`:date32[day]；`fetched_at`:large_string | `pmi`：指數（無單位／幣別宣告）；R2 M02 記無 NMI 欄 | 無；官方 CSV 表頭含 `Date,PMI,NMI`（R2 X07）≠ 本檔欄位 | `fetched_at`=取得時點；`source` 欄逐列來源＝NOTICE 自述「逐列來源是否可證不判定」 | 寫側/排程：`.github/workflows/update_macro_history.yml`、`scripts/update_macro_history.py`；讀側/常數：`src/compute/macro/dated_inputs.py`、`src/data/core/data_registry.py`、`src/data/macro/macro_cache_reader.py`、`src/services/macro_v2_service.py`（命中共 6 檔） |
+| `data_cache/twii_ohlcv.parquet` | parquet | 4913 | date:date32[day], open:double, high:double, low:double, close:double, volume:double, source:large_string, fetched_at:large_string | `date` | `date`:date32[day]；`fetched_at`:large_string | `open/high/low/close`＝指數點；`volume`＝NV（schema 未宣告；單位未查） | 無；`source` 欄標來源（Yahoo `^TWII`，R2 A01） | `fetched_at`=取得時點；無 as-of 欄＝NV | 寫側/排程：`.github/workflows/update_macro_history.yml`、`scripts/analyze_ring1_gate.py`、`scripts/calibrate_health_weights.py`、`scripts/calibrate_macro_traffic.py`、`scripts/diagnose_margin_units.py`…；讀側/常數：`shared/global_lead_markets.py`、`shared/lamp_direction_thresholds.py`、`shared/schemas.py`、`src/config/config.py`、`src/data/macro/macro_cache_reader.py`…（命中共 17 檔） |
+
+### 8.3 本節已知限制（全部＝NV，不推論）
+
+- **Cloud、NAS、Sheets、線上實況、動態 import／`getattr`／字串組路徑**：本環境不連網，一律 NV；consumer 欄只是字串命中。
+- parquet **資料列內容未讀**：業務鍵唯一性、觀測日與 `fetched_at` 先後、單位實值、PIT 是否成立＝NV。
+- 12 個 identifier 逐字不在 R2 對應列（§8.1 第 3 點）未逐項人工對讀；NV。
+- 「可研究」只轉錄 c7529394336 的通則；「可正式用」因 `DG-LIC` HOLD 一律不可宣告，**不是**對任何來源的法律判斷。
+- 本節 FACT 指令見各小節「重跑指令」；§8.1 對帳腳本全文見 PR 描述。
