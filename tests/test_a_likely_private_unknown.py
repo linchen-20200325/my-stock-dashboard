@@ -105,6 +105,19 @@ def _install(monkeypatch, spec: dict) -> None:
     for n in ("fetch_etf_zh_name", "fetch_etf_holdings", "_fetch_news_for"):
         if orig[n] is None:
             orig[n] = getattr(EB, n, None)
+    # EB=src.data.etf 為 PEP 562 惰性轉發套件（名稱不在其 module dict）。直接 setattr 會把「當下經轉發讀到的值」
+    # 記為舊值，teardown 再寫回 → 假函式/被釘死的值殘留於 EB，污染後續讀 EB.<n> 或只 patch EF 的測試
+    # （UI2-TEST-ORDER-DEP-6）。故先短暫關掉 EB.__getattr__，讓 monkeypatch 記錄「原本不存在」，teardown 走 delattr。
+    _lazy = vars(EB).get("__getattr__")
+    def _no_lazy(name):
+        raise AttributeError(name)
+    EB.__getattr__ = _no_lazy
+    try:
+        for n, f in repl.items():
+            monkeypatch.setattr(EB, n, f, raising=False)
+    finally:
+        if _lazy is not None:
+            EB.__getattr__ = _lazy
     for mname, mod in list(sys.modules.items()):
         if not (mname.startswith("src") or mname == "app"):
             continue
@@ -350,3 +363,26 @@ class TestSourceGuards:
     def test_shared_module_is_pure_l0(self):
         src = (REPO / "shared/etf_missing_text.py").read_text(encoding="utf-8")
         assert "import streamlit" not in src and "from src" not in src and "import src" not in src
+
+
+def test_install_teardown_restores_lazy_etf_package_attrs():
+    """順序相依回歸（UI2-TEST-ORDER-DEP-6）：_install 還原後，src.data.etf 的惰性轉發屬性必須回到
+    「不在 module dict、讀取即轉發 etf_fetch 當下值」，不得留下假函式或被釘死的值。"""
+    import src.data.etf as EB
+    import src.data.etf.etf_fetch as EF
+    names = ("fetch_etf_price", "fetch_etf_nav_history", "fetch_etf_info")
+    before = {n: (n in vars(EB)) for n in names}
+    mp = pytest.MonkeyPatch()
+    try:
+        _install(mp, {"ticker": "0050.TW"})
+    finally:
+        mp.undo()
+    for n in names:
+        assert (n in vars(EB)) == before[n], f"{n} 的 module dict 狀態未還原"
+        assert getattr(EB, n) is getattr(EF, n), f"{n} 經 EB 讀到的不是 EF 當下值（污染殘留）"
+    mp2 = pytest.MonkeyPatch()
+    try:  # 受害者側：只 patch EF 時，經 EB 讀取必須跟著變
+        mp2.setattr(EF, "fetch_etf_price", lambda *a, **k: "sentinel")
+        assert EB.fetch_etf_price() == "sentinel"
+    finally:
+        mp2.undo()
