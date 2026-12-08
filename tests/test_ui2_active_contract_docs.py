@@ -193,6 +193,32 @@ def test_superseded_documents_carry_banner_pointing_to_dec128_and_active_contrac
     assert "仍有效" in line or "整份為 HISTORICAL" in line, rel         # 部分取代必須講清楚「其餘仍有效」（或整份歷史）
 
 
+TOP_FIVE_DOC = "docs/vnext/NEWUI2_TOP_FIVE_APPROVED_VISUAL_AND_SAFETY_GATE_2026-11-07.md"
+
+
+def _top_five_violations(t: str) -> list:
+    bad = []
+    if "R6 目標差額註記" in t or "~~" in t or BANNER in t:
+        bad.append("superseded-layer")
+    if "Dark-only、Mobile-first，" in t or "桌機不留左 rail" in t:
+        bad.append("old-layout-as-current")
+    for must in ("NEWUI2_CURRENT_TARGET_R7_2026-12-07.md", "不做臨時過渡導航", "p2_nav_margin_160", "≥160px",
+                 "NOT VERIFIED", "只在使用者主動點擊", "Streamlit rerun 不得自動對外探測", "fail-closed",
+                 "GitHub code/CI PASS ≠ Cloud runtime NAS/APIs PASS", "## 7. 2026-11-16 裁示", "### 7.2", "### 7.3"):
+        if must not in t:
+            bad.append("missing:" + must)
+    return bad
+
+
+def test_top_five_gate_is_current_and_keeps_safety_obligations():
+    t = _read(TOP_FIVE_DOC)
+    assert _top_five_violations(t) == []
+    assert "superseded-layer" in _top_five_violations(t + "\n~~舊~~")
+    assert "old-layout-as-current" in _top_five_violations(t + "\n桌機不留左 rail")
+    assert any(v.startswith("missing:") for v in _top_five_violations(t.replace("≥160px", "")))
+    assert any(v.startswith("missing:") for v in _top_five_violations(t.replace("只在使用者主動點擊", "")))
+
+
 LEGACY_ERA = (
     "docs/vnext/PHASE3_SHARED_COMPONENTS_WIREFRAME_2026-10-30.md",
     "docs/vnext/PHASE4_MARKET_PAGE_WIREFRAME_2026-10-30.md",
