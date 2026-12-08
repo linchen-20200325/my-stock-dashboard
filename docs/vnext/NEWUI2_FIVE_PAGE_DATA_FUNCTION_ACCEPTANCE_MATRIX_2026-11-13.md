@@ -20,7 +20,7 @@
 | Canonical／Shadow | repo 沒有「每 Dataset 的 Canonical／Shadow 屬性」；本文「接線」欄只據 `real_feed.py` 三個 reader（`_read_twii`、`_read_twii_kbar`、`_read_regime`）與 `holdings_vm` 分類 | FACT |
 | 授權 | 沒有任何 Dataset 已核授權：FinMind A 層部分核實、C 層（本專案已取得授權）未核；TWSE／TPEX／MOPS／CBC／Yahoo 未核；data.gov.tw A 層部分、B／C 未核；FRED 不在 LIC 表內。`DG-LIC` HOLD，AI 不下結論 | INHERITED（LIC §2） |
 | 資料語意對映 | Digest `DataStatus` 六值與 UI2 `FieldState` 五值**無核准對映**；UI2 資料語意恰五態（DEC-124） | FACT；`docs/BACKLOG.md` `FUI-FOUR-STATE-MAP`（不在本文新增對映規則） |
-| 文件守衛釘住舊標題 | `tests/test_ui2_active_contract_docs.py` 仍釘住 Active Contract 的舊標題（`## §2 四頁正式 Human UI`、`## §5 👤 我的 → 資料健康度` 等）；改標題會令守衛紅，須客戶裁示；與 R7／Active Contract 取代工作同步處理 | FACT；`docs/BACKLOG.md` `NUI2-TESTS-PENDING-UI-CORRECTION` |
+| 文件守衛釘住的標題 | `tests/test_ui2_active_contract_docs.py` 現釘住現行 Active Contract 標題（`## §2 五頁與每頁優先順序`、`## §5 🗂 資料與設定 → 資料健康度` 等；舊四頁標題已隨 #1460 全文取代移除）；另該檔 `PENDING_UI_CORRECTION_TESTS` 仍登記仍斷言舊 presentation 的測試，狀態以 BACKLOG 為準 | FACT（main 09e37c49 實查）；`docs/BACKLOG.md` `NUI2-TESTS-PENDING-UI-CORRECTION`（只查證、未改） |
 | 驗收測試 | 本表引用的 43 個具名測試函式皆存在；於 `042acbf5` 實跑：153 passed、2 deselected（`ui2_browser` 道，`pytest.ini` 預設 `-m "not slow and not ui2_browser"` 不跑） | FACT（本次執行） |
 
 ## 1. 五頁總表
