@@ -14,10 +14,12 @@
     keep_unsubmitted  關掉 st.form（輸入框改成一般 widget）並把輸入框當下值寫進保留鍵 → 「未提交文字不保留」判準必須因此失敗
     stale_result      `_forget_stale_query_on_entry` 換成 no-op → 返回後舊查詢結果自動重現，「結果不顯示舊值」判準必須因此失敗
     form_cb_error     在頁上放一個 form 內帶 on_change 的輸入框 → 頁面出現 StreamlitInvalidFormCallbackError，「無 form callback 錯誤」判準必須因此失敗
+    stale_origin      每輪把 `ui2_ret_origin` 寫成頁 id 並在頁上放一個「← 返回」鈕 → M4「直接導覽後不留過期返回鈕／來源鍵」判準必須因此失敗
     autocall          每輪透過 transport 送一個外部請求 → 「零自動呼叫」計數判準必須因此失敗
     autoconnect       每輪對非 loopback IP 發 socket 連線 → 同上（socket.connect 層）
     autodns           每輪對**不存在的主機名**做 DNS 解析（離線自動請求死在 DNS 的情境）→ 同上（getaddrinfo 層；只數 connect 會漏）
     autorequests      每輪經 requests 打不存在主機名 → 同上（requests 層）
+狀態快照（M4）：若設了 `UI2_RK_STATE_FILE`，每輪把四把保留鍵**當下存在的鍵與值**以 JSON 覆寫到該檔（只含四把具名鍵；不含任何其他 session 內容）。
 零自動呼叫計數（M12）：若設了 `UI2_RK_COUNT_FILE`，launcher 會把「transport.send」與各網路層（getaddrinfo／socket connect／requests／urllib／http.client）對非 loopback 主機的呼叫各記一行到該檔
 （只計數、不攔截；另每輪記一行 `run`＝腳本重跑次數；正常路徑除 `run` 外應為 0 行）。
 檔名不以 `test_` 開頭、不在 `measure_viewport.source_files()` 內。
@@ -69,6 +71,15 @@ def _remote_host(target) -> "str | None":
     if "://" in host:
         host = urllib.parse.urlsplit(host).hostname or ""
     return None if host in _LOCAL_HOSTS else host
+
+
+def _write_state(sess) -> None:
+    """把四把保留鍵目前存在的鍵與值寫進狀態檔（沒設環境變數＝不寫）。"""
+    path = os.environ.get("UI2_RK_STATE_FILE")
+    if path:
+        import json
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump({k: sess[k] for k in KEEP_KEYS if k in sess}, fh, ensure_ascii=False)
 
 
 def _install_net_counter() -> None:
@@ -161,6 +172,10 @@ def _main() -> None:
                 st.exception(exc)
         if mode == "autocall":
             _NoNetTransport().send("GET", "https://example.invalid/")
+        if mode == "stale_origin":
+            sess["ui2_ret_origin"] = "p4_market"
+            st.button("← 返回", key="rk_stale_back")
+        _write_state(sess)
         _count("run")                  # 每次腳本重跑記一行（測試用它確認「最後一輪確實跑過」，不靠固定等待或 UI 忙碌指示）
         import socket
         if mode == "autoconnect":     # 非 loopback IP：在 socket.connect 層計數

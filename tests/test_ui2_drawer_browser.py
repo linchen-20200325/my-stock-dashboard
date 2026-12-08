@@ -1397,7 +1397,9 @@ def _rk_start(tmp_path_factory, mode: str = ""):
     (d / "a.csv").write_bytes(_csv("0050"))
     count_file = d / "calls.log"
     count_file.write_text("", encoding="utf-8")
-    env = dict(os.environ, UI2_LOCAL_OHLCV_DIR=str(d), UI2_RK_MODE=mode, UI2_RK_COUNT_FILE=str(count_file))
+    state_file = d / "state.json"
+    env = dict(os.environ, UI2_LOCAL_OHLCV_DIR=str(d), UI2_RK_MODE=mode, UI2_RK_COUNT_FILE=str(count_file),
+               UI2_RK_STATE_FILE=str(state_file))
     for k in ("STREAMLIT_SHARING_MODE", "STREAMLIT_RUNTIME_ENV"):
         env.pop(k, None)
     s = socket.socket()
@@ -1413,6 +1415,7 @@ def _rk_start(tmp_path_factory, mode: str = ""):
         try:
             urllib.request.urlopen(u + "/_stcore/health", timeout=1)
             proc.rk_count_file = count_file   # M12：launcher 的外部呼叫計數檔（正常路徑應為空）
+            proc.rk_state_file = state_file   # M4：launcher 每輪覆寫的四把保留鍵狀態快照
             return proc, u
         except OSError:        # 連線拒絕／逾時（URLError、ConnectionError 皆為 OSError）＝還沒就緒，重試
             time.sleep(0.5)
@@ -1969,3 +1972,97 @@ def test_r7_m10_same_criteria_on_the_matrix_streamlit_version(rk_normal, rk_m3_n
         }
         record_property(f"r7_verdict_{vp}", repr(sorted(verdict.items())))
         assert all(verdict.values()), (vp, verdict)
+
+
+# ═════════════════════════════════════════════════════════════════════
+# W-PROD-R7-1426-M-REMAINING：設計稿 §6 M1／M4（真缺口）；M8／M11 為非瀏覽器守衛、M9 受 src 阻擋（見 PR 本文逐項表）
+# ═════════════════════════════════════════════════════════════════════
+# M1  真實殼基線：**產品入口 `app_ui2.py`**（`real_url`，不經 launcher）市場期間 60 → 持有 → 回市場；標的模式「即時查一檔」→ 換頁 → 回。
+#     記錄現況＝保留（#1438 已實作）；負控＝同一觀察函式對 `drop_each_run` launcher 必須得到「沒保留」。
+# M4  導覽直接離開後不得有過期的來源鍵／返回鈕：`ui2_ret_origin` 目前**沒有任何寫入點**，直接導覽後該鍵必須不存在、頁上不得有「返回」控制項。
+#     ⛔ 這裡**不測返回鈕本身**（不存在；R7-S10-LAYOUT-RETURN 仍 OPEN）：判準只說「直接導覽後，沒有來源鍵、沒有返回控制項」，
+#     日後實作返回鈕時，經跳轉進入才會有按鈕；直接導覽仍須無按鈕，本判準不會擋住該功能。
+def observe_m1(browser, url, vp) -> dict:
+    ui = Ui(browser, url, vp)
+    try:
+        ui.click_page("📊 市場", "p4_market")
+        before_kbar = _rk_selected(ui, "ui2_kbar_days")
+        _rk_pick(ui, "ui2_kbar_days", RK_KBAR_PICK)
+        ui.click_page("💼 持有", "p4_hold")
+        ui.click_page("📊 市場", "p4_market")
+        kbar_after = _rk_selected(ui, "ui2_kbar_days")
+        ui.click_page("🎯 標的", "p4_target")
+        before_mode = _rk_selected(ui, "ui2_target_mode")
+        _rk_pick(ui, "ui2_target_mode", RK_MODE_PICK)
+        ui.click_page("💼 持有", "p4_hold")
+        ui.click_page("🎯 標的", "p4_target")
+        mode_after = _rk_selected(ui, "ui2_target_mode")
+        return {"kbar_before": before_kbar, "kbar_after": kbar_after, "mode_before": before_mode, "mode_after": mode_after}
+    finally:
+        ui.close()
+
+
+def rk_m1_baseline_kept(o) -> bool:
+    """起點是預設（否則往返無意義）且離頁返回後兩者都保留。"""
+    return ((o["kbar_before"], o["mode_before"]) == (RK_KBAR_DEFAULT, RK_MODE_DEFAULT)
+            and (o["kbar_after"], o["mode_after"]) == (RK_KBAR_PICK, RK_MODE_PICK))
+
+
+@pytest.mark.parametrize("vp", ["desktop", "mobile"])
+def test_r7_m1_product_entry_baseline_keeps_kbar_days_and_target_mode(browser, real_url, vp):
+    o = observe_m1(browser, real_url, DESKTOP if vp == "desktop" else MOBILE)
+    assert rk_m1_baseline_kept(o), o
+
+
+def test_r7_m1_negative_control_baseline_criterion_bites(browser, tmp_path_factory):
+    proc, u = _rk_start(tmp_path_factory, "drop_each_run")
+    try:
+        o = observe_m1(browser, u, DESKTOP)
+    finally:
+        proc.kill()
+    assert not rk_m1_baseline_kept(o), f"負控 drop_each_run 沒有讓 M1 基線判準失敗＝判準空轉：{o}"
+
+
+_RK_BACK_CONTROLS_JS = """() => [...document.querySelectorAll('button, a, [role=button], [role=link]')]
+  .filter(e => /返回|←/.test((e.innerText || e.getAttribute('aria-label') || '')) && e.offsetParent !== null)
+  .map(e => (e.innerText || e.getAttribute('aria-label')).trim())"""
+
+
+def observe_m4(browser, url, vp, state_file) -> dict:
+    """只用頂部導覽直接換頁（含離開再回來），每頁都讀：頁上的返回控制項、launcher 記到的 `ui2_ret_origin`。"""
+    import json
+    ui = Ui(browser, url, vp)
+    try:
+        seen_controls, runs = [], 0
+        for label, pid in (("📊 市場", "p4_market"), ("🎯 標的", "p4_target"), ("💼 持有", "p4_hold"),
+                           ("👤 我的", "p4_me"), ("🗂 資料與設定", "p4_data"), ("📊 市場", "p4_market"), ("🎯 標的", "p4_target")):
+            ui.click_page(label, pid)
+            seen_controls.append((pid, ui.pg.evaluate(_RK_BACK_CONTROLS_JS)))
+        state = json.loads(pathlib.Path(state_file).read_text(encoding="utf-8"))
+        return {"controls": seen_controls, "state": state}
+    finally:
+        ui.close()
+
+
+def rk_m4_no_stale_origin_or_back_control(o) -> bool:
+    return "ui2_ret_origin" not in o["state"] and all(c == [] for _, c in o["controls"]) and len(o["controls"]) == 7
+
+
+@pytest.mark.parametrize("vp", ["desktop", "mobile"])
+def test_r7_m4_direct_navigation_leaves_no_stale_origin_or_back_control(browser, tmp_path_factory, vp):
+    proc, u = _rk_start(tmp_path_factory)
+    try:
+        o = observe_m4(browser, u, DESKTOP if vp == "desktop" else MOBILE, proc.rk_state_file)
+    finally:
+        proc.kill()
+    assert rk_m4_no_stale_origin_or_back_control(o), o
+
+
+def test_r7_m4_negative_control_stale_origin_and_back_button_bite(browser, tmp_path_factory):
+    proc, u = _rk_start(tmp_path_factory, "stale_origin")
+    try:
+        o = observe_m4(browser, u, DESKTOP, proc.rk_state_file)
+    finally:
+        proc.kill()
+    assert not rk_m4_no_stale_origin_or_back_control(o), f"負控 stale_origin 沒有讓 M4 判準失敗＝判準空轉：{o}"
+    assert "ui2_ret_origin" in o["state"] and any(c for _, c in o["controls"]), o       # 兩半（狀態與按鈕）各自真的被偵測到
