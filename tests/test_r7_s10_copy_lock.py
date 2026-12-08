@@ -1,0 +1,134 @@
+"""tests/test_r7_s10_copy_lock.py — R7-S10-COPY 逐字鎖（W-PROD-R7-S10-COPY-LOCK）。
+
+把 `src/services/ui2/four_axis_vm.py` 的 REASON_TEXT／LABEL_TEXT 中「已確認等於已核文案」的 69 鍵逐字釘住。
+期望值**寫死在本檔**（不從對照表 md 動態讀，避免文件改了測試跟著一起綠）。來源：
+  * 22 鍵（`_GPT_APPROVED`）：GPT 產品 Copy 審查 c7479834491（取代字樣，逐字）＋客戶 A3 c7480644972 授權；
+  * 47 鍵（`_ORIGINAL_APPROVED`）：#1418 PR 本文原稿（「未列改寫者產品語意接受原稿」，c7479834491 統括接受）。
+「HOLD 待裁」8 鍵（`_HOLD_PENDING_RULING`）：字樣雖已核，但與 VM 機器語意不符，待 GPT／客戶裁示，**不釘**；
+排除清單必須恰好是這 8 鍵（多一鍵或少一鍵皆紅），且 69＋8＝全部 77 鍵（新增／刪除鍵亦紅）。
+⛔ 改任一鍵字樣＝改已核 Copy，須重新取得核准；本檔不放行 draft 旗標變更，也不碰 R7 §10 第 5 點四句（OPEN）。
+"""
+from __future__ import annotations
+
+from src.services.ui2 import four_axis_vm as vm
+
+_GPT_APPROVED: dict = {
+    "no_denominators": "尚未定義應取得的資料項目",
+    "invalid_denominator_object": "應取得項目資料格式不符",
+    "denominator_zero": "應取得項目數為0，無法計算比例",
+    "denominator_invalid": "應取得項目數格式不符",
+    "acquired_missing": "已取得項目數未知",
+    "acquired_invalid": "已取得項目數格式不符",
+    "acquired_exceeds_denominator": "已取得項目數超過應取得項目數",
+    "acquired_container_invalid": "已取得項目資料格式不符",
+    "digest_coverage_missing": "分析覆蓋紀錄缺漏",
+    "value_not_finite": "數值無效（非有限數）",
+    "frequency_out_of_scope": "非日頻資料，不在本次檢查範圍",
+    "r2_declared_totals_missing": "盤點檔未記載總數",
+    "r2_row_count_mismatch": "盤點列數與記載總數不符",
+    "r2_row_ids_mismatch": "盤點列代號與記載清單不符",
+    "registry_count_mismatch": "登記數與盤點記載總數不符",
+    "used_not_bool": "段落使用標記格式不符",
+    "withheld_reason_missing": "缺少未採用原因",
+    "withheld_reason_invalid": "未採用原因無法辨識",
+    "scope_unexpected": "檢查範圍缺漏或不符",
+    "axis_aggregate_rule_undefined": "整體判定規則尚未核定，僅顯示各項狀態",
+    "denominator_count": "應取得項目數",
+    "fresh_count": "符合時效",
+}
+
+_ORIGINAL_APPROVED: dict = {
+    "threshold_not_decided": "門檻尚未核定",
+    "invalid_source_id": "來源代號格式不符",
+    "duplicate_source_id": "來源代號重複",
+    "digest_coverage_invalid": "分析覆蓋資料格式不符",
+    "segments_incomplete": "分段資料不齊",
+    "segment_invalid": "分段資料自相矛盾或格式不符",
+    "records_missing": "沒有逐筆紀錄",
+    "field_missing": "必要欄位缺漏",
+    "rights_unverified": "權利尚未核定，不放行",
+    "as_of_missing": "缺資料日",
+    "calendar_unavailable": "交易日曆不可用",
+    "lag_unknown_calendar": "休市表有缺口，落後天數不明",
+    "as_of_invalid": "資料日格式不符或晚於評估日",
+    "ratio_out_of_range": "比例超出合理範圍",
+    "registry_missing": "登記清單缺漏",
+    "inventory_missing": "盤點清單缺漏",
+    "duplicate_row_id": "盤點列代號重複",
+    "r2_inventory_unreadable": "盤點檔無法讀取",
+    "r2_section_missing": "盤點檔缺少必要章節",
+    "r2_row_malformed": "盤點列格式不符",
+    "as_of_not_provided": "呼叫端未提供資料日",
+    "measured_commit_not_provided": "呼叫端未提供量測版本",
+    "used_with_withheld_reason": "段落同時標示使用與拒用",
+    "no_stamp": "缺資料戳記",
+    "stale": "資料過期",
+    "fetch_failed": "取得失敗",
+    "undetermined": "無法判定",
+    "not_loaded": "尚未載入",
+    "partial": "僅部分取得",
+    "payload_invalid": "四軸資料結構不符，無法讀取",
+    "axis_missing": "缺少此軸資料",
+    "axis_invalid": "此軸資料結構不符",
+    "judgement_invalid": "判定欄位缺漏或格式不符",
+    "reasons_missing": "無法判定但未附原因",
+    "counts_missing": "計數缺漏或格式不符",
+    "item_invalid": "明細列格式不符",
+    "acquisition": "取得完整度",
+    "correctness": "結構檢查（權利未核）",
+    "freshness": "新鮮度（日頻）",
+    "onebrain_completeness": "OneBrain 分析完整度",
+    "acquired_count": "已取得",
+    "missing_count": "缺漏數",
+    "out_of_scope_count": "範圍外",
+    "stale_count": "過期",
+    "segment_count": "總段數",
+    "structural_only": "僅結構檢查",
+    "daily_trading_day_only": "僅日頻交易日",
+}
+
+#: HOLD 待裁（GPT／客戶語意裁示前不釘）：R6 單位雙用、R47 語意不符、L8／L9 共用鍵語意不同、
+#: L13／L19 valued 語意≠「有資料值」、L15 lag 無已審單位字串、L16 valued 儲存格為 1／0。
+_HOLD_PENDING_RULING = frozenset({
+    "denominator_missing", "pit_violation", "complete_count", "incomplete_count",
+    "valued_segment_count", "segment_valued_ratio_only", "lag", "valued",
+})
+
+
+def _all_text() -> dict:
+    out = {}
+    for d in (vm.REASON_TEXT, vm.LABEL_TEXT):
+        for k, v in d.items():
+            out[k] = v.text
+    return out
+
+
+def test_counts_are_22_47_8():
+    assert (len(_GPT_APPROVED), len(_ORIGINAL_APPROVED), len(_HOLD_PENDING_RULING)) == (22, 47, 8)
+    assert not (set(_GPT_APPROVED) & set(_ORIGINAL_APPROVED))
+    assert not ((set(_GPT_APPROVED) | set(_ORIGINAL_APPROVED)) & _HOLD_PENDING_RULING)
+
+
+def test_locked_69_keys_are_verbatim_approved_copy():
+    cur = _all_text()
+    expected = {**_GPT_APPROVED, **_ORIGINAL_APPROVED}
+    wrong = {k: (cur.get(k), v) for k, v in expected.items() if cur.get(k) != v}
+    assert wrong == {}, f"已核 Copy 被改動（鍵: (現行, 已核)）：{wrong}"
+
+
+def test_hold_list_is_exactly_the_remaining_8_keys():
+    cur = _all_text()
+    assert set(cur) - set(_GPT_APPROVED) - set(_ORIGINAL_APPROVED) == set(_HOLD_PENDING_RULING), (
+        "排除清單必須恰好等於『未鎖定的鍵』；新增／刪除／移動鍵須重新核准")
+    assert len(cur) == 77
+
+
+def test_hold_keys_still_exist_and_are_not_silently_changed_in_kind():
+    cur = _all_text()
+    for k in _HOLD_PENDING_RULING:
+        assert k in cur and isinstance(cur[k], str) and cur[k].strip(), k
+
+
+def test_draft_flags_untouched_here():
+    # 本檔不翻 draft；僅確認現況仍為 draft（既有 tests/test_four_axis_vm.py 為主守衛，這裡不放寬）
+    assert vm.REASON_TEXT_DRAFT is True
