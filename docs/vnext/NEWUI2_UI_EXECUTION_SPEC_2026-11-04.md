@@ -12,7 +12,7 @@
 2. **簡單但不失判讀能力**：第一屏能回答「現在什麼狀態／是否需行動／依據／資料是否可信」。未有正式 action 或 Risk Cap 時顯示無法判定／未提供，禁止推算出假的結論。
 3. **Chart-first 但不是 Chart Wall**：有正式資料與可解釋語意才畫圖；不混單位、不用誤導雙軸、不新造市場判斷。主要圖表附近放一行短 SPEC（標的／區間／頻率／單位／base／資料日／source／缺值，僅按該圖所需）；未知值顯示未提供，不手寫最新日。
 4. **投資頁不放整包 evidence**：不放「▸ 為什麼（L2）」、「▸ 指標明細（L3）」、「▸ 原始表／工程診斷（L3）」、raw JSON、traceback、PORT／Stage／Gate／Aggregator 等工程內文、全系統 Missing 清單。能留在 UI 的是少量可判讀 evidence／必要數字／一行 source-as_of-freshness；內部資料仍完整保存。
-5. **資料健康度集中處**：詳細來源／缺值／日期／freshness 與開發診斷集中於「資料與設定」頁〔R7 §2：唯一全站四軸；首屏摘要及覆蓋範圍→完整逐項可篩選清單→進階診斷預設收合〕；允許該專屬區內分層收合（Level 3 預設收合為客戶裁示）；其他頁只留一行資料可信度摘要／入口。
+5. **資料健康度集中處**：詳細來源／缺值／日期／freshness 與開發診斷集中於「資料與設定」頁〔R7 §2：唯一全站四軸；兩套名詞（四軸／三層 vs Level 1/2/3）對映未定，待 BACKLOG M5／FUI-FOUR-STATE-MAP 處理，本檔不定；首屏摘要及覆蓋範圍→完整逐項可篩選清單→進階診斷預設收合〕；允許該專屬區內分層收合（Level 3 預設收合為客戶裁示）；其他頁只留一行資料可信度摘要／入口。
 6. **登入與帳戶狀態**：狀態只能由正式 auth contract 提供，沒有時誠實標示未接線，不把 FAKE scenario／query string 當登入；帳號與 compact Account Area 的位置依 R7 §2 與 AC，不在本檔另定。
 
 ## 1. 橫跨各頁的版面／互動契約
@@ -59,12 +59,14 @@
 **不可退化**：80/20、停利、換股、VaR、兩套刻度等*已核准使用者判讀能力*須維持精簡呈現；完整 rule IDs、判讀明細與原始資料仍存 Evidence／Digest，不在持有頁重新長回 L2／L3 expander。
 **Gate**：P5 首屏與 Risk Cap／Action 語意牽連，依現有 Opus High Gate；本文件不授權實作。
 
-## 5. 👤 我的／⚙ 資料與設定／資料健康度
+## 5. 👤 我的／🗂 資料與設定／資料健康度
 
 **我的（一般區）**：登入與 Google／Sheet 連線摘要及主要 CTA **各只顯示一次**；portfolio／watchlist／策略／通知／顯示偏好（依 R7 §2 各項的頁面歸屬）；資料健康度入口；Audit／Decision Digest Viewer／Rule Registry **可保留但預設收合**，不搶主畫面。
 **帳戶**：桌機 compact Account Area 與頁內設定仍顯示較完整連線／選擇資訊，但**同一 auth contract**，不得出現兩種登入真相。真正 OAuth 仍需另案 auth contract Gate。
 
 **資料健康度範圍**：台股／國際市場、VIX、利率／DXY／PMI、景氣／產業／市場廣度／法人籌碼融資、個股價格／EPS 基本面／估值、持股／portfolio、Risk Cap／System Action inputs、Sheet 等已核准資料來源。若 canonical 尚無，顯示 capability 未接線而不是假 Missing。
+
+> 名詞對映：R7 四軸／三層 與本節 DEC-130 Level 1/2/3 兩套名詞對映未定，待 BACKLOG M5／FUI-FOUR-STATE-MAP 處理，本檔不定。
 
 | 層 | 畫面 | 邊界 |
 |---|---|---|

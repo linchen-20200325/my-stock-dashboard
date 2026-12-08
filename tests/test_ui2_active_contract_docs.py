@@ -206,9 +206,11 @@ def _ui_exec_violations(t: str) -> list:
                  "Chart-first 但不是 Chart Wall", "## 5.", "## 6. OneBrain", "## 7. 過時規則清理清單", "## 8. 施工／驗收",
                  "FORBID**；auth 只能正式 contract", "Data State 僅 OK／Missing／Stale／Unavailable／Not Evaluated",
                  "不得出現兩種登入真相", "DEC-132", "禁止將本文視為 client approval for pending layout",
-                 "本文件中沒有任何「請恢復 L2／L3」的施工步驟"):
+                 "本文件中沒有任何「請恢復 L2／L3」的施工步驟", "## 5. 👤 我的／🗂 資料與設定", "待 BACKLOG M5／FUI-FOUR-STATE-MAP 處理，本檔不定"):
         if must not in t:
             bad.append("missing:" + must)
+    if "⚙ 資料與設定" in t:
+        bad.append("settings-icon-drift")
     return bad
 
 
@@ -219,6 +221,8 @@ def test_ui_execution_spec_is_current_five_page_and_keeps_obligations():
     assert "four-page-as-current" in _ui_exec_violations(t + "\n不新增第五導航頁")
     assert any(v.startswith("missing:") for v in _ui_exec_violations(t.replace("不得出現兩種登入真相", "")))
     assert any(v.startswith("missing:") for v in _ui_exec_violations(t.replace("Chart-first 但不是 Chart Wall", "")))
+    assert "settings-icon-drift" in _ui_exec_violations(t + "\n⚙ 資料與設定")
+    assert any(v.startswith("missing:") for v in _ui_exec_violations(t.replace("FUI-FOUR-STATE-MAP", "")))
 
 
 LEGACY_ERA = (
