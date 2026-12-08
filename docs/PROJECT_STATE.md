@@ -2,7 +2,7 @@
 
 > 只寫仍有效、會影響下一個 AI 判斷的耐久知識與產品實際狀態。未結義務與任務只在 `docs/BACKLOG.md`（本檔只引 ID）；現行接手點只在 `docs/HANDOFF.md`；裁示與取代鏈只在 `docs/DECISIONS.md`；規則本文只在 `PROJECT_RULES.md`（本檔不複製）。本檔不授權施工、merge、deploy，不解除任何 Gate。
 > 狀態分三格寫：**已實作未驗證**、**已驗收**、**待查證（NV）**。PR 合併不等於產品完成。與 GitHub 實況不一致時以 GitHub 為準。
-> 量測：`origin/main`＝`fe03bcc3`（#1449），規則指紋 `4df45fb5`，2026-12-07；main 會被資料 cron 與其他 PR 推進，引用前重查。本檔不含任何 secret。
+> 量測：撰寫時基準：`origin/main`＝`042acbf5`（#1447），規則指紋 `4df45fb5`，2026-12-08；main 會被資料 cron 與其他 PR 推進，引用前重查。本檔不含任何 secret。
 
 ## 1. 產品方向與現行目標
 
@@ -57,7 +57,8 @@
 - 覆蓋母體口徑（客戶已裁）：DG-COV 方案 B＝「可評分全集」（Top-N 截斷與市場條件篩選之前、經既有可評分資格判準的完整集合；不可評分／排除列另行揭露；DEC-215，#1199 c7043929256）。OneBrain 雙母體＝Q1=B 持有部位全集、Q2=(a) 單一本組合；持有全集與可評分全集分開計數，過期不得自動當已評估，重複代號須揭露（合併粒度／公式未授權；DEC-218，c7054425559；語意示意表 `docs/vnext/ONEBRAIN_DUAL_UNIVERSE_TABLE_2026-11-21.md`）。決策落盤不等於施工授權，OneBrain 仍 NOT READY。
 - 權利研究錨點（皆 #1199 留言，條件式、未驗證、非法律意見、非授權，結論以原留言為準）：TWSE OpenAPI c7347720820；11672／11755 排程取得與公開 repo 保存 c7416889870；6100 資源主機 c7427050890、頁面五項 c7417571485；M5 外資／融資官方替代路徑 c7415709791；櫃買指數單日卡 c7375335966；臺灣 50（含 FTSE 層）c7374508027；央行 M1B／M2 c7377060363；20762 營益（口徑未證，不顯示）c7368144310。
 - MoneyDJ 程式已零請求（全入口止血），權利未解決；ETF 經理人不再是投資因子。官方只缺外資時不跨來源拼 FinMind（DEC-035）；多源依權威分級取第一命中、禁止平均（`PROJECT_RULES.md` 第 40 節）；新增或替換 production 來源屬 Decision Gate。
-- NAS 中繼：`#1237`（未設 `NAS_API_KEY` 改 fail closed）HOLD merge／部署（`RR1206-CARD-3`）；UI2 設計上不經 NAS。
+- NAS 中繼：`#1237`（未設 `NAS_API_KEY` 改 fail closed）HOLD merge／部署（`RR1206-CARD-3`）；UI2 設計上不經 NAS。NAS 可達不等於已授權，也不等於 PIT 合格；不得自建第二套 Proxy，不得改網路架構、Secrets、端點、認證或排程（DEC-168）。
+- 發布鏈機制：資料發布 workflow 以 `GITHUB_TOKEN` 開的 `auto/data-*` PR 通常不會觸發 `pull_request` 的 pr-check（只有 `action_required` 紀錄、PR 的 check runs 為空）；main 分支保護要求 `ui2-browser-gate`，裸推 main 會 GH006。仍以裸 `git push` 直推 main 的 workflow：`update_fundamentals`、`update_forward_test`、`calibrate_health_weights`（直推會被同一保護擋下，機制為 INFERENCE）；`update_health_history` 的排程已註解；`export_db` 以 `git push -f origin _pub:data` 推獨立 `data` 分支。自動資料 PR 本文的「關閉 PR 並刪除分支」不是客戶授權（DEC-183）。
 - 自動來源 vs 代理值：代理值只顯示、不計分（DEC-062 Q5）；BIAS240 估算、PCR 法人估算、台灣 PMI 標記值算不算代理值待 `PROXY-SEMANTICS`（DEC-080 已裁示部分，餘項見該 ID）。
 
 **口徑與來源限制（仍有效）**
@@ -81,8 +82,12 @@
 - 真資料接入：UI2 讀取路徑目前只有台股加權指數（日 K）與市場位階（Cloud 上恆可能為「尚未載入」，部署端 NV）；融資、板塊 L3（`margin_fact_service`、`sector_flow_fact_service`）無 UI2 呼叫端；外資無 L3；全部受 `I1144-WIRING-GATE` 約束。Digest builder 白名單驗證（regime／light）已合併（DEC-166）；A3 配對一致性、`market.health` 範圍驗證未授權。
 
 **R7 項目狀態**
-- 已實作未驗證（產品驗收未完成）：#1435 主題網址鏡像（單一 `theme∈{light,dark}` 白名單；`R7-THEME-URL-1422`）；#1438 跨頁返回保留篩選（四個 session 鍵；`R7-RETURN-KEYS-1426`）。兩者皆已 merged。
-- 開啟中 Draft：#1447（R7-U1 外觀／通知偏好集中於「資料與設定」，Copy Gate 字樣已核）、#1451（R7-ES-S1 持股空狀態三分，方案 X 僅 S1）、#1450（C-P0-R4 局部批）、#1452（HANDOFF）、#1453（R7 載體）、#1431（IA 線框稿；#1447 為其方案 X 實作，取代關係以 HANDOFF 與客戶／AI2 裁示為準）、#1311（M5 台灣 PMI，權利缺口 6100 HOLD）、#1313（O-1b 官方開高低收，旗標預設關）、#1237、#1307（標 superseded，平台拒關）。現況以 `docs/HANDOFF.md` 與 GitHub 為準。
+- 已實作未驗證（產品驗收未完成；merged 不等於完成）：#1435 主題網址鏡像（單一 `theme∈{light,dark}` 白名單；`R7-THEME-URL-1422`）；#1438 跨頁返回保留篩選（四個 session 鍵；`R7-RETURN-KEYS-1426`）；#1447 外觀偏好／通知偏好集中於「資料與設定」（R7-U1，客戶方案 X，Copy Gate 字樣已核）。三者皆已 merged。
+- 已驗收：R7 項目目前沒有任何已驗收條目（#1435、#1438、#1447 均未出產品驗收結論）。
+- 開啟中 PR 以 GitHub LIVE 為準，本檔不記清單；有具名 HOLD Gate 的 PR（#1311 權利缺口 6100、#1313 `RR1206-PORT-1313`、#1237 `RR1206-CARD-3`、#1307 superseded 平台拒關）見 `docs/HANDOFF.md`。
+- 🗂 資料與設定現況：首屏採 DEC-177 方案 C（DEC-190；`docs/vnext/NEWUI2_DATA_FRESHNESS_FIRST_SCREEN_DESIGN_2026-11-18.md` §6.1）；目前只有台股加權指數卡與市場位階兩項帶值（`real_canonical.freshness_item_specs`），其餘仍為固定空殼；#1447 之後外觀偏好說明與通知偏好（「此項目尚未開放」）也集中於本頁。帶值欄位新增須先過下述守衛與 `I1144-WIRING-GATE`。
+- 產品語意約束（DEC-224／DEC-225；R7 之下仍有效）：UI2 × OneBrain 產品目標 v1.0 與五項安全修正僅是產品目標，不是施工／合併／部署 Gate；正式判定二分 FORMAL／UNDETERMINABLE，Level 0～2 只作用於呈現／投影層，不新增 Enum、DataStatus 或信心分數；新文案仍須另過 Copy／Contract Gate。
+- 視覺與版面證據：明亮預設主題、暗色可選、320px 自然折行無橫捲、DEC-137 viewport 證據與 Streamlit 1.56／1.59 雙版見 R7 §2 與 `docs/vnext/newui2_*/viewport_measurements*.json`；M1–M7 定義只在 #1199 c7235695147，R6 後差額見 BACKLOG D 節；十項能力分級的定義見 R7 載體與 BACKLOG「R7 待查證清單與相關登記」，本檔不複製。
 - 桌機 grid 平台拒絕；捲動位置保留非 V1.0 必達；R7 §10 待查證項（`R7-S10-*`、`R7-ALERT-HYSTERESIS-PARAMS`、`R7-DEGRADE-L1L2-POPULATION`、`R6-PAGENAME-INPAGE-OPEN`）依 BACKLOG owner 行。
 - 文案：股票 58 原因碼＋19 標籤對映表 `docs/vnext/R7_REASON_CODE_COPY_MAP_2026-12-07.md`（GPT c7479834491 提出替換字樣、客戶 A3 c7480644972 限定核准範圍；BACKLOG `R7-S10-COPY` 為準，逐列定稿以該列為準）；新詞須另過 Copy Gate；公開 Copy 為客戶保留。
 - 軸／四軸：見第 7 節。
@@ -94,7 +99,7 @@
 - OneBrain 仍 NOT READY：`decision_digest_builder`、`decision_digest_assembly`、`onebrain_shadow` 等只有彼此與測試引用，`app.py`、`app_ui2.py`、`scripts/` 無 production caller；無付費 AI、production Provider、caller 或 AI 快取排程。已入庫為離線構件（Digest 契約、Topic Lens Contract v0、持股 input contract），不是正式能力。
 - 設計原則（R7 §6）：單核心；資料層供合法證據 ledger→分域包→跨域核對→各頁輸出；AI 不取數、不寫資料、不覆寫正式風控；新查詢標的無有效快取時先呈現確定性數據，OneBrain 由使用者手動點擊觸發，瀏覽／翻頁不自動呼叫。
 - 四軸（取得完整度、正確性、新鮮度、分析完整度；並列，無總分、無總燈）：compute payload（`src/compute/health/four_axis_status_payload.py`）、L3 supply 與 VM（`src/services/ui2/four_axis_vm.py`）已實作並有測試，但 UI2 無呼叫端、無 production producer；四軸值全為未知或資料未取得，不得視為已交付能力（GPT c7482775146）。②正確性恆 fail-closed（權利未核）；④目前僅「各段有值比例」（`R2-FOURAXIS-AXIS4-FULL`）；軸級聚合口徑未裁（`FOURAXIS-AXIS-AGGREGATION-OPEN`）；`R7-S10-VALUED-SEGMENT` 待語意裁決。
-- 持股／我的的個人持股唯讀真讀：地點與開關裁示、收口見 DEC-232／DEC-233；真持股、Sheet／OAuth 仍 HOLD；10 步本人操作狀態與待辦見 BACKLOG（Cloud 部署版本 NV，不由 AI 代驗）。OAuth／Sheet Picker／multi-Sheet 細節（UI 流程、資料模型、權限模型）無定義來源，待客戶提供（`B2-FU-2`、`B2-FU-3`、`B1-FU-2`、`B2-FU-1`）。
+- 持股／我的的個人持股唯讀真讀：地點與開關裁示、收口見 DEC-232／DEC-233；真持股、Sheet／OAuth 仍 HOLD；10 步本人操作狀態與待辦見 BACKLOG（Cloud 部署版本 NV，不由 AI 代驗）。Sheet 成為 current 必須經正式 UI 明確選擇，URL 參數（`?sheet=`）不構成授權，沿用既有 OAuth infrastructure；Sheet Picker 屬 1.0 已核准範圍但線框未送審，線框拍板前不寫 UI code（DEC-003）；加 Google Picker API key、改 OAuth scope 屬 credentials Gate；Risk Cap 歷史顯示於畫面須先過線框 Gate（DEC-003）；已知缺口 `B2-FU-2`／`B2-FU-3`。OAuth／Sheet Picker／multi-Sheet 其餘細節（UI 流程、資料模型、權限模型）無定義來源，待客戶提供（`B2-FU-2`、`B2-FU-3`、`B1-FU-2`、`B2-FU-1`）。
 - 已完成安全治理：`SEC-1` 持股讀取快取依使用者隔離、`SEC-2` OAuth state nonce、`SEC-3` 匿名不得經 service account 讀持股 Sheet；靜默恢復登入（`1.0-B2`）程式已合併，正式網站真實登入驗收待客戶。VN1-STORE 身分分離（writer 無 key、reader 唯讀只在 Streamlit secrets）；文件 secret scrub 守衛掃所有追蹤的 md。回報、log、PR 不得貼出金鑰內容。
 
 ## 8. 選股、財報、缺貨與月營收（已實作，限制仍在）
