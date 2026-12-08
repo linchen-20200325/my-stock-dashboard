@@ -1,13 +1,13 @@
 # Decision Digest Contract vNext（AI 決策輸入層契約）
 
-> 📌 **DEC-128 交叉參照（2026-11-03；補充、非取代）**：Decision Digest／OneBrain Context 是 Complete Evidence Layer 的**完整 projection**，與 Human UI ViewModel 互不決定對方（永久 invariant：**UI 沒顯示的資料，不代表 OneBrain 不得讀；OneBrain 能讀的資料，也不代表 UI 必須全部呈現**）；OneBrain 必須讀完整 Digest、不是 UI Summary Bot，並整合 data health／freshness。**本註不新增任何 Digest schema 欄位**——Digest 是否補 data health／freshness 區塊＝`NUI2-DIGEST-DATAHEALTH-XREF`（`docs/BACKLOG.md` §5.1.26，需另案 Opus 5.5＋High Gate）。見 `docs/vnext/NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md` §7～§8。
+> **DEC-128 交叉參照**（補充）：Decision Digest／OneBrain Context 是 Complete Evidence Layer 的**完整 projection**，與 Human UI ViewModel 互不決定對方（永久 invariant：**UI 沒顯示的資料，不代表 OneBrain 不得讀；OneBrain 能讀的資料，也不代表 UI 必須全部呈現**）；OneBrain 必須讀完整 Digest、不是 UI Summary Bot，並整合 data health／freshness。**本註不新增任何 Digest schema 欄位**——Digest 是否補 data health／freshness 區塊＝`NUI2-DIGEST-DATAHEALTH-XREF`（`docs/BACKLOG.md` §5.1.26，需另案 Opus 5.5＋High Gate）。見 `docs/vnext/NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md` §7～§8。
 
 - **狀態**：正式／現行（Phase 1 凍結版；**本 phase 只凍結契約，不改 `shared/decision_digest*.py`、`src/services/decision_digest_*.py` 任何一行**）
 - **日期**：2026-10-29　**基準**：PR base＝main `978ecedc`；程式事實適用 `978ecedc`（本分支只多 docs）
-- **決策來源**：架構鏈、「Digest 不是 UI scrape」、AI 不得從 UI 反推、最低概念契約欄位、不得創造新 confidence 語意、「Digest contract 凍結前不得寫新 LLM prompt／glue」＝**客戶 2026-10-29（`docs/DECISIONS.md` DEC-109 十六～十八、三十一，逐字）**；以 AB-0 v1 為基底、加性 v2 計畫 A1～A8、依賴順序＝**AI 總管內部決定（DEC-110，`CLAUDE.md` §-1.5.D v3 §03-1）**，Phase 7 實作並過獨立 QA。
-- **上位**：`CLAUDE.md` > `PROCESS.md` > `PROJECT_RULES.md`＋`docs/governance/*` > 最新有效 DEC（DEC-092、DEC-093～096、DEC-109／110）> **本檔**。既有 C 規格 `docs/vnext/NEWUI_D25_C_AI_BRAIN_DATA_2026-10-27.md` §4（草案，已被其 §11 取代）與 AB-1／AB-2a／AB-4r spec 仍為實作細節出處；**與本檔衝突時以本檔＋程式為準**。
+- **決策來源**：架構鏈、「Digest 不是 UI scrape」、AI 不得從 UI 反推、最低概念契約欄位、不得創造新 confidence 語意、「Digest contract 凍結前不得寫新 LLM prompt／glue」＝**客戶 2026-10-29（`docs/DECISIONS.md` DEC-109 十六～十八、三十一，逐字）**；以 AB-0 v1 為基底、加性 v2 計畫 A1～A8、依賴順序＝**AI 總管內部決定（DEC-110，`PROJECT_RULES.md` 第 38.2 節 D §03-1）**，Phase 7 實作並過獨立 QA。
+- **上位**：`CLAUDE.md` 入口 → `PROJECT_RULES.md`＋`docs/governance/*` > 最新有效 DEC（DEC-092、DEC-093～096、DEC-109／110）> **本檔**。既有 C 規格 `docs/vnext/NEWUI_D25_C_AI_BRAIN_DATA_2026-10-27.md` §4（草案，已被其 §11 取代）與 AB-1／AB-2a／AB-4r spec 仍為實作細節出處；**與本檔衝突時以本檔＋程式為準**。
 - **配套**：`docs/vnext/ONE_AI_BRAIN_BOUNDARY_vNext_2026-10-29.md`（Brain 邊界）、`docs/vnext/PRESENTATION_CONTRACT_vNext_2026-10-29.md` §9（UI 簡化不得減少 AI Decision Context）。
-- ⚠️ **揭露（`CLAUDE.md` §-2 規則 6）**：現況盤點來自單組調查 Inv-4＋獨立稽核組勘誤（已併入 §2、§4）；「0 production caller」等為 grep 結果、非窮舉；**承重判定（A4 前置、headless 組裝點、不新增 confidence）建議 Phase 7 開工前另組覆核**。
+- ⚠️ **揭露（`PROJECT_RULES.md` 第 37.3 節 規則 6）**：現況盤點來自單組調查 Inv-4＋獨立稽核組勘誤（已併入 §2、§4）；「0 production caller」等為 grep 結果、非窮舉；**承重判定（A4 前置、headless 組裝點、不新增 confidence）建議 Phase 7 開工前另組覆核**。
 
 ---
 
@@ -25,7 +25,7 @@ Raw Sources
 - **Data View ≠ Decision Context ≠ AI Output.**（客戶原文）各頁畫面是 Data View；Decision Digest 是 Decision Context；Brain 的摘要是 AI Output。三者分開，⛔ 任一層從另一層反推。
 - **Decision Digest 是 AI 的完整、結構化、可追溯決策輸入層。它不是 UI scrape。**（客戶原文）
 - **Decision Digest 必須直接由 canonical data＋formal rule results 建立。**（客戶原文 十七）
-- 與 `CLAUDE.md` §8.2 七層的對映（INFERENCE，撰寫組）：Canonical Data＝L1（＋L0 schema）；Rules／Indicators／Risk Cap＝L2 純函式＋L3 編排；Decision Digest＝L0 契約（`shared/decision_digest.py`）＋L3 builder（`src/services/decision_digest_builder.py`）；One AI Brain＝L3 service（Phase 7 新建）；UI Local Summary＝L4／L5 只渲染。
+- 與 `PROJECT_RULES.md` 第 41 節 8.2 七層的對映（INFERENCE，撰寫組）：Canonical Data＝L1（＋L0 schema）；Rules／Indicators／Risk Cap＝L2 純函式＋L3 編排；Decision Digest＝L0 契約（`shared/decision_digest.py`）＋L3 builder（`src/services/decision_digest_builder.py`）；One AI Brain＝L3 service（Phase 7 新建）；UI Local Summary＝L4／L5 只渲染。
 
 ## §2 AI 不得從 UI 反推資料（客戶原文 DEC-109 十七，逐字）
 
@@ -51,7 +51,6 @@ One AI Brain 不得：scrape Streamlit 文字當 canonical data；從顏色猜�
 
 ## §4 最低概念契約（客戶 DEC-109 十八：每個可判斷項概念上至少保留）
 
-> 📌 **下表「rule result：市場事實刻意不帶 rule（維持）」部分取代 BY DEC-122**（2026-11-02 有意識的政策變更，不是漏刪；決策者 **客戶**（DEC-122，`docs/DECISIONS.md`）；append-only，本節原文一字未改；判讀出處 `docs/vnext/FINAL_UI_SUPERSEDE_MAP_2026-11-02.md` §1 S14）：市場事實**可以**帶由唯讀 Rule Registry 產生、對映既有 SSOT 門檻的 rule id（客戶 2026-11-02 §26／§27）。**仍有效**：⛔ 編造 rule id、Registry 外 id 一律違規、Digest ⛔ 搬門檻值（§6 A8）、不得創造新的 confidence 語意；現行正式 rule id 只有 `shared/decision_digest_rules.RULE_ID_ALLOWLIST`（6 個）；新 id＝新規格，屬改契約 → Stage F 升 `SCHEMA_VERSION`＋獨立 QA。另：客戶 §31 要求 Digest 保存 raw values、normalized values、candidates、industries、System Action 等（`docs/vnext/FINAL_UI_CONTRACT_FREEZE_2026-11-02.md` §14），為 v2 加性項。
 
 客戶原文欄位：identifier／value／result／unit（如適用）／source／as_of／retrieved_at（若已有）／stale／freshness／missing／unavailable／provenance／rule result／relevant threshold／policy reference／confidence／evidence state（**只有既有正式語意才保留**）。**不得創造新的 confidence 語意。** 不要現在建立巨大 schema；先盤點、建立 minimum sufficient contract。
 
@@ -66,7 +65,7 @@ One AI Brain 不得：scrape Streamlit 文字當 canonical data；從顏色猜�
 | stale／freshness | `DataStatus.STALE` 有定義 | builder 從不產出 STALE → A2；DEC-080 freshness 軸未進契約 → A1 |
 | missing／unavailable | `DataStatus`{ok, stale, missing, proxy, failed, invalid}（**無 neutral**）、`MissingReason`、各段 `Availability` | 最完整；不動 |
 | provenance 等級 | 只有 `DataStatus.PROXY` | DEC-080 provenance 軸 {official, secondary, estimated, proxy, unavailable} 未進契約 → A1 |
-| rule result | `Fact`＋`RuleRef`、`ActionRef.rule` | 市場事實刻意不帶 rule（維持） |
+| rule result | `Fact`＋`RuleRef`、`ActionRef.rule` | 市場事實**可以**帶由唯讀 Rule Registry 產生、對映既有 SSOT 門檻的 rule id（DEC-122，客戶 2026-11-02 §26／§27）；⛔ 編造 rule id、Registry 外 id 一律違規、Digest ⛔ 搬門檻值（§6 A8）、不得創造新的 confidence 語意；現行正式 rule id 只有 `shared/decision_digest_rules.RULE_ID_ALLOWLIST`（6 個）；新 id＝新規格，屬改契約 → Stage F 升 `SCHEMA_VERSION`＋獨立 QA。客戶 §31 要求 Digest 保存 raw values、normalized values、candidates、industries、System Action 等（`FINAL_UI_CONTRACT_FREEZE` §14），為 v2 加性項 |
 | threshold／policy reference | `RuleRef(rule_id, rule_version)` | 無門檻值欄 → A8：**維持 RuleRef**，「查看依據」以 rule_id 對回 SSOT 常數渲染，Digest ⛔ 搬門檻數值 |
 | confidence／evidence | evidence：`ActionRef.evidence_refs`（只指 ok／stale 事實）、G6 每句要 Ref | **無正式 Digest confidence 語意** → **只保留可得性 N／M（A6 coverage）**；⛔ 新增 confidence 欄或列舉；舊 `tl['conf']`（`macro_helpers` 約 L615，來源可得 %）與 `exit_signals` AI 情緒 confidence（AI 產生）**都不得當 confidence** |
 
