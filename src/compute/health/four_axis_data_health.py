@@ -44,7 +44,7 @@ AXIS_ONEBRAIN = "onebrain_completeness"
 
 # ── 無法判定的原因（本檔自有常數）──────────────────────────────────────────
 REASON_THRESHOLD_NOT_DECIDED = "threshold_not_decided"      # R6 未定門檻（②③ 恆為此）
-REASON_NO_DENOMINATORS = "no_denominators"                  # ① 沒有任何分母
+REASON_NO_DENOMINATORS = "no_denominators"                  # ① 尚未定義應取得的資料項目
 REASON_INVALID_DENOMINATOR_OBJECT = "invalid_denominator_object"
 REASON_INVALID_SOURCE_ID = "invalid_source_id"
 REASON_DUPLICATE_SOURCE_ID = "duplicate_source_id"
