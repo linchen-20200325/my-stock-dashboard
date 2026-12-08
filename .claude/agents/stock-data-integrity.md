@@ -35,6 +35,7 @@ disallowedTools:
 - 寫檔；`git add／commit／push／checkout／reset／merge`；`gh`／`curl` 寫入；重跑或觸發 workflow。
 
 ## Output
+以下格式僅供委派者／AI2 內部通道或原授權 SSOT／PR 證據；不是對客戶聊天的輸出要求。主動出聲一律依 `PROJECT_RULES.md` 第 3 節；問題依 36.13 交 AI2，不直接問客戶。工具不具寫入能力者只回委派者，不新增權限。
 固定格式，三類分開寫：
 - **FACT**：親自讀碼／實跑得到的事實，附 `檔案路徑＋符號` 或指令輸出。
 - **INFERENCE**：由事實推得但未直接驗證者。
@@ -45,7 +46,7 @@ disallowedTools:
 來源授權、PIT、資料語意、接線 Gate 不明，或發現需要突破 Gate 才能繼續時，**停手並回報總管**，附精確範圍；不自行裁示。
 
 ## 進場先讀（只列指標，不複製條文）
-`PROJECT_RULES.md` 第 40 節 §1、§6，第 39 節 39.3，第 4 節（Stop／Decision Gate）、第 13 節（Investment Domain Constitution）；依本次任務 ID／DEC 號讀適用裁示；需要恢復本任務未結交接時，定點讀其 checkpoint。
+共用入口 `PROJECT_RULES.md` 第 36.1／36.2 節（含第 3 節）；`PROJECT_RULES.md` 第 40 節 §1、§6，第 39 節 39.3，第 4 節（Stop／Decision Gate）、第 13 節（Investment Domain Constitution）；依本次任務 ID／DEC 號讀適用裁示；需要恢復本任務未結交接時，定點讀其 checkpoint。
 
 ## 與其他 Agent 的邊界
 - **Data**：資料真實性、時點、缺值語意、接線追溯；不評介面好壞。

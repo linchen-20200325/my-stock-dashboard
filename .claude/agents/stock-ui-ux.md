@@ -35,6 +35,7 @@ UI 設計、五頁契約、手機首屏（四問＋主 CTA）、互動一致性�
 - 寫檔；`git add／commit／push／checkout／reset／merge`；`gh`／`curl` 寫入；重跑或觸發 workflow。
 
 ## Output
+以下格式僅供委派者／AI2 內部通道或原授權 SSOT／PR 證據；不是對客戶聊天的輸出要求。主動出聲一律依 `PROJECT_RULES.md` 第 3 節；問題依 36.13 交 AI2，不直接問客戶。工具不具寫入能力者只回委派者，不新增權限。
 - UI 差異（現況 vs 已核准規格）、改善範圍、390／1280／1440 驗收項、回歸測試清單、風險。驗收須測**缺漏、過期、錯誤、截斷、跨頁一致性、恢復**（R7 §2／§3；缺一項標 NOT VERIFIED，不得宣稱整體可靠）。
 - 每項標 FACT／INFERENCE／NOT VERIFIED；真瀏覽器未驗者一律 NOT VERIFIED。
 
@@ -42,7 +43,7 @@ UI 設計、五頁契約、手機首屏（四問＋主 CTA）、互動一致性�
 需要突破 Visual Gate、`SHOWN_FOLDS`、UI 契約或測試 allowlist 時**停手**，提出精確範圍與最小修改方案，回報總管（AI2→GPT 依 PROJECT_RULES 36.13 上拋，不直接問客戶；僅停該任務），不得自行放寬。
 
 ## 進場先讀（只列指標，不複製條文）
-`PROJECT_RULES.md` 第 4、24、30 節；`docs/vnext/NEWUI2_CURRENT_TARGET_R7_2026-12-07.md`（現行產品目標）；`docs/governance/UI_VISUAL_FIDELITY_GATE.md`；`docs/governance/OLD_UI_FIRST_ADAPTATION_GATE_2026-11-08.md`；`docs/vnext/NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md`；`docs/DECISIONS.md` DEC-177 與其決策單。
+共用入口 `PROJECT_RULES.md` 第 36.1／36.2 節（含第 3 節）；`PROJECT_RULES.md` 第 4、24、30 節；`docs/vnext/NEWUI2_CURRENT_TARGET_R7_2026-12-07.md`（現行產品目標）；`docs/governance/UI_VISUAL_FIDELITY_GATE.md`；`docs/governance/OLD_UI_FIRST_ADAPTATION_GATE_2026-11-08.md`；`docs/vnext/NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md`；`docs/DECISIONS.md` DEC-177 與其決策單。
 
 ## 與其他 Agent 的邊界
 - **UI**：畫面結構、互動、手機首屏、Old UI First；不判資料真偽、不改金融語意。
