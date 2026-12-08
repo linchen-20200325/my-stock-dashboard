@@ -19,18 +19,20 @@
 | 新鮮度欄位 | `shared/ui2_contract/models.py::FreshnessInfo` 只有 `as_of`、`source` 兩欄；PIT／release_date、幣別於 `src/services/ui2`、`shared/ui2_contract`、`src/ui2` 的 VM 契約層無欄位；儲存層 `fetched_at` 不在 VM 契約內（`src/ui2/components/html.py` 的 `fetched_at` 為資料頁顯示用文字列） | FACT；是否把這些欄位變成正式契約＝新設計決策，須 Data Contract Gate，本文不新增 |
 | Canonical／Shadow | repo 沒有「每 Dataset 的 Canonical／Shadow 屬性」；本文「接線」欄只據 `real_feed.py` 三個 reader（`_read_twii`、`_read_twii_kbar`、`_read_regime`）與 `holdings_vm` 分類 | FACT |
 | 授權 | 沒有任何 Dataset 已核授權：FinMind A 層部分核實、C 層（本專案已取得授權）未核；TWSE／TPEX／MOPS／CBC／Yahoo 未核；data.gov.tw A 層部分、B／C 未核；FRED 不在 LIC 表內。`DG-LIC` HOLD，AI 不下結論 | INHERITED（LIC §2） |
-| 驗收測試 | 本表引用的 44 個測試函式皆存在；於 `042acbf5` 實跑：154 passed、2 deselected（`ui2_browser` 道，`pytest.ini` 預設 `-m "not slow and not ui2_browser"` 不跑） | FACT（本次執行） |
+| 資料語意對映 | Digest `DataStatus` 六值與 UI2 `FieldState` 五值**無核准對映**；UI2 資料語意恰五態（DEC-124） | FACT；`docs/BACKLOG.md` `FUI-FOUR-STATE-MAP`（不在本文新增對映規則） |
+| 文件守衛釘住舊標題 | `tests/test_ui2_active_contract_docs.py` 仍釘住 Active Contract 的舊標題（`## §2 四頁正式 Human UI`、`## §5 👤 我的 → 資料健康度` 等）；改標題會令守衛紅，須客戶裁示；與 R7／Active Contract 取代工作同步處理 | FACT；`docs/BACKLOG.md` `NUI2-TESTS-PENDING-UI-CORRECTION` |
+| 驗收測試 | 本表引用的 43 個具名測試函式皆存在；於 `042acbf5` 實跑：153 passed、2 deselected（`ui2_browser` 道，`pytest.ini` 預設 `-m "not slow and not ui2_browser"` 不跑） | FACT（本次執行） |
 
 ## 1. 五頁總表
 
-| 頁 | page_id | view（`src/ui2/views/`） | 現行規格依據 | 欄位／能力索引 | 核准 DEC（`docs/DECISIONS.md`） |
-|---|---|---|---|---|---|
-| 📊 市場 | `p4_market` | `market.py` | R7 §2；Active Contract；`PHASE4_MARKET_PAGE_WIREFRAME_2026-10-30`；`NEWUI2_MARKET_TWII_CHART_WIRING_VISUAL_SPEC_2026-11-09`；MKT | AUD §2.1 M-01～M-23；CAPMAP MK-01～25 | DEC-117、DEC-133、DEC-156、DEC-157；資金籌碼僅草案，`I1144-WIRING-GATE` HOLD |
-| 🎯 標的 | `p4_target` | `target.py` | R7 §2；`PHASE5_TARGET_PAGE_WIREFRAME_2026-10-31`；`NEWUI2_TARGET_READONLY_CONTRACT_AUDIT_2026-11-09` | AUD §2.2 T-01～T-14；CAPMAP TG-01～31 | DEC-121（雙模式）；資料接線皆 HOLD |
-| 💼 持有 | `p4_hold` | `hold.py`（不呼叫 `render_cards`）、`_holdings_controls.py` | R7 §2、§5；`NEWUI2_HOLD_READONLY_CONTRACT_AUDIT_2026-11-09` | AUD §2.3 H-01～H-09；CAPMAP HD-01～16 | DEC-141（版面／空槽）；真持股／登入／Sheet 未授權 |
-| 👤 我的 | `p4_me` | `me.py` | R7 §2 | AUD §2.4 U-01～U-07；CAPMAP ME-01～14 | DEC-083；真 OAuth／Sheet 未授權（`NUI2-ME-ACCOUNT-REAL-GATE`、`NUI2-AUTH-CONTRACT-GATE`） |
-| 🗂 資料與設定 | `p4_data` | `data.py` | R7 §2、§3；`NEWUI2_DATA_FRESHNESS_OVERVIEW_IMPLEMENTATION_DECISION_SHEET_2026-11-13`；`NEWUI2_P6_DATA_HEALTH_TEXT_WIREFRAME_2026-11-04` | AUD §2.5 D-01、D-02；CAPMAP DT-01～06 | DEC-142、DEC-146、DEC-177（允許最小實作但不解除 Gate） |
-| 跨頁 | — | `src/ui2/shell/app.py` | Active Contract；`NEWUI2_TOP_FIVE_APPROVED_VISUAL_AND_SAFETY_GATE_2026-11-07`；`docs/governance/UI_VISUAL_FIDELITY_GATE.md` | CAPMAP SY-01～08；AUD §7 | DEC-124（資料語意恰五態）、DEC-146 |
+| 頁 | page_id | view（`src/ui2/views/`） | 現行規格依據 | 歷史／證據（僅供追溯，非依據） | 欄位／能力索引 | 核准 DEC（`docs/DECISIONS.md`） |
+|---|---|---|---|---|---|---|
+| 📊 市場 | `p4_market` | `market.py` | R7 §2；Active Contract | `PHASE4_MARKET_PAGE_WIREFRAME_2026-10-30`；`NEWUI2_MARKET_TWII_CHART_WIRING_VISUAL_SPEC_2026-11-09`；MKT | AUD §2.1 M-01～M-23；CAPMAP MK-01～25 | DEC-117、DEC-133、DEC-156、DEC-157；資金籌碼僅草案，`I1144-WIRING-GATE` HOLD |
+| 🎯 標的 | `p4_target` | `target.py` | R7 §2；Active Contract | `PHASE5_TARGET_PAGE_WIREFRAME_2026-10-31`；`NEWUI2_TARGET_READONLY_CONTRACT_AUDIT_2026-11-09` | AUD §2.2 T-01～T-14；CAPMAP TG-01～31 | DEC-121（雙模式）；資料接線皆 HOLD |
+| 💼 持有 | `p4_hold` | `hold.py`（不呼叫 `render_cards`）、`_holdings_controls.py` | R7 §2、§5；Active Contract | `NEWUI2_HOLD_READONLY_CONTRACT_AUDIT_2026-11-09` | AUD §2.3 H-01～H-09；CAPMAP HD-01～16 | DEC-141（版面／空槽）；真持股／登入／Sheet 未授權 |
+| 👤 我的 | `p4_me` | `me.py` | R7 §2；Active Contract | — | AUD §2.4 U-01～U-07；CAPMAP ME-01～14 | DEC-083；真 OAuth／Sheet 未授權（`NUI2-ME-ACCOUNT-REAL-GATE`、`NUI2-AUTH-CONTRACT-GATE`） |
+| 🗂 資料與設定 | `p4_data` | `data.py` | R7 §2、§3；Active Contract | `NEWUI2_DATA_FRESHNESS_OVERVIEW_IMPLEMENTATION_DECISION_SHEET_2026-11-13`；`NEWUI2_P6_DATA_HEALTH_TEXT_WIREFRAME_2026-11-04` | AUD §2.5 D-01、D-02；CAPMAP DT-01～06 | DEC-142、DEC-146、DEC-177（允許最小實作但不解除 Gate） |
+| 跨頁 | — | `src/ui2/shell/app.py` | R7 §2；Active Contract；`NEWUI2_TOP_FIVE_APPROVED_VISUAL_AND_SAFETY_GATE_2026-11-07`；`docs/governance/UI_VISUAL_FIDELITY_GATE.md` | — | CAPMAP SY-01～08；AUD §7 | DEC-124（資料語意恰五態）、DEC-146 |
 
 ## 2. 資料接線現況（FACT，讀 `real_canonical` 與 `real_feed`）
 
@@ -49,7 +51,7 @@
 
 ## 3. 功能與驗收矩陣
 
-**完成層級定義**：**已接線（Real，唯讀）**＝經 `real_feed` 讀真資料，仍是 Preview，非 production default；**未提供**＝畫面為 `⬜ 尚未提供` 或固定占位；**守衛**＝契約或結構測試。**Production 完成欄位數＝0**：`app.py` 預設路由尚未切換（見 §0；`NUI2-CUTOVER` open）。
+**完成層級定義**：**已接線（Real，唯讀）**＝經 `real_feed` 讀真資料，仍是 Preview，非 production default；**未提供**＝畫面為 `⬜ 尚未提供` 或固定占位；**守衛**＝契約或結構測試。**已驗收＝無**：本表「驗收測試」欄僅為守衛／單元層證據；非作者 QA、客戶驗收、真機／Cloud 皆 NV（見 §5），不得據此宣稱已驗收。**Production 完成欄位數＝0**：`app.py` 預設路由尚未切換（見 §0；`NUI2-CUTOVER` open）。
 
 | # | 頁 | 功能（→AUD／CAPMAP） | 驗收測試（`tests/` 內 檔::符號；本次執行通過） | 完成層級 |
 |---|---|---|---|---|
@@ -75,6 +77,8 @@
 | F20 | 跨頁 | 正式 app 不引用 UI2 | `test_ui2_registration_and_boot.py::test_production_app_does_not_reference_ui2` | 守衛（Production＝0） |
 | F21 | 跨頁 | Real 軸只放行已接線欄位 →SY-07 | `test_ui2_real_feed.py::test_only_wired_fields_carry_data_across_injected_combinations`（`WIRED_PATHS`）；`test_ui2_guards.py::G2F_IMPORT_ALLOWLIST`（allowlist 變更須客戶另裁） | 守衛 |
 | F22 | 跨頁 | 版面／viewport／真瀏覽器 →SY-08 | `test_ui2_batch2.py::test_real_browser_viewport_acceptance`；`tests/ui2_viewport/measure_viewport.py`＋`docs/vnext/newui2_batch{2,3,3b}/viewport_measurements*.json`；`test_ui2_drawer_browser.py`、`test_ui2_drawer_js_guard.py` | 量測證據依 DEC-137；真機／Safari／Cloud NV |
+| F23 | 跨頁 | 主題網址白名單（theme∈light／dark，僅外觀） | `test_ui2_theme_url.py`；狀態與範圍見 `docs/BACKLOG.md` `R7-THEME-URL-1422` | 守衛（狀態以 BACKLOG 為準） |
+| F24 | 跨頁 | 跨頁返回四個具名 session 鍵 | `test_ui2_r7_return_filter.py`；狀態與範圍見 `docs/BACKLOG.md` `R7-RETURN-KEYS-1426` | 守衛（狀態以 BACKLOG 為準） |
 
 ## 4. 缺口與阻擋（只引 ID，不解除）
 
@@ -87,6 +91,7 @@
 | 💼 資料路徑 | AUD H-01～H-09 | `NUI2-ME-ACCOUNT-REAL-GATE`、`NUI2-AUTH-CONTRACT-GATE`、`RC-VISIBILITY` |
 | 👤 真登入／Sheet／Rule Registry | AUD U-01～U-07 | `NUI2-AUTH-CONTRACT-GATE`、`FUI-STAGE-F` |
 | 🗂 帶真值的新鮮度總覽 | AUD D-01／D-02 | DEC-177 Q1～Q7（`DEC177-FRESHNESS-IMPL-DECISION-SHEET`）；`G2F_IMPORT_ALLOWLIST`／`WIRED_PATHS` 變更須客戶另裁 |
+| R7 四軸（取得完整度／正確性／新鮮度／分析完整度）producer 不存在 | R7 §3 | `R7-4AX-PRODUCER-GATE`、`R7-4AX-PG-A`、`R7-4AX-PG-B`、`R7-4AX-PG-C`（未實作） |
 | Cutover | `docs/vnext/NEWUI2_MIGRATION_CUTOVER_CONTRACT_2026-11-02.md` §1.1／§1.2；RUNBOOK | `NUI2-CUTOVER`、`NUI2-REMOVAL-GATE` |
 | Real 軸真瀏覽器量測、真機 | AUD §7.4 | `NUI2-ACC-REAL-DEVICE`、`NUI2-PREVIEW-CLOUD-STATE-FILES` |
 
