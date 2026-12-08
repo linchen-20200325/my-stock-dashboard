@@ -1386,6 +1386,7 @@ AI 總管不寫死硬編碼目錄，但必須嚴格遵循 「依題目動態歸�
 | 第 22 節（Proactive Conversation Handoff）；第 33 節（預防性交接制度）；16.8（交接優先順序） | 第 36.11 節與第 32 節；第 36.11 節與第 32 節；15.3 第 3 點 |
 | 31.1（DEC-140 特例，已被 DEC-147 取代） | 已廢止，無現行落點；現行分工見 31.2 |
 | 35.2（專案 AI O）／35.3（Hard Output Gate 索引） | 第 36.4 節／第 3 節 |
+| Active Presentation Contract §13（R6 取代式整併；已刪節） | R7 §2（`docs/vnext/NEWUI2_CURRENT_TARGET_R7_2026-12-07.md`）＋Active Contract §14（視覺核准條款）；子項：§13.1 #3 → Active Contract §14 ②；§13.1 第 6 列（資料健康度落點）→ R7 §2＋Active Contract §5；§13.4（實作與守衛提示）→ Active Contract §12 第 5 點 |
 
 ### 38.8 F 判定有效結論
 
