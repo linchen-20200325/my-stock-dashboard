@@ -278,6 +278,10 @@ def _rel(file_path) -> str:
 def mm_revert_for(file_path, code: str) -> str:
     """給模組 `__file__`（或 repo 相對路徑）與原始碼，換回 W-DATA-MACROMICRO-FAILCLOSED 之前的寫法（無 pair 則原樣；只套一次）。"""
     rel = _rel(file_path)
+    # 📌 W-TWII-CORRUPT-A（2026-12；有意識的接鏈，⛔ 不是漏改）：最新的那一批（TWII 壞檔狀態 read_status）先換回
+    #   （`twii_corrupt_revert_for` 只套一次；⛔ 不動本表與 MM_BASE_SHA）。
+    from tests.test_twii_corrupt_revert_chain import twii_corrupt_revert_for
+    code = twii_corrupt_revert_for(rel, code)
     pairs = MM_REVERT_PAIRS.get(rel, ())
     if not pairs:
         return code

@@ -218,6 +218,19 @@ def env(monkeypatch, tmp_path):
 def test_g3_bad_parquet_shapes_degrade_to_missing_not_ok_not_red(env, kind):
     env.write(_bad_frame(kind))
     snap = env.snapshot()
+    if kind == "string_close":
+        # DEC-241（客戶裁示方案 A，#1199 c7527759854；B 類守衛，依客戶裁示變更，非放寬）：close 轉型失敗＝「結構錯誤」→ 紅。
+        # 原期望（本參數）：ok=False／failed=False／灰 Missing；新期望：failed=True／error_type=ParquetCorrupt／卡片 unavailable，
+        # 且仍不得外洩任何數值／candle。zero_rows、all_nan_close 兩參數維持原期望（灰）不動。
+        assert snap.twii is not None and snap.twii.ok is False and snap.twii.failed is True
+        assert snap.twii.error_type == "ParquetCorrupt" and snap.twii.close == () and snap.twii.as_of is None
+        card = RC.twii_card_spec(snap)
+        assert card["value"] is None and card["as_of"] is None and card.get("state") == "unavailable"
+        assert "22,00" not in repr(get_real_page_vm(P4_MARKET, snap)) and "22000" not in repr(get_real_page_vm(P4_MARKET, snap))
+        kb = RC.kbar_chart_spec(snap)
+        assert kb["candles"] == [] and kb["field"].get("state") == "unavailable"
+        assert DP.counts_from_states(RC.freshness_states(snap)).in_rule == 0
+        return
     # L3→feed：事實是「讀不到」（ok=False），不是「讀取例外」（failed=False，⛔ 紅）、不是帶值
     assert snap.twii is not None and snap.twii.ok is False and snap.twii.failed is False
     assert snap.twii.close == () and snap.twii.as_of is None

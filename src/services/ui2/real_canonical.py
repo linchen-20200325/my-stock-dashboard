@@ -237,7 +237,7 @@ class TwiiKbarFact:
     def from_view(cls, v: Any, *, error_type: str = "") -> "TwiiKbarFact":
         """service 回傳值（`TwiiTrendView`，鴨子型別；本檔不 import L3 service）→ 事實。只複製、⛔ 修補。"""
         return cls(
-            ok=bool(v.ok), failed=bool(v.failed), error_type=error_type, ohlc_ok=v.ohlc_ok,
+            ok=bool(v.ok), failed=bool(v.failed or v.read_corrupt), error_type=error_type, ohlc_ok=v.ohlc_ok,
             ohlc_reason=str(v.ohlc_error or ""), xs=tuple(v.xs), opens=tuple(v.open), highs=tuple(v.high),
             lows=tuple(v.low), closes=tuple(v.close), as_of=v.as_of, is_stale=v.is_stale, age_days=v.age_days,
             stale_reason=str(v.stale_reason or ""), upstream_state=v.upstream_state,
