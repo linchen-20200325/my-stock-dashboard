@@ -135,7 +135,7 @@ OneBrain summary
 
 ## §3 頁面線框（指向）
 
-線框檔＝`docs/vnext/NEWUI2_WIREFRAMES_2026-11-02.md`（現行版面條文檔，五頁；與 #1485 全文取代版同步，⛔ 以舊稱「四頁歷史線框」或雙版並讀）：只保留仍有效的版面條文（頁內內容順序、CTA 位置、W-1～W-11、第一屏四問、狀態矩陣含「資料與設定」🗂 列、§9 Q3 條件）。五頁版型以 R7 §2＋Active Presentation Contract 為準；「資料與設定」整頁線框未核准，未核線框範圍照原 Gate，⛔ 把歷史錨點當施工規格。線框核准前 ⛔ 寫 UI2 頁面 code（草稿先行，現行規則見 `PROJECT_RULES.md` 第 38 節）。每頁先手機 390×844、再桌機 1440×900；標的雙模式；冷啟動／Missing／Stale／Unavailable／Not evaluated 態。
+線框檔＝`docs/vnext/NEWUI2_WIREFRAMES_2026-11-02.md`（現行版面條文檔，五頁；⛔ 以舊稱「四頁歷史線框」或雙版並讀）：只保留仍有效的版面條文（頁內內容順序、CTA 位置、W-1～W-11、第一屏四問、狀態矩陣含「資料與設定」🗂 列、§9 Q3 條件）。五頁版型以 R7 §2＋Active Presentation Contract 為準；「資料與設定」整頁線框未核准，未核線框範圍照原 Gate，⛔ 把歷史錨點當施工規格。線框核准前 ⛔ 寫 UI2 頁面 code（草稿先行，現行規則見 `PROJECT_RULES.md` 第 38 節）。每頁先手機 390×844、再桌機 1440×900；標的雙模式；冷啟動／Missing／Stale／Unavailable／Not evaluated 態。
 
 ---
 
