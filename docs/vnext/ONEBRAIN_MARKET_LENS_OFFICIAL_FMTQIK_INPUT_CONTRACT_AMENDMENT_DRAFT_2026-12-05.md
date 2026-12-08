@@ -84,7 +84,7 @@
 
 **待裁示 C-1（語意歸類）**：「檔案不存在」依 `text.py` 語意可歸 Missing（`TEXT_MISSING_NOT_FETCHED`「⬜ 資料未取得」:13）或 Unable to Determine（`TEXT_RISK_CAP_UNDETERMINABLE` :38；DEC-124 區分兩者，`text.py` :75-88 允許字樣表）。本草稿依任務指示用「⬜ 無法判定」；改用「資料未取得」＝文案裁示（Copy Gate）。`invalid`（資料壞）是否改紅（`TEXT_UNAVAILABLE`）＝NV；**RECOMMENDATION**：與 `missing` 同為灰，因 Lens 現行只在「位階讀取例外」用紅（`market_lens.py:211-213`），而重驗失敗是「資料不可用於判斷」不是「系統當機」。
 
-**Level 2 能否成立的條件（INFERENCE，依規格第六章 `UI2_ONEBRAIN_FULL_PRODUCT_SPEC_V1_0_2026-11-23.md:69-71` 與契約 §3(1)「不造第二判定」）**
+**Level 2 能否成立的條件（INFERENCE，依規格第六章 `UI2_ONEBRAIN_FULL_PRODUCT_SPEC_V1_0_2026-11-23.md` 第六章「Level 2／Level 1／Level 0」條目 與契約 §3(1)「不造第二判定」）**
 - FMTQIK 是**事實**，不是規則結果；它單獨為 ok＋fresh，**不足以**讓 Lens 升到 Level 2。Level 2＝「所有原正式必要條件成立並揭露日期來源」＝現行 §5 的路徑（位階已載入＋合法位階資料日＋明確未過期，`market_lens.py:229-245`）。
 - 位階資料日／新鮮度要由 SG-10 另案決定（決策單 §3 候選 A–E，**不是**由 FMTQIK 供應）。
 - 規格第六章把「核心價格證據有效、輔助證據不足」描述成 Level 1，而 Lens 的 Level 1 仍受 #1275 DEC Gate 擋（`LEVEL_1_HOLD`，`market_lens.py:45-47`）→ 即使 FMTQIK 有效，位階缺值時仍停在 Level 0。
