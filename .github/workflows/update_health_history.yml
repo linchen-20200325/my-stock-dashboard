@@ -20,7 +20,7 @@ on:
   # 由 script 自己定義為 exit 0 不寫檔),所以停排程而非刪 workflow。
   #
   # 要重新啟用:把代碼填進 data_cache/health_watchlist.json 的 stocks,再把下面
-  # 兩行取消註解即可(原時段 = 工作日 UTC 09:30 = TW 17:30 盤後,CLAUDE.md §4.5)。
+  # 兩行取消註解即可(原時段 = 工作日 UTC 09:30 = TW 17:30 盤後,PROJECT_RULES.md 第 40 節 §4.5)。
   # ⚠️ 恢復時請順手改分鐘數:原本 '30 9' 與 update_sector_flow.yml 完全同一分鐘,
   #    兩支都對同一分支裸 git push,撞上就是 non-fast-forward 失敗
   #    (docs/audit-2026-08/REFACTOR_PROPOSAL.md N-11 已點名)。

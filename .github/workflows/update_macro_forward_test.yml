@@ -29,7 +29,7 @@ on:
         default: ''
   schedule:
     # UTC 09:40 = TW 17:40,週一~週五。
-    # 17:40 是刻意的:TWSE 三大法人約 14:30 才齊(CLAUDE.md §2.3),
+    # 17:40 是刻意的:TWSE 三大法人約 14:30 才齊(PROJECT_RULES.md 第 40 節 §2.3),
     # Yahoo EOD 更晚;太早跑會系統性記到「資料還沒到」的缺腿狀態。
     - cron: '40 9 * * 1-5'
 

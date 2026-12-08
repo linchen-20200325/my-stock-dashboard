@@ -4,7 +4,7 @@ name: "每日持股續抱/換股推播（LINE / Telegram）"
 #
 # cron "30 22 * * 0-4" = UTC 週日~週四 22:30 = **TW 週一~週五 06:30**（開盤前 2.5 小時）。
 # ⚠️ 台灣是 UTC+8,換算跨過午夜 → **星期欄必須跟著往前挪一天**（1-5 → 0-4）。
-#    只改時不改星期的話,週一那班會落到台灣週二、週五那班整個消失（CLAUDE.md §4.5）。
+#    只改時不改星期的話,週一那班會落到台灣週二、週五那班整個消失（PROJECT_RULES.md 第 40 節 §4.5）。
 #
 # 為什麼從 TW 17:15 搬到 06:30（user 2026-08-23 決定）:
 #   收盤後才告訴你「今天算出什麼」,當天已經來不及做任何事;搬到開盤前,同一批收盤
@@ -12,7 +12,7 @@ name: "每日持股續抱/換股推播（LINE / Telegram）"
 #   時點從當天傍晚移到隔天早上,而且那時 TWSE 資料一定齊。
 #   代價:週五收盤的結論要到週一早上才送達(週六不推)—— 但那也是你第一個能下單的時點。
 #
-# ⚠️ 排 Mon-Fri(台灣),未濾 TW 國定假日（無第三方 trading calendar,見 CLAUDE.md §4.5）。
+# ⚠️ 排 Mon-Fri(台灣),未濾 TW 國定假日（無第三方 trading calendar,見 PROJECT_RULES.md 第 40 節 §4.5）。
 #
 # 需要的 GitHub Secrets（Settings → Secrets and variables → Actions）:
 #   GCP_SERVICE_ACCOUNT_JSON — 整段 service account JSON;並把你的 Sheet 分享給其 client_email

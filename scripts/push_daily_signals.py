@@ -12,7 +12,7 @@ kevin801221/stock-strategies-only 啟發(每日收盤後把選股清單推到手
   - 推播 secret 缺 → send 端 raise → exit 1(cron 紅燈,不靜默)。
 
 ⚠️ 已知限制:cron 排 Mon-Fri,未濾 TW 國定假日(本專案無第三方 trading calendar,
-   見 CLAUDE.md §4.5);假日會推一份「資料日期未更新」的清單(訊息帶 as_of 可辨識)。
+   見 PROJECT_RULES.md 第 40 節 §4.5);假日會推一份「資料日期未更新」的清單(訊息帶 as_of 可辨識)。
 
 用法:
   python scripts/push_daily_signals.py                    # 全 5 因子、前 10 名
