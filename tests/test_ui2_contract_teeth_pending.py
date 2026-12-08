@@ -6,7 +6,7 @@
      * UI 還沒改 → 預期失敗（xfail）；
      * UI 一修好（XPASS）→ strict 使本測試**轉紅**，逼修的人**移除 xfail 標記**，之後它就是永久防復活守衛。
      * ⛔ 這裡只放「新 contract」的斷言；**不得**把任何現有資料／語意安全測試改成 xfail／skip。
-reason 內的 P# 對應 docs/BACKLOG.md §5.1.26 批次表。
+reason 內的 P# 對應 docs/BACKLOG.md NUI2-TESTS-PENDING-UI-CORRECTION。
 
 📌 P2（2026-11-04；客戶 (19)；DEC-133）：`T_new_6` 已於 UI 真正修好（台股 Primary 空槽＋SPEC 行）後移除 xfail（畢業，見 `GRADUATED_TEETH`）。
 

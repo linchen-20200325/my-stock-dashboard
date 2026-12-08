@@ -11,7 +11,7 @@
             這些測試**照常執行、不得 xfail／skip**）。
 
 ⛔ 本檔不碰任何 `src/`、不改任何既有測試的斷言；純讀 docs。
-⛔ 本檔不是「UI 已改好」的證明——現行 Preview 仍有舊 L2／L3（implementation deviation，BACKLOG §5.1.26）。
+⛔ 本檔不是「UI 已改好」的證明——現行 Preview 仍有舊 L2／L3（implementation deviation，BACKLOG NUI2-TESTS-PENDING-UI-CORRECTION）。
 """
 from __future__ import annotations
 
@@ -370,7 +370,7 @@ def test_project_rules_old_text_not_deleted():
 
 # ---------------------------------------------------------------- (v) 待更新測試登記
 # DEC-129：真正「強制舊 presentation」的斷言（pointer 指向 L2、Preview 控制 expander 標題、①～④ 題號可見、
-# 緊接 L1 必為卡片）**已在本批移除／改寫**（見 docs/BACKLOG.md §5.1.26「已改／移除的舊測試」）。
+# 緊接 L1 必為卡片）**已在本批移除／改寫**（見 docs/BACKLOG.md NUI2-TESTS-PENDING-UI-CORRECTION「已改／移除的舊測試」）。
 # 下列是**仍存活、但綁定目前 UI 位置／操作方式**的測試或 helper（資料／語意斷言仍有效；UI 批移動內容或控制時須同步改）：
 #   位階說明目前在 📊 VM 的 `why` section（location-bound）、以及經 Preview 控制 selectbox 切場景／帳戶的 AppTest。
 #   * 待 UI 批更新；更新後須同步移除登記（本檔的存在斷言會在改名／刪除時提醒）。
@@ -399,7 +399,7 @@ def test_pending_ui_correction_registry_entries_exist_and_are_not_hidden(rel, na
     fns = _function_nodes(rel)
     assert name in fns, (
         f"{rel}::{name} 不存在——若已隨 UI correction 批更新／改名，請同步移除 PENDING_UI_CORRECTION_TESTS 登記"
-        f"與 docs/BACKLOG.md §5.1.26「測試改動清單」")
+        f"與 docs/BACKLOG.md NUI2-TESTS-PENDING-UI-CORRECTION")
     # ⛔ 不得用 xfail／skip 隱藏
     for dec in fns[name].decorator_list:
         src = ast.unparse(dec)
@@ -407,10 +407,10 @@ def test_pending_ui_correction_registry_entries_exist_and_are_not_hidden(rel, na
 
 
 def test_pending_registry_matches_backlog_test_change_list():
-    b = _read("docs/BACKLOG.md")
-    sec = b[b.index("### 5.1.26 "):]
+    row = _open_row("NUI2-TESTS-PENDING-UI-CORRECTION")
+    assert _status(row) == "OPEN" and "PENDING_UI_CORRECTION_TESTS" in row
     for rel, name in PENDING_UI_CORRECTION_TESTS:
-        assert name in sec or Path(rel).name in sec, (rel, name)
+        assert name in row, (rel, name)      # 逐名比對
 
 
 def test_no_pending_test_is_hidden_by_module_level_skip_or_xfail():
@@ -647,6 +647,34 @@ def _dec130_fence() -> str:
     return d[a:d.index("\n```", a)]
 
 
+_BACKLOG_INDEX_HEAD = "## 已完成事項驗收索引"
+
+
+def _backlog_parts() -> tuple[str, str]:
+    """BACKLOG（客戶 R18：只留未結條目＋驗收索引）→ (未結區, 驗收索引區)。"""
+    b = _read("docs/BACKLOG.md")
+    i = b.index(_BACKLOG_INDEX_HEAD)
+    return b[:i], b[i:]
+
+
+def _open_row(item_id: str) -> str:
+    op, _ = _backlog_parts()
+    rows = [ln for ln in op.splitlines() if ln.startswith(f"| **{item_id}** |")]
+    assert len(rows) == 1, (item_id, len(rows))
+    return rows[0]
+
+
+def _status(row: str) -> str:
+    return [c.strip() for c in row.strip().strip("|").split("|")][1]
+
+
+def _index_row(item_id: str) -> str:
+    _, idx = _backlog_parts()
+    rows = [ln for ln in idx.splitlines() if ln.startswith(f"| {item_id} |")]
+    assert len(rows) == 1, (item_id, len(rows))      # 重複列＝互相矛盾的風險，一律不允許
+    return rows[0]
+
+
 def _strip_struck(text: str) -> str:
     """刪除線 `~~…~~` 內是「保留的舊字」，不算現行用法。"""
     return re.sub(r"~~.*?~~", "", text, flags=re.S)
@@ -706,23 +734,22 @@ def test_project_rules_section_30_and_backlog_batch_table_treat_abc_as_active():
     for must in ("DEC-130", "`⬜ 尚未接線` 不是 Data State", "同一列同時需要兩者時**必須拆成不同欄位**",
                  "不能被當成登入證據", "預設收合、不搶主 UI"):
         assert must in sec, must
-    b = _read("docs/BACKLOG.md")
-    sec = b[b.index("### 5.1.26 "):b.index("#### 📌 DEC-130（客戶 2026-11-03 (15)）落盤補記")]
-    assert _PROV_ABC.findall(_strip_struck(sec)) == [], _PROV_ABC.findall(_strip_struck(sec))
-    p6 = next(ln for ln in sec.split("\n") if ln.startswith("| **P6**"))
-    assert "兩軸欄位分離" in p6 and "狀態(Data State)" in p6 and "接線(Capability)" in p6
-    # 資料健康度欄位表：Data State 與 Capability 分欄
-    assert "`狀態(Data State)`（Level 1）" in sec and "`接線(Capability)`（Level 1；**獨立欄位，DEC-130**）" in sec
-    # 結案的 CONFIRM 項不得再是 open
+    op, idx = _backlog_parts()
+    assert _PROV_ABC.findall(op + idx) == [], _PROV_ABC.findall(op + idx)
+    gaps = _open_row("NUI2-DATA-HEALTH-FIELD-GAPS")
+    assert "狀態(Data State)" in gaps and "接線(Capability)" in gaps
+    assert "兩軸欄位分離" in gaps and "DEC-130" in gaps
     for item in ("NUI2-DATA-HEALTH-SYMBOLS-CONFIRM", "NUI2-AUDIT-SURFACE-CONFIRM"):
-        row = next(ln for ln in sec.split("\n") if item in ln and ln.startswith("|"))
-        assert "closed by DEC-130" in row or "closed（DEC-130）" in row, item
+        assert f"**{item}**" not in op, item                  # 不得回到未結區
+        assert "DEC-130" in _index_row(item), item
+    assert "兩軸分離" in _index_row("NUI2-DATA-HEALTH-SYMBOLS-CONFIRM")
 
 
 def test_independent_audit_item_is_kept_and_not_claimed_done():
-    b = _read("docs/BACKLOG.md")
-    row = next(ln for ln in b.split("\n") if ln.startswith("| **NUI2-ACTIVE-CONTRACT-INDEPENDENT-AUDIT**"))
-    assert "| open |" in row and "closed" not in row
+    row = _open_row("NUI2-ACTIVE-CONTRACT-INDEPENDENT-AUDIT")
+    assert _status(row) == "OPEN" and "closed" not in row.lower()
+    _, idx = _backlog_parts()
+    assert "NUI2-ACTIVE-CONTRACT-INDEPENDENT-AUDIT" not in idx      # 驗收索引不得把它列為已完成
 
 
 _MAPPING_ROWS = (
@@ -806,9 +833,10 @@ def test_dec131_records_a2_t_new_1b_error_and_transition_limit():
 
 
 def test_p3_closure_is_recorded_in_backlog_and_active_contract():
-    b = _read("docs/BACKLOG.md")
-    assert "NUI2-PLAN1007-P3-T1B-TENSION" in b and "closed（DEC-131）" in b
-    assert "#### 📌 P3 完成補記" in b
+    op, _ = _backlog_parts()
+    assert "NUI2-PLAN1007-P3-T1B-TENSION" not in op
+    row = _index_row("NUI2-PLAN1007-P3-T1B-TENSION")
+    assert "closed（DEC-131）" in row and "test_ui2_p3_evidence_preservation" in row
     c = _read(ACTIVE_REL)
     assert "T_new_1b 驗收對象" in c and "過渡期限制（P3）" in c
 
@@ -864,11 +892,10 @@ def test_dec132_fence_has_customer_text_and_records_both_rulings():
 
 
 def test_fresh_sysinfo_is_recorded_as_customer_ruling_not_overridable_reading():
-    b = _read("docs/BACKLOG.md")
-    row = next(l for l in b.splitlines() if l.startswith("| **NUI2-P3-FRESH-SYSINFO-HIDDEN**"))
-    assert "DEC-132" in row and "客戶裁示" in row and "維持不在四頁一般 Human UI" in row
-    assert "~~**實作組讀法，可由總管／客戶推翻**~~" in row          # 原文刪除線保留，不刪
-    full = next(l for l in b.splitlines() if l.startswith("| **NUI2-P3-FULL-TABLE-HIDDEN**"))
+    row = _index_row("NUI2-P3-FRESH-SYSINFO-HIDDEN")
+    assert "DEC-132" in row and "客戶裁示" in row and "維持不在一般 Human UI" in row and "不得刪 VM" in row
+    assert "實作組讀法" not in row and "可由總管／客戶推翻" not in row
+    full = _open_row("NUI2-P3-FULL-TABLE-HIDDEN")
     assert "DEC-132" in full and "設計候選" in full and "不是核准功能" in full
     c = _read(ACTIVE_REL)
     assert "DEC-132" in c and "設計候選" in c and "不是核准功能" in c
@@ -890,18 +917,20 @@ def test_p2_text_wireframe_exists_declares_pending_acceptance_and_has_sections_a
 
 
 def test_dec132_is_wired_into_backlog_state_handoff_and_checklist():
-    assert "DEC-132 落盤與 P2" in _read("docs/BACKLOG.md")
+    assert "DEC-132" in _index_row("NUI2-P3-FRESH-SYSINFO-HIDDEN")
     assert "## 63. DEC-132" in _state_chain()
     h = _handoff_chain()   # DEC-173 Q1：原 _read("docs/HANDOFF.md")；錨點已搬入歷史分冊
     tail = h[h.rindex("Safe Handoff（2026-11-04 DEC-132"):]
     assert "客戶驗收 P2 文字線框" in tail and "驗收通過前不得實作" in tail and "設計候選" in tail
     assert "## §20 DEC-128／DEC-130／DEC-132" in _read(AUDIT_DOC)
-    b = _read("docs/BACKLOG.md")
-    row = next(l for l in b.splitlines() if l.startswith("| **NUI2-ACTIVE-CONTRACT-VS-WIREFRAME-RISK-ORDER**"))
-    assert "已判定" in row and "~~open~~" in row
-    # Digest 缺口維持 open（不得被本批結案）
-    dg = next(l for l in b.splitlines() if l.startswith("| **NUI2-P3-DIGEST-CLOSURE-STATIC-ONLY**"))
-    assert "open（未驗）" in dg
+    op, _ = _backlog_parts()
+    assert "NUI2-ACTIVE-CONTRACT-VS-WIREFRAME-RISK-ORDER" not in op
+    r = _index_row("NUI2-ACTIVE-CONTRACT-VS-WIREFRAME-RISK-ORDER")
+    assert "已判定" in r and "DEC-133" in r
+    # Digest 缺口維持未結（不得被本批結案）
+    dg = _open_row("NUI2-EVIDENCE-COVERAGE-PREFLIGHT")
+    assert _status(dg) == "OPEN" and "未驗" in dg and "DEC-132" in dg
+    assert "AST 靜態" in dg and "動態 import" in dg and "不得宣稱 OneBrain 可讀完整資料" in dg
 
 
 def test_no_document_claims_onebrain_can_read_complete_data():
@@ -946,10 +975,9 @@ def test_dec133_fence_has_customer_text_and_records_rulings():
 
 
 def test_dec133_is_wired_into_backlog_state_handoff_checklist_and_contract():
-    b = _read("docs/BACKLOG.md")
-    assert "P2 完成補記" in b and "DEC-133" in b
-    row = next(l for l in b.splitlines() if l.startswith("| **NUI2-ACTIVE-CONTRACT-VS-WIREFRAME-RISK-ORDER**"))
-    assert "客戶已確認（DEC-133" in row and "~~open~~" in row                      # 原刪除線保留、新增客戶確認
+    assert "DEC-133" in _index_row("UI correction P2")
+    r = _index_row("NUI2-ACTIVE-CONTRACT-VS-WIREFRAME-RISK-ORDER")
+    assert "DEC-133" in r and "客戶已確認" in r
     assert "## 64. New UI2 UI Correction P2" in _state_chain()
     h = _handoff_chain()   # DEC-173 Q1：原 _read("docs/HANDOFF.md")；錨點已搬入歷史分冊
     tail = h[h.rindex("Safe Handoff（2026-11-04 DEC-133"):]
@@ -968,9 +996,12 @@ def test_dec133_is_wired_into_backlog_state_handoff_checklist_and_contract():
 
 def test_p2_text_is_honest_about_latest_close_reference():
     """DEC-133 §三：本批新增文件不得宣稱主圖已有歷史資料／OneBrain 可讀完整資料（反向守衛）。"""
-    for sec in (_dec133(), _read("docs/BACKLOG.md").split("#### 📌 P2 完成補記")[-1]):
+    op, idx = _backlog_parts()
+    p2 = _index_row("UI correction P2")
+    for sec in (_dec133(), p2, op + idx):
         for bad in ("主圖已有歷史資料已", "OneBrain 可讀完整資料已", "evidence 已在 Digest", "Digest 已涵蓋"):
             assert bad not in sec, bad
+    for sec in (_dec133(), p2):
         assert "最新收盤參考" in sec
 
 

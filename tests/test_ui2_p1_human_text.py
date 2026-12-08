@@ -1,7 +1,7 @@
 """New UI2 UI Correction P1 —— 使用者畫面「無工程字樣／無可見題號／無重複標籤／預設道無 Preview 控制」守衛。
 
 出處：客戶 2026-11-03 (16) P1 第 2 項；Active Presentation Contract §6／§9／§11（題號與工程字樣 INFERENCE）、DEC-128／130；
-`docs/BACKLOG.md` §5.1.26 `T-new-2`。T_new_2 / T_new_5 / T_new_9 的最小斷言在 `test_ui2_contract_teeth_pending.py`；
+`docs/BACKLOG.md` 驗收索引 `T-new-2`。T_new_2 / T_new_5 / T_new_9 的最小斷言在 `test_ui2_contract_teeth_pending.py`；
 本檔是它們的完整版：**具名詞彙清單 × 四頁 × 各場景 × FAKE／Real**（排除開發面）。
 
 掃描對象＝使用者實際看到的文字：
