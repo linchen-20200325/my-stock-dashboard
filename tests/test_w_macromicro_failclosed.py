@@ -285,3 +285,65 @@ class TestSourceWording:
     def test_wording_files_do_not_list_it_as_source(self):
         for rel in ("src/ui/pages/health_inspector.py", "src/ui/tabs/macro/section_mid.py"):
             assert _NEEDLE not in (REPO / rel).read_text(encoding="utf-8").lower(), rel
+
+
+# ═══ E. 字樣守衛延伸：tab_edu＋#1518 改過的全部 src／shared／scripts 檔（G1 NIT：MACROMICRO-WORDING-GUARD-TABEDU）═══
+# 只看「字串常數」（可執行／會顯示的值）；註解與 docstring 的退役說明容許（它們說明移除原因，不是來源字樣）。
+import ast  # noqa: E402
+
+_WORDING_FILES = (
+    "src/ui/tabs/tab_edu.py",
+    "src/ui/pages/health_inspector.py",
+    "src/ui/tabs/macro/section_mid.py",
+    "src/data/core/data_registry.py",
+    "src/data/macro/macro_core.py",
+    "src/data/macro/macro_snapshot.py",
+    "src/compute/macro/macro_helpers.py",
+    "shared/lamp_direction_thresholds.py",
+    "scripts/probe_tw_sources.py",
+)
+
+
+def _string_literals_with_needle(source: str) -> list[str]:
+    """回傳非 docstring 的字串常數中含該站字樣者（小寫比對）。"""
+    tree = ast.parse(source)
+    doc_ids = set()
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            body = getattr(node, "body", None)
+            if body and isinstance(body[0], ast.Expr) and isinstance(getattr(body[0], "value", None), ast.Constant) \
+                    and isinstance(body[0].value.value, str):
+                doc_ids.add(id(body[0].value))
+    return [n.value for n in ast.walk(tree)
+            if isinstance(n, ast.Constant) and isinstance(n.value, str)
+            and id(n) not in doc_ids and _NEEDLE in n.value.lower()]
+
+
+class TestWordingGuardTabEdu:
+    def test_tab_edu_fallback_constant_has_no_source_name(self):
+        from src.ui.tabs import tab_edu
+        assert _NEEDLE not in tab_edu._US_MACRO_FALLBACK_TEXT.lower()
+        assert tab_edu._US_MACRO_FALLBACK_TEXT.strip(), "備援鏈字樣不得被清空"
+
+    def test_no_string_literal_names_it_in_changed_files(self):
+        bad = {rel: _string_literals_with_needle((REPO / rel).read_text(encoding="utf-8"))
+               for rel in _WORDING_FILES}
+        bad = {k: v for k, v in bad.items() if v}
+        assert bad == {}, f"字串常數仍把 MacroMicro 當來源字樣：{bad}"
+
+    # ── 突變負控：改回含該站字樣必紅；註解／docstring 不誤報 ──
+    def test_mutation_literal_is_caught(self):
+        dirty = "_US_MACRO_FALLBACK_TEXT = 'FRED → DBnomics → ISM 官網 → " + "Macro" + "Micro'\n"
+        assert _string_literals_with_needle(dirty)
+        assert _string_literals_with_needle(dirty.replace("Macro" + "Micro", "").lower()) == []
+
+    def test_mutation_real_constant_swapped_back_turns_red(self, monkeypatch):
+        from src.ui.tabs import tab_edu
+        monkeypatch.setattr(tab_edu, "_US_MACRO_FALLBACK_TEXT",
+                            tab_edu._US_MACRO_FALLBACK_TEXT + " → " + "Macro" + "Micro")
+        with pytest.raises(AssertionError):
+            assert _NEEDLE not in tab_edu._US_MACRO_FALLBACK_TEXT.lower()
+
+    def test_comments_and_docstrings_are_not_false_positives(self):
+        ok = '"""退役說明：' + "Macro" + 'Micro 已移除"""\nX = 1  # ' + "Macro" + 'Micro 已移除\n'
+        assert _string_literals_with_needle(ok) == []
