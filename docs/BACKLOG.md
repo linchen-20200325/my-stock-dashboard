@@ -46,7 +46,7 @@
 | **DH-DOC-VIX-CBOE** | OPEN | DH-DOC-VIX-CBOE：PROJECT_RULES.md §2.1 寫「VIX Yahoo 主、CBOE CDN 備」，VIX 燈路徑實無 CBOE 備援；待客戶指派文件同步批改正。 |
 | **DH-FIN-HEALTH-CF** | OPEN | DH-FIN-HEALTH-CF：財報體檢現金流量表累計值未年化對年度門檻、盈餘含金量累計 OCF÷單季 NI、查無科目回 0、Q1 假惡化；須先拆單季（DEC-047）。部分缺值資格已由 DEC-149/150 處理，餘待指派。 |
 | **DH-KLINE-ADJ** | OPEN | DH-KLINE-ADJ：個股 K 線／還原價——yfinance auto_adjust 無 Adj Close ⇒ FinMind 備援未還原且無旗標、無停牌偵測；待指派（DEC-026/§4.6）。 |
-| **DH-INST-FILL0** | IN-PROGRESS | DH-INST-FILL0：data_loader 三大法人／融資券／OHLC 缺值 fillna(0) 無 is_imputed（Missing≠0，DEC-026/038）；待指派。 旗標版施工中：#1539（P1，Draft，head 8831285c）只記錄 `df.attrs['imputed_cells']`，值不變；是否改為 NaN 屬客戶 Gate，未裁前不做。Producer＝`data_loader`；Consumer＝三大法人／融資券／OHLC 下游。owner：P1；P2。 |
+| **DH-INST-FILL0** | IN-PROGRESS | DH-INST-FILL0：data_loader 三大法人／融資券／OHLC 缺值 fillna(0) 無 is_imputed（Missing≠0，DEC-026/038）；待指派。 旗標版施工中：#1539（P1，Draft，head 8831285c）只記錄 `df.attrs['imputed_cells']`（記錄失敗時寫 None，≠{}），值不變；是否改為 NaN 屬客戶 Gate，未裁前不做。Producer＝`data_loader`；Consumer＝三大法人／融資券／OHLC 下游。owner：P1；P2。 |
 | **DH-SBL** | GATE | DH-SBL：借券無來源（repo 0 來源）；研究替代來源，新來源屬客戶 Gate。 |
 | **DH-357-DIV-FIELD** | OPEN | DH-357-DIV-FIELD：357 殖利率配息現金股利候選欄不含 FinMind 正式欄 CashEarningsDistribution，實讀到股票股利、上櫃純現金顯示「近5年沒配息」；待指派。 |
 | **DH-REVENUE-ZERO** | OPEN | DH-REVENUE-ZERO：月營收缺貨因子記 0 分（missing 當 0、未分三態）；DEC-149/150/151 已核准方向，缺貨 Phase 3B #1069 已合併，餘四項證據資格 Gate／三態公告日來源待客戶裁示，不新增 ID。 |
@@ -58,6 +58,7 @@
 | **DH-AUDIT-EXPORT-CACHE-DOC** | OPEN | DH-AUDIT-EXPORT-CACHE-DOC：DH-LAMP-STALE／稽核檔稱「PMI／出口 90 天 stale cache」，實際出口無 stale cache（_macro_cache_load 僅 fetch_tw_pmi）；下次動該文件時改正。 |
 | **DH-LI-OI-FALLBACK-A** | OPEN | #1537 採裁定 B（沿用修前觸發語意：視窗內任一值缺即整窗改走 TAIFEX 備援並跳過快取）；方案 A 候選＝`finmind_fut_oi` 保留已完整的日子、僅在無任何完整日時才走 TAIFEX。待 GPT／客戶裁示；現況為 B，不得自行改。Producer＝`build_leading_fast` 外資期貨段；Consumer＝領先指標頁。出處：#1537 QA c7530592424（D1 SHOULD：MTX 全文 OI 在壞日亦不回傳）。owner：客戶；P2。 |
 | **DH-LI-OI-NITS** | OPEN | #1537 O1 QA c7530664474 的 NIT：①無外資列時 `opt_dict` 可能為 0（是否應為缺值 None 待查）；②`to_num` 把 "-" 視為 None（是否合宜待查）；③`taifex_mtx_data` 缺端到端測試。Producer＝`build_leading_fast`；Consumer＝領先指標頁。owner：總管；P3。 |
+| **DH-ATTRS-SILENT-DEFAULT** | OPEN | Audit 結論（P1 回報 AI2 的 AUD-DH-ATTRS-SILENT；#1539 同類掃描）：失敗時看起來像正常或空值，違反 missing≠neutral。A1 `data_loader.py:823-824` 失敗留 ''，消費端僅 `tab_stock.py:443-444` tooltip；另 `_FINMIND_META`（L53）模組全域只寫不清，可能跨檔殘留時間戳＝INFERENCE，P1 重現中，成立則以 W-DH-FINMIND-META-LEAK 修（方案 G1）。A2 `_capture_finmind_meta` 例外寫 ''；A3 `_stamp_finreport_attrs` 例外時鍵缺席：皆純可追溯問題，G2 候選。A4 `leading_indicators.py:1311-1313` is_stale 只在 stale 時寫、attrs 遺失時「缺席＝新鮮」，已有 `_is_stale` 欄緩解（`data_coverage.py:343-347`），改三態屬 G3，須送 Gate。A5 `macro_cache_reader.py:217-226` 的 `_st` 失敗預設未逐值審＝NV。A6 一批 `attrs.setdefault fetched_at` 在快取還原路徑蓋上「現在」時戳，是否算假時戳屬語意裁示，列 Gate。G2／G3／A6 需 GPT 或客戶裁示；先 Audit 再走 Decision Gate。Producer＝`data_loader`、`leading_indicators`、`macro_cache_reader`；Consumer＝tab_stock tooltip、資料覆蓋。owner：P1；P2。 |
 | **DH-ADL-OPEN-NAN** | OPEN | DH-ADL-OPEN-NAN：fetch_adl 開盤價 NaN 時漲跌幅記 0.0、上漲家數估 900（中性值頂替，違 DEC-026/040 Missing≠neutral）；隨 DH-ADL-PROXY 或 C1′ 批修。 |
 | **DH-RS-PREP-DROPNA** | OPEN | DH-RS-PREP-DROPNA：_prep_close 的 dropna 不記錄清理筆數（違 §3.3），個股與 ^TWII 共用；加 log 需避免刷屏，隨動該檔處理。 |
 | **DH-PMI-ISPROXY-INVERTED** | OPEN | DH-PMI-ISPROXY-INVERTED：台灣 PMI is_proxy 語意倒置且無讀者；DEC-080 第4點要求正式來源改為正確 provenance；C2a-1 已用來源標籤表記錄，is_proxy 翻轉另案、不得與改計分同 PR。 |
