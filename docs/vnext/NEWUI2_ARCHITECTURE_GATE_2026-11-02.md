@@ -407,7 +407,7 @@ src/services/system_action_aggregator.py   L3  System Action Aggregator（純函
 
 ## §7 Preview strategy（**客戶核准 Q1=A**）
 
-> **Preview 控制的位置規則（DEC-128／DEC-130 (c)）**：本節 Q1=A（Preview 策略）不變。「Preview 控制（資料來源／fake 場景／帳戶）」屬**開發／測試專用控制**，不得畫成產品內容：僅 `?ui2_dev=1` 之類開發旗標時顯示、明顯標示「非產品內容」、不用 sidebar、不開第六導覽項、不得當登入證據；預設 0 個控制。FAKE／場景合成輸入只供隔離測試（`tests/fixtures/`），**不屬 production presentation contract**。現況（R23.177／R23.178 S0）：產品入口一律 Real，`?ui2_dev=1` 不影響畫面、無任何 Preview 控制（`dev_surface_enabled()`／`_render_dev_surface()` 已不在產品樹）；見 `docs/vnext/NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md` §6。
+> **Preview 控制的位置規則（DEC-128／DEC-130 (c)）**：Q1=A Preview 策略不變；一般產品入口採 Real，任何旗標（含 `?ui2_dev=1`）均不顯示或啟用 FAKE／場景／假帳戶／資料來源切換控制；合成輸入僅隔離於 `tests/fixtures/`，不屬 production presentation contract。不得新增 sidebar 或第六導覽項、不得將 `ui2_dev` 當登入證據；原敏感資訊與 cutover Gate 保留；現行細則見 `docs/vnext/NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md` §6。
 
 
 ### §7.1 候選比較（FACT＋INFERENCE，invD §2）
