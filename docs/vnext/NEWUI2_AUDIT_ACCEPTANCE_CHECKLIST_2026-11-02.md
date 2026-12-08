@@ -162,7 +162,7 @@ R7 §2：每投資頁首屏摘要→核心圖表→詳細資料→頁底白話�
 
 - [ ] Real 模式只接已核准的少數事實（台股加權指數卡、市場位階，同一次呼叫）；其餘欄位＝`⬜ 尚未提供`＋原因（⛔ FAKE 值／補 0／中性）；Risk Cap 恆 `⬜ 無法判定`；動作欄恆待 Aggregator；持有／我的頁不呼叫 `get_holdings`／`get_account`／`build_login_url`
 - [ ] 語意映射（AI 總管內部判準，可推翻）：台股例外／failed→Unavailable、`ok=False`→Missing、stale→`⚠ 過期 N 天`、`is_stale=None`→`⚠ 可能已過期`；位階 unloaded→`⬜ 尚未載入`、缺真實廣度→`⬜ 未評估／資料不足`（Unable to Determine）、讀壞→Unavailable（strict）
-- [ ] Real／Fake 可區分：Real 單行標示 `Real-data Preview（非正式 production default）`（手機不附說明）、FAKE 單行 `示意資料（FAKE）`；`scenario_id="real"` 不在 `SCENARIO_IDS`；Real 任何字串 ⛔ `FAKE`、FAKE source 必 `FAKE`（雙向）；預設 feed 仍 FAKE
+- [ ] Real 可辨識（產品入口無 FAKE 模式）：Real 單行標示 `Real-data Preview（非正式 production default）`（手機不附說明）；`scenario_id="real"` 不在 `SCENARIO_IDS`；Real 任何字串 ⛔ `FAKE`、FAKE source 必 `FAKE`（雙向）；預設 feed＝Real（D2=A；R23.177）
 - [ ] no-write proof：(1) AST G2F＋mutation；(2) AppTest runtime 紀錄器：Real 模式各頁＋查一檔期間 session 寫入只限明列 key；(3) 工作樹全檔 mtime＋size，及 `data_cache/**`、`macro_state.json`、`risk_cap_state.json` sha256＋mtime 前後相同（另人工 `git status --porcelain`）
 - [ ] 白名單不變量：只有明列落點與契約固定欄可帶資料，跑在多種注入組合（`tests/test_ui2_real_feed.py`）；錯誤原文只進 log
 - [ ] viewport（Real 模式）：390×844／1440×900 各頁＋查一檔＋手機市場壓力態，Streamlit 1.59.2 與 1.56.0 各一輪（口徑：Real 固定 snapshot＝九態〔loaded／unloaded／unevaluated／stale／stale_unknown／missing／upstream_error／unavailable／contract_error〕供 AppTest 與渲染層；viewport 量測的 Real 態＝活 Real feed 的量測態，兩種口徑勿混）
@@ -170,7 +170,7 @@ R7 §2：每投資頁首屏摘要→核心圖表→詳細資料→頁底白話�
 
 ## §17 Preview 控制、開發面與帳戶〔AC §6；DEC-129、DEC-130〕
 
-- [ ] 預設道（無旗標）0 個 Preview 控制（0 selectbox、0「Preview 控制」expander、0 sidebar）；`?ui2_dev=1` 才出現「🧪 開發／測試工具（非產品內容）」虛線框，不放 sidebar、不增導航、不曝光 secret；預設值＝FAKE／cold／signed_in；session key 僅 `ui2_` 前綴
+- [ ] 預設道（無旗標）0 個 Preview 控制（0 selectbox、0「Preview 控制」expander、0 sidebar）；`?ui2_dev=1` 不出現任何控制（不影響畫面），不放 sidebar、不增導航、不曝光 secret；預設值＝Real（FAKE／cold／signed_in 僅在 `tests/fixtures/`）；session key 僅 `ui2_` 前綴
 - [ ] **`ui2_dev` 只控制開發面是否顯示，不得當登入證據**；產品內容在 dev／非 dev 逐字相同；`check_ui2_dev_not_auth` 綠；URL／query 不猜登入；`ui2_account`≠auth contract
 - [ ] 真 OAuth／Sheet／持有／寫入仍屬原 Gate；我的頁無 OAuth／Sheet／secrets／`src.data`（AST／import 守衛含注入）
 - [ ] Deploy／⋮ 以 UI2 CSS 隱藏（Cloud 未驗須誠實揭露）；`.streamlit/config.toml` 未動

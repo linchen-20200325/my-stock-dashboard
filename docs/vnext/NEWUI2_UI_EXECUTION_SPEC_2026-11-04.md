@@ -24,7 +24,7 @@
 | 圖表 | 易讀高度、標軸／圖例、單行短 SPEC 可掃讀 | 主圖與輔圖分開，同單位比較 | 缺值不補 0、不偽造圖、來源與 as_of 真實 |
 | 訊號／缺值 | 文字＋狀態，不以顏色單獨承載 | 同左 | OK／Missing／Stale／Unavailable／Not Evaluated，Capability 獨立 |
 | 細節入口 | 能完成使用者任務的功能入口保留；工程原始資料不出現 | 同左 | UI 隱藏不能刪 VM sections／canonical／Digest evidence |
-| Preview | 一般畫面 0 個 scenario／FAKE／Real 開發控制 | 同左，sidebar 不放 Preview | 僅 `?ui2_dev=1` 或同等 dev surface，且不可當 auth |
+| Preview | 一般畫面 0 個 scenario／FAKE／Real 開發控制 | 同左，sidebar 不放 Preview | 一般入口與任何旗標（含 `?ui2_dev=1`）皆無 Preview 控制，`ui2_dev` 不影響畫面、不可當 auth（AC §6） |
 
 > 首屏視覺排序依 DEC-127 與當頁有效契約；上表是內容責任、非逐像素 UI 核准。新區塊／重排版型依既有治理須先出文字線框草稿，不可假稱本文件已核准具體視覺設計。
 
