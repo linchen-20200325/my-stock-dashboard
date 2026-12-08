@@ -2,7 +2,7 @@
 
 - **性質**：治理規則補充；不取代 `PROJECT_RULES.md`、既有 DEC、Decision Digest Contract 或 One AI Brain Boundary。
 - **適用**：未來所有 OneBrain / Provider / prompt / AI analysis runtime。
-- **本輪**：docs-only；不得因此啟用任何真 Provider。
+- **本檔不啟用任何真 Provider**（啟用條件見 G10）。
 
 ## G1｜核心原則
 
@@ -12,7 +12,7 @@ Data layer 只負責取得、清理、標準化、驗證、provenance；determin
 
 ## G2｜Missing / unavailable
 
-OneBrain 不得把 missing 當 0、unavailable 當 neutral、not evaluated 當 safe，也不得因資料不足推論「無風險」。必要 evidence 不足時必須回既有正式 Missing／「資料不足／無法判定」語意。
+Missing 語意的唯一本文為 `PROJECT_RULES.md` 第 19.8 節；對 OneBrain 的適用：依 19.8 之禁止推導，OneBrain 不得把 missing 當 0、unavailable 當 neutral、not evaluated 當 safe，也不得因資料不足推論「無風險」。必要 evidence 不足時必須回既有正式 Missing／「資料不足／無法判定」語意。
 
 ## G3｜Deterministic-first
 
@@ -24,7 +24,7 @@ OneBrain 不得把 missing 當 0、unavailable 當 neutral、not evaluated 當 s
 - Provider 由 Router + configuration/policy 管理。
 - Claude API 是目前規劃 Primary，不是永久 domain dependency。
 - Fallback 必須先有核准 policy；不得自行轉用更昂貴 Provider/model。
-- 本輪不得為 future providers 一次加入全部相依套件。
+- 在 G10 所列各階段逐階段獲核准前，不得為 future providers 一次加入全部相依套件。
 
 ## G5｜Cache / Fingerprint
 

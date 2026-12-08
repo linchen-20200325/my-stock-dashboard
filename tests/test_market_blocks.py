@@ -409,11 +409,31 @@ class TestWording:
             if isinstance(_n, ast.ImportFrom):
                 assert "ia_nav4" not in (_n.module or "") and all("ia_nav4" not in a.name for a in _n.names)
 
-    def test_subtitle_and_say_lines_are_verbatim_from_spec(self):
-        _spec = (_ROOT / "docs" / "vnext" / "NEWUI_D25_A_FOUR_PAGE_SPEC_2026-10-27.md").read_text(encoding="utf-8")
-        assert "現在適不適合投資？未來風險正在增加還是下降？" == B.PAGE_SUBTITLE
-        for _s in (B.PAGE_SUBTITLE, B.CHART_A_SAY, B.CHART_B_SAY, B.CHART_C_SAY):
-            assert _s in _spec, _s
+    # R18 B 類（W-GUARD-AC-9C／G1 C1）：不再依賴舊四頁 SPEC 全文；客戶逐字文案直接釘在本測試，
+    # 常數被改字即紅（等強，且舊文件被現行化／刪字不再連帶失守）。
+    _PINNED_WORDING = {
+        "PAGE_SUBTITLE": "現在適不適合投資？未來風險正在增加還是下降？",
+        "CHART_A_SAY": "看台股目前是在長期上升、整理還是轉弱；趨勢與短期波動分開判斷。",
+        "CHART_B_SAY": "看海外市場、利率與美元是否正在幫助或壓抑台股風險偏好。",
+        "CHART_C_SAY": "用企業獲利 EPS 搭配不同合理本益比情境，觀察目前指數位在便宜、合理或偏貴區域。",
+    }
+
+    def _assert_pinned(self):
+        for _name, _want in self._PINNED_WORDING.items():
+            assert getattr(B, _name) == _want, _name
+
+    def test_subtitle_and_say_lines_are_pinned_verbatim(self):
+        self._assert_pinned()
+
+    def test_pinned_wording_guard_has_teeth_negative_control(self, monkeypatch):
+        # 注入式負控：把任一常數改一個字，守衛必須轉紅（防守衛空轉）
+        import pytest
+        for _name, _want in self._PINNED_WORDING.items():
+            with monkeypatch.context() as _m:
+                _m.setattr(B, _name, _want + "！")
+                with pytest.raises(AssertionError):
+                    self._assert_pinned()
+            assert getattr(B, _name) == _want
 
     def test_conclusion_texts_are_not_defined_and_have_no_direction_words(self):
         assert B.CHART_A_CONCLUSION == "台股趨勢結論：⬜ 尚未定義"
