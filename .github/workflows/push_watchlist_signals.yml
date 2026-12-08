@@ -9,7 +9,7 @@ name: "觀察池訊號推播（LINE / Telegram）"
 #   · 週一 UTC 09:30 = TW 17:30 —— 加 --health-check，沒訊號也送一則狀態
 #     （解掉純事件驅動的盲點：連續多日沒消息時，分不出「市場平靜」與「cron 掛了」）
 #
-# ⚠️ 排 Mon-Fri，未濾 TW 國定假日（無第三方 trading calendar，見 CLAUDE.md §4.5）。
+# ⚠️ 排 Mon-Fri，未濾 TW 國定假日（無第三方 trading calendar，見 PROJECT_RULES.md 第 40 節 §4.5）。
 #    訊息一律標資料日期，假日跑到舊資料時可辨識。
 on:
   # 排程已停用（user 2026-08-23）：與「每日持股續抱/換股推播」重複 → 停自動推,

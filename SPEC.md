@@ -2,7 +2,7 @@
 
 > 集中記錄 **跨模組對外可見** 的命名、對應表、語意契約。修改本檔代表 UI / API 行為改動，需同步 STATE / ARCHITECTURE。
 >
-> **v18.182 起 UI 入口暫封存**：「🧪 回測找參數」頂層 Tab + ETF 組合 Tab 內「② 歷史回測」sub-section 暫不渲染；下文提及的 `etf_tab_backtest` / `tab_backtest_optimization` 等模組**已於 v18.265 全刪**(改採前進式驗證,見 CLAUDE.md §2.3);下文相關段落僅為歷史語意規約記錄。
+> **v18.182 起 UI 入口暫封存**：「🧪 回測找參數」頂層 Tab + ETF 組合 Tab 內「② 歷史回測」sub-section 暫不渲染；下文提及的 `etf_tab_backtest` / `tab_backtest_optimization` 等模組**已於 v18.265 全刪**(改採前進式驗證,見 PROJECT_RULES.md 第 40 節 §2.3);下文相關段落僅為歷史語意規約記錄。
 
 ---
 
@@ -263,7 +263,7 @@ etf_fetch  ←  etf_calc  ←  etf_render  ←  etf_dashboard (shim)
 - `ARCHITECTURE.md` — 對應模組章節
 - `SPEC.md`（本檔） — 直接更新對應表 / 啟發式
 
-CLAUDE.md v2.0 §4：「請直接 merge PR + 存檔(STATE.md) 與也同步 ARCHITECTURE.md、SPEC.md」
+PROJECT_RULES.md 第 40 節 §4：「請直接 merge PR + 存檔(STATE.md) 與也同步 ARCHITECTURE.md、SPEC.md」
 
 ---
 
@@ -658,7 +658,7 @@ red_above 5.0 **刻意不同**：compass 快訊用較嚴 4.5，US10Y 桶 regime 
 > ⚠️ **本頁尚無 production caller**（本批未掛 `app.py`）；舊分頁**不動、不下架**。
 > 本節記的是**已落地的畫面契約**，不是「使用者現在看得到的東西」。
 >
-> ⚠️ 本節**不重述**分層規則（權威在 `CLAUDE.md §8.2`）與五桶門檻值（權威在
+> ⚠️ 本節**不重述**分層規則（權威在 `PROJECT_RULES.md 第 41 節 §8.2`）與五桶門檻值（權威在
 > `shared/macro_buckets.py`，本檔 §11 為其一覽）。
 
 ### §16.1 兩葉結構
@@ -695,7 +695,7 @@ L3 `services.section_inputs.load_section_inputs(st.session_state)`
 
 | 線框態 | `shared/ui_state.py` | 判定來源 |
 |---|---|---|
-| 灰態（無資料） | `UI_IDLE`（**還沒有人叫過**）／ `UI_EMPTY`（已請求但沒回值） | **兩者不准合併**（`CLAUDE.md §1.A` 第 4 點：未點擊載入＝灰色說明，系統真出錯＝紅色警示） |
+| 灰態（無資料） | `UI_IDLE`（**還沒有人叫過**）／ `UI_EMPTY`（已請求但沒回值） | **兩者不准合併**（`PROJECT_RULES.md 第 40 節 §1.A` 第 4 點：未點擊載入＝灰色說明，系統真出錯＝紅色警示） |
 | 未接線 | `UI_UNWIRED` | `DangerSpec.wired=False`，理由讀 `spec.unwired_reason`（**不自寫理由**） |
 | 已失準 | `UI_DEGRADED` | `DangerSpec.discriminative=False`，理由讀 `spec.degraded_reason` |
 | 紅態（真故障） | `UI_FAILED` | 呼叫拋例外 / 來源回錯，畫面保留 `repr(e)` |
@@ -734,7 +734,7 @@ L3 `services.section_inputs.load_section_inputs(st.session_state)`
 D 短線 / E 籌碼 / F 全球風險 / G 跨桶裁決）」。**同一份線框的兩處對不上。**
 
 **現行裁定：以五桶為準 —— 這是有效的裁定，照做。**
-但依 `CLAUDE.md §-2` 規則 6（承重宣稱要嘛有第二組驗過、要嘛明說來源），
+但依 `PROJECT_RULES.md 第 37.3 節` 規則 6（承重宣稱要嘛有第二組驗過、要嘛明說來源），
 **本項的來源強度必須據實標明，不得寫成「user 明示拍板」**。
 
 **來源鏈（2026-09-07，逐步照實記錄）**
@@ -818,7 +818,7 @@ D 短線 / E 籌碼 / F 全球風險 / G 跨桶裁決）」。**同一份線框�
 >
 > ✅ **本頁已掛上 `app.py`**（第 2 個頁籤，PR #664）；**舊分頁不動、不下架**（雙軌並存，客戶定版）。
 >
-> ⚠️ 本節**不重述**分層規則（權威在 `CLAUDE.md §8.2`）與選股門檻（權威在 L3
+> ⚠️ 本節**不重述**分層規則（權威在 `PROJECT_RULES.md 第 41 節 §8.2`）與選股門檻（權威在 L3
 > `services/fundamental_screener_service.py` 與 `shared/*`）。
 
 ### §17.1 兩葉結構與各區出處
@@ -875,7 +875,7 @@ D 短線 / E 籌碼 / F 全球風險 / G 跨桶裁決）」。**同一份線框�
    `heatmap_load` / `heatmap_loaded`）與**自己那顆 gate 按鈕** → 在本頁再呼叫一次會與既有
    🏦 ETF 分頁**撞 `DuplicateWidgetID`**，且畫面會出現**兩顆**載入鈕（線框 N6 明文要求
    舊 gate 被本頁的「🗺️ 載入板塊地圖」**吸收**）。類股代表清單與 treemap 組裝**都是 L4 私有符號**，
-   跨檔直取＝ `CLAUDE.md §8.2.A.2` **V-PICKER-PRIV-1** 的前車之鑑；自己抄一份類股表則是第二個 SSOT（§2.1）。
+   跨檔直取＝ `PROJECT_RULES.md 第 41 節 §8.2.A.2` **V-PICKER-PRIV-1** 的前車之鑑；自己抄一份類股表則是第二個 SSOT（§2.1）。
 2. ⛔ **估值（本益比）因子與「名稱」欄**。`get_ranked_picks(pe_map=, name_map=)` 的 SSOT 是
    **L1** `src/data/stock/yield_pe_fetcher.fetch_pe_name_maps`，**全 repo 沒有 L3 wrapper**。
    L5 直呼 L1 是 R4 違憲；經 `src/ui/tabs/yield_screener.py` 的 re-export 繞道
@@ -892,7 +892,7 @@ D 短線 / E 籌碼 / F 全球風險 / G 跨桶裁決）」。**同一份線框�
    線框 F11：form 內放 `st.button` 實跑即拋 `StreamlitAPIException`（不是風格問題，是會炸）。
 2. **空結果不得冒充綠燈，反方向也擋。** 本檔**沒有任何一處**把「0 檔」寫成 live
    （`Card.__post_init__` 也擋著：非 live 不准帶結論文字）；把「還沒選」畫成紅色錯誤則是
-   捏造一個不存在的故障（`CLAUDE.md §1.A` 第 4 點）。
+   捏造一個不存在的故障（`PROJECT_RULES.md 第 40 節 §1.A` 第 4 點）。
 3. **口徑揭露常駐。** 「X＝近 N 日累計淨流入／Y＝動能變化／泡泡＝近 M 日淨額規模、
    **面積不等於權重**」不隨狀態消失 —— 使用者看圖之前就該知道這張圖在量什麼；
    交易日不足的板塊**不硬塞象限位置**，另行列名。
@@ -1064,7 +1064,7 @@ D 短線 / E 籌碼 / F 全球風險 / G 跨桶裁決）」。**同一份線框�
 
 守衛：`tests/test_p04_hold_view.py::TestReadOnly` ＋ `::TestHoldingsServiceIsReadOnly`。
 
-⚠️ **一個已揭露的例外**（「唯讀」這種全稱句不該有沒講出來的例外，`CLAUDE.md §-2` 規則 6）：
+⚠️ **一個已揭露的例外**（「唯讀」這種全稱句不該有沒講出來的例外，`PROJECT_RULES.md 第 37.3 節` 規則 6）：
 `allocation_service.get_allocation()` 會寫 `st.session_state` 的**兩個記憶化快取鍵**。
 那是 session 內的計算快取，**不碰 Google Sheets、不碰任何使用者資產**，且寫入發生在 L3 內部。
 
@@ -1133,8 +1133,8 @@ D 短線 / E 籌碼 / F 全球風險 / G 跨桶裁決）」。**同一份線框�
 **(b) 單位不同 ＋ 要新增畫面元件**：**配息現金流**。L3 `dividend_tax_service.get_dividend_tax_view()`
 在，但它吃**股數**，而持股帳本記的是**張**。那個「1 張＝1000 股」的換算**不可以寫在本頁** ——
 L3 `compute_portfolio_totals()` 已點名（留在畫面層等於讓同一個乘法散在 UI 各處，
-`CLAUDE.md §4.1` 漏乘＝**1000 倍低估**）。它還要一個「綜所稅邊際稅率」輸入，
-**新增畫面元件要先出線框草稿給客戶拍板**（`CLAUDE.md §-1.5` A-8）。
+`PROJECT_RULES.md 第 40 節 §4.1` 漏乘＝**1000 倍低估**）。它還要一個「綜所稅邊際稅率」輸入，
+**新增畫面元件要先出線框草稿給客戶拍板**（`PROJECT_RULES.md 第 38.5 節`）。
 
 **(c) 實作在 L5 且寫死 widget key**：**葡萄串領息**（`tabs.grape_ladder`）——
 在本頁再掛一次會撞 `DuplicateWidgetID`，那不是「畫得醜」，是**整頁當場拋例外**。
@@ -1246,7 +1246,7 @@ L3 `compute_portfolio_totals()` 已點名（留在畫面層等於讓同一個乘
 
 ⚠️ **為什麼葉1／葉2 走 L0 而不是 L3**：它們要的東西**本來就住在 L0**（規格常數表、
 in-process 呼叫紀錄），**中間沒有任何取數**。硬加一層 L3 pass-through 正是
-`CLAUDE.md §8.1` step 6 點名的「用不到的抽象」；**L5 → L0 不受 §8.2 五條硬規則任何一條限制**。
+`PROJECT_RULES.md 第 41 節 §8.1` step 6 點名的「用不到的抽象」；**L5 → L0 不受 §8.2 五條硬規則任何一條限制**。
 **「一律走 L3」規範的是「取數」，不是「讀常數」。**
 
 ⚠️ **本頁一支診斷面板都沒有 import**（`src/ui/pages/{data_coverage,api_diagnostic,
@@ -1303,7 +1303,7 @@ health_inspector,data_registry_panel,reconcile_panel,calibration_ui}.py`）—�
    L0 `shared/position_throttle.py` 的註解另抄了一份（**兩份會漂移**）。
    **沒有任何一份是可讀的資料結構。**
 3. ⛔ **既有 1,582 行靜態教學內容的搬遷** → 線框 DECISIONS #9 裁決「原樣搬過來」，
-   但那是**跨檔搬遷**，屬 `CLAUDE.md §8.4` step 4 的範圍問題，**本批不夾帶**。
+   但那是**跨檔搬遷**，屬 `PROJECT_RULES.md 第 41 節 §8.4` step 4 的範圍問題，**本批不夾帶**。
 4. ⛔ **工程師版六個面板裡的五個**（資料源清單／雙演算法對帳／API 根因／原始資料表／門檻校準）
    → 現行實作都在 L5，且各自直接讀 `st.session_state` 或直呼 L1 / `scripts/`。
 5. ⛔ **AI 問答的「就地設定金鑰入口」** → 那是**收憑證**，需要客戶先拍板

@@ -226,7 +226,7 @@ LOC 增加主因:test 覆蓋率 + SSOT 抽出時函式 docstring 補充。
 
 > **v19.180 稽核**:本節原以「✅ 0 違憲」列 9 條。複驗發現**至少 4 條不成立**,其中 1 條的
 > 理由是**倒置的**(把違憲寫成合憲)。0 違憲的宣稱比一般失真更危險 —— 它會讓後續 audit
-> 直接跳過整個 §8.2。逐條更正如下,**權威清單以 `CLAUDE.md §8.2.A.2 待修違憲表`為準**。
+> 直接跳過整個 §8.2。逐條更正如下,**權威清單以 `PROJECT_RULES.md 第 41 節 §8.2.A.2 待修違憲表`為準**。
 
 | 原宣稱 | 2026-08-07 複驗 |
 |---|---|
@@ -234,7 +234,7 @@ LOC 增加主因:test 覆蓋率 + SSOT 抽出時函式 docstring 補充。
 | ✅ 0 dead public function | ⚠️ **至少 1 個死模組**:`src/compute/macro/macro_signal_lookback_tw.py` 零 production caller(僅 barrel / tests / scripts / 註解引用),與 `STATE.md` 既有判定一致 |
 | ✅ 0 stale 路徑註解 | ⚠️ 本檔 §0.3 目錄樹即有:`daily/ (2) # daily_data_fetchers / daily_checklist` — `daily_checklist.py` 實際位於 `src/services/`(L3),不在 `src/data/daily/` |
 | ✅ 0 §3.3 反捏造違憲 | ⚠️ `src/ui/etf/etf_tab_smart.py` 5 個 `@st.cache_data(ttl=…)` 全為 inline 數字(1800/3600/3600/7200/86400),未走 `shared/ttls.py` SSOT。見 CLAUDE.md **V-SMART-CACHE-1** |
-| ✅ 0 §8.2 高項違憲（只剩三類已登錄例外） | ⚠️ **不成立**。CLAUDE.md §8.2.A.2 現列 9 項待修(V-RADAR-1 / V-L0-NAME-1 / V-FT-STORE-1 / V-CHECKLIST-1 / V-LEAD-RENDER-1 / V-PICKER-PRIV-1 / V-APP-1 / V-UP-APP-1 / V-SMART-CACHE-1)。另 EX-CACHE-1 漏登 12 檔、EX-PASSTHRU-1 漏登逾半(皆屬清單失真,非寫法錯誤) |
+| ✅ 0 §8.2 高項違憲（只剩三類已登錄例外） | ⚠️ **不成立**。PROJECT_RULES.md 第 41 節 §8.2.A.2 現列 9 項待修(V-RADAR-1 / V-L0-NAME-1 / V-FT-STORE-1 / V-CHECKLIST-1 / V-LEAD-RENDER-1 / V-PICKER-PRIV-1 / V-APP-1 / V-UP-APP-1 / V-SMART-CACHE-1)。另 EX-CACHE-1 漏登 12 檔、EX-PASSTHRU-1 漏登逾半(皆屬清單失真,非寫法錯誤) |
 | ✅ 0 L1 → L2/L3 上行 import | ~~⚠️ **1 處**:`src/data/portfolio/forward_test_store.py` → `from src.compute.screener.forward_test import PICK_SNAPSHOT_HEADERS`。見 **V-FT-STORE-1**~~ ✅ **已結案（#1355，2026-12-06）**:表頭下沉 L0 `shared/forward_test_thresholds.py::FT_PICK_SNAPSHOT_HEADERS`,`forward_test_store` 改從 L0 取;上列原文保留作歷史 |
 | ✅ 0 L2 → L3 上行 import | ✅ **仍成立**(`src/compute/` 無 `from src.services`)。但 L2 另有 **L2→L1 + L2 做 I/O**:`src/compute/risk/risk_radar.py`。見 **V-RADAR-1** |
 | ✅ 0 L3 → L4/L5 上行 import<br>（原文:「daily_checklist 2 處 `from src.ui.render.macro_ui_components` 為 **L4 import 合規**」） | 🔴 **理由倒置 —— 這正是硬規則明文禁止的方向**。§8.2 寫「L3 不得 import L4/L5」,所以「它是 L4 import」是**違憲的證明**,不是合規的理由。實測 `src/services/daily_checklist.py` 自 `src/ui/render/macro_ui_components` import **8 個畫圖函式**。見 **V-CHECKLIST-1**。<br>（同型錯誤亦見於 CLAUDE.md 原 EX-PASSTHRU-1 註 1 對 `render_leading_table` 的豁免說法,已一併更正） |
@@ -309,16 +309,16 @@ LOC 增加主因:test 覆蓋率 + SSOT 抽出時函式 docstring 補充。
 
 ### 0.12 v19.180 分層記載稽核（2026-08-07）— **分層違憲的權威來源在 CLAUDE.md**
 
-> 本次唯讀稽核針對「文件記載 vs 實際 codebase」,結論:`CLAUDE.md §8.2 / §8.2.A / §8.3` 與
+> 本次唯讀稽核針對「文件記載 vs 實際 codebase」,結論:`PROJECT_RULES.md 第 41 節 §8.2 / §8.2.A / §8.3` 與
 > 本檔 §0.3 / §0.4 / §0.10 / §1.4 皆有嚴重失真,已同批更正。
 
 **單一權威（SSOT）約定**
 
 | 主題 | 權威來源 | 本檔角色 |
 |---|---|---|
-| 七層定義 + 5 條硬規則 | `CLAUDE.md §8.2` | 只做敘述性補充,**不得**另立規則 |
-| 已登錄例外（EX-*） | `CLAUDE.md §8.2.A.1` | 不重複列舉 |
-| 待修違憲（V-*） | `CLAUDE.md §8.2.A.2` | 不重複列舉 |
+| 七層定義 + 5 條硬規則 | `PROJECT_RULES.md 第 41 節 §8.2` | 只做敘述性補充,**不得**另立規則 |
+| 已登錄例外（EX-*） | `PROJECT_RULES.md 第 41 節 §8.2.A.1` | 不重複列舉 |
+| 待修違憲（V-*） | `PROJECT_RULES.md 第 41 節 §8.2.A.2` | 不重複列舉 |
 | 例外/違憲的**機器化窮舉** | `tests/test_c3_layering_guard.py`（C3,撰寫中） | — |
 | 規模數字（LOC / 檔數） | **現場量測** | 本檔所有規模表已標註量測日或標為失效 |
 
@@ -328,7 +328,7 @@ LOC 增加主因:test 覆蓋率 + SSOT 抽出時函式 docstring 補充。
 - §0.4：加註表為 2026-06-30 快照;Root `.py` LOC 更正
 - §0.10：**「0 違憲」9 條中至少 4 條推翻**;其中 L3→L4 一條原以「為 L4 import 合規」豁免 —— **理由倒置**,已更正
 - §0.11：V1 / V2 標記已修;補記 `exit_signals.py` 屬 EX-CACHE-1 漏登
-- §1.4：v7.1 規模表標為失效（該表曾被 `CLAUDE.md §8.2` 引用而擴散錯誤數字）
+- §1.4：v7.1 規模表標為失效（該表曾被 `PROJECT_RULES.md 第 41 節 §8.2` 引用而擴散錯誤數字）
 
 **為何要立這個約定**：分層記載一旦分散在兩份 .md 各寫一份,就必然出現「一邊改、一邊沒改」,
 而**兩份都自稱是規範**時,讀者無從判斷該信哪份。本次 `render_leading_table` 與 `daily_checklist`
@@ -339,7 +339,7 @@ LOC 增加主因:test 覆蓋率 + SSOT 抽出時函式 docstring 補充。
 ### 0.13 `src/ui/views/` — IA v2 戰情室 View 層落地(2026-09-07,五頁全部落地並掛載)
 
 > **依 §0.12 的 SSOT 約定**:七層定義與 5 條硬規則、例外(EX-\*)與待修違憲(V-\*)的權威來源
-> 一律是 `CLAUDE.md §8.2 / §8.2.A`,**本節只做敘述性補充,不另立規則、不重複列舉**。
+> 一律是 `PROJECT_RULES.md 第 41 節 §8.2 / §8.2.A`,**本節只做敘述性補充,不另立規則、不重複列舉**。
 > 畫面規格見 `SPEC.md §16`(頁 1)／**`§17`(頁 2)／`§18`(頁 3)／`§19`(頁 4)／`§20`(頁 5)**;
 > 本批的過程紀錄與派工見 `STATE.md` 最新一筆。
 
@@ -353,7 +353,7 @@ LOC 增加主因:test 覆蓋率 + SSOT 抽出時函式 docstring 補充。
 `app.py`**(頂層由 7 → **12** 個頁籤;前 5 個是 IA v2 新頁,既有 7 個群組**原順序不動**)。
 ⚠️ **雙軌並存**:新頁與功能重疊的既有分頁**兩邊同時在線,一個都沒有下架、沒有改名** ——
 IA v2 的完整切換(移除舊分頁)屬**客戶畫面訂版**,待逐頁實機驗收後由客戶統一指示。
-⚠️ 依 `CLAUDE.md §8.2.A.0` 規則 4,此處**不把頁籤數當長期事實**,要數字請現場量測。
+⚠️ 依 `PROJECT_RULES.md 第 41 節 §8.2.A.0` 規則 4,此處**不把頁籤數當長期事實**,要數字請現場量測。
 
 | 檔案 | 角色 | 層 |
 |---|---|---|
@@ -407,7 +407,7 @@ R1 / R1-L0 / R2 / R3 本來就只掃 L0 / L1 / L2 檔案,補了也不會命中 L
 第 1 項的根因描述(`src/ui/tabs/__init__.py` eager barrel)**也已被 PR #664 改成 PEP 562 lazy**
 —— 但「module-level import 失敗仍會整頁空白」這個**性質**沒變,變的是故障半徑的數量級。
 ⚠️ 上面兩句是**本組據實標明,不是改寫前一批的原文**;那兩件事都發生在前一批的檔案邊界內,
-依 `CLAUDE.md §-1` 不由本組回頭改寫。
+依 `PROJECT_RULES.md 第 39 節` 不由本組回頭改寫。
 
 **⚠️ 本批(2026-09-07 晚)新增的已知未解 —— 五頁共同,不得當成已完成**
 
@@ -450,11 +450,11 @@ late import**,並走既有的 `_render_tab_isolated()` 隔離器。**零新增 `
 頁 4 的取數多一條 **L5 → L3 `services.holdings_service` → L1 `gsheet_portfolio`(讀取面)**;
 頁 5 的葉1 / 葉2 **刻意直讀 L0**(`shared.fetch_monitor` / `shared.macro_buckets` /
 `shared.station_specs`)—— 那些東西本來就住 L0、中間零取數,**加一層 L3 pass-through 正是
-`CLAUDE.md §8.1` step 6 點名的「用不到的抽象」**,且 L5 → L0 不受 §8.2 五條硬規則任何一條限制。
+`PROJECT_RULES.md 第 41 節 §8.1` step 6 點名的「用不到的抽象」**,且 L5 → L0 不受 §8.2 五條硬規則任何一條限制。
 
 ⚠️ **本節未動 §1「目錄結構」與 §2「分層架構」**:那兩節是**歷史 v7.1 結構**
 (該處自陳「保留供追溯」),其編號體系裡 L5 指的是「**AI 層**」、L4 指「視覺化層」,
-與現行七層(`CLAUDE.md §8.2`,L5＝UI Tabs)**不是同一套編號**。
+與現行七層(`PROJECT_RULES.md 第 41 節 §8.2`,L5＝UI Tabs)**不是同一套編號**。
 在那兩節裡加一列「views/ 是 L5」只會製造第二個互相打架的分層定義(正是 §0.12 立約定要防的事)。
 
 ---
@@ -586,7 +586,7 @@ my-stock-dashboard/
 > 實測 repo `**/*.py` 為 **545 檔**（量測日 2026-08-07）,與下表「合計 19 檔」差 28 倍;
 > 表列模組多數已搬遷或刪除（`backtest_engine` / `ai_engine` / `unified_decision` 等均已不存在）。
 >
-> ⚠️ **這張表曾經造成實害**:`CLAUDE.md §8.2` 一度以它為據寫「~21,323 LOC 跨 19 核心模組」,
+> ⚠️ **這張表曾經造成實害**:`PROJECT_RULES.md 第 41 節 §8.2` 一度以它為據寫「~21,323 LOC 跨 19 核心模組」,
 > 讓憲法本身帶錯數字。該處已於 v19.180 改為不寫規模數字。**需要規模數字請現場量測,不要引用本表。**
 
 | 分類 | 檔案數 | 總行數 |
@@ -1678,7 +1678,7 @@ tab_stock.py / tab_stock_grp.py / tab_macro.py  (module-level import)
 > ⚠️ **本表為歷史快照(F2 2026-08 前)。** 表中所有 helper 原本都經
 > `from app import ...`(L5→L6 上行 import,CLAUDE.md V-UP-APP-1)取得;
 > F2 之後 **production code 已 0 處 `from app import`**,各 helper 落點見
-> CLAUDE.md §8.2.A.2 V-UP-APP-1 結案說明。保留本表僅供追溯「誰用過什麼」。
+> PROJECT_RULES.md 第 41 節 §8.2.A.2 V-UP-APP-1 結案說明。保留本表僅供追溯「誰用過什麼」。
 
 | Helper | tab_macro | tab_stock | tab_stock_grp | tab_edu |
 |---|---|---|---|---|

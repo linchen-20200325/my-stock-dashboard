@@ -82,7 +82,7 @@ L2/L3 import 會讓 `test_rule5_no_upward_imports` 紅燈(與同目錄每一支 
     ("scripts/diagnose_etf_total_return_fix.py", "src.services.etf_scoring_service"),
 
 **刻意不**用 `importlib.import_module()` 之類的寫法繞開那個 AST 掃描 —— 那是把違憲藏起來
-而不是解決它(CLAUDE.md §8.2.A.0 規則 5),而且守衛的價值就在於「新增就會紅」。
+而不是解決它(PROJECT_RULES.md 第 41 節 §8.2.A.0 規則 5),而且守衛的價值就在於「新增就會紅」。
 """
 from __future__ import annotations
 

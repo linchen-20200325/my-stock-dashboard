@@ -4,7 +4,7 @@ name: "每週組合週報推播（LINE）"
 # 追蹤清單來源 = 使用者「發布到網路」的 Google Sheet CSV(WEEKLY_WATCH_CSV_URL)。
 # 該 secret 可放多行(一行一個分頁:ETF 分頁、個股分頁)→ 週報聯集去重;只設一行=單來源。
 # cron "0 21 * * 0" = 週日 21:00 UTC = 週一 05:00 TW（盤前，用上週五收盤資料）。
-# ⚠️ 未濾 TW 國定假日（無第三方 trading calendar，見 CLAUDE.md §4.5）。
+# ⚠️ 未濾 TW 國定假日（無第三方 trading calendar，見 PROJECT_RULES.md 第 40 節 §4.5）。
 on:
   schedule:
     - cron: "0 21 * * 0"

@@ -20,7 +20,7 @@ L2 純函式組訊息（`format_holdings_message`）→（選配）Gemini AI 潤
   - 推播 secret 缺 → send 端 raise → exit 1。
 
 ⚠️ 已知限制:cron 排 Mon-Fri,未濾 TW 國定假日（本專案無第三方 trading calendar,
-   見 CLAUDE.md §4.5）;假日會推一份「資料日期未更新」的訊息（帶 as_of 可辨識）。
+   見 PROJECT_RULES.md 第 40 節 §4.5）;假日會推一份「資料日期未更新」的訊息（帶 as_of 可辨識）。
 
 用法:
   python scripts/push_holdings_daily.py
