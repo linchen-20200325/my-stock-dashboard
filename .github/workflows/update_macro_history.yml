@@ -103,7 +103,7 @@ jobs:
           #        finmind_inst / finmind_margin / twii_ohlcv 三個 parquet + metadata.json
           #        —— 本組親自 `git show --stat` 驗證
           #      - 全歷史 **103 筆、最早 2026-06-02**:此數字來自 GitHub commit search
-          #        (另組覆核),**本機為 shallow clone 無法自證**,依 第 37.3 節規則 6 據實標明出處
+          #        (另組覆核),**本機為 shallow clone 無法自證**,依第 37.3 節規則 6 據實標明出處
           #
           #    ⚠️ `b082a09` 那 4 檔裡**沒有 tw_pmi.parquet** —— 那不是 push 失敗,
           #    是 tw_pmi 這個 dataset 取數本身恆空(metadata.json 長期
