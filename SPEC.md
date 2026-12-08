@@ -362,7 +362,7 @@ AI 總結 prompt 補餵 `tab_stock` 已實算的章節（全程 try/except 防�
 - **需設定**：Secrets `NAS_BASE_URL`（如 `http://xxx.synology.me:8765`）+ `NAS_API_KEY`，且 `src/data/proxy/nas_server.py` 運行、該埠對 Streamlit Cloud 可達。未設定則自動跳過、回退 Squid/直連。
 
 ### §9.8 故事化白話覆蓋
-任務二補完低密度 tab 的「💡 這項數據代表什麼？」`st.expander`（純疊加、非巢狀、零更動計算）：
+任務二補完低密度 tab 的「💡 這項數據代表什麼？」`st.expander`（純疊加、非巢狀；舊原文宣稱「零更動計算」，歷史 PR 範圍未逐一驗證，NV：未驗證）：
 - **ETF 單一**：內扣費用率 / Beta / AUM（`etf_tab_single.py`）。（ETF 回測分頁已移除，不再列。）
 - **智慧選股**：「💡 三階段濾網在篩什麼？」（基本面9→籌碼技術6→AI，`tab_stock_picker.py`）。（高息網：現行 `src/ui/tabs/yield_screener.py` 無白話 expander，2026-12-08 grep 0 命中。）
 - 總經 / 個股 / 個股組合 / 教學原已具備；葡萄串領息法（`grape_ladder.py`）與 ETF 組合配置（核心/衛星·再平衡·Overlap，`etf_tab_portfolio.py`）亦有 💡 說明。（產業熱力圖：`etf_render.py` 有「💡 怎麼用產業熱力圖？」expander。）
