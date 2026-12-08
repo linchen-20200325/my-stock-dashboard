@@ -16,7 +16,7 @@
 | `NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md` §7 | Stage G 前 OneBrain 槽固定 `⬜ 尚未提供` → Lens **不上畫面**；OneBrain 讀完整 Decision Digest → Lens 是 Digest 之下的**解釋投影**，不是第二資料源。OneBrain 不得創造 canonical data／重算規則／覆寫 System Action 或 Risk Cap → 本契約 §3 全數繼承。 |
 | `ONEBRAIN_ARCHITECTURE_DECISION_2026-10-31.md`（ADR-OB-001） | 單一大腦；`ai_qa_service` 不升格 → Lens **零 AI**、零 provider、零 shadow import。 |
 | `UI2_ONEBRAIN_FULL_PRODUCT_SPEC_V1_0_2026-11-23.md` 第六章／第八章 | Level 0–2 定義、四 Lens、支持／反證／短中長期／缺口、首屏 ≤3 句 <100 字、每句可追溯 evidence-id→fact→rule/source/as_of/status、cache miss 只准非 AI 規則式摘要或「無法判定」。 |
-| `UI2_ONEBRAIN_V1_0_ACTIVE_PRESENTATION_CONTRACT_DELTA_2026-11-24.md`（OneBrain 首屏列、任務 C） | 本文件即任務 C「Topic Lens Contract」的最小候選；字元計數口徑／badge 預算仍待原設計 Gate。 |
+| `UI2_ONEBRAIN_FULL_PRODUCT_SPEC_V1_0_2026-11-23.md` L40／L94 與 `NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md` §7（現行對帳：各投資頁頁底單一全寬 OneBrain 槽；先核心結論，條件／反證／來源按需；任務 C） | 本文件即任務 C「Topic Lens Contract」的最小候選；摘要項數／句數為 R7 §6 候選、字數未定，badge 預算仍待原設計 Gate。舊 `UI2_ONEBRAIN_V1_0_ACTIVE_PRESENTATION_CONTRACT_DELTA_2026-11-24.md`（OneBrain 首屏列）只作歷史出處，不是現行依賴。 |
 | `P01_JUDGEMENT_TIER_DEC_DRAFT_2026-11-23.md` §3A（#1275 Draft） | Level 1 對映尚未生效 → Lens v0 **不產生 Level 1**。 |
 
 ## 2. 共通輸出形態（四 Lens 同一結構；實作＝`market_lens.MarketLens`）
