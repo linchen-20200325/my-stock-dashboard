@@ -15,9 +15,11 @@
     stale_result      `_forget_stale_query_on_entry` 換成 no-op → 返回後舊查詢結果自動重現，「結果不顯示舊值」判準必須因此失敗
     form_cb_error     在頁上放一個 form 內帶 on_change 的輸入框 → 頁面出現 StreamlitInvalidFormCallbackError，「無 form callback 錯誤」判準必須因此失敗
     autocall          每輪透過 transport 送一個外部請求 → 「零自動呼叫」計數判準必須因此失敗
-    autoconnect       每輪對非 loopback 位址發 socket 連線 → 同上（驗證 socket 層計數器會咬）
-零自動呼叫計數（M12）：若設了 `UI2_RK_COUNT_FILE`，launcher 會把「transport.send」與「對非 loopback 位址的 socket connect」各記一行到該檔
-（只計數、不攔截；正常路徑應為 0 行）。
+    autoconnect       每輪對非 loopback IP 發 socket 連線 → 同上（socket.connect 層）
+    autodns           每輪對**不存在的主機名**做 DNS 解析（離線自動請求死在 DNS 的情境）→ 同上（getaddrinfo 層；只數 connect 會漏）
+    autorequests      每輪經 requests 打不存在主機名 → 同上（requests 層）
+零自動呼叫計數（M12）：若設了 `UI2_RK_COUNT_FILE`，launcher 會把「transport.send」與各網路層（getaddrinfo／socket connect／requests／urllib／http.client）對非 loopback 主機的呼叫各記一行到該檔
+（只計數、不攔截；另每輪記一行 `run`＝腳本重跑次數；正常路徑除 `run` 外應為 0 行）。
 檔名不以 `test_` 開頭、不在 `measure_viewport.source_files()` 內。
 """
 from __future__ import annotations
@@ -51,29 +53,57 @@ def _count(event: str) -> None:
             fh.write(event + "\n")
 
 
-def _install_socket_counter() -> None:
-    """對非 loopback 位址的 connect／connect_ex 計數（只計數、不攔截；重跑只裝一次）。"""
+_LOCAL_HOSTS = ("127.0.0.1", "::1", "localhost", "0.0.0.0", "")
+
+
+def _remote_host(target) -> "str | None":
+    """connect 的 (host, port) 或 getaddrinfo／urlopen 的 host／url → 非 loopback 主機名（loopback／取不出＝None）。"""
+    import urllib.parse
+    host = target[0] if isinstance(target, tuple) and target else target
+    if hasattr(host, "full_url"):
+        host = host.full_url
+    if isinstance(host, bytes):
+        host = host.decode("ascii", "replace")
+    if not isinstance(host, str):
+        return None
+    if "://" in host:
+        host = urllib.parse.urlsplit(host).hostname or ""
+    return None if host in _LOCAL_HOSTS else host
+
+
+def _install_net_counter() -> None:
+    """對**非 loopback** 主機的外部呼叫計數（只計數、不攔截；重跑只裝一次）。DNS 解析、socket 連線、requests／urllib／http.client
+    各層都計：離線時請求死在 DNS（getaddrinfo）也要算一次——只數 connect 會讓「打不存在主機名」的自動請求被誤判為 0（假綠）。
+    攔截層與 tests/test_ui2_r7_nav_names_and_zero_onebrain_runtime.py 的網路層探針同一組（另加 socket.connect／connect_ex）。"""
+    import http.client
     import socket
+    import urllib.request
     if getattr(socket, "_rk_counter_installed", False):
         return
     socket._rk_counter_installed = True
-    real_connect, real_connect_ex = socket.socket.connect, socket.socket.connect_ex
 
-    def _is_remote(addr) -> bool:
-        host = addr[0] if isinstance(addr, tuple) and addr else None
-        return isinstance(host, str) and host not in ("127.0.0.1", "::1", "localhost", "0.0.0.0", "")
+    def wrap(owner, name, label, pick):
+        real = getattr(owner, name)
 
-    def connect(self, addr):
-        if _is_remote(addr):
-            _count(f"socket.connect {addr[0]}")
-        return real_connect(self, addr)
+        def spy(*args, **kwargs):
+            host = _remote_host(pick(args, kwargs))
+            if host is not None:
+                _count(f"{label} {host}")
+            return real(*args, **kwargs)
 
-    def connect_ex(self, addr):
-        if _is_remote(addr):
-            _count(f"socket.connect_ex {addr[0]}")
-        return real_connect_ex(self, addr)
+        setattr(owner, name, spy)
 
-    socket.socket.connect, socket.socket.connect_ex = connect, connect_ex
+    wrap(socket, "getaddrinfo", "socket.getaddrinfo", lambda a, k: a[0] if a else k.get("host"))
+    wrap(socket.socket, "connect", "socket.connect", lambda a, k: a[1] if len(a) > 1 else None)
+    wrap(socket.socket, "connect_ex", "socket.connect_ex", lambda a, k: a[1] if len(a) > 1 else None)
+    wrap(urllib.request, "urlopen", "urllib.request.urlopen", lambda a, k: a[0] if a else k.get("url"))
+    wrap(http.client.HTTPConnection, "connect", "http.client.connect", lambda a, k: getattr(a[0], "host", None))
+    try:
+        import requests.sessions as rs
+        wrap(rs.Session, "request", "requests.Session.request", lambda a, k: a[2] if len(a) > 2 else k.get("url"))
+        wrap(rs.Session, "send", "requests.Session.send", lambda a, k: getattr(a[1], "url", None) if len(a) > 1 else None)
+    except ImportError:
+        pass
 
 
 def _main() -> None:
@@ -88,7 +118,7 @@ def _main() -> None:
     from src.data.portfolio import sheet_readonly_client as C
     from src.services import ui2_holdings_readonly_service as S
 
-    _install_socket_counter()
+    _install_net_counter()
     from src.ui2.views import target as TG
     if mode == "stale_result":
         TG._forget_stale_query_on_entry = lambda: None
@@ -131,11 +161,23 @@ def _main() -> None:
                 st.exception(exc)
         if mode == "autocall":
             _NoNetTransport().send("GET", "https://example.invalid/")
-        if mode == "autoconnect":
-            import socket
+        _count("run")                  # 每次腳本重跑記一行（測試用它確認「最後一輪確實跑過」，不靠固定等待或 UI 忙碌指示）
+        import socket
+        if mode == "autoconnect":     # 非 loopback IP：在 socket.connect 層計數
             try:
                 socket.create_connection(("192.0.2.1", 9), timeout=0.2)
             except OSError:
+                pass
+        if mode == "autodns":         # 不存在的主機名：離線時死在 DNS，只有 getaddrinfo 層會計到
+            try:
+                socket.getaddrinfo("rk-nonexistent-host.invalid", 443)
+            except OSError:
+                pass
+        if mode == "autorequests":    # 經 requests 打不存在主機名：Session.request 層計到
+            try:
+                import requests
+                requests.get("https://rk-nonexistent-host.invalid/", timeout=0.2)
+            except Exception:  # noqa: BLE001 — 只要「發出過」就夠；結果不重要
                 pass
         if mode == "leak_url" and "ui2_keep_kbar_days" in sess:
             st.query_params["kd"] = str(sess["ui2_keep_kbar_days"])

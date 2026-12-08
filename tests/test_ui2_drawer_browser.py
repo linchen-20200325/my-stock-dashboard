@@ -1414,7 +1414,7 @@ def _rk_start(tmp_path_factory, mode: str = ""):
             urllib.request.urlopen(u + "/_stcore/health", timeout=1)
             proc.rk_count_file = count_file   # M12：launcher 的外部呼叫計數檔（正常路徑應為空）
             return proc, u
-        except Exception:
+        except OSError:        # 連線拒絕／逾時（URLError、ConnectionError 皆為 OSError）＝還沒就緒，重試
             time.sleep(0.5)
     proc.kill()
     raise RuntimeError("R7 launcher 未在 40 秒內就緒")
@@ -1430,9 +1430,10 @@ def _rk_selected(ui, key: str):
     """某 radio 容器（st-key-<key>）目前被選的選項文字；條件等待到容器出現且有選中項，逾時＝None（不當成預設）。
     以 `label` 內 `input[type=radio]` 的 checked 判定，**不依賴** Streamlit 版本專屬的 testid／data-selected
     （1.56.0 是 `label[data-baseweb=radio]`、1.59.x 是 `label[data-testid=stRadioOption]`；CI 兩版皆跑）。"""
+    from playwright.sync_api import TimeoutError as PwTimeout
     try:
         ui.pg.wait_for_function(f"(k) => !!({_RK_SELECTED_JS})(k)", arg=key, timeout=15000)
-    except Exception:  # noqa: BLE001 — Playwright TimeoutError；找不到＝None，由判準判失敗
+    except PwTimeout:      # 容器沒出現或沒有選中項＝None，由判準判失敗（其他例外照常上拋）
         return None
     return ui.pg.evaluate(_RK_SELECTED_JS, key)
 
@@ -1448,9 +1449,10 @@ _RK_INPUT = 'input[aria-label="股票代號"]'
 
 def _rk_lookup_text(ui):
     """查一檔輸入框目前的值；條件等待輸入框出現，逾時＝None（不在查一檔模式／沒出現）。"""
+    from playwright.sync_api import TimeoutError as PwTimeout
     try:
         ui.pg.wait_for_selector(_RK_INPUT, timeout=10000)
-    except Exception:  # noqa: BLE001
+    except PwTimeout:      # 沒出現（不在查一檔模式）＝None；其他例外照常上拋
         return None
     return ui.pg.input_value(_RK_INPUT)
 
@@ -1829,8 +1831,24 @@ def rk_m3_no_form_callback_error(o) -> bool:
     return len(o["form_errors"]) == 3 and all(n == 0 for n in o["form_errors"])
 
 
+def _rk_count_lines(count_file) -> list:
+    return [x for x in pathlib.Path(count_file).read_text(encoding="utf-8").splitlines() if x.strip()]
+
+
+def _rk_wait_runs_exceed(count_file, n: int, cap_s: float = 30.0) -> None:
+    """等 launcher 的腳本重跑次數（`run` 行）超過 n（確定訊號，有上限；不看 UI 忙碌指示——它在 widget 尚未出現時就為「不忙」）。"""
+    import time
+    deadline = time.monotonic() + cap_s
+    while time.monotonic() < deadline:
+        if sum(1 for x in _rk_count_lines(count_file) if x == "run") > n:
+            return
+        time.sleep(0.1)
+    raise AssertionError(f"launcher 在 {cap_s}s 內沒有新的腳本重跑（計數器沒在動）")
+
+
 def observe_no_auto_calls(browser, url, vp, count_file) -> dict:
-    """M12：只跳轉／返回／切模式／切期間（不按查詢、不按持有頁的重新讀取／登出）→ 讀 launcher 計數檔。"""
+    """M12：只跳轉／返回／切模式／切期間／刷新（不按查詢、不按持有頁的重新讀取／登出）→ 讀 launcher 計數檔。
+    最後一步刷新後，以「重跑次數增加」＋「頁面 id 出現」確認最後一輪腳本確實跑完，才讀計數。"""
     ui = Ui(browser, url, vp)
     try:
         for label, pid in (("📊 市場", "p4_market"), ("🎯 標的", "p4_target"), ("💼 持有", "p4_hold"),
@@ -1841,18 +1859,20 @@ def observe_no_auto_calls(browser, url, vp, count_file) -> dict:
         _rk_pick(ui, "ui2_target_mode", RK_MODE_PICK)
         ui.click_page("💼 持有", "p4_hold")
         ui.click_page("🎯 標的", "p4_target")
+        runs_before = sum(1 for x in _rk_count_lines(count_file) if x == "run")
         ui.pg.reload()
+        _rk_wait_runs_exceed(count_file, runs_before)
         ui.pg.wait_for_selector(".ui2-qa", timeout=40000)
         ui.wait_page("p4_market")
-        ui.pg.wait_for_function("() => !document.querySelector('[data-testid=stStatusWidget]')", timeout=20000)   # 伺服器端這一輪跑完
     finally:
         ui.close()
-    lines = [x for x in pathlib.Path(count_file).read_text(encoding="utf-8").splitlines() if x.strip()]
-    return {"calls": lines}
+    lines = _rk_count_lines(count_file)
+    return {"runs": sum(1 for x in lines if x == "run"), "calls": [x for x in lines if x != "run"]}
 
 
 def rk_zero_auto_calls(o) -> bool:
-    return o["calls"] == []
+    """外部呼叫計數＝0，且計數器確實在動（有 run 行；防「檔案永遠是空的」假綠）。"""
+    return o["runs"] > 0 and o["calls"] == []
 
 
 @pytest.fixture(scope="module")
@@ -1909,15 +1929,21 @@ def test_r7_m12_navigation_makes_zero_automatic_external_calls(browser, tmp_path
     assert rk_zero_auto_calls(o), o
 
 
-@pytest.mark.parametrize("mode", ["autocall", "autoconnect"])
+_RK_M12_CONTROLS = {                       # 模式 → 該模式預期出現在計數檔的事件前綴
+    "autocall": "transport.send", "autoconnect": "socket.connect", "autodns": "socket.getaddrinfo",
+    "autorequests": "requests.Session.request",
+}
+
+
+@pytest.mark.parametrize("mode", sorted(_RK_M12_CONTROLS))
 def test_r7_m12_negative_controls_bite(browser, tmp_path_factory, mode):
     proc, u = _rk_start(tmp_path_factory, mode)
     try:
         o = observe_no_auto_calls(browser, u, DESKTOP, proc.rk_count_file)
     finally:
         proc.kill()
-    assert not rk_zero_auto_calls(o), f"負控 {mode} 沒有讓零呼叫計數失敗＝計數器空轉"
-    assert any(x.startswith("transport.send" if mode == "autocall" else "socket.connect") for x in o["calls"]), o
+    assert not rk_zero_auto_calls(o), f"負控 {mode} 沒有讓零呼叫計數失敗＝計數器空轉：{o}"
+    assert any(x.startswith(_RK_M12_CONTROLS[mode]) for x in o["calls"]), o
 
 
 def test_r7_m10_same_criteria_on_the_matrix_streamlit_version(rk_normal, rk_m3_normal, record_property):
