@@ -756,7 +756,7 @@ provenance gaps=[] as_of=None commit=None
 | registry:44 | 央行貨幣供給 API | `src/data/core/data_registry.py:341` | monthly | 未核（NV） |  |
 | registry:45 | NDC 景氣燈號（FinMind 官方鏡像） | `src/data/core/data_registry.py:349` | monthly | 未核（NV） |  |
 | registry:46 | NDC 景氣燈號（StockFeel） | `src/data/core/data_registry.py:355` | monthly | 未核（NV） |  |
-| registry:47 | NDC 景氣燈號（MacroMicro） | `src/data/core/data_registry.py:361` | monthly | 未核（NV） |  |
+| registry:47 | NDC 景氣燈號（官方 data.gov.tw 6099） | `src/data/core/data_registry.py:361` | monthly | 未核（NV） | #1518（f5df0fa8）後該登錄列就地換源名；行號為基準快照，現為 :362 |
 | registry:48 | 財政部出口統計 | `src/data/core/data_registry.py:367` | monthly | 未核（NV） |  |
 | registry:49 | MOF 出口 API | `src/data/core/data_registry.py:373` | monthly | 未核（NV） |  |
 | registry:50 | FRED 台灣出口 備援 | `src/data/core/data_registry.py:378` | monthly | 未核（NV） |  |
