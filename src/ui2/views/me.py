@@ -14,11 +14,14 @@ from src.ui2.views._holdings_controls import render_holdings_controls
 from src.ui2.views._page import BOTTOM_SLOT_SECTION_ID, _md, render_cards, render_page_bottom_slot, render_sections, render_title
 
 
+#: R7-U1：外觀偏好／通知偏好改集中在 🗂；👤 VM 不動，只在畫面層不畫這兩欄（Strategy 留在 👤）。(section_id, label)；以測試釘住與 👤 canonical 同欄。
+ME_HIDDEN_FIELDS = frozenset({("settings", "Notifications"), ("settings", "Display preference")})
+
 def render(vm: PageVM, holdings=None) -> None:
     """`holdings`（個人持股唯讀接入；L6 注入的 `HoldingsPanel`）預設 None＝與沒有這個功能逐位元相同；未設定態亦同（零輸出）。"""
     render_title(vm)
     _md(first_screen_html(vm.context.first_screen))      # ① 連線狀態 ② 連線異常 ③ 下一步 ④ 主 CTA
     render_holdings_controls(holdings)
     render_cards(vm)
-    render_sections(vm, skip={BOTTOM_SLOT_SECTION_ID})
+    render_sections(vm, skip={BOTTOM_SLOT_SECTION_ID}, hide_fields=ME_HIDDEN_FIELDS)
     render_page_bottom_slot(vm)      # R6-UI-S3：頁底單一 OneBrain 槽（稽核入口之後；內容原樣）

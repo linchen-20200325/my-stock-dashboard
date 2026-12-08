@@ -50,9 +50,10 @@ OPERABLE = [
     ("expired", EXPIRED, [T.TEXT_MISSING_NOT_FETCHED, H.DRAFT_TEXT_RELOGIN], [T.TEXT_MISSING_NOT_FETCHED, H.DRAFT_TEXT_RELOGIN]),
     ("error_5xx", ERROR_PANEL, [T.TEXT_UNAVAILABLE, H.DRAFT_CATEGORY_NETWORK], [T.TEXT_UNAVAILABLE, H.DRAFT_CATEGORY_NETWORK]),
     ("authorized_rows", AUTHORIZED, [ROW_TEXT], [H.DRAFT_TEXT_CONNECTED_READONLY]),
-    ("authorized_zero_rows", ZERO_ROWS, [T.TEXT_MISSING_NOT_READY], [H.DRAFT_TEXT_CONNECTED_READONLY]),
+    ("authorized_zero_rows", ZERO_ROWS, [T.TEXT_MISSING_NOT_READY, H.DRAFT_TEXT_NO_DISPLAYABLE_ROWS], [H.DRAFT_TEXT_CONNECTED_READONLY]),
     ("authorized_drop_one", DROP_ONE, [ROW_TEXT, H.DRAFT_TEXT_ROWS_DROPPED], [H.DRAFT_TEXT_CONNECTED_READONLY]),
-    ("authorized_drop_all", DROP_ALL, [T.TEXT_MISSING_NOT_READY, H.DRAFT_TEXT_ROWS_DROPPED], [H.DRAFT_TEXT_CONNECTED_READONLY]),
+    # R7-ES-S1（客戶 c7498997731 核准更新本列）：全部列被丟＝Q3（N＝rows_seen＝2），不是「部分」
+    ("authorized_drop_all", DROP_ALL, [T.TEXT_MISSING_NOT_READY, H.DRAFT_TEXT_ALL_ROWS_INVALID.format(n=2)], [H.DRAFT_TEXT_CONNECTED_READONLY]),
 ]
 IDS = [o[0] for o in OPERABLE]
 
@@ -82,8 +83,17 @@ def first_screen_text(at) -> str:
 _ZERO_PCT = re.compile(r"(?<![0-9.])0%")
 
 
+_Q3_RE = re.compile(re.escape(H.DRAFT_TEXT_ALL_ROWS_INVALID).replace(re.escape("{n}"), r"[1-9][0-9]*"))
+
+
+def _without_approved_q3(text: str) -> str:
+    """只移除「已核准 Q3 原句」（N 為正整數）；其他任何形式的「沒有持股」「0 檔」等仍照舊判紅（放行範圍＝逐字原句，不是子字串）。"""
+    return _Q3_RE.sub("", text)
+
+
 def assert_no_zero_or_empty_claim(text: str, baseline: str, where) -> None:
     """整個畫面不得比「沒有這個功能」多出「0 檔」「無持股」「0%」（失敗／未登入／未備不得當成 0 或無持股）。"""
+    text = _without_approved_q3(text)                                      # R7-ES-S1：僅放行客戶已核 Q3 原句（內含否定式「不代表沒有持股」）
     for bad in ("0 檔", "0檔", "無持股", "沒有持股"):
         assert text.count(bad) <= baseline.count(bad), (where, bad)
     assert len(_ZERO_PCT.findall(text)) <= len(_ZERO_PCT.findall(baseline)), where
@@ -106,8 +116,8 @@ def test_hold_page_operable_has_no_contradiction_and_slot_matches_the_status(nam
     for ok in hold_must:
         assert ok in slot, (name, ok, slot)
     assert T.TEXT_NOT_PROVIDED not in slot                                  # 槽內不再是 `⬜ 尚未提供`（它與可登入互相矛盾）
-    for bad in ("0 檔", "0檔", "無持股", "沒有持股", "0%"):                  # 失敗／未登入／未備不得當成 0 或無持股
-        assert bad not in slot, (name, bad, slot)
+    for bad in ("0 檔", "0檔", "無持股", "沒有持股", "0%"):                  # 失敗／未登入／未備不得當成 0 或無持股（R7-ES-S1：僅放行已核 Q3 原句）
+        assert bad not in _without_approved_q3(slot), (name, bad, slot)
     assert "🚀 更新持股戰情" in text                                         # CTA 本體仍在（只是沒有矛盾原因句）
     assert_no_zero_or_empty_claim(text, _page_text(start(None, pass_holdings=False, page=P4_HOLD)), (name, "hold"))
     # 組合狀態行與表槽一致（同一個欄位、同一份狀態字樣）
@@ -163,3 +173,17 @@ def test_unconfigured_keeps_the_original_wording(page):
     text = _page_text(start(UNCONFIGURED, page=page))
     for keep in ([T.HOLD_TABLE_REASON, HOLD_CTA_REASON] if page == P4_HOLD else [_R_ME, ME_CTA_REASON]):
         assert keep in text
+
+
+# ── R7-ES-S1-e（G1 SHOULD）：頁面層——Q3 只出現在「全部列被丟」那一列；每個畫面區塊最多一次 ────────────────
+# 事實：💼 的組合狀態行與持股表槽、👤 的連線狀態與持股 card 本來就由同一個 `_spec` 餵同一份說明句（舊「部分…」句同樣出現兩次），
+# 故整頁為 2 次、分屬 2 個不同區塊；本守衛釘「其他情況 0 次、drop_all 每頁恰 2 次且每個區塊 ≤1 次」。
+@pytest.mark.parametrize("page", [P4_HOLD, P4_ME])
+@pytest.mark.parametrize("name,panel,hold_must,me_must", OPERABLE, ids=IDS)
+def test_q3_sentence_appears_only_for_authorized_drop_all_and_at_most_once_per_block(page, name, panel, hold_must, me_must):
+    at = start(panel, page=page)
+    per_block = [len(_Q3_RE.findall(re.sub(r"<[^>]+>", " ", re.sub(r"\s+", " ", m.value)))) for m in at.markdown]
+    if name == "authorized_drop_all":
+        assert max(per_block) == 1 and sum(per_block) == 2, (page, per_block)
+    else:
+        assert sum(per_block) == 0, (page, name, per_block)

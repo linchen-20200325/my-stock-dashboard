@@ -103,6 +103,21 @@ def counts_from_states(states: Mapping[str, str]) -> FreshnessCounts:
                            not_evaluated=n(S_NOT_EVALUATED), undeterminable=n(S_UNDETERMINABLE))
 
 
+# ── R7-U1（客戶裁示 X；#1199 本批核准）：外觀偏好／通知偏好集中在 🗂（👤 同名兩欄於畫面層隱藏，VM 不動）──
+SETTINGS_SECTION_KEY = "settings"
+SETTINGS_SECTION_TITLE = "一般設定"
+SETTINGS_KEY_DISPLAY = "display"          # 與 👤 canonical 同一欄位識別鍵（同源 parity 以 key 為準，不以 label）
+SETTINGS_KEY_NOTIFY = "notify"
+SETTINGS_LABEL_DISPLAY = "外觀偏好"
+SETTINGS_LABEL_NOTIFY = "通知偏好"
+#: 外觀偏好的**說明句屬畫面層靜態說明（不是資料值）**：VM 欄位仍是 NOT_PROVIDED（沒有資料層的值；No-Fake：未接線欄位不帶資料），
+#: 由 `src/ui2/views/data.py` 以同名 label 在畫面層改畫這句。實際存在的控制：暗色＝頁面上方開關（桌機、手機皆有）；
+#: 收合導覽＝僅桌機左欄（手機為頂端五格、無收合）。字樣屬草稿，須 Copy Gate。
+SETTINGS_DISPLAY_TEXT = "暗色：頁面上方開關（桌機、手機皆可）；導覽收合：僅桌機，於左側導覽區調整"
+SETTINGS_DISPLAY_REASON = "此項目尚未開放資料層設定"   # VM 內的 NOT_PROVIDED 說明（畫面層以上句取代呈現）
+SETTINGS_NOTIFY_REASON = "此項目尚未開放"
+
+
 def _np(key: str, label: str, reason: str) -> dict:
     return {"key": key, "label": label, "value": None, "state": "not_provided", "sub_reason": TEXT_NOT_PROVIDED,
             "reason": reason, "fixed": True, "as_of": None, "source": None}
@@ -161,6 +176,9 @@ def data_page_canonical(counts: FreshnessCounts, items: list[dict] | None = None
             _np("src_health", "來源健康度", R_DATA_OLD_BLOCK),
             _np("data_asof", "資料日", R_DATA_OLD_BLOCK),
             _np("active_sheet", "Active Sheet 連線", "登入與 Sheet 尚未開放")]},
+        {"key": SETTINGS_SECTION_KEY, "title": SETTINGS_SECTION_TITLE, "level": "L1", "fields": [
+            _np(SETTINGS_KEY_DISPLAY, SETTINGS_LABEL_DISPLAY, SETTINGS_DISPLAY_REASON),
+            _np(SETTINGS_KEY_NOTIFY, SETTINGS_LABEL_NOTIFY, SETTINGS_NOTIFY_REASON)]},
     ]
     if items is not None:
         sections.append({"key": ITEMS_SECTION_KEY, "title": ITEMS_SECTION_TITLE, "level": "L2", "fields": list(items)})

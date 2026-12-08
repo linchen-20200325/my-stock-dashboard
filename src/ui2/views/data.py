@@ -16,8 +16,12 @@ import streamlit as st
 from shared.ui2_contract import diag as D
 from shared.ui2_contract.models import PageVM
 from shared.ui2_contract.tones import ChipTone
+from src.services.ui2.data_page import SETTINGS_DISPLAY_TEXT, SETTINGS_LABEL_DISPLAY, SETTINGS_SECTION_KEY
 from src.ui2.components.html import chip_html, first_screen_html
 from src.ui2.views._page import _md, render_cards, render_sections, render_title
+
+#: R7-U1：🗂 外觀偏好改畫靜態說明句（VM 欄位仍 NOT_PROVIDED；說明句來自 data_page 常數，⛔ 在此重寫第二份字串）。
+DATA_FIELD_NOTES = {(SETTINGS_SECTION_KEY, SETTINGS_LABEL_DISPLAY): SETTINGS_DISPLAY_TEXT}
 
 KEY_DIAG_RUN = "ui2_diag_run"          # 「檢查連線」按鈕（widget key）
 KEY_DIAG_REPORT = "ui2_diag_report"    # 極小的安全枚舉報告（DiagReport；frozen dataclass of Enum）
@@ -107,4 +111,4 @@ def render(vm: PageVM, diag_check=None) -> None:
     _md(first_screen_html(vm.context.first_screen))      # 現在狀態／是否需要行動／下一步／主 CTA（disabled）
     render_diag(diag_check)                              # 🔌 連線診斷（第一屏之後、其餘內容之前）
     render_cards(vm)
-    render_sections(vm)
+    render_sections(vm, field_notes=DATA_FIELD_NOTES)

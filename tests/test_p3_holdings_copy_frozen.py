@@ -1,4 +1,4 @@
-"""個人持股唯讀接入 —— 19 項外露字樣（`holdings_auth.DRAFT_TEXTS`）逐字凍結守衛（O1-1315-NB-6）。
+"""個人持股唯讀接入 —— 21 項外露字樣（`holdings_auth.DRAFT_TEXTS`）逐字凍結守衛（O1-1315-NB-6）。
 
 凍結對象與依據
 ────────────────────────────────────────────────────────────────
@@ -10,6 +10,9 @@
 既有缺口：`test_p3_holdings_policy.py` 只守「`DRAFT_TEXTS` 與實際常數集合一致」，不守字樣本身
 （改一個字、整批同步改動測試仍全綠）。本檔補上「常數名 → 字面值」逐項相等。
 
+R7-ES-S1（客戶方案 X，#1199 c7498997731）：19→21。新增兩項皆為 GPT c7479834491 已核原句（Q3 全部格式不符、Q6 保守句），
+逐字凍結；其餘 19 項一字未動。
+
 ⛔ 若要改任何一項字樣（含新增、刪除、改常數名），須重新取得核准；**不得只改本測試**。
 """
 from __future__ import annotations
@@ -18,7 +21,7 @@ import pytest
 
 from shared.ui2_contract import holdings_auth as H
 
-#: 常數名 → 核准字面值（GPT c7428458251 §B 核准的 19 項）。
+#: 常數名 → 核准字面值（GPT c7428458251 §B 核准的 19 項＋R7-ES-S1 追加的 2 項＝21）。
 APPROVED_COPY: dict[str, str] = {
     # 原因／狀態句
     "DRAFT_TEXT_RELOGIN": "請重新登入",
@@ -44,6 +47,9 @@ APPROVED_COPY: dict[str, str] = {
     "DRAFT_TEXT_ROW_AVG_PRICE_SEP": "、avg_price ",
     "DRAFT_TEXT_ROW_CLOSE": "）",
     "DRAFT_TEXT_ROW_JOIN": "；",
+    # R7-ES-S1 追加（GPT c7479834491 Q3／Q6 已核原句；客戶 c7498997731 核准更新本守衛 19→21）
+    "DRAFT_TEXT_ALL_ROWS_INVALID": "已讀到{n}列資料，但全部格式不符，未顯示（不代表沒有持股）",
+    "DRAFT_TEXT_NO_DISPLAYABLE_ROWS": "目前未讀到可顯示的持股資料",
 }
 
 
@@ -52,14 +58,14 @@ def _live_draft_constants() -> dict[str, str]:
             if k.startswith("DRAFT_") and isinstance(v, str)}
 
 
-def test_approved_table_itself_has_19_items():
-    """表本身的健全性：19 項、名稱唯一（dict 保證）、值皆為非空字串。"""
-    assert len(APPROVED_COPY) == 19
+def test_approved_table_itself_has_21_items():
+    """表本身的健全性：21 項、名稱唯一（dict 保證）、值皆為非空字串。"""
+    assert len(APPROVED_COPY) == 21
     assert all(isinstance(v, str) and v for v in APPROVED_COPY.values())
 
 
-def test_draft_texts_count_is_19():
-    assert len(H.DRAFT_TEXTS) == 19
+def test_draft_texts_count_is_21():
+    assert len(H.DRAFT_TEXTS) == 21
 
 
 def test_constant_name_set_is_exactly_the_approved_set():

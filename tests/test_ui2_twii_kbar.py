@@ -968,6 +968,9 @@ def test_default_path_is_byte_identical_to_the_pre_change_baseline(monkeypatch):
         vm = get_real_page_vm(p, snap)
         if p in (P4_TARGET, P4_ME):
             vm = strip_onebrain_slot(vm)
+        if p == P4_DATA:          # R7-U1（客戶裁示 X）：🗂 新增恰好一個 `settings` 區塊；先驗內容再剔除，之後仍逐位等於未改的 base 基準
+            from tests.fixtures.ui2_settings_block import strip_settings_block
+            vm = strip_settings_block(vm)
         if p in _OLD_TITLES:
             new, old = _OLD_TITLES[p]
             assert vm.title == new, (p, vm.title)

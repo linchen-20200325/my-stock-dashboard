@@ -1,21 +1,19 @@
 # New UI2 Active Presentation Contract（R7 之下現行唯一有效；以 R7 為準；2026-11-03）
 
-> 📌 **現行讀法（C-P0-R3 取代式整併）**：現行產品目標與五頁布局／🗂資料與設定頁／導覽＝R7（`docs/vnext/NEWUI2_CURRENT_TARGET_R7_2026-12-07.md` §2、§3）。本檔仍有效者為 Presentation Compression≠Information Loss、Missing、Risk Cap、Evidence/Digest 等語意（依 DEC-128；與其他文件衝突時以本文件與 DEC-128 為準，R7 另有規定者除外）；本檔下方四頁硬上限、Drawer、rail、👤我的承載完整資料健康度、手機底部四格等條文僅作歷史／安全回歸基線，**不可作新施工指令**，亦不得依舊 L2／L3 expander 條文施工。🗂資料頁、Cloud、正式 Auth／Sheet／來源、OneBrain、完整 C1～C7 驗收的現況以 HANDOFF／PROJECT_STATE 為準，不因本檔而視為通過。（舊行逐字存 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w15-ac-l3`，sha256 `345f529f6cccd0eeffb2de7a4cf990b185d17ca0c9e83124655dde6498db88c9`）
-
-> 📌 **2026-12-06 CURRENT_TARGET R6 取代式整併（STK-R6-INTEG；append-only，下方原文一字未動；有意識的整併，不是漏刪；決策者 客戶〔R6 核准，[#1199 c7454799931](https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7454799931)〕；整併裁示 AI2〔c7455170503〕；採用與取代鏈見 `docs/DECISIONS.md` DEC-236（已合併，見 `docs/DECISIONS.md`；取代鏈以該條為準））**：R6 取代 R5〔c7216114645〕及舊草案中與 R6 衝突的**產品目標**與「等待再確認藍圖」讀法。R6 的共同五頁目標＝**市場／標的／持有／我的／資料與設定**；各投資頁主功能下方單一頁級 OneBrain；設定／資料頁無投資 AI；全站資料健康唯一集中於「資料與設定」（四軸＋三層 UI）；明亮預設主題；桌機固定左導覽；手機上方五格。**R6 是目標層：不是已發行產品、不放行任何 Gate**（資料權利、Auth、Provider、部署、金融公式、通知皆不變），**不宣稱既有 UI 已變更**。本檔 §1～§12 繼續作為**現行契約與回歸基線**，R6 差額一律見 **§13「R6 取代式整併層」**；§2／§2.5／§3.3／§3.4／§5／§7 的標題與正文**保留不動**（被守衛釘住），僅在節內加 📌 指向 §13。仍然只有這一套 Active SSOT，不並存第二份。
+> 📌 **現行讀法（R7 單一入口；C-P0-R3／R4 取代式整併）**：現行產品目標與五頁布局／🗂資料與設定頁／導覽＝R7（`docs/vnext/NEWUI2_CURRENT_TARGET_R7_2026-12-07.md` §2、§3；客戶核准 #1199 c7479212103）。本檔仍有效者為 Presentation Compression≠Information Loss、Missing、Risk Cap、Evidence/Digest 等語意（依 DEC-128；與其他文件衝突時以本文件與 DEC-128 為準，R7 另有規定者除外）；本檔下方四頁硬上限、Drawer、rail、👤我的承載完整資料健康度、手機底部四格等條文僅作歷史／安全回歸基線，**不可作新施工指令**，亦不得依舊 L2／L3 expander 條文施工。2026-12-06 R6 取代式整併（STK-R6-INTEG；客戶核准 R6〔c7454799931〕；整併裁示 AI2〔c7455170503〕；採用與取代鏈見 `docs/DECISIONS.md` DEC-236（已合併，見 `docs/DECISIONS.md`；取代鏈以該條為準））已由 R7 取代為歷史層：**§13「R6 取代式整併層」只作歷史證據／未變需求索引**（標題與守衛釘住，保留），R7 未改處沿用。目標層**不是已發行產品、不放行任何 Gate**（資料權利、Auth、Provider、部署、金融公式、通知皆不變），**不宣稱既有 UI 已變更**；§2／§2.5／§3.3／§3.4／§5／§7 的標題與正文保留（被守衛釘住）。🗂資料頁、Cloud、正式 Auth／Sheet／來源、OneBrain、完整 C1～C7 驗收的現況以 HANDOFF／PROJECT_STATE 為準，不因本檔而視為通過。仍然只有這一套 Active SSOT，不並存第二份。
 
 > 📌 **2026-11-07 DEC-146（歷史）**：當時方向為頂部兩列導覽；現行導覽＝R7 §2（桌機固定左導覽、手機上方五格不橫捲）。既有 Missing/Risk Cap/Digest/JS_V4/a11y/viewport 等守衛依舊有效，真瀏覽器與 CI/QA 未過不得合併工程 PR；未核准正式 Auth/Sheet/source/schema/公式/OneBrain runtime。五頁核准視覺方向見 [五頁核准視覺方向與安全 Gate](NEWUI2_TOP_FIVE_APPROVED_VISUAL_AND_SAFETY_GATE_2026-11-07.md)。（舊行逐字存 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w15-ac-l7`，sha256 `c6a0245c9f57a4377f924de659c0af63641bdf56084d2ef5edad18348a176954`）
 
-> 📌 **適用性更新（客戶 2026-11-06 五頁方向；來源 #1030，正式裁示收斂 #1045）**：本文件仍記錄**目前四頁 UI2 runtime 與舊版面回歸基線**，但其「正式主頁只能四頁／健康度只在👤我的／桌機左 rail／手機 Drawer」的**產品布局目標已被較新的五頁頂部導覽方向取代，僅在該呈現射程標 `SUPERSEDED FOR NEXT DESIGN`**。目標：📊市場、🎯標的、💼持股、👤我的、🗂資料；完整來源健康度集中資料頁、投資頁保留必要 source/as_of/缺值；頂部 Active Sheet 與右上帳號。**尚未獲准直接改 Layout、OAuth/Sheet、路由、JS、正式資料或 OneBrain Runtime**；正式新五頁可施工 Contract、390/1440 真機/視覺及等價安全/a11y 測試未完成前，此文件已批准的投資語意、Missing、Risk Cap、Digest、Dark-only 與目前安全回歸要求繼續有效。不要把此註當「已實作五頁」。
+> 📌 **範圍（R7 單一入口）**：本檔 §1～§12 所述四頁 runtime、頂部五頁導覽（2026-11-06 方向，#1030／#1045）、桌機左 rail／手機 Drawer 與 Dark-only 等舊布局，**僅作歷史與安全回歸基線**，已被 R7 取代；現行五頁（📊市場／🎯標的／💼持有／👤我的／🗂資料與設定）、導覽（桌機固定左導覽、手機上方五格）與主題＝R7 §2。完整來源健康度集中🗂資料與設定、投資頁保留必要 source／as_of／缺值。**尚未獲准直接改 Layout、OAuth／Sheet、路由、JS、正式資料或 OneBrain Runtime**；R7 可施工 Contract、390／1440 真機／視覺及等價安全／a11y 測試未完成前，已批准的投資語意、Missing、Risk Cap、Digest 與目前安全回歸要求繼續有效（解除依據查無，見 §12 第 2 點）。不要把此註當「已實作五頁」。
 
 
 > ## ⛔ 讀我先：這是**現行唯一有效**的 New UI2 presentation contract
 >
 > 📌 **2026-11-04 DEC-134（歷史；手機 Drawer 已退役）**：現行手機導覽＝上方五格（R7 §2）。DEC-134 曾取代本檔手機固定底部四格的定位／呈現規則，細節見 [NEWUI2_MOBILE_DRAWER_NAV_CONTRACT_2026-11-04.md](NEWUI2_MOBILE_DRAWER_NAV_CONTRACT_2026-11-04.md)（歷史）；不因舊文仍在而恢復底部四格。（舊行逐字存 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w15-ac-l14`，sha256 `8b0fe89de6637a236c3bfcd2b9e547a0337ff897ff074cfc7a02abe02b036099`）
 >
-> 📌 **2026-11-04 較新客戶裁示（DEC-135，視覺參考及頁面彈性）**：以客戶提供四面板設計參考作為後續視覺基準；**四頁為目前核心，不再是永久硬上限**。本檔出現「不得新增第五頁」等條文，僅其**頁數上限部分**被較新裁示取代。新增主頁或次層頁須先論證獨立使用者任務、比較方案、提供正式線框與資料契約，未指定立即增加任何頁。見 [NEWUI2_VISUAL_REFERENCE_AND_PAGE_EXPANSION_2026-11-04.md](NEWUI2_VISUAL_REFERENCE_AND_PAGE_EXPANSION_2026-11-04.md)。附圖中的數值與投資訊號均非正式證據。
+> 📌 **2026-11-04 較新客戶裁示（DEC-135，視覺參考及頁面彈性；歷史，現行頁數與頁名＝R7 §2）**：以客戶提供四面板設計參考作為後續視覺基準；**四頁（當時）為核心，不再是永久硬上限**。本檔出現「不得新增第五頁」等條文，僅其**頁數上限部分**被較新裁示取代。新增主頁或次層頁須先論證獨立使用者任務、比較方案、提供正式線框與資料契約，未指定立即增加任何頁。見 [NEWUI2_VISUAL_REFERENCE_AND_PAGE_EXPANSION_2026-11-04.md](NEWUI2_VISUAL_REFERENCE_AND_PAGE_EXPANSION_2026-11-04.md)。附圖中的數值與投資訊號均非正式證據。
 >
-> **現行四頁逐區塊施工附件（乾淨、無舊 expander 施工句）**：[`NEWUI2_UI_EXECUTION_SPEC_2026-11-04.md`](NEWUI2_UI_EXECUTION_SPEC_2026-11-04.md)。施工時讀**本 Active Contract＋該附件**；2026-11-02 舊 Wireframes 只作歷史／不衝突細節的查核，**不可直接當新 UI2 的施工腳本**。附件不是新的客戶 Decision，所有 Pending／Gate 仍有效。
+> **四頁逐區塊施工附件（歷史／四頁 runtime 回歸附件；新施工以 R7 為準；乾淨、無舊 expander 施工句）**：[`NEWUI2_UI_EXECUTION_SPEC_2026-11-04.md`](NEWUI2_UI_EXECUTION_SPEC_2026-11-04.md)。施工時讀**本 Active Contract＋該附件**；2026-11-02 舊 Wireframes 只作歷史／不衝突細節的查核，**不可直接當新 UI2 的施工腳本**。附件不是新的客戶 Decision，所有 Pending／Gate 仍有效。
 >
 >
 > **與其他文件衝突時，以本文件與 `docs/DECISIONS.md` DEC-128 為準。** 不得要求任何 session 自己猜「哪一段比較新」：下列舊條文**全部已降為 `SUPERSEDED / HISTORICAL — NOT ACTIVE`**（歷史證據保留、原文一字不刪），其清單見 §10 與 DEC-128 §二（S21～S35）。**⛔ 不得依舊 Wireframes／Freeze／Presentation Contract 內「▸ 為什麼（L2）」「▸ 指標明細（16 項）（L3）」「▸ 原始資料表／工程診斷（L3）」等 L2／L3 expander 條文施工。**
@@ -26,7 +24,7 @@
 >
 > - **決策來源**：客戶 2026-11-03 指示 (13)（逐字見 DEC-128 fence）與追加裁示 (14)（逐字見 DEC-129 fence；**優先於 (13) 衝突處**）。**本文件不是新的客戶裁示**。📌 **2026-11-03 客戶 (15) 覆核（`docs/DECISIONS.md` DEC-130，逐字 fence）**：DEC-128 §四 (a)(b)(c) 三項已由 ~~PROVISIONAL~~ **升為正式 Active interpretation**——(a) 為**有條件同意**（Data State 五態與 Capability／Implementation Availability 兩軸分離，見 §5）、(b)(c) 同意並附客戶新增限制（§3.2／§3.4／§6）。凡標「撰寫組暫定」者（非 (a)(b)(c)）仍是 AI 總管暫定讀法、未經客戶覆核（見 §11）。
 > - **src 註解與 docstring 若與本契約衝突，以本契約為準**（現存過時註解已登記 `docs/BACKLOG.md` §5.1.26 `NUI2-COMMENT-DOCSTRING-SYNC`，待 UI 批 P1／P3 改；本批不改 src）。
-> - **範圍**：只管 New UI2（`src/ui2/**`、`src/services/ui2/**`、`shared/ui2_contract/**`、`app_ui2.py`）的**四個正式投資頁** Human Presentation 與其周邊（資料健康度、Preview 控制、OneBrain Outlook 區塊、projection 邊界）。Old UI／Legacy New UI 不在範圍（凍結，不刪不改）。
+> - **範圍**：只管 New UI2（`src/ui2/**`、`src/services/ui2/**`、`shared/ui2_contract/**`、`app_ui2.py`）的**四個正式投資頁（歷史範圍；現行五頁＝R7 §2）** Human Presentation 與其周邊（資料健康度、Preview 控制、OneBrain Outlook 區塊、projection 邊界）。Old UI／Legacy New UI 不在範圍（凍結，不刪不改）。
 > - **不改**：資料語意（DEC-124）、Single Action Authority、Risk Cap、System Action 語意、Decision Digest schema、任何公式／門檻／source。
 > - **本批沒有改任何 UI 程式**（只改 docs 與測試清理，DEC-129 §四）：現行 Preview 與本文件有落差，屬 **implementation deviation**（§9），由後續 UI correction 批（`docs/BACKLOG.md` §5.1.26）修正；**⛔ 不得反過來改本文件去配合現行 UI**（客戶 (12)-6）。
 
@@ -307,11 +305,11 @@ Data / Sources → Validation / Normalization → Domain / Deterministic Logic
 ## §12 怎麼用（給新 session）
 
 1. 先讀本文件＋DEC-128；再讀 `docs/PROJECT_STATE.md` §59、`docs/HANDOFF.md` 最末 Safe Handoff。
-2. 要施工 UI：只依本文件與 `docs/BACKLOG.md` §5.1.26 的 P1～P7（每批 ≤3 項）；逐區塊施工另見附件 `NEWUI2_UI_EXECUTION_SPEC_2026-11-04.md`；舊文件的 L2／L3 `▸` 行一律不照做。
+2. 要施工 UI：以 R7 載體（`NEWUI2_CURRENT_TARGET_R7_2026-12-07.md`）與 #1199 AI2 最新工作池為準；本文件只管 presentation 語意與安全回歸基線；UI 批每批 ≤3 項（DEC-006，生效；已查 R7、`PROJECT_RULES.md`、`docs/DECISIONS.md` 無解除或改寫，#1199 留言未逐則查＝NV）（歷史：`docs/BACKLOG.md` §5.1.26 的 P1～P7 與附件 `NEWUI2_UI_EXECUTION_SPEC_2026-11-04.md`）；舊文件的 L2／L3 `▸` 行一律不照做。
 3. 遇到衝突：本文件／DEC-128 > 其他文件。若本文件與客戶原文（DEC-128 fence）不一致，以 fence 為準並修本文件。
 4. 版面結構（新區塊版型、桌機兩欄）仍須先出文字線框草稿（`CLAUDE.md` §-1.5.D v3 §03-2 ①）；把壞畫面修回本 contract 不在此限。
 
-5. **R6 目標層（2026-12-06）**：產品目標的最新讀法見 **§13**（取代 R5 及舊草案中與 R6 衝突的目標；不放行 Gate、不宣稱 UI 已變更）。§1～§12 仍是現行契約與回歸基線；兩層衝突時，**目標層以 R6 為準、現行 runtime 事實與守衛以 §1～§12 與 main 為準**，直到實作 PR 經原 amendment 程序落地。
+5. **目標層（R7）**：產品目標的現行讀法＝R7 載體（`NEWUI2_CURRENT_TARGET_R7_2026-12-07.md`；§13 為 R6 歷史層／未變需求索引；不放行 Gate、不宣稱 UI 已變更）。§1～§12 是安全語意與回歸基線；兩層衝突時，**目標層以 R7 為準、現行 runtime 事實與守衛以 §1～§12 與 main 為準**，直到實作 PR 經原 amendment 程序落地。
 
 ## §13 R6 取代式整併層（2026-12-06；STK-R6-INTEG；目標層，非現行 UI）
 
@@ -395,3 +393,4 @@ V1、V3–V9、V11–V13 依本次核准方向收口（c7471280909）；**V2（�
 > 📌 **2026-12-07 射程註記（C-P0-R2）**：首行標題舊文（「現行唯一有效的 presentation contract」未限射程）
 > 已加射程「R7 之下、與 R7 衝突時以 R7 為準」；產品目標唯一權威＝R7，治理規則唯一本文＝`PROJECT_RULES.md`。（首行舊文逐字存 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md` 區塊 `w12-ac-l1`，sha256 `781a88d2209fb74deff03791ba7f48c0402722f11efb9e032f6a8fba1fdcaf04`）
 > 另：頂端 L3／L7／L14 與 L44／L63／L193／L233 已於 C-P0-R3 取代式改寫（舊行逐字存封存檔 `w15-ac-*` 區塊，區塊內含較早的 `w12-ac-*` 指標）；較早封存（base eac2e765 原行）id＝sha256：`w12-ac-l3`＝202ced502e568951effa73874e97e7dc053d23059a4e1c13b46ae412bd442d17、`w12-ac-l7`＝c65f2abbb17281b70664fd2ba37d3521e8ca3331358c4093d0a89250bb21ee58、`w12-ac-l14`＝e6b967c150da19fcd79d46fedfce48d8311d217a67cea138c0dacf367056b11e、`w12-ac-l44`＝7321e65a7886634f843344880fd59e67d3c4120c42dcff89747daa2705e3e75d、`w12-ac-l63`＝c43aca1ebe23bd7ff2f7614dd4a6c6bd2975c7cfca8f508024f29cc6a93817c4、`w12-ac-l193`＝ffca872a9aabcdac2e299641a8313c22ad12e73a6b6814e7e4fa14c50f0973d9、`w12-ac-l233`＝3ab5a5dc97d8c244c34257198124b8ab0c72c017a11071474c71fb2207655b3d；檔 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md`。
+
