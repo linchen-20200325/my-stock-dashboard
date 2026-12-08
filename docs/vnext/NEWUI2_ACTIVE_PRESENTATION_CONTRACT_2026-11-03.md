@@ -222,7 +222,7 @@ Data / Sources → Validation / Normalization → Domain / Deterministic Logic
 | 〃 | §25.1 位階；§30（新） | KEEP | 新 DEC 依位階第 4 點優先；永久規則 |
 | `DECISIONS.md` | DEC-091 §二 資料健康小入口；DEC-072／DEC-076 §6 資料中心；DEC-081 第 7 點其餘互動完整性／Q4=C 資料中心分流 | MIGRATE／KEEP | S22／S23 |
 | 〃 | DEC-081 Q2-2 卡面客戶措辭；DEC-109 十五～十七（invariant 前身）；DEC-121 Q2=B 查看全部／CSV；DEC-122 §0.1.3-6、§14、§15；DEC-123 (5)-6／(5)-8（audit presentation 落點改 👤 稽核面／資料健康度）；DEC-124；DEC-127 | KEEP | 使用者功能與 invariant |
-| `PRESENTATION_CONTRACT_vNext` | §1、§2 Budget、§3 五問與 L1／L2；§8 Missing ≠ 0、§9、§11 R10、§12.4、§18 工程字樣 | KEEP | §18 擴及各投資頁全部 Human UI |
+| `PRESENTATION_CONTRACT_vNext` | §1、§2 Budget、§3 五問與 L1／L2；§8 Missing ≠ 0、§9、§10 Top-N、§11 R10、§12.4、§18 工程字樣 | KEEP | §18 擴及各投資頁全部 Human UI；§10 Top-N 規則本文只在該契約 §10（本表不重抄），各頁實際 N 以 WIREFRAMES／DEC-121 為準 |
 | `FINAL_UI_CONTRACT_FREEZE` | §0.1、§1、§5、§6～§9、§13～§15、§16.5 後半 | KEEP | §16.5「下沉」落點→Evidence／資料健康度（MIGRATE） |
 | `NEWUI2_WIREFRAMES` | §1、§6、§9（W-1～W-11、DEC-127、W-4）及版面其餘 | KEEP | L2／L3 `▸` 行已取代（S30） |
 | `NEWUI2_ARCHITECTURE_GATE` | §1.5 invariant、§4.2-6、§7 Preview strategy、§9 守衛 | KEEP | 加 projection 與 Preview 控制位置補註（S35） |

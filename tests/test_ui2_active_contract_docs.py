@@ -1198,3 +1198,27 @@ def test_architecture_gate_is_current_five_page_and_keeps_approved_boundaries():
     assert "stale-or-empty:每頁底部固定 OneBrain" in _arch_violations(t + "\n每頁底部固定 OneBrain 欄位")
     assert "stale-or-empty:檔頭標題仍為「四頁」歷史線框" in _arch_violations(t + "\n檔頭標題仍為「四頁」歷史線框")
     assert any(v.startswith("missing:") for v in _arch_violations(t.replace("「資料與設定」頁不呼叫投資 AI", "")))
+
+
+def _ac_pc_row(t: str) -> str:
+    return next((ln for ln in t.split("\n") if ln.startswith("| `PRESENTATION_CONTRACT_vNext` |")), "")
+
+
+def _ac_topn_row_violations(row: str) -> list:
+    """AC §10 表 PRESENTATION_CONTRACT_vNext 列須保留契約 §10 Top-N（DEC-128／SUPERSEDE_MAP S2 皆未取代）。"""
+    bad = []
+    if "§9、§10 Top-N、§11 R10" not in row:
+        bad.append("missing-topn-keep")
+    if "各頁實際 N 以 WIREFRAMES／DEC-121 為準" not in row:
+        bad.append("missing-topn-note")
+    if "DEFAULT_TOP_N" in row or "Top 5～10" in row:
+        bad.append("rule-body-copied")
+    return bad
+
+
+def test_active_contract_cross_doc_row_keeps_presentation_contract_top_n():
+    row = _ac_pc_row(_read("docs/vnext/" + ACTIVE_NAME))
+    assert row and _ac_topn_row_violations(row) == []
+    assert "missing-topn-keep" in _ac_topn_row_violations(row.replace("§10 Top-N、", ""))
+    assert "missing-topn-note" in _ac_topn_row_violations(row.replace("各頁實際 N 以 WIREFRAMES／DEC-121 為準", ""))
+    assert "rule-body-copied" in _ac_topn_row_violations(row + "Top 5～10")
