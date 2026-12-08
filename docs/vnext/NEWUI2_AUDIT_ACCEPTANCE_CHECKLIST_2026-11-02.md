@@ -136,7 +136,7 @@ R7 §2：每投資頁首屏摘要→核心圖表→詳細資料→頁底白話�
 - [ ] 「每一批完成前，必須檢查是否出現新的 Rule / Decision / Audit finding / Limitation / Backlog / Migration debt；若有，必須同步 GitHub 正式文件後才能宣告該批完成。」
 - [ ] 逐類回答（有／無；有則寫落點）：Rule → `PROJECT_RULES.md`；Decision → `docs/DECISIONS.md`；Audit finding／Backlog／Migration debt → `docs/BACKLOG.md`（Migration debt 另見 MC §5）；Limitation → 正式 spec「未驗與限制」＋`docs/PROJECT_STATE.md`
 - [ ] `docs/PROJECT_STATE.md`、`docs/HANDOFF.md`（現行接手點）已同步
-- [ ] 「沒有寫進 GitHub 的項目，不視為可靠專案狀態。」——scratchpad、聊天、PR 描述、HANDOFF 一句話、AI memory **不算**落盤〔客戶 (6)〕
+- [ ] 「沒有寫進 GitHub的項目，不視為可靠專案狀態。」——scratchpad、聊天、PR 描述、HANDOFF 一句話、AI memory **不算**落盤〔客戶 (6)〕
 
 ---
 
