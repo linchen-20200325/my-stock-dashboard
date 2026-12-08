@@ -203,6 +203,13 @@ def _wf_violations(t: str) -> list:
         bad.append("l2-l3-layer")
     if "手機底部固定列 4 格" in t or "New UI2 四頁 Textual Wireframe" in t:
         bad.append("four-page-bottom-nav-as-current")
+    for pat in ("（2 欄堆疊）", "（2×3）", "（3×2 小格）", "│ 基本面 ✅… │ 估值 …", "Notifications ⬜", "Display preference ⬜", "💼 持股", "OneBrain Outlook ⬜ 尚未提供 │", "OneBrain 持股摘要"):
+        if pat in t.split("## §9 ")[0]:
+            bad.append("r7-conflict:" + pat)
+    if "「四頁 wireframe 核准」" not in t.split("## §9 ")[1]:
+        bad.append("q3-quote-not-verbatim")
+    if "| 🗂 資料與設定 | 首屏摘要" not in t:
+        bad.append("missing-data-settings-state-row")
     for must in ("NEWUI2_CURRENT_TARGET_R7_2026-12-07.md", "## §1 第一屏四問對照表", "## §6 各頁狀態矩陣", "## §9 客戶裁示 Q3",
                  "### §5.3 🗂 資料與設定（線框待補）", "W-4", "W-5", "W-9", "W-10", "W-11", "可判定覆蓋度", "建議持股區間不得被誤寫成已啟用的 Portfolio Risk Cap",
                  "⛔ 自行選一邊", "禁止先做 desktop 再縮手機", "DEC-127", "P1R-P6-WF-TWO-SCALES", "missing ≠ 0"):
@@ -219,6 +226,11 @@ def test_wireframes_is_current_five_page_and_keeps_approved_layout_points():
     assert "four-page-bottom-nav-as-current" in _wf_violations(t + "\n手機底部固定列 4 格")
     assert any(v.startswith("missing:") for v in _wf_violations(t.replace("可判定覆蓋度", "")))
     assert any(v.startswith("missing:") for v in _wf_violations(t.replace("⛔ 自行選一邊", "")))
+    assert "r7-conflict:（2 欄堆疊）" in _wf_violations(t.replace("## §9 ", "核心指標卡（2 欄堆疊）\n## §9 ", 1))
+    assert "r7-conflict:Notifications ⬜" in _wf_violations(t.replace("## §9 ", "Notifications ⬜ 尚未提供\n## §9 ", 1))
+    assert "r7-conflict:💼 持股" in _wf_violations(t.replace("## §9 ", "💼 持股\n## §9 ", 1))
+    assert "q3-quote-not-verbatim" in _wf_violations(t.replace("「四頁 wireframe 核准」", "「wireframe 核准」"))
+    assert "missing-data-settings-state-row" in _wf_violations(t.replace("| 🗂 資料與設定 | 首屏摘要", "| x | 首屏摘要"))
 
 
 LEGACY_ERA = (
