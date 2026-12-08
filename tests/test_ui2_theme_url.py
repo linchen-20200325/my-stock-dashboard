@@ -345,3 +345,92 @@ def test_echo_guard_negative_controls():
     assert _echo_violations(texts, "ZQPROBE9") == []
     assert _echo_violations(texts + ["body: ZQPROBE9"], "ZQPROBE9") == [2]            # 注入於 markdown 類
     assert _echo_violations(["label: ZQPROBE9"] + texts, "ZQPROBE9") == [0]           # 注入於 widget label 類
+
+
+# ══════════════════════════════════════════════════════════════════
+# W-PROD-R7-1435-TESTS｜M12 突變負控自動化（#1435 原為「暫時改壞後手動確認會紅」）
+# 對 `app.py` 的兩個 theme 函式做**原始碼文字突變**（在記憶體內 exec，不寫檔、不動 src），
+# 以同一組行為不變量判定：原版＝空清單；每個突變必須回傳**指定**的違規名稱（證明守衛會咬）。
+# ══════════════════════════════════════════════════════════════════
+_PARSE_CASES = [
+    (["dark"], True), ([], False), (["light"], False), ([""], False), (["Dark"], False), ([" dark"], False),
+    (["darker"], False), (["1"], False), (["<script>"], False), (["dark", "dark"], False), (["dark", "light"], False),
+]
+
+
+def _mutant(name: str, old: str, new: str):
+    """回傳把函式原始碼中 `old` 精確換成 `new`（必須恰出現一次）後在 app 模組命名空間重新定義的函式。"""
+    src = inspect.getsource(getattr(A, name))
+    assert src.count(old) == 1, (name, old)
+    ns = dict(vars(A))
+    exec(compile(src.replace(old, new), f"<mutant:{name}>", "exec"), ns)
+    return ns[name]
+
+
+def _theme_invariants(parse, mirror, monkeypatch) -> list:
+    """行為不變量；回傳違規名稱清單（空＝符合）。"""
+    bad = []
+    for vals, expected in _PARSE_CASES:
+        _patch(monkeypatch, _FakeParams({"theme": vals} if vals else {}))
+        if parse() is not expected:
+            bad.append("whitelist")
+            break
+
+    class Spy(_FakeParams):
+        writes: list = []
+
+        def __setitem__(self, k, v):
+            Spy.writes.append((k, v))
+            super().__setitem__(k, v)
+
+    Spy.writes = []
+    p = Spy({"x": ["1"], "theme": ["dark"]})
+    _patch(monkeypatch, p, dark=False)
+    mirror()
+    if any(v != "dark" for _, v in Spy.writes) or p.d != {"x": ["1"]}:
+        bad.append("light-write-or-not-deleted")
+    Spy.writes = []
+    p = Spy({"theme": ["dark"]})
+    _patch(monkeypatch, p, dark=True)
+    mirror()
+    if Spy.writes:
+        bad.append("rewrite-when-already-dark")
+    return bad
+
+
+def test_theme_invariants_pass_on_real_implementation(monkeypatch):
+    assert _theme_invariants(A._theme_from_url_is_dark, A._mirror_theme_to_url, monkeypatch) == []
+
+
+@pytest.mark.parametrize("mutant_id,fn,old,new,expect", [
+    ("M12-1 寫入 theme=light", "_mirror_theme_to_url",
+     "elif THEME_PARAM in st.query_params:\n            del st.query_params[THEME_PARAM]",
+     "else:\n            st.query_params[THEME_PARAM] = \"light\"", "light-write-or-not-deleted"),
+    ("M12-2 不白名單（任何非空即暗）", "_theme_from_url_is_dark",
+     "return len(vals) == 1 and vals[0] == THEME_DARK", "return len(vals) == 1 and vals[0] != \"\"", "whitelist"),
+    ("M12-4 每次補寫（拿掉冪等判斷）", "_mirror_theme_to_url",
+     "if st.query_params.get_all(THEME_PARAM) != [THEME_DARK]:\n                st.query_params[THEME_PARAM] = THEME_DARK",
+     "st.query_params[THEME_PARAM] = THEME_DARK", "rewrite-when-already-dark"),
+])
+def test_m12_mutants_are_caught_by_named_invariant(monkeypatch, mutant_id, fn, old, new, expect):
+    mutated = _mutant(fn, old, new)
+    parse = mutated if fn == "_theme_from_url_is_dark" else A._theme_from_url_is_dark
+    mirror = mutated if fn == "_mirror_theme_to_url" else A._mirror_theme_to_url
+    assert expect in _theme_invariants(parse, mirror, monkeypatch), mutant_id
+
+
+def test_m12_3_echo_raw_value_mutant_is_caught_by_all_element_echo_guard(monkeypatch):
+    """M12-3 回顯原值：突變版在解析時把原值寫進 st.markdown；真殼全 element 回顯守衛必須抓到（原版＝空）。"""
+    probe = "ZQPROBE9"
+
+    def violations():
+        at = _at({"theme": probe})
+        assert not at.exception
+        texts = [_element_text(e) for e in [*_all_leaf_elements(at.main), *_all_leaf_elements(at.sidebar)]]
+        return _echo_violations(texts, probe)
+
+    assert violations() == []
+    echo = _mutant("_theme_from_url_is_dark", "vals = st.query_params.get_all(THEME_PARAM)",
+                   "vals = st.query_params.get_all(THEME_PARAM)\n        st.markdown(str(vals))")
+    monkeypatch.setattr(A, "_theme_from_url_is_dark", echo)
+    assert violations() != []
