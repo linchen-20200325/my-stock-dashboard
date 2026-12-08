@@ -3,6 +3,8 @@
 > 集中記錄 **跨模組對外可見** 的命名、對應表、語意契約。修改本檔代表 UI / API 行為改動，需同步 STATE / ARCHITECTURE。
 >
 > 回測類 UI（「🧪 回測找參數」Tab、ETF 組合內「② 歷史回測」）與 `etf_tab_backtest` / `tab_backtest_optimization` / `backtest_engine` 模組已全數移除，現行驗證路徑為前進式驗證（見 `PROJECT_RULES.md` 資料／驗證規則）；下文若仍提及上述名稱，僅為歷史語意規約記錄，不代表現行功能。
+>
+> 標記「（NV：未驗證）」＝2026-12-08 逐章對程式查證時無法驗證（無外網、無實測環境，或屬設計自述）的敘述；僅為如實記錄，不是現行規格承諾。
 
 ---
 
@@ -41,7 +43,7 @@
 **health_inspector 行為**：
 | 條件 | AUM | 費用率 | NAV |
 |------|-----|--------|------|
-| 海外 ETF（`_is_overseas`；DEC-196） | 有值 🟢；缺值 🔴＋誠實缺值句（海外身分優先，不宣稱主動式） | `na` + 海外訊息 | NAV 無可信新鮮日期 ⇒ `na` + 海外訊息；有可信且非 stale 的 `nav_date`／`data_date` ⇒ 🟢 |
+| 海外 ETF（`_is_overseas`；DEC-196） | 有值 🟢；缺值 🔴＋誠實缺值句（海外身分優先，不宣稱主動式） | `na` + 海外訊息 | NAV 無可信新鮮日期 ⇒ `na` + 海外訊息；有可信、非 stale 且非未來日期的 `nav_date`／`data_date` ⇒ 🟢（未來日期 fail-closed，見 `health_inspector.py` `_nav_future`） |
 | 台股主動式（DEC-196） | payload 有失敗證據（`_err_aum`／`_err_expense`／`_err_nav`）⇒ 🔴＋明示句；無證據（舊 session）⇒ ⚪ 公開資料受限 | 同左 | 同左；NAV 有值僅在有可信 `nav_date`／`data_date` 且非 stale 才綠，否則 🔴（過期句／日期不明句） |
 | 一般 | 缺漏 → 紅 | 缺漏 → 紅 + payload `_err_expense`（被動式「SITCA、yfinance 均未取得可用費用率，暫時無法顯示。」） | 缺漏 → 紅 + payload `_err_nav`（「目前沒有可用淨值資料，暫時無法顯示。」；stale 時為過期句） |
 
@@ -140,7 +142,7 @@ etf_fetch  ←  etf_calc  ←  etf_render  ←  etf_dashboard (shim)
 | `rp_entry(df, cat, freq)` | DataFrame, str, str | dict (`last_updated`/`rows`/`category`/`frequency`[/`missing`]) |
 | `rp_scalar(val, cat, freq, proxy_date)` | Any, str, str, str | dict (同上) |
 
-**決策樹**：備料後交 `shared.regime_arbiter.arbitrate_regime()`（全站唯一仲裁點）：0. 三來源全空 → `None`；1. 外資期貨防禦（評分 < 2 且外資期貨淨口 ≤ −30,000）→ 🔴 `空頭防禦｜降低部位`；2. 健康分 < 35（`macro_thresholds.json` `HEALTH_DEFENSE_THRESHOLD`）→ 🔴 `空頭防禦｜降低部位`；3. 趨勢 bull 且評分 ≥ 4 → 🟢 `多頭市場｜積極操作`；4. 趨勢 caution／bear → 🔴 `保守防禦｜縮減部位`；5. 其他 → 🟡 `震盪整理｜謹慎觀望`；另：health 算不出（旌旗缺席／僅代理廣度／兩腿皆缺）→ ⬜ `總經未評估｜資料不足`（不歸一、不補值，DEC-074）。
+**決策樹**：備料後交 `shared.regime_arbiter.arbitrate_regime()`（全站唯一仲裁點）：0. 三來源全空 → `None`；1. 外資期貨防禦（`is_foreign_futures_defense`：評分 < 2 且外資期貨淨口為負且 |淨口| ≥ 30,000，等於歸防禦；任一輸入未取得 → 不成立，語意＝「無法確認有大空單」，既非確認沒有、也不當安全訊號）→ 🔴 `空頭防禦｜降低部位`；2. 健康分 < 35（`macro_thresholds.json` `HEALTH_DEFENSE_THRESHOLD`）→ 🔴 `空頭防禦｜降低部位`；3. 趨勢 bull 且評分 ≥ 4 → 🟢 `多頭市場｜積極操作`；4. 趨勢 caution／bear → 🔴 `保守防禦｜縮減部位`；5. 其他 → 🟡 `震盪整理｜謹慎觀望`；另：health 算不出（旌旗缺席／僅代理廣度／兩腿皆缺）→ ⬜ `總經未評估｜資料不足`（不歸一、不補值，DEC-074）。
 
 **回傳 dict 24 keys**：`color / icon / label / action / sub / health / health_partial / health_unavailable_reason / defense / score / jqavg / leek / fnet / fk / fut_net / frozen_cols / fut_net_frozen / conf / missing_sources / conf_groups / regime / effective_regime / light / regime_source`。`jqavg / leek / fut_net / fnet / score / health` 缺值為 `None`（不補 0／50）；多空判斷一律讀 `effective_regime`，`regime` 只是趨勢面輸入。
 
@@ -224,7 +226,7 @@ etf_fetch  ←  etf_calc  ←  etf_render  ←  etf_dashboard (shim)
 
 **設計**：HTML 字串模板（無 Streamlit 依賴），呼叫端負責用 `st.markdown(..., unsafe_allow_html=True)` 渲染。
 
-**測試覆蓋**：`tests/test_ui_widgets.py`（78 條）涵蓋 `cond_badge` 8、`TERM_EXPLAIN` 3、`explain_box` 5、`traffic_light` 7、`beginner_kpi` 7、`show_term_help` 5、`kpi` 6、`_to_strategy` 8、`strategy_box` 6、`strategy_conclusion` 12、`signal_box` 9、去識別化守衛 2；`strategy_label`／`breadth_kpi_title` 另見 `tests/test_strategy_code_wiring.py` 等（NV：未驗證 `breadth_kpi_title` 是否有專屬 unit test）。
+**測試覆蓋**：`tests/test_ui_widgets.py`（78 條）涵蓋 `cond_badge` 8、`TERM_EXPLAIN` 3、`explain_box` 5、`traffic_light` 7、`beginner_kpi` 7、`show_term_help` 5、`kpi` 6、`_to_strategy` 8、`strategy_box` 6、`strategy_conclusion` 12、`signal_box` 9、去識別化守衛 2；`strategy_label`／`breadth_kpi_title` 另見 `tests/test_strategy_code_wiring.py` 等（`breadth_kpi_title` 無專屬測試，2026-12-08 grep `tests/` 0 命中）。
 > `strategy_box` / `strategy_conclusion` 為正名（舊名 `teacher_box` / `teacher_conclusion` 保留過渡 alias，測試釘住 alias 指向新函式）。`TestNoPersonNameInSource`
 > 守衛：`ui_widgets.py` 原始碼與渲染輸出皆不得再出現人名。
 
@@ -237,7 +239,7 @@ etf_fetch  ←  etf_calc  ←  etf_render  ←  etf_dashboard (shim)
 | `"ok"` | 5y 實際值 | `"127.3%（5年實際）"` | Pass/Fail |
 | `"insufficient_data"` | None | `"N/A（上市未滿5年）"` | Fail |
 | `"error"` | None | `"N/A（5年歷史資料未取得）"` | N/A |
-| 缺 key 且現金流量表沒回來（OCF 讀到 0／欄位不存在） | None | `NA_NO_CASHFLOW`（「現金流量表這一輪沒有回來」類文案） | N/A |
+| 缺 key 且現金流量表沒回來（OCF 讀到 0／欄位不存在） | None | `NA_NO_CASHFLOW`（值為 `"N/A (現金流量表缺漏)"`） | N/A |
 | **缺 key（unit test / legacy 呼叫端）** | **1Q 估算** | **`"XX.X%(1Q估)"`** | **Pass/Fail** |
 
 （上列「現金流量表沒回來」時，A、C 項亦同時為 N/A；三項全 N/A 時整體為 N/A，不判 Pass。）
@@ -333,7 +335,7 @@ _oauth_sync()
 `src/data/core/data_loader.py`：FinMind `DataLoader` import 失敗時 `self.dl = None`。個股價格改走 `_fetch_finmind_price_raw()`（v4 HTTP `TaiwanStockPrice`，回傳與 `taiwan_stock_daily` 相同原生欄位），不再 `NoneType` 崩潰。其餘 `dl.*` 呼叫皆已 try/except 或有 raw fallback，優雅降級為 N/A。
 
 ### §9.4 故事化白話層原則
-- 純疊加 `st.expander` / `st.caption` 白話導讀，**零更動計算邏輯**（NV：未驗證）。
+- 純疊加 `st.expander` / `st.caption` 白話導讀。
 - **不重複既有白話**（總經 `beginner_kpi`/`strategy_conclusion`、個股白話問句標題等已白話處不再加）。
 - 慣例：避免巢狀 expander（程式註解對可否巢狀有矛盾，NV）→ 白話 expander 置於既有 expander 之外（個股財報名詞快查在財報體檢 expander 外，`tab_stock.py`）。
 - 各重點 tab（總經／個股／組合／智慧選股／ETF）各自已有 AI，不另加通用模組（個股只保留一個 AI 總結）。
@@ -351,7 +353,7 @@ AI 總結 prompt 補餵 `tab_stock` 已實算的章節（全程 try/except 防�
 - 【近20日籌碼集中度】：`_xsec["con20"]` 等（注入籌碼段）。
 - 【基本面先行指標 D2】：`_xsec["li_green"]/["li_yellow"]/["li_red"]` + 明細。
 - **另補兩章節（`locals().get()` 防呆）**：**RS 相對強度**（`_rs_val`，注入技術指標段）、**龍頭擴產檢測**（合約負債/股本比、資本支出/股本比 + 龍頭多方門檻判定，注入財務基本面段）。
-- 價位一律取系統實算值（以結構化章節餵入），prompt 由共用 `build_structured_summary_prompt` 組裝（NV：未驗證是否仍有「嚴禁虛構價位」的逐字指令，已不在 `tab_stock.py`／`ai_structured_summary.py` 中以該詞出現）。
+- 價位一律取系統實算值（以結構化章節餵入），prompt 由共用 `build_structured_summary_prompt` 組裝（`src/` 內已無「嚴禁虛構價位」逐字指令，2026-12-08 grep 0 命中）。
 
 ### §9.7 個股新聞改走 NAS FastAPI 中繼站
 雲端機房 IP 直連 Google News RSS 易被 403／限流；Squid proxy CONNECT 對 Google 亦可能受阻 → 新聞長期抓不到（NV：未驗證，現無現行實測證據）。
@@ -362,8 +364,8 @@ AI 總結 prompt 補餵 `tab_stock` 已實算的章節（全程 try/except 防�
 ### §9.8 故事化白話覆蓋
 任務二補完低密度 tab 的「💡 這項數據代表什麼？」`st.expander`（純疊加、非巢狀、零更動計算）：
 - **ETF 單一**：內扣費用率 / Beta / AUM（`etf_tab_single.py`）。（ETF 回測分頁已移除，不再列。）
-- **智慧選股**：「💡 三階段濾網在篩什麼？」（基本面9→籌碼技術6→AI，`tab_stock_picker.py`）。（高息網白話 expander：現行 `yield_screener.py` 未見（NV：未驗證）。）
-- 總經 / 個股 / 個股組合 / 教學原已具備；葡萄串領息法（`grape_ladder.py`）與 ETF 組合配置（核心/衛星·再平衡·Overlap，`etf_tab_portfolio.py`）亦有 💡 說明。（產業熱力圖：未找到對應 expander（NV：未驗證）。）
+- **智慧選股**：「💡 三階段濾網在篩什麼？」（基本面9→籌碼技術6→AI，`tab_stock_picker.py`）。（高息網：現行 `src/ui/tabs/yield_screener.py` 無白話 expander，2026-12-08 grep 0 命中。）
+- 總經 / 個股 / 個股組合 / 教學原已具備；葡萄串領息法（`grape_ladder.py`）與 ETF 組合配置（核心/衛星·再平衡·Overlap，`etf_tab_portfolio.py`）亦有 💡 說明。（產業熱力圖：`etf_render.py` 有「💡 怎麼用產業熱力圖？」expander。）
 
 ### §9.9 每 tab AI 補餵該頁全章節
 稽核 4 個 tab AI 後，補齊「頁面有算但 AI 沒餵」的章節（皆 defensive 取值）：
@@ -500,7 +502,7 @@ AI 總結 prompt 補餵 `tab_stock` 已實算的章節（全程 try/except 防�
 ### §12.3 單一個股 vs 個股組合「評分不同」— 維持（user 確認）
 
 - 兩頁本就不同引擎：**單一**以健康度(6技術)+四維基本面深挖一檔；**組合**以多因子0-100(動態權重)排序 + 批次財報體檢 + 財報趨勢 + **綜合評論**。
-- user 2026-06-27 明示：「組合一定會跟單一不同，因為要綜合評論+評分，這可以維持」→ **不統一跨頁總分**，此差異為設計，非違憲。（NV：未驗證）
+- user 2026-06-27 明示：「組合一定會跟單一不同，因為要綜合評論+評分，這可以維持」→ **不統一跨頁總分**，此差異為設計，非違憲。（客戶語出自舊 SPEC 原文；`docs/DECISIONS.md`、#1199 查無對應原件，來歷 NV，見 BACKLOG `SPEC-EX-SCORE-1-PROVENANCE`。）
 
 ### §12.4 版面（維持）
 
@@ -557,6 +559,8 @@ AI 總結 prompt 補餵 `tab_stock` 已實算的章節（全程 try/except 防�
 ## §14 scoring_engine 評分曲線 / 交易濾網斷點全抽 SSOT
 
 > scoring_engine 評分曲線與交易濾網斷點全數抽至 shared/signal_thresholds.py（行為不變）。
+>
+> 來歷：「全數抽至 SSOT」原載客戶 2026-06-27 覆寫（舊 SPEC 原文）；`docs/DECISIONS.md`、#1199 查無對應原件（NV），登記待 BACKLOG `SPEC-EX-SCORE-1-PROVENANCE`。規格本身（全數抽至 `shared/signal_thresholds.py`）維持。
 
 ### §14.1 抽取範圍（純等值替換，行為不變）
 
@@ -573,7 +577,7 @@ AI 總結 prompt 補餵 `tab_stock` 已實算的章節（全程 try/except 防�
 
 指標視窗期（MA5/20/60/120、RSI14、ATR14、rolling 20）= TA 慣例；評分輸出值（2/1/0 子分、
 `/6 /3 *100` 正規化）= 評分刻度結構；數學防呆（`1e-10`）；年化倍數（`×4`）；日數慣例（360/365）；
-自然零界（`>0`）。這些非「判斷閾值」，抽取無助於 SSOT 反增噪音。（NV：未驗證）
+自然零界（`>0`）。這些非「判斷閾值」，抽取無助於 SSOT 反增噪音（設計理由）。
 
 ### §14.3 前綴分名「同數字不同義」不耦合（不變量）
 
@@ -586,7 +590,7 @@ SQ 標籤 `75` ≠ FGMS 標籤 `75` ≠ 多因子總分 `75` —— 三者同值
 
 financial_health 因 prompt/code 雙表徵 + 真漂移 → SSOT 有「修 bug」實益；scoring_engine
 為純單用途曲線 → 抽取為**形式 SSOT**（無 bug 可修，純消滅 inline magic）。兩者落地手法
-（前綴分名、行為不變）一致，但 ROI 性質不同，已如實記錄供日後評估。（NV：未驗證）
+（前綴分名、行為不變）一致，但 ROI 性質不同，已如實記錄供日後評估。
 
 ## §15 跨檔 SSOT 稽核 A/B 類收斂（融資 / 廣度 / macro_compass / 健康度）
 
@@ -624,7 +628,7 @@ PR-D 過程發現 3 組同概念門檻在不同卡片用不同值（會讓使用
 - 分歧變體常數（`MARGIN_BALANCE_WARN_HIGH_THRESHOLD_YI` / `BREADTH_KPI_YELLOW_PCT` /
   `HEALTH_LABEL_MID_MIN`）已**全數移除**，標籤與評語/regime 從此一致，無語意矛盾。
 - `tests/test_ssot_b_class_guard.py::TestDivergenceHarmonized` 守「分歧常數已移除 + 消費端走標準值」。
-- 注意：五桶 ADL 黃線用 `MARKET_BREADTH_NEUTRAL_PCT`=50（§11），與 regime／KPI 的 `BREADTH_NEUTRAL_PCT`=40 為不同用途的兩條線，非分歧。（待決策者確認是否視為刻意）
+- 注意：五桶 ADL 黃線用 `MARKET_BREADTH_NEUTRAL_PCT`=50（§11），與 regime／KPI 的 `BREADTH_NEUTRAL_PCT`=40 為不同用途的兩條線，非分歧；是否刻意／收斂＝待決→BACKLOG `SPEC-BREADTH-NEUTRAL-LINES-AUDIT`。
 
 ### §15.4 TNX vs US10Y 刻意不同源（非分歧，設計）
 
@@ -724,7 +728,6 @@ D 短線 / E 籌碼 / F 全球風險 / G 跨桶裁決）」。**同一份線框�
 
 **來源強度（2026-09-07）**：「總管解讀＋user 未反對」——user 僅回覆單一詞「五通」，總管明文宣告解讀為「五桶」，user 後續未提異議。**高於**總管自行決定、**低於** user 逐字明示；**不得寫成「user 明示拍板」**。若 user 本意不同，此裁定即刻可推翻，本節與落地碼一併改。
 
-（強度與推翻條款已併入上段。）
 
 **支撐這個裁定的技術理由（獨立於上述來源鏈；來源鏈就算作廢，這兩條仍然成立）**：
 
@@ -827,7 +830,7 @@ D 短線 / E 籌碼 / F 全球風險 / G 跨桶裁決）」。**同一份線框�
    那三種都分不出「還沒選」與「選了但 0 檔」。
 2. **板塊地圖** ← `session_state[SS_MAP_REQUESTED]`（`"_p02_map_requested"`），
    只有「🗺️ 載入板塊地圖」那顆 `st.button` 的分支會寫。
-3. （已刪除）熱力圖與估值都已接線，本頁目前沒有 `wired=False` 的卡；熱力圖的 gate 就是上面第 2 條 `SS_MAP_REQUESTED`。
+3. 熱力圖與估值都已接線，本頁目前沒有 `wired=False` 的卡；熱力圖的 gate 就是上面第 2 條 `SS_MAP_REQUESTED`。
 
 ⚠️ **`requested=False` 時本頁一行 L3 都不呼叫。**
 
@@ -853,12 +856,12 @@ D 短線 / E 籌碼 / F 全球風險 / G 跨桶裁決）」。**同一份線框�
 
 ### §17.5 已知未解（**不得當成已完成**）
 
-1. **`live` 態只在沙箱用替身驗過**（無外網、FinMind SDK 未安裝）；**真實部署未實測**。（NV：未驗證）
+1. **`live` 態只在沙箱用替身驗過**（無外網、FinMind SDK 未安裝）；**真實部署未實測**。
 2. **`shared/ia_nav.py` 缺本頁的 `ACTION_*` / `LEAF_*` 登錄** → 葉名與按鈕字串就地定義，
    **跨頁 SSOT 仍缺**（頁 2~5 同一項）。
 3. **`_ui_kit.single_submit_form()` 只吃一組 `st.radio`** → 本頁就地實作 `_render_screen_form()`，
    **未改共用層**（頁 3 同病，兩支會漂移）。
-4. （已解決）頁名由 `app.py` 讀 `ia_nav.PAGE_LABELS`，且 `_IA_VIEWS` 與 `PAGE_LABELS` 對不起來即 `RuntimeError`（Fail Loud）。
+4. 頁名單一來源：頁名由 `app.py` 讀 `ia_nav.PAGE_LABELS`，且 `_IA_VIEWS` 與 `PAGE_LABELS` 對不起來即 `RuntimeError`（Fail Loud）。
 5. **線框 N6 改名**：本頁按鈕是「🗺️ 載入板塊地圖」；舊「🗺️ 載入產業熱力圖」仍保留在 `etf_render.py`（舊頁籤，凍結不改）。新 UI 文案一律指「🗺️ 載入板塊地圖」。
 
 ---
@@ -969,7 +972,7 @@ D 短線 / E 籌碼 / F 全球風險 / G 跨桶裁決）」。**同一份線框�
    個股是 best-effort → 灰。**照實透傳**（抹平＝替其中一邊宣稱它沒說的話），
    但與線框 `errCells` 畫的「折溢價🔴／配息🟢」形狀不同；L3 `fetch_metrics(failed=)` 已能回報抓取失敗的腿，UI 是否已拆三格待複驗。
 4. **未在真部署驗過**：沙箱無外網，`live` 路徑用假 L3 注入驗。真實 FinMind／yfinance
-   回來的欄位形狀（尤其 `mj_grade` 字面、`etf_quality["stars"]` 型別）**沒有實測過**。（NV：未驗證）
+   回來的欄位形狀（尤其 `mj_grade` 字面、`etf_quality["stars"]` 型別）**沒有實測過**。
 5. **`_cell()` 缺值判定依 `_no_ai_profitability` 原始碼推得，未窮舉 L3 所有可能的 Status 字面**；
    對面新增詞彙時本頁會畫成「有數字、無結論標籤」（已為此加測試），不會變紅也不會冒充綠。（NV：未驗證）
 6. **冷啟動預覽用個股欄位**（未判型前顯示個股三格 idle）是實作組的判斷，**非線框明文指定**。（NV：未驗證）
@@ -1077,7 +1080,7 @@ D 短線 / E 籌碼 / F 全球風險 / G 跨桶裁決）」。**同一份線框�
 3. **葉2 Sheet 選擇**：選 Sheet／選組合集中在「👤 我的」（本頁不另放一份）。
 4. **葉2 觀察清單管理**：本質是**寫入**，本頁一律唯讀（缺授權，不是缺 L3）。
 
-**已接線（原列未接線，現況）**：⑥ 壓力測試／VaR／配息現金流走 L3 `portfolio_deep_service`——「張→股→元」換算只住在該檔 `_lot_to_shares()`（本頁一個乘法都沒有；`PROJECT_RULES.md` 第 40 節 §4.1 漏乘＝1000 倍低估）；配息現金流一律 `marginal_rate=None`，卡面**必須**講「不含綜所稅」。
+**已接線**：⑥ 壓力測試／VaR／配息現金流走 L3 `portfolio_deep_service`——「張→股→元」換算只住在該檔 `_lot_to_shares()`（本頁一個乘法都沒有；`PROJECT_RULES.md` 第 40 節 §4.1 漏乘＝1000 倍低估）；配息現金流一律 `marginal_rate=None`，卡面**必須**講「不含綜所稅」。
 **⑦ AI 戰情總結已接線**：gate 是 `st.button()` 的**當次回傳值**，**不會**用自動生成繞過那顆鈕（每次 rerun 都打付費 AI 比少一顆鈕嚴重得多）；結果不存 session（按一次生成一次，畫面上講明）。
 
 ### §19.4 ⭐ ④ 換入候選**必須**帶 `exclude=已持有代號`
@@ -1115,20 +1118,20 @@ D 短線 / E 籌碼 / F 全球風險 / G 跨桶裁決）」。**同一份線框�
 
 1. ⭐ **`live` 態沒有實機驗過** —— 沙箱無 Google 憑證、proxy 對 Yahoo 回 403。
    實跑到的只有 idle／empty／failed／unwired／degraded；「真的綁到一本 Sheet」
-   「真的拿到 VIX 數字」「真的拿到總經位階」三種 `live` 畫面**未實測**。（NV：未驗證）
+   「真的拿到 VIX 數字」「真的拿到總經位階」三種 `live` 畫面**未實測**。
 2. ⭐ **送出後每次 rerun 會重跑整段編排** —— 本頁**不得**存 session（測試禁止），
    網路層由 L1 `@st.cache_data` 擋住，**逐檔純運算會重算**。既有 🏦 ETF ›存股戰情室 是靠
    自己存 session 避開的。**這是已知代價，不是沒想到；沙箱量不到實際延遲。**
 3. **唯讀保證只證到本檔的靜態文字** —— AST 白／黑名單證明「本檔沒有任何一條通往寫入面的路」，
    **不能**證明那幾支 L3 執行時絕不寫東西。讀過其 docstring 自陳「純讀不寫」，
    但**沒有逐行追進 L1 驗證**。
-4. **「`src/services/` 原本沒有任何一支回傳持股清單」是單組窮舉**（AUD-5 稽核組），
+4. **「`src/services/` 沒有任何一支回傳持股清單」的結論是單組窮舉**（AUD-5 稽核組），
    **未經第二組複驗**。`holdings_service` 的存在**不依賴它成立**。
 5. **「單一持股」邊界跑不到**（跑的是最接近的 `portfolio_count == 1`）。（NV：未驗證）
 6. **② 判 degraded 的推導鏈是單組讀碼得到的**（`KEY_STOCK_TREND.discriminative=False`
    是實測，但「它影響本頁健檢欄」那條鏈**未經第二組複驗**）。旗標翻面時卡會自己變回 live，
    故錯了也不會寫死一個假 degraded。
-7. **`st.tabs` 容器重複進入只在 AppTest 驗過，未在真瀏覽器驗。**（NV：未驗證）
+7. **`st.tabs` 容器重複進入只在 AppTest 驗過，未在真瀏覽器驗。**
 8. **「兩套刻度」的兩句 prose 在本頁與頁 5 各有一份**（漂移風險；正解是 L0
    `station_specs` 補 `scale_shape` 欄位）。
 9. **`shared/ia_nav.py` 只收本頁兩個分區（`SECTION_HOLD_WARROOM`／`SECTION_HOLD_PORTFOLIO_SETUP`）**，本頁按鈕字串（🚀 跑存股戰情室、⚡ 生成 AI 總結…）與完整葉名仍就地定義，跨頁 SSOT 未補。
@@ -1184,7 +1187,7 @@ in-process 呼叫紀錄），**中間沒有任何取數**。硬加一層 L3 pass
 ⚠️ **本頁不 import 任何 `src/ui/pages/` 診斷面板**（`data_coverage`、`api_diagnostic`、
 `health_inspector`、`data_registry_panel`、`reconcile_panel`、`calibration_ui`）——
 它們自己直接讀 `st.session_state` 或直呼 L1，**把它們拉進來等於把違憲一起繼承**。
-現況（2026-12-08 讀 `page_why.py` 查證）：工程師版的資料源清單、門檻校準、雙演算法對帳改由本頁自己經
+工程師版的資料源清單、門檻校準、雙演算法對帳改由本頁自己經
 `services.data_registry_summary_service`（L3）、`shared.macro_calibration.read_calibration_meta`（L0）、
 `services.reconcile_service`（L3）取數，不經上述面板。
 
@@ -1242,18 +1245,18 @@ in-process 呼叫紀錄），**中間沒有任何取數**。硬加一層 L3 pass
    L0 `shared/fetch_monitor.py` **沒有匯出常數**。**這是第二真相源**，已標為交接事項；
    守衛 `TestStatusLiteralsMatchL0` 直接掃 L0 原始碼，漂移即紅燈，
    另有一條在 L0 真的匯出常數時會轉紅提醒改成 import。
-2. **`@monitored` 支數**由 `page_why.MONITORED_FETCHER_COUNT`（現為 9）單一持有，`TestMonitoredCountIsNotStale` 每次 CI 以 AST 重數 `src/`，漂移即紅燈（取代舊的單組 grep）；FRED、TWSE（`twse_volume`）已各掛一支。
+2. **`@monitored` 支數**由 `page_why.MONITORED_FETCHER_COUNT`（現為 9）單一持有，`TestMonitoredCountIsNotStale` 每次 CI 以 AST 重數 `src/`，漂移即紅燈；FRED、TWSE（`twse_volume`）已各掛一支。
 3. **「兩套刻度」的兩句 prose 在本頁與頁 4 各有一份**（本頁刻意不 import 頁 4，因當時頁 4
    正被另一組改）。**確實是漂移風險**，正解是 L0 `station_specs` 補 `scale_shape` 欄位。
 4. **`DIRECTION_LABELS` 中文對映是實作組寫的**，L0 無此表；認不得的方向字面值**原樣顯示、
    不編說法**，但這幾句理想上仍該住 L0。
 5. **AI 問答只驗到假物件與無金鑰路徑** —— 沙箱無 `GEMINI_API_KEY`，`run_agent` 的真實往返
-   （多輪工具呼叫、history 接續）**沒有實測到**。（NV：未驗證）
+   （多輪工具呼叫、history 接續）**沒有實測到**。
 6. **`emits_level=False` 不給狀態燈是實作組的判斷，非線框明文。**
 7. **工程師版剩餘 2 個面板（API 根因診斷、原始資料表）未接線的成因是單組逐檔閱讀**，**未窮舉**確認「沒有任何其他 L3 能供給它們」。
 8. **`_scale_rows()` 查無 spec key 時跳過並 log**，與防線 2 的「不跳過」**方向相反**；
    差別在「規格表沒有這盞燈」（畫出來會憑空生出不存在的燈）vs「這盞燈存在但狀態壞了」。
    **這個區分是實作組的判斷，值得複驗。**
-9. **部署環境沒實測到**：Streamlit Cloud 的 `st.secrets`、真實多頁交互只在單一 process 內模擬過。（NV：未驗證）
+9. **部署環境沒實測到**：Streamlit Cloud 的 `st.secrets`、真實多頁交互只在單一 process 內模擬過。
 10. **兩支 `st.chat_input`**：既有 `tab_ai_chat`（舊 7 頁籤，未帶 key）與本頁葉3 屬不同渲染路徑（選到新頁那一輪 `st.stop()`，舊頁籤不建立），不會同輪共存；若日後改成同頁並列需重驗 widget ID。
 11. **`shared/ia_nav.py` 只收本頁兩個分區（`SECTION_WHY_DATA_HEALTH`／`SECTION_WHY_QA`）**，缺『教學』葉與 `ACTION_*`，跨頁 SSOT 未補。
