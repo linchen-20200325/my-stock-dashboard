@@ -6,10 +6,10 @@
 - **依據**：客戶 2026-11-03 指示 (11)（NUI2-REAL-FEED；選 A；本批 ≤3 項 A1／A2／A3；禁止清單；Stop／Decision Gate 規則）。
   **本批無新客戶裁示 ⇒ 無新 DEC**；下文標「AI 總管內部判準（可推翻）」者皆屬 `CLAUDE.md` v3 §03-1 內部自決。
 - **基準**：`origin/main`＝`ade8181e`（#1002）。
-- **上位**：`CLAUDE.md` §1／§2／§8.2 > `PROJECT_RULES.md` §19.8、§27～§29 > DEC-122～127 > `NEWUI2_ARCHITECTURE_GATE_2026-11-02.md` >
+- **上位**：`PROJECT_RULES.md` 第 40 節 §1／§2、第 41 節 8.2 > `PROJECT_RULES.md` §19.8、§27～§29 > DEC-122～127 > `NEWUI2_ARCHITECTURE_GATE_2026-11-02.md` >
   `NEWUI2_REUSE_MATRIX_2026-11-02.md`／`NEWUI2_MIGRATION_CUTOVER_CONTRACT_2026-11-02.md` > 本檔。
 - **輸入**：兩份**獨立**盤點（組 A：由 UI2 欄位往下；組 B：由 canonical 層往上；皆唯讀、各自單組）＋實作組實查程式（本檔 §1 記錄差異與裁定）。
-- ⚠️ 揭露（`CLAUDE.md` §-2 規則 6）：本檔所有分類／全稱句為**實作組單組**整合兩份盤點後實查的結果；每列附驗證方式。
+- ⚠️ 揭露（`PROJECT_RULES.md` 37.3 規則 6）：本檔所有分類／全稱句為**實作組單組**整合兩份盤點後實查的結果；每列附驗證方式。
   「欄位清單」以 `src/services/ui2/scenarios.py` 的 canonical key 為準（**非 AST 窮舉**）；Legacy／Old UI 的其他能力不在本表射程。
 - ⛔ **不得**把本批描述成「真資料已接上」：**只接 2 個事實**（台股加權指數、市場位階），其餘欄位在 Real 模式一律 ⬜＋原因。
 
@@ -183,7 +183,7 @@ Real 模式「⬜ 尚未提供＋原因」＝capability marker（Preview-only；
 
 | 輸入 | 呈現 | 依據 |
 |---|---|---|
-| 讀取丟例外（feed 接住） | Unavailable `🔴 來源目前不可用`＋原因 | §1；CLAUDE.md §1.A-4 灰紅分離 |
+| 讀取丟例外（feed 接住） | Unavailable `🔴 來源目前不可用`＋原因 | §1；`PROJECT_RULES.md` 第 40 節 §1.A-4 灰紅分離 |
 | `failed=True` | Unavailable | service 定義「讀取時丟了例外」 |
 | `ok=False, failed=False` | Missing `⬜ 資料未取得`＋原因 | service 定義「讀不到」（灰） |
 | `is_stale=True` | Stale `⚠ 過期 N 天`（N＝`age_days`；None → `⚠ 可能已過期`） | §2.4 Freshness |
@@ -292,7 +292,7 @@ Real 模式「⬜ 尚未提供＋原因」＝capability marker（Preview-only；
 5. **eager import 鏈連 proxy**：見 §9 末點更正。
 6. 🎯 W-4／市場環境的指引改為「說明見 📊 市場頁『為什麼（L2）』」（🎯 沒有自己的 L2 位階說明）；跨頁一致性測試改為「除指引外 detail 逐字相同」。
 7. 位階 L2 說明：L0 原文一字不改，後接連接句「註：上句的『按更新』指正式網站；本 Real-data Preview 不觸發更新，所以這一格維持尚未載入」；移除 `_REGIME_UNLOADED_GENERIC`（旗標為 True 的冷啟動只放「本 Real-data Preview 不觸發更新…」短句＋資料日說明，不另寫一份 L0 意思的說明）。
-8. **契約違反的處置（實作組依 `CLAUDE.md` §1／§1.A-4 判斷；可推翻）**：選「**讀取期隔離**」——`real_feed` 讀取時以 `validate_twii_fact`／`validate_regime_fact` 驗契約，違反（`RealFeedContractError`）→ 該事實記錯誤代碼、該欄紅色 Unavailable「canonical 契約違反（詳見 log）」＋log 全文，**另一事實照常顯示**；純轉換函式直接收到壞 fact 仍 raise（防呆）。理由：§1 要的是「清楚說明、⛔ 讓流程看起來成功」——紅色 Unavailable＋log 就是 fail loud，⛔ 默默落某一態；而整頁例外會把另一個有效事實一起蓋掉，且把「某來源契約壞了」放大成「整頁壞了」（§1.A-3 同精神：一個源掛了 ⛔ 拖垮整條鏈）。
+8. **契約違反的處置（實作組依 `PROJECT_RULES.md` 第 40 節 §1／§1.A-4 判斷；可推翻）**：選「**讀取期隔離**」——`real_feed` 讀取時以 `validate_twii_fact`／`validate_regime_fact` 驗契約，違反（`RealFeedContractError`）→ 該事實記錯誤代碼、該欄紅色 Unavailable「canonical 契約違反（詳見 log）」＋log 全文，**另一事實照常顯示**；純轉換函式直接收到壞 fact 仍 raise（防呆）。理由：§1 要的是「清楚說明、⛔ 讓流程看起來成功」——紅色 Unavailable＋log 就是 fail loud，⛔ 默默落某一態；而整頁例外會把另一個有效事實一起蓋掉，且把「某來源契約壞了」放大成「整頁壞了」（§1.A-3 同精神：一個源掛了 ⛔ 拖垮整條鏈）。
 9. Real 模式殼：expander 標題改「Preview 控制（資料來源）」；帳戶 widget 標籤固定為「帳戶狀態（👤 我的頁，示意場景）」（兩模式同 label，避免 widget 身分改變丟狀態）。
 10. 文件：SG-02 補證據、SG-14 新公式／新 threshold；Reuse Matrix S6／S23 回填「已由 real_feed 使用」；BACKLOG 登記 parquet 壞檔被 L1 吞成 Missing、fingerprint 只涵蓋 ROOT、未來整合 app 的 warroom unknown 路徑。
 
