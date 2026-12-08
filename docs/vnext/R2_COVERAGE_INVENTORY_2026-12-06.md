@@ -482,3 +482,42 @@ git grep -n "data_cache" -- .github scripts src | head -80   # 寫入點（各�
 **補註（對 §8.2，不改 §8.2 原文）**：§8.2 `finmind_inst.parquet` 單位欄寫「NV」；`scripts/update_macro_history.py` 檔頭自述該檔為「外資淨買賣超（億元；FinMind `TaiwanStockTotalInstitutionalInvestors` 的 `Foreign_Investor`；批 Z40 起不含 `Foreign_Dealer_Self`）」。此為腳本自述（FACT：檔頭文字），parquet schema 本身仍未宣告單位；實值未驗＝NV。
 
 **本節已知限制（NV）**：不讀 parquet 資料列；Cloud／NAS／Sheets／線上實況／動態 import 全部 NV；`signals.parquet` 重建性、`metadata.json` 兩檔重建性＝NV（理由見列）；分類慣例為 A1 判定，非 repo 正式定義，驗收者可改標，改標不影響事實欄。
+
+### 8.5 D9-4 資料集 × 既有 fetcher × 舊引擎重用 × 免費官方候選替代矩陣
+
+**性質**：只讀、靜態盤點，docs-only；**不連網、不取數、不寫 `data_cache`、不換源**。承接 §8.1（權利）、§8.2（欄位）、§8.4（六類分流）。**作者 B1（單組）；非作者驗收（G1 權利＋D1）前＝NV。** 凡標「**B1 推論**」者＝作者推論，非 FACT。
+
+**邊界（逐條遵守，不得外推）**：
+1. 「免費官方候選」欄**一律是研究候選，非取數授權，不構成換源決定**。研究≠正式取數授權；新增／替換 production 來源＝Decision Gate。
+2. 候選**只列 repo 程式或文件已出現者**（附 file:line）；**只有實查確實沒有者才寫「無」並附已查範圍（grep 指令）；未實查者寫 NV**，**不新增任何來源**。
+3. 權利欄只轉錄 §8.1 既有結論：`DG-LIC` HOLD 未解除；§8.1「可正式用」**0 列**，本節**不改寫、不抵觸**；FinMind 商業權利＝NV。
+4. 外部條款、網頁、端點實況（含費率、回補上限、可用性）**未取得、未連網＝NV**。
+5. 本節不改 §8.1–§8.4 任何一字（`git diff` 僅新增行）。
+
+**欄位**：「現行 fetcher」＝目前寫入該檔的取數函式；「可重用舊引擎」＝repo 內已存在、與該資料集同領域的函式（**可重用性為 B1 推論**，未做行為比對）；「候選」＝上述研究候選；「頻率」＝現行寫入點頻率（§8.4 FACT）。
+
+**重跑指令**（repo 根目錄；皆唯讀）：
+
+```bash
+git grep -n "def fetch" -- src/data                       # 本節 fetcher 清單來源（2026-12-08 main 5b0a5829 共 84 行）
+git grep -n "def fetch\|def update" -- scripts            # 寫入腳本內 fetcher
+git ls-files data_cache | wc -l                           # 31（含 3 個非資料檔）
+```
+
+| 資料集（§8.4 檔） | 現行 fetcher（file:line） | 可重用舊引擎（file:line；B1 推論） | 免費官方候選（研究候選，非取數授權，不構成換源決定；repo 出處） | 權利（轉錄 §8.1，不新判斷） | 頻率（§8.4） | 備註 |
+|---|---|---|---|---|---|---|
+| `twii_ohlcv.parquet` | `scripts/update_macro_history.py:203 fetch_twii_ohlcv`（Yahoo Chart，腳本檔頭自述） | `src/data/macro/macro_core.py:659 fetch_yf_ohlcv`；讀端 `src/data/macro/macro_cache_reader.py:393/440 load_twii_ohlc` | TWSE OpenAPI `MI_5MINS_HIST`（`src/data/stock/twse_openapi_client.py:84`；`src/data/stock/twse_market_day.py:66`） | §8.1 #11：Yahoo 無原文；DG-LIC HOLD。**候選 `MI_5MINS_HIST` 為登記外（R2 A17，非 §8.1 登記列）；權利見 A17 列（轉錄，不新判）；客戶 DEC-231 授權僅限 11672／11755，不外推、不構成換源決定** | 每日 cron | 欄位是否含 OHLC、歷史深度、單位＝NV（`src/data/stock/twse_market_day.py` 自述官方未逐欄聲明單位）；與現行是否同口徑＝NV |
+| `finmind_inst.parquet` | `scripts/update_macro_history.py:287 fetch_finmind_inst`（FinMind） | `src/data/daily/daily_data_fetchers.py:394 fetch_institutional`；`src/data/macro/tw_macro.py:223 fetch_finmind_foreign_investor`；`src/data/macro/foreign_flow_fetcher.py:43` | TWSE `BFI82U`（`shared/macro_buckets.py:476` 註解；`src/config/config.py:321`） | FinMind 商業權利 NV；TWSE 條款涵蓋未判定（§8.1 #19） | 每日 cron | **口徑差異＝NV**：現行為 `Foreign_Investor`，批 Z40 起不含外資自營商（腳本檔頭）；BFI82U 列名見 `shared/inst_labels.py:16`。歷史回補能力＝NV |
+| `finmind_margin.parquet` | `scripts/update_macro_history.py:375 fetch_finmind_margin` | `src/data/daily/daily_data_fetchers.py:674 fetch_margin_balance`（docstring 鏈：FinMind → MI_MARGN → HiStock → …） | TWSE `MI_MARGN`（同 :674 docstring；`scripts/diagnose_margin_units.py:82`） | FinMind NV；§8.1 #21 MI_MARGN 涵蓋未判定 | 每日 cron | 單位混用歷史見 `shared/margin_schema.py:21-22`（§8.4 註記）；MI_MARGN 原生單位「仟元」（`scripts/diagnose_margin_units.py:82`）；歷史列重抓一致性＝NV |
+| `finmind_m1m2.parquet` | `scripts/update_macro_history.py:648 fetch_finmind_m1m2`（實際來源 CBC EF15M01） | `src/data/macro/tw_macro.py:548 fetch_cbc_m1b_m2`；`src/data/macro/cbc_ef15m01.py:179 parse_cbc_ef15m01` | 已是官方來源：CBC EF15M01（`src/data/macro/tw_macro.py:122`）；repo 內另有研究候選（皆非授權）：CBC `ms1.json`（`src/data/macro/tw_macro.py:113 CBC_MS1_URLS`，腳本自述實測未命中；同為 CBC）；FRED `MYAGM1TWA189S`／`MYAGM2TWA189S`（`src/data/macro/macro_snapshot.py:240,291-296`；口徑與日平均餘額是否相同＝NV）。已查範圍：`git grep -n "EF15M01\|ms1\|MYAGM" -- src` | CBC：無原文（§8.4） | 每日 cron（月頻資料） | 檔名 `finmind_` 為歷史沿用（§8.4）；本列**無「替代」可談**，僅記現況 |
+| `tw_pmi.parquet` | `scripts/update_macro_history.py:841 fetch_tw_pmi_history`（data.gov.tw 6100） | `src/data/macro/macro_core.py:1084 fetch_tw_pmi`；`src/data/macro/official_pmi_csv.py:140 parse_pmi_csv` | 已是官方來源：data.gov.tw dataset 6100（`scripts/update_macro_history.py:791`）；repo 內另有研究候選（皆非授權）：NDC `ws.ndc.gov.tw` CSV（`src/data/macro/macro_core.py:1426 _pmi_src_ndc`；`:1215` 註；該主機取得權利 NV，`src/data/macro/official_pmi_csv.py:23`）、CIER-EN（`:1185`）、data.gov.tw 賽跑段（`:1325`）、CIER 首頁／cid8（`:1500`／`:1626`）、StockFeel（`:1541`）、Cnyes（`:1578`）；清單見 `src/data/macro/macro_core.py:1669 PMI_SOURCE_REGISTRY`、docstring `:1095`。官方／準官方＝NDC、data.gov.tw；其餘為第三方（B1 推論） | §8.1 #1：OGDL 轉錄本；適用本專案 NV | 每日 cron（月頻） | `data_cache/NOTICE.md` 自述不判定逐列來源可證性 |
+| `macro_last_good/tw_pmi.json` | `src/data/macro/macro_core.py:112 _macro_durable_save`（呼叫 `fetch_tw_pmi`:1084） | 同上 | 同 `tw_pmi.parquet` 列（含其 repo 內另有候選清單） | 同上 | 每日 cron | 快取類；只存 live hit（腳本檔頭） |
+| `fundamentals/{sii,otc}_{114Q1…115Q2}.parquet`（12 檔）＋`latest.json` | `scripts/update_fundamentals_snapshot.py:126 _fetch_market` → `src/data/stock/mops_bulk_fetcher.py:190/199 fetch_mops_income_bulk／fetch_mops_balance_bulk` | 同左（即現行舊引擎）；`src/data/stock/tw_stock_data_fetcher.py:343 fetch_mops_financials` | 已是官方來源：MOPS 全市場彙總（`src/data/stock/mops_bulk_fetcher.py:32`）；repo 內另有：MOPS 另一路徑（`src/data/core/data_loader.py:1616` ajax_t164sb03，仍是 MOPS 本身）；非官方：Goodinfo（`src/data/stock/tw_stock_data_fetcher.py:308`）、FinMind（`src/data/core/financial_statements_fetcher.py:42`，商業權利 NV）。已查範圍：`git grep -ni "mops" -- src` | MOPS 無原文（§8.4） | 手動 dispatch（schedule 已停；§8.4） | 重編報表後與當時快照是否一致＝NV；`latest.json` 由各季重算 |
+| `sector_flow/daily_net.parquet`（＋`bubble_latest.json`） | `scripts/update_sector_flow.py`：`src/data/core/data_loader_inst_fetchers.py:40 _get_t86_day`／`:332 _get_tpex_day`；`src/data/stock/market_close_fetcher.py:78 fetch_twse_close_day`／`:212 fetch_tpex_close_day` | 同左（即現行舊引擎）；`src/data/daily/daily_data_fetchers.py:394` | 已是官方來源：TWSE T86／MI_INDEX、TPEx 官網 JSON（`src/data/core/data_loader_inst_fetchers.py:212`；`src/data/stock/market_close_fetcher.py:137`）；repo 內另有非官方 FinMind 路徑（`src/data/core/data_loader_inst_fetchers.py:8,453`；FinMind 非官方、商業權利 NV）。已查範圍：`git grep -n "twse.com.tw\|tpex.org.tw\|finmind" -- src/data/core src/data/stock` | §8.1 #20 T86、#22/#23 TPEX：TWSE 涵蓋未判定、TPEX 無原文 | 每日 cron | `bubble_latest.json` 為由 daily_net 重算之衍生；回補天數上限＝NV |
+| `sector_flow/ticker_sector.json`、`industry_raw.json` | `src/data/stock/market_close_fetcher.py:488 fetch_industry_map_bulk`（FinMind TaiwanStockInfo＋官方 openapi 產業代碼，同函式 docstring） | 同左 | 已是官方＋FinMind 併用（同函式 docstring）；**FinMind 非官方、商業權利 NV**（官方部分為 openapi 產業代碼）。已查範圍：`git grep -n "TaiwanStockInfo" -- src/data` | FinMind NV；官方端點涵蓋未判定 | 每日 cron | 官方端點失敗時沿用上一份 chosen（§8.4）＝歷史不可保證重現 |
+| `forward_test/picks.parquet` | `src/services/fundamental_screener_service.py:480 get_ranked_picks`（經 `scripts/update_forward_test_freeze.py`；寫入 `src/data/portfolio/forward_test_store.py:78`） | 同左 | **不適用**（衍生凍結帳本；不可重建，§8.4） | — | 每月 cron | **替代矩陣不適用**：重抓只會得到今日排名（§8.4 引用 `docs/PROJECT_STATE.md` L73） |
+| `macro_forward_test/signals.parquet` | `scripts/update_macro_forward_test.py:89 _fetch_live_bundle`（組合多 fetcher） | `src/services/macro_fetch_orchestrator.py:39 fetch_macro_bundle`（行為等價未比對） | **不適用**（衍生逐日帳本；§8.4 重建性 NV） | — | 平日 cron | 底層各輸入來源另見上列各資料集 |
+| `metadata.json`、`sector_flow/metadata.json` | 由 `scripts/update_macro_history.py`／`scripts/update_sector_flow.py:724 _write_metadata` 自陳 | — | **不適用**（營運自陳狀態，非資料值） | — | 隨各腳本 | 重抓不會重現（§8.4） |
+| `health_watchlist.json` | 無（人為輸入） | — | **不適用** | — | — | §8.4：不可重建 |
+
+**本節已知限制（NV）**：外部網頁／條款／端點實況未取得；可重用舊引擎的行為等價性未比對；各候選來源的歷史深度、單位、PIT、速率限制＝NV；不含任何換源建議，換源＝Decision Gate；`DG-LIC` HOLD、FinMind 商業權利＝NV 不因本節改變。
