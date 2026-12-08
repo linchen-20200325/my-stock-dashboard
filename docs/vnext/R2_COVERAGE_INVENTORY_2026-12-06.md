@@ -270,88 +270,87 @@ PY
 5. **落地×NOTICE**：git 追蹤 `data_cache/` 共 31 檔＝3 個非資料檔（`.gitkeep`、`NOTICE.md`、`official/NOTICE.md`）＋28 個資料檔。`data_cache/NOTICE.md` 自述只涵蓋 `tw_pmi.parquet`、`macro_last_good/tw_pmi.json`（2 檔），「不涵蓋 data_cache 內其他檔案」；`data_cache/official/NOTICE.md` 涵蓋 `data_cache/official/` 內 FMTQIK 三檔，但該目錄 git **只追蹤 NOTICE.md 本身**（無快取檔）。故其餘 **26 個資料檔無 NOTICE 顯名涵蓋＝NV（不推論有／無授權）**。
 
 **欄位定義**（避免推論）：
-- **可研究**：只轉錄 GPT c7529394336 的原文「允許既有合法唯讀盤點、來源權利、業務鍵／日期／版本／單位／PIT／consumer、……免費來源及舊引擎重用研究現在並行」；個別來源另有禁止研究的依據＝repo 內未見，故為「是（c7529394336）」；非資料來源（Gemini）＝NV。**研究≠接入**，真資料寫入、搬移、刪除、權限、部署仍逐項 Gate。
+- **研究用途依據（≠取數授權）**（原欄名「可研究」，G1 SHOULD-1 改名）：只轉錄 GPT c7529394336 對**盤點工作**的通則原文「允許既有合法唯讀盤點、來源權利、業務鍵／日期／版本／單位／PIT／consumer、……免費來源及舊引擎重用研究現在並行」；**這不是個別來源的放行，更不是取數授權（研究≠正式取數授權；研究≠接入）**。真資料寫入、搬移、刪除、權限、部署仍逐項 Gate。每列另附 DPE3 §1.2 對該來源的條款線索（原文轉錄，未證實者標 INFERENCE／NV）。
 - **可正式用**：只轉錄既有文件對該來源的權利記載；`DG-LIC` 全站 HOLD 未解除（DPE3 §1.3）→ **無任何一列可在本節標「可」**；一律寫「NV／不可宣告」並附該來源既有權利記載。
 
-| # | identifier | 來源 | R2 列 | DPE3 §1.2 對應 | R2 權利欄（轉錄） | 可研究 | 可正式用 |
+| # | identifier | 來源 | R2 列 | DPE3 §1.2 對應 | R2 權利欄（轉錄） | 研究用途依據（≠取數授權） | 可正式用 |
 |---|---|---|---|---|---|---|---|
-| 0 | CPILFESL | FRED | M01 | FRED：未登錄（NOT VERIFIED） | M01:FRED：未登錄；BLS：既有文件未見記載 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
-| 1 | cier-pmi | CIER-EN／政府資料開放平臺／NDC／CIER 首頁／S… | M02 | data.gov.tw：PARTIALLY VERIFIED（OGDL 轉錄本；適用本專案 NV） | M02:OGDL1（dataset 6100；NOTICE 引 G 單組讀頁；取得合法性 NV） | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
-| 2 | CUUR0000SA0 | BLS | M01 | §1.2 無此來源列＝NV | M01:FRED：未登錄；BLS：既有文件未見記載 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
-| 3 | ^DJI | yfinance | A03 | Yahoo：NOT VERIFIED（無官方文字） | A03:Yahoo：無原文 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
-| 4 | ^GSPC | yfinance | A03 | Yahoo：NOT VERIFIED（無官方文字） | A03:Yahoo：無原文 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
-| 5 | ^IXIC | yfinance | A03 | Yahoo：NOT VERIFIED（無官方文字） | A03:Yahoo：無原文 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
-| 6 | ^SOX | yfinance | A03 | Yahoo：NOT VERIFIED（無官方文字） | A03:Yahoo：無原文 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
-| 7 | DX-Y.NYB | yfinance | A04 | Yahoo：NOT VERIFIED（無官方文字） | A04:Yahoo：無原文 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
-| 8 | ^TNX | yfinance | A05 | Yahoo：NOT VERIFIED（無官方文字） | A05:FRED：未登錄；Yahoo：無原文 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
-| 9 | ^VIX | yfinance | A06 | Yahoo：NOT VERIFIED（無官方文字） | A06:Yahoo：無原文 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
-| 10 | HG=F | yfinance | A07 | Yahoo：NOT VERIFIED（無官方文字） | A07:Yahoo：無原文 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
-| 11 | ^TWII | yfinance | A01 | Yahoo：NOT VERIFIED（無官方文字） | A01:Yahoo：無條款原文（NV；BACKLOG DGLIC-PER-DATASET-MATRIX〔DEC-184 (三)〕… | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
-| 12 | ^TWOII | yfinance | A02 | Yahoo：NOT VERIFIED（無官方文字） | A02:Yahoo：無原文 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
-| 13 | FMTQIK | TWSE OpenAPI | A10、A11 | TWSE：§1.2 原為無原文；R2 補正＝TWSE-T 現行頁已有原文，涵蓋各端點未判定 | A10:OGDL1（data.gov.tw 11672；data_cache/official/NOTICE.md；取得合法性 …；A11:OGDL1；取得頻率為本專案自訂保守規則（NOTICE）；另：客戶 DEC-231（#1199 c7434089683）… | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
-| 14 | BWIBBU_d | TWSE OpenAPI | F05 | TWSE：§1.2 原為無原文；R2 補正＝TWSE-T 現行頁已有原文，涵蓋各端點未判定 | F05:TWSE-T；TPEX：無原文 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
-| 15 | STOCK_DAY_AVG_ALL | TWSE OpenAPI | A13 | TWSE：§1.2 原為無原文；R2 補正＝TWSE-T 現行頁已有原文，涵蓋各端點未判定 | A13:TWSE-T；TPEX：無原文 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
-| 16 | t187ap03_L | TWSE OpenAPI | A13 | TWSE：§1.2 原為無原文；R2 補正＝TWSE-T 現行頁已有原文，涵蓋各端點未判定 | A13:TWSE-T；TPEX：無原文 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
-| 17 | MI_INDEX | yfinance ^TWII 估算(主)+精確源覆蓋 | A12 | Yahoo：NOT VERIFIED（無官方文字） | A12:估算部分取自 Yahoo：無原文；TWSE-T | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
-| 18 | TWT49U | TWSE | A14 | TWSE：§1.2 原為無原文；R2 補正＝TWSE-T 現行頁已有原文，涵蓋各端點未判定 | A14:TWSE-T | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
-| 19 | BFI82U | TWSE | C01 | TWSE：§1.2 原為無原文；R2 補正＝TWSE-T 現行頁已有原文，涵蓋各端點未判定 | C01:TWSE-T | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
-| 20 | T86 | TWSE | C02 | TWSE：§1.2 原為無原文；R2 補正＝TWSE-T 現行頁已有原文，涵蓋各端點未判定 | C02:TWSE-T | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
-| 21 | MI_MARGN | TWSE | C05 | TWSE：§1.2 原為無原文；R2 補正＝TWSE-T 現行頁已有原文，涵蓋各端點未判定 | C05:TWSE-T／FM-T | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
-| 22 | tpex_mainboard | TPEX OpenAPI | A13 | TPEX：NOT VERIFIED（無原文） | A13:TWSE-T；TPEX：無原文 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
-| 23 | insti_dailyTrade | TPEX | C07 | TPEX：NOT VERIFIED（無原文） | C07:TPEX：無原文 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
-| 24 | largeTraderFutQry | TAIFEX | C08 | TAIFEX：僅一句無依據，不可引用（NOT VERIFIED） | C08:TAIFEX：僅一句無依據（DPE3 §1.2），不可引用 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
-| 25 | futContractsDate | TAIFEX | C09 | TAIFEX：僅一句無依據，不可引用（NOT VERIFIED） | C09:同 C08 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
-| 26 | futDailyMarketReport | TAIFEX | C09 | TAIFEX：僅一句無依據，不可引用（NOT VERIFIED） | C09:同 C08 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
-| 27 | callsAndPutsDate | TAIFEX | C09 | TAIFEX：僅一句無依據，不可引用（NOT VERIFIED） | C09:同 C08 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
-| 28 | pcRatio | TAIFEX | C10 | TAIFEX：僅一句無依據，不可引用（NOT VERIFIED） | C10:同 C08 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
-| 29 | 前五大留倉 | TAIFEX | C11 | TAIFEX：僅一句無依據，不可引用（NOT VERIFIED） | C11:同 C08 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
-| 30 | 前十大留倉 | TAIFEX | C11 | TAIFEX：僅一句無依據，不可引用（NOT VERIFIED） | C11:同 C08 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
-| 31 | TaiwanStockPrice | FinMind | A09 | FinMind：PARTIALLY VERIFIED（條款摘錄 2026-10-31；方案等級／商業 NV） | A09:FM-T | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
-| 32 | TaiwanStockMonthRevenue | FinMind | F01 | FinMind：PARTIALLY VERIFIED（條款摘錄 2026-10-31；方案等級／商業 NV） | F01:FM-T；MOPS：無原文 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
-| 33 | TaiwanStockFinancialStatement | FinMind | F02 | FinMind：PARTIALLY VERIFIED（條款摘錄 2026-10-31；方案等級／商業 NV） | F02:FM-T | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
-| 34 | TaiwanStockBalanceSheet | FinMind | F02 | FinMind：PARTIALLY VERIFIED（條款摘錄 2026-10-31；方案等級／商業 NV） | F02:FM-T | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
-| 35 | TaiwanStockCashFlowsStatement | FinMind | F02 | FinMind：PARTIALLY VERIFIED（條款摘錄 2026-10-31；方案等級／商業 NV） | F02:FM-T | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
-| 36 | TaiwanStockInstitutionalInvestorsBuySell | FinMind | C04 | FinMind：PARTIALLY VERIFIED（條款摘錄 2026-10-31；方案等級／商業 NV） | C04:FM-T | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
-| 37 | TaiwanStockTotalInstitutionalInvestors | FinMind | C03 | FinMind：PARTIALLY VERIFIED（條款摘錄 2026-10-31；方案等級／商業 NV） | C03:FM-T | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
-| 38 | TaiwanStockDividend | FinMind | F04 | FinMind：PARTIALLY VERIFIED（條款摘錄 2026-10-31；方案等級／商業 NV） | F04:FM-T／Yahoo：無原文 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
-| 39 | TaiwanStockInfo | FinMind | F07 | FinMind：PARTIALLY VERIFIED（條款摘錄 2026-10-31；方案等級／商業 NV） | F07:FM-T | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
-| 40 | ajax_t164sb03 | MOPS | F03 | MOPS：NOT VERIFIED（無原文） | F03:MOPS：無原文；Goodinfo：無證據 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
-| 41 | t21sc03 | MOPS | F01 | MOPS：NOT VERIFIED（無原文） | F01:FM-T；MOPS：無原文 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
-| 42 | StockFinDetail | Goodinfo | F03 | §1.2 無此來源列＝NV | F03:MOPS：無原文；Goodinfo：無證據 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
-| 43 | ms1.json | CBC | M04 | CBC：NOT VERIFIED（無原文） | M04:CBC：無原文；搜尋摘要稱 OGDL v1（DPE3 §1.2，INFERENCE） | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
-| 44 | cpx-api | CBC | M04 | CBC：NOT VERIFIED（無原文） | M04:CBC：無原文；搜尋摘要稱 OGDL v1（DPE3 §1.2，INFERENCE） | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
-| 45 | TaiwanBusinessIndicator | FinMind | M03 | FinMind：PARTIALLY VERIFIED（條款摘錄 2026-10-31；方案等級／商業 NV） | M03:FM-T／data.gov.tw 6099 NV；StockFeel／MacroMicro：無證據 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
-| 46 | NDC_signal_v2 | StockFeel | M03 | §1.2 無此來源列＝NV | M03:FM-T／data.gov.tw 6099 NV；StockFeel／MacroMicro：無證據 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
-| 47 | NDC_signal_dgtw6099 | data.gov.tw | M03 | data.gov.tw：PARTIALLY VERIFIED（OGDL 轉錄本；適用本專案 NV） | M03:FM-T／data.gov.tw 6099 NV；StockFeel／MacroMicro：無證據 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
-| 48 | trade-csv | MOF | M05 | §1.2 無此來源列＝NV | M05:MOF／海關：既有文件未見記載；FRED 未登錄 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
-| 49 | trade-api | MOF | M05 | §1.2 無此來源列＝NV | M05:MOF／海關：既有文件未見記載；FRED 未登錄 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
-| 50 | XTEXVA01TWM664S | FRED | M05 | FRED：未登錄（NOT VERIFIED） | M05:MOF／海關：既有文件未見記載；FRED 未登錄 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
-| 51 | dataset/6053 | data.gov.tw | M05 | data.gov.tw：PARTIALLY VERIFIED（OGDL 轉錄本；適用本專案 NV） | M05:MOF／海關：既有文件未見記載；FRED 未登錄 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
-| 52 | IMF-M1B | IMF | M04 | §1.2 無此來源列＝NV | M04:CBC：無原文；搜尋摘要稱 OGDL v1（DPE3 §1.2，INFERENCE） | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
-| 53 | package_search | data.gov.tw | M06 | data.gov.tw：PARTIALLY VERIFIED（OGDL 轉錄本；適用本專案 NV） | M06:無原文 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
-| 54 | TaiwanCPI_YoY | FinMind | M07 | FinMind：PARTIALLY VERIFIED（條款摘錄 2026-10-31；方案等級／商業 NV） | M07:FM-T | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
-| 55 | TaiwanUnemployment | FinMind | M07 | FinMind：PARTIALLY VERIFIED（條款摘錄 2026-10-31；方案等級／商業 NV） | M07:FM-T | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
-| 56 | INTDSRTWM193N | FRED | M08 | CBC：NOT VERIFIED（無原文） | M08:FRED：未登錄 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
-| 57 | TWD=X | Yahoo | A08 | Yahoo：NOT VERIFIED（無官方文字） | A08:Yahoo 無原文；FRED 未登錄 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
-| 58 | CHNLOLITONOSTSAM | FRED | M09 | FRED：未登錄（NOT VERIFIED） | M09:FRED：未登錄 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
-| 59 | BSCICP03CNM665S | FRED | M09 | FRED：未登錄（NOT VERIFIED） | M09:FRED：未登錄 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
-| 60 | CPALTT01CNM659N | FRED | M09 | FRED：未登錄（NOT VERIFIED） | M09:FRED：未登錄 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
-| 61 | MABMM301CNM189S | FRED | M09 | FRED：未登錄（NOT VERIFIED） | M09:FRED：未登錄 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
-| 62 | DEXCHUS | FRED | M09 | FRED：未登錄（NOT VERIFIED） | M09:FRED：未登錄 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
-| 63 | (各 ETF .TW) | yfinance | E01 | Yahoo：NOT VERIFIED（無官方文字） | E01:Yahoo：無原文 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
-| 64 | Ticker.info | yfinance | E01 | Yahoo：NOT VERIFIED（無官方文字） | E01:Yahoo：無原文 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
-| 65 | TaiwanETFNetAssetValue | FinMind | E02 | FinMind：PARTIALLY VERIFIED（條款摘錄 2026-10-31；方案等級／商業 NV） | E02:FM-T | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
-| 66 | ETF/v1 | TWSE OpenAPI | E03 | TWSE：§1.2 原為無原文；R2 補正＝TWSE-T 現行頁已有原文，涵蓋各端點未判定 | E03:TWSE-T；SITCA：無條款原文，docs/DECISIONS.md DEC-189「邊界」條載「替代來源（含 SI… | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
-| 67 | gnews-tw | Google News | N01 | §1.2 無此來源列＝NV | N01:既有文件未見記載（T4 僅文本，歸檔 CLAUDE.md §2.1 T4 列 L1192） | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
-| 68 | gnews-en | Google News | N01 | §1.2 無此來源列＝NV | N01:既有文件未見記載（T4 僅文本，歸檔 CLAUDE.md §2.1 T4 列 L1192） | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
-| 69 | cnbc-rss | CNBC | N02 | §1.2 無此來源列＝NV | N02:同 N01 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
-| 70 | yahoo-finance-rss | Yahoo Finance | N02 | Yahoo：NOT VERIFIED（無官方文字） | N02:同 N01 | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
-| 71 | margin.aspx | HiStock | C06 | §1.2 無此來源列＝NV | C06:T3 站台：無證據（DPE3 §1.4 b） | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
-| 72 | goodinfo-margin | Goodinfo | C06 | §1.2 無此來源列＝NV | C06:T3 站台：無證據（DPE3 §1.4 b） | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
-| 73 | dayMargin | TWSE | C06 | TWSE：§1.2 原為無原文；R2 補正＝TWSE-T 現行頁已有原文，涵蓋各端點未判定 | C06:T3 站台：無證據（DPE3 §1.4 b） | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
-| 74 | wearn-margin | Wearn | C06 | §1.2 無此來源列＝NV | C06:T3 站台：無證據（DPE3 §1.4 b） | 是（c7529394336） | NV（DG-LIC HOLD；不可宣告） |
+| 0 | CPILFESL | FRED | M01 | FRED：未登錄（NOT VERIFIED） | M01:FRED：未登錄；BLS：既有文件未見記載 | 盤點通則 c7529394336（≠放行）；DPE3 §1.2：未登錄 | NV（DG-LIC HOLD；不可宣告） |
+| 1 | cier-pmi | CIER-EN／政府資料開放平臺／NDC／CIER 首頁／StockFeel／鉅亨／CIER cid8（7 源並行） | M02 | data.gov.tw：PARTIALLY VERIFIED（OGDL 轉錄本；適用本專案 NV） | M02:OGDL1（dataset 6100；NOTICE 引 G 單組讀頁；取得合法性 NV） | 盤點通則 c7529394336（≠放行）；DPE3 §1.2：僅 OGDL 轉錄本 | NV（DG-LIC HOLD；不可宣告） |
+| 2 | CUUR0000SA0 | BLS | M01 | §1.2 無此來源列＝NV | M01:FRED：未登錄；BLS：既有文件未見記載 | 盤點通則 c7529394336（≠放行）；DPE3 §1.2 無此來源列＝無條款證據（NV） | NV（DG-LIC HOLD；不可宣告） |
+| 3 | ^DJI | yfinance | A03 | Yahoo：NOT VERIFIED（無官方文字） | A03:Yahoo：無原文 | 盤點通則 c7529394336（≠放行）；DPE3 §1.2：僅第三方 yfinance「personal use only」線索（INFERENCE，非 Yahoo 文字） | NV（DG-LIC HOLD；不可宣告） |
+| 4 | ^GSPC | yfinance | A03 | Yahoo：NOT VERIFIED（無官方文字） | A03:Yahoo：無原文 | 盤點通則 c7529394336（≠放行）；DPE3 §1.2：僅第三方 yfinance「personal use only」線索（INFERENCE，非 Yahoo 文字） | NV（DG-LIC HOLD；不可宣告） |
+| 5 | ^IXIC | yfinance | A03 | Yahoo：NOT VERIFIED（無官方文字） | A03:Yahoo：無原文 | 盤點通則 c7529394336（≠放行）；DPE3 §1.2：僅第三方 yfinance「personal use only」線索（INFERENCE，非 Yahoo 文字） | NV（DG-LIC HOLD；不可宣告） |
+| 6 | ^SOX | yfinance | A03 | Yahoo：NOT VERIFIED（無官方文字） | A03:Yahoo：無原文 | 盤點通則 c7529394336（≠放行）；DPE3 §1.2：僅第三方 yfinance「personal use only」線索（INFERENCE，非 Yahoo 文字） | NV（DG-LIC HOLD；不可宣告） |
+| 7 | DX-Y.NYB | yfinance | A04 | Yahoo：NOT VERIFIED（無官方文字） | A04:Yahoo：無原文 | 盤點通則 c7529394336（≠放行）；DPE3 §1.2：僅第三方 yfinance「personal use only」線索（INFERENCE，非 Yahoo 文字） | NV（DG-LIC HOLD；不可宣告） |
+| 8 | ^TNX | yfinance | A05 | Yahoo：NOT VERIFIED（無官方文字） | A05:FRED：未登錄；Yahoo：無原文 | 盤點通則 c7529394336（≠放行）；DPE3 §1.2：僅第三方 yfinance「personal use only」線索（INFERENCE，非 Yahoo 文字） | NV（DG-LIC HOLD；不可宣告） |
+| 9 | ^VIX | yfinance | A06 | Yahoo：NOT VERIFIED（無官方文字） | A06:Yahoo：無原文 | 盤點通則 c7529394336（≠放行）；DPE3 §1.2：僅第三方 yfinance「personal use only」線索（INFERENCE，非 Yahoo 文字） | NV（DG-LIC HOLD；不可宣告） |
+| 10 | HG=F | yfinance | A07 | Yahoo：NOT VERIFIED（無官方文字） | A07:Yahoo：無原文 | 盤點通則 c7529394336（≠放行）；DPE3 §1.2：僅第三方 yfinance「personal use only」線索（INFERENCE，非 Yahoo 文字） | NV（DG-LIC HOLD；不可宣告） |
+| 11 | ^TWII | yfinance | A01 | Yahoo：NOT VERIFIED（無官方文字） | A01:Yahoo：無條款原文（NV；BACKLOG DGLIC-PER-DATASET-MATRIX〔DEC-184 (三)〕另載 Yahoo Help SLN2310 一句，非完整 ToS、非特指 ^TWII；Yahoo ToS 未取得）；DPE3 §1.5 列為對帳疑點一 | 盤點通則 c7529394336（≠放行）；DPE3 §1.2：僅第三方 yfinance「personal use only」線索（INFERENCE，非 Yahoo 文字） | NV（DG-LIC HOLD；不可宣告） |
+| 12 | ^TWOII | yfinance | A02 | Yahoo：NOT VERIFIED（無官方文字） | A02:Yahoo：無原文 | 盤點通則 c7529394336（≠放行）；DPE3 §1.2：僅第三方 yfinance「personal use only」線索（INFERENCE，非 Yahoo 文字） | NV（DG-LIC HOLD；不可宣告） |
+| 13 | FMTQIK | TWSE OpenAPI | A10、A11 | TWSE：§1.2 原為無原文；R2 補正＝TWSE-T 現行頁已有原文，涵蓋各端點未判定 | A10:OGDL1（data.gov.tw 11672；data_cache/official/NOTICE.md；取得合法性 NV）；另：客戶 DEC-231（#1199 c7434089683）僅對 11672／11755 兩端點直接授權自動取得，不外推；DG-LIC／DG-PIT／DG-COV／DG-SCOPE／I1144-WIRING-GATE／DEC-227 不因此解除，法律充分性 NV；DG-LIC 仍 HOLD；A11:OGDL1；取得頻率為本專案自訂保守規則（NOTICE）；另：客戶 DEC-231（#1199 c7434089683）對本端點的取得授權（僅 11672／11755，不外推；DG-LIC 仍 HOLD、其餘 Gate 不解除、法律充分性 NV） | 盤點通則 c7529394336（≠放行）；DPE3 §1.2：有未證實（INFERENCE）「禁止未經同意自動化下載」搜尋摘要線索；R2 另記 TWSE-T 原文，涵蓋各端點未判定 | NV（DG-LIC HOLD；不可宣告） |
+| 14 | BWIBBU_d | TWSE OpenAPI | F05 | TWSE：§1.2 原為無原文；R2 補正＝TWSE-T 現行頁已有原文，涵蓋各端點未判定 | F05:TWSE-T；TPEX：無原文 | 盤點通則 c7529394336（≠放行）；DPE3 §1.2：有未證實（INFERENCE）「禁止未經同意自動化下載」搜尋摘要線索；R2 另記 TWSE-T 原文，涵蓋各端點未判定 | NV（DG-LIC HOLD；不可宣告） |
+| 15 | STOCK_DAY_AVG_ALL | TWSE OpenAPI | A13 | TWSE：§1.2 原為無原文；R2 補正＝TWSE-T 現行頁已有原文，涵蓋各端點未判定 | A13:TWSE-T；TPEX：無原文 | 盤點通則 c7529394336（≠放行）；DPE3 §1.2：有未證實（INFERENCE）「禁止未經同意自動化下載」搜尋摘要線索；R2 另記 TWSE-T 原文，涵蓋各端點未判定 | NV（DG-LIC HOLD；不可宣告） |
+| 16 | t187ap03_L | TWSE OpenAPI | A13 | TWSE：§1.2 原為無原文；R2 補正＝TWSE-T 現行頁已有原文，涵蓋各端點未判定 | A13:TWSE-T；TPEX：無原文 | 盤點通則 c7529394336（≠放行）；DPE3 §1.2：有未證實（INFERENCE）「禁止未經同意自動化下載」搜尋摘要線索；R2 另記 TWSE-T 原文，涵蓋各端點未判定 | NV（DG-LIC HOLD；不可宣告） |
+| 17 | MI_INDEX | yfinance ^TWII 估算(主)+精確源覆蓋 | A12 | Yahoo：NOT VERIFIED（無官方文字） | A12:估算部分取自 Yahoo：無原文；TWSE-T | 盤點通則 c7529394336（≠放行）；DPE3 §1.2：僅第三方 yfinance「personal use only」線索（INFERENCE，非 Yahoo 文字） | NV（DG-LIC HOLD；不可宣告） |
+| 18 | TWT49U | TWSE | A14 | TWSE：§1.2 原為無原文；R2 補正＝TWSE-T 現行頁已有原文，涵蓋各端點未判定 | A14:TWSE-T | 盤點通則 c7529394336（≠放行）；DPE3 §1.2：有未證實（INFERENCE）「禁止未經同意自動化下載」搜尋摘要線索；R2 另記 TWSE-T 原文，涵蓋各端點未判定 | NV（DG-LIC HOLD；不可宣告） |
+| 19 | BFI82U | TWSE | C01 | TWSE：§1.2 原為無原文；R2 補正＝TWSE-T 現行頁已有原文，涵蓋各端點未判定 | C01:TWSE-T | 盤點通則 c7529394336（≠放行）；DPE3 §1.2：有未證實（INFERENCE）「禁止未經同意自動化下載」搜尋摘要線索；R2 另記 TWSE-T 原文，涵蓋各端點未判定 | NV（DG-LIC HOLD；不可宣告） |
+| 20 | T86 | TWSE | C02 | TWSE：§1.2 原為無原文；R2 補正＝TWSE-T 現行頁已有原文，涵蓋各端點未判定 | C02:TWSE-T | 盤點通則 c7529394336（≠放行）；DPE3 §1.2：有未證實（INFERENCE）「禁止未經同意自動化下載」搜尋摘要線索；R2 另記 TWSE-T 原文，涵蓋各端點未判定 | NV（DG-LIC HOLD；不可宣告） |
+| 21 | MI_MARGN | TWSE | C05 | TWSE：§1.2 原為無原文；R2 補正＝TWSE-T 現行頁已有原文，涵蓋各端點未判定 | C05:TWSE-T／FM-T | 盤點通則 c7529394336（≠放行）；DPE3 §1.2：有未證實（INFERENCE）「禁止未經同意自動化下載」搜尋摘要線索；R2 另記 TWSE-T 原文，涵蓋各端點未判定 | NV（DG-LIC HOLD；不可宣告） |
+| 22 | tpex_mainboard | TPEX OpenAPI | A13 | TPEX：NOT VERIFIED（無原文） | A13:TWSE-T；TPEX：無原文 | 盤點通則 c7529394336（≠放行）；DPE3 §1.2：有未證實（INFERENCE）「禁止自動化下載」搜尋摘要線索；不得套用 TWSE 條款 | NV（DG-LIC HOLD；不可宣告） |
+| 23 | insti_dailyTrade | TPEX | C07 | TPEX：NOT VERIFIED（無原文） | C07:TPEX：無原文 | 盤點通則 c7529394336（≠放行）；DPE3 §1.2：有未證實（INFERENCE）「禁止自動化下載」搜尋摘要線索；不得套用 TWSE 條款 | NV（DG-LIC HOLD；不可宣告） |
+| 24 | largeTraderFutQry | TAIFEX | C08 | TAIFEX：僅一句無依據，不可引用（NOT VERIFIED） | C08:TAIFEX：僅一句無依據（DPE3 §1.2），不可引用 | 盤點通則 c7529394336（≠放行）；DPE3 §1.2：僅一句無依據，不可引用 | NV（DG-LIC HOLD；不可宣告） |
+| 25 | futContractsDate | TAIFEX | C09 | TAIFEX：僅一句無依據，不可引用（NOT VERIFIED） | C09:同 C08 | 盤點通則 c7529394336（≠放行）；DPE3 §1.2：僅一句無依據，不可引用 | NV（DG-LIC HOLD；不可宣告） |
+| 26 | futDailyMarketReport | TAIFEX | C09 | TAIFEX：僅一句無依據，不可引用（NOT VERIFIED） | C09:同 C08 | 盤點通則 c7529394336（≠放行）；DPE3 §1.2：僅一句無依據，不可引用 | NV（DG-LIC HOLD；不可宣告） |
+| 27 | callsAndPutsDate | TAIFEX | C09 | TAIFEX：僅一句無依據，不可引用（NOT VERIFIED） | C09:同 C08 | 盤點通則 c7529394336（≠放行）；DPE3 §1.2：僅一句無依據，不可引用 | NV（DG-LIC HOLD；不可宣告） |
+| 28 | pcRatio | TAIFEX | C10 | TAIFEX：僅一句無依據，不可引用（NOT VERIFIED） | C10:同 C08 | 盤點通則 c7529394336（≠放行）；DPE3 §1.2：僅一句無依據，不可引用 | NV（DG-LIC HOLD；不可宣告） |
+| 29 | 前五大留倉 | TAIFEX | C11 | TAIFEX：僅一句無依據，不可引用（NOT VERIFIED） | C11:同 C08 | 盤點通則 c7529394336（≠放行）；DPE3 §1.2：僅一句無依據，不可引用 | NV（DG-LIC HOLD；不可宣告） |
+| 30 | 前十大留倉 | TAIFEX | C11 | TAIFEX：僅一句無依據，不可引用（NOT VERIFIED） | C11:同 C08 | 盤點通則 c7529394336（≠放行）；DPE3 §1.2：僅一句無依據，不可引用 | NV（DG-LIC HOLD；不可宣告） |
+| 31 | TaiwanStockPrice | FinMind | A09 | FinMind：PARTIALLY VERIFIED（條款摘錄 2026-10-31；方案等級／商業 NV） | A09:FM-T | 盤點通則 c7529394336（≠放行）；DPE3 §1.2：條款摘錄 PARTIALLY VERIFIED；商業／方案 NV | NV（DG-LIC HOLD；不可宣告） |
+| 32 | TaiwanStockMonthRevenue | FinMind | F01 | FinMind：PARTIALLY VERIFIED（條款摘錄 2026-10-31；方案等級／商業 NV） | F01:FM-T；MOPS：無原文 | 盤點通則 c7529394336（≠放行）；DPE3 §1.2：條款摘錄 PARTIALLY VERIFIED；商業／方案 NV | NV（DG-LIC HOLD；不可宣告） |
+| 33 | TaiwanStockFinancialStatement | FinMind | F02 | FinMind：PARTIALLY VERIFIED（條款摘錄 2026-10-31；方案等級／商業 NV） | F02:FM-T | 盤點通則 c7529394336（≠放行）；DPE3 §1.2：條款摘錄 PARTIALLY VERIFIED；商業／方案 NV | NV（DG-LIC HOLD；不可宣告） |
+| 34 | TaiwanStockBalanceSheet | FinMind | F02 | FinMind：PARTIALLY VERIFIED（條款摘錄 2026-10-31；方案等級／商業 NV） | F02:FM-T | 盤點通則 c7529394336（≠放行）；DPE3 §1.2：條款摘錄 PARTIALLY VERIFIED；商業／方案 NV | NV（DG-LIC HOLD；不可宣告） |
+| 35 | TaiwanStockCashFlowsStatement | FinMind | F02 | FinMind：PARTIALLY VERIFIED（條款摘錄 2026-10-31；方案等級／商業 NV） | F02:FM-T | 盤點通則 c7529394336（≠放行）；DPE3 §1.2：條款摘錄 PARTIALLY VERIFIED；商業／方案 NV | NV（DG-LIC HOLD；不可宣告） |
+| 36 | TaiwanStockInstitutionalInvestorsBuySell | FinMind | C04 | FinMind：PARTIALLY VERIFIED（條款摘錄 2026-10-31；方案等級／商業 NV） | C04:FM-T | 盤點通則 c7529394336（≠放行）；DPE3 §1.2：條款摘錄 PARTIALLY VERIFIED；商業／方案 NV | NV（DG-LIC HOLD；不可宣告） |
+| 37 | TaiwanStockTotalInstitutionalInvestors | FinMind | C03 | FinMind：PARTIALLY VERIFIED（條款摘錄 2026-10-31；方案等級／商業 NV） | C03:FM-T | 盤點通則 c7529394336（≠放行）；DPE3 §1.2：條款摘錄 PARTIALLY VERIFIED；商業／方案 NV | NV（DG-LIC HOLD；不可宣告） |
+| 38 | TaiwanStockDividend | FinMind | F04 | FinMind：PARTIALLY VERIFIED（條款摘錄 2026-10-31；方案等級／商業 NV） | F04:FM-T／Yahoo：無原文 | 盤點通則 c7529394336（≠放行）；DPE3 §1.2：條款摘錄 PARTIALLY VERIFIED；商業／方案 NV | NV（DG-LIC HOLD；不可宣告） |
+| 39 | TaiwanStockInfo | FinMind | F07 | FinMind：PARTIALLY VERIFIED（條款摘錄 2026-10-31；方案等級／商業 NV） | F07:FM-T | 盤點通則 c7529394336（≠放行）；DPE3 §1.2：條款摘錄 PARTIALLY VERIFIED；商業／方案 NV | NV（DG-LIC HOLD；不可宣告） |
+| 40 | ajax_t164sb03 | MOPS | F03 | MOPS：NOT VERIFIED（無原文） | F03:MOPS：無原文；Goodinfo：無證據 | 盤點通則 c7529394336（≠放行）；DPE3 §1.2：無原文 | NV（DG-LIC HOLD；不可宣告） |
+| 41 | t21sc03 | MOPS | F01 | MOPS：NOT VERIFIED（無原文） | F01:FM-T；MOPS：無原文 | 盤點通則 c7529394336（≠放行）；DPE3 §1.2：無原文 | NV（DG-LIC HOLD；不可宣告） |
+| 42 | StockFinDetail | Goodinfo | F03 | §1.2 無此來源列＝NV | F03:MOPS：無原文；Goodinfo：無證據 | 盤點通則 c7529394336（≠放行）；DPE3 §1.2 無此來源列＝無條款證據（NV） | NV（DG-LIC HOLD；不可宣告） |
+| 43 | ms1.json | CBC | M04 | CBC：NOT VERIFIED（無原文） | M04:CBC：無原文；搜尋摘要稱 OGDL v1（DPE3 §1.2，INFERENCE） | 盤點通則 c7529394336（≠放行）；DPE3 §1.2：無原文 | NV（DG-LIC HOLD；不可宣告） |
+| 44 | cpx-api | CBC | M04 | CBC：NOT VERIFIED（無原文） | M04:CBC：無原文；搜尋摘要稱 OGDL v1（DPE3 §1.2，INFERENCE） | 盤點通則 c7529394336（≠放行）；DPE3 §1.2：無原文 | NV（DG-LIC HOLD；不可宣告） |
+| 45 | TaiwanBusinessIndicator | FinMind | M03 | FinMind：PARTIALLY VERIFIED（條款摘錄 2026-10-31；方案等級／商業 NV） | M03:FM-T／data.gov.tw 6099 NV；StockFeel／MacroMicro：無證據 | 盤點通則 c7529394336（≠放行）；DPE3 §1.2：條款摘錄 PARTIALLY VERIFIED；商業／方案 NV | NV（DG-LIC HOLD；不可宣告） |
+| 46 | NDC_signal_v2 | StockFeel | M03 | §1.2 無此來源列＝NV | M03:FM-T／data.gov.tw 6099 NV；StockFeel／MacroMicro：無證據 | 盤點通則 c7529394336（≠放行）；DPE3 §1.2 無此來源列＝無條款證據（NV） | NV（DG-LIC HOLD；不可宣告） |
+| 47 | NDC_signal_dgtw6099 | data.gov.tw | M03 | data.gov.tw：PARTIALLY VERIFIED（OGDL 轉錄本；適用本專案 NV） | M03:FM-T／data.gov.tw 6099 NV；StockFeel／MacroMicro：無證據 | 盤點通則 c7529394336（≠放行）；DPE3 §1.2：僅 OGDL 轉錄本 | NV（DG-LIC HOLD；不可宣告） |
+| 48 | trade-csv | MOF | M05 | §1.2 無此來源列＝NV | M05:MOF／海關：既有文件未見記載；FRED 未登錄 | 盤點通則 c7529394336（≠放行）；DPE3 §1.2 無此來源列＝無條款證據（NV） | NV（DG-LIC HOLD；不可宣告） |
+| 49 | trade-api | MOF | M05 | §1.2 無此來源列＝NV | M05:MOF／海關：既有文件未見記載；FRED 未登錄 | 盤點通則 c7529394336（≠放行）；DPE3 §1.2 無此來源列＝無條款證據（NV） | NV（DG-LIC HOLD；不可宣告） |
+| 50 | XTEXVA01TWM664S | FRED | M05 | FRED：未登錄（NOT VERIFIED） | M05:MOF／海關：既有文件未見記載；FRED 未登錄 | 盤點通則 c7529394336（≠放行）；DPE3 §1.2：未登錄 | NV（DG-LIC HOLD；不可宣告） |
+| 51 | dataset/6053 | data.gov.tw | M05 | data.gov.tw：PARTIALLY VERIFIED（OGDL 轉錄本；適用本專案 NV） | M05:MOF／海關：既有文件未見記載；FRED 未登錄 | 盤點通則 c7529394336（≠放行）；DPE3 §1.2：僅 OGDL 轉錄本 | NV（DG-LIC HOLD；不可宣告） |
+| 52 | IMF-M1B | IMF | M04 | §1.2 無此來源列＝NV | M04:CBC：無原文；搜尋摘要稱 OGDL v1（DPE3 §1.2，INFERENCE） | 盤點通則 c7529394336（≠放行）；DPE3 §1.2 無此來源列＝無條款證據（NV） | NV（DG-LIC HOLD；不可宣告） |
+| 53 | package_search | data.gov.tw | M06 | data.gov.tw：PARTIALLY VERIFIED（OGDL 轉錄本；適用本專案 NV） | M06:無原文 | 盤點通則 c7529394336（≠放行）；DPE3 §1.2：僅 OGDL 轉錄本 | NV（DG-LIC HOLD；不可宣告） |
+| 54 | TaiwanCPI_YoY | FinMind | M07 | FinMind：PARTIALLY VERIFIED（條款摘錄 2026-10-31；方案等級／商業 NV） | M07:FM-T | 盤點通則 c7529394336（≠放行）；DPE3 §1.2：條款摘錄 PARTIALLY VERIFIED；商業／方案 NV | NV（DG-LIC HOLD；不可宣告） |
+| 55 | TaiwanUnemployment | FinMind | M07 | FinMind：PARTIALLY VERIFIED（條款摘錄 2026-10-31；方案等級／商業 NV） | M07:FM-T | 盤點通則 c7529394336（≠放行）；DPE3 §1.2：條款摘錄 PARTIALLY VERIFIED；商業／方案 NV | NV（DG-LIC HOLD；不可宣告） |
+| 56 | INTDSRTWM193N | FRED | M08 | CBC：NOT VERIFIED（無原文） | M08:FRED：未登錄 | 盤點通則 c7529394336（≠放行）；DPE3 §1.2：無原文 | NV（DG-LIC HOLD；不可宣告） |
+| 57 | TWD=X | Yahoo | A08 | Yahoo：NOT VERIFIED（無官方文字） | A08:Yahoo 無原文；FRED 未登錄 | 盤點通則 c7529394336（≠放行）；DPE3 §1.2：僅第三方 yfinance「personal use only」線索（INFERENCE，非 Yahoo 文字） | NV（DG-LIC HOLD；不可宣告） |
+| 58 | CHNLOLITONOSTSAM | FRED | M09 | FRED：未登錄（NOT VERIFIED） | M09:FRED：未登錄 | 盤點通則 c7529394336（≠放行）；DPE3 §1.2：未登錄 | NV（DG-LIC HOLD；不可宣告） |
+| 59 | BSCICP03CNM665S | FRED | M09 | FRED：未登錄（NOT VERIFIED） | M09:FRED：未登錄 | 盤點通則 c7529394336（≠放行）；DPE3 §1.2：未登錄 | NV（DG-LIC HOLD；不可宣告） |
+| 60 | CPALTT01CNM659N | FRED | M09 | FRED：未登錄（NOT VERIFIED） | M09:FRED：未登錄 | 盤點通則 c7529394336（≠放行）；DPE3 §1.2：未登錄 | NV（DG-LIC HOLD；不可宣告） |
+| 61 | MABMM301CNM189S | FRED | M09 | FRED：未登錄（NOT VERIFIED） | M09:FRED：未登錄 | 盤點通則 c7529394336（≠放行）；DPE3 §1.2：未登錄 | NV（DG-LIC HOLD；不可宣告） |
+| 62 | DEXCHUS | FRED | M09 | FRED：未登錄（NOT VERIFIED） | M09:FRED：未登錄 | 盤點通則 c7529394336（≠放行）；DPE3 §1.2：未登錄 | NV（DG-LIC HOLD；不可宣告） |
+| 63 | (各 ETF .TW) | yfinance | E01 | Yahoo：NOT VERIFIED（無官方文字） | E01:Yahoo：無原文 | 盤點通則 c7529394336（≠放行）；DPE3 §1.2：僅第三方 yfinance「personal use only」線索（INFERENCE，非 Yahoo 文字） | NV（DG-LIC HOLD；不可宣告） |
+| 64 | Ticker.info | yfinance | E01 | Yahoo：NOT VERIFIED（無官方文字） | E01:Yahoo：無原文 | 盤點通則 c7529394336（≠放行）；DPE3 §1.2：僅第三方 yfinance「personal use only」線索（INFERENCE，非 Yahoo 文字） | NV（DG-LIC HOLD；不可宣告） |
+| 65 | TaiwanETFNetAssetValue | FinMind | E02 | FinMind：PARTIALLY VERIFIED（條款摘錄 2026-10-31；方案等級／商業 NV） | E02:FM-T | 盤點通則 c7529394336（≠放行）；DPE3 §1.2：條款摘錄 PARTIALLY VERIFIED；商業／方案 NV | NV（DG-LIC HOLD；不可宣告） |
+| 66 | ETF/v1 | TWSE OpenAPI | E03 | TWSE：§1.2 原為無原文；R2 補正＝TWSE-T 現行頁已有原文，涵蓋各端點未判定 | E03:TWSE-T；SITCA：無條款原文，docs/DECISIONS.md DEC-189「邊界」條載「替代來源（含 SITCA）之使用權利屬 DG-LIC、NOT VERIFIED」 | 盤點通則 c7529394336（≠放行）；DPE3 §1.2：有未證實（INFERENCE）「禁止未經同意自動化下載」搜尋摘要線索；R2 另記 TWSE-T 原文，涵蓋各端點未判定 | NV（DG-LIC HOLD；不可宣告） |
+| 67 | gnews-tw | Google News | N01 | §1.2 無此來源列＝NV | N01:既有文件未見記載（T4 僅文本，歸檔 CLAUDE.md §2.1 T4 列 L1192） | 盤點通則 c7529394336（≠放行）；DPE3 §1.2 無此來源列＝無條款證據（NV） | NV（DG-LIC HOLD；不可宣告） |
+| 68 | gnews-en | Google News | N01 | §1.2 無此來源列＝NV | N01:既有文件未見記載（T4 僅文本，歸檔 CLAUDE.md §2.1 T4 列 L1192） | 盤點通則 c7529394336（≠放行）；DPE3 §1.2 無此來源列＝無條款證據（NV） | NV（DG-LIC HOLD；不可宣告） |
+| 69 | cnbc-rss | CNBC | N02 | §1.2 無此來源列＝NV | N02:同 N01 | 盤點通則 c7529394336（≠放行）；DPE3 §1.2 無此來源列＝無條款證據（NV） | NV（DG-LIC HOLD；不可宣告） |
+| 70 | yahoo-finance-rss | Yahoo Finance | N02 | Yahoo：NOT VERIFIED（無官方文字） | N02:同 N01 | 盤點通則 c7529394336（≠放行）；DPE3 §1.2：僅第三方 yfinance「personal use only」線索（INFERENCE，非 Yahoo 文字） | NV（DG-LIC HOLD；不可宣告） |
+| 71 | margin.aspx | HiStock | C06 | §1.2 無此來源列＝NV | C06:T3 站台：無證據（DPE3 §1.4 b） | 盤點通則 c7529394336（≠放行）；DPE3 §1.2 無此來源列＝無條款證據（NV） | NV（DG-LIC HOLD；不可宣告） |
+| 72 | goodinfo-margin | Goodinfo | C06 | §1.2 無此來源列＝NV | C06:T3 站台：無證據（DPE3 §1.4 b） | 盤點通則 c7529394336（≠放行）；DPE3 §1.2 無此來源列＝無條款證據（NV） | NV（DG-LIC HOLD；不可宣告） |
+| 73 | dayMargin | TWSE | C06 | TWSE：§1.2 原為無原文；R2 補正＝TWSE-T 現行頁已有原文，涵蓋各端點未判定 | C06:T3 站台：無證據（DPE3 §1.4 b） | 盤點通則 c7529394336（≠放行）；DPE3 §1.2：有未證實（INFERENCE）「禁止未經同意自動化下載」搜尋摘要線索；R2 另記 TWSE-T 原文，涵蓋各端點未判定 | NV（DG-LIC HOLD；不可宣告） |
+| 74 | wearn-margin | Wearn | C06 | §1.2 無此來源列＝NV | C06:T3 站台：無證據（DPE3 §1.4 b） | 盤點通則 c7529394336（≠放行）；DPE3 §1.2 無此來源列＝無條款證據（NV） | NV（DG-LIC HOLD；不可宣告） |
 | 75 | gemini-2.5-flash | Google | X02 | §1.2 無此來源列＝NV | X02:既有文件未見記載 | NV（非資料來源） | NV（DG-LIC HOLD；不可宣告） |
-
 
 ### 8.2 D9-2 `data_cache/` git 追蹤 31 檔欄位矩陣
 
