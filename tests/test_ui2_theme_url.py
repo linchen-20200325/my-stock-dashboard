@@ -242,3 +242,106 @@ def test_m7_oauth_callback_clear_keeps_theme_and_ui2_does_not_import_oauth_state
         for n in ast.walk(ast.parse(p.read_text(encoding="utf-8"))):       # 只看真 import（docstring 的禁止敘述不算）
             mods = [a.name for a in n.names] if isinstance(n, ast.Import) else ([n.module or ""] + [a.name for a in n.names] if isinstance(n, ast.ImportFrom) else [])
             assert not [m for m in mods if "oauth_state" in m], p
+
+
+# ── R7-THEME-NIT-OTHERPARAMS-PIN：AST 釘「只讀／寫 theme 一鍵」＋「不回顯」擴到全部 element ───────────
+THEME_FUNCS = ("_theme_from_url_is_dark", "_mirror_theme_to_url")
+
+
+def _is_theme_key(node) -> bool:
+    """鍵必須是 `THEME_PARAM` 名稱或字面值 "theme"。"""
+    return (isinstance(node, ast.Name) and node.id == "THEME_PARAM") or (
+        isinstance(node, ast.Constant) and node.value == "theme")
+
+
+def _query_param_violations(src: str) -> list:
+    """每個 `query_params` 的使用點，只能是 get_all(theme)／[theme]=／del [theme]／theme in；其餘（讀其他鍵、
+    to_dict／items／get／整包傳出、迭代）一律違規。回傳違規名稱，供注入式負控。"""
+    tree = ast.parse(src)
+    parent = {c: p for p in ast.walk(tree) for c in ast.iter_child_nodes(p)}
+    bad, n_uses = [], 0
+    for node in ast.walk(tree):
+        if not (isinstance(node, ast.Attribute) and node.attr == "query_params"):
+            continue
+        n_uses += 1
+        p = parent[node]
+        if isinstance(p, ast.Attribute) and p.attr == "get_all":
+            call = parent[p]
+            if not (isinstance(call, ast.Call) and call.func is p and len(call.args) == 1 and not call.keywords
+                    and _is_theme_key(call.args[0])):
+                bad.append("get_all-non-theme-key")
+        elif isinstance(p, ast.Subscript) and p.value is node:
+            if not _is_theme_key(p.slice):
+                bad.append("subscript-non-theme-key")
+        elif isinstance(p, ast.Compare) and p.comparators and p.comparators[0] is node:
+            if not (len(p.ops) == 1 and isinstance(p.ops[0], ast.In) and _is_theme_key(p.left)):
+                bad.append("contains-non-theme-key")
+        else:
+            bad.append("other-use:" + type(p).__name__)
+    if n_uses == 0:
+        bad.append("no-query-params-use")
+    return bad
+
+
+def test_theme_functions_read_and_write_only_the_theme_key():
+    for name in THEME_FUNCS:
+        assert _query_param_violations(inspect.getsource(getattr(A, name)).lstrip()) == [], name
+    # 兩函式合起來確實有讀＋寫＋刪（防止守衛空轉）
+    assert "get_all(THEME_PARAM)" in inspect.getsource(A._theme_from_url_is_dark)
+    mirror = inspect.getsource(A._mirror_theme_to_url)
+    assert "del st.query_params[THEME_PARAM]" in mirror and "st.query_params[THEME_PARAM] = THEME_DARK" in mirror
+
+
+@pytest.mark.parametrize("name,old,new,expect", [
+    ("_theme_from_url_is_dark", "get_all(THEME_PARAM)", 'get_all("ui2_dev")', "get_all-non-theme-key"),
+    ("_theme_from_url_is_dark", "get_all(THEME_PARAM)", "to_dict()", "other-use:Attribute"),
+    ("_theme_from_url_is_dark", "get_all(THEME_PARAM)", "get_all(THEME_PARAM, 'x')", "get_all-non-theme-key"),
+    ("_mirror_theme_to_url", "del st.query_params[THEME_PARAM]", 'del st.query_params["x"]', "subscript-non-theme-key"),
+    ("_mirror_theme_to_url", "THEME_PARAM in st.query_params", '"x" in st.query_params', "contains-non-theme-key"),
+    ("_mirror_theme_to_url", "st.query_params[THEME_PARAM] = THEME_DARK", "st.query_params.update(x=1)", "other-use:Attribute"),
+])
+def test_query_param_ast_guard_negative_controls(name, old, new, expect):
+    src = inspect.getsource(getattr(A, name)).lstrip()
+    assert old in src, old
+    assert expect in _query_param_violations(src.replace(old, new, 1))
+
+
+def test_query_param_ast_guard_catches_whole_object_leak():
+    assert "other-use:Call" in _query_param_violations("def f():\n    return dict(st.query_params)\n")
+    assert "other-use:For" in _query_param_violations("def f():\n    for k in st.query_params:\n        pass\n")
+    assert "no-query-params-use" in _query_param_violations("def f():\n    return 1\n")
+
+
+def _all_leaf_elements(node):
+    children = getattr(node, "children", None)
+    if children is None:
+        yield node
+    else:
+        for c in children.values():
+            yield from _all_leaf_elements(c)
+
+
+def _element_text(el) -> str:
+    return str(getattr(el, "proto", el))
+
+
+def _echo_violations(texts, probe: str) -> list:
+    return [i for i, t in enumerate(texts) if probe in t]
+
+
+@pytest.mark.parametrize("probe", ["ZQPROBE9", "<i>ZQPROBE9</i>", "darkZQPROBE9"])
+def test_shell_invalid_theme_value_not_echoed_in_any_element(probe):
+    """不只 markdown：main＋sidebar 的**全部 element**（含 toggle／radio 等 widget 的 proto）都不得含 theme 原值。"""
+    at = _at({"theme": probe})
+    assert not at.exception and at.session_state["ui2_dark"] is False
+    texts = [_element_text(e) for e in [*_all_leaf_elements(at.main), *_all_leaf_elements(at.sidebar)]]
+    assert len(texts) >= 5, "守衛空轉：element 數過少"
+    assert {type(e).__name__ for e in _all_leaf_elements(at.main)} >= {"Toggle", "Markdown"}
+    assert _echo_violations(texts, probe) == []
+
+
+def test_echo_guard_negative_controls():
+    texts = ["body: ok", "label: x"]
+    assert _echo_violations(texts, "ZQPROBE9") == []
+    assert _echo_violations(texts + ["body: ZQPROBE9"], "ZQPROBE9") == [2]            # 注入於 markdown 類
+    assert _echo_violations(["label: ZQPROBE9"] + texts, "ZQPROBE9") == [0]           # 注入於 widget label 類
