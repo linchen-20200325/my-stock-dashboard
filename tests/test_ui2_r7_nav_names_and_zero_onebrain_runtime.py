@@ -10,6 +10,9 @@
   不釘「點擊後會呼叫」（Stage F／caller 仍 HOLD；點擊後行為本機未涵蓋）。
   計數替身包住 OneBrain／LLM 的實際入口：`onebrain_shadow.run_shadow`、`FakeProvider.propose_summary`（SummaryProvider 實作）、
   `ai_fetcher.post_gemini`、`macro_state_locker._default_gemini_call`／`MacroStateLocker.execute_and_lock`。
+網路層攔截點共 8 層：requests.Session.request／Session.send／HTTPAdapter.send、urllib3 HTTPConnectionPool.urlopen／
+urllib3 HTTPConnection.connect、urllib.request.urlopen、http.client.HTTPConnection.connect、socket.getaddrinfo
+（皆已實測存在於本環境 requests 2.34／urllib3 2.8；每層各有負控，另有三個「渲染路徑突變」案例）。
 負控：② 對 `PAGE_LABELS` 以 monkeypatch 改一字後走真實渲染，斷言必須轉紅；④ 把計數替身掛進渲染路徑呼叫一次，斷言必須轉紅。
 """
 from __future__ import annotations
@@ -23,14 +26,20 @@ from pathlib import Path
 
 import pytest
 import requests
+import requests.adapters
+import urllib3.connection
+import urllib3.connectionpool
+import urllib3.exceptions
 from streamlit.testing.v1 import AppTest
 
 import src.services.ai_fetcher as AIF
 import src.services.macro_state_locker as MSL
 import src.services.onebrain_shadow as SHADOW
 import src.services.stock_local_lookup_service as svc
+import src.ui2.shell.app as SHELL
 from shared.ui2_contract import pages as PAGES
 from shared.ui2_contract.pages import MODE_CURATED, MODE_LOOKUP, P4_DATA, P4_HOLD, P4_MARKET, P4_ME, P4_TARGET
+from src.ui2.views import VIEWS
 from tests.onebrain_fake_provider import FakeProvider
 from tests.test_ui2_m2_lookup_integration import put, world  # noqa: F401  (world 是 fixture)
 from tests.test_ui2_real_feed import _feed as _real_feed
@@ -234,6 +243,10 @@ def netprobe(monkeypatch) -> NetProbe:
     real_open = urllib.request.urlopen
     real_conn = http.client.HTTPConnection.connect
     real_gai = socket.getaddrinfo
+    real_send = requests.sessions.Session.send
+    real_adapter_send = requests.adapters.HTTPAdapter.send
+    real_pool_urlopen = urllib3.connectionpool.HTTPConnectionPool.urlopen
+    real_u3_connect = urllib3.connection.HTTPConnection.connect
 
     def spy_req(self, method, url, *a, **k):
         if _is_ai(url):
@@ -260,7 +273,35 @@ def netprobe(monkeypatch) -> NetProbe:
             raise socket.gaierror("probe")
         return real_gai(host, *a, **k)
 
+    def spy_send(self, request, *a, **k):
+        if _is_ai(request.url):
+            p.hit(f"Session.send→{request.url}")
+            raise requests.exceptions.ConnectionError("probe")
+        return real_send(self, request, *a, **k)
+
+    def spy_adapter_send(self, request, *a, **k):
+        if _is_ai(request.url):
+            p.hit(f"HTTPAdapter.send→{request.url}")
+            raise requests.exceptions.ConnectionError("probe")
+        return real_adapter_send(self, request, *a, **k)
+
+    def spy_pool_urlopen(self, method, url, *a, **k):
+        if _is_ai(self.host):
+            p.hit(f"urllib3.urlopen→{self.host}")
+            raise OSError("probe")
+        return real_pool_urlopen(self, method, url, *a, **k)
+
+    def spy_u3_connect(self, *a, **k):
+        if _is_ai(self.host):
+            p.hit(f"urllib3.connect→{self.host}")
+            raise OSError("probe")
+        return real_u3_connect(self, *a, **k)
+
     monkeypatch.setattr(requests.sessions.Session, "request", spy_req)
+    monkeypatch.setattr(requests.sessions.Session, "send", spy_send)
+    monkeypatch.setattr(requests.adapters.HTTPAdapter, "send", spy_adapter_send)
+    monkeypatch.setattr(urllib3.connectionpool.HTTPConnectionPool, "urlopen", spy_pool_urlopen)
+    monkeypatch.setattr(urllib3.connection.HTTPConnection, "connect", spy_u3_connect)
     monkeypatch.setattr(urllib.request, "urlopen", spy_open)
     monkeypatch.setattr(http.client.HTTPConnection, "connect", spy_conn)
     monkeypatch.setattr(socket, "getaddrinfo", spy_gai)
@@ -292,11 +333,13 @@ def _ok(at, where, p, c, steps):
     steps.append(where)
 
 
-def test_R7第6節_瀏覽翻頁跨頁搜尋全程網路層與五入口皆零呼叫(world, counter, netprobe):        # noqa: F811
-    """#1407／#1425／R7 §6「瀏覽／翻頁／跨頁跳轉／搜尋不自動呼叫」逐項（Real 固定輸入、零網路）：
+def _run_r7_s6_flow(world, counter, netprobe) -> list[str]:        # noqa: F811
+    """R7 §6 逐項操作主流程（可重用）：每步後以 `_ok` 斷言網路層與五入口皆零呼叫；回傳步驟清單。
+
+    #1407／#1425／R7 §6「瀏覽／翻頁／跨頁跳轉／搜尋不自動呼叫」逐項（Real 固定輸入、零網路）：
     ①初次載入 ②五頁導覽切換（ui2_page 五值，經真 radio 與 session_state 兩種）③同頁翻頁：日K期間 radio 20／60、
     標的模式 curated↔lookup、暗色切換、導覽收合、逐一展開 expander 無法於 AppTest 觸發（NV）④跨頁往返 ⑤搜尋輸入／查詢／連續多檔／重複查同檔
-    ⑥逐一點擊現有非 OneBrain 按鈕。每步後網路層與五入口計數皆須＝0。"""
+    ⑥逐一點擊現有非 OneBrain 按鈕。"""
     steps: list[str] = []
     at = _real_at(world)
     at.run(timeout=60)
@@ -342,9 +385,15 @@ def test_R7第6節_瀏覽翻頁跨頁搜尋全程網路層與五入口皆零呼�
             _nonai_buttons(at)[i].click().run(timeout=60)
             _ok(at, f"點擊按鈕:{pg}#{i}", netprobe, counter, steps)
     assert len(steps) >= 30, steps                                                  # 流程真的跑完（防空轉）
+    return steps
 
 
-@pytest.mark.parametrize("route", ["requests", "urlopen", "http.client", "getaddrinfo", "五入口_post_gemini"])
+def test_R7第6節_瀏覽翻頁跨頁搜尋全程網路層與五入口皆零呼叫(world, counter, netprobe):        # noqa: F811
+    """R7 §6 主測試：呼叫可重用流程 `_run_r7_s6_flow`，每步後網路層與五入口計數皆須＝0。"""
+    _run_r7_s6_flow(world, counter, netprobe)
+
+
+@pytest.mark.parametrize("route", ["requests", "urlopen", "http.client", "getaddrinfo", "五入口_post_gemini", "Session.send", "HTTPAdapter.send", "urllib3.urlopen", "urllib3.connect"])
 def test_負控_自動AI呼叫掛進頁面切換流程網路層與入口計數必須轉紅(world, counter, netprobe, monkeypatch, route):      # noqa: F811
     """負控（真實流程）：把『對 AI 主機的呼叫』掛進查詢服務，經與探針相同的底層送出 → 同一斷言 `assert_zero_net` 必須 AssertionError。"""
     real = svc.run_local_lookup_with_research_evidence
@@ -360,9 +409,17 @@ def test_負控_自動AI呼叫掛進頁面切換流程網路層與入口計數�
                 http.client.HTTPSConnection("generativelanguage.googleapis.com", timeout=1).connect()
             elif route == "getaddrinfo":
                 socket.getaddrinfo("api.anthropic.com", 443)
+            elif route == "Session.send":
+                requests.Session().send(requests.Request("POST", url).prepare(), timeout=1)
+            elif route == "HTTPAdapter.send":
+                requests.adapters.HTTPAdapter().send(requests.Request("POST", url).prepare(), timeout=1)
+            elif route == "urllib3.urlopen":
+                urllib3.connectionpool.HTTPConnectionPool("generativelanguage.googleapis.com").urlopen("POST", "/", retries=False)
+            elif route == "urllib3.connect":
+                urllib3.connection.HTTPConnection("generativelanguage.googleapis.com").connect()
             else:
                 AIF.post_gemini("k", "p")
-        except (requests.exceptions.RequestException, OSError):
+        except (requests.exceptions.RequestException, OSError, urllib3.exceptions.HTTPError):
             pass
 
     def with_auto_call(request, **kw):
@@ -380,16 +437,61 @@ def test_負控_自動AI呼叫掛進頁面切換流程網路層與入口計數�
         assert_zero_net(netprobe, counter, "負控")
 
 
-def test_負控_AI_SDK模組被載入即轉紅():
-    """負控：httpx／anthropic 等 SDK 在流程中被 import → NetProbe.total 非零（本環境未安裝，以假模組模擬載入）。"""
+@pytest.mark.parametrize("預載", [False, True], ids=["未預載SDK", "已預載SDK"])
+def test_負控_AI_SDK模組被載入即轉紅(monkeypatch, 預載):
+    """負控：AI SDK 在流程中被 import → NetProbe.total 非零。無任何條件略過路徑：
+    以 monkeypatch 偽造『預載』（baseline 已含 anthropic）與『未預載』兩種環境；
+    新載入者用不會與真實模組衝突的唯一鍵 `anthropic.__r7_probe__`（頂層名屬 AI_SDKS 家族、必不在 baseline），兩種環境皆必咬。"""
     import types
+    if 預載:
+        monkeypatch.setitem(sys.modules, "anthropic", types.ModuleType("anthropic"))
     p = NetProbe()
-    sys.modules.setdefault("anthropic", types.ModuleType("anthropic"))
-    try:
-        assert p.total >= 1 or "anthropic" in p.sdk_before
-        if "anthropic" not in p.sdk_before:
-            with pytest.raises(AssertionError):
-                assert_zero_net(p, Counter(), "sdk")
-    finally:
-        if "anthropic" not in p.sdk_before:
-            sys.modules.pop("anthropic", None)
+    assert ("anthropic" in p.sdk_before) is 預載, "預載情境與 baseline 不符（負控空轉）"
+    assert "anthropic.__r7_probe__" not in p.sdk_before
+    assert p.total == 0
+    monkeypatch.setitem(sys.modules, "anthropic.__r7_probe__", types.ModuleType("anthropic.__r7_probe__"))
+    assert p.total >= 1, "SDK 載入未被計數（負控空轉）"
+    with pytest.raises(AssertionError, match="網路層出現對外 AI 呼叫"):
+        assert_zero_net(p, Counter(), "sdk")
+
+
+# ══════════════════════════════════════════════════════════════════
+# ⑥ 可重跑的渲染路徑突變：不改 src 檔，monkeypatch 在 UI2 實際渲染函式外包一層「先對 AI 主機 requests.post 一次」
+# ══════════════════════════════════════════════════════════════════
+_AI_URL = "https://generativelanguage.googleapis.com/v1/models/x:generateContent"
+
+
+def _wrap_with_ai_post(orig, fired: list):
+    def wrapper(*a, **k):
+        fired.append(1)
+        try:
+            requests.post(_AI_URL, json={}, timeout=1)
+        except (requests.exceptions.RequestException, OSError):
+            pass
+        return orig(*a, **k)
+    return wrapper
+
+
+def _mut_render_nav(mp, fired):
+    mp.setattr(SHELL, "_render_nav", _wrap_with_ai_post(SHELL._render_nav, fired))
+
+
+def _mut_market_view(mp, fired):
+    mp.setitem(VIEWS, P4_MARKET, _wrap_with_ai_post(VIEWS[P4_MARKET], fired))
+
+
+def _mut_target_lookup(mp, fired):
+    mp.setattr(SHELL, "render_with_local_lookup", _wrap_with_ai_post(SHELL.render_with_local_lookup, fired))
+
+
+@pytest.mark.parametrize("mutate", [_mut_render_nav, _mut_market_view, _mut_target_lookup],
+                         ids=["shell._render_nav", "views.market.render", "shell.render_with_local_lookup"])
+def test_突變_UI2渲染路徑注入AI呼叫R7第6節主流程必須轉紅(world, counter, netprobe, monkeypatch, mutate):      # noqa: F811
+    """可重跑突變（取代手動突變）：不改 src，在 UI2 實際渲染函式外包一層對 AI 主機的 requests.post，
+    再跑 R7 §6 主流程 `_run_r7_s6_flow`，必須因網路層計數＞0 而 AssertionError（match 限定訊息，避免被 AppTest 例外誤判為轉紅）。"""
+    fired: list = []
+    mutate(monkeypatch, fired)
+    with pytest.raises(AssertionError, match="網路層出現對外 AI 呼叫"):
+        _run_r7_s6_flow(world, counter, netprobe)
+    assert fired, "突變包裝沒被呼叫（突變空轉）"
+    assert netprobe.events, "網路層未記錄到事件"
