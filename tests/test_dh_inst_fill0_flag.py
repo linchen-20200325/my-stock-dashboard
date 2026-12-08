@@ -96,6 +96,20 @@ class TestImputedCells:
         assert back.attrs['imputed_cells'] == df.attrs['imputed_cells'] and back.equals(df)
 
 
+class TestRecordFailureDistinguishable:
+    def test_record_failure_is_none_not_empty_and_values_unchanged(self, chips_env, monkeypatch):
+        miss = {-1: ['外資']}
+        ok = _load(chips_env, monkeypatch, miss)
+        from pandas.core.indexes.accessors import DatetimeProperties
+
+        def _boom(self, *a, **k):
+            raise RuntimeError('injected strftime failure')
+        monkeypatch.setattr(DatetimeProperties, 'strftime', _boom)
+        bad = _load(chips_env, monkeypatch, miss)
+        assert bad.attrs['imputed_cells'] is None          # 記錄失敗 ≠ {}（確認無缺值）
+        assert ok.attrs['imputed_cells'] != {} and ok.attrs['imputed_cells'] is not None
+        assert bad.equals(ok)                              # 數值逐位不變
+
 class TestNegativeControl:
     def test_removing_attrs_assignment_turns_tests_red(self, chips_env, monkeypatch):
         """突變：拿掉 `df.attrs['imputed_cells'] = ...` ⇒ 旗標不存在 ⇒ 上面的斷言必紅。"""

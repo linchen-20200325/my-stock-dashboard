@@ -797,6 +797,7 @@ class StockDataLoader:
                         _imputed_cells[_c] = _hit
             except Exception as _e_imp:
                 print(f"[data_loader] {stock_id} imputed_cells 記錄失敗(不影響數值): {type(_e_imp).__name__}: {_e_imp}", file=sys.stderr)
+                _imputed_cells = None   # 記錄失敗 ≠ 確認無缺值：寫 None（與 {} 可區分；missing≠neutral），數值不受影響
 
             # 除錯
             k_type = "還原K線(復權)" if use_adjusted else "一般K線(未復權)"
@@ -810,7 +811,7 @@ class StockDataLoader:
                 df.attrs['price_src'] = _price_src
                 df.attrs['inst_src'] = _inst_src
                 df.attrs['margin_src'] = _margin_src
-                df.attrs['imputed_cells'] = _imputed_cells   # DH-INST-FILL0：{欄: [補 0 前原為缺值的日期]}；無缺值 ⇒ {}
+                df.attrs['imputed_cells'] = _imputed_cells   # DH-INST-FILL0：{欄: [補 0 前原為缺值的日期]}；無缺值 ⇒ {}；記錄失敗 ⇒ None（不可當成「無缺值」）
                 # Q5-r2:法人那一腿每一段都確定失敗 → 帶旗標(其餘情形一律不帶,attrs 與改前相同)
                 if (_inst_src == 'missing' and _inst_tried
                         and all(_k in _inst_failed for _k in _inst_tried)):
