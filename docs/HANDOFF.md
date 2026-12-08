@@ -59,7 +59,7 @@
 
 - **HOLD**：v1.1（Catalyst Radar／Signal Log）；#1237 NAS；Cloud（#1107；被動更新僅限客戶已授權的 PR，不授權主動 deploy／Reboot／production 切換）與 Cloud 部署／runtime；真持股；Sheet／OAuth；Secrets；正式 LINE；付費 AI／Provider／production caller；未核准來源／公式；歷史快照寫入／比較 producer；AI 快取寫入／排程；DEC-185 三支停用 workflows（`update_macro_history`、`update_sector_flow`、`update_macro_forward_test`）；`export_db.yml`；FinMind／Yahoo 衍生值公開顯示與保存；公開 Copy 為客戶保留；桌機 grid（平台拒絕）；R1～R4（NOT RUN）。
 - **具名 Gate**：`DG-LIC`／`DG-PIT`／`DG-COV`／`DG-SCOPE`、`I1144-WIRING-GATE`；Level／Delta Strip 新文案與正式 AI 功能仍須另過 Copy／Contract Gate（DEC-225）；行內證據／反證 BLK-1～7（`UI2-INLINE-EVIDENCE-BLK-1-7`）未裁，不得自行開工。
-- **持股本人操作**：R-02（DEC-230）已由 DEC-233 收口；剩客戶本人操作：10 步已一次提出，之後只需客戶回報步驟 1（部署版本）與步驟 8（畫面狀態字樣）（出處 DEC-233＋#1199 c7448983423；不再重提；AI 不索取、不接收任何 Secrets）。操作步驟文件：`docs/vnext/UI2_1315_REAL_READ_PREREQUISITES_AND_OWNER_STEPS_2026-12-05.md`（W-PROD 改寫為現行操作文件後，本條改指該文件）。Cloud 部署版本 NV，不由 AI 代驗。
+- **持股本人操作**：R-02（DEC-230）已由 DEC-233 收口；剩客戶本人操作：10 步已一次提出，之後只需客戶回報步驟 1（部署版本）與步驟 8（畫面狀態字樣）（出處 DEC-233＋#1199 c7448983423；不再重提；AI 不索取、不接收任何 Secrets）。操作步驟文件：`docs/vnext/UI2_1315_REAL_READ_PREREQUISITES_AND_OWNER_STEPS_DRAFT_2026-12-05.md`（W-PROD 改寫為現行操作文件後，本條改指該文件）。Cloud 部署版本 NV，不由 AI 代驗。
 
 ## NOT VERIFIED
 

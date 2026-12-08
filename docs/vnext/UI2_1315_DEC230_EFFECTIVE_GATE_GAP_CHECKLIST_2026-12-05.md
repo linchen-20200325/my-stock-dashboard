@@ -99,7 +99,7 @@ DEC-230 與 GPT 產品總管 c7428458251 都寫「產品技術方案採認，**�
 - **AI2 可自裁（INFERENCE，依 GPT c7433773302「先定位已合併證據對原D5/真讀前置的剩餘差額」與 c7428458251）**：G-02、G-03、G-04（S2）、G-04a、G-07、G-08、G-18～G-25 的文件／測試層面。
 - **GPT 重大例外**：G-01a（三要素實際範圍，若原文取不到）。~~G-13（P3-LENS-SCOPE 是否擋真讀）~~ → **已由 AI2 裁定**（見 §0.1；Lens 接線仍待 GPT）。
 - **客戶保留**：~~G-09～G-12~~ → **已就窄範圍裁示**（見 §0.1，範圍外維持客戶保留）；G-17（NO-MAIL，維持，非 DEC-230 差額 Gate）。
-- **平台本人操作**：GCP OAuth client、本人 secrets、本人登入（見 `docs/vnext/UI2_1315_REAL_READ_PREREQUISITES_AND_OWNER_STEPS_2026-12-05.md`）。
+- **平台本人操作**：GCP OAuth client、本人 secrets、本人登入（見 `docs/vnext/UI2_1315_REAL_READ_PREREQUISITES_AND_OWNER_STEPS_DRAFT_2026-12-05.md`）。
 - **證據缺口**：G-01（候選原文）、G-15（六項 HOLD 列名）、G-06（兩則放行留言原文）。~~G-17（NO-MAIL 定義）~~ → 已補出處 c7416804517。
 
 ## 3. 歷史「待批」歧義：DEC-230 內可能被誤讀的字樣（只列出，不改 DEC）

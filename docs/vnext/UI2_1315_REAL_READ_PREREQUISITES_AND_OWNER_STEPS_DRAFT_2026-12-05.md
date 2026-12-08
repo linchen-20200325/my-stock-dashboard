@@ -16,15 +16,15 @@ D5 原文（STK-R29-D5，#1199 comment 7410454731 §4 表 D5 列，FACT 已讀�
 | # | 條件 | 誰有權解除／執行 | 狀態 | 出處 |
 |---|---|---|---|---|
 | R-01 | 程式與守衛完成 | AI2 | **已滿足（FACT）**：#1315 已合併 `c9437dac`；L3 `src/services/ui2_holdings_readonly_service.py::run_holdings_readonly` 由 `app_ui2.py` 零參數呼叫；O 非作者 QA 稱 0 必修（GPT c7428458251 §A） | D5 原文；P1 c7433877835 ① |
-| R-02 | DEC-230 正式生效（最新有效規格／授權／差額追平） | 原治理 writer 收口；三要素實際範圍見差額清單 G-01 | **已收口（DEC-233；#1331 `963bc2d4`；G1 c7448974779）** | DEC-230 `docs/DECISIONS.md` L11454、L11456 |
+| R-02 | DEC-230 正式生效（最新有效規格／授權／差額追平） | 原治理 writer 收口；三要素實際範圍見差額清單 G-01 | **已收口（DEC-233；#1331 `963bc2d4`；G1 c7448974779）** | DEC-230（`docs/DECISIONS.md`；條頭與正文） |
 | R-03 | Copy 落地 | AI2 | **已滿足（字樣面）**：S2 已隨 #1328 合併（19 項已核准、逐字凍結測試，O-1328 PASS）；畫面實測 NV | GPT c7428458251 §B；差額清單 G-04、G-05 |
 | R-04 | **GCP OAuth client（專用）**：同意畫面狀態 Testing，測試使用者只有本人 | **客戶本人**（平台操作） | **NV**（repo 內無法也不應觀察） | D5 原文；c7433877835 ② |
-| R-05 | **secrets 區段 `[ui2_holdings_readonly]`**（鍵名見 §2） | **客戶本人**（填在**該 Cloud App 的 Secrets 設定處**；不進 repo） | **NV**（地點已定為 Cloud，c7435964201） | D5 原文；`shared/sheet_readonly_oauth_policy.py` L58–71 |
+| R-05 | **secrets 區段 `[ui2_holdings_readonly]`**（鍵名見 §2） | **客戶本人**（填在**該 Cloud App 的 Secrets 設定處**；不進 repo） | **NV**（地點已定為 Cloud，c7435964201） | D5 原文；`shared/sheet_readonly_oauth_policy.py`（`SECRETS_SECTION`、`SECRET_KEY_*`、`SECRET_REQUIRED_KEYS`） |
 | R-06 | **本人登入同意**（以授權的 Google 帳號登入一次） | **客戶本人** | 尚未進行（INFERENCE：旗標預設關、無真 OAuth 核准） | D5 原文 |
-| R-07 | **Cloud／入口／redirect URI 相依** | 客戶 | **已解除（c7435964201＋AI2 c7436635501）**：開在**現有、Main file＝`app_ui2.py` 的 Cloud App**，不新開 App、不改 Main file（不觸 Runbook 停損 5）；`redirect_uri`＝該 App 網址、與 GCP 登記值逐字相同，真網址由客戶自填、不進 repo。**NV**：該 App 現部署 commit 是否含 #1315、Cloud 實際行為（需客戶貼設定頁，不含 Secrets）；正式記錄＝DEC-233（DEC-230 正式生效已收口） | c7435964201；c7436635501；`.streamlit/secrets.toml.example` L28（`redirect_uri = "https://<your-app>.streamlit.app/"` 為註解佔位） |
+| R-07 | **Cloud／入口／redirect URI 相依** | 客戶 | **已解除（c7435964201＋AI2 c7436635501）**：開在**現有、Main file＝`app_ui2.py` 的 Cloud App**，不新開 App、不改 Main file（不觸 Runbook 停損 5）；`redirect_uri`＝該 App 網址、與 GCP 登記值逐字相同，真網址由客戶自填、不進 repo。**NV**：該 App 現部署 commit 是否含 #1315、Cloud 實際行為（需客戶貼設定頁，不含 Secrets）；正式記錄＝DEC-233（DEC-230 正式生效已收口） | c7435964201；c7436635501；`.streamlit/secrets.toml.example`（`[ui2_holdings_readonly]` 區段內 `redirect_uri = "https://<your-app>.streamlit.app/"` 為註解佔位） |
 | R-08 | **旗標授權**（`enabled`） | **客戶本人**（填 secrets 時自行開啟；AI 不碰、不替開） | **已解除**（c7435964201；見 §3） | c7435964201 |
-| R-09 | P3-LENS-SCOPE | GPT | **Lens 接線仍未放行**；**AI2 裁定（c7436635501）**：只擋持股 Lens／OneBrain 接線，**不擋**持股頁唯讀顯示本身（依據 P1 c7433877835 原文判讀＝INFERENCE；原條文 r47 c7415799548 未讀＝NV） | BACKLOG L3296、L3401；DEC-230 L11509 |
-| R-10 | DEC-227 六項 HOLD、DG-LIC／PIT／COV／SCOPE、I1144-WIRING-GATE | 依各 Gate 原文 | 維持 HOLD；六項列名 NV（DEC-227 只寫「六項 HOLD」未列名） | DEC-227（`docs/DECISIONS.md` L11398）；差額清單 G-15、G-16 |
+| R-09 | P3-LENS-SCOPE | GPT | **Lens 接線仍未放行**；**AI2 裁定（c7436635501）**：只擋持股 Lens／OneBrain 接線，**不擋**持股頁唯讀顯示本身（依據 P1 c7433877835 原文判讀＝INFERENCE；原條文 r47 c7415799548 未讀＝NV） | `docs/BACKLOG.md` `P3-LENS-SCOPE`（兩列）；DEC-230 的 Lens 範圍條文 |
+| R-10 | DEC-227 六項 HOLD、DG-LIC／PIT／COV／SCOPE、I1144-WIRING-GATE | 依各 Gate 原文 | 維持 HOLD；六項列名 NV（DEC-227 只寫「六項 HOLD」未列名） | DEC-227（`docs/DECISIONS.md`）；差額清單 G-15、G-16 |
 | R-11 | NO-MAIL | 客戶 | 維持有效。**原文＝#1199 客戶 c7416804517**（STK-R29-D1-MAIL：不對 TWSE OpenAPI／證期局／其他外部窗口寄信）；範圍針對 TWSE 排程與對外聯繫，**與持股真讀前置無直接關係**（O-1328 建議 3），非 R-xx 的 Gate | c7416804517；GPT c7428458251 §A、c7433773302 Q6 |
 
 **FACT（程式面）**：配置需 `client_id`、`client_secret`、`redirect_uri`、`owner_email`、`sheet_id` 皆合法才算可用；缺任一個、或 `enabled` 非開，一律視為「未設定」，**零網路呼叫、不畫登入鈕**（`src/data/portfolio/sheet_readonly_client.py::parse_config`）。**程式沒有額外「已核准」硬開關，只有 secrets 旗標**（c7433877835 ①）——因此「旗標由誰授權」是治理問題，不是程式問題（見 §3）。
@@ -42,7 +42,7 @@ D5 原文（STK-R29-D5，#1199 comment 7410454731 §4 表 D5 列，FACT 已讀�
 | `owner_email` | 非空字串，恰一個 `@`，不以 `@` 開頭或結尾；比對時 strip＋不分大小寫，其他帳號會被拒絕並撤銷 | `<你的 Google 帳號信箱>` |
 | `sheet_id` | 只允許英數、`_`、`-`，長度 10–128；程式只讀 `portfolios!A:E` 這一個範圍，Sheet ID 只來自 secrets，不接受網址參數覆寫 | `<你的 Sheet ID>` |
 
-**其他 FACT**：scope 恰三個且只讀（`spreadsheets.readonly`、`openid`、`email`）；`access_type=online`（不發 refresh token）；不沿用舊的 `[google_oauth]` 區段（`.streamlit/secrets.toml.example` L20）。
+**其他 FACT**：scope 恰三個且只讀（`spreadsheets.readonly`、`openid`、`email`）；`access_type=online`（不發 refresh token）；不沿用舊的 `[google_oauth]` 區段（`.streamlit/secrets.toml.example` 的舊 `[google_oauth]` 區段註解）。
 
 ⛔ **不要**把任何值寫進 repo 的範例檔、PR、issue、留言或聊天。
 
@@ -83,5 +83,5 @@ D5 原文（STK-R29-D5，#1199 comment 7410454731 §4 表 D5 列，FACT 已讀�
 
 - **不開旗標**、**不真讀**、不改 Cloud、不改 repo 內任何 secrets 範例。
 - **不外寄**（NO-MAIL）；不對外聯絡 Google 或任何第三方。
-- **Google 應用驗證相關的外部知識一律 NV**：例如 Testing 狀態對測試使用者數量與 token 效期的限制、敏感 scope 是否需要審核、同意畫面設定項目名稱與流程，**本檔未查證任何外部文件**，撰寫者的記憶不構成證據。提出給客戶前須先查 Google 官方當下文件，或於指引中明示「以你看到的畫面為準」。
+- **Google 應用驗證相關的外部知識一律 NV**：例如 Testing 狀態對測試使用者數量與 token 效期的限制、敏感 scope 是否需要審核、同意畫面設定項目名稱與流程，**本檔未查證任何外部文件**，撰寫者的記憶不構成證據。10 步已於 2026-12-06 提出給客戶；此處的外部知識仍為 NV，本檔指引以「以你看到的畫面為準」為準，之後若要補外部說明須先查 Google 官方當下文件。
 - 不處理真資料的內容正確性、PIT、授權（DG-LIC／PIT／COV／SCOPE）；那些 Gate 不因本檔解除。
