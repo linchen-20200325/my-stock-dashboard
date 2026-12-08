@@ -2,7 +2,7 @@
 
 > 只寫仍有效、會影響下一個 AI 判斷的耐久知識與產品實際狀態。未結義務與任務只在 `docs/BACKLOG.md`（本檔只引 ID）；現行接手點只在 `docs/HANDOFF.md`；裁示與取代鏈只在 `docs/DECISIONS.md`；規則本文只在 `PROJECT_RULES.md`（本檔不複製）。本檔不授權施工、merge、deploy，不解除任何 Gate。
 > 狀態分三格寫：**已實作未驗證**、**已驗收**、**待查證（NV）**。PR 合併不等於產品完成。與 GitHub 實況不一致時以 GitHub 為準。
-> 量測：撰寫時基準：`origin/main`＝`2f35191a`（#1455），規則指紋 `4df45fb5`，2026-12-08；main 會被資料 cron 與其他 PR 推進，引用前重查。本檔不含任何 secret。
+> 量測：基準不寫死 SHA 與規則指紋：以 `git log -1 -- CLAUDE.md PROJECT_RULES.md` 的 LIVE 為準（`PROJECT_RULES.md` 36.1）；main 會被資料 cron 與其他 PR 推進，引用前重查。本檔不含任何 secret。
 
 ## 1. 產品方向與現行目標
 
