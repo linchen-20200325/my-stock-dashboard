@@ -6,15 +6,11 @@
 > **現行目標權威**：[`NEWUI2_CURRENT_TARGET_R7_2026-12-07.md`](NEWUI2_CURRENT_TARGET_R7_2026-12-07.md)（客戶 [#1199 c7479212103](https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7479212103)）；R7 是目標、**不放行任何 Gate、不宣稱 UI 已變更**。本規格是**股票案 v1.0 產品規格基準**，與 R7 並讀；兩者有差時以 R7 為準（R7 未改處沿用本規格）。不取代現行有效 DEC、`ONEBRAIN_ARCHITECTURE_2026-10-31.md`（ADR-OB-001 之名所指）、[`NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md`](NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md)（現行 Active presentation contract 唯一入口）、`PROJECT_RULES.md` 或正式施工 Gate。  
 > 開工前須重核 main／head／base／CI／QA（任何 SHA 皆非永久最新）。視覺核對稿 `stock_newui2_onebrain_design_review_v2.html` 是離線設計稿，不能當部署證據，原檔未入 repo。
 
-## R6 對映（已併入各章正文）
-
-R6 對映表（R6→本規格各章的補充／取代處置）已併入下列各章正文，不再另立疊層；R6 原文與歷史讀法見 [`NEWUI2_CURRENT_TARGET_R7_2026-12-07.md`](NEWUI2_CURRENT_TARGET_R7_2026-12-07.md) 及 `docs/DECISIONS.md` DEC-236（歷史證據／未變義務稽核依據）。本規格不放行任何 Gate，不宣稱既有 UI 已變更；凡「未定」處維持未定，不得擅填。舊表各列改動前原文逐字存於 `docs/archive/historical/HANDOFF_HOT1_2026-12-06.md`（區塊 `w4-v10-hdr`、`w4-v10-r32`、`w4-v10-r35`、`w4-v10-r6c`、`w4-v10-r83`、`w5-v10-r31`）。導覽、主題、色票的唯一定義見 R7 §2；視覺核准條款見 Active Contract §14。
-
 ## 第一章｜產品定位與權威邊界
 
 **目的**：建立以台灣股票為主的個人智慧投資決策輔助儀表板，逐步整合台股、美股、國際總經、產業、籌碼、公司基本面及使用者持股；以經授權可追溯規則判斷風險／持股動作，OneBrain 對短中長期與反證作中文有據解釋，回答「目前發生什麼、對我有何影響、下一步應觀察什麼」，目標「每天三分鐘知道今天變了什麼」。
 
-**決策流（R6／R7 目標）**：股票與基金共同決策流＝全球總經→大盤／資金→產業或資產類別→個別標的→持有資產→候選池→綜合決策與提醒。**各案各自唯一 OneBrain**，不混用股票／基金公式與資料源，不跨案共享私有資料；本規格續為股票案契約。
+**決策流（R7 目標）**：股票與基金共同決策流＝全球總經→大盤／資金→產業或資產類別→個別標的→持有資產→候選池→綜合決策與提醒。**各案各自唯一 OneBrain**，不混用股票／基金公式與資料源，不跨案共享私有資料；本規格續為股票案契約。
 
 **最高產品安全界線**：`資料 ≠ 規則 ≠ AI 推理 ≠ UI`。已核准資料與驗證→既有確定性規則→Risk Cap／風控→System Action Aggregator／State→Decision Digest→UI／OneBrain；Risk Cap、正式 System Action 的**唯一權威是確定性規則**。OneBrain 只能有根據地分析／解釋，不能自行設計交易規則、改寫正式 Risk Cap 或命令交易。「提前布局」只是研究觀察，非自動買進。
 
@@ -34,12 +30,12 @@ New UI2 目前不是完整正式投資系統，也不是自動下單系統。真
 - Data 負責事實、來源、日期與狀態，不能填缺值或把舊資料視為今天。
 - Rules／風控專屬公式、分類、門檻與正式約束；Aggregator 僅彙整既有動作，不能自創買賣策略。
 - Digest 保留完整證據、缺值、時間、來源與反證；UI 縮減不能回推／改動原始決策；OneBrain 不擅取新來源。
-- **Evidence Store（R6 目標）**：完整證據母集（資料層保存完整歷史、evidence ID、來源、日期、缺漏、正反證、權利與 PIT）為正式目標；Evidence Store 與 R6「資料層」是否同物＝**未定**。
+- **Evidence Store（R7 目標）**：完整證據母集（資料層保存完整歷史、evidence ID、來源、日期、缺漏、正反證、權利與 PIT）為正式目標；Evidence Store 與資料層是否同物＝**未定**。
 - 獨立 Preview 入口 `streamlit run app_ui2.py`；`app.py` 仍是舊入口、非 UI2 production cutover。資料路徑：`src/services/ui2/real_feed.py` → `real_canonical.py` → View Model → `src/ui2` → Streamlit。Real 不可回退 Fake 數值。
 
 ## 第三章｜New UI2 五頁
 
-共用導覽順序：**📊 市場 → 🎯 標的 → 💼 持有 → 👤 我的 → 🗂 資料與設定**（頁名依 R7 §2；舊稱「持股」「資料」即此二頁）。OneBrain 不新增第六個主頁。桌機固定左導覽、手機上方五格導航、明亮預設＋可選暗色、色票以 R7 §2 為唯一定義。手機 390×844 優先，兼顧 1280×900／1440×900；首屏極簡，明細可展開但不可丟證據。
+共用導覽順序：**📊 市場 → 🎯 標的 → 💼 持有 → 👤 我的 → 🗂 資料與設定**（頁名依 R7 §2）。OneBrain 不新增第六個主頁。桌機固定左導覽、手機上方五格導航、明亮預設＋可選暗色、色票以 R7 §2 為唯一定義。手機 390×844 優先，兼顧 1280×900／1440×900；首屏極簡，明細可展開但不可丟證據。
 
 **OneBrain 位置（現行）**：各投資頁主功能下方單一頁級分析，四投資頁統一頁底全寬唯一槽（8:4 版面適用時置於兩欄之後；客戶 [c7480644972](https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7480644972)「A2」取代 DEC-157 對 OneBrain 位置的規定）；先核心結論，再按需展開條件／反證／來源。版面受保護契約與實測仍須原 Gate；僅為規劃的項目**不能**當已接入顯示。
 
@@ -48,7 +44,7 @@ New UI2 目前不是完整正式投資系統，也不是自動下單系統。真
 
 台股加權指數／同源 20 根日 K：**K 棒色依 DEC-156——以當日開盤對收盤決定：收>開紅、收<開綠、收=開灰十字線；不以前收決定 K 色，前收漲跌幅另為獨立指標（取合法前收資料、獨立語意），不得與紅綠 K 混用；最近 20 根只取已驗證完整日 K，不足不補假棒、不補 0**；OHLC 自洽。其他次要項目：四格決策檢核、VIX、10Y 美債、利差、DXY、台灣 PMI、前夜美股、產業強弱／風險條。
 
-R6 補充目標：產業／資產類別前瞻、樂觀／基準／悲觀情境與提前風險、資金輪動。現行頁面呈現是否已含上述項目，須以 Active Contract §3 與實際 UI 為準；本規格不放行以此直接改 UI，版面變更須先過原 Active Contract／線框 Gate（草稿先行）。
+R7 目標：產業／資產類別前瞻、樂觀／基準／悲觀情境與提前風險、資金輪動。現行頁面呈現是否已含上述項目，須以 Active Contract §3 與實際 UI 為準；本規格不放行以此直接改 UI，版面變更須先過原 Active Contract／線框 Gate（草稿先行）。
 
 ### 3.2 🎯 標的
 兩模式：「市場精選」（產業機會、候選股、正式篩選條件）與「即時查一檔」（股票代號輸入後的公司基本面、估值、籌碼、趨勢／產業／市場環境）。現有查詢 P1 功能不等於行情 P2 已接線。
@@ -80,7 +76,7 @@ Sheet 目標：登入→授權→組合選擇→欄位／代碼／值驗證→`H
 
 嚴格分離 DataStatus、判斷 availability／result、capability（有無接線），不增加新的正式狀態列舉，不以 UI 字詞取代現行有效 `FieldVM`／DEC-124（資料語意五態 OK／Missing／Stale／Unavailable／Not Evaluated；「⬜ 尚未提供」＝capability 態，不是第六態）。
 - 過期：⚠ 過期 N 天；不確定：⚠ 可能已過期；缺：⬜ 資料未取得／資料未備；來源錯：🔴 來源目前不可用；未評估：⬜ 尚未評估；無結論：⬜ 無法判定；未接：⬜ 尚未提供。**皆為 v1.0 目標呈現詞**；實際新字樣先核 Active Contract 的 Copy Gate。
-- **R6 補充**：缺值／過期／衝突／未核權利／未接線／未評估須分列呈現；「衝突」「未核權利」若需新列舉須先過 DEC-124／FieldVM Gate＝**未定**。功能級降級 L0–L4 依 R7 §4，**不是**新增狀態列舉；「不適用」為說明及既有合法映射，PARTIAL／NV 為批次運行說明，不新增正式資料態（R7 §4；c7479382478）。
+- **R7 補充**：缺值／過期／衝突／未核權利／未接線／未評估須分列呈現；「衝突」「未核權利」若需新列舉須先過 DEC-124／FieldVM Gate＝**未定**。功能級降級 L0–L4 依 R7 §4，**不是**新增狀態列舉；「不適用」為說明及既有合法映射，PARTIAL／NV 為批次運行說明，不新增正式資料態（R7 §4；c7479382478）。
 - **Level 2**：所有原正式必要條件成立，才照既有規則得正式結論，並揭露日期來源。
 - **Level 1**：核心價格證據有效、輔助證據（例如廣度）不足時，Level 1 最多是有來源與缺口揭露的研究參考；**不得新增正式市場位階、正式第三狀態、動作或放寬 Risk Cap**。
 - **Level 0**：核心證據不足、過期／不可用，禁止投資結論。
@@ -97,7 +93,7 @@ Topic Lenses：**大盤、產業前瞻、持股健檢、反方風險**（股票�
 
 **頁底頁級分析與文字量（現行）**：先核心結論，再條件／反證／來源**按需**展開（取代舊「首屏 Text Budget＋證據預設展開」）；展開方式須原 Active Contract／線框 Gate。頁底摘要項數／句數僅為 R7 §6 呈現候選、非硬上限（原更嚴的適用文字契約保留）；**字數上限＝未定，不得擅填**。Active Contract §3 現行規範（📊🎯💼 無完整 evidence expander；👤 稽核入口預設收合；DEC-209 例外僅 🗂 Real 資料頁「各項明細」）不因本規格改變。完整 Digest 不刪；每短句可追溯 evidence-id→fact→rule/source/as_of/status。證據不足或 ground fail，維持規則式摘要或「無法判定」，AI 錯誤不導出安全。是否計入強制揭露 badge、計數字元口徑及欄位投影須既有 Contract／Copy Gate 明確落地，不自行裁定為已生效型別或驗收測試。
 
-**預計算＋完整快取失效鍵**：開頁零同步 LLM；成功的預計算輸出可在合法 Gate 後快取，鍵涵蓋 Digest／Coverage／evidence 的內容與狀態、source、as_of／有效日期、REAL/FAKE origin、schema、ruleset／risk_cap／system_action、contract、topic id／lens_def_version、model、prompt 版本；缺維度／unknown schema／invalid origin fail-closed；過期與新證據必失效。若 hash 排除抓取時間，**取用時仍重新判定 freshness／TTL**；None 必須獨立編碼。cache miss 只能顯示合約允許的非 AI 規則式摘要或無法判定，不可顯示過期 AI 充新。**跨頁共享（R6／R7）**：同案各頁共享經核准的證據與分析快取，依證據指紋，不因翻頁重複呼叫；新查詢標的無有效快取時先呈現確定性數據／圖表，OneBrain 由使用者手動點擊觸發，瀏覽／翻頁／跨頁跳轉／搜尋不自動呼叫（R7 §6）；按需觸發仍須原 caller／權利／額度 Gate。**不授權新 provider、API、離線排程或持久快取施工**。
+**預計算＋完整快取失效鍵**：開頁零同步 LLM；成功的預計算輸出可在合法 Gate 後快取，鍵涵蓋 Digest／Coverage／evidence 的內容與狀態、source、as_of／有效日期、REAL/FAKE origin、schema、ruleset／risk_cap／system_action、contract、topic id／lens_def_version、model、prompt 版本；缺維度／unknown schema／invalid origin fail-closed；過期與新證據必失效。若 hash 排除抓取時間，**取用時仍重新判定 freshness／TTL**；None 必須獨立編碼。cache miss 只能顯示合約允許的非 AI 規則式摘要或無法判定，不可顯示過期 AI 充新。**跨頁共享（R7）**：同案各頁共享經核准的證據與分析快取，依證據指紋，不因翻頁重複呼叫；新查詢標的無有效快取時先呈現確定性數據／圖表，OneBrain 由使用者手動點擊觸發，瀏覽／翻頁／跨頁跳轉／搜尋不自動呼叫（R7 §6）；按需觸發仍須原 caller／權利／額度 Gate。**不授權新 provider、API、離線排程或持久快取施工**。
 
 ## 第九章｜介面、Delta Strip、LINE
 
@@ -105,7 +101,7 @@ Topic Lenses：**大盤、產業前瞻、持股健檢、反方風險**（股票�
 
 Delta Strip 置 📊／💼 首屏，只有**當期與前次相同來源／口徑、授權／PIT、有效日期、新鮮度、可追溯且完整指定訊號**才可說「今日無重大訊號變更」（也不代表安全或維持昨日策略）。前次缺、發佈時點未證、回填、不一致或未完成時固定落入不可比較；**目標文案**「⬜ 暫無足夠資料比較今日變化」。不得把未有 compare pipeline 的 UI 顯示說成驗證 PASS。
 
-LINE **v1.0 只允許合成事件契約與設計**：動作切換／風控觸發／持股異常／資料斷線，需去重、冷卻、用戶同意／權限與失敗政策的設計；AI 自由文字不得單獨觸發。**R6 提醒分類（新設計項）**：一般觀察／機會／提前警戒／配置檢討／正式風控五類，含首次／最近核證／有效期／解除條件／去重。實際通知、帳號、事件 producer、Secrets、部署均 HOLD，須原授權。
+LINE **v1.0 只允許合成事件契約與設計**：動作切換／風控觸發／持股異常／資料斷線，需去重、冷卻、用戶同意／權限與失敗政策的設計；AI 自由文字不得單獨觸發。**提醒分類（新設計項）**：一般觀察／機會／提前警戒／配置檢討／正式風控五類，含首次／最近核證／有效期／解除條件／去重。實際通知、帳號、事件 producer、Secrets、部署均 HOLD，須原授權。
 
 ## 第十章｜v1.1（目標內、施工 Gate 全部 HOLD）
 
@@ -117,7 +113,7 @@ LINE **v1.0 只允許合成事件契約與設計**：動作切換／風控觸發
 
 ## 第十一章｜施工治理與派工規範
 
-每輪 GitHub Verification Gate：main SHA、Open／Draft PR head／base、CI（明確包含 Slow AppTest step；「五項」之確切構成以 `PROJECT_RULES.md` 第 10 節為準，現行 workflow 與其是否同步＝NV：未驗證）、reviews／threads、#1199 最新與有效 DEC／Contract。已 PASS 且同規格同 SHA 不重做；單檔單 writer，最小差額、非作者 QA，Ready／merge／deploy 另依原 Gate。現行派工為五線動態平行（單 writer）、整理後直接交付；Work 線已停派；派工與熔斷規則見 `PROJECT_RULES.md` 第 37 節。
+每輪 GitHub Verification Gate：main SHA、Open／Draft PR head／base、CI（明確包含 Slow AppTest step；FACT，`.github/workflows/pr-check.yml`：4 個 job＝`fast-checks`、`slow-tests`、`ui2-browser`（matrix streamlit 1.56.0／1.59.2）、`ui2-browser-gate`，共 5 個 check run；Merge Gate 本文＝`PROJECT_RULES.md` 第 10 節）、reviews／threads、#1199 最新與有效 DEC／Contract。已 PASS 且同規格同 SHA 不重做；單檔單 writer，最小差額、非作者 QA，Ready／merge／deploy 另依原 Gate。現行派工為五線動態平行（單 writer）、整理後直接交付（見 `PROJECT_RULES.md` 第 36.6 節）；派工、複驗與熔斷規則見第 37 節。
 
 **三案**：僅真有合法解法選擇才列三案（每案 2–3 行：優點／缺點／風險），三案均符合最新 DEC／缺值紅線，取最小且可回退者；固定 Must-Fix、docs-only、差額 QA 不硬湊三案，不自增 Gate。
 

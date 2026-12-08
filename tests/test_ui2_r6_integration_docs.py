@@ -40,7 +40,6 @@ def test_active_contract_current_headings_preserved():
 
 def test_annotated_docs_carry_r6_marker_and_keep_original():
     marked = {
-        "UI2_ONEBRAIN_FULL_PRODUCT_SPEC_V1_0_2026-11-23.md": "R6 對映",
         "UI2_ONEBRAIN_V1_0_ACTIVE_PRESENTATION_CONTRACT_DELTA_2026-11-24.md": "R6 讀法",
         "ONEBRAIN_GLOBAL_REVIEW_PLAIN_LANGUAGE_BLUEPRINT_2026-11-06.md": "R6 歷史標註",
         "PRESENTATION_CONTRACT_vNext_2026-10-29.md": "R6 位置取代註記",
@@ -91,3 +90,28 @@ def test_annotated_docs_note_itself_says_no_gate_release():
 def test_dec236_is_formally_cited_not_draft():
     for p in _V.glob("*.md"):
         assert "G1 起草中" not in p.read_text(encoding="utf-8"), p.name
+
+
+# ── W-PROD-SPEC：V1.0 產品規格書改為現行全文後的專屬語意守衛（取代原 "R6 對映" 標記）──────────
+_SPEC_V10 = "UI2_ONEBRAIN_FULL_PRODUCT_SPEC_V1_0_2026-11-23.md"
+_SPEC_V10_MUST = ("不放行任何 Gate", "不宣稱 UI 已變更", "NEWUI2_CURRENT_TARGET_R7",
+                  "APPROVED PRODUCT SPECIFICATION", "未定")
+_SPEC_V10_MUST_NOT = ("## R6 對映", "~~", "逐字存", "HANDOFF_HOT1")
+
+
+def _spec_v10_violations(t: str) -> list[str]:
+    bad = [f"缺：{m}" for m in _SPEC_V10_MUST if m not in t]
+    bad += [f"不得含：{m}" for m in _SPEC_V10_MUST_NOT if m in t]
+    return bad
+
+
+def test_onebrain_full_spec_current_obligations():
+    assert _spec_v10_violations(_t(_SPEC_V10)) == []
+
+
+def test_onebrain_full_spec_guard_has_teeth_negative_controls():
+    t = _t(_SPEC_V10)
+    for m in _SPEC_V10_MUST:                       # 逐一移除必含句 → 必紅
+        assert _spec_v10_violations(t.replace(m, "")), m
+    for m in _SPEC_V10_MUST_NOT:                   # 逐一注入不得含字樣 → 必紅
+        assert _spec_v10_violations(t + "\n" + m), m
