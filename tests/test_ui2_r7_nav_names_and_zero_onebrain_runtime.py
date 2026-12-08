@@ -469,11 +469,17 @@ def test_R7第6節_瀏覽翻頁跨頁搜尋全程網路層與五入口皆零呼�
     _run_r7_s6_flow(world, counter, netprobe)
 
 
+_OLD8_LABELS = {          # 原 8 層：路由 → 該層記錄事件的前綴（R2：舊負控改為斷言「該層自己」的事件，否則被更底層順手攔到就不會轉紅）
+    "requests": "requests→", "urlopen": "urlopen→", "http.client": "http.client→", "getaddrinfo": "getaddrinfo→",
+    "Session.send": "Session.send→", "HTTPAdapter.send": "HTTPAdapter.send→", "urllib3.urlopen": "urllib3.urlopen→",
+    "urllib3.connect": "urllib3.connect→",
+}
 _GAP5_LABELS = {          # 路由 → 該新層記錄事件的前綴
     "PoolManager.urlopen": "PoolManager.urlopen→", "urllib3.https.connect": "urllib3.https.connect→",
     "OpenerDirector.open": "OpenerDirector.open→", "socket.connect": "socket.connect→", "socket.connect_ex": "socket.connect_ex→",
     "gethostbyname": "gethostbyname→", "gethostbyname_ex": "gethostbyname_ex→",
 }
+_LAYER_LABELS = {**_OLD8_LABELS, **_GAP5_LABELS}      # 15 層（「五入口_post_gemini」是入口計數路由，不屬網路層）
 _AI_HOST = "api.anthropic.com"
 
 
@@ -576,8 +582,8 @@ def test_負控_自動AI呼叫掛進頁面切換流程網路層與入口計數�
     assert netprobe.total + counter.n >= 1, "注入沒被偵測（負控空轉）"
     with pytest.raises(AssertionError):
         assert_zero_net(netprobe, counter, "負控")
-    if route in _GAP5_LABELS:                     # 新層：必須是**該層自己**記到事件（不是被別的層順手攔到）
-        assert any(e.startswith(_GAP5_LABELS[route]) for e in netprobe.events), (route, netprobe.events)
+    if route in _LAYER_LABELS:                    # 必須是**該層自己**記到事件（不是被更底層／別的層順手攔到）：每層各自有偵測力
+        assert any(e.startswith(_LAYER_LABELS[route]) for e in netprobe.events), (route, netprobe.events)
 
 
 @pytest.mark.parametrize("預載", [False, True], ids=["未預載SDK", "已預載SDK"])
