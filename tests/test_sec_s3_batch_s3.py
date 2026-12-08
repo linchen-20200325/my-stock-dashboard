@@ -32,7 +32,7 @@ import pytest
 
 from shared import secret_scrub as SSC
 from shared.secret_scrub import MASK, scrub_prose_secrets, scrub_secrets
-from tests._git_tracked import REPO_MIN_TRACKED, tracked_paths
+from tests._git_tracked import REPO_MIN_TRACKED, only_tracked
 from tests.test_sec_s3_0928 import _is_masking_of, _mutant, _secret_corpus, _ui_corpus
 
 _ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -532,10 +532,19 @@ _SCAN_EXCLUDED: dict[str, str] = {}
 
 
 def _tracked_md_all() -> frozenset:
-    """索引中全部追蹤的 `.md` 相對路徑（⛔ 不呼叫 git：`tests/test_zz_test_portability` 禁止；讀索引檔）。"""
-    tracked = tracked_paths(_ROOT)
-    assert tracked is not None and len(tracked) >= REPO_MIN_TRACKED, "讀不到 git 追蹤清單或語料空轉"
+    """索引中全部追蹤的 `.md` 相對路徑（⛔ 不呼叫 git：`tests/test_zz_test_portability` 禁止；讀索引檔）。
+
+    經 `_git_tracked.tracked_paths`（模組屬性，測試可 monkeypatch）；讀不到 → `IndexUnavailable`（不退回檔案系統掃描）。
+    """
+    from tests import _git_tracked
+    tracked = _git_tracked.tracked_paths(_ROOT)
+    if tracked is None:
+        raise _git_tracked.IndexUnavailable(f"{_ROOT}：讀不到 git 追蹤清單")
     return frozenset(t for t in tracked if t.endswith(".md"))
+
+
+def _scan_candidates() -> list:
+    return [_ROOT / r for r in sorted(_tracked_md_all() - set(_SCAN_EXCLUDED))]
 
 
 def _scan_gap(scanned_rel, tracked_md, excluded) -> list:
@@ -546,13 +555,14 @@ def _scan_gap(scanned_rel, tracked_md, excluded) -> list:
 @functools.lru_cache(maxsize=1)
 def _tracked_md_files() -> tuple:
     """追蹤的全部 `.md`（索引檔列出，扣 `_SCAN_EXCLUDED`）。未追蹤檔不混入（SEC-r26：本機與 CI 須同結果）。"""
-    return tuple(_ROOT / r for r in sorted(_tracked_md_all() - set(_SCAN_EXCLUDED)))
+    return tuple(only_tracked(_ROOT, _scan_candidates(), min_tracked=REPO_MIN_TRACKED, min_kept=15))
 
 
 @functools.lru_cache(maxsize=1)
 def _tracked_md_lines() -> tuple[str, ...]:
     out: list[str] = []
-    for p in _tracked_md_files():
+    #: SEC-r26 結構守衛要求語料函式自己經過 `only_tracked` 並帶規模下限（索引讀空／過小 ⇒ 失敗，不空轉）。
+    for p in only_tracked(_ROOT, _scan_candidates(), min_tracked=REPO_MIN_TRACKED, min_kept=15):
         out.extend(p.read_text(encoding="utf-8", errors="replace").split("\n\n"))
     return tuple(out)
 
