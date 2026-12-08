@@ -29,7 +29,7 @@
 
 ### 0.2 價格第二來源備援
 
-`src/data/stock/picker_fetcher.py` 的 `fetch_stock_history_1y(ticker)`：先走 Yahoo（`.TW`／`.TWO` 雙後綴），全敗時降級用 FinMind `TaiwanStockPrice` 作第二來源（取數經 `src/data/core/data_loader.py` 的 `_fetch_finmind_price_raw`，屬 L1→L1 同層；結果 `attrs["source"]` 標註為 `yahoo-fallback`）。備援也失敗時印出錯誤並回空，不捏造。
+`src/data/stock/picker_fetcher.py` 的 `fetch_stock_history_1y(ticker)`：先走 Yahoo（`.TW`／`.TWO` 雙後綴），全敗時降級用 FinMind `TaiwanStockPrice` 作第二來源（取數經 `src/data/core/data_loader.py` 的 `_fetch_finmind_price_raw`，屬 L1→L1 同層；結果 `attrs["source"]` 形如 `FinMind:TaiwanStockPrice:{ticker}(yahoo-fallback)`）。備援也失敗時印出錯誤並回空，不捏造。
 
 ### 0.3 FinMind／TWSE URL 集中
 
@@ -46,7 +46,14 @@ FinMind 與 TWSE BFI82U 的 URL 一律由 `src/config/config.py` 的 `FINMIND_AP
 | ETF σ | `src/compute/etf/etf_helpers.py` `calc_sigma_metrics` |
 | 趨勢分類 | `src/ui/tabs/tab_helpers.py` `classify_trend_4tier` |
 | UI 容器 | `src/ui/render/tab_sections.py` `box_wrapper_open`／`border_left_banner` |
-| 健康評分對帳 | `src/compute/health/health_reconcile.py` `reconcile_health_score`（`src/compute/macro/macro_helpers.py` 的 `calc_traffic_light` 內呼叫） |
+| 健康評分對帳 | `src/compute/health/health_reconcile.py` `reconcile_health_score`（health 版；非 `src/compute/risk/reconcile.py` 同名函式；由 `src/compute/macro/macro_helpers.py` 的 `calc_traffic_light` 內呼叫） |
+| 信號閾值 | `shared/signal_thresholds.py` |
+| 財報體檢門檻 | `shared/financial_health_thresholds.py`（`FH_*`） |
+| RS 評分 | `src/compute/scoring/scoring_engine.py` `calc_rs_score`／`rs_slope` |
+| 紅綠燈色 | `shared/colors.py` `TRAFFIC_{GREEN,YELLOW,ORANGE,RED}` |
+| 圖表生成 | `src/ui/render/chart_plotter.py` `plot_*` |
+| TTL | `shared/ttls.py` `TTL_*` |
+| 資料源登錄 | `src/data/core/data_registry.py`；PMI 來源見 `macro_core.PMI_SOURCE_REGISTRY` |
 
 ### 0.5 分層違憲清單
 
@@ -56,7 +63,7 @@ FinMind 與 TWSE BFI82U 的 URL 一律由 `src/config/config.py` 的 `FINMIND_AP
 
 > 本節只敘述現況，不另立規則；畫面規格見 `SPEC.md` §16–§20（SPEC 內「落地檔案與分層見 ARCHITECTURE.md §0.13」即指本節）。分層以 `PROJECT_RULES.md` 41·8.2 為準。
 
-**這是什麼**：`src/ui/views/` 是 IA v2 戰情室的 View 層，現行分層屬 L5（UI Tabs），與 `tabs/`、`etf/`、`pages/` 同層（`tests/test_c3_layering_guard.py` 的 `_PATH_LAYERS` 以具名前綴 `("src/ui/views/", L5)` 登記）。目前共 15 個檔：
+**這是什麼**：`src/ui/views/` 是 IA v2 戰情室的 View 層，現行分層屬 L5（UI Tabs），與 `tabs/`、`etf/`、`pages/` 同層（`tests/test_c3_layering_guard.py` 的 `_PATH_LAYERS` 以具名前綴 `("src/ui/views/", L5)` 登記）。檔案如下（檔數不寫死，以 `src/ui/views/` 現場為準；`__init__.py` 與各 `page_*.py`／`shell_nav*.py`／輔助模組皆列於下表）：
 
 | 檔 | 內容 |
 |---|---|
@@ -83,7 +90,10 @@ FinMind 與 TWSE BFI82U 的 URL 一律由 `src/config/config.py` 的 `FINMIND_AP
 4. `st.chat_input` 在 `page_why.py`（key `p05v_qa_input`）與 `src/ui/tabs/tab_ai_chat.py` 各有一支；兩支是否會同頁同時渲染未實測（NV：未驗證）。
 5. `_ui_kit.render_cards()` 路徑沒有渲染邊界，殘餘風險未窮舉實測；`page_today.py` 已不呼叫它，其餘頁是否仍呼叫未驗證（NV：未驗證，`grep render_cards` 於 `page_{find,inspect,hold,why}.py` 無呼叫命中）。
 6. `requirements.txt` 宣告 `streamlit>=1.56.0,<1.60.0`，cap 之內的版本行為未逐版驗證（NV：未驗證）。
-7. F-5 `MarketDataFacade`：全 repo 的程式與規則文件現場均無此名（僅出現在本檔歷史段落）；它是否仍為待辦義務待 AI2 裁示（NV：未驗證）。
+7. `shared/fetch_monitor.py` 未匯出狀態常數，`page_why.py`（`STATUS_NEVER_RUN`／`STATUS_FAILED` 等）重抄三個 L0 狀態字面值＝第二真相源；守衛 `tests/test_p05_why_view.py::TestStatusLiteralsMatchL0` 掃 L0 原始碼，漂移即紅燈（現場 FACT，D1 QA 查證）。L0 匯出常數後應改 import。
+8. `page_hold` 不將結果存 `st.session_state`（測試禁止 session 下標寫入），故每次 rerun 重跑整段編排，網路層由 L1 `@st.cache_data` 擋住、逐檔純運算重算；為已知代價，實際延遲未量測（NV：未驗證）。
+9. 各頁 `live` 態的取數行為是否已於真實部署逐頁與舊分頁比對＝未驗證（NV：未驗證；舊稿僅在無外網沙箱以替身驗過）。
+10. F-5 `MarketDataFacade`：候選（未授權），非失效亦非客戶裁示 → BACKLOG `ARCH-F5-MARKETDATAFACADE`（B1 登記；#1487 合併前該 ID 須已在 main）。
 
 ---
 ## 目錄
@@ -489,7 +499,7 @@ bear（空頭）  15%     10%     15%     15%     25%     20%
 
 | 節點 | 輸入型別 | 輸出型別 | 備註 |
 |------|---------|---------|------|
-| `StockDataLoader.get_combined_data()` | `str`（代號）, `int`（天數） | `tuple(df, name, err)`（df 含法人／融資欄） | Yahoo 還原價→FinMind；法人 FinMind→TWSE T86／TPEx 備援 |
+| `StockDataLoader.get_combined_data()` | `str`（代號）, `int`（天數） | `tuple(df, err, stock_name)`（df 含法人／融資欄；與 §4.1 一致） | Yahoo 還原價→FinMind；法人 FinMind→TWSE T86／TPEx 備援 |
 | `score_single_stock()`（多檔比較流程） | `DataFrame`, `stock_id`, `stock_name`, `**kwargs` | `dict`（各因子分數） | 多檔比較／問答使用；個股頁改用 `calc_health_score` 等 |
 | `market_regime()`（經 `get_market_assessment()`） | 指數收盤／MA60／MA120／外資淨買／廣度／量／M1B-M2 gap | `dict`（regime[bull/neutral/bear]＋score/max_score/signals/label） | 合併後由 `market_assessment_apply.py` 寫入 `session_state['mkt_info']` |
 | `build_structured_summary_prompt()` | `subject_title`, `sections: list[dict]`, `news_text`, `overall_question` | `str`（完整 Prompt） | `src/services/ai_structured_summary.py` |
@@ -559,7 +569,7 @@ ETF 組合子頁（render_etf_portfolio）額外流程：
        └─ （組合 AI 見獨立「🧬 AI」子頁 `etf_tab_ai.render_etf_ai()`；本頁寫入 `etf_portfolio_data` 供其讀取）
 ```
 
-ETF 回測分頁已刪除；前進式驗證屬 `src/compute/screener/forward_test.py` ＋ `src/services/forward_test_service.py`，見 ARCHITECTURE 前言。
+前進式驗證屬 `src/compute/screener/forward_test.py` ＋ `src/services/forward_test_service.py`（見本檔前言）。
 
 ---
 
@@ -741,17 +751,17 @@ ETF 回測分頁已刪除；前進式驗證屬 `src/compute/screener/forward_tes
 
 **處置**：
 - **AI 收斂**：組合 AI 只保留 `etf_tab_ai.py`（戰情研判報告 + 自由提問 + 主動 ETF 弱勢度整合，功能最完整）。`etf_portfolio_data` session_state 由 `etf_tab_portfolio` 寫入，讀者為 `etf_tab_ai`、`health_inspector`、`macro_registry_patch`、`data_registry_scanner`；組合層不再於末尾呼叫統一 AI 元件。
-- **配息收斂**：`grape_ladder._render_evaluate_subtab()` 已刪；葡萄串主視圖（`_render_propose_subtab`）：已載入組合時評估持股的月月領覆蓋；未載入時 fallback「💡 從高股息 10 檔自動挑選最佳組合」（`_render_curated_recommendation`）。持股的 12 月配息分布仍以 `etf_tab_portfolio`「💰 配息日曆 × 年度現金流預估」為唯一入口。
+- **配息收斂**：葡萄串主視圖（`_render_propose_subtab`）：已載入組合時評估持股的月月領覆蓋；未載入時 fallback「💡 從高股息 10 檔自動挑選最佳組合」（`_render_curated_recommendation`）。持股的 12 月配息分布仍以 `etf_tab_portfolio`「💰 配息日曆 × 年度現金流預估」為唯一入口。
 
 **單一入口原則**：
-| 層級 / 功能 | 唯一入口 | 重複功能（已刪） |
+| 層級 / 功能 | 唯一入口 | 不得重複實作的功能 |
 |-------------|----------|------------------|
 | 單檔 ETF AI 評斷 | `etf_tab_single`（`build_structured_summary_prompt` + `gemini_fn` 白話總結） | — |
 | 組合 AI 評斷 | `etf_tab_ai.py`（戰情報告 + 自由提問） | —（`etf_tab_portfolio` 不再重複渲染 AI） |
-| 自家持股 12 月配息 | `etf_tab_portfolio` 配息日曆 | `grape_ladder._render_evaluate_subtab`（已刪除） |
+| 自家持股 12 月配息 | `etf_tab_portfolio` 配息日曆 | `grape_ladder` 不另做持股配息評估 |
 | 從零挑選月配組合 | `grape_ladder._render_propose_subtab` | — |
 
-> **不抓融資維持率**：Streamlit Cloud 非台灣 IP，經代理仍常 8s+ 失敗，且 v4 引擎 `is_margin_danger` 分支貢獻有限；現行只抓融資餘額（`fetch_margin_balance`）。
+> **不抓融資維持率**：Streamlit Cloud 非台灣 IP，經代理仍常 8s+ 失敗，現行只抓融資餘額（`fetch_margin_balance`）。
 
 ---
 
@@ -1030,7 +1040,7 @@ tab_stock.py / tab_macro.py / stock_sections/* / stock_grp_sections/*  (module-l
 **位置**：`src/ui/render/ui_widgets.py`；呼叫端：`src/ui/tabs/macro/section_mid.py`（五維點火條件列）。
 
 **設計理念**：
-- 命名去 underscore prefix（`_cond_badge` → `cond_badge`）成 public API，與 `ui_widgets` 其他函式（`explain_box` / `traffic_light` / `kpi` / `signal_box` ...）並列。
+- `cond_badge` 為 public API（無 underscore prefix），與 `ui_widgets` 其他函式（`explain_box` / `traffic_light` / `kpi` / `signal_box` ...）並列。
 - 配色語意：`True` → `TRAFFIC_GREEN`（達成）；`False` → `#484f58` 灰（未達成）。利用 `f'{c}22'` 的 hex `+22` alpha 製造背景淡色 + 邊框 / 文字深色的對比。
 - 真值判斷：直接用 Python `if ok else`，0 / None / '' 自動視為 False（與呼叫端 `_ring1_pass`、`_cA`-`_cG` 等 boolean / int / None 變數混用相容）。
 
