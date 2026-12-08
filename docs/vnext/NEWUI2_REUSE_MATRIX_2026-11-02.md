@@ -1,13 +1,13 @@
 # New UI2 Reuse Matrix（KEEP AS-IS／WRAP／PORT／REIMPLEMENT／RETIRE LATER／DO NOT TOUCH）
 
-> 📌 **DEC-128 補註（2026-11-03；補充、非取代；本檔分類全部仍有效）**：矩陣中的 L0～L6 是**程式分層**（`CLAUDE.md` §8.2），與 presentation 的 L1／L2／L3 無關，勿混讀。DEC-128 新增的 projection 邊界（Human UI VM ≠ Decision Digest）**不改任何 KEEP／WRAP／PORT 分類**：「從 Human UI 移除 L2／L3」只改 views 的 render policy（`src/ui2/views/_page.py::render_sections` 等 presentation 檔，屬 REIMPLEMENT 範圍），**不碰** `PageVM`／`PageContext.sections` 內容、`real_canonical`、`real_feed`、`scenarios`、`shared/ui2_contract`。見 `docs/vnext/NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md` §8。
+> **DEC-128 補註**（補充；本檔分類全部仍有效）：矩陣中的 L0～L6 是**程式分層**（`PROJECT_RULES.md` 第 41 節 8.2），與 presentation 的 L1／L2／L3 無關，勿混讀。DEC-128 新增的 projection 邊界（Human UI VM ≠ Decision Digest）**不改任何 KEEP／WRAP／PORT 分類**：「從 Human UI 移除 L2／L3」只改 views 的 render policy（`src/ui2/views/_page.py::render_sections` 等 presentation 檔，屬 REIMPLEMENT 範圍），**不碰** `PageVM`／`PageContext.sections` 內容、`real_canonical`、`real_feed`、`scenarios`、`shared/ui2_contract`。見 `docs/vnext/NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md` §8。
 
-- **狀態**：**隨 Architecture Gate 經客戶裁示 Q1～Q4 整體核准（2026-11-02；逐字見 DEC-123），待 #997 獨立稽核＋合併後凍結**；客戶未逐列裁示本矩陣（INFERENCE：隨整體核准）。（2026-11-02 客戶裁示 Q1～Q4 後更新；有意識的更新，不是漏刪；決策者 客戶（DEC-123 裁示）；原文刪除線保留）<br>原文：~~**Architecture Gate 草案，待客戶裁示**（隨 `docs/vnext/NEWUI2_ARCHITECTURE_GATE_2026-11-02.md` 一併送審；客戶 (5)-13「reuse matrix frozen」前 ⛔ 據以施工）。~~
+- **狀態**：隨 Architecture Gate 經客戶裁示 Q1～Q4 整體核准（2026-11-02；逐字見 DEC-123）；客戶未逐列裁示本矩陣（INFERENCE：隨整體核准）。獨立第二組稽核追蹤＝BACKLOG `NUI2-ARCH-SECOND-AUDIT`。
 - **日期**：2026-11-02　**基準**：工作樹＝PR #996 head `139e315b`（調查 invC 讀此 SHA；撰寫組 2026-11-02 `git fetch` 實查 `origin/main`＝`c1e10a62`，HEAD 比 main 多 1 個 docs commit）。以當下 `git fetch` 為準（DEC-118）。
 - **決策來源**：客戶 2026-11-02 裁示 (5)-6「必須實查 repo 後分類：KEEP AS-IS／WRAP／PORT／REIMPLEMENT／RETIRE LATER／DO NOT TOUCH」（逐字見 `docs/DECISIONS.md` DEC-123）。
 - **底稿**：調查 C（invC，2026-11-02，**單組唯讀**）：自寫 AST 掃描 433 個 .py（shared／src／scripts）抽 streamlit import、`session_state` 字面、`st.<UI>` 呼叫、I/O import、層間 import；對 `src/ui/views/*.py` 逐函式分「不直接引用 `st`／引用 `st`／引用 `st.session_state`」；計算每個 L1/L2/L3 模組的 importer 層；逐檔讀碼確認關鍵宣稱。
 - **標記**：**FACT**＝invC 讀碼／grep／AST 實查；**INFERENCE**＝推論。
-- ⚠️ **揭露（`CLAUDE.md` §-2 規則 6）**：**單組產出，未經第二組獨立驗證**。importer 集合以具名模組路徑比對；經套件 barrel／`__getattr__` 轉發的 import 歸到套件層 ⇒「只被 Old UI 用」「0 consumer」**非窮舉**。tests 分類為 regex 啟發式，數字是量級。全稱句一律附驗證方式或標「未窮舉」。
+- ⚠️ **揭露（`PROJECT_RULES.md` 第 37.3 節 規則 6）**：**單組產出，未經第二組獨立驗證**。importer 集合以具名模組路徑比對；經套件 barrel／`__getattr__` 轉發的 import 歸到套件層 ⇒「只被 Old UI 用」「0 consumer」**非窮舉**。tests 分類為 regex 啟發式，數字是量級。全稱句一律附驗證方式或標「未窮舉」。
 - ⚠️「pure（不直接引用 `st`）」≠「無 I/O」：views 的 `load_*` 函式不碰 `st` 但會呼叫 L3 取數。
 
 ---
@@ -33,11 +33,11 @@
 | L0-2 | 狀態／新鮮度／出處：`ui_state`（10 態 `UI_STATE_META`）、`staleness`、`data_freshness`、`trading_days`、`dated_value`、`price_asof_label`、`macro_provenance`、`holdings_data_short`、`vix_validity`、`asset_currency_gate`、`inst_net`、`na_drop_log` | **KEEP AS-IS**；UI2 經 VM 組 field-level freshness | Freeze §5.2 十態保留不改符號、四態是語意層；§9.5 freshness 只讀既有 SSOT | `holdings_data_short` 為 UI（`page_hold`）與 LINE（`holdings_digest_message`、`dividend_station_service`）共用「資料不足」判定（grep 4 檔） | FACT |
 | L0-3 | Decision Digest 契約：`decision_digest`、`decision_digest_rules`（`RULE_ID_ALLOWLIST` 6 id）、`decision_digest_grounding`（G1～G6）、`decision_digest_terms`、`decision_digest_validator`、`strategy_class_schema` | **KEEP AS-IS**（Stage F 才擴 `SCHEMA_VERSION`） | rule id 只能用既有 6 個；candidates／industries 段缺＝Stage F 契約工作，不是 UI2 工作 | Freeze §12.1、§14.4 | FACT |
 | L0-4 | 文案／顯示 SSOT：`compliance_copy`、`edu_tokens`、`etf_ui_labels`、`industry_codes`、`inst_labels`、`market_conclusion`、`colors`、`etf_codes`、`roc_calendar`、`sheet_id`、`secret_scrub`、`secret_md` | **KEEP AS-IS**（UI2 直接 import） | 純字串／純函式；`secret_scrub` 為 Freeze §12.2 強制前置 | 讀碼 | FACT（`colors` 由 UI2 token 層 WRAP＝INFERENCE） |
-| L0-5 | `ia_nav4.py`（四頁 id／`PAGE4_LABELS`） | **KEEP AS-IS** | 四頁 IA SSOT（DEC-092／097；客戶 (5)-7） | ⚠️ `PAGE4_TO_VIEW` 指向 `ia_nav` legacy view id ⇒ UI2 路由需新映射（additive） | FACT |
+| L0-5 | `ia_nav4.py`（四頁 id／`PAGE4_LABELS`） | **KEEP AS-IS** | Legacy 四頁 IA SSOT（DEC-092／097；客戶 (5)-7；New UI2 五頁頁名見 `shared/ui2_contract/pages.py`） | ⚠️ `PAGE4_TO_VIEW` 指向 `ia_nav` legacy view id ⇒ UI2 路由需新映射（additive） | FACT |
 | L0-6 | `ia_nav.py`（五頁／六向 `NAV_TREE`） | **RETIRE LATER** | 只服務 legacy D2 殼與五頁 view；`?legacy=1` rollback 仍依賴 | `app._nav4_resolve_legacy` 註解 | FACT |
 | L0-7 | 計算 helper：`macro_compute`、`stats_helpers`、`calc_helpers`、`mk_test`、`macro_card`、`pcr_scale`、`margin_schema`、`tpex_schema`、`schemas`（pandera）、`parse_helpers`、`stock_buckets`、`sector_heatmap`、`global_lead_markets`、`lamp_direction_thresholds`、`macro_calibration`、`fred_series`、`etf_universe`、`finmind_subject_aliases`、`data_categories`、`http_diag`、`fetch_monitor`、`fail_cooldown`、`oauth_*_policy`、`dividend_frequency` | **KEEP AS-IS** | 上游 SSOT，UI2 不直接需要或只讀常數 | 讀碼 | FACT |
 | L0-8 | `app_cache.py`、`cache_layer.py`（pickle 跨 session 快取） | **DO NOT TOUCH** | 為 `app.py`／舊流程服務的 L0 I/O helper；UI2 ⛔ 自建第二套快取（v3 §01「嚴禁 UI 層私自存放」） | 讀碼 | FACT（用途）／INFERENCE（UI2 不需） |
-| L0-9 | `src/config/config.py`（EX-L0-1）、`data_config.py`、`stock_names.py`（V-L0-NAME-1） | **KEEP AS-IS** | EX-L0-1 合規；V-L0-NAME-1 屬既有待修、UI2 不觸發 | `CLAUDE.md` §8.2.A | FACT |
+| L0-9 | `src/config/config.py`（EX-L0-1）、`data_config.py`、`stock_names.py`（V-L0-NAME-1） | **KEEP AS-IS** | EX-L0-1 合規；V-L0-NAME-1 屬既有待修、UI2 不觸發 | `PROJECT_RULES.md` 第 41 節 8.2.A | FACT |
 | L0-10 | `src/config/persona.py`（「股海老船長」AI 語氣） | **DO NOT TOUCH** | 只屬舊 AI 出口語氣；OneBrain（Stage G）另定 provider／vocab Gate | 讀碼 | FACT／INFERENCE |
 
 ## §2 L1 — `src/data/**`（59 檔）
@@ -48,7 +48,7 @@
 |---|---|---|---|---|---|
 | L1-1 | source adapters：`macro/macro_core`、`tw_macro`、`cbc_ef15m01`、`macro_snapshot`、`macro_cache_reader`、`stock/*_fetcher`（yield_pe／dividend／monthly_revenue／quarterly_financials／fundamentals_snapshot_loader／twse_holiday／market_close／mops_bulk／picker）、`core/data_loader`、`data_loader_inst_fetchers`、`financial_statements_fetcher`、`finmind_client`、`daily/daily_data_fetchers`、`etf/etf_fetch`、`sector_flow/reader`、`risk_cap/history`、`macro_fwd_test_store`、`portfolio/forward_test_store` | **KEEP AS-IS** | 客戶 (5)-6 優先保留 canonical data／source adapters | 已有 L3 consumer（importer 掃描） | FACT |
 | L1-2 | `proxy/proxy_helper`、`yf_proxy`、`nas_server` | **KEEP AS-IS** | infra | `nas_server` 跑在 NAS（repo 內 0 importer） | FACT |
-| L1-3 | `core/data_registry`、`core/provenance` | **KEEP AS-IS** | 來源註冊 SSOT（`CLAUDE.md` §2.1） | `provenance.prov_log` 被 Old UI 直呼 4 處 | FACT |
+| L1-3 | `core/data_registry`、`core/provenance` | **KEEP AS-IS** | 來源註冊 SSOT（`PROJECT_RULES.md` 資料來源 SSOT 規則） | `provenance.prov_log` 被 Old UI 直呼 4 處 | FACT |
 | L1-4 | `portfolio/gsheet_portfolio`、`oauth_state`、`oauth_nonce_store`（EX-OAUTH-1） | **WRAP**（只經 `holdings_service`／`me_account_service`／`portfolio_binding_service`） | 讀 `st.session_state` token；UI2 shell 需同等 OAuth bootstrap，但不改 OAuth | `app.py` 開機段直呼 `handle_oauth_callback`／`maybe_silent_reauth`／`sync_silent_marker`／`restore_sheet_binding_from_query` | FACT |
 | L1-5 | `portfolio/gsheet_sa_reader`（Service Account，headless） | **KEEP AS-IS** | 未來 headless Digest 讀持股的唯一既有路徑 | 只被 `scripts/push_holdings_daily.py` 用 | FACT／INFERENCE |
 | L1-6 | `portfolio/strategy_class_reader` | **KEEP AS-IS** | AB-4r 為 Digest 預備 | 0 consumer（非窮舉） | FACT |
@@ -81,7 +81,7 @@
 | S3 | `dividend_station_service` | — | **WRAP**（只取規則輸出：`get_station_rows`／`build_station_digest`／`build_switch_advice`／`get_station_macro`／`get_switch_in_candidates`） | headless 可跑（LINE cron 直接用）。⚠️ `build_ai_summary`／`build_summary_prompt`（Gemini）⛔ 給 UI2（Freeze §15.6） | FACT |
 | S4 | `holdings_service.get_holdings` | — | **WRAP** | 唯讀、無 `st.*`；經 `gsheet_portfolio` 間接依賴 OAuth session | FACT |
 | S5 | `valuation_service` | — | **WRAP** | `get_pe_name_maps`／`get_stock_dividends`；Freeze §10 Current 估值來源 | FACT |
-| S6 | `market_twii_view_service` | — | **KEEP AS-IS** | 已是 view-shaped 薄讀取層（`TwiiTrendView`）；UI2 feed 的先例。📌 **2026-11-03 已由 `src/services/ui2/real_feed.py` 使用**（`get_twii_trend_view(1)`，NUI2-REAL-FEED A 批；service 本身未改） | FACT |
+| S6 | `market_twii_view_service` | — | **KEEP AS-IS** | 已是 view-shaped 薄讀取層（`TwiiTrendView`）；UI2 feed 的先例。**2026-11-03 已由 `src/services/ui2/real_feed.py` 使用**（`get_twii_trend_view(1)`，NUI2-REAL-FEED A 批；service 本身未改） | FACT |
 | S7 | `target_industry_service`、`trading_calendar_service`、`calibration_status_service` | — | **KEEP AS-IS** | 薄、唯讀、無 session | FACT |
 | S8 | `stock_chips_service`、`portfolio_deep_service`、`sector_heatmap_service`、`stock_grp_service`、`health_history_service` | — | **WRAP** | 唯讀 L3；`portfolio_deep_service` 檔頭明文不寫 session | FACT |
 | S9 | `sector_flow_service` | —（參數由 L5 從 session 取） | **WRAP** | etf tickers／sheet_id「由 L5 從 session_state 取」傳入 ⇒ feed 負責取值 | FACT |
@@ -98,7 +98,7 @@
 | S20 | `jingqi_calc`、`macro_trio_orchestrator`、`macro_registry_patch`、`data_registry_scanner` | **R＋W**（`jingqi_info`／`m1b_m2_info`／`bias_info`／`macro_info`／`data_registry`） | 同 S17（`macro_registry_patch` 只被 Old UI 用 → RETIRE LATER 候選） | grep 實查各自寫入 key | FACT |
 | S21 | `macro_refresh_service.refresh_macro_now` | R＋W（整條鏈寫 session） | **WRAP（＝UI2 主 Update CTA 唯一入口）** | 已證可 headless：`risk_cap_history_service.run_headless_refresh`＋workflow `risk_cap_history_poc.yml` | FACT |
 | S22 | `section_inputs.load_section_inputs(session)` | R（參數） | **KEEP AS-IS** | 收 dict 參數、不 import streamlit；現行「session → 結構化輸入」唯一 adapter | FACT |
-| S23 | `allocation_service`（`get_allocation`、`get_macro_regime`、`register_cap`、`apply_vix_veto`、`apply_ring_gate`、`register_conflict`） | **R＋W**（讀 `warroom_summary`／`macro_info`／`li_latest`／`cl_ts`；寫 allocation cache、extra caps、conflicts） | **PORT**（Stage F 前置：session-free 簽名）；UI2 過渡期 **WRAP**。⚠️ **session-free 簽名會改既有 service，未經客戶 Gate 不得做** | Old UI `src/ui/tabs/macro/section_mid.py` 在 render 時呼叫 `apply_vix_veto`／`apply_ring_gate`／`register_conflict`（grep 唯一 caller）。**更正（2026-11-02 獨立稽核 F4，撰寫組讀碼複核）**：`get_allocation` 以 `_derive_intrinsic_caps()` **自行重算** VIX 否決權與三環第一環，並**先剔除同名登記**（`_INTRINSIC_CAP_NAMES`）⇒ render 期的 cap 登記**不影響建議持股數字**；**只有 `register_conflict` 的揭露文字**會隨舊頁有無 render 而不同（違 Freeze §14.2 的程度降為「揭露文字」）。📌 **2026-11-03 `get_macro_regime(strict=True, require_valid_risk_cap=True)` 已由 `src/services/ui2/real_feed.py` 使用**（只讀位階欄位；`get_allocation` 與寫入函式 ⛔ 使用，G2F 鎖定；service 本身未改、session-free 簽名仍待客戶 Gate） | FACT（讀碼：`get_allocation`、`register_cap` docstring v19.170） |
+| S23 | `allocation_service`（`get_allocation`、`get_macro_regime`、`register_cap`、`apply_vix_veto`、`apply_ring_gate`、`register_conflict`） | **R＋W**（讀 `warroom_summary`／`macro_info`／`li_latest`／`cl_ts`；寫 allocation cache、extra caps、conflicts） | **PORT**（Stage F 前置：session-free 簽名）；UI2 過渡期 **WRAP**。⚠️ **session-free 簽名會改既有 service，未經客戶 Gate 不得做** | Old UI `src/ui/tabs/macro/section_mid.py` 在 render 時呼叫 `apply_vix_veto`／`apply_ring_gate`／`register_conflict`（grep 唯一 caller）。**更正（2026-11-02 獨立稽核 F4，撰寫組讀碼複核）**：`get_allocation` 以 `_derive_intrinsic_caps()` **自行重算** VIX 否決權與三環第一環，並**先剔除同名登記**（`_INTRINSIC_CAP_NAMES`）⇒ render 期的 cap 登記**不影響建議持股數字**；**只有 `register_conflict` 的揭露文字**會隨舊頁有無 render 而不同（違 Freeze §14.2 的程度降為「揭露文字」）。**2026-11-03 `get_macro_regime(strict=True, require_valid_risk_cap=True)` 已由 `src/services/ui2/real_feed.py` 使用**（只讀位階欄位；`get_allocation` 與寫入函式 ⛔ 使用，G2F 鎖定；service 本身未改、session-free 簽名仍待客戶 Gate） | FACT（讀碼：`get_allocation`、`register_cap` docstring v19.170） |
 | S24 | `macro_v2_service`、`reconcile_service`、`data_registry_summary_service` | R（讀 session 指定 key） | **WRAP** | 唯讀；Audit 頁需要 | FACT |
 | S25 | `risk_cap_history_service` | R（headless session） | **KEEP AS-IS** | VN1-STORE PoC | FACT |
 | S26 | `ai_qa_service.run_agent`（Gemini 工具迴圈、讀 session warroom） | R | **DO NOT TOUCH**（UI2 ⛔ consume） | 新 UI `page_why` 仍在用；非 Digest 輸入＝違 Freeze §15.1；Stage G 取代 | FACT |
@@ -115,7 +115,7 @@
 
 ## §5 Legacy New UI — `src/ui/views/**`（15 檔，24,470 行）、`src/ui_v2/**`（13 檔）
 
-- **FACT（routing）**：預設四頁只掛 `page_market`／`page_target`／`page_hold`／`page_me`；`page_today`／`page_find`／`page_inspect`／`page_why`／`shell_nav` 只在 `?legacy=1`。**但它們是四頁的依賴樞紐**：`page_market`／`_market_blocks` 用 `page_today` 約 30 個符號；`_target_blocks` 用 `page_find`＋`page_inspect` 約 40 個符號（grep 計數）。
+- **FACT（routing；2026-11-02 基準，現況以程式為準）**：Legacy 預設四頁只掛 `page_market`／`page_target`／`page_hold`／`page_me`；`page_today`／`page_find`／`page_inspect`／`page_why`／`shell_nav` 只在 `?legacy=1`。**但它們是四頁的依賴樞紐**：`page_market`／`_market_blocks` 用 `page_today` 約 30 個符號；`_target_blocks` 用 `page_find`＋`page_inspect` 約 40 個符號（grep 計數）。
 - **FACT（跨代依賴）**：Legacy New UI 從 **Old UI** import：`src.ui.tabs.tab_today`（`Card`／`Note`／`MAX_COLS`／`scrub_state_glyphs`，6 檔用）、`src.ui.tabs.tab_macro_v2`、`src.ui.tabs.tab_stock_picker.summarize_factor_hits`、`src.ui.render.station_cards`、`src.ui.render.macro_v2_cards`、`sector_flow_render`、`sector_heatmap_render`。
 
 | # | 模組 | 類 | 理由＋證據（fnscan：pure／st／ss 函式數） | F/I |
@@ -135,7 +135,7 @@
 | U1 | `src/ui_v2/compact.py`（純字串、無 st） | **PORT**（解耦後沿用 chip／`SafeHtml`／`META_KINDS`） | ⚠️ `compact → markup → blocks → page_find/hold/inspect/today/why`（五頁版面契約）傳遞依賴舊 IA；`unavailable` kind 須改名 `unwired`（Freeze §5.3）；新增 Danger／Positive／Neutral tone 只加不改（§4.3） | FACT |
 | U2 | `src/ui_v2/markup.py`（純字串） | **PORT**（`card_html`／`fold_*_id`／`badge_html`／`page_css` 解耦 `page_today` 層表） | 模組層 `_TIERS_ON_PAGE`／`_BLOCK_COLS_USED` 由 `page_today` 推導 | FACT |
 | U3 | `src/ui_v2/tokens.py`、`components.py` | **WRAP**（design token／元件規格；`MAX_COLS=3`、`BREAKPOINTS`、`resolve_cols`） | 純資料；`tokens.LIGHT` 有 `TBD`（`TokenNotSpecifiedError`） | FACT |
-| U4 | `src/ui_v2/blocks.py`、`page_today.py`／`page_find.py`／`page_hold.py`／`page_inspect.py`／`page_why.py`（版面契約）、`render.py`、`app_today.py` | **RETIRE LATER** | 五頁 IA 版面契約，已被四頁 IA 取代；`app_today.py` 是獨立 `streamlit run` 入口（不在測試射程內） | FACT |
+| U4 | `src/ui_v2/blocks.py`、`page_today.py`／`page_find.py`／`page_hold.py`／`page_inspect.py`／`page_why.py`（版面契約）、`render.py`、`app_today.py` | **RETIRE LATER** | 舊 IA 版面契約（舊五頁 IA），已被現行五頁（市場／標的／持有／我的／資料與設定；R7 §2）取代；`app_today.py` 是獨立 `streamlit run` 入口（不在測試射程內） | FACT |
 
 ## §6 Old UI — `src/ui/tabs/**`（59）、`src/ui/etf/**`（8）、`src/ui/pages/**`（8）、`src/ui/render/**`（15）、`app.py` 內嵌區塊
 
@@ -181,9 +181,9 @@
 | N2 | Semantic chip tone＋`unavailable`→`unwired` | ✅（只加不改） |
 | N3 | Field-level freshness 物件 | ✅；補 as_of 進 canonical 契約＝Stage F |
 | N4 | 中立 VM 卡片型別 | ✅ |
-| N5 | 「今日無需調整 vs 判不出」組合層 | ✅（PORT 既有規則進**System Action Aggregator（~~系統動作彙整層~~）**〔Architecture Gate ~~§4.5，G3′~~ §4.6，客戶 Q2；implementation Gate 後實作〕，⛔ 新門檻；VM ⛔ 自算） |
-| N6 | 加／留／換／減呈現分組 | ✅ presentation-only；~~分組外觀屬線框待客戶核准~~ 分組與計入範圍客戶已核准（Q3 W-5=A），計數由 System Action Aggregator 產出 |
-| N7 | System Action State 聚合層 | ✅ 允許作 **L3 deterministic 組裝**：~~最小彙整切片可依 **G3′=A′** 提前（Architecture Gate §4.5）~~ 最小彙整切片＝System Action Aggregator（客戶 Q2：新 runtime，契約凍結於 Architecture Gate §4.6，implementation Gate 後實作），完整版屬 Stage F；**不是** UI2 presentation 工作 |
+| N5 | 「今日無需調整 vs 判不出」組合層 | ✅（PORT 既有規則進**System Action Aggregator**〔Architecture Gate §4.6，客戶 Q2；implementation Gate 後實作〕，⛔ 新門檻；VM ⛔ 自算） |
+| N6 | 加／留／換／減呈現分組 | ✅ presentation-only；分組與計入範圍客戶已核准（Q3 W-5=A），計數由 System Action Aggregator 產出 |
+| N7 | System Action State 聚合層 | ✅ 允許作 **L3 deterministic 組裝**：最小彙整切片＝System Action Aggregator（客戶 Q2：新 runtime，契約凍結於 Architecture Gate §4.6，implementation Gate 後實作），完整版屬 Stage F；**不是** UI2 presentation 工作 |
 | N8 | Risk Cap 閘門數值判定 | ❌ `FUI-RC-NUMERIC-GATE` |
 | N9 | Rule Registry 讀取模型 | ✅ 讀既有 6 id；❌ 新造 rule id（`FUI-RULE-ID-SPEC`） |
 | N10 | Decision Digest Viewer 模型 | ✅；真資料依賴 Stage F |
@@ -227,7 +227,7 @@
 
 ## §12 未驗與限制
 
-- 全部為**單組**讀碼；未跑任何測試、未實機（`CLAUDE.md` §-2 規則 6：本檔全稱句皆為待驗；BACKLOG `NUI2-ARCH-SECOND-AUDIT`）。
+- 全部為**單組**讀碼；未跑任何測試、未實機（`PROJECT_RULES.md` 第 37.3 節 規則 6：本檔全稱句皆為待驗；BACKLOG `NUI2-ARCH-SECOND-AUDIT`）。
 - importer 集合經 barrel／`__getattr__` 轉發者歸到套件層 ⇒「只被 Old UI 用」「0 consumer」非窮舉。
 - tests 分類為 regex 啟發式，數字是量級（±，未逐檔核對）。
 - 「services 內 0 個 `st.*` UI 呼叫」只掃了列舉的 API 名。
