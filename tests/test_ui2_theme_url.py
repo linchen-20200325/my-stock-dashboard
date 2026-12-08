@@ -434,3 +434,73 @@ def test_m12_3_echo_raw_value_mutant_is_caught_by_all_element_echo_guard(monkeyp
                    "vals = st.query_params.get_all(THEME_PARAM)\n        st.markdown(str(vals))")
     monkeypatch.setattr(A, "_theme_from_url_is_dark", echo)
     assert violations() != []
+
+
+# ══════════════════════════════════════════════════════════════════
+# W-PROD-DARK-FIRSTPAINT-FIX｜暗色首繪：session 值在同一個 CSS 元素內直接給暗色變數（不等 toggle 進 DOM）
+# ══════════════════════════════════════════════════════════════════
+def _css_vars(block: str) -> dict:
+    import re
+    return dict(re.findall(r"(--ui2-[a-z0-9-]+):([^;}]+)", block))
+
+
+def _css_py_dark_block() -> str:
+    import re
+    from src.ui2.shell import css as C
+    m = re.search(r"\.stApp:has\(\.st-key-ui2_dark input:checked\)\{(--ui2-bg:[^}]*)\}", C.CSS)
+    assert m, "css.py 暗色規則找不到"
+    return m.group(1)
+
+
+def _dark_drift(firstpaint: str, css_block: str) -> list:
+    a, b = _css_vars(firstpaint), _css_vars(css_block)
+    return sorted(k for k in set(a) | set(b) if a.get(k) != b.get(k))
+
+
+def test_dark_firstpaint_values_equal_css_py_dark_rule():
+    assert _dark_drift(A.DARK_FIRSTPAINT_CSS, _css_py_dark_block()) == []
+    assert len(_css_vars(A.DARK_FIRSTPAINT_CSS)) >= 15            # 守衛空轉防線
+
+
+def test_dark_firstpaint_drift_negative_controls():
+    ref = _css_py_dark_block()
+    assert _dark_drift(ref.replace("#0D1420", "#0D1421", 1), ref) == ["--ui2-bg"]          # 值被改
+    assert _dark_drift(ref.replace("--ui2-unk:#9CAFC4", ""), ref) == ["--ui2-unk"]         # 漏一個變數
+    assert _dark_drift(ref + ";--ui2-extra:#000", ref) == ["--ui2-extra"]                   # 多一個變數
+
+
+def _css_element_texts(at) -> list:
+    return [m.value for m in at.markdown if "<style>" in m.value and ".stApp" in m.value]
+
+
+def test_shell_dark_first_css_element_carries_dark_vars_default_does_not():
+    dark = _css_element_texts(_at({"theme": "dark"}))
+    light = _css_element_texts(_at())
+    assert dark and light
+    assert A.DARK_FIRSTPAINT_CSS in dark[0]                               # 第一個 CSS 元素就含暗色變數（不加新元素）
+    assert A.DARK_FIRSTPAINT_CSS not in light[0] and A.DARK_FIRSTPAINT_CSS not in "".join(light)
+    assert len(dark) == len(light)                                          # 元素個數不變（版面零差異）
+
+
+def test_shell_dark_vars_follow_session_toggle_back_to_light():
+    at = _at({"theme": "dark"})
+    assert A.DARK_FIRSTPAINT_CSS in _css_element_texts(at)[0]
+    at.session_state["ui2_dark"] = False
+    at.run()
+    assert not at.exception
+    assert A.DARK_FIRSTPAINT_CSS not in "".join(_css_element_texts(at))     # 回明亮＝不輸出
+    at.session_state["ui2_dark"] = True
+    at.run()
+    assert A.DARK_FIRSTPAINT_CSS in _css_element_texts(at)[0]
+
+
+@pytest.mark.parametrize("v", ["light", "Dark", "dark ", ["dark", "dark"], "<b>dark</b>"])
+def test_shell_non_whitelisted_theme_never_emits_dark_vars(v):
+    assert A.DARK_FIRSTPAINT_CSS not in "".join(_css_element_texts(_at({"theme": v})))
+
+
+def test_dark_firstpaint_emitted_only_when_session_is_exactly_true():
+    src = inspect.getsource(A.run)
+    assert 'st.session_state[KEY_DARK] is True' in src and "DARK_FIRSTPAINT_CSS" in src
+    first_css = src.index("st.markdown(CSS")
+    assert src.index("_theme_from_url_is_dark()") < first_css               # 初始化在 CSS 注入之前
