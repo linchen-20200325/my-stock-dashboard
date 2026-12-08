@@ -1,10 +1,10 @@
 # UI Visual Fidelity Gate（視覺保真閘門）
 
-> **現行讀法（New UI2）**：第一眼／第二眼在頁內；完整 evidence 層在 backend Evidence 與第五頁「🗂 資料」的完整健康（`PROJECT_RULES.md` 第 24 節 24.2、第 30 節第 5 點；`docs/vnext/NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md`）。五頁布局／首屏／導航依據＝R7 與 DEC-146（`docs/vnext/NEWUI2_TOP_FIVE_APPROVED_VISUAL_AND_SAFETY_GATE_2026-11-07.md`）。⛔ 🗂 資料尚未接入正式資料健康度前，不得把設計落點寫成實作已完成或 C1～C7 PASS。Legacy（凍結）依本檔原判準。
+> **現行讀法（New UI2）**：第一眼／第二眼在頁內；完整 evidence 層在 backend Evidence 與第五頁「🗂 資料」的完整健康（`PROJECT_RULES.md` 第 24 節 24.2、第 30 節第 5 點；`docs/vnext/NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md`）。五頁布局／首屏／導航依據＝R7 與 DEC-146（`docs/vnext/NEWUI2_TOP_FIVE_APPROVED_VISUAL_AND_SAFETY_GATE_2026-11-07.md`）。⛔ 🗂 資料尚未接入正式資料健康度前，不得把設計落點寫成實作已完成或 C1～C7 PASS。👤 我的頁不要求重做 L2／L3。Legacy（凍結）依本檔原判準。
 
 - **狀態**：正式／現行
 - **日期**：2026-10-29
-- **決策來源**：Gate 的存在、「UI Stage 完成條件」地位、每個 UI PR 至少附 desktop＋mobile 390px 截圖、對核准 blueprint 檢查 11 項、「CI／QA／tests／mutation 全綠 ≠ UI Stage complete」、明顯偏離＝Visual Fidelity FAIL、第一屏三層答不出＝FAIL ＝ **客戶 2026-10-29（`docs/DECISIONS.md` DEC-109 四、二十三、二十四，逐字收錄於該條）**；本檔的量化門檻（依 blueprint 量測推出的建議值，契約 §19）、截圖規格、判定流程、補充檢查 V1～V11、工具 ＝ **AI 總管內部決定（DEC-110，依 `PROJECT_RULES.md` 第 38 節 38.2；客戶可推翻）**。
+- **決策來源**：Gate 的存在、「UI Stage 完成條件」地位、每個 UI PR 至少附 desktop＋mobile 390px 截圖、對核准 blueprint 檢查 11 項、「全綠不等於 UI Stage 完成」（核心規則見 §1 第 3 點）、明顯偏離＝Visual Fidelity FAIL、第一屏三層答不出＝FAIL ＝ **客戶 2026-10-29（`docs/DECISIONS.md` DEC-109 四、二十三、二十四，逐字收錄於該條）**；本檔的量化門檻（依 blueprint 量測推出的建議值，契約 §19）、截圖規格、判定流程、補充檢查 V1～V11、工具 ＝ **AI 總管內部決定（DEC-110，依 `PROJECT_RULES.md` 第 38 節 38.2；客戶可推翻）**。
 - **上位**：`PROJECT_RULES.md`（位階見第 36 節；第 24 節為本檔治理入口）＋`docs/governance/*`（本檔）> 最新有效 DEC。
 - **配套**：New UI2 現行呈現規格＝`docs/vnext/NEWUI2_CURRENT_TARGET_R7_2026-12-07.md`（R7）→ `docs/vnext/NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md`（下稱「契約」）；`PRESENTATION_CONTRACT_vNext_2026-10-29.md` 與 `d25_wireframes/*.html` 僅適用 Legacy New UI／Old UI baseline（DEC-092；DEC-109），不作 New UI2 現行依據；現況 baseline 量測＝`docs/vnext/visual_fidelity/phase1_baseline/VISUAL_GAP_AUDIT_2026-10-29.md`；工具＝`tools/visual_fidelity/`。
 
@@ -14,7 +14,7 @@
 
 1. **前置**：Phase 3～7 每個 UI phase 寫 UI code 前，須先出**文字線框**（含該頁 W 點、與 blueprint 的版面差異、總管推薦），依 `PROJECT_RULES.md` 第 38 節 38.5；線框核准後施工，施工完過本 Gate。
 2. **適用**：任何改變新 UI（`src/ui/views/**`、`src/ui_v2/**`、新 UI 依賴的共用 render 層、`app.py` 站殼）**畫面**的 PR，含 Phase 3～7 全部 UI 批次。純 docs、純資料層／L3 且畫面零變化的 PR 不適用（PR 描述寫「Visual Fidelity：N/A，理由…」）；Phase 2 等「宣稱畫面零變更」的 PR 須附批前／批後截圖或量測值對照證明零變更。
-3. **核心規則（客戶原文）**：見 `PROJECT_RULES.md` 第 24 節 24.2（CI／QA／tests／mutation 全綠 ≠ UI Stage complete；與核准基準在資訊層級、圖文比例、第一屏、Visual Budget、圖表尺寸、卡片密度明顯偏離＝Visual Fidelity FAIL；一頁無法明確回答「第一眼看什麼？第二眼看什麼？第三層才看什麼？」＝Visual Fidelity FAIL）。三層讀法：New UI2＝第一眼／第二眼在頁內、第三層＝完整 evidence 層（backend Evidence／🗂 資料的完整健康）；Legacy＝第三層為頁內摺疊。
+3. **核心規則**：見 DEC-109 與 `PROJECT_RULES.md` 第 24 節 24.2（CI／QA／tests／mutation 全綠 ≠ UI Stage complete；與核准基準在資訊層級、圖文比例、第一屏、Visual Budget、圖表尺寸、卡片密度明顯偏離＝Visual Fidelity FAIL；一頁無法明確回答「第一眼看什麼？第二眼看什麼？第三層才看什麼？」＝Visual Fidelity FAIL）。三層讀法：New UI2＝第一眼／第二眼在頁內、第三層＝完整 evidence 層（backend Evidence／🗂 資料的完整健康）；Legacy＝第三層為頁內摺疊。
 4. **與 Definition of Done**：UI Stage 完成＝CI 綠＋Visual Fidelity PASS（`PROJECT_RULES.md` 第 7 節、第 24 節 24.2；`… → independent audit → Visual Fidelity Gate（本檔）→ … → merge`）。Gate 未過的後果見 §4 第 4 點。
 5. **與客戶 Gate 的關係**：本 Gate 是**內部品質閘門**（判定者＝獨立 QA＋總管複驗），**不是**客戶裁示 Gate。只有「偏離屬版面設計變更」時才走 `PROJECT_RULES.md` 第 38 節 38.5 草稿先行送客戶（§5）。
 6. **不勝過資料規則**：截圖只證明「長什麼樣」，**不**證明資料正確；Gate 通過不豁免任何資料／投資／安全守衛。⛔ 為了過 Gate 改資料語意、公式、Risk Cap、投資語意或刪資訊（契約 §9）。
@@ -91,7 +91,7 @@
 1. **獨立 QA 組判 Gate**（不得是實作組；`PROJECT_RULES.md` 第 37 節 37.3、第 36 節 36.4；實作者不得自己驗收自己）。
 2. **AI 總管複驗**：至少抽驗 ❌／🟡 項與 A1、A2、A10、A11、V7 的截圖；⛔ 只轉述 QA 結論。
 3. **結果寫進 PR 描述**（§6）與交付報告第 2 段。
-4. **明顯偏離** → 不得標 complete；HANDOFF／BACKLOG 照實寫「Visual Fidelity Gate 未過」。
+4. **明顯偏離** → 不得標 complete；HANDOFF／BACKLOG 照實寫「Visual Fidelity Gate 未過」；BACKLOG 不得把該 Stage 移到「已結案」，HANDOFF 不得寫 complete。
 
 ## §5 例外流程（開 Gate）
 

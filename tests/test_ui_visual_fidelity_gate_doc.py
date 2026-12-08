@@ -31,6 +31,12 @@ OBLIGATIONS = (
     ("V11 New UI2／Legacy 句", ("New UI2：資料健康度各層在手機可點開，四個投資頁不另設 L3 內容", "Legacy（凍結）：所有 L3 內容在手機可點開")),
     ("全綠不等於完成", ("全綠 ≠ UI Stage complete",)),
     ("市場頁手機首屏現行規則指標", ("FINAL_UI_CONTRACT_FREEZE_2026-11-02.md` §0.1.6／§16.1-M",)),
+    ("市場頁手機⚡首屏", ("須在 390×844 第一屏",)),
+    ("DEC-119 A5 不計 ❌", ("A5 不計為 ❌",)),
+    ("DEC-120 不升格", ("不因 §2「🟡 ≥4 視為 ❌」升格",)),
+    ("A8／V11 New UI2 讀法", ("backend Evidence／🗂 資料的完整健康", "四個投資頁不另設 L3 內容")),
+    ("👤 我的不重做 L2／L3", ("👤 我的頁不要求重做 L2／L3",)),
+    ("未結案／不得寫 complete", ("BACKLOG 不得把該 Stage 移到「已結案」", "HANDOFF 不得寫 complete")),
     ("New UI2 三層讀法", ("第一眼／第二眼在頁內", "完整 evidence 層")),
 )
 
@@ -41,6 +47,25 @@ def _text() -> str:
 
 def history_violations(t: str) -> list[str]:
     return [m for m in HISTORY_MARKERS if m in t]
+
+
+# 已被客戶 DEC-128 取代的 Legacy 讀法：只准以「Legacy（凍結）：」前綴出現
+SUPERSEDED_READINGS = ("所有 L3 內容在手機可點開", "下沉清單（契約 §5）全在 L3")
+LEGACY_PREFIX = "Legacy（凍結）："
+CORE_RULE = "全綠 ≠ UI Stage complete"
+
+
+def superseded_reading_violations(t: str) -> list[str]:
+    out = []
+    for ph in SUPERSEDED_READINGS:
+        for m in re.finditer(re.escape(ph), t):
+            if t[max(0, m.start() - len(LEGACY_PREFIX)):m.start()] != LEGACY_PREFIX:
+                out.append(ph)
+    return out
+
+
+def core_rule_count_violation(t: str) -> list[str]:
+    return [] if t.count(CORE_RULE) == 1 else [f"count={t.count(CORE_RULE)}"]
 
 
 def missing_obligations(t: str) -> list[str]:
@@ -99,3 +124,24 @@ def test_negative_each_obligation_detected_when_removed(name, needles):
 def test_negative_broken_pointer_detected():
     t = _text().replace("第 38 節 38.5", "第 38 節 38.99", 1)
     assert broken_pointers(t, _rules()) == ["38.99"]
+
+
+def test_no_superseded_l3_reading_outside_legacy():
+    assert superseded_reading_violations(_text()) == []
+
+
+def test_core_rule_has_single_authority_in_gate_doc():
+    assert core_rule_count_violation(_text()) == []
+
+
+@pytest.mark.parametrize("ph", SUPERSEDED_READINGS)
+def test_negative_superseded_reading_detected(ph):
+    t = _text()
+    assert superseded_reading_violations(t.replace(LEGACY_PREFIX + ph, ph)) == [ph]
+    assert superseded_reading_violations(t + "\n" + ph) == [ph]
+
+
+def test_negative_core_rule_duplicate_or_missing_detected():
+    t = _text()
+    assert core_rule_count_violation(t + "\n" + CORE_RULE) != []
+    assert core_rule_count_violation(t.replace(CORE_RULE, "")) != []
