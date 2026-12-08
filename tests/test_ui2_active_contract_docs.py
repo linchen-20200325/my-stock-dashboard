@@ -203,6 +203,7 @@ def test_migration_cutover_contract_is_current_and_keeps_core_obligations():
         "正式切換後，再另進 Removal Gate", "C1", "C7", "NUI2-CUTOVER", "NUI2-AGGREGATOR-IMPL",
         "Cutover ≠ Removal", "NEWUI2_CURRENT_TARGET_R7_2026-12-07.md", "NUI2-PREVIEW-CONTROL-AXES",
         "NUI2-CAPABILITY-MARKER-CUTOVER-ZERO", "不是 C5 通過", "⛔ 第二套 pipeline",
+        "cutover 批須補「production VM 0 capability marker」runtime 測試", "「真資料已接上」", "僅接 2 個事實",
     ):
         assert must in t, must
     # 現行文件不得再帶「部分取代」橫幅、刪除線或舊四頁驗收對象

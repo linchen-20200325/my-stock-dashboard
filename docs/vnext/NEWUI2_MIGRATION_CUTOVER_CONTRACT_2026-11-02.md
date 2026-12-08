@@ -6,7 +6,7 @@
 - **位階**：`CLAUDE.md` 入口 → `PROJECT_RULES.md` → `docs/DECISIONS.md`（DEC-123 Q1～Q4、DEC-128、DEC-142、DEC-146）→ 本檔。產品目標（驗收對象）＝`docs/vnext/NEWUI2_CURRENT_TARGET_R7_2026-12-07.md`（R7 §2：市場／標的／持有／我的／資料與設定五頁；桌機左導覽、手機上方五格）；呈現契約＝`docs/vnext/NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md`。
 - **配套**：逐批驗收＝`docs/vnext/NEWUI2_AUDIT_ACCEPTANCE_CHECKLIST_2026-11-02.md`；可重用／不可碰清單＝`docs/vnext/NEWUI2_REUSE_MATRIX_2026-11-02.md`；操作手冊＝`docs/vnext/NEWUI2_CUTOVER_ROLLBACK_RUNBOOK_2026-11-22.md`。
 - **性質**：登記規則；**不是**施工授權、**不是**任何 Gate 的通過。現有 Preview 不等於 C1～C7 通過，所有待驗證與資料／授權 Gate 仍 HOLD。各 BACKLOG 項目的狀態以 `docs/BACKLOG.md` 為準，本檔只列代號。
-- **限制**：Rollback 細節（`?ui=1`、OAuth 落點）為讀碼推論，**未實機驗**；§1.1 判準與 §2 機制屬 AI 總管內部自決，與客戶原文（DEC-123 Q4）有出入時以 DEC-123 為準。
+- **限制**：Rollback 細節（`?ui=1`、OAuth 落點）為讀碼推論，**未實機驗**；§1.1 判準、§2 機制與 §3 migration 細則（Architecture Gate §5 的條文化）屬 AI 總管內部自決（客戶可推翻），與客戶原文（DEC-123 Q4）有出入時以 DEC-123 為準。
 
 ## §1 Cutover 鏈
 
@@ -91,14 +91,14 @@ New UI2
 
 | 債務 | BACKLOG | 規則 |
 |---|---|---|
-| 動作欄 `⬜ 尚未提供` 只允許 Preview 期；production 預設 VM 須 **0 個** capability marker（動作欄由 Aggregator 取代，其餘 OneBrain／Digest／Audit 各欄依其 Gate） | `NUI2-AGGREGATOR-IMPL`（M-A3、M-A4）、`NUI2-CAPABILITY-MARKER-CUTOVER-ZERO` | 守衛現況為靜態白名單；runtime 斷言未實作 |
+| 動作欄 `⬜ 尚未提供` 只允許 Preview 期；production 預設 VM 須 **0 個** capability marker（動作欄由 Aggregator 取代，其餘 OneBrain／Digest／Audit 各欄依其 Gate） | `NUI2-AGGREGATOR-IMPL`（M-A3、M-A4）、`NUI2-CAPABILITY-MARKER-CUTOVER-ZERO` | 守衛現況為靜態白名單；runtime 斷言未實作，**cutover 批須補「production VM 0 capability marker」runtime 測試**（C7 前置；`NUI2-CAPABILITY-MARKER-CUTOVER-ZERO`） |
 | 真 feed：Preview 與 production 讀相同 canonical services；⛔ 為 Preview 建第二套 pipeline | `NUI2-REAL-FEED` | 見 §3-6 |
 | 今日結論句、今日主要風險項的真資料來源 | `NUI2-CONCLUSION-REAL-FEED`、`NUI2-MAIN-RISK-REAL-FEED` | VM 原樣帶出 canonical；⛔ 由位階／指標自行推導 |
 | 第一屏高度須對真資料重量；放不下依 Freeze §16.5，⛔ 自行移出必要項 | `NUI2-VIEWPORT-FAKE-ONLY` | 量測腳本位置 `tests/ui2_viewport/`；併入 `tools/visual_fidelity` 屬 `NUI2-VF-HARNESS`（需解禁 `tools/`） |
 | `src/services/__init__.py` eager import：正式 cutover 前評估改 lazy | `NUI2-SERVICES-INIT-EAGER` | 動既有套件，需 Gate |
 | `app_ui2.py` 登記為 L6、入 c3 掃描；cutover 批須新增 G11 路由毒化測試 | `NUI2-CUTOVER` | 見 §2 |
 | Aggregator 契約 O1 第五類 `undeterminable`：實作批須以 `not_evaluated`／`undeterminable` 分列的表格驅動測試落地 | `NUI2-AGGREGATOR-IMPL` | Architecture Gate §4.6.6；DEC-124 |
-| 即使 Real-data shadow acceptance 通過，**不是 C5 通過**：shadow 為 read-only、不切 production default | `NUI2-ACC-REAL-DATA` | 客戶 (11) A3 |
+| 即使 Real-data shadow acceptance 通過，**不是 C5 通過**：shadow 為 read-only、不切 production default。現況限制：Real 模式僅接 2 個事實（台股加權指數、市場位階），其餘多數欄位為 capability `⬜ 尚未提供`。⛔ 任何文件／PR／報告寫「C5 通過」「真資料已接上」 | `NUI2-ACC-REAL-DATA` | 客戶 (11) A3 |
 | 導覽殘餘驗證：Streamlit 版本升級時重量導覽 CSS 依賴、真機／Safari／iOS 安全區、明亮主題一致性、螢幕閱讀器；真機驗收 | `NUI2-NAV-DOM-COUPLING`、`NUI2-NAV-SAFE-AREA`、`NUI2-ACC-REAL-DEVICE`、`NUI2-NAV-THEME-LIGHT`、`NUI2-NAV-A11Y-AUDIT`、`NUI2-NAV-W1-FIDELITY` | 各項現況以 BACKLOG 為準；導覽形態以 R7 §2 為驗收對象；未實機驗者不得寫成已驗 |
 | 線框第一屏非「四問」項（今日結論、今日主要風險、標的 mode＋搜尋、我的登入態切換）與標的搜尋真功能；帳戶 FAKE skeleton→真 Google OAuth／Sheet | `NUI2-WIREFRAME-FIRST-SCREEN-EXTRAS`、`NUI2-TARGET-SEARCH-FUNCTIONAL`、`NUI2-ME-ACCOUNT-REAL-GATE` | 真 OAuth／Sheet 屬 Opus 5.5＋High＋另開 Decision Gate；FAKE／disabled skeleton 不等於功能完成 |
 | Preview 控制（場景／帳戶／模式／資料來源 `ui2_feed`）與 FAKE 維度：cutover 前一併移除；預設資料來源為 FAKE | `NUI2-PREVIEW-CONTROL-AXES`、`NUI2-CAPABILITY-MARKER-COUNT-UP` | 控制面位置規則見 Active 契約 §6；capability marker 使用處不得無 Gate 增加 |
