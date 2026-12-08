@@ -160,14 +160,10 @@ SPEC｜日頻｜FRED｜單位 %｜資料日 11/02（T+1）｜缺值不補     �
 
 ## §6 Preview 控制的去向（FAKE／Real 切換、場景、帳戶）
 
-> **現況更新（事實更新，不新增裁示、不擴大核准範圍；2026-12-08）**：下列四句舊敘述已不再現行，依序是「去向＝僅 `?ui2_dev=1` 顯示的開發面」「預設 feed＝FAKE 不變」「FAKE／場景／帳戶維度 cutover 前移除」「橫幅（fake data）保留至 cutover」，各句於原位以〔歷史〕標註、原文保留。現況＝`app_ui2.py` 一律 Real-data Preview：`?ui2_dev=1`、`?feed=fake`、舊 session 殘留的 `ui2_feed` 皆不影響畫面；預設道 0 個 Preview 控制；FAKE／場景／帳戶維度只存在於 `tests/fixtures/`（守衛 `tests/test_no_fake_in_product.py`）；Real 缺值如實顯示 ⬜／STALE，不 fallback 到任何其他來源。**依據**：D2=A（客戶 #1199 comment 7052908287，預設 Real）＋R23.177（comment 7368574215）第 3 點「測試夾具隔離」（最小合成輸入只放 `tests/fixtures/`，正式產品不得以 query／session／env／dev flag 繞出）與第 4 點「清理」（已入庫 FAKE 執行路徑改成標準空態）＋R23.178（comment 7369585675）S0（先斷 dev／query／session／未知 feed 的 FAKE 分派）。程式入口事實見 `app_ui2.py` 檔頭說明。`NEWUI2_MIGRATION_CUTOVER_CONTRACT_2026-11-02.md`「預設資料來源為 FAKE」＝歷史（凍結檔不改，依 PROJECT_RULES 38.7 換讀），現況以本節為準。
-
-- **不是正式產品資訊架構**；⛔ 不得讓它看起來像產品內容（**Active：DEC-130 (c)**）。
-- **去向**〔歷史，不再現行：現況見本節首段；`?ui2_dev=1` 現不影響畫面〕：開發／測試專用面——僅當 `?ui2_dev=1`（或等價的 developer-only surface）時顯示；明顯標示「非產品內容」；外觀與產品區隔（虛線框、等寬字）。客戶 (15)(c) 要求（Active）：**①一般使用者 UI 不顯示 ②不放 sidebar（亦與桌機左導覽衝突）③不增加正式導航（不開第六導覽項）④production presentation 不依賴它 ⑤不曝光 secret／credential／raw developer diagnostics ⑥`ui2_dev` query parameter 只能控制 developer preview surface，⛔ 不得與正式 auth state 混用、⛔ 不能被當成登入證據**（Authentication State 只來自正式 auth contract，§2.5）。守衛：`tests/test_ui2_guards.py` `check_ui2_dev_not_auth`（defense-in-depth）；`T_new_5`／`T_new_9`（待 P1）。
-- 預設道（無旗標）**0 個** Preview 控制（含 `ui2_account` 帳戶場景——它只屬開發面 FAKE，非 auth contract）；預設 feed＝FAKE 不變〔歷史，已取代：預設一律 Real，見本節首段〕。session key 仍限 `ui2_` 前綴（`ALLOWED_UI2_WRITES` 不擴）。
-- FAKE／Real 與場景維度（loaded／cold／missing／stale／unavailable／not_evaluated）、帳戶三態**保留供測試**，不屬 production presentation contract；cutover 前移除〔歷史，已取代：現只在 `tests/fixtures/`，產品入口無此維度，見本節首段〕（`NUI2-PREVIEW-CONTROL-AXES` 不變）。
-- 〔歷史，不再現行：產品入口無 FAKE 模式，無 fake data 橫幅；`git grep -n -i "fake data" -- src/ui2 shared/ui2_contract app_ui2.py` 0 命中〕橫幅（「New UI2 Preview（fake data）」／Real 版）屬 Preview 標示，保留至 cutover（客戶 (11) A3）。
-- **未驗（NV）**：Cloud 上 Streamlit Deploy／⋮ 按鈕可見性（UI2 CSS 已隱藏、本機實測不可見；`NUI2-P1-TOOLBAR-CLOUD-UNVERIFIED`）。
+- **現行正文**（依 D2=A〔客戶 #1199 comment 7052908287〕、R23.177〔comment 7368574215〕第 3／4 點、R23.178〔comment 7369585675〕S0）：獨立 `app_ui2.py` Preview 一般入口採 Real-data Preview，限既有核准唯讀事實；任何 dev／query／session／env 旗標（含 `?ui2_dev=1`、`?feed=fake`、舊 session 殘留的 `ui2_feed`）均不得啟用產品 FAKE 路徑。一般入口 **0 個** Preview 控制，不設 FAKE／場景／假帳戶切換或 fake data 橫幅。FAKE、場景（loaded／cold／missing／stale／unavailable／not_evaluated）與帳戶三態的最小合成輸入僅供隔離測試，置於 `tests/fixtures/`（守衛 `tests/test_no_fake_in_product.py`），產品不得讀取、匯入或回退。Real 缺值、失敗、過期依既有安全降級如實呈現（⬜／STALE），不以假值或零補值，不改既有合法來源契約。session key 仍限 `ui2_` 前綴（`ALLOWED_UI2_WRITES` 不擴）。
+- **不是正式產品資訊架構**；⛔ 不得讓開發資訊看起來像產品內容（**Active：DEC-130 (c)**）。客戶 (15)(c) 要求（Active，仍有效）：**①一般使用者 UI 不顯示 ②不放 sidebar（亦與桌機左導覽衝突）③不增加正式導航（不開第六導覽項）④production presentation 不依賴它（developer-only surface 亦然） ⑤不曝光 secret／credential／raw developer diagnostics ⑥`ui2_dev` query parameter 只能控制 developer preview surface，⛔ 不得與正式 auth state 混用、⛔ 不能被當成登入證據**（Authentication State 只來自正式 auth contract，§2.5）。守衛：`tests/test_ui2_guards.py` `check_ui2_dev_not_auth`（defense-in-depth）；`T_new_5`／`T_new_9`（待 P1）；`tests/test_no_fake_in_product.py`。
+- `NEWUI2_MIGRATION_CUTOVER_CONTRACT_2026-11-02.md`「預設資料來源為 FAKE」＝舊讀法，依 PROJECT_RULES 38.7 換讀為本節（凍結檔不改）；原正式部署／cutover Gate 不變（`NUI2-PREVIEW-CONTROL-AXES`）。
+- **未驗（NV）**：Cloud 上 Streamlit Deploy／⋮ 按鈕可見性（UI2 CSS 已隱藏、本機實測不可見；`NUI2-P1-TOOLBAR-CLOUD-UNVERIFIED`）。本節是文件事實更新，不是程式或產品驗收。
 
 ## §7 `🤖 OneBrain Outlook` 區塊
 
