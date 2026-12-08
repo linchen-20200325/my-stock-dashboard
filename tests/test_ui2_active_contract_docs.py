@@ -301,12 +301,13 @@ WF_DOC = "docs/vnext/NEWUI2_WIREFRAMES_2026-11-02.md"
 
 
 ME_WF_PHRASES = (
-    "### §5.4 候選池＋綜合決策（文字線框第一批｜§5.4＝未簽核草稿，不授權實作；待客戶簽核）",
-    "客戶簽核前不得寫任何 UI 程式", "新文案一律「待 Copy Gate」", "認證流程不在此畫",
+    "### §5.4 候選池＋綜合決策（文字線框第一批｜§5.4＝部分核准〔客戶 2026-12-08，#1199 c7516073050，DEC-240〕，不授權 UI 施工）",
+    "不授權寫任何 UI 程式", "客戶只核准版位與下列原則，不是施工授權",
+    "公開合法研究候選池不要求登入", "OneBrain 維持頁底全寬單一槽", "保留未核（不因簽核放行）", "資格判準（公開研究母集、DEC-215 可評分全集、DEC-218 持有全集、私人清單不得直接等同）", "新文案一律「待 Copy Gate」", "認證流程不在此畫",
     "確證完整母集為 0 筆時才可呈現真 0（僅原契約允許）", "未取得／未定母集／未評估＝`⬜` 不補 0", "公開合法研究母集", "本人私人觀察清單／組合", "需登入只標在私人清單", "跨頁完整合格證據與前瞻／反證", "正式規則為唯一 Action 權威", "本批只核候選池與綜合決策兩區，不稱整頁完成", "`⬜ 無法判定`", "`⬜ 尚未登入`", "`⬜ 尚未提供`（空槽）",
     "本批不畫", "預設收合（DEC-130 (b)）",
-    "**§5.4（候選池＋綜合決策）＝未簽核草稿，不授權實作，不在上述客戶核准範圍內。**",
-    "⛔ 補成 HOLD／續抱／未觸發", "⛔ 以 AI 文字取代規則結果", "〔未核〕，不擅填", "〔待客戶簽核，未核准〕",
+    "**§5.4（候選池＋綜合決策）＝部分核准（客戶 2026-12-08，#1199 c7516073050，DEC-240），不授權實作；核准範圍僅限 §5.4 所列版位與七項原則，不在上述 Q3 核准範圍內。**",
+    "⛔ 補成 HOLD／續抱／未觸發", "⛔ 以 AI 文字取代規則結果", "〔未核〕，不擅填", "〔部分核准，DEC-240；不授權施工〕",
 )
 
 
@@ -324,6 +325,9 @@ def _wf_violations(t: str) -> list:
     for pat in ("（💼 持股桌機）", "OneBrain 槽＋Primary", "＋OneBrain 槽＋"):
         if pat in t:
             bad.append("r7-conflict-any:" + pat)
+    for stale in ("未簽核草稿", "待客戶簽核，未核准", "客戶簽核前不得寫任何 UI 程式", "§5.4（候選池＋綜合決策）＝未簽核"):
+        if stale in t:
+            bad.append("stale-unsigned-reading:" + stale)
     if "「四頁 wireframe 核准」" not in t.split("## §9 ")[1]:
         bad.append("q3-quote-not-verbatim")
     if "DEC-129：Product／Logo → Login／Auth Status" not in t:
@@ -343,6 +347,9 @@ def test_wireframes_is_current_five_page_and_keeps_approved_layout_points():
     assert _wf_violations(t) == []
     assert "superseded-layer" in _wf_violations(t + "\n~~舊~~")
     assert "l2-l3-layer" in _wf_violations(t + "\n│ ▸ 為什麼（L2）")
+    assert "stale-unsigned-reading:未簽核草稿" in _wf_violations(t + "\n§5.4＝未簽核草稿")
+    assert "stale-unsigned-reading:待客戶簽核，未核准" in _wf_violations(t + "\n〔待客戶簽核，未核准〕")
+    assert "stale-unsigned-reading:客戶簽核前不得寫任何 UI 程式" in _wf_violations(t + "\n客戶簽核前不得寫任何 UI 程式")
     assert "four-page-bottom-nav-as-current" in _wf_violations(t + "\n手機底部固定列 4 格")
     assert any(v.startswith("missing:") for v in _wf_violations(t.replace("可判定覆蓋度", "")))
     for ph in ME_WF_PHRASES:
