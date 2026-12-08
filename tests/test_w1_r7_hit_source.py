@@ -16,7 +16,7 @@ from src.compute.macro import macro_helpers as MH
 
 # (燈號 key, R7 編號, 擬稿逐字) —— R7-8a / R7-8b 同句，故 us10y 出現兩次。
 R7_LABELS = [
-    ("ndc_signal", "R7-2", "國發會景氣對策信號，依序：FinMind（國發會官方鏡像）→ data.gov.tw 官方「景氣指標及燈號」→ StockFeel 股感 → MacroMicro 財經 M 平方"),
+    ("ndc_signal", "R7-2", "國發會景氣對策信號，依序：FinMind（國發會官方鏡像）→ data.gov.tw 官方「景氣指標及燈號」→ StockFeel 股感"),
     ("m1b_m2_gap", "R7-3", "M1B 年增率減 M2 年增率，依序：央行公開 JSON → 央行 EF15M01 → FRED → IMF → 大盤動能代理估算"),
     # #1208 PR2（2026-11-17）：MoneyDJ 移出 PMI 競速 → 8 源改 7 源（事實更正；#1208 GPT 2026-11-17 定稿）。
     ("ism_pmi", "R7-4", "台灣製造業 PMI（中華經濟研究院 CIER 等 7 源並行，依優先序取第一個有效值；全敗時沿用 90 天內舊值）"),
@@ -69,6 +69,11 @@ def test_r7_count_is_18():
 @pytest.mark.parametrize("key,rid,label", R7_LABELS, ids=[r[1] for r in R7_LABELS])
 def test_r7_label_in_source(key, rid, label):
     assert f'"{label}"' in _src(), rid
+
+
+def test_r7_2_ndc_source_chain_has_no_macromicro():
+    """W-DATA-MACROMICRO-FAILCLOSED：MacroMicro 無權利證據，R7-2 來源鏈不得再列它（比舊錨更嚴：反向釘死）。"""
+    assert "MacroMicro" not in _src()
 
 
 def test_r7_1_health_weights_interpolated_not_hardcoded():

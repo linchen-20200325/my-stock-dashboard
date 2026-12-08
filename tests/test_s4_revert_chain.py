@@ -70,6 +70,10 @@ def _rel(file_path) -> str:
 def s4_revert_for(file_path, code: str) -> str:
     """給模組 `__file__`（或 repo 相對路徑）與原始碼，換回 S4 之前的寫法（無 pair 則原樣；只套一次）。"""
     rel = _rel(file_path)
+    # 📌 W-DATA-MACROMICRO-FAILCLOSED（2026-12；有意識的接鏈，⛔ 不是漏改）：最新的那一批（MacroMicro 移出取數路徑）先換回
+    #   （`mm_revert_for` 只套一次；⛔ 不動本表與 S4_BASE_SHA）。
+    from tests.test_w_mm_revert_chain import mm_revert_for
+    code = mm_revert_for(rel, code)
     pairs = S4_REVERT_PAIRS.get(rel, ())
     if not pairs:
         return code
@@ -90,6 +94,9 @@ def s4_restore_edu_text(mp) -> None:
     `tests/test_s4_no_fake_legacy_ui.py::TestEduNoUnsourcedIndexColumn` 釘住 —— 這裡只為了讓守「別的事」的
     舊 golden 照舊逐字比對，⛔ 不是洗掉本批的改動，更不是讓畫面重新出現。
     """
+    # 📌 W-DATA-MACROMICRO-FAILCLOSED（2026-12；有意識的接鏈，⛔ 不是漏改）：教學地圖備援鏈欄的修前原文先換回。
+    from tests.test_w_mm_revert_chain import mm_restore_edu_text
+    mm_restore_edu_text(mp)
     import src.ui.tabs.tab_edu as TE
     chapters = []
     for title, body in TE._PRINCIPLE_CHAPTERS:

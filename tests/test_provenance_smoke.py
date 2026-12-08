@@ -105,7 +105,9 @@ def test_ism_pmi_source_includes_specific_endpoint():
     assert "'source': f'FRED:{sid}'" in src or '"source": f"FRED:{sid}"' in src, \
         "fetch_ism_pmi FRED 段 source 須帶 series ID 變數"
     # 各 fallback 路徑須帶具體 endpoint
-    assert "'MacroMicro:us-ism-mfg-pmi'" in src, "MacroMicro 段 source 須含 chart slug"
+    # W-DATA-MACROMICRO-FAILCLOSED：MacroMicro 段（無權利證據）已移除，不得回歸（反向釘死，比舊錨更嚴）
+    assert "MacroMicro" not in src.split("def fetch_ism_pmi", 1)[1].split("\ndef ", 1)[0], \
+        "fetch_ism_pmi 不得再含 MacroMicro 取數段"
     assert "'ISM:ismworld.org'" in src, "ISM World 段 source 須含 host"
     assert "'DBnomics:ISM/pmi/pm'" in src, "DBnomics 段 source 須含 dataset 路徑"
     # PhilFed / OECD proxy 路徑須帶 FRED series ID + :proxy 標記

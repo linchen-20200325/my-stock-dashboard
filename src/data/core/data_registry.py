@@ -343,9 +343,10 @@ DATA_REGISTRY: list[dict[str, Any]] = [
      'frequency':'monthly', 'requires_key':None,
      'usage':'CBC 官方 API 備援',
      'state_key':None, 'pingable':False, 'ping_url':None},
-    # NDC 景氣燈號 v19.85 三源:FinMind TaiwanBusinessIndicator(官方鏡像,首選)
-    # → StockFeel → MacroMicro(v10.57.0 雙源降級為 fallback;StockFeel 文章有
-    # 1~2 月更新延遲,2026-07 實測停在 4 月號 → 曾致 101 天 stale)
+    # NDC 景氣燈號:FinMind TaiwanBusinessIndicator(官方鏡像,首選)
+    # → data.gov.tw 6099 官方 ZIP → StockFeel(StockFeel 文章有
+    # 1~2 月更新延遲,2026-07 實測停在 4 月號 → 曾致 101 天 stale);
+    # MacroMicro 末層無權利證據,已自取數路徑移除(fail-closed);原登錄列就地換成現行官方 6099 備援(列數與順序不變)
     {'category':'🇹🇼 台灣總經', 'name':'NDC 景氣燈號（FinMind 官方鏡像）', 'source':'FinMind',
      'endpoint':'api.finmindtrade.com/api/v4/data?dataset=TaiwanBusinessIndicator',
      'identifier':'TaiwanBusinessIndicator',
@@ -358,11 +359,11 @@ DATA_REGISTRY: list[dict[str, Any]] = [
      'frequency':'monthly', 'requires_key':None,
      'usage':'台灣景氣綜合分數（45 分制;⚠️ 文章更新落後 1~2 月,fallback 用）',
      'state_key':None, 'pingable':False, 'ping_url':None},
-    {'category':'🇹🇼 台灣總經', 'name':'NDC 景氣燈號（MacroMicro）', 'source':'MacroMicro',
-     'endpoint':'macromicro.me/collections/10/tw-monitoring-indicators-relative',
-     'identifier':'NDC_signal_v2_fallback',
+    {'category':'🇹🇼 台灣總經', 'name':'NDC 景氣燈號（官方 data.gov.tw 6099）', 'source':'data.gov.tw',
+     'endpoint':'data.gov.tw/api/v2/rest/dataset/6099',
+     'identifier':'NDC_signal_dgtw6099',
      'frequency':'monthly', 'requires_key':None,
-     'usage':'NDC 雙源 fallback',
+     'usage':'景氣指標及燈號（國發會官方 ZIP 備援；取數序在 FinMind 之後、StockFeel 之前）',
      'state_key':None, 'pingable':False, 'ping_url':None},
     {'category':'🇹🇼 台灣總經', 'name':'財政部出口統計', 'source':'MOF',
      'endpoint':'service.mof.gov.tw/public/Data/statistic/trade',

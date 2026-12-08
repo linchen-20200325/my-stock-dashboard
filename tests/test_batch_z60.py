@@ -953,7 +953,13 @@ class TestOldFilesUntouched:
     # 📌 R23.180 追加核准（總管 2026-12-03，⛔ 不是漏改）：只再動 `src/ui/tabs/tab_edu.py`（S4-3b：刪同章同源無證的
     #   「底部反例…（標準化位階 ≈ 8）」整段與其結論句；有據教學保留）。其餘 90 檔未動（檔數仍 91）。
     #   反向守衛見 `tests/test_s4_no_fake_legacy_ui.py::TestEduNoUnsourcedIndexColumn`。
-    _BASE_DIGEST = "525f271875f16acde5f60989d50920a50e42f864dfbdc24bbd399a731b26f573"
+    # ~~"525f271875f16acde5f60989d50920a50e42f864dfbdc24bbd399a731b26f573"~~（R23.180 後，至 eda977a1 仍成立）
+    # 📌 W-DATA-MACROMICRO-FAILCLOSED（2026-12，客戶 HOLD：MacroMicro 無權利證據，全站移出取數路徑；核准過的舊檔改動，⛔ 不是漏改）：
+    #   只動三個舊 UI 檔的**來源字樣**——`src/ui/tabs/tab_edu.py`（教學地圖美國總經備援鏈欄去 MacroMicro；抽模組常數
+    #   `_US_MACRO_FALLBACK_TEXT`）、`src/ui/pages/health_inspector.py`（NDC 兩處來源欄）、`src/ui/tabs/macro/section_mid.py`
+    #   （NDC 待取得卡的來源註記）。其餘 88 檔一個字都沒動（檔數仍 91）。指紋依本 docstring 的指示同步更新（⛔ 未回退該改動）；
+    #   反向守衛見 `tests/test_w_macromicro_failclosed.py`，還原鏈見 `tests/test_w_mm_revert_chain.py`。
+    _BASE_DIGEST = "4e7fe688d9c8befa124e6b40f703b14f2b5f3b626a7488966ce9a6058ec89d24"
 
     def test_no_diff_against_base(self):
         import hashlib

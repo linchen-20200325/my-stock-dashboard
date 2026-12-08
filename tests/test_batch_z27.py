@@ -62,6 +62,7 @@ from tests.test_m2n2_no_zero_fill import _apply
 from tests.test_batch_z33_inst import Z33_INST_REVERT_PAIRS as _Z33_INST_REVERT_PAIRS
 from tests.test_batch_z34 import Z34_REVERT_PAIRS as _Z34_REVERT_PAIRS
 from tests.test_batch_z34 import z34_pre_module as _z34_pre_module
+from tests.test_w_mm_revert_chain import MM_REVERT_PAIRS as _MM_REVERT_PAIRS
 
 _CROSS = Z7._CROSS
 _MID = Z7._MID
@@ -106,7 +107,11 @@ _REVERT = {
         + _Z33_INST_REVERT_PAIRS["mid"]
         # 📌 批 Z34（Q-z13，客戶 2026-10-10 核准，有意識的變更，⛔ 不是漏改）：§八 第一環只因資料未取得而沒過時
         #   火力分級卡改「⬜ 無法判定」；本組一併換回，讓還原結果仍逐字等於修前（`e333e5ff`）檔案（_PRE_SHA 不改）。
-        + _Z34_REVERT_PAIRS["mid"],
+        + _Z34_REVERT_PAIRS["mid"]
+        # 📌 W-DATA-MACROMICRO-FAILCLOSED（2026-12，客戶 HOLD：MacroMicro 無權利證據；有意識的接鏈，⛔ 不是漏改）：
+        #   §八 NDC 待取得卡的來源註記字樣（原「StockFeel+MacroMicro」）；本組一併換回，讓還原結果仍逐字等於修前
+        #   （`e333e5ff`）檔案（_PRE_SHA 不改）。
+        + _MM_REVERT_PAIRS["src/ui/tabs/macro/section_mid.py"],
 }
 #: 還原後原始碼的 sha256 ＝ 修前（`e333e5ff`）檔案
 _PRE_SHA = {
