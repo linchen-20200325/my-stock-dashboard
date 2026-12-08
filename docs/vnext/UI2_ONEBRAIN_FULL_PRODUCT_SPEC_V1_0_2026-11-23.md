@@ -3,7 +3,7 @@
 > **Canonical Product Baseline:** `UI2-ONEBRAIN-PRODUCT-V1.0-APPROVED-2026-11-23`  
 > 版本：v1.0；原核准日期：2026-11-23；Repo：`linchen-20200325/my-stock-dashboard`。  
 > **地位：APPROVED PRODUCT SPECIFICATION / NOT A CONSTRUCTION, MERGE, SOURCE, NOTIFICATION OR DEPLOY GATE**。依客戶提供之《投資股票 UI2＋OneBrain 產品規格書》十一章整合，與 [#1199 核准裁示](https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7110182570) 及 [三方案紀律](https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7110402272) 一致；核准的五項安全紅線不得弱化。  
-> **現行目標權威**：[`NEWUI2_CURRENT_TARGET_R7_2026-12-07.md`](NEWUI2_CURRENT_TARGET_R7_2026-12-07.md)（客戶 [#1199 c7479212103](https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7479212103)）；R7 是目標、**不放行任何 Gate、不宣稱 UI 已變更**。本規格是**股票案 v1.0 產品規格基準**，與 R7 並讀；兩者有差時以 R7 為準（R7 未改處沿用本規格）。不取代現行有效 DEC、`ONEBRAIN_ARCHITECTURE_2026-10-31.md`（ADR-OB-001 之名所指）、[`NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md`](NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md)（現行 Active presentation contract 唯一入口）、`PROJECT_RULES.md` 或正式施工 Gate。  
+> **現行目標權威**：[`NEWUI2_CURRENT_TARGET_R7_2026-12-07.md`](NEWUI2_CURRENT_TARGET_R7_2026-12-07.md)（客戶 [#1199 c7479212103](https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7479212103)）；R7 是目標、**不放行任何 Gate、不宣稱 UI 已變更**。本規格是**股票案 v1.0 產品規格基準**，與 R7 並讀；兩者有差時以 R7 為準（R7 未改處沿用本規格）。不取代現行有效 DEC、`ONEBRAIN_ARCHITECTURE_DECISION_2026-10-31.md`（ADR-OB-001；ID 行所在）、[`NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md`](NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md)（現行 Active presentation contract 唯一入口）、`PROJECT_RULES.md` 或正式施工 Gate。  
 > 開工前須重核 main／head／base／CI／QA（任何 SHA 皆非永久最新）。視覺核對稿 `stock_newui2_onebrain_design_review_v2.html` 是離線設計稿，不能當部署證據，原檔未入 repo。
 
 ## 第一章｜產品定位與權威邊界
