@@ -1,0 +1,395 @@
+"""R7 現行行為釘子（只釘現行，不改產品碼）：② #1412 五頁導覽顯示名逐字；④ #1425 新標的點擊前零 OneBrain 呼叫。
+
+出處：
+- ② #1412／`docs/vnext/NEWUI2_CURRENT_TARGET_R7_2026-12-07.md` §2「五頁市場／標的／持有／我的／資料與設定」。
+  顯示名來源常數 `shared/ui2_contract/pages.py::PAGE_LABELS`；渲染處 `src/ui2/shell/app.py::_render_nav`（`st.radio` 的 `format_func`）。
+  導覽顯示字串帶前綴 emoji（📊／🎯／💼／👤／🗂），R7 §2 只列中文名，故逐字比對的是「去掉前綴 emoji 與空白後的名稱」；
+  同時另釘兩個客戶已核的改名（持有、資料與設定）的完整顯示字串。
+- ④ #1425／R7 §6、§9：V1.0 新查詢標的無有效快取 → 先顯示確定性數據；OneBrain 只由使用者手動點擊觸發；點擊前零呼叫。
+  現況事實：UI2 頁底 OneBrain 槽是靜態 `⬜ 此功能尚未開放`，沒有按鈕、沒有 caller，故本檔**只釘「點擊前＝0」**，
+  不釘「點擊後會呼叫」（Stage F／caller 仍 HOLD；點擊後行為本機未涵蓋）。
+  計數替身包住 OneBrain／LLM 的實際入口：`onebrain_shadow.run_shadow`、`FakeProvider.propose_summary`（SummaryProvider 實作）、
+  `ai_fetcher.post_gemini`、`macro_state_locker._default_gemini_call`／`MacroStateLocker.execute_and_lock`。
+負控：② 對 `PAGE_LABELS` 以 monkeypatch 改一字後走真實渲染，斷言必須轉紅；④ 把計數替身掛進渲染路徑呼叫一次，斷言必須轉紅。
+"""
+from __future__ import annotations
+
+import http.client
+import re
+import socket
+import sys
+import urllib.request
+from pathlib import Path
+
+import pytest
+import requests
+from streamlit.testing.v1 import AppTest
+
+import src.services.ai_fetcher as AIF
+import src.services.macro_state_locker as MSL
+import src.services.onebrain_shadow as SHADOW
+import src.services.stock_local_lookup_service as svc
+from shared.ui2_contract import pages as PAGES
+from shared.ui2_contract.pages import MODE_CURATED, MODE_LOOKUP, P4_DATA, P4_HOLD, P4_MARKET, P4_ME, P4_TARGET
+from tests.onebrain_fake_provider import FakeProvider
+from tests.test_ui2_m2_lookup_integration import put, world  # noqa: F401  (world 是 fixture)
+from tests.test_ui2_real_feed import _feed as _real_feed
+
+ROOT = Path(__file__).resolve().parent.parent
+R7_DOC = ROOT / "docs/vnext/NEWUI2_CURRENT_TARGET_R7_2026-12-07.md"
+
+#: R7 §2 逐字（同時由 `_r7_names_from_doc` 從文件解析並與本常數互驗，防兩邊同時漂移）。
+R7_NAMES = ("市場", "標的", "持有", "我的", "資料與設定")
+
+
+def _r7_names_from_doc() -> tuple[str, ...]:
+    m = re.search(r"五頁([^；\n]+?)；桌機左導覽", R7_DOC.read_text(encoding="utf-8"))
+    assert m, "R7 §2 找不到『五頁…；桌機左導覽』句"
+    return tuple(m.group(1).split("／"))
+
+
+def _strip_emoji(label: str) -> str:
+    return re.sub(r"^[\W_]+", "", label).strip()
+
+
+def assert_nav_names_match_r7(options) -> None:
+    """渲染出的導覽顯示名（去前綴 emoji 後）必須與 R7 §2 所列逐字相同、順序相同、數量相同。"""
+    got = tuple(_strip_emoji(str(o)) for o in options)
+    assert got == R7_NAMES, f"導覽顯示名與 R7 §2 不同：{got!r} != {R7_NAMES!r}"
+
+
+def _render_nav_options(monkeypatch) -> list[str]:
+    _real_feed(monkeypatch)
+    at = AppTest.from_file(str(ROOT / "app_ui2.py"), default_timeout=60)
+    at.run(timeout=60)
+    assert not at.exception, at.exception
+    radios = [r for r in at.radio if r.key == "ui2_page"]
+    assert len(radios) == 1, "找不到導覽 radio（ui2_page）"
+    return list(radios[0].options)
+
+
+# ══════════════════════════════════════════════════════════════════
+# ② #1412 導覽頁名
+# ══════════════════════════════════════════════════════════════════
+def test_R7第2節頁名常數與文件互驗():
+    """釘 R7 §2：文件所列五頁名與本檔常數相同（兩邊任一漂移 → 紅）。"""
+    assert _r7_names_from_doc() == R7_NAMES
+
+
+def test_導覽渲染顯示名與R7第2節逐字相同(monkeypatch):
+    """#1412：真實渲染（app_ui2.py＋Real feed 固定輸入）的導覽顯示名＝R7 §2 五頁名；並釘兩個已核改名的完整顯示字串。"""
+    options = _render_nav_options(monkeypatch)
+    assert len(options) == 5
+    assert_nav_names_match_r7(options)
+    assert options[2] == "💼 持有" and options[4] == "🗂 資料與設定", options     # 客戶核准改名（持股→持有、資料→資料與設定）
+    assert [PAGES.PAGE_LABELS[p] for p in PAGES.PAGE_IDS] == options             # 來源常數與渲染一致
+
+
+def test_負控_helper餵錯值必須報錯():
+    """負控（純 helper）：一字之差、多空白、順序錯、少一頁，同一斷言函式都必須 AssertionError。"""
+    good = ["📊 市場", "🎯 標的", "💼 持有", "👤 我的", "🗂 資料與設定"]
+    assert_nav_names_match_r7(good)
+    for bad in (
+        ["📊 市場", "🎯 標的", "💼 持仓", "👤 我的", "🗂 資料與設定"],            # 持有→持仓
+        ["📊 市場", "🎯 標的", "💼 持 有", "👤 我的", "🗂 資料與設定"],           # 內部空白
+        ["📊 市場", "🎯 標的", "💼 持股", "👤 我的", "🗂 資料與設定"],            # 舊名
+        ["📊 市場", "🎯 標的", "💼 持有", "👤 我的", "🗂 資料"],                  # 舊名
+        ["🎯 標的", "📊 市場", "💼 持有", "👤 我的", "🗂 資料與設定"],            # 順序
+        ["📊 市場", "🎯 標的", "💼 持有", "👤 我的"],                           # 少一頁
+    ):
+        with pytest.raises(AssertionError):
+            assert_nav_names_match_r7(bad)
+
+
+@pytest.mark.parametrize("pid,wrong", [(P4_HOLD, "💼 持仓"), (P4_DATA, "🗂 資料與設置"), (P4_TARGET, "🎯 標地")])
+def test_負控_改渲染來源常數一字後真實導覽必須轉紅(monkeypatch, pid, wrong):
+    """負控（真實渲染）：monkeypatch 改 `PAGE_LABELS` 一字 → 重新渲染的導覽 → 同一斷言必須轉紅。"""
+    monkeypatch.setitem(PAGES.PAGE_LABELS, pid, wrong)
+    options = _render_nav_options(monkeypatch)
+    assert wrong in options, "替換沒進到渲染（負控空轉）"
+    with pytest.raises(AssertionError):
+        assert_nav_names_match_r7(options)
+
+
+# ══════════════════════════════════════════════════════════════════
+# ④ #1425 新標的點擊前零 OneBrain 呼叫
+# ══════════════════════════════════════════════════════════════════
+class Counter:
+    def __init__(self) -> None:
+        self.n = 0
+        self.who: list[str] = []
+
+    def hit(self, who: str) -> None:
+        self.n += 1
+        self.who.append(who)
+
+
+def assert_zero_onebrain_calls(c: Counter) -> None:
+    assert c.n == 0, f"點擊前不得呼叫 OneBrain／LLM，卻呼叫 {c.n} 次：{c.who}"
+
+
+@pytest.fixture
+def counter(monkeypatch) -> Counter:
+    """計數替身包住 OneBrain／LLM 實際入口（raising=True：入口改名或消失 → 此 fixture 紅，防守衛空轉）。"""
+    c = Counter()
+    monkeypatch.setattr(SHADOW, "run_shadow", lambda *a, **k: c.hit("run_shadow"))
+    monkeypatch.setattr(FakeProvider, "propose_summary", lambda self, *a, **k: c.hit("FakeProvider.propose_summary"))
+    monkeypatch.setattr(AIF, "post_gemini", lambda *a, **k: (c.hit("post_gemini"), (None, "probe"))[1])
+    monkeypatch.setattr(MSL, "_default_gemini_call", lambda *a, **k: (c.hit("_default_gemini_call"), "")[1])
+    monkeypatch.setattr(MSL.MacroStateLocker, "execute_and_lock", lambda self, *a, **k: c.hit("execute_and_lock"))
+    return c
+
+
+def _lookup_new_symbol(world, symbol="7777") -> AppTest:        # noqa: F811
+    """產品入口 app_ui2.py（Real，零網路）＋本機 CSV 世界：對一檔『新標的』（無任何快取）輸入並查詢。"""
+    put(world, f"{symbol}.csv")
+    _real_feed(world.monkeypatch)
+    at = AppTest.from_file(str(ROOT / "app_ui2.py"), default_timeout=60)
+    at.session_state["ui2_page"] = P4_TARGET
+    at.session_state["ui2_target_mode"] = MODE_LOOKUP
+    at.run(timeout=60)
+    assert not at.exception, at.exception
+    at.text_input(key="ui2_lookup_text").set_value(symbol)
+    at.selectbox(key="ui2_local_file").set_value(f"{symbol}.csv")
+    at.button[0].click().run(timeout=60)
+    assert not at.exception, at.exception
+    return at
+
+
+def test_新標的未點擊OneBrain前零呼叫(world, counter):        # noqa: F811
+    """#1425／R7 §6：新標的查詢（確定性數據已顯示）後，OneBrain／LLM 入口計數＝0；只釘『點擊前』。"""
+    at = _lookup_new_symbol(world)
+    assert any(r.op == "query" for r in world.calls), "查詢沒走到本機查詢服務（防空轉）"
+    html = "".join(m.value for m in at.markdown)
+    assert 'data-ui2-l1="onebrain"' in html, "頁底 OneBrain 槽沒渲染（防空轉）"
+    for b in at.button:                                           # 現況：沒有任何 OneBrain 按鈕（無 caller）；若日後出現，本檔不涵蓋點擊後
+        assert "onebrain" not in str(getattr(b, "key", "") or "").lower() and "onebrain" not in str(b.label).lower()
+    assert_zero_onebrain_calls(counter)
+
+
+def test_負控_helper對計數大於零必須報錯():
+    c = Counter()
+    assert_zero_onebrain_calls(c)
+    c.hit("x")
+    with pytest.raises(AssertionError):
+        assert_zero_onebrain_calls(c)
+
+
+@pytest.mark.parametrize("entry", ["run_shadow", "post_gemini", "_default_gemini_call", "execute_and_lock"])
+def test_負控_渲染路徑注入一次OneBrain呼叫計數必須轉紅(world, counter, monkeypatch, entry):  # noqa: F811
+    """負控（真實渲染路徑）：把計數替身掛進查詢流程呼叫一次 → 同一斷言必須轉紅。"""
+    real = svc.run_local_lookup_with_research_evidence
+    inject = {
+        "run_shadow": lambda: SHADOW.run_shadow(None, None),
+        "post_gemini": lambda: AIF.post_gemini("k", "p"),
+        "_default_gemini_call": lambda: MSL._default_gemini_call("p"),
+        "execute_and_lock": lambda: MSL.MacroStateLocker.execute_and_lock(None, {}),
+    }[entry]
+
+    def with_auto_call(request, **kw):
+        inject()
+        return real(request, **kw)
+
+    monkeypatch.setattr(svc, "run_local_lookup_with_research_evidence", with_auto_call)
+    _lookup_new_symbol(world)
+    assert counter.n >= 1, "注入沒被計數（負控空轉）"
+    with pytest.raises(AssertionError):
+        assert_zero_onebrain_calls(counter)
+
+
+# ══════════════════════════════════════════════════════════════════
+# ⑤ 補強（非作者 QA）：網路層零 AI＋R7 §6 逐項操作（#1407／#1425）
+# ══════════════════════════════════════════════════════════════════
+#: 實際 AI 路徑（`git grep` 實證）：ai_fetcher.post_gemini／app_ai_service.gemini_call／ai_qa_service 皆經 `requests.post`
+#: → `requests.sessions.Session.request`；故攔 Session.request（含 requests.post/get 頂層函式）＝涵蓋 sidebar_health、
+#: financial_health_engine、ai_qa_service、macro_state_locker 全部經 requests 的路徑。另加 urllib／http.client／socket
+#: 對 AI 主機的底層攔截；httpx／anthropic／openai／google.genai 本環境未安裝且 src 無 import，以「模組不得被載入」守住。
+AI_HOSTS = ("generativelanguage.googleapis.com", "api.anthropic.com", "api.openai.com", "openai.azure.com", "aiplatform.googleapis.com")
+AI_SDKS = ("httpx", "anthropic", "openai", "google.genai", "google.generativeai")
+
+
+class NetProbe:
+    def __init__(self) -> None:
+        self.events: list[str] = []
+        self.sdk_before = {m for m in sys.modules if m.split(".")[0] in {x.split(".")[0] for x in AI_SDKS}}
+
+    def hit(self, what: str) -> None:
+        self.events.append(what)
+
+    @property
+    def total(self) -> int:
+        now = {m for m in sys.modules if m.split(".")[0] in {x.split(".")[0] for x in AI_SDKS}}
+        return len(self.events) + len(now - self.sdk_before)
+
+
+def _is_ai(x) -> bool:
+    return any(h in str(x) for h in AI_HOSTS)
+
+
+@pytest.fixture
+def netprobe(monkeypatch) -> NetProbe:
+    """網路層探針：對 AI 主機的 requests／urllib／http.client／socket 任一層出口計數並擋下（不真連線）。"""
+    p = NetProbe()
+    real_req = requests.sessions.Session.request
+    real_open = urllib.request.urlopen
+    real_conn = http.client.HTTPConnection.connect
+    real_gai = socket.getaddrinfo
+
+    def spy_req(self, method, url, *a, **k):
+        if _is_ai(url):
+            p.hit(f"requests→{url}")
+            raise requests.exceptions.ConnectionError("probe")
+        return real_req(self, method, url, *a, **k)
+
+    def spy_open(url, *a, **k):
+        u = getattr(url, "full_url", url)
+        if _is_ai(u):
+            p.hit(f"urlopen→{u}")
+            raise OSError("probe")
+        return real_open(url, *a, **k)
+
+    def spy_conn(self, *a, **k):
+        if _is_ai(self.host):
+            p.hit(f"http.client→{self.host}")
+            raise OSError("probe")
+        return real_conn(self, *a, **k)
+
+    def spy_gai(host, *a, **k):
+        if _is_ai(host):
+            p.hit(f"getaddrinfo→{host}")
+            raise socket.gaierror("probe")
+        return real_gai(host, *a, **k)
+
+    monkeypatch.setattr(requests.sessions.Session, "request", spy_req)
+    monkeypatch.setattr(urllib.request, "urlopen", spy_open)
+    monkeypatch.setattr(http.client.HTTPConnection, "connect", spy_conn)
+    monkeypatch.setattr(socket, "getaddrinfo", spy_gai)
+    return p
+
+
+def assert_zero_net(p: NetProbe, c: Counter, where: str) -> None:
+    assert p.total == 0, f"{where}：網路層出現對外 AI 呼叫 {p.events}"
+    assert c.n == 0, f"{where}：OneBrain／LLM 入口被呼叫 {c.who}"
+
+
+def _nonai_buttons(at):
+    return [b for b in at.button if "onebrain" not in str(getattr(b, "key", "") or "").lower() and "onebrain" not in str(b.label).lower()]
+
+
+def _real_at(world, page=P4_MARKET, mode=MODE_CURATED) -> AppTest:        # noqa: F811
+    for s in ("0050", "2330", "0056"):
+        put(world, f"{s}.csv")
+    _real_feed(world.monkeypatch)
+    at = AppTest.from_file(str(ROOT / "app_ui2.py"), default_timeout=60)
+    at.session_state["ui2_page"] = page
+    at.session_state["ui2_target_mode"] = mode
+    return at
+
+
+def _ok(at, where, p, c, steps):
+    assert not at.exception, (where, at.exception)
+    assert_zero_net(p, c, where)
+    steps.append(where)
+
+
+def test_R7第6節_瀏覽翻頁跨頁搜尋全程網路層與五入口皆零呼叫(world, counter, netprobe):        # noqa: F811
+    """#1407／#1425／R7 §6「瀏覽／翻頁／跨頁跳轉／搜尋不自動呼叫」逐項（Real 固定輸入、零網路）：
+    ①初次載入 ②五頁導覽切換（ui2_page 五值，經真 radio 與 session_state 兩種）③同頁翻頁：日K期間 radio 20／60、
+    標的模式 curated↔lookup、暗色切換、導覽收合、逐一展開 expander 無法於 AppTest 觸發（NV）④跨頁往返 ⑤搜尋輸入／查詢／連續多檔／重複查同檔
+    ⑥逐一點擊現有非 OneBrain 按鈕。每步後網路層與五入口計數皆須＝0。"""
+    steps: list[str] = []
+    at = _real_at(world)
+    at.run(timeout=60)
+    _ok(at, "初次載入", netprobe, counter, steps)
+    for pg in (P4_MARKET, P4_TARGET, P4_HOLD, P4_ME, P4_DATA, P4_MARKET):          # 跨頁往返
+        at.session_state["ui2_page"] = pg
+        at.run(timeout=60)
+        _ok(at, f"session切頁:{pg}", netprobe, counter, steps)
+    nav = [r for r in at.radio if r.key == "ui2_page"][0]
+    for opt in nav.options:                                                         # 真 radio 操作
+        [r for r in at.radio if r.key == "ui2_page"][0].set_value(opt).run(timeout=60)
+        _ok(at, f"radio切頁:{opt}", netprobe, counter, steps)
+    at.session_state["ui2_page"] = P4_MARKET
+    at.run(timeout=60)
+    for d in (60, 20):                                                              # 同頁翻頁：日K期間
+        rs = [r for r in at.radio if r.key == "ui2_kbar_days"]
+        assert rs, "Real 日K期間 radio 不存在（防空轉）"
+        rs[0].set_value(d).run(timeout=60)
+        _ok(at, f"日K期間:{d}", netprobe, counter, steps)
+    for key in ("ui2_dark", "ui2_nav_collapsed"):
+        for v in (True, False):
+            at.toggle(key=key).set_value(v).run(timeout=60)
+            _ok(at, f"toggle:{key}={v}", netprobe, counter, steps)
+    at.session_state["ui2_page"] = P4_TARGET
+    for mode in (MODE_CURATED, MODE_LOOKUP, MODE_CURATED, MODE_LOOKUP):            # 同頁切換模式
+        at.session_state["ui2_target_mode"] = mode
+        at.run(timeout=60)
+        _ok(at, f"模式:{mode}", netprobe, counter, steps)
+    for sym in ("0050", "2330", "0056", "0050"):                                    # 搜尋／查詢／連續多檔／重複
+        at.text_input(key="ui2_lookup_text").set_value(sym).run(timeout=60)
+        _ok(at, f"搜尋輸入:{sym}", netprobe, counter, steps)
+        at.selectbox(key="ui2_local_file").set_value(f"{sym}.csv")
+        at.button[0].click().run(timeout=60)
+        _ok(at, f"查詢:{sym}", netprobe, counter, steps)
+    assert any(r.op == "query" for r in world.calls), "查詢沒走到本機查詢服務（防空轉）"
+    at.session_state["ui2_page"] = P4_DATA                                          # 資料與設定頁（診斷按鈕只在使用者點才探測）
+    at.run(timeout=60)
+    _ok(at, "跨頁至資料與設定", netprobe, counter, steps)
+    for pg in (P4_MARKET, P4_TARGET):                                               # 逐一點擊非 OneBrain 按鈕（現有手動動作，不得觸發 AI）
+        at.session_state["ui2_page"] = pg
+        at.run(timeout=60)
+        for i in range(len(_nonai_buttons(at))):
+            _nonai_buttons(at)[i].click().run(timeout=60)
+            _ok(at, f"點擊按鈕:{pg}#{i}", netprobe, counter, steps)
+    assert len(steps) >= 30, steps                                                  # 流程真的跑完（防空轉）
+
+
+@pytest.mark.parametrize("route", ["requests", "urlopen", "http.client", "getaddrinfo", "五入口_post_gemini"])
+def test_負控_自動AI呼叫掛進頁面切換流程網路層與入口計數必須轉紅(world, counter, netprobe, monkeypatch, route):      # noqa: F811
+    """負控（真實流程）：把『對 AI 主機的呼叫』掛進查詢服務，經與探針相同的底層送出 → 同一斷言 `assert_zero_net` 必須 AssertionError。"""
+    real = svc.run_local_lookup_with_research_evidence
+    url = "https://generativelanguage.googleapis.com/v1/models/x:generateContent"
+
+    def fire():
+        try:
+            if route == "requests":
+                requests.post(url, json={}, timeout=1)
+            elif route == "urlopen":
+                urllib.request.urlopen(url, timeout=1)
+            elif route == "http.client":
+                http.client.HTTPSConnection("generativelanguage.googleapis.com", timeout=1).connect()
+            elif route == "getaddrinfo":
+                socket.getaddrinfo("api.anthropic.com", 443)
+            else:
+                AIF.post_gemini("k", "p")
+        except (requests.exceptions.RequestException, OSError):
+            pass
+
+    def with_auto_call(request, **kw):
+        fire()
+        return real(request, **kw)
+
+    monkeypatch.setattr(svc, "run_local_lookup_with_research_evidence", with_auto_call)
+    at = _real_at(world, P4_TARGET, MODE_LOOKUP)
+    at.run(timeout=60)
+    at.text_input(key="ui2_lookup_text").set_value("0050")
+    at.selectbox(key="ui2_local_file").set_value("0050.csv")
+    at.button[0].click().run(timeout=60)
+    assert netprobe.total + counter.n >= 1, "注入沒被偵測（負控空轉）"
+    with pytest.raises(AssertionError):
+        assert_zero_net(netprobe, counter, "負控")
+
+
+def test_負控_AI_SDK模組被載入即轉紅():
+    """負控：httpx／anthropic 等 SDK 在流程中被 import → NetProbe.total 非零（本環境未安裝，以假模組模擬載入）。"""
+    import types
+    p = NetProbe()
+    sys.modules.setdefault("anthropic", types.ModuleType("anthropic"))
+    try:
+        assert p.total >= 1 or "anthropic" in p.sdk_before
+        if "anthropic" not in p.sdk_before:
+            with pytest.raises(AssertionError):
+                assert_zero_net(p, Counter(), "sdk")
+    finally:
+        if "anthropic" not in p.sdk_before:
+            sys.modules.pop("anthropic", None)
