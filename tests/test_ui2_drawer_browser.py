@@ -1562,3 +1562,172 @@ def test_r7_return_keep_negative_controls_bite(browser, tmp_path_factory, mode, 
     finally:
         proc.kill()
     assert not criterion(o), f"負控 {mode} 沒有讓 {criterion.__name__} 失敗＝判準空轉"
+
+
+# ══════════════════════════════════════════════════════════════════
+# W-PROD-R7-1435-TESTS｜M8 首繪／rerun 背景色序列（old→new 自動化）＋ 左導覽收合 64px
+# ══════════════════════════════════════════════════════════════════
+LIGHT_BG = "rgb(245, 247, 250)"          # 明亮 `.stApp` 背景（R7 §2 色票 #F5F7FA）
+DARK_BG = "rgb(13, 20, 32)"              # 暗色 `.stApp` 背景（#0D1420）
+_BG_SEQ_JS = """(() => { window.__bgseq = []; let last = null;
+  const f = () => { const e = document.querySelector('.stApp'); if (e) { const c = getComputedStyle(e).backgroundColor;
+    if (c !== last) { window.__bgseq.push(c); last = c; } } requestAnimationFrame(f); };
+  requestAnimationFrame(f); })();"""
+
+
+def _bg_seq_page(browser, url, vp, query):
+    """在文件開始前注入 rAF 取樣器；回傳 (ctx, page)。序列＝`.stApp` 背景色**連續去重**的出現順序（不含時間，避免 flaky）。"""
+    ctx = browser.new_context(viewport=vp, is_mobile=False, has_touch=False)
+    pg = ctx.new_page()
+    pg.add_init_script(_BG_SEQ_JS)
+    pg.goto(url + ("?" + query if query else ""))
+    pg.wait_for_selector(".ui2-qa", timeout=40000)
+    return ctx, pg
+
+
+def _bg_settle(pg, final: str) -> list[str]:
+    pg.wait_for_function("(c) => { const s = window.__bgseq; return s.length > 0 && s[s.length - 1] === c; }", arg=final, timeout=15000)
+    prev = -1
+    for _ in range(40):                                  # 條件等待：序列長度連續兩次取樣不變才視為穩定（非固定 sleep）
+        n = pg.evaluate("() => window.__bgseq.length")
+        if n == prev:
+            break
+        prev = n
+        pg.wait_for_function("(n) => window.__bgseq.length !== n || document.readyState === 'complete'", arg=n, timeout=2000)
+    return pg.evaluate("() => window.__bgseq")
+
+
+def _bg_violations(default_seq: list[str], dark_seq: list[str], dark_after_rerun: list[str], default_after_rerun: list[str]) -> list[str]:
+    """判準（空＝通過）。old＝無 theme 參數（S1 現況行為）；new＝`theme=dark` 分享連結。
+    ① 明亮預設終點＝LIGHT_BG，且序列從未出現 DARK_BG；② 暗色連結終點＝DARK_BG；③ 暗色連結相對 old 的**新增色階恰為 {DARK_BG}**（不引入其他新色）；
+    ④ rerun（換頁）不新增任何色階（兩種模式皆然）。"""
+    bad = []
+    if not default_seq or default_seq[-1] != LIGHT_BG or DARK_BG in default_seq:
+        bad.append("default-not-light-only")
+    if not dark_seq or dark_seq[-1] != DARK_BG:
+        bad.append("dark-link-not-dark")
+    if set(dark_seq) - set(default_seq) != {DARK_BG}:
+        bad.append("new-colors:" + ",".join(sorted(set(dark_seq) - set(default_seq) - {DARK_BG})))
+    if dark_after_rerun != dark_seq:
+        bad.append("dark-rerun-added")
+    if default_after_rerun != default_seq:
+        bad.append("default-rerun-added")
+    return bad
+
+
+def test_m8_first_paint_and_rerun_background_sequences_old_to_new(browser, real_url):
+    """M8：首繪與 rerun 的 `.stApp` 背景色序列。old＝無參數；new＝theme=dark。換頁（rerun）不得新增色階；暗色連結相對 old 只多 DARK_BG。
+    FACT（本機實測，序列含 Streamlit 自身預設底色 #FFFFFF／#0E1117）：old＝[#FFFFFF,#0E1117,#F5F7FA]；new＝old＋[#0D1420]（暗色連結首繪**會先經過明亮色再轉暗**，此為現況，本測試釘住『不再增加』而非宣稱無閃爍）。"""
+    d_ctx, d = _bg_seq_page(browser, real_url, DESKTOP, "")
+    k_ctx, k = _bg_seq_page(browser, real_url, DESKTOP, "theme=dark")
+    try:
+        default_seq = _bg_settle(d, LIGHT_BG)
+        dark_seq = _bg_settle(k, DARK_BG)
+        for pg in (d, k):                                                         # rerun：逐頁換頁
+            for i in range(5):
+                pg.locator(NAV_LABEL).nth(i).click()
+                pg.wait_for_function("(i) => document.querySelectorAll('.st-key-ui2_nav [role=radiogroup] > label')[i].querySelector('input').checked", arg=i, timeout=15000)
+        d_after = _bg_settle(d, LIGHT_BG)
+        k_after = _bg_settle(k, DARK_BG)
+        assert _bg_violations(default_seq, dark_seq, k_after, d_after) == [], (default_seq, dark_seq, k_after, d_after)
+    finally:
+        d_ctx.close()
+        k_ctx.close()
+
+
+def test_m8_guard_negative_controls():
+    old = ["rgb(255, 255, 255)", "rgb(14, 17, 23)", LIGHT_BG]
+    new = old + [DARK_BG]
+    assert _bg_violations(old, new, new, old) == []
+    extra = old + ["rgb(1, 2, 3)", DARK_BG]
+    assert _bg_violations(old, extra, extra, old) == ["new-colors:rgb(1, 2, 3)"]                                     # 新增非預期色階
+    assert _bg_violations(old, new, new + [LIGHT_BG], old) == ["dark-rerun-added"]                                   # rerun 閃回明亮
+    assert _bg_violations(old, new, new, old + [DARK_BG]) == ["default-rerun-added"]                                  # 明亮預設 rerun 誤閃暗色
+    flashed = old + [DARK_BG]
+    assert _bg_violations(flashed, new, new, flashed)[0] == "default-not-light-only"                                 # 明亮預設首繪誤含暗色
+    assert _bg_violations(old, old, old, old) == ["dark-link-not-dark", "new-colors:"]                                   # 暗色連結沒變暗
+
+
+def test_m8_teeth_live_injected_flash_turns_guard_red(browser, real_url):
+    """活體負控：在已穩定的暗色連結頁注入 `.stApp{background:#123456}` → 序列多一個色階 → 判準非空；移除後再度回到原色（判準仍以原序列為準）。"""
+    k_ctx, k = _bg_seq_page(browser, real_url, DESKTOP, "theme=dark")
+    try:
+        before = _bg_settle(k, DARK_BG)
+        h = k.add_style_tag(content="html body .stApp.stApp{background:#123456 !important}")
+        k.wait_for_function("() => window.__bgseq[window.__bgseq.length - 1] === 'rgb(18, 52, 86)'", timeout=10000)
+        after = k.evaluate("() => window.__bgseq")
+        assert after != before
+        assert _bg_violations([*before[:-1]], before, after, [*before[:-1]]) != []                                   # dark-rerun-added
+        h.evaluate("e => e.remove()")
+    finally:
+        k_ctx.close()
+
+
+_NAV_JS = """() => { const R = e => Math.round(e.getBoundingClientRect().width);
+  const nav = document.querySelector('.st-key-ui2_nav'); const bc = document.querySelector('.block-container');
+  const ls = [...nav.querySelectorAll('[role=radiogroup] > label')];
+  return {rail: getComputedStyle(document.querySelector('.stApp')).getPropertyValue('--ui2-rail-w').trim(), nav: R(nav),
+    padL: parseFloat(getComputedStyle(bc).paddingLeft), labels: ls.map(R), n: ls.length,
+    fs: ls.map(l => getComputedStyle(l.querySelector('p')).fontSize), docSW: document.documentElement.scrollWidth, docCW: document.documentElement.clientWidth,
+    checked: document.querySelector('.st-key-ui2_nav_collapsed input').checked}; }"""
+
+
+def _nav_violations(s: dict, collapsed: bool) -> list[str]:
+    bad = []
+    want = 64 if collapsed else 200
+    if s["rail"] != f"{want}px":
+        bad.append(f"rail:{s['rail']}")
+    if abs(s["nav"] - want) > 1:
+        bad.append(f"nav-width:{s['nav']}")
+    if s["n"] != 5:
+        bad.append(f"nav-items:{s['n']}")
+    if max(s["labels"]) > want:
+        bad.append(f"label-wider-than-rail:{max(s['labels'])}")
+    if abs(s["padL"] - (want + 24)) > 1:
+        bad.append(f"content-offset:{s['padL']}")
+    if s["docSW"] > s["docCW"]:
+        bad.append("hscroll")
+    if collapsed and any(f != "0px" for f in s["fs"]):
+        bad.append("label-text-not-hidden")
+    return bad
+
+
+def _toggle_nav(ui: Ui, collapsed: bool) -> None:
+    ui.pg.locator(".st-key-ui2_nav_collapsed label").first.click()
+    ui.pg.wait_for_function("(c) => document.querySelector('.st-key-ui2_nav_collapsed input').checked === c", arg=collapsed, timeout=15000)
+    ui.pg.wait_for_function("(w) => getComputedStyle(document.querySelector('.stApp')).getPropertyValue('--ui2-rail-w').trim() === w", arg=f"{64 if collapsed else 200}px", timeout=15000)
+
+
+@pytest.mark.parametrize("query", ["", "theme=dark"], ids=["light", "dark"])
+def test_desktop_left_nav_collapses_to_64px_and_persists_across_pages(browser, real_url, query):
+    ui = Ui(browser, real_url, DESKTOP, query, mobile=False)
+    try:
+        assert _nav_violations(ui.pg.evaluate(_NAV_JS), False) == []                    # 預設展開 200px
+        _toggle_nav(ui, True)
+        assert _nav_violations(ui.pg.evaluate(_NAV_JS), True) == []
+        for label, pid in zip(PAGES, PAGE_IDS):                                          # 收合狀態跨五頁保持；每項仍可點、頁面確實切換
+            ui.click_page(label, pid)
+            assert _nav_violations(ui.pg.evaluate(_NAV_JS), True) == [], pid
+        _toggle_nav(ui, False)                                                           # 還原 200px
+        assert _nav_violations(ui.pg.evaluate(_NAV_JS), False) == []
+        assert ui.errs == []
+    finally:
+        ui.close()
+
+
+def test_left_nav_64px_guard_negative_controls(browser, real_url):
+    """活體負控：收合後注入破壞（導覽寬 120px／內容左距不跟隨／出現橫捲）→ `_nav_violations` 各自非空；移除後回綠。"""
+    ui = Ui(browser, real_url, DESKTOP, "", mobile=False)
+    try:
+        _toggle_nav(ui, True)
+        assert _nav_violations(ui.pg.evaluate(_NAV_JS), True) == []
+        for css, key in ((".st-key-ui2_nav{width:120px !important}", "nav-width:"),
+                         ("html body .stApp .block-container{padding-left:24px !important}", "content-offset:"),
+                         ("html{min-width:1600px !important}", "hscroll")):
+            h = ui.pg.add_style_tag(content=css)
+            ui.pg.wait_for_timeout(250)
+            assert any(v.startswith(key) for v in _nav_violations(ui.pg.evaluate(_NAV_JS), True)), css
+            h.evaluate("e => e.remove()")
+        assert _nav_violations(ui.pg.evaluate(_NAV_JS), True) == []
+    finally:
+        ui.close()
