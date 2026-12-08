@@ -6,13 +6,13 @@
 
 | # | 欄位 | 內容 |
 |---|---|---|
-| 1 | latest verified main SHA | 撰寫時：main `a9304612`，規則指紋 `48537b25`；以 LIVE 為準（`git log -1 -- CLAUDE.md PROJECT_RULES.md`） |
+| 1 | latest verified main SHA | 撰寫時：main `e9290f48`，規則指紋 `48537b25`；以 LIVE 為準（`git log -1 -- CLAUDE.md PROJECT_RULES.md`） |
 | 2 | current working branch | `claude/w-handoff-1208`（HANDOFF Resume Checkpoint 刷新） |
 | 3 | current PR | #1542（本刷新）＋進行中 PR 見第 4 欄 |
-| 4 | current task / batch | 進行中（撰寫時快照，LIVE 為準）：#1539（DH-INST-FILL0 旗標，head `f285cceb`，R3 修正中）；W-DH-FINMIND-META-LEAK（P1，待 #1539 合併後開 PR）；W-XV-M3（B1，計畫中）；AUD-DH-357-DIV-FIELD（A1，只讀）。產品工作依 #1199 AI2 最新工作池續行 |
-| 5 | completed in this batch | 2026-12-08 已合併：#1534（`48537b25`）、#1535（`437c3d62`）、#1536（`0b05286c`）、#1537（`4395ab9d`）、#1538（`5b0a5829`）、#1540（`f4088675`）、#1541（`a9304612`）。其餘已合併項以 main／LIVE `gh api` 為準 |
-| 6 | exact current stopping point | #1539 待修正後驗收與 CI；W-DH-FINMIND-META-LEAK 待 #1539 合併；W-XV-M3、AUD-DH-357-DIV-FIELD 進行中；未合併者以 LIVE 為準 |
-| 7 | next single action | LIVE GitHub Verification Gate → #1199 AI2 最新工作池與派工；#1539 合併後依派工開 W-DH-FINMIND-META-LEAK 與下一批 BACKLOG 同步 |
+| 4 | current task / batch | 進行中（撰寫時快照，LIVE 為準）：W-DH-FINMIND-META-LEAK（P1，開 PR 中）；#1543 W-XV-M3（B1，Draft，QA 中）；DG-357-DIV-FIELD（#1199 c7533276031，待 GPT）。`UI_VISUAL_FIDELITY_GATE`（C1）與 vnext 現行義務層掃描（A1）仍按原 Gate 並行驗收（位置：`PROJECT_RULES.md`、`docs/DECISIONS.md`；重跑 `git grep -l UI_VISUAL_FIDELITY_GATE`）；非承重者不延後產品工作。產品工作依 #1199 AI2 最新工作池續行 |
+| 5 | completed in this batch | 2026-12-08 已合併：#1534（`48537b25`）、#1535（`437c3d62`）、#1536（`0b05286c`）、#1537（`4395ab9d`）、#1538（`5b0a5829`）、#1540（`f4088675`）、#1541（`a9304612`）、#1539（`e9290f48`）。其餘已合併項以 main／LIVE `gh api` 為準 |
+| 6 | exact current stopping point | W-DH-FINMIND-META-LEAK 待 P1 開 PR；#1543 待 QA 與 CI；DG-357-DIV-FIELD 待 GPT；未合併者以 LIVE 為準 |
+| 7 | next single action | LIVE GitHub Verification Gate → #1199 AI2 最新工作池與派工；下一批 BACKLOG 同步（含 #1539／#1541 結案列）依 AI2 派工 |
 | 8 | tests / CI 已完成 | 以各 PR 的 LIVE CI 為準；本檔不記本機測試數字 |
 | 9 | tests / CI 尚未完成 | 非作者驗收（O1／D1，守衛類加 G1）；GPT 讀 main 全文驗收（未取得前不宣告文件整理完成） |
 | 10 | unresolved true Stop Gates | 見「HOLD 與具名 Gate」 |
@@ -20,11 +20,11 @@
 | 12 | relevant evidence location | #1199 c7499557643（R18 真取代口徑）；各 PR 描述（①–⑤） |
 | 13 | recommended Model | Sonnet 5.5（本批文件改寫；治理語意高風險時由 AI2 另裁） |
 | 14 | recommended Effort | Medium |
-| 15 | last checkpoint timestamp | 2026-12-08T22:26Z（撰寫時；以 LIVE 為準） |
+| 15 | last checkpoint timestamp | 2026-12-08T23:28Z（撰寫時；以 LIVE 為準） |
 
 ## 現行階段
 
-階段 2（產品五線）；P0 文件真取代（W-GOV、W-SSOT、W-PROD）已合併，現為 R18 殘餘收尾（第 4 欄）。第五階段（歷史 PR／分支／Actions 清理）延後到正式交付後（客戶 c7459079324）。其後以 #1199 最新 `AI2｜` 指示為準。
+階段 2（產品五線）；P0 文件真取代（W-GOV、W-SSOT、W-PROD）已合併，R18 殘餘已全數合併，現行工作見第 4 欄。第五階段（歷史 PR／分支／Actions 清理）延後到正式交付後（客戶 c7459079324）。其後以 #1199 最新 `AI2｜` 指示為準。
 
 現行正式產品目標＝R7（客戶核准 c7479212103；載體 `docs/vnext/NEWUI2_CURRENT_TARGET_R7_2026-12-07.md`）；R7 是目標層，不放行任何原保留 Gate。客戶已核准 R6 UI 視覺方向（c7471280909）與 #1422 主題網址、#1426 四個 session 鍵（c7480537551）；兩者實作皆已合併（#1435、#1438），產品驗收未完成（`R7-THEME-URL-1422`、`R7-RETURN-KEYS-1426`）。
 
