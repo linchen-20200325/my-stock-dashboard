@@ -11,7 +11,7 @@
             這些測試**照常執行、不得 xfail／skip**）。
 
 ⛔ 本檔不碰任何 `src/`、不改任何既有測試的斷言；純讀 docs。
-⛔ 本檔不是「UI 已改好」的證明——現行 Preview 仍有舊 L2／L3（implementation deviation，BACKLOG §5.1.26）。
+⛔ 本檔不是「UI 已改好」的證明——現行 Preview 仍有舊 L2／L3（implementation deviation，BACKLOG NUI2-TESTS-PENDING-UI-CORRECTION）。
 """
 from __future__ import annotations
 
@@ -171,10 +171,8 @@ def test_supersede_map_and_project_rules_section_30_are_wired():
 # ---------------------------------------------------------------- (iii) 橫幅
 BANNERED = (
     "docs/vnext/FINAL_UI_CONTRACT_FREEZE_2026-11-02.md",
-    "docs/vnext/NEWUI2_WIREFRAMES_2026-11-02.md",
     "docs/vnext/PRESENTATION_CONTRACT_vNext_2026-10-29.md",
     "docs/vnext/FINAL_UI_CAPABILITY_MAP_2026-11-02.md",
-    "docs/vnext/NEWUI2_ARCHITECTURE_GATE_2026-11-02.md",
     "docs/vnext/NEWUI2_REAL_FEED_MAPPING_2026-11-03.md",
     "docs/governance/UI_VISUAL_FIDELITY_GATE.md",
     "docs/vnext/ME_PAGE_DRAFT_2026-10-25.md",
@@ -207,6 +205,87 @@ def test_migration_cutover_contract_is_current_and_keeps_core_obligations():
         assert must in t, must
     # 現行文件不得再帶「部分取代」橫幅、刪除線或舊四頁驗收對象
     assert BANNER not in t and "~~" not in t and "四頁逐頁驗收" not in t
+
+
+WF_DOC = "docs/vnext/NEWUI2_WIREFRAMES_2026-11-02.md"
+
+
+def _wf_violations(t: str) -> list:
+    bad = []
+    if "R6 錨點註記" in t or "~~" in t or BANNER in t or "歷史線框，非施工腳本" in t:
+        bad.append("superseded-layer")
+    if "▸ 為什麼（L2）" in t or "▸ 指標明細（16 項）（L3）" in t or "▸ L2" in t or "▸ L3" in t or "（L3）" in t:
+        bad.append("l2-l3-layer")
+    if "手機底部固定列 4 格" in t or "New UI2 四頁 Textual Wireframe" in t:
+        bad.append("four-page-bottom-nav-as-current")
+    for pat in ("（2 欄堆疊）", "（2×3）", "（3×2 小格）", "│ 基本面 ✅… │ 估值 …", "Notifications ⬜", "Display preference ⬜", "💼 持股", "OneBrain Outlook ⬜ 尚未提供 │", "OneBrain 持股摘要"):
+        if pat in t.split("## §9 ")[0]:
+            bad.append("r7-conflict:" + pat)
+    for pat in ("（💼 持股桌機）", "OneBrain 槽＋Primary", "＋OneBrain 槽＋"):
+        if pat in t:
+            bad.append("r7-conflict-any:" + pat)
+    if "「四頁 wireframe 核准」" not in t.split("## §9 ")[1]:
+        bad.append("q3-quote-not-verbatim")
+    if "DEC-129：Product／Logo → Login／Auth Status" not in t:
+        bad.append("missing-dec129-nav")
+    if "| 🗂 資料與設定 | 首屏摘要" not in t:
+        bad.append("missing-data-settings-state-row")
+    for must in ("NEWUI2_CURRENT_TARGET_R7_2026-12-07.md", "## §1 第一屏四問對照表", "## §6 各頁狀態矩陣", "## §9 客戶裁示 Q3",
+                 "### §5.3 🗂 資料與設定（線框待補）", "W-4", "W-5", "W-9", "W-10", "W-11", "可判定覆蓋度", "建議持股區間不得被誤寫成已啟用的 Portfolio Risk Cap",
+                 "⛔ 自行選一邊", "禁止先做 desktop 再縮手機", "DEC-127", "P1R-P6-WF-TWO-SCALES", "missing ≠ 0"):
+        if must not in t:
+            bad.append("missing:" + must)
+    return bad
+
+
+def test_wireframes_is_current_five_page_and_keeps_approved_layout_points():
+    t = _read(WF_DOC)
+    assert _wf_violations(t) == []
+    assert "superseded-layer" in _wf_violations(t + "\n~~舊~~")
+    assert "l2-l3-layer" in _wf_violations(t + "\n│ ▸ 為什麼（L2）")
+    assert "four-page-bottom-nav-as-current" in _wf_violations(t + "\n手機底部固定列 4 格")
+    assert any(v.startswith("missing:") for v in _wf_violations(t.replace("可判定覆蓋度", "")))
+    assert any(v.startswith("missing:") for v in _wf_violations(t.replace("⛔ 自行選一邊", "")))
+    assert "r7-conflict:（2 欄堆疊）" in _wf_violations(t.replace("## §9 ", "核心指標卡（2 欄堆疊）\n## §9 ", 1))
+    assert "r7-conflict:Notifications ⬜" in _wf_violations(t.replace("## §9 ", "Notifications ⬜ 尚未提供\n## §9 ", 1))
+    assert "r7-conflict:💼 持股" in _wf_violations(t.replace("## §9 ", "💼 持股\n## §9 ", 1))
+    assert "r7-conflict-any:（💼 持股桌機）" in _wf_violations(t + "\n**W-11（💼 持股桌機）**")
+    assert "r7-conflict-any:＋OneBrain 槽＋" in _wf_violations(t + "\n今日需處理一行＋OneBrain 槽＋Primary")
+    assert "q3-quote-not-verbatim" in _wf_violations(t.replace("「四頁 wireframe 核准」", "「wireframe 核准」"))
+    assert "missing-dec129-nav" in _wf_violations(t.replace("DEC-129：Product", "Product"))
+    assert "missing-data-settings-state-row" in _wf_violations(t.replace("| 🗂 資料與設定 | 首屏摘要", "| x | 首屏摘要"))
+
+
+UI_EXEC_DOC = "docs/vnext/NEWUI2_UI_EXECUTION_SPEC_2026-11-04.md"
+
+
+def _ui_exec_violations(t: str) -> list:
+    bad = []
+    if "R6 錨點註記" in t or "~~" in t or BANNER in t or "HISTORICAL／REFERENCE" in t:
+        bad.append("superseded-layer")
+    if "新 UI2 四頁 UI 施工說明" in t or "不新增第五導航頁" in t or "REMOVE**；統一「👤 我的 → 資料健康度」" in t:
+        bad.append("four-page-as-current")
+    for must in ("NEWUI2_CURRENT_TARGET_R7_2026-12-07.md", "## 0. 不可退化的六項設計原則", "Presentation Compression ≠ Information Loss",
+                 "Chart-first 但不是 Chart Wall", "## 5.", "## 6. OneBrain", "## 7. 過時規則清理清單", "## 8. 施工／驗收",
+                 "FORBID**；auth 只能正式 contract", "Data State 僅 OK／Missing／Stale／Unavailable／Not Evaluated",
+                 "不得出現兩種登入真相", "DEC-132", "禁止將本文視為 client approval for pending layout",
+                 "本文件中沒有任何「請恢復 L2／L3」的施工步驟", "## 5. 👤 我的／🗂 資料與設定", "待 BACKLOG M5／FUI-FOUR-STATE-MAP 處理，本檔不定"):
+        if must not in t:
+            bad.append("missing:" + must)
+    if "⚙ 資料與設定" in t:
+        bad.append("settings-icon-drift")
+    return bad
+
+
+def test_ui_execution_spec_is_current_five_page_and_keeps_obligations():
+    t = _read(UI_EXEC_DOC)
+    assert _ui_exec_violations(t) == []
+    assert "superseded-layer" in _ui_exec_violations(t + "\n~~舊~~")
+    assert "four-page-as-current" in _ui_exec_violations(t + "\n不新增第五導航頁")
+    assert any(v.startswith("missing:") for v in _ui_exec_violations(t.replace("不得出現兩種登入真相", "")))
+    assert any(v.startswith("missing:") for v in _ui_exec_violations(t.replace("Chart-first 但不是 Chart Wall", "")))
+    assert "settings-icon-drift" in _ui_exec_violations(t + "\n⚙ 資料與設定")
+    assert any(v.startswith("missing:") for v in _ui_exec_violations(t.replace("FUI-FOUR-STATE-MAP", "")))
 
 
 AUDIT_DOC = "docs/vnext/NEWUI2_AUDIT_ACCEPTANCE_CHECKLIST_2026-11-02.md"
@@ -268,12 +347,8 @@ def test_legacy_era_documents_say_they_are_not_active_for_new_ui2(rel):
 
 
 def test_section_level_banners_exist_in_wireframes_and_freeze():
-    wf = _read("docs/vnext/NEWUI2_WIREFRAMES_2026-11-02.md")
     fz = _read("docs/vnext/FINAL_UI_CONTRACT_FREEZE_2026-11-02.md")
-    assert wf.count(BANNER) >= 8       # 頂端＋§0.1＋§2.1／§2.2／§3.1～§3.3／§4.1／§4.2／§5.1／§5.2
     assert fz.count(BANNER) >= 8       # 頂端＋§2.0～§2.4＋§10＋§12.2＋§16.1～§16.5
-    # 原 ▸ 行仍在（歷史證據保留，沒有被刪）
-    assert "▸ 為什麼（L2）" in wf and "▸ 指標明細（16 項）（L3）" in wf
 
 
 def test_non_superseded_notes_do_not_claim_supersede():
@@ -355,7 +430,7 @@ def test_project_rules_old_text_not_deleted():
 
 # ---------------------------------------------------------------- (v) 待更新測試登記
 # DEC-129：真正「強制舊 presentation」的斷言（pointer 指向 L2、Preview 控制 expander 標題、①～④ 題號可見、
-# 緊接 L1 必為卡片）**已在本批移除／改寫**（見 docs/BACKLOG.md §5.1.26「已改／移除的舊測試」）。
+# 緊接 L1 必為卡片）**已在本批移除／改寫**（見 docs/BACKLOG.md NUI2-TESTS-PENDING-UI-CORRECTION「已改／移除的舊測試」）。
 # 下列是**仍存活、但綁定目前 UI 位置／操作方式**的測試或 helper（資料／語意斷言仍有效；UI 批移動內容或控制時須同步改）：
 #   位階說明目前在 📊 VM 的 `why` section（location-bound）、以及經 Preview 控制 selectbox 切場景／帳戶的 AppTest。
 #   * 待 UI 批更新；更新後須同步移除登記（本檔的存在斷言會在改名／刪除時提醒）。
@@ -384,7 +459,7 @@ def test_pending_ui_correction_registry_entries_exist_and_are_not_hidden(rel, na
     fns = _function_nodes(rel)
     assert name in fns, (
         f"{rel}::{name} 不存在——若已隨 UI correction 批更新／改名，請同步移除 PENDING_UI_CORRECTION_TESTS 登記"
-        f"與 docs/BACKLOG.md §5.1.26「測試改動清單」")
+        f"與 docs/BACKLOG.md NUI2-TESTS-PENDING-UI-CORRECTION")
     # ⛔ 不得用 xfail／skip 隱藏
     for dec in fns[name].decorator_list:
         src = ast.unparse(dec)
@@ -392,10 +467,10 @@ def test_pending_ui_correction_registry_entries_exist_and_are_not_hidden(rel, na
 
 
 def test_pending_registry_matches_backlog_test_change_list():
-    b = _read("docs/BACKLOG.md")
-    sec = b[b.index("### 5.1.26 "):]
+    row = _open_row("NUI2-TESTS-PENDING-UI-CORRECTION")
+    assert _status(row) == "OPEN" and "PENDING_UI_CORRECTION_TESTS" in row
     for rel, name in PENDING_UI_CORRECTION_TESTS:
-        assert name in sec or Path(rel).name in sec, (rel, name)
+        assert name in row, (rel, name)      # 逐名比對
 
 
 def test_no_pending_test_is_hidden_by_module_level_skip_or_xfail():
@@ -529,7 +604,7 @@ def test_active_contract_lists_the_eleven_points_and_account_area_and_no_old_mus
         assert bad not in t, bad
     sm = _read("docs/vnext/NEWUI2_WIREFRAMES_2026-11-02.md")
     i = sm.index("### §0.4 導覽")
-    assert BANNER in sm[i:i + 1500] and "DEC-129" in sm[i:i + 1500]
+    assert BANNER not in sm[i:i + 1500] and "compact Account Area" in sm[i:i + 1500] and "由 URL／query 猜" in sm[i:i + 1500]
     pr = _read("PROJECT_RULES.md")
     assert "桌機 Account Area 與導覽" in pr and "舊 presentation 假設退出 Active" in pr
 
@@ -578,18 +653,18 @@ def _unbannered_sections(rel: str, text: str | None = None) -> list[str]:
     return sorted(set(bad))
 
 
-@pytest.mark.parametrize("rel", ("docs/vnext/NEWUI2_WIREFRAMES_2026-11-02.md", "docs/vnext/FINAL_UI_CONTRACT_FREEZE_2026-11-02.md"))
+@pytest.mark.parametrize("rel", ("docs/vnext/FINAL_UI_CONTRACT_FREEZE_2026-11-02.md",))
 def test_every_section_with_l2_l3_expander_lines_is_bannered_before_the_block(rel):
     assert _unbannered_sections(rel) == [], rel
 
 
 def test_section_banner_pairing_has_teeth():
     """mutation：把 Wireframes §3.2 的章節橫幅拿掉 → 逐節配對必紅；且確實偵測得到有 ▸ L2／L3 行的章節。"""
-    rel = "docs/vnext/NEWUI2_WIREFRAMES_2026-11-02.md"
+    rel = "docs/vnext/FINAL_UI_CONTRACT_FREEZE_2026-11-02.md"
     real = _read(rel)
-    j = real.index(BANNER, real.index("### §3.2 "))
+    j = real.index(BANNER, real.index("### §16.2 "))
     mutated = real[:j] + "XX" + real[j + len(BANNER):]
-    assert any("§3.2" in x for x in _unbannered_sections(rel, mutated))
+    assert any("§16.2" in x for x in _unbannered_sections(rel, mutated))
     assert _unbannered_sections(rel, real) == []
 
 
@@ -610,11 +685,9 @@ def test_second_batch_of_legacy_era_documents_are_bannered(rel):
 
 
 @pytest.mark.parametrize("rel,needle", (
-    ("docs/vnext/NEWUI2_ARCHITECTURE_GATE_2026-11-02.md", "DEC-128 S38"),
     ("docs/governance/UI_VISUAL_FIDELITY_GATE.md", "DEC-128 S39"),
     ("docs/vnext/PRESENTATION_CONTRACT_vNext_2026-10-29.md", "DEC-128 S26/S40"),
     ("docs/vnext/FINAL_UI_CONTRACT_FREEZE_2026-11-02.md", "DEC-128 S43"),
-    ("docs/vnext/NEWUI2_WIREFRAMES_2026-11-02.md", "DEC-128 S43"),
 ))
 def test_audit_p2_sections_are_bannered(rel, needle):
     assert needle in _read(rel), (rel, needle)
@@ -630,6 +703,34 @@ def _dec130_fence() -> str:
     d = _dec130()
     a = d.index("```\n") + 4
     return d[a:d.index("\n```", a)]
+
+
+_BACKLOG_INDEX_HEAD = "## 已完成事項驗收索引"
+
+
+def _backlog_parts() -> tuple[str, str]:
+    """BACKLOG（客戶 R18：只留未結條目＋驗收索引）→ (未結區, 驗收索引區)。"""
+    b = _read("docs/BACKLOG.md")
+    i = b.index(_BACKLOG_INDEX_HEAD)
+    return b[:i], b[i:]
+
+
+def _open_row(item_id: str) -> str:
+    op, _ = _backlog_parts()
+    rows = [ln for ln in op.splitlines() if ln.startswith(f"| **{item_id}** |")]
+    assert len(rows) == 1, (item_id, len(rows))
+    return rows[0]
+
+
+def _status(row: str) -> str:
+    return [c.strip() for c in row.strip().strip("|").split("|")][1]
+
+
+def _index_row(item_id: str) -> str:
+    _, idx = _backlog_parts()
+    rows = [ln for ln in idx.splitlines() if ln.startswith(f"| {item_id} |")]
+    assert len(rows) == 1, (item_id, len(rows))      # 重複列＝互相矛盾的風險，一律不允許
+    return rows[0]
 
 
 def _strip_struck(text: str) -> str:
@@ -691,23 +792,22 @@ def test_project_rules_section_30_and_backlog_batch_table_treat_abc_as_active():
     for must in ("DEC-130", "`⬜ 尚未接線` 不是 Data State", "同一列同時需要兩者時**必須拆成不同欄位**",
                  "不能被當成登入證據", "預設收合、不搶主 UI"):
         assert must in sec, must
-    b = _read("docs/BACKLOG.md")
-    sec = b[b.index("### 5.1.26 "):b.index("#### 📌 DEC-130（客戶 2026-11-03 (15)）落盤補記")]
-    assert _PROV_ABC.findall(_strip_struck(sec)) == [], _PROV_ABC.findall(_strip_struck(sec))
-    p6 = next(ln for ln in sec.split("\n") if ln.startswith("| **P6**"))
-    assert "兩軸欄位分離" in p6 and "狀態(Data State)" in p6 and "接線(Capability)" in p6
-    # 資料健康度欄位表：Data State 與 Capability 分欄
-    assert "`狀態(Data State)`（Level 1）" in sec and "`接線(Capability)`（Level 1；**獨立欄位，DEC-130**）" in sec
-    # 結案的 CONFIRM 項不得再是 open
+    op, idx = _backlog_parts()
+    assert _PROV_ABC.findall(op + idx) == [], _PROV_ABC.findall(op + idx)
+    gaps = _open_row("NUI2-DATA-HEALTH-FIELD-GAPS")
+    assert "狀態(Data State)" in gaps and "接線(Capability)" in gaps
+    assert "兩軸欄位分離" in gaps and "DEC-130" in gaps
     for item in ("NUI2-DATA-HEALTH-SYMBOLS-CONFIRM", "NUI2-AUDIT-SURFACE-CONFIRM"):
-        row = next(ln for ln in sec.split("\n") if item in ln and ln.startswith("|"))
-        assert "closed by DEC-130" in row or "closed（DEC-130）" in row, item
+        assert f"**{item}**" not in op, item                  # 不得回到未結區
+        assert "DEC-130" in _index_row(item), item
+    assert "兩軸分離" in _index_row("NUI2-DATA-HEALTH-SYMBOLS-CONFIRM")
 
 
 def test_independent_audit_item_is_kept_and_not_claimed_done():
-    b = _read("docs/BACKLOG.md")
-    row = next(ln for ln in b.split("\n") if ln.startswith("| **NUI2-ACTIVE-CONTRACT-INDEPENDENT-AUDIT**"))
-    assert "| open |" in row and "closed" not in row
+    row = _open_row("NUI2-ACTIVE-CONTRACT-INDEPENDENT-AUDIT")
+    assert _status(row) == "OPEN" and "closed" not in row.lower()
+    _, idx = _backlog_parts()
+    assert "NUI2-ACTIVE-CONTRACT-INDEPENDENT-AUDIT" not in idx      # 驗收索引不得把它列為已完成
 
 
 _MAPPING_ROWS = (
@@ -791,9 +891,10 @@ def test_dec131_records_a2_t_new_1b_error_and_transition_limit():
 
 
 def test_p3_closure_is_recorded_in_backlog_and_active_contract():
-    b = _read("docs/BACKLOG.md")
-    assert "NUI2-PLAN1007-P3-T1B-TENSION" in b and "closed（DEC-131）" in b
-    assert "#### 📌 P3 完成補記" in b
+    op, _ = _backlog_parts()
+    assert "NUI2-PLAN1007-P3-T1B-TENSION" not in op
+    row = _index_row("NUI2-PLAN1007-P3-T1B-TENSION")
+    assert "closed（DEC-131）" in row and "test_ui2_p3_evidence_preservation" in row
     c = _read(ACTIVE_REL)
     assert "T_new_1b 驗收對象" in c and "過渡期限制（P3）" in c
 
@@ -849,11 +950,10 @@ def test_dec132_fence_has_customer_text_and_records_both_rulings():
 
 
 def test_fresh_sysinfo_is_recorded_as_customer_ruling_not_overridable_reading():
-    b = _read("docs/BACKLOG.md")
-    row = next(l for l in b.splitlines() if l.startswith("| **NUI2-P3-FRESH-SYSINFO-HIDDEN**"))
-    assert "DEC-132" in row and "客戶裁示" in row and "維持不在四頁一般 Human UI" in row
-    assert "~~**實作組讀法，可由總管／客戶推翻**~~" in row          # 原文刪除線保留，不刪
-    full = next(l for l in b.splitlines() if l.startswith("| **NUI2-P3-FULL-TABLE-HIDDEN**"))
+    row = _index_row("NUI2-P3-FRESH-SYSINFO-HIDDEN")
+    assert "DEC-132" in row and "客戶裁示" in row and "維持不在一般 Human UI" in row and "不得刪 VM" in row
+    assert "實作組讀法" not in row and "可由總管／客戶推翻" not in row
+    full = _open_row("NUI2-P3-FULL-TABLE-HIDDEN")
     assert "DEC-132" in full and "設計候選" in full and "不是核准功能" in full
     c = _read(ACTIVE_REL)
     assert "DEC-132" in c and "設計候選" in c and "不是核准功能" in c
@@ -875,18 +975,20 @@ def test_p2_text_wireframe_exists_declares_pending_acceptance_and_has_sections_a
 
 
 def test_dec132_is_wired_into_backlog_state_handoff_and_checklist():
-    assert "DEC-132 落盤與 P2" in _read("docs/BACKLOG.md")
+    assert "DEC-132" in _index_row("NUI2-P3-FRESH-SYSINFO-HIDDEN")
     assert "## 63. DEC-132" in _state_chain()
     h = _handoff_chain()   # DEC-173 Q1：原 _read("docs/HANDOFF.md")；錨點已搬入歷史分冊
     tail = h[h.rindex("Safe Handoff（2026-11-04 DEC-132"):]
     assert "客戶驗收 P2 文字線框" in tail and "驗收通過前不得實作" in tail and "設計候選" in tail
     assert "## §20 DEC-128／DEC-130／DEC-132" in _read(AUDIT_DOC)
-    b = _read("docs/BACKLOG.md")
-    row = next(l for l in b.splitlines() if l.startswith("| **NUI2-ACTIVE-CONTRACT-VS-WIREFRAME-RISK-ORDER**"))
-    assert "已判定" in row and "~~open~~" in row
-    # Digest 缺口維持 open（不得被本批結案）
-    dg = next(l for l in b.splitlines() if l.startswith("| **NUI2-P3-DIGEST-CLOSURE-STATIC-ONLY**"))
-    assert "open（未驗）" in dg
+    op, _ = _backlog_parts()
+    assert "NUI2-ACTIVE-CONTRACT-VS-WIREFRAME-RISK-ORDER" not in op
+    r = _index_row("NUI2-ACTIVE-CONTRACT-VS-WIREFRAME-RISK-ORDER")
+    assert "已判定" in r and "DEC-133" in r
+    # Digest 缺口維持未結（不得被本批結案）
+    dg = _open_row("NUI2-EVIDENCE-COVERAGE-PREFLIGHT")
+    assert _status(dg) == "OPEN" and "未驗" in dg and "DEC-132" in dg
+    assert "AST 靜態" in dg and "動態 import" in dg and "不得宣稱 OneBrain 可讀完整資料" in dg
 
 
 def test_no_document_claims_onebrain_can_read_complete_data():
@@ -931,10 +1033,9 @@ def test_dec133_fence_has_customer_text_and_records_rulings():
 
 
 def test_dec133_is_wired_into_backlog_state_handoff_checklist_and_contract():
-    b = _read("docs/BACKLOG.md")
-    assert "P2 完成補記" in b and "DEC-133" in b
-    row = next(l for l in b.splitlines() if l.startswith("| **NUI2-ACTIVE-CONTRACT-VS-WIREFRAME-RISK-ORDER**"))
-    assert "客戶已確認（DEC-133" in row and "~~open~~" in row                      # 原刪除線保留、新增客戶確認
+    assert "DEC-133" in _index_row("UI correction P2")
+    r = _index_row("NUI2-ACTIVE-CONTRACT-VS-WIREFRAME-RISK-ORDER")
+    assert "DEC-133" in r and "客戶已確認" in r
     assert "## 64. New UI2 UI Correction P2" in _state_chain()
     h = _handoff_chain()   # DEC-173 Q1：原 _read("docs/HANDOFF.md")；錨點已搬入歷史分冊
     tail = h[h.rindex("Safe Handoff（2026-11-04 DEC-133"):]
@@ -953,9 +1054,12 @@ def test_dec133_is_wired_into_backlog_state_handoff_checklist_and_contract():
 
 def test_p2_text_is_honest_about_latest_close_reference():
     """DEC-133 §三：本批新增文件不得宣稱主圖已有歷史資料／OneBrain 可讀完整資料（反向守衛）。"""
-    for sec in (_dec133(), _read("docs/BACKLOG.md").split("#### 📌 P2 完成補記")[-1]):
+    op, idx = _backlog_parts()
+    p2 = _index_row("UI correction P2")
+    for sec in (_dec133(), p2, op + idx):
         for bad in ("主圖已有歷史資料已", "OneBrain 可讀完整資料已", "evidence 已在 Digest", "Digest 已涵蓋"):
             assert bad not in sec, bad
+    for sec in (_dec133(), p2):
         assert "最新收盤參考" in sec
 
 
@@ -963,3 +1067,49 @@ def test_strict_xfail_count_is_three_after_p2():
     src = _read(TEETH_REL)
     assert src.count("@_xfail(") + src.count("@_xfail130(") == 3        # T_new_3／7／8
 
+
+
+ARCH_DOC = "docs/vnext/NEWUI2_ARCHITECTURE_GATE_2026-11-02.md"
+
+
+def _arch_violations(t: str) -> list:
+    bad = []
+    if "R6 錨點註記" in t or "~~" in t or BANNER in t or "SUPERSEDED / HISTORICAL" in t or "📌" in t:
+        bad.append("superseded-layer")
+    if "### §1.4 四頁 IA" in t or "## §3 四頁 textual wireframe" in t or "只維持 **1. 📊 市場　2. 🎯 標的　3. 💼 持股　4. 👤 我的**" in t:
+        bad.append("four-page-as-current")
+    if "PENDING G1" in t or "PENDING G2" in t or "待客戶核准" in t:
+        bad.append("pending-gate-as-current")
+    for stale in ("（）", "舊稱「」", "（尚不存在；", "0 production caller", "Aggregator 仍未實作", "System Action State` 層**不存在**",
+                  "每頁底部固定 OneBrain", "檔頭標題仍為「四頁」歷史線框", "尚無線框（待補）"):
+        if stale in t:
+            bad.append("stale-or-empty:" + stale)
+    for must in ("`src/ui2/**`（shell／components／views）", "DEC-222", "⛔ cutover 前改 `app.py` 預設入口", "舊稱「系統動作彙整層」停用",
+                 "`PAGE_LABELS` 為準", "全寬單一 OneBrain 分析槽", "「資料與設定」頁不呼叫投資 AI", "「資料與設定」整頁線框未核准"):
+        if must not in t:
+            bad.append("missing:" + must)
+    for must in ("NEWUI2_CURRENT_TARGET_R7_2026-12-07.md", "### §1.4 五頁 IA（現行，R7）", "資料與設定", "## §4 View Model boundary",
+                 "### §4.6 System Action Aggregator 正式契約", "## §11 Decision Gates（已裁示）", "Q1=A", "Q2=A", "Q4=A",
+                 "Human UI ViewModel ≠ Decision Digest", "?ui2_dev=1", "Cutover ≠ Removal", "undeterminable"):
+        if must not in t:
+            bad.append("missing:" + must)
+    return bad
+
+
+def test_architecture_gate_is_current_five_page_and_keeps_approved_boundaries():
+    t = _read(ARCH_DOC)
+    assert _arch_violations(t) == []
+    assert "superseded-layer" in _arch_violations(t + "\n~~舊~~")
+    assert "superseded-layer" in _arch_violations(t + "\n📌 舊註")
+    assert "four-page-as-current" in _arch_violations(t + "\n### §1.4 四頁 IA")
+    assert "pending-gate-as-current" in _arch_violations(t + "\n待客戶核准")
+    assert any(v.startswith("missing:") for v in _arch_violations(t.replace("Cutover ≠ Removal", "")))
+    assert any(v.startswith("missing:") for v in _arch_violations(t.replace("Q2=A", "")))
+    assert "stale-or-empty:（）" in _arch_violations(t + "\nSystem Action Aggregator（）")
+    assert "stale-or-empty:舊稱「」" in _arch_violations(t + "\n舊稱「」停用")
+    assert "stale-or-empty:（尚不存在；" in _arch_violations(t + "\n（尚不存在；§6 提案")
+    assert "stale-or-empty:0 production caller" in _arch_violations(t + "\n0 production caller")
+    assert any(v.startswith("missing:") for v in _arch_violations(t.replace("⛔ cutover 前改 `app.py` 預設入口", "")))
+    assert "stale-or-empty:每頁底部固定 OneBrain" in _arch_violations(t + "\n每頁底部固定 OneBrain 欄位")
+    assert "stale-or-empty:檔頭標題仍為「四頁」歷史線框" in _arch_violations(t + "\n檔頭標題仍為「四頁」歷史線框")
+    assert any(v.startswith("missing:") for v in _arch_violations(t.replace("「資料與設定」頁不呼叫投資 AI", "")))

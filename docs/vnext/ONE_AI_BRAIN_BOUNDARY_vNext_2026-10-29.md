@@ -3,9 +3,9 @@
 - **狀態**：正式／現行（Phase 1 凍結版；**本 phase 不改任何 AI 程式、prompt、persona、出口**）
 - **日期**：2026-10-29　**基準**：PR base＝main `978ecedc`
 - **決策來源**：One AI Brain, Many Data Views；Local AI Summary 來自同一 Brain＋同一 Digest 的 slice；AI 投資總結定位與「只回答六題／目標輸出格式／查看依據／禁止」；`build_ai_summary` 不得直接視為 One AI Brain、須盤點並決定 reuse／refactor／replace ＝ **客戶 2026-10-29（`docs/DECISIONS.md` DEC-109 十九～二十二，逐字）**；Brain 邊界細則、AI 出口判定、入口（R13）、驗收測試 ＝ **AI 總管內部決定（DEC-110）**。AI 投資總結新輸出格式（R12）＝客戶 DEC-109 二十一本身即新客戶裁示，取代 DEC-091(d)／A 規格 §5／`ai_summary.html` 舊五段的**呈現格式**。
-- **上位**：`CLAUDE.md` > `PROCESS.md` > `PROJECT_RULES.md`（§13 D3／D4、§16.1 Data ≠ AI）＋`docs/governance/*` > 最新有效 DEC（DEC-027、DEC-054／055、DEC-091(d)、DEC-092、DEC-095、DEC-109／110）> **本檔**。
-- **配套**：`docs/vnext/DECISION_DIGEST_CONTRACT_vNext_2026-10-29.md`（唯一輸入）、`docs/vnext/PRESENTATION_CONTRACT_vNext_2026-10-29.md` §13.3（入口版位）。
-- ⚠️ **揭露（`CLAUDE.md` §-2 規則 6）**：AI 出口盤點為單組調查 Inv-4＋稽核組勘誤（已併入 §6）；「0 caller」為 grep、非窮舉；App ⑦ 與 LINE 分歧為 INFERENCE。
+- **上位**：`CLAUDE.md` 入口 → `PROJECT_RULES.md`（第 13 節 D3／D4、第 16.1 節 Data ≠ AI）＋`docs/governance/*` > 最新有效 DEC（DEC-027、DEC-054／055、DEC-091(d)、DEC-092、DEC-095、DEC-109／110）> **本檔**。
+- **配套**：`docs/vnext/DECISION_DIGEST_CONTRACT_vNext_2026-10-29.md`（唯一輸入）、R7 §2／Active Contract §7（入口版位＝頁底全寬單一 OneBrain 槽）。
+- ⚠️ **揭露（`PROJECT_RULES.md` 第 37.3 節 規則 6）**：AI 出口盤點為單組調查 Inv-4＋稽核組勘誤（已併入 §6）；「0 caller」為 grep、非窮舉；App ⑦ 與 LINE 分歧為 INFERENCE。
 
 ---
 
@@ -17,17 +17,16 @@
 
 1. **唯一輸入**＝一份 `DecisionDigest`（AB-0 v1／Phase 7 升 v2）。⛔ 其他輸入（session、UI 文字、widget 狀態、`macro_state.json` AI 欄位、AI 情緒、各頁自建 dict）。
 2. **輸出必過 `shared/decision_digest_grounding.check_summary`**，只採用通過的句子（surviving）；驗不過 → **退回 `src/services/decision_digest_summary.build_rule_summary`**（規則式摘要，無 AI）。
-3. **失敗不快取、失敗退避**（`CLAUDE.md` §1.A 第 3 點）；**只按鈕觸發**（付費）；⛔ 回寫資料、⛔ 自行取數、⛔ 使用工具。
+3. **失敗不快取、失敗退避**（`PROJECT_RULES.md` 第 40 節 §1.A 第 3 點）；**只按鈕觸發**（付費）；⛔ 回寫資料、⛔ 自行取數、⛔ 使用工具。
 4. **Digest 不受 UI 影響**：Top-N、expander 收展、頁面是否載入都不改變 Brain 的輸入（Presentation Contract §9、§10 R9）。
 
 ## §3 禁止清單（客戶 DEC-109 十七＋內部）
 
-> 📌 **末條「⛔ 把 Risk Cap 連到具體行動」部分取代 BY DEC-122**（2026-11-02 有意識的政策變更，不是漏刪；決策者 **客戶**（DEC-122，`docs/DECISIONS.md`）；append-only，本節原文一字未改；判讀出處 `docs/vnext/FINAL_UI_SUPERSEDE_MAP_2026-11-02.md` §1 S9）：只限「Exposure > Cap → 🔴 Risk Cap 超限 · 禁止新增曝險」與「同一 Snapshot 下 Risk Cap blocked → 任何地方不得出現 unrestricted Add」這一條（客戶 2026-11-02 §19、§38）。**仍有效**：其他「Risk Cap → 具體行動」（例：自動減碼比例）仍屬新規則（HI-1／HI-4）⛔；RC-VISIBILITY 核准前只答 Risk Cap 狀態；曝險分母與數值啟用待 DEC-122 Q1。本節其餘禁止項全部仍有效。
 
 - ⛔ 掃 Streamlit 文字當 canonical data；⛔ 從顏色猜狀態；⛔ 從 widget 顯示文字推斷數據；⛔ 因 expander 收合就不讀某資料；⛔ 因 UI 沒顯示某指標就認定不存在；⛔ 從 UI Top-N 認為只有 Top-N 資料存在（客戶原文）。
 - ⛔ 讀 `st.session_state`；⛔ 接受 `top_n`／`expanded` 等 UI 參數；⛔ 搬 `macro_state.json` 的 AI 文字欄位；⛔ AI 情緒當規則（`exit_signals.judge_news_sentiment`）；⛔ 各頁自建 prompt；⛔ 使用 `src/config/persona.TAIWAN_ADVISOR_PERSONA`（「給出明確的動作」與 DEC-054 第 6 點衝突，`CV1-FU-06`）。
 - ⛔ 創造：行動、四態、產業或趨勢結論、confidence、數字、門檻、公式、股票、產業趨勢、策略分類（DEC-027、DEC-091 §三、DEC-092 Q1）。
-- ⛔ 把 Risk Cap 連到具體行動（屬新規則 HI-1／HI-4）；RC-VISIBILITY 核准前只能答 Risk Cap **狀態**與客戶核准措辭（DEC-081 Q2-2）。
+- ⛔ 把 Risk Cap 連到具體行動（屬新規則 HI-1／HI-4）；**唯一例外（DEC-122，客戶 2026-11-02 §19、§38）**：「Exposure > Cap → 🔴 Risk Cap 超限 · 禁止新增曝險」與「同一 Snapshot 下 Risk Cap blocked → 任何地方不得出現 unrestricted Add」。其他「Risk Cap → 具體行動」（例：自動減碼比例）仍 ⛔；RC-VISIBILITY 核准前只能答 Risk Cap **狀態**與客戶核准措辭（DEC-081 Q2-2）；曝險分母與數值啟用待 DEC-122 Q1。
 
 ## §4 Slice 規則（Local Summary ⊂ 全文）
 
@@ -65,7 +64,7 @@
 - 本格式即新客戶裁示（DEC-109），**取代**舊「固定五段（市場／產業／存股／資本利得／本期行動）」的**呈現格式**——出處＝DEC-091(d) 客戶原文、A 規格 `NEWUI_D25_A_FOUR_PAGE_SPEC_2026-10-27.md` §5、`d25_wireframes/ai_summary.html`，經 DEC-092 設計核准承接（DEC-092 本文無「五段」字樣）。
 - **存股／資本利得／未分類的分類資料仍保留**（在 Digest 與查看依據裡）；持股一句可引用分類結果，⛔ AI 推論分類（DEC-091(e)、DEC-092 Q1）。
 - 第 6 題（Missing）以每項的 Missing 誠實句＋查看依據回答，不另設段落（內部讀法）。
-- **不另開客戶 Gate**：依 `PROJECT_RULES.md` §0.1「變更既有裁示需新的客戶 Decision」——客戶最新指示本身即新 DEC-109；DEC-013「已裁示事項不重問」。**Phase 7 實作前仍須依草稿先行出線框**（`CLAUDE.md` §-1.5.D v3 §03-2 ①）。
+- **不另開客戶 Gate**：依 `PROJECT_RULES.md` 第 0.1 節「變更既有裁示需新的客戶 Decision」——客戶最新指示本身即新 DEC-109；DEC-013「已裁示事項不重問」。**Phase 7 實作前仍須依草稿先行出線框**（`PROJECT_RULES.md` 第 38.2 節 D §03-2 ①）。
 - 程式寫死五段（FACT）：`shared/decision_digest_terms.SECTION_KEYS`（固定順序）、`decision_digest_grounding.py` G5「五段齊全、唯一、固定順序」、`src/services/decision_digest_summary.py` 各段組裝 → Phase 7 內部改動，BACKLOG `P1R-AB2A-FIVE-SECTION-REWIRE`。
 - 「最大 1～3 個變化」**無正式選取規則** → 列為 **Phase 7 線框待客戶拍板點 W8**（Presentation Contract §22；BACKLOG `P1R-P7-WF-CHANGE-RANK`），**不作內部預設**；拍板前此項誠實 MISSING。
 
@@ -100,7 +99,7 @@
 | Risk Cap integration | 無（不讀 Risk Cap、不提成數） |
 | cross-page consistency | App 走 `gemini_call`（固定 `TAIWAN_ADVISOR_PERSONA`、temperature 0.3）vs LINE 走 `post_gemini`（無 persona、temperature 0.2）→ 同輸入可能分歧（INFERENCE）；無共用 Digest |
 
-⚠️ 本小表為撰寫組單組依程式碼閱讀整理，未經第二組獨立複驗（`CLAUDE.md` §-2 規則 6）。
+⚠️ 本小表為撰寫組單組依程式碼閱讀整理，未經第二組獨立複驗（`PROJECT_RULES.md` 第 37.3 節 規則 6）。
 
 ## §7 入口（R13）
 
