@@ -335,7 +335,7 @@ _oauth_sync()
 `src/data/core/data_loader.py`：FinMind `DataLoader` import 失敗時 `self.dl = None`。個股價格改走 `_fetch_finmind_price_raw()`（v4 HTTP `TaiwanStockPrice`，回傳與 `taiwan_stock_daily` 相同原生欄位），不再 `NoneType` 崩潰。其餘 `dl.*` 呼叫皆已 try/except 或有 raw fallback，優雅降級為 N/A。
 
 ### §9.4 故事化白話層原則
-- 純疊加 `st.expander` / `st.caption` 白話導讀。
+- 純疊加 `st.expander` / `st.caption` 白話導讀；舊原文宣稱「零更動計算邏輯」，歷史 PR 範圍未逐一驗證（NV：未驗證）。
 - **不重複既有白話**（總經 `beginner_kpi`/`strategy_conclusion`、個股白話問句標題等已白話處不再加）。
 - 慣例：避免巢狀 expander（程式註解對可否巢狀有矛盾，NV）→ 白話 expander 置於既有 expander 之外（個股財報名詞快查在財報體檢 expander 外，`tab_stock.py`）。
 - 各重點 tab（總經／個股／組合／智慧選股／ETF）各自已有 AI，不另加通用模組（個股只保留一個 AI 總結）。
