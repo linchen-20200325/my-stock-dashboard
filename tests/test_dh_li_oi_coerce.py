@@ -366,3 +366,18 @@ def test_oi_coerce_revert_is_exact_base_source():
     once = oi_coerce_revert_for(_LI_REL, src)
     assert hashlib.sha256(once.encode('utf-8')).hexdigest() == OI_COERCE_BASE_SHA
     assert oi_coerce_revert_for(_LI_REL, once) == once
+
+
+def test_negative_control_wrong_revert_pairs_turn_c1_chain_red(monkeypatch):
+    """還原組故意寫錯（把某組 old 改壞）⇒ c1 鏈的「還原體 ＝ 基底 sha」必紅（守衛有咬合力）。"""
+    import hashlib
+    import pathlib
+    import tests.test_c1_observability as C1
+    bad = tuple((n, o + '# 故意寫錯\n') if i == 0 else (n, o) for i, (n, o) in enumerate(OI_COERCE_REVERT_PAIRS))
+    monkeypatch.setitem(globals(), 'OI_COERCE_REVERT_PAIRS', bad)
+    src = (pathlib.Path(__file__).resolve().parents[1] / _LI_REL).read_text(encoding='utf-8')
+    try:
+        code = C1.c1_revert_for(_LI_REL, src)
+    except AssertionError:
+        return                      # 錨點漂移斷言先紅 ＝ 鏈轉紅
+    assert hashlib.sha256(code.encode('utf-8')).hexdigest() != C1.C1_BASE_SHA[_LI_REL]
