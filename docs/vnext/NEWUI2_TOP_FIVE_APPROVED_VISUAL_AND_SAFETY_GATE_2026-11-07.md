@@ -1,6 +1,6 @@
 # New UI2｜五頁導覽施工安全驗收 Gate（現行；檔名沿用 2026-11-07）
 
-- **位階**：`CLAUDE.md` 入口 → `PROJECT_RULES.md` → 現行產品目標 [`NEWUI2_CURRENT_TARGET_R7_2026-12-07.md`](NEWUI2_CURRENT_TARGET_R7_2026-12-07.md)（R7，唯一現行產品目標）→ `docs/DECISIONS.md`（DEC-146、DEC-177、DEC-138 (2)）→ 本檔。呈現語意見 [`NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md`](NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md)（AC）。與上列衝突時以上列為準；DEC-177 與 R7 衝突時以 R7 為準（依 AC §13.1 第 6 列）。
+- **位階**：`CLAUDE.md` 入口 → `PROJECT_RULES.md` → 現行產品目標 [`NEWUI2_CURRENT_TARGET_R7_2026-12-07.md`](NEWUI2_CURRENT_TARGET_R7_2026-12-07.md)（R7，唯一現行產品目標）→ `docs/DECISIONS.md`（DEC-146、DEC-177、DEC-138 (2)）→ 本檔。呈現語意見 [`NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md`](NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md)（AC）。與上列衝突時以上列為準；DEC-177 與 R7 衝突時以 R7 為準（依 R7 §2＋AC §5）。
 - **性質**：施工安全驗收 Gate 與「資料與設定」頁連線診斷範圍。**不是**版型規格（版型見 R7 §2）、**不是**施工授權、**不是**任何 Gate 的通過；不授權正式 OAuth／Sheet、資料來源、公式、Risk Cap、System Action 或 OneBrain runtime。
 - **版型讀法**：五頁＝市場／標的／持有／我的／資料與設定；桌機固定左導覽、手機上方五格（320px 自然折行、無水平捲動）、內容單欄、明亮預設（暗色與刷新偏好於「資料與設定」）〔R7 §2〕。2026-11-07 客戶核准的「頂部兩列導覽、Dark-only」方向（DEC-146）已由 R7 取代其版型部分，不再是現行目標；本檔不重述其線框。DEC-138 (2) 的 Light 對比停手條件保留為驗收條件。
 
@@ -19,7 +19,7 @@
 - **資料新鮮度總覽採 A 首屏＋B 展開明細**：沿用 #1173 定義的八項固定清單及既有順序（固定清單順序，非 `data_categories` 順序）；首屏同時顯示已接入、尚未接線與五態狀態計數（含 0）；明細預設收合、沿用 B 的列格式。
 - **只使用已存在的資料日及距今天數**；⛔ 新增 `fetched_at`／`published_at` 欄位；保留授權、發布時點的未知／未評估說明；⛔ 將未接線、未載入或未評估視為正常；保留手機首屏四問與主 CTA。
 - **允許依已核准線框做最小 UI 第一版實作，但不解除**資料接線（`I1144-WIRING-GATE`）、來源授權、PIT、Coverage、Old UI Removal 或正式切換 Gate；⛔ 以 placeholder 冒充真資料，未接線項目如實標「尚未接線」。需突破 `SHOWN_FOLDS` 白名單、UI 契約或測試 allowlist 時，先提精確範圍與最小修改方案、等另行裁示，不得自行放寬。
-- 完整資料健康度的落點：DEC-177 當時寫「維持在 👤 我的既有契約位置」；R7 §2（客戶 2026-12-07 核准，較新）已定「資料與設定」為唯一全站四軸與完整明細頁，兩者衝突處以 R7 為準（依 AC §13.1 第 6 列）。新鮮度總覽（本節）與完整健康度的頁內分工，依 R7 §2／AC 並以 BACKLOG 為準，不在本檔另定。
+- 完整資料健康度的落點：DEC-177 當時寫「維持在 👤 我的既有契約位置」；R7 §2（客戶 2026-12-07 核准，較新）已定「資料與設定」為唯一全站四軸與完整明細頁，兩者衝突處以 R7 為準（依 R7 §2＋AC §5）。新鮮度總覽（本節）與完整健康度的頁內分工，依 R7 §2／AC 並以 BACKLOG 為準，不在本檔另定。
 - 其餘仍受限：未經核准的真實來源健康度欄位、分母、`retrieved_at`、proxy、刷新時間、真正登錄／Sheet 或完整 Evidence 維持 missing／unavailable，不填 0、不假裝已上線。「我的」頁僅在具合法連結的階段提供資料頁入口，不複製來源健康度牆。Active Sheet 與帳號未完成正式契約前，只用核准的「尚未接線」能力揭露，不得以 FAKE／query／session 當登入。
 
 ## 3. 施工拆分（Sonnet＋Medium 最小施工）
