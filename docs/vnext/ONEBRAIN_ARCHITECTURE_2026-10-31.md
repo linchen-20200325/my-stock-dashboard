@@ -76,7 +76,7 @@ OneBrain 只可讀「已取得、已標準化、可追溯的現有資料」與�
 
 ```text
 必要 evidence 不足
-→ Structured Result 明確列 missing_data / degradation_reason
+→ 缺值須明確揭露（承載欄位待 Stage G／AB-2b Gate；現行 §11 output schema 無 missing_data／degradation_reason 欄，不自行指定 limitations[]）
 → 顯示「資料不足／無法判定」
 → 不產生假 HOLD / SAFE / neutral
 ```
