@@ -1,6 +1,6 @@
 """New UI2 UI Correction P3 —— 「Human UI 不渲染 L2/L3 evidence，但 VM／Evidence 一字不丟」的雙向守衛。
 
-出處：客戶 2026-11-03 (17)（DEC-131，A2 裁示）；Active Presentation Contract §3／§8；BACKLOG §5.1.26 P3。
+出處：客戶 2026-11-03 (17)（DEC-131，A2 裁示）；Active Presentation Contract §3／§8；BACKLOG 驗收索引 P3。
 
 **T_new_1b 規格錯誤（修正，非放寬）**：舊 T_new_1b 要求「三個投資頁 `PageVM.context.sections` 不得有 L2／L3 level」。
 該斷言與 Active Contract §8（UI VM＝Human UI 全量、evidence 完整保留、只是不渲染）直接矛盾——它把
