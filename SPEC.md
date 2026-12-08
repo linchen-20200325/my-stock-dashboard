@@ -2,7 +2,7 @@
 
 > 集中記錄 **跨模組對外可見** 的命名、對應表、語意契約。修改本檔代表 UI / API 行為改動，需同步 STATE / ARCHITECTURE。
 >
-> **v18.182 起 UI 入口暫封存**：「🧪 回測找參數」頂層 Tab + ETF 組合 Tab 內「② 歷史回測」sub-section 暫不渲染；下文提及的 `etf_tab_backtest` / `tab_backtest_optimization` 等模組**已於 v18.265 全刪**(改採前進式驗證,見 CLAUDE.md §2.3);下文相關段落僅為歷史語意規約記錄。
+> **v18.182 起 UI 入口暫封存**：「🧪 回測找參數」頂層 Tab + ETF 組合 Tab 內「② 歷史回測」sub-section 暫不渲染；下文提及的 `etf_tab_backtest` / `tab_backtest_optimization` 等模組**已於 v18.265 全刪**(改採前進式驗證,見 `PROJECT_RULES.md` 資料／驗證規則);下文相關段落僅為歷史語意規約記錄。
 
 ---
 
@@ -30,37 +30,22 @@
 
 ---
 
-## §2 ~~ETF 私募/特殊判別啟發式~~ ETF 身分一律「未知」（DEC-194；2026-11-18 有意識的更正，不是漏刪）
+## §2 ETF 身分一律「未知」（DEC-194）
 
-> 📌 **現行（DEC-194）**：程式內沒有任何可靠的**正向**身分證據（無私募名單、無投信揭露旗標），故**不再**由「AUM＋費用率＋NAV 三項皆缺」推斷私募；`_likely_private` 已自程式與 `session_state['etf_single_data']` 移除（舊 session 殘留的該鍵一律忽略）。
-> - 三項皆缺（非海外、非主動式）→ health_inspector 三列皆 🔴；AUM 列文字「目前沒有可用 ETF 規模資料，暫時無法顯示。 ETF 類型無法確認；資料未取得不代表私募。」；費用率／NAV 列走 payload `_err_expense`／`_err_nav` 既有句。
-> - `prem['stale_nav']` 為真且 NAV 無值 → NAV 列「淨值資料已過期，暫時無法顯示。」（`_ERR_NAV_STALE`），不再說成「沒有可用淨值資料」。
-> - 海外 ETF、台股主動式 ETF 規則逐字不變。句子單一來源 `shared/etf_missing_text.py`。
-> - 副作用（已揭露）：`data_coverage.py` 讀 `_err_nav`，三缺時 ETF 覆蓋燈由原本維持綠色改為降級。
-> - 下方為舊設計原文，保留供追溯，**已不生效**。
+程式內沒有任何可靠的**正向**身分證據（無私募名單、無投信揭露旗標），故**不**由「AUM＋費用率＋NAV 三項皆缺」推斷私募；`_likely_private` 已自程式與 `session_state['etf_single_data']` 移除（舊 session 殘留的該鍵一律忽略）。
 
-~~來源：`etf_tab_single._likely_private`，輸出至 `session_state['etf_single_data']['_likely_private']`。~~
-
-
-```python
-_likely_private = (
-    (not _is_overseas)        # 台股 4-6 碼代號（如 0050.TW / 00878.TW）
-    and (not aum)              # yfinance .info[totalAssets] 也抓不到
-    and (not expense)          # SITCA + MoneyDJ + yfinance 3 源皆空
-    and (_nav_value is None)   # FinMind + goodinfo + TWSE + MoneyDJ + yfinance 5 源皆空
-)
-```
-> 📌 上方註解中的 ~~MoneyDJ~~ （#1208 PR2／DEC-189 2026-11-17：MoneyDJ 全入口零請求止血，已移除；原文保留）：費用率現為 SITCA → 元大(主動式) → yfinance；NAV 現為 FinMind + goodinfo + TWSE + yfinance 4 源。
+- 三項皆缺（非海外、非主動式）→ health_inspector 三列皆 🔴；AUM 列文字「目前沒有可用 ETF 規模資料，暫時無法顯示。 ETF 類型無法確認；資料未取得不代表私募。」；費用率／NAV 列走 payload `_err_expense`／`_err_nav` 既有句。
+- `prem['stale_nav']` 為真且 NAV 無值 → NAV 列「淨值資料已過期，暫時無法顯示。」（`_ERR_NAV_STALE`），不說成「沒有可用淨值資料」。
+- 句子單一來源 `shared/etf_missing_text.py`。
+- 副作用（已揭露）：`data_coverage.py` 讀 `_err_nav`，三缺時 ETF 覆蓋燈降級（不維持綠色）。
+- 費用率來源：SITCA → 元大（主動式）→ yfinance；NAV 來源：FinMind + goodinfo + TWSE + yfinance 4 源（MoneyDJ 已於 #1208 PR2／DEC-189 移除）。
 
 **health_inspector 行為**：
 | 條件 | AUM | 費用率 | NAV |
 |------|-----|--------|------|
-| 海外 ETF（`_is_overseas`） | ~~不動~~ **現行（DEC-196）**：有值 🟢；缺值 🔴＋誠實缺值句（海外身分優先，不宣稱主動式） | `na` + 海外訊息 | `na` + 海外訊息 |
-| **現行（DEC-196）台股主動式** | payload 有失敗證據（`_err_aum`／`_err_expense`／`_err_nav`）⇒ 🔴＋明示句；無證據（舊 session）⇒ ⚪ 公開資料受限 | 同左 | 同左；NAV 有值僅在有可信 `nav_date`／`data_date` 且非 stale 才綠，否則 🔴（過期句／日期不明句） |
-| ~~私募 ETF（`_likely_private`）~~（DEC-194 已移除，不生效） | ~~`na` + 私募訊息~~ | ~~`na` + 私募訊息~~ | ~~`na` + 私募訊息~~ |
-| 一般 | 缺漏 → 紅 | 缺漏 → 紅 + 3源錯誤訊息 | 缺漏 → 紅 + 5源錯誤訊息 |
-
-~~訊息字串：「私募/特殊 ETF — AUM、費用率、NAV 主流資料源皆未揭露」~~（DEC-194 已移除）
+| 海外 ETF（`_is_overseas`；DEC-196） | 有值 🟢；缺值 🔴＋誠實缺值句（海外身分優先，不宣稱主動式） | `na` + 海外訊息 | `na` + 海外訊息 |
+| 台股主動式（DEC-196） | payload 有失敗證據（`_err_aum`／`_err_expense`／`_err_nav`）⇒ 🔴＋明示句；無證據（舊 session）⇒ ⚪ 公開資料受限 | 同左 | 同左；NAV 有值僅在有可信 `nav_date`／`data_date` 且非 stale 才綠，否則 🔴（過期句／日期不明句） |
+| 一般 | 缺漏 → 紅 | 缺漏 → 紅 + 3源錯誤訊息 | 缺漏 → 紅 + 4源錯誤訊息 |
 
 ---
 
@@ -79,11 +64,10 @@ _likely_private = (
 
 ---
 
-## §4 TW PMI ~~8 源~~ 7 源並行賽跑 — 失敗追蹤格式（#1208 PR2／DEC-189 2026-11-17：MoneyDJ 全入口零請求止血，已移除；原文保留）
+## §4 TW PMI 7 源並行賽跑 — 失敗追蹤格式
 
 > 來源：`macro_core.fetch_tw_pmi` + `PMI_SOURCE_REGISTRY`（SSOT）。失敗時回 `{'_err_pmi': str, 'value': None}`，`_err_pmi` 為各源失敗原因以 ` | ` 串接。
-> （v19.113 同步：本表原停在 v19.85 前的 9 段舊制 — 仍列已拔的 FinMind、缺 v19.85 新增的 CIER-EN。以下依現行 registry 重寫；MacroMicro 段與 CIER cid=21 URL 於 v19.113 依探針 run 29182317622 實錘拔除。）
-
+> 
 | 優先序 | 來源 | 失敗 token 範例 |
 |------|------|-----------------|
 | 1 | CIER 英文月度頁 | `CIER-EN.taiwan-manufacturing-pmi-june-2026:HTTP404` |
@@ -93,7 +77,6 @@ _likely_private = (
 | 5 | StockFeel 搜尋頁 | `StockFeel:無回應` |
 | 6 | 鉅亨網 API | `Cnyes:無回應` |
 | 7 | CIER cid=8（PMI 專欄） | `CIER-cid8.news/list?cid=8:無回應` |
-| ~~8~~ | ~~MoneyDJ 知識庫搜尋~~ | ~~`MoneyDJ:無回應`~~（#1208 PR2／DEC-189 2026-11-17：MoneyDJ 全入口零請求止血，已移除；原文保留） |
 
 **設計原則**：每段失敗都必須寫入 `errs`，避免使用者只看到部分失敗訊息誤判系統。
 
@@ -111,7 +94,7 @@ etf_fetch  ←  etf_calc  ←  etf_render  ←  etf_dashboard (shim)
 
 | 層 | 模組 | 可放函式類型 | 禁止 |
 |---|---|---|---|
-| L1 純 I/O | `etf_fetch.py` | 對外 API 抓資料（yfinance / FinMind / SITCA / ~~MoneyDJ~~（#1208 PR2／DEC-189 2026-11-17：MoneyDJ 全入口零請求止血，已移除；原文保留） / goodinfo / TWSE）、本地常數表（如 `_TW_ETF_LAUNCH_PRICE`）、檔位驗證 (`_safe_float` / `_NAV_MIN/MAX`) | 任何 `st.markdown` / `plotly` / 數值計算邏輯（除驗證外） |
+| L1 純 I/O | `etf_fetch.py` | 對外 API 抓資料（yfinance / FinMind / SITCA / goodinfo / TWSE）、本地常數表（如 `_TW_ETF_LAUNCH_PRICE`）、檔位驗證 (`_safe_float` / `_NAV_MIN/MAX`) | 任何 `st.markdown` / `plotly` / 數值計算邏輯（除驗證外） |
 | L2 純算 | `etf_calc.py` | 殖利率 / 總報酬 / 折溢價 / 風險指標 / 同儕排名 / 戰情室列；可呼叫 `etf_fetch.*` 取資料後計算 | 任何 `st.plotly_chart` / `st.markdown` UI 渲染 |
 | L3 UI | `etf_render.py` | Streamlit / Plotly 渲染 (`_plot_etf_chart` / `_render_bias` / `_render_monte_carlo` / `render_sector_heatmap`)；呼叫 `etf_fetch` 取輕量 I/O（news / sector returns）；`ui_widgets._to_strategy` 一律 late import | 重新發明 `etf_calc` 已有的數值邏輯；直接呼叫外部 API（請走 `etf_fetch`） |
 | L4 Shim | `etf_dashboard.py` | 純 re-export — 40 個 symbol + 4 個 tab 入口 | 新增任何邏輯（破壞 shim 純粹性）|
@@ -263,7 +246,7 @@ etf_fetch  ←  etf_calc  ←  etf_render  ←  etf_dashboard (shim)
 - `ARCHITECTURE.md` — 對應模組章節
 - `SPEC.md`（本檔） — 直接更新對應表 / 啟發式
 
-CLAUDE.md v2.0 §4：「請直接 merge PR + 存檔(STATE.md) 與也同步 ARCHITECTURE.md、SPEC.md」
+`PROJECT_RULES.md` 第 10 節、37.7：merge PR 後同步 STATE、ARCHITECTURE.md、SPEC.md。
 
 ---
 
@@ -271,21 +254,15 @@ CLAUDE.md v2.0 §4：「請直接 merge PR + 存檔(STATE.md) 與也同步 ARCHI
 
 對應模組：`gsheet_portfolio.py` / `oauth_state.py` / `infra/oauth.py`；UI：`etf_tab_portfolio._render_oauth_panel` + `_render_cloud_storage` + `app.py` sidebar Google 帳號區。
 
-### §8.1 認證模式優先序
+### §8.1 認證模式（SEC-3，DEC-062 Q3＝A）
 
-`gsheet_portfolio.is_configured()` 回傳 `_oauth_active() or _sa_configured()`，任一為真即可使用雲端儲存。`_build_client()` 內部優先序：
+`gsheet_portfolio.is_configured()` ＝ `_oauth_active()`；`_build_client()` 只建本人 OAuth client，未登入 / client 建不起來 → `LoginRequiredError`（`RuntimeError` 子類，訊息「請先登入 Google 才能讀取持股」），**所有**讀／寫／Drive 函式 fail closed。
 
 | 模式 | 觸發條件 | Sheet ID 來源 | 適用場景 |
 |------|---------|--------------|---------|
-| **OAuth**（推薦） | `_oauth_configured` + `session_state['gsheet_tokens']` 存在 + 有 Sheet ID | `session_state['portfolio_sheet_id']`（使用者輸入） | 使用者自帶 Sheet，無須管理員設定 secrets |
-| **SA fallback** | `st.secrets['portfolio_sheet_id']` + `[gcp_service_account]` 皆存在 | `st.secrets['portfolio_sheet_id']` | 管理員部署、向後相容 PR #5 |
+| **OAuth** | `_oauth_configured` + `session_state['gsheet_tokens']` 存在 + 有 Sheet ID | `session_state['portfolio_sheet_id']`（使用者輸入） | 使用者自帶 Sheet，無須管理員設定 secrets |
 
-OAuth 條件不滿足時自動降級為 SA，兩者皆缺則 `is_configured() = False`，UI 顯示設定面板。
-
-> 📌 **2026-10-18 SEC-3（DEC-062 Q3＝A）—— 有意識的政策變更，不是漏刪**：上表「SA fallback」列與上句「自動降級為 SA」**已不成立**。
-> 現行：`is_configured()` ＝ `_oauth_active()`；`_build_client()` 只建本人 OAuth client，未登入 / client 建不起來 → `LoginRequiredError`（`RuntimeError` 子類，訊息「請先登入 Google 才能讀取持股」），**所有**讀／寫／Drive 函式 fail closed。
-> 舊設計的理由（管理員部署免登入）仍成立，但它讓匿名訪客能以 SA 身分讀到 SA 有權限的任何 Sheet（含 `?sheet=` 任意 ID）。`st.secrets['portfolio_sheet_id']` 仍可當預設 Sheet ID（非憑證）；SA 只留給排程（`gsheet_sa_reader`，讀 `os.environ`）。
-> 同批 SEC-2：OAuth callback 只認 server 端一次性 nonce ＋ 同一瀏覽器（`oauth_nonce_store`），見 `docs/OAUTH_SETUP.md`。
+不得以 service account 代替使用者登入（匿名訪客會以 SA 身分讀到 SA 有權限的任何 Sheet，含 `?sheet=` 任意 ID）。`st.secrets['portfolio_sheet_id']` 仍可當預設 Sheet ID（非憑證）；SA 只留給排程（`gsheet_sa_reader`，讀 `os.environ`）。OAuth callback 只認 server 端一次性 nonce ＋ 同一瀏覽器（`oauth_nonce_store`，SEC-2），見 `docs/OAUTH_SETUP.md`。
 
 ### §8.2 OAuth Client 配置來源優先序
 
@@ -452,10 +429,10 @@ PR #5 既有 5 個 API（`is_configured` / `list_portfolios` / `load_portfolio` 
 |---|---|---|---|---|---|---|
 | 台灣 PMI | — | >50 | 46–50（=50 中性／榮枯線；<50 收縮） | ≤46 嚴重收縮 | low_bad | 🔵MACRO_THRESHOLDS.PMI |
 | 美國核心 CPI YoY | % | <3.5 | 3.5–4.0 | ≥4.0 通膨嚴峻 | high_bad | 🔵MACRO_THRESHOLDS.CPI |
-| ~~台灣出口訂單 YoY~~ 台灣出口金額 YoY（海關） | % | >0 | −5–0 | ≤−5 連續衰退 | low_bad | 🔵出口否決權 −5% |
+| 台灣出口金額 YoY（海關） | % | >0 | −5–0 | ≤−5 連續衰退 | low_bad | 🔵出口否決權 −5% |
 | 年線乖離 BIAS240 | % | <10 | 10–20 | ≥20 正乖離過熱 | high_bad | 🔵±20+⚪10（負乖離=超賣機會非危險）|
 
-> 📌 2026-10-23（DEC-075 批 1' `DH-EXPORT-LABEL`；有意識的修改，不是漏刪）：上列燈名由「台灣出口訂單 YoY」更正為「台灣出口金額 YoY（海關）」—— 實際取值是海關出口金額年增率（`macro_snapshot.fetch_export_block`），不是經濟部外銷訂單；門檻、方向、來源皆未改。
+> 註：「台灣出口金額 YoY（海關）」取自 `macro_snapshot.fetch_export_block`（海關出口金額年增率），不是經濟部外銷訂單。
 
 ### ⚡ 短線急殺（即時 risk-off）
 | 指標 | 單位 | 🟢 綠 | 🟡 黃線 | 🔴 紅線 | 方向 | 來源 |
@@ -658,7 +635,7 @@ red_above 5.0 **刻意不同**：compass 快訊用較嚴 4.5，US10Y 桶 regime 
 > ⚠️ **本頁尚無 production caller**（本批未掛 `app.py`）；舊分頁**不動、不下架**。
 > 本節記的是**已落地的畫面契約**，不是「使用者現在看得到的東西」。
 >
-> ⚠️ 本節**不重述**分層規則（權威在 `CLAUDE.md §8.2`）與五桶門檻值（權威在
+> ⚠️ 本節**不重述**分層規則（權威在 `PROJECT_RULES.md` 第 41 節 8.2）與五桶門檻值（權威在
 > `shared/macro_buckets.py`，本檔 §11 為其一覽）。
 
 ### §16.1 兩葉結構
@@ -695,7 +672,7 @@ L3 `services.section_inputs.load_section_inputs(st.session_state)`
 
 | 線框態 | `shared/ui_state.py` | 判定來源 |
 |---|---|---|
-| 灰態（無資料） | `UI_IDLE`（**還沒有人叫過**）／ `UI_EMPTY`（已請求但沒回值） | **兩者不准合併**（`CLAUDE.md §1.A` 第 4 點：未點擊載入＝灰色說明，系統真出錯＝紅色警示） |
+| 灰態（無資料） | `UI_IDLE`（**還沒有人叫過**）／ `UI_EMPTY`（已請求但沒回值） | **兩者不准合併**（`PROJECT_RULES.md` 第 40 節 §1.A 第 4 點：未點擊載入＝灰色說明，系統真出錯＝紅色警示） |
 | 未接線 | `UI_UNWIRED` | `DangerSpec.wired=False`，理由讀 `spec.unwired_reason`（**不自寫理由**） |
 | 已失準 | `UI_DEGRADED` | `DangerSpec.discriminative=False`，理由讀 `spec.degraded_reason` |
 | 紅態（真故障） | `UI_FAILED` | 呼叫拋例外 / 來源回錯，畫面保留 `repr(e)` |
@@ -734,7 +711,7 @@ L3 `services.section_inputs.load_section_inputs(st.session_state)`
 D 短線 / E 籌碼 / F 全球風險 / G 跨桶裁決）」。**同一份線框的兩處對不上。**
 
 **現行裁定：以五桶為準 —— 這是有效的裁定，照做。**
-但依 `CLAUDE.md §-2` 規則 6（承重宣稱要嘛有第二組驗過、要嘛明說來源），
+但依 `PROJECT_RULES.md` 第 37.3 節 規則 6（承重宣稱要嘛有第二組驗過、要嘛明說來源），
 **本項的來源強度必須據實標明，不得寫成「user 明示拍板」**。
 
 **來源鏈（2026-09-07，逐步照實記錄）**
@@ -818,7 +795,7 @@ D 短線 / E 籌碼 / F 全球風險 / G 跨桶裁決）」。**同一份線框�
 >
 > ✅ **本頁已掛上 `app.py`**（第 2 個頁籤，PR #664）；**舊分頁不動、不下架**（雙軌並存，客戶定版）。
 >
-> ⚠️ 本節**不重述**分層規則（權威在 `CLAUDE.md §8.2`）與選股門檻（權威在 L3
+> ⚠️ 本節**不重述**分層規則（權威在 `PROJECT_RULES.md` 第 41 節 8.2）與選股門檻（權威在 L3
 > `services/fundamental_screener_service.py` 與 `shared/*`）。
 
 ### §17.1 兩葉結構與各區出處
@@ -875,7 +852,7 @@ D 短線 / E 籌碼 / F 全球風險 / G 跨桶裁決）」。**同一份線框�
    `heatmap_load` / `heatmap_loaded`）與**自己那顆 gate 按鈕** → 在本頁再呼叫一次會與既有
    🏦 ETF 分頁**撞 `DuplicateWidgetID`**，且畫面會出現**兩顆**載入鈕（線框 N6 明文要求
    舊 gate 被本頁的「🗺️ 載入板塊地圖」**吸收**）。類股代表清單與 treemap 組裝**都是 L4 私有符號**，
-   跨檔直取＝ `CLAUDE.md §8.2.A.2` **V-PICKER-PRIV-1** 的前車之鑑；自己抄一份類股表則是第二個 SSOT（§2.1）。
+   跨檔直取＝ `PROJECT_RULES.md` 第 41 節 8.2.A.2 **V-PICKER-PRIV-1** 的前車之鑑；自己抄一份類股表則是第二個 SSOT（§2.1）。
 2. ⛔ **估值（本益比）因子與「名稱」欄**。`get_ranked_picks(pe_map=, name_map=)` 的 SSOT 是
    **L1** `src/data/stock/yield_pe_fetcher.fetch_pe_name_maps`，**全 repo 沒有 L3 wrapper**。
    L5 直呼 L1 是 R4 違憲；經 `src/ui/tabs/yield_screener.py` 的 re-export 繞道
@@ -892,7 +869,7 @@ D 短線 / E 籌碼 / F 全球風險 / G 跨桶裁決）」。**同一份線框�
    線框 F11：form 內放 `st.button` 實跑即拋 `StreamlitAPIException`（不是風格問題，是會炸）。
 2. **空結果不得冒充綠燈，反方向也擋。** 本檔**沒有任何一處**把「0 檔」寫成 live
    （`Card.__post_init__` 也擋著：非 live 不准帶結論文字）；把「還沒選」畫成紅色錯誤則是
-   捏造一個不存在的故障（`CLAUDE.md §1.A` 第 4 點）。
+   捏造一個不存在的故障（`PROJECT_RULES.md` 第 40 節 §1.A 第 4 點）。
 3. **口徑揭露常駐。** 「X＝近 N 日累計淨流入／Y＝動能變化／泡泡＝近 M 日淨額規模、
    **面積不等於權重**」不隨狀態消失 —— 使用者看圖之前就該知道這張圖在量什麼；
    交易日不足的板塊**不硬塞象限位置**，另行列名。
@@ -1064,7 +1041,7 @@ D 短線 / E 籌碼 / F 全球風險 / G 跨桶裁決）」。**同一份線框�
 
 守衛：`tests/test_p04_hold_view.py::TestReadOnly` ＋ `::TestHoldingsServiceIsReadOnly`。
 
-⚠️ **一個已揭露的例外**（「唯讀」這種全稱句不該有沒講出來的例外，`CLAUDE.md §-2` 規則 6）：
+⚠️ **一個已揭露的例外**（「唯讀」這種全稱句不該有沒講出來的例外，`PROJECT_RULES.md` 第 37.3 節 規則 6）：
 `allocation_service.get_allocation()` 會寫 `st.session_state` 的**兩個記憶化快取鍵**。
 那是 session 內的計算快取，**不碰 Google Sheets、不碰任何使用者資產**，且寫入發生在 L3 內部。
 
@@ -1133,8 +1110,8 @@ D 短線 / E 籌碼 / F 全球風險 / G 跨桶裁決）」。**同一份線框�
 **(b) 單位不同 ＋ 要新增畫面元件**：**配息現金流**。L3 `dividend_tax_service.get_dividend_tax_view()`
 在，但它吃**股數**，而持股帳本記的是**張**。那個「1 張＝1000 股」的換算**不可以寫在本頁** ——
 L3 `compute_portfolio_totals()` 已點名（留在畫面層等於讓同一個乘法散在 UI 各處，
-`CLAUDE.md §4.1` 漏乘＝**1000 倍低估**）。它還要一個「綜所稅邊際稅率」輸入，
-**新增畫面元件要先出線框草稿給客戶拍板**（`CLAUDE.md §-1.5` A-8）。
+`PROJECT_RULES.md` 第 40 節 §4.1 漏乘＝**1000 倍低估**）。它還要一個「綜所稅邊際稅率」輸入，
+**新增畫面元件要先出線框草稿給客戶拍板**（`PROJECT_RULES.md` 第 38.5 節 A-8）。
 
 **(c) 實作在 L5 且寫死 widget key**：**葡萄串領息**（`tabs.grape_ladder`）——
 在本頁再掛一次會撞 `DuplicateWidgetID`，那不是「畫得醜」，是**整頁當場拋例外**。
@@ -1246,7 +1223,7 @@ L3 `compute_portfolio_totals()` 已點名（留在畫面層等於讓同一個乘
 
 ⚠️ **為什麼葉1／葉2 走 L0 而不是 L3**：它們要的東西**本來就住在 L0**（規格常數表、
 in-process 呼叫紀錄），**中間沒有任何取數**。硬加一層 L3 pass-through 正是
-`CLAUDE.md §8.1` step 6 點名的「用不到的抽象」；**L5 → L0 不受 §8.2 五條硬規則任何一條限制**。
+`PROJECT_RULES.md` 第 41 節 8.1 step 6 點名的「用不到的抽象」；**L5 → L0 不受 §8.2 五條硬規則任何一條限制**。
 **「一律走 L3」規範的是「取數」，不是「讀常數」。**
 
 ⚠️ **本頁一支診斷面板都沒有 import**（`src/ui/pages/{data_coverage,api_diagnostic,
@@ -1303,7 +1280,7 @@ health_inspector,data_registry_panel,reconcile_panel,calibration_ui}.py`）—�
    L0 `shared/position_throttle.py` 的註解另抄了一份（**兩份會漂移**）。
    **沒有任何一份是可讀的資料結構。**
 3. ⛔ **既有 1,582 行靜態教學內容的搬遷** → 線框 DECISIONS #9 裁決「原樣搬過來」，
-   但那是**跨檔搬遷**，屬 `CLAUDE.md §8.4` step 4 的範圍問題，**本批不夾帶**。
+   但那是**跨檔搬遷**，屬 `PROJECT_RULES.md` 第 41 節 8.4 step 4 的範圍問題，**本批不夾帶**。
 4. ⛔ **工程師版六個面板裡的五個**（資料源清單／雙演算法對帳／API 根因／原始資料表／門檻校準）
    → 現行實作都在 L5，且各自直接讀 `st.session_state` 或直呼 L1 / `scripts/`。
 5. ⛔ **AI 問答的「就地設定金鑰入口」** → 那是**收憑證**，需要客戶先拍板
