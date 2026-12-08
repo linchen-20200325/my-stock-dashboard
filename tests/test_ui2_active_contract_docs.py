@@ -190,6 +190,18 @@ def test_superseded_documents_carry_banner_pointing_to_dec128_and_active_contrac
 
 
 TOP_FIVE_DOC = "docs/vnext/NEWUI2_TOP_FIVE_APPROVED_VISUAL_AND_SAFETY_GATE_2026-11-07.md"
+# 非放行語句（逐字；原 R6 守衛承接）：刪任一句必紅
+TOP_FIVE_NO_RELEASE_PHRASES = (
+    "**不是**施工授權",
+    "**不是**任何 Gate 的通過",
+    "不授權正式 OAuth／Sheet、資料來源、公式、Risk Cap、System Action 或 OneBrain runtime",
+    "不得宣稱完成真機／無障礙全面驗收",
+    "未實測則標 NOT VERIFIED",
+)
+
+
+def _top_five_missing_no_release(t: str) -> list:
+    return [ph for ph in TOP_FIVE_NO_RELEASE_PHRASES if ph not in t]
 
 
 def _top_five_violations(t: str) -> list:
@@ -214,6 +226,9 @@ def _top_five_violations(t: str) -> list:
 def test_top_five_gate_is_current_and_keeps_safety_obligations():
     t = _read(TOP_FIVE_DOC)
     assert _top_five_violations(t) == []
+    assert _top_five_missing_no_release(t) == []
+    for ph in TOP_FIVE_NO_RELEASE_PHRASES:
+        assert _top_five_missing_no_release(t.replace(ph, "")) == [ph], ph
     assert "superseded-layer" in _top_five_violations(t + "\n~~舊~~")
     assert "old-layout-as-current" in _top_five_violations(t + "\n桌機不留左 rail")
     assert any(v.startswith("missing:") for v in _top_five_violations(t.replace("≥160px", "")))
