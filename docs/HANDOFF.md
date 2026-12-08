@@ -20,7 +20,7 @@
 | 12 | relevant evidence location | #1199 c7499557643（R18 真取代口徑）；各 PR 描述（①–⑤） |
 | 13 | recommended Model | Sonnet 5.5（本批文件改寫；治理語意高風險時由 AI2 另裁） |
 | 14 | recommended Effort | Medium |
-| 15 | last checkpoint timestamp | 2026-12-08T05:15Z（撰寫時；以 LIVE 為準） |
+| 15 | last checkpoint timestamp | 2026-12-08T05:13Z（撰寫時；以 LIVE 為準） |
 
 ## 現行階段
 
