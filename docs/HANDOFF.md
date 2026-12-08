@@ -7,8 +7,8 @@
 | # | 欄位 | 內容 |
 |---|---|---|
 | 1 | latest verified main SHA | 撰寫時：main `a9304612`，規則指紋 `48537b25`；以 LIVE 為準（`git log -1 -- CLAUDE.md PROJECT_RULES.md`） |
-| 2 | current working branch | `w-handoff`（HANDOFF／PROJECT_STATE 現況刷新） |
-| 3 | current PR | 本刷新 PR；R18 殘餘 PR 見第 4 欄；其餘開啟 PR 見下節 |
+| 2 | current working branch | `claude/w-handoff-1208`（HANDOFF Resume Checkpoint 刷新） |
+| 3 | current PR | #1542（本刷新）＋進行中 PR 見第 4 欄 |
 | 4 | current task / batch | 進行中（撰寫時快照，LIVE 為準）：#1539（DH-INST-FILL0 旗標，head `f285cceb`，R3 修正中）；W-DH-FINMIND-META-LEAK（P1，待 #1539 合併後開 PR）；W-XV-M3（B1，計畫中）；AUD-DH-357-DIV-FIELD（A1，只讀）。產品工作依 #1199 AI2 最新工作池續行 |
 | 5 | completed in this batch | 2026-12-08 已合併：#1534（`48537b25`）、#1535（`437c3d62`）、#1536（`0b05286c`）、#1537（`4395ab9d`）、#1538（`5b0a5829`）、#1540（`f4088675`）、#1541（`a9304612`）。其餘已合併項以 main／LIVE `gh api` 為準 |
 | 6 | exact current stopping point | #1539 待修正後驗收與 CI；W-DH-FINMIND-META-LEAK 待 #1539 合併；W-XV-M3、AUD-DH-357-DIV-FIELD 進行中；未合併者以 LIVE 為準 |
