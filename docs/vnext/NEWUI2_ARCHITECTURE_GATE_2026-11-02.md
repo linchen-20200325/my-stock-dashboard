@@ -97,7 +97,7 @@ OneBrain summary
 
 ### §1.4 五頁 IA（現行，R7）
 
-現行唯一產品目標＝`docs/vnext/NEWUI2_CURRENT_TARGET_R7_2026-12-07.md`（R7）：五頁＝**市場／標的／持有／我的／資料與設定**；桌機固定左側導覽、手機頂部五格（320px 不橫向捲動）、預設亮色；「資料與設定」承載全站唯一四軸健康與完整明細；每頁底部固定 OneBrain 欄位，標的新查詢採手動點擊 OneBrain。⛔ 新增第六個主要頁面。Legacy 導覽沿用 `shared/ia_nav4.PAGE4_LABELS`（四頁）；UI2 五頁 id／顯示名以 `shared/ui2_contract/pages.py` 的 `PAGE_LABELS` 為準；標的頁「市場精選／即時查一檔」是**頁內模式切換**，⛔ 新 IA 層；我的頁 Audit 是**頁內區塊**。與 R7 §2 衝突時以 R7 為準。
+現行唯一產品目標＝`docs/vnext/NEWUI2_CURRENT_TARGET_R7_2026-12-07.md`（R7）：五頁＝**市場／標的／持有／我的／資料與設定**；桌機固定左側導覽、手機頂部五格（320px 不橫向捲動）、預設亮色；「資料與設定」承載全站唯一四軸健康與完整明細；四個投資頁（市場／標的／持有／我的）各頁底部為全寬單一 OneBrain 分析槽（有 8:4 兩欄時置於兩欄之後，無兩欄則置於主功能之後）；「資料與設定」頁不呼叫投資 AI，只承載全站唯一四軸健康與完整明細；標的新查詢僅在使用者手動點擊時觸發 OneBrain，完整證據獨立 UI 不變。⛔ 新增第六個主要頁面。Legacy 導覽沿用 `shared/ia_nav4.PAGE4_LABELS`（四頁）；UI2 五頁 id／顯示名以 `shared/ui2_contract/pages.py` 的 `PAGE_LABELS` 為準；標的頁「市場精選／即時查一檔」是**頁內模式切換**，⛔ 新 IA 層；我的頁 Audit 是**頁內區塊**。與 R7 §2 衝突時以 R7 為準。
 
 ---
 
@@ -135,7 +135,7 @@ OneBrain summary
 
 ## §3 頁面線框（指向）
 
-線框檔＝`docs/vnext/NEWUI2_WIREFRAMES_2026-11-02.md`：檔頭標題仍為「四頁」歷史線框，僅**未被取代的版面條文**有效（頁內內容順序、CTA 位置、W-1～W-11、第一屏四問、狀態矩陣、§9 Q3 條件）。五頁版型以 R7 §2＋Active Presentation Contract 為準；「資料與設定」頁**尚無線框**（待補）。線框核准前 ⛔ 寫 UI2 頁面 code（草稿先行，現行規則見 `PROJECT_RULES.md` 第 38 節）。每頁先手機 390×844、再桌機 1440×900；標的雙模式；冷啟動／Missing／Stale／Unavailable／Not evaluated 態。
+線框檔＝`docs/vnext/NEWUI2_WIREFRAMES_2026-11-02.md`（現行版面條文檔，五頁；與 #1485 全文取代版同步，⛔ 以舊稱「四頁歷史線框」或雙版並讀）：只保留仍有效的版面條文（頁內內容順序、CTA 位置、W-1～W-11、第一屏四問、狀態矩陣含「資料與設定」🗂 列、§9 Q3 條件）。五頁版型以 R7 §2＋Active Presentation Contract 為準；「資料與設定」整頁線框未核准，未核線框範圍照原 Gate，⛔ 把歷史錨點當施工規格。線框核准前 ⛔ 寫 UI2 頁面 code（草稿先行，現行規則見 `PROJECT_RULES.md` 第 38 節）。每頁先手機 390×844、再桌機 1440×900；標的雙模式；冷啟動／Missing／Stale／Unavailable／Not evaluated 態。
 
 ---
 

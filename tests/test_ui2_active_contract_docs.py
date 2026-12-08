@@ -957,11 +957,12 @@ def _arch_violations(t: str) -> list:
         bad.append("four-page-as-current")
     if "PENDING G1" in t or "PENDING G2" in t or "待客戶核准" in t:
         bad.append("pending-gate-as-current")
-    for stale in ("（）", "舊稱「」", "（尚不存在；", "0 production caller", "Aggregator 仍未實作", "System Action State` 層**不存在**"):
+    for stale in ("（）", "舊稱「」", "（尚不存在；", "0 production caller", "Aggregator 仍未實作", "System Action State` 層**不存在**",
+                  "每頁底部固定 OneBrain", "檔頭標題仍為「四頁」歷史線框", "尚無線框（待補）"):
         if stale in t:
             bad.append("stale-or-empty:" + stale)
     for must in ("`src/ui2/**`（shell／components／views）", "DEC-222", "⛔ cutover 前改 `app.py` 預設入口", "舊稱「系統動作彙整層」停用",
-                 "檔頭標題仍為「四頁」歷史線框", "`PAGE_LABELS` 為準"):
+                 "`PAGE_LABELS` 為準", "全寬單一 OneBrain 分析槽", "「資料與設定」頁不呼叫投資 AI", "「資料與設定」整頁線框未核准"):
         if must not in t:
             bad.append("missing:" + must)
     for must in ("NEWUI2_CURRENT_TARGET_R7_2026-12-07.md", "### §1.4 五頁 IA（現行，R7）", "資料與設定", "## §4 View Model boundary",
@@ -986,3 +987,6 @@ def test_architecture_gate_is_current_five_page_and_keeps_approved_boundaries():
     assert "stale-or-empty:（尚不存在；" in _arch_violations(t + "\n（尚不存在；§6 提案")
     assert "stale-or-empty:0 production caller" in _arch_violations(t + "\n0 production caller")
     assert any(v.startswith("missing:") for v in _arch_violations(t.replace("⛔ cutover 前改 `app.py` 預設入口", "")))
+    assert "stale-or-empty:每頁底部固定 OneBrain" in _arch_violations(t + "\n每頁底部固定 OneBrain 欄位")
+    assert "stale-or-empty:檔頭標題仍為「四頁」歷史線框" in _arch_violations(t + "\n檔頭標題仍為「四頁」歷史線框")
+    assert any(v.startswith("missing:") for v in _arch_violations(t.replace("「資料與設定」頁不呼叫投資 AI", "")))
