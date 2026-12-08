@@ -30,7 +30,7 @@ from shared.ui2_contract import text as T
 from shared.ui2_contract.holdings_auth import (
     DRAFT_TEXT_CONNECTED_READONLY, DRAFT_TEXT_ROW_AVG_PRICE_SEP, DRAFT_TEXT_ROW_CLOSE, DRAFT_TEXT_ROW_JOIN,
     DRAFT_TEXT_ROW_LOTS_OPEN, DRAFT_TEXT_ROWS_DROPPED, HoldingRowView, HoldingsAuthState, HoldingsReadView,
-    holdings_detail_text, holdings_status_text,
+    holdings_detail_text, holdings_empty_state_text, holdings_status_text,
 )
 from shared.ui2_contract.models import PageVM
 from shared.ui2_contract.pages import P4_HOLD, P4_ME
@@ -68,7 +68,8 @@ def _spec(key: str, label: str, view: HoldingsReadView, *, ok_value: "str | None
     if state is HoldingsAuthState.ERROR:
         return {**base, "state": "unavailable", "sub_reason": status}
     if state is HoldingsAuthState.AUTHORIZED:
-        reason = DRAFT_TEXT_ROWS_DROPPED if view.rows_dropped else None
+        # 說明句三分（R7-ES-S1）：有可顯示列＋有丟列＝「部分…」；沒有可顯示列＝Q3（全部格式不符，N＝rows_seen）或 Q6（沒讀到可顯示資料）。
+        reason = holdings_empty_state_text(view) if not view.rows else (DRAFT_TEXT_ROWS_DROPPED if view.rows_dropped else None)
         if ok_value is None:                                    # 0 列（或全數被丟棄）→ ⬜ 資料未備（⛔ 0 檔、⛔ 0%）
             return {**base, "missing_kind": "not_ready", "reason": reason}
         return {**base, "value": ok_value, "reason": reason}
