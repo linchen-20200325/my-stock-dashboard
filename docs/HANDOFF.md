@@ -6,13 +6,13 @@
 
 | # | 欄位 | 內容 |
 |---|---|---|
-| 1 | latest verified main SHA | 撰寫時：main `8ee83f3d`，規則指紋 `46e24422`；以 LIVE 為準（`git log -1 -- CLAUDE.md PROJECT_RULES.md`） |
+| 1 | latest verified main SHA | 撰寫時：main `a9304612`，規則指紋 `48537b25`；以 LIVE 為準（`git log -1 -- CLAUDE.md PROJECT_RULES.md`） |
 | 2 | current working branch | `w-handoff`（HANDOFF／PROJECT_STATE 現況刷新） |
 | 3 | current PR | 本刷新 PR；R18 殘餘 PR 見第 4 欄；其餘開啟 PR 見下節 |
-| 4 | current task / batch | 產品工作依 #1199 AI2 最新工作池續行（按實際產品依賴核承重正文與具名計畫）；R18 殘餘（撰寫時快照：#1479／#1483／#1489／#1495／#1496／#1497）、`UI_VISUAL_FIDELITY_GATE`（C1）、vnext 現行義務層掃描（A1）按原 Gate 並行驗收，非承重者不延後產品工作；動態 PR 清單只作快照，不逐次追改 |
-| 5 | completed in this batch | W-SSOT 三份（HANDOFF／PROJECT_STATE／BACKLOG）全文真取代已合併；#1494（ARCH-F5 登記）已合併。其餘已合併項一律以 main／LIVE `gh api` 為準，不在本檔成列 |
-| 6 | exact current stopping point | R18 殘餘各 PR 待非作者驗收與 CI；未合併者以 LIVE 為準 |
-| 7 | next single action | LIVE GitHub Verification Gate → #1199 AI2 工作池 → 按實際產品依賴核承重正文與具名計畫；無依賴的合法 READY 不等待治理收尾；R18 相關項合併後依原 Gate 做 main 後驗與 GPT 讀 main 全文驗收（#1199） |
+| 4 | current task / batch | 進行中（撰寫時快照，LIVE 為準）：#1539（DH-INST-FILL0 旗標，head `f285cceb`，R3 修正中）；W-DH-FINMIND-META-LEAK（P1，待 #1539 合併後開 PR）；W-XV-M3（B1，計畫中）；AUD-DH-357-DIV-FIELD（A1，只讀）。產品工作依 #1199 AI2 最新工作池續行 |
+| 5 | completed in this batch | 2026-12-08 已合併：#1534（`48537b25`）、#1535（`437c3d62`）、#1536（`0b05286c`）、#1537（`4395ab9d`）、#1538（`5b0a5829`）、#1540（`f4088675`）、#1541（`a9304612`）。其餘已合併項以 main／LIVE `gh api` 為準 |
+| 6 | exact current stopping point | #1539 待修正後驗收與 CI；W-DH-FINMIND-META-LEAK 待 #1539 合併；W-XV-M3、AUD-DH-357-DIV-FIELD 進行中；未合併者以 LIVE 為準 |
+| 7 | next single action | LIVE GitHub Verification Gate → #1199 AI2 最新工作池與派工；#1539 合併後依派工開 W-DH-FINMIND-META-LEAK 與下一批 BACKLOG 同步 |
 | 8 | tests / CI 已完成 | 以各 PR 的 LIVE CI 為準；本檔不記本機測試數字 |
 | 9 | tests / CI 尚未完成 | 非作者驗收（O1／D1，守衛類加 G1）；GPT 讀 main 全文驗收（未取得前不宣告文件整理完成） |
 | 10 | unresolved true Stop Gates | 見「HOLD 與具名 Gate」 |
@@ -20,7 +20,7 @@
 | 12 | relevant evidence location | #1199 c7499557643（R18 真取代口徑）；各 PR 描述（①–⑤） |
 | 13 | recommended Model | Sonnet 5.5（本批文件改寫；治理語意高風險時由 AI2 另裁） |
 | 14 | recommended Effort | Medium |
-| 15 | last checkpoint timestamp | 2026-12-08T05:13Z（撰寫時；以 LIVE 為準） |
+| 15 | last checkpoint timestamp | 2026-12-08T22:26Z（撰寫時；以 LIVE 為準） |
 
 ## 現行階段
 
@@ -53,6 +53,7 @@
 - **`DATACONTRACT-CHIPS-TTL-LABEL`**：WAIT；修法需改 95 個守衛 digest／還原鏈（責任 AI2→GPT）。
 - **`RIGHTS-TWSTHR-CHIP`**：不新增、不擴大、不外傳、不升格；官方替代接入屬換來源 Gate（本人）。
 - **已實作未驗證（產品驗收未完成；合併不等於產品完成）**：S1 #1406 左導覽、S2 #1412 頁名、S3 #1404／#1407 頁底單一 OneBrain 槽（手機實機觸控 NV）；#1425 新標的未點擊零 AI 呼叫守衛（守衛屬測試層，runtime 實測另核）；四軸純計算層／payload／VM（#1381／#1383／#1400／#1401／#1403／#1413／#1416）——限定：四軸限制見上方軸級聚合項。#1422 主題網址與 #1426 跨頁返回的實作已合併，驗收同樣未完成（見上節）。
+- **BACKLOG 待裁指標（不展開）**：`DH-LI-OI-FALLBACK-A`；全 NaN close 分類（`NUI2-TWII-ALLNAN-CLOSE`，待 GPT）；R7-S10-COPY 片 B 8 鍵 Copy Gate（見 `R7-S10-COPY`）。
 - **A1–A8 預解阻安排**：`A-PREUNBLOCK-SIX`（安排非結果）。
 
 ## HOLD 與具名 Gate（皆未解除）
