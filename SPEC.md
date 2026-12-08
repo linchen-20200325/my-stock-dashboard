@@ -142,7 +142,7 @@ etf_fetch  ←  etf_calc  ←  etf_render  ←  etf_dashboard (shim)
 | `rp_entry(df, cat, freq)` | DataFrame, str, str | dict (`last_updated`/`rows`/`category`/`frequency`[/`missing`]) |
 | `rp_scalar(val, cat, freq, proxy_date)` | Any, str, str, str | dict (同上) |
 
-**決策樹**：備料後交 `shared.regime_arbiter.arbitrate_regime()`（全站唯一仲裁點）：0. 三來源全空 → `None`；1. 外資期貨防禦（`is_foreign_futures_defense`：評分 < 2 且外資期貨淨口為負且 |淨口| ≥ 30,000，等於歸防禦；任一輸入未取得 → 不成立，語意＝「無法確認有大空單」，既非確認沒有、也不當安全訊號）→ 🔴 `空頭防禦｜降低部位`；2. 健康分 < 35（`macro_thresholds.json` `HEALTH_DEFENSE_THRESHOLD`）→ 🔴 `空頭防禦｜降低部位`；3. 趨勢 bull 且評分 ≥ 4 → 🟢 `多頭市場｜積極操作`；4. 趨勢 caution／bear → 🔴 `保守防禦｜縮減部位`；5. 其他 → 🟡 `震盪整理｜謹慎觀望`；另：health 算不出（旌旗缺席／僅代理廣度／兩腿皆缺）→ ⬜ `總經未評估｜資料不足`（不歸一、不補值，DEC-074）。
+**決策樹**：備料後交 `shared.regime_arbiter.arbitrate_regime()`（全站唯一仲裁點）：0. 三來源全空 → `None`；1. 外資期貨防禦（`is_foreign_futures_defense`：評分 < 2 且外資期貨淨口為負且 |淨口| ≥ 30,000（數值＝程式現值；設計原意 NV，見 BACKLOG `SPEC-CODE-VALUE-DRIFT-AUDIT`），等於歸防禦；任一輸入未取得 → 不成立，語意＝「無法確認有大空單」，既非確認沒有、也不當安全訊號）→ 🔴 `空頭防禦｜降低部位`；2. 健康分 < 35（`macro_thresholds.json` `HEALTH_DEFENSE_THRESHOLD`；數值＝程式現值，設計原意 NV，見 BACKLOG `SPEC-CODE-VALUE-DRIFT-AUDIT`）→ 🔴 `空頭防禦｜降低部位`；3. 趨勢 bull 且評分 ≥ 4（`BULL_MIN_SCORE`=4，數值＝程式現值；設計原意 NV，見 BACKLOG `SPEC-CODE-VALUE-DRIFT-AUDIT`）→ 🟢 `多頭市場｜積極操作`；4. 趨勢 caution／bear → 🔴 `保守防禦｜縮減部位`；5. 其他 → 🟡 `震盪整理｜謹慎觀望`；另：health 算不出（旌旗缺席／僅代理廣度／兩腿皆缺）→ ⬜ `總經未評估｜資料不足`（不歸一、不補值，DEC-074）。
 
 **回傳 dict 24 keys**：`color / icon / label / action / sub / health / health_partial / health_unavailable_reason / defense / score / jqavg / leek / fnet / fk / fut_net / frozen_cols / fut_net_frozen / conf / missing_sources / conf_groups / regime / effective_regime / light / regime_source`。`jqavg / leek / fut_net / fnet / score / health` 缺值為 `None`（不補 0／50）；多空判斷一律讀 `effective_regime`，`regime` 只是趨勢面輸入。
 
@@ -220,7 +220,7 @@ etf_fetch  ←  etf_calc  ←  etf_render  ←  etf_dashboard (shim)
 | `cond_badge(ok, label)` | bool/truthy, str | str (HTML span) |
 
 **配色**：
-- `ok=True` → `TRAFFIC_GREEN`（`#22c55e`，背景 `+22` alpha + 邊框 + 文字皆同色）
+- `ok=True` → `TRAFFIC_GREEN`（`#22c55e`，數值＝程式現值；設計原意 NV，見 BACKLOG `SPEC-CODE-VALUE-DRIFT-AUDIT`；背景 `+22` alpha + 邊框 + 文字皆同色）
 - `ok=False` → 灰色 `#484f58`
 - 其他純真值判斷（`0` / `None` / `''` 視為 False）
 
@@ -382,7 +382,7 @@ AI 總結 prompt 補餵 `tab_stock` 已實算的章節（全程 try/except 防�
 | 維度 | 成立條件 | 資料來源 |
 |---|---|---|
 | ① 利空新聞 | LLM 判 `label=='利空'` 且 `confidence>=50` | Gemini 情緒判讀（呼叫端傳入 `gemini_call`）|
-| ② 技術轉空 | 含**強訊號**（空頭排列 股<月<季線／週MACD翻負：日K每5根合成週K、標準12/26/9、需≥35週）或 **≥2 條警示**（跌破季線/年線/5MA、月線正乖離>15%、KD高檔死叉 K>80，`KD_OVERBOUGHT_LEVEL`）| OHLC DataFrame（+ 呼叫端算好的 KD）|
+| ② 技術轉空 | 含**強訊號**（空頭排列 股<月<季線／週MACD翻負：日K每5根合成週K、標準12/26/9、需≥35週）或 **≥2 條警示**（跌破季線/年線/5MA、月線正乖離>15%、KD高檔死叉 K>80，`KD_OVERBOUGHT_LEVEL`，數值＝程式現值；設計原意 NV，見 BACKLOG `SPEC-CODE-VALUE-DRIFT-AUDIT`）| OHLC DataFrame（+ 呼叫端算好的 KD）|
 | ③ 籌碼倒貨 | `analyze_20d_chips_from_df()` 之 `signal` 含「大戶倒貨」（🔴）| 近 20 日法人/量（複用 K 線 df）|
 
 ### §10.2 分級（命中維度數）
@@ -628,7 +628,7 @@ PR-D 過程發現 3 組同概念門檻在不同卡片用不同值（會讓使用
 - 分歧變體常數（`MARGIN_BALANCE_WARN_HIGH_THRESHOLD_YI` / `BREADTH_KPI_YELLOW_PCT` /
   `HEALTH_LABEL_MID_MIN`）已**全數移除**，標籤與評語/regime 從此一致，無語意矛盾。
 - `tests/test_ssot_b_class_guard.py::TestDivergenceHarmonized` 守「分歧常數已移除 + 消費端走標準值」。
-- 注意：五桶 ADL 黃線用 `MARKET_BREADTH_NEUTRAL_PCT`=50（§11），與 regime／KPI 的 `BREADTH_NEUTRAL_PCT`=40 為不同用途的兩條線，非分歧；是否刻意／收斂＝待決→BACKLOG `SPEC-BREADTH-NEUTRAL-LINES-AUDIT`。
+- 注意：五桶 ADL 黃線用 `MARKET_BREADTH_NEUTRAL_PCT`=50（§11），與 regime／KPI 的 `BREADTH_NEUTRAL_PCT`=40 為不同用途的兩條線，非分歧；是否刻意／收斂＝待決→BACKLOG `SPEC-CODE-VALUE-DRIFT-AUDIT`（子項 a 廣度中性線）。
 
 ### §15.4 TNX vs US10Y 刻意不同源（非分歧，設計）
 
