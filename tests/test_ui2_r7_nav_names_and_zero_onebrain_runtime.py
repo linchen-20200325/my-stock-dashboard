@@ -17,7 +17,9 @@ urllib.request OpenerDirector.open（build_opener 路徑不經 urlopen）、sock
 getaddrinfo）、socket.gethostbyname／gethostbyname_ex（另一支解析函式）。其中 socket.connect／connect_ex／gethostbyname／gethostbyname_ex 是
 **原 8 層真的攔不到**的直呼面（有「舊八層攔不到、新層攔得到」的證明測項）；其餘三層為縱深（舊層本來就會在更底層攔到）。
 （皆已實測存在於本環境 requests 2.34／urllib3 2.8；每層各有負控，另有三個「渲染路徑突變」案例。）
-httpx／aiohttp／anthropic／openai／google.genai 本環境與 requirements.txt 皆未安裝、src 無 import → 不加層（以 AI_SDKS「模組不得被載入」守住）；
+httpx／anthropic／openai／google.genai 本環境與 requirements.txt 皆未安裝、src 無 import → 不加層（以 AI_SDKS「模組不得被載入」守住）；
+aiohttp 同樣未安裝、src 無 import，但**不在 AI_SDKS**（`AI_SDKS` 實際成員＝httpx／anthropic／openai／google.genai／google.generativeai；
+google.generativeai 在 requirements.txt 且本環境可 import，但 src 無 import），故 aiohttp 目前**未被本檔守住**；是否納入屬守衛變更，須另行裁示。
 grpc／websockets 雖可 import（grpcio 為依賴、websockets 為 streamlit 依賴），但 src／shared／app_ui2.py 無任何 import → 非產品路徑可載入面，不加層。
 負控：② 對 `PAGE_LABELS` 以 monkeypatch 改一字後走真實渲染，斷言必須轉紅；④ 把計數替身掛進渲染路徑呼叫一次，斷言必須轉紅。
 """
@@ -218,7 +220,7 @@ def test_負控_渲染路徑注入一次OneBrain呼叫計數必須轉紅(world, 
 #: 實際 AI 路徑（`git grep` 實證）：ai_fetcher.post_gemini／app_ai_service.gemini_call／ai_qa_service 皆經 `requests.post`
 #: → `requests.sessions.Session.request`；故攔 Session.request（含 requests.post/get 頂層函式）＝涵蓋 sidebar_health、
 #: financial_health_engine、ai_qa_service、macro_state_locker 全部經 requests 的路徑。另加 urllib／http.client／socket
-#: 對 AI 主機的底層攔截；httpx／anthropic／openai／google.genai 本環境未安裝且 src 無 import，以「模組不得被載入」守住。
+#: 對 AI 主機的底層攔截；httpx／anthropic／openai／google.genai 本環境未安裝且 src 無 import，以「模組不得被載入」守住（aiohttp 不在 AI_SDKS，見檔頭說明）。
 AI_HOSTS = ("generativelanguage.googleapis.com", "api.anthropic.com", "api.openai.com", "openai.azure.com", "aiplatform.googleapis.com")
 AI_SDKS = ("httpx", "anthropic", "openai", "google.genai", "google.generativeai")
 
