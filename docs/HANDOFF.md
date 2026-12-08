@@ -9,10 +9,10 @@
 | 1 | latest verified main SHA | 撰寫時：main `8ee83f3d`，規則指紋 `46e24422`；以 LIVE 為準（`git log -1 -- CLAUDE.md PROJECT_RULES.md`） |
 | 2 | current working branch | `w-handoff`（HANDOFF／PROJECT_STATE 現況刷新） |
 | 3 | current PR | 本刷新 PR；R18 殘餘 PR 見第 4 欄；其餘開啟 PR 見下節 |
-| 4 | current task / batch | R18 殘餘：#1479／#1483／#1489／#1495／#1496／#1497 收尾；`UI_VISUAL_FIDELITY_GATE`（C1）；vnext 現行義務層掃描（A1） |
+| 4 | current task / batch | 產品工作依 #1199 AI2 最新工作池續行（按實際產品依賴核承重正文與具名計畫）；R18 殘餘（撰寫時快照：#1479／#1483／#1489／#1495／#1496／#1497）、`UI_VISUAL_FIDELITY_GATE`（C1）、vnext 現行義務層掃描（A1）按原 Gate 並行驗收，非承重者不延後產品工作；動態 PR 清單只作快照，不逐次追改 |
 | 5 | completed in this batch | W-SSOT 三份（HANDOFF／PROJECT_STATE／BACKLOG）全文真取代已合併；#1494（ARCH-F5 登記）已合併。其餘已合併項一律以 main／LIVE `gh api` 為準，不在本檔成列 |
 | 6 | exact current stopping point | R18 殘餘各 PR 待非作者驗收與 CI；未合併者以 LIVE 為準 |
-| 7 | next single action | 上列 PR 合併 → main 後驗 → GPT 讀 main 全文驗收（#1199） |
+| 7 | next single action | LIVE GitHub Verification Gate → #1199 AI2 工作池 → 按實際產品依賴核承重正文與具名計畫；無依賴的合法 READY 不等待治理收尾；R18 相關項合併後依原 Gate 做 main 後驗與 GPT 讀 main 全文驗收（#1199） |
 | 8 | tests / CI 已完成 | 以各 PR 的 LIVE CI 為準；本檔不記本機測試數字 |
 | 9 | tests / CI 尚未完成 | 非作者驗收（O1／D1，守衛類加 G1）；GPT 讀 main 全文驗收（未取得前不宣告文件整理完成） |
 | 10 | unresolved true Stop Gates | 見「HOLD 與具名 Gate」 |
@@ -67,7 +67,7 @@ Streamlit Cloud 實際追蹤分支與是否被動更新、runtime 畫面；手�
 
 ## 下一個唯一安全接手點
 
-重做 LIVE GitHub Verification Gate → 依 #1199 AI2 最新工作池留言續行（`39.1`／`36.13`；局部阻塞不是全域停止）。R18 殘餘 PR 合併後，由 GPT 讀 main 全文驗收（第 4、7 欄）。
+重做 LIVE GitHub Verification Gate → 依 #1199 AI2 最新工作池留言續行（`39.1`／`36.13`；局部阻塞不是全域停止）→ 按實際產品依賴核承重正文與具名計畫。R18 殘餘與 vnext 掃描按原 Gate 並行驗收，不是產品工作的前置條件；無依賴的合法 READY 不等待。
 
 ## 停止條件
 
