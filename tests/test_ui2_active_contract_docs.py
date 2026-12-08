@@ -206,6 +206,9 @@ def _wf_violations(t: str) -> list:
     for pat in ("（2 欄堆疊）", "（2×3）", "（3×2 小格）", "│ 基本面 ✅… │ 估值 …", "Notifications ⬜", "Display preference ⬜", "💼 持股", "OneBrain Outlook ⬜ 尚未提供 │", "OneBrain 持股摘要"):
         if pat in t.split("## §9 ")[0]:
             bad.append("r7-conflict:" + pat)
+    for pat in ("（💼 持股桌機）", "OneBrain 槽＋Primary", "＋OneBrain 槽＋"):
+        if pat in t:
+            bad.append("r7-conflict-any:" + pat)
     if "「四頁 wireframe 核准」" not in t.split("## §9 ")[1]:
         bad.append("q3-quote-not-verbatim")
     if "DEC-129：Product／Logo → Login／Auth Status" not in t:
@@ -231,6 +234,8 @@ def test_wireframes_is_current_five_page_and_keeps_approved_layout_points():
     assert "r7-conflict:（2 欄堆疊）" in _wf_violations(t.replace("## §9 ", "核心指標卡（2 欄堆疊）\n## §9 ", 1))
     assert "r7-conflict:Notifications ⬜" in _wf_violations(t.replace("## §9 ", "Notifications ⬜ 尚未提供\n## §9 ", 1))
     assert "r7-conflict:💼 持股" in _wf_violations(t.replace("## §9 ", "💼 持股\n## §9 ", 1))
+    assert "r7-conflict-any:（💼 持股桌機）" in _wf_violations(t + "\n**W-11（💼 持股桌機）**")
+    assert "r7-conflict-any:＋OneBrain 槽＋" in _wf_violations(t + "\n今日需處理一行＋OneBrain 槽＋Primary")
     assert "q3-quote-not-verbatim" in _wf_violations(t.replace("「四頁 wireframe 核准」", "「wireframe 核准」"))
     assert "missing-dec129-nav" in _wf_violations(t.replace("DEC-129：Product", "Product"))
     assert "missing-data-settings-state-row" in _wf_violations(t.replace("| 🗂 資料與設定 | 首屏摘要", "| x | 首屏摘要"))
