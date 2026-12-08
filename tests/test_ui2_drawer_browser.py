@@ -1418,10 +1418,12 @@ def _rk_start(tmp_path_factory, mode: str = ""):
 
 
 def _rk_selected(ui, key: str):
-    """某 radio 容器（st-key-<key>）目前被選的選項文字；找不到容器＝None（不當成預設）。"""
+    """某 radio 容器（st-key-<key>）目前被選的選項文字；找不到容器＝None（不當成預設）。
+    以 `label` 內 `input[type=radio]` 的 checked 判定，**不依賴** Streamlit 版本專屬的 testid／data-selected
+    （1.56.0 是 `label[data-baseweb=radio]`、1.59.x 是 `label[data-testid=stRadioOption]`；CI 兩版皆跑）。"""
     return ui.pg.evaluate(
         "(k) => { const c = document.querySelector('.st-key-' + k); if (!c) return null;"
-        " const o = [...c.querySelectorAll('label[data-testid=stRadioOption]')].find(l => l.dataset.selected === 'true');"
+        " const o = [...c.querySelectorAll('label')].find(l => { const i = l.querySelector('input[type=radio]'); return i && i.checked; });"
         " return o ? o.innerText.trim() : null; }", key)
 
 
@@ -1449,10 +1451,10 @@ def observe_return(browser, url, vp) -> dict:
         urls = [ui.pg.url]
         ui.click_page("📊 市場", "p4_market")
         assert _rk_selected(ui, "ui2_kbar_days") == RK_KBAR_DEFAULT, "起點必須是預設（否則往返無意義）"
-        ui.pg.locator(".st-key-ui2_kbar_days label[data-testid=stRadioOption]", has_text=RK_KBAR_PICK).click()
+        ui.pg.locator(".st-key-ui2_kbar_days label:has(input[type=radio])", has_text=RK_KBAR_PICK).click()
         ui.pg.wait_for_timeout(800)
         ui.click_page("🎯 標的", "p4_target")
-        ui.pg.locator(".st-key-ui2_target_mode label[data-testid=stRadioOption]", has_text=RK_MODE_PICK).click()
+        ui.pg.locator(".st-key-ui2_target_mode label:has(input[type=radio])", has_text=RK_MODE_PICK).click()
         ui.pg.wait_for_timeout(1500)
         ui.pg.get_by_label("股票代號").fill(RK_TEXT)
         ui.pg.get_by_role("button", name="查詢").click()
@@ -1473,10 +1475,10 @@ def observe_return(browser, url, vp) -> dict:
         urls.append(obs["reload"]["url"])
         # 刷新後重新設一次，再走登出（真 on_logout）
         ui.click_page("📊 市場", "p4_market")
-        ui.pg.locator(".st-key-ui2_kbar_days label[data-testid=stRadioOption]", has_text=RK_KBAR_PICK).click()
+        ui.pg.locator(".st-key-ui2_kbar_days label:has(input[type=radio])", has_text=RK_KBAR_PICK).click()
         ui.pg.wait_for_timeout(800)
         ui.click_page("🎯 標的", "p4_target")
-        ui.pg.locator(".st-key-ui2_target_mode label[data-testid=stRadioOption]", has_text=RK_MODE_PICK).click()
+        ui.pg.locator(".st-key-ui2_target_mode label:has(input[type=radio])", has_text=RK_MODE_PICK).click()
         ui.pg.wait_for_timeout(1500)
         ui.pg.get_by_label("股票代號").fill(RK_TEXT)
         ui.pg.get_by_role("button", name="查詢").click()
