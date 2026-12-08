@@ -46,7 +46,9 @@
 
 ## 3. 切換條件與停止條件
 
-**切換條件（MC §1.1 C7）**：C1～C6 皆有 PR／報告證據＋獨立 QA；一次 PR 切換 `app.py` 預設；切換前 G11 路由毒化測試綠；前置必含 `NUI2-AGGREGATOR-IMPL`＋M-A3＋M-A4 完成（否則持股頁動作能力消失）。另 MC §7：production 預設 VM 須 0 個 `⬜ 尚未提供`；MC §1：不得先刪程式，切換後另進 Removal Gate。
+**切換條件（MC §1.1 C7）**：C1～C6 皆有 PR／報告證據＋獨立 QA；一次 PR 切換 `app.py` 預設；切換前 G11 路由毒化測試綠；前置必含 `NUI2-AGGREGATOR-IMPL`＋M-A3＋M-A4 完成（否則持股頁動作能力消失）。另 MC §7：production 預設 VM 須 0 個 `⬜ 尚未提供`；MC §1：不得先刪程式，切換後另進 Removal Gate（條件見 `NEWUI2_MIGRATION_CUTOVER_CONTRACT_2026-11-02.md` §4；該檔節號變動時，本處同步更新）。
+
+**驗收對象**：R7 §2 的五頁與導覽（市場／標的／持有／我的／資料與設定；桌機左導覽、手機上方五格）。
 
 **停止條件（任一成立即不切；已切則依第 4 節回退）**：
 1. C1～C7 或 MC §1.2 任一前置缺證據或無獨立 QA。
@@ -64,7 +66,7 @@
 | R1 | Old UI：`?legacy=1`（`?legacy=0` 清除） | 已實作、已測（測試層）、未實機 | `app.py::_nav4_resolve_legacy` 0 import、耐 OAuth callback 清 query；測試 `tests/test_nav1_app_routing.py`（`TestLegacyMode`、`TestLegacyPathRunsNoNav4Code`）。守的是 nav4，不是 UI2；只在 Main file＝`app.py` 的 App 有效，`app_ui2.py` App 加 `?legacy=1` 無作用 |
 | R2 | Legacy New UI：`?ui=1` | 未實作 | MC §2 暫定；切換前 Legacy New UI 即 `app.py` 預設 |
 | R3 | G11 毒化守衛 | 未實作 | MC §2、§6；切換 PR 必備；是守衛，不是回退級別 |
-| R4-a | revert 切換 PR（`app.py` 預設一行切回） | 未實作（尚無切換 PR） | AI 開 revert PR → fast lane 綠＋人工核 slow lane＋非作者 QA → merge → Cloud 管理員 Reboot（需手動屬客戶陳述，未實測）→ 第 5 節確認。UI2 不寫投資狀態、session key 限 `ui2_` 前綴，預期無殘留（INFERENCE，未實測） |
+| R4-a | revert 切換 PR（`app.py` 預設一行切回） | 未實作（尚無切換 PR） | AI 開 revert PR → fast lane 綠＋人工核 slow lane＋非作者 QA → merge（條件依 `PROJECT_RULES.md` 第 10 節 Merge Gate；驗收職責依第 36.4 節）→ Cloud 管理員 Reboot（需手動屬客戶陳述，未實測）→ 第 5 節確認。涉及 production／Cloud 的回退操作屬客戶本人或客戶授權者的操作，AI 不得自行執行。UI2 不寫投資狀態、session key 限 `ui2_` 前綴，預期無殘留（INFERENCE，未實測） |
 | R4-b | Cloud 端指回舊 Main file／舊 App 網址／Reboot 至舊 commit | 未實作（repo 外，無程序紀錄） | 前提是知道舊 App 設定與舊 commit（現況 NOT VERIFIED）；最快但不留 repo 證據，事後須補第 5 節 |
 
 **OAuth 揭露**（MC §2，未實機）：切換後登入回呼落地即預設入口，帶 `?ui=1`／`?legacy=1` 者登入後可能回到 UI2；R1 的 session 旗標設計可緩解，Cloud 實機 NOT VERIFIED。
