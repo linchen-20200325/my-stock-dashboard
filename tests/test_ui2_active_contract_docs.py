@@ -798,16 +798,40 @@ def test_fresh_sysinfo_is_recorded_as_customer_ruling_not_overridable_reading():
     assert "是**總管可推翻的讀法**" in _read("docs/DECISIONS.md")
 
 
-def test_p2_text_wireframe_exists_declares_pending_acceptance_and_has_sections_a_to_g():
+def _p2wf_violations(w: str) -> list:
+    """P2 文字線框（現行義務版）的不變量；回傳違規名稱（供注入式負控驗證）。"""
+    bad = []
+    head = w[:1500]
+    if "P2 已施工" not in head or "DEC-133" not in head or "不授權任何實作" not in head:
+        bad.append("status-not-current")
+    if "~~" in w or "📌" in w or "待客戶驗收" in w or "有意識的狀態更新" in w:
+        bad.append("superseded-layer")
+    if "OneBrain Outlook 位置" in w and "DEC-157" not in w:
+        bad.append("onebrain-order-stale")
+    for stale in ("手機四格", "手機底部四格", "## A. 現況首屏", "## G. 待客戶確認項", "▸ L2", "（L3）"):
+        if stale in w:
+            bad.append("stale:" + stale)
+    for must in ("NEWUI2_CURRENT_TARGET_R7_2026-12-07.md", "DEC-157", "以 Wireframes §2.1", "DEC-122 Q3=A", "DEC-127",
+                 "TWII 最新收盤值≠歷史圖表資料", "不繪製假走勢線", "TWII_SOURCE_TEXT", "get_twii_trend_view(n)",
+                 "⛔ 手寫「日頻」", "DEC-133 G-1＝A", "DEC-133 G-2＝B", "G-3＝A", "≥160px", "T_new_6", "`GRADUATED_TEETH`",
+                 "⛔ 改寫成 TWSE", "⛔ 補今天", "freshness", "不增不減", "## 2. P2 現行呈現義務", "## 3. 驗收準則與施工邊界",
+                 "## 4. 資料位置對照", "## 5. 限制與未驗"):
+        if must not in w:
+            bad.append("missing:" + must)
+    return bad
+
+
+def test_p2_text_wireframe_is_current_obligation_doc_not_pending_acceptance():
     w = _read(P2_WIREFRAME_REL)
-    head = w[:1200]
-    assert "待客戶驗收" in head and "不授權實作" in head
-    for sec in ("## A. 現況首屏", "## B. ", "## C. P2 最小差異", "## D. 保留清單核對", "## E. 資料位置對照",
-                "## F. 驗收準則與施工邊界", "## G. 待客戶確認項"):
-        assert sec in w, sec
-    for must in ("以 Wireframes §2.1", "DEC-122 Q3=A", "DEC-127", "TWII 最新收盤值≠歷史圖表資料",
-                 "⛔ 不繪製假走勢線".replace("⛔ ", ""), "TWII_SOURCE_TEXT", "get_twii_trend_view(n)", "T_new_6"):
-        assert must in w, must
+    assert _p2wf_violations(w) == []
+    # 注入式負控（同強度）：任一違規注入後守衛必轉紅
+    assert "superseded-layer" in _p2wf_violations(w + "\n~~舊~~")
+    assert "superseded-layer" in _p2wf_violations(w + "\n待客戶驗收")
+    assert "status-not-current" in _p2wf_violations(w.replace("P2 已施工", "P2 待施工"))
+    assert "stale:## G. 待客戶確認項" in _p2wf_violations(w + "\n## G. 待客戶確認項")
+    assert "stale:手機底部四格" in _p2wf_violations(w + "\n手機底部四格")
+    for must in ("⛔ 手寫「日頻」", "⛔ 改寫成 TWSE", "不繪製假走勢線", "G-3＝A", "DEC-157", "TWII_SOURCE_TEXT"):
+        assert any(v.startswith("missing:") for v in _p2wf_violations(w.replace(must, ""))), must
 
 
 def test_dec132_is_wired_into_backlog_state_handoff_and_checklist():
@@ -838,9 +862,9 @@ def test_audit_checklist_section_24_is_not_self_checked_and_wireframe_discloses_
     sec = c[c.index("## §24 DEC-132"):]
     assert "[ ]" in sec and not re.search(r"\[[xX]\]", sec), "§24 不得自勾"
     w = _read(P2_WIREFRAME_REL)
-    assert "G-3" in w and "≥160px" in w and "第一屏不增不減」不實" in w
-    # G-2：頻率欄預設省略，「日頻」須明示同意（自相矛盾已修）
-    assert "推薦 B**" in w and "沉默不等於同意" in w
+    assert "G-3＝A" in w and "≥160px" in w and "不增不減" in w
+    # G-2＝B：頻率欄省略，不得手寫「日頻」（DEC-133 客戶裁示）
+    assert "DEC-133 G-2＝B" in w and "⛔ 手寫「日頻」" in w
 
 
 # ---------------------------------------------------------------- (xiv) DEC-133（客戶 (19)：P2 線框有條件通過、P2 施工、最新收盤參考誠實性）
@@ -882,7 +906,7 @@ def test_dec133_is_wired_into_backlog_state_handoff_checklist_and_contract():
     ac = _read(ACTIVE_REL)
     assert "最小文字勘誤" in ac and "DEC-133" in ac and "~~市場目前狀態（五態；⛔ 偏多／中性／偏空）／Risk Cap" in ac   # 原文刪除線保留
     w = _read(P2_WIREFRAME_REL)
-    assert "已施工" in w[:600] and "DEC-133" in w[:600] and "~~**狀態：待客戶驗收。本文件不授權實作。**~~" in w[:900]
+    assert "P2 已施工" in w[:600] and "DEC-133" in w[:600] and "~~" not in w          # 現行義務版：無刪除線／待驗收狀態
     # 舊 DEC 原文不改：DEC-132 fence 的 sha256 仍釘（見 _FENCE_SHA256）；此處只確認 DEC-132 區段仍在
     assert "### DEC-132｜" in _read("docs/DECISIONS.md")
 
