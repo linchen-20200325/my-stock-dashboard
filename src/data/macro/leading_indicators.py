@@ -477,9 +477,11 @@ def finmind_fut_oi(start_ymd, end_ymd, token=""):
                     _part[dk] = _part.get(dk, 0) + (long_ - short_) * factor
             _tx_p, _mtx_p = _fut_parts["TX"], _fut_parts["MTX"]
             if _fut_bad:
-                # DH-LI-OI-COERCE（AI2 裁定 B）：窗口內含 NaN／缺欄 ⇒ 比照修前「主源失敗」整窗走 TAIFEX 備援、本次不快取
-                #   （修前由 `int(NaN)` 例外間接觸發；現改為明確判定＋log；觸發條件不變，不補 0）。
-                print(f"[fut_oi] ⚠️ FinMind 外資 OI 含 NaN／缺欄 {len(_fut_bad)} 天{sorted(_fut_bad)[:5]} → "
+                # DH-LI-OI-COERCE（AI2 裁定 B）：窗口內含壞值 ⇒ 視同「主源失敗」整窗走 TAIFEX 備援、本次不快取。
+                #   與修前逐值對照：NaN／inf／pd.NA／不可解析字串＝修前拋例外→備援，修後同（等價）；
+                #   None／空字串／缺欄＝修前靜默補 0（不備援），修後視為缺值並觸發備援（DEC-038 類2，多觸發，屬修錯）；
+                #   "12.5" 字串小數＝修前拋例外→備援，修後取 12 不觸發（少觸發；FinMind 實為數值型，影響可忽略）。
+                print(f"[fut_oi] ⚠️ FinMind 外資 OI 含 NaN／非有限／缺值(None／空／缺欄) {len(_fut_bad)} 天{sorted(_fut_bad)[:5]} → "
                       f"視同主源失敗，整窗走 TAIFEX 備援、本次不快取(不補 0)")
                 result = {}
                 _cacheable = False
@@ -731,7 +733,11 @@ def taifex_calls_puts_day(date_ymd):
     return None
 
 
-_TAIFEX_OI_BAD_DAYS: set = set()   # DH-LI-OI-COERCE：最近一次 taifex_mtx_data 遇法人列缺值的日期（供 build_leading_fast 判定不寫 pkl）
+import threading as _th_oi
+# DH-LI-OI-COERCE：本執行緒最近一次 taifex_mtx_data 遇法人列缺值的日期（供 build_leading_fast 判定不寫 pkl）。
+#   以 thread-local 而非模組全域：Streamlit 多 session／多執行緒下，A 的壞日標記不會被 B 的乾淨結果解除（無跨緒共享可變狀態）；
+#   壞日不入快取 ⇒ 該次必在呼叫緒內實際執行函式，旗標與呼叫同緒；快取命中者必為乾淨結果（呼叫端先清旗標）。
+_TAIFEX_OI_TL = _th_oi.local()
 
 
 @_safe_cache(ttl=TTL_30MIN, show_spinner=False)
@@ -814,9 +820,9 @@ def taifex_mtx_data(date_ymd):
         print(f"[taifex_mtx_data:oi] swallow: {type(_e).__name__}: {_e}", file=sys.stderr)
 
     if _oi_bad:
-        _TAIFEX_OI_BAD_DAYS.add(date_ymd)
+        _TAIFEX_OI_TL.bad_day = date_ymd
         raise _CachedFailure(None)   # 壞日 ⇒ 回 None 但不入快取（DEC-038 類1；_safe_cache 取回 payload）
-    _TAIFEX_OI_BAD_DAYS.discard(date_ymd)
+    _TAIFEX_OI_TL.bad_day = None
     if inst_long is None or inst_short is None or total_oi is None:
         return None
     leek_val = round((inst_short - inst_long) / total_oi * 1000) / 10
@@ -1686,8 +1692,9 @@ def build_leading_fast(days=7, token=""):
         if _taifex_reachable:
           try:
             # taifex_mtx_data returns (leek, total_oi) or just leek
+            _TAIFEX_OI_TL.bad_day = None
             _mtx_result = taifex_mtx_data(_td)
-            if _td in _TAIFEX_OI_BAD_DAYS:
+            if getattr(_TAIFEX_OI_TL, 'bad_day', None) == _td:
                 _oi_any_bad = True   # DH-LI-OI-COERCE：TAIFEX 韭菜備援壞日 ⇒ 本次結果不寫 pkl
             if isinstance(_mtx_result, tuple) and len(_mtx_result) == 2:
                 _leek_val, _oi_val = _mtx_result

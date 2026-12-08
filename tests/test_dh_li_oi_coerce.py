@@ -190,14 +190,27 @@ class TestTaifexLeekFallback:
     def test_bad_day_marked_and_raises_cached_failure_internally(self, monkeypatch):
         from shared.fail_cooldown import CachedFailure
         self._run(monkeypatch, self._rows(lo='-'))
-        assert '20261201' in LI._TAIFEX_OI_BAD_DAYS
+        assert getattr(LI._TAIFEX_OI_TL, 'bad_day', None) == '20261201'
         raw = LI.taifex_mtx_data.__wrapped__          # 未包裝函式：壞日 ⇒ 拋 CachedFailure（不入 st.cache）
         calls = iter([self._rows(lo='-'), [['MTX'] + [''] * 11 + ['100']]])
         monkeypatch.setattr(LI, 'expand_table_elem', lambda t: next(calls))
         with pytest.raises(CachedFailure):
             raw('20261201')
         self._run(monkeypatch, self._rows())           # 乾淨結果 ⇒ 解除標記
-        assert '20261201' not in LI._TAIFEX_OI_BAD_DAYS
+        assert LI._TAIFEX_OI_TL.bad_day is None
+
+    def test_bad_flag_is_thread_local_no_cross_thread_clear(self, monkeypatch):
+        import threading
+        self._run(monkeypatch, self._rows(lo='-'))           # 本緒標壞日
+        seen = {}
+
+        def other():                                        # 另一緒的乾淨呼叫不得解除本緒標記
+            LI._TAIFEX_OI_TL.bad_day = None
+            seen['other'] = getattr(LI._TAIFEX_OI_TL, 'bad_day', None)
+        th = threading.Thread(target=other)
+        th.start(); th.join()
+        assert seen['other'] is None
+        assert LI._TAIFEX_OI_TL.bad_day == '20261201'
 
 
 class TestBadDaysNotCached:
@@ -226,13 +239,13 @@ class TestBadDaysNotCached:
         monkeypatch.setattr(LI, 'taifex_pcr', lambda *a, **k: {})
         monkeypatch.setattr(LI, 'taifex_large_trader', lambda d: None)
         def _bad(d):
-            LI._TAIFEX_OI_BAD_DAYS.add(d)
+            LI._TAIFEX_OI_TL.bad_day = d
             return None
         monkeypatch.setattr(LI, 'taifex_mtx_data', _bad)
         monkeypatch.setattr(CL, '_PKL_DIR', str(tmp_path))
         LI.build_leading_fast(days=7, token='oic-leek-bad')
         assert not any(f.endswith('.pkl') for f in os.listdir(tmp_path))
-        LI._TAIFEX_OI_BAD_DAYS.clear()
+        LI._TAIFEX_OI_TL.bad_day = None
 
     def test_build_leading_fast_clean_writes_pkl(self, monkeypatch, tmp_path):
         import os
@@ -292,9 +305,12 @@ OI_COERCE_REVERT_PAIRS = (('\n'
   '                    _part[dk] = _part.get(dk, 0) + (long_ - short_) * factor\n'),
  ('            _tx_p, _mtx_p = _fut_parts["TX"], _fut_parts["MTX"]\n'
   '            if _fut_bad:\n'
-  '                # DH-LI-OI-COERCE（AI2 裁定 B）：窗口內含 NaN／缺欄 ⇒ 比照修前「主源失敗」整窗走 TAIFEX 備援、本次不快取\n'
-  '                #   （修前由 `int(NaN)` 例外間接觸發；現改為明確判定＋log；觸發條件不變，不補 0）。\n'
-  '                print(f"[fut_oi] ⚠️ FinMind 外資 OI 含 NaN／缺欄 {len(_fut_bad)} 天{sorted(_fut_bad)[:5]} → "\n'
+  '                # DH-LI-OI-COERCE（AI2 裁定 B）：窗口內含壞值 ⇒ 視同「主源失敗」整窗走 TAIFEX 備援、本次不快取。\n'
+  '                #   與修前逐值對照：NaN／inf／pd.NA／不可解析字串＝修前拋例外→備援，修後同（等價）；\n'
+  '                #   None／空字串／缺欄＝修前靜默補 0（不備援），修後視為缺值並觸發備援（DEC-038 類2，多觸發，屬修錯）；\n'
+  '                #   "12.5" 字串小數＝修前拋例外→備援，修後取 12 不觸發（少觸發；FinMind 實為數值型，影響可忽略）。\n'
+  '                print(f"[fut_oi] ⚠️ FinMind 外資 OI 含 NaN／非有限／缺值(None／空／缺欄) {len(_fut_bad)} '
+  '天{sorted(_fut_bad)[:5]} → "\n'
   '                      f"視同主源失敗，整窗走 TAIFEX 備援、本次不快取(不補 0)")\n'
   '                result = {}\n'
   '                _cacheable = False\n'
@@ -304,8 +320,11 @@ OI_COERCE_REVERT_PAIRS = (('\n'
   '            if set(_tx_p) & set(_mtx_p):\n'
   '                result = {dk: (_tx_p[dk] + _mtx_p[dk] if (dk in _tx_p and dk in _mtx_p) else None)\n'),
  ('\n'
-  '_TAIFEX_OI_BAD_DAYS: set = set()   # DH-LI-OI-COERCE：最近一次 taifex_mtx_data 遇法人列缺值的日期（供 build_leading_fast '
-  '判定不寫 pkl）\n'
+  'import threading as _th_oi\n'
+  '# DH-LI-OI-COERCE：本執行緒最近一次 taifex_mtx_data 遇法人列缺值的日期（供 build_leading_fast 判定不寫 pkl）。\n'
+  '#   以 thread-local 而非模組全域：Streamlit 多 session／多執行緒下，A 的壞日標記不會被 B 的乾淨結果解除（無跨緒共享可變狀態）；\n'
+  '#   壞日不入快取 ⇒ 該次必在呼叫緒內實際執行函式，旗標與呼叫同緒；快取命中者必為乾淨結果（呼叫端先清旗標）。\n'
+  '_TAIFEX_OI_TL = _th_oi.local()\n'
   '\n'
   '\n'
   '@_safe_cache(ttl=TTL_30MIN, show_spinner=False)\n',
@@ -344,9 +363,9 @@ OI_COERCE_REVERT_PAIRS = (('\n'
   '                inst_long, inst_short = long_sum, short_sum\n'),
  ('\n'
   '    if _oi_bad:\n'
-  '        _TAIFEX_OI_BAD_DAYS.add(date_ymd)\n'
+  '        _TAIFEX_OI_TL.bad_day = date_ymd\n'
   '        raise _CachedFailure(None)   # 壞日 ⇒ 回 None 但不入快取（DEC-038 類1；_safe_cache 取回 payload）\n'
-  '    _TAIFEX_OI_BAD_DAYS.discard(date_ymd)\n'
+  '    _TAIFEX_OI_TL.bad_day = None\n'
   '    if inst_long is None or inst_short is None or total_oi is None:\n',
   '\n    if inst_long is None or inst_short is None or total_oi is None:\n'),
  ('    _fut_parts = {"TX": {}, "MTX": {}}\n'
@@ -454,8 +473,13 @@ OI_COERCE_REVERT_PAIRS = (('\n'
   '                pcr_src[dk] = PCR_SRC_FINMIND_EST\n'
   '            opt_dict[dk] = round((b["extBC"] - b["extSC"] - b["extBP"] + b["extSP"]) / 10)\n'
   '        print(f"[LI-v8] PCR(FinMind估算)={len(pcr_dict)} 天  外(選)={len(opt_dict)} 天")\n'),
+ ('            # taifex_mtx_data returns (leek, total_oi) or just leek\n'
+  '            _TAIFEX_OI_TL.bad_day = None\n'
+  '            _mtx_result = taifex_mtx_data(_td)\n',
+  '            # taifex_mtx_data returns (leek, total_oi) or just leek\n'
+  '            _mtx_result = taifex_mtx_data(_td)\n'),
  ('            _mtx_result = taifex_mtx_data(_td)\n'
-  '            if _td in _TAIFEX_OI_BAD_DAYS:\n'
+  "            if getattr(_TAIFEX_OI_TL, 'bad_day', None) == _td:\n"
   '                _oi_any_bad = True   # DH-LI-OI-COERCE：TAIFEX 韭菜備援壞日 ⇒ 本次結果不寫 pkl\n'
   '            if isinstance(_mtx_result, tuple) and len(_mtx_result) == 2:\n',
   '            _mtx_result = taifex_mtx_data(_td)\n'
