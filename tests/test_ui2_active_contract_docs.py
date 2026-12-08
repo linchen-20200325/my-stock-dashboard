@@ -171,7 +171,6 @@ def test_supersede_map_and_project_rules_section_30_are_wired():
 # ---------------------------------------------------------------- (iii) 橫幅
 BANNERED = (
     "docs/vnext/FINAL_UI_CONTRACT_FREEZE_2026-11-02.md",
-    "docs/vnext/NEWUI2_WIREFRAMES_2026-11-02.md",
     "docs/vnext/PRESENTATION_CONTRACT_vNext_2026-10-29.md",
     "docs/vnext/FINAL_UI_CAPABILITY_MAP_2026-11-02.md",
     "docs/vnext/NEWUI2_ARCHITECTURE_GATE_2026-11-02.md",
@@ -190,6 +189,55 @@ def test_superseded_documents_carry_banner_pointing_to_dec128_and_active_contrac
     line = next(ln for ln in head.split("\n") if BANNER in ln)       # 橫幅是單一行：同一行內必須指向 DEC-128 與 Active Contract
     assert "DEC-128" in line and ACTIVE_NAME in line, rel
     assert "仍有效" in line or "整份為 HISTORICAL" in line, rel         # 部分取代必須講清楚「其餘仍有效」（或整份歷史）
+
+
+WF_DOC = "docs/vnext/NEWUI2_WIREFRAMES_2026-11-02.md"
+
+
+def _wf_violations(t: str) -> list:
+    bad = []
+    if "R6 錨點註記" in t or "~~" in t or BANNER in t or "歷史線框，非施工腳本" in t:
+        bad.append("superseded-layer")
+    if "▸ 為什麼（L2）" in t or "▸ 指標明細（16 項）（L3）" in t or "▸ L2" in t or "▸ L3" in t or "（L3）" in t:
+        bad.append("l2-l3-layer")
+    if "手機底部固定列 4 格" in t or "New UI2 四頁 Textual Wireframe" in t:
+        bad.append("four-page-bottom-nav-as-current")
+    for pat in ("（2 欄堆疊）", "（2×3）", "（3×2 小格）", "│ 基本面 ✅… │ 估值 …", "Notifications ⬜", "Display preference ⬜", "💼 持股", "OneBrain Outlook ⬜ 尚未提供 │", "OneBrain 持股摘要"):
+        if pat in t.split("## §9 ")[0]:
+            bad.append("r7-conflict:" + pat)
+    for pat in ("（💼 持股桌機）", "OneBrain 槽＋Primary", "＋OneBrain 槽＋"):
+        if pat in t:
+            bad.append("r7-conflict-any:" + pat)
+    if "「四頁 wireframe 核准」" not in t.split("## §9 ")[1]:
+        bad.append("q3-quote-not-verbatim")
+    if "DEC-129：Product／Logo → Login／Auth Status" not in t:
+        bad.append("missing-dec129-nav")
+    if "| 🗂 資料與設定 | 首屏摘要" not in t:
+        bad.append("missing-data-settings-state-row")
+    for must in ("NEWUI2_CURRENT_TARGET_R7_2026-12-07.md", "## §1 第一屏四問對照表", "## §6 各頁狀態矩陣", "## §9 客戶裁示 Q3",
+                 "### §5.3 🗂 資料與設定（線框待補）", "W-4", "W-5", "W-9", "W-10", "W-11", "可判定覆蓋度", "建議持股區間不得被誤寫成已啟用的 Portfolio Risk Cap",
+                 "⛔ 自行選一邊", "禁止先做 desktop 再縮手機", "DEC-127", "P1R-P6-WF-TWO-SCALES", "missing ≠ 0"):
+        if must not in t:
+            bad.append("missing:" + must)
+    return bad
+
+
+def test_wireframes_is_current_five_page_and_keeps_approved_layout_points():
+    t = _read(WF_DOC)
+    assert _wf_violations(t) == []
+    assert "superseded-layer" in _wf_violations(t + "\n~~舊~~")
+    assert "l2-l3-layer" in _wf_violations(t + "\n│ ▸ 為什麼（L2）")
+    assert "four-page-bottom-nav-as-current" in _wf_violations(t + "\n手機底部固定列 4 格")
+    assert any(v.startswith("missing:") for v in _wf_violations(t.replace("可判定覆蓋度", "")))
+    assert any(v.startswith("missing:") for v in _wf_violations(t.replace("⛔ 自行選一邊", "")))
+    assert "r7-conflict:（2 欄堆疊）" in _wf_violations(t.replace("## §9 ", "核心指標卡（2 欄堆疊）\n## §9 ", 1))
+    assert "r7-conflict:Notifications ⬜" in _wf_violations(t.replace("## §9 ", "Notifications ⬜ 尚未提供\n## §9 ", 1))
+    assert "r7-conflict:💼 持股" in _wf_violations(t.replace("## §9 ", "💼 持股\n## §9 ", 1))
+    assert "r7-conflict-any:（💼 持股桌機）" in _wf_violations(t + "\n**W-11（💼 持股桌機）**")
+    assert "r7-conflict-any:＋OneBrain 槽＋" in _wf_violations(t + "\n今日需處理一行＋OneBrain 槽＋Primary")
+    assert "q3-quote-not-verbatim" in _wf_violations(t.replace("「四頁 wireframe 核准」", "「wireframe 核准」"))
+    assert "missing-dec129-nav" in _wf_violations(t.replace("DEC-129：Product", "Product"))
+    assert "missing-data-settings-state-row" in _wf_violations(t.replace("| 🗂 資料與設定 | 首屏摘要", "| x | 首屏摘要"))
 
 
 UI_EXEC_DOC = "docs/vnext/NEWUI2_UI_EXECUTION_SPEC_2026-11-04.md"
@@ -283,12 +331,8 @@ def test_legacy_era_documents_say_they_are_not_active_for_new_ui2(rel):
 
 
 def test_section_level_banners_exist_in_wireframes_and_freeze():
-    wf = _read("docs/vnext/NEWUI2_WIREFRAMES_2026-11-02.md")
     fz = _read("docs/vnext/FINAL_UI_CONTRACT_FREEZE_2026-11-02.md")
-    assert wf.count(BANNER) >= 8       # 頂端＋§0.1＋§2.1／§2.2／§3.1～§3.3／§4.1／§4.2／§5.1／§5.2
     assert fz.count(BANNER) >= 8       # 頂端＋§2.0～§2.4＋§10＋§12.2＋§16.1～§16.5
-    # 原 ▸ 行仍在（歷史證據保留，沒有被刪）
-    assert "▸ 為什麼（L2）" in wf and "▸ 指標明細（16 項）（L3）" in wf
 
 
 def test_non_superseded_notes_do_not_claim_supersede():
@@ -544,7 +588,7 @@ def test_active_contract_lists_the_eleven_points_and_account_area_and_no_old_mus
         assert bad not in t, bad
     sm = _read("docs/vnext/NEWUI2_WIREFRAMES_2026-11-02.md")
     i = sm.index("### §0.4 導覽")
-    assert BANNER in sm[i:i + 1500] and "DEC-129" in sm[i:i + 1500]
+    assert BANNER not in sm[i:i + 1500] and "compact Account Area" in sm[i:i + 1500] and "由 URL／query 猜" in sm[i:i + 1500]
     pr = _read("PROJECT_RULES.md")
     assert "桌機 Account Area 與導覽" in pr and "舊 presentation 假設退出 Active" in pr
 
@@ -593,18 +637,18 @@ def _unbannered_sections(rel: str, text: str | None = None) -> list[str]:
     return sorted(set(bad))
 
 
-@pytest.mark.parametrize("rel", ("docs/vnext/NEWUI2_WIREFRAMES_2026-11-02.md", "docs/vnext/FINAL_UI_CONTRACT_FREEZE_2026-11-02.md"))
+@pytest.mark.parametrize("rel", ("docs/vnext/FINAL_UI_CONTRACT_FREEZE_2026-11-02.md",))
 def test_every_section_with_l2_l3_expander_lines_is_bannered_before_the_block(rel):
     assert _unbannered_sections(rel) == [], rel
 
 
 def test_section_banner_pairing_has_teeth():
     """mutation：把 Wireframes §3.2 的章節橫幅拿掉 → 逐節配對必紅；且確實偵測得到有 ▸ L2／L3 行的章節。"""
-    rel = "docs/vnext/NEWUI2_WIREFRAMES_2026-11-02.md"
+    rel = "docs/vnext/FINAL_UI_CONTRACT_FREEZE_2026-11-02.md"
     real = _read(rel)
-    j = real.index(BANNER, real.index("### §3.2 "))
+    j = real.index(BANNER, real.index("### §16.2 "))
     mutated = real[:j] + "XX" + real[j + len(BANNER):]
-    assert any("§3.2" in x for x in _unbannered_sections(rel, mutated))
+    assert any("§16.2" in x for x in _unbannered_sections(rel, mutated))
     assert _unbannered_sections(rel, real) == []
 
 
@@ -629,7 +673,6 @@ def test_second_batch_of_legacy_era_documents_are_bannered(rel):
     ("docs/governance/UI_VISUAL_FIDELITY_GATE.md", "DEC-128 S39"),
     ("docs/vnext/PRESENTATION_CONTRACT_vNext_2026-10-29.md", "DEC-128 S26/S40"),
     ("docs/vnext/FINAL_UI_CONTRACT_FREEZE_2026-11-02.md", "DEC-128 S43"),
-    ("docs/vnext/NEWUI2_WIREFRAMES_2026-11-02.md", "DEC-128 S43"),
 ))
 def test_audit_p2_sections_are_bannered(rel, needle):
     assert needle in _read(rel), (rel, needle)
