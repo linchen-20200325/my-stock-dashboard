@@ -527,24 +527,49 @@ def test_real_ui_string_constants_unchanged_vs_e23ff2f():
 
 
 @functools.lru_cache(maxsize=1)
-def _tracked_md_lines() -> tuple[str, ...]:
-    """根目錄與 `docs/` 底下的 `.md` 段落（純 Python 掃描；`tests/test_zz_test_portability` 禁止呼叫 git）。
+def _tracked_md_files() -> tuple:
+    """根目錄與 `docs/` 底下、repo 追蹤的 `.md` 檔（純 Python 掃描；`tests/test_zz_test_portability` 禁止呼叫 git）。
 
     ⚠️ 只掃這兩處（都是 repo 追蹤的文件區），不 `rglob` 整個工作目錄 —— 未追蹤檔混進語料會讓本機與 CI 結果不同
     （SEC-r26 指出的同型問題）。
     """
     #: SEC-r26 餘項（批 S4）：兩處底下的未追蹤檔（`docs/` 裡的暫存筆記等）也排除 —— 讀 git 索引檔、⛔ 不呼叫 git。
-    files = only_tracked(_ROOT, [*sorted(_ROOT.glob("*.md")), *sorted(_ROOT.joinpath("docs").rglob("*.md"))],
-                         min_tracked=REPO_MIN_TRACKED, min_kept=15)
+    return tuple(only_tracked(_ROOT, [*sorted(_ROOT.glob("*.md")), *sorted(_ROOT.joinpath("docs").rglob("*.md"))],
+                              min_tracked=REPO_MIN_TRACKED, min_kept=15))
+
+
+@functools.lru_cache(maxsize=1)
+def _tracked_md_lines() -> tuple[str, ...]:
     out: list[str] = []
-    for p in files:
+    for p in _tracked_md_files():
         out.extend(p.read_text(encoding="utf-8", errors="replace").split("\n\n"))
     return tuple(out)
 
 
+#: W-GUARD-SSOT-9C C7：原 `len(paras) > 1000` 容量下限（文件瘦身後必然失效）改為等強判定——
+#: 必掃檔清單：這幾份核心治理／記憶文件必須在掃描集合內且各有內容；少掃任何一份即紅。
+_REQUIRED_SCAN_FILES = ("CLAUDE.md", "PROJECT_RULES.md", "docs/BACKLOG.md", "docs/DECISIONS.md",
+                        "docs/HANDOFF.md", "docs/PROJECT_STATE.md")
+
+
+def _missing_required(scanned_rel, required=_REQUIRED_SCAN_FILES) -> list:
+    return sorted(set(required) - set(scanned_rel))
+
+
+def test_required_scan_files_detector_negative_controls():
+    """負控：少一份必掃檔 ⇒ 偵測器必回報該檔（不得因文件變小而放行少掃）。"""
+    assert _missing_required({"a.md", "b.md"}, ("a.md", "b.md")) == []
+    assert _missing_required({"a.md"}, ("a.md", "b.md")) == ["b.md"]
+    assert _missing_required(set(), ("a.md",)) == ["a.md"]
+
+
 def test_tracked_markdown_paragraphs_unchanged_vs_e23ff2f():
     paras = _tracked_md_lines()
-    assert len(paras) > 1000
+    rel = {p.relative_to(_ROOT).as_posix(): p for p in _tracked_md_files()}
+    assert not _missing_required(rel), _missing_required(rel)   # 9C C7：必掃檔清單取代 len(paras) > 1000
+    for name in _REQUIRED_SCAN_FILES:
+        assert rel[name].read_text(encoding="utf-8", errors="replace").strip(), name   # 必掃檔不得為空
+    assert paras
     changed = [p for p in paras if scrub_secrets(p) != _OLD(p)]
     assert not changed, [(p[:120], scrub_secrets(p)[:120]) for p in changed[:5]]
 

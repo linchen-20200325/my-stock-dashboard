@@ -53,6 +53,33 @@ def _handoff_chain() -> str:
     return _read(HANDOFF_HISTORY_REL) + _read("docs/HANDOFF.md")
 
 
+_HANDOFF_ANCHOR_PREFIX = "Safe Handoff（"
+
+
+def _block_of(chain: str, key: str) -> str:
+    """依錨點鍵取該 Safe Handoff 段：鍵最末一次出現處起，至下一個 `Safe Handoff（` 錨點或鏈尾。
+
+    W-GUARD-SSOT-9C A9：原斷言取「錨點至鏈尾」（含其後各段，位置耦合）；改為只看該錨點自己的段落，語意更嚴；
+    錨點不存在時 `rindex` 直接 ValueError（不放寬）。
+    """
+    i = chain.rindex(key)
+    j = chain.find(_HANDOFF_ANCHOR_PREFIX, i + len(key))
+    return chain[i:] if j == -1 else chain[i:j]
+
+
+def _handoff_block(key: str) -> str:
+    return _block_of(_handoff_chain(), key)
+
+
+def test_handoff_block_helper_negative_controls():
+    """負控：helper 必須能區分「內容在本段」與「內容只在別段」，且缺錨點會報錯。"""
+    chain = "Safe Handoff（A）甲乙 Safe Handoff（B）丙丁"
+    assert "甲" in _block_of(chain, "Safe Handoff（A）") and "丙" not in _block_of(chain, "Safe Handoff（A）")
+    assert "丙" in _block_of(chain, "Safe Handoff（B）") and "甲" not in _block_of(chain, "Safe Handoff（B）")
+    with pytest.raises(ValueError):
+        _block_of(chain, "Safe Handoff（C）")
+
+
 def _dec128() -> str:
     t = _read("docs/DECISIONS.md")
     i = t.index("### DEC-128｜")
@@ -919,8 +946,7 @@ def test_p2_text_wireframe_exists_declares_pending_acceptance_and_has_sections_a
 def test_dec132_is_wired_into_backlog_state_handoff_and_checklist():
     assert "DEC-132" in _index_row("NUI2-P3-FRESH-SYSINFO-HIDDEN")
     assert "## 63. DEC-132" in _state_chain()
-    h = _handoff_chain()   # DEC-173 Q1：原 _read("docs/HANDOFF.md")；錨點已搬入歷史分冊
-    tail = h[h.rindex("Safe Handoff（2026-11-04 DEC-132"):]
+    tail = _handoff_block("Safe Handoff（2026-11-04 DEC-132")   # 9C A9：ID 鍵取段
     assert "客戶驗收 P2 文字線框" in tail and "驗收通過前不得實作" in tail and "設計候選" in tail
     assert "## §20 DEC-128／DEC-130／DEC-132" in _read(AUDIT_DOC)
     op, _ = _backlog_parts()
@@ -979,8 +1005,8 @@ def test_dec133_is_wired_into_backlog_state_handoff_checklist_and_contract():
     r = _index_row("NUI2-ACTIVE-CONTRACT-VS-WIREFRAME-RISK-ORDER")
     assert "DEC-133" in r and "客戶已確認" in r
     assert "## 64. New UI2 UI Correction P2" in _state_chain()
-    h = _handoff_chain()   # DEC-173 Q1：原 _read("docs/HANDOFF.md")；錨點已搬入歷史分冊
-    tail = h[h.rindex("Safe Handoff（2026-11-04 DEC-133"):]
+    h = _handoff_chain()
+    tail = _handoff_block("Safe Handoff（2026-11-04 DEC-133")   # 9C A9：ID 鍵取段
     assert "待客戶從 P6" in tail and "P7" in tail and "客戶未選定不動工" in tail and "設計候選" in tail
     assert h.rindex("Safe Handoff（2026-11-04 DEC-133") > h.rindex("Safe Handoff（2026-11-04 DEC-132")   # 最末（DEC-173 Q1 後＝串接鏈中的時序先後）
     c = _read(AUDIT_DOC)
