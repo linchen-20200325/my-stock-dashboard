@@ -149,7 +149,7 @@ def get_twii_trend_view(n_trading_days: int, *, with_ohlc: bool = False, today=N
         print(f"[market_twii_view_service] load_twii_close 失敗：{_e!r}")
         return TwiiTrendView(ok=False, failed=True, error=f"{type(_e).__name__}: {_e}")
     if _s is None or len(_s) == 0:
-        _bad_read = _corrupt_read_error(_s)
+        _bad_read = _corrupt_read_reason(_s)
         if _bad_read:
             # 方案 A（DG-TWII-CORRUPT-STATE）：壞檔／截斷／必要欄位缺失／結構錯誤 ＝ 系統真錯誤 → `read_corrupt`（UI2 紅，既有固定文案）；
             # 缺檔／合法空表（無紅色原因碼）維持下一行的灰「資料未取得」。
@@ -176,7 +176,7 @@ def get_twii_trend_view(n_trading_days: int, *, with_ohlc: bool = False, today=N
 _UNREADABLE_TEXT: str = "加權指數歷史快取讀不到（檔案不存在、壞檔、缺欄或內容為空）"
 
 
-def _corrupt_read_error(_obj) -> str:
+def _corrupt_read_reason(_obj) -> str:
     """方案 A：L1 空結果的 `.attrs["read_status"]` 屬壞檔類（`READ_STATUS_RED`）→ 回 `ParquetCorrupt: …`（供 `failed=True`），
     否則（缺檔／合法空表／沒有 read_status）回 `""`。⛔ 不重讀檔、不補值；error 字串的型別前綴沿用 `Type: msg` 慣例。"""
     try:
@@ -184,7 +184,7 @@ def _corrupt_read_error(_obj) -> str:
         _a = getattr(_obj, "attrs", None) or {}
         _st = _a.get("read_status")
         if _st in READ_STATUS_RED:
-            return f"ParquetCorrupt: {_st}: {_a.get('read_error') or '—'}"
+            return f"ParquetCorrupt: {_st}: {_a.get('read_detail') or '—'}"
     except Exception as _e:  # noqa: BLE001 — 判定本身出錯不得改變既有灰態（保守維持原行為），但要講出來（§1）
         print(f"[market_twii_view_service] 讀取原因碼判定失敗（維持灰態）：{_e!r}")
         return ""
@@ -320,7 +320,7 @@ def _get_twii_trend_view_with_ohlc(n_trading_days: int, *, today=None) -> TwiiTr
         from src.data.macro.macro_cache_reader import load_twii_ohlc
         _df = load_twii_ohlc(today=_base_in)
         if _df is None or len(_df) == 0:
-            _bad_read = _corrupt_read_error(_df)
+            _bad_read = _corrupt_read_reason(_df)
             if _bad_read:
                 # 方案 A：壞檔類 → `read_corrupt`（UI2 紅；日 K 一律不畫；ohlc_error 同既有讀取失敗碼）；`failed` 不動。
                 return TwiiTrendView(ok=False, error=_UNREADABLE_TEXT, read_corrupt=True, read_corrupt_error=_bad_read,

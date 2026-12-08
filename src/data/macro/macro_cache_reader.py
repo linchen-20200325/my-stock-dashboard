@@ -260,7 +260,7 @@ def load_parquet_safe(path: Path, required_cols: set) -> Optional[pd.DataFrame]:
 
 
 #: 方案 A（DG-TWII-CORRUPT-STATE，客戶裁示 #1199 c7527759854）：TWII 讀檔「空結果」的原因碼。
-#: 只由 `load_twii_close` / `load_twii_ohlc` 在**回空**時掛在 `.attrs["read_status"]`（`read_error` 為說明字串）；
+#: 只由 `load_twii_close` / `load_twii_ohlc` 在**回空**時掛在 `.attrs["read_status"]`（`read_detail` 為說明字串）；
 #: 讀成功時不掛（既有 `.attrs` 完全不變）。⛔ `load_parquet_safe` 本體與其他呼叫點不變。
 READ_STATUS_MISSING_FILE = "missing_file"          # 缺檔 → 灰（資料未取得）
 READ_STATUS_EMPTY = "empty"                        # 合法空表（0 列）→ 灰（資料未取得）
@@ -295,10 +295,10 @@ def _read_parquet_with_status(path: Path, required_cols: set, *, quiet: bool = F
 
 
 def _mark_read_status(empty_obj, status: str, detail: str):
-    """在**空結果**上掛 `read_status`／`read_error`（schema-additive；極舊 pandas 無 `.attrs` 時不影響資料）。"""
+    """在**空結果**上掛 `read_status`／`read_detail`（schema-additive；極舊 pandas 無 `.attrs` 時不影響資料）。"""
     try:
         empty_obj.attrs["read_status"] = status
-        empty_obj.attrs["read_error"] = detail
+        empty_obj.attrs["read_detail"] = detail
     except Exception:  # noqa: BLE001
         pass
     return empty_obj

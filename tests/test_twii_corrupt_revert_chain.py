@@ -3,7 +3,7 @@
 ═══ 為什麼需要 ════════════════════════════════════════════════
 本批在 `src/data/macro/macro_cache_reader.py` 新增 `READ_STATUS_*`／`_read_parquet_with_status`／`_mark_read_status`，
 並讓 `load_twii_close`／`load_twii_ohlc` 在**空結果**上掛 `.attrs["read_status"]`；`src/services/market_twii_view_service.py`
-新增 `_corrupt_read_error`＋獨立欄位 `read_corrupt`（`failed` 語意不變）；`real_feed.py`／`real_canonical.py` 讓 UI2 讀它走紅。這四檔被舊鏈（TWII-OHLC／B2／D2／Z40／Z63／C1／P4…）以
+新增 `_corrupt_read_reason`＋獨立欄位 `read_corrupt`（`failed` 語意不變）；`real_feed.py`／`real_canonical.py` 讓 UI2 讀它走紅。這四檔被舊鏈（TWII-OHLC／B2／D2／Z40／Z63／C1／P4…）以
 「新寫法 → 舊寫法」錨點還原成各自基底 sha256；本批改動落在它們的比對範圍之內 ⇒ 在鏈頭**往前再接一節**：
 `mm_revert_for` 開頭先呼叫本節 `twii_corrupt_revert_for`（比照 MM 對 S4 的作法；⛔ 不動任何舊表與舊基底 sha、
 不放寬任何斷言、不 skip）。有意識的接鏈，不是漏改。
@@ -31,7 +31,7 @@ TWII_CORRUPT_REVERT_PAIRS = {'src/data/macro/macro_cache_reader.py': (('import f
                                           ('#: 方案 A（DG-TWII-CORRUPT-STATE，客戶裁示 #1199 c7527759854）：TWII '
                                            '讀檔「空結果」的原因碼。\n'
                                            '#: 只由 `load_twii_close` / `load_twii_ohlc` 在**回空**時掛在 '
-                                           '`.attrs["read_status"]`（`read_error` 為說明字串）；\n'
+                                           '`.attrs["read_status"]`（`read_detail` 為說明字串）；\n'
                                            '#: 讀成功時不掛（既有 `.attrs` 完全不變）。⛔ `load_parquet_safe` 本體與其他呼叫點不變。\n'
                                            'READ_STATUS_MISSING_FILE = "missing_file"          # 缺檔 → '
                                            '灰（資料未取得）\n'
@@ -78,11 +78,11 @@ TWII_CORRUPT_REVERT_PAIRS = {'src/data/macro/macro_cache_reader.py': (('import f
                                            '\n'
                                            '\n'
                                            'def _mark_read_status(empty_obj, status: str, detail: str):\n'
-                                           '    """在**空結果**上掛 `read_status`／`read_error`（schema-additive；極舊 '
+                                           '    """在**空結果**上掛 `read_status`／`read_detail`（schema-additive；極舊 '
                                            'pandas 無 `.attrs` 時不影響資料）。"""\n'
                                            '    try:\n'
                                            '        empty_obj.attrs["read_status"] = status\n'
-                                           '        empty_obj.attrs["read_error"] = detail\n'
+                                           '        empty_obj.attrs["read_detail"] = detail\n'
                                            '    except Exception:  # noqa: BLE001\n'
                                            '        pass\n'
                                            '    return empty_obj\n'
@@ -144,7 +144,7 @@ TWII_CORRUPT_REVERT_PAIRS = {'src/data/macro/macro_cache_reader.py': (('import f
                                                '不外露到使用者畫面（UI2 只取型別名＋固定句），只進 log。\n'
                                                '    read_corrupt_error: str = ""\n',
                                                ''),
-                                              ('        _bad_read = _corrupt_read_error(_s)\n'
+                                              ('        _bad_read = _corrupt_read_reason(_s)\n'
                                                '        if _bad_read:\n'
                                                '            # 方案 A（DG-TWII-CORRUPT-STATE）：壞檔／截斷／必要欄位缺失／結構錯誤 '
                                                '＝ 系統真錯誤 → `read_corrupt`（UI2 紅，既有固定文案）；\n'
@@ -157,7 +157,7 @@ TWII_CORRUPT_REVERT_PAIRS = {'src/data/macro/macro_cache_reader.py': (('import f
                                                ''),
                                               ('\n'
                                                '\n'
-                                               'def _corrupt_read_error(_obj) -> str:\n'
+                                               'def _corrupt_read_reason(_obj) -> str:\n'
                                                '    """方案 A：L1 空結果的 `.attrs["read_status"]` '
                                                '屬壞檔類（`READ_STATUS_RED`）→ 回 `ParquetCorrupt: …`（供 '
                                                '`failed=True`），\n'
@@ -170,7 +170,7 @@ TWII_CORRUPT_REVERT_PAIRS = {'src/data/macro/macro_cache_reader.py': (('import f
                                                '        _st = _a.get("read_status")\n'
                                                '        if _st in READ_STATUS_RED:\n'
                                                '            return f"ParquetCorrupt: {_st}: '
-                                               '{_a.get(\'read_error\') or \'—\'}"\n'
+                                               '{_a.get(\'read_detail\') or \'—\'}"\n'
                                                '    except Exception as _e:  # noqa: BLE001 — '
                                                '判定本身出錯不得改變既有灰態（保守維持原行為），但要講出來（§1）\n'
                                                '        print(f"[market_twii_view_service] '
@@ -178,7 +178,7 @@ TWII_CORRUPT_REVERT_PAIRS = {'src/data/macro/macro_cache_reader.py': (('import f
                                                '        return ""\n'
                                                '    return ""\n',
                                                ''),
-                                              ('            _bad_read = _corrupt_read_error(_df)\n'
+                                              ('            _bad_read = _corrupt_read_reason(_df)\n'
                                                '            if _bad_read:\n'
                                                '                # 方案 A：壞檔類 → `read_corrupt`（UI2 紅；日 K '
                                                '一律不畫；ohlc_error 同既有讀取失敗碼）；`failed` 不動。\n'
@@ -271,7 +271,7 @@ def test_twii_corrupt_revert_removes_every_read_status_marker():
     """自證：還原後的基底碼不含任何本批識別字。"""
     for rel in TWII_CORRUPT_REVERT_PAIRS:
         base = twii_corrupt_revert_for(rel, (REPO / rel).read_text(encoding="utf-8"))
-        for marker in ("READ_STATUS_", "_read_parquet_with_status", "_mark_read_status", "_corrupt_read_error"):
+        for marker in ("READ_STATUS_", "_read_parquet_with_status", "_mark_read_status", "_corrupt_read_reason"):
             assert marker not in base, (rel, marker)
 
 

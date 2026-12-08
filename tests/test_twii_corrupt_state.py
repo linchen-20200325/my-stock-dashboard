@@ -65,7 +65,7 @@ def test_l1_red_cases_carry_red_status(cache, case):
     for out in (R.load_twii_close(cache), R.load_twii_ohlc(cache)):
         assert len(out) == 0, case
         assert out.attrs.get("read_status") in R.READ_STATUS_RED, (case, dict(out.attrs))
-        assert out.attrs.get("read_error"), case
+        assert out.attrs.get("read_detail"), case
 
 
 @pytest.mark.parametrize("case", _RED_KBAR_ONLY)
@@ -73,7 +73,7 @@ def test_l1_kbar_only_red_cases(cache, case):
     _write(case, cache / "twii_ohlcv.parquet")
     assert len(R.load_twii_close(cache)) == 3 and "read_status" not in R.load_twii_close(cache).attrs
     o = R.load_twii_ohlc(cache)
-    assert len(o) == 0 and o.attrs.get("read_status") in R.READ_STATUS_RED and o.attrs.get("read_error"), dict(o.attrs)
+    assert len(o) == 0 and o.attrs.get("read_status") in R.READ_STATUS_RED and o.attrs.get("read_detail"), dict(o.attrs)
 
 
 @pytest.mark.parametrize("case", _GRAY)
@@ -90,7 +90,7 @@ def test_l1_valid_file_has_no_read_status_and_same_attr_keys(cache):
     c, o = R.load_twii_close(cache), R.load_twii_ohlc(cache)
     assert len(c) == 3 and len(o) == 3
     for out in (c, o):
-        assert "read_status" not in out.attrs and "read_error" not in out.attrs
+        assert "read_status" not in out.attrs and "read_detail" not in out.attrs
         assert {"is_stale", "stale_reason", "as_of", "age_days", "upstream_error"} <= set(out.attrs)
 
 
