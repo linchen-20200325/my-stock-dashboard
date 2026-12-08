@@ -69,21 +69,21 @@ def _dec128_fence() -> str:
 # ---------------------------------------------------------------- (i) Active Contract
 def test_active_contract_exists_and_declares_single_source_of_truth():
     t = _read(ACTIVE_REL)
-    head = t[:2500]
-    assert "現行唯一有效" in head
-    assert "DEC-128" in head
-    assert "以本文件與" in head and "為準" in head
-    assert "不得依舊 Wireframes" in head or "不得依舊" in head   # 禁止依舊 L2／L3 expander 施工
-    # 內容骨架：四頁優先順序、Chart SPEC、資料健康度三層、禁曝險、Preview 去向、OneBrain、projection、取代對照
-    for must in ("## §2 四頁正式 Human UI", "## §4 Chart-first", "## §5 👤 我的 → 資料健康度",
+    # R18 B 類：原 `t[:2500]` 位置窗口改為全文斷言（內容不變式不降）
+    assert "現行唯一有效" in t
+    assert "DEC-128" in t
+    assert "以本文件與" in t and "為準" in t
+    assert "不得依舊 Wireframes" in t     # 禁止依舊 L2／L3 expander 施工
+    # 內容骨架：五頁優先順序、Chart SPEC、資料健康度三層、禁曝險、Preview 去向、OneBrain、projection、跨文件對照
+    for must in ("## §2 五頁與每頁優先順序", "## §4 Chart-first", "## §5 🗂 資料與設定 → 資料健康度",
                  "## §6 Preview 控制", "## §7 `🤖 OneBrain Outlook`", "## §8 Projection",
-                 "## §10 取代對照表", "Level 1", "Level 2", "Level 3", "raw exception", "traceback",
+                 "## §10 仍有效的跨文件對照", "Level 1", "Level 2", "Level 3", "raw exception", "traceback",
                  "SPEC｜日頻｜TWSE｜資料日 11/03｜缺值不補"):
         assert must in t, must
     for status in ("KEEP", "SUPERSEDE", "REMOVE", "MIGRATE"):
         assert status in t, status
-    # PROVISIONAL 必須被標出（不得偽裝成客戶裁示）
-    assert "PROVISIONAL" in t
+    # 撰寫組暫定必須被標出（不得偽裝成客戶裁示）
+    assert "撰寫組暫定" in t and "未經客戶覆核" in t
 
 
 def test_active_contract_does_not_supersede_the_kept_layout_rules():
@@ -289,6 +289,9 @@ def test_project_rules_old_text_not_deleted():
         assert b in m.group(2), b
     sec192 = pr[pr.index("### 19.2 "):pr.index("### 19.3 ")]
     assert "docs/vnext/NEWUI2_CURRENT_TARGET_R7_2026-12-07.md" in sec192  # (b) 精確指向 R7 §2
+    # (b2) R18：現行本文不得再帶 archive 指標／sha256 附屬層（歷史只在 archive 與 Git；archive 本體完整性由 test_archive_verbatim_integrity 守）
+    assert "w10-rules-l19-2" not in sec192 and m.group(1) not in sec192 and "sha256" not in sec192
+    assert not re.search(r"\b[0-9a-f]{64}\b", sec192), "§19.2 不得帶任何 64-hex 裸 hash"
     for b in old_bullets:  # (c) 防復活：舊責任方向不得以現行正文形式重新出現
         assert b not in pr, b
 
@@ -455,11 +458,15 @@ def test_dec129_has_verbatim_customer_text_and_account_area_rules():
 
 def test_active_contract_lists_the_eleven_points_and_account_area_and_no_old_must_display_wording():
     t = _read(ACTIVE_REL)
-    head = t[:4000]
-    assert "Active interpretation（11 點" in head
-    for n in ("10. **桌機左側有 Login", "11. **手機仍只有四格導航"):
-        assert n.replace("10. ", "").replace("11. ", "")[:6] in head
-    assert "### §2.5 桌機左側 Navigation Rail" in t and "不是 auth contract" in t and "從 URL／query parameter 猜登入狀態" in t
+    # R18 B 類：位置窗口與過期文字依賴改為全文＋R7 §2 等價不變式（G1 K1）
+    assert "Active interpretation（11 點" in t
+    assert "桌機固定左導覽" in t and "手機為上方五格導航" in t
+    assert "手機仍只有四格導航" not in t                 # 防復活：過期現行主張不得回到本契約
+    assert re.search(r"^###? §2\.5 .*Account Area", t, re.M)
+    assert "不是 auth contract" in t and "從 URL／query parameter 猜登入狀態" in t and "不算獨立頁面" in t and "不開第六項" in t
+    r7 = _read("docs/vnext/NEWUI2_CURRENT_TARGET_R7_2026-12-07.md")
+    for must in ("桌機左導覽", "手機上方五格", "不把私人資料/帳號/交易放網址", "真 OAuth"):
+        assert must in r7, must
     # grep 證明：Active Contract 內不得有「L2／L3 必須顯示於四主頁」類有效措辭
     for bad in ("必須顯示於四", "L2／L3 必須顯示", "expander 必須存在", "OneBrain 只能讀 UI slice 的讀法是"):
         assert bad not in t, bad
@@ -608,7 +615,7 @@ def test_active_contract_no_longer_uses_provisional_abc_as_current_status():
     t = _read(ACTIVE_REL)
     live = _strip_struck(t)
     assert _PROV_ABC.findall(live) == [], _PROV_ABC.findall(live)
-    assert "DEC-130" in t and "升為正式 Active" in t
+    assert "DEC-130 (a)(b)(c) 已是正式 Active" in t
     # 殘留的「撰寫組暫定」必須誠實標明、不得被寫成客戶已核准
     assert "撰寫組暫定" in t and "未經客戶覆核" in t
 
@@ -652,7 +659,7 @@ _MAPPING_ROWS = (
 
 
 def _health_section(text: str) -> str:
-    i = text.index("## §5 👤 我的 → 資料健康度")
+    i = text.index("## §5 🗂 資料與設定 → 資料健康度")
     return text[i:text.index("## §6 Preview 控制")]
 
 
@@ -793,7 +800,7 @@ def test_fresh_sysinfo_is_recorded_as_customer_ruling_not_overridable_reading():
     assert "DEC-132" in full and "設計候選" in full and "不是核准功能" in full
     c = _read(ACTIVE_REL)
     assert "DEC-132" in c and "設計候選" in c and "不是核准功能" in c
-    assert "~~🎯 跨季趨勢／完整分析是否保留為使用者功能~~" in c      # 原文刪除線保留
+    assert "🎯 跨季趨勢／完整分析" in c and "仍 Pending／設計候選" in c
     # 舊 DEC 原文不改（DEC-131 §三 第 3 點仍在）
     assert "是**總管可推翻的讀法**" in _read("docs/DECISIONS.md")
 
@@ -880,7 +887,7 @@ def test_dec133_is_wired_into_backlog_state_handoff_checklist_and_contract():
     sec = c[c.index("## §25 UI Correction P2"):]
     assert "[ ]" in sec and not re.search(r"\[[xX]\]", sec), "§25 不得自勾"
     ac = _read(ACTIVE_REL)
-    assert "最小文字勘誤" in ac and "DEC-133" in ac and "~~市場目前狀態（五態；⛔ 偏多／中性／偏空）／Risk Cap" in ac   # 原文刪除線保留
+    assert "DEC-133" in ac and "客戶確認" in ac and "**手機**：市場目前狀態（五態；⛔ 偏多／中性／偏空）→ Risk Cap" in ac
     w = _read(P2_WIREFRAME_REL)
     assert "已施工" in w[:600] and "DEC-133" in w[:600] and "~~**狀態：待客戶驗收。本文件不授權實作。**~~" in w[:900]
     # 舊 DEC 原文不改：DEC-132 fence 的 sha256 仍釘（見 _FENCE_SHA256）；此處只確認 DEC-132 區段仍在
