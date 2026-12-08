@@ -216,9 +216,9 @@ R7 §2：每投資頁首屏摘要→核心圖表→詳細資料→頁底白話�
 - [ ] **無人名字樣**：`src/ui2`、`src/services/ui2`、`shared/ui2_contract`、`app_ui2.py` 原始碼與渲染 VM 無人名（`PROJECT_RULES.md` 第 28 節）
 - [ ] **範圍 diff**：除該批授權範圍外，`git diff --name-only origin/main -- app.py requirements.txt tools scripts .github src/ui src/ui_v2 src/data src/compute` 為空；`shared` 只動 `ui2_contract`；`src/services` 只動 `ui2/`；未碰 Risk Cap／System Action／Digest／OAuth／資料來源；未刪 VM 欄位／canonical／provenance
 - [ ] **今日結論**：各判斷獨立並列（「；」）、缺值／Stale／Unavailable／未評估明寫；⛔「但／因此」；⛔ 方向（多頭／空頭／偏多／偏空…）與動作字樣；VM 原樣帶出、⛔ 由位階／指標推導；FAKE 示意句明標 `FAKE 示意結論`
-- [ ] **今日主要風險**：退化／護欄句與 Legacy 原始碼逐字一致（`未評估不等於安全`／`無法判定`／`尚未載入`／真錯誤）；冷啟動灰（⛔ 紅）、真錯誤才紅；⛔ 捏造風險項或「無風險」
+- [ ] **今日主要風險**：退化／護欄句與 Legacy 原始碼逐字一致（`未評估不等於安全`／`無法判定`／`尚未載入`／真錯誤）；冷啟動灰（⛔ 紅）、真錯誤才紅；⛔ 風險項／「無風險」「安全」字樣〔Freeze §0.1.6-3；DEC-117 Q6〕
 - [ ] **標的頁雙模式與搜尋（Preview 期）**：頂部恰兩項（市場精選／即時查一檔）、恰一項當前（符號＋粗體＋邊框，⛔ 只靠顏色）；不同時完整展開（DOM 只有一個 `data-ui2-mode-content`）；兩模式內容都在 `PageVM.context`、切換只改 slice；搜尋框＋CTA 為 disabled 示意（⛔ 真查詢／`<input>`／`<form>`）；fake ticker 標 FAKE 且無真實代號樣式；加入觀察 CTA 恆 disabled；session-only：只寫 `ui2_` 前綴 key（AppTest＋AST 守衛）、⛔ 持股／觀察／候選池／strategy／Sheet；⛔ 買賣判斷字樣；查一檔 cold 只有搜尋框＋灰色說明
-- [ ] **我的頁三態（Preview 期）**：signed-out／signed-in／unavailable 各有狀態標示、動作列（全 disabled）與依狀態的主 CTA；連線事實全在資料語意軸；⛔「尚未登入」誤歸為錯誤
+- [ ] **我的頁三態（Preview 期）**：signed-out／signed-in／unavailable 各有狀態標示、動作列（全 disabled）與依狀態的主 CTA；連線事實全在資料語意軸；「尚未登入」是否屬資料語意軸之何態，待覆核（`NUI2-ME-SIGNEDOUT-CLASSIFICATION-REVIEW`），本檔不作驗收禁令
 - [ ] **三軸不混層**：今日主要風險／結論／查一檔 Snapshot／帳戶卡的 `layer` 與字樣表一致；Unable to Determine ≠ Not Evaluated；capability 不帶 state〔DEC-124〕
 - [ ] **工程字樣與題號**：使用者畫面（FAKE 各場景×兩模式×各帳戶態、Real 各 snapshot）無 `ENGINEERING_VOCAB` 詞彙、無 `L1～L6`、無可見題號；`data-ui2-q`／`data-ui2-qname`／aria 結構保留；OneBrain 標題與列標籤只出現一次；FAKE 來源／資料日為「FAKE 示意資料／FAKE 示意」（FAKE 前綴保留）；無「冷啟動」「占位」「FAKE·scenario」「FAKE-ASOF」；⛔ 宣稱「已無工程字樣」為窮舉語意稽核（詞彙清單掃描非窮舉）
 - [ ] **P3 evidence baseline**：baseline 指紋含 detail／value_text／status_text 雜湊，被偷換的 mutation 轉紅；baseline 檔 sha256 已釘；`_evaluate_p3` 缺鍵判紅；RuleID 現況鎖定（VM 尚無 RuleID 欄位）
