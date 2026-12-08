@@ -1,19 +1,21 @@
 # 台股資料更新程序與現況（現行版）
 
 > **性質**：證據＋程序說明，**不是決策來源**（決策只在 `docs/DECISIONS.md`；未結事項只在 `docs/BACKLOG.md`）。檔名保留 `2026-11-13` 僅為既有引用路徑不斷，內容為現行版。
-> **核對基準**：`origin/main`＝`519bb214`（2026-12-08）；以 `git show`／`gh api` 實查。行號會漂移，本文一律引用「檔案＋符號」。
-> **單組聲明**：由寫入組單組撰寫，兩組獨立唯讀查證（機制面、現況面）；**未經非作者 QA**，不是 QA PASS、不是授權、不是法律意見。
+> **現況數值（資料最後日、列數、workflow 啟停、PR 狀態）不在本文維護**：定義唯一在 `docs/PROJECT_STATE.md` 與 GitHub LIVE；本文只留不隨時間變動的機制、判讀與查證方式。行號會漂移，本文一律引用「檔案＋符號」。
 
-## 1. 現況（FACT，2026-12-08 實查）
+## 1. 查證方式與穩定判讀
 
-| 項 | 現況 |
+| 要查什麼 | 怎麼查（唯讀） |
 |---|---|
-| main 台股／法人／融資資料日 | `data_cache/twii_ohlcv.parquet`、`finmind_inst.parquet`、`finmind_margin.parquet` 最後日皆 **2026-11-09**（列數 4913／4939／4939）；`metadata.json` 的 `updated_at`＝2026-11-09T19:40:36Z。`finmind_m1m2`＝2026-09-01（`NO_NEW_DATA`）、`tw_pmi`＝2026-10-01（`UNDETERMINED`）。 |
-| 資料新鮮度 | 以 `as_of`＝11-09 計，台股卡**已超過 7 天門檻而標過期**（`shared/staleness.py` `STALE_DAYS_DAILY=7`）。 |
-| 舊 cron | `Update Macro History (Daily)`、`Update Sector Flow (Daily)` 為 `disabled_manually`；最後一次 schedule run＝2026-11-13T17:02Z success。`update_forward_test`、`recalibrate_macro` 為 active。恢復舊三支 workflow：DEC-185 條件**未裁示**；DEC-231 明文「舊三支不恢復，以新窄排程取代」。 |
-| #1124／#1125／#1126 | 皆 closed、未合併（2026-11-15T05:29Z，客戶方案 B：保留分支、資料差異與歷史證據，資料更新待辦保留，不解除 DEC-175／179／183／185／187 的限制）。分支 `auto/data-macro-history` 仍在遠端（最後提交 2026-11-13T17:03Z）。 |
-| 官方 TWSE 管線（DEC-231／DEC-238） | `publish_official_twse_daily.yml`（平日 cron、`workflow_dispatch` `dry_run` 預設 true）、`update_official_twse_cache.yml`（僅手動）、`merge_official_twse_data_pr.yml`（窄範圍自動合併；job 層 `MERGE_LIVE: 'false'`，目前只記 would-merge、不實際合併）。寫入範圍僅 `data_cache/official/`；main 上目前只有 `NOTICE.md`，尚無資料檔合併。UI2 `real_feed` **尚未**接官方鏈。第三次唯讀回讀見 BACKLOG／#1199 STK-TWSE-C1-EVIDENCE。 |
-| Cloud 部署版本 | NOT VERIFIED（DEC-233）；Cloud 更新需客戶手動 Reboot（客戶陳述）。 |
+| main 三資料集最後日、列數 | `git show origin/main:data_cache/twii_ohlcv.parquet`（同法讀 `finmind_inst`、`finmind_margin`）；`git show origin/main:data_cache/metadata.json` 看各資料集 `last_updated`、`last_error`、`fetch_outcome`（metadata 只自述資料集更新，**不是現行健康證明**） |
+| workflow 啟停與最近 run | `gh api repos/{owner}/{repo}/actions/workflows` 看 `state`；`gh api …/actions/workflows/{id}/runs` 看最近 schedule run |
+| #1124／#1125／#1126 | 皆 closed、未合併（客戶方案 B，2026-11-15）；分支 `auto/data-macro-history` 為舊 cron 產物；不解除 DEC-175／179／183／185／187 的限制 |
+| 台股卡是否過期 | `as_of`＝parquet `date` 最大值；`age_days > 7`（`shared/staleness.py` `STALE_DAYS_DAILY`）即標過期 |
+
+穩定判讀（不隨日期變）：
+- 舊三支 cron（`update_macro_history`、`update_sector_flow`、`update_macro_forward_test`）為 `disabled_manually`；恢復條件 DEC-185 **未裁示**；DEC-231 明文「舊三支不恢復，以新窄排程取代」。`update_forward_test`、`recalibrate_macro` 為另外兩支，不在此列。
+- 官方 TWSE 管線（DEC-231／DEC-238）：`publish_official_twse_daily.yml` 的 **schedule 觸發＝真跑**（cron `23 9 * * 1-5`，UTC 09:23＝台北 17:23，平日；無 dry_run），僅手動 `workflow_dispatch` 的 `dry_run` 預設 `true`；已有開啟中資料 PR 則不取數（fail closed）。`update_official_twse_cache.yml` 僅手動。`merge_official_twse_data_pr.yml` 為窄範圍自動合併，job 層 `MERGE_LIVE` 為 `'false'` 時只記 would-merge、不實際合併。寫入範圍僅 `data_cache/official/`。UI2 `real_feed` **尚未**接官方鏈。官方鏈取證回讀見 #1199 c7480646644。
+- Cloud 部署版本 NOT VERIFIED（DEC-233）；Cloud 更新需客戶手動 Reboot（客戶陳述）。
 
 ## 2. 舊 macro-history 發布鏈機制（FACT；目前 workflow 停用，供重新啟用或比對時使用）
 
@@ -21,7 +23,7 @@
 |---|---|
 | 觸發與輸入 | `cron '0 9 * * *'`（含週末）＋`workflow_dispatch`；inputs 僅 `bootstrap`（預設 'false'）、`years`、`dry_run`；無起訖日／force／job 選擇。只有字面 `'true'` 才生效。 |
 | 權限 | `contents: write`＋`pull-requests: write`；**無** `actions: write`；token＝`GITHUB_TOKEN`；concurrency group `data-publish-macro-history`、`cancel-in-progress: false`；無 `timeout-minutes`。 |
-| 增量 | `start＝main 最後日＋1`，抓 [start, today(UTC)]，腳本層只追加不覆寫；腳本一律 `return 0`，失敗只寫 metadata `last_error` 與 PR body。 |
+| 增量 | `start＝main 最後日＋1`，抓 [start, today]（today＝runner 主機日，Actions 為 UTC），腳本層只追加不覆寫；腳本一律 `return 0`，失敗只寫 metadata `last_error` 與 PR body。 |
 | volume | `volume==0 且 high>low` 設 NaN（`fetch_twii` 內 sanity）。**成交量不可當完整性判準**；UI2 不讀 volume。 |
 | 無收盤後檢查 | 無「收盤後才抓」檢查；早抓的 K 棒不會被覆寫，讀取端以 `fetched_at` 早於該日台北 17:00 判 `INCOMPLETE_BAR`（`shared/twii_ohlc_contract.py` `TWII_BAR_TRUSTED_AFTER_TAIPEI_HOUR=17`；該檔自述 `fetched_at` 不是 PIT 可得時間證據）。 |
 | 寫入範圍 | `metadata.json`、twii／inst／margin／m1m2／tw_pmi parquet、`macro_last_good/`；與 sector-flow、forward-test 不重疊。 |
@@ -36,7 +38,7 @@
 |---|---|
 | `dry_run=true` | 照常連外取數，只跑 detect／classify 與 `git ls-remote`，不 commit／push／PR；綠燈**不能**推出真實執行不會 `PublishError`。 |
 | 全預設 | 真實發布：commit／push／開或更新 PR、重寫 PR body；main 不前進。若來源對已入庫日期給不同值或新值為空，之後每次排程皆紅，須關 PR 並刪分支（**不可逆**，`PROJECT_RULES.md` 不可逆操作條款）。早於收盤後執行可能鎖入未完成 K 棒。 |
-| `bootstrap=true` | 整檔覆寫、改寫全歷史 `fetched_at`；**禁止用於「更新到最新日」**（DEC-180／DEC-182 之後條文）；隱性重建（`finmind_m1m2` sanity 不過、既有檔讀取失敗）亦會重抓。 |
+| `bootstrap=true` | 整檔覆寫、改寫全歷史 `fetched_at`；**禁止用於「更新到最新日」**（`docs/DECISIONS.md` DEC-180／DEC-182）；隱性重建（`finmind_m1m2` sanity 不過、既有檔讀取失敗）亦會重抓。 |
 
 目前舊 workflow 為停用狀態，上列三種觸發須先重新啟用（客戶權限）。
 
