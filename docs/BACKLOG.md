@@ -171,7 +171,7 @@
 | **RIGHTS-TWSTHR-CHIP** | OPEN | RIGHTS-TWSTHR-CHIP（P1）：集保／籌碼集中度現爬第三方 norway.twsthr.info，權利未登錄、站台條款 NV；官方 OGDL 11452 不涵蓋；續用需權利證據或換官方來源（換來源 Gate）；owner GPT。 |
 | **RIGHTS-PUSH-GOODINFO** | OPEN | RIGHTS-PUSH：goodinfo.tw（ETF 淨值／融資／財報備援）——無條款原文，舊 UI／VW 可達，UI2 無；逐列走權利 Gate，續用需權利證據或改官方來源（換來源 Gate）；owner GPT；missing≠0、proxy≠real。 |
 | **RIGHTS-PUSH-STOCKFEEL** | OPEN | RIGHTS-PUSH：stockfeel.com.tw（PMI 賽跑源）——無證據；是否在 UI2 實際路徑 NV；逐列走權利 Gate，續用需權利證據或改官方來源（換來源 Gate）；owner GPT；missing≠0、proxy≠real。 |
-| **RIGHTS-PUSH-MACROMICRO** | OPEN | RIGHTS-PUSH：macromicro.me——無證據；data_registry PMI 列文字殘留待查（取數 v19.113 已拔）；逐列走權利 Gate，續用需權利證據或改官方來源（換來源 Gate）；owner GPT；missing≠0、proxy≠real。 |
+| **RIGHTS-PUSH-MACROMICRO** | OPEN | RIGHTS-PUSH：macromicro.me——無證據；data_registry PMI 列文字殘留待查（台灣 PMI 取數 v19.113 已拔）；另 `src/data/core/data_registry.py` 第 78 行註解寫「無退役 macromicro」，第 361 行仍有「NDC 景氣燈號（MacroMicro）」fallback 列（pingable=False），且 `src/data/macro/macro_core.py` `fetch_ism_pmi` 方案 3 仍取 macromicro.me（美國 ISM PMI），health_inspector／section_mid 另有 MacroMicro 字樣；註解與實況並存矛盾，是否退役與逐列處置＝權利／換來源 Gate，不由本列代裁；逐列走權利 Gate，續用需權利證據或改官方來源（換來源 Gate）；owner GPT；missing≠0、proxy≠real。 |
 | **RIGHTS-PUSH-SITCA** | OPEN | RIGHTS-PUSH：sitca.org.tw（費用率）——無條款原文；push_holdings 實際呼叫（SITCA:IN2222_01）；沙箱不可達；逐列走權利 Gate，續用需權利證據或改官方來源（換來源 Gate）；owner GPT；missing≠0、proxy≠real。 |
 | **RIGHTS-PUSH-TPEX** | OPEN | RIGHTS-PUSH：tpex.org.tw——無原文；log 未見；沙箱不可達；逐列走權利 Gate，續用需權利證據或改官方來源（換來源 Gate）；owner GPT；missing≠0、proxy≠real。 |
 | **RIGHTS-PUSH-MOPS** | OPEN | RIGHTS-PUSH：mops.twse.com.tw（財報／月營收備援）——無原文；逐列走權利 Gate，續用需權利證據或改官方來源（換來源 Gate）；owner GPT；missing≠0、proxy≠real。 |
@@ -462,6 +462,9 @@
 | **R7-NV-ADJUST-COST** | OPEN | 配置調整成本口徑未核；待 GPT／客戶確認（R7 §2）。owner：GPT／客戶。 |
 | **R7-NV-CONTINUE-POINT** | OPEN | 「接續點」機制未核（漏讀／截斷／逾預算須明示 PARTIAL／NV 與接續點）；待 GPT／客戶確認（R7 §2）。owner：GPT／客戶。 |
 | **R7-NV-FOURLENS-MAP** | OPEN | 四 Lens 與各頁單一頁級分析的對應未定；待 GPT／客戶確認（R7 §2）。owner：GPT／客戶。 |
+| **WF-R7-READ-BEFORE-IMPL** | OPEN | 三份草案線框（`NEWUI2_MARKET_CAPITAL_FLOW_TEXT_WIREFRAME_2026-11-11`、`NEWUI2_MARKET_L2_CHARTS_TEXT_WIREFRAME_2026-12-05`、`NEWUI2_DATA_FRESHNESS_OVERVIEW_TEXT_WIREFRAME_2026-11-12`）仍寫 Dark-only／頂部導覽／手機四格，與 R7 §2（明亮預設、桌機左導覽、手機上方五格）不一致；三份皆標草案、非核准錨點，優先序依 `PROJECT_RULES.md` 第 25 節「呈現衝突」條（R7→Active Contract 為準），不改原檔。任何一份進實作前，須先對 R7 §2 重讀並由原 owner 另立取代版；主題實作狀態見 `R7-THEME-URL-1422`。owner AI2（派原線框 owner）。 |
+| **ONEBRAIN-ORDER-FLOW-L2** | GATE | R7 §2：頁底單一 OneBrain 槽，無 8:4 兩欄的頁置於「主要功能之後」；市場資金與籌碼線框寫「OneBrain 下方」、L2 圖線框寫「cards 與 OneBrain 之間或之後」，兩者與 R7 衝突或未排定先後；「資金與籌碼區塊、L2 圖是否屬主要功能」及兩者先後＝NV，待 GPT／客戶裁示（見 `I1144-WIRING-GATE`、`ISSUE1136-DEC163`），裁示前不改線框、不接線。owner GPT／客戶。 |
+| **AC-MC-DEFAULT-FEED-STALE** | OPEN | `NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md` §6「預設 feed＝FAKE 不變」與 `NEWUI2_MIGRATION_CUTOVER_CONTRACT_2026-11-02.md` 「預設資料來源為 FAKE」與 `app_ui2.py` 實況（一律 Real、無任何旗標可切非 Real；客戶 R23.177 No-Fake、D2=A #1199 comment 7052908287）不一致；FAKE 維度仍屬 `NUI2-PREVIEW-CONTROL-AXES`（cutover 前移除）。處置候選：AC §6 該句由原 owner 就地事實更新（是否須走契約 amendment＝NV，待 AI2／GPT 判定）；MC 屬部分 SUPERSEDED 凍結檔，不改原檔、以 38.7 換讀。owner AI2。 |
 | **UI2-1315-OPS-DOC** | OPEN | 持股本人操作文件 `docs/vnext/UI2_1315_REAL_READ_PREREQUISITES_AND_OWNER_STEPS_DRAFT_2026-12-05.md`：W-PROD（A1）改寫為現行操作文件後，本列改指現行文件；R-02 已由 DEC-233 收口，剩客戶回報步驟 1（部署版本）與步驟 8（畫面狀態字樣）（#1199 c7448983423）。 |
 | **BP-DR-11** | OPEN | NV：補入 VN-19：1.0 僅兩種事件（資料異常、系統風險上限變化），四層觸發與推播範圍待 2.0 裁示；與 R7 §8 對照 NV。 |
 | **VN1-C-HYSTERESIS** | OPEN | NV：AUD-L7 補註：市場狀態 hysteresis／persistence 亦屬送 Decision Gate 候選，非僅推播 cooldown；R7 §8 僅涵蓋提醒。 |
