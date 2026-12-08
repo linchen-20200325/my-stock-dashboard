@@ -811,7 +811,15 @@ def _p2wf_violations(w: str) -> list:
     for stale in ("手機四格", "手機底部四格", "## A. 現況首屏", "## G. 待客戶確認項", "▸ L2", "（L3）"):
         if stale in w:
             bad.append("stale:" + stale)
-    for must in ("NEWUI2_CURRENT_TARGET_R7_2026-12-07.md", "DEC-157", "以 Wireframes §2.1", "DEC-122 Q3=A", "DEC-127",
+    if "，每日更新）」" in w and "已拿掉" not in w:
+        bad.append("stale-source-text")
+    if "來源字串「每日更新」" in w.replace("DEC-191 已刻意拿掉來源字串的「每日更新」", ""):
+        bad.append("stale-frequency-evidence")
+    if re.search(r"[A-Za-z_/]+\.py:\d+", w):
+        bad.append("line-number-pointer")
+    if "`OneBrain Outlook`（§7）→ Primary" in w or "「🤖 OneBrain Outlook ⬜ 尚未提供 …」→「Primary" in w:
+        bad.append("old-onebrain-order-row")
+    for must in ("DEC-191", "本欄不引", "NEWUI2_CURRENT_TARGET_R7_2026-12-07.md", "DEC-157", "以 Wireframes §2.1", "DEC-122 Q3=A", "DEC-127",
                  "TWII 最新收盤值≠歷史圖表資料", "不繪製假走勢線", "TWII_SOURCE_TEXT", "get_twii_trend_view(n)",
                  "⛔ 手寫「日頻」", "DEC-133 G-1＝A", "DEC-133 G-2＝B", "G-3＝A", "≥160px", "T_new_6", "`GRADUATED_TEETH`",
                  "⛔ 改寫成 TWSE", "⛔ 補今天", "freshness", "不增不減", "## 2. P2 現行呈現義務", "## 3. 驗收準則與施工邊界",
@@ -829,6 +837,10 @@ def test_p2_text_wireframe_is_current_obligation_doc_not_pending_acceptance():
     assert "superseded-layer" in _p2wf_violations(w + "\n待客戶驗收")
     assert "status-not-current" in _p2wf_violations(w.replace("P2 已施工", "P2 待施工"))
     assert "stale:## G. 待客戶確認項" in _p2wf_violations(w + "\n## G. 待客戶確認項")
+    assert "stale-source-text" in _p2wf_violations(w.replace("來源 Yahoo）」", "來源 Yahoo，每日更新）」").replace("已拿掉", "已刪"))
+    assert "line-number-pointer" in _p2wf_violations(w + "\nreal_feed.py:30")
+    assert "stale-frequency-evidence" in _p2wf_violations(w + "\n來源字串「每日更新」")
+    assert "old-onebrain-order-row" in _p2wf_violations(w + "\n「🤖 OneBrain Outlook ⬜ 尚未提供 …」→「Primary")
     assert "stale:手機底部四格" in _p2wf_violations(w + "\n手機底部四格")
     for must in ("⛔ 手寫「日頻」", "⛔ 改寫成 TWSE", "不繪製假走勢線", "G-3＝A", "DEC-157", "TWII_SOURCE_TEXT"):
         assert any(v.startswith("missing:") for v in _p2wf_violations(w.replace(must, ""))), must
