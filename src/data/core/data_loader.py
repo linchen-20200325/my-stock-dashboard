@@ -754,6 +754,10 @@ class StockDataLoader:
             _d2_imputed = sum(int(df[c].isna().sum()) for c in fill_cols if c in df.columns)
             if _d2_imputed > 0:
                 print(f"[data_loader] {stock_id} {stock_name} imputed {_d2_imputed} NaN→0 across {fill_cols}", file=sys.stderr)
+            # DH-INST-FILL0（DEC-026 is_imputed）：補 0 之前先記「哪些列、哪些欄原本是缺值」（只記錄，數值不動；
+            #   存放＝df.attrs['imputed_cells']，不新增欄位 ⇒ 既有 consumer 的 columns 枚舉／iterrows／pickle schema 零變化）。
+            _orig_dates = df['date'].copy() if 'date' in df.columns else pd.Series(dtype='object')
+            _imp_masks = {c: df[c].isna() for c in fill_cols if c in df.columns}
             for col in fill_cols:
                 if col in df.columns:
                     df[col] = df[col].fillna(0)
@@ -774,12 +778,33 @@ class StockDataLoader:
                 print(f"[data_loader] {stock_id} {stock_name} coerce-NaN {_d2_coerce} 個非法字串 → 0", file=sys.stderr)
             for col in numeric_cols:
                 if col in df.columns:
+                    _m2 = pd.to_numeric(df[col], errors='coerce').isna()   # DH-INST-FILL0：第二層（含非法字串 coerce）缺值
+                    _imp_masks[col] = (_imp_masks[col].reindex(df.index, fill_value=False) | _m2) if col in _imp_masks else _m2
                     df[col] = pd.to_numeric(df[col], errors='coerce').fillna(0)
 
             # ========== 7. 最終輸出 ==========
             # 過濾掉收盤價為0或NaN的列（避免快取到無效資料）
             df = df[pd.to_numeric(df['close'], errors='coerce').fillna(0) > 0].copy()
             df = df.sort_values('date').tail(days).reset_index(drop=True)
+            # DH-INST-FILL0：把補 0 前的缺值遮罩換成「欄 → 缺值日期」（只留最終輸出仍存在的日期；只記錄，不改任何值）
+            #   契約（消費端必讀）：① attrs 鍵缺席＝未知（pkl 舊檔／賦值被外層 try 吞掉），不得當成「無缺值」；
+            #   ② `imputed_cells=None`＝記錄失敗；`{}`＝在 `imputed_cells_cols` 涵蓋的欄內確認無缺值；
+            #   ③ 涵蓋範圍＝`imputed_cells_cols`（機器可讀）。**不涵蓋 volume**：volume 在 L502／570／588 已先補 0，
+            #   第 6 節時早已無 NaN，故 `{}` 不代表 volume 沒有缺值（volume 上游補 0 的旗標屬另案，需動 502／570／588）；
+            #   整欄不存在（如法人腿全失敗）不入旗標，該情形由 `inst_src='missing'`／`INST_FETCH_FAILED_ATTR` 表達。
+            #   ④ 日期範圍＝本函式最終輸出；`fetch_price_data` 再 `tail` 時須與其 `date` 取交集（該處已做）。
+            _imputed_cells: dict = {}
+            _imputed_cols: list = sorted(c for c in _imp_masks if c != 'volume')
+            try:
+                _final_dates = set(pd.to_datetime(df['date']).dt.strftime('%Y-%m-%d'))
+                for _c, _m in _imp_masks.items():
+                    _ds = pd.to_datetime(_orig_dates[_m.reindex(_orig_dates.index, fill_value=False)]).dt.strftime('%Y-%m-%d')
+                    _hit = sorted(set(_ds) & _final_dates)
+                    if _hit:
+                        _imputed_cells[_c] = _hit
+            except Exception as _e_imp:
+                print(f"[data_loader] {stock_id} imputed_cells 記錄失敗(不影響數值): {type(_e_imp).__name__}: {_e_imp}", file=sys.stderr)
+                _imputed_cells = None   # 記錄失敗 ≠ 確認無缺值：寫 None（與 {} 可區分；missing≠neutral），數值不受影響
 
             # 除錯
             k_type = "還原K線(復權)" if use_adjusted else "一般K線(未復權)"
@@ -793,6 +818,8 @@ class StockDataLoader:
                 df.attrs['price_src'] = _price_src
                 df.attrs['inst_src'] = _inst_src
                 df.attrs['margin_src'] = _margin_src
+                df.attrs['imputed_cells_cols'] = _imputed_cols   # DH-INST-FILL0：旗標實際涵蓋的欄（不含 volume，見上方契約）
+                df.attrs['imputed_cells'] = _imputed_cells   # DH-INST-FILL0：{欄: [補 0 前原為缺值的日期]}；無缺值 ⇒ {}；記錄失敗 ⇒ None（不可當成「無缺值」）
                 # Q5-r2:法人那一腿每一段都確定失敗 → 帶旗標(其餘情形一律不帶,attrs 與改前相同)
                 if (_inst_src == 'missing' and _inst_tried
                         and all(_k in _inst_failed for _k in _inst_tried)):

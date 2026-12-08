@@ -159,6 +159,15 @@ def _fetch_price_data_body(sid, days):
     result = df.tail(days).reset_index(drop=True)
     try:
         result.attrs.update(df.attrs)
+        # DH-INST-FILL0：`imputed_cells` 的日期須落在本 result（tail 之後）內；只收斂這一鍵，其餘 attrs 行為不變
+        _ic = result.attrs.get('imputed_cells')
+        if isinstance(_ic, dict):
+            try:
+                _rd = set(pd.to_datetime(result['date']).dt.strftime('%Y-%m-%d'))
+                result.attrs['imputed_cells'] = {_c: [_d for _d in _ds if _d in _rd] for _c, _ds in _ic.items()
+                                                 if any(_d in _rd for _d in _ds)}
+            except Exception:
+                result.attrs['imputed_cells'] = None   # 收斂失敗 ⇒ 未知（None），不留超集
         # v18.351 PR-Q1 S-PROV-1 phase 19:確保 source/fetched_at 存在(§2.2)。
         # data_loader.get_combined_data 內部 fetchers (phase 15/16) 已寫 attrs;
         # 若上游缺(備援路徑),setdefault 補通用標籤 — 不覆蓋既有值
