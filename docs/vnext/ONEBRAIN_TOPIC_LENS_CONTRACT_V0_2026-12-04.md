@@ -15,8 +15,8 @@
 |---|---|
 | `NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md` §7 | Stage G 前 OneBrain 槽固定 `⬜ 尚未提供` → Lens **不上畫面**；OneBrain 讀完整 Decision Digest → Lens 是 Digest 之下的**解釋投影**，不是第二資料源。OneBrain 不得創造 canonical data／重算規則／覆寫 System Action 或 Risk Cap → 本契約 §3 全數繼承。 |
 | `ONEBRAIN_ARCHITECTURE_DECISION_2026-10-31.md`（ADR-OB-001） | 單一大腦；`ai_qa_service` 不升格 → Lens **零 AI**、零 provider、零 shadow import。 |
-| `UI2_ONEBRAIN_FULL_PRODUCT_SPEC_V1_0_2026-11-23.md` 第六章／第八章 | Level 0–2 定義、四 Lens、支持／反證／短中長期／缺口、首屏 ≤3 句 <100 字、每句可追溯 evidence-id→fact→rule/source/as_of/status、cache miss 只准非 AI 規則式摘要或「無法判定」。 |
-| `UI2_ONEBRAIN_V1_0_ACTIVE_PRESENTATION_CONTRACT_DELTA_2026-11-24.md`（OneBrain 首屏列、任務 C） | 本文件即任務 C「Topic Lens Contract」的最小候選；字元計數口徑／badge 預算仍待原設計 Gate。 |
+| `UI2_ONEBRAIN_FULL_PRODUCT_SPEC_V1_0_2026-11-23.md` 第六章／第八章 | Level 0–2 定義、四 Lens、支持／反證／短中長期／缺口、首屏 ≤3 句 <100 字（舊稿；現行已由 R7 §6 與 AC §7 取代：頁底槽，項數／句數僅為候選、非硬限，字數未定）、每句可追溯 evidence-id→fact→rule/source/as_of/status、cache miss 只准非 AI 規則式摘要或「無法判定」。 |
+| `UI2_ONEBRAIN_FULL_PRODUCT_SPEC_V1_0_2026-11-23.md` L40／L94 與 `NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md` §7（現行對帳：各投資頁頁底單一全寬 OneBrain 槽；先核心結論，條件／反證／來源按需；任務 C） | 本文件即任務 C「Topic Lens Contract」的最小候選；摘要項數／句數為 R7 §6 候選、字數未定，badge 預算仍待原設計 Gate。舊 `UI2_ONEBRAIN_V1_0_ACTIVE_PRESENTATION_CONTRACT_DELTA_2026-11-24.md`（OneBrain 首屏列）只作歷史出處，不是現行依賴。 |
 | `P01_JUDGEMENT_TIER_DEC_DRAFT_2026-11-23.md` §3A（#1275 Draft） | Level 1 對映尚未生效 → Lens v0 **不產生 Level 1**。 |
 
 ## 2. 共通輸出形態（四 Lens 同一結構；實作＝`market_lens.MarketLens`）
@@ -25,7 +25,7 @@
 |---|---|---|
 | `level` | 0 或 2 | Level 1 待 #1275 DEC Gate（`LEVEL_1_HOLD`，建構即拒收） |
 | `status_text` | Level 2＝`ok`；Level 0＝既有 L0 字樣（`shared/ui2_contract/text.py` 的 `TEXT_*`） | ⛔ 新造狀態字樣 |
-| `headline` | 首屏核心觀察 1～3 句、合計 <100 字 | 產品目標，非已生效驗收（規格 第八章）；Lens 內部上限 |
+| `headline` | 頁底單一全寬 OneBrain 槽的核心觀察（現行對帳見上列；摘要項數／句數為 R7 §6 候選、非硬限，字數未定，保留原有更嚴格的適用 Copy）；舊「首屏 1～3 句、合計 <100 字」只作歷史出處 | Lens 內部實作上限（`market_lens.py` 的 `HEADLINE_MAX_SENTENCES`／`HEADLINE_MAX_CHARS`）僅供隔離驗證，非已生效驗收 |
 | `support`／`counter` | 支持證據／反證句 | Level 0 兩者皆空（禁止投資結論） |
 | `gaps` | 缺口句（反證、Risk Cap、短中長期、資料日、新鮮度…） | 照實寫，⛔ 省略、⛔ 寫成中性 |
 | `evidence` | `LensEvidence(evidence_id, fact, rule, source, as_of, status)` | 每一句的 `evidence_ids` 必須全部存在於此 |
