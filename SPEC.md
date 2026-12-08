@@ -1181,9 +1181,12 @@ in-process 呼叫紀錄），**中間沒有任何取數**。硬加一層 L3 pass
 `PROJECT_RULES.md` 第 41 節 8.1 step 6 點名的「用不到的抽象」；**L5 → L0 不受 §8.2 五條硬規則任何一條限制**。
 **「一律走 L3」規範的是「取數」，不是「讀常數」。**
 
-⚠️ **本頁一支診斷面板都沒有 import**（`src/ui/pages/{data_coverage,api_diagnostic,
-health_inspector,data_registry_panel,reconcile_panel,calibration_ui}.py`）——
+⚠️ **本頁不 import 任何 `src/ui/pages/` 診斷面板**（`data_coverage`、`api_diagnostic`、
+`health_inspector`、`data_registry_panel`、`reconcile_panel`、`calibration_ui`）——
 它們自己直接讀 `st.session_state` 或直呼 L1，**把它們拉進來等於把違憲一起繼承**。
+現況（2026-12-08 讀 `page_why.py` 查證）：工程師版的資料源清單、門檻校準、雙演算法對帳改由本頁自己經
+`services.data_registry_summary_service`（L3）、`shared.macro_calibration.read_calibration_meta`（L0）、
+`services.reconcile_service`（L3）取數，不經上述面板。
 
 ### §20.2 四態對映 —— 三種狀態絕不可混
 
