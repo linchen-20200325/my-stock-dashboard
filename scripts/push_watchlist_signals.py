@@ -24,7 +24,7 @@ headless cron 走 L5 會把整個 streamlit UI 鏈拉進來
   4. 部分檔未評估             → 正常推播，但訊息末尾逐檔列出原因
 
 ⚠️ 已知限制（沿用 `push_daily_signals.py:14-15`）：cron 排 Mon-Fri，
-   **未濾 TW 國定假日**（本專案無第三方 trading calendar，見 CLAUDE.md §4.5）。
+   **未濾 TW 國定假日**（本專案無第三方 trading calendar，見 PROJECT_RULES.md 第 40 節 §4.5）。
    假日會跑到「資料日未更新」的清單 —— 訊息一律標資料日期供辨識。
 
 環境變數

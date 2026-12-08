@@ -103,7 +103,7 @@ AI 的事前假說（**未經執行驗證，僅供對帳，可能全錯**）
          **唯一**會寫的檔案是 `--out` 指定的報告（預設 scripts/_out/margin_units_report.txt）。
          **絕不**碰 `data_cache/` 底下任何位元組、不碰 `macro_thresholds.json`。
 [離線]   不 import requests / yfinance / FinMind / streamlit，不呼叫任何 fetcher。
-[不修補] 不做 fillna / ffill / 自動換算修正。看到怪值就印出來（CLAUDE.md §1）。
+[不修補] 不做 fillna / ffill / 自動換算修正。看到怪值就印出來（PROJECT_RULES.md 第 40 節 §1）。
 [編碼]   報告用 Python 自己寫檔（`encoding='utf-8'`），**不要**用 PowerShell 的
          `>` 重導向（會變成 UTF-16LE + 中文亂碼，本專案已踩過兩次，
          證據：repo 根目錄那份 `ring1_report.txt`）。

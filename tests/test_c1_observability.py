@@ -1,6 +1,6 @@
 """C1（DEC-077 第 2 點，客戶 2026-10-24）—— 資料可觀測性：只增加「我們知道資料從哪裡來、是哪一天、清掉多少缺值」的能力。
 
-BACKLOG 5.1.10 三項（⛔ 零投資輸出變更）：
+`DH-C1-NA-DROP-LOG`／`DH-C1-PCR-SRC`／`DH-C1-FWD-LEG-ASOF` 三項（BACKLOG 驗收索引）（⛔ 零投資輸出變更）：
 - `DH-C1-NA-DROP-LOG`：8 處 production dropna 之後記「清掉幾筆、哪幾天」（L0 `shared/na_drop_log.py`；清 0 筆不印）。
 - `DH-C1-PCR-SRC`：先行指標每日 `_pcr_src`（TAIFEX 官方／FinMind TXO 法人估算）—— 純標記，⛔ 下游不讀。
 - `DH-C1-FWD-LEG-ASOF`：前進式驗證帳本附加四欄各腿資料日（schema 純新增、版本維持 3、ruleset_hash 不變）。

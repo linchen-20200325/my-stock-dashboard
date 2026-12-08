@@ -173,7 +173,6 @@ BANNERED = (
     "docs/vnext/FINAL_UI_CONTRACT_FREEZE_2026-11-02.md",
     "docs/vnext/PRESENTATION_CONTRACT_vNext_2026-10-29.md",
     "docs/vnext/FINAL_UI_CAPABILITY_MAP_2026-11-02.md",
-    "docs/vnext/NEWUI2_MIGRATION_CUTOVER_CONTRACT_2026-11-02.md",
     "docs/vnext/NEWUI2_REAL_FEED_MAPPING_2026-11-03.md",
     "docs/governance/UI_VISUAL_FIDELITY_GATE.md",
     "docs/vnext/ME_PAGE_DRAFT_2026-10-25.md",
@@ -188,6 +187,35 @@ def test_superseded_documents_carry_banner_pointing_to_dec128_and_active_contrac
     line = next(ln for ln in head.split("\n") if BANNER in ln)       # 橫幅是單一行：同一行內必須指向 DEC-128 與 Active Contract
     assert "DEC-128" in line and ACTIVE_NAME in line, rel
     assert "仍有效" in line or "整份為 HISTORICAL" in line, rel         # 部分取代必須講清楚「其餘仍有效」（或整份歷史）
+
+
+# R18：MIGRATION_CUTOVER 已全文取代為現行契約（無「部分取代」橫幅）；改守其核心義務（原橫幅守衛不得單純刪除而不補）
+MIGRATION_DOC = "docs/vnext/NEWUI2_MIGRATION_CUTOVER_CONTRACT_2026-11-02.md"
+# 原 R6 守衛釘住的「不放行任何 Gate」義務，由現行文件第 8 行三句承接（逐字）
+MIGRATION_NO_GATE_PHRASES = ("**不是**任何 Gate 的通過", "現有 Preview 不等於 C1～C7 通過", "所有待驗證與資料／授權 Gate 仍 HOLD")
+
+
+def _migration_missing_no_gate(t: str) -> list:
+    return [ph for ph in MIGRATION_NO_GATE_PHRASES if ph not in t]
+
+
+def test_migration_cutover_contract_is_current_and_keeps_core_obligations():
+    t = _read(MIGRATION_DOC)
+    for must in (
+        "客戶 Q4（DEC-123）裁示", "現有 New UI 與 Old UI 在 Cutover 後先保留 rollback path", "不得先刪程式",
+        "正式切換後，再另進 Removal Gate", "C1", "C7", "NUI2-CUTOVER", "NUI2-AGGREGATOR-IMPL",
+        "Cutover ≠ Removal", "NEWUI2_CURRENT_TARGET_R7_2026-12-07.md", "NUI2-PREVIEW-CONTROL-AXES",
+        "NUI2-CAPABILITY-MARKER-CUTOVER-ZERO", "不是 C5 通過", "⛔ 第二套 pipeline",
+        "cutover 批須補「production VM 0 capability marker」runtime 測試", "「真資料已接上」", "僅接 2 個事實",
+        *MIGRATION_NO_GATE_PHRASES,
+    ):
+        assert must in t, must
+    # 負控：刪掉任一「不放行 Gate」句，同一檢查必轉紅
+    assert _migration_missing_no_gate(t) == []
+    for ph in MIGRATION_NO_GATE_PHRASES:
+        assert _migration_missing_no_gate(t.replace(ph, "")) == [ph], ph
+    # 現行文件不得再帶「部分取代」橫幅、刪除線或舊四頁驗收對象
+    assert BANNER not in t and "~~" not in t and "四頁逐頁驗收" not in t
 
 
 WF_DOC = "docs/vnext/NEWUI2_WIREFRAMES_2026-11-02.md"
