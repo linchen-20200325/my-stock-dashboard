@@ -673,7 +673,7 @@ class TestNoFakeWireframeClaims:
         """前提查證：三句在兩份線框裡都找不到（找得到就不該刪）。"""
         for s in _UNSOURCED:
             assert s not in _WF_V1
-            assert s not in _WF_V2 or "批 Z55" in _WF_V2
+            assert s not in _WF_V2
 
     def test_panels_no_longer_claim_a_wireframe_expectation(self):
         _assert_no_unsourced_wireframe_claim(P.build_engineer_panel_cards())
