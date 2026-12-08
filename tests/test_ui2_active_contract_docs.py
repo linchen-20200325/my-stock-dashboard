@@ -11,7 +11,7 @@
             這些測試**照常執行、不得 xfail／skip**）。
 
 ⛔ 本檔不碰任何 `src/`、不改任何既有測試的斷言；純讀 docs。
-⛔ 本檔不是「UI 已改好」的證明——現行 Preview 仍有舊 L2／L3（implementation deviation，BACKLOG §5.1.26）。
+⛔ 本檔不是「UI 已改好」的證明——現行 Preview 仍有舊 L2／L3（implementation deviation，BACKLOG NUI2-TESTS-PENDING-UI-CORRECTION）。
 """
 from __future__ import annotations
 
