@@ -1,32 +1,11 @@
-# Session Continuity / Quota-Safe Rules — 2026-10-31
+# Session Continuity／Quota-Safe 補充規則
 
-Status: governance addendum. This file supplements, but does not replace, `PROJECT_RULES.md`.
+Status：現行治理補充。唯一現行規則本文＝`PROJECT_RULES.md`；本檔只保存其中**尚未涵蓋**的兩項義務。Durable checkpoint 的內容與時機（15 欄 Resume Checkpoint、額度風險模式）＝第 20 節；已授權下一步的靜默自主續行＝第 36.13 節；交接期間的出聲限制（Hard Output Gate）＝第 3 節。
 
-## C1. Durable-first on quota/context risk
+## C2. 明確暫停指令優先於自動續行
 
-When remaining model quota/context is low enough to risk losing continuity, the project AI must prioritize a durable checkpoint before starting another implementation batch.
+客戶明示要求因額度或 context 耗盡而存檔、交接、暫停、停止或保護進度時，該指示優先於自動續行：先建立或同步 durable checkpoint（第 20 節），並在客戶恢復前不得開始下一個實作批次。
 
-Durable checkpoint means recording, at minimum:
-- live GitHub state as verified at that moment;
-- current Stage/Phase and exact safe stopping point;
-- customer decisions not yet canonically indexed;
-- open PRs/branches that matter;
-- known limitations/blockers;
-- one next safe action;
-- required Model×Effort for resume.
+## C4. 恢復時重新評估 Model×Effort
 
-Conversation memory is not the checkpoint. GitHub is.
-
-## C2. Auto-continue versus explicit pause
-
-Normal rule: if the next step is already authorized, does not require a new customer decision/manual action/model switch, and remains inside the approved Stage/mainline, the project AI should continue silently rather than waiting for a ceremonial “start”.
-
-Exception: an explicit customer instruction to save, hand off, pause, stop, or protect progress because of quota/context exhaustion overrides auto-continue. In that case, create/sync the durable checkpoint first and do not begin the next implementation batch until the customer resumes.
-
-## C3. Hard Output Gate still applies during handoff
-
-A quota-safe checkpoint does not authorize process chatter. Visible output is still limited to the existing Hard Output Gate cases. CI-running, QA-running, agent activity, commit/push/PR-ready/merge-ready, waiting/retry, and “I will continue” remain silent.
-
-## C4. Model×Effort on resume
-
-At resume, re-evaluate Minimum Sufficient Effort from the actual next action. Do not keep a high-cost model merely because the prior Stage used one, and do not ask the customer to reconfirm if the actual current Model×Effort already matches the recommendation.
+恢復工作時，依實際下一步重新評估 Minimum Sufficient Effort（第 18 節）。不得僅因前一階段用過高成本模型就沿用；若實際 Model×Effort 已符合建議，不得要求客戶重新確認。
