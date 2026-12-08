@@ -1,0 +1,97 @@
+"""UI_VISUAL_FIDELITY_GATE.md 專屬守衛（R18 全文取代後）：只留現行義務、無歷史層，Gate 條件／放行者／例外條件不得減。"""
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+GATE = "docs/governance/UI_VISUAL_FIDELITY_GATE.md"
+
+# 歷史層標記：出現＝R18 違反
+HISTORY_MARKERS = ("原 §-", "§-1", "§-2", "📌", "SUPERSEDED", "HISTORICAL", "~~", "append-only", "有意識的更新", "就地加註")
+
+# 現行義務：（說明, 必含字串）
+OBLIGATIONS = (
+    ("A1～A11 全在", tuple(f"| A{i} |" for i in range(1, 12))),
+    ("V1～V11 全在", tuple(f"| V{i} |" for i in range(1, 12))),
+    ("合計規則", ("A 或 V 任一 ❌ ＝ Gate **不通過**", "🟡 合計 ≥ 4 項亦視為 ❌")),
+    ("判定者與放行", ("獨立 QA 組判 Gate", "AI 總管複驗", "不得標 complete")),
+    ("截圖規格", ("1440×900", "390×844", "冷啟動", "已載入")),
+    ("例外流程四列", ("真資料／Streamlit／mobile 限制", "後續客戶裁示覆蓋 blueprint", "版面設計變更", "技術上做不到")),
+    ("資料規則不被 Gate 勝過", ("不勝過資料規則", "不豁免任何資料／投資／安全守衛")),
+    ("三層 / 缺值 / 手機 hover", ("第一眼／第二眼／第三層", "⬜ chip／placeholder", "`title=`")),
+    ("DEC-122 兩項檢查", ("Decision Density", "Text Reduction")),
+    ("現行例外四筆", ("DEC-117 Q7", "DEC-119", "DEC-120", "成立條件")),
+    ("DEC-119 條件①～⑤", tuple(c for c in "①②③④⑤")),
+    ("例外只限市場頁", ("⛔ 不得泛化他頁", "只限 📊 市場頁")),
+    ("工具邊界", ("工具不得被 `app.py`、`src/**`、`shared/**`、`tests/**` import",)),
+    ("New UI2 三層讀法", ("第一眼／第二眼在頁內", "完整 evidence 層")),
+)
+
+
+def _text() -> str:
+    return (ROOT / GATE).read_text(encoding="utf-8")
+
+
+def history_violations(t: str) -> list[str]:
+    return [m for m in HISTORY_MARKERS if m in t]
+
+
+def missing_obligations(t: str) -> list[str]:
+    out = []
+    for name, needles in OBLIGATIONS:
+        for n in needles:
+            if n not in t:
+                out.append(f"{name}:{n}")
+    return out
+
+
+def broken_pointers(t: str, rules: str) -> list[str]:
+    bad = []
+    for m in re.finditer(r"PROJECT_RULES\.md`? 第 (\d+) 節 (\d+\.\d+)", t):
+        if re.search(rf"^### {re.escape(m.group(2))}\b", rules, re.M) is None:
+            bad.append(m.group(2))
+    return bad
+
+
+def _rules() -> str:
+    return (ROOT / "PROJECT_RULES.md").read_text(encoding="utf-8")
+
+
+def test_gate_has_no_history_layer():
+    assert history_violations(_text()) == []
+
+
+def test_gate_keeps_all_current_obligations():
+    assert missing_obligations(_text()) == []
+
+
+def test_gate_pointers_into_project_rules_resolve():
+    assert broken_pointers(_text(), _rules()) == []
+
+
+def test_gate_section_numbers_stay_stable():
+    t = _text()
+    for h in ("## §1 ", "## §2 ", "## §3 ", "## §4 ", "## §5 ", "## §6 ", "## §7 ", "## §8 "):
+        assert h in t, h
+
+
+# ---- 負控：守衛本身必須抓得到違規 ----
+@pytest.mark.parametrize("marker", HISTORY_MARKERS)
+def test_negative_history_marker_detected(marker):
+    assert marker in history_violations(_text() + "\n" + marker)
+
+
+@pytest.mark.parametrize("name,needles", OBLIGATIONS)
+def test_negative_each_obligation_detected_when_removed(name, needles):
+    t = _text()
+    for n in needles:
+        mutated = t.replace(n, "")
+        assert any(x.startswith(name + ":") for x in missing_obligations(mutated)), (name, n)
+
+
+def test_negative_broken_pointer_detected():
+    t = _text().replace("第 38 節 38.5", "第 38 節 38.99", 1)
+    assert broken_pointers(t, _rules()) == ["38.99"]
