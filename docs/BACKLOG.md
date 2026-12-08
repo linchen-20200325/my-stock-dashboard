@@ -453,6 +453,7 @@
 | **R7-ES-S5-CRON-EMPTY-NOTICE** | OPEN | R7-ES-S5-CRON-EMPTY-NOTICE：scripts/push_holdings_daily.py:160-166 _empty_notice 未分「未設定／缺分頁／空」；觸外送通知與 push_holdings 權責，維持不動，原 owner 提差額經裁示。 |
 | **R7-S10-EVENT-ID-DEDUP** | OPEN | R7-S10-EVENT-ID-DEDUP：提醒事件 ID、去重與保存期（私值不外送）；逐規則核，外送／通知原 Gate 不變。owner 原→GPT。 |
 | **R7-RETURN-KEYS-1426** | OPEN | R7-RETURN-KEYS-1426：客戶核准僅 ui2_ret_origin／ui2_keep_kbar_days／ui2_keep_target_mode／ui2_keep_lookup_text 四個 session 鍵；實作 #1438 已合併未驗收（同身分同 session、不入網址／持久化／log、登出清除、額外鍵負控）；含 R7-S10-LAYOUT-RETURN 各案版面／偏好機制。owner P1／D／O／G。 |
+| **R7-RETURN-KEYS-1438-BROWSER** | OPEN | W-PROD-R7-1438-BROWSER-TEST：#1438 四把保留鍵的 Playwright 真瀏覽器往返測試（tests/test_ui2_drawer_browser.py R7 區段＋tests/ui2_viewport/return_keep_launcher.py）：離開→返回保留、刷新回預設、真 on_logout 清除、不入網址；每判準有負控；只釘現行行為、不改產品碼、不測不存在的返回鈕（R7-S10-LAYOUT-RETURN 仍 OPEN）。待非作者 QA（O1）＋CI ui2-browser 兩版＋main 後驗；通過後併入 R7-RETURN-KEYS-1426 驗收。owner A1→O1。 |
 | **R7-THEME-NIT-OTHERPARAMS-PIN** | OPEN | R7-THEME 守衛補強 nit（#1435 已合併）：以 AST 釘「不讀其他網址參數」、「不回顯」檢查擴到全部 element、theme=非法時網址列保留原字串（若清除屬新決策走 Decision Gate）、_render_nav docstring 更正、css.py 舊註解（受保護 golden）。owner P1／D／O。 |
 | **R7-4AX-PG-A** | HOLD | R7-4AX-PG-A：DatasetDateContract 程式碼待有 consumer 才做（AI2 裁量，非 GPT 要求暫緩）；不動 FRESHNESS_POLICY／registry／RIGHTS_VERIFIED_SOURCE_AVAILABLE。owner AI2。 |
 | **R7-MOBILE-TOUCH-TARGET** | OPEN | R7-MOBILE-TOUCH-TARGET：手機觸控目標偏小（INFERENCE）：暗色開關約 32×18–20、期間 radio 約 57–61×22–26、查詢鈕約 54–58×40；真機觸控 NV；是否施工待 AI2；改動須過 DEC-137 source_hash 證據重生。 |

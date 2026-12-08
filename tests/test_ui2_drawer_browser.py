@@ -1368,3 +1368,195 @@ def test_u1_no_other_page_shows_the_two_preference_labels(browser, real_url):
             assert not any(s in t for s in ("Notifications", "Display preference", "外觀偏好", "通知偏好")), pid
     finally:
         ui.close()
+
+
+# ═════════════════════════════════════════════════════════════════════
+# R7-RETURN-FILTER（#1438）：四把具名保留鍵的真瀏覽器往返（W-PROD-R7-1438-BROWSER-TEST）
+# ═════════════════════════════════════════════════════════════════════
+# 只「釘現行行為」，不改產品碼。AppTest（tests/test_ui2_r7_return_filter.py）已覆蓋鍵語意；這裡補 AppTest 看不到的瀏覽器端：
+# ① 進入→離開→返回後保留；刷新（新 session）回預設；登出（真 `on_logout`）後清除。② 不出現在網址列。
+# ⛔ 「返回鈕」不存在（R7-S10-LAYOUT-RETURN 仍 OPEN）：只測「離開再回來」＝點頂部導覽，不測任何返回鈕。
+# 每條判準各有負控：同一個 `observe_return` 對**刻意破壞**的 launcher（UI2_RK_MODE）跑，判準必須轉為失敗。
+RK_LAUNCHER = "tests/ui2_viewport/return_keep_launcher.py"
+RK_KBAR_DEFAULT, RK_KBAR_PICK = "20 日", "60 日"
+RK_MODE_DEFAULT, RK_MODE_PICK = "市場精選", "即時查一檔"
+RK_TEXT = "0050"
+
+
+def _rk_start(tmp_path_factory, mode: str = ""):
+    """啟動 R7 launcher（loopback＋本機日K目錄，查一檔輸入框才會出現）。回 (proc, url)。"""
+    import socket
+    import subprocess
+    import sys
+    import time
+    import urllib.request
+
+    from tests.test_ui2_m2_lookup_integration import _csv
+
+    d = tmp_path_factory.mktemp("rk_ohlcv")
+    (d / "a.csv").write_bytes(_csv("0050"))
+    env = dict(os.environ, UI2_LOCAL_OHLCV_DIR=str(d), UI2_RK_MODE=mode)
+    for k in ("STREAMLIT_SHARING_MODE", "STREAMLIT_RUNTIME_ENV"):
+        env.pop(k, None)
+    s = socket.socket()
+    s.bind(("127.0.0.1", 0))
+    port = s.getsockname()[1]
+    s.close()
+    proc = subprocess.Popen(
+        [sys.executable, "-m", "streamlit", "run", RK_LAUNCHER, "--server.headless", "true", "--server.address", "127.0.0.1",
+         "--server.port", str(port), "--browser.gatherUsageStats", "false"],
+        cwd=str(ROOT), env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    u = f"http://127.0.0.1:{port}"
+    for _ in range(80):
+        try:
+            urllib.request.urlopen(u + "/_stcore/health", timeout=1)
+            return proc, u
+        except Exception:
+            time.sleep(0.5)
+    proc.kill()
+    raise RuntimeError("R7 launcher 未在 40 秒內就緒")
+
+
+def _rk_selected(ui, key: str):
+    """某 radio 容器（st-key-<key>）目前被選的選項文字；找不到容器＝None（不當成預設）。"""
+    return ui.pg.evaluate(
+        "(k) => { const c = document.querySelector('.st-key-' + k); if (!c) return null;"
+        " const o = [...c.querySelectorAll('label[data-testid=stRadioOption]')].find(l => l.dataset.selected === 'true');"
+        " return o ? o.innerText.trim() : null; }", key)
+
+
+def _rk_lookup_text(ui):
+    return ui.pg.evaluate("() => { const i = [...document.querySelectorAll('input[type=text]')]"
+                          ".find(x => x.getAttribute('aria-label') === '股票代號'); return i ? i.value : null; }")
+
+
+def _rk_snapshot(ui, where: str) -> dict:
+    """在市場頁讀 kbar、在標的頁讀 mode／查詢文字（讀完回到起點頁），並記下網址。"""
+    out = {"where": where}
+    ui.click_page("📊 市場", "p4_market")
+    out["kbar"] = _rk_selected(ui, "ui2_kbar_days")
+    ui.click_page("🎯 標的", "p4_target")
+    out["mode"] = _rk_selected(ui, "ui2_target_mode")
+    out["text"] = _rk_lookup_text(ui) if out["mode"] == RK_MODE_PICK else None
+    out["url"] = ui.pg.url
+    return out
+
+
+def observe_return(browser, url, vp) -> dict:
+    """走一輪：改 kbar→60 日、標的切「即時查一檔」查 0050 → 離開（持有／我的）→ 返回 → 刷新 → 再改一次 → 登出 → 回頭看。"""
+    ui = Ui(browser, url, vp)
+    try:
+        urls = [ui.pg.url]
+        ui.click_page("📊 市場", "p4_market")
+        assert _rk_selected(ui, "ui2_kbar_days") == RK_KBAR_DEFAULT, "起點必須是預設（否則往返無意義）"
+        ui.pg.locator(".st-key-ui2_kbar_days label[data-testid=stRadioOption]", has_text=RK_KBAR_PICK).click()
+        ui.pg.wait_for_timeout(800)
+        ui.click_page("🎯 標的", "p4_target")
+        ui.pg.locator(".st-key-ui2_target_mode label[data-testid=stRadioOption]", has_text=RK_MODE_PICK).click()
+        ui.pg.wait_for_timeout(1500)
+        ui.pg.get_by_label("股票代號").fill(RK_TEXT)
+        ui.pg.get_by_role("button", name="查詢").click()
+        ui.pg.wait_for_timeout(1500)
+        urls.append(ui.pg.url)
+        obs = {"selected": {"kbar": RK_KBAR_PICK, "mode": RK_MODE_PICK, "text": RK_TEXT}}
+        # 離開（持有、我的）→ 返回
+        ui.click_page("💼 持有", "p4_hold")
+        ui.click_page("👤 我的", "p4_me")
+        urls.append(ui.pg.url)
+        obs["back"] = _rk_snapshot(ui, "back")
+        urls.append(obs["back"]["url"])
+        # 刷新＝新 session：回預設
+        ui.pg.reload()
+        ui.pg.wait_for_selector(".ui2-qa", timeout=40000)
+        ui.pg.wait_for_timeout(800)
+        obs["reload"] = _rk_snapshot(ui, "reload")
+        urls.append(obs["reload"]["url"])
+        # 刷新後重新設一次，再走登出（真 on_logout）
+        ui.click_page("📊 市場", "p4_market")
+        ui.pg.locator(".st-key-ui2_kbar_days label[data-testid=stRadioOption]", has_text=RK_KBAR_PICK).click()
+        ui.pg.wait_for_timeout(800)
+        ui.click_page("🎯 標的", "p4_target")
+        ui.pg.locator(".st-key-ui2_target_mode label[data-testid=stRadioOption]", has_text=RK_MODE_PICK).click()
+        ui.pg.wait_for_timeout(1500)
+        ui.pg.get_by_label("股票代號").fill(RK_TEXT)
+        ui.pg.get_by_role("button", name="查詢").click()
+        ui.pg.wait_for_timeout(1500)
+        obs["pre_logout"] = _rk_snapshot(ui, "pre_logout")
+        ui.click_page("💼 持有", "p4_hold")
+        ui.pg.locator(".st-key-ui2_holdings_logout button").click()
+        ui.pg.wait_for_timeout(2000)
+        obs["post_logout"] = _rk_snapshot(ui, "post_logout")
+        urls.append(obs["post_logout"]["url"])
+        obs["urls"] = urls
+        obs["errs"] = list(ui.errs)
+        return obs
+    finally:
+        ui.close()
+
+
+# 判準（正向與負控共用同一組函式，負控才有意義）
+def rk_keeps_after_return(o) -> bool:
+    b = o["back"]
+    return (b["kbar"], b["mode"], b["text"]) == (RK_KBAR_PICK, RK_MODE_PICK, RK_TEXT)
+
+
+def rk_reload_returns_defaults(o) -> bool:
+    r = o["reload"]
+    return (r["kbar"], r["mode"], r["text"]) == (RK_KBAR_DEFAULT, RK_MODE_DEFAULT, None)
+
+
+def rk_logout_clears(o) -> bool:
+    p, q = o["pre_logout"], o["post_logout"]
+    return ((p["kbar"], p["mode"], p["text"]) == (RK_KBAR_PICK, RK_MODE_PICK, RK_TEXT)      # 登出前確實有保留（否則「清除」是空話）
+            and (q["kbar"], q["mode"], q["text"]) == (RK_KBAR_DEFAULT, RK_MODE_DEFAULT, None))
+
+
+def rk_not_in_url(o) -> bool:
+    return all("?" not in u and "#" not in u and RK_TEXT not in u and "ui2_" not in u for u in o["urls"])
+
+
+@pytest.fixture(scope="module")
+def rk_normal(browser, tmp_path_factory):
+    proc, u = _rk_start(tmp_path_factory)
+    try:
+        yield {"desktop": observe_return(browser, u, DESKTOP), "mobile": observe_return(browser, u, MOBILE)}
+    finally:
+        proc.kill()
+
+
+@pytest.mark.parametrize("vp", ["desktop", "mobile"])
+def test_r7_return_keep_survives_leave_and_return(rk_normal, vp):
+    o = rk_normal[vp]
+    assert rk_keeps_after_return(o), o["back"]
+    assert o["errs"] == []
+
+
+@pytest.mark.parametrize("vp", ["desktop", "mobile"])
+def test_r7_return_keep_reload_returns_defaults(rk_normal, vp):
+    assert rk_reload_returns_defaults(rk_normal[vp]), rk_normal[vp]["reload"]
+
+
+@pytest.mark.parametrize("vp", ["desktop", "mobile"])
+def test_r7_return_keep_cleared_by_logout(rk_normal, vp):
+    assert rk_logout_clears(rk_normal[vp]), (rk_normal[vp]["pre_logout"], rk_normal[vp]["post_logout"])
+
+
+@pytest.mark.parametrize("vp", ["desktop", "mobile"])
+def test_r7_return_keep_never_in_url(rk_normal, vp):
+    assert rk_not_in_url(rk_normal[vp]), rk_normal[vp]["urls"]
+
+
+# ── 負控：破壞後同一判準必須失敗（防判準空轉）──
+@pytest.mark.parametrize("mode,criterion", [
+    ("drop_each_run", rk_keeps_after_return),
+    ("persist_reload", rk_reload_returns_defaults),
+    ("logout_no_clear", rk_logout_clears),
+    ("leak_url", rk_not_in_url),
+], ids=["drop_each_run", "persist_reload", "logout_no_clear", "leak_url"])
+def test_r7_return_keep_negative_controls_bite(browser, tmp_path_factory, mode, criterion):
+    proc, u = _rk_start(tmp_path_factory, mode)
+    try:
+        o = observe_return(browser, u, DESKTOP)
+    finally:
+        proc.kill()
+    assert not criterion(o), f"負控 {mode} 沒有讓 {criterion.__name__} 失敗＝判準空轉"
