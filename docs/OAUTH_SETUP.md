@@ -120,6 +120,7 @@ oauth_silent_reauth = false
   - ⚠️ 舊版頁籤（凍結）：📁 組合管理把逾時顯示成紅色 `st.error`、股利站顯示黃色警告（NOT VERIFIED 逐檔；`B1-FU-1`／`B2-FU-2`）。
 - **記號仍可能對不上的情況**：日後若新增「寫 `?sheet=` 但寫完不重跑、也沒呼叫 `sync_silent_marker()`」的入口，換完 Sheet 立刻重新整理就會對不上一次（藍色提示、Sheet 留在網址、按一次登入即可）。新增 Sheet 入口須呼叫 `sync_silent_marker`。
 - **`?sheet=` 的網址信任模型是既有的**（app.py：開新 session 時把網址上的 `?sheet=` 還原成「目前選的 Sheet」，未登入也會；登入時跟著 state 回綁）。任何人都能寄帶 `?sheet=<某本>` 的連結 —— 那一本仍要你自己的 Google 帳號有權限才讀得到；追蹤見 BACKLOG `B2-FU-3`。
+- **觀察清單那一半**：讀觀察清單的瞬間剛好逾時，會記成「觀察清單讀不到」（持股本身不受影響），與其他讀取失敗同一個說法；機率極低（要剛好落在兩次讀取之間），不另外處理。
 - **瀏覽器同時登入多個 Google 帳號**：Google 可能回 `account_selection_required`／`interaction_required` → 藍色提示，按一次登入鈕選帳號即可（不會迴圈）。
 - **Streamlit Cloud 的 iframe**：script 只會在「最上層頁面與 app 同源」時動最上層頁面；跨來源時什麼都不做（不會把 iframe 自己導去 Google → 白畫面），網址原封不動，下一次重新整理會再試一次。⚠️ **未在 Streamlit Cloud 實測**。
 - **登出只管得到這個分頁現在的網址**：其他還開著的分頁、或按「上一頁」回到帶記號的舊網址，在你的 Google 仍登入時會再靜默登入一次——但只會登回同一個帳號、同一本 Sheet。要徹底登出請一併登出 Google 或關掉那些分頁。
