@@ -1030,7 +1030,7 @@ tab_stock.py / tab_macro.py / stock_sections/* / stock_grp_sections/*  (module-l
 **設計理念**：
 - `_QE_MAP`（季度標籤映射）由原 closure scope 提至 `macro_helpers.py` 模組級私有常數，方便 unit test 直接驗證 Q1-Q4 對應。
 - `rp_scalar` 的 `proxy_date` 改為**顯式參數**（原 closure capture `_proxy_rp`）— 純函式化的關鍵，移除對 `st.session_state.cl_ts` 的隱式依賴；單元測試可傳任意日期字串驗證行為。
-- 命名去 underscore prefix（`_rp_ts` → `rp_ts` 等）改為 public API，與 `calc_traffic_light` 同一模組並列。
+- `rp_ts`／`rp_entry`／`rp_scalar` 為 public API（無 underscore prefix），與 `calc_traffic_light` 同一模組並列。
 - `rp_ts` 內 pandas import 改為 macro_helpers.py 頂部 `import pandas as pd`（與既有 `calc_traffic_light` 的 duck-typing 風格不同 — 因為 `rp_ts` 必須用 `pd.to_datetime` / `pd.Timestamp` / `pd.isna` API）。
 
 **呼叫端**：`src/services/macro_registry_patch.py`、`src/ui/tabs/macro/section_mid.py`；`proxy_date` 由呼叫端（`_proxy_rp`）顯式傳入 `rp_scalar`，不再隱式讀 `st.session_state.cl_ts`。
