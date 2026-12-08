@@ -188,6 +188,56 @@ def test_superseded_documents_carry_banner_pointing_to_dec128_and_active_contrac
     assert "仍有效" in line or "整份為 HISTORICAL" in line, rel         # 部分取代必須講清楚「其餘仍有效」（或整份歷史）
 
 
+TOP_FIVE_DOC = "docs/vnext/NEWUI2_TOP_FIVE_APPROVED_VISUAL_AND_SAFETY_GATE_2026-11-07.md"
+# 非放行語句（逐字；原 R6 守衛承接）：刪任一句必紅
+TOP_FIVE_NO_RELEASE_PHRASES = (
+    "**不是**施工授權",
+    "**不是**任何 Gate 的通過",
+    "不授權正式 OAuth／Sheet、資料來源、公式、Risk Cap、System Action 或 OneBrain runtime",
+    "不得宣稱完成真機／無障礙全面驗收",
+    "未實測則標 NOT VERIFIED",
+)
+
+
+def _top_five_missing_no_release(t: str) -> list:
+    return [ph for ph in TOP_FIVE_NO_RELEASE_PHRASES if ph not in t]
+
+
+def _top_five_violations(t: str) -> list:
+    bad = []
+    if "R6 目標差額註記" in t or "~~" in t or BANNER in t:
+        bad.append("superseded-layer")
+    if "第一批只做獨立 Preview View" in t:
+        bad.append("stale-first-batch-limit")
+    if "Dark-only、Mobile-first，" in t or "桌機不留左 rail" in t:
+        bad.append("old-layout-as-current")
+    for must in ("NEWUI2_CURRENT_TARGET_R7_2026-12-07.md", "不做臨時過渡導航", "p2_nav_margin_160", "≥160px",
+                 "NOT VERIFIED", "只在使用者主動點擊", "Streamlit rerun 不得自動對外探測", "fail-closed",
+                 "GitHub code/CI PASS ≠ Cloud runtime NAS/APIs PASS", "DEC-177", "A 首屏＋B 展開明細", "⛔ 新增 `fetched_at`／`published_at` 欄位", "`SHOWN_FOLDS`", "## 7. 2026-11-16 裁示", "### 7.2", "### 7.3", "DEC-177 與 R7 衝突時以 R7 為準（依 AC §13.1 第 6 列）"):
+        if must not in t:
+            bad.append("missing:" + must)
+    rank = next((ln for ln in t.split("\n") if ln.startswith("- **位階**")), "")
+    if not rank or rank.find("NEWUI2_CURRENT_TARGET_R7") > rank.find("DEC-177"):
+        bad.append("rank-r7-below-dec177")
+    return bad
+
+
+def test_top_five_gate_is_current_and_keeps_safety_obligations():
+    t = _read(TOP_FIVE_DOC)
+    assert _top_five_violations(t) == []
+    assert _top_five_missing_no_release(t) == []
+    for ph in TOP_FIVE_NO_RELEASE_PHRASES:
+        assert _top_five_missing_no_release(t.replace(ph, "")) == [ph], ph
+    assert "superseded-layer" in _top_five_violations(t + "\n~~舊~~")
+    assert "old-layout-as-current" in _top_five_violations(t + "\n桌機不留左 rail")
+    assert any(v.startswith("missing:") for v in _top_five_violations(t.replace("≥160px", "")))
+    assert any(v.startswith("missing:") for v in _top_five_violations(t.replace("DEC-177", "")))
+    assert "stale-first-batch-limit" in _top_five_violations(t + "\n第一批只做獨立 Preview View、正確導航")
+    assert any(v.startswith("missing:") for v in _top_five_violations(t.replace("只在使用者主動點擊", "")))
+    assert "rank-r7-below-dec177" in _top_five_violations(t.replace("- **位階**：", "- **位階**：DEC-177 ", 1))
+    assert any(v.startswith("missing:") for v in _top_five_violations(t.replace("依 AC §13.1 第 6 列", "")))
+
+
 # R18：MIGRATION_CUTOVER 已全文取代為現行契約（無「部分取代」橫幅）；改守其核心義務（原橫幅守衛不得單純刪除而不補）
 MIGRATION_DOC = "docs/vnext/NEWUI2_MIGRATION_CUTOVER_CONTRACT_2026-11-02.md"
 # 原 R6 守衛釘住的「不放行任何 Gate」義務，由現行文件第 8 行三句承接（逐字）

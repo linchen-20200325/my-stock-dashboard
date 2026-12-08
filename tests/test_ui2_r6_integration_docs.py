@@ -45,7 +45,6 @@ def test_annotated_docs_carry_r6_marker_and_keep_original():
         "PRESENTATION_CONTRACT_vNext_2026-10-29.md": "R6 位置取代註記",
         "FINAL_UI_CONTRACT_FREEZE_2026-11-02.md": "R6 錨點註記",
         "NEWUI2_MOBILE_DRAWER_NAV_CONTRACT_2026-11-04.md": "R6 錨點註記",
-        "NEWUI2_TOP_FIVE_APPROVED_VISUAL_AND_SAFETY_GATE_2026-11-07.md": "R6 目標差額註記",
     }
     for n, m in marked.items():
         t = _t(n)
