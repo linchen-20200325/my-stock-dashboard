@@ -50,7 +50,7 @@
 
 依序自問，不得從最高模型往下降：這是機械性工作嗎（Rule 1）？目前預設配置（18.1）能安全完成嗎？若不能，Sonnet + Medium 是否足夠？是否真的存在必須 Opus 才能處理的高風險推理？是否真的達到 Fable 等級？
 
-成本由低到高的升級順序：Haiku → Sonnet + Medium → Opus + Medium → Opus + High → Fable／更高；只有前一級無法安全完成時才往下一級，不得為了「比較保險」無理由使用更高模型。
+成本由低到高的升級順序：Haiku + Low → Haiku + Medium → Sonnet + Medium → Opus + Medium → Opus + High → Fable／更高；只有前一級無法安全完成時才往下一級，不得為了「比較保險」無理由使用更高模型。
 
 ### Rule 9｜工作途中只有「性質改變」才重判
 
