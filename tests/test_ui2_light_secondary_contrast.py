@@ -128,3 +128,108 @@ def test_contrast_guard_has_teeth_independent_of_the_equality_check():
     mutated = base.replace(light, light.replace("--ui2-bg:", "--ui2-bgx:", 1), 1)     # 底色變數消失／改名也不得假綠
     assert _violations(mutated) != []
     assert _violations(C.CSS, backdrops=("#F5F7FA", "#6B7F99")) != []                 # 顯式傳入亦可驗
+
+
+# ── LIGHT-EMPTY-SLOT-CONTRAST：空槽（`.ui2-primary-slot`，持有頁）半透明灰底上的文字對比 ──────────────────────
+# 空槽底色是 rgba(128,128,128,a)，實際底色＝它與底層（頁面／面板／導覽列變數）的 alpha 合成。
+# 規則值（rgba、opacity）與底層色全部自 css.py 實讀、不寫死；對比以 WCAG 2.x 公式現算（實值寫進斷言訊息）。
+# 實渲染量測（Playwright，Streamlit 1.56.0／1.59.2、390／1440 視窗、明亮模式）：空槽內文字最低 5.806:1，見 PR 描述；本守衛不寫死該值。
+SLOT_SEL = ".ui2-primary-slot"
+SLOT_TEXT_OPACITY_SELS = (".ui2-primary-slot__reason", ".ui2-primary-slot__spec")   # 空槽內帶 opacity 的說明文字
+SLOT_FG_VARS = ("--ui2-fg", "--ui2-fg2")                                            # 空槽內文字色：預設前景與次要文字色（最壞情形）
+
+
+def _rule_body(css: str, selector: str) -> str:
+    """回傳『選擇器恰為 `selector` 的單一規則』的宣告區；找不到回空字串（呼叫端須視為紅）。"""
+    m = re.search(r"(?m)^" + re.escape(selector) + r"\{([^}]*)\}", css)
+    return m.group(1) if m else ""
+
+
+def _set_rule_body(css: str, selector: str, body: str) -> str:
+    """只改『選擇器恰為 `selector` 的那一條規則』的宣告區（突變用；不會誤改別條相同宣告的規則）。"""
+    return re.sub(r"(?m)^(" + re.escape(selector) + r"\{)[^}]*(\})", lambda m: m[1] + body + m[2], css, count=1)
+
+
+def _slot_bg_rgba(css: str):
+    m = re.search(r"background:rgba\((\d+),\s*(\d+),\s*(\d+),\s*([0-9.]+)\)", _rule_body(css, SLOT_SEL))
+    return (int(m[1]), int(m[2]), int(m[3]), float(m[4])) if m else None
+
+
+def _rule_opacity(css: str, selector: str):
+    m = re.search(r"opacity:([0-9.]+)", _rule_body(css, selector))
+    return float(m[1]) if m else None
+
+
+def _hex_rgb(h: str):
+    h = h.strip().lstrip("#")
+    return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
+
+
+def _blend(top, alpha: float, bottom):
+    return tuple(t * alpha + b * (1 - alpha) for t, b in zip(top, bottom))
+
+
+def _lum_rgb(rgb) -> float:
+    lin = [(c / 255) / 12.92 if (c / 255) <= 0.03928 else (((c / 255) + 0.055) / 1.055) ** 2.4 for c in rgb]
+    return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
+
+
+def _ratio_rgb(a, b) -> float:
+    hi, lo = sorted((_lum_rgb(a), _lum_rgb(b)), reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def _slot_violations(css: str) -> list:
+    bad = []
+    light = _vars(_light_block(css))
+    slot = _slot_bg_rgba(css)
+    if slot is None:
+        return ["slot-bg-rule-missing"]
+    ops = {s: _rule_opacity(css, s) for s in SLOT_TEXT_OPACITY_SELS}
+    bad += [f"slot-opacity-missing:{s}" for s, o in ops.items() if o is None]
+    for v in BACKDROP_VARS + SLOT_FG_VARS:
+        if not re.fullmatch(r"#[0-9A-Fa-f]{6}", light.get(v, "").strip()):
+            return bad + [f"var-missing-or-not-hex6:{v}"]
+    for bv in BACKDROP_VARS:
+        under = _hex_rgb(light[bv])
+        comp = _blend(slot[:3], slot[3], under)                                       # 空槽灰底疊在底層上
+        for fv in SLOT_FG_VARS:
+            fg = _hex_rgb(light[fv])
+            # 說明文字（reason／spec）實際用預設前景 + opacity（實渲染 fg×.75／×.8）；次要文字色 fg2 則以不透明、最壞情形檢查
+            cases = [(f"{fv}", 1.0)] + ([(f"{fv}*{s}", o) for s, o in ops.items() if o is not None] if fv == "--ui2-fg" else [])
+            for label, op in cases:
+                r = _ratio_rgb(_blend(fg, op, comp), comp)
+                if r < MIN_RATIO:
+                    bad.append(f"slot-contrast:{label} on slot/{bv}={r:.3f}")
+    return bad
+
+
+def test_empty_slot_text_meets_wcag_aa_on_composited_slot_background():
+    got = _slot_violations(C.CSS)
+    assert got == [], got
+    light = _vars(_light_block(C.CSS))
+    slot = _slot_bg_rgba(C.CSS)
+    for bv in BACKDROP_VARS:
+        comp = _blend(slot[:3], slot[3], _hex_rgb(light[bv]))
+        for fv in SLOT_FG_VARS:
+            r = _ratio_rgb(_hex_rgb(light[fv]), comp)
+            assert r >= MIN_RATIO, f"{fv} on slot/{bv} (composited {tuple(round(x, 1) for x in comp)}): {r:.3f}:1 < {MIN_RATIO}"
+
+
+def test_empty_slot_guard_negative_controls_each_mutation_turns_red():
+    base = C.CSS
+    body = _rule_body(base, SLOT_SEL)
+    m = re.search(r"background:rgba\(\d+,\s*\d+,\s*\d+,\s*[0-9.]+\)", body)
+    assert m, "空槽底色規則不存在（守衛前提）"
+    cur_alpha = _slot_bg_rgba(base)[3]
+    for alpha in (0.5, 0.9):                                                          # 底色 alpha 調高 ⇒ 對比不足必紅
+        mutated = _set_rule_body(base, SLOT_SEL, body.replace(m.group(0), f"background:rgba(128,128,128,{alpha})", 1))
+        assert mutated != base and alpha > cur_alpha
+        assert any(x.startswith("slot-contrast:") for x in _slot_violations(mutated)), alpha
+    for sel in SLOT_TEXT_OPACITY_SELS:                                                # 說明文字 opacity 調低 ⇒ 必紅
+        b = _rule_body(base, sel)
+        mutated = _set_rule_body(base, sel, re.sub(r"opacity:[0-9.]+", "opacity:.3", b, count=1))
+        assert mutated != base
+        assert any(x.startswith(f"slot-contrast:") and "*" in x for x in _slot_violations(mutated)), sel
+    assert _slot_violations(_set_rule_body(base, SLOT_SEL, body.replace("background:", "outline-color:", 1))) == ["slot-bg-rule-missing"]   # 規則消失不得假綠
+    assert any(x.startswith("slot-opacity-missing") for x in _slot_violations(_set_rule_body(base, SLOT_TEXT_OPACITY_SELS[0], "font-size:.8rem")))
