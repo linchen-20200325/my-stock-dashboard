@@ -558,11 +558,17 @@ def _tracked_md_files() -> tuple:
     return tuple(only_tracked(_ROOT, _scan_candidates(), min_tracked=REPO_MIN_TRACKED, min_kept=15))
 
 
+_CORPUS_READ: set = set()   # 語料函式「實際讀入」的相對路徑（每次呼叫重設）
+
+
 @functools.lru_cache(maxsize=1)
 def _tracked_md_lines() -> tuple[str, ...]:
     out: list[str] = []
     #: SEC-r26 結構守衛要求語料函式自己經過 `only_tracked` 並帶規模下限（索引讀空／過小 ⇒ 失敗，不空轉）。
+    #: 實際讀入的檔案另記進 `_CORPUS_READ`，由 `test_corpus_actually_reads_exactly_the_scan_set` 與 `_scan_gap` 對帳。
+    _CORPUS_READ.clear()
     for p in only_tracked(_ROOT, _scan_candidates(), min_tracked=REPO_MIN_TRACKED, min_kept=15):
+        _CORPUS_READ.add(p.relative_to(_ROOT).as_posix())
         out.extend(p.read_text(encoding="utf-8", errors="replace").split("\n\n"))
     return tuple(out)
 
@@ -605,6 +611,29 @@ def test_scan_gap_negative_controls():
     assert _scan_gap(rel - {noncore[0]}, allmd, {noncore[0]: "x"}) == []
     assert _scan_gap(rel | {"extra.md"}, allmd, {}) == []
     assert _scan_gap({"a.md"}, {"a.md", "b.md"}, {}) == ["b.md"]
+
+
+def test_corpus_actually_reads_exactly_the_scan_set():
+    """餵進 mask-drift 的語料「實際讀入」的檔案集合 ≡ 追蹤 md 全集 − 明列排除（與 `_scan_gap` 同一把尺）。"""
+    _tracked_md_lines()
+    assert _CORPUS_READ and not _scan_gap(_CORPUS_READ, _tracked_md_all(), _SCAN_EXCLUDED), \
+        _scan_gap(_CORPUS_READ, _tracked_md_all(), _SCAN_EXCLUDED)
+
+
+def test_corpus_reading_one_file_fewer_goes_red(monkeypatch):
+    """負控（突變）：語料函式少讀任一非核心檔 ⇒ 對帳必紅；對每個非核心檔逐一驗。"""
+    allmd = _tracked_md_all()
+    full = _scan_candidates()
+    noncore = [p for p in full if p.relative_to(_ROOT).as_posix() not in _REQUIRED_SCAN_FILES]
+    assert len(noncore) >= 10
+    raw = getattr(_tracked_md_lines, "__wrapped__", _tracked_md_lines)
+    for victim in noncore[:: max(1, len(noncore) // 12)] + [noncore[-1]]:        # 抽樣 12+ 檔（全 235 檔逐一太慢）
+        monkeypatch.setattr(sys.modules[__name__], "_scan_candidates", lambda v=victim: [p for p in full if p != v])
+        raw()
+        assert _scan_gap(_CORPUS_READ, allmd, _SCAN_EXCLUDED) == [victim.relative_to(_ROOT).as_posix()], victim
+    monkeypatch.undo()
+    raw()                                                                            # 還原後必綠，且重設全域狀態
+    assert not _scan_gap(_CORPUS_READ, allmd, _SCAN_EXCLUDED)
 
 
 def test_tracked_markdown_paragraphs_unchanged_vs_e23ff2f():
