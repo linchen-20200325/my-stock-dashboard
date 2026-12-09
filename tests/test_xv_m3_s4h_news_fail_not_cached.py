@@ -1,13 +1,13 @@
-"""XV-M3-S4h（40·§1.A-3／§40·§1）：`fetch_macro_news`／`fetch_stock_news`（TTL_30MIN）抓取失敗不入快取＋退避；
-全源失敗 [] 不得讓新聞桶燈號顯示綠（consumer 改寫 None → 既有「未取得」灰燈路徑）。
+"""XV-M3-S4h（40·§1.A-3）：`fetch_macro_news`／`fetch_stock_news`（TTL_30MIN，L1 共用）抓取失敗不入快取＋退避。
 
 失敗＝任一源例外／（macro）proxy 無回應且直連無 entries／（stock）三路徑皆無回應內容且無 item／feedparser 缺；
-「源回內容但 0 item」＝確定性（照舊快取）。回傳 list 值形狀不變。部分失敗亦不快取（值照回）。
+「源回內容但 0 item」＝確定性（照舊快取）。回傳 list 值形狀不變。macro：任一源失敗（含部分）不快取、值照回；
+個股：僅「全源失敗（無任何 item）」不快取，部分失敗照常快取（O1 成本建議 (a)）。`.last_call_failed()`（冷卻命中亦真）供呼叫端分辨。
 5 則截斷／≥1 黃≥2 紅／is_systemic 語意不動（產品語意，NV）。
+本片**不**動舊 UI（DEC-019）：「全失敗仍寫 [] 致新聞桶燈綠」屬舊 UI consumer，列 DEC-019 例外待 GPT／客戶裁示。
 """
 from __future__ import annotations
 
-import pathlib
 import types
 
 import feedparser
@@ -76,47 +76,6 @@ OK = lambda u: _rss(["台股 崩盤 風險", "一般新聞 A", "一般新聞 B"]
 EMPTY_CONTENT = lambda u: _rss([])                                    # noqa: E731  回內容但 0 item
 DEAD = lambda u: None                                                 # noqa: E731
 BOOM = lambda u: RuntimeError("down")                                 # noqa: E731
-
-
-# ───────────── 舊批次「還原體」接鏈（z33／z34／z36 各 sha 釘住 section_news_ai 基底）─────────────
-S4H_NEWS_PAIRS = (
-    ("""def _news_fetch_failed(_fn) -> bool:
-    \"\"\"XV-M3-S4h:`fetch_macro_news` 本執行緒最近一次是否抓取失敗;取不到旗標(測試替身無此屬性)→ False(維持修前行為)。\"\"\"
-    try:
-        return bool(getattr(_fn, 'last_call_failed')())
-    except Exception:
-        return False
-
-
-def render_section_news_ai(""", "def render_section_news_ai("),
-    ("""                # XV-M3-S4h(§40·§1):全源抓取失敗(無任何 item)→ 不寫 []（會被燈號計成 0 則＝綠）,
-                # 改走既有「未取得」路徑（None→灰燈）;確定 0 item／部分成功仍照舊寫入
-                st.session_state['_macro_news_items'] = (
-                    None if (not _scanned and _news_fetch_failed(_fetch_macro_news)) else _scanned)
-""", """                st.session_state['_macro_news_items'] = _scanned
-"""),
-    ("""                # XV-M3-S4h:全源失敗(無 item)→ None（走既有未取得路徑，不計成 0 則綠燈）
-                st.session_state['_macro_news_items'] = (
-                    None if (not _v_news and _news_fetch_failed(_fetch_macro_news)) else _v_news)
-""", """                st.session_state['_macro_news_items'] = _v_news
-"""),
-)
-
-_S4H_FILE = "src/ui/tabs/macro/section_news_ai.py"
-
-
-def s4h_revert_for(file_path, code: str) -> str:
-    """給模組 `__file__`／repo 相對路徑與原始碼，換回 S4h 之前的寫法（非本檔或已換回則原樣；只套一次）。"""
-    p = pathlib.Path(file_path)
-    rel = (p.resolve().relative_to(pathlib.Path(__file__).resolve().parents[1]) if p.is_absolute() else p).as_posix()
-    if rel != _S4H_FILE:
-        return code
-    if all(code.count(new) == 0 for new, _old in S4H_NEWS_PAIRS):
-        return code
-    for new, old in S4H_NEWS_PAIRS:
-        assert code.count(new) == 1, f"S4h 還原錨點漂移：{new[:80]!r}"
-        code = code.replace(new, old)
-    return code
 
 
 # ───────────── macro ─────────────
@@ -209,15 +168,41 @@ def test_stock_exception_not_cached(monkeypatch):
     assert len(NF.fetch_stock_news("2317", "鴻海", 5)) > 0
 
 
-def test_stock_partial_failure_not_cached(monkeypatch):
+def test_stock_partial_failure_still_cached_cost_control(monkeypatch):
+    """O1 成本建議 (a)：個股新聞僅「全源失敗」才不快取；部分失敗（已有 item）照常快取，不阻塞 tab_stock 渲染。"""
     def plan(u):
         return OK(u) if "hl=zh-TW" in u else None
     net = _use(monkeypatch, plan)
     a = NF.fetch_stock_news("2454", "聯發科", 25)
-    assert len(a) > 0 and NF.fetch_stock_news.last_call_failed() is True
+    assert len(a) > 0
     n1 = net.calls
     NF.fetch_stock_news("2454", "聯發科", 25)
-    assert net.calls > n1
+    assert net.calls == n1
+
+
+def test_stock_cooldown_hit_sets_failed_flag(monkeypatch):
+    """O1 SHOULD：冷卻命中（不重抓）時 last_call_failed 仍須為真；中間插入另一檔成功把旗標洗成假，再打失敗檔。"""
+    monkeypatch.setattr(NF._stock_news_fail_cooldown, "seconds", 180.0)
+    net = _use(monkeypatch, DEAD)
+    assert NF.fetch_stock_news("9901", "甲", 5) == [] and NF.fetch_stock_news.last_call_failed() is True
+    net.plan = OK
+    assert len(NF.fetch_stock_news("9902", "乙", 5)) > 0 and NF.fetch_stock_news.last_call_failed() is False
+    net.plan = DEAD
+    n1 = net.calls
+    assert NF.fetch_stock_news("9901", "甲", 5) == [] and net.calls == n1       # 冷卻命中，不重抓
+    assert NF.fetch_stock_news.last_call_failed() is True                         # 旗標仍真
+
+
+def test_macro_cooldown_hit_sets_failed_flag_after_interleaved_success(monkeypatch):
+    monkeypatch.setattr(NF._macro_news_fail_cooldown, "seconds", 180.0)
+    net = _use(monkeypatch, DEAD)
+    NF.fetch_macro_news(5)
+    net.plan = OK
+    assert len(NF.fetch_macro_news(7)) > 0 and NF.fetch_macro_news.last_call_failed() is False   # 另一鍵成功洗旗標
+    net.plan = DEAD
+    n1 = net.calls
+    assert NF.fetch_macro_news(5) == [] and net.calls == n1
+    assert NF.fetch_macro_news.last_call_failed() is True
 
 
 def test_stock_success_and_zero_item_cached_control(monkeypatch):
@@ -253,44 +238,3 @@ def test_stock_real_wrapper_success_bumps_generation_race_guard(monkeypatch):
     monkeypatch.setattr(NF, "_fetch_stock_news_body", fake)
     assert NF.fetch_stock_news("R1", "n", 5, "") == []
     assert NF.fetch_stock_news("R1", "n", 5, "") == ["ok"] and st["n"] == 3
-
-
-# ───────────── consumer（燈號不得因全失敗變綠）─────────────
-def test_light_none_is_not_green_but_empty_list_is_green_current_semantics():
-    """行為式：既有燈號路徑——None（未取得）→ 灰；[]（確定 0 item）→ 綠（現行產品語意，NV 交 GPT）。"""
-    from src.compute.macro import compute_five_bucket_summary
-    assert compute_five_bucket_summary(news_items=None)["news"]["level"] != "green"
-    assert compute_five_bucket_summary(news_items=[])["news"]["level"] == "green"
-
-
-def _consumer_value(monkeypatch, plan, which):
-    """走真 fetch_macro_news＋section 的寫入表達式（以原始碼表達式等價執行）。"""
-    _use(monkeypatch, plan)
-    items = NF.fetch_macro_news(5)
-    return None if (not items and NF.fetch_macro_news.last_call_failed()) else items
-
-
-def test_consumer_all_fail_light_is_gray_not_green(monkeypatch):
-    from src.compute.macro import compute_five_bucket_summary
-    v = _consumer_value(monkeypatch, DEAD, "scan")
-    assert v is None and compute_five_bucket_summary(news_items=v)["news"]["level"] != "green"
-
-
-def test_consumer_partial_failure_light_still_counts_items(monkeypatch):
-    from src.compute.macro import compute_five_bucket_summary
-    v = _consumer_value(monkeypatch, lambda u: OK(u) if "cna.com.tw" in u else None, "scan")
-    assert v and compute_five_bucket_summary(news_items=v)["news"]["level"] in ("yellow", "red", "green")
-
-
-def test_news_fetch_failed_helper_tolerates_plain_stub():
-    from src.ui.tabs.macro.section_news_ai import _news_fetch_failed
-    assert _news_fetch_failed(lambda n: []) is False                       # 無旗標替身 → 維持修前
-    f = lambda n: []                                                       # noqa: E731
-    f.last_call_failed = lambda: True
-    assert _news_fetch_failed(f) is True
-
-
-def test_section_source_uses_last_call_failed_at_both_write_points():
-    sec = (pathlib.Path(__file__).resolve().parents[1] / "src/ui/tabs/macro/section_news_ai.py").read_text(encoding="utf-8")
-    assert sec.count("_news_fetch_failed(_fetch_macro_news)") == 2
-    assert "st.success(f'✅ 已掃描 {len(_scanned)} 則新聞（上方燈號已更新）')" in sec   # 文案不動（Copy Gate）

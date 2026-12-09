@@ -754,10 +754,6 @@ def z34_revert(key: str, code: str) -> str:
     與 'news'（投信／自營未觀測不送）—— 還原體一併換回本批那幾行（仍逐字等於基底 76cac7cb，`_Z34_BASE_SHA` 不改；
     同 Z33 串接 Z34 慣例）。現行行為由 tests/test_batch_z36.py 斷言。⛔ 不動 `Z34_REVERT_PAIRS` 本身。
     """
-    # 📌 XV-M3-S4h（有意識的接鏈，⛔ 不是漏改）：`section_news_ai` 兩處 `_macro_news_items` 寫入點＋`_news_fetch_failed`
-    #   ⇒ 先換回 S4h 之前的寫法（`tests/test_xv_m3_s4h_news_fail_not_cached.py::S4H_NEWS_PAIRS`；`_Z34_BASE_SHA` 不改）。
-    from tests.test_xv_m3_s4h_news_fail_not_cached import s4h_revert_for
-    code = s4h_revert_for(_Z34_FILES[key][0], code)
     from tests.test_batch_z36 import z36_pairs_for
     # 📌 批 Z56（有意識的變更，⛔ 不是漏改）：Z56 改了 'qa'（`run_agent` 加 opt-in `stop_on_invalid_number`）
     #   ⇒ 先換回 Z56 之前的寫法（`tests/test_batch_z56.py::Z56_REVERT_PAIRS`；`_Z34_BASE_SHA` 不改）。

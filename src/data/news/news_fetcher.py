@@ -240,8 +240,8 @@ def fetch_stock_news(stock_id: str, stock_name: str = "", n: int = 5,
                      recency: str = "", _diag=None) -> list:
     """個股新聞(public wrapper,XV-M3-S4h;簽章與回傳 list 不變)。
 
-    任一源抓取失敗(例外／NAS／Squid 皆無回應內容且直連無 item／feedparser 缺)→ 結果**不入** st.cache_data
-    (原凍結 TTL_30MIN),冷卻 `FAIL_COOLDOWN_SEC` 秒內同鍵回同一份(此時 `_diag` 不會被填,同快取命中既有行為);
+    **全源**抓取失敗(各源例外／NAS／Squid 皆無回應內容且直連無 item／feedparser 缺;無任何 item)→ 結果**不入** st.cache_data
+    (原凍結 TTL_30MIN);部分失敗(已有 item)照常快取。冷卻 `FAIL_COOLDOWN_SEC` 秒內同鍵回同一份(此時 `_diag` 不會被填,同快取命中既有行為);
     各源 200 但 0 item＝確定性,照舊快取。`.last_call_failed()`、`.clear()` 同 `fetch_macro_news`。
     """
     return _news_cooldown_call(_stock_news_fail_cooldown, ('stock', stock_id, stock_name, n, recency), 'stock',
@@ -351,8 +351,10 @@ def _fetch_stock_news_body(stock_id: str, stock_name: str = "", n: int = 5,
             break
     _out.sort(key=lambda _x: _x.get('_ts', 0.0), reverse=True)  # 新→舊
     _res_stock = _out[:n]
-    if _src_failed:
-        raise _CachedFailure(_res_stock)   # XV-M3-S4h:任一源失敗 → 值照回、不入快取
+    if _src_failed and not _res_stock:
+        # XV-M3-S4h:僅「全源失敗(無任何 item)」才不入快取;部分失敗(已有 item)照常快取
+        # (降低 tab_stock 渲染期間重抓阻塞;O1 成本建議 (a))。值 [] 同修前。
+        raise _CachedFailure(_res_stock)
     return _res_stock
 
 
