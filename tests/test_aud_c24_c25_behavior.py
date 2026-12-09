@@ -101,6 +101,49 @@ def test_c24_negative_control_pre_change_module_leaves_tmp(tmp_path, monkeypatch
     assert (tmp_path / "macro_state.json.tmp").exists(), "修前版沒有留下 .tmp＝負控失效（C24 測試不會咬）"
 
 
+# ── AUD-C24（同類）：risk_cap_apply._restore_file 的 .tmp ─────────────────────────────────────────
+def test_c24_restore_file_replace_failure_cleans_tmp_and_reraises_original(tmp_path, monkeypatch):
+    target = tmp_path / "risk_cap_state.json"
+    target.write_bytes(b'{"keep": 1}')
+    monkeypatch.setattr(os, "replace", _replace_boom(OSError("replace 壞了")))
+    with pytest.raises(OSError, match="replace 壞了"):
+        RC._restore_file(str(target), b'{"prev": 2}')
+    assert not (tmp_path / "risk_cap_state.json.tmp").exists()
+    assert target.read_bytes() == b'{"keep": 1}'
+
+
+def test_c24_restore_file_write_failure_cleans_tmp_and_cleanup_failure_never_masks(tmp_path, monkeypatch):
+    target = tmp_path / "risk_cap_state.json"
+    with pytest.raises(TypeError):
+        RC._restore_file(str(target), "不是 bytes")                 # f.write 對 str 丟 TypeError（.tmp 已建立）
+    assert not (tmp_path / "risk_cap_state.json.tmp").exists()
+    monkeypatch.setattr(os, "replace", _replace_boom(OSError("原例外")))
+
+    def _rm_boom(path, *a, **k):
+        raise PermissionError("清不掉")
+    monkeypatch.setattr(os, "remove", _rm_boom)
+    with pytest.raises(OSError, match="原例外") as ei:
+        RC._restore_file(str(target), b"x")
+    assert not isinstance(ei.value, PermissionError)
+
+
+def test_c24_restore_file_success_and_none_previous_unchanged(tmp_path):
+    target = tmp_path / "risk_cap_state.json"
+    RC._restore_file(str(target), b'{"prev": 2}')
+    assert target.read_bytes() == b'{"prev": 2}' and not (tmp_path / "risk_cap_state.json.tmp").exists()
+    RC._restore_file(str(target), None)                            # None ⇒ 原本不存在 ⇒ 刪掉
+    assert not target.exists()
+
+
+def test_c24_negative_control_pre_change_restore_file_leaves_tmp(tmp_path, monkeypatch):
+    old = _pre_change(_RC_REL)
+    target = tmp_path / "risk_cap_state.json"
+    monkeypatch.setattr(os, "replace", _replace_boom(OSError("replace 壞了")))
+    with pytest.raises(OSError):
+        old._restore_file(str(target), b"x")
+    assert (tmp_path / "risk_cap_state.json.tmp").exists(), "修前版沒有留下 .tmp＝負控失效"
+
+
 # ── AUD-C25 ───────────────────────────────────────────────────────────────────────────────────
 def _run_dual_write(mod, l1, tmp_path, monkeypatch, *, original, restore):
     """第二檔（macro_state.json）寫入丟出 `original`；還原丟出 `restore`（None＝還原成功）。回傳 (例外 or None)。"""

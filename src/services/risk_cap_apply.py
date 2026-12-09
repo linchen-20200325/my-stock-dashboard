@@ -270,9 +270,17 @@ def _restore_file(path: str, previous: bytes | None) -> None:
             os.remove(path)
         return
     _tmp = path + ".tmp"
-    with open(_tmp, "wb") as f:
-        f.write(previous)
-    os.replace(_tmp, path)
+    try:
+        with open(_tmp, "wb") as f:
+            f.write(previous)
+        os.replace(_tmp, path)
+    except BaseException:
+        # AUD-C24（同類）：還原寫入或 os.replace 失敗 ⇒ 清掉本次留下的 .tmp，原例外原樣上拋；清理失敗不蓋過原例外。
+        try:
+            os.remove(_tmp)
+        except OSError:
+            pass
+        raise
 
 
 # ══════════════════════════════════════════════════════════════════════

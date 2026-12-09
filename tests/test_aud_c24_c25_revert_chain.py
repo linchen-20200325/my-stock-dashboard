@@ -47,7 +47,19 @@ AUD_C24_C25_REVERT_PAIRS = {'src/services/macro_refresh_service.py': [('def _is_
                                          '        with open(temp_path, "w", encoding="utf-8") as f:\n'
                                          '            json.dump(state_dict, f, ensure_ascii=False, indent=4)\n'
                                          '        os.replace(temp_path, self.state_file_path)\n')],
- 'src/services/risk_cap_apply.py': [('        except Exception as _restore_exc:\n'
+ 'src/services/risk_cap_apply.py': [('    try:\n'
+                                     '        with open(_tmp, "wb") as f:\n'
+                                     '            f.write(previous)\n'
+                                     '        os.replace(_tmp, path)\n'
+                                     '    except BaseException:\n'
+                                     '        # AUD-C24（同類）：還原寫入或 os.replace 失敗 ⇒ 清掉本次留下的 .tmp，原例外原樣上拋；清理失敗不蓋過原例外。\n'
+                                     '        try:\n'
+                                     '            os.remove(_tmp)\n'
+                                     '        except OSError:\n'
+                                     '            pass\n'
+                                     '        raise\n',
+                                     '    with open(_tmp, "wb") as f:\n        f.write(previous)\n    os.replace(_tmp, path)\n'),
+                                    ('        except Exception as _restore_exc:\n'
                                      '            # 📌 AUD-C25：只有「原例外與還原失敗都是 `Exception`」才包成 `RiskCapRestoreFailed`；\n'
                                      '            #   原例外是 KeyboardInterrupt／SystemExit 等非 `Exception` 的 `BaseException` ⇒ 原樣上拋（⛔ 不包成 RuntimeError、不吞）；\n'
                                      '            #   還原途中又被 KeyboardInterrupt 打斷（非 `Exception`）⇒ 不在此攔，照常往外拋。\n'
