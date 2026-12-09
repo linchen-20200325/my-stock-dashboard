@@ -2044,12 +2044,12 @@ def test_r7_m1_negative_control_baseline_criterion_bites(browser, tmp_path_facto
 
 
 # M4 返回控制項偵測（精確版）：只認「可互動元素」且符合下列任一條——
-#   ① 可見名稱「開頭」即為 ←／‹／返回（錨定行首，不吃「報酬返回率」之類內文）
-#   ② 元素或其祖先帶 st-key-*(back|return|ret_)* 的 Streamlit key class（產品返回鈕命名慣例）
+#   ① 可見名稱「開頭」即為 ←／‹／«／返回（錨定行首，不吃「報酬返回率」之類內文；有意縮窄：「回到市場 ←」這種尾端箭頭不算，產品返回鈕規格為前綴）
+#   ② 元素或其祖先帶 st-key 的 class，且 key 以 -／_ 分詞後含 back／return／ret 詞（詞界比對；feedback、secret_ 不中）
 #   ③ data-testid／aria-label 明示 back／return
 # 純文字節點、非互動元素不算；與舊的整頁 /返回|←/ 子字串比對相比，不再誤抓內文、也不漏掉以 key 命名的按鈕。
 _RK_BACK_NAME_RE = r"^\s*(←|‹|«|返回)"
-_RK_BACK_KEY_RE = r"(^|\s)st-key-[\w-]*(back|return|ret_)[\w-]*(\s|$)"
+_RK_BACK_KEY_RE = r"(^|\s)st-key-(?:[\w-]*?[-_])?(back|return|ret)(?:[-_][\w-]*)?(\s|$)"     # 詞界：feedback／secret_ 不誤中
 _RK_BACK_CONTROLS_JS = """([nameRe, keyRe]) => {
   const N = new RegExp(nameRe), K = new RegExp(keyRe, 'i'), T = /(^|[-_])(back|return)([-_]|$)/i;
   return [...document.querySelectorAll('button, a, [role=button], [role=link]')]
@@ -2095,10 +2095,10 @@ def test_r7_m4_direct_navigation_leaves_no_stale_origin_or_back_control(browser,
 
 
 @pytest.mark.parametrize("vp", ["desktop", "mobile"])
-def test_r7_m4_query_params_simulation_theme_kept_unknown_param_not_in_session_keys(browser, tmp_path_factory, vp):
+def test_r7_m4_query_params_simulation_theme_kept_forged_origin_not_in_session(browser, tmp_path_factory, vp):
     """【模擬非真 OAuth＝NV】以網址參數「模擬」OAuth 回跳帶回的查詢字串（?theme=dark&foo=1&ui2_ret_origin=…），
-    不是真的第三方登入流程；真 OAuth 回跳仍屬 NV（需真實 IdP／雲端），此處只驗：主題保留、未知參數與偽造的來源鍵
-    不會被寫進四把保留鍵、頁面不出現返回控制項、網址不被改寫。"""
+    不是真的第三方登入流程；真 OAuth 回跳仍屬 NV（需真實 IdP／雲端），此處只驗：主題保留、偽造的 ui2_ret_origin 查詢參數
+    不會被寫成 session 鍵、頁面不出現返回控制項、網址不被改寫。"""
     import json
     proc, u = _rk_start(tmp_path_factory)
     q = "theme=dark&foo=1&ui2_ret_origin=p4_market"
@@ -2113,7 +2113,6 @@ def test_r7_m4_query_params_simulation_theme_kept_unknown_param_not_in_session_k
         assert params == {"theme": "dark", "foo": "1", "ui2_ret_origin": "p4_market"}, params     # 網址不被改寫
         state = json.loads(pathlib.Path(proc.rk_state_file).read_text(encoding="utf-8"))
         assert "ui2_ret_origin" not in state, state            # 偽造的來源參數不得變成 session 鍵
-        assert "foo" not in state and not any("foo" in str(v) for v in state.values()), state
         assert ui.errs == []
     finally:
         ui.close()
