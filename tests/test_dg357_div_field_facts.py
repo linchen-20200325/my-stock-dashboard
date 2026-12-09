@@ -25,7 +25,10 @@ def _run(div_fx, rows):
 
 
 def test_case3_true_zero_is_zero_and_distinguishable(div):
-    """真 0（有現金股利欄且值為 0）→ avg 0.0、逐年明細保留 0.0；與缺值（無明細）不同。"""
+    """真 0（有現金股利欄且值為 0）→ avg 0.0、逐年明細保留 0.0；與缺值（無明細）不同。
+
+    本測只驗真 0 側；與缺值側的「可區分」須待案例 4 修復後，以其 source／yearly 對照（缺值表示法待 Gate）。
+    """
     avg, yearly, src = _run(div, [
         {"date": "2024-07-01", "CashDividend": 0.0},
         {"date": "2025-07-01", "CashDividend": 0.0}])
@@ -34,13 +37,16 @@ def test_case3_true_zero_is_zero_and_distinguishable(div):
     assert [r["cash"] for r in yearly] == [0.0, 0.0]
 
 
-@pytest.mark.xfail(strict=True, reason="DG-357-DIV-FIELD：任意數值欄冒現金；修復待金融 Gate")
+@pytest.mark.xfail(strict=True, reason="DG-357-DIV-FIELD：任意數值欄冒現金；修復待金融 Gate。缺值表示法待 Gate；missing≠0 另由 Gate 落實")
 def test_case4_no_dividend_column_must_not_be_read_as_cash(div):
-    """只有 ParValue=10、無任何股利欄 → 期望缺值（非 10、非 0）；現行取首個數值欄＝10.0。"""
+    """只有 ParValue=10、無任何股利欄 → 現行取首個數值欄＝10.0（冒現金）。
+
+    只釘「任意數值欄冒現金」本身；缺值如何表示（None／NaN／0.0 加空明細）屬 Gate，不斷言。
+    """
     avg, yearly, _src = _run(div, [
         {"date": "2024-07-01", "ParValue": 10.0},
         {"date": "2025-07-01", "ParValue": 10.0}])
-    assert avg not in (10.0, 0.0)
+    assert avg != 10.0
     assert not any(r.get("cash") == 10.0 for r in (yearly or []))
 
 
