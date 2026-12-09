@@ -181,7 +181,9 @@ class TestEndToEndReal:
         assert by["a"].state is FieldState.OK and by["b"].state is FieldState.STALE
         assert by["c"].state is JudgementState.UNDETERMINABLE
         assert [r.code for r in by["c"].reasons] == ["frequency_out_of_scope"]
-        assert by["a"].cells[0].value == 1 and "trading_day" in by["a"].cells[0].text
+        # 片B-2：單位未核 → 不外露機器碼、不冒完整數值（舊：value==1 且文字含 trading_day＝釘住機器碼外露）
+        assert by["a"].cells[0].value is None and by["a"].cells[0].text == TEXT_RISK_CAP_UNDETERMINABLE
+        assert "trading_day" not in by["a"].cells[0].text
 
     def test_axis3_no_data_is_none_not_zero(self):
         vm = build_four_axis_vm(_real_supply(freshness_items=None, today=None, calendar=None).to_plain_dict())
