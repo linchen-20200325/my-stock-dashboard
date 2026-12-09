@@ -1,6 +1,7 @@
 """DH-RS-PREP-DROPNA（§3.3：dropna 必須 log 受影響筆數）：`rs_leader_screener._prep_close` 清理筆數紀錄。
 
-只補觀測：被清掉 N>0 列才印一行（0 筆不印）；回傳 DataFrame 與修前逐格相同；大盤在逐檔路徑不重複印。
+只補觀測：批次路徑（rank_rs_leaders）結束時**一行彙總**（不逐檔）；單檔直接呼叫＝一檔的批次，印一行；0 筆不印；
+回傳 DataFrame 與修前逐格相同（含 0／負值／重複索引／tz-aware 變體）。
 """
 from __future__ import annotations
 
@@ -11,6 +12,7 @@ import pytest
 from src.compute.screener import rs_leader_screener as R
 
 _TAG = "[rs_leader_screener/_prep_close]"
+_SUM = "缺值清理彙總"
 
 
 def _frame(vals, start="2026-01-01"):
@@ -59,47 +61,115 @@ def test_no_log_series_is_silent(capsys):
     assert _lines(capsys) == []
 
 
-@pytest.mark.parametrize("vals", [[1.0, np.nan, 3.0, np.nan], [1.0, 2.0, 3.0], [np.nan, np.nan], ["a", "2", None, "4"]])
-def test_return_value_identical_to_before(vals):
-    df = _frame(vals)
-    new, old = R._prep_close(df, log_series="stock:x"), _old_prep_close(df)
-    assert (new is None) == (old is None)
-    if new is not None:
-        pd.testing.assert_frame_equal(new, old)
+def _variants():
+    base = [1.0, np.nan, 3.0, np.nan, 5.0]
+    yield "nan_mix", _frame(base)
+    yield "clean", _frame([1.0, 2.0, 3.0])
+    yield "all_nan", _frame([np.nan, np.nan])
+    yield "strings", _frame(["a", "2", None, "4"])
+    yield "zero_and_negative", _frame([0.0, -1.0, np.nan, 4.0])     # 0／負值必須原樣保留（M6：不得多丟非正 close）
+    dup = _frame([1.0, 2.0, np.nan, 4.0])
+    dup.index = pd.DatetimeIndex(["2026-01-01", "2026-01-01", "2026-01-02", "2026-01-03"])
+    yield "duplicate_index", dup
+    tz = _frame([1.0, np.nan, 3.0])
+    tz.index = tz.index.tz_localize("Asia/Taipei")
+    yield "tz_aware", tz
+    up = pd.DataFrame({"Close": [1.0, np.nan, 3.0]}, index=pd.date_range("2026-01-01", periods=3))
+    yield "capital_close_col", up
+    yield "unsorted", _frame([3.0, 2.0, np.nan, 1.0]).iloc[::-1]
 
 
-def test_per_stock_scoring_logs_stock_but_not_market_per_call(capsys):
-    n = 80
-    mkt = _frame([100.0 + i for i in range(n)])
-    mkt.iloc[3, 0] = np.nan                         # 大盤有 1 筆缺值
-    st = _frame([50.0 + i for i in range(n)])
-    st.iloc[5, 0] = np.nan
-    st.iloc[6, 0] = np.nan                          # 個股 2 筆缺值
-    R.score_rs_leader({"stock_id": "2330", "name": "x", "df": st}, mkt, lookback=60)
+@pytest.mark.parametrize("name,df", list(_variants()), ids=[n for n, _ in _variants()])
+def test_return_value_identical_to_before_all_exits(name, df):
+    old = _old_prep_close(df)
+    for kw in ({}, {"log_series": "stock:x"}, {"log_series": "stock:x", "drops": {}}):
+        new = R._prep_close(df, **kw)
+        assert (new is None) == (old is None), (name, kw)
+        if new is not None:
+            pd.testing.assert_frame_equal(new, old)
+
+
+def test_nonpositive_close_is_kept_not_dropped():
+    r = R._prep_close(_frame([0.0, -1.0, 3.0]), log_series="stock:x", drops={})
+    assert list(r["close"]) == [0.0, -1.0, 3.0]
+
+
+def _stocks(n, nan_each=True, start=0):
+    m = 80
+    out = []
+    for k in range(n):
+        d = _frame([50.0 + i for i in range(m)])
+        if nan_each:
+            d.iloc[-1, 0] = np.nan                    # 每檔 1 個尾端 NaN
+        out.append({"stock_id": str(1000 + start + k), "name": "x", "df": d})
+    return out
+
+
+def _mkt(nan=True):
+    d = _frame([100.0 + i for i in range(80)])
+    if nan:
+        d.iloc[3, 0] = np.nan
+    return d
+
+
+def test_rank_300_stocks_prints_exactly_one_summary_line(capsys):
+    R.rank_rs_leaders(_stocks(300), _mkt(), lookback=60)
     ls = _lines(capsys)
-    assert len(ls) == 1 and "stock:2330" in ls[0] and "清掉 2 筆" in ls[0], ls     # 大盤不在逐檔路徑重複印
+    assert len(ls) == 1, len(ls)                       # 修前版本印 300＋行
+    assert _SUM in ls[0] and "300 檔中 300 檔" in ls[0] and "共 300 筆" in ls[0] and "大盤 ^TWII 清 1 筆" in ls[0], ls[0]
 
 
-def test_rank_logs_market_once_not_per_stock(capsys):
-    n = 80
-    mkt = _frame([100.0 + i for i in range(n)])
-    mkt.iloc[3, 0] = np.nan
-    stocks = [{"stock_id": str(1000 + k), "name": "x", "df": _frame([50.0 + i for i in range(n)])} for k in range(5)]
-    R.rank_rs_leaders(stocks, mkt, lookback=60) if hasattr(R, "rank_rs_leaders") else None
+def test_rank_no_drops_prints_nothing(capsys):
+    R.rank_rs_leaders(_stocks(20, nan_each=False), _mkt(nan=False), lookback=60)
+    assert _lines(capsys) == []
+
+
+def test_rank_summary_counts_only_stocks_with_drops(capsys):
+    stocks = _stocks(10, nan_each=False)
+    for k in (2, 7):
+        stocks[k]["df"].iloc[-1, 0] = np.nan
+        stocks[k]["df"].iloc[-2, 0] = np.nan
+    R.rank_rs_leaders(stocks, _mkt(nan=False), lookback=60)
     ls = _lines(capsys)
-    assert len([x for x in ls if "^TWII" in x]) == 1, ls
-    assert not any("stock:" in x for x in ls)       # 個股皆無缺值 → 不印
+    assert len(ls) == 1 and "10 檔中 2 檔" in ls[0] and "共 4 筆" in ls[0] and "大盤" not in ls[0], ls
+    assert "stock:1002×2" in ls[0] and "stock:1007×2" in ls[0]
 
 
-def test_market_interval_return_logs_once(capsys):
-    mkt = _frame([100.0 + i for i in range(80)])
-    mkt.iloc[3, 0] = np.nan
-    R.market_interval_return(mkt, 60)
+def test_direct_score_rs_leader_is_one_stock_batch_prints_one_line(capsys):
+    st = _stocks(1)[0]
+    R.score_rs_leader(st, _mkt(), lookback=60)
     ls = _lines(capsys)
-    assert len(ls) == 1 and "^TWII" in ls[0]
+    assert len(ls) == 1 and "stock:1000" in ls[0] and "清掉 1 筆" in ls[0], ls     # 單檔直接呼叫：個股一行；大盤不在此印
 
 
-def test_negative_control_without_logging_call_the_log_tests_would_fail(monkeypatch, capsys):
+def test_market_interval_return_and_count_insufficient_print_nothing(capsys):
+    R.market_interval_return(_mkt(), 60)
+    R.count_insufficient(_stocks(5), _mkt(), lookback=60)
+    assert _lines(capsys) == []
+
+
+def test_rank_result_identical_with_and_without_logging(monkeypatch):
+    stocks, mkt = _stocks(30), _mkt()
+    with_log = R.rank_rs_leaders(stocks, mkt, lookback=60, beat_only=False)
+    monkeypatch.setattr(R, "_emit_drop_summary", lambda *a, **k: None)
     monkeypatch.setattr(R, "log_na_drop", lambda *a, **k: None)
-    R._prep_close(_frame([1.0, np.nan, 3.0]), log_series="stock:2330")
-    assert _lines(capsys) == []                      # 拿掉 log ⇒ 與上方「有一行」的斷言矛盾（守衛有咬合力）
+    without = R.rank_rs_leaders(stocks, mkt, lookback=60, beat_only=False)
+    assert [r.to_row() for r in with_log] == [r.to_row() for r in without]
+
+
+def test_mutation_summary_removed_means_no_line(monkeypatch, capsys):
+    """與上方「恰一行」成對：把彙總拿掉 ⇒ 0 行（證明斷言真的在守這個輸出，不是空轉）。"""
+    R.rank_rs_leaders(_stocks(5), _mkt(), lookback=60)
+    assert len(_lines(capsys)) == 1
+    monkeypatch.setattr(R, "_emit_drop_summary", lambda *a, **k: None)
+    R.rank_rs_leaders(_stocks(5), _mkt(), lookback=60)
+    assert _lines(capsys) == []
+
+
+def test_summary_helper_top_n_and_silence(capsys):
+    from shared.na_drop_log import log_na_drop_summary
+    log_na_drop_summary(tag="t", n_series=3, dropped_by_series={})
+    assert capsys.readouterr().out == ""
+    log_na_drop_summary(tag="t", n_series=9, dropped_by_series={f"s{i}": i + 1 for i in range(8)}, top_n=3)
+    out = capsys.readouterr().out.strip().splitlines()
+    assert len(out) == 1 and "9 檔中 8 檔" in out[0] and "共 36 筆" in out[0] and "s7×8、s6×7、s5×6 …" in out[0], out
