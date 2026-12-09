@@ -148,7 +148,7 @@ jobs:
       - name: Run New UI2 browser lane
         run: |
           mkdir -p ui2_browser_out
-          pytest -v -m ui2_browser -rs --tb=short --junitxml=ui2_browser_out/junit.xml tests/test_ui2_drawer_browser.py tests/test_ui2_batch2.py
+          pytest -v -m ui2_browser -rs --tb=short --junitxml=ui2_browser_out/junit.xml tests/test_ui2_drawer_browser.py tests/test_ui2_batch2.py tests/test_ui2_touch_target_browser.py
 
       - name: Enforce no-skip and minimum test count
         if: always()
