@@ -2105,6 +2105,13 @@ def _go_page(pg, label: str, pid: str) -> None:
                          arg=pid, timeout=20000)
 
 
+def _wait_expanders(pg, keys: tuple) -> None:
+    """條件等待：本頁的 expander 數量與標題關鍵字都到齊（頁面標題先換、內容後繪，只等標題會讀到上一頁殘留的 DOM）。"""
+    pg.wait_for_function(
+        """(keys) => { const t = [...document.querySelectorAll('[data-testid=stExpander] summary')].map(s => s.innerText);
+            return t.length === keys.length && keys.every(k => t.some(x => x.includes(k))); }""", arg=list(keys), timeout=20000)
+
+
 def _frames_settled(sent: list) -> int:
     """現在的幀數（頁面剛換完時前端可能還在補送，故取連續兩次相同的值；條件輪詢，非固定 sleep）。"""
     import time
@@ -2130,6 +2137,7 @@ def test_r7_expanders_open_without_server_rerun_and_monitor_has_teeth(browser, r
             if pid not in EXPANDER_BY_PAGE:
                 continue
             _go_page(pg, label, pid)
+            _wait_expanders(pg, EXPANDER_BY_PAGE[pid])
             sums = pg.locator("[data-testid=stExpander] summary")
             titles = [s.inner_text() for s in sums.all()]
             assert len(titles) == len(EXPANDER_BY_PAGE[pid]) and all(
@@ -2161,6 +2169,7 @@ def test_r7_expanders_toggle_open_close_sends_zero_frames(browser, real_url, vp,
     ctx, pg, sent = _open_with_frame_watch(browser, real_url, vp, mobile)
     try:
         _go_page(pg, "👤 我的", "p4_me")
+        _wait_expanders(pg, EXPANDER_BY_PAGE["p4_me"])
         base = _frames_settled(sent)
         sm = pg.locator("[data-testid=stExpander] summary").first
         for want in (True, False, True):
@@ -2179,12 +2188,21 @@ def test_r7_expanders_negative_control_expand_that_triggers_rerun_is_detected(br
     ctx, pg, sent = _open_with_frame_watch(browser, real_url, DESKTOP, False)
     try:
         _go_page(pg, "🗂 資料與設定", "p4_data")
+        _wait_expanders(pg, EXPANDER_BY_PAGE["p4_data"])
         pg.wait_for_selector(".st-key-ui2_dark label", timeout=10000)   # 會 rerun 的 widget 確實在頁上（防空轉）
+        pg.wait_for_selector("[data-testid=stStatusWidget]", state="detached", timeout=20000)    # 腳本已跑完（慢機上 widget 不在重繪中）
         base = _frames_settled(sent)
+        assert pg.evaluate(_DARK_JS) is False, "起點必須是明亮（否則 dark switch 的翻轉無意義）"
         pg.evaluate("""() => document.addEventListener('click', e => {
             if (e.target.closest('[data-testid=stExpander] summary')) document.querySelector('.st-key-ui2_dark input')?.click(); }, true)""")
         pg.locator("[data-testid=stExpander] summary").first.click()
         pg.wait_for_function("() => document.querySelector('[data-testid=stExpander] details').open === true", timeout=10000)
+        # 條件：被注入的 rerun 真的走完一輪（switch 翻成暗色且背景已由伺服端重繪成暗色）＝該 rerun 的 BackMsg 必已送出；
+        # 不靠 sleep、不放寬斷言。若這步逾時＝注入本身沒生效（與「監看看不到」分開診斷）。
+        pg.wait_for_function("""() => { const i = document.querySelector('.st-key-ui2_dark input'); const a = document.querySelector('.stApp');
+            if (!i || !i.checked || !a) return false;
+            const n = (getComputedStyle(a).backgroundColor.match(/\\d+/g) || []).slice(0, 3).map(Number);
+            return n.length === 3 && (n[0] + n[1] + n[2]) / 3 < 100; }""", timeout=20000)
         assert _frames_settled(sent) > base, "負控沒有讓幀數增加＝監看對『展開引發 rerun』看不到"
     finally:
         ctx.close()
