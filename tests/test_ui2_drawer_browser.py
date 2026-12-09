@@ -2127,3 +2127,143 @@ def test_r7_m4_negative_control_stale_origin_and_back_button_bite(browser, tmp_p
         proc.kill()
     assert not rk_m4_no_stale_origin_or_back_control(o), f"負控 stale_origin 沒有讓 M4 判準失敗＝判準空轉：{o}"
     assert "ui2_ret_origin" in o["state"] and any(c for _, c in o["controls"]), o       # 兩半（狀態與按鈕）各自真的被偵測到
+
+
+# ════════════════════════════════════════════════════════════════════
+# R7-IMPL-UNVERIFIED 切片 B：expander 展開不觸發伺服端 rerun（AppTest 無法觸發 expander，這裡用真瀏覽器補）
+# 依據：BACKLOG R7-IMPL-UNVERIFIED 未覆蓋③、FINAL_UI_CONTRACT_FREEZE「不得因 expander 重複付費呼叫」。
+# 判準：Streamlit 前端只有在 widget 互動／換頁時才經 websocket 送 BackMsg（rerun）；expander 展開純前端。
+#       以 Playwright `framesent` 計「client→server 幀」，展開前後計數不變＝伺服端不重跑＝零 AI 呼叫。
+# 範圍：僅證「展開不觸發伺服端重跑」。OneBrain 槽無 expander＝不適用；手機實機＝NV（此處只是 390px 模擬）。
+# 不用 sleep 當判準：以「展開後再點一個真會 rerun 的控制項，幀數恰 +1」當順序屏障——若展開曾送出延遲幀，屏障會看到 ≥2。
+# ════════════════════════════════════════════════════════════════════
+#: `_page.SHOWN_FOLDS` 現有四個 expander 在 Real 產品入口的所在頁與可見標題關鍵字（SHOWN_FOLDS 增減時此表必須同步）
+EXPANDER_BY_PAGE = {
+    "p4_target": ("選股條件",),
+    "p4_me": ("Decision Digest", "Rule Registry"),
+    "p4_data": ("各項明細",),
+}
+
+
+def _open_with_frame_watch(browser, url, vp, mobile):
+    touch = mobile and vp["width"] <= 768
+    ctx = browser.new_context(viewport=vp, is_mobile=touch, has_touch=touch)
+    pg = ctx.new_page()
+    sent: list = []
+
+    def _on_ws(ws):
+        if "_stcore/stream" in ws.url:
+            ws.on("framesent", lambda _payload: sent.append(1))
+    pg.on("websocket", _on_ws)
+    pg.goto(url)
+    pg.wait_for_selector(".ui2-qa", timeout=40000)
+    return ctx, pg, sent
+
+
+def _go_page(pg, label: str, pid: str) -> None:
+    pg.locator(NAV_LABEL, has_text=label).click()
+    pg.wait_for_function("(p) => { const t = document.querySelector('.ui2-pagetitle'); return !!t && t.dataset.ui2Page === p; }",
+                         arg=pid, timeout=20000)
+
+
+def _wait_expanders(pg, keys: tuple) -> None:
+    """條件等待：本頁的 expander 數量與標題關鍵字都到齊（頁面標題先換、內容後繪，只等標題會讀到上一頁殘留的 DOM）。"""
+    pg.wait_for_function(
+        """(keys) => { const t = [...document.querySelectorAll('[data-testid=stExpander] summary')].map(s => s.innerText);
+            return t.length === keys.length && keys.every(k => t.some(x => x.includes(k))); }""", arg=list(keys), timeout=20000)
+
+
+def _frames_settled(sent: list) -> int:
+    """現在的幀數（頁面剛換完時前端可能還在補送，故取連續兩次相同的值；條件輪詢，非固定 sleep）。"""
+    import time
+    last, stable = -1, 0
+    deadline = time.time() + 10
+    while time.time() < deadline:
+        n = len(sent)
+        stable = stable + 1 if n == last else 0
+        if stable >= 5:
+            return n
+        last = n
+        time.sleep(0.1)
+    raise AssertionError(f"幀數 10 秒內未穩定（{last}）")
+
+
+@pytest.mark.parametrize("vp,mobile", [(DESKTOP, False), (MOBILE, True)], ids=["desktop", "mobile"])
+def test_r7_expanders_open_without_server_rerun_and_monitor_has_teeth(browser, real_url, vp, mobile):
+    ctx, pg, sent = _open_with_frame_watch(browser, real_url, vp, mobile)
+    try:
+        opened = []
+        other = {"p4_target": ("💼 持有", "p4_hold"), "p4_me": ("💼 持有", "p4_hold"), "p4_data": ("💼 持有", "p4_hold")}
+        for label, pid in zip(PAGES, PAGE_IDS):
+            if pid not in EXPANDER_BY_PAGE:
+                continue
+            _go_page(pg, label, pid)
+            _wait_expanders(pg, EXPANDER_BY_PAGE[pid])
+            sums = pg.locator("[data-testid=stExpander] summary")
+            titles = [s.inner_text() for s in sums.all()]
+            assert len(titles) == len(EXPANDER_BY_PAGE[pid]) and all(
+                any(k in t for t in titles) for k in EXPANDER_BY_PAGE[pid]), (pid, titles)      # 防空轉：每個 expander 都真的在頁上
+            for i in range(sums.count()):
+                before = _frames_settled(sent)
+                sums.nth(i).click()
+                pg.wait_for_function("(i) => document.querySelectorAll('[data-testid=stExpander] details')[i].open === true",
+                                     arg=i, timeout=10000)                                        # 條件：真的展開
+                body = pg.locator("[data-testid=stExpander] details").nth(i).inner_text()
+                assert len(body.strip()) > 0, (pid, i)
+                opened.append((pid, i))
+                # 順序屏障＋負控：展開後點一個「確定會 rerun」的控制項（換頁），幀數必須恰 +1；
+                # ＝監看有效（會 rerun 時計數會增）、且展開本身沒有留下任何延遲幀（否則會是 ≥2）。
+                tl, tp = other[pid]
+                _go_page(pg, tl, tp)
+                after_nav = _frames_settled(sent)
+                assert after_nav - before == 1, (pid, i, before, after_nav)
+                _go_page(pg, label, pid)
+                _frames_settled(sent)
+        assert len(opened) == sum(len(v) for v in EXPANDER_BY_PAGE.values()) == 4, opened          # 四個 expander 全覆蓋
+    finally:
+        ctx.close()
+
+
+@pytest.mark.parametrize("vp,mobile", [(DESKTOP, False)], ids=["desktop"])
+def test_r7_expanders_toggle_open_close_sends_zero_frames(browser, real_url, vp, mobile):
+    """直接斷言：展開→收合→再展開，client→server 幀數全程不變（不靠順序屏障的直接版；與上一測試互為雙證）。"""
+    ctx, pg, sent = _open_with_frame_watch(browser, real_url, vp, mobile)
+    try:
+        _go_page(pg, "👤 我的", "p4_me")
+        _wait_expanders(pg, EXPANDER_BY_PAGE["p4_me"])
+        base = _frames_settled(sent)
+        sm = pg.locator("[data-testid=stExpander] summary").first
+        for want in (True, False, True):
+            sm.click()
+            pg.wait_for_function("(w) => document.querySelector('[data-testid=stExpander] details').open === w", arg=want, timeout=10000)
+        assert _frames_settled(sent) == base, (base, len(sent))
+        # 負控：同一監看對真 rerun 必增（換頁）
+        _go_page(pg, "💼 持有", "p4_hold")
+        assert _frames_settled(sent) > base
+    finally:
+        ctx.close()
+
+
+def test_r7_expanders_negative_control_expand_that_triggers_rerun_is_detected(browser, real_url):
+    """負控（破壞版）：注入「點 expander 同時觸發一個會 rerun 的 widget」→ 同一監看必須看到幀數增加（否則 0 幀判準空轉）。"""
+    ctx, pg, sent = _open_with_frame_watch(browser, real_url, DESKTOP, False)
+    try:
+        _go_page(pg, "🗂 資料與設定", "p4_data")
+        _wait_expanders(pg, EXPANDER_BY_PAGE["p4_data"])
+        pg.wait_for_selector(".st-key-ui2_dark label", timeout=10000)   # 會 rerun 的 widget 確實在頁上（防空轉）
+        pg.wait_for_selector("[data-testid=stStatusWidget]", state="detached", timeout=20000)    # 腳本已跑完（慢機上 widget 不在重繪中）
+        base = _frames_settled(sent)
+        assert pg.evaluate(_DARK_JS) is False, "起點必須是明亮（否則 dark switch 的翻轉無意義）"
+        pg.evaluate("""() => document.addEventListener('click', e => {
+            if (e.target.closest('[data-testid=stExpander] summary')) document.querySelector('.st-key-ui2_dark input')?.click(); }, true)""")
+        pg.locator("[data-testid=stExpander] summary").first.click()
+        pg.wait_for_function("() => document.querySelector('[data-testid=stExpander] details').open === true", timeout=10000)
+        # 條件：被注入的 rerun 真的走完一輪（switch 翻成暗色且背景已由伺服端重繪成暗色）＝該 rerun 的 BackMsg 必已送出；
+        # 不靠 sleep、不放寬斷言。若這步逾時＝注入本身沒生效（與「監看看不到」分開診斷）。
+        pg.wait_for_function("""() => { const i = document.querySelector('.st-key-ui2_dark input'); const a = document.querySelector('.stApp');
+            if (!i || !i.checked || !a) return false;
+            const n = (getComputedStyle(a).backgroundColor.match(/\\d+/g) || []).slice(0, 3).map(Number);
+            return n.length === 3 && (n[0] + n[1] + n[2]) / 3 < 100; }""", timeout=20000)
+        assert _frames_settled(sent) > base, "負控沒有讓幀數增加＝監看對『展開引發 rerun』看不到"
+    finally:
+        ctx.close()
