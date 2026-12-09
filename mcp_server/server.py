@@ -171,16 +171,6 @@ def forward_test_reconcile() -> dict:
     return _forward_test_reconcile_impl()
 
 
-def _accepts_failed_kw(fn) -> bool:
-    """fn 是否可接 `failed=`（具名參數或 **kwargs）。簽名不可得 → False（保守＝舊呼叫形式）。"""
-    import inspect
-    try:
-        _ps = inspect.signature(fn).parameters
-    except (TypeError, ValueError):
-        return False
-    return "failed" in _ps or any(_p.kind is inspect.Parameter.VAR_KEYWORD for _p in _ps.values())
-
-
 def _stock_health_impl(stock_id) -> dict:
     """stock_health 實作本體(與 MCP 註冊分離,便於單元測試)。"""
     from src.data.core.financial_statements_fetcher import fetch_financial_statements
@@ -194,10 +184,7 @@ def _stock_health_impl(stock_id) -> dict:
         return {"ok": False, "as_of": _as_of, "error": "stock_id 為空"}
     _failed_ds: dict = {}   # 40·§1：部分 dataset 沒拿到 FinMind 成功回應時由 fetcher 寫入（不傳＝舊行為，旗標被丟棄）
     try:
-        if _accepts_failed_kw(fetch_financial_statements):
-            _fin = fetch_financial_statements(_sid, failed=_failed_ds)
-        else:                       # 相容不帶 failed= 的替身／舊簽名（行為同修前）
-            _fin = fetch_financial_statements(_sid)
+        _fin = fetch_financial_statements(_sid, failed=_failed_ds)
     except Exception as _e:  # noqa: BLE001 — fail-loud
         return {"ok": False, "as_of": _as_of, "stock_id": _sid,
                 "error": f"{type(_e).__name__}: {_e}",

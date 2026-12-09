@@ -150,7 +150,7 @@ def test_stock_health_fail_loud_on_error_findata(monkeypatch):
     from mcp_server import server
 
     monkeypatch.setattr(ffs, "fetch_financial_statements",
-                        lambda sid, token="": {"error": "FinMind quota 用罄"})
+                        lambda sid, token="", *, failed=None: {"error": "FinMind quota 用罄"})
     out = server._stock_health_impl("2330")
     assert out["ok"] is False
     assert "quota" in out["error"]
@@ -164,7 +164,7 @@ def test_stock_health_happy(monkeypatch):
     from mcp_server import server
 
     monkeypatch.setattr(ffs, "fetch_financial_statements",
-                        lambda sid, token="": {"revenue": 100})   # 非 error
+                        lambda sid, token="", *, failed=None: {"revenue": 100})   # 非 error
     monkeypatch.setattr(fhe, "analyze_financial_health",
                         lambda k, sid, fd, **kw: {"business_model_dna": "A+ 印鈔機"})
     monkeypatch.setattr(fhe, "no_ai_overall_verdict",
