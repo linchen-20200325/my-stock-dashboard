@@ -570,12 +570,44 @@ def fetch_financials(sid, industry: str = ""):
     return cl, cx, _capex, cl_src, cx_src, cx_src_capex, fetch_errors
 
 
-@st.cache_data(ttl=TTL_1HOUR, max_entries=10)
+#: XV-M3-S3:月營收／季財報外層(1 小時快取)失敗退避(§1.A-3(b));與 `StockDataLoader` 內層退避各自獨立。
+_revenue_fail_cooldown = _FailCooldown()
+_quarterly_fail_cooldown = _FailCooldown()
+
+
+def _loader_call_failed(loader, method: str) -> bool:
+    """XV-M3-S3:`loader.<method>` 最近一次呼叫(同執行緒、緊接呼叫之後)是否為抓取失敗。
+
+    取不到旗標(例:測試替身 loader 無此屬性)→ False(維持修前行為:不當失敗)。"""
+    try:
+        return bool(getattr(getattr(loader, method), 'last_call_failed')())
+    except Exception:
+        return False
+
+
 def fetch_revenue(sid):
-    """月營收(via StockDataLoader.get_monthly_revenue)。"""
+    """月營收(via StockDataLoader.get_monthly_revenue)。
+
+    XV-M3-S3:內層確定抓取失敗(`last_call_failed()`)或例外的結果**不入** st.cache_data(1 小時),
+    `FAIL_COOLDOWN_SEC` 秒內同一檔不重跑、回同一份結果;回傳值與文案同修前。`.clear()` 同清快取與退避。
+    """
+    _hit, _gen = _revenue_fail_cooldown.begin(sid)
+    if _hit is not _FC_NO_HIT:
+        return _hit
+    try:
+        _res = _fetch_revenue_body(sid)
+    except _CachedFailure as _cf:
+        return _revenue_fail_cooldown.fail(sid, _gen, _cf.payload)
+    _revenue_fail_cooldown.success(sid)
+    return _res
+
+
+@st.cache_data(ttl=TTL_1HOUR, max_entries=10)
+def _fetch_revenue_body(sid):
     try:
         loader = _get_loader()
         result = loader.get_monthly_revenue(sid)
+        _failed = _loader_call_failed(loader, 'get_monthly_revenue')   # XV-M3-S3
         if result is None:
             return None, '月營收:內部回傳None'
         # v18.351 PR-Q1 S-PROV-1 phase 19:DataFrame 走 attrs(schema-additive)
@@ -587,20 +619,48 @@ def fetch_revenue(sid):
                 _df_attr.attrs.setdefault('fetched_at', pd.Timestamp.now('UTC').isoformat())
         except Exception:
             pass
-        if isinstance(result, tuple):
-            return result
-        return result, None  # single value
+        _ret = result if isinstance(result, tuple) else (result, None)  # single value
+        if _failed:
+            raise _CachedFailure(_ret)   # XV-M3-S3:內層確定抓取失敗 → 不入快取
+        return _ret
+    except _CachedFailure:
+        raise
     except Exception as e:
         print(f"[fetch_revenue] {e}")
-        return None, str(e)
+        raise _CachedFailure((None, str(e)))   # XV-M3-S3:例外 → 不入快取(回傳值同修前)
+
+
+def _clear_fetch_revenue() -> None:
+    getattr(_fetch_revenue_body, "clear", lambda: None)()
+    _revenue_fail_cooldown.clear()
+
+
+fetch_revenue.clear = _clear_fetch_revenue
+
+
+def fetch_quarterly(sid, _ver=4):  # _ver 改變即清除舊快取
+    """季財報(via StockDataLoader.get_quarterly_data)。
+
+    XV-M3-S3:同 `fetch_revenue`——內層確定抓取失敗或例外的結果不入 1 小時快取、冷卻期內不重跑。
+    """
+    _key = (sid, _ver)
+    _hit, _gen = _quarterly_fail_cooldown.begin(_key)
+    if _hit is not _FC_NO_HIT:
+        return _hit
+    try:
+        _res = _fetch_quarterly_body(sid, _ver)
+    except _CachedFailure as _cf:
+        return _quarterly_fail_cooldown.fail(_key, _gen, _cf.payload)
+    _quarterly_fail_cooldown.success(_key)
+    return _res
 
 
 @st.cache_data(ttl=TTL_1HOUR, max_entries=10)
-def fetch_quarterly(sid, _ver=4):  # _ver 改變即清除舊快取
-    """季財報(via StockDataLoader.get_quarterly_data)。"""
+def _fetch_quarterly_body(sid, _ver=4):  # _ver 改變即清除舊快取
     try:
         loader = _get_loader()
         result = loader.get_quarterly_data(sid)
+        _failed = _loader_call_failed(loader, 'get_quarterly_data')   # XV-M3-S3
         if result is None:
             return None, '季財報:內部回傳None'
         # v18.351 PR-Q1 S-PROV-1 phase 19:DataFrame 走 attrs(schema-additive)
@@ -612,12 +672,23 @@ def fetch_quarterly(sid, _ver=4):  # _ver 改變即清除舊快取
                 _df_attr_q.attrs.setdefault('fetched_at', pd.Timestamp.now('UTC').isoformat())
         except Exception:
             pass
-        if isinstance(result, tuple):
-            return result
-        return result, None
+        _ret = result if isinstance(result, tuple) else (result, None)
+        if _failed:
+            raise _CachedFailure(_ret)   # XV-M3-S3:內層確定抓取失敗 → 不入快取
+        return _ret
+    except _CachedFailure:
+        raise
     except Exception as e:
         print(f"[fetch_quarterly] {e}")
-        return None, str(e)
+        raise _CachedFailure((None, str(e)))   # XV-M3-S3:例外 → 不入快取(回傳值同修前)
+
+
+def _clear_fetch_quarterly() -> None:
+    getattr(_fetch_quarterly_body, "clear", lambda: None)()
+    _quarterly_fail_cooldown.clear()
+
+
+fetch_quarterly.clear = _clear_fetch_quarterly
 
 
 @st.cache_data(ttl=TTL_1HOUR, show_spinner=False, max_entries=10)
