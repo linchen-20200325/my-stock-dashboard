@@ -24,8 +24,8 @@
 | 數值／日期格式 | 數值 `f"{x:,.2f}"`；資料日 `YYYY-MM-DD`；SPEC 行『SPEC｜<來源>｜資料日 <日期>｜缺值不補』 |
 | chip 四族 | POSITIVE ✅／WARNING ⚠／DANGER 🔴／NEUTRAL_INFO ℹ（符號為第二載體）；`shared/ui2_contract/tones.py` 僅稱 Positive／Allowed 為『真正正向的 deterministic state』（FACT） |
 | **INFERENCE** | 『淨買超／正值不得用 Positive 綠』是**本文推論**，非 tones.py 原文：依 tones.py 對 Positive 的定義（真正正向）與 `FINAL_UI_CONTRACT_FREEZE_2026-11-02.md` §4.1 四種語意 tone，淨買超屬客觀資金方向、不是『確定性正向』，故本線框改用 NEUTRAL_INFO ℹ。G-4 已由 DEC-164 裁示（＋／−＋「淨買超／淨賣超」標籤、中性色，不以負值紅暗示賣出建議）；本列僅說明 tone 選用推論，不改裁示語意 |
-| 色彩 | Dark-only：背景 `#0e1117`、次背景 `#161b22`、文字 `#e6edf3`、`.ui2-chip--neutral` opacity .85；K 棒紅綠僅限收盤對開盤，**不得沿用到本區塊** |
-| 視窗 | 手機 390×844：內容寬 361.2、頂部導覽 85px、可用高 791；桌機 1440×900：內容寬 1280、導覽 73px、≥769px 三 tile；換行 `overflow-wrap:anywhere`、無水平捲動 |
+| 色彩 | 明亮預設（R7 §2 色票）、暗色可選；本區塊沿 R7 §2 色票，不另立色；`.ui2-chip--neutral` opacity .85（對比待重量測）；K 棒紅綠僅限收盤對開盤，**不得沿用到本區塊** |
+| 視窗 | 手機 390×844：內容寬 361.2、手機上方五格導覽（R7 §2；85px 為舊頂部兩列量測，待重量測）、可用高 791；桌機 1440×900：內容寬 1280、桌機固定左導覽（內容寬待扣左欄重量測；73px／1280 為舊頂部導覽量測）、≥769px 三 tile；換行 `overflow-wrap:anywhere`、無水平捲動 |
 | 現行實測（Real，手機） | `nav_margin_after_risk=168.8`、`scroll_end_bottom=763.8`（≤791）；OneBrain 位置 1525～1602（手機）／1031～1072（桌機）；來源 `docs/vnext/newui2_realfeed/viewport_measurements.json`，**本批未重測** |
 | 正負號慣例 | UI2 無正負號格式化慣例（grep 0 命中，**單組**） |
 | 三項資料在 UI2 | 0 命中（見 Mapping 文件 §1）；FAKE 六場景無對應假資料 |
@@ -185,7 +185,7 @@
 |---|---|---|
 | 本區塊位置 | 日 K、六卡**之後**、頁底 OneBrain 槽**之前**，在首屏之下 | 同左，在首屏之下 |
 | 首屏四必要項 | **不動** | **不動** |
-| 底部導覽不遮擋 | `scroll_end_bottom` 須 ≤791 | 須 ≤視窗高 |
+| 導覽不遮擋 | `scroll_end_bottom` 須 ≤791 | 須 ≤視窗高 |
 | 預估高度 | INFERENCE：三 row 各約 4～6 行；**未量測** | INFERENCE：一列三 tile；**未量測** |
 | `market_stress_reachable` | 實作後實測 | 實作後實測 |
 | 真機／Cloud | **NOT VERIFIED** | **NOT VERIFIED** |
@@ -201,8 +201,8 @@
 | OneBrain（位置、內容） | **未動**（OneBrain 為頁底槽，R7 §2；本區塊在其上方） |
 | 台股日 K／空槽 | **未動** |
 | `SHOWN_FOLDS` 三項（`target.conditions`、`me.digest`、`me.registry`） | **未動**（本區塊預設不折疊） |
-| Dark-only | **未動** |
-| 手機四格／頂部兩列導覽（DEC-146）、桌機 ≥769px 三 tile 規則 | **未動** |
+| 明亮預設／暗色可選（R7 §2） | 依 R7 色票 |
+| 手機上方五格／桌機固定左導覽（R7 §2 取代 DEC-146 導覽部分）、桌機 ≥769px 三 tile 規則 | **未動** |
 
 ---
 
@@ -245,7 +245,7 @@
 - [ ] 板塊採 B（全列固定序、不截斷）；無排名／象限／動能／摘要聚合
 - [ ] 正負號明確、不靠顏色；無紅綠、無舊 UI 負值紅
 - [ ] 六種狀態文字稿皆有對應；stale 不當 fresh
-- [ ] 手機 390 `scroll_end_bottom` ≤791；桌機不被導覽遮擋；無水平捲動
+- [ ] 手機 390 `scroll_end_bottom` ≤791；桌機固定左導覽不遮擋內容；無水平捲動
 - [ ] `market_stress_reachable` 通過
 - [ ] FAKE 軸帶 FAKE 標示、與 Real 結構對稱
 - [ ] G2／G2F／G4／G9 守衛全綠
