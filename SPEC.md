@@ -1,6 +1,6 @@
 # 介面與規約 (Interface SPEC)
 
-> 集中記錄 **跨模組對外可見** 的命名、對應表、語意契約。修改本檔代表 UI / API 行為改動，需同步 STATE / ARCHITECTURE。
+> 集中記錄 **跨模組對外可見** 的命名、對應表、語意契約。涉及 UI／API 語意契約變更時依原 Gate；文件核證或修正不等於行為變更。依 PROJECT_RULES 第10節及36.14節同步適用現行契約／ARCHITECTURE、docs/PROJECT_STATE、BACKLOG／HANDOFF；根STATE.md為歷史，不再同步。
 >
 > 回測類 UI（「🧪 回測找參數」Tab、ETF 組合內「② 歷史回測」）與 `etf_tab_backtest` / `tab_backtest_optimization` / `backtest_engine` 模組已全數移除，現行驗證路徑為前進式驗證（見 `PROJECT_RULES.md` 資料／驗證規則）；下文若仍提及上述名稱，僅為歷史語意規約記錄，不代表現行功能。
 >
