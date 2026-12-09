@@ -18,10 +18,10 @@ getaddrinfo）、socket.gethostbyname／gethostbyname_ex（另一支解析函式
 **原 8 層真的攔不到**的直呼面（有「舊八層攔不到、新層攔得到」的證明測項）；其餘三層為縱深（舊層本來就會在更底層攔到）。
 （皆已實測存在於本環境 requests 2.34／urllib3 2.8；每層各有負控，另有三個「渲染路徑突變」案例。）
 httpx／anthropic／openai／google.genai 本環境與 requirements.txt 皆未安裝、src 無 import → 不加層（以 AI_SDKS「模組不得被載入」守住）；
-aiohttp 同樣未安裝、src 無 import，但**不在 AI_SDKS**（`AI_SDKS` 實際成員＝httpx／anthropic／openai／google.genai／google.generativeai；
-google.generativeai 在 requirements.txt 且本環境可 import，但 src 無 import），故 aiohttp 的**執行期載入偵測**不在本檔範圍（是否納入 AI_SDKS 屬守衛變更，須另行裁示、本檔不新增）；
+httpx／aiohttp／anthropic／openai／google.genai／google.generativeai 以 AI_SDKS「模組不得被載入」守住（`AI_SDKS` 實際成員＝httpx／aiohttp／anthropic／openai／google.genai／google.generativeai；
+aiohttp 本環境未安裝、src 無 import，與 httpx 同處理：未安裝時以『載入偵測』運作；google.generativeai 在 requirements.txt 且本環境可 import，但 src 無 import）；
 載入偵測以**完整模組名**比對（等於 SDK 名或以「SDK 名＋.」為前綴，不比頂層名，避免 `google.auth` 等非 AI 套件誤紅）；
-另有**靜態守衛**（⑤(a)(c)）：src／shared／app_ui2.py 不得 import curl_cffi／httpx／aiohttp（AST，含函式內延遲 import），與上述執行期偵測互補，不改變 AI_SDKS。
+另有**靜態守衛**（⑤(a)(c)）：src／shared／app_ui2.py 不得 import curl_cffi／httpx／aiohttp（AST，含函式內延遲 import），與上述執行期偵測互補（httpx／aiohttp 兩層縱深）。
 grpc／websockets 雖可 import（grpcio 為依賴、websockets 為 streamlit 依賴），但 src／shared／app_ui2.py 無任何 import → 非產品路徑可載入面，不加層。
 負控：② 對 `PAGE_LABELS` 以 monkeypatch 改一字後走真實渲染，斷言必須轉紅；④ 把計數替身掛進渲染路徑呼叫一次，斷言必須轉紅。
 """
@@ -222,9 +222,9 @@ def test_負控_渲染路徑注入一次OneBrain呼叫計數必須轉紅(world, 
 #: 實際 AI 路徑（`git grep` 實證）：ai_fetcher.post_gemini／app_ai_service.gemini_call／ai_qa_service 皆經 `requests.post`
 #: → `requests.sessions.Session.request`；故攔 Session.request（含 requests.post/get 頂層函式）＝涵蓋 sidebar_health、
 #: financial_health_engine、ai_qa_service、macro_state_locker 全部經 requests 的路徑。另加 urllib／http.client／socket
-#: 對 AI 主機的底層攔截；httpx／anthropic／openai／google.genai 本環境未安裝且 src 無 import，以「模組不得被載入」守住（aiohttp 不在 AI_SDKS，見檔頭說明）。
+#: 對 AI 主機的底層攔截；httpx／aiohttp／anthropic／openai／google.genai 本環境未安裝且 src 無 import，以「模組不得被載入」守住（皆在 AI_SDKS）。
 AI_HOSTS = ("generativelanguage.googleapis.com", "api.anthropic.com", "api.openai.com", "openai.azure.com", "aiplatform.googleapis.com")
-AI_SDKS = ("httpx", "anthropic", "openai", "google.genai", "google.generativeai")
+AI_SDKS = ("httpx", "aiohttp", "anthropic", "openai", "google.genai", "google.generativeai")
 
 
 def _sdk_modules_loaded() -> set[str]:
@@ -620,6 +620,7 @@ def test_負控_AI_SDK模組被載入即轉紅(monkeypatch, 預載):
     ("httpx_like_but_other.__r7_probe__", False), ("openai_extras", False),
     ("google.genai.__r7_probe__", True), ("google.generativeai.__r7_probe__", True),
     ("httpx.__r7_probe__", True), ("openai.__r7_probe__", True),
+    ("aiohttp", True), ("aiohttp.__r7_probe__", True), ("aiohttp_like_but_other.__r7_probe__", False),
 ], ids=lambda v: str(v))
 def test_AI_SDK判定為完整模組名比對_非AI的google命名空間不誤紅(monkeypatch, name, counts):
     """O1 SHOULD：舊寫法只比頂層名，`google.auth` 等非 AI 套件被載入會誤紅。改成完整名／「名＋.」前綴後：
@@ -646,7 +647,7 @@ def test_已預載的AI_SDK子模組不算本次新載入(monkeypatch):
 # ══════════════════════════════════════════════════════════════════
 # ⑤(a)(c) 靜態守衛：產品路徑不得 import 網路層探針攔不到／未涵蓋的 HTTP 客戶端
 # ══════════════════════════════════════════════════════════════════
-#: 15 層探針攔不到（curl-cffi 走 C 層，INFERENCE，G1 R2 未實測）或只靠「載入偵測」守住（httpx）／完全未守（aiohttp）的 HTTP 客戶端。
+#: 15 層探針攔不到（curl-cffi 走 C 層，INFERENCE，G1 R2 未實測）或只靠「載入偵測」守住（httpx／aiohttp）的 HTTP 客戶端。
 #: 只要產品路徑（src／shared／app_ui2.py）不 import 它們，「15 層全攔＋SDK 載入偵測」的零 AI 結論才成立；
 #: 日後有人引入就必須先回頭擴充探針（本測試轉紅是提醒，不是禁止）。
 UNPROBED_HTTP_CLIENTS = ("curl_cffi", "httpx", "aiohttp")
