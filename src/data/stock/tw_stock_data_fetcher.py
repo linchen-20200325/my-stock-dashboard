@@ -41,6 +41,8 @@ from bs4 import BeautifulSoup
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
+from shared.fail_cooldown import (CachedFailure as _CachedFailure, FailCooldown as _FailCooldown,
+                                  NO_HIT as _FC_NO_HIT)
 from shared.ttls import TTL_3DAY, TTL_7DAY
 from src.config import FINMIND_API_URL  # Batch 10b v18.412 SSOT
 
@@ -537,10 +539,41 @@ fetch_tw_financials = _make_cached_fetcher()
 # ─────────────────────────────────────────────
 # §12.5  5年期現金流量允當比率（B 項精確版）
 # ─────────────────────────────────────────────
-@st.cache_data(ttl=TTL_7DAY, show_spinner=False, max_entries=64)
+#: XV-M3-S4b(40·§1.A-3 (b)):5 年現金流抓取失敗退避。冷卻期內同(股票,token 雜湊)不重打 FinMind。
+_cash_flow_5y_fail_cooldown = _FailCooldown()
+
+
 def fetch_5_years_cash_flow(stock_code: str, token: str = "") -> dict:
+    """5 年期現金流量允當比率(public wrapper,XV-M3-S4b;簽章與回傳 dict 不變)。
+
+    抓取**確定失敗**(FinMind JSON `status`≠200 如 402/429/5xx、連線／解析例外)時回原 `status="error"`
+    結果,但**不進** st.cache_data(原凍結 TTL_7DAY;§1.A-3 (a)),且 `FAIL_COOLDOWN_SEC` 秒內同鍵不重打
+    上游(§1.A-3 (b));HTTP 200＋空 data、`insufficient_data`、`ok` 為確定性結果,照舊快取。
+    冷卻鍵只含 token 的雜湊(不存明文)。`.clear()` 同清快取與冷卻。
     """
-    抓取 5 年期現金流量允當比率（100/100/10 法則 B 項）
+    import hashlib
+    _tk = hashlib.sha256(str(token or "").encode("utf-8")).hexdigest()[:12]
+    _key = (stock_code, _tk)
+    _hit, _gen = _cash_flow_5y_fail_cooldown.begin(_key)
+    if _hit is not _FC_NO_HIT:
+        return _hit
+    try:
+        _res = _fetch_5_years_cash_flow_body(stock_code, token)
+    except _CachedFailure as _cf:
+        return _cash_flow_5y_fail_cooldown.fail(_key, _gen, _cf.payload)
+    _cash_flow_5y_fail_cooldown.success(_key)
+    return _res
+
+
+def _clear_fetch_5_years_cash_flow() -> None:
+    getattr(_fetch_5_years_cash_flow_body, "clear", lambda: None)()
+    _cash_flow_5y_fail_cooldown.clear()
+
+
+@st.cache_data(ttl=TTL_7DAY, show_spinner=False, max_entries=64)
+def _fetch_5_years_cash_flow_body(stock_code: str, token: str = "") -> dict:
+    """
+    抓取 5 年期現金流量允當比率（100/100/10 法則 B 項）(快取本體:確定失敗拋 `_CachedFailure`,不入快取)
     資料源：FinMind TaiwanStockCashFlowsStatement 年度報表（12月）
     Proxy-aware；7 天快取。
 
@@ -588,7 +621,11 @@ def fetch_5_years_cash_flow(stock_code: str, token: str = "") -> dict:
             timeout=(_CONNECT_TIMEOUT, _READ_TIMEOUT),
         )
         j = r.json()
-        if j.get("status") != 200 or not j.get("data"):
+        if j.get("status") != 200:
+            # JSON status≠200(402/429/5xx 等)＝確定失敗:回原 error 結果但不入快取(§1.A-3)
+            raise _CachedFailure({**_empty, "label": f"FinMind status={j.get('status')}"})
+        if not j.get("data"):
+            # status=200＋空 data＝確定性「沒有資料」,照舊快取
             return {**_empty, "label": f"FinMind status={j.get('status')}"}
 
         df = pd.DataFrame(j["data"])
@@ -716,8 +753,14 @@ def fetch_5_years_cash_flow(stock_code: str, token: str = "") -> dict:
             "fetched_at": pd.Timestamp.now('UTC').isoformat(),
         }
 
+    except _CachedFailure:
+        raise
     except Exception as _e:
-        return {**_empty, "label": f"例外:{type(_e).__name__}:{_e}"}
+        # 例外＝確定失敗:回原例外結果但不入快取(§1.A-3)
+        raise _CachedFailure({**_empty, "label": f"例外:{type(_e).__name__}:{_e}"})
+
+
+fetch_5_years_cash_flow.clear = _clear_fetch_5_years_cash_flow
 
 
 # ─────────────────────────────────────────────

@@ -27,26 +27,52 @@ except ImportError:
     st = _NoOpST()  # noqa
 
 from shared.data_categories import CAT_STOCK
+from shared.fail_cooldown import (CachedFailure as _CachedFailure, FailCooldown as _FailCooldown,
+                                  NO_HIT as _FC_NO_HIT)
 from shared.fetch_monitor import monitored
 from shared.ttls import TTL_1DAY
 from src.config import FINMIND_API_URL  # Batch 10b v18.412 SSOT
 from src.data.core.provenance import prov_log
 
 
+#: XV-M3-S4a(40·§1.A-3 (b)):股本抓取失敗退避。冷卻期內同一檔不重打 FinMind,回同一份失敗值(0.0)。
+_share_capital_fail_cooldown = _FailCooldown()
+
+
+def fetch_share_capital(sid: str) -> float:
+    """FinMind 抓最新一季股本(普通股股本),回傳原始元值;失敗回 0(public wrapper,XV-M3-S4a)。
+
+    抓取**確定失敗**(HTTP≠200、FinMind JSON status≠200、連線／解析例外)時回 0.0,但**不進**
+    st.cache_data(原凍結 TTL_1DAY;§1.A-3 (a)),且 `FAIL_COOLDOWN_SEC` 秒內同一檔不重打上游(§1.A-3 (b));
+    HTTP 200 但無資料／無股本列＝確定性結果,照舊快取。簽章、回傳值型別與 0.0 語意不變。`.clear()` 同清兩者。
+    """
+    _hit, _gen = _share_capital_fail_cooldown.begin(sid)
+    if _hit is not _FC_NO_HIT:
+        return _hit
+    try:
+        _res = _fetch_share_capital_body(sid)
+    except _CachedFailure as _cf:
+        return _share_capital_fail_cooldown.fail(sid, _gen, _cf.payload)
+    _share_capital_fail_cooldown.success(sid)
+    return _res
+
+
+def _clear_fetch_share_capital() -> None:
+    getattr(_fetch_share_capital_body, "clear", lambda: None)()
+    _share_capital_fail_cooldown.clear()
+
+
 @st.cache_data(ttl=TTL_1DAY, show_spinner=False)
 @monitored('fetch_share_capital', category=CAT_STOCK, frequency='quarterly',
            registry_key=None)  # v19.105 cache 內=只記真實抓;registry key 動態 per 股(scanner B5 `[個股] {sid} | 股本`),固定填必孤兒誤報 → 誠實 None
-def fetch_share_capital(sid: str) -> float:
-    """FinMind 抓最新一季股本(普通股股本),回傳原始元值;失敗回 0。
-
-    供龍頭預警區(section_dragon_alert)計算「合約負債/資本支出 對 股本比」真實比例
-    (取代舊版 >0 假判斷)。Cache TTL 1 日(股本變動極低頻)。
+def _fetch_share_capital_body(sid: str) -> float:
+    """快取本體:確定失敗拋 `_CachedFailure(0.0)`(不入 st.cache_data;monitored 記 failed,wrapper 回 0.0)。
 
     Args:
         sid: 股票代碼(如 "2330")
 
     Returns:
-        float 股本值(元;0.0 代表抓取失敗或無資料)
+        float 股本值(元;0.0 代表無資料;抓取失敗由 wrapper 回 0.0)
     """
     import os as _os_sc
     import datetime as _dt_sc
@@ -63,7 +89,14 @@ def fetch_share_capital(sid: str) -> float:
         from src.data.core.data_loader import _fm_raw_headers as _fm_hdrs_sc
         _r = _rq_sc.get(FINMIND_API_URL,
                         params=_p, headers=_fm_hdrs_sc(_tok), timeout=15)
-        _data = _r.json().get('data', []) if _r.status_code == 200 else []
+        if _r.status_code != 200:
+            raise _CachedFailure(0.0)          # HTTP≠200＝確定失敗(原誤當「無資料」凍結 1 日)
+        _j = _r.json()
+        if not isinstance(_j, dict):
+            raise _CachedFailure(0.0)
+        if _j.get('status') not in (None, 200):
+            raise _CachedFailure(0.0)          # FinMind JSON status≠200(402/429/5xx)＝確定失敗
+        _data = _j.get('data', []) or []
         if not _data:
             return 0.0
         _dates = sorted({_row.get('date', '') for _row in _data}, reverse=True)
@@ -85,7 +118,12 @@ def fetch_share_capital(sid: str) -> float:
                 except (TypeError, ValueError):
                     continue
         return 0.0
+    except _CachedFailure:
+        raise
     except Exception as _e:
         import sys as _sys
         print(f'[fetch_share_capital] swallow: {type(_e).__name__}: {_e}', file=_sys.stderr)
-        return 0.0
+        raise _CachedFailure(0.0)              # 例外＝確定失敗:回 0.0 但不入快取
+
+
+fetch_share_capital.clear = _clear_fetch_share_capital
