@@ -230,3 +230,18 @@ def test_pmi_writer_taipei_today_still_writes_current_period(tmp_path, monkeypat
         assert E.write_macro_tw_pmi(conn) == 1
     finally:
         conn.close()
+
+
+def test_export_taipei_today_body_uses_taipei_calendar_day(monkeypatch):
+    """`_taipei_today` 本體守衛：凍結時鐘＝UTC 2026-12-08T21:00（cron 實際觸發時刻）→ 台北日＝2026-12-09。
+    突變（改用 UTC 日期）得 2026-12-08 ⇒ 本條轉紅（已實測）。"""
+    _real_dt = dt.datetime
+    _instant = _real_dt(2026, 12, 8, 21, 0, tzinfo=dt.timezone.utc)
+
+    class _FrozenDT(_real_dt):
+        @classmethod
+        def now(cls, tz=None):
+            return _instant.astimezone(tz) if tz is not None else _instant.replace(tzinfo=None)
+
+    monkeypatch.setattr(E, "datetime", _FrozenDT)
+    assert E._taipei_today() == dt.date(2026, 12, 9)
