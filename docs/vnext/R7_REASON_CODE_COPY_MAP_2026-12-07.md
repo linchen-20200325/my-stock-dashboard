@@ -25,7 +25,7 @@
 3. **`denominator_missing` 雙用**：①＝「應取得項目數未知」；④ 0/0 路徑（`four_axis_vm.py` ④ `total==0` 分支）重用同碼，單位是「段」而非「項目」；該路徑 compute 恆 4 段，僅合成輸入觸發。
 4. **`complete_count`／`incomplete_count` 共用鍵**：②③語意不同（③＝已判／範圍內判不出；②＝結構齊備／不齊，且 `RIGHTS_VERIFIED_SOURCE_AVAILABLE=False` 下②complete 恆 0）。
 5. **`lag`**：儲存格文字為 `str(lag)+" "+lag_unit`，直接輸出機器碼 `trading_day`／`weekday`，**無任何已審單位字串**（GPT「須帶原合法單位」未供顯示字串）。**`valued`**：儲存格值為 1／0 非文字。
-6. **片B 現況（W-R7-S10-COPY-B）**：R47／L13／L15 標籤／L16／L19 五鍵已改為本人核准字樣並逐字鎖（74 鍵）。仍 HOLD（需 VM 結構改動，另原 Gate）：R6 `denominator_missing`（①應有項目數尚未確定／④沒有可計算的分母）、L8／L9（②結構檢查完整／未完整筆數；③已判定新鮮度／新鮮度無法判定筆數）、L15 單位路徑（不得外露 `trading_day`／`weekday`）。
+6. **片B 現況**：片B-1（#1559）R47／L13／L15 標籤／L16／L19 五鍵已改為本人核准字樣並逐字鎖。**片B-2（W-R7-S10-COPY-B2）**以最小呈現結構落地其餘：R6 `denominator_missing` 基字＝①「應有項目數尚未確定」，④ 0／0（VM 自行附加）以 `_CONTEXT_REASON_TEXT`＝「沒有可計算的分母」；L8／L9 以 `_AXIS_LABEL_TEXT` 分軸（②結構檢查完整／未完整筆數；③已判定新鮮度筆數／新鮮度無法判定筆數，未帶軸退路維持原「已判／判不出」）；L15 單位：`_VERIFIED_LAG_UNIT_TEXT` 現為空，單位未核→cell 文字沿用既有「⬜ 無法判定」、value＝None，不外露 `trading_day`／`weekday`、不冒完整數值。canonical 碼、CountVM.key、狀態、公式、producer 皆未動。
 6. **`valued_segment_count`／`segment_valued_ratio_only`＝無法判定**：機器 `valued`＝「used 且無 withheld_reason」，不等於字面「有資料值」（partial／stale 段有資料但 valued=False）；需產品語意裁決，**不得把有值當已完成分析**（R7 §10 第 5 點）。
 7. **`threshold_not_decided`**：全 repo 僅常數定義，無任何產生點。
 8. **R7 §10 第 5 點四句**（「應有項目數」「尚無法判定」「資料適用範圍不符」「有資料的分析段數」）：與已核 GPT 詞（「應取得項目數」「無法判定」等）**用詞不完全相同**；本稿**不擇一、不併詞**，僅登記為 OPEN（`R7-S10-COPY`）；不改機器語意。

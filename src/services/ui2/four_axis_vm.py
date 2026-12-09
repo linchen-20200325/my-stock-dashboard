@@ -80,7 +80,7 @@ REASON_TEXT: dict = {
     "invalid_denominator_object": _d("應取得項目資料格式不符"),
     "invalid_source_id": _d("來源代號格式不符"),
     "duplicate_source_id": _d("來源代號重複"),
-    "denominator_missing": _d("分母缺漏"),
+    "denominator_missing": _d("應有項目數尚未確定"),   # ① 情境（expected_count=None）；④ 零分母見 _CONTEXT_REASON_TEXT
     "denominator_zero": _d("應取得項目數為0，無法計算比例"),
     "denominator_invalid": _d("應取得項目數格式不符"),
     "acquired_missing": _d("已取得項目數未知"),
@@ -137,6 +137,12 @@ REASON_TEXT: dict = {
     VM_REASON_AXIS_AGGREGATE_RULE_UNDEFINED: _d("整體判定規則尚未核定，僅顯示各項狀態"),
 }
 
+#: 同碼分情境的已核字樣（片B-2；本人核准 c7543625800）。鍵＝(原因碼, 情境)；canonical 碼不變，僅選字。
+CTX_ZERO_DENOMINATOR = "zero_denominator"      # ④ OneBrain 0／0：分母為 0（VM 自行附加 denominator_missing 的情境）
+_CONTEXT_REASON_TEXT: dict = {
+    ("denominator_missing", CTX_ZERO_DENOMINATOR): _d("沒有可計算的分母"),
+}
+
 #: 軸標題／欄位標籤／scope 說明（draft）。②標題 ⛔ 含「正確」。
 LABEL_TEXT: dict = {
     AXIS_ACQUISITION: _d("取得完整度"),
@@ -159,6 +165,19 @@ LABEL_TEXT: dict = {
     SCOPE_DAILY_TRADING_DAY_ONLY: _d("僅日頻交易日"),
     SCOPE_SEGMENT_VALUED_RATIO_ONLY: _d("僅計段落採用比例（非分析完整度）"),
 }
+
+#: 同鍵分軸標籤（片B-2；L8／L9 ②③ 語意不同）。鍵＝(軸, 計數鍵)；CountVM.key 不變。
+#: 未帶軸（或不在表內）退回 LABEL_TEXT 現字（行為同今日）；②③ 生產路徑皆帶軸，由測試證明不走退路。
+_AXIS_LABEL_TEXT: dict = {
+    (AXIS_CORRECTNESS, "complete_count"): _d("結構檢查完整筆數"),
+    (AXIS_CORRECTNESS, "incomplete_count"): _d("結構檢查未完整筆數"),
+    (AXIS_FRESHNESS, "complete_count"): _d("已判定新鮮度筆數"),
+    (AXIS_FRESHNESS, "incomplete_count"): _d("新鮮度無法判定筆數"),
+}
+
+#: 已核且正確的 lag 單位顯示字（機器碼 → 字）。**現為空**：「交易日／平日」未經核准，不得當正式字樣。
+#: 不在表內的單位（含 trading_day／weekday／period／缺值）一律不外露機器碼、不冒完整數值。
+_VERIFIED_LAG_UNIT_TEXT: dict = {}
 
 #: 狀態字樣只取既有常數；OK 態不外露字樣。
 _STATUS_TEXT: dict = {
@@ -321,14 +340,16 @@ def _judgement(d: dict, key: str = "judgement") -> Any:
     return _INVALID      # payload 的 judgement 欄只會是 None／JudgementState.UNDETERMINABLE（FieldState 五態只出現在 field_state 欄）
 
 
-def _reason_vm(code: str) -> ReasonVM:
-    t = REASON_TEXT.get(code)
+def _reason_vm(code: str, ctx: str | None = None) -> ReasonVM:
+    t = _CONTEXT_REASON_TEXT.get((code, ctx)) if ctx else None
+    t = t or REASON_TEXT.get(code)
     return ReasonVM(code=code, text=t.text if t else None, draft=t.draft if t else True)
 
 
-def _count_vm(key: str, v: Any) -> CountVM:
+def _count_vm(key: str, v: Any, axis: str | None = None) -> CountVM:
     n = _count(v)
-    return CountVM(key=key, label=LABEL_TEXT[key].text if key in LABEL_TEXT else key, value=n,
+    lt = _AXIS_LABEL_TEXT.get((axis, key)) or LABEL_TEXT.get(key)
+    return CountVM(key=key, label=lt.text if lt else key, value=n,
                    text=str(n) if n is not None else TEXT_RISK_CAP_UNDETERMINABLE)
 
 
@@ -360,11 +381,11 @@ def _bad_row(prov: dict, why: str = VM_REASON_ITEM_INVALID) -> RowVM:
 
 
 def _axis_vm(axis_id: str, *, scope: str | None, summary: SummaryVM, reasons: tuple, counts: tuple,
-             rows: tuple) -> AxisVM:
+             rows: tuple, ctx_by_code: dict | None = None) -> AxisVM:
     return AxisVM(
         axis_id=axis_id, order=AXIS_ORDER.index(axis_id) + 1, title=LABEL_TEXT[axis_id].text,
         scope=scope, scope_text=LABEL_TEXT[scope].text if scope in LABEL_TEXT else None,
-        summary=summary, reasons=tuple(_reason_vm(c) for c in reasons), counts=counts, rows=rows)
+        summary=summary, reasons=tuple(_reason_vm(c, (ctx_by_code or {}).get(c)) for c in reasons), counts=counts, rows=rows)
 
 
 def _fail_closed_axis(axis_id: str, codes: tuple, *, scope: str | None = None) -> AxisVM:
@@ -458,7 +479,7 @@ def _correctness(ax: dict | None, prov: dict) -> AxisVM:
     codes = ["rights_unverified"] + [r for r in reasons if r != "rights_unverified"]
     if not scope_ok:
         codes.append(VM_REASON_SCOPE_UNEXPECTED)
-    counts = tuple(_count_vm(k, c.get(k)) for k in ("complete_count", "incomplete_count"))
+    counts = tuple(_count_vm(k, c.get(k), AXIS_CORRECTNESS) for k in ("complete_count", "incomplete_count"))
     rows = []
     for it in (_list(ax.get("items")) or []):
         d = _dict(it)
@@ -487,7 +508,7 @@ def _freshness(ax: dict | None, prov: dict) -> AxisVM:
         return _fail_closed_axis(AXIS_FRESHNESS, fail)
     sc, scope_ok = _scope_of(AXIS_FRESHNESS, ax)
     keys = ("fresh_count", "stale_count", "out_of_scope_count", "complete_count", "incomplete_count")
-    counts = tuple(_count_vm(k, c.get(k)) for k in keys)
+    counts = tuple(_count_vm(k, c.get(k), AXIS_FRESHNESS) for k in keys)
     rows = []
     for it in (_list(ax.get("items")) or []):
         d = _dict(it)
@@ -497,7 +518,11 @@ def _freshness(ax: dict | None, prov: dict) -> AxisVM:
         ij = _judgement(d)
         fs = _FIELD_STATE_BY_VALUE.get(d.get("field_state")) if isinstance(d.get("field_state"), str) else None
         lag, unit = _count(d.get("lag")), _str(d.get("lag_unit"))
-        lag_text = (str(lag) + (f" {unit}" if unit else "")) if lag is not None else TEXT_RISK_CAP_UNDETERMINABLE
+        unit_text = _VERIFIED_LAG_UNIT_TEXT.get(unit) if unit else None
+        if lag is not None and unit_text:          # 單位已核：才給完整數值＋單位字
+            lag_text = f"{lag} {unit_text}"
+        else:                                      # 單位未核／缺：不外露機器碼、不冒完整數值（fail closed）
+            lag, lag_text = None, TEXT_RISK_CAP_UNDETERMINABLE
         cells = (CountVM(key="lag", label=LABEL_TEXT["lag"].text, value=lag, text=lag_text),)
         icodes = _codes(d.get("reasons"))
         if ij is _INVALID:
@@ -576,13 +601,16 @@ def _onebrain(ax: dict | None, prov: dict) -> AxisVM:
         rows.append(_row(d.get("segment"), UNDET, (), (pr,) + ((wr,) if wr else ()), prov, item=d))
     headline = _headline([counts[0], counts[1]])
     state, codes = _axis_level(j, reasons, (VM_REASON_SCOPE_UNEXPECTED,) if not scope_ok else ())
+    ctx: dict = {}
     if valued is None or total is None or valued > total:
         codes = codes + (VM_REASON_COUNTS_MISSING,)
     elif total == 0:       # 0／0：分母為 0 ⇒ 附 denominator_missing（不除以 0、不補 0；軸級狀態恆為無法判定）
+        if "denominator_missing" not in codes:          # 僅 VM 自行附加者用④零分母字樣；payload 帶來者仍屬①未知
+            ctx["denominator_missing"] = CTX_ZERO_DENOMINATOR
         codes = codes + ("denominator_missing",)
     return _axis_vm(
         AXIS_ONEBRAIN, scope=sc if scope_ok else _EXPECTED_SCOPE[AXIS_ONEBRAIN],
-        summary=_summary(state, headline), reasons=codes, counts=counts, rows=tuple(rows))
+        summary=_summary(state, headline), reasons=codes, counts=counts, rows=tuple(rows), ctx_by_code=ctx)
 
 
 # ══════════════════════════════════════════════════════════════════════
