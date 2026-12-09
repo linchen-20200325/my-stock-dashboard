@@ -6,13 +6,13 @@
 
 | # | 欄位 | 內容 |
 |---|---|---|
-| 1 | latest verified main SHA | 撰寫時：main `a8d1c208`（#1561 合併；CI 以 LIVE 為準），規則指紋 `e7e2dd63`（#1560）；以 LIVE 為準（`git log -1 -- CLAUDE.md PROJECT_RULES.md`） |
-| 2 | current working branch | `claude/w-sync-1209b`（BACKLOG／HANDOFF 取代式回寫；快照，以 LIVE 為準） |
-| 3 | current PR | 現況導航（動態 SHA／PR 以 LIVE 為準，不寫死）：①寫入線＝B1（XV-M3-S3 #1564→S4c／S4f／S5，同檔序列）、A1（S4e／S4g，disjoint 檔）、C1（文件批）；②QA 線＝O1／D1（非作者）；③P1 空位＝無合法 READY：R7-S10-COPY L15 單位字樣待本人／GPT Copy Gate（owner AI2→GPT，恢復條件＝核准字樣）、四軸 producer／OneBrain 真 caller／單位映射屬原 HOLD、`THEME-CONFIG-BASE-DARK-FIRSTPAINT` 屬 Decision Gate、「我的」頁僅部分線框簽核且 auth／資料權利 Gate 未開；④G1 空位＝唯讀：DG-LIC 公開 repo 追蹤 FinMind／Yahoo 等檔（`I1144-LIC-THREE-QUESTIONS`，owner 客戶／GPT）；其餘僅原 HOLD 舊件 |
+| 1 | latest verified main SHA | 以 LIVE 為準（`gh api repos/linchen-20200325/my-stock-dashboard/branches/main`；規則指紋＝最後修改 `CLAUDE.md`／`PROJECT_RULES.md` 的 main commit，`git log -1 -- CLAUDE.md PROJECT_RULES.md`），不寫死 SHA |
+| 2 | current working branch | 以 LIVE 為準（`gh api "repos/linchen-20200325/my-stock-dashboard/pulls?state=open&per_page=100"`），不寫死分支 |
+| 3 | current PR | 現況導航（動態 SHA／PR 以 LIVE 為準，不寫死）：①寫入線＝B1（#1584 財報旗標 consumer；#1572 S5／#1576 S4h 暫不合併，GPT c7553553115②）、A1（08 守衛：`tests/test_ui2_active_contract_docs.py` 舊句要求改 Active＋Legacy 邊界）、C1（文件批 #1582／#1585／#1586）；#1583（B1，R7 SDK 測試強度）QA 中。②QA＝O1／D1。③P1：R7-IMPL-UNVERIFIED 已實跑（#1199 c7554712589，無產品差額，待 GPT 最終產品驗收）；待裁＝觸控門檻（c7554331534）、#1199 本文「暫緩新產品功能施工」句與寫入層破壞待網頁還原。「我的」頁僅部分線框簽核，auth／資料權利 Gate 未開（`R7-S10-ME-LAUNCH-AUTH`）。④G1：DG-LIC 稽核事實已回存（c7551795483），非 UI consumer 核證已回存（c7554315184）；處置待 GPT／客戶。 |
 | 4 | current task / batch | 現行工作按 AI2 工作池；施工 PR 以 LIVE 為準（重查：`gh api "repos/linchen-20200325/my-stock-dashboard/pulls?state=open&per_page=100" --jq '.[]|"\(.number) \(.title)"'`）；有具名 Gate 的 HOLD 見下節。`UI_VISUAL_FIDELITY_GATE`（C1）與 vnext 現行義務層掃描（A1）仍按原 Gate 並行驗收（位置：`PROJECT_RULES.md`、`docs/DECISIONS.md`；重跑 `git grep -l UI_VISUAL_FIDELITY_GATE`）；非承重者不延後產品工作。產品工作依 #1199 AI2 最新工作池續行 |
-| 5 | completed in this batch | 2026-12-09 已合併：#1543–#1561（#1556 文件同步；#1557／#1560 治理取代批；#1558 XV-M3-S1 `3ea15aee`；#1559 片B 5 鍵 `6e1a9efa`；#1560 §36.3 九類三層讀量 `e7e2dd63`；#1561 片B-2 `a8d1c208`）。更早已合併項以 main／LIVE `gh api` 為準 |
-| 6 | exact current stopping point | 施工 PR 以 LIVE 為準（重查指令見第 4 欄）；#1199 舊留言瘦身狀態見 BACKLOG `ISSUE1199-SLIM`、公開資料權利稽核待裁見 `I1144-LIC-THREE-QUESTIONS`；XV-M3-S2 已合併（#1563）、S3 在途（#1564）；R7-S10-COPY 未結義務見 BACKLOG 該列完整未結項（不簡化為單一項）；待證據或裁示項見 BACKLOG：`DH-357-DIV-FIELD`（BACKLOG）修法待欄位證據＋原金融 Gate、全 NaN 是否另立碼待 GPT、`DH-LI-OI-FALLBACK-A` 仍 B（A 待本人 Gate） |
-| 7 | next single action | LIVE 核最新裁示／角色恢復與原工作池 → 原合法 READY 立即接續（B1 XV-M3-S3 #1564）；#1565 非作者驗收及 CI／main 後驗並行；DH-INST-FILL0 剩餘依原列與金融 Gate，不重做已合併旗標 |
+| 5 | completed in this batch | 已合併以 main／LIVE 為準（`gh api` 重查） |
+| 6 | exact current stopping point | 施工 PR 以 LIVE 為準（重查指令見第 4 欄）；#1199 舊留言瘦身狀態見 BACKLOG `ISSUE1199-SLIM`、公開資料權利稽核待裁見 `I1144-LIC-THREE-QUESTIONS`；XV-M3：S1–S4e、S4g 已合併，S4f #1573 關閉不重開，S5／S4h 暫不合併；R7-S10-COPY 未結義務見 BACKLOG 該列完整未結項（不簡化為單一項）；待證據或裁示項見 BACKLOG：`DH-357-DIV-FIELD`（BACKLOG）修法待欄位證據＋原金融 Gate、全 NaN 是否另立碼待 GPT、`DH-LI-OI-FALLBACK-A` 仍 B（A 待本人 Gate） |
+| 7 | next single action | LIVE 核裁示→收口在途 PR→依原池補位；DH-INST-FILL0 剩餘依原列與金融 Gate，不重做已合併旗標 |
 | 8 | tests / CI 已完成 | 以各 PR 的 LIVE CI 為準；本檔不記本機測試數字 |
 | 9 | tests / CI 尚未完成 | 非作者驗收（O1／D1，守衛類加 G1）；GPT 讀 main 全文驗收（未取得前不宣告文件整理完成） |
 | 10 | unresolved true Stop Gates | 見「HOLD 與具名 Gate」 |
@@ -20,7 +20,7 @@
 | 12 | relevant evidence location | #1199 c7499557643（R18 真取代口徑）；各 PR 描述（①–⑤） |
 | 13 | recommended Model | Sonnet 5.5（本批文件改寫；治理語意高風險時由 AI2 另裁） |
 | 14 | recommended Effort | Medium |
-| 15 | last checkpoint timestamp | 2026-12-09T08:45Z（撰寫時；以 LIVE 為準） |
+| 15 | last checkpoint timestamp | 以 LIVE 為準（不寫死時間戳） |
 
 ## 現行階段
 
