@@ -9,10 +9,10 @@
 | 1 | latest verified main SHA | 撰寫時：main `e9290f48`，規則指紋 `48537b25`；以 LIVE 為準（`git log -1 -- CLAUDE.md PROJECT_RULES.md`） |
 | 2 | current working branch | `claude/w-handoff-1208`（HANDOFF Resume Checkpoint 刷新） |
 | 3 | current PR | #1542（本刷新）＋進行中 PR 見第 4 欄 |
-| 4 | current task / batch | 現行工作按 AI2 工作池（撰寫時快照，LIVE 為準）；DG-357-DIV-FIELD 已給最小方案 A 研究方向（官方欄位／既有金融定義／樣本→原金融 Gate，見 #1199 c7534732819）；META-LEAK #1544、XV-M3 #1543（已合併 `156420fc`）依 LIVE。`UI_VISUAL_FIDELITY_GATE`（C1）與 vnext 現行義務層掃描（A1）仍按原 Gate 並行驗收（位置：`PROJECT_RULES.md`、`docs/DECISIONS.md`；重跑 `git grep -l UI_VISUAL_FIDELITY_GATE`）；非承重者不延後產品工作。產品工作依 #1199 AI2 最新工作池續行 |
+| 4 | current task / batch | 現行工作按 AI2 工作池；無在途施工 PR（開啟中者僅 HOLD 具名 Gate，見下節；重查 `gh api 'repos/linchen-20200325/my-stock-dashboard/pulls?state=open&per_page=100'`）。`UI_VISUAL_FIDELITY_GATE`（C1）與 vnext 現行義務層掃描（A1）仍按原 Gate 並行驗收（位置：`PROJECT_RULES.md`、`docs/DECISIONS.md`；重跑 `git grep -l UI_VISUAL_FIDELITY_GATE`）；非承重者不延後產品工作。產品工作依 #1199 AI2 最新工作池續行 |
 | 5 | completed in this batch | 2026-12-08 已合併：#1534（`48537b25`）、#1535（`437c3d62`）、#1536（`0b05286c`）、#1537（`4395ab9d`）、#1538（`5b0a5829`）、#1540（`f4088675`）、#1541（`a9304612`）、#1539（`e9290f48`）。其餘已合併項以 main／LIVE `gh api` 為準 |
-| 6 | exact current stopping point | #1544 依實際 QA／CI（#1543 已合併；須依 #1199 c7535183915 以最新 main 重驗兩組交互負控）；DG-357 按原證據前置，非待 GPT 初答；未合併者以 LIVE 為準 |
-| 7 | next single action | LIVE GitHub Verification Gate → 最新有效 GPT／本人裁示與原 PR／BACKLOG 承接核對 → 原 D9 續 §8.4 雙欄（#1199 c7531932079／c7534732819）、DH-INST-FILL0 狀態同步及合法 READY |
+| 6 | exact current stopping point | 無在途施工 PR（重查指令見第 4 欄）；待證據或裁示項見 BACKLOG：DG-357 修法待欄位證據＋原金融 Gate、全 NaN 是否另立碼待 GPT、`DH-LI-OI-FALLBACK-A` 仍 B（A 待本人 Gate） |
+| 7 | next single action | LIVE GitHub Verification Gate → 最新有效 GPT／本人裁示與原 PR／BACKLOG 承接核對 → DH-INST-FILL0 狀態同步及合法 READY |
 | 8 | tests / CI 已完成 | 以各 PR 的 LIVE CI 為準；本檔不記本機測試數字 |
 | 9 | tests / CI 尚未完成 | 非作者驗收（O1／D1，守衛類加 G1）；GPT 讀 main 全文驗收（未取得前不宣告文件整理完成） |
 | 10 | unresolved true Stop Gates | 見「HOLD 與具名 Gate」 |
@@ -53,7 +53,7 @@
 - **`DATACONTRACT-CHIPS-TTL-LABEL`**：WAIT；修法需改 95 個守衛 digest／還原鏈（責任 AI2→GPT）。
 - **`RIGHTS-TWSTHR-CHIP`**：不新增、不擴大、不外傳、不升格；官方替代接入屬換來源 Gate（本人）。
 - **已實作未驗證（產品驗收未完成；合併不等於產品完成）**：S1 #1406 左導覽、S2 #1412 頁名、S3 #1404／#1407 頁底單一 OneBrain 槽（手機實機觸控 NV）；#1425 新標的未點擊零 AI 呼叫守衛（守衛屬測試層，runtime 實測另核）；四軸純計算層／payload／VM（#1381／#1383／#1400／#1401／#1403／#1413／#1416）——限定：四軸限制見上方軸級聚合項。#1422 主題網址與 #1426 跨頁返回的實作已合併，驗收同樣未完成（見上節）。
-- **BACKLOG 待裁指標（不展開）**：全 NaN close：合法 schema 無有效觀測，先核既有 missing／error 與負控，未證保留灰（`NUI2-TWII-ALLNAN-CLOSE`，見 #1199 c7534732819）；`DH-LI-OI-FALLBACK-A` 仍為 B，A 須先前置比較與本人 Gate；R7-S10-COPY 片 B 8 鍵 Copy Gate（見 `R7-S10-COPY`）。
+- **BACKLOG 待裁指標（不展開）**：全 NaN close：現況同合法空表灰態且不顯真值（#1548 釘選），是否另立碼待 GPT（`NUI2-TWII-ALLNAN-CLOSE`）；`DH-LI-OI-FALLBACK-A` 仍為 B，A 須先前置比較與本人 Gate；R7-S10-COPY 片 B 8 鍵 Copy Gate（見 `R7-S10-COPY`）。
 - **A1–A8 預解阻安排**：`A-PREUNBLOCK-SIX`（安排非結果）。
 
 ## HOLD 與具名 Gate（皆未解除）
