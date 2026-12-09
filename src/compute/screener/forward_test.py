@@ -107,18 +107,20 @@ def benchmark_returns_from_close(close, cohorts) -> dict:
         return {}
     _raw = pd.Series(close)
     s = _raw.dropna()
-    log_na_drop(_raw, s, tag="forward_test/benchmark_returns_from_close", series="基準收盤",
+    log_na_drop(_raw, s, tag="forward_test/benchmark_returns_from_close", series="0050 基準",
                 what="基準收盤")  # DH-NA-DROP-LOG-2:純觀測,不改回傳
     if s.empty:
         return {}
     idx = pd.to_datetime(s.index, errors="coerce")
     if getattr(idx, "tz", None) is not None:
         idx = idx.tz_localize(None)
-    _reidx = pd.Series(s.to_numpy(), index=idx)
-    s = _reidx.dropna()
-    log_na_drop(_reidx, s, tag="forward_test/benchmark_returns_from_close", series="基準收盤(重建索引後)",
-                what="基準收盤")  # 值已先 dropna ⇒ 實務不觸發;與上一處同一觀測口徑
-    s = s.sort_index()
+    # W-FT-BENCH-NAT:日期索引轉不出來(NaT)的列先丟掉再排序。否則 sort_index 把 NaT 排最後,
+    # s.iloc[-1] 會取 NaT 列的值當「現價」(結果錯且無警示)。值在上面已 dropna,這裡只清 NaT 索引列。
+    _reidx = pd.DataFrame({"_d": idx, "close": s.to_numpy()})
+    _kept = _reidx.dropna(subset=["_d"])
+    log_na_drop(_reidx, _kept, tag="forward_test/benchmark_returns_from_close", series="0050 基準",
+                subset=["_d"], what="日期索引")  # 樣本為列序號(無日期可列);丟棄筆數留痕
+    s = pd.Series(_kept["close"].to_numpy(), index=pd.DatetimeIndex(_kept["_d"])).sort_index()
     if s.empty:
         return {}
     _cur = float(s.iloc[-1])

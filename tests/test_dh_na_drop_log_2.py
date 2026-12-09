@@ -65,7 +65,9 @@ def _old_bench(close, cohorts):
         _prior = s[s.index <= _d]
         if _prior.empty:
             continue
-        out[c] = _cur / float(_prior.iloc[-1]) - 1.0
+        _entry = float(_prior.iloc[-1])
+        if _entry > 0:
+            out[str(c)] = _cur / _entry - 1.0
     return out
 
 
@@ -117,3 +119,66 @@ def test_cross_quarter_clean_input_prints_nothing(capsys):
     clean, _ = _quarters()
     cqt.compute_cross_quarter_trends(clean)
     assert capsys.readouterr().out == ""
+
+
+# ---- W-FT-BENCH-NAT:NaT 索引列不得被當最新現價 ----
+def _nat_series():
+    return pd.Series(np.arange(1.0, 11.0),
+                     index=pd.Index([pd.NaT] + list(pd.date_range("2026-01-01", periods=9))))
+
+
+def test_benchmark_nat_index_row_not_used_as_latest(capsys):
+    r = ft.benchmark_returns_from_close(_nat_series(), ["2026-01-04"])
+    out = capsys.readouterr().out
+    assert r == {"2026-01-04": 1.0}          # 修前為 -0.8(NaT 列值 1 被當現價)
+    assert "清掉 1 筆日期索引為空值的列" in out
+
+
+def test_benchmark_nat_equals_prefiltered_input():
+    s = _nat_series()
+    co = ["2026-01-04", "2026-01-09", "2025-01-01"]
+    assert ft.benchmark_returns_from_close(s, co) == ft.benchmark_returns_from_close(s[s.index.notna()], co)
+
+
+def test_benchmark_all_nat_index_returns_empty():
+    s = pd.Series([1.0, 2.0], index=pd.Index([pd.NaT, pd.NaT]))
+    assert ft.benchmark_returns_from_close(s, ["2026-01-04"]) == {}
+
+
+def test_benchmark_identical_to_old_when_no_nat_many_shapes(capsys):
+    d = pd.date_range("2026-01-01", periods=12)
+    cases = [
+        pd.Series(np.linspace(10, 20, 12), index=d),
+        pd.Series(np.linspace(10, 20, 12), index=d.tz_localize("Asia/Taipei")),
+        pd.Series(np.linspace(10, 20, 12), index=[str(x.date()) for x in d]),
+        pd.Series(np.linspace(10, 20, 12), index=d[::-1]),                 # 亂序
+        pd.Series(list(np.linspace(10, 20, 11)) + [np.nan], index=d),      # 值 NaN
+        pd.Series([5.0] * 6 + [6.0] * 6, index=list(d[:6]) + list(d[:6])),  # 重複索引
+    ]
+    co = ["2026-01-01", "2026-01-05", "2026-01-12", "2025-01-01", "bad"]
+    for c in cases:
+        assert ft.benchmark_returns_from_close(c, co) == _old_bench(c, co)
+    capsys.readouterr()
+
+
+# ---- O1 SHOULD①:非正值收盤、僅 season 空 ----
+def test_benchmark_nonpositive_prices_behavior_pinned():
+    d = pd.date_range("2026-01-01", periods=5)
+    # 最新收盤 <=0 → {}(不猜);cohort 當日進場價 <=0 → 該 cohort 不放 key
+    assert ft.benchmark_returns_from_close(pd.Series([10, 10, 10, 10, 0.0], index=d), ["2026-01-02"]) == {}
+    assert ft.benchmark_returns_from_close(pd.Series([10, 10, 10, 10, -3.0], index=d), ["2026-01-02"]) == {}
+    r = ft.benchmark_returns_from_close(pd.Series([0.0, 8.0, 10.0, 10.0, 12.0], index=d), ["2026-01-01", "2026-01-03"])
+    assert r == {"2026-01-03": 12.0 / 10.0 - 1.0}   # 進場價 0 的 cohort 被略過
+
+
+def test_cross_quarter_season_only_nan_rows_are_dropped(capsys):
+    clean, _ = _quarters()
+    bad = dict(stock_id="2330", revenue=1.0, gross_profit=1.0, op_income=1.0, total_assets=1.0,
+               total_liab=1.0, roc_year=115, season=None)    # 僅 season 空
+    dirty = pd.concat([clean, pd.DataFrame([bad])], ignore_index=True)
+    r_clean = cqt.compute_cross_quarter_trends(clean)
+    capsys.readouterr()
+    r_dirty = cqt.compute_cross_quarter_trends(dirty)
+    out = capsys.readouterr().out
+    pd.testing.assert_frame_equal(r_clean, r_dirty)
+    assert "清掉 1 筆期別(roc_year/season)為空值的列" in out
