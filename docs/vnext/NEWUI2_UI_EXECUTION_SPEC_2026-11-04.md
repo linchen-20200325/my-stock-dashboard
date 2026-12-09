@@ -13,7 +13,7 @@
 3. **Chart-first 但不是 Chart Wall**：有正式資料與可解釋語意才畫圖；不混單位、不用誤導雙軸、不新造市場判斷。主要圖表附近放一行短 SPEC（標的／區間／頻率／單位／base／資料日／source／缺值，僅按該圖所需）；未知值顯示未提供，不手寫最新日。
 4. **投資頁不放整包 evidence**：不放「▸ 為什麼（L2）」、「▸ 指標明細（L3）」、「▸ 原始表／工程診斷（L3）」、raw JSON、traceback、PORT／Stage／Gate／Aggregator 等工程內文、全系統 Missing 清單。能留在 UI 的是少量可判讀 evidence／必要數字／一行 source-as_of-freshness；內部資料仍完整保存。
 5. **資料健康度集中處**：詳細來源／缺值／日期／freshness 與開發診斷集中於「資料與設定」頁〔R7 §2：唯一全站四軸；兩套名詞（四軸／三層 vs Level 1/2/3）對映未定，待 BACKLOG M5／FUI-FOUR-STATE-MAP 處理，本檔不定；首屏摘要及覆蓋範圍→完整逐項可篩選清單→進階診斷預設收合〕；允許該專屬區內分層收合（Level 3 預設收合為客戶裁示）；其他頁只留一行資料可信度摘要／入口。
-6. **登入與帳戶狀態**：狀態只能由正式 auth contract 提供，沒有時誠實標示未接線，不把 FAKE scenario／query string 當登入；帳號與 compact Account Area 的位置依 R7 §2 與 AC，不在本檔另定。
+6. **登入與帳戶狀態**：狀態只能由正式 auth contract 提供，沒有時誠實標示未接線，不把 FAKE scenario／query string 當登入；帳號與 compact Account Area 的位置依 AC §2.5，不在本檔另定。
 
 ## 1. 橫跨各頁的版面／互動契約
 

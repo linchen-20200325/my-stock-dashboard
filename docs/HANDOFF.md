@@ -8,10 +8,10 @@
 |---|---|---|
 | 1 | latest verified main SHA | 撰寫時：main `a8d1c208`（#1561 合併；CI 以 LIVE 為準），規則指紋 `e7e2dd63`（#1560）；以 LIVE 為準（`git log -1 -- CLAUDE.md PROJECT_RULES.md`） |
 | 2 | current working branch | `claude/w-sync-1209b`（BACKLOG／HANDOFF 取代式回寫；快照，以 LIVE 為準） |
-| 3 | current PR | 撰寫時：#1556–#1563 已合併；在途＝#1564（XV-M3-S3）與 #1565（BACKLOG 登記）Draft；其餘僅原 HOLD 舊件；現況依 LIVE |
+| 3 | current PR | 現況導航（動態 SHA／PR 以 LIVE 為準，不寫死）：①寫入線＝B1（XV-M3-S3 #1564→S4c／S4f／S5，同檔序列）、A1（S4e／S4g，disjoint 檔）、C1（文件批）；②QA 線＝O1／D1（非作者）；③P1 空位＝無合法 READY：R7-S10-COPY L15 單位字樣待本人／GPT Copy Gate（owner AI2→GPT，恢復條件＝核准字樣）、四軸 producer／OneBrain 真 caller／單位映射屬原 HOLD、`THEME-CONFIG-BASE-DARK-FIRSTPAINT` 屬 Decision Gate、「我的」頁僅部分線框簽核且 auth／資料權利 Gate 未開；④G1 空位＝唯讀：DG-LIC 公開 repo 追蹤 FinMind／Yahoo 等檔（`I1144-LIC-THREE-QUESTIONS`，owner 客戶／GPT）；其餘僅原 HOLD 舊件 |
 | 4 | current task / batch | 現行工作按 AI2 工作池；施工 PR 以 LIVE 為準（重查：`gh api "repos/linchen-20200325/my-stock-dashboard/pulls?state=open&per_page=100" --jq '.[]|"\(.number) \(.title)"'`）；有具名 Gate 的 HOLD 見下節。`UI_VISUAL_FIDELITY_GATE`（C1）與 vnext 現行義務層掃描（A1）仍按原 Gate 並行驗收（位置：`PROJECT_RULES.md`、`docs/DECISIONS.md`；重跑 `git grep -l UI_VISUAL_FIDELITY_GATE`）；非承重者不延後產品工作。產品工作依 #1199 AI2 最新工作池續行 |
 | 5 | completed in this batch | 2026-12-09 已合併：#1543–#1561（#1556 文件同步；#1557／#1560 治理取代批；#1558 XV-M3-S1 `3ea15aee`；#1559 片B 5 鍵 `6e1a9efa`；#1560 §36.3 九類三層讀量 `e7e2dd63`；#1561 片B-2 `a8d1c208`）。更早已合併項以 main／LIVE `gh api` 為準 |
-| 6 | exact current stopping point | 施工 PR 以 LIVE 為準（重查指令見第 4 欄）；XV-M3-S2 已合併（#1563）、S3 在途（#1564）；R7-S10-COPY 未結義務見 BACKLOG 該列完整未結項（不簡化為單一項）；待證據或裁示項見 BACKLOG：DG-357 修法待欄位證據＋原金融 Gate、全 NaN 是否另立碼待 GPT、`DH-LI-OI-FALLBACK-A` 仍 B（A 待本人 Gate） |
+| 6 | exact current stopping point | 施工 PR 以 LIVE 為準（重查指令見第 4 欄）；XV-M3-S2 已合併（#1563）、S3 在途（#1564）；R7-S10-COPY 未結義務見 BACKLOG 該列完整未結項（不簡化為單一項）；待證據或裁示項見 BACKLOG：`DH-357-DIV-FIELD`（BACKLOG）修法待欄位證據＋原金融 Gate、全 NaN 是否另立碼待 GPT、`DH-LI-OI-FALLBACK-A` 仍 B（A 待本人 Gate） |
 | 7 | next single action | LIVE 核最新裁示／角色恢復與原工作池 → 原合法 READY 立即接續（B1 XV-M3-S3 #1564）；#1565 非作者驗收及 CI／main 後驗並行；DH-INST-FILL0 剩餘依原列與金融 Gate，不重做已合併旗標 |
 | 8 | tests / CI 已完成 | 以各 PR 的 LIVE CI 為準；本檔不記本機測試數字 |
 | 9 | tests / CI 尚未完成 | 非作者驗收（O1／D1，守衛類加 G1）；GPT 讀 main 全文驗收（未取得前不宣告文件整理完成） |
@@ -46,14 +46,14 @@
 ## 待裁與待驗（責任人）
 
 - **Stage F**：B0 維持實際 caller HOLD，不以僅 TWII 代完整母集（GPT c7473634846）；缺口、分母、合法來源沿原解阻。
-- **58 原因碼＋19 標籤與空狀態文案**：對照表 `docs/vnext/R7_REASON_CODE_COPY_MAP_2026-12-07.md`；58＋19 依 R7 §10 及 c7479834491 的產品 Copy 裁定，已核範圍不重問；第四軸措辭衝突及尚需原具名 Copy Gate、實作與驗收見 `R7-S10-COPY`／`R7-S10-VALUED-SEGMENT`，未驗不稱完成。本人核准原件與 GPT 審查分列，不升格候選。
+- **58 原因碼＋19 標籤與空狀態文案**：對照表 `docs/vnext/R7_REASON_CODE_COPY_MAP_2026-12-07.md`；58＋19 依 R7 §10 及 c7479834491 的產品 Copy 裁定，已核範圍不重問；實作、驗收與未結義務（L15 單位等）見 BACKLOG `R7-S10-COPY`／`R7-S10-VALUED-SEGMENT`，未驗不稱完成。本人核准原件與 GPT 審查分列，不升格候選。
 - **P0 治理修正**：P0 治理原已驗部分保留；現行管理與驗收方法＝#1199 c7506186266，具名未結義務按原 BACKLOG／PR；歷史裁示僅定點追溯，不作開工入口。
 - **R7 §10 待查證項**：`R7-S10-*`、`R7-ALERT-HYSTERESIS-PARAMS`、`R7-DEGRADE-L1L2-POPULATION`、`R6-PAGENAME-INPAGE-OPEN`（owner 依各列，見 `docs/BACKLOG.md`）。
 - **軸級聚合**：`FOURAXIS-AXIS-AGGREGATION-OPEN`。四軸目前無 production producer，四軸值全為未知／資料未取得，不得視為已交付能力（GPT c7482775146）。
 - **`DATACONTRACT-CHIPS-TTL-LABEL`**：WAIT；修法需改 95 個守衛 digest／還原鏈（責任 AI2→GPT）。
 - **`RIGHTS-TWSTHR-CHIP`**：不新增、不擴大、不外傳、不升格；官方替代接入屬換來源 Gate（本人）。
 - **已實作未驗證（產品驗收未完成；合併不等於產品完成）**：S1 #1406 左導覽、S2 #1412 頁名、S3 #1404／#1407 頁底單一 OneBrain 槽（手機實機觸控 NV）；#1425 新標的未點擊零 AI 呼叫守衛（守衛屬測試層，runtime 實測另核）；四軸純計算層／payload／VM（#1381／#1383／#1400／#1401／#1403／#1413／#1416）——限定：四軸限制見上方軸級聚合項。#1422 主題網址與 #1426 跨頁返回的實作已合併，驗收同樣未完成（見上節）。
-- **BACKLOG 待裁指標（不展開）**：全 NaN close：現況同合法空表灰態且不顯真值（#1548 釘選），是否另立碼待 GPT（`NUI2-TWII-ALLNAN-CLOSE`）；`DH-LI-OI-FALLBACK-A` 仍為 B，A 須先前置比較與本人 Gate；R7-S10-COPY 片 B 8 鍵 Copy Gate（見 `R7-S10-COPY`）。
+- **BACKLOG 待裁指標（不展開）**：全 NaN close：現況同合法空表灰態且不顯真值（#1548 釘選），是否另立碼待 GPT（`NUI2-TWII-ALLNAN-CLOSE`）；`DH-LI-OI-FALLBACK-A` 仍為 B，A 須先前置比較與本人 Gate；R7-S10-COPY 未結義務見 BACKLOG 該列。
 - **A1–A8 預解阻安排**：`A-PREUNBLOCK-SIX`（安排非結果）。
 
 ## HOLD 與具名 Gate（皆未解除）

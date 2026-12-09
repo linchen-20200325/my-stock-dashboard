@@ -111,7 +111,7 @@
 
 - 斷點 640／768／769；`.block-container` 側距 14.4px；圖寬實量 **361.2px**（`docs/vnext/newui2_realfeed/viewport_measurements.json` 內有 361.2、14.4、`no_horizontal_scroll` 欄位，FACT；本批未重測）。
 - `.ui2-grid`＝`repeat(auto-fit,minmax(150px,1fr))`（FACT：`src/ui2/shell/css.py`）→ 390 寬為 **2 欄**（每欄約 173px）。INFERENCE：mini 小卡的 SPEC 行在 173px 欄寬內會折成 3～4 行，故 W0／W1 mini 版位在手機建議**單欄堆疊**（Q4 子項）。
-- 字級下限：chip .7rem、meta／圖例 .75rem、SVG 軸字 10px；Dark-only；手機單欄堆疊、無水平捲動。
+- 字級下限：chip .7rem、meta／圖例 .75rem、SVG 軸字 10px；明亮預設、暗色可選（R7 §2）；手機單欄堆疊、無水平捲動。
 - 現行日 K 圖元件（FACT）：自刻 inline SVG `_kbar_svg`，`KBAR_PLOT_H=220`、左 y 軸 52px、無 plotly、無 JS；圖下 meta 行格式為 `資料日 <日期>｜<來源>｜缺值不補`（`kbar_meta_text`）。**註**：Active Contract §4 的 SPEC 範例是 `SPEC｜<頻率>｜<來源>｜資料日 <MM/DD>｜<缺值處理>`，與已落地的 meta 行**順序不同**；本檔沿用**已落地**的 meta 行格式（與派工格式一致），並把差異列為 Q3 子項。
 
 ---
@@ -167,7 +167,7 @@
   - **依據 1（FACT：本次讀 `src/ui2/views/market.py::render`）**：現行實際順序＝日 K（`kbar_chart_html`／`primary_slot_html`）→ 期間切換 → 今日變化（`delta_below_html`）→ 核心卡（`render_cards`）→ 大盤當日資料（`render_official_market_day`）→ OneBrain → 其餘區塊（`render_sections`）。
   - **依據 2（引原文）**：Active Contract §3.1 原序中「VIX＋既有門檻帶 → Macro mini」本屬核心卡之後的其餘區塊；DEC-157 原文「**本條只取代其中『OneBrain 的位置』**」，只把 OneBrain 移到核心卡之後、其餘區塊之前。
   - **結果**：A′＝圖落在原契約 VIX／Macro mini 的槽位，**不推移 OneBrain 位置**，符合 GPT Q1「不改 OneBrain 位置」。本文最初的位置 A（6 卡後、OneBrain 前）**撤回**；§6「位置 A：`render_cards` 之後、`render_official_market_day` 之前」之插入點敘述同此更正。
-  - **核准視覺原件對讀（O-1319-CLOSE 補核；FACT：本次讀 `docs/vnext/NEWUI2_TOP_FIVE_APPROVED_VISUAL_AND_SAFETY_GATE_2026-11-07.md`〔DEC-146，使用者 2026-11-07 核准五頁頂部導覽〕§2）**：該原件對 📊 市場頁只核准「頂部兩列導覽 → 各頁現有主要狀態／是否需要行動 → 下一步／主要 CTA → 必要資料日期、缺值及來源提示 → 既有首屏安全量測邊界 → Primary 圖／誠實空槽與 SPEC → **後續必要資訊**」（手機）與「既有頁面標題／主要 CTA、狀態…→ 既有圖表／合法資料與必要來源」（桌機），且明寫「核准位置與順序，**不核准固定像素高度**」。**它沒有列出 VIX、Macro mini 或 OneBrain 的位置，也沒有對圖區位置的具名約束。** A′（圖區在 OneBrain 之後的其餘區塊）落在其「後續必要資訊」範圍內、不動首屏與 Primary 圖／空槽，故**判定與原件一致、不衝突**（INFERENCE：原件對圖區位置沉默，故為「不衝突」而非「已被明文核准」）。另：`NEWUI2_MARKET_TWII_CHART_WIRING_VISUAL_SPEC_2026-11-09.md` 檔頭自稱「客戶核准視覺契約與接線契約前不得施工、全部為研究候選」，**不是核准視覺**，未作為約束；DEC-133 G-3 的舊順序已由 DEC-157 取代（見上）。**限制**：只讀了上述兩份原件與 DEC-157 引文，**未逐檔讀其他 `NEWUI2_*` 文件**；是否存在其他具名本人線框約束圖區位置，本文**無法排除**，若有須停手回報。
+  - **核准視覺原件對讀（O-1319-CLOSE 補核；FACT：本次讀 `docs/vnext/NEWUI2_TOP_FIVE_APPROVED_VISUAL_AND_SAFETY_GATE_2026-11-07.md`〔DEC-146，使用者 2026-11-07 核准五頁頂部導覽〕§2）**：該原件對 📊 市場頁只核准「頂部兩列導覽 → 各頁現有主要狀態／是否需要行動 → 下一步／主要 CTA → 必要資料日期、缺值及來源提示 → 既有首屏安全量測邊界 → Primary 圖／誠實空槽與 SPEC → **後續必要資訊**」（手機）與「既有頁面標題／主要 CTA、狀態…→ 既有圖表／合法資料與必要來源」（桌機），且明寫「核准位置與順序，**不核准固定像素高度**」。**它沒有列出 VIX、Macro mini 或 OneBrain 的位置，也沒有對圖區位置的具名約束。** A′（圖區在 OneBrain 之後的其餘區塊）落在其「後續必要資訊」範圍內、不動首屏與 Primary 圖／空槽，故**判定與原件一致、不衝突**（INFERENCE：原件對圖區位置沉默，故為「不衝突」而非「已被明文核准」）。另：`NEWUI2_MARKET_TWII_CHART_WIRING_VISUAL_SPEC_2026-11-09.md` 檔頭自稱「客戶核准視覺契約與接線契約前不得施工、全部為研究候選」，**不是核准視覺**，未作為約束；DEC-133 G-3 的舊順序已由 DEC-157 取代（見上）。**限制**：只讀了上述兩份原件與 DEC-157 引文，**未逐檔讀其他 `NEWUI2_*` 文件**；是否存在其他具名本人線框約束圖區位置，本文**無法排除**，若有須停手回報。（導覽部分已由 R7 §2 取代：桌機左導覽／手機上方五格）
   - **未解（INFERENCE，不影響上述）**：圖區在「其餘區塊」內相對「市場資金與籌碼」（OneBrain 下方，客戶 Issue #1136 指定）的先後，本文**不排**；實作前另核。
 - 因此本節 §3.1 ASCII 的「圖區在 6 卡之後、OneBrain 之前」**僅為最初撰寫時的位置 A 示意，已被 A′ 取代，不是插入點**。圖區的區塊本身（VIX＋Macro mini）、W0 不進程式（§5.1 Q5）、無新 expander 三項不受影響。
 
