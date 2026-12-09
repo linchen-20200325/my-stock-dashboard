@@ -228,7 +228,7 @@ implementation → relevant tests（含真實引擎路徑 regression）→ indep
 ## 第 11 節｜Conversation／Context Lifecycle
 
 - 換窗觸發條件的唯一本文＝36.11（c7439095791：完整階段結束不是換窗時點）；換窗前先達到 Safe Checkpoint（第 6 節）並更新五檔（第 15 節 Handoff Save Check；DEC-068）。
-- **新對話的啟動入口＝第 36 節；第 15 節五檔清單是入口之後的事實查核／按需讀取程序，不是第二份啟動讀序**（DEC-068）；舊脈絡查 handoff 分支 `HANDOFF.md`（只讀）。做新 UI 工作時必讀 24.1 所列現行 presentation contract 與 `docs/governance/UI_VISUAL_FIDELITY_GATE.md`；做 AI／Digest 工作時另讀 `docs/vnext/DECISION_DIGEST_CONTRACT_vNext_2026-10-29.md` 與 `docs/vnext/ONE_AI_BRAIN_BOUNDARY_vNext_2026-10-29.md`（客戶 DEC-109＋AI 總管 DEC-110，2026-10-29）。**做產品方向相關工作時仍讀 `docs/vnext/VNEXT_PRODUCT_BLUEPRINT.md`**（產品方向文件；DEC-056 第 4 點／DEC-057 地位不變）；它**不是新 UI 的視覺／呈現規格**（兩者區分見 25.1 第 5 點）。
+- **新對話的啟動入口＝第 36 節；第 15 節五檔清單是入口之後的事實查核／按需讀取程序，不是第二份啟動讀序**（DEC-068）；舊脈絡查 handoff 分支 `HANDOFF.md`（只讀）。做新 UI 工作時必讀 24.1 所列現行 presentation contract 與 `docs/governance/UI_VISUAL_FIDELITY_GATE.md`；做 AI／Digest 工作時另讀 `docs/vnext/DECISION_DIGEST_CONTRACT_vNext_2026-10-29.md` 與 `docs/vnext/ONE_AI_BRAIN_BOUNDARY_vNext_2026-10-29.md`（客戶 DEC-109＋AI 總管 DEC-110，2026-10-29）。**New UI2 產品方向以現行 R7 及其有效適用契約為準；舊 Blueprint 僅在具名歷史稽核或查證未變義務時按需追溯，不作現行施工／驗收入口**（`docs/vnext/VNEXT_PRODUCT_BLUEPRINT.md` 為產品方向歷史文件；DEC-056 第 4 點／DEC-057 地位不變）；它**不是新 UI 的視覺／呈現規格**（兩者區分見 25.1 第 5 點）。
 - 本檔（含第 3 節靜默巡航、第 9 節 Effort 自主管理）是**永久規則**：新對話讀完本檔即自動繼承，不需客戶再次提醒；不得只寫在 HANDOFF、對話或單次 prompt（DEC-059）。
 - **不得要求客戶重講已落盤資訊**（36.3「嚴禁要求使用者重複解釋」；DEC-014「不重新摘要；不重問；不重做」）。
 - AI 自動產生的對話壓縮摘要**不是客戶原文**，不得當 Decision 來源（DEC 來源類別規則，`docs/DECISIONS.md` 0.1）。
@@ -680,7 +680,7 @@ Scope Inflation Guard
 1. `PROJECT_RULES.md` 第 36～41 節（內部順序依第 0.1 節：第 37 節〔含 37.9〕> 第 36 節〔入口＋索引，不覆蓋第 37 節〕> 第 38 節〔v3 現行〕> 第 39 節 > 第 40／41 節）
 3. `PROJECT_RULES.md` 第 0～35 節其餘＋`docs/governance/*`（例 `MODEL_EFFORT_POLICY_2026-10-25.md`、`UI_VISUAL_FIDELITY_GATE.md`）
 4. 最新有效 DEC（`docs/DECISIONS.md`；**客戶 DEC > AI 總管內部 DEC**；被取代者看條頭 📌 與第 5 節取代鏈）
-5. 正式契約／Visual SSOT：**New UI2 正式契約**＝R7（`docs/vnext/NEWUI2_CURRENT_TARGET_R7_2026-12-07.md`；產品目標、五頁、導覽、版型）→ `docs/vnext/NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md`（**語意／規則**；見第 30 節第 8 點；決策者 客戶，D4 裁示，DEC-172）。Legacy Presentation Contract（`PRESENTATION_CONTRACT_vNext_2026-10-29.md`）、D2.5 A／B／C 規格（`docs/vnext/NEWUI_D25_{A,B,C}_*.md`；與 Phase 1 契約衝突時以 Phase 1 契約為準）與 d25 blueprint（`docs/vnext/d25_wireframes/*.html`）屬 **Legacy New UI 歷史／參考**，**不再是 New UI2 的施工或視覺驗收基準**；其餘 Phase 1 文件（Decision Digest Contract、One AI Brain Boundary、Migration Plan、Supersede Map）仍屬本層。⚠️ **用語區分**：小寫 **blueprint**＝DEC-092 核准的 d25 mockup（`docs/vnext/d25_wireframes/*.html`），是 **Visual SSOT**（Legacy New UI 視覺驗收基準）；大寫 **Blueprint**＝產品方向文件 `docs/vnext/VNEXT_PRODUCT_BLUEPRINT.md`（DEC-056 第 4 點／DEC-057；最終產品方向，非實作授權、非視覺規格）。產品方向相關工作讀 Blueprint；視覺／呈現依本點所列 New UI2 契約（Legacy New UI 依 blueprint 與 Presentation Contract）。
+5. 正式契約／Visual SSOT：**New UI2 正式契約**＝R7（`docs/vnext/NEWUI2_CURRENT_TARGET_R7_2026-12-07.md`；產品目標、五頁、導覽、版型）→ `docs/vnext/NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md`（**語意／規則**；見第 30 節第 8 點；決策者 客戶，D4 裁示，DEC-172）。Legacy Presentation Contract（`PRESENTATION_CONTRACT_vNext_2026-10-29.md`）、D2.5 A／B／C 規格（`docs/vnext/NEWUI_D25_{A,B,C}_*.md`；與 Phase 1 契約衝突時以 Phase 1 契約為準）與 d25 blueprint（`docs/vnext/d25_wireframes/*.html`）屬 **Legacy New UI 歷史／參考**，**不再是 New UI2 的施工或視覺驗收基準**；其餘 Phase 1 文件（Decision Digest Contract、One AI Brain Boundary、Migration Plan、Supersede Map）仍屬本層。⚠️ **用語區分**：小寫 **blueprint**＝DEC-092 核准的 d25 mockup（`docs/vnext/d25_wireframes/*.html`），是 **Visual SSOT**（Legacy New UI 視覺驗收基準）；大寫 **Blueprint**＝產品方向文件 `docs/vnext/VNEXT_PRODUCT_BLUEPRINT.md`（DEC-056 第 4 點／DEC-057 的歷史產品方向文件，非現行 New UI2 產品目標、非實作授權、非視覺規格）。New UI2 產品方向以現行 R7 及其有效適用契約為準；舊 Blueprint 僅在具名歷史稽核或查證未變義務時按需追溯，不作現行施工／驗收入口；視覺／呈現依本點所列 New UI2 契約（Legacy New UI 依 blueprint 與 Presentation Contract）。
 6. `docs/PROJECT_STATE.md`
 7. `docs/BACKLOG.md`
 8. `docs/HANDOFF.md`（**只當索引**，指向正式文件；不是規格 SSOT）
@@ -916,7 +916,7 @@ GitHub 實況 > code／tests 實際輸出 > 正式文件 > `docs/HANDOFF.md` > `
 
 - **產品交付優先**（c7437441352）：派工與排序以 New UI2 五頁、OneBrain 四 Lens、M1–M7、合法真資料、正式 Cloud 的實際交付為第一優先；局部阻塞不凍結其他合法 READY（讀法唯一定義見 36.13）。
 - **GPT 產品方向、承重規格及施工計畫核證**（唯一本文；分工表與更新見第 31 節／31.2；c7438873523）：唯一管理執行方法依 #1199 c7506186266 第 1–5 點；先核本功能適用的原核准基準與承重正文、必要依賴及具名計畫，再依原授權施工。GPT 對 New UI2 五頁、OneBrain 四 Lens、Real Data First、正式 Cloud 主動做產品方向驗收，並獨立核合併後固定 SHA 正文及產品證據；不代非作者 O、D、G 或原具名獨立／真值／權利／金融語意／Cloud／merge Gate，不新增逐 PR GPT 核准。可靠全文證據未失效才核差額。
-- **現行正式產品目標讀法**（現行＝客戶核准 CURRENT_TARGET R7，c7479212103）：上兩條所稱「New UI2 五頁」現行目標為📊市場／🎯標的／💼持有／👤我的／🗂資料與設定；股票保全 OneBrain 四 Lens（大盤、產業前瞻、持股健檢、反方風險）與市場／持股 Delta，各投資頁頁底單一頁級分析。R7 是產品目標、**不放行任何 Gate**；整理驗收達成後恢復產品優先的條件由 GPT 核對（階段 1 已於 GPT c7467912202 驗收 PASS；階段 2 起依 36.6、36.7）。
+- **現行正式產品目標讀法**（現行＝客戶核准 CURRENT_TARGET R7，c7479212103）：上兩條所稱「New UI2 五頁」現行目標為📊市場／🎯標的／💼持有／👤我的／🗂資料與設定；股票保全 OneBrain 四 Lens（大盤、產業前瞻、持股健檢、反方風險）與市場／持股 Delta，各投資頁頁底單一頁級分析。R7 是產品目標、**不放行任何 Gate**；階段1已依c7467912202完成當時具證據的治理範圍驗收；階段2按36.6/36.7及c7506186266逐切片核承重依賴，合法READY不等無關治理；後續整體履約仍依原證據驗收。
 
 ### 36.9 V2 游標
 
