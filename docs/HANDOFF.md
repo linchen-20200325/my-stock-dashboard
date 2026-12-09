@@ -68,7 +68,7 @@ Streamlit Cloud 實際追蹤分支與是否被動更新、runtime 畫面；手�
 
 ## 下一個唯一安全接手點
 
-重做 LIVE GitHub Verification Gate → 依 #1199 AI2 最新工作池留言續行（`39.1`／`36.13`；局部阻塞不是全域停止）→ 按實際產品依賴核承重正文與具名計畫。R18 殘餘與 vnext 掃描按原 Gate 並行驗收，不是產品工作的前置條件；無依賴的合法 READY 不等待。
+重做 LIVE GitHub Verification Gate → 依 #1199 AI2 最新工作池留言續行（`39.1`／`36.13`；局部阻塞不是全域停止）→ 按實際產品依賴核承重正文與具名計畫。vnext 現行義務層掃描（A1）與 `UI_VISUAL_FIDELITY_GATE`（C1）按原 Gate 並行驗收，不是產品工作的前置條件；無依賴的合法 READY 不等待。
 
 ## 停止條件
 
