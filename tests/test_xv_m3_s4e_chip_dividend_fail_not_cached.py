@@ -272,3 +272,31 @@ def test_dividend_real_wrapper_success_bumps_generation_race_guard(monkeypatch):
     monkeypatch.setattr(DV, "_fetch_annual_dividends_body", fake)
     assert DV.fetch_annual_dividends("R2").empty
     assert list(DV.fetch_annual_dividends("R2").values) == [7.0] and st["n"] == 3
+
+
+# ════════════ O1 存活變異補強（#1569）：read_html ValueError 分支、解碼失敗分支 ════════════
+def test_chip_read_html_valueerror_branch_not_cached_with_html_head():
+    """頁面無表格（最常見錯誤頁）→ read_html 拋 ValueError → 視為失敗：err 專屬文案、html_head 留頭、不入快取、恢復後重抓。"""
+    f = _Fetch(_Resp(200, GOOD_HTML), _Resp(200, GOOD_HTML))
+    with patch("pandas.read_html", side_effect=ValueError("No tables found")):
+        a = _chip(f, "VE1", n=1)[0]
+    assert a["err"].startswith("pandas.read_html 在頁面找不到任何 HTML 表格")
+    assert a["df"].empty and a["html_head"] and a["tables"] == []
+    b = _chip(f, "VE1", n=1)[0]            # 不清快取再呼叫 → 必須真重抓
+    assert b["err"] == "" and len(b["df"]) == 2 and f.n == 2
+
+
+class _BadDecodeResp:
+    status_code = 200
+    content = b"x"
+
+    @property
+    def text(self):
+        raise UnicodeDecodeError("utf-8", b"\xff", 0, 1, "boom")
+
+
+def test_chip_decode_failure_branch_not_cached():
+    f = _Fetch(_BadDecodeResp(), _Resp(200, GOOD_HTML))
+    a, b = _chip(f, "DEC1")
+    assert a["err"] == "回應內容解碼失敗" and a["df"].empty
+    assert b["err"] == "" and len(b["df"]) == 2 and f.n == 2
