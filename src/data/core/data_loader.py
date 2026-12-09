@@ -1158,6 +1158,7 @@ class StockDataLoader:
             _qtr_src = 'unknown'   # v18.202 E2：季財報資料源（finmind_rest / finmind_sdk / yfinance / missing）
             _fm_failed_q: list = []   # XV-M3-S2:FinMind REST 確定的暫時性失敗(402／429／5xx／例外)；200＋空 list 不記
             _qtr_fetch_failed = False   # XV-M3-S2:任一來源「確定抓取失敗」(≠ 回空)
+            _fin_monthly_degraded = False   # XV-M3-S5:金融股月營收取不到/不可用 → 結果退化為財報原始營收(不快取)
             try:
                 import os as _os_q
                 from src.data.core.finmind_client import finmind_get  # D5 step2 v18.437 SSOT client
@@ -1285,9 +1286,10 @@ class StockDataLoader:
                             qsum['毛利率名稱'] = '毛利率'
                             qsum['是否金融股'] = True
                             return qsum, None
+                    _fin_monthly_degraded = True   # XV-M3-S5:月營收失敗／空 df／欄位不符 → 走下方退化路徑
                 except Exception:
                     # 若月營收加總也失敗，才繼續走下面的原本邏輯（避免整段中斷）
-                    pass
+                    _fin_monthly_degraded = True   # XV-M3-S5:加總例外
 
 
             # ===== 除錯資訊（保留，用來判斷 API 欄位格式）=====
@@ -1400,7 +1402,7 @@ class StockDataLoader:
                     df_quarterly['營收'] = pd.to_numeric(df_quarterly['營收_月加總'], errors='coerce').fillna(pd.to_numeric(df_quarterly['營收'], errors='coerce'))
                     df_quarterly = df_quarterly.drop(columns=['營收_月加總'])
                 else:
-                    pass  # 月營收加總失敗，繼續用財報原始值
+                    _fin_monthly_degraded = True   # XV-M3-S5:月營收加總失敗，繼續用財報原始值(退化結果不快取)
 
             # 預設指標名稱
             df_quarterly['毛利率名稱'] = '毛利率'
@@ -1610,6 +1612,10 @@ class StockDataLoader:
                 print(neg_data.to_string(index=False))
 
             _stamp_finreport_attrs(df_quarterly, 'qtr', _qtr_src)   # v18.202 E2
+            if _fin_monthly_degraded:
+                # XV-M3-S5:金融股月營收失敗 → 結果退化(財報原始營收／可能 是否金融股=False),
+                # 回傳值不變但**不入 st.cache_data**(原凍結 TTL_3DAY);冷卻期內回同一份。
+                raise _CachedFailure((df_quarterly, None))
             return df_quarterly, None
 
         except _CachedFailure:
