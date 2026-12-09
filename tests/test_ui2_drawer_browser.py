@@ -1146,9 +1146,24 @@ def _is_dark_bg(bg: str) -> bool:
     return sum(nums) / 3 < 100
 
 
+_DARK_SETTLED_JS = """(want) => {
+  const i = document.querySelector('.st-key-ui2_dark input'); const app = document.querySelector('.stApp');
+  if (!i || !app) return false;
+  const n = (getComputedStyle(app).backgroundColor.match(/\\d+/g) || []).slice(0, 3).map(Number);
+  const dark = n.length === 3 && (n[0] + n[1] + n[2]) / 3 < 100;
+  return i.checked === want && dark === want;
+}"""
+
+
+def _wait_dark(ui: Ui, want: bool) -> None:
+    """條件等待：checkbox 狀態與實際背景色同時達到 want（取代固定 sleep）。"""
+    ui.pg.wait_for_function(_DARK_SETTLED_JS, arg=want, timeout=15000)
+
+
 def _toggle_dark(ui: Ui) -> None:
+    want = not ui.pg.evaluate(_DARK_JS)
     ui.pg.locator(".st-key-ui2_dark label").first.click()
-    ui.pg.wait_for_timeout(900)
+    _wait_dark(ui, want)
 
 
 def _wait_theme_url(ui: Ui, want: bool) -> None:
@@ -1182,14 +1197,14 @@ def test_m1_m2_toggle_mirrors_url_page_switch_keeps_theme_and_history_reload_kee
             assert s["hist"] == s0["hist"], (pid, s["hist"], s0["hist"])           # 換頁不增歷史
         ui.pg.reload()                                                             # M2 暗色刷新保持
         ui.pg.wait_for_selector(".ui2-qa", timeout=40000)
-        ui.pg.wait_for_timeout(600)
+        _wait_dark(ui, True)
         assert _theme_state(ui)["dark"] is True and _is_dark_bg(_theme_state(ui)["bg"])
         _toggle_dark(ui)                                                           # 回明亮：網址乾淨（不寫 theme=light）
         _wait_theme_url(ui, False)
         assert "theme" not in ui.pg.url
         ui.pg.reload()
         ui.pg.wait_for_selector(".ui2-qa", timeout=40000)
-        ui.pg.wait_for_timeout(600)
+        _wait_dark(ui, False)
         s = _theme_state(ui)
         assert s["dark"] is False and not _is_dark_bg(s["bg"]) and "theme" not in s["url"]
         assert ui.errs == []
@@ -1229,10 +1244,11 @@ def test_m6_reconnect_keeps_dark(browser, real_url):
     ui = Ui(browser, real_url, MOBILE, "theme=dark")
     try:
         ui.ctx.set_offline(True)
-        ui.pg.wait_for_timeout(1500)
+        ui.pg.wait_for_timeout(1500)       # 保留：斷線無可觀察的完成訊號（只能給 websocket 時間掉線），屬「缺席」型等待
         ui.ctx.set_offline(False)
-        ui.pg.wait_for_timeout(6000)
+        ui.pg.wait_for_timeout(6000)       # 保留：同上，給 Streamlit 重連視窗；之後仍以條件等待確認狀態
         ui.pg.wait_for_selector(".ui2-qa", timeout=40000)
+        _wait_dark(ui, True)
         s = _theme_state(ui)
         assert s["dark"] is True and _is_dark_bg(s["bg"]), s
     finally:
@@ -1381,6 +1397,10 @@ RK_LAUNCHER = "tests/ui2_viewport/return_keep_launcher.py"
 RK_KBAR_DEFAULT, RK_KBAR_PICK = "20 日", "60 日"
 RK_MODE_DEFAULT, RK_MODE_PICK = "市場精選", "即時查一檔"
 RK_TEXT = "0050"
+# M1 判準常數（SSOT）：起點＝預設、返回後＝挑選值。客戶若改版面／預設值／選項文字，只改這一組並同步 R7 規格（#1199），
+# 不得在個別斷言裡散寫字面值；判準函式 rk_m1_baseline_kept 與負控共用這組常數。
+RK_M1_EXPECT_BEFORE = (RK_KBAR_DEFAULT, RK_MODE_DEFAULT)
+RK_M1_EXPECT_AFTER = (RK_KBAR_PICK, RK_MODE_PICK)
 
 
 def _rk_start(tmp_path_factory, mode: str = ""):
@@ -2004,8 +2024,8 @@ def observe_m1(browser, url, vp) -> dict:
 
 def rk_m1_baseline_kept(o) -> bool:
     """起點是預設（否則往返無意義）且離頁返回後兩者都保留。"""
-    return ((o["kbar_before"], o["mode_before"]) == (RK_KBAR_DEFAULT, RK_MODE_DEFAULT)
-            and (o["kbar_after"], o["mode_after"]) == (RK_KBAR_PICK, RK_MODE_PICK))
+    return ((o["kbar_before"], o["mode_before"]) == RK_M1_EXPECT_BEFORE
+            and (o["kbar_after"], o["mode_after"]) == RK_M1_EXPECT_AFTER)
 
 
 @pytest.mark.parametrize("vp", ["desktop", "mobile"])
@@ -2023,9 +2043,25 @@ def test_r7_m1_negative_control_baseline_criterion_bites(browser, tmp_path_facto
     assert not rk_m1_baseline_kept(o), f"負控 drop_each_run 沒有讓 M1 基線判準失敗＝判準空轉：{o}"
 
 
-_RK_BACK_CONTROLS_JS = """() => [...document.querySelectorAll('button, a, [role=button], [role=link]')]
-  .filter(e => /返回|←/.test((e.innerText || e.getAttribute('aria-label') || '')) && e.offsetParent !== null)
-  .map(e => (e.innerText || e.getAttribute('aria-label')).trim())"""
+# M4 返回控制項偵測（精確版）：只認「可互動元素」且符合下列任一條——
+#   ① 可見名稱「開頭」即為 ←／‹／«／返回（錨定行首，不吃「報酬返回率」之類內文；有意縮窄：「回到市場 ←」這種尾端箭頭不算，產品返回鈕規格為前綴）
+#   ② 元素或其祖先帶 st-key 的 class，且 key 以 -／_ 分詞後含 back／return／ret 詞（詞界比對；feedback、secret_ 不中）
+#   ③ data-testid／aria-label 明示 back／return
+# 純文字節點、非互動元素不算；與舊的整頁 /返回|←/ 子字串比對相比，不再誤抓內文、也不漏掉以 key 命名的按鈕。
+_RK_BACK_NAME_RE = r"^\s*(←|‹|«|返回)"
+_RK_BACK_KEY_RE = r"(^|\s)st-key-(?:[\w-]*?[-_])?(back|return|ret)(?:[-_][\w-]*)?(\s|$)"     # 詞界：feedback／secret_ 不誤中
+_RK_BACK_CONTROLS_JS = """([nameRe, keyRe]) => {
+  const N = new RegExp(nameRe), K = new RegExp(keyRe, 'i'), T = /(^|[-_])(back|return)([-_]|$)/i;
+  return [...document.querySelectorAll('button, a, [role=button], [role=link]')]
+    .filter(e => e.offsetParent !== null)
+    .filter(e => {
+      const name = (e.innerText || e.getAttribute('aria-label') || '').trim();
+      const keyed = !!e.closest('[class*="st-key-"]') && K.test(e.closest('[class*="st-key-"]').className);
+      const tid = (e.getAttribute('data-testid') || '') + ' ' + (e.getAttribute('aria-label') || '');
+      return N.test(name) || keyed || T.test(tid);
+    })
+    .map(e => (e.innerText || e.getAttribute('aria-label') || e.className).trim());
+}"""
 
 
 def observe_m4(browser, url, vp, state_file) -> dict:
@@ -2037,7 +2073,7 @@ def observe_m4(browser, url, vp, state_file) -> dict:
         for label, pid in (("📊 市場", "p4_market"), ("🎯 標的", "p4_target"), ("💼 持有", "p4_hold"),
                            ("👤 我的", "p4_me"), ("🗂 資料與設定", "p4_data"), ("📊 市場", "p4_market"), ("🎯 標的", "p4_target")):
             ui.click_page(label, pid)
-            seen_controls.append((pid, ui.pg.evaluate(_RK_BACK_CONTROLS_JS)))
+            seen_controls.append((pid, ui.pg.evaluate(_RK_BACK_CONTROLS_JS, [_RK_BACK_NAME_RE, _RK_BACK_KEY_RE])))
         state = json.loads(pathlib.Path(state_file).read_text(encoding="utf-8"))
         return {"controls": seen_controls, "state": state}
     finally:
@@ -2056,6 +2092,31 @@ def test_r7_m4_direct_navigation_leaves_no_stale_origin_or_back_control(browser,
     finally:
         proc.kill()
     assert rk_m4_no_stale_origin_or_back_control(o), o
+
+
+@pytest.mark.parametrize("vp", ["desktop", "mobile"])
+def test_r7_m4_query_params_simulation_theme_kept_forged_origin_not_in_session(browser, tmp_path_factory, vp):
+    """【模擬非真 OAuth＝NV】以網址參數「模擬」OAuth 回跳帶回的查詢字串（?theme=dark&foo=1&ui2_ret_origin=…），
+    不是真的第三方登入流程；真 OAuth 回跳仍屬 NV（需真實 IdP／雲端），此處只驗：主題保留、偽造的 ui2_ret_origin 查詢參數
+    不會被寫成 session 鍵、頁面不出現返回控制項、網址不被改寫。"""
+    import json
+    proc, u = _rk_start(tmp_path_factory)
+    q = "theme=dark&foo=1&ui2_ret_origin=p4_market"
+    ui = Ui(browser, u, DESKTOP if vp == "desktop" else MOBILE, q)
+    try:
+        _wait_dark(ui, True)
+        for label, pid in (("🎯 標的", "p4_target"), ("📊 市場", "p4_market")):
+            ui.click_page(label, pid)
+            assert ui.pg.evaluate(_RK_BACK_CONTROLS_JS, [_RK_BACK_NAME_RE, _RK_BACK_KEY_RE]) == [], pid
+        _wait_dark(ui, True)
+        params = ui.pg.evaluate("() => Object.fromEntries(new URL(location.href).searchParams)")
+        assert params == {"theme": "dark", "foo": "1", "ui2_ret_origin": "p4_market"}, params     # 網址不被改寫
+        state = json.loads(pathlib.Path(proc.rk_state_file).read_text(encoding="utf-8"))
+        assert "ui2_ret_origin" not in state, state            # 偽造的來源參數不得變成 session 鍵
+        assert ui.errs == []
+    finally:
+        ui.close()
+        proc.kill()
 
 
 def test_r7_m4_negative_control_stale_origin_and_back_button_bite(browser, tmp_path_factory):

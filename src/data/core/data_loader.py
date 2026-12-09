@@ -1625,7 +1625,12 @@ class StockDataLoader:
         取得近 12 季的「資產負債表 + 現金流量」時序資料，用於前瞻動能計算。
         回傳欄位：季度標籤, 合約負債, 存貨, 資本支出（皆為原始金額，單位：千元或元）
         資料來源：FinMind TaiwanStockBalanceSheet + TaiwanStockCashFlowsStatement
+
+        XV-M3-S4c:本方法不快取;「本執行緒最近一次呼叫」是否為抓取失敗(任一 dataset HTTP/JSON status≠200、
+        連線／解析例外)記在 `get_quarterly_bs_cf.last_call_failed()`,供外層 `fetch_quarterly_extra` 不快取失敗。
+        回傳值與文案不變;200＋空＝確定性,不算失敗。
         """
+        _last_call_failed_tl.bs_cf = False
         try:
             import os as _os_bscf, datetime as _dt_bscf
             _qtr_extra_src = 'unknown'   # v18.202 E2：季財報-extra 資料源（finmind / finmind_mops / missing）
@@ -1641,6 +1646,8 @@ class StockDataLoader:
                                     params=_p, headers=_hdrs, timeout=20)
                 _j = _r.json()
                 print(f'[BS/CF] {stock_id} {dataset}: status={_j.get("status")} rows={len(_j.get("data",[]))}')
+                if _j.get('status') != 200:
+                    _last_call_failed_tl.bs_cf = True   # XV-M3-S4c:非 200＝確定抓取失敗(≠ 200＋空)
                 return _j.get('data', []) if _j.get('status') == 200 else []
 
             # ── Balance Sheet ────────────────────────────────────────
@@ -1815,6 +1822,7 @@ class StockDataLoader:
 
         except Exception as _e_bscf:
             import traceback; traceback.print_exc()
+            _last_call_failed_tl.bs_cf = True   # XV-M3-S4c:例外＝抓取／處理失敗
             return None, f"BS+CF 載入錯誤: {_e_bscf}"
 
 
@@ -1851,6 +1859,7 @@ StockDataLoader.get_monthly_revenue.clear = _clear_monthly_revenue
 #: XV-M3-S3:上層快取用——「本執行緒最近一次呼叫」是否為抓取失敗(緊接呼叫之後讀)。
 StockDataLoader.get_monthly_revenue.last_call_failed = lambda: bool(getattr(_last_call_failed_tl, 'monthly', False))
 StockDataLoader.get_quarterly_data.last_call_failed = lambda: bool(getattr(_last_call_failed_tl, 'quarterly', False))
+StockDataLoader.get_quarterly_bs_cf.last_call_failed = lambda: bool(getattr(_last_call_failed_tl, 'bs_cf', False))
 
 
 #: XV-M3-S1(§1.A-3 (a)(b)):靜態基本面三個 FinMind 抓取點的退避紀錄(鍵 = 股票代碼字串)。

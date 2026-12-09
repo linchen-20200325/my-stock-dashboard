@@ -5,8 +5,7 @@
 內文含七個必備章節。Claude Code 對「無法辨識的 frontmatter 欄位」是靜默忽略（拼錯不會報錯），
 所以這裡必須主動擋。
 
-不守什麼（NOT VERIFIED）：Agent 是否真的被 Claude Code 載入（需新對話 `/agents`／`/doctor`
-實測，列為 BACKLOG `DEC178-AGENT-LOAD-VERIFY`）；Bash 只讀（agent 層無法機械限制，只能靠內文指示）。
+不守什麼（NOT VERIFIED）：Agent三檔已各實呼叫一次（DEC-234、#1199 c7457287353；載入項已結案），不證明其他會話、最新規則已讀、自動路由或真實行為；Bash唯讀仍僅指示性約束。此守衛只證明所列靜態結構/權限/文字條件，不證明執行期。
 
 突變測試（TestMutationTeeth）：對「被竄改的定義」斷言驗證器必須回報錯誤，證明守衛有牙；
 若有人把驗證器放寬，這些測試會轉紅。

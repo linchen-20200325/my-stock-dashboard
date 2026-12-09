@@ -105,7 +105,7 @@ LINE **v1.0 只允許合成事件契約與設計**：動作切換／風控觸發
 
 ## 第十章｜v1.1（目標內、施工 Gate 全部 HOLD）
 
-**Catalyst Radar** 為獨立研究軌，四道防線：存在→同源去重確認新事件→真實公司／產業曝險→可否證 Confirmation Trigger／失效條件；**不是正式交易權威**。事件可信度 `RUMOR/REPORTED/CORROBORATED/CONFIRMED`、投資命題可信度及交易吸引力三軸分離。
+**Catalyst Radar**（V1.1 研究目標；未實作、無 producer／caller、施工 Gate HOLD）為獨立研究軌，四道防線：存在→同源去重確認新事件→真實公司／產業曝險→可否證 Confirmation Trigger／失效條件；**不是正式交易權威**。事件可信度 `RUMOR/REPORTED/CORROBORATED/CONFIRMED`、投資命題可信度及交易吸引力三軸分離。
 
 **Canonical Evidence Store** 僅候選非 AI 結構化、去重、主題檢索方向；手動／合成、MOPS／SEC 亦受授權、著作權、個資、PIT／SCOPE、儲存散布 Gate。不得新增抓取／儲存／production。
 
