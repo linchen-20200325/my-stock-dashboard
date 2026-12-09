@@ -182,17 +182,81 @@ def test_supersede_map_and_project_rules_section_30_are_wired():
     # DEC-130 後 (a)(b)(c) 已升正式 Active：第 30 節現行本文以 DEC-130 為據，不得再出現 PROVISIONAL（含劃線；防復活）
     assert "DEC-130" in sec30
     assert "PROVISIONAL" not in sec30
-    # §24.2 舊判準：單一來源取代制後只留「現行讀法」——不得再被當成現行規則復活：
-    # 舊句仍在（限定為 Legacy／已被 DEC-128 取代）、不得退回劃線舊文，
-    # 且其後 400 字內須同時點明 DEC-128、「不是現行規則」、Legacy 與 Active Contract。
-    old = "第一屏三層答不出＝FAIL（客戶原文）"
-    assert old in pr and f"~~{old}~~" not in pr
-    i = pr.index(old)
-    near = pr[i:i + 400]
-    assert "DEC-128" in near
-    assert "不是現行規則" in near
-    assert "Legacy" in near
-    assert "NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md" in near
+    # §24.2 舊判準的守衛（GPT c7553553115：不再「要求舊句必須存在」）見下方 `_legacy_sentence_violations`／
+    # `test_legacy_sentence_is_boundary_marked_if_present_and_never_revived`。
+
+
+# ---------------------------------------------------------------- 舊句（§24.2「第一屏三層答不出＝FAIL」）的 Legacy 邊界
+LEGACY_CORE = "第一屏三層答不出＝FAIL"
+LEGACY_FULL = LEGACY_CORE + "（客戶原文）"
+#: 歷史原件（逐字紀錄，不得刪）：①UI_VISUAL_FIDELITY_GATE 決策來源列＝客戶 2026-10-29 原裁示的出處；
+#: ②DECISIONS DEC-128 S21 取代範圍列＝被取代條文的原位置；③#1199 留言封存＝舊句全文（含「（客戶原文）」）。
+LEGACY_GATE_REL = "docs/governance/UI_VISUAL_FIDELITY_GATE.md"
+LEGACY_ARCHIVE_REL = "docs/archive/historical/ISSUE_1199_COMMENTS_ARCHIVE_2026-12-09.jsonl"
+
+
+def _legacy_sentence_violations(pr: str) -> list:
+    """PROJECT_RULES 內的舊句規則：**可有可無**（不再要求存在）；若出現，每一處都必須是 Legacy 標註形式、且不得劃線復活。"""
+    bad = []
+    if f"~~{LEGACY_CORE}" in pr or f"~~{LEGACY_FULL}~~" in pr:
+        bad.append("struck-through-revival")
+    for m in re.finditer(re.escape(LEGACY_CORE), pr):
+        near = pr[m.start():m.start() + 400]
+        for need in ("DEC-128", "不是現行規則", "Legacy", ACTIVE_NAME):
+            if need not in near:
+                bad.append(f"unmarked-legacy:{need}@{m.start()}")
+    return bad
+
+
+def _legacy_origin_missing(gate: str, dec: str, archive: str) -> list:
+    """歷史原件完整性：客戶原文逐字仍在歷史原件（以檔內字串核）。"""
+    miss = []
+    if not (LEGACY_CORE in gate and "客戶 2026-10-29" in gate and "DEC-109" in gate):
+        miss.append("gate-decision-source-line")
+    if not (f"`PROJECT_RULES.md` §24.2「{LEGACY_CORE}」" in dec and "DEC-109 四" in dec):
+        miss.append("decisions-S21-row")
+    if LEGACY_FULL not in archive:
+        miss.append("archive-legacy-full-sentence")
+    return miss
+
+
+def test_active_rule_exists_and_dec128_is_the_current_reading():
+    assert (ROOT / ACTIVE_REL).is_file()
+    assert "現行唯一有效" in _read(ACTIVE_REL)[:6000]
+    assert "### DEC-128｜" in _read("docs/DECISIONS.md")
+
+
+def test_legacy_sentence_is_boundary_marked_if_present_and_never_revived():
+    pr = _read("PROJECT_RULES.md")
+    assert _legacy_sentence_violations(pr) == [], _legacy_sentence_violations(pr)
+    assert f"~~{LEGACY_FULL}~~" not in pr
+
+
+def test_legacy_sentence_guard_has_teeth_and_does_not_require_presence():
+    pr = _read("PROJECT_RULES.md")
+    # 舊句被整句拿掉：守衛不得因此紅（不再要求存在）
+    assert _legacy_sentence_violations(pr.replace(LEGACY_FULL, "").replace(LEGACY_CORE, "")) == []
+    if LEGACY_CORE in pr:
+        i = pr.index(LEGACY_CORE)
+        # 負控①：移除 Legacy 標註（400 字窗內的任一關鍵詞）→ 紅
+        for need in ("DEC-128", "不是現行規則", "Legacy", ACTIVE_NAME):
+            window = pr[i:i + 400]
+            assert need in window
+            mutated = pr[:i] + window.replace(need, "XX") + pr[i + 400:]
+            assert any(v.startswith("unmarked-legacy") for v in _legacy_sentence_violations(mutated)), need
+    # 負控②：未標註復活（在檔尾追加一句裸的舊句）→ 紅
+    assert any(v.startswith("unmarked-legacy") for v in _legacy_sentence_violations(pr + f"\n- {LEGACY_FULL}\n"))
+    # 負控③：劃線復活 → 紅
+    assert "struck-through-revival" in _legacy_sentence_violations(pr + f"\n~~{LEGACY_FULL}~~\n")
+
+
+def test_legacy_customer_original_still_preserved_in_historical_originals():
+    gate, dec, arc = _read(LEGACY_GATE_REL), _read("docs/DECISIONS.md"), _read(LEGACY_ARCHIVE_REL)
+    assert _legacy_origin_missing(gate, dec, arc) == []
+    # 負控：歷史原件被刪／被改 → 紅（逐一）
+    assert _legacy_origin_missing(gate.replace(LEGACY_CORE, ""), dec, arc) == ["gate-decision-source-line"]
+    assert _legacy_origin_missing(gate, dec.replace("DEC-109 四", "DEC-109"), arc) == ["decisions-S21-row"]
+    assert _legacy_origin_missing(gate, dec, arc.replace(LEGACY_FULL, "")) == ["archive-legacy-full-sentence"]
 
 
 # ---------------------------------------------------------------- (iii) 橫幅
