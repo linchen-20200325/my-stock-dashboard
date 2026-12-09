@@ -230,16 +230,6 @@ def compute_trend_score(
     }
 
 
-def _accepts_failed_kw(fn: Any) -> bool:
-    """fn 是否可接 `failed=`（具名參數或 **kwargs）。簽名不可得 → False（保守＝舊呼叫形式）。"""
-    import inspect
-    try:
-        _ps = inspect.signature(fn).parameters
-    except (TypeError, ValueError):
-        return False
-    return "failed" in _ps or any(_p.kind is inspect.Parameter.VAR_KEYWORD for _p in _ps.values())
-
-
 def compute_one_stock_trend(
     sid: str,
     yyyymm_curr: str,
@@ -296,17 +286,8 @@ def compute_one_stock_trend(
         yms = list_snapshots(sid)
         if yyyymm_curr not in yms:
             try:
-                _failed_ds: dict = {}
-                if _accepts_failed_kw(fetch_financial_statements):
-                    fin = fetch_financial_statements(sid, token, failed=_failed_ds)
-                else:                # 相容不帶 failed= 的替身（行為同修前）
-                    fin = fetch_financial_statements(sid, token)
-                if _failed_ds:
-                    # 40·§1：部分 dataset 抓取失敗（例外／status≠200）→ 不分析、不寫快照（缺表會被當 N/A 寫成偏高體檢），
-                    # 回明確失敗標記；不補值、不動既有快照。
-                    row["fin_fetch_failed"] = sorted(str(k) for k in _failed_ds)
-                    row["note"] += f"本季財報部分 dataset 抓取失敗（{'、'.join(row['fin_fetch_failed'])}），未寫入快照; "
-                elif fin and not fin.get("error"):
+                fin = fetch_financial_statements(sid, token)
+                if fin and not fin.get("error"):
                     fh = analyze_financial_health(token, sid, fin, news_context="")
                     if isinstance(fh, dict):
                         save_snapshot(sid, yyyymm_curr, fh)
