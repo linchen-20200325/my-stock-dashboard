@@ -242,7 +242,7 @@ def taifex_post(url, form, _timeout_get=2, _timeout_post=5, _max_retry=1):
 # ════════════════════════════════════════════════════════
 # FinMind API
 # ════════════════════════════════════════════════════════
-def finmind_get(dataset, data_id, start_ymd, end_ymd, token="", failed=None):
+def finmind_get(dataset, data_id, start_ymd, end_ymd, token=""):
     """FinMind API v4 查詢 → DataFrame(data_id 空字串不送出避免 422;自動重試 2 次)。
 
     D5 v18.437:實作下沉 `src/data/core/finmind_client.py`(L1 SSOT,收斂全專案
@@ -250,10 +250,8 @@ def finmind_get(dataset, data_id, start_ymd, end_ymd, token="", failed=None):
     (start/end 皆送、timeout=25、retries=2),thin re-export 不影響既有 caller。
     """
     from src.data.core.finmind_client import finmind_get as _fm_client
-    # XV-M3-S4g:`failed`(預設 None＝行為與加此參數前逐位元相同)原樣轉給 client——傳 list 時,
-    # **確定抓取失敗**(例外／402／429／5xx)會寫入說明,供 caller 區分「抓取失敗」與「查無資料」。
     return _fm_client(dataset, data_id=data_id, start_date=start_ymd,
-                      end_date=end_ymd, token=token, timeout=25, retries=2, failed=failed)
+                      end_date=end_ymd, token=token, timeout=25, retries=2)
 
 # ════════════════════════════════════════════════════════
 # v19.172 P0a-①:外資身分別「白名單」— 取代 str.contains("外資")

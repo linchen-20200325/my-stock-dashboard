@@ -22,7 +22,7 @@ import pandas as pd
 import pytest
 
 import src.data.etf.etf_fetch as EF
-import src.data.macro as MACRO
+import src.data.core.finmind_client as MACRO   # foreign_flow 直接走 L1 client
 import src.data.macro.foreign_flow_fetcher as FF
 
 
@@ -146,21 +146,6 @@ def test_foreign_real_wrapper_success_bumps_generation_race_guard(monkeypatch):
     assert FF.fetch_foreign_flow_series(20, "t")[1] == "" and st["n"] == 3
 
 
-def test_leading_indicators_wrapper_forwards_failed_default_none():
-    import src.data.macro.leading_indicators as LI
-    seen = {}
-
-    def fake_client(dataset, **kw):
-        seen.update(kw)
-        return pd.DataFrame()
-    with patch("src.data.core.finmind_client.finmind_get", fake_client):
-        LI.finmind_get("DS", "", "20260101", "20260102", "tok")
-        assert seen["failed"] is None and seen["timeout"] == 25 and seen["retries"] == 2
-        lst: list = []
-        LI.finmind_get("DS", "", "20260101", "20260102", "tok", failed=lst)
-        assert seen["failed"] is lst
-
-
 # ════════════════════════════ etf_nav ════════════════════════════
 class _R:
     def __init__(self, code=200, js=None, text=""):
@@ -238,18 +223,22 @@ def test_nav_all_sources_fail_not_cached_then_recovers(monkeypatch):
     assert a.empty and not b.empty and float(b["nav"].iloc[0]) == 50.0
 
 
-@pytest.mark.parametrize("finmind,goodinfo,twse", [
-    (_R(200, {"status": 429, "data": [{"date": _day(1), "nav": 1.0}]}), GOODINFO_NONAV, _R(200, [])),
-    (_R(200, FM_EMPTY), _R(503, text="x"), _R(200, [])),
-    (_R(200, FM_EMPTY), GOODINFO_NONAV, RuntimeError("twse boom")),
-    (_R(200, FM_EMPTY), GOODINFO_NONAV, None),
-], ids=["finmind_429", "goodinfo_503", "twse_exception", "twse_none"])
-def test_nav_single_source_failure_blocks_cache(monkeypatch, finmind, goodinfo, twse):
+@pytest.mark.parametrize("finmind,goodinfo,twse,yfm", [
+    (_R(200, {"status": 429, "data": [{"date": _day(1), "nav": 1.0}]}), GOODINFO_NONAV, _R(200, []), _yf_module(info={})),
+    (_R(200, FM_EMPTY), _R(503, text="x"), _R(200, []), _yf_module(info={})),
+    (_R(200, FM_EMPTY), None, _R(200, []), _yf_module(info={})),
+    (_R(200, FM_EMPTY), GOODINFO_NONAV, RuntimeError("twse boom"), _yf_module(info={})),
+    (_R(200, FM_EMPTY), GOODINFO_NONAV, None, _yf_module(info={})),
+    (None, GOODINFO_NONAV, _R(200, []), _yf_module(info={})),
+    (RuntimeError("fm boom"), GOODINFO_NONAV, _R(200, []), _yf_module(info={})),
+    (_R(200, FM_EMPTY), GOODINFO_NONAV, _R(200, []), _yf_module(exc=RuntimeError("yf boom"))),
+], ids=["finmind_429", "goodinfo_503", "goodinfo_none", "twse_exception", "twse_none", "finmind_none", "finmind_exception", "yfinance_exception"])
+def test_nav_single_source_failure_blocks_cache(monkeypatch, finmind, goodinfo, twse, yfm):
+    """其餘來源皆『正常回應但查無淨值』，只有一個來源確定失敗 → 空 df 但不入快取：第二次呼叫必須真重打上游。"""
     net = _Net(finmind, goodinfo, twse)
-    a, b = _nav(net, monkeypatch, _yf_module(info={}), days=20 + id(twse) % 7)
+    a, b = _nav(net, monkeypatch, yfm, ticker=f"S{id(twse) % 997}.TW", days=20 + id(twse) % 7)
     assert a.empty and b.empty
-    first_round = net.total
-    assert first_round > 4 or net.cnt["finmind"] >= 2     # 第二次呼叫真的重打上游（未被快取凍結）
+    assert net.cnt["finmind"] == 4 and net.cnt["twse"] == 4      # 兩輪各打兩個 dataset／兩個端點（未被快取凍結）
 
 
 def test_nav_all_ok_but_no_nav_is_deterministic_cached(monkeypatch):

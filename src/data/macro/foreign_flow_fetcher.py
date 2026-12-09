@@ -46,7 +46,7 @@ _foreign_flow_fail_cooldown = _FailCooldown()
 
 
 def fetch_foreign_flow_series(days: int, token: str) -> tuple[pd.DataFrame, str]:
-    """抓最近 N 天外資買賣超(複用 leading_indicators.finmind_get;public wrapper,XV-M3-S4g)。
+    """抓最近 N 天外資買賣超(走 L1 finmind_client(同 leading_indicators.finmind_get 參數);public wrapper,XV-M3-S4g)。
 
     抓取**確定失敗**(連線／逾時等例外,或 FinMind 402／429／5xx)時回傳值與原本逐字相同
     (空 df, `"FinMind 抓取失敗:…"`／`"無資料回傳(可能為非交易日區間)"`),但**不進** st.cache_data
@@ -83,12 +83,14 @@ def _fetch_foreign_flow_series_body(days: int, token: str) -> tuple[pd.DataFrame
     """快取本體:確定失敗拋 `_CachedFailure((空 df, 錯誤訊息))`(不入 st.cache_data;wrapper 回該 tuple)。"""
     _failed: list = []        # finmind_get(failed=…):例外／402／429／5xx 的說明(非空＝確定抓取失敗)
     try:
-        from src.data.macro import finmind_get
+        # XV-M3-S4g:直接走 L1 client(與 `leading_indicators.finmind_get` thin wrapper 同參數 timeout=25／retries=2),
+        # 以取得 `failed=`(例外／402／429／5xx 的說明);wrapper 本身不轉傳 `failed`,不改它以免動到其他檔的還原鏈。
+        from src.data.core.finmind_client import finmind_get as _fm_client
         end_d = _dt.date.today()
         start_d = end_d - _dt.timedelta(days=days + 14)
-        df = finmind_get("TaiwanStockTotalInstitutionalInvestors",
-                          "", start_d.strftime("%Y%m%d"),
-                          end_d.strftime("%Y%m%d"), token or "", failed=_failed)
+        df = _fm_client("TaiwanStockTotalInstitutionalInvestors", data_id="",
+                        start_date=start_d.strftime("%Y%m%d"), end_date=end_d.strftime("%Y%m%d"),
+                        token=token or "", timeout=25, retries=2, failed=_failed)
     except Exception as e:
         raise _CachedFailure((pd.DataFrame(columns=["date", "foreign_net_yi"]), f"FinMind 抓取失敗:{e}"))
 
