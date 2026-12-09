@@ -166,6 +166,12 @@ def _empty_notice(as_of: str) -> str:
             "（§1：不偽造持股清單，寧可提醒你檢查設定。）")
 
 
+def _taipei_today() -> "_dt.date":
+    """台北今日（L0 `taipei_tz`；台灣無 DST）。供 L1 新鮮度基準日注入，⛔ 不用 runner（UTC）的 `date.today()`。"""
+    from shared.twii_ohlc_contract import taipei_tz
+    return _dt.datetime.now(taipei_tz()).date()
+
+
 def _build_risk_alert() -> "tuple[str, bool]":
     """極端風險警語 + 國際盤提示 → 置頂區塊字串。整段失敗也不擋推播。
 
@@ -188,7 +194,9 @@ def _build_risk_alert() -> "tuple[str, bool]":
         from src.data.macro.macro_cache_reader import (
             fetch_lead_market_changes, load_extreme_risk_legs,
         )
-        _legs = load_extreme_risk_legs()
+        # 基準日一律台北今日：L1 預設 `date.today()` 是 runner（UTC）日期；本 cron 在台北 06:30 跑（UTC 22:30，日期少 1 天），
+        # 不注入會把「落後 11 天」少算成 10 天而仍採用（EXTREME_STALE_MAX_CALENDAR_DAYS=10）。
+        _legs = load_extreme_risk_legs(today=_taipei_today())
         _verdict = evaluate_extreme_risk(
             twii_20d_pct=_legs.get("twii_20d_pct"),
             foreign_5d_yi=_legs.get("foreign_5d_yi"),

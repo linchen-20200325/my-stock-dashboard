@@ -349,3 +349,50 @@ def test_script_runtime_pulls_no_l5_ui():
     assert r.returncode == 0, (
         f"headless 匯入鏈拉進 L5 UI 或失敗:\nSTDOUT:{r.stdout}\nSTDERR:{r.stderr[-1500:]}")
     assert "HEADLESS_OK" in r.stdout
+
+
+# ── 極端風險兩腿的「今日」基準＝台北日（cron 於台北 06:30＝UTC 22:30，runner 日期少 1 天）────────────
+def _write_leg_parquets(cache_dir, last_date: str) -> None:
+    """測試夾具（非產品資料）：兩腿各 30 列、最新資料日＝last_date。"""
+    import pandas as pd
+    _d = pd.date_range(end=last_date, periods=30, freq="D")
+    pd.DataFrame({"date": _d, "close": [18000.0 + i for i in range(30)]}).to_parquet(
+        cache_dir / "twii_ohlcv.parquet")
+    pd.DataFrame({"date": _d, "foreign_buy": [-1.0] * 30}).to_parquet(cache_dir / "finmind_inst.parquet")
+
+
+def _freeze_clock(monkeypatch, tmp_path, *, utc_today: str, taipei_today_iso: str, last_date: str):
+    """系統日期（`date.today()`）＝utc_today、台北今日＝taipei_today_iso；L1 讀 tmp 夾具（路徑以 wrapper 帶入，不動 L1 簽章）。"""
+    import datetime as _dt
+    import src.data.macro.macro_cache_reader as MCR
+
+    _fixed = _dt.date.fromisoformat(utc_today)
+
+    class _FakeDate(_dt.date):
+        @classmethod
+        def today(cls):
+            return cls(_fixed.year, _fixed.month, _fixed.day)
+
+    monkeypatch.setattr(_dt, "date", _FakeDate)
+    _tp = _dt.date.fromisoformat(taipei_today_iso)
+    monkeypatch.setattr(P, "_taipei_today", lambda: _tp)
+    _write_leg_parquets(tmp_path, last_date)
+    _real = MCR.load_extreme_risk_legs
+    monkeypatch.setattr(MCR, "load_extreme_risk_legs", lambda *a, **k: _real(tmp_path, **k))
+    monkeypatch.setattr(MCR, "fetch_lead_market_changes", lambda *a, **k: {m.symbol: -0.2 for m in _LEAD_MARKETS})
+
+
+def test_risk_alert_uses_taipei_today_not_runner_date_stale_boundary(monkeypatch, tmp_path):
+    """runner（UTC）12-09、台北 12-10；最新資料日 11-29 → 台北口徑落後 11 天 > 10 ⇒ 兩腿都「無法判斷」。
+    負控：不注入台北日（用 runner 日期）時落後只算 10 天、仍被採用 ⇒ 本條轉紅。"""
+    _freeze_clock(monkeypatch, tmp_path, utc_today="2026-12-09", taipei_today_iso="2026-12-10", last_date="2026-11-29")
+    _block, _extreme = _REAL_BUILD_RISK_ALERT()
+    assert "⬜ 極端風險：無法判斷" in _block and "不代表安全" in _block
+    assert _extreme is False
+
+
+def test_risk_alert_taipei_today_still_evaluates_at_threshold(monkeypatch, tmp_path):
+    """正控：最新資料日 11-30 → 台北落後恰 10 天（未超過 10）⇒ 兩腿照常評估，不得變成「無法判斷」。"""
+    _freeze_clock(monkeypatch, tmp_path, utc_today="2026-12-09", taipei_today_iso="2026-12-10", last_date="2026-11-30")
+    _block, _extreme = _REAL_BUILD_RISK_ALERT()
+    assert "極端風險：無法判斷" not in _block
