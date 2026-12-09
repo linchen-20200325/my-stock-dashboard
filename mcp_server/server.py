@@ -182,11 +182,20 @@ def _stock_health_impl(stock_id) -> dict:
     _as_of = _now_utc_iso()
     if not _sid:
         return {"ok": False, "as_of": _as_of, "error": "stock_id 為空"}
+    _failed_ds: dict = {}   # 40·§1：部分 dataset 沒拿到 FinMind 成功回應時由 fetcher 寫入（不傳＝舊行為，旗標被丟棄）
     try:
-        _fin = fetch_financial_statements(_sid)
+        _fin = fetch_financial_statements(_sid, failed=_failed_ds)
     except Exception as _e:  # noqa: BLE001 — fail-loud
         return {"ok": False, "as_of": _as_of, "stock_id": _sid,
                 "error": f"{type(_e).__name__}: {_e}",
+                "source": "fetch_financial_statements"}
+    # §1：任一 dataset 抓取失敗（例外／status≠200）→ 回傳的 dict 可能「少一張表」卻無 error，
+    # 餵引擎會把缺料當 N/A 產出偏高評級。不呼叫引擎、不產評級，列出失敗 dataset。
+    if _failed_ds:
+        return {"ok": False, "as_of": _as_of, "stock_id": _sid,
+                "error": "財報部分 dataset 抓取失敗，不產出評級："
+                         + "、".join(f"{_k}（{_v}）" for _k, _v in sorted(_failed_ds.items())),
+                "failed_datasets": {str(_k): str(_v) for _k, _v in _failed_ds.items()},
                 "source": "fetch_financial_statements"}
     # §1 關鍵:財報缺料 → **不呼叫引擎、不編造評級**(否則缺料被當 N/A 會誤產高分,
     # 見 headless smoke:error fin_data 竟回 B+)。直接回 fail-loud 說明。
