@@ -884,7 +884,7 @@ GitHub 實況 > code／tests 實際輸出 > 正式文件 > `docs/HANDOFF.md` > `
 
 ### 36.3 讀序：冷熱資料分離
 
-- **冷熱資料分離**：以 GitHub 實況為事實，依序查核：① 即時 GitHub main／Open PR／Issue／CI／branches → ② 現行高位階治理（短 `CLAUDE.md` 入口＋36.1 共用必讀底線＋自己角色在 36.2 列的條款；其餘條款依 36.1 任務／風險觸發按需讀，不是每次全檔讀）與相關正式契約 → ③ 五檔 SSOT（`PROJECT_RULES.md`、`docs/DECISIONS.md`、`docs/BACKLOG.md`、`docs/HANDOFF.md`、`docs/PROJECT_STATE.md`）中與本任務相關的最新有效部分 → ④ 最新 handoff → ⑤ 必要時才查歷史與原始 Decision；嚴禁要求使用者重複解釋。`STATE.md` 保留作歷史／相容來源，不得刪除。Claude 角色啟動入口＝本節（客戶 2026-11-12 裁示，DEC-172 D2；c7439095791）。
+- **九類用途與三層讀量（#1199 c7457724761；落地依c7501347399）**：HOT最小必要入口與本輪必讀；WARM按適用契約／原件；COLD按需追溯；原36.1全文觸發及保護不變。以 GitHub 實況為事實，依序查核：① 即時 GitHub main／Open PR／Issue／CI／branches → ② 現行高位階治理（短 `CLAUDE.md` 入口＋36.1 共用必讀底線＋自己角色在 36.2 列的條款；其餘條款依 36.1 任務／風險觸發按需讀，不是每次全檔讀）與相關正式契約 → ③ 五檔 SSOT（`PROJECT_RULES.md`、`docs/DECISIONS.md`、`docs/BACKLOG.md`、`docs/HANDOFF.md`、`docs/PROJECT_STATE.md`）中與本任務相關的最新有效部分 → ④ 最新 handoff → ⑤ 必要時才查歷史與原始 Decision；嚴禁要求使用者重複解釋。`STATE.md` 保留作歷史／相容來源，不得刪除。Claude 角色啟動入口＝本節（客戶 2026-11-12 裁示，DEC-172 D2；c7439095791）。
 
 ### 36.4 驗收
 
