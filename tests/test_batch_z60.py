@@ -959,7 +959,13 @@ class TestOldFilesUntouched:
     #   `_US_MACRO_FALLBACK_TEXT`）、`src/ui/pages/health_inspector.py`（NDC 兩處來源欄）、`src/ui/tabs/macro/section_mid.py`
     #   （NDC 待取得卡的來源註記）。其餘 88 檔一個字都沒動（檔數仍 91）。指紋依本 docstring 的指示同步更新（⛔ 未回退該改動）；
     #   反向守衛見 `tests/test_w_macromicro_failclosed.py`，還原鏈見 `tests/test_w_mm_revert_chain.py`。
-    _BASE_DIGEST = "4e7fe688d9c8befa124e6b40f703b14f2b5f3b626a7488966ce9a6058ec89d24"
+    # ~~"4e7fe688d9c8befa124e6b40f703b14f2b5f3b626a7488966ce9a6058ec89d24"~~（W-MM fail-closed 之後，至 5a59757 仍成立）
+    # 📌 XV-M3-S4f（2026-12-09，核准的共用層 Fail-Loud 改動，⛔ 不是漏改；AI2 派工，§40·§1／§1.A-3）：只動
+    #   `src/ui/tabs/stock_sections/section_357_valuation.py` 一檔 —— `_fetch_pbratio_from_twse` 拆成對外 wrapper＋
+    #   `@st.cache_data` 快取本體，TWSE 全市場表抓取失敗（L1 `_twse_official_pbratio` 空表改拋）時回 0.0 但不入快取
+    #   （回傳值／簽章／TTL／P/B 分帶不變）。其餘 90 檔一個字都沒動（檔數仍 91）。指紋依本 docstring 的指示同步更新
+    #   （⛔ 未回退該改動）；行為見 `tests/test_xv_m3_s4f_pbratio_fail_not_cached.py`。
+    _BASE_DIGEST = "2f02892402eda023d09e0f3e5e700de1d81762ea35a281d7ec44a17acd145236"
 
     def test_no_diff_against_base(self):
         import hashlib
