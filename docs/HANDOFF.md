@@ -11,7 +11,7 @@
 | 3 | current PR | 撰寫時：#1556–#1561 已合併；在途＝B1 XV-M3-S2 與本回寫 Draft；其餘僅原 HOLD 舊件；現況依 LIVE |
 | 4 | current task / batch | 現行工作按 AI2 工作池；施工 PR 以 LIVE 為準（重查：`gh api "repos/linchen-20200325/my-stock-dashboard/pulls?state=open&per_page=100" --jq '.[]|"\(.number) \(.title)"'`）；有具名 Gate 的 HOLD 見下節。`UI_VISUAL_FIDELITY_GATE`（C1）與 vnext 現行義務層掃描（A1）仍按原 Gate 並行驗收（位置：`PROJECT_RULES.md`、`docs/DECISIONS.md`；重跑 `git grep -l UI_VISUAL_FIDELITY_GATE`）；非承重者不延後產品工作。產品工作依 #1199 AI2 最新工作池續行 |
 | 5 | completed in this batch | 2026-12-09 已合併：#1543–#1561（#1556 文件同步；#1557／#1560 治理取代批；#1558 XV-M3-S1 `3ea15aee`；#1559 片B 5 鍵 `6e1a9efa`；#1560 §36.3 九類三層讀量 `e7e2dd63`；#1561 片B-2 `a8d1c208`）。更早已合併項以 main／LIVE `gh api` 為準 |
-| 6 | exact current stopping point | 施工 PR 以 LIVE 為準（重查指令見第 4 欄）；XV-M3-S2 在途（B1）、S3 待派；R7-S10-COPY 剩 L15 合法單位字樣待核；待證據或裁示項見 BACKLOG：DG-357 修法待欄位證據＋原金融 Gate、全 NaN 是否另立碼待 GPT、`DH-LI-OI-FALLBACK-A` 仍 B（A 待本人 Gate） |
+| 6 | exact current stopping point | 施工 PR 以 LIVE 為準（重查指令見第 4 欄）；XV-M3-S2 在途（B1）、S3 待派；R7-S10-COPY 未結義務見 BACKLOG 該列完整未結項（不簡化為單一項）；待證據或裁示項見 BACKLOG：DG-357 修法待欄位證據＋原金融 Gate、全 NaN 是否另立碼待 GPT、`DH-LI-OI-FALLBACK-A` 仍 B（A 待本人 Gate） |
 | 7 | next single action | LIVE 核最新裁示／角色恢復與原工作池 → 原合法 READY 立即接續（B1 XV-M3-S2）；本回寫 Draft 非作者驗收及 CI／main 後驗並行；DH-INST-FILL0 剩餘依原列與金融 Gate，不重做已合併旗標 |
 | 8 | tests / CI 已完成 | 以各 PR 的 LIVE CI 為準；本檔不記本機測試數字 |
 | 9 | tests / CI 尚未完成 | 非作者驗收（O1／D1，守衛類加 G1）；GPT 讀 main 全文驗收（未取得前不宣告文件整理完成） |
