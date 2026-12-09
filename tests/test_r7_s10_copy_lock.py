@@ -139,3 +139,27 @@ def test_hold_keys_still_exist_and_are_not_silently_changed_in_kind():
 def test_draft_flags_untouched_here():
     # 本檔不翻 draft；僅確認現況仍為 draft（既有 tests/test_four_axis_vm.py 為主守衛，這裡不放寬）
     assert vm.REASON_TEXT_DRAFT is True
+
+
+# ── 片B-2：同碼分情境／分軸字樣（本人核准 c7543625800；逐字寫死）──────────────────────────
+_CONTEXT_REASON_EXPECTED: dict = {("denominator_missing", "zero_denominator"): "沒有可計算的分母"}
+_AXIS_LABEL_EXPECTED: dict = {
+    ("correctness", "complete_count"): "結構檢查完整筆數",
+    ("correctness", "incomplete_count"): "結構檢查未完整筆數",
+    ("freshness", "complete_count"): "已判定新鮮度筆數",
+    ("freshness", "incomplete_count"): "新鮮度無法判定筆數",
+}
+
+
+def test_b2_context_and_axis_texts_verbatim_and_complete():
+    assert {k: v.text for k, v in vm._CONTEXT_REASON_TEXT.items()} == _CONTEXT_REASON_EXPECTED
+    assert {k: v.text for k, v in vm._AXIS_LABEL_TEXT.items()} == _AXIS_LABEL_EXPECTED
+    assert all(v.draft is True for v in (*vm._CONTEXT_REASON_TEXT.values(), *vm._AXIS_LABEL_TEXT.values()))
+    assert vm.REASON_TEXT["denominator_missing"].text == "應有項目數尚未確定"        # ① 基字
+    # 退路維持現舊字（未帶軸時行為同今日）；鍵集合不變（77）
+    assert vm.LABEL_TEXT["complete_count"].text == "已判" and vm.LABEL_TEXT["incomplete_count"].text == "判不出"
+    assert len(_all_text()) == 77
+
+
+def test_b2_verified_lag_units_empty_no_machine_code_allowed():
+    assert vm._VERIFIED_LAG_UNIT_TEXT == {}        # 無已核單位字串；「交易日／平日」未核，不得當正式字樣
