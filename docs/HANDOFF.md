@@ -9,9 +9,9 @@
 | 1 | latest verified main SHA | 撰寫時：main `e9290f48`，規則指紋 `48537b25`；以 LIVE 為準（`git log -1 -- CLAUDE.md PROJECT_RULES.md`） |
 | 2 | current working branch | `claude/w-handoff-1208`（HANDOFF Resume Checkpoint 刷新） |
 | 3 | current PR | #1542（本刷新）＋進行中 PR 見第 4 欄 |
-| 4 | current task / batch | 現行工作按 AI2 工作池；無在途施工 PR（開啟中者僅 HOLD 具名 Gate，見下節；重查 `gh api 'repos/linchen-20200325/my-stock-dashboard/pulls?state=open&per_page=100'`）。`UI_VISUAL_FIDELITY_GATE`（C1）與 vnext 現行義務層掃描（A1）仍按原 Gate 並行驗收（位置：`PROJECT_RULES.md`、`docs/DECISIONS.md`；重跑 `git grep -l UI_VISUAL_FIDELITY_GATE`）；非承重者不延後產品工作。產品工作依 #1199 AI2 最新工作池續行 |
+| 4 | current task / batch | 現行工作按 AI2 工作池；施工 PR 以 LIVE 為準（重查：`gh api "repos/linchen-20200325/my-stock-dashboard/pulls?state=open&per_page=100" --jq '.[]|"\(.number) \(.title)"'`）；有具名 Gate 的 HOLD 見下節。`UI_VISUAL_FIDELITY_GATE`（C1）與 vnext 現行義務層掃描（A1）仍按原 Gate 並行驗收（位置：`PROJECT_RULES.md`、`docs/DECISIONS.md`；重跑 `git grep -l UI_VISUAL_FIDELITY_GATE`）；非承重者不延後產品工作。產品工作依 #1199 AI2 最新工作池續行 |
 | 5 | completed in this batch | 2026-12-08 已合併：#1534（`48537b25`）、#1535（`437c3d62`）、#1536（`0b05286c`）、#1537（`4395ab9d`）、#1538（`5b0a5829`）、#1540（`f4088675`）、#1541（`a9304612`）、#1539（`e9290f48`）。其餘已合併項以 main／LIVE `gh api` 為準 |
-| 6 | exact current stopping point | 無在途施工 PR（重查指令見第 4 欄）；待證據或裁示項見 BACKLOG：DG-357 修法待欄位證據＋原金融 Gate、全 NaN 是否另立碼待 GPT、`DH-LI-OI-FALLBACK-A` 仍 B（A 待本人 Gate） |
+| 6 | exact current stopping point | 施工 PR 以 LIVE 為準（重查指令見第 4 欄）；待證據或裁示項見 BACKLOG：DG-357 修法待欄位證據＋原金融 Gate、全 NaN 是否另立碼待 GPT、`DH-LI-OI-FALLBACK-A` 仍 B（A 待本人 Gate） |
 | 7 | next single action | LIVE GitHub Verification Gate → 最新有效 GPT／本人裁示與原 PR／BACKLOG 承接核對 → DH-INST-FILL0 狀態同步及合法 READY |
 | 8 | tests / CI 已完成 | 以各 PR 的 LIVE CI 為準；本檔不記本機測試數字 |
 | 9 | tests / CI 尚未完成 | 非作者驗收（O1／D1，守衛類加 G1）；GPT 讀 main 全文驗收（未取得前不宣告文件整理完成） |
