@@ -304,6 +304,10 @@ def c2a_revert_for(file_path, code: str) -> str:
     判定同 dec074／c1（整檔一起看）：各組 `新寫法` 全 1 次 ⇒ 換回；全 0 次 ⇒ 已換回、原樣返回；其餘 ⇒ AssertionError。
     """
     rel = _rel(file_path)
+    # 📌 AUD-C24／C25（2026-12-09；有意識的接鏈，⛔ 不是漏改）：`macro_state_locker`／`risk_cap_apply`／`macro_refresh_service`
+    #   （被 c21／z34／z65／z66／z66b／uia／vn1store／dec074／c2a…等舊鏈管）⇒ 最新的那一批先換回（鏈頭往前接一節；只套一次；⛔ 不動本表）。
+    from tests.test_aud_c24_c25_revert_chain import aud_c24_c25_revert_for
+    code = aud_c24_c25_revert_for(rel, code)
     # 📌 Sheet Safety 批 QA 回修（2026-10-25；有意識的接鏈，⛔ 不是漏改）：N-2 改了 `src/ui/views/page_hold.py`
     #   （被 c21／z66b／uia／vn1b2／dec074…等舊鏈管）⇒ 最新的那一批先換回（鏈頭往前接一節；只套一次；⛔ 不動本表與基底 sha）。
     from tests.test_sheet_safety_revert_chain import sheet_safety_revert_for
@@ -1024,7 +1028,7 @@ def test_shadow_imports_are_lazy():
 # ══════════════════════════════════════════════════════════════════════════
 # 7. 突變自驗（恰一次字面替換 → 守衛必須轉紅）
 # ══════════════════════════════════════════════════════════════════════════
-def test_mutation_without_utf8_selfcheck_fails_round_and_leaves_tmp(env, tmp_path):
+def test_mutation_without_utf8_selfcheck_fails_round_and_cleans_tmp(env, tmp_path):
     mod = c2a_mutant_module([('        json.dumps(shadow, ensure_ascii=False, allow_nan=False).encode("utf-8")\n',
                               '        json.dumps(shadow, ensure_ascii=False, allow_nan=False)\n')], "noenc")
     kw = _inputs()
@@ -1032,7 +1036,7 @@ def test_mutation_without_utf8_selfcheck_fails_round_and_leaves_tmp(env, tmp_pat
     env(kw["pmi_history"])
     with pytest.raises(UnicodeEncodeError):
         _run(mod, kw, tmp_path / "m")
-    assert list((tmp_path / "m").glob("*.tmp"))          # 原版 test_c_lone_surrogate_source 的 `.tmp` 守衛必紅
+    assert not list((tmp_path / "m").glob("*.tmp"))      # AUD-C24：失敗輪不留 .tmp（修前此處是「留下 .tmp」＝既有缺陷；原例外照常上拋）
 
 
 def test_mutation_without_except_fails_round(env, tmp_path, monkeypatch):

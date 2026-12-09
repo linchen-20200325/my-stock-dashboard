@@ -260,9 +260,18 @@ class MacroStateLocker:
     def _write_state_lock(self, state_dict: dict) -> None:
         """原子寫入，防止 Streamlit 讀取到寫入一半的殘缺 JSON。"""
         temp_path = self.state_file_path + ".tmp"
-        with open(temp_path, "w", encoding="utf-8") as f:
-            json.dump(state_dict, f, ensure_ascii=False, indent=4)
-        os.replace(temp_path, self.state_file_path)
+        try:
+            with open(temp_path, "w", encoding="utf-8") as f:
+                json.dump(state_dict, f, ensure_ascii=False, indent=4)
+            os.replace(temp_path, self.state_file_path)
+        except BaseException:
+            # AUD-C24：寫入或 os.replace 失敗（含 KeyboardInterrupt）⇒ 清掉本次留下的 .tmp，原例外原樣上拋（⛔ 不吞）。
+            #   清理本身失敗（OSError）只放棄清理，⛔ 不蓋過原例外。成功路徑的寫檔語意（暫存檔＋os.replace）一個字不變。
+            try:
+                os.remove(temp_path)
+            except OSError:
+                pass
+            raise
 
 
 # ── 前端唯讀工具函式 ────────────────────────────────────────

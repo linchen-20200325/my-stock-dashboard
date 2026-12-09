@@ -472,7 +472,12 @@ def compute_and_lock_risk_cap(session: Any, *, now: datetime,
         #   呼叫端據此⛔ 不說「已還原」。
         try:
             _restore_file(_rc_path, _rc_before)  # 盡力全有或全無
-        except BaseException as _restore_exc:
+        except Exception as _restore_exc:
+            # 📌 AUD-C25：只有「原例外與還原失敗都是 `Exception`」才包成 `RiskCapRestoreFailed`；
+            #   原例外是 KeyboardInterrupt／SystemExit 等非 `Exception` 的 `BaseException` ⇒ 原樣上拋（⛔ 不包成 RuntimeError、不吞）；
+            #   還原途中又被 KeyboardInterrupt 打斷（非 `Exception`）⇒ 不在此攔，照常往外拋。
+            if not isinstance(_orig, Exception):
+                raise _orig
             raise RiskCapRestoreFailed(_rc_path, _orig, _restore_exc) from _orig
         raise
     return RiskCapApplyResult(True, "", summary, payload, files_written=(
