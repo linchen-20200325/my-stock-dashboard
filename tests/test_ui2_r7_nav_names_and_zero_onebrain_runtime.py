@@ -19,7 +19,9 @@ getaddrinfo）、socket.gethostbyname／gethostbyname_ex（另一支解析函式
 （皆已實測存在於本環境 requests 2.34／urllib3 2.8；每層各有負控，另有三個「渲染路徑突變」案例。）
 httpx／anthropic／openai／google.genai 本環境與 requirements.txt 皆未安裝、src 無 import → 不加層（以 AI_SDKS「模組不得被載入」守住）；
 aiohttp 同樣未安裝、src 無 import，但**不在 AI_SDKS**（`AI_SDKS` 實際成員＝httpx／anthropic／openai／google.genai／google.generativeai；
-google.generativeai 在 requirements.txt 且本環境可 import，但 src 無 import），故 aiohttp 目前**未被本檔守住**；是否納入屬守衛變更，須另行裁示。
+google.generativeai 在 requirements.txt 且本環境可 import，但 src 無 import），故 aiohttp 的**執行期載入偵測**不在本檔範圍（是否納入 AI_SDKS 屬守衛變更，須另行裁示、本檔不新增）；
+載入偵測以**完整模組名**比對（等於 SDK 名或以「SDK 名＋.」為前綴，不比頂層名，避免 `google.auth` 等非 AI 套件誤紅）；
+另有**靜態守衛**（⑤(a)(c)）：src／shared／app_ui2.py 不得 import curl_cffi／httpx／aiohttp（AST，含函式內延遲 import），與上述執行期偵測互補，不改變 AI_SDKS。
 grpc／websockets 雖可 import（grpcio 為依賴、websockets 為 streamlit 依賴），但 src／shared／app_ui2.py 無任何 import → 非產品路徑可載入面，不加層。
 負控：② 對 `PAGE_LABELS` 以 monkeypatch 改一字後走真實渲染，斷言必須轉紅；④ 把計數替身掛進渲染路徑呼叫一次，斷言必須轉紅。
 """
@@ -225,18 +227,25 @@ AI_HOSTS = ("generativelanguage.googleapis.com", "api.anthropic.com", "api.opena
 AI_SDKS = ("httpx", "anthropic", "openai", "google.genai", "google.generativeai")
 
 
+def _sdk_modules_loaded() -> set[str]:
+    """目前已載入、屬 AI_SDKS 的模組名：**完整名稱比對**（等於某 SDK 名，或以「SDK 名＋.」為前綴）。
+    ⛔ 不比頂層名：`AI_SDKS` 含 `google.genai`／`google.generativeai`，若只比頂層 `google` 則 `google.auth`、
+    `google.protobuf`（任何非 AI 的 google 命名空間套件）日後被載入都會誤紅（O1 SHOULD，#1199 c7515292876）。"""
+    return {m for m in list(sys.modules)
+            if any(m == x or m.startswith(x + ".") for x in AI_SDKS)}
+
+
 class NetProbe:
     def __init__(self) -> None:
         self.events: list[str] = []
-        self.sdk_before = {m for m in sys.modules if m.split(".")[0] in {x.split(".")[0] for x in AI_SDKS}}
+        self.sdk_before = _sdk_modules_loaded()
 
     def hit(self, what: str) -> None:
         self.events.append(what)
 
     @property
     def total(self) -> int:
-        now = {m for m in sys.modules if m.split(".")[0] in {x.split(".")[0] for x in AI_SDKS}}
-        return len(self.events) + len(now - self.sdk_before)
+        return len(self.events) + len(_sdk_modules_loaded() - self.sdk_before)
 
 
 def _is_ai(x) -> bool:
@@ -604,6 +613,94 @@ def test_負控_AI_SDK模組被載入即轉紅(monkeypatch, 預載):
     assert p.total >= 1, "SDK 載入未被計數（負控空轉）"
     with pytest.raises(AssertionError, match="網路層出現對外 AI 呼叫"):
         assert_zero_net(p, Counter(), "sdk")
+
+
+@pytest.mark.parametrize("name,counts", [
+    ("google.auth.__r7_probe__", False), ("google.protobuf.__r7_probe__", False), ("google.__r7_probe__", False),
+    ("httpx_like_but_other.__r7_probe__", False), ("openai_extras", False),
+    ("google.genai.__r7_probe__", True), ("google.generativeai.__r7_probe__", True),
+    ("httpx.__r7_probe__", True), ("openai.__r7_probe__", True),
+], ids=lambda v: str(v))
+def test_AI_SDK判定為完整模組名比對_非AI的google命名空間不誤紅(monkeypatch, name, counts):
+    """O1 SHOULD：舊寫法只比頂層名，`google.auth` 等非 AI 套件被載入會誤紅。改成完整名／「名＋.」前綴後：
+    非 AI 的 google.* 與名稱只是前綴相似的模組（`openai_extras`）不計；真 SDK（google.genai／google.generativeai／httpx／openai 及其子模組）仍計。
+    （各案以唯一鍵 `…__r7_probe__` 注入，不與真實模組衝突；`openai_extras`、`httpx_like_but_other` 為不應計入的近名對照。）"""
+    import types
+    p = NetProbe()
+    assert p.total == 0
+    monkeypatch.setitem(sys.modules, name, types.ModuleType(name))
+    assert (p.total >= 1) is counts, (name, p.total)
+
+
+def test_已預載的AI_SDK子模組不算本次新載入(monkeypatch):
+    """O1 SHOULD：同程序已載入 SDK（含子模組）時，baseline 吸收之，不誤紅；之後**新增**的才計。"""
+    import types
+    monkeypatch.setitem(sys.modules, "anthropic", types.ModuleType("anthropic"))
+    monkeypatch.setitem(sys.modules, "anthropic.types", types.ModuleType("anthropic.types"))
+    p = NetProbe()
+    assert {"anthropic", "anthropic.types"} <= p.sdk_before and p.total == 0
+    monkeypatch.setitem(sys.modules, "anthropic.lib", types.ModuleType("anthropic.lib"))
+    assert p.total == 1
+
+
+# ══════════════════════════════════════════════════════════════════
+# ⑤(a)(c) 靜態守衛：產品路徑不得 import 網路層探針攔不到／未涵蓋的 HTTP 客戶端
+# ══════════════════════════════════════════════════════════════════
+#: 15 層探針攔不到（curl-cffi 走 C 層，INFERENCE，G1 R2 未實測）或只靠「載入偵測」守住（httpx）／完全未守（aiohttp）的 HTTP 客戶端。
+#: 只要產品路徑（src／shared／app_ui2.py）不 import 它們，「15 層全攔＋SDK 載入偵測」的零 AI 結論才成立；
+#: 日後有人引入就必須先回頭擴充探針（本測試轉紅是提醒，不是禁止）。
+UNPROBED_HTTP_CLIENTS = ("curl_cffi", "httpx", "aiohttp")
+
+
+def _imported_top_modules(source: str) -> set[str]:
+    """AST 取出原始碼中所有 import／from-import 的頂層模組名（含函式內延遲 import；註解／字串不算）。"""
+    import ast
+    out: set[str] = set()
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Import):
+            out.update(a.name.split(".")[0] for a in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+            out.add(node.module.split(".")[0])
+    return out
+
+
+def _unprobed_client_imports(paths: list[Path]) -> list[str]:
+    hits = []
+    for f in paths:
+        mods = _imported_top_modules(f.read_text(encoding="utf-8"))
+        hits += [f"{f}:{m}" for m in sorted(mods & set(UNPROBED_HTTP_CLIENTS))]
+    return hits
+
+
+_ROOT = Path(__file__).resolve().parents[1]
+
+
+def _product_py_files() -> list[Path]:
+    files = [*sorted((_ROOT / "src").rglob("*.py")), *sorted((_ROOT / "shared").rglob("*.py")), _ROOT / "app_ui2.py"]
+    return [f for f in files if f.is_file()]
+
+
+def test_產品路徑不import未被網路層探針涵蓋的HTTP客戶端():
+    files = _product_py_files()
+    assert len(files) > 100, f"掃描範圍異常（只找到 {len(files)} 個檔）——守衛空轉"
+    assert _unprobed_client_imports(files) == []
+
+
+@pytest.mark.parametrize("line", ["import curl_cffi", "import curl_cffi.requests as cr", "from curl_cffi import requests",
+                                  "import httpx", "from httpx import Client", "import aiohttp",
+                                  "def f():\n    import aiohttp"], ids=lambda v: v.replace("\n", "|"))
+def test_負控_靜態守衛抓得到各種import寫法(tmp_path, line):
+    f = tmp_path / "probe.py"
+    f.write_text(line + "\n", encoding="utf-8")
+    assert _unprobed_client_imports([f]), line
+
+
+@pytest.mark.parametrize("line", ["# import curl_cffi", 's = "import httpx"', '"""from aiohttp import x"""', "import requests",
+                                  "import curl_cffi_like"], ids=lambda v: v)
+def test_靜態守衛不誤判註解字串與近名(tmp_path, line):
+    f = tmp_path / "ok.py"
+    f.write_text(line + "\n", encoding="utf-8")
+    assert _unprobed_client_imports([f]) == [], line
 
 
 # ══════════════════════════════════════════════════════════════════
