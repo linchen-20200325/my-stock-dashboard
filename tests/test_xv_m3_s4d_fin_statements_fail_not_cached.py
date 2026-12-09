@@ -104,8 +104,11 @@ def test_cooldown_blocks_refetch_and_clear(fm, monkeypatch):
     FFS.fetch_financial_statements("S4D4", "tok", failed=f)
     assert fm.state["calls"] == n1 and set(f) == {_IS}   # 冷卻內不重打、旗標照帶
     fm(_ALL_OK)
-    FFS._fetch_financial_statements_cached.clear()
-    assert "error" not in FFS.fetch_financial_statements("S4D4", "tok")
+    FFS._fetch_financial_statements_cached.clear()          # 同清快取與冷卻 → 立刻重抓
+    f3: dict = {}
+    out = FFS.fetch_financial_statements("S4D4", "tok", failed=f3)
+    assert fm.state["calls"] > n1                            # 真的重打上游（冷卻已清）
+    assert f3 == {} and out.get("總資產(千)") == 1000        # 無失敗旗標、取得完整真值
 
 
 def test_cooldown_key_uses_token_hash_not_plaintext(fm, monkeypatch):
