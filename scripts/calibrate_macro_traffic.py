@@ -665,6 +665,22 @@ def grid_search_thresholds(
     return best[1], best[2], best[3] or evaluate_thresholds(cache, h_default, s_default)
 
 
+def _health_none_days(cache: list[dict]) -> int:
+    """cache 內「現行門檻下 calc_traffic_light 回的 health 無值（None）」的天數（DH-CALIB-CRON）。
+
+    health 為 None＝線上 health 兩條腿（旌旗／大盤評分）都缺（例：`BREADTH_PROXY_SCORING_ENABLED=False`
+    時廣度腿不計分）。回測列的 `float(tl.get('health') or 0)` 會把它當 0，校準就在「全是 0」上跑；
+    這裡只**計數**，不改任何回測／門檻邏輯。`tl` 為 None 也算無值。
+    """
+    from src.compute.macro import calc_traffic_light
+    _n = 0
+    for c in cache:
+        _tl = calc_traffic_light(c['mkt_info'], c['jingqi_info'], c['cl_data'], c['li_latest'])
+        if not _tl or _tl.get('health') is None:
+            _n += 1
+    return _n
+
+
 def walk_forward_validate(
     df: pd.DataFrame,
     n_folds: int = 4,
@@ -688,6 +704,22 @@ def walk_forward_validate(
             'recommended': (h_default, s_default),
             'overfit_warning': False,
             'error': f'cache 樣本 {len(cache)} 不足 {n_folds} 折 × 60 日門檻',
+        }
+
+    # DH-CALIB-CRON（§1 Fail Loud）：health 全部無值＝校準在「全 0」上空轉，產出的「無需調整」不是結論。
+    # 判準只有「全 None」（腳本無既有的最小有效 health 樣本定義，不自訂比例門檻）；部分 None 照實揭露天數、不擋。
+    _health_none = _health_none_days(cache)
+    if _health_none == len(cache):
+        return {
+            'folds': [],
+            'aggregated': None,
+            'recommended': (h_default, s_default),
+            'overfit_warning': False,
+            'health_unavailable': True,
+            'health_none_days': _health_none,
+            'n_cache': len(cache),
+            'error': (f'health 全部無值（{_health_none}/{len(cache)} 日；線上 health 兩條腿皆缺，'
+                      '例：BREADTH_PROXY_SCORING_ENABLED=False）→ 無法校準，本次不產出建議、不寫 macro_thresholds.json'),
         }
 
     # 按 cache index 等分（順序滾動，無 shuffle 防 look-ahead）
@@ -769,6 +801,8 @@ def walk_forward_validate(
         'overfit_warning': overfit_warning,
         'vote_count': _vote_count,
         'total_folds': len(folds),
+        'health_none_days': _health_none,
+        'n_cache': len(cache),
     }
 
 
@@ -783,6 +817,9 @@ def build_proposal_report(wf: dict, df_twii: pd.DataFrame, mode: str,
     md.append('')
     md.append(f'- **回測期間**：{df_twii.index[0].date()} ~ {df_twii.index[-1].date()}')
     md.append(f'- **Walk-forward 折數**：{wf.get("total_folds", 0)}')
+    if wf.get('health_none_days'):    # DH-CALIB-CRON：部分日子 health 無值（校準當 0 計）→ 照實揭露
+        md.append(f'- ⚠️ **health 無值天數**：{wf["health_none_days"]}/{wf.get("n_cache", "?")} 日'
+                  '（線上 health 兩條腿皆缺；回測以 0 計，建議值僅供參考）')
     md.append('')
     if wf.get('error'):
         md.append(f'> ❌ 校準失敗：{wf["error"]}')
@@ -1160,6 +1197,9 @@ def main(argv=None):
                                    h_default=_H_CUR, s_default=_S_CUR)
         if wf.get('error'):
             print(f"[calibrate/optimize] ❌ {wf['error']}")
+            if wf.get('health_unavailable'):
+                # DH-CALIB-CRON：不寫 proposal／JSON（上方已跳過）；非零退出 → workflow 該 step 轉紅、當季不開 PR，須人工處理
+                return 1
         else:
             rec_h, rec_s = wf['recommended']
             print(f"[calibrate/optimize] 建議：H={rec_h} (現行 {_H_CUR})、S={rec_s} (現行 {_S_CUR})")
