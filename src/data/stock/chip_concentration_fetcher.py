@@ -47,6 +47,8 @@ except ImportError:
     st = _NoOpST()  # noqa
 
 from shared.data_categories import CAT_CHIPS
+from shared.fail_cooldown import (CachedFailure as _CachedFailure, FailCooldown as _FailCooldown,
+                                  NO_HIT as _FC_NO_HIT)
 from shared.fetch_monitor import monitored
 from shared.ttls import TTL_1DAY
 from src.data.core.provenance import prov_log
@@ -200,11 +202,41 @@ def _table_diag(tables: list[pd.DataFrame]) -> list[dict]:
 # ══════════════════════════════════════════════════════════════════════════════
 # 核心抓取(@st.cache_data — 回 dict,cache-safe)
 # ══════════════════════════════════════════════════════════════════════════════
+#: XV-M3-S4e(40·§1.A-3 (b)):集保股權分散表抓取失敗退避。冷卻期內同一檔不重打 norway.twsthr.info,回同一份失敗 dict。
+_chip_fail_cooldown = _FailCooldown()
+
+
+def fetch_chip_concentration(ticker: str) -> dict:
+    """抓集保股權分散表並自適應解析。失敗回空 df + 錯誤訊息(不拋例外;public wrapper,XV-M3-S4e)。
+
+    抓取**確定失敗**(連線例外／代理與直連皆失敗／HTTP≠200／解碼失敗／回應過短／找不到任何 HTML 表格／
+    read_html 例外／空表格清單)時,回傳值與原本逐字相同(`{'df': 空, 'err': 非空, ...}`),但**不進**
+    st.cache_data(原凍結 TTL_1DAY;§1.A-3 (a)),且 `FAIL_COOLDOWN_SEC` 秒內同一檔不重打上游(§1.A-3 (b))。
+    確定性結果照舊快取:股票代號為空、HTTP 200 且有表格但無法辨識欄位(`err` 非空但屬頁面結構結果)、成功解析。
+    簽章、回傳型別與 dict 鍵不變。`.clear()` 同清兩者。
+    """
+    _key = str(ticker)
+    _hit, _gen = _chip_fail_cooldown.begin(_key)
+    if _hit is not _FC_NO_HIT:
+        return _hit
+    try:
+        _res = _fetch_chip_concentration_body(ticker)
+    except _CachedFailure as _cf:
+        return _chip_fail_cooldown.fail(_key, _gen, _cf.payload)
+    _chip_fail_cooldown.success(_key)
+    return _res
+
+
+def _clear_fetch_chip_concentration() -> None:
+    getattr(_fetch_chip_concentration_body, "clear", lambda: None)()
+    _chip_fail_cooldown.clear()
+
+
 @st.cache_data(ttl=TTL_1DAY, show_spinner=False)
 @monitored('fetch_chip_concentration', category=CAT_CHIPS, frequency='weekly',
            registry_key=None)  # v19.105 cache 內=只記真實抓;registry key 動態 per 股(scanner B5 `[個股] {sid} | 籌碼集中度`),固定填必孤兒誤報 → 誠實 None
-def fetch_chip_concentration(ticker: str) -> dict:
-    """抓集保股權分散表並自適應解析。失敗回空 df + 錯誤訊息(不拋例外)。"""
+def _fetch_chip_concentration_body(ticker: str) -> dict:
+    """快取本體:確定失敗拋 `_CachedFailure(失敗 dict)`(不入 st.cache_data;monitored 記 failed,wrapper 回該 dict)。"""
     import io as _io
     import random as _rnd
 
@@ -222,14 +254,14 @@ def fetch_chip_concentration(ticker: str) -> dict:
                           timeout=15, attempts=3)
     except Exception as _fe:
         _empty['err'] = f'連線例外(已重試):{type(_fe).__name__}: {_fe}'
-        return _empty
+        raise _CachedFailure(_empty)
 
     if _resp is None:
         _empty['err'] = 'NAS 代理與直連皆失敗(重試 3 次後回空)'
-        return _empty
+        raise _CachedFailure(_empty)
     if getattr(_resp, 'status_code', 0) != 200:
         _empty['err'] = f'HTTP 非 200(status={getattr(_resp, "status_code", None)})— 網站/代理異常'
-        return _empty
+        raise _CachedFailure(_empty)
 
     # ── 解碼(先 .text,過短再嘗試多編碼)──
     try:
@@ -243,11 +275,11 @@ def fetch_chip_concentration(ticker: str) -> dict:
                     continue
     except Exception:
         _empty['err'] = '回應內容解碼失敗'
-        return _empty
+        raise _CachedFailure(_empty)
 
     if not _html or len(_html) < 50:
         _empty['err'] = '回應內容為空或過短'
-        return _empty
+        raise _CachedFailure(_empty)
 
     # ── read_html ──
     try:
@@ -255,16 +287,16 @@ def fetch_chip_concentration(ticker: str) -> dict:
     except ValueError:
         _empty['err'] = 'pandas.read_html 在頁面找不到任何 HTML 表格(網站可能改版或回了錯誤頁)'
         _empty['html_head'] = _html[:600]
-        return _empty
+        raise _CachedFailure(_empty)
     except Exception as _pe:
         _empty['err'] = f'read_html 例外:{type(_pe).__name__}: {_pe}'
         _empty['html_head'] = _html[:600]
-        return _empty
+        raise _CachedFailure(_empty)
 
     if not _tables:
         _empty['err'] = 'read_html 回傳空清單'
         _empty['html_head'] = _html[:600]
-        return _empty
+        raise _CachedFailure(_empty)
 
     _parsed = _adaptive_parse(_tables)
     _diag = _table_diag(_tables)
@@ -274,3 +306,6 @@ def fetch_chip_concentration(ticker: str) -> dict:
     prov_log('fetch_chip_concentration', 'norway.twsthr.info(集保股權分散表)',
              f'dict:df_rows={len(_parsed)}:err={"Y" if _err else "N"}', ticker=ticker)
     return {'df': _parsed, 'err': _err, 'tables': _diag, 'html_head': ''}
+
+
+fetch_chip_concentration.clear = _clear_fetch_chip_concentration
