@@ -19,6 +19,7 @@ from dataclasses import dataclass
 
 import pandas as pd
 
+from shared.na_drop_log import log_na_drop  # DH-RS-PREP-DROPNA:dropna 清理筆數 log(L0,純觀測)
 from shared.rs_screen_thresholds import (
     RS_LEADER_TOP_N,
     RS_LEADER_VERSION,
@@ -89,12 +90,16 @@ def _classify(avg_rs: float | None) -> str:
     return TIER_LAG
 
 
-def _prep_close(df) -> pd.DataFrame | None:
+def _prep_close(df, *, log_series: str | None = None) -> pd.DataFrame | None:
     """任意來源 K 線 → 標準化成單欄 `close` + 日曆日 index（升冪、去重）。
 
     相容 yfinance（Close）/ 內部（close）大小寫；index normalize 到日期（與大盤對齊，
     同 VIX/3M 修正的教訓：日線用日曆日為鍵，不用含時分秒的原始 timestamp）。
     缺 close / 全空 → None（下游標資料不足）。
+
+    `log_series`（DH-RS-PREP-DROPNA，§3.3）：給了才在「實際有列被 dropna 清掉」時印一行清理筆數
+    （0 筆不印；回傳逐格不變）。個股由 `score_rs_leader` 傳 `stock:<id>`；大盤**不**在逐檔路徑傳
+    （避免每檔重複一行），改由 `rank_rs_leaders`／`market_interval_return` 各至多記一行。
     """
     if df is None or len(df) == 0:
         return None
@@ -113,7 +118,10 @@ def _prep_close(df) -> pd.DataFrame | None:
         return None
     out = out[~out.index.duplicated(keep="last")].sort_index()
     out["close"] = pd.to_numeric(out["close"], errors="coerce")
+    _pre_na = out
     out = out.dropna(subset=["close"])
+    if log_series:
+        log_na_drop(_pre_na, out, tag="rs_leader_screener/_prep_close", series=log_series, subset=["close"])
     return out if len(out) else None
 
 
@@ -141,7 +149,7 @@ def score_rs_leader(
             tier_icon=TIER_ICONS[TIER_INSUFFICIENT], stock_ret_pct=None,
             market_ret_pct=None, excess_pct=None, beat_market=False, lookback=lookback)
 
-    ds = _prep_close(stock.get("df"))
+    ds = _prep_close(stock.get("df"), log_series=f"stock:{sid}" if sid else "stock:?")
     dm = _prep_close(df_market)
     if ds is None or dm is None:
         return _insufficient()
@@ -184,6 +192,7 @@ def rank_rs_leaders(
     Args:
         beat_only: True → 只留「贏過大盤」（excess>0）的；False → 全排（含落後，供對照）。
     """
+    _prep_close(df_market, log_series="^TWII")   # DH-RS-PREP-DROPNA:大盤清理筆數每次排名至多一行(只為 log,結果不使用)
     scored = [score_rs_leader(s, df_market, lookback=lookback) for s in stocks]
     rankable = [s for s in scored if s.tier in RS_RANKABLE_TIERS and s.avg_rs is not None]
     if beat_only:
@@ -198,7 +207,7 @@ def market_interval_return(df_market, lookback: int) -> float | None:
     用與 calc_relative_strength 相同口徑 close[-1]/close[-lookback]−1，數字才對得上排行表。
     資料不足回 None（§1 不硬算）。
     """
-    dm = _prep_close(df_market)
+    dm = _prep_close(df_market, log_series="^TWII")
     if dm is None or len(dm) < int(lookback):
         return None
     return round((dm["close"].iloc[-1] / dm["close"].iloc[-int(lookback)] - 1) * 100, 2)
