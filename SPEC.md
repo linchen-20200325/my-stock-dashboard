@@ -341,8 +341,8 @@ _oauth_sync()
 - 各重點 tab（總經／個股／組合／智慧選股／ETF）各自已有 AI，不另加通用模組（個股只保留一個 AI 總結）。
 
 ### §9.5 個股 AI 總結納入近期新聞
-`src/data/news/news_fetcher.fetch_stock_news(stock_id, stock_name, n, recency, _diag)`：每則含link；已取得候選依published_parsed排序，缺有效發布時間不可判定新鮮度；recency保留，免費RSS不保證完整期間、全來源或全池最新；正式證據依R7 §3/6/10及既有權利/PIT Gate。
-- `tab_stock`「🤖 AI 首席顧問總結」：抓 25 則新聞；可摺疊「📰 近期相關新聞（N 則 · Google News RSS · 近期為主）」清單（日期＋可點標題＋來源；存 `session_state[_ai_sum_key+'_news']`，隨快取報告一併顯示）。
+`src/data/news/news_fetcher.fetch_stock_news(stock_id, stock_name, n, recency, _diag)`：每則含link；已取得候選依published_parsed排序，缺有效發布時間不可判定新鮮度；recency保留，免費RSS不保證完整期間、全來源或全池最新；正式證據依R7 §3/6/10及既有權利/PIT Gate。事實：`fetch_macro_news` 每源≤3、標題全字串去重、系統性命中前置、不依時間排序，回 n（預設 5）則；`fetch_stock_news` 無去重、先收滿 n 再排序，非全池最新 n。
+- `tab_stock`「🤖 AI 首席顧問總結」：最多 25 則（上限，非保證）新聞；可摺疊「📰 近期相關新聞（N 則 · Google News RSS · 近期為主）」清單（日期＋可點標題＋來源；存 `session_state[_ai_sum_key+'_news']`，隨快取報告一併顯示）。
 - Prompt 走共用 `ai_structured_summary.build_structured_summary_prompt`：新聞置於「最近相關新聞 / 時事」段，要求只挑與標的真正有關的 1–3 件白話說明好壞；無新聞則如實說沒抓到。
 - **限制**：免費 Google News RSS 偏近期，無法保證涵蓋完整半年，介面已誠實標示「近期為主」。
 - **新聞抓取串接**：NAS中繼站(`nas_relay_fetch`)→Squid proxy(請求 header 帶 `CONSENT=YES+cb; SOCS=CAI` cookie)→直連（前兩路徑皆無可解析 item 才試）；`fetch_stock_news` 逐 feed 先收滿 n 則再依 `published_parsed` 轉的 `_ts`（缺值＝0）排序後取前 n；診斷面板逐路徑記 HTTP/則數。個股 + ETF 新聞共用此模式。實際連線效果＝NV（未驗）。
@@ -359,6 +359,7 @@ AI 總結 prompt 補餵 `tab_stock` 已實算的章節（全程 try/except 防�
 雲端機房 IP 直連 Google News RSS 易被 403／限流；Squid proxy CONNECT 對 Google 亦可能受阻 → 新聞長期抓不到（NV：未驗證，現無現行實測證據）。
 - `src/data/proxy/proxy_helper.nas_relay_fetch(url)`：呼叫 `src/data/proxy/nas_server.py` 的 `/proxy?url=...` 中繼端點（家用台灣 IP server-side 代抓、原樣回傳 body；伺服端拒絕私有／loopback／metadata 目標），帶 `X-API-Key`。
 - `news_fetcher.fetch_stock_news` 抓取串接：**NAS 中繼站 → Squid proxy → 直連**；查詢字串 `urllib.parse.quote` 編碼；`_diag` 逐路徑記錄 HTTP/則數供 UI 顯示。
+- 總經新聞路徑（`fetch_macro_news`）與個股不同：逐源以 `proxy_helper.fetch_url`（Squid proxy→降級直連，該函式內另有中繼備援，細節以 `proxy_helper.py` 為準）取 RSS，無 entries 才 `feedparser.parse(url)` 直連；不直接呼叫 `nas_relay_fetch`（以現碼為準；實際連線 NV）。
 - **需設定**：Secrets `NAS_BASE_URL`（如 `http://xxx.synology.me:8765`）+ `NAS_API_KEY`，且 `src/data/proxy/nas_server.py` 運行、該埠對 Streamlit Cloud 可達。未設定則自動跳過、回退 Squid/直連。
 
 ### §9.8 故事化白話覆蓋

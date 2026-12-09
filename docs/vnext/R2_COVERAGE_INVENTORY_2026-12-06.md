@@ -124,6 +124,8 @@
 | N01 | Google News RSS 中／英（#67、#68） | 事件文字（非數值） | 事件 | — | LG **C**：`app.py`、`tab_macro`、`tab_stock`（`fetch_macro_news`／`fetch_stock_news`，E13） | `src/data/news/news_fetcher.py::fetch_macro_news`／`fetch_stock_news` | 既有文件未見記載（T4 僅文本，歸檔 CLAUDE.md §2.1 T4 列 L1192） | **NV**：無落地檔；缺網路 |
 | N02 | CNBC／Yahoo Finance RSS（#69、#70） | 事件文字 | 事件 | — | LG **R**：`news_fetcher`（含 `search.cnbc.com`、`finance.yahoo.com/news` 字串） | `src/data/news/news_fetcher.py` | 同 N01 | **NV**：同 N01 |
 
+> 補登（只讀事實，非列；不入 §3 列數）：`fetch_macro_news` 另含 中央社財經（`www.cna.com.tw/rssfeed/news/afe.aspx`）、經濟日報（`money.udn.com/rssfeed/…`）兩個 RSS 源（均在 DATA_REGISTRY 登記外，取數路徑同 N01／N02：`src/data/news/news_fetcher.py::fetch_macro_news`）；權利欄＝**NV**（DG-LIC HOLD；不可宣告已獲許可）。未新增 N03／N04 列：本檔列數／登記外列數被 `tests/test_four_axis_denominator_universe.py` 釘為 61／13，加列須先走守衛 base 更新 Gate。
+
 ### 2.7 其他
 
 | ID | 來源（registry 序號） | 分母 | 發布週期 | 新 UI2 consumer | 舊 UI／views consumer | 取數路徑 | 權利狀態 | 接線≠有值 |
