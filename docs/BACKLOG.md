@@ -345,7 +345,7 @@
 | **PQ-C3-1** | OPEN | 舊 UI station_cards／etf_tab_dividend_station 與新 UI page_hold 加碼措辭／計數說明、持股與觀察清單同代號兩列之文案 spec gap；未給推薦，舊 UI 凍結（DEC-019）；待客戶裁示或隨舊 UI 移除。出處 AUD-C3-FU (b)(g)(h)。 |
 | **AUD-C10** | OPEN | VIX≥30 時 page_hold 並列「建議持股上限 10%」與 235「崩盤加碼 50%」方向相反無仲裁（投資語意）；未送題，須客戶裁示並附推薦；畫面調整須先線框。owner：客戶；出處 Data Gap Audit，2 組驗證。 |
 | **AUD-C3-FU** | OPEN | AUD-C3 後續：(a)暫停加碼推播不可見 (c)digest reds 含觀察清單🔴 (d)VIX 行與加碼段並存 (e)p04 測試欄位檢查變弱 可自主排；(f)switch_in 未排除強制停利標的待判；(b)(g)(h)舊 UI 文案與去重屬 PQ-C3-1 送題。owner：總管／客戶。 |
-| **AUD-C8** | OPEN | allocation_decision cap 理由字串仍列「三大硬否決紅線：薩姆／PMI／外資期貨」，但 Sahm 輸入恆 None（no_source），宣稱與事實不符；單一安全修法（改文案）可自主排入。owner：總管；與 AUD-C28／DH-SAHM 併看。 |
+| **AUD-C8** | OPEN | allocation_decision cap 理由字串仍列「三大硬否決紅線：薩姆／PMI／外資期貨」，但 Sahm 輸入恆 None（no_source），宣稱與事實不符；單一安全修法（改文案）可自主排入。owner：總管；與 AUD-C28／DH-SAHM 併看。2026-12-09 consumer 稽核排除（P1）：SYSTEM_RISK_CAP_BASIS 字串僅經 AllocationDecision.drivers／Cap.reason 至舊 UI（page_today／page_hold／section_traffic_light／section_cross_ai），新 UI2 僅取 REGIME_LABEL／get_macro_regime，非 UI 輸出 0；且 tests/test_d4_wording.py 逐字釘住；依 DEC-019 排除；owner 總管；恢復條件＝客戶解除舊 UI 凍結或新 UI 引用 drivers。 |
 | **AUD-C28** | OPEN | 卡面「必要與選用訊號皆已評估」與薩姆從未評估並存，貼近「無誤導」；須告知客戶並視需要送題改文案。owner：總管→客戶。 |
 | **CV1-RC-07** | OPEN | 客戶2026-10-15 MSG1 §18 LINE／Telegram 三類推播（防守／機會／趨勢警報）與 §26 最終產品原則（不做更多資料指標卡片Gate，逐步演進至 Decision History）之未來研究方向；任何施工前走 Decision Gate，不預設為 Batch。owner：客戶；與 R7 §8 提醒、LINE V1.1 併看。 |
 | **CV1-FU-05** | OPEN | AI 層／通用免責文案（S1-6 §3.3/§3.4、ai_judgment／weekly_review_prompt／ai_structured_summary、各 tab 免責）寫「不給買賣動作」，Action Layer 落地時未區分模型自述與轉述正式 Action，可能自相矛盾；設計批處理。owner：總管。 |
