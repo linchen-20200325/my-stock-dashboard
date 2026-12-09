@@ -709,6 +709,16 @@ def _secret(key: str) -> str:
         return ""
 
 
+def _is_risk_cap_restore_failed(exc: BaseException) -> bool:
+    """AUD-C25：`exc` 是不是 `risk_cap_apply.RiskCapRestoreFailed`（isinstance，不比型別名）。
+    匯入失敗（連 `risk_cap_apply` 都載不進來）⇒ 不可能是它 ⇒ False，⛔ 不讓報告路徑自己再拋例外。"""
+    try:
+        from src.services.risk_cap_apply import RiskCapRestoreFailed
+    except Exception:  # noqa: BLE001
+        return False
+    return isinstance(exc, RiskCapRestoreFailed)
+
+
 def _utc_now():
     """`STEP_RISK_CAP` 的基準時間（帶時區的 UTC `datetime`）。獨立成函式只為讓測試能釘住時鐘。"""
     from datetime import datetime, timezone
@@ -1094,7 +1104,7 @@ def refresh_macro_now(*, mode: str = MODE_WARM,
                   skipped=True)
     except Exception as _e:  # noqa: BLE001 — 例外已由 risk_cap_apply 原樣拋出；此處據實記成失敗
         print(f"[總經刷新] ❌ compute_and_lock_risk_cap 失敗：{_e!r}")
-        if type(_e).__name__ == "RiskCapRestoreFailed":
+        if _is_risk_cap_restore_failed(_e):     # AUD-C25：isinstance（不比型別名；子類別也算）
             # 📌 AUD-C21 NB-3：還原本身失敗 ⇒ ⛔ 不說「已還原」；照實講兩個檔可能不一致，原例外照列。
             _step(STEP_RISK_CAP, False,
                   f"{type(_e).__name__}: {_e}（⚠️ macro_state.json 寫入失敗後，{RISK_CAP_STATE_FILE} 的還原也失敗："
