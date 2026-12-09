@@ -395,6 +395,9 @@ class _CombinedDataError(Exception):
 #: Q5-r2-r3:法人腿全段失敗的退避紀錄(鍵 = (stock_id, days, use_adjusted))。
 _combined_inst_fail_cooldown = _FailCooldown()
 
+#: XV-M3-S2:`get_quarterly_data` 抓取失敗的退避紀錄(鍵 = 股票代碼字串)。
+_quarterly_fail_cooldown = _FailCooldown()
+
 
 class StockDataLoader:
     """台股數據引擎 - FinMind 優先，Yahoo 備援"""
@@ -1075,8 +1078,26 @@ class StockDataLoader:
 
     # v19.105(第九份 2-A④):原完全未快取,每次切個股重抓全部季報(FinMind 3 段)。
     # 季報季更,TTL_3DAY(既有 SSOT)綽綽有餘;同 get_combined_data 的 _self 慣例。
+    def get_quarterly_data(self, stock_id):
+        """載入近3年季度財務數據（public wrapper,XV-M3-S2;簽章與回傳 `(df|None, err|None)` 不變）。
+
+        抓取失敗(`_get_quarterly_data_body` 拋 `_CachedFailure`)**不進 st.cache_data**(原最久凍結 TTL_3DAY),
+        失敗後 `FAIL_COOLDOWN_SEC` 秒內同一檔不重抓、回同一份失敗值(§1.A-3 (a)(b));成功與確定性負結果
+        (全來源確定回空、欄位結構不符等)仍由內層快取。`.clear()` 同清快取與退避紀錄。
+        """
+        _key = str(stock_id)
+        _hit, _gen = _quarterly_fail_cooldown.begin(_key)
+        if _hit is not _FC_NO_HIT:
+            return _hit
+        try:
+            _res = self._get_quarterly_data_body(stock_id)
+        except _CachedFailure as _cf:
+            return _quarterly_fail_cooldown.fail(_key, _gen, _cf.payload)
+        _quarterly_fail_cooldown.success(_key)
+        return _res
+
     @st.cache_data(ttl=TTL_3DAY, max_entries=64, show_spinner=False)
-    def get_quarterly_data(_self, stock_id):
+    def _get_quarterly_data_body(_self, stock_id):
         """載入近3年季度財務數據（季營收、季毛利率）
 
         為了避免不同資料源的「type」欄位格式不一致（例如：Q1/Q2、季報、Quarter 等），
@@ -1092,6 +1113,8 @@ class StockDataLoader:
             # 先試 FinMind REST API
             df_fin = None
             _qtr_src = 'unknown'   # v18.202 E2：季財報資料源（finmind_rest / finmind_sdk / yfinance / missing）
+            _fm_failed_q: list = []   # XV-M3-S2:FinMind REST 確定的暫時性失敗(402／429／5xx／例外)；200＋空 list 不記
+            _qtr_fetch_failed = False   # XV-M3-S2:任一來源「確定抓取失敗」(≠ 回空)
             try:
                 import os as _os_q
                 from src.data.core.finmind_client import finmind_get  # D5 step2 v18.437 SSOT client
@@ -1101,17 +1124,20 @@ class StockDataLoader:
                 for _ds_q in ['TaiwanStockFinancialStatement', 'TaiwanStockFinancialStatements']:
                     try:
                         _df_resp_q = finmind_get(_ds_q, data_id=stock_id,
-                                                 start_date=start_str, token=_tok_q, timeout=25)
+                                                 start_date=start_str, token=_tok_q, timeout=25,
+                                                 failed=_fm_failed_q)
                         print(f'[季財報REST/{_ds_q}] {stock_id} rows={len(_df_resp_q)}')
                         if not _df_resp_q.empty:
                             _df_q_tmp = _df_resp_q
                             break
                     except Exception as _eq2:
+                        _qtr_fetch_failed = True
                         print(f'[季財報REST/{_ds_q}] {_eq2}')
                 if _df_q_tmp is not None and not _df_q_tmp.empty:
                     df_fin = _df_q_tmp
                     _qtr_src = 'finmind_rest'   # v18.202 E2
             except Exception as _eq:
+                _qtr_fetch_failed = True
                 print(f'[季財報REST] {_eq}')
 
             # 備援: FinMind Library
@@ -1124,6 +1150,8 @@ class StockDataLoader:
                         _qtr_src = 'finmind_sdk'   # v18.202 E2
                 except Exception as _e_fin_sdk:
                     # W5-1 §1: bare except → log (FinMind SDK 季財報 fallback 失敗)
+                    if _self.dl is not None:   # XV-M3-S2:SDK 未安裝(dl is None)屬無此路徑,不算抓取失敗
+                        _qtr_fetch_failed = True
                     print(f'[FinMind-SDK 季報] {stock_id}: {_e_fin_sdk}')
 
             if df_fin is None or df_fin.empty:
@@ -1158,10 +1186,16 @@ class StockDataLoader:
                             _qtr_src = 'yfinance'   # v18.202 E2
                             print(f"[yfinance QTR] {stock_id}: ✅ {len(df_fin)}筆 (含毛利:{_gp_row is not None})")
                 except Exception as _eYF_q:
+                    _qtr_fetch_failed = True
                     print(f"[yfinance QTR] {stock_id}: {_eYF_q}")
 
             if df_fin is None or df_fin.empty:
-                return None, f"{stock_id} 季財報：所有來源（FinMind/yfinance）均無資料"
+                _msg_q = f"{stock_id} 季財報：所有來源（FinMind/yfinance）均無資料"
+                if _fm_failed_q or _qtr_fetch_failed:
+                    # XV-M3-S2:有來源「確定抓取失敗」且最終無資料 → 不入快取(回傳值與文案不變);
+                    # 全來源確定回空(200＋空 list／yfinance 空)＝確定性結果,照舊快取。
+                    raise _CachedFailure((None, _msg_q))
+                return None, _msg_q
 
             # ===== 0) 判斷是否金融股（避免把一般公司邏輯套到金融股）=====
             def _is_financial_stock(_sid: str) -> bool:
@@ -1535,10 +1569,13 @@ class StockDataLoader:
             _stamp_finreport_attrs(df_quarterly, 'qtr', _qtr_src)   # v18.202 E2
             return df_quarterly, None
 
+        except _CachedFailure:
+            raise
         except Exception as e:
             import traceback
             traceback.print_exc()
-            return None, f"載入錯誤: {str(e)}"
+            # XV-M3-S2:例外(含解析類)一律視為抓取／處理失敗 → 不入快取(回傳值與文案不變)
+            raise _CachedFailure((None, f"載入錯誤: {str(e)}"))
 
     def get_quarterly_bs_cf(_self, stock_id):
         """
@@ -1750,6 +1787,15 @@ def _clear_combined_data() -> None:
 
 
 StockDataLoader._get_combined_data_cached.clear = _clear_combined_data
+
+
+def _clear_quarterly_data() -> None:
+    """`StockDataLoader.get_quarterly_data.clear()`:同清快取層與退避紀錄(XV-M3-S2)。"""
+    getattr(StockDataLoader._get_quarterly_data_body, "clear", lambda: None)()
+    _quarterly_fail_cooldown.clear()
+
+
+StockDataLoader.get_quarterly_data.clear = _clear_quarterly_data
 
 
 #: XV-M3-S1(§1.A-3 (a)(b)):靜態基本面三個 FinMind 抓取點的退避紀錄(鍵 = 股票代碼字串)。
