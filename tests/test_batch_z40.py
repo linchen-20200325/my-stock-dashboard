@@ -219,6 +219,9 @@ def z40_revert_for(file_path, code: str) -> str:
     """
     p = pathlib.Path(file_path)
     rel = (p.resolve().relative_to(_ROOT) if p.is_absolute() else p).as_posix()
+    # XV-M3-S4g（2026-12-09，有意識的接鏈，⛔ 不是漏改）：`_FFF` 拆 wrapper／本體 ⇒ 最新的那一批先換回（只套一次；⛔ 不動本表）。
+    from tests.test_xv_m3_s4g_revert_chain import xv_m3_s4g_revert_for
+    code = xv_m3_s4g_revert_for(rel, code)
     # DEC-074/075 批 1'（2026-10-23，有意識的接鏈，⛔ 不是漏改）：`_ORCH` 拿掉 FinMind 補救的 fillna(0)
     #   （DH-FOREIGN-FILL0）⇒ 最新的那一批先換回（只套一次；⛔ 不動本表）。
     from tests.test_dec074_revert_chain import dec074_revert_for
@@ -578,7 +581,7 @@ _FLOW_ZH = [('外資及陸資(不含外資自營商)', 30_000_000_000, 55_000_00
 
 
 def _flow(mp, mod, rows, days):
-    import src.data.macro as _pkg
+    import src.data.core.finmind_client as _pkg   # XV-M3-S4g：foreign_flow 改直接走 L1 client（取 failed=）
     mp.setattr(_pkg, 'finmind_get', lambda *a, **k: _flow_df(rows), raising=False)
     fn = mod.fetch_foreign_flow_series
     if hasattr(fn, 'clear'):
@@ -1066,7 +1069,7 @@ class TestZ40F3MixedLabelCallers:
     # 3. foreign_flow_fetcher
     @pytest.mark.parametrize('name', [_MIXED, '(外資自營商)'])
     def test_foreign_flow_excludes(self, name, monkeypatch):
-        import src.data.macro as _pkg
+        import src.data.core.finmind_client as _pkg   # XV-M3-S4g：foreign_flow 改直接走 L1 client（取 failed=）
         rows = [(name, 30_000_000_000, 55_000_000_000), ('投信', 5_000_000_000, 3_000_000_000)]
         monkeypatch.setattr(_pkg, 'finmind_get', lambda *a, **k: _flow_df(rows), raising=False)
         fn = FFF.fetch_foreign_flow_series
