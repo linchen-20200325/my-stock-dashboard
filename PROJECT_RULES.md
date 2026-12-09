@@ -293,7 +293,7 @@ implementation → relevant tests（含真實引擎路徑 regression）→ indep
    3. 所有未完成事項 → `docs/BACKLOG.md`；
    4. current／blocker／next safe point → `docs/HANDOFF.md`（短版）；
    5. 仍有效的完整專案狀態、架構關係、重要背景與限制 → `docs/PROJECT_STATE.md`。
-3. Claude 角色啟動入口＝第 36 節（唯一現行啟動讀序；下列五檔清單是入口之後的事實查核／按需讀取程序，不是第二份啟動讀序）；ChatGPT 依 GPT V2.0（c7439171240／c7439366988）。任何新的 Claude Code 或 ChatGPT 完整專案對話開始時：
+3. Claude 角色啟動入口＝第 36 節（唯一現行啟動讀序；下列五檔清單是入口之後的事實查核／按需讀取程序，不是第二份啟動讀序）；ChatGPT 依 GPT V2.0（c7438211202）；靜默依第3節（c7439171240）。任何新的 Claude Code 或 ChatGPT 完整專案對話開始時：
    1. `git fetch` 最新 GitHub。
    2. 讀：`PROJECT_RULES.md`、`docs/DECISIONS.md`、`docs/BACKLOG.md`、`docs/HANDOFF.md`、`docs/PROJECT_STATE.md`。第 36～41 節依第 0.1 節位階為上位條文，客戶清單未列**不代表免讀**；做新 UI／產品方向工作時另讀 Blueprint（第 11 節）。
    3. 驗證：main SHA、open／draft PR、relevant commits／diffs、CI／QA、relevant branches。
