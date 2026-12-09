@@ -178,7 +178,7 @@ def test_pmi_current_period_is_actually_written(tmp_path, monkeypatch):
     一個永遠不寫表的 writer 同樣違背 §1（下游只會看到「資料不足」，
     而它其實有當期資料可用）。
     """
-    _cur = _current_period_date()
+    _cur = _current_period_date(E._taipei_today())   # writer 的基準日＝台北今日（oracle 同口徑）
     _install_seed(monkeypatch, tmp_path, _seed(_cur))
     conn = sqlite3.connect(str(tmp_path / "stock.db"))
     try:
@@ -189,5 +189,44 @@ def test_pmi_current_period_is_actually_written(tmp_path, monkeypatch):
         rows = conn.execute("SELECT date, pmi FROM macro_tw_pmi").fetchall()
         assert rows == [(_cur, _SEED_2026_06["value"])], \
             f"寫進去的內容須與良值檔一致，實得 {rows}"
+    finally:
+        conn.close()
+
+
+# ── 基準日＝台北今日（cron 於 UTC 21:00＝台北 05:00，runner 日期少 1 天）──────────────────────────
+def _freeze_utc_today(monkeypatch, utc_today: dt.date, taipei_today: dt.date) -> None:
+    """系統日期（`date.today()`）＝utc_today；台北今日＝taipei_today（夾具，非產品資料）。"""
+    class _FakeDate(dt.date):
+        @classmethod
+        def today(cls):
+            return cls(utc_today.year, utc_today.month, utc_today.day)
+
+    monkeypatch.setattr(dt, "date", _FakeDate)
+    monkeypatch.setattr(E, "_taipei_today", lambda: taipei_today)
+
+
+def test_pmi_writer_uses_taipei_today_boundary_drops_stale(tmp_path, monkeypatch):
+    """runner（UTC）12-08、台北 12-09；良值 as_of=2026-10-01 → 台北口徑已落後 1 期 ⇒ 略過整表並 DROP。
+    負控：writer 不注入台北日（用 runner 日期）時 gate 回「當期」而寫入過期良值 ⇒ 本條轉紅。"""
+    _freeze_utc_today(monkeypatch, dt.date(2026, 12, 8), dt.date(2026, 12, 9))
+    _install_seed(monkeypatch, tmp_path, _seed("2026-10-01"))
+    conn = sqlite3.connect(str(tmp_path / "stock.db"))
+    try:
+        pd.DataFrame([{"date": "2026-05-01", "pmi": 59.9, "label": "舊", "source": "舊"}]) \
+            .to_sql("macro_tw_pmi", conn, if_exists="replace", index=False)
+        n = E.write_macro_tw_pmi(conn)
+        assert n == -1
+        assert "macro_tw_pmi" not in _tables(conn)
+    finally:
+        conn.close()
+
+
+def test_pmi_writer_taipei_today_still_writes_current_period(tmp_path, monkeypatch):
+    """正控：同一組日期（UTC 12-08／台北 12-09），良值 as_of=2026-11-01（台北口徑當期）⇒ 照常寫入 1 列。"""
+    _freeze_utc_today(monkeypatch, dt.date(2026, 12, 8), dt.date(2026, 12, 9))
+    _install_seed(monkeypatch, tmp_path, _seed("2026-11-01"))
+    conn = sqlite3.connect(str(tmp_path / "stock.db"))
+    try:
+        assert E.write_macro_tw_pmi(conn) == 1
     finally:
         conn.close()
