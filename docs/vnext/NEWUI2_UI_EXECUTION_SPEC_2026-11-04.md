@@ -33,9 +33,9 @@
 **手機內容順序（有效讀法）**
 1. 頁首／「🚀 更新今日戰情」及不可用原因；更新時間須與**資料日期**分開。
 2. 今日結論 → 市場目前狀態（正式五態）→ Risk Cap（未核准數值＝「⬜ 無法判定」）→ 是否需行動（W-10：Aggregator 未備前維持既有 ⚡ 關鍵警示＋配置衝突並標明來源／範圍〔非 System Action〕，或顯示 ⬜ 尚未提供；不得造 N）→ 今日主要風險；維持 DEC-127 已核准手機首屏順序與例外。
-3. 「🤖 OneBrain Outlook」精簡槽；未啟用＝「⬜ 尚未提供」，coverage 不得叫 confidence（R7 §2 另規定頁底單一 OneBrain 槽，衝突時以 R7 為準）。
-4. 台股 Primary 主圖（真資料未接＝誠實 ⬜ 槽）＋一行 SPEC。
-5. 台股／VIX／US10Y／利差／DXY／PMI·景氣等核心卡；每卡短狀態、source、as_of；國際 small multiples、VIX 帶、Macro mini、圖 C 研究空槽依正式來源可用程度展現，不得為填滿版面假造資料。
+3. 台股 Primary 主圖（真資料未接＝誠實 ⬜ 槽）＋一行 SPEC。
+4. 台股／VIX／US10Y／利差／DXY／PMI·景氣等核心卡；每卡短狀態、source、as_of；國際 small multiples、VIX 帶、Macro mini、圖 C 研究空槽依正式來源可用程度展現，不得為填滿版面假造資料。
+5. 頁底全寬唯一「🤖 OneBrain Outlook」槽；8:4適用時置於兩欄之後；未啟用＝「⬜ 尚未提供」，coverage 不得叫 confidence（R7 §2、AC §3.1／§7）。
 
 **桌機**：同一套語意；狀態／Risk Cap／今日主要風險可排為精簡 tiles（DEC-117 Q1／Q5 桌機部分與 DEC-127 仍有效），Primary 主圖優先露出；不得把完整 16 指標與位階診斷搬入桌機側欄。
 
