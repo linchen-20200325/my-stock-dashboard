@@ -396,3 +396,20 @@ def test_risk_alert_taipei_today_still_evaluates_at_threshold(monkeypatch, tmp_p
     _freeze_clock(monkeypatch, tmp_path, utc_today="2026-12-09", taipei_today_iso="2026-12-10", last_date="2026-11-30")
     _block, _extreme = _REAL_BUILD_RISK_ALERT()
     assert "極端風險：無法判斷" not in _block
+
+
+def test_taipei_today_body_uses_taipei_calendar_day(monkeypatch):
+    """`_taipei_today` 本體守衛：凍結時鐘＝UTC 2026-12-09T22:30（cron 實際觸發時刻）→ 台北日＝2026-12-10。
+    突變（改用 UTC 日期／`date.today()` 的 UTC 日）會得到 2026-12-09 ⇒ 本條轉紅（已實測）。"""
+    import datetime as _dt
+
+    _real_dt = _dt.datetime
+    _instant = _real_dt(2026, 12, 9, 22, 30, tzinfo=_dt.timezone.utc)
+
+    class _FrozenDT(_real_dt):
+        @classmethod
+        def now(cls, tz=None):
+            return _instant.astimezone(tz) if tz is not None else _instant.replace(tzinfo=None)
+
+    monkeypatch.setattr(_dt, "datetime", _FrozenDT)
+    assert P._taipei_today() == _dt.date(2026, 12, 10)
