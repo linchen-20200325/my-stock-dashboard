@@ -1186,7 +1186,11 @@ def _txo_frame(no_call_idx=(2,)):
     for i, d in enumerate(_LD):
         for cp, lo, sh in (("買權", 300 + i, 100), ("賣權", 200 + 7 * i, 150)):
             if cp == "買權" and i in no_call_idx:
-                continue
+                # W-DH-LI-OI-TXO-FILL0（有意識的夾具調整，不是放寬斷言）：原本整列省略 ⇒ 該日外(選) 缺外資買權列，
+                #   修後依 DEC-038 改為缺值（NaN），與「C1 前（還原體）」逐格比對必然不同（行為變更見 #1549）。
+                #   本夾具的目的只是讓該日「買權口數＝0」（PCR 走 TAIFEX 補值）⇒ 改為「有外資買權列、口數與金額皆 0」，
+                #   PCR 判定（callV=0）不變，且前／後兩邊 外(選) 仍逐格相同（兩邊外資列皆在）。
+                lo = sh = 0
             rows.append(dict(date=d.isoformat(), call_put=cp, institutional_investors="外資及陸資",
                              long_open_interest_balance_volume=lo, short_open_interest_balance_volume=sh,
                              long_open_interest_balance_amount=10.0 * lo,

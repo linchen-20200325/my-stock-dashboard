@@ -50,7 +50,36 @@ from shared.fail_cooldown import (CachedFailure as _CachedFailure, FailCooldown 
 # v18.201 D2：FinMind dataset 後台 update 時間追蹤
 # raw fetcher 從 response top-level 取 `last_update`，SDK 路徑無此欄位故留空
 # caller 在 attrs assign block 統一寫進 df.attrs，給 chip hover tooltip 用
-_FINMIND_META: dict = {}   # key: 'price'/'inst'/'margin', value: {last_update, fetched_at}
+class _ThreadLocalMeta:
+    """DH-FINMIND-META-LEAK：`_FINMIND_META` 改為 thread-local 的 dict 外觀（只實作本檔用到的 `get`／`[]=`／`clear`）。
+
+    修前為模組全域 dict、只寫不清：B 檔 price 走 Yahoo（不呼叫 `_capture_finmind_meta('price')`）時，
+    讀到 A 檔（上一檔或並行 worker）的 last_update／fetched_at，標在 B 的 attrs 上。
+    現：每個執行緒各自一份，且 `_get_combined_data_body` 起點先 `clear()` ⇒ 只會讀到「本次呼叫」寫入的值。
+    """
+    def __init__(self):
+        self._tl = _th_dl.local()
+
+    def _d(self) -> dict:
+        d = getattr(self._tl, 'd', None)
+        if d is None:
+            d = self._tl.d = {}
+        return d
+
+    def get(self, key, default=None):
+        return self._d().get(key, default)
+
+    def __setitem__(self, key, value):
+        self._d()[key] = value
+
+    def __getitem__(self, key):
+        return self._d()[key]
+
+    def clear(self):
+        self._d().clear()
+
+
+_FINMIND_META = _ThreadLocalMeta()   # key: 'price'/'inst'/'margin', value: {last_update, fetched_at}
 
 
 def _capture_finmind_meta(src_key: str, j_response: dict) -> None:
@@ -457,6 +486,7 @@ class StockDataLoader:
             use_adjusted: True=還原K線(復權,預設), False=一般K線
         """
         try:
+            _FINMIND_META.clear()   # DH-FINMIND-META-LEAK：本次呼叫只讀自己寫入的 meta（不繼承上一檔／他緒）
             end_date = datetime.date.today()
             start_date = end_date - datetime.timedelta(days=days + 150)
             start_str = start_date.strftime('%Y-%m-%d')
