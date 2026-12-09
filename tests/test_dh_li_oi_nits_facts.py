@@ -3,13 +3,14 @@
 ① TXO 某日完全沒有「外資」列：`外(選)` 為缺值 None（W-DH-LI-OI-TXO-FILL0，DEC-038 缺值不填 0；與期貨段「無外資列＝缺值」一致）；
    有外資列且淨額真為 0 ⇒ 仍為 0。修前此情形為 0（`round(0/10)`）＝幻影 0。
    下游 `section_chips` 「有效項數 < 2 ⇒ ⬜ 無法判定」閘（批 Z35）因此對「幻影 0＋僅 1 項真有效」改判無法判定（見本檔 TestSectionChipsConsequence）。
-② `to_num("-")`＝None：現況已被 `test_dh_li_oi_coerce::TestTaifexLeekFallback::test_missing_cell_is_none_not_zero` 釘選為「缺值、整日 None」。
+② `to_num("-")`＝None：不在本檔重複測試（既有 `tests/test_leading_indicators.py:82-84` 已涵蓋）；另已被 `test_dh_li_oi_coerce::TestTaifexLeekFallback::test_missing_cell_is_none_not_zero` 釘選為「缺值、整日 None」。
    TAIFEX 表格的 "-" 是否可能代表真 0＝NV（repo 內無真實 TAIFEX 表格樣本、不連網）；在 OI 路徑上「0 口」的真值會顯示 "0"，
    本檔不推翻既有契約。
 """
 from __future__ import annotations
 
 import pandas as pd
+import pytest
 
 import src.data.macro.leading_indicators as LI
 from tests.test_batch_z25 import _DK, _D, _MTX, _TX, _frame
@@ -47,11 +48,29 @@ def test_item1_contrast_futures_day_without_foreign_row_is_missing(monkeypatch, 
     out = _fast(monkeypatch, tmp_path, tx, _frame(_MTX))
     assert pd.isna(out["外資大小"].get(_DK[2]))         # 期貨段：缺外資列 ⇒ 缺值（對照組）
 
+def _txo_drop_foreign_side(day_idx: int, side: str) -> pd.DataFrame:
+    df = _txo()
+    m = (df["date"] == _D[day_idx].isoformat()) & (df["call_put"] == side)
+    return df[~m].reset_index(drop=True)
 
-def test_item2_dash_is_missing_not_zero():
-    for v in ("-", "--", "—", "", "nan"):
-        assert LI.to_num(v) is None
-    assert LI.to_num("0") == 0 and LI.to_num("0", as_int=True) == 0     # 真 0 仍為 0
+
+@pytest.mark.parametrize("side", ["買權", "賣權"])
+def test_item1_one_side_missing_is_missing_not_zero_filled(monkeypatch, tmp_path, side):
+    """D1 SHOULD（QA-1549-D2）：只缺一邊外資列時，修前把缺的那端當 0 計入淨額（例：完整 0 → 缺賣權 250）。
+    修後缺任一邊 ⇒ 缺值；兩邊皆在 ⇒ 照算。"""
+    out = _fast(monkeypatch, tmp_path, _frame(_TX), _frame(_MTX), _txo_drop_foreign_side(2, side))
+    assert pd.isna(out["外(選)"].get(_DK[2]))
+    assert not pd.isna(out["外(選)"].get(_DK[1]))
+
+
+def test_item1_both_sides_present_with_real_zero_net(monkeypatch, tmp_path):
+    txo = _txo()
+    m = txo["date"] == _D[2].isoformat()
+    txo.loc[m, "long_open_interest_balance_amount"] = 500.0
+    txo.loc[m, "short_open_interest_balance_amount"] = 500.0
+    out = _fast(monkeypatch, tmp_path, _frame(_TX), _frame(_MTX), txo)
+    v = out["外(選)"].get(_DK[2])
+    assert v == 0 and not pd.isna(v)
 
 
 # ── 下游後果：section_chips Z35 有效項數閘（唯一判定輸出變化）──────────────────

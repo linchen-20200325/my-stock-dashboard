@@ -1453,7 +1453,7 @@ def build_leading_fast(days=7, token=""):
         for _, row in df_txo.iterrows():
             dk = str(row["date"]).replace("-", "")
             if dk not in agg:
-                agg[dk] = dict(callV=0, putV=0, extBC=0.0, extSC=0.0, extBP=0.0, extSP=0.0, extN=0)
+                agg[dk] = dict(callV=0, putV=0, extBC=0.0, extSC=0.0, extBP=0.0, extSP=0.0, extNC=0, extNP=0)
             b   = agg[dk]
             cp  = str(row.get("call_put", ""))
             ii  = str(row.get("institutional_investors", ""))
@@ -1462,8 +1462,10 @@ def build_leading_fast(days=7, token=""):
             loA = _oi_num(row.get("long_open_interest_balance_amount"))
             shA = _oi_num(row.get("short_open_interest_balance_amount"))
             ext = ("外資" in ii) and ("自營" not in ii)
-            if ext and ("買權" in cp or "賣權" in cp):
-                b["extN"] += 1   # DH-LI-OI-TXO-FILL0：該日有幾列外資 TXO 列（0 列＝沒有外資資料，不是淨額 0）
+            if ext and "買權" in cp:
+                b["extNC"] += 1   # DH-LI-OI-TXO-FILL0：該日外資買權／賣權列數（缺任一邊＝缺值，不是以 0 計入淨額）
+            elif ext and "賣權" in cp:
+                b["extNP"] += 1
             if "買權" in cp or "賣權" in cp:
                 # DH-LI-OI-COERCE：NaN／缺欄 ⇒ 該日對應指標缺值（PCR 用口數；外(選) 只用外資列的金額），不補 0
                 if loV is None or shV is None:
@@ -1481,8 +1483,9 @@ def build_leading_fast(days=7, token=""):
                 pcr_dict[dk] = round(b["putV"] / b["callV"] * 100, 1)
                 pcr_src[dk] = PCR_SRC_FINMIND_EST
             # DH-LI-OI-TXO-FILL0（DEC-038 缺值不填 0）：該日完全沒有外資 TXO 列 ⇒ 外(選) 缺值（不入 opt_dict），
-            #   與期貨段「無外資列＝缺值」一致；有外資列且淨額真為 0 ⇒ 仍為 0。
-            if dk not in _opt_bad and b["extN"] > 0:
+            #   與期貨段「無外資列＝缺值」一致；**買權與賣權外資列須皆存在**（缺任一邊 ⇒ 缺值，不以 0 計入淨額）；
+            #   兩邊皆在且淨額真為 0 ⇒ 仍為 0。
+            if dk not in _opt_bad and b["extNC"] > 0 and b["extNP"] > 0:
                 opt_dict[dk] = round((b["extBC"] - b["extSC"] - b["extBP"] + b["extSP"]) / 10)
         if _pcr_bad or _opt_bad:
             _oi_any_bad = True

@@ -17,20 +17,24 @@ REPO = Path(__file__).resolve().parents[1]
 _REL = "src/data/macro/leading_indicators.py"
 TXO_FILL0_BASE_SHA = "5de5694c651012f14a714efdef3600d36549b47ba597b0dba2436d7dab31918d"
 TXO_FILL0_REVERT_PAIRS = (('            if dk not in agg:\n'
-  '                agg[dk] = dict(callV=0, putV=0, extBC=0.0, extSC=0.0, extBP=0.0, extSP=0.0, extN=0)\n'
+  '                agg[dk] = dict(callV=0, putV=0, extBC=0.0, extSC=0.0, extBP=0.0, extSP=0.0, extNC=0, '
+  'extNP=0)\n'
   '            b   = agg[dk]\n',
   '            if dk not in agg:\n'
   '                agg[dk] = dict(callV=0, putV=0, extBC=0.0, extSC=0.0, extBP=0.0, extSP=0.0)\n'
   '            b   = agg[dk]\n'),
  ('            ext = ("外資" in ii) and ("自營" not in ii)\n'
-  '            if ext and ("買權" in cp or "賣權" in cp):\n'
-  '                b["extN"] += 1   # DH-LI-OI-TXO-FILL0：該日有幾列外資 TXO 列（0 列＝沒有外資資料，不是淨額 0）\n'
+  '            if ext and "買權" in cp:\n'
+  '                b["extNC"] += 1   # DH-LI-OI-TXO-FILL0：該日外資買權／賣權列數（缺任一邊＝缺值，不是以 0 計入淨額）\n'
+  '            elif ext and "賣權" in cp:\n'
+  '                b["extNP"] += 1\n'
   '            if "買權" in cp or "賣權" in cp:\n',
   '            ext = ("外資" in ii) and ("自營" not in ii)\n            if "買權" in cp or "賣權" in cp:\n'),
  ('                pcr_src[dk] = PCR_SRC_FINMIND_EST\n'
   '            # DH-LI-OI-TXO-FILL0（DEC-038 缺值不填 0）：該日完全沒有外資 TXO 列 ⇒ 外(選) 缺值（不入 opt_dict），\n'
-  '            #   與期貨段「無外資列＝缺值」一致；有外資列且淨額真為 0 ⇒ 仍為 0。\n'
-  '            if dk not in _opt_bad and b["extN"] > 0:\n'
+  '            #   與期貨段「無外資列＝缺值」一致；**買權與賣權外資列須皆存在**（缺任一邊 ⇒ 缺值，不以 0 計入淨額）；\n'
+  '            #   兩邊皆在且淨額真為 0 ⇒ 仍為 0。\n'
+  '            if dk not in _opt_bad and b["extNC"] > 0 and b["extNP"] > 0:\n'
   '                opt_dict[dk] = round((b["extBC"] - b["extSC"] - b["extBP"] + b["extSP"]) / 10)\n',
   '                pcr_src[dk] = PCR_SRC_FINMIND_EST\n'
   '            if dk not in _opt_bad:\n'
