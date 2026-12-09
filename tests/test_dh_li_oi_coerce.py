@@ -525,6 +525,9 @@ def oi_coerce_revert_for(file_path, code: str) -> str:
     rel = p.as_posix() if not p.is_absolute() else p.resolve().relative_to(pathlib.Path(__file__).resolve().parents[1]).as_posix()
     if rel != _LI_REL:
         return code
+    # W-DH-LI-OI-TXO-FILL0（有意識的接鏈）：最新一批先換回（只套一次；不動本表與 OI_COERCE_BASE_SHA）。
+    from tests.test_txo_fill0_revert_chain import txo_fill0_revert_for
+    code = txo_fill0_revert_for(rel, code)
     counts = [code.count(new) for new, _old in OI_COERCE_REVERT_PAIRS]
     if all(c == 0 for c in counts):
         return code
