@@ -112,8 +112,8 @@ class TestDataLoaderFixes:
     def test_quarterly_data_cached_ttl_3day(self):
         text = _src('src/data/core/data_loader.py')
         assert re.search(
-            r'@st\.cache_data\(ttl=TTL_3DAY[^)]*\)\s*\n\s*def get_quarterly_data',
-            text), 'get_quarterly_data 應掛 @st.cache_data(ttl=TTL_3DAY)'
+            r'@st\.cache_data\(ttl=TTL_3DAY[^)]*\)\s*\n\s*def _get_quarterly_data_body',
+            text), '_get_quarterly_data_body 應掛 @st.cache_data(ttl=TTL_3DAY)(XV-M3-S2:public get_quarterly_data 為其外層 wrapper)'
         assert re.search(r'from shared\.ttls import [^\n]*TTL_3DAY', text)
 
     def test_sdk_fallback_logged(self):
