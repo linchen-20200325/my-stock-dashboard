@@ -6,21 +6,21 @@
 
 | # | 欄位 | 內容 |
 |---|---|---|
-| 1 | latest verified main SHA | 撰寫時：main `e9290f48`，規則指紋 `48537b25`；以 LIVE 為準（`git log -1 -- CLAUDE.md PROJECT_RULES.md`） |
-| 2 | current working branch | `claude/w-handoff-1208`（HANDOFF Resume Checkpoint 刷新） |
-| 3 | current PR | #1542（本刷新）＋進行中 PR 見第 4 欄 |
+| 1 | latest verified main SHA | 撰寫時：main `f2a27fa7`（#1556 合併；CI 5/5 success），規則指紋 `48537b25`；以 LIVE 為準（`git log -1 -- CLAUDE.md PROJECT_RULES.md`） |
+| 2 | current working branch | `ccr-3b22f334-yi4ork`（BACKLOG／HANDOFF 取代式回寫，2026-12-09） |
+| 3 | current PR | 撰寫時：#1556 已合併（main `f2a27fa7`）；在途＝#1557 治理取代批；其餘僅原 HOLD 舊件；現況依 LIVE |
 | 4 | current task / batch | 現行工作按 AI2 工作池；施工 PR 以 LIVE 為準（重查：`gh api "repos/linchen-20200325/my-stock-dashboard/pulls?state=open&per_page=100" --jq '.[]|"\(.number) \(.title)"'`）；有具名 Gate 的 HOLD 見下節。`UI_VISUAL_FIDELITY_GATE`（C1）與 vnext 現行義務層掃描（A1）仍按原 Gate 並行驗收（位置：`PROJECT_RULES.md`、`docs/DECISIONS.md`；重跑 `git grep -l UI_VISUAL_FIDELITY_GATE`）；非承重者不延後產品工作。產品工作依 #1199 AI2 最新工作池續行 |
-| 5 | completed in this batch | 2026-12-08 已合併：#1534（`48537b25`）、#1535（`437c3d62`）、#1536（`0b05286c`）、#1537（`4395ab9d`）、#1538（`5b0a5829`）、#1540（`f4088675`）、#1541（`a9304612`）、#1539（`e9290f48`）。其餘已合併項以 main／LIVE `gh api` 為準 |
+| 5 | completed in this batch | 2026-12-09 已合併：#1543–#1555（含 #1544 `2e961d35`、#1550 xfail 證據、#1551／#1554／#1555 dropna／NaT 修正；#1553 本檔前次同步）。更早已合併項以 main／LIVE `gh api` 為準 |
 | 6 | exact current stopping point | 施工 PR 以 LIVE 為準（重查指令見第 4 欄）；待證據或裁示項見 BACKLOG：DG-357 修法待欄位證據＋原金融 Gate、全 NaN 是否另立碼待 GPT、`DH-LI-OI-FALLBACK-A` 仍 B（A 待本人 Gate） |
-| 7 | next single action | LIVE GitHub Verification Gate → 最新有效 GPT／本人裁示與原 PR／BACKLOG 承接核對 → DH-INST-FILL0 狀態同步及合法 READY |
+| 7 | next single action | LIVE 核最新裁示／角色恢復與原工作池 → 原合法 READY 立即接續；#1557 非作者驗收及 CI／main 後驗並行；DH-INST-FILL0 剩餘依原列與金融 Gate，不重做已合併旗標 |
 | 8 | tests / CI 已完成 | 以各 PR 的 LIVE CI 為準；本檔不記本機測試數字 |
 | 9 | tests / CI 尚未完成 | 非作者驗收（O1／D1，守衛類加 G1）；GPT 讀 main 全文驗收（未取得前不宣告文件整理完成） |
 | 10 | unresolved true Stop Gates | 見「HOLD 與具名 Gate」 |
-| 11 | uncommitted / unpushed work | 撰寫時無未推送的 repo 變更（以 LIVE 為準） |
+| 11 | uncommitted / unpushed work | 撰寫時無未推送變更（各角色自報層級；以 LIVE 為準）；額度安全存檔回執未獨立核＝NV |
 | 12 | relevant evidence location | #1199 c7499557643（R18 真取代口徑）；各 PR 描述（①–⑤） |
 | 13 | recommended Model | Sonnet 5.5（本批文件改寫；治理語意高風險時由 AI2 另裁） |
 | 14 | recommended Effort | Medium |
-| 15 | last checkpoint timestamp | 2026-12-08T23:28Z（撰寫時；以 LIVE 為準） |
+| 15 | last checkpoint timestamp | 2026-12-09T04:00Z（撰寫時；以 LIVE 為準） |
 
 ## 現行階段
 
