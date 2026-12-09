@@ -126,7 +126,7 @@ def _prep_close(df, *, log_series: str | None = None, drops: dict | None = None)
         if drops is not None:
             _n = len(_pre_na) - len(out)
             if _n > 0:
-                drops[log_series] = _n
+                drops[log_series] = drops.get(log_series, 0) + _n
         else:
             log_na_drop(_pre_na, out, tag="rs_leader_screener/_prep_close", series=log_series, subset=["close"])
     return out if len(out) else None

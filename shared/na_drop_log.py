@@ -152,7 +152,8 @@ safe_print = _safe_print
 
 def na_drop_note(before: Any, after: Any, *, tag: str, series: str,
                  subset: Optional[Sequence[str]] = None,
-                 date_col: Optional[str] = None) -> Optional[str]:
+                 date_col: Optional[str] = None,
+                 what: str = "收盤") -> Optional[str]:
     """回 log 句子；被清 0 筆（或筆數算不出來）→ None。不拋例外（唯二例外見模組 docstring 契約 3 的 (a)(b)）。
 
     筆數算不出來時**印一行**「[tag] 缺值清理筆數取不到（型別名）」再回 None（⛔ 不沉默）。
@@ -163,6 +164,7 @@ def na_drop_note(before: Any, after: Any, *, tag: str, series: str,
         series: ticker／序列名（顯示用）。
         subset: dropna 的 `subset`（DataFrame 時用；None ＝ 全欄 any，Series 不用）。
         date_col: 日期在欄位裡（不是 index）時給欄名；None ＝ 取 index。
+        what: 被判缺值的欄位用語（只影響句子文字；預設「收盤」＝ 舊句子逐字不變）。
     """
     try:
         _n = _row_count(before) - _row_count(after)
@@ -171,7 +173,7 @@ def na_drop_note(before: Any, after: Any, *, tag: str, series: str,
         return None
     if _n <= 0:
         return None
-    _head = f"[{tag}] ⚠️ 缺值清理：{series} 清掉 {_n} 筆收盤為空值的列"
+    _head = f"[{tag}] ⚠️ 缺值清理：{series} 清掉 {_n} 筆{what}為空值的列"
     try:
         _mask = _dropped_mask(before, subset)
         _dates = _row_dates(before, date_col)
@@ -189,14 +191,15 @@ def na_drop_note(before: Any, after: Any, *, tag: str, series: str,
 
 def log_na_drop(before: Any, after: Any, *, tag: str, series: str,
                 subset: Optional[Sequence[str]] = None,
-                date_col: Optional[str] = None) -> None:
+                date_col: Optional[str] = None,
+                what: str = "收盤") -> None:
     """`na_drop_note` 有句子才 print（stdout）；被清 0 筆不印任何字元。
 
     print 走 `_safe_print`：stdout 寫不出去時改寫 `sys.__stderr__`，不因 log 改變呼叫端回傳
     （逐條行為與唯二不攔的情形見模組 docstring 契約 3）。
     """
     _msg = na_drop_note(before, after, tag=tag, series=series,
-                        subset=subset, date_col=date_col)
+                        subset=subset, date_col=date_col, what=what)
     if _msg:
         _safe_print(_msg)
 

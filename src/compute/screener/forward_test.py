@@ -32,6 +32,8 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from shared.na_drop_log import log_na_drop  # DH-NA-DROP-LOG-2:dropna 清理筆數 log(L0,純觀測)
+
 from shared.forward_test_thresholds import FORWARD_TEST_MIN_COHORT_PICKS, FT_PICK_SNAPSHOT_HEADERS
 
 # picks 必備欄(每列一「凍結持股」)。cohort = 凍結批次標籤(通常為凍結日字串)。
@@ -103,13 +105,20 @@ def benchmark_returns_from_close(close, cohorts) -> dict:
     """
     if close is None or len(close) == 0:
         return {}
-    s = pd.Series(close).dropna()
+    _raw = pd.Series(close)
+    s = _raw.dropna()
+    log_na_drop(_raw, s, tag="forward_test/benchmark_returns_from_close", series="基準收盤",
+                what="基準收盤")  # DH-NA-DROP-LOG-2:純觀測,不改回傳
     if s.empty:
         return {}
     idx = pd.to_datetime(s.index, errors="coerce")
     if getattr(idx, "tz", None) is not None:
         idx = idx.tz_localize(None)
-    s = pd.Series(s.to_numpy(), index=idx).dropna().sort_index()
+    _reidx = pd.Series(s.to_numpy(), index=idx)
+    s = _reidx.dropna()
+    log_na_drop(_reidx, s, tag="forward_test/benchmark_returns_from_close", series="基準收盤(重建索引後)",
+                what="基準收盤")  # 值已先 dropna ⇒ 實務不觸發;與上一處同一觀測口徑
+    s = s.sort_index()
     if s.empty:
         return {}
     _cur = float(s.iloc[-1])
