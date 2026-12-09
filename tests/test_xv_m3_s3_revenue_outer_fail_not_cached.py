@@ -278,3 +278,116 @@ def test_sdk_exception_with_dl_present_is_failure_not_cached():
         up["ok"] = True
         r2 = ld.get_quarterly_data("S3P")                                   # 冷卻 0、不入快取 → 重抓
     assert r2[0] is not None and r2[1] is None
+
+
+# ───────────────────── O1 #1564 追加守衛（A7／變異守） ─────────────────────
+def _counting_loader(meth):
+    """真實 loader 方法外包計數器（保留 last_call_failed），回 (loader替身, 計數 dict)。"""
+    real = _loader()
+    inner = getattr(real, meth)
+    cnt = {"n": 0}
+
+    def g(sid):
+        cnt["n"] += 1
+        return inner(sid)
+    g.last_call_failed = inner.last_call_failed
+    return type("L", (), {meth: staticmethod(g)})(), cnt
+
+
+def test_a7_inner_cooldown_hit_sets_flag_outer_not_cached(monkeypatch):
+    """A7：內層冷卻命中（不重打上游）時 last_call_failed 仍須為 True，外層 st.cache 才不會凍結失敗值。
+    外層冷卻設 0（模擬外層退避已過／被清、內層仍在冷卻）→ 外層每次都須重跑本體（不得由 st.cache 回舊失敗值）。
+    變異：拿掉 get_monthly_revenue 冷卻命中分支的 flag=True → 第 2 次起外層快取失敗值 → cnt 停在 1 → 紅。"""
+    sess = _Sess({"status": 402}, _rev_json())
+    monkeypatch.setenv("FINMIND_TOKEN", "tok")
+    monkeypatch.setattr(DL, "_bps_dl", lambda: sess)
+    monkeypatch.setattr(DL, "_fetch_url_dl", lambda *a, **k: None)
+    ld, cnt = _counting_loader("get_monthly_revenue")
+    monkeypatch.setattr(AF, "_get_loader", lambda: ld)
+    monkeypatch.setattr(DL._monthly_revenue_fail_cooldown, "seconds", 180.0)
+    monkeypatch.setattr(AF._revenue_fail_cooldown, "seconds", 0.0)
+    ok_sess = _Sess(_rev_json())
+    with patch.object(FC, "finmind_get", _fm_empty):
+        r = [AF.fetch_revenue("A7Y")]
+        # 同執行緒插入「另一檔成功」→ 旗標被重設為 False（stale flag 不得掩蓋缺口）
+        monkeypatch.setattr(DL, "_bps_dl", lambda: ok_sess)
+        assert DL.StockDataLoader.get_monthly_revenue.last_call_failed() is True
+        assert _loader().get_monthly_revenue("A7OK")[0] is not None
+        assert DL.StockDataLoader.get_monthly_revenue.last_call_failed() is False
+        r += [AF.fetch_revenue("A7Y") for _ in range(2)]
+    assert all(x == (None, MSG_REV) for x in r)
+    assert cnt["n"] == 3 and sess.n == 1     # 外層每次重跑、上游只打 1 次（內層冷卻擋）
+
+
+def test_a7_quarterly_inner_cooldown_hit_sets_flag(monkeypatch):
+    """同 A7，季報：get_quarterly_data 冷卻命中仍須 flag=True。"""
+    monkeypatch.setattr(DL._quarterly_fail_cooldown, "seconds", 180.0)
+    monkeypatch.setattr(DL.StockDataLoader, "_get_quarterly_data_body",
+                        lambda self, sid: (_ for _ in ()).throw(DL._CachedFailure((None, "q boom"))))
+    ld = _loader()
+    assert ld.get_quarterly_data("A7Q") == (None, "q boom") and ld.get_quarterly_data.last_call_failed()
+    DL._last_call_failed_tl.quarterly = False          # 模擬同執行緒其他呼叫已重設旗標
+    assert ld.get_quarterly_data("A7Q") == (None, "q boom") and ld.get_quarterly_data.last_call_failed()
+    ld.get_quarterly_data.clear()
+
+
+def test_monthly_finmind_get_failed_list_path_is_failure(monkeypatch):
+    """finmind_get(failed=) 回報失敗且無資料 → 失敗（不入快取，恢復後重抓成功）。"""
+    state = {"fail": True}
+
+    def fm(dataset, *a, failed=None, **k):
+        if state["fail"]:
+            if failed is not None:
+                failed.append(dataset)
+            return pd.DataFrame()
+        return pd.DataFrame({"date": ["2025-01-01"] * 14, "revenue": range(14),
+                             "revenue_year": [2025] * 14, "revenue_month": [1] * 14})
+    monkeypatch.setenv("FINMIND_TOKEN", "tok")
+    monkeypatch.setattr(DL, "_bps_dl", lambda: _Sess({"status": 200, "data": []}))
+    monkeypatch.setattr(DL, "_fetch_url_dl", lambda *a, **k: None)
+    ld = _loader()
+    with patch.object(FC, "finmind_get", fm):
+        r1 = ld.get_monthly_revenue("FLST")
+        assert r1[0] is None and ld.get_monthly_revenue.last_call_failed()
+        state["fail"] = False
+        r2 = ld.get_monthly_revenue("FLST")
+    assert r2[0] is not None and not ld.get_monthly_revenue.last_call_failed()
+
+
+def test_monthly_http_exception_sets_flag(monkeypatch):
+    """FM-Rev 例外分支：RuntimeError → flag=True、不入快取。"""
+    sess = _Sess(RuntimeError("down"), _rev_json())
+    r = _run_rev(monkeypatch, sess, "EXFL", n=1)
+    assert r[0][0] is None and DL._last_call_failed_tl.monthly is True
+    assert _run_rev(monkeypatch, sess, "EXFL", n=1)[0][0] is not None
+
+
+@pytest.mark.parametrize("fn,args,cd", [("fetch_revenue", ("S3S",), "_revenue_fail_cooldown"),
+                                         ("fetch_quarterly", ("S3T",), "_quarterly_fail_cooldown")])
+def test_outer_real_wrapper_success_bumps_generation(monkeypatch, fn, args, cd):
+    """外層 wrapper 的 success() 守衛：失敗途中同鍵巢狀呼叫成功 → 之後失敗不得留紀錄（否則第 2 次公開呼叫被擋）。
+    變異：刪 wrapper 內 cooldown.success() → 第 2 次呼叫被冷卻擋 → 紅。"""
+    monkeypatch.setattr(getattr(AF, cd), "seconds", 180.0)
+    body = AF._fetch_revenue_body if fn == "fetch_revenue" else AF._fetch_quarterly_body
+    st = {"n": 0}
+    real = getattr(AF, fn)
+
+    def fake(*a, **k):
+        st["n"] += 1
+        if st["n"] == 1:
+            assert real(*args)[1] is None          # 巢狀成功（走真 wrapper）
+            raise AF._CachedFailure((None, "boom"))
+        return (OK_DF.copy(), None)
+    monkeypatch.setattr(AF, "_fetch_revenue_body" if fn == "fetch_revenue" else "_fetch_quarterly_body", fake)
+    assert real(*args) == (None, "boom")
+    assert real(*args)[1] is None and st["n"] == 3
+
+
+def test_fetch_quarterly_clear_clears_cooldown(monkeypatch):
+    monkeypatch.setattr(AF._quarterly_fail_cooldown, "seconds", 180.0)
+    fl = _FakeLoader(FAIL, OK)
+    monkeypatch.setattr(AF, "_get_loader", lambda: fl)
+    a, b = AF.fetch_quarterly("S3U"), AF.fetch_quarterly("S3U")
+    assert a == b and fl.n == 1
+    AF.fetch_quarterly.clear()
+    assert AF.fetch_quarterly("S3U")[0] is not None and fl.n == 2
