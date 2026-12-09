@@ -1,5 +1,4 @@
-> **⚠️ 2026-11-24 版本更正：本文件下方關於 v1.0「仍 DRAFT／未核准」均為 2026-11-23 歷史狀態，現已被正式核准產品規格取代，切勿再以舊文字派工。**  
-> **最新產品基準**：[`UI2_ONEBRAIN_FULL_PRODUCT_SPEC_V1_0_2026-11-23.md`](UI2_ONEBRAIN_FULL_PRODUCT_SPEC_V1_0_2026-11-23.md)（完整十一章）＋[`UI2_ONEBRAIN_PRODUCT_GOAL_V1_0_APPROVED_2026-11-23.md`](UI2_ONEBRAIN_PRODUCT_GOAL_V1_0_APPROVED_2026-11-23.md)（五項安全修正與差額），版本 `UI2-ONEBRAIN-PRODUCT-V1.0-APPROVED-2026-11-23`，正式 DEC-224。核准來源：[Issue #1199/7110182570](https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7110182570)。**核准的是產品目標，不是正式 UI／資料／Rules／模型施工或 Ready／merge／deploy**；遇有效 Active Contract 差額保持原 Gate。設計稿 v2 仍只是離線視覺稿；v1.1 Radar／Signal Log／Canonical Evidence Store 全 HOLD。
+> **HISTORICAL — NOT ACTIVE**：2026-11-23版本討論及設計證據，不作日常閱讀／派工入口；現行產品目標＝R7（`NEWUI2_CURRENT_TARGET_R7_2026-12-07.md`，c7479212103），有效V1.0及AC只讀未被取代且適用部分，啟動依PROJECT_RULES 36.1–36.3；舊設計稿及v1.1 HOLD原義保留。
 
 # READ FIRST｜New UI2 × OneBrain 版本指引及 2026-11-23 決策封存
 

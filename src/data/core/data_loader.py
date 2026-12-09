@@ -397,6 +397,11 @@ _combined_inst_fail_cooldown = _FailCooldown()
 
 #: XV-M3-S2:`get_quarterly_data` 抓取失敗的退避紀錄(鍵 = 股票代碼字串)。
 _quarterly_fail_cooldown = _FailCooldown()
+#: XV-M3-S3:`get_monthly_revenue` 抓取失敗的退避紀錄(鍵 = 股票代碼字串)。
+_monthly_revenue_fail_cooldown = _FailCooldown()
+#: XV-M3-S3:本執行緒「最近一次」`get_quarterly_data`／`get_monthly_revenue` 呼叫是否為抓取失敗
+#: (含冷卻期內直接回的失敗值)。上層快取(app_stock_fetchers)據此決定「不快取這份失敗值」。
+_last_call_failed_tl = _th_dl.local()
 
 
 class StockDataLoader:
@@ -897,8 +902,29 @@ class StockDataLoader:
             # N2a v19.80:raise(st.cache_data 不快取)取代 return None tuple(會被快取 1hr)
             raise _CombinedDataError(f"系統錯誤: {str(e)}")
 
+    def get_monthly_revenue(self, stock_id):
+        """月營收（public wrapper,XV-M3-S3;簽章與回傳 `(df|None, err|None)` 不變）。
+
+        FinMind 抓取確定失敗(`_get_monthly_revenue_body` 拋 `_CachedFailure`)**不進 st.cache_data**
+        (原凍結 TTL_1HOUR),`FAIL_COOLDOWN_SEC` 秒內同一檔不重抓、回同一份失敗值(§1.A-3 (a)(b));
+        成功與確定性負結果(FinMind 200＋空 list、無 token 且 MOPS 無資料)仍由內層快取。`.clear()` 同清兩者。
+        """
+        _key = str(stock_id)
+        _hit, _gen = _monthly_revenue_fail_cooldown.begin(_key)
+        if _hit is not _FC_NO_HIT:
+            _last_call_failed_tl.monthly = True
+            return _hit
+        try:
+            _res = self._get_monthly_revenue_body(stock_id)
+        except _CachedFailure as _cf:
+            _last_call_failed_tl.monthly = True
+            return _monthly_revenue_fail_cooldown.fail(_key, _gen, _cf.payload)
+        _last_call_failed_tl.monthly = False
+        _monthly_revenue_fail_cooldown.success(_key)
+        return _res
+
     @st.cache_data(ttl=TTL_1HOUR, max_entries=64)  # v19.74 review:LRU 上界防 OOM
-    def get_monthly_revenue(_self, stock_id):
+    def _get_monthly_revenue_body(_self, stock_id):
         """月營收優先順序：MOPS(官方) → FinMind"""
         import os as _os_rv, datetime as _dt_rv
         import pandas as _pd_rv
@@ -909,6 +935,10 @@ class StockDataLoader:
         start_str  = start_date.strftime('%Y-%m-%d')
         df_revenue = None
         _rev_src = 'unknown'   # v18.202 E2：月營收資料源（finmind / mops / missing）
+        # XV-M3-S3:FinMind 確定抓取失敗(JSON status≠200 含 402／例外／finmind_get failed=)。MOPS 路徑
+        # 既有註解自承 year-file 恆 404、其失敗與「不存在」分不開 → 不計入(NV)。
+        _rev_fm_failed = False
+        _rev_fm_failed_list: list = []
 
         # ── 方案0: FinMind TaiwanStockMonthRevenue（優先，MOPS year-file全部404）
         if _tok and df_revenue is None:
@@ -921,6 +951,8 @@ class StockDataLoader:
                     headers=_fm_raw_headers(_tok), timeout=20)  # S8 v19.78:補 UA
                 _j0r = _r_fm0.json()
                 print(f'[FM-Rev0] {stock_id}: status={_j0r.get("status")} rows={len(_j0r.get("data",[]))}')
+                if _j0r.get('status') != 200:
+                    _rev_fm_failed = True   # XV-M3-S3:API 回非 200(例:402 額度用罄)≠ 查無資料
                 if _j0r.get('status')==200 and _j0r.get('data'):
                     _df0r = _pd_rv.DataFrame(_j0r['data'])
                     if 'revenue' in _df0r.columns:
@@ -932,6 +964,7 @@ class StockDataLoader:
                         _rev_src = 'finmind'   # v18.202 E2
                         print(f'[FM-Rev0] {stock_id}: ✅ {len(df_revenue)}筆')
             except Exception as _e0r:
+                _rev_fm_failed = True
                 print(f'[FM-Rev0] {stock_id}: ❌ {type(_e0r).__name__}: {_e0r}')
 
 
@@ -1005,7 +1038,8 @@ class StockDataLoader:
             try:
                 from src.data.core.finmind_client import finmind_get  # D5 step2 v18.437 SSOT client
                 _df = finmind_get('TaiwanStockMonthRevenue', data_id=stock_id,
-                                  start_date=start_str, token=_tok, timeout=20)
+                                  start_date=start_str, token=_tok, timeout=20,
+                                  failed=_rev_fm_failed_list)
                 print(f'[FM-Rev] {stock_id}: rows={len(_df)}')
                 if not _df.empty:
                     # 欄位：date, revenue, revenue_year, revenue_month
@@ -1025,6 +1059,7 @@ class StockDataLoader:
                         _rev_src = 'finmind'   # v18.202 E2
                         print(f'[FM-Rev] {stock_id}: ✅ {len(df_revenue)} 筆')
             except Exception as _eF:
+                _rev_fm_failed = True
                 print(f'[FM-Rev] {stock_id}: {_eF}')
 
         # ── 方案B2: MOPS 每年月份統計表（備援方式）───────────────
@@ -1074,7 +1109,12 @@ class StockDataLoader:
                 df_revenue['yoy'] = df_revenue['revenue'].pct_change(12) * 100
             _stamp_finreport_attrs(df_revenue, 'rev', _rev_src)   # v18.202 E2
             return df_revenue, None
-        return None, '月營收：所有來源均失敗（MOPS/FinMind）'
+        _msg_rev = '月營收：所有來源均失敗（MOPS/FinMind）'
+        if _rev_fm_failed or _rev_fm_failed_list:
+            # XV-M3-S3:FinMind 確定抓取失敗且最終無資料 → 不入快取(回傳值與文案不變);
+            # FinMind 200＋空 list／無 token 時 MOPS 無資料＝確定性結果,照舊快取。
+            raise _CachedFailure((None, _msg_rev))
+        return None, _msg_rev
 
     # v19.105(第九份 2-A④):原完全未快取,每次切個股重抓全部季報(FinMind 3 段)。
     # 季報季更,TTL_3DAY(既有 SSOT)綽綽有餘;同 get_combined_data 的 _self 慣例。
@@ -1088,11 +1128,14 @@ class StockDataLoader:
         _key = str(stock_id)
         _hit, _gen = _quarterly_fail_cooldown.begin(_key)
         if _hit is not _FC_NO_HIT:
+            _last_call_failed_tl.quarterly = True
             return _hit
         try:
             _res = self._get_quarterly_data_body(stock_id)
         except _CachedFailure as _cf:
+            _last_call_failed_tl.quarterly = True
             return _quarterly_fail_cooldown.fail(_key, _gen, _cf.payload)
+        _last_call_failed_tl.quarterly = False
         _quarterly_fail_cooldown.success(_key)
         return _res
 
@@ -1796,6 +1839,18 @@ def _clear_quarterly_data() -> None:
 
 
 StockDataLoader.get_quarterly_data.clear = _clear_quarterly_data
+
+
+def _clear_monthly_revenue() -> None:
+    """`StockDataLoader.get_monthly_revenue.clear()`:同清快取層與退避紀錄(XV-M3-S3)。"""
+    getattr(StockDataLoader._get_monthly_revenue_body, "clear", lambda: None)()
+    _monthly_revenue_fail_cooldown.clear()
+
+
+StockDataLoader.get_monthly_revenue.clear = _clear_monthly_revenue
+#: XV-M3-S3:上層快取用——「本執行緒最近一次呼叫」是否為抓取失敗(緊接呼叫之後讀)。
+StockDataLoader.get_monthly_revenue.last_call_failed = lambda: bool(getattr(_last_call_failed_tl, 'monthly', False))
+StockDataLoader.get_quarterly_data.last_call_failed = lambda: bool(getattr(_last_call_failed_tl, 'quarterly', False))
 
 
 #: XV-M3-S1(§1.A-3 (a)(b)):靜態基本面三個 FinMind 抓取點的退避紀錄(鍵 = 股票代碼字串)。
