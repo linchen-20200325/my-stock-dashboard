@@ -581,7 +581,7 @@
 | **PQ-C4-2** | OPEN | prescreen「三率三升」現為累計對累計，市場慣例常指單季；總管未給推薦；待客戶裁示是否改單季（屬業務定義）。owner：客戶；出處 AUD-C4-3UP。 |
 | **AUD-C9** | OPEN | news_fetcher SYSTEMIC_RISK_KEYWORDS 以子字串命中（war⊂software、rout⊂router、default），誤灌五桶 news_systemic 燈；單一安全修法（詞界比對）可自主排入；改關鍵字清單涉語意須另裁。owner：總管。2026-12-09 consumer 稽核排除（B1）：SYSTEMIC_RISK_KEYWORDS／fetch_macro_news 僅舊 UI 可達（tab_macro.py:25、section_news_ai.py:131），新 UI2／排程／MCP 呼叫點 0，排程路徑明文不跑新聞桶（DEC-019）；owner 總管；恢復條件＝GPT 裁新 UI 接新聞桶，屆時修法＝英文詞界、中文維持、不增刪清單。 |
 | **AUD-C11** | OPEN | 選股網 cron 與四支 cron 直推 main 為裸 git push，無 concurrency／rebase／retry；需第二組驗證後自主排入。owner：總管。 |
-| **AUD-C18** | OPEN | allocation VIX 否決權與三環第一環讀 session 原值、不看 freshness（一個月前 VIX=36 仍生效）；位置未核對，待第二組驗證，判斷是否僅 freshness 接線。owner：總管；出處 AUD-C6/C7 附帶發現。 |
+| **AUD-C18** | OPEN | allocation VIX 否決權與三環第一環讀 session 原值、不看 freshness（一個月前 VIX=36 仍生效）；位置未核對，待第二組驗證，判斷是否僅 freshness 接線。owner：總管；出處 AUD-C6/C7 附帶發現。2026-12-09 第二組驗證（B1）：位置已核＝allocation_service.py:128 _read_vix 讀 session macro_info.vix 不看日期→:176 vix_veto_cap／:190-197 三環第一環；consumer 僅舊 UI（新 UI2 real_feed 明文禁呼 get_allocation；排程／MCP 無 session 呼叫點 0）；依 DEC-019 排除；owner 總管；恢復條件＝新 UI2 接 allocation 否決權，屆時於新 consumer L3 以 freshness SSOT（DAILY_MAX_LAG_TRADING_DAYS）判 stale→不行使否決＋揭露。 |
 | **AUD-C14** | OPEN | scoring_engine.calc_revenue_yoy_score／calc_rs_score／calc_chip_score 缺資料回 50（假中性）；calc_rs_score 以 iloc 位置對齊非日期。改「無法判定」會改變評分輸出，動工前先判；違 Fail Loud。owner：總管；出處 Audit。 |
 | **AUD-C16** | OPEN | M1B 校準殘留：(a)monthly_publication_due lag=27 僅一觀測點，校準可能提前≤1 交易日（需客戶裁示 grace／t+1）；(b)_enrich_with_finmind tz-aware TypeError 被吞成整欄 NaN；(c)兩校準腳本 gap_prev 算法不一致。owner：客戶(a)／總管(b)(c)。 |
 | **AUD-C20** | OPEN | 曝險取整為 banker's rounding（65→60、75→80），改取整法會改數字，待判；位置未核對。owner：總管；1 組驗證。 |
