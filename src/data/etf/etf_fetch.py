@@ -57,7 +57,8 @@ from src.config import FINMIND_API_URL  # Batch 10b v18.412 SSOT
 # src.data.stock._load_proxy_config,不 import 本檔 → 無 import cycle。
 from src.data.proxy.yf_proxy import _proxy_env
 from src.data.proxy.yf_proxy import _history_or_raise  # X1-n1:同 K 線那支的失敗判準（含 HTTP 回應）
-from shared.fail_cooldown import FailCooldown as _FailCooldown, NO_HIT as _FC_NO_HIT
+from shared.fail_cooldown import (CachedFailure as _CachedFailure, FailCooldown as _FailCooldown,
+                                  NO_HIT as _FC_NO_HIT)
 
 
 # v18.352 PR-Q2 — S-PROV-1 phase 19 helper
@@ -1078,9 +1079,39 @@ def fetch_etf_official_premium(ticker: str, ver: int = 6) -> dict | None:
     return None
 
 
-@st.cache_data(ttl=TTL_2HOUR, show_spinner=False, max_entries=10)
+#: XV-M3-S4g(40·§1.A-3 (b)):ETF 歷史淨值全來源失敗退避。冷卻期內同 (ticker, days, ver) 不重打各來源,回同一份空 df。
+_etf_nav_fail_cooldown = _FailCooldown()
+
+
 def fetch_etf_nav_history(ticker: str, days: int = 35, ver: int = 5) -> "pd.DataFrame":
-    """ETF 歷史淨值及折溢價（最近 N 個交易日）
+    """ETF 歷史淨值及折溢價（最近 N 個交易日;public wrapper,XV-M3-S4g）
+
+    各來源**皆未產出可用淨值**且其中**至少一個來源是確定抓取失敗**(`fetch_url` 回 None／例外／HTTP≠200／
+    FinMind 錯誤碼／yfinance 限速用盡)時,回傳值不變(空 df),但**不進** st.cache_data(原凍結 TTL_2HOUR;
+    §1.A-3 (a)),且 `FAIL_COOLDOWN_SEC` 秒內同一組參數不重打上游(§1.A-3 (b))。
+    所有來源皆正常回應但查無該檔淨值＝確定性空,照舊快取;任一來源產出值(含最終兜底的 FinMind 過舊資料)照舊快取。
+    簽章、回傳型別不變。`.clear()` 同清兩者。NV:兜底過舊資料在其他來源暫時失敗時仍被快取(不改既有語意)。
+    """
+    _key = (str(ticker), str(days), str(ver))
+    _hit, _gen = _etf_nav_fail_cooldown.begin(_key)
+    if _hit is not _FC_NO_HIT:
+        return _hit
+    try:
+        _res = _fetch_etf_nav_history_body(ticker, days, ver)
+    except _CachedFailure as _cf:
+        return _etf_nav_fail_cooldown.fail(_key, _gen, _cf.payload)
+    _etf_nav_fail_cooldown.success(_key)
+    return _res
+
+
+def _clear_fetch_etf_nav_history() -> None:
+    getattr(_fetch_etf_nav_history_body, "clear", lambda: None)()
+    _etf_nav_fail_cooldown.clear()
+
+
+@st.cache_data(ttl=TTL_2HOUR, show_spinner=False, max_entries=10)
+def _fetch_etf_nav_history_body(ticker: str, days: int = 35, ver: int = 5) -> "pd.DataFrame":
+    """ETF 歷史淨值及折溢價（最近 N 個交易日）——快取本體:全來源失敗拋 `_CachedFailure(空 df)`（不入快取）
 
     資料來源優先順序（4 段備援 + 1 兜底）：
       1. FinMind TaiwanETFNetAssetValue（批次，有/無 token 皆可）
@@ -1111,6 +1142,7 @@ def fetch_etf_nav_history(ticker: str, days: int = 35, ver: int = 5) -> "pd.Data
     start = (_dt.date.today() - _dt.timedelta(days=days + 10)).strftime('%Y-%m-%d')
     _df_stale = None       # 備援：FinMind 過舊資料
     _days_stale: int | None = None
+    _src_failed: list = []  # XV-M3-S4g:確定抓取失敗的來源說明(非空＋最終無值＝全來源失敗,不入快取)
     # S-PROV-1 phase 10 v18.256 — provenance helper(schema-additive,既有 caller 無感)
     _fetched_at_iso = pd.Timestamp.now('UTC').isoformat()
 
@@ -1150,6 +1182,7 @@ def fetch_etf_nav_history(ticker: str, days: int = 35, ver: int = 5) -> "pd.Data
                             timeout=15, attempts=2)  # v19.105: attempts=1 使 2×403 直連降級永不觸發(同 v18.455)
             if _r is None:
                 print(f'[ETF NAV] FinMind {_ds1} {code}: fetch_url 回 None（含 NAS 中繼皆失敗）')
+                _src_failed.append(f'FinMind:{_ds1}:fetch_url_none')
                 continue
             _j = _r.json()
             _jstatus = _j.get('status')
@@ -1183,8 +1216,11 @@ def fetch_etf_nav_history(ticker: str, days: int = 35, ver: int = 5) -> "pd.Data
             else:
                 _msg = str(_j.get('msg', ''))[:80]
                 print(f'[ETF NAV] FinMind {_ds1} {code}: status={_jstatus} data_len={len(_jdata) if _jdata else 0} msg={_msg}')
+                if not _status_ok:     # 已知錯誤碼(400/401/402/403/404/429/500)＝確定失敗,不是「查無資料」
+                    _src_failed.append(f'FinMind:{_ds1}:status={_jstatus}')
         except Exception as _e1:
             print(f'[ETF NAV] FinMind {_ds1} {code}: {_e1}')
+            _src_failed.append(f'FinMind:{_ds1}:{type(_e1).__name__}')
 
     # ── 2. goodinfo.tw — 不受 TWSE IP 封鎖，抓取 ETF 淨值 ───────────────────
     try:
@@ -1234,8 +1270,10 @@ def fetch_etf_nav_history(ticker: str, days: int = 35, ver: int = 5) -> "pd.Data
                 print(f'[ETF NAV] {code} goodinfo: 找不到淨值欄位')
         else:
             print(f'[ETF NAV] {code} goodinfo: HTTP {_r_gi.status_code}')
+            _src_failed.append(f'goodinfo:HTTP={_r_gi.status_code}')
     except Exception as _e_gi:
         print(f'[ETF NAV] goodinfo {code}: {_e_gi}')
+        _src_failed.append(f'goodinfo:{type(_e_gi).__name__}')
 
     # ── 3. TWSE OpenAPI（走 fetch_url，含 NAS Squid + NAS 中繼站 fallback）─
     def _parse_twse_row(row_dict, ep_label):
@@ -1271,7 +1309,9 @@ def fetch_etf_nav_history(ticker: str, days: int = 35, ver: int = 5) -> "pd.Data
             _r2 = _fu_etfnav(_ep2, headers={'Accept': 'application/json'},
                              timeout=10, attempts=2)  # v19.105: 同上,允許 403 降級
             if _r2 is None:
-                print(f'[ETF NAV] TWSE {_op_id2}: fetch_url 回 None'); continue
+                print(f'[ETF NAV] TWSE {_op_id2}: fetch_url 回 None')
+                _src_failed.append(f'TWSE:{_op_id2}:fetch_url_none')
+                continue
             _j2 = _r2.json()
             _df2 = pd.DataFrame(_j2 if isinstance(_j2, list) else [])
             if _df2.empty:
@@ -1287,6 +1327,7 @@ def fetch_etf_nav_history(ticker: str, days: int = 35, ver: int = 5) -> "pd.Data
                 return _attach_prov(pd.DataFrame([_out2]), f'TWSE:OpenAPI:ETF:{_op_id2}')
         except Exception as _e2:
             print(f'[ETF NAV] TWSE {_op_id2} {code}: {_e2}')
+            _src_failed.append(f'TWSE:{_op_id2}:{type(_e2).__name__}')
 
     # ── 4.（Issue #1208 PR2 已移除：MoneyDJ Basic0001/0003 淨值段）────────────
 
@@ -1311,6 +1352,7 @@ def fetch_etf_nav_history(ticker: str, days: int = 35, ver: int = 5) -> "pd.Data
                     print(f'[ETF NAV] yfinance {code}{_sfx3}: 限速 retry {_retry3+1}/3')
                     continue
                 print(f'[ETF NAV] yfinance {code}{_sfx3}: {_e3}')
+                _src_failed.append(f'yfinance:{code}{_sfx3}:{type(_e3).__name__}')
                 break
 
     # ── 最終兜底：FinMind 過舊資料（goodinfo/TWSE/yfinance 全部失敗時）────
@@ -1318,7 +1360,13 @@ def fetch_etf_nav_history(ticker: str, days: int = 35, ver: int = 5) -> "pd.Data
         print(f'[ETF NAV] {code} 最終兜底: FinMind過舊資料({_days_stale}d)，所有即時來源失敗')
         return _attach_prov(_df_stale, 'FinMind:fallback_stale')
 
+    if _src_failed:
+        print(f'[ETF NAV] {code} 全來源未產出淨值且有來源確定抓取失敗({len(_src_failed)} 項):不入快取')
+        raise _CachedFailure(pd.DataFrame())
     return pd.DataFrame()
+
+
+fetch_etf_nav_history.clear = _clear_fetch_etf_nav_history
 
 
 @st.cache_data(ttl=TTL_30MIN, max_entries=10)
@@ -1504,9 +1552,38 @@ def fetch_etf_zh_name(ticker: str):
 # 負責 pure compute(percentile / median / period 切片)。caller (compute_etf_peer_ranking)
 # 介面 0 改。
 # ═══════════════════════════════════════════════════════════════════════
-@st.cache_data(ttl=TTL_1HOUR, max_entries=50, show_spinner=False)
+#: XV-M3-S4g(40·§1.A-3 (b)):同儕收盤價批次抓取失敗退避。冷卻期內同 (tickers, period) 不重打 Yahoo,回同一份空 df。
+_etf_peer_fail_cooldown = _FailCooldown()
+
+
 def fetch_etf_peer_history(tickers: tuple, period: str = '2y') -> pd.DataFrame:
-    """批次抓多檔 ETF 收盤價歷史(L1 Data,純 I/O)。
+    """批次抓多檔 ETF 收盤價歷史(L1 Data,純 I/O;public wrapper,XV-M3-S4g)。
+
+    `yf.download` 拋例外(確定失敗)時回空 df(值不變),但**不進** st.cache_data(原凍結 TTL_1HOUR;
+    §1.A-3 (a)),且 `FAIL_COOLDOWN_SEC` 秒內同一組參數不重打上游(§1.A-3 (b))。
+    呼叫成功但回空(`_close.empty`)與空 `tickers`＝確定性空,照舊快取。簽章、回傳型別不變。`.clear()` 同清兩者。
+    NV:yfinance 限流有時靜默回空而不拋例外,與「確定無資料」不可區分,維持快取。
+    """
+    _key = (tuple(str(_t) for _t in tickers), str(period))
+    _hit, _gen = _etf_peer_fail_cooldown.begin(_key)
+    if _hit is not _FC_NO_HIT:
+        return _hit
+    try:
+        _res = _fetch_etf_peer_history_body(tickers, period)
+    except _CachedFailure as _cf:
+        return _etf_peer_fail_cooldown.fail(_key, _gen, _cf.payload)
+    _etf_peer_fail_cooldown.success(_key)
+    return _res
+
+
+def _clear_fetch_etf_peer_history() -> None:
+    getattr(_fetch_etf_peer_history_body, "clear", lambda: None)()
+    _etf_peer_fail_cooldown.clear()
+
+
+@st.cache_data(ttl=TTL_1HOUR, max_entries=50, show_spinner=False)
+def _fetch_etf_peer_history_body(tickers: tuple, period: str = '2y') -> pd.DataFrame:
+    """批次抓多檔 ETF 收盤價歷史——快取本體:`yf.download` 例外拋 `_CachedFailure(空 df)`(不入快取)。
 
     Parameters
     ----------
@@ -1522,6 +1599,8 @@ def fetch_etf_peer_history(tickers: tuple, period: str = '2y') -> pd.DataFrame:
         抓不到或全空回空 DataFrame(caller 用 .empty 判)。
     """
     _all = list(tickers)
+    if not _all:
+        return pd.DataFrame()      # 空 tickers＝確定性空(原路徑會在例外處理內 `_all[0]` IndexError)
     try:
         _hist = yf.download(_all, period=period, auto_adjust=True,
                             progress=False, threads=False)
@@ -1547,4 +1626,7 @@ def fetch_etf_peer_history(tickers: tuple, period: str = '2y') -> pd.DataFrame:
                   f'yfinance:batch:period={period}',
                   f'{_all[0]}+{len(_all)-1}peers',
                   f'None:exc:{type(_e).__name__}')
-        return pd.DataFrame()
+        raise _CachedFailure(pd.DataFrame())   # 例外＝確定失敗:回空 df 但不入快取
+
+
+fetch_etf_peer_history.clear = _clear_fetch_etf_peer_history
