@@ -72,6 +72,8 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from shared.na_drop_log import log_na_drop  # DH-NA-DROP-LOG-2:dropna 清理筆數 log(L0,純觀測)
+
 from shared.cross_quarter_thresholds import CROSS_QUARTER_MIN_POINTS
 
 REQUIRED_COLS = (
@@ -217,7 +219,10 @@ def compute_cross_quarter_trends(all_quarters: pd.DataFrame) -> pd.DataFrame:
     for c in ("revenue", "gross_profit", "op_income", "total_assets", "total_liab",
               "roc_year", "season"):
         df[c] = pd.to_numeric(df[c], errors="coerce")
+    _pre_na = df
     df = df.dropna(subset=["roc_year", "season"])
+    log_na_drop(_pre_na, df, tag="cross_quarter_trends/compute_cross_quarter_trends", series="全季快照",
+                subset=["roc_year", "season"], what="期別(roc_year/season)")  # DH-NA-DROP-LOG-2:純觀測
     if df.empty:
         return empty
 
