@@ -959,7 +959,13 @@ class TestOldFilesUntouched:
     #   `_US_MACRO_FALLBACK_TEXT`）、`src/ui/pages/health_inspector.py`（NDC 兩處來源欄）、`src/ui/tabs/macro/section_mid.py`
     #   （NDC 待取得卡的來源註記）。其餘 88 檔一個字都沒動（檔數仍 91）。指紋依本 docstring 的指示同步更新（⛔ 未回退該改動）；
     #   反向守衛見 `tests/test_w_macromicro_failclosed.py`，還原鏈見 `tests/test_w_mm_revert_chain.py`。
-    _BASE_DIGEST = "4e7fe688d9c8befa124e6b40f703b14f2b5f3b626a7488966ce9a6058ec89d24"
+    # ~~"4e7fe688d9c8befa124e6b40f703b14f2b5f3b626a7488966ce9a6058ec89d24"~~（W-MM fail-closed 之後，至 5a59757 仍成立）
+    # 📌 XV-M3-S4h（2026-12-09，核准的共用層 Fail-Loud 改動，⛔ 不是漏改；AI2 派工，§40·§1／§1.A-3）：只動
+    #   `src/ui/tabs/macro/section_news_ai.py` 一檔 —— `_macro_news_items` 兩處寫入點改為「全源抓取失敗(無 item)→ 寫 None
+    #   （走既有未取得路徑，不再寫 [] 被燈號計成 0 則綠燈）」並新增 `_news_fetch_failed` 容錯小函式（文案一字未動）。
+    #   其餘 90 檔一個字都沒動（檔數仍 91）。指紋依本 docstring 的指示同步更新（⛔ 未回退該改動）；
+    #   行為見 `tests/test_xv_m3_s4h_news_fail_not_cached.py`。
+    _BASE_DIGEST = "25349fc82423898ad32a599ee2a682e4ed72d378d0961f78d3e0dc9fc286ee3f"
 
     def test_no_diff_against_base(self):
         import hashlib
