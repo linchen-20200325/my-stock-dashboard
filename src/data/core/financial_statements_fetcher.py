@@ -24,6 +24,8 @@ except ImportError:  # 純 .py 環境(cron / 測試)無 streamlit
 
 import pandas as pd
 
+from shared.fail_cooldown import (CachedFailure as _CachedFailure, FailCooldown as _FailCooldown,
+                                  NO_HIT as _FC_NO_HIT)
 from shared.ttls import TTL_1HOUR
 from src.config import FINMIND_API_URL
 
@@ -70,12 +72,49 @@ def _with_fetch_failed(out: dict, failed_ds: dict) -> dict:
     return out
 
 
-@st.cache_data(ttl=TTL_1HOUR, show_spinner=False)
-def _fetch_financial_statements_cached(stock_id: str, token: str = "") -> dict:
-    """`fetch_financial_statements()` 的快取層（原函式本體，邏輯未改）。
+#: XV-M3-S4d(40·§1.A-3 (b)):財報抓取失敗退避。冷卻期內同(股票,token 雜湊)不重打 FinMind。
+_fin_stmt_fail_cooldown = _FailCooldown()
 
-    唯一的差別：哪幾個 dataset 沒拿到 FinMind 成功回應，記在私有鍵 `_FETCH_FAILED_KEY`
-    （和結果一起快取 —— 快取命中時旗標照樣在，不會「第二次看起來就成功了」）。
+
+def _fetch_financial_statements_cached(stock_id: str, token: str = "") -> dict:
+    """`fetch_financial_statements()` 的快取入口（XV-M3-S4d；回傳值與私有旗標鍵逐鍵同修前）。
+
+    有任一 dataset 沒拿到 FinMind 成功回應（例外或 status≠200，即結果帶 `_FETCH_FAILED_KEY`）時，
+    該結果**不進** st.cache_data（修前連同旗標凍結 TTL_1HOUR，恢復後仍回失敗值），且
+    `FAIL_COOLDOWN_SEC` 秒內同鍵不重打上游、回同一份失敗結果（旗標照帶）；全 200（含「200＋空」＝真的沒有）
+    與成功結果照舊快取。冷卻鍵只含 token 雜湊。`.clear()` 同清快取與冷卻。
+    """
+    import hashlib
+    _key = (stock_id, hashlib.sha256(str(token or "").encode("utf-8")).hexdigest()[:12])
+    _hit, _gen = _fin_stmt_fail_cooldown.begin(_key)
+    if _hit is not _FC_NO_HIT:
+        return _hit
+    try:
+        _res = _fetch_financial_statements_body(stock_id, token)
+    except _CachedFailure as _cf:
+        return _fin_stmt_fail_cooldown.fail(_key, _gen, _cf.payload)
+    _fin_stmt_fail_cooldown.success(_key)
+    return _res
+
+
+def _clear_fetch_financial_statements() -> None:
+    getattr(_fetch_financial_statements_body, "clear", lambda: None)()
+    _fin_stmt_fail_cooldown.clear()
+
+
+@st.cache_data(ttl=TTL_1HOUR, show_spinner=False)
+def _fetch_financial_statements_body(stock_id: str, token: str = "") -> dict:
+    """快取本體：有 dataset 失敗（結果帶非空 `_FETCH_FAILED_KEY`）→ 拋 `_CachedFailure`（不入快取）。"""
+    _out = _fetch_financial_statements_compute(stock_id, token)
+    if isinstance(_out, dict) and _out.get(_FETCH_FAILED_KEY):
+        raise _CachedFailure(_out)
+    return _out
+
+
+def _fetch_financial_statements_compute(stock_id: str, token: str = "") -> dict:
+    """財報抓取＋指標計算（原函式本體，邏輯未改；未快取）。
+
+    哪幾個 dataset 沒拿到 FinMind 成功回應，記在私有鍵 `_FETCH_FAILED_KEY`。
     """
     import os as _os_ffs, requests as _rq_ffs, datetime as _dt_ffs
 
@@ -662,3 +701,6 @@ def _fetch_financial_statements_cached(stock_id: str, token: str = "") -> dict:
         # v18.456: 上季關鍵指標，供財報趨勢 bootstrap（ephemeral 重啟後仍可計算 2 季對比）
         "prev_period_data":  _prev_period_data,
     }, _failed_ds)
+
+
+_fetch_financial_statements_cached.clear = _clear_fetch_financial_statements
