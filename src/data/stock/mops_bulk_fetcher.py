@@ -68,10 +68,35 @@ def _flatten_col(col) -> str:
     return str(col)
 
 
+#: 子字串後備時要排除的「子項目」欄名前綴：MOPS 損益表有「繼續營業單位本期淨利（淨損）」（子項）與
+#: 「本期淨利（淨損）」（合計）兩欄；舊版子字串比對讓「本期淨利（淨損）」先命中前者（AUD-C17：NI 取錯欄，
+#: 與 EPS 正負號相反）。只在 key 本身不以此前綴開頭時排除（key 明確要子項時照常命中）。
+_SUBITEM_PREFIXES = ("繼續營業單位",)
+
+
+def _norm_col(text: str) -> str:
+    """欄名正規化：NFKC（全形括號→半形）並去掉所有空白，供「精確相等」比對用。"""
+    import unicodedata
+    return "".join(unicodedata.normalize("NFKC", str(text)).split())
+
+
 def _find_col(cols: list[str], keys: list[str]) -> str | None:
-    for key in keys:
-        for c in cols:
-            if key in c:
+    """依 keys 優先序找欄；找不到回 None（呼叫端補 NA，不臆值）。
+
+    兩階段（AUD-C17）：① **精確**——正規化後相等（去空白／全半形括號），依 keys 優先序、欄序；
+    ② 無任何精確命中才走**子字串後備**（舊行為），但排除以「繼續營業單位」等子項前綴開頭的欄
+    （key 本身以該前綴開頭者除外），避免合計欄缺席時誤取子項欄。
+    """
+    _ncols = [(c, _norm_col(c)) for c in cols]
+    _nkeys = [(k, _norm_col(k)) for k in keys]
+    for _k, _nk in _nkeys:
+        for c, _nc in _ncols:
+            if _nc == _nk:
+                return c
+    for _k, _nk in _nkeys:
+        _key_is_sub = _nk.startswith(_SUBITEM_PREFIXES)
+        for c, _nc in _ncols:
+            if _nk in _nc and (_key_is_sub or not _nc.startswith(_SUBITEM_PREFIXES)):
                 return c
     return None
 
