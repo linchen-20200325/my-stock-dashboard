@@ -348,6 +348,12 @@ for _ek36 in ('chips', 'news', 'op'):
 from tests.test_batch_z44 import Z44_CHIPS_PAIR as _Z44_CHIPS_PAIR  # noqa: E402
 from tests.test_batch_z44 import z44_pre_chips_module as _z44_pre_chips_module  # noqa: E402
 _REVERT['chips'] = _REVERT['chips'] + (_Z44_CHIPS_PAIR,)
+# 📌 XV-M3-S4h（§40·§1／§1.A-3，有意識的接鏈，⛔ 不是漏改）：`section_news_ai` 兩處 `_macro_news_items` 寫入點改為
+#   「全源抓取失敗(無 item)→ 寫 None（走既有未取得路徑），否則照舊」並新增 `_news_fetch_failed` 小函式。
+#   還原組（SSOT）在 tests/test_xv_m3_s4h_news_fail_not_cached.py::S4H_NEWS_PAIRS；z33／z34／z36 三條還原鏈同掛。
+#   還原體仍逐字等於各自基底（各 _BASE_SHA 不改）。⛔ 不動 `Z33_INST_REVERT_PAIRS` 本身。
+from tests.test_xv_m3_s4h_news_fail_not_cached import S4H_NEWS_PAIRS as _S4H_NEWS_PAIRS  # noqa: E402
+_REVERT['news'] = _REVERT['news'] + _S4H_NEWS_PAIRS
 
 
 def _now_mod(ek: str, case: str = ''):

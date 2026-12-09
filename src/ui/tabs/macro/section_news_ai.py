@@ -120,6 +120,14 @@ def _finite_or_none(_v):
     return _finite_yoy({'value': _v}, 'value')
 
 
+def _news_fetch_failed(_fn) -> bool:
+    """XV-M3-S4h:`fetch_macro_news` 本執行緒最近一次是否抓取失敗;取不到旗標(測試替身無此屬性)→ False(維持修前行為)。"""
+    try:
+        return bool(getattr(_fn, 'last_call_failed')())
+    except Exception:
+        return False
+
+
 def render_section_news_ai(_macro_info: dict, _tl_eff_reg: str) -> None:
     """渲染§十一 News AI 總裁決區(原 tab_macro line 4227-4521)。"""
     # F2(2026-08):原 `from app import gemini_call` —— 舊註解寫「lazy import,避
@@ -173,7 +181,10 @@ def render_section_news_ai(_macro_info: dict, _tl_eff_reg: str) -> None:
         if _do_scan_news:
             with st.spinner('📡 抓取即時財經新聞 RSS…'):
                 _scanned = _fetch_macro_news(5)
-                st.session_state['_macro_news_items'] = _scanned
+                # XV-M3-S4h(§40·§1):全源抓取失敗(無任何 item)→ 不寫 []（會被燈號計成 0 則＝綠）,
+                # 改走既有「未取得」路徑（None→灰燈）;確定 0 item／部分成功仍照舊寫入
+                st.session_state['_macro_news_items'] = (
+                    None if (not _scanned and _news_fetch_failed(_fetch_macro_news)) else _scanned)
             st.success(f'✅ 已掃描 {len(_scanned)} 則新聞（上方燈號已更新）')
             st.rerun()
 
@@ -182,7 +193,9 @@ def render_section_news_ai(_macro_info: dict, _tl_eff_reg: str) -> None:
             with st.spinner('📡 正在抓取財經新聞 + 呼叫 Gemini AI（約 15~30 秒）…'):
                 _v_news = _fetch_macro_news(5)
                 # v18.284：stash 供頂部「五桶·新聞」燈號讀取（系統性風險命中數 → 紅/黃/綠）
-                st.session_state['_macro_news_items'] = _v_news
+                # XV-M3-S4h:全源失敗(無 item)→ None（走既有未取得路徑，不計成 0 則綠燈）
+                st.session_state['_macro_news_items'] = (
+                    None if (not _v_news and _news_fetch_failed(_fetch_macro_news)) else _v_news)
                 _v_news_titles = [_n['title'] for _n in _v_news]
                 # 組裝量化數據快照供 AI 判讀
                 _vix_d  = _macro_info.get('vix') or {}

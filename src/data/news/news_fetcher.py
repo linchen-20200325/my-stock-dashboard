@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import logging as _news_log
+import threading as _th_news
 
 _logger = _news_log.getLogger(__name__)
 
@@ -27,7 +28,32 @@ except ImportError:
         secrets: dict = {}
     st = _NoOpST()  # noqa
 
+from shared.fail_cooldown import (CachedFailure as _CachedFailure, FailCooldown as _FailCooldown,
+                                  NO_HIT as _FC_NO_HIT)
 from shared.ttls import TTL_30MIN
+
+#: XV-M3-S4h(§1.A-3):新聞抓取失敗(任一源例外／無任何回應內容且無 item、feedparser 缺)不入 st.cache_data,
+#: 冷卻期內同鍵不重抓；回傳 list 值同修前。本執行緒最近一次呼叫是否失敗 → `.last_call_failed()`,
+#: 供 consumer 區分「全源失敗(→燈號走既有未取得路徑)」與「確定 0 item」。
+_macro_news_fail_cooldown = _FailCooldown()
+_stock_news_fail_cooldown = _FailCooldown()
+_news_fail_tl = _th_news.local()
+
+
+def _news_cooldown_call(cooldown, key, tl_attr: str, body):
+    """wrapper 共用:冷卻命中→回失敗值並設旗標;`_CachedFailure`→記冷卻;成功→解除並清旗標。"""
+    _hit, _gen = cooldown.begin(key)
+    if _hit is not _FC_NO_HIT:
+        setattr(_news_fail_tl, tl_attr, True)
+        return _hit
+    try:
+        _res = body()
+    except _CachedFailure as _cf:
+        setattr(_news_fail_tl, tl_attr, True)
+        return cooldown.fail(key, _gen, _cf.payload)
+    setattr(_news_fail_tl, tl_attr, False)
+    cooldown.success(key)
+    return _res
 
 
 # v18.284:系統性風險關鍵字(戰爭/地緣/銀行倒閉/崩盤/黑天鵝)— 總經五桶「新聞桶」燈號用。
@@ -57,8 +83,19 @@ SYSTEMIC_RISK_KEYWORDS = [
 ]
 
 
-@st.cache_data(ttl=TTL_30MIN, show_spinner=False, max_entries=10)
 def fetch_macro_news(n: int = 5) -> list:
+    """全球總經財經新聞(public wrapper,XV-M3-S4h;簽章與回傳 list 不變)。
+
+    任一源抓取失敗(例外／proxy 無回應且直連無 entries／feedparser 缺)→ 結果**不入** st.cache_data
+    (原凍結 TTL_30MIN,全失敗時 [] 被快取且新聞桶燈號顯示綠),冷卻 `FAIL_COOLDOWN_SEC` 秒內同鍵回同一份;
+    全源 200 但 0 item＝確定性,照舊快取。`.last_call_failed()`＝本執行緒最近一次是否失敗。`.clear()` 同清兩者。
+    """
+    return _news_cooldown_call(_macro_news_fail_cooldown, ('macro', n), 'macro',
+                               lambda: _fetch_macro_news_body(n))
+
+
+@st.cache_data(ttl=TTL_30MIN, show_spinner=False, max_entries=10)
+def _fetch_macro_news_body(n: int = 5) -> list:
     """抓取全球總經財經新聞 — 中英雙語多源(系統性風險偵測用)。
 
     來源：中央社財經 / 經濟日報 / Google News(中) / Google News(英) /
@@ -76,7 +113,7 @@ def fetch_macro_news(n: int = 5) -> list:
         import re as _re2
     except ImportError:
         _logger.warning('[AI-News] feedparser 未安裝，跳過新聞抓取')
-        return []
+        raise _CachedFailure([])   # XV-M3-S4h:套件缺＝抓取失敗,不入快取(值 [] 同修前)
     try:
         from src.data.proxy import fetch_url as _furl_news
     except ImportError:
@@ -102,18 +139,23 @@ def fetch_macro_news(n: int = 5) -> list:
     ]
     _per_src = 3  # 每源上限,避免單一來源洗版
     _by_src: dict[str, list] = {}
+    _src_failed = False   # XV-M3-S4h:任一源「確定抓取失敗」(≠ 200 但 0 item)
     for _src, _url in _feeds:
         _by_src[_src] = []
         try:
             # 走 NAS Squid proxy 抓 RSS 文字(Streamlit Cloud IP 多被 RSS 來源封鎖)
             _fd = None
+            _proxy_resp = False
             if _furl_news is not None:
                 _r_rss = _furl_news(_url, timeout=10)
                 if _r_rss is not None:
+                    _proxy_resp = True
                     _fd = _fp.parse(_r_rss.content)
             if _fd is None or not getattr(_fd, 'entries', None):
                 # 降級直連(proxy 失效時)
                 _fd = _fp.parse(_url)
+                if not _proxy_resp and not getattr(_fd, 'entries', None):
+                    _src_failed = True   # proxy 無回應且直連也無 entries ＝ 抓取失敗
             for _e in _fd.entries:
                 _title = _h.unescape(_e.get('title', '')).strip()
                 _summ  = _h.unescape(_e.get('summary', _e.get('description', ''))).strip()
@@ -130,6 +172,7 @@ def fetch_macro_news(n: int = 5) -> list:
                     break
             _logger.debug('[AI-News/%s] %d 則', _src, len(_by_src[_src]))
         except Exception as _ne:
+            _src_failed = True   # XV-M3-S4h
             _logger.warning('[AI-News/%s] 抓取失敗: %s', _src, _ne)
 
     # round-robin 混合各源,依序去重 → 先收齊全池(不提早截斷)
@@ -147,7 +190,10 @@ def fetch_macro_news(n: int = 5) -> list:
     # 再截斷至 n。→ AI 與「新聞桶」燈號皆優先看到系統性事件,避免被一般財經洗版漏看。
     _sys = [x for x in _pool if x.get('is_systemic')]
     _gen = [x for x in _pool if not x.get('is_systemic')]
-    return (_sys + _gen)[:n]
+    _res_macro = (_sys + _gen)[:n]
+    if _src_failed:
+        raise _CachedFailure(_res_macro)   # XV-M3-S4h:任一源失敗(含全失敗 []) → 值照回、不入快取
+    return _res_macro
 
 
 def rss_items_from_bytes(_content) -> list:
@@ -190,9 +236,21 @@ def rss_items_from_bytes(_content) -> list:
         return []
 
 
-@st.cache_data(ttl=TTL_30MIN, show_spinner=False, max_entries=50)
 def fetch_stock_news(stock_id: str, stock_name: str = "", n: int = 5,
                      recency: str = "", _diag=None) -> list:
+    """個股新聞(public wrapper,XV-M3-S4h;簽章與回傳 list 不變)。
+
+    任一源抓取失敗(例外／NAS／Squid 皆無回應內容且直連無 item／feedparser 缺)→ 結果**不入** st.cache_data
+    (原凍結 TTL_30MIN),冷卻 `FAIL_COOLDOWN_SEC` 秒內同鍵回同一份(此時 `_diag` 不會被填,同快取命中既有行為);
+    各源 200 但 0 item＝確定性,照舊快取。`.last_call_failed()`、`.clear()` 同 `fetch_macro_news`。
+    """
+    return _news_cooldown_call(_stock_news_fail_cooldown, ('stock', stock_id, stock_name, n, recency), 'stock',
+                               lambda: _fetch_stock_news_body(stock_id, stock_name, n, recency, _diag=_diag))
+
+
+@st.cache_data(ttl=TTL_30MIN, show_spinner=False, max_entries=50)
+def _fetch_stock_news_body(stock_id: str, stock_name: str = "", n: int = 5,
+                           recency: str = "", _diag=None) -> list:
     """抓取個股相關新聞(Google News RSS 中英文雙搜尋)。失敗時回傳空串列。
 
     透過 NAS Squid proxy 路由(Streamlit Cloud IP 易被 Google News RSS 限速/封鎖)。
@@ -210,7 +268,7 @@ def fetch_stock_news(stock_id: str, stock_name: str = "", n: int = 5,
     except ImportError:
         if _diag is not None:
             _diag.append('feedparser/urllib 匯入失敗')
-        return []
+        raise _CachedFailure([])   # XV-M3-S4h:套件缺＝抓取失敗,不入快取(值 [] 同修前)
     try:
         from src.data.proxy import fetch_url as _furl_sn, nas_relay_fetch as _nas_rf
     except ImportError:
@@ -230,6 +288,7 @@ def fetch_stock_news(stock_id: str, stock_name: str = "", n: int = 5,
         'Accept': 'application/rss+xml, application/atom+xml, application/xml;q=0.9, text/xml;q=0.8, */*;q=0.5',
     }
     _out = []
+    _src_failed = False   # XV-M3-S4h:任一源「確定抓取失敗」(≠ 200 但 0 item)
     for _src, _url in _feeds:
         _via = ''
         _content = None
@@ -259,6 +318,8 @@ def fetch_stock_news(stock_id: str, stock_name: str = "", n: int = 5,
                     _via += f' | 直連{len(_items)}則'
                 except Exception:
                     _via += ' | 直連失敗'
+            if not _items and not _content:
+                _src_failed = True   # 三條路徑皆無回應內容且無 item ＝ 抓取失敗(有內容但 0 item＝確定性)
             _itag = _content.count(b'<item') if _content else 0
             _via += f'｜item標籤={_itag}/解析{len(_items)}則'
             if not _items and _content:
@@ -282,10 +343,30 @@ def fetch_stock_news(stock_id: str, stock_name: str = "", n: int = 5,
                 _diag.append(f'{_src}: {_via} → 收 {len(_out)} 則')
             _logger.debug('[StockNews/%s] %s 累計 %d 則', _src, stock_id, len(_out))
         except Exception as _ne:
+            _src_failed = True   # XV-M3-S4h
             if _diag is not None:
                 _diag.append(f'{_src}: ❌ {_via} {type(_ne).__name__}: {str(_ne)[:80]}')
             _logger.warning('[StockNews/%s] 抓取失敗: %s', _src, _ne)
         if len(_out) >= n:
             break
     _out.sort(key=lambda _x: _x.get('_ts', 0.0), reverse=True)  # 新→舊
-    return _out[:n]
+    _res_stock = _out[:n]
+    if _src_failed:
+        raise _CachedFailure(_res_stock)   # XV-M3-S4h:任一源失敗 → 值照回、不入快取
+    return _res_stock
+
+
+def _clear_fetch_macro_news() -> None:
+    getattr(_fetch_macro_news_body, "clear", lambda: None)()
+    _macro_news_fail_cooldown.clear()
+
+
+def _clear_fetch_stock_news() -> None:
+    getattr(_fetch_stock_news_body, "clear", lambda: None)()
+    _stock_news_fail_cooldown.clear()
+
+
+fetch_macro_news.clear = _clear_fetch_macro_news
+fetch_stock_news.clear = _clear_fetch_stock_news
+fetch_macro_news.last_call_failed = lambda: bool(getattr(_news_fail_tl, 'macro', False))
+fetch_stock_news.last_call_failed = lambda: bool(getattr(_news_fail_tl, 'stock', False))

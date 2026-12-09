@@ -143,6 +143,10 @@ def z36_pairs_for(file_path) -> tuple[tuple[str, str], ...]:
 
 
 def z36_revert(rel: str, code: str) -> str:
+    # 📌 XV-M3-S4h（有意識的接鏈，⛔ 不是漏改）：`section_news_ai` 兩處 `_macro_news_items` 寫入點＋`_news_fetch_failed`
+    #   ⇒ 先換回 S4h 之前的寫法（`tests/test_xv_m3_s4h_news_fail_not_cached.py::S4H_NEWS_PAIRS`；Z36_BASE_SHA 不改）。
+    from tests.test_xv_m3_s4h_news_fail_not_cached import s4h_revert_for
+    code = s4h_revert_for(rel, code)
     # 📌 批 Z62（freshness F2，schema-additive，有意識的變更，⛔ 不是漏改）：_MS 的 `get_market_assessment`
     #   新增 `index_as_of` 一鍵 ⇒ 先換回 Z62 之前的寫法（Z36_BASE_SHA 不改；
     #   ⛔ 不動 `Z36_REVERT_PAIRS` 本身）。
