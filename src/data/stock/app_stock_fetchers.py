@@ -691,14 +691,40 @@ def _clear_fetch_quarterly() -> None:
 fetch_quarterly.clear = _clear_fetch_quarterly
 
 
-@st.cache_data(ttl=TTL_1HOUR, show_spinner=False, max_entries=10)
+#: XV-M3-S4c(§1.A-3 (b)):BS/CF 抓取失敗退避。冷卻期內同(股票,_ver)不重跑,回同一份失敗結果。
+_quarterly_extra_fail_cooldown = _FailCooldown()
+
+
 def fetch_quarterly_extra(sid, _ver=2):  # _ver 改變即清除舊快取
-    """取得近 12 季資產負債表 + 現金流量時序(合約負債、存貨、資本支出),用於前瞻動能分數。"""
+    """取得近 12 季資產負債表 + 現金流量時序(合約負債、存貨、資本支出),用於前瞻動能分數。
+
+    XV-M3-S4c:內層 `get_quarterly_bs_cf` 抓取失敗(任一 dataset status≠200／例外)或本層例外的結果
+    **不入** st.cache_data(原凍結 TTL_1HOUR),`FAIL_COOLDOWN_SEC` 秒內同鍵不重跑、回同一份結果;
+    回傳 `(df|None, err|None)` 與文案同修前;200＋空、成功照舊快取。`.clear()` 同清快取與退避。
+    """
+    _key = (sid, _ver)
+    _hit, _gen = _quarterly_extra_fail_cooldown.begin(_key)
+    if _hit is not _FC_NO_HIT:
+        return _hit
+    try:
+        _res = _fetch_quarterly_extra_body(sid, _ver)
+    except _CachedFailure as _cf:
+        return _quarterly_extra_fail_cooldown.fail(_key, _gen, _cf.payload)
+    _quarterly_extra_fail_cooldown.success(_key)
+    return _res
+
+
+@st.cache_data(ttl=TTL_1HOUR, show_spinner=False, max_entries=10)
+def _fetch_quarterly_extra_body(sid, _ver=2):  # _ver 改變即清除舊快取
     try:
         loader = _get_loader()
         result = loader.get_quarterly_bs_cf(sid)
+        _failed = _loader_call_failed(loader, 'get_quarterly_bs_cf')   # XV-M3-S4c
         if result is None:
-            return None, 'BS/CF:內部回傳None'
+            _r0 = (None, 'BS/CF:內部回傳None')
+            if _failed:
+                raise _CachedFailure(_r0)
+            return _r0
         # v18.354 PR-Q4 S-PROV-1 phase 19:DataFrame 走 attrs(對齊 fetch_quarterly 模式)
         _df_attr_qe = result[0] if isinstance(result, tuple) else result
         try:
@@ -708,9 +734,20 @@ def fetch_quarterly_extra(sid, _ver=2):  # _ver 改變即清除舊快取
                 _df_attr_qe.attrs.setdefault('fetched_at', pd.Timestamp.now('UTC').isoformat())
         except Exception:
             pass
-        if isinstance(result, tuple):
-            return result
-        return result, None
+        _ret = result if isinstance(result, tuple) else (result, None)
+        if _failed:
+            raise _CachedFailure(_ret)   # XV-M3-S4c:內層確定抓取失敗 → 不入快取
+        return _ret
+    except _CachedFailure:
+        raise
     except Exception as e:
         print(f"[fetch_quarterly_extra] {e}")
-        return None, str(e)
+        raise _CachedFailure((None, str(e)))   # XV-M3-S4c:例外 → 不入快取(回傳值同修前)
+
+
+def _clear_fetch_quarterly_extra() -> None:
+    getattr(_fetch_quarterly_extra_body, "clear", lambda: None)()
+    _quarterly_extra_fail_cooldown.clear()
+
+
+fetch_quarterly_extra.clear = _clear_fetch_quarterly_extra
