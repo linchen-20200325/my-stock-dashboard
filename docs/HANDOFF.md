@@ -11,7 +11,7 @@
 | 3 | current PR | #1542（本刷新）＋進行中 PR 見第 4 欄 |
 | 4 | current task / batch | 現行工作按 AI2 工作池（撰寫時快照，LIVE 為準）；DG-357-DIV-FIELD 已給最小方案 A 研究方向（官方欄位／既有金融定義／樣本→原金融 Gate，見 #1199 c7534732819）；META-LEAK #1544、XV-M3 #1543（已合併 `156420fc`）依 LIVE。`UI_VISUAL_FIDELITY_GATE`（C1）與 vnext 現行義務層掃描（A1）仍按原 Gate 並行驗收（位置：`PROJECT_RULES.md`、`docs/DECISIONS.md`；重跑 `git grep -l UI_VISUAL_FIDELITY_GATE`）；非承重者不延後產品工作。產品工作依 #1199 AI2 最新工作池續行 |
 | 5 | completed in this batch | 2026-12-08 已合併：#1534（`48537b25`）、#1535（`437c3d62`）、#1536（`0b05286c`）、#1537（`4395ab9d`）、#1538（`5b0a5829`）、#1540（`f4088675`）、#1541（`a9304612`）、#1539（`e9290f48`）。其餘已合併項以 main／LIVE `gh api` 為準 |
-| 6 | exact current stopping point | #1544 依實際 QA／CI（須依 #1199 c7535183915 在 #1543 之後以最新 main 重驗）；DG-357 按原證據前置，非待 GPT 初答；未合併者以 LIVE 為準 |
+| 6 | exact current stopping point | #1544 依實際 QA／CI（#1543 已合併；須依 #1199 c7535183915 以最新 main 重驗兩組交互負控）；DG-357 按原證據前置，非待 GPT 初答；未合併者以 LIVE 為準 |
 | 7 | next single action | LIVE GitHub Verification Gate → 最新有效 GPT／本人裁示與原 PR／BACKLOG 承接核對 → 原 D9 續 §8.4 雙欄（#1199 c7531932079／c7534732819）、DH-INST-FILL0 狀態同步及合法 READY |
 | 8 | tests / CI 已完成 | 以各 PR 的 LIVE CI 為準；本檔不記本機測試數字 |
 | 9 | tests / CI 尚未完成 | 非作者驗收（O1／D1，守衛類加 G1）；GPT 讀 main 全文驗收（未取得前不宣告文件整理完成） |
