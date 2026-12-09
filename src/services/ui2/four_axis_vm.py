@@ -122,7 +122,7 @@ REASON_TEXT: dict = {
     "stale": _d("資料過期"),
     "fetch_failed": _d("取得失敗"),
     "undetermined": _d("無法判定"),
-    "pit_violation": _d("違反時點規則"),
+    "pit_violation": _d("資料不符合時點規則"),
     "not_loaded": _d("尚未載入"),
     "partial": _d("僅部分取得"),
     # VM 自有碼
@@ -151,13 +151,13 @@ LABEL_TEXT: dict = {
     "out_of_scope_count": _d("範圍外"),
     "fresh_count": _d("符合時效"),
     "stale_count": _d("過期"),
-    "valued_segment_count": _d("有值段數"),
+    "valued_segment_count": _d("已採用的分析段數"),
     "segment_count": _d("總段數"),
-    "lag": _d("落後"),
-    "valued": _d("有值"),
+    "lag": _d("延遲"),
+    "valued": _d("段落是否採用"),
     SCOPE_STRUCTURAL_ONLY: _d("僅結構檢查"),
     SCOPE_DAILY_TRADING_DAY_ONLY: _d("僅日頻交易日"),
-    SCOPE_SEGMENT_VALUED_RATIO_ONLY: _d("僅各段有值比例"),
+    SCOPE_SEGMENT_VALUED_RATIO_ONLY: _d("僅計段落採用比例（非分析完整度）"),
 }
 
 #: 狀態字樣只取既有常數；OK 態不外露字樣。

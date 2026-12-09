@@ -1,11 +1,11 @@
 """tests/test_r7_s10_copy_lock.py — R7-S10-COPY 逐字鎖（W-PROD-R7-S10-COPY-LOCK）。
 
-把 `src/services/ui2/four_axis_vm.py` 的 REASON_TEXT／LABEL_TEXT 中「已確認等於已核文案」的 69 鍵逐字釘住。
+把 `src/services/ui2/four_axis_vm.py` 的 REASON_TEXT／LABEL_TEXT 中「已確認等於已核文案」的 74 鍵逐字釘住（69＋片B 5）。
 期望值**寫死在本檔**（不從對照表 md 動態讀，避免文件改了測試跟著一起綠）。來源：
   * 22 鍵（`_GPT_APPROVED`）：GPT 產品 Copy 審查 c7479834491（取代字樣，逐字）＋客戶 A3 c7480644972 授權；
   * 47 鍵（`_ORIGINAL_APPROVED`）：#1418 PR 本文原稿（「未列改寫者產品語意接受原稿」，c7479834491 統括接受）。
-「HOLD 待裁」8 鍵（`_HOLD_PENDING_RULING`）：字樣雖已核，但與 VM 機器語意不符，待 GPT／客戶裁示，**不釘**；
-排除清單必須恰好是這 8 鍵（多一鍵或少一鍵皆紅），且 69＋8＝全部 77 鍵（新增／刪除鍵亦紅）。
+「HOLD 待裁」3 鍵（`_HOLD_PENDING_RULING`）：字樣雖已核，但與 VM 機器語意不符，待 GPT／客戶裁示，**不釘**；
+排除清單必須恰好是這 3 鍵（多一鍵或少一鍵皆紅），且 74＋3＝全部 77 鍵（新增／刪除鍵亦紅）。
 ⛔ 改任一鍵字樣＝改已核 Copy，須重新取得核准；本檔不放行 draft 旗標變更，也不碰 R7 §10 第 5 點四句（OPEN）。
 """
 from __future__ import annotations
@@ -87,12 +87,17 @@ _ORIGINAL_APPROVED: dict = {
     "daily_trading_day_only": "僅日頻交易日",
 }
 
-#: HOLD 待裁（GPT／客戶語意裁示前不釘）：R6 單位雙用、R47 語意不符、L8／L9 共用鍵語意不同、
-#: L13／L19 valued 語意≠「有資料值」、L15 lag 無已審單位字串、L16 valued 儲存格為 1／0。
-_HOLD_PENDING_RULING = frozenset({
-    "denominator_missing", "pit_violation", "complete_count", "incomplete_count",
-    "valued_segment_count", "segment_valued_ratio_only", "lag", "valued",
-})
+#: 片B 5 鍵（本人逐字核准 c7543625800＋GPT 候選 c7543557593；僅文案）。L15 `lag` **僅標籤**，單位路徑（`str(lag)+lag_unit` 外露機器碼）仍 HOLD。
+_BOARD_B_APPROVED: dict = {
+    "pit_violation": "資料不符合時點規則",
+    "valued_segment_count": "已採用的分析段數",
+    "lag": "延遲",
+    "valued": "段落是否採用",
+    "segment_valued_ratio_only": "僅計段落採用比例（非分析完整度）",
+}
+
+#: 仍 HOLD（同碼分情境，需 VM 結構改動＝另原 Gate）：R6 denominator_missing（①／④）、L8 complete_count、L9 incomplete_count（②／③）。
+_HOLD_PENDING_RULING = frozenset({"denominator_missing", "complete_count", "incomplete_count"})
 
 
 def _all_text() -> dict:
@@ -103,22 +108,24 @@ def _all_text() -> dict:
     return out
 
 
-def test_counts_are_22_47_8():
-    assert (len(_GPT_APPROVED), len(_ORIGINAL_APPROVED), len(_HOLD_PENDING_RULING)) == (22, 47, 8)
+def test_counts_are_22_47_5_3():
+    assert len(_BOARD_B_APPROVED) == 5
+    assert (len(_GPT_APPROVED), len(_ORIGINAL_APPROVED), len(_HOLD_PENDING_RULING)) == (22, 47, 3)
     assert not (set(_GPT_APPROVED) & set(_ORIGINAL_APPROVED))
-    assert not ((set(_GPT_APPROVED) | set(_ORIGINAL_APPROVED)) & _HOLD_PENDING_RULING)
+    assert not ((set(_GPT_APPROVED) | set(_ORIGINAL_APPROVED) | set(_BOARD_B_APPROVED)) & _HOLD_PENDING_RULING)
+    assert not (set(_BOARD_B_APPROVED) & (set(_GPT_APPROVED) | set(_ORIGINAL_APPROVED)))
 
 
-def test_locked_69_keys_are_verbatim_approved_copy():
+def test_locked_74_keys_are_verbatim_approved_copy():
     cur = _all_text()
-    expected = {**_GPT_APPROVED, **_ORIGINAL_APPROVED}
+    expected = {**_GPT_APPROVED, **_ORIGINAL_APPROVED, **_BOARD_B_APPROVED}
     wrong = {k: (cur.get(k), v) for k, v in expected.items() if cur.get(k) != v}
     assert wrong == {}, f"已核 Copy 被改動（鍵: (現行, 已核)）：{wrong}"
 
 
-def test_hold_list_is_exactly_the_remaining_8_keys():
+def test_hold_list_is_exactly_the_remaining_3_keys():
     cur = _all_text()
-    assert set(cur) - set(_GPT_APPROVED) - set(_ORIGINAL_APPROVED) == set(_HOLD_PENDING_RULING), (
+    assert set(cur) - set(_GPT_APPROVED) - set(_ORIGINAL_APPROVED) - set(_BOARD_B_APPROVED) == set(_HOLD_PENDING_RULING), (
         "排除清單必須恰好等於『未鎖定的鍵』；新增／刪除／移動鍵須重新核准")
     assert len(cur) == 77
 
