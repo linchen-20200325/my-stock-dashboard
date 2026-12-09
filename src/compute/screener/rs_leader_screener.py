@@ -19,6 +19,7 @@ from dataclasses import dataclass
 
 import pandas as pd
 
+from shared.na_drop_log import log_na_drop, log_na_drop_summary  # DH-RS-PREP-DROPNA:dropna 清理筆數 log(L0,純觀測)
 from shared.rs_screen_thresholds import (
     RS_LEADER_TOP_N,
     RS_LEADER_VERSION,
@@ -89,12 +90,18 @@ def _classify(avg_rs: float | None) -> str:
     return TIER_LAG
 
 
-def _prep_close(df) -> pd.DataFrame | None:
+def _prep_close(df, *, log_series: str | None = None, drops: dict | None = None) -> pd.DataFrame | None:
     """任意來源 K 線 → 標準化成單欄 `close` + 日曆日 index（升冪、去重）。
 
     相容 yfinance（Close）/ 內部（close）大小寫；index normalize 到日期（與大盤對齊，
     同 VIX/3M 修正的教訓：日線用日曆日為鍵，不用含時分秒的原始 timestamp）。
     缺 close / 全空 → None（下游標資料不足）。
+
+    DH-RS-PREP-DROPNA（§3.3）：dropna 清理筆數只**觀測**、不改回傳（逐格與修前相同）。兩種出口、互斥：
+      · `drops`（dict）給了 ⇒ 實際有列被清時記入 `drops[log_series] = 清掉列數`，**不印**（批次路徑用，
+        由批次結束時彙總成一行，不逐檔印）；
+      · 只給 `log_series` ⇒ 被清 >0 筆時印一行（單檔直接呼叫路徑＝「一檔的批次」，本身就是彙總）。
+      兩者皆未給 ⇒ 靜默（既有呼叫不變）。
     """
     if df is None or len(df) == 0:
         return None
@@ -113,8 +120,26 @@ def _prep_close(df) -> pd.DataFrame | None:
         return None
     out = out[~out.index.duplicated(keep="last")].sort_index()
     out["close"] = pd.to_numeric(out["close"], errors="coerce")
+    _pre_na = out
     out = out.dropna(subset=["close"])
+    if log_series:
+        if drops is not None:
+            _n = len(_pre_na) - len(out)
+            if _n > 0:
+                drops[log_series] = _n
+        else:
+            log_na_drop(_pre_na, out, tag="rs_leader_screener/_prep_close", series=log_series, subset=["close"])
     return out if len(out) else None
+
+
+def _emit_drop_summary(drops: dict, *, n_series: int) -> None:
+    """批次結束時印**一行**彙總（0 筆不印）：個股「有清理檔數／總列數」＋ 大盤清理列數。"""
+    _mk = int(drops.get("^TWII", 0))
+    _st = {k: v for k, v in drops.items() if k != "^TWII"}
+    if not _st and not _mk:
+        return
+    log_na_drop_summary(tag="rs_leader_screener/_prep_close", n_series=n_series,
+                        dropped_by_series=_st, market_dropped=_mk)
 
 
 def score_rs_leader(
@@ -122,6 +147,7 @@ def score_rs_leader(
     df_market: pd.DataFrame,
     *,
     lookback: int,
+    _drops: dict | None = None,
 ) -> RsLeaderScore:
     """單檔 → RsLeaderScore。
 
@@ -141,7 +167,7 @@ def score_rs_leader(
             tier_icon=TIER_ICONS[TIER_INSUFFICIENT], stock_ret_pct=None,
             market_ret_pct=None, excess_pct=None, beat_market=False, lookback=lookback)
 
-    ds = _prep_close(stock.get("df"))
+    ds = _prep_close(stock.get("df"), log_series=(f"stock:{sid}" if sid else "stock:?"), drops=_drops)
     dm = _prep_close(df_market)
     if ds is None or dm is None:
         return _insufficient()
@@ -184,7 +210,11 @@ def rank_rs_leaders(
     Args:
         beat_only: True → 只留「贏過大盤」（excess>0）的；False → 全排（含落後，供對照）。
     """
-    scored = [score_rs_leader(s, df_market, lookback=lookback) for s in stocks]
+    # DH-RS-PREP-DROPNA（§3.3）：批次路徑——個股／大盤的 dropna 清理筆數收進 `_drops`，結束時彙總成**一行**，不逐檔印。
+    _drops: dict = {}
+    _prep_close(df_market, log_series="^TWII", drops=_drops)   # 只為記大盤清理筆數（結果不使用）
+    scored = [score_rs_leader(s, df_market, lookback=lookback, _drops=_drops) for s in stocks]
+    _emit_drop_summary(_drops, n_series=len(stocks))
     rankable = [s for s in scored if s.tier in RS_RANKABLE_TIERS and s.avg_rs is not None]
     if beat_only:
         rankable = [s for s in rankable if s.beat_market]
@@ -198,7 +228,7 @@ def market_interval_return(df_market, lookback: int) -> float | None:
     用與 calc_relative_strength 相同口徑 close[-1]/close[-lookback]−1，數字才對得上排行表。
     資料不足回 None（§1 不硬算）。
     """
-    dm = _prep_close(df_market)
+    dm = _prep_close(df_market)   # 大盤清理筆數已由同輪 rank_rs_leaders 的彙總行記錄（同一份 df_market），此處不再印
     if dm is None or len(dm) < int(lookback):
         return None
     return round((dm["close"].iloc[-1] / dm["close"].iloc[-int(lookback)] - 1) * 100, 2)
@@ -212,6 +242,6 @@ def count_insufficient(stocks: list[dict], df_market: pd.DataFrame, *, lookback:
     """診斷用:有幾檔因資料不足被排除（§5 可觀測性）。"""
     return sum(
         1 for s in stocks
-        if score_rs_leader(s, df_market, lookback=lookback).tier == TIER_INSUFFICIENT
+        if score_rs_leader(s, df_market, lookback=lookback, _drops={}).tier == TIER_INSUFFICIENT
     )
 

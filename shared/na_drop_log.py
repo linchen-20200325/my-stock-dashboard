@@ -199,3 +199,25 @@ def log_na_drop(before: Any, after: Any, *, tag: str, series: str,
                         subset=subset, date_col=date_col)
     if _msg:
         _safe_print(_msg)
+
+
+def log_na_drop_summary(*, tag: str, n_series: int, dropped_by_series: dict,
+                        market_dropped: int = 0, top_n: int = 5) -> None:
+    """批次彙總（DH-RS-PREP-DROPNA）：一批序列的 dropna 清理筆數**一行**（全 0 不印）。
+
+    內容：總檔數、有清理的檔數、清理總列數、前 `top_n` 檔（依清理列數降冪，同數依名稱）；大盤清理列數另列。
+    同 `log_na_drop`：純觀測、走 `_safe_print`（寫不出去改 stderr），不改任何傳入物件。
+    """
+    _rows = sum(int(v) for v in dropped_by_series.values())
+    _m = int(market_dropped)
+    if _rows <= 0 and _m <= 0:
+        return
+    _top = sorted(dropped_by_series.items(), key=lambda kv: (-int(kv[1]), str(kv[0])))[:top_n]
+    _top_s = "、".join(f"{k}×{int(v)}" for k, v in _top)
+    _more = " …" if len(dropped_by_series) > top_n else ""
+    _parts = [f"[{tag}] ⚠️ 缺值清理彙總：{n_series} 檔中 {len(dropped_by_series)} 檔有收盤為空值的列被清，共 {_rows} 筆"]
+    if _top_s:
+        _parts.append(f"（前 {len(_top)} 檔：{_top_s}{_more}）")
+    if _m > 0:
+        _parts.append(f"；大盤 ^TWII 清 {_m} 筆")
+    _safe_print("".join(_parts))
