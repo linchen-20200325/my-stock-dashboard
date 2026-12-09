@@ -7,6 +7,7 @@ import sys  # v18.241 D2: sys.stderr for imputation count logging
 import yfinance as yf
 import pandas as pd
 import datetime
+import functools
 # v19.79:FinMind SDK 已自 requirements.txt 移除 — 其 1.x 全系列宣告
 # pandas<2.0 / numpy<2.0 / lxml<5.0,與本 repo 核心 pin(pandas>=2 / lxml>=5.3)
 # 硬衝突,雲端/CI 實際從未安裝成功(殭屍依賴)。try-import 保留:
@@ -1751,7 +1752,65 @@ def _clear_combined_data() -> None:
 StockDataLoader._get_combined_data_cached.clear = _clear_combined_data
 
 
-@st.cache_data(ttl=TTL_1DAY, show_spinner=False)
+#: XV-M3-S1(§1.A-3 (a)(b)):靜態基本面三個 FinMind 抓取點的退避紀錄(鍵 = 股票代碼字串)。
+_industry_fail_cooldown = _FailCooldown()
+_bps_fm_fail_cooldown = _FailCooldown()
+_bps_fail_cooldown = _FailCooldown()
+
+
+def _finmind_reply_failed(resp) -> bool:
+    """XV-M3-S1:這次 FinMind HTTP 回應是否為「抓取失敗」(≠ 查無資料)。
+
+    失敗 = HTTP 狀態碼 ≠ 200,或 JSON 內帶 `status` 且 ≠ 200(例:402 額度用罄)。
+    HTTP 200＋`data` 為空 list ＝ 真的沒有 → 不算失敗(確定性結果,照常快取)。
+    """
+    if getattr(resp, 'status_code', None) != 200:
+        return True
+    _j = resp.json()
+    _st = _j.get('status') if isinstance(_j, dict) else None
+    return _st is not None and _st != 200
+
+
+def _cache_data_fail_not_cached(*, ttl, cooldown: _FailCooldown):
+    """XV-M3-S1:`st.cache_data` 之上加「失敗不入快取＋退避」(同 `get_combined_data` 範本,#1543)。
+
+    被裝飾函式在「確定為抓取失敗」時 `raise _CachedFailure(失敗回傳值)`(`st.cache_data` 不快取例外);
+    外層接住後記入 `cooldown`,冷卻期內同一鍵不重抓、回同一份失敗值;任何一次成功立即解除。
+    成功與確定性負結果(回傳值,含 ''／0.0)照常由 `st.cache_data` 快取 `ttl` 秒。
+    只支援單一位置參數(股票代碼)。`.clear()` 同清快取與退避紀錄;`.last_call_failed()` 回「本執行緒最近一次
+    呼叫」是否為抓取失敗(含冷卻期內直接回的失敗值),供上層分辨「0.0 是失敗」或「確定性 0.0」。
+    """
+    def _deco(fn):
+        _cached = st.cache_data(ttl=ttl, show_spinner=False)(fn)
+        _tl = _th_dl.local()
+
+        @functools.wraps(fn)
+        def _wrapper(sid):
+            _key = str(sid)
+            _hit, _gen = cooldown.begin(_key)
+            if _hit is not _FC_NO_HIT:
+                _tl.failed = True
+                return _hit
+            try:
+                _res = _cached(sid)
+            except _CachedFailure as _cf:
+                _tl.failed = True
+                return cooldown.fail(_key, _gen, _cf.payload)
+            _tl.failed = False
+            cooldown.success(_key)
+            return _res
+
+        def _clear():
+            getattr(_cached, 'clear', lambda: None)()
+            cooldown.clear()
+
+        _wrapper.clear = _clear
+        _wrapper.last_call_failed = lambda: bool(getattr(_tl, 'failed', False))
+        return _wrapper
+    return _deco
+
+
+@_cache_data_fail_not_cached(ttl=TTL_1DAY, cooldown=_industry_fail_cooldown)
 def fetch_industry_category(sid: str) -> str:
     """v18.326 SSOT(原 tab_stock.py 私有 _fetch_industry_category 抽出)。
 
@@ -1768,7 +1827,10 @@ def fetch_industry_category(sid: str) -> str:
         # 會被 proxy / gateway 明文記錄。改由 _fm_raw_headers(_tok) 帶 Bearer。
         _r = _rq_ic.get(FINMIND_API_URL,
                         params=_p, headers=_fm_raw_headers(_tok), timeout=15)
-        _data = _r.json().get('data', []) if _r.status_code == 200 else []
+        if _finmind_reply_failed(_r):
+            # XV-M3-S1:HTTP≠200／JSON status≠200(402 額度用罄)＝抓取失敗 ≠ 查無資料 → 不入快取(回傳值仍 '')
+            raise _CachedFailure('')
+        _data = _r.json().get('data', [])
         if not _data:
             try:
                 from src.data.core.provenance import prov_log
@@ -1789,11 +1851,14 @@ def fetch_industry_category(sid: str) -> str:
                     pass
                 return str(_ind)
         return ''
+    except _CachedFailure:
+        raise
     except Exception:
-        return ''
+        # XV-M3-S1:例外＝抓取失敗 → 不入快取(回傳值仍 '')
+        raise _CachedFailure('')
 
 
-@st.cache_data(ttl=TTL_1DAY, show_spinner=False)
+@_cache_data_fail_not_cached(ttl=TTL_1DAY, cooldown=_bps_fm_fail_cooldown)
 def fetch_bps_from_finmind(sid: str) -> float:
     """v18.326 SSOT(原 tab_stock.py 私有 _fetch_bps_from_finmind 抽出)。
 
@@ -1813,7 +1878,10 @@ def fetch_bps_from_finmind(sid: str) -> float:
         # — 同 fetch_industry_category:改由 _fm_raw_headers(_tok) 帶 Bearer。
         _r = _rq_bf.get(FINMIND_API_URL,
                         params=_p, headers=_fm_raw_headers(_tok), timeout=15)
-        _data = _r.json().get('data', []) if _r.status_code == 200 else []
+        if _finmind_reply_failed(_r):
+            # XV-M3-S1:HTTP≠200／JSON status≠200＝抓取失敗 ≠ 查無資料 → 不入快取(回傳值仍 0.0)
+            raise _CachedFailure(0.0)
+        _data = _r.json().get('data', [])
         if not _data:
             return 0.0
         _dates = sorted({_row.get('date', '') for _row in _data}, reverse=True)
@@ -1853,20 +1921,27 @@ def fetch_bps_from_finmind(sid: str) -> float:
         except Exception:
             pass
         return float(_bps)
+    except _CachedFailure:
+        raise
     except Exception:
-        return 0.0
+        # XV-M3-S1:例外＝抓取失敗 → 不入快取(回傳值仍 0.0)
+        raise _CachedFailure(0.0)
 
 
-@st.cache_data(ttl=TTL_1DAY, show_spinner=False)
+@_cache_data_fail_not_cached(ttl=TTL_1DAY, cooldown=_bps_fail_cooldown)
 def fetch_bps(sid: str) -> float:
     """v18.326 SSOT(原 tab_stock.py 私有 _fetch_bps 抽出)。
 
     每股淨值(BPS)。PRIMARY:FinMind BS;FALLBACK:yfinance bookValue。
+    XV-M3-S1:最終 0.0 且(FinMind 腿抓取失敗,或 yfinance 拋例外)＝抓取失敗 → 不入快取(回傳值仍 0.0);
+    FinMind 確定回空／BPS 範圍外／yfinance 回空 `.info`(不拋,與真缺資料分不開＝NV)照舊快取。
     """
     _bps_fm = fetch_bps_from_finmind(sid)
     if _bps_fm > 0:
         # fetch_bps_from_finmind 內已 prov_log,fetch_bps 不重複
         return _bps_fm
+    _fm_failed = fetch_bps_from_finmind.last_call_failed()   # 剛才那一呼叫(同執行緒)是否為抓取失敗
+    _yf_failed = False
     try:
         import yfinance as _yf_pb
         for _sfx_pb in ('.TW', '.TWO'):
@@ -1884,8 +1959,11 @@ def fetch_bps(sid: str) -> float:
                         pass
                     return float(_bps_v)
             except Exception:
+                _yf_failed = True
                 continue
     except Exception:
-        pass
+        _yf_failed = True
+    if _fm_failed or _yf_failed:
+        raise _CachedFailure(0.0)
     return 0.0
 
