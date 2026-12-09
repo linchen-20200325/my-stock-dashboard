@@ -314,9 +314,15 @@ def _twse_official_pbratio(sid: str) -> float | None:
     C4(v19.197):原邏輯散在 `section_357_valuation._fetch_pbratio_from_twse`(L5),
     抽到 L1 成為單檔 / 多檔共用的唯一 TWSE-P/B 取值點(§2.1 / §3.3 一份源鏈)。
     重用 `fetch_twse_yield_pe()` 的 1 日快取全市場 DataFrame。涵蓋全 TWSE 上市股。
+
+    XV-M3-S4f(§1.A-3):全市場表為空＝**抓取失敗／退避中**(`fetch_twse_yield_pe` 成功時必非空,失敗回空表)
+    → 拋 `_YieldPeFetchError`(修前回 None,與「表正常但查無此股」無法分辨,上層把 0.0 快取 1 天)。
+    表非空但缺「代碼」欄(結構問題)、查無此股、越界 → 仍回 None(確定性)。
     """
     _df = fetch_twse_yield_pe()
-    if _df is None or _df.empty or '代碼' not in _df.columns:
+    if _df is None or _df.empty:
+        raise _YieldPeFetchError('TWSE BWIBBU 全市場表為空(抓取失敗或退避中)')
+    if '代碼' not in _df.columns:
         return None
     _hit = _df[_df['代碼'].astype(str) == str(sid)]
     if _hit.empty:

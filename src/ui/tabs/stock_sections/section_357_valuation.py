@@ -29,14 +29,29 @@ from shared.thresholds import (
     YIELD_MID_DEC,
     classify_stock_357_price,  # Batch 9 v18.418:357 SSOT helper
 )
+from shared.fail_cooldown import CachedFailure as _CachedFailure
 from shared.ttls import TTL_1DAY
 from src.data.core import fetch_bps, fetch_industry_category
 from src.data.core.provenance import prov_log
 from src.ui.render import STRATEGY_VALUATION, kpi, strategy_conclusion  # v19.174 去識別化
 
 
-@st.cache_data(ttl=TTL_1DAY, show_spinner=False)
 def _fetch_pbratio_from_twse(sid: str) -> float:
+    """TWSE 官方 P/B 的快取入口(XV-M3-S4f;簽章、回傳 float 與 0.0 語意不變)。
+
+    L1 `_twse_official_pbratio` 判定「全市場表抓取失敗」時,本層快取本體拋 `_CachedFailure(0.0)`
+    → **不入** st.cache_data(原凍結 TTL_1DAY),此處回 0.0;查無此股／越界／成功＝確定性結果,照舊快取。
+    不在 UI 層加冷卻:L1 `fetch_twse_yield_pe` 自帶 180 秒退避(失敗期間回空表、不打上游)。
+    `.clear()` 清快取本體。
+    """
+    try:
+        return _fetch_pbratio_from_twse_cached(sid)
+    except _CachedFailure as _cf:
+        return _cf.payload
+
+
+@st.cache_data(ttl=TTL_1DAY, show_spinner=False)
+def _fetch_pbratio_from_twse_cached(sid: str) -> float:
     """v18.175:從 TWSE OpenAPI BWIBBU_d 直取個股 P/B 股價淨值比(伺服器端權威值)。
 
     重用既有 `fetch_twse_yield_pe()` 1 日快取的全市場 DataFrame,過濾出指定 sid 的
@@ -64,7 +79,10 @@ def _fetch_pbratio_from_twse(sid: str) -> float:
         import sys as _sys
         print(f'[_fetch_pbratio_from_twse] swallow: {type(_e).__name__}: {_e}',
               file=_sys.stderr)
-        return 0.0
+        raise _CachedFailure(0.0)   # XV-M3-S4f:全市場表抓取失敗／例外 → 回 0.0 但不入快取
+
+
+_fetch_pbratio_from_twse.clear = lambda: _fetch_pbratio_from_twse_cached.clear()
 
 
 def render_357_valuation_section(sid2: str, name2: str, df2, price2,
