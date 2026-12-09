@@ -8,7 +8,7 @@
 |---|---|---|
 | 1 | latest verified main SHA | 以 LIVE 為準（`gh api repos/linchen-20200325/my-stock-dashboard/branches/main`；規則指紋＝最後修改 `CLAUDE.md`／`PROJECT_RULES.md` 的 main commit，`git log -1 -- CLAUDE.md PROJECT_RULES.md`），不寫死 SHA |
 | 2 | current working branch | 以 LIVE 為準（`gh api "repos/linchen-20200325/my-stock-dashboard/pulls?state=open&per_page=100"`），不寫死分支 |
-| 3 | current PR | 現況導航（動態 SHA／PR 以 LIVE 為準，不寫死）：①寫入線＝B1（#1584 財報旗標 consumer；#1572 S5／#1576 S4h 暫不合併，GPT c7553553115②）、A1（08 守衛：`tests/test_ui2_active_contract_docs.py` 舊句要求改 Active＋Legacy 邊界）、C1（文件批 #1582／#1585／#1586）；#1583（B1，R7 SDK 測試強度）QA 中。②QA＝O1／D1。③P1：R7-IMPL-UNVERIFIED 已實跑（#1199 c7554712589，無產品差額，待 GPT 最終產品驗收）；待裁＝觸控門檻（c7554331534）、#1199 本文「暫緩新產品功能施工」句與寫入層破壞待網頁還原。「我的」頁僅部分線框簽核，auth／資料權利 Gate 未開（`R7-S10-ME-LAUNCH-AUTH`）。④G1：DG-LIC 稽核事實已回存（c7551795483），非 UI consumer 核證已回存（c7554315184）；處置待 GPT／客戶。 |
+| 3 | current PR | 現行施工及責任人依 AI2 最新有效工作池、BACKLOG 與 LIVE PR；具名 HOLD 見本檔下節；觸控依本次定案；R7 最終驗收依原證據。 |
 | 4 | current task / batch | 現行工作按 AI2 工作池；施工 PR 以 LIVE 為準（重查：`gh api "repos/linchen-20200325/my-stock-dashboard/pulls?state=open&per_page=100" --jq '.[]|"\(.number) \(.title)"'`）；有具名 Gate 的 HOLD 見下節。`UI_VISUAL_FIDELITY_GATE`（C1）與 vnext 現行義務層掃描（A1）仍按原 Gate 並行驗收（位置：`PROJECT_RULES.md`、`docs/DECISIONS.md`；重跑 `git grep -l UI_VISUAL_FIDELITY_GATE`）；非承重者不延後產品工作。產品工作依 #1199 AI2 最新工作池續行 |
 | 5 | completed in this batch | 已合併以 main／LIVE 為準（`gh api` 重查） |
 | 6 | exact current stopping point | 施工 PR 以 LIVE 為準（重查指令見第 4 欄）；#1199 舊留言瘦身狀態見 BACKLOG `ISSUE1199-SLIM`、公開資料權利稽核待裁見 `I1144-LIC-THREE-QUESTIONS`；XV-M3：S1–S4e、S4g 已合併，S4f #1573 關閉不重開，S5／S4h 暫不合併；R7-S10-COPY 未結義務見 BACKLOG 該列完整未結項（不簡化為單一項）；待證據或裁示項見 BACKLOG：`DH-357-DIV-FIELD`（BACKLOG）修法待欄位證據＋原金融 Gate、全 NaN 是否另立碼待 GPT、`DH-LI-OI-FALLBACK-A` 仍 B（A 待本人 Gate） |
