@@ -194,6 +194,23 @@ def test_mutation_job_level_if_is_caught_without_pyyaml():
 _MARK = b"SECRET_ROW_MARKER_9f3a"
 
 
+_REAL_CONNECT = sqlite3.connect
+
+
+def _connect_secure_delete_off(*a, **k):
+    """D1／CI：SQLite 若以 SECURE_DELETE 編譯（預設開），DROP 後頁面會被覆寫為 0 → 「只 DROP 必留位元組」的
+    控制組依環境而變。這裡對每條連線顯式 `PRAGMA secure_delete=OFF`，使控制組在任何 SQLite 皆決定性成立。"""
+    c = _REAL_CONNECT(*a, **k)
+    c.execute("PRAGMA secure_delete=OFF")
+    assert c.execute("PRAGMA secure_delete").fetchone()[0] == 0     # 前提斷言：pragma 真的是 OFF
+    return c
+
+
+@pytest.fixture
+def secure_delete_off(monkeypatch):
+    monkeypatch.setattr(sqlite3, "connect", _connect_secure_delete_off)
+
+
 def _db_with_marker(path, table="margin"):
     c = sqlite3.connect(str(path))
     c.execute(f"CREATE TABLE {table} (date TEXT, v TEXT)")
@@ -201,7 +218,7 @@ def _db_with_marker(path, table="margin"):
     c.commit(); c.close()
 
 
-def test_excluded_table_content_not_in_published_file_bytes(tmp_path, monkeypatch):
+def test_excluded_table_content_not_in_published_file_bytes(tmp_path, monkeypatch, secure_delete_off):
     db = tmp_path / "s.db"
     _db_with_marker(db)
     assert _MARK in db.read_bytes()                                # 控制組：預先存在
@@ -211,7 +228,7 @@ def test_excluded_table_content_not_in_published_file_bytes(tmp_path, monkeypatc
     assert _MARK not in db.read_bytes(), "DROP 後必須 VACUUM，否則舊資料頁仍在發布檔內"
 
 
-def test_mutation_without_vacuum_leaves_bytes(tmp_path):
+def test_mutation_without_vacuum_leaves_bytes(tmp_path, secure_delete_off):
     """控制：只 DROP 不 VACUUM → 標記仍在檔內（證明上面的測試有鑑別力）。"""
     db = tmp_path / "s.db"
     _db_with_marker(db)
