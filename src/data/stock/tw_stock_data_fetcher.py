@@ -639,14 +639,6 @@ def _inventory_increase_from_balance_sheet(session, headers: dict, stock_code: s
 
 @st.cache_data(ttl=TTL_7DAY, show_spinner=False, max_entries=64)
 def _fetch_5_years_cash_flow_body(stock_code: str, token: str = "", q31: bool = False) -> dict:
-    """快取本體（dispatcher）。`q31`＝False（預設、現行正式行為）→ 原 main 邏輯逐位元組不變；
-    True（旗標 `FH_B5Y_Q31_CANDIDATE` 開）→ FH-B5Y／Q31 (ii) 候選邏輯。q31 為快取鍵的一部分，旗標翻轉不會吃到對方的 7 天快取。"""
-    if q31:
-        return _fetch_5_years_cash_flow_body_q31(stock_code, token)
-    return _fetch_5_years_cash_flow_body_legacy(stock_code, token)
-
-
-def _fetch_5_years_cash_flow_body_legacy(stock_code: str, token: str = "") -> dict:
     """
     抓取 5 年期現金流量允當比率（100/100/10 法則 B 項）(快取本體:確定失敗拋 `_CachedFailure`,不入快取)
     資料源：FinMind TaiwanStockCashFlowsStatement 年度報表（12月）
@@ -663,6 +655,8 @@ def _fetch_5_years_cash_flow_body_legacy(stock_code: str, token: str = "") -> di
       div_5y     : float  5年現金股利加總（千，絕對值）
       denom_5y   : float  5年分母合計（千）
     """
+    if q31:   # FH_B5Y_Q31_CANDIDATE 開：候選邏輯（q31 為快取鍵一部分，旗標翻轉不共用 7 天快取）；關（預設）＝以下 main 原邏輯逐位元組不變
+        return _fetch_5_years_cash_flow_body_q31(stock_code, token)
     import datetime
     import os
 
@@ -1106,7 +1100,7 @@ def _fetch_5_years_cash_flow_body_q31(stock_code: str, token: str = "") -> dict:
         raise
     except Exception as _e:
         # 例外＝確定失敗:回原例外結果但不入快取(§1.A-3)
-        raise _CachedFailure({**_empty, "label": f"例外:{type(_e).__name__}:{_e}"})
+        raise _CachedFailure({**_empty, "label": f"例外:{type(_e).__name__}:{scrub_secrets(str(_e))}"})
 
 
 fetch_5_years_cash_flow.clear = _clear_fetch_5_years_cash_flow
