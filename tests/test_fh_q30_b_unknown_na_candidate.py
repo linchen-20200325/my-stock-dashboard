@@ -294,3 +294,23 @@ def test_real_fail_items_are_kept_in_text_when_b_unknown(cand, monkeypatch):
     fd["現金佔總資產(%)"] = 5.0
     on, _ = _both(fd, monkeypatch)
     assert "氣長" in on["comment"] and "未達標" in on["comment"]        # A/C 以外的真實風險不被吃掉
+
+
+@pytest.mark.parametrize("a,c", list(itertools.product("PFN", "PFN")))
+@pytest.mark.parametrize("name,extra,cause", _UNKNOWN, ids=[u[0] for u in _UNKNOWN])
+def test_existing_na_grade_text_is_preserved_when_b_unknown(cand, monkeypatch, a, c, name, extra, cause):
+    """O1 SHOULD S1：總評 grade=="N/A"（既有不評等）時，新碼不得覆寫 headline／comment，免責句與『不發體質等級』說明須保留＝與旗標關逐字相同。"""
+    on, off = _both(_fd(a, c, extra), monkeypatch)
+    if on["grade"] == "N/A":
+        assert on["headline"] == off["headline"], (a, c, name)
+        for core in ("不代表體質好或壞", "不拿 0 頂替", "沒有資料，不是", "不評等"):          # 既有 N/A 免責／說明句：off 有則 on 必須保留
+            if core in off["comment"] + off["headline"]:
+                assert core in on["comment"] + on["headline"], (a, c, name, core)
+        assert "已評估項目表現良好" not in on["headline"]
+
+
+def test_na_grade_core_text_exists_for_basis_gap(cand, monkeypatch):
+    monkeypatch.setattr(F, "FH_CF_PERIOD_BASIS_PROVEN", False)
+    fd = _fd("P", "P", {})
+    on, off = _both(fd, monkeypatch)
+    assert on["grade"] == "N/A" and "不代表體質好或壞" in on["comment"] and on["comment"] == off["comment"]

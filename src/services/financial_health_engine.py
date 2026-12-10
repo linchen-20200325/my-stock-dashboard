@@ -1574,6 +1574,8 @@ def no_ai_overall_verdict(fin_data: dict, fh_result: dict) -> dict:
     # B 未知（不論是否被 cap）：⛔ 不用高分 headline（「印鈔機／最愛標的」）與現金流肯定句（「現金流真實可信…符合核心標準」）——
     # 缺 B 卻宣稱現金流可信＝缺證正面敘述（GPT Q30）。headline 用該等級通用句；comment 只列旗標開狀態的事實（達標項＋未評估項），
     # 亦不沿用 off 的『100-100-10 尚需改善』假負向句。等級／分數不因此改變。
+    if str(out.get("grade")) == "N/A":
+        return out            # 既有 N/A 總評（半份財報／口徑未證／無指標）的 headline／comment 與免責句（「不代表體質好或壞，也不是…訊號」）原樣保留
     out["headline"] = B_UNKNOWN_HEADLINE.get(str(out.get("grade")), out.get("headline"))
     _pi, _un = list(res.get("pass_items", [])), list(res.get("unevaluated_items", []) or [])
     _fl = list(res.get("fail_items", []))
