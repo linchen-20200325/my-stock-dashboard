@@ -61,6 +61,7 @@ def test_ret_origin_has_no_write_point_this_round_and_is_never_written():
     assert "ui2_ret_origin" not in _state(at)
     for path in ("src/ui2", "app_ui2.py"):
         for f in (ROOT / path).rglob("*.py") if (ROOT / path).is_dir() else [ROOT / path]:
+            # U2 草稿：寫入點只經契約常數 `KEEP_RET_ORIGIN`（字面鍵名只存在於 shared/ui2_contract/return_keep.py）；旗標預設關
             assert "ui2_ret_origin" not in f.read_text(encoding="utf-8"), f
 
 
