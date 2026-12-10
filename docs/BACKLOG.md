@@ -351,7 +351,7 @@
 | **BL-L2103** | OPEN | Cloud UI2／真機驗收仍 NV；WORKFLOW-SLIM-AUDIT-1 的 HOLD 屬 BL-L2062（Issue #1119 已關閉）；P-4 完成≠Stage F／C1～C7 通過。#1124～#1126 已關閉未合併、ETF Managers 已移除(DEC-188)。owner 客戶／總管。 |
 | **I1144-DG-A3** | GATE | Digest A3 配對一致性（light==REGIME_LIGHT[regime]）：未授權、獨立 Gate；不得夾帶進 A2。owner 客戶。 |
 | **DEC178-AGENT-SECOND-CANDIDATES** | OPEN | 候選（未授權）：Investment Logic、OneBrain、GitHub Auditor 三 Agent 為第二批候選；須客戶另授權並同步守衛白名單與 PROJECT_RULES 第 34 節。owner 客戶。 |
-| **BL-L3102** | OPEN | WORK-OB-UI-DELTA：#1236 已合併，待 Cloud 部署版本可辨識後對新 FAKE Audit 畫面驗一次 UI 差額（#1233 CLI 已 PASS 不重跑）；owner O1／D1 唯讀驗收（Work 交接 c7581270667 15:56Z）；Cloud deployed SHA 不可辨識＝NV，不得宣 PASS；不得宣稱 OneBrain 已可 runtime 使用。 |
+| **BL-L3102** | OPEN | WORK-OB-UI-DELTA：前提已失效——FAKE Audit 摘要僅存在 tests/fixtures/ui2_scenarios.py，依 R23.177 No-Fake 產品殼只有 Real，Audit expander 為 ⬜ 空殼；改為「Real 殼 Audit＝⬜ 空殼，依 R23.177 對帳；Cloud／實機 NV」（AI2 pool 16:45Z，O1 交接驗收）；原 #1233 CLI 已 PASS 不重跑；owner O1／D1 唯讀驗收（Work 交接 c7581270667 15:56Z）；Cloud deployed SHA 不可辨識＝NV，不得宣 PASS；不得宣稱 OneBrain 已可 runtime 使用。 |
 | **RR1206-CARD-7** | GATE | RR1206-CARD-7：持股／OneBrain（G-F2、P3-LENS-SCOPE、Stage F 單一 caller 授權；OB-ASSEMBLER-FULL-INPUT-INVARIANT）；要動公式或接線前才出；G-F2 先確認 DEC-232 是否部分涵蓋。 |
 | **UI2-LEGACY-LABELS-SYNC** | OPEN | UI2-LEGACY-LABELS-SYNC（P3）：頁內舊稱殘留（data_page.py:171「動作權威＝💼 持股」、real_canonical.py:664「持股頁與 OneBrain」）落於 sha 釘 baseline／golden，現行裁定 A＝不動；改字須客戶明示核准走 DEC 四步，不得改測試掩飾；全站殘留清單 NV。 |
 | **FOURAXIS-AXIS-AGGREGATION-OPEN** | OPEN | FOURAXIS-AXIS-AGGREGATION-OPEN（P2）：四軸軸級聚合口徑未決，現維持 B（軸級不給狀態，只列計數＋scope＋逐列狀態）；改 A／C 須先 Decision Gate 並補 O1 (c) 測試；不得以新聚合態繞過「並列、不合成」。 |
@@ -455,7 +455,7 @@
 | **DEC174-VG2-FAKE-ACCOUNT-CONFLICT** | OPEN | FAKE 👤 預設 signed_in 與頂列「帳號尚未提供」並置；Visual Gate 候選，須文字線框，客戶拍板前不修；R7 後是否仍適用 NV。owner 客戶。NV |
 | **DEC174-CAPMAP-GAP-RECON** | OPEN | CAPMAP 24＋8 列缺口是否屬 cutover 必要項由客戶決定，裁示前不新增承接；重新對帳以當時 main 與 R7 重算。owner 客戶。NV |
 | **DEC176-REVERIFY-R1R5-CANDIDATES** | OPEN | 複驗紅隊候選 R1 🎯 閒置查詢摘要重複兩次（畫面結構）、R2 橫幅宣稱位階為真資料、R3 🗂 原因句沿用 🎯；皆只分類，涉畫面須先線框；R7 後是否仍適用 NV。owner 客戶。NV |
-| **DEC177-UI-DATA-FRESHNESS-OVERVIEW-V1** | OPEN | 已合併未驗收：首屏 A（DEC-190）與 B 預設收合（DEC-209，#1234 52b628e6）；Cloud deployed SHA／實機 NV，增量唯讀驗收（WORK-UI2-CLOUD-DELTA）待。owner O1／D1 唯讀驗收＋客戶核可（原 owner 客戶／Work；Work 交接 c7581270667 15:56Z）；Cloud deployed SHA 不可辨識＝NV，不得宣 PASS。NV |
+| **DEC177-UI-DATA-FRESHNESS-OVERVIEW-V1** | OPEN | 已合併未驗收：首屏 A（DEC-190）與 B 預設收合（DEC-209，#1234 52b628e6）；Cloud deployed SHA／實機 NV，增量唯讀驗收（WORK-UI2-CLOUD-DELTA）待。owner O1／D1 唯讀驗收＋客戶核可（原 owner 客戶／Work；Work 交接 c7581270667 15:56Z）；Cloud deployed SHA 不可辨識＝NV，不得宣 PASS；O1 本機 AppTest PASS（e9d432b5；AI2 pool 16:45Z），Cloud deployed SHA NV，維持 OPEN。NV |
 | **DEC177-FRESHNESS-IMPL-DECISION-SHEET** | OPEN | 裁示單 Q1=A／D-5(DEC-190)、Q6(DEC-209) 已裁；Q2、Q4、Q5、Q7 是否已裁未核；R6／R7 後以現行 🗂 規格為準。owner 客戶。NV |
 | **UI2-1107-ACCEPTANCE-LEDGER** | OPEN | UI2-1107-ACCEPTANCE-LEDGER（Issue #1107 已於 2026-11-28 整併入 #1199 M7 並關閉）：Gate1 部署 commit 與 Cloud 設定頁、Gate3 手機首屏（Cloud 實例）、Gate4 Reboot 前後與部署端 parquet 比對皆 NV；最終整體驗收時一次完成，現在不向客戶索取（DEC-211／DEC-234）。另（DEC179-DPE6-CLOUD-CONFIG-INPUT，DPE-6＝B Input Gate）：未收到 Cloud App 設定頁（Repository／Branch／Main file path／部署觸發方式，不含 Secrets）前，不得宣稱部署追蹤 main 最新提交，亦不得宣稱 Cloud 自動部署或不自動部署（客戶口述 main／app_ui2.py／需手動 Reboot 仍 NV）。 |
 | **BL-L2887** | OPEN | #1208 PR1 QA 低嚴重度殘留：shared/ttls.py:18 docstring 仍寫「經理人」；etf_render.py 弱勢度 docstring 殘留「淘汰不適任經理人」；etf_tab_ai.py AI prompt 句仍以經理人措辭（文案 owner ChatGPT）；Cloud 殘留 /tmp/st_cache/etf_manager_history.json NV。P3，再動該檔時處理。 |
@@ -471,7 +471,7 @@
 | **BL-L3033** | OPEN | UI2-GAP-G6：INCOMPLETE_BAR 時卡片仍 OK、日 K 灰態，現為釘住的設計；是否改口徑待總管裁示。 |
 | **BL-L3035** | OPEN | UI2-GAP-G8：FAKE 軸「資料」頁含真探測；待裁示，不施工。 |
 | **BL-L3036** | OPEN | UI2-GAP-G9：FAKE 軸固定欄位無 FAKE 前綴；待裁示，不施工。 |
-| **WORK-UI2-CLOUD-DELTA** | OPEN | WORK-UI2-CLOUD-DELTA：owner O1／D1（Work 交接 c7581270667 15:56Z）唯讀檢查 Cloud Preview 部署版本可辨識性與 #1232 文案差額；Cloud deployed SHA 不可辨識時不得宣 PASS（標 NV），不得改 Cloud／Secrets；先以功能指紋（🗂「各項明細」）取證，最終驗收才請客戶貼非敏感欄位或核准 Reboot。 |
+| **WORK-UI2-CLOUD-DELTA** | OPEN | WORK-UI2-CLOUD-DELTA：owner O1／D1（Work 交接 c7581270667 15:56Z）唯讀檢查 Cloud Preview 部署版本可辨識性與 #1232 文案差額（現況 NV〔D1／O1〕，AI2 pool 16:45Z）；Cloud deployed SHA 不可辨識時不得宣 PASS（標 NV），不得改 Cloud／Secrets；先以功能指紋（🗂「各項明細」）取證，最終驗收才請客戶貼非敏感欄位或核准 Reboot。 |
 | **LEGACY-CHART-A-GREY-WORDING** | OPEN | LEGACY-CHART-A-GREY-WORDING：legacy 圖 A 灰字「讀不到（…壞檔…）」用詞不精確，新字串屬文案 Gate，或隨 Old UI 移除結案。 |
 | **BL-L3087** | OPEN | UI2-RESID-DUP-FUTURE-PRIORITY：最新日重複＋未來日時優先走灰色「無法判定」而非 #1202 紅色專用句（無數字外洩）；建議補測試釘優先序（tests-only 候選），待 Decision Gate，無授權前不動。 |
 | **BL-L3256** | OPEN | #1319 市場頁 L2 M11／M12 文字線框草稿已合併（docs-only）；客戶拍板與後續 UI 施工狀態 NV，未拍板不得寫 UI code。owner B。 |
@@ -829,8 +829,8 @@
 | **HEADLESS-MVP-IMPLEMENTATION** | OPEN | LOOKUP-MVP L3 契約候選結論 headless 邊界 NO-GO；HEADLESS-MVP-IMPLEMENTATION 須另送 Decision Gate，證據達標前不得施工。 |
 | **UI2-GAP-D1-OUTLIER-CHECK** | OPEN | 日 K 離群檢核屬 L0／業務決策，仍另議未做（與 D2／D3 同屬另案 Domain Gate）；Cloud 實機 NOT VERIFIED。 |
 | **UI2-GAP-G5-REASON-COPY** | OPEN | G-5 未做：卡片原因句（新文案 Gate）；cron 是否真會寫入重複日 NOT VERIFIED；NaN＋重複混合列為已登記邊界。 |
-| **C-OB-USABLE-RUNTIME-GATE** | OPEN | UI2 OneBrain 仍空殼，runtime 不可測（WORK-OB-USABILITY-DELTA，owner O1／D1 唯讀驗收，Work 交接 c7581270667 15:56Z）；真 Provider／正式 caller／W8／個資／paid API 無授權，須新決策。 |
-| **WORK-OB-UI-DELTA** | OPEN | 新 FAKE Audit 畫面之 Cloud 實機一次差額驗收 NOT VERIFIED（owner O1／D1 唯讀驗收，Work 交接 c7581270667 15:56Z；SHA 不可辨識＝NV，不得宣 PASS）；真正從完整 Digest 取證須另開單一 caller 的 Stage F、coverage、安全與正式 UI Gate，未開啟。 |
+| **C-OB-USABLE-RUNTIME-GATE** | OPEN | UI2 OneBrain 仍空殼，runtime 不可測（WORK-OB-USABILITY-DELTA，owner O1／D1 唯讀驗收，Work 交接 c7581270667 15:56Z）；O1 e9d432b5 本機核：5 頁 0 例外、fake 旗標正規化、OneBrain 槽 ⬜ 尚未開放（AI2 pool 16:45Z），維持 OPEN；真 Provider／正式 caller／W8／個資／paid API 無授權，須新決策。 |
+| **WORK-OB-UI-DELTA** | OPEN | Real 殼 Audit＝⬜ 空殼（FAKE 摘要僅在 tests fixture，R23.177；AI2 pool 16:45Z），Cloud 實機一次差額驗收 NOT VERIFIED（owner O1／D1 唯讀驗收，Work 交接 c7581270667 15:56Z；SHA 不可辨識＝NV，不得宣 PASS）；真正從完整 Digest 取證須另開單一 caller 的 Stage F、coverage、安全與正式 UI Gate，未開啟。 |
 | **C-OB-EVIDENCE-CONTRACT-SNAPSHOT-SYNC** | OPEN | 該測試斷言 1、2 為目前契約快照；OB-1-D3／Digest v2 經批准後須同步更新，且不得用於放行 Stage F。 |
 | **B-UI2-STALE-COPY-1-CLOUD-NV** | OPEN | B-UI2-STALE-COPY-1 的 Cloud 部署畫面仍 NOT VERIFIED。 |
 | **B-UI2-REAL-HOLDINGS-EXPECTATION-COPY-1-CLOUD-NV** | OPEN | 該文案之 Cloud 部署畫面 NOT VERIFIED。 |
