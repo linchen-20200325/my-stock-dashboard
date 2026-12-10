@@ -262,3 +262,35 @@ def test_cap_not_applied_when_b_is_known_or_flag_off(cand, monkeypatch):
     monkeypatch.setattr(F, "FH_B_UNKNOWN_NOT_EVALUATED", False)
     fd2 = _fd("P", "P", dict(_UNKNOWN[0][1]))
     assert "b_unknown_cap" not in F.no_ai_overall_verdict(fd2, F.analyze_financial_health("", "9", fd2))
+
+
+_HIGH_SCORE_WORDS = ("印鈔機", "最愛標的", "現金流真實可信", "財務體質堅實", "符合 策略2", "核心標準", "優質企業")
+
+
+@pytest.mark.parametrize("a,c", [("P", "P"), ("P", "N"), ("N", "P")])
+@pytest.mark.parametrize("name,extra,cause", _UNKNOWN, ids=[u[0] for u in _UNKNOWN])
+def test_b_unknown_never_uses_high_score_headline_or_cashflow_affirmation(cand, monkeypatch, a, c, name, extra, cause):
+    """D1 SHOULD-5（AI2 裁 ii）：旗標開且 B 未知 → 不論是否被 cap，headline／comment 不得有高分模板與現金流肯定句；等級／分數不變。"""
+    on, off = _both(_fd(a, c, extra), monkeypatch)
+    for w in _HIGH_SCORE_WORDS:
+        assert w not in on["headline"] and w not in on["comment"], (a, c, name, w)
+    assert _RANK[on["grade"]] <= _RANK[off["grade"]]
+    assert on["headline"] == F.B_UNKNOWN_HEADLINE.get(on["grade"], on["headline"])
+    assert "100-100-10" in on["unevaluated_items"] or "100-100-10" in on["fail_items"]
+
+
+def test_uncapped_a_plus_keeps_grade_score_but_neutral_text(cand, monkeypatch):
+    """A+/89 照舊（cap 規則不動），但文字不再是『印鈔機／最愛標的』；舊值（旗標關）保持原模板。"""
+    fd = _fd("P", "P", {"__drop__": ("資本支出(千)",)})                 # capex 查無 → B 未評估（required_field_missing）
+    on, off = _both(fd, monkeypatch)
+    assert (on["grade"], off["grade"]) == ("A+", "A+") and on["score_pct"] <= off["score_pct"]
+    assert "印鈔機" in off["headline"] and "印鈔機" not in on["headline"]
+    assert "現金流真實可信" in off["comment"] and "現金流真實可信" not in on["comment"]
+    assert on["headline"] == F.B_UNKNOWN_HEADLINE["A+"] and "100-100-10" in on["unevaluated_items"]
+
+
+def test_real_fail_items_are_kept_in_text_when_b_unknown(cand, monkeypatch):
+    fd = _fd("P", "P", dict(_UNKNOWN[0][1]))
+    fd["現金佔總資產(%)"] = 5.0
+    on, _ = _both(fd, monkeypatch)
+    assert "氣長" in on["comment"] and "未達標" in on["comment"]        # A/C 以外的真實風險不被吃掉

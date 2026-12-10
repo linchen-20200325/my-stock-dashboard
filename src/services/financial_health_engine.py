@@ -1309,6 +1309,7 @@ def _no_ai_overall_verdict_core(fin_data: dict, fh_result: dict) -> dict:
             "pass_count": len(pass_items), "fail_count": len(fail_items),
             "pass_items": pass_items, "fail_items": fail_items, "dna": dna,
             "evaluated_n": _evaluated_n, "required_n": _required_n,
+            **({"unevaluated_items": list(_skipped)} if FH_B_UNKNOWN_NOT_EVALUATED else {}),
         }
 
     if not valid:
@@ -1543,6 +1544,10 @@ _ADVANCED_DIAGNOSTIC_PROMPT = """\
 
 
 _GRADE_RANK = {"N/A": -1, "F": 0, "C": 1, "B+": 2, "B": 3, "A": 4, "A+": 5}
+B_UNKNOWN_HEADLINE = {                                            # 旗標開且 B 未知：各等級通用 headline（候選字樣；不含高分模板）
+    "F": "🔴 高危企業！多項生死指標亮紅燈", "C": "🟡 有明顯改善空間，需謹慎評估", "B+": "🟡 大致穩健，單點需留意",
+    "B": "🔵 財務穩定，中規中矩", "A": "🟢 已評估項目表現良好", "A+": "🟢 已評估項目表現良好",
+}
 B_UNKNOWN_CAP_NOTE = "B 未評估，總評不因缺證上調"          # 候選文案常數（⛔ 不寫入輸出文字；正式 Copy 屬本人 Gate／核准字樣表）
 
 
@@ -1561,19 +1566,21 @@ def no_ai_overall_verdict(fin_data: dict, fh_result: dict) -> dict:
     r_on, r_off = _GRADE_RANK.get(str(res.get("grade")), -1), _GRADE_RANK.get(str(off.get("grade")), -1)
     s_on, s_off = res.get("score_pct"), off.get("score_pct")
     uplift = r_on > r_off or (r_on == r_off and s_on is not None and s_off is not None and s_on > s_off)
-    if not uplift:
-        return res
-    # 兩護欄同時成立：等級／分數取 min(on, off)（不升級）；總評文字、理由、項目清單一律取旗標開狀態（B 未評估，不沿用旗標關的「100-100-10 尚需改善」假負向句）。
-    # 揭露只輸出布林 `b_unknown_cap`＋原因碼（`Rule_100_100_10.B_Unknown_Cause`）；候選文案常數不寫入輸出文字（待 Copy Gate 核准字樣表）。
-    capped = dict(res)
-    capped["grade"], capped["grade_color"], capped["score_pct"] = off.get("grade"), off.get("grade_color"), off.get("score_pct")
-    capped["headline"] = off.get("headline", res.get("headline"))     # 依被 cap 後的等級（通用句，不點名項目）
-    # 理由文字：只由旗標開狀態的事實組成（達標項＋未評估項），⛔ 不沿用 on 的高分模板（「印鈔機／最愛標的」）亦不沿用 off 的負向句
+    out = dict(res)
+    if uplift:
+        # 兩護欄同時成立：等級／分數取 min(on, off)（不升級）；揭露只輸出布林 `b_unknown_cap`＋原因碼（候選文案常數不寫入輸出文字）。
+        out["grade"], out["grade_color"], out["score_pct"] = off.get("grade"), off.get("grade_color"), off.get("score_pct")
+        out["b_unknown_cap"] = True
+    # B 未知（不論是否被 cap）：⛔ 不用高分 headline（「印鈔機／最愛標的」）與現金流肯定句（「現金流真實可信…符合核心標準」）——
+    # 缺 B 卻宣稱現金流可信＝缺證正面敘述（GPT Q30）。headline 用該等級通用句；comment 只列旗標開狀態的事實（達標項＋未評估項），
+    # 亦不沿用 off 的『100-100-10 尚需改善』假負向句。等級／分數不因此改變。
+    out["headline"] = B_UNKNOWN_HEADLINE.get(str(out.get("grade")), out.get("headline"))
     _pi, _un = list(res.get("pass_items", [])), list(res.get("unevaluated_items", []) or [])
-    capped["comment"] = ((f"這一輪算得出來且達標的是：{'、'.join(_pi)}。" if _pi else "")
-                         + (f"未評估 {len(_un)} 項：{'、'.join(_un)}（缺資料不計分，等級只反映算得出來的那幾項）。" if _un else ""))
-    capped["b_unknown_cap"] = True
-    return capped
+    _fl = list(res.get("fail_items", []))
+    out["comment"] = ((f"這一輪算得出來且達標的是：{'、'.join(_pi)}。" if _pi else "")
+                      + (f"未達標：{'、'.join(_fl)}。" if _fl else "")
+                      + (f"未評估 {len(_un)} 項：{'、'.join(_un)}（缺資料不計分，等級只反映算得出來的那幾項）。" if _un else ""))
+    return out
 
 def analyze_financial_health(api_key: str, stock_id: str, fin_data: dict,
                              news_context: str = "") -> dict:
