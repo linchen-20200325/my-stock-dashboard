@@ -82,8 +82,6 @@ def row_from_assessment(a: ds.HoldingAssessment) -> dict:
         # AUD-C3（非顯示欄）：`建議動作` 走到的分支代碼（`ds.ACTION_*`，與上一欄同一份
         # 優先序）。推播 digest 的「加碼」段以此判定，不比對中文字串、不另判一次。
         "_action": ds.action_branch(a),
-        # Q27（非顯示欄）：235 加碼燈亮、但因健檢 B 因 rf 缺證未評而**擋下加碼**（揭露用；CUT／停利不受影響）。
-        "_add_withheld_rf": ds.add_withheld_by_rf(a),
         # 展開明細（UI 下鑽用；不進主表）
         "_detail": {
             "健檢A": a.health_a.msg, "健檢B": a.health_b.msg,
@@ -102,6 +100,9 @@ def row_from_assessment(a: ds.HoldingAssessment) -> dict:
         # 逐盞燈的判定 + 四態(ETF 8 盞)。上面三個鍵是「只有缺的才有」,本鍵是**全部都有**。
         "_lights": ds.light_cells(a),
     }
+    if ds.add_withheld_by_rf(a):
+        # Q27（非顯示欄；只有「235 加碼燈亮但因健檢 B 因 rf 缺證未評而擋下加碼」才有這一鍵，其餘列逐鍵不變）。
+        _row["_add_withheld_rf"] = True
     if a.invalid_keys:
         # 批 Z50：有燈因資料異常不判定 → 標記（只有異常才有這一鍵，正常列逐鍵不變）。
         _row[SS.KEY_INVALID_LIGHTS] = tuple(a.invalid_keys)

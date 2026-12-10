@@ -208,13 +208,13 @@ RF_NOT_LIVE_REVERT_PAIRS = {'shared/station_specs.py': (('MISS_NO_VARIATION = "n
                                                'from shared import price_asof_label as PAL\n'
                                                'from shared.dated_value import coerce_plain_date as '
                                                '_coerce_plain_date\n'),
-                                              ('        "_action": ds.action_branch(a),\n'
-                                               '        # Q27（非顯示欄）：235 加碼燈亮、但因健檢 B 因 rf '
-                                               '缺證未評而**擋下加碼**（揭露用；CUT／停利不受影響）。\n'
-                                               '        "_add_withheld_rf": ds.add_withheld_by_rf(a),\n'
-                                               '        # 展開明細（UI 下鑽用；不進主表）\n',
-                                               '        "_action": ds.action_branch(a),\n'
-                                               '        # 展開明細（UI 下鑽用；不進主表）\n'),
+                                              ('    }\n'
+                                               '    if ds.add_withheld_by_rf(a):\n'
+                                               '        # Q27（非顯示欄；只有「235 加碼燈亮但因健檢 B 因 rf '
+                                               '缺證未評而擋下加碼」才有這一鍵，其餘列逐鍵不變）。\n'
+                                               '        _row["_add_withheld_rf"] = True\n'
+                                               '    if a.invalid_keys:\n',
+                                               '    }\n    if a.invalid_keys:\n'),
                                               ('                    peer_ranks=m.get("peer_ranks"),\n'
                                                '                    '
                                                'rf_is_default=bool(m.get("sharpe_rf_is_default", False)),\n'

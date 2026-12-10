@@ -293,6 +293,7 @@ def test_digest_lists_unrated_held_rows_and_never_all_clear():
 def test_digest_add_withheld_key_only_when_applicable():
     d = svc.build_station_digest(_rows_unproven(sharpe=1.1), vix=18)
     rows = _rows_unproven(sharpe=1.1)
+    assert "_add_withheld_rf" not in rows[0]                  # 235 未亮 → 無此鍵（逐鍵不變）
     rows[0]["_add_withheld_rf"] = True                       # 模擬 235 亮
     d2 = svc.build_station_digest(rows, vix=18)
     assert d2["add_withheld_rf"] == ["0056"]
@@ -342,3 +343,29 @@ def test_mutation_digest_only_not_live_would_miss_unproven():
                  svc.__file__, "exec"), ns)
     d = ns["build_station_digest"](_rows_unproven(sharpe=1.1), vix=18)
     assert "rf_not_live" not in d            # 突變下揭露消失 → 真碼的 test_digest_lists_unrated… 會紅
+
+
+# ── 真實管線（assess_holding → row）：235 亮 ────────────────────────────────
+def _real(rf_unproven=None, a_ret=18.0, a_yld=5.0):
+    from tests import test_station_light_cells as L
+    return L._assess(vix=27.0, premium_pct=3.0, sharpe=1.4, total_return_1y_pct=a_ret,
+                     annual_yield_pct=a_yld, inception_years=9.0, ann_return_3y_pct=8.5,
+                     cum_return_3y_pct=30.0, peer_ranks={3: 0.1, 6: 0.2, 12: 0.3},
+                     rf_unproven=rf_unproven)
+
+
+def test_real_pipeline_unproven_rf_withholds_add_and_marks_row():
+    a = _real(RFP.R_CURRENCY_MISMATCH)
+    assert a.light.light in (T.LIGHT_1, T.LIGHT_2, T.LIGHT_3)
+    row = svc.row_from_assessment(a)
+    assert row["_add_withheld_rf"] is True and row["_action"] not in (ds.ACTION_ADD, ds.ACTION_PAUSE_ADD)
+
+
+def test_real_pipeline_proven_rf_keeps_add_and_no_extra_key():
+    row = svc.row_from_assessment(_real(None))
+    assert "_add_withheld_rf" not in row and row["_action"] in (ds.ACTION_ADD, ds.ACTION_PAUSE_ADD)
+
+
+def test_real_pipeline_a_red_with_unproven_rf_is_cut_without_withheld_note():
+    row = svc.row_from_assessment(_real(RFP.R_CURRENCY_MISMATCH, a_ret=1.0, a_yld=8.0))
+    assert row["_action"] == ds.ACTION_CUT and "_add_withheld_rf" not in row
