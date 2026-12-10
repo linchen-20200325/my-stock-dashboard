@@ -12207,7 +12207,7 @@ AI2 現在沿既有文件整理批次，讓原單一 writer 在各案既有權�
 
 - **客戶本人裁示（逐字，自 c7579959506 摘錄，未改一字）**：「另外舊UI,已經停用了，只參考抓資料以及NAS中繼站的方式，規則spec都不需要參考」
 - **範圍**：舊 UI（`src/ui/tabs|etf|pages|render`）僅作抓資料與 NAS 中繼站方式的唯讀技術參考；其規則、規格、頁面、功能、互動、文案與測試鎖定語意不再是設計或施工依據。
-- **取代關係（有限）**：PROJECT_RULES 檔首索引舊 UI 前置段、第 19.6 節、第 742 行市場主軸句之參考語、DoR 對治理檔之引用、角色表 UI 列，以及 `docs/governance/OLD_UI_FIRST_ADAPTATION_GATE_2026-11-08.md` §1～§2／§4 之舊頁面對照部分與 `.claude/agents/stock-ui-ux.md` 之舊 UI 對照字樣已原位取代；R7 與 Active Contract 仍為現行權威；獨立成立之金融／安全契約與有現行消費者之共用函式依現行權威核驗、不撤銷；第 13 節 D2／第 16.5 節凍結刪除鏈、DEC-019／DEC-020 原文與其他 Gate 不變。
+- **取代關係（有限）**：PROJECT_RULES 檔首索引舊 UI 前置段、第 19.6 節、市場主軸第 5 點之參考語、DoR 對治理檔之引用、角色表 UI 列，以及 `docs/governance/OLD_UI_FIRST_ADAPTATION_GATE_2026-11-08.md` §1～§2／§4 之舊頁面對照部分與 `.claude/agents/stock-ui-ux.md` 之舊 UI 對照字樣已原位取代；R7 與 Active Contract 仍為現行權威；獨立成立之金融／安全契約與有現行消費者之共用函式依現行權威核驗、不撤銷；第 13 節 D2／第 16.5 節凍結刪除鏈、DEC-019／DEC-020 原文與其他 Gate 不變。
 - **決策者**：客戶（經 AI2 會話轉錄於 c7579959506）。｜**日期**：2026-12-10｜**狀態**：裁示已登錄；範圍以 PROJECT_RULES 第 19.6 節及上列治理檔 §1 為準。
 
 #### 範圍外／NOT VERIFIED
