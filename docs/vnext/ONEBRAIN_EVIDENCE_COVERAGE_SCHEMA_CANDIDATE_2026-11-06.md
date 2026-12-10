@@ -105,3 +105,20 @@ Digest 內容變更→`digest_identity` 變→continuation 追溯與 sidecar 綁
 ### 8.7 其他現況
 
 R／O／E：sidecar scope（R／O／E／UNCLASSIFIED，預設 UNCLASSIFIED；#1657 已合併〔main 6fa98b4d〕，契約仍為候選）；母集表與 evidence_id 命名＝G-5（#1663）候選。反證：sidecar `counter_evidence` 可表達，producer 僅 risk_cap。已讀／未讀：sidecar `read_state`＋`unread_reason`，`is_fully_evaluated` fail-closed。
+
+### 8.8 財報體檢 B 項八類原因碼 × 四套狀態碼（候選；#1677 main 70a36a92，旗標 `FH_B_UNKNOWN_NOT_EVALUATED` 預設 False；P1 唯讀對映，AI2 轉錄）
+
+只寫映射與例外，**不新增狀態值**（沿 8.1／8.2）。「正確性軸」指 8.2② 未通過／8.2③ 尚無法判定；B 項評等仍為「未評估 N/A」——**正確性軸≠評估結果，兩軸分報**。
+
+| # | 原因碼（`B_Unknown_Cause`） | `DataStatus`／`MissingReason`、`WITHHELD_*` | R7 L45 三分 |
+|---|---|---|---|
+| 1 | `insufficient_history` | missing／not_enough_history | 尚無法判定 |
+| 2 | `history_api_failure` | failed／fetch_failed；WITHHELD_fetch_failed | 尚無法判定 |
+| 3 | `ok_no_valid_ratio` | invalid | 正確性軸依 8.2②＝未通過；B 項評等仍未評估 N/A（兩軸分報） |
+| 4 | `required_field_missing`（含 numerator_missing／capex_missing／inventory_partial_missing） | missing／no_input | 尚無法判定 |
+| 5 | `basis_unproven` | **無狀態碼**（8.2 末句；sidecar tri-state #1657 候選）→**缺口列**，禁止借用 not_defined | 尚無法判定（無專屬狀態碼，缺口列） |
+| 6 | `invalid_denominator` | **無對應 MissingReason**（no_variation 語意不同，不標 invalid）→**缺口列** | 尚無法判定（R7 §3：零分母不顯示 0/0／0%／100%） |
+| 7 | `precision_insufficient` | DataStatus 無對應；`WITHHELD_undetermined`；不映 contract_drift | 尚無法判定；**8.2② 例外**（AI2 裁，既有規則解釋、非新語意；出處＝工作池 c7568940926 段【21:02Z P1 契約輸入收件／precision_insufficient 裁】）：依據 Q30(i)「B 證據不足＝未評估 N/A」；舊快取缺 additive `ratio_raw` 是判定精度不足、值未被證錯，映 contract_drift 會產生「未通過」而與 Q30 衝突 |
+| 8 | `status_unrecognized` | DataStatus 無對應；`WITHHELD_undetermined`（依 8.2③） | 尚無法判定 |
+
+附：真 0（值存在＝0）＝ok，與上列八碼嚴格分開。八碼不影響新鮮度軸；`freshness_axis`（#1665）另判，兩軸皆須取用。

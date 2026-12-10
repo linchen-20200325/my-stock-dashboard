@@ -94,7 +94,8 @@ def _record(name: str, status: str, *, rows=None, error=None, ms=None,
     """
     try:
         ent = _MONITOR_REGISTRY.setdefault(name, {})
-        ent.update(last_status=status, last_rows=rows, last_error=error,
+        ent.update(last_status=status, last_rows=rows,
+                   last_error=scrub_secrets(error) if isinstance(error, str) else error,   # A-6：單一寫入點洗金鑰／URL query（類別／型別不變）
                    last_has_content=has_content_,
                    last_ms=round(ms, 1) if ms is not None else None,
                    last_called_at=datetime.now(_TW_TZ).strftime('%Y-%m-%d %H:%M:%S'))
