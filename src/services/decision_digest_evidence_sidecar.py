@@ -15,9 +15,10 @@ Digest／台帳，同一身份／版本／完整性／失效聯動」；AI2 切�
 2. `EVALUATED_ITEMS` 必須有 ≥1 個不重複的非空代碼字串；另兩態必須 items 為空（互斥，否則違規）。
 3. **R/O/E 只是列舉值，本檔不附任何母集表**（母集成員屬 G-5，由 B1／P1／C1／AI2 另定）；預設 `UNCLASSIFIED`
    （＝未分類，不是 Optional）。
-4. `data_version`／`unread_reason`：`None`＝未知／已讀；空字串不合法（不得用 "" 冒充有值）。
+4. `data_version=None`＝**版本未知（缺口，使 `is_fully_evaluated` 為 False）**；`unread_reason=None`＝**已讀（無未讀原因）**，
+   有值才表示「未讀」及其原因；兩者空字串皆不合法（不得用 "" 冒充有值）。
 5. **完整性判定 `is_fully_evaluated` fail-closed**：任一筆有 NOT_EVALUATED、UNCLASSIFIED、未讀原因、
-   缺資料版本，或側車本身不合法 → False。它只回答「有沒有未評估／未讀的東西」，**不是**信心、也**不是**「可以放心」。
+   缺資料版本（含 EXCLUDED 項：其 data_version 語意待接線批定義、凍結前送 GPT，現況一律要求有版本），或側車本身不合法 → False。它只回答「有沒有未評估／未讀的東西」，**不是**信心、也**不是**「可以放心」。
 6. 不得含 confidence／score／safe／neutral 語意或欄位。
 """
 from __future__ import annotations
