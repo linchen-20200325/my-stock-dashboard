@@ -49,6 +49,17 @@ def _df(*rows):
     return pd.DataFrame(list(rows))
 
 
+def _df_obj(*rows):
+    """僅供超大整數參數（10**400）：pandas ≤3.0.x 對預設 dtype 建構會在進 src 前就
+    `OverflowError: int too large to convert to float`（3.1 起保留 object）；以 dtype=object 建構，
+    使 validator 路徑的測試與 pandas 版本無關。⛔ 不取代 `_df`、不改任何斷言。"""
+    return pd.DataFrame(list(rows), dtype=object)
+
+
+def _is_huge_int(v) -> bool:
+    return isinstance(v, int) and not isinstance(v, bool) and abs(v) > 2 ** 63
+
+
 class _Fake:
     """假 finmind_get：記錄呼叫，回傳指定 df，可選擇往 failed 追加或丟例外。"""
 
@@ -279,8 +290,35 @@ class TestInvalidData:
     def test_bad_values_never_become_zero(self, monkeypatch, field, col, bad, kind):
         row = _row()
         row[col] = bad
-        r = _run(monkeypatch, _Fake(_df(row)))
+        r = _run(monkeypatch, _Fake(_df_obj(row) if _is_huge_int(bad) else _df(row)))
         _assert_invalid(r, mod.reason_value(field, kind))
+
+    @pytest.mark.parametrize("strict", [False, True])
+    @pytest.mark.parametrize("col", ["open", "max", "min", "close", "Trading_Volume"])
+    def test_huge_int_in_api_json_never_becomes_zero_whole_chain(self, monkeypatch, col, strict):
+        """版本無關的整條鏈（真 `finmind_get`＋假 HTTP）：JSON 內超大整數 → pandas ≤3.0.x 建 DataFrame 時
+        OverflowError（歸 fetch_failed）、3.1+ 進 validator（歸 invalid_data）；兩者皆須 Fail Loud：
+        rows 空、無 0.0、不 raise。"""
+        import json
+        import requests
+        row = _row()
+        row[col] = 10 ** 400
+        body = json.loads(json.dumps({"status": 200, "data": [row]}))
+
+        class _Resp:
+            status_code = 200
+            text = ""
+
+            def json(self):
+                return body
+
+        monkeypatch.setattr(requests, "get", lambda *a, **k: _Resp())
+        monkeypatch.setattr(requests.sessions.Session, "request", lambda *a, **k: _Resp())
+        monkeypatch.setattr("src.data.core.finmind_client.time.sleep", lambda *_: None)
+        r = fetch_stock_latest_ohlcv("0050", today=TODAY, now=NOW, strict=strict)
+        assert r.state in (STATE_FETCH_FAILED, STATE_INVALID_DATA), r.state
+        assert r.rows == () and r.latest is None
+        assert 0.0 not in [getattr(x, "close", None) for x in r.rows]
 
     def test_missing_value_in_object_column_mixed(self, monkeypatch):
         d = _df(_row("2026-11-24"), _row("2026-11-25"))
