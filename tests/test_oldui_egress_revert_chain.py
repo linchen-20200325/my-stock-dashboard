@@ -207,33 +207,47 @@ S._render_elimination_detail(rows, {{}}, summarize_candidates(rows, []), gemini_
 """
 
 
-def _run(script, click_keys):
+def _run(script):
+    """真渲染（不點擊：disabled 按鈕 `click()` 在新版 streamlit 會拋 AppTestError）；LLM 替身一呼叫即計數＋AssertionError。"""
     from streamlit.testing.v1 import AppTest
     at = AppTest.from_string(script.format(repo=str(REPO), sid=SENT_ID, nm=SENT_NAME), default_timeout=60)
     at.run()
     assert not at.exception, at.exception
-    for key in click_keys:  # 模擬舊按鈕被觸發（disabled 按鈕不會送出；即使送出也不得外送）
-        for b in at.button:
-            if b.key == key:
-                b.click()
-        at.run()
-        assert not at.exception, at.exception
     return at
 
 
+def _no_click_path(rel: str) -> None:
+    """「點擊也不外送」靜態證明：st.button 皆 disabled=True 且無 on_click／回呼；不存在外送／新聞抓取呼叫。"""
+    tree = ast.parse((REPO / rel).read_text(encoding="utf-8"))
+    buttons = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
+               and n.func.attr == "button"]
+    assert buttons, rel
+    for call in buttons:
+        kw = {k.arg: k.value for k in call.keywords}
+        assert "on_click" not in kw, rel
+        assert isinstance(kw.get("disabled"), ast.Constant) and kw["disabled"].value is True, rel
+    assert _egress_refs((REPO / rel).read_text(encoding="utf-8")) == [], rel
+    live = [f for f in ast.walk(tree) if isinstance(f, ast.FunctionDef) and f.name != "_build_portfolio_prompt"]  # 該 helper 保留但無 caller
+    names = {n.func.id if isinstance(n.func, ast.Name) else n.func.attr
+             for f in live for n in ast.walk(f) if isinstance(n, ast.Call) and isinstance(n.func, (ast.Name, ast.Attribute))}
+    assert not names & {"_fetch_stock_news", "fetch_stock_news", "_fetch_news_for", "fetch_news_fn", "build_prompt_fn"}, rel
+
+
 def test_ai_portfolio_buttons_kept_disabled_and_zero_egress():
-    at = _run(_AI_APP, ("t3_ai_gen", "t3_ai_regen"))
+    at = _run(_AI_APP)
     keys = {b.key: b for b in at.button}
     assert set(keys) == {"t3_ai_gen", "t3_ai_regen"}
     assert all(b.disabled for b in keys.values())
     assert "_egress_calls" not in at.session_state
     assert "▲ 點擊上方按鈕" not in "".join(c.value for c in at.caption)  # 誘導句不渲染
+    _no_click_path(AIPORT)
 
 
 def test_summary_scan_button_kept_disabled_and_zero_egress():
-    at = _run(_SUM_APP, ("_grp_scan_news",))
+    at = _run(_SUM_APP)
     keys = {b.key: b for b in at.button}
     assert set(keys) == {"_grp_scan_news"} and keys["_grp_scan_news"].disabled
     assert "_egress_calls" not in at.session_state
     assert "按左鈕加入" not in "".join(c.value for c in at.caption)
     assert "_grp_news_sent" not in at.session_state  # 無任何寫入者
+    _no_click_path(SUMMARY)
