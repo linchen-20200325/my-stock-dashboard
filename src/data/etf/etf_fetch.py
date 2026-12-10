@@ -506,13 +506,17 @@ def fetch_sitca_expense_ratio(ticker: str, *, attempts: int = 1):
     float | None  比例形式（0.0036 = 0.36%）；找不到 ticker 或抓取失敗回 None。
     """
     from src.data.proxy import fetch_url as _fu_sit
+    import io as _io_sit
     import pandas as _pd_sit, re as _re_sit
     from shared.etf_codes import bare_etf_code as _bare
     _t = _bare(ticker)
-    # 主動式 ETF 後綴字母（00982A、00980A、00406A）→ SITCA 表格僅收純數字代號，先剝
-    _t_num = _re_sit.sub(r'[A-Za-z]+$', '', _t)
-    if not _t_num or not _t_num.isdigit():
-        return None  # SITCA 只收純台股 ETF 數字代號（0050、00878、剝 'A' 後的 00982）
+    # 代號形態：純數字（0050、00878）或「數字＋字母後綴」（主動式 00982A、00980A）。其他形態 → 不查。
+    # ⚠️ 不再剝字母後綴去比對純數字列：00982A 與 00982 是不同商品，剝後比對會取到別檔費用率（錯值）。
+    #    帶後綴者只接受表內**完全相同**的代號字串；表內沒有該列 → None（缺值照實，§1 Fail Loud）。
+    if not _re_sit.fullmatch(r'\d+[A-Za-z]*', _t or ''):
+        return None
+    _t_suffixed = not _t.isdigit()
+    _t_up = _t.upper()
     try:
         r = _fu_sit(
             'https://www.sitca.org.tw/ROC/Industry/IN2211.aspx?pid=IN2222_01',
@@ -522,9 +526,9 @@ def fetch_sitca_expense_ratio(ticker: str, *, attempts: int = 1):
             return None
         r.encoding = 'utf-8'
         # ASP.NET 頁面通常一張總費用率表；多表都試找含「代號」+「費用率」欄位的那張
-        tables = _pd_sit.read_html(r.text)
+        tables = _pd_sit.read_html(_io_sit.StringIO(r.text))   # pandas 3：字串字面 HTML 一律當路徑 → 必須包 StringIO
         # ticker 標準化：去掉 leading 0（治 pandas 把 "0050" parse 成 int 50 的場景）
-        _tn = _t_num.lstrip('0') or '0'
+        _tn = _t.lstrip('0') or '0'
         for tbl in tables:
             # 注意：column 可能是 MultiIndex tuple，比對用 str(c)，但取值用原物件 c
             code_col = next((c for c in tbl.columns
@@ -533,9 +537,16 @@ def fetch_sitca_expense_ratio(ticker: str, *, attempts: int = 1):
                              if '費用率' in str(c) or '費用比率' in str(c)), None)
             if code_col is None or rate_col is None:
                 continue
-            # 雙向 leading-zero 容忍：cell 也 strip leading 0 後比對
-            _digits = tbl[code_col].astype(str).str.replace(r'\D', '', regex=True)
-            row = tbl[_digits.where(_digits != '', '0').str.lstrip('0').replace('', '0') == _tn]
+            _cells = tbl[code_col].astype(str).str.strip().str.upper()
+            if _t_suffixed:
+                # 帶字母後綴：只認完全相同的代號字串（不做任何剝字母／去 0）
+                row = tbl[_cells == _t_up]
+            else:
+                # 純數字：cell 必須「整格都是數字」（排除 00982A 之類帶字母的另一檔），
+                # 雙向 leading-zero 容忍：cell 也 strip leading 0 後比對
+                _is_num = _cells.str.fullmatch(r'\d+')
+                _norm = _cells.str.lstrip('0').replace('', '0')
+                row = tbl[_is_num & (_norm == _tn)]
             if row.empty:
                 continue
             raw = str(row[rate_col].iloc[0])
@@ -797,6 +808,12 @@ def _fetch_yuanta_active_etf_meta(ticker: str) -> dict | None:
     _code = _bare(ticker)
     if not _code or not is_active_etf(ticker):
         return None
+    # 行程內斷路器：端點確定性失效（改版 404 等）時，同一 run 內連續 2 檔「3 個 URL 全敗」→ 後續檔略過
+    #（不再每檔 ×3 URL ×重試 重複打；TTL 後自動半開，端點恢復即回到原行為；不刪 fallback）
+    from src.data.proxy.endpoint_breaker import BREAKER as _BRK_Y
+    _BRK_KEY_Y = 'yuantaetfs.com'
+    if _BRK_Y.is_open(_BRK_KEY_Y):
+        return None
     _urls = [
         f'https://www.yuantaetfs.com/product/detail/{_code}/profile',
         f'https://www.yuantaetfs.com/product/detail/{_code}',
@@ -806,7 +823,7 @@ def _fetch_yuanta_active_etf_meta(ticker: str) -> dict | None:
         _txt = None
         try:
             from src.data.proxy import fetch_url as _fu_y
-            _r = _fu_y(_url, timeout=12, attempts=2)
+            _r = _fu_y(_url, timeout=12, attempts=1)   # 404／改版是確定性失敗，重試只是多打
             if _r is not None and _r.status_code == 200 and len(_r.text or '') > 500:
                 _r.encoding = 'utf-8'
                 _txt = _r.text
@@ -857,7 +874,10 @@ def _fetch_yuanta_active_etf_meta(ticker: str) -> dict | None:
                   f'nav={_out.get("nav_latest")}')
             # S-PROV-1 P0 v18.434:dict 已有 'source':'yuanta-official',補 fetched_at(§2.2)
             _out.setdefault('fetched_at', pd.Timestamp.now('UTC').isoformat())
+            _BRK_Y.record_success(_BRK_KEY_Y)
             return _out
+    if _BRK_Y.record_failure(_BRK_KEY_Y, f'{_code}: 3 URL 皆無可解析回應'):
+        print('[Yuanta] ⚠️ 連續 2 檔 3 個 URL 皆失敗 → 本 run 暫停元大官網備援（端點疑似改版／失效；TTL 後自動重試）')
     return None
 
 
