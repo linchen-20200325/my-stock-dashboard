@@ -277,6 +277,7 @@ TARGET_MODULES = frozenset({
     "src.services.decision_digest_assembly",
     "src.services.decision_digest_summary",
     "src.services.decision_digest_continuation",
+    "src.services.decision_digest_station_stamp",   # AB1B 候選 B：L3 純函式、零 production caller
     "shared.decision_digest_coverage",
     "shared.decision_digest_grounding",
     "shared.decision_digest_validator",

@@ -310,3 +310,18 @@ def test_mutation_bool_flag_loosened():
     r = row("0050", as_of=D3)
     r["ffilled_last"] = 0                                        # 型別不是 bool：正式版→缺；突變體當 False 用 price_as_of
     assert m.station_stamp_from_rows([r]).stamp is not None and station_stamp_from_rows([r]).stamp is None
+
+
+def test_only_conservative_as_of_imported_from_assembly():
+    """_DEFINERS（test_onebrain_q7_stamps）對本檔的放寬只為 `conservative_as_of`：
+    本檔自 decision_digest_assembly 只可 import 這一個名字、自 builder 只可 import SourceStamp。"""
+    tree = ast.parse((pathlib.Path(__file__).resolve().parent.parent
+                      / "src/services/decision_digest_station_stamp.py").read_text(encoding="utf-8"))
+    got: dict[str, set[str]] = {}
+    for n in ast.walk(tree):
+        if isinstance(n, ast.ImportFrom) and n.module and "decision_digest" in n.module:
+            got.setdefault(n.module, set()).update(a.name for a in n.names)
+        elif isinstance(n, ast.Import):
+            assert not any("decision_digest" in a.name for a in n.names), "不得 bare import 家族模組"
+    assert got == {"src.services.decision_digest_assembly": {"conservative_as_of"},
+                   "src.services.decision_digest_builder": {"SourceStamp"}}, got
