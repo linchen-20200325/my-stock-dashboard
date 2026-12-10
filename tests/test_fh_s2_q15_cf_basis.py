@@ -89,6 +89,52 @@ def test_unproven_basis_never_swaps_via_assess_stock(unproven):
     assert v["grade"] == "N/A" and "換出" not in sa.swap_action
 
 
+# ── Q17 補件（AI2 c7579908438）：N/A 揭露文案、live consumer 正負控 ─────────────────────
+_ACTION_WORDS = ("買進", "加碼", "續抱", "換股", "換出", "賣出", "減碼", "停損")
+
+
+def _verdict(**o):
+    fd = {k: v for k, v in {**BASE, **o}.items() if v is not Ellipsis}
+    return F.no_ai_overall_verdict(fd, F.analyze_financial_health("", "9", fd))
+
+
+def test_basis_only_na_disclosure_is_accurate_and_not_an_action(unproven):
+    v = _verdict()
+    assert v["grade"] == "N/A"
+    assert "口徑未證實" in v["headline"] and "只拿到一半" not in v["headline"]
+    assert "不代表體質好或壞" in v["comment"] and "不是任何買賣" in v["comment"]
+    # 「不是任何買賣、續抱或換股的訊號」是否定句；其餘部分不得出現行動指令
+    stripped = v["comment"].replace("不是任何買賣、續抱或換股的訊號", "")
+    assert not any(w in stripped for w in _ACTION_WORDS), stripped
+    assert not any(w in v["headline"] for w in _ACTION_WORDS)
+
+
+def test_default_flag_does_not_use_basis_disclosure():
+    v = _verdict()
+    assert v["grade"] != "N/A" and "口徑未證實" not in v["headline"]
+
+
+def test_genuine_cf_missing_keeps_half_statement_headline_in_both_flag_states(monkeypatch):
+    for flag in (True, False):
+        monkeypatch.setattr(F, "FH_CF_PERIOD_BASIS_PROVEN", flag)
+        v = _verdict(**{"OCF(千)": 0})
+        assert v["grade"] == "N/A" and "只拿到一半的財報" in v["headline"]
+        assert "不代表體質好或壞" not in v["comment"]
+
+
+@pytest.mark.parametrize("flag,expect_na", [(True, False), (False, True)])
+def test_live_consumer_line_assess_stock_positive_negative_control(flag, expect_na, monkeypatch):
+    """LINE（dividend_station_service → assess_stock）：旗標 True＝現行；False＝⚪不判、無換出。"""
+    from src.compute.etf import dividend_station as D
+    monkeypatch.setattr(F, "FH_CF_PERIOD_BASIS_PROVEN", flag)
+    v = _verdict()
+    sa = D.assess_stock(ticker="2330", name="x", asset_class="stock", mj_grade=v["grade"], mj_score_pct=v["score_pct"],
+                        mj_headline=v["headline"], mj_fail_items=v["fail_items"], kd={"label": "KD"}, trend=None)
+    assert (v["grade"] == "N/A") is expect_na
+    assert (sa.swap_level == "⚪") is expect_na
+    assert "換出" not in sa.swap_action
+
+
 # ── Q17（GPT c7579101837）：N/A 不升級；旗標不接正式 caller ──────────────────────────
 _RANK = {"F": 0, "C": 1, "B": 2, "B+": 3, "A": 4, "A+": 5}
 _SCENARIOS = [{}, {"負債比率(%)": 80, "毛利率(%)": 5, "流動資產(千)": 900_000}, {"稅後淨利(千)": -100_000},

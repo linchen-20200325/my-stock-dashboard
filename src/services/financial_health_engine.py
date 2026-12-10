@@ -1208,16 +1208,22 @@ def no_ai_overall_verdict(fin_data: dict, fh_result: dict) -> dict:
     ]
     if _stmt_gaps:
         _why_gap = "；".join(_w for _, _w in _stmt_gaps)
+        # Q17 N/A 揭露：唯一缺口＝現金流期間口徑未證（旗標 False 才會發生）→ 標題不可說「只拿到一半的財報」
+        #   （財報其實是齊的）；並明示這不是體質好壞或任何買賣／換股訊號。預設（旗標 True）不會走到。
+        _only_basis = all(_n == "現金流量表" and _w.startswith("現金流期間口徑")
+                          for _n, _w in _stmt_gaps)
         _detail = ("沒有營收就算不出任何一個「率」，獲利面 5 項全部未評估。"
                    if prof.get("Data_Gap") else "")
         _detail += ("沒有資產負債表就沒有分母，償債能力／財務結構／以長支長"
                     "全部未評估。" if fstr.get("Data_Gap") else "")
         return {
             "grade": "N/A", "grade_color": TRAFFIC_NEUTRAL,
-            "headline": "⬜ 只拿到一半的財報，本輪不評等",
+            "headline": ("⬜ 現金流期間口徑未證實，本輪不評等" if _only_basis
+                         else "⬜ 只拿到一半的財報，本輪不評等"),
             "comment": (f"{_why_gap}。{_detail}"
-                        f"—— **本站不拿 0 頂替，也不會用"
-                        f"剩下半份財報發一張體質等級**。"
+                        + ("這是資料口徑尚未證實，不代表體質好或壞，也不是任何買賣、續抱或換股的訊號。"
+                           if _only_basis else
+                           "—— **本站不拿 0 頂替，也不會用剩下半份財報發一張體質等級**。")
                         + (f"這一輪仍算得出來的是：{'、'.join(pass_items)}。"
                            if pass_items else "")
                         + (f"未評估 {len(_skipped)} 項：{'、'.join(_skipped)}。"
