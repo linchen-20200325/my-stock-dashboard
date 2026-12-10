@@ -10,7 +10,7 @@
 
 ### 0.1 結論（先講）
 1. **VM 對 §1.4 所列各項不變量在本次實跑情境下全數成立**：四軸固定 ①②③④ 並列、無總分／總燈／加權鍵、狀態只見 DEC-124 五態＋`undeterminable`、None 一律顯示「⬜ 無法判定」而 0 顯示「0」、②在權利未核下恆 fail-closed。本組**未找到違反上述不變量的輸入**（輸入集合有限，不是窮舉）。
-2. **但發現數項「渲染時會誤導」的語意風險**（§1.5，皆為 FACT 值＋INFERENCE 影響）：最重的是 ③ 逐項「資料日」與逐列「來源」**不是該項自己的**（逐列 `as_of`／`source` 取自頁級 provenance；③ 的逐項資料日在 payload 層即被丟棄）；其次是 ① 的列代號為 `registry:N` 而候選名稱（`CandidateStatus.name`）在 VM 被丟棄。
+2. **但發現數項「渲染時會誤導」的語意風險**（§1.5，皆為 FACT 值＋INFERENCE 影響）：最重的曾是 ③ 逐項「資料日」與逐列「來源」**不是該項自己的**（現況已更正：D1／D2 逐列 `as_of`／`source` 只讀該列自己的欄位，缺＝「未取得」標示，payload 層已透傳；見 §1.5 D1／D2）；其次是 ① 的列代號為 `registry:N` 而候選名稱（`CandidateStatus.name`）在 VM 被丟棄。
 3. **生產路徑今日全軸無法判定**：`get_four_axis_page_vm()` 在無任何 producer 時四軸皆 `undeterminable`；全 repo 無 `src/ui2`／`app_ui2.py` 對 `four_axis_*` 的引用，也無非測試的 `segments`／`correctness_records`／`freshness_items` 呼叫端（§1.2、§1.5-D11）。故任何 render 切片**今日只能呈現「無法判定＋原因」**，這是正確行為，不是缺陷。
 4. **文案：58 原因碼＋19 標籤已與 #1418 PR 本文逐列一致（與 main 目前字串逐字相同）**；GPT c7479834491 取代 22 條原因碼＋8 條標籤（§2）；其餘 36 原因碼＋11 標籤「原稿接受」。另有 **11 類 VM 會外露但不在 58+19 內的字串／欄位**（§2.6），本稿**只列不擬**。
 5. `four_axis_vm.py` **目前確實引用** `TEXT_RISK_CAP_UNDETERMINABLE`（5 處，§2.7）；GPT c7482285495 與 O-GAP-AUDIT-b 皆稱「不可借用 Risk Cap 專用語意」，此為 **OPEN**（§3.6-Q1），本稿不裁決。
@@ -308,8 +308,8 @@ provenance gaps=[] as_of=None commit=None
 
 | # | 發現 | 類別 | 證據 |
 |---|---|---|---|
-| **D1** | **逐列 `as_of`／`source` 不是該項自己的**：`_row()` 的 `as_of` 取頁級 `provenance.as_of`（`four_axis_vm.py:327-335`）；`source` 先取列的 `source`／`source_ref`，缺則取頁級 `source`。實際值：① 全部 76 列的「來源」＝R2 清單檔路徑（那是**分母來源檔**，不是資料來源）；③ 的列「資料日」＝頁級 as_of（量測日），且頁級 as_of 未傳時顯示「⬜ 資料日未提供」——即使該項的資料日已傳入並被用來算落後。 | FACT（值）；INFERENCE（若 render 把兩欄標成「資料日」「來源」會誤導） | §1.3 末段；`_acquisition` :418；`_freshness` :491 |
-| **D2** | **③ 逐項資料日在 payload 層即丟失**：`FreshnessItemStatus` 只有 `item_id/scope/field_state/judgement/lag/lag_unit/reasons`（`four_axis_status_payload.py:96-`），無 `as_of`。VM 無從補。 | FACT | `four_axis_status_payload.py:96`；§1.3 末段 |
+| **D1** | **逐列 `as_of`／`source` 只讀該項自己的欄位（現況；原「取頁級 provenance」敘述已過期）**：`_row()`（`four_axis_vm.py:364-376`）逐列 `as_of`／`source` 只取該項 payload 的 `as_of`／`source`，缺＝「未取得」標示，**不以頁級 provenance（量測日、R2 清單路徑）頂替**；`prov` 僅為簽章相容、函式不讀。 | FACT（現碼） | §1.3 末段；`four_axis_vm.py:364-376` |
+| **D2** | **③ 逐項資料日已於 payload 層透傳（現況；原「payload 層即丟失」敘述已過期）**：`FreshnessItemStatus` 現有 `as_of`／`source` 欄位（`four_axis_status_payload.py:98-107`，預設 None）。 | FACT（現碼） | `src/compute/health/four_axis_status_payload.py:98-107` |
 | **D3** | **① 列代號是機器碼 `registry:N`，名稱被丟棄**：payload 的 `denominator_universe.candidates[i].name`（例：`registry:0`＝「美國核心 CPI 年增率」）與 `exclusions`、母集 `totals` 都**不進 VM**（`four_axis_vm.py` 全檔無 `universe`）。`expected_count_status='no_reliable_field'` 也不進 VM。 | FACT | `grep universe four_axis_vm.py` 無命中；S1 附註 |
 | **D4** | **三處「未審字串」直接外露**（§2.6）：`lag_unit` 原碼（`weekday`／`trading_day`）接在落後數後（`1 weekday`，:479-481）；② 明細格 `missing_fields` 的 label 是**程式碼字面 `"missing_fields"`**、值是以逗號串接的欄位原名（`as_of,unit,currency,rights_status`）或 `-`（:450-451）；列代號含 ④ 的 `evidence_read_status` 等 4 個未涵蓋子項英文碼與四段名 `market/risk_cap/holdings/actions`。 | FACT | S1／S4；`four_axis_vm.py:450,479-481` |
 | **D5** | **未知原因碼原樣外露**：`ReasonVM.text=None`＋`code` 為上游任意字串（S5d：`withheld_reason="bogus"` → `ReasonVM(code='bogus', text=None)` 進入列 `reasons`）。VM 註解要求呈現層「只顯示碼、⛔ 自編說明」，但「顯示上游任意碼本身」是否可接受＝OPEN。 | FACT／OPEN | `_reason_vm` :308-310；S5d |
@@ -632,7 +632,7 @@ provenance gaps=[] as_of=None commit=None
 
   - 真 0 顯示「0」、未知顯示「⬜ 無法判定」；**VM 沒有任何比率欄**，0／未知時「不顯比率」目前成立（FACT）。
   - 生產入口（無 producer）：分母 `expected_count` 恆 None（`expected_count_status='no_reliable_field'`，`four_axis_denominator_universe.py` 檔頭「expected_count 不編造」）；已取得數固定傳 `None`（`src/services/four_axis_data_health_service.py:212-214` 註解「目前無可靠來源 → None（不補 0）」）→ ① 今日**不可能出現任何數值**，皆「⬜ 無法判定」。
-- **缺口（與 GPT 假設的差異）**：① 第一層 headline 現為「缺漏數：…」（`src/services/ui2/four_axis_vm.py:426` `_headline([missing])`），**不是**「已取得項目數」；`acquired_count` 的標籤現為原稿「已取得」（L6，GPT 未取代）。GPT 候選「已取得項目數」＝新詞，不在 58＋19 內；若第一層要以它為主，需改 VM headline 組成（VM 變更、非 render-only）。
+- **缺口（與 GPT 假設的差異）**：① 第一層 headline 現為「缺漏數：…」（`src/services/ui2/four_axis_vm.py:467` `_headline([missing])`），**不是**「已取得項目數」；`acquired_count` 的標籤現為原稿「已取得」（L6，GPT 未取代）。GPT 候選「已取得項目數」＝新詞，不在 58＋19 內；若第一層要以它為主，需改 VM headline 組成（VM 變更、非 render-only）。
 - 另 D7 仍成立：② ③ 共用 `complete_count`／`incomplete_count` 鍵（§1.5-D7）；GPT 讀法＝按實際意義分列。
 
 ### 4.8 Q9／Q10／Q11：機器語意 FACT 與候選詞適用性

@@ -139,6 +139,15 @@ class TickerVerdict:
     exit_headline: str = ""
     skipped_reason: str | None = None
     """非 None 代表**沒能評估**（K 線不足 / 停牌 / 抓不到）。"""
+    tech_unevaluated: tuple[str, ...] = ()
+    """技術面子規則中**資料量不足而未評估**者（ma60／ma240／weekly_macd…）。非空＝「未觸發」不代表這些規則評完沒事。"""
+    tech_failed: bool = False
+    """`compute_tech_bearish` 內部例外被吞（回 partial）＝技術面**未評估**，不是「已評、無觸發」。"""
+
+    @property
+    def fully_evaluated(self) -> bool:
+        """已評估、技術面沒失敗、且所有技術子規則都有足夠資料。⛔ False 時「無觸發」不得標示為安全。"""
+        return self.evaluated and not self.tech_failed and not self.tech_unevaluated
 
     @property
     def fired(self) -> bool:
@@ -254,9 +263,14 @@ def evaluate_ticker(
 
     # ── 規則 2：技術面轉空（函式自帶複合門檻）────────────────
     _tech: dict | None = None
+    _tech_unevaluated: tuple[str, ...] = ()
+    _tech_failed = False
     try:
         from src.compute.scoring.exit_signals import compute_tech_bearish
         _tech = compute_tech_bearish(_d)
+        _tech_failed = bool(_tech.get("failed"))
+        _ev = _tech.get("evaluable") or {}
+        _tech_unevaluated = tuple(k for k in ("ma5", "ma20", "ma60", "ma240", "weekly_macd") if _ev.get(k) is False)
         if _tech.get("bearish"):
             _triggers.append(TRIGGER_TECH_BEARISH)
             _rs = "、".join(_tech.get("reasons", [])[:3]) or "多項技術警示"
@@ -268,7 +282,8 @@ def evaluate_ticker(
     # ── 規則 3：三維出場（可用時才算）─────────────────────
     # §1：把「實際評估了幾維」誠實回報。籌碼需 外資/投信 欄、新聞需 Gemini，
     # v1 兩者常缺 —— 缺了就是缺了，不可讓 score 看起來像評過三維。
-    _dims = sum((_tech is not None, bool(chip_signal), news is not None))
+    # 技術面內部例外被吞（failed）＝未評估，不計入已評估維度（不再把 partial 結果當「已評、無觸發」）。
+    _dims = sum((_tech is not None and not _tech_failed, bool(chip_signal), news is not None))
     _score: int | None = None
     _headline = ""
     if _dims > 0:
@@ -290,6 +305,7 @@ def evaluate_ticker(
         triggers=tuple(_triggers), reasons=tuple(_reasons),
         data_date=_date, close=_close,
         evaluated_dims=_dims, exit_score=_score, exit_headline=_headline,
+        tech_unevaluated=_tech_unevaluated, tech_failed=_tech_failed,
     )
 
 
