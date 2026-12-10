@@ -6,6 +6,7 @@
 > 不造第二判定；與首個大盤 Lens 可執行接線方案同時收斂；已授權範圍可做隔離驗證）。
 > **保留 Gate（本文件一個都不解除）**：正式接線、Copy、Stage F／production caller、M6、I1144、Stage G（OneBrain 槽）。
 > **驗證狀態**：本文件與 `src/services/ui2/market_lens.py` 的結論為**作者自跑，未經第二組驗證**（CLAUDE.md §-2 規則 6）。
+> **證據契約指標**：OneBrain 證據契約（狀態碼、版本、四時間、有效期限、失效連動）唯一正文＝`docs/vnext/ONEBRAIN_EVIDENCE_COVERAGE_SCHEMA_CANDIDATE_2026-11-06.md`；本檔只留 Topic Lens 候選，不複寫該契約。
 
 ---
 
