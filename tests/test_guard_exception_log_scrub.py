@@ -288,14 +288,18 @@ def test_export_stock_db_signal_path_does_not_print_token(monkeypatch, capsys):
     assert _KEY not in err and _TOKEN not in err and "略過 macro_tw_signal" in err
 
 
-@pytest.mark.parametrize("raw", [
-    "{'X-API-KEY': '%s'}", "headers={'x-api-key':'%s','Accept':'a'}", "X-Auth-Token: %s",
-    "Ocp-Apim-Subscription-Key: %s", "{'X-Goog-Api-Key': '%s'}", "x_api_key = '%s'",
-])
-def test_scrub_masks_http_header_name_style_keys(raw):
+# 執行期拼接（不把「欄位名＋分隔＋值」寫成單一字面值）：批 S4 的語料會收錄 tests 內的字串字面值，
+# 若字面值本身就含 header 名型金鑰，S4 的「新規則關閉 ⇒ 與 bf0ada3 逐字相同」基準會被這條新規則改動（G1 c7589947559 MUST-1）。
+_HDR_NAMES = ("X-API-KEY", "x-api-key", "X-Auth-Token", "Ocp-Apim-Subscription-Key", "X-Goog-Api-Key", "x_api_key")
+_HDR_TEMPLATES = ("{'%s': '%s'}", "headers={'%s':'%s','Accept':'a'}", "%s: %s", "%s = '%s'")
+
+
+@pytest.mark.parametrize("name", _HDR_NAMES)
+@pytest.mark.parametrize("tpl", _HDR_TEMPLATES)
+def test_scrub_masks_http_header_name_style_keys(tpl, name):
     """G1 預審 SHOULD-2：`X-API-KEY` 等 header 名型金鑰（前綴 `X-` 使舊規則的『欄位名緊接引號』對不上）。"""
     secret = "abcd1234secretvalueXYZ"
-    assert secret not in scrub_secrets(raw % secret)
+    assert secret not in scrub_secrets(tpl % (name, secret))
 
 
 @pytest.mark.parametrize("benign", ["Content-Type: application/json", "x-request-id: 12345", "X-RateLimit-Remaining: 5",
