@@ -422,6 +422,14 @@ _ISOLATION_BANNED_V1 = ("gspread", "gsheet", "worksheet", "append_row", "update_
 #: 其「不就地修改輸入」由 tests/test_ui2_adhoc_isolation_guards.py 的行為守衛覆蓋）；apply_ 只配 risk_cap／strategy／ranking；不加 watch 類詞。
 _ISOLATION_EXTRA_WRITE_VERBS = ("insert", "upsert", "create", "delete", "replace", "persist", "store", "commit", "sync",
                                 "submit", "patch", "merge", "drop", "push")
+_ISOLATION_COLLECTION_VERBS = ("add", "append", "remove")
+_ISOLATION_HOLDINGS_EXTRA_VERBS = ("clear", "assign", "upload", "post", "send")
+_ISOLATION_SHEET_EXTRA_VERBS = ("add", "append", "remove", "clear", "upload", "set")
+_ISOLATION_PORTFOLIO_EXTRA_VERBS = ("create", "rename", "add", "append", "update", "write", "remove", "clear", "upload", "set")
+#: 易與良性英文字撞「前綴子字串」的動詞（dispatch_／restore_／async_／recreate_／backdrop_／repost_／resend_／reassign_／reupload_）：
+#: 這些詞改成**左邊界**比對（識別字開頭或 `_` 之後）；其餘詞維持原本的子字串比對（不放寬）。
+#: ⛔ 這不是豁免清單：`_sync_holdings`、`do_create_holdings`、`self.push_ranking` 這類以 `_`／`.` 分隔者照樣抓（見 guards 檔）。
+_ISOLATION_BOUNDARY_VERBS = frozenset({"patch", "store", "sync", "create", "drop", "push", "post", "send", "assign", "upload"})
 _ISOLATION_BANNED_WRITE_SURFACE = tuple(
     [f"{v}_{n}" for n in ("holding", "holdings") for v in ("add", "append", "save", "write", "set", "update", "remove")]
     + ["add_to_holdings", "candidate_pool", "write_sheet", "save_sheet", "update_sheet"]
@@ -430,6 +438,12 @@ _ISOLATION_BANNED_WRITE_SURFACE = tuple(
     # AI2 裁示（#1623）：不收 `put_`（子字串比對會誤殺 `input_holdings`／`output_holdings` 這類良性唯讀命名，repo 無 put_* 寫入函式）；保留 `sync_`（`async_*` 誤殺機率低，命中時改名，不得加豁免）。
     + [f"{v}_{n}" for n in ("holding", "holdings", "strategy", "risk_cap", "ranking") for v in _ISOLATION_EXTRA_WRITE_VERBS]
     + ["create_sheet", "rename_sheet", "delete_sheet", "insert_sheet", "save_portfolio", "delete_portfolio"]
+    # O1 追補（#1623 SHOULD；AI2 依 38.4 A-6 單調加嚴，只加詞）：strategy／risk_cap／ranking 補 add_／append_／remove_；
+    # holdings 補 clear_／assign_／upload_／post_／send_；sheet／portfolio 補其餘寫入動詞。
+    + [f"{v}_{n}" for n in ("strategy", "risk_cap", "ranking") for v in _ISOLATION_COLLECTION_VERBS]
+    + [f"{v}_{n}" for n in ("holding", "holdings") for v in _ISOLATION_HOLDINGS_EXTRA_VERBS]
+    + [f"{v}_sheet" for v in _ISOLATION_SHEET_EXTRA_VERBS]
+    + [f"{v}_portfolio" for v in _ISOLATION_PORTFOLIO_EXTRA_VERBS]
 )
 _ISOLATION_BANNED = _ISOLATION_BANNED_V1 + _ISOLATION_BANNED_WRITE_SURFACE
 
@@ -447,8 +461,12 @@ def check_adhoc_isolation(source: str, banned: tuple = None) -> list[str]:
         elif isinstance(n, (ast.Import, ast.ImportFrom)):
             names += [a.name for a in n.names] + ([n.module] if isinstance(n, ast.ImportFrom) and n.module else [])
         for nm in names:
+            low = nm.lower()
             for b in banned:
-                if b.lower() in nm.lower():
+                bl = b.lower()
+                hit = (re.search(r"(?<![a-z0-9])" + re.escape(bl), low) is not None
+                       if bl.split("_", 1)[0] in _ISOLATION_BOUNDARY_VERBS and "_" in bl else bl in low)
+                if hit:
                     bad.append(f"L{getattr(n, 'lineno', '?')}: 識別字 {nm!r} 含 {b!r}")
     return bad
 
