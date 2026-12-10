@@ -195,7 +195,7 @@ etf_fetch  ←  etf_calc  ←  etf_render  ←  etf_dashboard (shim)
 | `classify_etf_quick_sigma(cur, ma20, std_price)` | float ×3 | `(emoji, label, action)` 或 None；σ＝`std_price`（近 252 日**價格水準**標準差，非報酬標準差）；`cur < ma20−3σ`／`−2σ`／`−1σ`（`ETF_QUICK_SIGMA_DISASTER`／`OVERSOLD`／`CHEAP`）為三段買進、`≥ ma20+2σ`（`OVERBOUGHT`）停利、`≥ +1.5σ`（`HIGH`）偏高，其餘中性 |
 | `classify_etf_deep_sigma(cur, ma240, std_pct_annual)` | float ×3 | `(label, color, action)` 或 None；`z = BIAS240% / std_pct_annual`，五個區間：`z ≤ ETF_SIGMA_DEEP_BUY`(−2)／`≤ ETF_SIGMA_BUY`(−1)／`≤ ETF_SIGMA_REDUCE`(+1)／`≤ ETF_SIGMA_STOP_PROFIT`(+2)／其上 |
 | `compute_etf_annual_cashflow(div_series, shares, lookback_days=365)` | Series, int, int | dict（`annual_per_share`／`estimated_income`／`n_payments`／`monthly_distribution`）或 None；回看起點取系統現在時間（非純函式，`pd.Timestamp.now()`） |
-| `dividend_health_label(cur_yield, total_ret_1y, cagr_3y)` | float %, float %, float % | 無息（殖利率 None 或 ≤ 0）看 3Y CAGR ≥ `ETF_CAGR_TARGET_PCT`；有息：1Y 含息報酬 < 殖利率 → `'🔴 吃本金 …pp'`，否則 `'✅ 雙贏 …pp'` |
+| `dividend_health_label(cur_yield, total_ret_1y, cagr_3y)` | float %, float %, float % | 無息（殖利率 None 或 ≤ 0）：3Y CAGR 缺 → `'⬜ 資料不足'`，≥ `ETF_CAGR_TARGET_PCT` → `'✅ 無息但達標'`，否則 `'🟡 無息且未達標'`；有息：1Y 報酬缺 → `'⬜ 1Y 報酬缺'`，1Y 含息報酬 < 殖利率 → `'🔴 吃本金 …pp'`，否則 `'✅ 雙贏 …pp'` |
 
 **`_CORE_TICKERS` 白名單**（存股框架 #9，frozenset 防呆）：
 
@@ -259,11 +259,11 @@ B 項分支（依序判定；`FH_CF_PERIOD_BASIS_PROVEN` 現行預設 **True**�
 | 位置 | 公式 | 期間／年化 | rf | 缺值處理 | 消費端 |
 |---|---|---|---|---|---|
 | `src/compute/etf/dividend_station.py::sharpe_weekly` | `(週均報酬 − rf/100/52) / 週報酬標準差(ddof=1) × √52` | 週報酬；週數 < `MA_QUARTER_WEEKS`(13)＋1 或波動≈0 或非有限 → `None` | `rf_pct` 年化 %，呼叫端注入；缺省 0.0 | `None`（health_b → ⚪） | **現行**：`dividend_station_service` 戰情站 → `health_b`（< `SHARPE_NEG_THRESHOLD`＝0 → 🔴）→ 汰弱／換出建議與 Digest |
-| `src/compute/etf/etf_calc.py::calc_sharpe` | `(ann_ret − rf) / ann_vol`；`ann_ret = 日報酬均值 × 252 × 100`、`ann_vol = 日報酬 std × √252 × 100`，四捨五入 2 位 | 日報酬；`TRADING_DAYS_PER_YEAR=252` | `_RF_PCT`（`set_risk_free_rate_pct` 注入，接受 [0, 25)；未注入＝`ETF_SHARPE_RF_FALLBACK_PCT`＝5.33） | 樣本 < 20 或例外 → **回 0.0**（非 None） | 舊 UI（已停用）與診斷鏈 |
+| `src/compute/etf/etf_calc.py::calc_sharpe` | `(ann_ret − rf) / ann_vol`；`ann_ret = 日報酬均值 × 252 × 100`、`ann_vol = 日報酬 std × √252 × 100`，四捨五入 2 位 | 日報酬；`TRADING_DAYS_PER_YEAR=252` | `_RF_PCT`（`set_risk_free_rate_pct` 注入，接受 [0, 25)；未注入＝`ETF_SHARPE_RF_FALLBACK_PCT`＝5.33） | 樣本 < 20、`ann_vol <= 0` 或例外 → **回 0.0**（非 None） | 僅 `etf_scoring_helpers.py:104`（`_r['sharpe']`）與 `etf_dashboard.py` 舊 UI（已停用，DEC-246） |
 | `src/compute/scoring/scoring_engine.py`（動能子項） | `ret20 / (σ20 × √20 + 1e-10)`；`ret20 = 收盤[-1]/收盤[-20] − 1`；σ20＝20 日日報酬 std | 20 日期間值，**非年化**（年化須 ×√(252/20)）；`MOM_SHARPE_GOOD` 門檻對此值校準 | **無（等同 rf=0）** | 資料 < 20 根：`ret20=0`、`σ20=0.01` → 子分 0（非 None） | 個股評分 |
 
 另：ETF 效率前緣（`etf_calc.py::compute_efficient_frontier`）以 rf=0 計 Sharpe（僅相對比較）。
-rf 現況：5.33 為 2024 年 FEDFUNDS 水準的失敗 fallback（`shared/signal_thresholds.py::ETF_SHARPE_RF_FALLBACK_PCT`），**不是已核准的固定基準**；現行 live 路徑 `dividend_station_service` 注入失敗時退 0.0（與 5.33 是兩個不同 fallback）。FEDFUNDS 為美元利率、報酬為台幣，**幣別不一致**；台幣無風險利率來源與口徑待 Q27(ii)／本人 Gate，**未裁示前不改程式**。三個口徑的數值不可互比。
+rf 現況：5.33 為 2024 年 FEDFUNDS 水準的失敗 fallback（`shared/signal_thresholds.py::ETF_SHARPE_RF_FALLBACK_PCT`），**不是已核准的固定基準**；現行 live 路徑 `dividend_station_service.py:884-891` 先呼叫 `ensure_etf_rf_injected()`（`etf_scoring_service.py:16-41`，吞例外回 None）再取 `get_risk_free_rate_pct()`：注入失敗（ensure 回 None）→ 沿用未注入的 5.33 fallback；**僅取 rf 的呼叫本身拋例外才退 0.0**（兩個不同 fallback，前者為常見路徑）。FEDFUNDS 為美元利率、報酬為台幣，**幣別不一致**；台幣無風險利率來源與口徑待 Q27(ii)／本人 Gate，**未裁示前不改程式**。三個口徑的數值不可互比。
 
 ---
 
