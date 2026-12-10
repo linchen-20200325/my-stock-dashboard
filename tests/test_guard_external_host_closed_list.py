@@ -9,7 +9,7 @@
     **未被 `data_registry.DATA_REGISTRY` 的 endpoint／ping_url 登錄者** 必須恰好等於 `EXEMPT_UNREGISTERED_HOSTS`
     （逐 host 列：引用檔、類別、用途、對應 RIGHTS-* 列；無列者標「未登錄待核」），且每個 host 的引用檔集合也釘死。
 (ii) 權利 HOLD 來源 consumer 封閉清單（HANDOFF:54「不擴大」）：`norway.twsthr.info`（RIGHTS-TWSTHR-CHIP）與 `news.google.com`
-    （RIGHTS-PUSH-GOOGLENEWS）的引用檔＝現況等式；引用＝字串常數含該 host，或 import／參照其取數／渲染入口符號
+    （RIGHTS-PUSH-GOOGLENEWS）的「引用端點字串或入口符號之檔」＝現況等式（⚠ 不代表該檔實際取數；只是引用面）；引用＝字串常數含該 host，或 import／參照其取數／渲染入口符號
     （見 `_TWSTHR_SYMBOLS`／`_GOOGLENEWS_SYMBOLS`；只計直接引用，不追遞移呼叫鏈）。
 範圍限制（據實）：只掃**有協定的** URL 字串；無協定的 host 字樣、組字串拼出的 host、設定檔／workflow／mcp_server 不在範圍（NV）；
 Gemini host 由 `test_guard_ai_egress_closed_list.py` 管。
@@ -73,7 +73,7 @@ EXEMPT_UNREGISTERED_HOSTS: dict[str, Exempt] = {
     'sitca.org.tw': Exempt(frozenset({'src/data/etf/etf_fetch.py'}), 'data', '投信投顧公會（ETF 費用率）', 'RIGHTS-PUSH-SITCA'),
     'stat.gov.tw': Exempt(frozenset({'scripts/probe_tw_sources.py', 'src/data/macro/macro_snapshot.py'}), 'data', '主計總處（macro_snapshot；probe）', _UNREG),
     'tpex.org.tw': Exempt(frozenset({'scripts/probe_tw_sources.py', 'src/data/core/data_loader_inst_fetchers.py', 'src/data/core/stock_names_fetcher.py', 'src/data/stock/market_close_fetcher.py', 'src/data/stock/monthly_revenue_fetcher.py', 'src/data/stock/yield_pe_fetcher.py'}), 'data', '櫃買中心（法人／名稱／月營收／殖利率）', 'RIGHTS-PUSH-TPEX'),
-    'twse.com.tw': Exempt(frozenset({'scripts/probe_tw_sources.py', 'src/config/config.py', 'src/data/core/data_loader_inst_fetchers.py', 'src/data/daily/daily_data_fetchers.py', 'src/data/macro/leading_indicators.py', 'src/data/macro/tw_macro.py', 'src/data/proxy/nas_server.py', 'src/data/stock/app_stock_fetchers.py', 'src/data/stock/market_close_fetcher.py'}), 'data', '證交所主站（法人／日行情／融資券／加權指數；registry 登錄 openapi.twse.com.tw）', _UNREG),
+    'twse.com.tw': Exempt(frozenset({'scripts/probe_tw_sources.py', 'src/config/config.py', 'src/data/core/data_loader_inst_fetchers.py', 'src/data/daily/daily_data_fetchers.py', 'src/data/macro/leading_indicators.py', 'src/data/macro/tw_macro.py', 'src/data/proxy/nas_server.py', 'src/data/stock/app_stock_fetchers.py', 'src/data/stock/market_close_fetcher.py'}), 'data', '證交所主站（法人／日行情／融資券／加權指數；registry 登錄 openapi.twse.com.tw）；DEC-238 僅涵蓋 openapi，網站報表仍屬原 HOLD', _UNREG),
     'yuantaetfs.com': Exempt(frozenset({'src/data/etf/etf_fetch.py'}), 'data', '元大投信（主動 ETF 費用率）', 'RIGHTS-PUSH-YUANTAETFS'),
 }
 
