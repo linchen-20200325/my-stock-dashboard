@@ -248,6 +248,8 @@ _FIELDS_REPO: str = (
     r"proxy[_-]?(?:url|user|pass(?:word)?|host)")
 _FIELDS_STRICT: str = (
     _FIELDS_REPO + "|"
+    r"x[_-]?api[_-]?key|x[_-]?api[_-]?token|x[_-]?auth[_-]?token|x[_-]?access[_-]?token|x[_-]?goog[_-]?api[_-]?key|"   # A-6：HTTP header 名（X-API-KEY 等）
+    r"ocp[_-]?apim[_-]?subscription[_-]?key|"
     r"refresh[_-]?token|id[_-]?token|access[_-]?token|auth[_-]?token|client[_-]?secret|"
     r"private[_-]?key[_-]?id|private[_-]?key|api[_-]?key|secret|password|passwd")
 #: 另外只在「欄位名被引號包住」（dict／JSON）或 TOML 賦值時才認的泛用名。

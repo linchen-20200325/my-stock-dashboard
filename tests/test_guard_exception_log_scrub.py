@@ -266,3 +266,39 @@ def test_dev_scripts_are_not_live():
         for n in names:
             pat = rf"\b{n}(\.py)?\b" if p.suffix != ".py" else rf"^\s*(from|import)\s+(scripts\.)?{n}\b"
             assert not re.search(pat, t, re.M), f"{p.relative_to(ROOT)} 引用了 {n}"
+
+
+# ── 4. G1 預審補強：export_stock_db 日誌出口、HTTP header 名型金鑰 ─────────────────────────
+def test_export_stock_db_log_sink_scrubs_upstream_error_text(capsys):
+    """export_db 在公開 Actions 上印的 `_log(f"⚠️ 略過 macro_tw_signal：{d.get('error')}")`：上游 error 夾帶 token= 時不得外露。"""
+    import importlib
+    esd = importlib.import_module("scripts.export_stock_db")
+    esd._log(f"⚠️ 略過 macro_tw_signal：HTTPError for url: https://api.finmindtrade.com/api/v4/data?dataset=X&token={_TOKEN}")
+    err = capsys.readouterr().err
+    assert _TOKEN not in err and "略過 macro_tw_signal" in err
+
+
+def test_export_stock_db_signal_path_does_not_print_token(monkeypatch, capsys):
+    import importlib
+    esd = importlib.import_module("scripts.export_stock_db")
+    import src.data.macro.tw_macro as TM
+    monkeypatch.setattr(TM, "fetch_ndc_signal_history", lambda token=None: {"error": f"boom ?api_key={_KEY}&token={_TOKEN}"})
+    assert esd.write_macro_tw_signal(None, "tok") == -1
+    err = capsys.readouterr().err
+    assert _KEY not in err and _TOKEN not in err and "略過 macro_tw_signal" in err
+
+
+@pytest.mark.parametrize("raw", [
+    "{'X-API-KEY': '%s'}", "headers={'x-api-key':'%s','Accept':'a'}", "X-Auth-Token: %s",
+    "Ocp-Apim-Subscription-Key: %s", "{'X-Goog-Api-Key': '%s'}", "x_api_key = '%s'",
+])
+def test_scrub_masks_http_header_name_style_keys(raw):
+    """G1 預審 SHOULD-2：`X-API-KEY` 等 header 名型金鑰（前綴 `X-` 使舊規則的『欄位名緊接引號』對不上）。"""
+    secret = "abcd1234secretvalueXYZ"
+    assert secret not in scrub_secrets(raw % secret)
+
+
+@pytest.mark.parametrize("benign", ["Content-Type: application/json", "x-request-id: 12345", "X-RateLimit-Remaining: 5",
+                                    "Accept: text/html", "{'x-forwarded-for': '1.2.3.4'}"])
+def test_scrub_header_rule_does_not_over_mask_benign_headers(benign):
+    assert scrub_secrets(benign) == benign
