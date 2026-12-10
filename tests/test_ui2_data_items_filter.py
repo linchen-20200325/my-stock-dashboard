@@ -7,7 +7,6 @@
 from __future__ import annotations
 
 import re
-import subprocess
 from pathlib import Path
 
 import pytest
@@ -110,21 +109,27 @@ def test_no_new_strings_in_diff():
         assert not re.findall(r'["\'][^"\']*[一-鿿][^"\']*["\']', body), rel
 
 
-def test_view_adds_no_chinese_string_literal_ast():
+def test_view_has_no_chinese_string_literal_ast():
+    """新字串＝0（純 Python／AST，不呼叫 git）：origin/main 的 data.py 本就 0 個（非 docstring）中文字串字面值；本批後仍須為 0
+    ——所有可見字樣只能經既有常數（`data_page`／`shared.ui2_contract.text`）取得。"""
     import ast
     tree = ast.parse((ROOT / "src/ui2/views/data.py").read_text(encoding="utf-8"))
-    base = ast.parse(subprocess.run(["git", "show", "origin/main:src/ui2/views/data.py"], cwd=ROOT,
-                                    capture_output=True, text=True).stdout)
+    doc = set()
+    for n in ast.walk(tree):
+        if isinstance(n, (ast.Module, ast.FunctionDef, ast.ClassDef)) and n.body and isinstance(n.body[0], ast.Expr) \
+                and isinstance(getattr(n.body[0], "value", None), ast.Constant):
+            doc.add(id(n.body[0].value))
+    lits = [n.value for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, str)
+            and id(n) not in doc and re.search(r"[\u4e00-\u9fff]", n.value)]
+    assert lits == []
 
-    def lits(t):
-        doc = set()
-        for n in ast.walk(t):
-            if isinstance(n, (ast.Module, ast.FunctionDef, ast.ClassDef)) and n.body and isinstance(n.body[0], ast.Expr) \
-                    and isinstance(getattr(n.body[0], "value", None), ast.Constant):
-                doc.add(id(n.body[0].value))
-        return [n.value for n in ast.walk(t) if isinstance(n, ast.Constant) and isinstance(n.value, str)
-                and id(n) not in doc and re.search(r"[一-鿿]", n.value)]
-    assert sorted(lits(tree)) == sorted(lits(base))
+
+def test_view_ast_check_has_teeth():
+    """負控：同一檢查邏輯對含中文字面值的來源必須抓到（防空轉）。"""
+    import ast
+    tree = ast.parse('x = "全部"\n')
+    assert [n.value for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, str)
+            and re.search(r"[\u4e00-\u9fff]", n.value)] == ["全部"]
 
 
 # ═══════ 渲染（AppTest）
