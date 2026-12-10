@@ -59,6 +59,22 @@ FinMind 與 TWSE BFI82U 的 URL 一律由 `src/config/config.py` 的 `FINMIND_AP
 
 不在本檔重抄。現行待修違憲與例外的逐字 ID 與狀態，見 `PROJECT_RULES.md` 41·8.2.A.2（待修）與 41·8.2.A.1（例外）；機械化守衛為 `tests/test_c3_layering_guard.py`。
 
+### 0.6 系統風險上限（`risk_cap.v2`）現況（AUD-C23；依碼補記，不新增語意）
+
+> 本節只敘述現況；規則本文與版本史以各碼錨的 docstring 為準，不在此重抄。
+
+| 項目 | 現況 | 碼錨 |
+|---|---|---|
+| 規則版本 | `RISK_CAP_RULESET_VERSION = "risk_cap.v2"`，寫入快照鍵 `risk_cap_ruleset_version`；M1B-M2 腿停用（`M1B_M2_LEG_ENABLED = False`），回報為 `disabled_inputs`，不計分、不算未評估 | `shared/risk_cap_policy.py`（`RISK_CAP_RULESET_VERSION`、`RULESET_DISABLED_INPUTS`） |
+| Required Core | `REQUIRED_CORE_INPUTS` 5 鍵：`VIX_Index`、`ISM_PMI_or_OECD_CLI`、`PMI_Prev_Month`、`Futures_Net_Short`、`Index_Below_MA5`；任一無法評估 ⇒ 本輪不產生新上限、不寫檔 | `shared/risk_cap_policy.py`；寫端判定 `src/services/risk_cap_apply.py`（`REASON_CORE_MISSING`） |
+| Optional | `OPTIONAL_INPUTS`（`M1B_YoY_pct`、`M2_YoY_pct`、`BIAS240_pct`、`PCR`）缺時照寫，`not_evaluated` 揭露 | `shared/risk_cap_policy.py` |
+| 蓋章欄 | 核心齊全才寫檔並蓋 `required_core_ok: True`（`REQUIRED_CORE_OK_KEY`）＋ `risk_cap_ruleset_version` | `src/services/risk_cap_apply.py`（`payload[REQUIRED_CORE_OK_KEY] = True`） |
+| 有效快照判斷 | `is_valid_risk_cap_snapshot`：`required_core_ok is True`（bool）且版本等於現行版本；7 天有效期另由 `macro_state_is_expired` 判（`MACRO_VERDICT_MAX_AGE_DAYS`） | `shared/risk_cap_policy.py`；`src/services/macro_state_locker.py` |
+| 快照檔 | `risk_cap_state.json`（`RISK_CAP_STATE_FILE`），與 `macro_state.json` 同目錄，路徑一律經 `risk_cap_state_path`；寫端先寫本檔再寫 `macro_state.json`（雙寫，內容相同） | `src/services/risk_cap_apply.py`（`compute_and_lock_risk_cap`）；`src/services/macro_state_locker.py`（`risk_cap_state_path`） |
+| 讀端 | `get_macro_state(require_valid_risk_cap=True)` 的 `exposure_limit_pct` 只取自 `risk_cap_state.json`（另要求 `market_regime` 非 None／「系統異常」、未過期、上限值為 0~100 整數值），無退回讀 `macro_state.json` 的路；舊 UI 不傳該參數，行為不變 | `src/services/macro_state_locker.py`（`get_macro_state`、`_read_risk_cap_snapshot`） |
+| 無有效快照時 | 無有效快照 ⇒ 新頁「建議持股：無法判定」 | `src/ui/views/risk_cap_gate.py` |
+
+
 ### 0.13 `src/ui/views/` — IA v2 戰情室 View 層現況
 
 > 本節只敘述現況，不另立規則；畫面規格見 `SPEC.md` §16–§20（SPEC 內「落地檔案與分層見 ARCHITECTURE.md §0.13」即指本節）。分層以 `PROJECT_RULES.md` 41·8.2 為準。
