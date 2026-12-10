@@ -138,6 +138,12 @@ def _clear_module_caches() -> None:
     正式執行(Streamlit Cloud)每個 session 自然有 TTL 失效 + 跨 session 隔離,
     故此污染**僅存在於測試環境**(同一 pytest process 內跨測試殘留)。
     """
+    # DH-MACRO-FETCH-BREAKER：行程內斷路器（shared.endpoint_breaker.BREAKER）同屬「跨測試殘留」類狀態 → 一併重置。
+    try:
+        from shared.endpoint_breaker import BREAKER as _brk
+        _brk.reset()
+    except Exception:
+        pass
     try:
         from src.data.macro import tw_macro
         for _name in dir(tw_macro):

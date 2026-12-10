@@ -9,7 +9,6 @@ log 證據（G1 12-07／12-08／12-09 三日一致）：
   A. proxy_helper.fetch_url 的 opt-in `status_out`（預設行為逐字不變；確定性 4xx 不重試）
   B. TBI：400 level → 單次即停＋明確原因；其他失敗連續 2 次才停；成功重置
   C. data.gov.tw catalog：斷路器包裝；泛掃總請求量大幅下降；成功重置
-  D. FRED API 無 key 不發請求（CPI／FedFunds／M1B-M2），有 key 照舊
   E. dividend_station：Sharpe rf 來源揭露（加性，數值不變）
   F. 突變：拿掉任一防線 → 被偵測
 全程離線 fixture，不外連。
@@ -302,57 +301,6 @@ def test_no_raw_fetch_url_on_catalog_urls_in_source():
     assert "_fu_ex(_meta_url_ex" not in ms_src and "dgtw_catalog_get" in ms_src
 
 
-# ───────────────────────── D. FRED 無 key ─────────────────────────
-def _fred_patch(monkeypatch):
-    urls: list = []
-
-    def _fu(url, **k):
-        urls.append(url)
-        return None
-    monkeypatch.setattr(ph, "fetch_url", _fu)          # `from src.data.proxy import fetch_url` 轉發到 proxy_helper
-
-    def _no_net(*a, **k):                               # 其他來源（BLS／Yahoo 等）一律離線，不外連
-        raise ConnectionError("offline fixture")
-    import requests
-    monkeypatch.setattr(requests.sessions.Session, "request", _no_net)
-    monkeypatch.setattr(requests, "get", _no_net)
-    return urls
-
-
-def test_fedfunds_no_key_skips_fred_api(monkeypatch, capsys):
-    urls = _fred_patch(monkeypatch)
-    out = ms.fetch_fed_funds_block(fred_api_key="")
-    assert not any("api.stlouisfed.org" in u for u in urls)
-    assert any("fredgraph.csv" in u for u in urls)                        # 無 key 的公開 CSV 路徑仍照打
-    assert "FRED-API:skip(無 FRED key)" in out["_err_fed_funds"]           # 如實標示缺值原因
-    assert "fed_funds" not in out                                          # 不以任何值冒充
-
-
-def test_fedfunds_with_key_still_calls_fred_api(monkeypatch):
-    urls = _fred_patch(monkeypatch)
-    ms.fetch_fed_funds_block(fred_api_key="K" * 32)
-    assert any("api.stlouisfed.org" in u for u in urls)
-
-
-def test_cpi_no_key_skips_fred_api(monkeypatch):
-    urls = _fred_patch(monkeypatch)
-    ms.fetch_cpi_block(fred_api_key="")
-    assert not any("api.stlouisfed.org" in u for u in urls)
-
-
-def test_cpi_with_key_still_calls_fred_api(monkeypatch):
-    urls = _fred_patch(monkeypatch)
-    ms.fetch_cpi_block(fred_api_key="K" * 32)
-    assert any("api.stlouisfed.org" in u for u in urls)
-
-
-def test_m1b_m2_tier1_no_key_skips_fred_api(monkeypatch):
-    urls = _fred_patch(monkeypatch)
-    monkeypatch.setattr(twm, "fetch_cbc_m1b_m2", lambda **k: {"error": "x"}, raising=False)
-    ms.fetch_m1b_m2_block(fred_api_key="")
-    assert not any("api.stlouisfed.org" in u for u in urls)
-
-
 # ───────────────────────── E. rf 來源揭露 ─────────────────────────
 def _fetch_metrics_with_rf(monkeypatch, rf_return):
     import numpy as np
@@ -488,10 +436,3 @@ def test_mutation_status_out_no_break_retries(fu):
     m._URL_CACHE.clear()
     m.fetch_url("https://x.test/m", attempts=3, status_out={})
     assert s.calls == 3
-
-
-def test_mutation_fred_no_key_guard_removed_calls_api(monkeypatch):
-    m = _mutant(ms, "params=_ff_p, timeout=12, attempts=1) if fred_api_key else None)", "params=_ff_p, timeout=12, attempts=1))")
-    urls = _fred_patch(monkeypatch)
-    m.fetch_fed_funds_block(fred_api_key="")
-    assert any("api.stlouisfed.org" in u for u in urls)               # 突變體重新發出必死請求

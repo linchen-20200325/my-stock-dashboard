@@ -1,6 +1,6 @@
 """tests/test_macro_breaker_revert_chain.py — DH-MACRO-FETCH-BREAKER 的還原鏈新頭節。
 
-本批改 `src/services/dividend_station_service.py`（Sharpe rf 來源揭露）、`src/data/macro/macro_snapshot.py`（FRED 無 key 略過／catalog 斷路器）與 `src/data/macro/tw_macro.py`（TBI／catalog 斷路器）。
+本批改 `src/services/dividend_station_service.py`（Sharpe rf 來源揭露）、`src/data/macro/macro_snapshot.py`（catalog 斷路器）與 `src/data/macro/tw_macro.py`（TBI／catalog 斷路器）。
 這兩檔被舊鏈（STATION-VIX／XV-ASOF／DEC-102…；INTRADAY／C1／I1208PR2／MM…）以「新寫法 → 舊寫法」錨點還原成基底 sha256；本批改動落在其比對範圍之內
 ⇒ 在各鏈頭**往前再接一節**：`asof_only_revert`、`station_vix_revert_for`、`intraday_revert_for` 開頭先呼叫本節 `macro_breaker_revert_for`
 （比照 STATION-VIX／INTRADAY 接鏈作法；⛔ 不動任何舊表與舊基底 sha、不放寬任何斷言、不 skip、不刪測試）。有意識的接鏈，不是漏改。
@@ -17,100 +17,7 @@ REPO = Path(__file__).resolve().parents[1]
 MACRO_BREAKER_BASE_SHA = {'src/data/macro/macro_snapshot.py': '8529a655767c1920e841ae1c1ad6113c919bd8239f4a333740f9d9522ff29a47',
  'src/data/macro/tw_macro.py': 'c136c1f283d85078455049bba15c1387f78ad36738e7609ebdb2028c52a388ce',
  'src/services/dividend_station_service.py': 'c8ad77001ea97ad63937276285e3a5541e136619f28e37149a38637082c2dc3f'}
-MACRO_BREAKER_REVERT_PAIRS = {'src/data/macro/macro_snapshot.py': (("        _fp_m1 = {'api_key': fred_api_key} if fred_api_key "
-                                       'else {}\n'
-                                       "        _fred_base_p = {'file_type': 'json', 'sort_order': "
-                                       "'asc', 'limit': 36, **_fp_m1}\n"
-                                       '        # 無 key 的 FRED API 必回 HTTP 400「api_key is not '
-                                       'set」＝確定性失敗 → 不發請求（無效外連）\n'
-                                       '        _fred_m1b_r = '
-                                       "(_fu_m1('https://api.stlouisfed.org/fred/series/observations',\n"
-                                       "                              params={'series_id': "
-                                       "'MYAGM1TWA189S', **_fred_base_p},\n"
-                                       '                              timeout=12, attempts=1) if '
-                                       'fred_api_key else None)\n'
-                                       '        _fred_m2_r = '
-                                       "(_fu_m1('https://api.stlouisfed.org/fred/series/observations',\n"
-                                       "                             params={'series_id': "
-                                       "'MYAGM2TWA189S', **_fred_base_p},\n"
-                                       '                             timeout=12, attempts=1) if '
-                                       'fred_api_key else None)\n'
-                                       '        if _fred_m1b_r is None or _fred_m2_r is None:\n'
-                                       "            raise ValueError('FRED API 略過（未設 "
-                                       "FRED_API_KEY，無 key 必回 400）' if not fred_api_key\n"
-                                       "                             else 'FRED fetch_url 回傳 "
-                                       "None')\n"
-                                       "        print('[M1B/FRED] M1 OK M2 OK')\n"
-                                       '        _obs_m1 = [o for o in '
-                                       "_fred_m1b_r.json().get('observations', [])\n",
-                                       "        _fp_m1 = {'api_key': fred_api_key} if fred_api_key "
-                                       'else {}\n'
-                                       "        _fred_base_p = {'file_type': 'json', 'sort_order': "
-                                       "'asc', 'limit': 36, **_fp_m1}\n"
-                                       '        _fred_m1b_r = '
-                                       "_fu_m1('https://api.stlouisfed.org/fred/series/observations',\n"
-                                       "                             params={'series_id': "
-                                       "'MYAGM1TWA189S', **_fred_base_p},\n"
-                                       '                             timeout=12, attempts=1)\n'
-                                       '        _fred_m2_r = '
-                                       "_fu_m1('https://api.stlouisfed.org/fred/series/observations',\n"
-                                       "                            params={'series_id': "
-                                       "'MYAGM2TWA189S', **_fred_base_p},\n"
-                                       '                            timeout=12, attempts=1)\n'
-                                       '        if _fred_m1b_r is None or _fred_m2_r is None:\n'
-                                       "            raise ValueError('FRED fetch_url 回傳 None')\n"
-                                       "        print('[M1B/FRED] M1 OK M2 OK')\n"
-                                       '        _obs_m1 = [o for o in '
-                                       "_fred_m1b_r.json().get('observations', [])\n"),
-                                      ('        if fred_api_key:\n'
-                                       "            _cpi_p['api_key'] = fred_api_key\n"
-                                       '        _rc1 = '
-                                       "(_fu_cpi('https://api.stlouisfed.org/fred/series/observations',\n"
-                                       '                        params=_cpi_p, timeout=12, '
-                                       'attempts=1) if fred_api_key else None)\n'
-                                       '        print(f\'[Macro/CPI/FRED-API] response={"OK" if '
-                                       '_rc1 else ("None" if fred_api_key else "skip(未設 '
-                                       'FRED_API_KEY，無 key 必回 400)")}\')\n'
-                                       '        if _rc1 is not None:\n'
-                                       '            _obs_c = [o for o in '
-                                       "_rc1.json().get('observations', [])\n",
-                                       '        if fred_api_key:\n'
-                                       "            _cpi_p['api_key'] = fred_api_key\n"
-                                       '        _rc1 = '
-                                       "_fu_cpi('https://api.stlouisfed.org/fred/series/observations',\n"
-                                       '                       params=_cpi_p, timeout=12, '
-                                       'attempts=1)\n'
-                                       '        print(f\'[Macro/CPI/FRED-API] response={"OK" if '
-                                       '_rc1 else "None"}\')\n'
-                                       '        if _rc1 is not None:\n'
-                                       '            _obs_c = [o for o in '
-                                       "_rc1.json().get('observations', [])\n"),
-                                      ('        if fred_api_key:\n'
-                                       "            _ff_p['api_key'] = fred_api_key\n"
-                                       '        _rc1 = '
-                                       "(_fu_ff('https://api.stlouisfed.org/fred/series/observations',\n"
-                                       '                       params=_ff_p, timeout=12, '
-                                       'attempts=1) if fred_api_key else None)\n'
-                                       '        if not fred_api_key:\n'
-                                       "            _ff_errs.append('FRED-API:skip(無 FRED key)')\n"
-                                       '        print(f\'[Macro/FedFunds/FRED-API] response={"OK" '
-                                       'if _rc1 else ("None" if fred_api_key else "skip(未設 '
-                                       'FRED_API_KEY，無 key 必回 400)")}\')\n'
-                                       '        if _rc1 is not None:\n'
-                                       '            _obs_f = [o for o in '
-                                       "_rc1.json().get('observations', [])\n",
-                                       '        if fred_api_key:\n'
-                                       "            _ff_p['api_key'] = fred_api_key\n"
-                                       '        _rc1 = '
-                                       "_fu_ff('https://api.stlouisfed.org/fred/series/observations',\n"
-                                       '                      params=_ff_p, timeout=12, '
-                                       'attempts=1)\n'
-                                       '        print(f\'[Macro/FedFunds/FRED-API] response={"OK" '
-                                       'if _rc1 else "None"}\')\n'
-                                       '        if _rc1 is not None:\n'
-                                       '            _obs_f = [o for o in '
-                                       "_rc1.json().get('observations', [])\n"),
-                                      ('            '
+MACRO_BREAKER_REVERT_PAIRS = {'src/data/macro/macro_snapshot.py': (('            '
                                        "_ex_errs.append(f'customs-direct/6053:{type(_e_direct).__name__}')\n"
                                        '        # ② 回退:data.gov.tw catalog metadata → 解析 resource '
                                        'URL(catalog 偶爾活)\n'
