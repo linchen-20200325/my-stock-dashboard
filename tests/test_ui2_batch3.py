@@ -420,10 +420,16 @@ _ISOLATION_BANNED_V1 = ("gspread", "gsheet", "worksheet", "append_row", "update_
 #: FUI-ADHOC-ISOLATION-GUARDS（Freeze §3.2 七項，只加詞；詞表本身的精確定義，不是豁免）：
 #: holdings 只配 add_／append_／save_／write_／set_／update_／remove_（⛔ 不配 apply_：`apply_holdings` 是純函式疊加、不寫入，
 #: 其「不就地修改輸入」由 tests/test_ui2_adhoc_isolation_guards.py 的行為守衛覆蓋）；apply_ 只配 risk_cap／strategy／ranking；不加 watch 類詞。
+_ISOLATION_EXTRA_WRITE_VERBS = ("insert", "upsert", "put", "create", "delete", "replace", "persist", "store", "commit", "sync",
+                                "submit", "patch", "merge", "drop", "push")
 _ISOLATION_BANNED_WRITE_SURFACE = tuple(
     [f"{v}_{n}" for n in ("holding", "holdings") for v in ("add", "append", "save", "write", "set", "update", "remove")]
     + ["add_to_holdings", "candidate_pool", "write_sheet", "save_sheet", "update_sheet"]
     + [f"{v}_{n}" for n in ("strategy", "risk_cap", "ranking") for v in ("apply", "set", "update", "write", "save")]
+    # O1 非作者缺口（#1608 QA 留言；AI2 依 38.4 A-6 單調加嚴）：寫入動詞前綴補齊，仍不配 apply_holdings、不加 watch 類。
+    # 已知保守取捨：子字串比對，`put_` 會連帶命中 `input_holdings`／`output_holdings` 這類唯讀命名；命中時請改名，不得加豁免。
+    + [f"{v}_{n}" for n in ("holding", "holdings", "strategy", "risk_cap", "ranking") for v in _ISOLATION_EXTRA_WRITE_VERBS]
+    + ["create_sheet", "rename_sheet", "delete_sheet", "insert_sheet", "save_portfolio", "delete_portfolio"]
 )
 _ISOLATION_BANNED = _ISOLATION_BANNED_V1 + _ISOLATION_BANNED_WRITE_SURFACE
 
