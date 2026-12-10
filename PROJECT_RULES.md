@@ -1779,7 +1779,7 @@ class DataPoint:
 | **YoY vs MoM** | CPI 用 YoY (%);PMI 用月度 level | `MACRO_THRESHOLDS`（`macro_core.py`） |
 | **名目 vs 實質** | CPI 預設名目;尚未實作實質報酬轉換（待後續需求） | — |
 | **交易日 vs 日曆日** | `pct_change(20)` = 20 交易日 ≈ 4 週,**非** 20 日曆日 | `shared/signal_thresholds.py` `TRADING_DAYS_PER_YEAR=252`（交易日常數；通則） |
-| **TW 時區 vs UTC** | Yahoo Finance EOD 為 UTC;TWSE/CBC/TAIFEX 為 TW 時間 (UTC+8) | 見 §4.5 |
+| **TW 時區 vs UTC** | Yahoo 美股 EOD 以美東交易日標日（換算見 §4.5）;TWSE/CBC/TAIFEX 為 TW 時間 (UTC+8) | 見 §4.5 |
 | **點數 vs 百分比** | M1B-M2 gap 用「點/月」差分（diff()）,**非** %  | `shared/signal_thresholds.py` `M1B_M2_GAP_DETERIORATION_THRESHOLD=-2.0`（單位 pts/月） |
 
 **命名規範**：新增變數**必須**編碼單位,例：`rate_pct` / `rate_ratio` / `amount_twd` / `amount_twd_m`（百萬）/ `amount_twd_yi`（億）/ `qty_shares` / `count`。
