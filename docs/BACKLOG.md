@@ -405,7 +405,7 @@
 | **NUI2-ACC-REAL-DEVICE** | OPEN | 手機真機驗收（Streamlit Cloud Preview 部署後、真機＋真登入）；依賴 NUI2-PREVIEW-APP-MANUAL，須發 Manual Action Gate。 |
 | **NUI2-NOT-APPROVED-LITERAL-REVIEW** | GATE | 「⬜ 尚未核准／無法判定」為混合字樣；New UI2 已封鎖，Legacy 是否拆字須客戶 Gate（字樣逐字不改）。DEC-124。 |
 | **NUI2-CAPABILITY-MARKER-CUTOVER-ZERO** | OPEN | cutover 前 production 預設 VM 須 0 個「⬜ 尚未提供」capability marker；現守衛為原始碼允許清單，須補 runtime 斷言。依賴 Aggregator、REAL-FEED、cutover。 |
-| **NUI2-VIEWPORT-FAKE-ONLY** | OPEN | 殘餘三點（A1 19:55Z 盤點，不改碼）：(1) 生產資料字串長度需外網（沙盒 TWSE／TPEX／FinMind 403）＝NV；(2)「無 Preview banner」＝首屏少一列，餘裕單向變大，非新風險；(3) Cloud 外框高度屬部署環境。既有證據：`docs/vnext/newui2_realfeed/viewport_measurements.json`（3 筆）＋`docs/vnext/newui2_realfeed/official_market_day_optin_measurements.json`；#1267 已做 Real 三視窗。維持 OPEN。 |
+| **NUI2-VIEWPORT-FAKE-ONLY** | OPEN | 殘餘三點（A1 19:55Z 盤點，不改碼）：(1) 生產資料字串長度需外網（沙盒 TWSE／TPEX／FinMind 403）＝NV；(2)「無 Preview banner」＝首屏少一列，餘裕單向變大，非新風險；(3) Cloud 外框高度屬部署環境。既有證據：`docs/vnext/newui2_realfeed/viewport_measurements.json`（results 19 筆）＋`docs/vnext/newui2_realfeed/official_market_day_optin_measurements.json`；#1267 已做 Real 三視窗。維持 OPEN。 |
 | **NUI2-NAV-DOM-COUPLING** | OPEN | 導覽 CSS 依賴 .st-key-*、radiogroup label、:has()；Streamlit 升版或 Firefox／Safari 可能失效；升版時重跑 tests/ui2_viewport。P2。 |
 | **NUI2-NAV-SAFE-AREA** | OPEN | 底部導覽釘 53px，iOS 安全區、橫向、360px 以下、真機 Safari 未處理未測；併入 NUI2-ACC-REAL-DEVICE。P3。 |
 | **NUI2-VIEWPORT-CI-LANE** | OPEN | NV：真瀏覽器 viewport 測試為 slow、無 Chromium 時 skip（非通過）；CI slow lane 是否具備 Chromium 未確認。P2。 |
