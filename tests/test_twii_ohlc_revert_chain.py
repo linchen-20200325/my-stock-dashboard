@@ -139,10 +139,12 @@ def test_twii_ohlc_anchors_present_once_in_current_file_and_never_in_base():
     for rel, pairs in TWII_OHLC_REVERT_PAIRS.items():
         # 📌 A-6 接鏈：錨點成立於「A-6 之前」的現檔狀態（A-6 只在例外輸出外包 scrub_secrets；仍須恰 1 次，不放寬）
         from tests.test_a6_revert_chain import a6_revert_for
-        cur = a6_revert_for(rel, (REPO / rel).read_text(encoding="utf-8"))
+        cur_raw = (REPO / rel).read_text(encoding="utf-8")
+        cur = a6_revert_for(rel, cur_raw)
         base = twii_ohlc_revert_for(rel, cur)
         for new, _old in pairs:
             assert cur.count(new) == 1 and base.count(new) == 0, (rel, new[:60])
+            assert cur_raw.count(new) <= 1, (rel, new[:60])   # 現檔（含 A-6 scrub）絕不重複；錨點若落在 A-6 改寫的行內則現檔為 0（由 test_a6_revert_chain 鎖定該行的 scrub 還原）
 
 
 def test_twii_ohlc_revert_removes_load_twii_ohlc():
