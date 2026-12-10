@@ -28,6 +28,7 @@ from shared.fail_cooldown import (CachedFailure as _CachedFailure, FailCooldown 
                                   NO_HIT as _FC_NO_HIT)
 from shared.ttls import TTL_1HOUR
 from src.config import FINMIND_API_URL
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 
 #: 損益表 dataset 名（也是下方 `_ds_ffs` 的第三項，一份字面）。需要分辨「是不是損益表那一腿
@@ -142,7 +143,7 @@ def _fetch_financial_statements_compute(stock_id: str, token: str = "") -> dict:
                                        f"msg={_j.get('msg','')}")
             return _j.get("data", []) if _st == 200 else [], _st
         except Exception as _e:
-            print(f"[fetch_fin/{dataset}] {_e}")
+            print(f"[fetch_fin/{dataset}] {scrub_secrets(str(_e))}")
             _failed_ds[dataset] = f"[fetch_fin/{dataset}] {type(_e).__name__}: {_e}"
             return [], None
 
@@ -462,7 +463,7 @@ def _fetch_financial_statements_compute(stock_id: str, token: str = "") -> dict:
                     print(f"[fetch_fin] {stock_id} liab pandas-regex兜底: {liab:.0f}千 "
                           f"type={_bsdf.loc[_lb_mask, 'type'].iloc[0]!r}")
         except Exception as _e_regex:
-            print(f"[fetch_fin] {stock_id} pandas-regex兜底異常: {_e_regex}")
+            print(f"[fetch_fin] {stock_id} pandas-regex兜底異常: {scrub_secrets(str(_e_regex))}")
 
     # ── FinMind 原始列 str.contains 兜底（非標準科目命名，如力積電等）──
     if ar == 0 and _bs_rows:
@@ -486,7 +487,7 @@ def _fetch_financial_statements_compute(stock_id: str, token: str = "") -> dict:
                         print(f"[fetch_fin] {stock_id} ar str.contains兜底: {ar:.0f}千 "
                               f"types={list(_ar_match_sc['type'].values)[:3]}")
         except Exception as _e_ar_sc:
-            print(f"[fetch_fin] {stock_id} ar str.contains兜底異常: {_e_ar_sc}")
+            print(f"[fetch_fin] {stock_id} ar str.contains兜底異常: {scrub_secrets(str(_e_ar_sc))}")
 
     # ── yfinance 備援：對仍為零的關鍵欄位嘗試補值 ────────────────────────
     if ar == 0 or liab == 0 or assets == 0:
@@ -534,7 +535,7 @@ def _fetch_financial_statements_compute(stock_id: str, token: str = "") -> dict:
                     if assets == 0 and equity > 0 and liab > 0:
                         assets = equity + liab
         except Exception as _e_yf:
-            print(f"[fetch_fin] {stock_id} yfinance備援異常: {_e_yf}")
+            print(f"[fetch_fin] {stock_id} yfinance備援異常: {scrub_secrets(str(_e_yf))}")
 
     _zero_fields = [f for f, v in [("ar", ar), ("ppe", ppe), ("liab", liab), ("equity", equity)] if v is None or v == 0]   # ppe 查無＝None 也屬診斷對象
     if _zero_fields:

@@ -943,6 +943,8 @@ def test_r4_old_part_is_exactly_e23ff2f():
                 ("    (_TOML_CONV_RE, _mask_toml_conv_for),\n", ""),
                 #: 批 S6：新增的遮罩全部集中在 `_mask_s6`（排在原始文字那一道之後），一併關掉。
                 ("    return _mask_s6(orig_vals, out)\n", "    return out\n"),
+                #: A-6（G1 預審 SHOULD-2）：header 名型金鑰（`X-API-KEY` 等）三條新規則，一併關掉（只多遮、不比舊少遮）。
+                ("    (_HDR_COLON_QUOTED_RE, _mask_value),\n    (_HDR_COLON_BARE_RE, _mask_value),\n    (_HDR_ASSIGN_RE, _mask_value),\n", ""),
                 #: 批 S4 QA F3：原始文字那一道一併關掉。
                 ("    if not any(_n in text for _n in _POST_NEEDLES[_TOML_CONV_RE]):\n        return []",
                  "    if True:\n        return []"))

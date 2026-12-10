@@ -56,6 +56,7 @@ from pathlib import Path
 _REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 # (標籤, URL, 內容關鍵字 — 有回應時檢查 body 是否含此字,證明不是空殼/攔截頁)
 TARGETS: list[tuple[str, str, str]] = [
@@ -163,7 +164,7 @@ def _deep_dump(fetch_url) -> None:
                           BeautifulSoup(r.text, 'html.parser')
                           .get_text(' ', strip=True))
         except Exception as e:
-            print(f'⚠️ {label} | 取文失敗 {type(e).__name__}: {e}')
+            print(f'⚠️ {label} | 取文失敗 {type(e).__name__}: {scrub_secrets(str(e))}')
             continue
         print(f'📄 {label} | HTTP {r.status_code} | 純文字 {len(flat)} chars')
         for kw in keywords:
@@ -340,7 +341,7 @@ def _deep_dump_v4_cier_raw(fetch_url) -> None:
                              re.sub(r'\s+', ' ',
                                     BeautifulSoup(raw, _parser).get_text(' ', strip=True))))
             except Exception as e:
-                print(f'   ⚠️ {_parser} 取文失敗 {type(e).__name__}: {e}')
+                print(f'   ⚠️ {_parser} 取文失敗 {type(e).__name__}: {scrub_secrets(str(e))}')
         print(f'📄 {_slug} | HTTP 200 | ' +
               ' | '.join(f'{_n} {len(_t)} chars' for _n, _t in reps))
         for _name, _text in reps:
@@ -574,8 +575,8 @@ def _deep_dump_v6_dgtw_shape(fetch_url) -> None:
         print(f'   🎯 它寫進 errs 的內容 = {_errs6}')
     except Exception as _e:
         import traceback
-        print(f'   ❌ EXC {type(_e).__name__}: {_e}')
-        traceback.print_exc()
+        print(f'   ❌ EXC {type(_e).__name__}: {scrub_secrets(str(_e))}')
+        print(scrub_secrets(traceback.format_exc()), file=sys.stderr)
 
     # ③ resource item 的**真實欄位形狀** + CSV 原始內容佐證。
     #    v19.120 前這裡是「模擬修法」;修法已進 production(23ff938),故改為佐證用 ——
@@ -618,7 +619,7 @@ def _deep_dump_v6_dgtw_shape(fetch_url) -> None:
                                          max_age_days=_age)
                 print(f'      🎯 _parse_dgtw_pmi_csv(max_age_days={_age}) → {_p!r}')
         except Exception as _e:
-            print(f'      ❌ parser EXC {type(_e).__name__}: {_e}')
+            print(f'      ❌ parser EXC {type(_e).__name__}: {scrub_secrets(str(_e))}')
 
 
 # ══════════════════════════════════════════════════════════════════════════
@@ -718,7 +719,7 @@ def _tw_get(fetch_url, label: str, url: str, params: dict | None = None,
     try:
         r = fetch_url(url, headers=headers, params=params, timeout=_TW_TIMEOUT, attempts=1)
     except Exception as e:  # noqa: BLE001 — fetch_url 理論上不拋,保險
-        print(f'   ❌ EXC {type(e).__name__}: {_tw_redact(str(e))}')
+        print(f'   ❌ EXC {type(e).__name__}: {_tw_redact(scrub_secrets(str(e)))}')
         _TW_SUMMARY.append((label, f'EXC {type(e).__name__}'))
         return None, False
     if r is None:
@@ -1600,7 +1601,7 @@ def probe_round3(fetch_url=None) -> int:
             concl.append(f'① {d}: BFI82U 外資自營商={list(row)[1:] if row is not None else None} '
                          f'TPEx 外資自營商={list(row2)[1:] if row2 is not None else None}')
         except Exception as e:  # noqa: BLE001
-            print(f'   ❌ ① {d} 處理例外 {type(e).__name__}: {e}')
+            print(f'   ❌ ① {d} 處理例外 {type(e).__name__}: {scrub_secrets(str(e))}')
     if not found:
         for dg in ('2017/12/15', '2017/06/15'):
             try:
@@ -1614,7 +1615,7 @@ def probe_round3(fetch_url=None) -> int:
                     found.append(dg)
                     break
             except Exception as e:  # noqa: BLE001
-                print(f'   ❌ ① {dg} 處理例外 {type(e).__name__}: {e}')
+                print(f'   ❌ ① {dg} 處理例外 {type(e).__name__}: {scrub_secrets(str(e))}')
     dx = found[:2]
     print(f'\n   ▶ ① 結論統計:TPEx 外資自營商非零日 = {found or "無"};選定 Dx = {dx or "無(停止②)"}')
     concl.append(f'① TPEx 外資自營商非零日={found};Dx={dx}')
@@ -1648,7 +1649,7 @@ def probe_round3(fetch_url=None) -> int:
             if trows:
                 _r3_t86_checks(trows, d8)
         except Exception as e:  # noqa: BLE001
-            print(f'   ❌ ② {dg} 處理例外 {type(e).__name__}: {e}')
+            print(f'   ❌ ② {dg} 處理例外 {type(e).__name__}: {scrub_secrets(str(e))}')
 
     # ── ③ 市場層級金額對帳 ─────────────────────────────────────────
     print('\n══ ③ 市場層級對帳(Σ 股數×收盤 ÷ summary 買進金額) ══')
@@ -1665,7 +1666,7 @@ def probe_round3(fetch_url=None) -> int:
             _r3_amount_recon(f'EW {dg}', rows, [str(x) for x in cf], crows, js)
             hist[f'③{dg}'] = {'close': ([str(x) for x in cf], crows), 'sum': js}
         except Exception as e:  # noqa: BLE001
-            print(f'   ❌ ③ {dg} 處理例外 {type(e).__name__}: {e}')
+            print(f'   ❌ ③ {dg} 處理例外 {type(e).__name__}: {scrub_secrets(str(e))}')
 
     # ── ④ FinMind 擴樣 ───────────────────────────────────────────
     print('\n══ ④ FinMind 匿名擴樣(10 檔 × 2026-10-08/10-01/09-18) ══')
@@ -1673,7 +1674,7 @@ def probe_round3(fetch_url=None) -> int:
         _, _, r918 = _r3_daily(fetch_url, '④ dailyTrade EW 2026/09/18', '2026/09/18')
         daily_cache['2026/09/18'] = r918
     except Exception as e:  # noqa: BLE001
-        print(f'   ❌ ④ 09/18 dailyTrade 例外 {type(e).__name__}: {e}')
+        print(f'   ❌ ④ 09/18 dailyTrade 例外 {type(e).__name__}: {scrub_secrets(str(e))}')
     picks: list[str] = []
     try:
         cand = []
@@ -1688,7 +1689,7 @@ def probe_round3(fetch_url=None) -> int:
         picks = [c[-1] for c in cand[:10]]
         print(f'   候選數(G5淨/G6淨 皆非零且不同)={len(cand)};選出={picks}')
     except Exception as e:  # noqa: BLE001
-        print(f'   ❌ ④ 選股例外 {type(e).__name__}: {e}')
+        print(f'   ❌ ④ 選股例外 {type(e).__name__}: {scrub_secrets(str(e))}')
     by_day = {d: _r3_by_code(daily_cache.get(d, [])) for d in ('2026/10/08', '2026/10/01', '2026/09/18')}
     # stats[name][side] = {'n': 非零比較數, 'zero': 零值數, 'hits': {idx: 次數}}
     stats: dict = {}
@@ -1730,7 +1731,7 @@ def probe_round3(fetch_url=None) -> int:
                       f'{[(row[_R3_G[k][0]], row[_R3_G[k][1]]) for k in range(1, 8) if _R3_G[k][1] < len(row)]}')
         except Exception as e:  # noqa: BLE001
             fm_fail += 1
-            print(f'   ❌ ④ FinMind {code} 例外 {type(e).__name__}: {e}')
+            print(f'   ❌ ④ FinMind {code} 例外 {type(e).__name__}: {scrub_secrets(str(e))}')
     print('\n   ▶ ④ 結論統計(每個 FinMind name × buy/sell:非零值比較數、命中欄位索引→次數/命中率)')
     for nm, sides in sorted(stats.items()):
         for side, st in sides.items():
@@ -1749,14 +1750,14 @@ def probe_round3(fetch_url=None) -> int:
               f'date={(jt or {}).get("date") if isinstance(jt, dict) else None!r} 列數={len(trows)}')
         concl.append(f'⑤ T86 20261009 stat={(jt or {}).get("stat") if isinstance(jt, dict) else None!r} 列數={len(trows)}')
     except Exception as e:  # noqa: BLE001
-        print(f'   ❌ ⑤ T86 例外 {type(e).__name__}: {e}')
+        print(f'   ❌ ⑤ T86 例外 {type(e).__name__}: {scrub_secrets(str(e))}')
     for dfmt in ('20261008', '2026-10-08', '2026/12/31'):
         try:
             j, _, rows = _r3_daily(fetch_url, f'⑤ dailyTrade EW date={dfmt}', dfmt)
             concl.append(f'⑤ dailyTrade date={dfmt} stat={(j or {}).get("stat") if isinstance(j, dict) else None!r} '
                          f'date={(j or {}).get("date") if isinstance(j, dict) else None!r} 列數={len(rows)}')
         except Exception as e:  # noqa: BLE001
-            print(f'   ❌ ⑤ dailyTrade {dfmt} 例外 {type(e).__name__}: {e}')
+            print(f'   ❌ ⑤ dailyTrade {dfmt} 例外 {type(e).__name__}: {scrub_secrets(str(e))}')
 
     # ── ③-AL(額度允許才跑) ─────────────────────────────────────
     print(f'\n══ ③-AL sect=AL 版本(剩餘額度 {_r3_left()} 請求;每日需 2 請求) ══')
@@ -1775,7 +1776,7 @@ def probe_round3(fetch_url=None) -> int:
             _r3_amount_recon(f'AL {dg}', rows, [str(x) for x in cf], crows,
                              hist.get(f'③{dg}', {}).get('sum'))
         except Exception as e:  # noqa: BLE001
-            print(f'   ❌ ③-AL {dg} 例外 {type(e).__name__}: {e}')
+            print(f'   ❌ ③-AL {dg} 例外 {type(e).__name__}: {scrub_secrets(str(e))}')
 
     print(f'\n══ 第 3 輪結論統計(共送出 {_TW_REQ_COUNT} 個 probe 請求) ══')
     for c in concl:
@@ -1957,8 +1958,8 @@ def probe_round4(fetch_url=None) -> int:
                 _r4_breakdown(f'EW {dg}', rows, [str(x) for x in cf], crows, js)
             except Exception as e:  # noqa: BLE001
                 import traceback
-                print(f'   ❌ {dg} 例外 {type(e).__name__}: {e}')
-                traceback.print_exc()
+                print(f'   ❌ {dg} 例外 {type(e).__name__}: {scrub_secrets(str(e))}')
+                print(scrub_secrets(traceback.format_exc()), file=sys.stderr)
 
         print('\n══ ③ insti/summary 變體(最多 2 個;2026/10/08) ══')
         for lab, extra in (('sect=EW', {'sect': 'EW'}), ('sect=AL', {'sect': 'AL'})):
@@ -1969,7 +1970,7 @@ def probe_round4(fetch_url=None) -> int:
                 print(f'   ↳ 與先前某回應 body 完全相同={dup}')
                 _r4_print_meta(f'summary 變體 {lab}', jv)
             except Exception as e:  # noqa: BLE001
-                print(f'   ❌ 變體 {lab} 例外 {type(e).__name__}: {e}')
+                print(f'   ❌ 變體 {lab} 例外 {type(e).__name__}: {scrub_secrets(str(e))}')
 
         print(f'\n══ ⑤ sect=AL 版本 2026/10/08(剩餘額度 {_TW_MAX_REQ - _TW_REQ_COUNT}) ══')
         if _TW_MAX_REQ - _TW_REQ_COUNT >= 2:
@@ -1985,7 +1986,7 @@ def probe_round4(fetch_url=None) -> int:
                 _r4_breakdown(f'AL {dg}', rows, [str(x) for x in cf], crows,
                               cache.get(dg, {}).get('sum'))
             except Exception as e:  # noqa: BLE001
-                print(f'   ❌ ⑤ 例外 {type(e).__name__}: {e}')
+                print(f'   ❌ ⑤ 例外 {type(e).__name__}: {scrub_secrets(str(e))}')
 
         print(f'\n══ 請求總結(共送出 {_TW_REQ_COUNT} 個 probe 請求) ══')
         for lab, res in _TW_SUMMARY:
@@ -2075,12 +2076,12 @@ def _r5_step1() -> None:
         try:
             inst = _get_tpex_day(ds) or {}
         except Exception as e:  # noqa: BLE001 — 正式碼理論上不拋;拋了要看見
-            print(f'   ❌ _get_tpex_day 例外 {type(e).__name__}: {e}')
+            print(f'   ❌ _get_tpex_day 例外 {type(e).__name__}: {scrub_secrets(str(e))}')
             inst = {}
         try:
             close = fetch_tpex_close_day(ds) or {}
         except Exception as e:  # noqa: BLE001
-            print(f'   ❌ fetch_tpex_close_day 例外 {type(e).__name__}: {e}')
+            print(f'   ❌ fetch_tpex_close_day 例外 {type(e).__name__}: {scrub_secrets(str(e))}')
             close = {}
         ist, cst = get_tpex_day_status(ds), get_tpex_close_status(ds)
         print(f'   法人 status={ist!r} 筆數={len(inst)} | 收盤 status={cst!r} 筆數={len(close)}')
@@ -2113,7 +2114,7 @@ def _r5_step2(fetch_url) -> None:
         try:
             r = fetch_url(url, headers=hdr, params=params, timeout=20, attempts=1)
         except Exception as e:  # noqa: BLE001
-            print(f'   ❌ EXC {type(e).__name__}: {_tw_redact(str(e))}')
+            print(f'   ❌ EXC {type(e).__name__}: {_tw_redact(scrub_secrets(str(e)))}')
             continue
         if r is None:
             print('   ❌ fetch_url 回 None')
@@ -2180,7 +2181,7 @@ def _r5_step3(fetch_url) -> None:
     try:
         industry_map = fetch_industry_map_bulk() or {}
     except Exception as e:  # noqa: BLE001
-        print(f'   ❌ fetch_industry_map_bulk 例外 {type(e).__name__}: {e}')
+        print(f'   ❌ fetch_industry_map_bulk 例外 {type(e).__name__}: {scrub_secrets(str(e))}')
         industry_map = {}
     industry_map = SF._clean_industry_map(industry_map)
     print(f'   industry_map 筆數={len(industry_map)};樣本 '
@@ -2194,8 +2195,8 @@ def _r5_step3(fetch_url) -> None:
             inst_df, price_df, diag = SF._collect_days([d])
         except Exception as e:  # noqa: BLE001
             import traceback
-            print(f'   ❌ _collect_days 例外 {type(e).__name__}: {e}')
-            traceback.print_exc()
+            print(f'   ❌ _collect_days 例外 {type(e).__name__}: {scrub_secrets(str(e))}')
+            print(scrub_secrets(traceback.format_exc()), file=sys.stderr)
             continue
         pdd = diag['per_day'].get(ds, {})
         print(f'   _collect_days per_day = {pdd!r}')
@@ -2210,8 +2211,8 @@ def _r5_step3(fetch_url) -> None:
             sd_all, cov_all = compute_sector_daily_net(inst_df, price_df, industry_map)
         except Exception as e:  # noqa: BLE001
             import traceback
-            print(f'   ❌ compute_sector_daily_net 例外 {type(e).__name__}: {e}')
-            traceback.print_exc()
+            print(f'   ❌ compute_sector_daily_net 例外 {type(e).__name__}: {scrub_secrets(str(e))}')
+            print(scrub_secrets(traceback.format_exc()), file=sys.stderr)
             continue
         print(f'   僅上市 inst 列={len(inst_tw)} 價格列={len(price_tw)};上市+上櫃 inst 列={len(inst_df)} 價格列={len(price_df)}')
         print(f'   n_stocks 合計:僅上市={int(sd_tw["n_stocks"].sum()) if len(sd_tw) else 0} '
@@ -2266,7 +2267,7 @@ def _r5_step3(fetch_url) -> None:
                                    'response': 'json'}, timeout=25, attempts=1)
             jsum = js.json() if js is not None else None
         except Exception as e:  # noqa: BLE001
-            print(f'   ❌ insti/summary 例外 {type(e).__name__}: {e}')
+            print(f'   ❌ insti/summary 例外 {type(e).__name__}: {scrub_secrets(str(e))}')
             jsum = None
         lab, row = _r3_summary_row(jsum, '不含') if isinstance(jsum, dict) else (None, None)
         net_yuan = _tw_n(_tw_cell(row, 3)) if row is not None else None
@@ -2303,8 +2304,8 @@ def probe_round5(fetch_url=None) -> int:
                 fn()
             except Exception as e:  # noqa: BLE001 — 一段炸了不擋下一段,但要印出來
                 import traceback
-                print(f'   ❌ 段 {step} 例外 {type(e).__name__}: {e}')
-                traceback.print_exc()
+                print(f'   ❌ 段 {step} 例外 {type(e).__name__}: {scrub_secrets(str(e))}')
+                print(scrub_secrets(traceback.format_exc()), file=sys.stderr)
     finally:
         restore()
     print(f'\n══ 請求總結:送出 {_R5_STATE["n"]} 個(上限 {_R5_MAX_REQ};fetch_url 每呼叫內部依 attempts '
@@ -2326,7 +2327,7 @@ def _r6_ticker_sector() -> dict:
     try:
         d = _tw_json.loads(p.read_text(encoding='utf-8'))
     except Exception as e:  # noqa: BLE001
-        print(f'   ❌ 讀 {p} 失敗 {type(e).__name__}: {e}')
+        print(f'   ❌ 讀 {p} 失敗 {type(e).__name__}: {scrub_secrets(str(e))}')
         return {}
     print(f'   ticker_sector.json 筆數={len(d)}(路徑 {p.relative_to(_REPO_ROOT)})')
     return {str(k): str(v) for k, v in d.items()} if isinstance(d, dict) else {}
@@ -2341,7 +2342,7 @@ def _r6_names(fetch_url, ds: str) -> dict:
                       timeout=20, attempts=1)
         _, rows = _tw_first_table(r.json() if r is not None else None)
     except Exception as e:  # noqa: BLE001
-        print(f'   ⚠️ 名稱表取得失敗 {type(e).__name__}: {e}(名稱留空)')
+        print(f'   ⚠️ 名稱表取得失敗 {type(e).__name__}: {scrub_secrets(str(e))}(名稱留空)')
         return {}
     return {str(_tw_cell(x, 0)).strip(): str(_tw_cell(x, 1)).strip()
             for x in rows if isinstance(x, (list, tuple)) and len(x) > 1}
@@ -2387,7 +2388,7 @@ def _r6_day(fetch_url, ds: str, sector_map: dict, parquet_df) -> None:
                                'response': 'json'}, timeout=25, attempts=1)
         jsum = js.json() if js is not None else None
     except Exception as e:  # noqa: BLE001
-        print(f'   ❌ insti/summary 例外 {type(e).__name__}: {e}')
+        print(f'   ❌ insti/summary 例外 {type(e).__name__}: {scrub_secrets(str(e))}')
         jsum = None
     if isinstance(jsum, dict):
         _, srows = _tw_first_table(jsum)
@@ -2448,15 +2449,15 @@ def probe_round6(fetch_url=None) -> int:
             import pandas as _pd
             pq = _pd.read_parquet(_REPO_ROOT / 'data_cache' / 'sector_flow' / 'daily_net.parquet')
         except Exception as e:  # noqa: BLE001
-            print(f'   ⚠️ 讀 daily_net.parquet 失敗 {type(e).__name__}: {e}')
+            print(f'   ⚠️ 讀 daily_net.parquet 失敗 {type(e).__name__}: {scrub_secrets(str(e))}')
             pq = None
         for ds in _R6_DATES:
             try:
                 _r6_day(fetch_url, ds, sector_map, pq)
             except Exception as e:  # noqa: BLE001 — 一天炸了不擋下一天,但要印出來
                 import traceback
-                print(f'   ❌ {ds} 例外 {type(e).__name__}: {e}')
-                traceback.print_exc()
+                print(f'   ❌ {ds} 例外 {type(e).__name__}: {scrub_secrets(str(e))}')
+                print(scrub_secrets(traceback.format_exc()), file=sys.stderr)
     finally:
         restore()
         _R5_MAX_REQ = saved_max
@@ -2515,7 +2516,7 @@ def _r7_get(fetch_url, label: str, url: str, params: dict | None = None,
     try:
         r = fetch_url(url, headers=headers, params=params, timeout=timeout, attempts=2)
     except Exception as e:  # noqa: BLE001
-        print(f'   ❌ EXC {type(e).__name__}: {_tw_redact(str(e))}')
+        print(f'   ❌ EXC {type(e).__name__}: {_tw_redact(scrub_secrets(str(e)))}')
         return None, b'', ''
     if r is None:
         print('   ❌ fetch_url 回 None(非 200 / NAS→直連→中繼皆敗;見上方 [proxy] log)')
@@ -2534,7 +2535,7 @@ def _r7_json_list(raw: bytes, label: str):
     try:
         j = _tw_json.loads(raw.decode('utf-8-sig', errors='replace'))
     except Exception as e:  # noqa: BLE001
-        print(f'   ⚠️ {label} 非 JSON({type(e).__name__}: {e});body[:300]='
+        print(f'   ⚠️ {label} 非 JSON({type(e).__name__}: {scrub_secrets(str(e))});body[:300]='
               f'{_tw_redact(raw[:300].decode("utf-8", errors="replace"))!r}')
         return None
     if not isinstance(j, list):
@@ -2668,7 +2669,7 @@ def _r7_finmind_rows(token: str) -> list:
     try:
         r = requests.get(_R7_FM, params={'dataset': 'TaiwanStockInfo'}, headers=hdr, timeout=60)
     except Exception as e:  # noqa: BLE001
-        print(f'   ❌ FinMind EXC {type(e).__name__}: {_tw_redact(str(e))}')
+        print(f'   ❌ FinMind EXC {type(e).__name__}: {_tw_redact(scrub_secrets(str(e)))}')
         return []
     finally:
         _R5_STATE['last'] = _tw_time.time()
@@ -3104,7 +3105,7 @@ def _legacy_main() -> int:
         try:
             r = fetch_url(url, timeout=15, attempts=1)
         except Exception as e:  # fetch_url 理論上不拋,保險起見
-            print(f'❌ {label} | EXC {type(e).__name__}: {e}')
+            print(f'❌ {label} | EXC {type(e).__name__}: {scrub_secrets(str(e))}')
             continue
         if r is None:
             print(f'❌ {label} | 無回應(NAS+直連皆敗)')
@@ -3157,8 +3158,8 @@ def _prod_smoke() -> None:
               f'｜cached_at={_r.get("cached_at")}｜fetched_at={_r.get("fetched_at")}')
     except Exception as _e:
         import traceback
-        print(f'❌ fetch_tw_pmi EXC {type(_e).__name__}: {_e}')
-        traceback.print_exc()
+        print(f'❌ fetch_tw_pmi EXC {type(_e).__name__}: {scrub_secrets(str(_e))}')
+        print(scrub_secrets(traceback.format_exc()), file=sys.stderr)
     try:
         from src.data.macro.macro_snapshot import fetch_export_block
         _r = fetch_export_block(fred_api_key='', finmind_token='')
@@ -3166,8 +3167,8 @@ def _prod_smoke() -> None:
               f'_err_export={_r.get("_err_export")}')
     except Exception as _e:
         import traceback
-        print(f'❌ fetch_export_block EXC {type(_e).__name__}: {_e}')
-        traceback.print_exc()
+        print(f'❌ fetch_export_block EXC {type(_e).__name__}: {scrub_secrets(str(_e))}')
+        print(scrub_secrets(traceback.format_exc()), file=sys.stderr)
 
 
 def main(argv: list[str] | None = None) -> int:

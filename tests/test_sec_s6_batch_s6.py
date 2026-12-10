@@ -635,6 +635,8 @@ def test_r29c_mutant_last_segment_not_required_as_suffix_masks_unrelated_text():
 
 
 _S6_OFF.append(_R29C_OFF)
+#: A-6（G1 預審 SHOULD-2）：header 名型金鑰三條新規則，同樣登記，讓「關掉 ⇒ 與 main 逐字相同」繼續成立。
+_S6_OFF.append(("    (_HDR_COLON_QUOTED_RE, _mask_value),\n    (_HDR_COLON_BARE_RE, _mask_value),\n    (_HDR_ASSIGN_RE, _mask_value),\n", ""))
 _S6_EXTRA_CORPUS.extend(_R29C[::3] + [repr(x) for x in _R29C[1::7]] + [repr(repr(x)) for x in _R29C[2::7]])
 
 

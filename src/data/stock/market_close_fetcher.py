@@ -35,6 +35,7 @@ from shared.tpex_schema import (  # 批 Z41 TPEx 官方新網站 JSON 結構契�
     TPEX_CLOSE_TITLE_PREFIX, TPEX_CLOSE_UNIT_GUARD_MIN_PASS_RATIO, TPEX_CLOSE_VWAP_REL_TOL,
     check_tpex_envelope, clean_tpex_field_name, parse_tpex_price, tpex_query_date,
     tpex_redirected_to_error, tpex_roc_date)
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 FINMIND_URL = "https://api.finmindtrade.com/api/v4/data"
 _HDR_JSON = {"User-Agent": "Mozilla/5.0", "Accept": "application/json"}
@@ -57,7 +58,7 @@ def _fetch(url: str, params: dict | None = None, timeout: int = 20,
                                 headers=headers or _HDR_JSON)
         except Exception as e:  # §1:不吞例外,log 後回 None
             print(f"[market_close] 直連 fallback 失敗 {url[:60]}: "
-                  f"{type(e).__name__}: {e}")
+                  f"{type(e).__name__}: {scrub_secrets(str(e))}")
             return None
 
 
@@ -122,7 +123,7 @@ def fetch_twse_close_day(ds: str) -> dict:
             print(f"[TWSE close] {ds}: {len(out)} 檔")
         return out
     except Exception as e:
-        print(f"[TWSE close] {ds} 失敗: {type(e).__name__}: {e}")
+        print(f"[TWSE close] {ds} 失敗: {type(e).__name__}: {scrub_secrets(str(e))}")
         return {}
 
 
@@ -310,7 +311,7 @@ def _finmind_industry_rows(token: str) -> list[dict] | None:
               f"{len({str(x.get('stock_id', '')).strip() for x in rows})} 檔")
         return rows
     except Exception as e:
-        print(f"[industry/FinMind] ❌ {type(e).__name__}: {e}")
+        print(f"[industry/FinMind] ❌ {type(e).__name__}: {scrub_secrets(str(e))}")
         return None
 
 

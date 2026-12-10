@@ -23,6 +23,7 @@ except ImportError:
 from shared.fail_cooldown import (CachedFailure as _CachedFailure, FailCooldown as _FailCooldown,
                                   NO_HIT as _FC_NO_HIT)
 from shared.ttls import TTL_1DAY
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 #: XV-M3-S4e(40·§1.A-3 (b)):配息抓取失敗退避。冷卻期內同一檔不重打 yfinance,回同一份失敗值(空 Series)。
 _dividends_fail_cooldown = _FailCooldown()
@@ -100,7 +101,7 @@ def _fetch_annual_dividends_body(ticker: str) -> pd.Series:
             pass
         return _annual
     except Exception as _e:
-        print(f'[dividend_fetcher] dividend fetch 失敗 {ticker}: {_e}')
+        print(f'[dividend_fetcher] dividend fetch 失敗 {ticker}: {scrub_secrets(str(_e))}')
         raise _CachedFailure(pd.Series(dtype=float))   # 例外＝確定失敗:回空 Series 但不入快取
     finally:
         # 還原環境變數,避免污染其他模組

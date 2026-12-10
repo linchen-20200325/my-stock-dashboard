@@ -33,6 +33,7 @@ from shared.fetch_monitor import monitored
 from shared.ttls import TTL_1DAY
 from src.config import FINMIND_API_URL  # Batch 10b v18.412 SSOT
 from src.data.core.provenance import prov_log
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 
 #: XV-M3-S4a(40·§1.A-3 (b)):股本抓取失敗退避。冷卻期內同一檔不重打 FinMind,回同一份失敗值(0.0)。
@@ -122,7 +123,7 @@ def _fetch_share_capital_body(sid: str) -> float:
         raise
     except Exception as _e:
         import sys as _sys
-        print(f'[fetch_share_capital] swallow: {type(_e).__name__}: {_e}', file=_sys.stderr)
+        print(f'[fetch_share_capital] swallow: {type(_e).__name__}: {scrub_secrets(str(_e))}', file=_sys.stderr)
         raise _CachedFailure(0.0)              # 例外＝確定失敗:回 0.0 但不入快取
 
 

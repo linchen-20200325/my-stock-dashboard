@@ -133,11 +133,13 @@ _REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
+
 try:
     import numpy as np
     import pandas as pd
 except ImportError as _e:  # §1 Fail Loud：缺套件就講清楚缺什麼，別裝沒事
-    print(f"[FATAL] 缺必要套件：{_e}\n請先 `pip install -r requirements.txt`")
+    print(f"[FATAL] 缺必要套件：{scrub_secrets(str(_e))}\n請先 `pip install -r requirements.txt`")
     raise SystemExit(1)
 
 
@@ -231,7 +233,7 @@ def _rolling_pct_rank(s: "pd.Series", window: int) -> "pd.Series":
         return _rpr(s, window=window)
     except Exception as _e:  # noqa: BLE001
         print(f"  [WARN] 無法 import shared.stats_helpers.rolling_pct_rank"
-              f"（{type(_e).__name__}: {_e}），改用同式 inline fallback"
+              f"（{type(_e).__name__}: {scrub_secrets(str(_e))}），改用同式 inline fallback"
               f"（公式抄自 shared/stats_helpers.py:257-263）")
         if s.empty:
             return s
@@ -881,7 +883,7 @@ def step0_inventory(cache_dir: Path, args) -> dict:
                       f"{int(v.get('row_count') or 0):>8}   {v.get('last_error') or '-'}"
                       + (f"  [fetch_outcome={v['fetch_outcome']}]" if v.get("fetch_outcome") else ""))  # B2:空抓取三態
         except Exception as e:  # noqa: BLE001
-            print(f"  [WARN] 解析失敗：{type(e).__name__}: {e}")
+            print(f"  [WARN] 解析失敗：{type(e).__name__}: {scrub_secrets(str(e))}")
     else:
         print(f"  [MISSING] {meta_path} 不存在")
 
@@ -1295,7 +1297,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             if not written:
                 print("  （沒有可輸出的序列）")
         except Exception as e:  # noqa: BLE001
-            print(f"  [WARN] CSV 寫入失敗（不影響上方結論）：{type(e).__name__}: {e}")
+            print(f"  [WARN] CSV 寫入失敗（不影響上方結論）：{type(e).__name__}: {scrub_secrets(str(e))}")
 
     # ── 資料限制（誠實收尾）────────────────────────────────────────────────
     section("§7  資料限制 —— 哪些分析沒跑成、哪些結論不能信",
@@ -1331,7 +1333,7 @@ if __name__ == "__main__":
         raise
     except Exception as _e:  # noqa: BLE001 — §1：不吞例外，完整 traceback 給 user
         import traceback
-        traceback.print_exc()
-        print(f"\n[FATAL] 未預期例外：{type(_e).__name__}: {_e}")
+        print(scrub_secrets(traceback.format_exc()), file=sys.stderr)
+        print(f"\n[FATAL] 未預期例外：{type(_e).__name__}: {scrub_secrets(str(_e))}")
         print("        （作者從未執行過本腳本 —— 請把上面整段 traceback 貼回來）")
         raise SystemExit(1)

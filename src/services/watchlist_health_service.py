@@ -26,6 +26,7 @@ from src.compute.etf.asset_lag import (
     classify_lag_verdict,
     pick_benchmark,
 )
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 _KIND_LABEL = {"etf": "ETF", "stock": "個股", "unknown": "未知"}
 
@@ -115,7 +116,7 @@ def evaluate_one(ticker: str, *, period: str = "1y") -> dict:
         row["反彈弱勢率%"] = _m["up_ratio"]
         row["樣本日"] = _m["sample"]
     except Exception as _e:                     # 逐檔隔離:單檔炸不拖垮整表(§1 loud log)
-        print(f"[watchlist_health/{ticker}] {type(_e).__name__}: {_e}")
+        print(f"[watchlist_health/{ticker}] {type(_e).__name__}: {scrub_secrets(str(_e))}")
         row["燈號"] = f"⚪ 抓取失敗：{type(_e).__name__}"
         return row
 

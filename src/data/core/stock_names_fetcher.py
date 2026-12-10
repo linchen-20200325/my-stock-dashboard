@@ -20,6 +20,7 @@ import os
 import pickle
 import datetime
 import requests
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 
 _CACHE_DIR = '/tmp/st_cache'
@@ -89,7 +90,7 @@ def _build_dynamic_name_cache(static_fallback: dict | None = None) -> dict:
                     if len(result) > 100:
                         break
         except Exception as e:
-            print(f'[股名快取] TWSE 抓取失敗: {e}')
+            print(f'[股名快取] TWSE 抓取失敗: {scrub_secrets(str(e))}')
 
     # 2. TPEx 上櫃
     try:
@@ -106,7 +107,7 @@ def _build_dynamic_name_cache(static_fallback: dict | None = None) -> dict:
                         result[code] = name
                 print(f'[股名快取] TPEx: +{len(result)-before} 筆')
     except Exception as e:
-        print(f'[股名快取] TPEx 抓取失敗: {e}')
+        print(f'[股名快取] TPEx 抓取失敗: {scrub_secrets(str(e))}')
 
     # 3. 合併靜態備援(不覆蓋動態結果)
     if static_fallback:

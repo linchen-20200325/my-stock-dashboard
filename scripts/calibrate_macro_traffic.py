@@ -51,6 +51,7 @@ import pandas as pd
 _REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 
 # ════════════════════════════════════════════════════════════════
@@ -73,7 +74,7 @@ def load_from_cache(years: int = 5) -> Optional[pd.DataFrame]:
     try:
         df = pd.read_parquet(_twii_path)
     except Exception as e:
-        print(f"[calibrate/cache] 讀 twii_ohlcv 失敗：{type(e).__name__}: {e}")
+        print(f"[calibrate/cache] 讀 twii_ohlcv 失敗：{type(e).__name__}: {scrub_secrets(str(e))}")
         return None
     # 整型化：date → DatetimeIndex、欄位首字母大寫對齊既有 _build_features_at
     df["date"] = pd.to_datetime(df["date"])
@@ -140,7 +141,7 @@ def _enrich_with_finmind(df_twii: pd.DataFrame) -> pd.DataFrame:
                 for c in cols:
                     out[c] = aligned[c].to_numpy()
         except Exception as e:
-            print(f"[calibrate/enrich] {fname} 讀檔失敗：{type(e).__name__}: {e}")
+            print(f"[calibrate/enrich] {fname} 讀檔失敗：{type(e).__name__}: {scrub_secrets(str(e))}")
             for c in cols:
                 if c not in out.columns:
                     out[c] = float("nan")
@@ -177,7 +178,7 @@ def fetch_twii_ohlcv(range_: str = "2y") -> Optional[pd.DataFrame]:
             f"拒絕 fallback 到合成資料 —— 校準結果會是假的。"
         ) from e
     except Exception as e:
-        print(f"[calibrate] fetch_twii_ohlcv 異常：{type(e).__name__}: {e}")
+        print(f"[calibrate] fetch_twii_ohlcv 異常：{type(e).__name__}: {scrub_secrets(str(e))}")
         return None
 
 

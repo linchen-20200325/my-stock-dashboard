@@ -62,6 +62,7 @@ import streamlit as st
 from src.compute.macro.macro_helpers import calc_traffic_light
 from src.compute.macro.warroom_summary import build_warroom_summary
 from src.services.section_inputs import load_section_inputs
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 
 @dataclass(frozen=True)
@@ -120,7 +121,7 @@ def compute_and_store_warroom_summary() -> WarroomApplyResult:
     except Exception as _e:  # noqa: BLE001 — 不吞：pop 之後原樣往上拋
         _had = "warroom_summary" in st.session_state
         st.session_state.pop("warroom_summary", None)
-        print(f"[warroom_apply] ❌ 整理紅綠燈結論失敗：{type(_e).__name__}: {_e} —— "
+        print(f"[warroom_apply] ❌ 整理紅綠燈結論失敗：{type(_e).__name__}: {scrub_secrets(str(_e))} —— "
               f"{'已刪除上一份 warroom_summary' if _had else 'session 本來就沒有 warroom_summary'}"
               "（不讓上一輪的結論冒充今天的）")
         raise
