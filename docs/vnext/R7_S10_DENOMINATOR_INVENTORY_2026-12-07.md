@@ -238,11 +238,12 @@
 > 來源：B1→C1（副本 O1）15:10Z 回報（AI2 轉錄；B1 僅引本檔 §1／§2 既有欄位，**本檔未沿 §1／§2 重驗**；§1／§2 沒寫＝NV，不推定）。回報所引盤點行號為 B1 讀取舊版之行號，2394d07e 後可能位移，**以盤點 ID 為準**。R／O／E 本表不補（§3.5 另列候選）。GPT 14:56:30Z 原則：①取得完整度按獨立需求計，不按 `DATA_REGISTRY` 76 筆，也不按舊「八項新鮮度總覽」（M33 僅接入狀態診斷）；②個股與 ETF 分開；③自產列＝衍生分析證據、不重複計其原始輸入；④R／O／E 本檔不補。
 
 **去重與拆分結果（候選）**
+- **性質（O1 c7590814130 S5）**：下列 60／68 為候選拆分計數，**含缺口／衍生／後設／自產，非取得完整度分母**；分母待 D1／GPT 核定後另列；不得依列數算比例。68 的分類小計（O1 重算，候選）＝原始 42＋缺口 11＋衍生 11＋後設 2＋自產 2。
 - 61 列（M01–M33、T01–T28）→ 60 個需求 ID：僅 T28（市場位階／Risk Cap 同 M03／M04）併入 REQ-M03＋REQ-M04（§1／§2 載「同一事實、只計一次」「同一份事實三處顯示」）。
 - 衍生列各保留獨立並標上游（不併）：M02→M01；M16→M15；M17→M16＋大盤評分；T02–T05→T01；T07–T09→T06。M27 的 TAIEX 欄為 REQ-M01 的 alt、Change 欄獨立，M27 不整列併。
 - 一列多序列拆需求：M24 拆 3（^DJI／^IXIC／^SOX）；M26 拆 7（TSM ADR／MSFT／AAPL／GOOGL／NVDA／AMD／AVGO）；拆後總需求數 68（為拆分、非去重）。
 - M06：^TNX 為 DGS10 的 alt（§1 同處理、Q5 同）→同一需求、來源登記 2 筆（若 D1 裁不同序列再拆）。M25：§1 該列只有 TWD=X 單一來源；FRED 只出現在權利欄「FRED 未登錄」、不是來源；「M25 一列含多來源」僅見於 §3.5 轉錄＝NV。
-- 同序列多來源（同需求 ID、來源各自登記）：M01（Yahoo parquet＋3 alt）、M10（alt #46／#47）、M11（#44／#52）、M12（#2）、M14（#49–#51）、M19（BFI82U／li_latest／FinMind）、M20（MI_MARGN／li_latest／#71–#74）、M09（7 源賽跑）、M23（RSS 5 源）、T01（FinMind／本機 CSV／yfinance 鏈／fetch_etf_price）、T06（alt #40／#42）。M15：主值為 ^TWII 反推估算（is_proxy）、精確值抓到才覆蓋，估算與精確是否算兩個序列待裁。
+- 同序列多來源（同需求 ID、來源各自登記）：M01（Yahoo parquet＋3 alt）、M10（alt #46／#47）、M11（#44／#52）、M12（#2）、M14（#49–#51）、M19（BFI82U／li_latest／FinMind）、M20（MI_MARGN／li_latest／#71–#74）、M09（7 源賽跑）、M23（RSS 5 源）、T01（FinMind／本機 CSV／yfinance 鏈；僅個股，`fetch_etf_price`＝ETF 價量，個股與 ETF 分開，ETF 日 K 另列 ETF 需求＝待裁、本表尚未建列）、T06（alt #40／#42）。M15：主值為 ^TWII 反推估算（is_proxy）、精確值抓到才覆蓋，估算與精確是否算兩個序列待裁。
 - 疑似同序列但依據不足、**不併、待裁**：M09／M10、M08／M11、M29／T25、M31／T26、T10／T13（registry #38／#63）、T22／T23（PE 口徑未定）。
 - 個股／ETF／市場分組：個股＝T01–T11、T16、T20–T22；ETF＝T12–T15（T10 配息歷史標「357存股」、與 T13 同指 registry #38，是否同需求待裁，不併）；市場／產業＝M01–M27、T17、T19。
 
@@ -253,18 +254,18 @@
 | M03 | 市場位階 regime(單值) | 自產 | 市場頁+標的頁 | 單值 | 事件/每次刷新(R2:M12 轉錄) | regime+light+source 分支 | real_feed.py:107→allocation_service.py:342；page_today.py:2595；real_canonical.py:449/:647 | REQ-M03 |
 | M04 | Risk Cap/建議總持股水位 | 自產/缺口 | 市場頁+標的頁 | 單值 | 同M03 | 核心齊全+現行規則版本 | real_canonical.py:598；page_today.py:2430→allocation_service.py:235 | REQ-M04 |
 | M05 | ^VIX | 原始 | 市場頁 | NV | 日 | current,ma20,date,source | real_canonical.py:623(NewUI2 無取數)；macro_buckets.py:387；page_market.py:164←macro_snapshot.py:171 | REQ-M05 |
-| M06 | US10Y FRED DGS10(^TNX alt) | 原始 | 市場頁 | NV | 日 | NV | real_canonical.py:624；macro_buckets.py:396；page_market.py:191←macro_snapshot.py:668；alt daily_checklist.py:63、_market_blocks.py:235 | REQ-M06 |
+| M06 | US10Y FRED DGS10(^TNX alt) | 原始 | 市場頁 | NV | 日 | NV | real_canonical.py:624；macro_buckets.py:396；page_market.py:191←macro_snapshot.py:672（fetch_us10y_block）；alt daily_checklist.py:63、_market_blocks.py:235 | REQ-M06 |
 | M07 | DX-Y.NYB | 原始 | 市場頁 | NV | 日 | NV | real_canonical.py:626；macro_buckets.py:401；daily_checklist.py:63←daily_data_fetchers.py:190 | REQ-M07 |
 | M08 | 殖利率差/利差(定義未訂) | 缺口 | 市場頁 | NV | NV | NV | real_canonical.py:625；無取數 | REQ-M08 |
-| M09 | 台灣製造業PMI | 原始 | 市場頁 | NV | 月 | NV | macro_buckets.py:366；page_market.py:171←macro_snapshot.py:814(7源) | REQ-M09 |
-| M10 | NDC 景氣對策信號 | 原始 | 市場頁 | NV | 月 | score,signal | macro_buckets.py:356；page_market.py:174←macro_snapshot.py:862；alt #46/#47 | REQ-M10 |
+| M09 | 台灣製造業PMI | 原始 | 市場頁 | NV | 月 | NV | macro_buckets.py:366；page_market.py:171←macro_snapshot.py:818（fetch_tw_pmi_block，7源） | REQ-M09 |
+| M10 | NDC 景氣對策信號 | 原始 | 市場頁 | NV | 月 | score,signal | macro_buckets.py:356；page_market.py:174←macro_snapshot.py:866（fetch_ndc_block）；alt #46/#47 | REQ-M10 |
 | M11 | M1B/M2 年增率 | 原始 | 市場頁 | NV | 月 | m1b_yoy,m2_yoy,data_month | macro_buckets.py:360；page_market.py:182-186←macro_snapshot.py:233 | REQ-M11 |
-| M12 | 美國核心CPI YoY CPILFESL | 原始 | 市場頁 | NV | 月 | yoy,prev_yoy,date | macro_buckets.py:369；page_market.py:187-189←macro_snapshot.py:544 | REQ-M12 |
-| M13 | FEDFUNDS | 原始 | 市場頁 | NV | 月 | current,prev,date | page_market.py:190-192←macro_snapshot.py:721 | REQ-M13 |
-| M14 | 台灣出口YoY(海關) | 原始 | 市場頁 | NV | 月 | yoy,date,source | macro_buckets.py:376；page_market.py:178-180←macro_snapshot.py:1053 | REQ-M14 |
+| M12 | 美國核心CPI YoY CPILFESL | 原始 | 市場頁 | NV | 月 | yoy,prev_yoy,date | macro_buckets.py:369；page_market.py:187-189←macro_snapshot.py:548（fetch_cpi_block） | REQ-M12 |
+| M13 | FEDFUNDS | 原始 | 市場頁 | NV | 月 | current,prev,date | page_market.py:190-192←macro_snapshot.py:725（fetch_fed_funds_block） | REQ-M13 |
+| M14 | 台灣出口YoY(海關) | 原始 | 市場頁 | NV | 月 | yoy,date,source | macro_buckets.py:376；page_market.py:178-180←macro_snapshot.py:1037（fetch_export_block def；B1 原記 :1053） | REQ-M14 |
 | M15 | TWSE 漲跌家數 ADL | 原始 | 市場頁 | 逐日序列 | 日 | NV | macro_buckets.py:408；page_market.py:540←daily_data_fetchers.py:454 | REQ-M15 |
 | M16 | 旌旗指數 | 衍生 | 市場頁 | 5日均 | NV | NV | macro_buckets.py:467；page_market.py:161；jingqi_calc.py:41 | REQ-M16(上游M15) |
-| M17 | 總經健康評分 | 衍生 | 市場頁 | NV | NV | NV | macro_buckets.py:331 | REQ-M17 |
+| M17 | 總經健康評分 | 衍生 | 市場頁 | NV | NV | NV | macro_buckets.py:331 | REQ-M17(上游M16；另一上游「大盤評分」非盤點項) |
 | M18 | TAIFEX largeTraderFutQry 外資期貨淨口 | 原始 | 市場頁 | NV | 日 | li_latest「外資大小」 | macro_buckets.py:415；page_market.py:198←leading_indicators.py:1122 | REQ-M18 |
 | M19 | TWSE BFI82U 三大法人現貨淨買賣超 | 原始 | 市場頁 | NV | 日 | 外資/投信/自營 net | macro_buckets.py:484；page_market.py:362←daily_data_fetchers.py:394；alt li_latest、FinMind TotalInstitutionalInvestors | REQ-M19 |
 | M20 | TWSE MI_MARGN 融資餘額(大盤) | 原始 | 市場頁 | NV | 日 | 純量 | macro_buckets.py:433；page_market.py:574←daily_data_fetchers.py:674；alt li_latest、#71–#74 | REQ-M20 |
