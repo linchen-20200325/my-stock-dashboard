@@ -771,10 +771,10 @@ L3 `services.section_inputs.load_section_inputs(st.session_state)`
 
 ### §16.3 訊號可信度分母 **恆 16**
 
-- **分母來源**：`len(shared.macro_buckets.BUCKET_DANGER_SPECS)`（量測日 2026-09-07 為 **16**）。
+- **分母來源**：`len(shared.macro_buckets.BUCKET_DANGER_SPECS)`（量測日 2026-12-10 為 **16**，與 2026-09-07 同）。
 - **`wired=False` 與 `discriminative=False` 刻意不排除出分母** ——
   把未接線的燈藏起來，等於製造一個永遠 100% 的假可信度。
-  現況（量測日 2026-12-06，`shared/macro_buckets.py::BUCKET_DANGER_SPECS`）：`wired=False` 0 盞（`foreign_net` 外資現貨淨買賣已為 `wired=True`）、
+  現況（量測日 2026-12-10，`shared/macro_buckets.py::BUCKET_DANGER_SPECS`）：`wired=False` 0 盞（`foreign_net` 外資現貨淨買賣已為 `wired=True`）、
   `margin`（融資餘額）`discriminative=False` 1 盞。
 - **參考走勢**（`usdtwd` / `taiex`）住 `REFERENCE_TREND_SPECS`，**不進分母**。
 - **畫面字串格式**（線框原文）：
@@ -800,7 +800,7 @@ D 短線 / E 籌碼 / F 全球風險 / G 跨桶裁決）」。**同一份線框�
   三盞部分涵蓋** —— 硬套七段會留下三段空殼、假裝有結構，
   正是 §1「**嚴禁用空值冒充**」所禁的那種造假。
 - ⭐ **第二個佐證，且獨立於 user**：L0 `ia_nav.SECTION_LABELS['today.detail']`
-  **實測就是**「指標明細（五桶逐段）」（`shared/ia_nav.py`，量測日 2026-09-07）——
+  **實測就是**「指標明細（五桶逐段）」（`shared/ia_nav.py`，量測日 2026-12-10 重核同值）——
   **SSOT 本身就站在五桶那一邊**，線框那句「七段」才是與 SSOT 對不上的一方。
 
 **落地**：
@@ -961,9 +961,9 @@ D 短線 / E 籌碼 / F 全球風險 / G 跨桶裁決）」。**同一份線框�
 | 葉2 多檔比較 | `_render_batch_form()` ＋ `build_batch_card()` | 同上 L3；**下鑽零額外 L3 呼叫**（讀已算完的那一份） |
 
 **取數唯一規則是「一律走 L3」**（判型例外走 L2 純函式）。
-⚠️ **判型的 L2 late import 是刻意的、不是懶惰**：實測（量測日 2026-09-07）
+⚠️ **判型的 L2 late import 是刻意的、不是懶惰**：實測（量測日 2026-12-10；2026-09-07 舊量為 33 個）
 `import src.compute.etf.asset_lag` 會連帶拉進 **pandas / requests / yfinance / streamlit
-＋ 33 個 `src.*` 模組**（含 `src.data.core.data_loader`）——
+＋ 30 個 `src.*` 模組**（計法：新行程 import 前後 `sys.modules` 差集、不含根 `src`、含套件節點與 `asset_lag` 本身）（含 `src.data.core.data_loader`）——
 放在 module level 會讓「打開這一頁」的故障半徑等於整條資料層。
 
 ### §18.2 四態對映 —— **四種「沒有結果」絕不可混**
@@ -1086,12 +1086,12 @@ D 短線 / E 籌碼 / F 全球風險 / G 跨桶裁決）」。**同一份線框�
 
 | 葉 | 葉名常數 | 內容 |
 |---|---|---|
-| 葉1 | `LEAF_WARROOM_TITLE`＝「戰情室（1️⃣~6️⃣ ＋ 80/20 配置偏離）」 | ①~⑦ |
+| 葉1 | `LEAF_WARROOM_TITLE`＝「戰情室（1️⃣~6️⃣ ＋ 80/20 配置偏離）」（常量字面，`page_hold.py:454`） | ①~⑦（區號；標題「1~6＋80/20」與區號 ①~⑦ 為兩套計法，逐區對映未核＝NV，待 A1） |
 | 葉2 | `LEAF_SETUP_TITLE`＝「組合設定（＝組合管理＋Sheet 綁定）」 | 表單（唯一的 `st.form`）＋ 綁定兩張卡 ＋ 持股列預覽 ＋ 未接線兩項 |
 
 | 區 | 內容 | 出處 |
 |---|---|---|
-| ① 結論三張卡 | 該做什麼／訊號可信度／需要處理 | L3 `dividend_station_service.build_station_digest` ＋ `compute_portfolio_totals`；可信度分母走 L4 `station_cards.aggregate_judged` / `tally_states`（**與既有戰情室同一把尺**） |
+| ① 結論三張卡 | 該做什麼／訊號可信度／需要處理 | L3 `dividend_station_service.build_station_digest` ＋ `compute_portfolio_totals`；可信度分母走 L4 `station_cards.aggregate_judged` / `tally_states`（**與既有戰情室同一把尺**；分母＝適用判定的燈格數（逐格計；排除結構不適用與依規格不出等級者），**不是** §16.3 的恆 16——同名「訊號可信度」兩處分母不同、不可互引；逐式核實＝NV，待 A1） |
 | ② 同一個名詞，兩套刻度 | **常駐揭露、非摺疊** | L0 `shared/station_specs.py`（純常數，零 I/O） |
 | ③ 戰情表（燈牆 ＋ VIX） | 235 加碼燈 / 3-3-3 / 健檢四盞 | L3 `get_station_rows` / `fetch_vix`；燈牆渲染走 L4 `station_cards.render_light_wall` / `render_legend` |
 | ④ 換股建議 | 換出（體質轉弱）→ 換入（來自觀察清單）＋ 已套用總經位階 | L3 `get_switch_in_candidates` ＋ `build_switch_advice` ＋ `get_station_macro` |
@@ -1134,8 +1134,8 @@ D 短線 / E 籌碼 / F 全球風險 / G 跨桶裁決）」。**同一份線框�
    故傳**字面 `True`** —— 那是**陳述**「這個揭露永遠開著」，不是恆真式。
    （恆真式的問題不在於它恆真，而在於它**假裝自己在判斷**。）
 
-⚠️ **本頁會判 `UI_DEGRADED` 的有三處（② 兩套刻度；⑥ 壓力測試與 VaR；⑥ 配息現金流），都不是硬湊的；以下先說 ②**：它直接讀 L0
-`station_specs` 的 `discriminative` 旗標。實測（量測日 2026-09-07）`KEY_STOCK_TREND`
+⚠️ **本頁會判 `UI_DEGRADED` 的有三處（② 兩套刻度；⑥ 壓力測試與 VaR；⑥ 配息現金流），都不是硬湊的；以下先說 ②（⑥ 兩處的判定依據本節尚未逐項說明＝NV，待 A1 實讀補）**：它直接讀 L0
+`station_specs` 的 `discriminative` 旗標。實測（量測日 2026-12-10 重核，2026-09-07 同）`KEY_STOCK_TREND`
 （財報趨勢）標了 `discriminative=False`，而那盞燈正是本頁個股「健檢」欄的輸入之一 ——
 **所以本頁這一側的刻度確實有一個已失準的輸入**。旗標若被改回 `True`，這張卡會**自己**變回 live。
 
