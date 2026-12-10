@@ -574,14 +574,25 @@ def fetch_vix(*, strict: bool = False) -> float | None:
 
 
 def _latest_vix_close() -> float | None:
-    """`fetch_vix()` 的本體（**不吞例外**）。上游沒回任何可用收盤 → `None`。"""
+    """`fetch_vix()` 的本體（**不吞例外**）。上游沒回任何可用收盤 → `None`。
+
+    有限但無效的末筆（≤0 含 -0.0、> `VIX_FETCH_MAX`）→ `None`（取數層當抓取失敗；客戶批 Z13 Q-r8b ②
+    在同一事實另一取數層的延伸，規則同 `macro_snapshot.fetch_vix_block`）。
+    ⛔ 非有限值（±inf）**不**在此轉 None：照舊原樣外流，交既有 Z51／Z52 判「資料異常，不下結論」
+    （資料異常 ≠ 抓不到；轉 None 會放寬已裁的 fail-closed）。正常值不 round。
+    """
+    import math
+    from shared.vix_validity import VIX_FETCH_MAX, vix_value_or_none
     from src.data.macro.macro_core import fetch_yf_close
     _s = fetch_yf_close("^VIX", range_="6mo")
     if _s is not None and len(_s):
         import pandas as pd
         _v = pd.Series(_s).dropna()
         if len(_v):
-            return float(_v.iloc[-1])
+            _last = float(_v.iloc[-1])
+            if math.isfinite(_last) and vix_value_or_none(_last, upper=VIX_FETCH_MAX) is None:
+                return None
+            return _last
     return None
 
 
