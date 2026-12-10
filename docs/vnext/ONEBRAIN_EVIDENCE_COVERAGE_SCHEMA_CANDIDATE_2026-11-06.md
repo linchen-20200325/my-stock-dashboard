@@ -118,7 +118,7 @@ R／O／E：sidecar scope（R／O／E／UNCLASSIFIED，預設 UNCLASSIFIED；#16
 | 4 | `required_field_missing`（含 numerator_missing／capex_missing／inventory_partial_missing） | missing／no_input | 尚無法判定 |
 | 5 | `basis_unproven` | **無狀態碼**（8.2 末句；sidecar tri-state #1657 候選）→**缺口列**，禁止借用 not_defined | 尚無法判定（無專屬狀態碼，缺口列） |
 | 6 | `invalid_denominator` | **無對應 MissingReason**（no_variation 語意不同，不標 invalid）→**缺口列** | 尚無法判定（R7 §3：零分母不顯示 0/0／0%／100%） |
-| 7 | `precision_insufficient` | DataStatus 無對應；`WITHHELD_undetermined`；不映 contract_drift | 尚無法判定；**8.2② 例外**（AI2 裁，既有規則解釋、非新語意）：依據 Q30(i)「B 證據不足＝未評估 N/A」；舊快取缺 additive `ratio_raw` 是判定精度不足、值未被證錯，映 contract_drift 會產生「未通過」而與 Q30 衝突 |
+| 7 | `precision_insufficient` | DataStatus 無對應；`WITHHELD_undetermined`；不映 contract_drift | 尚無法判定；**8.2② 例外**（AI2 裁，既有規則解釋、非新語意；出處＝工作池 c7568940926 段【21:02Z P1 契約輸入收件／precision_insufficient 裁】）：依據 Q30(i)「B 證據不足＝未評估 N/A」；舊快取缺 additive `ratio_raw` 是判定精度不足、值未被證錯，映 contract_drift 會產生「未通過」而與 Q30 衝突 |
 | 8 | `status_unrecognized` | DataStatus 無對應；`WITHHELD_undetermined`（依 8.2③） | 尚無法判定 |
 
 附：真 0（值存在＝0）＝ok，與上列八碼嚴格分開。八碼不影響新鮮度軸；`freshness_axis`（#1665）另判，兩軸皆須取用。
