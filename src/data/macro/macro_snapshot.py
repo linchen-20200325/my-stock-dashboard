@@ -290,14 +290,16 @@ def fetch_m1b_m2_block(fred_api_key: str = '') -> dict | None:
         from src.data.proxy import fetch_url as _fu_m1
         _fp_m1 = {'api_key': fred_api_key} if fred_api_key else {}
         _fred_base_p = {'file_type': 'json', 'sort_order': 'asc', 'limit': 36, **_fp_m1}
-        _fred_m1b_r = _fu_m1('https://api.stlouisfed.org/fred/series/observations',
-                             params={'series_id': 'MYAGM1TWA189S', **_fred_base_p},
-                             timeout=12, attempts=1)
-        _fred_m2_r = _fu_m1('https://api.stlouisfed.org/fred/series/observations',
-                            params={'series_id': 'MYAGM2TWA189S', **_fred_base_p},
-                            timeout=12, attempts=1)
+        # 無 key 的 FRED API 必回 HTTP 400「api_key is not set」＝確定性失敗 → 不發請求（無效外連）
+        _fred_m1b_r = (_fu_m1('https://api.stlouisfed.org/fred/series/observations',
+                              params={'series_id': 'MYAGM1TWA189S', **_fred_base_p},
+                              timeout=12, attempts=1) if fred_api_key else None)
+        _fred_m2_r = (_fu_m1('https://api.stlouisfed.org/fred/series/observations',
+                             params={'series_id': 'MYAGM2TWA189S', **_fred_base_p},
+                             timeout=12, attempts=1) if fred_api_key else None)
         if _fred_m1b_r is None or _fred_m2_r is None:
-            raise ValueError('FRED fetch_url 回傳 None')
+            raise ValueError('FRED API 略過（未設 FRED_API_KEY，無 key 必回 400）' if not fred_api_key
+                             else 'FRED fetch_url 回傳 None')
         print('[M1B/FRED] M1 OK M2 OK')
         _obs_m1 = [o for o in _fred_m1b_r.json().get('observations', [])
                    if o.get('value', '.') != '.']
@@ -605,9 +607,9 @@ def fetch_cpi_block(fred_api_key: str = '') -> dict:
                   'observation_end': _cpi_end}
         if fred_api_key:
             _cpi_p['api_key'] = fred_api_key
-        _rc1 = _fu_cpi('https://api.stlouisfed.org/fred/series/observations',
-                       params=_cpi_p, timeout=12, attempts=1)
-        print(f'[Macro/CPI/FRED-API] response={"OK" if _rc1 else "None"}')
+        _rc1 = (_fu_cpi('https://api.stlouisfed.org/fred/series/observations',
+                        params=_cpi_p, timeout=12, attempts=1) if fred_api_key else None)
+        print(f'[Macro/CPI/FRED-API] response={"OK" if _rc1 else ("None" if fred_api_key else "skip(未設 FRED_API_KEY，無 key 必回 400)")}')
         if _rc1 is not None:
             _obs_c = [o for o in _rc1.json().get('observations', [])
                       if o.get('value', '.') != '.']
@@ -784,9 +786,11 @@ def fetch_fed_funds_block(fred_api_key: str = '') -> dict:
                  'observation_end': _ff_end}
         if fred_api_key:
             _ff_p['api_key'] = fred_api_key
-        _rc1 = _fu_ff('https://api.stlouisfed.org/fred/series/observations',
-                      params=_ff_p, timeout=12, attempts=1)
-        print(f'[Macro/FedFunds/FRED-API] response={"OK" if _rc1 else "None"}')
+        _rc1 = (_fu_ff('https://api.stlouisfed.org/fred/series/observations',
+                       params=_ff_p, timeout=12, attempts=1) if fred_api_key else None)
+        if not fred_api_key:
+            _ff_errs.append('FRED-API:skip(無 FRED key)')
+        print(f'[Macro/FedFunds/FRED-API] response={"OK" if _rc1 else ("None" if fred_api_key else "skip(未設 FRED_API_KEY，無 key 必回 400)")}')
         if _rc1 is not None:
             _obs_f = [o for o in _rc1.json().get('observations', [])
                       if o.get('value', '.') != '.']
@@ -1164,8 +1168,9 @@ def fetch_export_block(fred_api_key: str = '', finmind_token: str = '') -> dict:
                 # v19.119:data.gov.tw catalog metadata 為**脆弱備援**(customs-direct 已先試),
                 # 收 10s×1 fast-fail 進 orchestrator 70s budget(v19.116 的 25s×2×2URL=100s
                 # 是撐爆 budget → export block 被砍 → 待取得 的主因之一)。
-                _rm_ex = _fu_ex(_meta_url_ex, timeout=10, attempts=1,
-                                headers={'Accept': 'application/json'})
+                from src.data.macro.tw_macro import dgtw_catalog_get as _dgtw_get_ex   # 斷路器包裝（catalog 退役）
+                _rm_ex = _dgtw_get_ex(_meta_url_ex, timeout=10, attempts=1,
+                                      headers={'Accept': 'application/json'})
                 if _rm_ex is None or _rm_ex.status_code != 200:
                     continue
                 _jm_ex = _rm_ex.json()
