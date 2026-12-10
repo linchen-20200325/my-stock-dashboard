@@ -187,15 +187,15 @@ etf_fetch  ←  etf_calc  ←  etf_render  ←  etf_dashboard (shim)
 | 函式 | 輸入 | 輸出 |
 |---|---|---|
 | `auto_role(tk)` | str / None | '核心' / '衛星' |
-| `etf_premium_sanity_max(is_active)` | （以檔內為準） | float |
-| `normalize_etf_ticker(raw)` | str | （以檔內為準） |
+| `etf_premium_sanity_max(is_active)` | bool | float（主動式 `ACTIVE_ETF_PREMIUM_MAX_PCT`＝2.0；被動式 `PASSIVE_ETF_PREMIUM_MAX_PCT`＝3.0） |
+| `normalize_etf_ticker(raw)` | str / None | str（正規化代號；規則以檔內為準） |
 | `bare_etf_code(raw)`（re-export 自 `shared.etf_codes`） | str | str |
-| `yield_valuation_zone` | （簽章以檔內為準） | （以檔內為準） |
-| `calc_sigma_metrics` | （簽章以檔內為準） | （以檔內為準） |
-| `classify_etf_quick_sigma` | （簽章以檔內為準） | （以檔內為準） |
-| `classify_etf_deep_sigma` | （簽章以檔內為準） | （以檔內為準） |
-| `compute_etf_annual_cashflow` | （簽章以檔內為準） | （以檔內為準） |
-| `dividend_health_label` | （簽章以檔內為準） | （以檔內為準） |
+| `yield_valuation_zone(cur_yield, avg_yield)` | float %, float %（5y 平均；None → `'—'`） | `'🟢 強烈買進'`／`'🔴 獲利了結'`／`'🟡 適度減碼'`／`'⚪ 中性持有'`／`'—'`（委派 `shared.thresholds.classify_yield_zone`） |
+| `calc_sigma_metrics(df, window=252)` | DataFrame（`Close`） | dict：`std_price`（近 window 日**價格**標準差）、`std_pct_annual`（`日報酬 std × √window × 100`）、`ma20`／`ma60`／`ma240`、`n`；樣本不足對應欄位 None |
+| `classify_etf_quick_sigma(cur, ma20, std_price)` | float ×3 | `(emoji, label, action)` 或 None；σ＝`std_price`（近 252 日**價格水準**標準差，非報酬標準差）；`cur < ma20−3σ`／`−2σ`／`−1σ`（`ETF_QUICK_SIGMA_DISASTER`／`OVERSOLD`／`CHEAP`）為三段買進、`≥ ma20+2σ`（`OVERBOUGHT`）停利、`≥ +1.5σ`（`HIGH`）偏高，其餘中性 |
+| `classify_etf_deep_sigma(cur, ma240, std_pct_annual)` | float ×3 | `(label, color, action)` 或 None；`z = BIAS240% / std_pct_annual`，五個區間：`z ≤ ETF_SIGMA_DEEP_BUY`(−2)／`≤ ETF_SIGMA_BUY`(−1)／`≤ ETF_SIGMA_REDUCE`(+1)／`≤ ETF_SIGMA_STOP_PROFIT`(+2)／其上 |
+| `compute_etf_annual_cashflow(div_series, shares, lookback_days=365)` | Series, int, int | dict（`annual_per_share`／`estimated_income`／`n_payments`／`monthly_distribution`）或 None；回看起點取系統現在時間（非純函式，`pd.Timestamp.now()`） |
+| `dividend_health_label(cur_yield, total_ret_1y, cagr_3y)` | float %, float %, float % | 無息（殖利率 None 或 ≤ 0）看 3Y CAGR ≥ `ETF_CAGR_TARGET_PCT`；有息：1Y 含息報酬 < 殖利率 → `'🔴 吃本金 …pp'`，否則 `'✅ 雙贏 …pp'` |
 
 **`_CORE_TICKERS` 白名單**（存股框架 #9，frozenset 防呆）：
 
@@ -230,21 +230,40 @@ etf_fetch  ←  etf_calc  ←  etf_render  ←  etf_dashboard (shim)
 > `strategy_box` / `strategy_conclusion` 為正名（舊名 `teacher_box` / `teacher_conclusion` 保留過渡 alias，測試釘住 alias 指向新函式）。`TestNoPersonNameInSource`
 > 守衛：`ui_widgets.py` 原始碼與渲染輸出皆不得再出現人名。
 
-### §6.6 `_no_ai_survival` B 項（現金流量允當比率）分支
+### §6.6 `_no_ai_survival` 100-100-10（A／B／C）現況（以 `src/services/financial_health_engine.py` 為準；2026-12-10 現況核對）
 
-`src/services/financial_health_engine._no_ai_survival` 對 B 項（現金流量允當比率）分支：
+A＝現金流量比率 `OCF / 流動負債 × 100`，判 `> FH_CASHFLOW_RATIO_MIN_PCT`（**嚴格大於**）；
+B＝現金流量允當比率，判 `>= FH_CASHFLOW_ADEQUACY_MIN_PCT`（**大於等於**）；
+C＝現金再投資比率 `(OCF − 現金股利) / (固定資產 + 長期投資) × 100`，判 `> FH_CASH_REINVEST_MIN_PCT`（**嚴格大於**）。
+A／C 與 B 的等號歸屬不同（恰等於 100／10 時 A、C Fail、B Pass）——**現行實作、尚未裁示是否統一**（見 BACKLOG `SPEC-CODE-VALUE-DRIFT-AUDIT`）。
 
-| `b_item_5y.status` | b_val | b_display | b_st |
+B 項分支（依序判定；`FH_CF_PERIOD_BASIS_PROVEN` 現行預設 **True**＝維持正式行為，Q17 待裁前不切換）：
+
+| 條件（依序） | b_val | b_display | b_st |
 |---|---|---|---|
-| `"ok"` | 5y 實際值 | `"127.3%（5年實際）"` | Pass/Fail |
+| `b_item_5y.status == "ok"` 且有 ratio | 5y 實際值 | `"127.3%（5年實際）"` | Pass/Fail |
 | `"insufficient_data"` | None | `"N/A（上市未滿5年）"` | Fail |
 | `"error"` | None | `"N/A（5年歷史資料未取得）"` | N/A |
-| 缺 key 且現金流量表沒回來（OCF 讀到 0／欄位不存在） | None | `NA_NO_CASHFLOW`（值為 `"N/A (現金流量表缺漏)"`） | N/A |
-| **缺 key（unit test / legacy 呼叫端）** | **1Q 估算** | **`"XX.X%(1Q估)"`** | **Pass/Fail** |
+| 旗標 `FH_CF_PERIOD_BASIS_PROVEN=False` 且有 OCF（單季估算路徑） | None | `NA_CF_BASIS_UNPROVEN`（`"N/A (現金流期間口徑未證)"`） | N/A |
+| 現金流量表沒回來（OCF 讀到 0／欄位不存在） | None | `NA_NO_CASHFLOW`（`"N/A (現金流量表缺漏)"`） | N/A |
+| 資本支出查無，或「存貨 > 0 且存貨前期查無」 | None | `NA_FIELD_ABSENT`（`"N/A (欄位缺漏)"`） | N/A |
+| 其餘（缺 `b_item_5y` key：unit test／legacy；旗標=True 時為現行預設單季估算） | **1Q 估算** | `"XX.X%(1Q估)"` | Pass/Fail |
 
-（上列「現金流量表沒回來」時，A、C 項亦同時為 N/A；三項全 N/A 時整體為 N/A，不判 Pass。）
+1Q 估算公式：`b_val = OCF / (capex + max(inv − inv_p, 0) + div) × 100`；分母 ≤ 0 → display `"N/A"`、status N/A。
 
-公式：`b_val = OCF / (capex + max(inv-inv_p, 0) + div) × 100`；`b_denom ≤ 0` → display `"N/A"`、status N/A。
+整條 100-100-10 的 `rule_st`：A、B、C 三項全 N/A，或旗標=False 導致口徑未證 → `N/A`（不判 Pass）；否則 A、B、C 皆為 Pass 或 N/A 才 Pass，任一 Fail → Fail。
+旗標=False 時 A、C 與 B 的單季估算一律 N/A（B 的 5 年實際保留顯示於 Cash_Flow_Adequacy 供參考、不計入 Pass/Fail）；存活能力模組不可判時輸出 Data_Gap，`no_ai_overall_verdict` 整體 N/A（Q15(b)／Q17；正式切換仍待本人裁示）。
+
+### §6.7 Sharpe 比率現況口徑（三處並存；只記現況，不寫目標態）
+
+| 位置 | 公式 | 期間／年化 | rf | 缺值處理 | 消費端 |
+|---|---|---|---|---|---|
+| `src/compute/etf/dividend_station.py::sharpe_weekly` | `(週均報酬 − rf/100/52) / 週報酬標準差(ddof=1) × √52` | 週報酬；週數 < `MA_QUARTER_WEEKS`(13)＋1 或波動≈0 或非有限 → `None` | `rf_pct` 年化 %，呼叫端注入；缺省 0.0 | `None`（health_b → ⚪） | **現行**：`dividend_station_service` 戰情站 → `health_b`（< `SHARPE_NEG_THRESHOLD`＝0 → 🔴）→ 汰弱／換出建議與 Digest |
+| `src/compute/etf/etf_calc.py::calc_sharpe` | `(ann_ret − rf) / ann_vol`；`ann_ret = 日報酬均值 × 252 × 100`、`ann_vol = 日報酬 std × √252 × 100`，四捨五入 2 位 | 日報酬；`TRADING_DAYS_PER_YEAR=252` | `_RF_PCT`（`set_risk_free_rate_pct` 注入，接受 [0, 25)；未注入＝`ETF_SHARPE_RF_FALLBACK_PCT`＝5.33） | 樣本 < 20 或例外 → **回 0.0**（非 None） | 舊 UI（已停用）與診斷鏈 |
+| `src/compute/scoring/scoring_engine.py`（動能子項） | `ret20 / (σ20 × √20 + 1e-10)`；`ret20 = 收盤[-1]/收盤[-20] − 1`；σ20＝20 日日報酬 std | 20 日期間值，**非年化**（年化須 ×√(252/20)）；`MOM_SHARPE_GOOD` 門檻對此值校準 | **無（等同 rf=0）** | 資料 < 20 根：`ret20=0`、`σ20=0.01` → 子分 0（非 None） | 個股評分 |
+
+另：ETF 效率前緣（`etf_calc.py::compute_efficient_frontier`）以 rf=0 計 Sharpe（僅相對比較）。
+rf 現況：5.33 為 2024 年 FEDFUNDS 水準的失敗 fallback（`shared/signal_thresholds.py::ETF_SHARPE_RF_FALLBACK_PCT`），**不是已核准的固定基準**；現行 live 路徑 `dividend_station_service` 注入失敗時退 0.0（與 5.33 是兩個不同 fallback）。FEDFUNDS 為美元利率、報酬為台幣，**幣別不一致**；台幣無風險利率來源與口徑待 Q27(ii)／本人 Gate，**未裁示前不改程式**。三個口徑的數值不可互比。
 
 ---
 
@@ -437,6 +456,8 @@ AI 總結 prompt 補餵 `tab_stock` 已實算的章節（全程 try/except 防�
 | NDC 景氣對策燈號 | 分 | 23–31 綠 | 17–22 / 32–37 | ≤16 藍 / ≥38 紅 | band | ⚪NDC 9藍-45紅 |
 | M1B-M2 資金動能 | % | >1 黃金交叉 | 0–1 | ≤0 死亡交叉 | low_bad | ⚪資金交叉慣例 |
 
+> 註（現況）：此燈仍顯示，但 `market_regime` **不計**這條腿（`shared/signal_thresholds.py::M1B_M2_LEG_ENABLED = False`，停用理由與復活條件見該常數 docstring）；`gap` 燈值為兩個官方年增率相減（EF15M01 層，各至多 2 位小數），與 parquet `m1b_m2_gap`（由餘額自算、不捨入）**定義不同**，序列末值對不上燈值；燈值落到 ^TWII 動能代理層時兩者更不是同一個量（`shared/lamp_direction_thresholds.py` 說明）。
+
 ### 📈 中期（景氣循環 3-12 月）
 | 指標 | 單位 | 🟢 綠 | 🟡 黃線 | 🔴 紅線 | 方向 | 來源 |
 |---|---|---|---|---|---|---|
@@ -547,6 +568,18 @@ AI 總結 prompt 補餵 `tab_stock` 已實算的章節（全程 try/except 防�
 | `FH_OPERATING_MARGIN_EXCELLENT_PCT` | 10 | 營業利益率 Excellent 線（>10%） |
 | `FH_ROE_TOP_PCT` | 20 | ROE Top Tier 線（>20%） |
 | `FH_ASSET_TURNOVER_MIN` | 1.0 | 總資產翻桌率下限（倍） |
+
+**等號歸屬（現行實作；多處不一致、尚未裁示統一，見 BACKLOG `SPEC-CODE-VALUE-DRIFT-AUDIT`）**——只在「恰等於門檻」時才有差別：
+
+| 門檻 | 判定處 | 恰等於時 |
+|---|---|---|
+| 現金佔總資產 25% | `_no_ai_survival`／`_derive_basic_from_fin_data`：`>= 25` Pass／🟢；`_no_ai_solvency` 條件 A：`> 25` | 前者算安全、後者算未達 |
+| DSO 15 天 | `_no_ai_survival`：`< 15` Pass；`_no_ai_solvency` 條件 B：`0 < 天數 <= 15` | 前者 Acceptable、後者算「天天收現」 |
+| 現金流 100／100／10 | A、C：`>`；B：`>=`（見 §6.6） | A、C Fail、B Pass |
+| 流動／速動比 300／150 | `_no_ai_solvency`：`>`（常數名為 `MIN`） | Fail_Initial |
+| 負債比 60／70 | `_no_ai_financial_structure`：`< 60` Pass、`<= 70` Warning；`_derive_basic_from_fin_data`：`<= 40` 🟢、`<= 60` 🟡 | 60 在前者為 Warning、後者為 🟡 |
+| 毛利 40／安全邊際 60／淨利率 10／以長支長 100／盈餘品質 100 | `>=` | Pass／Good／Strong |
+| 杜邦槓桿警報 ROE 15／負債 65 | `roe > 15 and debt > 65` | 不觸發 |
 
 ### §13.3 3 處漂移收斂決策
 
