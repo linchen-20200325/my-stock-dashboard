@@ -1,6 +1,6 @@
 # Backlog ＆ Decision Register
 
-> 本檔只寫**未結義務與任務**（每項只有一個條目）與**已完成事項的驗收索引**；客戶裁示原文只在 `docs/DECISIONS.md`，現行接手點只在 `docs/HANDOFF.md`，仍有效的耐久知識只在 `docs/PROJECT_STATE.md`，規則本文只在 `PROJECT_RULES.md`。登記不構成動工授權（`PROJECT_RULES.md` 第 39 節）。狀態詞沿用 `PROJECT_RULES.md` 36.6／36.7：OPEN（未結）、HOLD（具名保留）、GATE（待客戶或 Gate 裁示）；`NV`＝無法驗證，不得當已完成。歷史過程在 Git 與 `docs/DECISIONS.md`。
+> 本檔只寫**未結義務與任務**（每項只有一個條目）與**已完成事項的驗收索引**；客戶裁示原文只在 `docs/DECISIONS.md`，現行接手點只在 `docs/HANDOFF.md`，仍有效的耐久知識只在 `docs/PROJECT_STATE.md`，規則本文只在 `PROJECT_RULES.md`。登記不構成動工授權（`PROJECT_RULES.md` 第 39 節）。狀態詞沿用 `PROJECT_RULES.md` 36.6：OPEN（未結）、HOLD（具名保留）、GATE（待客戶或 Gate 裁示）；`NV`＝無法驗證，不得當已完成。歷史過程在 Git 與 `docs/DECISIONS.md`。
 
 
 ## 0. 怎麼讀、怎麼改
