@@ -12214,3 +12214,60 @@ AI2 現在沿既有文件整理批次，讓原單一 writer 在各案既有權�
 
 - 本條不放行任何 HOLD、不新增 Gate、台帳、角色或排程。
 - c7579959506 的逐字一致性與客戶本人 GitHub 收據 NV；本條撰寫為單一治理 writer（C1），**未經第二組獨立複驗；非 QA PASS**。
+
+### DEC-247｜本人 2026-12-10 雙專案一次性整頓、內容驗收及產品施工裁示（股票側；只追加；非已施工或驗收）
+
+> 2026-12-10 補登（ID 取下一個未用號；DEC-246 為上一號）。載體＝#1199 comment 7588144851（本人裁示，經 AI2 於 2026-12-10 約 13:50Z 原樣保全；本人 GitHub 收據 NV）。逐字原文只在該留言，本條只摘要旨與落點，不重抄。
+
+- **要旨與落點**：①有效資訊依既有權威位置整併、同事項唯一權威正文（治理規則→PROJECT_RULES、啟動入口→CLAUDE.md、藍圖→R7、裁示與授權→DECISIONS、未結義務→BACKLOG、接續→HANDOFF、公式→SPEC、資料契約→既有資料契約文件、驗收→原 PR）。②取代式精簡：缺漏補足、錯誤替換、失效移出現行文件、重複合併，不後補註／刪除線／新舊並存／平行管理文件；歷史留言先集中保全，完成遷移、引用與恢復驗證後依原授權集中批次清理；保留本人裁示、必要授權、監督證據與全部未結義務；實體刪除仍須具名授權與平台限制。③五線平行（C1 治理／B1 資料／P1 金融與 OneBrain／A1 產品與 UI／O1·D1·G1 獨立驗收），AI2 統一調度；WAIT 即補位。④驗收順序：獨立需求母集→正確性／新鮮度／權利／降級→OneBrain 完整證據→交叉驗證→動態運行／負向／獨立 QA；缺資料來源依原 L0～L4 降級。⑤承重文件及其相依契約先驗收，再施工受其影響之正式產品；安全止血、既有合法未結任務、資料研究與不受未驗規格影響者不停。⑥全部未結義務滾動完成，同根因合併保留逐項映射及全部驗收條件。⑦核對角色、入口、派工提示語、規則指紋、交接、恢復與排程；驗收五線實平行、WAIT 實補位、未結持續滾動、規則真執行、全角色真靜默，不以已讀、ACK、自述、PR 數量或 CI 通過代替。⑧一次整頓到位後只維護精簡現行版本；GPT 最終獨立內容與產品驗收，AI2 完整執行與收口。
+- **落點**：履約驗收與未結義務＝BACKLOG `GOV-ONESHOT-CONSOLIDATION`；留言全量封存＝`docs/archive/historical/ISSUE_1199_COMMENTS_ARCHIVE_R3_2026-12-10.jsonl`；#1199 本文精簡前逐字封存＝`docs/archive/historical/ISSUE_1199_BODY_BEFORE_SLIM_2026-12-10.md`；接續安排＝`docs/HANDOFF.md`。
+- **決策者**：本人（經 AI2 會話轉錄於 c7588144851）。｜**日期**：2026-12-10｜**狀態**：裁示已登錄；本條不新增 Gate、台帳、角色或排程。
+
+#### 範圍外／NOT VERIFIED
+
+- 不放行任何 HOLD；原安全、金融、權利、本人專屬及平台 Gate 全部保留。
+- c7588144851 的逐字一致性與本人 GitHub 收據 NV；本條由單一治理 writer（C1）撰寫，**未經第二組獨立複驗；非 QA PASS**。
+
+### DEC-248｜本人 2026-12-10 核准 PR／CI 最小化執行改善（股票側；只追加；非已施工或驗收）
+
+> 2026-12-10 補登（DEC-247 為上一號）。載體＝#1199 comment 7585520058（本人核准，原文「聽你的建議 也讓專案總管進一步改善」，經 GPT／AI2 轉錄；收據 NV）；其建議源＝GPT c7583158321（CI 減量：同類集中送驗）。逐字原文只在該二留言。
+
+- **要旨**：既有 PROJECT_RULES 第 36.6／36.14 節與公版已要求同根因整併，不新增規範、台帳或排程；作者先本機集中完成同根因修正、測試與可離線 QA，按可恢復 checkpoint 保存 WIP，不每改一行即 push、不純計畫開 PR、不重複狀態更新引發 CI；同一 writer 集中提交已核差額，退修優先原 PR；堆疊子 PR 於父 PR 合併後一次更新 base 並驗最新淨差額；是否整併須先核原 ID 映射、測試覆蓋、依賴、獨立回滾、Gate 與既有 QA／CI 投入，已成熟或快收口者不為數字整併而重跑或延誤，保留分開須具名理由；每個必要 exact-head 全量原生 CI、非作者 QA、main 後驗與全部 Gate 保留，不改 workflow／concurrency／branch protection／runner／retention，不取消必要 run 或刪歷史（確需平台設定變更先給具名證據、最小方案及本人 Gate）。
+- **決策者**：本人（經轉錄於 c7585520058）。｜**日期**：2026-12-10｜**狀態**：裁示已登錄；執行落於 PROJECT_RULES 第 36.6／36.14 節原文。
+
+#### 範圍外／NOT VERIFIED
+
+- c7585520058 與 c7583158321 的逐字一致性與本人 GitHub 收據 NV；本條未經第二組獨立複驗；非 QA PASS。
+
+### DEC-249｜集中問題批 c7572586166 Q1–Q28 已答索引（股票側；只追加；索引條，非新裁示）
+
+> 2026-12-10 補登（DEC-248 為上一號）。**本條是索引，不是新裁示、不重抄答覆**：每題「答覆出處」留言保有答覆原文；「落點」是未結義務或規則的現行權威位置。答覆者除另註外為 GPT（`linchen-20200325` 帳號同為 owner，依內容標頭分類）；Q26／Q27②／Q28 之 GPT 指示經本人轉達，AI2 轉錄於 c7572586166，#1199 無獨立留言。
+
+| 題 | 答覆出處 | 落點 |
+|---|---|---|
+| Q1 持股私資料外送 | c7574516879 | BACKLOG `R7-S10-CACHE-ISOLATION` |
+| Q2 財報體檢拆季門檻口徑 | c7574516879 | `DH-FIN-HEALTH-CF` |
+| Q3 fin_health_diff 模組鍵 | c7574516879 | `FH-DIFF-MODULE-KEYCASE` |
+| Q4 AUD-C17 最小隔離 | c7574516879 | `AUD-C17` |
+| Q5 資料與設定頁來源接線 | c7574516879 | `R7-S10-SOURCE-DENOM` |
+| Q6 VIX canonical 與在途棒 | c7574516879 | `NUI2-VIX-TWO-PATHS`、`VN1-PG-VIX-ASOF` |
+| Q7 OneBrain stamp 語意 | c7574516879 | `AB1B-EXPOSE-AS-OF-AND-WRAPPER`、`R7-S10-ONEBRAIN-EVIDENCE` |
+| Q8 Visual Fidelity／320 | c7574516879 | `UI2-NARROW320-NAV-MARGIN`、`NUI2-VF-HARNESS` |
+| Q9 active_sheet | c7574516879 | `SHEET-ISSUE-CONSUMERS` |
+| Q10 管理公版差額 | c7574516879 | 公版 c7506186266（GPT 權責，非 BACKLOG 列） |
+| Q11 持股帳務／同類比較 | c7574516879 | `R7-S10-LEDGER`、`R7-S10-PEER-COMPARE` |
+| Q12 OneBrain 證據契約 | c7574516879 | `R7-S10-ONEBRAIN-EVIDENCE`、`R7-S10-SUMMARY-FIELDS` |
+| Q13、Q14 C3 凍結出口守衛／舊 UI 私欄外送 | c7574799386（Q14 另 c7574834793＝DEC-244） | `AUD-C17`、`R7-S10-CACHE-ISOLATION` |
+| Q15、Q16 現金流 YTD 口徑／VIX 全精度 | c7576681276 | `DH-FIN-HEALTH-CF`、`VN1-PG-VIX-ASOF` |
+| Q17、Q18 CF 降級評等／使用者查詢行為私值 | c7579101837；Q17 正式切換方向另 c7579908438 | `DH-FIN-HEALTH-CF`（正式切換＝本人）、`Q18-EGRESS-ENTRIES-OLDUI` |
+| Q19、Q20 Google News 權利／結果卡 AI 占位 | c7579908438 | `RIGHTS-PUSH-GOOGLENEWS`；Q20＝#1651（已合）與 WIREFRAMES |
+| Q21–Q25 export 權利／日誌隱私／320／run 刪除／rf 揭露 | c7582809812 | `DEC179-DPE3-TERMS-CONFIRM`、`Q21-EXPORT-RIGHTS-STOP`、`PRIV-ACTIONS-LOG`、`UI2-NARROW320-NAV-MARGIN`、`HIST-CLEANUP-RUNS`、`LIVE-RF-DEFAULT-UNDISCLOSED` |
+| Q26 直推受保護 main | AI2 轉錄（見上） | `WF-PUSH-PROTECTED-MAIN` |
+| Q27 ETF 夏普 rf 幣別 | c7585434902；② 甲＝AI2 轉錄 | `LIVE-RF-DEFAULT-UNDISCLOSED` |
+| Q28 留言內容級瘦身 | AI2 轉錄（見上） | `GOV-ONESHOT-CONSOLIDATION` |
+
+- **決策者**：GPT（Q1–Q25、Q27 (ii)）；本人專屬項（Q17 正式切換、Q15(a)、Q21 停排程／公開發布變更、Q22 歷史日誌處置、Q23 核 A、Q24 逐批具名刪除、Q25／Q27 正式燈號／Copy／通知切換／key、Q26 workflow 變更、Q28 門檻與保留窗變更）不被本索引替代。｜**日期**：2026-12-10｜**狀態**：索引已登錄。
+
+#### 範圍外／NOT VERIFIED
+
+- Q1–Q16 落點已對讀 c7574516879、c7574799386、c7576681276 答覆原文；Q17–Q28 落點為 C1 依 BACKLOG 現列（各列已引各該答覆）對照，未另逐題重讀答覆原文＝NV（以答覆原文與 BACKLOG 原列為準）；本條未經第二組獨立複驗；非 QA PASS。
