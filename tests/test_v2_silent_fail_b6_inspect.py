@@ -290,7 +290,9 @@ class TestL3Reports:
         stock_env(_CF_FAIL)
         f: dict = {}
         m = DS.fetch_metrics("2330", T.KIND_STOCK, failed=f)
-        assert m["mj_score_pct"] is not None, "前提：少一張表時 L3 仍會算出一個分數"
+        # FH-S2 R-2（GPT Q2）：現金流量表缺 → 存活能力模組未評估 → 整體 N/A（不再以殘缺資料給出分數）。
+        # 修前此處前提是「仍會算出一個分數」；本測試真正要守的是「失敗必須被回報」（下一行），不依賴有無分數。
+        assert m["mj_score_pct"] is None, "R-2：現金流量表缺 → 整體 N/A，無分數"
         assert _CF in f[DS.FAILED_STATEMENTS]
 
     def test_a_statements_exception_is_reported(self, stock_env, monkeypatch):
@@ -687,7 +689,13 @@ class TestMutations:
         stock_env(_QUOTA_ALL)
         assert _health(m)[0].state != UI_FAILED
 
-    def test_c_health_without_the_early_return_leaks_a_partial_score(self, stock_env):
+    def test_c_health_without_the_early_return_leaks_a_partial_score(self, stock_env, monkeypatch):
+        # FH-S2 R-2 後引擎遇任何一張表缺都回 N/A、不再給分；此處以假的「有分數」判定模擬「引擎仍從半份財報
+        # 算出分數」的情境，守的是下游早退守衛本身（拿掉就把半份財報的分數畫成 live）。
+        import src.services.financial_health_engine as FHE
+        _real = FHE.no_ai_overall_verdict
+        monkeypatch.setattr(FHE, "no_ai_overall_verdict", lambda *a, **k: {
+            **_real(*a, **k), "grade": "B", "score_pct": 60.0, "headline": "合成", "fail_items": []})
         m = _mutant(P, ("    if _health_err:\n", "    if False:\n"))
         stock_env(_CF_FAIL)
         assert _health(m)[0].state == UI_LIVE, "拿掉之後半份財報的分數又被畫成 live"
@@ -846,13 +854,11 @@ class TestKdOnlyFailureKeepsValuation:
 def _peer_boundary(monkeypatch, n_peers: int) -> tuple[str, dict]:
     """真的 L2 `compute_etf_peer_ranking` ＋ 真的 L3 `_fetch_peer_ranks`；同儕 `n_peers` 檔、
     批次價格一律抓空 → 回 (L2 的 `_err`, L3 寫進 failed 的內容)。"""
-    import src.compute.etf as CE
-    import src.data.etf as DE
-    monkeypatch.setattr(CE, "get_peers", lambda t: [f"P{i}.TW" for i in range(n_peers)],
-                        raising=False)
-    monkeypatch.setattr(CE, "get_category_name", lambda t: "x", raising=False)
-    monkeypatch.setattr(DE, "fetch_etf_peer_history", lambda tickers, period="2y": pd.DataFrame(),
-                        raising=False)
+    from src.compute.etf import etf_categories as CE   # 持有者子模組（勿 patch barrel，見 PEP 562 守衛）
+    import src.data.etf.etf_fetch as DE
+    monkeypatch.setattr(CE, "get_peers", lambda t: [f"P{i}.TW" for i in range(n_peers)])
+    monkeypatch.setattr(CE, "get_category_name", lambda t: "x")
+    monkeypatch.setattr(DE, "fetch_etf_peer_history", lambda tickers, period="2y": pd.DataFrame())
     import src.compute.etf.etf_calc as EC
     # L2 自帶 st.cache_data（以代號為鍵）：每一次探測前清掉，否則第二次拿到的是第一次的結果。
     EC.compute_etf_peer_ranking.clear()

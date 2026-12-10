@@ -563,7 +563,6 @@ for _f, _m in (
     # C2(v19.197):多檔批次補抓股本(龍頭 gate 分母);同 tab_stock 既有 share_capital_fetcher
     # pass-through 範式(L1 內已 @st.cache_data TTL_1DAY 集中緩存,加 L3 wrapper 純 pass-through)。
     ("src/ui/tabs/stock_grp_sections/section_batch_fetcher.py", "src.data.stock.share_capital_fetcher"),
-    ("src/ui/tabs/stock_grp_sections/section_portfolio_summary.py", "src.data.news"),
     ("src/ui/tabs/stock_grp_sections/section_portfolio_summary.py", "src.data.stock.app_stock_fetchers"),
     # C4(v19.197):多檔 P/B 改走 L1 SSOT get_pb_ratio(TWSE 官方→FinMind),與單檔頁同源
     # (§2.1);同 section_357_valuation 既有 yield_pe_fetcher pass-through 範式。
@@ -761,13 +760,11 @@ for _f, _m in (
     ("scripts/push_weekly_report.py", "src.services.weekly_review_service"),
     # #35(2026-08)每日持股續抱/換股推播 —— 與上面推播家族完全同一根因(scripts 分層標籤)。
     # 沿用「💼 持股戰情室」引擎(dividend_station_service)+ L2 訊息(holdings_digest_message)
-    # + AI 潤稿(ai_fetcher),零 src.ui.*(headless cron 走 L5 會拉整個 streamlit UI 鏈)。
-    ("scripts/push_holdings_daily.py", "src.compute.notify.ai_judgment"),
+    # (AI 潤稿已於 GPT Q1 停用,不再 import ai_fetcher／ai_judgment),零 src.ui.*(headless cron 走 L5 會拉整個 streamlit UI 鏈)。
     ("scripts/push_holdings_daily.py", "src.compute.notify.holdings_digest_message"),
     # 極端風險警語(2026-08-23):orchestrator 抓 L1 兩腿 → 餵 L2 純函式組字,
     # 與同檔既有的 holdings_digest_message 同精神(取數在 script、判定與組字在 L2)。
     ("scripts/push_holdings_daily.py", "src.compute.notify.market_alert_banner"),
-    ("scripts/push_holdings_daily.py", "src.services.ai_fetcher"),
     ("scripts/push_holdings_daily.py", "src.services.dividend_station_service"),
     ("scripts/shortage_cli.py", "src.compute.health.monthly_revenue_calc"),
     ("scripts/shortage_cli.py", "src.compute.screener.shortage_screener"),

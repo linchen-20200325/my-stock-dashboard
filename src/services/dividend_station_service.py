@@ -413,6 +413,11 @@ def build_station_rows(holdings: list[dict], *, vix: float | None,
     Series + `miss_reason`,**不是把鍵拿掉** —— 見 `_weekly_series_payload` docstring。
     """
     rows: list[dict] = []
+    # Q11（GPT #1199）：**持有列**中同一檔（`T.normalize_ticker` 後相同，例 `2330`／`2330.TW`）出現 ≥2 列＝
+    # 身分衝突。只偵測、不去重、不加總、不挑列；衝突列下方標 `SS.KEY_INVALID_INPUTS=(張數, 均價)`
+    # （重用既有 Z49 機制與客戶句 `invalid_data_text`；受影響總額／配比／停利降級為 None，非衝突列原值保留）。
+    _dup_keys = T.ticker_conflict_keys(
+        str(_h.get("ticker", "") or "") for _h in (holdings or []) if bool(_h.get("held", True)))
     for h in (holdings or []):
         tk = str(h.get("ticker", "") or "").strip()
         nm = str(h.get("name", "") or "")
@@ -518,6 +523,13 @@ def build_station_rows(holdings: list[dict], *, vix: float | None,
                 _lots = None if SS.ITEM_LOTS in _invalid else _lots
                 _avg = None if SS.ITEM_AVG_PRICE in _invalid else _avg
                 _cur = None if SS.ITEM_PRICE in _invalid else _cur
+            _is_dup = bool(held and _dup_keys and T.normalize_ticker(tk) in _dup_keys)
+            if _is_dup:
+                # Q11：同檔重複列 → 張數／均價歸屬不明（列值保留原樣，不回推、不合併）；與 Z49 異常項取聯集。
+                _conf = tuple(_i for _i in (SS.ITEM_LOTS, SS.ITEM_AVG_PRICE, SS.ITEM_PRICE)
+                              if _i in (SS.ITEM_LOTS, SS.ITEM_AVG_PRICE) or _i in _invalid)
+                print(f"[dividend_station] {tk} 同檔重複列（代號正規化後相同）→ 受影響總額不算（不去重、不加總）")
+                _row[SS.KEY_INVALID_INPUTS] = _conf
             _row["市值"] = (float(_lots) * float(_cur)
                             if _lots and _cur and float(_lots) > 0 and float(_cur) > 0 else None)
             _row["損益%"] = (round((float(_cur) / float(_avg) - 1.0) * 100.0, 1)
@@ -526,6 +538,10 @@ def build_station_rows(holdings: list[dict], *, vix: float | None,
             _row["張數"] = float(_lots) if _lots and float(_lots) > 0 else None
             _row["均價"] = float(_avg) if _avg and float(_avg) > 0 else None
             _row["現價"] = float(_cur) if _cur and float(_cur) > 0 else None
+            if _is_dup:
+                # Q11：張數歸屬不明 → 市值／損益% 不算（同 Z49「異常項不參與計算」；列上 張數／均價 原值保留，不回推）。
+                _row["市值"] = None
+                _row["損益%"] = None
             # XV-ASOF：價格時間＋來源（非顯示鍵，加性；💼 ① E17 位置讀它）。過期價照樣計入上面兩個數字。
             for _k in PAL.PRICE_ASOF_KEYS:
                 _row[_k] = m.get(_k)

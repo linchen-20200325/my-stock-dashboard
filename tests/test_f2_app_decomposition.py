@@ -335,13 +335,13 @@ class TestBpsSingleSource:
         """build_proxy_session 取不到時顯式降級為裸 Session,而不是 raise 或回 None。"""
         import requests
 
-        import src.data.stock as _stock_pkg
+        import src.data.stock.tw_stock_data_fetcher as _stock_pkg   # 持有者子模組（勿 patch PEP 562 barrel）
         from src.data.proxy import proxy_helper
 
         def _boom(*_a, **_k):
             raise RuntimeError("proxy 設定壞掉")
 
-        monkeypatch.setattr(_stock_pkg, "build_proxy_session", _boom, raising=False)
+        monkeypatch.setattr(_stock_pkg, "build_proxy_session", _boom)
         s = proxy_helper.build_unverified_proxy_session()
         assert isinstance(s, requests.Session)
         assert s.verify is False

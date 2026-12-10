@@ -465,6 +465,14 @@ NA_GP_NON_POSITIVE = "N/A (毛利非正，安全邊際無意義)"
 NA_NO_CASH = "N/A (現金／總資產缺漏)"
 NA_INSUFFICIENT = "N/A (資料不足)"                # v18 既有字面，未改
 NA_NO_CASHFLOW = "N/A (現金流量表缺漏)"
+# GPT Q15(b)（#1199 c7576681276）：現金流量表的期間口徑（YTD 累計 vs 單季）**尚未證實**；
+# ⚠️ 本旗標**預設 True＝維持現行正式行為**（AI2 裁示：Q17 待 GPT 裁示前不做正式金融行為切換）。
+# 設為 False 時才啟用下列新語意（僅測試／旗標翻轉時生效）：
+# 100-100-10 中以「單期 OCF」直接入分子的三項（A 現金流量比率、C 現金再投資比率、B 的單季估算退路）
+# 不得正式判 Pass/Fail、不得觸發換出 → 降級為「未評估」。B 的 5 年實際（`b_item_5y`，年度值）為已證獨立
+# 路徑，保留。口徑證實（S2-d：以合法原件／官方文件證明）後才可把本旗標改 True。
+FH_CF_PERIOD_BASIS_PROVEN: bool = True
+NA_CF_BASIS_UNPROVEN = "N/A (現金流期間口徑未證)"
 NA_NO_CURRENT_LIAB = "N/A (流動負債缺漏)"
 NA_NO_CURRENT_ASSET = "N/A (流動資產缺漏)"
 NA_NO_PPE = "N/A (固定資產缺漏)"
@@ -596,7 +604,8 @@ def _no_ai_survival(fd: dict) -> dict:
     capex, _capex_state = _read(fd, "資本支出(千)")
     inv = fd.get("存貨(千)", 0) or 0
     inv_p, _inv_p_state = _read(fd, "存貨前期(千)")
-    a_val = round(ocf / cl * 100, 1) if (cl > 0 and not _cf_gap) else None
+    _basis_gap = (not FH_CF_PERIOD_BASIS_PROVEN) and not _cf_gap   # 有 OCF 但口徑未證（與缺漏分開標示）
+    a_val = round(ocf / cl * 100, 1) if (cl > 0 and not _cf_gap and not _basis_gap) else None
     a_st = ("Pass" if a_val and a_val > FH_CASHFLOW_RATIO_MIN_PCT else "Fail") if a_val is not None else "N/A"
     # B項：現金流量允當比率
     # 1. 呼叫端預填 5 年精確值（fetch_5_years_cash_flow）→ 優先採用
@@ -613,6 +622,9 @@ def _no_ai_survival(fd: dict) -> dict:
         b_val, b_display, b_st = None, f"N/A（{_b5.get('label','上市未滿5年')}）", "Fail"
     elif _b5_status == "error":
         b_val, b_display, b_st = None, "N/A（5年歷史資料未取得）", "N/A"
+    elif _basis_gap:
+        # Q15(b)：單季估算路徑以單期 OCF 為分子，口徑未證 → 未評估（⛔ 不判 Pass/Fail）。
+        b_val, b_display, b_st = None, NA_CF_BASIS_UNPROVEN, "N/A"
     elif _cf_gap:
         # 單季估算路徑的分子也是 OCF —— 現金流量表沒回來就算不出來。
         b_val, b_display, b_st = None, NA_NO_CASHFLOW, "N/A"
@@ -631,16 +643,23 @@ def _no_ai_survival(fd: dict) -> dict:
             b_st = "Pass" if b_val >= FH_CASHFLOW_ADEQUACY_MIN_PCT else "Fail"
     # S1：固定資產查無（≠真 0）→ 分母只剩長投而低估 → 該項「未評估」（沿用既有 `NA_NO_PPE` 字面）。
     c_val = (round((ocf - div) / (ppe + lt) * 100, 1)
-             if ((ppe + lt) > 0 and not _cf_gap and _ppe_state != FIELD_ABSENT) else None)
+             if ((ppe + lt) > 0 and not _cf_gap and not _basis_gap and _ppe_state != FIELD_ABSENT) else None)
     c_st = ("Pass" if c_val and c_val > FH_CASH_REINVEST_MIN_PCT else "Fail") if c_val is not None else "N/A"
     # ⚠️ **三項全 N/A 不得判 Pass**（2026-09-09 P0-B 的鏡像失效模式）：
     #    原式「N/A 不計入失敗」在「一項都沒算出來」時會退化成
     #    **零筆資料開一張 100-100-10 及格證**，而它會進 `pass_items` 計 2 分。
     #    N/A 不計入失敗的前提是「至少有一項真的算出來了」。
-    if a_st == b_st == c_st == "N/A":
+    if a_st == b_st == c_st == "N/A" or _basis_gap:
+        # D1 退修（#1647）：口徑未證時 A／C 未評估；若只讓 B（5 年實際）單獨判 Pass/Fail，
+        #   原本會拖低評級的 A／C Fail 被吃掉、B 的 Pass 反把評級抬高（13/60 組升級，含 B+→A+、F→C）
+        #   ＝缺項抬升評級。100-100-10 是三項合一的規則 → 任一關鍵項未評估即整條不判（B 的 5 年
+        #   數值仍顯示於 Cash_Flow_Adequacy 供參考，但不計入 Pass/Fail）。
         rule_st = "N/A"
     else:
         rule_st = "Pass" if (a_st in ("Pass", "N/A") and b_st in ("Pass", "N/A") and c_st in ("Pass", "N/A")) else "Fail"
+    # Q15(b)／Q17 推薦：口徑未證且 100-100-10 三項都因此未評估 → 存活能力模組不可判（輸出 Data_Gap），
+    # `no_ai_overall_verdict` 據此整體 N/A（不把未知當低風險；Cash/DSO 等其他已證模組不受影響、仍揭露於 evaluated_n）。
+    _basis_module_gap = bool(_basis_gap and rule_st == "N/A")
     verdict = f"Cash={cr_st} DSO={dso_st} 100-100-10={rule_st}（無AI，原始計算）"
     return {"Survival_Module": {
         "Cash_Ratio": {"Value": cr_val, "Status": cr_st, "Insight": "原始數據直接計算"},
@@ -650,17 +669,22 @@ def _no_ai_survival(fd: dict) -> dict:
             # 「現金流量表沒回來」與「分母（流動負債／固定資產）沒回來」。
             "Cash_Flow_Ratio": (f"{a_val}%" if a_val is not None
                                 else (NA_NO_CASHFLOW if _cf_gap
+                                      else NA_CF_BASIS_UNPROVEN if _basis_gap
                                       else NA_NO_CURRENT_LIAB)),
             "Cash_Flow_Adequacy": b_display,
             "Cash_Reinvestment": (f"{c_val}%" if c_val is not None
                                   else (NA_NO_CASHFLOW if _cf_gap
+                                        else NA_CF_BASIS_UNPROVEN if _basis_gap
                                         else NA_NO_PPE)),
             "Status": rule_st,
             "Insight": (
-                "原始數據直接計算（B項5年實際）" if _b5_status == "ok"
+                "未評估（現金流期間口徑〔YTD／單季〕尚未證實；B項5年實際僅供參考，不單獨判定）"
+                if (_basis_gap and _b5_status == "ok")
+                else "原始數據直接計算（B項5年實際）" if _b5_status == "ok"
                 else "原始數據直接計算（B項5年資料未取得）" if _b5_status == "error"
                 # 現金流量表沒回來時說「單季估算」是**對使用者謊報有算過**。
                 else "未評估（現金流量表這一輪沒有回來）" if _cf_gap
+                else "未評估（現金流期間口徑〔YTD／單季〕尚未證實）" if _basis_gap
                 else "原始數據直接計算（B項單季估算）"
             ),
         },
@@ -670,7 +694,10 @@ def _no_ai_survival(fd: dict) -> dict:
         **({"Data_Gap": {"missing": GAP_CASH_FLOW, "field": "OCF(千)",
                          "why": "現金流量表這一輪沒有回來"
                                 "（OCF 讀到 0／欄位不存在）"}}
-           if _cf_gap else {}),
+           if _cf_gap else
+           {"Data_Gap": {"missing": GAP_CASH_FLOW, "field": "OCF(千)",
+                         "why": "現金流期間口徑（YTD／單季）尚未證實，100-100-10 三項未評估"}}
+           if _basis_module_gap else {}),
     }}
 
 
@@ -890,8 +917,22 @@ def _no_ai_financial_structure(fd: dict) -> dict:
             debt = round(_eff_liab / _eff_assets * 100, 1)
             if lt_liab == 0 and _tl > _cl > 0:
                 lt_liab = _tl - _cl
+    # R-1（GPT Q2，Missing≠0）：權益「查無」≠「真 0」。查無 → 依恆等式 總資產−總負債 合法推導
+    # （兩者皆為觀測值且 資產>負債）；推導不出 → 該項「未評估」（沿用 NA_FIELD_ABSENT），⛔ 不以 0 代入算出假 Fail。
+    # 真 0（欄位在、值為 0）維持原公式與原語意。
+    _eq_raw, _eq_state = _read(fd, "股東權益(千)")
+    _eq_missing = False
+    if _eq_state == FIELD_ABSENT:
+        _ta_o, _ta_s = _read(fd, "總資產(千)")
+        _tl_o, _tl_s = _read(fd, "總負債(千)")
+        if _ta_s == FIELD_VALUE and _tl_s == FIELD_VALUE and _ta_o > _tl_o > 0:
+            eq = _ta_o - _tl_o
+        else:
+            _eq_missing = True
     if ppe > 0:
-        if eq == 0 and lt_liab == 0:
+        if _eq_missing:
+            lt_st, lt_val = "N/A", NA_FIELD_ABSENT
+        elif eq == 0 and lt_liab == 0:
             lt_st, lt_val = "N/A", "N/A (股東權益資料不足)"
         elif eq > 0 and eq < ppe * 0.001:
             # equity 極小（< 0.1% of ppe），疑似欄位誤配，避免計算出荒謬的 0%
@@ -1115,6 +1156,18 @@ def no_ai_overall_verdict(fin_data: dict, fh_result: dict) -> dict:
         ("雙高危機",   "Fail" if "Triggered" in str(adv.get("Double_High_Warning", ""))
                       else "Pass" if "Clear" in str(adv.get("Double_High_Warning", "")) else "N/A"),
     ]
+    # ── R-2 揭露（additive）：必要模組＝上方 `checks` 內出現的 5 個模組（operating 不在內）。
+    #    evaluated_n＝無 `Data_Gap` 且至少一項有評到的必要模組數；required_n 恆為 5。純揭露，不參與評級演算法。
+    _CHECK_MODULE = {"氣長": surv, "收現速度": surv, "100-100-10": surv,
+                     "毛利率": prof, "本業獲利": prof, "ROE品質": prof,
+                     "負債比率": fstr, "以長支長": fstr, "流動比率": solv,
+                     "盈餘含金量": adv, "雙高危機": adv}
+    _req_mods = (surv, prof, fstr, solv, adv)
+    _evaluated_n = sum(
+        1 for _m in _req_mods
+        if not _m.get("Data_Gap") and any(
+            _s != "N/A" for _n, _s in checks if _CHECK_MODULE[_n] is _m))
+    _required_n = len(_req_mods)
     valid      = [(n, s) for n, s in checks if s != "N/A"]
     total_pts  = sum(_pts(s) for _, s in valid)
     max_pts    = len(valid) * 2
@@ -1145,25 +1198,38 @@ def no_ai_overall_verdict(fin_data: dict, fh_result: dict) -> dict:
     #    ⛔ 旗標一律讀 `fh_result`（模組自己掛的），**不從 `fin_data` 現算** ——
     #    `tab_stock.py` 有一處傳 `session_state.get('t2_fin_data', {})`，
     #    現算會把「呼叫端沒帶 fin_data」誤判成「公司沒有資產負債表」。
+    #    ⚠️ **2026-12 P1-FH-S2 R-2（GPT #1199 c7574516879 Q2）**：同一個 gate 再涵蓋其餘兩個**早已自帶 `Data_Gap`
+    #    旗標、卻從沒被這裡讀取**的必要模組——存活能力（現金流量表沒回來：OCF 讀到 0／欄位不存在）與償債能力
+    #    （流動負債／流動資產缺漏）。少了它們：OCF=0 → 100-100-10 與盈餘含金量變 N/A、原本的 Fail 項被吃掉 →
+    #    評級只會變好（合成實測 B+→A+）。「缺項不得抬升評級」；缺任一必要模組 → 整體 N/A。
+    #    ⛔ 只讀既有旗標、不新增判斷、不動任何門檻／權重；後兩列 fallback 為機器值（旗標必帶 why，實務不會走到）。
     _stmt_gaps = [
         (_name, str(_slot.get("Data_Gap", {}).get("why") or _fallback))
         for _name, _slot, _fallback in (
             ("損益表", prof, "損益表缺漏"),
             ("資產負債表", fstr, "資產負債表缺漏"),
+            ("現金流量表", surv, str(surv.get("Data_Gap", {}).get("missing", ""))),
+            ("償債能力", solv, str(solv.get("Data_Gap", {}).get("missing", ""))),
         ) if _slot.get("Data_Gap")
     ]
     if _stmt_gaps:
         _why_gap = "；".join(_w for _, _w in _stmt_gaps)
+        # Q17 N/A 揭露：唯一缺口＝現金流期間口徑未證（旗標 False 才會發生）→ 標題不可說「只拿到一半的財報」
+        #   （財報其實是齊的）；並明示這不是體質好壞或任何買賣／換股訊號。預設（旗標 True）不會走到。
+        _only_basis = all(_n == "現金流量表" and _w.startswith("現金流期間口徑")
+                          for _n, _w in _stmt_gaps)
         _detail = ("沒有營收就算不出任何一個「率」，獲利面 5 項全部未評估。"
                    if prof.get("Data_Gap") else "")
         _detail += ("沒有資產負債表就沒有分母，償債能力／財務結構／以長支長"
                     "全部未評估。" if fstr.get("Data_Gap") else "")
         return {
             "grade": "N/A", "grade_color": TRAFFIC_NEUTRAL,
-            "headline": "⬜ 只拿到一半的財報，本輪不評等",
+            "headline": ("⬜ 現金流期間口徑未證實，本輪不評等" if _only_basis
+                         else "⬜ 只拿到一半的財報，本輪不評等"),
             "comment": (f"{_why_gap}。{_detail}"
-                        f"—— **本站不拿 0 頂替，也不會用"
-                        f"剩下半份財報發一張體質等級**。"
+                        + ("這是資料口徑尚未證實，不代表體質好或壞，也不是任何買賣、續抱或換股的訊號。"
+                           if _only_basis else
+                           "—— **本站不拿 0 頂替，也不會用剩下半份財報發一張體質等級**。")
                         + (f"這一輪仍算得出來的是：{'、'.join(pass_items)}。"
                            if pass_items else "")
                         + (f"未評估 {len(_skipped)} 項：{'、'.join(_skipped)}。"
@@ -1171,6 +1237,7 @@ def no_ai_overall_verdict(fin_data: dict, fh_result: dict) -> dict:
             "score_pct": None,
             "pass_count": len(pass_items), "fail_count": len(fail_items),
             "pass_items": pass_items, "fail_items": fail_items, "dna": dna,
+            "evaluated_n": _evaluated_n, "required_n": _required_n,
         }
 
     if not valid:
@@ -1189,6 +1256,7 @@ def no_ai_overall_verdict(fin_data: dict, fh_result: dict) -> dict:
             "score_pct": None,
             "pass_count": 0, "fail_count": 0,
             "pass_items": [], "fail_items": [], "dna": dna,
+            "evaluated_n": _evaluated_n, "required_n": _required_n,
         }
 
     if is_dying or len(fail_items) >= 4:
@@ -1241,6 +1309,7 @@ def no_ai_overall_verdict(fin_data: dict, fh_result: dict) -> dict:
         "score_pct": score_pct,
         "pass_count": len(pass_items), "fail_count": len(fail_items),
         "pass_items": pass_items, "fail_items": fail_items, "dna": dna,
+        "evaluated_n": _evaluated_n, "required_n": _required_n,
     }
 
 

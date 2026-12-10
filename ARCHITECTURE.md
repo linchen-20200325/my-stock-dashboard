@@ -130,8 +130,8 @@ FinMind 與 TWSE BFI82U 的 URL 一律由 `src/config/config.py` 的 `FINMIND_AP
 
 ```
 my-stock-dashboard/
-├── app.py                # Streamlit 主程式入口
-├── app_ui2.py            # New UI2 Preview 入口（非 production default）
+├── app.py                # 舊入口／歷史（不再施工；c7580080171）
+├── app_ui2.py            # 股票 Cloud 入口（main file；c7580080171，證據範圍見 docs/PROJECT_STATE.md）
 ├── shared/               # 共用常數與純函式（SSOT）
 ├── src/
 │   ├── config/           # config.py／data_config.py／persona.py／stock_names.py
@@ -156,7 +156,7 @@ my-stock-dashboard/
 
 | 檔案 | 職責 |
 |------|------|
-| `app.py` | Streamlit 主程式入口；建立頂層頁籤並委派 `src/ui/` 渲染；管理 session_state 生命週期 |
+| `app.py` | 舊入口／歷史（股票 Cloud 入口＝`app_ui2.py`；c7580080171）；建立頂層頁籤並委派 `src/ui/` 渲染；管理 session_state 生命週期 |
 
 #### 資料層
 
@@ -234,7 +234,7 @@ my-stock-dashboard/
 ╚══════════════════════════════════════════════════════════════════════╝
                               │
                     ┌─────────▼─────────┐
-                    │   app.py (L6)      │  ← 主入口；session_state 路由＋全域編排
+                    │   app.py (L6)      │  ← 舊入口（歷史）；session_state 路由＋全域編排
                     │   Streamlit 主程式  │    session_state 管理
                     └─────────┬─────────┘
                               ▼

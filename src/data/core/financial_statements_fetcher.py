@@ -376,6 +376,13 @@ def _fetch_financial_statements_compute(stock_id: str, token: str = "") -> dict:
                              "EquityAttributableToOwnersOfParent",
                              "歸屬於母公司業主之權益合計",
                              "權益合計"])
+    # R-1（GPT Q2，Missing≠0）：記下「權益欄位別名全部查無」；`equity` 數值本身維持 `_v` 的 0.0，
+    # 下方所有兜底算術與修前逐位相同。只在輸出時，若兜底後仍是 0 且原本查無 → 輸出 None（缺），不輸出 0。
+    _equity_absent = _v_opt(_bs, _lat, ["TotalEquity", "權益總額", "股東權益合計",
+                                        "TotalStockholdersEquity", "股東權益總額",
+                                        "EquityAttributableToOwnersOfParent",
+                                        "歸屬於母公司業主之權益合計",
+                                        "權益合計"]) is None
     # 理智校驗：equity < 0.1% of assets → 可能抓到子項目而非合計，改用 assets−liab 重算
     if 0 < equity < assets * 0.001 and liab > 0:
         recalc = max(assets - liab, 0)
@@ -697,7 +704,7 @@ def _fetch_financial_statements_compute(stock_id: str, token: str = "") -> dict:
         "毛利(千)":          round(gp),
         "營業利益(千)":      round(oper_income),
         "稅後淨利(千)":      round(net_ni),
-        "股東權益(千)":      round(equity),
+        "股東權益(千)":      (None if (_equity_absent and equity == 0) else round(equity)),
         "流動資產(千)":      round(cur_assets),
         "非流動負債(千)":    round(max(liab - cur_liab, 0)),
         "營業成本(千)":      round(cogs),
