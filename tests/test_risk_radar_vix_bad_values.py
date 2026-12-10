@@ -32,9 +32,23 @@ def test_bad_last_value_is_empty(bad):
     assert _is_empty(_run([20.0] * 7 + [bad]))
 
 
-@pytest.mark.parametrize("bad", [NAN, INF, 0.0, -3.0, 100.01])
-def test_bad_prev_value_is_empty(bad):
-    assert _is_empty(_run([20.0] * 6 + [bad, 21.0]))
+BAD_PREV = [NAN, INF, 0.0, -3.0, 100.01]
+
+
+@pytest.mark.parametrize("prev", BAD_PREV)
+@pytest.mark.parametrize("cur,sig", [(35.0, "🔴"), (45.0, "🔴"), (26.0, "🟡"), (17.0, "🟢")])
+def test_bad_prev_valid_cur_judged_by_absolute_threshold(prev, cur, sig):
+    d = _run([20.0] * 6 + [prev, cur])
+    assert sig in d["signal"], d
+    assert d["value"] == round(cur, 2) and d["prev"] is None
+    assert d["note"] == f"VIX={cur:.1f}｜>30 或 +20% 為紅燈"          # 略 delta 片段，零新詞
+    assert "nan" not in d["note"].lower() and "inf" not in d["note"].lower() and "%）" not in d["note"]
+
+
+def test_bad_prev_skips_delta_rule_but_matches_main_judgement():
+    # main 對這些 prev 的 delta 皆為 nan／0／負 → 從不觸發 delta 規則；判級與 main 同（僅 note 省略 delta 片段）
+    for prev in BAD_PREV:
+        assert "🟢" in _run([20.0] * 6 + [prev, 24.0])["signal"]
 
 
 def test_empty_uses_existing_wording_only():
@@ -62,6 +76,24 @@ def test_boundary_100_valid_and_tiny_positive_valid():
 
 def test_thresholds_untouched():
     assert (rr.VIX_WARN_LEVEL, rr.VIX_PANIC_LEVEL) == (25.0, 30.0)
+
+
+def test_mutation_guard_back_to_cur_or_prev_goes_red():
+    import sys
+    import types
+    src = (REPO / "src/compute/risk/risk_radar.py").read_text(encoding="utf-8")
+    old = "        if vix_value_or_none(cur, upper=VIX_FETCH_MAX) is None:\n"
+    assert src.count(old) == 1
+    mod_src = src.replace(old, "        if vix_value_or_none(cur, upper=VIX_FETCH_MAX) is None or vix_value_or_none(prev, upper=VIX_FETCH_MAX) is None:\n")
+    mod = types.ModuleType("src.compute.risk._rr_mut2")
+    sys.modules[mod.__name__] = mod
+    try:
+        exec(compile(mod_src, "mut", "exec"), mod.__dict__)
+        with patch.dict(mod.__dict__, {"fetch_yf_close": lambda *a, **k: _yf([20.0] * 6 + [NAN, 35.0])}):
+            assert mod._signal_vix_level()["signal"] == "⬜ 無資料"   # 舊守衛語意 → 紅燈消失（本測試的牙）
+    finally:
+        sys.modules.pop(mod.__name__, None)
+    assert "🔴" in _run([20.0] * 6 + [NAN, 35.0])["signal"]
 
 
 def test_mutation_guard_removed_goes_red():

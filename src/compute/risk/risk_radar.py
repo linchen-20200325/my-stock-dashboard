@@ -119,21 +119,26 @@ def _signal_vix_level() -> dict:
             return _empty("VIX 抓取不足 2 筆", "Yahoo ^VIX 日線")
         cur = float(s.iloc[-1])
         prev = float(s.iloc[-2])
-        # Q6 Phase 2：末兩筆壞值（NaN／±inf／≤0／>VIX_FETCH_MAX）→ 無資料（Fail Loud；不再把 NaN 判成 🟢 平靜）。
+        # Q6 Phase 2：末筆 cur 壞值（NaN／±inf／≤0／>VIX_FETCH_MAX）→ 無資料（Fail Loud；不再把 NaN 判成 🟢 平靜）。
         # 沿用既有 empty 呈現（note／signal 皆既有字串）；有效值路徑輸出不變。
-        if vix_value_or_none(cur, upper=VIX_FETCH_MAX) is None or vix_value_or_none(prev, upper=VIX_FETCH_MAX) is None:
+        if vix_value_or_none(cur, upper=VIX_FETCH_MAX) is None:
             return _empty(label="Yahoo ^VIX 日線")
-        delta_pct = (cur - prev) / prev * 100 if prev else 0.0
-        if cur >= VIX_PANIC_LEVEL or delta_pct >= 20:
+        # cur 有效、prev 壞（含 0）：只以 cur 走既有 25／30 絕對門檻；略過 delta 規則與 delta 文字，prev 欄 None（Missing≠0）。
+        prev_ok = vix_value_or_none(prev, upper=VIX_FETCH_MAX) is not None
+        delta_pct = (cur - prev) / prev * 100 if prev_ok else 0.0
+        if cur >= VIX_PANIC_LEVEL or (prev_ok and delta_pct >= 20):
             lvl = 2
-        elif cur >= VIX_WARN_LEVEL or delta_pct >= 10:
+        elif cur >= VIX_WARN_LEVEL or (prev_ok and delta_pct >= 10):
             lvl = 1
         else:
             lvl = 0
-        note = (f"VIX={cur:.1f}（單日 {delta_pct:+.1f}%）"
-                f"｜>{VIX_PANIC_LEVEL:.0f} 或 +20% 為紅燈")
+        if prev_ok:
+            note = (f"VIX={cur:.1f}（單日 {delta_pct:+.1f}%）"
+                    f"｜>{VIX_PANIC_LEVEL:.0f} 或 +20% 為紅燈")
+        else:
+            note = f"VIX={cur:.1f}｜>{VIX_PANIC_LEVEL:.0f} 或 +20% 為紅燈"
         trend = [round(x, 2) for x in s.tail(8).tolist()]
-        return _build(lvl, round(cur, 2), round(prev, 2), note,
+        return _build(lvl, round(cur, 2), round(prev, 2) if prev_ok else None, note,
                       "Yahoo ^VIX 日線", trend)
     except Exception as e:  # noqa: BLE001
         return _empty(f"VIX 抓取失敗：{str(e)[:60]}", "Yahoo ^VIX 日線")
