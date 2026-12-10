@@ -433,7 +433,7 @@ def test_macro_compass_fetch_path_end_to_end(monkeypatch):
     def _boom():
         raise RuntimeError(_SECRET_MSG)
 
-    monkeypatch.setattr("src.data.macro.fetch_macro_compass", _boom)
+    monkeypatch.setattr("src.data.macro.macro_core.fetch_macro_compass", _boom)
     _cb = {}
 
     def _button(*a, on_click=None, **k):

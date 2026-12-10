@@ -1634,7 +1634,7 @@ def _cron_isolate(monkeypatch, tmp_path, *, mkt_info, S=None):
     monkeypatch.setattr(MA, "compute_and_apply_market_assessment",
                         lambda **k: st.session_state.__setitem__("mkt_info", dict(mkt_info)))
     monkeypatch.setattr(JQ, "compute_and_store_jingqi", lambda *a, **k: None)
-    monkeypatch.setattr(CM, "calc_traffic_light", lambda *a, **k: _tl())
+    monkeypatch.setattr("src.compute.macro.macro_helpers.calc_traffic_light", lambda *a, **k: _tl())
     monkeypatch.setattr(store, "MACRO_FWD_TEST_PATH", tmp_path / "signals.parquet")
     monkeypatch.delenv("GITHUB_OUTPUT", raising=False)
     return S, store

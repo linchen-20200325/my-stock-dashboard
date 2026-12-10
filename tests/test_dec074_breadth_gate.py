@@ -230,7 +230,7 @@ def _apply_capture(monkeypatch, df_adl):
     def _fake_gma(**kw):
         captured.update(kw)
         return {"signals": [], "label": "x", "score": 1}
-    monkeypatch.setattr("src.services.get_market_assessment", _fake_gma)
+    monkeypatch.setattr("src.services.market_strategy.get_market_assessment", _fake_gma)
     monkeypatch.setattr(maa, "st", SimpleNamespace(session_state={}))
     maa.compute_and_apply_market_assessment(
         inst={"外資及陸資": {"net": 10.0}},

@@ -595,7 +595,7 @@ class TestQaChipProxyFlagWired:
         def _gma(**kw):
             seen.update(kw)
             return {"signals": [], "label": "x", "score": 1}
-        monkeypatch.setattr("src.services.get_market_assessment", _gma)
+        monkeypatch.setattr("src.services.market_strategy.get_market_assessment", _gma)
         monkeypatch.setattr(maa, "st", types.SimpleNamespace(session_state={"m1b_m2_info": info}))
         idx = pd.date_range(end=pd.Timestamp("2026-10-01"), periods=130, freq="D")
         maa.compute_and_apply_market_assessment(
