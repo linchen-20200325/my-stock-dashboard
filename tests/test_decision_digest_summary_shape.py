@@ -14,7 +14,7 @@ import pytest
 
 from src.services import decision_digest_summary_shape as M
 from src.services.decision_digest_summary_shape import (
-    COUNT_LEN, COUNT_PLAIN, R7_MAX_ITEMS, R7_MAX_SENTENCES_PER_ITEM, ShapeResult,
+    COUNT_LEN, COUNT_PLAIN, EXPOSED_LAYER_MAX_CHARS_PER_SENTENCE, R7_MAX_ITEMS, R7_MAX_SENTENCES_PER_ITEM, ShapeResult,
     count_chars, validate_summary_shape as V,
 )
 
@@ -121,6 +121,16 @@ def test_plain_mode_is_looser_than_len():
     s = ("字" * 30 + "　　　。",)                   # len=34、plain=31
     assert codes(V((s,), max_chars_per_sentence=32)) == [M.SENTENCE_TOO_LONG]
     assert V((s,), max_chars_per_sentence=32, count_mode=COUNT_PLAIN).ok
+
+
+def test_exposed_layer_constant_32_pass_33_fail_under_a8_plain_count():
+    """AI2 裁（#1664）：A8 外露層 1 句 ≤32；計數沿 A8 既有實作（COUNT_PLAIN）。32 過、33 不過。"""
+    assert EXPOSED_LAYER_MAX_CHARS_PER_SENTENCE == 32
+    kw = dict(max_chars_per_sentence=EXPOSED_LAYER_MAX_CHARS_PER_SENTENCE, count_mode=COUNT_PLAIN)
+    assert V((("字" * 32,),), **kw).fully_checked
+    assert codes(V((("字" * 33,),), **kw)) == [M.SENTENCE_TOO_LONG]
+    assert V((("字" * 30 + " 　。",),), **kw).ok                     # 空白不計：A8 口徑
+    assert V((("字" * 32,),)).char_limit_defined is False             # 預設仍不內建上限
 
 
 def test_counts_reported_per_sentence_and_violations_located():

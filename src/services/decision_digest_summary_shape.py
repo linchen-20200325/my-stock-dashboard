@@ -50,6 +50,15 @@ SHAPE_SCHEMA_VERSION = "digest_summary_shape.candidate.v0"
 R7_MAX_ITEMS = 5
 R7_MAX_SENTENCES_PER_ITEM = 2
 
+#: UI 外露層「1 句 ≤32 字」（客戶原句豁免）：出處 docs/governance/UI_VISUAL_FIDELITY_GATE.md A8＋
+#: PRESENTATION_CONTRACT Q8／PHASE3_SHARED_COMPONENTS_WIREFRAME L135。AI2 裁（#1664）：射程是 **UI 外露層**，
+#: 不是 OneBrain 內容本身，故 `validate_summary_shape` 預設仍不內建上限；本常數**僅供未來 UI2 外露層接線 PR 強制使用**
+#: （接線 PR 驗收條件＝外露層摘要每句過 A8）。計數口徑沿 A8 既有實作＝`COUNT_PLAIN`
+#: （tests/test_p4_4_market_exposed_text.py `_plain`：去標籤／粗體記號／全部空白後的 len，逐葉節點）。
+#: 邊界：32 字通過、33 字不過（Q8 「≤32」；A8 表內另有「≥ 32 字」字樣與「> 32 字」並存＝文字不一致，
+#: 本檔取 Q8／「>32 才不過」的較寬鬆讀法並在此揭露，待 A1／C1 原位統一）。客戶原句豁免不在本函式處理（呼叫端先剔除）。
+EXPOSED_LAYER_MAX_CHARS_PER_SENTENCE = 32
+
 COUNT_LEN = "len"      # Lens 契約 L103（預設，取嚴）
 COUNT_PLAIN = "plain"  # 既有 Gate 口徑（去標籤／粗體記號／全部空白）
 COUNT_MODES = (COUNT_LEN, COUNT_PLAIN)
