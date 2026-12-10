@@ -825,7 +825,7 @@ def test_builder_public_surface_is_additive_only():
     assert {"SourceStamp", "build_decision_digest", "ActionSelectionPlan", "plan_action_selection"} == set(B.__all__)
     params = set(inspect.signature(build_decision_digest).parameters)
     assert params == {"generated_at", "macro_state", "macro_stamp", "allocation", "station_rows", "station_stamp",
-                      "holdings_rows", "holding_keys"}
+                      "holdings_rows", "holding_keys", "fact_stamps"}  # Q7 additive optional
 
 
 # ════════════════════════════════════════════════════════════════════════
