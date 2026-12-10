@@ -600,7 +600,7 @@ def _b_unknown_override(b5: dict) -> "tuple | None":
     return (None, "N/A（5年資料狀態無法辨識）", "N/A", B_UNKNOWN_STATUS_UNRECOGNIZED)
 
 
-def _no_ai_survival(fd: dict) -> dict:
+def _no_ai_survival(fd: dict, _b_unknown_na: "bool | None" = None) -> dict:
     cash, _cash_state = _read(fd, "現金佔總資產(%)")
     # cash=0 代表「資產負債表這一輪沒回來」而非「這家公司現金為零」——
     # 掛牌公司現金不可能是總資產的 0%。原本壓成 0 會判 Fail，
@@ -653,10 +653,11 @@ def _no_ai_survival(fd: dict) -> dict:
     # 2. 預填 status=error（API 失敗）→ N/A，避免單季誤導
     # 3. 上市未滿 5 年 / 年份不足 → N/A 並標示原因
     # 4. 未預填 _b5 → 退回單季估算（legacy 路徑、unit test 使用）
+    _bun = FH_B_UNKNOWN_NOT_EVALUATED if _b_unknown_na is None else _b_unknown_na
     _b5 = fd.get("b_item_5y") or {}
     _b5_status = _b5.get("status")
     _b_cause = ""
-    _b_ovr = _b_unknown_override(_b5) if FH_B_UNKNOWN_NOT_EVALUATED else None
+    _b_ovr = _b_unknown_override(_b5) if _bun else None
     if _b_ovr is not None:
         # Q30 候選：5 年路徑嘗試過但證據不足 → 未評估；⛔ 不靜默退回單季估算（單季估算需原契約＝未預填 b_item_5y）。
         b_val, b_display, b_st, _b_cause = _b_ovr
@@ -693,7 +694,7 @@ def _no_ai_survival(fd: dict) -> dict:
             b_display = f"{b_val:.1f}%(1Q估)"
             b_st = "Pass" if _b_raw > FH_CASHFLOW_ADEQUACY_MIN_PCT else "Fail"   # 同上（1Q 估算路徑；用未捨入原值判定）
     # S1：固定資產查無（≠真 0）→ 分母只剩長投而低估 → 該項「未評估」（沿用既有 `NA_NO_PPE` 字面）。
-    if FH_B_UNKNOWN_NOT_EVALUATED and b_st == "N/A" and not _b_cause:
+    if _bun and b_st == "N/A" and not _b_cause:
         _b_cause = (B_UNKNOWN_BASIS_UNPROVEN if _basis_gap
                     else B_UNKNOWN_REQUIRED_FIELD_MISSING if (_cf_gap or _capex_state == FIELD_ABSENT
                                                               or (_inv_p_state == FIELD_ABSENT and inv > 0))
@@ -713,7 +714,7 @@ def _no_ai_survival(fd: dict) -> dict:
         rule_st = "N/A"
     else:
         rule_st = "Pass" if (a_st in ("Pass", "N/A") and b_st in ("Pass", "N/A") and c_st in ("Pass", "N/A")) else "Fail"
-    if FH_B_UNKNOWN_NOT_EVALUATED and b_st == "N/A" and rule_st == "Pass":
+    if _bun and b_st == "N/A" and rule_st == "Pass":
         rule_st = "N/A"          # Q30：B 未知 → 整條不得標 Pass（A／C 已 Fail 者仍 Fail；不給正分、不編負結論）
     # Q15(b)／Q17 推薦：口徑未證且 100-100-10 三項都因此未評估 → 存活能力模組不可判（輸出 Data_Gap），
     # `no_ai_overall_verdict` 據此整體 N/A（不把未知當低風險；Cash/DSO 等其他已證模組不受影響、仍揭露於 evaluated_n）。
@@ -735,7 +736,7 @@ def _no_ai_survival(fd: dict) -> dict:
                                         else NA_CF_BASIS_UNPROVEN if _basis_gap
                                         else NA_NO_PPE)),
             "Status": rule_st,
-            **({"B_Status": b_st, "B_Unknown_Cause": _b_cause} if FH_B_UNKNOWN_NOT_EVALUATED else {}),
+            **({"B_Status": b_st, "B_Unknown_Cause": _b_cause} if _bun else {}),
             "Insight": (
                 "未評估（現金流期間口徑〔YTD／單季〕尚未證實；B項5年實際僅供參考，不單獨判定）"
                 if (_basis_gap and _b5_status == "ok")
@@ -1172,7 +1173,7 @@ _FAIL_SAFE: dict = {
 }
 
 
-def no_ai_overall_verdict(fin_data: dict, fh_result: dict) -> dict:
+def _no_ai_overall_verdict_core(fin_data: dict, fh_result: dict) -> dict:
     """
     彙整六大模組，生成財報體檢風格的動態總結論（純計算，無 AI）。
     """
@@ -1527,6 +1528,33 @@ _ADVANCED_DIAGNOSTIC_PROMPT = """\
   }}
 }}"""
 
+
+
+_GRADE_RANK = {"N/A": -1, "F": 0, "C": 1, "B+": 2, "B": 3, "A": 4, "A+": 5}
+B_UNKNOWN_CAP_NOTE = "B 未評估，總評不因缺證上調"          # 候選文案（正式 Copy 屬本人 Gate）
+
+
+def no_ai_overall_verdict(fin_data: dict, fh_result: dict) -> dict:
+    """總評（純計算）。Q30(i) 候選（旗標開）：B 未知路徑的總評**不得高於**同輸入旗標關時的結果（cap＝min(on, off)）——
+    「B 必要證據不足＝未評估 N/A」與「缺證據不得升級」兩項裁示同時成立；被 cap 時揭露 `b_unknown_cap`＋`B_UNKNOWN_CAP_NOTE`。
+    缺證據可去掉正分（Pass→N/A 小降），但不得因去掉一個 Fail 而升級。旗標關＝與舊行為逐位相同。"""
+    res = _no_ai_overall_verdict_core(fin_data, fh_result)
+    if not FH_B_UNKNOWN_NOT_EVALUATED:
+        return res
+    surv = fh_result.get("survival_module", {}) if isinstance(fh_result, dict) else {}
+    if not (surv.get("Rule_100_100_10", {}) or {}).get("B_Unknown_Cause"):
+        return res
+    off_surv = _no_ai_survival(fin_data, _b_unknown_na=False).get("Survival_Module", {})
+    off = _no_ai_overall_verdict_core(fin_data, {**fh_result, "survival_module": off_surv})
+    r_on, r_off = _GRADE_RANK.get(str(res.get("grade")), -1), _GRADE_RANK.get(str(off.get("grade")), -1)
+    s_on, s_off = res.get("score_pct"), off.get("score_pct")
+    uplift = r_on > r_off or (r_on == r_off and s_on is not None and s_off is not None and s_on > s_off)
+    if not uplift:
+        return res
+    capped = dict(off)
+    capped["b_unknown_cap"] = True
+    capped["comment"] = f"{off.get('comment', '')}　⚠️ {B_UNKNOWN_CAP_NOTE}。"
+    return capped
 
 def analyze_financial_health(api_key: str, stock_id: str, fin_data: dict,
                              news_context: str = "") -> dict:

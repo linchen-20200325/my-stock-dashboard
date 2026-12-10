@@ -132,15 +132,41 @@ def test_actual_consumers_read_status_only_via_known_keys():
         assert "B_Unknown_Cause" not in t and "B_Status" not in t
 
 
-def test_grade_impact_is_reported_not_hidden(cand, monkeypatch):
-    """評級影響揭露：對『B 歷史不足、A／C 皆 Pass』（現行＝Fail 拖低）旗標開 → N/A（不再扣分）。
-    這是方向（i）的直接後果（缺證據不當負結論），不是『因缺證據給正分』：整條仍 ≠ Pass。以數字釘住，供 Gate 審視。"""
-    fd = _fd("P", "P", dict(_UNKNOWN[0][1]))
-    on = _grade(fd)
+_RANK = F._GRADE_RANK
+
+
+def _both(fd, monkeypatch):
+    res_fh = F.analyze_financial_health("", "9", fd)
+    on = F.no_ai_overall_verdict(fd, res_fh)
     monkeypatch.setattr(F, "FH_B_UNKNOWN_NOT_EVALUATED", False)
-    off = _grade(fd)
-    assert "100-100-10" not in on["pass_items"] and "100-100-10" not in on["fail_items"]
-    assert "100-100-10" in off["fail_items"]
-    # 實測數字（BASE＋A／C Pass＋歷史不足）：關 → B+／70；開 → A+／89。＝移除一個 Fail 的直接後果（方向 (i)），
-    # **這是升級**——「缺證據不得升級」與「一律 N/A」在此衝突，已回報 AI2 請 GPT 裁示是否需『不升級』護欄（本候選未加）。
-    assert (off["grade"], off["score_pct"]) == ("B+", 70) and (on["grade"], on["score_pct"]) == ("A+", 89)
+    off = F.no_ai_overall_verdict(fd, F.analyze_financial_health("", "9", fd))
+    monkeypatch.setattr(F, "FH_B_UNKNOWN_NOT_EVALUATED", True)
+    return on, off
+
+
+@pytest.mark.parametrize("a,c", list(itertools.product("PFN", "PFN")))
+@pytest.mark.parametrize("name,extra,cause", _UNKNOWN, ids=[u[0] for u in _UNKNOWN])
+def test_no_upgrade_on_any_b_unknown_path(cand, monkeypatch, a, c, name, extra, cause):
+    """GPT 17:23Z 兩項裁示同時成立：B 未知＝N/A（不 Fail、不 Pass），且總評不得高於旗標關的結果（cap＝min(on, off)）。"""
+    on, off = _both(_fd(a, c, extra), monkeypatch)
+    r_on, r_off = _RANK[on["grade"]], _RANK[off["grade"]]
+    assert r_on <= r_off, (a, c, name, on["grade"], off["grade"])
+    if r_on == r_off and on["score_pct"] is not None and off["score_pct"] is not None:
+        assert on["score_pct"] <= off["score_pct"], (a, c, name, on["score_pct"], off["score_pct"])
+
+
+def test_base_history_short_is_capped_to_off_result_and_discloses(cand, monkeypatch):
+    fd = _fd("P", "P", dict(_UNKNOWN[0][1]))
+    on, off = _both(fd, monkeypatch)
+    assert (off["grade"], off["score_pct"]) == ("B+", 70)
+    assert (on["grade"], on["score_pct"]) == ("B+", 70)            # 不是 A+/89（移除一個 Fail 不得升級）
+    assert on.get("b_unknown_cap") is True and F.B_UNKNOWN_CAP_NOTE in on["comment"]
+
+
+def test_cap_not_applied_when_b_is_known_or_flag_off(cand, monkeypatch):
+    fd = _fd("P", "P", {"b_item_5y": {"status": "ok", "ratio": 150.0, "ratio_raw": 150.0, "label": "150%"}})
+    on, off = _both(fd, monkeypatch)
+    assert on == off and "b_unknown_cap" not in on
+    monkeypatch.setattr(F, "FH_B_UNKNOWN_NOT_EVALUATED", False)
+    fd2 = _fd("P", "P", dict(_UNKNOWN[0][1]))
+    assert "b_unknown_cap" not in F.no_ai_overall_verdict(fd2, F.analyze_financial_health("", "9", fd2))
