@@ -42,6 +42,11 @@ CLOSE_ET = time(16, 15)
 INPROGRESS_BUFFER_MIN = 30
 
 
+#: 在途棒策略：'drop'（預設，Phase 0 契約）丟棄當日在途棒；'keep' 不丟（供「保持現行比較結果不變」的 consumer，
+#: 如 F 路徑 Phase 1；盤中未定稿值仍被採用＝DH-INTRADAY 的 VIX 部分尚未解決，待發布時點實證＋金融 Gate 另案切 drop）。其他值 ValueError。
+INPROGRESS_POLICIES = ("drop", "keep")
+
+
 @dataclass(frozen=True)
 class VixObservation:
     value: Optional[float]
@@ -103,15 +108,18 @@ def canonicalize_vix(
     *,
     source: Optional[str] = None,
     fetched_at: Optional[datetime] = None,
+    inprogress_policy: str = "drop",
 ) -> VixObservation:
     """bars＝(交易日 date, 收盤值) 序列（任意順序，依日期排序後取末日；規則見模組 docstring）。"""
+    if inprogress_policy not in INPROGRESS_POLICIES:
+        raise ValueError(f"inprogress_policy must be one of {INPROGRESS_POLICIES}, got {inprogress_policy!r}")
     seq = sorted(((d, v) for d, v in bars), key=lambda t: t[0])
     if not seq:
         return VixObservation(None, None, STATUS_MISSING, source, fetched_at)
     if seq[-1][0] > _et_now(now_utc).date():
         return VixObservation(None, seq[-1][0], STATUS_INVALID_FUTURE, source, fetched_at)
     dropped = False
-    if _is_inprogress(seq[-1][0], now_utc):
+    if inprogress_policy == "drop" and _is_inprogress(seq[-1][0], now_utc):
         dropped = True
         last_d = seq[-1][0]
         seq = [t for t in seq if t[0] != last_d]

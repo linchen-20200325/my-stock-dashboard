@@ -132,6 +132,29 @@ def test_display_1dp_float_repr_matches_round():
     assert display_1dp(o) == "18.2" == f"{round(18.25, 1):.1f}"
 
 
+def test_inprogress_policy_keep_keeps_today_bar():
+    o = canonicalize_vix([(D1, 18.0), (D2, 25.0)], T_BEFORE, inprogress_policy="keep")
+    assert (o.value, o.as_of, o.status) == (25.0, D2, vc.STATUS_OK)
+    # keep 仍受 PIT／重複／壞值規則約束
+    assert canonicalize_vix([(date(2026, 12, 11), 22.0)], T_NEXT, inprogress_policy="keep").status == vc.STATUS_INVALID_FUTURE
+    assert canonicalize_vix([(D2, 25.0), (D2, 26.0)], T_BEFORE, inprogress_policy="keep").status == vc.STATUS_INVALID_DUPLICATE
+    assert canonicalize_vix([(D2, float("nan"))], T_BEFORE, inprogress_policy="keep").status == vc.STATUS_INVALID_NONFINITE
+
+
+def test_inprogress_policy_default_is_drop():
+    a = canonicalize_vix([(D1, 18.0), (D2, 25.0)], T_BEFORE)
+    b = canonicalize_vix([(D1, 18.0), (D2, 25.0)], T_BEFORE, inprogress_policy="drop")
+    assert a == b and a.status == vc.STATUS_INPROGRESS_DROPPED
+
+
+@pytest.mark.parametrize("bad", ["DROP", "Keep", "", None, 0, True, "keeep", ("keep",)])
+def test_inprogress_policy_other_values_fail_closed(bad):
+    with pytest.raises(ValueError):
+        canonicalize_vix([(D1, 18.0)], T_NEXT, inprogress_policy=bad)
+    with pytest.raises(ValueError):
+        canonicalize_vix([], T_NEXT, inprogress_policy=bad)     # 空序列也先驗參數
+
+
 def test_unordered_input_sorted():
     assert canonicalize_vix([(D2, 25.0), (D1, 18.0)], T_AT).value == 25.0
 
@@ -182,6 +205,8 @@ def _run_mutated(old, new):
     ("not (v == kept[0])", "False", "dup"),
     ("seq = [t for t in seq if t[0] != last_d]", "seq = seq[:-1]", "inprog2"),
     ("not _is_nan(v)", "True", "nan"),
+    ('inprogress_policy == "drop" and ', "", "policy"),
+    ("if inprogress_policy not in INPROGRESS_POLICIES:", "if False:", "policy_val"),
 ])
 def test_mutations_detected(old, new, probe):
     ns = _run_mutated(old, new)
@@ -193,6 +218,13 @@ def test_mutations_detected(old, new, probe):
         assert f([(D1, 18.0), (D2, 25.0)], T_BEFORE).status == vc.STATUS_OK
     elif probe == "future":
         assert f([(date(2026, 12, 11), 22.0)], T_NEXT).status == vc.STATUS_OK
+    elif probe == "policy":
+        assert f([(D1, 18.0), (D2, 25.0)], T_BEFORE, inprogress_policy="keep").value != 25.0
+    elif probe == "policy_val":
+        try:
+            f([(D1, 18.0)], T_NEXT, inprogress_policy="bogus")
+        except ValueError:
+            raise AssertionError("mutation survived")
     elif probe == "inprog2":
         assert f([(D1, 18.0), (D2, 25.0), (D2, 25.0)], T_BEFORE).value != 18.0
     elif probe == "nan":
