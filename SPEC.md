@@ -993,10 +993,11 @@ D 短線 / E 籌碼 / F 全球風險 / G 跨桶裁決）」。**同一份線框�
 > 落地檔案與分層見 `ARCHITECTURE.md §0.13`。
 > **單一職責**（線框 `job` 原文）：**我已經持有的，該加、該換、該減。**
 >
-> ✅ **本頁屬 Legacy New UI，預設四頁導覽的 🛡️ 持股即掛本頁**（`ia_nav4.P4_HOLD`）。⚠️ **「💼 我的持股」（新 IA v2）與既有（New UI2 五頁導覽現行＝R7 §2，見 `docs/vnext/NEWUI2_CURRENT_TARGET_R7_2026-12-07.md`；本頁不屬 UI2 五頁。）
+> ✅ **本頁屬 Legacy New UI，預設四頁導覽的 🛡️ 持股即掛本頁**（`ia_nav4.P4_HOLD`）。⚠️ **「💼 我的持股」（新 IA v2）與既有
 > 「💼 我的持股戰情室」（舊 7 頁籤）emoji 相同、名稱高度相似 —— 兩個都保留，
 > 是雙軌並存期的刻意並存，不是漏改。** 新頁是 IA v2 的版面層（多數區塊已接線，餘見 §19.3）；舊頁是**既有實作**
 > （`etf_tab_dividend_station.py`，線上已在跑的完整功能）。**不得合併、不得改名。**
+> （New UI2 五頁導覽現行＝R7 §2，見 `docs/vnext/NEWUI2_CURRENT_TARGET_R7_2026-12-07.md`；本頁不屬 UI2 五頁。）
 >
 > ⚠️ **本頁讀使用者資產（Google Sheets 持股帳本），一律唯讀**（Sheet 綁定／選定的設定入口在 `page_me`，見 `ia_nav.SECTION_ME_*`）。
 
@@ -1146,12 +1147,13 @@ D 短線 / E 籌碼 / F 全球風險 / G 跨桶裁決）」。**同一份線框�
 > 落地檔案與分層見 `ARCHITECTURE.md §0.13`。
 > **單一職責**（線框 `job` 原文）：**解釋數字怎麼來、資料新不新鮮、以及直接問。**
 >
-> ✅ **本頁屬 Legacy New UI**（`?legacy=1` 的 D2 側欄可達，預設四頁導覽不含本頁；`ia_nav4.LEGACY_ONLY_VIEWS`）。⚠️ **本頁與三個既有頁籤功能重疊，（New UI2 五頁導覽現行＝R7 §2，見 `docs/vnext/NEWUI2_CURRENT_TARGET_R7_2026-12-07.md`；本頁不屬 UI2 五頁。）
+> ✅ **本頁屬 Legacy New UI**（`?legacy=1` 的 D2 側欄可達，預設四頁導覽不含本頁；`ia_nav4.LEGACY_ONLY_VIEWS`）。⚠️ **本頁與三個既有頁籤功能重疊，
 > 全部刻意並存、不合併不改名**：既有「🔧 工具箱」底下的 **🔎 資料診斷** 與 **📚 教學**、
 > 以及頂層最後的 **🧬 AI 問答**。新頁把這三塊收成一頁三葉。
 > ⚠️ 葉3 與既有 🧬 AI 問答**走同一支 L3**（`services/ai_qa_service.run_agent`），
 > 差別在**動線與 session key，不是取數來源不同**；葉2 與既有 🔎 資料診斷是
 > **兩套不同實作、讀的來源部分重疊，誰也不是誰的 wrapper**。
+> （New UI2 五頁導覽現行＝R7 §2，見 `docs/vnext/NEWUI2_CURRENT_TARGET_R7_2026-12-07.md`；本頁不屬 UI2 五頁。）
 >
 > ⭐ **這頁是全站四態紀律的示範頁。**
 
