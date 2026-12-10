@@ -407,7 +407,6 @@
 | **NUI2-CAPABILITY-MARKER-CUTOVER-ZERO** | OPEN | cutover 前 production 預設 VM 須 0 個「⬜ 尚未提供」capability marker；現守衛為原始碼允許清單，須補 runtime 斷言。依賴 Aggregator、REAL-FEED、cutover。 |
 | **NUI2-VIEWPORT-FAKE-ONLY** | OPEN | NV：viewport 量測僅用 FAKE 字串，真資料較長時第一屏高度會變；正式部署（無 Preview banner）與 Cloud 外框高度未測；各頁真 feed 批以同一腳本重量。#1267 已做 Real 三視窗，餘量待查。 |
 | **NUI2-NAV-DOM-COUPLING** | OPEN | 導覽 CSS 依賴 .st-key-*、radiogroup label、:has()；Streamlit 升版或 Firefox／Safari 可能失效；升版時重跑 tests/ui2_viewport。P2。 |
-| **NUI2-NAV-A11Y-AUDIT** | OPEN | 導覽當前頁標示未做螢幕閱讀器驗證，無 aria-current 屬性；另開無障礙審查批。P2。 |
 | **NUI2-NAV-SAFE-AREA** | OPEN | 底部導覽釘 53px，iOS 安全區、橫向、360px 以下、真機 Safari 未處理未測；併入 NUI2-ACC-REAL-DEVICE。P3。 |
 | **NUI2-VIEWPORT-CI-LANE** | OPEN | NV：真瀏覽器 viewport 測試為 slow、無 Chromium 時 skip（非通過）；CI slow lane 是否具備 Chromium 未確認。P2。 |
 | **NUI2-VIEWPORT-M8-NOISY-RED** | OPEN | 「拔掉頁底留白」變異以 Playwright 例外轉紅而非以斷言轉紅；可選改以 JS scrollTo 操作。P3。 |
@@ -1504,3 +1503,4 @@
 | DH-RS-PREP-DROPNA | `_prep_close` dropna 清理筆數 log 與殘餘已全數合併：PR #1551（main fa8c7f86；300 檔各清 1 筆只印彙總 1 行，回傳不變，differential 90 組 0 diff；O1 c7538351521 PASS）、PR #1554（main 501e3d6c；rs 彙總 `drops[k]` 改累加、`forward_test`／`cross_quarter_trends` 的 dropna 補清理筆數 log；O1 c7538963600 PASS）、PR #1555（main 33fe1470；`forward_test.benchmark_returns_from_close` 丟 NaT 索引列，修前 NaT 列被當現價致報酬 -0.8 對 1.0，DEC-008 可證 bug；O1 c7539536780 PASS）。NV：真實 Yahoo 序列是否出現 NaT 未驗。舊列全文見 `git show fa8c7f86:docs/BACKLOG.md` 第 64 行。 |
 | R7-THEME-DARK-FIRSTPAINT-FLASH | DONE。#1515（fe7dcb4）修首繪；M8 判準＝暗色連結序列不含 LIGHT_BG、新增色階 ⊆ {DARK_BG}、rerun 不新增色階（`tests/test_ui2_drawer_browser.py::_bg_violations`，含修前序列負控）；main 33fe1470 ui2-browser 雙 lane success。未涵蓋：明亮預設用戶 config.toml base=dark 首繪（`THEME-CONFIG-BASE-DARK-FIRSTPAINT`，GATE）；本機實機重跑 NV。舊列全文見 `git show 33fe1470:docs/BACKLOG.md` 第 293 行。 |
 | TEST-ORDER-POLLUTION-D3M1B | DONE。全量順序下 `test_d3_m1b_proxy_not_scored` 10 項失敗（單檔 67 passed）之污染源（barrel 轉發名稱 patch）已修：PR #1673（exact head 9e88ea43，squash main 8840946b；test-only，src 零變更；O1 QA c7594507703／c7596961991 PASS；CI 5/5 success，AI2 收尾 c7597715937）；新增守衛 `tests/test_barrel_patch_no_pollution.py`。 |
+| NUI2-NAV-A11Y-AUDIT | DONE（AI2 結案）。導覽為原生 st.radio radiogroup（aria-label=導覽），當前頁以 checked＋data-selected 表達（radio 語意等價，aria-current 不適用於 radiogroup）；焦點環已在 `src/ui2/…/css.py:122`（`label:has(input:focus-visible)` outline）＋stMain focus-visible；依核准 R6-UI-S1（禁 JS、保留原生）不改碼。證據＝A1 真瀏覽器 390 寬 main 5add3d78 實測；A1 可引用留言 id 待貼出後補（NV）。 |
