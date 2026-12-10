@@ -67,10 +67,11 @@ def test_apply_holdings_returns_the_same_object_when_unconfigured_or_none(page):
     assert HV.apply_holdings(canonical, view(S.UNCONFIGURED)) is canonical
 
 
-@pytest.mark.parametrize("page", [P4_MARKET, P4_TARGET, P4_DATA])
+# Q9：🗂 資料頁只有「Active Sheet 連線」一欄改接本功能（見 tests/test_ui2_data_sheet_status_q9.py）；市場／標的頁仍完全不碰。
+@pytest.mark.parametrize("page", [P4_MARKET, P4_TARGET])
 @pytest.mark.parametrize("read", NO_VALUE_STATES + ERROR_STATES + [AUTHORIZED_ROWS, AUTHORIZED_ZERO],
                          ids=lambda r: f"{r.auth.state.value}-{r.auth.reason_code}-{len(r.rows)}")
-def test_pages_other_than_hold_and_me_are_never_touched(page, read):
+def test_pages_other_than_hold_me_and_data_are_never_touched(page, read):
     canonical = real_canonical(page, SNAP)
     assert HV.apply_holdings(canonical, read) is canonical
     assert HV.get_holdings_page_vm(page, SNAP, read) == get_real_page_vm(page, SNAP)

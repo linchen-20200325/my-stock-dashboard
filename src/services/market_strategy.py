@@ -440,6 +440,11 @@ def get_market_assessment(df_index=None, foreign_net=None,
             print(f'[MarketStrategy] 大盤數據失敗: {e}')
             return None
 
+    # DH-INTRADAY-BAR-VIX-BIAS-MA5：台股盤中（13:30 前）的「今天」進行中棒不當收盤算入（MA5／MA60／MA120／index_below_ma5／index_as_of
+    # 皆以上一完整交易日為準）。主路徑與備援自抓同一入口；收盤後／非交易日原物不動。
+    from src.compute.macro.intraday_bar import drop_in_progress_tw_bar
+    df_index = drop_in_progress_tw_bar(df_index)
+
     if df_index is None or df_index.empty:
         return None
 

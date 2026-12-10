@@ -392,7 +392,7 @@ def fetch_m1b_m2_block(fred_api_key: str = '') -> dict | None:
     return None
 
 
-def compute_twii_bias(twii_local) -> dict | None:
+def compute_twii_bias(twii_local, *, bar_filter=None) -> dict | None:
     """從 TWII 日線 df 算 MA20/60/120/240 + bias_*。
 
     P3-D3 v18.389 深層拔毒:從 tab_macro.py:976-1018 `_job_bias` inline def 抽出(L5→L1)。
@@ -418,12 +418,16 @@ def compute_twii_bias(twii_local) -> dict | None:
     —— 不要在 caller 端自己寫第二份字串。I2 只做揭露:燈號 / 門檻 / 桶判定
     **仍直接套用這個估算值**,尚未針對估算另設規則(要改屬行為變更,§-1 需 user 指派)。
     """
-    _twii = twii_local
+    # DH-INTRADAY-BAR-VIX-BIAS-MA5：`bar_filter`（L3 注入的 L2 純函式 `drop_in_progress_tw_bar`；L1 不 import L2）套在
+    #   「實際用來算的那份」frame（本地或 2 年 fallback）。None＝與修前逐位相同。
+    _twii = bar_filter(twii_local) if bar_filter is not None else twii_local
     _cc_b = 'Close' if (_twii is not None and 'Close' in getattr(_twii, 'columns', [])) else 'close'
     _n_existing = len(_twii) if _twii is not None and not _twii.empty else 0
     if _n_existing < 240:
         try:
             _twii_2y = fetch_twii_2y_for_ma240()
+            if _twii_2y is not None and bar_filter is not None:
+                _twii_2y = bar_filter(_twii_2y)
             if _twii_2y is not None and len(_twii_2y) >= 240:
                 _twii = _twii_2y
                 _cc_b = 'Close'
