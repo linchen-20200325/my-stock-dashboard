@@ -12,6 +12,7 @@
 """
 from __future__ import annotations
 
+import sys as _sys_a6
 import traceback
 
 import streamlit as st
@@ -23,6 +24,7 @@ from shared.signal_thresholds import (
     MARGIN_BALANCE_OVERHEAT_THRESHOLD_YI,
     MARGIN_BALANCE_WARN_THRESHOLD_YI,
 )
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 
 def compute_and_apply_market_assessment(
@@ -110,7 +112,7 @@ def compute_and_apply_market_assessment(
                     else:
                         _ad_ratio_loaded = float(_v_adr)
         except Exception as _e_adr:
-            print(f'[市場評估] ad_ratio 解析失敗(不納入評分):{type(_e_adr).__name__}: {_e_adr}')
+            print(f'[市場評估] ad_ratio 解析失敗(不納入評分):{type(_e_adr).__name__}: {scrub_secrets(str(_e_adr))}')
         # 只在代理時才多帶兩個 kwarg（非代理時呼叫形狀逐字同修前；同 M1B 側車「只在代理時才加」的慣例）。
         _adr_proxy_kw = ({'ad_ratio_is_proxy': True, 'ad_ratio_display': _ad_ratio_display}
                          if _ad_ratio_is_proxy else {})
@@ -149,8 +151,8 @@ def compute_and_apply_market_assessment(
                 st.session_state['mkt_info'] = _mkt_fb
                 print(f'[市場評估] 備援成功:{_mkt_fb.get("label")}')
     except Exception as _me:
-        print(f'[市場評估 ERROR] {_me}')
-        traceback.print_exc()
+        print(f'[市場評估 ERROR] {scrub_secrets(str(_me))}')
+        print(scrub_secrets(traceback.format_exc()), file=_sys_a6.stderr)
 
 
 def _append_margin_signals(mkt_dict: dict, margin) -> None:

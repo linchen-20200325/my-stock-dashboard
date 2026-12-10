@@ -27,6 +27,7 @@ import functools
 import sys
 import time as _time
 from datetime import datetime, timedelta, timezone
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 _TW_TZ = timezone(timedelta(hours=8))   # §4.5 repo 慣例（app.py:47）
 
@@ -70,7 +71,7 @@ def _safe_has_content(result):
     try:
         return bool(has_content(result))
     except Exception as e:   # noqa: BLE001 — 只影響附加欄，log 後記 None
-        print(f'[fetch_monitor] has_content fail: {type(e).__name__}: {e}', file=sys.stderr)
+        print(f'[fetch_monitor] has_content fail: {type(e).__name__}: {scrub_secrets(str(e))}', file=sys.stderr)
         return None
 
 
@@ -98,7 +99,7 @@ def _record(name: str, status: str, *, rows=None, error=None, ms=None,
                    last_ms=round(ms, 1) if ms is not None else None,
                    last_called_at=datetime.now(_TW_TZ).strftime('%Y-%m-%d %H:%M:%S'))
     except Exception as e:
-        print(f'[fetch_monitor] record {name} fail: {type(e).__name__}: {e}',
+        print(f'[fetch_monitor] record {name} fail: {type(e).__name__}: {scrub_secrets(str(e))}',
               file=sys.stderr)
 
 
@@ -127,7 +128,7 @@ def monitored(name: str, *, category: str = '', frequency: str = 'daily',
                 'last_has_content': None,   # UIA-02：未執行 → 沒有回傳值可判
             }
         except Exception as e:   # 登錄失敗不阻擋模組 import
-            print(f'[fetch_monitor] register {name} fail: {type(e).__name__}: {e}',
+            print(f'[fetch_monitor] register {name} fail: {type(e).__name__}: {scrub_secrets(str(e))}',
                   file=sys.stderr)
 
         @functools.wraps(fn)

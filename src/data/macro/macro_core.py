@@ -57,6 +57,7 @@ from shared.data_categories import CAT_US_MACRO  # FE-20:@monitored category SSO
 from shared.fetch_monitor import monitored  # v19.96 批次4 Item1:fetcher 自我登錄
 from shared.fail_cooldown import FAIL_COOLDOWN_SEC as _FAIL_COOLDOWN_SEC  # Q2-r2 2026-09-27
 from shared.na_drop_log import log_na_drop  # C1 DH-C1-NA-DROP-LOG:dropna 清理筆數 log(L0,純觀測)
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 __version__ = "1.0.0"
 
@@ -106,7 +107,7 @@ def _macro_cache_save(key: str, payload: dict) -> None:
         with open(_macro_cache_path(key), "w", encoding="utf-8") as fh:
             _json.dump(payload, fh, ensure_ascii=False)
     except Exception as e:
-        print(f"[macro_core/cache] save 失敗 {key}: {e}")
+        print(f"[macro_core/cache] save 失敗 {key}: {scrub_secrets(str(e))}")
 
 
 def _macro_durable_save(key: str, payload: dict) -> None:
@@ -121,7 +122,7 @@ def _macro_durable_save(key: str, payload: dict) -> None:
                   encoding="utf-8") as fh:
             _json.dump(payload, fh, ensure_ascii=False, indent=2)
     except Exception as e:
-        print(f"[macro_core/durable] save 失敗 {key}: {e}")
+        print(f"[macro_core/durable] save 失敗 {key}: {scrub_secrets(str(e))}")
 
 
 def _macro_cache_load(key: str) -> Optional[dict]:
@@ -174,7 +175,7 @@ def _fred_release_cache_save(series_id: str, payload: dict) -> None:
         with open(_fred_release_cache_path(series_id), "w", encoding="utf-8") as fh:
             _json.dump(payload, fh, ensure_ascii=False)
     except Exception as e:
-        print(f"[macro_core/fred_release] cache save 失敗 {series_id}: {e}")
+        print(f"[macro_core/fred_release] cache save 失敗 {series_id}: {scrub_secrets(str(e))}")
 
 
 def fred_get_next_release_date(series_id: str, api_key: str) -> Optional[_dt.date]:
@@ -218,7 +219,7 @@ def fred_get_next_release_date(series_id: str, api_key: str) -> Optional[_dt.dat
         if not release_id:
             return None
     except Exception as e:
-        print(f"[macro_core/fred_release] {series_id} release_id 解析失敗: {e}")
+        print(f"[macro_core/fred_release] {series_id} release_id 解析失敗: {scrub_secrets(str(e))}")
         return None
 
     try:
@@ -251,7 +252,7 @@ def fred_get_next_release_date(series_id: str, api_key: str) -> Optional[_dt.dat
             except Exception:
                 continue
     except Exception as e:
-        print(f"[macro_core/fred_release] {series_id} release_dates 解析失敗: {e}")
+        print(f"[macro_core/fred_release] {series_id} release_dates 解析失敗: {scrub_secrets(str(e))}")
         return None
 
     return None
@@ -426,7 +427,7 @@ def fetch_fred(series_id: str, api_key: str, n: int = 250) -> pd.DataFrame:
     try:
         obs = r.json().get("observations", [])
     except Exception as e:
-        print(f"[macro_core/fred] {series_id} JSON 解析失敗: {e}")
+        print(f"[macro_core/fred] {series_id} JSON 解析失敗: {scrub_secrets(str(e))}")
         with _FRED_CACHE_LOCK:   # D2-f6:解析失敗同樣記退避(寫法同上)
             _FRED_FAIL_CACHE[key] = max(now, _FRED_FAIL_CACHE.get(key, now))   # D2-f14:與既有紀錄取 max
         return pd.DataFrame()
@@ -464,7 +465,7 @@ def fetch_fred(series_id: str, api_key: str, n: int = 250) -> pd.DataFrame:
         # SchemaError…)修前不記退避,只靠 fetch_url 的 URL 快取擋(被擠出／清空後每次重算都重打 FRED)。
         # 現在同三個失敗出口記退避(同一把鎖、同一個鍵、同一個時點);例外照舊原樣往上拋(本次呼叫的
         # 結果同修前),冷卻期內的呼叫回與其他失敗出口相同的空 DataFrame。
-        print(f"[macro_core/fred] {series_id} 回應整理失敗(記退避): {type(e).__name__}: {e}")
+        print(f"[macro_core/fred] {series_id} 回應整理失敗(記退避): {type(e).__name__}: {scrub_secrets(str(e))}")
         with _FRED_CACHE_LOCK:
             _FRED_FAIL_CACHE[key] = max(now, _FRED_FAIL_CACHE.get(key, now))   # D2-f49:同 D2-f14 取 max
         raise
@@ -584,7 +585,7 @@ def _fetch_yf_close_base(ticker: str, interval: str = "1d") -> pd.Series:
     except Exception as e:
         # D2-f2(2026-09-28,§1.A-3(b)):解析失敗(JSON 壞／結構不符／長度對不上)同樣記退避,
         # 寫法同 Q2-r2(同一把鎖、同一個鍵、同一個時點);回傳形狀同修前。
-        print(f"[macro_core/yf] {ticker} 解析失敗: {e}")
+        print(f"[macro_core/yf] {ticker} 解析失敗: {scrub_secrets(str(e))}")
         with _YF_CLOSE_CACHE_LOCK:
             _YF_CLOSE_EMPTY_FAIL_CACHE[key] = max(now, _YF_CLOSE_EMPTY_FAIL_CACHE.get(key, now))   # D2-f14:取 max
         return pd.Series(dtype=float, name=ticker)
@@ -740,7 +741,7 @@ def fetch_yf_ohlcv(ticker: str, range_: str = "9mo", interval: str = "1d") -> pd
             _YF_OHLCV_FAIL_CACHE.pop(key, None)
         return df
     except Exception as e:
-        print(f"[macro_core/yf_ohlcv] {ticker} 解析失敗: {e}")
+        print(f"[macro_core/yf_ohlcv] {ticker} 解析失敗: {scrub_secrets(str(e))}")
         # D2-f10:解析失敗(JSON 壞／結構不符／長度對不上)同樣記退避(寫法同上)
         with _YF_OHLCV_FAIL_LOCK:
             if _YF_OHLCV_OK_GEN_CACHE.get(key, 0) == _gen:
@@ -808,7 +809,7 @@ def fetch_macro_compass(range_: str = "6mo") -> dict:
                 'fetched_at': s.attrs.get('fetched_at', ''),
             }
     except Exception as e:
-        print(f'[macro_compass] VIX fetch failed: {e}')
+        print(f'[macro_compass] VIX fetch failed: {scrub_secrets(str(e))}')
 
     # ── ^TNX ────────────────────────────────────────────────
     try:
@@ -826,7 +827,7 @@ def fetch_macro_compass(range_: str = "6mo") -> dict:
                 'fetched_at': s.attrs.get('fetched_at', ''),
             }
     except Exception as e:
-        print(f'[macro_compass] TNX fetch failed: {e}')
+        print(f'[macro_compass] TNX fetch failed: {scrub_secrets(str(e))}')
 
     # ── ^GSPC + 60MA ────────────────────────────────────────
     try:
@@ -850,7 +851,7 @@ def fetch_macro_compass(range_: str = "6mo") -> dict:
                 'fetched_at': s.attrs.get('fetched_at', ''),
             }
     except Exception as e:
-        print(f'[macro_compass] GSPC fetch failed: {e}')
+        print(f'[macro_compass] GSPC fetch failed: {scrub_secrets(str(e))}')
 
     return out
 
@@ -908,7 +909,7 @@ def fetch_ism_pmi(fred_api_key: str = "", *, max_age_days: int = 90) -> dict:
                 }
             except Exception as e:
                 errs.append(f'FRED.{sid}:{type(e).__name__}')
-                print(f'[macro_core/PMI/FRED/{sid}] ❌ {e}')
+                print(f'[macro_core/PMI/FRED/{sid}] ❌ {scrub_secrets(str(e))}')
 
     # ── 方案 3：第三方財經站，無權利證據，已自取數路徑移除（fail-closed）；段號 4 起沿用歷史編號、不重排 ──
 
@@ -946,7 +947,7 @@ def fetch_ism_pmi(fred_api_key: str = "", *, max_age_days: int = 90) -> dict:
                             'fetched_at': pd.Timestamp.now('UTC').isoformat()}
     except Exception as e:
         errs.append(f'ISM:{type(e).__name__}')
-        print(f'[macro_core/PMI/ISM] ❌ {e}')
+        print(f'[macro_core/PMI/ISM] ❌ {scrub_secrets(str(e))}')
 
     # ── 方案 5: DBnomics（純 JSON,ISM 鏡像,無需 key）──
     try:
@@ -987,7 +988,7 @@ def fetch_ism_pmi(fred_api_key: str = "", *, max_age_days: int = 90) -> dict:
                               f'最新={period_str} v={v} age={age}d 不通過防呆')
     except Exception as e:
         errs.append(f'DBnomics:{type(e).__name__}')
-        print(f'[macro_core/PMI/DBnomics] ❌ {e}')
+        print(f'[macro_core/PMI/DBnomics] ❌ {scrub_secrets(str(e))}')
 
     # ── 方案 6: Phil Fed 製造業擴散指數（FRED GACDFSA066MSFRBPHI）──
     #   FRED 上仍持續更新；範圍 -50~+50；數學轉換為 PMI 等價刻度：
@@ -1021,7 +1022,7 @@ def fetch_ism_pmi(fred_api_key: str = "", *, max_age_days: int = 90) -> dict:
                     }
         except Exception as e:
             errs.append(f'PhilFed-Proxy:{type(e).__name__}')
-            print(f'[macro_core/PMI/PhilFed] ❌ {e}')
+            print(f'[macro_core/PMI/PhilFed] ❌ {scrub_secrets(str(e))}')
 
     # ── 方案 7: OECD US Business Confidence（FRED BSCICP02USM460S, Proxy）──
     #   最後手段；非 ISM PMI；月頻；值 ~98–102（非 30–70）；與 ISM PMI 相關性 ~0.7。
@@ -1054,7 +1055,7 @@ def fetch_ism_pmi(fred_api_key: str = "", *, max_age_days: int = 90) -> dict:
                     errs.append(f'OECD-Proxy:過時 {age} 天')
         except Exception as e:
             errs.append(f'OECD-Proxy:{type(e).__name__}')
-            print(f'[macro_core/PMI/OECD-Proxy] ❌ {e}')
+            print(f'[macro_core/PMI/OECD-Proxy] ❌ {scrub_secrets(str(e))}')
 
     err_msg = ' | '.join(errs) or 'all 7 stages failed'
     print(f'[macro_core/PMI] ❌ 7 段備援全失敗：{err_msg}')
@@ -1265,7 +1266,7 @@ def _pmi_src_cier_en_monthly(today, max_age_days, errs):
                 continue
     except Exception as e:
         errs.append(f'CIER-EN:{type(e).__name__}')
-        print(f'[macro_core/TW-PMI/CIER-EN] ❌ {e}')
+        print(f'[macro_core/TW-PMI/CIER-EN] ❌ {scrub_secrets(str(e))}')
     return None
 
 
@@ -1419,7 +1420,7 @@ def _pmi_src_dgtw(today, max_age_days, errs):
                 errs.append(f'dgtw.{_meta_tag}:{type(_e_dg).__name__}')
     except Exception as _e_dg_outer:
         errs.append(f'dgtw_outer:{type(_e_dg_outer).__name__}')
-        print(f'[macro_core/TW-PMI/data.gov.tw] ❌ outer {_e_dg_outer}')
+        print(f'[macro_core/TW-PMI/data.gov.tw] ❌ outer {scrub_secrets(str(_e_dg_outer))}')
     return None
 
 
@@ -1487,7 +1488,7 @@ def _pmi_src_ndc(today, max_age_days, errs):
                     'series_id': 'ndc-pmi'}
         except Exception as e:
             errs.append(f'NDC.{ndc_url[-15:]}:{type(e).__name__}')
-            print(f'[macro_core/TW-PMI/NDC/{ndc_url[-15:]}] ❌ {e}')
+            print(f'[macro_core/TW-PMI/NDC/{ndc_url[-15:]}] ❌ {scrub_secrets(str(e))}')
     return None
 
 
@@ -1534,7 +1535,7 @@ def _pmi_src_cier21(today, max_age_days, errs):
                 errs.append(f'CIER.{cier_url[-15:]}:no-parse')
     except Exception as e:
         errs.append(f'CIER:{type(e).__name__}')
-        print(f'[macro_core/TW-PMI/CIER] ❌ {e}')
+        print(f'[macro_core/TW-PMI/CIER] ❌ {scrub_secrets(str(e))}')
     return None
 
 
@@ -1571,7 +1572,7 @@ def _pmi_src_stockfeel(today, max_age_days, errs):
                 errs.append('StockFeel:no-parse')   # v19.114:200 無 match
     except Exception as e:
         errs.append(f'StockFeel:{type(e).__name__}')
-        print(f'[macro_core/TW-PMI/StockFeel] ❌ {e}')
+        print(f'[macro_core/TW-PMI/StockFeel] ❌ {scrub_secrets(str(e))}')
     return None
 
 
@@ -1610,10 +1611,10 @@ def _pmi_src_cnyes(today, max_age_days, errs):
             except Exception as _e_cj:
                 # v19.114:原 except:pass(§3.3 違憲)— API 改版須留痕
                 errs.append(f'Cnyes:parse {type(_e_cj).__name__}')
-                print(f'[macro_core/TW-PMI/Cnyes] ⚠️ 解析失敗: {_e_cj}')
+                print(f'[macro_core/TW-PMI/Cnyes] ⚠️ 解析失敗: {scrub_secrets(str(_e_cj))}')
     except Exception as e:
         errs.append(f'Cnyes:{type(e).__name__}')
-        print(f'[macro_core/TW-PMI/Cnyes] ❌ {e}')
+        print(f'[macro_core/TW-PMI/Cnyes] ❌ {scrub_secrets(str(e))}')
     return None
 
 
@@ -1654,7 +1655,7 @@ def _pmi_src_cier8(today, max_age_days, errs):
                 errs.append(f'CIER-cid8.{cier_url[-15:]}:no-parse')   # v19.114
     except Exception as e:
         errs.append(f'CIER-cid8:{type(e).__name__}')
-        print(f'[macro_core/TW-PMI/CIER-cid8] ❌ {e}')
+        print(f'[macro_core/TW-PMI/CIER-cid8] ❌ {scrub_secrets(str(e))}')
     return None
 
 

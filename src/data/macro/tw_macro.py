@@ -47,6 +47,7 @@ from src.data.macro.cbc_ef15m01 import (
 )
 from shared.endpoint_breaker import BREAKER as _BRK, KEY_DGTW_CATALOG, KEY_DGTW_SEARCH, KEY_FINMIND_TBI
 from src.data.proxy import fetch_url
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 __version__ = "1.1.0"
 
@@ -388,7 +389,7 @@ def _try_cbc_ms1_dated(url: str) -> Optional[tuple]:
         # 不得冒出 `fetch_cbc_m1b_m2`（否則 Tier 2 EF15M01 永遠沒機會試）。比照 EF15M01 的守法：拒用、往下。
         df, why = parse_cbc_ms1_rows(data)
     except (ValueError, TypeError, OverflowError) as e:
-        print(f'{tag} ❌ {url[-40:]} 解析例外 {type(e).__name__}: {e} → 拒用,往下一層')
+        print(f'{tag} ❌ {url[-40:]} 解析例外 {type(e).__name__}: {scrub_secrets(str(e))} → 拒用,往下一層')
         return None
     if df is None:
         print(f'{tag} ❌ {url[-40:]} {why} → 往下一層')
@@ -453,7 +454,7 @@ def _try_cbc_ef15m01_dated() -> Optional[tuple]:
     try:
         sdmx = r.json()
     except Exception as e:  # noqa: BLE001 — 非 JSON 即本層失敗;印出後回 None 交給下一層
-        print(f'{tag} ❌ JSON 解析失敗 {type(e).__name__}: {e} → 往下一層')
+        print(f'{tag} ❌ JSON 解析失敗 {type(e).__name__}: {scrub_secrets(str(e))} → 往下一層')
         return None
     try:
         # 推對帳窗口也在 try 內(批 M QA):表內最新期間是 0001 年時 `ef15_fatal_from` 要回
@@ -464,7 +465,7 @@ def _try_cbc_ef15m01_dated() -> Optional[tuple]:
     except (ValueError, TypeError, OverflowError) as e:
         # 期間／餘額的極端壞值(例:期間年份 0000／0001、超出 int64 的餘額)會讓推窗口或解析
         # 拋例外 → 視同拒用
-        print(f'{tag} ❌ 解析例外 {type(e).__name__}: {e} → 拒用,往下一層')
+        print(f'{tag} ❌ 解析例外 {type(e).__name__}: {scrub_secrets(str(e))} → 拒用,往下一層')
         return None
     if df is None:
         return None                     # 拒用原因解析器已印出
@@ -932,7 +933,7 @@ def _dgtw_ndc_signal_from_zip(label: str = 'ndc_signal') -> Optional[pd.DataFram
                 print(f'[tw_macro/dgtw/{label}] 6099 ZIP → {len(_df)} rows(景氣對策信號)')
                 return _df
         except Exception as _e:
-            print(f'[tw_macro/dgtw/{label}] 6099 ZIP 失敗: {type(_e).__name__}: {_e}')
+            print(f'[tw_macro/dgtw/{label}] 6099 ZIP 失敗: {type(_e).__name__}: {scrub_secrets(str(_e))}')
             continue
     _dgtw_round_end(_zr)
     return None
@@ -1069,7 +1070,7 @@ def fetch_business_indicator_series(months_back: int = 18,
     try:
         _j = r.json()
     except Exception as e:
-        print(f'[tw_macro/TBI] ❌ JSON parse: {type(e).__name__}: {e}')
+        print(f'[tw_macro/TBI] ❌ JSON parse: {type(e).__name__}: {scrub_secrets(str(e))}')
         return None
     rows = _j.get('data', [])
     if not rows:
@@ -1708,7 +1709,7 @@ def fetch_china_macro(fred_api_key: str = "") -> dict:
                 else:
                     print(f'[tw_macro/china_macro/{sid}] ⚠️ empty')
             except Exception as e:
-                print(f'[tw_macro/china_macro/{sid}] 失敗: {type(e).__name__}: {e}')
+                print(f'[tw_macro/china_macro/{sid}] 失敗: {type(e).__name__}: {scrub_secrets(str(e))}')
                 import pandas as _pd  # noqa: PLC0415
                 result[sid] = _pd.DataFrame()
     # v18.354 PR-Q4 S-PROV-1 phase 19:aggregator 級 audit trail

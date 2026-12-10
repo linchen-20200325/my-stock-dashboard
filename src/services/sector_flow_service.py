@@ -16,6 +16,7 @@ ETF 組合的 ticker + 個股 sheet_id 傳入(session_state 是 UI 專屬,只能
 highlight 就少那部分,不炸全頁);未知代號 → 對映「未分類」且**不** highlight(避免亂標)。
 """
 from __future__ import annotations
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 
 def _normalize_code(ticker) -> str:
@@ -50,7 +51,7 @@ def _collect_stock_watchlist_tickers(stock_sheet_id) -> list[str]:
         return out
     except Exception as _e:  # noqa: BLE001 — gsheet 未登入/quota/網路 → 當無個股持股
         print(f"[sector_flow_service] 讀個股 watchlist 失敗(略過): "
-              f"{type(_e).__name__}: {_e}")
+              f"{type(_e).__name__}: {scrub_secrets(str(_e))}")
         return []
 
 
@@ -70,7 +71,7 @@ def _active_selection_tickers() -> "tuple[list[str], dict]":
         from src.services.holdings_service import get_holdings
         _h = get_holdings(resolve_names=False)
     except Exception as _e:  # noqa: BLE001 — 持股標示是附加資訊,失敗不擋板塊圖,但要回報(§1)
-        print(f"[sector_flow_service] 讀選定組合／觀察清單失敗(持股標示略過): {type(_e).__name__}: {_e}")
+        print(f"[sector_flow_service] 讀選定組合／觀察清單失敗(持股標示略過): {type(_e).__name__}: {scrub_secrets(str(_e))}")
         _src["error"] = repr(_e)
         from src.services.portfolio_binding_service import is_login_required_error, sheet_read_issue
         _src["error_issue"] = "login_required" if is_login_required_error(_e) else sheet_read_issue(_e)

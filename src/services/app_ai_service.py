@@ -45,6 +45,7 @@ except ImportError:
 
 from shared.macro_provenance import m1b_m2_proxy_badge  # DL-f1-s5：M1B/M2 代理註記（L0 既有字樣）
 from src.config import TAIWAN_ADVISOR_PERSONA as _PERSONA
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 
 # ════════════════════════════════════════════════════════════════
@@ -150,7 +151,7 @@ def gemini_call(prompt, max_tokens=2048):
                     print(f'[Gemini/{_model}] HTTP {_r.status_code}: {_r.text[:200]}')
                     continue  # 換 key
             except Exception as _ge:
-                print(f'[Gemini/{_model}] key#{_ki+1} {type(_ge).__name__}: {_ge}')
+                print(f'[Gemini/{_model}] key#{_ki+1} {type(_ge).__name__}: {scrub_secrets(str(_ge))}')
                 continue  # 換 key
     return ('⚠️ AI 服務暫時無法使用（所有 key 與模型都試過了）—— '
             '請確認各把金鑰額度，或稍後再試')

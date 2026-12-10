@@ -66,7 +66,7 @@ def _fresh(monkeypatch):
 
 
 def _chip(fetch, tk="2330", n=2):
-    with patch("src.data.proxy.fetch_url", fetch):
+    with patch("src.data.proxy.proxy_helper.fetch_url", fetch):
         return [CC.fetch_chip_concentration(tk) for _ in range(n)]
 
 

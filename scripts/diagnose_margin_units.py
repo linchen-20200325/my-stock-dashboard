@@ -142,19 +142,22 @@ import traceback
 from pathlib import Path
 from typing import Optional
 
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
+
 try:
     import numpy as np
     import pandas as pd
 except ImportError as _e:  # §1 Fail Loud
     sys.stderr.write(
-        f"[FATAL] 缺 pandas / numpy：{type(_e).__name__}: {_e}\n"
+        f"[FATAL] 缺 pandas / numpy：{type(_e).__name__}: {scrub_secrets(str(_e))}\n"
         f"        請在本專案的 venv 裡跑：pip install -r requirements.txt\n")
     raise SystemExit(1)
 
 
-_REPO_ROOT = Path(__file__).resolve().parent.parent
-if str(_REPO_ROOT) not in sys.path:
-    sys.path.insert(0, str(_REPO_ROOT))
 
 
 # ════════════════════════════════════════════════════════════════
@@ -941,5 +944,5 @@ if __name__ == "__main__":
     except SystemExit:
         raise
     except Exception:  # noqa: BLE001  §1 Fail Loud：印完整 traceback，不吞
-        traceback.print_exc()
+        print(scrub_secrets(traceback.format_exc()), file=sys.stderr)
         raise SystemExit(1)

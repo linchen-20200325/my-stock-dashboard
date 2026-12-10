@@ -17,7 +17,7 @@ def test_dl_f1_s54_twii_proxy_second_value_is_chg60_div_3(monkeypatch):
     from src.data.macro import tw_macro
 
     closes = pd.Series([100.0] * 40 + [110.0] * 19 + [120.0])  # 60 列
-    monkeypatch.setattr(macro_pkg, "fetch_yf_close", lambda *a, **k: closes)
+    monkeypatch.setattr("src.data.macro.macro_core.fetch_yf_close", lambda *a, **k: closes)
     chg20, second = tw_macro._try_twii_proxy()
     chg60 = round((120.0 / 100.0 - 1) * 100, 2)          # iloc[-60] = 100
     assert chg20 == round((120.0 / closes.iloc[-20] - 1) * 100, 2)
@@ -29,7 +29,7 @@ def test_dl_f1_s54_twii_proxy_short_series_returns_none(monkeypatch):
     import src.data.macro as macro_pkg
     from src.data.macro import tw_macro
 
-    monkeypatch.setattr(macro_pkg, "fetch_yf_close",
+    monkeypatch.setattr("src.data.macro.macro_core.fetch_yf_close",
                         lambda *a, **k: pd.Series([100.0] * 59))
     assert tw_macro._try_twii_proxy() is None
 

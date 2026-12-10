@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 # repo root = 本檔上溯 2 層(src/services/xxx.py → repo/)。免受 CWD 影響
 # (對齊 src/data/stock/fundamentals_snapshot_loader.py 既有模式)。
@@ -55,7 +56,7 @@ def load_health_history(sid: str, days: int = 14) -> list[dict]:
         return out
     except Exception as e:  # §1:壞檔不炸 UI,log 後 fallback session 行為
         print(f"[health_history_service] 讀取 {HEALTH_HISTORY_PARQUET.name} 失敗"
-              f"(fallback session 累積): {type(e).__name__}: {e}", file=sys.stderr)
+              f"(fallback session 累積): {type(e).__name__}: {scrub_secrets(str(e))}", file=sys.stderr)
         return []
 
 

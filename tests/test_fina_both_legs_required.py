@@ -125,7 +125,7 @@ class TestEdges:
         """QA 小漏洞：compute_one_stock_trend 的轉機 diff 拋例外 → diff_verdict=None。
         舊行為：trend_row_evidence 退回只看 n_snapshots(=2) → 季腿被當有效。現在：保守判無證據。"""
         import src.compute.health as H
-        monkeypatch.setattr(H, "diff_fin_health",
+        monkeypatch.setattr("src.compute.health.fin_health_diff.diff_fin_health",
                             lambda *a, **k: (_ for _ in ()).throw(RuntimeError("boom")))
         row = _row(monkeypatch, rev=_rev_df(True), snaps=[_PASS, _PASS])
         assert row["diff_verdict"] is None and row.get("diff_failed") is True
@@ -289,7 +289,7 @@ class TestMutations:
 
     def test_mutating_diff_failed_guard_turns_red(self, monkeypatch):
         import src.compute.health as H
-        monkeypatch.setattr(H, "diff_fin_health",
+        monkeypatch.setattr("src.compute.health.fin_health_diff.diff_fin_health",
                             lambda *a, **k: (_ for _ in ()).throw(RuntimeError("boom")))
         row = _row(monkeypatch, rev=_rev_df(True), snaps=[_PASS, _PASS])
 

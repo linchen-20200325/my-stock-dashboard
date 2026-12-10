@@ -61,6 +61,7 @@ from pathlib import Path
 
 _REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(_REPO))
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 #: app 工作目錄裡不得被本 PoC 動到的狀態檔（相對 cwd；與 app 預設相對路徑同一條規則）。
 APP_STATE_FILES: tuple[str, ...] = ("risk_cap_state.json", "macro_state.json")
@@ -271,7 +272,7 @@ def main(argv=None) -> int:
         try:
             load_writer_credentials_or_refuse()       # 閘門第一（核准旗標是它的第一個檢查）
         except ProductionWriteNotApproved as e:
-            print(f"[risk_cap_history_poc] ❌ {'／'.join(f for f, _ in chosen)} 拒絕：{e}")
+            print(f"[risk_cap_history_poc] ❌ {'／'.join(f for f, _ in chosen)} 拒絕：{scrub_secrets(str(e))}")
             return 2
         if len(chosen) > 1:
             print("[risk_cap_history_poc] ❌ --write／--precheck／--verify-written 一次只能選一個 → 拒絕")

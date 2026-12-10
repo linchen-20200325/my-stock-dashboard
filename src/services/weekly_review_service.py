@@ -27,6 +27,7 @@ from src.compute.notify.weekly_review_prompt import build_weekly_review_prompt
 #: 年線窗(240 交易日)直接引 L0 SSOT(§3.3:禁 inline,原 _ANNUAL_MA_DAYS=240 為明知的複本)。
 from src.config.config import MA_ANNUAL
 from shared.na_drop_log import log_na_drop  # C1 DH-C1-NA-DROP-LOG:dropna 清理筆數 log(L0,純觀測)
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 #: 近期報酬回看窗(交易日)。語意=「近 N 交易日報酬」,與 MA 移動平均窗不同義 → 獨立具名
 #: (§3.3 避免同數字不同義耦合;不硬借 config.MA_SHORT)。
 _RECENT_WINDOW_DAYS = 20
@@ -58,7 +59,7 @@ def _macro_lite_lines() -> list[str]:
             _lines.append(f"近{_RECENT_WINDOW_DAYS}交易日 {_chg:+.1f}%")
         return _lines
     except Exception as _e:                       # §1 loud log,不炸整份週報
-        print(f"[weekly_review] macro-lite 失敗：{type(_e).__name__}: {_e}")
+        print(f"[weekly_review] macro-lite 失敗：{type(_e).__name__}: {scrub_secrets(str(_e))}")
         return ["加權指數：資料暫時無法取得"]
 
 

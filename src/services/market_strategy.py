@@ -25,6 +25,7 @@ from shared.dated_value import iso_date_or_none  # 批 Z62：index_as_of 收斂�
 
 # P0-2 v18.369 深層拔毒:portfolio_exposure SSOT 收攏至 L2 risk_control(原本兩處同名異實作)
 from src.compute.risk.risk_control import portfolio_exposure  # noqa: F401
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 
 # ── 外部資料抓取 ──────────────────────────────────────────────
@@ -437,7 +438,7 @@ def get_market_assessment(df_index=None, foreign_net=None,
                 return None
             df_index = _df[['Close', 'Volume']]
         except Exception as e:
-            print(f'[MarketStrategy] 大盤數據失敗: {e}')
+            print(f'[MarketStrategy] 大盤數據失敗: {scrub_secrets(str(e))}')
             return None
 
     # DH-INTRADAY-BAR-VIX-BIAS-MA5：台股盤中（13:30 前）的「今天」進行中棒不當收盤算入（MA5／MA60／MA120／index_below_ma5／index_as_of

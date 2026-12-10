@@ -44,7 +44,7 @@ def test_c4_get_pb_ratio_twse_primary(monkeypatch):
 def test_c4_get_pb_ratio_falls_back_to_bps(monkeypatch):
     from src.data.stock import yield_pe_fetcher as ypf
     monkeypatch.setattr(ypf, "_twse_official_pbratio", lambda sid: None)
-    monkeypatch.setattr("src.data.core.fetch_bps", lambda sid: 20.0)
+    monkeypatch.setattr("src.data.core.data_loader.fetch_bps", lambda sid: 20.0)
     out = ypf.get_pb_ratio("9999", 40.0)
     assert out["pb"] == pytest.approx(2.0)         # 40 / 20
     assert out["bps"] == 20.0
@@ -54,7 +54,7 @@ def test_c4_get_pb_ratio_falls_back_to_bps(monkeypatch):
 def test_c4_get_pb_ratio_both_missing_returns_none(monkeypatch):
     from src.data.stock import yield_pe_fetcher as ypf
     monkeypatch.setattr(ypf, "_twse_official_pbratio", lambda sid: None)
-    monkeypatch.setattr("src.data.core.fetch_bps", lambda sid: 0.0)
+    monkeypatch.setattr("src.data.core.data_loader.fetch_bps", lambda sid: 0.0)
     out = ypf.get_pb_ratio("0000", 40.0)
     assert out["pb"] is None                        # §1 不捏造
 

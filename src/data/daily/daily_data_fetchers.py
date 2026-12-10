@@ -64,6 +64,7 @@ from src.config import TTL_CONFIG as _TTL_CFG
 # 介面 0 改(對齊 etf_fetch._prov_log 既有模式,PR-Q2 v18.352)。
 # P2-1 v18.380:_prov_log 統一至 src/data/core/provenance.py
 from src.data.core.provenance import prov_log as _prov_log_unified
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 
 def _prov_log(fn_name: str, source: str, ticker: str, result_summary: str):
@@ -181,7 +182,7 @@ def _fetch_single_cached(symbol, period: str = "60d"):
     except _SingleFetchFailed:
         raise
     except Exception as e:
-        print(f'[yf:{symbol}] {e}')
+        print(f'[yf:{symbol}] {scrub_secrets(str(e))}')
         _prov_log('fetch_single', 'yf_proxy.cached_history', symbol,
                   f'None:exc:{type(e).__name__}')
         raise _SingleFetchFailed(None, f'{type(e).__name__}: {e}') from e
@@ -251,7 +252,7 @@ def _fetch_flow_snapshot_cached(period: str = "2y"):
                 if _f:
                     _failed.append(_sym)
     except Exception as _e_fl:
-        print(f'[flow] ❌ 並行抓取異常: {_e_fl}')
+        print(f'[flow] ❌ 並行抓取異常: {scrub_secrets(str(_e_fl))}')
         _failed.append(f'{type(_e_fl).__name__}')
 
     out = {name: _by_sym.get(sym) for name, sym in _syms.items()}
@@ -313,7 +314,7 @@ def _fetch_otc_via_finmind(token: str = ""):
                           'OTC', f'df:{len(_result)}rows')
                 return _result
     except Exception as e:
-        print(f"[OTC] {e}")
+        print(f"[OTC] {scrub_secrets(str(e))}")
         _prov_log('_fetch_otc_via_finmind', 'FinMind:TaiwanStockDaily:OTC',
                   'OTC', f'None:exc:{type(e).__name__}')
         return None
@@ -439,7 +440,7 @@ def fetch_institutional(date_str: str | None = None):
                       date_str or 'recent', f'tuple:date={_ds}')
             return _pkl_put('institutional', (_inst, _ds))
     except Exception as _e_inst:
-        print(f'[三大法人/BFI82U] ❌ {type(_e_inst).__name__}: {_e_inst}')
+        print(f'[三大法人/BFI82U] ❌ {type(_e_inst).__name__}: {scrub_secrets(str(_e_inst))}')
 
     _prov_log('fetch_institutional', 'TWSE:BFI82U(via Squid Proxy)',
               date_str or 'recent', 'tuple:empty:all-dates-fail')
@@ -742,7 +743,7 @@ def fetch_margin_balance(date_str=None):
         else:
             print('[融資餘額/FinMind] ⚠️ 回傳空 DataFrame')
     except Exception as _e_mb0:
-        print(f'[融資餘額/FinMind] ❌ {type(_e_mb0).__name__}: {_e_mb0}')
+        print(f'[融資餘額/FinMind] ❌ {type(_e_mb0).__name__}: {scrub_secrets(str(_e_mb0))}')
 
     # 方案A: TWSE rwd MI_MARGN(單次嘗試最近交易日;MS→ALL 雙 selectType 容錯)
     # 對齊 leading_indicators._twse_margin_day 已驗證有效邏輯:頂層 data/fields,
@@ -787,7 +788,7 @@ def fetch_margin_balance(date_str=None):
         if not _hit_mb:
             print(f'[融資餘額/MI_MARGN] ⚠️ MS/ALL 皆無回應')
     except Exception as _e_mb:
-        print(f'[融資餘額/MI_MARGN] ❌ {type(_e_mb).__name__}: {_e_mb}')
+        print(f'[融資餘額/MI_MARGN] ❌ {type(_e_mb).__name__}: {scrub_secrets(str(_e_mb))}')
 
     # 方案B: HiStock 網頁爬蟲(公開,BeautifulSoup)
     try:
@@ -804,7 +805,7 @@ def fetch_margin_balance(date_str=None):
                     print(f'[融資餘額/HiStock] ✅ {_v_h}億')
                     return _pkl_put('margin_balance', _v_h)
     except Exception as _e_hi:
-        print(f'[融資餘額/HiStock] ❌ {type(_e_hi).__name__}: {_e_hi}')
+        print(f'[融資餘額/HiStock] ❌ {type(_e_hi).__name__}: {scrub_secrets(str(_e_hi))}')
 
     # 方案C: Goodinfo 加權指數融資融券日統計(公開 HTML,BeautifulSoup)
     try:
@@ -852,7 +853,7 @@ def fetch_margin_balance(date_str=None):
                 return _pkl_put('margin_balance', _gi_val)
             print('[融資餘額/Goodinfo] ⚠️ 表格 + 正則皆未命中')
     except Exception as _e_gi:
-        print(f'[融資餘額/Goodinfo] ❌ {type(_e_gi).__name__}: {_e_gi}')
+        print(f'[融資餘額/Goodinfo] ❌ {type(_e_gi).__name__}: {scrub_secrets(str(_e_gi))}')
 
     # 方案D: Yahoo 股市資券餘額(HTML,整頁正則)
     try:
@@ -870,7 +871,7 @@ def fetch_margin_balance(date_str=None):
                     return _pkl_put('margin_balance', _vy)
             print('[融資餘額/Yahoo] ⚠️ 正則未命中')
     except Exception as _e_yh:
-        print(f'[融資餘額/Yahoo] ❌ {type(_e_yh).__name__}: {_e_yh}')
+        print(f'[融資餘額/Yahoo] ❌ {type(_e_yh).__name__}: {scrub_secrets(str(_e_yh))}')
 
     # 方案E: 鉅亨網盤後資券餘額(HTML,整頁正則)
     try:
@@ -888,7 +889,7 @@ def fetch_margin_balance(date_str=None):
                     return _pkl_put('margin_balance', _vc)
             print('[融資餘額/cnyes] ⚠️ 正則未命中')
     except Exception as _e_cy:
-        print(f'[融資餘額/cnyes] ❌ {type(_e_cy).__name__}: {_e_cy}')
+        print(f'[融資餘額/cnyes] ❌ {type(_e_cy).__name__}: {scrub_secrets(str(_e_cy))}')
 
     # fetch_margin_balance: 6 路 fallback 全失敗時 return None
     # 各成功路徑(FinMind/MI_MARGN/HiStock/Goodinfo/Yahoo/cnyes)的 _pkl_put 已含

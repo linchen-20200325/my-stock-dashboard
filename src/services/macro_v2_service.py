@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from shared.edu_tokens import resolve_edu_tokens
 from shared.ttls import TTL_1HOUR
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 # EX-CACHE-1 標準寫法(CLAUDE.md §8.2.A.1):條件 import,只為取 cache decorator。
 try:
@@ -68,14 +69,14 @@ def get_chart_series() -> dict[str, list]:
     try:
         raw = load_v2_chart_series()
     except Exception as e:  # noqa: BLE001 — 讀不到就是沒有走勢圖,不該炸整頁
-        print(f"[macro_v2_service/get_chart_series] 長歷史序列讀取失敗:{e}")
+        print(f"[macro_v2_service/get_chart_series] 長歷史序列讀取失敗:{scrub_secrets(str(e))}")
         return out
 
     for key, s in raw.items():
         try:
             out[key] = [(d.isoformat(), float(v)) for d, v in s.items()]
         except Exception as e:  # noqa: BLE001
-            print(f"[macro_v2_service/get_chart_series] {key} 序列化失敗:{e}")
+            print(f"[macro_v2_service/get_chart_series] {key} 序列化失敗:{scrub_secrets(str(e))}")
     return out
 
 
@@ -194,7 +195,7 @@ def get_twii_ohlc(n_trading_days: int) -> dict:
             **{c: [float(v) for v in _d[c]] for c in _TWII_OHLC_COLS},
         }
     except Exception as e:  # noqa: BLE001 — 單張圖取不到不該讓整頁炸
-        print(f"[macro_v2_service/get_twii_ohlc] 處理失敗:{e}")
+        print(f"[macro_v2_service/get_twii_ohlc] 處理失敗:{scrub_secrets(str(e))}")
         return {}
 
 
@@ -255,6 +256,6 @@ def get_monthly_history() -> dict[str, list]:
             out["ism_pmi"] = [(d.date().isoformat(), float(v))
                               for d, v in zip(_d["date"], _d["pmi"])]
     except Exception as e:  # noqa: BLE001 — 一列取不到不該讓整頁炸
-        print(f"[macro_v2_service/get_monthly_history] 處理失敗:{e}")
+        print(f"[macro_v2_service/get_monthly_history] 處理失敗:{scrub_secrets(str(e))}")
         return {}
     return out

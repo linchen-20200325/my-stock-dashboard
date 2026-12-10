@@ -36,6 +36,7 @@ from urllib.parse import unquote as _unquote
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from fastmcp import FastMCP  # noqa: E402 — 須在 sys.path 注入後
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 _UTC = _dt.timezone.utc
 
@@ -189,7 +190,7 @@ def _build_pe_name_maps() -> tuple[dict, dict]:
         from src.data.stock.yield_pe_fetcher import fetch_pe_name_maps
         return fetch_pe_name_maps()
     except Exception as _e:  # noqa: BLE001 — PE 抓不到 → pe_low 缺料,不炸
-        print(f"[mcp_server] 本益比抓取失敗:{type(_e).__name__}: {_e}", file=sys.stderr)
+        print(f"[mcp_server] 本益比抓取失敗:{type(_e).__name__}: {scrub_secrets(str(_e))}", file=sys.stderr)
         return {}, {}
 
 

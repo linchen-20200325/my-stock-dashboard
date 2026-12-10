@@ -64,7 +64,8 @@ def _mutant(mod: types.ModuleType, *pairs: tuple, tag: str) -> types.ModuleType:
 
     pair ＝ (old, new) 或 (old, new, 次數)：次數省略時 old 必須恰好出現 1 次。
     """
-    src = pathlib.Path(mod.__file__).read_text(encoding="utf-8")
+    from tests.test_a6_revert_chain import a6_revert_for
+    src = a6_revert_for(mod.__file__, pathlib.Path(mod.__file__).read_text(encoding="utf-8"))   # 📌 A-6 接鏈：以『A-6 之前』的現檔為底（⛔ 不動 pairs／基底 sha）
     for pair in pairs:
         old, new = pair[0], pair[1]
         times = pair[2] if len(pair) > 2 else 1

@@ -7,6 +7,9 @@ test_fetch.py — 先行驗證：FRED CPI + FinMind NDC
 import os, datetime, warnings, requests
 warnings.filterwarnings('ignore')
 import pandas as pd
+import sys as _sys_a6, pathlib as _pl_a6
+_sys_a6.path.insert(0, str(_pl_a6.Path(__file__).resolve().parents[1]))   # A-6：直跑時補 repo root，讓 shared.* 可 import
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 _px = os.environ.get('PROXY_URL') or os.environ.get('HTTPS_PROXY') or ''
 _tok = os.environ.get('FINMIND_TOKEN', '')
@@ -42,7 +45,7 @@ try:
     else:
         print(f'  ❌ 資料不足 {len(df)} 筆')
 except Exception as e:
-    print(f'  ❌ FRED 失敗: {e}')
+    print(f'  ❌ FRED 失敗: {scrub_secrets(str(e))}')
     # BLS fallback
     print('  嘗試 BLS fallback...')
     try:
@@ -64,7 +67,7 @@ except Exception as e:
         else:
             print(f'  BLS 資料不足: {len(valid)} 筆')
     except Exception as e2:
-        print(f'  BLS 也失敗: {e2}')
+        print(f'  BLS 也失敗: {scrub_secrets(str(e2))}')
 
 print()
 print('─' * 50)
@@ -106,7 +109,7 @@ try:
     else:
         print(f'  ❌ API error: {j.get("msg","")}')
 except Exception as e:
-    print(f'  ❌ FinMind 失敗: {e}')
+    print(f'  ❌ FinMind 失敗: {scrub_secrets(str(e))}')
 
 print()
 print('─' * 50)

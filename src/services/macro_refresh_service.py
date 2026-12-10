@@ -87,6 +87,7 @@ from shared.fetch_monitor import has_content
 from shared.macro_compute import tw_now_str
 from shared.risk_cap_policy import RISK_CAP_STATE_FILE
 from src.compute.macro.macro_session_patch import MACRO_PATCH_KEYS
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 # ══════════════════════════════════════════════════════════════════
 # 模式
@@ -573,7 +574,7 @@ def _session_fingerprint() -> dict[str, int]:
             return {str(_k): id(_v) for _k, _v in list(st.session_state.items())}
         except RuntimeError as _e:      # 迭代中被改 —— 逾時的 zombie thread
             _last = _e
-            print(f"[總經刷新] ⚠️ session 量測撞上並行寫入，重試：{_e!r}")
+            print(f"[總經刷新] ⚠️ session 量測撞上並行寫入，重試：{scrub_secrets(repr(_e))}")
     raise RuntimeError(
         "連續 3 次都在量測 session 時撞上並行寫入 —— "
         "多半是上一步逾時的 worker thread 還活著且正在寫 session") from _last
@@ -626,7 +627,7 @@ def _run_with_timeout(fn: Callable[[], Any], *, timeout_s: int) -> Any:
         from streamlit.runtime.scriptrunner import get_script_run_ctx
         _ctx = get_script_run_ctx()
     except Exception as _e_ctx:  # noqa: BLE001
-        print(f"[總經刷新] ⚠️ 取不到 ScriptRunContext（裸跑環境？）：{_e_ctx!r}")
+        print(f"[總經刷新] ⚠️ 取不到 ScriptRunContext（裸跑環境？）：{scrub_secrets(repr(_e_ctx))}")
 
     def _runner():
         if _ctx is not None:
@@ -634,7 +635,7 @@ def _run_with_timeout(fn: Callable[[], Any], *, timeout_s: int) -> Any:
                 from streamlit.runtime.scriptrunner import add_script_run_ctx
                 add_script_run_ctx(threading.current_thread(), _ctx)
             except Exception as _e_add:  # noqa: BLE001
-                print(f"[總經刷新] ⚠️ ctx 掛不上 worker thread：{_e_add!r}")
+                print(f"[總經刷新] ⚠️ ctx 掛不上 worker thread：{scrub_secrets(repr(_e_add))}")
         return fn()
 
     _ex = ThreadPoolExecutor(max_workers=1)
@@ -681,19 +682,19 @@ def clear_macro_caches() -> tuple[str, ...]:
         _pkl_clear_all()
         _cleared.append("本機 pkl 快取")
     except Exception as _e:  # noqa: BLE001 — §1：出聲，不吞
-        print(f"[總經刷新] pkl clear failed: {_e!r}")
+        print(f"[總經刷新] pkl clear failed: {scrub_secrets(repr(_e))}")
     try:
         st.cache_data.clear()
         _cleared.append("st.cache_data")
     except Exception as _e:  # noqa: BLE001
-        print(f"[總經刷新] st.cache_data clear failed: {_e!r}")
+        print(f"[總經刷新] st.cache_data clear failed: {scrub_secrets(repr(_e))}")
     try:
         from src.data.proxy import proxy_helper as _ph
         _ph._URL_CACHE.clear()
         _ph.reset_proxy_cache()
         _cleared.append("proxy URL / config 快取")
     except Exception as _e:  # noqa: BLE001
-        print(f"[總經刷新] proxy clear failed: {_e!r}")
+        print(f"[總經刷新] proxy clear failed: {scrub_secrets(repr(_e))}")
     print(f"[總經刷新] 🗑️ 強制重抓已清：{_cleared}")
     return tuple(_cleared)
 
@@ -796,7 +797,7 @@ def refresh_macro_now(*, mode: str = MODE_WARM,
         try:
             on_event(kind, result)
         except Exception as _e:  # noqa: BLE001 — 顯示壞掉不得擋取數
-            print(f"[總經刷新] ⚠️ on_event 回呼失敗，已略過：{_e!r}")
+            print(f"[總經刷新] ⚠️ on_event 回呼失敗，已略過：{scrub_secrets(repr(_e))}")
 
     def _step(name: str, ok: bool, detail: str = "", skipped: bool = False,
               partial: bool = False) -> None:
@@ -885,7 +886,7 @@ def refresh_macro_now(*, mode: str = MODE_WARM,
                   if _part_c else "")),
               partial=bool(_part_c))
     except Exception as _e:  # noqa: BLE001 — 整條抓取鏈掛掉：據實回報，不假裝有資料
-        print(f"[總經刷新] ❌ fetch_macro_bundle 整條失敗：{_e!r}")
+        print(f"[總經刷新] ❌ fetch_macro_bundle 整條失敗：{scrub_secrets(repr(_e))}")
         _step(STEP_FETCH, False, f"{type(_e).__name__}: {_e}")
         return MacroRefreshReport(
             mode=mode, started_at=_started, elapsed_s=time.time() - _t0,
@@ -910,7 +911,7 @@ def refresh_macro_now(*, mode: str = MODE_WARM,
         _step(STEP_APPLY, True,
               f"寫入 {len(_writes[STEP_APPLY])} 鍵 / 刪除 {len(_popped)} 鍵")
     except Exception as _e:  # noqa: BLE001
-        print(f"[總經刷新] ❌ apply_macro_bundle 失敗：{_e!r}")
+        print(f"[總經刷新] ❌ apply_macro_bundle 失敗：{scrub_secrets(repr(_e))}")
         _step(STEP_APPLY, False, f"{type(_e).__name__}: {_e}")
 
     # ── 3. 旌旗指數 ─────────────────────────────────────────────
@@ -930,7 +931,7 @@ def refresh_macro_now(*, mode: str = MODE_WARM,
                 compute_and_store_jingqi(_df_adl)
             _step(STEP_JINGQI, True, "ADL 主源")
         except Exception as _e:  # noqa: BLE001
-            print(f"[總經刷新] ❌ compute_and_store_jingqi 失敗：{_e!r}")
+            print(f"[總經刷新] ❌ compute_and_store_jingqi 失敗：{scrub_secrets(repr(_e))}")
             _step(STEP_JINGQI, False, f"{type(_e).__name__}: {_e}")
     else:
         _step(STEP_JINGQI, True,
@@ -962,7 +963,7 @@ def refresh_macro_now(*, mode: str = MODE_WARM,
                             if _k not in _writes[STEP_TRIO]) + "）"
                  if len(_writes[STEP_TRIO]) < len(STEP_WRITES[STEP_TRIO]) else ""))
     except Exception as _e:  # noqa: BLE001
-        print(f"[總經刷新] ❌ run_macro_trio_and_persist 失敗：{_e!r}")
+        print(f"[總經刷新] ❌ run_macro_trio_and_persist 失敗：{scrub_secrets(repr(_e))}")
         _step(STEP_TRIO, False, f"{type(_e).__name__}: {_e}")
 
     # ── 5. 市場評估（**會打 yfinance → 必須有上限**）───────────
@@ -980,7 +981,7 @@ def refresh_macro_now(*, mode: str = MODE_WARM,
                 timeout_s=_MARKET_ASSESS_TIMEOUT_S)
         _step(STEP_MARKET, True, f"寫入 {len(_writes[STEP_MARKET])} 鍵")
     except Exception as _e:  # noqa: BLE001 — 含 TimeoutError
-        print(f"[總經刷新] ❌ 市場評估失敗 / 逾時：{_e!r}")
+        print(f"[總經刷新] ❌ 市場評估失敗 / 逾時：{scrub_secrets(repr(_e))}")
         _step(STEP_MARKET, False,
               f"{type(_e).__name__}: {_e or f'超過 {_MARKET_ASSESS_TIMEOUT_S}s'}")
 
@@ -1027,7 +1028,7 @@ def refresh_macro_now(*, mode: str = MODE_WARM,
                   + _stale_inputs_note,
                   skipped=True)
     except Exception as _e:  # noqa: BLE001
-        print(f"[總經刷新] ❌ compute_and_store_warroom_summary 失敗：{_e!r}")
+        print(f"[總經刷新] ❌ compute_and_store_warroom_summary 失敗：{scrub_secrets(repr(_e))}")
         _step(STEP_WARROOM, False, f"{type(_e).__name__}: {_e}" + _stale_inputs_note)
     finally:
         if _wr_had and "warroom_summary" not in st.session_state:
@@ -1103,7 +1104,7 @@ def refresh_macro_now(*, mode: str = MODE_WARM,
                   + _dis_note + _rc_inputs_note,
                   skipped=True)
     except Exception as _e:  # noqa: BLE001 — 例外已由 risk_cap_apply 原樣拋出；此處據實記成失敗
-        print(f"[總經刷新] ❌ compute_and_lock_risk_cap 失敗：{_e!r}")
+        print(f"[總經刷新] ❌ compute_and_lock_risk_cap 失敗：{scrub_secrets(repr(_e))}")
         if _is_risk_cap_restore_failed(_e):     # AUD-C25：isinstance（不比型別名；子類別也算）
             # 📌 AUD-C21 NB-3：還原本身失敗 ⇒ ⛔ 不說「已還原」；照實講兩個檔可能不一致，原例外照列。
             _step(STEP_RISK_CAP, False,
@@ -1125,7 +1126,7 @@ def refresh_macro_now(*, mode: str = MODE_WARM,
                 intl_map=INTL_MAP, tw_map=TW_MAP, tech_map=TECH_MAP)
         _step(STEP_REGISTRY, True, f"寫入 {len(_writes[STEP_REGISTRY])} 鍵")
     except Exception as _e:  # noqa: BLE001
-        print(f"[總經刷新] ❌ scan_and_write_data_registry 失敗：{_e!r}")
+        print(f"[總經刷新] ❌ scan_and_write_data_registry 失敗：{scrub_secrets(repr(_e))}")
         _step(STEP_REGISTRY, False, f"{type(_e).__name__}: {_e}")
 
     # ── 7. 寫入對帳（`WRITES_SESSION_KEYS` 在這裡真的被用到）─────────
