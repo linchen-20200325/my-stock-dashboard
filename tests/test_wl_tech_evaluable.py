@@ -29,7 +29,7 @@ def test_compute_tech_bearish_existing_keys_unchanged_and_evaluable_added():
     (21, ("ma60", "ma240", "weekly_macd")),
     (59, ("ma60", "ma240", "weekly_macd")),
     (70, ("ma240", "weekly_macd")),
-    (239, ("weekly_macd",) if False else ("ma240",)),       # 239 根：年線差 1 根；週 MACD 需 ≥35 週（≈175 根）已足
+    (239, ("ma240",)),       # 239 根：年線差 1 根；週 MACD 需 ≥35 週（≈175 根）已足
 ])
 def test_insufficient_history_is_listed_as_unevaluated_not_safe(n, expect_unevaluated):
     v = W.evaluate_ticker("2330", _df(n), name="x")
