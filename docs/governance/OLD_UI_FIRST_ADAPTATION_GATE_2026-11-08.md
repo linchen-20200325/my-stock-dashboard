@@ -1,27 +1,24 @@
-# Old UI First — 新頁面設計與資料能力的前置參考治理規則
+# 舊 UI 取數技術參考 — 新頁面資料能力治理規則（DEC-246 後現行定位；檔名沿用 Old UI First 以免全倉引用漂移）
 
-> 2026-11-08 客戶直接指示：**每次開始規劃新頁面時，先參考舊 UI 的頁面設計、功能與操作流程；涉及資料能力時，再查舊程式如何取數，最後依現行 New UI2 設計與資料架構改良，而非直接照搬**。本檔為此裁示的可稽核治理規則；不構成新產品功能、來源、公式、布局或正式投資訊號的施工授權。如與上位 `PROJECT_RULES.md`（第 36～41 節）或較新正式 Decision 衝突，依既有位階處理。
+> 現行讀法（客戶 #1199 c7579959506；DEC-246，2026-12-10）：舊 UI 已停用，**僅作抓資料與 NAS 中繼站方式的唯讀技術參考**；2026-11-08 原指示中「先參考舊 UI 頁面設計、功能與操作流程」之部分不再適用。本檔不構成新產品功能、來源、公式、布局或正式投資訊號的施工授權。如與上位 `PROJECT_RULES.md`（第 36～41 節）或較新正式 Decision 衝突，依既有位階處理。
 
-## 1. 新頁面／重大功能啟動的五步驟（必走，不重複已核准 Gate）
+## 1. 現行適用範圍（客戶 #1199 c7579959506 取代原五步驟之舊頁面對照部分）
 
-每當**開始規劃新 UI2 頁面或重大功能擴充**，先依序執行五步驟。這是「先設計、後施工」的前置流程，並非要求每次重新核准已通過的 Layout。現行 New UI2 五頁（📊市場／🎯標的／💼持有／👤我的／🗂資料與設定）、桌機固定左導覽、手機上方五格、明亮主題預設可選暗色、Mobile-first，依 R7 現行單一產品目標（`docs/vnext/NEWUI2_CURRENT_TARGET_R7_2026-12-07.md`）→ Active 契約（`docs/vnext/NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md`）與導覽文案核准（c7471691237）已核准，**直接沿用**；只有新布局、欄位增減、分頁動線或新商業語意才啟動相應 Wireframe／Decision Gate。既有純修 bug、無頁面／能力設計變更的最小修正，按原有治理 Gate 走，不強迫製造新線框。
+舊 UI 已停用。自本節起：
 
-1. **確認新頁面目標與已核准規格**：寫清楚使用者任務、頁面輸出與成功條件；區分已核准／待裁示／僅研究候選，查最新 main、Open/Draft PR 與有效契約，避免重做。新設計才送 Wireframe／Decision Gate，已核准項目不重審。
-2. **盤點 Old UI／Legacy New UI 與共用資料層**：先檢視相應舊頁面設計、資訊架構、標題、欄位、圖表、互動、篩選、例外與缺值處理，以及舊 UI 是否有新 UI2 尚未承接的有效功能。若涉及資料，追到實際 caller → L3 service → L1 fetcher → source／fallback → schema／tests；檢查 API、Proxy／NAS、Token 引用、Retry、快取、計算、時間與證據資格。沒有舊對應功能時，明記「無對應」而非臆造。
-3. **比較保留／改善／捨棄與至少三個方案**：對每項舊功能說明保留或改良的理由；就實作路徑比較「A 重用既有 canonical 能力／B 薄唯讀 adapter／C 新建或替換來源（需核准）」的正確性、風險、速度與 Token 成本，並推薦最省成本且合規的方案。不能只因舊版寫得不同就全部重寫。
-4. **設計最適合 New UI2 的方案**：手機首屏可操作、資訊層級清楚、圖表優先但不堆卡片；資料層與 AI 推理層分離，沿用唯一正式計算與確定性行動權威。資料或登入尚未接線時誠實標示。不得照搬舊 UI 的 layout、Streamlit/session 邏輯或未驗證公式；若涉及新 Layout、Schema、來源、排名、Risk Cap、PIT 或 OneBrain runtime，停在相應客戶 Gate。
-5. **獲授權後施工 → 非作者獨立 QA → 最新 head 原生 CI → 合併 → 驗收**：Claude Code 依既有分工分批實作，驗證舊／新行為差異、資料資格、手機與桌機、實際互動及回歸；QA／CI 過後才依既有 merge 規範合併，更新 GitHub 正式紀錄。未通過 Gate 不得推進正式環境，不將 CI 綠等同真實資料或部署驗收。
+- 舊 UI（`src/ui/tabs|etf|pages|render`）**僅作「抓資料與 NAS 中繼站方式」的唯讀技術參考**；舊 UI 的規則、規格、頁面設計、功能、互動、文案與測試鎖定語意，**不再是設計或施工依據**，亦不再要求「舊頁面／功能 → 新 UI2 → 保留／改善／捨棄」對照、三方案比較或舊頁面對照 Evidence Matrix（原 §1 步驟 2～3 之舊頁面對照部分、原 §4 矩陣之舊頁面欄位，已移出現行適用；歷史原文見 git 歷史）。
+- 新頁面／重大功能依 R7 與 Active Contract 設計：先確認目標與已核准規格（查最新 main、Open/Draft PR 與有效契約，避免重做）；新設計才送 Wireframe／Decision Gate；獲授權後施工 → 非作者獨立 QA → 最新 head 原生 CI → 合併 → 驗收。未通過 Gate 不得推進正式環境，不將 CI 綠等同真實資料或部署驗收。
+- 獨立成立之金融／安全契約及有現行消費者之共用函式，依現行權威核驗，不因舊 UI 停用而撤銷。舊 UI 實體刪除之凍結鏈不變（第 13 節 D2、16.5）。
 
-## 2. 舊設計及取數能力如何現行化（禁止機械複製）
+## 2. 取數技術參考如何現行化（禁止機械複製）
 
-每批至少留下「舊頁面／功能 → 新 UI2 目標 → 保留／改善／捨棄理由」對照。研究舊版時確認：
+取數涉及資料時，追到實際 caller → L3 service → L1 fetcher → source／fallback → schema／tests，並核：
 
-- **設計與互動**：舊版資訊分組、圖表、使用者操作順序與重要例外；依已核准五頁契約重新組織，避免功能流失，不恢復 Drawer／舊 rail／JS_V4（固定左導覽依 R7 → Active 契約另行實作，不是恢復舊 rail）。
 - **來源與網路**：API endpoint、dataset、參數、合法權限／憑證引用（不讀出秘密）、quota、Proxy／NAS／Session、HTTP／JSON status 判讀、Retry、timeout、冷卻、快取及 fallback；不得為了 DRY 破壞舊版曾有效的不同路由／錯誤處理。
 - **語意與資格**：欄位、單位、月季歸屬、公告／觀測／抓取時間、provenance、as_of、freshness、PIT、missing、schema；**程式存在 ≠ 今天實測成功，曾抓到資料 ≠ 能直接作正式投資證據**。
 - **新架構接線**：經驗證的 L1／L3 canonical service 優先；必要時使用薄唯讀 adapter → UI2 Evidence／VM／Decision Digest，不讓新 UI2 import `app.py` 或舊 render；AI 不自行取數或寫回。
 
-既有路徑可先查 `app.py`、`src/ui/tabs/`、`src/ui/views/`、`src/ui_v2/`、`src/data/`、`src/services/`、`shared/` 及 tests，但不是全量清單。未驗證資料需明示 NOT VERIFIED，不得用 0、中性、安全或已驗證補洞。
+可先查 `app.py`、`src/ui/tabs/`、`src/data/`、`src/services/`、`shared/` 及 tests 之取數實作，但不是全量清單。未驗證資料需明示 NOT VERIFIED，不得用 0、中性、安全或已驗證補洞。
 
 ## 3. 已發現的具體舊能力（實碼入口，非當日可用性證明）
 
@@ -32,7 +29,7 @@
 | 季財報／缺貨 | `src/data/stock/quarterly_financials_fetcher.py`、`src/services/shortage_screener_service.py` | 缺會計科目保留 None，不能當 0；公告日、資料資格與 PIT 另驗 |
 | New UI2 真資料橋接 | `src/services/ui2/real_feed.py`、`src/services/ui2/real_canonical.py` | 既有 feed 讀取範圍有限；舊 UI 已有 ≠ 新五頁正式接線 |
 
-## 4. 最小三方案比較與核准門檻
+## 4. 最小三方案比較與核准門檻（僅適用取數實作路徑選擇）
 
 | 方案 | 正確性／風險 | 速度與 Token | 適用 |
 |---|---|---|---|
@@ -40,11 +37,11 @@
 | B. 保持舊來源行為，增加最小唯讀 adapter 對齊 UI2 canonical 契約 | 中低（需比對資料及例外 parity） | 中 | 舊能力有效、介面不合 |
 | C. 重新設計 fetcher／新增 API／更換來源 | 風險與成本最高 | 較慢、Token 高 | A/B 證明不足、且通過 Decision Gate |
 
-交付前留下五步驟完成證據與最小 Evidence Matrix：頁面任務／已核准設計契約／Wireframe 或 Decision Gate（如適用）／三方案比較／`main SHA`／舊頁面設計與功能對照（保留／改善／捨棄）／舊路徑及 symbol／正式 source／實測與否／欄位・單位・日期・PIT・freshness／ fallback 等價性／UI2 接線狀態／Evidence 覆蓋／A-B-C 決策／targeted tests／非作者 QA／最新 head 原生 CI。未實測者明示 **NOT VERIFIED**，不要憑程式存在推斷成功。
+交付前留下最小證據：頁面任務／已核准設計契約／Wireframe 或 Decision Gate（如適用）／`main SHA`／取數路徑及 symbol／正式 source／實測與否／欄位・單位・日期・PIT・freshness／fallback 等價性／UI2 接線狀態／Evidence 覆蓋／A-B-C 決策／targeted tests／非作者 QA／最新 head 原生 CI。未實測者明示 **NOT VERIFIED**，不要憑程式存在推斷成功。
 
 ## 5. 硬性邊界
 
-- 本規則增加「新頁面／重大功能啟動時先查已核准規格、舊設計與有效功能，再三方案比較、現行化設計、授權施工與驗收」的五步驟義務；**不**授權新來源、API 付費、實際部署、修改正式公式、權重、百分位、候選資格、Risk Cap、OneBrain runtime、PIT、歷史凍結資料或 UI layout。
+- 本規則增加「新頁面／重大功能啟動時先查已核准規格與取數技術參考，再依現行契約設計、授權施工與驗收」的義務；**不**授權新來源、API 付費、實際部署、修改正式公式、權重、百分位、候選資格、Risk Cap、OneBrain runtime、PIT、歷史凍結資料或 UI layout。
 - Missing ≠ 0、unavailable ≠ neutral、not evaluated ≠ safe；缺 token、無現時觀測、非等價 fallback、未驗公告時點等均不得冒充有效證據。
 - 若 A/B/C 涉及客戶 Gate，停在研究與提案；資料與 AI 推理分離，不得 AI 自行抓取或回寫正式資料。
 - 舊 PR／Issue 狀態（#1038、#1034、#1085）不構成開工、復活舊 PR 或合併授權；PIT／授權缺口以最新 DEC 與 Gate 為準；任何時候都須重新查 GitHub。

@@ -272,7 +272,7 @@
 | **FUI-RISKCAP-ALERT-PRIMITIVE** | OPEN | Risk Cap alert 兩態文字（⬜ Risk Cap 無法判定／🔴 Risk Cap 超限·禁止新增曝險）元件，文字須異於「取得失敗」；Q1 數值 Gate 前不得掛頁、不得接數值。出處 DEC-122。 |
 | **FUI-ADHOC-ISOLATION-GUARDS** | OPEN | 查一檔 session-only 七項隔離守衛（不得自動加入持股／觀察／候選池、改 strategy、寫 Sheet、改 Risk Cap、改 ranking）；屬隱私與寫入安全。出處 DEC-122／R7 零私資料原則；在途：#1608（A1，Draft／待驗收）；合併後改 DONE。 |
 | **FUI-GROUNDING-RISKCAP** | OPEN | 現行 decision_digest_grounding G1–G6 為封閉句型，不涵蓋自由結構輸出；Stage G 須另建結構化 grounding（不違 Risk Cap、不產生禁用 action／偽 probability／虛構 Rule ID）；Risk Cap 封鎖須在 System Action 上游生效。 |
-| **NUI2-PREVIEW-APP-MANUAL** | OPEN | NV：客戶人工在 Streamlit Cloud 建預覽 app（main file app_ui2.py）、複製 secrets、新增 OAuth redirect URI；app_ui2.py 已在 main，須以 Manual Action Gate 通知客戶。owner：客戶。DEC-123 Q1=A。 |
+| **NUI2-PREVIEW-APP-MANUAL** | OPEN | 部分被 #1199 c7580080171 取代：本人截圖轉錄已證 Streamlit Cloud 有 my-stock-dashboard · main · app_ui2.py 之 app（證據範圍僅 repo／branch／main file，不含部署 SHA、runtime 健康、公開性）；「建 app」不再待客戶。仍 NV：secrets 複製、OAuth redirect URI（不重問客戶，依查重先於索取由 AI2 查證）。DEC-123 Q1=A。 |
 | **NUI2-PORT-PREREQ** | OPEN | NV：Old UI 業務邏輯前置 PORT（OLD-1～6、8；Old UI 一字不改、新建＋parity）、risk_cap_gate→L0、cruise_or_gap→Aggregator、compact／markup 解耦；禁整包搬舊 guard_chip 誤用、Gemini 直呼等。進度待查。 |
 | **NUI2-W11-RANGE-NOT-RISKCAP** | OPEN | W-11：建議持股區間（DEC-051／PQ-C6-3）不得寫成已啟用 Portfolio Risk Cap；卡標題沿用已核准「建議持股水位（市場端）」；補字樣守衛。屬金融語意，隨持有頁 UI2；在途：#1609（B1，Draft／待驗收）；合併後改 DONE。 |
 | **NUI2-REAL-FEED** | OPEN | NV：preview_feed 為 FAKE，真 feed（原樣帶出既有 L3）已 partial（A 批只接台股加權指數與市場位階）；動作欄依 Aggregator，C（OAuth／Sheet）為持有／我的真資料前置；禁為 Preview 建第二套 pipeline。#1308 已改入口一律 Real，其餘欄位現況待查。 |
@@ -548,7 +548,7 @@
 | **DEC178-QB3-ROUTING-GAPS** | OPEN | PROJECT_RULES §34 路由缺口候選（無一般實作 AI 列、「非作者」層級未界定、A／C 重疊判準、A／B／C 代號同名）；P3，改須 PR＋非作者 QA；PROJECT_RULES 已改版是否仍適用 NV。owner 總管。NV |
 | **DEC180-LEGACY-PROXY-OBSERVATIONS-P1-P9** | OPEN | DEC180-LEGACY-PROXY：舊 UI 資料問題觀察 P1～P9（proxy 解析器不一致、繞過 proxy_helper、import 時綁定、失敗被 cache、NAS host 印出、3.11 vs 3.14 等）僅登記；P3，無實際 bug 觸發不動，隨 Old UI 退場評估。 |
 | **BR-RULE-RECONCILE** | HOLD | BR-RULE-RECONCILE：分支刪除程序（DEC-012、DEC-147 第4點、PROJECT_RULES 刪除前重查）並存之殘留衝突，僅在真有分支擬實際刪除時才提出（附推薦）；刪除未授權，逐批核准（RR1206-CARD-8）。 |
-| **OLDUIFIRST-DEC-GAP** | OPEN | OLDUIFIRST-DEC-GAP：Old UI First 治理文件（PR #1087）在 DECISIONS 無對應 DEC 與客戶逐字原文；只記證據缺口，不替客戶補寫、不升格為核准；待客戶提供原文或另行裁示。NV |
+| **OLDUIFIRST-DEC-GAP** | HOLD | OLDUIFIRST-DEC-GAP：失去必要性（DEC-246；正式取代，非 DONE）；恢復條件＝舊 UI 重啟。舊 UI 已停用，Old UI First 之舊頁面對照義務已由客戶 c7579959506 取代，該治理檔現僅為取數／NAS 技術參考；原「無對應 DEC」缺口不再需補。 |
 | **B-PREVIEW-VERSION-DEFER** | HOLD | B-PREVIEW-VERSION-DEFER：🗂「程式版本」列因需放寬 G4B 而暫緩（總管 #7033108095）；trigger＝Cloud 有已驗證部署版本證據／受核准 immutable build identity 且可可靠傳至 runtime；不得 L5 自讀 .git、GitHub API 查 main、硬編 SHA、憑 branch 推算；Work 只能以功能指紋判版本，不冒充 SHA。 |
 | **O1-1313-NB-1** | OPEN | #1313 移植（RR1206-PORT-1313）時併補：OHLC raw 16／17 位、STALE 收盤＋OHLC OK、OHL 範圍三項測試缺口；「候選」措辭 8 處與 DEC-229 漏記 IndexOhlcRow 欄；證據檔 README／git_sha／PNG 守衛。owner B1。 |
 | **BL-L3275** | OPEN | data_cache/NOTICE.md 守衛詞表存活突變缺口（版本變體、SPDX、「依資料提供機關指定方式顯名」）；建議改以 NOTICE 全文 pin／允許句白名單取代黑名單；非阻擋。 |
