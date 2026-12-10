@@ -147,6 +147,65 @@ def test_inputs_not_mutated_and_result_immutable():
         r.actual_n = 9  # type: ignore[misc]
 
 
+# ── 候選形狀 fail-closed（G1 退修 1）──
+BAD_CANDS = [
+    ({"seasons": ("115Q2",)}, "missing stock_id"),
+    ({"stock_id": None, "seasons": ("115Q2",)}, "None stock_id"),
+    ({"stock_id": "  ", "seasons": ("115Q2",)}, "blank stock_id"),
+    ({"stock_id": "1599.TW", "seasons": ("115Q2",)}, "dot suffix"),
+    ({"stock_id": "1599.TWO", "seasons": ("115Q2",)}, "dot suffix otc"),
+    ({"stock_id": "1599", "seasons": "115Q2"}, "seasons is str"),
+    ({"stock_id": "1599", "seasons": None}, "seasons None"),
+    ({"stock_id": "1599"}, "seasons missing"),
+    ({"stock_id": "1599", "seasons": iter(["115Q2"])}, "seasons iterator"),
+    ({"stock_id": "1599", "seasons": {"115Q2": 1}}, "seasons dict"),
+    ({"stock_id": "1599", "seasons": ("115q2",)}, "bad element case"),
+    ({"stock_id": "1599", "seasons": ("115Q5",)}, "bad element quarter"),
+    ({"stock_id": "1599", "seasons": ("2026Q2",)}, "bad element year"),
+    ({"stock_id": "1599", "seasons": (115,)}, "non-str element"),
+    ({"stock_id": "1599", "seasons": (None,)}, "None element"),
+    ("1599", "candidate not a mapping"),
+]
+
+
+@pytest.mark.parametrize("bad,_why", BAD_CANDS, ids=[w for _, w in BAD_CANDS])
+@pytest.mark.parametrize("manifest", [M, ()], ids=["manifest", "empty-manifest"])
+def test_bad_candidate_shape_raises_even_with_empty_manifest(bad, _why, manifest):
+    with pytest.raises(ValueError):
+        q.apply_quarantine([_cand("2330", "115Q2"), bad], manifest, requested_n=2)
+
+
+@pytest.mark.parametrize("seasons", [["115Q2"], ("115Q2",), {"115Q2"}, frozenset({"115Q2"}), ()])
+def test_allowed_collection_types_and_empty_seasons(seasons):
+    assert q.apply_quarantine([{"stock_id": "2330", "seasons": seasons}], M, requested_n=1).actual_n == 1
+
+
+def test_non_str_stock_id_coerced_per_existing_rule():
+    m = q.validate_manifest({"entries": [_entry(stock_id="1599")]})
+    r = q.apply_quarantine([{"stock_id": 1599, "seasons": ("115Q2",)}], m, requested_n=1)
+    assert r.actual_n == 0 and r.excluded[0].stock_id == "1599"
+
+
+def test_contract_only_current_season_does_not_block_prior_year_row():
+    """契約（caller 責任，接入批強制）：seasons 須含本期＋去年同季；只帶本期時 114Q2 名單列不擋（本模組不推測）。"""
+    cur_only = q.apply_quarantine([_cand("1776", "115Q2")], M, requested_n=1)
+    both = q.apply_quarantine([_cand("1776", "115Q2", "114Q2")], M, requested_n=1)
+    assert cur_only.actual_n == 1 and both.actual_n == 0
+    assert "本期＋去年同季" in SRC.read_text(encoding="utf-8")
+
+
+def test_mutation_relaxed_shape_check_is_detected():
+    mod = _mut("if \"seasons\" not in c or not isinstance(c[\"seasons\"], _SEASONS_TYPES):", "if False:")
+    # 突變後 dict（非允許集合型別）不再 raise ⇒ 上方形狀測試會紅
+    r = mod.apply_quarantine([{"stock_id": "1599", "seasons": {"115Q2": 1}}], (), requested_n=1)
+    assert r.actual_n == 1
+
+
+def test_mutation_dot_check_removed_is_detected():
+    mod = _mut('if "." in sid:', "if False:")
+    assert mod.apply_quarantine([{"stock_id": "1599.TW", "seasons": ()}], (), requested_n=1).actual_n == 1
+
+
 # ── 突變 ──
 def _mut(old, new):
     code = SRC.read_text(encoding="utf-8")
@@ -163,7 +222,7 @@ def _mut(old, new):
 
 
 def test_mutation_match_by_stock_id_only_is_detected():
-    mod = _mut('for s in (c.get("seasons") or ()):', 'for s in ("115Q2", "114Q2"):')   # 忽略候選自身季別＝只比股號
+    mod = _mut("        for s in seasons:\n            if (sid, s) in pairs:", '        for s in ("115Q2", "114Q2"):\n            if (sid, s) in pairs:')   # 忽略候選自身季別＝只比股號
     r = mod.apply_quarantine([_cand("1599", "114Q2")], M, requested_n=1)
     assert r.actual_n == 0          # 突變後同檔不同季被誤擋 ⇒ 負控測試會紅
 
