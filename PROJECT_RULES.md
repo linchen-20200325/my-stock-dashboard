@@ -39,26 +39,32 @@
 - **不管**：畫面、文案、公式、門檻、資料契約的本文 —— 那些以本檔第 40、41 節、正式規格與客戶裁示為準。第 13 節只是**索引**。
 - **登記不構成動工授權**（第 39 節；DEC-002）：本檔任何一句都不得被讀成「可以主動找事做」。
 
-### 0.3 五檔分工（Governance Truth＋共用專案知識；DEC-068）
+### 0.3 資訊類型→權威位置（原「五檔分工」；DEC-068；客戶 2026-12-10 #1199 c7572755395 第 2 節、DEC-243）
 
-| 文件 | 管什麼 | 不管什麼 |
+**只留有效結果，不累積完成訊息；同一規則、定義及契約只保留一份權威正文**；其他文件只保留必要引用、不重複定義。
+
+| 資訊類型 | 權威位置 | 不管什麼 |
 |---|---|---|
-| `PROJECT_RULES.md`（本檔） | AI 工作規則入口；股票領域硬規則索引 | 規格本文；既有條文本文 |
-| `docs/DECISIONS.md` | 客戶裁示與正式決策（DEC-NNN，附可追溯來源與取代鏈） | AI 推論（不得寫成客戶裁示） |
-| `docs/BACKLOG.md` | 所有未完成工作、待裁示題、Research Candidate | 動工授權 |
-| `docs/HANDOFF.md` | **短版交接**：只保存 current active work、blocker、next safe point、必要的 main／PR／CI 狀態（DEC-068） | 完成或正確的證明；完整歷史；完整專案記憶（→ `docs/PROJECT_STATE.md`） |
-| `docs/PROJECT_STATE.md`（DEC-068） | ChatGPT 與 Claude 共用、「目前仍有效」的專案知識：架構關係、現況摘要、重要背景與限制、已核准 vs Candidate 的界線；「保存專案知識，不保存聊天紀錄」 | 未完成工作（→ BACKLOG）；current／blocker（→ HANDOFF）；正式裁示（→ DECISIONS，不取代）；聊天紀錄；secret／credential；把 Candidate 寫成 Approved；把推測寫成事實 |
+| 永久治理規範 | `PROJECT_RULES.md`（本檔；AI 工作規則入口、股票領域硬規則索引） | 規格本文；既有條文本文 |
+| 正式產品需求 | R7（`docs/vnext/NEWUI2_CURRENT_TARGET_R7_2026-12-07.md`，現行目標見第 24.1 節） | 放行任何 Gate |
+| 功能、公式、欄位及金融語意 | `SPEC.md`＋對應契約（如 Active Presentation Contract）；架構現況見 `ARCHITECTURE.md` | 客戶裁示 |
+| 資料來源、欄位及資料結構 | 既有資料契約／登記簿（如 `src/data/core/data_registry.py`、第 40 節） | 第二套登記簿或 schema |
+| 正式裁示與有效授權 | `docs/DECISIONS.md`（DEC-NNN，附可追溯來源與取代鏈） | AI 推論（不得寫成客戶裁示） |
+| 未完成義務及阻塞 | `docs/BACKLOG.md`（含待裁示題、Research Candidate） | 動工授權 |
+| 現行接續資訊 | `docs/HANDOFF.md`（**短版交接**：current active work、blocker、next safe point、必要的 main／PR／CI 狀態；DEC-068） | 完成或正確的證明；完整歷史；完整專案記憶 |
+| 實作與驗收結果 | 原 PR 描述／既有證據位置 | 另建摘要或永久正文 |
+| 歷史原件 | 既有封存區（`docs/archive/historical/` 等）；歷史 DEC 與舊規格保留原文，現行適用性標 `SUPERSEDED / HISTORICAL` | 作為現行依據 |
 
-📌 **五檔讀法（DEC-068）**：⛔ **不新增 `PROJECT_CONTEXT.md`**（客戶原文「不要再新增 PROJECT_CONTEXT.md，避免與 PROJECT_STATE 重疊」）。`docs/PROJECT_STATE.md` 是知識摘要，**不是規範或裁示來源**：涉及 Governance Truth（第 1.2 節）時指本檔／DECISIONS／BACKLOG／HANDOFF；涉及跨對話保存與讀取時依第 15 節讀作五檔。
+📌 **`docs/PROJECT_STATE.md`**（DEC-068）保留為 ChatGPT 與 Claude 共用、「目前仍有效」的專案知識（架構關係、現況摘要、重要背景與限制、已核准 vs Candidate 的界線；「保存專案知識，不保存聊天紀錄」），**不是規範或裁示來源，只引用、不重複定義**；它不管：未完成工作（→ BACKLOG）、current／blocker（→ HANDOFF）、正式裁示（→ DECISIONS，不取代）、聊天紀錄、secret／credential、把 Candidate 寫成 Approved、把推測寫成事實。⛔ **不新增 `PROJECT_CONTEXT.md`**（客戶原文「不要再新增 PROJECT_CONTEXT.md，避免與 PROJECT_STATE 重疊」）。涉及 Governance Truth（第 1.2 節）時指本檔／DECISIONS／BACKLOG／HANDOFF；涉及跨對話保存與讀取時依第 15 節五檔清單讀取。
 
 **Blueprint 指標**（DEC-057）：`docs/vnext/VNEXT_PRODUCT_BLUEPRINT.md` ＝ DEC-056 第 4 點「Blueprint：最終產品方向」的承載者（附 `docs/vnext/UI_AUDIT_2026-10-17.md`）。⚠️ 它**不是實作授權**、不帶 Decision 效力；其中線框與 `BP-DR-*` 未經客戶裁示前不得施工（DEC-003、DEC-057）；與上表五檔或第 36～41 節牴觸時以後者為準；Blueprint 不列入上表；現行產品目標一律以 R7 → Active Contract 為準（見第 24.1 節），Blueprint 僅作歷史產品方向參考。
 
-**既有文件**：`ARCHITECTURE.md`、`SPEC.md`、`STATE.md`、`docs/v2/spec/*`（歷史／相容來源，非現行讀序；`CLAUDE.md` 為短入口）。
+**既有文件**：`SPEC.md`、`ARCHITECTURE.md` 仍維護的現行段落（例：SPEC §9.1）依上表為權威位置，與第 36～41 節牴觸時以後者為準；`STATE.md`、`docs/v2/spec/*` 為歷史／相容來源，非現行讀序（`CLAUDE.md` 為短入口）。
 **未遷入的舊待辦**：見 `docs/BACKLOG.md` `BL-MIGRATE-1`。
 
 ### 0.4 GitHub 對話知識與第一版資料資格的保存／驗收（客戶 2026-11-06；DEC-143 已於 main 生效）
 
-- **不是帳戶 Memory、不是逐字聊天日誌**：客戶要求整理的是在 GitHub 保存的 ChatGPT ↔ 客戶對話產生的有效專案知識、裁示、交接。正式五檔按 0.3 分工更新；舊規格和歷史 DEC 保留可追溯原文，當前適用性標 `SUPERSEDED / HISTORICAL`；不能再因看到歷史四頁／抽屜／rail 文字便當作下一輪已核准施工規格。須核對較新 Decision、最新 main 及尚未合併 PR。
+- **不是帳戶 Memory、不是逐字聊天日誌**：客戶要求整理的是在 GitHub 保存的 ChatGPT ↔ 客戶對話產生的有效專案知識、裁示、交接。正式五檔按 0.3 資訊類型→權威位置更新；舊規格和歷史 DEC 保留可追溯原文，當前適用性標 `SUPERSEDED / HISTORICAL`；不能再因看到歷史四頁／抽屜／rail 文字便當作下一輪已核准施工規格。須核對較新 Decision、最新 main 及尚未合併 PR。
 - **能力可用性是前置驗收，不是來源或公式改動授權**：任何從 Old UI／Legacy New UI 保留的缺貨、訂單、財報跨期、籌碼、宏觀與 ETF 資料，需分開驗證：① source 是否存在且獲核准；② 真實 API/授權/欄位/日期是否可抓；③ 數值是否有 missing/freshness/單位/代理/公式口徑問題；④ 是否已接 New UI2；⑤ 是否已完整進 Evidence Registry／Decision Digest。任一項失敗要明確標原因與降級，不能用 0／neutral／safe／未觸發補洞。
 - **嚴格區分狀態與推論**：repo 沒有 fetcher ≠ 外界永遠無資料；程式有 fetcher ≠ 今天實取成功；Old UI 顯示 ≠ New UI2 已接；「疑似缺貨的財務足跡」≠ 公司公告證實的缺貨或大型訂單；月／季資料缺失回 0 分 ≠ 真實零變化。發現任何決策級語意風險先依既有 Gate 停手／寫 Audit，不能為 UI 方便而自行更改正式權重／門檻／Risk Cap。
 - **業務／工程分離**：責任分工以第 31 節及 DEC-147 現行規定為準，本節不另立分工；與在製治理文件同檔時，先比對並協調，**不得直接覆蓋或繞過 CI／獨立 QA**。
@@ -488,7 +494,7 @@ UI layout、component、copy 調整不得偷偷改變 threshold、weights、elig
 
 ### 20.1 不建立第二套狀態 SSOT
 
-- ⛔ 不得另建 `SESSION_STATE`、`RESUME_STATE`、第二份 handoff 或其他第二套狀態真相（五檔分工與記憶分工見第 0.3 節、第 36 節）。`docs/PROJECT_STATE.md` 由 DEC-068 授權，必須保留。
+- ⛔ 不得另建 `SESSION_STATE`、`RESUME_STATE`、第二份 handoff 或其他第二套狀態真相（資訊類型→權威位置（原五檔分工）與記憶分工見第 0.3 節、第 36 節）。`docs/PROJECT_STATE.md` 由 DEC-068 授權，必須保留。
 
 ### 20.2 Resume Checkpoint（置於 `docs/HANDOFF.md`）
 
@@ -709,7 +715,7 @@ GitHub 實況 > code／tests 實際輸出 > 正式文件 > `docs/HANDOFF.md` > `
 
 1. **Conversation 不是 SSOT；GitHub 是 durable memory。**（客戶原文）重要結論不得只留在 ChatGPT／Claude conversation。
 2. **必須落 GitHub 的事**（客戶原文）：客戶裁示、Presentation Contract、Visual Fidelity、Decision Digest、One AI Brain architecture、Missing semantics、IA、blueprint、未完成工作、supersede 關係、Next Action。
-3. **落盤位置**：依第 12 節落盤表、第 15 節第 2 點與第 0.3 節五檔分工（`PROJECT_RULES.md`／`docs/DECISIONS.md`／`docs/BACKLOG.md`／`docs/PROJECT_STATE.md`／`docs/HANDOFF.md`）；另：Presentation Contract、Visual SSOT、Visual Fidelity、Decision Digest、One AI Brain、IA／blueprint 等正式設計／架構結論 → 正式 vNext design／architecture spec。
+3. **落盤位置**：依第 12 節落盤表、第 15 節第 2 點與第 0.3 節資訊類型→權威位置（原五檔分工；`PROJECT_RULES.md`／`docs/DECISIONS.md`／`docs/BACKLOG.md`／`docs/PROJECT_STATE.md`／`docs/HANDOFF.md`）；另：Presentation Contract、Visual SSOT、Visual Fidelity、Decision Digest、One AI Brain、IA／blueprint 等正式設計／架構結論 → 正式 vNext design／architecture spec。
 4. **HANDOFF 只是索引，不是規格 SSOT**；HANDOFF 應指向正式文件（客戶原文）。
 5. **新 session 只讀 GitHub 可完整恢復**（中斷／Compact 防遺失驗收；客戶原文）：若立刻 compact、換新對話、額度中斷、換模型、換 AI session，新 session 只讀 GitHub current main、`PROJECT_RULES.md`、`docs/DECISIONS.md`、`docs/BACKLOG.md`、`docs/PROJECT_STATE.md`、`docs/HANDOFF.md`、正式 SSOT 就能完整恢復；**做不到＝本 Stage 尚未完成**。
 6. **Context Loss Check**（第 15 節第 5 點 A～F，加 G）：**G.** 有沒有 Presentation／Visual／Digest／Brain／IA／blueprint 的正式結論或 supersede 關係只在聊天裡？→ 有則落正式 vNext spec 或 DECISIONS。⛔ 任何答案為「有」且未保存：不得宣告交接完成。
@@ -722,7 +728,7 @@ GitHub 實況 > code／tests 實際輸出 > 正式文件 > `docs/HANDOFF.md` > `
 1. **收尾 Gate（客戶原文，逐字）**：「每一批完成前，必須檢查是否出現新的 Rule / Decision / Audit finding / Limitation / Backlog / Migration debt；若有，必須同步 GitHub 正式文件後才能宣告該批完成。」
 2. **可靠專案狀態（客戶原文，逐字）**：「沒有寫進 GitHub的項目，不視為可靠專案狀態。」
 3. **不算落盤的位置**（客戶原文列舉）：scratchpad、聊天、PR 描述、HANDOFF 一句話、Claude memory。
-4. **落點**（沿第 26 節第 3 點；Decision／Backlog／當前狀態／下一步與 session 紀錄等一般落盤依第 12 節落盤表、第 15 節第 2 點與第 0.3 節五檔分工）：Rule → `PROJECT_RULES.md`／正式 vNext spec；Audit finding → 正式 spec 或 `docs/BACKLOG.md`；Limitation → 正式 spec「未驗與限制」＋`docs/PROJECT_STATE.md`；Migration debt → `docs/BACKLOG.md`＋（New UI2）`docs/vnext/NEWUI2_MIGRATION_CUTOVER_CONTRACT_2026-11-02.md`。
+4. **落點**（沿第 26 節第 3 點；Decision／Backlog／當前狀態／下一步與 session 紀錄等一般落盤依第 12 節落盤表、第 15 節第 2 點與第 0.3 節資訊類型→權威位置（原五檔分工））：Rule → `PROJECT_RULES.md`／正式 vNext spec；Audit finding → 正式 spec 或 `docs/BACKLOG.md`；Limitation → 正式 spec「未驗與限制」＋`docs/PROJECT_STATE.md`；Migration debt → `docs/BACKLOG.md`＋（New UI2）`docs/vnext/NEWUI2_MIGRATION_CUTOVER_CONTRACT_2026-11-02.md`。
 5. **檢查表**：New UI2 主線另見 `docs/vnext/NEWUI2_AUDIT_ACCEPTANCE_CHECKLIST_2026-11-02.md` §13。
 
 ## 第 28 節｜中性命名永久規則＋市場產品主軸（客戶 2026-11-03，DEC-125）
@@ -906,7 +912,7 @@ GitHub 實況 > code／tests 實際輸出 > 正式文件 > `docs/HANDOFF.md` > `
 
 ### 36.6 五線動態平行
 
-- **五線動態平行**（c7439336751）：最多五條獨立產品實作線，不是固定五個部門、不強制填滿；等 CI／QA／PR／授權／部署只代表**該線**等待，其他無依賴合法 READY 在容量允許時補位；每個寫入範圍唯一 Writer。唯讀研究／CI 監看／非作者 QA 不占線；寫入型工作一律納入 AI2 容量管理，不得偽裝成唯讀。READY／ACTIVE／WAIT／HOLD 的定義、本地備料與同 writer 不重複計入線數、無合法 READY 時可少於五條，依 #1199 c7477857810 ②。READY 池＝c7477857810 所定，加上 AI2 於 #1199 的最新工作池留言與 BACKLOG READY 列；五線是動態線位、不綁固定角色，A1／B1／C1 等是角色名、不是線名（只寫引用，不新增規則；依據客戶 2026-12-07 指示與 AI2 #1199 c7486605792／c7486889099）。**階段與重算線**（客戶 2026-12-06 14:53Z 原文逐字轉錄於 c7459879860；清理優先序＝c7459079324；GPT c7458978713；AI2 重算 c7459421600）：階段1至5為整體驗收與清理優先序；已授權且承重依賴已核的獨立產品切片依本節READY准入，不等待無關治理收尾；整體驗收及第五階段清理順序不變。第五階段清理為優先序裁示、非刪除授權；屆時先查依賴、權利、證據與原具名刪除授權，未核不刪。**不得提前執行第五階段，也不得在前一階段正式驗收完成後等待客戶再次啟動。**客戶 c7459879860 逐字：「已完成任務立即釋放容量，驗收失敗退回原責任人，阻塞解除即恢復原任務。」**動態支援池**（客戶核准 c7469103078；沿既有 `docs/BACKLOG.md`／`docs/HANDOFF.md`／SSOT、角色與授權，不建新池檔、不增角色）：AI2 於工作完成、阻塞、退回、CI 終態、切換階段或**裁示收件**時，依治理優先、單 writer 與原 Gate 重算全部角色的 READY／ACTIVE／WAIT／HOLD／唯讀支援，並查可承接的原未結工作；**優先序＝產品實作 → 合法解阻／下一批備料 → 必要獨立驗收**。**WAIT 只阻依賴線**；**HOLD 先查有效授權／既有解法／替代方案，不重試平台拒絕、不重派、不造工作**；無合法候選才寫**實際排除原因＋owner＋恢復條件**；**不得為填滿五線而新增工作**、不提前解禁產品或未核具名 Gate；局部 CI／平台 HOLD 不阻無依賴的合法工作。**階段 2 已具原授權的獨立切片不等其他切片或整體審查**，切片 QA 先行；階段 3 整體驗收不取消。（寫入隔離與序列化細則見本檔第 41 節 8.5；本檔第 3 節「一批最多 3 個緊密相關項目」是批次項目數，不是實作線數。）
+- **五線動態平行**（c7439336751）：最多五條獨立產品實作線，不是固定五個部門、不強制填滿；等 CI／QA／PR／授權／部署只代表**該線**等待，其他無依賴合法 READY 在容量允許時補位；每個寫入範圍唯一 Writer。唯讀研究／CI 監看／非作者 QA 不占線；寫入型工作一律納入 AI2 容量管理，不得偽裝成唯讀。READY／ACTIVE／WAIT／HOLD 的定義、本地備料與同 writer 不重複計入線數、無合法 READY 時可少於五條，依 #1199 c7477857810 ②。READY 池＝c7477857810 所定，加上 AI2 於 #1199 的最新工作池留言與 BACKLOG READY 列；五線是動態線位、不綁固定角色，A1／B1／C1 等是角色名、不是線名（只寫引用，不新增規則；依據客戶 2026-12-07 指示與 AI2 #1199 c7486605792／c7486889099）。**階段與重算線**（客戶 2026-12-06 14:53Z 原文逐字轉錄於 c7459879860；清理優先序＝c7459079324；GPT c7458978713；AI2 重算 c7459421600）：階段1至5為整體驗收與清理優先序；已授權且承重依賴已核的獨立產品切片依本節READY准入，不等待無關治理收尾；整體驗收及第五階段清理順序不變。第五階段清理為優先序裁示、非刪除授權；屆時先查依賴、權利、證據與原具名刪除授權，未核不刪。**不得提前執行第五階段，也不得在前一階段正式驗收完成後等待客戶再次啟動。**客戶 c7459879860 逐字：「已完成任務立即釋放容量，驗收失敗退回原責任人，阻塞解除即恢復原任務。」**動態支援池**（客戶核准 c7469103078；沿既有 `docs/BACKLOG.md`／`docs/HANDOFF.md`／SSOT、角色與授權，不建新池檔、不增角色）：AI2 於工作完成、阻塞、退回、CI 終態、切換階段或**裁示收件**時，依治理優先、單 writer 與原 Gate 重算全部角色的 READY／ACTIVE／WAIT／HOLD／唯讀支援，並查可承接的原未結工作；**優先序（客戶 2026-12-10，#1199 c7572755395 第 8 節；DEC-243）＝①安全、權利、金融正確性、重大資料風險；②會造成產品返工的承重規格、資料契約與治理問題；③已具合法條件的產品功能；④資料層整合、合法來源解阻（含下一批備料）、必要儲存優化；⑤剩餘容量處理非必要歷史整理與深度瘦身**；必要獨立驗收屬各級交付的一部分，依 36.8 及時安排、不降級；承重資料問題屬產品交付、不一律降為瘦身；不等全部治理或資料層完成才施工；不以多張同類 PR 冒充多條獨立施工線。**WAIT 只阻依賴線**；**HOLD 先查有效授權／既有解法／替代方案，不重試平台拒絕、不重派、不造工作**；無合法候選才寫**實際排除原因＋owner＋恢復條件**；**不得為填滿五線而新增工作**、不提前解禁產品或未核具名 Gate；局部 CI／平台 HOLD 不阻無依賴的合法工作。**階段 2 已具原授權的獨立切片不等其他切片或整體審查**，切片 QA 先行；階段 3 整體驗收不取消。（寫入隔離與序列化細則見本檔第 41 節 8.5；本檔第 3 節「一批最多 3 個緊密相關項目」是批次項目數，不是實作線數。）
 
 ### 36.7 資源參考
 
@@ -914,7 +920,7 @@ GitHub 實況 > code／tests 實際輸出 > 正式文件 > `docs/HANDOFF.md` > `
 
 ### 36.8 產品交付優先與 GPT 產品方向驗收
 
-- **產品交付優先**（c7437441352）：派工與排序以 New UI2 五頁、OneBrain 四 Lens、M1–M7、合法真資料、正式 Cloud 的實際交付為第一優先；局部阻塞不凍結其他合法 READY（讀法唯一定義見 36.13）；必要的獨立 QA、非作者驗收、真資料驗證及正式 Gate 屬交付的一部分，須及時安排，不得為趕進度省略或降級；效能、體驗等非阻斷改善依其對交付的實際影響排序；文件瘦身、一般研究、例行整理只用不影響產品關鍵路徑的剩餘容量，產品有 READY 時不得搶占；正在發生或迫近的安全、權利、隱私、金融資料正確性／完整性與正式 Gate 風險，立即依原規範處理，不因產品優先而延後；No-Fake、missing≠0、單一 Writer、兩輪熔斷、原客戶保留授權不變。
+- **產品交付優先**（c7437441352）：派工與排序以 New UI2 五頁、OneBrain 四 Lens、M1–M7、合法真資料、正式 Cloud 的實際交付為第一優先；局部阻塞不凍結其他合法 READY（讀法唯一定義見 36.13）；必要的獨立 QA、非作者驗收、真資料驗證及正式 Gate 屬交付的一部分，須及時安排，不得為趕進度省略或降級；效能、體驗等非阻斷改善依其對交付的實際影響排序；文件瘦身、一般研究、例行整理只用不影響產品關鍵路徑的剩餘容量，產品有 READY 時不得搶占（承重規格、資料契約與資料正確性問題不屬此類，依 36.6 優先序第一、二級）；正在發生或迫近的安全、權利、隱私、金融資料正確性／完整性與正式 Gate 風險，立即依原規範處理，不因產品優先而延後；No-Fake、missing≠0、單一 Writer、兩輪熔斷、原客戶保留授權不變。
 - **GPT 產品方向、承重規格及施工計畫核證**（唯一本文；分工表與更新見第 31 節／31.2；c7438873523）：唯一管理執行方法依 #1199 c7506186266 第 1–5 點；先核本功能適用的原核准基準與承重正文、必要依賴及具名計畫，再依原授權施工。AI2首責與GPT裁決／最終驗收分工依第36.13節(3)及管理公版第1–5點。GPT 對 New UI2 五頁、OneBrain 四 Lens、Real Data First、正式 Cloud 主動做產品方向驗收，並獨立核合併後固定 SHA 正文及產品證據；不代非作者 O、D、G 或原具名獨立／真值／權利／金融語意／Cloud／merge Gate，不新增逐 PR GPT 核准。可靠全文證據未失效才核差額。里程碑、重大 UI／OneBrain 差額、整合與正式交付節點，由 AI2 沿既有 QA 流程提供最小證據索引；偏差以「原規格 ID＋精確版本＋實證＋預期／實際差異」定位，重大產品偏差由 GPT 給最小糾偏、AI2 交原適任 writer；只通知重大偏差，個人喜好不得當作核准藍圖；資料、Cloud、瀏覽器未能實驗即 NV，不以程式／文件存在宣稱 PASS；CI 綠或工程 QA PASS 不代替產品符合度；重大偏差交原 writer 後須非作者差額 QA＋原 CI／Gate，GPT 再核修正結果；無差額不重讀不重驗（c7438873523）。
 - **現行正式產品目標讀法**（現行＝客戶核准 CURRENT_TARGET R7，c7479212103）：上兩條所稱「New UI2 五頁」現行目標為📊市場／🎯標的／💼持有／👤我的／🗂資料與設定；股票保全 OneBrain 四 Lens（大盤、產業前瞻、持股健檢、反方風險）與市場／持股 Delta，各投資頁頁底單一頁級分析。R7 是產品目標、**不放行任何 Gate**；階段1已依c7467912202完成當時具證據的治理範圍驗收；階段2按36.6/36.7及c7506186266逐切片核承重依賴，合法READY不等無關治理；後續整體履約仍依原證據驗收。
 
@@ -945,7 +951,7 @@ GitHub 實況 > code／tests 實際輸出 > 正式文件 > `docs/HANDOFF.md` > `
 
 - **記憶分工**（c7440766371；不建新記憶檔）：`docs/HANDOFF.md`＝現行接手點；`docs/BACKLOG.md`＝未結義務與任務；`docs/DECISIONS.md`＝正式裁示與取代鏈；`docs/PROJECT_STATE.md`＝仍有效知識；歷史證據在 `docs/archive/historical/` 分冊。checkpoint 只記角色／任務 ID、規則與契約指紋、精確版本、已驗證／未驗證、依賴／阻塞、下一步、證據索引；只在實質變更時存，同 ID／版本去重；GitHub LIVE 為事實，不因 main SHA 自變反覆開 PR；未結義務、本機未推送成果、pending、熔斷與歷史原文不得清除；規則指紋與程式 HEAD 分開記，不以同 SHA 推定不同會話已讀；SSOT 差額須回存並讀回，排程讀最新有效取代鏈，未取得最新留言不冒完成、不跳游標；換窗或接續時依既有游標核對未結 GPT／本人裁示 ID 與實際 PR／BACKLOG 承接，未匹配視未結而非完成；先恢復既有 owner 工作，不另造任務（與原 checkpoint 同一機制，不新增游標、台帳或排程）；僅局部 NV 不重試平台拒絕（#1199 c7477857810 ⑧）。
 - **PROJECT_STATE 未更新須寫原因**（DEC-175）：若該批無新增有效架構知識，PROJECT_STATE 可不更新，但須在 HANDOFF 或 PR 描述明寫「PROJECT_STATE 未更新及原因」。
-- **歷史原文不得清除的界線**（客戶 2026-11-12；DEC-172）：歷史 Decision、不可逆資料、Git 歷史**不得刪改**；「新增目錄方向已同意」≠「既有文件已准搬移」。客戶 2026-12-06 核准（c7440766371、c7448108920 轉記）：完全被取代且無依賴的舊治理文件改以可回復 Git PR 刪除；不得重寫歷史或遺失證據／有效規則／未結義務。每案正式 SSOT 留言 LIVE 總數達 2,000 則（含）時，由 AI2 透過既有巡查啟動一輪滾動瘦身（先逐字封存至 `docs/archive/historical`；有效裁示、未結義務、受保護原件及不可遷移引用依原保留條件；互引先核真實依賴，歷史證據不當現行依賴；引用遷移（已刪留言之 cNNN／issuecomment-NNN／#1199 NNN 引用，一律指 `docs/archive/historical/ISSUE_1199_COMMENTS_ARCHIVE*.jsonl` 同 id 逐字原文；現行規範依據或未結義務出處之留言，未將有效內容整合入權威檔前不刪）及非作者驗收後依 created_at／id 由舊至新分批刪除，LIVE 快照鎖定最近 500 則不動），持續至最近 500 則及必要具名保留例外；未達 2,000 且無在途批次不啟動，達門檻後不因降至 2,000 以下提前停止；已啟動之本輪持續至近 500 則（客戶 12/10，GPT c7553553115）；不新增排程（使用者 2026-12-09 授權）。
+- **歷史原文不得清除的界線**（客戶 2026-11-12；DEC-172）：歷史 Decision、不可逆資料、Git 歷史**不得刪改**；「新增目錄方向已同意」≠「既有文件已准搬移」。客戶 2026-12-06 核准（c7440766371、c7448108920 轉記）：完全被取代且無依賴的舊治理文件改以可回復 Git PR 刪除；不得重寫歷史或遺失證據／有效規則／未結義務。每案正式 SSOT 留言 LIVE 總數達 2,000 則（含）時，由 AI2 透過既有巡查啟動一輪滾動瘦身（先逐字封存至 `docs/archive/historical`；有效裁示、未結義務、受保護原件及不可遷移引用依原保留條件；互引先核真實依賴，歷史證據不當現行依賴；引用遷移（已刪留言之 cNNN／issuecomment-NNN／#1199 NNN 引用，一律指 `docs/archive/historical/ISSUE_1199_COMMENTS_ARCHIVE*.jsonl` 同 id 逐字原文；現行規範依據或未結義務出處之留言，未將有效內容整合入權威檔前不刪）及非作者驗收後依 created_at／id 由舊至新分批刪除，LIVE 快照鎖定最近 500 則不動），持續至最近 500 則及必要具名保留例外；未達 2,000 且無在途批次不啟動，達門檻後不因降至 2,000 以下提前停止；已啟動之本輪持續至近 500 則（客戶 12/10，GPT c7553553115）；不新增排程（使用者 2026-12-09 授權）。客戶 2026-12-10（#1199 c7572755395 第 5 節；DEC-243）：平台拒絕所涉刪除維持暫停，不重試、不轉用其他工具或角色、不以編輯清空代替被拒刪除；不涉刪除的結果整合、去重與引用核證續行；歷史證據按需查閱，不納入日常固定讀取。
 - **查重先於索取**（客戶 2026-12-06 核准，c7440766371、c7447869344）：詢問、派工、重驗或要求本人操作前，依問題 ID／別名、原決策／版本、既有設定／授權／交接／驗收定點查證；已答不重問、已設定不重設、已提供不重索、已驗收不無差額重驗、已完成不重派；歷史證據找不到＝AI 查證待辦／NV，不直接列為客戶待辦；優先重用既有設定、取數引擎與合法授權；歷史核准不擴至新範圍或新版本；不讀存 Secrets／個資、不代本人授權、不繞平台拒絕；既有紀錄的適用範圍、時效、撤回及版本必核；僅在實質變更、原證據不足且合法替代均不可行、已到不可替代本人操作之原 Gate 時，才一次提出精確最小差額（詳 DEC-234、c7440766371）。**適用界線（出處＝DEC-187 客戶轉交提示語＋澄清，後者非客戶逐字）**：再次請示前先搜尋既有 DEC、BACKLOG、Issue／PR 與最新 Gate；相同條件下已有有效裁示者直接引用 DEC，僅新條件使原裁示不適用、出現真正衝突或正式 Gate 缺失才可再請示；本條只限制第 4 節表與第 38 節 38.2 範圍內事項能否**重複**詢問，不新增請示情境；「有效裁示」不含 AI 推薦、研究候選、PROPOSED、已 SUPERSEDED、授權範圍僅限規則保存者，經轉錄 DEC 只依自身授權範圍適用；DG-LIC、DG-PIT、DG-COV、DG-SCOPE、I1144-WIRING-GATE、DEC-147 第 6 點不因本條放寬；CI 綠、QA 通過、head 或 base 變更不等於 Gate 解除，head 變更使舊 QA／CI 不沿用、視為新條件；不允許自行放寬高風險 Gate。（37.9 第 3 條「派工前先查既有成果」與本條同族：本條偏詢問客戶／索取，37.9 第 3 條偏派工。）
 
 ### 36.15 回報
@@ -1361,7 +1367,7 @@ AI 總管不寫死硬編碼目錄，但必須嚴格遵循 「依題目動態歸�
 **修訂既有條文的慣例**
 
 - 客戶逐字頒布原文（fence、blockquote）不改寫、不在其內畫刪除線——在逐字封存上動刀＝竄改封存本身；被收斂的舊表述改在現行讀法內標示。
-- 修訂既有條文依取代式更新（DEC-235；客戶 2026-12-07／12-08 指示全文真取代，c7499427581、c7499443484、#1199 c7500256934）：失效或重複的文字刪除，只留現行有效文字；客戶逐字原文、Decision 引文與仍有效規範不屬「失效或重複」（c7451725701）。
+- 修訂既有條文依取代式更新（DEC-235；客戶 2026-12-07／12-08 指示全文真取代，c7499427581、c7499443484、#1199 c7500256934）：失效或重複的文字刪除，只留現行有效文字；客戶逐字原文、Decision 引文與仍有效規範不屬「失效或重複」（c7451725701）。真取代的做法（客戶 2026-12-10，#1199 c7572755395 第 3 節；DEC-243）：已有正確定義保留、不新增；定義不完整則原位補足有效差額；定義變更以最新有效內容取代舊正文；重複定義只留唯一權威本文、其餘現行位置改為引用；已失效內容移出現行適用範圍並依原規則保全歷史；已驗收完成者將必要結果整合至權威位置、原待辦收口；例行進度、完成通知、ACK 不另建摘要或永久正文；未完成或未驗證者保留義務、責任人與恢復條件。**禁止**以刪除線、後方補註、新舊並存代替真正取代（適用於可編修的現行正文；受保護原件與歷史 DEC 原文不改，其失效狀態依 DEC 取代鏈與既有更正慣例標示）。受保護原件、客戶逐字裁示、有效授權、必要證據與原 Gate 不得遺失。
 
 使用者可見字串（頁面文字、說明卡等）中出現的節號（§1／§2.1／§2.3／§2.4／§4.3／§4.6／§8.x）因第 40、41 節保留舊子號為標籤而**不變**，不需改字串。
 
