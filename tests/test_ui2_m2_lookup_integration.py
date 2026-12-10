@@ -239,7 +239,7 @@ def test_query_ok_shows_all_required_fields_and_copy(world):
     end = _last_bar_day().isoformat()
     for s in ("資料正常", "0050", "130.00", f"資料日 {end}", "抓取時間未知", "使用者自述，未經系統驗證",
               "價格口徑由使用者聲明為未調整原始價，系統未驗證。", "除權息日前後指標可能失真。", "日K非即時",         # R23.97：口徑句改由研究證據逐字提供（兩句）
-              "🤖 研究解釋：尚未啟用 ⬜", "MA20", "MA240", "乖離20", "量比5", "支撐", "壓力"):
+              "MA20", "MA240", "乖離20", "量比5", "支撐", "壓力"):
         assert s in t, s
     assert "價格為原始未調整價（未還原除權息）" not in h
     assert [c.op for c in world.calls][:1] == [OP_LIST] and OP_QUERY in [c.op for c in world.calls]
@@ -1087,3 +1087,49 @@ def test_t4a_non_list_get_all_never_reaches_l3_in_the_app(world, ret):
     assert world.calls == [] and LLR.TEXT_LOCAL_UNAVAILABLE in md(at)
     assert not [w for w in at.selectbox if w.key == "ui2_local_file"]
     assert_no_reason_codes(at)
+
+
+# ── Q20（GPT c7579908438；R7 §2）：頁底單一 OneBrain 槽是唯一的 🤖 位置，結果卡內不重複 ─────────────────
+def _robot_count(at: AppTest) -> int:
+    return md(at).count("🤖")
+
+
+def test_q20_exactly_one_robot_slot_in_every_lookup_state(world):
+    """初始（未查詢）／成功／缺值（收盤 0）／讀取失敗，全部恰一個 🤖（頁底 OneBrain 槽）；結果卡內無「研究解釋」占位。"""
+    put(world)
+    at0 = app()
+    base = _robot_count(at0)
+    assert base == 1, base                                                        # 基準：未查詢態＝單一頁底槽
+
+    ok = submit(app())
+    assert "🤖 研究解釋" not in md(ok) and "研究解釋" not in result_html(ok) and _robot_count(ok) == 1
+
+    put(world, data=_csv(close_last="0"))                                          # 缺值態（parse_failed；有結果卡但無資料）
+    miss = submit(app())
+    assert 'data-ll-has-data="0"' in result_html(miss) and "研究解釋" not in result_html(miss) and _robot_count(miss) == 1
+
+
+def test_q20_robot_slot_is_single_when_l3_fails(world):
+    put(world)
+    at = app()
+    real = svc.run_local_lookup_with_research_evidence
+
+    def flaky(request, **kw):
+        if request.op == OP_QUERY:
+            raise RuntimeError("boom")
+        return real(request, **kw)
+
+    world.monkeypatch.setattr(svc, "run_local_lookup_with_research_evidence", flaky)
+    at = submit(at)
+    assert "讀取失敗" in md(at) and "研究解釋" not in md(at) and _robot_count(at) == 1
+
+
+def test_q20_negative_control_a_reintroduced_card_placeholder_turns_the_guard_red(world, monkeypatch):
+    """負控：把 html.py 的結果卡改回多畫一個 🤖 占位 → 上面的單槽斷言必紅（證明守衛有牙）。"""
+    import src.ui2.views.target as TG
+    real = TG.local_lookup_result_html
+    monkeypatch.setattr(TG, "local_lookup_result_html",
+                        lambda vm: real(vm)[:-6] + '<div class="ui2-ll__research" data-ll-field="research">🤖 研究解釋：尚未啟用 ⬜</div></div>')
+    put(world)
+    ok = submit(app())
+    assert _robot_count(ok) == 2

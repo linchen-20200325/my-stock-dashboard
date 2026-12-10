@@ -313,7 +313,7 @@ class TestSnapshotOrder:
     """DL-f1-s12：央行 → FRED → IMF → 代理（純排序；代理最後、只顯示不計分）。"""
 
     def _run(self, monkeypatch, *, cbc, fred_ok, imf_ok, proxy=(3.65, 0.91)):
-        import src.data.macro as DM
+        import src.data.macro.tw_macro as DM   # 持有者子模組（勿 patch PEP 562 barrel）
         import src.data.macro.macro_snapshot as S
         import src.data.proxy.proxy_helper as P   # 不可 patch package（PEP 562 轉發地雷）
         order: list = []
@@ -321,7 +321,7 @@ class TestSnapshotOrder:
         def _cbc(include_proxy=True):
             order.append(("cbc", include_proxy))
             return cbc
-        monkeypatch.setattr(DM, "fetch_cbc_m1b_m2", _cbc, raising=False)
+        monkeypatch.setattr(DM, "fetch_cbc_m1b_m2", _cbc)
 
         def _fu(url, params=None, **k):
             if "stlouisfed" in url:
@@ -336,7 +336,7 @@ class TestSnapshotOrder:
         def _px():
             order.append("proxy")
             return proxy
-        monkeypatch.setattr(DM, "fetch_twii_m1b_m2_proxy", _px, raising=False)
+        monkeypatch.setattr(DM, "fetch_twii_m1b_m2_proxy", _px)
         return S.fetch_m1b_m2_block.__wrapped__("k"), order
 
     def test_cbc_hit_carries_data_month(self, monkeypatch):

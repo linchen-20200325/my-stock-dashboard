@@ -13,6 +13,7 @@ tw_stock_data_fetcher.py — 台股財報抓取模組（Proxy-aware）
 
 from __future__ import annotations
 
+import io
 import random
 import re
 import time
@@ -376,7 +377,7 @@ def fetch_mops_financials(
     if resp is None or resp.status_code != 200:
         return pd.DataFrame()
     try:
-        tables = pd.read_html(resp.text, flavor="lxml")
+        tables = pd.read_html(io.StringIO(resp.text), flavor="lxml")   # pandas 3：字串字面 HTML 當路徑
         if not tables:
             return pd.DataFrame()
         df = tables[0]

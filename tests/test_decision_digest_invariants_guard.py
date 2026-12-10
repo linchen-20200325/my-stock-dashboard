@@ -278,6 +278,7 @@ TARGET_MODULES = frozenset({
     "src.services.decision_digest_summary",
     "src.services.decision_digest_continuation",
     "src.services.decision_digest_evidence_sidecar",
+    "src.services.decision_digest_station_stamp",   # AB1B 候選 B：L3 純函式、零 production caller
     "shared.decision_digest_coverage",
     "shared.decision_digest_grounding",
     "shared.decision_digest_validator",
@@ -309,6 +310,7 @@ FAMILY_FILES = frozenset({
     "src/services/decision_digest_summary.py",
     "src/services/decision_digest_continuation.py",     # Q12 截斷追溯＋接續游標（純函式、零 production caller）
     "src/services/decision_digest_evidence_sidecar.py",  # Q12 G-1 證據限制側車（CANDIDATE；純函式、零 production caller）
+    "src/services/decision_digest_station_stamp.py",   # AB1B 候選 B（AI2 裁 D，循 #1648 先例；Q7 c7574516879／Q12）
 })
 
 

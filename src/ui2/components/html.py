@@ -754,7 +754,6 @@ LOCAL_LOOKUP_RESULT_CSS = (
     ".ui2-ll__v{flex:0 0 auto;white-space:nowrap;text-align:right;margin-left:auto}"
     ".ui2-ll__cell--missing .ui2-ll__v{opacity:.75;flex:0 1 auto;white-space:normal;overflow-wrap:break-word}"
     ".ui2-ll__note{font-size:.75rem;opacity:.8;line-height:1.5;overflow-wrap:anywhere}"
-    ".ui2-ll__research{font-size:.85rem;opacity:.85;margin-top:8px}"
     "@media (min-width:769px){.ui2-ll__cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 24px}}"
 )
 
@@ -797,9 +796,10 @@ def local_lookup_result_html(vm: LocalLookupResultVM) -> str:
     """即時查一檔結果區（純呈現；單行 HTML、動態字串一律 escape、無 expander／無互動元件）。
 
     狀態列沿用 `quote_view` 六態 chip 與說明（FETCH_FAILED 才紅；NOT_LOADED／SELECTION_INVALID 灰；MISSING／STALE 警示）。
-    `vm.has_data=False` → 只畫狀態列＋研究解釋固定字樣（⛔ 把「尚未查詢」畫成一排缺值）。
+    `vm.has_data=False` → 只畫狀態列（⛔ 把「尚未查詢」畫成一排缺值）。
     缺值格＝`⬜ 資料未備`（`data-ll-missing="1"`），真 0 照實顯示（`data-ll-missing="0"`）。⛔ 日K圖、⛔ 加入觀察（既有 html 沿用）。
-    `vm.research_evidence` 非 None（U1）時，在欄位區之後、「研究解釋」固定字樣之前多一個「研究證據」區（`_ll_evidence_html`）；為 None 時輸出與加入前逐位元相同。
+    `vm.research_evidence` 非 None（U1）時，在欄位區之後多一個「研究證據」區（`_ll_evidence_html`）；為 None 時輸出與加入前逐位元相同。
+    ⛔ 結果卡內不畫任何 🤖／「研究解釋」占位（R7 §2、GPT c7579908438 Q20）：頁底單一 OneBrain 槽是唯一的 🤖 位置；無資料／成功／失敗三態皆同。
     """
     sym = f'<strong class="ui2-ll__symbol">{escape(vm.symbol)}</strong> ' if vm.symbol else ""
     notice = f'<span class="ui2-row__detail">{escape(vm.notice_text)}</span>' if vm.notice_text else ""
@@ -822,6 +822,5 @@ def local_lookup_result_html(vm: LocalLookupResultVM) -> str:
                  f'<div class="ui2-ll__block ui2-ll__notes" data-ll-block="notes">{notes}</div></div>')
         cols = f'<div class="ui2-ll__cols">{left}{right}</div>'
     evid = _ll_evidence_html(vm.research_evidence) if vm.research_evidence is not None else ""
-    research = f'<div class="ui2-ll__research" data-ll-field="research">{escape(vm.research_text)}</div>'
     return (f'<div class="ui2-ll" data-ui2-l1="local_lookup_result" data-ui2-lookup-state="{escape(vm.state.value)}" '
-            f'data-ll-has-data="{1 if vm.has_data else 0}">{status}{cols}{evid}{research}</div>')
+            f'data-ll-has-data="{1 if vm.has_data else 0}">{status}{cols}{evid}</div>')
