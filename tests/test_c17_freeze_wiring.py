@@ -178,3 +178,14 @@ def test_flag_on_manifest_season_outside_blocks_freeze_exit1(env, monkeypatch):
     calls, L = env
     monkeypatch.setattr(L, "load_fundamentals_snapshot", lambda: (None, None, {"roc_year": 116, "season": 1, "prev_roc_year": 115}))
     assert M.main(["--top-n", "3", "--c17-quarantine"]) == 1 and calls["freeze"] == []
+
+
+def test_requested_n_is_actual_cut_size_when_pool_shorter_than_top_n(env, monkeypatch, capsys):
+    """D1 NIT-1：候選池只有 2 檔、--top-n 20 → requested_n 取實際截取數 2（缺口非隔離所致，不得誤報成排除）。"""
+    calls, _ = env
+    import src.services.fundamental_screener_service as S
+    monkeypatch.setattr(S, "get_ranked_picks", lambda *a, **k: (pd.DataFrame({"代碼": ["2330", "1599"], "名稱": ["a", "b"]}), ""))
+    assert M.main(["--top-n", "20", "--c17-quarantine"]) == 0
+    out = capsys.readouterr().out
+    assert "requested_n=2 actual_n=1 excluded=1" in out and "requested_n=20" not in out
+    assert calls["freeze"][0][0] == ["2330"]

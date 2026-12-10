@@ -162,7 +162,7 @@ def main(argv=None) -> int:
         try:
             from src.data.stock.fundamentals_snapshot_loader import load_fundamentals_snapshot
             _meta = load_fundamentals_snapshot()[2]   # st.cache_data（TTL 1 日）：與 get_ranked_picks 內部同一份快取，第二次為 cache hit、無額外 IO
-            _codes, _qnote, _qok = _apply_c17_quarantine(_codes, _meta, requested_n=int(args.top_n))
+            _codes, _qnote, _qok = _apply_c17_quarantine(_codes, _meta, requested_n=len(_codes))   # 截取後、隔離前的實際候選數（池短於 top_n 時不失真）
         except Exception as _e:  # noqa: BLE001 — manifest／meta／候選形狀任一失敗：寧可不凍結，不得放行未隔離候選
             print(f"[ft_freeze] ❌ C17 隔離無法套用，本次不凍結：{type(_e).__name__}: {scrub_secrets(str(_e))}")
             return 1
