@@ -649,7 +649,11 @@ def _no_ai_survival(fd: dict) -> dict:
     #    原式「N/A 不計入失敗」在「一項都沒算出來」時會退化成
     #    **零筆資料開一張 100-100-10 及格證**，而它會進 `pass_items` 計 2 分。
     #    N/A 不計入失敗的前提是「至少有一項真的算出來了」。
-    if a_st == b_st == c_st == "N/A":
+    if a_st == b_st == c_st == "N/A" or _basis_gap:
+        # D1 退修（#1647）：口徑未證時 A／C 未評估；若只讓 B（5 年實際）單獨判 Pass/Fail，
+        #   原本會拖低評級的 A／C Fail 被吃掉、B 的 Pass 反把評級抬高（13/60 組升級，含 B+→A+、F→C）
+        #   ＝缺項抬升評級。100-100-10 是三項合一的規則 → 任一關鍵項未評估即整條不判（B 的 5 年
+        #   數值仍顯示於 Cash_Flow_Adequacy 供參考，但不計入 Pass/Fail）。
         rule_st = "N/A"
     else:
         rule_st = "Pass" if (a_st in ("Pass", "N/A") and b_st in ("Pass", "N/A") and c_st in ("Pass", "N/A")) else "Fail"
@@ -674,11 +678,13 @@ def _no_ai_survival(fd: dict) -> dict:
                                         else NA_NO_PPE)),
             "Status": rule_st,
             "Insight": (
-                "原始數據直接計算（B項5年實際）" if _b5_status == "ok"
+                "未評估（現金流期間口徑〔YTD／單季〕尚未證實；B項5年實際僅供參考，不單獨判定）"
+                if (_basis_gap and _b5_status == "ok")
+                else "原始數據直接計算（B項5年實際）" if _b5_status == "ok"
                 else "原始數據直接計算（B項5年資料未取得）" if _b5_status == "error"
                 # 現金流量表沒回來時說「單季估算」是**對使用者謊報有算過**。
                 else "未評估（現金流量表這一輪沒有回來）" if _cf_gap
-                else "未評估（現金流期間口徑〔YTD／單季〕尚未證實）" if (_basis_gap and a_st == c_st == "N/A")
+                else "未評估（現金流期間口徑〔YTD／單季〕尚未證實）" if _basis_gap
                 else "原始數據直接計算（B項單季估算）"
             ),
         },

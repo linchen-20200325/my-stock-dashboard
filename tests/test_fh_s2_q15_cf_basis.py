@@ -39,12 +39,13 @@ def test_ocf_present_but_basis_unproven_all_three_unevaluated_never_pass_fail(un
     assert "口徑" in r["Insight"]
 
 
-def test_five_year_actual_path_is_kept(unproven):
-    r = _rule(b_item_5y={"status": "ok", "ratio": 150.0, "label": "150.0%（5年實際）"})
-    assert r["Cash_Flow_Adequacy"] == "150.0%（5年實際）" and r["Status"] == "Pass"
-    assert r["Cash_Flow_Ratio"] == F.NA_CF_BASIS_UNPROVEN
-    r = _rule(b_item_5y={"status": "ok", "ratio": 50.0, "label": "50.0%（5年實際）"})
-    assert r["Status"] == "Fail"
+def test_five_year_actual_is_shown_for_reference_but_never_judges_alone(unproven):
+    """D1 退修：口徑未證時 B（5 年實際）數值仍顯示，但 100-100-10 整條不判（避免 A／C Fail 被吃掉而 B Pass 抬分）。"""
+    for ratio, label in ((150.0, "150.0%（5年實際）"), (50.0, "50.0%（5年實際）")):
+        r = _rule(b_item_5y={"status": "ok", "ratio": ratio, "label": label})
+        assert r["Cash_Flow_Adequacy"] == label
+        assert r["Cash_Flow_Ratio"] == F.NA_CF_BASIS_UNPROVEN
+        assert r["Status"] == "N/A" and "口徑" in r["Insight"] and "僅供參考" in r["Insight"]
 
 
 def test_cf_gap_keeps_its_own_literal_not_basis_literal(unproven):
@@ -73,11 +74,11 @@ def test_unproven_basis_without_5y_marks_survival_data_gap_and_overall_na(unprov
     assert v["evaluated_n"] < v["required_n"]
 
 
-def test_unproven_basis_with_5y_actual_has_no_gap_and_still_rated(unproven):
+def test_unproven_basis_with_5y_actual_still_marks_gap_and_overall_na(unproven):
     fd = {**BASE, "b_item_5y": {"status": "ok", "ratio": 150.0, "label": "150.0%（5年實際）"}}
     sv = F.analyze_financial_health("", "9", fd)["survival_module"]
-    assert "Data_Gap" not in sv
-    assert F.no_ai_overall_verdict(fd, F.analyze_financial_health("", "9", fd))["grade"] != "N/A"
+    assert sv["Data_Gap"]["missing"] == F.GAP_CASH_FLOW
+    assert F.no_ai_overall_verdict(fd, F.analyze_financial_health("", "9", fd))["grade"] == "N/A"
 
 
 def test_unproven_basis_never_swaps_via_assess_stock(unproven):
@@ -133,6 +134,17 @@ def test_live_consumer_line_assess_stock_positive_negative_control(flag, expect_
     assert (v["grade"] == "N/A") is expect_na
     assert (sa.swap_level == "⚪") is expect_na
     assert "換出" not in sa.swap_action
+    if expect_na:   # D1 NIT：文案與 N/A 揭露一致，不再說「資料不足」
+        assert "口徑未證實" in sa.swap_action and "資料不足" not in sa.swap_action
+    else:
+        assert "口徑未證實" not in sa.swap_action
+
+
+def test_plain_unrated_na_keeps_original_line_wording():
+    from src.compute.etf import dividend_station as D
+    sa = D.assess_stock(ticker="2330", name="x", asset_class="stock", mj_grade="N/A", mj_score_pct=None,
+                        mj_headline="⬜ 只拿到一半的財報，本輪不評等", mj_fail_items=[], kd={"label": "KD"}, trend=None)
+    assert "財報資料不足" in sa.swap_action
 
 
 # ── Q17（GPT c7579101837）：N/A 不升級；旗標不接正式 caller ──────────────────────────
@@ -148,6 +160,32 @@ def test_unproven_basis_never_upgrades_any_grade(o, monkeypatch):
     monkeypatch.setattr(F, "FH_CF_PERIOD_BASIS_PROVEN", False)
     new = F.no_ai_overall_verdict(fd, F.analyze_financial_health("", "9", fd))["grade"]
     assert new == "N/A" or (cur in _RANK and _RANK[new] <= _RANK[cur]), (cur, new)
+
+
+_B5 = {
+    "none": None,
+    "ok150": {"status": "ok", "ratio": 150.0, "label": "150.0%（5年實際）"},
+    "ok50": {"status": "ok", "ratio": 50.0, "label": "50.0%（5年實際）"},
+    "insufficient": {"status": "insufficient_data", "label": "上市未滿5年"},
+    "error": {"status": "error"},
+}
+_OCF = {"base": BASE["OCF(千)"], "high": 3_000_000, "low": 10_000, "neg": -5_000_000}
+_BASES = {"base": {}, "weak": {"負債比率(%)": 80, "毛利率(%)": 5, "流動資產(千)": 900_000},
+          "loss": {"稅後淨利(千)": -100_000}, "fin": {"is_finance": True}}
+
+
+@pytest.mark.parametrize("b5", sorted(_B5))
+@pytest.mark.parametrize("ocf", sorted(_OCF))
+@pytest.mark.parametrize("bs", sorted(_BASES))
+def test_d1_matrix_unproven_basis_never_upgrades_with_or_without_5y(b5, ocf, bs, monkeypatch):
+    """D1 退修 60 組（5 年證據 × OCF × 基底）：旗標 False 的評級必為 N/A 或不高於旗標 True 的評級。"""
+    fd = {**BASE, **_BASES[bs], "OCF(千)": _OCF[ocf]}
+    if _B5[b5] is not None:
+        fd["b_item_5y"] = _B5[b5]
+    cur = F.no_ai_overall_verdict(fd, F.analyze_financial_health("", "9", fd))["grade"]
+    monkeypatch.setattr(F, "FH_CF_PERIOD_BASIS_PROVEN", False)
+    new = F.no_ai_overall_verdict(fd, F.analyze_financial_health("", "9", fd))["grade"]
+    assert new == "N/A" or (cur in _RANK and new in _RANK and _RANK[new] <= _RANK[cur]), (b5, ocf, bs, cur, new)
 
 
 def test_flag_and_literal_are_not_referenced_by_any_non_test_caller():

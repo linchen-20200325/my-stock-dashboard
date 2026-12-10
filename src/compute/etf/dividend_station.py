@@ -867,7 +867,11 @@ def assess_stock(*, ticker: str, name: str, asset_class: str,
     # 財報體檢「本輪不評等」（grade="N/A"，引擎 P0／P0-B gate 的合法輸出）＝沒有等級，**不是**契約漂移：
     # 視同 None → 走 no_input「財報資料不足」，且 mj_grade／mj_score_pct 一併歸 None，下游顯示（「資料不足」）一致。
     # 只認精確字面；真正不在分級表的髒值（例："Z"）仍走下方 contract_drift。
+    _basis_unrated = False
     if isinstance(mj_grade, str) and mj_grade.strip() == T.STOCK_HEALTH_GRADE_UNRATED:
+        # #1647 D1 NIT：現金流期間口徑未證（引擎旗標 False 才會出現）→ 動作文案不可說「資料不足」
+        #   （財報其實是齊的），改與 N/A 揭露一致；只認引擎該 N/A 標題的固定片語，預設路徑文案不變。
+        _basis_unrated = "口徑未證實" in str(mj_headline or "")
         mj_grade, mj_score_pct = None, None
 
     _miss = ""
@@ -881,7 +885,8 @@ def assess_stock(*, ticker: str, name: str, asset_class: str,
         level = "⚪"
         if mj_grade is None or not str(mj_grade).strip():
             _miss = SS.MISS_NO_INPUT
-            action = f"⚪ 財報資料不足,僅供 KD 參考：{kd_label}"
+            action = (f"⚪ 財報本輪不評等（現金流期間口徑未證實）,僅供 KD 參考：{kd_label}"
+                      if _basis_unrated else f"⚪ 財報資料不足,僅供 KD 參考：{kd_label}")
         else:
             _miss = SS.MISS_CONTRACT_DRIFT
             action = (f"⚪ 財報評等「{mj_grade}」不在已知分級內（上游契約漂移,請回報）,"
