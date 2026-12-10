@@ -121,6 +121,34 @@ def test_bad_page_size_rejected(size):
         C.next_omitted(t, d, t.cursor, size)
 
 
+def test_cursor_index_below_shown_is_rejected_pinned_boundary():
+    """游標序位 < shown（已在 Digest 上顯示的項）→ 拒收（語意：游標只指向被截部分）。"""
+    plan, d = _pair()
+    t = C.build_truncation_trace(plan, d)
+    for idx in (0, t.shown - 1):
+        with pytest.raises(ValueError):
+            C.next_omitted(t, d, f"{t.digest_id[:16]}:{idx}", 2)
+    batch, _ = C.next_omitted(t, d, f"{t.digest_id[:16]}:{t.shown}", 2)  # 邊界 idx==shown 合法
+    assert batch and batch[0].index == t.shown
+
+
+def test_prefix_only_match_is_not_enough_binding():
+    """負控：cursor 前綴相符、但 trace 的完整 digest_id 與 digest 不符 → 拒收。"""
+    plan, d = _pair()
+    t = C.build_truncation_trace(plan, d)
+    forged = dataclasses.replace(t, digest_id=t.digest_id[:16] + "0" * (len(t.digest_id) - 16))
+    with pytest.raises(ValueError):
+        C.next_omitted(forged, d, f"{forged.digest_id[:16]}:{t.shown}", 2)
+
+
+def test_digest_identity_is_independent_of_dict_key_order(monkeypatch):
+    plan, d = _pair()
+    base = C.digest_identity(d)
+    orig = type(d).to_dict
+    monkeypatch.setattr(type(d), "to_dict", lambda self: dict(reversed(list(orig(self).items()))), raising=False)
+    assert C.digest_identity(d) == base
+
+
 def test_cursor_from_old_digest_rejected_after_change():
     plan, d = _pair()
     t = C.build_truncation_trace(plan, d)
@@ -186,7 +214,16 @@ def test_module_is_pure():
             mods |= {a.name.split(".")[0] for a in n.names}
         elif isinstance(n, ast.ImportFrom) and n.level == 0:
             mods.add((n.module or "").split(".")[0])
-    assert mods <= {"__future__", "hashlib", "json", "dataclasses", "typing", "shared", "src"}
+    # 模組級（完整 dotted 名）允許名單：注入 `from src.data…`／`src.ui…` 須紅（無 I/O、無 UI）
+    full = set()
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Import):
+            full |= {a.name for a in n.names}
+        elif isinstance(n, ast.ImportFrom) and n.level == 0:
+            full.add(n.module or "")
+    assert full <= {"__future__", "hashlib", "json", "dataclasses", "typing",
+                    "shared.decision_digest", "src.services.decision_digest_builder"}, full
+    assert not any(m.startswith(("src.data", "src.ui")) for m in full)
     attrs = {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute)}
     names = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)}
     assert not ({"now", "utcnow", "today", "sleep", "session_state"} & attrs)

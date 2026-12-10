@@ -276,6 +276,7 @@ TARGET_MODULES = frozenset({
     "src.services.decision_digest_builder",
     "src.services.decision_digest_assembly",
     "src.services.decision_digest_summary",
+    "src.services.decision_digest_continuation",
     "shared.decision_digest_coverage",
     "shared.decision_digest_grounding",
     "shared.decision_digest_validator",
