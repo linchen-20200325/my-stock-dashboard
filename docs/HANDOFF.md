@@ -1,6 +1,6 @@
 # HANDOFF — 現行交接（my-stock-dashboard）
 
-> 只寫現行接手點。啟動入口與讀序：`PROJECT_RULES.md` 第 36 節。未結義務：`docs/BACKLOG.md`。裁示與取代鏈：`docs/DECISIONS.md`（#1199 為原始留言）。仍有效的產品與架構知識：`docs/PROJECT_STATE.md`。本檔不是 QA PASS，不授權 Ready／merge／deploy，不解除任何 Gate。main、規則指紋、PR 狀態一律 LIVE 重查（`gh api`）。
+> 只寫現行接手點。啟動入口與讀序：`PROJECT_RULES.md` 第 36 節；股票 Cloud 應用入口見 `docs/PROJECT_STATE.md`（app_ui2.py）。未結義務：`docs/BACKLOG.md`。裁示與取代鏈：`docs/DECISIONS.md`（#1199 為原始留言）。仍有效的產品與架構知識：`docs/PROJECT_STATE.md`。本檔不是 QA PASS，不授權 Ready／merge／deploy，不解除任何 Gate。main、規則指紋、PR 狀態一律 LIVE 重查（`gh api`）。
 
 ## Resume Checkpoint（`PROJECT_RULES.md` 20.2 的 15 欄；撰寫時間見第 15 欄）
 
