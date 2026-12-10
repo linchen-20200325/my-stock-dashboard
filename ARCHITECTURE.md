@@ -57,6 +57,8 @@ FinMind 與 TWSE BFI82U 的 URL 一律由 `src/config/config.py` 的 `FINMIND_AP
 
 ### 0.5 分層違憲清單
 
+> New UI2（`src/ui2`、`src/services/ui2`、`shared/ui2_contract`、`app_ui2.py`）之分層歸屬與硬規則依 `PROJECT_RULES.md` 第 41 節 41·8.2（UI 層列），本節不重述。
+
 不在本檔重抄。現行待修違憲與例外的逐字 ID 與狀態，見 `PROJECT_RULES.md` 41·8.2.A.2（待修）與 41·8.2.A.1（例外）；機械化守衛為 `tests/test_c3_layering_guard.py`。
 
 ### 0.6 系統風險上限（`risk_cap.v2`）現況（AUD-C23；依碼補記，不新增語意）
@@ -88,7 +90,7 @@ FinMind 與 TWSE BFI82U 的 URL 一律由 `src/config/config.py` 的 `FINMIND_AP
 | `_ui_kit.py` | 共用渲染層：`grid()`（欄數上限）、`single_submit_form()`（一個 form、一組 `st.radio`、一顆 submit）、`render_card`／`render_cards`／`render_note`／`section_header`、`assert_signal_text_clean()`。不定義狀態、不取數、不判燈、不建快取 |
 | `page_today.py`／`page_find.py`／`page_inspect.py`／`page_hold.py`／`page_why.py` | 五頁（今天／找標的／查一檔／我的持股／憑什麼），規格見 `SPEC.md` §16／§17／§18／§19／§20。`page_hold` 對使用者持股帳本一律唯讀，由 `tests/test_p04_hold_view.py::TestReadOnly` 釘死；`page_why` 為三葉頁（教學／資料體檢／AI 問答） |
 | `page_market.py`、`page_target.py`、`page_me.py` | 後續新增的大盤、標的、我的頁 |
-| `shell_nav.py`、`shell_nav4.py` | 導覽殼（`shell_nav4` 為預設的固定四頁主導覽） |
+| `shell_nav.py`、`shell_nav4.py` | 導覽殼（`shell_nav4` 為 Legacy New UI 的固定四頁主導覽；New UI2 五頁導覽現行＝R7 §2） |
 | `risk_cap_gate.py`、`_market_blocks.py`、`_target_blocks.py` | 頁內共用區塊與閘門 |
 
 **掛載方式**：`app.py`（L6）向下呼叫 views（L5），合規。各頁一律是函式內的 late import（`_ia_view_*` wrapper，例如 `from src.ui.views.page_today import render_page_today`），只有被選到的那一頁才會 import；呼叫走既有的 `_render_tab_isolated()` 隔離器，import 或 render 失敗不會白屏全站。預設為新版固定四頁主導覽（`_nav4_legacy` 為真時走舊的 `page_find`，否則 `page_target`），並保留 7 個舊頁籤（`st.tabs`：市場環境／選股／ETF／工具箱／我的持股戰情室／組合管理／AI 問答）。

@@ -183,7 +183,7 @@
 │   Scenario ⬜ 尚未核准           │
 │ 籌碼（近 20 日＋爆量）           │
 │ 產業 ⬜ ／ 風險 ⬜ 個股風險指標尚未提供│
-│ 🤖 研究解釋 ⬜ 尚未提供（頁底）  │   R7 §2 頁底單一 OneBrain 槽；Stage G；⛔「買進 30%」類
+│（結果卡不含 AI 研究解釋；併頁底單一 OneBrain 槽）│   R7 §2；GPT c7579908438 Q20；Stage G；無真 caller；⛔「買進 30%」類
 │ [加入觀察（尚未提供）] disabled  │   Fz §3.3；⛔ 臨時寫入邏輯
 └──────────────────────────────┘
 ```
@@ -204,7 +204,7 @@
 │ └─────────────────────────────────────┘└─────────────────────────────────┘│
 └─────────────────────────────────────────────────────────────────────┘
   查一檔模式：Header → 6 維（6 格一列）→ Primary Price Chart（左 2/3）＋估值摘要（右 1/3）
-  ↓ 精簡卡序：基本面 → 估值（§10）→ 籌碼 → 產業 → 風險 → 🤖 研究解釋 → 加入觀察（disabled）
+  ↓ 精簡卡序：基本面 → 估值（§10）→ 籌碼 → 產業 → 風險 → 加入觀察（disabled）（AI 研究解釋併頁底單一 OneBrain 槽，R7 §2／Q20）
 ```
 
 - **W-3**：搜尋框兩模式都外露、送出即切換並收合精選（Fz §3.1-2 AI 總管暫定）。**W-4**：市場 context 一行（位階＋Risk Cap）放在標的頁第一屏（AI 總管暫定；理由：客戶 §38 Risk Cap blocked 時任何頁不得出現 unrestricted Add，標的頁須看得到封鎖狀態）。
@@ -327,6 +327,8 @@
 - **W-7**：Audit 入口（Digest Viewer、Rule Registry 唯讀）放我的頁第一屏下方，預設收合（DEC-130 (b)）；Data Freshness／System Information 已移至資料與設定頁。**W-8**：Digest Viewer L1 範例句型 `VIX 32.4　<rule id 或空>　→ 高波動狀態`；**無 Registry id 者不顯示 id 欄**（`R-VIX-02` 類 id 不存在，⛔ 編造；Fz §12.2）。
 
 ### §5.3 🗂 資料與設定（線框待補）
+
+> 現行待認定。相關線框指標：P6 `NEWUI2_P6_DATA_HEALTH_TEXT_WIREFRAME_2026-11-04.md`、`NEWUI2_DATA_FRESHNESS_OVERVIEW_TEXT_WIREFRAME_2026-11-12.md`、`NEWUI2_DATA_FRESHNESS_FIRST_SCREEN_DESIGN_2026-11-18.md`（現行性待認定，以 R7 §2 為準）。
 
 - 頁面內容與首屏責任依 R7 §2（唯一全站四軸、首屏摘要及覆蓋範圍→完整逐項可篩選清單→進階診斷預設收合）、Top-Five Gate §2（DEC-177：新鮮度總覽 A 首屏＋B 展開明細）與 §7（連線診斷）。**本檔未畫此頁線框；新版型須先出文字線框送既有 Gate，不得假稱已核准。**
 - 通知偏好、外觀偏好（R7 §2；現皆 `⬜ 尚未提供`）、Data Freshness、System Information、資料健康度 Level 1／2／3 的內容歸屬此頁（原列在 👤 我的 Audit 區者已移出）。
