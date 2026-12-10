@@ -230,6 +230,7 @@
 | 反方風險 | （P1 未逐項列）；同 M04（risk_cap，唯一 producer） | 整域 | 只 risk_cap 有 producer（P1 轉錄） | NV（risk_cap `snapshot_ts` 為 B1 轉錄，PIT 未證） | 自產，NV（沿 M03／M04） | R（整域；候選） |
 
 > M04 雙域引用（市場、反方風險）＝同一盤點號，非兩個證據。
+> **R／O／E 分級僅表證據角色，≠資料權利已核；權利依 DG-LIC／G 權利條款另判**（權利欄仍以逐字取自 §1／§2 者為準）。
 > **R／O／E 欄來源（AI2 轉 P1 唯讀候選，基準 main 70a36a92）**：A＝有碼證；B＝規則推導、僅候選，**不得寫成 R／O／E 定論**，契約標「候選／B 級待證」；M02 之 BIAS240＝O（A 級；`shared/risk_cap_policy.py:71` OPTIONAL_INPUTS `BIAS240_pct`）單列，其餘 M02 衍生欄上游為 M01；M29–M33 不補；M08 無定義無序列＝缺口列、不縮母集；M06 是否入 Risk Cap 計分＝NV。M08／M11 與 M31／T26 同序列判定見 §3.7。
 > **缺 producer 八項原始證據（B1 實讀 origin/main 0c757fb；皆為 UI 端「尚未提供／未定義」佔位）**：M05 `src/services/ui2/real_canonical.py:623`（`_not_provided("vix",…)` 無取數；IA v2 有 producer＝`src/data/macro/macro_snapshot.py:171` fetch_vix_block，故缺口僅限 NewUI2）；M08 `real_canonical.py:625`（利差尚無正式定義，10Y-2Y／10Y-3M／M1B-M2 擇一）；T18 `src/ui/views/_target_blocks.py:100`（MATRIX_COLS）、`:118`（ZONE1_MISSING_DIMS「尚未建置」）；T23 `real_canonical.py:697`（lk_f1）、`:699`（lk_f2 EPS basis／PE 口徑）；T24 `_target_blocks.py:169-170`（RISK_BLOCK／RISK_PLACEHOLDER）；T25 `real_canonical.py:652-655`（dim_trend／dim_industry not_evaluated）；T26 `real_canonical.py:678`、`:701`、`_target_blocks.py:86`（AI_PLACEHOLDER）；T27 `real_canonical.py:664`（本頁不產生持股動作；持有需 Sheet）。「無 producer」之全域證明（src 內無任何呼叫端）B1 未逐項 grep＝NV，僅 M31／T26 檔頭自述 0 production caller（`market_lens.py`）。完整 file:line 日期語意盤點（A 市場／B 公司／C 總經）在 P1 的 #1665 批，可引用。
 > **未歸域（P1 未列，本檔不補）**：M23、M26、M28–M33、T02–T05、T07–T09、T16、T21、T28。
