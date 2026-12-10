@@ -102,7 +102,7 @@ def _isolate(monkeypatch, tmp_path, *, tw_raw, now_iso, tl=None):
     monkeypatch.setattr(S, '_now_tw', lambda: datetime.fromisoformat(now_iso))
     monkeypatch.setattr(MA, 'compute_and_apply_market_assessment', lambda **k: None)
     monkeypatch.setattr(JQ, 'compute_and_store_jingqi', lambda *a, **k: None)
-    monkeypatch.setattr(CM, 'calc_traffic_light', lambda *a, **k: (tl or _tl()))
+    monkeypatch.setattr("src.compute.macro.macro_helpers.calc_traffic_light", lambda *a, **k: (tl or _tl()))
     monkeypatch.setattr(store, 'MACRO_FWD_TEST_PATH', tmp_path / 'signals.parquet')
     monkeypatch.delenv('GITHUB_OUTPUT', raising=False)
     return S, store

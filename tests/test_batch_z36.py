@@ -241,7 +241,7 @@ def _ma(inst, mp, *, backup=None, ms=MS):
     ss: dict = {}
     mp.setattr(MAA, 'st', types.SimpleNamespace(session_state=ss))
     mp.setattr(ms, 'fetch_market_data', _spy)
-    mp.setattr('src.services.get_market_assessment', ms.get_market_assessment)
+    mp.setattr('src.services.market_strategy.get_market_assessment', ms.get_market_assessment)
     import pandas as pd
     MAA.compute_and_apply_market_assessment(inst=inst, tw_raw=Z35._tw_raw(), margin=2000.0,
                                             # ⚠️ DEC-074/075 行為變更（2026-10-23）：缺 `is_proxy` 欄自本批起 fail-safe 視同代理
