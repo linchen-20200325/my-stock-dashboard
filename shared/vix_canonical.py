@@ -85,6 +85,18 @@ def _classify(raw) -> Tuple[Optional[float], Optional[str]]:
     return None, (STATUS_INVALID_RANGE if finite else STATUS_INVALID_NONFINITE)
 
 
+def _is_scalar_number_or_none(v) -> bool:
+    import numbers
+    return v is None or isinstance(v, (numbers.Number, bool))
+
+
+def _is_nan(v) -> bool:
+    try:
+        return v is not None and not isinstance(v, (bool, complex)) and bool(v != v)
+    except Exception:
+        return False
+
+
 def canonicalize_vix(
     bars: Iterable[Tuple[date, object]],
     now_utc: datetime,
@@ -107,9 +119,14 @@ def canonicalize_vix(
             return VixObservation(None, None, STATUS_MISSING, source, fetched_at)
     d = seq[-1][0]
     same = [v for dd, v in seq if dd == d]
-    if any(not (v == same[0]) for v in same[1:]):
+    # 型別檢查（fail closed）：非純量（ndarray／list／Series…）不比較，避免 ValueError 外洩
+    if any(not _is_scalar_number_or_none(v) for v in same):
+        return VixObservation(None, d, STATUS_INVALID_NONFINITE, source, fetched_at)
+    # 先剔除 NaN 再判重：NaN 重複不是「值衝突」；全為 NaN／None 則保留首筆交 _classify 判壞值
+    kept = [v for v in same if not _is_nan(v)]
+    if any(not (v == kept[0]) for v in kept[1:]):
         return VixObservation(None, d, STATUS_INVALID_DUPLICATE, source, fetched_at)
-    raw = same[0]
+    raw = kept[0] if kept else same[0]
     val, bad = _classify(raw)
     if bad is not None:
         return VixObservation(None, d, bad, source, fetched_at)

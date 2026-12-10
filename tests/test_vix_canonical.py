@@ -97,6 +97,32 @@ def test_duplicate_conflict_invalid_both_orders():
         assert o.value is None and o.status == vc.STATUS_INVALID_DUPLICATE
 
 
+def test_inprogress_day_two_bars_same_value_returns_previous():
+    o = canonicalize_vix([(D1, 18.0), (D2, 25.0), (D2, 25.0)], T_BEFORE)
+    assert (o.value, o.as_of, o.status) == (18.0, D1, vc.STATUS_INPROGRESS_DROPPED)
+
+
+def test_inprogress_day_two_bars_different_value_returns_previous():
+    o = canonicalize_vix([(D1, 18.0), (D2, 25.0), (D2, 26.0)], T_BEFORE)
+    assert (o.value, o.as_of, o.status) == (18.0, D1, vc.STATUS_INPROGRESS_DROPPED)
+
+
+def test_nan_duplicates_not_labelled_duplicate():
+    nan = float("nan")
+    assert canonicalize_vix([(D1, nan), (D1, nan)], T_NEXT).status == vc.STATUS_INVALID_NONFINITE
+    o = canonicalize_vix([(D1, nan), (D1, 18.0)], T_NEXT)
+    assert (o.value, o.status) == (18.0, vc.STATUS_OK)
+    assert canonicalize_vix([(D1, 18.0), (D1, 19.0), (D1, nan)], T_NEXT).status == vc.STATUS_INVALID_DUPLICATE
+
+
+def test_ndarray_values_fail_closed_no_valueerror():
+    import numpy as np
+    for bars in ([(D1, np.array([1.0, 2.0])), (D1, np.array([1.0, 2.0]))], [(D1, [1, 2]), (D1, [1, 2])]):
+        o = canonicalize_vix(bars, T_NEXT)
+        assert o.value is None and o.status == vc.STATUS_INVALID_NONFINITE
+    assert canonicalize_vix([(D1, np.float64(18.0)), (D1, 18.0)], T_NEXT).value == 18.0
+
+
 def test_duplicate_on_older_day_ignored():
     assert canonicalize_vix([(D1, 1.0), (D1, 2.0), (D2, 25.0)], T_AT).value == 25.0
 
@@ -153,7 +179,9 @@ def _run_mutated(old, new):
     ("INPROGRESS_BUFFER_MIN = 30", "INPROGRESS_BUFFER_MIN = 0", "before"),
     ("upper=VIX_FETCH_MAX", "upper=None", "upper"),
     ("seq[-1][0] > _et_now(now_utc).date()", "False", "future"),
-    ("not (v == same[0])", "False", "dup"),
+    ("not (v == kept[0])", "False", "dup"),
+    ("seq = [t for t in seq if t[0] != last_d]", "seq = seq[:-1]", "inprog2"),
+    ("not _is_nan(v)", "True", "nan"),
 ])
 def test_mutations_detected(old, new, probe):
     ns = _run_mutated(old, new)
@@ -165,6 +193,10 @@ def test_mutations_detected(old, new, probe):
         assert f([(D1, 18.0), (D2, 25.0)], T_BEFORE).status == vc.STATUS_OK
     elif probe == "future":
         assert f([(date(2026, 12, 11), 22.0)], T_NEXT).status == vc.STATUS_OK
+    elif probe == "inprog2":
+        assert f([(D1, 18.0), (D2, 25.0), (D2, 25.0)], T_BEFORE).value != 18.0
+    elif probe == "nan":
+        assert f([(D1, float("nan")), (D1, 18.0)], T_NEXT).status != vc.STATUS_OK
     elif probe == "dup":
         assert f([(D1, 18.0), (D1, 19.0)], T_NEXT).status == vc.STATUS_OK
     else:
