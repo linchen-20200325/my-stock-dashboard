@@ -237,7 +237,7 @@ def test_gemini_failure_still_sends_list_only(capsys):
 
 
 # ───────────────────────── 突變反向驗證（拔掉保護必須轉紅）─────────────────────────
-_RANK_FAIL_OLD = ("[push_signals] ❌ 選股失敗:{type(_e).__name__}: {_e}\", file=sys.stderr)\n"
+_RANK_FAIL_OLD = ("[push_signals] ❌ 選股失敗:{type(_e).__name__}: {scrub_secrets(str(_e))}\", file=sys.stderr)\n"
                   "        return 1\n")
 _RANK_FAIL_NEW = _RANK_FAIL_OLD.replace("return 1", "return 0")
 

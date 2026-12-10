@@ -38,7 +38,7 @@ NETWORK_FREE_ROOTS: tuple[str, ...] = ("src/compute", "src/ui2", "src/services/u
 DEV_SCRIPTS_NOT_LIVE: tuple[str, ...] = ("scripts/debug_financials.py", "scripts/final_check.py")
 
 _PRINTERS = {"print", "warning", "warn", "error", "exception", "info", "debug", "critical", "log", "write"}   # warn＝warnings.warn；write＝sys.stderr／stdout.write
-_SAFE_ATTRS = {"status_code", "errno", "code", "__name__", "__class__", "reason"}
+_SAFE_ATTRS = {"status_code", "errno", "code", "__name__", "__class__", "reason", "empty"}   # empty＝布林旗標（如 _bf.payload.empty，用於選文案分支；包 scrub 反而改變分支）
 _SCRUBBERS = {"scrub_secrets", "scrub_prose_secrets", "scrub_query_secrets"}
 _TB_FUNCS = {"print_exc", "print_exception", "format_exc", "format_exception"}
 

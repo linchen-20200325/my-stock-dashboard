@@ -34,6 +34,7 @@ import os
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Callable, Optional
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 from shared.scoring_regime_gate import (  # 「多因子總分能不能算」的唯一判定(L0,H1)
     ScoringRegimeDecision,

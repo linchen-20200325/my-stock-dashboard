@@ -525,7 +525,7 @@ def _fetch_monthly_revenue_with_status(stock_id: str, months: int = 18) -> tuple
         _df = _fetch_monthly_revenue_cached(stock_id, months)
     except _SingleRevenueFetchFailed as _sf:
         print(f"[mrev-fetcher] {stock_id} "
-              f"{'無資料且 OpenAPI' if scrub_secrets(str(_sf.payload.empty)) else '降級結果、FinMind'} 確定抓取失敗({scrub_secrets(str(_sf))})→ 不入快取,"
+              f"{'無資料且 OpenAPI' if _sf.payload.empty else '降級結果、FinMind'} 確定抓取失敗({scrub_secrets(str(_sf))})→ 不入快取,"
               f"{_cooldown_note(_single_fail_cooldown)}")
         return _single_fail_cooldown.fail(_key, _gen, _sf.payload), True
     _single_fail_cooldown.success(_key)
@@ -603,7 +603,7 @@ def _fetch_batch_monthly_revenue_with_status(months: int = 18) -> tuple[pd.DataF
     try:
         _df = _fetch_batch_monthly_revenue_cached(months)
     except _BatchRevenueFetchFailed as _bf:
-        print(f"[mrev-fetcher] batch {'全源無資料且 ' if scrub_secrets(str(_bf.payload.empty)) else '只拿到一半、'}"
+        print(f"[mrev-fetcher] batch {'全源無資料且 ' if _bf.payload.empty else '只拿到一半、'}"
               f"OpenAPI 確定抓取失敗({scrub_secrets(str(_bf))})→ 不入快取,{_cooldown_note(_batch_fail_cooldown)}")
         return _batch_fail_cooldown.fail(months, _gen, _bf.payload), True
     _batch_fail_cooldown.success(months)

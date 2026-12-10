@@ -134,7 +134,7 @@ class TestFinmindImportDiagnostics:
                "data_loader.py").read_text(encoding="utf-8")
         # 第一段(FinMind 大寫)錯誤不可再被第二段覆蓋
         assert "_fm_err_cap" in src
-        assert "FinMind={_fm_err_cap} / finmind={_e}" in src
+        assert "FinMind={scrub_secrets(str(_fm_err_cap))} / finmind={scrub_secrets(str(_e))}" in src   # A-6：兩段錯誤仍並列記錄，僅各自先 scrub
 
 
 if __name__ == "__main__":
