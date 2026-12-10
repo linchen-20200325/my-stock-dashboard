@@ -281,6 +281,9 @@ def i1208pr2_revert_for(file_path, code: str) -> str:
     rel = _rel(file_path)
     # 📌 DH-INTRADAY-BAR（2026-12；有意識的接鏈，⛔ 不是漏改）：台股盤中進行中日 K 棒不入 BIAS240／MA5 ⇒ 最新的那一批先換回
     #   （`intraday_revert_for` 只套一次；⛔ 不動本表與基底 sha）。
+    # 📌 DH-MACRO-FETCH-BREAKER（有意識的接鏈）：本批最新，先換回；⛔ 不動本表與基底 sha。
+    from tests.test_macro_breaker_revert_chain import macro_breaker_revert_for
+    code = macro_breaker_revert_for(rel, code)
     from tests.test_intraday_bar_revert_chain import intraday_revert_for
     code = intraday_revert_for(rel, code)
     # 📌 R23.179 S4-3（2026-12-03；有意識的接鏈，⛔ 不是漏改）：tab_edu 教學表刪無來源欄 ⇒ 最新的那一批先換回

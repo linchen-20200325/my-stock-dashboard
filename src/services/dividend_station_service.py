@@ -501,6 +501,9 @@ def build_station_rows(holdings: list[dict], *, vix: float | None,
                         + _liq)
                 elif isinstance(_q, dict) and _q.get("_err"):
                     _row["_detail"]["ETF品質"] = f"資料不足（{_q['_err']}）"
+                # 夏普的無風險利率來源（加性揭露；僅在有算夏普時出現）
+                if m.get("sharpe_rf_source"):
+                    _row["_detail"]["夏普無風險利率"] = str(m["sharpe_rf_source"])
             _row["held"] = held
             # #38：市值 = 張數 × 現價、損益% = (現價/均價-1)。§1 缺張數/均價/現價就不算,
             #   回 None(不捏 0),下游 80/20 偏離 / 衛星停利 對 None 誠實略過。
@@ -885,11 +888,18 @@ def fetch_metrics(ticker: str, asset_kind: str = T.KIND_ETF, *,
     try:
         from src.compute.etf.etf_calc import get_risk_free_rate_pct
         from src.services.etf_scoring_service import ensure_etf_rf_injected
-        ensure_etf_rf_injected()               # cached(FEDFUNDS @st.cache_data 1h)
+        _rf_live = ensure_etf_rf_injected()    # cached(FEDFUNDS @st.cache_data 1h);失敗回 None
         _rf_ds = get_risk_free_rate_pct()
+        # 揭露 Sharpe 的 rf 來源（加性；數值不變）：即時 FEDFUNDS 取不到時 etf_calc 維持政策常數 fallback，
+        # 不可讓使用者以為是即時利率（Missing 不得冒充觀測值）。
+        m["sharpe_rf_pct"] = float(_rf_ds)
+        m["sharpe_rf_source"] = ("FRED/FEDFUNDS(即時)" if _rf_live is not None
+                                 else f"預設值 {float(_rf_ds):g}%（FRED 即時利率取不到，非當期觀測）")
     except Exception as _e_rf:  # noqa: BLE001 — 取 rf 失敗 → 退 rf=0(等同修前行為),不炸
         print(f"[dividend_station] {ticker} rf 取得失敗,退 rf=0: {type(_e_rf).__name__}")
         _rf_ds = 0.0
+        m["sharpe_rf_pct"] = 0.0
+        m["sharpe_rf_source"] = "rf=0（利率取得失敗，未扣無風險利率）"
     m["sharpe"] = ds.sharpe_weekly(weekly, rf_pct=_rf_ds)
 
     # 2) 年化配息率

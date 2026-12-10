@@ -19,6 +19,12 @@ import threading
 import time
 from typing import Callable
 
+#: 已知會確定性失效的外部端點 key（各 caller 共用同一字串，避免 key 漂移）
+KEY_FINMIND_TBI = 'finmind/TaiwanBusinessIndicator'      # HTTP 400「Your level is register」＝帳號等級不足
+KEY_DGTW_CATALOG = 'data.gov.tw/api-catalog'             # data.gov.tw metadata：整輪探測全失敗／連線錯誤／5xx 才計（單一 ID 404 不計）
+KEY_DGTW_SEARCH = 'data.gov.tw/api-search'               # search 端點獨立計數（退役不連帶跳過 metadata 候選）
+KEY_YUANTA = 'yuantaetfs.com'
+
 DEFAULT_THRESHOLD = 2        # 連續失敗幾次後斷開
 DEFAULT_TTL_SEC = 1800.0     # 斷開後多久自動半開（一般 cron run 遠短於此，等同整個 run 不再打）
 

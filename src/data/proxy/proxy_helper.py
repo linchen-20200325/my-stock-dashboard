@@ -184,9 +184,12 @@ def _get_thread_session(lean: bool = False) -> requests.Session:
     return s
 
 
+_DETERMINISTIC_4XX = (400, 401, 402, 404, 410, 422)   # 重試只是多打（改版／等級不足／參數錯誤）
+
+
 def fetch_url(url: str, headers: dict = None,
               params: dict = None, timeout: int = 20,
-              attempts: int = 3) -> requests.Response | None:
+              attempts: int = 3, status_out: dict | None = None) -> requests.Response | None:
     """
     通用抓取（NAS Squid proxy → 自動降級直連）。
     - API Storm Shield: 300s TTL 快取，相同 URL+params 不重複衝擊 NAS
@@ -195,6 +198,10 @@ def fetch_url(url: str, headers: dict = None,
     - 407 → 立即回傳 None（帳密錯誤，不重試）
     - attempts: 外層重試次數（macro 等對延遲敏感的 caller 可傳 1 走 lean path，
       避免 fetch_url 自身吃掉 60s 把上層 as_completed timeout 拖爆）
+    - status_out（opt-in，預設 None＝行為與修前逐字相同）：傳入 dict 時，最後一次非 200 回應的
+      `status`／`body`(前 140 字)寫進該 dict，**且**對確定性 4xx（400/401/402/404/410/422）不再重試
+      （直接進既有降級直連／NAS 中繼 fallback）。供 caller 區分「確定性失敗（404 改版、400 等級不足）」
+      與暫時性失敗，配合 `shared.endpoint_breaker` 避免無效外連。
     """
     import time as _t, random as _rnd
     # ── Storm Shield: 命中快取直接回傳 ─────────────────────────────
@@ -257,6 +264,11 @@ def fetch_url(url: str, headers: dict = None,
                 pass
             print(f'[proxy] ⚠️ HTTP {_r.status_code}（非 200/403/407 → 視為失敗）'
                   f' {url[:70]} · body「{_bh}」')
+            if status_out is not None:
+                status_out['status'] = _r.status_code
+                status_out['body'] = _bh
+                if _r.status_code in _DETERMINISTIC_4XX:
+                    break
         except requests.exceptions.ProxyError as _e:
             _perr += 1
             print(f'[proxy] ProxyError attempt {_attempt + 1}: {scrub_secrets(str(_e))}')
