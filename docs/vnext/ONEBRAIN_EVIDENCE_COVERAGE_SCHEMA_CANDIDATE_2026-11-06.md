@@ -132,4 +132,4 @@ R／O／E：sidecar scope（R／O／E／UNCLASSIFIED，預設 UNCLASSIFIED；#16
 | `duplicate_conflict` | `status_unrecognized`（列 8；8.2③） | 尚無法判定 |
 | `capex_sign_unproven`、`dividend_sign_unproven`、`inventory_sign_unproven`（B1 #1683 候選細碼名；以合併版為準） | `basis_unproven` N/A | 不盲 `abs`；`financial_health_engine.py` cause 映射同此 |
 
-K13：6 年末資產負債表齊全且無存貨列＝結構性真 0（ok，與缺值分列）；缺一年表＝N/A。
+K13（GPT c7581270667 23:44Z 取代 AI2 22:06Z）：6 年末資產負債表齊全但無存貨列**不自動證明 0**；須科目適用性及完整資產負債表列覆蓋有證才可為真 0（ok，與缺值分列），缺列／口徑不明＝N/A；缺一年表＝N/A。與 #1683 測試名之對齊＝NV（待其新 head）。
