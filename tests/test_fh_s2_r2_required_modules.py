@@ -92,3 +92,14 @@ def test_gated_cases_never_swap_downstream(over):
                          mj_score_pct=v["score_pct"], mj_headline=v["headline"],
                          mj_fail_items=v["fail_items"], kd={"label": "KD"}, trend=None)
     assert sa.swap_level == "⚪" and "換出" not in sa.swap_action
+
+
+# GPT Q15(b)：CF 期間口徑未證時 A/C/B-單季預設「未評估」（見 tests/test_fh_s2_q15_cf_basis.py）。
+# 本檔驗的是「口徑已證」前提下公式算術與缺值語意不變 → 以旗標 True 保留原斷言（斷言本身未改）。
+import pytest as _pytest_q15  # noqa: E402
+
+
+@_pytest_q15.fixture(autouse=True)
+def _cf_basis_proven_for_formula_tests(monkeypatch):
+    import src.services.financial_health_engine as _fhe
+    monkeypatch.setattr(_fhe, "FH_CF_PERIOD_BASIS_PROVEN", True)

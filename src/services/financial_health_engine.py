@@ -465,6 +465,12 @@ NA_GP_NON_POSITIVE = "N/A (毛利非正，安全邊際無意義)"
 NA_NO_CASH = "N/A (現金／總資產缺漏)"
 NA_INSUFFICIENT = "N/A (資料不足)"                # v18 既有字面，未改
 NA_NO_CASHFLOW = "N/A (現金流量表缺漏)"
+# GPT Q15(b)（#1199 c7576681276）：現金流量表的期間口徑（YTD 累計 vs 單季）**尚未證實**，
+# 100-100-10 中以「單期 OCF」直接入分子的三項（A 現金流量比率、C 現金再投資比率、B 的單季估算退路）
+# 不得正式判 Pass/Fail、不得觸發換出 → 降級為「未評估」。B 的 5 年實際（`b_item_5y`，年度值）為已證獨立
+# 路徑，保留。口徑證實（S2-d：以合法原件／官方文件證明）後才可把本旗標改 True。
+FH_CF_PERIOD_BASIS_PROVEN: bool = False
+NA_CF_BASIS_UNPROVEN = "N/A (現金流期間口徑未證)"
 NA_NO_CURRENT_LIAB = "N/A (流動負債缺漏)"
 NA_NO_CURRENT_ASSET = "N/A (流動資產缺漏)"
 NA_NO_PPE = "N/A (固定資產缺漏)"
@@ -596,7 +602,8 @@ def _no_ai_survival(fd: dict) -> dict:
     capex, _capex_state = _read(fd, "資本支出(千)")
     inv = fd.get("存貨(千)", 0) or 0
     inv_p, _inv_p_state = _read(fd, "存貨前期(千)")
-    a_val = round(ocf / cl * 100, 1) if (cl > 0 and not _cf_gap) else None
+    _basis_gap = (not FH_CF_PERIOD_BASIS_PROVEN) and not _cf_gap   # 有 OCF 但口徑未證（與缺漏分開標示）
+    a_val = round(ocf / cl * 100, 1) if (cl > 0 and not _cf_gap and not _basis_gap) else None
     a_st = ("Pass" if a_val and a_val > FH_CASHFLOW_RATIO_MIN_PCT else "Fail") if a_val is not None else "N/A"
     # B項：現金流量允當比率
     # 1. 呼叫端預填 5 年精確值（fetch_5_years_cash_flow）→ 優先採用
@@ -613,6 +620,9 @@ def _no_ai_survival(fd: dict) -> dict:
         b_val, b_display, b_st = None, f"N/A（{_b5.get('label','上市未滿5年')}）", "Fail"
     elif _b5_status == "error":
         b_val, b_display, b_st = None, "N/A（5年歷史資料未取得）", "N/A"
+    elif _basis_gap:
+        # Q15(b)：單季估算路徑以單期 OCF 為分子，口徑未證 → 未評估（⛔ 不判 Pass/Fail）。
+        b_val, b_display, b_st = None, NA_CF_BASIS_UNPROVEN, "N/A"
     elif _cf_gap:
         # 單季估算路徑的分子也是 OCF —— 現金流量表沒回來就算不出來。
         b_val, b_display, b_st = None, NA_NO_CASHFLOW, "N/A"
@@ -631,7 +641,7 @@ def _no_ai_survival(fd: dict) -> dict:
             b_st = "Pass" if b_val >= FH_CASHFLOW_ADEQUACY_MIN_PCT else "Fail"
     # S1：固定資產查無（≠真 0）→ 分母只剩長投而低估 → 該項「未評估」（沿用既有 `NA_NO_PPE` 字面）。
     c_val = (round((ocf - div) / (ppe + lt) * 100, 1)
-             if ((ppe + lt) > 0 and not _cf_gap and _ppe_state != FIELD_ABSENT) else None)
+             if ((ppe + lt) > 0 and not _cf_gap and not _basis_gap and _ppe_state != FIELD_ABSENT) else None)
     c_st = ("Pass" if c_val and c_val > FH_CASH_REINVEST_MIN_PCT else "Fail") if c_val is not None else "N/A"
     # ⚠️ **三項全 N/A 不得判 Pass**（2026-09-09 P0-B 的鏡像失效模式）：
     #    原式「N/A 不計入失敗」在「一項都沒算出來」時會退化成
@@ -650,10 +660,12 @@ def _no_ai_survival(fd: dict) -> dict:
             # 「現金流量表沒回來」與「分母（流動負債／固定資產）沒回來」。
             "Cash_Flow_Ratio": (f"{a_val}%" if a_val is not None
                                 else (NA_NO_CASHFLOW if _cf_gap
+                                      else NA_CF_BASIS_UNPROVEN if _basis_gap
                                       else NA_NO_CURRENT_LIAB)),
             "Cash_Flow_Adequacy": b_display,
             "Cash_Reinvestment": (f"{c_val}%" if c_val is not None
                                   else (NA_NO_CASHFLOW if _cf_gap
+                                        else NA_CF_BASIS_UNPROVEN if _basis_gap
                                         else NA_NO_PPE)),
             "Status": rule_st,
             "Insight": (
@@ -661,6 +673,7 @@ def _no_ai_survival(fd: dict) -> dict:
                 else "原始數據直接計算（B項5年資料未取得）" if _b5_status == "error"
                 # 現金流量表沒回來時說「單季估算」是**對使用者謊報有算過**。
                 else "未評估（現金流量表這一輪沒有回來）" if _cf_gap
+                else "未評估（現金流期間口徑〔YTD／單季〕尚未證實）" if (_basis_gap and a_st == c_st == "N/A")
                 else "原始數據直接計算（B項單季估算）"
             ),
         },
