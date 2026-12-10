@@ -172,7 +172,10 @@ def test_frozen_contracts_unchanged():
 
 # ═════════════════════ 零 production caller（AST）═════════════════════
 _NEW_NAMES = {"action_stamp_to_source_stamp", "conservative_as_of", "FACT_STAMP_KEYS", "fact_stamps"}
-_DEFINERS = {"src/services/decision_digest_assembly.py", "src/services/decision_digest_builder.py"}
+# AB1B 候選 B：`station_stamp.py` 是 `conservative_as_of` 唯一核准的 L3 消費者（純函式、其自身亦零 production caller，
+# 由 tests/test_station_stamp.py::test_no_production_caller 把關）；任何其他來源檔使用這些名字仍會被此守衛擋下。
+_DEFINERS = {"src/services/decision_digest_assembly.py", "src/services/decision_digest_builder.py",
+             "src/services/station_stamp.py"}
 
 
 def _production_files():
