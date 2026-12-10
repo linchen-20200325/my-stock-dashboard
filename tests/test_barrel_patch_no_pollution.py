@@ -108,16 +108,24 @@ def test_submodule_patch_leaves_barrel_forwarding_after_undo():
     assert "fetch_cbc_m1b_m2" not in vars(barrel)
 
 
-def test_barrel_string_path_patch_pollutes_control():
-    """機制對照：舊寫法（patch barrel 字串路徑）teardown 後確實把名稱釘進 vars(barrel)——證明上面的綠不是巧合。
-    本測試自行清掉被釘的屬性，不外洩。"""
+def test_barrel_holding_concrete_attr_bypasses_submodule_patch_control():
+    """機制對照（不依賴 pytest 版本的 monkeypatch 還原細節）：barrel 一旦持有具體屬性就不再轉發，
+    之後 patch 持有者子模組的測試被繞過——這正是 TEST-ORDER-POLLUTION-D3M1B 的失效方式。
+    本測試自行模擬「舊寫法 teardown 釘死真函式」（直接 setattr 到 barrel），驗證 mock 被繞過，並於 finally 清乾淨不外洩。"""
     import src.data.macro as barrel
+    import src.data.macro.tw_macro as tw
     name = "fetch_cbc_m1b_m2"
+    vars(barrel).pop(name, None)                     # 先確保起點乾淨（自包含，不依賴其他測試的 import／順序狀態）
     assert name not in vars(barrel)
+    real = getattr(barrel, name)                     # 轉發取得真函式
     try:
+        setattr(barrel, name, real)                  # 模擬舊寫法 teardown：把真函式釘成套件屬性
+        assert name in vars(barrel)
         with pytest.MonkeyPatch.context() as mp:
-            mp.setattr(f"src.data.macro.{name}", lambda **k: {"x": 2})
-        assert name in vars(barrel)                         # 汙染發生
+            mp.setattr(f"src.data.macro.tw_macro.{name}", lambda **k: {"mock": 1})
+            assert tw.fetch_cbc_m1b_m2() == {"mock": 1}      # 子模組確實被 patch
+            assert barrel.fetch_cbc_m1b_m2 is real           # 但 barrel 不再轉發 ⇒ 透過 barrel 取用的 caller 繞過 mock
     finally:
         vars(barrel).pop(name, None)
     assert name not in vars(barrel)
+    assert barrel.fetch_cbc_m1b_m2 is real           # 清掉後恢復即時轉發
