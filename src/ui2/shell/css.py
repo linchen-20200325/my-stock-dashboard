@@ -119,7 +119,7 @@ CSS = """
 .st-key-ui2_nav [role="radiogroup"]>label p{margin:0;font-size:.9rem;line-height:1.2;white-space:nowrap;color:var(--ui2-nav-fg)}
 .st-key-ui2_nav [role="radiogroup"]>label:has(input:checked){font-weight:700;border-left-color:var(--ui2-accent);background:var(--ui2-bg)}
 .st-key-ui2_nav [role="radiogroup"]>label:has(input:checked) p::before{content:"● ";font-size:.7em}
-.st-key-ui2_nav [role="radiogroup"]>label:has(input:focus-visible){outline:2px solid currentColor;outline-offset:-2px}
+.st-key-ui2_nav [role="radiogroup"]>label:has(input:focus-visible):not([data-focused]:not([data-focus-visible])){outline:2px solid currentColor;outline-offset:-2px}
 .st-key-ui2_nav>*:last-child{margin-top:auto !important}
 .st-key-ui2_navtools{padding:8px 12px !important}
 .st-key-ui2_navtools label p{font-size:.78rem;color:var(--ui2-nav-fg)}
