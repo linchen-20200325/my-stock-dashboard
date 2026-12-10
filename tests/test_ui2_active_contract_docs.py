@@ -458,7 +458,7 @@ def test_ui_execution_spec_is_current_five_page_and_keeps_obligations():
     assert any(v.startswith("missing:") for v in _ui_exec_violations(t.replace("不得出現兩種登入真相", "")))
     assert any(v.startswith("missing:") for v in _ui_exec_violations(t.replace("Chart-first 但不是 Chart Wall", "")))
     assert "settings-icon-drift" in _ui_exec_violations(t + "\n⚙ 資料與設定")
-    assert any(v.startswith("missing:") for v in _ui_exec_violations(t.replace("FUI-FOUR-STATE-MAP", "")))
+    assert any(v.startswith("missing:") for v in _ui_exec_violations(t.replace("三層＝呈現深度，非互斥命名", "")))
 
 
 AUDIT_DOC = "docs/vnext/NEWUI2_AUDIT_ACCEPTANCE_CHECKLIST_2026-11-02.md"
