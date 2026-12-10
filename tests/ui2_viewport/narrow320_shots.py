@@ -8,7 +8,9 @@
 - `no_horizontal_scroll`：document／stMain 無橫捲、第一屏區塊不被橫向裁切、**頂部第一列（Active Sheet｜模式標示｜帳號）不被裁切**；
 - `nav_fixed_five_top`：手機五格導覽可見（五項標籤＝固定五頁、貼齊左右、等寬、無橫向捲動、全在視窗內）。
 錨點：客戶核准 #1199 c7471280909（②手機五格無橫捲、320px 可用）。其餘既有判定（第一屏高度等）以 320 量測值照實列在
-`other_checks_not_judged`（資訊欄，**不計入 pass**，也不調整門檻），避免把未判定的事實藏起來。
+`other_checks_not_judged`（資訊欄，**不計入 pass**，也不調整門檻）並彙整到 `summary.unjudged_failures`，避免把未判定的事實藏起來。
+⚠️ 其中若有紅燈是**既有規則的真實紅燈**（例如 `p2_nav_margin_160` 適用 w≤768 的 stale／unavailable，不是只限 390），應回報總管登 BACKLOG，不在本工具修 UI。
+`git_sha`（evidence_meta）＝量測當下工作樹 HEAD；本工具所在 commit 與證據檔 commit 不同，證據檔在其後一個 commit 加入。
 
 重現（repo 根；venv＝Streamlit＋playwright＋Chromium）::
 
@@ -32,6 +34,8 @@ NARROW_VIEWPORT = (320, 844)
 #: 本工具只判這兩個既有 check id（不新增）。
 JUDGED_CHECK_IDS = ("no_horizontal_scroll", "nav_fixed_five_top")
 EVIDENCE_KIND = "fixture-driven, not product evidence（320px 窄視窗；FAKE 夾具 launcher；非產品驗收）"
+#: 證據目錄必須標明的範圍聲明（總管條件）：320 是補充量測，不是客戶核准的 V1 三視窗。
+SCOPE_NOTE = "320 為補充量測，不屬 V1 核准三視窗（390／1440／1280）；不參與 VIEWPORTS 覆蓋守衛與 DEC-137 證據鏈"
 
 
 def judge_narrow(checks: dict) -> dict:
@@ -95,9 +99,12 @@ def run(url: str, out: Path | None, server_python: str | None = None) -> dict:
         browser.close()
     summary = MV.with_request_summary(
         {"states": len(results), "passed": sum(r["pass"] for r in results),
-         "failed": [f"{r['page']}/{r['scenario']}/{r.get('mode')}/{r.get('account')}" for r in results if not r["pass"]]},
+         "failed": [f"{r['page']}/{r['scenario']}/{r.get('mode')}/{r.get('account')}" for r in results if not r["pass"]],
+         # 未判定但**真實為紅**的既有判定（資訊欄，不計 pass；不加豁免、不調門檻）：逐筆列出，避免藏在每筆的 other_checks_not_judged 裡
+         "unjudged_failures": [{"page": r["page"], "scenario": r["scenario"], "mode": r.get("mode"), "account": r.get("account"),
+                                "checks": r["other_checks_not_judged"]} for r in results if r["other_checks_not_judged"]]},
         reqlog.report())
-    return {"meta": {"tool": "tests/ui2_viewport/narrow320_shots.py", "feed": "fake", "evidence_kind": EVIDENCE_KIND,
+    return {"meta": {"tool": "tests/ui2_viewport/narrow320_shots.py", "feed": "fake", "evidence_kind": EVIDENCE_KIND, "scope_note": SCOPE_NOTE,
                      "streamlit_version": MV._streamlit_version(server_python),
                      **MV.evidence_meta(REPO, chromium_version), "external_requests": reqlog.report(),
                      "viewport": list(NARROW_VIEWPORT), "judged_check_ids": list(JUDGED_CHECK_IDS),

@@ -116,3 +116,27 @@ def test_evidence_judged_fields_really_hold_at_320(path):
         nav = r["nav"]
         assert tuple(nav["labels"]) == MV.NAV_LABELS
         assert all(x <= 320 + 0.5 for x in nav["label_rights"]) and all(x >= -0.5 for x in nav["label_lefts"])
+
+
+@pytest.mark.parametrize("path", _EVIDENCE, ids=lambda p: p.name)
+def test_evidence_scope_note_says_320_is_supplementary_not_v1(path):
+    d = json.loads(path.read_text(encoding="utf-8"))
+    assert d["meta"]["scope_note"] == N.SCOPE_NOTE
+    assert "補充量測" in N.SCOPE_NOTE and "不屬 V1 核准三視窗" in N.SCOPE_NOTE
+
+
+@pytest.mark.parametrize("path", _EVIDENCE, ids=lambda p: p.name)
+def test_unjudged_real_failures_are_surfaced_in_summary_not_hidden(path):
+    """未判定但真實為紅的既有判定必須彙整在 summary.unjudged_failures，且與逐筆資訊欄一致（不得只藏在逐筆裡）。"""
+    d = json.loads(path.read_text(encoding="utf-8"))
+    per_record = [(r["page"], r["scenario"], r.get("mode"), r.get("account"), r["other_checks_not_judged"])
+                  for r in d["results"] if r["other_checks_not_judged"]]
+    summ = [(x["page"], x["scenario"], x["mode"], x["account"], x["checks"]) for x in d["summary"]["unjudged_failures"]]
+    assert summ == per_record
+    assert all(set(c) <= {t["id"] for t in MV.THRESHOLDS} for *_h, c in summ)       # 只可能是既有 check id
+
+
+def test_judge_reuses_the_existing_evaluate_implementation_not_a_copy():
+    """判定函式直接取用 `MV.evaluate` 的輸出，不複製判準（避免兩套判準漂移）。"""
+    src = (ROOT / "tests/ui2_viewport/narrow320_shots.py").read_text(encoding="utf-8")
+    assert "MV.evaluate(m)" in src and "def evaluate" not in src and "THRESHOLDS" not in src.split("JUDGED_CHECK_IDS =")[1].split("\n")[0]
