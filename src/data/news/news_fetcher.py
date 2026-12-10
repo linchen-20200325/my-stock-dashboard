@@ -57,6 +57,58 @@ SYSTEMIC_RISK_KEYWORDS = [
 ]
 
 
+# AUD-C9：ASCII 關鍵字改「前置詞界＋白名單屈折」比對（原為純子字串：software／warning／award⊂"war"、router／route⊂"rout"、
+# "first republican"⊂"first republic"、Tirana／Miranda⊂"iran" 誤灌 news_systemic 燈）。
+# ⚠ 清單本身 SYSTEMIC_RISK_KEYWORDS **不增刪**；只補回舊子字串規則會命中的「真風險語義」屈折／複合形（逐字白名單，不用萬用後綴）。
+# 中文關鍵字（非 ASCII）維持子字串（中文無詞界）。
+_SYS_DEFAULT_SUFFIXES = ("s",)
+#: 關鍵字 → 額外允許的後綴（真風險語義的屈折／衍生；不含 routing／router 等易誤報形）
+_SYS_EXTRA_SUFFIXES = {
+    "war": ("fare", "time", "zone", "zones", "lord", "lords", "ring", "head", "heads", "ship", "ships",
+            "monger", "mongers", "plane", "planes", "like"),
+    "russia": ("n", "ns"),
+    "iran": ("ian", "ians"),
+    "israel": ("i", "is"),
+    "north korea": ("n", "ns"),
+    "geopolitical": ("ly",),
+    "bankrupt": ("ed", "ing", "cy", "cies"),
+    "collapse": ("d",),
+    "default": ("ed", "er", "ers", "ing"),
+    "embargo": ("es", "ed", "ing"),
+    "yield curve invert": ("ed", "ing"),
+    "vix spike": ("d",),
+}
+#: 關鍵字 → 允許的前綴（prewar／postwar／antiwar）
+_SYS_EXTRA_PREFIXES = {"war": ("pre", "post", "anti"), "nuclear": ("thermo",)}
+
+
+def _build_systemic_matchers(keywords) -> tuple:
+    """(ASCII 詞界 regex 或 None, 非 ASCII 子字串 tuple)。"""
+    import re as _re
+    _ascii, _cjk = [], []
+    for _kw in keywords:
+        if _kw.isascii():
+            _sfx = _SYS_DEFAULT_SUFFIXES + _SYS_EXTRA_SUFFIXES.get(_kw, ())
+            _pfx = _SYS_EXTRA_PREFIXES.get(_kw, ())
+            _p = (r'(?:' + '|'.join(_re.escape(x) for x in _pfx) + r')?') if _pfx else ''
+            _ascii.append(_p + _re.escape(_kw) + r'(?:' + '|'.join(_re.escape(x) for x in _sfx) + r')?')
+        else:
+            _cjk.append(_kw)
+    _rx = _re.compile(r'(?<![a-z0-9])(?:' + '|'.join(_ascii) + r')(?![a-z0-9])') if _ascii else None
+    return _rx, tuple(_cjk)
+
+
+_SYS_RX, _SYS_CJK = _build_systemic_matchers(SYSTEMIC_RISK_KEYWORDS)
+
+
+def is_systemic_text(text: str) -> bool:
+    """text（title＋summary）是否命中系統性風險關鍵字（ASCII：詞界＋白名單屈折；中文：子字串）。大小寫不敏感。"""
+    _t = (text or '').lower()
+    if _SYS_RX is not None and _SYS_RX.search(_t):
+        return True
+    return any(_k in _t for _k in _SYS_CJK)
+
+
 @st.cache_data(ttl=TTL_30MIN, show_spinner=False, max_entries=10)
 def fetch_macro_news(n: int = 5) -> list:
     """抓取全球總經財經新聞 — 中英雙語多源(系統性風險偵測用)。
@@ -122,7 +174,7 @@ def fetch_macro_news(n: int = 5) -> list:
                 if _title:
                     # v18.284:系統性風險偵測(title+summary 命中關鍵字 → is_systemic)
                     _txt_chk = (_title + ' ' + _summ).lower()
-                    _is_sys = any(_kw in _txt_chk for _kw in SYSTEMIC_RISK_KEYWORDS)
+                    _is_sys = is_systemic_text(_txt_chk)
                     _by_src[_src].append({'title': _title, 'summary': _summ,
                                           'source': _src, 'published': _pub,
                                           'is_systemic': _is_sys})
