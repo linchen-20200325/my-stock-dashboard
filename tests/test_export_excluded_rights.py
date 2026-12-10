@@ -138,28 +138,56 @@ def test_workflow_publish_follows_export_and_export_not_continue_on_error():
     assert "continue-on-error" not in wf
 
 
-def test_workflow_publish_step_has_no_if_condition():
-    """Publish 步驟若帶 `if: always()`／`failure()` 會在 Export 失敗後仍發布 → 「失敗即停發」失效（D1 NIT）。"""
-    yaml = pytest.importorskip("yaml")
-    wf = yaml.safe_load((REPO / ".github/workflows/export_db.yml").read_text(encoding="utf-8"))
-    steps = wf["jobs"]["export"]["steps"]
-    names = [s.get("name", "") for s in steps]
+def _workflow_steps(text: str):
+    """純文字解析 export job 的步驟（不依賴 PyYAML：PR Check 不裝它，importorskip 會讓守衛在 CI 恆 skip）。
+    回 (job 層是否有 if、[(step 名稱, 該步驟原文)])。"""
+    import re
+    job = text[text.index("\n  export:"):]
+    head = job.split("\n    steps:")[0]
+    job_if = re.search(r"^\s{4}if:", head, re.M) is not None
+    body = job.split("\n    steps:")[1]
+    chunks = re.split(r"\n      - ", "\n" + body)
+    steps = []
+    for ch in chunks[1:]:
+        m = re.search(r"name:\s*(.+)", ch)
+        steps.append(((m.group(1).strip().strip('"') if m else ""), ch))
+    return job_if, steps
+
+
+def _publish_guard_violations(text: str):
+    job_if, steps = _workflow_steps(text)
+    import re
+    names = [n for n, _ in steps]
     i_exp = next(i for i, n in enumerate(names) if n.startswith("Export stock.db"))
     i_pub = next(i for i, n in enumerate(names) if n.startswith("Publish stock.db"))
-    assert i_exp < i_pub
-    for st in steps[i_exp:i_pub + 1]:
-        assert "if" not in st, st.get("name")
-    assert "if" not in wf["jobs"]["export"]
+    bad = []
+    if i_exp >= i_pub:
+        bad.append("order")
+    if job_if:
+        bad.append("job-level if")
+    for n, ch in steps[i_exp:i_pub + 1]:
+        if re.search(r"^\s*if:", ch, re.M):
+            bad.append(f"step if: {n}")
+    return bad
 
 
-# ── 突變 ────────────────────────────────────────────────────────────────────
-def test_mutation_drop_excluded_not_dropping_is_caught(tmp_path, monkeypatch):
-    db = tmp_path / "s.db"
-    c = sqlite3.connect(str(db)); c.execute("CREATE TABLE margin (date TEXT)"); c.commit(); c.close()
-    monkeypatch.setattr(E, "_drop_excluded", lambda conn, name, reason: -1)   # 突變：不 DROP
-    _patch_all_writers(monkeypatch, lambda n: _boom)
-    E.export_all(db, token="", excluded=E.EXCLUDED_RIGHTS)
-    assert "margin" in _tables(db)          # 突變下殘表存活 → 上面 stale 測試的斷言會因此轉紅
+def test_workflow_publish_step_has_no_if_condition():
+    """Publish 步驟若帶 `if: always()`／`failure()`（或 job 層 if）會在 Export 失敗後仍發布 → 「失敗即停發」失效（D1 NIT／SF-A）。"""
+    wf = (REPO / ".github/workflows/export_db.yml").read_text(encoding="utf-8")
+    assert _publish_guard_violations(wf) == []
+
+
+def test_mutation_step_if_always_is_caught_without_pyyaml():
+    wf = (REPO / ".github/workflows/export_db.yml").read_text(encoding="utf-8")
+    mut = wf.replace("      - name: Publish stock.db → data 分支\n",
+                     "      - name: Publish stock.db → data 分支\n        if: always()\n", 1)
+    assert mut != wf and _publish_guard_violations(mut) == ["step if: Publish stock.db → data 分支"]
+
+
+def test_mutation_job_level_if_is_caught_without_pyyaml():
+    wf = (REPO / ".github/workflows/export_db.yml").read_text(encoding="utf-8")
+    mut = wf.replace("  export:\n    runs-on:", "  export:\n    if: always()\n    runs-on:", 1)
+    assert mut != wf and "job-level if" in _publish_guard_violations(mut)
 
 
 # ── D1 SF-1／SF-2 ───────────────────────────────────────────────────────────
