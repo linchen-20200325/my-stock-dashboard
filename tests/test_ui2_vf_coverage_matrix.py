@@ -88,23 +88,31 @@ def test_real_evidence_covers_every_page_viewport_cell_exactly_once(d, n):
     assert coverage_gaps(_load(d, n), expected_real_cells()) == {"missing": [], "unexpected": [], "duplicated": []}, "證據尚待重產"
 
 
-def test_expected_matrix_is_not_vacuous_and_matches_known_sizes_today():
-    """期望格非空；且與今日已知筆數一致（只是理智檢查——期望格仍由常數現算，不由這個數字決定）。"""
+def test_expected_matrix_is_not_vacuous_and_agrees_with_an_independent_formula():
+    """期望格非空，且與**獨立公式**交叉核對（不寫死筆數；SSOT 合法擴充並重生證據後仍成立）。
+
+    FAKE 每視窗：場景×頁 ＋ 標的 lookup（每場景 1）＋ 我的 signed_out／unavailable（2）＋ 手機寬每場景 1 筆市場 stress；
+    Real 每視窗：頁 ＋ 標的 lookup（1）＋ 手機寬 1 筆市場 stress。
+    """
     f, r = expected_fake_cells(), expected_real_cells()
-    assert len(f) > 0 and len(r) > 0
-    assert len(f) == 120 and len(r) == 19, (len(f), len(r))
+    assert f and r
+    n_vp, n_mobile = len(MV.VIEWPORTS), sum(1 for w, _h in MV.VIEWPORTS.values() if w <= MV.MOBILE_MAX_W)
+    n_pg, n_sc = len(PAGE_IDS), len(SCENARIO_IDS)
+    assert len(f) == n_vp * (n_sc * n_pg + n_sc + 2) + n_mobile * n_sc
+    assert len(r) == n_vp * (n_pg + 1) + n_mobile
     assert {c[0] for c in f} == set(MV.VIEWPORTS) and {c[1] for c in f} == set(PAGE_IDS)
     assert {c[2] for c in f} >= set(SCENARIO_IDS)
 
 
 # ── 突變：缺一格／多一筆／重複／SSOT 新增頁·場景·視窗而證據沒跟 ⇒ 必須紅 ─────────────────────
-_REAL_RESULTS = _load(*_FAKE_EVIDENCE[0])
+#: FAKE 證據（batch3b 預設版）的 results；突變測試都在它的副本上做。
+_FAKE_RESULTS = _load(*_FAKE_EVIDENCE[0])
 
 
 def test_mutation_removing_any_single_record_is_detected():
     exp = expected_fake_cells()
-    for i in range(0, len(_REAL_RESULTS), 7):                     # 取樣覆蓋各視窗／頁／場景／mode／account
-        cut = _REAL_RESULTS[:i] + _REAL_RESULTS[i + 1:]
+    for i in range(0, len(_FAKE_RESULTS), 7):                     # 取樣覆蓋各視窗／頁／場景／mode／account
+        cut = _FAKE_RESULTS[:i] + _FAKE_RESULTS[i + 1:]
         gaps = coverage_gaps(cut, exp)
         assert len(gaps["missing"]) == 1, (i, gaps)
 
@@ -113,19 +121,19 @@ def test_mutation_removing_each_dimension_value_is_detected():
     exp = expected_fake_cells()
     for key_idx, label in ((0, "viewport"), (1, "page"), (2, "scenario")):
         for val in sorted({c[key_idx] for c in exp}):
-            keep = [r for r in _REAL_RESULTS if (r["viewport_name"], r["page"], r["scenario"])[key_idx] != val]
+            keep = [r for r in _FAKE_RESULTS if (r["viewport_name"], r["page"], r["scenario"])[key_idx] != val]
             assert coverage_gaps(keep, exp)["missing"], (label, val)
 
 
 def test_mutation_extra_and_duplicate_records_are_detected():
     exp = expected_fake_cells()
-    assert coverage_gaps(_REAL_RESULTS + [{**_REAL_RESULTS[0]}], exp)["duplicated"]
-    ghost = {**_REAL_RESULTS[0], "page": "p4_ghost"}
-    assert coverage_gaps(_REAL_RESULTS + [ghost], exp)["unexpected"]
+    assert coverage_gaps(_FAKE_RESULTS + [{**_FAKE_RESULTS[0]}], exp)["duplicated"]
+    ghost = {**_FAKE_RESULTS[0], "page": "p4_ghost"}
+    assert coverage_gaps(_FAKE_RESULTS + [ghost], exp)["unexpected"]
 
 
 def test_mutation_new_page_scenario_or_viewport_in_ssot_without_regenerated_evidence_turns_red():
-    base = _REAL_RESULTS
+    base = _FAKE_RESULTS
     assert coverage_gaps(base, expected_fake_cells()) == {"missing": [], "unexpected": [], "duplicated": []}
     assert coverage_gaps(base, expected_fake_cells(pages=(*PAGE_IDS, "p4_new")))["missing"]
     assert coverage_gaps(base, expected_fake_cells(scenarios=(*SCENARIO_IDS, "partial")))["missing"]
