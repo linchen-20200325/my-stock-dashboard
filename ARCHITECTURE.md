@@ -71,8 +71,9 @@ FinMind 與 TWSE BFI82U 的 URL 一律由 `src/config/config.py` 的 `FINMIND_AP
 | 蓋章欄 | 核心齊全才寫檔並蓋 `required_core_ok: True`（`REQUIRED_CORE_OK_KEY`）＋ `risk_cap_ruleset_version` | `src/services/risk_cap_apply.py`（`payload[REQUIRED_CORE_OK_KEY] = True`） |
 | 有效快照判斷 | `is_valid_risk_cap_snapshot`：`required_core_ok is True`（bool）且版本等於現行版本；7 天有效期另由 `macro_state_is_expired` 判（`MACRO_VERDICT_MAX_AGE_DAYS`） | `shared/risk_cap_policy.py`；`src/services/macro_state_locker.py` |
 | 快照檔 | `risk_cap_state.json`（`RISK_CAP_STATE_FILE`），與 `macro_state.json` 同目錄，路徑一律經 `risk_cap_state_path`；寫端先寫本檔再寫 `macro_state.json`（雙寫，內容相同） | `src/services/risk_cap_apply.py`（`compute_and_lock_risk_cap`）；`src/services/macro_state_locker.py`（`risk_cap_state_path`） |
-| 讀端 | `get_macro_state(require_valid_risk_cap=True)` 的 `exposure_limit_pct` 只取自 `risk_cap_state.json`（另要求 `market_regime` 非 None／「系統異常」、未過期、上限值為 0~100 整數值），無退回讀 `macro_state.json` 的路；舊 UI 不傳該參數，行為不變 | `src/services/macro_state_locker.py`（`get_macro_state`、`_read_risk_cap_snapshot`） |
-| 無有效快照時 | 無有效快照 ⇒ 新頁「建議持股：無法判定」 | `src/ui/views/risk_cap_gate.py` |
+| 讀端 | `get_macro_state(require_valid_risk_cap=True)` 的 `exposure_limit_pct` 只取自 `risk_cap_state.json`（另要求 `market_regime` 非 None／「系統異常」、未過期、上限值為 0~100 整數值），無退回讀 `macro_state.json` 的路；預設 `False`＝既有行為不變。傳 `True` 的 caller：Legacy New UI（`src/ui/views`）`page_today.py:2437／2602`、`page_hold.py:1001`、`page_why.py:2448`；`src/services/ai_qa_service.py:211／922`；UI2 `src/services/ui2/real_feed.py:10-12／122`（`get_macro_regime(strict=True, require_valid_risk_cap=True)`，回傳的 Risk Cap 欄位不收） | `src/services/macro_state_locker.py`（`get_macro_state`、`_read_risk_cap_snapshot`）；上列 caller |
+| Legacy New UI（`src/ui/views`，?ui=1）無有效快照時 | 無有效快照 ⇒「建議持股：無法判定」 | `src/ui/views/risk_cap_gate.py` |
+| New UI2 Risk Cap 欄 | 恆為 `undeterminable`（Freeze §0.1.4／DEC-124；不讀 exposure、不讀 disclosure） | `src/services/ui2/real_canonical.py::_risk_cap_row` |
 
 
 ### 0.13 `src/ui/views/` — IA v2 戰情室 View 層現況
