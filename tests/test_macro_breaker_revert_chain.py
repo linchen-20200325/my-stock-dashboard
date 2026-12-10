@@ -16,7 +16,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 MACRO_BREAKER_BASE_SHA = {'src/data/macro/macro_snapshot.py': '8529a655767c1920e841ae1c1ad6113c919bd8239f4a333740f9d9522ff29a47',
  'src/data/macro/tw_macro.py': 'c136c1f283d85078455049bba15c1387f78ad36738e7609ebdb2028c52a388ce',
- 'src/services/dividend_station_service.py': '081861999f1f9c0b3127c34145c3200f42437ec2dc16785004409e7fc4b6bf9c'}
+ 'src/services/dividend_station_service.py': 'c5561f1f4c1bde5582b2a6f7ff0fd3f642732c2917d8d4efc5da44e90d586301'}
 MACRO_BREAKER_REVERT_PAIRS = {'src/data/macro/macro_snapshot.py': (('            '
                                        "_ex_errs.append(f'customs-direct/6053:{type(_e_direct).__name__}')\n"
                                        '        # ② 回退:data.gov.tw catalog metadata → 解析 resource '

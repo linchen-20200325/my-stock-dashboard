@@ -531,6 +531,9 @@ def asof_only_revert(file_path, code: str) -> str:
     # 📌 DH-MACRO-FETCH-BREAKER（有意識的接鏈）：Sharpe rf 來源揭露批最新，先換回；⛔ 不動本表與 ASOF_BASE_SHA。
     from tests.test_macro_breaker_revert_chain import macro_breaker_revert_for
     code = macro_breaker_revert_for(file_path, code)
+    # 📌 Q6 Phase 1（有意識的接鏈）：F 路徑委派 canonical 最新一批，先換回；⛔ 不動本表與基底 sha。
+    from tests.test_station_vix_canonical_p1_revert_chain import vix_p1_revert_for
+    code = vix_p1_revert_for(file_path, code)
     from tests.test_station_vix_revert_chain import station_vix_revert_for
     code = station_vix_revert_for(file_path, code)
     rel = _rel(file_path)
