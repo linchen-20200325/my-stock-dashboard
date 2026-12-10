@@ -41,6 +41,10 @@
 
 （`stock_health`（財報評級）為下一增量,需財報體檢管線,另接。v19.174 去識別化:原帶稱謂。）
 
+⛔ 資料權利止血（Q21(a′)，2026-12-10）：`main()` 套用 `EXCLUDED_RIGHTS`——名單內的表**不抓、不寫、DROP 殘表**，
+`source_health` 記 `excluded_rights`（≠ 已核准）；離線層非預期缺表 → 非 0 退出（停發、data 分支保留上一版）。
+權利經核可後逐表自 `EXCLUDED_RIGHTS` 移除；回滾＝清空該常數。`export_all(excluded=None)` 維持舊行為。
+
 用法:
     STOCK_DB=/volume1/data/stock.db python scripts/export_stock_db.py
     （不設 STOCK_DB → 寫本專案根目錄 stock.db）
@@ -598,10 +602,38 @@ def write_macro_tw_signal(conn: sqlite3.Connection, token: str) -> int:
     return 1
 
 
+# ── 資料權利止血（Q21(a′)；GPT #1199 c7582809812／AI2 核可；G1 逐表權利結論）────────────────────────
+#: 權利未核定即不得公開發佈（本檔經 export_db.yml force-push 到 data 分支，屬再散布）。
+RIGHTS_PROHIBITED = "prohibited_redistribution"   # 來源條款不允許再散布（Yahoo／FinMind 衍生表）
+RIGHTS_UNVERIFIED = "rights_unverified"           # 自動取用／再散布權利未證實（MOPS／CBC／NDC／OGDL）
+#: 逐表排除名單：表 → 原因。**在名單內＝不抓、不寫、DROP 殘表、source_health 記 `excluded_rights`**。
+#: ⚠️ `excluded_rights` **不得被讀成「已核准／已核實」** —— 它只表示「權利未過關，本次不發布」。
+#: ⚠️ 依 G1 現證據：0 表可留（11 表皆列）。名單是**單一事實來源**：某表權利經客戶／G1 核可後，
+#:    只從本表移除該表（回滾＝清空本表＝單一 revert）；⛔ 不得為了「讓下游有資料」自行移除。
+#: 逐表原因以 G1 逐表權利結論為準（本檔不自行裁權利；填錯請 G1 更正）。
+EXCLUDED_RIGHTS: dict[str, str] = {
+    "stock_fundamentals": RIGHTS_UNVERIFIED,   # MOPS 財報快照
+    "market_index": RIGHTS_PROHIBITED,         # Yahoo ^TWII
+    "institutional_flow": RIGHTS_PROHIBITED,   # FinMind
+    "margin": RIGHTS_PROHIBITED,               # FinMind
+    "money_supply": RIGHTS_UNVERIFIED,         # CBC
+    "macro_tw_pmi": RIGHTS_UNVERIFIED,
+    "stock_technical": RIGHTS_PROHIBITED,      # FinMind／Yahoo
+    "monthly_revenue": RIGHTS_PROHIBITED,      # FinMind 主源
+    "macro_tw_signal": RIGHTS_UNVERIFIED,      # NDC（＋FinMind）
+    "futures_oi": RIGHTS_PROHIBITED,           # FinMind
+    "futures_night": RIGHTS_PROHIBITED,        # FinMind
+}
+
+#: 離線層表「非預期缺失」（未列入 EXCLUDED_RIGHTS 卻被 gate 略過）時：True＝非 0 退出（Publish 步驟不跑、data 分支保留上一版，
+#: 預設，AI2 裁 B）；False＝僅 `::warning::`（備選，屬本人 Gate）。
+FAIL_ON_UNEXPECTED_ABSENT: bool = True
+
 # ── source_health：讓「維度降級 / 缺料」看得見（下游 2026 顯示，不再默默消失） ──
 _HEALTH_COLS = ["field", "status", "n_rows", "as_of"]
 _HEALTH_OK = "ok"
 _HEALTH_ABSENT = "absent"        # 缺 token / 抓不到 → 該表未寫
+_HEALTH_EXCLUDED = "excluded_rights"   # 權利未過關 → 本次不發布（⛔ 不等於已核准）
 
 
 def _table_as_of(conn: sqlite3.Connection, table: str) -> str | None:
@@ -631,6 +663,7 @@ def _table_as_of(conn: sqlite3.Connection, table: str) -> str | None:
 def _health_rows(
     result: dict[str, int],
     as_of_by_field: "dict[str, str | None]",
+    excluded: "dict[str, str] | None" = None,
 ) -> pd.DataFrame:
     """export result dict → source_health 落地（純轉換，無 I/O，便於單測）。
 
@@ -648,7 +681,8 @@ def _health_rows(
     rows = [
         {
             "field": field,
-            "status": _HEALTH_ABSENT if n < 0 else _HEALTH_OK,
+            "status": (_HEALTH_EXCLUDED if field in (excluded or {})
+                       else _HEALTH_ABSENT if n < 0 else _HEALTH_OK),
             "n_rows": max(n, 0),
             "as_of": as_of_by_field.get(field),
         }
@@ -662,7 +696,8 @@ def _health_rows(
     return _df
 
 
-def write_source_health(conn: sqlite3.Connection, result: dict[str, int]) -> int:
+def write_source_health(conn: sqlite3.Connection, result: dict[str, int],
+                        excluded: "dict[str, str] | None" = None) -> int:
     """各表成敗（ok / absent）落地成 source_health，供下游 2026 顯示『維度降級 / 缺料』。
 
     `as_of` 逐表向**已落地的資料本身**問（`_table_as_of`），不吃任何時鐘參數 ——
@@ -672,7 +707,7 @@ def write_source_health(conn: sqlite3.Connection, result: dict[str, int]) -> int
     _unknown = [f for f, v in _as_of.items() if v is None and result.get(f, -1) >= 0]
     if _unknown:
         _log(f"   source_health：{', '.join(_unknown)} 無 date 欄 → as_of 留空（unknown，不填匯出日）")
-    _health_rows(result, _as_of).to_sql(
+    _health_rows(result, _as_of, excluded).to_sql(
         "source_health", conn, if_exists="replace", index=False)
     return len(result)
 
@@ -688,21 +723,35 @@ _DURABLE = [
 ]
 
 
-def export_all(db_path: Path, token: str, stock_ids: list[str] | None = None) -> dict[str, int]:
+def _drop_excluded(conn: sqlite3.Connection, name: str, reason: str) -> int:
+    """權利排除：不抓、不寫、DROP 殘表（避免沿用舊檔把未過關資料再送出）；回 -1（＝略過）。"""
+    conn.execute(f'DROP TABLE IF EXISTS "{name}"')
+    _log(f"⛔ 略過 {name}：權利未過關（{reason}）—— 本次不發布（excluded_rights ≠ 已核准）")
+    return -1
+
+
+def export_all(db_path: Path, token: str, stock_ids: list[str] | None = None,
+               excluded: "dict[str, str] | None" = None) -> dict[str, int]:
+    """`excluded`：{表: 原因}；在內的表**不抓、不寫**（`main()` 傳 `EXCLUDED_RIGHTS`）。
+    預設 None＝不排除（舊呼叫端／測試行為逐字不變）。"""
+    ex = excluded or {}
     db_path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(str(db_path))
     result: dict[str, int] = {}
     try:
         for name, fn in _DURABLE:                 # 離線層：任一失敗即 raise（Fail-Loud）
-            result[name] = fn(conn)
-        result["stock_technical"] = write_stock_technical(
-            conn, stock_ids or _DEFAULT_STOCK_IDS, token
+            result[name] = _drop_excluded(conn, name, ex[name]) if name in ex else fn(conn)
+        live = (
+            ("stock_technical", lambda: write_stock_technical(
+                conn, stock_ids or _DEFAULT_STOCK_IDS, token)),
+            ("monthly_revenue", lambda: write_monthly_revenue(conn, token)),
+            ("macro_tw_signal", lambda: write_macro_tw_signal(conn, token)),
+            ("futures_oi", lambda: write_futures_oi(conn, token)),
+            ("futures_night", lambda: write_futures_night(conn, token)),
         )
-        result["monthly_revenue"] = write_monthly_revenue(conn, token)
-        result["macro_tw_signal"] = write_macro_tw_signal(conn, token)
-        result["futures_oi"] = write_futures_oi(conn, token)
-        result["futures_night"] = write_futures_night(conn, token)
-        write_source_health(conn, result)
+        for name, fn in live:
+            result[name] = _drop_excluded(conn, name, ex[name]) if name in ex else fn()
+        write_source_health(conn, result, ex)
         conn.commit()
     finally:
         conn.close()
@@ -717,7 +766,7 @@ def main(argv: list[str] | None = None) -> int:
     out = Path(args.output or os.environ.get("STOCK_DB") or "stock.db")
     token = os.environ.get("FINMIND_TOKEN", "")
     ids = [s.strip() for s in os.environ.get("STOCK_IDS", "").split(",") if s.strip()]
-    result = export_all(out, token, ids or None)
+    result = export_all(out, token, ids or None, excluded=EXCLUDED_RIGHTS)
 
     print(f"✅ stock.db 已更新 → {out}")
     for name, n in result.items():
@@ -725,6 +774,15 @@ def main(argv: list[str] | None = None) -> int:
     absent = [name for name, n in result.items() if n < 0]
     if absent:
         print(f"🩺 source_health：{len(absent)} 維缺料 → {', '.join(absent)}（下游 2026 會標降級）")
+    # Q21(a′) 缺表 fail-loud：**離線層**表「非預期」缺失（未列入 EXCLUDED_RIGHTS 卻被 gate 略過／DROP）→ 非 0 退出。
+    #   export_db.yml 的 Publish 步驟接在本步驟之後，本步驟失敗即不發布 → data 分支保留上一版（不沿用缺表／過期表）。
+    #   live 層缺 token／抓不到＝文件化的設計（見檔頭 Fail-Loud 說明），維持 warning 不退出。
+    _unexpected = [n for n, _fn in _DURABLE if result.get(n, 0) < 0 and n not in EXCLUDED_RIGHTS]
+    if _unexpected:
+        if FAIL_ON_UNEXPECTED_ABSENT:
+            print(f"::error::stock.db 離線層非預期缺表：{', '.join(_unexpected)} —— 停止發布（data 分支保留上一版）")
+            return 1
+        print(f"::warning::stock.db 離線層非預期缺表：{', '.join(_unexpected)}（僅警告，仍發布）")
     return 0
 
 
