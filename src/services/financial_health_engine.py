@@ -581,7 +581,7 @@ def _balance_gap(fd: dict, who: str) -> tuple[float, str]:
     return _stmt_gap(fd, "總資產(千)", who, _BS_WHY_ABSENT, _BS_WHY_ZERO)
 
 
-def _b_num_ok(x: Any) -> bool:
+def _b_num_ok(x: object) -> bool:
     return isinstance(x, (int, float)) and not isinstance(x, bool) and x == x and x not in (float("inf"), float("-inf"))
 
 
