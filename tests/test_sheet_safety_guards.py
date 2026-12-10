@@ -352,6 +352,23 @@ def test_every_public_function_is_classified_read_or_write():
                    'delete_stock_watchlist', 'rename_sheet', 'save_portfolio', 'save_stock_watchlist'}
     unclassified = public - set(_READ_ENTRIES) - non_sheet_ops - known_write
     assert not unclassified, f'未歸類的對外函式（請判定讀／寫並更新守衛）：{sorted(unclassified)}'
-    for w in known_write & public:
-        h, hits = _read_path_violations(funcs, w)
-        assert h or hits, f'{w} 被標為寫入入口，但閉包沒有碰到寫入＝歸類錯誤'
+    bad = _misclassified_write_entries(funcs, known_write & public)
+    assert not bad, f'被標為寫入入口，但閉包沒有碰到寫入＝歸類錯誤：{bad}'
+
+
+def _misclassified_write_entries(funcs, entries) -> list:
+    """被標為寫入入口、但閉包完全沒碰寫入 helper／gspread 寫入方法的函式（歸類錯誤）。"""
+    return sorted(w for w in entries if not any(_read_path_violations(funcs, w)))
+
+
+def test_write_entry_classification_assertion_bites_when_a_write_entry_has_no_write():
+    """獨立負控：把寫入入口的寫入呼叫拿掉 ⇒ `_misclassified_write_entries` 必須點名它（斷言不空轉）。"""
+    src = _GSP_SRC.read_text(encoding='utf-8')
+    funcs = _module_functions(ast.parse(src))
+    assert _misclassified_write_entries(funcs, ['save_portfolio', 'rename_sheet']) == []   # 對照：原版全數歸類正確
+    # 合成：標為寫入入口的 `fake_writer` 實際沒碰任何寫入 helper／gspread 寫入方法 ⇒ 必須被點名
+    synth = _module_functions(ast.parse("def fake_writer(x):\n    return x + 1\n"))
+    assert _misclassified_write_entries(synth, ['fake_writer']) == ['fake_writer']
+    synth_ok = _module_functions(ast.parse("def fake_writer(ws):\n    ws.update([[1]])\n"))
+    assert _misclassified_write_entries(synth_ok, ['fake_writer']) == []
+    assert _misclassified_write_entries(funcs, ['load_portfolio']) == ['load_portfolio']
