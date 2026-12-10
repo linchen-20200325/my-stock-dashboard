@@ -70,3 +70,36 @@ def test_independent_valid_risk_retained_when_tech_failed(monkeypatch):
 def test_default_skip_path_unchanged_under_min_bars():
     v = W.evaluate_ticker("2330", _df(20), name="x")
     assert v.skipped_reason is not None and not v.evaluated and not v.fully_evaluated
+
+
+# ── consumer 負控：exit_score=None 不崩潰、不被當 0、不印「三維出場」（AI2 補項）──────
+def _scan_with(*verdicts):
+    return W.ScanResult(verdicts=tuple(verdicts), data_dates=("2026-12-10",))
+
+
+def test_consumers_handle_none_exit_score_without_crash_or_zero_semantics(monkeypatch):
+    from src.compute.notify.watchlist_message import format_quiet_health_check, format_watchlist_alert
+    monkeypatch.setattr(X, "_ma", lambda *_a, **_k: (_ for _ in ()).throw(RuntimeError("boom")))
+    v_failed = W.evaluate_ticker("2330", _df(300, drift=-0.003), name="甲")          # 均線跌破仍觸發；技術失敗 → score None
+    assert v_failed.tech_failed and v_failed.exit_score is None
+    scan = _scan_with(v_failed)
+    alert = format_watchlist_alert(scan, as_of="2026-12-10")
+    assert isinstance(alert, str) and "三維出場" not in alert                       # score=None 不印三維出場行（不當 0 分）
+    assert isinstance(format_quiet_health_check(scan, as_of="2026-12-10"), str)
+    # 無任何觸發的 failed 標的：健康檢查不得崩潰
+    monkeypatch.undo()
+    monkeypatch.setattr(X, "_ma", lambda *_a, **_k: (_ for _ in ()).throw(RuntimeError("boom")))
+    v_quiet = W.evaluate_ticker("2317", _df(300, drift=0.002), name="乙")
+    assert isinstance(format_quiet_health_check(_scan_with(v_quiet), as_of="2026-12-10"), str)
+
+
+def test_exit_score_consumers_are_only_the_none_guarded_message_line():
+    """src 內 `exit_score` 的讀取點只有 watchlist_message 的 `is not None` 防呆；無排序／比較（None 不會被當 0）。"""
+    import pathlib
+    import re
+    readers = []
+    for p in pathlib.Path("src").rglob("*.py"):
+        for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1):
+            if re.search(r"\.exit_score\b", line):
+                readers.append((p.name, line.strip()))
+    assert readers == [("watchlist_message.py", "if _v.exit_score is not None and _v.evaluated_dims < 3:")], readers
