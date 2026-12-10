@@ -847,11 +847,10 @@ def _peer_boundary(monkeypatch, n_peers: int) -> tuple[str, dict]:
     """真的 L2 `compute_etf_peer_ranking` ＋ 真的 L3 `_fetch_peer_ranks`；同儕 `n_peers` 檔、
     批次價格一律抓空 → 回 (L2 的 `_err`, L3 寫進 failed 的內容)。"""
     from src.compute.etf import etf_categories as CE   # 持有者子模組（勿 patch barrel，見 PEP 562 守衛）
-    import src.data.etf as DE
+    import src.data.etf.etf_fetch as DE
     monkeypatch.setattr(CE, "get_peers", lambda t: [f"P{i}.TW" for i in range(n_peers)])
     monkeypatch.setattr(CE, "get_category_name", lambda t: "x")
-    monkeypatch.setattr(DE, "fetch_etf_peer_history", lambda tickers, period="2y": pd.DataFrame(),
-                        raising=False)
+    monkeypatch.setattr(DE, "fetch_etf_peer_history", lambda tickers, period="2y": pd.DataFrame())
     import src.compute.etf.etf_calc as EC
     # L2 自帶 st.cache_data（以代號為鍵）：每一次探測前清掉，否則第二次拿到的是第一次的結果。
     EC.compute_etf_peer_ranking.clear()
