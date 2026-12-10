@@ -188,17 +188,17 @@
 | 總經 | M06 | 美國 10 年期公債殖利率 | 未列缺口 | 有日期欄；PIT 未證 | 未核（R2:A05 FRED 未登錄；Yahoo 無原文） | R（B 級，規則推導；`risk_radar.py:280` DGS10；是否入 Risk Cap 計分 NV）（P1 候選） |
 | 總經 | M07 | 美元指數 DXY | 未列缺口 | 有日期欄；PIT 未證 | 未核（R2:A04 Yahoo 無原文） | O（B 級，規則推導）（P1 候選） |
 | 總經 | M08 | 殖利率差／利差 | 缺 producer | 無日期欄（NV）；PIT 未證 | NV | 未分類（無定義無序列＝缺口列，不縮母集）（P1 候選） |
-| 總經 | M09 | 台灣製造業 PMI | 未列缺口 | 有日期欄；PIT 未證（LAG 表 ism_pmi＝1 日，`shared/staleness.py:234`，僅補註） | 未核（R2:M02 OGDL1；取得合法性 NV） | R（A 級；`shared/risk_cap_policy.py:55-61` REQUIRED_CORE_INPUTS `ISM_PMI_or_OECD_CLI`＝台灣 PMI 當月；前月 `PMI_Prev_Month` 併入本項去重）（P1 候選） |
+| 總經 | M09 | 台灣製造業 PMI | 未列缺口 | 有日期欄；PIT 未證（LAG 表 ism_pmi＝1 日，`shared/staleness.py:234`，僅補註） | 未核（R2:M02 OGDL1；取得合法性 NV） | R（A 級；`shared/risk_cap_policy.py:56-62` REQUIRED_CORE_INPUTS `ISM_PMI_or_OECD_CLI`＝台灣 PMI 當月；前月 `PMI_Prev_Month` 併入本項去重）（P1 候選） |
 | 總經 | M10 | 國發會景氣對策信號 | 未列缺口 | 有日期欄；PIT 未驗證（LAG 表 ndc_signal＝27 日，`shared/staleness.py:238`） | 未核（R2:M03：FM-T／data.gov.tw 6099 NV；StockFeel／MacroMicro 無證據） | O（B 級，規則推導）（P1 候選） |
 | 總經 | M11 | M1B／M2 年增率 | 未列缺口 | 有日期欄；PIT 未驗證（LAG 表 m1b_m2＝27 日，`staleness.py:241-254`；僅 1 個完整觀測點，:250-252 自承央行行事曆未核對） | 未核（R2:M04 CBC 無原文；OGDL v1 為搜尋摘要 INFERENCE） | m1b_yoy／m2_yoy＝O（A 級；`page_market.py:182-183`；`shared/risk_cap_policy.py:71` OPTIONAL_INPUTS `M1B_YoY_pct`／`M2_YoY_pct`，M1B／M2 腿 `shared/signal_thresholds.py:221` `M1B_M2_LEG_ENABLED=False`＝停用時報已停用、不計分）；gap＝E（A 級；`:184` 已停用不計分且為衍生）（P1 候選） |
 | 總經 | M12 | 美國核心 CPI 年增率 | 未列缺口 | 有日期欄；PIT 未驗證（LAG 表 us_core_cpi＝13 日，`staleness.py:236`；CPI 取最新修正值） | 未核（R2:M01 FRED 未登錄） | O（B 級，規則推導）（P1 候選） |
 | 總經 | M13 | Fed 利率 | 未列缺口 | 有日期欄；PIT 未證（LAG 表 fed_funds＝5 日，`shared/staleness.py:237`，僅補註） | 未核（R2:M10 FRED 未登錄） | O（B 級，規則推導）（P1 候選） |
 | 總經 | M14 | 台灣出口金額年增率 | 未列缺口 | 有日期欄；PIT 未驗證（LAG 表 tw_export＝10 日，`staleness.py:235`） | NV（R2:M05 MOF／海關「既有文件未見記載」；FRED 未登錄） | O（B 級，規則推導）（P1 候選） |
 | 總經 | M25 | USDTWD 新台幣匯率 | 未列缺口 | 有日期欄；PIT 未證 | 未核（R2:A08 Yahoo 無原文；FRED 未登錄） | O（B 級，規則推導）（P1 候選） |
-| 市場 | M01 | 台股加權指數 日 K | 未列缺口 | 有日期欄；PIT 未證 | 未核（R2:A01 Yahoo 無條款原文；DG-LIC HOLD） | R（A 級；`shared/risk_cap_policy.py:55-61` REQUIRED_CORE_INPUTS `Index_Below_MA5`）（P1 候選） |
-| 市場 | M05 | VIX 恐慌指數 | 缺 producer | 有日期欄；PIT 未證 | 未核（R2:A06 Yahoo 無原文） | R（A 級；`shared/risk_cap_policy.py:55-61` REQUIRED_CORE_INPUTS `VIX_Index`）（P1 候選） |
+| 市場 | M01 | 台股加權指數 日 K | 未列缺口 | 有日期欄；PIT 未證 | 未核（R2:A01 Yahoo 無條款原文；DG-LIC HOLD） | R（A 級；`shared/risk_cap_policy.py:56-62` REQUIRED_CORE_INPUTS `Index_Below_MA5`）（P1 候選） |
+| 市場 | M05 | VIX 恐慌指數 | 缺 producer | 有日期欄；PIT 未證 | 未核（R2:A06 Yahoo 無原文） | R（A 級；`shared/risk_cap_policy.py:56-62` REQUIRED_CORE_INPUTS `VIX_Index`）（P1 候選） |
 | 市場 | M15 | 漲跌家數 ADL | 未列缺口 | 無日期欄（NV）；PIT 未證 | 未核（R2:A12 估算部分 Yahoo 無原文；TWSE-T） | O（A 級；BACKLOG DH-ADL-OPEN-NAN，估算 proxy）（P1 候選） |
-| 市場 | M18 | 外資期貨淨口 | 未列缺口 | 有日期欄；PIT 未證 | 未核（R2:C08 TAIFEX 僅一句無依據，不可引用） | R（A 級；`shared/risk_cap_policy.py:55-61` REQUIRED_CORE_INPUTS `Futures_Net_Short`）（P1 候選） |
+| 市場 | M18 | 外資期貨淨口 | 未列缺口 | 有日期欄；PIT 未證 | 未核（R2:C08 TAIFEX 僅一句無依據，不可引用） | R（A 級；`shared/risk_cap_policy.py:56-62` REQUIRED_CORE_INPUTS `Futures_Net_Short`）（P1 候選） |
 | 市場 | M19 | 三大法人現貨淨買賣超 | 未列缺口 | 有日期欄；PIT 未證 | 未核（R2:C01 TWSE-T；C03 FM-T） | O（B 級，規則推導）（P1 候選） |
 | 市場 | M20 | 融資餘額 | 未列缺口 | 無日期欄（NV）；PIT 未證 | 未核（R2:C05 TWSE-T／FM-T；備援站台無證據） | O（B 級，規則推導）（P1 候選） |
 | 市場 | M21 | 選擇權 PCR | 未列缺口 | 有日期欄；PIT 未證 | 未核（R2:C10 同 C08） | O（A 級；`shared/risk_cap_policy.py:71` OPTIONAL_INPUTS `PCR`：缺照算、未評估須揭露）（P1 候選） |
