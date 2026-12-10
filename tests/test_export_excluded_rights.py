@@ -48,7 +48,8 @@ def test_excluded_rights_covers_every_exported_table_with_known_reasons():
     assert set(E.EXCLUDED_RIGHTS.values()) <= {E.RIGHTS_PROHIBITED, E.RIGHTS_UNVERIFIED}
     assert E.RIGHTS_PROHIBITED == "prohibited_redistribution" and E.RIGHTS_UNVERIFIED == "rights_unverified"
     # FinMind／Yahoo 衍生表＝禁止再散布（G1：現證據 0 表可留）
-    for t in ("institutional_flow", "margin", "futures_oi", "futures_night", "market_index"):
+    # macro_tw_signal：G1 核（#1660）主源 FinMind:TaiwanBusinessIndicator → prohibited（備援 6099 另註 unverified）
+    for t in ("institutional_flow", "margin", "futures_oi", "futures_night", "market_index", "macro_tw_signal"):
         assert E.EXCLUDED_RIGHTS[t] == E.RIGHTS_PROHIBITED
 
 

@@ -620,7 +620,7 @@ EXCLUDED_RIGHTS: dict[str, str] = {
     "macro_tw_pmi": RIGHTS_UNVERIFIED,
     "stock_technical": RIGHTS_PROHIBITED,      # FinMind／Yahoo
     "monthly_revenue": RIGHTS_PROHIBITED,      # FinMind 主源
-    "macro_tw_signal": RIGHTS_UNVERIFIED,      # NDC（＋FinMind）
+    "macro_tw_signal": RIGHTS_PROHIBITED,      # 主源 FinMind:TaiwanBusinessIndicator（表 source 欄）；備援 data.gov.tw 6099＝unverified（NV／近期 404）
     "futures_oi": RIGHTS_PROHIBITED,           # FinMind
     "futures_night": RIGHTS_PROHIBITED,        # FinMind
 }
