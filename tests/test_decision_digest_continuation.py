@@ -195,8 +195,8 @@ def test_no_production_caller():
     hits = []
     for p in _files():
         rel = p.relative_to(REPO).as_posix()
-        if rel == _MOD:
-            continue
+        if rel in (_MOD, "src/services/decision_digest_evidence_sidecar.py"):
+            continue    # 後者是同家族、同樣零 production caller 的側車（其自身由 test_decision_digest_evidence_sidecar 守）
         for n in ast.walk(ast.parse(p.read_text(encoding="utf-8"))):
             nm = (n.id if isinstance(n, ast.Name) else n.attr if isinstance(n, ast.Attribute)
                   else n.name.split(".")[-1] if isinstance(n, ast.alias)
