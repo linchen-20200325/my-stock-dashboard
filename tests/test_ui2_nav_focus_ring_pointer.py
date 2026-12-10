@@ -19,12 +19,13 @@ import pytest
 from tests.ui2_browser import launch_or_fail, require_browser
 
 ROOT = Path(__file__).resolve().parents[1]
+RULE_TARGET = '.st-key-ui2_target_mode_box [role="radiogroup"]>label:has(input:focus-visible):not([data-focused]:not([data-focus-visible])){outline:2px solid currentColor;outline-offset:2px}'
 RULE = '.st-key-ui2_nav [role="radiogroup"]>label:has(input:focus-visible):not([data-focused]:not([data-focus-visible])){outline:2px solid currentColor;outline-offset:-2px}'
 
 
 def test_rule_text_pinned_and_keyboard_ring_not_removed():
     from src.ui2.shell import css
-    assert RULE in css.CSS
+    assert RULE in css.CSS and RULE_TARGET in css.CSS
     assert css.CSS.count('label:has(input:focus-visible)') >= 1 and "outline:2px solid currentColor" in RULE   # 鍵盤環仍在
 
 
@@ -79,5 +80,33 @@ def test_no_ring_on_load_or_after_pointer_click_but_ring_on_keyboard(browser, ap
         pg.wait_for_timeout(1500)
         o = pg.evaluate(_OUTLINES)
         assert o.count("solid") == 1                                        # 鍵盤：恰有一個焦點環（不減）
+    finally:
+        pg.close()
+
+
+_MODE_OUTLINES = ("() => [...document.querySelectorAll('.st-key-ui2_target_mode_box [role=radiogroup]>label')]"
+                  ".map(l => getComputedStyle(l).outlineStyle)")
+
+
+@pytest.mark.parametrize("theme", ["", "?theme=dark"])
+@pytest.mark.parametrize("w,h", [(390, 844), (1440, 900)])
+def test_target_mode_pills_no_ring_after_pointer_click_but_ring_on_keyboard(browser, app_url, theme, w, h):
+    """🎯 標的頁模式膠囊（同型同根）：載入無框、點選後無框、鍵盤恰一個框。"""
+    pg = browser.new_page(viewport={"width": w, "height": h})
+    try:
+        pg.goto(app_url + theme)
+        pg.wait_for_selector(".st-key-ui2_nav", timeout=40000)
+        pg.wait_for_timeout(1000)
+        pg.locator(".st-key-ui2_nav label").nth(2).click()                  # 切到 🎯 標的
+        pg.wait_for_selector(".st-key-ui2_target_mode_box [role=radiogroup]>label", timeout=40000)
+        pg.wait_for_timeout(1000)
+        before = pg.evaluate(_MODE_OUTLINES)
+        assert len(before) >= 2 and set(before) == {"none"}                 # 載入：無框
+        pg.locator(".st-key-ui2_target_mode_box [role=radiogroup]>label").nth(1).click()
+        pg.wait_for_timeout(1500)
+        assert set(pg.evaluate(_MODE_OUTLINES)) == {"none"}                 # 點選後：不框住
+        pg.keyboard.press("ArrowLeft")
+        pg.wait_for_timeout(1500)
+        assert pg.evaluate(_MODE_OUTLINES).count("solid") == 1              # 鍵盤：恰一個框
     finally:
         pg.close()
