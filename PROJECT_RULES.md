@@ -1646,7 +1646,7 @@ class DataPoint:
 | MOF | 進出口 | 月後 ~8-10 天 | **是**(後續月修 ±5%) | 公告日 |
 | TWSE / TPEX | 收盤行情 / 法人 | 同日盤後 ~14:30 TW | 低 | 交易日 + 17:00 後可信 |
 | TAIFEX | 期貨 / 選擇權 / PCR | 同日盤後 ~14:00 TW | 無 | 交易日 |
-| Yahoo Finance | OHLCV | Yahoo 美股 EOD＝美東 16:00（VIX 16:15）：夏令≈翌日 04:00 TW（VIX 04:15），冬令≈05:00 TW（VIX 05:15）；以美東時區換算 | 無 | 交易日(TW 用 T+1 才齊) |
+| Yahoo Finance | OHLCV | Yahoo 美股 EOD＝美東 16:00（VIX 16:15）（交易所收盤時刻屬外部事實，無碼錨）：夏令≈翌日 04:00 TW（VIX 04:15），冬令≈05:00 TW（VIX 05:15）；以美東時區換算 | 無 | 交易日(TW 用 T+1 才齊) |
 | IMF | M1B 備援 | 月後 1-2 月 | 可能 | 公告日 |
 
 **對齊規則**:
@@ -1842,7 +1842,7 @@ np.isclose(a, b, rtol=1e-9, atol=1e-12)
 **業務時點**：
 - TWSE 同日盤後 ≈ 14:30 TW（17:00 後資料完整）
 - TAIFEX 同日盤後 ≈ 14:00 TW
-- Yahoo 美股 EOD＝美東 16:00（VIX 16:15）：夏令≈翌日 04:00 TW（VIX 04:15），冬令≈05:00 TW（VIX 05:15）；以美東時區換算
+- Yahoo 美股 EOD＝美東 16:00（VIX 16:15）（交易所收盤時刻屬外部事實，無碼錨）：夏令≈翌日 04:00 TW（VIX 04:15），冬令≈05:00 TW（VIX 05:15）；以美東時區換算
 - CBC EF15M01 monthly（M1B／M2）月後 ~27 天（現行 cron 取數源為 EF15M01，批 R #732 起；2026-07 資料最晚 2026-08-27 上架；依據與限制見 §2.3 表 CBC M1B/M2 列）
 - GitHub Actions cron `update_macro_history.yml` 設 UTC 09:00 = TW 17:00（收盤後）✅
 - `recalibrate_macro.yml` 每季首日 UTC 00:00（1/4/7/10 月）
