@@ -40,7 +40,7 @@
 | **VN1-PG-L-E-OLDUI-EDU** | OPEN | `src/ui/tabs/tab_edu.py:367`「Yahoo 1hr / EOD 翌日 04:00 TW」只在夏令成立（VN1-PG-L-PIT-GAPS (e) 同類殘留）；`src/ui/tabs/tab_edu.py` 屬 Old UI，凍結（DEC-019），只登記不改。owner AI2；恢復條件＝UI2 出現同類教學文案時，沿用 PROJECT_RULES 4.5 節 Yahoo EOD 時點寫法（美東 16:00／VIX 16:15 換算，夏令≈翌日 04:00 TW、冬令≈05:00 TW，以美東時區換算；依賴 #1605 合併，合併前該寫法尚未在 main）。 |
 | **UI2-NARROW320-NAV-MARGIN** | OPEN | A1 #1613 證據（git_sha 9f58bafc）：320px 窄寬導覽餘裕低於 160px——stale 134.4、unavailable 96.0；原因＝窄寬折行（A1 DOM 量測，未獨立複驗）；R7 §2 明列 320 無橫捲（已 PASS）；D1 核證原件（唯讀；AI2 採用）：DEC-133（`docs/DECISIONS.md` 客戶原文 fence L7570–7573）門檻句「導覽餘裕維持既有 ≥160px 的驗收門檻；未達就停止，不擅自更改設計」只寫「手機」，明文無寬度例外；唯一寬度字樣 390／1440 為驗收截圖尺寸。依 GPT c7574516879 Q8 不得自行豁免：320 屬局部 Copy／版面 Gate 缺口（320 量測 stale 134.4、unavailable 96.0；390 起既有 160 不動；320 無橫捲已 PASS）；320 是否屬「手機」量測點無明文＝NV，恢復條件＝客戶原訊息或 GPT 裁示。不修不豁免。owner A1。 |
 | **OLDUI-PORTFOLIO-GATES-MISSING0** | OPEN | `src/compute/etf/portfolio_gates.py:331` None→0 造成假偏離；`src/compute/etf/portfolio_coherence.py:45/92` 缺市值排除仍當完整。唯一 import／呼叫＝Old UI `src/ui/etf/etf_tab_portfolio.py:428`（portfolio_gates import）／`:434`（evaluate_rebalance_gate 呼叫）／`:457`（portfolio_coherence import）／`:460`（assess_stock_bond 呼叫）（DEC-019 凍結，只登記不改）；`src/ui/views/page_hold.py:178／3213–3214` 僅註解與字串提及、非呼叫；UI2 不 import；恢復條件＝UI2 重用這兩支時先修。owner AI2。 |
-| **DEP-UNUSED-GENAI** | OPEN | `requirements.txt:91` `google-generativeai` 未被 import；第五級（非必要整理）；AI2 依客戶 c7572755395 第 8 節第⑤級「剩餘容量處理」已派 A1 核證後處理（#1635 在途：核證未使用→刪一行），A1 PR 合併後翻 DONE；若核證有使用則改 NV 維持。owner AI2。 |
+| **DEP-UNUSED-GENAI** | DONE | `requirements.txt:91` `google-generativeai` 未被 import；第五級（非必要整理）；AI2 依客戶 c7572755395 第 8 節第⑤級「剩餘容量處理」已派 A1 核證後處理（核證全 repo 0 import→刪 `requirements.txt` 該行）；已合併 #1635（main 9f556044）。owner AI2。 |
 | **GEMINI-KEY-LEAST-PRIVILEGE** | OPEN | 出處：G1 #1630 QA 殘餘 4(a)；P2；屬 workflow／排程 Gate，不施工。#1630 後 `.github/workflows/push_holdings_daily.yml:68`、`push_weekly_report.yml:54` 仍注入 `secrets.GEMINI_API_KEY`，程式已不使用（`scripts/push_weekly_report.py:172` 讀 env 傳 api_key 無作用）；最小權限應移除 env 注入。Producer／Consumer：無（workflow 設定）。owner：本人（workflow Gate）；恢復條件＝本人核准改 workflow。#1630 合併後補 sha。 |
 | **OHLCV-BADVAL-PANDAS-CLASSIFY** | OPEN | 出處：P1 #1628 本文（NV，本批未複驗）；P2。`finmind_client` 建 DataFrame 時 pandas ≤3.0.x 對超大整數 OverflowError，壞值歸 fetch_failed（3.1.2 歸 invalid_data）；non-strict 路徑對確定壞值重試 retries 次各 sleep(1)。金融正確性不受影響（無 0、無假值）；改 L1 共用 client 行為屬另評。Producer／Consumer：L1 finmind_client／其下游 OHLCV 讀者。owner AI2；恢復條件＝有任務動 finmind_client 或觀察到實際重試成本。#1628 已合併（main 92de7082）。 |
 | **VN1-C-MD-V2-AUDIT** | OPEN | Market Direction v2 後續 Audit：GitHub 無此名稱定義，定義來源待客戶提供，不得推測；客戶確認範圍與指涉後才登記。owner：客戶。 |
@@ -1420,6 +1420,7 @@
 | PR #1623 | tests(ui2)：Ad-hoc 隔離守衛詞表補 O1 缺口寫入動詞；main 0d10851f。 |
 | PR #1625 | test(ui2)：W11 宣稱同義句加嚴（O1 #1609）；main e55b3934。 |
 | PR #1627 | test(fin-health)：DH-FIN-HEALTH-CF S1 補釘 prev_period 五欄＋_v_opt 非有限值說明；main 7da905eb。 |
+| PR #1635 | chore(deps)：移除未使用的 google-generativeai（DEP-UNUSED-GENAI）；main 9f556044。 |
 | PR #1628 | test(ohlcv)：超大整數壞值測試與 pandas 版本無關＋整條 finmind_get 鏈守衛（OHLCV-BADVAL-PANDAS-CLASSIFY 之測試面）；main 92de7082。 |
 | PR #1624 | feat(ui2)：🗂 資料與設定「各項明細」原生多選狀態篩選（R7 §2「完整可篩選健康明細」；AI2 R1 派工，零新字串）；main 4585c313。 |
 
