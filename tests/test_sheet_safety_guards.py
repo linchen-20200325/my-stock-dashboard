@@ -31,6 +31,10 @@ _READ_ENTRIES = (
     'read_sheet_title', 'session_binding_snapshot',
     # AB-4r（AB4R-SHEET-SAFETY-ENTRIES，有意識的新增，⛔ 不是漏列）：指定分頁原字串讀取（純讀，零寫入）。
     'read_worksheet_values',
+    # AB-4r 同類殘留（AB4R-SHEET-SAFETY-ENTRIES-2，有意識的新增，⛔ 不是漏列）：`load_portfolio` 的並列「帶計數」純讀版。
+    'load_portfolio_tallied',
+    # 同模組純函式（不碰 Sheet，閉包為空）：一併納入，避免日後被塞進寫入而不被守衛看見。
+    'parse_portfolio_records', 'parse_watchlist_records', 'tally_portfolio_records', 'classify_read_error',
 )
 #: 只為寫入而存在的 helper（讀取路徑不得傳遞呼叫到它們）。
 _WRITE_HELPERS = {
@@ -90,7 +94,7 @@ def test_l1_read_paths_have_no_write_calls(entry):
 
 
 #: 必須在清單內的讀取入口（AB4R-SHEET-SAFETY-ENTRIES）：從 `_READ_ENTRIES` 拿掉任何一個 ⇒ 這支轉紅（否則拿掉＝守衛靜默失效）。
-_REQUIRED_READ_ENTRIES = ('read_worksheet_values',)
+_REQUIRED_READ_ENTRIES = ('read_worksheet_values', 'load_portfolio_tallied')
 
 
 def test_required_read_entries_are_listed_in_the_guard():
@@ -324,3 +328,30 @@ def test_every_read_path_makes_zero_writes(tripwire):
             pass
     assert tripwire.writes == [], tripwire.writes
     assert tripwire.opened, '前提:讀取真的打到(假的)Google'
+
+
+@pytest.mark.parametrize('inject', ['ws.update([[1]])', '_write_whole_sheet(None, None, None)'])
+def test_load_portfolio_tallied_guard_bites_when_a_write_is_injected_into_its_read_path(inject):
+    """負控：在 `load_portfolio_tallied` 的傳遞路徑（`_load_portfolio_tallied_raw`）塞寫入 ⇒ 守衛必須抓到。"""
+    src = _GSP_SRC.read_text(encoding='utf-8')
+    anchor = "    _status, _payload = _read_status(_load_portfolio_tallied_rows,\n"
+    assert src.count(anchor) == 1, '突變點不在了（原始碼變了，請更新本負控）'
+    mutated = src.replace(anchor, f"    {inject}\n" + anchor)
+    helpers, hits = _read_path_violations(_module_functions(ast.parse(mutated)), 'load_portfolio_tallied')
+    assert helpers or hits, f'注入 {inject!r} 後守衛沒有抓到＝判準空轉'
+    clean_h, clean_hits = _read_path_violations(_module_functions(ast.parse(src)), 'load_portfolio_tallied')
+    assert not clean_h and not clean_hits
+
+
+def test_every_public_function_is_classified_read_or_write():
+    """盤點守衛：模組內每個對外（非底線）函式都必須被歸類為「讀取入口」或「已知寫入／管理入口」，新增函式未歸類 ⇒ 紅。"""
+    funcs = _module_functions(ast.parse(_GSP_SRC.read_text(encoding='utf-8')))
+    public = {n for n in funcs if not n.startswith('_')}
+    non_sheet_ops = {'clear_read_cache', 'invalidate_my_read_cache', 'invalidate_sheet_read_cache'}  # 快取操作，不碰 Sheet
+    known_write = {'add_to_stock_watchlist', 'append_forward_test_picks', 'create_new_sheet', 'delete_portfolio',
+                   'delete_stock_watchlist', 'rename_sheet', 'save_portfolio', 'save_stock_watchlist'}
+    unclassified = public - set(_READ_ENTRIES) - non_sheet_ops - known_write
+    assert not unclassified, f'未歸類的對外函式（請判定讀／寫並更新守衛）：{sorted(unclassified)}'
+    for w in known_write & public:
+        h, hits = _read_path_violations(funcs, w)
+        assert h or hits, f'{w} 被標為寫入入口，但閉包沒有碰到寫入＝歸類錯誤'
