@@ -230,31 +230,50 @@ etf_fetch  ←  etf_calc  ←  etf_render  ←  etf_dashboard (shim)
 > `strategy_box` / `strategy_conclusion` 為正名（舊名 `teacher_box` / `teacher_conclusion` 保留過渡 alias，測試釘住 alias 指向新函式）。`TestNoPersonNameInSource`
 > 守衛：`ui_widgets.py` 原始碼與渲染輸出皆不得再出現人名。
 
-### §6.6 `_no_ai_survival` 100-100-10（A／B／C）現況（以 `src/services/financial_health_engine.py` 為準；2026-12-10 現況核對）
+### §6.6 `_no_ai_survival` 100-100-10（A／B／C）現況｜目標（以 `src/services/financial_health_engine.py` 為準；2026-12-10 現況核對；**同一權威位置，不另立第二份公式**）
 
-A＝現金流量比率 `OCF / 流動負債 × 100`，判 `> FH_CASHFLOW_RATIO_MIN_PCT`（**嚴格大於**）；
-B＝現金流量允當比率，判 `>= FH_CASHFLOW_ADEQUACY_MIN_PCT`（**大於等於**）；
-C＝現金再投資比率 `(OCF − 現金股利) / (固定資產 + 長期投資) × 100`，判 `> FH_CASH_REINVEST_MIN_PCT`（**嚴格大於**）。
-A／C 與 B 的等號歸屬不同（恰等於 100／10 時 A、C Fail、B Pass）——**現行實作、尚未裁示是否統一**（見 BACKLOG `SPEC-CODE-VALUE-DRIFT-AUDIT`）。
+「現況」欄＝origin/main 程式實際行為；「目標」欄＝已裁示方向或「未裁」（未裁者**不改程式**；金融行為變更須客戶／本人裁示，見 BACKLOG `SPEC-CODE-VALUE-DRIFT-AUDIT`）。
 
-B 項分支（依序判定；`FH_CF_PERIOD_BASIS_PROVEN` 現行預設 **True**＝維持正式行為，Q17 待裁前不切換）：
+A＝現金流量比率 `OCF / 流動負債 × 100`；B＝現金流量允當比率（5 年實際，或 1Q 估算 `OCF / (capex + max(inv − inv_p, 0) + div) × 100`）；C＝現金再投資比率 `(OCF − 現金股利) / (固定資產 + 長期投資) × 100`。
 
-| 條件（依序） | b_val | b_display | b_st |
-|---|---|---|---|
-| `b_item_5y.status == "ok"` 且有 ratio | 5y 實際值 | `"127.3%（5年實際）"` | Pass/Fail |
-| `"insufficient_data"` | None | `"N/A（上市未滿5年）"` | Fail |
-| `"error"` | None | `"N/A（5年歷史資料未取得）"` | N/A |
-| 旗標 `FH_CF_PERIOD_BASIS_PROVEN=False` 且有 OCF（單季估算路徑） | None | `NA_CF_BASIS_UNPROVEN`（`"N/A (現金流期間口徑未證)"`） | N/A |
-| 現金流量表沒回來（OCF 讀到 0／欄位不存在） | None | `NA_NO_CASHFLOW`（`"N/A (現金流量表缺漏)"`） | N/A |
-| 資本支出查無，或「存貨 > 0 且存貨前期查無」 | None | `NA_FIELD_ABSENT`（`"N/A (欄位缺漏)"`） | N/A |
-| 其餘（缺 `b_item_5y` key：unit test／legacy；旗標=True 時為現行預設單季估算） | **1Q 估算** | `"XX.X%(1Q估)"` | Pass/Fail |
+| 項 | 現況（等號） | 目標 |
+|---|---|---|
+| A | `> FH_CASHFLOW_RATIO_MIN_PCT`（嚴格大於） | 維持（未裁示變更） |
+| B | `>= FH_CASHFLOW_ADEQUACY_MIN_PCT`（大於等於；`financial_health_engine.py:620`［5 年］、`:643`［1Q 估算］） | **嚴格大於**（本人 2026-12-10 裁示，#1199 c7588905546；射程僅 B）；實作 PR 待合，合併前現況仍為 `>=` |
+| C | `> FH_CASH_REINVEST_MIN_PCT`（嚴格大於） | 維持（未裁示變更） |
 
-1Q 估算公式：`b_val = OCF / (capex + max(inv − inv_p, 0) + div) × 100`；分母 ≤ 0 → display `"N/A"`、status N/A。
+其餘等號（現金 25%／DSO 15／流動速動比等）**未裁、不動**（見 §13.2）。`FH_CF_PERIOD_BASIS_PROVEN` 現行預設 **True**＝維持正式行為，Q17 待裁前不切換。
+
+B 項分支（依序判定）：
+
+| 條件（依序） | b_val | b_display | b_st（現況） | 目標 |
+|---|---|---|---|---|
+| `b_item_5y.status == "ok"` 且 `ratio is not None` | 5y 實際值 | `"127.3%（5年實際）"` | Pass/Fail | 同現況（等號依上表 B 列） |
+| `"insufficient_data"` | None | `"N/A（上市未滿5年）"` | **Fail**（顯示 N/A 但 b_st＝Fail，`:621-624`）→ 整條 100-100-10 可能被拉成 Fail | **未裁**（顯示與判定不一致＝已識別落差；是否改 N/A 屬金融行為變更） |
+| `"error"` | None | `"N/A（5年歷史資料未取得）"` | N/A | 同現況 |
+| 旗標 `FH_CF_PERIOD_BASIS_PROVEN=False` 且有 OCF | None | `NA_CF_BASIS_UNPROVEN`（`"N/A (現金流期間口徑未證)"`） | N/A | Q17 待本人裁示 |
+| `_cf_gap`（見下） | None | `NA_NO_CASHFLOW`（`"N/A (現金流量表缺漏)"`） | N/A | **未裁**（真 0 與查無是否分流） |
+| 資本支出查無，或「存貨 > 0 且存貨前期查無」 | None | `NA_FIELD_ABSENT`（`"N/A (欄位缺漏)"`） | N/A | 同現況 |
+| **其餘**：缺 `b_item_5y` key、`b_item_5y == {}`、`status=="ok"` 但 `ratio is None`、**未知 status**（例 `"pending"`）、有 ratio 但無 status | **1Q 估算** | `"XX.X%(1Q估)"` | Pass/Fail | **未裁**：不合格／未知的 5 年結果會落入單季估算（見下實測） |
+
+`_cf_gap` 現況（`:589`）：`_cf_gap = ocf_state != FIELD_VALUE`——`_read()`（`:431-453`）已把「欄位在且值真為 0」（`FIELD_ZERO`）與「查無／None／NaN」（`FIELD_ABSENT`）分開，但 `:589` **把兩者併為缺漏**：OCF 真 0 與 OCF 查無走同一缺漏分支（**不是**「已證真 0 才缺」，也不是「僅查無才缺」）；同檔其他欄位（資本支出、固定資產、存貨前期）則是分開處理，兩處語意混用。分母 `capex + inv_inc + div ≤ 0` → display `"N/A"`、status N/A。
+
+實測（合成資料，A／C 恆 Pass；`tests/test_fh_spec_branch_facts.py` 釘住）：
+
+| 輸入 | `Cash_Flow_Adequacy` | 整條 `Status` |
+|---|---|---|
+| 無 `b_item_5y` key／`{}`／ok 無 ratio／未知 status／有 ratio 無 status | `"315.8%(1Q估)"`（單季估算） | Pass |
+| `insufficient_data` | `"N/A（上市未滿5年）"` | **Fail** |
+| `error` | `"N/A（5年歷史資料未取得）"` | Pass（N/A 項不計入失敗） |
+| `ok`＋ratio 150.0 | `"150.0%（5年實際）"` | Pass |
+| OCF 真 0／OCF 查無／OCF None | `"N/A (現金流量表缺漏)"` | N/A |
+| 資本支出查無 | `"N/A (欄位缺漏)"` | Pass（B 為 N/A、A／C Pass） |
+| 資本支出真 0 | `"1500.0%(1Q估)"` | Pass |
 
 整條 100-100-10 的 `rule_st`：A、B、C 三項全 N/A，或旗標=False 導致口徑未證 → `N/A`（不判 Pass）；否則 A、B、C 皆為 Pass 或 N/A 才 Pass，任一 Fail → Fail。
 旗標=False 時 A、C 與 B 的單季估算一律 N/A（B 的 5 年實際保留顯示於 Cash_Flow_Adequacy 供參考、不計入 Pass/Fail）；存活能力模組不可判時輸出 Data_Gap，`no_ai_overall_verdict` 整體 N/A（Q15(b)／Q17；正式切換仍待本人裁示）。
 
-### §6.7 Sharpe 比率現況口徑（三處並存；只記現況，不寫目標態）
+### §6.7 Sharpe 比率現況｜目標（三處並存；同一權威位置：現況＝程式實際，目標＝已裁方向，未裁者不改程式）
 
 | 位置 | 公式 | 期間／年化 | rf | 缺值處理 | 消費端 |
 |---|---|---|---|---|---|
@@ -263,7 +282,15 @@ B 項分支（依序判定；`FH_CF_PERIOD_BASIS_PROVEN` 現行預設 **True**�
 | `src/compute/scoring/scoring_engine.py`（動能子項） | `ret20 / (σ20 × √20 + 1e-10)`；`ret20 = 收盤[-1]/收盤[-20] − 1`；σ20＝20 日日報酬 std | 20 日期間值，**非年化**（年化須 ×√(252/20)）；`MOM_SHARPE_GOOD` 門檻對此值校準 | **無（等同 rf=0）** | 資料 < 20 根：`ret20=0`、`σ20=0.01` → 子分 0（非 None） | 個股評分 |
 
 另：ETF 效率前緣（`etf_calc.py::compute_efficient_frontier`）以 rf=0 計 Sharpe（僅相對比較）。
-rf 現況：5.33 為 2024 年 FEDFUNDS 水準的失敗 fallback（`shared/signal_thresholds.py::ETF_SHARPE_RF_FALLBACK_PCT`），**不是已核准的固定基準**；現行 live 路徑 `dividend_station_service.py:884-891` 先呼叫 `ensure_etf_rf_injected()`（`etf_scoring_service.py:16-41`，吞例外回 None）再取 `get_risk_free_rate_pct()`：注入失敗（ensure 回 None）→ 沿用未注入的 5.33 fallback；**僅取 rf 的呼叫本身拋例外才退 0.0**（兩個不同 fallback，前者為常見路徑）。FEDFUNDS 為美元利率、報酬為台幣，**幣別不一致**；台幣無風險利率來源與口徑待 Q27(ii)／本人 Gate，**未裁示前不改程式**。三個口徑的數值不可互比。
+rf 現況｜目標：
+
+| | 現況 | 目標 |
+|---|---|---|
+| 5.33 | 2024 年 FEDFUNDS 水準的失敗 fallback（`shared/signal_thresholds.py::ETF_SHARPE_RF_FALLBACK_PCT`），**非合法固定基準**、不是已核准的基準 | 不得當固定基準 |
+| live 路徑 | `dividend_station_service.py:884-891` 先 `ensure_etf_rf_injected()`（`etf_scoring_service.py:16-41`，吞例外回 None）再取 `get_risk_free_rate_pct()`：注入失敗 → 沿用未注入的 5.33；**僅取 rf 的呼叫本身拋例外才退 0.0**（兩個不同 fallback；0.0 同樣**非合法基準**） | 依下一列 |
+| 幣別 | FEDFUNDS 為美元利率、報酬為台幣，**幣別不一致** | Q27(ii)／②方向已裁（#1199 c7585434902 及既有答案）：**未證同幣別 rf 不評 B（health_b）、不依 B 作正向加碼／換入**；#1659 候選施工，正式切換待本人 |
+
+三個口徑的數值不可互比。
 
 ---
 
@@ -416,6 +443,8 @@ AI 總結 prompt 補餵 `tab_stock` 已實算的章節（全程 try/except 防�
 - `parse_news_sentiment(raw)`：去 ```json 圍欄 + 抓首個 `{...}`（本檔自帶正則）；非法 label 正規化為「中性」、confidence clamp 0-100。
 - `evaluate_exit_signals(tech, chip_signal, news, news_conf_threshold=50) -> {'score','icon','label','color','dims':[(名稱,命中,說明)],'hit_names','headline'}`；`news=None` 代表「未掃描」（最高僅能達 2 分）。
   - **缺值現況（只記現況）**：`compute_tech_bearish` 在資料 < 20 根、無 `close` 欄或例外時回 `bearish=False`、`reasons=[]`（僅例外分支寫 stderr；資料 < 20 根與無 `close` 欄為靜默回傳）；`tech=None`、`chip_signal=''`、AI 失效（`judge_news_sentiment` 回「中性、ok=False」）都不產生「未評估」標示，三維皆未命中時 headline 為「🟢 訊號清淡（三維未轉空）」。現行 consumer：舊 UI（個股／個股組合 tab，DEC-246 已停用）與 `src/compute/notify/watchlist_triggers.py`（推播；觸發＝`TRIGGER_MA_CROSS`（均線跌破穿越）、`TRIGGER_TECH_BEARISH`（技術面轉空）、`TRIGGER_EXIT_SIGNALS`（score ≥ `EXIT_SIGNAL_ACTIONABLE_SCORE`＝2），缺資料不觸發；`scan_ticker` 預設 `min_bars=21`，K 線 < 21 根或缺 `close` 欄於呼叫 `compute_tech_bearish` 前即 skipped（`watchlist_triggers.py:230-236`），故預設路徑資料不足不會進入 `evaluated_dims`；其 `evaluated_dims` 以 `tech is not None` 計，`compute_tech_bearish` 恆回 dict，僅在函式內例外或呼叫端調低 `min_bars` 時，技術維度才會在資料不足下仍被計為已評估）。缺值改標「資料不足」屬金融行為變更，未裁示。
+
+    **現況｜目標（§10.3 缺值）**：｜現況｜`compute_tech_bearish` 對資料不足回 `bearish=False`，與「真無轉空」同值；`tech` 恆回 dict 故 `tech is not None` 恆成立；0 命中時 headline 顯示「🟢 訊號清淡」。已識別現況缺陷（GPT 2026-12-10 14:11Z 判定）：**真無轉空 ≠ 無可評證據；未評不得標安全**；獨立有效風險保留。｜目標｜未裁（缺值改標屬金融行為變更）；**不因舊 UI（DEC-246）停用而結案**——義務保留，掛 BACKLOG `SPEC-CODE-VALUE-DRIFT-AUDIT`。｜Live 呼叫端｜`watchlist_triggers.scan_ticker` 預設 `min_bars=21` 於 `:230-236` 先 skipped（實證），故預設路徑不進 `evaluated_dims`；是否另有 live 呼叫端／調低 `min_bars` 的組態，待與 B1 核對（NV）。
 - `compute_macd(series, *, fast=12, slow=26, signal=9, adjust=False)`：MACD 三線 SSOT kernel，回 `(dif, dea, hist)`；`weekly_macd_hist(close) -> list ｜ None`：日K→週K→標準週 MACD 柱，樣本 <35 週回 None；`build_news_prompt(name, headlines)`。
 
 ### §10.4 兩 tab 接線
@@ -576,7 +605,7 @@ AI 總結 prompt 補餵 `tab_stock` 已實算的章節（全程 try/except 防�
 |---|---|---|
 | 現金佔總資產 25% | `_no_ai_survival`／`_derive_basic_from_fin_data`：`>= 25` Pass／🟢；`_no_ai_solvency` 條件 A：`> 25` | 前者算安全、後者算未達 |
 | DSO 15 天 | `_no_ai_survival`：`< 15` Pass；`_no_ai_solvency` 條件 B：`0 < 天數 <= 15` | 前者 Acceptable、後者算「天天收現」 |
-| 現金流 100／100／10 | A、C：`>`；B：`>=`（見 §6.6） | A、C Fail、B Pass |
+| 現金流 100／100／10 | A、C：`>`；B 現況：`>=`（見 §6.6）；**B 本人已裁嚴格大於（2026-12-10，#1199 c7588905546），實作 PR 待合**；A、C 及其餘未裁、不動 | 現況：A、C Fail、B Pass；B 實作合併後：三者恰等於皆 Fail |
 | 流動／速動比 300／150 | `_no_ai_solvency`：`>`（常數名為 `MIN`） | Fail_Initial |
 | 負債比 60／70 | `_no_ai_financial_structure`：`< 60` Pass、`<= 70` Warning；`_derive_basic_from_fin_data`：`<= 40` 🟢、`<= 60` 🟡 | 60 在前者為 Warning、後者為 🟡 |
 | 毛利 40／安全邊際 60／淨利率 10／以長支長 100／盈餘品質 100 | `>=` | Pass／Good／Strong |
