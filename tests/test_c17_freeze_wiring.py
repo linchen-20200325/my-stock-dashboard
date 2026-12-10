@@ -28,6 +28,11 @@ def test_candidates_carry_current_and_prev_year_season():
     {"roc_year": "x", "season": 2, "prev_roc_year": 114}, {"roc_year": 115, "season": 5, "prev_roc_year": 114},
     {"roc_year": 115, "season": 0, "prev_roc_year": 114}, {"roc_year": 0, "season": 2, "prev_roc_year": 114},
     {"roc_year": 115, "season": 2, "prev_roc_year": 113}, {"roc_year": 115, "season": 2, "prev_roc_year": 115},   # S2：prev≠roc−1
+    # O1 NIT：嚴格 int（不強轉；bool／float／str 一律拒）
+    {"roc_year": 115, "season": 2, "prev_roc_year": "114"}, {"roc_year": 115, "season": 2, "prev_roc_year": 114.0},
+    {"roc_year": 115, "season": 2, "prev_roc_year": True}, {"roc_year": "115", "season": 2, "prev_roc_year": 114},
+    {"roc_year": 115.0, "season": 2, "prev_roc_year": 114}, {"roc_year": 115, "season": "2", "prev_roc_year": 114},
+    {"roc_year": 115, "season": True, "prev_roc_year": 114},
     None,
 ])
 def test_bad_meta_fails_closed_no_guessing(meta):

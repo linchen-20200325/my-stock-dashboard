@@ -71,13 +71,12 @@ def _c17_candidates(codes: list[str], meta: dict) -> list[dict]:
     `prev_roc_year != roc_year-1`（去年同季必須恰為上一民國年）→ ValueError（fail-closed：不推測、不補年份）。**不遞補、不改排序**。
     """
     try:
-        roc, season = int(meta["roc_year"]), int(meta["season"])
-        prev_roc = meta["prev_roc_year"]
-        if prev_roc is None:
-            raise KeyError("prev_roc_year")
-        prev_roc = int(prev_roc)
-    except (KeyError, TypeError, ValueError) as _e:
-        raise ValueError(f"快照 meta 缺必要欄位或型別不合，無法判定排序所依賴季別：{type(_e).__name__}") from _e
+        roc, season, prev_roc = meta["roc_year"], meta["season"], meta["prev_roc_year"]
+    except (KeyError, TypeError) as _e:
+        raise ValueError(f"快照 meta 缺必要欄位，無法判定排序所依賴季別：{type(_e).__name__}") from _e
+    # 嚴格型別（O1 NIT）：只接受真正的 int（排除 bool／float／str／None；不以 int() 強轉，'114'、114.0 一律拒）
+    if any(type(v) is not int for v in (roc, season, prev_roc)):
+        raise ValueError("快照 meta 的 roc_year／season／prev_roc_year 必須為 int（不強轉）")
     if not 1 <= season <= 4 or roc < 1 or prev_roc < 1:
         raise ValueError("快照 meta 季別超出範圍")
     if prev_roc != roc - 1:
