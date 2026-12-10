@@ -10,7 +10,8 @@
 ═══ 行為（Fail-Loud 不得因遮罩消失）══════════════════════════════════════════
 - 只做**文字替換**（命中詞 → `****`）：行數、錯誤類別名、例外訊息其餘字樣、計數（「持股 N 檔」）全部保留；
 - 輸出**整段緩衝到離開 `with`／例外／SIGTERM 才依「最終詞集」一次遮罩輸出**（名稱要等 `resolve_holding_names` 查回來才知道；
-  逐行即時輸出會讓「代碼＋剛查到的名稱」那一行洩漏）。緩衝超過 `MAX_BUFFER_CHARS` 時用當下詞集先行遮罩輸出，不無限吃記憶體；
+  逐行即時輸出會讓「代碼＋剛查到的名稱」那一行洩漏）。`PrivateLogMask.release()`（詞集完整後呼叫）起改**逐行寫透**（已登錄詞集即時遮罩＋每行 flush），SIGKILL／OOM 時之後的日誌仍可見；
+  緩衝超過 `MAX_BUFFER_CHARS` 時用當下詞集先行遮罩輸出，不無限吃記憶體；
 - 未捕捉例外的 traceback 也走遮罩串流輸出，退出碼不變（Exception→1、SystemExit 原碼、KeyboardInterrupt→130）。
 
 ═══ 範圍限制（據實，NV＝未驗）═══════════════════════════════════════════════
@@ -68,6 +69,7 @@ class PrivateLogMask:
     def __init__(self, terms: Iterable[str] = ()) -> None:
         self._terms: set[str] = set()
         self._rx: re.Pattern | None = None
+        self._streams: list = []          # 由 `mask_private_logs` 掛上；`release()` 用
         self.register(terms)
 
     @property
@@ -87,13 +89,20 @@ class PrivateLogMask:
         if changed:
             self._rx = None
 
+    def release(self) -> None:
+        """詞集已完整（代碼＋名稱都登錄後）呼叫：先把已緩衝內容遮罩輸出，之後改**逐行寫透**（已登錄詞集即時遮罩）。
+        長耗時的逐檔段落日誌因此在 SIGKILL／OOM 時仍可見（Fail-Loud 可見性）。登錄前的短段仍整段緩衝。
+        未在 `mask_private_logs` 內呼叫＝無作用。"""
+        for st in list(self._streams):
+            st.release()
+
     def _regex(self) -> re.Pattern | None:
         if self._rx is None and self._terms:
             parts = []
             for t in sorted(self._terms, key=len, reverse=True):    # 長詞先配（2330.TW 先於 2330）
                 body = re.escape(t)
-                if _is_ascii(t):
-                    body = rf"(?<![A-Za-z0-9]){body}(?![A-Za-z0-9])"
+                if _is_ascii(t):    # 邊界：不吃較長英數字；也不吃價格小數（`2330.5`、`12.9987`）
+                    body = rf"(?<![A-Za-z0-9])(?<!\d\.){body}(?![A-Za-z0-9])(?!\.\d)"
                 parts.append(body)
             self._rx = re.compile("|".join(parts), re.IGNORECASE)
         return self._rx
@@ -112,9 +121,28 @@ class _BufferedMaskedStream:
         self._mask = mask
         self._buf: list[str] = []
         self._size = 0
+        self._through = False             # release() 後：逐行寫透
+        self._partial = ""                # 寫透模式下尚未收到換行的片段（詞可能跨 write，故等整行）
+
+    def release(self) -> None:
+        self.drain()
+        self._through = True
 
     def write(self, s) -> int:
         s = s if isinstance(s, str) else str(s)
+        if self._through:
+            self._partial += s
+            if "\n" in self._partial:
+                head, _, self._partial = self._partial.rpartition("\n")
+                self._real.write(self._mask.mask_text(head + "\n"))
+                try:
+                    self._real.flush()                        # 管線（非 tty）預設區塊緩衝：必須 flush，SIGKILL 時才看得到
+                except Exception:                             # noqa: BLE001
+                    pass
+            elif len(self._partial) > 65_536:                 # 超長無換行：用當下詞集輸出，不無限累積
+                self._real.write(self._mask.mask_text(self._partial))
+                self._partial = ""
+            return len(s)
         self._buf.append(s)
         self._size += len(s)
         if self._size > MAX_BUFFER_CHARS:
@@ -125,6 +153,9 @@ class _BufferedMaskedStream:
         return None
 
     def drain(self) -> None:
+        if self._partial:
+            self._buf.append(self._partial)
+            self._partial = ""
         if self._buf:
             text = "".join(self._buf)
             self._buf.clear()
@@ -161,6 +192,7 @@ class mask_private_logs:
         self._out = _BufferedMaskedStream(sys.stdout, self.mask)
         self._err = _BufferedMaskedStream(sys.stderr, self.mask)
         sys.stdout, sys.stderr = self._out, self._err
+        self.mask._streams = [self._out, self._err]
         try:                                       # SIGTERM（workflow 取消／逾時）→ 走正常例外路徑，才能 drain
             self._sig = signal.signal(signal.SIGTERM, _raise_on_sigterm)
         except (ValueError, OSError):              # 非主執行緒等：略過（仍有 finally drain）
@@ -172,6 +204,7 @@ class mask_private_logs:
             if self._sig is not None:
                 signal.signal(signal.SIGTERM, self._sig)
         finally:
+            self.mask._streams = []
             sys.stdout, sys.stderr = self._orig
             assert self._out is not None and self._err is not None
             self._out.drain()

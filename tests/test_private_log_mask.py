@@ -225,13 +225,13 @@ def test_push_weekly_report_tickers_line_is_masked(capsys, monkeypatch):
 
 
 # ── __main__ 入口確實走 run_masked（靜態＋真行程）───────────────────────────
-@pytest.mark.parametrize("rel", ["scripts/push_holdings_daily.py", "scripts/push_weekly_report.py"])
+@pytest.mark.parametrize("rel", ["scripts/push_holdings_daily.py", "scripts/push_weekly_report.py", "scripts/push_watchlist_signals.py"])
 def test_main_guard_runs_inside_run_masked(rel):
     tree = ast.parse((REPO / rel).read_text(encoding="utf-8"))
     guard = next(n for n in tree.body if isinstance(n, ast.If) and "__name__" in ast.dump(n.test))
     calls = [c for c in ast.walk(guard) if isinstance(c, ast.Call) and getattr(c.func, "id", "") == "run_masked"]
     assert len(calls) == 1 and [getattr(a, "id", None) for a in calls[0].args] == ["main", "_MASK"]
-    assert "sys.exit(run_masked(" in ast.unparse(guard)
+    assert any(x in ast.unparse(guard) for x in ("sys.exit(run_masked(", "SystemExit(run_masked("))
 
 
 def test_real_process_error_exit_code_and_loud_stderr(tmp_path):
@@ -239,3 +239,104 @@ def test_real_process_error_exit_code_and_loud_stderr(tmp_path):
     r = subprocess.run([sys.executable, "-I", str(REPO / "scripts/push_holdings_daily.py"), "--dry-run"],
                        cwd=tmp_path, env=env, capture_output=True, text=True, timeout=120)
     assert r.returncode != 0 and "Traceback" in r.stderr, (r.returncode, r.stderr[-400:])
+
+
+# ── 價格小數不誤遮（純數字代碼 2330 vs 價格 2330.5）──────────────────────────
+def test_numeric_code_is_not_masked_inside_prices_but_still_masked_as_code():
+    m = PrivateLogMask(["2330"])
+    assert m.mask_text("收盤 2330.5 與 12.2330 及 2330.25") == "收盤 2330.5 與 12.2330 及 2330.25"
+    assert m.mask_text("code 2330. 完；2330.TW；(2330)") == f"code {MASK}. 完；{MASK}；({MASK})"
+
+
+def test_negative_control_without_the_decimal_boundary_prices_would_be_eaten():
+    import re
+    naive = re.compile(r"(?<![A-Za-z0-9])2330(?![A-Za-z0-9])")
+    assert naive.sub(MASK, "收盤 2330.5") != "收盤 2330.5"           # 沒有小數邊界 → 誤遮價格（本守衛要避免的）
+
+
+# ── release()：詞集完整後逐行寫透（SIGKILL 時仍可見）───────────────────────
+def test_release_writes_through_line_by_line_and_still_masks(capsys):
+    m = PrivateLogMask(["9987"])
+    seen_mid: list[str] = []
+
+    def fn():
+        print("before 9987")                   # 登錄前：緩衝
+        m.release()
+        print("after 9987 line1")
+        print("par", end="")
+        print("tial 9987")                      # 跨 write 的行（詞不被切斷）
+        seen_mid.append(capsys.readouterr().out)   # 還在 with 內：release 後的整行應已寫出（含 release 時 drain 的 before）
+        print("tail")
+
+    rc = run_masked(fn, m)
+    assert rc == 0
+    mid = seen_mid[0]
+    assert "before" in mid and "after" in mid and "partial" in mid and "9987" not in mid, mid
+    assert "tail" in capsys.readouterr().out
+
+
+def test_after_release_names_registered_later_are_masked_on_following_lines(capsys):
+    m = PrivateLogMask(["9987"])
+
+    def fn():
+        m.release()
+        print("a 測試甲公司")
+        m.register(["測試甲公司"])
+        print("b 測試甲公司")
+
+    run_masked(fn, m)
+    out = capsys.readouterr().out
+    assert "b ****" in out and "9987" not in out
+
+
+_KILL_SNIPPET = r"""
+import os, signal, sys
+sys.path.insert(0, {repo!r})
+from shared.private_log_mask import PrivateLogMask, run_masked
+m = PrivateLogMask(["9987", "00987A"])
+def fn():
+    print("pre 9987")
+    m.register(["測試甲公司"])
+    m.release()
+    print("per-stock 9987.TW 測試甲公司 ok")
+    print("err 00987A", file=sys.stderr)
+    os.kill(os.getpid(), signal.SIGKILL)
+sys.exit(run_masked(fn, m))
+"""
+
+
+def test_sigkill_after_release_lines_already_written_survive_with_zero_leak():
+    r = subprocess.run([sys.executable, "-I", "-c", _KILL_SNIPPET.format(repo=str(REPO))], capture_output=True, text=True, timeout=60)
+    assert r.returncode == -signal.SIGKILL
+    assert "per-stock" in r.stdout and "pre" in r.stdout and "err" in r.stderr           # release 後（及 release 時 drain）的行存在
+    assert not any(x in r.stdout + r.stderr for x in ("9987", "00987A", "測試甲公司")), (r.stdout, r.stderr)
+
+
+def test_negative_control_sigkill_before_release_everything_is_lost_by_design():
+    code = _KILL_SNIPPET.format(repo=str(REPO)).replace("    m.release()\n", "")
+    r = subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, text=True, timeout=60)
+    assert r.returncode == -signal.SIGKILL and r.stdout == ""          # 未 release：整段緩衝，SIGKILL 即無輸出（這正是 release() 存在的理由）
+
+
+# ── push_watchlist_signals（同型：印觀察池整份代號）／push_daily_signals（無使用者清單）──────────
+def test_push_watchlist_signals_tickers_line_prints_count_only_and_is_masked(capsys, monkeypatch):
+    mod = _load("scripts/push_watchlist_signals.py", "_pws_under_test")
+    mod._MASK = PrivateLogMask()
+    monkeypatch.setattr(mod, "_collect_watchlist", lambda url: ["9987", "8765"])
+    monkeypatch.setenv("WATCHLIST_CSV_URL", "https://example.invalid/x.csv")
+    import src.config as cfg
+    monkeypatch.setattr(cfg, "get_stock_name", lambda c: "測試甲公司" if c == "9987" else "")
+    import src.data.stock.picker_fetcher as sh
+    monkeypatch.setattr(sh, "fetch_stock_history_1y", lambda c: (_ for _ in ()).throw(RuntimeError(f"K線失敗 {c}.TW 測試甲公司")))
+    rc = run_masked(lambda: mod.main(["--dry-run", "--csv-url", "https://example.invalid/x.csv"]), mod._MASK)
+    cap = capsys.readouterr()
+    assert "監控 2 檔" in cap.out
+    assert not any(x in cap.out + cap.err for x in ("9987", "8765", "測試甲公司")), (rc, cap.out, cap.err)
+
+
+def test_push_daily_signals_has_no_user_list_source_so_no_member_to_mask():
+    """全市場選股：輸入來自公開資料，不讀使用者持股／觀察清單／追蹤 CSV。靜態證明（若日後引入使用者清單，此測轉紅，須改套 run_masked）。"""
+    src = (REPO / "scripts/push_daily_signals.py").read_text(encoding="utf-8")
+    for needle in ("gsheet_sa_reader", "read_holdings", "read_watchlist", "WEEKLY_WATCH_CSV_URL", "WATCHLIST_CSV_URL",
+                   "PORTFOLIO_SHEET_ID", "collect_tickers", "gsheet_portfolio"):
+        assert needle not in src, needle

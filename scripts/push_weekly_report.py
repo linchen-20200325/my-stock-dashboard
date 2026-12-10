@@ -165,6 +165,7 @@ def main(argv=None) -> int:
         return 1
 
     _MASK.register(_tickers)
+    _MASK.release()                                # 代碼已登錄 → 之後逐行寫透（週報名稱只出現在訊息本體、不入日誌）
     if not _tickers:
         print("[weekly_report] ❌ CSV 解析出 0 個台股代號 → 不送(§1 不送空訊息)")
         return 1

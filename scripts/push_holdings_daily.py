@@ -270,7 +270,8 @@ def main(argv=None) -> int:
         resolve_holding_names,
     )
     resolve_holding_names(_entries)             # best-effort 補中文名（抓不到留空,§1）
-    _MASK.register(str(e.get("name") or "") for e in _entries)   # 名稱查回後登錄（輸出在離開遮罩範圍時才依最終詞集輸出）
+    _MASK.register(str(e.get("name") or "") for e in _entries)   # 名稱查回後登錄
+    _MASK.release()                             # 詞集完整 → 之後逐行寫透（長耗時逐檔段 SIGKILL 時日誌仍可見）
     _rows, _vix = get_station_rows(_entries)    # 逐檔抓價/財報/KD（單檔失敗標資料不足,不炸）
     _macro = get_station_macro()                # 總經位階（讀不到 → unknown,不瞎給攻守）
     _held = [e["ticker"] for e in _entries if e.get("held")]
