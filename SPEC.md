@@ -246,15 +246,15 @@ A＝現金流量比率 `OCF / 流動負債 × 100`；B＝現金流量允當比�
 
 B 項分支（依序判定）：
 
-| 條件（依序） | b_val | b_display | b_st（現況） | 目標 |
+| 條件（依序） | b_val | b_display | b_st（現況） | 目標／Q30 候選 |
 |---|---|---|---|---|
 | `b_item_5y.status == "ok"` 且 `ratio is not None` | 5y 實際值 | `"127.3%（5年實際）"` | Pass/Fail | 同現況（等號依上表 B 列） |
-| `"insufficient_data"` | None | `"N/A（上市未滿5年）"` | **Fail**（顯示 N/A 但 b_st＝Fail，`:621-624`）→ 整條 100-100-10 可能被拉成 Fail | **未裁**（顯示與判定不一致＝已識別落差；是否改 N/A 屬金融行為變更） |
+| `"insufficient_data"` | None | `"N/A（上市未滿5年）"` | **Fail**（顯示 N/A 但 b_st＝Fail，`:621-624`）→ 整條 100-100-10 可能被拉成 Fail | **Q30 候選**（來源：GPT c7581270667 17:23Z Q30 (i)；qb c7572586166）：B 缺必要證據時一律「未評估 N/A」、整條 100-100-10 不得 Pass；原因分列、真 0 與缺漏分流；候選待 P1 PR 合併並過本人 Gate，**合併前引擎維持左欄現況**（顯示與判定不一致＝已識別落差；改 N/A 屬金融行為變更，須本人 Gate） |
 | `"error"` | None | `"N/A（5年歷史資料未取得）"` | N/A | 同現況 |
 | 旗標 `FH_CF_PERIOD_BASIS_PROVEN=False` 且有 OCF | None | `NA_CF_BASIS_UNPROVEN`（`"N/A (現金流期間口徑未證)"`） | N/A | Q17 待本人裁示 |
-| `_cf_gap`（見下） | None | `NA_NO_CASHFLOW`（`"N/A (現金流量表缺漏)"`） | N/A | **未裁**（真 0 與查無是否分流） |
+| `_cf_gap`（見下） | None | `NA_NO_CASHFLOW`（`"N/A (現金流量表缺漏)"`） | N/A | **Q30 候選**（來源：GPT c7581270667 17:23Z Q30 (i)；qb c7572586166）：B 缺必要證據時一律「未評估 N/A」、整條 100-100-10 不得 Pass；原因分列、真 0 與缺漏分流；候選待 P1 PR 合併並過本人 Gate，**合併前引擎維持左欄現況**（真 0 與查無分流） |
 | 資本支出查無，或「存貨 > 0 且存貨前期查無」 | None | `NA_FIELD_ABSENT`（`"N/A (欄位缺漏)"`） | N/A | 同現況 |
-| **其餘**：缺 `b_item_5y` key、`b_item_5y == {}`、`status=="ok"` 但 `ratio is None`、**未知 status**（例 `"pending"`）、有 ratio 但無 status | **1Q 估算** | `"XX.X%(1Q估)"` | Pass/Fail | **未裁**：不合格／未知的 5 年結果會落入單季估算（見下實測） |
+| **其餘**：缺 `b_item_5y` key、`b_item_5y == {}`、`status=="ok"` 但 `ratio is None`、**未知 status**（例 `"pending"`）、有 ratio 但無 status | **1Q 估算** | `"XX.X%(1Q估)"` | Pass/Fail | **Q30 候選**（來源：GPT c7581270667 17:23Z Q30 (i)；qb c7572586166）：B 缺必要證據時一律「未評估 N/A」、整條 100-100-10 不得 Pass；原因分列、真 0 與缺漏分流；候選待 P1 PR 合併並過本人 Gate，**合併前引擎維持左欄現況**（不合格／未知的 5 年結果不得靜默落入單季估算；見下實測） |
 
 `_cf_gap` 現況（`:589`）：`_cf_gap = ocf_state != FIELD_VALUE`——`_read()`（`:431-453`）已把「欄位在且值真為 0」（`FIELD_ZERO`）與「查無／None／NaN」（`FIELD_ABSENT`）分開，但 `:589` **把兩者併為缺漏**：OCF 真 0 與 OCF 查無走同一缺漏分支（**不是**「已證真 0 才缺」，也不是「僅查無才缺」）；同檔其他欄位（資本支出、固定資產、存貨前期）則是分開處理，兩處語意混用。分母 `capex + inv_inc + div ≤ 0` → display `"N/A"`、status N/A。
 
@@ -610,6 +610,8 @@ AI 總結 prompt 補餵 `tab_stock` 已實算的章節（全程 try/except 防�
 | 負債比 60／70 | `_no_ai_financial_structure`：`< 60` Pass、`<= 70` Warning；`_derive_basic_from_fin_data`：`<= 40` 🟢、`<= 60` 🟡 | 60 在前者為 Warning、後者為 🟡 |
 | 毛利 40／安全邊際 60／淨利率 10／以長支長 100／盈餘品質 100 | `>=` | Pass／Good／Strong |
 | 杜邦槓桿警報 ROE 15／負債 65 | `roe > 15 and debt > 65` | 不觸發 |
+
+**Q30 候選（非現況）**（來源：GPT c7581270667 17:23Z Q30 (i)；qb c7572586166）：B 缺必要證據→一律「未評估 N/A」，整條 100-100-10 不得 Pass；原因分列，真 0 與缺漏分流。現況（上表「等號歸屬」與 §6.6 現況欄）不變，引擎維持現行行為，待 P1 候選 PR 合併並通過本人 Gate 後才改寫現況欄。
 
 ### §13.3 3 處漂移收斂決策
 
