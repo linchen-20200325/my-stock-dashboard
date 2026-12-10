@@ -1091,7 +1091,7 @@ D 短線 / E 籌碼 / F 全球風險 / G 跨桶裁決）」。**同一份線框�
 
 | 區 | 內容 | 出處 |
 |---|---|---|
-| ① 結論三張卡 | 該做什麼／訊號可信度／需要處理 | L3 `dividend_station_service.build_station_digest` ＋ `compute_portfolio_totals`；可信度分母走 L4 `station_cards.aggregate_judged` / `tally_states`（**與既有戰情室同一把尺**；分母＝實際判好態的卡數，**不是** §16.3 的恆 16——同名「訊號可信度」兩處分母不同、不可互引；逐式核實＝NV，待 A1） |
+| ① 結論三張卡 | 該做什麼／訊號可信度／需要處理 | L3 `dividend_station_service.build_station_digest` ＋ `compute_portfolio_totals`；可信度分母走 L4 `station_cards.aggregate_judged` / `tally_states`（**與既有戰情室同一把尺**；分母＝適用判定的燈格數（逐格計；排除結構不適用與依規格不出等級者），**不是** §16.3 的恆 16——同名「訊號可信度」兩處分母不同、不可互引；逐式核實＝NV，待 A1） |
 | ② 同一個名詞，兩套刻度 | **常駐揭露、非摺疊** | L0 `shared/station_specs.py`（純常數，零 I/O） |
 | ③ 戰情表（燈牆 ＋ VIX） | 235 加碼燈 / 3-3-3 / 健檢四盞 | L3 `get_station_rows` / `fetch_vix`；燈牆渲染走 L4 `station_cards.render_light_wall` / `render_legend` |
 | ④ 換股建議 | 換出（體質轉弱）→ 換入（來自觀察清單）＋ 已套用總經位階 | L3 `get_switch_in_candidates` ＋ `build_switch_advice` ＋ `get_station_macro` |
