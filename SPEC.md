@@ -242,7 +242,7 @@ A＝現金流量比率 `OCF / 流動負債 × 100`；B＝現金流量允當比�
 | B | `> FH_CASHFLOW_ADEQUACY_MIN_PCT`（**嚴格大於**；本人 2026-12-10 裁示，#1199 c7588905546；射程僅 B；`financial_health_engine.py:682`［5 年，比 `ratio_raw`］、`:706`［1Q 估算，比未捨入原值］）；**判定用未捨入原值**：顯示值已四捨五入至 0.1，99.995／100.004 不因顯示改判；5 年路徑 `b_item_5y.ratio_raw` 缺／非有限數時退回顯示值 `ratio` | 同現況（已實作；B 恰等於 100 → Fail） |
 | C | `> FH_CASH_REINVEST_MIN_PCT`（嚴格大於） | 維持（未裁示變更） |
 
-其餘等號（現金 25%／DSO 15／流動速動比等）**未裁、不動**（見 §13.2）。Q30 候選已由 #1677（main 70a36a92）以旗標 `FH_B_UNKNOWN_NOT_EVALUATED`（`financial_health_engine.py:479`，**預設 False＝本節「現況」欄行為不變**）落碼，僅旗標開時生效；候選本文與原因碼見 §13.2。`FH_CF_PERIOD_BASIS_PROVEN` 現行預設 **True**＝維持正式行為，Q17 待裁前不切換。
+其餘等號（現金 25%／DSO 15／流動速動比等）**未裁、不動**（見 §13.2）。Q30 候選已由 #1677（main 70a36a92）以旗標 `FH_B_UNKNOWN_NOT_EVALUATED`（`financial_health_engine.py:479`，**預設 False＝本節「現況」欄行為不變**）落碼，僅旗標開時生效；候選本文與原因碼見 §13.2；B 分母存貨項口徑之 Q31 候選（現況＝`abs(五年存貨變動淨和)`）亦見 §13.2。`FH_CF_PERIOD_BASIS_PROVEN` 現行預設 **True**＝維持正式行為，Q17 待裁前不切換。
 
 B 項分支（依序判定）：
 
@@ -613,6 +613,14 @@ AI 總結 prompt 補餵 `tab_stock` 已實算的章節（全程 try/except 防�
 | 杜邦槓桿警報 ROE 15／負債 65 | `roe > 15 and debt > 65` | 不觸發 |
 
 **Q30 候選（唯一本文；§6.6 僅引用）**（來源：GPT c7581270667，Q30 於 17:18Z 裁、17:23Z 版；qb c7572586166；落碼＝#1677，main 70a36a92，`financial_health_engine.py`）：旗標 `FH_B_UNKNOWN_NOT_EVALUATED`（`:479`）**預設 False＝正式行為逐位不變**，翻旗標與正式評級／文案／推播屬本人 Gate。旗標開時：①已嘗試 5 年路徑（`b_item_5y` 非空）但證據不足一律「未評估 N/A」（不 Pass、不 Fail）並輸出原因碼 `B_Unknown_Cause`——`insufficient_history`／`history_api_failure`／`ok_no_valid_ratio`／`required_field_missing`／`basis_unproven`／`invalid_denominator`／`precision_insufficient`／`status_unrecognized`（共 8 類）；②5 年嘗試失敗**不得**靜默退回 1Q，1Q 估算僅限未預填 `b_item_5y`（原契約）；③整條 100-100-10：B 未知→不得 Pass，A／C 已證 Fail 仍 Fail，其餘 N/A；④`precision_insufficient`＝舊快取無 `ratio_raw` 且顯示值四捨五入為 100.0（原值 ∈ [99.95, 100.05)），無法判嚴格 >100，故 N/A（此時不再「退回顯示值」，與 §6.6 B 列旗標關行為並存）；⑤總評 `no_ai_overall_verdict`（`:1555`）等級／分數取 min(旗標開, 旗標關)，被 cap 時只輸出布林 `b_unknown_cap`（候選常數 `B_UNKNOWN_CAP_NOTE`「B 未評估，總評不因缺證上調」不寫入輸出文字，正式 Copy 屬本人 Gate）；例：BASE＋A／C Pass＋歷史不足＝B+／70（非 A+／89）；B 未知時不用高分 headline／現金流肯定句。**真 0 與缺漏範圍**：資本支出、固定資產、存貨前期等走 `_read` 三態者，真 0 照算、查無→未評估；**OCF 例外**——OCF 讀值 0 視同缺漏（2026-09-09 P0-B，`:641`），不分流；現金股利／長期投資查無維持＝0（引擎既有保留項）；**5 年 fetcher 目前不成立**（`_sum` 空集回 0.0、`denom_5y` 以 0.0 進分母，見 BACKLOG `FH-B5Y-FETCHER-MISSING-AS-ZERO`），故「真 0≠查無」僅 1Q 路徑成立。**候選字樣（皆為候選；逐字引自 #1677 PR 本文／main 70a36a92 常數，翻旗標前須本人 Copy Gate）**：`B_UNKNOWN_HEADLINE`（6 句，`financial_health_engine.py:1548`；A／A+ 同為「已評估項目表現良好」）——F「🔴 高危企業！多項生死指標亮紅燈」；C「🟡 有明顯改善空間，需謹慎評估」；B+「🟡 大致穩健，單點需留意」；B「🔵 財務穩定，中規中矩」；A「🟢 已評估項目表現良好」；A+「🟢 已評估項目表現良好」；`B_UNKNOWN_INSIGHT`（8 句，`:487`）——`insufficient_history`「未評估（B項：上市未滿5年／年份不足；不以單季估算頂替）」；`history_api_failure`「未評估（B項：5年歷史資料未取得；不以單季估算頂替）」；`ok_no_valid_ratio`「未評估（B項：5年資料狀態正常但比率無效；不以單季估算頂替）」；`required_field_missing`「未評估（B項：必要欄位缺漏）」；`basis_unproven`「未評估（B項：現金流期間口徑尚未證實）」；`invalid_denominator`「未評估（B項：分母無效）」；`precision_insufficient`「未評估（B項：舊快取精度不足，無法判定是否嚴格大於100%）」；`status_unrecognized`「未評估（B項：5年資料狀態無法辨識；不以單季估算頂替）」；`B_UNKNOWN_CAP_NOTE`「B 未評估，總評不因缺證上調」（`:1552`，不寫入輸出文字）。現況（上表「等號歸屬」與 §6.6 現況欄）不變，待本人 Gate 後才改寫現況欄。
+
+**Q31 候選（B 分母「存貨」項口徑；唯一本文；§6.6 僅引用）**（來源：GPT c7581270667 21:45Z；候選、**不改程式**；正式切換屬本人 Gate）：
+
+| 欄 | 內容 |
+|---|---|
+| 現況 | 5 年路徑存貨項＝`abs(五年現金流量表存貨變動淨和)`（`tw_stock_data_fetcher.py:695` `inv_inc_5y = abs(_sum(_INV))`，基準 main 06cf7cbe；與 1Q 估算 `max(inv − inv_p, 0)` 口徑不同） |
+| 候選 | Σ_{y=1..5} max(期末存貨_y − 同年期初存貨_y, 0)；優先使用資產負債表 6 個年末存貨（5 個年度差）；現金流量表 alias 口徑未證不得做 max；缺年或符號未證→N/A；全部年度皆減少時為真 0（與缺值分列） |
+| Gate | 正式切換＝本人 Gate；未過 Gate 前不得改 fetcher 現況 |
 
 ### §13.3 3 處漂移收斂決策
 
