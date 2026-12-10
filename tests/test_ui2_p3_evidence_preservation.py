@@ -517,6 +517,145 @@ def import_closure(entry_files: list[str], extra: dict[str, set[str]] | None = N
     return seen
 
 
+# ── (C+) 動態匯入／PEP 562 barrel 轉發：靜態 AST 閉包看不到的兩類形狀（BACKLOG NUI2-EVIDENCE-COVERAGE-PREFLIGHT；單調加嚴）──
+_DYN_IMPORT_NAMES = frozenset({"import_module", "__import__"})
+
+
+def closure_files(entry_files: list[str]) -> set[Path]:
+    """與 `import_closure` 同一走訪規則，但回傳被走訪到的 repo 內檔案（供逐檔掃描動態形狀）。"""
+    todo = [ROOT / f for f in entry_files]
+    visited: set[Path] = set()
+    while todo:
+        p = todo.pop()
+        if p in visited:
+            continue
+        visited.add(p)
+        for m in _imports_of(p):
+            if m.split(".")[0] in ("src", "shared", "app_ui2"):
+                f = _module_file(m)
+                if f is not None:
+                    todo.append(f)
+    return visited
+
+
+def _module_level_stmts(body):
+    """模組層級語句（遞入 If／Try／TryStar／With／For／While 的各分支：body／orelse／finalbody／handlers；不進函式與類別）。"""
+    for n in body:
+        yield n
+        if isinstance(n, (ast.If, ast.For, ast.AsyncFor, ast.While, ast.With, ast.AsyncWith, ast.Try)) or \
+                type(n).__name__ == "TryStar":
+            for fld in ("body", "orelse", "finalbody"):
+                yield from _module_level_stmts(getattr(n, fld, []) or [])
+            for h in getattr(n, "handlers", []) or []:
+                yield from _module_level_stmts(h.body)
+
+
+def dynamic_shapes_of(source: str) -> list[str]:
+    """回傳命中的動態形狀描述：①`importlib.import_module`／`import_module`／`__import__` 的呼叫、**任何引用**（Name／Attribute）、
+    或 `from importlib import import_module／__import__ [as 別名]`（別名後的呼叫即使名稱不同也因 ImportFrom 命中）；
+    ②模組層級（含 if／try／with／for／while 分支內）`def __getattr__`（PEP 562）或 `__getattr__ = …` 指派（barrel 轉發）。"""
+    tree = ast.parse(source)
+    hits: list[str] = []
+    for n in ast.walk(tree):
+        if isinstance(n, ast.ImportFrom) and (n.module or "").split(".")[0] == "importlib" and n.level == 0:
+            for a in n.names:
+                if a.name in _DYN_IMPORT_NAMES:
+                    hits.append(f"L{n.lineno}:dynamic-import-from:{a.name}")
+        elif isinstance(n, ast.Name) and n.id in _DYN_IMPORT_NAMES and isinstance(n.ctx, ast.Load):
+            hits.append(f"L{n.lineno}:dynamic-import:{n.id}")
+        elif isinstance(n, ast.Attribute) and n.attr in _DYN_IMPORT_NAMES:
+            hits.append(f"L{n.lineno}:dynamic-import:{n.attr}")
+    for n in _module_level_stmts(tree.body):
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == "__getattr__":
+            hits.append(f"L{n.lineno}:module-__getattr__")
+        elif isinstance(n, (ast.Assign, ast.AnnAssign)):
+            tg = n.targets if isinstance(n, ast.Assign) else [n.target]
+            if any(isinstance(t, ast.Name) and t.id == "__getattr__" for t in tg):
+                hits.append(f"L{n.lineno}:module-__getattr__-assign")
+    return sorted(set(hits))
+
+
+def test_digest_closure_has_no_dynamic_import_or_pep562_barrel():
+    """Digest 輸入模組閉包內任一檔含 importlib.import_module／__import__ 或模組 __getattr__ 轉發 ⇒ 靜態閉包不可信 ⇒ 紅。
+    （只掃閉包內檔案；不設豁免。）"""
+    bad = {}
+    files = closure_files(_DIGEST_ENTRY)
+    assert len(files) >= len(_DIGEST_ENTRY)          # 守衛自身有走到檔案（非空掃）
+    for f in sorted(files):
+        h = dynamic_shapes_of(f.read_text(encoding="utf-8"))
+        if h:
+            bad[f.relative_to(ROOT).as_posix() if ROOT in f.parents else str(f)] = h
+    assert bad == {}, bad
+
+
+def test_dynamic_shape_scanner_has_teeth():
+    pos = {
+        "import importlib\nimportlib.import_module('src.ui2.x')\n": "dynamic-import:import_module",
+        "from importlib import import_module as im\nim2 = import_module\nimport_module('a')\n": "dynamic-import:import_module",
+        "__import__('src.ui2.x')\n": "dynamic-import:__import__",
+        "import builtins\nbuiltins.__import__('a')\n": "dynamic-import:__import__",
+        "f = __import__\n": "dynamic-import:__import__",
+        "from importlib import import_module as im\nim('a')\n": "dynamic-import-from:import_module",
+        "from importlib import __import__ as ii\n": "dynamic-import-from:__import__",
+        "from importlib.util import import_module\n": "dynamic-import-from:import_module",
+        "from importlib import import_module\nf = import_module\nf('a')\n": "dynamic-import:import_module",
+        "import importlib\nf = importlib.import_module\n": "dynamic-import:import_module",
+        "try:\n    pass\nexcept ImportError:\n    def __getattr__(n):\n        return 1\n": "module-__getattr__",
+        "try:\n    pass\nexcept Exception:\n    pass\nelse:\n    __getattr__ = lambda n: 1\n": "module-__getattr__-assign",
+        "try:\n    pass\nfinally:\n    def __getattr__(n):\n        return 1\n": "module-__getattr__",
+        "if True:\n    pass\nelse:\n    def __getattr__(n):\n        return 1\n": "module-__getattr__",
+        "if X:\n    if Y:\n        def __getattr__(n):\n            return 1\n": "module-__getattr__",
+        "with a:\n    def __getattr__(n):\n        return 1\n": "module-__getattr__",
+        "for i in x:\n    def __getattr__(n):\n        return 1\n": "module-__getattr__",
+        "def __getattr__(name):\n    return 1\n": "module-__getattr__",
+        "async def __getattr__(name):\n    return 1\n": "module-__getattr__",
+        "__getattr__ = lambda n: 1\n": "module-__getattr__-assign",
+        "__getattr__: object = None\n": "module-__getattr__-assign",
+    }
+    for src, needle in pos.items():
+        assert any(needle in h for h in dynamic_shapes_of(src)), (src, needle)
+    neg = ["import importlib\nx = importlib.util\n", "class A:\n    def __getattr__(self, n):\n        return 1\n",
+           "def f():\n    pass\n", "x = 'import_module'\n",
+           "from importlib import util\n", "from importlib.util import find_spec\n",
+           "def f():\n    def __getattr__(n):\n        return 1\n", "if x:\n    class A:\n        def __getattr__(s, n):\n            return 1\n",
+           "if x:\n    def g():\n        if y:\n            def __getattr__(n):\n                return 1\n"]
+    for src in neg:
+        assert dynamic_shapes_of(src) == [], src
+
+
+def test_scanner_mutations_are_detected(monkeypatch):
+    """突變：①掃描不遞入 If／Try → try 內 __getattr__ 漏報（正例集合會變紅）；②忽略 ImportFrom 別名 → 別名正例漏報。"""
+    mod = sys.modules[__name__]
+    nested = "try:\n    pass\nexcept ImportError:\n    def __getattr__(n):\n        return 1\n"
+    alias = "from importlib import import_module as im\nim('a')\n"
+    assert dynamic_shapes_of(nested) and dynamic_shapes_of(alias)
+    monkeypatch.setattr(mod, "_module_level_stmts", lambda body: iter(body))
+    assert dynamic_shapes_of(nested) == []                       # 突變後漏報 ⇒ 上方正例斷言會紅
+    monkeypatch.setattr(mod, "_DYN_IMPORT_NAMES", frozenset())
+    assert dynamic_shapes_of(alias) == []
+
+
+def test_dynamic_guard_catches_injected_barrel_in_closure(tmp_path, monkeypatch):
+    """注入樣本：入口檔經 barrel（__getattr__ 轉發）與 import_module 轉到 UI2 → 守衛掃描必紅；移除掃描則靜態閉包看不到（證靜態缺口）。"""
+    barrel = tmp_path / "barrel.py"
+    barrel.write_text("import importlib\n\n\ndef __getattr__(n):\n    return importlib.import_module('src.ui2.views.' + n)\n",
+                      encoding="utf-8")
+    assert any("module-__getattr__" in h for h in dynamic_shapes_of(barrel.read_text(encoding="utf-8")))
+    assert any("dynamic-import:import_module" in h for h in dynamic_shapes_of(barrel.read_text(encoding="utf-8")))
+    assert not any(m.startswith(_UI2_PREFIXES) for m in _imports_of(barrel))      # 靜態 AST 確實看不到 → 補洞有必要
+
+
+def test_dynamic_guard_goes_red_when_closure_contains_such_a_file(tmp_path, monkeypatch):
+    """突變：讓閉包多一個含 __getattr__／import_module 的檔 → 正式守衛測試必紅（證守衛接到真實斷言路徑）。"""
+    barrel = tmp_path / "barrel.py"
+    barrel.write_text("def __getattr__(n):\n    return __import__(n)\n", encoding="utf-8")
+    real = closure_files(_DIGEST_ENTRY)
+    monkeypatch.setattr(sys.modules[__name__], "closure_files", lambda _e: real | {barrel})
+    with pytest.raises(AssertionError) as ei:
+        test_digest_closure_has_no_dynamic_import_or_pep562_barrel()
+    assert "module-__getattr__" in str(ei.value) and "dynamic-import:__import__" in str(ei.value)
+
+
 def test_digest_builder_inputs_are_not_derived_from_ui2_rendering():
     """OneBrain 未來取 evidence 走正式 headless Digest：Digest builder／schema 的 repo 內 import 傳遞閉包不含任何 UI2 模組，
     且 builder 的公開簽名不收 PageVM／View Model／渲染物。⇒ UI2 區塊（含 P3 移除的 expander）的增減不影響 Digest 輸入。"""

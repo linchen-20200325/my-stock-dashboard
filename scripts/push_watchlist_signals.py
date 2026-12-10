@@ -50,6 +50,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from shared.private_log_mask import PrivateLogMask, run_masked  # noqa: E402 — 公開 repo 日誌不得外洩觀察池成員（A-6）
+
+_MASK = PrivateLogMask()   # 觀察池代碼／名稱；全程整段緩衝（名稱在逐檔迴圈內才取得，故不 release），只在 `__main__` 入口套用
+
 _TW_TZ = _dt.timezone(_dt.timedelta(hours=8))
 
 #: 預設檢查的均線期數。user 2026-08-14 裁示「跌破 MA20」。
@@ -145,7 +149,8 @@ def main(argv=None) -> int:
             as_of=_as_of, source_hint="公開 CSV 解析出 0 個台股代號")
         return _emit(_msg, dry_run=args.dry_run, tag="empty")
 
-    print(f"[watchlist] 監控 {len(_tickers)} 檔　MA{_windows}：{', '.join(_tickers)}")
+    _MASK.register(_tickers)
+    print(f"[watchlist] 監控 {len(_tickers)} 檔　MA{_windows}")     # 只印檔數：不列代號（公開 Actions 日誌；A-6）
 
     # ── 逐檔判定 ─────────────────────────────────────────
     _verdicts = []
@@ -160,6 +165,7 @@ def main(argv=None) -> int:
         try:
             _n = get_stock_name(_code)
             _name = _n if (_n and _n != _code) else ""
+            _MASK.register([_name])
         except Exception:  # noqa: BLE001 — 名稱只影響可讀性
             pass
         _verdicts.append(
@@ -211,4 +217,4 @@ def _emit(msg: str, *, dry_run: bool, tag: str) -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(run_masked(main, _MASK))    # 全程遮罩（含 traceback；退出碼不變）

@@ -98,6 +98,23 @@ def normalize_ticker(ticker: str) -> str:
     return code
 
 
+def ticker_conflict_keys(tickers) -> frozenset[str]:
+    """同一檔出現 ≥2 列的「正規化代號」集合（純函式；Q11 重複代號偵測 SSOT）。
+
+    正規化**只走 `normalize_ticker`**（不得另寫第二套）：`2330`、`2330.TW`、`2330.tw` 視為同一檔。
+    只偵測，**不去重、不加總、不挑哪一列**（任意取捨＝臆造）；空白／None 代號不計。
+    呼叫端（`build_station_rows`）據此把衝突列標為資料異常，受影響總額降級為 None。
+    """
+    seen: set[str] = set()
+    dup: set[str] = set()
+    for _t in (tickers or ()):
+        _k = normalize_ticker(_t)
+        if not _k:
+            continue
+        (dup if _k in seen else seen).add(_k)
+    return frozenset(dup)
+
+
 def classify_asset_kind(ticker: str) -> str:
     """依台股代號規則判 ETF vs 個股（純函式,**跟「在哪個清單」脫鉤**）。
 

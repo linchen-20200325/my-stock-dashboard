@@ -959,7 +959,13 @@ class TestOldFilesUntouched:
     #   `_US_MACRO_FALLBACK_TEXT`）、`src/ui/pages/health_inspector.py`（NDC 兩處來源欄）、`src/ui/tabs/macro/section_mid.py`
     #   （NDC 待取得卡的來源註記）。其餘 88 檔一個字都沒動（檔數仍 91）。指紋依本 docstring 的指示同步更新（⛔ 未回退該改動）；
     #   反向守衛見 `tests/test_w_macromicro_failclosed.py`，還原鏈見 `tests/test_w_mm_revert_chain.py`。
-    _BASE_DIGEST = "4e7fe688d9c8befa124e6b40f703b14f2b5f3b626a7488966ce9a6058ec89d24"
+    # ~~"4e7fe688d9c8befa124e6b40f703b14f2b5f3b626a7488966ce9a6058ec89d24"~~（W-DATA-MACROMICRO-FAILCLOSED 後，至 40a39571 仍成立）
+    # 📌 舊 UI 兩個私人資料外送入口最小隱私修補（2026-12-10，客戶具名核准，#1199 c7574834793；DEC-019 具名例外，⛔ 不是漏改；唯一授權範圍）：
+    #   只動 `src/ui/tabs/stock_grp_sections/section_portfolio_summary.py`（「🤖 AI 掃利空」：刪掃描迴圈與其 LLM／新聞抓取呼叫，按鈕保留原標籤／key／help
+    #   改 disabled，刪「按左鈕加入…」說明 caption）與 `src/ui/tabs/stock_grp_sections/section_ai_portfolio.py`（「生成 AI 投資組合分析報告」／「重新生成」保留原標籤／key
+    #   改 disabled，刪 Gemini 呼叫與誘導 caption）。其餘 89 檔一個字都沒動（檔數仍 91）。指紋依本 docstring 的指示同步更新（⛔ 未回退該改動）；
+    #   反向守衛與還原鏈見 `tests/test_oldui_egress_revert_chain.py`。
+    _BASE_DIGEST = "dd5fede764640f03dcdd13807a7dc2d0413b8ebfe094f0c334f890eb100afaa0"
 
     def test_no_diff_against_base(self):
         import hashlib

@@ -25,6 +25,9 @@ def station_vix_revert_for(file_path, code: str) -> str:
     # 📌 Q6 Phase 1（有意識的接鏈）：F 路徑委派 canonical 最新一批，先換回；⛔ 不動本表與基底 sha。
     from tests.test_station_vix_canonical_p1_revert_chain import vix_p1_revert_for
     code = vix_p1_revert_for(file_path, code)
+    # 📌 Q11 重複代號（有意識的接鏈，⛔ 不是漏改）：更新的一批先換回；⛔ 不動本節還原組與基底 sha。
+    from tests.test_q11_revert_chain import q11_revert_for
+    code = q11_revert_for(file_path, code)
     p = Path(file_path)
     rel = (p.resolve().relative_to(REPO) if p.is_absolute() else p).as_posix()
     if rel != _REL:

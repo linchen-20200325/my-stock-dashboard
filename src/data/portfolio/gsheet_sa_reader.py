@@ -92,33 +92,27 @@ def _worksheet_records(client, sheet_id: str, worksheet_name: str) -> list[dict]
 def read_holdings(sheet_id: str, creds_dict: dict) -> list[dict]:
     """讀某 Sheet 的 `portfolios` 分頁全部持股 → `[{ticker, lots, avg_price}, ...]`。
 
-    跨所有命名組合聯集,並**以 ticker 去重（保留首見）**—— 同一代號出現在多個命名組合時
-    避免推播出現重複列（不同組合不同均價的加權合併屬 v2,現版取首見並記 log,§1 不臆造合併值）。
+    跨所有命名組合聯集。**不去重、不丟列、不加權合併**（Q11，GPT #1199）：同一檔（`normalize_ticker` 後相同，
+    例 `2330`／`2330.TW`，或出現在多個命名組合）的每一列原樣回傳；身分衝突交由 L3 `build_station_rows`
+    偵測並降級（受影響總額不算，說明沿用既有「資料異常」客戶句）。修前「保留首見、丟後列」會靜默丟資料。
+    衝突只 log 代號（⛔ 不印張數／均價／sheet_id）。
     sheet_id 為空 → 回 []（該通道未設定,由 caller 依 §1 決定是否整體 fail-loud）。
     """
     if not sheet_id:
         return []
     client = _build_client(creds_dict)
     _parsed = parse_portfolio_records(_worksheet_records(client, sheet_id, _WORKSHEET_NAME))
-    _out: list[dict] = []
-    _first: dict[str, dict] = {}
-    _dropped: list[str] = []
+    _seen: set[str] = set()
+    _dup: list[str] = []
     for _h in _parsed:
         _key = normalize_ticker(_h.get("ticker", ""))   # 2330 與 2330.TW 視為同一檔（後綴 SSOT）
-        if _key in _first:
-            # §1 缺值/衝突要 log:v1 保留首見（加權合併屬 v2）;同代號不同均價則明列衝突,不靜默。
-            _prev_avg = _first[_key].get("avg_price")
-            _this_avg = _h.get("avg_price")
-            _flag = "" if _prev_avg == _this_avg else f"(均價衝突 {_prev_avg}→丟棄 {_this_avg})"
-            _dropped.append(f"{_h.get('ticker')}{_flag}")
-            continue
-        _first[_key] = _h
-        _out.append(_h)
-    if _dropped:
-        # §1 不印 sheet_id（GitHub Secret,遮罩不含子字串）;改列被丟代號,可觀測又不洩密。
-        print(f"[gsheet_sa_reader] 持股去重:保留首見,略過重複代號 {len(_dropped)} 筆 → "
-              + "、".join(_dropped))
-    return _out
+        if _key in _seen:
+            _dup.append(str(_h.get("ticker")))
+        _seen.add(_key)
+    if _dup:
+        print(f"[gsheet_sa_reader] 持股同檔重複列:{len(_dup)} 筆保留不丟（不去重、不加總）→ "
+              + "、".join(_dup))
+    return list(_parsed)
 
 
 def read_watchlist(sheet_id: str, creds_dict: dict) -> list[str]:

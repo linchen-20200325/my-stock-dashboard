@@ -75,7 +75,7 @@ def test_partial_failure_drops_instruction():
 
 
 def test_line_ai_summary_shares_the_fix(monkeypatch):
-    """LINE 推播 `_maybe_ai_summary` 共用同一支 prompt → 全數失敗時也不送引導句。"""
+    """LINE 推播 `_maybe_ai_summary` 已停用（A1-Q1：持股資料不外送）→ 任何 digest 都不呼叫 LLM、回空字串。"""
     import scripts.push_holdings_daily as P
     import src.services.ai_fetcher as AF
 
@@ -89,7 +89,5 @@ def test_line_ai_summary_shares_the_fix(monkeypatch):
     monkeypatch.setattr(AF, "post_gemini", _fake_post)
     out0 = P._maybe_ai_summary(_digest(total=0, errors=["0056"]), None)
     out1 = P._maybe_ai_summary(_digest(total=2), None)
-    assert out0 and out1
-    assert len(seen) == 2
-    assert _HOLD not in seen[0]
-    assert _HOLD in seen[1]
+    assert out0 == "" and out1 == ""
+    assert seen == []

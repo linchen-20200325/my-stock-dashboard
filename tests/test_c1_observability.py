@@ -492,6 +492,9 @@ def c1_revert_for(file_path, code: str) -> str:
     code = intraday_revert_for(rel, code)
     # 📌 C2a-2（DEC-080，2026-10-24；有意識的接鏈，⛔ 不是漏改）：C2a-2 改了 `risk_cap_apply.py`（被 dec074／vn1store／
     #   c21／z66b…等舊批次鏈管）⇒ 最新的那一批先換回（鏈頭往前接一節；`c2a_revert_for` 只套一次；⛔ 不動本表與 C1_BASE_SHA）。
+    # 📌 A1-Q1（2026-12-10；有意識的接鏈，⛔ 不是漏改）：週報不再外送 LLM 改了 `weekly_review_service.py` ⇒ 最新的那一批先換回（鏈頭再往前接一節；只套一次）。
+    from tests.test_q1_egress_revert_chain import q1_egress_revert_for
+    code = q1_egress_revert_for(rel, code)
     from tests.test_c2a_risk_cap_shadow import c2a_revert_for
     code = c2a_revert_for(rel, code)
     from tests.test_dh_li_oi_coerce import oi_coerce_revert_for

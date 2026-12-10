@@ -5,7 +5,7 @@
 `asof_only_revert`、`station_vix_revert_for` 開頭先呼叫本節 `vix_p1_revert_for`
 （比照 #1614 `station_vix_revert_for`；⛔ 不動任何舊表與舊基底 sha、不放寬任何斷言、不 skip、不刪測試）。有意識的接鏈，不是漏改。
 
-基底 ＝ 本批開工前該檔內容（#1640 分支頭 f5277cae；可重跑：`git show f5277cae:src/services/dividend_station_service.py | sha256sum`）。測試不依賴 git。
+基底 ＝ 本批前該檔內容（merge main 45eaa30 後重算；可重跑：`git show 45eaa30:src/services/dividend_station_service.py | sha256sum`）。測試不依賴 git。
 """
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 _REL = "src/services/dividend_station_service.py"
-VIX_P1_BASE_SHA = "c8ad77001ea97ad63937276285e3a5541e136619f28e37149a38637082c2dc3f"
+VIX_P1_BASE_SHA = "081861999f1f9c0b3127c34145c3200f42437ec2dc16785004409e7fc4b6bf9c"
 VIX_P1_REVERT_PAIRS = (('    """`fetch_vix()` 的本體（**不吞例外**）。上游沒回任何可用收盤 → `None`。\n'
   '\n'
   '    Q6 Phase 1：判定**委派** L0 '
