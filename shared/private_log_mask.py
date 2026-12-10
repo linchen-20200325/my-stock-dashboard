@@ -101,8 +101,8 @@ class PrivateLogMask:
             parts = []
             for t in sorted(self._terms, key=len, reverse=True):    # 長詞先配（2330.TW 先於 2330）
                 body = re.escape(t)
-                if _is_ascii(t):    # 邊界：不吃較長英數字；也不吃價格小數（`2330.5`、`12.9987`）
-                    body = rf"(?<![A-Za-z0-9])(?<!\d\.){body}(?![A-Za-z0-9])(?!\.\d)"
+                if _is_ascii(t):    # 邊界：不吃較長英數字；也不吃含非零小數的價格（`2330.5`、`12.9987`）；`2330.0`／`2330.00`（pandas 讀 CSV 的 float 代號）仍遮
+                    body = rf"(?<![A-Za-z0-9])(?<!\d\.){body}(?![A-Za-z0-9])(?!\.\d*[1-9])"
                 parts.append(body)
             self._rx = re.compile("|".join(parts), re.IGNORECASE)
         return self._rx

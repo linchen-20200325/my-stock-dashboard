@@ -340,3 +340,27 @@ def test_push_daily_signals_has_no_user_list_source_so_no_member_to_mask():
     for needle in ("gsheet_sa_reader", "read_holdings", "read_watchlist", "WEEKLY_WATCH_CSV_URL", "WATCHLIST_CSV_URL",
                    "PORTFOLIO_SHEET_ID", "collect_tickers", "gsheet_portfolio"):
         assert needle not in src, needle
+
+
+def test_float_typed_codes_from_pandas_are_still_masked_but_nonzero_decimals_are_not():
+    m = PrivateLogMask(["2330", "0050"])
+    assert m.mask_text("2330.0 2330.00 0050.0 [2330.0]") == f"{MASK}.0 {MASK}.00 {MASK}.0 [{MASK}.0]"
+    assert m.mask_text("2330.5 12.2330 2330.05 0050.25") == "2330.5 12.2330 2330.05 0050.25"
+    import pandas as pd
+    printed = str(pd.read_csv(__import__("io").StringIO("code\n2330\n\n"), dtype=float)["code"].iloc[0])
+    assert printed == "2330.0" and MASK in m.mask_text(printed)                 # 實際 float 印法
+
+
+def test_negative_control_nonzero_decimal_only_exemption_is_required():
+    import re
+    old = re.compile(r"(?<![A-Za-z0-9])(?<!\d\.)2330(?![A-Za-z0-9])(?!\.\d)")   # 舊邊界：任何小數都放行
+    assert old.sub(MASK, "2330.0") == "2330.0"                                    # fail-open：float 代號漏遮（本修正要避免的）
+
+
+@pytest.mark.parametrize("rel", ["scripts/push_holdings_daily.py", "scripts/push_weekly_report.py"])
+def test_main_calls_mask_release_so_logs_write_through_after_registration(rel):
+    tree = ast.parse((REPO / rel).read_text(encoding="utf-8"))
+    main = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "main")
+    rel_calls = [c for c in ast.walk(main) if isinstance(c, ast.Call) and ast.unparse(c.func) == "_MASK.release"]
+    reg_calls = [c for c in ast.walk(main) if isinstance(c, ast.Call) and ast.unparse(c.func) == "_MASK.register"]
+    assert len(rel_calls) == 1 and reg_calls and min(c.lineno for c in reg_calls) < rel_calls[0].lineno   # 登錄在前、release 在後
