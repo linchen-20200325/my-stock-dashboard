@@ -465,11 +465,13 @@ NA_GP_NON_POSITIVE = "N/A (毛利非正，安全邊際無意義)"
 NA_NO_CASH = "N/A (現金／總資產缺漏)"
 NA_INSUFFICIENT = "N/A (資料不足)"                # v18 既有字面，未改
 NA_NO_CASHFLOW = "N/A (現金流量表缺漏)"
-# GPT Q15(b)（#1199 c7576681276）：現金流量表的期間口徑（YTD 累計 vs 單季）**尚未證實**，
+# GPT Q15(b)（#1199 c7576681276）：現金流量表的期間口徑（YTD 累計 vs 單季）**尚未證實**；
+# ⚠️ 本旗標**預設 True＝維持現行正式行為**（AI2 裁示：Q17 待 GPT 裁示前不做正式金融行為切換）。
+# 設為 False 時才啟用下列新語意（僅測試／旗標翻轉時生效）：
 # 100-100-10 中以「單期 OCF」直接入分子的三項（A 現金流量比率、C 現金再投資比率、B 的單季估算退路）
 # 不得正式判 Pass/Fail、不得觸發換出 → 降級為「未評估」。B 的 5 年實際（`b_item_5y`，年度值）為已證獨立
 # 路徑，保留。口徑證實（S2-d：以合法原件／官方文件證明）後才可把本旗標改 True。
-FH_CF_PERIOD_BASIS_PROVEN: bool = False
+FH_CF_PERIOD_BASIS_PROVEN: bool = True
 NA_CF_BASIS_UNPROVEN = "N/A (現金流期間口徑未證)"
 NA_NO_CURRENT_LIAB = "N/A (流動負債缺漏)"
 NA_NO_CURRENT_ASSET = "N/A (流動資產缺漏)"
@@ -651,6 +653,9 @@ def _no_ai_survival(fd: dict) -> dict:
         rule_st = "N/A"
     else:
         rule_st = "Pass" if (a_st in ("Pass", "N/A") and b_st in ("Pass", "N/A") and c_st in ("Pass", "N/A")) else "Fail"
+    # Q15(b)／Q17 推薦：口徑未證且 100-100-10 三項都因此未評估 → 存活能力模組不可判（輸出 Data_Gap），
+    # `no_ai_overall_verdict` 據此整體 N/A（不把未知當低風險；Cash/DSO 等其他已證模組不受影響、仍揭露於 evaluated_n）。
+    _basis_module_gap = bool(_basis_gap and rule_st == "N/A")
     verdict = f"Cash={cr_st} DSO={dso_st} 100-100-10={rule_st}（無AI，原始計算）"
     return {"Survival_Module": {
         "Cash_Ratio": {"Value": cr_val, "Status": cr_st, "Insight": "原始數據直接計算"},
@@ -683,7 +688,10 @@ def _no_ai_survival(fd: dict) -> dict:
         **({"Data_Gap": {"missing": GAP_CASH_FLOW, "field": "OCF(千)",
                          "why": "現金流量表這一輪沒有回來"
                                 "（OCF 讀到 0／欄位不存在）"}}
-           if _cf_gap else {}),
+           if _cf_gap else
+           {"Data_Gap": {"missing": GAP_CASH_FLOW, "field": "OCF(千)",
+                         "why": "現金流期間口徑（YTD／單季）尚未證實，100-100-10 三項未評估"}}
+           if _basis_module_gap else {}),
     }}
 
 
