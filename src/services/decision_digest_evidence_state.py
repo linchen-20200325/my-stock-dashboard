@@ -1,16 +1,19 @@
 """OneBrain 證據「狀態映射／有效期限／四時間」衍生純函式（CANDIDATE；零 production caller；不新增 schema／DataStatus 值）。
 
 派工：AI2 對第 3 步缺口表（G2／G4／G5）的裁定（准①②③合為一個離線切片）。出處（唯讀對照）：
-  · R7 §3 L45：正確性「區分未通過／尚無法判定／不適用，結構通過不等同完整正確」；
-    L46：新鮮度「資料／發布／取得／評估時間分開；主要判準候選＝是否錯過下一應有正式發布（來源日曆）；已核門檻照舊，
-    無週期／門檻不判新舊，不用新 fetch 把舊資料變新」；L48：「不新增／替代既有 Data State／Capability 列舉」。
+  · R7 §3 L44：正確性「區分未通過／尚無法判定／不適用，結構通過不等同完整正確」；
+    L45：新鮮度「資料／發布／取得／評估時間分開；主要判準候選＝是否錯過下一應有正式發布（來源日曆）；已核門檻照舊，
+    無週期／門檻不判新舊，不用新 fetch 把舊資料變新」；L47：「不新增／替代既有 Data State／Capability 列舉」。
   · GPT Q5(c)（c7574516879）：逐來源依正式發布／交易日曆及既有已核門檻，不自造 lag，無核門檻＝尚無法判定。
   · shared/freshness_policy.py（客戶 Q-z37=A：日頻落後 > DAILY_MAX_LAG_TRADING_DAYS 個交易日＝已過期）。
 
-三個函式（全為衍生、不存欄位、無 I/O／時鐘／網路）：
-① `map_to_r7_state(data_status, freshness, missing_reason)`：既有三套列舉 → R7 L45 三分＋`NO_OBJECTION`。
-   ⚠️ `NO_OBJECTION`＝「此映射沒有找到未通過／無法判定／不適用事由」，**不是**「通過」：R7 要求「全部必要檢查通過才算通過」，
-   本函式只看狀態列舉，不含單位／範圍／對帳等其他必要檢查。無法映射（型別不符、組合矛盾、缺新鮮度）一律 `UNDETERMINED`。
+四個函式（全為衍生、不存欄位、無 I/O／時鐘／網路）：
+① 兩軸**分開輸出**（R7 四軸獨立；GPT Q5(f)「新鮮度逐項、不可判獨立」；AI2 裁定 SF-1）：
+   · `map_to_r7_state(data_status, missing_reason)`＝**正確性軸**（只吃 DataStatus／MissingReason）：未通過／尚無法判定／不適用／無異議。
+     `DataStatus.STALE` 在本軸**不判未通過**（有值；新鮮度另軸），按 OK 處理。
+   · `freshness_axis(freshness, data_status=None)`＝**新鮮度軸**：`fresh`／`stale`／`undetermined`。不併入正確性、不做合成分數。
+   ⚠️ 正確性 `NO_OBJECTION`＝「此映射沒有找到未通過／無法判定／不適用事由」，**不是**「通過」：R7 要求「全部必要檢查通過才算通過」，
+   本函式只看狀態列舉，不含單位／範圍／對帳等其他必要檢查。無法映射（型別不符、組合矛盾）一律 `UNDETERMINED`。
 ② `valid_until_daily(as_of, …)`：以**既有已核** `assess_daily`（日頻、客戶 Q-z37=A）逐日判定，回「最後一個仍 FRESH 的日期」
    （含當日；下一個判定日起 STALE）。**月頻不提供**：其 lag 來源 `MACRO_PUBLICATION_LAG_DAYS` 是否為正式日曆屬 R7_S10 Q6 未核，
    視同未核→一律 `ValidityResult(None, REASON_POLICY_UNVERIFIED)`；休市表缺／不完整而無法確定何時轉 STALE → None（不猜）。
@@ -18,7 +21,9 @@
 ③ `check_evidence_times(EvidenceTimes)`：四時間（資料歸屬日 as_of／發布日／取得時刻／評估時刻）順序與缺漏驗證：
    缺＝NV（`nv_fields`），**不補、不以讀取／產生時間代入**（Q7 精神）；as_of 是「觀測日」或「歸屬日」不明＝NV；
    時序矛盾（發布早於 as_of、取得早於發布、評估早於取得、as_of 晚於取得台北日）回違規碼。
-   `pit_provable` 只在發布日與評估時刻皆在、無違規且 發布日 ≤ 評估台北日 才為 True；其餘 False（不是「PIT 通過」之外的第三態）。
+   `pit_provable`（AI2 裁定 SF-3）：**任一**時間欄 NV → False；有違規 → False；**發布日 ＝ 評估台北日（僅日粒度）→ False**
+   （日粒度無法證明評估時已過來源可信發布時點，例 §40 §2.3 TWSE 17:00）；僅在 發布日 ＜ 評估台北日 才為 True。
+   日粒度限制：本函式不含發布「時刻」；外盤（美股／FRED）日界以資料所屬市場日期記 as_of／發布日，取得／評估時刻轉台北日比較。
 
 ⛔ 零 production caller；僅 import 標準庫、`shared.decision_digest`（列舉／時區）、`shared.freshness_policy`（既有規則）、
    `shared.trading_days`（型別）。新增 caller 須走原 Gate（本檔不放行）。
@@ -45,20 +50,16 @@ R7_STATES = (R7_NOT_PASSED, R7_UNDETERMINED, R7_NOT_APPLICABLE, R7_NO_OBJECTION)
 _NO_VALUE_MISSING_REASONS_NOT_PASSED = frozenset({MissingReason.CONTRACT_DRIFT})
 
 
-def map_to_r7_state(data_status: Any, freshness: Any, missing_reason: Any = None) -> str:
-    """(DataStatus, FreshnessStatus|None, MissingReason|None) → R7 L45 狀態字串；規則表見下，任何不符型別／矛盾 → UNDETERMINED。
+def map_to_r7_state(data_status: Any, missing_reason: Any = None) -> str:
+    """正確性軸：(DataStatus, MissingReason|None) → R7 L44 狀態字串；型別不符／矛盾 → UNDETERMINED。
 
-    優先序：明確「不適用」 > 未通過 > 尚無法判定 > 無異議。
+    優先序：明確「不適用」 > 未通過 > 尚無法判定 > 無異議。**不看 FreshnessStatus**（新鮮度見 `freshness_axis`）。
     1) `missing_reason is NOT_APPLICABLE` 且 status ∈ {MISSING, FAILED} → 不適用。
-    2) status：INVALID（值不合法）／PROXY（代理值不得當正式資料）→ 未通過；
-       FAILED／MISSING → `CONTRACT_DRIFT` 未通過，其餘原因（無輸入／抓取失敗／歷史不足／零變異／未定義／未接線）→ 尚無法判定；
-       STALE → 未通過（與 freshness 交叉見 3）；OK → 續看 freshness。
-    3) freshness：STALE → 未通過；MISSING／UNDETERMINED／缺（None）→ 尚無法判定（無已核門檻不判新舊，R7 L46）；FRESH → 續。
-       矛盾：status=STALE＋freshness=FRESH、或 missing_reason 與非 MISSING／FAILED 的 status 並存 → 尚無法判定。
+    2) INVALID／PROXY → 未通過；FAILED／MISSING：`CONTRACT_DRIFT` → 未通過，其餘原因 → 尚無法判定，缺原因 → 尚無法判定。
+    3) OK／STALE（有值）→ 無異議（STALE 的新鮮度另軸，不在此併入「未通過」）。
+    原因（missing_reason）附在非 MISSING／FAILED 的 status → 尚無法判定（矛盾）。
     """
     if type(data_status) is not DataStatus:
-        return R7_UNDETERMINED
-    if freshness is not None and type(freshness) is not FreshnessStatus:
         return R7_UNDETERMINED
     if missing_reason is not None and type(missing_reason) is not MissingReason:
         return R7_UNDETERMINED
@@ -73,14 +74,33 @@ def map_to_r7_state(data_status: Any, freshness: Any, missing_reason: Any = None
         return R7_NOT_PASSED
     if reason_ok:
         return R7_NOT_PASSED if missing_reason in _NO_VALUE_MISSING_REASONS_NOT_PASSED else R7_UNDETERMINED
-    # 以下：OK 或 STALE（有值）
-    if data_status is DataStatus.STALE:
-        return R7_UNDETERMINED if freshness is FreshnessStatus.FRESH else R7_NOT_PASSED
+    return R7_NO_OBJECTION                                        # OK／STALE（有值）
+
+
+# ── ① 新鮮度軸（獨立輸出；不合成）──────────────────────────────────
+F_FRESH = "fresh"
+F_STALE = "stale"
+F_UNDETERMINED = "undetermined"
+FRESHNESS_AXIS_STATES = (F_FRESH, F_STALE, F_UNDETERMINED)
+
+
+def freshness_axis(freshness: Any, data_status: Any = None) -> str:
+    """新鮮度軸：FreshnessStatus（主）＋可選 DataStatus（僅用來偵測矛盾／補 STALE）→ fresh／stale／undetermined。
+
+    無已核門檻不判新舊（R7 L45）：FreshnessStatus 缺（None）／MISSING／UNDETERMINED → 尚無法判定；
+    僅當 freshness 缺且 `data_status is DataStatus.STALE`（既有已核列舉）→ stale。freshness＝FRESH 而 data_status＝STALE → 矛盾 → 尚無法判定。
+    """
+    if freshness is not None and type(freshness) is not FreshnessStatus:
+        return F_UNDETERMINED
+    if data_status is not None and type(data_status) is not DataStatus:
+        return F_UNDETERMINED
+    if freshness is None:
+        return F_STALE if data_status is DataStatus.STALE else F_UNDETERMINED
     if freshness is FreshnessStatus.STALE:
-        return R7_NOT_PASSED
+        return F_STALE
     if freshness is FreshnessStatus.FRESH:
-        return R7_NO_OBJECTION
-    return R7_UNDETERMINED                                        # OK＋(缺／MISSING／UNDETERMINED)
+        return F_UNDETERMINED if data_status is DataStatus.STALE else F_FRESH
+    return F_UNDETERMINED
 
 
 # ── ② 有效期限（日頻；衍生；不存欄位）───────────────────────────────
@@ -107,10 +127,12 @@ def valid_until_daily(as_of: Any, *, calendar: Optional[CalendarSets], calendar_
     """日頻有效期限：逐日呼叫既有 `assess_daily`，找第一個非 FRESH 的日子。
 
     該日為 STALE → 回其前一日（最後 FRESH 日）；為 UNDETERMINED（例：休市表缺）→ None；掃描 45 曆日仍 FRESH → None。
-    `as_of` 非 `datetime.date`（含 datetime、str、None）→ `ValidityResult(None, as_of_missing)`（不 raise、不補）。
+    `max_lag` 只可 ≤ 已核門檻 `DAILY_MAX_LAG_TRADING_DAYS`（否則 `ValueError`，比照 #1664）。`as_of` 非純 `datetime.date`（含 datetime／pandas.Timestamp、str、None）→ `ValidityResult(None, as_of_missing)`（不 raise、不補）。
     複雜度 O(horizon × 區間長度) ≤ 45×45 次日期運算，可忽略。
     """
-    if type(as_of) is not date:
+    if type(max_lag) is not int or max_lag < 0 or max_lag > DAILY_MAX_LAG_TRADING_DAYS:
+        raise ValueError(f"max_lag must be int in [0, {DAILY_MAX_LAG_TRADING_DAYS}] (只可更嚴，不得放寬已核門檻)")
+    if not _is_date(as_of):
         return ValidityResult(None, REASON_AS_OF_MISSING)
     last_fresh: Optional[date] = None
     for i in range(_SCAN_HORIZON_DAYS + 1):
@@ -167,11 +189,13 @@ _FIELDS = ("as_of", "as_of_basis", "published_on", "acquired_at", "evaluated_at"
 
 
 def _is_date(v: Any) -> bool:
-    return type(v) is date
+    """純日期。`datetime`／`pandas.Timestamp`（datetime 子類）**不是**日期 → 呼叫端須先 `.date()`，不暗中截斷。"""
+    return isinstance(v, date) and not isinstance(v, datetime)
 
 
 def _is_aware_dt(v: Any) -> bool:
-    return type(v) is datetime and v.tzinfo is not None and v.utcoffset() is not None
+    """tz-aware 時刻；接受 datetime 子類（含 `pandas.Timestamp`），不接受 naive。"""
+    return isinstance(v, datetime) and v.tzinfo is not None and v.utcoffset() is not None
 
 
 def check_evidence_times(t: Any) -> TimesResult:
@@ -210,12 +234,12 @@ def check_evidence_times(t: Any) -> TimesResult:
         viol.append(V_AS_OF_AFTER_ACQUIRED)
     if acq is not None and ev is not None and ev < acq:
         viol.append(V_EVALUATED_BEFORE_ACQUIRED)
-    pit = (not viol and t.published_on is not None and ev is not None and t.published_on <= ev.date())
+    pit = (not viol and not nv and ev is not None and t.published_on < ev.date())
     return TimesResult(not viol, tuple(viol), tuple(nv), bool(pit))
 
 
 __all__ = [
     "SCHEMA_VERSION", "R7_STATES", "R7_NOT_PASSED", "R7_UNDETERMINED", "R7_NOT_APPLICABLE", "R7_NO_OBJECTION",
-    "map_to_r7_state", "ValidityResult", "valid_until_daily", "valid_until_monthly", "VALIDITY_REASONS",
+    "map_to_r7_state", "freshness_axis", "FRESHNESS_AXIS_STATES", "F_FRESH", "F_STALE", "F_UNDETERMINED", "ValidityResult", "valid_until_daily", "valid_until_monthly", "VALIDITY_REASONS",
     "EvidenceTimes", "TimesResult", "check_evidence_times", "AS_OF_BASES", "TIME_VIOLATIONS",
 ]
