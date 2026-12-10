@@ -13,55 +13,63 @@ from shared.freshness_policy import FreshnessStatus as FS
 from shared.trading_days import CalendarSets
 from src.services import decision_digest_evidence_state as M
 from src.services.decision_digest_evidence_state import (
-    EvidenceTimes as ET, check_evidence_times as chk, map_to_r7_state as m, valid_until_daily as vud,
+    EvidenceTimes as ET, check_evidence_times as chk, admission_state as m, valid_until_daily as vud,
 )
 
 REPO = Path(__file__).resolve().parents[1]
 SRC = REPO / "src/services/decision_digest_evidence_state.py"
-NP, UD, NA, NO = M.R7_NOT_PASSED, M.R7_UNDETERMINED, M.R7_NOT_APPLICABLE, M.R7_NO_OBJECTION
+BL, UD, NA, NB = M.ADM_BLOCKED, M.ADM_UNDETERMINED, M.ADM_NOT_APPLICABLE, M.ADM_NO_BLOCK
 
 
-# ── ① 兩軸分開輸出 ─────────────────────────────────────────────────
-def test_correctness_full_matrix_is_total_and_in_closed_set():
-    for ds, mr in itertools.product(DS, [None, *MR]):
-        assert m(ds, mr) in M.R7_STATES
+# ── ① 證據適用性／准入阻斷（⛔ 非 R7 正確性三分）＋新鮮度軸分開 ─────────────
+def test_admission_full_matrix_is_total_and_in_closed_set():
+    for ds, mr, chk_ in itertools.product(DS, [None, *MR], [False, True]):
+        assert m(ds, mr, applicability_checked=chk_) in M.ADMISSION_STATES
 
 
-@pytest.mark.parametrize("ds,mr,exp", [
-    (DS.OK, None, NO),
-    (DS.STALE, None, NO),                       # SF-1：STALE 不併入「未通過」（新鮮度另軸）
-    (DS.INVALID, None, NP),
-    (DS.PROXY, None, NP),
-    (DS.MISSING, MR.NOT_APPLICABLE, NA),
-    (DS.FAILED, MR.NOT_APPLICABLE, NA),
-    (DS.MISSING, MR.CONTRACT_DRIFT, NP),
-    (DS.FAILED, MR.CONTRACT_DRIFT, NP),
-    (DS.MISSING, MR.NO_INPUT, UD),
-    (DS.FAILED, MR.FETCH_FAILED, UD),
-    (DS.MISSING, MR.NOT_ENOUGH_HISTORY, UD),
-    (DS.MISSING, MR.NO_VARIATION, UD),
-    (DS.MISSING, MR.NOT_DEFINED, UD),
-    (DS.MISSING, MR.NOT_WIRED, UD),
-    (DS.MISSING, None, UD),                     # 缺值無原因
-    (DS.OK, MR.NOT_APPLICABLE, UD),             # 原因只該附在 missing／failed
-    (DS.INVALID, MR.NO_INPUT, UD),
+@pytest.mark.parametrize("ds,mr,checked,exp", [
+    (DS.OK, None, True, NB),
+    (DS.OK, None, False, UD),                     # 無正式適用檢查 → 尚無法判定
+    (DS.STALE, None, True, BL), (DS.STALE, None, False, BL),     # 保留 STALE／PROXY 拒用（准入阻斷）
+    (DS.PROXY, None, False, BL), (DS.INVALID, None, False, BL),
+    (DS.MISSING, MR.NOT_APPLICABLE, True, NA),    # 具已核適用範圍才可「不適用」
+    (DS.FAILED, MR.NOT_APPLICABLE, True, NA),
+    (DS.MISSING, MR.NOT_APPLICABLE, False, UD),   # 不能憑 reason 自豁免
+    (DS.FAILED, MR.NOT_APPLICABLE, False, UD),
+    (DS.MISSING, MR.CONTRACT_DRIFT, False, BL), (DS.FAILED, MR.CONTRACT_DRIFT, True, BL),
+    (DS.MISSING, MR.NO_INPUT, True, UD), (DS.FAILED, MR.FETCH_FAILED, True, UD),
+    (DS.MISSING, MR.NOT_ENOUGH_HISTORY, True, UD), (DS.MISSING, MR.NO_VARIATION, True, UD),
+    (DS.MISSING, MR.NOT_DEFINED, True, UD), (DS.MISSING, MR.NOT_WIRED, True, UD),
+    (DS.MISSING, None, True, UD),                 # 缺值無原因
+    (DS.OK, MR.NOT_APPLICABLE, True, UD),         # 原因只該附在 missing／failed
+    (DS.INVALID, MR.NO_INPUT, True, UD),
 ])
-def test_correctness_table(ds, mr, exp):
-    assert m(ds, mr) == exp
+def test_admission_table(ds, mr, checked, exp):
+    assert m(ds, mr, applicability_checked=checked) == exp
 
 
 @pytest.mark.parametrize("bad", [("ok", None), (DS.OK, "no_input"), (None, None), (1, 2)])
-def test_correctness_bad_types_are_undetermined_not_raise(bad):
-    assert m(*bad) == UD
+def test_admission_bad_types_are_undetermined_not_raise(bad):
+    assert m(*bad, applicability_checked=True) == UD
+    assert m(DS.OK, None, applicability_checked="yes") == UD         # type: ignore[arg-type]
 
 
-def test_correctness_ignores_freshness_by_signature():
-    import inspect
-    assert list(inspect.signature(m).parameters) == ["data_status", "missing_reason"]
+def test_no_block_only_with_checked_ok():
+    for ds, mr, chk_ in itertools.product(DS, [None, *MR], [False, True]):
+        if m(ds, mr, applicability_checked=chk_) == NB:
+            assert (ds, mr, chk_) == (DS.OK, None, True)
 
 
-def test_not_applicable_wins_over_everything_missing():
-    assert m(DS.MISSING, MR.NOT_APPLICABLE) == NA
+def test_not_applicable_needs_checked_scope():
+    for chk_ in (False, True):
+        assert (m(DS.MISSING, MR.NOT_APPLICABLE, applicability_checked=chk_) == NA) is chk_
+
+
+def test_admission_is_not_named_or_exported_as_correctness_axis():
+    names = set(dir(M))
+    assert not {"map_to_r7_state", "R7_STATES", "R7_NOT_PASSED", "R7_NO_OBJECTION"} & names     # S10：不得命名為正確性三分
+    src = SRC.read_text(encoding="utf-8")
+    assert "不是 R7 正確性軸" in src
 
 
 @pytest.mark.parametrize("fs,ds,exp", [
@@ -82,9 +90,9 @@ def test_freshness_axis_total_and_closed():
         assert M.freshness_axis(fs, ds) in M.FRESHNESS_AXIS_STATES
 
 
-def test_axes_are_independent_stale_never_becomes_not_passed():
-    # 同一筆 STALE 值：正確性無異議、新鮮度 stale —— 兩軸各自輸出，不合成
-    assert (m(DS.STALE), M.freshness_axis(FS.STALE, DS.STALE)) == (NO, M.F_STALE)
+def test_admission_and_freshness_are_separate_outputs_no_composite():
+    # 同一筆 STALE 值：准入＝拒用（blocked），新鮮度軸＝stale —— 各自輸出，不合成分數
+    assert (m(DS.STALE), M.freshness_axis(FS.STALE, DS.STALE)) == (BL, M.F_STALE)
 
 
 def test_no_new_datastatus_value_introduced():
@@ -270,6 +278,81 @@ def test_pandas_timestamp_aware_accepted_as_datetime_but_not_as_date():
     assert M.V_TYPE in bad.violations
     naive = chk(full(acquired_at=pd.Timestamp("2026-12-09 20:00")))
     assert M.V_TYPE in naive.violations
+
+
+# ── S11：PIT 依來源時間精度與實際可得證據；valid_until 標候選 ─────────────
+def test_pit_status_enum_and_complete_flag():
+    r = chk(full())
+    assert (r.pit_status, r.pit_provable, r.complete_four_times) == (M.PIT_PROVABLE, True, True)
+    r = chk(ET())
+    assert (r.pit_status, r.pit_provable, r.complete_four_times) == (M.PIT_NV, False, False)
+
+
+def test_missing_three_fields_is_nv_and_not_complete():
+    r = chk(full(published_on=None, acquired_at=None, evaluated_at=None))
+    assert r.pit_status == M.PIT_NV and not r.complete_four_times and len(r.nv_fields) == 3
+
+
+def test_same_day_date_only_without_available_at_is_nv():
+    r = chk(full(published_on=date(2026, 12, 10), acquired_at=datetime(2026, 12, 10, 8, 0, tzinfo=TW),
+                 evaluated_at=datetime(2026, 12, 10, 9, 0, tzinfo=TW)))
+    assert r.ok and r.pit_status == M.PIT_NV and not r.pit_provable          # 同日盤中、無已核可得性證據
+
+
+def test_same_day_with_verified_available_time_is_provable():
+    r = chk(full(published_on=date(2026, 12, 10), acquired_at=datetime(2026, 12, 10, 17, 30, tzinfo=TW),
+                 evaluated_at=datetime(2026, 12, 10, 18, 0, tzinfo=TW), available_at=datetime(2026, 12, 10, 17, 0, tzinfo=TW)))
+    assert r.ok and r.pit_status == M.PIT_PROVABLE and r.pit_provable        # 可得時間充分正例
+
+
+def test_available_after_evaluated_is_lookahead_violation():
+    r = chk(full(published_on=date(2026, 12, 10), acquired_at=datetime(2026, 12, 10, 17, 30, tzinfo=TW),
+                 evaluated_at=datetime(2026, 12, 10, 17, 10, tzinfo=TW), available_at=datetime(2026, 12, 10, 17, 20, tzinfo=TW)))
+    assert M.V_AVAILABLE_AFTER_EVALUATED in r.violations and M.V_EVALUATED_BEFORE_ACQUIRED in r.violations
+    assert r.pit_status == M.PIT_VIOLATION and not r.pit_provable
+
+
+def test_available_time_ordering_violations():
+    r = chk(full(available_at=datetime(2026, 12, 8, 12, 0, tzinfo=TW)))             # 早於發布日 12-09
+    assert M.V_AVAILABLE_BEFORE_PUBLISHED in r.violations
+    r = chk(full(available_at=datetime(2026, 12, 9, 22, 0, tzinfo=TW)))             # 取得 12-09 20:00 早於可得 22:00
+    assert M.V_ACQUIRED_BEFORE_AVAILABLE in r.violations
+    r = chk(full(available_at=datetime(2026, 12, 9, 20, 0)))                         # naive
+    assert M.V_TYPE in r.violations and r.pit_status == M.PIT_VIOLATION
+
+
+def test_acquired_later_than_evaluated_is_violation_not_pit():
+    r = chk(full(acquired_at=datetime(2026, 12, 11, 8, 0, tzinfo=TW)))
+    assert M.V_EVALUATED_BEFORE_ACQUIRED in r.violations and r.pit_status == M.PIT_VIOLATION
+
+
+def test_wrong_timezone_naive_rejected_and_utc_converted_to_taipei_day():
+    assert chk(full(evaluated_at=EV.replace(tzinfo=None))).pit_status == M.PIT_VIOLATION
+    # 取得 UTC 12-09 17:00 ＝ 台北 12-10 01:00；若誤當台北日 12-09 會判「取得早於發布日 12-10」；正確轉換則 ok
+    r = chk(full(published_on=date(2026, 12, 10), acquired_at=datetime(2026, 12, 9, 17, 0, tzinfo=timezone.utc),
+                 evaluated_at=datetime(2026, 12, 12, 9, 0, tzinfo=TW)))
+    assert r.ok and r.pit_status == M.PIT_PROVABLE
+
+
+def test_fetch_date_never_substitutes_publication_date():
+    r = chk(full(published_on=None))
+    assert r.pit_status == M.PIT_NV and "published_on" in r.nv_fields and not r.pit_provable
+
+
+def test_valid_until_result_is_labelled_candidate_and_not_next_publication():
+    r = vud(date(2026, 12, 10), calendar=_cal())
+    assert r.basis == M.BASIS_DAILY_STALENESS_CANDIDATE == "existing_daily_staleness_threshold_candidate"
+    assert M.valid_until_monthly(date(2026, 11, 1)).valid_until is None
+    assert "不等同" in (M.ValidityResult.__doc__ or "")
+
+
+def test_valid_until_applicable_vs_not_applicable_calendar():
+    ok = vud(date(2026, 12, 10), calendar=_cal())                                    # TWSE 日曆適用
+    assert ok.valid_until is not None
+    none = vud(date(2026, 12, 10), calendar=None)                                    # 日曆不適用／缺 → 不猜
+    assert (none.valid_until, none.reason) == (None, M.REASON_CALENDAR_UNDETERMINED)
+    wk = vud(date(2026, 12, 10), calendar=None, calendar_kind="weekday")             # 外盤以平日日曆
+    assert wk.valid_until is not None
 
 
 # ── 純度／零 caller／import 白名單 ─────────────────────────────────
