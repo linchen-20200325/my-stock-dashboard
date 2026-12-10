@@ -111,16 +111,34 @@ def test_evidence_meta_is_honest_and_offline(path, ver):
         assert m.get(k), k
 
 
-@pytest.mark.parametrize("path,ver", _EVIDENCE, ids=["st159", "st156"])
-def test_state_cases_really_render_different_screens(path, ver):
-    """五個組態不得量到同一個畫面：以（頁×視窗的第一屏文字＋卡片高度）指紋比較，至少 4 種不同。"""
+def screen_fingerprints(results: list) -> dict:
+    """各組態的畫面指紋＝所有（視窗×頁×模式）第一屏文字＋卡片高度的雜湊（stress 態不計）。"""
     by = collections.defaultdict(list)
-    for r in _load(path)["results"]:
+    for r in results:
         if r.get("mode") != "stress":
             by[r["case"]].append((r["viewport_name"], r["page"], r.get("mode"),
                                   [e["text"] for e in r["elements"]], r["card_heights"]))
-    fp = {c: hashlib.sha1(json.dumps(sorted(v, key=str), ensure_ascii=False, sort_keys=True).encode()).hexdigest() for c, v in by.items()}
-    assert len(fp) == len(R.STATE_CASES) and len(set(fp.values())) >= 4, fp
+    return {c: hashlib.sha1(json.dumps(sorted(v, key=str), ensure_ascii=False, sort_keys=True).encode()).hexdigest()
+            for c, v in by.items()}
+
+
+@pytest.mark.parametrize("path,ver", _EVIDENCE, ids=["st159", "st156"])
+def test_state_cases_really_render_different_screens(path, ver):
+    """每個組態都必須量到**各不相同**的畫面（== 組態數；任兩個狀態相同即紅），防「其實量到同一個畫面」。"""
+    fp = screen_fingerprints(_load(path)["results"])
+    assert set(fp) == set(R.STATE_CASES)
+    assert len(set(fp.values())) == len(R.STATE_CASES), fp
+
+
+def test_mutation_two_states_with_identical_screens_turn_the_distinctness_guard_red():
+    res = _load(_EVIDENCE[0][0])["results"]
+    assert len(set(screen_fingerprints(res).values())) == len(R.STATE_CASES)           # 對照：原版五個各不相同
+    src = {(r["viewport_name"], r["page"], r.get("mode")): r for r in res if r["case"] == "stale" and r.get("mode") != "stress"}
+    mutated = [({**src[(r["viewport_name"], r["page"], r.get("mode"))], "case": "unavailable"}
+                if r["case"] == "unavailable" and r.get("mode") != "stress" else r) for r in res]
+    fp = screen_fingerprints(mutated)
+    assert fp["stale"] == fp["unavailable"]
+    assert len(set(fp.values())) < len(R.STATE_CASES)
 
 
 # ── 覆蓋守衛 teeth ────────────────────────────────────────────────────────
