@@ -46,6 +46,18 @@ def test_loaded_regime_parity_with_legacy(regime):
     assert text == _legacy_clause(_d(f)) == REGIME_LABEL[regime] and missing is False
 
 
+@pytest.mark.parametrize("regime", ["bull", "neutral", "caution", "bear"])
+def test_degraded_rule_engine_snapshot_parity_with_legacy_all_labels(regime):
+    """D1 MUST-1：Legacy 第 5 種輸出——退回上次鎖定快照（source=macro_state.json:rule_engine）＝「{位階字}（門檻已失準）」，不得寫成現值。"""
+    f = RegimeFact(regime=regime, light="🟢", source=RA.SOURCE_FILE_RULE_ENGINE, is_loaded=True)
+    text, missing = C.regime_clause_text(f)
+    assert text == _legacy_clause(_d(f)) == f"{REGIME_LABEL[regime]}（門檻已失準）"
+    assert missing is True                                  # 計入缺值概念：不是這一輪算的現值
+    r = C.build_conclusion_sentence(_snap(f))
+    assert r.missing_concepts == (MC.CONCEPT_REGIME, MC.CONCEPT_DANGER)
+    assert f"市場位階：{text}；" in r.text and text != REGIME_LABEL[regime]
+
+
 def test_unevaluated_breadth_parity_with_legacy():
     f = RegimeFact(regime="unknown", light="⬜", source=RA.SOURCE_UNEVALUATED_BREADTH, is_loaded=False)
     text, missing = C.regime_clause_text(f)
@@ -107,7 +119,7 @@ def test_missing_regime_is_stated_in_sentence_and_flagged_never_neutral(kw, expe
 
 
 def test_every_state_sentence_has_five_clauses_in_order():
-    facts = [None, RegimeFact("unknown", "⬜", RA.SOURCE_UNLOADED, False),
+    facts = [None, RegimeFact("bull", "🟢", RA.SOURCE_FILE_RULE_ENGINE, True), RegimeFact("unknown", "⬜", RA.SOURCE_UNLOADED, False),
              RegimeFact("unknown", "⬜", RA.SOURCE_UNEVALUATED_BREADTH, False),
              RegimeFact("neutral", "🟡", RA.SOURCE_NEUTRAL_FALLTHROUGH, True)]
     for f in facts:

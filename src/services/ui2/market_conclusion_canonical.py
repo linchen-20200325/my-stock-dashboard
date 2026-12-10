@@ -10,12 +10,14 @@ NUI2-PORT-CONCLUSION-CLAUSES（併 NUI2-CONCLUSION-REAL-FEED）：把 Legacy `pa
 
 ═══ 子句來源（缺值一律照實寫，§40 §1；⛔ 不補值、⛔ 不寫成中性） ═══
 - 市場位階：`snap.regime`（`RegimeFact`）
-    · `is_loaded` → `REGIME_LABEL[regime]`（全站統一顯示字）；
+    · `is_loaded` 且 `source=macro_state.json:rule_engine`（退回上次鎖定快照、**不是這一輪算的**）→ 「{位階字}（門檻已失準）」
+      （＝Legacy `UI_DEGRADED` 子句；徽章字取 `shared.ui_state.UI_STATE_META[UI_DEGRADED]` SSOT）；⛔ 不把過期快照寫成現值；
+    · 其餘 `is_loaded` → `REGIME_LABEL[regime]`（全站統一顯示字）；
     · `source=unevaluated:breadth_unavailable` → 「尚未評估（缺真實市場廣度，代理估算值不計分）」；
     · `source=unloaded` → 「尚未評估（尚未載入）」；L0 `is_not_loaded_pending_breadth` 為真時另帶「，正式廣度來源接上前，載入後仍為未評估」；
     · 讀取失敗（`regime=None`＋錯誤代碼）→ 「尚未評估（取得失敗）」（strict：「讀壞了」≠「未評估」，兩者字樣不同）；
     · 契約矛盾（未知 source／is_loaded 與 source 矛盾）→ `validate_regime_fact` raise `RealFeedContractError`（fail loud，不落某一態）。
-- 指標危險度：**L3 尚無 canonical 危險度事實**（`RealFeedSnapshot` 無此欄）→ 恆缺 → L0 `MISSING_TEXT`「無資料（未評估）」。
+- 指標危險度：**L3 尚無 canonical 危險度事實**（此態＝「L3 尚未接入」，**不是**「真無資料」或「危險度已評估為缺」；D1 SHOULD-1）（`RealFeedSnapshot` 無此欄）→ 恆缺 → L0 `MISSING_TEXT`「無資料（未評估）」。
   ⛔ 不沿用 Legacy 的「尚未載入」（那是 L5 tile 的卡態字；L3 沒有 tile）；待危險度事實進 snapshot 才接（本檔不收 `danger_text` 參數，
   免得有人把未驗證字串塞進來）。
 - 台股趨勢／國際趨勢／風險上限：L0 固定字樣（客戶 Q3=A／Q2-2 逐字）；⛔ 本檔不讀 Risk Cap 數字。
@@ -27,6 +29,7 @@ from typing import Optional
 
 from shared import regime_arbiter as RA
 from shared.allocation_decision import REGIME_LABEL
+from shared.ui_state import UI_DEGRADED, UI_STATE_META
 from shared.market_conclusion import CONCEPT_DANGER, CONCEPT_REGIME, build_market_conclusion
 from src.services.ui2.real_canonical import RealFeedSnapshot, RegimeFact, validate_regime_fact
 
@@ -60,6 +63,9 @@ def regime_clause_text(fact: Optional[RegimeFact], error: str = "") -> tuple[str
         return (CLAUSE_REGIME_FETCH_FAILED if error else CLAUSE_REGIME_NOT_LOADED), True
     validate_regime_fact(fact)
     if fact.is_loaded:
+        if fact.source == RA.SOURCE_FILE_RULE_ENGINE:
+            # Legacy UI_DEGRADED：退回 macro_state.json 上次鎖定快照 → 有值但門檻已失準；計入缺值概念（不當現值）
+            return f"{REGIME_LABEL[fact.regime]}（{UI_STATE_META[UI_DEGRADED][0]}）", True
         return REGIME_LABEL[fact.regime], False
     if fact.source == RA.SOURCE_UNEVALUATED_BREADTH:
         return CLAUSE_REGIME_BREADTH_UNEVALUATED, True
