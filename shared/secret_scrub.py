@@ -248,8 +248,6 @@ _FIELDS_REPO: str = (
     r"proxy[_-]?(?:url|user|pass(?:word)?|host)")
 _FIELDS_STRICT: str = (
     _FIELDS_REPO + "|"
-    r"x[_-]?api[_-]?key|x[_-]?api[_-]?token|x[_-]?auth[_-]?token|x[_-]?access[_-]?token|x[_-]?goog[_-]?api[_-]?key|"   # A-6：HTTP header 名（X-API-KEY 等）
-    r"ocp[_-]?apim[_-]?subscription[_-]?key|"
     r"refresh[_-]?token|id[_-]?token|access[_-]?token|auth[_-]?token|client[_-]?secret|"
     r"private[_-]?key[_-]?id|private[_-]?key|api[_-]?key|secret|password|passwd")
 #: 另外只在「欄位名被引號包住」（dict／JSON）或 TOML 賦值時才認的泛用名。
@@ -1288,7 +1286,22 @@ _RULES_POST_TRACKED: tuple[tuple[re.Pattern, object], ...] = (
     (_POSIX_SPACE_DIR_RE, _mask_space_dirs),
 )
 #: 批 S3 新規則：排在全部舊規則之後，每條都只把一段換成遮罩。
+#: A-6（G1 預審 SHOULD-2）：HTTP header 名型金鑰（`X-API-KEY`／`X-Auth-Token`／`X-Goog-Api-Key`／`Ocp-Apim-Subscription-Key`…）。
+#: 舊規則的欄位名只認 `api_key` 等本名（引號形要求欄位名緊接引號），前綴 `X-` 使 `{'X-API-KEY': '…'}` 對不上 ⇒ 另立一條只多遮。
+#: 小寫變數名：批 S6 的「全大寫 str 常數與 main 逐字相同」凍結不受影響；規則放 `_RULES_NEW`（只加遮罩，不會比 e23ff2f／bf0ada3 少遮）。
+_hdr_names: str = (r"x[_-]?api[_-]?key|x[_-]?api[_-]?token|x[_-]?auth[_-]?token|x[_-]?access[_-]?token|x[_-]?goog[_-]?api[_-]?key|"
+                   r"ocp[_-]?apim[_-]?subscription[_-]?key")
+_HDR_COLON_QUOTED_RE = re.compile(
+    r"(?P<pre>(?P<fq>(?<!\\)\\{0,4}[\"'])(?:" + _hdr_names + r")(?P=fq)[ \t]{0,16}:[ \t]{0,16})" + _VALUE, _I)
+_HDR_COLON_BARE_RE = re.compile(
+    r"(?P<pre>" + _TB_FIELD + r"(?:" + _hdr_names + r")[ \t]{0,16}:[ \t]{0,16})" + _VALUE, _I)
+_HDR_ASSIGN_RE = re.compile(
+    r"(?P<pre>" + _TB_FIELD + r"(?:" + _hdr_names + r")[ \t]{0,16}=[ \t]{0,16})" + _VALUE, _I)
 _RULES_NEW: tuple[tuple[re.Pattern, object], ...] = (
+    #: A-6：header 名型金鑰（見上）。
+    (_HDR_COLON_QUOTED_RE, _mask_value),
+    (_HDR_COLON_BARE_RE, _mask_value),
+    (_HDR_ASSIGN_RE, _mask_value),
     (_POSIX_TAB_DIR_RE, _mask_tab_dirs),
     (_AUTH_SUBSCRIPT_RE, _mask_auth_subscript),
     #: 批 S4（SEC-r20／SEC-r21）。
@@ -1323,7 +1336,8 @@ def _run_post(out: str) -> str:
     if "M" in _t0 or MASK in _t0:
         out = _mask_orig_spans(out, _segs, _der_loose_spans(_t0))
     for _re, _rep in _RULES_NEW:
-        if any(_n in out for _n in _POST_NEEDLES[_re]):
+        _needles = _POST_NEEDLES.get(_re)      # A-6：header 名規則不分大小寫、無固定字面 ⇒ 不設 needle（None＝照跑；線性掃描）
+        if _needles is None or any(_n in out for _n in _needles):
             out = _re.sub(_rep(out) if _re in _TEXT_AWARE_RULES else _rep, out)
     return out
 
