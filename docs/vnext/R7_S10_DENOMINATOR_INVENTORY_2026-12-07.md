@@ -176,6 +176,55 @@
 9. **Q9 R2 缺列**：M26（美股科技 7 序列）補進 R2 覆蓋清單與 registry——屬文件維護（B1／A1），不需 GPT／客戶裁示。
 10. **Q10 NewUI2 佔位卡**：M05–M07（VIX／US10Y／DXY）在 NewUI2 為「尚未提供」、IA v2 有值——R7 §3「已定義但無合法來源仍列需求缺口」是否即指這類？取得是否須先過 §10 權利／口徑項（不得因此觸發未核取數）？
 
+### 3.5 OneBrain 證據分域 manifest（候選，待 GPT 最終驗收）
+
+> **候選、非生效規則；不計任何比例**。對應 R7 §6 L56 六域（總經、市場、產業／資產、標的、持有、反方風險）與 GPT c7574516879 Q12：母集由 B1 資料身份／日期權利映射、P1 證據分域、C1 正式契約、AI2 親核；輸入＝B1 12:21Z、P1 12:22Z 回報（AI2 轉錄；原件本檔未重驗，PIT 與缺 producer 欄為轉錄）。`R／O／E`＝Required／Optional／Excluded 建議，**全為候選，待 GPT 最終驗收**；`P1 未標`＝P1 未給建議，本檔不補。
+> 邊界（原文為準）：R7 L43「需求缺口不縮分母」——已定義而無合法來源或無 producer 者仍列缺口；R7 L46「不得由已讀／Top-N 反推」——本表不由 UI 顯示、已讀或 Top-N 倒推母集；持有域 `universe_not_independent`、缺持股 `as_of` 不假造；`evidence_id` 命名**未定**（下表 M／T 為本檔 §1／§2 之盤點引用號，**不是** evidence_id，不自創正式命名）。權利欄只引既有 `RIGHTS-PUSH-*`（BACKLOG；皆 OPEN）與 DEC-183（FinMind、Yahoo 不可再散布），**不新判**、不推定已核。
+> PIT 欄：`可證（B1／P1）`僅 T01、M10、M11、M12、M14（B1／P1 轉錄）；其餘一律「未證」，不因「有日期欄」即稱 PIT（例：市場 macro_state `timestamp` 為寫入時刻非資料日；VIX F 路徑日期被丟；rf、財報、ETF 品質無日期欄——B1 轉錄）。缺 producer（P1 轉錄）：M05、M08、T18、T23–T27。
+
+| 域 | 盤點ID | 資料項 | producer | 日期欄／PIT | 權利阻礙（引既有） | R／O／E（候選） |
+|---|---|---|---|---|---|---|
+| 總經 | M06 | 美國 10 年期公債殖利率 | 未列缺口 | 有日期欄；PIT 未證 | FRED／Yahoo | P1 未標 |
+| 總經 | M07 | 美元指數 DXY | 未列缺口 | 有日期欄；PIT 未證 | Yahoo | P1 未標 |
+| 總經 | M08 | 殖利率差／利差 | 缺 producer | 無日期欄（NV）；PIT 未證 | 缺口（定義未訂） | 缺口；P1 未標 |
+| 總經 | M09 | 台灣製造業 PMI | 未列缺口 | 有日期欄；PIT 未證 | data.gov.tw（OGDL1） | P1 未標 |
+| 總經 | M10 | 國發會景氣對策信號 | 未列缺口 | 有日期欄；PIT 可證（B1／P1） | FinMind／data.gov.tw | P1 未標 |
+| 總經 | M11 | M1B／M2 年增率 | 未列缺口 | 有日期欄；PIT 可證（B1／P1） | CBC 無原文 | P1 未標 |
+| 總經 | M12 | 美國核心 CPI 年增率 | 未列缺口 | 有日期欄；PIT 可證（B1／P1） | FRED | P1 未標 |
+| 總經 | M13 | Fed 利率 | 未列缺口 | 有日期欄；PIT 未證 | FRED | P1 未標 |
+| 總經 | M14 | 台灣出口金額年增率 | 未列缺口 | 有日期欄；PIT 可證（B1／P1） | MOF／海關 NV | P1 未標 |
+| 總經 | M25 | USDTWD 新台幣匯率 | 未列缺口 | 有日期欄；PIT 未證 | Yahoo／FRED | P1 未標 |
+| 市場 | M01 | 台股加權指數 日 K | 未列缺口 | 有日期欄；PIT 未證 | Yahoo | P1 未標 |
+| 市場 | M05 | VIX 恐慌指數 | 缺 producer | 有日期欄；PIT 未證 | Yahoo | P1 未標 |
+| 市場 | M15 | 漲跌家數 ADL | 未列缺口 | 無日期欄（NV）；PIT 未證 | Yahoo 估算／TWSE | P1 未標 |
+| 市場 | M18 | 外資期貨淨口 | 未列缺口 | 有日期欄；PIT 未證 | TAIFEX 無依據 | P1 未標 |
+| 市場 | M19 | 三大法人現貨淨買賣超 | 未列缺口 | 有日期欄；PIT 未證 | TWSE／FinMind | P1 未標 |
+| 市場 | M20 | 融資餘額 | 未列缺口 | 無日期欄（NV）；PIT 未證 | TWSE／FinMind | P1 未標 |
+| 市場 | M21 | 選擇權 PCR | 未列缺口 | 有日期欄；PIT 未證 | TAIFEX 無依據 | P1 未標 |
+| 市場 | M24 | 海外指數 3 序列 | 未列缺口 | 有日期欄；PIT 未證 | Yahoo | P1 未標 |
+| 市場 | M27 | 官方單日大盤資料 | 未列缺口 | 有日期欄；PIT 未證 | data.gov.tw（OGDL1；DEC-231 僅「取得」） | P1 未標 |
+| 產業／資產 | T17 | 板塊資金流 | 未列缺口 | 有日期欄；PIT 未證 | TWSE／TPEX | O |
+| 產業／資產 | T19 | 類股期間報酬 | 未列缺口 | 無日期欄（NV）；PIT 未證 | NV | O |
+| 產業／資產 | T20 | 個股→產業對照表 | 未列缺口 | 無日期欄（NV）；PIT 未證 | TWSE／TPEX | R |
+| 產業／資產 | T18 | 矩陣「基本面成長」「相對強弱」「估值」三欄 | 缺 producer | 無日期欄（NV）；PIT 未證 | 缺口 | R（缺口） |
+| 產業／資產 | T25 | 個股「趨勢」「產業」維度 | 缺 producer | 無日期欄（NV）；PIT 未證 | 缺口 | R（缺口） |
+| 標的 | T01 | 個股日 K 價量 | 未列缺口 | 有日期欄；PIT 可證（B1／P1） | FinMind／Yahoo | R |
+| 標的 | T06 | 個股季財報三表 | 未列缺口 | 無日期欄（NV）；PIT 未證 | FinMind／MOPS／Goodinfo | R（PIT 阻礙） |
+| 標的 | T10 | 配息歷史 | 未列缺口 | 有日期欄；PIT 未證 | FinMind／Yahoo | O |
+| 標的 | T11 | 近 20 日個股籌碼 | 未列缺口 | 無日期欄（NV）；PIT 未證 | TWSE／FinMind | O |
+| 標的 | T22 | 個股當日本益比 | 未列缺口 | 無日期欄（NV）；PIT 未證 | TWSE／TPEX | O |
+| 標的 | T12 | ETF 折溢價 | 未列缺口 | 無日期欄（NV）；PIT 未證 | FinMind | E 或 O |
+| 標的 | T13 | ETF 年化配息率 | 未列缺口 | 無日期欄（NV）；PIT 未證 | Yahoo／FinMind | E 或 O |
+| 標的 | T14 | ETF 同儕排名 | 未列缺口 | 無日期欄（NV）；PIT 未證 | NV | E 或 O |
+| 標的 | T15 | ETF 品質 | 未列缺口 | 無日期欄（NV）；PIT 未證 | Yahoo／SITCA | E 或 O |
+| 標的 | T23 | 估值 | 缺 producer | 無日期欄（NV）；PIT 未證 | 缺口 | 缺口；P1 未標 |
+| 標的 | T24 | 個股風險指標 | 缺 producer | 無日期欄（NV）；PIT 未證 | 缺口 | 缺口；P1 未標 |
+| 標的 | T26 | OneBrain／研究解釋 | 缺 producer | 無日期欄（NV）；PIT 未證 | 缺口 | 缺口；P1 未標 |
+| 持有 | T27 | 該標的是否持有 | 缺 producer | 無日期欄（NV）；PIT 未證 | 使用者資產（R2:X01）；真 OAuth／持有屬客戶 Gate | R PARTIAL／NV（缺口） |
+| 反方風險 | （P1 未逐項列） | 整域 | 只 risk_cap 有 producer（P1 轉錄；M04） | NV（risk_cap `snapshot_ts` 為 B1 轉錄，PIT 未證） | 自產，NV（沿 M03／M04） | R（整域；候選） |
+
+> **未歸域（P1 未列，本檔不補）**：M02、M16、M17、M22（衍生，待 Q3 裁）、M03、M04（自產，待 Q4 裁；M04 見反方風險列）、M23、M26、M28–M33、T02–T05、T07–T09、T16、T21、T28。
+
 ---
 
 ## 附：本檔使用的可重跑指令（單行、repo 根執行、不連網）
