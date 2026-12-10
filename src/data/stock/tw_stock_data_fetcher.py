@@ -984,7 +984,15 @@ def _fetch_5_years_cash_flow_body_q31(stock_code: str, token: str = "") -> dict:
 
         _st_ocf, ocf_5y, _yrs_ocf, _fl_ocf = _sum_opt(_OCF)
         _st_cx, _cx_raw, _yrs_cx, _fl_cx = _sum_opt(_CAPEX)
-        _st_div, _div_raw, _yrs_div, _fl_div = _sum_opt(_DIV)
+        # 股利：母公司現金股利與「發放現金股利予非控制權益」是不同事實 → 分兩組各自去重／判衝突，再沿舊口徑加總計入 Div5（不改口徑；D1 SHOULD-1）
+        _DIV_NCI = {"發放現金股利予非控制權益"}
+        _dg = [_sum_opt(_DIV - _DIV_NCI), _sum_opt(_DIV_NCI)]
+        _st_div = ("absent" if all(g[0] == "absent" for g in _dg)
+                   else ("present_zero" if sum(g[1] for g in _dg) == 0 else "present"))
+        _div_raw = sum(g[1] for g in _dg)
+        _yrs_div = frozenset().union(*(g[2] for g in _dg))
+        _fl_div = {"conflict": any(g[3]["conflict"] for g in _dg), "pos": any(g[3]["pos"] for g in _dg),
+                   "neg": any(g[3]["neg"] for g in _dg)}
         # CF 存貨變動 alias：Q31 後**不得**參與存貨增加額（符號未證）；僅用於判定「BS 無存貨而只有 CF alias」＝inventory_sign_unproven
         _st_invcf, _, _yrs_invcf, _ = _sum_opt(_INV)
 

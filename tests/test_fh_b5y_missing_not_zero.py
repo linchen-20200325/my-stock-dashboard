@@ -367,7 +367,8 @@ def _strip(r):
     return {k: v for k, v in r.items() if k not in ("fetched_at", "__calls__")}
 
 
-_OFF_CASES = [c[0] for c in _CASES] + ["D_capex_absent_5000", "D_cf_inv_alias_625"]
+_NCI = ("CashDividendsPaidToNCI", "發放現金股利予非控制權益")
+_OFF_CASES = [c[0] for c in _CASES] + ["D_capex_absent_5000", "D_cf_inv_alias_625", "D1_normal_cf_alias", "D1_capex_absent_ok", "D1_nci_row"]
 
 
 @pytest.mark.parametrize("cid", _OFF_CASES)
@@ -379,6 +380,15 @@ def test_flag_off_output_identical_to_main_and_no_balance_sheet_request(monkeypa
     elif cid == "D_cf_inv_alias_625":                 # main 現況：CF 存貨變動 alias 取 abs 加總進分母
         cf = _cf([2000] * 5, [-100] * 5, [-100] * 5, cf_inv=[-125] * 5)
         bs = _bs(None)
+    elif cid == "D1_normal_cf_alias":                 # D1 例①：正常公司（CF 存貨 alias 現況 abs 加總；不得因 BS 改變）
+        cf = _cf([300] * 5, [-100] * 5, [-40] * 5, cf_inv=[-25] * 5)
+        bs = _bs(_B100)
+    elif cid == "D1_capex_absent_ok":                 # D1 例②：CapEx 無列現況仍 ok（旗標開才改 capex_missing）
+        cf = _cf([250] * 5, None, [-50] * 5)
+        bs = _bs(_B50)
+    elif cid == "D1_nci_row":                         # D1 例③：NCI 股利列與母公司股利同日不同值，現況加總、Pass
+        cf = _cf([400] * 5, [-60] * 5, [-40] * 5, extra=[(y, "12-31", _NCI, -10) for y in _YEARS])
+        bs = _bs(_B50)
     else:
         c = _case(cid)
         cf, bs = c[1], c[2]
@@ -435,3 +445,14 @@ def test_mutation_flag_ignored_leaks_candidate_into_formal_path_turns_red(monkey
     r = _run_mutated(monkeypatch, tmp_path, "if FH_B5Y_Q31_CANDIDATE\n", "if True\n",
                      _CASES[0][1], "mutflag", bs=_CASES[0][2], flag=False)
     assert "components_state" in r                      # 旗標關仍出現候選欄位＝洩漏
+
+
+def test_nci_dividend_row_is_a_separate_fact_not_duplicate_conflict_and_is_summed():
+    """D1 SHOULD-1：NCI 股利列與母公司股利同日不同值不判 duplicate_conflict；沿舊口徑加總計入 Div5（含 NCI 與否 P1 記 NV，不改口徑）。"""
+    cf = _cf([400] * 5, [-60] * 5, [-40] * 5, extra=[(y, "12-31", _NCI, -10) for y in _YEARS])
+    r = _run(cf, "NCI1", bs=_bs(_B50))
+    assert r["status"] == "ok" and r["div_5y"] == 250 and r["ratio_raw"] == pytest.approx(2000 / (300 + 50 + 250) * 100)
+    # 同一事實（母公司別名）值衝突仍判 duplicate_conflict
+    cf2 = _cf([400] * 5, [-60] * 5, [-40] * 5, extra=[(2021, "12-31", ("DividendsPaid", "支付現金股利"), -99)])
+    r2 = _run(cf2, "NCI2", bs=_bs(_B50))
+    assert r2["status"] == "insufficient_data" and r2["reason"] == "duplicate_conflict"
