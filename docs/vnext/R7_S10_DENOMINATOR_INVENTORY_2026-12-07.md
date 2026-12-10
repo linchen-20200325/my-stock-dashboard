@@ -185,30 +185,30 @@
 
 | 域 | 盤點ID | 資料項 | producer | 日期欄／PIT | 權利狀態（逐字取自 §1／§2 同列；不新判） | R／O／E（候選） |
 |---|---|---|---|---|---|---|
-| 總經 | M06 | 美國 10 年期公債殖利率 | 未列缺口 | 有日期欄；PIT 未證 | 未核（R2:A05 FRED 未登錄；Yahoo 無原文） | P1 未標 |
-| 總經 | M07 | 美元指數 DXY | 未列缺口 | 有日期欄；PIT 未證 | 未核（R2:A04 Yahoo 無原文） | P1 未標 |
-| 總經 | M08 | 殖利率差／利差 | 缺 producer | 無日期欄（NV）；PIT 未證 | NV | 缺口；P1 未標 |
-| 總經 | M09 | 台灣製造業 PMI | 未列缺口 | 有日期欄；PIT 未證（LAG 表 ism_pmi＝1 日，`shared/staleness.py:234`，僅補註） | 未核（R2:M02 OGDL1；取得合法性 NV） | P1 未標 |
-| 總經 | M10 | 國發會景氣對策信號 | 未列缺口 | 有日期欄；PIT 未驗證（LAG 表 ndc_signal＝27 日，`shared/staleness.py:238`） | 未核（R2:M03：FM-T／data.gov.tw 6099 NV；StockFeel／MacroMicro 無證據） | P1 未標 |
-| 總經 | M11 | M1B／M2 年增率 | 未列缺口 | 有日期欄；PIT 未驗證（LAG 表 m1b_m2＝27 日，`staleness.py:241-254`；僅 1 個完整觀測點，:250-252 自承央行行事曆未核對） | 未核（R2:M04 CBC 無原文；OGDL v1 為搜尋摘要 INFERENCE） | P1 未標 |
-| 總經 | M12 | 美國核心 CPI 年增率 | 未列缺口 | 有日期欄；PIT 未驗證（LAG 表 us_core_cpi＝13 日，`staleness.py:236`；CPI 取最新修正值） | 未核（R2:M01 FRED 未登錄） | P1 未標 |
-| 總經 | M13 | Fed 利率 | 未列缺口 | 有日期欄；PIT 未證（LAG 表 fed_funds＝5 日，`shared/staleness.py:237`，僅補註） | 未核（R2:M10 FRED 未登錄） | P1 未標 |
-| 總經 | M14 | 台灣出口金額年增率 | 未列缺口 | 有日期欄；PIT 未驗證（LAG 表 tw_export＝10 日，`staleness.py:235`） | NV（R2:M05 MOF／海關「既有文件未見記載」；FRED 未登錄） | P1 未標 |
-| 總經 | M25 | USDTWD 新台幣匯率 | 未列缺口 | 有日期欄；PIT 未證 | 未核（R2:A08 Yahoo 無原文；FRED 未登錄） | P1 未標 |
-| 市場 | M01 | 台股加權指數 日 K | 未列缺口 | 有日期欄；PIT 未證 | 未核（R2:A01 Yahoo 無條款原文；DG-LIC HOLD） | P1 未標 |
-| 市場 | M05 | VIX 恐慌指數 | 缺 producer | 有日期欄；PIT 未證 | 未核（R2:A06 Yahoo 無原文） | P1 未標 |
-| 市場 | M15 | 漲跌家數 ADL | 未列缺口 | 無日期欄（NV）；PIT 未證 | 未核（R2:A12 估算部分 Yahoo 無原文；TWSE-T） | P1 未標 |
-| 市場 | M18 | 外資期貨淨口 | 未列缺口 | 有日期欄；PIT 未證 | 未核（R2:C08 TAIFEX 僅一句無依據，不可引用） | P1 未標 |
-| 市場 | M19 | 三大法人現貨淨買賣超 | 未列缺口 | 有日期欄；PIT 未證 | 未核（R2:C01 TWSE-T；C03 FM-T） | P1 未標 |
-| 市場 | M20 | 融資餘額 | 未列缺口 | 無日期欄（NV）；PIT 未證 | 未核（R2:C05 TWSE-T／FM-T；備援站台無證據） | P1 未標 |
-| 市場 | M21 | 選擇權 PCR | 未列缺口 | 有日期欄；PIT 未證 | 未核（R2:C10 同 C08） | P1 未標 |
-| 市場 | M24 | 海外指數 3 序列 | 未列缺口 | 有日期欄；PIT 未證 | 未核（R2:A03 Yahoo 無原文） | P1 未標 |
-| 市場 | M27 | 官方單日大盤資料 | 未列缺口 | 有日期欄；PIT 未證 | 未核（R2:A10 OGDL1；DEC-231 僅「取得」授權；法律充分性 NV；DG-LIC HOLD） | P1 未標 |
-| 市場 | M03 | 市場位階 | 自產（本機狀態） | 無日期欄（NV）；PIT 未證 | NV（R2:M12 記為本機自產、不適用第三方授權；其輸入各源權利另計；本檔不裁決） | P1 未標（註：自產） |
-| 市場 | M04 | Risk Cap／建議總持股水位 | 自產；risk_cap 為唯一 producer（P1 轉錄） | 無日期欄（NV）；PIT 未證 | NV（同 M03） | P1 未標（註：自產） |
-| 市場 | M16 | 旌旗指數 | 衍生 | 無日期欄（NV）；PIT 未證 | 同 M15：未核 | 衍生，不計獨立需求（§3.1 F）；R/O/E 待裁 |
-| 市場 | M17 | 總經健康評分 | 衍生 | 無日期欄（NV）；PIT 未證 | NV | 衍生，不計獨立需求（§3.1 F）；R/O/E 待裁 |
-| 市場 | M22 | 韭菜指數 | 衍生 | 有日期欄；PIT 未證 | NV | 衍生，不計獨立需求（§3.1 F）；R/O/E 待裁 |
+| 總經 | M06 | 美國 10 年期公債殖利率 | 未列缺口 | 有日期欄；PIT 未證 | 未核（R2:A05 FRED 未登錄；Yahoo 無原文） | R（B 級，規則推導；`risk_radar.py:280` DGS10；是否入 Risk Cap 計分 NV）（P1 候選） |
+| 總經 | M07 | 美元指數 DXY | 未列缺口 | 有日期欄；PIT 未證 | 未核（R2:A04 Yahoo 無原文） | O（B 級，規則推導）（P1 候選） |
+| 總經 | M08 | 殖利率差／利差 | 缺 producer | 無日期欄（NV）；PIT 未證 | NV | 未分類（無定義無序列＝缺口列，不縮母集）（P1 候選） |
+| 總經 | M09 | 台灣製造業 PMI | 未列缺口 | 有日期欄；PIT 未證（LAG 表 ism_pmi＝1 日，`shared/staleness.py:234`，僅補註） | 未核（R2:M02 OGDL1；取得合法性 NV） | R（A 級；BACKLOG AUD-C8 硬否決 PMI）（P1 候選） |
+| 總經 | M10 | 國發會景氣對策信號 | 未列缺口 | 有日期欄；PIT 未驗證（LAG 表 ndc_signal＝27 日，`shared/staleness.py:238`） | 未核（R2:M03：FM-T／data.gov.tw 6099 NV；StockFeel／MacroMicro 無證據） | O（B 級，規則推導）（P1 候選） |
+| 總經 | M11 | M1B／M2 年增率 | 未列缺口 | 有日期欄；PIT 未驗證（LAG 表 m1b_m2＝27 日，`staleness.py:241-254`；僅 1 個完整觀測點，:250-252 自承央行行事曆未核對） | 未核（R2:M04 CBC 無原文；OGDL v1 為搜尋摘要 INFERENCE） | m1b_yoy／m2_yoy＝O（A 級；`page_market.py:182-183`）；gap＝E（A 級；`:184` 已停用不計分且為衍生）（P1 候選） |
+| 總經 | M12 | 美國核心 CPI 年增率 | 未列缺口 | 有日期欄；PIT 未驗證（LAG 表 us_core_cpi＝13 日，`staleness.py:236`；CPI 取最新修正值） | 未核（R2:M01 FRED 未登錄） | O（B 級，規則推導）（P1 候選） |
+| 總經 | M13 | Fed 利率 | 未列缺口 | 有日期欄；PIT 未證（LAG 表 fed_funds＝5 日，`shared/staleness.py:237`，僅補註） | 未核（R2:M10 FRED 未登錄） | O（B 級，規則推導）（P1 候選） |
+| 總經 | M14 | 台灣出口金額年增率 | 未列缺口 | 有日期欄；PIT 未驗證（LAG 表 tw_export＝10 日，`staleness.py:235`） | NV（R2:M05 MOF／海關「既有文件未見記載」；FRED 未登錄） | O（B 級，規則推導）（P1 候選） |
+| 總經 | M25 | USDTWD 新台幣匯率 | 未列缺口 | 有日期欄；PIT 未證 | 未核（R2:A08 Yahoo 無原文；FRED 未登錄） | O（B 級，規則推導）（P1 候選） |
+| 市場 | M01 | 台股加權指數 日 K | 未列缺口 | 有日期欄；PIT 未證 | 未核（R2:A01 Yahoo 無條款原文；DG-LIC HOLD） | R（B 級，規則推導；M02 隨 M01）（P1 候選） |
+| 市場 | M05 | VIX 恐慌指數 | 缺 producer | 有日期欄；PIT 未證 | 未核（R2:A06 Yahoo 無原文） | R（A 級；BACKLOG DH-LAMP-RC-DIVERGENCE）（P1 候選） |
+| 市場 | M15 | 漲跌家數 ADL | 未列缺口 | 無日期欄（NV）；PIT 未證 | 未核（R2:A12 估算部分 Yahoo 無原文；TWSE-T） | O（A 級；BACKLOG DH-ADL-OPEN-NAN，估算 proxy）（P1 候選） |
+| 市場 | M18 | 外資期貨淨口 | 未列缺口 | 有日期欄；PIT 未證 | 未核（R2:C08 TAIFEX 僅一句無依據，不可引用） | R（A 級；BACKLOG AUD-C8）（P1 候選） |
+| 市場 | M19 | 三大法人現貨淨買賣超 | 未列缺口 | 有日期欄；PIT 未證 | 未核（R2:C01 TWSE-T；C03 FM-T） | O（B 級，規則推導）（P1 候選） |
+| 市場 | M20 | 融資餘額 | 未列缺口 | 無日期欄（NV）；PIT 未證 | 未核（R2:C05 TWSE-T／FM-T；備援站台無證據） | O（B 級，規則推導）（P1 候選） |
+| 市場 | M21 | 選擇權 PCR | 未列缺口 | 有日期欄；PIT 未證 | 未核（R2:C10 同 C08） | O（B 級，規則推導）（P1 候選） |
+| 市場 | M24 | 海外指數 3 序列 | 未列缺口 | 有日期欄；PIT 未證 | 未核（R2:A03 Yahoo 無原文） | O（B 級，規則推導）（P1 候選） |
+| 市場 | M27 | 官方單日大盤資料 | 未列缺口 | 有日期欄；PIT 未證 | 未核（R2:A10 OGDL1；DEC-231 僅「取得」授權；法律充分性 NV；DG-LIC HOLD） | O（B 級，規則推導）；DG-LIC HOLD「權利未核」不得當分析合格證據（P1 候選） |
+| 市場 | M03 | 市場位階 | 自產（本機狀態） | 無日期欄（NV）；PIT 未證 | NV（R2:M12 記為本機自產、不適用第三方授權；其輸入各源權利另計；本檔不裁決） | R（分析證據；自產／衍生，不重複計原始輸入，GPT 14:56:30Z；P1 候選，B 級待證） |
+| 市場 | M04 | Risk Cap／建議總持股水位 | 自產；risk_cap 為唯一 producer（P1 轉錄） | 無日期欄（NV）；PIT 未證 | NV（同 M03） | R（分析證據；自產／衍生，不重複計原始輸入，GPT 14:56:30Z；P1 候選，B 級待證） |
+| 市場 | M16 | 旌旗指數 | 衍生 | 無日期欄（NV）；PIT 未證 | 同 M15：未核 | 衍生，不計獨立需求（§3.1 F）；R/O/E 隨上游（P1 候選；待裁） |
+| 市場 | M17 | 總經健康評分 | 衍生 | 無日期欄（NV）；PIT 未證 | NV | 衍生，不計獨立需求（§3.1 F）；R/O/E 隨上游（P1 候選；待裁） |
+| 市場 | M22 | 韭菜指數 | 衍生 | 有日期欄；PIT 未證 | NV | 衍生，不計獨立需求（§3.1 F）；R/O/E 隨上游（P1 候選；待裁） |
 | 產業／資產 | T17 | 板塊資金流 | 未列缺口 | 有日期欄；PIT 未證 | 未核（R2:C12 TWSE-T；TPEX 無原文） | O |
 | 產業／資產 | T19 | 類股期間報酬 | 未列缺口 | 無日期欄（NV）；PIT 未證 | NV | O |
 | 產業／資產 | T20 | 個股→產業對照表 | 未列缺口 | 無日期欄（NV）；PIT 未證 | 未核（R2:A13 TWSE-T；TPEX 無原文） | R |
@@ -230,6 +230,7 @@
 | 反方風險 | （P1 未逐項列）；同 M04（risk_cap，唯一 producer） | 整域 | 只 risk_cap 有 producer（P1 轉錄） | NV（risk_cap `snapshot_ts` 為 B1 轉錄，PIT 未證） | 自產，NV（沿 M03／M04） | R（整域；候選） |
 
 > M04 雙域引用（市場、反方風險）＝同一盤點號，非兩個證據。
+> **R／O／E 欄來源（AI2 轉 P1 唯讀候選，基準 main 70a36a92）**：A＝有碼證；B＝規則推導、僅候選，**不得寫成 R／O／E 定論**，契約標「候選／B 級待證」；M29–M33 不補；M08 無定義無序列＝缺口列、不縮母集；M06 是否入 Risk Cap 計分＝NV。M08／M11 與 M31／T26 同序列判定見 §3.7。
 > **缺 producer 八項原始證據（B1 實讀 origin/main 0c757fb；皆為 UI 端「尚未提供／未定義」佔位）**：M05 `src/services/ui2/real_canonical.py:623`（`_not_provided("vix",…)` 無取數；IA v2 有 producer＝`src/data/macro/macro_snapshot.py:171` fetch_vix_block，故缺口僅限 NewUI2）；M08 `real_canonical.py:625`（利差尚無正式定義，10Y-2Y／10Y-3M／M1B-M2 擇一）；T18 `src/ui/views/_target_blocks.py:100`（MATRIX_COLS）、`:118`（ZONE1_MISSING_DIMS「尚未建置」）；T23 `real_canonical.py:697`（lk_f1）、`:699`（lk_f2 EPS basis／PE 口徑）；T24 `_target_blocks.py:169-170`（RISK_BLOCK／RISK_PLACEHOLDER）；T25 `real_canonical.py:652-655`（dim_trend／dim_industry not_evaluated）；T26 `real_canonical.py:678`、`:701`、`_target_blocks.py:86`（AI_PLACEHOLDER）；T27 `real_canonical.py:664`（本頁不產生持股動作；持有需 Sheet）。「無 producer」之全域證明（src 內無任何呼叫端）B1 未逐項 grep＝NV，僅 M31／T26 檔頭自述 0 production caller（`market_lens.py`）。完整 file:line 日期語意盤點（A 市場／B 公司／C 總經）在 P1 的 #1665 批，可引用。
 > **未歸域（P1 未列，本檔不補）**：M02、M23、M26、M28–M33、T02–T05、T07–T09、T16、T21、T28。
 
@@ -324,9 +325,9 @@
 | 組 | 判定 | 依據（B1 讀碼） |
 |---|---|---|
 | M09 vs M10 | **不同序列** | M09＝`macro_snapshot.py:818` `fetch_tw_pmi_block`（CIER，registry #1）；M10＝`macro_snapshot.py:866` `fetch_ndc_block`（score＋signal，#45／#46／#47）；session 鍵 `ism_pmi`（`page_market.py:171-173`）≠ `ndc_signal`（:174-177）；`real_canonical.py:627` UI 自述「台灣PMI與景氣燈號意義不同」 |
-| M08 vs M11 | **NV（現況 M08 無序列可比）** | M08 無 producer、定義未訂（`real_canonical.py:625`）；M11＝`macro_snapshot.py:233`（#43）。條件式：若日後選 M1B-M2，即 M11 衍生欄 gap（`macro_snapshot.py:256-282` 已輸出，`page_market.py:182` 標「已停用（不計分）」）；若選 10Y-2Y／10Y-3M 則與 M11 無關；現不可併 |
+| M08 vs M11 | **FACT：現況不可併**（P1 唯讀，基準 70a36a92；B1 覆核資料身份待 #1678／FH-B5Y 後）；M08 最終定義 NV | M08 無 producer、無序列（`real_canonical.py:625`）；①10Y-2Y 無 producer；②10Y-3M 僅 `macro_core.py:1713／:1724` 純函式、無呼叫點；①②皆與 M11 不同序列；③M1B−M2＝M11 衍生欄 gap（`macro_snapshot.py:256-282` 已輸出，`page_market.py:182` 標「已停用（不計分）」）——M08 採③才併入 REQ-M11；M11＝`macro_snapshot.py:233`（#43）。**產品語意（M08 採哪個定義）不自行定案，待裁** |
 | M29 vs T25 | **不同序列**（層級不同；皆未定義、皆無 producer） | M29 市場級（`_market_blocks.py` `TREND_DEFINITION_NOTE`「尚未定義」）；T25 個股級 dim_trend／dim_industry（`real_canonical.py:652-655` not_evaluated＋TEXT_NOT_DEFINED）；欄位口徑兩邊 NV。注意：§1 M29 引 `real_canonical.py:652` 與 T25 的 :652-655 為同一段 dim_trend，M29 市場側行號未獨立驗到＝NV，待複核 |
-| M31 vs T26 | **NV** | 皆無 producer／輸出序列（`market_lens.py` 檔頭自述 0 production caller；`onebrain_shadow.py`／adapter 無 production importer）；同用 `_R_STAGE_G`（`real_canonical.py:631` 市場槽、:701 lk_f3）。§1 T26 引 `real_canonical.py:678`（頁底單一 OneBrain 槽，註解 R6-UI-S3，位於 `"target": {` 之前）屬哪頁未驗＝NV，待複核 |
+| M31 vs T26 | **NV**（現不併） | 皆無 producer／輸出序列（`market_lens.py`、`src/services/onebrain_shadow.py` 皆 0 production caller；adapter 無 production importer）；同用 `_R_STAGE_G`（`real_canonical.py:631` 市場槽）。**T26 分列兩槽**：標的頁頁底 `:677-678` 與查一檔 lk_f3 `:700-701`；M31／T26 是否同一核心投影＝§3.6 去重規則待定（GPT c7581270667 S2），現不併；資料身份由 B1 覆核 |
 | T10 vs T13 | **不同序列** | T10 個股＝`valuation_service.py:164` `get_stock_dividends`→`app_stock_fetchers.py:201` `fetch_dividend_data`（FinMind REST→SDK→yfinance→TWSE TWT49U；TaiwanStockDividend :247、TWSE :331），消費 `page_inspect.py:1399` 近 5 年平均；T13 ETF＝`etf_fetch.py:419／429` `yf.Ticker().dividends`（provenance `Yahoo:{ticker}:dividends`），再 `dividend_station_service.py:906-917`（`fetch_etf_dividends` 呼叫 :906-907，TTM 365 天加總 :916-917） 取 TTM 加總÷現價；producer、來源、窗（5 年平均 vs TTM）皆不同。**registry 對應修正建議**：#38＝TaiwanStockDividend（`data_registry.py:293`）只對應 T10 第一腿；ETF 配息路徑不呼叫 FinMind 配息，故 T13「#63／#38 擇一」兩者皆不準（#63＝ETF K 線 :476、#64＝`Ticker.info` :481，皆非 `.dividends`）；**yfinance ETF `.dividends` 無 registry 條目＝登記外 NV** |
 | T22 vs T23 | **不同序列** | T22＝`valuation_service.py:85` `get_pe_name_maps`→`yield_pe_fetcher.py:248`（上市 BWIBBU_d :58＋上櫃 TPEX peratio :59；PE≤0 不入 map），消費 `page_find.py:1182`；registry #14 只涵蓋 TWSE 腿，TPEX 腿無條目＝NV；T23＝`real_canonical.py:697／699` 口徑未定、無 producer，不能視為同欄 |
 
@@ -344,7 +345,7 @@
 | E8 | ETF Beta 基準（自算 Beta／追蹤誤差） | 原始（基準 0050.TW／^GSPC 日 K） | 日報酬重疊 ≥60 日；1y／5y | 日 | 基準 Close | `etf_calc.py:809` `auto_detect_benchmark`、:781 `calc_beta`、:705 `calc_tracking_error`、:1072 `_auto_bench_for_etf` | `etf_tab_single.py:116／129／151`；`etf_tab_grp_compare.py:88-90`；`etf_tab_portfolio.py:1179` | **候選新增**。Beta 有兩套（yfinance `.info` beta：`etf_quality.py:185`；自算 `calc_beta`：`etf_tab_single.py:151`），是否同序列 NV，不併 |
 | E9 | 類股期間報酬（熱力圖） | 原始 | UI 1 日／5 日／1 月／3 月 | 日 | 各 ticker 區間報酬% | `etf_fetch.py:1393`；`etf_sector_service.py:24` | `sector_heatmap_service.py:56`；`etf_render.py:726`；`page_find.py:1791` | 已列 T19 |
 
-> NV：T12–T15 資料日欄沿用 §1／§2「EtfReadout 無日期欄」未重驗；持股頻率／時點；官方折溢價實抓；M08 最終定義；M29／T25／M31／T26 口徑；yfinance 實抓未驗（全為讀碼）。ETF 需求（E1–E9）獨立於個股需求計（GPT 14:56:30Z「個股與 ETF 分開」）；與 §3.6 T12–T15 的對應見「§1／§2 狀態」欄，是否取代 T12–T15 列＝待裁；T01 僅個股，ETF 日 K＝E1。
+> NV：T12–T15 資料日欄沿用 §1／§2「EtfReadout 無日期欄」未重驗；持股頻率／時點；官方折溢價實抓；M08 最終定義；M29／T25／M31／T26 口徑；yfinance 實抓未驗（全為讀碼）。P1 R／O／E 候選（B 級待證）：E1＝R（B 級）；E2–E9＝O（E7 的 rf 口徑＝Q27(ii) HOLD；E9＝T19）。ETF 需求（E1–E9）獨立於個股需求計（GPT 14:56:30Z「個股與 ETF 分開」）；與 §3.6 T12–T15 的對應見「§1／§2 狀態」欄，是否取代 T12–T15 列＝待裁；T01 僅個股，ETF 日 K＝E1。
 
 ---
 
