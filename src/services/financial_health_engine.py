@@ -601,9 +601,9 @@ def _b_unknown_override(b5: dict) -> "tuple | None":
             return (None, f"N/A（精度不足：{b5.get('label', '')}）", "N/A", B_UNKNOWN_PRECISION_INSUFFICIENT)
         return None
     if status == "insufficient_data":
-        cause = (B_UNKNOWN_INVALID_DENOMINATOR if "分母" in label
-                 else B_UNKNOWN_REQUIRED_FIELD_MISSING if "分子缺失" in label
-                 else B_UNKNOWN_INSUFFICIENT_HISTORY)
+        # 原因依 fetcher 的結構化 `reason`（label 僅供顯示）；舊快取無 `reason` → 歷史不足（status 本身仍是未評估）
+        cause = {"denominator_zero": B_UNKNOWN_INVALID_DENOMINATOR,
+                 "numerator_missing": B_UNKNOWN_REQUIRED_FIELD_MISSING}.get(b5.get("reason"), B_UNKNOWN_INSUFFICIENT_HISTORY)
         return (None, f"N/A（{label or '上市未滿5年'}）", "N/A", cause)
     if status == "error":
         return (None, "N/A（5年歷史資料未取得）", "N/A", B_UNKNOWN_HISTORY_API_FAILURE)

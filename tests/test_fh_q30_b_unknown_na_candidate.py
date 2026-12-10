@@ -17,14 +17,14 @@ _ST = {"P": "Pass", "F": "Fail", "N": "N/A"}
 
 # B 未知路徑：(名稱, fd 增量, 預期原因碼)
 _UNKNOWN = [
-    ("history_short", {"b_item_5y": {"status": "insufficient_data", "label": "年份不足（僅2年）", "ratio": None}}, "insufficient_history"),
+    ("history_short", {"b_item_5y": {"status": "insufficient_data", "reason": "insufficient_history", "label": "年份不足（僅2年）", "ratio": None}}, "insufficient_history"),
     ("history_api", {"b_item_5y": {"status": "error", "label": "FinMind status=402", "ratio": None}}, "history_api_failure"),
     ("ok_no_ratio", {"b_item_5y": {"status": "ok", "label": "x"}}, "ok_no_valid_ratio"),
     ("ok_nan_ratio", {"b_item_5y": {"status": "ok", "ratio": float("nan"), "label": "x"}}, "ok_no_valid_ratio"),
     ("ok_bool_ratio", {"b_item_5y": {"status": "ok", "ratio": True, "label": "x"}}, "ok_no_valid_ratio"),
     ("status_weird", {"b_item_5y": {"status": "weird", "label": "x"}}, "status_unrecognized"),
-    ("numerator_missing", {"b_item_5y": {"status": "insufficient_data", "label": "分子缺失（FinMind 未提供 OCF 欄位）"}}, "required_field_missing"),
-    ("denominator_zero", {"b_item_5y": {"status": "insufficient_data", "label": "分母為零（CapEx+存貨+股利均缺失）"}}, "invalid_denominator"),
+    ("numerator_missing", {"b_item_5y": {"status": "insufficient_data", "reason": "numerator_missing", "label": "（label 只供顯示）"}}, "required_field_missing"),
+    ("denominator_zero", {"b_item_5y": {"status": "insufficient_data", "reason": "denominator_zero", "label": "（label 只供顯示）"}}, "invalid_denominator"),
     ("old_cache_100_0", {"b_item_5y": {"status": "ok", "ratio": 100.0, "label": "100.0%（5年實際）"}}, "precision_insufficient"),
     ("capex_absent", {"__drop__": ("資本支出(千)",)}, "required_field_missing"),
     ("denom_invalid_1q", {"資本支出(千)": 0, "存貨前期(千)": 400_000, "現金股利(千)": 0}, "invalid_denominator"),
@@ -68,7 +68,7 @@ def test_unknown_b_matrix_never_pass_keeps_real_a_c_fail(cand, a, c, name, extra
     assert r["Status"] != "Pass"
 
 
-def test_all_unknown_is_na():
+def test_all_unknown_is_na(cand):
     fd = {k: v for k, v in BASE.items() if k != "OCF(千)"}
     r = _rule(fd)
     assert r["Status"] == "N/A"
@@ -123,13 +123,68 @@ def _grade(fd):
     return F.no_ai_overall_verdict(fd, res)
 
 
-def test_actual_consumers_read_status_only_via_known_keys():
-    """實際 consumer：僅讀 `Rule_100_100_10["Status"]`（總評 checks）與 UI 區塊；新增 B_* 鍵加法式、只在旗標開時出現。"""
-    import pathlib
-    root = pathlib.Path(F.__file__).resolve().parents[2]
-    for rel in ("src/ui/tabs/stock_grp_sections/section_financial_health.py", "src/ui/tabs/tab_stock.py"):
-        t = (root / rel).read_text(encoding="utf-8")
-        assert "B_Unknown_Cause" not in t and "B_Status" not in t
+def test_actual_consumer_render_survival_module_with_flag_on_neutral_color_for_na(cand, monkeypatch):
+    """實際呼叫 consumer：`_render_survival_module` 吃旗標開的 Rule（含 B_* 加法鍵）不 raise；Status=N/A 畫中性色（非紅）。
+    （UI 旗標開後的完整顯示／Copy 仍 NV，屬翻旗標前置；舊 UI `tab_stock.py:1189` 預設紅屬凍結 UI，另列前置條件。）"""
+    from unittest.mock import MagicMock
+    import src.ui.tabs.stock_grp_sections.section_financial_health as S
+    fake = MagicMock()
+    fake.columns.side_effect = lambda n: [MagicMock() for _ in range(n)]
+    monkeypatch.setattr(S, "st", fake)
+    fd = F.analyze_financial_health("", "9", _fd("P", "P", dict(_UNKNOWN[0][1])))
+    assert fd["survival_module"]["Rule_100_100_10"]["Status"] == "N/A"
+    S._render_survival_module(fd)
+    boxes = [str(c.args[0]) for c in fake.markdown.call_args_list if c.args and "100/100/10" in str(c.args[0])]
+    assert len(boxes) == 1
+    assert f"background:{S.TRAFFIC_NEUTRAL}18" in boxes[0] and f"background:{S.TRAFFIC_RED}18" not in boxes[0]   # N/A＝中性色，不畫紅
+    assert "B⚪N/A" in boxes[0]                                                                                  # B 分項勾叉顯示未評估
+
+
+def test_fetcher_emits_structured_reason_and_engine_uses_it_not_label(monkeypatch):
+    """原因碼依 fetcher 結構化 `reason`（NIT-a）：用真 fetcher 輸出對拍；label 改字不影響原因碼。"""
+    import src.data.stock.tw_stock_data_fetcher as TW
+    from unittest.mock import patch
+    from tests.test_xv_m3_s4b_cash_flow_5y_fail_not_cached import _Sess
+    monkeypatch.setattr(TW._cash_flow_5y_fail_cooldown, "seconds", 0.0)
+
+    def rows(years, ocf=1000, capex=200, div=100):
+        out = []
+        for y in years:
+            d = f"{y}-12-31"
+            if ocf is not None:
+                out.append({"date": d, "type": "CashFlowsFromOperatingActivities", "origin_name": "營業活動之淨現金流入（流出）", "value": ocf})
+            if capex:
+                out.append({"date": d, "type": "AcquisitionOfPropertyPlantAndEquipment", "origin_name": "取得不動產、廠房及設備", "value": -capex})
+            if div:
+                out.append({"date": d, "type": "CashDividendsPaid", "origin_name": "發放現金股利", "value": -div})
+            out.append({"date": d, "type": "Dummy", "origin_name": "其他", "value": 1})
+        return {"status": 200, "data": out}
+
+    cases = [("S1", rows((2024, 2025)), "insufficient_history"),
+             ("S2", rows((2021, 2022, 2023, 2024, 2025), ocf=None), "numerator_missing"),
+             ("S3", rows((2021, 2022, 2023, 2024, 2025), capex=0, div=0), "denominator_zero")]
+    expect = {"insufficient_history": "insufficient_history", "numerator_missing": "required_field_missing",
+              "denominator_zero": "invalid_denominator"}
+    for sid, resp, reason in cases:
+        TW.fetch_5_years_cash_flow.clear()
+        with patch.object(TW, "build_proxy_session", lambda r=resp: _Sess(r)):
+            b5 = TW.fetch_5_years_cash_flow(sid, "t")
+        assert b5["status"] == "insufficient_data" and b5["reason"] == reason, (sid, b5)
+        o = F._b_unknown_override({**b5, "label": "任意改字"})
+        assert o[3] == expect[reason]
+    TW.fetch_5_years_cash_flow.clear()
+
+
+def test_same_grade_higher_score_is_capped_reachable(cand, monkeypatch):
+    """O1 NIT-b：cap 的『同級比分』分支可達——B 歷史不足＋氣長／收現 Fail：off＝C/40（3 項 Fail），未 cap 的 on＝C/56（2 項 Fail）。"""
+    fd = _fd("P", "P", dict(_UNKNOWN[0][1]))
+    fd["現金佔總資產(%)"] = 5.0
+    fd["應收帳款天數"] = 120.0
+    raw_on = F._no_ai_overall_verdict_core(fd, F.analyze_financial_health("", "9", fd))
+    assert (raw_on["grade"], raw_on["score_pct"]) == ("C", 56)             # 未 cap：同級較高分
+    on, off = _both(fd, monkeypatch)
+    assert (off["grade"], off["score_pct"]) == ("C", 40)
+    assert (on["grade"], on["score_pct"]) == ("C", 40) and on["b_unknown_cap"] is True   # 同級分數也不得上調
 
 
 _RANK = F._GRADE_RANK
