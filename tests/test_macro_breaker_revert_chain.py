@@ -110,6 +110,22 @@ MACRO_BREAKER_REVERT_PAIRS = {'src/data/macro/macro_snapshot.py': (("        _fp
                                        '        if _rc1 is not None:\n'
                                        '            _obs_f = [o for o in '
                                        "_rc1.json().get('observations', [])\n"),
+                                      ('            '
+                                       "_ex_errs.append(f'customs-direct/6053:{type(_e_direct).__name__}')\n"
+                                       '        # ② 回退:data.gov.tw catalog metadata → 解析 resource '
+                                       'URL(catalog 偶爾活)\n'
+                                       '        _ex_round: dict = {}     # 單一 ID 404 '
+                                       '不算端點故障；整輪全失敗才記一次（tw_macro._dgtw_round_end）\n'
+                                       '        for _meta_url_ex in (\n'
+                                       '            '
+                                       "'https://data.gov.tw/api/v2/rest/dataset/6053',\n",
+                                       '            '
+                                       "_ex_errs.append(f'customs-direct/6053:{type(_e_direct).__name__}')\n"
+                                       '        # ② 回退:data.gov.tw catalog metadata → 解析 resource '
+                                       'URL(catalog 偶爾活)\n'
+                                       '        for _meta_url_ex in (\n'
+                                       '            '
+                                       "'https://data.gov.tw/api/v2/rest/dataset/6053',\n"),
                                       ('                # 收 10s×1 fast-fail 進 orchestrator 70s '
                                        'budget(v19.116 的 25s×2×2URL=100s\n'
                                        '                # 是撐爆 budget → export block 被砍 → 待取得 '
@@ -117,7 +133,8 @@ MACRO_BREAKER_REVERT_PAIRS = {'src/data/macro/macro_snapshot.py': (("        _fp
                                        '                from src.data.macro.tw_macro import '
                                        'dgtw_catalog_get as _dgtw_get_ex   # 斷路器包裝（catalog 退役）\n'
                                        '                _rm_ex = _dgtw_get_ex(_meta_url_ex, '
-                                       'timeout=10, attempts=1,\n'
+                                       'dataset_level=True, round_=_ex_round, timeout=10, '
+                                       'attempts=1,\n'
                                        "                                      headers={'Accept': "
                                        "'application/json'})\n"
                                        '                if _rm_ex is None or _rm_ex.status_code != '
@@ -133,11 +150,24 @@ MACRO_BREAKER_REVERT_PAIRS = {'src/data/macro/macro_snapshot.py': (("        _fp
                                        "'application/json'})\n"
                                        '                if _rm_ex is None or _rm_ex.status_code != '
                                        '200:\n'
-                                       '                    continue\n')),
+                                       '                    continue\n'),
+                                      ('            except Exception:\n'
+                                       '                continue\n'
+                                       '        from src.data.macro.tw_macro import '
+                                       '_dgtw_round_end as _dgtw_round_end_ex\n'
+                                       '        _dgtw_round_end_ex(_ex_round)\n'
+                                       "        _ex_errs.append('data.gov.tw/6053:metadata/CSV "
+                                       "無回應或欄位不符')\n"
+                                       '    except Exception as _e_dgtw:\n',
+                                       '            except Exception:\n'
+                                       '                continue\n'
+                                       "        _ex_errs.append('data.gov.tw/6053:metadata/CSV "
+                                       "無回應或欄位不符')\n"
+                                       '    except Exception as _e_dgtw:\n')),
  'src/data/macro/tw_macro.py': (('    parse_cbc_ef15m01,\n'
                                  ')\n'
                                  'from shared.endpoint_breaker import BREAKER as _BRK, '
-                                 'KEY_DGTW_CATALOG, KEY_FINMIND_TBI\n'
+                                 'KEY_DGTW_CATALOG, KEY_DGTW_SEARCH, KEY_FINMIND_TBI\n'
                                  'from src.data.proxy import fetch_url\n'
                                  '\n',
                                  '    parse_cbc_ef15m01,\n'
@@ -146,30 +176,57 @@ MACRO_BREAKER_REVERT_PAIRS = {'src/data/macro/macro_snapshot.py': (("        _fp
                                  '\n'),
                                 ('\n'
                                  '\n'
-                                 'def dgtw_catalog_get(url: str, **kw):\n'
+                                 'def dgtw_catalog_get(url: str, *, key: str = KEY_DGTW_CATALOG, '
+                                 'dataset_level: bool = False,\n'
+                                 '                     round_: Optional[dict] = None, **kw):\n'
                                  '    """data.gov.tw catalog（metadata／search）專用抓取：行程內斷路器包一層 '
                                  '`fetch_url`。\n'
                                  '\n'
                                  '    log 實證（12-07／12-08／12-09 三日一致）v1／v2 catalog 全 '
                                  '404＝端點退役，而候選泛掃每日 ≥24～64 次必死請求。\n'
-                                 '    連續 2 次非 200（含 404）→ 本 run 後續 catalog 請求一律略過（回 '
-                                 'None，等同原本失敗語意，caller 的\n'
-                                 '    `_r is None → continue` 路徑不變）；TTL '
-                                 '後自動半開，端點恢復即回原行為。**不含**資源／ZIP 下載（非 catalog）。\n'
+                                 '    計數語意（O1／AI2 裁示：單一候選 ID 404≠端點故障，避免端點局部恢復時誤斷、跳過可用候選）：\n'
+                                 '      · 連線錯誤／逾時／5xx／其他非 200（status None 含）→ 端點故障，逐次計失敗，連續 2 '
+                                 '次即斷；\n'
+                                 '      · `dataset_level=True`（單一 dataset ID 的 metadata）的 '
+                                 '**404＝該資料集不存在**，不單獨計失敗；\n'
+                                 '        改由呼叫端以 `round_`（同一輪探測的計數 dict）彙總——**整輪探測全部失敗才記一次**（見 '
+                                 '`_dgtw_round_end`）；\n'
+                                 '      · search 與 metadata 用不同 key（search 端點退役不連帶跳過 metadata '
+                                 '候選）；任何 200 → 該 key 重置。\n'
+                                 '    斷開後回 None（等同原本失敗語意，caller 的 `_r is None → continue` '
+                                 '路徑不變）；TTL 後自動半開。\n'
+                                 '    **不含**資源／ZIP 下載（非 catalog）。\n'
                                  '    """\n'
-                                 '    if _BRK.is_open(KEY_DGTW_CATALOG):\n'
+                                 '    if _BRK.is_open(key):\n'
                                  '        return None\n'
                                  '    _st: dict = {}\n'
                                  '    _r = fetch_url(url, status_out=_st, **kw)\n'
+                                 '    if round_ is not None:\n'
+                                 "        round_['tried'] = round_.get('tried', 0) + 1\n"
                                  "    if _r is not None and getattr(_r, 'status_code', 0) == 200:\n"
-                                 '        _BRK.record_success(KEY_DGTW_CATALOG)\n'
+                                 '        _BRK.record_success(key)\n'
+                                 '        if round_ is not None:\n'
+                                 "            round_['ok'] = round_.get('ok', 0) + 1\n"
                                  '        return _r\n'
-                                 '    if _BRK.record_failure(KEY_DGTW_CATALOG, f"HTTP '
-                                 '{_st.get(\'status\', \'None\')} {url[:60]}"):\n'
+                                 "    if dataset_level and _st.get('status') == 404:\n"
+                                 '        return None                                  # '
+                                 '該資料集不存在：不計端點故障（整輪彙總另記）\n'
+                                 '    if _BRK.record_failure(key, f"HTTP {_st.get(\'status\', '
+                                 '\'None\')} {url[:60]}"):\n'
                                  '        print(f"[tw_macro/dgtw] ⚠️ data.gov.tw catalog '
-                                 '連續失敗（{_BRK.reason(KEY_DGTW_CATALOG)}）"\n'
-                                 '              f"→ 本 run 暫停 catalog 請求（端點疑似退役；TTL 後自動重試）")\n'
+                                 '連續失敗（{_BRK.reason(key)}）"\n'
+                                 '              f"→ 本 run 暫停該類請求（端點疑似退役；TTL 後自動重試）")\n'
                                  '    return None\n'
+                                 '\n'
+                                 '\n'
+                                 'def _dgtw_round_end(round_: dict) -> None:\n'
+                                 '    """一輪 catalog 探測結束：有嘗試、零成功＝整輪全失敗 → 記一次端點失敗（連 2 輪才斷）。"""\n'
+                                 "    if round_.get('tried', 0) > 0 and round_.get('ok', 0) == 0:\n"
+                                 '        if _BRK.record_failure(KEY_DGTW_CATALOG, f"整輪 '
+                                 '{round_[\'tried\']} 個 catalog 探測全失敗"):\n'
+                                 '            print(f"[tw_macro/dgtw] ⚠️ data.gov.tw catalog 連續 2 '
+                                 '輪整輪失敗（{_BRK.reason(KEY_DGTW_CATALOG)}）"\n'
+                                 '                  f"→ 本 run 暫停 catalog 請求（端點疑似退役；TTL 後自動重試）")\n'
                                  '\n'
                                  '\n'
                                  'def _dgtw_search_dataset_ids(keyword: str, label: str = "") -> '
@@ -182,8 +239,8 @@ MACRO_BREAKER_REVERT_PAIRS = {'src/data/macro/macro_snapshot.py': (("        _fp
                                  '    """v18.177：data.gov.tw search API 找關鍵字對應 dataset ID list。\n'),
                                 ('    for _su in _DGTW_SEARCH_URLS:\n'
                                  '        try:\n'
-                                 "            _r = dgtw_catalog_get(_su, params={'q': keyword, "
-                                 "'limit': 20},\n"
+                                 '            _r = dgtw_catalog_get(_su, key=KEY_DGTW_SEARCH, '
+                                 "params={'q': keyword, 'limit': 20},\n"
                                  '                                  timeout=10, attempts=1,\n'
                                  "                                  headers={'Accept': "
                                  "'application/json'})\n"
@@ -198,10 +255,24 @@ MACRO_BREAKER_REVERT_PAIRS = {'src/data/macro/macro_snapshot.py': (("        _fp
                                  "'application/json'})\n"
                                  '            if _r is None or _r.status_code != 200:\n'
                                  '                continue\n'),
+                                ('\n'
+                                 'def _dgtw_fetch_dataset_csv(ds_id: str, value_keywords: tuple,\n'
+                                 '                             label: str = "", _round: '
+                                 'Optional[dict] = None) -> Optional[pd.DataFrame]:\n'
+                                 '    """v18.177：給 dataset ID，抓 metadata 找 CSV → 解析全表 [date, '
+                                 'value]。\n'
+                                 '\n',
+                                 '\n'
+                                 'def _dgtw_fetch_dataset_csv(ds_id: str, value_keywords: tuple,\n'
+                                 '                             label: str = "") -> '
+                                 'Optional[pd.DataFrame]:\n'
+                                 '    """v18.177：給 dataset ID，抓 metadata 找 CSV → 解析全表 [date, '
+                                 'value]。\n'
+                                 '\n'),
                                 ('        _mu = _mu_t.format(id=ds_id)\n'
                                  '        try:\n'
-                                 '            _r_meta = dgtw_catalog_get(_mu, timeout=10, '
-                                 'attempts=1,\n'
+                                 '            _r_meta = dgtw_catalog_get(_mu, dataset_level=True, '
+                                 'round_=_round, timeout=10, attempts=1,\n'
                                  "                                       headers={'Accept': "
                                  "'application/json'})\n"
                                  '            if _r_meta is None or _r_meta.status_code != 200:\n'
@@ -213,14 +284,21 @@ MACRO_BREAKER_REVERT_PAIRS = {'src/data/macro/macro_snapshot.py': (("        _fp
                                  "'application/json'})\n"
                                  '            if _r_meta is None or _r_meta.status_code != 200:\n'
                                  '                continue\n'),
-                                ('        _mu = _mu_t.format(id=_NDC_ZIP_DATASET_ID)\n'
+                                ('    回 DataFrame[date, value(分數), color(官方燈號)]。\n'
+                                 '    """\n'
+                                 '    _zr: dict = {}\n'
+                                 '    for _mu_t in _DGTW_DATASET_META_URLS:\n'
+                                 '        _mu = _mu_t.format(id=_NDC_ZIP_DATASET_ID)\n'
                                  '        try:\n'
-                                 '            _r_meta = dgtw_catalog_get(_mu, timeout=10, '
-                                 'attempts=1,\n'
+                                 '            _r_meta = dgtw_catalog_get(_mu, dataset_level=True, '
+                                 'round_=_zr, timeout=10, attempts=1,\n'
                                  "                                       headers={'Accept': "
                                  "'application/json'})\n"
                                  '            if _r_meta is None or _r_meta.status_code != 200:\n'
                                  '                continue\n',
+                                 '    回 DataFrame[date, value(分數), color(官方燈號)]。\n'
+                                 '    """\n'
+                                 '    for _mu_t in _DGTW_DATASET_META_URLS:\n'
                                  '        _mu = _mu_t.format(id=_NDC_ZIP_DATASET_ID)\n'
                                  '        try:\n'
                                  '            _r_meta = fetch_url(_mu, timeout=10, attempts=1,\n'
@@ -228,6 +306,56 @@ MACRO_BREAKER_REVERT_PAIRS = {'src/data/macro/macro_snapshot.py': (("        _fp
                                  "'application/json'})\n"
                                  '            if _r_meta is None or _r_meta.status_code != 200:\n'
                                  '                continue\n'),
+                                ("            print(f'[tw_macro/dgtw/{label}] 6099 ZIP 失敗: "
+                                 "{type(_e).__name__}: {_e}')\n"
+                                 '            continue\n'
+                                 '    _dgtw_round_end(_zr)\n'
+                                 '    return None\n'
+                                 '\n',
+                                 "            print(f'[tw_macro/dgtw/{label}] 6099 ZIP 失敗: "
+                                 "{type(_e).__name__}: {_e}')\n"
+                                 '            continue\n'
+                                 '    return None\n'
+                                 '\n'),
+                                ('    任一命中且回 DataFrame[date, value] 即返；全失敗回 None。\n'
+                                 '    """\n'
+                                 '    _round: dict = {}      # 同一輪 metadata 探測計數：整輪全失敗才記一次端點失敗（單一 '
+                                 'ID 404 不算）\n'
+                                 '    # 路徑 1：search API\n'
+                                 '    for _kw in keywords:\n'
+                                 '        _ids = _dgtw_search_dataset_ids(_kw, label=label)\n'
+                                 '        for _did in _ids:\n'
+                                 '            _df = _dgtw_fetch_dataset_csv(_did, value_keywords, '
+                                 'label=label, _round=_round)\n'
+                                 '            if _df is not None and not _df.empty:\n'
+                                 '                return _df\n'
+                                 '    # 路徑 2：probe candidate IDs\n'
+                                 '    for _did in candidate_ids:\n'
+                                 '        _df = _dgtw_fetch_dataset_csv(_did, value_keywords, '
+                                 'label=label, _round=_round)\n'
+                                 '        if _df is not None and not _df.empty:\n'
+                                 '            return _df\n'
+                                 '    _dgtw_round_end(_round)\n'
+                                 '    return None\n'
+                                 '\n',
+                                 '    任一命中且回 DataFrame[date, value] 即返；全失敗回 None。\n'
+                                 '    """\n'
+                                 '    # 路徑 1：search API\n'
+                                 '    for _kw in keywords:\n'
+                                 '        _ids = _dgtw_search_dataset_ids(_kw, label=label)\n'
+                                 '        for _did in _ids:\n'
+                                 '            _df = _dgtw_fetch_dataset_csv(_did, value_keywords, '
+                                 'label=label)\n'
+                                 '            if _df is not None and not _df.empty:\n'
+                                 '                return _df\n'
+                                 '    # 路徑 2：probe candidate IDs\n'
+                                 '    for _did in candidate_ids:\n'
+                                 '        _df = _dgtw_fetch_dataset_csv(_did, value_keywords, '
+                                 'label=label)\n'
+                                 '        if _df is not None and not _df.empty:\n'
+                                 '            return _df\n'
+                                 '    return None\n'
+                                 '\n'),
                                 ('    # v19.170:憑證只走 header,不進 query string(避免落入 proxy / access '
                                  'log)\n'
                                  "    _hdrs = {'Authorization': f'Bearer {_tok}'} if _tok else "

@@ -161,21 +161,77 @@ def test_tbi_success_resets(monkeypatch):
 
 
 # ───────────────────────── C. data.gov.tw catalog ─────────────────────────
-def test_catalog_helper_opens_after_two_failures_then_skips(monkeypatch):
+from shared.endpoint_breaker import KEY_DGTW_SEARCH  # noqa: E402
+
+_META = "https://data.gov.tw/api/v1/rest/dataset/{}"
+
+
+def _fu_status(calls: list, status):
+    """fake fetch_url：寫回指定 status（None＝連線錯誤／逾時，無 status）；一律回 None（非 200）。"""
+    def _fu(url, **k):
+        calls.append(url)
+        so = k.get("status_out")
+        if so is not None and status is not None:
+            so["status"], so["body"] = status, ""
+        return None
+    return _fu
+
+
+def test_catalog_connection_errors_open_after_two_then_skip(monkeypatch):
     calls: list = []
-    monkeypatch.setattr(twm, "fetch_url", lambda url, **k: calls.append(url) or None)
-    assert twm.dgtw_catalog_get("https://data.gov.tw/api/v1/rest/dataset/6099") is None
-    assert twm.dgtw_catalog_get("https://data.gov.tw/api/v2/rest/dataset/6099") is None
+    monkeypatch.setattr(twm, "fetch_url", _fu_status(calls, None))
+    assert twm.dgtw_catalog_get(_META.format(6099), dataset_level=True) is None
+    assert twm.dgtw_catalog_get(_META.format(6100), dataset_level=True) is None
     assert BREAKER.is_open(KEY_DGTW_CATALOG)
-    assert twm.dgtw_catalog_get("https://data.gov.tw/api/v1/rest/dataset/6101") is None
+    assert twm.dgtw_catalog_get(_META.format(6101), dataset_level=True) is None
     assert len(calls) == 2
 
 
-def test_catalog_helper_non_200_counts_as_failure(monkeypatch):
-    monkeypatch.setattr(twm, "fetch_url", lambda url, **k: _Resp(404, "{}"))
-    twm.dgtw_catalog_get("https://data.gov.tw/x")
-    twm.dgtw_catalog_get("https://data.gov.tw/y")
+@pytest.mark.parametrize("status", [500, 502, 503, 403])
+def test_catalog_dataset_level_non404_failures_count(monkeypatch, status):
+    calls: list = []
+    monkeypatch.setattr(twm, "fetch_url", _fu_status(calls, status))
+    twm.dgtw_catalog_get(_META.format(1), dataset_level=True)
+    twm.dgtw_catalog_get(_META.format(2), dataset_level=True)
     assert BREAKER.is_open(KEY_DGTW_CATALOG)
+
+
+def test_single_id_404_never_counts_as_endpoint_failure(monkeypatch):
+    """正控（AI2 裁示）：單一候選 ID 404＝資料集不存在，不得計為端點故障；連續 30 個 404 也不斷。"""
+    calls: list = []
+    monkeypatch.setattr(twm, "fetch_url", _fu_status(calls, 404))
+    for i in range(30):
+        assert twm.dgtw_catalog_get(_META.format(i), dataset_level=True) is None
+    assert not BREAKER.is_open(KEY_DGTW_CATALOG) and len(calls) == 30
+
+
+def test_partial_recovery_later_candidate_still_reachable(monkeypatch):
+    """端點局部恢復：前面候選 404、後面候選 200 → 仍取得可用候選，斷路器全程未開、失敗計數被成功重置。"""
+    seq = iter([404] * 10 + [200])
+
+    def _fu(url, **k):
+        st = next(seq)
+        if st == 200:
+            return _Resp(200, "{}")
+        k["status_out"]["status"] = st
+        return None
+    monkeypatch.setattr(twm, "fetch_url", _fu)
+    r = None
+    for i in range(11):
+        r = twm.dgtw_catalog_get(_META.format(i), dataset_level=True)
+        assert not BREAKER.is_open(KEY_DGTW_CATALOG)
+    assert r is not None and r.status_code == 200
+
+
+def test_endpoint_level_404_counts_for_search_key_only(monkeypatch):
+    """search 端點 404＝端點層（非單一資料集）→ 計入 SEARCH key；不連帶讓 metadata（CATALOG key）跳過候選。"""
+    calls: list = []
+    monkeypatch.setattr(twm, "fetch_url", _fu_status(calls, 404))
+    twm.dgtw_catalog_get("https://data.gov.tw/api/v1/rest/search", key=KEY_DGTW_SEARCH)
+    twm.dgtw_catalog_get("https://data.gov.tw/api/v2/rest/search", key=KEY_DGTW_SEARCH)
+    assert BREAKER.is_open(KEY_DGTW_SEARCH) and not BREAKER.is_open(KEY_DGTW_CATALOG)
+    twm.dgtw_catalog_get(_META.format(6099), dataset_level=True)
+    assert len(calls) == 3                                           # metadata 仍照常請求
 
 
 def test_catalog_helper_success_resets(monkeypatch):
@@ -186,25 +242,55 @@ def test_catalog_helper_success_resets(monkeypatch):
     assert not BREAKER.is_open(KEY_DGTW_CATALOG)
 
 
-def test_candidate_scan_request_volume_collapses(monkeypatch):
-    """全 404 的 catalog：修前候選泛掃 ≥32 次 meta 請求；修後 ≤2 次（斷路器開啟後零請求），結果仍為 None（語意不變）。"""
+def _scan(label="t"):
+    return twm._dgtw_ndc_indicator_series(twm._DGTW_NDC_SIGNAL_KEYWORDS, twm._DGTW_NDC_SIGNAL_VALUE_KEYWORDS,
+                                          twm._DGTW_NDC_SIGNAL_CANDIDATE_IDS, label=label)
+
+
+def test_all_404_scan_round_semantics_and_request_volume(monkeypatch):
+    """全 404（12-07／08／09 實況）：第 1 輪完整探測（不因單一 404 中斷、不誤跳過候選）→ 整輪全失敗記 1 次；
+    第 2 輪整輪失敗 → 斷開；第 3 輪起 metadata 零請求。語意不變（全失敗→None）。"""
     calls: list = []
-    monkeypatch.setattr(twm, "fetch_url", lambda url, **k: calls.append(url) or None)
-    out = twm._dgtw_ndc_indicator_series(twm._DGTW_NDC_SIGNAL_KEYWORDS, twm._DGTW_NDC_SIGNAL_VALUE_KEYWORDS,
-                                         twm._DGTW_NDC_SIGNAL_CANDIDATE_IDS, label="t")
-    assert out is None
-    assert len(calls) <= 3, calls
+    monkeypatch.setattr(twm, "fetch_url", _fu_status(calls, 404))
+    assert _scan() is None
     n1 = len(calls)
-    twm._dgtw_ndc_indicator_series(twm._DGTW_NDC_LEADING_KEYWORDS, twm._DGTW_NDC_LEADING_VALUE_KEYWORDS,
-                                   twm._DGTW_NDC_LEADING_CANDIDATE_IDS, label="t2")
-    assert len(calls) == n1                                          # leading 掃描：零新增請求
+    assert n1 >= len(twm._DGTW_NDC_SIGNAL_CANDIDATE_IDS)              # 第 1 輪：候選全部探測到（沒被誤斷）
+    assert not BREAKER.is_open(KEY_DGTW_CATALOG)                      # 只記 1 次，未達門檻
+    assert _scan("t2") is None
+    n2 = len(calls) - n1
+    assert BREAKER.is_open(KEY_DGTW_CATALOG) and n2 >= len(twm._DGTW_NDC_SIGNAL_CANDIDATE_IDS)
+    before = len(calls)
+    assert _scan("t3") is None
+    meta_calls = [u for u in calls[before:] if "/dataset/" in u]
+    assert meta_calls == []                                           # 斷開後 metadata 零請求（search 另有自己的 key）
+    assert len(calls) - before <= 2                                   # 至多殘留 search 探測（其 key 另計）
 
 
-def test_zip_route_uses_breaker_helper(monkeypatch):
+def test_one_good_candidate_in_round_prevents_round_failure(monkeypatch):
+    """該輪只要有一個 200 → 不記整輪失敗（局部恢復不誤斷）。"""
+    seq = {"n": 0}
+
+    def _fu(url, **k):
+        if "/dataset/" in url:
+            seq["n"] += 1
+            if seq["n"] == 5:
+                return _Resp(200, "{}")
+        k["status_out"]["status"] = 404
+        return None
+    monkeypatch.setattr(twm, "fetch_url", _fu)
+    assert _scan() is None                                            # 200 但無 resources → 解析不到仍 None
+    assert not BREAKER.is_open(KEY_DGTW_CATALOG)
+    assert BREAKER._fails.get(KEY_DGTW_CATALOG, 0) == 0
+
+
+def test_zip_route_round_counts_once_not_per_url(monkeypatch):
     calls: list = []
-    monkeypatch.setattr(twm, "fetch_url", lambda url, **k: calls.append(url) or None)
+    monkeypatch.setattr(twm, "fetch_url", _fu_status(calls, 404))
     assert twm._dgtw_ndc_signal_from_zip() is None
-    assert len(calls) <= 2
+    assert len(calls) == len(twm._DGTW_DATASET_META_URLS)             # 每個 meta URL 都探（單一 404 不中斷）
+    assert not BREAKER.is_open(KEY_DGTW_CATALOG) and BREAKER._fails.get(KEY_DGTW_CATALOG) == 1
+    twm._dgtw_ndc_signal_from_zip()
+    assert BREAKER.is_open(KEY_DGTW_CATALOG)
 
 
 def test_no_raw_fetch_url_on_catalog_urls_in_source():
@@ -358,13 +444,30 @@ def _mutant(module, old: str, new: str):
     return mod
 
 
-def test_mutation_catalog_breaker_removed_hits_every_candidate(monkeypatch):
-    m = _mutant(twm, "    if _BRK.is_open(KEY_DGTW_CATALOG):\n        return None\n", "")
+def test_mutation_catalog_breaker_removed_never_skips(monkeypatch):
+    m = _mutant(twm, "    if _BRK.is_open(key):\n        return None\n", "")
     calls: list = []
-    monkeypatch.setattr(m, "fetch_url", lambda url, **k: calls.append(url) or None)
-    m._dgtw_ndc_indicator_series(m._DGTW_NDC_SIGNAL_KEYWORDS, m._DGTW_NDC_SIGNAL_VALUE_KEYWORDS,
-                                 m._DGTW_NDC_SIGNAL_CANDIDATE_IDS, label="t")
-    assert len(calls) >= 30                                           # 突變體：全掃（證明正式版 ≤3 有鑑別力）
+    monkeypatch.setattr(m, "fetch_url", _fu_status(calls, None))
+    for i in range(6):
+        m.dgtw_catalog_get(_META.format(i), dataset_level=True)
+    assert len(calls) == 6 and BREAKER.is_open(KEY_DGTW_CATALOG)      # 突變體：開了仍照打（正式版第 3 次起零請求）
+
+
+def test_mutation_dataset_404_exemption_removed_opens_midround(monkeypatch):
+    m = _mutant(twm, "    if dataset_level and _st.get('status') == 404:\n        return None", "    if False:\n        return None")
+    monkeypatch.setattr(m, "fetch_url", _fu_status([], 404))
+    m.dgtw_catalog_get(_META.format(1), dataset_level=True)
+    m.dgtw_catalog_get(_META.format(2), dataset_level=True)
+    assert BREAKER.is_open(KEY_DGTW_CATALOG)                          # 突變體：2 個 ID 404 就誤斷（正式版不會）
+
+
+def test_mutation_round_end_disabled_never_opens(monkeypatch):
+    m = _mutant(twm, "    if round_.get('tried', 0) > 0 and round_.get('ok', 0) == 0:", "    if False:")
+    monkeypatch.setattr(m, "fetch_url", _fu_status([], 404))
+    for _ in range(3):
+        m._dgtw_ndc_indicator_series(m._DGTW_NDC_SIGNAL_KEYWORDS, m._DGTW_NDC_SIGNAL_VALUE_KEYWORDS,
+                                     m._DGTW_NDC_SIGNAL_CANDIDATE_IDS, label="t")
+    assert not BREAKER.is_open(KEY_DGTW_CATALOG)                      # 突變體：整輪失敗不記 → 永不斷（正式版第 2 輪即斷）
 
 
 def test_mutation_tbi_permanent_removed_retries(monkeypatch):
