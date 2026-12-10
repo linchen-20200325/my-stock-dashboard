@@ -277,6 +277,7 @@ TARGET_MODULES = frozenset({
     "src.services.decision_digest_assembly",
     "src.services.decision_digest_summary",
     "src.services.decision_digest_continuation",
+    "src.services.decision_digest_evidence_sidecar",
     "src.services.decision_digest_station_stamp",   # AB1B 候選 B：L3 純函式、零 production caller
     "shared.decision_digest_coverage",
     "shared.decision_digest_grounding",
@@ -308,8 +309,18 @@ FAMILY_FILES = frozenset({
     "src/services/decision_digest_builder.py", "src/services/decision_digest_assembly.py",
     "src/services/decision_digest_summary.py",
     "src/services/decision_digest_continuation.py",     # Q12 截斷追溯＋接續游標（純函式、零 production caller）
+    "src/services/decision_digest_evidence_sidecar.py",  # Q12 G-1 證據限制側車（CANDIDATE；純函式、零 production caller）
     "src/services/decision_digest_station_stamp.py",   # AB1B 候選 B（AI2 裁 D，循 #1648 先例；Q7 c7574516879／Q12）
 })
+
+
+def test_family_files_and_target_modules_are_consistent():
+    """FAMILY_FILES（扣掉 L0 根契約 shared/decision_digest.py）與 TARGET_MODULES 必須一一對應：
+    新增／刪除其一而漏改另一 → 紅（D1 SF-2：刪 TARGET_MODULES 新增行即紅）。"""
+    dotted = {f[:-3].replace("/", ".") for f in FAMILY_FILES} - {"shared.decision_digest"}
+    assert dotted == set(TARGET_MODULES), (dotted ^ set(TARGET_MODULES))
+
+
 # 只排除「頂層」這些目錄；更深層的同名目錄（如 src/ui/tests/、pkg/env/、src/docs/）一律掃。
 _SKIP_TOP_DIRS = frozenset({"tests", "docs", "venv"})
 _SKIP_ANYWHERE = frozenset({"__pycache__", "node_modules"})     # 以及任何以 "." 開頭的目錄
