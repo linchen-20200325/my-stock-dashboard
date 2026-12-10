@@ -112,3 +112,25 @@ def test_mutation_guard_removed_goes_red():
             assert "🟢" in mod._signal_vix_level()["signal"]   # 無守衛 → 舊缺陷重現（測試有牙）
     finally:
         sys.modules.pop(mod.__name__, None)
+
+
+def test_yellow_delta_rule_pinned():
+    """黃燈 delta≥10% 規則（既有、原無測試守住）：prev=15／cur=17（+13.3%，cur<25）→ 🟡；delta 9.x% 不觸發。"""
+    assert "🟡" in _run([20.0] * 6 + [15.0, 17.0])["signal"]
+    assert "🟢" in _run([20.0] * 6 + [15.0, 16.4])["signal"]      # +9.3% → 不觸發
+
+
+def test_mutation_yellow_delta_rule_removed_goes_red():
+    import sys
+    import types
+    src = (REPO / "src/compute/risk/risk_radar.py").read_text(encoding="utf-8")
+    old = "(prev_ok and delta_pct >= 10)"
+    assert src.count(old) == 1
+    mod = types.ModuleType("src.compute.risk._rr_mut3")
+    sys.modules[mod.__name__] = mod
+    try:
+        exec(compile(src.replace(old, "False"), "mut", "exec"), mod.__dict__)
+        with patch.dict(mod.__dict__, {"fetch_yf_close": lambda *a, **k: _yf([20.0] * 6 + [15.0, 17.0])}):
+            assert "🟡" not in mod._signal_vix_level()["signal"]     # 規則被移除 → 本案變 🟢（測試有牙）
+    finally:
+        sys.modules.pop(mod.__name__, None)
