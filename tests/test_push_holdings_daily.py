@@ -255,27 +255,40 @@ def test_main_dry_run_does_not_send(monkeypatch, capsys):
     assert "DRY RUN" in capsys.readouterr().out
 
 
-def test_main_ai_appended_when_key_present(monkeypatch):
-    _sent = _wire_populated(monkeypatch, with_ai_key=True)
-    # 攔 post_gemini(避免真連網),回固定潤稿
-    import src.services.ai_fetcher as AF
-    monkeypatch.setattr(AF, "post_gemini", lambda *a, **k: ("今日續抱為主,汰弱2412。", "gemini-x"))
-    rc = P.main([])
-    assert rc == 0
-    assert "🤖 AI 總結" in _sent["t"] and "汰弱2412" in _sent["t"]
-
-
-def test_main_ai_failure_degrades_to_rule_message(monkeypatch):
+def test_main_never_sends_holdings_to_llm_even_with_key(monkeypatch):
+    """GPT Q1（#1199 c7574516879；fail-closed）：有 GEMINI_API_KEY 也不外送持股衍生資料 → post_gemini 0 次、無 AI 段、規則式主體照送。"""
     _sent = _wire_populated(monkeypatch, with_ai_key=True)
     import src.services.ai_fetcher as AF
+    _calls = {"n": 0}
 
-    def _boom(*a, **k):
-        raise RuntimeError("gemini down")
-    monkeypatch.setattr(AF, "post_gemini", _boom)
+    def _tripwire(*a, **k):
+        _calls["n"] += 1
+        raise AssertionError("持股推播不得呼叫 post_gemini")
+    monkeypatch.setattr(AF, "post_gemini", _tripwire)
     rc = P.main([])
     assert rc == 0
-    assert "AI 總結" not in _sent["t"]                 # AI 失敗 → 只送規則式
+    assert _calls["n"] == 0
+    assert "AI 總結" not in _sent["t"] and "🤖" not in _sent["t"].split("\n\n")[-1]
     assert "建議換出" in _sent["t"]                    # 規則式主體仍在
+
+
+def test_main_message_identical_with_and_without_key(monkeypatch):
+    """修前『AI 缺席』路徑＝唯一路徑：有無金鑰送出的正文逐字相同（規則式正文不變）。"""
+    _a = _wire_populated(monkeypatch, with_ai_key=True)
+    assert P.main([]) == 0
+    _b = _wire_populated(monkeypatch, with_ai_key=False)
+    assert P.main([]) == 0
+    assert _a["t"] == _b["t"]
+
+
+def test_maybe_ai_summary_returns_empty_and_logs_no_private_values(monkeypatch, capsys):
+    monkeypatch.setenv("GEMINI_API_KEY", "k-should-not-be-used")
+    digest = {"held_reds": [{"代號": "PRIV-TICKER-9", "建議動作": "PRIV-ACTION"}], "total": 3,
+              "adds": [{"代號": "PRIV-TICKER-9", "235": "x", "加碼金": 987654}]}
+    assert P._maybe_ai_summary(digest, None) == ""
+    out = capsys.readouterr()
+    for v in ("PRIV-TICKER-9", "PRIV-ACTION", "987654", "k-should-not-be-used"):
+        assert v not in out.out and v not in out.err
 
 
 # ── workflow 結構 + headless ─────────────────────────────────────────────

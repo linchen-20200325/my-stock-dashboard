@@ -129,33 +129,15 @@ def _read_inputs(creds: dict) -> tuple[list[dict], list[str]]:
 
 
 def _maybe_ai_summary(digest: dict, switch: dict | None) -> str:
-    """有 GEMINI_API_KEY → 回「\\n\\n──\\n🤖 AI 總結\\n{潤稿}」;缺 key / AI 失敗 → 回 ''。
+    """恆回 ''：持股推播**不**把任何持股衍生資料送往第三方 LLM（GPT Q1，#1199 c7574516879；fail-closed）。
 
-    §1:AI 是加值、非主體 —— 缺 key 或失敗只記 log,規則式訊息照送。
-    prompt 走 `build_summary_prompt`（純字串,數字全來自 digest/switch,禁腦補;§2.1 T5）。
+    原行為：有 GEMINI_API_KEY 時以 `build_summary_prompt`（持有代號／建議動作／加碼金額／比率）呼叫 Gemini 潤稿。
+    持有代號、動作、比率、capital、自由文字及其組合衍生皆可能是私人資料，且與內容無法分離（去掉＝摘要無意義）→ 不呼叫、
+    回退既有規則式訊息（本函式回 '' ＝ 規則式正文原樣照送；不新增文案）。GEMINI_API_KEY 即使存在也不使用。
+    log 只寫固定句，⛔ 不含任何持股值。
     """
-    _key = os.environ.get("GEMINI_API_KEY", "").strip()
-    if not _key:
-        print("[push_holdings] 未設 GEMINI_API_KEY → 略過 AI 潤稿（只送規則式訊息）")
-        return ""
-    try:
-        from src.compute.notify.ai_judgment import AI_JUDGMENT_MODELS
-        from src.services.ai_fetcher import post_gemini
-        from src.services.dividend_station_service import build_summary_prompt
-        _prompt = build_summary_prompt(digest, switch=switch)
-        _text, _model = post_gemini(
-            _key, _prompt, models=AI_JUDGMENT_MODELS,
-            temperature=0.2, max_tokens=700, timeout=120,
-            retries_per_model=1, retry_after_parse=False, inter_model_sleep=0)
-    except Exception as _e:  # noqa: BLE001 — AI 整段失敗 → 只送規則式,不炸
-        print(f"[push_holdings] AI 潤稿失敗（略過只送規則式）：{type(_e).__name__}: {_e}",
-              file=sys.stderr)
-        return ""
-    if not _text:
-        print(f"[push_holdings] AI 潤稿無輸出（略過）：{_model}", file=sys.stderr)
-        return ""
-    print(f"[push_holdings] ✅ AI 潤稿已附加（model={_model}）")
-    return "\n\n" + "─" * 12 + "\n🤖 AI 總結\n" + _text.strip()
+    print("[push_holdings] AI 潤稿已停用（持股資料不外送；只送規則式訊息）")
+    return ""
 
 
 def _empty_notice(as_of: str) -> str:

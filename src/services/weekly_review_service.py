@@ -13,7 +13,7 @@ cron checkout 全新 repo 時**根本沒有這個檔**。故 cron 端改用**當
 
 §1 Fail Loud / AI 是加值非主體:
 - 大盤/逐檔取不到 → 誠實標「資料暫時無法取得」,不捏造。
-- AI(post_gemini)失敗 / 無金鑰 → **仍送**上面的真實數據摘要(對齊每日推播:AI 缺席只送清單)。
+- 週報**不外送 LLM**(GPT Q1 私資料不外送)→ 恆只送上面的真實數據摘要(對齊每日推播:AI 缺席只送清單)。
 """
 from __future__ import annotations
 
@@ -22,11 +22,7 @@ from src.services.watchlist_health_service import (
     get_watchlist_health_rows,
     summarize_laggards,
 )
-from src.services.ai_fetcher import post_gemini
-from src.compute.notify.weekly_review_prompt import (
-    AI_JUDGMENT_MODELS,
-    build_weekly_review_prompt,
-)
+from src.compute.notify.weekly_review_prompt import build_weekly_review_prompt
 
 #: 年線窗(240 交易日)直接引 L0 SSOT(§3.3:禁 inline,原 _ANNUAL_MA_DAYS=240 為明知的複本)。
 from src.config.config import MA_ANNUAL
@@ -67,23 +63,19 @@ def _macro_lite_lines() -> list[str]:
 
 
 def build_weekly_review(tickers, *, api_key=None, as_of: str = "") -> dict:
-    """組本週週報資料 + AI 建議。api_key None/缺 → 不呼叫 AI(仍回真實數據)。"""
+    """組本週週報資料。**不呼叫任何第三方 LLM**（GPT Q1，#1199 c7574516879；fail-closed）。
+
+    逐檔體檢（追蹤代號＋燈號＋相對基準%）可能是私人資料，不得送往 Gemini → `api_key` 參數保留（相容既有呼叫端）但**不使用**；
+    `ai_text`／`ai_err` 恆為 None（既有「AI 缺席」規則式週報路徑，正文不變）；`prompt` 仍組出供檢視，⛔ 不送出。
+    """
     _macro_lines = _macro_lite_lines()
     _rows = get_watchlist_health_rows(tickers)
     _prompt = build_weekly_review_prompt(_macro_lines, _rows, as_of=as_of)
-
-    _ai_text = _ai_err = None
-    if api_key:
-        _txt, _info = post_gemini(api_key, _prompt, models=AI_JUDGMENT_MODELS)
-        if _txt and not str(_txt).startswith("⚠️"):
-            _ai_text = _txt
-        else:
-            _ai_err = _info
     return {
         "macro_lines": _macro_lines,
         "rows": _rows,
-        "ai_text": _ai_text,
-        "ai_err": _ai_err,
+        "ai_text": None,
+        "ai_err": None,
         "prompt": _prompt,
     }
 

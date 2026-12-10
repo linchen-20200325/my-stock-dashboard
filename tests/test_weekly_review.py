@@ -66,34 +66,31 @@ def _patch_common(monkeypatch, rows):
     monkeypatch.setattr(svc, "get_watchlist_health_rows", lambda t, **k: rows)
 
 
-def test_build_review_ai_success(monkeypatch):
+def test_build_review_never_calls_llm_even_with_api_key(monkeypatch):
+    """GPT Q1（#1199 c7574516879；fail-closed）：週報不外送追蹤代號／燈號 → 有 api_key 也不呼叫任何 LLM，真實數據照回。"""
     _patch_common(monkeypatch, [{"代號": "00980A", "類型": "ETF",
                                  "燈號": "🚨 連續3季輸盤", "相對基準%": -12.0, "連敗季數": 3}])
-    monkeypatch.setattr(svc, "post_gemini", lambda key, prompt, **k: ("AI 建議內容", "gemini-x"))
+    import src.services.ai_fetcher as AF
+
+    def _tripwire(*a, **k):
+        raise AssertionError("週報不得呼叫 post_gemini（私資料不外送）")
+    monkeypatch.setattr(AF, "post_gemini", _tripwire)
+    assert not hasattr(svc, "post_gemini")          # 模組內不再有外送點名稱
     rv = svc.build_weekly_review(["00980A"], api_key="k", as_of="2026-08-11")
-    assert rv["ai_text"] == "AI 建議內容"
+    assert rv["ai_text"] is None and rv["ai_err"] is None
     assert rv["rows"] and rv["macro_lines"]
+    assert "00980A" in rv["prompt"]                 # prompt 仍組出供檢視（⛔ 不送出）
 
 
-def test_build_review_ai_failure_still_returns_real_data(monkeypatch):
-    """§1:AI quota/失敗 → ai_text None,但真實數據(rows/macro)仍在。"""
-    _patch_common(monkeypatch, [{"代號": "A", "類型": "個股", "燈號": "🟢 體質正常"}])
-    monkeypatch.setattr(svc, "post_gemini", lambda key, prompt, **k: (None, "quota"))
-    rv = svc.build_weekly_review(["A"], api_key="k")
-    assert rv["ai_text"] is None and rv["ai_err"] == "quota"
-    assert rv["rows"] and rv["macro_lines"]
-
-
-def test_build_review_no_api_key_skips_ai(monkeypatch):
-    _patch_common(monkeypatch, [])
-    _calls = {"n": 0}
-
-    def _pg(*a, **k):
-        _calls["n"] += 1
-        return ("x", "m")
-    monkeypatch.setattr(svc, "post_gemini", _pg)
-    rv = svc.build_weekly_review(["A"], api_key=None)
-    assert rv["ai_text"] is None and _calls["n"] == 0
+def test_build_review_no_api_key_same_result_as_with_key(monkeypatch):
+    """有無金鑰回傳完全相同（AI 缺席路徑唯一；規則式週報正文與修前『AI 缺席』逐字相同）。"""
+    rows = [{"代號": "A", "類型": "個股", "燈號": "🟢 體質正常"}]
+    _patch_common(monkeypatch, rows)
+    a = svc.build_weekly_review(["A"], api_key=None, as_of="2026-08-11")
+    b = svc.build_weekly_review(["A"], api_key="k", as_of="2026-08-11")
+    assert a == b
+    assert svc.format_weekly_message(a, as_of="2026-08-11") == svc.format_weekly_message(b, as_of="2026-08-11")
+    assert "AI 建議" not in svc.format_weekly_message(a, as_of="2026-08-11")
 
 
 # ── L3 format_weekly_message ────────────────────────────────────────────

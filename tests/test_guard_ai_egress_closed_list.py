@@ -25,11 +25,10 @@ _NAMES = frozenset({"post_gemini", "gemini_call", "ai_fetcher"})
 _DEFINERS = frozenset({"src/services/ai_fetcher.py", "src/services/app_ai_service.py"})
 
 # ── 現況事實（2026-12-10 AST 實掃）。新增者須先經隱私裁示（#1199 c7572586166 Q1）；⛔ 不加豁免。──
-# 非 UI（production 外送路徑）：
+# 非 UI（production 外送路徑）。GPT Q1（#1199 c7574516879）：持股推播 push_holdings_daily／週報 weekly_review_service 已**移出**（不再外送私資料；
+# 清單只縮不增，且 tests/test_guard_gemini_private_egress_q1.py 另以 AST＋行為守衛禁止它們再引用外送點）：
 _NON_UI = frozenset({
-    "scripts/push_holdings_daily.py",           # LINE 每日持股推播（post_gemini）
     "scripts/push_daily_signals.py",            # 每日訊號推播（post_gemini）
-    "src/services/weekly_review_service.py",    # 週報（push_weekly_report 經此呼叫 post_gemini）
     "src/services/financial_health_engine.py",  # 財報體檢 AI（post_gemini）
     "src/services/macro_state_locker.py",       # 總經鎖定 AI（post_gemini）
 })
