@@ -138,6 +138,20 @@ def test_workflow_publish_follows_export_and_export_not_continue_on_error():
     assert "continue-on-error" not in wf
 
 
+def test_workflow_publish_step_has_no_if_condition():
+    """Publish 步驟若帶 `if: always()`／`failure()` 會在 Export 失敗後仍發布 → 「失敗即停發」失效（D1 NIT）。"""
+    yaml = pytest.importorskip("yaml")
+    wf = yaml.safe_load((REPO / ".github/workflows/export_db.yml").read_text(encoding="utf-8"))
+    steps = wf["jobs"]["export"]["steps"]
+    names = [s.get("name", "") for s in steps]
+    i_exp = next(i for i, n in enumerate(names) if n.startswith("Export stock.db"))
+    i_pub = next(i for i, n in enumerate(names) if n.startswith("Publish stock.db"))
+    assert i_exp < i_pub
+    for st in steps[i_exp:i_pub + 1]:
+        assert "if" not in st, st.get("name")
+    assert "if" not in wf["jobs"]["export"]
+
+
 # ── 突變 ────────────────────────────────────────────────────────────────────
 def test_mutation_drop_excluded_not_dropping_is_caught(tmp_path, monkeypatch):
     db = tmp_path / "s.db"
@@ -146,3 +160,43 @@ def test_mutation_drop_excluded_not_dropping_is_caught(tmp_path, monkeypatch):
     _patch_all_writers(monkeypatch, lambda n: _boom)
     E.export_all(db, token="", excluded=E.EXCLUDED_RIGHTS)
     assert "margin" in _tables(db)          # 突變下殘表存活 → 上面 stale 測試的斷言會因此轉紅
+
+
+# ── D1 SF-1／SF-2 ───────────────────────────────────────────────────────────
+_MARK = b"SECRET_ROW_MARKER_9f3a"
+
+
+def _db_with_marker(path, table="margin"):
+    c = sqlite3.connect(str(path))
+    c.execute(f"CREATE TABLE {table} (date TEXT, v TEXT)")
+    c.executemany(f"INSERT INTO {table} VALUES (?, ?)", [("2026-01-01", _MARK.decode())] * 200)
+    c.commit(); c.close()
+
+
+def test_excluded_table_content_not_in_published_file_bytes(tmp_path, monkeypatch):
+    db = tmp_path / "s.db"
+    _db_with_marker(db)
+    assert _MARK in db.read_bytes()                                # 控制組：預先存在
+    _patch_all_writers(monkeypatch, lambda n: _boom)
+    E.export_all(db, token="", excluded=E.EXCLUDED_RIGHTS)
+    assert "margin" not in _tables(db)
+    assert _MARK not in db.read_bytes(), "DROP 後必須 VACUUM，否則舊資料頁仍在發布檔內"
+
+
+def test_mutation_without_vacuum_leaves_bytes(tmp_path):
+    """控制：只 DROP 不 VACUUM → 標記仍在檔內（證明上面的測試有鑑別力）。"""
+    db = tmp_path / "s.db"
+    _db_with_marker(db)
+    c = sqlite3.connect(str(db)); c.execute("DROP TABLE margin"); c.commit(); c.close()
+    assert _MARK in db.read_bytes()
+
+
+def test_main_summary_separates_excluded_from_absent(monkeypatch, tmp_path, capsys):
+    monkeypatch.setattr(E, "EXCLUDED_RIGHTS", {"margin": E.RIGHTS_PROHIBITED})
+    _patch_all_writers(monkeypatch, lambda n: (lambda *a, **k: -1 if n == "write_futures_oi" else 1))
+    E.main(["--output", str(tmp_path / "o.db")])
+    out = capsys.readouterr().out
+    assert "margin: 權利排除（prohibited_redistribution）" in out
+    assert "margin: 略過(缺 token/資料)" not in out
+    assert "⛔ 權利排除 1 表" in out and "（excluded_rights，≠ 缺料、≠ 已核准）" in out
+    assert "1 維缺料 → futures_oi" in out and "margin" not in out.split("維缺料")[1].split("\n")[0]

@@ -724,7 +724,10 @@ _DURABLE = [
 
 
 def _drop_excluded(conn: sqlite3.Connection, name: str, reason: str) -> int:
-    """權利排除：不抓、不寫、DROP 殘表（避免沿用舊檔把未過關資料再送出）；回 -1（＝略過）。"""
+    """權利排除：不抓、不寫、DROP 殘表；回 -1（＝略過）。
+
+    ⚠️ `DROP TABLE` 只是邏輯刪除：SQLite 檔內舊資料頁仍可能殘留，**必須在 `export_all` 寫完後 `VACUUM`**
+    才會從發布檔位元組中消失（D1 SF-2；測試以檔案位元組搜尋證明）。"""
     conn.execute(f'DROP TABLE IF EXISTS "{name}"')
     _log(f"⛔ 略過 {name}：權利未過關（{reason}）—— 本次不發布（excluded_rights ≠ 已核准）")
     return -1
@@ -753,6 +756,7 @@ def export_all(db_path: Path, token: str, stock_ids: list[str] | None = None,
             result[name] = _drop_excluded(conn, name, ex[name]) if name in ex else fn()
         write_source_health(conn, result, ex)
         conn.commit()
+        conn.execute("VACUUM")     # DROP 後釋放資料頁：被排除／DROP 的表內容不得殘留在發布檔位元組裡（SF-2）
     finally:
         conn.close()
     return result
@@ -770,10 +774,17 @@ def main(argv: list[str] | None = None) -> int:
 
     print(f"✅ stock.db 已更新 → {out}")
     for name, n in result.items():
-        print(f"   {name}: {'略過(缺 token/資料)' if n < 0 else f'{n} 列'}")
-    absent = [name for name, n in result.items() if n < 0]
+        if name in EXCLUDED_RIGHTS:
+            print(f"   {name}: 權利排除（{EXCLUDED_RIGHTS[name]}）")
+        else:
+            print(f"   {name}: {'略過(缺 token/資料)' if n < 0 else f'{n} 列'}")
+    absent = [name for name, n in result.items() if n < 0 and name not in EXCLUDED_RIGHTS]
     if absent:
         print(f"🩺 source_health：{len(absent)} 維缺料 → {', '.join(absent)}（下游 2026 會標降級）")
+    _excl = [name for name in result if name in EXCLUDED_RIGHTS]
+    if _excl:
+        print(f"⛔ 權利排除 {len(_excl)} 表（excluded_rights，≠ 缺料、≠ 已核准）："
+              + "、".join(f"{n}（{EXCLUDED_RIGHTS[n]}）" for n in _excl))
     # Q21(a′) 缺表 fail-loud：**離線層**表「非預期」缺失（未列入 EXCLUDED_RIGHTS 卻被 gate 略過／DROP）→ 非 0 退出。
     #   export_db.yml 的 Publish 步驟接在本步驟之後，本步驟失敗即不發布 → data 分支保留上一版（不沿用缺表／過期表）。
     #   live 層缺 token／抓不到＝文件化的設計（見檔頭 Fail-Loud 說明），維持 warning 不退出。

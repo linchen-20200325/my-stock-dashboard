@@ -83,7 +83,11 @@ EXPORT_RIGHTS_REVERT_PAIRS = {'scripts/export_stock_db.py': (('（`stock_health`
                                  '    _health_rows(result, _as_of).to_sql(\n'),
                                 ('def _drop_excluded(conn: sqlite3.Connection, name: str, reason: str) -> '
                                  'int:\n'
-                                 '    """權利排除：不抓、不寫、DROP 殘表（避免沿用舊檔把未過關資料再送出）；回 -1（＝略過）。"""\n'
+                                 '    """權利排除：不抓、不寫、DROP 殘表；回 -1（＝略過）。\n'
+                                 '\n'
+                                 '    ⚠️ `DROP TABLE` 只是邏輯刪除：SQLite 檔內舊資料頁仍可能殘留，**必須在 `export_all` 寫完後 '
+                                 '`VACUUM`**\n'
+                                 '    才會從發布檔位元組中消失（D1 SF-2；測試以檔案位元組搜尋證明）。"""\n'
                                  '    conn.execute(f\'DROP TABLE IF EXISTS "{name}"\')\n'
                                  '    _log(f"⛔ 略過 {name}：權利未過關（{reason}）—— 本次不發布（excluded_rights ≠ 已核准）")\n'
                                  '    return -1\n'
@@ -117,7 +121,10 @@ EXPORT_RIGHTS_REVERT_PAIRS = {'scripts/export_stock_db.py': (('（`stock_health`
                                  '        for name, fn in live:\n'
                                  '            result[name] = _drop_excluded(conn, name, ex[name]) if name in '
                                  'ex else fn()\n'
-                                 '        write_source_health(conn, result, ex)\n',
+                                 '        write_source_health(conn, result, ex)\n'
+                                 '        conn.commit()\n'
+                                 '        conn.execute("VACUUM")     # DROP 後釋放資料頁：被排除／DROP '
+                                 '的表內容不得殘留在發布檔位元組裡（SF-2）\n',
                                  'def export_all(db_path: Path, token: str, stock_ids: list[str] | None = '
                                  'None) -> dict[str, int]:\n'
                                  '    db_path.parent.mkdir(parents=True, exist_ok=True)\n'
@@ -134,12 +141,27 @@ EXPORT_RIGHTS_REVERT_PAIRS = {'scripts/export_stock_db.py': (('（`stock_health`
                                  '        result["macro_tw_signal"] = write_macro_tw_signal(conn, token)\n'
                                  '        result["futures_oi"] = write_futures_oi(conn, token)\n'
                                  '        result["futures_night"] = write_futures_night(conn, token)\n'
-                                 '        write_source_health(conn, result)\n'),
+                                 '        write_source_health(conn, result)\n'
+                                 '        conn.commit()\n'),
                                 ('    result = export_all(out, token, ids or None, '
-                                 'excluded=EXCLUDED_RIGHTS)\n',
-                                 '    result = export_all(out, token, ids or None)\n'),
-                                ('        print(f"🩺 source_health：{len(absent)} 維缺料 → {\', '
+                                 'excluded=EXCLUDED_RIGHTS)\n'
+                                 '\n'
+                                 '    print(f"✅ stock.db 已更新 → {out}")\n'
+                                 '    for name, n in result.items():\n'
+                                 '        if name in EXCLUDED_RIGHTS:\n'
+                                 '            print(f"   {name}: 權利排除（{EXCLUDED_RIGHTS[name]}）")\n'
+                                 '        else:\n'
+                                 '            print(f"   {name}: {\'略過(缺 token/資料)\' if n < 0 else f\'{n} '
+                                 '列\'}")\n'
+                                 '    absent = [name for name, n in result.items() if n < 0 and name not in '
+                                 'EXCLUDED_RIGHTS]\n'
+                                 '    if absent:\n'
+                                 '        print(f"🩺 source_health：{len(absent)} 維缺料 → {\', '
                                  '\'.join(absent)}（下游 2026 會標降級）")\n'
+                                 '    _excl = [name for name in result if name in EXCLUDED_RIGHTS]\n'
+                                 '    if _excl:\n'
+                                 '        print(f"⛔ 權利排除 {len(_excl)} 表（excluded_rights，≠ 缺料、≠ 已核准）："\n'
+                                 '              + "、".join(f"{n}（{EXCLUDED_RIGHTS[n]}）" for n in _excl))\n'
                                  '    # Q21(a′) 缺表 fail-loud：**離線層**表「非預期」缺失（未列入 EXCLUDED_RIGHTS 卻被 gate '
                                  '略過／DROP）→ 非 0 退出。\n'
                                  '    #   export_db.yml 的 Publish 步驟接在本步驟之後，本步驟失敗即不發布 → data '
@@ -153,11 +175,17 @@ EXPORT_RIGHTS_REVERT_PAIRS = {'scripts/export_stock_db.py': (('（`stock_health`
                                  '—— 停止發布（data 分支保留上一版）")\n'
                                  '            return 1\n'
                                  '        print(f"::warning::stock.db 離線層非預期缺表：{\', '
-                                 '\'.join(_unexpected)}（僅警告，仍發布）")\n'
-                                 '    return 0\n',
+                                 '\'.join(_unexpected)}（僅警告，仍發布）")\n',
+                                 '    result = export_all(out, token, ids or None)\n'
+                                 '\n'
+                                 '    print(f"✅ stock.db 已更新 → {out}")\n'
+                                 '    for name, n in result.items():\n'
+                                 '        print(f"   {name}: {\'略過(缺 token/資料)\' if n < 0 else f\'{n} '
+                                 '列\'}")\n'
+                                 '    absent = [name for name, n in result.items() if n < 0]\n'
+                                 '    if absent:\n'
                                  '        print(f"🩺 source_health：{len(absent)} 維缺料 → {\', '
-                                 '\'.join(absent)}（下游 2026 會標降級）")\n'
-                                 '    return 0\n'))}
+                                 '\'.join(absent)}（下游 2026 會標降級）")\n'))}
 
 
 def export_rights_revert_for(file_path, code: str) -> str:
