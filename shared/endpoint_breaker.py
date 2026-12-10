@@ -1,4 +1,4 @@
-"""src/data/proxy/endpoint_breaker.py — 行程內「端點失效」斷路器（L1，純標準庫）。
+"""shared/endpoint_breaker.py — 行程內「端點失效」斷路器（L0，純標準庫；L1 fetcher 可直接 import，不放 src/data/proxy 套件內以免新增套件實體屬性觸發 PEP562 汙染鎖）。
 
 為何需要：確定性失效的外部端點（改版／退役 → 404、帳號等級不足 → 400）在同一個 cron run 內
 會被「每檔 × 每個 URL × 重試」重複打（SITCA 失敗後逐檔打元大官網、data.gov.tw 候選泛掃…），

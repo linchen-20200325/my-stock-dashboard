@@ -24,7 +24,7 @@ import pandas as pd
 import pytest
 
 import src.data.etf.etf_fetch as ef
-from src.data.proxy.endpoint_breaker import BREAKER, EndpointBreaker
+from shared.endpoint_breaker import BREAKER, EndpointBreaker
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
@@ -94,7 +94,7 @@ class _Resp:
 
 @pytest.fixture
 def sitca(monkeypatch):
-    import src.data.proxy as px
+    import src.data.proxy.proxy_helper as px   # 不可 patch 套件本身（PEP562 轉發會被 monkeypatch 還原成真屬性＝汙染）
 
     state = {"html": None, "calls": 0}
 
@@ -151,7 +151,7 @@ def test_sitca_http_failure_and_missing_row_none(sitca):
 # ─────────────────────────── C. 元大斷路器 ───────────────────────────
 @pytest.fixture
 def yuanta(monkeypatch):
-    import src.data.proxy as px
+    import src.data.proxy.proxy_helper as px   # 不可 patch 套件本身（PEP562 轉發會被 monkeypatch 還原成真屬性＝汙染）
     BREAKER.reset()
     st = {"calls": [], "ok": False}
 
@@ -263,8 +263,8 @@ def test_breaker_thread_safety_single_open_announcement():
     assert len(opened) == 1 and b.is_open("k")
 
 
-def test_breaker_module_is_stdlib_only_l1():
-    src = (ROOT / "src/data/proxy/endpoint_breaker.py").read_text(encoding="utf-8")
+def test_breaker_module_is_stdlib_only_l0():
+    src = (ROOT / "shared/endpoint_breaker.py").read_text(encoding="utf-8")
     mods = {a.name.split(".")[0] for n in ast.walk(ast.parse(src)) if isinstance(n, ast.Import) for a in n.names}
     mods |= {(n.module or "").split(".")[0] for n in ast.walk(ast.parse(src)) if isinstance(n, ast.ImportFrom)}
     assert mods <= {"__future__", "threading", "time", "typing"}, mods
@@ -285,7 +285,7 @@ def _mutant(old: str, new: str, count: int = 1):
 
 
 def _patch(m, monkeypatch, html):
-    import src.data.proxy as px
+    import src.data.proxy.proxy_helper as px   # 不可 patch 套件本身（PEP562 轉發會被 monkeypatch 還原成真屬性＝汙染）
     monkeypatch.setattr(px, "fetch_url", lambda url, **k: _Resp(html))
     monkeypatch.setattr(m, "_prov_log", lambda *a, **k: None)
     return m
