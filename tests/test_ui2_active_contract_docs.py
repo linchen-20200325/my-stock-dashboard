@@ -442,7 +442,7 @@ def _ui_exec_violations(t: str) -> list:
                  "Chart-first 但不是 Chart Wall", "## 5.", "## 6. OneBrain", "## 7. 過時規則清理清單", "## 8. 施工／驗收",
                  "FORBID**；auth 只能正式 contract", "Data State 僅 OK／Missing／Stale／Unavailable／Not Evaluated",
                  "不得出現兩種登入真相", "DEC-132", "禁止將本文視為 client approval for pending layout",
-                 "本文件中沒有任何「請恢復 L2／L3」的施工步驟", "## 5. 👤 我的／🗂 資料與設定", "待 BACKLOG M5／FUI-FOUR-STATE-MAP 處理，本檔不定"):
+                 "本文件中沒有任何「請恢復 L2／L3」的施工步驟", "## 5. 👤 我的／🗂 資料與設定", "三層＝呈現深度，非互斥命名"):
         if must not in t:
             bad.append("missing:" + must)
     if "⚙ 資料與設定" in t:
