@@ -4,7 +4,7 @@
 這些檔案被舊鏈以「新寫法 → 舊寫法」錨點還原成各自基底 sha256；本批改動落在比對範圍內 ⇒ 在每條相關舊鏈的還原函式**最前面往前再接一節**
 `a6_revert_for`（比照 STATION-VIX／Q11／TXO-FILL0 接鏈作法；⛔ 不動任何舊表與舊基底 sha、不放寬任何斷言、不 skip、不刪測試）。有意識的接鏈，不是漏改。
 
-基底 ＝ 本批合併 main 後的 origin/main `14d2633c`（可重跑：`git show 14d2633c:<檔> | sha256sum`）。測試不依賴 git（sha 與還原組皆寫死）。
+基底 ＝ 本批合併 main 後的 origin/main `5828491b`（可重跑：`git show 5828491b:<檔> | sha256sum`）。測試不依賴 git（sha 與還原組皆寫死）。
 還原組由「基底 ↔ 現檔」逐行差異機器產生，套用後逐位元組等於基底（下方測試鎖定）；每個錨點在現檔恰出現一次。
 """
 from __future__ import annotations
