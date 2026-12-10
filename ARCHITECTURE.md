@@ -156,7 +156,7 @@ my-stock-dashboard/
 
 | 檔案 | 職責 |
 |------|------|
-| `app.py` | Streamlit 主程式入口；建立頂層頁籤並委派 `src/ui/` 渲染；管理 session_state 生命週期 |
+| `app.py` | 舊入口／歷史（股票 Cloud 入口＝`app_ui2.py`；c7580080171）；建立頂層頁籤並委派 `src/ui/` 渲染；管理 session_state 生命週期 |
 
 #### 資料層
 

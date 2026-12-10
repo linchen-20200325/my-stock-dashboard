@@ -272,7 +272,7 @@
 | **FUI-RISKCAP-ALERT-PRIMITIVE** | OPEN | Risk Cap alert 兩態文字（⬜ Risk Cap 無法判定／🔴 Risk Cap 超限·禁止新增曝險）元件，文字須異於「取得失敗」；Q1 數值 Gate 前不得掛頁、不得接數值。出處 DEC-122。 |
 | **FUI-ADHOC-ISOLATION-GUARDS** | OPEN | 查一檔 session-only 七項隔離守衛（不得自動加入持股／觀察／候選池、改 strategy、寫 Sheet、改 Risk Cap、改 ranking）；屬隱私與寫入安全。出處 DEC-122／R7 零私資料原則；在途：#1608（A1，Draft／待驗收）；合併後改 DONE。 |
 | **FUI-GROUNDING-RISKCAP** | OPEN | 現行 decision_digest_grounding G1–G6 為封閉句型，不涵蓋自由結構輸出；Stage G 須另建結構化 grounding（不違 Risk Cap、不產生禁用 action／偽 probability／虛構 Rule ID）；Risk Cap 封鎖須在 System Action 上游生效。 |
-| **NUI2-PREVIEW-APP-MANUAL** | OPEN | NV：客戶人工在 Streamlit Cloud 建預覽 app（main file app_ui2.py）、複製 secrets、新增 OAuth redirect URI；app_ui2.py 已在 main，須以 Manual Action Gate 通知客戶。owner：客戶。DEC-123 Q1=A。 |
+| **NUI2-PREVIEW-APP-MANUAL** | OPEN | 部分被 #1199 c7580080171 取代：本人截圖轉錄已證 Streamlit Cloud 有 my-stock-dashboard · main · app_ui2.py 之 app（證據範圍僅 repo／branch／main file，不含部署 SHA、runtime 健康、公開性）；「建 app」不再待客戶。仍 NV：secrets 複製、OAuth redirect URI（不重問客戶，依查重先於索取由 AI2 查證）。DEC-123 Q1=A。 |
 | **NUI2-PORT-PREREQ** | OPEN | NV：Old UI 業務邏輯前置 PORT（OLD-1～6、8；Old UI 一字不改、新建＋parity）、risk_cap_gate→L0、cruise_or_gap→Aggregator、compact／markup 解耦；禁整包搬舊 guard_chip 誤用、Gemini 直呼等。進度待查。 |
 | **NUI2-W11-RANGE-NOT-RISKCAP** | OPEN | W-11：建議持股區間（DEC-051／PQ-C6-3）不得寫成已啟用 Portfolio Risk Cap；卡標題沿用已核准「建議持股水位（市場端）」；補字樣守衛。屬金融語意，隨持有頁 UI2；在途：#1609（B1，Draft／待驗收）；合併後改 DONE。 |
 | **NUI2-REAL-FEED** | OPEN | NV：preview_feed 為 FAKE，真 feed（原樣帶出既有 L3）已 partial（A 批只接台股加權指數與市場位階）；動作欄依 Aggregator，C（OAuth／Sheet）為持有／我的真資料前置；禁為 Preview 建第二套 pipeline。#1308 已改入口一律 Real，其餘欄位現況待查。 |
