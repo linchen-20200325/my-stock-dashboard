@@ -1,0 +1,34 @@
+{
+  "_comment": "AUD-C17 離線隔離名單（Q13／GPT c7574799386；G1 A 類逐項核）。排序母體有效性無法證明（同號錯值離線不可偵）→ 下一 cohort 凍結不可判；本名單僅已知可見子集，不代表其餘排名合格。只自下個合格 cohort 生效，不回補舊 cohort、不用事後價格回填。",
+  "version": 1,
+  "entries": [
+    {
+      "stock_id": "1599",
+      "season": "115Q2",
+      "reason": "未核：異號症狀＋_find_col 子字串誤配機制＋取數版本早於 #1591 修補",
+      "data_version": "MOPS:t163sb04:otc:Y115S02 fetched 2026-09-18T10:36Z",
+      "release_condition": "AUD-C17-REFETCH 完成並以修後值取代該季快照後移除；不回補舊 cohort"
+    },
+    {
+      "stock_id": "1776",
+      "season": "114Q2",
+      "reason": "未核：異號症狀＋_find_col 子字串誤配機制＋取數版本早於 #1591 修補",
+      "data_version": "MOPS:t163sb04:sii:Y114S02 fetched 2026-07-05T02:32Z",
+      "release_condition": "AUD-C17-REFETCH 完成並以修後值取代該季快照後移除；不回補舊 cohort"
+    },
+    {
+      "stock_id": "2401",
+      "season": "114Q2",
+      "reason": "未核：異號症狀＋_find_col 子字串誤配機制＋取數版本早於 #1591 修補",
+      "data_version": "MOPS:t163sb04:sii:Y114S02 fetched 2026-07-05T02:32Z",
+      "release_condition": "AUD-C17-REFETCH 完成並以修後值取代該季快照後移除；不回補舊 cohort"
+    },
+    {
+      "stock_id": "8050",
+      "season": "114Q2",
+      "reason": "未核：異號症狀＋_find_col 子字串誤配機制＋取數版本早於 #1591 修補",
+      "data_version": "MOPS:t163sb04:otc:Y114S02 fetched 2026-07-05T02:32Z",
+      "release_condition": "AUD-C17-REFETCH 完成並以修後值取代該季快照後移除；不回補舊 cohort"
+    }
+  ]
+}
