@@ -80,6 +80,7 @@ class _Sess:
 @pytest.fixture(autouse=True)
 def _fresh(monkeypatch):
     monkeypatch.setattr(TW._cash_flow_5y_fail_cooldown, "seconds", 0.0)
+    monkeypatch.setattr(TW, "FH_B5Y_Q31_CANDIDATE", True)       # 本檔測候選路徑；旗標關（預設）見 test_flag_off_*
     TW.fetch_5_years_cash_flow.clear()
     yield
     TW.fetch_5_years_cash_flow.clear()
@@ -206,14 +207,35 @@ def test_ocf_or_capex_partial_years_are_conservative_insufficient():
     assert r["status"] == "insufficient_data" and r["reason"] == "capex_missing" and r["components_state"]["capex"] == "partial_years"
 
 
-def test_balance_sheet_unavailable_is_undeterminable_not_cf_alias_substitute():
-    """BS 取不到（status≠200／例外）→ 存貨項不可判定；CF 內的存貨變動 alias 不得頂替（K15b 的來源面）。"""
+def test_balance_sheet_transient_failure_is_error_not_cached_and_recovers():
+    """BS 暫時失敗（402／429／例外）→ 與 CF 路徑一致：status=error、不入 7 天快取；BS 恢復後重抓得 ok。CF 的存貨變動 alias 不得頂替。"""
     cf = _cf([240] * 5, [-70] * 5, [-40] * 5, cf_inv=[500] * 5)
-    for bs in ({"status": 402, "data": []}, RuntimeError("boom api_key=abcdef0123456789abcdef0123456789")):
-        r = _run(cf, "Q5", bs=bs)
-        assert r["status"] == "insufficient_data" and r["reason"] == "inventory_year_missing"
+    for bad in ({"status": 402, "data": []}, {"status": 429, "data": []},
+                RuntimeError("boom api_key=abcdef0123456789abcdef0123456789")):
+        r = _run(cf, "Q5", bs=bad)
+        assert r["status"] == "error" and r["ratio"] is None
         assert "abcdef0123456789abcdef0123456789" not in repr(r)
+        r2 = _run(_cf([240] * 5, [-70] * 5, [-40] * 5), "Q5", bs=_bs(_B50))      # 恢復：不得吃到前一次失敗
+        assert r2["status"] == "ok" and r2["inv_inc_5y"] == 50, r2
         TW.fetch_5_years_cash_flow.clear()
+
+
+def test_balance_sheet_http200_empty_is_deterministic_year_missing():
+    r = _run(_cf([240] * 5, [-70] * 5, [-40] * 5), "Q5e", bs={"status": 200, "data": []})
+    assert r["status"] == "insufficient_data" and r["reason"] == "inventory_year_missing"
+
+
+def test_no_balance_sheet_request_when_ocf_missing():
+    r = _run(_cf(None, [-70] * 5, [-40] * 5), "Q9", bs=_bs(_B50))
+    assert r["reason"] == "numerator_missing" and r["__calls__"] == ["TaiwanStockCashFlowsStatement"]
+
+
+def test_customer_visible_labels_have_no_internal_words():
+    bad = ("Q31", "FinMind", "盲", "abs", "oracle", "reason", "alias", "BalanceSheet")
+    for c in _CASES:
+        r = _run(c[1], f"L{c[0]}", bs=c[2])
+        TW.fetch_5_years_cash_flow.clear()
+        assert not any(w in r["label"] for w in bad), (c[0], r["label"])
 
 
 def test_negative_balance_sign_unproven():
@@ -251,14 +273,15 @@ def test_fuzzy_still_used_when_alias_has_no_row():
 
 
 # ── 突變（舊／天真寫法必紅；以原始碼替換後在樁環境重跑）──────────────────────────────────────
-def _run_mutated(monkeypatch, tmp_path, old, new, cf, sid, bs=None):
+def _run_mutated(monkeypatch, tmp_path, old, new, cf, sid, bs=None, flag=True):
     import importlib.util
     import pathlib
     import sys
     src = pathlib.Path(TW.__file__).read_text(encoding="utf-8")
-    assert src.count(old) == 1, old
+    assert src.count(old) >= 1, old
+    head, sep, tail = src.rpartition(old)                      # 只突變最後一處＝候選（q31）本體；前面的相同片段屬 main 逐位元組不變的舊本體
     p = tmp_path / "tw_mut.py"
-    p.write_text(src.replace(old, new), encoding="utf-8")
+    p.write_text(head + new + tail, encoding="utf-8")
     name = "src.data.stock._tw_mut_" + sid.lower()
     spec_ = importlib.util.spec_from_file_location(name, p)
     mod = importlib.util.module_from_spec(spec_)
@@ -266,6 +289,7 @@ def _run_mutated(monkeypatch, tmp_path, old, new, cf, sid, bs=None):
     try:
         spec_.loader.exec_module(mod)
         monkeypatch.setattr(mod._cash_flow_5y_fail_cooldown, "seconds", 0.0)
+        monkeypatch.setattr(mod, "FH_B5Y_Q31_CANDIDATE", flag)
         mod.fetch_5_years_cash_flow.clear()
         sess = _Sess(cf, bs if bs is not None else _bs(None))
         with patch.object(mod, "build_proxy_session", lambda: sess):
@@ -317,3 +341,97 @@ def test_engine_reason_mapping_new_codes():
                         ("duplicate_conflict", "status_unrecognized")):
         r = {"status": "insufficient_data", "reason": code, "label": "x", "ratio": None}
         assert _b(r, True)[:2] == ("N/A", cause), code
+
+
+# ── 旗標關（預設、現行正式行為）：對 main 逐位元組相同、不發資產負債表請求（G1 MUST1／P1 S2）────────────────
+def _main_module(tmp_path, monkeypatch):
+    """用還原鏈把現行原始碼還原成 main 基底（06cf7cbe）後載入，作差分對照。"""
+    import importlib.util
+    import pathlib
+    import sys
+    from tests.test_fh_b5y_revert_chain import fh_b5y_revert_for
+    rel = "src/data/stock/tw_stock_data_fetcher.py"
+    code = fh_b5y_revert_for(rel, pathlib.Path(TW.__file__).read_text(encoding="utf-8"))
+    p = tmp_path / "tw_main.py"
+    p.write_text(code, encoding="utf-8")
+    name = "src.data.stock._tw_main_base"
+    spec_ = importlib.util.spec_from_file_location(name, p)
+    mod = importlib.util.module_from_spec(spec_)
+    sys.modules[name] = mod
+    spec_.loader.exec_module(mod)
+    monkeypatch.setattr(mod._cash_flow_5y_fail_cooldown, "seconds", 0.0)
+    return mod, name
+
+
+def _strip(r):
+    return {k: v for k, v in r.items() if k not in ("fetched_at", "__calls__")}
+
+
+_OFF_CASES = [c[0] for c in _CASES] + ["D_capex_absent_5000", "D_cf_inv_alias_625"]
+
+
+@pytest.mark.parametrize("cid", _OFF_CASES)
+def test_flag_off_output_identical_to_main_and_no_balance_sheet_request(monkeypatch, tmp_path, cid):
+    monkeypatch.setattr(TW, "FH_B5Y_Q31_CANDIDATE", False)
+    if cid == "D_capex_absent_5000":                  # main 現況：CapEx 無列＝當 0，分母只剩股利（舊行為；候選旗標開才改 insufficient）
+        cf = _cf([240] * 5, None, [-1000] * 5)
+        bs = _bs(None)
+    elif cid == "D_cf_inv_alias_625":                 # main 現況：CF 存貨變動 alias 取 abs 加總進分母
+        cf = _cf([2000] * 5, [-100] * 5, [-100] * 5, cf_inv=[-125] * 5)
+        bs = _bs(None)
+    else:
+        c = _case(cid)
+        cf, bs = c[1], c[2]
+    mod, name = _main_module(tmp_path, monkeypatch)
+    try:
+        sess = _Sess(cf, bs)
+        with patch.object(TW, "build_proxy_session", lambda: sess):
+            TW.fetch_5_years_cash_flow.clear()
+            new = TW.fetch_5_years_cash_flow(f"OFF{cid}"[:12], "t")
+        sess2 = _Sess(cf, bs)
+        with patch.object(mod, "build_proxy_session", lambda: sess2):
+            mod.fetch_5_years_cash_flow.clear()
+            old = mod.fetch_5_years_cash_flow(f"OFF{cid}"[:12], "t")
+    finally:
+        import sys
+        sys.modules.pop(name, None)
+    assert _strip(new) == _strip(old), cid
+    assert sess.calls == ["TaiwanStockCashFlowsStatement"], sess.calls          # 旗標關不發 BalanceSheet 請求
+    assert "components_state" not in new                                        # 旗標關不輸出新欄位
+
+
+def test_flag_off_differential_examples_are_the_documented_legacy_values(monkeypatch):
+    monkeypatch.setattr(TW, "FH_B5Y_Q31_CANDIDATE", False)
+    sess = _Sess(_cf([240] * 5, None, [-1000] * 5), _bs(None))
+    with patch.object(TW, "build_proxy_session", lambda: sess):
+        r = TW.fetch_5_years_cash_flow("OFFD1", "t")
+    assert r["status"] == "ok" and r["capex_5y"] == 0 and r["div_5y"] == 5000 and r["denom_5y"] == 5000
+    TW.fetch_5_years_cash_flow.clear()
+    sess = _Sess(_cf([2000] * 5, [-100] * 5, [-100] * 5, cf_inv=[-125] * 5), _bs(None))
+    with patch.object(TW, "build_proxy_session", lambda: sess):
+        r = TW.fetch_5_years_cash_flow("OFFD2", "t")
+    assert r["inv_inc_5y"] == 625
+
+
+def test_flag_toggle_does_not_share_cache(monkeypatch):
+    cf, bs = _cf([240] * 5, [-70] * 5, [-40] * 5), _bs(_B50)
+    monkeypatch.setattr(TW, "FH_B5Y_Q31_CANDIDATE", False)
+    off = _run(cf, "TG", bs=bs)
+    monkeypatch.setattr(TW, "FH_B5Y_Q31_CANDIDATE", True)
+    on = _run(cf, "TG", bs=bs)
+    assert "components_state" not in off and "components_state" in on
+
+
+def test_mutation_bs_transient_failure_cached_as_missing_turns_red(monkeypatch, tmp_path):
+    """突變：status≠200 當作 year_missing（確定性）→ 會被 7 天快取；正常碼必拋 _CachedFailure（status=error）。"""
+    r = _run_mutated(monkeypatch, tmp_path, 'return "error", 0.0                                # status≠200',
+                     'return "year_missing", 0.0                                # status≠200',
+                     _cf([240] * 5, [-70] * 5, [-40] * 5), "mutbs402", bs={"status": 402, "data": []})
+    assert r["status"] == "insufficient_data"          # 天真結果；正常碼為 error（見 transient_failure 測試）
+
+
+def test_mutation_flag_ignored_leaks_candidate_into_formal_path_turns_red(monkeypatch, tmp_path):
+    """突變：包裝層無視旗標一律走候選 → 旗標關時會發 BalanceSheet 請求並輸出 components_state（flag-off 對拍測試必紅）。"""
+    r = _run_mutated(monkeypatch, tmp_path, "if FH_B5Y_Q31_CANDIDATE\n", "if True\n",
+                     _CASES[0][1], "mutflag", bs=_CASES[0][2], flag=False)
+    assert "components_state" in r                      # 旗標關仍出現候選欄位＝洩漏

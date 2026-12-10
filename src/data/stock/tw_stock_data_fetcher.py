@@ -544,6 +544,10 @@ fetch_tw_financials = _make_cached_fetcher()
 #: XV-M3-S4b(40·§1.A-3 (b)):5 年現金流抓取失敗退避。冷卻期內同(股票,token 雜湊)不重打 FinMind。
 _cash_flow_5y_fail_cooldown = _FailCooldown()
 
+#: FH-B5Y／GPT Q31 (ii) 候選旗標（預設 False＝正式行為與 main 逐位元組相同、不發資產負債表請求）。與 Q30 旗標（FH_B_UNKNOWN_NOT_EVALUATED）分開；
+#: 開啟＝本人 Gate（金融行為／Copy）。旗標開才走 oracle v2 邏輯與新 reason。
+FH_B5Y_Q31_CANDIDATE: bool = False
+
 
 def fetch_5_years_cash_flow(stock_code: str, token: str = "") -> dict:
     """5 年期現金流量允當比率(public wrapper,XV-M3-S4b;簽章與回傳 dict 不變)。
@@ -560,7 +564,8 @@ def fetch_5_years_cash_flow(stock_code: str, token: str = "") -> dict:
     if _hit is not _FC_NO_HIT:
         return _hit
     try:
-        _res = _fetch_5_years_cash_flow_body(stock_code, token)
+        _res = (_fetch_5_years_cash_flow_body(stock_code, token, True) if FH_B5Y_Q31_CANDIDATE
+                else _fetch_5_years_cash_flow_body(stock_code, token))   # 旗標關：呼叫與 main 逐位元組相同
     except _CachedFailure as _cf:
         return _cash_flow_5y_fail_cooldown.fail(_key, _gen, _cf.payload)
     _cash_flow_5y_fail_cooldown.success(_key)
@@ -581,6 +586,7 @@ def _inventory_increase_from_balance_sheet(session, headers: dict, stock_code: s
       'source_mixed'   ：BS 存貨餘額只有部分年份，缺的年份只有 CF alias → 不得拼接（inventory_source_mixed，K15a）
       'sign_unproven'  ：BS 無存貨而僅有 CF 存貨變動 alias（符號未證，不得 abs／max 推出，K15b）／餘額為負 → inventory_sign_unproven
       'conflict'       ：同年末多個存貨別名值衝突 → duplicate_conflict
+      'error'          ：暫時性失敗（逾時／連線例外／JSON status≠200 如 402／429／5xx）→ 呼叫端拋 `_CachedFailure`（不入 7 天快取；恢復後重抓）
     ⛔ 不以 CF 存貨變動 alias 代替餘額；同年末多個別名值相同＝同一事實只計一次。
     """
     import datetime
@@ -591,8 +597,10 @@ def _inventory_increase_from_balance_sheet(session, headers: dict, stock_code: s
               "end_date": datetime.date.today().strftime("%Y-%m-%d")}
         _r = session.get(FINMIND_API_URL, params=_p, headers=headers, timeout=(_CONNECT_TIMEOUT, _READ_TIMEOUT))
         _j = _r.json()
-        if not isinstance(_j, dict) or _j.get("status") != 200 or not _j.get("data"):
-            return "year_missing", 0.0
+        if not isinstance(_j, dict) or _j.get("status") != 200:
+            return "error", 0.0                                # status≠200（402／429／5xx）＝暫時性失敗，不得被快取成「資料缺」
+        if not _j.get("data"):
+            return "year_missing", 0.0                         # 200＋空 data＝確定性「沒有資料」
         _bs = pd.DataFrame(_j["data"])
         if not {"date", "type", "value"} <= set(_bs.columns):
             return "year_missing", 0.0
@@ -624,13 +632,212 @@ def _inventory_increase_from_balance_sheet(session, headers: dict, stock_code: s
         if any(_by_year[y] < 0 for y in _need):
             return "sign_unproven", 0.0
         return "present", float(sum(max(_by_year[int(y)] - _by_year[int(y) - 1], 0.0) for y in years))
-    except Exception as _e:   # noqa: BLE001 — BS 失敗只讓存貨項不可判定，不拖垮 CF 主流程
+    except Exception as _e:   # noqa: BLE001 — 連線／解析例外＝暫時性失敗（呼叫端拋 _CachedFailure，不入快取）
         _log(f"[5yr CF] {stock_code} 存貨餘額取得失敗：{type(_e).__name__}: {scrub_secrets(str(_e))}")
-        return "year_missing", 0.0
+        return "error", 0.0
 
 
 @st.cache_data(ttl=TTL_7DAY, show_spinner=False, max_entries=64)
-def _fetch_5_years_cash_flow_body(stock_code: str, token: str = "") -> dict:
+def _fetch_5_years_cash_flow_body(stock_code: str, token: str = "", q31: bool = False) -> dict:
+    """快取本體（dispatcher）。`q31`＝False（預設、現行正式行為）→ 原 main 邏輯逐位元組不變；
+    True（旗標 `FH_B5Y_Q31_CANDIDATE` 開）→ FH-B5Y／Q31 (ii) 候選邏輯。q31 為快取鍵的一部分，旗標翻轉不會吃到對方的 7 天快取。"""
+    if q31:
+        return _fetch_5_years_cash_flow_body_q31(stock_code, token)
+    return _fetch_5_years_cash_flow_body_legacy(stock_code, token)
+
+
+def _fetch_5_years_cash_flow_body_legacy(stock_code: str, token: str = "") -> dict:
+    """
+    抓取 5 年期現金流量允當比率（100/100/10 法則 B 項）(快取本體:確定失敗拋 `_CachedFailure`,不入快取)
+    資料源：FinMind TaiwanStockCashFlowsStatement 年度報表（12月）
+    Proxy-aware；7 天快取。
+
+    回傳 dict:
+      ratio      : float  5年允當比率(%)；None 表示資料不足
+      label      : str    顯示用文字
+      status     : str    "ok" / "insufficient_data" / "error"
+      years      : int    實際取得年份數
+      ocf_5y     : float  5年 OCF 加總（千）
+      capex_5y   : float  5年資本支出加總（千，絕對值）
+      inv_inc_5y : float  5年存貨增加額加總（千，僅正值）
+      div_5y     : float  5年現金股利加總（千，絕對值）
+      denom_5y   : float  5年分母合計（千）
+    """
+    import datetime
+    import os
+
+    _tok = token or os.environ.get("FINMIND_TOKEN", "")
+    _empty = {
+        "status": "error", "ratio": None, "label": "資料不足",
+        "years": 0, "ocf_5y": 0, "capex_5y": 0,
+        "inv_inc_5y": 0, "div_5y": 0, "denom_5y": 0,
+    }
+
+    try:
+        today  = datetime.date.today()
+        start  = today.replace(year=today.year - 6).strftime("%Y-%m-%d")
+        end    = today.strftime("%Y-%m-%d")
+        params = {
+            "dataset":    "TaiwanStockCashFlowsStatement",
+            "data_id":    stock_code,
+            "start_date": start,
+            "end_date":   end,
+        }
+        # v19.170:憑證只走 header,不進 query string(避免落入 proxy / access log)
+        _hdrs = {"User-Agent": random.choice(_USER_AGENTS)}
+        if _tok:
+            _hdrs["Authorization"] = f"Bearer {_tok}"
+
+        session = build_proxy_session()
+        r = session.get(
+            FINMIND_API_URL,
+            params=params,
+            headers=_hdrs,
+            timeout=(_CONNECT_TIMEOUT, _READ_TIMEOUT),
+        )
+        j = r.json()
+        if j.get("status") != 200:
+            # JSON status≠200(402/429/5xx 等)＝確定失敗:回原 error 結果但不入快取(§1.A-3)
+            raise _CachedFailure({**_empty, "label": f"FinMind status={j.get('status')}"})
+        if not j.get("data"):
+            # status=200＋空 data＝確定性「沒有資料」,照舊快取
+            return {**_empty, "label": f"FinMind status={j.get('status')}"}
+
+        df = pd.DataFrame(j["data"])
+        df["date"] = pd.to_datetime(df["date"])
+        # 年度報表 = 每年 12 月（Q4 累計）
+        df = df[df["date"].dt.month == 12].copy()
+        df["year"] = df["date"].dt.year
+        years_avail = sorted(df["year"].unique())[-5:]
+        df = df[df["year"].isin(years_avail)]
+        if len(years_avail) < 3:
+            return {**_empty, "status": "insufficient_data", "reason": "insufficient_history",
+                    "label": f"年份不足（僅{len(years_avail)}年）"}
+
+        # ── 科目別名集合 ───────────────────────────────────────────
+        # 注意：FinMind 行內 type=英文IFRS碼，origin_name=中文科目名。
+        # _sum() 會同時比對兩個欄位，所以 alias 集合可混用英中文。
+        # 對齊 data_loader.py:1612-1620（同一份 FinMind dataset）
+        _OCF   = {"CashFlowsFromOperatingActivities",        # 複數！與 data_loader 對齊
+                  "CashFlowFromOperatingActivities",          # 單數備援
+                  "OperatingActivities",
+                  "營業活動之淨現金流入（流出）",              # 全形括號（FinMind 主格式）
+                  "營業活動之淨現金流入(流出)",                # 半形括號
+                  "來自營業活動之現金流量",
+                  "營業活動之淨現金流入",
+                  "營業活動現金流量"}
+        _CAPEX = {"AcquisitionOfPropertyPlantAndEquipment",
+                  "取得不動產、廠房及設備", "購置不動產廠房及設備",
+                  "取得不動產廠房及設備", "資本支出",
+                  "取得不動產、廠房及設備及使用權資產",
+                  "購置不動產、廠房及設備",
+                  "取得固定資產", "購買固定資產", "取得有形固定資產",
+                  "AcquisitionOfPropertyPlantEquipmentAndRightOfUseAssets",
+                  # 擴充：涵蓋更多 IFRS 命名變體
+                  "PaymentsToAcquirePropertyPlantAndEquipment",
+                  "PurchaseOfPropertyPlantAndEquipment",
+                  "CapitalExpenditures", "CapExpenditures",
+                  "取得有形資產", "購置設備", "添購設備",
+                  "支付購置不動產廠房及設備", "支付取得不動產廠房及設備",
+                  "購建固定資產", "購置及建造不動產廠房設備",}
+        _INV   = {"IncreaseDecreaseInInventories", "存貨增加",
+                  "存貨(增加)減少", "存貨(增加)、減少",
+                  "IncreaseInInventories", "存貨之增加",
+                  "存貨增加（減少）", "存貨減少（增加）",
+                  "存貨之增加（減少）", "存貨之減少（增加）",   # 變體
+                  "存貨（增加）減少", "存貨（增加）、減少"}
+        _DIV   = {"DividendsPaid", "CashDividendsPaid", "支付現金股利",
+                  "發放現金股利", "支付股東現金股利",
+                  "發放現金股利予非控制權益",
+                  "發放股東現金股利", "普通股現金股利",
+                  "支付給股東之股利",
+                  "現金股利", "股利之支付", "支付之股利"}    # 補變體
+
+        def _sum(aliases):
+            """同時比對 type（英文 IFRS）與 origin_name（中文科目）兩欄。
+            原版只比對 type，導致中文 alias 永遠白寫；此修法治本（治 6770 OCF=0）。"""
+            mask_t = df["type"].isin(aliases)
+            mask_o = df["origin_name"].isin(aliases) if "origin_name" in df.columns else False
+            mask = mask_t | mask_o
+            vals = pd.to_numeric(df.loc[mask, "value"], errors="coerce").dropna()
+            return float(vals.sum()) if not vals.empty else 0.0
+
+        ocf_5y     = _sum(_OCF)
+        capex_5y   = abs(_sum(_CAPEX))          # CF 表通常為負值
+        # 存貨變化兩個方向都需算進分母（擴張用的存貨累積與消耗都是現金需求）
+        inv_inc_5y = abs(_sum(_INV))
+        div_5y     = abs(_sum(_DIV))
+
+        # OCF Fuzzy fallback：alias miss 時，從欄位中模糊搜尋「營業活動」或 Operating
+        if ocf_5y == 0:
+            _ocf_kw_zh = ['營業活動']
+            _ocf_kw_en = ['operatingactivities', 'cashflowsfromoperating']
+            _fuzzy_mask_ocf = df.apply(
+                lambda r: (
+                    any(k in str(r.get('origin_name', '')) for k in _ocf_kw_zh)
+                    or any(k in str(r.get('type', '')).lower().replace(' ', '') for k in _ocf_kw_en)
+                ) and r['type'] not in (_CAPEX | _INV | _DIV),
+                axis=1,
+            )
+            _fuzzy_vals_ocf = pd.to_numeric(df.loc[_fuzzy_mask_ocf, 'value'], errors='coerce').dropna()
+            ocf_5y = float(_fuzzy_vals_ocf.sum()) if not _fuzzy_vals_ocf.empty else 0.0
+            if ocf_5y != 0:
+                print(f'[5yr CF] {stock_code} OCF fuzzy match: {round(ocf_5y/1e3)}百萬')
+
+        # Fuzzy fallback：若 capex=0，從全欄位中模糊搜尋不動產/廠房/設備/資本支出
+        if capex_5y == 0:
+            _kw = ['不動產', '廠房', '設備', '固定資產', 'Property', 'Plant', 'Equipment',
+                   'CapEx', 'Capital', '資本支出', '工程款', '機器']
+            _fuzzy_mask = df['type'].apply(
+                lambda t: any(k.lower() in str(t).lower() for k in _kw)
+                and t not in _OCF  # 排除 OCF 欄位
+            )
+            _fuzzy_vals = pd.to_numeric(df.loc[_fuzzy_mask, 'value'], errors='coerce').dropna()
+            capex_5y = abs(float(_fuzzy_vals.sum())) if not _fuzzy_vals.empty else 0.0
+            if capex_5y > 0:
+                print(f'[5yr CF] {stock_code} CapEx fuzzy match: {round(capex_5y/1e3)}百萬')
+
+        denom_5y   = capex_5y + inv_inc_5y + div_5y
+
+        # OCF=0：分子缺失，不應輸出 0%（會誤導為「真零」），改為 insufficient_data
+        if ocf_5y == 0:
+            _types_sample = list(df['type'].unique())[:3] if len(df) else []
+            print(f'[5yr CF] {stock_code} OCF=0 even after fuzzy；FinMind types 前3={_types_sample}')
+            return {**_empty, "status": "insufficient_data", "reason": "numerator_missing",
+                    "label": "分子缺失（FinMind 未提供 OCF 欄位）",
+                    "denom_5y": round(denom_5y), "years": len(years_avail)}
+
+        if denom_5y == 0:
+            return {**_empty, "status": "insufficient_data", "reason": "denominator_zero",
+                    "label": "分母為零（CapEx+存貨+股利均缺失）",
+                    "ocf_5y": round(ocf_5y), "years": len(years_avail)}
+
+        ratio = round(ocf_5y / denom_5y * 100, 1)
+        # S-PROV-1 phase 17 v18.263 — provenance(schema-additive,僅 ok status)
+        return {
+            "status":     "ok",
+            "ratio":      ratio,
+            # 本人 2026-12-10 裁示 B 嚴格 > 100：判定須用未捨入原值（顯示值 `ratio` 已四捨五入至 0.1，不得據以判 Pass/Fail）。schema-additive。
+            "ratio_raw":  ocf_5y / denom_5y * 100,
+            "label":      f"{ratio:.1f}%（{len(years_avail)}年實際）",
+            "years":      len(years_avail),
+            "ocf_5y":     round(ocf_5y),
+            "capex_5y":   round(capex_5y),
+            "inv_inc_5y": round(inv_inc_5y),
+            "div_5y":     round(div_5y),
+            "denom_5y":   round(denom_5y),
+            "source":     "FinMind:TaiwanStockCashFlowsStatement:5y_annual",
+            "fetched_at": pd.Timestamp.now('UTC').isoformat(),
+        }
+
+    except _CachedFailure:
+        raise
+    except Exception as _e:
+        # 例外＝確定失敗:回原例外結果但不入快取(§1.A-3)
+        raise _CachedFailure({**_empty, "label": f"例外:{type(_e).__name__}:{_e}"})
+
+
+def _fetch_5_years_cash_flow_body_q31(stock_code: str, token: str = "") -> dict:
     """
     抓取 5 年期現金流量允當比率（100/100/10 法則 B 項）(快取本體:確定失敗拋 `_CachedFailure`,不入快取)
     資料源：FinMind TaiwanStockCashFlowsStatement 年度報表（12月）
@@ -814,12 +1021,6 @@ def _fetch_5_years_cash_flow_body(stock_code: str, token: str = "") -> dict:
         capex_5y = abs(_cx_raw)
         div_5y = abs(_div_raw)
 
-        # 存貨增加額（GPT Q31 (ii)）：Σ max(BS 年末餘額差, 0)；詳見 _inventory_increase_from_balance_sheet
-        _st_inv, inv_inc_5y = _inventory_increase_from_balance_sheet(
-            session, _hdrs, stock_code, [int(y) for y in years_avail], _yrs_invcf, _log=print)
-
-        denom_5y   = capex_5y + inv_inc_5y + div_5y
-
         # 逐年覆蓋：有列但五年中部分年份無列 ⇒ 缺年與「當年未發生」無從分辨（保守＝證據不足；GPT Q30(i) 缺證＝未評估）
         _yset = {int(y) for y in years_avail}
         _partial = lambda st, yrs: st != 'absent' and not _yset <= set(yrs)   # noqa: E731
@@ -827,7 +1028,7 @@ def _fetch_5_years_cash_flow_body(stock_code: str, token: str = "") -> dict:
         # 結構化元件狀態（schema-additive；供引擎／UI 判原因，⛔ 不改既有欄位語意）
         _comp_state = {"ocf": "partial_years" if _ocf_part else _st_ocf,
                        "capex": "partial_years" if _cx_part else ("sign_unproven" if _cx_sign_bad else _st_cx),
-                       "inventory": _st_inv,
+                       "inventory": "not_fetched",
                        "dividend": "sign_unproven" if _div_sign_bad else _st_div}
 
         def _insufficient(reason, label, **extra):
@@ -840,30 +1041,39 @@ def _fetch_5_years_cash_flow_body(stock_code: str, token: str = "") -> dict:
             _types_sample = list(df['type'].unique())[:3] if len(df) else []
             print(f'[5yr CF] {stock_code} OCF {"部分缺年" if _ocf_part else "無列"} even after fuzzy；FinMind types 前3={_types_sample}')
             return _insufficient("numerator_missing",
-                                 "分子缺失（FinMind 未提供 OCF 欄位）" if not _ocf_part else "分子缺失（FinMind OCF 五年中部分年份無列）",
-                                 denom_5y=round(denom_5y))
+                                 "營業現金流量資料不全，暫無法判定",
+                                 )
+
+        # 存貨增加額（GPT Q31 (ii)）：Σ max(BS 年末餘額差, 0)；詳見 _inventory_increase_from_balance_sheet
+        # （OCF 早退之後才發第二個請求＝省請求；暫時性失敗拋 _CachedFailure，與 CF 路徑一致、不入 7 天快取）
+        _st_inv, inv_inc_5y = _inventory_increase_from_balance_sheet(
+            session, _hdrs, stock_code, [int(y) for y in years_avail], _yrs_invcf, _log=print)
+        if _st_inv == "error":
+            raise _CachedFailure({**_empty, "label": "資料暫時無法取得"})
+        _comp_state["inventory"] = _st_inv
+        denom_5y   = capex_5y + inv_inc_5y + div_5y
 
         # 同年同事實多別名列值衝突：不擇一、不相加 → 不可判定（K17b）
         if _fl_ocf["conflict"] or _fl_cx["conflict"] or _fl_div["conflict"] or _st_inv == 'conflict':
-            return _insufficient("duplicate_conflict", "不可判定：同年同科目多個別名列值衝突（不擇一、不相加）", ocf_5y=round(ocf_5y))
+            return _insufficient("duplicate_conflict", "同年資料不一致，暫無法判定", ocf_5y=round(ocf_5y))
 
         # CapEx 無列／部分缺年：分母主項不明 → 不可判定（⛔ 不得以 0 代入而在股利／存貨小時誤判 Pass）；沿用既有 insufficient_data 通道
         # （三項分母元件「均無列」＝既有 denominator_zero 語意，維持不變；只要有任一他項有列而 CapEx 無列，才是 CapEx 缺失）
         if (_st_cx == 'absent' and not (_st_inv == 'absent' and _st_div == 'absent')) or _cx_part:
-            return _insufficient("capex_missing", "不可判定：CapEx 缺失（FinMind 未提供資本支出科目或部分年份無列；非 0）", ocf_5y=round(ocf_5y))
+            return _insufficient("capex_missing", "資本支出資料不全，暫無法判定", ocf_5y=round(ocf_5y))
         if _cx_sign_bad:
-            return _insufficient("capex_sign_unproven", "不可判定：CapEx 符號與欄位方向（流出）不一致（處分收入混入／反向；不盲取絕對值）", ocf_5y=round(ocf_5y))
+            return _insufficient("capex_sign_unproven", "資本支出資料方向不一致，暫無法判定", ocf_5y=round(ocf_5y))
         if _div_sign_bad:
-            return _insufficient("dividend_sign_unproven", "不可判定：現金股利符號與欄位方向（流出）不一致（不盲取絕對值）", ocf_5y=round(ocf_5y))
+            return _insufficient("dividend_sign_unproven", "現金股利資料方向不一致，暫無法判定", ocf_5y=round(ocf_5y))
 
         # 存貨（Q31 (ii)）：6 個年末表皆取得且皆無存貨科目＝0；缺年末表／缺年末餘額／來源混用／符號未證＝不可判定（不以 0 頂替）
         if _st_inv in ('year_missing', 'source_mixed', 'sign_unproven'):
             _code = {"year_missing": "inventory_year_missing", "source_mixed": "inventory_source_mixed",
                      "sign_unproven": "inventory_sign_unproven"}[_st_inv]
-            return _insufficient(_code, "不可判定：存貨資產負債表年末餘額不全／來源混用／符號未證（Q31：不以 0 頂替）", ocf_5y=round(ocf_5y))
+            return _insufficient(_code, "存貨資料不全，暫無法判定", ocf_5y=round(ocf_5y))
 
         if denom_5y == 0:
-            return _insufficient("denominator_zero", "分母為零（CapEx+存貨+股利均缺失）", ocf_5y=round(ocf_5y))
+            return _insufficient("denominator_zero", "分母資料不足，暫無法判定", ocf_5y=round(ocf_5y))
 
         ratio = round(ocf_5y / denom_5y * 100, 1)
         # S-PROV-1 phase 17 v18.263 — provenance(schema-additive,僅 ok status)
