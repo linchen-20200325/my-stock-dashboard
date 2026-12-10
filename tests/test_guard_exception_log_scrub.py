@@ -37,7 +37,7 @@ NETWORK_FREE_ROOTS: tuple[str, ...] = ("src/compute", "src/ui2", "src/services/u
 #: 手動除錯用腳本（非 cron、非 live；憑證只走 header）。閉集合；`test_dev_scripts_are_not_live` 鎖「無 workflow／src 引用」。
 DEV_SCRIPTS_NOT_LIVE: tuple[str, ...] = ("scripts/debug_financials.py", "scripts/final_check.py")
 
-_PRINTERS = {"print", "warning", "error", "exception", "info", "debug", "critical", "log"}
+_PRINTERS = {"print", "warning", "warn", "error", "exception", "info", "debug", "critical", "log", "write"}   # warn＝warnings.warn；write＝sys.stderr／stdout.write
 _SAFE_ATTRS = {"status_code", "errno", "code", "__name__", "__class__", "reason"}
 _SCRUBBERS = {"scrub_secrets", "scrub_prose_secrets", "scrub_query_secrets"}
 _TB_FUNCS = {"print_exc", "print_exception", "format_exc", "format_exception"}
@@ -61,6 +61,16 @@ def _unscrubbed_sites(source: str) -> list[int]:
                 continue
             if any(k.arg == "exc_info" and isinstance(k.value, ast.Constant) and k.value.value is True for k in call.keywords):
                 hits.add(call.lineno)
+            for a in list(call.args) + [k.value for k in call.keywords]:      # print(traceback.format_exc()) 等：未經 scrub 的整段 traceback 文字
+                for n in ast.walk(a):
+                    if isinstance(n, ast.Call) and getattr(n.func, "attr", None) in {"format_exc", "format_exception"}:
+                        anc, wrapped = parents.get(n), False
+                        while anc is not None and anc is not call:
+                            if isinstance(anc, ast.Call) and getattr(anc.func, "id", None) in _SCRUBBERS:
+                                wrapped = True
+                            anc = parents.get(anc)
+                        if not wrapped:
+                            hits.add(call.lineno)
             if h.name is None:
                 continue
             for a in list(call.args) + [k.value for k in call.keywords]:
@@ -95,7 +105,7 @@ def _secret_bearing_files() -> set[str]:
     out: set[str] = set()
     for r in ("src/data", "src/services", "scripts", "mcp_server"):
         for p in sorted((ROOT / r).rglob("*.py")):
-            if "test" in p.name or "probe_" in p.name:
+            if p.relative_to(ROOT).as_posix() in DEV_SCRIPTS_NOT_LIVE:
                 continue
             code = "\n".join(ln for ln in p.read_text(encoding="utf-8").splitlines() if not ln.lstrip().startswith("#"))
             if secret.search(code) and http.search(code):
@@ -166,7 +176,7 @@ def _scope_files() -> list[str]:
     for r in SCOPE_ROOTS:
         for p in sorted((ROOT / r).rglob("*.py")):
             rel = p.relative_to(ROOT).as_posix()
-            if "test" in p.name or "probe_" in p.name or any(rel.startswith(x) for x in EXCLUDED_PREFIXES):
+            if any(rel.startswith(x) for x in EXCLUDED_PREFIXES):      # 不再以檔名含 test／probe_ 排除（G1 預審：會漏掉 ACTIVE 注入 token 的 scripts）；測試在 tests/，不在 SCOPE_ROOTS
                 continue
             if rel in DEV_SCRIPTS_NOT_LIVE:
                 continue
@@ -187,7 +197,10 @@ def test_scope_is_nonempty_and_covers_the_named_a6_sites():
     files = set(_scope_files())
     assert len(files) > 100
     assert {"src/data/proxy/proxy_helper.py", "src/data/macro/macro_core.py", "scripts/update_macro_history.py",
-            "mcp_server/server.py", "shared/fetch_monitor.py"} <= files
+            "mcp_server/server.py", "shared/fetch_monitor.py",
+            # G1 預審：舊守衛以檔名含 test／probe_ 排除而漏掉的 ACTIVE 腳本（注入 FINMIND_TOKEN／跑在公開 Actions）
+            "scripts/update_forward_test_freeze.py", "scripts/update_macro_forward_test.py", "scripts/probe_tw_sources.py",
+            "src/data/portfolio/forward_test_store.py", "src/data/macro/macro_fwd_test_store.py"} <= files
 
 
 def test_scanner_flags_and_clears_expected_shapes():
@@ -198,6 +211,9 @@ def test_scanner_flags_and_clears_expected_shapes():
         "try:\n    pass\nexcept Exception as e:\n    logger.warning('x %s', e)\n",
         "try:\n    pass\nexcept Exception as e:\n    print(e.response.text)\n",
         "try:\n    pass\nexcept Exception as e:\n    print(e.args)\n",
+        "import warnings\ntry:\n    pass\nexcept Exception as e:\n    warnings.warn(f'x {e}')\n",                 # G1 預審：warnings.warn
+        "import sys\ntry:\n    pass\nexcept Exception as e:\n    sys.stderr.write(f'x {e}\\n')\n",               # sys.stderr.write
+        "import traceback\ntry:\n    pass\nexcept Exception as e:\n    print(traceback.format_exc())\n",      # print(format_exc())
         "import traceback\ntry:\n    pass\nexcept Exception:\n    traceback.print_exc()\n",
         "try:\n    pass\nexcept Exception:\n    logger.error('x', exc_info=True)\n",
     ]

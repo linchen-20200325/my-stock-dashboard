@@ -27,6 +27,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 # TW 時區(UTC+8):cohort 標籤用 TW 日,對齊 app.py 手動凍結(_tw_now)。
 _TW_TZ = _dt.timezone(_dt.timedelta(hours=8))
@@ -54,7 +55,7 @@ def _build_pe_name_maps() -> tuple[dict, dict]:
         from src.data.stock.yield_pe_fetcher import fetch_pe_name_maps
         return fetch_pe_name_maps()
     except Exception as _e:  # noqa: BLE001 — PE 抓不到 → pe_low 缺料,不炸整體
-        print(f"[ft_freeze] 本益比抓取失敗:{type(_e).__name__}: {_e}")
+        print(f"[ft_freeze] 本益比抓取失敗:{type(_e).__name__}: {scrub_secrets(str(_e))}")
         return {}, {}
 
 
@@ -89,7 +90,7 @@ def main(argv=None) -> int:
             pe_map=_pe_map, name_map=_name_map, auto_fetch=True,
         )
     except Exception as _e:  # noqa: BLE001 — 選股整體失敗才走這;視為硬錯
-        print(f"[ft_freeze] ❌ 選股失敗:{type(_e).__name__}: {_e}")
+        print(f"[ft_freeze] ❌ 選股失敗:{type(_e).__name__}: {scrub_secrets(str(_e))}")
         return 1
     if _note:
         print(f"[ft_freeze] note: {_note}")

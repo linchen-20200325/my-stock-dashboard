@@ -8,6 +8,7 @@ import yfinance as yf
 import pandas as pd
 import datetime
 import functools
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 # v19.79:FinMind SDK 已自 requirements.txt 移除 — 其 1.x 全系列宣告
 # pandas<2.0 / numpy<2.0 / lxml<5.0,與本 repo 核心 pin(pandas>=2 / lxml>=5.3)
 # 硬衝突,雲端/CI 實際從未安裝成功(殭屍依賴)。try-import 保留:
@@ -23,7 +24,7 @@ except ImportError as _e_fm_cap:
         DataLoader = None
         import warnings
         warnings.warn(f"FinMind DataLoader 無法載入（raw HTTP API 仍可用）："
-                      f"FinMind={_fm_err_cap} / finmind={_e}")
+                      f"FinMind={scrub_secrets(str(_fm_err_cap))} / finmind={scrub_secrets(str(_e))}")
 # §8.2.A EX-CACHE-1:條件 import streamlit + 無 UI 呼叫 fallback。
 # 本檔僅用 @st.cache_data / @st.cache_resource(S-H1 已刪 st.session_state 違憲)。
 try:
@@ -47,7 +48,6 @@ from src.data.core.finmind_client import _UA as _FM_UA  # S8 v19.78:raw REST UA 
 from shared.ttls import TTL_1DAY, TTL_1HOUR, TTL_3DAY  # v19.105 補 TTL_3DAY(get_quarterly_data 快取)
 from shared.fail_cooldown import (CachedFailure as _CachedFailure, FailCooldown as _FailCooldown,
                                   NO_HIT as _FC_NO_HIT)  # Q5-r2-r3
-from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 # v18.201 D2：FinMind dataset 後台 update 時間追蹤
 # raw fetcher 從 response top-level 取 `last_update`，SDK 路徑無此欄位故留空
