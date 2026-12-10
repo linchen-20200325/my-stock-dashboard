@@ -414,13 +414,23 @@ def test_target_market_regime_follows_the_same_market_context():
         assert (t.state, t.value_text, t.status_text) == (m.state, m.value_text, m.status_text)
 
 
-_ISOLATION_BANNED = ("gspread", "gsheet", "worksheet", "append_row", "update_cell", "requests", "read_csv",
-                     "to_csv", "to_parquet", "to_json", "sqlite3", "yfinance", "urlopen", "fetch_", "watchlist",
-                     "portfolio_write", "set_candidate", "save_strategy")
+_ISOLATION_BANNED_V1 = ("gspread", "gsheet", "worksheet", "append_row", "update_cell", "requests", "read_csv",
+                        "to_csv", "to_parquet", "to_json", "sqlite3", "yfinance", "urlopen", "fetch_", "watchlist",
+                        "portfolio_write", "set_candidate", "save_strategy")
+#: FUI-ADHOC-ISOLATION-GUARDS（Freeze §3.2 七項，只加詞；詞表本身的精確定義，不是豁免）：
+#: holdings 只配 add_／append_／save_／write_／set_／update_／remove_（⛔ 不配 apply_：`apply_holdings` 是純函式疊加、不寫入，
+#: 其「不就地修改輸入」由 tests/test_ui2_adhoc_isolation_guards.py 的行為守衛覆蓋）；apply_ 只配 risk_cap／strategy／ranking；不加 watch 類詞。
+_ISOLATION_BANNED_WRITE_SURFACE = tuple(
+    [f"{v}_{n}" for n in ("holding", "holdings") for v in ("add", "append", "save", "write", "set", "update", "remove")]
+    + ["add_to_holdings", "candidate_pool", "write_sheet", "save_sheet", "update_sheet"]
+    + [f"{v}_{n}" for n in ("strategy", "risk_cap", "ranking") for v in ("apply", "set", "update", "write", "save")]
+)
+_ISOLATION_BANNED = _ISOLATION_BANNED_V1 + _ISOLATION_BANNED_WRITE_SURFACE
 
 
-def check_adhoc_isolation(source: str) -> list[str]:
+def check_adhoc_isolation(source: str, banned: tuple = None) -> list[str]:
     """Ad-hoc 查詢 session-only：UI2 原始碼不得出現任何寫入／取數識別字。"""
+    banned = _ISOLATION_BANNED if banned is None else banned
     bad = []
     for n in ast.walk(ast.parse(source)):
         names: list[str] = []
@@ -431,7 +441,7 @@ def check_adhoc_isolation(source: str) -> list[str]:
         elif isinstance(n, (ast.Import, ast.ImportFrom)):
             names += [a.name for a in n.names] + ([n.module] if isinstance(n, ast.ImportFrom) and n.module else [])
         for nm in names:
-            for b in _ISOLATION_BANNED:
+            for b in banned:
                 if b.lower() in nm.lower():
                     bad.append(f"L{getattr(n, 'lineno', '?')}: 識別字 {nm!r} 含 {b!r}")
     return bad
