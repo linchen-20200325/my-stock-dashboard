@@ -7,7 +7,8 @@
   M4 非法 factor／top_n fail-loud；top_n 夾 [1,300] 並揭露
   M5 forward_test_reconcile.status（ok／collecting／degraded）
   M6 error 字串去敏／截斷（URL query、token、金鑰樣式、路徑不外露）— 含負控
-全程 monkeypatch 隔絕網路與快照。fastmcp 缺席 → graceful skip（同 test_mcp_server_smoke）。
+全程 monkeypatch 隔絕網路與快照。fastmcp 缺席（CI fast lane 只裝 requirements.txt）→ 以最小 FastMCP 替身載入
+（tests/_mcp_server_loader），整檔在 CI 真的執行，不 skip。
 """
 from __future__ import annotations
 
@@ -17,9 +18,9 @@ import numpy as np
 import pandas as pd
 import pytest
 
-pytest.importorskip("fastmcp")
+from tests._mcp_server_loader import fake_fastmcp_module, fastmcp_installed, load_server
 
-from mcp_server import server  # noqa: E402
+server = load_server()
 
 _TZ8 = __import__("datetime").timezone(__import__("datetime").timedelta(hours=8))
 _ALL = ["pe_low", "eps_high", "shortage", "rs_leader", "trend"]
@@ -354,6 +355,114 @@ def test_no_raw_exception_str_in_error_fields_ast():
     assert not bad, bad
 
 
+# ── M6 退修(G1 7580231296)：新增漏洞類別的負控（範例字串皆為構造的假值）──────────
+_FAKE_TOKEN = "abcDEF123456"
+_FAKE_KEY = "SECRET123456"
+
+
+@pytest.mark.parametrize("raw", [
+    "{'token':'" + _FAKE_TOKEN + "'}",
+    '{"token": "' + _FAKE_TOKEN + '"}',
+    "{'api_key': '" + _FAKE_KEY + "', 'x': 1}",
+    '"password":"' + _FAKE_KEY + '"',
+])
+def test_sanitize_quoted_key_value(raw):
+    r = server._sanitize_error(raw)
+    assert _FAKE_TOKEN not in r and _FAKE_KEY not in r
+
+
+_CONN = ("HTTPSConnectionPool(host='nas-relay.example.synology.me', port=8765): Max retries exceeded "
+         "with url: /proxy?url={inner} (Caused by NewConnectionError('x'))")
+
+
+@pytest.mark.parametrize("inner", [
+    "https%3A%2F%2Fapi.example.com%2Fd%3Ftoken%3D" + _FAKE_TOKEN,          # 單層百分比編碼
+    "https%253A%252F%252Fapi.example.com%252Fd%253Ftoken%253D" + _FAKE_TOKEN,  # 雙層編碼
+    "https%3A%2F%2Fapi.example.com%2Fd%3Fapi_key%3D" + _FAKE_KEY,
+])
+def test_sanitize_requests_connection_error_shape(inner):
+    r = server._sanitize_error(_CONN.format(inner=inner))
+    assert "nas-relay" not in r and "synology" not in r and "8765" not in r   # 中繼站主機／埠不外露
+    assert _FAKE_TOKEN not in r and _FAKE_KEY not in r and "%3D" not in r
+    assert "Max retries exceeded" in r                                         # 錯誤類型脈絡保留
+
+
+def test_sanitize_relative_url_with_query():
+    r = server._sanitize_error("GET /api/v1/data?dataset=X&q=1 failed; also /x?y=1")
+    assert "dataset=X" not in r and "y=1" not in r
+
+
+def test_sanitize_cookie_whole_line():
+    r = server._sanitize_error("Cookie: CONSENT=YES+cb; SOCS=CAI; sid=abc123\nnext line ok")
+    assert "sid=abc123" not in r and "SOCS" not in r and "CONSENT" not in r and "next line ok" in r
+    r2 = server._sanitize_error("headers {'Set-Cookie': 'a=b; sid=abc123; Path=/'} end")
+    assert "sid=abc123" not in r2 and "end" in r2
+
+
+@pytest.mark.parametrize("raw,leak", [
+    ("connect 192.168.1.20:8765 refused", "192.168.1.20"),
+    ("proxy 10.0.0.5 down", "10.0.0.5"),
+    ("172.16.3.4 and 172.31.255.1", "172.16.3.4"),
+    ("public 8.8.8.8:443 reset", "8.8.8.8"),
+    ("mail bob@corp.example.com bounced", "bob@corp"),
+])
+def test_sanitize_ip_port_email(raw, leak):
+    assert leak not in server._sanitize_error(raw)
+
+
+def test_sanitize_does_not_overmask_plain_text():
+    for t in ("2330 財報失敗 quota 用罄", "50% done", "ConnectionError: timed out",
+              "version 1.2.3 build 172.15.0 ok", "ratio 3.14"):
+        assert server._sanitize_error(t) == t
+
+
+def test_sanitize_idempotent_on_connection_error():
+    r = server._sanitize_error(_CONN.format(inner="https%3A%2F%2Fa.com%2Fd%3Ftoken%3D" + _FAKE_TOKEN))
+    assert server._sanitize_error(r) == r
+
+
+# ── 突變（M6 退修新增規則；各移除一條 → 對應負控必須被偵測）──────────────────
+def test_mutation_pct_decode_removed_leaks():
+    m = _mut("    for _ in range(2):\n        if not _RE_PCT.search(_t):\n            break\n        _t = _unquote(_t)\n", "")
+    raw = "x url=https%3A%2F%2Fa.com%2Fd%3Fapi_key%3D" + _FAKE_KEY
+    assert _FAKE_KEY in m._sanitize_error(raw)            # 突變體洩漏 → 上方負控有鑑別力
+    assert _FAKE_KEY not in server._sanitize_error(raw)
+
+
+def test_mutation_hostport_removed_leaks():
+    m = _mut("    _t = _RE_HOSTPORT.sub(lambda m: f\"{m.group(1)}=<redacted>\", _t)\n", "")
+    raw = "Pool(host='nas-relay.example.synology.me', port=8765)"
+    assert "synology" in m._sanitize_error(raw)
+    assert "synology" not in server._sanitize_error(raw)
+
+
+def test_mutation_cookie_removed_leaks_second_pair():
+    m = _mut("    _t = _RE_COOKIE.sub(lambda m: f\"{m.group(1)}=***\", _t)\n", "")
+    raw = "Cookie: CONSENT=YES+cb; SOCS=CAI; sid=abc123"
+    assert "sid=abc123" in m._sanitize_error(raw)
+    assert "sid=abc123" not in server._sanitize_error(raw)
+
+
+def test_mutation_quoted_key_regression_leaks():
+    m = _mut('r"[\\"\']?\\s*[=:]\\s*[\\"\']?[^\\s\\"\',;&)}]+")', 'r"\\s*[=:]\\s*[\\"\']?[^\\s\\"\',;&)}]+")')
+    raw = "{'token':'" + _FAKE_TOKEN + "'}"
+    assert _FAKE_TOKEN in m._sanitize_error(raw)
+    assert _FAKE_TOKEN not in server._sanitize_error(raw)
+
+
+def test_mutation_relative_url_removed_leaks():
+    m = _mut("    _t = _RE_REL_URL.sub(\"<path>\", _t)      # 須在 _RE_UNIX_PATH 之前:否則多段路徑先被吃掉、query 殘留\n", "")
+    assert "dataset=X" in m._sanitize_error("GET /proxy?dataset=X failed")
+    assert "dataset=X" not in server._sanitize_error("GET /proxy?dataset=X failed")
+
+
+def test_mutation_ip_email_removed_leaks():
+    m = _mut("    _t = _RE_IPV4_PORT.sub(\"<ip>\", _t)\n", "")
+    assert "8.8.8.8:443" in m._sanitize_error("x 8.8.8.8:443 y")
+    m2 = _mut("    _t = _RE_EMAIL.sub(\"<email>\", _t)\n", "")
+    assert "bob@corp.example.com" in m2._sanitize_error("a bob@corp.example.com b")
+
+
 # ── 突變：關鍵防線被拿掉就必須有測試紅 ───────────────────────────
 def _exec_mutant(text: str):
     import sys
@@ -361,10 +470,15 @@ def _exec_mutant(text: str):
     mod = types.ModuleType("_mcp_mut")
     mod.__file__ = server.__file__
     sys.modules["_mcp_mut"] = mod
+    _inject = not fastmcp_installed()          # CI:突變體原始碼 `from fastmcp import FastMCP` 需替身
+    if _inject:
+        sys.modules["fastmcp"] = fake_fastmcp_module()
     try:
         exec(compile(text, "_mcp_mut", "exec"), mod.__dict__)  # noqa: S102
     finally:
         sys.modules.pop("_mcp_mut", None)
+        if _inject:
+            sys.modules.pop("fastmcp", None)
     return mod
 
 

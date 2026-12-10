@@ -30,6 +30,7 @@ import math
 import re
 import sys
 from pathlib import Path
+from urllib.parse import unquote as _unquote
 
 # orchestrator:確保可從專案根 import src.*（同 scripts/update_forward_test_freeze.py:27）
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -50,13 +51,27 @@ def _now_utc_iso() -> str:
 _ERR_MAX_LEN = 200
 _TOP_N_MIN, _TOP_N_MAX = 1, 300
 _RE_URL = re.compile(r"https?://[^\s\"'<>)\]]+", re.IGNORECASE)
+_RE_PCT = re.compile(r"%[0-9A-Fa-f]{2}")
 _RE_JWT = re.compile(r"eyJ[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}(?:\.[A-Za-z0-9_\-]*)?")
 _RE_BEARER = re.compile(r"(?i)\b(bearer|basic)\s+[A-Za-z0-9._~+/\-=]{6,}")
+# Cookie／Set-Cookie:整個值(含多組 a=b; c=d)遮到引號／括號／行尾;鍵可帶引號(dict／JSON repr)
+_RE_COOKIE = re.compile(r"(?i)\b(set-cookie|cookie)\b[\"']?\s*[:=]\s*[\"']?[^\r\n\"'}]*")
+# 金鑰型 kv:鍵與分隔符之間允許引號(`{'token':'x'}`、`"api_key": "x"`)
 _RE_KV_SECRET = re.compile(
     r"(?i)\b([\w\-]*(?:token|api[_\-]?key|apikey|secret|passw(?:or)?d|authorization|auth|cookie|sig(?:nature)?)[\w\-]*)"
-    r"\s*[=:]\s*[\"']?[^\s\"',;&)]+")
+    r"[\"']?\s*[=:]\s*[\"']?[^\s\"',;&)}]+")
+# requests／urllib3 ConnectionError 形態:host='…'、port=…(NAS 中繼站主機與埠不外露)
+_RE_HOSTPORT = re.compile(r"(?i)\b(host(?:name)?|port|server|proxy)\b\s*=\s*[\"']?[^\s\"',)\]}]+[\"']?")
+_RE_IPV4_PORT = re.compile(r"\b\d{1,3}(?:\.\d{1,3}){3}:\d{1,5}\b")
+_RE_IPV4_PRIVATE = re.compile(
+    r"\b(?:10\.\d{1,3}\.\d{1,3}\.\d{1,3}|127\.\d{1,3}\.\d{1,3}\.\d{1,3}"
+    r"|192\.168\.\d{1,3}\.\d{1,3}|169\.254\.\d{1,3}\.\d{1,3}"
+    r"|172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})\b")
+_RE_EMAIL = re.compile(r"[\w.+\-]+@[\w\-]+(?:\.[\w\-]+)+")
 _RE_WIN_PATH = re.compile(r"[A-Za-z]:\\[^\s\"'<>|]+")
 _RE_UNIX_PATH = re.compile(r"(?<![\w:/.\-])(?:~|\.{1,2})?(?:/[\w.@+\-]+){2,}/?")
+# 相對 URL(`/proxy?url=…`):以 / 開頭且帶 ? 者整段收斂(query 常夾內層 URL 與 token)
+_RE_REL_URL = re.compile(r"(?<![\w:/.\-])/[^\s'\")\]]*\?[^\s'\")\]]*")
 _RE_LONG_SECRET = re.compile(r"\b(?=[A-Za-z0-9_\-]*\d)(?=[A-Za-z0-9_\-]*[A-Za-z])[A-Za-z0-9_\-]{24,}\b")
 _RE_HEX_SECRET = re.compile(r"\b[A-Fa-f0-9]{24,}\b")
 
@@ -78,11 +93,22 @@ def _sanitize_error(msg) -> str:
         _t = str(msg)
     except Exception:  # noqa: BLE001 — 連 str() 都炸 → 固定占位
         return "<unprintable error>"
+    # 百分比編碼先解(最多兩層):`url=https%3A%2F%2F…%3Ftoken%3Dx` 解開後才比對得到 URL／kv 規則
+    for _ in range(2):
+        if not _RE_PCT.search(_t):
+            break
+        _t = _unquote(_t)
     _t = _RE_URL.sub(_url_to_host, _t)
     _t = _RE_JWT.sub("***", _t)
     _t = _RE_BEARER.sub(lambda m: f"{m.group(1)} ***", _t)
+    _t = _RE_COOKIE.sub(lambda m: f"{m.group(1)}=***", _t)
     _t = _RE_KV_SECRET.sub(lambda m: f"{m.group(1)}=***", _t)
+    _t = _RE_HOSTPORT.sub(lambda m: f"{m.group(1)}=<redacted>", _t)
+    _t = _RE_IPV4_PORT.sub("<ip>", _t)
+    _t = _RE_IPV4_PRIVATE.sub("<ip>", _t)
+    _t = _RE_EMAIL.sub("<email>", _t)
     _t = _RE_WIN_PATH.sub("<path>", _t)
+    _t = _RE_REL_URL.sub("<path>", _t)      # 須在 _RE_UNIX_PATH 之前:否則多段路徑先被吃掉、query 殘留
     _t = _RE_UNIX_PATH.sub("<path>", _t)
     _t = _RE_HEX_SECRET.sub("***", _t)
     _t = _RE_LONG_SECRET.sub("***", _t)

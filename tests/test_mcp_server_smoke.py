@@ -18,16 +18,17 @@ import pandas as pd
 import pytest
 
 # fastmcp 屬 MCP server 專用依賴(requirements-mcp.txt),**不在** requirements.txt。
-# CI fast lane 只裝 requirements.txt → 此處整檔 graceful skip(對齊 test_position_ceiling
-# 對 AppTest 缺席的處理);本機裝了 requirements-mcp.txt 才真跑。
-pytest.importorskip("fastmcp")
+# CI fast lane 只裝 requirements.txt → 以最小 FastMCP 替身載入(tests/_mcp_server_loader),
+# 使整檔在 CI 真的執行;僅「工具確實註冊進 FastMCP」一項需真 fastmcp,於該測試內 skip。
+from tests._mcp_server_loader import load_server
+
+server = load_server()
 
 
 # ── 1. 結構:模組 + 3 工具註冊 ───────────────────────────────────
 def test_server_module_and_tools_registered():
+    pytest.importorskip("fastmcp")      # 僅此項需真 fastmcp(註冊行為);其餘測試以替身在 CI 實跑
     from fastmcp import FastMCP
-
-    from mcp_server import server
     assert isinstance(server.mcp, FastMCP)
     for _name in ("screen_stocks", "forward_test_reconcile", "stock_health"):
         # fastmcp 3.x:get_tool(name) 為 coroutine,回 FunctionTool
@@ -40,7 +41,6 @@ def test_server_module_and_tools_registered():
 
 # ── 2. JSON 序列化:NaN→None、numpy→py ──────────────────────────
 def test_df_to_records_nan_and_numpy():
-    from mcp_server import server
     _df = pd.DataFrame({
         "代碼": ["2330", "2317"],
         "綜合分": [95.0, np.nan],          # NaN 必須 → None(不可變 0)
@@ -55,7 +55,6 @@ def test_df_to_records_nan_and_numpy():
 # ── 3. fail-loud:選股回空 → ok=False,不編造 ───────────────────
 def test_screen_stocks_fail_loud_when_empty(monkeypatch):
     import src.services.fundamental_screener_service as fss
-    from mcp_server import server
 
     monkeypatch.setattr(server, "_build_pe_name_maps", lambda: ({}, {}))  # 斷網路
     monkeypatch.setattr(fss, "get_ranked_picks",
@@ -70,7 +69,6 @@ def test_screen_stocks_fail_loud_when_empty(monkeypatch):
 # ── 4. 正常路徑:有資料 → 記錄正確、缺料欄為 None ────────────────
 def test_screen_stocks_returns_records(monkeypatch):
     import src.services.fundamental_screener_service as fss
-    from mcp_server import server
 
     monkeypatch.setattr(server, "_build_pe_name_maps",
                         lambda: ({}, {"2330": "台積電"}))
@@ -93,7 +91,6 @@ def test_screen_stocks_returns_records(monkeypatch):
 # ── 4b. 非法 factor → fail-loud(MCP-CONTRACT-ASOF M4:不再靜默 fallback)；留空仍=全 5 因子 ──
 def test_screen_stocks_invalid_factor_fail_loud(monkeypatch):
     import src.services.fundamental_screener_service as fss
-    from mcp_server import server
 
     _seen = {}
 
@@ -113,7 +110,6 @@ def test_screen_stocks_invalid_factor_fail_loud(monkeypatch):
 # ── 5. forward_test_reconcile:有對帳資料 → numpy 經 _json_safe ──
 def test_forward_test_reconcile_shape(monkeypatch):
     import src.services.forward_test_service as fts
-    from mcp_server import server
 
     _df = pd.DataFrame({"cohort": ["2026-06-01"],
                         "pick_return_pct": [np.float64(4.2)],
@@ -130,7 +126,6 @@ def test_forward_test_reconcile_shape(monkeypatch):
 # ── 5b. forward_test_reconcile:無凍結 → ok=True + note,不偽造績效 ──
 def test_forward_test_reconcile_empty(monkeypatch):
     import src.services.forward_test_service as fts
-    from mcp_server import server
 
     monkeypatch.setattr(fts, "reconcile_all",
                         lambda: (pd.DataFrame(), {"n_cohorts": 0, "note": "尚無凍結選股紀錄"}))
@@ -142,7 +137,6 @@ def test_forward_test_reconcile_empty(monkeypatch):
 
 # ── 6. stock_health:空 id → ok=False ────────────────────────────
 def test_stock_health_empty_id():
-    from mcp_server import server
     out = server._stock_health_impl("")
     assert out["ok"] is False
 
@@ -150,7 +144,6 @@ def test_stock_health_empty_id():
 # ── 6b. stock_health:財報 error → ok=False,不編造評級(§1)──────
 def test_stock_health_fail_loud_on_error_findata(monkeypatch):
     import src.data.core.financial_statements_fetcher as ffs
-    from mcp_server import server
 
     monkeypatch.setattr(ffs, "fetch_financial_statements",
                         lambda sid, token="", *, failed=None: {"error": "FinMind quota 用罄"})
@@ -164,7 +157,6 @@ def test_stock_health_fail_loud_on_error_findata(monkeypatch):
 def test_stock_health_happy(monkeypatch):
     import src.data.core.financial_statements_fetcher as ffs
     import src.services.financial_health_engine as fhe
-    from mcp_server import server
 
     monkeypatch.setattr(ffs, "fetch_financial_statements",
                         lambda sid, token="", *, failed=None: {"revenue": 100})   # 非 error
