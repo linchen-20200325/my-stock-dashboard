@@ -28,6 +28,7 @@ from shared.tpex_schema import (  # 批 Z41 TPEx 官方新網站 JSON 結構契�
     check_tpex_envelope, parse_tpex_int, tpex_query_date, tpex_redirected_to_error, tpex_roc_date)
 from shared.ttls import TTL_15MIN  # noqa: F401  (部分 fetcher inline 引用)
 from src.data.proxy import fetch_url as _fetch_url_dl
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 # B8-b:進程級快取隨 _get_t86_day 一併搬入(原 data_loader.py:175/179,僅此函式使用)。
 _T86_DAY_CACHE: dict = {}  # {日期字串: {股票代碼: {外資,投信,自營商}}} 進程級快取，多股共用
@@ -449,11 +450,59 @@ def _fetch_tpex_inst_fallback(stock_id: str, df: pd.DataFrame, *,
     return df
 
 
+def _buysell_missing_dates(df_raw: pd.DataFrame):
+    """補 0 之前：{原始法人名: [buy 或 sell 為缺值的日期 YYYY-MM-DD]}；記錄失敗 → None（≠ 無缺值）。只記錄、不改值。"""
+    try:
+        _na = (pd.to_numeric(df_raw['buy'], errors='coerce').isna()
+               | pd.to_numeric(df_raw['sell'], errors='coerce').isna())
+        _d = pd.to_datetime(df_raw['date']).dt.strftime('%Y-%m-%d')
+        out: dict = {}
+        for _n, _g in _d[_na].groupby(df_raw.loc[_na, 'name'].astype(str)):
+            out[str(_n)] = sorted(set(_g))
+        return out
+    except Exception as _e:  # noqa: BLE001 — 記錄失敗不影響數值（以 None 表達「未知」）
+        print(f'[INST-IMPUTED] buy/sell 缺值遮罩記錄失敗（不影響數值）: {type(_e).__name__}: {scrub_secrets(str(_e))}')
+        return None
+
+
+def _attach_buysell_imputed(pv: pd.DataFrame, imp_by_raw, rn: dict) -> None:
+    """把原始法人名的缺值日期映射到最終欄（外資／投信／自營商），主力合計＝三類任一補過即記；寫 `pv.attrs`。
+
+    契約（消費端必讀）：`imputed_cells=None`＝記錄失敗；`{}`＝涵蓋欄內確認無 buy/sell 缺值；`imputed_cells_cols`＝涵蓋欄。
+    被 drop 的外資自營商欄不入旗標。只寫 attrs，不新增欄位、不改任何數值。
+    """
+    if imp_by_raw is None:
+        pv.attrs['imputed_cells'] = None
+        return
+    try:
+        cells: dict = {}
+        for _raw, _dates in imp_by_raw.items():
+            _col = rn.get(_raw)
+            if _col is None or _col not in pv.columns:
+                continue
+            cells.setdefault(_col, set()).update(_dates)
+        _main = set().union(*[cells.get(c, set()) for c in ('外資', '投信', '自營商')]) if cells else set()
+        if _main and '主力合計' in pv.columns:
+            cells['主力合計'] = set(_main)
+        _out = {c: sorted(v) for c, v in sorted(cells.items())}
+        _cols = sorted(c for c in ('外資', '投信', '自營商', '主力合計') if c in pv.columns)
+        pv.attrs['imputed_cells'] = _out
+        pv.attrs['imputed_cells_cols'] = _cols
+    except Exception as _e:  # noqa: BLE001 — 記錄失敗 → None（≠ 無缺值），不吞成 {}、不改任何數值
+        print(f'[INST-IMPUTED] 缺值遮罩映射失敗（不影響數值）: {type(_e).__name__}: {scrub_secrets(str(_e))}')
+        pv.attrs['imputed_cells'] = None
+        pv.attrs.pop('imputed_cells_cols', None)
+
+
 def _normalize_inst_pivot(df_raw: pd.DataFrame) -> pd.DataFrame:
     """把 FinMind/T86 原始法人 DataFrame 轉成含 外資/投信/自營商/主力合計 欄位的 pivot。
     df_raw 必須有 date / name / buy / sell 欄位，單位為股。"""
     import re as _re_ni
     df_raw = df_raw.copy()
+    # 資料契約整頓（#1199 c7588144851 第 2 步；AI2 裁批 C）：下方 buy／sell 缺值補 0 為既有取捨（數值**不動**）；
+    #   這裡只在補 0 之前記錄「哪個法人、哪一天的 buy 或 sell 原為缺值」→ 回傳 pv.attrs['imputed_cells']
+    #   （形狀比照 DH-INST-FILL0：{欄: [YYYY-MM-DD]}；無 → {}；記錄失敗 → None，⛔ 不可當成「無缺值」）。
+    _imp_by_raw = _buysell_missing_dates(df_raw)
     # v18.241 D1 (CLAUDE.md §1 Fail Loud) 刻意取捨註記：
     # fillna(0) before subtract = 「缺值 buy / sell 視為 0 股」，與 FinMind T86 在無交易日的語意一致
     # (T86 不含週末/休市日，剩餘缺值多為個別法人未提交)。直接 raise 會中斷整 pivot，
@@ -519,4 +568,5 @@ def _normalize_inst_pivot(df_raw: pd.DataFrame) -> pd.DataFrame:
             _n_na = int(pv['主力合計'].isna().sum())
             if _n_na:
                 print(f'[INST-RENAME] 主力合計缺值 {_n_na} 日（外資／投信／自營商任一類當日缺值）')
+    _attach_buysell_imputed(pv, _imp_by_raw, rn)
     return pv
