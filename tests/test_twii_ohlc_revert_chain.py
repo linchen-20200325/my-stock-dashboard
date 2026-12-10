@@ -99,6 +99,9 @@ def _rel(file_path) -> str:
 
 def twii_ohlc_revert_for(file_path, code: str) -> str:
     """給模組 `__file__`（或 repo 相對路徑）與原始碼，換回 PR-1 之前的寫法（無 pair 則原樣；只套一次）。"""
+    # 📌 A-6（有意識的接鏈，⛔ 不是漏改）：取數層例外輸出 scrub 的最新一批先換回；⛔ 不動本表還原組與基底 sha。
+    from tests.test_a6_revert_chain import a6_revert_for
+    code = a6_revert_for(file_path, code)
     rel = _rel(file_path)
     # 📌 #1208（2026-11-17；有意識的接鏈，⛔ 不是漏改）：#1208 刪了 `shared/signal_thresholds.py` 的
     #   ETF_MANAGER_TENURE_NEW_DAYS（被 DEC-074 等舊鏈管）⇒ 最新的那一批先換回（`i1208_revert_for` 只套一次；
@@ -134,7 +137,9 @@ def test_twii_ohlc_revert_is_idempotent():
 def test_twii_ohlc_anchors_present_once_in_current_file_and_never_in_base():
     """每個新片段在現行檔恰 1 次；還原後 0 次 —— 防止還原組變成空轉。"""
     for rel, pairs in TWII_OHLC_REVERT_PAIRS.items():
-        cur = (REPO / rel).read_text(encoding="utf-8")
+        # 📌 A-6 接鏈：錨點成立於「A-6 之前」的現檔狀態（A-6 只在例外輸出外包 scrub_secrets；仍須恰 1 次，不放寬）
+        from tests.test_a6_revert_chain import a6_revert_for
+        cur = a6_revert_for(rel, (REPO / rel).read_text(encoding="utf-8"))
         base = twii_ohlc_revert_for(rel, cur)
         for new, _old in pairs:
             assert cur.count(new) == 1 and base.count(new) == 0, (rel, new[:60])

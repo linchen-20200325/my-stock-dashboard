@@ -275,6 +275,9 @@ def _rel(file_path) -> str:
 
 def i1208pr2_revert_for(file_path, code: str) -> str:
     """給模組 `__file__`（或 repo 相對路徑）與原始碼，換回 #1208 PR2 之前的寫法（無 pair 則原樣；只套一次）。"""
+    # 📌 A-6（有意識的接鏈，⛔ 不是漏改）：取數層例外輸出 scrub 的最新一批先換回；⛔ 不動本表還原組與基底 sha。
+    from tests.test_a6_revert_chain import a6_revert_for
+    code = a6_revert_for(file_path, code)
     rel = _rel(file_path)
     # 📌 DH-INTRADAY-BAR（2026-12；有意識的接鏈，⛔ 不是漏改）：台股盤中進行中日 K 棒不入 BIAS240／MA5 ⇒ 最新的那一批先換回
     #   （`intraday_revert_for` 只套一次；⛔ 不動本表與基底 sha）。

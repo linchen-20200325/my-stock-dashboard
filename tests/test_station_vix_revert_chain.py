@@ -22,6 +22,9 @@ STATION_VIX_REVERT_PAIRS = (('    """`fetch_vix()` 的本體（**不吞例外**�
 
 def station_vix_revert_for(file_path, code: str) -> str:
     """換回本批之前的寫法（非本檔或已換回則原樣；只套一次）。"""
+    # 📌 A-6（有意識的接鏈，⛔ 不是漏改）：取數層例外輸出 scrub 的最新一批先換回；⛔ 不動本表還原組與基底 sha。
+    from tests.test_a6_revert_chain import a6_revert_for
+    code = a6_revert_for(file_path, code)
     # 📌 Q11 重複代號（有意識的接鏈，⛔ 不是漏改）：更新的一批先換回；⛔ 不動本節還原組與基底 sha。
     from tests.test_q11_revert_chain import q11_revert_for
     code = q11_revert_for(file_path, code)
