@@ -48,6 +48,25 @@ def test_five_year_actual_is_shown_for_reference_but_never_judges_alone(unproven
         assert r["Status"] == "N/A" and "口徑" in r["Insight"] and "僅供參考" in r["Insight"]
 
 
+_INSIGHT_BASIS = "未評估（現金流期間口徑〔YTD／單季〕尚未證實）"
+_INSIGHT_BASIS_B5 = "未評估（現金流期間口徑〔YTD／單季〕尚未證實；B項5年實際僅供參考，不單獨判定）"
+
+
+def test_insight_strings_are_locked_exactly(unproven):
+    """D1 NIT：口徑未證的 Insight 文案逐字鎖定（無 5 年／有 5 年實際／5 年 error 各一）；
+    預設（旗標 True）仍是原「原始數據直接計算」系列，不得被誤換。"""
+    assert _rule()["Insight"] == _INSIGHT_BASIS
+    assert _rule(b_item_5y={"status": "ok", "ratio": 150.0, "label": "150.0%（5年實際）"})["Insight"] == _INSIGHT_BASIS_B5
+    assert _rule(b_item_5y={"status": "ok", "ratio": 50.0, "label": "50.0%（5年實際）"})["Insight"] == _INSIGHT_BASIS_B5
+    # 真缺 OCF 的文案優先，不被口徑文案覆蓋
+    assert _rule(**{"OCF(千)": 0})["Insight"] == "未評估（現金流量表這一輪沒有回來）"
+
+
+def test_insight_default_flag_unchanged_for_5y_and_single_quarter():
+    assert _rule()["Insight"] == "原始數據直接計算（B項單季估算）"
+    assert _rule(b_item_5y={"status": "ok", "ratio": 150.0, "label": "150.0%（5年實際）"})["Insight"] == "原始數據直接計算（B項5年實際）"
+
+
 def test_cf_gap_keeps_its_own_literal_not_basis_literal(unproven):
     r = _rule(**{"OCF(千)": 0})
     assert r["Cash_Flow_Ratio"] == F.NA_NO_CASHFLOW
