@@ -3,7 +3,7 @@
 版面（Wireframes §2／Freeze §0.1.6／§16.1-M；P2 起依客戶 2026-11-04 (19)／DEC-133）：
 標題 → [今日結論 → 市場目前狀態 → Risk Cap → 是否需要行動 → 下一步 → 主 CTA] → **緊接**「今日主要風險」（L1，⛔ 被插隊）
 → 🇹🇼 台股日 K 主圖／**誠實空槽**＋一行 SPEC →〔Real 日 K 才有：圖外原生 `st.radio`「期間」20／60 日〕→（B-UI2-DELTA-BELOW）今日變化（唯讀、恆不可比較）→ 核心指標卡 → 🤖 OneBrain Outlook（內容不變，只改位置）→ 其餘區塊。
-（Issue #1108 方向 B 起 OneBrain 移到指標卡之後；DEC-133 G-3 的舊順序「OneBrain → Primary → 指標卡」被 DEC-157 有意識取代，見 docs/DECISIONS.md。）
+（R7 §2：OneBrain 是頁底**唯一**的 🤖 槽——查一檔結果卡內不再有第二個「研究解釋」占位，GPT c7579908438 Q20。Issue #1108 方向 B 起 OneBrain 移到指標卡之後；DEC-133 G-3 的舊順序「OneBrain → Primary → 指標卡」被 DEC-157 有意識取代，見 docs/DECISIONS.md。）
 （Active Contract §3.1：📊 整頁不承載完整 evidence 摺疊——P3 起 L2／L3 evidence 區塊不渲染，VM 完整保留。）
 桌機（≥769px）由 CSS 把 狀態／Risk Cap／今日主要風險 排成三 tile（見 shell/css.py）；手機堆疊。
 

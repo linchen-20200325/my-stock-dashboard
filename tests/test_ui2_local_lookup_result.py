@@ -324,7 +324,7 @@ def test_html_contains_required_text_and_structure():
     h = H.local_lookup_result_html(vm())
     for s in ("188.55", "資料日 2026-11-20", "抓取時間 2026-11-21T09:30:00+08:00", "來源 合成來源",
               LL.TEXT_SOURCE_USER_DECLARED, LL.TEXT_LIMIT_UNADJUSTED, LL.TEXT_LIMIT_NOT_REALTIME,
-              LL.TEXT_RESEARCH_DISABLED, "資料正常", "MA20", "MA240", "乖離20", "量比5", "支撐", "壓力", "1,234,567"):
+              "資料正常", "MA20", "MA240", "乖離20", "量比5", "支撐", "壓力", "1,234,567"):
         assert s in h, s
     assert "ui2-ll__col--left" in h and "ui2-ll__col--right" in h and "ui2-ll__cols" in h
     assert h.index("ui2-ll__col--left") < h.index("ui2-ll__col--right")
@@ -332,6 +332,7 @@ def test_html_contains_required_text_and_structure():
     assert "data-ll-block=\"ohlcv\"" in left and "data-ll-block=\"source\"" in left
     assert "data-ll-block=\"indicators\"" in right and "data-ll-block=\"notes\"" in right
     assert "\n" not in h
+    assert LL.TEXT_RESEARCH_DISABLED not in h and "🤖" not in h and 'data-ll-field="research"' not in h   # Q20：結果卡不畫 🤖 占位（頁底單一 OneBrain 槽）
 
 
 def test_html_missing_cells_show_missing_text_with_flag():
@@ -343,10 +344,10 @@ def test_html_missing_cells_show_missing_text_with_flag():
 
 
 @pytest.mark.parametrize("quote", [q(loaded=False), q("x"), q(fetch_error="e"), q(close=None)])
-def test_html_non_data_states_only_status_and_research(quote):
+def test_html_non_data_states_only_status(quote):
     h = H.local_lookup_result_html(vm(quote))
     assert "ui2-ll__cols" not in h and "data-ll-key" not in h and 'data-ll-has-data="0"' in h
-    assert quote.chip_text in h and LL.TEXT_RESEARCH_DISABLED in h
+    assert quote.chip_text in h and LL.TEXT_RESEARCH_DISABLED not in h and "🤖" not in h     # Q20：三態皆無第二個 🤖 槽
     assert LL.TEXT_MISSING not in h or quote.state is V.MISSING     # 「⬜ 資料未備」只可能來自 chip 說明，不是一排缺值格
 
 
