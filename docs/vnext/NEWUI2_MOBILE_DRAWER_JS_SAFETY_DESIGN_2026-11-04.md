@@ -1,5 +1,7 @@
 # New UI2 手機抽屜：JavaScript 安全設計文件（治理採用版）— 2026-11-04
 
+> 歷史規格：已被 DEC-146＋#1055 取代；現行導覽依 R7 §2（dd6fb3f5）。本檔不作現行施工依據。
+
 > **治理採用的施工規格（單組撰寫＋獨立 QA）；正式 JS 未核准；本批不授權施工；非客戶視覺驗收。**
 > ⛔ **此 JS 僅為設計附件，禁止執行、禁止加入正式程式。** 原型只在暫存目錄（研究組 scratchpad，不在 repo）驗證過；**正式核准前，不得進 repo 的任何可執行檔**（`.py`／`.js`／`.html`／workflow）。本檔把它寫在 markdown code block 內只為審查與日後雜湊釘住。
 > 配套：統一施工規格 `NEWUI2_MOBILE_DRAWER_UNIFIED_BUILD_SPEC_2026-11-04.md`；測試與驗收規格 `NEWUI2_MOBILE_DRAWER_TEST_AND_ACCEPTANCE_SPEC_2026-11-04.md`。

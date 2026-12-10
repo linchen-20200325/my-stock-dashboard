@@ -1,5 +1,7 @@
 # New UI2 手機抽屜：測試與驗收規格（治理採用版）— 2026-11-04
 
+> 歷史規格：已被 DEC-146＋#1055 取代；現行導覽依 R7 §2（dd6fb3f5）。本檔不作現行施工依據。
+
 > **治理採用的施工規格（單組撰寫＋獨立 QA）；正式 JS 未核准；本批不授權施工；非客戶視覺驗收。**
 > 配套：統一施工規格 `NEWUI2_MOBILE_DRAWER_UNIFIED_BUILD_SPEC_2026-11-04.md`（行為需求 R-xx、尺寸 §5）；JS 安全設計 `NEWUI2_MOBILE_DRAWER_JS_SAFETY_DESIGN_2026-11-04.md`。
 > **改 workflow、加 pytest marker、改 conftest、改 `measure_viewport.py`、改任何既有測試——全部屬施工，不在本批。** 本檔只是規格。**CI required check 的設定需 user 在 GitHub 操作**，本 repo 的 AI 工作階段無權限讀寫 branch protection（也未能讀到現況內容）。

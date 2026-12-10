@@ -584,12 +584,18 @@ def _no_ai_survival(fd: dict) -> dict:
               "（OCF 讀到 0／欄位不存在）→ 100-100-10 三項一律回「未評估」，"
               "不以 0 頂替（CLAUDE.md §1）")
     cl = fd.get("流動負債(千)", 0) or 0
-    div = fd.get("現金股利(千)", 0) or 0
-    ppe = fd.get("固定資產(千)", 0) or 0
-    lt = fd.get("長期投資(千)", 0) or 0
-    capex = fd.get("資本支出(千)", 0) or 0
+    # DH-FIN-HEALTH-CF S1（Missing≠0，DEC-026）：下列欄位改走 `_read` 三態 —— 「查無」與「真 0」可分。
+    #   • 資本支出／固定資產／存貨前期：**查無**（key 不存在／None／NaN）→ 用到它的那一項「未評估」，⛔ 不當 0 算。
+    #     真 0（上游明確給 0）仍是觀測值，照算。
+    #   • 現金股利／長期投資：repo 既有語意（`health_inspector` 標 `optional=True`、「⚪ 此股無此科目」）承認
+    #     「查無」可能是公司沒有這一行（真 0）→ 本批**不轉未評估**，數值維持與修前逐位相同（查無＝0）。
+    #     是否改判需 GPT／客戶裁示（NV：無 FinMind 原始回應可證查無≈缺漏或真 0）。
+    div, _div_state = _read(fd, "現金股利(千)")
+    ppe, _ppe_state = _read(fd, "固定資產(千)")
+    lt, _lt_state = _read(fd, "長期投資(千)")
+    capex, _capex_state = _read(fd, "資本支出(千)")
     inv = fd.get("存貨(千)", 0) or 0
-    inv_p = fd.get("存貨前期(千)", 0) or 0
+    inv_p, _inv_p_state = _read(fd, "存貨前期(千)")
     a_val = round(ocf / cl * 100, 1) if (cl > 0 and not _cf_gap) else None
     a_st = ("Pass" if a_val and a_val > FH_CASHFLOW_RATIO_MIN_PCT else "Fail") if a_val is not None else "N/A"
     # B項：現金流量允當比率
@@ -610,6 +616,10 @@ def _no_ai_survival(fd: dict) -> dict:
     elif _cf_gap:
         # 單季估算路徑的分子也是 OCF —— 現金流量表沒回來就算不出來。
         b_val, b_display, b_st = None, NA_NO_CASHFLOW, "N/A"
+    elif _capex_state == FIELD_ABSENT or (_inv_p_state == FIELD_ABSENT and inv > 0):
+        # S1：分母含「資本支出」（查無≠0）與「存貨增加＝存貨−存貨前期」（存貨>0 時前期查無＝增加額不可知）。
+        #     查無被當 0 → 分母被低估 → 比率灌大（合成：capex 查無 → 「1500.0%(1Q估)」假 Pass）。
+        b_val, b_display, b_st = None, NA_FIELD_ABSENT, "N/A"
     else:
         _inv_inc = max(inv - inv_p, 0)
         _b_denom = capex + _inv_inc + div
@@ -619,8 +629,9 @@ def _no_ai_survival(fd: dict) -> dict:
             b_val = round(ocf / _b_denom * 100, 1)
             b_display = f"{b_val:.1f}%(1Q估)"
             b_st = "Pass" if b_val >= FH_CASHFLOW_ADEQUACY_MIN_PCT else "Fail"
+    # S1：固定資產查無（≠真 0）→ 分母只剩長投而低估 → 該項「未評估」（沿用既有 `NA_NO_PPE` 字面）。
     c_val = (round((ocf - div) / (ppe + lt) * 100, 1)
-             if ((ppe + lt) > 0 and not _cf_gap) else None)
+             if ((ppe + lt) > 0 and not _cf_gap and _ppe_state != FIELD_ABSENT) else None)
     c_st = ("Pass" if c_val and c_val > FH_CASH_REINVEST_MIN_PCT else "Fail") if c_val is not None else "N/A"
     # ⚠️ **三項全 N/A 不得判 Pass**（2026-09-09 P0-B 的鏡像失效模式）：
     #    原式「N/A 不計入失敗」在「一項都沒算出來」時會退化成
