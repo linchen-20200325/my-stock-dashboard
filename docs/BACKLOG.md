@@ -117,7 +117,7 @@
 | **EPS-GATE-E0-E6** | GATE | 大盤 EPS 預估 Gate E-0~E-6 待客戶裁示、未啟動；僅准唯讀研究，不新增 EPS 來源/公式/runtime，不得宣稱估值或指數預測已可算。DEC-158⑤。 |
 | **G-F1** | GATE | Stage F Gate：G-F1 已裁方案 A(DEC-161)；待客戶：G-F2 headless 持股授權、G-F3 A2 stale 取向、G-F4 Digest v2 B＋M1 schema/compat/PIT、G-F5 production caller 時機(前置 XV-C05、AB4R-WIRE-BUILDER)、G-F6 AUTH/Active Sheet 前置。headless 市場輸入缺口見 DEC-160/161。；G-F1：客戶方向 Gate——是否希望 OneBrain 使用真正可信的市場位階／廣度資訊；若同意僅授權後續來源／PIT／授權可行性研究，不授權 fetcher／cron／Secret／接線；公共資料可否覆蓋四段 Digest 仍 NV。DEC-161 已裁方案 A 不重問。待總管整理成客戶 Decision Gate。 |
 | **BL-L2109** | OPEN | tw_pmi 未登記於 CACHE_DATASET_CADENCE，預設 stale；補登記屬正式碼，需另授權；無授權不動。owner 客戶授權後由總管派工。INFERENCE |
-| **BL-L2118** | OPEN | fetch_margin_balance 實際備援鏈（FinMind→MI_MARGN→HiStock→Goodinfo→Yahoo→鉅亨）與憲法 §2.1 寫的 TWSE→HiStock→Wearn 不一致；以碼為準，文件待對齊。owner 總管。NV 現行憲法是否已更新 |
+| **BL-L2118** | DONE | fetch_margin_balance 實際備援鏈（FinMind→MI_MARGN→HiStock→Goodinfo→Yahoo→鉅亨）與憲法 §2.1 寫的 TWSE→HiStock→Wearn 不一致；以碼為準，文件待對齊。owner 總管。NV 現行憲法是否已更新文件已對齊（以碼為準）；見 DATACONTRACT-MARGIN-CHAIN-ORDER。 |
 | **BL-L2138** | OPEN | Digest 摘要在站內證據被拒用時只寫「規則層未產出可引用依據」，無法區分 stale／fetch_failed（Digest v1 無原因欄）；補欄須 Gate。owner 客戶授權。 |
 | **I1140-AI-FUTURE-ASOF** | OPEN | ai_qa_service／ai_structured_summary 對未來日不標過期；AI 路徑實際出現未來日資料時處理。owner 總管。 |
 | **I1140-MARGIN-UNIT-MIX** | OPEN | 融資歷史內部單位混用僅驗最新點，缺逐列「資料疑義」旗標（v3 §02、DEC-162）；取用歷史序列／趨勢前須補。owner 總管。 |
@@ -170,7 +170,7 @@
 | **RR1206-CARD-6** | OPEN | 資料授權延伸：客戶已回覆方案 B（DEC-238）——TWSE／TPEx 官方 OpenAPI 專案層授權延伸，限條款逐項核實之資料；8 項所需其他資料集（融資、三大法人、個股日價、板塊；含 MOPS）逐項核實與等價資料集有無 NV，歸 DG-LIC 逐資料集矩陣（`DGLIC-PER-DATASET-MATRIX`）。 |
 | **RR1206-PORT-1313** | HOLD | RR1206-PORT-1313：不直接合併 #1313（會令 11672／11755 兩套取數）；取數層由 DEC-231 每日快取取代，移植對帳邏輯、raw_text、VM／文案、UI 第二行，另加 L1 11755 reader；前置＝首跑與 dry-run 證據通過；移植 PR 走 O1＋同 head CI；#1313 維持 HOLD 作參考，刪分支另需授權。owner B1。 |
 | **RR1206-COVERAGE-SPLIT** | OPEN | RR1206-COVERAGE-SPLIT：n_dropped_missing_price 為（股票×日）列計數、只涵蓋最近一次抓取的那天；丟棄＝sector_flow.py L184-192 inner join（無有效收盤價）；推論（上下界）至少 94% 屬 ticker_sector 母體外（權證、ETN 等）、與真缺價混在 coverage（P1）；目前無 consumer 顯示，依 §39 不施工；恢復條件＝出現顯示 coverage 的 consumer，屆時以 industry_map 拆成 in_universe／non_universe 兩計數、健康中心顯示「真缺價」；不改公式／門檻／權重。owner B1，排在 PORT-1313 後。 |
-| **DATACONTRACT-MARGIN-CHAIN-ORDER** | OPEN | DATACONTRACT-MARGIN-CHAIN-ORDER：融資備援鏈 production 權威＝fetch_margin_balance（FinMind→TWSE MI_MARGN→HiStock→Goodinfo→Yahoo→鉅亨，無 as_of／is_stale）；data_config.PRIORITY 為死設定、PROJECT_RULES 40 節鏈不符；刪 PRIORITY 延後；改鏈順序或來源屬 Decision Gate。 |
+| **DATACONTRACT-MARGIN-CHAIN-ORDER** | OPEN | DATACONTRACT-MARGIN-CHAIN-ORDER：融資備援鏈 production 權威＝fetch_margin_balance（FinMind→TWSE MI_MARGN→HiStock→Goodinfo→Yahoo→鉅亨，無 as_of／is_stale）；data_config.PRIORITY 為死設定、PROJECT_RULES 40 節鏈不符；刪 PRIORITY 延後；改鏈順序或來源屬 Decision Gate。文件已對齊，刪 PRIORITY 延後，改鏈屬 Gate。 |
 | **R2-FOURAXIS-AXIS4-FULL** | OPEN | R2-FOURAXIS-AXIS4-FULL（P2 Deferred）：四軸④現有段落使用狀態診斷（`used=True` 且 `withheld_reason=None`；**非**正式分析完整度）；正式必要證據母集、應讀／已讀／未讀／拒收、批次、反證、版本期限及正式 producer 尚待核，正式第四軸維持無法判定；恢復條件＝資料層能依原 Gate 提供獨立應分析合格證據母集及實際分析證據。依據：GPT #1199 c7519011302。 |
 | **RIGHTS-TWSTHR-CHIP** | OPEN | RIGHTS-TWSTHR-CHIP（P1）：集保／籌碼集中度現爬第三方 norway.twsthr.info，權利未登錄、站台條款 NV；官方 OGDL 11452 不涵蓋；續用需權利證據或換官方來源（換來源 Gate）；owner GPT。 |
 | **RIGHTS-PUSH-GOODINFO** | OPEN | RIGHTS-PUSH：goodinfo.tw（ETF 淨值／融資／財報備援）——無條款原文，舊 UI／VW 可達，UI2 無；逐列走權利 Gate，續用需權利證據或改官方來源（換來源 Gate）；owner GPT；missing≠0、proxy≠real。 |
@@ -251,11 +251,11 @@
 | **DH-RISKCAP-OLDFILE-NONRVRC** | OPEN | DH-RISKCAP-OLDFILE-NONRVRC（B1 判定）：只有 rvrc=False 時（舊 UI／ai_qa_service:252）才會取舊檔 macro_state.json 的 exposure_limit_pct 上限，這是 DEC-075 刻意留的邊界；UI2 走 rvrc 路徑，exposure 由 risk_cap_state.json 覆蓋且不進 snapshot（real_canonical.py:34/166），所以 UI2 不受影響；「warroom 存在時舊檔損毀，新 UI 看不到」是 AUD-C21 B1 的設計；若要把非 rvrc 改成 None，屬 Risk Cap 數值語意與 DEC-019，需客戶 Gate。附註：UI2 在沒有 warroom 且舊檔損毀時會顯示「市場位階讀取失敗」，屬 AUD-C22，另案處理。 |
 | **ILA-AUDIT** | OPEN | ILA-AUDIT：獨立階段「資料正確前提下投資規則本身是否仍合理」稽核（位階／指標危險度／Risk Cap／選股／停損停利等）；不得與資料錯誤混談，發現須走 Decision Gate。 |
 | **DH-FUT-FROZEN-MISMATCH** | OPEN | DH-FUT-FROZEN-MISMATCH：外資期貨凍結值——calc_traffic_light 降 None，但 Risk Cap 抽取端與五桶 fut_net 燈無凍結檢查，凍結值仍進 Risk Cap 紅線三且同輪可取不同列；Risk Cap 側併 C2b、燈號側併 C1′。 |
-| **DH-C2A2-PAYLOAD-SURROGATE** | OPEN | DH-C2A2-PAYLOAD-SURROGATE：Risk Cap 寫檔前 payload 預檢 json.dumps 未 .encode(utf-8)，含 lone surrogate 時寫檔失敗並留 .tmp 孤兒；修正會改變寫檔語意，須另案決定。 |
+| **DH-C2A2-PAYLOAD-SURROGATE** | DONE | DH-C2A2-PAYLOAD-SURROGATE：Risk Cap 寫檔前 payload 預檢 json.dumps 未 .encode(utf-8)，含 lone surrogate 時寫檔失敗並留 .tmp 孤兒；修正會改變寫檔語意，須另案決定。已合併 #1602（main 977092b3）：預檢改 encode 只提前失敗時點；.tmp 孤兒部分已由 #1595 解。NIT：「寫入入口閉包必碰寫入」斷言沒有獨立負控；analysis_summary／timestamp 不在預檢範圍內（既有）。 |
 | **DEC092-STRATEGY-CLASS-WRITE-GOVERNANCE** | GATE | DEC092-STRATEGY-CLASS-WRITE-GOVERNANCE：策略分類 Sheet 寫入面（HI-5）須符合 writer／WIF 治理並走 HI-5 Gate，不得放寬其他 Sheet 寫入權限；DEC-092 不等於寫入授權。 |
 | **DEC092-RISK-CAP-FORMAL-APPROVAL** | GATE | DEC092-RISK-CAP-FORMAL-APPROVAL：Risk Cap 正式核准前「建議總持股水位」須誠實顯示「尚未核准／無法判定」，沿用 RC-VISIBILITY／C2b 狀態；PRODUCTION_WRITE_APPROVED=False 不變。 |
 | **AB4R-HI5-NOTICE** | GATE | AB4R-HI5-NOTICE：AB-4w 送 HI-5 Gate 時須先以商業語言告知客戶 Sheet 會多一張 strategy_class 分頁、寫入端須寫純文字；blocked 待 AB-4w（HI-5 High Gate）。 |
-| **AB4R-SHEET-SAFETY-ENTRIES** | OPEN | AB4R-SHEET-SAFETY-ENTRIES：新增讀取入口 read_worksheet_values 未列入 test_sheet_safety_guards 的 _READ_ENTRIES；補入守衛（Sheet 安全）。 |
+| **AB4R-SHEET-SAFETY-ENTRIES** | DONE | AB4R-SHEET-SAFETY-ENTRIES：新增讀取入口 read_worksheet_values 未列入 test_sheet_safety_guards 的 _READ_ENTRIES；補入守衛（Sheet 安全）。已合併 #1602（main 977092b3）。NIT：「寫入入口閉包必碰寫入」斷言沒有獨立負控；analysis_summary／timestamp 不在預檢範圍內（既有）。 |
 | **NEWUI-HIGH-HI1-6** | GATE | NEWUI-HIGH-HI1-6：HI-1~HI-6（行動語彙、逐檔加碼金、三維出場與買賣語意、再平衡與葡萄串、寫入類與 Sheet CRUD、推播入口）須分批另走 High Gate，原 HOLD 維持。 |
 | **ME-P2** | GATE | ME-P2：👤 我的 P2（建立／rename／刪 Sheet、組合與觀察清單與持股列 CRUD）未授權，屬寫入面 High，須 DEC-083 後另行指派並走 HI-5。 |
 | **SHEET-LOGOUT-SECRETS-DEFAULT** | OPEN | SHEET 綁定殘留：登出後 secrets 預設 Sheet 仍生效是否違 Q5「登出全清」（待客戶判斷）、兩通道不一致、Drive 清單殘留、短字當 Sheet ID、舊網址 ?sheet= 還原、側欄壞連結殘留。 |
@@ -1390,6 +1390,7 @@
 | PR #1599 | DEC-226 補客戶逐字句 c7209828557、DEC-007 補客戶逐字句 c7439171240（瘦身前保全）；main cda34bfc。 |
 | PR #1600 | 現行規範出處留言有效內容整合（L864／L917／L918／§36.13／L923／L1005）；main 74b1901a。 |
 | PR #1601 | BACKLOG PR-B（SLIM 第五／六輪、AUD-C26／C27 NV、索引 #1597／#1598、KEEP 三則落點）；main 61a33c54。 |
+| PR #1602 | test+fix：AB4R-SHEET-SAFETY-ENTRIES 補入口守衛／DH-C2A2-PAYLOAD-SURROGATE 預檢 encode（失敗時點）；main 977092b3。 |
 
 ### 舊 ID → 現行承接（DECISIONS 實引）
 
