@@ -24,8 +24,10 @@ import L3 service + L1 fetcher(§8.2 orchestrator 慣例:app.py / update_forward
 """
 from __future__ import annotations
 
+import calendar as _cal
 import datetime as _dt
 import math
+import re
 import sys
 from pathlib import Path
 
@@ -42,6 +44,109 @@ mcp = FastMCP("台股資料台(my-stock-dashboard)")
 def _now_utc_iso() -> str:
     """抓取當下 UTC ISO 字串(provenance:回傳資料的 fetched_at)。"""
     return _dt.datetime.now(_UTC).isoformat(timespec="seconds")
+
+
+# ── 對外介面契約輔助(MCP-CONTRACT-ASOF;純加性,不動評分／篩選數值)────────────
+_ERR_MAX_LEN = 200
+_TOP_N_MIN, _TOP_N_MAX = 1, 300
+_RE_URL = re.compile(r"https?://[^\s\"'<>)\]]+", re.IGNORECASE)
+_RE_JWT = re.compile(r"eyJ[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}(?:\.[A-Za-z0-9_\-]*)?")
+_RE_BEARER = re.compile(r"(?i)\b(bearer|basic)\s+[A-Za-z0-9._~+/\-=]{6,}")
+_RE_KV_SECRET = re.compile(
+    r"(?i)\b([\w\-]*(?:token|api[_\-]?key|apikey|secret|passw(?:or)?d|authorization|auth|cookie|sig(?:nature)?)[\w\-]*)"
+    r"\s*[=:]\s*[\"']?[^\s\"',;&)]+")
+_RE_WIN_PATH = re.compile(r"[A-Za-z]:\\[^\s\"'<>|]+")
+_RE_UNIX_PATH = re.compile(r"(?<![\w:/.\-])(?:~|\.{1,2})?(?:/[\w.@+\-]+){2,}/?")
+_RE_LONG_SECRET = re.compile(r"\b(?=[A-Za-z0-9_\-]*\d)(?=[A-Za-z0-9_\-]*[A-Za-z])[A-Za-z0-9_\-]{24,}\b")
+_RE_HEX_SECRET = re.compile(r"\b[A-Fa-f0-9]{24,}\b")
+
+
+def _url_to_host(m) -> str:
+    """URL → 只留 scheme://host(去 path／query／fragment／userinfo;query 常夾 token)。"""
+    _u = m.group(0)
+    _mm = re.match(r"(https?://)(?:[^/@\s]*@)?([^/?#:\s]+)", _u, re.IGNORECASE)
+    return f"{_mm.group(1)}{_mm.group(2)}/…" if _mm else "<url>"
+
+
+def _sanitize_error(msg) -> str:
+    """對外錯誤字串去敏＋截斷:URL 只留主機、token／金鑰樣式與長亂碼遮蔽、檔案路徑改 <path>。
+
+    例外訊息(FinMind／yfinance／requests)常夾完整 URL(query 帶 token)、本機路徑；MCP
+    輸出會被下游 LLM／client 看見 → 不外露(§ 資安;只去敏顯示,不改 server 端 stderr log)。
+    """
+    try:
+        _t = str(msg)
+    except Exception:  # noqa: BLE001 — 連 str() 都炸 → 固定占位
+        return "<unprintable error>"
+    _t = _RE_URL.sub(_url_to_host, _t)
+    _t = _RE_JWT.sub("***", _t)
+    _t = _RE_BEARER.sub(lambda m: f"{m.group(1)} ***", _t)
+    _t = _RE_KV_SECRET.sub(lambda m: f"{m.group(1)}=***", _t)
+    _t = _RE_WIN_PATH.sub("<path>", _t)
+    _t = _RE_UNIX_PATH.sub("<path>", _t)
+    _t = _RE_HEX_SECRET.sub("***", _t)
+    _t = _RE_LONG_SECRET.sub("***", _t)
+    _t = " ".join(_t.split())          # 換行／多空白收斂(traceback 殘片不外露多行)
+    if len(_t) > _ERR_MAX_LEN:
+        _t = _t[:_ERR_MAX_LEN] + "…"
+    return _t
+
+
+def _safe_exc(e: BaseException) -> str:
+    """`TypeName: 去敏訊息`(對外 error 欄位唯一出口)。"""
+    return f"{type(e).__name__}: {_sanitize_error(e)}"
+
+
+def _quarter_end_iso(roc_year, season) -> str | None:
+    """(民國年, 季) → 該季季末日 ISO(西元)。型別／範圍不合 → None(不猜)。"""
+    try:
+        from shared.roc_calendar import roc_to_gregorian_year
+        _s = int(season)
+        if isinstance(roc_year, bool) or isinstance(season, bool) or _s not in (1, 2, 3, 4):
+            return None
+        _y = roc_to_gregorian_year(int(roc_year))
+        _m = _s * 3
+        return _dt.date(_y, _m, _cal.monthrange(_y, _m)[1]).isoformat()
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _snapshot_period() -> dict | None:
+    """全市場基本面快照期別(latest.json:roc_year／season／updated_at);讀不到 → None。
+
+    走 L1 `load_fundamentals_snapshot`(同選股主路徑、已快取,不額外抓取)。
+    """
+    try:
+        from src.data.stock.fundamentals_snapshot_loader import (
+            load_fundamentals_snapshot,
+        )
+        _meta = load_fundamentals_snapshot()[2]
+        _ry, _se = int(_meta["roc_year"]), int(_meta["season"])
+        return {"roc_year": _ry, "season": _se, "label": f"{_ry}Q{_se}",
+                "quarter_end": _quarter_end_iso(_ry, _se),
+                "updated_at": (str(_meta.get("updated_at")) if _meta.get("updated_at") else None)}
+    except Exception as _e:  # noqa: BLE001 — 期別讀不到只影響揭露欄,不擋選股
+        print(f"[mcp_server] 快照期別讀取失敗:{type(_e).__name__}", file=sys.stderr)
+        return None
+
+
+def _coerce_top_n(top_n) -> int | None:
+    """top_n → int;bool／NaN／inf／非數值 → None(呼叫端 fail-loud,不靜默改值)。"""
+    if isinstance(top_n, bool):
+        return None
+    try:
+        _f = float(top_n)
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(_f):
+        return None
+    return int(_f)
+
+
+_BEAR_FILTER_NOTE = (
+    "本工具(與每月凍結／推播 cron 同源)不傳總經 regime → **不套用空頭濾網**;"
+    "網頁選股網在總經為 bear／caution 時會剔除「未贏過大盤」者,故該情境下名單可能與網頁不同。"
+)
 
 
 def _build_pe_name_maps() -> tuple[dict, dict]:
@@ -80,38 +185,68 @@ def _df_to_records(df) -> list[dict]:
     return [_json_safe(_r) for _r in df.to_dict(orient="records")]
 
 
-def _screen_stocks_impl(factors, top_n: int) -> dict:
+def _screen_stocks_impl(factors, top_n) -> dict:
     """screen_stocks 的實作本體(與 MCP 註冊分離 → 可獨立單元測試,不受 decorator 包裝影響)。"""
     from src.services.fundamental_screener_service import (
         SCREEN_ANGLE_LABELS,
         get_ranked_picks,
     )
     _all = list(SCREEN_ANGLE_LABELS.values())   # ['pe_low','eps_high','shortage','rs_leader','trend']
-    # 過濾非法 factor;全空 → 用全 5 因子(同畫面 / cron 預設)
-    _factors = [f for f in (factors or _all) if f in _all] or _all
     _as_of = _now_utc_iso()
+    _prov = {"as_of": _as_of, "fetched_at": _as_of}
+    # M4 fail-loud:factors 必須是 list／tuple／set 且元素皆合法;留空(None／空)=全 5 因子(同畫面預設)。
+    # 原「過濾非法 factor、全空 fallback 全 5」會讓拼錯字的呼叫端靜默拿到另一組因子的排名。
+    if factors is None or (isinstance(factors, (list, tuple, set, frozenset)) and not factors):
+        _factors = list(_all)
+    elif isinstance(factors, (list, tuple, set, frozenset)):
+        _bad = [f for f in factors if not isinstance(f, str) or f not in _all]
+        if _bad:
+            return {**_prov, "ok": False, "factors": [],
+                    "error": "含非法 factor:" + "、".join(_sanitize_error(repr(b)) for b in _bad[:5]),
+                    "valid_factors": _all, "picks": [], "count": 0}
+        _factors = [f for f in _all if f in set(factors)]   # 去重並固定順序(同 _all)
+    else:
+        return {**_prov, "ok": False, "factors": [],
+                "error": "factors 必須是字串清單(或留空=全 5 因子)",
+                "valid_factors": _all, "picks": [], "count": 0}
+    # M4:top_n 夾 [1, 300] 並於回傳揭露(不靜默改值)
+    _req = _coerce_top_n(top_n)
+    if _req is None:
+        return {**_prov, "ok": False, "factors": _factors,
+                "error": "top_n 必須是有限整數",
+                "top_n_applied_range": [_TOP_N_MIN, _TOP_N_MAX], "picks": [], "count": 0}
+    _top = min(max(_req, _TOP_N_MIN), _TOP_N_MAX)
+    _disc = {"top_n_requested": _req, "top_n_applied": _top, "top_n_clamped": _top != _req,
+             "bear_filter_applied": False, "bear_filter_note": _BEAR_FILTER_NOTE}
+    _snap = _snapshot_period()
+    _meta = {"snapshot_period": _snap,
+             "data_as_of": (_snap or {}).get("quarter_end"),
+             "period": (_snap or {}).get("label"),
+             "sources": ["fundamentals_snapshot", "yield_pe_fetcher"]}
     try:
         _pe, _nm = _build_pe_name_maps()
         # top_n 給大值(≥300)讓 composite 排名穩定,再於下方 head(top_n);同 cron:83-86
         _cands, _note = get_ranked_picks(
-            _factors, top_n=max(int(top_n), 300),
+            _factors, top_n=max(_top, 300),
             pe_map=_pe, name_map=_nm, auto_fetch=True,
         )
     except Exception as _e:  # noqa: BLE001 — fail-loud:轉結構化錯誤,不崩 server、不吞
         return {
-            "ok": False, "as_of": _as_of, "factors": _factors,
-            "error": f"{type(_e).__name__}: {_e}",
+            **_prov, "ok": False, "factors": _factors, **_disc, **_meta,
+            "error": _safe_exc(_e),
             "source": "fundamental_screener_service.get_ranked_picks",
         }
     if _cands is None or _cands.empty or "代碼" not in _cands.columns:
         return {
-            "ok": False, "as_of": _as_of, "factors": _factors, "count": 0,
+            **_prov, "ok": False, "factors": _factors, "count": 0, **_disc, **_meta,
             "note": _note or "綜合排名為空(季快照未就緒 / 存活池空)。", "picks": [],
         }
-    _picks = _df_to_records(_cands.head(int(top_n)))
+    _picks = _df_to_records(_cands.head(_top))
     return {
-        "ok": True, "as_of": _as_of, "factors": _factors,
-        "count": len(_picks), "note": _note, "picks": _picks,
+        **_prov, "ok": True, "factors": _factors,
+        "count": len(_picks), **_disc, **_meta,
+        "note": (f"{_note}\n\nℹ️ {_BEAR_FILTER_NOTE}" if _note else f"ℹ️ {_BEAR_FILTER_NOTE}"),
+        "picks": _picks,
     }
 
 
@@ -127,12 +262,16 @@ def screen_stocks(factors: list[str] | None = None, top_n: int = 30) -> dict:
                  'pe_low'(低估值/本益比)、'eps_high'(高 EPS)、'shortage'(缺貨動能)、
                  'rs_leader'(抗跌 RS 相對強度)、'trend'(跨季轉強)。
                  留空 = 全 5 因子(同畫面預設)。
-        top_n:   回傳綜合分前 N 名(預設 30)。
+        top_n:   回傳綜合分前 N 名(預設 30);夾在 [1, 300],實際值見回傳 top_n_applied。
+                 非法 factor／非有限整數 top_n → ok=False(不靜默改值)。
 
     Returns:
-        {ok, as_of(UTC 抓取時間), factors, count, note, picks:[{代碼,名稱,綜合分,各因子分}]}。
+        {ok, as_of(=fetched_at,**UTC 抓取時間,不是資料日**), fetched_at, data_as_of(財報快照季末日),
+         period(民國年Qn)、snapshot_period{roc_year,season,updated_at}, sources, factors, count, note,
+         top_n_requested／top_n_applied／top_n_clamped, bear_filter_applied(恆 false:本工具不套空頭濾網),
+         picks:[{代碼,名稱,綜合分,各因子分}]}。
         缺料因子在 picks 內為 null(非 0)。季快照未就緒 / 存活池空 → ok=False + reason,
-        **不編造清單**(§1 fail-loud)。
+        **不編造清單**(§1 fail-loud)。error 欄位已去敏(無 URL query／token／路徑)。
     """
     return _screen_stocks_impl(factors, top_n)
 
@@ -145,16 +284,27 @@ def _forward_test_reconcile_impl() -> dict:
     """forward_test_reconcile 實作本體(與 MCP 註冊分離,便於單元測試)。"""
     from src.services.forward_test_service import reconcile_all
     _as_of = _now_utc_iso()
+    _prov = {"as_of": _as_of, "fetched_at": _as_of}
     try:
         _per_cohort, _overall = reconcile_all()
     except Exception as _e:  # noqa: BLE001 — fail-loud:轉結構化錯誤,不崩 server
-        return {"ok": False, "as_of": _as_of,
-                "error": f"{type(_e).__name__}: {_e}",
+        return {**_prov, "ok": False,
+                "error": _safe_exc(_e),
                 "source": "forward_test_service.reconcile_all"}
     _cohorts = (_df_to_records(_per_cohort)
                 if _per_cohort is not None and not _per_cohort.empty else [])
-    return {"ok": True, "as_of": _as_of,
-            "overall": _json_safe(dict(_overall or {})), "cohorts": _cohorts}
+    _ov = _json_safe(dict(_overall or {}))
+    # M5 status:degraded＝雲端凍結紀錄讀取有問題(只用本地對帳);collecting＝尚無 cohort;ok＝有對帳資料
+    try:
+        from src.services.forward_test_service import sheet_status_is_problem
+        _degraded = bool(sheet_status_is_problem(str(_ov.get("sheet_status", ""))))
+    except Exception:  # noqa: BLE001 — 判不出 → 不宣稱 degraded,也不宣稱 ok 以外的事
+        _degraded = False
+    _status = "degraded" if _degraded else ("collecting" if not _cohorts else "ok")
+    return {**_prov, "ok": True, "status": _status,
+            "data_as_of": None,   # 對帳基準日(現價／0050)L3 未回傳 → 不編造,見 cohorts/overall 內欄位
+            "sources": ["forward_test_service.reconcile_all"],
+            "overall": _ov, "cohorts": _cohorts}
 
 
 @mcp.tool
@@ -165,10 +315,39 @@ def forward_test_reconcile() -> dict:
     逐 cohort(凍結批次)計算實際報酬 vs 0050。這是「這套選股實際贏不贏大盤」的誠實計分。
 
     Returns:
-        {ok, as_of, overall(整體統計/含 note), cohorts:[每個凍結批次的對帳列]}。
-        尚無凍結紀錄 → ok=True、cohorts 空、overall.note 說明「收集中」(§1 不偽造績效)。
+        {ok, as_of(=fetched_at,UTC 抓取時間,不是資料日), fetched_at, status('ok'|'collecting'|'degraded'),
+         data_as_of(null:L3 未回傳對帳基準日,不編造), sources, overall(整體統計/含 note), cohorts:[每個凍結批次的對帳列]}。
+        尚無凍結紀錄 → ok=True、status='collecting'、cohorts 空、overall.note 說明「收集中」(§1 不偽造績效)。
+        status='degraded':雲端凍結紀錄讀不到,只用本地紀錄對帳(見 overall.note)。
     """
     return _forward_test_reconcile_impl()
+
+
+def _periods_behind(period) -> int | None:
+    """財報期別(季末日字串)落後「法定預期最新季」幾期;判不出 → None(不猜、不擋評級)。
+
+    基準日＝台北日期(shared.macro_compute.tw_now;host 為 UTC 時避免 00–08 點差一天)。
+    """
+    if not period:
+        return None
+    try:
+        from shared.macro_compute import tw_now
+        from shared.staleness import quarterly_periods_behind
+        return quarterly_periods_behind(period, today=tw_now().date())
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _expected_period() -> str | None:
+    """預期最新財報期別(民國年Qn;**含上游遲到緩衝**,與 periods_behind 同基準,兩欄必一致);判不出 → None。"""
+    try:
+        from shared.macro_compute import tw_now
+        from shared.roc_calendar import gregorian_to_roc_year
+        from shared.staleness import expected_latest_data_quarter
+        _qe = expected_latest_data_quarter(today=tw_now().date())
+        return f"{gregorian_to_roc_year(_qe.year)}Q{(_qe.month - 1) // 3 + 1}"
+    except Exception:  # noqa: BLE001
+        return None
 
 
 def _stock_health_impl(stock_id) -> dict:
@@ -180,34 +359,44 @@ def _stock_health_impl(stock_id) -> dict:
     )
     _sid = str(stock_id or "").strip()
     _as_of = _now_utc_iso()
+    _prov = {"as_of": _as_of, "fetched_at": _as_of}
     if not _sid:
-        return {"ok": False, "as_of": _as_of, "error": "stock_id 為空"}
+        return {**_prov, "ok": False, "error": "stock_id 為空"}
     _failed_ds: dict = {}   # 40·§1：部分 dataset 沒拿到 FinMind 成功回應時由 fetcher 寫入（不傳＝舊行為，旗標被丟棄）
     try:
         _fin = fetch_financial_statements(_sid, failed=_failed_ds)
     except Exception as _e:  # noqa: BLE001 — fail-loud
-        return {"ok": False, "as_of": _as_of, "stock_id": _sid,
-                "error": f"{type(_e).__name__}: {_e}",
+        return {**_prov, "ok": False, "stock_id": _sid,
+                "error": _safe_exc(_e),
                 "source": "fetch_financial_statements"}
     # §1：任一 dataset 抓取失敗（例外／status≠200）→ 回傳的 dict 可能「少一張表」卻無 error，
     # 餵引擎會把缺料當 N/A 產出偏高評級。不呼叫引擎、不產評級，列出失敗 dataset。
     if _failed_ds:
-        return {"ok": False, "as_of": _as_of, "stock_id": _sid,
+        return {**_prov, "ok": False, "stock_id": _sid,
                 "error": "財報部分 dataset 抓取失敗，不產出評級："
-                         + "、".join(f"{_k}（{_v}）" for _k, _v in sorted(_failed_ds.items())),
-                "failed_datasets": {str(_k): str(_v) for _k, _v in _failed_ds.items()},
+                         + "、".join(f"{_k}（{_sanitize_error(_v)}）" for _k, _v in sorted(_failed_ds.items())),
+                "failed_datasets": {str(_k): _sanitize_error(_v) for _k, _v in _failed_ds.items()},
                 "source": "fetch_financial_statements"}
     # §1 關鍵:財報缺料 → **不呼叫引擎、不編造評級**(否則缺料被當 N/A 會誤產高分,
     # 見 headless smoke:error fin_data 竟回 B+)。直接回 fail-loud 說明。
     if not _fin or _fin.get("error"):
-        return {"ok": False, "as_of": _as_of, "stock_id": _sid,
-                "error": (_fin or {}).get("error", "財報資料為空"),
+        return {**_prov, "ok": False, "stock_id": _sid,
+                "error": _sanitize_error((_fin or {}).get("error", "財報資料為空")),
                 "source": "fetch_financial_statements"}
     # 空 api_key → analyze_financial_health 純規則計算,不呼叫 Gemini(免金鑰)
     _fh = analyze_financial_health("", _sid, _fin)
     _v = no_ai_overall_verdict(_fin, _fh)
+    _period = _fin.get("_period_latest")
+    _period = str(_period) if _period else None
+    _src = _fin.get("source")
     return {
-        "ok": True, "as_of": _as_of, "stock_id": _sid,
+        **_prov, "ok": True, "stock_id": _sid,
+        # M1/M2:資料期別與新鮮度揭露(加性,不改評級;periods_behind 只供 client 判斷,不擋評級)
+        "data_as_of": _period, "period": _period,
+        "periods_behind": _periods_behind(_period),
+        "expected_period": _expected_period(),
+        "sources": [str(_src)] if _src else [],
+        "source_fetched_at": (str(_fin.get("fetched_at")) if _fin.get("fetched_at") else None),
         "grade": _v.get("grade"),
         "score_pct": _v.get("score_pct"),
         "headline": _v.get("headline"),
@@ -231,8 +420,10 @@ def stock_health(stock_id: str) -> dict:
         stock_id: 台股代碼(如 "2330")。
 
     Returns:
-        {ok, as_of, stock_id, grade, score_pct, headline, comment, pass_items,
-         fail_items, business_model_dna}。
+        {ok, as_of(=fetched_at,UTC 抓取時間,**不是資料日**), fetched_at, stock_id,
+         data_as_of／period(最新財報季末日,西元), periods_behind(落後法定預期最新季幾期;null=判不出,
+         >0 表示財報偏舊,**不影響評級**), expected_period(民國年Qn;含上游遲到緩衝,與 periods_behind 同基準), sources, source_fetched_at,
+         grade, score_pct, headline, comment, pass_items, fail_items, business_model_dna}。
         財報抓不到 / 為空 → ok=False + error,**不編造體質評級**(§1 fail-loud)。
     """
     return _stock_health_impl(stock_id)

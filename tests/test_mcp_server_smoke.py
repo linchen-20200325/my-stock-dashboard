@@ -90,8 +90,8 @@ def test_screen_stocks_returns_records(monkeypatch):
     assert "as_of" in out                          # provenance:抓取時間戳
 
 
-# ── 4b. 非法 factor 過濾 + 全空 fallback 全 5 因子 ──────────────
-def test_screen_stocks_invalid_factor_falls_back(monkeypatch):
+# ── 4b. 非法 factor → fail-loud(MCP-CONTRACT-ASOF M4:不再靜默 fallback)；留空仍=全 5 因子 ──
+def test_screen_stocks_invalid_factor_fail_loud(monkeypatch):
     import src.services.fundamental_screener_service as fss
     from mcp_server import server
 
@@ -103,7 +103,10 @@ def test_screen_stocks_invalid_factor_falls_back(monkeypatch):
 
     monkeypatch.setattr(server, "_build_pe_name_maps", lambda: ({}, {}))
     monkeypatch.setattr(fss, "get_ranked_picks", _fake)
-    server._screen_stocks_impl(["bogus_factor"], 5)   # 全非法 → 應 fallback 全 5 因子
+    out = server._screen_stocks_impl(["bogus_factor"], 5)   # 非法 → ok=False + 有效清單,不呼叫選股
+    assert out["ok"] is False and "factors" not in _seen
+    assert out["valid_factors"] == list(fss.SCREEN_ANGLE_LABELS.values())
+    server._screen_stocks_impl(None, 5)                      # 留空 → 全 5 因子(同畫面預設)
     assert _seen["factors"] == list(fss.SCREEN_ANGLE_LABELS.values())
 
 
