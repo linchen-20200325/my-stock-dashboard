@@ -104,4 +104,4 @@ Digest 內容變更→`digest_identity` 變→continuation 追溯與 sidecar 綁
 
 ### 8.7 其他現況
 
-R／O／E：sidecar scope（R／O／E／UNCLASSIFIED，預設 UNCLASSIFIED；#1657 候選未合併）；母集表與 evidence_id 命名＝G-5（#1663）候選。反證：sidecar `counter_evidence` 可表達，producer 僅 risk_cap。已讀／未讀：sidecar `read_state`＋`unread_reason`，`is_fully_evaluated` fail-closed。
+R／O／E：sidecar scope（R／O／E／UNCLASSIFIED，預設 UNCLASSIFIED；#1657 已合併〔main 6fa98b4d〕，契約仍為候選）；母集表與 evidence_id 命名＝G-5（#1663）候選。反證：sidecar `counter_evidence` 可表達，producer 僅 risk_cap。已讀／未讀：sidecar `read_state`＋`unread_reason`，`is_fully_evaluated` fail-closed。
