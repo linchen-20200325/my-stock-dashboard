@@ -279,7 +279,7 @@ CSS = """
 /* 市場頁更新 CTA 列（頂部）：按鈕與原因同列（手機窄時才折行），省去原本獨立一行的原因高度 */
 .ui2-qrow--cta-top .ui2-ctawrap{display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;margin:0}
 .ui2-qrow--cta-top .ui2-cta__reason{margin:0}
-/* 🗂 各項明細狀態篩選（st.pills）：選項開頭 emoji 圖示預設吃主題主色（淺色 4.06／暗色 3.13 < 4.5）→ 圖示與文字同用主文字色；不動對比探針／門檻 */
+/* 🗂 資料頁狀態篩選（st.pills）：選項開頭 emoji 圖示預設吃主題主色（淺色 4.06／暗色 3.13 < 4.5）→ 圖示與文字同用主文字色；不動對比探針／門檻 */
 .st-key-ui2_data_items_filter button span{color:var(--ui2-fg) !important}
 /* 🎯 模式切換（膠囊式 radio；DOM 無關寫法同導覽：只用 container key＋role＋input:checked） */
 .st-key-ui2_target_mode_box [data-testid="stWidgetLabel"]{display:none}
