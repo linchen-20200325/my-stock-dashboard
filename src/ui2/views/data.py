@@ -60,8 +60,6 @@ def _reasons(rep: D.DiagReport) -> str:
 #: Q29(b) 分級草稿開關（**draft 預設關**：關時 `_block_html` 輸出與先前逐位元組相同，s1 T1 鎖不動）。
 #: 本人 Visual／Copy Gate 核准後才翻開並於同 PR 原位更新 golden（舊值留 PR 本文）。
 DIAG_TIERING_DRAFT: bool = False
-#: ⛔ 草稿字樣（Copy Gate 待核；TEXT_DIAG_* 為 GPT 定稿「一字不改」，不動）：僅在 DIAG_TIERING_DRAFT 開時使用。
-DRAFT_TECH_SUMMARY = "內部連線（NAS）"
 #: 可收合的「正常」狀態：僅「連線成功」「尚未檢查」；其餘（失敗／認證未驗證／未設定）一律升級回首屏。
 _COLLAPSIBLE = frozenset({D.DiagStatus.SUCCESS, D.DiagStatus.NOT_CHECKED})
 
@@ -75,33 +73,22 @@ def _block_html(rep: D.DiagReport, *, preview_unavailable: bool = False) -> str:
     """`preview_unavailable`＝未注入 `diag_check`（功能開關預設關）：在說明句之後多一行固定說明；False 時 HTML 與先前逐字相同。"""
     unavailable = (f'<div class="ui2-diag__note">{escape(D.TEXT_DIAG_PREVIEW_UNAVAILABLE)}</div>'
                    if preview_unavailable else "")
-    if DIAG_TIERING_DRAFT and _nas_collapsible(rep):
-        # 外部三源／資料發布狀態維持首屏；NAS 兩列（無使用者行動的內部基礎設施）置後並預設收合。純 HTML details：
-        # 不新增 widget、不引入 rerun 狀態，st.empty 佔位的「同一次 rerun 回填」不受影響。
-        return (f'<div class="ui2-diag" role="group" aria-label="{escape(D.TEXT_DIAG_ARIA)}">'
-                f'<div role="heading" aria-level="2" class="ui2-section-title">{escape(D.TEXT_DIAG_TITLE)}</div>'
-                f'<div class="ui2-diag__note">{escape(D.TEXT_DIAG_NOTE)}</div>'
-                + unavailable
-                + f'<div class="ui2-diag__group">{escape(D.TEXT_DIAG_LABEL_EXTERNAL)}</div>'
+    head = (f'<div class="ui2-diag" role="group" aria-label="{escape(D.TEXT_DIAG_ARIA)}">'
+            f'<div role="heading" aria-level="2" class="ui2-section-title">{escape(D.TEXT_DIAG_TITLE)}</div>'
+            f'<div class="ui2-diag__note">{escape(D.TEXT_DIAG_NOTE)}</div>'
+            + unavailable)
+    nas = _row(D.TEXT_DIAG_LABEL_NAS_RELAY, rep.nas_relay) + _row(D.TEXT_DIAG_LABEL_NAS_PROXY, rep.nas_proxy)
+    external = (f'<div class="ui2-diag__group">{escape(D.TEXT_DIAG_LABEL_EXTERNAL)}</div>'
                 + _row(D.TEXT_DIAG_LABEL_FINMIND, rep.finmind, sub=True)
                 + _row(D.TEXT_DIAG_LABEL_YAHOO, rep.yahoo, sub=True)
                 + _row(D.TEXT_DIAG_LABEL_TWSE, rep.twse, sub=True)
-                + _row(D.TEXT_DIAG_LABEL_PUBLICATION, None)
-                + f'<details class="ui2-diag__tech"><summary>{escape(DRAFT_TECH_SUMMARY)}</summary>'
-                + _row(D.TEXT_DIAG_LABEL_NAS_RELAY, rep.nas_relay)
-                + _row(D.TEXT_DIAG_LABEL_NAS_PROXY, rep.nas_proxy)
-                + '</details></div>')
-    return (f'<div class="ui2-diag" role="group" aria-label="{escape(D.TEXT_DIAG_ARIA)}">'
-            f'<div role="heading" aria-level="2" class="ui2-section-title">{escape(D.TEXT_DIAG_TITLE)}</div>'
-            f'<div class="ui2-diag__note">{escape(D.TEXT_DIAG_NOTE)}</div>'
-            + unavailable
-            + _row(D.TEXT_DIAG_LABEL_NAS_RELAY, rep.nas_relay)
-            + _row(D.TEXT_DIAG_LABEL_NAS_PROXY, rep.nas_proxy)
-            + f'<div class="ui2-diag__group">{escape(D.TEXT_DIAG_LABEL_EXTERNAL)}</div>'
-            + _row(D.TEXT_DIAG_LABEL_FINMIND, rep.finmind, sub=True)
-            + _row(D.TEXT_DIAG_LABEL_YAHOO, rep.yahoo, sub=True)
-            + _row(D.TEXT_DIAG_LABEL_TWSE, rep.twse, sub=True)
-            + _row(D.TEXT_DIAG_LABEL_PUBLICATION, None) + '</div>')
+                + _row(D.TEXT_DIAG_LABEL_PUBLICATION, None))
+    if DIAG_TIERING_DRAFT and _nas_collapsible(rep):
+        # 外部三源／資料發布狀態維持首屏；NAS 兩列（無使用者行動的內部基礎設施）置後並預設收合。純 HTML details：
+        # 不新增 widget、不引入 rerun 狀態，st.empty 佔位的「同一次 rerun 回填」不受影響。
+        return (head + external + f'<details class="ui2-diag__tech"><summary>{escape(D.TEXT_DIAG_TECH_SUMMARY_DRAFT)}</summary>'
+                + nas + '</details></div>')
+    return head + nas + external + '</div>'
 
 
 def _valid_report(rep: object) -> bool:
