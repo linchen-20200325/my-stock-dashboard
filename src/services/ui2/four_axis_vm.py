@@ -136,7 +136,7 @@ REASON_TEXT: dict = {
     VM_REASON_ITEM_INVALID: _d("明細列格式不符"),
     VM_REASON_SCOPE_UNEXPECTED: _d("檢查範圍缺漏或不符"),
     VM_REASON_AXIS_AGGREGATE_RULE_UNDEFINED: _d("整體判定規則尚未核定，僅顯示各項狀態"),
-    # VM_REASON_FRESHNESS_POLICY_UNBOUND：⛔ 刻意不放字樣（Copy Gate：正式字樣未核前只顯示原因碼；見 PR 本文新舊字串表）
+    VM_REASON_FRESHNESS_POLICY_UNBOUND: _d("尚無已核准的新鮮度門檻"),     # S3：GPT 直接回答；正式 Copy 待本人 Gate
 }
 
 #: 同碼分情境的已核字樣（片B-2；本人核准 c7543625800）。鍵＝(原因碼, 情境)；canonical 碼不變，僅選字。
@@ -148,7 +148,7 @@ _CONTEXT_REASON_TEXT: dict = {
 #: 軸標題／欄位標籤／scope 說明（draft）。②標題 ⛔ 含「正確」。
 LABEL_TEXT: dict = {
     AXIS_ACQUISITION: _d("取得完整度"),
-    AXIS_CORRECTNESS: _d("結構檢查（權利未核）"),
+    AXIS_CORRECTNESS: _d("結構檢查"),     # S3：GPT 直接回答（c7581270667 17:23Z）；權利另以 rights_unverified 獨立揭露（拒收保留）。正式 Copy 待本人 Gate
     AXIS_FRESHNESS: _d("新鮮度（日頻）"),
     AXIS_ONEBRAIN: _d("OneBrain 分析完整度"),
     "denominator_count": _d("應取得項目數"),
@@ -163,7 +163,7 @@ LABEL_TEXT: dict = {
     "segment_count": _d("總段數"),
     "lag": _d("延遲"),
     "valued": _d("段落是否採用"),
-    SCOPE_STRUCTURAL_ONLY: _d("僅結構檢查"),
+    SCOPE_STRUCTURAL_ONLY: _d("僅核欄位與數值結構，尚未核對內容"),     # S3：GPT 直接回答；正式 Copy 待本人 Gate
     SCOPE_DAILY_TRADING_DAY_ONLY: _d("僅日頻交易日"),
     SCOPE_SEGMENT_VALUED_RATIO_ONLY: _d("僅計段落採用比例（非分析完整度）"),
 }
