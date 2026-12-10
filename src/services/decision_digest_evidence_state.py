@@ -35,6 +35,12 @@
    美股＝America/New_York…，**不假設所有來源在台北**）；`source_tz` 未證／未知 → NV；`acquisition_kind` 非 "original"（重抓／回填）→ NV，
    不得冒當時取得；版本身分未核，provable 只證時間欄自洽。不新增正式 schema 欄位（`source_tz`／`acquisition_kind` 僅為本候選衍生函式輸入）。
 
+來源時間契約現況（B1 唯讀盤點，origin/main 0c757fb，2026-12-10）：全部來源只有資料日（as_of）與抓取時刻（fetched_at，多為 UTC 本機時鐘），
+**無任何來源有 `published_at` 的 producer 賦值**（財報適配層只定義欄位並原樣透傳；cron 資料 PR 的 published_at 寫「n/a（來源未提供）」，
+fetched_at 不得充 PIT，docs/DECISIONS.md:9940／:9948）；唯一「時刻」出處為保守執行門檻（PROJECT_RULES.md:1657 PIT 表、`shared/twii_ohlc_contract.py:21-29` 17:00 台北守衛），
+非逐源官方發布時刻。⇒ 以現有來源餵本檔，`published_on`／`available_at`／`source_tz` 多為 NV，`pit_status` 預期多為 `nv`——這是如實，不是缺陷；
+補 producer 屬 P1／GPT 裁決，本檔不自行設計、不補值。
+
 ⛔ 零 production caller；僅 import 標準庫、`shared.decision_digest`（列舉／時區）、`shared.freshness_policy`（既有規則）、
    `shared.trading_days`（型別）。新增 caller 須走原 Gate（本檔不放行）。
 """
