@@ -457,7 +457,10 @@ def compute_and_lock_risk_cap(session: Any, *, now: datetime,
     #   涵蓋整份 payload。觀測欄自己已做完 utf-8 自驗、失敗只回錯誤標記 ⇒ ⛔ 不會讓本來寫得成的一輪變失敗。
     payload[INPUT_PROVENANCE_SHADOW_KEY] = _input_provenance_shadow(session, bundle)
     # 寫檔前先驗：任何 NaN／±inf 數值 → ValueError（此時尚未碰檔案）。
-    json.dumps(payload, ensure_ascii=False, allow_nan=False)
+    # 📌 DH-C2A2-PAYLOAD-SURROGATE：與 `_write_state_lock` 落檔同一條編碼路徑（utf-8）自驗 —— lone surrogate（例 "\ud800"）
+    #   要到 utf-8 encode 才炸；改成先 `.encode("utf-8")` ⇒ 失敗點提前到「尚未開任何檔」之前。**只改失敗時點**：
+    #   同一個例外型別（UnicodeEncodeError）、同樣整輪失敗往上拋、兩個檔都不動；能成功寫檔的 payload 一定 encode 得過 ⇒ 成功語意不變。
+    json.dumps(payload, ensure_ascii=False, allow_nan=False).encode("utf-8")
 
     # ~~# ⚠️ 寫檔之後不再做任何可能拋例外的事（含 print）：例外 ⇔ 這一輪沒有寫成功，呼叫端據此報告。~~
     # ~~MacroStateLocker(state_file_path=state_file_path).lock_system_state_only(payload)~~

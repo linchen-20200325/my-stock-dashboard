@@ -76,6 +76,9 @@ def _rel(file_path) -> str:
 def aud_c24_c25_revert_for(file_path, code: str) -> str:
     """給模組 `__file__`（或 repo 相對路徑）與原始碼，換回本批（AUD-C24／C25）之前的寫法（無 pair 則原樣；只套一次）。"""
     rel = _rel(file_path)
+    # DH-C2A2-PAYLOAD-SURROGATE（2026-12-10，有意識的接鏈，⛔ 不是漏改）：更新的那一批先換回（idempotent；只套一次）。
+    from tests.test_dh_c2a2_surrogate_revert_chain import dh_c2a2_surrogate_revert_for
+    code = dh_c2a2_surrogate_revert_for(rel, code)
     pairs = AUD_C24_C25_REVERT_PAIRS.get(rel, ())
     if not pairs:
         return code

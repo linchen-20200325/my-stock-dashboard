@@ -304,6 +304,10 @@ def c2a_revert_for(file_path, code: str) -> str:
     判定同 dec074／c1（整檔一起看）：各組 `新寫法` 全 1 次 ⇒ 換回；全 0 次 ⇒ 已換回、原樣返回；其餘 ⇒ AssertionError。
     """
     rel = _rel(file_path)
+    # 📌 DH-C2A2-PAYLOAD-SURROGATE（2026-12-10；有意識的接鏈，⛔ 不是漏改）：`risk_cap_apply` 預檢加 `.encode("utf-8")`
+    #   ⇒ 最新的那一批先換回（鏈頭往前接一節；只套一次；⛔ 不動本表）。
+    from tests.test_dh_c2a2_surrogate_revert_chain import dh_c2a2_surrogate_revert_for
+    code = dh_c2a2_surrogate_revert_for(rel, code)
     # 📌 AUD-C24／C25（2026-12-09；有意識的接鏈，⛔ 不是漏改）：`macro_state_locker`／`risk_cap_apply`／`macro_refresh_service`
     #   （被 c21／z34／z65／z66／z66b／uia／vn1store／dec074／c2a…等舊鏈管）⇒ 最新的那一批先換回（鏈頭往前接一節；只套一次；⛔ 不動本表）。
     from tests.test_aud_c24_c25_revert_chain import aud_c24_c25_revert_for
