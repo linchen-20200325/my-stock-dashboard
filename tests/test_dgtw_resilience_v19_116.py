@@ -78,7 +78,8 @@ def test_dgtw_timeouts_fit_orchestrator_budget():
     assert 'fetch_url(_u2, timeout=25, attempts=2' in mc
     # 出口:v19.119 收窄 — customs-direct 15/1、metadata 10/1、CSV 12/1
     assert 'timeout=15, attempts=1)' in ms                       # customs-direct
-    assert '_fu_ex(_meta_url_ex, timeout=10, attempts=1' in ms
+    # DH-MACRO-FETCH-BREAKER：metadata 改經斷路器包裝 `_dgtw_get_ex`（timeout=10／attempts=1 不變；只多 kwargs）
+    assert '_dgtw_get_ex(_meta_url_ex, dataset_level=True, round_=_ex_round, timeout=10, attempts=1' in ms
     assert '_fu_ex(_csv_url_ex, timeout=12, attempts=1' in ms
     # 不得殘留 v19.116 的出口 25s×2(撐爆 orchestrator budget 根因)
     assert '_fu_ex(_meta_url_ex, timeout=25, attempts=2' not in ms

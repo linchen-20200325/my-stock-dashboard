@@ -1156,6 +1156,7 @@ def fetch_export_block(fred_api_key: str = '', finmind_token: str = '') -> dict:
             # §1 Fail Loud:不 pass,記診斷 token 後落 ② metadata 回退
             _ex_errs.append(f'customs-direct/6053:{type(_e_direct).__name__}')
         # ② 回退:data.gov.tw catalog metadata → 解析 resource URL(catalog 偶爾活)
+        _ex_round: dict = {}     # 單一 ID 404 不算端點故障；整輪全失敗才記一次（tw_macro._dgtw_round_end）
         for _meta_url_ex in (
             'https://data.gov.tw/api/v2/rest/dataset/6053',
             'https://data.gov.tw/api/v1/rest/dataset/6053',
@@ -1164,8 +1165,9 @@ def fetch_export_block(fred_api_key: str = '', finmind_token: str = '') -> dict:
                 # v19.119:data.gov.tw catalog metadata 為**脆弱備援**(customs-direct 已先試),
                 # 收 10s×1 fast-fail 進 orchestrator 70s budget(v19.116 的 25s×2×2URL=100s
                 # 是撐爆 budget → export block 被砍 → 待取得 的主因之一)。
-                _rm_ex = _fu_ex(_meta_url_ex, timeout=10, attempts=1,
-                                headers={'Accept': 'application/json'})
+                from src.data.macro.tw_macro import dgtw_catalog_get as _dgtw_get_ex   # 斷路器包裝（catalog 退役）
+                _rm_ex = _dgtw_get_ex(_meta_url_ex, dataset_level=True, round_=_ex_round, timeout=10, attempts=1,
+                                      headers={'Accept': 'application/json'})
                 if _rm_ex is None or _rm_ex.status_code != 200:
                     continue
                 _jm_ex = _rm_ex.json()
@@ -1203,6 +1205,8 @@ def fetch_export_block(fred_api_key: str = '', finmind_token: str = '') -> dict:
                                           'source': 'data.gov.tw/6053(海關新臺幣出口總值)'}}
             except Exception:
                 continue
+        from src.data.macro.tw_macro import _dgtw_round_end as _dgtw_round_end_ex
+        _dgtw_round_end_ex(_ex_round)
         _ex_errs.append('data.gov.tw/6053:metadata/CSV 無回應或欄位不符')
     except Exception as _e_dgtw:
         print(f'[Export/data.gov.tw-6053] ❌ {type(_e_dgtw).__name__}: {_e_dgtw}')
