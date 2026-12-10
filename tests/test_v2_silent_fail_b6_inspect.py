@@ -689,7 +689,13 @@ class TestMutations:
         stock_env(_QUOTA_ALL)
         assert _health(m)[0].state != UI_FAILED
 
-    def test_c_health_without_the_early_return_leaks_a_partial_score(self, stock_env):
+    def test_c_health_without_the_early_return_leaks_a_partial_score(self, stock_env, monkeypatch):
+        # FH-S2 R-2 後引擎遇任何一張表缺都回 N/A、不再給分；此處以假的「有分數」判定模擬「引擎仍從半份財報
+        # 算出分數」的情境，守的是下游早退守衛本身（拿掉就把半份財報的分數畫成 live）。
+        import src.services.financial_health_engine as FHE
+        _real = FHE.no_ai_overall_verdict
+        monkeypatch.setattr(FHE, "no_ai_overall_verdict", lambda *a, **k: {
+            **_real(*a, **k), "grade": "B", "score_pct": 60.0, "headline": "合成", "fail_items": []})
         m = _mutant(P, ("    if _health_err:\n", "    if False:\n"))
         stock_env(_CF_FAIL)
         assert _health(m)[0].state == UI_LIVE, "拿掉之後半份財報的分數又被畫成 live"
