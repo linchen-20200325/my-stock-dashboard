@@ -1,0 +1,253 @@
+"""tests/test_guard_exception_log_scrub.py — A-6：取數層「印出例外」一律先洗金鑰／URL query（單調加嚴；不改取數行為）。
+
+背景：requests 的 ProxyError／ConnectionError／HTTPError 訊息常含完整 URL（如 `…/fred/series/observations?api_key=…`、
+FinMind `token=…`、Gemini `key=…`）。cron 腳本的 stdout 進**公開** Actions 日誌；若日後 workflow 注入 key，
+`print(f"…{e}")` 即外洩（G1 靜態發現 proxy_helper.py:261／269）。
+
+做法（不新增平行實作）：沿用 L0 既有 `shared.secret_scrub.scrub_secrets`（URL query 金鑰、Bearer、JWT、AIza…、Telegram bot token…）。
+本檔三層鎖：
+1. **行為**：真的 requests 例外（含 key 的 URL）→ `scrub_secrets` 後無 key 原值；`proxy_helper.fetch_url`／`macro_core.fetch_fred`
+   在例外時印出的行不含 key 原值（斷言 stdout，不是只測 helper）。
+2. **守衛（AST）**：`SCOPE_FILES`（含金鑰的取數層／cron 腳本；閉集合）內每個 `except … as e:` handler 的 print／log，
+   不得直接引用 `e`（除 `type(e)`、`e.status_code` 等安全屬性）而不經 `scrub_*`；`traceback.print_exc`／`exc_info=True` 亦不可。
+3. **涵蓋面**：啟發式找出「請求含 api_key／token」的檔案，必須全在 `SCOPE_FILES`（新增含金鑰請求的檔案＝守衛紅，須納入）。
+鎖現況 ≠ 授權／核准；殘餘（未含金鑰請求的檔案、src/ui 舊 UI）不在本守衛範圍，PR 描述列為 NV。
+"""
+from __future__ import annotations
+
+import ast
+import re
+from pathlib import Path
+
+import pytest
+import requests
+
+from shared.secret_scrub import scrub_secrets
+
+ROOT = Path(__file__).resolve().parents[1]
+
+#: 含金鑰請求的取數層／cron 腳本（閉集合；以 `_secret_bearing_files()` 啟發式交叉驗證）。
+SCOPE_FILES: tuple[str, ...] = (
+    "mcp_server/server.py",
+    "scripts/analyze_ring1_gate.py",
+    "scripts/diagnose_margin_units.py",
+    "scripts/publish_data_pr.py",
+    "scripts/push_weekly_report.py",
+    "scripts/risk_cap_wif_auth_check.py",
+    "scripts/risk_cap_wif_negative.py",
+    "scripts/update_macro_history.py",
+    "src/data/core/data_loader.py",
+    "src/data/core/financial_statements_fetcher.py",
+    "src/data/core/finmind_client.py",
+    "src/data/daily/daily_data_fetchers.py",
+    "src/data/etf/etf_fetch.py",
+    "src/data/macro/leading_indicators.py",
+    "src/data/macro/macro_core.py",
+    "src/data/macro/macro_snapshot.py",
+    "src/data/macro/tw_macro.py",
+    "src/data/notify/line_notify.py",
+    "src/data/notify/telegram_notify.py",
+    "src/data/portfolio/sheet_readonly_client.py",
+    "src/data/proxy/nas_server.py",
+    "src/data/proxy/proxy_helper.py",
+    "src/data/stock/app_stock_fetchers.py",
+    "src/data/stock/market_close_fetcher.py",
+    "src/data/stock/share_capital_fetcher.py",
+    "src/data/stock/tw_stock_data_fetcher.py",
+    "src/services/ai_fetcher.py",
+    "src/services/ai_qa_service.py",
+    "src/services/connection_diag_service.py",
+    "src/services/daily_checklist.py",
+    "src/services/macro_fetch_orchestrator.py",
+    "src/services/macro_refresh_service.py",
+    "src/services/stock_local_lookup_service.py",
+)
+
+#: 手動除錯用腳本（非 cron、非 live；憑證只走 header）。閉集合；`test_dev_scripts_are_not_live` 鎖「無 workflow／src 引用」。
+DEV_SCRIPTS_NOT_LIVE: tuple[str, ...] = ("scripts/debug_financials.py", "scripts/final_check.py")
+
+_PRINTERS = {"print", "warning", "error", "exception", "info", "debug", "critical", "log"}
+_SAFE_ATTRS = {"status_code", "errno", "code", "__name__", "__class__", "reason"}
+_SCRUBBERS = {"scrub_secrets", "scrub_prose_secrets", "scrub_query_secrets"}
+_TB_FUNCS = {"print_exc", "print_exception", "format_exc", "format_exception"}
+
+
+def _unscrubbed_sites(source: str) -> list[int]:
+    """handler 內 print／log 直接引用例外變數（未經 scrub_*）的行號；另含 traceback.print_exc／exc_info=True。純函式。"""
+    tree = ast.parse(source)
+    parents = {c: n for n in ast.walk(tree) for c in ast.iter_child_nodes(n)}
+    hits: set[int] = set()
+    for h in ast.walk(tree):
+        if not isinstance(h, ast.ExceptHandler):
+            continue
+        for call in ast.walk(h):
+            if not isinstance(call, ast.Call):
+                continue
+            fn = getattr(call.func, "id", None) or getattr(call.func, "attr", None)
+            if fn in _TB_FUNCS and getattr(call.func, "attr", None) == fn and fn in {"print_exc", "print_exception"}:
+                hits.add(call.lineno)
+            if fn not in _PRINTERS:
+                continue
+            if any(k.arg == "exc_info" and isinstance(k.value, ast.Constant) and k.value.value is True for k in call.keywords):
+                hits.add(call.lineno)
+            if h.name is None:
+                continue
+            for a in list(call.args) + [k.value for k in call.keywords]:
+                for n in ast.walk(a):
+                    if not (isinstance(n, ast.Name) and n.id == h.name and isinstance(n.ctx, ast.Load)):
+                        continue
+                    top = n
+                    while isinstance(parents.get(top), (ast.Attribute, ast.Subscript)) and getattr(parents[top], "value", None) is top:
+                        top = parents[top]
+                    par = parents.get(top)
+                    if isinstance(par, ast.Call) and getattr(par.func, "id", None) == "type":
+                        continue
+                    chain, t = [], top
+                    while isinstance(t, ast.Attribute):
+                        chain.append(t.attr)
+                        t = t.value
+                    if chain and chain[0] in _SAFE_ATTRS:      # 最外層屬性為安全屬性（如 e.response.status_code）
+                        continue
+                    q = par
+                    if isinstance(q, ast.Call) and getattr(q.func, "id", None) in {"str", "repr"} and len(q.args) == 1:
+                        q = parents.get(q)
+                    if isinstance(q, ast.Call) and getattr(q.func, "id", None) in _SCRUBBERS:
+                        continue
+                    hits.add(call.lineno)
+    return sorted(hits)
+
+
+def _secret_bearing_files() -> set[str]:
+    """啟發式：非註解程式行含 api_key／token／Authorization 等請求金鑰樣式，且檔案有 HTTP 呼叫。"""
+    secret = re.compile(r"""(api_key['"]?\s*[:=]|['"]api_key['"]|\btoken\s*=|['"]token['"]\s*[:,]|Authorization|\{token\}|key=\{|[?&]key=|fred_api_key|finmind_token)""", re.I)
+    http = re.compile(r"\brequests\b|proxy_get|urlopen|httpx|_http_get|session\.(get|post)|\.get\(url|fetch_with_proxy|proxy_helper")
+    out: set[str] = set()
+    for r in ("src/data", "src/services", "scripts", "mcp_server"):
+        for p in sorted((ROOT / r).rglob("*.py")):
+            if "test" in p.name or "probe_" in p.name:
+                continue
+            code = "\n".join(ln for ln in p.read_text(encoding="utf-8").splitlines() if not ln.lstrip().startswith("#"))
+            if secret.search(code) and http.search(code):
+                out.add(p.relative_to(ROOT).as_posix())
+    return out
+
+
+# ── 1. 行為 ─────────────────────────────────────────────────────────────────
+_KEY = "abcdef0123456789abcdef0123456789"
+_TOKEN = "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.payloadpayload.sigsigsigsig"
+_GKEY = "AIzaSyDUMMYDUMMYDUMMYDUMMYDUMMYDUMMY123"
+_URLS = (
+    f"https://api.stlouisfed.org/fred/series/observations?series_id=DGS10&api_key={_KEY}&file_type=json",
+    f"https://api.finmindtrade.com/api/v4/data?dataset=TaiwanStockPrice&token={_TOKEN}",
+    f"https://generativelanguage.googleapis.com/v1beta/models/x:generateContent?key={_GKEY}",
+)
+_SECRETS = (_KEY, _TOKEN, _GKEY)
+
+
+@pytest.mark.parametrize("url", _URLS)
+@pytest.mark.parametrize("exc_cls", [requests.exceptions.ProxyError, requests.exceptions.ConnectionError,
+                                     requests.exceptions.Timeout, requests.exceptions.HTTPError, ValueError])
+def test_scrub_removes_key_from_every_requests_exception(url, exc_cls):
+    e = exc_cls(f"HTTPSConnectionPool(host='h', port=443): Max retries exceeded with url: {url} (Caused by X)")
+    for raw in (str(e), repr(e)):
+        out = scrub_secrets(raw)
+        assert not any(s in out for s in _SECRETS), out
+
+
+def test_scrub_negative_control_raw_message_does_contain_the_key():
+    e = requests.exceptions.ProxyError(f"x {_URLS[0]}")
+    assert _KEY in str(e)            # 沒洗＝外洩（守衛鑑別力的基準）
+
+
+def test_proxy_helper_fetch_url_does_not_print_key(monkeypatch, capsys):
+    from src.data.proxy import proxy_helper as ph
+
+    class _Sess:
+        def get(self, url, **kw):
+            raise requests.exceptions.ProxyError(f"Cannot connect to proxy: {_URLS[0]}")
+
+    monkeypatch.setattr(ph, "get_proxy_config", lambda: {})
+    monkeypatch.setattr(ph, "_get_thread_session", lambda lean=False: _Sess())
+    ph.fetch_url("https://api.stlouisfed.org/fred/series/observations", params={"api_key": _KEY, "n": "a6-proxy"}, attempts=1)
+    cap = capsys.readouterr()
+    assert "[proxy]" in cap.out + cap.err                      # 確有走到該 print（不是空測）
+    assert _KEY not in cap.out + cap.err
+
+
+def test_proxy_helper_generic_error_branch_does_not_print_key(monkeypatch, capsys):
+    from src.data.proxy import proxy_helper as ph
+
+    class _Sess:
+        def get(self, url, **kw):
+            raise RuntimeError(f"boom {_URLS[1]}")
+
+    monkeypatch.setattr(ph, "get_proxy_config", lambda: {})
+    monkeypatch.setattr(ph, "_get_thread_session", lambda lean=False: _Sess())
+    ph.fetch_url("https://api.finmindtrade.com/api/v4/data", params={"token": _TOKEN, "n": "a6-generic"}, attempts=1)
+    cap = capsys.readouterr()
+    assert "[proxy] Error" in cap.out + cap.err
+    assert _TOKEN not in cap.out + cap.err
+
+
+# ── 2. 守衛（AST） ──────────────────────────────────────────────────────────
+@pytest.mark.parametrize("rel", SCOPE_FILES)
+def test_scope_file_has_no_unscrubbed_exception_log(rel):
+    src = (ROOT / rel).read_text(encoding="utf-8")
+    assert _unscrubbed_sites(src) == [], f"{rel} 有未經 scrub_* 的例外輸出：行 {_unscrubbed_sites(src)}"
+
+
+def test_scanner_flags_and_clears_expected_shapes():
+    bad = [
+        "try:\n    pass\nexcept Exception as e:\n    print(f'x {e}')\n",
+        "try:\n    pass\nexcept Exception as e:\n    print(f'x {e!r}')\n",
+        "try:\n    pass\nexcept Exception as e:\n    print('x', str(e))\n",
+        "try:\n    pass\nexcept Exception as e:\n    logger.warning('x %s', e)\n",
+        "try:\n    pass\nexcept Exception as e:\n    print(e.response.text)\n",
+        "try:\n    pass\nexcept Exception as e:\n    print(e.args)\n",
+        "import traceback\ntry:\n    pass\nexcept Exception:\n    traceback.print_exc()\n",
+        "try:\n    pass\nexcept Exception:\n    logger.error('x', exc_info=True)\n",
+    ]
+    ok = [
+        "try:\n    pass\nexcept Exception as e:\n    print(f'x {scrub_secrets(str(e))}')\n",
+        "try:\n    pass\nexcept Exception as e:\n    print(f'x {scrub_secrets(repr(e))}')\n",
+        "try:\n    pass\nexcept Exception as e:\n    print(f'x {type(e).__name__}')\n",
+        "try:\n    pass\nexcept Exception as e:\n    print(e.response.status_code)\n",
+        "try:\n    pass\nexcept Exception as e:\n    print(scrub_secrets(traceback.format_exc()))\n",
+    ]
+    for s in bad:
+        assert _unscrubbed_sites(s), s
+    for s in ok:
+        assert _unscrubbed_sites(s) == [], s
+
+
+def test_mutation_unscrubbing_a_real_site_turns_guard_red():
+    """突變：把 proxy_helper 的 scrub 拿掉 → 守衛必須紅（證明守衛作用在真檔，不是空轉）。"""
+    src = (ROOT / "src/data/proxy/proxy_helper.py").read_text(encoding="utf-8")
+    assert "scrub_secrets(str(_e))" in src
+    mutated = src.replace("scrub_secrets(str(_e))", "_e", 1)
+    assert _unscrubbed_sites(mutated), "拿掉 scrub 後守衛仍綠＝守衛無效"
+
+
+# ── 3. 涵蓋面 ───────────────────────────────────────────────────────────────
+def test_secret_bearing_files_are_all_in_scope():
+    found = _secret_bearing_files()
+    missing = sorted(found - set(SCOPE_FILES) - set(DEV_SCRIPTS_NOT_LIVE))
+    assert not missing, f"含金鑰請求的檔案未納入 SCOPE_FILES（須納入並洗例外輸出）：{missing}"
+
+
+def test_scope_files_exist():
+    for rel in SCOPE_FILES + DEV_SCRIPTS_NOT_LIVE:
+        assert (ROOT / rel).is_file(), rel
+
+
+def test_dev_scripts_are_not_live():
+    """DEV_SCRIPTS_NOT_LIVE 只在手動除錯；若被 workflow／src／scripts 引用＝須改納入 SCOPE_FILES。"""
+    names = [Path(r).stem for r in DEV_SCRIPTS_NOT_LIVE]
+    hay: list[Path] = list((ROOT / ".github" / "workflows").glob("*.y*ml"))
+    for r in ("src", "scripts", "mcp_server"):
+        hay += [p for p in (ROOT / r).rglob("*.py") if p.relative_to(ROOT).as_posix() not in DEV_SCRIPTS_NOT_LIVE]
+    for p in hay:
+        t = p.read_text(encoding="utf-8", errors="ignore")
+        for n in names:
+            pat = rf"\b{n}(\.py)?\b" if p.suffix != ".py" else rf"^\s*(from|import)\s+(scripts\.)?{n}\b"
+            assert not re.search(pat, t, re.M), f"{p.relative_to(ROOT)} 引用了 {n}"

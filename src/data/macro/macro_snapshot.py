@@ -51,6 +51,7 @@ import math
 # (同 data_loader._bps_dl 模式;macro snapshot 各 block fetcher 高頻共用)。
 import functools as _ft_ms
 import threading as _th_ms
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 _TLS_MS = _th_ms.local()
 
 
@@ -225,7 +226,7 @@ def fetch_vix_block() -> dict:
                         'source': 'yfinance:^VIX:3mo:1d',
                         'fetched_at': _dt_vp.datetime.utcnow().isoformat() + 'Z'}}
     except Exception as _e_vix:
-        print(f'[Macro/VIX] ❌ {_e_vix}')
+        print(f'[Macro/VIX] ❌ {scrub_secrets(str(_e_vix))}')
         return {'_err_vix': str(_e_vix)[:80]}
 
 
@@ -283,7 +284,7 @@ def fetch_m1b_m2_block(fred_api_key: str = '') -> dict | None:
                     'source':  _src_label,
                     'data_month': _cbc_snap.get('data_month')}
     except Exception as _tw_e:
-        print(f'[M1B/tw_macro] ❌ {_tw_e}')
+        print(f'[M1B/tw_macro] ❌ {scrub_secrets(str(_tw_e))}')
 
     # ── Tier 1:FRED(台灣 M1B/M2,fetch_url + FRED_API_KEY)──
     try:
@@ -329,7 +330,7 @@ def fetch_m1b_m2_block(fred_api_key: str = '') -> dict | None:
                     'gap': round(_m1b_yoy_f - _m2_yoy_f, 2), 'source': 'FRED',
                     'data_month': f'{_asof_f:%Y-%m}'}
     except Exception as _fred_e:
-        print(f'[M1B/FRED] ❌ {_fred_e}')
+        print(f'[M1B/FRED] ❌ {scrub_secrets(str(_fred_e))}')
 
     # ── Tier 2:IMF DataMapper API(FRED 備援,全球可達)──
     try:
@@ -373,7 +374,7 @@ def fetch_m1b_m2_block(fred_api_key: str = '') -> dict | None:
                             'source': f'IMF({_imf_m1_sorted[-1][0]})',
                             'data_month': f'{_asof_imf:%Y-%m}'}
     except Exception as _imf_e:
-        print(f'[M1B/IMF] ❌ {_imf_e}')
+        print(f'[M1B/IMF] ❌ {scrub_secrets(str(_imf_e))}')
 
     # ── 最後:^TWII 動能代理(DL-f1-s12:真值三路都失敗才落這裡;只顯示不計分)──
     try:
@@ -385,7 +386,7 @@ def fetch_m1b_m2_block(fred_api_key: str = '') -> dict | None:
             return {'m1b_yoy': _px[0], 'm2_yoy': _px[1], 'gap': _gap_px,
                     'source': 'TWII-proxy', 'data_month': None}
     except Exception as _px_e:
-        print(f'[M1B/TWII-proxy] ❌ {_px_e}')
+        print(f'[M1B/TWII-proxy] ❌ {scrub_secrets(str(_px_e))}')
 
     # 全敗回 None(§1 Fail Loud — UI 顯示「待更新」)
     print('[M1B] 所有路徑失敗,回傳 None')
@@ -434,7 +435,7 @@ def compute_twii_bias(twii_local, *, bar_filter=None) -> dict | None:
             else:
                 print(f'[Bias] 2y 資料不足,使用現有 {_n_existing} 天')
         except Exception as _yf_b_e:
-            print(f'[Bias] yfinance 2y 失敗: {_yf_b_e}')
+            print(f'[Bias] yfinance 2y 失敗: {scrub_secrets(str(_yf_b_e))}')
     if _twii is None or _twii.empty:
         return None
     # 寬鬆欄位查找:Close / close / Adj Close
@@ -464,7 +465,7 @@ def compute_twii_bias(twii_local, *, bar_filter=None) -> dict | None:
         _ma120 = float(_cs.tail(min(120, _n)).mean())
         _ma240 = float(_cs.tail(min(240, _n)).mean())
     except OverflowError as _ov_b:
-        print(f'[Bias] 均線計算溢位,不計算乖離: {_ov_b}')
+        print(f'[Bias] 均線計算溢位,不計算乖離: {scrub_secrets(str(_ov_b))}')
         return None
     if not all(_is_finite_num(_m) for _m in (_ma20, _ma60, _ma120, _ma240)):
         print(f'[Bias] 均線非有限值(溢位),不計算乖離 (n={_n})')
@@ -521,7 +522,7 @@ def fetch_twii_2y_for_ma240():
                 df.columns = df.columns.get_level_values(0)
                 print(f'[Bias] MultiIndex → 展平欄位: {list(df.columns)}')
             except Exception as _mi_e:
-                print(f'[Bias] MultiIndex 展平失敗: {_mi_e}')
+                print(f'[Bias] MultiIndex 展平失敗: {scrub_secrets(str(_mi_e))}')
         if df is not None and len(df) >= 240:
             try:
                 df.attrs.setdefault('source', 'yfinance:^TWII:2y:1d')
@@ -533,7 +534,7 @@ def fetch_twii_2y_for_ma240():
         print(f'[Bias] yfinance 2y 資料不足 ({len(df) if df is not None else 0} 天)')
         return None
     except Exception as _e:
-        print(f'[Bias] yfinance ^TWII 2y 失敗: {_e}')
+        print(f'[Bias] yfinance ^TWII 2y 失敗: {scrub_secrets(str(_e))}')
         return None
 
 
@@ -593,7 +594,7 @@ def fetch_cpi_block(fred_api_key: str = '') -> dict:
             _cpi_errs.append(f'fredgraph:HTTP{_r0.status_code if _r0 else "None"}')
     except Exception as _e:
         _cpi_errs.append(f'fredgraph:{type(_e).__name__}')
-        print(f'[Macro/CPI/fredgraph] ❌ {_e}')
+        print(f'[Macro/CPI/fredgraph] ❌ {scrub_secrets(str(_e))}')
     # ── 方案1: FRED API(CPILFESL + API key 加速)────────────────
     try:
         from src.data.proxy import fetch_url as _fu_cpi
@@ -624,7 +625,7 @@ def fetch_cpi_block(fred_api_key: str = '') -> dict:
                                         'series_id': 'CPILFESL'}}
     except Exception as _e:
         _cpi_errs.append(f'FRED-API:{type(_e).__name__}')
-        print(f'[Macro/CPI/FRED-API] ❌ {_e}')
+        print(f'[Macro/CPI/FRED-API] ❌ {scrub_secrets(str(_e))}')
     # ── 方案2: BLS API(CUSR0000SA0L1E 核心 CPI SA)───────────────
     try:
         _rc = _s.post('https://api.bls.gov/publicAPI/v2/timeseries/data/',
@@ -664,7 +665,7 @@ def fetch_cpi_block(fred_api_key: str = '') -> dict:
                                             'series_id': 'CUSR0000SA0L1E'}}
     except Exception as _e:
         _cpi_errs.append(f'BLS:{type(_e).__name__}')
-        print(f'[Macro/CPI/BLS] ❌ {_e}')
+        print(f'[Macro/CPI/BLS] ❌ {scrub_secrets(str(_e))}')
     return {'_err_cpi': ' | '.join(_cpi_errs) or 'all failed'}
 
 
@@ -715,7 +716,7 @@ def fetch_us10y_block(fred_api_key: str = '') -> dict:
             _errs.append(f'fredgraph:HTTP{_r0.status_code if _r0 else "None"}')
     except Exception as _e:
         _errs.append(f'fredgraph:{type(_e).__name__}:{_e}')
-        print(f'[Macro/US10Y/fredgraph] ❌ {_e}')
+        print(f'[Macro/US10Y/fredgraph] ❌ {scrub_secrets(str(_e))}')
     # 全敗
     print(f'[Macro/US10Y] ⚠️ 全敗 errs={_errs}')
     return {'us10y': {'_err': '|'.join(_errs), 'current': None, 'value': None}}
@@ -772,7 +773,7 @@ def fetch_fed_funds_block(fred_api_key: str = '') -> dict:
             _ff_errs.append(f'fredgraph:HTTP{_r0.status_code if _r0 else "None"}')
     except Exception as _e:
         _ff_errs.append(f'fredgraph:{type(_e).__name__}')
-        print(f'[Macro/FedFunds/fredgraph] ❌ {_e}')
+        print(f'[Macro/FedFunds/fredgraph] ❌ {scrub_secrets(str(_e))}')
     # ── 方案1: FRED API(FEDFUNDS + API key)────────────────────
     try:
         from src.data.proxy import fetch_url as _fu_ff
@@ -810,7 +811,7 @@ def fetch_fed_funds_block(fred_api_key: str = '') -> dict:
                                       'series_id': 'FEDFUNDS'}}
     except Exception as _e:
         _ff_errs.append(f'FRED-API:{type(_e).__name__}')
-        print(f'[Macro/FedFunds/FRED-API] ❌ {_e}')
+        print(f'[Macro/FedFunds/FRED-API] ❌ {scrub_secrets(str(_e))}')
     return {'_err_fed_funds': ' | '.join(_ff_errs) or 'all failed'}
 
 
@@ -858,7 +859,7 @@ def _ndc_prev_month_keys(df, value_col: str, cur_date: str) -> dict:
             return {}
         return {'prev_score': _sc, 'prev_date': _pd_s}
     except (KeyError, TypeError, ValueError, IndexError) as _e:
-        print(f'[NDC] 上月值解析失敗 → 不帶:{type(_e).__name__}: {_e}')
+        print(f'[NDC] 上月值解析失敗 → 不帶:{type(_e).__name__}: {scrub_secrets(str(_e))}')
         return {}
 
 
@@ -898,7 +899,7 @@ def fetch_ndc_block() -> dict:
                                        **_ndc_prev_month_keys(_df_tbi, 'monitoring', _d_tbi)}}
             print(f'[NDC/FinMind-TBI] ⚠️ 分數 {_sc_tbi} 超出 [9,45] sanity,跳過')
     except Exception as _e_tbi:
-        print(f'[NDC/FinMind-TBI] ❌ {type(_e_tbi).__name__}: {_e_tbi}')
+        print(f'[NDC/FinMind-TBI] ❌ {type(_e_tbi).__name__}: {scrub_secrets(str(_e_tbi))}')
 
     # 方案 0.5(v19.203 稽核修): 官方 data.gov.tw 6099「景氣指標及燈號」ZIP(keyless,
     # 走 NAS proxy 可達 TW,含官方 monitoring_color 燈號字串)。
@@ -921,7 +922,7 @@ def fetch_ndc_block() -> dict:
                                        **_ndc_prev_month_keys(_z_ndc, 'value', _d_z)}}
             print(f'[NDC/dgtw-6099-ZIP] ⚠️ 分數 {_sc_z} 超出 [9,45] sanity,跳過')
     except Exception as _e_zip_ndc:
-        print(f'[NDC/dgtw-6099-ZIP] ❌ {type(_e_zip_ndc).__name__}: {_e_zip_ndc}')
+        print(f'[NDC/dgtw-6099-ZIP] ❌ {type(_e_zip_ndc).__name__}: {scrub_secrets(str(_e_zip_ndc))}')
 
     # 方案 A: StockFeel 股感(每月更新文章,HTML 含「綜合分數 39」)
     try:
@@ -971,7 +972,7 @@ def fetch_ndc_block() -> dict:
                                            'date': _d3, 'source': 'StockFeel'}}
             print('[NDC/StockFeel] ⚠️ A1/A2/A3 均未匹配')
     except Exception as _e_sf:
-        print(f'[NDC/StockFeel] ❌ {type(_e_sf).__name__}: {_e_sf}')
+        print(f'[NDC/StockFeel] ❌ {type(_e_sf).__name__}: {scrub_secrets(str(_e_sf))}')
 
     print('[NDC] ⚠️ 三源皆失敗(FinMind-TBI / data.gov.tw 6099 / StockFeel),回 _err_ndc 標記')
     return {'_err_ndc': 'FinMind-TBI + data.gov.tw 6099 + StockFeel 三源皆失敗'}
@@ -1094,7 +1095,7 @@ def fetch_export_block(fred_api_key: str = '', finmind_token: str = '') -> dict:
             print(f'[Export/stat.gov.tw] ❌ HTTP {getattr(_r_stat, "status_code", "None")}')
             _ex_errs.append(f'stat.gov.tw:HTTP {getattr(_r_stat, "status_code", None)}')
     except Exception as _e_stat:
-        print(f'[Export/stat.gov.tw] ❌ {type(_e_stat).__name__}: {_e_stat}')
+        print(f'[Export/stat.gov.tw] ❌ {type(_e_stat).__name__}: {scrub_secrets(str(_e_stat))}')
         _ex_errs.append(f'stat.gov.tw:{type(_e_stat).__name__}')
 
     # (v19.85 拔除)原「方案 FM: FinMind TaiwanEconomicIndicator」— dataset 名
@@ -1117,7 +1118,7 @@ def fetch_export_block(fred_api_key: str = '', finmind_token: str = '') -> dict:
                                           'source': 'FRED-API/XTEXVA01TWM664S'}}
             _ex_errs.append('FRED-API:未取得有效序列(OECD MEI 停更)')
         except Exception as _e_fa:
-            print(f'[Export/FRED-API] ❌ {_e_fa}')
+            print(f'[Export/FRED-API] ❌ {scrub_secrets(str(_e_fa))}')
             _ex_errs.append(f'FRED-API:{type(_e_fa).__name__}')
     else:
         _ex_errs.append('FRED-API:skip(無 FRED key)')
@@ -1205,7 +1206,7 @@ def fetch_export_block(fred_api_key: str = '', finmind_token: str = '') -> dict:
                 continue
         _ex_errs.append('data.gov.tw/6053:metadata/CSV 無回應或欄位不符')
     except Exception as _e_dgtw:
-        print(f'[Export/data.gov.tw-6053] ❌ {type(_e_dgtw).__name__}: {_e_dgtw}')
+        print(f'[Export/data.gov.tw-6053] ❌ {type(_e_dgtw).__name__}: {scrub_secrets(str(_e_dgtw))}')
         _ex_errs.append(f'data.gov.tw/6053:{type(_e_dgtw).__name__}')
 
     # 方案 FRED: FRED CSV(XTEXVA01TWM664S,OECD MEI,延遲 2-3 月)
@@ -1237,7 +1238,7 @@ def fetch_export_block(fred_api_key: str = '', finmind_token: str = '') -> dict:
                                           'source': 'FRED/XTEXVA01TWM664S'}}
         _ex_errs.append('FRED-CSV:未取得有效序列(OECD MEI 停更)')
     except Exception as _e_fred:
-        print(f'[Export/FRED-XTEXVA01TWM664S] ❌ {type(_e_fred).__name__}: {_e_fred}')
+        print(f'[Export/FRED-XTEXVA01TWM664S] ❌ {type(_e_fred).__name__}: {scrub_secrets(str(_e_fred))}')
         _ex_errs.append(f'FRED-CSV:{type(_e_fred).__name__}')
 
     # 方案 GOV-MOF: data.gov.tw CKAN(財政部進出口統計)
@@ -1279,7 +1280,7 @@ def fetch_export_block(fred_api_key: str = '', finmind_token: str = '') -> dict:
         print(f'[Export/gov-mof] ❌ res_id={_res_id2}')
         _ex_errs.append('CKAN:無 CSV 資源或欄位不符')
     except Exception as _e_gov2:
-        print(f'[Export/gov-mof] ❌ {type(_e_gov2).__name__}: {_e_gov2}')
+        print(f'[Export/gov-mof] ❌ {type(_e_gov2).__name__}: {scrub_secrets(str(_e_gov2))}')
         _ex_errs.append(f'CKAN:{type(_e_gov2).__name__}')
 
     # §1 Fail Loud:所有方案全失敗 → **不捏造**任何數值(原 v18.330 修正)。

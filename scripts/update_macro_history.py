@@ -83,6 +83,7 @@ from shared.fetch_outcome import (  # noqa: E402
     read_outcome as _read_outcome,
     tag_outcome as _tag,
 )
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 CACHE_DIR = Path("data_cache")
 META_PATH = CACHE_DIR / "metadata.json"
@@ -103,7 +104,7 @@ def _load_existing(name: str) -> pd.DataFrame | None:
     try:
         return pd.read_parquet(path)
     except Exception as e:
-        print(f"[{name}] 讀現有 Parquet 失敗：{type(e).__name__}: {e}")
+        print(f"[{name}] 讀現有 Parquet 失敗：{type(e).__name__}: {scrub_secrets(str(e))}")
         return None
 
 
@@ -146,7 +147,7 @@ def _fetch_url_via_proxy(url: str, params: dict | None = None,
             return requests.get(url, params=params, timeout=timeout,
                                 headers={"User-Agent": "Mozilla/5.0"})
         except Exception as e:
-            print(f"[fetch fallback] {url[:60]} ❌ {type(e).__name__}: {e}")
+            print(f"[fetch fallback] {url[:60]} ❌ {type(e).__name__}: {scrub_secrets(str(e))}")
             return None
 
 
@@ -193,7 +194,7 @@ def _finmind_get(dataset: str, data_id: str, start: str, end: str,
             return _tag(df, _FO.UNDETERMINED, f"FinMind {dataset}: HTTP 200 但回應無 data 清單")
         return df
     except Exception as e:
-        print(f"[FinMind/{dataset}] ❌ {type(e).__name__}: {e}")
+        print(f"[FinMind/{dataset}] ❌ {type(e).__name__}: {scrub_secrets(str(e))}")
         return _tag(pd.DataFrame(), _FO.FETCH_FAILED, f"FinMind {dataset}: exception {type(e).__name__}")
 
 
@@ -215,7 +216,7 @@ def fetch_twii_ohlcv(start: _dt.date, end: _dt.date) -> pd.DataFrame:
         try:
             j = r.json()
         except ValueError as e:      # D3:回應不是 JSON ＝ 明確解析錯誤(與下方「結構缺欄」不同,後者可能只是區間無交易日)
-            print(f"[twii_ohlcv] json decode error: {type(e).__name__}: {e}")
+            print(f"[twii_ohlcv] json decode error: {type(e).__name__}: {scrub_secrets(str(e))}")
             return _tag(pd.DataFrame(), _FO.FETCH_FAILED, "Yahoo ^TWII: 回應不是合法 JSON")
         _chart_err = j.get("chart", {}).get("error") if isinstance(j, dict) else None
         if _chart_err:               # D3:API 明確回報錯誤(chart.error 非 null)
@@ -277,7 +278,7 @@ def fetch_twii_ohlcv(start: _dt.date, end: _dt.date) -> pd.DataFrame:
             return _tag(df, _FO.UNDETERMINED, "Yahoo ^TWII: 回應可解析但 0 筆有效 close")
         return df
     except Exception as e:
-        print(f"[twii_ohlcv] parse error: {type(e).__name__}: {e}")
+        print(f"[twii_ohlcv] parse error: {type(e).__name__}: {scrub_secrets(str(e))}")
         # D3:此處吞掉的例外包含 KeyError('timestamp')（區間無交易日時 Yahoo 的合法形狀）與真正的 schema 漂移,
         # 兩者不可分 ⇒ UNDETERMINED(⛔ 不標 NO_NEW_DATA、不標 FETCH_FAILED);型別名留作證據。
         return _tag(pd.DataFrame(), _FO.UNDETERMINED,
@@ -681,7 +682,7 @@ def fetch_finmind_m1m2(start: _dt.date, end: _dt.date, token: str = "") -> pd.Da
                                                 ef15_fatal_from as _ef15_fatal_from)
     except ImportError as e:
         # §1:印出真正缺什麼,不再吞成固定字串誤導診斷
-        print(f"[finmind_m1m2] import 失敗,無法抓 CBC:{type(e).__name__}: {e}")
+        print(f"[finmind_m1m2] import 失敗,無法抓 CBC:{type(e).__name__}: {scrub_secrets(str(e))}")
         return _tag(pd.DataFrame(), _FO.FETCH_FAILED, f"CBC EF15M01: import 失敗 {type(e).__name__}")
     # ── Tier 1: ms1.json（共用 tw_macro.CBC_MS1_URLS SSOT + fetch_cbc_ms1_rows kernel）──
     # v18.240：URL 清單從 tw_macro import，dead Attachment URL（v18.231 確認 404）已移除
@@ -695,7 +696,7 @@ def fetch_finmind_m1m2(start: _dt.date, end: _dt.date, token: str = "") -> pd.Da
                 data = rows
                 break
         except Exception as e:
-            print(f"[finmind_m1m2/ms1] {url[-40:]} ❌ {type(e).__name__}: {e}")
+            print(f"[finmind_m1m2/ms1] {url[-40:]} ❌ {type(e).__name__}: {scrub_secrets(str(e))}")
     if data is not None:
         try:
             _ms1, _ms1_why = _m1m2_ms1_candidate(data)
@@ -723,7 +724,7 @@ def fetch_finmind_m1m2(start: _dt.date, end: _dt.date, token: str = "") -> pd.Da
         try:
             sdmx = r.json()
         except ValueError as e:
-            print(f"[finmind_m1m2/{_EF15_FILE}] ❌ JSON 解析失敗 {type(e).__name__}: {e}"
+            print(f"[finmind_m1m2/{_EF15_FILE}] ❌ JSON 解析失敗 {type(e).__name__}: {scrub_secrets(str(e))}"
                   f" body={r.text[:300]}")
             _fail_ev = f"CBC {_EF15_FILE}: 回應不是合法 JSON"
         else:
@@ -857,7 +858,7 @@ def fetch_tw_pmi_history(start: _dt.date, end: _dt.date) -> pd.DataFrame:
             try:
                 _j_meta = _r_meta.json()
             except Exception as _e_json:
-                print(f"[tw_pmi] metadata JSON parse fail: {_e_json}")
+                print(f"[tw_pmi] metadata JSON parse fail: {scrub_secrets(str(_e_json))}")
                 _errs.append("metadata 不是合法 JSON")
                 continue
             # ── v19.122:cron 端補齊 `result.distribution`（v19.120 runtime 修正的另一半）──
@@ -942,7 +943,7 @@ def fetch_tw_pmi_history(start: _dt.date, end: _dt.date) -> pd.DataFrame:
                     _df["fetched_at"] = pd.Timestamp.now('UTC').isoformat()
                 return _df
         except Exception as _e_outer:
-            print(f"[tw_pmi] outer {type(_e_outer).__name__}: {_e_outer}")
+            print(f"[tw_pmi] outer {type(_e_outer).__name__}: {scrub_secrets(str(_e_outer))}")
             _errs.append(f"例外 {type(_e_outer).__name__}")
     print("[tw_pmi] ❌ 所有 dgtw metadata URL 皆失敗")
     _empty = pd.DataFrame(columns=["date", "pmi"])
@@ -1129,7 +1130,7 @@ def main():
                   f"stale={_pmi_now.get('is_stale')}）→ 保留既有 durable 快照，不覆寫")
     except Exception as _e_pmi_dur:
         print(f"⚠️ durable PMI 快照步驟失敗（不影響其他 dataset）："
-              f"{type(_e_pmi_dur).__name__}: {_e_pmi_dur}")
+              f"{type(_e_pmi_dur).__name__}: {scrub_secrets(str(_e_pmi_dur))}")
 
     # 任何 fatal error 計入退碼，但仍維持 0 讓 workflow 不爆掉（部分失敗仍 commit 成功部分）
     err_count = sum(1 for m in metadata.values() if m.get("last_error"))

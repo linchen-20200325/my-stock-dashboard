@@ -39,6 +39,7 @@ from urllib.parse import urlparse
 # P2-1 v18.380:_prov_log 統一至 src/data/core/provenance.py
 from src.data.core.provenance import prov_log as _prov_log_unified
 from shared.inst_labels import is_foreign_dealer_label  # 批 Z40 法人身分別判定 SSOT(L0)
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 
 def _prov_log(fn_name: str, source: str, result_summary: str):
@@ -204,7 +205,7 @@ def _fetch_institutional(date_str: Optional[str] = None):
                     "自營商":     {"net": round(dealer, 2)},
                 }
             except Exception as e:
-                print(f"[NAS/institutional/{ds}] {url.split('/')[-1]}: {e}")
+                print(f"[NAS/institutional/{ds}] {url.split('/')[-1]}: {scrub_secrets(str(e))}")
     print("[NAS/institutional] ❌ 所有日期/來源失敗")
     _prov_log('_fetch_institutional', 'TWSE:BFI82U(NAS direct):all-dates-fail',
               'None:5-days-all-fail')
@@ -265,7 +266,7 @@ def _fetch_margin_balance(date_str: Optional[str] = None):
                                   f'float:{result}億')
                         return result
         except Exception as e:
-            print(f"[NAS/margin_balance/{ds}] {e}")
+            print(f"[NAS/margin_balance/{ds}] {scrub_secrets(str(e))}")
 
     print("[NAS/margin_balance] ❌ 所有日期失敗")
     _prov_log('_fetch_margin_balance', 'TWSE:MI_MARGN(NAS direct):all-dates-fail',
@@ -301,7 +302,7 @@ def _fetch_export_yoy():
                         except Exception:
                             continue
         except Exception as e:
-            print(f"[NAS/export_yoy] {url}: {e}")
+            print(f"[NAS/export_yoy] {url}: {scrub_secrets(str(e))}")
     print("[NAS/export_yoy] ❌ 所有來源失敗")
     _prov_log('_fetch_export_yoy', 'MOF:trade(NAS direct):all-urls-fail',
               'None:2-urls-all-fail')
@@ -336,7 +337,7 @@ def _fetch_business_indicator():
                               f'dict:signal={result["signal"]}:score={result["score"]}')
                     return result
         except Exception as e:
-            print(f"[NAS/business_indicator] {url}: {e}")
+            print(f"[NAS/business_indicator] {url}: {scrub_secrets(str(e))}")
     print("[NAS/business_indicator] ❌ 所有來源失敗")
     _prov_log('_fetch_business_indicator', 'NDC(NAS direct):all-urls-fail',
               'None:2-urls-all-fail')
@@ -378,7 +379,7 @@ def proxy_relay(url: str, _=Depends(_auth)):
             media_type=_r.headers.get('Content-Type', 'application/octet-stream'),
         )
     except Exception as _e_px:
-        print(f'[NAS/proxy] ❌ {url[:80]} {type(_e_px).__name__}: {_e_px}')
+        print(f'[NAS/proxy] ❌ {url[:80]} {type(_e_px).__name__}: {scrub_secrets(str(_e_px))}')
         raise HTTPException(status_code=502, detail=f'中繼失敗: {_e_px}')
 
 

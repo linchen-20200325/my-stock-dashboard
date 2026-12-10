@@ -51,6 +51,7 @@ from shared.ttls import TTL_30MIN, TTL_1HOUR
 from shared.fail_cooldown import (CachedFailure as _CachedFailure, FailCooldown as _FailCooldown,
                                   NO_HIT as _FC_NO_HIT)
 from src.data.core import StockDataLoader, _LOADER_VERSION
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 
 def _get_finmind_token() -> str:
@@ -255,7 +256,7 @@ def _fetch_dividend_data_body(sid):
             _fm_errs.append(f'REST status={_fm_rest_status} msg={_div_jd.get("msg", "")}')
     except Exception as _e_div_rest:
         # §1:不靜默吞;REST 失敗落 log 後走 SDK / yfinance / TWSE 備援
-        print(f'[股利] {sid} FinMind REST 失敗: {type(_e_div_rest).__name__}: {_e_div_rest}')
+        print(f'[股利] {sid} FinMind REST 失敗: {type(_e_div_rest).__name__}: {scrub_secrets(str(_e_div_rest))}')
         _fm_errs.append(f'{type(_e_div_rest).__name__}: {_e_div_rest}')
     # ── 1b: FinMind SDK(REST 沒給資料才試;production 未安裝 → ImportError)──
     if ddf is None or ddf.empty:
@@ -274,7 +275,7 @@ def _fetch_dividend_data_body(sid):
             ddf = dl.taiwan_stock_dividend(stock_id=sid, start_date=_fm_start)
             _fm_sdk_answered = True
         except Exception as _e_div_sdk:
-            print(f'[股利] {sid} FinMind SDK 路徑失敗: {type(_e_div_sdk).__name__}: {_e_div_sdk}')
+            print(f'[股利] {sid} FinMind SDK 路徑失敗: {type(_e_div_sdk).__name__}: {scrub_secrets(str(_e_div_sdk))}')
             _fm_errs.append(f'{type(_e_div_sdk).__name__}: {_e_div_sdk}')
     try:
         if ddf is not None and not ddf.empty:
@@ -294,7 +295,7 @@ def _fetch_dividend_data_body(sid):
                 source = 'FinMind'
     except Exception as _e_div_fm:
         # §1:不靜默吞;FinMind 解析失敗落 log 後走 yfinance/TWSE 備援
-        print(f'[股利] {sid} FinMind 路徑失敗: {type(_e_div_fm).__name__}: {_e_div_fm}')
+        print(f'[股利] {sid} FinMind 路徑失敗: {type(_e_div_fm).__name__}: {scrub_secrets(str(_e_div_fm))}')
         _fm_errs.append(f'{type(_e_div_fm).__name__}: {_e_div_fm}')
         _fm_sdk_answered = False
     # 「確定失敗」:REST 沒回 200(200 但空 = 真的沒有)且 SDK 也沒有回答(拋例外/未安裝)。
@@ -322,7 +323,7 @@ def _fetch_dividend_data_body(sid):
                     source = 'yfinance'
         except Exception as _e_div_yf:
             # §1:不靜默吞;yfinance 備援失敗落 log 後走 TWSE 備援
-            print(f'[股利] {sid} yfinance 備援失敗: {type(_e_div_yf).__name__}: {_e_div_yf}')
+            print(f'[股利] {sid} yfinance 備援失敗: {type(_e_div_yf).__name__}: {scrub_secrets(str(_e_div_yf))}')
             _legs[DIVIDEND_LEG_YFINANCE] = f'{type(_e_div_yf).__name__}: {_e_div_yf}'
 
     # ── 備援3: TWSE 除權息資料(官方,免Token)──
@@ -363,7 +364,7 @@ def _fetch_dividend_data_body(sid):
                     source = 'TWSE'
         except Exception as _e_div_tw:
             # §1 v19.80(N5):四源鏈最後一段原靜默吞 — 補 log,行為不變(回無股利)
-            print(f'[股利] {sid} TWSE 備援失敗: {type(_e_div_tw).__name__}: {_e_div_tw}')
+            print(f'[股利] {sid} TWSE 備援失敗: {type(_e_div_tw).__name__}: {scrub_secrets(str(_e_div_tw))}')
             _legs[DIVIDEND_LEG_TWSE] = f'{type(_e_div_tw).__name__}: {_e_div_tw}'
 
     # v18.351 PR-Q1 S-PROV-1 phase 19:stderr 記 provenance(§2.2 audit trail)。
@@ -553,7 +554,7 @@ def fetch_financials(sid, industry: str = ""):
                 print(f"[FM-CF] ✅ 資本支出={_capex / 1e8:.2f}億")
     except Exception as _e_cf:
         fetch_errors.append(f"FinMind-CF:{type(_e_cf).__name__}:{_e_cf}")
-        print(f"[FM-CF] ❌ {_e_cf}")
+        print(f"[FM-CF] ❌ {scrub_secrets(str(_e_cf))}")
 
     def _fmt(v): return f"{v / 1e8:.1f}" if v else "-"
     print(f"[FIN] {sid}: cl={_fmt(cl)}億  cx={_fmt(cx)}億  capex={_fmt(_capex)}億")
@@ -626,7 +627,7 @@ def _fetch_revenue_body(sid):
     except _CachedFailure:
         raise
     except Exception as e:
-        print(f"[fetch_revenue] {e}")
+        print(f"[fetch_revenue] {scrub_secrets(str(e))}")
         raise _CachedFailure((None, str(e)))   # XV-M3-S3:例外 → 不入快取(回傳值同修前)
 
 
@@ -679,7 +680,7 @@ def _fetch_quarterly_body(sid, _ver=4):  # _ver 改變即清除舊快取
     except _CachedFailure:
         raise
     except Exception as e:
-        print(f"[fetch_quarterly] {e}")
+        print(f"[fetch_quarterly] {scrub_secrets(str(e))}")
         raise _CachedFailure((None, str(e)))   # XV-M3-S3:例外 → 不入快取(回傳值同修前)
 
 
@@ -741,7 +742,7 @@ def _fetch_quarterly_extra_body(sid, _ver=2):  # _ver 改變即清除舊快取
     except _CachedFailure:
         raise
     except Exception as e:
-        print(f"[fetch_quarterly_extra] {e}")
+        print(f"[fetch_quarterly_extra] {scrub_secrets(str(e))}")
         raise _CachedFailure((None, str(e)))   # XV-M3-S4c:例外 → 不入快取(回傳值同修前)
 
 

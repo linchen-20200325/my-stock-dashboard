@@ -29,6 +29,7 @@ import datetime as _dt
 import time as _time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from concurrent.futures import TimeoutError as _FutTimeoutError
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 # v19.170:Python < 3.11 的 concurrent.futures.TimeoutError 並非 builtins.TimeoutError
 # 的別名(3.11 起才合併)。原本只 `except TimeoutError` 在舊版會漏接 → as_completed
@@ -106,7 +107,7 @@ def fetch_macro_bundle(
             on_job_done(_name, bool(_ok), str(_detail))
         except Exception as _e_cb:   # noqa: BLE001 — §1:出聲但不擋取數
             print(f'[並發] ⚠️ on_job_done({_name!r}) 回呼失敗,已略過:'
-                  f'{type(_e_cb).__name__}: {_e_cb}')
+                  f'{type(_e_cb).__name__}: {scrub_secrets(str(_e_cb))}')
 
     # F2:caller 未注入 session 時,本層(L3)向 L1 取 SSOT。
     # 時點對齊舊版(caller 端 `bps_session=_bps()`),不延後到 rescue 分支。
@@ -143,7 +144,7 @@ def fetch_macro_bundle(
                     except Exception as _e_it:
                         # §1 Fail Loud:單檔失敗顯式設 None + 出聲,不靜默補值
                         _out[_n_in] = None
-                        print(f'[並發-內層] ❌ {_n_in}: {type(_e_it).__name__}: {_e_it}')
+                        print(f'[並發-內層] ❌ {_n_in}: {type(_e_it).__name__}: {scrub_secrets(str(_e_it))}')
             except _TIMEOUT_EXC:
                 print(f'[並發-內層] ⚠️ 全域 {_g_limit}s 超時,'
                       f'保留已完成 {len(_out)}/{len(_f_in)} 檔')
@@ -178,7 +179,7 @@ def fetch_macro_bundle(
         try:
             return fetch_margin_balance()
         except Exception as _em:
-            print(f'[融資] ❌ {_em}')
+            print(f'[融資] ❌ {scrub_secrets(str(_em))}')
             return None
 
     def _job_adl():
@@ -198,7 +199,7 @@ def fetch_macro_bundle(
         _li_build_fn = _li_mod.build_leading_fast
         print(f'[先行指標] v={getattr(_li_mod, "LI_VERSION", "?")} token={bool(li_token)}(併池)')
     except Exception as _e_li_imp:
-        print(f'[先行指標] ❌ import 失敗 {type(_e_li_imp).__name__}: {_e_li_imp}')
+        print(f'[先行指標] ❌ import 失敗 {type(_e_li_imp).__name__}: {scrub_secrets(str(_e_li_imp))}')
 
     def _job_li():
         if _li_build_fn is None:
@@ -248,7 +249,7 @@ def fetch_macro_bundle(
                     _notify(name, True, f'{_time.time()-_t_start:.1f}s')
                 except Exception as _fe:
                     _results[name] = None
-                    print(f'[並發] ❌ {name}: {type(_fe).__name__}: {_fe}')
+                    print(f'[並發] ❌ {name}: {type(_fe).__name__}: {scrub_secrets(str(_fe))}')
                     _notify(name, False, f'{type(_fe).__name__}: {_fe}')
         except _TIMEOUT_EXC:   # v19.170:相容 Python < 3.11(見檔頭 _TIMEOUT_EXC 註解)
             print(f'[並發] ⚠️ as_completed {_AS_COMPLETED_TIMEOUT}s 超時,補救已完成結果')
@@ -404,7 +405,7 @@ def fetch_macro_bundle(
                     inst_date = _ld_i
                     print(f'[FinMind-Inst] ✅ {inst}')
             except Exception as _ei:
-                print(f'[FinMind-Inst] ❌ {_ei}')
+                print(f'[FinMind-Inst] ❌ {scrub_secrets(str(_ei))}')
         # ── v19.175 P0:回傳契約收斂 —— inst 一律是 dict ────────────────────
         # 本函式 docstring 宣告 `'inst': dict`,但上面
         # `inst_res = _results.get('inst') or (None, None)` 在 inst job 逾時

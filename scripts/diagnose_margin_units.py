@@ -156,6 +156,8 @@ _REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
+
 
 # ════════════════════════════════════════════════════════════════
 # 輸出：同時 tee 到 stdout + 記憶體（最後由 Python 自己寫 UTF-8 檔）
@@ -941,5 +943,5 @@ if __name__ == "__main__":
     except SystemExit:
         raise
     except Exception:  # noqa: BLE001  §1 Fail Loud：印完整 traceback，不吞
-        traceback.print_exc()
+        print(scrub_secrets(traceback.format_exc()), file=sys.stderr)
         raise SystemExit(1)

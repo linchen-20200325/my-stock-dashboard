@@ -132,13 +132,13 @@ def _macro_state(*, require_valid_risk_cap: bool = False) -> dict:
         from src.services.allocation_service import get_macro_regime
         return get_macro_regime(**_kw)
     except Exception as _e:      # noqa: BLE001 — 無 session context 屬預期,退第 2 順位
-        print(f"[ai_qa regime] get_macro_regime 不可用({type(_e).__name__}: {_e})"
+        print(f"[ai_qa regime] get_macro_regime 不可用({type(_e).__name__}: {scrub_secrets(str(_e))})"
               f" → 退回 macro_state_locker.get_macro_state()(僅讀 macro_state.json)")
     try:
         from src.services.macro_state_locker import get_macro_state
         return get_macro_state(**_kw)
     except Exception as _e:      # noqa: BLE001 — §1:取數失敗就是失敗,不猜一個 regime
-        print(f"[ai_qa regime] get_macro_state 也失敗:{type(_e).__name__}: {_e}")
+        print(f"[ai_qa regime] get_macro_state 也失敗:{type(_e).__name__}: {scrub_secrets(str(_e))}")
         return {}
 
 
@@ -217,7 +217,7 @@ def _tool_get_market_state(*, require_valid_risk_cap: bool = False) -> dict:
             from src.services.allocation_service import get_breadth_proxy_presence
             _proxy = get_breadth_proxy_presence()
         except Exception as _e:  # noqa: BLE001 — 拿不準 ⇒ 中性句（⛔ 不猜任何一邊）
-            print(f"[ai_qa] get_breadth_proxy_presence 失敗：{_e!r} —— 改用中性句")
+            print(f"[ai_qa] get_breadth_proxy_presence 失敗：{scrub_secrets(repr(_e))} —— 改用中性句")
             _proxy = None
         # DEC-075 回修（MUST-2）：缺真實廣度 ⇒ ⛔ 不說「macro_state.json 無快照」（檔案可能有效，只是 (a) 不採用）、
         #   ⛔ 不叫人一鍵更新（I-4）。其餘未評估原因的既有文案逐字照舊（下一段）。
@@ -279,7 +279,7 @@ def _tool_get_market_state(*, require_valid_risk_cap: bool = False) -> dict:
         if macro_state_is_expired(_file):
             _file = {}
     except Exception as _e:      # noqa: BLE001 — 附加欄位缺席不影響主結論
-        print(f"[ai_qa regime] 讀 macro_state.json 附加欄位失敗:{type(_e).__name__}: {_e}")
+        print(f"[ai_qa regime] 讀 macro_state.json 附加欄位失敗:{type(_e).__name__}: {scrub_secrets(str(_e))}")
     _extra = {k: _file[k] for k in ("systemic_risk_level", "Macro_Phase") if k in _file}
     # 批 Z34（客戶 2026-10-10 Q-z12／Q-z14）：規則引擎 8 項輸入全缺時落檔的 fail-safe（「系統異常」＋引擎的
     #   `missing_inputs`）是「缺資料」，不得把它的「危險／系統異常」當鎖定快照結論附給 AI；同 §十一 判斷式。
