@@ -290,7 +290,9 @@ class TestL3Reports:
         stock_env(_CF_FAIL)
         f: dict = {}
         m = DS.fetch_metrics("2330", T.KIND_STOCK, failed=f)
-        assert m["mj_score_pct"] is not None, "前提：少一張表時 L3 仍會算出一個分數"
+        # FH-S2 R-2（GPT Q2）：現金流量表缺 → 存活能力模組未評估 → 整體 N/A（不再以殘缺資料給出分數）。
+        # 修前此處前提是「仍會算出一個分數」；本測試真正要守的是「失敗必須被回報」（下一行），不依賴有無分數。
+        assert m["mj_score_pct"] is None, "R-2：現金流量表缺 → 整體 N/A，無分數"
         assert _CF in f[DS.FAILED_STATEMENTS]
 
     def test_a_statements_exception_is_reported(self, stock_env, monkeypatch):

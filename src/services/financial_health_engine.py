@@ -903,8 +903,22 @@ def _no_ai_financial_structure(fd: dict) -> dict:
             debt = round(_eff_liab / _eff_assets * 100, 1)
             if lt_liab == 0 and _tl > _cl > 0:
                 lt_liab = _tl - _cl
+    # R-1（GPT Q2，Missing≠0）：權益「查無」≠「真 0」。查無 → 依恆等式 總資產−總負債 合法推導
+    # （兩者皆為觀測值且 資產>負債）；推導不出 → 該項「未評估」（沿用 NA_FIELD_ABSENT），⛔ 不以 0 代入算出假 Fail。
+    # 真 0（欄位在、值為 0）維持原公式與原語意。
+    _eq_raw, _eq_state = _read(fd, "股東權益(千)")
+    _eq_missing = False
+    if _eq_state == FIELD_ABSENT:
+        _ta_o, _ta_s = _read(fd, "總資產(千)")
+        _tl_o, _tl_s = _read(fd, "總負債(千)")
+        if _ta_s == FIELD_VALUE and _tl_s == FIELD_VALUE and _ta_o > _tl_o > 0:
+            eq = _ta_o - _tl_o
+        else:
+            _eq_missing = True
     if ppe > 0:
-        if eq == 0 and lt_liab == 0:
+        if _eq_missing:
+            lt_st, lt_val = "N/A", NA_FIELD_ABSENT
+        elif eq == 0 and lt_liab == 0:
             lt_st, lt_val = "N/A", "N/A (股東權益資料不足)"
         elif eq > 0 and eq < ppe * 0.001:
             # equity 極小（< 0.1% of ppe），疑似欄位誤配，避免計算出荒謬的 0%
