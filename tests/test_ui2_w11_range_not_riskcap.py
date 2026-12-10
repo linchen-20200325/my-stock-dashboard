@@ -1,0 +1,168 @@
+"""tests/test_ui2_w11_range_not_riskcap.py — NUI2-W11-RANGE-NOT-RISKCAP 字樣守衛（tests-only）。
+
+守的事（DEC-051／PQ-C6-3；W-11 持有頁「建議持股水位（市場端）」卡）：
+  1. 卡標題逐字等於已核准字面 `建議持股水位（市場端）`；說明逐字等於既有句
+     `市場端建議區間尚未開放；這不是投資上限`。期望值**寫死在本檔**（獨立字面 oracle，不看
+     `T.HOLD_CAP_TITLE`／`T.HOLD_CAP_REASON` 自己，避免「改常數、測試跟著綠」；作法比照 test_r7_s10_copy_lock）。
+  2. 卡內全文＝標題＋`⬜ 尚未提供`＋說明，不得多一個字。
+  3. 整頁（fake 6 情境＋real 6 snapshot，共 全部 VM（fake 6 情境＋real snapshot 全部））不得宣稱 Portfolio Risk Cap／風險上限／持股上限／
+     投資上限「已啟用／已開放／已生效」等同義句；扣掉既有說明句後，頁面不得再出現
+     `投資上限|持股上限|風險上限|建議持股區間`。首屏 Risk Cap tile 的 `Risk Cap／⬜ 無法判定` 不受影響。
+
+⛔ 日後若 Copy Gate 核准了新字樣，**只能依核准原文**更新本檔的字面常數；不得為了讓測試通過而放寬任何斷言或刪除守衛。
+⛔ 本檔不改 src、不新增任何產品字串；期望字面全部已存在於 shared/ui2_contract/text.py。
+"""
+from __future__ import annotations
+
+import re
+
+import pytest
+
+from shared.ui2_contract import text as T
+from tests.test_ui2_hold_w11_batch1 import _all_vms, _chunks, _text
+
+# ── 獨立字面 oracle（已核准／既有字串；不是從常數動態讀）────────────────────────────────
+TITLE_LITERAL = "建議持股水位（市場端）"
+REASON_LITERAL = "市場端建議區間尚未開放；這不是投資上限"
+CHIP_LITERAL = "⬜ 尚未提供"
+
+_CAP_RE = re.compile(r'<div class="ui2-primary-slot ui2-h-cap".*?</div></div>', re.S)
+_HEAD_RE = re.compile(r'<div role="heading"[^>]*>(.*?)</div>', re.S)
+_SUBJECT = r"(?:Portfolio\s*Risk\s*Cap|Risk\s*Cap|風險上限|持股上限|投資上限|建議持股區間|建議持股水位|持股水位)"
+#: 「已／現已／正式 ＋ 啟用／開放／生效／上線／設定」；前面是 尚／未／不 者（尚未開放、不是…）不算宣稱。
+_CLAIM_RE = re.compile(r"(?<![尚未不])(?:已|現已|正式)(?:啟用|開放|生效|上線|設定)")
+_BANNED_AFTER_REASON = re.compile(r"投資上限|持股上限|風險上限|建議持股區間")
+
+
+def _norm(s: str) -> str:
+    return re.sub(r"\s+", "", s)
+
+
+def _claims(text: str) -> list[str]:
+    """宣稱句：claim 前後 12 字內出現主詞（Risk Cap／上限／水位…）。"""
+    out = []
+    for m in _CLAIM_RE.finditer(text):
+        window = text[max(0, m.start() - 12): m.end() + 12]
+        if re.search(_SUBJECT, window):
+            out.append(window)
+    return out
+
+
+def check_cap_chunks(chunks: list[str]) -> list[str]:
+    """對一個持有頁的所有 markdown chunk 做守衛；回傳違規清單（空＝通過）。"""
+    bad: list[str] = []
+    caps = [m.group(0) for c in chunks for m in _CAP_RE.finditer(c)]
+    if len(caps) != 1:
+        return [f"建議持股水位卡數量不是 1：{len(caps)}"]
+    cap = caps[0]
+    head = _HEAD_RE.search(cap)
+    head_text = _text(head.group(1)).strip() if head else ""
+    if head_text != TITLE_LITERAL:
+        bad.append(f"卡標題不是已核准字面：{head_text!r}")
+    if _norm(_text(cap)) != _norm(TITLE_LITERAL + CHIP_LITERAL + REASON_LITERAL):
+        bad.append(f"卡內全文不是 標題＋⬜ 尚未提供＋既有說明句：{_norm(_text(cap))!r}")
+    page = re.sub(r"\s+", " ", " ".join(_text(c) for c in chunks))
+    if re.search(r"Portfolio\s*Risk\s*Cap", page, re.I):
+        bad.append("整頁出現 Portfolio Risk Cap")
+    claims = _claims(page)
+    if claims:
+        bad.append(f"整頁出現「已啟用／已開放…」同義宣稱：{claims}")
+    rest = page.replace(REASON_LITERAL, "")
+    hit = _BANNED_AFTER_REASON.findall(rest)
+    if hit:
+        bad.append(f"扣掉既有說明句後仍出現 {sorted(set(hit))}")
+    return bad
+
+
+# ── 字面鎖：常數必須等於已核准字面 ────────────────────────────────────────────────────
+def test_constants_equal_literal_oracle():
+    assert T.HOLD_CAP_TITLE == TITLE_LITERAL
+    assert T.HOLD_CAP_REASON == REASON_LITERAL
+    assert T.TEXT_NOT_PROVIDED == CHIP_LITERAL
+
+
+# ── 正向：全部 VM（fake 6 情境＋real snapshot 全部） 全綠 ───────────────────────────────────────────────────────────────
+def test_all_vms_green(monkeypatch):
+    names = []
+    for name, vm in _all_vms():
+        chunks = _chunks(monkeypatch, vm)
+        assert check_cap_chunks(chunks) == [], name
+        names.append(name)
+    assert sum(n.startswith("fake/") for n in names) == 6      # 六個 fake 情境
+    assert sum(n.startswith("real/") for n in names) >= 6      # real snapshot 不少於原本 6 組（防來源被悄悄清空）
+
+
+# ── 陰性對照：否定句／尚未開放不誤報 ──────────────────────────────────────────────────
+@pytest.mark.parametrize("txt", [
+    "這不是投資上限", "市場端建議區間尚未開放", "尚未開放 Risk Cap", "Risk Cap ⬜ 無法判定",
+    "不是已啟用 的 功能",   # 「不是已啟用」：前綴為「是」不在排除集，但主詞缺席 → 不算宣稱
+])
+def test_negated_phrases_not_flagged(txt):
+    assert _claims(txt) == []
+
+
+@pytest.mark.parametrize("txt", [
+    "Portfolio Risk Cap 已啟用", "持股上限已生效", "風險上限現已開放", "建議持股區間已啟用", "投資上限正式上線",
+])
+def test_claim_phrases_flagged(txt):
+    assert _claims(txt) != []
+
+
+# ── 突變：每一條都必須轉紅 ────────────────────────────────────────────────────────────
+def _loaded_chunks(monkeypatch):
+    from shared.ui2_contract.pages import P4_HOLD
+    from tests.fixtures.ui2_preview_feed import get_preview_page_vm
+    return _chunks(monkeypatch, get_preview_page_vm(P4_HOLD, "loaded"))
+
+
+def _replace_in_cap(chunks: list[str], old: str, new: str) -> list[str]:
+    out, done = [], False
+    for c in chunks:
+        if not done and old in c:
+            c, done = c.replace(old, new, 1), True
+        out.append(c)
+    assert done, f"突變前提不成立：找不到 {old!r}"
+    return out
+
+
+def test_baseline_loaded_is_green(monkeypatch):
+    assert check_cap_chunks(_loaded_chunks(monkeypatch)) == []
+
+
+def test_m1_title_constant_changed_goes_red(monkeypatch):
+    from shared.ui2_contract.pages import P4_HOLD
+    from tests.fixtures.ui2_preview_feed import get_preview_page_vm
+    vm = get_preview_page_vm(P4_HOLD, "loaded")
+    monkeypatch.setattr(T, "HOLD_CAP_TITLE", "建議持股區間")
+    assert check_cap_chunks(_chunks(monkeypatch, vm))             # 既有守衛（用常數當 oracle）抓不到，本守衛必紅
+
+
+def test_m2_reason_claims_open_goes_red(monkeypatch):
+    chunks = _replace_in_cap(_loaded_chunks(monkeypatch), REASON_LITERAL, "市場端建議區間已開放")
+    assert check_cap_chunks(chunks)
+
+
+def test_m3_reason_claims_portfolio_risk_cap_goes_red(monkeypatch):
+    chunks = _replace_in_cap(_loaded_chunks(monkeypatch), REASON_LITERAL, "Portfolio Risk Cap 已啟用")
+    assert check_cap_chunks(chunks)
+
+
+def test_m4_extra_sentence_in_cap_goes_red(monkeypatch):
+    chunks = _replace_in_cap(_loaded_chunks(monkeypatch), REASON_LITERAL, REASON_LITERAL + "；持股上限已生效")
+    assert check_cap_chunks(chunks)
+
+
+def test_m5_title_suffix_goes_red(monkeypatch):
+    chunks = _replace_in_cap(_loaded_chunks(monkeypatch), TITLE_LITERAL, TITLE_LITERAL + "（已啟用）")
+    assert check_cap_chunks(chunks)
+
+
+def test_m6_reason_word_changed_goes_red(monkeypatch):
+    chunks = _replace_in_cap(_loaded_chunks(monkeypatch), "這不是投資上限", "這是投資上限")
+    assert check_cap_chunks(chunks)
+
+
+def test_m7_claim_added_outside_cap_goes_red(monkeypatch):
+    chunks = _loaded_chunks(monkeypatch)
+    chunks = chunks + ['<div>風險上限已啟用</div>']
+    assert check_cap_chunks(chunks)

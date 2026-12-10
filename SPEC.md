@@ -324,6 +324,7 @@ _oauth_sync()
 
 - v4（`evaluate_market_status_v4_final`，僅 price vs ma240 + 期貨）降為「📐 年線位階參考」補充小字，不再主導 ③ 的結論/色彩/持股。
 - ⑩ 快照 regime 與即時 `_tl_eff_reg` 不一致時 → `st.warning` 提醒重按「執行 AI 裁決」。
+- ⑩ 的快照現況補記（AUD-C23，依碼）：Legacy New UI 的系統風險上限快照是 `risk_cap_state.json`（`shared/risk_cap_policy.py::RISK_CAP_STATE_FILE`），由 `src/services/risk_cap_apply.py::compute_and_lock_risk_cap` 先寫本檔、再寫同內容的 `macro_state.json`；快照除 `exposure_limit_pct` 外，蓋章欄為 `risk_cap_ruleset_version`（現行 `risk_cap.v2`）與 `required_core_ok: True`（Required Core `REQUIRED_CORE_INPUTS` 5 鍵全可評估才寫）。Legacy New UI（`src/ui/views`）讀端 `get_macro_state(require_valid_risk_cap=True)`（UI2 `real_feed` 亦以 `get_macro_regime(strict=True, require_valid_risk_cap=True)` 讀，但 UI2 Risk Cap 欄恆為 undeterminable、不收該值，見 `real_canonical._risk_cap_row`）只認兩蓋章欄皆符、且未過 7 天（`MACRO_VERDICT_MAX_AGE_DAYS`）的 `risk_cap_state.json`，否則 `exposure_limit_pct=None`。舊 UI 寫的 `macro_state.json` 不帶蓋章欄。現況總表見 `ARCHITECTURE.md` §0.6。
 
 ### §9.2 集保籌碼大戶雷達介面
 `chip_radar.render_chip_radar(ticker: str = '') -> str`：

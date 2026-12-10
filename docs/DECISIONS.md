@@ -7704,6 +7704,7 @@ Model：Claude Sonnet 5.5  Effort：Medium
 - **與既有產品裁示的關係**：New UI2 五頁＋頂部導航、六領域協調 OneBrain 與 UI ViewModel／Decision Digest 雙投影，依 PR #1030 中 DEC-142 草案對照；保留 Risk Cap／Single Action Authority／缺值規則；本裁示**不自動核准**新資料來源、新 Sheet schema、行情推估公式、OneBrain runtime、布局施工或交易指令。
 - **治理處理**：`PROJECT_STATE` 保存有效知識、`DECISIONS` 保存本裁示與 supersession、`BACKLOG` 保存待做 Gate、`HANDOFF` 保存最新可恢復接手點、`PROJECT_RULES` 保存工作流程與權限限制；與 #1027/#1030/#1032 相關文件並行修改**必須先協調順序、重新比對 diff／CI／獨立 QA**，不能覆寫其他工作。
 - **決策者**：使用者。**日期**：2026-11-06。**證據限制**：本 session 原文，A/B/C 資料來源判定須逐案測試；本治理 PR 與 #1030/#1033 尚未合併前，**main 未生效**。**實作狀態**：僅 docs-only Gate；未作 live probe、產品實作或正式數據篩除。
+  - **更正（有意識的更正，不是漏刪；2026-12-10；決策者 AI 總管〔事實更新〕；上一行原文一字未改）**：上一行「本治理 PR 與 #1030/#1033 尚未合併前，main 未生效」為 2026-11-06 提案時點註記；GitHub LIVE：#1033 已合併（2026-11-07T07:37:28Z）、#1030 與 #1034 均 closed 未合併。本條現以 main 的 `docs/DECISIONS.md` 登記為準（見 DEC-141～145 上方「治理說明」），不再適用「合併前未生效」。
 
 
 ### DEC-144｜三方案比較、推薦、最小人工介入與避免原地試錯（客戶 2026-11-07）
@@ -7713,6 +7714,7 @@ Model：Claude Sonnet 5.5  Effort：Medium
 - **案例（狀態非最終結果）**：2026-11-07 GitHub 查核時 #1036 head 905def98、#1037 head dfbc8559、#1038 head 9e7014c7 的原生 PR CI 已從 action_required 轉為 in_progress，應沿用既有 CI 而非重複要求客戶批准。舊 head 綠燈不得套用新 head；必要檢查與 parquet、metadata、觀測日期仍須獨立複驗，不能宣告三 PR 已可合併。
 - **安全邊界**：不改上位 CLAUDE.md／PROCESS.md 與既有授權 Gate；不得跳過 required CI／獨立 QA、偽造資料來源證據、變更 Risk Cap／公式或未經核准的新 UI Layout；只能執行 GitHub 工具確實提供的動作，不得聲稱可用不存在的 workflow-approval 操作。
 - **決策者**：使用者。**日期**：2026-11-07。**範圍**：my-stock-dashboard 跨 AI 協作、請示與問題解決。**落盤**：#1034 docs-only Draft PR，合併前不視為 main 生效。
+  - **更正（有意識的更正，不是漏刪；2026-12-10；決策者 AI 總管〔事實更新〕；上一行原文一字未改）**：上一行「落盤 #1034／合併前不視為 main 生效」為 2026-11-07 提案時點註記；GitHub LIVE：#1034 closed 未合併。本條現以 main 的 `docs/DECISIONS.md` 登記為準（見 DEC-141～145 上方「治理說明」），不再適用「合併前不視為 main 生效」。
 
 
 ### DEC-145｜每小時 GitHub 巡檢留下可恢復紀錄；非必要靜默，直到需給 Claude 提示語（客戶 2026-11-07）
@@ -7721,6 +7723,7 @@ Model：Claude Sonnet 5.5  Effort：Medium
 - **裁示**：既有每小時巡檢應真正讀 GitHub 最新 main、PR/diff/head、CI/QA、branch、規格及五治理文件。需持久保存的有效進度、未完成事項、風險、決策與下一步走既有文件 checkpoint，不能依賴 ChatGPT 長對話；在工作不衝突且符合 CI／PR 治理下，ChatGPT 可自主處理文書，Claude Code 主責寫 CODE，只有需要 Claude 的明確工程工作時才向使用者提供完整可複製提示語（附模型、Effort、範圍、驗收與停止條件），使用者轉貼並回報。原則上**靜默**，例行狀態、無變化與文書中間進度不通知；真正客戶 Gate、Claude 新提示語、必要交接例外。
 - **長對話恢復**：ChatGPT 應在關鍵階段先把正式紀錄保存到 GitHub，再給可複製的新對話交接摘要；不得宣稱能在使用者離線時測量剩餘 token、自動遷移對話或無限背景施工。定期任務每小時只在支持的工具／權限／既有授權內行動；Draft 仍非 main 生效。
 - **決策者**：使用者。**日期**：2026-11-07。**落盤**：#1034 docs-only Draft PR，合併前未生效於 main。
+  - **更正（有意識的更正，不是漏刪；2026-12-10；決策者 AI 總管〔事實更新〕；上一行原文一字未改）**：上一行「落盤 #1034／合併前未生效於 main」為 2026-11-07 提案時點註記；GitHub LIVE：#1034 closed 未合併。本條現以 main 的 `docs/DECISIONS.md` 登記為準（見 DEC-141～145 上方「治理說明」），不再適用「合併前未生效」。
 
 
 ### DEC-146｜五頁頂部導覽視覺方向核准；不做臨時五頁 Drawer B0（客戶 2026-11-07）

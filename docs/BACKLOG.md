@@ -20,7 +20,7 @@
 |---|---|---|
 | **AUD-C17** | OPEN | mops_bulk_fetcher::_find_col 以子字串比對，「本期淨利（淨損）」先命中「繼續營業單位本期淨利」，NI 與 EPS 正負號相反 138 列／86 檔；修精確比對後須重抓季快照（排程）。owner：總管；出處 AUD-C4 語意組 A，1 組驗證。程式碼修正已合併 #1591（main 6e051fb2）；既有季快照仍為修前值，重抓＝具名 Gate AUD-C17-REFETCH（MOPS 權利 NV／DG-LIC，未裁前不觸發；#1199 c7568215860；owner AI2；恢復條件＝DG-LIC 對 MOPS 公開快照之處置裁示）。 |
 | **AUD-C13** | OPEN | 帳本後續小項：09-23 疑似過期重複列、平日國定假日異常 K 棒只擋週末、max_score 全 null、twii_ohlcv.parquet 缺 09-22 且史含 09-20 週日假 K；動凍結檔須客戶裁示（不可逆）。owner：總管（非凍結）／客戶（凍結檔）。 |
-| **AUD-L4** | OPEN | PE 河流圖 Q4 +60 天 lookahead（僅圖，PIT 修正）；先判新舊 UI call path（舊 UI 凍結）。owner：總管。 |
+| **AUD-L4** | OPEN | 排除（DEC-019，僅舊 UI 使用；A1 判定）：PE 河流圖 Q4「季末 +60 天」約前視 30 天（僅圖，PIT）；呼叫鏈 app.py:956 → tab_stock.py:953 → section_357_valuation._render_pe_river（L304–345）。恢復條件＝UI2 要用時，改直接取 `shared/staleness.py` 的法定期限 SSOT。owner：總管。 |
 | **AUD-L6** | OPEN | HEALTH_WEIGHT 0.6／0.4 證據基礎過期（壞資料＋look-ahead＋腿停用）；改權重屬模型變更須客戶裁示。owner：客戶。 |
 | **AUD-L10** | OPEN | news 來源（T4）無可信度分級（待判，僅登記）。owner：總管。 |
 | **AUD-L11** | OPEN | MOPS 重大訊息未抓取（新資料源，須客戶核准並過資料權利）。owner：客戶。 |
@@ -36,7 +36,7 @@
 | **VN1-PG-CUTOFF-VERIFY** | OPEN | 以官方來源驗證盤後資料可得時刻（期交所三大法人期貨未平倉、FinMind 入庫、證交所收盤定案），再決定是否固化台北 16:00；目前只二手證據；未經客戶裁示不得把16:00寫成正式規則。owner：總管→客戶（DEC-070）。 |
 | **VN1-PG-TWII-MISS-FREQ** | OPEN | 累積 Yahoo ^TWII 缺棒頻率與證據（DEC-070 Q2）；#913 已有 dropna 筆數 log 但無持久累積；達證據後送客戶決定是否研究證交所官方加權指數來源（新來源＝Decision Gate）。owner：總管→客戶。 |
 | **VN1-PG-YAHOO-PROBE** | OPEN | Yahoo 行為未驗證（日線是否含 Cboe 盤前報價、前日 Close 是否等官方收盤、是否事後改值、history_metadata 可用性、^TWII 盤中是否含暫定 bar）；需能連 Yahoo 環境以 Actions log-only 探針驗證，未經指派不新增 workflow。owner：客戶觸發。 |
-| **VN1-PG-L-PIT-GAPS** | OPEN | PIT 技術缺口：(a)^TWII 同次 refresh 三條抓取路徑最後一根可能不同 (b)先行指標抽取器往回找第一有效值致錯日 (c)runner 未設 TZ date.today()／Timestamp.now() 為 UTC (d)US_SESSION_CLOSE_UTC_HOUR 對 VIX 不保守 (e)文件 Yahoo EOD 時點只在夏令成立；(a)(b) 併 PIT-CONSISTENCY 實作批。owner：總管。 |
+| **VN1-PG-L-PIT-GAPS** | OPEN | PIT 技術缺口：(a)^TWII 同次 refresh 三條抓取路徑最後一根可能不同 (b)先行指標抽取器往回找第一有效值致錯日 (c)已結案（P1）：落在窗內的 cron 有 3 個——export_db 已由 #1596 修、push_holdings 已由 #1594 修、weekly_report 本來就用台北時區；update_macro_history 與 sector_flow 僅於手動 dispatch 落入窗內才有問題，屬假設，依 §39 排除 (d)（B1）常數 US_SESSION_CLOSE_UTC_HOUR 沒有用在 VIX；VIX 路徑（risk_radar.py:116-124、macro_snapshot.fetch_vix_block、dividend_station_service:549）沒有判斷「進行中的 K 棒」，併入 VN1-PG-VIX-ASOF Gate；新 UI2 沒有 VIX consumer（real_canonical.py:623 not_provided） (e)文件 Yahoo EOD 時點只在夏令成立（見 PROJECT_RULES 修正批）；(a)(b) 併 PIT-CONSISTENCY 實作批。owner：總管。 |
 | **VN1-C-MD-V2-AUDIT** | OPEN | Market Direction v2 後續 Audit：GitHub 無此名稱定義，定義來源待客戶提供，不得推測；客戶確認範圍與指涉後才登記。owner：客戶。 |
 | **VN1-C-CALENDAR** | OPEN | Calendar／settlement／holiday context（交易日曆、結算日、休市）：台股日曆已有（twse_holiday_fetcher／trading_days／trading_calendar_service，不含颱風臨時休市），無美股日曆，期貨結算日規則無定義來源；可併 VN1-PG-PIT-CONSISTENCY 研究。owner：客戶（Decision Gate）。 |
 | **VN1-MT-VALUATION** | OPEN | 大盤 EPS×PE 情境估值矩陣（客戶研究框架）：大盤 EPS／PE／forward EPS 不存在，研究可用來源；新資料源＝Decision Gate，不得自估 EPS／PE。owner：客戶。 |
@@ -117,11 +117,11 @@
 | **EPS-GATE-E0-E6** | GATE | 大盤 EPS 預估 Gate E-0~E-6 待客戶裁示、未啟動；僅准唯讀研究，不新增 EPS 來源/公式/runtime，不得宣稱估值或指數預測已可算。DEC-158⑤。 |
 | **G-F1** | GATE | Stage F Gate：G-F1 已裁方案 A(DEC-161)；待客戶：G-F2 headless 持股授權、G-F3 A2 stale 取向、G-F4 Digest v2 B＋M1 schema/compat/PIT、G-F5 production caller 時機(前置 XV-C05、AB4R-WIRE-BUILDER)、G-F6 AUTH/Active Sheet 前置。headless 市場輸入缺口見 DEC-160/161。；G-F1：客戶方向 Gate——是否希望 OneBrain 使用真正可信的市場位階／廣度資訊；若同意僅授權後續來源／PIT／授權可行性研究，不授權 fetcher／cron／Secret／接線；公共資料可否覆蓋四段 Digest 仍 NV。DEC-161 已裁方案 A 不重問。待總管整理成客戶 Decision Gate。 |
 | **BL-L2109** | OPEN | tw_pmi 未登記於 CACHE_DATASET_CADENCE，預設 stale；補登記屬正式碼，需另授權；無授權不動。owner 客戶授權後由總管派工。INFERENCE |
-| **BL-L2118** | OPEN | fetch_margin_balance 實際備援鏈（FinMind→MI_MARGN→HiStock→Goodinfo→Yahoo→鉅亨）與憲法 §2.1 寫的 TWSE→HiStock→Wearn 不一致；以碼為準，文件待對齊。owner 總管。NV 現行憲法是否已更新 |
+| **BL-L2118** | DONE | fetch_margin_balance 實際備援鏈（FinMind→MI_MARGN→HiStock→Goodinfo→Yahoo→鉅亨）曾與憲法 §2.1 寫的 TWSE→HiStock→Wearn 不一致；已結（以碼為準）：PROJECT_RULES 40·§2.1「TW 融資餘額」（main L1608）已改指 fetch_margin_balance 本體、不重抄鏈；main 上已無「TWSE→HiStock→Wearn」作為融資鏈的敘述（L1869 是 FinMind quota 通用 fallback，非融資鏈）；見 DATACONTRACT-MARGIN-CHAIN-ORDER。owner 總管。 |
 | **BL-L2138** | OPEN | Digest 摘要在站內證據被拒用時只寫「規則層未產出可引用依據」，無法區分 stale／fetch_failed（Digest v1 無原因欄）；補欄須 Gate。owner 客戶授權。 |
 | **I1140-AI-FUTURE-ASOF** | OPEN | ai_qa_service／ai_structured_summary 對未來日不標過期；AI 路徑實際出現未來日資料時處理。owner 總管。 |
 | **I1140-MARGIN-UNIT-MIX** | OPEN | 融資歷史內部單位混用僅驗最新點，缺逐列「資料疑義」旗標（v3 §02、DEC-162）；取用歷史序列／趨勢前須補。owner 總管。 |
-| **I1140-SECTOR-DROPPED-PRICE** | OPEN | n_dropped_missing_price=15761 含義 NV；RR-1206：讀 scripts/update_sector_flow.py＋metadata.json 即可判定，不需新儲存；外露方式併接線 Gate。owner 總管。NV |
+| **I1140-SECTOR-DROPPED-PRICE** | OPEN | n_dropped_missing_price=15761 含義已判（P1）：單位是「股票×日」，只涵蓋最近一次抓取的那天；丟棄發生在 sector_flow.py L184-192 的 inner join，條件是沒有有效收盤價；推論（上下界）至少 94% 屬 ticker_sector 母體外（例如權證、ETN）；目前沒有 consumer 顯示這個數字，依 §39 不施工；恢復條件＝出現顯示 coverage 的 consumer，屆時以 industry_map 拆成 in_universe／non_universe；不需新儲存。owner 總管。 |
 | **I1140-NAN-MID-WINDOW** | OPEN | 窗口中段 NaN 仍被 L1 dropna 剔除（DEC-077 既有）；客戶要求或實際錯誤才改。owner 客戶。 |
 | **I1144-WIRING-GATE** | GATE | UI2 市場資金與籌碼 runtime 接線仍未授權（HANDOFF 具名 Gate）。DG-PIT=B＋X、DG-LIC=A 僅取證路徑（DEC-205，終判 HOLD）、DG-COV=B 僅母體（DEC-215）、DG-SCOPE 未裁；TWSE／TPEx 見 DEC-238。owner 客戶。 |
 | **CAPFLOW-WF-APPROVAL-REPLACE** | OPEN | P1：客戶核准（#1199 c7514147633；DEC-239，已登記；`docs/vnext/NEWUI2_MARKET_CAPITAL_FLOW_TEXT_WIREFRAME_2026-11-11.md` 已於 #1513 就地取代為「部分核准」）：G-1 區塊名稱與說明、G-3 B 方案（固定排序完整列出、不截斷、不推薦排名、不新增摘要聚合；板塊金額為既有衍生估算，不稱來源直接淨額）、G-5「資料未取得」、G-10 三大法人合計口徑與僅外資區分、OneBrain 沿既核 R7 §2／A2 頁底（G-11 非本次新核，僅不重問）。G-2／G-4／G-6／G-7／G-8 沿 DEC-164（#1140，2026-11-11）原裁示不變更（重跑 `git grep -n "^### DEC-164" -- docs/DECISIONS.md`）；DEC-164 的 G-1 位置、G-3、G-5 由 DEC-239 取代對應項；線框其餘呈現規格仍含 Dark-only、手機四格／頂部導覽，與 R7 §2 不一致，見 `WF-R7-READ-BEFORE-IMPL`。G-9 正式接線施工未授權，被資料權利 HOLD 擋住：`DEC179-DPE3-TERMS-CONFIRM`、`DGLIC-PER-DATASET-MATRIX`、`RIGHTS-PUSH-FINMIND`（外資／融資現為 FinMind 快取，現行授權索引＝DEC-238〔逐集待核，非自動接線授權〕；DEC-231 為歷史）。FACT：融資 `src/services/margin_fact_service.py::get_margin_fact`、板塊 `src/services/sector_flow_fact_service.py::get_sector_flow_fact` 已存在、0 production caller（`git grep -n "get_margin_fact\|get_sector_flow_fact" -- src app.py shared | grep -v "margin_fact_service.py\|sector_flow_fact_service.py"` 0 命中）；外資（僅外資）無 fact service，須新 L3 讀取端並揭露 foreign_buy 口徑隨時點變動；接線須同步改寫各自守衛為「只准指定 feed」，不得刪守衛，且 `views/market.py` 渲染順序須調整為本區塊在頁底 OneBrain 槽之前。來源：AI2 c7513605639／c7513705945。不是 FinMind／MacroMicro 權利、新資料來源、四軸 producer、門檻、部署或任何 HOLD 的解鎖。owner 客戶／GPT。 |
@@ -169,8 +169,8 @@
 | **RR1206-CARD-4** | GATE | RR1206-CARD-4：投資邏輯（缺貨資格、diff_failed、月腿門檻、G2／G3、比例 Action）；要動排名／評級公式前才出，僅含未答子項（新資料來源與缺貨資格門檻 DEC-154）；涵蓋 DH-REVENUE-ZERO／DH-SCORE-NEUTRAL50／NUI2-SHORTAGE-VERIFIED-EVIDENCE／NUI2-FIN-CHANGE-QUALIFICATION／FUI-PROPORTIONAL-ACTION-RULES。 |
 | **RR1206-CARD-6** | OPEN | 資料授權延伸：客戶已回覆方案 B（DEC-238）——TWSE／TPEx 官方 OpenAPI 專案層授權延伸，限條款逐項核實之資料；8 項所需其他資料集（融資、三大法人、個股日價、板塊；含 MOPS）逐項核實與等價資料集有無 NV，歸 DG-LIC 逐資料集矩陣（`DGLIC-PER-DATASET-MATRIX`）。 |
 | **RR1206-PORT-1313** | HOLD | RR1206-PORT-1313：不直接合併 #1313（會令 11672／11755 兩套取數）；取數層由 DEC-231 每日快取取代，移植對帳邏輯、raw_text、VM／文案、UI 第二行，另加 L1 11755 reader；前置＝首跑與 dry-run 證據通過；移植 PR 走 O1＋同 head CI；#1313 維持 HOLD 作參考，刪分支另需授權。owner B1。 |
-| **RR1206-COVERAGE-SPLIT** | OPEN | RR1206-COVERAGE-SPLIT：n_dropped_missing_price 為（股票×日）列計數；被丟者多為權證／ETN 疑與真缺價混在 coverage（INFERENCE，未證實）；拆成兩計數、健康中心顯示「真缺價」；不改公式／門檻／權重。owner B1，排在 PORT-1313 後。 |
-| **DATACONTRACT-MARGIN-CHAIN-ORDER** | OPEN | DATACONTRACT-MARGIN-CHAIN-ORDER：融資備援鏈 production 權威＝fetch_margin_balance（FinMind→TWSE MI_MARGN→HiStock→Goodinfo→Yahoo→鉅亨，無 as_of／is_stale）；data_config.PRIORITY 為死設定、PROJECT_RULES 40 節鏈不符；刪 PRIORITY 延後；改鏈順序或來源屬 Decision Gate。 |
+| **RR1206-COVERAGE-SPLIT** | OPEN | RR1206-COVERAGE-SPLIT：n_dropped_missing_price 為（股票×日）列計數、只涵蓋最近一次抓取的那天；丟棄＝sector_flow.py L184-192 inner join（無有效收盤價）；推論（上下界）至少 94% 屬 ticker_sector 母體外（權證、ETN 等）、與真缺價混在 coverage（P1）；目前無 consumer 顯示，依 §39 不施工；恢復條件＝出現顯示 coverage 的 consumer，屆時以 industry_map 拆成 in_universe／non_universe 兩計數、健康中心顯示「真缺價」；不改公式／門檻／權重。owner B1，排在 PORT-1313 後。 |
+| **DATACONTRACT-MARGIN-CHAIN-ORDER** | OPEN | DATACONTRACT-MARGIN-CHAIN-ORDER：融資備援鏈 production 權威＝fetch_margin_balance（FinMind→TWSE MI_MARGN→HiStock→Goodinfo→Yahoo→鉅亨，無 as_of／is_stale）；data_config.PRIORITY 為死設定；PROJECT_RULES 40·§2.1 已改指 fetch_margin_balance（L1608）；刪 PRIORITY 延後；改鏈順序或來源屬 Decision Gate。 |
 | **R2-FOURAXIS-AXIS4-FULL** | OPEN | R2-FOURAXIS-AXIS4-FULL（P2 Deferred）：四軸④現有段落使用狀態診斷（`used=True` 且 `withheld_reason=None`；**非**正式分析完整度）；正式必要證據母集、應讀／已讀／未讀／拒收、批次、反證、版本期限及正式 producer 尚待核，正式第四軸維持無法判定；恢復條件＝資料層能依原 Gate 提供獨立應分析合格證據母集及實際分析證據。依據：GPT #1199 c7519011302。 |
 | **RIGHTS-TWSTHR-CHIP** | OPEN | RIGHTS-TWSTHR-CHIP（P1）：集保／籌碼集中度現爬第三方 norway.twsthr.info，權利未登錄、站台條款 NV；官方 OGDL 11452 不涵蓋；續用需權利證據或換官方來源（換來源 Gate）；owner GPT。 |
 | **RIGHTS-PUSH-GOODINFO** | OPEN | RIGHTS-PUSH：goodinfo.tw（ETF 淨值／融資／財報備援）——無條款原文，舊 UI／VW 可達，UI2 無；逐列走權利 Gate，續用需權利證據或改官方來源（換來源 Gate）；owner GPT；missing≠0、proxy≠real。 |
@@ -213,7 +213,7 @@
 | **BL-L2073** | OPEN | 新增 HOLD 條 ISSUE1110-D2-D5：D2 VIX 空槽，接線前須先完成『已收盤日』PIT Gate；D3 利差定義與來源未選定、不新取數；D4 台灣 PMI 不得把 proxy／UNDETERMINED 當正式訊號；D5 不核准新增每日落地 cron／workflow。依 DEC-158②③。owner 客戶。 |
 | **BL-L2141** | OPEN | 於 I1144-WIRING-GATE 加一句驗收前置：接線前須補守衛——SHOWN_FOLDS 不變、DOM 序 OneBrain→新區塊、缺欄位不顯示 0、真 0≠missing、禁詞表（事實詞 vs 動作詞＋看多看空排名推薦）、Real／FAKE 對稱、新欄位入 _all_fields／_paths／WIRED_PATHS；G2F_IMPORT_ALLOWLIST 放寬須客戶授權＋非作者 QA（見 DATA_WIRING_GATE_DECISION_SHEET §C）。 |
 | **I1144-LIC-THREE-QUESTIONS** | OPEN | 併入 DEC179-DPE3-TERMS-CONFIRM：DG-LIC 終判需客戶／法務回答三問——(1)本專案是否商業；(2)是否公開對外；(3)公開 repo 保留個股級來源列是否可接受。未答前維持 HOLD，不推論已授權。公開資料稽核事實見 `DEC179-DPE3-TERMS-CONFIRM`（c7551795483）；建議（非裁示）：三問未答前不新增排程資料進公開 repo；是否暫停 `export_db`／`data` 分支公開與直推待 GPT／客戶裁。 |
-| **ISSUE1199-SLIM** | OPEN | #1199 舊留言安全瘦身（使用者 2026-12-09 授權，規則見 PROJECT_RULES §36.14）：已逐字封存 #1579（含 #1199 本文 R6→R7 前原文）；已刪：第一輪 885、第二輪 18（c7567786822）、第三輪 69（c7568319227，D1 讀回 PASS）、第四輪 28（c7569845849；live 1332→1304，D1 讀回 PASS）；第五輪 6 則（c7570671340，D1 讀回 PASS）；第六輪 6 則經 D1 PASS，待 #1599 合併後刪；具名保留例外（全文過長或屬 HOLD 草稿，不入權威檔，留 LIVE）：7040365182（草稿）、7102589585／7104763408（Digest v2）、7078031563／7056181864（矩陣）、6964112717（平行 Gate）；B1／D1 判定未落地而暫留：客戶逐字句未搬進 DECISIONS 的 13 則、P 類 3 則、K 類 5 則；未達近 500；保留項＝有效裁示／取代鏈／未結義務／受保護原文／近 500 引用（第一輪 168 錨點餘 150 在 live；第四輪經 D1 逐則核放行 18，見 c7569845849）；Work 報告 18 待再判；#1199 本文連結被寫入層破壞（如 R7 錨點成 `#issuecomment-7479212103`），本文「暫緩新產品功能施工」句與現行施工不一致；兩者均待網頁還原／原位更正（NV；owner AI2→GPT／客戶）；公開資料稽核待裁（見 `I1144-LIC-THREE-QUESTIONS`）。owner AI2。 |
+| **ISSUE1199-SLIM** | OPEN | #1199 舊留言安全瘦身（使用者 2026-12-09 授權，規則見 PROJECT_RULES §36.14）：已逐字封存 #1579（含 #1199 本文 R6→R7 前原文）；已刪：第一輪 885、第二輪 18（c7567786822）、第三輪 69（c7568319227，D1 讀回 PASS）、第四輪 28（c7569845849；live 1332→1304，D1 讀回 PASS）；第五輪 6 則（c7570671340，D1 讀回 PASS）；第六輪 6 則已刪（c7571460386，D1 讀回 PASS）；7209828557 的刪除被平台權限分類器拒絕＝NV，恢復條件＝使用者允許；本輪後續刪除批次暫停；待落地才能刪：7439171240＋7440566301（成對）、c7426940726、c7439246741、P 類三則；具名保留例外（全文過長或屬 HOLD 草稿，不入權威檔，留 LIVE）：7040365182（草稿）、7102589585／7104763408（Digest v2）、7078031563／7056181864（矩陣）、6964112717（平行 Gate）；B1／D1 判定未落地而暫留：客戶逐字句未搬進 DECISIONS 的 13 則、P 類 3 則、K 類 5 則；未達近 500；保留項＝有效裁示／取代鏈／未結義務／受保護原文／近 500 引用（第一輪 168 錨點餘 150 在 live；第四輪經 D1 逐則核放行 18，見 c7569845849）；Work 報告 18 待再判；#1199 本文連結被寫入層破壞（如 R7 錨點成 `#issuecomment-7479212103`），本文「暫緩新產品功能施工」句與現行施工不一致；兩者均待網頁還原／原位更正（NV；owner AI2→GPT／客戶）；公開資料稽核待裁（見 `I1144-LIC-THREE-QUESTIONS`）。owner AI2。 |
 | **BL-L2253** | OPEN | NV：可於 DG-LIC 取證路徑補一句：取證不得動網路架構／Secrets／NAS／新端點／認證／排程／第二套 Proxy。 |
 | **DEC181-INST-1111-1112-ANOMALY** | OPEN | OPEN｜DATA-INST-SMALLVAL-22：finmind_inst.parquet（main）自 2025-01-01 起 22 列 ／foreign_buy／<10（較近 60 列中位數約 417 億小約兩個數量級；2026-09-24 批次回補）資料可疑 NV；不得當有效外資買賣超用於畫面／回測，外部真值查證受 DG-LIC 約束；#1124 已關閉未合併。owner 總管→客戶。 |
 | **BL-L2808** | OPEN | 併入 DGPIT-LAYERED-GAPS：畫面驗收＝as_of＝日K末根日期＝來源檔 date 最大值；UI2 不得以 metadata.updated_at／fetched_at／cached_at 當資料日；無 published_at 不得出現「官方公布／已公布」；fetched_at 僅為發布時間上界，不可單獨宣稱「最新」；多顯示抓取時間須先出線框（DG-PIT 決策3方案A）。 |
@@ -226,7 +226,7 @@
 | ID | 狀態 | 現況、下一步與 owner |
 |---|---|---|
 | **AUD-C12** | GATE | macro_state.json／risk_cap_state.json 僅存 Streamlit ephemeral 磁碟，容器重啟即消失；DEC-062 暫不核准存 repo 追蹤檔、不得以 Git 當 production datastore，改走 VN1-STORE（Google Sheet 歷史）。持久化位置待客戶決定，併入 VN1-STORE／VN1-PG 條。owner：客戶；出處 DEC-062／DEC-063。 |
-| **AUD-C19** | OPEN | 舊 UI section_news_ai 仍無閘門地寫 macro_state.json，影響舊 UI 與 regime 退路（新 UI 已改讀 risk_cap_state.json）；待判是否屬必要共用層（舊 UI 凍結）。owner：總管；與 AUD-C22 併看。 |
+| **AUD-C19** | OPEN | 排除（潛在問題；B1）：舊 UI 的寫入點（section_news_ai:441、page_today:208）依 DEC-019 不動；UI2 的第 3 順位在 BREADTH_PROXY_SCORING_ENABLED=False 時不可達，翻成 True 才會生效，翻轉屬客戶 Gate；旗標翻轉 Gate（ISSUE1132-GF1-DEC161，BACKLOG L795）的檢查項加一句：翻旗標前先決定第 3 順位對 UI2 的去留。owner：總管；與 AUD-C22 併看。 |
 | **AUD-C23** | OPEN | 文件缺口：ARCHITECTURE.md／SPEC.md 未記錄 risk_cap.v2、required_core_ok、REQUIRED_CORE_INPUTS、risk_cap_state.json；SPEC ⑩ 快照缺 exposure_limit_pct 蓋章欄。owner：總管（文件）。 |
 | **AUD-L9** | OPEN | 持股帳本無現金／目標權重／thesis（新增欄位＝規格變更，須客戶）。owner：客戶；與 R7 §5 帳務沿用既有 Sheets 對照 NV。 |
 | **VN-12** | OPEN | Risk Cap 視為風險預算研究候選（G1、G3）。owner：客戶。 |
@@ -248,18 +248,18 @@
 | **VN1-STORE-FU-DESIGN** | OPEN | VN1-STORE 正式化前 12 項待決設計／待驗證項（預期日期、寫入 concurrency、殘留執行緒、cache 退路 provenance、Actions 實跑、has_prior_valid、長間隔 COMPARABLE、A→B→A 去重、refresh_failed 少報、provenance 未 scrub 等；本文見 docs/vnext/VN1_STORE_RESEARCH.md §8.4）；逐項判技術自決或送 Gate。owner：總管。 |
 | **VN1-MT-TREND-DEF** | GATE | 「台股趨勢」「國際趨勢」定義待客戶定義（DEC-081 Q3=A：定義前趨勢卡只顯示「尚未定義」，不得自行以年線／均線／漲跌幅／外資／國際指數代替結論；不得與市場位階／指標危險度／Risk Cap 合併或成綜合分數）。owner：客戶；研究後附推薦。 |
 | **DH-REFRESH-STALE** | OPEN | DH-REFRESH-STALE：更新今日戰情沿用舊 session 值（refresh_macro_now 不 reset、舊 jingqi_info／li_latest 殘留）；燈號側待 C1′（DEC-076①）、Risk Cap 側併 C2b；待客戶指派。 |
-| **DH-RISKCAP-OLDFILE-NONRVRC** | OPEN | DH-RISKCAP-OLDFILE-NONRVRC：非 rvrc 模式下 breadth 未評估時 exposure_limit_pct 仍取舊檔 macro_state.json（實測30），warroom 存在時舊檔損毀新 UI 看不到；屬 Risk Cap 範圍，待指派。 |
+| **DH-RISKCAP-OLDFILE-NONRVRC** | OPEN | DH-RISKCAP-OLDFILE-NONRVRC（B1 判定）：只有 rvrc=False 時（舊 UI／ai_qa_service:252）才會取舊檔 macro_state.json 的 exposure_limit_pct 上限，這是 DEC-075 刻意留的邊界；UI2 走 rvrc 路徑，exposure 由 risk_cap_state.json 覆蓋且不進 snapshot（real_canonical.py:34/166），所以 UI2 不受影響；「warroom 存在時舊檔損毀，新 UI 看不到」是 AUD-C21 B1 的設計；若要把非 rvrc 改成 None，屬 Risk Cap 數值語意與 DEC-019，需客戶 Gate。附註：UI2 在沒有 warroom 且舊檔損毀時會顯示「市場位階讀取失敗」，屬 AUD-C22，另案處理。 |
 | **ILA-AUDIT** | OPEN | ILA-AUDIT：獨立階段「資料正確前提下投資規則本身是否仍合理」稽核（位階／指標危險度／Risk Cap／選股／停損停利等）；不得與資料錯誤混談，發現須走 Decision Gate。 |
 | **DH-FUT-FROZEN-MISMATCH** | OPEN | DH-FUT-FROZEN-MISMATCH：外資期貨凍結值——calc_traffic_light 降 None，但 Risk Cap 抽取端與五桶 fut_net 燈無凍結檢查，凍結值仍進 Risk Cap 紅線三且同輪可取不同列；Risk Cap 側併 C2b、燈號側併 C1′。 |
-| **DH-C2A2-PAYLOAD-SURROGATE** | OPEN | DH-C2A2-PAYLOAD-SURROGATE：Risk Cap 寫檔前 payload 預檢 json.dumps 未 .encode(utf-8)，含 lone surrogate 時寫檔失敗並留 .tmp 孤兒；修正會改變寫檔語意，須另案決定。 |
+| **DH-C2A2-PAYLOAD-SURROGATE** | DONE | DH-C2A2-PAYLOAD-SURROGATE：Risk Cap 寫檔前 payload 預檢 json.dumps 未 .encode(utf-8)，含 lone surrogate 時寫檔失敗並留 .tmp 孤兒；修正會改變寫檔語意，須另案決定。已合併 #1602（main 977092b3）：預檢改 encode 只提前失敗時點；.tmp 孤兒部分已由 #1595 解。NIT：analysis_summary／timestamp 不在預檢範圍（既有）。 |
 | **DEC092-STRATEGY-CLASS-WRITE-GOVERNANCE** | GATE | DEC092-STRATEGY-CLASS-WRITE-GOVERNANCE：策略分類 Sheet 寫入面（HI-5）須符合 writer／WIF 治理並走 HI-5 Gate，不得放寬其他 Sheet 寫入權限；DEC-092 不等於寫入授權。 |
 | **DEC092-RISK-CAP-FORMAL-APPROVAL** | GATE | DEC092-RISK-CAP-FORMAL-APPROVAL：Risk Cap 正式核准前「建議總持股水位」須誠實顯示「尚未核准／無法判定」，沿用 RC-VISIBILITY／C2b 狀態；PRODUCTION_WRITE_APPROVED=False 不變。 |
 | **AB4R-HI5-NOTICE** | GATE | AB4R-HI5-NOTICE：AB-4w 送 HI-5 Gate 時須先以商業語言告知客戶 Sheet 會多一張 strategy_class 分頁、寫入端須寫純文字；blocked 待 AB-4w（HI-5 High Gate）。 |
-| **AB4R-SHEET-SAFETY-ENTRIES** | OPEN | AB4R-SHEET-SAFETY-ENTRIES：新增讀取入口 read_worksheet_values 未列入 test_sheet_safety_guards 的 _READ_ENTRIES；補入守衛（Sheet 安全）。 |
+| **AB4R-SHEET-SAFETY-ENTRIES** | DONE | AB4R-SHEET-SAFETY-ENTRIES：新增讀取入口 read_worksheet_values 未列入 test_sheet_safety_guards 的 _READ_ENTRIES；補入守衛（Sheet 安全）。已合併 #1602（main 977092b3）。NIT：「寫入入口閉包必碰寫入」的斷言沒有獨立負控。 |
 | **NEWUI-HIGH-HI1-6** | GATE | NEWUI-HIGH-HI1-6：HI-1~HI-6（行動語彙、逐檔加碼金、三維出場與買賣語意、再平衡與葡萄串、寫入類與 Sheet CRUD、推播入口）須分批另走 High Gate，原 HOLD 維持。 |
 | **ME-P2** | GATE | ME-P2：👤 我的 P2（建立／rename／刪 Sheet、組合與觀察清單與持股列 CRUD）未授權，屬寫入面 High，須 DEC-083 後另行指派並走 HI-5。 |
 | **SHEET-LOGOUT-SECRETS-DEFAULT** | OPEN | SHEET 綁定殘留：登出後 secrets 預設 Sheet 仍生效是否違 Q5「登出全清」（待客戶判斷）、兩通道不一致、Drive 清單殘留、短字當 Sheet ID、舊網址 ?sheet= 還原、側欄壞連結殘留。 |
-| **SHEET-ISSUE-CONSUMERS** | OPEN | SHEET-ISSUE-CONSUMERS：L3 加性欄位 sheet_issue／portfolio_issue／watchlist_issue 僅 page_hold 表頭不符卡使用，其餘頁（R7 五頁）尚未讀；Sheet 表頭不符須一致揭露（資料疑義）。 |
+| **SHEET-ISSUE-CONSUMERS** | OPEN | SHEET-ISSUE-CONSUMERS（P1）：New UI2 已用 L1 reason code 一致揭露，持有頁沒有缺口；sheet_issue／portfolio_issue／watchlist_issue 三欄屬舊 UI，依 DEC-019 排除；剩下的問題＝資料與設定頁的 active_sheet 是靜態敘述，與持有頁敘述不一致，待 GPT 裁範圍。 |
 | **LOGIN-URL-SSOT** | OPEN | LOGIN-URL-SSOT：登入網址組法仍多份（oauth_state.build_login_url 僅👤我的用，側欄 app 登入鈕與 portfolio_binder.render_login_cta 各自組）；真 OAuth 屬 R7 原 Gate，收斂為單一入口待指派。 |
 | **FUI-STAGE-F** | HOLD | Headless Decision Digest（Canonical Services→Snapshot→Rules→Risk Cap→System Action→Digest；§31 欄位、Scenario A–D 測試）；R7 明載 Stage F／caller 既有 HOLD 不變；需 Opus 5.5＋High、decision_digest.v2＋獨立 QA。出處 DEC-122／R7。 |
 | **FUI-STAGE-H** | OPEN | 跨頁一致性驗收（同一 market context、Risk Cap blocked 不得輸出無限制 Add 含推播、術語統一）；R7 要求跨頁結論一致；待 Stage G 後。出處 DEC-122／R7。 |
@@ -1387,6 +1387,10 @@
 | PR #1596 | export_db：macro_tw_pmi 月頻新鮮度基準日注入台北今日；main 5fcc3beb。 |
 | PR #1597 | §36.14 瘦身門檻 2,000／近 500＋引用遷移解析句；§36.13(3) 問題升級改指管理公版第2點；main a507466b。 |
 | PR #1598 | BACKLOG 索引 #1592–#1596／DONE 三列／12 項消費者稽核排除／SLIM 第四輪；main 155d0d4e。 |
+| PR #1599 | DEC-226 補客戶逐字句 c7209828557、DEC-007 補客戶逐字句 c7439171240（瘦身前保全）；main cda34bfc。 |
+| PR #1600 | 現行規範出處留言有效內容整合（L864／L917／L918／§36.13／L923／L1005）；main 74b1901a。 |
+| PR #1601 | BACKLOG PR-B（SLIM 第五／六輪、AUD-C26／C27 NV、索引 #1597／#1598、KEEP 三則落點）；main 61a33c54。 |
+| PR #1602 | test+fix：AB4R-SHEET-SAFETY-ENTRIES 補入口守衛／DH-C2A2-PAYLOAD-SURROGATE 預檢 encode（失敗時點）；main 977092b3。 |
 
 ### 舊 ID → 現行承接（DECISIONS 實引）
 
