@@ -638,7 +638,7 @@ def _fetch_5_years_cash_flow_body(stock_code: str, token: str = "") -> dict:
         years_avail = sorted(df["year"].unique())[-5:]
         df = df[df["year"].isin(years_avail)]
         if len(years_avail) < 3:
-            return {**_empty, "status": "insufficient_data",
+            return {**_empty, "status": "insufficient_data", "reason": "insufficient_history",
                     "label": f"年份不足（僅{len(years_avail)}年）"}
 
         # ── 科目別名集合 ───────────────────────────────────────────
@@ -730,12 +730,12 @@ def _fetch_5_years_cash_flow_body(stock_code: str, token: str = "") -> dict:
         if ocf_5y == 0:
             _types_sample = list(df['type'].unique())[:3] if len(df) else []
             print(f'[5yr CF] {stock_code} OCF=0 even after fuzzy；FinMind types 前3={_types_sample}')
-            return {**_empty, "status": "insufficient_data",
+            return {**_empty, "status": "insufficient_data", "reason": "numerator_missing",
                     "label": "分子缺失（FinMind 未提供 OCF 欄位）",
                     "denom_5y": round(denom_5y), "years": len(years_avail)}
 
         if denom_5y == 0:
-            return {**_empty, "status": "insufficient_data",
+            return {**_empty, "status": "insufficient_data", "reason": "denominator_zero",
                     "label": "分母為零（CapEx+存貨+股利均缺失）",
                     "ocf_5y": round(ocf_5y), "years": len(years_avail)}
 
