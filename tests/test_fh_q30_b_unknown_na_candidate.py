@@ -1,0 +1,146 @@
+"""GPT Q30 (i)（c7581270667 17:23Z）候選：B 證據不足 → 一律「未評估 N/A」（旗標 `FH_B_UNKNOWN_NOT_EVALUATED`，預設 False＝現行行為不變）。
+矩陣：A／C 各 Pass／Fail／N/A × 各 B 未知路徑；真 B 邊界；舊快取無 ratio_raw；無評級升級；實際 consumer。全離線、合成資料。"""
+from __future__ import annotations
+
+import itertools
+
+import pytest
+
+import src.services.financial_health_engine as F
+from tests.test_dh_fin_health_cf_s1_missing import BASE
+
+# A（OCF/流動負債）：Pass 150%／Fail 33.3%／N/A（流動負債 0）；C（OCF/(固定+長投)）：Pass 17.6%／Fail 4.8%／N/A（無固定資產＋長投）
+_A = {"P": {"流動負債(千)": 200_000}, "F": {"流動負債(千)": 900_000}, "N": {"流動負債(千)": 0}}
+_C = {"P": {"固定資產(千)": 1_500_000, "長期投資(千)": 200_000}, "F": {"固定資產(千)": 6_000_000, "長期投資(千)": 0},
+      "N": {"固定資產(千)": 0, "長期投資(千)": 0}}
+_ST = {"P": "Pass", "F": "Fail", "N": "N/A"}
+
+# B 未知路徑：(名稱, fd 增量, 預期原因碼)
+_UNKNOWN = [
+    ("history_short", {"b_item_5y": {"status": "insufficient_data", "label": "年份不足（僅2年）", "ratio": None}}, "insufficient_history"),
+    ("history_api", {"b_item_5y": {"status": "error", "label": "FinMind status=402", "ratio": None}}, "history_api_failure"),
+    ("ok_no_ratio", {"b_item_5y": {"status": "ok", "label": "x"}}, "ok_no_valid_ratio"),
+    ("ok_nan_ratio", {"b_item_5y": {"status": "ok", "ratio": float("nan"), "label": "x"}}, "ok_no_valid_ratio"),
+    ("ok_bool_ratio", {"b_item_5y": {"status": "ok", "ratio": True, "label": "x"}}, "ok_no_valid_ratio"),
+    ("status_weird", {"b_item_5y": {"status": "weird", "label": "x"}}, "status_unrecognized"),
+    ("numerator_missing", {"b_item_5y": {"status": "insufficient_data", "label": "分子缺失（FinMind 未提供 OCF 欄位）"}}, "required_field_missing"),
+    ("denominator_zero", {"b_item_5y": {"status": "insufficient_data", "label": "分母為零（CapEx+存貨+股利均缺失）"}}, "invalid_denominator"),
+    ("old_cache_100_0", {"b_item_5y": {"status": "ok", "ratio": 100.0, "label": "100.0%（5年實際）"}}, "precision_insufficient"),
+    ("capex_absent", {"__drop__": ("資本支出(千)",)}, "required_field_missing"),
+    ("denom_invalid_1q", {"資本支出(千)": 0, "存貨前期(千)": 400_000, "現金股利(千)": 0}, "invalid_denominator"),
+]
+
+
+def _fd(a, c, extra):
+    fd = {**BASE, **_A[a], **_C[c]}
+    drop = extra.get("__drop__", ())
+    fd.update({k: v for k, v in extra.items() if k != "__drop__"})
+    for k in drop:
+        fd.pop(k, None)
+    return fd
+
+
+def _rule(fd):
+    return F._no_ai_survival(fd)["Survival_Module"]["Rule_100_100_10"]
+
+
+@pytest.fixture
+def cand(monkeypatch):
+    monkeypatch.setattr(F, "FH_B_UNKNOWN_NOT_EVALUATED", True)
+
+
+def test_default_flag_is_off_and_output_has_no_candidate_keys():
+    assert F.FH_B_UNKNOWN_NOT_EVALUATED is False
+    r = _rule(_fd("P", "P", dict(_UNKNOWN[0][1])))
+    assert "B_Status" not in r and "B_Unknown_Cause" not in r
+    assert r["Status"] == "Fail"                              # 現行：歷史不足顯示 N/A 卻判 Fail（Q30 記錄；候選才改）
+
+
+@pytest.mark.parametrize("a,c", list(itertools.product("PFN", "PFN")))
+@pytest.mark.parametrize("name,extra,cause", _UNKNOWN, ids=[u[0] for u in _UNKNOWN])
+def test_unknown_b_matrix_never_pass_keeps_real_a_c_fail(cand, a, c, name, extra, cause):
+    r = _rule(_fd(a, c, extra))
+    assert r["B_Status"] == "N/A" and r["B_Unknown_Cause"] == cause, (a, c, name, r)
+    if "F" in (a, c):
+        assert r["Status"] == "Fail"                           # A／C 自身已證 Fail 不被 B 未知吃掉
+    else:
+        assert r["Status"] == "N/A"                            # 其餘＝整條不得 Pass、也不編負結論
+    assert r["Status"] != "Pass"
+
+
+def test_all_unknown_is_na():
+    fd = {k: v for k, v in BASE.items() if k != "OCF(千)"}
+    r = _rule(fd)
+    assert r["Status"] == "N/A"
+
+
+def test_basis_unproven_is_a_distinct_cause(cand, monkeypatch):
+    monkeypatch.setattr(F, "FH_CF_PERIOD_BASIS_PROVEN", False)
+    r = _rule(_fd("P", "P", {}))
+    assert r["Status"] == "N/A" and r["B_Unknown_Cause"] == "basis_unproven"
+
+
+def test_five_year_failure_does_not_silently_fall_back_to_1q(cand):
+    # BASE 單季估算會得出 1Q 估值（有 capex、存貨）；5 年嘗試失敗時不得改用它
+    r_1q = _rule(_fd("P", "P", {}))
+    assert "(1Q估)" in r_1q["Cash_Flow_Adequacy"] and r_1q["B_Status"] in ("Pass", "Fail")      # 原契約（未預填）仍可用
+    for st in ("error", "insufficient_data", "weird"):
+        r = _rule(_fd("P", "P", {"b_item_5y": {"status": st, "label": "x"}}))
+        assert "(1Q估)" not in r["Cash_Flow_Adequacy"] and r["B_Status"] == "N/A"
+    r = _rule(_fd("P", "P", {"b_item_5y": {"status": "ok", "label": "x"}}))                     # ok 但無有效 ratio
+    assert "(1Q估)" not in r["Cash_Flow_Adequacy"] and r["B_Status"] == "N/A"
+
+
+def test_true_zero_stays_separate_from_missing(cand):
+    r0 = _rule(_fd("P", "P", {"資本支出(千)": 0}))            # 真 0＝觀測值（分母＝存貨增＋股利仍 >0）→ 照算
+    assert r0["B_Status"] in ("Pass", "Fail") and r0["B_Unknown_Cause"] == ""
+    ra = _rule(_fd("P", "P", {"__drop__": ("資本支出(千)",)}))                                   # 查無＝未評估
+    assert ra["B_Status"] == "N/A"
+
+
+@pytest.mark.parametrize("raw,exp", [(99.9, "Fail"), (99.995, "Fail"), (100.0, "Fail"), (100.004, "Pass"), (100.1, "Pass")])
+def test_known_b_unchanged_incl_unrounded_boundary(cand, raw, exp):
+    r = _rule(_fd("P", "P", {"b_item_5y": {"status": "ok", "ratio": round(raw, 1), "ratio_raw": raw, "label": "x"}}))
+    assert r["B_Status"] == exp and r["B_Unknown_Cause"] == "" and r["Status"] == exp
+
+
+@pytest.mark.parametrize("ratio,exp_b", [(99.9, "Fail"), (100.1, "Pass")])
+def test_old_cache_without_raw_still_judges_when_precision_sufficient(cand, ratio, exp_b):
+    # 顯示值 99.9 ⇒ raw<99.95＜100；100.1 ⇒ raw≥100.05＞100 → 精度足以判嚴格 >100
+    r = _rule(_fd("P", "P", {"b_item_5y": {"status": "ok", "ratio": ratio, "label": "x"}}))
+    assert r["B_Status"] == exp_b
+
+
+def test_no_pass_inflation_when_b_unknown_rule_never_pass(cand, monkeypatch):
+    """候選對『整條 Status』不產生任何 Pass：旗標開時，B 未知的組合其 Status ∈ {Fail, N/A}（不給缺證據的正分）。"""
+    for a, c in itertools.product("PFN", "PFN"):
+        for name, extra, _ in _UNKNOWN:
+            assert _rule(_fd(a, c, extra))["Status"] in ("Fail", "N/A"), (a, c, name)
+
+
+def _grade(fd):
+    res = F.analyze_financial_health("", "9", fd)
+    return F.no_ai_overall_verdict(fd, res)
+
+
+def test_actual_consumers_read_status_only_via_known_keys():
+    """實際 consumer：僅讀 `Rule_100_100_10["Status"]`（總評 checks）與 UI 區塊；新增 B_* 鍵加法式、只在旗標開時出現。"""
+    import pathlib
+    root = pathlib.Path(F.__file__).resolve().parents[2]
+    for rel in ("src/ui/tabs/stock_grp_sections/section_financial_health.py", "src/ui/tabs/tab_stock.py"):
+        t = (root / rel).read_text(encoding="utf-8")
+        assert "B_Unknown_Cause" not in t and "B_Status" not in t
+
+
+def test_grade_impact_is_reported_not_hidden(cand, monkeypatch):
+    """評級影響揭露：對『B 歷史不足、A／C 皆 Pass』（現行＝Fail 拖低）旗標開 → N/A（不再扣分）。
+    這是方向（i）的直接後果（缺證據不當負結論），不是『因缺證據給正分』：整條仍 ≠ Pass。以數字釘住，供 Gate 審視。"""
+    fd = _fd("P", "P", dict(_UNKNOWN[0][1]))
+    on = _grade(fd)
+    monkeypatch.setattr(F, "FH_B_UNKNOWN_NOT_EVALUATED", False)
+    off = _grade(fd)
+    assert "100-100-10" not in on["pass_items"] and "100-100-10" not in on["fail_items"]
+    assert "100-100-10" in off["fail_items"]
+    # 實測數字（BASE＋A／C Pass＋歷史不足）：關 → B+／70；開 → A+／89。＝移除一個 Fail 的直接後果（方向 (i)），
+    # **這是升級**——「缺證據不得升級」與「一律 N/A」在此衝突，已回報 AI2 請 GPT 裁示是否需『不升級』護欄（本候選未加）。
+    assert (off["grade"], off["score_pct"]) == ("B+", 70) and (on["grade"], on["score_pct"]) == ("A+", 89)
