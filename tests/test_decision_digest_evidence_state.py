@@ -355,6 +355,24 @@ def test_valid_until_applicable_vs_not_applicable_calendar():
     assert wk.valid_until is not None
 
 
+def test_admission_ok_without_applicability_checked_is_undetermined_default_locked():
+    import inspect
+    assert inspect.signature(M.admission_state).parameters["applicability_checked"].default is False
+    assert m(DS.OK) == UD and m(DS.OK, None) == UD                 # 未傳＝無正式適用檢查＝尚無法判定（改預設 True 會紅）
+
+
+def test_earlier_publication_alone_never_proves_pit_needs_actual_availability():
+    # 前日發布、無 available_at：靠 acquired_at ≤ 評估才可證
+    ok = chk(full())
+    assert ok.pit_status == M.PIT_PROVABLE and ok.violations == ()
+    # 取得晚於評估（實際取得時刻在評估之後）→ 違規，不可證
+    late = chk(full(acquired_at=datetime(2026, 12, 10, 10, 0, tzinfo=TW)))          # EV＝12-10 09:00
+    assert M.V_EVALUATED_BEFORE_ACQUIRED in late.violations and late.pit_status == M.PIT_VIOLATION
+    # 缺取得時刻（無任何實際可得證據）→ nv，不因發布日早於評估日而 provable
+    missing = chk(full(acquired_at=None))
+    assert missing.pit_status == M.PIT_NV and "acquired_at" in missing.nv_fields and not missing.pit_provable
+
+
 # ── 純度／零 caller／import 白名單 ─────────────────────────────────
 def test_imports_whitelist_and_purity():
     tree = ast.parse(SRC.read_text(encoding="utf-8"))

@@ -28,7 +28,9 @@
      · `violation`：有時序違規；
      · `nv`：任一時間欄 NV（四時間／歸屬缺漏**不宣稱完整 PIT**，`complete_four_times=False`）；或發布日＝評估台北日且無**已核可得時刻**
        （`available_at`：來源已核的實際可得時刻，tz-aware；僅日期的同日盤中無已核可得性證據 → NV，**不以抓取日補發布日**）；
-     · `provable`：發布日＜評估台北日；或 `available_at` 存在且 ≤ 評估時刻（且不早於發布日）。
+     · `provable`：無違規、四時間皆在，且「實際可得證據」成立——較早發布（發布日＜評估台北日）**也須**有實際可得證據：
+       `acquired_at`（實際取得時刻，必備欄位）≤ 評估時刻（由 `evaluated_before_acquired` 違規把關；缺 `acquired_at`→nv），
+       或 `available_at` ≤ 評估時刻；⛔ 不得以「發布日早於評估日」單獨推出 provable。同日（發布日＝評估台北日）則另須 `available_at` ≤ 評估時刻。
    日粒度限制：外盤（美股／FRED）日界以資料所屬市場日期記 as_of／發布日，取得／評估時刻轉台北日比較。
 
 ⛔ 零 production caller；僅 import 標準庫、`shared.decision_digest`（列舉／時區）、`shared.freshness_policy`（既有規則）、
