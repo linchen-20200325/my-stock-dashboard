@@ -213,6 +213,36 @@ def _fetch_financial_statements_compute(stock_id: str, token: str = "") -> dict:
                     pass
         return 0.0
 
+    def _v_opt(m, d, keys):
+        """同 `_v` 的取值規則（多別名取首個非零），但**分開「查無」與「真 0」**（DEC-026 Missing≠0）：
+        任一別名有非零值 → 該值；沒有非零但至少一個別名**有觀測到 0** → `0.0`（真 0）；
+        所有別名都不在 slot（或空字串／NaN／無法轉數）→ `None`（查無，⛔ 不當 0）。
+        只供 DH-FIN-HEALTH-CF S1 的五個欄位（資本支出／現金股利／固定資產／長期投資／存貨前期）使用；
+        其餘 `_v` 呼叫端行為逐位不變。"""
+        slot = m.get(d, {})
+        seen_zero = False
+        for k in keys:
+            v = slot.get(k)
+            if v is None or str(v).strip() == "":
+                continue
+            try:
+                fv = float(str(v).replace(",", ""))
+            except Exception:
+                continue
+            if fv != fv or fv in (float("inf"), float("-inf")):
+                continue
+            if fv != 0:
+                return fv
+            seen_zero = True
+        return 0.0 if seen_zero else None
+
+    def _abs_opt(x):
+        return None if x is None else abs(x)
+
+    def _r_opt(x):
+        """`round()` 的 None 安全版：查無維持 None（⛔ 不補 0）。"""
+        return None if x is None else round(x)
+
     def _vsum(m, d, keys):
         """加總 keys 中所有非零欄位（用於應收票據+帳款需分開列示的報表）"""
         slot = m.get(d, {})
@@ -288,12 +318,12 @@ def _fetch_financial_statements_compute(stock_id: str, token: str = "") -> dict:
                              "NoteAndAccountsPayable", "應付帳款及票據應付款",
                              "應付票據及帳款", "貿易應付款"])
     inv    = _v(_bs, _lat, ["Inventories", "存貨", "存貨淨額"])
-    inv_p  = _v(_bs, _prv, ["Inventories", "存貨", "存貨淨額"])
-    ppe    = _v(_bs, _lat, ["PropertyPlantAndEquipmentNet", "不動產、廠房及設備淨額",
+    inv_p  = _v_opt(_bs, _prv, ["Inventories", "存貨", "存貨淨額"])
+    ppe    = _v_opt(_bs, _lat, ["PropertyPlantAndEquipmentNet", "不動產、廠房及設備淨額",
                              "固定資產淨額", "不動產廠房及設備",
                              "PropertyPlantAndEquipment", "不動產廠房及設備淨額",
                              "不動產、廠房及設備"])
-    lt_inv = _v(_bs, _lat, ["LongTermInvestments", "長期投資", "採權益法之投資"])
+    lt_inv = _v_opt(_bs, _lat, ["LongTermInvestments", "長期投資", "採權益法之投資"])
     # ── v10.57.0 新增：財報體檢補充原料（速動比率 / 現金再投資比率 / EPS）──
     prepaid = _v(_bs, _lat, ["Prepayments", "預付款項", "預付費用", "預付貨款",
                               "預付投資款", "其他預付款項"])
@@ -309,9 +339,9 @@ def _fetch_financial_statements_compute(stock_id: str, token: str = "") -> dict:
                              "投資活動之淨現金流入（流出）", "來自投資活動之現金流量"])
     fncf   = _v(_cf, _lat, ["CashFlowsFromFinancingActivities",
                              "籌資活動之淨現金流入（流出）", "來自籌資活動之現金流量"])
-    capex  = abs(_v(_cf, _lat, ["AcquisitionOfPropertyPlantAndEquipment",
-                                 "取得不動產、廠房及設備", "購置不動產、廠房及設備", "資本支出"]))
-    div_paid = abs(_v(_cf, _lat, ["CashDividendsPaid", "發放現金股利", "現金股利"]))
+    capex  = _abs_opt(_v_opt(_cf, _lat, ["AcquisitionOfPropertyPlantAndEquipment",
+                                          "取得不動產、廠房及設備", "購置不動產、廠房及設備", "資本支出"]))
+    div_paid = _abs_opt(_v_opt(_cf, _lat, ["CashDividendsPaid", "發放現金股利", "現金股利"]))
 
     rev    = _v(_is, _lat, ["Revenue", "營業收入合計", "營業收入", "NetRevenue",
                               "OperatingRevenue", "營業總收入", "營業淨收入",
@@ -498,7 +528,7 @@ def _fetch_financial_statements_compute(stock_id: str, token: str = "") -> dict:
         except Exception as _e_yf:
             print(f"[fetch_fin] {stock_id} yfinance備援異常: {_e_yf}")
 
-    _zero_fields = [f for f, v in [("ar", ar), ("ppe", ppe), ("liab", liab), ("equity", equity)] if v == 0]
+    _zero_fields = [f for f, v in [("ar", ar), ("ppe", ppe), ("liab", liab), ("equity", equity)] if v is None or v == 0]   # ppe 查無＝None 也屬診斷對象
     if _zero_fields:
         _all_bs_keys = list((_bs.get(_lat) or {}).keys())
         print(f"[fetch_fin] {stock_id} 零值欄位={_zero_fields} 全部BS欄位({len(_all_bs_keys)})={_all_bs_keys}")
@@ -550,7 +580,7 @@ def _fetch_financial_statements_compute(stock_id: str, token: str = "") -> dict:
     # 年化：單季數字 × 4，以免 DSO/DPO 被低估 4 倍；天數基準統一 360 天
     ar_days = round(ar / (rev * 4) * 360, 1) if rev > 0 and ar > 0 else 0
     ap_days = round(ap / (cogs * 4) * 360, 1) if cogs > 0 and ap > 0 else 0
-    fcf        = round(ocf - capex)
+    fcf        = _r_opt(None if capex is None else ocf - capex)   # 資本支出查無 → FCF 不可得（⛔ 不當 capex=0）
     ar_chg     = round((ar - ar_p) / abs(ar_p) * 100, 1) if ar_p != 0 else None
     rev_chg    = round((rev - rev_p) / abs(rev_p) * 100, 1) if rev_p != 0 else None
 
@@ -581,10 +611,10 @@ def _fetch_financial_statements_compute(stock_id: str, token: str = "") -> dict:
         if _pp_assets == 0 and _pp_equity > 0 and _pp_liab > 0:
             _pp_assets = _pp_equity + _pp_liab
         _pp_inv    = _v(_bs, _pp, ["Inventories", "存貨", "存貨淨額"])
-        _pp_inv_p  = _v(_bs, _pp_prv, ["Inventories", "存貨", "存貨淨額"])
-        _pp_ppe    = _v(_bs, _pp, ["PropertyPlantAndEquipmentNet", "不動產、廠房及設備淨額",
+        _pp_inv_p  = _v_opt(_bs, _pp_prv, ["Inventories", "存貨", "存貨淨額"])
+        _pp_ppe    = _v_opt(_bs, _pp, ["PropertyPlantAndEquipmentNet", "不動產、廠房及設備淨額",
                                     "固定資產淨額", "不動產廠房及設備淨額"])
-        _pp_lt_inv = _v(_bs, _pp, ["LongTermInvestments", "長期投資", "採權益法之投資"])
+        _pp_lt_inv = _v_opt(_bs, _pp, ["LongTermInvestments", "長期投資", "採權益法之投資"])
         _pp_ar     = _v(_bs, _pp, ["AccountsReceivable", "應收帳款淨額", "應收帳款",
                                     "應收帳款（非關係人）淨額", "應收帳款及票據",
                                     "應收票據及應收帳款", "應收帳款（含稅）"])
@@ -597,9 +627,9 @@ def _fetch_financial_statements_compute(stock_id: str, token: str = "") -> dict:
         _pp_ni     = _v(_is, _pp, ["NetIncome", "本期淨利（淨損）", "淨利", "稅後淨利", "ProfitLoss"])
         _pp_ocf    = _v(_cf, _pp, ["CashFlowsFromOperatingActivities",
                                     "營業活動之淨現金流入（流出）", "來自營業活動之現金流量"])
-        _pp_capex  = abs(_v(_cf, _pp, ["AcquisitionOfPropertyPlantAndEquipment",
-                                        "取得不動產、廠房及設備", "資本支出"]))
-        _pp_div    = abs(_v(_cf, _pp, ["CashDividendsPaid", "發放現金股利", "現金股利"]))
+        _pp_capex  = _abs_opt(_v_opt(_cf, _pp, ["AcquisitionOfPropertyPlantAndEquipment",
+                                                 "取得不動產、廠房及設備", "資本支出"]))
+        _pp_div    = _abs_opt(_v_opt(_cf, _pp, ["CashDividendsPaid", "發放現金股利", "現金股利"]))
 
         _pp_cash_ratio = round(_pp_cash / _pp_assets * 100, 1) if _pp_assets > 0 else 0
         _pp_debt_ratio = round(_pp_liab / _pp_assets * 100, 1) if _pp_assets > 0 else 0
@@ -615,8 +645,8 @@ def _fetch_financial_statements_compute(stock_id: str, token: str = "") -> dict:
             "OCF(千)":            round(_pp_ocf),
             "ICF(千)":            0,
             "籌資CF(千)":         0,
-            "自由現金流(千)":     round(_pp_ocf - _pp_capex),
-            "資本支出(千)":       round(_pp_capex),
+            "自由現金流(千)":     _r_opt(None if _pp_capex is None else _pp_ocf - _pp_capex),
+            "資本支出(千)":       _r_opt(_pp_capex),
             "應收帳款天數":       _pp_ar_days,
             "應付帳款天數":       _pp_ap_days,
             "毛利率(%)":          _pp_gm,
@@ -637,10 +667,10 @@ def _fetch_financial_statements_compute(stock_id: str, token: str = "") -> dict:
             "總負債(千)":         round(_pp_liab),
             "流動負債(千)":       round(_pp_cur_l),
             "存貨(千)":           round(_pp_inv),
-            "存貨前期(千)":       round(_pp_inv_p),
-            "現金股利(千)":       round(_pp_div),
-            "固定資產(千)":       round(_pp_ppe),
-            "長期投資(千)":       round(_pp_lt_inv),
+            "存貨前期(千)":       _r_opt(_pp_inv_p),
+            "現金股利(千)":       _r_opt(_pp_div),
+            "固定資產(千)":       _r_opt(_pp_ppe),
+            "長期投資(千)":       _r_opt(_pp_lt_inv),
             "現金及約當現金(千)": round(_pp_cash),
             "應收帳款(千)":       round(_pp_ar),
             "EPS":                0,
@@ -658,7 +688,7 @@ def _fetch_financial_statements_compute(stock_id: str, token: str = "") -> dict:
         "ICF(千)":          round(icf),
         "籌資CF(千)":       round(fncf),
         "自由現金流(千)":   fcf,
-        "資本支出(千)":     round(capex),
+        "資本支出(千)":     _r_opt(capex),
         "應收帳款天數":     ar_days,
         "應付帳款天數":     ap_days,
         "毛利率(%)":        gm,
@@ -679,10 +709,10 @@ def _fetch_financial_statements_compute(stock_id: str, token: str = "") -> dict:
         "總負債(千)":        round(liab),
         "流動負債(千)":      round(cur_liab),
         "存貨(千)":          round(inv),
-        "存貨前期(千)":      round(inv_p),
-        "現金股利(千)":      round(div_paid),
-        "固定資產(千)":      round(ppe),
-        "長期投資(千)":      round(lt_inv),
+        "存貨前期(千)":      _r_opt(inv_p),
+        "現金股利(千)":      _r_opt(div_paid),
+        "固定資產(千)":      _r_opt(ppe),
+        "長期投資(千)":      _r_opt(lt_inv),
         # ── v10.57.0 新增：財報體檢原料（5 個）──
         "現金及約當現金(千)": round(cash),
         "應收帳款(千)":      round(ar),
