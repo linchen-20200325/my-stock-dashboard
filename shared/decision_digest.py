@@ -142,7 +142,6 @@ class MissingReason(str, Enum):
     NOT_APPLICABLE = "not_applicable"
     CONTRACT_DRIFT = "contract_drift"
     NO_VARIATION = "no_variation"  # 輸入齊、值合法，但期間零變異（統計量數學上無定義）
-    RF_NOT_LIVE = "rf_not_live"    # 輸入齊，但夏普的無風險利率是預設值（非即時）→ 該項暫不評等
     NOT_DEFINED = "not_defined"    # 規則／定義尚未經客戶核准（例：台股趨勢）
     NOT_WIRED = "not_wired"        # 規則存在但尚未接進 Digest
 
@@ -156,7 +155,10 @@ MISS_CODE_TO_REASON: dict = {
     "n/a": MissingReason.NOT_APPLICABLE,
     "contract_drift": MissingReason.CONTRACT_DRIFT,
     "no_variation": MissingReason.NO_VARIATION,
-    "rf_not_live": MissingReason.RF_NOT_LIVE,
+    # Q25：夏普的無風險利率非即時 → 該項暫不評等。Digest 家族（Stage F Gate 未開、零 production caller）
+    # 的 MissingReason／模板／grounding 為鎖死集合，本批不擴充；暫對映到語意最近的 NO_INPUT（「即時 rf 這項輸入沒有」）。
+    # 若 Stage F 開啟前要有專屬句型，須另案走 terms／grounding／模板的 Gate。
+    "rf_not_live": MissingReason.NO_INPUT,
 }
 
 #: 定義狀態段只允許的缺值原因。

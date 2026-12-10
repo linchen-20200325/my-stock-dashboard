@@ -116,7 +116,6 @@ def test_enum_member_sets_are_locked():
     assert {m.value for m in DataStatus} == {"ok", "stale", "missing", "proxy", "failed", "invalid"}
     assert {m.value for m in MissingReason} == {"no_input", "fetch_failed", "not_enough_history",
                                                  "not_applicable", "contract_drift", "no_variation",
-                                                 "rf_not_live",   # Q25：夏普 rf 非即時 → 該項暫不評等
                                                  "not_defined", "not_wired"}
     assert {m.value for m in Availability} == {"available", "partial", "unavailable"}
     assert {m.value for m in AiParticipation} == {"rule_only", "ai_explained", "ai_rejected"}
@@ -748,6 +747,8 @@ def test_every_station_miss_code_maps():
     assert set(MISS_CODE_TO_REASON) == set(miss.values())
     assert MISS_CODE_TO_REASON[ss.MISS_NO_VARIATION] is MissingReason.NO_VARIATION
     assert MISS_CODE_TO_REASON[ss.MISS_NOT_ENOUGH] is MissingReason.NOT_ENOUGH_HISTORY
+    # Q25：rf 非即時暫對映 NO_INPUT（MissingReason 為鎖死集合，不新增成員；見 MISS_CODE_TO_REASON 註解）
+    assert MISS_CODE_TO_REASON[ss.MISS_RF_NOT_LIVE] is MissingReason.NO_INPUT
 
 
 def test_d11_invalid_status():

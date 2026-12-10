@@ -22,6 +22,9 @@ STATION_VIX_REVERT_PAIRS = (('    """`fetch_vix()` 的本體（**不吞例外**�
 
 def station_vix_revert_for(file_path, code: str) -> str:
     """換回本批之前的寫法（非本檔或已換回則原樣；只套一次）。"""
+    # 📌 Q25 夏普 rf 非即時（有意識的接鏈，⛔ 不是漏改）：最新一批先換回；⛔ 不動本節還原組與基底 sha。
+    from tests.test_rf_not_live_revert_chain import rf_not_live_revert_for
+    code = rf_not_live_revert_for(file_path, code)
     # 📌 Q11 重複代號（有意識的接鏈，⛔ 不是漏改）：更新的一批先換回；⛔ 不動本節還原組與基底 sha。
     from tests.test_q11_revert_chain import q11_revert_for
     code = q11_revert_for(file_path, code)

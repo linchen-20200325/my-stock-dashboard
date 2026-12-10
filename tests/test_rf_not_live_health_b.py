@@ -208,3 +208,13 @@ def test_mutation_health_b_ignoring_flag_is_caught(monkeypatch):
 def test_mutation_invalid_true_would_swallow_real_red():
     f = ds.health_b(-0.5, rf_is_default=True)
     assert f.invalid is False, "invalid=True 會經 invalid_keys 排除整列，吞掉 A／C／D 真紅燈"
+
+
+# ── P1 對拍：B⚪ 不得被誤判成整列「資料不足／判不出」 ────────────────────────
+def test_unrated_b_does_not_mark_whole_row_insufficient_or_unjudged():
+    from shared import holdings_data_short as HDS
+    r = _rows(sharpe=-0.5, rf_default=True)[0]
+    assert not r.get(SS.KEY_INSUFFICIENT)                    # 只有「燈全判不出」才標 ⬜
+    assert r["建議動作"] != SS.INSUFFICIENT_ACTION_TEXT
+    assert HDS.row_data_short(r) is False                    # L0 單一判定不因 B⚪ 計為資料不足
+    assert r["健檢"] != "⚪" or r.get("_miss_reason")       # 若整列 ⚪ 則帶原因，不是裸 ⚪
