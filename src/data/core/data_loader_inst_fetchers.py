@@ -28,6 +28,7 @@ from shared.tpex_schema import (  # 批 Z41 TPEx 官方新網站 JSON 結構契�
     check_tpex_envelope, parse_tpex_int, tpex_query_date, tpex_redirected_to_error, tpex_roc_date)
 from shared.ttls import TTL_15MIN  # noqa: F401  (部分 fetcher inline 引用)
 from src.data.proxy import fetch_url as _fetch_url_dl
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 # B8-b:進程級快取隨 _get_t86_day 一併搬入(原 data_loader.py:175/179,僅此函式使用)。
 _T86_DAY_CACHE: dict = {}  # {日期字串: {股票代碼: {外資,投信,自營商}}} 進程級快取，多股共用
@@ -123,7 +124,7 @@ def _get_t86_day(ds: str) -> dict:
         print(f'[TWSE T86] {ds}: {len(day_data)} 支')
         return day_data
     except Exception as e:
-        print(f'[TWSE T86] {ds} 失敗: {e}')
+        print(f'[TWSE T86] {ds} 失敗: {scrub_secrets(str(e))}')
         import time as _t_t86e
         _T86_FAIL_TS[ds] = _t_t86e.time()   # N2c:暫時性 → 負快取,不永久釘
         return {}
@@ -164,7 +165,7 @@ def _fetch_twse_inst_fallback(stock_id: str, df: pd.DataFrame, *,
         elif failed is not None and _asked and not _answered:
             failed['twse'] = f'[TWSE T86] {stock_id} 失敗: {",".join(_asked)}'
     except Exception as e:
-        print(f'[TWSE T86] {stock_id} 失敗: {e}')
+        print(f'[TWSE T86] {stock_id} 失敗: {scrub_secrets(str(e))}')
         if failed is not None:
             failed['twse'] = f'[TWSE T86] {stock_id} 失敗: {type(e).__name__}: {e}'
     # v18.356 PR-Q5b S-PROV-1 phase 19:DataFrame 走 attrs
@@ -436,7 +437,7 @@ def _fetch_tpex_inst_fallback(stock_id: str, df: pd.DataFrame, *,
         elif failed is not None and _asked and not _answered:
             failed['tpex'] = f'[TPEx] {stock_id} 失敗: {",".join(_asked)}'
     except Exception as e:
-        print(f'[TPEx] {stock_id} 失敗: {e}')
+        print(f'[TPEx] {stock_id} 失敗: {scrub_secrets(str(e))}')
         if failed is not None:
             failed['tpex'] = f'[TPEx] {stock_id} 失敗: {type(e).__name__}: {e}'
     # v18.356 PR-Q5b S-PROV-1 phase 19:DataFrame 走 attrs

@@ -22,6 +22,7 @@ from shared import station_specs as SS
 from src.data.etf import DIVIDENDS_FETCH_FAILED_ATTR, fetch_etf_dividends
 from src.compute.etf.portfolio_fx import CURRENCY_USD, holding_currency
 from src.compute.etf.dividend_tax import after_tax_dividend, nhi_premium
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 _LOOKBACK_DAYS = 365
 
@@ -57,7 +58,7 @@ def _recent_payments_and_failure(ticker, shares: int) -> tuple[list[float], str]
             _div_s = _div_s.copy()
             _div_s.index = _idx.tz_localize(None)
     except Exception as _e:                       # tz 去除失敗 → 不硬比,回空(§1 不猜)
-        print(f"[dividend_tax/{ticker}] tz strip 失敗:{type(_e).__name__}: {_e}")
+        print(f"[dividend_tax/{ticker}] tz strip 失敗:{type(_e).__name__}: {scrub_secrets(str(_e))}")
         return [], ""
     _cutoff = pd.Timestamp(_dt.date.today() - _dt.timedelta(days=_LOOKBACK_DAYS))
     _recent = _div_s[_div_s.index >= _cutoff]

@@ -20,6 +20,7 @@ from shared import dividend_station_thresholds as T
 from shared import sector_flow_thresholds as _UNITS
 from shared import station_specs as SS
 from src.compute.etf import dividend_station as ds
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 _CLASS_ICON = {T.ASSET_CORE: "🛡️ 核心", T.ASSET_SATELLITE: "🚀 衛星"}
 
@@ -187,7 +188,7 @@ def resolve_holding_names(holdings: list[dict]) -> list[dict]:
                 from src.data.etf.etf_fetch import fetch_etf_zh_name
                 _nm = str(fetch_etf_zh_name(tk) or "").strip()
         except Exception as _e:  # noqa: BLE001 — 名稱抓取失敗不致命,留空（§1 不捏造）
-            print(f"[dividend_station] {tk} 名稱抓取失敗: {type(_e).__name__}: {_e}")
+            print(f"[dividend_station] {tk} 名稱抓取失敗: {type(_e).__name__}: {scrub_secrets(str(_e))}")
         if _nm:
             h["name"] = _nm
     return holdings
@@ -585,7 +586,7 @@ def fetch_vix(*, strict: bool = False) -> float | None:
     try:
         return _latest_vix_close()
     except Exception as _e:  # noqa: BLE001
-        print(f"[dividend_station] VIX 抓取失敗: {type(_e).__name__}: {_e}")
+        print(f"[dividend_station] VIX 抓取失敗: {type(_e).__name__}: {scrub_secrets(str(_e))}")
     return None
 
 
@@ -692,7 +693,7 @@ def _fetch_stock_metrics(ticker: str, *, failed: dict | None = None) -> dict:
                             getattr(_df_stk, "attrs", {}).get("price_src")))
                     except Exception as _e_asof:  # noqa: BLE001 — 時間來源算不出 → 照舊 None（不擋現價）
                         print(f"[dividend_station] {ticker} 價格時間來源判定失敗: "
-                              f"{type(_e_asof).__name__}: {_e_asof}")
+                              f"{type(_e_asof).__name__}: {scrub_secrets(str(_e_asof))}")
                 from src.compute.strategy.tech_indicators import (
                     analyze_kd_state, kd_cross_state)
                 _kd = analyze_kd_state(_ohlc)
@@ -703,7 +704,7 @@ def _fetch_stock_metrics(ticker: str, *, failed: dict | None = None) -> dict:
         else:
             print(f"[dividend_station] {ticker} 日線/KD 無資料: {_err_stk}")
     except Exception as _e:  # noqa: BLE001 — 日線/KD 失敗不致命,標資料不足
-        print(f"[dividend_station] {ticker} 日線/KD 失敗: {type(_e).__name__}: {_e}")
+        print(f"[dividend_station] {ticker} 日線/KD 失敗: {type(_e).__name__}: {scrub_secrets(str(_e))}")
         if failed is not None and m["current_price"] is None:   # 現價已到手＝只有 KD 壞
             failed[FAILED_PRICE] = f"{type(_e).__name__}: {_e}"
 
@@ -751,7 +752,7 @@ def _fetch_stock_metrics(ticker: str, *, failed: dict | None = None) -> dict:
             _err = _fin.get("error") if isinstance(_fin, dict) else "財報抓取失敗"
             print(f"[dividend_station] {ticker} 財報缺: {_err}")
     except Exception as _e:  # noqa: BLE001 — 財報失敗 → 財報體檢標資料不足,不炸整表
-        print(f"[dividend_station] {ticker} 財報健檢失敗: {type(_e).__name__}: {_e}")
+        print(f"[dividend_station] {ticker} 財報健檢失敗: {type(_e).__name__}: {scrub_secrets(str(_e))}")
         if failed is not None:
             failed[FAILED_STATEMENTS] = f"{type(_e).__name__}: {_e}"
 
@@ -850,7 +851,7 @@ def fetch_metrics(ticker: str, asset_kind: str = T.KIND_ETF, *,
         m.update(_price_asof_fields(_last, PAL.SRC_YAHOO_ADJ,
                                     ffilled_last=_ff_last, ffilled_from=_ff_from))
     except Exception as _e_asof:  # noqa: BLE001 — 時間來源算不出 → 照舊 None（不擋現價）
-        print(f"[dividend_station] {ticker} 價格時間來源判定失敗: {type(_e_asof).__name__}: {_e_asof}")
+        print(f"[dividend_station] {ticker} 價格時間來源判定失敗: {type(_e_asof).__name__}: {scrub_secrets(str(_e_asof))}")
 
     def _close_before(days: int) -> float | None:
         _sub = _close.loc[:_as_of - pd.Timedelta(days=days)]
@@ -956,7 +957,7 @@ def _fetch_peer_ranks(ticker: str, *, failed: dict | None = None
         from src.compute.etf.etf_calc import compute_etf_peer_ranking
         _pr = compute_etf_peer_ranking(ticker)
     except Exception as _e:  # noqa: BLE001 — 同儕算不出不擋整檔健檢
-        print(f"[dividend_station] {ticker} 同儕排名失敗: {type(_e).__name__}: {_e}")
+        print(f"[dividend_station] {ticker} 同儕排名失敗: {type(_e).__name__}: {scrub_secrets(str(_e))}")
         if failed is not None:
             failed[FAILED_PEER] = f"{type(_e).__name__}: {_e}"
         return None
@@ -1005,7 +1006,7 @@ def get_station_macro(*, strict: bool = False) -> dict:
         except Exception as _e:  # noqa: BLE001 — §1 讀不到當未評估,不炸
             if strict:
                 raise
-            print(f"[dividend_station] 位階讀取失敗: {type(_e).__name__}: {_e}")
+            print(f"[dividend_station] 位階讀取失敗: {type(_e).__name__}: {scrub_secrets(str(_e))}")
             _state = None
     if not isinstance(_state, dict):
         _state = {}
@@ -1025,7 +1026,7 @@ def get_station_macro(*, strict: bool = False) -> dict:
             _posture_label = f"{_thr['icon']} {_thr['posture']}"
             _posture_range = f"{_thr['lo_pct']}–{_thr['hi_pct']}%"
         except Exception as _e:  # noqa: BLE001 — 姿態算不出不擋位階本身
-            print(f"[dividend_station] 姿態油門失敗: {type(_e).__name__}: {_e}")
+            print(f"[dividend_station] 姿態油門失敗: {type(_e).__name__}: {scrub_secrets(str(_e))}")
 
     return {
         "regime": _regime, "loaded": _loaded,
@@ -1073,7 +1074,7 @@ def get_switch_in_candidates(*, regime: str | None = None,
         _df, _note = get_ranked_picks(_factors, top_n=max(top_n * 4, 40),
                                       regime=regime, auto_fetch=True)
     except Exception as _e:  # noqa: BLE001 — 選股池讀取失敗回空,不炸戰情室
-        print(f"[dividend_station] 選股池候選讀取失敗: {type(_e).__name__}: {_e}")
+        print(f"[dividend_station] 選股池候選讀取失敗: {type(_e).__name__}: {scrub_secrets(str(_e))}")
         return []
     if _df is None or getattr(_df, "empty", True):
         return []

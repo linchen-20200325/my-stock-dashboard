@@ -48,6 +48,7 @@ from src.data.stock.fundamentals_snapshot_loader import (
     load_all_fundamentals_quarters,
     load_fundamentals_snapshot,
 )
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 
 def _clear(fn) -> None:
@@ -156,7 +157,7 @@ def build_trend_map(*, refresh: bool = False, strict: bool = False) -> dict[str,
     try:
         _df = get_cross_quarter_trends(refresh=refresh)
     except Exception as _e:  # noqa: BLE001 — 快照缺不炸選股
-        print(f"[fund_screener_service] 跨季趨勢不可用:{type(_e).__name__}: {_e}")
+        print(f"[fund_screener_service] 跨季趨勢不可用:{type(_e).__name__}: {scrub_secrets(str(_e))}")
         if strict:
             raise
         return {}
@@ -213,7 +214,7 @@ def get_snapshot_coverage_note(*, refresh: bool = False) -> str:
         _, meta = get_fundamental_prescreen(refresh=refresh)
         return describe_snapshot_coverage(meta)["text"]
     except Exception as _e:  # noqa: BLE001 — 涵蓋率不可用不炸掃描
-        print(f"[fund_screener_service] 涵蓋率不可用:{type(_e).__name__}: {_e}")
+        print(f"[fund_screener_service] 涵蓋率不可用:{type(_e).__name__}: {scrub_secrets(str(_e))}")
         return ""
 
 
@@ -537,7 +538,7 @@ def get_ranked_picks(
         try:
             survivors_df, _ = get_fundamental_survivors(refresh=refresh)
         except Exception as _e:  # noqa: BLE001 — 快照缺不炸選股
-            print(f"[fund_screener_service] get_ranked_picks 存活池不可用：{type(_e).__name__}: {_e}")
+            print(f"[fund_screener_service] get_ranked_picks 存活池不可用：{type(_e).__name__}: {scrub_secrets(str(_e))}")
             survivors_df = None
 
     if auto_fetch:
@@ -546,7 +547,7 @@ def get_ranked_picks(
                 from src.services.shortage_screener_service import run_shortage_scan
                 shortage_rows = run_shortage_scan()[0]
             except Exception as _es:  # noqa: BLE001 — 掃描失敗 → 該因子缺料，不炸
-                print(f"[fund_screener_service] get_ranked_picks 缺貨掃描失敗：{type(_es).__name__}: {_es}")
+                print(f"[fund_screener_service] get_ranked_picks 缺貨掃描失敗：{type(_es).__name__}: {scrub_secrets(str(_es))}")
         if "rs_leader" in _factors and rs_rows is None:
             try:
                 # v19.90:綜合分需【全存活池】RS 分位 → beat_only=False + top_n 給大值（同 app.py:645）。
@@ -554,7 +555,7 @@ def get_ranked_picks(
                 from src.services.rs_leader_service import run_rs_leader_scan
                 rs_rows = run_rs_leader_scan(beat_only=False, top_n=RS_SCAN_MAX)[0]
             except Exception as _er:  # noqa: BLE001
-                print(f"[fund_screener_service] get_ranked_picks RS 掃描失敗：{type(_er).__name__}: {_er}")
+                print(f"[fund_screener_service] get_ranked_picks RS 掃描失敗：{type(_er).__name__}: {scrub_secrets(str(_er))}")
         if "trend" in _factors and trend_map is None:
             trend_map = build_trend_map(refresh=refresh)
 
@@ -653,7 +654,7 @@ def gate_pool_by_fundamentals(
     try:
         ids = set(get_survivor_ids(refresh=refresh))
     except Exception as _e:  # noqa: BLE001 — UI 韌性:初篩不可用不炸選股網
-        print(f"[fund_screener_service] 基本面初篩不可用:{type(_e).__name__}: {_e}")
+        print(f"[fund_screener_service] 基本面初篩不可用:{type(_e).__name__}: {scrub_secrets(str(_e))}")
         return pool_df, {"survivors": None, "matched": None,
                          "note": f"（⚠️ 基本面快照載入失敗：{_e}；暫以估值篩選）"}
     if not ids:

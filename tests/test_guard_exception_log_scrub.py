@@ -26,42 +26,13 @@ from shared.secret_scrub import scrub_secrets
 
 ROOT = Path(__file__).resolve().parents[1]
 
-#: 含金鑰請求的取數層／cron 腳本（閉集合；以 `_secret_bearing_files()` 啟發式交叉驗證）。
-SCOPE_FILES: tuple[str, ...] = (
-    "mcp_server/server.py",
-    "scripts/analyze_ring1_gate.py",
-    "scripts/diagnose_margin_units.py",
-    "scripts/publish_data_pr.py",
-    "scripts/push_weekly_report.py",
-    "scripts/risk_cap_wif_auth_check.py",
-    "scripts/risk_cap_wif_negative.py",
-    "scripts/update_macro_history.py",
-    "src/data/core/data_loader.py",
-    "src/data/core/financial_statements_fetcher.py",
-    "src/data/core/finmind_client.py",
-    "src/data/daily/daily_data_fetchers.py",
-    "src/data/etf/etf_fetch.py",
-    "src/data/macro/leading_indicators.py",
-    "src/data/macro/macro_core.py",
-    "src/data/macro/macro_snapshot.py",
-    "src/data/macro/tw_macro.py",
-    "src/data/notify/line_notify.py",
-    "src/data/notify/telegram_notify.py",
-    "src/data/portfolio/sheet_readonly_client.py",
-    "src/data/proxy/nas_server.py",
-    "src/data/proxy/proxy_helper.py",
-    "src/data/stock/app_stock_fetchers.py",
-    "src/data/stock/market_close_fetcher.py",
-    "src/data/stock/share_capital_fetcher.py",
-    "src/data/stock/tw_stock_data_fetcher.py",
-    "src/services/ai_fetcher.py",
-    "src/services/ai_qa_service.py",
-    "src/services/connection_diag_service.py",
-    "src/services/daily_checklist.py",
-    "src/services/macro_fetch_orchestrator.py",
-    "src/services/macro_refresh_service.py",
-    "src/services/stock_local_lookup_service.py",
-)
+#: 守衛範圍＝以下根目錄下**全部**非測試 .py（普遍範圍，不再逐檔列名單；新增檔案自動納入）。
+#: 為何是這幾個根：它們是會連網／印進 cron 日誌／記錄他處例外文字的層（shared/fetch_monitor 會把 fetcher 例外存成 last_error 再顯示）。
+SCOPE_ROOTS: tuple[str, ...] = ("src/data", "src/services", "scripts", "mcp_server", "shared")
+#: 範圍內的精確排除（閉集合）：secret_scrub 本身（helper 實作）；src/services/ui2（UI2 feed／VM 層，零連網，由下方測試鎖）。
+EXCLUDED_PREFIXES: tuple[str, ...] = ("shared/secret_scrub.py", "src/services/ui2/")
+#: 不在守衛範圍的層與理由：src/compute（純計算）、src/ui2＋src/services/ui2（UI2；零連網守衛）——由 `test_excluded_layers_import_no_network_client` 鎖「無 HTTP client import」。
+NETWORK_FREE_ROOTS: tuple[str, ...] = ("src/compute", "src/ui2", "src/services/ui2")
 
 #: 手動除錯用腳本（非 cron、非 live；憑證只走 header）。閉集合；`test_dev_scripts_are_not_live` 鎖「無 workflow／src 引用」。
 DEV_SCRIPTS_NOT_LIVE: tuple[str, ...] = ("scripts/debug_financials.py", "scripts/final_check.py")
@@ -190,10 +161,33 @@ def test_proxy_helper_generic_error_branch_does_not_print_key(monkeypatch, capsy
 
 
 # ── 2. 守衛（AST） ──────────────────────────────────────────────────────────
-@pytest.mark.parametrize("rel", SCOPE_FILES)
-def test_scope_file_has_no_unscrubbed_exception_log(rel):
-    src = (ROOT / rel).read_text(encoding="utf-8")
-    assert _unscrubbed_sites(src) == [], f"{rel} 有未經 scrub_* 的例外輸出：行 {_unscrubbed_sites(src)}"
+def _scope_files() -> list[str]:
+    out = []
+    for r in SCOPE_ROOTS:
+        for p in sorted((ROOT / r).rglob("*.py")):
+            rel = p.relative_to(ROOT).as_posix()
+            if "test" in p.name or "probe_" in p.name or any(rel.startswith(x) for x in EXCLUDED_PREFIXES):
+                continue
+            if rel in DEV_SCRIPTS_NOT_LIVE:
+                continue
+            out.append(rel)
+    return out
+
+
+def test_scope_has_no_unscrubbed_exception_log():
+    bad = {}
+    for rel in _scope_files():
+        hits = _unscrubbed_sites((ROOT / rel).read_text(encoding="utf-8"))
+        if hits:
+            bad[rel] = hits
+    assert not bad, f"未經 scrub_* 的例外輸出（行號）：{bad}"
+
+
+def test_scope_is_nonempty_and_covers_the_named_a6_sites():
+    files = set(_scope_files())
+    assert len(files) > 100
+    assert {"src/data/proxy/proxy_helper.py", "src/data/macro/macro_core.py", "scripts/update_macro_history.py",
+            "mcp_server/server.py", "shared/fetch_monitor.py"} <= files
 
 
 def test_scanner_flags_and_clears_expected_shapes():
@@ -229,15 +223,20 @@ def test_mutation_unscrubbing_a_real_site_turns_guard_red():
 
 
 # ── 3. 涵蓋面 ───────────────────────────────────────────────────────────────
-def test_secret_bearing_files_are_all_in_scope():
-    found = _secret_bearing_files()
-    missing = sorted(found - set(SCOPE_FILES) - set(DEV_SCRIPTS_NOT_LIVE))
-    assert not missing, f"含金鑰請求的檔案未納入 SCOPE_FILES（須納入並洗例外輸出）：{missing}"
+def test_excluded_layers_import_no_network_client():
+    """守衛不涵蓋的層必須維持「無 HTTP client import」，否則排除理由失效（須改納入範圍）。"""
+    net = re.compile(r"^\s*(import|from)\s+(requests|urllib|httpx|aiohttp|http\.client|yfinance|FinMind)\b", re.M)
+    offenders = []
+    for r in NETWORK_FREE_ROOTS:
+        for p in sorted((ROOT / r).rglob("*.py")):
+            if net.search(p.read_text(encoding="utf-8")):
+                offenders.append(p.relative_to(ROOT).as_posix())
+    assert not offenders, offenders
 
 
-def test_scope_files_exist():
-    for rel in SCOPE_FILES + DEV_SCRIPTS_NOT_LIVE:
-        assert (ROOT / rel).is_file(), rel
+def test_scope_roots_and_exclusions_exist():
+    for rel in SCOPE_ROOTS + NETWORK_FREE_ROOTS + DEV_SCRIPTS_NOT_LIVE + EXCLUDED_PREFIXES:
+        assert (ROOT / rel).exists(), rel
 
 
 def test_dev_scripts_are_not_live():

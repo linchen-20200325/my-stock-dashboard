@@ -28,6 +28,7 @@ except ImportError:
     st = _NoOpST()  # noqa
 
 from shared.ttls import TTL_30MIN
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 
 # v18.284:系統性風險關鍵字(戰爭/地緣/銀行倒閉/崩盤/黑天鵝)— 總經五桶「新聞桶」燈號用。
@@ -130,7 +131,7 @@ def fetch_macro_news(n: int = 5) -> list:
                     break
             _logger.debug('[AI-News/%s] %d 則', _src, len(_by_src[_src]))
         except Exception as _ne:
-            _logger.warning('[AI-News/%s] 抓取失敗: %s', _src, _ne)
+            _logger.warning('[AI-News/%s] 抓取失敗: %s', _src, scrub_secrets(str(_ne)))
 
     # round-robin 混合各源,依序去重 → 先收齊全池(不提早截斷)
     _seen: set[str] = set()
@@ -284,7 +285,7 @@ def fetch_stock_news(stock_id: str, stock_name: str = "", n: int = 5,
         except Exception as _ne:
             if _diag is not None:
                 _diag.append(f'{_src}: ❌ {_via} {type(_ne).__name__}: {str(_ne)[:80]}')
-            _logger.warning('[StockNews/%s] 抓取失敗: %s', _src, _ne)
+            _logger.warning('[StockNews/%s] 抓取失敗: %s', _src, scrub_secrets(str(_ne)))
         if len(_out) >= n:
             break
     _out.sort(key=lambda _x: _x.get('_ts', 0.0), reverse=True)  # 新→舊
