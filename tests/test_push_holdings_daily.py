@@ -25,13 +25,14 @@ _VALID_SA = json.dumps({"client_email": "bot@proj.iam.gserviceaccount.com",
 
 
 # ── _build_entries 純邏輯 ────────────────────────────────────────────────
-def test_build_entries_dedup_classify_held():
+def test_build_entries_watchlist_dedup_classify_held_keeps_duplicate_holdings():
     hold = [{"ticker": "0050", "lots": 2, "avg_price": 130},
             {"ticker": "2330", "lots": 1, "avg_price": 600},
-            {"ticker": "0050", "lots": 9, "avg_price": 1}]      # 重複 → 去
+            {"ticker": "0050", "lots": 9, "avg_price": 1}]      # 持股同檔 → Q11：保留（交 L3 標異常）
     wl = ["2317", "2330", "00878"]                              # 2330 已持有 → 不重列
     ent = P._build_entries(hold, wl)
-    _by = {e["ticker"]: e for e in ent}
+    assert sorted(e["ticker"] for e in ent) == sorted(["0050", "0050", "2330", "2317", "00878"])
+    _by = {e["ticker"]: e for e in ent if not (e["ticker"] == "0050" and e["lots"] == 9)}
     assert set(_by) == {"0050", "2330", "2317", "00878"}
     assert _by["0050"]["asset_kind"] == "etf" and _by["0050"]["held"] is True
     assert _by["2330"]["asset_kind"] == "stock" and _by["2330"]["held"] is True
