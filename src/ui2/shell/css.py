@@ -157,6 +157,16 @@ CSS = """
   .ui2-top1__mode{order:-1;flex:1 0 100%}
 }
 @media (max-width:359px){.ui2-top1{padding-left:8px}.ui2-top1 .ui2-banner{font-size:.68rem}.ui2-top1 .ui2-banner__note{font-size:.64rem}}
+/* UI2-NARROW320-NAV-MARGIN（GPT c7582809812 Q23＝候選 A）：<360px 才縮垂直間距，換回 P2「導覽 160px 餘裕」；只動 padding／margin，
+   ⛔ 字級／行高／顏色／結構；≥360px（含 390）逐位元不變。草稿與量測＝docs/vnext/newui2_narrow320_draft/（6e5baa04）。 */
+@media (max-width:359px){
+.ui2-qa{padding:2px 8px 4px 8px !important;margin:4px 0 !important}
+.ui2-qrow{padding:3px 0 !important}
+.ui2-risk{padding:4px 8px 5px 8px !important;margin:4px 0 !important}
+.ui2-primary-slot{margin:4px 0 !important}
+.ui2-m-l1{margin:4px 0 !important}
+.ui2-pagetitle{margin:0 0 4px 0 !important}
+}
 @media (prefers-reduced-motion:reduce){.st-key-ui2_nav,.st-key-ui2_nav *,.st-key-ui2_status,.st-key-ui2_status *{transition:none !important;animation:none !important;scroll-behavior:auto !important}}
 @media (max-width:768px){.block-container{padding-bottom:5rem !important}}
 /* 內容底部保留量加上 safe-area（iOS 家的指示條）：僅在瀏覽器支援 env() 時覆寫；Chromium 實測為 0（不變）、iOS 未驗 */
