@@ -1,5 +1,7 @@
 # New UI2 P6 文字線框＋資料欄位盤點（👤 我的／資料健康度）— 2026-11-04
 
+> 四軸措辭以 R7 §3 為準（`docs/vnext/NEWUI2_CURRENT_TARGET_R7_2026-12-07.md`）；本檔較早之四軸／健康度用語僅為歷史對照。
+
 > **已過獨立 QA，待 ChatGPT／客戶線框審查；本輪不授權施工（尚未取得客戶核准）。** 依客戶 2026-11-04 指示 (20)（摘要逐條，見 scratchpad `customer_directive_2026-11-02.md` 第 (20) 段；正式落盤由總管統一同步）：本輪只授權「P6 線框＋資料欄位盤點」，**不授權 P6 或導航程式施工**，停在線框驗收點。
 > 本文件**不是**新的 Decision、**不是**第二套產品憲法、**不是** Auth／Real Feed／OneBrain／Digest 授權。基準：`origin/main` `801fe60e`（含 DEC-134）。測量日 2026-11-04（`data_cache/metadata.json` 等會漂移的量測值一律標日期）。
 > 效力順序（衝突時）：客戶原文（DEC-081／117／119／122／124／127～134 fence）＞ `NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md`（下稱 Active Contract）＞ `NEWUI2_UI_EXECUTION_SPEC_2026-11-04.md` ＞ 本文件。

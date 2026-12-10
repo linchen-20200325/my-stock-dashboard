@@ -1,5 +1,7 @@
 # New UI2 R6 導覽／主題／頁底 OneBrain／資料與設定三層 UI 文字線框草稿（390／1280／1440）— 2026-12-06
 
+> 歷史草稿註記：本檔次文字色 #64748B 已由 R7 取代為 #586A82（僅明亮模式；`docs/vnext/NEWUI2_CURRENT_TARGET_R7_2026-12-07.md` 色票表、#1199 c7514147633、DEC-239）；現行色值以 R7 為準，下文 #64748B 僅為歷史對比值。
+
 > **草稿先行（STK-PHASE2-READY-MAP 切片 R2-WIRE-NAV-THEME；AI2 派工；writer＝P1）｜不是施工授權｜docs-only｜不改 `src`／`app_ui2.py`／既有契約本文｜問題 ID：STK-R6-WF-NAVTHEME**
 >
 > - **目標層**：本檔畫的是 CURRENT_TARGET R6（[#1199 c7454799931](https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-7454799931)；`docs/DECISIONS.md` DEC-236）的**文字線框**。R6 是目標，**不放行任何 Gate、不宣稱既有 UI 已變更**；現行契約仍是 `NEWUI2_ACTIVE_PRESENTATION_CONTRACT_2026-11-03.md`（含 §13）。版面重大改變須**客戶視覺拍板**後才可施工（`PROJECT_RULES.md` 第 38 節 UI 草稿先行）。

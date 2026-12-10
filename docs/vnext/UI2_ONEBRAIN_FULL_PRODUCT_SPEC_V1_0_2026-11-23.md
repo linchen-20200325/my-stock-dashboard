@@ -93,7 +93,7 @@ Topic Lenses：**大盤、產業前瞻、持股健檢、反方風險**（股票�
 
 **頁底頁級分析與文字量（現行）**：先核心結論，再條件／反證／來源**按需**展開（取代舊「首屏 Text Budget＋證據預設展開」）；展開方式須原 Active Contract／線框 Gate。頁底摘要項數／句數僅為 R7 §6 呈現候選、非硬上限（原更嚴的適用文字契約保留）；**字數上限＝未定，不得擅填**。Active Contract §3 現行規範（📊🎯💼 無完整 evidence expander；👤 稽核入口預設收合；DEC-209 例外僅 🗂 Real 資料頁「各項明細」）不因本規格改變。完整 Digest 不刪；每短句可追溯 evidence-id→fact→rule/source/as_of/status。證據不足或 ground fail，維持規則式摘要或「無法判定」，AI 錯誤不導出安全。是否計入強制揭露 badge、計數字元口徑及欄位投影須既有 Contract／Copy Gate 明確落地，不自行裁定為已生效型別或驗收測試。
 
-**預計算＋完整快取失效鍵**：開頁零同步 LLM；成功的預計算輸出可在合法 Gate 後快取，鍵涵蓋 Digest／Coverage／evidence 的內容與狀態、source、as_of／有效日期、REAL/FAKE origin、schema、ruleset／risk_cap／system_action、contract、topic id／lens_def_version、model、prompt 版本；缺維度／unknown schema／invalid origin fail-closed；過期與新證據必失效。若 hash 排除抓取時間，**取用時仍重新判定 freshness／TTL**；None 必須獨立編碼。cache miss 只能顯示合約允許的非 AI 規則式摘要或無法判定，不可顯示過期 AI 充新。**跨頁共享（R7）**：同案各頁共享經核准的證據與分析快取，依證據指紋，不因翻頁重複呼叫；新查詢標的無有效快取時先呈現確定性數據／圖表，OneBrain 由使用者手動點擊觸發，瀏覽／翻頁／跨頁跳轉／搜尋不自動呼叫（R7 §6）；按需觸發仍須原 caller／權利／額度 Gate。**不授權新 provider、API、離線排程或持久快取施工**。
+**預計算＋完整快取失效鍵**（現行快取鍵須另含 R7 §6 之同案／身分隔離與輸出版本維度，以 R7 §6 為準；見 BACKLOG `R7-S10-CACHE-ISOLATION`）：開頁零同步 LLM；成功的預計算輸出可在合法 Gate 後快取，鍵涵蓋 Digest／Coverage／evidence 的內容與狀態、source、as_of／有效日期、REAL/FAKE origin、schema、ruleset／risk_cap／system_action、contract、topic id／lens_def_version、model、prompt 版本；缺維度／unknown schema／invalid origin fail-closed；過期與新證據必失效。若 hash 排除抓取時間，**取用時仍重新判定 freshness／TTL**；None 必須獨立編碼。cache miss 只能顯示合約允許的非 AI 規則式摘要或無法判定，不可顯示過期 AI 充新。**跨頁共享（R7）**：同案各頁共享經核准的證據與分析快取，依證據指紋，不因翻頁重複呼叫；新查詢標的無有效快取時先呈現確定性數據／圖表，OneBrain 由使用者手動點擊觸發，瀏覽／翻頁／跨頁跳轉／搜尋不自動呼叫（R7 §6）；按需觸發仍須原 caller／權利／額度 Gate。**不授權新 provider、API、離線排程或持久快取施工**。
 
 ## 第九章｜介面、Delta Strip、LINE
 
