@@ -871,7 +871,7 @@ GitHub 實況 > code／tests 實際輸出 > 正式文件 > `docs/HANDOFF.md` > `
 
 ### 36.1 共用必讀底線與治理指紋
 
-- **共用必讀底線（全部 Claude 角色）**：本小節（36.1）＋本檔第 3 節（全角色靜默／出聲邊界）＋本檔第 37.9 節（Token 節流與防無效循環）＋本檔第 40 節 §1＋本檔第 4 節 Stop 清單（「必須停下問客戶」表 #1–#14）＋本檔第 18 節（Model／Effort Gate）＋自己角色在 36.2 表列的條款。新會話、規則版本變更、有疑義或涉安全／授權時，重讀 #1199 適用原件，不能用摘要代替授權；版本未變且上下文有效時不重複讀全文（c7440766371）。平台自動注入的 `CLAUDE.md` 是會話啟動時的版本；AI2於每次派工提供既有治理指紋及適用裁示／契約版本；在途及新會話於第36.13節所列工作邊界先依第2節核當下origin/main及指紋，不以啟動注入、本地分支或未附指紋推定有效。指紋不同或無可靠已讀證據時，依本節全文觸發重讀全部共用必讀及本角色受影響條款的完整適用原文；缺證標NV，僅停相依高風險動作，由AI2補足，不阻其他合法線。增量游標同時核既有固定留言（GPT 具名修正清單等）的 updated_at 與正文差額，不只看新增留言。（治理指紋＝最後修改 `CLAUDE.md`／`PROJECT_RULES.md` 的 main commit；c7440766371：規則指紋與程式 HEAD 分開記、版本變更時重讀。）**指紋變更時**：讀 `git diff 舊指紋..新指紋 -- CLAUDE.md PROJECT_RULES.md`；diff 觸及自己的必讀條款時，重讀該條全文；有疑義或涉安全／授權時仍重讀 #1199 適用原件，不得以 diff 代替。**任務／風險觸發的全文必讀**（不降低原 Gate）：任務或變更涉及安全、授權／權限、資料真實性（第 40 節 §1）、投資語意、Merge Gate（第 10 節）、不可逆操作、Stop／Decision Gate（第 4 節；實際觸發時回讀相關原文全文，不只看表）、新外部來源、本人裁示或規則版本變更時，讀該條適用原文全文，不以摘要、指紋或 diff 代替。
+- **共用必讀底線（全部 Claude 角色）**：本小節（36.1）＋本檔第 3 節（全角色靜默／出聲邊界）＋本檔第 37.9 節（Token 節流與防無效循環）＋本檔第 40 節 §1＋本檔第 4 節 Stop 清單（「必須停下問客戶」表 #1–#14）＋本檔第 18 節（Model／Effort Gate）＋自己角色在 36.2 表列的條款。新會話、規則版本變更、有疑義或涉安全／授權時，重讀 #1199 適用原件，不能用摘要代替授權；版本未變且上下文有效時不重複讀全文（c7440766371）。平台自動注入的 `CLAUDE.md` 是會話啟動時的版本；AI2於每次派工提供既有治理指紋及適用裁示／契約版本；在途及新會話於第36.13節所列工作邊界先依第2節核當下origin/main及指紋，不以啟動注入、本地分支或未附指紋推定有效。指紋不同或無可靠已讀證據時，依本節全文觸發重讀全部共用必讀及本角色受影響條款的完整適用原文；缺證標NV，僅停相依高風險動作，由AI2補足，不阻其他合法線；規則本文無法判明者標NV，不擅定新規、不降低任何 Gate。增量游標同時核既有固定留言（GPT 具名修正清單等）的 updated_at 與正文差額，不只看新增留言。（治理指紋＝最後修改 `CLAUDE.md`／`PROJECT_RULES.md` 的 main commit；c7440766371：規則指紋與程式 HEAD 分開記、版本變更時重讀。）**指紋變更時**：讀 `git diff 舊指紋..新指紋 -- CLAUDE.md PROJECT_RULES.md`；diff 觸及自己的必讀條款時，重讀該條全文；有疑義或涉安全／授權時仍重讀 #1199 適用原件，不得以 diff 代替。**任務／風險觸發的全文必讀**（不降低原 Gate）：任務或變更涉及安全、授權／權限、資料真實性（第 40 節 §1）、投資語意、Merge Gate（第 10 節）、不可逆操作、Stop／Decision Gate（第 4 節；實際觸發時回讀相關原文全文，不只看表）、新外部來源、本人裁示或規則版本變更時，讀該條適用原文全文，不以摘要、指紋或 diff 代替。
 
 ### 36.2 角色→必要條款
 
@@ -1604,7 +1604,7 @@ v3 §02（原文見本檔第 38 節 v3 原文）與 §1 同向：§1 是**原則
 | **T4** | News RSS（非數值,僅文本） | Google News, CNBC, Yahoo News（現役清單以 `news_fetcher.py`／`data_registry.py` 為準，未逐源重驗） | `data_registry.py` |
 | **T5** | User config / AI | Google Sheets（portfolio）, Gemini API（synthesis only） | `src/data/portfolio/gsheet_portfolio.py`、`src/services/ai_fetcher.py`／`src/services/app_ai_service.py`（Gemini 實際呼叫入口，未驗證） |
 
-FRED FEDFUNDS（monthly）＝夏普 rf 來源（etf_scoring_service／dividend_station；取不到沿用 5.33 fallback，見 Q25／Q27）；DBnomics＝US PMI 第二順位（macro_core.fetch_ism_pmi）；兩者皆未登錄 DATA_REGISTRY（registry 維持 76 列＝四軸分母釘住，母集定案後隨 R7-S10-SOURCE-DENOM 同批補列）。
+FRED FEDFUNDS（monthly）＝夏普 rf 來源（etf_scoring_service／dividend_station；取不到沿用 5.33 fallback，見 Q25／Q27）；DBnomics＝US PMI 最後順位備援（macro_core.fetch_ism_pmi）；兩者皆未登錄 DATA_REGISTRY（registry 維持 76 列＝四軸分母釘住，母集定案後隨 R7-S10-SOURCE-DENOM 同批補列）。
 
 已退役：MoneyDJ（#1208 PR2／DEC-189，2026-11-17：全入口零請求止血，已移除）；Reuters（feeds.reuters.com 自 2020-06 起 404，已自 `news_fetcher.py`／`data_registry.py` 移除，見 `data_registry.py` 註解）；Bloomberg（feeds.bloomberg.com 對非訂閱者封鎖，已自 `news_fetcher.py` 移除）。
 
@@ -1612,7 +1612,7 @@ FRED FEDFUNDS（monthly）＝夏普 rf 來源（etf_scoring_service／dividend_s
 - **M1B/M2**：CBC（TWD）主、IMF（USD）備 → **禁止跨幣別平均**,IMF 僅作 CBC 全敗 fallback（evidence: `data_registry.py`）
 - **TW PMI 多源**：依 `PMI_SOURCE_REGISTRY` 順序賽跑,取第一個命中：CIER-EN > data.gov.tw > NDC > CIER首頁 > StockFeel > Cnyes > CIER-cid8,共 7 源。**不平均**（evidence: `macro_core.py` PMI_SOURCE_REGISTRY, SPEC.md §4）。TW PMI 鏈的 FinMind 段（打 dataset `TaiwanEconomicIndicator`）已拔除 — 該 dataset **不存在於 FinMind**（SDK 2.0.4 枚舉 + 官方文件皆無此名）。FinMind 無 PMI 資料集可替換（`macro_core.py`／`tw_macro.py` 註解自述 SDK 2.0.4 枚舉＋官方文件皆無，單組自述未重驗）；本條為此事的唯一本文，§2.3 表「FinMind 月度 PMI」一列已標 NV。TW PMI 鏈已移除 MacroMicro 段與 CIER cid=21 列表 URL — 探針 run 29182317622（美國 IP + NAS proxy）實錘兩者無回應（macromicro.me host 級攔截、cid21 頁下架）;CIER 段改僅掃首頁。（US PMI 鏈仍保留 MacroMicro，見下。）
 - **TW NDC 景氣燈號**：FinMind `TaiwanBusinessIndicator`（國發會官方鏡像,含 monitoring 分數 + monitoring_color 燈號 + leading 領先指標）為主 → data.gov.tw 6099 → StockFeel 備援（MacroMicro 已於 #1518 移出取數路徑，見 BACKLOG RIGHTS-PUSH-MACROMICRO；原「舊源全廢改抓第三方」中的 FinMind 判定為誤診,真名 TaiwanBusinessIndicator 一直可用；主源現況是否仍為 FinMind 未驗證）
-- **US PMI**：FRED（NAPM/ISPMANPMI）> DBnomics（ISM/pmi）> ISM 官網（MacroMicro 已於 #1518 移出取數路徑；evidence: `macro_core.py` fetch_ism_pmi）
+- **US PMI**：FRED（NAPM/ISPMANPMI）> ISM World 官方月報 > DBnomics（ISM/pmi，最後順位備援）（MacroMicro 已於 #1518 移出取數路徑；evidence: `macro_core.py` fetch_ism_pmi）
 - **VIX**：Yahoo `^VIX`（yfinance；VIX 燈路徑無 CBOE 備援，CBOE CDN 僅見於 VIX3M 取數，`risk_radar.py`）
 - **TW 月營收**：FinMind 主、MOPS 備、Goodinfo 第三（evidence: `data_registry.py`）
 - **TW 融資餘額**（指標；以程式為唯一權威）：即時取數順序由 `src/data/daily/daily_data_fetchers.py::fetch_margin_balance` 本體決定（現行 FinMind 為首；不在本檔重抄完整鏈，以該符號為準）；`data_config.PRIORITY` 無讀取者、`data_registry` 融資項只供教學卡與測試，不控制順序（B1 #1199 c7459588560，單組碼讀；線上實際命中哪一源＝NV）。單位註記：TWSE MI_MARGN 金額為仟元、FinMind 為元（見 40·§4.1）。
@@ -1649,7 +1649,7 @@ class DataPoint:
 
 | 來源 | 指標 | 發布延遲 | 修正風險 | PIT 對齊鍵 |
 |---|---|---|---|---|
-| FRED | CPI / NFP | 月後 ~13 天 | **是**(隨後 1-2 月常修) | release_date,**禁止**用 observation_date |
+| FRED | CPI / NFP | 月後 ~13 天 | **是**(隨後 1-2 月常修) | release_date,**禁止**用 observation_date（目標；現況見本節「FRED CPI 目標」條，程式現以 observation 日對齊） |
 | FinMind | 季財報 | 季後 ~45 天 | **是**(審計修正) | 公告日 |
 | FinMind | 月營收 | 月後 ~10 天 | 低 | 公告日 |
 | FinMind | 月度 PMI（NV：§2.1 已記 FinMind 無 PMI 資料集，本列不得當現行來源或 PIT 對齊依據引用） | 月後 ~5-10 天 | 低 | 公告日 |
@@ -1896,7 +1896,7 @@ np.isclose(a, b, rtol=1e-9, atol=1e-12)
 □ 缺值顯式處理且 log；無 fillna(0) / 沉默 ffill / except:pass
 □ 邊界已測：空集 / 單筆 / 全空值 / 新上市 / 停牌 / 跨年除權息 / 跌停 0 vol / PMI 多源 / FinMind quota / proxy 降級
 □ 量綱一致：% vs ratio / TWD vs USD / 元 vs 億 / YoY vs MoM / 交易日 vs 日曆日 / TW vs UTC
-□ 無 lookahead：FRED CPI 用 release_date 非 observation_date；季財報用公告日
+□ 無 lookahead：FRED CPI 用 release_date 非 observation_date（目標；現況見第 40 節·§2.3 FRED CPI 條）；季財報用公告日
 □ 時序對齊：TW 收盤 14:30 / Yahoo EOD 翌日 / merge_asof tolerance="40d" / resample label 右閉
 □ 浮點比較用容差（math.isclose / np.isclose）,非 ==
 □ 關鍵指標有第二種算法對帳（健康評分 / 月營收 YoY / 殖利率）
