@@ -12,7 +12,7 @@
   * 配對鍵＝(stock_id, season)；`season` 為 "{民國年}Q{季}" 字串（與 data_cache/fundamentals/{market}_{roc}Q{season}.parquet 同格式，如 "115Q2"）。
     候選以 `seasons`（該檔排序所依賴的季別集合）帶入；任一季別與同檔 manifest 季別相符即擋。
   * 候選形狀 fail-closed（manifest 為空時亦驗）：缺 stock_id／stock_id 空白或含 "."（不在此自行正規化，日後由接入批走
-    normalize_ticker SSOT）、`seasons` 缺鍵或非 list／tuple／set／frozenset（含 str／None）、元素不合 "115Q2" 格式 → ValueError。
+    normalize_ticker SSOT）、`seasons` 缺鍵或非 list／tuple／set／frozenset（含 str／None）、元素不合 "115Q2" 格式、或 `seasons` 為空集合（至少 1 元素；≥2 留接入批）→ ValueError。
   * ⚠ 契約（caller 責任，接入批強制）：`seasons` 須含**本期＋去年同季**（YoY 依賴 prev 季）。只帶本期時，只在去年同季
     (如 114Q2) 有名單列的檔**不會**被擋——本模組不推測 caller 沒帶的季別，亦不加 required_seasons 參數。
 """
@@ -101,6 +101,8 @@ def _validate_candidate(i: int, c: object) -> Tuple[str, Tuple[str, ...]]:
     if "seasons" not in c or not isinstance(c["seasons"], _SEASONS_TYPES):
         raise ValueError(f"candidates[{i}].seasons must be a list/tuple/set/frozenset of 'NNNQn' strings")
     seasons = tuple(c["seasons"])
+    if not seasons:
+        raise ValueError(f"candidates[{i}].seasons is empty (need at least 1 element; >=2 is enforced by the integration batch)")
     for s in seasons:
         if not isinstance(s, str) or not _SEASON_RE.match(s):
             raise ValueError(f"candidates[{i}].seasons has invalid element {s!r}")

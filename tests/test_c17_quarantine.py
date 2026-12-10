@@ -117,7 +117,7 @@ def test_negative_control_sign_mismatch_stock_not_in_manifest_not_blocked():
 
 
 def test_stock_id_is_stripped_and_only_exact_pair_matches():
-    r = q.apply_quarantine([{"stock_id": " 1599 ", "seasons": ["115Q2"]}, _cand("15990", "115Q2"), _cand("1599")], M, requested_n=3)
+    r = q.apply_quarantine([{"stock_id": " 1599 ", "seasons": ["115Q2"]}, _cand("15990", "115Q2"), _cand("1599", "114Q2")], M, requested_n=3)
     assert [x.stock_id for x in r.excluded] == ["1599"] and r.actual_n == 2
 
 
@@ -159,6 +159,10 @@ BAD_CANDS = [
     ({"stock_id": "1599"}, "seasons missing"),
     ({"stock_id": "1599", "seasons": iter(["115Q2"])}, "seasons iterator"),
     ({"stock_id": "1599", "seasons": {"115Q2": 1}}, "seasons dict"),
+    ({"stock_id": "1599", "seasons": []}, "seasons empty list"),
+    ({"stock_id": "1599", "seasons": ()}, "seasons empty tuple"),
+    ({"stock_id": "1599", "seasons": set()}, "seasons empty set"),
+    ({"stock_id": "1599", "seasons": frozenset()}, "seasons empty frozenset"),
     ({"stock_id": "1599", "seasons": ("115q2",)}, "bad element case"),
     ({"stock_id": "1599", "seasons": ("115Q5",)}, "bad element quarter"),
     ({"stock_id": "1599", "seasons": ("2026Q2",)}, "bad element year"),
@@ -175,7 +179,7 @@ def test_bad_candidate_shape_raises_even_with_empty_manifest(bad, _why, manifest
         q.apply_quarantine([_cand("2330", "115Q2"), bad], manifest, requested_n=2)
 
 
-@pytest.mark.parametrize("seasons", [["115Q2"], ("115Q2",), {"115Q2"}, frozenset({"115Q2"}), ()])
+@pytest.mark.parametrize("seasons", [["115Q2"], ("115Q2",), {"115Q2"}, frozenset({"115Q2"})])
 def test_allowed_collection_types_and_empty_seasons(seasons):
     assert q.apply_quarantine([{"stock_id": "2330", "seasons": seasons}], M, requested_n=1).actual_n == 1
 
@@ -201,9 +205,14 @@ def test_mutation_relaxed_shape_check_is_detected():
     assert r.actual_n == 1
 
 
+def test_mutation_empty_seasons_check_removed_is_detected():
+    mod = _mut("    if not seasons:\n        raise ValueError", "    if False:\n        raise ValueError")
+    assert mod.apply_quarantine([{"stock_id": "1599", "seasons": []}], (), requested_n=1).actual_n == 1
+
+
 def test_mutation_dot_check_removed_is_detected():
     mod = _mut('if "." in sid:', "if False:")
-    assert mod.apply_quarantine([{"stock_id": "1599.TW", "seasons": ()}], (), requested_n=1).actual_n == 1
+    assert mod.apply_quarantine([{"stock_id": "1599.TW", "seasons": ("115Q2",)}], (), requested_n=1).actual_n == 1
 
 
 # ── 突變 ──
