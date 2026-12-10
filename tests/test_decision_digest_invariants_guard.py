@@ -305,6 +305,7 @@ FAMILY_FILES = frozenset({
     "shared/decision_digest_coverage.py",
     "src/services/decision_digest_builder.py", "src/services/decision_digest_assembly.py",
     "src/services/decision_digest_summary.py",
+    "src/services/decision_digest_continuation.py",     # Q12 截斷追溯＋接續游標（純函式、零 production caller）
 })
 # 只排除「頂層」這些目錄；更深層的同名目錄（如 src/ui/tests/、pkg/env/、src/docs/）一律掃。
 _SKIP_TOP_DIRS = frozenset({"tests", "docs", "venv"})
