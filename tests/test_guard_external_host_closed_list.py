@@ -100,7 +100,6 @@ GOOGLENEWS_CONSUMERS: frozenset = frozenset({
     'src/ui/etf/etf_tab_single.py',
     'src/ui/render/etf_render.py',
     'src/ui/tabs/macro/section_news_ai.py',
-    'src/ui/tabs/stock_grp_sections/section_portfolio_summary.py',
     'src/ui/tabs/stock_sections/section_when_buy_sell.py',
     'src/ui/tabs/tab_macro.py',
     'src/ui/tabs/tab_stock.py',
