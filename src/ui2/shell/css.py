@@ -160,12 +160,12 @@ CSS = """
 /* UI2-NARROW320-NAV-MARGIN（GPT c7582809812 Q23＝候選 A）：<360px 才縮垂直間距，換回 P2「導覽 160px 餘裕」；只動 padding／margin，
    ⛔ 字級／行高／顏色／結構；≥360px（含 390）逐位元不變。草稿與量測＝docs/vnext/newui2_narrow320_draft/（6e5baa04）。 */
 @media (max-width:359px){
-.ui2-qa{padding:2px 8px 4px 8px !important;margin:4px 0 !important}
-.ui2-qrow{padding:3px 0 !important}
-.ui2-risk{padding:4px 8px 5px 8px !important;margin:4px 0 !important}
-.ui2-primary-slot{margin:4px 0 !important}
-.ui2-m-l1{margin:4px 0 !important}
-.ui2-pagetitle{margin:0 0 4px 0 !important}
+  .ui2-qa{padding:2px 8px 4px 8px !important;margin:4px 0 !important}
+  .ui2-qrow{padding:3px 0 !important}
+  .ui2-risk{padding:4px 8px 5px 8px !important;margin:4px 0 !important}
+  .ui2-primary-slot{margin:4px 0 !important}
+  .ui2-m-l1{margin:4px 0 !important}
+  .ui2-pagetitle{margin:0 0 4px 0 !important}
 }
 @media (prefers-reduced-motion:reduce){.st-key-ui2_nav,.st-key-ui2_nav *,.st-key-ui2_status,.st-key-ui2_status *{transition:none !important;animation:none !important;scroll-behavior:auto !important}}
 @media (max-width:768px){.block-container{padding-bottom:5rem !important}}
