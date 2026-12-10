@@ -173,12 +173,17 @@ class TestEndToEndReal:
         a = _axis(self.vm, H.AXIS_FRESHNESS)
         assert a.scope == "daily_trading_day_only"
         c = {x.key: x.value for x in a.counts}
-        assert (c["fresh_count"], c["stale_count"], c["out_of_scope_count"]) == (1, 1, 1)
+        # S3：producer 無「已核 policy 綁定」⇒ 符合時效／過期／已判／判不出一律 None（⬜），範圍外數（與 policy 無關）保留
+        assert (c["fresh_count"], c["stale_count"], c["out_of_scope_count"]) == (None, None, 1)
+        assert c["complete_count"] is None and c["incomplete_count"] is None
+        assert "freshness_policy_unbound" in [r.code for r in a.reasons]
         # 舊：assert a.summary.state is FieldState.STALE（D1 c7476001376／AI2 B-FOURAXIS-VM-S1b）
         assert a.summary.state is JudgementState.UNDETERMINABLE
         assert "axis_aggregate_rule_undefined" in [r.code for r in a.reasons]
         by = {r.row_id: r for r in a.rows}
-        assert by["a"].state is FieldState.OK and by["b"].state is FieldState.STALE
+        # S3：未綁定 policy ⇒ 不輸出符合時效／過期（舊：a＝OK、b＝STALE）
+        assert by["a"].state is JudgementState.UNDETERMINABLE and by["b"].state is JudgementState.UNDETERMINABLE
+        assert "freshness_policy_unbound" in [r.code for r in by["a"].reasons]
         assert by["c"].state is JudgementState.UNDETERMINABLE
         assert [r.code for r in by["c"].reasons] == ["frequency_out_of_scope"]
         # 片B-2：單位未核 → 不外露機器碼、不冒完整數值（舊：value==1 且文字含 trading_day＝釘住機器碼外露）
@@ -344,7 +349,41 @@ class TestAxis3AndAxis4Edges:
                             incomplete_count=0)
         a = _axis(build_four_axis_vm(d), H.AXIS_FRESHNESS)
         assert a.summary.state is JudgementState.UNDETERMINABLE
-        assert a.rows[0].state is FieldState.OK       # 逐項照 payload
+        assert a.rows[0].state is JudgementState.UNDETERMINABLE   # S3：未綁定 policy ⇒ 不輸出符合時效
+        assert "freshness_policy_unbound" in [r.code for r in a.rows[0].reasons]
+        # 有「已核 policy 綁定」（policy_bound is True）才照 payload 呈現
+        ax["items"][0]["policy_bound"] = True
+        b = _axis(build_four_axis_vm(d), H.AXIS_FRESHNESS)
+        assert b.rows[0].state is FieldState.OK
+        assert {x.key: x.value for x in b.counts}["fresh_count"] == 1
+        assert "freshness_policy_unbound" not in [r.code for r in b.reasons]
+        for bad in (1, "true", None):             # 只認 `is True`
+            ax["items"][0]["policy_bound"] = bad
+            assert _axis(build_four_axis_vm(d), H.AXIS_FRESHNESS).rows[0].state is JudgementState.UNDETERMINABLE
+
+    def test_axis3_partially_bound_hides_policy_counts(self):
+        """任一項未綁定 ⇒ 依賴 policy 的計數整體不外露（不以部分已綁項湊計數）。"""
+        d = _real_supply().to_plain_dict()["payload"]
+        its = d["axes"][2]["items"]
+        its[0]["policy_bound"] = True
+        a = _axis(build_four_axis_vm(d), H.AXIS_FRESHNESS)
+        c = {x.key: x.value for x in a.counts}
+        assert c["fresh_count"] is None and c["stale_count"] is None
+        assert "freshness_policy_unbound" in [r.code for r in a.reasons]
+
+    def test_zero_denominator_row_cells_are_all_undeterminable(self):
+        """S3（R7:43）：分母 0 ⇒ 該列三格一律「無法判定」，⛔ 並排輸出「0」「0」。"""
+        d = _known_good_payload()
+        it = d["axes"][0]["items"][0]
+        it.update(expected_count=0, acquired_count=0, missing_count=0)
+        a = _axis(build_four_axis_vm(d), H.AXIS_ACQUISITION)
+        cells = a.rows[0].cells
+        assert [c.value for c in cells] == [None, None, None]
+        assert all(c.text == TEXT_RISK_CAP_UNDETERMINABLE for c in cells)
+        # 分母非 0 者不受影響
+        it.update(expected_count=3, acquired_count=2, missing_count=1)
+        cells = _axis(build_four_axis_vm(d), H.AXIS_ACQUISITION).rows[0].cells
+        assert [c.value for c in cells] == [3, 2, 1]
 
     @pytest.mark.parametrize("ai", [0, 2, 3])
     def test_no_axis_derives_state_from_counts(self, ai):

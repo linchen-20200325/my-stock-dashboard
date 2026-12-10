@@ -37,16 +37,20 @@ def _cal(closed=(), years=(2026,)):
 
 # ── ② ────────────────────────────────────────────────────────────────
 def test_rights_fail_closed_no_existing_machine_readable_field():
-    """repo 無既有權利欄 → 每筆一律 rights_unverified，不以字串比對推定已核。"""
+    """repo 無既有權利欄 → 每筆一律 rights_unverified，不以字串比對推定已核。
+    S3（R7:44）：權利未核改為獨立原因碼揭露，不再使結構完整的筆數歸 0。"""
     assert m.RIGHTS_VERIFIED_SOURCE_AVAILABLE is False
     assert not hasattr(m, "RIGHTS_VERIFIED_VALUES")
     for rights in ("verified", "已核", "unverified", None, True, 1):
         ax = m.assess_correctness([_rec(rights_status=rights)])
         it = ax.items[0]
-        assert m.REASON_RIGHTS_UNVERIFIED in it.reasons and it.judgement is U and it.checked is None
-        assert (ax.complete_count, ax.incomplete_count) == (0, 1)
+        assert m.REASON_RIGHTS_UNVERIFIED in it.reasons and it.judgement is None
+        assert it.checked == m.CHECKED_STRUCTURAL_COMPLETE      # 結構完整（⛔ 不是「正確」；權利另揭露）
+        assert (ax.complete_count, ax.incomplete_count) == (1, 0)
+    # 結構缺陷仍使該筆未完整，且權利原因碼並存
+    bad = m.assess_correctness([_rec(unit=None)]).items[0]
+    assert bad.judgement is U and bad.checked is None and m.REASON_RIGHTS_UNVERIFIED in bad.reasons
     assert ax.scope == "structural_only"
-    assert "structural_complete" not in repr(ax)
 
 
 def test_correctness_item_shape_and_no_correct_word():
@@ -213,8 +217,8 @@ def test_payload_scoped_axes_plain_dict_json_and_counts():
     json.dumps(d)
     c, f = d["axes"][1], d["axes"][2]
     assert c["scope"] == "structural_only" and c["counts"] == {
-        "complete_count": 0, "incomplete_count": 2, "out_of_scope_count": None}
-    assert c["items"][1]["missing_fields"] == ["unit"] and c["items"][0]["checked"] is None
+        "complete_count": 1, "incomplete_count": 1, "out_of_scope_count": None}
+    assert c["items"][1]["missing_fields"] == ["unit"] and c["items"][0]["checked"] == "structural_complete"
     assert f["scope"] == "daily_trading_day_only" and f["counts"] == {
         "complete_count": 1, "incomplete_count": 0, "out_of_scope_count": 1,
         "fresh_count": 1, "stale_count": 0}
@@ -248,7 +252,7 @@ def test_service_does_not_fabricate_records_and_passes_through():
     assert d["axes"][1]["reasons"] == ["records_missing"] and d["axes"][2]["reasons"] == ["as_of_missing"]
     d2 = S.get_four_axis_status_supply(correctness_records=[_rec()], freshness_items=[_fi(date(2026, 12, 4))],
                                        today=TODAY, calendar=_cal()).to_plain_dict()["payload"]
-    assert d2["axes"][1]["counts"]["complete_count"] == 0 and d2["axes"][2]["items"][0]["field_state"] == "ok"
+    assert d2["axes"][1]["counts"]["complete_count"] == 1   # S3：權利未核不再歸 0 and d2["axes"][2]["items"][0]["field_state"] == "ok"
 
 
 # ── ①④ 輸出逐字不變 ─────────────────────────────────────────────────────

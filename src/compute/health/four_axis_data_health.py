@@ -81,7 +81,8 @@ CHECKED_STRUCTURAL_COMPLETE = "structural_complete"
 #: 日後若有核定來源，須由該來源接線並改此行（不得在本檔自訂「已核」字面值）。
 RIGHTS_VERIFIED_SOURCE_AVAILABLE = False
 #: ② 每筆必備的五欄（順序即回報順序）。
-CORRECTNESS_REQUIRED_FIELDS: tuple = ("source", "as_of", "unit", "currency", "rights_status")
+#: S3（c7581270667；R7:44「權利不入四軸」）：rights_status 不再是結構必備欄，權利改以 rights_unverified 原因碼獨立揭露。
+CORRECTNESS_REQUIRED_FIELDS: tuple = ("source", "as_of", "unit", "currency")
 #: ③ 唯一評估的頻率。
 FRESHNESS_FREQUENCY_IN_SCOPE = "daily"
 
@@ -325,10 +326,12 @@ def _assess_record(rec: Any) -> CorrectnessItem:
         reasons.append(REASON_RIGHTS_UNVERIFIED)
     if rec.has_value is True and not _finite_number(rec.value):
         reasons.append(REASON_VALUE_NOT_FINITE)
-    if reasons:
+    # S3：結構缺陷（缺欄／值非有限）才使該筆「結構未完整」；權利未核不影響結構完整計數，只作獨立原因碼揭露（拒收語意由 VM 逐列保留）。
+    structural = [r for r in reasons if r != REASON_RIGHTS_UNVERIFIED]
+    if structural:
         return CorrectnessItem(rid, SCOPE_STRUCTURAL_ONLY, None, UNDETERMINABLE, missing, tuple(reasons),
                                _prov_str(rec.as_of), _prov_str(rec.source))
-    return CorrectnessItem(rid, SCOPE_STRUCTURAL_ONLY, CHECKED_STRUCTURAL_COMPLETE, None, (), (),
+    return CorrectnessItem(rid, SCOPE_STRUCTURAL_ONLY, CHECKED_STRUCTURAL_COMPLETE, None, (), tuple(reasons),
                            _prov_str(rec.as_of), _prov_str(rec.source))
 
 
