@@ -60,12 +60,13 @@ def _reasons(rep: D.DiagReport) -> str:
 #: Q29(b) 分級草稿開關（**draft 預設關**：關時 `_block_html` 輸出與先前逐位元組相同，s1 T1 鎖不動）。
 #: 本人 Visual／Copy Gate 核准後才翻開並於同 PR 原位更新 golden（舊值留 PR 本文）。
 DIAG_TIERING_DRAFT: bool = False
-#: 可收合的「正常」狀態：僅「連線成功」「尚未檢查」；其餘（失敗／認證未驗證／未設定）一律升級回首屏。
-_COLLAPSIBLE = frozenset({D.DiagStatus.SUCCESS, D.DiagStatus.NOT_CHECKED})
+#: 可收合的「正常」狀態：僅「連線成功」；「尚未檢查」不可與成功同組收合（GPT 裁示），
+#: 失敗／認證未驗證／未設定／尚未檢查一律留在首屏。
+_COLLAPSIBLE = frozenset({D.DiagStatus.SUCCESS})
 
 
 def _nas_collapsible(rep: D.DiagReport) -> bool:
-    """G1 B 類：NAS 中繼／代理兩列皆為正常狀態才可收合；任一異常即自動升到首屏（嚴重度升級，不靠使用者點開）。"""
+    """G1 B 類：NAS 中繼／代理兩列皆為「連線成功」才可收合；任一異常即自動升到首屏（嚴重度升級，不靠使用者點開）。"""
     return rep.nas_relay.status in _COLLAPSIBLE and rep.nas_proxy.status in _COLLAPSIBLE
 
 

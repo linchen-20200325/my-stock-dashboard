@@ -28,7 +28,7 @@ def on(monkeypatch):
     monkeypatch.setattr(V, "DIAG_TIERING_DRAFT", True)
 
 
-@pytest.mark.parametrize("a,b", [(S.SUCCESS, S.SUCCESS), (S.NOT_CHECKED, S.NOT_CHECKED), (S.SUCCESS, S.NOT_CHECKED)])
+@pytest.mark.parametrize("a,b", [(S.SUCCESS, S.SUCCESS)])
 def test_normal_nas_rows_collapse_and_go_last(on, a, b):
     h = V._block_html(_rep(a, b))
     assert "<details" in h and "open" not in h.split("<details", 1)[1].split(">", 1)[0]
@@ -40,7 +40,7 @@ def test_normal_nas_rows_collapse_and_go_last(on, a, b):
     assert D.TEXT_DIAG_NOTE in pre            # 防誤信說明留首屏
 
 
-@pytest.mark.parametrize("bad", [S.FAILED, S.AUTH_UNVERIFIED, S.NOT_CONFIGURED])
+@pytest.mark.parametrize("bad", [S.FAILED, S.AUTH_UNVERIFIED, S.NOT_CONFIGURED, S.NOT_CHECKED])
 @pytest.mark.parametrize("which", ["relay", "proxy"])
 def test_abnormal_nas_auto_escalates_to_first_screen(on, bad, which):
     kw = {"nas_relay": S.SUCCESS, "nas_proxy": S.SUCCESS}
@@ -62,3 +62,19 @@ def test_reasons_slot_is_outside_block_and_unchanged(on):
     rep = _rep(S.SUCCESS, S.SUCCESS, ext=S.FAILED, reason=D.DiagReason.TIMEOUT)
     r = V._reasons(rep)
     assert D.DiagReason.TIMEOUT.value in r and "<details" not in r and "<details" not in V._block_html(rep).split("</details>")[-1]
+
+
+@pytest.mark.parametrize("st", list(S))
+@pytest.mark.parametrize("which", ["relay", "proxy"])
+def test_only_success_collapses_five_states(on, st, which):
+    """五態：僅「連線成功」兩列都成功才收合；其餘（含尚未檢查）留首屏。"""
+    kw = {"nas_relay": S.SUCCESS, "nas_proxy": S.SUCCESS}
+    kw["nas_" + which] = st
+    h = V._block_html(_rep(**kw))
+    assert ("<details" in h) == (st == S.SUCCESS)
+
+
+def test_summary_has_css_and_not_color_only():
+    from src.ui2.shell import css
+    src = css.__dict__.get("CSS") or "".join(v for v in vars(css).values() if isinstance(v, str))
+    assert ".ui2-diag__tech>summary{" in src and ".ui2-diag__tech>summary:focus-visible{" in src

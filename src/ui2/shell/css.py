@@ -300,6 +300,8 @@ CSS = """
 .ui2-diag__row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid rgba(128,128,128,.2)}
 .ui2-diag__row--sub{padding-left:14px}
 .ui2-diag__group{font-size:.8rem;opacity:.75;padding:6px 0 0 0}
+.ui2-diag__tech>summary{cursor:pointer;font-size:.8rem;opacity:.85;padding:8px 0;min-height:44px;display:flex;align-items:center}
+.ui2-diag__tech>summary:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 /* ── R6-UI-S1 原生元件主題（明亮／暗色；只用 `data-testid`＋語意屬性，不依賴 emotion class；`.streamlit/config.toml` 不改） ──
    `.streamlit/config.toml` 是舊 UI 與 UI2 共用的暗色底；明亮預設時，Streamlit 原生元件（expander／button／輸入／toggle／radio 圓點）要隨 `--ui2-*` 變數。 */
 .stApp [data-testid="stExpander"] details{background:var(--ui2-panel);border:1px solid var(--ui2-line);color:var(--ui2-fg)}
