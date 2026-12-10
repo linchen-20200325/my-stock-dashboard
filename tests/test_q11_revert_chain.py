@@ -60,13 +60,16 @@ def q11_revert_for(file_path, code: str) -> str:
 
 
 def test_q11_revert_is_exact_base_source():
-    code = q11_revert_for(_REL, (REPO / _REL).read_text(encoding="utf-8"))
+    # 📌 Q25 較新（有意識的接鏈）：先換回 Q25 才是 Q11 當時的檔；斷言與基底 sha 一字未動。
+    from tests.test_rf_not_live_revert_chain import rf_not_live_revert_for
+    code = q11_revert_for(_REL, rf_not_live_revert_for(_REL, (REPO / _REL).read_text(encoding="utf-8")))
     assert hashlib.sha256(code.encode("utf-8")).hexdigest() == Q11_BASE_SHA
     assert q11_revert_for(_REL, code) == code
 
 
 def test_q11_anchors_present_once_and_never_in_base():
-    cur = (REPO / _REL).read_text(encoding="utf-8")
+    from tests.test_rf_not_live_revert_chain import rf_not_live_revert_for
+    cur = rf_not_live_revert_for(_REL, (REPO / _REL).read_text(encoding="utf-8"))   # Q25 較新，先換回
     base = q11_revert_for(_REL, cur)
     for new, old in Q11_REVERT_PAIRS:
         assert cur.count(new) == 1 and base.count(new) == 0 and base.count(old) == 1

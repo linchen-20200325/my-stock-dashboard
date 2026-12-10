@@ -493,6 +493,22 @@ MISS_CONTRACT_DRIFT = "contract_drift"
 #: 三軸同時掛掉時多半真的是 VIX + 週線都沒抓到，那裡的 `MISS_NO_INPUT` 是對的;
 #: 要逐軸給原因得先讓 `Light235.miss_reason` 從單一字串變成 `dict[軸, 原因]`。
 MISS_NO_VARIATION = "no_variation"
+#: 夏普的**無風險利率不是即時值**（FRED/FEDFUNDS 注入失敗 → etf_calc 維持政策常數 fallback，
+#: 或取利率例外退 rf=0）→ 健檢 B 的 Sharpe < 0 門檻是拿「非當期觀測」的 rf 算的，不得冒充即時判定。
+#: 2026-12-10 新增（客戶 Gate：GPT #1199 c7582809812 Q25；AI2 核可 A–F）。為什麼既有原因都不能用：
+#:   - `MISS_NOT_ENOUGH`「等時間累積」—— 週數是夠的、Sharpe 算得出來，等再久也不會因此好；
+#:   - `MISS_NO_INPUT`「可以重跑一次」—— 它指「該燈的輸入沒抓到」，這裡 Sharpe 的輸入（週K）齊全，
+#:     缺的是**外部參數的即時性**；
+#:   - 其餘（抓取失敗／契約漂移／零波動／不適用）語意皆不符。
+#: 判定來源是 `fetch_metrics` 的**來源旗標**（注入成功與否），⛔ 不得以「rf 值 == 5.33」推斷。
+MISS_RF_NOT_LIVE = "rf_not_live"
+#: Q27（客戶 Gate：GPT #1199 c7585434902 (ii)）：rf **未證適用**於該標的夏普 —— 即使 rf 是即時值，
+#: 缺「同幣別／期間／年化口徑」證據（例：USD FEDFUNDS 評 TWD ETF）→ 健檢 B 未評，⛔ 不當 0／安全／中性。
+#: 判定在 L0 `shared/rf_provenance.rf_unproven_reason`（fail-closed）。與 `MISS_NOT_APPLICABLE`
+#: （「這類持股不適用這盞燈」）不同：那是標的類型不適用；這裡是**外部參數**缺適用證據。
+MISS_RF_NOT_APPLICABLE = "rf_not_applicable"
+#: 「健檢 B 因無風險利率（非即時／未證適用）而未評」的缺值原因集合（行動閘、換入閘、揭露共用，單一來源）。
+RF_UNRATED_MISS: frozenset[str] = frozenset({MISS_RF_NOT_LIVE, MISS_RF_NOT_APPLICABLE})
 
 #: 缺值原因 → 給使用者的「該怎麼辦」。畫面直接印這句。
 MISS_TEXT: dict[str, str] = {
@@ -506,7 +522,20 @@ MISS_TEXT: dict[str, str] = {
                        "「離開平均多遠」，分母是 0 就沒有答案。"
                        "不是抓取失敗，重跑不會改變；多半是停牌或極低流動性，"
                        "等它開始有價格變動才算得出來。",
+    MISS_RF_NOT_LIVE: "夏普用的無風險利率是預設值、不是即時資料 —— 這項健檢暫不評等，"
+                      "不會據此判紅燈汰弱；即時利率取得後才會恢復評等。",
+    MISS_RF_NOT_APPLICABLE: "夏普用的無風險利率未證明適用於這檔（幣別／期間／年化口徑缺證）—— "
+                            "這項健檢暫不評等，不會據此判汰弱或加碼；有合格的同幣別利率才會恢復評等。",
 }
+
+#: 健檢 B 在 `MISS_RF_NOT_LIVE` 時的燈內說明（⚪）。**待本人 Copy Gate**（暫用 GPT 候選字樣）。
+RF_NOT_LIVE_B_TEXT = "B 無風險利率非即時，這項健檢暫不評等"
+#: LINE／摘要的揭露行（有持有列 B 因此不評等時才出現）。**待本人 Copy Gate**。
+RF_NOT_LIVE_NOTE_TEXT = "夏普健檢（B）暫不評等：無風險利率非即時或未證適用（幣別／期間／年化口徑缺證），未據此判汰弱、加碼或換入"
+#: 健檢 B 在 `MISS_RF_NOT_APPLICABLE` 時的燈內說明（⚪）。**待本人 Copy Gate**。
+RF_NOT_APPLICABLE_B_TEXT = "B 無風險利率未證適用（幣別／期間／年化口徑缺證），這項健檢暫不評等"
+#: 235 加碼被「B 未評」擋下時的揭露行。**待本人 Copy Gate**。
+RF_ADD_WITHHELD_TEXT = "加碼訊號暫緩：夏普健檢（B）因無風險利率未證適用而未評，不據此加碼"
 
 #: 「誰比較根本」的排序：**同一盞燈同時有多個缺值原因時，取排在前面的那個**。
 #:
@@ -529,6 +558,8 @@ MISS_PRIORITY: tuple[str, ...] = (
     MISS_CONTRACT_DRIFT,
     MISS_NOT_ENOUGH,
     MISS_NO_VARIATION,
+    MISS_RF_NOT_LIVE,
+    MISS_RF_NOT_APPLICABLE,
     MISS_NO_INPUT,
     MISS_NOT_APPLICABLE,
 )
