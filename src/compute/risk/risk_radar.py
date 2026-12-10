@@ -36,6 +36,7 @@ from typing import Optional
 import pandas as pd
 
 from src.data.macro import fetch_fred, fetch_yf_close
+from shared.vix_validity import VIX_FETCH_MAX, vix_value_or_none  # Q6 Phase 2：L0 壞值判定
 from shared.na_drop_log import log_na_drop  # C1 DH-C1-NA-DROP-LOG:dropna 清理筆數 log(L0,純觀測)
 
 GREEN = "#22c55e"
@@ -118,6 +119,10 @@ def _signal_vix_level() -> dict:
             return _empty("VIX 抓取不足 2 筆", "Yahoo ^VIX 日線")
         cur = float(s.iloc[-1])
         prev = float(s.iloc[-2])
+        # Q6 Phase 2：末兩筆壞值（NaN／±inf／≤0／>VIX_FETCH_MAX）→ 無資料（Fail Loud；不再把 NaN 判成 🟢 平靜）。
+        # 沿用既有 empty 呈現（note／signal 皆既有字串）；有效值路徑輸出不變。
+        if vix_value_or_none(cur, upper=VIX_FETCH_MAX) is None or vix_value_or_none(prev, upper=VIX_FETCH_MAX) is None:
+            return _empty(label="Yahoo ^VIX 日線")
         delta_pct = (cur - prev) / prev * 100 if prev else 0.0
         if cur >= VIX_PANIC_LEVEL or delta_pct >= 20:
             lvl = 2
