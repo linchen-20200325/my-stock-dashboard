@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import streamlit as st
 
-from shared.ui2_contract.return_keep import KEEP_RET_ORIGIN, valid_origin
+from shared.ui2_contract.return_keep import valid_origin
 from shared.ui2_contract.pages import FEED_REAL, P4_DATA, P4_HOLD, P4_ME, P4_MARKET, P4_TARGET, PAGE_IDS, PAGE_LABELS
 from src.services.ui2.holdings_vm import get_holdings_page_vm
 from src.services.ui2.real_canonical import RealFeedSnapshot, get_real_page_vm
@@ -40,9 +40,11 @@ THEME_DARK = "dark"
 #: 暗色首繪變數（與 `css.py` 的 `.stApp:has(.st-key-ui2_dark input:checked){…}` 逐值相同；`tests/test_ui2_theme_url.py` 守衛兩處數值相等，防漂移）。
 DARK_FIRSTPAINT_CSS = "<style>.stApp{--ui2-bg:#0D1420;--ui2-panel:#162233;--ui2-fg:#E8EEF6;--ui2-fg2:#9CAFC4;--ui2-accent:#60A5FA;--ui2-link:#60A5FA;--ui2-line:#2A3B52;--ui2-nav-bg:#162233;--ui2-nav-fg:#E8EEF6;--ui2-nav-line:#2A3B52;--ui2-up:#FF7B7B;--ui2-down:#4ADE80;--ui2-k-up:#ef5564;--ui2-k-down:#25be87;--ui2-k-flat:#9aaec0;--ui2-warn:#FBBF24;--ui2-err:#FF7B7B;--ui2-unk:#9CAFC4}</style>"
 #: U2 草稿開關（**draft 預設關**＝與先前逐位元相同，不寫任何新 session 值）。開啟後：非標的頁記住「來源頁」（只寫客戶核准的
-#: 契約具名鍵 `KEEP_RET_ORIGIN`；值經 `valid_origin` 白名單），標的頁於有合法來源時顯示「返回」鈕回該頁（保留的篩選條件由既有三把鍵還原）。
+#: 客戶核准的具名鍵 `ui2_ret_origin`；值經 `valid_origin` 白名單），標的頁於有合法來源時顯示「返回」鈕回該頁（保留的篩選條件由既有三把鍵還原）。
 #: ⛔ 跳轉不帶持有代號、⛔ 不新增第五把鍵、⛔ 不入網址／持久化／log／外送、⛔ 自動取數／AI。本人 Visual／Copy Gate 核准後才翻開。
 RETURN_BACK_DRAFT: bool = False
+#: G9 要求本檔自有頂層 `ui2_` 常數（與 `shared/ui2_contract/return_keep.py::KEEP_RET_ORIGIN` 同值，測試釘相等；客戶核准的四把具名鍵之一）。
+KEY_RET_ORIGIN = "ui2_ret_origin"
 KEY_RETURN_BACK = "ui2_return_back"    # 「返回」鈕 widget key（非自訂 session 值）
 RETURN_BACK_LABEL_DRAFT = "← 返回"      # ⛔ 草稿字樣（Copy Gate 待核）；實際按鈕字樣＝本字樣＋既有頁名
 KEY_NAV_COLLAPSED = "ui2_nav_collapsed"      # 桌機左欄收合（原生 st.toggle；純 UI 狀態；預設＝展開）
@@ -63,9 +65,9 @@ def _track_origin_and_back(page: str) -> None:
     """U2 草稿（`RETURN_BACK_DRAFT` 開才呼叫）：非標的頁→記來源頁；標的頁→有合法來源才畫「返回」鈕。"""
     if page != P4_TARGET:
         if valid_origin(page) is not None:
-            st.session_state[KEEP_RET_ORIGIN] = page
+            st.session_state[KEY_RET_ORIGIN] = page
         return
-    origin = valid_origin(st.session_state.get(KEEP_RET_ORIGIN))
+    origin = valid_origin(st.session_state.get(KEY_RET_ORIGIN))
     if origin is not None and origin != P4_TARGET:
         st.button(RETURN_BACK_LABEL_DRAFT + PAGE_LABELS[origin], key=KEY_RETURN_BACK, on_click=_go_back, args=(origin,))
 
