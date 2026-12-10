@@ -3,7 +3,7 @@
 log 證據（G1 12-07／12-08／12-09 三日一致）：
   · FinMind TaiwanBusinessIndicator HTTP 400「Your level is register」（帳號等級不足＝確定性失敗，卻被重試 3 次×2 個 caller）
   · data.gov.tw v1／v2 catalog（meta／search）全 404 ＝端點退役，候選泛掃每日 ≥24 次必死請求
-  · FRED API 無 key → HTTP 400「api_key is not set」（必死請求）
+  · FRED API 無 key → HTTP 400「api_key is not set」（必死請求）——FRED 無 key 略過已撤出本 PR（見 Q25／LIVE-RF-DEFAULT-UNDISCLOSED），本檔不守此項
   · FEDFUNDS 取不到時 Sharpe 的 rf 退回政策常數 5.33，輸出未揭露
 守的是：
   A. proxy_helper.fetch_url 的 opt-in `status_out`（預設行為逐字不變；確定性 4xx 不重試）
