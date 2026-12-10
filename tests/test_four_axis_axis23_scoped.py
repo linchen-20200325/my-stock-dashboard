@@ -252,7 +252,8 @@ def test_service_does_not_fabricate_records_and_passes_through():
     assert d["axes"][1]["reasons"] == ["records_missing"] and d["axes"][2]["reasons"] == ["as_of_missing"]
     d2 = S.get_four_axis_status_supply(correctness_records=[_rec()], freshness_items=[_fi(date(2026, 12, 4))],
                                        today=TODAY, calendar=_cal()).to_plain_dict()["payload"]
-    assert d2["axes"][1]["counts"]["complete_count"] == 1   # S3：權利未核不再歸 0 and d2["axes"][2]["items"][0]["field_state"] == "ok"
+    # S3：權利未核不再使結構完整筆數歸 0
+    assert d2["axes"][1]["counts"]["complete_count"] == 1 and d2["axes"][2]["items"][0]["field_state"] == "ok"
 
 
 # ── ①④ 輸出逐字不變 ─────────────────────────────────────────────────────

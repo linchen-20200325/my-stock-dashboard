@@ -385,6 +385,34 @@ class TestAxis3AndAxis4Edges:
         cells = _axis(build_four_axis_vm(d), H.AXIS_ACQUISITION).rows[0].cells
         assert [c.value for c in cells] == [3, 2, 1]
 
+    @pytest.mark.parametrize("den,code", [
+        (0, "denominator_zero"), (None, "denominator_missing"), (False, "denominator_invalid"),
+        (0.0, "denominator_invalid"), ("0", "denominator_invalid"), (-1, "denominator_invalid"),
+        (True, "denominator_invalid"), (2.5, "denominator_invalid"), ([], "denominator_invalid"),
+    ])
+    def test_non_positive_int_denominator_row_fails_closed(self, den, code):
+        """S3 SHOULD-S1（O1 c7592112908）：分母不是嚴格正整數 ⇒ 三格 ⬜、列不得 OK、帶分母原因碼、⛔ 顯示 0。"""
+        d = _known_good_payload()
+        it = d["axes"][0]["items"][0]
+        it.update(expected_count=den, acquired_count=0, missing_count=0)
+        it.pop("reasons", None)
+        a = _axis(build_four_axis_vm(d), H.AXIS_ACQUISITION)
+        r = a.rows[0]
+        assert [c.value for c in r.cells] == [None, None, None]
+        assert all(c.text == TEXT_RISK_CAP_UNDETERMINABLE and c.text != "0" for c in r.cells)
+        assert r.state is JudgementState.UNDETERMINABLE and r.state is not FieldState.OK
+        assert code in [x.code for x in r.reasons]
+
+    def test_axis_level_all_zero_counts_are_undeterminable(self):
+        """S3 SHOULD-S1：軸級三項計數全 0（分母 0）⇒ 一律「無法判定」，⛔ 顯示 0。"""
+        d = _known_good_payload()
+        d["axes"][0]["counts"].update(denominator_count=0, acquired_count=0, missing_count=0)
+        a = _axis(build_four_axis_vm(d), H.AXIS_ACQUISITION)
+        assert [c.value for c in a.counts] == [None, None, None]
+        assert all(c.text == TEXT_RISK_CAP_UNDETERMINABLE for c in a.counts)
+        assert "denominator_zero" in [x.code for x in a.reasons]
+        assert "0" not in a.summary.headline.replace("⬜", "")
+
     @pytest.mark.parametrize("ai", [0, 2, 3])
     def test_no_axis_derives_state_from_counts(self, ai):
         """任何軸：即使計數「全齊」也不得推出 OK／STALE／MISSING；唯 payload 帶合法 judgement 才原樣呈現。"""

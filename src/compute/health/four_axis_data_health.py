@@ -2,7 +2,7 @@
 
 四軸（客戶 R6「資料健康核心要求」）：
   ① 取得完整度   ＝ 已取得 ／ 分母（分母由呼叫端帶入，本模組不讀覆蓋清單檔、不寫死任何成績）
-  ② 正確性       ＝ 僅結構檢查（scope=structural_only）：逐筆五欄齊備＋權利已核＋值有限；⛔ 不輸出「正確」
+  ② 正確性       ＝ 僅結構檢查（scope=structural_only）：逐筆四欄（source／as_of／unit／currency）齊備＋值有限；權利未核改以 rights_unverified 獨立揭露、不影響結構完整筆數（S3）；⛔ 不輸出「正確」
   ③ 新鮮度       ＝ 僅日頻＋交易日曆（scope=daily_trading_day_only，走 shared.freshness_policy.assess_daily）；
                     其餘一律「無法判定」＋原因碼
   ④ OneBrain 分析完整度 ＝ DigestCoverage 側車四段（market／risk_cap／holdings／actions）有值的比例
@@ -61,7 +61,7 @@ REASON_SEGMENTS_INCOMPLETE = "segments_incomplete"          # 段數不齊／重
 REASON_SEGMENT_INVALID = "segment_invalid"                  # 單段欄位自相矛盾或型別錯
 # ② 正確性（閉集）
 REASON_RECORDS_MISSING = "records_missing"                  # 沒有逐筆紀錄（None／空／容器錯）
-REASON_FIELD_MISSING = "field_missing"                      # 五欄任一缺（欄名逐筆回報於 missing_fields）
+REASON_FIELD_MISSING = "field_missing"                      # 必備欄任一缺（欄名逐筆回報於 missing_fields）
 REASON_RIGHTS_UNVERIFIED = "rights_unverified"              # rights_status 未核：該筆不放行
 REASON_VALUE_NOT_FINITE = "value_not_finite"                # 有帶值但非有限數值
 # ③ 新鮮度
@@ -80,7 +80,7 @@ CHECKED_STRUCTURAL_COMPLETE = "structural_complete"
 #: 故本檔 fail closed —— 每一筆一律 rights_unverified、不放行；⛔ 不以字串比對推定「已核」。
 #: 日後若有核定來源，須由該來源接線並改此行（不得在本檔自訂「已核」字面值）。
 RIGHTS_VERIFIED_SOURCE_AVAILABLE = False
-#: ② 每筆必備的五欄（順序即回報順序）。
+#: ② 每筆必備的四欄（順序即回報順序；S3 起不含 rights_status）。
 #: S3（c7581270667；R7:44「權利不入四軸」）：rights_status 不再是結構必備欄，權利改以 rights_unverified 原因碼獨立揭露。
 CORRECTNESS_REQUIRED_FIELDS: tuple = ("source", "as_of", "unit", "currency")
 #: ③ 唯一評估的頻率。
@@ -276,7 +276,7 @@ def _prov_str(v: Any) -> str | None:
 
 @dataclass(frozen=True)
 class CorrectnessRecord:
-    """② 的逐筆輸入：五欄自帶。`has_value` 為真時才檢查 `value` 是否有限數值。"""
+    """② 的逐筆輸入：欄位自帶（rights_status 僅保留輸入、不參與結構判定）。`has_value` 為真時才檢查 `value` 是否有限數值。"""
     record_id: str | None = None
     source: Any = None
     as_of: Any = None
@@ -336,7 +336,7 @@ def _assess_record(rec: Any) -> CorrectnessItem:
 
 
 def assess_correctness(records: Any = None, *, provenance: Any = None) -> CorrectnessAxis:
-    """② 正確性（僅結構）：逐筆檢查五欄、權利已核、值有限。全數齊備仍只輸出 structural_only。
+    """② 正確性（僅結構）：逐筆檢查四欄、值有限；權利未核另以 rights_unverified 獨立揭露（不使結構完整筆數歸 0）。全數齊備仍只輸出 structural_only。
 
     `records` 為 None／空／非序列 → 無法判定（records_missing）；不造紀錄。
     """

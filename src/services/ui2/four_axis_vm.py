@@ -439,6 +439,9 @@ def _acquisition(ax: dict | None, prov: dict) -> AxisVM:
     if fail:
         return _fail_closed_axis(AXIS_ACQUISITION, fail)
     counts = tuple(_count_vm(k, c.get(k)) for k in ("denominator_count", "acquired_count", "missing_count"))
+    if _count(c.get("denominator_count")) == 0:   # S3：軸級分母 0（含三項全 0）⇒ 三格一律「無法判定」，⛔ 顯示 0
+        counts = tuple(_count_vm(k, None) for k in ("denominator_count", "acquired_count", "missing_count"))
+        reasons = reasons if "denominator_zero" in reasons else reasons + ("denominator_zero",)
     rows = []
     for it in (_list(ax.get("items")) or []):
         d = _dict(it)
@@ -446,8 +449,10 @@ def _acquisition(ax: dict | None, prov: dict) -> AxisVM:
             rows.append(_bad_row(prov))
             continue
         ij = _judgement(d)
-        # S3（R7:43）：分母 0／缺 ⇒ 該列三格一律「無法判定」（⛔ 並排輸出「0」「0」）。
-        zero_den = _count(d.get("expected_count")) == 0
+        # S3（R7:43）：分母不是嚴格正整數（None／0／False／0.0／"0"／負數／其他型別）⇒ 該列三格一律「無法判定」、
+        # 列狀態不得為 OK、附對應分母原因碼；⛔ 顯示「0」。
+        den = d.get("expected_count")
+        zero_den = not (type(den) is int and den > 0)
         icells = tuple(_count_vm(k, None if zero_den else d.get(src)) for k, src in
                        (("denominator_count", "expected_count"), ("acquired_count", "acquired_count"),
                         ("missing_count", "missing_count")))
@@ -455,6 +460,12 @@ def _acquisition(ax: dict | None, prov: dict) -> AxisVM:
         miss = _count(d.get("missing_count"))
         if ij is _INVALID:
             st, icodes = UNDET, (VM_REASON_JUDGEMENT_INVALID,)
+        elif zero_den:
+            st = UNDET
+            dc = ("denominator_missing" if den is None else "denominator_zero" if type(den) is int and den == 0
+                  else "denominator_invalid")
+            icodes = icodes if any(c in icodes for c in ("denominator_missing", "denominator_zero", "denominator_invalid")) \
+                else icodes + (dc,)
         elif ij is UNDET or miss is None:
             st = UNDET
             icodes = icodes or (VM_REASON_REASONS_MISSING if ij is UNDET else VM_REASON_COUNTS_MISSING,)
