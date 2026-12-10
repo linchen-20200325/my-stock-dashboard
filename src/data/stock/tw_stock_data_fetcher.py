@@ -572,6 +572,58 @@ def _clear_fetch_5_years_cash_flow() -> None:
     _cash_flow_5y_fail_cooldown.clear()
 
 
+def _inventory_increase_from_balance_sheet(session, headers: dict, stock_code: str, years: list,
+                                           *, _log=print) -> "tuple[str, float]":
+    """5 年存貨增加額＝Σ max(年末餘額_y − 年末餘額_{y−1}, 0)（GPT Q31 (ii)）。回 `(state, value)`：
+      'present'      ：每個所需年末餘額皆有、非負 → value＝正增加額加總（五年全減＝0.0，真 0 合法）
+      'absent'       ：資產負債表有列（有任何 12 月年末資料）但整段無存貨科目 → 無存貨之公司 → 0.0
+      'partial_years'：缺所需年末餘額 → 不可判定（value 0.0 僅供舊欄位相容）
+      'sign_unproven'：餘額為負等符號未證 → 不可判定
+      'unavailable'  ：資產負債表取不到（HTTP／JSON／例外）→ 不可判定
+    ⛔ 不以 CF 存貨變動 alias 代替；同一年末多個別名（Inventories／存貨 …）只取 `FINMIND_FS_INV_KEYS` 優先序最前者，不加總。
+    """
+    import datetime
+    from shared.finmind_subject_aliases import FINMIND_FS_INV_KEYS
+    try:
+        _p = {"dataset": "TaiwanStockBalanceSheet", "data_id": stock_code,
+              "start_date": f"{min(years) - 1}-01-01",
+              "end_date": datetime.date.today().strftime("%Y-%m-%d")}
+        _r = session.get(FINMIND_API_URL, params=_p, headers=headers, timeout=(_CONNECT_TIMEOUT, _READ_TIMEOUT))
+        _j = _r.json()
+        if not isinstance(_j, dict) or _j.get("status") != 200 or not _j.get("data"):
+            return "unavailable", 0.0
+        _bs = pd.DataFrame(_j["data"])
+        if not {"date", "type", "value"} <= set(_bs.columns):
+            return "unavailable", 0.0
+        _bs["date"] = pd.to_datetime(_bs["date"], errors="coerce")
+        _bs = _bs[_bs["date"].dt.month == 12].copy()          # 年末（12 月）餘額；與 CF 年度報表同口徑
+        if _bs.empty:
+            return "unavailable", 0.0
+        _bs["year"] = _bs["date"].dt.year
+        _bs["value"] = pd.to_numeric(_bs["value"], errors="coerce")
+        _by_year: dict = {}
+        for _y, _g in _bs.groupby("year"):
+            for _k in FINMIND_FS_INV_KEYS:                    # 優先序：先中先得，不加總別名
+                _m = _g["type"].eq(_k)
+                if "origin_name" in _g.columns:
+                    _m = _m | _g["origin_name"].eq(_k)
+                _v = _g.loc[_m, "value"].dropna()
+                if not _v.empty:
+                    _by_year[int(_y)] = float(_v.iloc[0])
+                    break
+        if not _by_year:
+            return "absent", 0.0
+        _need = sorted({int(y) for y in years} | {int(y) - 1 for y in years})
+        if any(y not in _by_year for y in _need):
+            return "partial_years", 0.0
+        if any(_by_year[y] < 0 for y in _need):
+            return "sign_unproven", 0.0
+        return "present", float(sum(max(_by_year[int(y)] - _by_year[int(y) - 1], 0.0) for y in years))
+    except Exception as _e:   # noqa: BLE001 — BS 失敗只讓存貨項不可判定，不拖垮 CF 主流程
+        _log(f"[5yr CF] {stock_code} 存貨餘額取得失敗：{type(_e).__name__}: {scrub_secrets(str(_e))}")
+        return "unavailable", 0.0
+
+
 @st.cache_data(ttl=TTL_7DAY, show_spinner=False, max_entries=64)
 def _fetch_5_years_cash_flow_body(stock_code: str, token: str = "") -> dict:
     """
@@ -586,7 +638,7 @@ def _fetch_5_years_cash_flow_body(stock_code: str, token: str = "") -> dict:
       years      : int    實際取得年份數
       ocf_5y     : float  5年 OCF 加總（千）
       capex_5y   : float  5年資本支出加總（千，絕對值）
-      inv_inc_5y : float  5年存貨增加額加總（千，僅正值）
+      inv_inc_5y : float  5年存貨增加額＝Σ max(年末餘額_y−年末餘額_{y−1}, 0)（千；GPT Q31 (ii)，取資產負債表餘額）
       div_5y     : float  5年現金股利加總（千，絕對值）
       denom_5y   : float  5年分母合計（千）
     """
@@ -707,10 +759,12 @@ def _fetch_5_years_cash_flow_body(stock_code: str, token: str = "") -> dict:
         _st_ocf, ocf_5y, _yrs_ocf = _sum_opt(_OCF)
         _st_cx, _cx_raw, _yrs_cx = _sum_opt(_CAPEX)
         capex_5y   = abs(_cx_raw)                # CF 表通常為負值
-        # 存貨變化兩個方向都需算進分母（擴張用的存貨累積與消耗都是現金需求）
-        # （⚠️ abs(淨和) vs 僅正值之口徑＝已上拋 GPT Q31，本 PR 不改；混號資料標 NV）
-        _st_inv, _inv_raw, _yrs_inv = _sum_opt(_INV)
-        inv_inc_5y = abs(_inv_raw)
+        # 存貨增加額（GPT Q31 (ii)，c7581270667 21:45Z）：Σ_{y∈5年} max(年末存貨餘額_y − 年末存貨餘額_{y-1}, 0)
+        #   ——**資產負債表餘額**逐年差，不是 CF 存貨變動 alias（CF 變動可因匯率／併購≠餘額差，未證不得混用；⛔ 不 abs、不五年淨額 floor）。
+        #   缺任一年末餘額／餘額為負（符號未證）／資產負債表取不到＝不可判定（Q30：不以 0 頂替）；五年全減＝真 0 合法；
+        #   BS 有列但整段無存貨科目＝無存貨之公司＝0。
+        _st_inv, inv_inc_5y = _inventory_increase_from_balance_sheet(
+            session, _hdrs, stock_code, [int(y) for y in years_avail], _log=print)
         _st_div, _div_raw, _yrs_div = _sum_opt(_DIV)
         div_5y     = abs(_div_raw)
 
@@ -747,11 +801,12 @@ def _fetch_5_years_cash_flow_body(stock_code: str, token: str = "") -> dict:
         # 逐年覆蓋：有列但五年中部分年份無列 ⇒ 缺年與「當年未發生」無從分辨（保守＝證據不足；GPT Q30(i) 缺證＝未評估）
         _yset = {int(y) for y in years_avail}
         _partial = lambda st, yrs: st != 'absent' and not _yset <= set(yrs)   # noqa: E731
-        _ocf_part, _cx_part, _inv_part = _partial(_st_ocf, _yrs_ocf), _partial(_st_cx, _yrs_cx), _partial(_st_inv, _yrs_inv)
+        _ocf_part, _cx_part = _partial(_st_ocf, _yrs_ocf), _partial(_st_cx, _yrs_cx)
+        _inv_part = _st_inv in ('partial_years', 'sign_unproven', 'unavailable')   # 存貨餘額缺年／符號未證／BS 取不到
         # 結構化元件狀態（schema-additive；供引擎／UI 判原因，⛔ 不改既有欄位語意）
         _comp_state = {"ocf": "partial_years" if _ocf_part else _st_ocf,
                        "capex": "partial_years" if _cx_part else _st_cx,
-                       "inventory": "partial_years" if _inv_part else _st_inv,
+                       "inventory": _st_inv,
                        "dividend": _st_div}
 
         # OCF 無列（alias＋fuzzy 皆無）或五年部分缺年：分子不成立，不應輸出 0%（會誤導為「真零」）→ insufficient_data／numerator_missing
@@ -772,10 +827,10 @@ def _fetch_5_years_cash_flow_body(stock_code: str, token: str = "") -> dict:
                     "components_state": _comp_state,
                     "ocf_5y": round(ocf_5y), "years": len(years_avail)}
 
-        # 存貨：全窗皆無列＝視為未發生（=0，與 1Q 路徑一致）；有列但部分年份無列（早期有當期無／當期有早期無）＝不可判定
+        # 存貨：資產負債表餘額逐年差（Q31 (ii)）；BS 有列但無存貨科目＝0；缺年末餘額／符號未證／BS 取不到＝不可判定
         if _inv_part:
             return {**_empty, "status": "insufficient_data", "reason": "inventory_partial_missing",
-                    "label": "不可判定：存貨科目五年中部分年份無列（缺與未發生無從分辨）",
+                    "label": "不可判定：存貨資產負債表年末餘額不全／符號未證／取不到（Q31：不以 0 頂替）",
                     "components_state": _comp_state,
                     "ocf_5y": round(ocf_5y), "years": len(years_avail)}
 
