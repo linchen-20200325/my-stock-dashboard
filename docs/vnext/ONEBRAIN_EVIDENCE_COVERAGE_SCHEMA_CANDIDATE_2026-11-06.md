@@ -122,3 +122,14 @@ R／O／E：sidecar scope（R／O／E／UNCLASSIFIED，預設 UNCLASSIFIED；#16
 | 8 | `status_unrecognized` | DataStatus 無對應；`WITHHELD_undetermined`（依 8.2③） | 尚無法判定 |
 
 附：真 0（值存在＝0）＝ok，與上列八碼嚴格分開。八碼不影響新鮮度軸；`freshness_axis`（#1665）另判，兩軸皆須取用。
+
+**細碼映射（候選；AI2 22:06Z 裁；引擎映射由 B1 FH-B5Y PR 落地，未合前為候選）**：不新增八碼，細碼併入既有原因碼，狀態碼沿上表。
+
+| 細碼 | 併入原因碼 | 備註 |
+|---|---|---|
+| `inventory_year_missing`、`capex_missing` | `required_field_missing`（列 4） | 缺一年表＝N/A |
+| `inventory_source_mixed`、`inventory_sign_unproven` | `basis_unproven`（列 5，缺口列沿用） | 不借用 not_defined |
+| `duplicate_conflict` | `status_unrecognized`（列 8；8.2③） | 尚無法判定 |
+| CapEx／股利反向符號 | `basis_unproven` N/A | 不盲 `abs` |
+
+K13：6 年末資產負債表齊全且無存貨列＝結構性真 0（ok，與缺值分列）；缺一年表＝N/A。
