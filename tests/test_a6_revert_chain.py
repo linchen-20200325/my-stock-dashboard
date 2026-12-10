@@ -22,8 +22,11 @@ def _rel(file_path) -> str:
     return (p.resolve().relative_to(REPO) if p.is_absolute() else p).as_posix()
 
 
-def _a6_core_revert_for(file_path, code: str) -> str:
-    """換回本批之前的寫法（非本表檔案或已換回則原樣；只套一次）。"""
+def a6_revert_for(file_path, code: str) -> str:
+    """換回本批之前的寫法（非本表檔案或已換回則原樣；只套一次）。
+    📌 FH-B5Y 節更新（最新）：先套 `fh_b5y_revert_for`，再處理本表（所有舊鏈鏈頭經本函式涵蓋）。"""
+    from tests.test_fh_b5y_revert_chain import fh_b5y_revert_for
+    code = fh_b5y_revert_for(file_path, code)
     rel = _rel(file_path)
     pairs = A6_REVERT_PAIRS.get(rel, ())
     if not pairs:
@@ -37,16 +40,69 @@ def _a6_core_revert_for(file_path, code: str) -> str:
     return code
 
 
-def a6_revert_for(file_path, code: str) -> str:
-    """A-6 鏈入口（所有舊鏈鏈頭共用）：先套更新的 FH-B5Y 節，再套 A-6 本體。📌 只新增順序，不動 A-6 pairs／基底 sha。"""
+# ── 還原鏈前端再接一節：Q30(i) 候選（#1677）對 tw_stock_data_fetcher.py 的加法式 `reason` 欄（5 年 insufficient_data 三條回傳）──
+# 有意識的接鏈（比照本檔既有作法）：A-6 基底＝#1661 合併 main `8840946b`；本節在 A-6 還原**之前**先把 Q30 的三處加法式欄位換回基底寫法。
+# ⛔ 不動任何舊表／舊基底 sha、不放寬斷言、不 skip、不刪測試。
+Q30_REVERT_PAIRS = {
+    "src/data/stock/tw_stock_data_fetcher.py": (
+        (' "reason": "insufficient_history",', ''),
+        (' "reason": "numerator_missing",', ''),
+        (' "reason": "denominator_zero",', ''),
+    ),
+    # financial_health_engine.py：Q30 候選（旗標預設 False）全部新增／修改處；由「main(5add3d78) ↔ 現檔」逐行差異機器產生，套用後逐位元組等於 main 版本（再接 A-6 還原得 A-6 基底）。
+    "src/services/financial_health_engine.py": (
+        ('# GPT Q30 (i)（c7581270667 17:23Z）候選：B（現金流量允當比率）證據不足 → 一律「未評估 N/A」（不 Pass、不 Fail），\n# 整條 100-100-10 不得因 B 未知而標 Pass；A／C 自身已證結果（含 Fail）照舊。⚠️ **預設 False＝維持現行正式行為**\n# （正式評級／文案／推播切換屬本人 Gate；僅測試／旗標翻轉時生效）。原因碼見 `B_UNKNOWN_*`（只在旗標開時輸出於 Rule 字典）。\nFH_B_UNKNOWN_NOT_EVALUATED: bool = False\nB_UNKNOWN_INSUFFICIENT_HISTORY = "insufficient_history"          # 上市未滿 5 年／年份不足\nB_UNKNOWN_HISTORY_API_FAILURE = "history_api_failure"            # 5 年歷史 API 失敗（status=error）\nB_UNKNOWN_OK_NO_VALID_RATIO = "ok_no_valid_ratio"                # status=ok 但 ratio 缺／非有限數\nB_UNKNOWN_REQUIRED_FIELD_MISSING = "required_field_missing"      # 必要欄位缺（OCF／資本支出／存貨前期；5 年路徑分子缺）\nB_UNKNOWN_BASIS_UNPROVEN = "basis_unproven"                      # 現金流期間口徑未證\nB_UNKNOWN_INVALID_DENOMINATOR = "invalid_denominator"            # 分母 ≤ 0／為零\nB_UNKNOWN_PRECISION_INSUFFICIENT = "precision_insufficient"      # 舊快取無 ratio_raw 且顯示值 100.0 → 無法判嚴格 >100\nB_UNKNOWN_INSIGHT = {                                            # 旗標開且 B 未知時的 Insight（候選字樣；不得宣稱做過單季估算）\n    "insufficient_history": "未評估（B項：上市未滿5年／年份不足；不以單季估算頂替）",\n    "history_api_failure": "未評估（B項：5年歷史資料未取得；不以單季估算頂替）",\n    "ok_no_valid_ratio": "未評估（B項：5年資料狀態正常但比率無效；不以單季估算頂替）",\n    "required_field_missing": "未評估（B項：必要欄位缺漏）",\n    "basis_unproven": "未評估（B項：現金流期間口徑尚未證實）",\n    "invalid_denominator": "未評估（B項：分母無效）",\n    "precision_insufficient": "未評估（B項：舊快取精度不足，無法判定是否嚴格大於100%）",\n    "status_unrecognized": "未評估（B項：5年資料狀態無法辨識；不以單季估算頂替）",\n}\nB_UNKNOWN_STATUS_UNRECOGNIZED = "status_unrecognized"            # b_item_5y 存在但 status 非已知三態\n', ''),
+        ('def _b_num_ok(x: object) -> bool:\n    return isinstance(x, (int, float)) and not isinstance(x, bool) and x == x and x not in (float("inf"), float("-inf"))\n\n\ndef _b_unknown_override(b5: dict) -> "tuple | None":\n    """Q30 候選：`b_item_5y` 已預填（5 年路徑嘗試過）但證據不足 → `(b_val, b_display, "N/A", 原因碼)`；否則 None（照現行流程）。\n    `b5` 空（呼叫端未預填＝legacy／單測路徑）→ None（單季估算仍需原契約）。"""\n    if not b5:\n        return None\n    status = b5.get("status")\n    label = str(b5.get("label", "") or "")\n    if status == "ok":\n        ratio = b5.get("ratio")\n        if not _b_num_ok(ratio):\n            return (None, "N/A（5年實際比率無效）", "N/A", B_UNKNOWN_OK_NO_VALID_RATIO)\n        if not _b_num_ok(b5.get("ratio_raw")) and round(float(ratio), 1) == 100.0:\n            # 舊快取（無 ratio_raw）：顯示值 100.0 ⇒ 原值 ∈ [99.95, 100.05)，無法判嚴格 >100 → 不宣稱精確判定\n            return (None, f"N/A（精度不足：{b5.get(\'label\', \'\')}）", "N/A", B_UNKNOWN_PRECISION_INSUFFICIENT)\n        return None\n    if status == "insufficient_data":\n        # 原因依 fetcher 的結構化 `reason`（label 僅供顯示）；舊快取無 `reason` → 歷史不足（status 本身仍是未評估）\n        cause = {"denominator_zero": B_UNKNOWN_INVALID_DENOMINATOR,\n                 "numerator_missing": B_UNKNOWN_REQUIRED_FIELD_MISSING}.get(b5.get("reason"), B_UNKNOWN_INSUFFICIENT_HISTORY)\n        return (None, f"N/A（{label or \'上市未滿5年\'}）", "N/A", cause)\n    if status == "error":\n        return (None, "N/A（5年歷史資料未取得）", "N/A", B_UNKNOWN_HISTORY_API_FAILURE)\n    return (None, "N/A（5年資料狀態無法辨識）", "N/A", B_UNKNOWN_STATUS_UNRECOGNIZED)\n\n\ndef _no_ai_survival(fd: dict, _b_unknown_na: "bool | None" = None) -> dict:\n', 'def _no_ai_survival(fd: dict) -> dict:\n'),
+        ('    _bun = FH_B_UNKNOWN_NOT_EVALUATED if _b_unknown_na is None else _b_unknown_na\n', ''),
+        ('    _b_cause = ""\n    _b_ovr = _b_unknown_override(_b5) if _bun else None\n    if _b_ovr is not None:\n        # Q30 候選：5 年路徑嘗試過但證據不足 → 未評估；⛔ 不靜默退回單季估算（單季估算需原契約＝未預填 b_item_5y）。\n        b_val, b_display, b_st, _b_cause = _b_ovr\n    elif _b5_status == "ok" and _b5.get("ratio") is not None:\n', '    if _b5_status == "ok" and _b5.get("ratio") is not None:\n'),
+        ('    if _bun and b_st == "N/A" and not _b_cause:\n        _b_cause = (B_UNKNOWN_BASIS_UNPROVEN if _basis_gap\n                    else B_UNKNOWN_REQUIRED_FIELD_MISSING if (_cf_gap or _capex_state == FIELD_ABSENT\n                                                              or (_inv_p_state == FIELD_ABSENT and inv > 0))\n                    else B_UNKNOWN_INVALID_DENOMINATOR)\n', ''),
+        ('    if _bun and b_st == "N/A" and rule_st == "Pass":\n        rule_st = "N/A"          # Q30：B 未知 → 整條不得標 Pass（A／C 已 Fail 者仍 Fail；不給正分、不編負結論）\n', ''),
+        ('            **({"B_Status": b_st, "B_Unknown_Cause": _b_cause} if _bun else {}),\n', ''),
+        ('                B_UNKNOWN_INSIGHT[_b_cause] if (_bun and _b_cause and not _cf_gap) else\n', ''),
+        ('def _no_ai_overall_verdict_core(fin_data: dict, fh_result: dict) -> dict:\n', 'def no_ai_overall_verdict(fin_data: dict, fh_result: dict) -> dict:\n'),
+        ('            **({"unevaluated_items": list(_skipped)} if FH_B_UNKNOWN_NOT_EVALUATED else {}),\n', ''),
+        ('        **({"unevaluated_items": list(_skipped)} if FH_B_UNKNOWN_NOT_EVALUATED else {}),   # Q30 候選：僅旗標開才輸出\n', ''),
+        ('\n_GRADE_RANK = {"N/A": -1, "F": 0, "C": 1, "B+": 2, "B": 3, "A": 4, "A+": 5}\nB_UNKNOWN_HEADLINE = {                                            # 旗標開且 B 未知：各等級通用 headline（候選字樣；不含高分模板）\n    "F": "🔴 高危企業！多項生死指標亮紅燈", "C": "🟡 有明顯改善空間，需謹慎評估", "B+": "🟡 大致穩健，單點需留意",\n    "B": "🔵 財務穩定，中規中矩", "A": "🟢 已評估項目表現良好", "A+": "🟢 已評估項目表現良好",\n}\nB_UNKNOWN_CAP_NOTE = "B 未評估，總評不因缺證上調"          # 候選文案常數（⛔ 不寫入輸出文字；正式 Copy 屬本人 Gate／核准字樣表）\n\n\ndef no_ai_overall_verdict(fin_data: dict, fh_result: dict) -> dict:\n    """總評（純計算）。Q30(i) 候選（旗標開）：B 未知路徑的總評**不得高於**同輸入旗標關時的結果（cap＝min(on, off)）——\n    「B 必要證據不足＝未評估 N/A」與「缺證據不得升級」兩項裁示同時成立；被 cap 時只揭露布林 `b_unknown_cap`（文案待 Copy Gate）。\n    缺證據可去掉正分（Pass→N/A 小降），但不得因去掉一個 Fail 而升級。旗標關＝與舊行為逐位相同。"""\n    res = _no_ai_overall_verdict_core(fin_data, fh_result)\n    if not FH_B_UNKNOWN_NOT_EVALUATED:\n        return res\n    surv = fh_result.get("survival_module", {}) if isinstance(fh_result, dict) else {}\n    if not (surv.get("Rule_100_100_10", {}) or {}).get("B_Unknown_Cause"):\n        return res\n    off_surv = _no_ai_survival(fin_data, _b_unknown_na=False).get("Survival_Module", {})\n    off = _no_ai_overall_verdict_core(fin_data, {**fh_result, "survival_module": off_surv})\n    r_on, r_off = _GRADE_RANK.get(str(res.get("grade")), -1), _GRADE_RANK.get(str(off.get("grade")), -1)\n    s_on, s_off = res.get("score_pct"), off.get("score_pct")\n    uplift = r_on > r_off or (r_on == r_off and s_on is not None and s_off is not None and s_on > s_off)\n    out = dict(res)\n    if uplift:\n        # 兩護欄同時成立：等級／分數取 min(on, off)（不升級）；揭露只輸出布林 `b_unknown_cap`＋原因碼（候選文案常數不寫入輸出文字）。\n        out["grade"], out["grade_color"], out["score_pct"] = off.get("grade"), off.get("grade_color"), off.get("score_pct")\n        out["b_unknown_cap"] = True\n    # B 未知（不論是否被 cap）：⛔ 不用高分 headline（「印鈔機／最愛標的」）與現金流肯定句（「現金流真實可信…符合核心標準」）——\n    # 缺 B 卻宣稱現金流可信＝缺證正面敘述（GPT Q30）。headline 用該等級通用句；comment 只列旗標開狀態的事實（達標項＋未評估項），\n    # 亦不沿用 off 的『100-100-10 尚需改善』假負向句。等級／分數不因此改變。\n    if str(out.get("grade")) == "N/A":\n        return out            # 既有 N/A 總評（半份財報／口徑未證／無指標）的 headline／comment 與免責句（「不代表體質好或壞，也不是…訊號」）原樣保留\n    out["headline"] = B_UNKNOWN_HEADLINE.get(str(out.get("grade")), out.get("headline"))\n    _pi, _un = list(res.get("pass_items", [])), list(res.get("unevaluated_items", []) or [])\n    _fl = list(res.get("fail_items", []))\n    out["comment"] = ((f"這一輪算得出來且達標的是：{\'、\'.join(_pi)}。" if _pi else "")\n                      + (f"未達標：{\'、\'.join(_fl)}。" if _fl else "")\n                      + (f"未評估 {len(_un)} 項：{\'、\'.join(_un)}（缺資料不計分，等級只反映算得出來的那幾項）。" if _un else ""))\n    return out\n\n', ''),
+    ),
+}
+
+
+def q30_revert_for(file_path, code: str) -> str:
+    """換回 Q30 候選之前的寫法（非本表檔案或已換回則原樣；只套一次）。
+    📌 FH-B5Y 節更新（最新）：先套 `fh_b5y_revert_for`，再處理本表。"""
     from tests.test_fh_b5y_revert_chain import fh_b5y_revert_for
-    return _a6_core_revert_for(file_path, fh_b5y_revert_for(file_path, code))
+    code = fh_b5y_revert_for(file_path, code)
+    rel = _rel(file_path)
+    pairs = Q30_REVERT_PAIRS.get(rel, ())
+    if not pairs:
+        return code
+    counts = [code.count(new) for new, _old in pairs]
+    if all(c == 0 for c in counts):
+        return code
+    assert all(c == 1 for c in counts), f"{rel} Q30 還原組錨點漂移（各組出現次數 {counts}；應全 1 或全 0）"
+    for new, old in pairs:
+        code = code.replace(new, old)
+    return code
+
+
+def test_q30_front_segment_is_additive_reason_fields_only():
+    from tests.test_fh_b5y_revert_chain import fh_b5y_revert_for   # 📌 更新的 FH-B5Y 節先換回，Q30 錨點才對得上（鏈序：最新節在最前）
+    for rel, pairs in Q30_REVERT_PAIRS.items():
+        cur = fh_b5y_revert_for(rel, (REPO / rel).read_text(encoding="utf-8"))
+        base = q30_revert_for(rel, cur)
+        assert q30_revert_for(rel, base) == base                       # 冪等
+        for new, _old in pairs:
+            assert cur.count(new) == 1 and new not in base
+        if rel.endswith("tw_stock_data_fetcher.py"):
+            assert all(n.strip().startswith('"reason":') for n, _ in pairs)      # fetcher 只允許加法式 reason 欄
+        else:
+            assert "FH_B_UNKNOWN_NOT_EVALUATED" in cur and "FH_B_UNKNOWN_NOT_EVALUATED: bool = False" in cur   # 引擎：候選旗標預設關
 
 
 def test_a6_revert_is_exact_base_source():
     assert set(A6_REVERT_PAIRS) == set(A6_BASE_SHA)
     for rel in sorted(A6_REVERT_PAIRS):
-        code = a6_revert_for(rel, (REPO / rel).read_text(encoding="utf-8"))
+        code = a6_revert_for(rel, q30_revert_for(rel, (REPO / rel).read_text(encoding="utf-8")))
         assert hashlib.sha256(code.encode("utf-8")).hexdigest() == A6_BASE_SHA[rel], rel
 
 
