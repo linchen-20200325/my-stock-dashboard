@@ -226,7 +226,7 @@
 | ID | 狀態 | 現況、下一步與 owner |
 |---|---|---|
 | **AUD-C12** | GATE | macro_state.json／risk_cap_state.json 僅存 Streamlit ephemeral 磁碟，容器重啟即消失；DEC-062 暫不核准存 repo 追蹤檔、不得以 Git 當 production datastore，改走 VN1-STORE（Google Sheet 歷史）。持久化位置待客戶決定，併入 VN1-STORE／VN1-PG 條。owner：客戶；出處 DEC-062／DEC-063。 |
-| **AUD-C19** | OPEN | 排除（潛在問題；B1）：舊 UI 的寫入點（section_news_ai:441、page_today:208）依 DEC-019 不動；UI2 的第 3 順位在 BREADTH_PROXY_SCORING_ENABLED=False 時不可達，翻成 True 才會生效，翻轉屬客戶 Gate；旗標翻轉的 Gate 檢查表加一句：「翻旗標前先決定第 3 順位對 UI2 的去留」。owner：總管；與 AUD-C22 併看。 |
+| **AUD-C19** | OPEN | 排除（潛在問題；B1）：舊 UI 的寫入點（section_news_ai:441、page_today:208）依 DEC-019 不動；UI2 的第 3 順位在 BREADTH_PROXY_SCORING_ENABLED=False 時不可達，翻成 True 才會生效，翻轉屬客戶 Gate；旗標翻轉 Gate（ISSUE1132-GF1-DEC161，BACKLOG L795）的檢查項加一句：翻旗標前先決定第 3 順位對 UI2 的去留。owner：總管；與 AUD-C22 併看。 |
 | **AUD-C23** | OPEN | 文件缺口：ARCHITECTURE.md／SPEC.md 未記錄 risk_cap.v2、required_core_ok、REQUIRED_CORE_INPUTS、risk_cap_state.json；SPEC ⑩ 快照缺 exposure_limit_pct 蓋章欄。owner：總管（文件）。 |
 | **AUD-L9** | OPEN | 持股帳本無現金／目標權重／thesis（新增欄位＝規格變更，須客戶）。owner：客戶；與 R7 §5 帳務沿用既有 Sheets 對照 NV。 |
 | **VN-12** | OPEN | Risk Cap 視為風險預算研究候選（G1、G3）。owner：客戶。 |
