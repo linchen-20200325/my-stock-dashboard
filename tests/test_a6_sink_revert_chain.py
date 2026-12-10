@@ -41,7 +41,9 @@ A6_SINK_REVERT_PAIRS = {'shared/fetch_monitor.py': (('        ent.update(last_st
                                                '            on_job_done(_name, bool(_ok), str(_detail))\n'),),
  'src/services/macro_refresh_service.py': (('        _r = StepResult(name=name, ok=ok,\n'
                                             '                        detail=scrub_secrets(detail) if '
-                                            'isinstance(detail, str) else detail,   # A-6：單一寫入點\n'
+                                            'isinstance(detail, str) else detail,   # '
+                                            'A-6：單一寫入點；scrub_secrets 對 str 為純字串運算、不會拋（detail 非 str '
+                                            '時原樣放行），故不需包 try\n'
                                             '                        skipped=skipped,\n',
                                             '        _r = StepResult(name=name, ok=ok, detail=detail, '
                                             'skipped=skipped,\n'),)}
