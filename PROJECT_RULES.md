@@ -19,7 +19,7 @@
 > **本檔是專案 AI「怎麼工作」的程序本文與索引（Claude 啟動入口見本檔第 36 節；第 36 節以外各節不自成另一個入口）**，依客戶 2026-10-16 裁示建立（`docs/DECISIONS.md` DEC-016）。
 > 股票領域規則一律來自本 repo 自己的證據（第 13 節）。
 
-> **啟動新頁面或重大功能規劃**時依 `docs/governance/OLD_UI_FIRST_ADAPTATION_GATE_2026-11-08.md` §1 的五步驟（唯一本文，本檔不重列）；該檔舊版面名稱依上列現行契約換讀。舊 UI 為參考而非直接照搬；既有取數須核來源資格與 PIT，不得用舊資料可抓到推論今日有效或 PIT 合格。資料狀態、缺值、Risk Cap、System Action、Digest/Evidence、帳號安全及 DEC-138(2) 對比門檻按各自原契約驗收；來源、登入／Sheet、路由、公式、排名、OneBrain runtime、部署及瀏覽器／可及性守衛沿用各自授權邊界；新布局、欄位／動線、資料契約或投資決策語意仍走既有客戶 Gate；本索引不授權任何新來源、PIT、Risk Cap、公式、排名、OneBrain runtime 或 Layout 的實作變更。
+> **啟動新頁面或重大功能規劃**時，依現行有效契約（R7、Active Contract、各 Gate）設計；舊 UI（`src/ui/tabs|etf|pages|render`）已停用，**僅作「抓資料與 NAS 中繼站方式」的唯讀技術參考**（`docs/governance/OLD_UI_FIRST_ADAPTATION_GATE_2026-11-08.md` §1～§2；出處＝客戶 #1199 c7579959506），舊 UI 的規則、規格、頁面、功能、文案、互動與測試鎖定語意**不再是設計或施工依據**。既有取數須核來源資格與 PIT，不得用舊資料可抓到推論今日有效或 PIT 合格。資料狀態、缺值、Risk Cap、System Action、Digest/Evidence、帳號安全及 DEC-138(2) 對比門檻按各自原契約驗收（獨立成立之金融／安全契約與有現行消費者之共用函式，依現行權威核驗，不因舊 UI 停用而撤銷）；來源、登入／Sheet、路由、公式、排名、OneBrain runtime、部署及瀏覽器／可及性守衛沿用各自授權邊界；新布局、欄位／動線、資料契約或投資決策語意仍走既有客戶 Gate；本索引不授權任何新來源、PIT、Risk Cap、公式、排名、OneBrain runtime 或 Layout 的實作變更。
 
 
 ## 第 0 節｜位階、射程、文件地圖
@@ -165,7 +165,7 @@ implementation → relevant tests（含真實引擎路徑 regression）→ indep
 - 沒跑的就寫沒跑；不得虛構驗證；不得把自己的結果寫成第二組已複驗。
 - 來源：客戶 MSG 1 §24、MSG 2 第 6 點（研究 → 實作 → tests → independent audit → push → PR → CI → fix → merge → main verification → handover）；`docs/BACKLOG.md` 0.3 第 1 條；37.3 規則 3、6。
 - **UI Stage 的 Definition of Done ＝ CI 綠＋Visual Fidelity PASS**（決策者 客戶，DEC-109 二十三；第 24 節 24.2；`docs/governance/UI_VISUAL_FIDELITY_GATE.md`）：`… → independent audit → Visual Fidelity Gate → … → merge`。客戶原文「CI / QA / tests / mutation 全綠 ≠ UI Stage complete」；Gate 未過，BACKLOG 不得移入「已結案」、HANDOFF 不得寫 complete。
-- **DoR（Definition of Ready）最小定義**（DEC-178 Quality Batch 1 ②）：動工前須能填上 `.github/PULL_REQUEST_TEMPLATE.md`「需求 ID／核准／Gate／Impact」小節的 7 項（需求／規格 ID；核准狀態；影響範圍＋資料依賴；Producer→Consumer；不可變更事項＋適用 Gate；驗收案例；完成層級）；填不出者屬 Candidate／Decision Gate，**不得動工**（第 4 節；第 15 節第 5 點「Candidate 不得升格 Approved」）。沿用 `docs/governance/OLD_UI_FIRST_ADAPTATION_GATE_2026-11-08.md` §1／§4 與 `docs/vnext/NEWUI2_AUDIT_ACCEPTANCE_CHECKLIST_2026-11-02.md` §1 六問，**不重新定義、不另設第二套問卷**。「不適用」或「無」視為已填；第 4 節「可自行處理」層級（已確認 bug、單一安全修法）不因 DoR 而被擋。
+- **DoR（Definition of Ready）最小定義**（DEC-178 Quality Batch 1 ②）：動工前須能填上 `.github/PULL_REQUEST_TEMPLATE.md`「需求 ID／核准／Gate／Impact」小節的 7 項（需求／規格 ID；核准狀態；影響範圍＋資料依賴；Producer→Consumer；不可變更事項＋適用 Gate；驗收案例；完成層級）；填不出者屬 Candidate／Decision Gate，**不得動工**（第 4 節；第 15 節第 5 點「Candidate 不得升格 Approved」）。沿用 `docs/governance/OLD_UI_FIRST_ADAPTATION_GATE_2026-11-08.md` §1／§4（僅取數技術參考與現行驗收，不含舊頁面對照）與 `docs/vnext/NEWUI2_AUDIT_ACCEPTANCE_CHECKLIST_2026-11-02.md` §1 六問，**不重新定義、不另設第二套問卷**。「不適用」或「無」視為已填；第 4 節「可自行處理」層級（已確認 bug、單一安全修法）不因 DoR 而被擋。
 - **Preview 完成 ≠ Production 完成**（DEC-178 Quality Batch 1 ②）：Preview（FAKE／REAL shadow、capability marker）完成**不得**宣稱 Production 完成；Production 完成須引用 `docs/vnext/NEWUI2_MIGRATION_CUTOVER_CONTRACT_2026-11-02.md` 的現行條件與第 16.7 節 Production 安全狀態，無證據標 NOT VERIFIED。**CI 綠 ≠ Production 有效**（CI 只證明該 head SHA 的測試通過，不證明正式部署已接線、資料已更新或通知可用）。
 - **DoR 與 Preview 兩條不解除任何 Gate、不授權任何施工**：`DG-COV`／`DG-PIT`／`DG-LIC`／`DG-SCOPE`、`I1144-WIRING-GATE`、DEC-177 決策單 Q1～Q7 中未答覆者（Q1 已由 DEC-190 答覆；具名範圍見 34 節 2a）及所有 HOLD 維持原狀；這兩條只規定「動工前須能回答什麼」與「完成要寫到哪一層」的最小入口。
 - **最小 PR Impact Check**（DEC-178 Quality Batch 2 ⑤；不解除任何 Gate、不授權任何施工）：
@@ -458,7 +458,7 @@ AI 是分析／解釋層，不得成為資料真相或核心 deterministic rule 
 
 ### 19.6 能力守恆與 Old→New Coverage
 
-任何新 UI 改版必須先做 Old UI → New UI Interaction Coverage。舊 UI 是功能、邏輯、互動、資料來源的參考，**不是視覺模板**。新版可合併、重新編排、收進次層、簡化前台，但不得無意識刪除既有重要能力。每個舊功能須標示：已覆蓋／部分覆蓋／未覆蓋／明確不再需要或不應搬入。未完成替代前，不得因新 UI 上線就直接刪舊 UI（唯一本文＝第 13 節 D2 與 16.5；與 DEC-019／020／081／083 同向，不放寬）。
+舊 UI 已停用（客戶 #1199 c7579959506）：新 UI 改版以 R7 與 Active Contract 為準，**不再以 Old UI → New UI Interaction Coverage 對照舊功能、邏輯、互動或規格**；舊 UI 僅作抓資料與 NAS 中繼站方式的唯讀技術參考。獨立成立之金融／安全契約及有現行消費者之共用函式，依現行權威核驗，不因舊 UI 停用而撤銷。舊 UI 實體刪除之凍結鏈不變（唯一本文＝第 13 節 D2 與 16.5；與 DEC-019／020／081／083 同向，不放寬）。
 
 ### 19.7 Data Contract 優先
 
@@ -739,7 +739,7 @@ GitHub 實況 > code／tests 實際輸出 > 正式文件 > `docs/HANDOFF.md` > `
 2. **正式 UI、navigation、card title、indicator name、feature name、OneBrain output、LINE output、production rule identifier，不得使用老師／個人姓名作為 production 功能或邏輯名稱**（客戶原文）。使用中性產品語意，例：「台股大盤情境估值」「EPS × PE 情境矩陣」「台股趨勢」「國際趨勢」「市場估值區間」。
 3. **適用範圍（INFERENCE）**：第 2 點的八類名稱是**使用者可見或會被當作規則名稱流通**的位置；內部私有變數名、測試檔名、已去識別化後保留的過渡 alias 屬「命名債」，登記 `docs/BACKLOG.md` §5.1.23 `MKT-RB-NAMING-*`，**不因本節自動構成動工授權**（第 39 節）。
 4. **新程式／新文件／New UI2 一律遵守**：New UI2（`src/ui2/**`、`src/services/ui2/**`、`shared/ui2_contract/**`、`app_ui2.py`）的字樣與識別字不得出現人名；v19.174 去識別化（`MJ_*`→`FH_*`、人名檔名改中性名等；本檔第 40 節 §3.3、`shared/financial_health_thresholds.py` 檔頭）是同方向的既有做法，本節把它升為永久規則。
-5. **市場趨勢產品主軸只有兩條：台股趨勢、國際趨勢**（客戶 A3；DEC-071 第 5 點再確認）。Old UI／Legacy New UI 只作 capability／logic／source reference，**不得**重新增加第三、第四套市場主軸。規格見 `docs/vnext/MARKET_TREND_RESEARCH_BASELINE_2026-11-03.md` §7。
+5. **市場趨勢產品主軸只有兩條：台股趨勢、國際趨勢**（客戶 A3；DEC-071 第 5 點再確認）。Old UI 僅作取數／NAS 技術參考（客戶 c7579959506），Legacy New UI 僅作既有實作參照，二者**不得**重新增加第三、第四套市場主軸。規格見 `docs/vnext/MARKET_TREND_RESEARCH_BASELINE_2026-11-03.md` §7。
 6. **Research Baseline 的永久語意**（客戶 A1／A2；規格本體在上列 research spec，此處只索引）：EPS × PE 只是台股大盤情境估值方法之一，不等於完整市場趨勢判斷；EPS source／PE multiple／growth assumption／production formula 不得自行核准或發明，不得由 EPS×PE 直接產生買賣 action；國際趨勢各維度只能作 objective input／research dimension／context overlay，除非 repo 已有正式 validated deterministic contract，不得自行組成多空公式／scoring／Risk Cap rule／System Action／probability。
 
 ## 第 29 節｜多元解法與最小成本決策規則（Multi-Path Decision & Minimum Cost Rule；客戶 2026-11-03，DEC-126）
@@ -832,7 +832,7 @@ GitHub 實況 > code／tests 實際輸出 > 正式文件 > `docs/HANDOFF.md` > `
 | 任務特徵 | Agent |
 |---|---|
 | 資料來源／品質、`auto/data-*` 資料發布 PR、PIT、as-of、freshness、缺值、Canonical／Shadow、Consumer 追溯 | `stock-data-integrity` |
-| UI 設計、五頁契約、手機首屏、互動一致性、Old UI First、390／1440 驗收 | `stock-ui-ux`（Write／Edit 工具不可用；實作規則見下方第 2a 點） |
+| UI 設計、五頁契約、手機首屏、互動一致性、舊 UI 取數技術參考、390／1440 驗收 | `stock-ui-ux`（Write／Edit 工具不可用；實作規則見下方第 2a 點） |
 | PR diff、CI、回歸風險、Merge Gate、資料完整性、金融語意**驗收**（是否符合已核准語意；不判定語意本身） | `stock-independent-qa`（Write／Edit 工具不可用；Bash 唯讀為指示性約束） |
 | 投資公式／Risk Cap／System Action、新資料源或授權、UI 版面變更、Gate 解除 | **不派任何 Agent 自行處理**；總管依本檔第 38 節／第 4 節 Stop Gate 經 GPT 一次向客戶提出（c7439171240，先查已答；工程角色不直接向客戶出聲）A／B／C（正確性、風險、速度、Token）＋推薦＋最小變更範圍後停手 |
 | 跨類任務 | 總管拆分；各 Agent 只處理自己面向，不重疊 |
@@ -885,7 +885,7 @@ GitHub 實況 > code／tests 實際輸出 > 正式文件 > `docs/HANDOFF.md` > `
 | 資料寫手 | `.claude/agents/stock-data-integrity.md`、本檔第 40 節 §1～§4 |
 | OneBrain／整合寫手 | 依派工單列明的契約檔＋本檔第 40 節 §1 |
 | O1／D1 | `.claude/agents/stock-independent-qa.md`、本檔第 10 節／第 31.2 節、本節「驗收」（36.4）「Work 日常職責」（36.5）；驗收前依36.1、36.4及36.8核原核准基準、完整適用正文及跨檔依賴；不得以截斷、作者摘要、差額或CI代替；不能自行取得證據的子Agent只判所獲原件範圍，NV由AI2取得或交具原權限非作者，不能稱獨立實測。 |
-| G 權利 | 依派工單列明的權利證據檔 |
+| G／G1 權利 | 依派工單列明的權利證據檔；本檔第 38.4 A-6、第 40 節 §1。邊界＝唯讀證據核對；權利／隱私適用核證與守衛類非作者 QA；核證結論＝PASS／FAIL／NV，不核准、不放行、不合併、不代替本人具名核准；結果回 AI2（c7579101837、c7579199758） |
 | C1 | 本節讀序（36.3）、本檔第 37 節與第 39 節、本檔第 38.1、38.3、38.4、38.5（交付報告，含判定 6 清理逐檔列出）、38.7 節（位階、v1 原文句的現行有效義務、內部自決與請示分流、交付報告、修訂慣例）；C1 不直接請示客戶，請示出口＝AI2（36.13） |
 
 ### 36.3 讀序：九類用途與三層讀量
@@ -1483,7 +1483,7 @@ v3 §00 寫的「基準 Streamlit 1.56」是**頒布當下的量測值**，不�
 
 **(2) 39.1 的入口閘門不動搖。**
 沒有合法任務（定義見 39.1 default 回應）、沒有實際 bug／測試錯誤 → **停手等指令**。
-⛔ **不得**引用 v3 §01-2 去發動「全站掃孤兒檔」「全站找重複取數」「把 8.2.A.2 待修表清一輪」這類**巡邏型**工作（現行讀法的唯一例外：客戶 2026-12-10〔#1199 c7572755395 第 6.3 節；DEC-243〕所定資料層持續稽核——重複資料表／檔、無讀取端資料、過期快取與可重建中間產物、重複取數與運算流程、失效欄位與來源映射——屬**原資料層工作池**，可持續**唯讀**進行、**只列證據不處置**；平台拒絕與 HOLD 之處理依 36.6 HOLD 句（出處 c7579101837），本處不重述；處置依下方 (4) 判準與原授權，破壞性操作依第 4 節與原 Gate；其餘巡邏型禁令不變）。第 41 節 8.2.A.2 前言的「**本表不構成主動動工的授權**」與 8.3 各「尚未判定」項**同樣不構成動工授權**（依本節 39.1）**全部仍然有效**。
+⛔ **不得**引用 v3 §01-2 去發動「全站掃孤兒檔」「全站找重複取數」「把 8.2.A.2 待修表清一輪」這類**巡邏型**工作（現行讀法的唯一例外：客戶 2026-12-10〔#1199 c7572755395 第 6.3 節；DEC-243〕所定資料層持續稽核——重複資料表／檔、無讀取端資料、過期快取與可重建中間產物、重複取數與運算流程、失效欄位與來源映射——屬**原資料層工作池**，可持續**唯讀**進行、**只列證據不處置**；平台拒絕與 HOLD 之處理依 36.6 HOLD 句（出處 c7579101837）及第 1279 行 A5（不繞平台拒絕、不重啟真取數 HOLD），本處不重述；處置依下方 (4) 判準與原授權，破壞性操作依第 4 節與原 Gate；其餘巡邏型禁令不變）。第 41 節 8.2.A.2 前言的「**本表不構成主動動工的授權**」與 8.3 各「尚未判定」項**同樣不構成動工授權**（依本節 39.1）**全部仍然有效**。
 
 **(3) 但 v3 確實擴大了「本次任務的檔案邊界」——這是本判定真正的政策變更。**
 「內部自修是**修這次弄到的東西**，不是**趁機清全 repo**」（39.2 邊界段）**仍然有效**；變的是「**這次弄到的東西**」的定義——v3 之下**明文包含**下列三類：
