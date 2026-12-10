@@ -126,7 +126,7 @@ def _install(monkeypatch, spec: dict) -> None:
                 monkeypatch.setattr(mod, n, f)
     for n, f in repl.items():
         monkeypatch.setattr(EF, n, f, raising=False)
-        monkeypatch.setattr(EB, n, f, raising=False)
+        monkeypatch.setattr(EB, n, f)   # 上方已在關閉轉發時寫入 vars(EB)，此處為一般覆寫，不需 raising=False
 
 
 def _stage1():

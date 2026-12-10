@@ -340,19 +340,20 @@ def test_etf_quality_tool_registered():
 def test_etf_quality_tool_ok_fail_invalid(monkeypatch):
     """包 L2 compute_etf_quality:成功回 mapped 欄位;stars=None(抓失敗/因子全缺)→ Fail-Loud;
     代碼無效 → 不評分即 ok:False。monkeypatch 避免真打 yfinance。"""
-    import src.compute.etf as E
-    monkeypatch.setattr(E, "normalize_etf_ticker", lambda s: (str(s) + ".TW") if s else "", raising=False)
+    # 改 patch「持有者子模組」而非 src.compute.etf barrel（PEP 562 __getattr__）：
+    # 對 barrel 以 raising=False 打不在 vars() 的名稱，teardown 會把真函式釘成套件屬性而污染後續測試。
+    from src.compute.etf import etf_helpers as _EH, etf_quality as _EQ
+    monkeypatch.setattr(_EH, "normalize_etf_ticker", lambda s: (str(s) + ".TW") if s else "")
     # 成功
-    monkeypatch.setattr(E, "compute_etf_quality",
+    monkeypatch.setattr(_EQ, "compute_etf_quality",
                         lambda t: {"stars": 4, "score": 0.72, "weakest": "expense",
-                                   "coverage": 0.85, "factors": {"aum": {"val": 1e9, "score": 0.9}}},
-                        raising=False)
+                                   "coverage": 0.85, "factors": {"aum": {"val": 1e9, "score": 0.9}}})
     r = _tool_get_etf_quality("00878")
     assert r["ok"] and r["data"]["etf_id"] == "00878.TW"
     assert r["data"]["stars"] == 4 and r["data"]["coverage"] == 0.85
     assert r["provenance"]["as_of"] is None                     # ETF 品質無單一 as_of → 不套過期
     # 失敗:stars=None → Fail-Loud(§1 不假裝有分數)
-    monkeypatch.setattr(E, "compute_etf_quality", lambda t: {"stars": None, "_err": "4 因子全缺資料"}, raising=False)
+    monkeypatch.setattr(_EQ, "compute_etf_quality", lambda t: {"stars": None, "_err": "4 因子全缺資料"})
     _fail = _tool_get_etf_quality("00878")
     assert _fail["ok"] is False and "全缺" in _fail["error"]
     # 代碼無效 → 不呼叫評分即 Fail-Loud

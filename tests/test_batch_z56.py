@@ -127,10 +127,10 @@ class TestStopOnInvalidNumber:
 
     def test_real_market_leading_tool_with_nan_column(self, monkeypatch):
         """實測來源：先行指標表缺欄被設 NaN、`_jsonable` 放行（調查組 Z53A-4）。"""
-        import src.data.macro as dm
+        import src.data.macro.leading_indicators as dm   # 持有者子模組（勿 patch PEP 562 barrel）
         df = pd.DataFrame([{"日期": "2026-10-13", "外資": NAN, "投信": 3.2, "自營": 1.1,
                             "選PCR": 1.05}])
-        monkeypatch.setattr(dm, "build_leading_fast", lambda days=7, token=None: df, raising=False)
+        monkeypatch.setattr(dm, "build_leading_fast", lambda days=7, token=None: df)
         g = _Http([_fcall("get_market_leading", {"days": 7})])
         r = ai.run_agent("籌碼?", api_key="x", gemini_http=g,
                          tools={"get_market_leading": ai._tool_get_market_leading},
