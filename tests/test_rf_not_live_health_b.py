@@ -165,6 +165,20 @@ def _install_fakes(monkeypatch, ensure):
     monkeypatch.setattr("src.compute.etf.etf_quality.compute_etf_quality",
                         lambda t: {"stars": None}, raising=False)
     monkeypatch.setattr("src.services.etf_scoring_service.ensure_etf_rf_injected", ensure, raising=False)
+    # Q27（O1 S1）：`fetch_metrics` 現會另取 FEDFUNDS 觀測日 → 一律 mock，且測試期間任何外連都直接拒絕（零網路）。
+    monkeypatch.setattr("src.data.macro.macro_snapshot.fetch_fed_funds_block",
+                        lambda fred_api_key="": {"fed_funds": {"current": 4.33, "date": "2026-12-01"}})
+
+    def _no_net(*a, **k):
+        raise AssertionError("測試期間不得外連")
+    for _mod, _fn in (("requests", "get"), ("requests", "post"), ("requests.sessions", "Session.request")):
+        try:
+            import importlib
+            _m = importlib.import_module(_mod)
+            _obj, _, _attr = _fn.rpartition(".")
+            monkeypatch.setattr(getattr(_m, _obj) if _obj else _m, _attr, _no_net)
+        except Exception:  # noqa: BLE001 — 該函式庫不存在就略過（仍有上面的 mock）
+            pass
     monkeypatch.setattr(svc, "_fetch_peer_ranks", lambda t: {3: 0.1, 6: 0.2, 12: 0.3})
 
 
@@ -269,3 +283,12 @@ def test_mutation_removing_switch_in_exclusion_is_caught(monkeypatch):
     rows = _watch_rows(sharpe=1.1, rf_default=True)
     adv = ns["build_switch_advice"](rows, {"loaded": True, "regime": "bull"}, [])
     assert [d["代號"] for d in adv["switch_in"]] == ["00878"]     # 突變下漏洞重現
+
+
+def test_fetch_metrics_makes_no_network_call(monkeypatch):
+    """O1 S1：fetch_metrics 在 mock 後零外連（任何 requests 呼叫會 AssertionError）。"""
+    _install_fakes(monkeypatch, lambda: 4.33)
+    import requests
+    with pytest.raises(AssertionError):
+        requests.get("http://example.invalid")          # 護欄本身有效
+    assert svc.fetch_metrics("0056")["sharpe_rf_unproven"] is not None
