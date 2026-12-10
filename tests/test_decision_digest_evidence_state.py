@@ -469,6 +469,19 @@ def test_taiwan_source_keeps_taipei_day_rule():
     assert r2.pit_status == M.PIT_NV                 # 台北同日、無可得時刻 → NV
 
 
+def test_d1_case_us_acquired_before_publication_not_provable():
+    # 美國資料 published_on=12-10（美東）、取得＝美東 12-09 17:00（早於發布）、評估＝台北 12-11：舊版轉台北日誤判 provable
+    r = chk(us(acquired_at=datetime(2026, 12, 9, 17, 0, tzinfo=NY), evaluated_at=datetime(2026, 12, 11, 9, 0, tzinfo=TPE)))
+    assert M.V_ACQUIRED_BEFORE_PUBLISHED in r.violations and r.pit_status == M.PIT_VIOLATION and not r.pit_provable
+    # 外盤無已證來源時區、無 available_at → NV（不推定）
+    r2 = chk(us(source_tz=None, acquired_at=datetime(2026, 12, 9, 17, 0, tzinfo=NY), evaluated_at=datetime(2026, 12, 11, 9, 0, tzinfo=TPE)))
+    assert r2.pit_status == M.PIT_NV and not r2.pit_provable
+    # 有 available_at（美東 08:30 發布日當天）以 instant 比較：取得仍早於可得 → 違規
+    r3 = chk(us(acquired_at=datetime(2026, 12, 9, 17, 0, tzinfo=NY), evaluated_at=datetime(2026, 12, 11, 9, 0, tzinfo=TPE),
+                available_at=datetime(2026, 12, 10, 8, 30, tzinfo=NY)))
+    assert M.V_ACQUIRED_BEFORE_AVAILABLE in r3.violations and r3.pit_status == M.PIT_VIOLATION
+
+
 # ── 純度／零 caller／import 白名單 ─────────────────────────────────
 def test_imports_whitelist_and_purity():
     tree = ast.parse(SRC.read_text(encoding="utf-8"))
