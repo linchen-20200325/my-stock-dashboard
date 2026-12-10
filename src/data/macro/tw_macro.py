@@ -45,6 +45,7 @@ from src.data.macro.cbc_ef15m01 import (
     ef15_latest_month,
     parse_cbc_ef15m01,
 )
+from shared.endpoint_breaker import BREAKER as _BRK, KEY_DGTW_CATALOG, KEY_DGTW_SEARCH, KEY_FINMIND_TBI
 from src.data.proxy import fetch_url
 
 __version__ = "1.1.0"
@@ -674,6 +675,46 @@ _NDC_ZIP_COLOR_KEYS = ('景氣對策信號', '對策信號燈', '燈號')       
 _NDC_ZIP_DATE_KEYS = ('date', '年月', '資料年月', '時間', '月份')             # lower() 後比對
 
 
+def dgtw_catalog_get(url: str, *, key: str = KEY_DGTW_CATALOG, dataset_level: bool = False,
+                     round_: Optional[dict] = None, **kw):
+    """data.gov.tw catalog（metadata／search）專用抓取：行程內斷路器包一層 `fetch_url`。
+
+    log 實證（12-07／12-08／12-09 三日一致）v1／v2 catalog 全 404＝端點退役，而候選泛掃每日 ≥24～64 次必死請求。
+    計數語意（O1／AI2 裁示：單一候選 ID 404≠端點故障，避免端點局部恢復時誤斷、跳過可用候選）：
+      · 連線錯誤／逾時／5xx／其他非 200（status None 含）→ 端點故障，逐次計失敗，連續 2 次即斷；
+      · `dataset_level=True`（單一 dataset ID 的 metadata）的 **404＝該資料集不存在**，不單獨計失敗；
+        改由呼叫端以 `round_`（同一輪探測的計數 dict）彙總——**整輪探測全部失敗才記一次**（見 `_dgtw_round_end`）；
+      · search 與 metadata 用不同 key（search 端點退役不連帶跳過 metadata 候選）；任何 200 → 該 key 重置。
+    斷開後回 None（等同原本失敗語意，caller 的 `_r is None → continue` 路徑不變）；TTL 後自動半開。
+    **不含**資源／ZIP 下載（非 catalog）。
+    """
+    if _BRK.is_open(key):
+        return None
+    _st: dict = {}
+    _r = fetch_url(url, status_out=_st, **kw)
+    if round_ is not None:
+        round_['tried'] = round_.get('tried', 0) + 1
+    if _r is not None and getattr(_r, 'status_code', 0) == 200:
+        _BRK.record_success(key)
+        if round_ is not None:
+            round_['ok'] = round_.get('ok', 0) + 1
+        return _r
+    if dataset_level and _st.get('status') == 404:
+        return None                                  # 該資料集不存在：不計端點故障（整輪彙總另記）
+    if _BRK.record_failure(key, f"HTTP {_st.get('status', 'None')} {url[:60]}"):
+        print(f"[tw_macro/dgtw] ⚠️ data.gov.tw catalog 連續失敗（{_BRK.reason(key)}）"
+              f"→ 本 run 暫停該類請求（端點疑似退役；TTL 後自動重試）")
+    return None
+
+
+def _dgtw_round_end(round_: dict) -> None:
+    """一輪 catalog 探測結束：有嘗試、零成功＝整輪全失敗 → 記一次端點失敗（連 2 輪才斷）。"""
+    if round_.get('tried', 0) > 0 and round_.get('ok', 0) == 0:
+        if _BRK.record_failure(KEY_DGTW_CATALOG, f"整輪 {round_['tried']} 個 catalog 探測全失敗"):
+            print(f"[tw_macro/dgtw] ⚠️ data.gov.tw catalog 連續 2 輪整輪失敗（{_BRK.reason(KEY_DGTW_CATALOG)}）"
+                  f"→ 本 run 暫停 catalog 請求（端點疑似退役；TTL 後自動重試）")
+
+
 def _dgtw_search_dataset_ids(keyword: str, label: str = "") -> list[str]:
     """v18.177：data.gov.tw search API 找關鍵字對應 dataset ID list。
 
@@ -682,9 +723,9 @@ def _dgtw_search_dataset_ids(keyword: str, label: str = "") -> list[str]:
     _ids: list[str] = []
     for _su in _DGTW_SEARCH_URLS:
         try:
-            _r = fetch_url(_su, params={'q': keyword, 'limit': 20},
-                            timeout=10, attempts=1,
-                            headers={'Accept': 'application/json'})
+            _r = dgtw_catalog_get(_su, key=KEY_DGTW_SEARCH, params={'q': keyword, 'limit': 20},
+                                  timeout=10, attempts=1,
+                                  headers={'Accept': 'application/json'})
             if _r is None or _r.status_code != 200:
                 continue
             try:
@@ -710,7 +751,7 @@ def _dgtw_search_dataset_ids(keyword: str, label: str = "") -> list[str]:
 
 
 def _dgtw_fetch_dataset_csv(ds_id: str, value_keywords: tuple,
-                             label: str = "") -> Optional[pd.DataFrame]:
+                             label: str = "", _round: Optional[dict] = None) -> Optional[pd.DataFrame]:
     """v18.177：給 dataset ID，抓 metadata 找 CSV → 解析全表 [date, value]。
 
     Sanity：value ∈ [-1e6, 1e6]（避開字串、NaN）；月頻保留所有列。
@@ -720,8 +761,8 @@ def _dgtw_fetch_dataset_csv(ds_id: str, value_keywords: tuple,
     for _mu_t in _DGTW_DATASET_META_URLS:
         _mu = _mu_t.format(id=ds_id)
         try:
-            _r_meta = fetch_url(_mu, timeout=10, attempts=1,
-                                 headers={'Accept': 'application/json'})
+            _r_meta = dgtw_catalog_get(_mu, dataset_level=True, round_=_round, timeout=10, attempts=1,
+                                       headers={'Accept': 'application/json'})
             if _r_meta is None or _r_meta.status_code != 200:
                 continue
             try:
@@ -859,11 +900,12 @@ def _dgtw_ndc_signal_from_zip(label: str = 'ndc_signal') -> Optional[pd.DataFram
     走 NAS proxy(`fetch_url`)。§1 Fail-Loud:任一步失敗 → None(上游 chain 續走)。
     回 DataFrame[date, value(分數), color(官方燈號)]。
     """
+    _zr: dict = {}
     for _mu_t in _DGTW_DATASET_META_URLS:
         _mu = _mu_t.format(id=_NDC_ZIP_DATASET_ID)
         try:
-            _r_meta = fetch_url(_mu, timeout=10, attempts=1,
-                                headers={'Accept': 'application/json'})
+            _r_meta = dgtw_catalog_get(_mu, dataset_level=True, round_=_zr, timeout=10, attempts=1,
+                                       headers={'Accept': 'application/json'})
             if _r_meta is None or _r_meta.status_code != 200:
                 continue
             try:
@@ -892,6 +934,7 @@ def _dgtw_ndc_signal_from_zip(label: str = 'ndc_signal') -> Optional[pd.DataFram
         except Exception as _e:
             print(f'[tw_macro/dgtw/{label}] 6099 ZIP 失敗: {type(_e).__name__}: {_e}')
             continue
+    _dgtw_round_end(_zr)
     return None
 
 
@@ -904,18 +947,20 @@ def _dgtw_ndc_indicator_series(keywords: tuple, value_keywords: tuple,
     ② 直接 probe 鄰近 candidate IDs
     任一命中且回 DataFrame[date, value] 即返；全失敗回 None。
     """
+    _round: dict = {}      # 同一輪 metadata 探測計數：整輪全失敗才記一次端點失敗（單一 ID 404 不算）
     # 路徑 1：search API
     for _kw in keywords:
         _ids = _dgtw_search_dataset_ids(_kw, label=label)
         for _did in _ids:
-            _df = _dgtw_fetch_dataset_csv(_did, value_keywords, label=label)
+            _df = _dgtw_fetch_dataset_csv(_did, value_keywords, label=label, _round=_round)
             if _df is not None and not _df.empty:
                 return _df
     # 路徑 2：probe candidate IDs
     for _did in candidate_ids:
-        _df = _dgtw_fetch_dataset_csv(_did, value_keywords, label=label)
+        _df = _dgtw_fetch_dataset_csv(_did, value_keywords, label=label, _round=_round)
         if _df is not None and not _df.empty:
             return _df
+    _dgtw_round_end(_round)
     return None
 
 
@@ -1004,10 +1049,23 @@ def fetch_business_indicator_series(months_back: int = 18,
     _tok = token or _finmind_token_from_env()
     # v19.170:憑證只走 header,不進 query string(避免落入 proxy / access log)
     _hdrs = {'Authorization': f'Bearer {_tok}'} if _tok else None
-    r = fetch_url(FINMIND_BASE, params=params, headers=_hdrs, timeout=15)
-    if r is None:
-        print('[tw_macro/TBI] ❌ FinMind TaiwanBusinessIndicator 無回應')
+    # 斷路器：HTTP 400「level is register」＝帳號等級不足（確定性失敗，非暫時錯誤）→ 單次即停；
+    # 其他失敗（逾時等）連續 2 次才停。signal／leading 兩個 caller 共用同一把。
+    if _BRK.is_open(KEY_FINMIND_TBI):
         return None
+    _st_tbi: dict = {}
+    r = fetch_url(FINMIND_BASE, params=params, headers=_hdrs, timeout=15, status_out=_st_tbi)
+    if r is None:
+        _body = str(_st_tbi.get('body') or '')
+        _level = _st_tbi.get('status') == 400 and 'level' in _body.lower()
+        _why = ('FinMind 帳號等級不足（HTTP 400 level）—確定性失敗，非暫時錯誤；本 run 不再重試'
+                if _level else f"HTTP {_st_tbi.get('status', 'None')}")
+        _opened = _BRK.record_failure(KEY_FINMIND_TBI, _why, permanent=_level)
+        print(f'[tw_macro/TBI] ❌ FinMind TaiwanBusinessIndicator 無回應（{_why}）')
+        if _opened and not _level:
+            print('[tw_macro/TBI] ⚠️ 連續失敗 → 本 run 暫停 TBI 請求（TTL 後自動重試）')
+        return None
+    _BRK.record_success(KEY_FINMIND_TBI)
     try:
         _j = r.json()
     except Exception as e:

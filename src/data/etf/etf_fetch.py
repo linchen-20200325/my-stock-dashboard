@@ -810,8 +810,7 @@ def _fetch_yuanta_active_etf_meta(ticker: str) -> dict | None:
         return None
     # 行程內斷路器：端點確定性失效（改版 404 等）時，同一 run 內連續 2 檔「3 個 URL 全敗」→ 後續檔略過
     #（不再每檔 ×3 URL ×重試 重複打；TTL 後自動半開，端點恢復即回到原行為；不刪 fallback）
-    from shared.endpoint_breaker import BREAKER as _BRK_Y
-    _BRK_KEY_Y = 'yuantaetfs.com'
+    from shared.endpoint_breaker import BREAKER as _BRK_Y, KEY_YUANTA as _BRK_KEY_Y
     if _BRK_Y.is_open(_BRK_KEY_Y):
         return None
     _urls = [

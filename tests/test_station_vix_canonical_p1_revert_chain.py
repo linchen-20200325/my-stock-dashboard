@@ -97,13 +97,16 @@ def vix_p1_revert_for(file_path, code: str) -> str:
 
 
 def test_vix_p1_revert_is_exact_base_source():
-    code = vix_p1_revert_for(_REL, (REPO / _REL).read_text(encoding="utf-8"))
+    # 📌 DH-MACRO-FETCH-BREAKER 較新（有意識的接鏈）：先換回 macro 才是 P1 當時的檔；斷言與基底 sha 一字未動。
+    from tests.test_macro_breaker_revert_chain import macro_breaker_revert_for
+    code = vix_p1_revert_for(_REL, macro_breaker_revert_for(_REL, (REPO / _REL).read_text(encoding="utf-8")))
     assert hashlib.sha256(code.encode("utf-8")).hexdigest() == VIX_P1_BASE_SHA
     assert vix_p1_revert_for(_REL, code) == code
 
 
 def test_vix_p1_anchors_present_once_and_never_in_base():
-    cur = (REPO / _REL).read_text(encoding="utf-8")
+    from tests.test_macro_breaker_revert_chain import macro_breaker_revert_for
+    cur = macro_breaker_revert_for(_REL, (REPO / _REL).read_text(encoding="utf-8"))   # macro 較新，先換回
     base = vix_p1_revert_for(_REL, cur)
     for new, old in VIX_P1_REVERT_PAIRS:
         assert cur.count(new) == 1 and base.count(new) == 0 and base.count(old) == 1
