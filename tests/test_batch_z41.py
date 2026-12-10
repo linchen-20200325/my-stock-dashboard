@@ -128,6 +128,9 @@ def z41_revert(rel: str, code: str) -> str:
     # 📌 A-6（有意識的接鏈，⛔ 不是漏改）：取數層例外輸出 scrub 的最新一批先換回；⛔ 不動本表還原組與基底 sha。
     from tests.test_a6_revert_chain import a6_revert_for
     code = a6_revert_for(rel, code)
+    # 📌 資料契約整頓批 C（有意識的接鏈）：法人 pivot buy/sell 缺值遮罩最新一批，先換回；⛔ 不動本表與基底 sha。
+    from tests.test_inst_buysell_imputed_revert_chain import inst_buysell_revert_for
+    code = inst_buysell_revert_for(rel, code)
     from tests.test_batch_z43 import z43_revert
     code = z43_revert(rel, code)
     for new, old in Z41_REVERT_PAIRS.get(rel, ()):

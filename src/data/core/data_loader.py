@@ -272,6 +272,11 @@ def _fetch_finmind_margin_raw(stock_id: str, df: pd.DataFrame, start_str: str) -
     return df, 'missing'
 
 
+#: 批 C（DH-INST-FILL0 承載）：`_normalize_inst_pivot` 的補 0 遮罩在 `pd.merge` 會丟失，故 raw 路徑於 merge 後把它放在回傳 df 的
+#: 這個暫時鍵；`_get_combined_data_body` 取走即 pop（不外洩到最終 attrs）。值＝{'cells': {欄:[日]}|None, 'cols': [...]}。
+INST_PIVOT_IMPUTED_ATTR = "_inst_pivot_imputed"
+
+
 def _fetch_finmind_inst_raw(stock_id: str, df: pd.DataFrame, start_str: str, *,
                             failed: dict | None = None) -> pd.DataFrame:
     """FinMind 原始 API 備援（不依賴 Python SDK）
@@ -307,7 +312,10 @@ def _fetch_finmind_inst_raw(stock_id: str, df: pd.DataFrame, start_str: str, *,
             _df_dates   = set(df['date'])
             _pv_dates   = set(_pv['date'])
             _overlap    = len(_df_dates & _pv_dates)
+            _pv_imp_carry = {'cells': _pv.attrs.get('imputed_cells', None),   # 記錄失敗＝None；鍵缺席亦視為未知＝None
+                             'cols': _pv.attrs.get('imputed_cells_cols', [])}
             df = pd.merge(df, _pv, on='date', how='left')
+            df.attrs[INST_PIVOT_IMPUTED_ATTR] = _pv_imp_carry   # merge 會丟 attrs ⇒ 於 merge 後明確帶出，呼叫端立即 pop
             _nz = (df.get('外資', pd.Series(dtype=float)) != 0).sum()
             print(f'[FM-Raw] {stock_id}: ✅ {len(_j["data"])} 筆 → {len(_pv)} 日  外資非零={_nz}')
         else:
@@ -714,6 +722,7 @@ class StockDataLoader:
             # Q5-r2:逐段記「有沒有試」與「是不是確定失敗」(只記確定失敗;見 INST_FETCH_FAILED_ATTR)
             _inst_tried: list = []
             _inst_failed: dict = {}
+            _pv_imp = None   # 批 C：法人 pivot 補 0 遮罩（None＝本次沒有經過 pivot 路徑；TWSE/TPEx 逐日補值路徑不在此）
             if _self.dl is not None:
                 _inst_tried.append('finmind_sdk')
                 try:
@@ -727,6 +736,8 @@ class StockDataLoader:
                                not df_inst.empty)
                     if _sdk_ok:
                         df_pivot = _normalize_inst_pivot(df_inst)
+                        _pv_imp = {'cells': df_pivot.attrs.get('imputed_cells', None),   # 缺席＝未知＝None
+                                   'cols': df_pivot.attrs.get('imputed_cells_cols', [])}
                         df_pivot['date'] = pd.to_datetime(df_pivot['date']).dt.date
                         df['date']       = pd.to_datetime(df['date']).dt.date
                         _overlap = len(set(df['date']) & set(df_pivot['date']))
@@ -751,6 +762,7 @@ class StockDataLoader:
                 # SDK 不可用 → FinMind Raw HTTP API（不依賴 SDK）
                 _inst_tried.append('finmind_raw')
                 df = _fetch_finmind_inst_raw(stock_id, df, start_str, failed=_inst_failed)
+                _pv_imp = df.attrs.pop(INST_PIVOT_IMPUTED_ATTR, None)
                 if '外資' in df.columns:
                     _inst_src = 'finmind_raw'
                 if '外資' not in df.columns:
@@ -859,6 +871,13 @@ class StockDataLoader:
                     _hit = sorted(set(_ds) & _final_dates)
                     if _hit:
                         _imputed_cells[_c] = _hit
+                if _pv_imp is not None:   # 批 C：併入 pivot 層補 0（merge 前已補，上面的 NaN 遮罩看不到）
+                    if _pv_imp.get('cells') is None:
+                        raise ValueError('inst pivot imputed_cells 記錄失敗（None）')   # → 下方 except：整體 None，不當成無缺值
+                    for _c, _ds in _pv_imp['cells'].items():
+                        _hit2 = sorted(set(_ds) & _final_dates)
+                        if _hit2:
+                            _imputed_cells[_c] = sorted(set(_imputed_cells.get(_c, [])) | set(_hit2))
             except Exception as _e_imp:
                 print(f"[data_loader] {stock_id} imputed_cells 記錄失敗(不影響數值): {type(_e_imp).__name__}: {scrub_secrets(str(_e_imp))}", file=sys.stderr)
                 _imputed_cells = None   # 記錄失敗 ≠ 確認無缺值：寫 None（與 {} 可區分；missing≠neutral），數值不受影響
