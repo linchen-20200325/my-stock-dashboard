@@ -11,6 +11,7 @@ BACKLOG `UI2-DISCLOSURE-REPEAT-RENDERER` 待補指標。本工具對 Real 狀態
 重現（repo 根）::
 
     python -m tests.ui2_viewport.disclosure_repeat_count [--python <venv>/bin/python] [--cases loaded,stale]
+    python -m tests.ui2_viewport.disclosure_repeat_count --selftest      # 整條路徑負控（選擇器＋innerText＋計數）
 """
 from __future__ import annotations
 
@@ -64,6 +65,54 @@ def count_repeats(lines: list[str]) -> dict:
     }
 
 
+#: 整條路徑負控（D1 SHOULD-FIX）用：在內容容器尾端多加一行「完全相同」的 as-of 揭露句（可見），與一行 display:none 的同句（不應計入）。
+INJECT_JS = ("([sel, txt, hidden])=>{const c=document.querySelector(sel);const d=document.createElement('div');"
+             "d.textContent=txt;if(hidden){d.style.display='none'}c.appendChild(d)}")
+
+
+def selftest(python: str) -> dict:
+    """整條路徑負控（選擇器＋innerText＋計數；真瀏覽器、loaded 市場頁、桌機）：
+    基準 b；可見地多印一行同句 → 必為 b+1；display:none 的同句 → 仍為 b（innerText 不含隱藏文字）。
+    任一不成立即 `RuntimeError`（選擇器改壞或取量口徑漂移時，單元測試不會紅，本負控會）。"""
+    from playwright.sync_api import sync_playwright
+
+    from shared.ui2_contract.pages import P4_MARKET, PAGE_LABELS, SCENARIO_REAL
+    from tests.ui2_viewport import measure_viewport as MV
+    from tests.ui2_viewport import real_states_shots as R
+
+    vw, vh = MV.VIEWPORTS["desktop"]
+    sentence = "⬜ 資料日未提供"
+    with sync_playwright() as p:
+        browser = MV.launch_chromium(p)
+        proc, url = R.start(python, "loaded")
+        try:
+            page = browser.new_page(viewport={"width": vw, "height": vh})
+            page.goto(url)
+            page.wait_for_selector(".ui2-qa", timeout=40000)
+            MV.click_nav(page, PAGE_LABELS[P4_MARKET])
+            page.wait_for_selector(f'[data-ui2-page="{P4_MARKET}"][data-ui2-scenario="{SCENARIO_REAL}"]', timeout=30000)
+            page.wait_for_timeout(300)
+
+            def measure() -> int:
+                text = page.evaluate("(sel)=>{const e=document.querySelector(sel);return e?e.innerText:null}", CONTENT_SELECTOR)
+                if text is None:
+                    raise RuntimeError(f"找不到內容容器 {CONTENT_SELECTOR}")
+                return count_repeats(visible_lines(text))["asof_redundant"]
+
+            base = measure()
+            page.evaluate(INJECT_JS, [CONTENT_SELECTOR, sentence, True])
+            hidden = measure()
+            page.evaluate(INJECT_JS, [CONTENT_SELECTOR, sentence, False])
+            visible = measure()
+        finally:
+            proc.kill()
+            browser.close()
+    out = {"base": base, "after_hidden_dup": hidden, "after_visible_dup": visible}
+    if hidden != base or visible != base + 1:
+        raise RuntimeError(f"整條路徑負控失敗：{out}（預期 hidden==base、visible==base+1）")
+    return out
+
+
 def run(python: str, cases=None) -> list[dict]:
     from playwright.sync_api import sync_playwright
 
@@ -111,7 +160,11 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--python", default=None)
     ap.add_argument("--cases", default="")
+    ap.add_argument("--selftest", action="store_true", help="只跑整條路徑負控（真瀏覽器；失敗 RuntimeError）")
     a = ap.parse_args(argv)
+    if a.selftest:
+        print(selftest(a.python or sys.executable))
+        return 0
     rows = run(a.python or sys.executable, tuple(c for c in a.cases.split(",") if c) or None)
     print(format_table(rows))
     return 0
