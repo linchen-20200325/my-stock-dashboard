@@ -276,6 +276,7 @@ TARGET_MODULES = frozenset({
     "src.services.decision_digest_builder",
     "src.services.decision_digest_assembly",
     "src.services.decision_digest_summary",
+    "src.services.decision_digest_continuation",
     "shared.decision_digest_coverage",
     "shared.decision_digest_grounding",
     "shared.decision_digest_validator",
@@ -305,6 +306,7 @@ FAMILY_FILES = frozenset({
     "shared/decision_digest_coverage.py",
     "src/services/decision_digest_builder.py", "src/services/decision_digest_assembly.py",
     "src/services/decision_digest_summary.py",
+    "src/services/decision_digest_continuation.py",     # Q12 截斷追溯＋接續游標（純函式、零 production caller）
     "src/services/decision_digest_station_stamp.py",   # AB1B 候選 B（AI2 裁 D，循 #1648 先例；Q7 c7574516879／Q12）
 })
 # 只排除「頂層」這些目錄；更深層的同名目錄（如 src/ui/tests/、pkg/env/、src/docs/）一律掃。
