@@ -60,31 +60,17 @@ def render_ai_portfolio_section(
     _t3ai_cached = st.session_state.get(_t3ai_key, '')
     _t3ai_c1, _t3ai_c2 = st.columns([3, 1])
     with _t3ai_c1:
-        _t3ai_btn = st.button('🤖 生成 AI 投資組合分析報告', key='t3_ai_gen', type='primary')
+        st.button('🤖 生成 AI 投資組合分析報告', key='t3_ai_gen', type='primary', disabled=True)
     with _t3ai_c2:
-        if st.button('🔄 重新生成', key='t3_ai_regen'):
+        if st.button('🔄 重新生成', key='t3_ai_regen', disabled=True):
             st.session_state.pop(_t3ai_key, None)
             st.rerun()
-    if _t3ai_btn:
-        _t3ai_prompt = _build_portfolio_prompt(
-            results_t3=results_t3,
-            score_t3=score_t3,
-            risk_alerts=risk_alerts,
-            fund_map=fund_map,
-            fh_cached=fh_cached,
-            fetch_news_fn=fetch_news_fn,
-            build_prompt_fn=build_prompt_fn,
-        )
-        with st.spinner('AI 基金經理人分析中(約 30 秒)...'):
-            _t3ai_result = gemini_call_fn(_t3ai_prompt, max_tokens=2000)
-        st.session_state[_t3ai_key] = _t3ai_result
-        # E-1(稽核):生成後立刻回寫本地變數 → 本次 rerun 就顯示新報告,
-        #   不再「慢一個 rerun」或在重新生成時秀上一份舊報告。
-        _t3ai_cached = _t3ai_result
+    # 📌 2026-12-10 客戶具名核准最小隱私修補（#1199 c7574834793；DEC-019 具名例外，⛔ 不是漏改）：全組合代號／健康度／警示的 prompt
+    #   屬私人資料，不得送往第三方 LLM → 兩個按鈕維持原標籤／key 但 disabled，**不存在**任何 gemini 呼叫路徑
+    #   （`gemini_call_fn` 僅為相容呼叫端而保留、不使用；`_build_portfolio_prompt` 保留不動且不被呼叫送出）。
+    #   被隱藏的原說明句（會誘導再次外送，不渲染）：「▲ 點擊上方按鈕,AI 將生成投資組合強弱排序矩陣與汰弱留強建議。」
     if _t3ai_cached:
         st.markdown(_t3ai_cached)
-    elif not _t3ai_btn:
-        st.caption('▲ 點擊上方按鈕,AI 將生成投資組合強弱排序矩陣與汰弱留強建議。')
 
 
 def _build_portfolio_prompt(

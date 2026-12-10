@@ -38,10 +38,8 @@ from shared.stock_buckets import classify_pb_level, get_pb_bands
 from src.compute.screener.scorability import CandidateStats, summarize_candidates
 from src.compute.scoring import (
     evaluate_exit_signals,
-    judge_news_sentiment_cached,
 )
 from src.config import WEIGHT_TABLES
-from src.data.news import fetch_stock_news as _fetch_stock_news
 from src.data.stock.app_stock_fetchers import (
     fetch_dividend_data,
     fetch_quarterly,
@@ -707,38 +705,23 @@ def _render_elimination_detail(
     if _unknown_n:
         _e4c += f';另 {_unknown_n} 支健康度無讀數,未判定'
     st.markdown(strategy_conclusion(STRATEGY_TECHNICAL, f'汰弱留強(共 {stats.n_total} 支)', _e4c, _e4a), unsafe_allow_html=True)
-    # ── 出場警示掃描鈕(利空新聞 LLM 第三維,按需觸發以省額度)──
+    # ── 出場警示掃描鈕(利空新聞 LLM 第三維)──
+    # 📌 2026-12-10 客戶具名核准最小隱私修補（#1199 c7574834793；DEC-019 具名例外，⛔ 不是漏改）：組合內每檔名稱＋新聞標題
+    #   屬組合成分（私人資料），不得送往第三方 LLM → 按鈕維持原標籤／key 但 disabled、點擊路徑**不存在**任何 LLM 呼叫
+    #   （本檔不再 import／呼叫 judge_news_sentiment*；`gemini_call_fn` 參數僅為相容呼叫端而保留，不使用）。
+    #   被隱藏的原說明句（會誘導再次外送，不渲染）：「出場欄目前為「技術＋籌碼」兩維;按左鈕加入「利空新聞(LLM)」第三維」。
     if not results_t3:
         return
     _scan_c1, _scan_c2 = st.columns([1, 3])
     with _scan_c1:
-        _scan_news = st.button('🤖 AI 掃利空', key='_grp_scan_news',
-                               help='對組合內每檔近期新聞做 Gemini 利空判讀(6h 快取)')
-    if _scan_news:
-        _sent_map = {}
-        _prog_n = st.progress(0.0, text='AI 掃描利空新聞中...')
-        for _ni, _r3n in enumerate(results_t3):
-            _sidn = _r3n.get('stock_id', _r3n.get('代碼', ''))
-            _nmn = _r3n.get('名稱', _sidn)
-            _prog_n.progress((_ni + 1) / len(results_t3),
-                             text=f'AI 判讀 {_sidn} 利空... ({_ni+1}/{len(results_t3)})')
-            try:
-                _rawn = _fetch_stock_news(_sidn, _nmn, 8, recency='3m')
-                _titlesn = [n.get('title', '') for n in (_rawn or []) if n.get('title')]
-                _sent_map[_sidn] = (judge_news_sentiment_cached(gemini_call_fn, _sidn, _nmn, _titlesn)
-                                    if _titlesn else None)
-            except Exception:
-                _sent_map[_sidn] = None
-        _prog_n.empty()
-        st.session_state['_grp_news_sent'] = _sent_map
+        st.button('🤖 AI 掃利空', key='_grp_scan_news', disabled=True,
+                  help='對組合內每檔近期新聞做 Gemini 利空判讀(6h 快取)')
     _grp_sent = st.session_state.get('_grp_news_sent', {})
     with _scan_c2:
         if _grp_sent:
             _nh = sum(1 for v in _grp_sent.values()
                       if v and v.get('label') == '利空' and v.get('confidence', 0) >= GRP_NEWS_BEARISH_CONFIDENCE_MIN)
             st.caption(f'✅ 已掃描;偵測 {_nh} 檔利空。出場欄＝三維計分(🔴3／🟠2／🟡1／🟢0)')
-        else:
-            st.caption('出場欄目前為「技術＋籌碼」兩維;按左鈕加入「利空新聞(LLM)」第三維')
     _elim_rows = []
     for _r3 in results_t3:
         _sid3 = _r3.get('stock_id', _r3.get('代碼',''))

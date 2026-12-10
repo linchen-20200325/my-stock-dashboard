@@ -75,7 +75,7 @@
 ## 6. New UI2／R7 五頁現況
 
 **入口與頁面（已實作）**
-- `app_ui2.py` 是 Preview 入口（不是 production default；`app.py` 不引用）。一律 Real-data Preview（唯讀）；沒有任何 query／session／env／dev flag 能切到非 Real（No-Fake，R23.177；#1308 已合併），Real 缺值如實顯示，不自動 fallback。
+- 股票 Cloud 入口＝my-stock-dashboard · main · `app_ui2.py`（本人 Streamlit My apps 截圖轉錄，#1199 c7580080171；證據範圍僅 repo／branch／main file，非部署 SHA、runtime 健康、公開性或 cutover 驗收）；`app.py`＝舊入口／歷史，不再為其舊規格或功能施工。`app_ui2.py` 一律 Real-data Preview（唯讀）；沒有任何 query／session／env／dev flag 能切到非 Real（No-Fake，R23.177；#1308 已合併），Real 缺值如實顯示，不自動 fallback。
 - 五頁（`shared/ui2_contract/pages.py`）：📊 市場、🎯 標的、💼 持有、👤 我的、🗂 資料與設定；桌機左導覽、手機上方五格。`shared/ia_nav4` 與舊 UI 共用，不得改。🗂 資料與設定無投資 AI。
 - Delta（今日變化）恆不可比較：沒有比較管線與同口徑快照，`build_page_vm` 遇到 canonical 帶 delta 會 raise（`src/services/ui2/vm_common.py`），`PageContext.delta` 只允許 capability `NOT_PROVIDED`（`shared/ui2_contract/models.py`）；要放行須另走 Contract Gate。R7 保全的「市場／持股 Delta」是需求，不是現況能力。
 - Opt-in 旗標（本機／隔離用途，預設關，不構成 Cloud 交付）：`UI2_LOOKUP_INPUT`、`UI2_LOCAL_OHLCV_DIR`／`UI2_LOCAL_FINMIND`、`UI2_OFFICIAL_MARKET_DAY`、`UI2_DIAG_ENABLE`；個人持股唯讀接入旗標在 L3，預設關。

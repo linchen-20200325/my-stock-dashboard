@@ -1,6 +1,6 @@
 # HANDOFF — 現行交接（my-stock-dashboard）
 
-> 只寫現行接手點。啟動入口與讀序：`PROJECT_RULES.md` 第 36 節。未結義務：`docs/BACKLOG.md`。裁示與取代鏈：`docs/DECISIONS.md`（#1199 為原始留言）。仍有效的產品與架構知識：`docs/PROJECT_STATE.md`。本檔不是 QA PASS，不授權 Ready／merge／deploy，不解除任何 Gate。main、規則指紋、PR 狀態一律 LIVE 重查（`gh api`）。
+> 只寫現行接手點。啟動入口與讀序：`PROJECT_RULES.md` 第 36 節；股票 Cloud 應用入口見 `docs/PROJECT_STATE.md`（app_ui2.py）。未結義務：`docs/BACKLOG.md`。裁示與取代鏈：`docs/DECISIONS.md`（#1199 為原始留言）。仍有效的產品與架構知識：`docs/PROJECT_STATE.md`。本檔不是 QA PASS，不授權 Ready／merge／deploy，不解除任何 Gate。main、規則指紋、PR 狀態一律 LIVE 重查（`gh api`）。
 
 ## Resume Checkpoint（`PROJECT_RULES.md` 20.2 的 15 欄；撰寫時間見第 15 欄）
 
@@ -24,7 +24,7 @@
 
 ## 現行階段
 
-階段 2（產品五線）；P0 文件真取代（W-GOV、W-SSOT、W-PROD）已合併，R18 殘餘已全數合併，現行工作見第 4 欄。第五階段（歷史 PR／分支／Actions 清理）延後到正式交付後（客戶 c7459079324）。其後以 #1199 最新 `AI2｜` 指示為準。
+日常調度依 PROJECT_RULES 36.6 五級優先序與動態五線；P0 文件真取代（W-GOV、W-SSOT、W-PROD）已合併，R18 殘餘已全數合併，現行工作見第 4 欄。第五階段（歷史 PR／分支／Actions 清理）延後到正式交付後（客戶 c7459079324）。其後以 #1199 最新 `AI2｜` 指示為準。
 
 現行正式產品目標＝R7（客戶核准 c7479212103；載體 `docs/vnext/NEWUI2_CURRENT_TARGET_R7_2026-12-07.md`）；R7 是目標層，不放行任何原保留 Gate。客戶已核准 R6 UI 視覺方向（c7471280909）與 #1422 主題網址、#1426 四個 session 鍵（c7480537551）；兩者實作皆已合併（#1435、#1438），產品驗收未完成（`R7-THEME-URL-1422`、`R7-RETURN-KEYS-1426`）。
 
@@ -47,7 +47,7 @@
 
 - **Stage F**：B0 維持實際 caller HOLD，不以僅 TWII 代完整母集（GPT c7473634846）；缺口、分母、合法來源沿原解阻。
 - **58 原因碼＋19 標籤與空狀態文案**：對照表 `docs/vnext/R7_REASON_CODE_COPY_MAP_2026-12-07.md`；58＋19 依 R7 §10 及 c7479834491 的產品 Copy 裁定，已核範圍不重問；實作、驗收與未結義務（L15 單位等）見 BACKLOG `R7-S10-COPY`／`R7-S10-VALUED-SEGMENT`，未驗不稱完成。本人核准原件與 GPT 審查分列，不升格候選。
-- **P0 治理修正**：P0 治理原已驗部分保留；現行管理與驗收方法＝#1199 c7506186266，具名未結義務按原 BACKLOG／PR；治理取代讀法（資訊類型→權威位置、真正取代式修正、五級優先序、資料層持續整理）＝客戶 #1199 c7572755395（DEC-243），PROJECT_RULES 落地 PR 合併前以 DEC-243 為準；歷史裁示僅定點追溯，不作開工入口。
+- **P0 治理修正**：P0 治理原已驗部分保留；現行管理與驗收方法＝#1199 c7506186266，具名未結義務按原 BACKLOG／PR；治理取代讀法（資訊類型→權威位置、真正取代式修正、五級優先序、資料層持續整理）以 PROJECT_RULES 對應節為準（出處＝客戶 #1199 c7572755395、DEC-243；舊 UI 停用＝DEC-246）；歷史裁示僅定點追溯，不作開工入口。
 - **R7 §10 待查證項**：`R7-S10-*`、`R7-ALERT-HYSTERESIS-PARAMS`、`R7-DEGRADE-L1L2-POPULATION`、`R6-PAGENAME-INPAGE-OPEN`（owner 依各列，見 `docs/BACKLOG.md`）。
 - **軸級聚合**：`FOURAXIS-AXIS-AGGREGATION-OPEN`。四軸目前無 production producer，四軸值全為未知／資料未取得，不得視為已交付能力（GPT c7482775146）。
 - **`DATACONTRACT-CHIPS-TTL-LABEL`**：WAIT；修法需改 95 個守衛 digest／還原鏈（責任 AI2→GPT）。
