@@ -61,6 +61,9 @@ ACCEPTED_LOSS = {
     "warpath": "慣用語（on the warpath）多為比喻",
     "warfighter": "軍事人員稱謂，非風險事件語義",
     "nonnuclear": "語義相反（非核）",
+    "antinuclear": "政治立場語義（反核），非風險事件",
+    "warhawk": "政治立場語義（鷹派），非風險事件",
+    "warhawks": "同上",
     "bank runner": "曖昧（人名／跑者）",
     "bail inside": "非『bail in』風險語義（偶然鄰接）",
 }
