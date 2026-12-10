@@ -1,6 +1,7 @@
 # OneBrain Evidence Coverage / Digest 正反證契約草案（2026-11-06）
 
 > **CANDIDATE / DESIGN GATE / 未核准 schema 或 runtime 施工**。設計主責 ChatGPT；Claude Code 負責程式可行性、原始 schema 對照、測試與審查。依 DEC-128、DEC-136、#1030 DEC-142 草案及 DEC-143 客戶要求。相關實務證據：#1033 的《SUPERSESSION_AND_DATA_GAP_AUDIT》§G～I。這不是把來自基金專案的公式搬進台股。
+> **證據契約唯一正文（AI2 2026-12-10 指定；定位不等於核可，CANDIDATE／DESIGN GATE 狀態不升級）**：公式與契約語意以本檔為準；R7 §6（L56–58）為範圍與分域之權威、不在此複寫；`shared/decision_digest.py` 之 docstring 為實作註記、不另立契約；`ONEBRAIN_TOPIC_LENS_CONTRACT_V0_2026-12-04.md` 只留指標。
 
 ## 一、責任邊界（不可互換）
 
@@ -69,3 +70,38 @@
 
 - 修正原研究箭頭讓 Global Reviewer 看似可把 AI 輸出再送進 Risk Cap／System Action Authority 的誤讀；正式風控與唯一操作權威必須先由確定性邏輯決定，AI 只讀並解釋。
 - 候選 `data_status` 遵守現行五態；代理、未驗證、適用性與接線能力不得偷換成新狀態。其精確欄位仍需 Existing Registry/Digest mapping、Decision Gate、獨立 QA；本 PR 不授權 production 變更。
+
+## 八、2026-12-10 現況與已定口徑（P1 供稿，C1 落字；只寫現況與已定口徑，不寫新設計；基準 origin/main f3b4084；出處＝R7 §3 L43–48、§6 L56–58、GPT c7574516879 Q5(c)／Q12、AI2 2026-12-10 13:53Z 裁定；行號會漂移，引用前現場重讀）
+
+程式端衍生函式將由 P1 另案 PR（零 caller）落地，屆時回報檔名再補引用；本節不依賴該 PR。
+
+### 8.1 狀態碼現況（四套並存，不新增或替代 `DataStatus` 值，R7 L48）
+
+1. `shared/decision_digest.py`：`DataStatus` 6 值＝ok／stale／missing／proxy／failed／invalid；`MissingReason` 8 值＝no_input／fetch_failed／not_enough_history／not_applicable／contract_drift／no_variation／not_defined／not_wired；`MISS_CODE_TO_REASON` 只對映 station 的 6 個 `MISS_*`（not_defined／not_wired 為 Digest 定義狀態，無 station 來源碼）。
+2. `shared/freshness_policy.py`：`FreshnessStatus` 4 值＝fresh／stale／missing／undetermined。
+3. `shared/decision_digest_coverage.py`：`WITHHELD_*`＝no_stamp／stale／fetch_failed／undetermined。
+4. R7 L45 三分＝未通過／尚無法判定／不適用（另加「全部必要檢查通過才算通過」）。
+
+### 8.2 映射規則（已定口徑；衍生、非新值）
+
+優先序：①明確「不適用」（`missing_reason`＝not_applicable 且 status∈{missing, failed}）；②未通過：status＝invalid／proxy／stale、`missing_reason`＝contract_drift、freshness＝stale；③尚無法判定：其餘缺值原因（no_input／fetch_failed／not_enough_history／no_variation／not_defined／not_wired）、freshness＝missing／undetermined／未提供、型別不符或組合矛盾。僅 (ok, fresh, 無缺值原因) 為「未見異議」，**不等於通過**（單位、範圍、對帳等其他必要檢查未含）。「PIT 未證」「權利未核」目前**無狀態碼**，只能由 sidecar 逐面向 tri-state 承載（#1657 候選）。
+
+### 8.3 版本欄位現況
+
+`rule_version`＝`RuleRef.rule_version`＋`shared/decision_digest_rules.py` 允許名單；Digest `schema_version` 為常數；sidecar `data_version`＝Optional[str]（候選，格式與來源未定）；`digest_identity`＝sha256(`Digest.to_dict()`)（只涵蓋 Digest 內容）。**缺口**：模型版本、輸出版本無欄位（R7 L58 快取依證據／規則／模型與輸出版本）；R7 L56 禁新增 schema／欄位，故現僅記缺口。
+
+### 8.4 四時間定義（R7 L44）
+
+資料日（as_of）＝`Provenance.as_of`（資料歸屬日，台北業務日）；取得＝`Provenance.fetched_at`（tz-aware）；評估＝`DecisionDigest.generated_at`（UTC，Digest 層一個）；**發布日無欄位**；as_of 為觀測日或歸屬日未區分。缺＝NV，不補、不以讀取或產生時間代入（Q7）。順序檢查現況：`Provenance` 只檢 as_of ≤ fetched_at 台北日。
+
+### 8.5 有效期限（已定口徑；AI2 13:53Z 親核 R7 L45／Q5(c)）
+
+有效期限＝下一應有正式發布時點之前（來源日曆）；逐來源依正式發布／交易日曆及既有已核門檻，不自造 lag；TTL、距今、發布→取得延遲分列、不作判準；無已核日曆或門檻＝「尚無法判定」。現況：日頻有已核門檻（客戶 Q-z37=A：落後 > 3 個交易日＝已過期，`shared/freshness_policy.py` `DAILY_MAX_LAG_TRADING_DAYS`）；月頻 lag 來源 `MACRO_PUBLICATION_LAG_DAYS` 是否為正式日曆＝R7_S10 Q6 未核，視同未核→尚無法判定。digest 家族（`shared/decision_digest*`、continuation）0 個有效期欄位。
+
+### 8.6 失效連動現況
+
+Digest 內容變更→`digest_identity` 變→continuation 追溯與 sidecar 綁定（`verify_binding`）為 False（內容驅動失效已有）；**時間驅動失效無**（無時鐘輸入，到期不使 sidecar 或追溯失效）。
+
+### 8.7 其他現況
+
+R／O／E：sidecar scope（R／O／E／UNCLASSIFIED，預設 UNCLASSIFIED；#1657 已合併〔main 6fa98b4d〕，契約仍為候選）；母集表與 evidence_id 命名＝G-5（#1663）候選。反證：sidecar `counter_evidence` 可表達，producer 僅 risk_cap。已讀／未讀：sidecar `read_state`＋`unread_reason`，`is_fully_evaluated` fail-closed。

@@ -11,8 +11,8 @@
 | 3 | current PR | 現行施工及責任人依 AI2 最新有效工作池、BACKLOG 與 LIVE PR；具名 HOLD 見本檔下節；觸控依本次定案；R7 最終驗收依原證據。 |
 | 4 | current task / batch | 現行工作按 AI2 工作池；施工 PR 以 LIVE 為準（重查：`gh api "repos/linchen-20200325/my-stock-dashboard/pulls?state=open&per_page=100" --jq '.[]|"\(.number) \(.title)"'`）；有具名 Gate 的 HOLD 見下節。`UI_VISUAL_FIDELITY_GATE`（C1）與 vnext 現行義務層掃描（A1）仍按原 Gate 並行驗收（位置：`PROJECT_RULES.md`、`docs/DECISIONS.md`；重跑 `git grep -l UI_VISUAL_FIDELITY_GATE`）；非承重者不延後產品工作。產品工作依 #1199 AI2 最新工作池續行 |
 | 5 | completed in this batch | 已合併以 main／LIVE 為準（`gh api` 重查） |
-| 6 | exact current stopping point | 施工 PR 以 LIVE 為準（重查指令見第 4 欄）；#1199 舊留言瘦身狀態見 BACKLOG `ISSUE1199-SLIM`、公開資料權利稽核待裁見 `I1144-LIC-THREE-QUESTIONS`；XV-M3：S1–S4e、S4g 已合併，S4f #1573 關閉不重開，S5／S4h 暫不合併；R7-S10-COPY 未結義務見 BACKLOG 該列完整未結項（不簡化為單一項）；待證據或裁示項見 BACKLOG：`DH-357-DIV-FIELD`（BACKLOG）修法待欄位證據＋原金融 Gate、全 NaN 是否另立碼待 GPT、`DH-LI-OI-FALLBACK-A` 仍 B（A 待本人 Gate） |
-| 7 | next single action | LIVE 核裁示→收口在途 PR→依原池補位；DH-INST-FILL0 剩餘依原列與金融 Gate，不重做已合併旗標 |
+| 6 | exact current stopping point | 施工 PR 以 LIVE 為準（重查指令見第 4 欄）；#1199 留言／本文整頓見 BACKLOG `GOV-ONESHOT-CONSOLIDATION`（舊瘦身列 `ISSUE1199-SLIM`）、公開資料權利稽核待裁見 `I1144-LIC-THREE-QUESTIONS`；XV-M3：S1–S4e、S4g 已合併，S4f #1573 關閉不重開，S5／S4h 暫不合併；R7-S10-COPY 未結義務見 BACKLOG 該列完整未結項（不簡化為單一項）；待證據或裁示項見 BACKLOG：`DH-357-DIV-FIELD`（BACKLOG）修法待欄位證據＋原金融 Gate、全 NaN 是否另立碼待 GPT、`DH-LI-OI-FALLBACK-A` 仍 B（A 待本人 Gate） |
+| 7 | next single action | 依本人 c7588144851（DEC-247）一次性整頓：LIVE 核裁示→收口在途 PR→依原池補位；C1 整併批（R3 留言封存、BACKLOG 單一權威、#1199 本文精簡）合併後由 AI2 貼入並讀回，GPT 最終獨立驗收；WAIT 即補位、不全員等待；DH-INST-FILL0 剩餘依原列與金融 Gate，不重做已合併旗標 |
 | 8 | tests / CI 已完成 | 以各 PR 的 LIVE CI 為準；本檔不記本機測試數字 |
 | 9 | tests / CI 尚未完成 | 非作者驗收（O1／D1，守衛類加 G1）；GPT 讀 main 全文驗收（未取得前不宣告文件整理完成） |
 | 10 | unresolved true Stop Gates | 見「HOLD 與具名 Gate」 |
