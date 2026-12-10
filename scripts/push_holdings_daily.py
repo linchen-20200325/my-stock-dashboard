@@ -58,7 +58,7 @@ def _build_entries(hold_raw: list[dict], wl_raw: list[str]) -> list[dict]:
     """持股 raw + 觀察清單 raw → 戰情引擎期望的 entries（純函式,離線可測）。
 
     - 持股（held=True,帶 lots/avg_price）優先;觀察清單（held=False,無價格）補上未持有者。
-    - 以 ticker 去重（大寫比對）:持股 > 觀察清單（已持有的不重複列為觀察）。
+    - 觀察清單以正規化代號去重:持股 > 觀察清單（已持有的不重複列為觀察）;持股同檔重複列**不丟**（Q11）。
     - asset_kind 用 `classify_asset_kind`（代號規則,與「在哪個清單」脫鉤）決定 stock/etf 分流;
       asset_class 僅供 80/20 顯示（個股→衛星、ETF→核心,對齊郭俊宏核心配息/衛星成長近似）。
     """
@@ -66,7 +66,7 @@ def _build_entries(hold_raw: list[dict], wl_raw: list[str]) -> list[dict]:
 
     entries: list[dict] = []
     seen: set[str] = set()
-    _drop_hold: list[str] = []
+    _dup_hold: list[str] = []
     _drop_wl: list[str] = []
 
     def _kind_class(tk: str):
@@ -79,9 +79,10 @@ def _build_entries(hold_raw: list[dict], wl_raw: list[str]) -> list[dict]:
         if not tk:
             continue
         key = T.normalize_ticker(tk)   # 2330 與 2330.TW 同一檔（後綴 SSOT,跨兩 sheet 通道亦然）
+        # Q11：持股 vs 持股同檔**不丟列**（修前整列丟棄＝靜默丟資料）；全部送進 L3，由 `build_station_rows`
+        # 偵測身分衝突並降級（受影響總額不算）。觀察清單 vs 持股的去重不變（觀察清單無價格，非資料損失）。
         if key in seen:
-            _drop_hold.append(tk)
-            continue
+            _dup_hold.append(tk)
         seen.add(key)
         _ak, _ac = _kind_class(tk)
         entries.append({"ticker": tk, "name": "", "asset_kind": _ak, "asset_class": _ac,
@@ -100,8 +101,8 @@ def _build_entries(hold_raw: list[dict], wl_raw: list[str]) -> list[dict]:
         entries.append({"ticker": tk, "name": "", "asset_kind": _ak, "asset_class": _ac,
                         "held": False, "lots": None, "avg_price": None})
 
-    if _drop_hold:
-        print(f"[push_holdings] 持股跨來源去重:略過重複 {len(_drop_hold)} 筆 → {'、'.join(_drop_hold)}")
+    if _dup_hold:
+        print(f"[push_holdings] 持股同檔重複列:{len(_dup_hold)} 筆保留不丟（交 L3 標資料異常）→ {'、'.join(_dup_hold)}")
     if _drop_wl:
         print(f"[push_holdings] 觀察清單與持股重複:略過 {len(_drop_wl)} 筆 → {'、'.join(_drop_wl)}")
 
