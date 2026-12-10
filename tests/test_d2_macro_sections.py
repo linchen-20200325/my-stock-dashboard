@@ -106,12 +106,12 @@ class TestM1bM2ProxyDetection:
         # 央行兩層、FRED、IMF 全敗 → 落代理。
         import src.data.proxy.proxy_helper as _px   # 不可 patch package（PEP 562 轉發地雷）
         monkeypatch.setattr(
-            'src.data.macro.fetch_cbc_m1b_m2',
+            'src.data.macro.tw_macro.fetch_cbc_m1b_m2',
             lambda **_k: {'m1b_yoy': None, 'm2_yoy': None, 'gap': None,
                           'tier_used': None, 'is_proxy_tier': False},
         )
         monkeypatch.setattr(_px, 'fetch_url', lambda *a, **k: None)
-        monkeypatch.setattr('src.data.macro.fetch_twii_m1b_m2_proxy', lambda: (2.1, 1.4))
+        monkeypatch.setattr('src.data.macro.tw_macro.fetch_twii_m1b_m2_proxy', lambda: (2.1, 1.4))
         r = _unwrap(ms.fetch_m1b_m2_block, '')
         assert r is not None
         assert is_m1b_m2_proxy(r) is True, (
@@ -123,7 +123,7 @@ class TestM1bM2ProxyDetection:
         import src.data.macro.macro_snapshot as ms
         from shared.macro_provenance import is_m1b_m2_proxy
         monkeypatch.setattr(
-            'src.data.macro.fetch_cbc_m1b_m2',
+            'src.data.macro.tw_macro.fetch_cbc_m1b_m2',
             lambda **_k: {'m1b_yoy': 1.2, 'm2_yoy': 13.83, 'gap': -12.63,
                      'tier_used': 1, 'is_proxy_tier': False},
         )

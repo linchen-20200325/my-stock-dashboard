@@ -210,7 +210,7 @@ def _nav(net, monkeypatch, yfm, ticker="0050.TW", days=10, n=2):
     monkeypatch.setitem(sys.modules, "yfinance", yfm)
     monkeypatch.setattr(EF.st, "secrets", {}, raising=False)      # 無 secrets.toml 的測試環境
     monkeypatch.setattr("src.data.etf.etf_fetch.FINMIND_API_URL", "https://api.finmindtrade.com/api/v4/data")
-    with patch("src.data.proxy.fetch_url", net):
+    with patch("src.data.proxy.proxy_helper.fetch_url", net):
         return [EF.fetch_etf_nav_history(ticker, days=days) for _ in range(n)]
 
 
