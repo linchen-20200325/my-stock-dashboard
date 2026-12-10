@@ -74,7 +74,9 @@ def test_only_success_collapses_five_states(on, st, which):
     assert ("<details" in h) == (st == S.SUCCESS)
 
 
-def test_summary_has_css_and_not_color_only():
+def test_summary_css_inline_only_when_collapsed_and_global_css_untouched(on):
     from src.ui2.shell import css
-    src = css.__dict__.get("CSS") or "".join(v for v in vars(css).values() if isinstance(v, str))
-    assert ".ui2-diag__tech>summary{" in src and ".ui2-diag__tech>summary:focus-visible{" in src
+    assert ".ui2-diag__tech" not in css.CSS            # 旗標關：全域 CSS 不含（golden 不動）
+    assert "summary:focus-visible" in D.DIAG_TECH_CSS
+    assert D.DIAG_TECH_CSS in V._block_html(_rep(S.SUCCESS, S.SUCCESS))
+    assert D.DIAG_TECH_CSS not in V._block_html(_rep(S.FAILED, S.SUCCESS))

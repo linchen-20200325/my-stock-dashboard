@@ -87,7 +87,7 @@ def _block_html(rep: D.DiagReport, *, preview_unavailable: bool = False) -> str:
     if DIAG_TIERING_DRAFT and _nas_collapsible(rep):
         # 外部三源／資料發布狀態維持首屏；NAS 兩列（無使用者行動的內部基礎設施）置後並預設收合。純 HTML details：
         # 不新增 widget、不引入 rerun 狀態，st.empty 佔位的「同一次 rerun 回填」不受影響。
-        return (head + external + f'<details class="ui2-diag__tech"><summary>{escape(D.TEXT_DIAG_TECH_SUMMARY_DRAFT)}</summary>'
+        return (head + external + f'<style>{D.DIAG_TECH_CSS}</style><details class="ui2-diag__tech"><summary>{escape(D.TEXT_DIAG_TECH_SUMMARY_DRAFT)}</summary>'
                 + nas + '</details></div>')
     return head + nas + external + '</div>'
 

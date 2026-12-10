@@ -77,3 +77,9 @@ TEXT_DIAG_ARIA = "連線診斷"
 TEXT_DIAG_TECH_SUMMARY_DRAFT = "內部連線（NAS）"
 #: DEC-146 局部文案更正（客戶授權的最小更正）：本區只檢查連線。
 TEXT_DIAG_HEALTH_NOT_OPEN = "完整資料健康度尚未開放；本區僅檢查連線，不代表資料已更新"
+
+#: Q29(b) 診斷分級草稿專用（旗標關時完全不輸出，全域 CSS／golden 逐位元組不變）；僅在收合分支內聯。
+DIAG_TECH_CSS = (
+    ".ui2-diag__tech>summary{cursor:pointer;font-size:.8rem;opacity:.85;padding:8px 0;min-height:44px;display:flex;align-items:center}"
+    ".ui2-diag__tech>summary:focus-visible{outline:2px solid currentColor;outline-offset:2px}"
+)
