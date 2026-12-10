@@ -24,7 +24,7 @@ _ITEMS = S.EvalBlock(S.EVALUATED_ITEMS, ("L1", "L2"))
 
 def _full_note(eid="ev1", **kw):
     base = dict(evidence_id=eid, scope=S.SCOPE_REQUIRED, data_version="v1",
-                counter_evidence=_NONE, limitations=_ITEMS, rights=_NONE)
+                counter_evidence=_NONE, limitations=_ITEMS, rights=_NONE, read_state=S.READ_STATE_READ)
     base.update(kw)
     return S.EvidenceNote(**base)
 
@@ -93,6 +93,10 @@ def test_invalid_blocks_rejected_on_each_facet(blk, facet):
     {"scope": "MAYBE"}, {"scope": None},
     {"data_version": ""}, {"data_version": "  "}, {"data_version": 1},
     {"unread_reason": ""}, {"unread_reason": 0},
+    {"read_state": "MAYBE"}, {"read_state": None},
+    {"read_state": S.READ_STATE_UNREAD},                                   # UNREAD 無原因
+    {"read_state": S.READ_STATE_READ, "unread_reason": "not_read"},        # READ 卻帶原因
+    {"read_state": S.NOT_EVALUATED, "unread_reason": "not_read"},          # 未知卻帶原因
 ])
 def test_invalid_note_fields_rejected(kw):
     with pytest.raises(ValueError):
@@ -135,7 +139,8 @@ def test_is_fully_evaluated_true_only_when_everything_evaluated():
 
 
 @pytest.mark.parametrize("kw", [
-    {"scope": S.SCOPE_UNCLASSIFIED}, {"data_version": None}, {"unread_reason": "not_read"},
+    {"scope": S.SCOPE_UNCLASSIFIED}, {"data_version": None},
+    {"read_state": S.READ_STATE_UNREAD, "unread_reason": "not_read"}, {"read_state": S.NOT_EVALUATED},
     {"counter_evidence": S.EvalBlock()}, {"limitations": S.EvalBlock()}, {"rights": S.EvalBlock()},
 ])
 def test_is_fully_evaluated_false_on_any_gap(kw):
@@ -164,7 +169,7 @@ def test_sidecar_identity_deterministic_and_content_sensitive():
 def test_sidecar_carries_no_text_fact_judgement_or_confidence():
     names = {f.name for c in (S.EvalBlock, S.EvidenceNote, S.EvidenceSidecar) for f in dataclasses.fields(c)}
     assert names == {"state", "items", "evidence_id", "scope", "data_version", "counter_evidence", "limitations",
-                     "rights", "unread_reason", "digest_id", "notes", "schema_version"}
+                     "rights", "read_state", "unread_reason", "digest_id", "notes", "schema_version"}
     assert not any(w in n for n in names for w in ("text", "score", "confidence", "safe", "neutral", "fact", "grade"))
 
 
@@ -214,3 +219,26 @@ def test_no_production_caller():
                 if nm in names:
                     hits.append((rel, getattr(n, "lineno", 0)))
     assert not hits, hits
+
+
+# ── D1 SF-1：漏填讀取狀態不得被讀成「已讀」 ─────────────────────────
+def test_forgetting_read_state_is_never_complete():
+    n = S.EvidenceNote(evidence_id="x", scope=S.SCOPE_REQUIRED, data_version="v1",
+                       counter_evidence=_NONE, limitations=_NONE, rights=_NONE)      # 其餘皆齊，只漏 read_state
+    assert n.read_state == S.NOT_EVALUATED
+    assert S.is_fully_evaluated(S.build_sidecar(_D1, [n])) is False
+    assert S.is_fully_evaluated(S.build_sidecar(_D1, [dataclasses.replace(n, read_state=S.READ_STATE_READ)])) is True
+
+
+def test_notes_none_raises_valueerror_consistently():
+    for bad in (None, 5):
+        with pytest.raises(ValueError):
+            S.build_sidecar(_D1, bad)
+
+
+def test_continuation_import_is_limited_to_digest_identity():
+    """側車對 continuation 只准用 digest_identity（D1 NIT）：多 import 任何別的名稱即紅。"""
+    tree = ast.parse((REPO / _MOD).read_text(encoding="utf-8"))
+    used = {a.name for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)
+            and n.module == "src.services.decision_digest_continuation" for a in n.names}
+    assert used == {"digest_identity"}, used

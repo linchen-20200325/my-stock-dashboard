@@ -15,8 +15,9 @@ Digest／台帳，同一身份／版本／完整性／失效聯動」；AI2 切�
 2. `EVALUATED_ITEMS` 必須有 ≥1 個不重複的非空代碼字串；另兩態必須 items 為空（互斥，否則違規）。
 3. **R/O/E 只是列舉值，本檔不附任何母集表**（母集成員屬 G-5，由 B1／P1／C1／AI2 另定）；預設 `UNCLASSIFIED`
    （＝未分類，不是 Optional）。
-4. `data_version=None`＝**版本未知（缺口，使 `is_fully_evaluated` 為 False）**；`unread_reason=None`＝**已讀（無未讀原因）**，
-   有值才表示「未讀」及其原因；兩者空字串皆不合法（不得用 "" 冒充有值）。
+4. `data_version=None`＝**版本未知（缺口，使 `is_fully_evaluated` 為 False）**；「是否已讀」是**顯式狀態**
+   `read_state`：預設 `NOT_EVALUATED`（＝未知，漏填即不完整），`READ`（已讀，須明示）、`UNREAD`（未讀，
+   須附非空 `unread_reason`）；`unread_reason` 僅 `UNREAD` 時可有值。空字串皆不合法（不得用 "" 冒充有值）。
 5. **完整性判定 `is_fully_evaluated` fail-closed**：任一筆有 NOT_EVALUATED、UNCLASSIFIED、未讀原因、
    缺資料版本（含 EXCLUDED 項：其 data_version 語意待接線批定義、凍結前送 GPT，現況一律要求有版本），或側車本身不合法 → False。它只回答「有沒有未評估／未讀的東西」，**不是**信心、也**不是**「可以放心」。
 6. 不得含 confidence／score／safe／neutral 語意或欄位。
@@ -39,6 +40,11 @@ NOT_EVALUATED: str = "NOT_EVALUATED"
 EVALUATED_NONE: str = "EVALUATED_NONE"
 EVALUATED_ITEMS: str = "EVALUATED_ITEMS"
 EVAL_STATES: tuple = (NOT_EVALUATED, EVALUATED_NONE, EVALUATED_ITEMS)
+
+# ── 讀取狀態（顯式；預設＝未知，不是「已讀」）──────────────────────────
+READ_STATE_READ: str = "READ"
+READ_STATE_UNREAD: str = "UNREAD"
+READ_STATES: tuple = (NOT_EVALUATED, READ_STATE_READ, READ_STATE_UNREAD)
 
 # ── Required／Optional／Excluded 標記（只有列舉值，無母集表）────────────────
 SCOPE_REQUIRED: str = "REQUIRED"
@@ -64,7 +70,8 @@ class EvidenceNote:
     counter_evidence: EvalBlock = field(default_factory=EvalBlock)
     limitations: EvalBlock = field(default_factory=EvalBlock)
     rights: EvalBlock = field(default_factory=EvalBlock)
-    unread_reason: str | None = None
+    read_state: str = NOT_EVALUATED          # NOT_EVALUATED（預設，未知）／READ（已讀，須明示）／UNREAD
+    unread_reason: str | None = None         # 僅 UNREAD 時必填（非空）；其餘必為 None
 
 
 @dataclass(frozen=True)
@@ -128,6 +135,12 @@ def validate_sidecar(s: Any) -> tuple:
             out.append(f"{p}.scope: 不在 {SCOPES}：{n.scope!r}")
         _opt_str(f"{p}.data_version", n.data_version, out)
         _opt_str(f"{p}.unread_reason", n.unread_reason, out)
+        if n.read_state not in READ_STATES:
+            out.append(f"{p}.read_state: 不在 {READ_STATES}：{n.read_state!r}")
+        elif n.read_state == READ_STATE_UNREAD and n.unread_reason is None:
+            out.append(f"{p}: UNREAD 須附 unread_reason")
+        elif n.read_state != READ_STATE_UNREAD and n.unread_reason is not None:
+            out.append(f"{p}: 狀態 {n.read_state} 不得帶 unread_reason")
         _check_block(f"{p}.counter_evidence", n.counter_evidence, out)
         _check_block(f"{p}.limitations", n.limitations, out)
         _check_block(f"{p}.rights", n.rights, out)
@@ -143,7 +156,11 @@ def assert_sidecar_valid(s: Any) -> None:
 def build_sidecar(digest: DecisionDigest, notes: Any) -> EvidenceSidecar:
     """以 Digest 身份綁定一組證據限制揭露。Digest 不合法 → 拋錯（沿 `digest_identity`，不替壞資料簽名）；
     notes 不合法 → ValueError。"""
-    s = EvidenceSidecar(digest_id=digest_identity(digest), notes=tuple(notes))
+    try:
+        _notes = tuple(notes)
+    except TypeError as e:
+        raise ValueError(f"notes 須為可迭代的 EvidenceNote 序列，實得 {type(notes).__name__}") from e
+    s = EvidenceSidecar(digest_id=digest_identity(digest), notes=_notes)
     assert_sidecar_valid(s)
     return s
 
@@ -164,12 +181,14 @@ def sidecar_identity(sidecar: EvidenceSidecar) -> str:
 
 
 def is_fully_evaluated(sidecar: Any) -> bool:
-    """fail-closed 完整性：無任何未評估／未分類／未讀／缺版本項，且至少一筆、側車合法。
-    ⚠️ 不是信心、不是「可以放心」；空 notes → False（沒有任何證據可言完整）。"""
+    """fail-closed 完整性：無任何未評估／未分類／未讀（含讀取狀態未知）／缺版本項，且至少一筆、側車合法。
+    ⚠️ 不是信心、不是「可以放心」；空 notes → False（沒有任何證據可言完整）。
+    ⚠️ **本函式不含 Digest 綁定**：呼叫端須另以 `verify_binding(sidecar, digest)` 確認側車仍屬此 Digest；
+    `evidence_id` 是否對得上 Digest／證據母集屬 G-5（本檔不核）；`notes` 的**順序**屬身分指紋的一部分。"""
     if validate_sidecar(sidecar) or not sidecar.notes:
         return False
     for n in sidecar.notes:
-        if (n.scope == SCOPE_UNCLASSIFIED or n.data_version is None or n.unread_reason is not None
+        if (n.scope == SCOPE_UNCLASSIFIED or n.data_version is None or n.read_state != READ_STATE_READ
                 or NOT_EVALUATED in (n.counter_evidence.state, n.limitations.state, n.rights.state)):
             return False
     return True
@@ -178,6 +197,7 @@ def is_fully_evaluated(sidecar: Any) -> bool:
 __all__ = [
     "SIDECAR_SCHEMA_VERSION", "NOT_EVALUATED", "EVALUATED_NONE", "EVALUATED_ITEMS", "EVAL_STATES",
     "SCOPE_REQUIRED", "SCOPE_OPTIONAL", "SCOPE_EXCLUDED", "SCOPE_UNCLASSIFIED", "SCOPES",
+    "READ_STATE_READ", "READ_STATE_UNREAD", "READ_STATES",
     "EvalBlock", "EvidenceNote", "EvidenceSidecar", "validate_sidecar", "assert_sidecar_valid",
     "build_sidecar", "verify_binding", "sidecar_identity", "is_fully_evaluated",
 ]
