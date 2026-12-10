@@ -29,6 +29,8 @@ _READ_ENTRIES = (
     'list_user_sheets', 'list_user_folders', 'is_configured', 'login_expired',
     # 👤 我的 P1（DEC-083，有意識的新增，⛔ 不是漏列）：fail-loud 標題讀取＋ session 綁定快照（純讀）。
     'read_sheet_title', 'session_binding_snapshot',
+    # AB-4r（AB4R-SHEET-SAFETY-ENTRIES，有意識的新增，⛔ 不是漏列）：指定分頁原字串讀取（純讀，零寫入）。
+    'read_worksheet_values',
 )
 #: 只為寫入而存在的 helper（讀取路徑不得傳遞呼叫到它們）。
 _WRITE_HELPERS = {
@@ -67,18 +69,50 @@ def _closure(funcs, entry):
     return seen
 
 
+def _read_path_violations(funcs, entry):
+    """讀取入口 `entry` 的傳遞呼叫閉包裡：①碰到的寫入 helper ②出現的 gspread 寫入方法呼叫。回 (helpers, hits)。"""
+    reach = _closure(funcs, entry)
+    helpers = sorted(reach & _WRITE_HELPERS)
+    hits = sorted({(f, n.func.attr) for f in reach for n in ast.walk(funcs[f])
+                   if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
+                   and n.func.attr in WRITE_METHODS})
+    return helpers, hits
+
+
 @pytest.mark.parametrize('entry', _READ_ENTRIES)
 def test_l1_read_paths_have_no_write_calls(entry):
     funcs = _module_functions(ast.parse(_GSP_SRC.read_text(encoding='utf-8')))
     assert entry in funcs, f'讀取入口 {entry} 不見了 —— 守衛清單要更新'
-    reach = _closure(funcs, entry)
-    _bad_helpers = sorted(reach & _WRITE_HELPERS)
+    _bad_helpers, _hits = _read_path_violations(funcs, entry)
     assert not _bad_helpers, f'{entry} 會傳遞呼叫寫入 helper：{_bad_helpers}'
-    _hits = sorted({(f, n.func.attr) for f in reach for n in ast.walk(funcs[f])
-                    if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
-                    and n.func.attr in WRITE_METHODS})
     # list_user_* 走 Drive HTTP 'get'(http_client.request('get', …)),不是 gspread 寫入方法。
     assert not _hits, f'{entry} 的讀取路徑出現 gspread 寫入方法呼叫：{_hits}'
+
+
+#: 必須在清單內的讀取入口（AB4R-SHEET-SAFETY-ENTRIES）：從 `_READ_ENTRIES` 拿掉任何一個 ⇒ 這支轉紅（否則拿掉＝守衛靜默失效）。
+_REQUIRED_READ_ENTRIES = ('read_worksheet_values',)
+
+
+def test_required_read_entries_are_listed_in_the_guard():
+    assert set(_REQUIRED_READ_ENTRIES) <= set(_READ_ENTRIES), \
+        f'讀取入口被從守衛清單拿掉：{sorted(set(_REQUIRED_READ_ENTRIES) - set(_READ_ENTRIES))}'
+
+
+@pytest.mark.parametrize('inject', [
+    'ws.update([[1]])',                                   # gspread 寫入方法（直接在讀取路徑上）
+    '_write_whole_sheet(None, None, None)',               # 寫入 helper
+])
+def test_read_worksheet_values_guard_bites_when_a_write_is_injected_into_its_read_path(inject):
+    """負控：在 `read_worksheet_values` 的傳遞呼叫路徑（`_worksheet_values`）裡塞一個寫入 ⇒ 同一判準必須抓到。"""
+    src = _GSP_SRC.read_text(encoding='utf-8')
+    anchor = "    return _ws(sheet_id=sheet_id, worksheet_name=worksheet_name).get_all_values()\n"
+    assert src.count(anchor) == 1, '突變點不在了（原始碼變了，請更新本負控）'
+    mutated = src.replace(anchor, f"    {inject}\n" + anchor)
+    funcs = _module_functions(ast.parse(mutated))
+    helpers, hits = _read_path_violations(funcs, 'read_worksheet_values')
+    assert helpers or hits, f'注入 {inject!r} 後守衛沒有抓到＝判準空轉'
+    clean_h, clean_hits = _read_path_violations(_module_functions(ast.parse(src)), 'read_worksheet_values')
+    assert not clean_h and not clean_hits                # 對照：原版乾淨
 
 
 def test_write_helpers_still_exist_so_the_guard_is_not_vacuous():
