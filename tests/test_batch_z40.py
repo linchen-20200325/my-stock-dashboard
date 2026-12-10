@@ -217,6 +217,9 @@ def z40_revert_for(file_path, code: str) -> str:
     批 Z41（客戶 Q-z27＝A）改了 `_DLIF`（TPEx 改接官方新網站）⇒ 先換回 Z41 之前（＝本批修後）寫法，
     再套本批還原（同 Z33 串 Z34 慣例；⛔ 不動 `Z40_REVERT_PAIRS` 本身）。
     """
+    # 📌 資料契約整頓批 C（有意識的接鏈）：法人 pivot buy/sell 缺值遮罩最新一批，先換回；⛔ 不動本表與基底 sha。
+    from tests.test_inst_buysell_imputed_revert_chain import inst_buysell_revert_for
+    code = inst_buysell_revert_for(file_path, code)
     p = pathlib.Path(file_path)
     rel = (p.resolve().relative_to(_ROOT) if p.is_absolute() else p).as_posix()
     # export_stock_db 台北今日基準（2026-12-10，有意識的接鏈，⛔ 不是漏改）：`_EXP` 新增 `_taipei_today()` 並注入新鮮度基準日 ⇒ 最新的那一批先換回（只套一次；⛔ 不動本表）。

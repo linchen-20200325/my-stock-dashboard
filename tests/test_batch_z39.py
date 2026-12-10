@@ -149,6 +149,9 @@ def z41_pre_module(rel: str):
 
 
 def z39_revert(rel: str, code: str) -> str:
+    # 📌 資料契約整頓批 C（有意識的接鏈）：法人 pivot buy/sell 缺值遮罩最新一批，先換回；⛔ 不動本表與基底 sha。
+    from tests.test_inst_buysell_imputed_revert_chain import inst_buysell_revert_for
+    code = inst_buysell_revert_for(rel, code)
     for new, old in _z40_pairs(rel) + Z39_REVERT_PAIRS[rel]:
         assert code.count(new) == 1, f"{rel} 替換點不唯一或已不存在：{new!r}"
         code = code.replace(new, old)
