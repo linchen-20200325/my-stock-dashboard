@@ -744,6 +744,8 @@ def _fetch_5_years_cash_flow_body(stock_code: str, token: str = "") -> dict:
         return {
             "status":     "ok",
             "ratio":      ratio,
+            # 本人 2026-12-10 裁示 B 嚴格 > 100：判定須用未捨入原值（顯示值 `ratio` 已四捨五入至 0.1，不得據以判 Pass/Fail）。schema-additive。
+            "ratio_raw":  ocf_5y / denom_5y * 100,
             "label":      f"{ratio:.1f}%（{len(years_avail)}年實際）",
             "years":      len(years_avail),
             "ocf_5y":     round(ocf_5y),

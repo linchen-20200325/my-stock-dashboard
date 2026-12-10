@@ -618,7 +618,11 @@ def _no_ai_survival(fd: dict) -> dict:
     if _b5_status == "ok" and _b5.get("ratio") is not None:
         b_val     = _b5["ratio"]
         b_display = _b5["label"]                          # e.g. "127.3%（5年實際）"
-        b_st      = "Pass" if b_val >= FH_CASHFLOW_ADEQUACY_MIN_PCT else "Fail"
+        # 本人 2026-12-10 裁示（#1199 c7588905546）：B 必須嚴格大於 100；判定用未捨入原值（ratio_raw；缺／非有限數才退回顯示值 ratio）。
+        _b_cmp = _b5.get("ratio_raw")
+        if isinstance(_b_cmp, bool) or not isinstance(_b_cmp, (int, float)) or _b_cmp != _b_cmp or _b_cmp in (float("inf"), float("-inf")):
+            _b_cmp = b_val
+        b_st      = "Pass" if _b_cmp > FH_CASHFLOW_ADEQUACY_MIN_PCT else "Fail"
     elif _b5_status == "insufficient_data":
         b_val, b_display, b_st = None, f"N/A（{_b5.get('label','上市未滿5年')}）", "Fail"
     elif _b5_status == "error":
@@ -639,9 +643,10 @@ def _no_ai_survival(fd: dict) -> dict:
         if _b_denom <= 0:
             b_val, b_display, b_st = None, "N/A", "N/A"
         else:
-            b_val = round(ocf / _b_denom * 100, 1)
+            _b_raw = ocf / _b_denom * 100
+            b_val = round(_b_raw, 1)
             b_display = f"{b_val:.1f}%(1Q估)"
-            b_st = "Pass" if b_val >= FH_CASHFLOW_ADEQUACY_MIN_PCT else "Fail"
+            b_st = "Pass" if _b_raw > FH_CASHFLOW_ADEQUACY_MIN_PCT else "Fail"   # 同上（1Q 估算路徑；用未捨入原值判定）
     # S1：固定資產查無（≠真 0）→ 分母只剩長投而低估 → 該項「未評估」（沿用既有 `NA_NO_PPE` 字面）。
     c_val = (round((ocf - div) / (ppe + lt) * 100, 1)
              if ((ppe + lt) > 0 and not _cf_gap and not _basis_gap and _ppe_state != FIELD_ABSENT) else None)

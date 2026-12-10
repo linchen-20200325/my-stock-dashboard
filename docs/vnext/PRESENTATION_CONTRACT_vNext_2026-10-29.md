@@ -431,7 +431,7 @@ R9（DEC-110）：
 | Q5 | sparkline | ≤ 64px，無軸無圖例 | 既有 inline SVG gauge 先例（`app_render.py`） |
 | Q6 | 主卡卡面可見字數 | ≤ 60 字（客戶原句另計、不截） | mockup tile 29–55 字 |
 | Q7 | 主值字數 | ≤ 12 字（超過改 chip） | 既有 `page_hold.V2_FACE_TOKEN_MAX=12` |
-| Q8 | 1 句字數 | ≤ 32 字（客戶原句豁免、不截不改） | `CHART_A_SAY` 31 字 |
+| Q8 | 1 句字數 | ≤ 32 字（客戶原句豁免、不截不改；僅原外露層適用，不適用完整 OneBrain 內容／證據；R7 §6 L56「五項／每項 1–2 句」（repo 內 R7 文件無此句，來源 NV）為呈現候選、非硬上限；`MAX_ACTIONS` 不限證據（行動於 Digest 形成前截斷，被截者以側車 coverage 揭露）；GPT c7581270667 S4） | `CHART_A_SAY` 31 字 |
 | Q9 | chip 文字 | ≤ 12 字／顆（逐字客戶句豁免） | — |
 | Q10 | 第一屏可見字數（主欄） | desktop ≤ 420、mobile ≤ 380 | mockup 約 400／370；現況市場 592 |
 | Q11 | 頁級主要判讀句頂端 | 相對頁面 H2：desktop ≤ +200px、mobile ≤ +260px，且在第一屏內 | 現況市場 +998 |
