@@ -63,15 +63,18 @@ def test_tool_has_no_pass_threshold_and_writes_nothing():
     assert not any(isinstance(n, ast.Assert) for n in ast.walk(tree))
 
 
+@pytest.mark.ui2_browser
 def test_full_path_negative_control_in_real_browser():
-    """整條路徑負控（真瀏覽器）：容器層可見重複一句 → +1；隱藏重複句 → 不計。fast lane 無 Playwright／Chromium 時 skip。"""
-    pytest.importorskip("playwright.sync_api")
+    """整條路徑負控（真瀏覽器）：容器層可見重複一句 → +1；隱藏重複句 → 不計。
+    ui2_browser 標記：一般 pytest 不跑；CI `ui2-browser` lane（UI2_BROWSER_LANE=required）缺瀏覽器＝紅，不得 skip＝PASS。"""
     import sys
+    from tests.ui2_browser import require_browser
 
+    require_browser()          # 缺 playwright：required lane → fail；本機 → skip（唯一許可處）
     try:
         out = D.selftest(sys.executable)
     except RuntimeError as e:
         if "整條路徑負控失敗" in str(e) or "找不到內容容器" in str(e):
             raise
-        pytest.skip(f"無可用瀏覽器環境：{e}")
+        require_browser(f"無可用瀏覽器環境：{e}")
     assert out["after_visible_dup"] == out["base"] + 1 and out["after_hidden_dup"] == out["base"]
