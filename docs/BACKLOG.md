@@ -750,7 +750,7 @@
 | **BL-L2855** | OPEN | Issue #1202 殘留邊界：field_from_spec 空字串／NaN、validate_ohlc_window(as_of=None)；Real 路徑不可達，維持登記不動，待 Decision Gate。 |
 | **BL-L2943** | HOLD | OB-2 介面差額（semantic fingerprint、trace 欄位、budget／rate、cache 讀寫、退避策略）需跨模組 production contract 或 Schema 變動，列 Gate；OB-2 code 維持 HOLD，下一個最小 gate＝OB-2-FINGERPRINT-ONLY-CODE（未提出、未授權）。 |
 | **BL-L3007** | HOLD | HEADLESS-MVP-IMPLEMENTATION：待另送 Decision Gate，未提出、未授權；證據達標前不得施工，不得因有原型或資料集授權標示自行施工。 |
-| **BL-L3012** | OPEN | LOOKUP-MVP-DGLIC-EVIDENCE：官方資料集（data.gov.tw 91998 上市一般業、94865 上櫃一般業、政府資料開放授權第1版）逐資料集 A／B／C 唯讀取證，含 mopsfin 連結適用性與自動化存取限制。寄官方詢問信已因客戶 NO-MAIL 失效；剩客戶提供 mopsfin 條款原文或比照 DEC-231 直接授權（併 RR1206-CARD-6）。owner G1（Work 交接 c7581270667 15:56Z）。KEEP（P1 判定；#1199 c7011801883，2026-11-19）：91998／11755 改採官方書面釐清；須具名有權寄件者＋明確送件授權才可對外寄送；狀態 WAIT_OFFICIAL_WRITTEN_CLARIFICATION，未寄、不得假定已獲答覆。 |
+| **BL-L3012** | OPEN | LOOKUP-MVP-DGLIC-EVIDENCE：官方資料集（data.gov.tw 91998 上市一般業、94865 上櫃一般業、政府資料開放授權第1版）逐資料集 A／B／C 唯讀取證，含 mopsfin 連結適用性與自動化存取限制。寄官方詢問信已因客戶 NO-MAIL 失效；剩客戶提供 mopsfin 條款原文或比照 DEC-231 直接授權（併 RR1206-CARD-6）。owner G1（Work 交接 c7581270667 15:56Z）。資料集編號不一致待核（G1 16:12Z，經 AI2）：上櫃綜合損益資料集 ID 在 c6969437378／c6975652541 寫 94853，在 c7009313805／本列寫 94865，兩者不能同時為真；待有權者於 data.gov.tw 核實，核實前不改判定、不擇一。KEEP（P1 判定；#1199 c7011801883，2026-11-19）：91998／11755 改採官方書面釐清；須具名有權寄件者＋明確送件授權才可對外寄送；狀態 WAIT_OFFICIAL_WRITTEN_CLARIFICATION，未寄、不得假定已獲答覆。 |
 | **BL-L3015** | OPEN | LOOKUP-MVP-L3-SCHEMA：「4 碼→最新一期一般業財報事實」L3 契約裁示（候選已出，B 提）；owner 總管＋使用者。 |
 | **BL-L3016** | OPEN | LOOKUP-MVP-STORAGE：資料入庫／儲存位置決策，不得新增公開 repo data cache。Decision Gate。 |
 | **BL-L3019** | OPEN | LOOKUP-MVP-FIN-91995：91995 金融業綜合損益表為異構欄位，須另 Schema，不與一般業混合；本批排除。Decision Gate。 |
