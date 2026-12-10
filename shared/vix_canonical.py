@@ -1,0 +1,110 @@
+"""shared/vix_canonical.py — VIX 單一正規化介面（Q6 Phase 0；L0 純函式，尚無任何 consumer）。
+
+為何存在：VIX 有 S（macro_snapshot）／F（dividend_station）／R（risk_radar）三條取數路徑，
+壞值、在途棒、精度處理各自不同。本模組只定義「一組收盤棒 → 一個有狀態的觀測值」的單一規則，
+Phase 1+ 才由各路徑逐一委派；本批**不接任何 consumer**。
+
+規則（Fail Loud, Never Fake；Missing ≠ 0）：
+  1. 空序列／無任何棒 → MISSING（value=None），不補 0、不補舊值。
+  2. 末棒日期＝今日（美東）且現在 < 16:15 ET ＋ 30 分緩衝 → 視為「在途棒」丟棄，改取前一棒，
+     狀態 INPROGRESS_DROPPED；無前一棒 → MISSING。
+  3. 取用棒的值：非實數／NaN／±inf → INVALID_NONFINITE；≤0 或 > VIX_FETCH_MAX(100) → INVALID_RANGE
+     （皆 value=None；不回退到更舊的有效棒——壞值不被舊值掩蓋）。
+  4. 內部全精度，不四捨五入；僅 `display_1dp()` 供顯示層使用。
+
+⚠ 候選、待發布實證：INPROGRESS_BUFFER_MIN=30 與 16:15 ET 收盤棒定稿時點為候選常數，
+   尚未取得上游發布時點實證；不主張任何 Yahoo 資料權利。不內建美股休市日曆（不捏造）。
+
+⛔ 本檔不 import streamlit／任何 L1+（L0）。
+"""
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+from datetime import date, datetime, time, timedelta, timezone
+from typing import Iterable, Optional, Tuple
+
+from shared.vix_validity import VIX_FETCH_MAX, vix_value_or_none
+
+STATUS_OK = "OK"
+STATUS_MISSING = "MISSING"
+STATUS_INVALID_RANGE = "INVALID_RANGE"
+STATUS_INVALID_NONFINITE = "INVALID_NONFINITE"
+STATUS_INPROGRESS_DROPPED = "INPROGRESS_DROPPED"
+
+#: 美東收盤棒（CBOE VIX 16:15 ET 結算）。候選、待發布實證。
+CLOSE_ET = time(16, 15)
+#: 候選、待發布實證：收盤後緩衝分鐘數，期間內當日棒視為在途。
+INPROGRESS_BUFFER_MIN = 30
+
+
+@dataclass(frozen=True)
+class VixObservation:
+    value: Optional[float]
+    as_of: Optional[date]
+    status: str
+    source: Optional[str] = None
+    fetched_at: Optional[datetime] = None
+
+
+def _et_now(now_utc: datetime) -> datetime:
+    from zoneinfo import ZoneInfo
+    if now_utc.tzinfo is None:
+        raise ValueError("now_utc must be timezone-aware")
+    return now_utc.astimezone(ZoneInfo("America/New_York"))
+
+
+def _is_inprogress(bar_date: date, now_utc: datetime) -> bool:
+    et = _et_now(now_utc)
+    if bar_date != et.date():
+        return False
+    cutoff = datetime.combine(et.date(), CLOSE_ET, tzinfo=et.tzinfo) + timedelta(minutes=INPROGRESS_BUFFER_MIN)
+    return et < cutoff
+
+
+def _classify(raw) -> Tuple[Optional[float], Optional[str]]:
+    """(value, None) 有效；(None, 狀態) 無效。"""
+    v = vix_value_or_none(raw, upper=VIX_FETCH_MAX)
+    if v is not None:
+        return v, None
+    try:
+        finite = isinstance(raw, (int, float)) and not isinstance(raw, bool) and math.isfinite(raw)
+    except (TypeError, ValueError, OverflowError):
+        finite = False
+    if not finite:
+        try:
+            import numpy as np  # 與 vix_validity 同依賴
+            finite = isinstance(raw, np.floating) and bool(np.isfinite(raw)) or (
+                isinstance(raw, np.integer))
+        except Exception:
+            finite = False
+    return None, (STATUS_INVALID_RANGE if finite else STATUS_INVALID_NONFINITE)
+
+
+def canonicalize_vix(
+    bars: Iterable[Tuple[date, object]],
+    now_utc: datetime,
+    *,
+    source: Optional[str] = None,
+    fetched_at: Optional[datetime] = None,
+) -> VixObservation:
+    """bars＝(交易日 date, 收盤值) 序列（任意順序，依日期排序後取末棒）。"""
+    seq = sorted(((d, v) for d, v in bars), key=lambda t: t[0])
+    if not seq:
+        return VixObservation(None, None, STATUS_MISSING, source, fetched_at)
+    dropped = False
+    if _is_inprogress(seq[-1][0], now_utc):
+        seq = seq[:-1]
+        dropped = True
+        if not seq:
+            return VixObservation(None, None, STATUS_MISSING, source, fetched_at)
+    d, raw = seq[-1]
+    val, bad = _classify(raw)
+    if bad is not None:
+        return VixObservation(None, d, bad, source, fetched_at)
+    return VixObservation(val, d, STATUS_INPROGRESS_DROPPED if dropped else STATUS_OK, source, fetched_at)
+
+
+def display_1dp(obs: VixObservation) -> Optional[str]:
+    """顯示層專用：有值才格式化為 1 位小數；無值 → None（不顯示 0.0）。"""
+    return None if obs.value is None else f"{obs.value:.1f}"
