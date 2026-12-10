@@ -5,7 +5,7 @@ Digest／台帳，同一身份／版本／完整性／失效聯動」；AI2 切�
 
 純函式、離線：無 I/O／時鐘／網路／LLM／session。**零 production caller**（日後 producer 接線才用）。
 **不是第二個 Digest**：無文案、無 Fact、無任何判定、無分數／信心；只攜帶「每一筆證據」的
-反證／限制／權利三態、資料版本、Required/Optional/Excluded 標記與未讀原因，並以 `digest_id`
+反證／限制／權利三態、資料版本、Required/Optional/Excluded 標記與讀取狀態（含未讀原因），並以 `digest_id`
 （`decision_digest_continuation.digest_identity`）綁定單一 Digest：Digest 任一位元改變 → `verify_binding`
 回 False（失效聯動）。不改 Digest v1／coverage v1／截斷追溯。
 
@@ -18,8 +18,10 @@ Digest／台帳，同一身份／版本／完整性／失效聯動」；AI2 切�
 4. `data_version=None`＝**版本未知（缺口，使 `is_fully_evaluated` 為 False）**；「是否已讀」是**顯式狀態**
    `read_state`：預設 `NOT_EVALUATED`（＝未知，漏填即不完整），`READ`（已讀，須明示）、`UNREAD`（未讀，
    須附非空 `unread_reason`）；`unread_reason` 僅 `UNREAD` 時可有值。空字串皆不合法（不得用 "" 冒充有值）。
-5. **完整性判定 `is_fully_evaluated` fail-closed**：任一筆有 NOT_EVALUATED、UNCLASSIFIED、未讀原因、
-   缺資料版本（含 EXCLUDED 項：其 data_version 語意待接線批定義、凍結前送 GPT，現況一律要求有版本），或側車本身不合法 → False。它只回答「有沒有未評估／未讀的東西」，**不是**信心、也**不是**「可以放心」。
+5. **完整性判定 `is_fully_evaluated` fail-closed**：任一筆有 NOT_EVALUATED（含三態面向未評估）、UNCLASSIFIED、
+   `read_state != READ`（UNREAD，或讀取狀態未知＝漏填）、缺資料版本（含 EXCLUDED 項：其 data_version 語意待接線批定義、
+   凍結前送 GPT〔含 read_state 三態與 data_version 規則〕，現況一律要求有版本），或側車本身不合法 → False。
+   它只回答「有沒有未評估／未讀／讀取狀態未知的東西」，**不是**信心、也**不是**「可以放心」。
 6. 不得含 confidence／score／safe／neutral 語意或欄位。
 """
 from __future__ import annotations
