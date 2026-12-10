@@ -846,11 +846,10 @@ class TestKdOnlyFailureKeepsValuation:
 def _peer_boundary(monkeypatch, n_peers: int) -> tuple[str, dict]:
     """真的 L2 `compute_etf_peer_ranking` ＋ 真的 L3 `_fetch_peer_ranks`；同儕 `n_peers` 檔、
     批次價格一律抓空 → 回 (L2 的 `_err`, L3 寫進 failed 的內容)。"""
-    import src.compute.etf as CE
+    from src.compute.etf import etf_categories as CE   # 持有者子模組（勿 patch barrel，見 PEP 562 守衛）
     import src.data.etf as DE
-    monkeypatch.setattr(CE, "get_peers", lambda t: [f"P{i}.TW" for i in range(n_peers)],
-                        raising=False)
-    monkeypatch.setattr(CE, "get_category_name", lambda t: "x", raising=False)
+    monkeypatch.setattr(CE, "get_peers", lambda t: [f"P{i}.TW" for i in range(n_peers)])
+    monkeypatch.setattr(CE, "get_category_name", lambda t: "x")
     monkeypatch.setattr(DE, "fetch_etf_peer_history", lambda tickers, period="2y": pd.DataFrame(),
                         raising=False)
     import src.compute.etf.etf_calc as EC
