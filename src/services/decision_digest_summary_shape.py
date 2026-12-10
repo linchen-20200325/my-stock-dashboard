@@ -16,7 +16,16 @@
   3) 每句為非空 `str`、不含控制／格式／行段分隔字元、**不夾帶內部句終止符**（防「一個字串裝多句」）；
   4) 若呼叫端提供 `max_chars_per_sentence`，逐句字元數 ≤ 該值。
 不做：不判語意／內容真假／是否為投資建議；不接 Digest／證據 ID（證據綁定屬 sidecar 與 grounding）；不切句（輸入就必須已按句切好）。
-「取嚴」：呼叫端傳入的 `max_items`／`max_sentences_per_item` 只可**更嚴**（≤ R7 候選）；放寬 → `ValueError`（程式錯誤，非資料錯誤）。
+「候選 ≠ 硬上限」（GPT 具名修正 S4）：
+  · 5 項／每項 1–2 句是 **R7 呈現候選**，不是正式契約上限。`max_items`／`max_sentences_per_item` 為可注入參數，
+    預設＝候選；**可放寬或收緊**（正整數即可）——本檔不替未來正式契約永久禁止放寬，也不覆寫「更嚴的已核文字契約」
+    （後者由呼叫端以較小參數注入）。
+  · 結果分開表示：`structural_violations`（型別／空／控制字元／多句夾帶＝結構問題）與 `candidate_exceeded`
+    （超出呈現候選／所給字元上限）。`ok`＝兩者皆空；`structure_ok`＝無結構問題。超出候選**不等於**內容違規。
+  · 本檔**只檢查、不截斷、不丟棄、不重排**；不 import `MAX_ACTIONS`（其僅為展示上限）；不對「反證／必要證據／風控」做任何取捨——
+    摘要候選不得成為遺漏必要證據的理由，證據完整性屬 sidecar／coverage／grounding。
+  · 不內建任何字元／token 上限；`EXPOSED_LAYER_MAX_CHARS_PER_SENTENCE`（32）只是 UI 外露層既有契約的記錄，
+    **不得**套用於完整 OneBrain 內容或證據，`validate_summary_shape` 預設不使用它。
 
 ═══ 字元計數口徑（不自定；二選一，皆為既有文字）════════════════════════════
   `COUNT_LEN`（預設，取嚴）＝ Lens 契約 L103：`len(sentence)`，即 Unicode code point 數；全形／半形／數字／標點／emoji 各計 1，
@@ -46,13 +55,13 @@ from typing import Any, Optional
 
 SHAPE_SCHEMA_VERSION = "digest_summary_shape.candidate.v0"
 
-#: R7 §6 L56「最多五項、每項1–2句」＝呈現候選上限；呼叫端只可更嚴。
+#: R7 §6 L56「最多五項、每項1–2句」＝**呈現候選**（非硬上限）；預設值，呼叫端可依正式契約注入其他值。
 R7_MAX_ITEMS = 5
 R7_MAX_SENTENCES_PER_ITEM = 2
 
 #: UI 外露層「1 句 ≤32 字」（客戶原句豁免）：出處 docs/governance/UI_VISUAL_FIDELITY_GATE.md A8＋
 #: PRESENTATION_CONTRACT Q8／PHASE3_SHARED_COMPONENTS_WIREFRAME L135。AI2 裁（#1664）：射程是 **UI 外露層**，
-#: 不是 OneBrain 內容本身，故 `validate_summary_shape` 預設仍不內建上限；本常數**僅供未來 UI2 外露層接線 PR 強制使用**
+#: 不是 OneBrain 內容本身（⛔ 不得套用於完整 OneBrain 內容／證據），故 `validate_summary_shape` 預設仍不內建上限；本常數**僅供未來 UI2 外露層接線 PR 強制使用**
 #: （接線 PR 驗收條件＝外露層摘要每句過 A8）。計數口徑沿 A8 既有實作＝`COUNT_PLAIN`
 #: （tests/test_p4_4_market_exposed_text.py `_plain`：去標籤／粗體記號／全部空白後的 len，逐葉節點）。
 #: 邊界：32 字通過、33 字不過（Q8 「≤32」；A8 表內另有「≥ 32 字」字樣與「> 32 字」並存＝文字不一致，
@@ -78,6 +87,9 @@ SENTENCE_TOO_LONG = "sentence_too_long"
 REASON_CODES = (EMPTY_SUMMARY, NOT_SEQUENCE, TOO_MANY_ITEMS, ITEM_NOT_SEQUENCE, EMPTY_ITEM, TOO_MANY_SENTENCES,
                 SENTENCE_NOT_STR, SENTENCE_EMPTY, SENTENCE_FORBIDDEN_CHAR, SENTENCE_MULTI, SENTENCE_TOO_LONG)
 
+#: 屬「呈現候選／所給上限」而非結構問題的原因碼（候選非硬上限；見模組 docstring）。
+CANDIDATE_EXCEEDED_CODES = frozenset({TOO_MANY_ITEMS, TOO_MANY_SENTENCES, SENTENCE_TOO_LONG})
+
 _TERMINATORS = "。！？!?"
 _FORBIDDEN_CATEGORIES = frozenset({"Cc", "Cf", "Cs", "Co", "Cn", "Zl", "Zp"})
 _TAG_RE = re.compile(r"<[^>]+>")
@@ -100,6 +112,20 @@ class ShapeResult:
     counts: tuple = ()
     char_limit_defined: bool = False
     schema_version: str = SHAPE_SCHEMA_VERSION
+
+    @property
+    def structural_violations(self) -> tuple:
+        """結構問題（型別／空／控制字元／多句夾帶）。"""
+        return tuple(v for v in self.violations if v.code not in CANDIDATE_EXCEEDED_CODES)
+
+    @property
+    def candidate_exceeded(self) -> tuple:
+        """超出呈現候選（項數／句數）或呼叫端給的字元上限；候選非硬上限，不等於內容違規。"""
+        return tuple(v for v in self.violations if v.code in CANDIDATE_EXCEEDED_CODES)
+
+    @property
+    def structure_ok(self) -> bool:
+        return not self.structural_violations
 
     @property
     def fully_checked(self) -> bool:
@@ -134,11 +160,11 @@ def _is_int(v: Any) -> bool:
 
 
 def _check_limits(max_items: Any, max_sent: Any, max_chars: Any, mode: Any) -> None:
-    if not _is_int(max_items) or not 1 <= max_items <= R7_MAX_ITEMS:
-        raise ValueError(f"max_items 須為 1..{R7_MAX_ITEMS} 的 int（只可比 R7 候選更嚴，不可放寬）：{max_items!r}")
-    if not _is_int(max_sent) or not 1 <= max_sent <= R7_MAX_SENTENCES_PER_ITEM:
+    if not _is_int(max_items) or max_items < 1:
+        raise ValueError(f"max_items 須為 ≥1 的 int（預設＝R7 候選 {R7_MAX_ITEMS}；候選非硬上限，可由正式契約注入）：{max_items!r}")
+    if not _is_int(max_sent) or max_sent < 1:
         raise ValueError(
-            f"max_sentences_per_item 須為 1..{R7_MAX_SENTENCES_PER_ITEM} 的 int（只可更嚴）：{max_sent!r}")
+            f"max_sentences_per_item 須為 ≥1 的 int（預設＝R7 候選 {R7_MAX_SENTENCES_PER_ITEM}）：{max_sent!r}")
     if max_chars is not None and (not _is_int(max_chars) or max_chars < 1):
         raise ValueError(f"max_chars_per_sentence 須為 None 或 ≥1 的 int：{max_chars!r}")
     if mode not in COUNT_MODES:

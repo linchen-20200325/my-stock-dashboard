@@ -54,15 +54,42 @@ def test_list_inputs_accepted_and_not_mutated():
     assert V(s).ok and s == [["甲。", "乙。"]]
 
 
-# ── 取嚴：參數只能更嚴 ─────────────────────────────────────────────
-def test_limits_can_only_be_stricter():
+# ── 候選非硬上限：參數可放寬或收緊（S4）─────────────────────────────
+def test_limits_are_injectable_both_ways_and_candidate_is_default():
     assert codes(V((("甲。",), ("乙。",)), max_items=1)) == [M.TOO_MANY_ITEMS]
     assert codes(V((("甲。", "乙。"),), max_sentences_per_item=1)) == [M.TOO_MANY_SENTENCES]
-    for kw in ({"max_items": 6}, {"max_items": 0}, {"max_items": True}, {"max_sentences_per_item": 3},
-               {"max_sentences_per_item": 0}, {"max_chars_per_sentence": 0}, {"max_chars_per_sentence": True},
+    six = tuple(("甲。",) for _ in range(6))
+    assert V(six, max_items=6).ok                                   # 可放寬（正式契約注入）；不永久禁止
+    assert V((("甲。", "乙。", "丙。"),), max_sentences_per_item=3).ok
+    for kw in ({"max_items": 0}, {"max_items": True}, {"max_sentences_per_item": 0}, {"max_sentences_per_item": 1.5},
+               {"max_chars_per_sentence": 0}, {"max_chars_per_sentence": True},
                {"max_chars_per_sentence": 3.5}, {"count_mode": "grapheme"}):
         with pytest.raises(ValueError):
             V((("甲。",),), **kw)
+
+
+def test_candidate_exceeded_is_separated_from_structural_violations():
+    r = V(tuple(("甲。",) for _ in range(6)))
+    assert not r.ok and r.structure_ok and r.structural_violations == ()
+    assert [v.code for v in r.candidate_exceeded] == [M.TOO_MANY_ITEMS]
+    r2 = V((("甲。乙",),))
+    assert not r2.structure_ok and [v.code for v in r2.structural_violations] == [M.SENTENCE_MULTI]
+    r3 = V((("字" * 40 + "。",),), max_chars_per_sentence=32)
+    assert r3.structure_ok and [v.code for v in r3.candidate_exceeded] == [M.SENTENCE_TOO_LONG]
+
+
+def test_validator_never_truncates_nor_mentions_max_actions_or_applies_32_by_default():
+    import ast
+    tree = ast.parse(SRC.read_text(encoding="utf-8"))
+    names = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)} | {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute)}
+    assert "MAX_ACTIONS" not in names
+    fn = next(n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == "validate_summary_shape")
+    used = {n.id for n in ast.walk(fn) if isinstance(n, ast.Name)}
+    assert "EXPOSED_LAYER_MAX_CHARS_PER_SENTENCE" not in used        # 32 只供 UI 外露層接線 PR，不是預設
+    s = (("甲。", "乙。"),) * 3
+    before = repr(s)
+    V(s)
+    assert repr(s) == before                                         # 只檢查、不改輸入
 
 
 # ── 句內容 ─────────────────────────────────────────────────────────
@@ -164,7 +191,8 @@ def test_independent_of_max_actions_and_digest():
     names = {n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)} | \
             {a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
     assert names <= {"__future__", "re", "unicodedata", "dataclasses", "typing"}, names
-    assert "MAX_ACTIONS" not in SRC.read_text(encoding="utf-8").replace("MAX_ACTIONS 僅", "")
+    idents = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)} | {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute)}
+    assert "MAX_ACTIONS" not in idents
 
 
 def test_no_io_or_network_calls():
