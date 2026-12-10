@@ -24,11 +24,22 @@ def _rows(years=(2021, 2022, 2023, 2024, 2025)):
     return {"status": 200, "data": out}
 
 
+def _bs_default():
+    """資產負債表（Q31 (ii) 存貨餘額另取 TaiwanStockBalanceSheet）：年末有列、無存貨科目＝無存貨（=0）。"""
+    return {"status": 200, "data": [{"date": f"{y}-12-31", "type": "TotalAssets", "origin_name": "資產總額", "value": 1000}
+                                    for y in range(2015, 2031)]}
+
+
 class _Sess:
     def __init__(self, *items):
         self.items, self.n = list(items), 0
 
     def get(self, *a, **k):
+        if (k.get("params") or {}).get("dataset") == "TaiwanStockBalanceSheet":
+            # 📌 存貨餘額（Q31）走另一資料集：不計入本檔斷言的「現金流量抓取次數 n」，也不佔用 items 序列
+            _b = MagicMock()
+            _b.json.return_value = _bs_default()
+            return _b
         it = self.items[min(self.n, len(self.items) - 1)]
         self.n += 1
         if isinstance(it, BaseException):
