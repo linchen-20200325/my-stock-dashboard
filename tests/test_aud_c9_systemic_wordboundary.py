@@ -30,6 +30,7 @@ TP = [
     "cold war", "war-torn", "trade war!",
     # 國名／地緣
     "russia", "russian", "russians", "iran", "iranian", "iranians", "israel", "israeli", "israelis", "ukraine", "gaza",
+    "gazan", "gazans", "trading halted", "qt halted", "qe restarted",
     "north korea", "north korean", "north koreans", "taiwan strait", "taiwan straits", "south china sea",
     "invasion", "invasions", "missile", "missiles", "drone strike", "drone strikes", "sanctions", "embargo", "embargoes",
     "embargoed", "embargoing", "geopolitical", "geopolitically", "nuclear", "thermonuclear",
@@ -53,7 +54,8 @@ FP = [
 ]
 # ACCEPTED_LOSS：舊規則命中、新規則不命中，且判定非「確定的真風險語義」→ 不補回（附理由，交 P1 金融語意核）
 ACCEPTED_LOSS = {
-    "routed": "曖昧：網路／物流『routed』遠多於『股市被擊潰』；補回會重引誤報",
+    "routed": "曖昧：已知市場用法 “stocks routed” 存在，但網路／物流『routed』遠多於股市用法，補回會重引誤報；rout／routs 仍命中",
+    "routing": "網路／物流用語（路由）遠多於股市用法；rout／routs 仍命中",
     "israelite": "宗教／歷史用語，非地緣風險語義",
     "israelites": "同上",
     "warpath": "慣用語（on the warpath）多為比喻",
@@ -99,6 +101,70 @@ def test_inventory_is_complete_every_lost_word_is_classified():
     lost = {w for w in pool if _old(w) and not _new(w)}
     assert lost == set(FP) | set(ACCEPTED_LOSS)
     assert not [w for w in TP if _old(w) and not _new(w)], "TP 流失"
+
+
+# ── 程式化完整性：以「每個關鍵字的詞性規格」（獨立於實作白名單）枚舉常見屈折，舊命中而新不命中者必須在 ACCEPTED_LOSS ──
+def _add_s(w):
+    return w + ("es" if w.endswith(("s", "x", "z", "ch", "sh", "o")) else "s")
+
+
+def _add_ed(w):
+    return w + ("d" if w.endswith("e") else "ed")
+
+
+def _add_ing(w):
+    return None if w.endswith("e") else w + "ing"        # 去 e 形不含原關鍵字字串，舊規則本就不命中，不在比較範圍
+
+
+def _add_ly(w):
+    return w + "ly"
+
+
+def _suf(*xs):
+    return lambda w: [w + x for x in xs]
+
+
+#: 詞性規格：keyword → 產生屈折形的函式列表（spec 只依英文構詞，不讀實作的白名單）
+_N = [_add_s]
+_V = [_add_s, _add_ed, _add_ing]
+POS_SPEC = {
+    "war": _N, "invasion": _N, "missile": _N, "drone strike": _N, "bailout": _N, "contagion": _N, "meltdown": _N,
+    "selloff": _N, "bank failure": _N, "bank run": _N, "deposit run": _N, "systemic risk": _N, "discount window": _N,
+    "circuit breaker": _N, "emergency rate": _N, "taiwan strait": _N, "bail-in": _N, "bail in": _N,
+    "embargo": _V, "bankrupt": _V, "collapse": _V, "default": _V + [_suf("er", "ers")], "rout": _V,
+    "trading halt": _V, "qt halt": _V, "qe restart": _V, "vix spike": _V, "yield curve invert": _V,
+    "russia": [_suf("n", "ns")], "iran": [_suf("ian", "ians")], "israel": [_suf("i", "is")], "gaza": [_suf("n", "ns")],
+    "north korea": [_suf("n", "ns")], "geopolitical": [_add_ly], "bankruptcy": [lambda w: [w[:-1] + "ies"]],
+}
+# 以下關鍵字無屈折（專名／固定片語／已是複數），明列以證「每個 ASCII 關鍵字都被規格涵蓋」
+NO_INFLECTION = {"ukraine", "sanctions", "nuclear", "lehman", "credit suisse", "svb", "silicon valley bank",
+                 "signature bank", "first republic", "fdic", "liquidity crisis", "flight to safety", "panic selling",
+                 "credit spread widening", "south china sea"}
+
+
+def _spec_forms():
+    out = {}
+    for kw, fns in POS_SPEC.items():
+        for fn in fns:
+            r = fn(kw)
+            for f in ([r] if isinstance(r, str) else (r or [])):
+                if f and f != kw:
+                    out[f] = kw
+    return out
+
+
+def test_pos_spec_covers_every_ascii_keyword():
+    assert set(POS_SPEC) | NO_INFLECTION == set(KW_ASCII)
+    assert not set(POS_SPEC) & NO_INFLECTION
+
+
+def test_programmatic_no_loss_every_regular_inflection_hits_or_is_accepted_loss():
+    forms = _spec_forms()
+    assert len(forms) >= 60
+    lost = {f for f in forms if _old(f) and not _new(f)}
+    assert lost <= set(ACCEPTED_LOSS), sorted(lost - set(ACCEPTED_LOSS))
+    # 反向：ACCEPTED_LOSS 中由規格產生者，確實只因曖昧而不補（不得借此藏流失）
+    assert {"routed", "routing"} <= lost
 
 
 def test_every_ascii_keyword_itself_still_hits_alone_and_plural():
@@ -159,3 +225,11 @@ def test_mutation_drop_whitelist_suffixes_is_detected():
 def test_mutation_cjk_not_substring_is_detected():
     f = _mut_matcher("return any(_k in _t for _k in _SYS_CJK)", "return False")
     assert f("市場崩盤風險") is False
+
+
+def test_mutation_drop_new_extras_is_caught_by_programmatic_proof():
+    """移除 gaza／trading halt 的屈折補回 → 程式化完整性（lost ⊆ ACCEPTED_LOSS）必紅。"""
+    f = _mut_matcher('    "gaza": ("n", "ns"),\n    "trading halt": ("ed",),\n', '')
+    forms = _spec_forms()
+    lost = {w for w in forms if _old(w) and not f(w)}
+    assert not lost <= set(ACCEPTED_LOSS) and {"gazan", "trading halted"} <= lost

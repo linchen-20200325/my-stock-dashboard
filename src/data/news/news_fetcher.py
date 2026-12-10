@@ -77,6 +77,10 @@ _SYS_EXTRA_SUFFIXES = {
     "embargo": ("es", "ed", "ing"),
     "yield curve invert": ("ed", "ing"),
     "vix spike": ("d",),
+    "gaza": ("n", "ns"),
+    "trading halt": ("ed",),
+    "qt halt": ("ed",),
+    "qe restart": ("ed",),
 }
 #: 關鍵字 → 允許的前綴（prewar／postwar／antiwar）
 _SYS_EXTRA_PREFIXES = {"war": ("pre", "post", "anti"), "nuclear": ("thermo",)}
