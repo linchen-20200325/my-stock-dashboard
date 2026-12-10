@@ -483,6 +483,16 @@ B_UNKNOWN_REQUIRED_FIELD_MISSING = "required_field_missing"      # 必要欄位�
 B_UNKNOWN_BASIS_UNPROVEN = "basis_unproven"                      # 現金流期間口徑未證
 B_UNKNOWN_INVALID_DENOMINATOR = "invalid_denominator"            # 分母 ≤ 0／為零
 B_UNKNOWN_PRECISION_INSUFFICIENT = "precision_insufficient"      # 舊快取無 ratio_raw 且顯示值 100.0 → 無法判嚴格 >100
+B_UNKNOWN_INSIGHT = {                                            # 旗標開且 B 未知時的 Insight（候選字樣；不得宣稱做過單季估算）
+    "insufficient_history": "未評估（B項：上市未滿5年／年份不足；不以單季估算頂替）",
+    "history_api_failure": "未評估（B項：5年歷史資料未取得；不以單季估算頂替）",
+    "ok_no_valid_ratio": "未評估（B項：5年資料狀態正常但比率無效；不以單季估算頂替）",
+    "required_field_missing": "未評估（B項：必要欄位缺漏）",
+    "basis_unproven": "未評估（B項：現金流期間口徑尚未證實）",
+    "invalid_denominator": "未評估（B項：分母無效）",
+    "precision_insufficient": "未評估（B項：舊快取精度不足，無法判定是否嚴格大於100%）",
+    "status_unrecognized": "未評估（B項：5年資料狀態無法辨識；不以單季估算頂替）",
+}
 B_UNKNOWN_STATUS_UNRECOGNIZED = "status_unrecognized"            # b_item_5y 存在但 status 非已知三態
 NA_CF_BASIS_UNPROVEN = "N/A (現金流期間口徑未證)"
 NA_NO_CURRENT_LIAB = "N/A (流動負債缺漏)"
@@ -588,7 +598,7 @@ def _b_unknown_override(b5: dict) -> "tuple | None":
             return (None, "N/A（5年實際比率無效）", "N/A", B_UNKNOWN_OK_NO_VALID_RATIO)
         if not _b_num_ok(b5.get("ratio_raw")) and round(float(ratio), 1) == 100.0:
             # 舊快取（無 ratio_raw）：顯示值 100.0 ⇒ 原值 ∈ [99.95, 100.05)，無法判嚴格 >100 → 不宣稱精確判定
-            return (ratio, f"N/A（精度不足：{b5.get('label', '')}）", "N/A", B_UNKNOWN_PRECISION_INSUFFICIENT)
+            return (None, f"N/A（精度不足：{b5.get('label', '')}）", "N/A", B_UNKNOWN_PRECISION_INSUFFICIENT)
         return None
     if status == "insufficient_data":
         cause = (B_UNKNOWN_INVALID_DENOMINATOR if "分母" in label
@@ -738,6 +748,7 @@ def _no_ai_survival(fd: dict, _b_unknown_na: "bool | None" = None) -> dict:
             "Status": rule_st,
             **({"B_Status": b_st, "B_Unknown_Cause": _b_cause} if _bun else {}),
             "Insight": (
+                B_UNKNOWN_INSIGHT[_b_cause] if (_bun and _b_cause and not _cf_gap) else
                 "未評估（現金流期間口徑〔YTD／單季〕尚未證實；B項5年實際僅供參考，不單獨判定）"
                 if (_basis_gap and _b5_status == "ok")
                 else "原始數據直接計算（B項5年實際）" if _b5_status == "ok"
@@ -1370,6 +1381,7 @@ def _no_ai_overall_verdict_core(fin_data: dict, fh_result: dict) -> dict:
         "pass_count": len(pass_items), "fail_count": len(fail_items),
         "pass_items": pass_items, "fail_items": fail_items, "dna": dna,
         "evaluated_n": _evaluated_n, "required_n": _required_n,
+        **({"unevaluated_items": list(_skipped)} if FH_B_UNKNOWN_NOT_EVALUATED else {}),   # Q30 候選：僅旗標開才輸出
     }
 
 
@@ -1531,12 +1543,12 @@ _ADVANCED_DIAGNOSTIC_PROMPT = """\
 
 
 _GRADE_RANK = {"N/A": -1, "F": 0, "C": 1, "B+": 2, "B": 3, "A": 4, "A+": 5}
-B_UNKNOWN_CAP_NOTE = "B 未評估，總評不因缺證上調"          # 候選文案（正式 Copy 屬本人 Gate）
+B_UNKNOWN_CAP_NOTE = "B 未評估，總評不因缺證上調"          # 候選文案常數（⛔ 不寫入輸出文字；正式 Copy 屬本人 Gate／核准字樣表）
 
 
 def no_ai_overall_verdict(fin_data: dict, fh_result: dict) -> dict:
     """總評（純計算）。Q30(i) 候選（旗標開）：B 未知路徑的總評**不得高於**同輸入旗標關時的結果（cap＝min(on, off)）——
-    「B 必要證據不足＝未評估 N/A」與「缺證據不得升級」兩項裁示同時成立；被 cap 時揭露 `b_unknown_cap`＋`B_UNKNOWN_CAP_NOTE`。
+    「B 必要證據不足＝未評估 N/A」與「缺證據不得升級」兩項裁示同時成立；被 cap 時只揭露布林 `b_unknown_cap`（文案待 Copy Gate）。
     缺證據可去掉正分（Pass→N/A 小降），但不得因去掉一個 Fail 而升級。旗標關＝與舊行為逐位相同。"""
     res = _no_ai_overall_verdict_core(fin_data, fh_result)
     if not FH_B_UNKNOWN_NOT_EVALUATED:
@@ -1551,9 +1563,16 @@ def no_ai_overall_verdict(fin_data: dict, fh_result: dict) -> dict:
     uplift = r_on > r_off or (r_on == r_off and s_on is not None and s_off is not None and s_on > s_off)
     if not uplift:
         return res
-    capped = dict(off)
+    # 兩護欄同時成立：等級／分數取 min(on, off)（不升級）；總評文字、理由、項目清單一律取旗標開狀態（B 未評估，不沿用旗標關的「100-100-10 尚需改善」假負向句）。
+    # 揭露只輸出布林 `b_unknown_cap`＋原因碼（`Rule_100_100_10.B_Unknown_Cause`）；候選文案常數不寫入輸出文字（待 Copy Gate 核准字樣表）。
+    capped = dict(res)
+    capped["grade"], capped["grade_color"], capped["score_pct"] = off.get("grade"), off.get("grade_color"), off.get("score_pct")
+    capped["headline"] = off.get("headline", res.get("headline"))     # 依被 cap 後的等級（通用句，不點名項目）
+    # 理由文字：只由旗標開狀態的事實組成（達標項＋未評估項），⛔ 不沿用 on 的高分模板（「印鈔機／最愛標的」）亦不沿用 off 的負向句
+    _pi, _un = list(res.get("pass_items", [])), list(res.get("unevaluated_items", []) or [])
+    capped["comment"] = ((f"這一輪算得出來且達標的是：{'、'.join(_pi)}。" if _pi else "")
+                         + (f"未評估 {len(_un)} 項：{'、'.join(_un)}（缺資料不計分，等級只反映算得出來的那幾項）。" if _un else ""))
     capped["b_unknown_cap"] = True
-    capped["comment"] = f"{off.get('comment', '')}　⚠️ {B_UNKNOWN_CAP_NOTE}。"
     return capped
 
 def analyze_financial_health(api_key: str, stock_id: str, fin_data: dict,

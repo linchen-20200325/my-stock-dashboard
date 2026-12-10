@@ -155,18 +155,55 @@ def test_no_upgrade_on_any_b_unknown_path(cand, monkeypatch, a, c, name, extra, 
         assert on["score_pct"] <= off["score_pct"], (a, c, name, on["score_pct"], off["score_pct"])
 
 
-def test_base_history_short_is_capped_to_off_result_and_discloses(cand, monkeypatch):
+def test_base_history_short_cap_grade_only_text_from_flag_on_state(cand, monkeypatch):
+    """AI2 兩護欄：等級／分數＝min(on, off)（B+/70，不是 A+/89）；總評文字由旗標開狀態產生（B 未評估），不沿用 off 的負向句；
+    候選文案不入輸出文字，只輸出布林＋原因碼。"""
     fd = _fd("P", "P", dict(_UNKNOWN[0][1]))
     on, off = _both(fd, monkeypatch)
     assert (off["grade"], off["score_pct"]) == ("B+", 70)
-    assert (on["grade"], on["score_pct"]) == ("B+", 70)            # 不是 A+/89（移除一個 Fail 不得升級）
-    assert on.get("b_unknown_cap") is True and F.B_UNKNOWN_CAP_NOTE in on["comment"]
+    assert (on["grade"], on["score_pct"]) == ("B+", 70)            # 移除一個 Fail 不得升級
+    assert on.get("b_unknown_cap") is True
+    assert F.B_UNKNOWN_CAP_NOTE not in on["comment"] and F.B_UNKNOWN_CAP_NOTE not in on["headline"]   # G1：候選句不寫入文字欄
+    assert "尚需改善" not in on["comment"] and "尚需改善" in off["comment"]       # 不沿用 off 的『100-100-10 尚需改善』假負向句
+    assert "100-100-10" not in on["fail_items"] and "100-100-10" in on["unevaluated_items"]
+    assert "未評估" in on["comment"] and "100-100-10" in on["comment"]            # 只講『未評估』
+    assert "印鈔機" not in on["headline"] and "印鈔機" not in on["comment"]        # 不沿用高分模板
+
+
+@pytest.mark.parametrize("a,c", list(itertools.product("PFN", "PFN")))
+@pytest.mark.parametrize("name,extra,cause", _UNKNOWN, ids=[u[0] for u in _UNKNOWN])
+def test_capped_text_never_blames_b_as_failing(cand, monkeypatch, a, c, name, extra, cause):
+    on, _off = _both(_fd(a, c, extra), monkeypatch)
+    if on.get("b_unknown_cap"):
+        assert "100-100-10" not in on["fail_items"] or c == "F" or a == "F"      # B 未知本身不入 fail_items（A/C 真 Fail 例外）
+        assert "100-100-10」尚需改善" not in on["comment"]
+
+
+@pytest.mark.parametrize("name,extra,cause", _UNKNOWN, ids=[u[0] for u in _UNKNOWN])
+def test_insight_never_claims_1q_estimate_or_5y_actual_when_b_unknown(cand, name, extra, cause):
+    r = _rule(_fd("P", "P", extra))
+    assert r["B_Status"] == "N/A"
+    assert "單季估算" not in r["Insight"].replace("不以單季估算頂替", "") and "5年實際" not in r["Insight"]
+    assert r["Insight"] == F.B_UNKNOWN_INSIGHT[cause]
+
+
+def test_insight_unchanged_when_flag_off():
+    r = _rule(_fd("P", "P", dict(_UNKNOWN[0][1])))
+    assert r["Insight"] == "原始數據直接計算（B項單季估算）"      # 現行舊字（Q30 記錄；候選才改）
+
+
+def test_precision_insufficient_b_val_is_none_and_labels_locked_to_fetcher_source():
+    import pathlib
+    assert F._b_unknown_override({"status": "ok", "ratio": 100.0, "label": "x"})[0] is None
+    src = (pathlib.Path(F.__file__).resolve().parents[1] / "data/stock/tw_stock_data_fetcher.py").read_text(encoding="utf-8")
+    for lab in ("年份不足", "分子缺失", "分母為零"):             # 原因碼由 fetcher 標籤推導：標籤改字須同步改這裡（D1 NIT-1）
+        assert lab in src
 
 
 def test_cap_not_applied_when_b_is_known_or_flag_off(cand, monkeypatch):
     fd = _fd("P", "P", {"b_item_5y": {"status": "ok", "ratio": 150.0, "ratio_raw": 150.0, "label": "150%"}})
     on, off = _both(fd, monkeypatch)
-    assert on == off and "b_unknown_cap" not in on
+    assert {k: v for k, v in on.items() if k != "unevaluated_items"} == off and "b_unknown_cap" not in on
     monkeypatch.setattr(F, "FH_B_UNKNOWN_NOT_EVALUATED", False)
     fd2 = _fd("P", "P", dict(_UNKNOWN[0][1]))
     assert "b_unknown_cap" not in F.no_ai_overall_verdict(fd2, F.analyze_financial_health("", "9", fd2))
