@@ -354,10 +354,12 @@ def proxy_relay(url: str, _=Depends(_auth)):
     以台灣 IP 代為抓取任意 URL，原封不動轉發 HTTP Status + Content-Type + Body。
     用法：GET {NAS_BASE_URL}/proxy?url=https://www.twse.com.tw/...
     """
+    # A-6：`url` 由呼叫端傳入，可含 ?api_key=／token=。下方日誌（url[:80]）一律用已洗版；實際抓取用 _url_fetch（原值）。
+    _url_fetch, url = url, scrub_secrets(url)
     try:
         # v19.86 SSRF 防護:每一跳(初始 + 每次轉址)都先過 _assert_public_url
         # 再抓,防「公開 URL 302 → 內網」繞過。手動有界迴圈保留多層轉址支援。
-        _cur = url
+        _cur = _url_fetch
         _r = None
         for _hop in range(6):  # 上限 6 跳,足夠合法 http→https→final;逾則截斷
             _assert_public_url(_cur)
@@ -380,7 +382,7 @@ def proxy_relay(url: str, _=Depends(_auth)):
         )
     except Exception as _e_px:
         print(f'[NAS/proxy] ❌ {url[:80]} {type(_e_px).__name__}: {scrub_secrets(str(_e_px))}')
-        raise HTTPException(status_code=502, detail=f'中繼失敗: {_e_px}')
+        raise HTTPException(status_code=502, detail=f'中繼失敗: {scrub_secrets(str(_e_px))}')
 
 
 @app.get("/")

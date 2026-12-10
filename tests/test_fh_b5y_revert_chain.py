@@ -275,9 +275,10 @@ def test_fh_b5y_revert_ignores_other_files():
 
 
 def test_q30_and_a6_entries_apply_fh_b5y_node_first():
-    """鏈序：本節（最新）→ Q30 → A-6 本體 → 舊鏈。"""
+    """鏈序：本節（最新）→ A-6 續（sink）→ A-6 本體；Q30 入口同樣先套本節。（順序鎖，D1 NIT）"""
     import inspect
 
     from tests.test_a6_revert_chain import a6_revert_for, q30_revert_for
-    for fn in (q30_revert_for, a6_revert_for):
-        assert "fh_b5y_revert_for" in inspect.getsource(fn), fn.__name__
+    a = inspect.getsource(a6_revert_for)
+    assert a.index("fh_b5y_revert_for(") < a.index("a6_sink_revert_for(") < a.index("_a6_core_revert_for(")
+    assert "fh_b5y_revert_for" in inspect.getsource(q30_revert_for)
