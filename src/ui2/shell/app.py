@@ -47,6 +47,12 @@ RETURN_BACK_DRAFT: bool = False
 KEY_RET_ORIGIN = "ui2_ret_origin"
 KEY_RETURN_BACK = "ui2_return_back"    # 「返回」鈕 widget key（非自訂 session 值）
 RETURN_BACK_LABEL_DRAFT = "← 返回"      # ⛔ 草稿字樣（Copy Gate 待核）；實際按鈕字樣＝本字樣＋既有頁名
+#: U2 擴充草稿「跳轉」開關（**預設關**＝與先前逐位元相同）。開啟後：📊／💼／👤 頁多一顆按鈕前往 🎯 標的頁；來源頁沿用上方
+#: `RETURN_BACK_DRAFT` 的 `ui2_ret_origin`（需同時開）。⛔ 跳轉不帶任何標的／持有代號、⛔ 不新增 session 鍵（只寫既有導覽鍵）、⛔ 不入網址。
+JUMP_TARGET_DRAFT: bool = False
+KEY_JUMP_TARGET = "ui2_jump_target"    # 「前往標的」鈕 widget key（非自訂 session 值）
+JUMP_TARGET_LABEL_DRAFT = "前往 🎯 標的"   # ⛔ 草稿字樣（Copy Gate 待核）
+_JUMP_FROM_PAGES = (P4_MARKET, P4_HOLD, P4_ME)
 KEY_NAV_COLLAPSED = "ui2_nav_collapsed"      # 桌機左欄收合（原生 st.toggle；純 UI 狀態；預設＝展開）
 KEY_TARGET_MODE = "ui2_target_mode"    # 🎯 標的頁模式（widget 在 views/target.py；須與該檔常數相同）
 KEY_KBAR_DAYS = "ui2_kbar_days"        # 📊 日 K 期間（widget 在 views/market.py；須與該檔常數相同；純 UI 狀態）
@@ -59,6 +65,18 @@ def _go_back(origin: str) -> None:
     """on_click 回呼（widget 建立之前執行，可改 `ui2_page`）：只接受白名單頁；⛔ 帶任何標的／持有代號。"""
     if valid_origin(origin) is not None and origin != P4_TARGET:
         st.session_state[KEY_PAGE] = origin
+
+
+def _go_jump(dest: str) -> None:
+    """on_click 回呼：只接受 🎯 標的頁；⛔ 帶任何代號／參數。"""
+    if dest == P4_TARGET:
+        st.session_state[KEY_PAGE] = P4_TARGET
+
+
+def _render_jump(page: str) -> None:
+    """U2 擴充草稿（`JUMP_TARGET_DRAFT` 開才呼叫）：📊／💼／👤 頁畫「前往標的」鈕；其他頁不畫。"""
+    if page in _JUMP_FROM_PAGES:
+        st.button(JUMP_TARGET_LABEL_DRAFT, key=KEY_JUMP_TARGET, on_click=_go_jump, args=(P4_TARGET,))
 
 
 def _track_origin_and_back(page: str) -> None:
@@ -146,6 +164,8 @@ def run(diag_check=None, lookup_input: bool = False, local_lookup=None, market_d
     page = st.session_state[KEY_PAGE]
     if RETURN_BACK_DRAFT:
         _track_origin_and_back(page)
+    if JUMP_TARGET_DRAFT:
+        _render_jump(page)
     if degraded:         # 導覽之後、第一屏內容之前；五頁相同
         st.markdown(degraded_notice_html(REAL_FEED_DEGRADED_TEXT), unsafe_allow_html=True)
     if vm.banner_text and not degraded:   # 手機 Real 揭露小字（桌機 CSS 隱藏；降級態不輸出：該句指向卡片，降級時卡片數值已隱藏）；文字＝橫幅旁註同一常數

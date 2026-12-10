@@ -107,3 +107,64 @@ def test_go_back_whitelisted_origin_navigates_and_writes_only_the_nav_key(monkey
     SHELL._go_back(ok)
     assert state == {SHELL.KEY_PAGE: ok}
 
+
+# ── U2 擴充：跳轉（📊／💼／👤 → 🎯；旗標預設關；不帶代號）──────────────────────────────
+JUMP = "ui2_jump_target"
+
+
+def test_jump_default_off_shows_no_jump_button():
+    assert SHELL.JUMP_TARGET_DRAFT is False
+    at = _at()
+    for pg in (P4_MARKET, P4_HOLD, P4_ME, P4_TARGET, P4_DATA):
+        _go(at, pg)
+        assert not [b for b in at.button if b.key == JUMP], pg
+
+
+@pytest.fixture
+def jump_on(monkeypatch):
+    monkeypatch.setattr(SHELL, "RETURN_BACK_DRAFT", True)
+    monkeypatch.setattr(SHELL, "JUMP_TARGET_DRAFT", True)
+
+
+@pytest.mark.parametrize("origin", [P4_MARKET, P4_HOLD, P4_ME])
+def test_jump_from_allowed_pages_lands_on_target_with_back_to_origin(jump_on, origin):
+    at = _at()
+    _go(at, origin)
+    btn = [b for b in at.button if b.key == JUMP]
+    assert len(btn) == 1
+    btn[0].click().run(timeout=60)
+    assert not at.exception and at.radio(key="ui2_page").value == P4_TARGET
+    back = [b for b in at.button if b.key == BACK]
+    assert len(back) == 1 and PAGE_LABELS[origin] in back[0].label         # 跳轉＋返回成組
+
+
+@pytest.mark.parametrize("page", [P4_TARGET, P4_DATA])
+def test_jump_button_absent_on_target_and_data_pages(jump_on, page):
+    at = _at()
+    _go(at, page)
+    assert not [b for b in at.button if b.key == JUMP]
+
+
+def test_jump_writes_only_the_nav_key_and_no_symbol(jump_on, session_write_log):
+    at = _at()
+    _go(at, P4_HOLD)
+    session_write_log.clear()
+    [b for b in at.button if b.key == JUMP][0].click().run(timeout=60)
+    keys = {k for op, k in session_write_log if op == "__setitem__"}
+    assert "ui2_page" in keys
+    assert not (keys & {"ui2_keep_lookup_text"})                             # ⛔ 不帶代號
+
+
+@pytest.mark.parametrize("bad", ["evil", None, 7, "", ["x"], P4_MARKET, P4_HOLD, "2330"])
+def test_go_jump_negative_control_only_target_is_accepted(monkeypatch, bad):
+    state: dict = {}
+    monkeypatch.setattr(SHELL.st, "session_state", state)
+    SHELL._go_jump(bad)
+    assert state == {}, bad
+
+
+def test_go_jump_target_writes_only_the_nav_key(monkeypatch):
+    state: dict = {}
+    monkeypatch.setattr(SHELL.st, "session_state", state)
+    SHELL._go_jump(P4_TARGET)
+    assert state == {SHELL.KEY_PAGE: P4_TARGET}
