@@ -548,7 +548,7 @@
 | **DEC178-QB3-ROUTING-GAPS** | OPEN | PROJECT_RULES §34 路由缺口候選（無一般實作 AI 列、「非作者」層級未界定、A／C 重疊判準、A／B／C 代號同名）；P3，改須 PR＋非作者 QA；PROJECT_RULES 已改版是否仍適用 NV。owner 總管。NV |
 | **DEC180-LEGACY-PROXY-OBSERVATIONS-P1-P9** | OPEN | DEC180-LEGACY-PROXY：舊 UI 資料問題觀察 P1～P9（proxy 解析器不一致、繞過 proxy_helper、import 時綁定、失敗被 cache、NAS host 印出、3.11 vs 3.14 等）僅登記；P3，無實際 bug 觸發不動，隨 Old UI 退場評估。 |
 | **BR-RULE-RECONCILE** | HOLD | BR-RULE-RECONCILE：分支刪除程序（DEC-012、DEC-147 第4點、PROJECT_RULES 刪除前重查）並存之殘留衝突，僅在真有分支擬實際刪除時才提出（附推薦）；刪除未授權，逐批核准（RR1206-CARD-8）。 |
-| **OLDUIFIRST-DEC-GAP** | DONE | OLDUIFIRST-DEC-GAP：失去必要性（DEC-246）。舊 UI 已停用，Old UI First 之舊頁面對照義務已由客戶 c7579959506 取代，該治理檔現僅為取數／NAS 技術參考；原「無對應 DEC」缺口不再需補。 |
+| **OLDUIFIRST-DEC-GAP** | HOLD | OLDUIFIRST-DEC-GAP：失去必要性（DEC-246；正式取代，非 DONE）；恢復條件＝舊 UI 重啟。舊 UI 已停用，Old UI First 之舊頁面對照義務已由客戶 c7579959506 取代，該治理檔現僅為取數／NAS 技術參考；原「無對應 DEC」缺口不再需補。 |
 | **B-PREVIEW-VERSION-DEFER** | HOLD | B-PREVIEW-VERSION-DEFER：🗂「程式版本」列因需放寬 G4B 而暫緩（總管 #7033108095）；trigger＝Cloud 有已驗證部署版本證據／受核准 immutable build identity 且可可靠傳至 runtime；不得 L5 自讀 .git、GitHub API 查 main、硬編 SHA、憑 branch 推算；Work 只能以功能指紋判版本，不冒充 SHA。 |
 | **O1-1313-NB-1** | OPEN | #1313 移植（RR1206-PORT-1313）時併補：OHLC raw 16／17 位、STALE 收盤＋OHLC OK、OHL 範圍三項測試缺口；「候選」措辭 8 處與 DEC-229 漏記 IndexOhlcRow 欄；證據檔 README／git_sha／PNG 守衛。owner B1。 |
 | **BL-L3275** | OPEN | data_cache/NOTICE.md 守衛詞表存活突變缺口（版本變體、SPDX、「依資料提供機關指定方式顯名」）；建議改以 NOTICE 全文 pin／允許句白名單取代黑名單；非阻擋。 |
