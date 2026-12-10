@@ -27,6 +27,7 @@ def test_candidates_carry_current_and_prev_year_season():
     {}, {"roc_year": 115, "season": 2}, {"roc_year": 115, "season": 2, "prev_roc_year": None},
     {"roc_year": "x", "season": 2, "prev_roc_year": 114}, {"roc_year": 115, "season": 5, "prev_roc_year": 114},
     {"roc_year": 115, "season": 0, "prev_roc_year": 114}, {"roc_year": 0, "season": 2, "prev_roc_year": 114},
+    {"roc_year": 115, "season": 2, "prev_roc_year": 113}, {"roc_year": 115, "season": 2, "prev_roc_year": 115},   # S2：prev≠roc−1
     None,
 ])
 def test_bad_meta_fails_closed_no_guessing(meta):
@@ -49,10 +50,27 @@ def test_prev_year_season_hit_excluded():
 
 
 def test_negative_controls_not_blocked():
-    # 114Q2 名單列在 meta 為 114Q1／113 年時不命中（不回補舊 cohort 之外的季別）；同號 15990 嚴格相等不命中
-    m = {"roc_year": 114, "season": 1, "prev_roc_year": 113}
-    assert M._apply_c17_quarantine(["1776", "1599"], m, requested_n=2)[0] == ["1776", "1599"]
+    # 未在名單的股號不擋；15990 嚴格相等不命中
+    assert M._apply_c17_quarantine(["2330", "2317"], META, requested_n=2)[0] == ["2330", "2317"]
     assert M._apply_c17_quarantine(["15990"], META, requested_n=1)[0] == ["15990"]
+
+
+def test_manifest_season_outside_candidate_seasons_fails_closed():
+    """P1 S1：meta 換季後（候選 seasons 不再涵蓋 manifest 季別）不得默默放行 → ValueError（main 回 1）。"""
+    m = {"roc_year": 116, "season": 1, "prev_roc_year": 115}
+    with pytest.raises(ValueError, match="候選季別集合以外"):
+        M._apply_c17_quarantine(["1776", "1599"], m, requested_n=2)
+
+
+def test_injected_out_of_scope_manifest_row_turns_red():
+    """負控（注入 114Q1 列→紅）：manifest 含候選 seasons 以外的季別即 fail-closed；移除該列則通過。"""
+    base = [{"stock_id": "1599", "season": "115Q2"}, {"stock_id": "1776", "season": "114Q2"}]
+    inj = base + [{"stock_id": "2330", "season": "114Q1"}]
+    assert M._apply_c17_quarantine(["2330", "1599"], META, requested_n=2, manifest=[
+        {**e, "reason": "x", "data_version": "x", "release_condition": "x"} for e in base])[0] == ["2330"]
+    with pytest.raises(ValueError, match="114Q1"):
+        M._apply_c17_quarantine(["2330", "1599"], META, requested_n=2, manifest=[
+            {**e, "reason": "x", "data_version": "x", "release_condition": "x"} for e in inj])
 
 
 def test_all_blocked_is_not_success():
@@ -126,7 +144,9 @@ def test_flag_on_all_blocked_no_freeze_exit0(env, monkeypatch, capsys):
     import src.services.fundamental_screener_service as S
     monkeypatch.setattr(S, "get_ranked_picks", lambda *a, **k: (pd.DataFrame({"代碼": ["1599"], "名稱": ["b"]}), ""))
     assert M.main(["--top-n", "1", "--c17-quarantine"]) == 0
-    assert calls["freeze"] == [] and "無樣本" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert calls["freeze"] == [] and "無樣本" in out
+    assert "::warning::" in out and "非成功" in out                  # P1 NIT：全擋時可見訊號（不改 exit 0 語意）
 
 
 # ── 邊界：workflow／cron 不動；旗標預設關 ──
@@ -152,3 +172,9 @@ def test_public_log_shows_only_generic_reason_code_never_internal_details():
         assert e["reason"] not in note and e["data_version"] not in note
     for bad in ("_find_col", "#1591", "MOPS", "t163sb04", "子字串", "誤配", "fetched", "REFETCH"):
         assert bad not in note, bad
+
+
+def test_flag_on_manifest_season_outside_blocks_freeze_exit1(env, monkeypatch):
+    calls, L = env
+    monkeypatch.setattr(L, "load_fundamentals_snapshot", lambda: (None, None, {"roc_year": 116, "season": 1, "prev_roc_year": 115}))
+    assert M.main(["--top-n", "3", "--c17-quarantine"]) == 1 and calls["freeze"] == []

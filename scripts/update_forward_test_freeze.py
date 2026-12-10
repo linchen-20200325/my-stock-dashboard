@@ -63,10 +63,12 @@ C17_PUBLIC_REASON_CODE = "C17_UNVERIFIED_SNAPSHOT"   # 公開 log 用通用原�
 
 
 def _c17_candidates(codes: list[str], meta: dict) -> list[dict]:
-    """AUD-C17 C3 接入：把凍結候選碼配上「排序所依賴的季別集合」（本期＋去年同季，自快照 meta）。
+    """AUD-C17 C3 接入：把凍結候選碼配上「本腳本能證明的排序所依賴季別」＝本期＋去年同季（自快照 meta；#1644 契約）。
 
-    季別格式 "{民國年}Q{季}"（與 data_cache/fundamentals 檔名同格式）。meta 缺 roc_year／season／prev_roc_year 或型別不合
-    → ValueError（fail-closed：不推測、不補年份；呼叫端據此拒絕凍結）。**不遞補、不改排序**（僅組候選形狀）。
+    季別格式 "{民國年}Q{季}"（與 data_cache/fundamentals 檔名同格式）。⚠ 範圍限制（誠實揭露）：排序另會讀其他季別
+    （跨季趨勢／單季化需前一季），**本函式不推測、不擴取**；manifest 若含此集合以外的季別，由 `_apply_c17_quarantine`
+    fail-closed（不凍結），而不是默默放行。meta 缺 roc_year／season／prev_roc_year、型別不合、季別超範圍，或
+    `prev_roc_year != roc_year-1`（去年同季必須恰為上一民國年）→ ValueError（fail-closed：不推測、不補年份）。**不遞補、不改排序**。
     """
     try:
         roc, season = int(meta["roc_year"]), int(meta["season"])
@@ -78,6 +80,8 @@ def _c17_candidates(codes: list[str], meta: dict) -> list[dict]:
         raise ValueError(f"快照 meta 缺必要欄位或型別不合，無法判定排序所依賴季別：{type(_e).__name__}") from _e
     if not 1 <= season <= 4 or roc < 1 or prev_roc < 1:
         raise ValueError("快照 meta 季別超出範圍")
+    if prev_roc != roc - 1:
+        raise ValueError("快照 meta 的 prev_roc_year 不等於 roc_year-1，無法確認去年同季")
     _seasons = [f"{roc}Q{season}", f"{prev_roc}Q{season}"]
     return [{"stock_id": str(c), "seasons": list(_seasons)} for c in codes]
 
@@ -90,7 +94,13 @@ def _apply_c17_quarantine(codes: list[str], meta: dict, *, requested_n: int, man
     """
     from shared.c17_quarantine import POPULATION_CAVEAT, apply_quarantine, load_manifest
     _m = load_manifest() if manifest is None else manifest
-    _res = apply_quarantine(_c17_candidates(codes, meta), _m, requested_n=requested_n)
+    _cands = _c17_candidates(codes, meta)
+    _covered = {x for c in _cands for x in c["seasons"]}
+    _outside = sorted({str(e["season"]) for e in _m} - _covered)
+    if _outside:
+        # manifest 含候選所帶季別以外的季別 → 該列在本次凍結不會被比對（會默默放行）→ fail-closed，須先更新 manifest／契約
+        raise ValueError(f"manifest 含候選季別集合以外的季別 {_outside}（候選 seasons={sorted(_covered)}），不凍結")
+    _res = apply_quarantine(_cands, _m, requested_n=requested_n)
     # 公開 Actions log：只印通用原因碼（細節留 manifest；G1 SHOULD-1：不外露內部函式名／PR 編號／取數版本）
     _note = (f"requested_n={_res.requested_n} actual_n={_res.actual_n} excluded={len(_res.excluded)}"
              + "".join(f"；{x.stock_id}@{x.season}：{C17_PUBLIC_REASON_CODE}" for x in _res.excluded)
@@ -99,6 +109,7 @@ def _apply_c17_quarantine(codes: list[str], meta: dict, *, requested_n: int, man
 
 
 def main(argv=None) -> int:
+    # 退出碼語意（C17 旗標開啟時）：1＝無法證明隔離已正確套用（fail-closed，不凍結）；0＋`::warning::`＝隔離後無樣本、刻意不凍結（非成功）。
     from shared.forward_test_thresholds import FORWARD_TEST_FREEZE_TOP_N
     from src.services.forward_test_service import freeze_current_picks_local
     from src.services.fundamental_screener_service import (
@@ -157,6 +168,7 @@ def main(argv=None) -> int:
             return 1
         print(f"[ft_freeze] C17 quarantine: {_qnote}")
         if not _qok:
+            print("::warning::[ft_freeze] C17 隔離後無樣本 → 本月刻意不凍結（exit 0＝刻意不凍結，非成功；不遞補）")
             print("[ft_freeze] ⚠️ C17 隔離後無樣本 → 本月不凍結（不遞補、不造成功），exit 0。")
             return 0
 
