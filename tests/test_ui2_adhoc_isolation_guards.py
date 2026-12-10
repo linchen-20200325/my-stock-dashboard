@@ -207,8 +207,14 @@ def test_state_equality_check_bites_when_a_lookup_mutates_the_holdings_or_rankin
 # ════════════════════════════════════════════════════════════════════
 # (iii) O1 非作者缺口（#1608 QA）：寫入動詞前綴補齊（單調加嚴；無豁免）
 # ════════════════════════════════════════════════════════════════════
-_O1_VERBS = ("insert", "push", "upsert", "put", "create", "delete", "replace", "persist", "store", "commit", "sync",
+_O1_VERBS = ("insert", "push", "upsert", "create", "delete", "replace", "persist", "store", "commit", "sync",
              "submit", "patch", "merge", "drop")
+
+
+def test_put_is_deliberately_excluded_so_benign_input_output_names_are_not_hit():
+    """AI2 裁示：put_ 不收（input_holdings／output_holdings 為良性唯讀識別字）。"""
+    assert not any(w.startswith("put_") for w in _ISOLATION_BANNED_WRITE_SURFACE)
+    assert check_adhoc_isolation("def f(input_holdings):\n    return output_holdings\n", _ISOLATION_BANNED_WRITE_SURFACE) == []
 
 
 def test_extra_verbs_are_exactly_the_o1_list_and_cover_every_noun():
