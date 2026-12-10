@@ -132,9 +132,11 @@ def test_token_holding_panel_adds_reload_and_logout_buttons_and_no_login_link(pa
     assert got["buttons"] == sorted(plain["buttons"] + [H.DRAFT_LABEL_LOGOUT, H.DRAFT_LABEL_RELOAD])
 
 
-@pytest.mark.parametrize("page", [P4_MARKET, P4_TARGET, P4_DATA])
+# Q9（GPT #1199）：🗂 資料頁的「Active Sheet 連線」欄改接同一個 panel（見 tests/test_ui2_data_sheet_status_q9.py）→ 本守衛不再含資料頁；
+# 資料頁「除該欄外逐位元不變」由 Q9 測試釘住。市場／標的頁在任何 panel 下仍逐位元相同。
+@pytest.mark.parametrize("page", [P4_MARKET, P4_TARGET])
 @pytest.mark.parametrize("panel", [LOGGED_OUT, ERROR_PANEL, AUTHORIZED], ids=["logged_out", "error", "authorized"])
-def test_other_three_pages_are_identical_under_any_panel(page, panel):
+def test_other_two_pages_are_identical_under_any_panel(page, panel):
     assert screen(start(panel, page=page)) == screen(start(None, pass_holdings=False, page=page))
 
 
