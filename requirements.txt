@@ -88,7 +88,6 @@ pyarrow>=14,<25
 # 0.2.40～0.2.51 拒收本 repo 用的 period(`60d`／`9mo`,不在 Yahoo validRanges)→ 空表。0.2.52 起本地換算
 # 自訂 period(`utils.is_valid_period_format`)。逐版原始碼查證;0.2.36～0.2.38 對 60d/9mo 的實際行為無法離線驗證。
 yfinance>=0.2.52,<2.0
-google-generativeai>=0.5.0,<2.0
 curl-cffi>=0.6.0,<1.0
 
 # ── HTTP / 解析(major version stable)──────────────────────

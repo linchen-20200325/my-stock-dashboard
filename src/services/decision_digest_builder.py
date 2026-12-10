@@ -190,31 +190,44 @@ def _flag(v: Any, name: str) -> bool:
     raise TypeError(f"{name} 必須是 bool 或 None：{type(v).__name__} {v!r}")
 
 
-def _market_section(macro_state: Mapping | None, stamp: SourceStamp | None) -> FactSection:
+def _eff_stamp(fid: str, section_stamp: SourceStamp | None,
+               fact_stamps: Mapping[str, SourceStamp] | None) -> SourceStamp | None:
+    """該 Fact 實際採用的資料日戳：有 `fact_stamps[fid]` 用它（逐指標日期），否則沿用 section 戳（既有行為）。"""
+    if fact_stamps is not None and fid in fact_stamps:
+        return fact_stamps[fid]
+    return section_stamp
+
+
+def _market_section(macro_state: Mapping | None, stamp: SourceStamp | None,
+                    fact_stamps: Mapping[str, SourceStamp] | None = None) -> FactSection:
     loaded = _flag(_get(macro_state, "is_loaded"), "macro_state['is_loaded']")
-    usable = loaded and stamp is not None
-    src = stamp.source if stamp is not None else _SRC_MACRO
 
     def text_fact(fid: str, raw: Any, banned: frozenset, valid: Any) -> Fact:
+        st = _eff_stamp(fid, stamp, fact_stamps)
+        usable = loaded and st is not None
+        src = st.source if st is not None else _SRC_MACRO
         t = _text_or_none(raw, banned) if loaded else None
         if t is None or not usable:
             return _missing(fid, src)                       # MISSING 優先於 INVALID
         if t.strip().lower() not in valid:                  # 名單外的非空值：有值但不合法（值丟棄）
             return _invalid(fid, src)
-        return Fact(fact_id=fid, status=DataStatus.OK, provenance=_prov_from(stamp), text=t)
+        return Fact(fact_id=fid, status=DataStatus.OK, provenance=_prov_from(st), text=t)
 
     regime = text_fact("market.regime", _get(macro_state, "regime"), _UNEVALUATED_REGIME, _VALID_REGIMES)
     light = text_fact("market.light", _get(macro_state, "light"), _UNEVALUATED_LIGHT, _VALID_LIGHTS)
 
     h = _get(macro_state, "health") if loaded else None
+    h_st = _eff_stamp("market.health", stamp, fact_stamps)
+    h_usable = loaded and h_st is not None
+    h_src = h_st.source if h_st is not None else _SRC_MACRO
     if h is None:
-        health = _missing("market.health", src)
+        health = _missing("market.health", h_src)
     elif not _finite_number(h):
-        health = _invalid("market.health", src)
-    elif not usable:
-        health = _missing("market.health", src)
+        health = _invalid("market.health", h_src)
+    elif not h_usable:
+        health = _missing("market.health", h_src)
     else:
-        health = Fact(fact_id="market.health", status=DataStatus.OK, provenance=_prov_from(stamp),
+        health = Fact(fact_id="market.health", status=DataStatus.OK, provenance=_prov_from(h_st),
                       value=float(h))
     facts = (regime, light, health)
     av = derive_availability(facts)
@@ -250,7 +263,8 @@ def _pct_fact(fid: str, raw: Any, *, as_of_prov: Provenance | None, src: str) ->
 
 
 def _risk_cap_section(macro_state: Mapping | None, allocation: Any,
-                      macro_stamp: SourceStamp | None) -> RiskCapSection:
+                      macro_stamp: SourceStamp | None,
+                      fact_stamps: Mapping[str, SourceStamp] | None = None) -> RiskCapSection:
     # 只讀 macro_state 的揭露（A.3）；不退而讀 allocation.risk_cap_disclosure（那是另一條取數路徑）。
     disclosure = _get(macro_state, "risk_cap_disclosure")
     snap_date = _snapshot_date(disclosure)
@@ -260,11 +274,16 @@ def _risk_cap_section(macro_state: Mapping | None, allocation: Any,
     cap_valid = cap.status is DataStatus.OK
 
     alloc_loaded = _flag(getattr(allocation, "is_loaded", None), "allocation.is_loaded")
-    lo_prov = _prov_from(macro_stamp) if (alloc_loaded and macro_stamp is not None) else None
+    def _alloc_prov(fid: str) -> Provenance | None:
+        st = _eff_stamp(fid, macro_stamp, fact_stamps)
+        return _prov_from(st) if (alloc_loaded and st is not None) else None
+
     lo_raw = getattr(allocation, "final_lo", None) if alloc_loaded else None
     hi_raw = getattr(allocation, "final_hi", None) if alloc_loaded else None
-    lo = _pct_fact("risk_cap.exposure_lo_pct", lo_raw, as_of_prov=lo_prov, src=_SRC_ALLOCATION)
-    hi = _pct_fact("risk_cap.exposure_hi_pct", hi_raw, as_of_prov=lo_prov, src=_SRC_ALLOCATION)
+    lo = _pct_fact("risk_cap.exposure_lo_pct", lo_raw, as_of_prov=_alloc_prov("risk_cap.exposure_lo_pct"),
+                   src=_SRC_ALLOCATION)
+    hi = _pct_fact("risk_cap.exposure_hi_pct", hi_raw, as_of_prov=_alloc_prov("risk_cap.exposure_hi_pct"),
+                   src=_SRC_ALLOCATION)
     av = derive_availability((cap, lo, hi))
     return RiskCapSection(cap_valid=cap_valid, cap_pct=cap, exposure_lo_pct=lo, exposure_hi_pct=hi,
                           availability=av,
@@ -606,6 +625,23 @@ def _count_holdings_without_station_row(holdings_rows: Sequence[Mapping], statio
 
 
 # ── 入口 ─────────────────────────────────────────────────────────────────
+#: `fact_stamps` 可指定逐指標日期的 Fact id（其餘 Fact 的日期來源固定：cap_pct＝Risk Cap 快照日；行動／持股＝station_stamp）。
+FACT_STAMP_KEYS = frozenset({"market.regime", "market.light", "market.health",
+                             "risk_cap.exposure_lo_pct", "risk_cap.exposure_hi_pct"})
+
+
+def _validate_fact_stamps(fact_stamps: Any) -> None:
+    if fact_stamps is None:
+        return
+    if not isinstance(fact_stamps, Mapping):
+        raise ValueError(f"fact_stamps 必須是 Mapping 或 None：{type(fact_stamps).__name__}")
+    for k, v in fact_stamps.items():
+        if type(k) is not str or k not in FACT_STAMP_KEYS:
+            raise ValueError(f"fact_stamps 含不支援的鍵：{k!r}（允許 {sorted(FACT_STAMP_KEYS)}）")
+        if type(v) is not SourceStamp:
+            raise ValueError(f"fact_stamps[{k!r}] 必須是 SourceStamp：{type(v).__name__}")
+
+
 def build_decision_digest(*, generated_at: datetime,
                           macro_state: Mapping | None = None,
                           macro_stamp: SourceStamp | None = None,
@@ -613,20 +649,27 @@ def build_decision_digest(*, generated_at: datetime,
                           station_rows: Sequence[Mapping] | None = None,
                           station_stamp: SourceStamp | None = None,
                           holdings_rows: Sequence[Mapping] | None = None,
-                          holding_keys: Mapping[str, HoldingKey] | None = None) -> DecisionDigest:
-    """純函式：搬運既有輸出成 `DecisionDigest`（規則見模組 docstring）。違反契約 → `ValueError`。"""
+                          holding_keys: Mapping[str, HoldingKey] | None = None,
+                          fact_stamps: Mapping[str, SourceStamp] | None = None) -> DecisionDigest:
+    """純函式：搬運既有輸出成 `DecisionDigest`（規則見模組 docstring）。違反契約 → `ValueError`。
+
+    `fact_stamps`（加法、可選；P1 OneBrain Q7）：逐指標資料日戳，鍵須屬 `FACT_STAMP_KEYS`（market.regime／light／health、
+    risk_cap.exposure_lo_pct／hi_pct），值須是 `SourceStamp`；缺省 None＝沿用 section 戳（與修前**逐位相同**）。
+    有給的鍵優先於 `macro_stamp`；未知鍵／型別不對 → `ValueError`（⛔ 不靜默忽略）。
+    """
     _validate_inputs(macro_state, macro_stamp, allocation, station_rows, station_stamp, holdings_rows,
                      holding_keys)
+    _validate_fact_stamps(fact_stamps)
     holdings, actions = _holdings_and_actions(holdings_rows, holding_keys, station_rows, station_stamp)
     digest = DecisionDigest(
         generated_at=generated_at,
-        market=_market_section(macro_state, macro_stamp),
+        market=_market_section(macro_state, macro_stamp, fact_stamps),
         tw_trend=DefinitionSection(definition=DefinitionState.NOT_DEFINED),
         intl_trend=DefinitionSection(definition=DefinitionState.NOT_DEFINED),
         valuation=DefinitionSection(definition=DefinitionState.RESEARCH_ONLY),
         industry=DefinitionSection(definition=DefinitionState.NOT_DEFINED),
         holdings=holdings,
-        risk_cap=_risk_cap_section(macro_state, allocation, macro_stamp),
+        risk_cap=_risk_cap_section(macro_state, allocation, macro_stamp, fact_stamps),
         actions=actions,
         ai_participation=AiParticipation.RULE_ONLY,
     )
@@ -634,4 +677,4 @@ def build_decision_digest(*, generated_at: datetime,
     return digest
 
 
-__all__ = ["SourceStamp", "build_decision_digest", "ActionSelectionPlan", "plan_action_selection"]
+__all__ = ["SourceStamp",  "build_decision_digest", "ActionSelectionPlan", "plan_action_selection"]

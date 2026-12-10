@@ -79,6 +79,10 @@ STOCK_SWAP_GRADES: tuple[str, ...] = ("C", "F")
 # assess_stock 用此防禦:非此集合的 grade（上游契約漂移 / 髒值）一律當「資料不足」,
 # 不誤判成「續抱」(§1 不對不可信的 grade 假裝有結論)。
 STOCK_HEALTH_GRADES: tuple[str, ...] = ("A+", "A", "B+", "B", "C", "F")
+# 「本輪不評等」的哨兵值：`no_ai_overall_verdict` 在損益表／資產負債表缺漏或一項都算不出時回 `grade="N/A"`
+# （P0／P0-B；**須與該函式的字面一致**，`tests/test_fh_s2b0_na_grade.py` 以真實引擎輸出釘死）。
+# 它是**合法的「沒有等級」**，不是契約漂移：`assess_stock` 一律視同 None（資料不足），不得標成 contract_drift。
+STOCK_HEALTH_GRADE_UNRATED: str = "N/A"
 
 
 def normalize_ticker(ticker: str) -> str:
