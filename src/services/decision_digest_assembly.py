@@ -65,7 +65,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any, Mapping, Sequence
 
 from shared.decision_digest import (
@@ -79,6 +79,7 @@ from shared.decision_digest_coverage import (
 from shared.decision_digest_rules import assert_strict
 from shared.fetch_outcome import FetchOutcome
 from shared.freshness_policy import FreshnessStatus
+from shared.system_action_contract import ActionSourceStamp
 from src.services.decision_digest_builder import (
     SourceStamp, build_decision_digest, plan_action_selection,
 )
@@ -374,4 +375,64 @@ def assemble_digest(*, generated_at: datetime,
     return AssembledDigest(digest=digest, coverage=coverage)
 
 
-__all__ = ["EvidenceInput", "AssembledDigest", "assemble_digest"]
+# ═════════════════════════════════════════════════
+# 資料日戳適配（P1 OneBrain Q7；純函式、離線、零 production caller）
+#   - `SourceStamp`（builder）為 Digest 的**單一權威**日戳型別；`ActionSourceStamp`（L0 動作契約；as_of 為 str|None）
+#     只經下方單向適配器承接，兩種型別的凍結契約都不動。
+#   - ⛔ 不以 `generated_at`／今天／讀取時刻（read_at）代 as_of；缺就是缺。
+# ═════════════════════════════════════════════════
+
+
+def _is_strict_iso(v: str) -> bool:
+    """嚴格 YYYY-MM-DD 形狀（僅 ASCII 數字；不含空白／換行／時間）。"""
+    return (type(v) is str and len(v) == 10 and v[4] == "-" and v[7] == "-"
+            and all(c in "0123456789" for c in v[:4] + v[5:7] + v[8:]))
+
+
+def action_stamp_to_source_stamp(stamp: ActionSourceStamp | None, *,
+                                 fetched_at: datetime | None = None) -> SourceStamp | None:
+    """`ActionSourceStamp` → `SourceStamp`（單向）。
+
+    - `None`／`as_of` 缺／`source` 缺 → `None`（＝無戳；⛔ 不補今天、⛔ 不用 generated_at）。
+    - `as_of` 必須是嚴格 `YYYY-MM-DD` 且為真實日期；否則 `ValueError`（Fail Loud，不猜格式、不吞）。
+    - `fetched_at` 由呼叫端明確給（tz-aware 或 None）；由 `SourceStamp` 自己驗證。
+    """
+    if stamp is None:
+        return None
+    if type(stamp) is not ActionSourceStamp:
+        raise TypeError(f"stamp 必須是 ActionSourceStamp 或 None：{type(stamp).__name__}")
+    if stamp.as_of is None or stamp.source is None:
+        return None
+    if not _is_strict_iso(stamp.as_of):
+        raise ValueError(f"ActionSourceStamp.as_of 必須是嚴格 YYYY-MM-DD：{stamp.as_of!r}")
+    try:
+        d = date.fromisoformat(stamp.as_of)
+    except ValueError as exc:
+        raise ValueError(f"ActionSourceStamp.as_of 不是真實日期：{stamp.as_of!r}") from exc
+    return SourceStamp(source=stamp.source, as_of=d, fetched_at=fetched_at)
+
+
+def conservative_as_of(required: Mapping[str, SourceStamp | None]) -> date | None:
+    """多輸入證據段的保守覆蓋日＝所有**必要**輸入 `as_of` 的最小值（最舊者）。
+
+    - 任一必要輸入缺戳（`None`）→ `None`（整段不可判；⛔ 不以其餘日期頂替）。
+    - 空 mapping → `None`（沒有必要輸入＝無從宣稱覆蓋日）。
+    - 值必須是 `SourceStamp` 或 `None`；其他型別 → `TypeError`。
+    - 「哪些輸入是必要」由呼叫端以參數決定（本函式不綁定母集，待 R7-S10 裁示）；選用輸入請勿放入。
+    """
+    if not isinstance(required, Mapping):
+        raise TypeError(f"required 必須是 Mapping：{type(required).__name__}")
+    if not required:
+        return None
+    dates = []
+    for name, stamp_ in required.items():
+        if stamp_ is None:
+            return None
+        if type(stamp_) is not SourceStamp:
+            raise TypeError(f"required[{name!r}] 必須是 SourceStamp 或 None：{type(stamp_).__name__}")
+        dates.append(stamp_.as_of)
+    return min(dates)
+
+
+__all__ = ["EvidenceInput", "AssembledDigest", "assemble_digest", "action_stamp_to_source_stamp",
+           "conservative_as_of"]

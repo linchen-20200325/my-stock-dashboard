@@ -864,6 +864,12 @@ def assess_stock(*, ticker: str, name: str, asset_class: str,
     _breakdown = bool(trend.get("is_breakdown"))     # 盈轉虧 / 逐季多項轉差
     _turnaround = bool(trend.get("is_turnaround"))   # 虧轉盈 / 逐季改善
 
+    # 財報體檢「本輪不評等」（grade="N/A"，引擎 P0／P0-B gate 的合法輸出）＝沒有等級，**不是**契約漂移：
+    # 視同 None → 走 no_input「財報資料不足」，且 mj_grade／mj_score_pct 一併歸 None，下游顯示（「資料不足」）一致。
+    # 只認精確字面；真正不在分級表的髒值（例："Z"）仍走下方 contract_drift。
+    if isinstance(mj_grade, str) and mj_grade.strip() == T.STOCK_HEALTH_GRADE_UNRATED:
+        mj_grade, mj_score_pct = None, None
+
     _miss = ""
     if mj_grade is None or mj_grade not in T.STOCK_HEALTH_GRADES:
         # 缺財報 或 grade 非已知分級（上游契約漂移/髒值）→ 不對不可信 grade 假裝有結論。

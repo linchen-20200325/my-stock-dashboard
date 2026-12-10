@@ -56,8 +56,10 @@ def run_macro_trio_and_persist(
     def _job_bias():
         # closure dep: tw_raw.get('台股加權指數')
         try:
+            from src.compute.macro.intraday_bar import drop_in_progress_tw_bar
             from src.data.macro.macro_snapshot import compute_twii_bias
-            return compute_twii_bias(tw_raw.get('台股加權指數'))
+            # DH-INTRADAY-BAR-VIX-BIAS-MA5：盤中進行中棒不入 BIAS240（L3 注入 L2 純函式；L1 本身不 import L2）。
+            return compute_twii_bias(tw_raw.get('台股加權指數'), bar_filter=drop_in_progress_tw_bar)
         except Exception as _bias_e:
             print(f'[Bias] compute_twii_bias 失敗: {_bias_e}')
             return None

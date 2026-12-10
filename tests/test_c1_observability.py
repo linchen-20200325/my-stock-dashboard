@@ -486,6 +486,10 @@ def c1_revert_for(file_path, code: str) -> str:
     # 📌 Q6 Phase 2（有意識的接鏈，⛔ 不是漏改）：R 路徑 VIX 壞值→無資料改了 `risk_radar.py`，最新一批先換回。
     from tests.test_risk_radar_vix_revert_chain import risk_radar_vix_revert_for
     code = risk_radar_vix_revert_for(rel, code)
+    # 📌 DH-INTRADAY-BAR（2026-12；有意識的接鏈，⛔ 不是漏改）：台股盤中進行中日 K 棒不入 BIAS240／MA5 ⇒ 最新的那一批先換回
+    #   （`intraday_revert_for` 只套一次；⛔ 不動本表與基底 sha）。
+    from tests.test_intraday_bar_revert_chain import intraday_revert_for
+    code = intraday_revert_for(rel, code)
     # 📌 C2a-2（DEC-080，2026-10-24；有意識的接鏈，⛔ 不是漏改）：C2a-2 改了 `risk_cap_apply.py`（被 dec074／vn1store／
     #   c21／z66b…等舊批次鏈管）⇒ 最新的那一批先換回（鏈頭往前接一節；`c2a_revert_for` 只套一次；⛔ 不動本表與 C1_BASE_SHA）。
     from tests.test_c2a_risk_cap_shadow import c2a_revert_for

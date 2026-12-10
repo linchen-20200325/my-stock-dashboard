@@ -257,3 +257,96 @@ def test_inventory_prev_absent_two_cases_in_one_place():
     pos = _rule(_without("存貨前期(千)"))["Cash_Flow_Adequacy"]
     zero = _rule({**_without("存貨前期(千)"), "存貨(千)": 0})["Cash_Flow_Adequacy"]
     assert pos == FHE.NA_FIELD_ABSENT and zero.endswith("(1Q估)")
+
+
+# ═════════════════════════════════════════════════════════════
+# O1 SHOULD（#1616）：prev_period_data 的五欄也要釘死「查無＝None、真 0＝0、有值＝原值」
+#   三個日期才分得出 `_pp`（上一季＝D0）與 `_pp_prv`（上上季＝DM1，供存貨前期）。
+#   每項附突變：把 src 對應 `_v_opt` 改回 `_v` ⇒ 查無變 0.0 ⇒ 下列斷言轉紅（見 PR 描述的突變結果）。
+# ═════════════════════════════════════════════════════════════
+_DM1 = "2026-03-01"
+_D0P, _D1P = "2026-04-30", "2026-06-30"
+
+
+def _fetch3(monkeypatch, bs_by_date: dict, cf_by_date: dict) -> dict:
+    is_ = {d: dict(_IS) for d in (_DM1, _D0P, _D1P)}
+    return _fake_finmind(monkeypatch, bs_by_date, cf_by_date, is_)
+
+
+def _three(bs_over=None, cf_over=None, *, drop_bs_at=None, drop_cf_at=None):
+    """三個日期的 BS／CF；`drop_*_at={date: (keys…)}` 只在指定日期拿掉科目；Ellipsis 值＝拿掉。"""
+    bs, cf = {}, {}
+    for d in (_DM1, _D0P, _D1P):
+        b = {k: v for k, v in {**_BS, **(bs_over or {})}.items() if v is not Ellipsis}
+        c = {k: v for k, v in {**_CF, **(cf_over or {})}.items() if v is not Ellipsis}
+        for k in (drop_bs_at or {}).get(d, ()):
+            b.pop(k, None)
+        for k in (drop_cf_at or {}).get(d, ()):
+            c.pop(k, None)
+        bs[d], cf[d] = b, c
+    return bs, cf
+
+
+def test_prev_period_present_values_pinned(monkeypatch):
+    bs, cf = _three(cf_over={"CashDividendsPaid": -120_000})
+    pp = _fetch3(monkeypatch, bs, cf)["prev_period_data"]
+    assert pp["存貨前期(千)"] == 400_000 and pp["現金股利(千)"] == 120_000
+    assert pp["固定資產(千)"] == 1_500_000 and pp["長期投資(千)"] == 200_000
+
+
+def test_prev_period_inventory_prev_absent_is_none_not_zero(monkeypatch):
+    """存貨前期取自上上季（DM1）：DM1 沒有存貨科目 → None（⛔ 不是 0）。"""
+    bs, cf = _three(drop_bs_at={_DM1: ("Inventories",)})
+    pp = _fetch3(monkeypatch, bs, cf)["prev_period_data"]
+    assert pp["存貨前期(千)"] is None
+    assert pp["存貨(千)"] == 400_000             # 上一季本身的存貨不受影響（非 S1 欄位，維持舊行為）
+
+
+def test_prev_period_inventory_prev_true_zero_is_zero(monkeypatch):
+    bs, cf = _three()
+    bs[_DM1]["Inventories"] = 0
+    pp = _fetch3(monkeypatch, bs, cf)["prev_period_data"]
+    assert pp["存貨前期(千)"] == 0 and pp["存貨前期(千)"] is not None
+
+
+def test_prev_period_ppe_absent_is_none_and_true_zero_is_zero(monkeypatch):
+    bs, cf = _three(drop_bs_at={_D0P: ("PropertyPlantAndEquipmentNet",)})
+    assert _fetch3(monkeypatch, bs, cf)["prev_period_data"]["固定資產(千)"] is None
+    bs2, cf2 = _three()
+    bs2[_D0P]["PropertyPlantAndEquipmentNet"] = 0
+    v = _fetch3(monkeypatch, bs2, cf2)["prev_period_data"]["固定資產(千)"]
+    assert v == 0 and v is not None
+
+
+def test_prev_period_long_term_investment_absent_is_none_and_true_zero_is_zero(monkeypatch):
+    bs, cf = _three(drop_bs_at={_D0P: ("LongTermInvestments",)})
+    assert _fetch3(monkeypatch, bs, cf)["prev_period_data"]["長期投資(千)"] is None
+    bs2, cf2 = _three()
+    bs2[_D0P]["LongTermInvestments"] = 0
+    v = _fetch3(monkeypatch, bs2, cf2)["prev_period_data"]["長期投資(千)"]
+    assert v == 0 and v is not None
+
+
+def test_prev_period_cash_dividend_absent_is_none_and_true_zero_is_zero(monkeypatch):
+    bs, cf = _three(cf_over={"CashDividendsPaid": Ellipsis})
+    assert _fetch3(monkeypatch, bs, cf)["prev_period_data"]["現金股利(千)"] is None
+    bs2, cf2 = _three(cf_over={"CashDividendsPaid": 0})
+    v = _fetch3(monkeypatch, bs2, cf2)["prev_period_data"]["現金股利(千)"]
+    assert v == 0 and v is not None
+
+
+def test_prev_period_absent_fields_flow_to_l3_as_not_evaluated(monkeypatch):
+    """L1→L3：prev_period_data 缺固定資產／存貨前期 → 對上一季跑體檢時 C／B 項「未評估」，不是假算。"""
+    bs, cf = _three(drop_bs_at={_D0P: ("PropertyPlantAndEquipmentNet",), _DM1: ("Inventories",)})
+    pp = _fetch3(monkeypatch, bs, cf)["prev_period_data"]
+    rule = FHE._no_ai_survival(pp)["Survival_Module"]["Rule_100_100_10"]
+    assert rule["Cash_Flow_Adequacy"] == FHE.NA_FIELD_ABSENT
+    assert rule["Cash_Reinvestment"] == FHE.NA_NO_PPE
+
+
+def test_v_opt_treats_nonfinite_as_absent_while_legacy_v_returns_nan(monkeypatch):
+    """O1 NIT：`_v_opt` 與 `_v` 僅在「有限值域」相同；FinMind 回 nan／inf 時 `_v_opt` 視為查無（None），
+    `_v` 回 nan（後續 round() 會炸）。釘住差異，避免文件再寫成「完全相同」。"""
+    for bad in (float("nan"), float("inf")):
+        out = _fetch(monkeypatch, cf_over={"AcquisitionOfPropertyPlantAndEquipment": bad})
+        assert out["資本支出(千)"] is None, bad
