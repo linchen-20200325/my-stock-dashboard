@@ -47,7 +47,7 @@
 
 - **Stage F**：B0 維持實際 caller HOLD，不以僅 TWII 代完整母集（GPT c7473634846）；缺口、分母、合法來源沿原解阻。
 - **58 原因碼＋19 標籤與空狀態文案**：對照表 `docs/vnext/R7_REASON_CODE_COPY_MAP_2026-12-07.md`；58＋19 依 R7 §10 及 c7479834491 的產品 Copy 裁定，已核範圍不重問；實作、驗收與未結義務（L15 單位等）見 BACKLOG `R7-S10-COPY`／`R7-S10-VALUED-SEGMENT`，未驗不稱完成。本人核准原件與 GPT 審查分列，不升格候選。
-- **P0 治理修正**：P0 治理原已驗部分保留；現行管理與驗收方法＝#1199 c7506186266，具名未結義務按原 BACKLOG／PR；歷史裁示僅定點追溯，不作開工入口。
+- **P0 治理修正**：P0 治理原已驗部分保留；現行管理與驗收方法＝#1199 c7506186266，具名未結義務按原 BACKLOG／PR；治理取代讀法（資訊類型→權威位置、真正取代式修正、五級優先序、資料層持續整理）＝客戶 #1199 c7572755395（DEC-243），PROJECT_RULES 落地 PR 合併前以 DEC-243 為準；歷史裁示僅定點追溯，不作開工入口。
 - **R7 §10 待查證項**：`R7-S10-*`、`R7-ALERT-HYSTERESIS-PARAMS`、`R7-DEGRADE-L1L2-POPULATION`、`R6-PAGENAME-INPAGE-OPEN`（owner 依各列，見 `docs/BACKLOG.md`）。
 - **軸級聚合**：`FOURAXIS-AXIS-AGGREGATION-OPEN`。四軸目前無 production producer，四軸值全為未知／資料未取得，不得視為已交付能力（GPT c7482775146）。
 - **`DATACONTRACT-CHIPS-TTL-LABEL`**：WAIT；修法需改 95 個守衛 digest／還原鏈（責任 AI2→GPT）。

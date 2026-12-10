@@ -29,9 +29,18 @@ CHIP_LITERAL = "⬜ 尚未提供"
 _CAP_RE = re.compile(r'<div class="ui2-primary-slot ui2-h-cap".*?</div></div>', re.S)
 _HEAD_RE = re.compile(r'<div role="heading"[^>]*>(.*?)</div>', re.S)
 _SUBJECT = r"(?:Portfolio\s*Risk\s*Cap|Risk\s*Cap|風險上限|持股上限|投資上限|建議持股區間|建議持股水位|持股水位)"
-#: 「已／現已／正式 ＋ 啟用／開放／生效／上線／設定」；前面是 尚／未／不 者（尚未開放、不是…）不算宣稱。
-_CLAIM_RE = re.compile(r"(?<![尚未不])(?:已|現已|正式)(?:啟用|開放|生效|上線|設定)")
+#: O1 #1609 加嚴（單調）：前綴「已／已經／現已／現在／正式」＋{啟用／開放／生效／上線／設定／可使用／提供／開通}（前綴與動詞間容許空白＝標籤分隔
+#: 「已 啟用」）；後綴「啟用中／生效中」；英文 enabled／active。前面是 尚／未／不 者（尚未開放、不是…）與英文 not／in 開頭不算宣稱。
+#: （補洞）lookbehind 類別加「現」：否則「尚現已開放」的裸「已」在「現」之後逃過否定判斷；「現已」本身仍由專屬分支涵蓋。
+#: O1 #1625 SHOULD（單調加嚴）：動詞補 能使用／落地／套用；英文補 live／available／launched（`not `／`not yet ` 開頭不算；`unavailable`／`inactive` 因 \b 不誤中）。
+_CLAIM_RE = re.compile(
+    r"(?<![尚未不現])(?:已經|現已|已|現在|正式)\s*(?:啟用|開放|生效|上線|設定|可使用|提供|開通|能使用|落地|套用)"
+    r"|(?<![尚未不])(?:啟用|生效)\s*中"
+    r"|(?<!not )(?<!not yet )\b(?:enabled|active|live|available|launched)\b", re.I)
 _BANNED_AFTER_REASON = re.compile(r"投資上限|持股上限|風險上限|建議持股區間")
+
+
+REAL_VM_COUNT = 9     # 現況實測（O1 #1609：門檻 ≥6 → 現況值）
 
 
 def _norm(s: str) -> str:
@@ -89,20 +98,22 @@ def test_all_vms_green(monkeypatch):
         assert check_cap_chunks(chunks) == [], name
         names.append(name)
     assert sum(n.startswith("fake/") for n in names) == 6      # 六個 fake 情境
-    assert sum(n.startswith("real/") for n in names) >= 6      # real snapshot 不少於原本 6 組（防來源被悄悄清空）
+    assert sum(n.startswith("real/") for n in names) == REAL_VM_COUNT   # real snapshot 組數＝現況（不得悄悄清空，也不得悄悄增減）
 
 
 # ── 陰性對照：否定句／尚未開放不誤報 ──────────────────────────────────────────────────
 @pytest.mark.parametrize("txt", [
     "這不是投資上限", "市場端建議區間尚未開放", "尚未開放 Risk Cap", "Risk Cap ⬜ 無法判定",
-    "不是已啟用 的 功能",   # 「不是已啟用」：前綴為「是」不在排除集，但主詞缺席 → 不算宣稱
+    "不是已啟用 的 功能", "Risk Cap not enabled", "Risk Cap inactive", "持股上限尚未 啟用", "風險上限尚未提供",   # 「不是已啟用」：前綴為「是」不在排除集，但主詞缺席 → 不算宣稱
 ])
 def test_negated_phrases_not_flagged(txt):
     assert _claims(txt) == []
 
 
 @pytest.mark.parametrize("txt", [
-    "Portfolio Risk Cap 已啟用", "持股上限已生效", "風險上限現已開放", "建議持股區間已啟用", "投資上限正式上線",
+    "Portfolio Risk Cap 已啟用", "持股上限已生效", "持股上限已經啟用", "持股上限已可使用", "風險上限已提供", "持股上限已開通",
+    "持股上限現在啟用", "持股上限啟用中", "風險上限生效中", "風險上限 enabled", "Risk Cap active", "風險上限已 啟用", "持股上限 已 提供",
+    "建議持股水位 正式 上線", "風險上限現已開放", "建議持股區間已啟用", "投資上限正式上線",
 ])
 def test_claim_phrases_flagged(txt):
     assert _claims(txt) != []
@@ -166,3 +177,81 @@ def test_m7_claim_added_outside_cap_goes_red(monkeypatch):
     chunks = _loaded_chunks(monkeypatch)
     chunks = chunks + ['<div>風險上限已啟用</div>']
     assert check_cap_chunks(chunks)
+
+
+# ── O1 #1609 加嚴後的突變：新增同義宣稱（含標籤分隔、英文）注入整頁 → 必紅 ──────────────────────────────────────────
+@pytest.mark.parametrize("inj", [
+    "<div>持股上限已經啟用</div>", "<div>風險上限已可使用</div>", "<div>風險上限已提供</div>", "<div>持股上限已開通</div>",
+    "<div>持股上限現在啟用</div>", "<div>持股上限啟用中</div>", "<div>風險上限生效中</div>", "<div>風險上限 enabled</div>",
+    "<div>Risk Cap active</div>", "<div>風險上限已<b></b> 啟用</div>", "<div>持股上限<span>已</span><span>啟用</span></div>",
+])
+def test_m_new_synonym_claims_injected_go_red(monkeypatch, inj):
+    assert check_cap_chunks(_loaded_chunks(monkeypatch) + [inj]) != []
+
+
+def test_m_real_vm_count_is_exact(monkeypatch):
+    """real VM 組數釘 == REAL_VM_COUNT：來源被清空或悄悄增加都需明確改常數。"""
+    n = sum(1 for name, _ in _all_vms() if name.startswith("real/"))
+    assert n == REAL_VM_COUNT
+
+
+# ── O1 #1625 SHOULD：探針補句＋否定前綴／分支隔離（每個元素單獨移除即轉紅）─────────────────────────────
+@pytest.mark.parametrize("txt", [
+    "持股上限已能使用", "風險上限已落地", "Risk Cap 已套用", "投資上限已 套用", "持股上限 已 落地", "建議持股水位已能使用",
+    "Risk Cap is live", "Risk Cap available", "Risk Cap launched", "持股上限 is live", "風險上限 Available", "Risk Cap Launched",
+])
+def test_o3_added_probe_phrases_are_flagged(txt):
+    assert _claims(txt) != []
+
+
+@pytest.mark.parametrize("txt", [
+    "風險上限尚未落地", "持股上限未套用", "Risk Cap not live", "Risk Cap not available", "Risk Cap not launched",
+    "Risk Cap not yet available", "Risk Cap unavailable", "Risk Cap inactive", "風險上限尚未能使用",
+])
+def test_o3_added_probe_negations_not_flagged(txt):
+    assert _claims(txt) == []
+
+
+# 否定字元（尚／未／不）逐一、逐分支隔離：緊貼動詞前 → 不算宣稱；移除該字元（或該 lookbehind）→ 其專屬案例轉紅。
+@pytest.mark.parametrize("neg", ["尚", "未", "不"])
+@pytest.mark.parametrize("body", ["已啟用", "已經啟用", "現已開放", "正式上線", "已能使用", "啟用中", "生效中"])
+def test_o3_each_negation_char_blocks_each_branch(neg, body):
+    assert _claims(f"持股上限{neg}{body}") == []
+    assert _claims(f"持股上限{body}") != []          # 對照：沒有否定字元 → 宣稱
+
+
+@pytest.mark.parametrize("neg", ["not ", "not yet "])
+@pytest.mark.parametrize("word", ["enabled", "active", "live", "available", "launched"])
+def test_o3_english_negation_lookbehinds_each_block(neg, word):
+    assert _CLAIM_RE.search(f"Risk Cap {neg}{word}") is None      # 直接測正則（`_claims` 的 12 字窗會把過遠的主詞切掉＝空轉）
+    assert _CLAIM_RE.search(f"Risk Cap {word}") is not None
+
+
+def _flag_with(rx: str, txt: str) -> bool:
+    """只測正則本身（不經 12 字主詞窗；窗是另一個機制，由上面的 `_claims` 案例鎖定）。"""
+    return re.compile(rx, re.I).search(txt) is not None
+
+
+@pytest.mark.parametrize("label,old,new,case", [
+    ("drop_尚_from_prefix_class", r"(?<![尚未不現])(?:已經", r"(?<![未不現])(?:已經", "持股上限尚已啟用"),
+    ("drop_未_from_prefix_class", r"(?<![尚未不現])(?:已經", r"(?<![尚不現])(?:已經", "持股上限未已啟用"),
+    ("drop_不_from_prefix_class", r"(?<![尚未不現])(?:已經", r"(?<![尚未現])(?:已經", "持股上限不已啟用"),
+    ("drop_現_from_prefix_class", r"(?<![尚未不現])(?:已經", r"(?<![尚未不])(?:已經", "持股上限尚現已開放"),
+    ("drop_尚_from_suffix_class", r"|(?<![尚未不])(?:啟用|生效)", r"|(?<![未不])(?:啟用|生效)", "持股上限尚啟用中"),
+    ("drop_未_from_suffix_class", r"|(?<![尚未不])(?:啟用|生效)", r"|(?<![尚不])(?:啟用|生效)", "持股上限未生效中"),
+    ("drop_不_from_suffix_class", r"|(?<![尚未不])(?:啟用|生效)", r"|(?<![尚未])(?:啟用|生效)", "持股上限不啟用中"),
+    ("drop_not_lookbehind", r"(?<!not )(?<!not yet )", r"(?<!not yet )", "Risk Cap not live"),
+    ("drop_not_yet_lookbehind", r"(?<!not )(?<!not yet )", r"(?<!not )", "Risk Cap not yet live"),
+    ("drop_suffix_branch", r"|(?<![尚未不])(?:啟用|生效)\s*中", "", "持股上限啟用中"),
+    ("drop_english_branch", r"|(?<!not )(?<!not yet )\b(?:enabled|active|live|available|launched)\b", "", "Risk Cap live"),
+    ("drop_added_verb_落地", "|落地", "", "風險上限已落地"),
+    ("drop_added_word_launched", "|launched", "", "Risk Cap launched"),
+])
+def test_o3_mutations_of_the_claim_regex_do_not_survive(label, old, new, case):
+    """對生產 `_CLAIM_RE.pattern` 做單點突變：專屬案例在生產正則下為宣稱（True），突變後必不再是（或不再被擋）。
+    負向案例（尚／未／不／not）則是『生產＝不宣稱、突變＝宣稱』。"""
+    pat = _CLAIM_RE.pattern
+    assert old in pat, f"突變前提不成立：{label}"
+    mutated = pat.replace(old, new, 1)
+    prod, mut = _flag_with(pat, case), _flag_with(mutated, case)
+    assert prod != mut, f"突變存活：{label}"

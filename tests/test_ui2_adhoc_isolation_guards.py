@@ -21,7 +21,9 @@ from src.services.ui2.holdings_vm import apply_holdings
 from src.services.ui2.real_canonical import RealFeedSnapshot, real_canonical
 from tests.fixtures.ui2_preview_feed import get_preview_page_vm
 from tests.fixtures.ui2_scenarios import SCENARIO_IDS, fake_canonical
-from tests.test_ui2_batch3 import _ISOLATION_BANNED, _ISOLATION_BANNED_V1, _ISOLATION_BANNED_WRITE_SURFACE, check_adhoc_isolation
+from tests.test_ui2_batch3 import (
+    _ISOLATION_BANNED, _ISOLATION_BANNED_V1, _ISOLATION_BANNED_WRITE_SURFACE, _ISOLATION_EXTRA_WRITE_VERBS, check_adhoc_isolation,
+)
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 
@@ -200,3 +202,98 @@ def test_state_equality_check_bites_when_a_lookup_mutates_the_holdings_or_rankin
     tampered2 = copy.deepcopy(before)
     tampered2["target_canonical"] = {**tampered2["target_canonical"], "rank": ["X"]}
     assert tampered2 != before
+
+
+# ════════════════════════════════════════════════════════════════════
+# (iii) O1 非作者缺口（#1608 QA）：寫入動詞前綴補齊（單調加嚴；無豁免）
+# ════════════════════════════════════════════════════════════════════
+_O1_VERBS = ("insert", "push", "upsert", "create", "delete", "replace", "persist", "store", "commit", "sync",
+             "submit", "patch", "merge", "drop")
+
+
+def test_put_is_deliberately_excluded_so_benign_input_output_names_are_not_hit():
+    """AI2 裁示：put_ 不收（input_holdings／output_holdings 為良性唯讀識別字）。"""
+    assert not any(w.startswith("put_") for w in _ISOLATION_BANNED_WRITE_SURFACE)
+    assert check_adhoc_isolation("def f(input_holdings):\n    return output_holdings\n", _ISOLATION_BANNED_WRITE_SURFACE) == []
+
+
+def test_extra_verbs_are_exactly_the_o1_list_and_cover_every_noun():
+    assert set(_ISOLATION_EXTRA_WRITE_VERBS) == set(_O1_VERBS)
+    ws = set(_ISOLATION_BANNED_WRITE_SURFACE)
+    for n in ("holding", "holdings", "strategy", "risk_cap", "ranking"):
+        for v in _O1_VERBS:
+            assert f"{v}_{n}" in ws, f"{v}_{n}"
+    assert {"create_sheet", "rename_sheet", "delete_sheet", "insert_sheet", "save_portfolio", "delete_portfolio"} <= ws
+
+
+@pytest.mark.parametrize("injected", [
+    "delete_holdings(t)\n", "create_holdings(t)\n", "upsert_ranking(r)\n", "obj.persist_risk_cap(x)\n",
+    "from m import replace_strategy\n", "store_holding(t)\n", "drop_ranking(r)\n", "sync_holdings(t)\n",
+    "gs.delete_portfolio(n)\n", "gs.create_sheet(n)\n", "candidate_pool.insert(0, t)\n",
+])
+def test_o1_missed_verbs_are_now_caught(injected):
+    assert check_adhoc_isolation(injected, _ISOLATION_BANNED_WRITE_SURFACE)
+    assert check_adhoc_isolation(injected)                                                 # 合併詞表亦紅
+
+
+def test_apply_holdings_boundary_unchanged_after_verb_additions():
+    ws = set(_ISOLATION_BANNED_WRITE_SURFACE)
+    assert not ({"apply_holding", "apply_holdings"} & ws)
+    assert not any("watch" in w for w in ws)
+    assert check_adhoc_isolation("def apply_holdings(c, r):\n    return c\n", _ISOLATION_BANNED_WRITE_SURFACE) == []
+
+
+def test_new_verbs_have_no_waiver_or_scope_narrowing():
+    """單調加嚴：掃描範圍仍是整個 UI2（≥25 檔），舊詞原序保留，且新詞表沒有重複詞。"""
+    assert len(_SCOPE) >= 25
+    assert len(set(_ISOLATION_BANNED_WRITE_SURFACE)) == len(_ISOLATION_BANNED_WRITE_SURFACE)
+    assert _ISOLATION_BANNED[:len(_ISOLATION_BANNED_V1)] == _ISOLATION_BANNED_V1
+
+
+# ════════════════════════════════════════════════════════════════════
+# (iv) O1 追補（#1623 SHOULD／NIT）：動詞補齊＋易撞字動詞改左邊界比對（單調加嚴，無豁免）
+# ════════════════════════════════════════════════════════════════════
+from tests.test_ui2_batch3 import (  # noqa: E402
+    _ISOLATION_COLLECTION_VERBS, _ISOLATION_HOLDINGS_EXTRA_VERBS,
+    _ISOLATION_PORTFOLIO_EXTRA_VERBS, _ISOLATION_SHEET_EXTRA_VERBS)
+
+
+def test_o1_followup_verbs_cover_every_noun():
+    ws = set(_ISOLATION_BANNED_WRITE_SURFACE)
+    assert set(_ISOLATION_COLLECTION_VERBS) == {"add", "append", "remove"}
+    assert set(_ISOLATION_HOLDINGS_EXTRA_VERBS) == {"clear", "assign", "upload", "post", "send"}
+    for n in ("strategy", "risk_cap", "ranking"):
+        for v in _ISOLATION_COLLECTION_VERBS:
+            assert f"{v}_{n}" in ws, f"{v}_{n}"
+    for n in ("holding", "holdings"):
+        for v in _ISOLATION_HOLDINGS_EXTRA_VERBS:
+            assert f"{v}_{n}" in ws, f"{v}_{n}"
+    for v in _ISOLATION_SHEET_EXTRA_VERBS:
+        assert f"{v}_sheet" in ws
+    for v in _ISOLATION_PORTFOLIO_EXTRA_VERBS:
+        assert f"{v}_portfolio" in ws
+    assert not ({"apply_holding", "apply_holdings"} & ws)               # 持股唯讀疊加邊界不變
+    assert not any("watch" in w for w in ws)
+
+
+@pytest.mark.parametrize("injected", [
+    "add_strategy(x)\n", "obj.append_ranking(r)\n", "remove_risk_cap(c)\n", "clear_holdings(t)\n",
+    "assign_holding(t)\n", "upload_holdings(f)\n", "post_holdings(t)\n", "send_holding(t)\n",
+    "gs.add_sheet(n)\n", "gs.clear_sheet(n)\n", "gs.set_sheet(n)\n", "write_portfolio(p)\n",
+    "update_portfolio(p)\n", "gs.create_portfolio(n)\n", "rename_portfolio(a, b)\n", "from m import append_portfolio\n",
+])
+def test_o1_followup_verbs_are_caught(injected):
+    assert check_adhoc_isolation(injected, _ISOLATION_BANNED_WRITE_SURFACE)
+    assert check_adhoc_isolation(injected)
+
+
+@pytest.mark.parametrize("name", [
+    "resync_holdings", "autosync_holdings", "repush_ranking", "forcepush_ranking", "hotpatch_strategy",
+    "datastore_holdings", "cloudstore_holdings", "bulkcreate_holdings", "docreate_ranking", "livepost_holdings",
+    "masssend_holdings", "dispatch_holdings", "restore_holdings", "async_holdings", "recreate_ranking",
+    "backdrop_ranking", "_sync_holdings", "do_create_holdings", "self.push_ranking", "create_holdings_v2",
+])
+def test_substring_matching_catches_every_glued_compound(name):
+    """A-6 不放寬（G1 QA #1638）：全部維持**子字串**比對——字母融合複合詞（resync_／autosync_／forcepush_／hotpatch_／datastore_…）一律紅；
+    良性英文名（dispatch_／restore_／async_／recreate_／backdrop_）若將來命中，改名處理，⛔ 不加豁免、不放寬規則。"""
+    assert check_adhoc_isolation(f"def f(s):\n    {name}(s)\n", _ISOLATION_BANNED_WRITE_SURFACE), name

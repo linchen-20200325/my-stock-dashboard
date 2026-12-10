@@ -61,6 +61,13 @@ ITEM_TEXT_IN_RULE = _L_IN_RULE                       # 資料日在規則內
 ITEM_TEXT_STALE = _L_STALE                           # ⚠ 過期或可能已過期
 ITEM_TEXT_UNAVAILABLE = _L_UNAVAILABLE               # 🔴 來源目前不可用或資料異常
 ITEM_ASOF_FMT = "資料日 {as_of}"
+ITEM_TEXT_NOT_PROVIDED = TEXT_NOT_PROVIDED           # ⬜ 尚未提供（既有 capability 字樣；R1 篩選選項用）
+
+
+def field_is_not_provided(field) -> bool:
+    """明細列是否為 capability「尚未提供」（capability marker 只准在本檔判斷；R1 篩選模組透過此函式取用）。"""
+    from shared.ui2_contract.models import CapabilityState
+    return field.capability is CapabilityState.NOT_PROVIDED
 
 
 @dataclass(frozen=True)

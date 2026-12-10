@@ -420,10 +420,26 @@ _ISOLATION_BANNED_V1 = ("gspread", "gsheet", "worksheet", "append_row", "update_
 #: FUI-ADHOC-ISOLATION-GUARDS（Freeze §3.2 七項，只加詞；詞表本身的精確定義，不是豁免）：
 #: holdings 只配 add_／append_／save_／write_／set_／update_／remove_（⛔ 不配 apply_：`apply_holdings` 是純函式疊加、不寫入，
 #: 其「不就地修改輸入」由 tests/test_ui2_adhoc_isolation_guards.py 的行為守衛覆蓋）；apply_ 只配 risk_cap／strategy／ranking；不加 watch 類詞。
+_ISOLATION_EXTRA_WRITE_VERBS = ("insert", "upsert", "create", "delete", "replace", "persist", "store", "commit", "sync",
+                                "submit", "patch", "merge", "drop", "push")
+_ISOLATION_COLLECTION_VERBS = ("add", "append", "remove")
+_ISOLATION_HOLDINGS_EXTRA_VERBS = ("clear", "assign", "upload", "post", "send")
+_ISOLATION_SHEET_EXTRA_VERBS = ("add", "append", "remove", "clear", "upload", "set")
+_ISOLATION_PORTFOLIO_EXTRA_VERBS = ("create", "rename", "add", "append", "update", "write", "remove", "clear", "upload", "set")
 _ISOLATION_BANNED_WRITE_SURFACE = tuple(
     [f"{v}_{n}" for n in ("holding", "holdings") for v in ("add", "append", "save", "write", "set", "update", "remove")]
     + ["add_to_holdings", "candidate_pool", "write_sheet", "save_sheet", "update_sheet"]
     + [f"{v}_{n}" for n in ("strategy", "risk_cap", "ranking") for v in ("apply", "set", "update", "write", "save")]
+    # O1 非作者缺口（#1608 QA 留言；AI2 依 38.4 A-6 單調加嚴）：寫入動詞前綴補齊，仍不配 apply_holdings、不加 watch 類。
+    # AI2 裁示（#1623）：不收 `put_`（子字串比對會誤殺 `input_holdings`／`output_holdings` 這類良性唯讀命名，repo 無 put_* 寫入函式）；保留 `sync_`（`async_*` 誤殺機率低，命中時改名，不得加豁免）。
+    + [f"{v}_{n}" for n in ("holding", "holdings", "strategy", "risk_cap", "ranking") for v in _ISOLATION_EXTRA_WRITE_VERBS]
+    + ["create_sheet", "rename_sheet", "delete_sheet", "insert_sheet", "save_portfolio", "delete_portfolio"]
+    # O1 追補（#1623 SHOULD；AI2 依 38.4 A-6 單調加嚴，只加詞）：strategy／risk_cap／ranking 補 add_／append_／remove_；
+    # holdings 補 clear_／assign_／upload_／post_／send_；sheet／portfolio 補其餘寫入動詞。
+    + [f"{v}_{n}" for n in ("strategy", "risk_cap", "ranking") for v in _ISOLATION_COLLECTION_VERBS]
+    + [f"{v}_{n}" for n in ("holding", "holdings") for v in _ISOLATION_HOLDINGS_EXTRA_VERBS]
+    + [f"{v}_sheet" for v in _ISOLATION_SHEET_EXTRA_VERBS]
+    + [f"{v}_portfolio" for v in _ISOLATION_PORTFOLIO_EXTRA_VERBS]
 )
 _ISOLATION_BANNED = _ISOLATION_BANNED_V1 + _ISOLATION_BANNED_WRITE_SURFACE
 
