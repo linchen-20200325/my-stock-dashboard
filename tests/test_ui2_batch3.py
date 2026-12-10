@@ -426,10 +426,6 @@ _ISOLATION_COLLECTION_VERBS = ("add", "append", "remove")
 _ISOLATION_HOLDINGS_EXTRA_VERBS = ("clear", "assign", "upload", "post", "send")
 _ISOLATION_SHEET_EXTRA_VERBS = ("add", "append", "remove", "clear", "upload", "set")
 _ISOLATION_PORTFOLIO_EXTRA_VERBS = ("create", "rename", "add", "append", "update", "write", "remove", "clear", "upload", "set")
-#: 易與良性英文字撞「前綴子字串」的動詞（dispatch_／restore_／async_／recreate_／backdrop_／repost_／resend_／reassign_／reupload_）：
-#: 這些詞改成**左邊界**比對（識別字開頭或 `_` 之後）；其餘詞維持原本的子字串比對（不放寬）。
-#: ⛔ 這不是豁免清單：`_sync_holdings`、`do_create_holdings`、`self.push_ranking` 這類以 `_`／`.` 分隔者照樣抓（見 guards 檔）。
-_ISOLATION_BOUNDARY_VERBS = frozenset({"patch", "store", "sync", "create", "drop", "push", "post", "send", "assign", "upload"})
 _ISOLATION_BANNED_WRITE_SURFACE = tuple(
     [f"{v}_{n}" for n in ("holding", "holdings") for v in ("add", "append", "save", "write", "set", "update", "remove")]
     + ["add_to_holdings", "candidate_pool", "write_sheet", "save_sheet", "update_sheet"]
@@ -461,12 +457,8 @@ def check_adhoc_isolation(source: str, banned: tuple = None) -> list[str]:
         elif isinstance(n, (ast.Import, ast.ImportFrom)):
             names += [a.name for a in n.names] + ([n.module] if isinstance(n, ast.ImportFrom) and n.module else [])
         for nm in names:
-            low = nm.lower()
             for b in banned:
-                bl = b.lower()
-                hit = (re.search(r"(?<![a-z0-9])" + re.escape(bl), low) is not None
-                       if bl.split("_", 1)[0] in _ISOLATION_BOUNDARY_VERBS and "_" in bl else bl in low)
-                if hit:
+                if b.lower() in nm.lower():
                     bad.append(f"L{getattr(n, 'lineno', '?')}: 識別字 {nm!r} 含 {b!r}")
     return bad
 

@@ -254,7 +254,7 @@ def test_new_verbs_have_no_waiver_or_scope_narrowing():
 # (iv) O1 追補（#1623 SHOULD／NIT）：動詞補齊＋易撞字動詞改左邊界比對（單調加嚴，無豁免）
 # ════════════════════════════════════════════════════════════════════
 from tests.test_ui2_batch3 import (  # noqa: E402
-    _ISOLATION_BOUNDARY_VERBS, _ISOLATION_COLLECTION_VERBS, _ISOLATION_HOLDINGS_EXTRA_VERBS,
+    _ISOLATION_COLLECTION_VERBS, _ISOLATION_HOLDINGS_EXTRA_VERBS,
     _ISOLATION_PORTFOLIO_EXTRA_VERBS, _ISOLATION_SHEET_EXTRA_VERBS)
 
 
@@ -287,27 +287,13 @@ def test_o1_followup_verbs_are_caught(injected):
     assert check_adhoc_isolation(injected)
 
 
-@pytest.mark.parametrize("benign", [
-    "dispatch_holdings", "restore_holdings", "async_holdings", "recreate_ranking", "backdrop_ranking",
-    "repost_holdings", "resend_holdings", "reassign_holdings", "reupload_holdings",
+@pytest.mark.parametrize("name", [
+    "resync_holdings", "autosync_holdings", "repush_ranking", "forcepush_ranking", "hotpatch_strategy",
+    "datastore_holdings", "cloudstore_holdings", "bulkcreate_holdings", "docreate_ranking", "livepost_holdings",
+    "masssend_holdings", "dispatch_holdings", "restore_holdings", "async_holdings", "recreate_ranking",
+    "backdrop_ranking", "_sync_holdings", "do_create_holdings", "self.push_ranking", "create_holdings_v2",
 ])
-def test_boundary_matching_does_not_hit_benign_english_prefixes(benign):
-    assert check_adhoc_isolation(f"def f(s):\n    {benign}(s)\n", _ISOLATION_BANNED_WRITE_SURFACE) == []
-
-
-@pytest.mark.parametrize("word", [w for w in _ISOLATION_BANNED_WRITE_SURFACE
-                                  if w.split("_", 1)[0] in _ISOLATION_BOUNDARY_VERBS and "_" in w])
-@pytest.mark.parametrize("shape", ["_{w}", "do_{w}", "self.{w}", "x.do_{w}_now", "{w}_v2"])
-def test_boundary_matching_never_loosens_separated_names(word, shape):
-    """不放寬：識別字開頭、`_` 之後、屬性呼叫、帶尾綴者，邊界比對與修前子字串比對結論相同（仍紅）。"""
-    name = shape.format(w=word)
-    src = f"def f(s):\n    {name}(s)\n"          # 守衛看「識別字被引用」（Name／Attribute），不看 def 名稱
-    assert check_adhoc_isolation(src, _ISOLATION_BANNED_WRITE_SURFACE), name
-
-
-def test_boundary_verbs_are_exactly_the_known_false_positive_prone_set():
-    assert _ISOLATION_BOUNDARY_VERBS == {"patch", "store", "sync", "create", "drop", "push", "post", "send",
-                                         "assign", "upload"}
-    assert not any(v in {"add", "append", "write", "save", "set", "update", "remove", "delete", "insert"}
-                   for v in _ISOLATION_BOUNDARY_VERBS)                 # 核心寫入動詞維持原子字串比對
-    assert check_adhoc_isolation("def f(s):\n    xadd_holdings(s)\n", _ISOLATION_BANNED_WRITE_SURFACE)
+def test_substring_matching_catches_every_glued_compound(name):
+    """A-6 不放寬（G1 QA #1638）：全部維持**子字串**比對——字母融合複合詞（resync_／autosync_／forcepush_／hotpatch_／datastore_…）一律紅；
+    良性英文名（dispatch_／restore_／async_／recreate_／backdrop_）若將來命中，改名處理，⛔ 不加豁免、不放寬規則。"""
+    assert check_adhoc_isolation(f"def f(s):\n    {name}(s)\n", _ISOLATION_BANNED_WRITE_SURFACE), name
