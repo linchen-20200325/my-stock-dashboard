@@ -538,20 +538,34 @@ def closure_files(entry_files: list[str]) -> set[Path]:
     return visited
 
 
+def _module_level_stmts(body):
+    """模組層級語句（遞入 If／Try／TryStar／With／For／While 的各分支：body／orelse／finalbody／handlers；不進函式與類別）。"""
+    for n in body:
+        yield n
+        if isinstance(n, (ast.If, ast.For, ast.AsyncFor, ast.While, ast.With, ast.AsyncWith, ast.Try)) or \
+                type(n).__name__ == "TryStar":
+            for fld in ("body", "orelse", "finalbody"):
+                yield from _module_level_stmts(getattr(n, fld, []) or [])
+            for h in getattr(n, "handlers", []) or []:
+                yield from _module_level_stmts(h.body)
+
+
 def dynamic_shapes_of(source: str) -> list[str]:
-    """回傳命中的動態形狀描述：①呼叫 importlib.import_module／import_module／__import__（任何別名鏈尾名）；
-    ②模組層級 `def __getattr__`（PEP 562）或 `__getattr__ = …` 指派（barrel 轉發）。"""
+    """回傳命中的動態形狀描述：①`importlib.import_module`／`import_module`／`__import__` 的呼叫、**任何引用**（Name／Attribute）、
+    或 `from importlib import import_module／__import__ [as 別名]`（別名後的呼叫即使名稱不同也因 ImportFrom 命中）；
+    ②模組層級（含 if／try／with／for／while 分支內）`def __getattr__`（PEP 562）或 `__getattr__ = …` 指派（barrel 轉發）。"""
     tree = ast.parse(source)
     hits: list[str] = []
     for n in ast.walk(tree):
-        if isinstance(n, ast.Call):
-            f = n.func
-            name = f.id if isinstance(f, ast.Name) else f.attr if isinstance(f, ast.Attribute) else None
-            if name in _DYN_IMPORT_NAMES:
-                hits.append(f"L{n.lineno}:dynamic-import:{name}")
-        elif isinstance(n, ast.Name) and n.id == "__import__" and isinstance(n.ctx, ast.Load):
-            hits.append(f"L{n.lineno}:dynamic-import-ref:__import__")
-    for n in tree.body:
+        if isinstance(n, ast.ImportFrom) and (n.module or "").split(".")[0] == "importlib" and n.level == 0:
+            for a in n.names:
+                if a.name in _DYN_IMPORT_NAMES:
+                    hits.append(f"L{n.lineno}:dynamic-import-from:{a.name}")
+        elif isinstance(n, ast.Name) and n.id in _DYN_IMPORT_NAMES and isinstance(n.ctx, ast.Load):
+            hits.append(f"L{n.lineno}:dynamic-import:{n.id}")
+        elif isinstance(n, ast.Attribute) and n.attr in _DYN_IMPORT_NAMES:
+            hits.append(f"L{n.lineno}:dynamic-import:{n.attr}")
+    for n in _module_level_stmts(tree.body):
         if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == "__getattr__":
             hits.append(f"L{n.lineno}:module-__getattr__")
         elif isinstance(n, (ast.Assign, ast.AnnAssign)):
@@ -580,7 +594,19 @@ def test_dynamic_shape_scanner_has_teeth():
         "from importlib import import_module as im\nim2 = import_module\nimport_module('a')\n": "dynamic-import:import_module",
         "__import__('src.ui2.x')\n": "dynamic-import:__import__",
         "import builtins\nbuiltins.__import__('a')\n": "dynamic-import:__import__",
-        "f = __import__\n": "dynamic-import-ref:__import__",
+        "f = __import__\n": "dynamic-import:__import__",
+        "from importlib import import_module as im\nim('a')\n": "dynamic-import-from:import_module",
+        "from importlib import __import__ as ii\n": "dynamic-import-from:__import__",
+        "from importlib.util import import_module\n": "dynamic-import-from:import_module",
+        "from importlib import import_module\nf = import_module\nf('a')\n": "dynamic-import:import_module",
+        "import importlib\nf = importlib.import_module\n": "dynamic-import:import_module",
+        "try:\n    pass\nexcept ImportError:\n    def __getattr__(n):\n        return 1\n": "module-__getattr__",
+        "try:\n    pass\nexcept Exception:\n    pass\nelse:\n    __getattr__ = lambda n: 1\n": "module-__getattr__-assign",
+        "try:\n    pass\nfinally:\n    def __getattr__(n):\n        return 1\n": "module-__getattr__",
+        "if True:\n    pass\nelse:\n    def __getattr__(n):\n        return 1\n": "module-__getattr__",
+        "if X:\n    if Y:\n        def __getattr__(n):\n            return 1\n": "module-__getattr__",
+        "with a:\n    def __getattr__(n):\n        return 1\n": "module-__getattr__",
+        "for i in x:\n    def __getattr__(n):\n        return 1\n": "module-__getattr__",
         "def __getattr__(name):\n    return 1\n": "module-__getattr__",
         "async def __getattr__(name):\n    return 1\n": "module-__getattr__",
         "__getattr__ = lambda n: 1\n": "module-__getattr__-assign",
@@ -589,9 +615,24 @@ def test_dynamic_shape_scanner_has_teeth():
     for src, needle in pos.items():
         assert any(needle in h for h in dynamic_shapes_of(src)), (src, needle)
     neg = ["import importlib\nx = importlib.util\n", "class A:\n    def __getattr__(self, n):\n        return 1\n",
-           "def f():\n    pass\n", "x = 'import_module'\n"]
+           "def f():\n    pass\n", "x = 'import_module'\n",
+           "from importlib import util\n", "from importlib.util import find_spec\n",
+           "def f():\n    def __getattr__(n):\n        return 1\n", "if x:\n    class A:\n        def __getattr__(s, n):\n            return 1\n",
+           "if x:\n    def g():\n        if y:\n            def __getattr__(n):\n                return 1\n"]
     for src in neg:
         assert dynamic_shapes_of(src) == [], src
+
+
+def test_scanner_mutations_are_detected(monkeypatch):
+    """突變：①掃描不遞入 If／Try → try 內 __getattr__ 漏報（正例集合會變紅）；②忽略 ImportFrom 別名 → 別名正例漏報。"""
+    mod = sys.modules[__name__]
+    nested = "try:\n    pass\nexcept ImportError:\n    def __getattr__(n):\n        return 1\n"
+    alias = "from importlib import import_module as im\nim('a')\n"
+    assert dynamic_shapes_of(nested) and dynamic_shapes_of(alias)
+    monkeypatch.setattr(mod, "_module_level_stmts", lambda body: iter(body))
+    assert dynamic_shapes_of(nested) == []                       # 突變後漏報 ⇒ 上方正例斷言會紅
+    monkeypatch.setattr(mod, "_DYN_IMPORT_NAMES", frozenset())
+    assert dynamic_shapes_of(alias) == []
 
 
 def test_dynamic_guard_catches_injected_barrel_in_closure(tmp_path, monkeypatch):
