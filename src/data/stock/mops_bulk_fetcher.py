@@ -23,6 +23,7 @@ import time
 from io import StringIO
 
 import pandas as pd
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 try:
     import requests
@@ -109,7 +110,7 @@ def _parse_mops_aggregate(html: str, field_map: dict[str, list[str]]) -> pd.Data
     try:
         tables = pd.read_html(StringIO(html), flavor="lxml")
     except Exception as _e:
-        print(f"[mops_bulk] read_html 失敗:{type(_e).__name__}: {_e}")
+        print(f"[mops_bulk] read_html 失敗:{type(_e).__name__}: {scrub_secrets(str(_e))}")
         return pd.DataFrame()
 
     frames: list[pd.DataFrame] = []
@@ -190,7 +191,7 @@ def _fetch_bulk(endpoint: str, typek: str, roc_year: int, season: int,
                       f"(第 {attempt}/{max_retries} 次) → 等 {wait}s 重試")
                 _sleep(wait)
                 continue
-            print(f"[mops_bulk] {endpoint} {typek} ❌ {type(_e).__name__}: {_e} → 放棄")
+            print(f"[mops_bulk] {endpoint} {typek} ❌ {type(_e).__name__}: {scrub_secrets(str(_e))} → 放棄")
             return None
     return None
 

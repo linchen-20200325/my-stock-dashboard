@@ -37,6 +37,7 @@ from typing import Optional
 import numpy as np
 import pandas as pd
 
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 from shared.macro_forward_test_schema import (
     MACRO_FWD_TEST_HEADERS,
     MACRO_FWD_TEST_KEY,
@@ -268,7 +269,7 @@ def _atomic_write_parquet(df: pd.DataFrame, target: Path) -> None:
                     os.close(dfd)
             except OSError as e:
                 print(f'[macro_fwd_test_store] ⚠️ 父目錄 fsync 失敗(best-effort,已 replace){real.parent}: '
-                      f'{type(e).__name__}: {e}')
+                      f'{type(e).__name__}: {scrub_secrets(str(e))}')
     finally:
         if tmp is not None:
             try:
@@ -277,7 +278,7 @@ def _atomic_write_parquet(df: pd.DataFrame, target: Path) -> None:
                 pass
             except OSError as e:  # 不吞原例外:只 log 孤兒位置
                 print(f'[macro_fwd_test_store] ⚠️ 暫存檔清理失敗(請人工刪除){tmp}: '
-                      f'{type(e).__name__}: {e}')
+                      f'{type(e).__name__}: {scrub_secrets(str(e))}')
 
 
 def append_signals(rows: list[dict], path: Optional[Path] = None) -> int:

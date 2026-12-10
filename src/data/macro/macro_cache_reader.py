@@ -48,6 +48,7 @@ from typing import Optional
 import pandas as pd
 
 from shared.na_drop_log import log_na_drop  # C1 DH-C1-NA-DROP-LOG:dropna 清理筆數 log(L0,純觀測)
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 DEFAULT_PARQUET_CACHE_DIR = Path("data_cache")
 
@@ -79,7 +80,7 @@ def read_cache_metadata(cache_dir: Path = DEFAULT_PARQUET_CACHE_DIR) -> dict:
         _d = json.loads(_p.read_text(encoding="utf-8"))
         return _d if isinstance(_d, dict) else {}
     except Exception as e:  # noqa: BLE001 — 壞掉的 metadata 當作沒有,不該炸讀檔路徑
-        print(f"[macro_cache_reader/read_cache_metadata] {_p.name} 解析失敗:{e}")
+        print(f"[macro_cache_reader/read_cache_metadata] {_p.name} 解析失敗:{scrub_secrets(str(e))}")
         return {}
 
 
@@ -212,7 +213,7 @@ def _attach_staleness(series, dataset: str, *, cache_dir: Path, df=None, today=N
     try:
         _st = compute_cache_staleness(dataset, cache_dir=cache_dir, df=df, today=today)
     except Exception as e:  # noqa: BLE001 — 判定本身壞掉不該讓讀檔路徑炸
-        print(f"[macro_cache_reader/_attach_staleness] {dataset} 判定失敗:{e}")
+        print(f"[macro_cache_reader/_attach_staleness] {dataset} 判定失敗:{scrub_secrets(str(e))}")
         return series
     try:
         series.attrs["cache_dataset"] = dataset
@@ -255,7 +256,7 @@ def load_parquet_safe(path: Path, required_cols: set) -> Optional[pd.DataFrame]:
             return None
         return df
     except Exception as e:  # noqa: BLE001
-        print(f"[macro_cache_reader/load_parquet_safe] {path.name} 讀檔失敗:{e}")
+        print(f"[macro_cache_reader/load_parquet_safe] {path.name} 讀檔失敗:{scrub_secrets(str(e))}")
         return None
 
 
@@ -281,7 +282,7 @@ def _read_parquet_with_status(path: Path, required_cols: set, *, quiet: bool = F
         df = pd.read_parquet(path)
     except Exception as e:  # noqa: BLE001
         if not quiet:
-            print(f"[macro_cache_reader/load_parquet_safe] {path.name} 讀檔失敗:{e}")
+            print(f"[macro_cache_reader/load_parquet_safe] {path.name} 讀檔失敗:{scrub_secrets(str(e))}")
         return None, READ_STATUS_CORRUPT, f"{type(e).__name__}: {e}"
     # 先判缺欄、再判 0 列：「0 列且缺必要欄位」不是合法空表（schema 不符 → 紅）；0 列但欄位齊全才是合法空表（灰）。
     _missing = sorted(set(required_cols) - set(df.columns))
@@ -374,7 +375,7 @@ def load_twii_close(
         return _attach_staleness(s, "twii_ohlcv", cache_dir=cache_dir,
                                  df=_raw, today=today)
     except Exception as e:  # noqa: BLE001
-        print(f"[macro_cache_reader/load_twii_close] 處理失敗:{e}")
+        print(f"[macro_cache_reader/load_twii_close] 處理失敗:{scrub_secrets(str(e))}")
         return _mark_read_status(pd.Series(dtype=float, name="twii_close"),
                                  READ_STATUS_MALFORMED, f"{type(e).__name__}: {e}")
 
@@ -426,7 +427,7 @@ def load_twii_ohlc(
         return _attach_staleness(out, "twii_ohlcv", cache_dir=cache_dir,
                                  df=_raw, today=today)
     except Exception as e:  # noqa: BLE001 — 轉型失敗就講出來(§1),回空讓 L3 走「讀不到」
-        print(f"[macro_cache_reader/load_twii_ohlc] 處理失敗:{e}")
+        print(f"[macro_cache_reader/load_twii_ohlc] 處理失敗:{scrub_secrets(str(e))}")
         return _empty_twii_ohlc()
 
 
@@ -644,7 +645,7 @@ def fetch_lead_market_changes(*, range_: str = "5d", now_utc=None) -> dict:
                   f"{_last_ts.date()} {last:>10.2f} = {_chg:+.2f}%")
         except Exception as e:  # noqa: BLE001
             out[m.symbol] = None
-            print(f"[lead_mkt] {m.symbol} 失敗:{type(e).__name__}: {e}")
+            print(f"[lead_mkt] {m.symbol} 失敗:{type(e).__name__}: {scrub_secrets(str(e))}")
     return out
 
 
@@ -709,7 +710,7 @@ def load_v2_chart_series(
                     pass
                 out["bias_240"] = _bias
         except Exception as e:  # noqa: BLE001 — 單一序列失敗不該讓整頁炸
-            print(f"[macro_cache_reader/load_v2_chart_series] bias_240 計算失敗:{e}")
+            print(f"[macro_cache_reader/load_v2_chart_series] bias_240 計算失敗:{scrub_secrets(str(e))}")
     elif len(_close):
         # §1:出聲不吞。資料不足畫不出年線乖離，明講而不是偷偷用較短的均線。
         print(f"[macro_cache_reader/load_v2_chart_series] twii close 只有 "
@@ -730,6 +731,6 @@ def load_v2_chart_series(
                 out["margin"] = _attach_staleness(
                     _s, "finmind_margin", cache_dir=cache_dir, df=_df, today=today)
         except Exception as e:  # noqa: BLE001
-            print(f"[macro_cache_reader/load_v2_chart_series] margin 處理失敗:{e}")
+            print(f"[macro_cache_reader/load_v2_chart_series] margin 處理失敗:{scrub_secrets(str(e))}")
 
     return out

@@ -62,6 +62,7 @@ FINMIND_TOKEN = os.environ.get('FINMIND_TOKEN', '')
 # 背景スレッド（ThreadPoolExecutor）から呼ばれても ScriptRunContext
 # エラーを発生させないよう、セッションコンテキストの有無を実行時に判定する。
 import functools as _fc
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 def _safe_cache(**kw):
     """
     st.cache_data を安全に使用するデコレータ。
@@ -500,7 +501,7 @@ def finmind_fut_oi(start_ymd, end_ymd, token=""):
                 _cacheable = False
         except Exception as _e_fmoi:
             print(f"[fut_oi] FinMind 主源失敗(走 TAIFEX 備援): "
-                  f"{type(_e_fmoi).__name__}: {_e_fmoi}")
+                  f"{type(_e_fmoi).__name__}: {scrub_secrets(str(_e_fmoi))}")
             result = {}
             _cacheable = False
 
@@ -530,7 +531,7 @@ def finmind_fut_oi(start_ymd, end_ymd, token=""):
                 _curr += timedelta(days=1)
         except Exception as _eTA:
             # §1 v19.80:備援失敗不可靜默(原 except: pass) — log 後回空由 caller 判斷
-            print(f"[fut_oi] TAIFEX 備援失敗: {type(_eTA).__name__}: {_eTA}")
+            print(f"[fut_oi] TAIFEX 備援失敗: {type(_eTA).__name__}: {scrub_secrets(str(_eTA))}")
 
     _out = {k: (round(v) if v is not None else None) for k, v in result.items()}
     if not _cacheable:
@@ -604,7 +605,7 @@ def _taifex_fut_daily_csv(start_ymd: str, end_ymd: str) -> str:
             return _r.content.decode("big5", errors="ignore")
         print(f"[fut_night] TAIFEX futDataDown 非200/空: status={_r.status_code}")
     except Exception as _e:
-        print(f"[fut_night] TAIFEX futDataDown 失敗: {type(_e).__name__}: {_e}")
+        print(f"[fut_night] TAIFEX futDataDown 失敗: {type(_e).__name__}: {scrub_secrets(str(_e))}")
     return ""
 
 
@@ -676,7 +677,7 @@ def finmind_fut_night(start_ymd, end_ymd, token=""):
             if _fm is not None and not _fm.empty:
                 return _fm
         except Exception as _e:  # noqa: BLE001 — log 不吞(§1),降級 TAIFEX
-            print(f"[fut_night] FinMind 失敗(走 TAIFEX 備援): {type(_e).__name__}: {_e}")
+            print(f"[fut_night] FinMind 失敗(走 TAIFEX 備援): {type(_e).__name__}: {scrub_secrets(str(_e))}")
     # 備援 TAIFEX 官方 futDataDown(免 token)— 復用同一 _fut_night_rows 純轉換
     print("[fut_night] 走 TAIFEX futDataDown 備援(免 token 官方日盤+夜盤)")
     return _fut_night_rows(
@@ -729,7 +730,7 @@ def taifex_calls_puts_day(date_ymd):
             net = call_buy_amt - call_sell_amt - put_buy_amt + put_sell_amt
             return round(net / 10)   # 金額÷10，與參考系統一致
     except Exception as _e:  # v18.241 D3 (§1 Fail Loud)
-        print(f"[taifex_calls_puts_day] swallow: {type(_e).__name__}: {_e}", file=sys.stderr)
+        print(f"[taifex_calls_puts_day] swallow: {type(_e).__name__}: {scrub_secrets(str(_e))}", file=sys.stderr)
     return None
 
 
@@ -796,7 +797,7 @@ def taifex_mtx_data(date_ymd):
             if long_sum + short_sum > 0 and not _oi_bad:
                 inst_long, inst_short = long_sum, short_sum
     except Exception as _e:  # v18.241 D3 (§1 Fail Loud)
-        print(f"[taifex_mtx_data:legacy] swallow: {type(_e).__name__}: {_e}", file=sys.stderr)
+        print(f"[taifex_mtx_data:legacy] swallow: {type(_e).__name__}: {scrub_secrets(str(_e))}", file=sys.stderr)
 
     try:
         # ② MTX 全體OI：futDailyMarketReport 各月 未沖銷契約量 加總
@@ -817,7 +818,7 @@ def taifex_mtx_data(date_ymd):
                 if oi is not None: total += oi
             if total > 0: total_oi = total
     except Exception as _e:  # v18.241 D3 (§1 Fail Loud)
-        print(f"[taifex_mtx_data:oi] swallow: {type(_e).__name__}: {_e}", file=sys.stderr)
+        print(f"[taifex_mtx_data:oi] swallow: {type(_e).__name__}: {scrub_secrets(str(_e))}", file=sys.stderr)
 
     if _oi_bad:
         _TAIFEX_OI_TL.bad_day = date_ymd
@@ -953,7 +954,7 @@ def twse_volume_daily(ymd8):
                         continue
         return None
     except Exception as _e:  # v18.241 D3 (§1 Fail Loud)
-        print(f"[twse_volume_daily] swallow: {type(_e).__name__}: {_e}", file=sys.stderr)
+        print(f"[twse_volume_daily] swallow: {type(_e).__name__}: {scrub_secrets(str(_e))}", file=sys.stderr)
         return None
 
 # ════════════════════════════════════════════════════════
@@ -989,7 +990,7 @@ def twse_institutional_day(date_ymd):
                   f"→ 自營商為缺值（不以單邊充當自營商）", file=sys.stderr)
         return result
     except Exception as _e:  # v18.241 D3 (§1 Fail Loud)
-        print(f"[twse_institutional_day] swallow: {type(_e).__name__}: {_e}", file=sys.stderr)
+        print(f"[twse_institutional_day] swallow: {type(_e).__name__}: {scrub_secrets(str(_e))}", file=sys.stderr)
         return {}
 
 # ════════════════════════════════════════════════════════
@@ -1057,7 +1058,7 @@ def _twse_margin_day(ymd8: str) -> dict:
                 except Exception:
                     continue
         except Exception as _e:
-            print(f"[TWSE_MARGN/{_sel}/{ymd8}] {_e}")
+            print(f"[TWSE_MARGN/{_sel}/{ymd8}] {scrub_secrets(str(_e))}")
     return {}
 
 # ════════════════════════════════════════════════════════
@@ -1085,7 +1086,7 @@ def taifex_pcr(start_ymd, end_ymd):
             if 20 < val < 500 and d not in result:
                 result[d] = round(val, 1)
     except Exception as _e:  # v18.241 D3 (§1 Fail Loud)
-        print(f"[taifex_pcr] swallow: {type(_e).__name__}: {_e}", file=sys.stderr)
+        print(f"[taifex_pcr] swallow: {type(_e).__name__}: {scrub_secrets(str(_e))}", file=sys.stderr)
     return result
 
 # ════════════════════════════════════════════════════════
@@ -1107,7 +1108,7 @@ def taifex_large_trader(date_ymd):
             if len(r.text) > 200: html = r.text
         except (requests.RequestException, requests.Timeout) as _e_tx:
             # W5-2 §1: TAIFEX 直連失敗(走 POST fallback),補 log
-            print(f"[leading_indicators TAIFEX] 直連失敗,改 POST:{_e_tx}")
+            print(f"[leading_indicators TAIFEX] 直連失敗,改 POST:{scrub_secrets(str(_e_tx))}")
     if not html:
         html = taifex_post(
             "https://www.taifex.com.tw/cht/3/largeTraderFutQry",
@@ -1161,7 +1162,7 @@ def taifex_large_trader(date_ymd):
                 "未平倉": oi_total,                 # 直接取「全市場未沖銷部位數」
             }
     except Exception as _e:  # v18.241 D3 (§1 Fail Loud)
-        print(f"[taifex_large_trader] swallow: {type(_e).__name__}: {_e}", file=sys.stderr)
+        print(f"[taifex_large_trader] swallow: {type(_e).__name__}: {scrub_secrets(str(_e))}", file=sys.stderr)
     return {}
 
 # ════════════════════════════════════════════════════════
@@ -1288,7 +1289,7 @@ def _load_stale_pickle(cache_path, max_age_min: float | None = None):
         print(f'[LI-v8] 預載過期 pickle age={_age_min}min,當次失敗時用')
         return (_df, _age_min)
     except Exception as _e:
-        print(f'[LI-v8] stale cache preload fail: {type(_e).__name__}: {_e}',
+        print(f'[LI-v8] stale cache preload fail: {type(_e).__name__}: {scrub_secrets(str(_e))}',
               file=_sys_sp.stderr)
         return (None, None)
 
@@ -1318,7 +1319,7 @@ def _mark_stale(df, age_min):
         df['_stale_age_min'] = float(age_min) if age_min is not None else float('nan')
     except Exception as _e_col:
         # 不因加欄失敗而讓整條 fallback 路徑掛掉,但要出聲(§1 禁 except: pass)
-        print(f'[LI-v8] ⚠️ _mark_stale 寫欄失敗: {type(_e_col).__name__}: {_e_col}')
+        print(f'[LI-v8] ⚠️ _mark_stale 寫欄失敗: {type(_e_col).__name__}: {scrub_secrets(str(_e_col))}')
     return df
 
 
@@ -1363,7 +1364,7 @@ def build_leading_fast(days=7, token=""):
                                  if c in _df_fresh.columns], errors='ignore')
                 return _df_fresh
         except Exception as _e_cf:
-            print(f'[LI-v8] fresh cache load fail: {type(_e_cf).__name__}: {_e_cf}',
+            print(f'[LI-v8] fresh cache load fail: {type(_e_cf).__name__}: {scrub_secrets(str(_e_cf))}',
                   file=__import__('sys').stderr)
 
     # v18.342 PR-L2:預載過期 pickle 供 stale fallback(若當次抓不到再用)。
@@ -1523,7 +1524,7 @@ def build_leading_fast(days=7, token=""):
             v = float(v)
         except Exception as _e_to_yi:
             import sys as _sys_to_yi
-            print(f'[_to_yi_mg] cast fail: {type(_e_to_yi).__name__}: {_e_to_yi} (val={v!r})',
+            print(f'[_to_yi_mg] cast fail: {type(_e_to_yi).__name__}: {scrub_secrets(str(_e_to_yi))} (val={v!r})',
                   file=_sys_to_yi.stderr)
             return None
         if pd.isna(v) or v <= 0:
@@ -1590,7 +1591,7 @@ def build_leading_fast(days=7, token=""):
         else:
             print("[LI-v8] FM融資融券回傳空 DataFrame")
     except Exception as _fm_mge:
-        print(f"[LI-v8] FM融資融券略過: {_fm_mge}")
+        print(f"[LI-v8] FM融資融券略過: {scrub_secrets(str(_fm_mge))}")
 
     # ── 來源 B：TWSE MI_MARGN（若 FinMind 無資料則備援）────────
     if not margin_dict:
@@ -1611,7 +1612,7 @@ def build_leading_fast(days=7, token=""):
                 time.sleep(0.12)
             print(f"[LI-v8] TWSE融資融券序列 {len(margin_dict)} 天")
         except Exception as _tw_mge:
-            print(f"[LI-v8] TWSE融資融券略過: {_tw_mge}")
+            print(f"[LI-v8] TWSE融資融券略過: {scrub_secrets(str(_tw_mge))}")
 
     # ═══ 5. 成交量（選用）══════════════════════════════════════
     vol_dict = {}
@@ -1620,7 +1621,7 @@ def build_leading_fast(days=7, token=""):
             vol_dict.update(twse_volume(m))
         print(f"[LI-v8] 成交量（FMTQIK）{len(vol_dict)} 天")
     except Exception as _ve:
-        print(f"[LI-v8] 成交量FMTQIK略過: {_ve}")
+        print(f"[LI-v8] 成交量FMTQIK略過: {scrub_secrets(str(_ve))}")
     # 永遠補充近14天（MI_INDEX，盤後才有資料）
     import time as _vt2
     _mi_dates = []
@@ -1674,7 +1675,7 @@ def build_leading_fast(days=7, token=""):
             pcr_src.update(dict.fromkeys(pcr_taifex, PCR_SRC_TAIFEX))   # C1:同一批鍵改標 TAIFEX
             print(f"[LI-v8] PCR(TAIFEX精確) {len(pcr_taifex)} 天 → 覆蓋 FinMind 估算")
         except Exception as _pe:
-            print(f"[LI-v8] PCR(TAIFEX)略過: {_pe}")
+            print(f"[LI-v8] PCR(TAIFEX)略過: {scrub_secrets(str(_pe))}")
 
     # TAIFEX: 嘗試 target 所有日期（最多14天），每天超時7s
     # 整段限時 _TAIFEX_ENRICH_BUDGET_S：逐日序列爬若拖過預算 → break，用已收到的
@@ -1695,7 +1696,7 @@ def build_leading_fast(days=7, token=""):
                     taifex_lt[_td] = _lt_res
                     print(f"[TAIFEX-LT] {_td} ✅ {_lt_res}")
             except Exception as _te:
-                print(f"[TAIFEX-LT] {_td} ❌ {type(_te).__name__}: {_te}")
+                print(f"[TAIFEX-LT] {_td} ❌ {type(_te).__name__}: {scrub_secrets(str(_te))}")
         if _taifex_reachable:
           try:
             # taifex_mtx_data returns (leek, total_oi) or just leek
@@ -1712,7 +1713,7 @@ def build_leading_fast(days=7, token=""):
                 taifex_leek[_td] = _leek_val
                 print(f"[TAIFEX-MTX] {_td} ✅ 韭菜={_leek_val}% OI={taifex_mtx_oi.get(_td,'-')}")
           except Exception as _me:
-            print(f"[TAIFEX-MTX] {_td} ❌ {type(_me).__name__}: {_me}")
+            print(f"[TAIFEX-MTX] {_td} ❌ {type(_me).__name__}: {scrub_secrets(str(_me))}")
 
     # ═══ 7. 組合 DataFrame ══════════════════════════════════════
     rows = []

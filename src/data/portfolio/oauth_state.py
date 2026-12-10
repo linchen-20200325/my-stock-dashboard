@@ -126,6 +126,7 @@ from infra.oauth import (
     generate_state,
     sanitize_error_code,
 )
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 
 def _safe_secret(key: str, default=None):
@@ -1006,4 +1007,4 @@ def handle_oauth_callback() -> None:
             # 授權碼在 Google 端已是一次性;清掉 ?code= 免得下一輪拿已燒掉的 nonce 再報一次錯。
             # 稽核第二輪:靜默恢復且 consume ok → Sheet 寫回網址(網址層級);其他照舊全清。
             _clear_query_keep_sheet(_got_sheet if (_is_silent and _ok) else "")
-            st.error(f"❌ OAuth 失敗：{_oe}")
+            st.error(f"❌ OAuth 失敗：{scrub_secrets(str(_oe))}")

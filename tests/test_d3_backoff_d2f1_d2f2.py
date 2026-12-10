@@ -63,7 +63,8 @@ def _mutant(mod: types.ModuleType, *pairs: tuple[str, str], tag: str) -> types.M
     `tag` 讓每個突變體有自己的模組名 —— `st.cache_data` 以「模組名＋函式名＋原始碼」當快取鍵，
     同名的兩個突變體會共用同一格快取。
     """
-    src = pathlib.Path(mod.__file__).read_text(encoding="utf-8")
+    from tests.test_a6_revert_chain import a6_revert_for
+    src = a6_revert_for(mod.__file__, pathlib.Path(mod.__file__).read_text(encoding="utf-8"))   # 📌 A-6 接鏈：以『A-6 之前』的現檔為底（⛔ 不動 pairs／基底 sha）
     for old, new in pairs:
         assert src.count(old) == 1, f"突變點不唯一或已不存在：{old!r}"
         src = src.replace(old, new)

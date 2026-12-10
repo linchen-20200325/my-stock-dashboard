@@ -42,6 +42,7 @@ except ImportError:
 
 from shared.ttls import TTL_1HOUR
 from shared.fail_cooldown import FailCooldown as _FailCooldown, NO_HIT as _FC_NO_HIT
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 
 _PROXY_ENV_KEYS = ("HTTPS_PROXY", "HTTP_PROXY", "https_proxy", "http_proxy")
@@ -268,10 +269,10 @@ def _history_or_raise(tk, ticker: str, period: str, **history_kwargs):
         _bad = _chart_reply_failure(getattr(_CHART_REPLY, "reply", None))
         if _bad:                                          # D2-f36：HTTP 錯誤不是「沒資料」
             print(f"[yf_proxy.history] {ticker}: Yahoo 回應 {_bad} → 抓取失敗"
-                  f"（{type(_e).__name__}: {_e}）")
+                  f"（{type(_e).__name__}: {scrub_secrets(str(_e))}）")
             # 批 Z9b：同空表那條 —— 同一類別、同一字句（不再把 yfinance 原文 possibly delisted 拋上畫面）；原例外留在 __cause__
             raise _yahoo_reply_failed(ticker, _bad) from _e
-        print(f"[yf_proxy.history] {ticker}: 無資料（{type(_e).__name__}: {_e}）")
+        print(f"[yf_proxy.history] {ticker}: 無資料（{type(_e).__name__}: {scrub_secrets(str(_e))}）")
         return None
     if _df is None or getattr(_df, "empty", False):       # X1-n10：沒拋例外、回空表也看回應
         _bad = _chart_reply_failure(getattr(_CHART_REPLY, "reply", None))
@@ -323,7 +324,7 @@ def _cached_history_with_status(ticker: str, period: str = "1y") -> tuple[pd.Dat
     try:
         _df = _cached_history_cached(ticker, period=period)
     except Exception as _e:
-        print(f"[yf_proxy.history] {ticker}: {type(_e).__name__}: {_e}")
+        print(f"[yf_proxy.history] {ticker}: {type(_e).__name__}: {scrub_secrets(str(_e))}")
         return _history_fail_cooldown.fail(_key, _gen, pd.DataFrame()), True
     _history_fail_cooldown.success(_key)
     return _df, False
@@ -397,7 +398,7 @@ def cached_dividends(ticker: str) -> pd.Series:
     try:
         _s = _cached_dividends_cached(ticker)
     except Exception as _e:
-        print(f"[yf_proxy.dividends] {ticker}: {type(_e).__name__}: {_e}")
+        print(f"[yf_proxy.dividends] {ticker}: {type(_e).__name__}: {scrub_secrets(str(_e))}")
         _empty = pd.Series(dtype=float)
         _empty.attrs[DIVIDENDS_FETCH_FAILED_ATTR] = f"{type(_e).__name__}: {_e}"
         return _dividends_fail_cooldown.fail(ticker, _gen, _empty)

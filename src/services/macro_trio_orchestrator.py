@@ -17,6 +17,7 @@ from __future__ import annotations
 import datetime as _dt
 
 import streamlit as st
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 
 def run_macro_trio_and_persist(
@@ -61,7 +62,7 @@ def run_macro_trio_and_persist(
             # DH-INTRADAY-BAR-VIX-BIAS-MA5：盤中進行中棒不入 BIAS240（L3 注入 L2 純函式；L1 本身不 import L2）。
             return compute_twii_bias(tw_raw.get('台股加權指數'), bar_filter=drop_in_progress_tw_bar)
         except Exception as _bias_e:
-            print(f'[Bias] compute_twii_bias 失敗: {_bias_e}')
+            print(f'[Bias] compute_twii_bias 失敗: {scrub_secrets(str(_bias_e))}')
             return None
 
     def _job_macro():
@@ -97,7 +98,7 @@ def run_macro_trio_and_persist(
                         if _part:
                             _r.update(_part)
                     except Exception as _e:
-                        print(f'[Macro] ❌ {_futs_mc.get(_fut_mc, "?")}: {_e}')
+                        print(f'[Macro] ❌ {_futs_mc.get(_fut_mc, "?")}: {scrub_secrets(str(_e))}')
             except (TimeoutError, _ConcFutTimeout):
                 _stuck = [_futs_mc[_f] for _f in _futs_mc if not _f.done()]
                 for _f_pending in _futs_mc:
@@ -122,7 +123,7 @@ def run_macro_trio_and_persist(
                 if isinstance(_v_prov, dict):
                     _v_prov.setdefault('fetched_at', _now_macro_prov)
         except Exception as _e_prov:
-            print(f'[Macro/prov] inject fetched_at fail: {_e_prov}')
+            print(f'[Macro/prov] inject fetched_at fail: {scrub_secrets(str(_e_prov))}')
         print(f'[Macro] 完成 keys={[k for k in _r.keys() if not k.startswith("_")]}')
         return _r
 
@@ -143,7 +144,7 @@ def run_macro_trio_and_persist(
                 try:
                     _res_map[_name2] = _fut2.result()
                 except Exception as _e2:
-                    print(f'[並發] ❌ {_name2}: {type(_e2).__name__}: {_e2}')
+                    print(f'[並發] ❌ {_name2}: {type(_e2).__name__}: {scrub_secrets(str(_e2))}')
         except (TimeoutError, _ConcFutTimeout):
             _stuck2 = [_futs2[_f] for _f in _futs2 if not _f.done()]
             for _f_pend in _futs2:

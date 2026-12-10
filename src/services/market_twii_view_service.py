@@ -17,6 +17,7 @@ L5 不得 import L1（CLAUDE.md §8.2 硬規則 4）⇒ 由本層包一層；**�
 from __future__ import annotations
 
 from dataclasses import dataclass
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 #: 資料來源說明（給「查看依據」用；與 A 規格 §4.1.2 圖 A 來源列同一個說法）。
 # 內部對照：data_cache/twii_ohlcv.parquet（Yahoo:^TWII:chart，每日 cron 更新）；畫面上只寫白話。
@@ -146,7 +147,7 @@ def get_twii_trend_view(n_trading_days: int, *, with_ohlc: bool = False, today=N
         from src.data.macro.macro_cache_reader import load_twii_close
         _s = load_twii_close() if _l1_today is None else load_twii_close(today=_l1_today)
     except Exception as _e:  # noqa: BLE001 — 讀不到就講出來（§1），由 L5 決定灰／紅
-        print(f"[market_twii_view_service] load_twii_close 失敗：{_e!r}")
+        print(f"[market_twii_view_service] load_twii_close 失敗：{scrub_secrets(repr(_e))}")
         return TwiiTrendView(ok=False, failed=True, error=f"{type(_e).__name__}: {_e}")
     if _s is None or len(_s) == 0:
         _bad_read = _corrupt_read_reason(_s)
@@ -186,7 +187,7 @@ def _corrupt_read_reason(_obj) -> str:
         if _st in READ_STATUS_RED:
             return f"ParquetCorrupt: {_st}: {_a.get('read_detail') or '—'}"
     except Exception as _e:  # noqa: BLE001 — 判定本身出錯不得改變既有灰態（保守維持原行為），但要講出來（§1）
-        print(f"[market_twii_view_service] 讀取原因碼判定失敗（維持灰態）：{_e!r}")
+        print(f"[market_twii_view_service] 讀取原因碼判定失敗（維持灰態）：{scrub_secrets(repr(_e))}")
         return ""
     return ""
 
@@ -278,7 +279,7 @@ def _card_base(today):
     try:
         _d = _taipei_today()
     except Exception as _e:  # noqa: BLE001 — 沒有可信基準日：不判未來，維持既有 fail-closed／stale 語意（§1，有 log）
-        print(f"[market_twii_view_service] 取不到台北今日，這次不判斷資料日是否在未來：{_e!r}")
+        print(f"[market_twii_view_service] 取不到台北今日，這次不判斷資料日是否在未來：{scrub_secrets(repr(_e))}")
         return None, None
     return _d, _d
 
@@ -369,7 +370,7 @@ def _get_twii_trend_view_with_ohlc(n_trading_days: int, *, today=None) -> TwiiTr
             n_ohlc=len(_dates),
         )
     except Exception as _e:  # noqa: BLE001 — 讀不到就講出來（§1），由 L5 決定灰／紅
-        print(f"[market_twii_view_service] load_twii_ohlc／日 K 契約失敗：{_e!r}")
+        print(f"[market_twii_view_service] load_twii_ohlc／日 K 契約失敗：{scrub_secrets(repr(_e))}")
         return TwiiTrendView(ok=False, failed=True, error=f"{type(_e).__name__}: {_e}",
                              ohlc_requested=True, ohlc_ok=False, ohlc_error=READ_FAILED,
                              ohlc_detail=f"{type(_e).__name__}: {_e}")

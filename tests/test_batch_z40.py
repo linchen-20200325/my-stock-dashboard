@@ -217,6 +217,9 @@ def z40_revert_for(file_path, code: str) -> str:
     批 Z41（客戶 Q-z27＝A）改了 `_DLIF`（TPEx 改接官方新網站）⇒ 先換回 Z41 之前（＝本批修後）寫法，
     再套本批還原（同 Z33 串 Z34 慣例；⛔ 不動 `Z40_REVERT_PAIRS` 本身）。
     """
+    # 📌 A-6（有意識的接鏈，⛔ 不是漏改）：取數層例外輸出 scrub 的最新一批先換回；⛔ 不動本表還原組與基底 sha。
+    from tests.test_a6_revert_chain import a6_revert_for
+    code = a6_revert_for(file_path, code)
     # 📌 資料契約整頓批 C（有意識的接鏈）：法人 pivot buy/sell 缺值遮罩最新一批，先換回；⛔ 不動本表與基底 sha。
     from tests.test_inst_buysell_imputed_revert_chain import inst_buysell_revert_for
     code = inst_buysell_revert_for(file_path, code)
@@ -261,7 +264,8 @@ def z40_pre_module(rel: str):
 
 def _mutant_module(rel: str, swaps, tag: str):
     """單點突變：現行檔做指定替換（每組恰一處）後載入成獨立模組。"""
-    code = (_ROOT / rel).read_text(encoding='utf-8')
+    from tests.test_a6_revert_chain import a6_revert_for
+    code = a6_revert_for(rel, (_ROOT / rel).read_text(encoding='utf-8'))   # 📌 A-6 接鏈：突變體以『A-6 之前』的現檔為底（⛔ 不動 pairs／基底 sha）
     for new, old in swaps:
         assert code.count(new) == 1, f'突變點不唯一或已不存在：{new!r}'
         code = code.replace(new, old)

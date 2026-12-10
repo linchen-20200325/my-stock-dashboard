@@ -597,9 +597,9 @@ def test_secrets_parse_failure_shows_state_only(monkeypatch, capsys, caplog, bro
     assert at.metric[1].value == "❌"
 
 
-def test_premise_proxy_helper_prints_exception_text_to_stderr(monkeypatch, capsys, broken_secrets):
-    """前提（反證「不遮蔽就會外露」）：未包裝的 get_proxy_config 在壞 secrets 下確實把含路徑的例外原文印到 stderr。
-    本頁用 stderr 導向丟棄擋住它；若上游日後自己修了，這條會先說（那時可移除導向）。"""
+def test_premise_proxy_helper_stderr_is_scrubbed_at_source(monkeypatch, capsys, broken_secrets):
+    """前提（A-6 後翻轉，單向收緊）：get_proxy_config 在壞 secrets 下仍會記一行 swallow 日誌，但例外原文**已於來源 scrub**，
+    不再外露含路徑的原文。本頁的 stderr 導向丟棄保留為縱深防禦（⛔ 不移除）；若來源 scrub 被拿掉，這條轉紅。"""
     import streamlit as st
     import src.data.proxy.proxy_helper as ph
     secrets_obj, _ = broken_secrets
@@ -609,7 +609,9 @@ def test_premise_proxy_helper_prints_exception_text_to_stderr(monkeypatch, capsy
     monkeypatch.setattr(ph, "_PROXY_CFG_TS", 0.0)
     capsys.readouterr()
     ph.get_proxy_config()
-    assert PATH_USER in capsys.readouterr().err, "前提變了：get_proxy_config 不再把例外原文印到 stderr"
+    err = capsys.readouterr().err
+    assert "swallow" in err, "前提變了：get_proxy_config 不再記 swallow 日誌（診斷可見性）"
+    assert PATH_USER not in err, "A-6 回歸：get_proxy_config 又把含路徑的例外原文印到 stderr（來源 scrub 被拿掉）"
 
 
 # ══════════════════════════════════════════════════════════════════
@@ -1052,7 +1054,7 @@ def test_page_when_proxy_config_raises_shows_fixed_text_only(monkeypatch, capsys
 
 
 def test_premise_still_holds_stderr_leak_vector_is_real_and_page_contains_it(monkeypatch, capsys, broken_secrets):
-    """保留的前提測試（再確認一次）：未包裝時確實外洩；經 `_get_proxy_config_quiet` 後 stderr 乾淨且被還原。"""
+    """保留的前提測試（A-6 後翻轉）：來源已 scrub ⇒ 未包裝時 stderr 也不含路徑原文；經 `_get_proxy_config_quiet` 後 stderr 乾淨且被還原（縱深防禦仍在）。"""
     import streamlit as st
     import src.data.proxy.proxy_helper as ph
     import src.ui.pages.api_diagnostic as AD
@@ -1062,7 +1064,7 @@ def test_premise_still_holds_stderr_leak_vector_is_real_and_page_contains_it(mon
     monkeypatch.setattr(ph, "_PROXY_CFG_TS", 0.0)
     capsys.readouterr()
     ph.get_proxy_config()
-    assert PATH_USER in capsys.readouterr().err
+    assert PATH_USER not in capsys.readouterr().err      # A-6：來源 scrub
     monkeypatch.setattr(ph, "_PROXY_CFG_CACHE", None)
     monkeypatch.setattr(ph, "_PROXY_CFG_TS", 0.0)
     before = sys.stderr

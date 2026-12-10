@@ -30,6 +30,7 @@ from src.data.core import (
 from src.data.core import financial_statements_fetcher as _ffs
 from src.data.etf import _fetch_news_for
 from src.data.stock import fetch_5_years_cash_flow
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 #: 損益表 dataset 名（L1 SSOT 轉出）。`get_financial_statements(failed=)` 的鍵用它比對
 #: 「是不是損益表那一腿沒拿到」—— L5 不得直呼 L1，故由本 service 轉出。
@@ -107,7 +108,7 @@ def get_portfolio_concentration(tickers) -> Any:
             _seen[_sid] = fetch_industry_category(_sid)
         except Exception as _e:  # noqa: BLE001 — 逐檔降級,見 docstring §1 說明
             print(f'[concentration] {_sid} 產業別查詢失敗 → 記為未分類: '
-                  f'{type(_e).__name__}: {_e}')
+                  f'{type(_e).__name__}: {scrub_secrets(str(_e))}')
             _seen[_sid] = None
 
     return compute_industry_concentration(_seen)

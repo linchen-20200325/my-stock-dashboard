@@ -51,6 +51,7 @@ from shared.finmind_subject_aliases import (
     FINMIND_FS_COGS_KEYS as _COGS_KEYS,
     FINMIND_FS_INV_KEYS as _INV_KEYS,
 )
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 _CL_SUBSTR = "合約負債"   # str.contains 主路徑（涵蓋 流動/非流動 各種 dash 變體）
 _CL_ENG_KEYS = ("ContractLiabilities", "CurrentContractLiabilities",
                 "NonCurrentContractLiabilities", "ContractLiabilitiesCurrent",
@@ -140,7 +141,7 @@ def _finmind_rows_first(datasets: tuple, stock_id: str, start: str, tok: str,
             _df = finmind_get(_ds, data_id=stock_id, start_date=start, token=tok, timeout=25,
                               failed=failed)
         except Exception as _e:  # noqa: BLE001 — 換下一個 dataset 名
-            print(f"[qtr-shortage] {stock_id} {_ds} 失敗: {type(_e).__name__}: {_e}")
+            print(f"[qtr-shortage] {stock_id} {_ds} 失敗: {type(_e).__name__}: {scrub_secrets(str(_e))}")
             continue
         if isinstance(_df, pd.DataFrame) and not _df.empty:
             return _df.to_dict("records")
@@ -236,7 +237,7 @@ def _fetch_quarterly_shortage_frame_with_status(stock_id: str,
     try:
         _out = _fetch_quarterly_shortage_frame_cached(stock_id, quarters)
     except _QuarterlyFetchFailed as _qf:
-        print(f"[qtr-shortage] {stock_id} 季報確定抓取失敗({_qf})→ 不入快取,冷卻期內不重打上游")
+        print(f"[qtr-shortage] {stock_id} 季報確定抓取失敗({scrub_secrets(str(_qf))})→ 不入快取,冷卻期內不重打上游")
         return _qtr_fail_cooldown.fail(_key, _gen, _qf.payload), True
     _qtr_fail_cooldown.success(_key)
     return _out, False

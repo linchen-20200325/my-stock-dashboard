@@ -18,6 +18,7 @@ from typing import Callable
 
 from shared import signal_thresholds as _ST
 from src.config import TAIWAN_ADVISOR_PERSONA as _PERSONA
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 
 # ── 預設 Fail-safe 狀態 ─────────────────────────────────────
@@ -196,7 +197,7 @@ class MacroStateLocker:
             return True
 
         except Exception as _e:
-            print(f"[MacroStateLocker] ❌ {_e}，啟動 Fail-safe")
+            print(f"[MacroStateLocker] ❌ {scrub_secrets(str(_e))}，啟動 Fail-safe")
             _fs = self.default_state.copy()
             _fs["timestamp"] = _now_str()
             self._write_state_lock(_fs)

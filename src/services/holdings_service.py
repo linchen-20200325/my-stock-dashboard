@@ -94,6 +94,7 @@ L1 的四支讀取函式背後是 `@st.cache_data(ttl=TTL_15MIN)` 的內部 `_*_
 from __future__ import annotations
 
 from dataclasses import dataclass
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 
 @dataclass(frozen=True)
@@ -353,7 +354,7 @@ def get_holdings(*, keep_blank: bool = False, resolve_names: bool = True) -> Hol
             from src.services.dividend_station_service import resolve_holding_names
             resolve_holding_names(_out)
     except Exception as _e:  # noqa: BLE001 — 名稱只是顯示用，抓不到留空
-        print(f"[holdings_service] 名稱解析略過：{type(_e).__name__}: {_e}")
+        print(f"[holdings_service] 名稱解析略過：{type(_e).__name__}: {scrub_secrets(str(_e))}")
 
     return HoldingsResult(
         holdings=tuple(_out), bound=_bound, logged_in=_logged, login_expired=_expired,

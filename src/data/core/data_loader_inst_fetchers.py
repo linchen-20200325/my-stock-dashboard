@@ -124,7 +124,7 @@ def _get_t86_day(ds: str) -> dict:
         print(f'[TWSE T86] {ds}: {len(day_data)} 支')
         return day_data
     except Exception as e:
-        print(f'[TWSE T86] {ds} 失敗: {e}')
+        print(f'[TWSE T86] {ds} 失敗: {scrub_secrets(str(e))}')
         import time as _t_t86e
         _T86_FAIL_TS[ds] = _t_t86e.time()   # N2c:暫時性 → 負快取,不永久釘
         return {}
@@ -165,7 +165,7 @@ def _fetch_twse_inst_fallback(stock_id: str, df: pd.DataFrame, *,
         elif failed is not None and _asked and not _answered:
             failed['twse'] = f'[TWSE T86] {stock_id} 失敗: {",".join(_asked)}'
     except Exception as e:
-        print(f'[TWSE T86] {stock_id} 失敗: {e}')
+        print(f'[TWSE T86] {stock_id} 失敗: {scrub_secrets(str(e))}')
         if failed is not None:
             failed['twse'] = f'[TWSE T86] {stock_id} 失敗: {type(e).__name__}: {e}'
     # v18.356 PR-Q5b S-PROV-1 phase 19:DataFrame 走 attrs
@@ -437,7 +437,7 @@ def _fetch_tpex_inst_fallback(stock_id: str, df: pd.DataFrame, *,
         elif failed is not None and _asked and not _answered:
             failed['tpex'] = f'[TPEx] {stock_id} 失敗: {",".join(_asked)}'
     except Exception as e:
-        print(f'[TPEx] {stock_id} 失敗: {e}')
+        print(f'[TPEx] {stock_id} 失敗: {scrub_secrets(str(e))}')
         if failed is not None:
             failed['tpex'] = f'[TPEx] {stock_id} 失敗: {type(e).__name__}: {e}'
     # v18.356 PR-Q5b S-PROV-1 phase 19:DataFrame 走 attrs

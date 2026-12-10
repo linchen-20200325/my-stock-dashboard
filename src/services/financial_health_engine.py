@@ -29,6 +29,7 @@ from shared.financial_health_thresholds import (
     FH_ROE_LEVERAGE_CHECK_PCT, FH_DUPONT_LEVERAGE_DEBT_PCT,
     FH_EARNINGS_QUALITY_MIN_PCT,
 )
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 
 # ── Survival Module Prompt（存活能力：3大生死指標）──────────
@@ -1522,7 +1523,7 @@ def analyze_financial_health(api_key: str, stock_id: str, fin_data: dict,
                 result["red_flags"] = _parsed_fh["red_flags"]
             print(f"[FinHealth] ✅ {stock_id} 財報+新聞 AI insight 生成完成")
         except Exception as _e_fh:
-            print(f"[FinHealth] {stock_id} 財報體檢 AI insight 生成失敗: {_e_fh}")
+            print(f"[FinHealth] {stock_id} 財報體檢 AI insight 生成失敗: {scrub_secrets(str(_e_fh))}")
 
     print(f"[FinHealth] ✅ {stock_id} 純計算完成 DNA={result.get('business_model_dna','?')}")
     return result

@@ -51,6 +51,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from shared.private_log_mask import PrivateLogMask, run_masked  # noqa: E402 — 公開 repo 日誌不得外洩觀察池成員（A-6）
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 _MASK = PrivateLogMask()   # 觀察池代碼／名稱；全程整段緩衝（名稱在逐檔迴圈內才取得，故不 release），只在 `__main__` 入口套用
 
@@ -140,7 +141,7 @@ def main(argv=None) -> int:
     try:
         _tickers = _collect_watchlist(_csv_url)
     except Exception as _e:  # noqa: BLE001 — 訊息已被上游清成不含 URL
-        print(f"[watchlist] ❌ 觀察池 CSV 抓取失敗：{_e}", file=sys.stderr)
+        print(f"[watchlist] ❌ 觀察池 CSV 抓取失敗：{scrub_secrets(str(_e))}", file=sys.stderr)
         return 1
 
     # ── §1 態 2：讀到 0 檔 → 推「清單是空的」（不是「沒訊號」）──
@@ -159,7 +160,7 @@ def main(argv=None) -> int:
         try:
             _df, _ = fetch_stock_history_1y(_code)
         except Exception as _e:  # noqa: BLE001 — 單檔失敗記為未評估，不中斷其餘
-            print(f"[watchlist] {_code} K 線抓取失敗：{type(_e).__name__}: {_e}",
+            print(f"[watchlist] {_code} K 線抓取失敗：{type(_e).__name__}: {scrub_secrets(str(_e))}",
                   file=sys.stderr)
         _name = ""
         try:
@@ -209,7 +210,7 @@ def _emit(msg: str, *, dry_run: bool, tag: str) -> int:
         from src.data.notify.dispatch import send_notification
         send_notification(msg)
     except Exception as _e:  # noqa: BLE001 — 推播失敗必須紅燈
-        print(f"[watchlist] ❌ 推播失敗（{tag}）：{type(_e).__name__}: {_e}",
+        print(f"[watchlist] ❌ 推播失敗（{tag}）：{type(_e).__name__}: {scrub_secrets(str(_e))}",
               file=sys.stderr)
         return 1
     print(f"[watchlist] ✅ 已推播（{tag}）")

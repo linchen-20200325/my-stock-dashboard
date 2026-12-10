@@ -166,6 +166,7 @@ from shared.signal_thresholds import (
     VAR_Z_SCORE_95,
     VAR_Z_SCORE_99,
 )
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 #: 一個月的交易日數。**由 L0 `TRADING_DAYS_PER_YEAR` 推導，不是另立一個門檻**
 #: —— 它同時是 (a) 月度 VaR 的 √N 放大係數、(b) 「共同交易日至少要有一個月」
@@ -409,7 +410,7 @@ def _resolve_yf_ticker(ticker: str, *, failed: list | None = None) -> str | None
         _used = _fetch_price_with_otc_fallback(ticker, failed=_l1)[0]
     except Exception as _e:     # noqa: BLE001 — 判後綴失敗不擋主計算，但要記
         print(f"[portfolio_deep] {ticker} 後綴判定時取價失敗："
-              f"{type(_e).__name__}: {_e}")
+              f"{type(_e).__name__}: {scrub_secrets(str(_e))}")
         if failed is not None:
             failed.append(f"{type(_e).__name__}: {_e}")
         return None
@@ -517,7 +518,7 @@ def _reconcile(rows, mine: float) -> tuple[bool, float | None]:
             [_r for _r in (rows or []) if not (isinstance(_r, dict) and _is_fx_unconfirmed(_r))])
     except Exception as _e:      # noqa: BLE001 — 對帳失敗不擋主計算，但要說
         print(f"[portfolio_deep] 對帳用的 compute_portfolio_totals 失敗："
-              f"{type(_e).__name__}: {_e}")
+              f"{type(_e).__name__}: {scrub_secrets(str(_e))}")
         return False, None
     if not isinstance(_totals, dict):
         return False, None
@@ -824,7 +825,7 @@ def _daily_returns(tickers, *, invalid: list, strict: bool = False
                           else _fetch_price_with_otc_fallback(_tk))   # .TW → 空才試 .TWO
         except Exception as _e:     # noqa: BLE001 — 單檔失敗不擋整組，但要記
             print(f"[portfolio_deep/var] {_tk} 價格抓取失敗："
-                  f"{type(_e).__name__}: {_e}")
+                  f"{type(_e).__name__}: {scrub_secrets(str(_e))}")
             _errors.append(f"{_tk}：{type(_e).__name__}: {_e}")
             continue
         if _df is None and _l1_failed:
@@ -897,7 +898,7 @@ def _day_str(value) -> str:
         return value.strftime("%Y-%m-%d")
     except Exception as _e:     # noqa: BLE001 — 只是顯示用，拿不到就留空（但要說）
         print(f"[portfolio_deep] 日期格式化失敗（{type(value).__name__}）："
-              f"{type(_e).__name__}: {_e}")
+              f"{type(_e).__name__}: {scrub_secrets(str(_e))}")
         return ""
 
 
