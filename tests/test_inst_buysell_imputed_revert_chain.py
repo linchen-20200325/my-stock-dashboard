@@ -1,4 +1,4 @@
-"""test_inst_buysell_imputed_revert_chain.py — 資料契約整頓批 C（法人 pivot buy/sell 缺值遮罩）的還原鏈新頭節。
+"""test_inst_buysell_imputed_revert_chain.py — 資料契約整頓批 C（法人 pivot buy/sell 缺值遮罩）的還原鏈新頭節
 
 本批改動之檔被舊鏈（批 Z39／Z40／Z41 …）以「新寫法 → 舊寫法」錨點還原成基底 sha256；本批改動落在其比對範圍之內
 ⇒ 在各鏈頭**往前再接一節**：`z41_revert`、`z40_revert_for`、`z39_revert` 開頭先呼叫本節 `inst_buysell_revert_for`
@@ -14,7 +14,12 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 INST_BUYSELL_BASE_SHA = {'src/data/core/data_loader_inst_fetchers.py': '6972be5e80924b0ef32260a7f877243d676a7bc584d7e90f52c090f3e9bfec9d'}
-INST_BUYSELL_REVERT_PAIRS = {'src/data/core/data_loader_inst_fetchers.py': (('def _buysell_missing_dates(df_raw: pd.DataFrame):\n'
+INST_BUYSELL_REVERT_PAIRS = {'src/data/core/data_loader_inst_fetchers.py': (('from src.data.proxy import fetch_url as _fetch_url_dl\n'
+                                                 'from shared.secret_scrub import scrub_secrets  # noqa: '
+                                                 'E402  (A-6：例外輸出一律先洗金鑰／URL query)\n'
+                                                 '\n',
+                                                 'from src.data.proxy import fetch_url as _fetch_url_dl\n\n'),
+                                                ('def _buysell_missing_dates(df_raw: pd.DataFrame):\n'
                                                  '    """補 0 之前：{原始法人名: [buy 或 sell 為缺值的日期 YYYY-MM-DD]}；記錄失敗 '
                                                  '→ None（≠ 無缺值）。只記錄、不改值。"""\n'
                                                  '    try:\n'
@@ -32,7 +37,7 @@ INST_BUYSELL_REVERT_PAIRS = {'src/data/core/data_loader_inst_fetchers.py': (('de
                                                  '    except Exception as _e:  # noqa: BLE001 — 記錄失敗不影響數值（以 '
                                                  'None 表達「未知」）\n'
                                                  "        print(f'[INST-IMPUTED] buy/sell 缺值遮罩記錄失敗（不影響數值）: "
-                                                 "{type(_e).__name__}: {_e}')\n"
+                                                 "{type(_e).__name__}: {scrub_secrets(str(_e))}')\n"
                                                  '        return None\n'
                                                  '\n'
                                                  '\n'
@@ -48,20 +53,29 @@ INST_BUYSELL_REVERT_PAIRS = {'src/data/core/data_loader_inst_fetchers.py': (('de
                                                  '    if imp_by_raw is None:\n'
                                                  "        pv.attrs['imputed_cells'] = None\n"
                                                  '        return\n'
-                                                 '    cells: dict = {}\n'
-                                                 '    for _raw, _dates in imp_by_raw.items():\n'
-                                                 '        _col = rn.get(_raw)\n'
-                                                 '        if _col is None or _col not in pv.columns:\n'
-                                                 '            continue\n'
-                                                 '        cells.setdefault(_col, set()).update(_dates)\n'
-                                                 '    _main = set().union(*[cells.get(c, set()) for c in '
+                                                 '    try:\n'
+                                                 '        cells: dict = {}\n'
+                                                 '        for _raw, _dates in imp_by_raw.items():\n'
+                                                 '            _col = rn.get(_raw)\n'
+                                                 '            if _col is None or _col not in pv.columns:\n'
+                                                 '                continue\n'
+                                                 '            cells.setdefault(_col, set()).update(_dates)\n'
+                                                 '        _main = set().union(*[cells.get(c, set()) for c in '
                                                  "('外資', '投信', '自營商')]) if cells else set()\n"
-                                                 "    if _main and '主力合計' in pv.columns:\n"
-                                                 "        cells['主力合計'] = set(_main)\n"
-                                                 "    pv.attrs['imputed_cells'] = {c: sorted(v) for c, v in "
+                                                 "        if _main and '主力合計' in pv.columns:\n"
+                                                 "            cells['主力合計'] = set(_main)\n"
+                                                 '        _out = {c: sorted(v) for c, v in '
                                                  'sorted(cells.items())}\n'
-                                                 "    pv.attrs['imputed_cells_cols'] = sorted(c for c in "
-                                                 "('外資', '投信', '自營商', '主力合計') if c in pv.columns)\n"
+                                                 "        _cols = sorted(c for c in ('外資', '投信', '自營商', "
+                                                 "'主力合計') if c in pv.columns)\n"
+                                                 "        pv.attrs['imputed_cells'] = _out\n"
+                                                 "        pv.attrs['imputed_cells_cols'] = _cols\n"
+                                                 '    except Exception as _e:  # noqa: BLE001 — 記錄失敗 → '
+                                                 'None（≠ 無缺值），不吞成 {}、不改任何數值\n'
+                                                 "        print(f'[INST-IMPUTED] 缺值遮罩映射失敗（不影響數值）: "
+                                                 "{type(_e).__name__}: {scrub_secrets(str(_e))}')\n"
+                                                 "        pv.attrs['imputed_cells'] = None\n"
+                                                 "        pv.attrs.pop('imputed_cells_cols', None)\n"
                                                  '\n'
                                                  '\n'
                                                  'def _normalize_inst_pivot(df_raw: pd.DataFrame) -> '

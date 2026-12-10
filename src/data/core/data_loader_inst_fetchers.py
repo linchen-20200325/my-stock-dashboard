@@ -28,6 +28,7 @@ from shared.tpex_schema import (  # 批 Z41 TPEx 官方新網站 JSON 結構契�
     check_tpex_envelope, parse_tpex_int, tpex_query_date, tpex_redirected_to_error, tpex_roc_date)
 from shared.ttls import TTL_15MIN  # noqa: F401  (部分 fetcher inline 引用)
 from src.data.proxy import fetch_url as _fetch_url_dl
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 # B8-b:進程級快取隨 _get_t86_day 一併搬入(原 data_loader.py:175/179,僅此函式使用)。
 _T86_DAY_CACHE: dict = {}  # {日期字串: {股票代碼: {外資,投信,自營商}}} 進程級快取，多股共用
@@ -460,7 +461,7 @@ def _buysell_missing_dates(df_raw: pd.DataFrame):
             out[str(_n)] = sorted(set(_g))
         return out
     except Exception as _e:  # noqa: BLE001 — 記錄失敗不影響數值（以 None 表達「未知」）
-        print(f'[INST-IMPUTED] buy/sell 缺值遮罩記錄失敗（不影響數值）: {type(_e).__name__}: {_e}')
+        print(f'[INST-IMPUTED] buy/sell 缺值遮罩記錄失敗（不影響數值）: {type(_e).__name__}: {scrub_secrets(str(_e))}')
         return None
 
 
@@ -473,17 +474,24 @@ def _attach_buysell_imputed(pv: pd.DataFrame, imp_by_raw, rn: dict) -> None:
     if imp_by_raw is None:
         pv.attrs['imputed_cells'] = None
         return
-    cells: dict = {}
-    for _raw, _dates in imp_by_raw.items():
-        _col = rn.get(_raw)
-        if _col is None or _col not in pv.columns:
-            continue
-        cells.setdefault(_col, set()).update(_dates)
-    _main = set().union(*[cells.get(c, set()) for c in ('外資', '投信', '自營商')]) if cells else set()
-    if _main and '主力合計' in pv.columns:
-        cells['主力合計'] = set(_main)
-    pv.attrs['imputed_cells'] = {c: sorted(v) for c, v in sorted(cells.items())}
-    pv.attrs['imputed_cells_cols'] = sorted(c for c in ('外資', '投信', '自營商', '主力合計') if c in pv.columns)
+    try:
+        cells: dict = {}
+        for _raw, _dates in imp_by_raw.items():
+            _col = rn.get(_raw)
+            if _col is None or _col not in pv.columns:
+                continue
+            cells.setdefault(_col, set()).update(_dates)
+        _main = set().union(*[cells.get(c, set()) for c in ('外資', '投信', '自營商')]) if cells else set()
+        if _main and '主力合計' in pv.columns:
+            cells['主力合計'] = set(_main)
+        _out = {c: sorted(v) for c, v in sorted(cells.items())}
+        _cols = sorted(c for c in ('外資', '投信', '自營商', '主力合計') if c in pv.columns)
+        pv.attrs['imputed_cells'] = _out
+        pv.attrs['imputed_cells_cols'] = _cols
+    except Exception as _e:  # noqa: BLE001 — 記錄失敗 → None（≠ 無缺值），不吞成 {}、不改任何數值
+        print(f'[INST-IMPUTED] 缺值遮罩映射失敗（不影響數值）: {type(_e).__name__}: {scrub_secrets(str(_e))}')
+        pv.attrs['imputed_cells'] = None
+        pv.attrs.pop('imputed_cells_cols', None)
 
 
 def _normalize_inst_pivot(df_raw: pd.DataFrame) -> pd.DataFrame:

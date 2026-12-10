@@ -72,3 +72,34 @@ def test_mutation_without_attach_is_caught(monkeypatch):
     monkeypatch.setattr(IFX, "_attach_buysell_imputed", lambda *a, **k: None)
     pv = IFX._normalize_inst_pivot(_raw(buy_nan={(_D1, "Foreign_Investor")}))
     assert "imputed_cells" not in pv.attrs                                    # 突變：拿掉賦值 → 上面的記錄測試必紅
+
+
+def test_attach_mapping_failure_is_none_not_empty_and_values_unchanged(monkeypatch):
+    """映射階段例外（非 buy/sell 缺值偵測）→ imputed_cells=None（≠ {}）、不拋、數值不變。"""
+    base = IFX._normalize_inst_pivot(_raw()).copy()
+
+    class _Boom(dict):
+        def get(self, *a, **k):
+            raise RuntimeError("boom")
+
+    pv = base.copy()
+    pv.attrs.clear()
+    IFX._attach_buysell_imputed(pv, {"Foreign_Investor": [_D1]}, _Boom())
+    assert pv.attrs["imputed_cells"] is None
+    assert "imputed_cells_cols" not in pv.attrs
+    pd.testing.assert_frame_equal(pv, base)
+
+
+def test_failure_log_is_scrubbed(monkeypatch, capsys):
+    """失敗輸出經 scrub_secrets：例外訊息內的金鑰 query 不得原樣出現在 log。"""
+    secret = "token=ABCDEF1234567890SECRETVALUE"
+
+    class _Boom(dict):
+        def get(self, *a, **k):
+            raise RuntimeError(f"https://example.test/x?{secret}")
+
+    pv = IFX._normalize_inst_pivot(_raw())
+    IFX._attach_buysell_imputed(pv, {"Foreign_Investor": [_D1]}, _Boom())
+    out = capsys.readouterr().out
+    assert "缺值遮罩映射失敗" in out
+    assert "ABCDEF1234567890SECRETVALUE" not in out
