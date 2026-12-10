@@ -70,7 +70,7 @@
 | **DH-ADL-OPEN-NAN** | OPEN | DH-ADL-OPEN-NAN：fetch_adl 開盤價 NaN 時漲跌幅記 0.0、上漲家數估 900（中性值頂替，違 DEC-026/040 Missing≠neutral）；隨 DH-ADL-PROXY 或 C1′ 批修。2026-12-09 consumer 稽核排除：新 UI2 呼叫點 0；改缺值處理影響 Risk Cap／forward-test 輸入；yfinance 代理權利／可靠度；owner AI2／客戶（語意）；G1 僅 yfinance 代理權利；恢復條件＝DH-ADL-PROXY／C1′ 批修裁示（#1199 c7568215860）。 |
 | **DH-PMI-ISPROXY-INVERTED** | OPEN | DH-PMI-ISPROXY-INVERTED：台灣 PMI is_proxy 語意倒置且無讀者；DEC-080 第4點要求正式來源改為正確 provenance；C2a-1 已用來源標籤表記錄，is_proxy 翻轉另案、不得與改計分同 PR。 |
 | **DH-PMI-STALECACHE-UNDISCLOSED** | OPEN | DH-PMI-STALECACHE-UNDISCLOSED：台灣 PMI 8 源全敗用 90 天 stale-cache 仍判 FRESH、可滿足 Required Core，stale 字樣不進快照／UI（違 §2.4 禁止靜默返回）；併 C2b 處理 carried_forward 揭露。2026-12-09 consumer 稽核排除：新 UI2 無 tw_pmi 讀取；consumer＝Risk Cap 正式判定鏈，改＝Stop #14＋資料語意 #2；BACKLOG 已定併 C2b；owner AI2／客戶（語意）；G1 僅 PMI 來源權利；恢復條件＝C2b 裁示（#1199 c7568215860）。 |
-| **DH-INTRADAY-BAR-VIX-BIAS-MA5** | OPEN | DH-INTRADAY-BAR-VIX-BIAS-MA5：盤中未收盤 K 棒排除（drop_in_progress_bar）只用在領先市場，VIX／BIAS240／MA5 未排除（與 DEC-066 Fail-Stop 同根，PIT）；併 C2 處理。 |
+| **DH-INTRADAY-BAR-VIX-BIAS-MA5** | OPEN | DH-INTRADAY-BAR-VIX-BIAS-MA5：盤中未收盤 K 棒排除（drop_in_progress_bar）只用在領先市場，VIX／BIAS240／MA5 未排除（與 DEC-066 Fail-Stop 同根，PIT）；併 C2 處理。IN PROGRESS（狀態欄維持既有 OPEN；本檔狀態詞僅 OPEN／GATE／HOLD／DONE）；現況（AI2 通知）：VIX 部分由 Q6 canonical（#1633 在途）承接；BIAS240／MA5 由 A1 施工＝#1643（Draft，D1 QA 中；L3 兩入口套用台股收盤判定，AI2 核可 option A）；owner A1；另：盤中改以上一完整交易日為準是否需畫面加註＝新文案 Copy Gate，未做。 |
 | **DH-LEDGER-RC-FIELDS** | OPEN | DH-LEDGER-RC-FIELDS：macro_forward_test ledger 只驗交通燈不含 Risk Cap；若要驗 Risk Cap 缺 VIX 日期、PMI 資料月與來源、BIAS240 估算旗標、PCR 逐日來源、MA5 日期；待指派。 |
 | **DEC092-RS2-CANDIDATES** | HOLD | DEC092-RS2-CANDIDATES：RS-2 後續研究（歷史深度與營收／EPS／資本支出／景氣／估值新來源候選）待客戶同意才開，未同意不自動開工。 |
 | **DEC092-TREND-DEF-HIGH-GATE** | GATE | DEC092-TREND-DEF-HIGH-GATE：台股趨勢／國際趨勢正式定義（判斷資料、時間尺度、公式、missing 語意、驗證回測、AI 可用範圍）須 High Gate；定義前顯示「⬜ 尚未定義」。 |
@@ -112,7 +112,7 @@
 | **NUI2-SHORTAGE-VERIFIED-EVIDENCE** | OPEN | 缺貨有效證據資格：G1 診斷已併 #1083；待客戶 Gate：G2/G3 與 n_ok=1~3 是否進正式百分位、獨立性定義、新鮮度閘、cl_na 區分、研究清單選項、畫面揭露分母與線框、get_ranked_picks 追溯欄。DEC-149/150/153/154、RR1206-CARD-4。 |
 | **NUI2-FIN-CHANGE-QUALIFICATION** | OPEN | 財報變化資格：#1068/#1072 已併(is_trend_scorable AND)；待客戶確認 diff_failed 保守判定與月腿有效門檻(TREND_MIN_REVENUE_MONTHS=1 是否提高)；缺值不重配權。DEC-149/150、RR1206-CARD-4。 |
 | **NUI2-SOURCE-LIVE-PROBE-AND-FALLBACK** | OPEN | 已核准來源逐項只讀實測：可達性/授權/更新日/欄位/缺值/失敗備援；無憑證不猜、不擅開新 API 或 Research Sheet。owner C1。DEC-143。 |
-| **NUI2-EVIDENCE-COVERAGE-PREFLIGHT** | OPEN | OneBrain evidence coverage preflight：required evidence manifest、正反證/失效原因、missing/omissions、Token 分包 partial；有 production caller＋覆蓋測試才可稱完整 Evidence；Digest 是否涵蓋 UI evidence 未驗(DEC-132)；Digest 獨立性守衛（tests/test_ui2_p3_evidence_preservation.py）只是 AST 靜態 import 傳遞閉包，偵測不到動態 import（importlib／__import__）與 PEP 562 barrel 轉發，只證明 Digest 輸入不依賴 UI2 渲染；不得宣稱 OneBrain 可讀完整資料。 |
+| **NUI2-EVIDENCE-COVERAGE-PREFLIGHT** | OPEN | OneBrain evidence coverage preflight：required evidence manifest、正反證/失效原因、missing/omissions、Token 分包 partial；有 production caller＋覆蓋測試才可稱完整 Evidence；Digest 是否涵蓋 UI evidence 未驗(DEC-132)；Digest 獨立性守衛（tests/test_ui2_p3_evidence_preservation.py）只是 AST 靜態 import 傳遞閉包，偵測不到動態 import（importlib／__import__）與 PEP 562 barrel 轉發，只證明 Digest 輸入不依賴 UI2 渲染；不得宣稱 OneBrain 可讀完整資料。Digest 守衛已補動態匯入／PEP 562 掃描＝B1 #1642（在途 Draft）；殘餘 getattr／exec／spec_from_file_location 仍未涵蓋。 |
 | **NUI2-P3-FULL-TABLE-HIDDEN** | GATE | 🎯 完整 6 欄表／跨季趨勢（L3）：客戶裁示（DEC-132）暫不恢復舊 L3 expander；保留為後續使用者分析能力的設計候選，不是核准功能；資料來源、EPS 口徑、版型待驗證，不自行開工或新增公式；VM 保存不得刪。owner：客戶。 |
 | **UI2-DISCLOSURE-REPEAT-RENDERER** | OPEN | 每個 block 重複印同一句 as-of 規則文字的處理，須由 UI2 呈現層（renderer 端）落實單次揭露（原 wf_page_why.js「須由 renderer 端處理」開放事項；warroom_ia_v2.html 已不在 repo）；R7 對應條文由 A1 W-PROD-R7-a 整合客戶 2026-09-14 審稿原話後補指標。A1 #1622（在途 Draft，唯讀量測兄弟工具）量測：「⬜ 資料日未提供」市場頁 5–6 次、我的 4、標的 2、持有 0、資料頁 2；75 格 as-of 多印 144；壓到幾次＝產品／Copy Gate；renderer 改法須客戶核准。#1622 整條路徑負控 CI 兩條 lane 皆不執行（`pr-check.yml` L151 lane 僅三檔），僅本機 required 實測；納入 lane 需改 workflow＝本人 Gate。NV |
 | **NUI2-GOV-1034-DEC-STALE** | DONE | DECISIONS.md DEC-143/144/145 文末仍寫「落盤 #1034／合併前未生效」過期字樣(實測行7710/7718 仍在)；依訂正慣例另批更正；docs-only，P2；已合併 #1604（main 1fd68f83；DEC-143／144／145 各加「更正」子條，原文一字未改；#1033 於 2026-11-07T07:37:28Z 合併，#1030／#1034 未合併關閉）。 |
@@ -1420,6 +1420,8 @@
 | PR #1623 | tests(ui2)：Ad-hoc 隔離守衛詞表補 O1 缺口寫入動詞；main 0d10851f。 |
 | PR #1625 | test(ui2)：W11 宣稱同義句加嚴（O1 #1609）；main e55b3934。 |
 | PR #1627 | test(fin-health)：DH-FIN-HEALTH-CF S1 補釘 prev_period 五欄＋_v_opt 非有限值說明；main 7da905eb。 |
+| PR #1628 | test(ohlcv)：超大整數壞值測試與 pandas 版本無關＋整條 finmind_get 鏈守衛（OHLCV-BADVAL-PANDAS-CLASSIFY 之測試面）；main 92de7082。 |
+| PR #1624 | feat(ui2)：🗂 資料與設定「各項明細」原生多選狀態篩選（R7 §2「完整可篩選健康明細」；AI2 R1 派工，零新字串）；main 4585c313。 |
 
 ### 舊 ID → 現行承接（DECISIONS 實引）
 
