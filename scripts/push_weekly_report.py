@@ -37,6 +37,10 @@ _REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
+from shared.private_log_mask import PrivateLogMask, run_masked  # noqa: E402 — 公開 repo 日誌不得外洩追蹤清單成員（A-6）
+
+_MASK = PrivateLogMask()   # 追蹤清單代碼（登錄後 stdout／stderr 一律遮罩；只在 `__main__` 入口套用）
+
 #: 台股代號 token:個股 4 碼(首位 1-9,可帶字母)或 ETF/受益證券 00 開頭。排除數量(如 30000)。
 _TICKER_RE = re.compile(r"^(?:00\d{2,4}[A-Za-z]?|[1-9]\d{3}[A-Za-z]?)$")
 #: 「代號」欄位表頭關鍵字(以**包含**判定,故 `股票代號`/`證券代碼`/`stock code` 等變體皆命中,
@@ -160,6 +164,7 @@ def main(argv=None) -> int:
         print(f"[weekly_report] ❌ 追蹤清單 CSV 抓取失敗:{_e}")
         return 1
 
+    _MASK.register(_tickers)
     if not _tickers:
         print("[weekly_report] ❌ CSV 解析出 0 個台股代號 → 不送(§1 不送空訊息)")
         return 1
@@ -185,4 +190,4 @@ def main(argv=None) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(run_masked(main, _MASK))    # 全程遮罩（含未捕捉例外的 traceback；退出碼不變）
