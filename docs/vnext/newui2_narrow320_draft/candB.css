@@ -1,0 +1,10 @@
+@media (max-width:359px){
+.ui2-qa{padding:2px 8px 4px 8px !important;margin:4px 0 !important}
+.ui2-qrow{padding:3px 0 !important}
+.ui2-qrow--concl .ui2-concl__text{line-height:1.3 !important}
+.ui2-risk{padding:4px 8px 5px 8px !important;margin:4px 0 !important}
+.ui2-primary-slot{margin:4px 0 !important}
+.ui2-m-l1{margin:4px 0 !important}
+.ui2-pagetitle{margin:0 0 4px 0 !important}
+.ui2-qrow .ui2-chip{margin-top:2px !important}
+}

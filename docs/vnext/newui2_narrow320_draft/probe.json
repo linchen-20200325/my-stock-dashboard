@@ -1,0 +1,920 @@
+{
+ "base": {
+  "market_probe": [
+   {
+    "vw": 390,
+    "scenario": "stale",
+    "margin": 181.5,
+    "first_block_top": 609.453125,
+    "hscroll": {
+     "scrollWidth": 390,
+     "clientWidth": 390
+    }
+   },
+   {
+    "vw": 390,
+    "scenario": "unavailable",
+    "margin": 162.4,
+    "first_block_top": 628.640625,
+    "hscroll": {
+     "scrollWidth": 390,
+     "clientWidth": 390
+    }
+   },
+   {
+    "vw": 390,
+    "scenario": "loaded",
+    "margin": 205.5,
+    "first_block_top": 585.546875,
+    "hscroll": {
+     "scrollWidth": 390,
+     "clientWidth": 390
+    }
+   },
+   {
+    "vw": 320,
+    "scenario": "stale",
+    "margin": 134.4,
+    "first_block_top": 656.640625,
+    "hscroll": {
+     "scrollWidth": 320,
+     "clientWidth": 320
+    }
+   },
+   {
+    "vw": 320,
+    "scenario": "unavailable",
+    "margin": 96.0,
+    "first_block_top": 695.015625,
+    "hscroll": {
+     "scrollWidth": 320,
+     "clientWidth": 320
+    }
+   },
+   {
+    "vw": 320,
+    "scenario": "loaded",
+    "margin": 181.5,
+    "first_block_top": 609.546875,
+    "hscroll": {
+     "scrollWidth": 320,
+     "clientWidth": 320
+    }
+   }
+  ],
+  "pages": [
+   {
+    "vw": 390,
+    "scenario": "loaded",
+    "page": "p4_market",
+    "hscroll": {
+     "scrollWidth": 390,
+     "clientWidth": 390
+    },
+    "main_scroll_h": 1556,
+    "first_block_top": 585.546875,
+    "png_sha": "2e6c3e8ecc1125fc"
+   },
+   {
+    "vw": 390,
+    "scenario": "loaded",
+    "page": "p4_target",
+    "hscroll": {
+     "scrollWidth": 390,
+     "clientWidth": 390
+    },
+    "main_scroll_h": 1117,
+    "first_block_top": 494.765625,
+    "png_sha": "445a8b64cd44c156"
+   },
+   {
+    "vw": 390,
+    "scenario": "loaded",
+    "page": "p4_hold",
+    "hscroll": {
+     "scrollWidth": 390,
+     "clientWidth": 390
+    },
+    "main_scroll_h": 1346,
+    "first_block_top": 552.890625,
+    "png_sha": "13161ab6885984de"
+   },
+   {
+    "vw": 390,
+    "scenario": "loaded",
+    "page": "p4_me",
+    "hscroll": {
+     "scrollWidth": 390,
+     "clientWidth": 390
+    },
+    "main_scroll_h": 1568,
+    "first_block_top": 507.75,
+    "png_sha": "93ab97d5ef5f3381"
+   },
+   {
+    "vw": 390,
+    "scenario": "loaded",
+    "page": "p4_data",
+    "hscroll": {
+     "scrollWidth": 390,
+     "clientWidth": 390
+    },
+    "main_scroll_h": 1423,
+    "first_block_top": 425.578125,
+    "png_sha": "8fc52cc070040d28"
+   },
+   {
+    "vw": 390,
+    "scenario": "stale",
+    "page": "p4_market",
+    "hscroll": {
+     "scrollWidth": 390,
+     "clientWidth": 390
+    },
+    "main_scroll_h": 1625,
+    "first_block_top": 609.453125,
+    "png_sha": "8aca481429e7f52c"
+   },
+   {
+    "vw": 390,
+    "scenario": "stale",
+    "page": "p4_target",
+    "hscroll": {
+     "scrollWidth": 390,
+     "clientWidth": 390
+    },
+    "main_scroll_h": 1191,
+    "first_block_top": 546.203125,
+    "png_sha": "77b459313de9c31a"
+   },
+   {
+    "vw": 390,
+    "scenario": "stale",
+    "page": "p4_hold",
+    "hscroll": {
+     "scrollWidth": 390,
+     "clientWidth": 390
+    },
+    "main_scroll_h": 1347,
+    "first_block_top": 553.609375,
+    "png_sha": "657ee6d8498e3eb7"
+   },
+   {
+    "vw": 390,
+    "scenario": "stale",
+    "page": "p4_me",
+    "hscroll": {
+     "scrollWidth": 390,
+     "clientWidth": 390
+    },
+    "main_scroll_h": 1615,
+    "first_block_top": 509.90625,
+    "png_sha": "a601dd46b275e054"
+   },
+   {
+    "vw": 390,
+    "scenario": "stale",
+    "page": "p4_data",
+    "hscroll": {
+     "scrollWidth": 390,
+     "clientWidth": 390
+    },
+    "main_scroll_h": 1423,
+    "first_block_top": 425.578125,
+    "png_sha": "8fc52cc070040d28"
+   },
+   {
+    "vw": 320,
+    "scenario": "loaded",
+    "page": "p4_market",
+    "hscroll": {
+     "scrollWidth": 320,
+     "clientWidth": 320
+    },
+    "main_scroll_h": 1869,
+    "first_block_top": 609.546875,
+    "png_sha": "c1306e0c3ec75b38"
+   },
+   {
+    "vw": 320,
+    "scenario": "loaded",
+    "page": "p4_target",
+    "hscroll": {
+     "scrollWidth": 320,
+     "clientWidth": 320
+    },
+    "main_scroll_h": 1248,
+    "first_block_top": 545.484375,
+    "png_sha": "6f6a770b53f83559"
+   },
+   {
+    "vw": 320,
+    "scenario": "loaded",
+    "page": "p4_hold",
+    "hscroll": {
+     "scrollWidth": 320,
+     "clientWidth": 320
+    },
+    "main_scroll_h": 1434,
+    "first_block_top": 598.078125,
+    "png_sha": "606d59d559051898"
+   },
+   {
+    "vw": 320,
+    "scenario": "loaded",
+    "page": "p4_me",
+    "hscroll": {
+     "scrollWidth": 320,
+     "clientWidth": 320
+    },
+    "main_scroll_h": 1754,
+    "first_block_top": 507.75,
+    "png_sha": "57ab6f202f9500f9"
+   },
+   {
+    "vw": 320,
+    "scenario": "loaded",
+    "page": "p4_data",
+    "hscroll": {
+     "scrollWidth": 320,
+     "clientWidth": 320
+    },
+    "main_scroll_h": 1486,
+    "first_block_top": 425.578125,
+    "png_sha": "eea36626d4026587"
+   },
+   {
+    "vw": 320,
+    "scenario": "stale",
+    "page": "p4_market",
+    "hscroll": {
+     "scrollWidth": 320,
+     "clientWidth": 320
+    },
+    "main_scroll_h": 1962,
+    "first_block_top": 656.640625,
+    "png_sha": "0aea1879d42355a8"
+   },
+   {
+    "vw": 320,
+    "scenario": "stale",
+    "page": "p4_target",
+    "hscroll": {
+     "scrollWidth": 320,
+     "clientWidth": 320
+    },
+    "main_scroll_h": 1272,
+    "first_block_top": 546.203125,
+    "png_sha": "62b45d00cf833c6d"
+   },
+   {
+    "vw": 320,
+    "scenario": "stale",
+    "page": "p4_hold",
+    "hscroll": {
+     "scrollWidth": 320,
+     "clientWidth": 320
+    },
+    "main_scroll_h": 1434,
+    "first_block_top": 598.796875,
+    "png_sha": "dc729bd7b4b99e08"
+   },
+   {
+    "vw": 320,
+    "scenario": "stale",
+    "page": "p4_me",
+    "hscroll": {
+     "scrollWidth": 320,
+     "clientWidth": 320
+    },
+    "main_scroll_h": 1802,
+    "first_block_top": 509.90625,
+    "png_sha": "349fea6134ba446e"
+   },
+   {
+    "vw": 320,
+    "scenario": "stale",
+    "page": "p4_data",
+    "hscroll": {
+     "scrollWidth": 320,
+     "clientWidth": 320
+    },
+    "main_scroll_h": 1486,
+    "first_block_top": 425.578125,
+    "png_sha": "eea36626d4026587"
+   }
+  ]
+ },
+ "candA": {
+  "market_probe": [
+   {
+    "vw": 390,
+    "scenario": "stale",
+    "margin": 181.5,
+    "first_block_top": 609.453125,
+    "hscroll": {
+     "scrollWidth": 390,
+     "clientWidth": 390
+    }
+   },
+   {
+    "vw": 390,
+    "scenario": "unavailable",
+    "margin": 162.4,
+    "first_block_top": 628.640625,
+    "hscroll": {
+     "scrollWidth": 390,
+     "clientWidth": 390
+    }
+   },
+   {
+    "vw": 390,
+    "scenario": "loaded",
+    "margin": 205.5,
+    "first_block_top": 585.546875,
+    "hscroll": {
+     "scrollWidth": 390,
+     "clientWidth": 390
+    }
+   },
+   {
+    "vw": 320,
+    "scenario": "stale",
+    "margin": 193.4,
+    "first_block_top": 597.640625,
+    "hscroll": {
+     "scrollWidth": 320,
+     "clientWidth": 320
+    }
+   },
+   {
+    "vw": 320,
+    "scenario": "unavailable",
+    "margin": 174.2,
+    "first_block_top": 616.828125,
+    "hscroll": {
+     "scrollWidth": 320,
+     "clientWidth": 320
+    }
+   },
+   {
+    "vw": 320,
+    "scenario": "loaded",
+    "margin": 240.5,
+    "first_block_top": 550.546875,
+    "hscroll": {
+     "scrollWidth": 320,
+     "clientWidth": 320
+    }
+   }
+  ],
+  "pages": [
+   {
+    "vw": 390,
+    "scenario": "loaded",
+    "page": "p4_market",
+    "hscroll": {
+     "scrollWidth": 390,
+     "clientWidth": 390
+    },
+    "main_scroll_h": 1556,
+    "first_block_top": 585.546875,
+    "png_sha": "2e6c3e8ecc1125fc"
+   },
+   {
+    "vw": 390,
+    "scenario": "loaded",
+    "page": "p4_target",
+    "hscroll": {
+     "scrollWidth": 390,
+     "clientWidth": 390
+    },
+    "main_scroll_h": 1117,
+    "first_block_top": 494.765625,
+    "png_sha": "445a8b64cd44c156"
+   },
+   {
+    "vw": 390,
+    "scenario": "loaded",
+    "page": "p4_hold",
+    "hscroll": {
+     "scrollWidth": 390,
+     "clientWidth": 390
+    },
+    "main_scroll_h": 1346,
+    "first_block_top": 552.890625,
+    "png_sha": "13161ab6885984de"
+   },
+   {
+    "vw": 390,
+    "scenario": "loaded",
+    "page": "p4_me",
+    "hscroll": {
+     "scrollWidth": 390,
+     "clientWidth": 390
+    },
+    "main_scroll_h": 1568,
+    "first_block_top": 507.75,
+    "png_sha": "93ab97d5ef5f3381"
+   },
+   {
+    "vw": 390,
+    "scenario": "loaded",
+    "page": "p4_data",
+    "hscroll": {
+     "scrollWidth": 390,
+     "clientWidth": 390
+    },
+    "main_scroll_h": 1423,
+    "first_block_top": 425.578125,
+    "png_sha": "8fc52cc070040d28"
+   },
+   {
+    "vw": 390,
+    "scenario": "stale",
+    "page": "p4_market",
+    "hscroll": {
+     "scrollWidth": 390,
+     "clientWidth": 390
+    },
+    "main_scroll_h": 1625,
+    "first_block_top": 609.453125,
+    "png_sha": "8aca481429e7f52c"
+   },
+   {
+    "vw": 390,
+    "scenario": "stale",
+    "page": "p4_target",
+    "hscroll": {
+     "scrollWidth": 390,
+     "clientWidth": 390
+    },
+    "main_scroll_h": 1191,
+    "first_block_top": 546.203125,
+    "png_sha": "77b459313de9c31a"
+   },
+   {
+    "vw": 390,
+    "scenario": "stale",
+    "page": "p4_hold",
+    "hscroll": {
+     "scrollWidth": 390,
+     "clientWidth": 390
+    },
+    "main_scroll_h": 1347,
+    "first_block_top": 553.609375,
+    "png_sha": "657ee6d8498e3eb7"
+   },
+   {
+    "vw": 390,
+    "scenario": "stale",
+    "page": "p4_me",
+    "hscroll": {
+     "scrollWidth": 390,
+     "clientWidth": 390
+    },
+    "main_scroll_h": 1615,
+    "first_block_top": 509.90625,
+    "png_sha": "a601dd46b275e054"
+   },
+   {
+    "vw": 390,
+    "scenario": "stale",
+    "page": "p4_data",
+    "hscroll": {
+     "scrollWidth": 390,
+     "clientWidth": 390
+    },
+    "main_scroll_h": 1423,
+    "first_block_top": 425.578125,
+    "png_sha": "8fc52cc070040d28"
+   },
+   {
+    "vw": 320,
+    "scenario": "loaded",
+    "page": "p4_market",
+    "hscroll": {
+     "scrollWidth": 320,
+     "clientWidth": 320
+    },
+    "main_scroll_h": 1806,
+    "first_block_top": 550.546875,
+    "png_sha": "4de404ebad72d34e"
+   },
+   {
+    "vw": 320,
+    "scenario": "loaded",
+    "page": "p4_target",
+    "hscroll": {
+     "scrollWidth": 320,
+     "clientWidth": 320
+    },
+    "main_scroll_h": 1210,
+    "first_block_top": 507.484375,
+    "png_sha": "3db3dbb82a33fc5c"
+   },
+   {
+    "vw": 320,
+    "scenario": "loaded",
+    "page": "p4_hold",
+    "hscroll": {
+     "scrollWidth": 320,
+     "clientWidth": 320
+    },
+    "main_scroll_h": 1350,
+    "first_block_top": 526.078125,
+    "png_sha": "7a6db63c56b9365e"
+   },
+   {
+    "vw": 320,
+    "scenario": "loaded",
+    "page": "p4_me",
+    "hscroll": {
+     "scrollWidth": 320,
+     "clientWidth": 320
+    },
+    "main_scroll_h": 1716,
+    "first_block_top": 469.75,
+    "png_sha": "6aac3b16dd3f1246"
+   },
+   {
+    "vw": 320,
+    "scenario": "loaded",
+    "page": "p4_data",
+    "hscroll": {
+     "scrollWidth": 320,
+     "clientWidth": 320
+    },
+    "main_scroll_h": 1448,
+    "first_block_top": 387.578125,
+    "png_sha": "ec03e6f5b24b7f99"
+   },
+   {
+    "vw": 320,
+    "scenario": "stale",
+    "page": "p4_market",
+    "hscroll": {
+     "scrollWidth": 320,
+     "clientWidth": 320
+    },
+    "main_scroll_h": 1899,
+    "first_block_top": 597.640625,
+    "png_sha": "85388c917e34bcc7"
+   },
+   {
+    "vw": 320,
+    "scenario": "stale",
+    "page": "p4_target",
+    "hscroll": {
+     "scrollWidth": 320,
+     "clientWidth": 320
+    },
+    "main_scroll_h": 1234,
+    "first_block_top": 508.203125,
+    "png_sha": "803fb4a73b66be58"
+   },
+   {
+    "vw": 320,
+    "scenario": "stale",
+    "page": "p4_hold",
+    "hscroll": {
+     "scrollWidth": 320,
+     "clientWidth": 320
+    },
+    "main_scroll_h": 1350,
+    "first_block_top": 526.796875,
+    "png_sha": "ac0ad1c6bf5118c0"
+   },
+   {
+    "vw": 320,
+    "scenario": "stale",
+    "page": "p4_me",
+    "hscroll": {
+     "scrollWidth": 320,
+     "clientWidth": 320
+    },
+    "main_scroll_h": 1764,
+    "first_block_top": 471.90625,
+    "png_sha": "85eb85be76fc3a6a"
+   },
+   {
+    "vw": 320,
+    "scenario": "stale",
+    "page": "p4_data",
+    "hscroll": {
+     "scrollWidth": 320,
+     "clientWidth": 320
+    },
+    "main_scroll_h": 1448,
+    "first_block_top": 387.578125,
+    "png_sha": "ec03e6f5b24b7f99"
+   }
+  ]
+ },
+ "candB": {
+  "market_probe": [
+   {
+    "vw": 390,
+    "scenario": "stale",
+    "margin": 181.5,
+    "first_block_top": 609.453125,
+    "hscroll": {
+     "scrollWidth": 390,
+     "clientWidth": 390
+    }
+   },
+   {
+    "vw": 390,
+    "scenario": "unavailable",
+    "margin": 162.4,
+    "first_block_top": 628.640625,
+    "hscroll": {
+     "scrollWidth": 390,
+     "clientWidth": 390
+    }
+   },
+   {
+    "vw": 390,
+    "scenario": "loaded",
+    "margin": 205.5,
+    "first_block_top": 585.546875,
+    "hscroll": {
+     "scrollWidth": 390,
+     "clientWidth": 390
+    }
+   },
+   {
+    "vw": 320,
+    "scenario": "stale",
+    "margin": 201.9,
+    "first_block_top": 589.078125,
+    "hscroll": {
+     "scrollWidth": 320,
+     "clientWidth": 320
+    }
+   },
+   {
+    "vw": 320,
+    "scenario": "unavailable",
+    "margin": 182.7,
+    "first_block_top": 608.265625,
+    "hscroll": {
+     "scrollWidth": 320,
+     "clientWidth": 320
+    }
+   },
+   {
+    "vw": 320,
+    "scenario": "loaded",
+    "margin": 244.2,
+    "first_block_top": 546.765625,
+    "hscroll": {
+     "scrollWidth": 320,
+     "clientWidth": 320
+    }
+   }
+  ],
+  "pages": [
+   {
+    "vw": 390,
+    "scenario": "loaded",
+    "page": "p4_market",
+    "hscroll": {
+     "scrollWidth": 390,
+     "clientWidth": 390
+    },
+    "main_scroll_h": 1556,
+    "first_block_top": 585.546875,
+    "png_sha": "2e6c3e8ecc1125fc"
+   },
+   {
+    "vw": 390,
+    "scenario": "loaded",
+    "page": "p4_target",
+    "hscroll": {
+     "scrollWidth": 390,
+     "clientWidth": 390
+    },
+    "main_scroll_h": 1117,
+    "first_block_top": 494.765625,
+    "png_sha": "445a8b64cd44c156"
+   },
+   {
+    "vw": 390,
+    "scenario": "loaded",
+    "page": "p4_hold",
+    "hscroll": {
+     "scrollWidth": 390,
+     "clientWidth": 390
+    },
+    "main_scroll_h": 1346,
+    "first_block_top": 552.890625,
+    "png_sha": "13161ab6885984de"
+   },
+   {
+    "vw": 390,
+    "scenario": "loaded",
+    "page": "p4_me",
+    "hscroll": {
+     "scrollWidth": 390,
+     "clientWidth": 390
+    },
+    "main_scroll_h": 1568,
+    "first_block_top": 507.75,
+    "png_sha": "93ab97d5ef5f3381"
+   },
+   {
+    "vw": 390,
+    "scenario": "loaded",
+    "page": "p4_data",
+    "hscroll": {
+     "scrollWidth": 390,
+     "clientWidth": 390
+    },
+    "main_scroll_h": 1423,
+    "first_block_top": 425.578125,
+    "png_sha": "8fc52cc070040d28"
+   },
+   {
+    "vw": 390,
+    "scenario": "stale",
+    "page": "p4_market",
+    "hscroll": {
+     "scrollWidth": 390,
+     "clientWidth": 390
+    },
+    "main_scroll_h": 1625,
+    "first_block_top": 609.453125,
+    "png_sha": "8aca481429e7f52c"
+   },
+   {
+    "vw": 390,
+    "scenario": "stale",
+    "page": "p4_target",
+    "hscroll": {
+     "scrollWidth": 390,
+     "clientWidth": 390
+    },
+    "main_scroll_h": 1191,
+    "first_block_top": 546.203125,
+    "png_sha": "77b459313de9c31a"
+   },
+   {
+    "vw": 390,
+    "scenario": "stale",
+    "page": "p4_hold",
+    "hscroll": {
+     "scrollWidth": 390,
+     "clientWidth": 390
+    },
+    "main_scroll_h": 1347,
+    "first_block_top": 553.609375,
+    "png_sha": "657ee6d8498e3eb7"
+   },
+   {
+    "vw": 390,
+    "scenario": "stale",
+    "page": "p4_me",
+    "hscroll": {
+     "scrollWidth": 390,
+     "clientWidth": 390
+    },
+    "main_scroll_h": 1615,
+    "first_block_top": 509.90625,
+    "png_sha": "a601dd46b275e054"
+   },
+   {
+    "vw": 390,
+    "scenario": "stale",
+    "page": "p4_data",
+    "hscroll": {
+     "scrollWidth": 390,
+     "clientWidth": 390
+    },
+    "main_scroll_h": 1423,
+    "first_block_top": 425.578125,
+    "png_sha": "8fc52cc070040d28"
+   },
+   {
+    "vw": 320,
+    "scenario": "loaded",
+    "page": "p4_market",
+    "hscroll": {
+     "scrollWidth": 320,
+     "clientWidth": 320
+    },
+    "main_scroll_h": 1802,
+    "first_block_top": 546.765625,
+    "png_sha": "f3b1e6bb05b2d8fc"
+   },
+   {
+    "vw": 320,
+    "scenario": "loaded",
+    "page": "p4_target",
+    "hscroll": {
+     "scrollWidth": 320,
+     "clientWidth": 320
+    },
+    "main_scroll_h": 1214,
+    "first_block_top": 511.484375,
+    "png_sha": "f75bb0164877c91f"
+   },
+   {
+    "vw": 320,
+    "scenario": "loaded",
+    "page": "p4_hold",
+    "hscroll": {
+     "scrollWidth": 320,
+     "clientWidth": 320
+    },
+    "main_scroll_h": 1351,
+    "first_block_top": 527.078125,
+    "png_sha": "91050448cd68bf4a"
+   },
+   {
+    "vw": 320,
+    "scenario": "loaded",
+    "page": "p4_me",
+    "hscroll": {
+     "scrollWidth": 320,
+     "clientWidth": 320
+    },
+    "main_scroll_h": 1716,
+    "first_block_top": 469.75,
+    "png_sha": "6aac3b16dd3f1246"
+   },
+   {
+    "vw": 320,
+    "scenario": "loaded",
+    "page": "p4_data",
+    "hscroll": {
+     "scrollWidth": 320,
+     "clientWidth": 320
+    },
+    "main_scroll_h": 1448,
+    "first_block_top": 387.578125,
+    "png_sha": "ec03e6f5b24b7f99"
+   },
+   {
+    "vw": 320,
+    "scenario": "stale",
+    "page": "p4_market",
+    "hscroll": {
+     "scrollWidth": 320,
+     "clientWidth": 320
+    },
+    "main_scroll_h": 1890,
+    "first_block_top": 589.078125,
+    "png_sha": "9cc4b18c4f8abefa"
+   },
+   {
+    "vw": 320,
+    "scenario": "stale",
+    "page": "p4_target",
+    "hscroll": {
+     "scrollWidth": 320,
+     "clientWidth": 320
+    },
+    "main_scroll_h": 1238,
+    "first_block_top": 512.203125,
+    "png_sha": "7db1cfd5ea5b37f0"
+   },
+   {
+    "vw": 320,
+    "scenario": "stale",
+    "page": "p4_hold",
+    "hscroll": {
+     "scrollWidth": 320,
+     "clientWidth": 320
+    },
+    "main_scroll_h": 1351,
+    "first_block_top": 527.796875,
+    "png_sha": "fa7f4908e10fdc18"
+   },
+   {
+    "vw": 320,
+    "scenario": "stale",
+    "page": "p4_me",
+    "hscroll": {
+     "scrollWidth": 320,
+     "clientWidth": 320
+    },
+    "main_scroll_h": 1764,
+    "first_block_top": 471.90625,
+    "png_sha": "85eb85be76fc3a6a"
+   },
+   {
+    "vw": 320,
+    "scenario": "stale",
+    "page": "p4_data",
+    "hscroll": {
+     "scrollWidth": 320,
+     "clientWidth": 320
+    },
+    "main_scroll_h": 1448,
+    "first_block_top": 387.578125,
+    "png_sha": "ec03e6f5b24b7f99"
+   }
+  ]
+ }
+}
