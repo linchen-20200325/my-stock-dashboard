@@ -87,3 +87,48 @@ def test_unproven_basis_never_swaps_via_assess_stock(unproven):
     sa = D.assess_stock(ticker="2330", name="x", asset_class="stock", mj_grade=v["grade"], mj_score_pct=v["score_pct"],
                         mj_headline=v["headline"], mj_fail_items=v["fail_items"], kd={"label": "KD"}, trend=None)
     assert v["grade"] == "N/A" and "換出" not in sa.swap_action
+
+
+# ── Q17（GPT c7579101837）：N/A 不升級；旗標不接正式 caller ──────────────────────────
+_RANK = {"F": 0, "C": 1, "B": 2, "B+": 3, "A": 4, "A+": 5}
+_SCENARIOS = [{}, {"負債比率(%)": 80, "毛利率(%)": 5, "流動資產(千)": 900_000}, {"稅後淨利(千)": -100_000},
+              {"is_finance": True}, {"資本支出(千)": Ellipsis}]
+
+
+@pytest.mark.parametrize("o", _SCENARIOS)
+def test_unproven_basis_never_upgrades_any_grade(o, monkeypatch):
+    fd = {k: v for k, v in {**BASE, **o}.items() if v is not Ellipsis}
+    cur = F.no_ai_overall_verdict(fd, F.analyze_financial_health("", "9", fd))["grade"]
+    monkeypatch.setattr(F, "FH_CF_PERIOD_BASIS_PROVEN", False)
+    new = F.no_ai_overall_verdict(fd, F.analyze_financial_health("", "9", fd))["grade"]
+    assert new == "N/A" or (cur in _RANK and _RANK[new] <= _RANK[cur]), (cur, new)
+
+
+def test_flag_and_literal_are_not_referenced_by_any_non_test_caller():
+    import ast
+    from pathlib import Path
+    repo = Path(__file__).resolve().parents[1]
+    defs = {"src/services/financial_health_engine.py"}
+    hits = []
+    roots = [repo / d for d in ("src", "shared", "scripts", "mcp_server")] + [repo / "app.py", repo / "app_ui2.py"]
+    files = [p for r in roots for p in ([r] if r.is_file() else r.rglob("*.py"))]
+    for p in files:
+        rel = p.relative_to(repo).as_posix()
+        if rel in defs:
+            continue
+        for n in ast.walk(ast.parse(p.read_text(encoding="utf-8"))):
+            nm = n.id if isinstance(n, ast.Name) else n.attr if isinstance(n, ast.Attribute) else \
+                n.name.split(".")[-1] if isinstance(n, ast.alias) else ""
+            if nm in ("FH_CF_PERIOD_BASIS_PROVEN", "NA_CF_BASIS_UNPROVEN"):
+                hits.append((rel, getattr(n, "lineno", 0)))
+    assert not hits, hits
+
+
+def test_flag_in_engine_is_only_a_module_constant_never_assigned_elsewhere_in_engine():
+    import ast
+    from pathlib import Path
+    src = (Path(__file__).resolve().parents[1] / "src/services/financial_health_engine.py").read_text(encoding="utf-8")
+    assigns = [n for n in ast.walk(ast.parse(src)) if isinstance(n, (ast.Assign, ast.AnnAssign)) and any(
+        getattr(t, "id", "") == "FH_CF_PERIOD_BASIS_PROVEN"
+        for t in (n.targets if isinstance(n, ast.Assign) else [n.target]))]
+    assert len(assigns) == 1 and assigns[0].value.value is True
