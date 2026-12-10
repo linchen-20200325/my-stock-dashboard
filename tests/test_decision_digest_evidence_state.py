@@ -191,7 +191,8 @@ EV = datetime(2026, 12, 10, 9, 0, tzinfo=TW)
 
 
 def full(**kw):
-    base = dict(as_of=A, as_of_basis=M.AS_OF_BASIS_ATTRIBUTION, published_on=P, acquired_at=ACQ, evaluated_at=EV)
+    base = dict(as_of=A, as_of_basis=M.AS_OF_BASIS_ATTRIBUTION, published_on=P, acquired_at=ACQ, evaluated_at=EV,
+                source_tz="Asia/Taipei", acquisition_kind=M.ACQ_ORIGINAL)
     base.update(kw)
     return ET(**base)
 
@@ -203,7 +204,8 @@ def test_all_present_ok_and_pit_provable():
 
 def test_missing_fields_are_nv_not_filled_and_not_violations():
     r = chk(ET())
-    assert r.ok and set(r.nv_fields) == {"as_of", "as_of_basis", "published_on", "acquired_at", "evaluated_at"}
+    assert r.ok and set(r.nv_fields) == {"as_of", "as_of_basis", "published_on", "acquired_at", "evaluated_at",
+                                                 "source_tz", "acquisition_kind"}
     assert not r.pit_provable
 
 
@@ -373,12 +375,106 @@ def test_earlier_publication_alone_never_proves_pit_needs_actual_availability():
     assert missing.pit_status == M.PIT_NV and "acquired_at" in missing.nv_fields and not missing.pit_provable
 
 
+# ── GPT 14:46Z：以來源時區換算日期、instant 比順序、重抓／回填不冒當時取得 ─────────
+from zoneinfo import ZoneInfo  # noqa: E402
+
+NY = ZoneInfo("America/New_York")
+TPE = ZoneInfo("Asia/Taipei")
+
+
+def us(**kw):
+    base = dict(as_of=date(2026, 12, 9), as_of_basis=M.AS_OF_BASIS_ATTRIBUTION, published_on=date(2026, 12, 10),
+                acquired_at=datetime(2026, 12, 10, 10, 0, tzinfo=NY), evaluated_at=datetime(2026, 12, 10, 11, 0, tzinfo=NY),
+                source_tz="America/New_York", acquisition_kind=M.ACQ_ORIGINAL)
+    base.update(kw)
+    return ET(**base)
+
+
+def test_gpt_example_us_same_day_crosses_taipei_midnight_stays_nv_not_provable():
+    r = chk(us())
+    # 美東 12/10 10:00 取得、11:00 評估＝台北 23:00／翌日 00:00；若誤用台北日 12/11 > 發布日 12/10 會被誤判 provable
+    assert r.ok and r.pit_status == M.PIT_NV and not r.pit_provable          # 同日、缺已核可得時刻 → NV
+
+
+def test_us_same_day_with_verified_available_time_provable():
+    r = chk(us(available_at=datetime(2026, 12, 10, 9, 30, tzinfo=NY)))
+    assert r.pit_status == M.PIT_PROVABLE
+
+
+def test_us_earlier_publication_provable_with_original_acquisition():
+    r = chk(us(published_on=date(2026, 12, 9), as_of=date(2026, 12, 8)))
+    assert r.ok and r.pit_status == M.PIT_PROVABLE
+
+
+def test_unknown_or_missing_source_tz_is_nv_never_assumed_taipei():
+    for tzname in (None, "", "Mars/Olympus", 5):
+        r = chk(us(source_tz=tzname, published_on=date(2026, 12, 8), as_of=date(2026, 12, 7)))
+        assert r.pit_status == M.PIT_NV and "source_tz" in r.nv_fields and not r.pit_provable, tzname
+
+
+def test_date_violations_not_evaluated_without_source_tz():
+    # 沒有來源時區就不做日期語意比較（不誤報、不誤證）；instant 順序仍檢查
+    r = chk(us(source_tz=None, acquired_at=datetime(2026, 12, 9, 1, 0, tzinfo=NY)))
+    assert M.V_ACQUIRED_BEFORE_PUBLISHED not in r.violations and r.pit_status == M.PIT_NV
+    r2 = chk(us(source_tz=None, evaluated_at=datetime(2026, 12, 10, 9, 0, tzinfo=NY)))
+    assert M.V_EVALUATED_BEFORE_ACQUIRED in r2.violations and r2.pit_status == M.PIT_VIOLATION
+
+
+def test_source_day_boundary_opposite_to_taipei():
+    # 取得 台北 12/11 00:30 ＝ 美東 12/10 11:30（同一 instant）。發布日 12/11（美東日界）→ 取得（美東 12/10）早於發布 → 違規；
+    # 若誤用台北日（12/11）會認為合法。
+    acq = datetime(2026, 12, 11, 0, 30, tzinfo=TPE)
+    r = chk(us(published_on=date(2026, 12, 11), as_of=date(2026, 12, 10), acquired_at=acq,
+               evaluated_at=datetime(2026, 12, 11, 1, 0, tzinfo=TPE)))
+    assert M.V_ACQUIRED_BEFORE_PUBLISHED in r.violations and r.pit_status == M.PIT_VIOLATION
+    # 同一組若來源為台北語意則合法
+    r2 = chk(us(published_on=date(2026, 12, 11), as_of=date(2026, 12, 10), acquired_at=acq,
+                evaluated_at=datetime(2026, 12, 11, 1, 0, tzinfo=TPE), source_tz="Asia/Taipei"))
+    assert M.V_ACQUIRED_BEFORE_PUBLISHED not in r2.violations
+
+
+@pytest.mark.parametrize("d", [date(2026, 7, 10), date(2026, 12, 10)])        # 夏令（UTC−4）／冬令（UTC−5）
+def test_dst_and_standard_time_use_actual_offsets(d):
+    ev = datetime(d.year, d.month, d.day, 20, 30, tzinfo=NY)      # 美東當日 20:30
+    r = chk(us(published_on=d, as_of=d, acquired_at=datetime(d.year, d.month, d.day, 20, 0, tzinfo=NY), evaluated_at=ev))
+    assert r.ok and r.pit_status == M.PIT_NV                       # 美東同日（台北已翌日）→ 仍同日、缺可得時刻 → NV
+    r2 = chk(us(published_on=d, as_of=d, acquired_at=datetime(d.year, d.month, d.day, 20, 0, tzinfo=NY), evaluated_at=ev,
+                available_at=datetime(d.year, d.month, d.day, 16, 30, tzinfo=NY)))
+    assert r2.pit_status == M.PIT_PROVABLE
+
+
+def test_instant_ordering_across_zones_acquired_later_than_evaluated():
+    r = chk(us(acquired_at=datetime(2026, 12, 11, 0, 30, tzinfo=TPE),       # ＝美東 12/10 11:30
+               evaluated_at=datetime(2026, 12, 10, 11, 0, tzinfo=NY)))
+    assert M.V_EVALUATED_BEFORE_ACQUIRED in r.violations and r.pit_status == M.PIT_VIOLATION
+
+
+@pytest.mark.parametrize("kind", [M.ACQ_REFETCH, M.ACQ_BACKFILL])
+def test_refetch_and_backfill_never_pass_as_original_acquisition(kind):
+    r = chk(us(published_on=date(2026, 12, 8), as_of=date(2026, 12, 7), acquisition_kind=kind))
+    assert r.pit_status == M.PIT_NV and not r.pit_provable
+
+
+def test_acquisition_kind_missing_is_nv_and_bad_value_is_violation():
+    r = chk(us(published_on=date(2026, 12, 8), as_of=date(2026, 12, 7), acquisition_kind=None))
+    assert r.pit_status == M.PIT_NV and "acquisition_kind" in r.nv_fields
+    assert M.V_BAD_ACQ_KIND in chk(us(acquisition_kind="x")).violations
+
+
+def test_taiwan_source_keeps_taipei_day_rule():
+    r = chk(full())                                  # source_tz=Asia/Taipei
+    assert r.pit_status == M.PIT_PROVABLE
+    r2 = chk(full(published_on=date(2026, 12, 10), acquired_at=datetime(2026, 12, 10, 8, 0, tzinfo=TW),
+                  evaluated_at=datetime(2026, 12, 10, 9, 0, tzinfo=TW)))
+    assert r2.pit_status == M.PIT_NV                 # 台北同日、無可得時刻 → NV
+
+
 # ── 純度／零 caller／import 白名單 ─────────────────────────────────
 def test_imports_whitelist_and_purity():
     tree = ast.parse(SRC.read_text(encoding="utf-8"))
     mods = {n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)} | \
            {a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
-    assert mods <= {"__future__", "dataclasses", "datetime", "typing", "shared.decision_digest",
+    assert mods <= {"__future__", "dataclasses", "datetime", "typing", "zoneinfo", "shared.decision_digest",
                     "shared.freshness_policy", "shared.trading_days"}, mods
     body = SRC.read_text(encoding="utf-8")
     for bad in ("open(", "requests", "socket", "subprocess", "os.environ", "print(", "random"):

@@ -31,7 +31,9 @@
      · `provable`：無違規、四時間皆在，且「實際可得證據」成立——較早發布（發布日＜評估台北日）**也須**有實際可得證據：
        `acquired_at`（實際取得時刻，必備欄位）≤ 評估時刻（由 `evaluated_before_acquired` 違規把關；缺 `acquired_at`→nv），
        或 `available_at` ≤ 評估時刻；⛔ 不得以「發布日早於評估日」單獨推出 provable。同日（發布日＝評估台北日）則另須 `available_at` ≤ 評估時刻。
-   日粒度限制：外盤（美股／FRED）日界以資料所屬市場日期記 as_of／發布日，取得／評估時刻轉台北日比較。
+   時間語意（GPT 14:46Z）：順序一律比 tz-aware instant；日期比較以已證 `source_tz` 換算取得／評估／可得時刻後比（台股＝Asia/Taipei，
+   美股＝America/New_York…，**不假設所有來源在台北**）；`source_tz` 未證／未知 → NV；`acquisition_kind` 非 "original"（重抓／回填）→ NV，
+   不得冒當時取得；版本身分未核，provable 只證時間欄自洽。不新增正式 schema 欄位（`source_tz`／`acquisition_kind` 僅為本候選衍生函式輸入）。
 
 ⛔ 零 production caller；僅 import 標準庫、`shared.decision_digest`（列舉／時區）、`shared.freshness_policy`（既有規則）、
    `shared.trading_days`（型別）。新增 caller 須走原 Gate（本檔不放行）。
@@ -41,6 +43,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from typing import Any, Optional
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from shared.decision_digest import TW_TZ, DataStatus, MissingReason
 from shared.freshness_policy import (DAILY_MAX_LAG_TRADING_DAYS, FreshnessStatus, assess_daily)
@@ -184,9 +187,10 @@ V_BAD_BASIS = "bad_as_of_basis"
 V_AVAILABLE_BEFORE_PUBLISHED = "available_before_published"
 V_ACQUIRED_BEFORE_AVAILABLE = "acquired_before_available"
 V_AVAILABLE_AFTER_EVALUATED = "available_after_evaluated"
+V_BAD_ACQ_KIND = "bad_acquisition_kind"
 TIME_VIOLATIONS = (V_TYPE, V_PUBLISHED_BEFORE_AS_OF, V_ACQUIRED_BEFORE_PUBLISHED, V_EVALUATED_BEFORE_ACQUIRED,
                    V_AS_OF_AFTER_ACQUIRED, V_BAD_BASIS, V_AVAILABLE_BEFORE_PUBLISHED, V_ACQUIRED_BEFORE_AVAILABLE,
-                   V_AVAILABLE_AFTER_EVALUATED)
+                   V_AVAILABLE_AFTER_EVALUATED, V_BAD_ACQ_KIND)
 
 
 @dataclass(frozen=True)
@@ -197,7 +201,14 @@ class EvidenceTimes:
     acquired_at: Optional[datetime] = None       # 取得時刻（tz-aware）
     evaluated_at: Optional[datetime] = None      # 評估時刻（tz-aware）
     available_at: Optional[datetime] = None      # 來源**已核**的實際可得時刻（tz-aware）；None＝無證據（不補、不以抓取時刻代入）
+    source_tz: Optional[str] = None              # 已證來源日期語意的 IANA 時區（台股＝"Asia/Taipei"；美股＝"America/New_York"…）；None／未知＝NV
+    acquisition_kind: Optional[str] = None       # ACQ_KINDS 之一；None＝NV。只有 "original"（當時實際取得）可作可得證據
 
+
+ACQ_ORIGINAL = "original"      # 當時實際取得
+ACQ_REFETCH = "refetch"        # 事後重抓（不得冒當時取得）
+ACQ_BACKFILL = "backfill"      # 回填（不得冒當時取得）
+ACQ_KINDS = (ACQ_ORIGINAL, ACQ_REFETCH, ACQ_BACKFILL)
 
 PIT_PROVABLE = "provable"
 PIT_NV = "nv"
@@ -230,8 +241,23 @@ def _is_aware_dt(v: Any) -> bool:
     return isinstance(v, datetime) and v.tzinfo is not None and v.utcoffset() is not None
 
 
+def _resolve_tz(name: Any) -> Optional[ZoneInfo]:
+    """IANA 時區名 → ZoneInfo；None／非 str／未知名稱 → None（＝來源時區未證，日期語意比較一律 NV，不假設台北）。"""
+    if not isinstance(name, str) or not name:
+        return None
+    try:
+        return ZoneInfo(name)
+    except (ZoneInfoNotFoundError, ValueError, OSError):
+        return None
+
+
 def check_evidence_times(t: Any) -> TimesResult:
-    """四時間順序與缺漏驗證（規則見模組 docstring）。非 `EvidenceTimes` → `bad_type`，`pit_provable=False`。"""
+    """四時間順序與缺漏驗證（規則見模組 docstring）。非 `EvidenceTimes` → `bad_type`，`pit_provable=False`。
+
+    時間順序（取得／評估／可得）一律以 tz-aware **instant** 比較；涉及「日期」的比較（發布日、資料日 vs 取得／評估／可得時刻）
+    一律把 instant 換算成**已證來源時區**（`source_tz`）的日期後比；來源時區未證／未知 → 這類比較不做、記 NV（⛔ 不假設台北）。
+    版本身分未核：provable 只證「時間欄自洽」，不證版本相同。
+    """
     if type(t) is not EvidenceTimes:
         return TimesResult(False, (V_TYPE,), _FIELDS, False, PIT_VIOLATION, False)
     viol: list = []
@@ -256,32 +282,45 @@ def check_evidence_times(t: Any) -> TimesResult:
             viol.append(V_TYPE)
     if t.available_at is not None and not _is_aware_dt(t.available_at):
         viol.append(V_TYPE)                          # available_at 缺＝無證據（不算 NV 欄位）；有值就必須 aware
+    core_nv = tuple(nv)
+    tz = _resolve_tz(t.source_tz)
+    if tz is None:
+        nv.append("source_tz")
+    if t.acquisition_kind is None:
+        nv.append("acquisition_kind")
+    elif t.acquisition_kind not in ACQ_KINDS:
+        viol.append(V_BAD_ACQ_KIND)
     if V_TYPE in viol:
         return TimesResult(False, tuple(viol), tuple(nv), False, PIT_VIOLATION, False)
-    acq = t.acquired_at.astimezone(TW_TZ) if t.acquired_at is not None else None
-    ev = t.evaluated_at.astimezone(TW_TZ) if t.evaluated_at is not None else None
+    acq, ev, av = t.acquired_at, t.evaluated_at, t.available_at       # instants（aware datetime 比較＝比 instant）
     if t.as_of is not None and t.published_on is not None and t.published_on < t.as_of:
         viol.append(V_PUBLISHED_BEFORE_AS_OF)
-    if t.published_on is not None and acq is not None and acq.date() < t.published_on:
-        viol.append(V_ACQUIRED_BEFORE_PUBLISHED)
-    if t.as_of is not None and acq is not None and t.as_of > acq.date():
-        viol.append(V_AS_OF_AFTER_ACQUIRED)
     if acq is not None and ev is not None and ev < acq:
         viol.append(V_EVALUATED_BEFORE_ACQUIRED)
-    av = t.available_at.astimezone(TW_TZ) if t.available_at is not None else None
-    if av is not None and t.published_on is not None and av.date() < t.published_on:
-        viol.append(V_AVAILABLE_BEFORE_PUBLISHED)
     if av is not None and acq is not None and acq < av:
         viol.append(V_ACQUIRED_BEFORE_AVAILABLE)
     if av is not None and ev is not None and av > ev:
         viol.append(V_AVAILABLE_AFTER_EVALUATED)      # 評估時尚不可得＝前視
-    complete = not nv
+    ev_day = None
+    if tz is not None:                                # 日期語意比較：換算成來源時區日期
+        acq_day = acq.astimezone(tz).date() if acq is not None else None
+        ev_day = ev.astimezone(tz).date() if ev is not None else None
+        av_day = av.astimezone(tz).date() if av is not None else None
+        if t.published_on is not None and acq_day is not None and acq_day < t.published_on:
+            viol.append(V_ACQUIRED_BEFORE_PUBLISHED)
+        if t.as_of is not None and acq_day is not None and t.as_of > acq_day:
+            viol.append(V_AS_OF_AFTER_ACQUIRED)
+        if av_day is not None and t.published_on is not None and av_day < t.published_on:
+            viol.append(V_AVAILABLE_BEFORE_PUBLISHED)
+    complete = not core_nv
     if viol:
         status = PIT_VIOLATION
     elif nv:
-        status = PIT_NV                                # 缺漏不宣稱完整 PIT
-    elif t.published_on < ev.date():
-        status = PIT_PROVABLE
+        status = PIT_NV                                # 缺漏／來源時區未證／取得性質未證 → 不宣稱 PIT
+    elif t.acquisition_kind != ACQ_ORIGINAL:
+        status = PIT_NV                                # 重抓／回填不得冒當時取得
+    elif t.published_on < ev_day:
+        status = PIT_PROVABLE                          # 較早發布＋同版實際取得不晚於評估（instant）
     elif av is not None and av <= ev:
         status = PIT_PROVABLE                          # 同日：僅在有已核可得時刻且 ≤ 評估時刻
     else:
@@ -292,6 +331,6 @@ def check_evidence_times(t: Any) -> TimesResult:
 __all__ = [
     "SCHEMA_VERSION", "ADMISSION_STATES", "ADM_BLOCKED", "ADM_UNDETERMINED", "ADM_NOT_APPLICABLE", "ADM_NO_BLOCK",
     "admission_state", "freshness_axis", "FRESHNESS_AXIS_STATES", "F_FRESH", "F_STALE", "F_UNDETERMINED", "ValidityResult", "valid_until_daily", "valid_until_monthly", "VALIDITY_REASONS",
-    "PIT_PROVABLE", "PIT_NV", "PIT_VIOLATION", "PIT_STATES", "BASIS_DAILY_STALENESS_CANDIDATE",
+    "ACQ_KINDS", "ACQ_ORIGINAL", "ACQ_REFETCH", "ACQ_BACKFILL", "PIT_PROVABLE", "PIT_NV", "PIT_VIOLATION", "PIT_STATES", "BASIS_DAILY_STALENESS_CANDIDATE",
     "EvidenceTimes", "TimesResult", "check_evidence_times", "AS_OF_BASES", "TIME_VIOLATIONS",
 ]
