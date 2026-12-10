@@ -1604,6 +1604,8 @@ v3 §02（原文見本檔第 38 節 v3 原文）與 §1 同向：§1 是**原則
 | **T4** | News RSS（非數值,僅文本） | Google News, CNBC, Yahoo News（現役清單以 `news_fetcher.py`／`data_registry.py` 為準，未逐源重驗） | `data_registry.py` |
 | **T5** | User config / AI | Google Sheets（portfolio）, Gemini API（synthesis only） | `src/data/portfolio/gsheet_portfolio.py`、`src/services/ai_fetcher.py`／`src/services/app_ai_service.py`（Gemini 實際呼叫入口，未驗證） |
 
+FRED FEDFUNDS（monthly）＝夏普 rf 來源（etf_scoring_service／dividend_station；取不到沿用 5.33 fallback，見 Q25／Q27）；DBnomics＝US PMI 第二順位（macro_core.fetch_ism_pmi）；兩者皆未登錄 DATA_REGISTRY（registry 維持 76 列＝四軸分母釘住，母集定案後隨 R7-S10-SOURCE-DENOM 同批補列）。
+
 已退役：MoneyDJ（#1208 PR2／DEC-189，2026-11-17：全入口零請求止血，已移除）；Reuters（feeds.reuters.com 自 2020-06 起 404，已自 `news_fetcher.py`／`data_registry.py` 移除，見 `data_registry.py` 註解）；Bloomberg（feeds.bloomberg.com 對非訂閱者封鎖，已自 `news_fetcher.py` 移除）。
 
 **關鍵衝突裁決**：
