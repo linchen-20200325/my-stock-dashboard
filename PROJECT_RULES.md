@@ -98,7 +98,7 @@
 
 > 現行依據＝#1199 c7439171240、c7440566301。
 
-1. **靜默**：預設靜默自主巡航；在既有授權內自行完成研究→實作→測試→獨立 QA→修正→PR→CI→merge→main 驗證→SSOT 同步，安全工作以最多 3 個緊密相關項目為一批（DEC-059）。**未被本人主動詢問且無第 2 點允許事項時，對客戶可控文字一律不輸出**，含工具前後旁白、思考敘述、ACK、完成報告、進度、計畫、等待、CI／QA／PR／派工／subscription 狀態，也不發「不需回覆」「繼續執行」「沒有新資訊」；內部證據與必要交接不減，寫原 SSOT／PR 或內部通道（send_message）。不得因任務由子 Agent 執行而例外。harness 進度提示、停止鉤子、背景任務與 PR 事件通知都不是出聲理由。平台強制要求可見輸出時，只輸出單一「.」（AI2 工程讀法，#1199 c7457747034；GPT 確認前為暫行；不擴張為例行回報）；平台強制工具卡與平台 UI 不可控，不承諾隱藏，標 NV；狀態只寫 send_message／SSOT。
+1. **靜默**：預設靜默自主巡航；在既有授權內自行完成研究→實作→測試→獨立 QA→修正→PR→CI→merge→main 驗證→SSOT 同步，安全工作以最多 3 個緊密相關項目為一批（DEC-059）。**未被本人主動詢問且無第 2 點允許事項時，對客戶可控文字一律不輸出**，含工具前後旁白、思考敘述、ACK、完成報告、進度、計畫、等待、CI／QA／PR／派工／subscription 狀態，也不發「不需回覆」「繼續執行」「沒有新資訊」；內部證據與必要交接不減，寫原 SSOT／PR 或內部通道（send_message）。不得因任務由子 Agent 執行而例外。harness 進度提示、停止鉤子、背景任務與 PR 事件通知都不是出聲理由。平台強制要求可見輸出時，只輸出單一「.」（AI2 工程讀法，#1199 c7457747034；GPT 確認前為暫行；不擴張為例行回報）；平台強制工具卡與平台 UI 不可控，不承諾隱藏，標 NV；狀態只寫 send_message／SSOT。適用範圍＝本案全部現役與接續角色（GPT、AI2、A／B／C／P／O／D／G、另行啟動的 Work、既有 GPT 排程）；實際全角色遵守待證，不以發布／ACK 冒充履約；區分可控文字與平台限制，不以工具限制當碎念理由（c7439171240、c7440566301）。
 2. **只有下列情況可主動出聲**：(a) 🔴 真正需要客戶裁示——超出既有授權且不可替代者，經 GPT 一次提出、先查已答（第 36.14 節「查重先於索取」；已有正式 DEC 不重問，DEC-013／187）、一次只提最小必要問題；(b) 🟡 實際須本人切換 Model／Effort 且受影響角色尚未通知（第 18 節）；(c) 🟡 需客戶本人操作；(d) 🟡 換窗條件成立且需客戶本人開新對話（換窗條件見第 36.11 節）；(e) 首次具備實質產品驗收切片的一次通知，僅依原有效通知條件（#1199 c7506186266 第 6 點）辦理，不是一般完成，不因通知重問已核事項。**保留項**（不是新增出聲理由）：依法或平台必須通知／確認者，與緊急安全／權利／資料風險（按原 Gate 立即停受影響線；由 GPT 或平台強制指定會話一次提出）。階段／批次完成、CI／QA／PR 狀態、例行阻塞一律不出聲；真實錯誤或 GitHub 狀態衝突若需客戶裁示或本人操作，落入 (a)／(c)，否則內部處理。一般完成不主動出聲；非 (a)～(e) 與保留項者仍靜默。
 3. **合法出聲時的裁示格式（DEC-118）**：第一行「🔴 需要你裁示」→一句話說明衝突→最多 2～3 題，每題 A／B／C 各一句差異＋AI 推薦→末行「請回覆 A／B／C」；總長 ≤12 行；不輸出 QA 過程、測試數、分支／PR／CI 狀態、「我接下來會…」，這些寫進 PR／DEC／STATE／HANDOFF；只留直接影響 A／B／C 的最少必要數值；不輸出像素表、內部實驗過程、內部修正進度、尚未開 PR、哪些檔案 0 diff、重複同一阻塞。
 4. **/compact 屬內部維護**：不向客戶回報、不提醒客戶；`/compact` 前重要內容須已落入 repo，GitHub／repo 為 SSOT，compact summary 不得成為新的 SSOT；換窗條件見第 36.11 節。
@@ -894,7 +894,7 @@ GitHub 實況 > code／tests 實際輸出 > 正式文件 > `docs/HANDOFF.md` > `
 - **驗收標準與 Work 完全相同**：exact-head diff、五項 CI、Slow AppTest 實際 step、reviews／threads、DEC／Contract／ADR、必要真瀏覽器、正負控、MF／SF、PASS／HOLD／NOT VERIFIED 及可回查證據。（現行 CI 結構〔FACT，`.github/workflows/pr-check.yml`〕：4 個 job＝fast-checks、slow-tests（AppTest step）、ui2-browser（streamlit 1.56.0／1.59.2 matrix）、ui2-browser-gate，合計 5 個 check run；Merge Gate 見第 10 節。）非作者先依原核准原件與公版核完整適用正文、同類殘留及跨文件依賴，再核 exact-head diff／負控、原 CI 與 merge 後 main；既有可靠全文證據且基準依賴未變才沿用差額。合併、CI、ACK 及初盤不得代內容或產品 PASS；GPT 合併後固定 SHA 正文核證見 36.8。GPT 的兩次有實際行為機會的可比回合只核治理履行，不是施工前置（#1199 c7506186266 第 4 點）。
 - **無資格不得假稱 PASS**：O（或任何備援）若無必要工具、證據或**非作者資格**，不得假稱 PASS；依 7148028894 交其他合格非作者，或標 NOT VERIFIED／HOLD 停於原 Gate。**不得作者自驗冒充獨立 PASS。** O 仍不得驗自己曾施工的差額，無資格即 HOLD。
 - **非作者資格**（c7148028894；c7194334618）：QA 交**未參與該差額撰寫、修正或共同施工**者；先核實既有 WIP、交接點與非作者資格。
-- **禁止與合併授權**：O 不施工、不共編、不 Ready／merge／deploy、不改 Secrets、正式投資規則或解除 HOLD；僅可依派工 append-only 回存驗收證據至 #1199。原 owner、合併順序、部署權限、任何 HOLD 均不因備援而變。Ready／merge 權限依 r04（#1199 c7209828557、c7209833546）由總管具名自主裁決（Merge 條件唯一本文＝第 10 節 Merge Gate，此處只引用），僅限已授權產品範圍、正式 Gate PASS／MF0、LIVE exact head／base／main／CI／reviews 未失效且無適用 HOLD／安全衝突；不擴權至 deploy、未授權施工、其他線自行合併、繞 Gate、解除其他 HOLD。
+- **禁止與合併授權**：O 不施工、不共編、不 Ready／merge／deploy、不改 Secrets、正式投資規則或解除 HOLD；僅可依派工 append-only 回存驗收證據至 #1199。原 owner、合併順序、部署權限、任何 HOLD 均不因備援而變。Ready／merge 權限依 r04（#1199 c7209828557、c7209833546）由總管具名自主裁決（Merge 條件唯一本文＝第 10 節 Merge Gate，此處只引用），僅限已授權產品範圍、正式 Gate PASS／MF0、LIVE exact head／base／main／CI／reviews 未失效且無適用 HOLD／安全衝突；不擴權至 deploy、未授權施工、其他線自行合併、放寬守衛、繞 Gate、解除其他 HOLD。
 - **與 Agent 定義的關係**（DEC-226）：O 是**工作角色**，不是 `.claude/agents/` 的 Agent 定義（本檔第 34 節三檔不變）；不新增任何 agent 檔。Model／Effort 一律依本檔第 18 節（及第 17 節），本節不重述。
 
 ### 36.5 Work 日常職責與 ChatGPT Work
@@ -1603,7 +1603,7 @@ v3 §02（原文見本檔第 38 節 v3 原文）與 §1 同向：§1 是**原則
 - **TW PMI 多源**：依 `PMI_SOURCE_REGISTRY` 順序賽跑,取第一個命中：CIER-EN > data.gov.tw > NDC > CIER首頁 > StockFeel > Cnyes > CIER-cid8,共 7 源。**不平均**（evidence: `macro_core.py` PMI_SOURCE_REGISTRY, SPEC.md §4）。TW PMI 鏈的 FinMind 段（打 dataset `TaiwanEconomicIndicator`）已拔除 — 該 dataset **不存在於 FinMind**（SDK 2.0.4 枚舉 + 官方文件皆無此名）。FinMind 無 PMI 資料集可替換（`macro_core.py`／`tw_macro.py` 註解自述 SDK 2.0.4 枚舉＋官方文件皆無，單組自述未重驗）；本條為此事的唯一本文，§2.3 表「FinMind 月度 PMI」一列已標 NV。TW PMI 鏈已移除 MacroMicro 段與 CIER cid=21 列表 URL — 探針 run 29182317622（美國 IP + NAS proxy）實錘兩者無回應（macromicro.me host 級攔截、cid21 頁下架）;CIER 段改僅掃首頁。（US PMI 鏈仍保留 MacroMicro，見下。）
 - **TW NDC 景氣燈號**：FinMind `TaiwanBusinessIndicator`（國發會官方鏡像,含 monitoring 分數 + monitoring_color 燈號 + leading 領先指標）為主 → StockFeel → MacroMicro 備援（原「舊源全廢改抓第三方」中的 FinMind 判定為誤診,真名 TaiwanBusinessIndicator 一直可用；主源現況是否仍為 FinMind 未驗證）
 - **US PMI**：FRED（NAPM/ISPMANPMI）> DBnomics（ISM/pmi）> ISM 官網 > MacroMicro（evidence: `macro_core.py`）
-- **VIX**：Yahoo `^VIX` 主、CBOE CDN 備
+- **VIX**：Yahoo `^VIX`（yfinance；VIX 燈路徑無 CBOE 備援，CBOE CDN 僅見於 VIX3M 取數，`risk_radar.py`）
 - **TW 月營收**：FinMind 主、MOPS 備、Goodinfo 第三（evidence: `data_registry.py`）
 - **TW 融資餘額**（指標；以程式為唯一權威）：即時取數順序由 `src/data/daily/daily_data_fetchers.py::fetch_margin_balance` 本體決定（現行 FinMind 為首；不在本檔重抄完整鏈，以該符號為準）；`data_config.PRIORITY` 無讀取者、`data_registry` 融資項只供教學卡與測試，不控制順序（B1 #1199 c7459588560，單組碼讀；線上實際命中哪一源＝NV）。單位註記：TWSE MI_MARGN 金額為仟元、FinMind 為元（見 40·§4.1）。
 - **TW 季報**：FinMind 主、MOPS 備、Goodinfo 第三
@@ -1646,7 +1646,7 @@ class DataPoint:
 | MOF | 進出口 | 月後 ~8-10 天 | **是**(後續月修 ±5%) | 公告日 |
 | TWSE / TPEX | 收盤行情 / 法人 | 同日盤後 ~14:30 TW | 低 | 交易日 + 17:00 後可信 |
 | TAIFEX | 期貨 / 選擇權 / PCR | 同日盤後 ~14:00 TW | 無 | 交易日 |
-| Yahoo Finance | OHLCV | EOD 16:00 ET ≈ 翌日 04:00 TW | 無 | 交易日(TW 用 T+1 才齊) |
+| Yahoo Finance | OHLCV | Yahoo 美股 EOD＝美東 16:00（VIX 16:15）：夏令≈翌日 04:00 TW（VIX 04:15），冬令≈05:00 TW（VIX 05:15）；以美東時區換算 | 無 | 交易日(TW 用 T+1 才齊) |
 | IMF | M1B 備援 | 月後 1-2 月 | 可能 | 公告日 |
 
 **對齊規則**:
@@ -1842,7 +1842,7 @@ np.isclose(a, b, rtol=1e-9, atol=1e-12)
 **業務時點**：
 - TWSE 同日盤後 ≈ 14:30 TW（17:00 後資料完整）
 - TAIFEX 同日盤後 ≈ 14:00 TW
-- Yahoo Finance EOD ≈ 16:00 ET → 翌日 ~04:00 TW
+- Yahoo 美股 EOD＝美東 16:00（VIX 16:15）：夏令≈翌日 04:00 TW（VIX 04:15），冬令≈05:00 TW（VIX 05:15）；以美東時區換算
 - CBC EF15M01 monthly（M1B／M2）月後 ~27 天（現行 cron 取數源為 EF15M01，批 R #732 起；2026-07 資料最晚 2026-08-27 上架；依據與限制見 §2.3 表 CBC M1B/M2 列）
 - GitHub Actions cron `update_macro_history.yml` 設 UTC 09:00 = TW 17:00（收盤後）✅
 - `recalibrate_macro.yml` 每季首日 UTC 00:00（1/4/7/10 月）
