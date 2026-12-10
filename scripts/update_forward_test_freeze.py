@@ -59,6 +59,38 @@ def _build_pe_name_maps() -> tuple[dict, dict]:
         return {}, {}
 
 
+def _c17_candidates(codes: list[str], meta: dict) -> list[dict]:
+    """AUD-C17 C3 接入：把凍結候選碼配上「排序所依賴的季別集合」（本期＋去年同季，自快照 meta）。
+
+    季別格式 "{民國年}Q{季}"（與 data_cache/fundamentals 檔名同格式）。meta 缺 roc_year／season／prev_roc_year 或型別不合
+    → ValueError（fail-closed：不推測、不補年份；呼叫端據此拒絕凍結）。**不遞補、不改排序**（僅組候選形狀）。
+    """
+    try:
+        roc, season = int(meta["roc_year"]), int(meta["season"])
+        prev_roc = meta["prev_roc_year"]
+        if prev_roc is None:
+            raise KeyError("prev_roc_year")
+        prev_roc = int(prev_roc)
+    except (KeyError, TypeError, ValueError) as _e:
+        raise ValueError(f"快照 meta 缺必要欄位或型別不合，無法判定排序所依賴季別：{type(_e).__name__}") from _e
+    if not 1 <= season <= 4 or roc < 1 or prev_roc < 1:
+        raise ValueError("快照 meta 季別超出範圍")
+    _seasons = [f"{roc}Q{season}", f"{prev_roc}Q{season}"]
+    return [{"stock_id": str(c), "seasons": list(_seasons)} for c in codes]
+
+
+def _apply_c17_quarantine(codes: list[str], meta: dict, *, requested_n: int, manifest=None):
+    """AUD-C17 C3：對「已截成前 N 名」的候選套用離線隔離名單 → (保留碼清單, note, ok)。
+
+    只擋 (股號, 季別) 命中者；**不遞補**（實際樣本可少於 requested_n）；ok=False＝無樣本（不得造成功）。
+    manifest 缺欄／格式錯或候選形狀不合 → 例外（ManifestError／ValueError）上拋，呼叫端 fail-closed。
+    """
+    from shared.c17_quarantine import apply_quarantine, load_manifest
+    _m = load_manifest() if manifest is None else manifest
+    _res = apply_quarantine(_c17_candidates(codes, meta), _m, requested_n=requested_n)
+    return [c["stock_id"] for c in _res.kept], _res.note, _res.ok
+
+
 def main(argv=None) -> int:
     from shared.forward_test_thresholds import FORWARD_TEST_FREEZE_TOP_N
     from src.services.forward_test_service import freeze_current_picks_local
@@ -75,6 +107,9 @@ def main(argv=None) -> int:
                     help=f"凍結綜合評分前 N 名(預設 {FORWARD_TEST_FREEZE_TOP_N})")
     ap.add_argument("--factors", default="",
                     help="逗號分隔因子 key(留空=全 5 因子;如 pe_low,eps_high)")
+    ap.add_argument("--c17-quarantine", action="store_true", default=False,
+                    help="AUD-C17 C3：凍結前套用離線隔離名單（shared/c17_quarantine_manifest.json）。"
+                         "預設關＝正式產出不變；啟用須具名 Gate（會改公開不可逆凍結結果），只自下一合格 cohort 生效")
     args = ap.parse_args(argv)
 
     _cohort = args.cohort.strip() or _tw_today()
@@ -103,6 +138,20 @@ def main(argv=None) -> int:
     _codes = [str(c) for c in _top["代碼"].tolist()]
     _names = (dict(zip(_codes, _top["名稱"].astype(str)))
               if "名稱" in _top.columns else {})
+
+    if args.c17_quarantine:
+        # 旗標預設關（正式產出不變）。啟用＝fail-closed：任何無法證明隔離已正確套用之情形 → 不凍結（exit 1，log 原因）。
+        try:
+            from src.data.stock.fundamentals_snapshot_loader import load_fundamentals_snapshot
+            _meta = load_fundamentals_snapshot()[2]
+            _codes, _qnote, _qok = _apply_c17_quarantine(_codes, _meta, requested_n=int(args.top_n))
+        except Exception as _e:  # noqa: BLE001 — manifest／meta／候選形狀任一失敗：寧可不凍結，不得放行未隔離候選
+            print(f"[ft_freeze] ❌ C17 隔離無法套用，本次不凍結：{type(_e).__name__}: {scrub_secrets(str(_e))}")
+            return 1
+        print(f"[ft_freeze] C17 quarantine: {_qnote}")
+        if not _qok:
+            print("[ft_freeze] ⚠️ C17 隔離後無樣本 → 本月不凍結（不遞補、不造成功），exit 0。")
+            return 0
 
     _n, _miss = freeze_current_picks_local(
         _codes, factors=_factors, cohort=_cohort, names=_names)

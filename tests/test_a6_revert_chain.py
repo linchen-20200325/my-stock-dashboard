@@ -24,6 +24,8 @@ def _rel(file_path) -> str:
 
 def a6_revert_for(file_path, code: str) -> str:
     """換回本批之前的寫法（非本表檔案或已換回則原樣；只套一次）。"""
+    from tests.test_c17_wiring_revert_chain import c17_wiring_revert_for   # AUD-C17 C3 接入批新頭節（先於 A-6 還原）
+    code = c17_wiring_revert_for(file_path, code)
     rel = _rel(file_path)
     pairs = A6_REVERT_PAIRS.get(rel, ())
     if not pairs:
