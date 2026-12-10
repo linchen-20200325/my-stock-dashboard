@@ -248,3 +248,52 @@ def test_new_verbs_have_no_waiver_or_scope_narrowing():
     assert len(_SCOPE) >= 25
     assert len(set(_ISOLATION_BANNED_WRITE_SURFACE)) == len(_ISOLATION_BANNED_WRITE_SURFACE)
     assert _ISOLATION_BANNED[:len(_ISOLATION_BANNED_V1)] == _ISOLATION_BANNED_V1
+
+
+# ════════════════════════════════════════════════════════════════════
+# (iv) O1 追補（#1623 SHOULD／NIT）：動詞補齊＋易撞字動詞改左邊界比對（單調加嚴，無豁免）
+# ════════════════════════════════════════════════════════════════════
+from tests.test_ui2_batch3 import (  # noqa: E402
+    _ISOLATION_COLLECTION_VERBS, _ISOLATION_HOLDINGS_EXTRA_VERBS,
+    _ISOLATION_PORTFOLIO_EXTRA_VERBS, _ISOLATION_SHEET_EXTRA_VERBS)
+
+
+def test_o1_followup_verbs_cover_every_noun():
+    ws = set(_ISOLATION_BANNED_WRITE_SURFACE)
+    assert set(_ISOLATION_COLLECTION_VERBS) == {"add", "append", "remove"}
+    assert set(_ISOLATION_HOLDINGS_EXTRA_VERBS) == {"clear", "assign", "upload", "post", "send"}
+    for n in ("strategy", "risk_cap", "ranking"):
+        for v in _ISOLATION_COLLECTION_VERBS:
+            assert f"{v}_{n}" in ws, f"{v}_{n}"
+    for n in ("holding", "holdings"):
+        for v in _ISOLATION_HOLDINGS_EXTRA_VERBS:
+            assert f"{v}_{n}" in ws, f"{v}_{n}"
+    for v in _ISOLATION_SHEET_EXTRA_VERBS:
+        assert f"{v}_sheet" in ws
+    for v in _ISOLATION_PORTFOLIO_EXTRA_VERBS:
+        assert f"{v}_portfolio" in ws
+    assert not ({"apply_holding", "apply_holdings"} & ws)               # 持股唯讀疊加邊界不變
+    assert not any("watch" in w for w in ws)
+
+
+@pytest.mark.parametrize("injected", [
+    "add_strategy(x)\n", "obj.append_ranking(r)\n", "remove_risk_cap(c)\n", "clear_holdings(t)\n",
+    "assign_holding(t)\n", "upload_holdings(f)\n", "post_holdings(t)\n", "send_holding(t)\n",
+    "gs.add_sheet(n)\n", "gs.clear_sheet(n)\n", "gs.set_sheet(n)\n", "write_portfolio(p)\n",
+    "update_portfolio(p)\n", "gs.create_portfolio(n)\n", "rename_portfolio(a, b)\n", "from m import append_portfolio\n",
+])
+def test_o1_followup_verbs_are_caught(injected):
+    assert check_adhoc_isolation(injected, _ISOLATION_BANNED_WRITE_SURFACE)
+    assert check_adhoc_isolation(injected)
+
+
+@pytest.mark.parametrize("name", [
+    "resync_holdings", "autosync_holdings", "repush_ranking", "forcepush_ranking", "hotpatch_strategy",
+    "datastore_holdings", "cloudstore_holdings", "bulkcreate_holdings", "docreate_ranking", "livepost_holdings",
+    "masssend_holdings", "dispatch_holdings", "restore_holdings", "async_holdings", "recreate_ranking",
+    "backdrop_ranking", "_sync_holdings", "do_create_holdings", "self.push_ranking", "create_holdings_v2",
+])
+def test_substring_matching_catches_every_glued_compound(name):
+    """A-6 不放寬（G1 QA #1638）：全部維持**子字串**比對——字母融合複合詞（resync_／autosync_／forcepush_／hotpatch_／datastore_…）一律紅；
+    良性英文名（dispatch_／restore_／async_／recreate_／backdrop_）若將來命中，改名處理，⛔ 不加豁免、不放寬規則。"""
+    assert check_adhoc_isolation(f"def f(s):\n    {name}(s)\n", _ISOLATION_BANNED_WRITE_SURFACE), name
