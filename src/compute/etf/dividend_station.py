@@ -278,7 +278,7 @@ def health_a(total_return_1y_pct: float | None,
                       f"{annual_yield_pct:.1f}%")
 
 
-def health_b(sharpe: float | None) -> Flag:
+def health_b(sharpe: float | None, *, rf_is_default: bool = False) -> Flag:
     """B 夏普：Sharpe < 0 → 🔴 承擔風險無超額報酬（ETF 亦套用,v19.166）。
 
     ⚠️ `sharpe=None` **不是**「沒抓到」（2026-08-25 稽核更正）：production 的唯一來源是
@@ -292,12 +292,21 @@ def health_b(sharpe: float | None) -> Flag:
     轉不成數字 → ⚪ 不判定（⛔ 不判 🔴 汰弱、⛔ 不判 🟢），`Flag.invalid=True`，說明用
     `SS.INVALID_DATA_TEXT`（項目名「夏普」）；`miss_reason` 留空（理由同 `health_a`）。
     修前 NaN 的 `< 0` 為 False → 亮 🟢「Sharpe nan ≥ 0」；-inf → 🔴「Sharpe -inf < 0」。
+
+    Q25（客戶 Gate：GPT #1199 c7582809812；AI2 核可）：`rf_is_default=True`（夏普用的無風險利率
+    **不是即時值**：FEDFUNDS 注入失敗維持政策常數 fallback，或取利率例外退 rf=0）→ Sharpe 有值也
+    ⚪ 暫不評等（⛔ 不判 🔴 汰弱、⛔ 不判 🟢），`miss_reason=SS.MISS_RF_NOT_LIVE`，`invalid=False`
+    （⚠️ 刻意不設 invalid：不是資料壞掉，且 invalid 會經 `invalid_keys` 排除整列，吞掉 A／C／D 的真紅燈）。
+    先判「資料異常」與「算不出夏普」（那兩條病因更具體、與 rf 無關）；其後才看 rf 即時性。
+    `rf_is_default` 由呼叫端依**來源旗標**傳入，⛔ 不得以「rf 值 == 5.33」推斷。預設 False＝舊行為逐字不變。
     """
     if SS.is_invalid_number(sharpe):
         return Flag("⚪", SS.invalid_data_text("夏普"), invalid=True)
     if sharpe is None:
         return Flag("⚪", "B 無夏普（週數不足或波動為零,算不出來）",
                     miss_reason=SS.MISS_NOT_ENOUGH)
+    if rf_is_default:
+        return Flag("⚪", SS.RF_NOT_LIVE_B_TEXT, miss_reason=SS.MISS_RF_NOT_LIVE)
     if sharpe < T.SHARPE_NEG_THRESHOLD:
         return Flag("🔴", f"Sharpe {sharpe:.2f} < 0：承擔風險卻無超額報酬")
     return Flag("🟢", f"Sharpe {sharpe:.2f} ≥ 0")
@@ -680,8 +689,11 @@ def assess_holding(*, ticker: str, name: str, asset_class: str,
                    inception_years: float | None, ann_return_3y_pct: float | None,
                    cum_return_3y_pct: float | None,
                    peer_ranks: dict[int, float] | None,
-                   asset_kind: str = T.KIND_ETF) -> HoldingAssessment:
+                   asset_kind: str = T.KIND_ETF,
+                   rf_is_default: bool = False) -> HoldingAssessment:
     """把單一標的的預算指標 → 健檢 + 235燈 + 3-3-3 一列。純函式。
+
+    `rf_is_default`（Q25）：夏普的無風險利率非即時值 → 健檢 B ⚪ 暫不評等（見 `health_b`）。預設 False。
 
     asset_kind=stock（個股）：D 折溢價、3-3-3（ETF/基金挑選規則）**不適用**,標中性
     ⚪「個股不適用」而非誤導的 🔴/🟡/❌；A/B/C + 235 照跑（§1 不硬套 ETF 規則到個股）。
@@ -697,7 +709,7 @@ def assess_holding(*, ticker: str, name: str, asset_class: str,
     _is_etf = asset_kind == T.KIND_ETF
 
     fa = health_a(total_return_1y_pct, annual_yield_pct)
-    fb = health_b(sharpe)
+    fb = health_b(sharpe, rf_is_default=rf_is_default)
     fc = health_c(weekly_close)
     fd = health_d(premium_pct) if _is_etf else Flag("⚪", "個股不適用（無折溢價/iNAV）", miss_reason=SS.MISS_NOT_APPLICABLE)
     # 批 Z51：235 燈實際用到的週收 ＝ 算得出來的最長一個窗（月線 4／季線 13／布林 20／年線 52；

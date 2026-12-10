@@ -493,6 +493,15 @@ MISS_CONTRACT_DRIFT = "contract_drift"
 #: 三軸同時掛掉時多半真的是 VIX + 週線都沒抓到，那裡的 `MISS_NO_INPUT` 是對的;
 #: 要逐軸給原因得先讓 `Light235.miss_reason` 從單一字串變成 `dict[軸, 原因]`。
 MISS_NO_VARIATION = "no_variation"
+#: 夏普的**無風險利率不是即時值**（FRED/FEDFUNDS 注入失敗 → etf_calc 維持政策常數 fallback，
+#: 或取利率例外退 rf=0）→ 健檢 B 的 Sharpe < 0 門檻是拿「非當期觀測」的 rf 算的，不得冒充即時判定。
+#: 2026-12-10 新增（客戶 Gate：GPT #1199 c7582809812 Q25；AI2 核可 A–F）。為什麼既有原因都不能用：
+#:   - `MISS_NOT_ENOUGH`「等時間累積」—— 週數是夠的、Sharpe 算得出來，等再久也不會因此好；
+#:   - `MISS_NO_INPUT`「可以重跑一次」—— 它指「該燈的輸入沒抓到」，這裡 Sharpe 的輸入（週K）齊全，
+#:     缺的是**外部參數的即時性**；
+#:   - 其餘（抓取失敗／契約漂移／零波動／不適用）語意皆不符。
+#: 判定來源是 `fetch_metrics` 的**來源旗標**（注入成功與否），⛔ 不得以「rf 值 == 5.33」推斷。
+MISS_RF_NOT_LIVE = "rf_not_live"
 
 #: 缺值原因 → 給使用者的「該怎麼辦」。畫面直接印這句。
 MISS_TEXT: dict[str, str] = {
@@ -506,7 +515,14 @@ MISS_TEXT: dict[str, str] = {
                        "「離開平均多遠」，分母是 0 就沒有答案。"
                        "不是抓取失敗，重跑不會改變；多半是停牌或極低流動性，"
                        "等它開始有價格變動才算得出來。",
+    MISS_RF_NOT_LIVE: "夏普用的無風險利率是預設值、不是即時資料 —— 這項健檢暫不評等，"
+                      "不會據此判紅燈汰弱；即時利率取得後才會恢復評等。",
 }
+
+#: 健檢 B 在 `MISS_RF_NOT_LIVE` 時的燈內說明（⚪）。**待本人 Copy Gate**（暫用 GPT 候選字樣）。
+RF_NOT_LIVE_B_TEXT = "B 無風險利率非即時，這項健檢暫不評等"
+#: LINE／摘要的揭露行（有持有列 B 因此不評等時才出現）。**待本人 Copy Gate**。
+RF_NOT_LIVE_NOTE_TEXT = "夏普健檢（B）暫不評等：無風險利率採預設值、非即時資料，未據此判汰弱"
 
 #: 「誰比較根本」的排序：**同一盞燈同時有多個缺值原因時，取排在前面的那個**。
 #:
@@ -529,6 +545,7 @@ MISS_PRIORITY: tuple[str, ...] = (
     MISS_CONTRACT_DRIFT,
     MISS_NOT_ENOUGH,
     MISS_NO_VARIATION,
+    MISS_RF_NOT_LIVE,
     MISS_NO_INPUT,
     MISS_NOT_APPLICABLE,
 )

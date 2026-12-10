@@ -116,6 +116,7 @@ def test_enum_member_sets_are_locked():
     assert {m.value for m in DataStatus} == {"ok", "stale", "missing", "proxy", "failed", "invalid"}
     assert {m.value for m in MissingReason} == {"no_input", "fetch_failed", "not_enough_history",
                                                  "not_applicable", "contract_drift", "no_variation",
+                                                 "rf_not_live",   # Q25：夏普 rf 非即時 → 該項暫不評等
                                                  "not_defined", "not_wired"}
     assert {m.value for m in Availability} == {"available", "partial", "unavailable"}
     assert {m.value for m in AiParticipation} == {"rule_only", "ai_explained", "ai_rejected"}

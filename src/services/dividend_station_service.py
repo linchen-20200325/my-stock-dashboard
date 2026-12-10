@@ -474,7 +474,8 @@ def build_station_rows(holdings: list[dict], *, vix: float | None,
                     inception_years=m.get("inception_years"),
                     ann_return_3y_pct=m.get("ann_return_3y_pct"),
                     cum_return_3y_pct=m.get("cum_return_3y_pct"),
-                    peer_ranks=m.get("peer_ranks"))
+                    peer_ranks=m.get("peer_ranks"),
+                    rf_is_default=bool(m.get("sharpe_rf_is_default", False)))
                 _row = row_from_assessment(a)
                 # 走勢圖原料:序列本來就在手上（`weekly_closes` 這一步算完就被丟掉）,
                 # 這裡只是把它帶進 row —— **零新增外部抓取**。均線 / 布林 z 一起在
@@ -868,11 +869,14 @@ def fetch_metrics(ticker: str, asset_kind: str = T.KIND_ETF, *,
     try:
         from src.compute.etf.etf_calc import get_risk_free_rate_pct
         from src.services.etf_scoring_service import ensure_etf_rf_injected
-        ensure_etf_rf_injected()               # cached(FEDFUNDS @st.cache_data 1h)
+        _rf_live = ensure_etf_rf_injected()    # cached(FEDFUNDS @st.cache_data 1h);失敗回 None
         _rf_ds = get_risk_free_rate_pct()
+        # Q25：rf 是否「非即時」以**來源旗標**判（注入成功與否），⛔ 不以值==5.33 推斷。
+        m["sharpe_rf_is_default"] = _rf_live is None
     except Exception as _e_rf:  # noqa: BLE001 — 取 rf 失敗 → 退 rf=0(等同修前行為),不炸
         print(f"[dividend_station] {ticker} rf 取得失敗,退 rf=0: {type(_e_rf).__name__}")
         _rf_ds = 0.0
+        m["sharpe_rf_is_default"] = True       # rf=0 同樣非即時觀測
     m["sharpe"] = ds.sharpe_weekly(weekly, rf_pct=_rf_ds)
 
     # 2) 年化配息率
@@ -1488,6 +1492,13 @@ def build_station_digest(rows: list[dict], vix: float | None = None) -> dict:
                      and r.get("種類") == "個股"]
         if _kept_sat:
             _out["price_missing_kept_satellite"] = _kept_sat
+    # Q25：持有列的健檢 B 因「無風險利率非即時」暫不評等 → 代號清單（只有非空才有這一鍵，資料完整時逐鍵不變）。
+    #   只看持有列（續抱結論針對持股）；來源是 L3 `_health_miss[健檢B]==MISS_RF_NOT_LIVE`（不重判）。
+    _rf_nl = [str(r.get("代號", "")) for r in (rows or [])
+              if not r.get("_detail", {}).get("error") and r.get("held")
+              and (r.get("_health_miss") or {}).get(SS.KEY_HEALTH_B) == SS.MISS_RF_NOT_LIVE]
+    if _rf_nl:
+        _out["rf_not_live"] = _rf_nl
     # XV-H3：幣別未確認、未納入總額／比例的持有列（只有非空才有這一鍵；`allocation` 此時為 None）。
     _fx = fx_excluded_codes(rows)
     if _fx:
@@ -1549,7 +1560,8 @@ def build_summary_prompt(digest: dict, switch: dict | None = None) -> str:
     _ins = digest.get("insufficient") or []
     _kept = digest.get("price_missing_kept") or []
     # 複驗 C MAJOR-1/2：與 ①／LINE 同一份判定（L0 `holdings_data_short.digest_data_short`）。
-    _short = HDS.digest_data_short(digest)
+    #   Q25：另加「持有列健檢 B 因 rf 非即時暫不評等」（`rf_not_live`）—— 該維度未評，⛔ 不給「全部續抱」。
+    _short = HDS.digest_data_short(digest) or bool(digest.get("rf_not_live"))
     _guide = (_INSUFFICIENT_INSTRUCTION if _short
               else "" if _inv else "沒有紅燈也沒有加碼時,請明講『續抱、定期定額即可』。")
     _base = (
@@ -1568,6 +1580,9 @@ def build_summary_prompt(digest: dict, switch: dict | None = None) -> str:
         _base += ("- 資料異常未判："
                   + "、".join(f"{d['代號']}（" + "　".join(f"{_lbl}：{_txt}" for _lbl, _txt in d["項目"])
                              + "）" for d in _inv) + "\n")
+    if digest.get("rf_not_live"):
+        _base += (f"- {SS.RF_NOT_LIVE_NOTE_TEXT}："
+                  + "、".join(str(_c) for _c in digest["rf_not_live"]) + "\n")
     if digest.get("contract_drift"):
         # 複驗 C 第二輪 MINOR-A：契約漂移列（保留原診斷句、不換 ⬜）在事實裡點名。
         _base += f"- 資料異常未判（契約漂移）：{'、'.join(str(_c) for _c in digest['contract_drift'])}\n"
