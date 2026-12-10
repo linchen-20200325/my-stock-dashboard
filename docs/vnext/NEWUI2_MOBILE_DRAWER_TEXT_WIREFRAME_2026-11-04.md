@@ -1,5 +1,7 @@
 # New UI2 手機左側抽屜導覽：文字線框＋實作可行性比較（2026-11-04）
 
+> 歷史規格：已被 DEC-146＋#1055 取代；現行導覽依 R7 §2（dd6fb3f5）。本檔不作現行施工依據。
+
 > **狀態：已過獨立 QA，待 ChatGPT／客戶線框審查；本輪不授權施工**（尚未取得客戶核准）（不授權任何程式／CSS／測試修改；客戶 (20)「本輪不授權 P6 或導航程式施工」；DEC-134「裁示已記錄、線框待驗收、不授權實作」）。
 > 本檔是 `NEWUI2_MOBILE_DRAWER_NAV_CONTRACT_2026-11-04.md` Gate 1（先提 390／1440 文字線框）與 Gate 6（自動關閉＋桌機 rail 並存）的回應；**不新增客戶裁示**，只提出推薦與待確認項。
 > 任何「已驗」都限於 **Chromium headless（Playwright 1.64、`is_mobile`＋touch 模擬）× Streamlit 1.59.2 與 1.56.0**；**iOS Safari、Android 真機、Streamlit Community Cloud（含 Manage app 浮層）一律未驗**。實驗檔皆在 scratchpad（不在 repo；見附錄），repo 零修改。

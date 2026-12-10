@@ -1,5 +1,7 @@
 # New UI2 手機抽屜：施工前驗證結果（2026-11-04）
 
+> 歷史規格：已被 DEC-146＋#1055 取代；現行導覽依 R7 §2（dd6fb3f5）。本檔不作現行施工依據。
+
 > **不授權施工；單組撰寫＋一組獨立複驗；非客戶核准。** 本檔只記錄實驗證據與推薦，不建立第二套規則／SSOT，不改任何 DEC。
 > 對應線框：`NEWUI2_MOBILE_DRAWER_TEXT_WIREFRAME_2026-11-04.md`；治理建議：`NEWUI2_P6_DRAWER_INDEPENDENT_REVIEW_2026-11-04.md`。
 > 基準：origin/main `e674ee5a`（#1016）。實驗在 repo 副本進行，repo 本體零修改。
