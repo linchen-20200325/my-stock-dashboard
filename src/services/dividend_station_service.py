@@ -1220,6 +1220,13 @@ def build_switch_advice(rows: list[dict], macro: dict | None,
                      if (not r.get("held")) and (not r.get("_detail", {}).get("error"))
                      and not (set(r.get(SS.KEY_INVALID_LIGHTS) or ()) - _SWITCH_IN_IGNORED_INVALID)
                      and r.get("健檢") == "🟢"]
+    # Q25（O1 M1）：健檢 B 因「無風險利率非即時」暫不評等的列 ⛔ 不得當綠燈推薦換入（不據未評維度產生換股行動）；
+    #   被排除者另列 `switch_in_rf_not_live` 揭露（只有非空才有這一鍵）。⚠️ 不可設 invalid／不動 Digest enum。
+    #   ⚠️ 上面的篩選式（Z51 還原鏈錨點）一字未動，Q25 條件以後置過濾加上。
+    _b_unrated_codes = {str(r.get("代號", "")) for r in (rows or [])
+                        if (r.get("_health_miss") or {}).get(SS.KEY_HEALTH_B) == SS.MISS_RF_NOT_LIVE}
+    _rf_excluded = [d["代號"] for d in _watch_greens if d["代號"] in _b_unrated_codes]
+    _watch_greens = [d for d in _watch_greens if d["代號"] not in _b_unrated_codes]
     if _watch_greens:
         switch_in = _watch_greens[:_in_n]
         switch_in_src = "watchlist"
@@ -1246,6 +1253,8 @@ def build_switch_advice(rows: list[dict], macro: dict | None,
         "switch_in": switch_in,     # 換入候選（優先觀察清單綠燈,否則選股池）
         "switch_in_src": switch_in_src,   # "watchlist"(你選的) / "screener"(全自動 fallback)
     }
+    if _rf_excluded:
+        _out["switch_in_rf_not_live"] = _rf_excluded
     # 批 Z53：持有列健檢 A（唯一會亮 🔴 且有資料異常路徑的燈；批 Z58 起含 B）資料異常、判不出要不要換出
     # （見 `_SWITCH_OUT_INVALID_KEYS`；只有異常時才有這一鍵）。
     _out_invalid = [

@@ -218,3 +218,54 @@ def test_unrated_b_does_not_mark_whole_row_insufficient_or_unjudged():
     assert r["建議動作"] != SS.INSUFFICIENT_ACTION_TEXT
     assert HDS.row_data_short(r) is False                    # L0 單一判定不因 B⚪ 計為資料不足
     assert r["健檢"] != "⚪" or r.get("_miss_reason")       # 若整列 ⚪ 則帶原因，不是裸 ⚪
+
+
+# ── O1 M1：觀察清單 B⚪ 不得被推「建議換入」 ─────────────────────────────────
+def _watch_rows(**kw):
+    return svc.build_station_rows(
+        [{"ticker": "00878", "name": "永續高息", "asset_class": T.ASSET_CORE, "held": False}],
+        vix=18, metrics_fn=_metrics(**kw))
+
+
+@pytest.mark.parametrize("sharpe", [1.1, -0.5])
+def test_watchlist_unrated_b_not_recommended_for_switch_in(sharpe):
+    rows = _watch_rows(sharpe=sharpe, rf_default=True)
+    adv = svc.build_switch_advice(rows, {"loaded": True, "regime": "bull"}, [])
+    assert adv["switch_in"] == [] and adv["switch_in_src"] == "screener"
+    assert adv["switch_in_rf_not_live"] == ["00878"]
+
+
+def test_watchlist_rated_b_still_recommended_and_no_extra_key():
+    rows = _watch_rows(sharpe=1.1, rf_default=False)
+    adv = svc.build_switch_advice(rows, {"loaded": True, "regime": "bull"}, [])
+    assert [d["代號"] for d in adv["switch_in"]] == ["00878"] and adv["switch_in_src"] == "watchlist"
+    assert "switch_in_rf_not_live" not in adv            # 即時 rf：逐鍵不變
+
+
+def test_switch_in_exclusion_does_not_borrow_other_unrated_causes():
+    """排除條件只看 MISS_RF_NOT_LIVE：其他 B⚪（週數不足 None）照舊（本批不改）。"""
+    rows = _watch_rows(sharpe=None, rf_default=True)
+    adv = svc.build_switch_advice(rows, {"loaded": True}, [])
+    assert "switch_in_rf_not_live" not in adv
+
+
+def test_message_discloses_excluded_watch_candidates_even_when_switch_in_empty():
+    rows = _watch_rows(sharpe=1.1, rf_default=True)
+    adv = svc.build_switch_advice(rows, {"loaded": True, "regime": "bull"}, [])
+    d = svc.build_station_digest(rows, vix=18)
+    m = F(d, adv, as_of="2026-12-10 17:15")
+    assert "ℹ️ 觀察清單 00878：夏普健檢（B）暫不評等（無風險利率非即時），未列入建議換入" in m
+    assert "🟢 建議換入" not in m                          # 不得出現綠燈換入段
+
+
+def test_mutation_removing_switch_in_exclusion_is_caught(monkeypatch):
+    """負控：拿掉排除條件（_b_unrated 恆 False）→ 00878 又被推換入，上面的測試必紅。"""
+    src = open(svc.__file__, encoding="utf-8").read()
+    anchor = '''    _watch_greens = [d for d in _watch_greens if d["代號"] not in _b_unrated_codes]'''
+    assert anchor in src
+    mutated = src.replace(anchor, '    pass')
+    ns: dict = {"__name__": "svc_mut", "__file__": svc.__file__}
+    exec(compile(mutated, svc.__file__, "exec"), ns)
+    rows = _watch_rows(sharpe=1.1, rf_default=True)
+    adv = ns["build_switch_advice"](rows, {"loaded": True, "regime": "bull"}, [])
+    assert [d["代號"] for d in adv["switch_in"]] == ["00878"]     # 突變下漏洞重現

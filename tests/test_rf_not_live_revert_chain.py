@@ -104,10 +104,24 @@ RF_NOT_LIVE_REVERT_PAIRS = {'shared/station_specs.py': (('MISS_NO_VARIATION = "n
                                                     '"、".join(str(_c) for _c in _codes)]\n'
                                                     '\n'
                                                     '\n'
+                                                    'def _switch_in_rf_line(switch: "dict | None") -> '
+                                                    'list[str]:\n'
+                                                    '    """Q25（O1 M1）：觀察清單標的因健檢 B 暫不評等而未列入「建議換入」→ 揭露（空 → '
+                                                    '略過，逐字不變）。"""\n'
+                                                    '    _codes = (switch or '
+                                                    '{}).get("switch_in_rf_not_live") or []\n'
+                                                    '    if not _codes:\n'
+                                                    '        return []\n'
+                                                    '    return ["ℹ️ 觀察清單 " + "、".join(str(_c) for _c in '
+                                                    '_codes)\n'
+                                                    '            + "：夏普健檢（B）暫不評等（無風險利率非即時），未列入建議換入"]\n'
+                                                    '\n'
+                                                    '\n'
                                                     'def _errors_line(digest: dict) -> list[str]:\n',
                                                     '\ndef _errors_line(digest: dict) -> list[str]:\n'),
                                                    ('                 _insufficient_line(digest), '
-                                                    '_rf_not_live_line(digest)):\n',
+                                                    '_rf_not_live_line(digest),\n'
+                                                    '                 _switch_in_rf_line(switch)):\n',
                                                     '                 _insufficient_line(digest)):\n'),
                                                    ('                  or digest.get("contract_drift") or '
                                                     'not HDS.total_judged(digest.get("total")))),\n'
@@ -143,6 +157,31 @@ RF_NOT_LIVE_REVERT_PAIRS = {'shared/station_specs.py': (('MISS_NO_VARIATION = "n
                                                '        print(f"[dividend_station] {ticker} rf 取得失敗,退 rf=0: '
                                                '{type(_e_rf).__name__}")\n'
                                                '        _rf_ds = 0.0\n'),
+                                              ('                     and r.get("健檢") == "🟢"]\n'
+                                               '    # Q25（O1 M1）：健檢 B 因「無風險利率非即時」暫不評等的列 ⛔ '
+                                               '不得當綠燈推薦換入（不據未評維度產生換股行動）；\n'
+                                               '    #   被排除者另列 `switch_in_rf_not_live` 揭露（只有非空才有這一鍵）。⚠️ 不可設 '
+                                               'invalid／不動 Digest enum。\n'
+                                               '    #   ⚠️ 上面的篩選式（Z51 還原鏈錨點）一字未動，Q25 條件以後置過濾加上。\n'
+                                               '    _b_unrated_codes = {str(r.get("代號", "")) for r in (rows '
+                                               'or [])\n'
+                                               '                        if (r.get("_health_miss") or '
+                                               '{}).get(SS.KEY_HEALTH_B) == SS.MISS_RF_NOT_LIVE}\n'
+                                               '    _rf_excluded = [d["代號"] for d in _watch_greens if '
+                                               'd["代號"] in _b_unrated_codes]\n'
+                                               '    _watch_greens = [d for d in _watch_greens if d["代號"] not '
+                                               'in _b_unrated_codes]\n'
+                                               '    if _watch_greens:\n',
+                                               '                     and r.get("健檢") == "🟢"]\n'
+                                               '    if _watch_greens:\n'),
+                                              ('    }\n'
+                                               '    if _rf_excluded:\n'
+                                               '        _out["switch_in_rf_not_live"] = _rf_excluded\n'
+                                               '    # 批 Z53：持有列健檢 A（唯一會亮 🔴 且有資料異常路徑的燈；批 Z58 起含 '
+                                               'B）資料異常、判不出要不要換出\n',
+                                               '    }\n'
+                                               '    # 批 Z53：持有列健檢 A（唯一會亮 🔴 且有資料異常路徑的燈；批 Z58 起含 '
+                                               'B）資料異常、判不出要不要換出\n'),
                                               ('            _out["price_missing_kept_satellite"] = '
                                                '_kept_sat\n'
                                                '    # Q25：持有列的健檢 B 因「無風險利率非即時」暫不評等 → '
