@@ -573,14 +573,15 @@ def _clear_fetch_5_years_cash_flow() -> None:
 
 
 def _inventory_increase_from_balance_sheet(session, headers: dict, stock_code: str, years: list,
-                                           *, _log=print) -> "tuple[str, float]":
-    """5 年存貨增加額＝Σ max(年末餘額_y − 年末餘額_{y−1}, 0)（GPT Q31 (ii)）。回 `(state, value)`：
-      'present'      ：每個所需年末餘額皆有、非負 → value＝正增加額加總（五年全減＝0.0，真 0 合法）
-      'absent'       ：資產負債表有列（有任何 12 月年末資料）但整段無存貨科目 → 無存貨之公司 → 0.0
-      'partial_years'：缺所需年末餘額 → 不可判定（value 0.0 僅供舊欄位相容）
-      'sign_unproven'：餘額為負等符號未證 → 不可判定
-      'unavailable'  ：資產負債表取不到（HTTP／JSON／例外）→ 不可判定
-    ⛔ 不以 CF 存貨變動 alias 代替；同一年末多個別名（Inventories／存貨 …）只取 `FINMIND_FS_INV_KEYS` 優先序最前者，不加總。
+                                           cf_inv_years=frozenset(), *, _log=print) -> "tuple[str, float]":
+    """5 年存貨增加額＝Σ max(年末餘額_y − 年末餘額_{y−1}, 0)（GPT Q31 (ii)；P1 oracle v2 K1–K20）。回 `(state, value)`：
+      'present'        ：6 個年末餘額皆有、非負 → value＝正增加額加總（五年全減＝0.0，真 0 合法）
+      'absent'         ：6 個年末資產負債表皆取得（非空）且皆無存貨科目 → 結構性無存貨 → 0.0（K13a）；且 CF 亦無存貨變動 alias 列
+      'year_missing'   ：某年末資產負債表整表缺（K13b）／存貨餘額缺年（K12）／BS 取不到 → 不可判定（inventory_year_missing）
+      'source_mixed'   ：BS 存貨餘額只有部分年份，缺的年份只有 CF alias → 不得拼接（inventory_source_mixed，K15a）
+      'sign_unproven'  ：BS 無存貨而僅有 CF 存貨變動 alias（符號未證，不得 abs／max 推出，K15b）／餘額為負 → inventory_sign_unproven
+      'conflict'       ：同年末多個存貨別名值衝突 → duplicate_conflict
+    ⛔ 不以 CF 存貨變動 alias 代替餘額；同年末多個別名值相同＝同一事實只計一次。
     """
     import datetime
     from shared.finmind_subject_aliases import FINMIND_FS_INV_KEYS
@@ -591,37 +592,41 @@ def _inventory_increase_from_balance_sheet(session, headers: dict, stock_code: s
         _r = session.get(FINMIND_API_URL, params=_p, headers=headers, timeout=(_CONNECT_TIMEOUT, _READ_TIMEOUT))
         _j = _r.json()
         if not isinstance(_j, dict) or _j.get("status") != 200 or not _j.get("data"):
-            return "unavailable", 0.0
+            return "year_missing", 0.0
         _bs = pd.DataFrame(_j["data"])
         if not {"date", "type", "value"} <= set(_bs.columns):
-            return "unavailable", 0.0
+            return "year_missing", 0.0
         _bs["date"] = pd.to_datetime(_bs["date"], errors="coerce")
-        _bs = _bs[_bs["date"].dt.month == 12].copy()          # 年末（12 月）餘額；與 CF 年度報表同口徑
-        if _bs.empty:
-            return "unavailable", 0.0
+        _bs = _bs[_bs["date"].dt.month == 12].copy()          # 年末（12 月）餘額；與 CF 年度報表同口徑，季末列不計
         _bs["year"] = _bs["date"].dt.year
         _bs["value"] = pd.to_numeric(_bs["value"], errors="coerce")
+        _need = sorted({int(y) for y in years} | {int(y) - 1 for y in years})
+        _tables = {int(y) for y in _bs["year"].dropna().unique()}
+        if any(y not in _tables for y in _need):               # 某年末資產負債表整表缺 → 不可判定（不得當 0）
+            return "year_missing", 0.0
         _by_year: dict = {}
         for _y, _g in _bs.groupby("year"):
-            for _k in FINMIND_FS_INV_KEYS:                    # 優先序：先中先得，不加總別名
+            for _k in FINMIND_FS_INV_KEYS:                    # 優先序：先中先得；同別名多列值相同＝同一事實，值衝突＝不可判定
                 _m = _g["type"].eq(_k)
                 if "origin_name" in _g.columns:
                     _m = _m | _g["origin_name"].eq(_k)
                 _v = _g.loc[_m, "value"].dropna()
                 if not _v.empty:
+                    if _v.nunique() > 1:
+                        return "conflict", 0.0
                     _by_year[int(_y)] = float(_v.iloc[0])
                     break
-        if not _by_year:
-            return "absent", 0.0
-        _need = sorted({int(y) for y in years} | {int(y) - 1 for y in years})
-        if any(y not in _by_year for y in _need):
-            return "partial_years", 0.0
+        _have = [y for y in _need if y in _by_year]
+        if not _have:                                         # 6 個年末表皆在、皆無存貨科目
+            return ("sign_unproven" if cf_inv_years else "absent"), 0.0
+        if len(_have) < len(_need):                           # 部分年份有餘額
+            return ("source_mixed" if any(y in cf_inv_years for y in _need if y not in _by_year) else "year_missing"), 0.0
         if any(_by_year[y] < 0 for y in _need):
             return "sign_unproven", 0.0
         return "present", float(sum(max(_by_year[int(y)] - _by_year[int(y) - 1], 0.0) for y in years))
     except Exception as _e:   # noqa: BLE001 — BS 失敗只讓存貨項不可判定，不拖垮 CF 主流程
         _log(f"[5yr CF] {stock_code} 存貨餘額取得失敗：{type(_e).__name__}: {scrub_secrets(str(_e))}")
-        return "unavailable", 0.0
+        return "year_missing", 0.0
 
 
 @st.cache_data(ttl=TTL_7DAY, show_spinner=False, max_entries=64)
@@ -732,41 +737,49 @@ def _fetch_5_years_cash_flow_body(stock_code: str, token: str = "") -> dict:
                   "支付給股東之股利",
                   "現金股利", "股利之支付", "支付之股利"}    # 補變體
 
-        def _sum_opt(aliases=None, mask=None):
+        def _sum_opt(aliases=None, mask=None, *, fuzzy=False):
             """同時比對 type（英文 IFRS）與 origin_name（中文科目）兩欄。
             原版只比對 type，導致中文 alias 永遠白寫；此修法治本（治 6770 OCF=0）。
 
-            三態（FH-B5Y；40·§1 Fail Loud, Never Fake；Missing≠0）：回 `(state, total, years)`。
-              「列存在」判定先於加總（有數值列＝存在；P1 20:55Z 規格 B）：
+            回 `(state, total, years, flags)`（FH-B5Y；40·§1 Fail Loud, Never Fake；Missing≠0；P1 oracle v2）：
+              「列存在」判定先於加總：
               state='absent'       ：沒有任何可轉數值的列（欄位缺失；total 記 0.0 僅供舊欄位相容，⛔ 不得當真零）
               state='present_zero' ：有列且加總恰為 0（真零；仍是「有值」）
               state='present'      ：有列且加總非 0
               years：有該科目數值列的年度集合（供逐年覆蓋判定）
-            `mask` 給定時（fuzzy fallback）以該列遮罩代替別名比對。
+              flags['conflict']：同年（同 12 月日期）多個別名列**值衝突** → 不可判定（不擇一、不相加）；
+                                 完全相同的列（重抓）或值相同的別名列＝同一事實只計一次（K17／K18）
+              flags['pos']／['neg']：該科目是否有正／負值（供「欄位方向」判定，不盲 abs）
+            `mask` 給定時（fuzzy fallback）以該列遮罩代替別名比對；fuzzy 只做「完全相同列去重」，不做別名衝突判定（沿舊口徑加總）。
             """
             if mask is None:
                 mask_t = df["type"].isin(aliases)
                 mask_o = df["origin_name"].isin(aliases) if "origin_name" in df.columns else False
                 mask = mask_t | mask_o
-            _v = pd.to_numeric(df.loc[mask, "value"], errors="coerce")
-            _ok = _v.notna()
-            if not bool(_ok.any()):
-                return "absent", 0.0, frozenset()
-            _tot = float(_v[_ok].sum())
-            _yrs = frozenset(int(y) for y in df.loc[mask, "year"][_ok])
-            return ("present_zero" if _tot == 0 else "present"), _tot, _yrs
+            _sub = df.loc[mask].copy()
+            _sub["value"] = pd.to_numeric(_sub["value"], errors="coerce")
+            _sub = _sub[_sub["value"].notna()]
+            if _sub.empty:
+                return "absent", 0.0, frozenset(), {"conflict": False, "pos": False, "neg": False}
+            _key = [c for c in ("date", "type", "origin_name", "value") if c in _sub.columns]
+            _sub = _sub.drop_duplicates(subset=_key)                      # 完全相同的列（重抓）只計一次
+            _conflict = False
+            if fuzzy:
+                _vals = _sub["value"]
+            else:
+                _g = _sub.groupby("date")["value"]
+                _conflict = bool((_g.nunique() > 1).any())               # 同日多別名列值衝突
+                _vals = _g.first()                                       # 同日值相同＝同一事實，只取一筆
+            _tot = float(_vals.sum())
+            _yrs = frozenset(int(y) for y in _sub["year"])
+            return (("present_zero" if _tot == 0 else "present"), _tot, _yrs,
+                    {"conflict": _conflict, "pos": bool((_vals > 0).any()), "neg": bool((_vals < 0).any())})
 
-        _st_ocf, ocf_5y, _yrs_ocf = _sum_opt(_OCF)
-        _st_cx, _cx_raw, _yrs_cx = _sum_opt(_CAPEX)
-        capex_5y   = abs(_cx_raw)                # CF 表通常為負值
-        # 存貨增加額（GPT Q31 (ii)，c7581270667 21:45Z）：Σ_{y∈5年} max(年末存貨餘額_y − 年末存貨餘額_{y-1}, 0)
-        #   ——**資產負債表餘額**逐年差，不是 CF 存貨變動 alias（CF 變動可因匯率／併購≠餘額差，未證不得混用；⛔ 不 abs、不五年淨額 floor）。
-        #   缺任一年末餘額／餘額為負（符號未證）／資產負債表取不到＝不可判定（Q30：不以 0 頂替）；五年全減＝真 0 合法；
-        #   BS 有列但整段無存貨科目＝無存貨之公司＝0。
-        _st_inv, inv_inc_5y = _inventory_increase_from_balance_sheet(
-            session, _hdrs, stock_code, [int(y) for y in years_avail], _log=print)
-        _st_div, _div_raw, _yrs_div = _sum_opt(_DIV)
-        div_5y     = abs(_div_raw)
+        _st_ocf, ocf_5y, _yrs_ocf, _fl_ocf = _sum_opt(_OCF)
+        _st_cx, _cx_raw, _yrs_cx, _fl_cx = _sum_opt(_CAPEX)
+        _st_div, _div_raw, _yrs_div, _fl_div = _sum_opt(_DIV)
+        # CF 存貨變動 alias：Q31 後**不得**參與存貨增加額（符號未證）；僅用於判定「BS 無存貨而只有 CF alias」＝inventory_sign_unproven
+        _st_invcf, _, _yrs_invcf, _ = _sum_opt(_INV)
 
         # OCF Fuzzy fallback：**只在別名完全無列（absent）時**才模糊搜尋「營業活動」或 Operating；有列（含真零）不得被偷換
         if _st_ocf == 'absent':
@@ -779,7 +792,7 @@ def _fetch_5_years_cash_flow_body(stock_code: str, token: str = "") -> dict:
                 ) and r['type'] not in (_CAPEX | _INV | _DIV),
                 axis=1,
             )
-            _st_ocf, ocf_5y, _yrs_ocf = _sum_opt(mask=_fuzzy_mask_ocf)
+            _st_ocf, ocf_5y, _yrs_ocf, _fl_ocf = _sum_opt(mask=_fuzzy_mask_ocf, fuzzy=True)
             if ocf_5y != 0:
                 print(f'[5yr CF] {stock_code} OCF fuzzy match: {round(ocf_5y/1e3)}百萬')
 
@@ -791,10 +804,19 @@ def _fetch_5_years_cash_flow_body(stock_code: str, token: str = "") -> dict:
                 lambda t: any(k.lower() in str(t).lower() for k in _kw)
                 and t not in _OCF  # 排除 OCF 欄位
             )
-            _st_cx, _cx_raw, _yrs_cx = _sum_opt(mask=_fuzzy_mask)
-            capex_5y = abs(_cx_raw)
-            if capex_5y > 0:
-                print(f'[5yr CF] {stock_code} CapEx fuzzy match: {round(capex_5y/1e3)}百萬')
+            _st_cx, _cx_raw, _yrs_cx, _fl_cx = _sum_opt(mask=_fuzzy_mask, fuzzy=True)
+            if abs(_cx_raw) > 0:
+                print(f'[5yr CF] {stock_code} CapEx fuzzy match: {round(abs(_cx_raw)/1e3)}百萬')
+
+        # CapEx／股利：欄位方向＝現金流出（負值）。有正值（處分收入混入／整列反向／Σ 相消）＝符號未證，⛔ 不盲 abs（K19／K20）
+        _cx_sign_bad = _st_cx != 'absent' and _fl_cx["pos"]
+        _div_sign_bad = _st_div != 'absent' and _fl_div["pos"]
+        capex_5y = abs(_cx_raw)
+        div_5y = abs(_div_raw)
+
+        # 存貨增加額（GPT Q31 (ii)）：Σ max(BS 年末餘額差, 0)；詳見 _inventory_increase_from_balance_sheet
+        _st_inv, inv_inc_5y = _inventory_increase_from_balance_sheet(
+            session, _hdrs, stock_code, [int(y) for y in years_avail], _yrs_invcf, _log=print)
 
         denom_5y   = capex_5y + inv_inc_5y + div_5y
 
@@ -802,43 +824,46 @@ def _fetch_5_years_cash_flow_body(stock_code: str, token: str = "") -> dict:
         _yset = {int(y) for y in years_avail}
         _partial = lambda st, yrs: st != 'absent' and not _yset <= set(yrs)   # noqa: E731
         _ocf_part, _cx_part = _partial(_st_ocf, _yrs_ocf), _partial(_st_cx, _yrs_cx)
-        _inv_part = _st_inv in ('partial_years', 'sign_unproven', 'unavailable')   # 存貨餘額缺年／符號未證／BS 取不到
         # 結構化元件狀態（schema-additive；供引擎／UI 判原因，⛔ 不改既有欄位語意）
         _comp_state = {"ocf": "partial_years" if _ocf_part else _st_ocf,
-                       "capex": "partial_years" if _cx_part else _st_cx,
+                       "capex": "partial_years" if _cx_part else ("sign_unproven" if _cx_sign_bad else _st_cx),
                        "inventory": _st_inv,
-                       "dividend": _st_div}
+                       "dividend": "sign_unproven" if _div_sign_bad else _st_div}
+
+        def _insufficient(reason, label, **extra):
+            return {**_empty, "status": "insufficient_data", "reason": reason, "label": label,
+                    "components_state": _comp_state, "years": len(years_avail), **extra}
 
         # OCF 無列（alias＋fuzzy 皆無）或五年部分缺年：分子不成立，不應輸出 0%（會誤導為「真零」）→ insufficient_data／numerator_missing
-        # （OCF「有列且 Σ＝0」＝真零＝ok、ratio 0.0，B 判 Fail，不在此攔）
+        # （OCF「有列且 Σ＝0」＝真零＝ok、ratio 0.0，B 判 Fail，不在此攔；負 OCF＝真實壞訊號，分子不取 abs）
         if _st_ocf == 'absent' or _ocf_part:
             _types_sample = list(df['type'].unique())[:3] if len(df) else []
             print(f'[5yr CF] {stock_code} OCF {"部分缺年" if _ocf_part else "無列"} even after fuzzy；FinMind types 前3={_types_sample}')
-            return {**_empty, "status": "insufficient_data", "reason": "numerator_missing",
-                    "label": "分子缺失（FinMind 未提供 OCF 欄位）" if not _ocf_part else "分子缺失（FinMind OCF 五年中部分年份無列）",
-                    "components_state": _comp_state,
-                    "denom_5y": round(denom_5y), "years": len(years_avail)}
+            return _insufficient("numerator_missing",
+                                 "分子缺失（FinMind 未提供 OCF 欄位）" if not _ocf_part else "分子缺失（FinMind OCF 五年中部分年份無列）",
+                                 denom_5y=round(denom_5y))
+
+        # 同年同事實多別名列值衝突：不擇一、不相加 → 不可判定（K17b）
+        if _fl_ocf["conflict"] or _fl_cx["conflict"] or _fl_div["conflict"] or _st_inv == 'conflict':
+            return _insufficient("duplicate_conflict", "不可判定：同年同科目多個別名列值衝突（不擇一、不相加）", ocf_5y=round(ocf_5y))
 
         # CapEx 無列／部分缺年：分母主項不明 → 不可判定（⛔ 不得以 0 代入而在股利／存貨小時誤判 Pass）；沿用既有 insufficient_data 通道
         # （三項分母元件「均無列」＝既有 denominator_zero 語意，維持不變；只要有任一他項有列而 CapEx 無列，才是 CapEx 缺失）
         if (_st_cx == 'absent' and not (_st_inv == 'absent' and _st_div == 'absent')) or _cx_part:
-            return {**_empty, "status": "insufficient_data", "reason": "capex_missing",
-                    "label": "不可判定：CapEx 缺失（FinMind 未提供資本支出科目或部分年份無列；非 0）",
-                    "components_state": _comp_state,
-                    "ocf_5y": round(ocf_5y), "years": len(years_avail)}
+            return _insufficient("capex_missing", "不可判定：CapEx 缺失（FinMind 未提供資本支出科目或部分年份無列；非 0）", ocf_5y=round(ocf_5y))
+        if _cx_sign_bad:
+            return _insufficient("capex_sign_unproven", "不可判定：CapEx 符號與欄位方向（流出）不一致（處分收入混入／反向；不盲取絕對值）", ocf_5y=round(ocf_5y))
+        if _div_sign_bad:
+            return _insufficient("dividend_sign_unproven", "不可判定：現金股利符號與欄位方向（流出）不一致（不盲取絕對值）", ocf_5y=round(ocf_5y))
 
-        # 存貨：資產負債表餘額逐年差（Q31 (ii)）；BS 有列但無存貨科目＝0；缺年末餘額／符號未證／BS 取不到＝不可判定
-        if _inv_part:
-            return {**_empty, "status": "insufficient_data", "reason": "inventory_partial_missing",
-                    "label": "不可判定：存貨資產負債表年末餘額不全／符號未證／取不到（Q31：不以 0 頂替）",
-                    "components_state": _comp_state,
-                    "ocf_5y": round(ocf_5y), "years": len(years_avail)}
+        # 存貨（Q31 (ii)）：6 個年末表皆取得且皆無存貨科目＝0；缺年末表／缺年末餘額／來源混用／符號未證＝不可判定（不以 0 頂替）
+        if _st_inv in ('year_missing', 'source_mixed', 'sign_unproven'):
+            _code = {"year_missing": "inventory_year_missing", "source_mixed": "inventory_source_mixed",
+                     "sign_unproven": "inventory_sign_unproven"}[_st_inv]
+            return _insufficient(_code, "不可判定：存貨資產負債表年末餘額不全／來源混用／符號未證（Q31：不以 0 頂替）", ocf_5y=round(ocf_5y))
 
         if denom_5y == 0:
-            return {**_empty, "status": "insufficient_data", "reason": "denominator_zero",
-                    "label": "分母為零（CapEx+存貨+股利均缺失）",
-                    "components_state": _comp_state,
-                    "ocf_5y": round(ocf_5y), "years": len(years_avail)}
+            return _insufficient("denominator_zero", "分母為零（CapEx+存貨+股利均缺失）", ocf_5y=round(ocf_5y))
 
         ratio = round(ocf_5y / denom_5y * 100, 1)
         # S-PROV-1 phase 17 v18.263 — provenance(schema-additive,僅 ok status)
