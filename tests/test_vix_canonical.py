@@ -73,6 +73,39 @@ def test_weekend_now_keeps_friday_bar():
     assert o.status == vc.STATUS_OK and o.value == 20.5
 
 
+def test_future_dated_bar_fail_closed():
+    o = canonicalize_vix([(D1, 18.0), (date(2026, 12, 11), 22.0)], T_NEXT)
+    assert o.value is None and o.status == vc.STATUS_INVALID_FUTURE
+    assert canonicalize_vix([(date(2026, 12, 10), 22.0)], T_NEXT).status != vc.STATUS_INVALID_FUTURE
+
+
+def test_future_uses_et_date_not_utc():
+    # UTC 12/10 03:00 = ET 12/9 22:00；12/10 棒對美東仍是未來
+    now = datetime(2026, 12, 10, 3, 0, tzinfo=timezone.utc)
+    assert canonicalize_vix([(date(2026, 12, 10), 20.0)], now).status == vc.STATUS_INVALID_FUTURE
+    assert canonicalize_vix([(D2, 20.0)], now).status == vc.STATUS_OK
+
+
+def test_duplicate_same_value_deduped_and_order_independent():
+    a = canonicalize_vix([(D1, 18.0), (D1, 18.0)], T_NEXT)
+    assert (a.value, a.status) == (18.0, vc.STATUS_OK)
+
+
+def test_duplicate_conflict_invalid_both_orders():
+    for bars in ([(D1, 18.0), (D1, 19.0)], [(D1, 19.0), (D1, 18.0)]):
+        o = canonicalize_vix(bars, T_NEXT)
+        assert o.value is None and o.status == vc.STATUS_INVALID_DUPLICATE
+
+
+def test_duplicate_on_older_day_ignored():
+    assert canonicalize_vix([(D1, 1.0), (D1, 2.0), (D2, 25.0)], T_AT).value == 25.0
+
+
+def test_display_1dp_float_repr_matches_round():
+    o = canonicalize_vix([(D1, 18.25)], T_NEXT)
+    assert display_1dp(o) == "18.2" == f"{round(18.25, 1):.1f}"
+
+
 def test_unordered_input_sorted():
     assert canonicalize_vix([(D2, 25.0), (D1, 18.0)], T_AT).value == 25.0
 
@@ -119,6 +152,8 @@ def _run_mutated(old, new):
     ("et < cutoff", "et <= cutoff", "at_boundary"),
     ("INPROGRESS_BUFFER_MIN = 30", "INPROGRESS_BUFFER_MIN = 0", "before"),
     ("upper=VIX_FETCH_MAX", "upper=None", "upper"),
+    ("seq[-1][0] > _et_now(now_utc).date()", "False", "future"),
+    ("not (v == same[0])", "False", "dup"),
 ])
 def test_mutations_detected(old, new, probe):
     ns = _run_mutated(old, new)
@@ -128,6 +163,10 @@ def test_mutations_detected(old, new, probe):
         assert f([(D1, 18.0), (D2, 25.0)], exact).status != vc.STATUS_OK
     elif probe == "before":
         assert f([(D1, 18.0), (D2, 25.0)], T_BEFORE).status == vc.STATUS_OK
+    elif probe == "future":
+        assert f([(date(2026, 12, 11), 22.0)], T_NEXT).status == vc.STATUS_OK
+    elif probe == "dup":
+        assert f([(D1, 18.0), (D1, 19.0)], T_NEXT).status == vc.STATUS_OK
     else:
         assert f([(D1, 100.01)], T_NEXT).status == vc.STATUS_OK
 

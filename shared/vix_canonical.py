@@ -10,7 +10,9 @@ Phase 1+ 才由各路徑逐一委派；本批**不接任何 consumer**。
      狀態 INPROGRESS_DROPPED；無前一棒 → MISSING。
   3. 取用棒的值：非實數／NaN／±inf → INVALID_NONFINITE；≤0 或 > VIX_FETCH_MAX(100) → INVALID_RANGE
      （皆 value=None；不回退到更舊的有效棒——壞值不被舊值掩蓋）。
-  4. 內部全精度，不四捨五入；僅 `display_1dp()` 供顯示層使用。
+  4. PIT：棒日期 > 現在美東日 → INVALID_FUTURE（fail closed，value=None，不回退舊棒、不當最新值）。
+  5. 同日重複棒：值相同 → 去重；值不同 → INVALID_DUPLICATE（value=None，不依輸入順序猜）。
+  6. 內部全精度，不四捨五入；僅 `display_1dp()` 供顯示層使用。
 
 ⚠ 候選、待發布實證：INPROGRESS_BUFFER_MIN=30 與 16:15 ET 收盤棒定稿時點為候選常數，
    尚未取得上游發布時點實證；不主張任何 Yahoo 資料權利。不內建美股休市日曆（不捏造）。
@@ -31,6 +33,8 @@ STATUS_MISSING = "MISSING"
 STATUS_INVALID_RANGE = "INVALID_RANGE"
 STATUS_INVALID_NONFINITE = "INVALID_NONFINITE"
 STATUS_INPROGRESS_DROPPED = "INPROGRESS_DROPPED"
+STATUS_INVALID_FUTURE = "INVALID_FUTURE"        # 棒日期 > 現在美東日（前視風險，40·§4.5）
+STATUS_INVALID_DUPLICATE = "INVALID_DUPLICATE"  # 同日多筆且值不同（不採用、不猜）
 
 #: 美東收盤棒（CBOE VIX 16:15 ET 結算）。候選、待發布實證。
 CLOSE_ET = time(16, 15)
@@ -88,17 +92,24 @@ def canonicalize_vix(
     source: Optional[str] = None,
     fetched_at: Optional[datetime] = None,
 ) -> VixObservation:
-    """bars＝(交易日 date, 收盤值) 序列（任意順序，依日期排序後取末棒）。"""
+    """bars＝(交易日 date, 收盤值) 序列（任意順序，依日期排序後取末日；規則見模組 docstring）。"""
     seq = sorted(((d, v) for d, v in bars), key=lambda t: t[0])
     if not seq:
         return VixObservation(None, None, STATUS_MISSING, source, fetched_at)
+    if seq[-1][0] > _et_now(now_utc).date():
+        return VixObservation(None, seq[-1][0], STATUS_INVALID_FUTURE, source, fetched_at)
     dropped = False
     if _is_inprogress(seq[-1][0], now_utc):
-        seq = seq[:-1]
         dropped = True
+        last_d = seq[-1][0]
+        seq = [t for t in seq if t[0] != last_d]
         if not seq:
             return VixObservation(None, None, STATUS_MISSING, source, fetched_at)
-    d, raw = seq[-1]
+    d = seq[-1][0]
+    same = [v for dd, v in seq if dd == d]
+    if any(not (v == same[0]) for v in same[1:]):
+        return VixObservation(None, d, STATUS_INVALID_DUPLICATE, source, fetched_at)
+    raw = same[0]
     val, bad = _classify(raw)
     if bad is not None:
         return VixObservation(None, d, bad, source, fetched_at)
