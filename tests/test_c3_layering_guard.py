@@ -563,7 +563,6 @@ for _f, _m in (
     # C2(v19.197):多檔批次補抓股本(龍頭 gate 分母);同 tab_stock 既有 share_capital_fetcher
     # pass-through 範式(L1 內已 @st.cache_data TTL_1DAY 集中緩存,加 L3 wrapper 純 pass-through)。
     ("src/ui/tabs/stock_grp_sections/section_batch_fetcher.py", "src.data.stock.share_capital_fetcher"),
-    ("src/ui/tabs/stock_grp_sections/section_portfolio_summary.py", "src.data.news"),
     ("src/ui/tabs/stock_grp_sections/section_portfolio_summary.py", "src.data.stock.app_stock_fetchers"),
     # C4(v19.197):多檔 P/B 改走 L1 SSOT get_pb_ratio(TWSE 官方→FinMind),與單檔頁同源
     # (§2.1);同 section_357_valuation 既有 yield_pe_fetcher pass-through 範式。
