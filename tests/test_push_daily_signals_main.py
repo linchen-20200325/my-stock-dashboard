@@ -22,7 +22,7 @@ from __future__ import annotations
 import pandas as pd
 import pytest
 
-import src.data.core as CORE
+import src.data.core.data_loader as CORE   # 持有者子模組（勿 patch PEP 562 barrel）
 import src.data.notify.dispatch as D
 import src.data.stock.picker_fetcher as PF
 import src.services.ai_fetcher as AIF
@@ -79,7 +79,7 @@ def _run(mod, argv=(), *, env=None, cands=_FAKE_CANDS, note="", rank_raises=None
             return (cands.copy() if cands is not None else None), note
         mp.setattr(FSS, "get_ranked_picks", _rank)
         mp.setattr(FSS, "get_cross_quarter_trends", lambda: None)
-        mp.setattr(CORE, "StockDataLoader", _FakeLoader, raising=False)
+        mp.setattr(CORE, "StockDataLoader", _FakeLoader)
 
         def _hist(code):
             calls["price"].append(code)

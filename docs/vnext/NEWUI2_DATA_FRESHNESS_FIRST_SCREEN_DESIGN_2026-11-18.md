@@ -1,5 +1,7 @@
 # 🗂 資料新鮮度總覽「首屏」設計與實作紀錄（方案 C，已核准施工）— 2026-11-18
 
+> 四軸措辭以 R7 §3 為準（`docs/vnext/NEWUI2_CURRENT_TARGET_R7_2026-12-07.md`）；本檔較早之四軸／健康度用語僅為歷史對照。
+
 > **狀態**：使用者 2026-11-18 明示「核准方案 C、Q1=A、D-5 精確局部守衛例外，依 ChatGPT 定稿施工，其他安全 Gate 全部保留」
 > （[#1199 留言 6964576511](https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-6964576511)）；GPT 定稿見
 > [#1199 留言 6964559744](https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-6964559744)。

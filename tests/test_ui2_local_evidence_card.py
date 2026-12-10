@@ -29,12 +29,13 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 HTML_SRC = pathlib.Path(H.__file__)
 NEEDLE = "SECRET_NEEDLE_9X /home/u/x.csv"
 
-#: 加入證據區「之前」的 `local_lookup_result_html` 輸出（無證據 VM）的 sha256；由加入前的 html.py 在同一組合成輸入上產生。
+#: 無證據 VM 的 `local_lookup_result_html` 輸出 sha256。Q20（GPT c7579908438）移除結果卡內「🤖 研究解釋」占位後重量測：
+#: 新輸出 ＝ 舊輸出逐位元去掉 `<div class="ui2-ll__research" data-ll-field="research">…</div>`（量測時對 origin/main 舊實作逐組斷言相等），其餘位元組不變。
 BASELINE_SHA256 = {
-    (30, 1): "4774a7fd2ae3d3ac7f3dab3381940565135e0c0c9db77eb38fa4e734c965f536",
-    (30, None): "4a8714bfc3135ef6f117a60975c4791a84b5f7df195d61b5639068334afd0162",
-    (30, 20): "4a8714bfc3135ef6f117a60975c4791a84b5f7df195d61b5639068334afd0162",
-    (5, 1): "b763104775760484bbfb42f3ec351a0aea585d0b4746c959ffd8ae8072aec381",
+    (30, 1): "ba50bb02510ad2d720c44bdc9655e08886537f1228eb3b2a0934cbdbfed20d8e",
+    (30, None): "6958ed9274e61362f03507d4966ca6f5d71fc64269748d32fd9696a12f3e39e3",
+    (30, 20): "6958ed9274e61362f03507d4966ca6f5d71fc64269748d32fd9696a12f3e39e3",
+    (5, 1): "6d0e0b284e1f0cae77932f67c30e076eba21fd958580f917261d38ff81d8f373",
 }
 
 
@@ -53,7 +54,7 @@ def render(n=30, days=1, **kw) -> str:
 
 def evid_block(h: str) -> str:
     i = h.index('data-ll-block="evidence"')
-    j = h.index('<div class="ui2-ll__research"')
+    j = h.rindex("</div>")                      # Q20：研究解釋占位已移除，證據區是結果卡最後一塊（其後只剩外層 `.ui2-ll` 的結尾）
     return h[i:j]
 
 
@@ -113,18 +114,11 @@ class TestEvidenceBlockContent:
         assert "研究證據" in b and TEXT_FETCHED_AT_UNKNOWN in b and "資料日 2026-06-30" in b and "來源 本機匯入" in b
         assert "\n" not in h
 
-    def test_evidence_is_before_the_research_explanation_in_dom_order(self):
+    def test_evidence_is_after_the_fields_and_the_card_has_no_research_placeholder(self):
         h = render()
-        assert h.index('data-ll-block="evidence"') < h.index('data-ll-field="research"')
         assert h.index('data-ll-block="indicators"') < h.index('data-ll-block="evidence"')           # 欄位區之後
-        assert "尚未啟用" in h[h.index('data-ll-field="research"'):]
-        assert "尚未啟用" not in evid_block(h)                                                        # 證據區不含「研究解釋：尚未啟用」
-
-    def test_evidence_block_is_a_separate_element_not_inside_the_research_div(self):
-        h = render()
-        b_end = h.index('data-ll-field="research"')
-        assert h[:b_end].count("<div") > 0
-        assert 'data-ll-field="research"' not in evid_block(h)
+        assert "尚未啟用" not in h and "🤖" not in h and "研究解釋" not in h and 'data-ll-field="research"' not in h   # Q20：頁底單一 OneBrain 槽是唯一 🤖
+        assert h.endswith("</div></div>") and h.index('data-ll-block="evidence"') > h.index("ui2-ll__cols")
 
     def test_no_rsi_overheat_counter_evidence_or_rule_rows_are_added(self):
         h = render()

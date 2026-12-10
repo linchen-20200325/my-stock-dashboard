@@ -593,24 +593,40 @@ def fetch_vix(*, strict: bool = False) -> float | None:
 def _latest_vix_close() -> float | None:
     """`fetch_vix()` 的本體（**不吞例外**）。上游沒回任何可用收盤 → `None`。
 
-    有限但無效的末筆（≤0 含 -0.0、> `VIX_FETCH_MAX`）→ `None`（取數層當抓取失敗；客戶批 Z13 Q-r8b ②
-    在同一事實另一取數層的延伸，規則同 `macro_snapshot.fetch_vix_block`）。
-    ⛔ 非有限值（±inf）**不**在此轉 None：照舊原樣外流，交既有 Z51／Z52 判「資料異常，不下結論」
-    （資料異常 ≠ 抓不到；轉 None 會放寬已裁的 fail-closed）。正常值不 round。
+    Q6 Phase 1：判定**委派** L0 `shared.vix_canonical.canonicalize_vix`（`inprogress_policy="keep"`＝不丟盤中棒，
+    保持現行比較結果；盤中未定稿值仍被採用＝DH-INTRADAY 的 VIX 部分未解，另案）。映射：
+      · OK → 全精度 float（不 round）；MISSING（無任何棒）→ `None`；
+      · INVALID_RANGE（≤0 含 -0.0、> `VIX_FETCH_MAX`）→ `None`（＝#1614／客戶批 Z13 Q-r8b ②，規則同 `macro_snapshot.fetch_vix_block`）；
+      · INVALID_FUTURE（棒日期 > 美東今日，前視）／INVALID_DUPLICATE（同日多筆值不同）→ `None`（新增 fail-closed，單調加嚴；
+        修前這兩種「照用末值」。LINE 只走既有缺值路徑，不新增文案）；
+      · INVALID_NONFINITE（±inf）→ **原值外流**（維持：交既有 Z51／Z52 判「資料異常，不下結論」；資料異常 ≠ 抓不到，轉 None 會放寬已裁 fail-closed）；
+      · NaN 末筆：`dropna` 後回退前值（現行語意，已知殘留，另案觀察）。
+    index 非日期（無日期資訊）→ 以遞增的合成舊日期餵 canonical（不做 PIT／重複判定，只取末筆做範圍檢查；等同修前行為）。
     """
-    import math
-    from shared.vix_validity import VIX_FETCH_MAX, vix_value_or_none
+    from datetime import datetime, timezone
+    import pandas as pd
+    from shared import vix_canonical as VC
     from src.data.macro.macro_core import fetch_yf_close
     _s = fetch_yf_close("^VIX", range_="6mo")
-    if _s is not None and len(_s):
-        import pandas as pd
-        _v = pd.Series(_s).dropna()
-        if len(_v):
-            _last = float(_v.iloc[-1])
-            if math.isfinite(_last) and vix_value_or_none(_last, upper=VIX_FETCH_MAX) is None:
-                return None
-            return _last
-    return None
+    if _s is None or not len(_s):
+        return None
+    _v = pd.Series(_s).dropna()
+    if not len(_v):
+        return None
+    if isinstance(_v.index, pd.DatetimeIndex):
+        _dates = [pd.Timestamp(_i).date() for _i in _v.index]
+    else:
+        import datetime as _dt0
+        _base = _dt0.date(2000, 1, 3)
+        _dates = [_base + _dt0.timedelta(days=_n) for _n in range(len(_v))]
+    _bars = [(_d, float(_x)) for _d, _x in zip(_dates, _v.to_numpy())]
+    _obs = VC.canonicalize_vix(_bars, datetime.now(timezone.utc), source="Yahoo:^VIX",
+                               inprogress_policy="keep")
+    if _obs.status == VC.STATUS_OK:
+        return _obs.value
+    if _obs.status == VC.STATUS_INVALID_NONFINITE:
+        return sorted(_bars, key=lambda _t: _t[0])[-1][1]      # ±inf 原值外流（Z51／Z52）
+    return None                                                  # MISSING／RANGE／FUTURE／DUPLICATE
 
 
 def _price_asof_fields(as_of, src, *, ffilled_last: bool = False,

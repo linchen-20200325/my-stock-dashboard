@@ -25,6 +25,9 @@ def station_vix_revert_for(file_path, code: str) -> str:
     # 📌 A-6（有意識的接鏈，⛔ 不是漏改）：取數層例外輸出 scrub 的最新一批先換回；⛔ 不動本表還原組與基底 sha。
     from tests.test_a6_revert_chain import a6_revert_for
     code = a6_revert_for(file_path, code)
+    # 📌 Q6 Phase 1（有意識的接鏈）：F 路徑委派 canonical 最新一批，先換回；⛔ 不動本表與基底 sha。
+    from tests.test_station_vix_canonical_p1_revert_chain import vix_p1_revert_for
+    code = vix_p1_revert_for(file_path, code)
     # 📌 Q11 重複代號（有意識的接鏈，⛔ 不是漏改）：更新的一批先換回；⛔ 不動本節還原組與基底 sha。
     from tests.test_q11_revert_chain import q11_revert_for
     code = q11_revert_for(file_path, code)
@@ -48,7 +51,9 @@ def test_station_vix_revert_is_exact_base_source():
 
 
 def test_station_vix_anchors_present_once_and_never_in_base():
-    cur = (REPO / _REL).read_text(encoding="utf-8")
+    # Q6 Phase 1 接鏈：更新的一批（vix_p1）先換回，才是本節「自己那一批完成時」的檔案狀態（斷言本身不變）。
+    from tests.test_station_vix_canonical_p1_revert_chain import vix_p1_revert_for
+    cur = vix_p1_revert_for(_REL, (REPO / _REL).read_text(encoding="utf-8"))
     base = station_vix_revert_for(_REL, cur)
     for new, old in STATION_VIX_REVERT_PAIRS:
         assert cur.count(new) == 1 and base.count(new) == 0 and base.count(old) == 1

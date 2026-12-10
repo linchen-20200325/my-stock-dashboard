@@ -727,9 +727,9 @@ class TestC7n1SessionReset:
     @staticmethod
     def _quiet_force_clear(monkeypatch):
         """強制重抓的另外三層（pkl／st.cache_data／proxy）換成離線替身，只驗 session 那一層。"""
-        import src.services as SV
+        import src.services.daily_checklist as SV   # 持有者子模組（barrel 為 PEP 562 轉發，勿 patch barrel）
         from src.data.proxy import proxy_helper as PH
-        monkeypatch.setattr(SV, "_pkl_clear_all", lambda: None, raising=False)
+        monkeypatch.setattr(SV, "_pkl_clear_all", lambda: None)
         monkeypatch.setattr(PH, "_URL_CACHE", {})
         monkeypatch.setattr(PH, "reset_proxy_cache", lambda: None)
 
