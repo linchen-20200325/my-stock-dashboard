@@ -139,8 +139,8 @@ def test_read_watchlist_worksheet_missing_returns_empty(monkeypatch):
 def test_read_holdings_suffix_aware_duplicate_kept_and_log_has_no_amounts(monkeypatch, capsys):
     """Q11：2330 與 2330.TW 視為同一檔（後綴 SSOT）→ 兩列都保留；log 只列代號，不印張數／均價／sheet_id。"""
     _ss = _FakeSS({"portfolios": [
-        {"name": "a", "ticker": "2330", "lots": 1, "avg_price": 600},
-        {"name": "b", "ticker": "2330.TW", "lots": 2, "avg_price": 590},
+        {"name": "a", "ticker": "2330", "lots": 7.77, "avg_price": 600},
+        {"name": "b", "ticker": "2330.TW", "lots": 8.88, "avg_price": 590},
     ]})
     _patch(monkeypatch, {"SHEETID_SECRET": _ss})
     out = R.read_holdings("SHEETID_SECRET", {})
@@ -148,7 +148,9 @@ def test_read_holdings_suffix_aware_duplicate_kept_and_log_has_no_amounts(monkey
     assert [h["avg_price"] for h in out] == [600.0, 590.0]          # 均價快照原值
     _log = capsys.readouterr().out
     assert "同檔重複列" in _log and "2330.TW" in _log
-    assert "600" not in _log and "590" not in _log                  # 私資料不進 log
+    assert [h["lots"] for h in out] == [7.77, 8.88]                 # 張數原值保留
+    assert "600" not in _log and "590" not in _log                  # 私資料不進 log（均價）
+    assert "7.77" not in _log and "8.88" not in _log and "7" not in _log.replace("2330", "").replace("TW", "")  # 張數亦不進 log
     assert "SHEETID_SECRET" not in _log                             # §1 不印 sheet_id（GitHub Secret）
 
 
