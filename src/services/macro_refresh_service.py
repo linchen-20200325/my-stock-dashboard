@@ -801,7 +801,9 @@ def refresh_macro_now(*, mode: str = MODE_WARM,
 
     def _step(name: str, ok: bool, detail: str = "", skipped: bool = False,
               partial: bool = False) -> None:
-        _r = StepResult(name=name, ok=ok, detail=detail, skipped=skipped,
+        _r = StepResult(name=name, ok=ok,
+                        detail=scrub_secrets(detail) if isinstance(detail, str) else detail,   # A-6：單一寫入點
+                        skipped=skipped,
                         partial=partial)
         _steps.append(_r)
         _emit("step", _r)

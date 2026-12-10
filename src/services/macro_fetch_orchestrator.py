@@ -104,7 +104,7 @@ def fetch_macro_bundle(
         if on_job_done is None:
             return
         try:
-            on_job_done(_name, bool(_ok), str(_detail))
+            on_job_done(_name, bool(_ok), scrub_secrets(str(_detail)))   # A-6：單一出口洗金鑰
         except Exception as _e_cb:   # noqa: BLE001 — §1:出聲但不擋取數
             print(f'[並發] ⚠️ on_job_done({_name!r}) 回呼失敗,已略過:'
                   f'{type(_e_cb).__name__}: {scrub_secrets(str(_e_cb))}')

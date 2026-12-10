@@ -380,7 +380,7 @@ def proxy_relay(url: str, _=Depends(_auth)):
         )
     except Exception as _e_px:
         print(f'[NAS/proxy] ❌ {url[:80]} {type(_e_px).__name__}: {scrub_secrets(str(_e_px))}')
-        raise HTTPException(status_code=502, detail=f'中繼失敗: {_e_px}')
+        raise HTTPException(status_code=502, detail=f'中繼失敗: {scrub_secrets(str(_e_px))}')
 
 
 @app.get("/")
