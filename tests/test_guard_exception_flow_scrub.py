@@ -302,3 +302,192 @@ def test_m2_step_and_notify_write_points_scrub():
     orc = (ROOT / "src/services/macro_fetch_orchestrator.py").read_text(encoding="utf-8")
     assert "detail=scrub_secrets(detail) if isinstance(detail, str) else detail" in ref
     assert "on_job_done(_name, bool(_ok), scrub_secrets(str(_detail)))" in orc
+
+
+# ── 行為測：從原始碼抽出函式本體在樁環境執行（nas_server 需 fastapi，CI 無；_step／_notify 是巨型函式內的巢狀 closure）──
+_KEY = "abcdef0123456789abcdef0123456789"
+_PX_URL = f"https://api.stlouisfed.org/fred/series/observations?series_id=DGS10&api_key={_KEY}&file_type=json"
+
+
+def _extract(rel: str, name: str, *, mutate=None):
+    """回傳 (FunctionDef 原始碼, 已去除裝飾器)。`mutate`＝對原始碼做字串替換（負控用）。"""
+    src = (ROOT / rel).read_text(encoding="utf-8")
+    if mutate:
+        src = mutate(src)
+    tree = ast.parse(src)
+    for n in ast.walk(tree):
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == name:
+            n.decorator_list = []
+            return ast.unparse(n)
+    raise AssertionError(f"{rel}::{name} 不存在")
+
+
+def _run_proxy_relay(capsys, mutate=None):
+    import requests
+
+    from shared.secret_scrub import scrub_secrets
+
+    class _HTTPException(Exception):
+        def __init__(self, status_code, detail):
+            super().__init__(detail)
+            self.status_code, self.detail = status_code, detail
+
+    class _Req:
+        @staticmethod
+        def get(url, **kw):
+            raise requests.exceptions.ProxyError(f"Max retries exceeded with url: {url} (Caused by X)")
+        compat = requests.compat
+
+    ns = {"requests": _Req, "scrub_secrets": scrub_secrets, "HTTPException": _HTTPException, "Depends": lambda f: None,
+          "_auth": None, "_assert_public_url": lambda u: None, "_HDR": {}, "_RawResponse": dict}
+    exec(_extract("src/data/proxy/nas_server.py", "proxy_relay", mutate=mutate), ns)
+    try:
+        ns["proxy_relay"](_PX_URL)
+    except _HTTPException as e:
+        detail = e.detail
+    out = capsys.readouterr().out
+    return out, detail
+
+
+def test_h1_proxy_relay_logs_and_detail_never_contain_key(capsys):
+    out, detail = _run_proxy_relay(capsys)
+    assert "[NAS/proxy] ❌" in out and "中繼失敗" in detail          # 確有走到例外分支
+    assert _KEY not in out and _KEY not in detail
+    assert "api_key=abcd" not in out                                # url[:80] 截斷後的金鑰前綴也不得外露
+
+
+def test_h1_negative_controls_old_writing_leaks(capsys):
+    """還原舊寫法必 red：(a) detail 未洗 (b) 日誌 url 未洗（`url` 不先洗）。"""
+    out, detail = _run_proxy_relay(capsys, mutate=lambda s: s.replace("detail=f'中繼失敗: {scrub_secrets(str(_e_px))}'", "detail=f'中繼失敗: {_e_px}'", 1))
+    assert _KEY in detail
+    out, detail = _run_proxy_relay(capsys, mutate=lambda s: s.replace("_url_fetch, url = url, scrub_secrets(url)", "_url_fetch, url = url, url", 1))
+    assert "api_key=abcd" in out                                    # 舊寫法：截斷後仍印出金鑰前綴
+
+
+def _notify_ns(mutate=None):
+    from shared.secret_scrub import scrub_secrets
+    got: list = []
+    ns = {"scrub_secrets": scrub_secrets, "on_job_done": lambda n, ok, d: got.append((n, ok, d))}
+    exec(_extract("src/services/macro_fetch_orchestrator.py", "_notify", mutate=mutate), ns)
+    return ns["_notify"], got
+
+
+def test_m2_notify_detail_with_key_is_scrubbed():
+    fn, got = _notify_ns()
+    fn("fred", False, f"HTTPError for url: {_PX_URL}")
+    assert got and _KEY not in got[0][2] and got[0][0] == "fred" and got[0][1] is False and got[0][2].startswith("HTTPError")
+
+
+def test_m2_notify_negative_control_without_scrub_leaks():
+    fn, got = _notify_ns(mutate=lambda s: s.replace("scrub_secrets(str(_detail))", "str(_detail)", 1))
+    fn("fred", False, f"HTTPError for url: {_PX_URL}")
+    assert _KEY in got[0][2]
+
+
+def _step_ns(mutate=None):
+    from shared.secret_scrub import scrub_secrets
+    from src.services.macro_refresh_service import StepResult
+    steps, emitted = [], []
+    ns = {"scrub_secrets": scrub_secrets, "StepResult": StepResult, "_steps": steps, "_emit": lambda k, r: emitted.append((k, r))}
+    exec(_extract("src/services/macro_refresh_service.py", "_step", mutate=mutate), ns)
+    return ns["_step"], steps, emitted
+
+
+def test_m2_step_detail_with_key_is_scrubbed_in_steps_and_event():
+    fn, steps, emitted = _step_ns()
+    fn("抓取 FRED", False, f"ProxyError: {_PX_URL}")
+    assert steps and _KEY not in steps[0].detail and _KEY not in emitted[0][1].detail and steps[0].ok is False
+    fn("清快取", True, "")                                   # 空字串維持空字串（不改語意）
+    assert steps[1].detail == ""
+
+
+def test_m2_step_negative_control_without_scrub_leaks():
+    fn, steps, _ = _step_ns(mutate=lambda s: s.replace("detail=scrub_secrets(detail) if isinstance(detail, str) else detail", "detail=detail", 1))
+    fn("抓取 FRED", False, f"ProxyError: {_PX_URL}")
+    assert _KEY in steps[0].detail
+
+
+# ── URL 變數日誌守衛（print／log 參數直接含未洗的 url 變數或其切片）──────────────────────────
+_URL_NAMES = {"url", "_url", "_cur", "full_url", "req_url", "target_url", "u"}
+_PRINT_FNS = {"print", "warning", "warn", "error", "exception", "info", "debug", "critical", "log"}
+_SCRUBS = {"scrub_secrets", "scrub_prose_secrets", "scrub_query_secrets"}
+
+
+def _url_log_sites(source: str) -> list[int]:
+    tree = ast.parse(source)
+    parents = {c: n for n in ast.walk(tree) for c in ast.iter_child_nodes(n)}
+    # 函式內「先洗再用」：`…, url = …, scrub_secrets(url)` 或 `url = scrub_secrets(url)` ⇒ 該函式內 url 視為已洗
+    clean: dict[ast.AST, set[str]] = {}
+    for fn in ast.walk(tree):
+        if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        names: set[str] = set()
+        for st in ast.walk(fn):
+            if isinstance(st, ast.Assign) and any(isinstance(c, ast.Call) and getattr(c.func, "id", None) in _SCRUBS for c in ast.walk(st.value)):
+                for t in st.targets:
+                    names |= {n.id for n in ast.walk(t) if isinstance(n, ast.Name)}
+        clean[fn] = names
+    out: set[int] = set()
+    for call in ast.walk(tree):
+        if not isinstance(call, ast.Call):
+            continue
+        fname = getattr(call.func, "id", None) or getattr(call.func, "attr", None)
+        if fname not in _PRINT_FNS:
+            continue
+        anc, enclosing = parents.get(call), None
+        while anc is not None:
+            if isinstance(anc, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                enclosing = anc
+                break
+            anc = parents.get(anc)
+        for a in list(call.args) + [k.value for k in call.keywords]:
+            for n in ast.walk(a):
+                if not (isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load) and n.id in _URL_NAMES):
+                    continue
+                if enclosing is not None and n.id in clean.get(enclosing, set()):
+                    continue
+                p, wrapped = parents.get(n), False
+                while p is not None and p is not call:
+                    if isinstance(p, ast.Call) and getattr(p.func, "id", None) in _SCRUBS:
+                        wrapped = True
+                    p = parents.get(p)
+                if not wrapped:
+                    out.add(call.lineno)
+    return sorted(out)
+
+
+#: 現況殘餘基線（檔案 → 件數）：多為伺服器端固定公開 URL（無金鑰）或 yfinance 公開端點；只可下調，新增＝紅。nas_server.py 的 /proxy（呼叫端傳入 url）已修（不在基線）。
+URL_LOG_BASELINE: dict[str, int] = {
+    'src/data/core/stock_names_fetcher.py': 1,
+    'src/data/etf/etf_fetch.py': 2,
+    'src/data/macro/leading_indicators.py': 2,
+    'src/data/macro/tw_macro.py': 9,
+    'src/data/proxy/nas_server.py': 3,
+    'src/data/proxy/proxy_helper.py': 5,
+    'src/data/stock/market_close_fetcher.py': 2,
+    'src/data/stock/tw_stock_data_fetcher.py': 1,
+    'scripts/probe_tw_sources.py': 4,
+    'scripts/update_macro_history.py': 2,
+}
+
+
+def test_url_log_sites_do_not_exceed_baseline():
+    over = {}
+    for rel in _scope_files():
+        n = len(_url_log_sites((ROOT / rel).read_text(encoding="utf-8")))
+        if n > URL_LOG_BASELINE.get(rel, 0):
+            over[rel] = (n, URL_LOG_BASELINE.get(rel, 0))
+    assert not over, f"print／log 直接印未洗的 url 變數（現況, 基線）：{over}"
+
+
+def test_url_log_scanner_shapes_and_nas_negative_control():
+    bad = ["def f(url):\n    print(f'x {url[:80]}')\n", "def f(url):\n    logger.warning('x %s', url)\n"]
+    ok = ["def f(url):\n    print(f'x {scrub_secrets(url)[:80]}')\n",
+          "def f(url):\n    _a, url = url, scrub_secrets(url)\n    print(f'x {url[:80]}')\n"]
+    for s in bad:
+        assert _url_log_sites(s), s
+    for s in ok:
+        assert _url_log_sites(s) == [], s
+    src = (ROOT / "src/data/proxy/nas_server.py").read_text(encoding="utf-8")
+    mutated = src.replace("_url_fetch, url = url, scrub_secrets(url)", "_url_fetch, url = url, url", 1)
+    assert mutated != src and len(_url_log_sites(mutated)) > len(_url_log_sites(src)), "還原舊寫法（日誌印未洗 url）守衛必須紅"
