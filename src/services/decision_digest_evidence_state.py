@@ -49,7 +49,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from typing import Any, Optional
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError, available_timezones
 
 from shared.decision_digest import TW_TZ, DataStatus, MissingReason
 from shared.freshness_policy import (DAILY_MAX_LAG_TRADING_DAYS, FreshnessStatus, assess_daily)
@@ -247,9 +247,29 @@ def _is_aware_dt(v: Any) -> bool:
     return isinstance(v, datetime) and v.tzinfo is not None and v.utcoffset() is not None
 
 
+_TZ_ALIAS_DENY = frozenset({"localtime", "Factory", "posixrules"})
+
+
+def _iana_names() -> frozenset:
+    """tzdata 登錄的 IANA 時區名（快取）；列舉失敗 → 空集合（＝一律 NV，不放行）。"""
+    global _IANA_CACHE
+    if _IANA_CACHE is None:
+        try:
+            _IANA_CACHE = frozenset(available_timezones())
+        except Exception:                              # noqa: BLE001
+            _IANA_CACHE = frozenset()
+    return _IANA_CACHE
+
+
+_IANA_CACHE: Optional[frozenset] = None
+
+
 def _resolve_tz(name: Any) -> Optional[ZoneInfo]:
     """IANA 時區名 → ZoneInfo；None／非 str／未知名稱 → None（＝來源時區未證，日期語意比較一律 NV，不假設台北）。"""
     if not isinstance(name, str) or not name:
+        return None
+    # 白名單：僅接受 tzdata 公開登錄的 IANA 名；拒依主機設定解析或非真實時區者（localtime＝主機時區、Factory＝佔位、posixrules＝主機規則）
+    if name in _TZ_ALIAS_DENY or name not in _iana_names():
         return None
     try:
         return ZoneInfo(name)

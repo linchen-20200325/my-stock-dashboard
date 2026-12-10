@@ -503,3 +503,15 @@ def test_no_production_caller_import_in_repo():
         if "decision_digest_evidence_state" in p.read_text(encoding="utf-8", errors="ignore"):
             hits.append(rel)
     assert hits == []
+
+
+def test_host_dependent_tz_aliases_are_nv_not_provable():
+    """localtime／Factory／posixrules 依主機設定或為佔位 → 視同未證來源時區（NV），不得被當已證而 PIT 誤判。"""
+    for tzname in ("localtime", "Factory", "posixrules"):
+        r = chk(full(source_tz=tzname))
+        assert r.pit_status == "nv" and not r.pit_provable and "source_tz" in r.nv_fields, tzname
+
+
+def test_real_iana_tz_still_provable():
+    assert "source_tz" not in chk(full(source_tz="America/New_York")).nv_fields   # 真 IANA 名仍被認得（原判不變）
+    assert chk(full(source_tz="Asia/Taipei")).pit_status == "provable"
