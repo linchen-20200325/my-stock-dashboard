@@ -927,6 +927,7 @@ class StockDataLoader:
     def _get_monthly_revenue_body(_self, stock_id):
         """月營收優先順序：MOPS(官方) → FinMind"""
         import os as _os_rv, datetime as _dt_rv
+        import io as _io_rh
         import pandas as _pd_rv
         _tok = (_os_rv.environ.get('FINMIND_TOKEN','') or
                 _os_rv.environ.get('FM_TOKEN',''))
@@ -995,7 +996,7 @@ class StockDataLoader:
                                              headers={'User-Agent': 'Mozilla/5.0'},
                                              timeout=12)
                         if _rm2 is None: continue
-                        _dfs_m2 = _pd_mops.read_html(_rm2.text)
+                        _dfs_m2 = _pd_mops.read_html(_io_rh.StringIO(_rm2.text))   # pandas 3：字串字面 HTML 當路徑
                         _mops_rows2 = []
                         for _dm2 in _dfs_m2:
                             _dm2.columns = [str(c) for c in _dm2.columns]
@@ -1075,7 +1076,7 @@ class StockDataLoader:
                                         headers={'User-Agent': 'Mozilla/5.0'},
                                         timeout=15)
                     if _rm is None: continue
-                    _dfs_m = _pd_rv.read_html(_rm.text)
+                    _dfs_m = _pd_rv.read_html(_io_rh.StringIO(_rm.text))   # pandas 3：字串字面 HTML 當路徑
                     for _dm in _dfs_m:
                         _dm.columns = [str(c) for c in _dm.columns]
                         # 找代碼欄
