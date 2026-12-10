@@ -3,6 +3,8 @@
 **純函式**（G2 照掃：⛔ streamlit／I/O／session_state／時鐘）。輸入＝`real_canonical(page, snap)` 的**公開輸出**＋一個 `HoldingsReadView`；
 輸出＝同形狀的 canonical dict，再交給既有 VM builder（`build_skeleton_page_vm`）。
 
+Q9（GPT #1199）：🗂 資料頁另只替換 data_overview 區的「Active Sheet 連線」一欄（與 👤「連線狀態」同函式同字樣；不動其他欄位）。
+
 只替換 💼／👤 的 `current_state` 與（受本功能餵養的）`cards`；`context_rows`、`sections` **原樣保留**（CTA 在 VM 契約內恆 disabled；
 真正可按的登入／登出／重新讀取是 view 層的原生按鈕，見 `src/ui2/views/_holdings_controls.py`）。
 
@@ -33,7 +35,7 @@ from shared.ui2_contract.holdings_auth import (
     holdings_detail_text, holdings_empty_state_text, holdings_status_text,
 )
 from shared.ui2_contract.models import PageVM
-from shared.ui2_contract.pages import P4_HOLD, P4_ME
+from shared.ui2_contract.pages import P4_DATA, P4_HOLD, P4_ME
 from src.services.ui2.real_canonical import RealFeedSnapshot, get_real_page_vm, real_canonical
 from src.services.ui2.skeleton_vm import build_skeleton_page_vm
 
@@ -81,6 +83,34 @@ def _rows_value(view: HoldingsReadView) -> "str | None":
     return DRAFT_TEXT_ROW_JOIN.join(_row_text(r) for r in view.rows) if view.rows else None
 
 
+#: 🗂 資料頁「Active Sheet 連線」欄（Q9；`data_page.data_page_canonical` 的 data_overview／active_sheet）。
+_DATA_SECTION_KEY = "data_overview"
+_DATA_SHEET_FIELD_KEY = "active_sheet"
+
+
+def _apply_data_sheet(canonical: Mapping[str, Any], read: HoldingsReadView) -> Mapping[str, Any]:
+    """Q9：🗂 資料頁的「Active Sheet 連線」欄＝與 👤「連線狀態」**同一函式、同一輸入、同一字樣**（`_spec`＋`holdings_auth` 既有字樣）。
+    只換這一欄；其餘欄位／區塊原物保留；找不到該欄（canonical 形狀不符）→ 原樣回傳同一物件（⛔ 猜位置、⛔ 補欄）。
+    不新增任何字串、不讀 Sheet（`read` 是 L6 每 rerun 已算好的同一個唯讀結果）、不就地修改輸入。"""
+    sections = canonical.get("sections")
+    if not isinstance(sections, (list, tuple)):
+        return canonical
+    authorized = read.auth.state is HoldingsAuthState.AUTHORIZED
+    out_sections: list = []
+    hit = False
+    for sec in sections:
+        if isinstance(sec, Mapping) and sec.get("key") == _DATA_SECTION_KEY:
+            fields = []
+            for f in sec.get("fields", ()):
+                if isinstance(f, Mapping) and f.get("key") == _DATA_SHEET_FIELD_KEY:
+                    hit = True
+                    f = _spec(f["key"], f["label"], read, ok_value=DRAFT_TEXT_CONNECTED_READONLY if authorized else None)
+                fields.append(f)
+            sec = {**sec, "fields": fields}
+        out_sections.append(sec)
+    return {**canonical, "sections": out_sections} if hit else canonical
+
+
 def apply_holdings(canonical: Mapping[str, Any], read: "HoldingsReadView | None", *, operable: bool = False) -> Mapping[str, Any]:
     """canonical → 套用持股讀取結果後的 canonical。UNCONFIGURED／None／非 💼👤 → **原樣回傳同一個物件**。不就地修改輸入。
     `operable`＝功能實際可操作（見模組說明）；只在已設定且為 True 時才拿掉與之矛盾的「尚未開放」原因句。"""
@@ -89,8 +119,10 @@ def apply_holdings(canonical: Mapping[str, Any], read: "HoldingsReadView | None"
     if not isinstance(read, HoldingsReadView):
         raise TypeError(f"需要 HoldingsReadView，收到 {type(read)!r}")
     page = canonical.get("page")
-    if read.auth.state is HoldingsAuthState.UNCONFIGURED or page not in (P4_HOLD, P4_ME):
+    if read.auth.state is HoldingsAuthState.UNCONFIGURED or page not in (P4_HOLD, P4_ME, P4_DATA):
         return canonical
+    if page == P4_DATA:
+        return _apply_data_sheet(canonical, read)
     authorized = read.auth.state is HoldingsAuthState.AUTHORIZED
     rows_value = _rows_value(read)
     cur = canonical["current_state"]
@@ -121,7 +153,7 @@ def get_holdings_page_vm(page_id: str, snap: RealFeedSnapshot, read: "HoldingsRe
                          top_n: "int | None" = None, mode: "str | None" = None, operable: bool = False) -> PageVM:
     """殼的 VM 入口：沒有持股功能（None／UNCONFIGURED）或非 💼👤 → 與 `get_real_page_vm` 完全相同。`operable` 見 `apply_holdings`。"""
     if (read is None or not isinstance(read, HoldingsReadView) or read.auth.state is HoldingsAuthState.UNCONFIGURED
-            or page_id not in (P4_HOLD, P4_ME)):
+            or page_id not in (P4_HOLD, P4_ME, P4_DATA)):
         if read is not None and not isinstance(read, HoldingsReadView):
             raise TypeError(f"需要 HoldingsReadView，收到 {type(read)!r}")
         return get_real_page_vm(page_id, snap, top_n=top_n, mode=mode)
