@@ -16,14 +16,19 @@ import streamlit as st
 from shared.ui2_contract import diag as D
 from shared.ui2_contract.models import PageVM
 from shared.ui2_contract.tones import ChipTone
-from src.services.ui2.data_page import SETTINGS_DISPLAY_TEXT, SETTINGS_LABEL_DISPLAY, SETTINGS_SECTION_KEY
+from src.services.ui2.data_items_filter import FILTER_KEYS, FILTER_LABELS, select_fields
+from src.services.ui2.data_page import (
+    ITEMS_SECTION_KEY, SETTINGS_DISPLAY_TEXT, SETTINGS_LABEL_DISPLAY, SETTINGS_SECTION_KEY,
+)
 from src.ui2.components.html import chip_html, first_screen_html
-from src.ui2.views._page import _md, render_cards, render_sections, render_title
+from src.ui2.components.html import field_row_html
+from src.ui2.views._page import _label_repeats_title, _md, is_shown_fold, render_cards, render_sections, render_title
 
 #: R7-U1：🗂 外觀偏好改畫靜態說明句（VM 欄位仍 NOT_PROVIDED；說明句來自 data_page 常數，⛔ 在此重寫第二份字串）。
 DATA_FIELD_NOTES = {(SETTINGS_SECTION_KEY, SETTINGS_LABEL_DISPLAY): SETTINGS_DISPLAY_TEXT}
 
 KEY_DIAG_RUN = "ui2_diag_run"          # 「檢查連線」按鈕（widget key）
+KEY_ITEMS_FILTER = "ui2_data_items_filter"   # 「各項明細」狀態多選（純 UI 狀態；選項字樣皆既有）
 KEY_DIAG_REPORT = "ui2_diag_report"    # 極小的安全枚舉報告（DiagReport；frozen dataclass of Enum）
 
 _TONE = {
@@ -106,9 +111,23 @@ def render_diag(diag_check=None) -> None:
     reasons_slot.markdown(_reasons(replace(rep, notice=notice)), unsafe_allow_html=True)
 
 
+def render_items(vm: PageVM) -> None:
+    """🗂「各項明細」：預設收合 expander＋原生多選（st.pills；預設全選；選項字樣＝既有狀態字句，⛔ 新字串）。
+    空選擇＝不篩（⛔ 以空畫面隱藏列）。⛔ 改資料／分母／順序。"""
+    sec = next((s for s in vm.context.sections if s.section_id == ITEMS_SECTION_KEY), None)
+    if sec is None or not is_shown_fold(vm.page_id, sec.section_id):
+        return
+    with st.expander(sec.title, expanded=False):
+        picked = st.pills(sec.title, list(FILTER_KEYS), selection_mode="multi", format_func=lambda k: FILTER_LABELS[k],
+                          default=list(FILTER_KEYS), key=KEY_ITEMS_FILTER, label_visibility="collapsed")
+        rows = select_fields(sec.fields, picked)
+        _md("".join(field_row_html(f, hide_label=_label_repeats_title(sec, f)) for f in rows))
+
+
 def render(vm: PageVM, diag_check=None) -> None:
     render_title(vm)
     _md(first_screen_html(vm.context.first_screen))      # 現在狀態／是否需要行動／下一步／主 CTA（disabled）
     render_diag(diag_check)                              # 🔌 連線診斷（第一屏之後、其餘內容之前）
     render_cards(vm)
-    render_sections(vm, field_notes=DATA_FIELD_NOTES)
+    render_sections(vm, field_notes=DATA_FIELD_NOTES, skip={ITEMS_SECTION_KEY})
+    render_items(vm)

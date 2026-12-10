@@ -607,7 +607,7 @@ def test_snapshot_requires_exactly_value_or_error():
 ALLOWED_UI2_WRITES = frozenset({"ui2_page", "ui2_feed", "ui2_target_mode", "ui2_dark", "ui2_nav_collapsed"})
 #: #1110 D-T2：session_state **存在的 key** 另允許資料頁「檢查連線」按鈕的 widget 狀態 `ui2_diag_run`＋點擊後的安全枚舉報告
 #: `ui2_diag_report`（本測試不點擊故後者不會出現）。**程式寫入紀錄（ALLOWED_UI2_WRITES）不放寬**。
-ALLOWED_UI2_STATE_KEYS = ALLOWED_UI2_WRITES | {"ui2_diag_run", "ui2_diag_report"}
+ALLOWED_UI2_STATE_KEYS = ALLOWED_UI2_WRITES | {"ui2_diag_run", "ui2_diag_report", "ui2_data_items_filter"}
 
 
 class _WriteLog(list):

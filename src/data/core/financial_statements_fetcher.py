@@ -214,7 +214,8 @@ def _fetch_financial_statements_compute(stock_id: str, token: str = "") -> dict:
         return 0.0
 
     def _v_opt(m, d, keys):
-        """同 `_v` 的取值規則（多別名取首個非零），但**分開「查無」與「真 0」**（DEC-026 Missing≠0）：
+        """取值規則與 `_v` 在**有限值域**相同（多別名取首個非零），但**分開「查無」與「真 0」**（DEC-026 Missing≠0）；
+        非有限值（nan／inf）時兩者不同：`_v` 回 nan（後續 round() 會炸），`_v_opt` 視為查無（None）：
         任一別名有非零值 → 該值；沒有非零但至少一個別名**有觀測到 0** → `0.0`（真 0）；
         所有別名都不在 slot（或空字串／NaN／無法轉數）→ `None`（查無，⛔ 不當 0）。
         只供 DH-FIN-HEALTH-CF S1 的五個欄位（資本支出／現金股利／固定資產／長期投資／存貨前期）使用；
