@@ -24,8 +24,6 @@ def _rel(file_path) -> str:
 
 def _a6_core_revert_for(file_path, code: str) -> str:
     """換回本批之前的寫法（非本表檔案或已換回則原樣；只套一次）。"""
-    from tests.test_c17_wiring_revert_chain import c17_wiring_revert_for   # AUD-C17 C3 接入批新頭節（先於 A-6 還原）
-    code = c17_wiring_revert_for(file_path, code)
     rel = _rel(file_path)
     pairs = A6_REVERT_PAIRS.get(rel, ())
     if not pairs:
@@ -43,7 +41,8 @@ def a6_revert_for(file_path, code: str) -> str:
     """A-6 鏈入口（所有舊鏈鏈頭共用）：先套更新的『A-6 續』節（例外文字流出點單一寫入點），再套 A-6 本體。
     📌 只新增順序，不動 A-6 本體的 pairs／基底 sha。"""
     from tests.test_a6_sink_revert_chain import a6_sink_revert_for
-    return _a6_core_revert_for(file_path, a6_sink_revert_for(file_path, code))
+    from tests.test_c17_wiring_revert_chain import c17_wiring_revert_for   # AUD-C17 C3 接入批（#1679）＝最新鏈頭：先於 sink 節與 A-6 本體
+    return _a6_core_revert_for(file_path, a6_sink_revert_for(file_path, c17_wiring_revert_for(file_path, code)))
 
 
 # ── 還原鏈前端再接一節：Q30(i) 候選（#1677）對 tw_stock_data_fetcher.py 的加法式 `reason` 欄（5 年 insufficient_data 三條回傳）──
