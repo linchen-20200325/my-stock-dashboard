@@ -84,6 +84,12 @@ def test_stock_health_全成功_輸出與修前逐字相同(monkeypatch, server)
     monkeypatch.setattr(ffs, "fetch_financial_statements", lambda sid, token="", *, failed=None: dict(_FIN))
     out = server._stock_health_impl("2330")
     out.pop("as_of")
-    assert out == {"ok": True, "stock_id": "2330", "grade": "A+", "score_pct": 90, "headline": "h", "comment": "c",
-                   "pass_items": [], "fail_items": [], "business_model_dna": "X"}
+    # MCP-CONTRACT-ASOF（加性）：新增揭露欄白名單；其餘鍵值（含評級）必須與修前逐字相同，且不得多出白名單外的鍵
+    _additive = {"fetched_at", "data_as_of", "period", "periods_behind", "expected_period",
+                 "sources", "source_fetched_at"}
+    assert set(out) - _additive == {"ok", "stock_id", "grade", "score_pct", "headline", "comment",
+                                    "pass_items", "fail_items", "business_model_dna"}
+    assert {k: v for k, v in out.items() if k not in _additive} == {
+        "ok": True, "stock_id": "2330", "grade": "A+", "score_pct": 90, "headline": "h", "comment": "c",
+        "pass_items": [], "fail_items": [], "business_model_dna": "X"}
     assert calls == ["analyze"]
