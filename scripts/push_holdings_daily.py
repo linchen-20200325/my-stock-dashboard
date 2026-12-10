@@ -36,6 +36,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from shared.private_log_mask import PrivateLogMask, run_masked  # noqa: E402 — 公開 repo 日誌不得外洩持股成員（A-6）
+
+# 本次持股／觀察清單的代碼與名稱（登錄後，stdout／stderr 的輸出一律遮罩；只在 `__main__` 入口套用，見檔尾）。
+_MASK = PrivateLogMask()
+
 _TW_TZ = _dt.timezone(_dt.timedelta(hours=8))
 
 # 兩條 sheet 通道（對齊 gsheet_portfolio 的 session channel 命名）:
@@ -199,6 +204,16 @@ def _build_risk_alert() -> "tuple[str, bool]":
         return "", False
 
 
+def _register_private_terms(hold_raw: list[dict], wl_raw: list[str]) -> None:
+    """把持股／觀察清單的代碼與名稱登錄進日誌遮罩（型別防呆：壞資料只略過，不得讓推播失敗）。"""
+    terms: list[str] = []
+    for r in hold_raw or []:
+        if isinstance(r, dict):
+            terms += [str(r.get("ticker") or ""), str(r.get("name") or "")]
+    terms += [str(t or "") for t in (wl_raw or [])]
+    _MASK.register(terms)
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="每日持股續抱/換股推播（收盤後）")
     ap.add_argument("--dry-run", action="store_true", help="只印訊息不送（本地測）")
@@ -213,6 +228,7 @@ def main(argv=None) -> int:
 
     _creds = load_sa_credentials()          # 缺 / 壞 JSON → raise → exit 1（§1）
     _hold_raw, _wl_raw = _read_inputs(_creds)   # 兩通道皆缺 sheet id → raise → exit 1
+    _register_private_terms(_hold_raw, _wl_raw)  # 日誌遮罩詞集（代碼）：讀到清單即登錄
     _entries = _build_entries(_hold_raw, _wl_raw)
     print(f"[push_holdings] 持股 {sum(1 for e in _entries if e['held'])} 檔、"
           f"觀察 {sum(1 for e in _entries if not e['held'])} 檔")
@@ -237,6 +253,8 @@ def main(argv=None) -> int:
         resolve_holding_names,
     )
     resolve_holding_names(_entries)             # best-effort 補中文名（抓不到留空,§1）
+    _MASK.register(str(e.get("name") or "") for e in _entries)   # 名稱查回後登錄
+    _MASK.release()                             # 詞集完整 → 之後逐行寫透（長耗時逐檔段 SIGKILL 時日誌仍可見）
     _rows, _vix = get_station_rows(_entries)    # 逐檔抓價/財報/KD（單檔失敗標資料不足,不炸）
     _macro = get_station_macro()                # 總經位階（讀不到 → unknown,不瞎給攻守）
     _held = [e["ticker"] for e in _entries if e.get("held")]
@@ -264,4 +282,4 @@ def main(argv=None) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(run_masked(main, _MASK))    # 全程遮罩（含未捕捉例外的 traceback；退出碼不變）
