@@ -246,12 +246,18 @@ def test_ast_isolation_l0():
     assert not (mods & {"streamlit", "src", "app", "app_ui2", "requests", "yfinance", "pandas"}), mods
 
 
+#: Q6 分階段接線：目前**唯一**核准的 consumer＝Phase 1 的 F 路徑（dividend_station_service）。
+#: S（macro_snapshot，Phase 3）／R（risk_radar）路徑尚未委派——新增任何其他來源檔 import 本模組須先更新此清單（並經總管核可）。
+_APPROVED_SRC_CONSUMERS = ["src/services/dividend_station_service.py"]
+
+
 def test_no_consumer_yet():
+    """（守衛沿用原意：未核准的 consumer 不得出現；Phase 1 起白名單僅含 F 路徑。tests/ 下的測試／還原鏈不算 consumer。）"""
     hits = []
     for p in REPO.rglob("*.py"):
         rel = p.relative_to(REPO).as_posix()
-        if rel in ("shared/vix_canonical.py", "tests/test_vix_canonical.py") or rel.startswith((".git/", "node_modules/")):
+        if rel in ("shared/vix_canonical.py", "tests/test_vix_canonical.py") or rel.startswith((".git/", "node_modules/", "tests/")):
             continue
         if re.search(r"vix_canonical", p.read_text(encoding="utf-8", errors="ignore")):
             hits.append(rel)
-    assert hits == [], hits
+    assert sorted(hits) == _APPROVED_SRC_CONSUMERS, hits

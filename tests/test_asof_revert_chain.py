@@ -528,6 +528,9 @@ def _rel(file_path) -> str:
 def asof_only_revert(file_path, code: str) -> str:
     """只換回 XV-ASOF 本表的改動（不碰 DEC-102 那批）。無 pair 則原樣；只套一次。"""
     # 📌 NUI2-VIX-TWO-PATHS（有意識的接鏈，⛔ 不是漏改）：最新一批（F 路徑 VIX 有限壞值）先換回；⛔ 不動本表與 ASOF_BASE_SHA。
+    # 📌 Q6 Phase 1（有意識的接鏈）：F 路徑委派 canonical 最新一批，先換回；⛔ 不動本表與基底 sha。
+    from tests.test_station_vix_canonical_p1_revert_chain import vix_p1_revert_for
+    code = vix_p1_revert_for(file_path, code)
     from tests.test_station_vix_revert_chain import station_vix_revert_for
     code = station_vix_revert_for(file_path, code)
     rel = _rel(file_path)
