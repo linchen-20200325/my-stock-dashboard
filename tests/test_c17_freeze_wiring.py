@@ -39,7 +39,7 @@ def test_current_season_hit_excluded_no_backfill():
     codes = ["2330", "1599", "2317"]
     kept, note, ok = M._apply_c17_quarantine(codes, META, requested_n=3)
     assert kept == ["2330", "2317"] and ok is True              # 保序、不遞補（不補第 4 檔）
-    assert "requested_n=3 actual_n=2 excluded=1" in note and "1599@115Q2" in note
+    assert "requested_n=3 actual_n=2 excluded=1" in note and "1599@115Q2：C17_UNVERIFIED_SNAPSHOT" in note
     assert "排序母體有效性無法證明" in note                      # 母體聲明必揭露
 
 
@@ -141,3 +141,14 @@ def test_flag_declared_store_true_default_false():
     src = (REPO / "scripts" / "update_forward_test_freeze.py").read_text(encoding="utf-8")
     m = re.search(r'add_argument\("--c17-quarantine"[^)]*\)', src, re.S)
     assert m and 'action="store_true"' in m.group(0) and "default=False" in m.group(0)
+
+
+def test_public_log_shows_only_generic_reason_code_never_internal_details():
+    """G1 SHOULD-1：公開 Actions log 不得含內部函式名／PR 編號／取數版本／機制描述（manifest 細節留在 manifest）。"""
+    import json
+    m = json.loads((REPO / "shared" / "c17_quarantine_manifest.json").read_text(encoding="utf-8"))
+    _kept, note, _ok = M._apply_c17_quarantine(["1599", "1776", "2401", "8050"], META, requested_n=4)
+    for e in m["entries"]:
+        assert e["reason"] not in note and e["data_version"] not in note
+    for bad in ("_find_col", "#1591", "MOPS", "t163sb04", "子字串", "誤配", "fetched", "REFETCH"):
+        assert bad not in note, bad

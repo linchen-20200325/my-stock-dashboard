@@ -59,6 +59,9 @@ def _build_pe_name_maps() -> tuple[dict, dict]:
         return {}, {}
 
 
+C17_PUBLIC_REASON_CODE = "C17_UNVERIFIED_SNAPSHOT"   # 公開 log 用通用原因碼（不含內部函式名／PR 編號／取數版本）
+
+
 def _c17_candidates(codes: list[str], meta: dict) -> list[dict]:
     """AUD-C17 C3 接入：把凍結候選碼配上「排序所依賴的季別集合」（本期＋去年同季，自快照 meta）。
 
@@ -85,10 +88,14 @@ def _apply_c17_quarantine(codes: list[str], meta: dict, *, requested_n: int, man
     只擋 (股號, 季別) 命中者；**不遞補**（實際樣本可少於 requested_n）；ok=False＝無樣本（不得造成功）。
     manifest 缺欄／格式錯或候選形狀不合 → 例外（ManifestError／ValueError）上拋，呼叫端 fail-closed。
     """
-    from shared.c17_quarantine import apply_quarantine, load_manifest
+    from shared.c17_quarantine import POPULATION_CAVEAT, apply_quarantine, load_manifest
     _m = load_manifest() if manifest is None else manifest
     _res = apply_quarantine(_c17_candidates(codes, meta), _m, requested_n=requested_n)
-    return [c["stock_id"] for c in _res.kept], _res.note, _res.ok
+    # 公開 Actions log：只印通用原因碼（細節留 manifest；G1 SHOULD-1：不外露內部函式名／PR 編號／取數版本）
+    _note = (f"requested_n={_res.requested_n} actual_n={_res.actual_n} excluded={len(_res.excluded)}"
+             + "".join(f"；{x.stock_id}@{x.season}：{C17_PUBLIC_REASON_CODE}" for x in _res.excluded)
+             + f"｜{POPULATION_CAVEAT}" + ("｜無樣本（不構成成功）" if _res.actual_n == 0 else ""))
+    return [c["stock_id"] for c in _res.kept], _note, _res.ok
 
 
 def main(argv=None) -> int:
@@ -143,7 +150,7 @@ def main(argv=None) -> int:
         # 旗標預設關（正式產出不變）。啟用＝fail-closed：任何無法證明隔離已正確套用之情形 → 不凍結（exit 1，log 原因）。
         try:
             from src.data.stock.fundamentals_snapshot_loader import load_fundamentals_snapshot
-            _meta = load_fundamentals_snapshot()[2]
+            _meta = load_fundamentals_snapshot()[2]   # st.cache_data（TTL 1 日）：與 get_ranked_picks 內部同一份快取，第二次為 cache hit、無額外 IO
             _codes, _qnote, _qok = _apply_c17_quarantine(_codes, _meta, requested_n=int(args.top_n))
         except Exception as _e:  # noqa: BLE001 — manifest／meta／候選形狀任一失敗：寧可不凍結，不得放行未隔離候選
             print(f"[ft_freeze] ❌ C17 隔離無法套用，本次不凍結：{type(_e).__name__}: {scrub_secrets(str(_e))}")
