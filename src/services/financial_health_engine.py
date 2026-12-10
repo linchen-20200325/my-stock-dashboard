@@ -1115,6 +1115,18 @@ def no_ai_overall_verdict(fin_data: dict, fh_result: dict) -> dict:
         ("雙高危機",   "Fail" if "Triggered" in str(adv.get("Double_High_Warning", ""))
                       else "Pass" if "Clear" in str(adv.get("Double_High_Warning", "")) else "N/A"),
     ]
+    # ── R-2 揭露（additive）：必要模組＝上方 `checks` 內出現的 5 個模組（operating 不在內）。
+    #    evaluated_n＝無 `Data_Gap` 且至少一項有評到的必要模組數；required_n 恆為 5。純揭露，不參與評級演算法。
+    _CHECK_MODULE = {"氣長": surv, "收現速度": surv, "100-100-10": surv,
+                     "毛利率": prof, "本業獲利": prof, "ROE品質": prof,
+                     "負債比率": fstr, "以長支長": fstr, "流動比率": solv,
+                     "盈餘含金量": adv, "雙高危機": adv}
+    _req_mods = (surv, prof, fstr, solv, adv)
+    _evaluated_n = sum(
+        1 for _m in _req_mods
+        if not _m.get("Data_Gap") and any(
+            _s != "N/A" for _n, _s in checks if _CHECK_MODULE[_n] is _m))
+    _required_n = len(_req_mods)
     valid      = [(n, s) for n, s in checks if s != "N/A"]
     total_pts  = sum(_pts(s) for _, s in valid)
     max_pts    = len(valid) * 2
@@ -1145,11 +1157,18 @@ def no_ai_overall_verdict(fin_data: dict, fh_result: dict) -> dict:
     #    ⛔ 旗標一律讀 `fh_result`（模組自己掛的），**不從 `fin_data` 現算** ——
     #    `tab_stock.py` 有一處傳 `session_state.get('t2_fin_data', {})`，
     #    現算會把「呼叫端沒帶 fin_data」誤判成「公司沒有資產負債表」。
+    #    ⚠️ **2026-12 P1-FH-S2 R-2（GPT #1199 c7574516879 Q2）**：同一個 gate 再涵蓋其餘兩個**早已自帶 `Data_Gap`
+    #    旗標、卻從沒被這裡讀取**的必要模組——存活能力（現金流量表沒回來：OCF 讀到 0／欄位不存在）與償債能力
+    #    （流動負債／流動資產缺漏）。少了它們：OCF=0 → 100-100-10 與盈餘含金量變 N/A、原本的 Fail 項被吃掉 →
+    #    評級只會變好（合成實測 B+→A+）。「缺項不得抬升評級」；缺任一必要模組 → 整體 N/A。
+    #    ⛔ 只讀既有旗標、不新增判斷、不動任何門檻／權重；後兩列 fallback 為機器值（旗標必帶 why，實務不會走到）。
     _stmt_gaps = [
         (_name, str(_slot.get("Data_Gap", {}).get("why") or _fallback))
         for _name, _slot, _fallback in (
             ("損益表", prof, "損益表缺漏"),
             ("資產負債表", fstr, "資產負債表缺漏"),
+            ("現金流量表", surv, str(surv.get("Data_Gap", {}).get("missing", ""))),
+            ("償債能力", solv, str(solv.get("Data_Gap", {}).get("missing", ""))),
         ) if _slot.get("Data_Gap")
     ]
     if _stmt_gaps:
@@ -1171,6 +1190,7 @@ def no_ai_overall_verdict(fin_data: dict, fh_result: dict) -> dict:
             "score_pct": None,
             "pass_count": len(pass_items), "fail_count": len(fail_items),
             "pass_items": pass_items, "fail_items": fail_items, "dna": dna,
+            "evaluated_n": _evaluated_n, "required_n": _required_n,
         }
 
     if not valid:
@@ -1189,6 +1209,7 @@ def no_ai_overall_verdict(fin_data: dict, fh_result: dict) -> dict:
             "score_pct": None,
             "pass_count": 0, "fail_count": 0,
             "pass_items": [], "fail_items": [], "dna": dna,
+            "evaluated_n": _evaluated_n, "required_n": _required_n,
         }
 
     if is_dying or len(fail_items) >= 4:
@@ -1241,6 +1262,7 @@ def no_ai_overall_verdict(fin_data: dict, fh_result: dict) -> dict:
         "score_pct": score_pct,
         "pass_count": len(pass_items), "fail_count": len(fail_items),
         "pass_items": pass_items, "fail_items": fail_items, "dna": dna,
+        "evaluated_n": _evaluated_n, "required_n": _required_n,
     }
 
 
