@@ -37,7 +37,7 @@ no_ai_overall_verdict(fin_data, fh_result)   :1075   11 項 checks → valid(≠
 `dividend_station_service.py:704` 把 `grade="N/A"` 原樣傳入 `assess_stock`；而 `shared/dividend_station_thresholds.py:81` `STOCK_HEALTH_GRADES=("A+","A","B+","B","C","F")` 不含 "N/A"，`dividend_station.py:868-881` 於是把**既有 P0 Data_Gap 產生的 N/A** 判成 `miss_reason=contract_drift`，文案「財報評等「N/A」不在已知分級內（上游契約漂移,請回報）」（合成實測：mj_grade="N/A" → swap_action 即此句；mj_grade=None → no_input「財報資料不足」）。⚠ 判燈同為 ⚪、**不會**變 🔴換出，但病因標錯（程式 bug 訊號 vs 資料不足）。R-2 讓 N/A 更常出現，須先修：以 `grade=="N/A"` → 視同 None（no_input），**零新字串**（沿用既有「財報資料不足」句）。→ 併入 S2-b 為第一個 commit，紅綠成對。
 
 ## 3. R-2 必要模組清單（出處＝程式內既有規格，不自定權重）
-出處：`no_ai_overall_verdict` 的 `checks`（:1090-1104，11 項）與其註解（:1138-1160，P0／P0-B：「**gate 必須設在整張表在不在**」）。現況：損益表缺／資產負債表缺 → 整體 N/A（已守衛，我合成實測：總資產=0→N/A、營收=0→N/A、OCF=0→**不 N/A**）。
+出處：`no_ai_overall_verdict` 的 `checks`（:1103-1115，11 項）與其註解（:1135-1160，P0／P0-B：「**gate 必須設在整張表在不在**」）。現況：損益表缺／資產負債表缺 → 整體 N/A（已守衛，我合成實測：總資產=0→N/A、營收=0→N/A、OCF=0→**不 N/A**）。
 **缺口＝第三張表（現金流量表）沒有同型 gate**：OCF=0 → 100-100-10 三項與盈餘含金量變 N/A → 僅少評，grade 由 B+→**A+**（合成實測：BASE 合成公司，原 B+ 的 1 個 Fail 項被吃掉）。
 決定級模組（出現在 checks 者）：survival（氣長／收現／100-100-10）、profitability（毛利／本業／ROE）、financial_structure（負債／以長支長）、solvency（流動比率）、advanced_diagnostic（盈餘含金量／雙高）；operating **不在 checks，非決定級**。
 選項（**請 AI2 裁**）：
@@ -45,9 +45,9 @@ no_ai_overall_verdict(fin_data, fh_result)   :1075   11 項 checks → valid(≠
 - R2-c：單點 N/A 也不得抬級——以「全部缺項視為 Fail 的下界級」與「現算級」比較，區間跨級→N/A。無權重但會使金融業等**規格內 N/A** 多數轉 N/A（須先排除規格內 N/A）；影響面大、需量測（NV：需 FinMind 線上抽樣，未授權）。
 - R2-a（逐模組全 N/A 才 N/A）：**不建議**——抓不到 OCF=0 例子（survival 內 Cash_Ratio／DSO 仍有值）。
 
-## 4. R-1（S2-a）實作點
+## 4. R-1（S2-a）實作點（`eq` 讀取 :872，判斷 :894）
 - L1 `financial_statements_fetcher.py:373`（及 `_pp_equity :608`）`equity=_v(…)` 查無回 0 → 改 `_v_opt`（S1 同手法）；輸出 `股東權益(千)`＝None|0|值；`:380/385/525/610` 既有 `assets−liab` 回推（合法推算）保留且只在 equity **缺**時觸發。
-- L3 `financial_structure`（:871-904）：`eq` 用 `_read` 三態；缺→先試「總資產−總負債」（兩者皆非缺）→ 仍缺 → `lt_st="N/A"`、`lt_val="N/A (股東權益缺漏)"`（新字串須過 Copy 檢視；沿用 `NA_FIELD_ABSENT` 若字義吻合，**零新字串優先**）；真 0 → 原公式不變。
+- L3 `financial_structure`（:865-904）：`eq` 用 `_read` 三態；缺→先試「總資產−總負債」（兩者皆非缺）→ 仍缺 → `lt_st="N/A"`、`lt_val="N/A (股東權益缺漏)"`（新字串須過 Copy 檢視；沿用 `NA_FIELD_ABSENT` 若字義吻合，**零新字串優先**）；真 0 → 原公式不變。
 - 合成基準（已實測）：eq=0 且非流動負債 1.2M、固定資產 1.5M → lt_ratio=80% Fail → grade B+→C（假 Fail）。
 - 影響：只會把「缺→假 Fail」改為 N/A；**會讓部分 C→較高級（放寬方向）**，故先出前後表並由 AI2／O1 驗，非 A-6。
 
