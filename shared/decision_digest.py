@@ -160,6 +160,8 @@ MISS_CODE_TO_REASON: dict = {
     #   Digest 家族（Stage F Gate 未開、零 production caller）的 MissingReason／terms／grounding 為鎖死集合，本批不擴充；
     #   「rf 非即時」的完整語意由 station 層承載（`MISS_RF_NOT_LIVE`／`_health_miss`／digest `rf_not_live`）。
     "rf_not_live": MissingReason.FETCH_FAILED,
+    # Q27：rf 未證適用（幣別／期間／年化口徑缺證）→ 既有 NOT_APPLICABLE（只加對照，不動 enum／terms／grounding）。
+    "rf_not_applicable": MissingReason.NOT_APPLICABLE,
 }
 
 #: 定義狀態段只允許的缺值原因。

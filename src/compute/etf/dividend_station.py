@@ -278,7 +278,8 @@ def health_a(total_return_1y_pct: float | None,
                       f"{annual_yield_pct:.1f}%")
 
 
-def health_b(sharpe: float | None, *, rf_is_default: bool = False) -> Flag:
+def health_b(sharpe: float | None, *, rf_is_default: bool = False,
+             rf_unproven: str | None = None) -> Flag:
     """B 夏普：Sharpe < 0 → 🔴 承擔風險無超額報酬（ETF 亦套用,v19.166）。
 
     ⚠️ `sharpe=None` **不是**「沒抓到」（2026-08-25 稽核更正）：production 的唯一來源是
@@ -299,6 +300,10 @@ def health_b(sharpe: float | None, *, rf_is_default: bool = False) -> Flag:
     （⚠️ 刻意不設 invalid：不是資料壞掉，且 invalid 會經 `invalid_keys` 排除整列，吞掉 A／C／D 的真紅燈）。
     先判「資料異常」與「算不出夏普」（那兩條病因更具體、與 rf 無關）；其後才看 rf 即時性。
     `rf_is_default` 由呼叫端依**來源旗標**傳入，⛔ 不得以「rf 值 == 5.33」推斷。預設 False＝舊行為逐字不變。
+
+    Q27（GPT c7585434902 (ii)）：`rf_unproven`＝`shared.rf_provenance.rf_unproven_reason` 的理由碼（非 None＝
+    rf 未證適用於該標的：幣別不符／缺期間／缺年化口徑／過期…）→ 同樣 ⚪ 暫不評等，`miss_reason=SS.MISS_RF_NOT_APPLICABLE`
+    （⛔ 不判 🔴／🟢、`invalid=False`；理由同上）。`rf_is_default`（非即時）優先於 `rf_unproven`。
     """
     if SS.is_invalid_number(sharpe):
         return Flag("⚪", SS.invalid_data_text("夏普"), invalid=True)
@@ -307,6 +312,8 @@ def health_b(sharpe: float | None, *, rf_is_default: bool = False) -> Flag:
                     miss_reason=SS.MISS_NOT_ENOUGH)
     if rf_is_default:
         return Flag("⚪", SS.RF_NOT_LIVE_B_TEXT, miss_reason=SS.MISS_RF_NOT_LIVE)
+    if rf_unproven:
+        return Flag("⚪", SS.RF_NOT_APPLICABLE_B_TEXT, miss_reason=SS.MISS_RF_NOT_APPLICABLE)
     if sharpe < T.SHARPE_NEG_THRESHOLD:
         return Flag("🔴", f"Sharpe {sharpe:.2f} < 0：承擔風險卻無超額報酬")
     return Flag("🟢", f"Sharpe {sharpe:.2f} ≥ 0")
@@ -690,7 +697,8 @@ def assess_holding(*, ticker: str, name: str, asset_class: str,
                    cum_return_3y_pct: float | None,
                    peer_ranks: dict[int, float] | None,
                    asset_kind: str = T.KIND_ETF,
-                   rf_is_default: bool = False) -> HoldingAssessment:
+                   rf_is_default: bool = False,
+                   rf_unproven: str | None = None) -> HoldingAssessment:
     """把單一標的的預算指標 → 健檢 + 235燈 + 3-3-3 一列。純函式。
 
     `rf_is_default`（Q25）：夏普的無風險利率非即時值 → 健檢 B ⚪ 暫不評等（見 `health_b`）。預設 False。
@@ -709,7 +717,7 @@ def assess_holding(*, ticker: str, name: str, asset_class: str,
     _is_etf = asset_kind == T.KIND_ETF
 
     fa = health_a(total_return_1y_pct, annual_yield_pct)
-    fb = health_b(sharpe, rf_is_default=rf_is_default)
+    fb = health_b(sharpe, rf_is_default=rf_is_default, rf_unproven=rf_unproven)
     fc = health_c(weekly_close)
     fd = health_d(premium_pct) if _is_etf else Flag("⚪", "個股不適用（無折溢價/iNAV）", miss_reason=SS.MISS_NOT_APPLICABLE)
     # 批 Z51：235 燈實際用到的週收 ＝ 算得出來的最長一個窗（月線 4／季線 13／布林 20／年線 52；
@@ -760,6 +768,18 @@ ACTION_PREMIUM = "premium"                      # 4) 高溢價不追高（健檢
 ACTION_CRUISE = "cruise"                        # 5) 巡航
 
 
+def b_unrated_by_rf(a: HoldingAssessment) -> bool:
+    """健檢 B 因無風險利率（非即時／未證適用）而未評（Q27；單一判定，行動閘／換入閘／揭露共用）。"""
+    _b = a.health_b
+    return _b.level == "⚪" and _b.miss_reason in SS.RF_UNRATED_MISS
+
+
+def add_withheld_by_rf(a: HoldingAssessment) -> bool:
+    """235 亮加碼燈、但因 B 未評（rf 缺證）而被擋下加碼／暫停加碼（Q27；供揭露；CUT／停利優先序不變）。"""
+    return (a.light.light in (T.LIGHT_1, T.LIGHT_2, T.LIGHT_3) and b_unrated_by_rf(a)
+            and a.health_a.level != "🔴" and a.light.take_profit not in ("force", "partial"))
+
+
 def action_branch(a: HoldingAssessment) -> str:
     """`suggest_action` 的優先序判定，回**分支代碼**（`ACTION_*`，純函式）。
 
@@ -775,7 +795,9 @@ def action_branch(a: HoldingAssessment) -> str:
     if a.light.take_profit == "partial":
         return ACTION_TAKE_PROFIT_PARTIAL
     # 3) 235 亮加碼燈,但趨勢轉弱 → 暫停加碼（防守優先）
-    if a.light.light in (T.LIGHT_1, T.LIGHT_2, T.LIGHT_3):
+    #    Q27：健檢 B 因 rf 非即時／未證適用而未評 → 加碼／暫停加碼都不成立（⛔ 不據未評維度給正向「加碼」，
+    #    也不假裝有「暫停」結論），往下走 4)／5)；揭露見 `add_withheld_by_rf`。
+    if a.light.light in (T.LIGHT_1, T.LIGHT_2, T.LIGHT_3) and not b_unrated_by_rf(a):
         if a.health_c.level == "🟡":
             return ACTION_PAUSE_ADD
         return ACTION_ADD

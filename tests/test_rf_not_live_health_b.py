@@ -194,7 +194,7 @@ def test_fetch_metrics_flag_exception_falls_back_to_rf0_and_default(monkeypatch)
 
 # ── 突變：守衛真的會紅 ──────────────────────────────────────────────────────
 def test_mutation_health_b_ignoring_flag_is_caught(monkeypatch):
-    def _legacy(sharpe, *, rf_is_default=False):
+    def _legacy(sharpe, *, rf_is_default=False, rf_unproven=None):
         if sharpe is not None and not math.isnan(sharpe) and sharpe < T.SHARPE_NEG_THRESHOLD:
             return ds.Flag("🔴", "x")
         return ds.Flag("🟢", "y")
@@ -254,7 +254,7 @@ def test_message_discloses_excluded_watch_candidates_even_when_switch_in_empty()
     adv = svc.build_switch_advice(rows, {"loaded": True, "regime": "bull"}, [])
     d = svc.build_station_digest(rows, vix=18)
     m = F(d, adv, as_of="2026-12-10 17:15")
-    assert "ℹ️ 觀察清單 00878：夏普健檢（B）暫不評等（無風險利率非即時），未列入建議換入" in m
+    assert "ℹ️ 觀察清單 00878：夏普健檢（B）暫不評等（無風險利率非即時或未證適用），未列入建議換入" in m
     assert "🟢 建議換入" not in m                          # 不得出現綠燈換入段
 
 

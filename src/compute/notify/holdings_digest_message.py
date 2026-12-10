@@ -249,13 +249,21 @@ def _rf_not_live_line(digest: dict) -> list[str]:
     return [f"ℹ️ {SS.RF_NOT_LIVE_NOTE_TEXT}：" + "、".join(str(_c) for _c in _codes)]
 
 
+def _add_withheld_line(digest: dict) -> list[str]:
+    """Q27：235 加碼燈亮、但因健檢 B 未評（rf 缺證）而擋下加碼 → 點名＋白話原因（空 → 略過，逐字不變）。"""
+    _codes = digest.get("add_withheld_rf") or []
+    if not _codes:
+        return []
+    return [f"ℹ️ {SS.RF_ADD_WITHHELD_TEXT}：" + "、".join(str(_c) for _c in _codes)]
+
+
 def _switch_in_rf_line(switch: "dict | None") -> list[str]:
     """Q25（O1 M1）：觀察清單標的因健檢 B 暫不評等而未列入「建議換入」→ 揭露（空 → 略過，逐字不變）。"""
     _codes = (switch or {}).get("switch_in_rf_not_live") or []
     if not _codes:
         return []
     return ["ℹ️ 觀察清單 " + "、".join(str(_c) for _c in _codes)
-            + "：夏普健檢（B）暫不評等（無風險利率非即時），未列入建議換入"]
+            + "：夏普健檢（B）暫不評等（無風險利率非即時或未證適用），未列入建議換入"]
 
 
 def _errors_line(digest: dict) -> list[str]:
@@ -334,7 +342,7 @@ def format_holdings_message(digest: dict, switch: "dict | None" = None, *,
             lines += ["　⚠️ 總經轉守：換股從嚴、優先汰弱、勿追高（此為換股池,非全數買進建議）"]
     for _seg in (_adds_lines(digest), _watch_adds_lines(digest), _take_profit_lines(digest),
                  _allocation_line(digest), _errors_line(digest), _invalid_line(digest),
-                 _insufficient_line(digest), _rf_not_live_line(digest),
+                 _insufficient_line(digest), _rf_not_live_line(digest), _add_withheld_line(digest),
                  _switch_in_rf_line(switch)):
         if _seg:
             lines += [""] + _seg
@@ -360,7 +368,7 @@ def format_holdings_message(digest: dict, switch: "dict | None" = None, *,
             ("資料不足或抓取失敗的標的未下結論",
              bool(digest.get("errors") or digest.get("insufficient") or digest.get("invalid")
                   or digest.get("contract_drift") or not HDS.total_judged(digest.get("total")))),
-            ("部分持股的夏普健檢（B）因無風險利率非即時暫不評等", bool(digest.get("rf_not_live"))),
+            ("部分持股的夏普健檢（B）因無風險利率非即時或未證適用暫不評等", bool(digest.get("rf_not_live"))),
             ("部分持股缺現價", bool(digest.get("price_missing_kept"))),
             ("部分持股為外幣／幣別未確認", bool(digest.get("fx_excluded")))) if _on]
         lines += ["", "📭 判得出的標的今日無換出／加碼／停利訊號；"

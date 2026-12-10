@@ -15,6 +15,7 @@ from typing import Callable
 from shared import asset_currency_gate as FXG
 from shared import holdings_data_short as HDS
 from shared import price_asof_label as PAL
+from shared import rf_provenance as RFP
 from shared.dated_value import coerce_plain_date as _coerce_plain_date
 from shared import dividend_station_thresholds as T
 from shared import sector_flow_thresholds as _UNITS
@@ -81,6 +82,8 @@ def row_from_assessment(a: ds.HoldingAssessment) -> dict:
         # AUD-C3（非顯示欄）：`建議動作` 走到的分支代碼（`ds.ACTION_*`，與上一欄同一份
         # 優先序）。推播 digest 的「加碼」段以此判定，不比對中文字串、不另判一次。
         "_action": ds.action_branch(a),
+        # Q27（非顯示欄）：235 加碼燈亮、但因健檢 B 因 rf 缺證未評而**擋下加碼**（揭露用；CUT／停利不受影響）。
+        "_add_withheld_rf": ds.add_withheld_by_rf(a),
         # 展開明細（UI 下鑽用；不進主表）
         "_detail": {
             "健檢A": a.health_a.msg, "健檢B": a.health_b.msg,
@@ -475,7 +478,8 @@ def build_station_rows(holdings: list[dict], *, vix: float | None,
                     ann_return_3y_pct=m.get("ann_return_3y_pct"),
                     cum_return_3y_pct=m.get("cum_return_3y_pct"),
                     peer_ranks=m.get("peer_ranks"),
-                    rf_is_default=bool(m.get("sharpe_rf_is_default", False)))
+                    rf_is_default=bool(m.get("sharpe_rf_is_default", False)),
+                    rf_unproven=m.get("sharpe_rf_unproven"))
                 _row = row_from_assessment(a)
                 # 走勢圖原料:序列本來就在手上（`weekly_closes` 這一步算完就被丟掉）,
                 # 這裡只是把它帶進 row —— **零新增外部抓取**。均線 / 布林 z 一起在
@@ -776,6 +780,32 @@ FAILED_PREMIUM = "premium"        # ETF：折溢價那一腿拋例外
 FAILED_PEER = "peer"              # ETF：同儕排名
 
 
+def _rf_unproven_reason(ticker: str, rf_live: float | None, as_of) -> str | None:
+    """Q27：夏普 rf 對這檔是否「已證適用」→ None＝適用；否則理由碼（`shared.rf_provenance`，fail-closed）。
+
+    FEDFUNDS provenance：幣別 USD、月頻、名目年化 %（`sharpe_weekly` 以 rf/100/52 使用）；觀測日取
+    `fetch_fed_funds_block` 的 `date`（取不到 → `as_of_missing`）。rf 非即時（`rf_live is None`）→ `no_provenance`。
+    標的幣別以 `asset_currency_gate.is_confirmed_twd_ticker` 判（確認 TWD → "TWD"，否則 None＝未確認）。
+    """
+    if rf_live is None:
+        return RFP.R_NO_PROVENANCE
+    import pandas as pd
+    _obs = None
+    try:
+        import os
+        from src.data.macro.macro_snapshot import fetch_fed_funds_block
+        _d = ((fetch_fed_funds_block(fred_api_key=os.environ.get("FRED_API_KEY", "")) or {})
+              .get("fed_funds") or {}).get("date")
+        _obs = pd.Timestamp(_d).date() if _d else None
+    except Exception:  # noqa: BLE001 — 取不到觀測日 → as_of_missing（fail-closed），不炸
+        _obs = None
+    _prov = RFP.RfProvenance(source="FRED/FEDFUNDS", currency="USD", as_of=_obs, frequency="monthly",
+                             annualization=RFP.SHARPE_WEEKLY_RF_ANNUALIZATION)
+    _ref = pd.Timestamp(as_of).date() if as_of is not None else None
+    return RFP.rf_unproven_reason(_prov, asset_currency="TWD" if FXG.is_confirmed_twd_ticker(ticker) else None,
+                                  ref_date=_ref)
+
+
 def fetch_metrics(ticker: str, asset_kind: str = T.KIND_ETF, *,
                   failed: dict | None = None) -> dict:
     """逐檔抓 L2 所需指標（best-effort;缺的回 None → 該項標資料不足）。
@@ -873,10 +903,14 @@ def fetch_metrics(ticker: str, asset_kind: str = T.KIND_ETF, *,
         _rf_ds = get_risk_free_rate_pct()
         # Q25：rf 是否「非即時」以**來源旗標**判（注入成功與否），⛔ 不以值==5.33 推斷。
         m["sharpe_rf_is_default"] = _rf_live is None
+        # Q27：rf 是否「已證適用於這檔」（幣別／期間／年化口徑；L0 `rf_provenance`，fail-closed）。
+        #   現況 FEDFUNDS＝USD、月頻、名目年化 %；TWD 標的 → currency_mismatch（B 未評，預期結果）。
+        m["sharpe_rf_unproven"] = _rf_unproven_reason(ticker, _rf_live, _as_of)
     except Exception as _e_rf:  # noqa: BLE001 — 取 rf 失敗 → 退 rf=0(等同修前行為),不炸
         print(f"[dividend_station] {ticker} rf 取得失敗,退 rf=0: {type(_e_rf).__name__}")
         _rf_ds = 0.0
         m["sharpe_rf_is_default"] = True       # rf=0 同樣非即時觀測
+        m["sharpe_rf_unproven"] = RFP.R_NO_PROVENANCE
     m["sharpe"] = ds.sharpe_weekly(weekly, rf_pct=_rf_ds)
 
     # 2) 年化配息率
@@ -1224,7 +1258,7 @@ def build_switch_advice(rows: list[dict], macro: dict | None,
     #   被排除者另列 `switch_in_rf_not_live` 揭露（只有非空才有這一鍵）。⚠️ 不可設 invalid／不動 Digest enum。
     #   ⚠️ 上面的篩選式（Z51 還原鏈錨點）一字未動，Q25 條件以後置過濾加上。
     _b_unrated_codes = {str(r.get("代號", "")) for r in (rows or [])
-                        if (r.get("_health_miss") or {}).get(SS.KEY_HEALTH_B) == SS.MISS_RF_NOT_LIVE}
+                        if (r.get("_health_miss") or {}).get(SS.KEY_HEALTH_B) in SS.RF_UNRATED_MISS}
     _rf_excluded = [d["代號"] for d in _watch_greens if d["代號"] in _b_unrated_codes]
     _watch_greens = [d for d in _watch_greens if d["代號"] not in _b_unrated_codes]
     if _watch_greens:
@@ -1505,9 +1539,14 @@ def build_station_digest(rows: list[dict], vix: float | None = None) -> dict:
     #   只看持有列（續抱結論針對持股）；來源是 L3 `_health_miss[健檢B]==MISS_RF_NOT_LIVE`（不重判）。
     _rf_nl = [str(r.get("代號", "")) for r in (rows or [])
               if not r.get("_detail", {}).get("error") and r.get("held")
-              and (r.get("_health_miss") or {}).get(SS.KEY_HEALTH_B) == SS.MISS_RF_NOT_LIVE]
+              and (r.get("_health_miss") or {}).get(SS.KEY_HEALTH_B) in SS.RF_UNRATED_MISS]
     if _rf_nl:
-        _out["rf_not_live"] = _rf_nl
+        _out["rf_not_live"] = _rf_nl     # 鍵名沿用（Q25）；Q27 起涵蓋「非即時」與「未證適用」兩種 B 未評原因
+    # Q27：被 B 未評擋下加碼的持有列（只有非空才有這一鍵）。
+    _add_wh = [str(r.get("代號", "")) for r in (rows or [])
+               if not r.get("_detail", {}).get("error") and r.get("held") and r.get("_add_withheld_rf")]
+    if _add_wh:
+        _out["add_withheld_rf"] = _add_wh
     # XV-H3：幣別未確認、未納入總額／比例的持有列（只有非空才有這一鍵；`allocation` 此時為 None）。
     _fx = fx_excluded_codes(rows)
     if _fx:
