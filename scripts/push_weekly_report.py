@@ -168,7 +168,7 @@ def main(argv=None) -> int:
     if not _tickers:
         print("[weekly_report] ❌ CSV 解析出 0 個台股代號 → 不送(§1 不送空訊息)")
         return 1
-    print(f"[weekly_report] 追蹤 {len(_tickers)} 檔(來源 {len(_urls)} 份):{', '.join(_tickers)}")
+    print(f"[weekly_report] 追蹤 {len(_tickers)} 檔(來源 {len(_urls)} 份)")      # 只印檔數：不列代號（公開 Actions 日誌不外洩追蹤清單成員；A-6）
 
     _as_of = _dt.datetime.now(_TW_NOW_TZ).strftime("%Y-%m-%d")
     from src.services.weekly_review_service import (

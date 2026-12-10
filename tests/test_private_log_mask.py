@@ -221,6 +221,7 @@ def test_push_weekly_report_tickers_line_is_masked(capsys, monkeypatch):
     cap = capsys.readouterr()
     assert rc == 1 and "RuntimeError" in cap.err and "追蹤 2 檔" in cap.out
     assert "9987" not in cap.out + cap.err and "8765" not in cap.out + cap.err
+    assert "追蹤 2 檔(來源 1 份)" in cap.out and "、" not in cap.out.split("追蹤 2 檔")[1].split("\n")[0]   # 只印檔數、不列代號（即使遮罩失效也不外洩）
 
 
 # ── __main__ 入口確實走 run_masked（靜態＋真行程）───────────────────────────
