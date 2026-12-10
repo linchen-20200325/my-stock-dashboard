@@ -369,6 +369,16 @@
 
 `home.treasury.gov` 於本 session 網路不可達＝來源可得性、授權與格式 NV；是否放行取數屬**本人決策包**。未核來源／日期／權利／公式及風控 Gate 前，M08＝尚未提供、不入正式分數。
 
+
+**五、P1 母集三類與 M31／T26 殘留、錨點漂移（P1 唯讀離線盤點，基準 main f56c5403；全為候選、B 級＝讀碼推論；evidence_id 命名未定，仍用盤點號；各項 R／O／E＝**P1 未標**）**
+
+1. **A 孤兒（§3.5 manifest 未歸域）**：M02、M23、M26、M28、M29、M30、M32、M33、T02–T05、T07–T09、T16、T21、T28。P1 分類建議：①衍生不計獨立需求＝M02（BIAS240 除外＝O）、T02–T05、T07–T09、T28（＝M03／M04 同一事實）；②後設＝M28、M33；③原始但未標 R／O／E＝M23（新聞則數）、M26（美股科技 7 序列）、T16（中文名稱）、T21（選股候選，`real_canonical.py:669` 未開放）；④缺口＝M29、M30、M32（不縮母集）。
+2. **B 重複／同事實**：M03＝M04 域雙引＝T28（同一事實只計一次）；M31＝T26 同核心（T26 兩槽）；M01 與 M27（TAIEX alt）；M06 兩序列同需求（FRED DGS10 vs `INTL_MAP` `^TNX`，`daily_checklist.py:63`）；M07／M24 共用 `INTL_MAP`、M25 `TW_MAP:65`、M26 `TECH_MAP:67` 同走 `fetch_single`（`daily_data_fetchers.py:191`）＝同一取數管線不同序列（不併）；M09 的 `PMI_Prev_Month` 併入 M09（`risk_cap_policy.py:56`）；T06→T07／T08／T09 同源衍生；T12–T15 vs ETF E1–E9 待裁（§3.7 二）。跨檔 ID 命名碰撞：`FINAL_UI_CAPABILITY_MAP_2026-11-02.md:91`、`NEWUI2_CAPMAP_3COL_2026-11-10.md:25／59-69／205`、`ME_PAGE_DRAFT_2026-10-25.md:257` 的「M08／M11」是另一套（核心指標卡／ME 頁自動綁定），引用本盤點須標「R7_S10 盤點號」。
+3. **C 無來源**：M05（NewUI2 缺；IA v2 有 `macro_snapshot.py:172`）、M08、M29、M30、M31、M32、T18、T23、T24、T25、T26、T27（皆 `_not_provided`／placeholder）。
+4. **M31／T26 殘留（FACT；非 caller，屬命名／VM 殘留；不改碼）**：無第二 AI caller——`onebrain_shadow`（唯一 importer 為自身與測試）、`market_lens`、`onebrain_holdings_adapter` 皆 0 production importer，lk_f3 僅 `real_canonical.py:700-701` 的 `_not_provided`。殘留：a. `real_canonical.py:699-701` VM 仍有 section `lk_research`「🤖 研究解釋」（未渲染：`html.py:802`、`tests/test_ui2_local_lookup_result.py:335／350` 斷言不畫 🤖；`test_ui2_p3_evidence_preservation.py:159`、`tests/fixtures/ui2_scenarios.py:110` 釘 key 存在）；b. `shared/ui2_contract/local_lookup_result.py:94／:320` `research_text=TEXT_RESEARCH_DISABLED`（「🤖 研究解釋：尚未啟用 ⬜」，未渲染；tests :85／:409 釘值）；c. `NEWUI2_FIVE_PAGE_DATA_CONTRACT_AUDIT_2026-11-12.md:111` T-14 仍把 `lk_research`／`lk_f3` 列為待渲染 BLOCKED（與本節三 2 不一致，建議該列改述）。移除／改名 `lk_research` 屬 VM 結構與 Copy 變更→AI2 派 UI2＋Copy Gate，C1 不動。五槽中持有（`:721-722` ob_f）／我的（`:762-763`，另 `:754` digest_f）屬持有域／「我的」Gate，**P1 不給 canonical 對應，待 AI2 裁**。
+5. **M08 客戶可見文案不一致（Copy Gate 候選，不定稿）**：`real_canonical.py:625`「利差尚無正式定義（10Y-2Y／10Y-3M／M1B-M2 擇一，待定義）」與 GPT 21:45Z 裁（M08＝10Y−2Y 研究候選）已不一致；改文案屬客戶可見文字，須 Copy Gate，C1／P1 不改。
+6. **錨點漂移（P1 於 f56c5403 親核；以函式名為準，本檔其他處引舊行號者不逐處改）**：`macro_snapshot.py` fetch_cpi_block 544→549、fetch_us10y_block 668→673、fetch_fed_funds_block 721→726、fetch_tw_pmi_block 814→819（§3.7 引 :818）、fetch_ndc_block 862→867（§3.7 引 :866）、fetch_export_block 1053→1038；`real_feed.py` M01 卡 `_read_twii` 63→73（:63 現為 `_red_error_type`）、日 K `_read_twii_kbar` 87→99；M03 應為 `_read_regime` 119-131（原引 :107 是 kbar 呼叫）；`macro_cache_reader.py` `load_twii_close` 291→338、`load_twii_ohlc` 346→394／441（同名 def 兩處＝重複定義，394 為 wrapper 或 stub NV）；`leading_indicators.py` build_leading_indicators 1122→1174（路徑 `src/data/macro/`）；`dividend_station_service.py` `_fetch_stock_metrics` 625→672；`FAILED_DIVIDEND／PREMIUM／PEER` 746-748→793-795；ETF 腿約 :913／:943。
+
 ## 附：本檔使用的可重跑指令（單行、repo 根執行、不連網）
 
 - registry 規模：`python3 -c "import sys;sys.path.insert(0,'.');from src.data.core.data_registry import DATA_REGISTRY as R;print(len(R), sorted({k for e in R for k in e}))"`（會印 Streamlit 無害警告）。
