@@ -29,9 +29,16 @@ CHIP_LITERAL = "⬜ 尚未提供"
 _CAP_RE = re.compile(r'<div class="ui2-primary-slot ui2-h-cap".*?</div></div>', re.S)
 _HEAD_RE = re.compile(r'<div role="heading"[^>]*>(.*?)</div>', re.S)
 _SUBJECT = r"(?:Portfolio\s*Risk\s*Cap|Risk\s*Cap|風險上限|持股上限|投資上限|建議持股區間|建議持股水位|持股水位)"
-#: 「已／現已／正式 ＋ 啟用／開放／生效／上線／設定」；前面是 尚／未／不 者（尚未開放、不是…）不算宣稱。
-_CLAIM_RE = re.compile(r"(?<![尚未不])(?:已|現已|正式)(?:啟用|開放|生效|上線|設定)")
+#: O1 #1609 加嚴（單調）：前綴「已／已經／現已／現在／正式」＋{啟用／開放／生效／上線／設定／可使用／提供／開通}（前綴與動詞間容許空白＝標籤分隔
+#: 「已 啟用」）；後綴「啟用中／生效中」；英文 enabled／active。前面是 尚／未／不 者（尚未開放、不是…）與英文 not／in 開頭不算宣稱。
+_CLAIM_RE = re.compile(
+    r"(?<![尚未不])(?:已經|現已|已|現在|正式)\s*(?:啟用|開放|生效|上線|設定|可使用|提供|開通)"
+    r"|(?<![尚未不])(?:啟用|生效)\s*中"
+    r"|(?<!not )\b(?:enabled|active)\b", re.I)
 _BANNED_AFTER_REASON = re.compile(r"投資上限|持股上限|風險上限|建議持股區間")
+
+
+REAL_VM_COUNT = 9     # 現況實測（O1 #1609：門檻 ≥6 → 現況值）
 
 
 def _norm(s: str) -> str:
@@ -89,20 +96,22 @@ def test_all_vms_green(monkeypatch):
         assert check_cap_chunks(chunks) == [], name
         names.append(name)
     assert sum(n.startswith("fake/") for n in names) == 6      # 六個 fake 情境
-    assert sum(n.startswith("real/") for n in names) >= 6      # real snapshot 不少於原本 6 組（防來源被悄悄清空）
+    assert sum(n.startswith("real/") for n in names) == REAL_VM_COUNT   # real snapshot 組數＝現況（不得悄悄清空，也不得悄悄增減）
 
 
 # ── 陰性對照：否定句／尚未開放不誤報 ──────────────────────────────────────────────────
 @pytest.mark.parametrize("txt", [
     "這不是投資上限", "市場端建議區間尚未開放", "尚未開放 Risk Cap", "Risk Cap ⬜ 無法判定",
-    "不是已啟用 的 功能",   # 「不是已啟用」：前綴為「是」不在排除集，但主詞缺席 → 不算宣稱
+    "不是已啟用 的 功能", "Risk Cap not enabled", "Risk Cap inactive", "持股上限尚未 啟用", "風險上限尚未提供",   # 「不是已啟用」：前綴為「是」不在排除集，但主詞缺席 → 不算宣稱
 ])
 def test_negated_phrases_not_flagged(txt):
     assert _claims(txt) == []
 
 
 @pytest.mark.parametrize("txt", [
-    "Portfolio Risk Cap 已啟用", "持股上限已生效", "風險上限現已開放", "建議持股區間已啟用", "投資上限正式上線",
+    "Portfolio Risk Cap 已啟用", "持股上限已生效", "持股上限已經啟用", "持股上限已可使用", "風險上限已提供", "持股上限已開通",
+    "持股上限現在啟用", "持股上限啟用中", "風險上限生效中", "風險上限 enabled", "Risk Cap active", "風險上限已 啟用", "持股上限 已 提供",
+    "建議持股水位 正式 上線", "風險上限現已開放", "建議持股區間已啟用", "投資上限正式上線",
 ])
 def test_claim_phrases_flagged(txt):
     assert _claims(txt) != []
@@ -166,3 +175,19 @@ def test_m7_claim_added_outside_cap_goes_red(monkeypatch):
     chunks = _loaded_chunks(monkeypatch)
     chunks = chunks + ['<div>風險上限已啟用</div>']
     assert check_cap_chunks(chunks)
+
+
+# ── O1 #1609 加嚴後的突變：新增同義宣稱（含標籤分隔、英文）注入整頁 → 必紅 ──────────────────────────────────────────
+@pytest.mark.parametrize("inj", [
+    "<div>持股上限已經啟用</div>", "<div>風險上限已可使用</div>", "<div>風險上限已提供</div>", "<div>持股上限已開通</div>",
+    "<div>持股上限現在啟用</div>", "<div>持股上限啟用中</div>", "<div>風險上限生效中</div>", "<div>風險上限 enabled</div>",
+    "<div>Risk Cap active</div>", "<div>風險上限已<b></b> 啟用</div>", "<div>持股上限<span>已</span><span>啟用</span></div>",
+])
+def test_m_new_synonym_claims_injected_go_red(monkeypatch, inj):
+    assert check_cap_chunks(_loaded_chunks(monkeypatch) + [inj]) != []
+
+
+def test_m_real_vm_count_is_exact(monkeypatch):
+    """real VM 組數釘 == REAL_VM_COUNT：來源被清空或悄悄增加都需明確改常數。"""
+    n = sum(1 for name, _ in _all_vms() if name.startswith("real/"))
+    assert n == REAL_VM_COUNT
