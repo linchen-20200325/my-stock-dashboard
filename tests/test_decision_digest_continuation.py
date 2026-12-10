@@ -189,6 +189,9 @@ def _files():
             yield REPO / f
 
 
+_SIDECAR_ALLOWED = {"decision_digest_continuation", "digest_identity"}
+
+
 def test_no_production_caller():
     names = {"decision_digest_continuation", "build_truncation_trace", "next_omitted", "verify_binding",
              "digest_identity", "TruncationTrace", "OmittedAction"}
@@ -197,11 +200,12 @@ def test_no_production_caller():
         rel = p.relative_to(REPO).as_posix()
         if rel == _MOD:
             continue
+        _sidecar = rel == "src/services/decision_digest_evidence_sidecar.py"   # 同家族、零 production caller 的側車
         for n in ast.walk(ast.parse(p.read_text(encoding="utf-8"))):
             nm = (n.id if isinstance(n, ast.Name) else n.attr if isinstance(n, ast.Attribute)
                   else n.name.split(".")[-1] if isinstance(n, ast.alias)
                   else n.module.split(".")[-1] if isinstance(n, ast.ImportFrom) and n.module else "")
-            if nm in names:
+            if nm in names and not (_sidecar and nm in _SIDECAR_ALLOWED):   # 側車只放行 digest_identity（及其模組名）
                 hits.append((rel, getattr(n, "lineno", 0)))
     assert not hits, hits
 
