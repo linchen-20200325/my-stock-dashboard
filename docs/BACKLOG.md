@@ -47,7 +47,7 @@
 | **VN1-MT-CAPEX-EPS** | OPEN | VN1-MT-CAPEX-EPS：AI/CSP CAPEX→台灣企業獲利/EPS 傳導（含 capex 過高反面風險）屬研究候選，併 BP-RC-07/08 評估；不得給假精確分數；新資料源須客戶裁示。 |
 | **DH-ADL-PROXY** | OPEN | DH-ADL-PROXY：市場廣度 ADL 仍為 ^TWII 推估代理且 end=today 落後 1 交易日、docstring 與燈名「漲跌家數比」不實；#910 已使代理值不計分（DEC-074/075）。真實家數來源屬研究候選（需客戶裁示）。 |
 | **DH-SAHM** | GATE | DH-SAHM：Sahm 規則無來源、紅線一永不觸發（已揭露）；需研究替代來源，新資料源屬客戶 Decision Gate，未裁示不接入。 |
-| **DH-DOC-VIX-CBOE** | OPEN | DH-DOC-VIX-CBOE：PROJECT_RULES.md §2.1 寫「VIX Yahoo 主、CBOE CDN 備」，VIX 燈路徑實無 CBOE 備援；待客戶指派文件同步批改正。 |
+| **DH-DOC-VIX-CBOE** | DONE | DH-DOC-VIX-CBOE：PROJECT_RULES.md §2.1 寫「VIX Yahoo 主、CBOE CDN 備」，VIX 燈路徑實無 CBOE 備援；待客戶指派文件同步批改正。；已合併 #1605（main 3c11ab60；§2.1 VIX 改為 Yahoo ^VIX 無 CBOE 備援，另含 Yahoo EOD 夏冬令換算、§3 適用範圍）。 |
 | **DH-FIN-HEALTH-CF** | OPEN | DH-FIN-HEALTH-CF：財報體檢現金流量表累計值未年化對年度門檻、盈餘含金量累計 OCF÷單季 NI、查無科目回 0、Q1 假惡化；須先拆單季（DEC-047）。部分缺值資格已由 DEC-149/150 處理，餘待指派；2026-12-10 判定（P1 01:39Z，經 AI2）：consumer＝push_holdings_daily → assess_stock，C／F 判為換出，屬有效非 UI consumer，不得以 §39 排除。D1：A／C 項以累計值對年度門檻。D2：盈餘含金量用累計 OCF÷單季 NI，Q2–Q4 對含金量差的公司會假 Pass。D3：`_v` 查無回 0；P0-B 修過後殘餘在 capex、div、ppe、lt、存貨前期。D4：只污染 grade，不污染 trend。DEC-047 未明文涵蓋 FinMind CF；年化／TTM／門檻屬客戶 Gate。NV-1：CF 是否為 YTD 尚未實測。S1 已派 P1：capex、ppe、存貨前期改為未評估；div、lt 依 health_inspector 的 optional 語意維持查無＝0（殘留 NV-3）。owner AI2；年化／門檻＝客戶 Gate；S2 子項（P1 02:29Z）：R-1 權益缺→假 Fail→C；R-2 未評估縮分母→評等上升；Gate＝GPT Q2 |
 | **FH-DIFF-MODULE-KEYCASE** | OPEN | `src/compute/health/fin_health_diff.py` 的 `_FH_MODULES`（L139）是大寫鍵，`analyze_financial_health` 輸出是小寫鍵，trend diff 因此看不到模組級指標；修正會改變 assess_stock 的預警行為，屬評分語意 Gate（P1 2026-12-10 01:39Z）。owner AI2→GPT；恢復條件＝評分語意裁示。 |
 | **DH-KLINE-ADJ** | OPEN | DH-KLINE-ADJ：個股 K 線／還原價——yfinance auto_adjust 無 Adj Close ⇒ FinMind 備援未還原且無旗標、無停牌偵測；待指派（DEC-026/§4.6）。2026-12-09 consumer 稽核排除（B1）：停牌偵測＝新語意；單加旗標無 consumer；owner AI2／客戶；恢復條件＝客戶裁停牌／未還原處置（#1199 c7568940926）。 |
@@ -1399,6 +1399,7 @@
 | PR #1602 | test+fix：AB4R-SHEET-SAFETY-ENTRIES 補入口守衛／DH-C2A2-PAYLOAD-SURROGATE 預檢 encode（失敗時點）；main 977092b3。 |
 | PR #1603 | BACKLOG 稽核結果原位改寫＋索引 #1599–#1601；main 28af83d1。 |
 | PR #1604 | DEC-143／144／145「落盤 #1034／合併前未生效」過期字樣依更正慣例更正（原文不改）；main 1fd68f83。 |
+| PR #1605 | PROJECT_RULES：Yahoo EOD 夏冬令／VIX 來源改正／不擴權補放寬守衛／§3 適用範圍；main 3c11ab60。 |
 | PR #1606 | Mapping §1.1 finmind_inst:Foreign 斷點補齊（DEC174-N2-FOREIGN-DOC）；main b6c42152。 |
 | PR #1607 | test：OB-DEMO-QA-RESIDUAL-S1-S6 demo 測試缺口＋sheet 守衛寫入入口歸類負控；main 4805516e。 |
 
