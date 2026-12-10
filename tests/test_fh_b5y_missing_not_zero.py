@@ -46,13 +46,17 @@ def _cf(ocf=None, capex=None, div=None, *, cf_inv=None, years=_YEARS, extra=()):
     return {"status": 200, "data": out}
 
 
-def _bs(bal=None, *, no_table=(), quarterly=False):
-    """BS 回應：2020..2025 各年末有表（TotalAssets 列）；bal＝6 個年末存貨餘額（None＝該年無存貨列；整個 None＝皆無）；no_table＝整表缺的年末。"""
+def _bs(bal=None, *, no_table=(), quarterly=False, truncated=(), unbalanced=()):
+    """BS 回應：2020..2025 各年末有表（資產＝負債＋權益勾稽成立）；bal＝6 個年末存貨餘額（None＝該年無存貨列；整個 None＝皆無）；
+    no_table＝整表缺的年末；truncated＝缺負債／權益列（截斷）的年末；unbalanced＝勾稽不平的年末。"""
     out = []
     for i, y in enumerate(range(2020, 2026)):
         if y in no_table:
             continue
         out.append({"date": f"{y}-12-31", "type": "TotalAssets", "origin_name": "資產總額", "value": 1000.0})
+        if y not in truncated:
+            out.append({"date": f"{y}-12-31", "type": "Liabilities", "origin_name": "負債總額", "value": 400.0})
+            out.append({"date": f"{y}-12-31", "type": "Equity", "origin_name": "權益總額", "value": 650.0 if y in unbalanced else 600.0})
         if quarterly:
             out.append({"date": f"{y}-06-30", "type": _BAL[0], "origin_name": _BAL[1], "value": 999999.0})
         if bal is not None and bal[i] is not None:
@@ -75,6 +79,12 @@ class _Sess:
         r = MagicMock()
         r.json.return_value = it
         return r
+
+
+@pytest.fixture
+def _proof(monkeypatch):
+    """模擬「適用性有證」（現無合法來源，正式碼恆 False）。"""
+    monkeypatch.setattr(TW, "_inventory_not_applicable_proof", lambda code: True)
 
 
 @pytest.fixture(autouse=True)
@@ -131,7 +141,7 @@ _CASES = [
     ("K10", _cf([120] * 5, [-60] * 5, [-40] * 5), _bs(_BGPT), "ok", None, 96.8, 600 / 620 * 100, "Fail", _OK_F),         # 淨額錯值會翻成 113.2 Pass
     ("K11", _cf([140] * 5, [-60] * 5, [-40] * 5), _bs(_BDOWN), "ok", None, 140.0, 140.0, "Pass", _OK_P),                 # 五年全減＝真 0
     ("K12", _cf([200] * 5, [-60] * 5, [-40] * 5), _bs([1000, 1100, 1200, None, 1400, 1500]), "insufficient_data", "inventory_year_missing", None, None, "Fail", _NA("required_field_missing")),
-    ("K13a", _cf([240] * 5, [-70] * 5, [-40] * 5), _bs(None), "ok", None, 218.2, 1200 / 550 * 100, "Pass", _OK_P),        # 6 個年末表皆在、皆無存貨→0
+    ("K13a", _cf([240] * 5, [-70] * 5, [-40] * 5), _bs(None), "insufficient_data", "inventory_applicability_unproven", None, None, "Fail", _NA("basis_unproven")),   # 六表齊、無存貨列，適用性無證→N/A（GPT 23:44Z）
     ("K13b", _cf([240] * 5, [-70] * 5, [-40] * 5), _bs(None, no_table=(2023,)), "insufficient_data", "inventory_year_missing", None, None, "Fail", _NA("required_field_missing")),
     ("K14", _cf([240] * 5, [-70] * 5, None), _bs(_B50), "ok", None, 300.0, 300.0, "Pass", _OK_P),                        # 股利無列＝0
     ("K15a", _cf([240] * 5, [-70] * 5, [-40] * 5, cf_inv=[None, None, None, -10, -10]), _bs([100, 110, 120, 130, None, None]),
@@ -145,6 +155,12 @@ _CASES = [
     ("K19a", _cf([120] * 5, [-60, -60, -60, -60, 60], [-40] * 5), _bs(_B100), "insufficient_data", "capex_sign_unproven", None, None, "Fail", _NA("basis_unproven")),
     ("K19b", _cf([120] * 5, [60] * 5, [-40] * 5), _bs(_B100), "insufficient_data", "capex_sign_unproven", None, None, "Fail", _NA("basis_unproven")),
     ("K20a", _cf([120] * 5, [-60] * 5, [-40, -40, -40, 40, 40]), _bs(_B100), "insufficient_data", "dividend_sign_unproven", None, None, "Fail", _NA("basis_unproven")),
+    ("K13d_truncated", _cf([240] * 5, [-70] * 5, [-40] * 5), _bs(None, truncated=(2022,)), "insufficient_data", "inventory_coverage_unproven", None, None, "Fail", _NA("required_field_missing")),
+    ("K13d_unbalanced", _cf([240] * 5, [-70] * 5, [-40] * 5), _bs(None, unbalanced=(2024,)), "insufficient_data", "inventory_coverage_unproven", None, None, "Fail", _NA("required_field_missing")),
+]
+_PROVEN = [   # 適用性＋完整覆蓋皆有證（_proof fixture）
+    ("K13c", _cf([240] * 5, [-70] * 5, [-40] * 5), _bs(None), "ok", None, 218.2, 1200 / 550 * 100, "Pass", _OK_P),
+    ("K13d_truncated_even_with_proof", _cf([240] * 5, [-70] * 5, [-40] * 5), _bs(None, truncated=(2022,)), "insufficient_data", "inventory_coverage_unproven", None, None, "Fail", _NA("required_field_missing")),
     ("E2", _cf([240] * 5, [0] * 5, None), _bs(None), "insufficient_data", "denominator_zero", None, None, "Fail", _NA("invalid_denominator")),
 ]
 
@@ -158,6 +174,17 @@ def test_oracle_v2_cases(cid, cf, bs, status, reason, ratio, raw, b_off, b_on):
         assert r["ratio"] == ratio and r["ratio_raw"] == pytest.approx(raw, abs=1e-6)
     assert _b(r, False)[2] == b_off                                  # 旗標關（現行）：只看 Status
     assert _b(r, True) == b_on                                       # 旗標開（Q30 候選）
+
+
+@pytest.mark.parametrize("cid,cf,bs,status,reason,ratio,raw,b_off,b_on", _PROVEN, ids=[c[0] for c in _PROVEN])
+def test_oracle_v2_cases_with_applicability_proof(_proof, cid, cf, bs, status, reason, ratio, raw, b_off, b_on):
+    r = _run(cf, f"P{cid}"[:12], bs=bs)
+    assert r["status"] == status and r.get("reason") == reason, r
+    _assert_contract(r)
+    if status == "ok":
+        assert r["ratio"] == ratio and r["ratio_raw"] == pytest.approx(raw, abs=1e-6)
+        assert r["inv_inc_5y"] == 0 and r["components_state"]["inventory"] == "absent"
+    assert _b(r, True) == b_on
 
 
 def test_k10_inventory_increase_is_positive_deltas_only():
@@ -193,7 +220,7 @@ def test_components_state_distinguishes_absent_zero_present_partial_and_sign():
     r = _run(_cf([240] * 5, [0] * 5, [-40] * 5), "S2", bs=_bs(_B50))
     assert r["components_state"]["capex"] == "present_zero"
     r = _run(_cf([240] * 5, [-70] * 5, [-40] * 5), "S3", bs=_bs(None))
-    assert r["components_state"]["inventory"] == "absent"
+    assert r["components_state"]["inventory"] == "applicability_unproven"
     r = _run(_cf([240] * 5, None, [-40] * 5), "S4", bs=_bs(_B50))
     assert r["components_state"]["capex"] == "absent"
     r = _run(_cf([240] * 5, [-70] * 5, [-40] * 5), "S5", bs=_bs([1, 2, 3, 4, 5, None]))
@@ -273,7 +300,7 @@ def test_fuzzy_still_used_when_alias_has_no_row():
 
 
 # ── 突變（舊／天真寫法必紅；以原始碼替換後在樁環境重跑）──────────────────────────────────────
-def _run_mutated(monkeypatch, tmp_path, old, new, cf, sid, bs=None, flag=True):
+def _run_mutated(monkeypatch, tmp_path, old, new, cf, sid, bs=None, flag=True, proof=False):
     import importlib.util
     import pathlib
     import sys
@@ -290,6 +317,8 @@ def _run_mutated(monkeypatch, tmp_path, old, new, cf, sid, bs=None, flag=True):
         spec_.loader.exec_module(mod)
         monkeypatch.setattr(mod._cash_flow_5y_fail_cooldown, "seconds", 0.0)
         monkeypatch.setattr(mod, "FH_B5Y_Q31_CANDIDATE", flag)
+        if proof:
+            monkeypatch.setattr(mod, "_inventory_not_applicable_proof", lambda code: True)
         mod.fetch_5_years_cash_flow.clear()
         sess = _Sess(cf, bs if bs is not None else _bs(None))
         with patch.object(mod, "build_proxy_session", lambda: sess):
@@ -330,7 +359,7 @@ def test_mutation_turns_naive_behavior_red(monkeypatch, tmp_path, tag, old, new,
     else:
         _c = _case(cid)
         cf, bs = _c[1], _c[2]
-    r = _run_mutated(monkeypatch, tmp_path, old, new, cf, f"mut{tag}"[:20], bs=bs)
+    r = _run_mutated(monkeypatch, tmp_path, old, new, cf, f"mut{tag}"[:20], bs=bs, proof=(cid == "K13b"))
     assert check(r), (tag, r)                       # 突變後出現天真結果 ⇒ 對應 oracle 案（正常程式碼下）斷言的是相反結果
 
 
@@ -456,3 +485,17 @@ def test_nci_dividend_row_is_a_separate_fact_not_duplicate_conflict_and_is_summe
     cf2 = _cf([400] * 5, [-60] * 5, [-40] * 5, extra=[(2021, "12-31", ("DividendsPaid", "支付現金股利"), -99)])
     r2 = _run(cf2, "NCI2", bs=_bs(_B50))
     assert r2["status"] == "insufficient_data" and r2["reason"] == "duplicate_conflict"
+
+
+def test_mutation_six_tables_without_inventory_auto_zero_turns_red(monkeypatch, tmp_path):
+    """突變：無存貨列＋六表齊就自動判真 0（無視適用性證據）→ K13a 會變 ok（GPT 23:44Z 不得）。"""
+    r = _run_mutated(monkeypatch, tmp_path, '("absent" if _inventory_not_applicable_proof(stock_code) else "applicability_unproven")',
+                     '"absent"', _case("K13a")[1], "mutk13a", bs=_case("K13a")[2])
+    assert r["status"] == "ok"
+
+
+def test_mutation_coverage_check_ignored_turns_red(monkeypatch, tmp_path):
+    """突變：不驗完整覆蓋（截斷表也當完整）→ 即使有適用性證據，截斷報表也會被判真 0。"""
+    r = _run_mutated(monkeypatch, tmp_path, "if not all(_bs_year_table_complete(_g) for _, _g in", "if False and not all(_bs_year_table_complete(_g) for _, _g in",
+                     _case("K13d_truncated")[1], "mutcov", bs=_case("K13d_truncated")[2], proof=True)
+    assert r["status"] == "ok"

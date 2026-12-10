@@ -577,11 +577,47 @@ def _clear_fetch_5_years_cash_flow() -> None:
     _cash_flow_5y_fail_cooldown.clear()
 
 
+def _inventory_not_applicable_proof(stock_code: str) -> bool:
+    """「該公司／行業本無存貨科目」的適用性證據（GPT c7581270667 23:44Z）。**現無任何合法來源可證 → 恆回 False**（保守＝N/A，不自動判真 0）。
+    有證據來源（產業別對照等，經核可）後才在此接線；測試以 monkeypatch 模擬『有證』。"""
+    return False
+
+
+_BS_ASSETS = {"TotalAssets", "資產總額", "資產總計"}
+_BS_LIAB = {"Liabilities", "TotalLiabilities", "負債總額", "負債總計"}
+_BS_EQUITY = {"Equity", "TotalEquity", "權益總額", "權益總計"}
+_BS_LE = {"LiabilitiesAndEquity", "TotalLiabilitiesAndEquity", "負債及權益總額", "負債及權益總計"}
+
+
+def _bs_year_table_complete(g: "pd.DataFrame") -> bool:
+    """完整 BS 列覆蓋證據：該年末報表有資產總額，且『資產＝負債＋權益』（或＝負債及權益總額）成立（容差 1e-6 相對）。
+    截斷／欄位缺漏（缺總額列或勾稽不平）→ False。"""
+    import math
+
+    def _val(keys):
+        _m = g["type"].isin(keys)
+        if "origin_name" in g.columns:
+            _m = _m | g["origin_name"].isin(keys)
+        _v = g.loc[_m, "value"].dropna()
+        return float(_v.iloc[0]) if not _v.empty and _v.nunique() == 1 else None
+    _a, _l, _e, _le = _val(_BS_ASSETS), _val(_BS_LIAB), _val(_BS_EQUITY), _val(_BS_LE)
+    if _a is None:
+        return False
+    if _l is not None and _e is not None:
+        return math.isclose(_a, _l + _e, rel_tol=1e-6)
+    if _le is not None:
+        return math.isclose(_a, _le, rel_tol=1e-6)
+    return False
+
+
 def _inventory_increase_from_balance_sheet(session, headers: dict, stock_code: str, years: list,
                                            cf_inv_years=frozenset(), *, _log=print) -> "tuple[str, float]":
     """5 年存貨增加額＝Σ max(年末餘額_y − 年末餘額_{y−1}, 0)（GPT Q31 (ii)；P1 oracle v2 K1–K20）。回 `(state, value)`：
       'present'        ：6 個年末餘額皆有、非負 → value＝正增加額加總（五年全減＝0.0，真 0 合法）
-      'absent'         ：6 個年末資產負債表皆取得（非空）且皆無存貨科目 → 結構性無存貨 → 0.0（K13a）；且 CF 亦無存貨變動 alias 列
+      'absent'         ：6 個年末表皆「完整覆蓋有證」（資產＝負債＋權益勾稽）**且**「適用性有證」（`_inventory_not_applicable_proof`）而皆無存貨科目 → 0.0（K13c）；
+                         ⛔ 六表齊但無存貨列不自動判真 0（GPT 23:44Z）
+      'coverage_unproven'    ：無存貨列且任一年末表覆蓋不完整（截斷／欄位缺漏／勾稽不平）→ 不可判定（inventory_coverage_unproven）
+      'applicability_unproven'：覆蓋完整但適用性無證 → 不可判定（inventory_applicability_unproven）
       'year_missing'   ：某年末資產負債表整表缺（K13b）／存貨餘額缺年（K12）／BS 取不到 → 不可判定（inventory_year_missing）
       'source_mixed'   ：BS 存貨餘額只有部分年份，缺的年份只有 CF alias → 不得拼接（inventory_source_mixed，K15a）
       'sign_unproven'  ：BS 無存貨而僅有 CF 存貨變動 alias（符號未證，不得 abs／max 推出，K15b）／餘額為負 → inventory_sign_unproven
@@ -626,7 +662,11 @@ def _inventory_increase_from_balance_sheet(session, headers: dict, stock_code: s
                     break
         _have = [y for y in _need if y in _by_year]
         if not _have:                                         # 6 個年末表皆在、皆無存貨科目
-            return ("sign_unproven" if cf_inv_years else "absent"), 0.0
+            if cf_inv_years:
+                return "sign_unproven", 0.0
+            if not all(_bs_year_table_complete(_g) for _, _g in _bs[_bs["year"].isin(_need)].groupby("year")):
+                return "coverage_unproven", 0.0
+            return ("absent" if _inventory_not_applicable_proof(stock_code) else "applicability_unproven"), 0.0
         if len(_have) < len(_need):                           # 部分年份有餘額
             return ("source_mixed" if any(y in cf_inv_years for y in _need if y not in _by_year) else "year_missing"), 0.0
         if any(_by_year[y] < 0 for y in _need):
@@ -1069,9 +1109,10 @@ def _fetch_5_years_cash_flow_body_q31(stock_code: str, token: str = "") -> dict:
             return _insufficient("dividend_sign_unproven", "現金股利資料方向不一致，暫無法判定", ocf_5y=round(ocf_5y))
 
         # 存貨（Q31 (ii)）：6 個年末表皆取得且皆無存貨科目＝0；缺年末表／缺年末餘額／來源混用／符號未證＝不可判定（不以 0 頂替）
-        if _st_inv in ('year_missing', 'source_mixed', 'sign_unproven'):
+        if _st_inv in ('year_missing', 'source_mixed', 'sign_unproven', 'coverage_unproven', 'applicability_unproven'):
             _code = {"year_missing": "inventory_year_missing", "source_mixed": "inventory_source_mixed",
-                     "sign_unproven": "inventory_sign_unproven"}[_st_inv]
+                     "sign_unproven": "inventory_sign_unproven", "coverage_unproven": "inventory_coverage_unproven",
+                     "applicability_unproven": "inventory_applicability_unproven"}[_st_inv]
             return _insufficient(_code, "存貨資料不全，暫無法判定", ocf_5y=round(ocf_5y))
 
         if denom_5y == 0:
