@@ -1,4 +1,4 @@
-"""tests/test_station_stamp.py — AB1B 候選 B：`station_stamp_from_rows`（L3 純函式；零 production caller）。
+"""tests/test_decision_digest_station_stamp.py — AB1B 候選 B：`station_stamp_from_rows`（L3 純函式；零 production caller）。
 
 Q7（GPT #1199 c7574516879）逐條對應：
   Q7-1 不以產生時間代 as_of      → test_never_uses_today_or_other_dates／test_empty_required_returns_none_not_today
@@ -20,9 +20,9 @@ from datetime import date, datetime, timezone
 
 import pytest
 
-from src.services import station_stamp as SM
+from src.services import decision_digest_station_stamp as SM
 from src.services.decision_digest_builder import SourceStamp
-from src.services.station_stamp import StationStampResult, station_stamp_from_rows
+from src.services.decision_digest_station_stamp import StationStampResult, station_stamp_from_rows
 
 REPO = pathlib.Path(__file__).resolve().parents[1]
 D1, D2, D3 = date(2026, 12, 8), date(2026, 12, 9), date(2026, 12, 10)
@@ -194,7 +194,7 @@ def test_input_rows_not_mutated():
 def test_returns_source_stamp_type_and_no_new_stamp_type():
     res = station_stamp_from_rows([row("A")])
     assert isinstance(res, StationStampResult) and type(res.stamp) is SourceStamp
-    src = (REPO / "src/services/station_stamp.py").read_text(encoding="utf-8")
+    src = (REPO / "src/services/decision_digest_station_stamp.py").read_text(encoding="utf-8")
     tree = ast.parse(src)
     for n in ast.walk(tree):
         if isinstance(n, ast.ClassDef):
@@ -210,7 +210,7 @@ def test_result_is_frozen():
 
 # ── 零 production caller／純函式 ───────────────────────────────────────────
 _NAMES = {"station_stamp_from_rows", "StationStampResult"}
-_MOD = "src.services.station_stamp"
+_MOD = "src.services.decision_digest_station_stamp"
 
 
 def _production_files():
@@ -225,7 +225,7 @@ def test_no_production_caller():
     offenders = []
     for p in _production_files():
         rel = p.relative_to(REPO).as_posix()
-        if rel == "src/services/station_stamp.py":
+        if rel == "src/services/decision_digest_station_stamp.py":
             continue
         for n in ast.walk(ast.parse(p.read_text(encoding="utf-8"))):
             names = set()
@@ -246,7 +246,7 @@ def test_no_production_caller():
 
 
 def test_pure_function_no_io_or_clock():
-    tree = ast.parse((REPO / "src/services/station_stamp.py").read_text(encoding="utf-8"))
+    tree = ast.parse((REPO / "src/services/decision_digest_station_stamp.py").read_text(encoding="utf-8"))
     called = {getattr(c.func, "attr", getattr(c.func, "id", "")) for c in ast.walk(tree) if isinstance(c, ast.Call)}
     assert not (called & {"now", "today", "utcnow", "open", "time", "read_text", "get", "fetch_url"} - {"get"}), called
     imports = {n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)} | \
@@ -256,7 +256,7 @@ def test_pure_function_no_io_or_clock():
 
 # ── 突變 ────────────────────────────────────────────────────────────────────
 def _mutant(old: str, new: str):
-    path = REPO / "src/services/station_stamp.py"
+    path = REPO / "src/services/decision_digest_station_stamp.py"
     src = path.read_text(encoding="utf-8")
     assert src.count(old) == 1, (old[:50], src.count(old))
     mod = types.ModuleType("_mut_station_stamp")

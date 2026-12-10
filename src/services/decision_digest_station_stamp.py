@@ -1,6 +1,6 @@
-"""src/services/station_stamp.py — 戰情表列 → 資料日戳（AB1B 候選 B；L3 純函式；**零 production caller**）。
+"""src/services/decision_digest_station_stamp.py — 戰情表列 → 資料日戳（AB1B 候選 B；L3 純函式；**零 production caller**）。
 
-依據：GPT #1199 c7574516879 Q7（逐條對應見 `tests/test_station_stamp.py`）：
+依據：GPT #1199 c7574516879 Q7（逐條對應見 `tests/test_decision_digest_station_stamp.py`）：
   1. 不以產生時間代 as_of：⛔ 不用 generated_at／今天／read_at／`price_evaluated_on`；缺就是缺。
   2. 逐指標保留各自日期：`row_dates` 逐列回各自有效資料日。
   3. 需共同最晚可用截止時，以**最舊必要輸入日**作保守覆蓋標記（非所有觀測同日）：委派既有 `conservative_as_of`（最小值）。
