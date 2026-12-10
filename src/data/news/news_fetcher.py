@@ -80,7 +80,7 @@ _SYS_EXTRA_SUFFIXES = {
     "gaza": ("n", "ns"),
     "trading halt": ("ed",),
     "qt halt": ("ed",),
-    "qe restart": ("ed",),
+    "qe restart": ("ed", "ing"),
 }
 #: 關鍵字 → 允許的前綴（prewar／postwar／antiwar）
 _SYS_EXTRA_PREFIXES = {"war": ("pre", "post", "anti"), "nuclear": ("thermo",)}
