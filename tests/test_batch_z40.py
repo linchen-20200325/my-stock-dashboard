@@ -219,6 +219,9 @@ def z40_revert_for(file_path, code: str) -> str:
     """
     p = pathlib.Path(file_path)
     rel = (p.resolve().relative_to(_ROOT) if p.is_absolute() else p).as_posix()
+    # export_stock_db 台北今日基準（2026-12-10，有意識的接鏈，⛔ 不是漏改）：`_EXP` 新增 `_taipei_today()` 並注入新鮮度基準日 ⇒ 最新的那一批先換回（只套一次；⛔ 不動本表）。
+    from tests.test_export_taipei_today_revert_chain import export_taipei_revert_for
+    code = export_taipei_revert_for(rel, code)
     # XV-M3-S4g（2026-12-09，有意識的接鏈，⛔ 不是漏改）：`_FFF` 拆 wrapper／本體 ⇒ 最新的那一批先換回（只套一次；⛔ 不動本表）。
     from tests.test_xv_m3_s4g_revert_chain import xv_m3_s4g_revert_for
     code = xv_m3_s4g_revert_for(rel, code)

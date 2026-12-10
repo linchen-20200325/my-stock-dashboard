@@ -91,6 +91,12 @@ def _now_tw_date() -> str:
     return datetime.now(_TW_TZ).date().isoformat()
 
 
+def _taipei_today() -> "datetime.date":
+    """台北今日（L0 `taipei_tz`；台灣無 DST）。供月頻新鮮度基準日注入，⛔ 不用 runner（UTC）的 `date.today()`。"""
+    from shared.twii_ohlc_contract import taipei_tz
+    return datetime.now(taipei_tz()).date()
+
+
 def _log(msg: str) -> None:
     print(msg, file=sys.stderr, flush=True)
 
@@ -357,7 +363,9 @@ def write_macro_tw_pmi(conn: sqlite3.Connection) -> int:
     if not path.exists():
         raise RuntimeError(f"台灣 PMI 良值檔不存在:{path}")
     d = json.loads(path.read_text(encoding="utf-8"))
-    ok, msg = _tw_pmi_freshness_gate(d)
+    # 基準日＝台北今日：本 cron 為 UTC 21:00（台北 05:00），runner 的 date.today() 比台北少 1 天，
+    # 不注入會在發布期邊界日把「已落後 1 期」誤判成當期而外送過期良值。
+    ok, msg = _tw_pmi_freshness_gate(d, today=_taipei_today())
     if not ok:
         _log(f"⚠️ 略過 macro_tw_pmi：{msg}")
         conn.execute("DROP TABLE IF EXISTS macro_tw_pmi")
