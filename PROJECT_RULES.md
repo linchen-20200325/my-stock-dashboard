@@ -1604,7 +1604,7 @@ v3 §02（原文見本檔第 38 節 v3 原文）與 §1 同向：§1 是**原則
 | **T4** | News RSS（非數值,僅文本） | Google News, CNBC, Yahoo News（現役清單以 `news_fetcher.py`／`data_registry.py` 為準，未逐源重驗） | `data_registry.py` |
 | **T5** | User config / AI | Google Sheets（portfolio）, Gemini API（synthesis only） | `src/data/portfolio/gsheet_portfolio.py`、`src/services/ai_fetcher.py`／`src/services/app_ai_service.py`（Gemini 實際呼叫入口，未驗證） |
 
-FRED FEDFUNDS（monthly）＝夏普 rf 來源（etf_scoring_service／dividend_station；取不到沿用 5.33 fallback，見 Q25／Q27）；DBnomics＝US PMI 最後順位備援（macro_core.fetch_ism_pmi）；兩者皆未登錄 DATA_REGISTRY（registry 維持 76 列＝四軸分母釘住，母集定案後隨 R7-S10-SOURCE-DENOM 同批補列）。
+FRED FEDFUNDS（monthly）＝夏普 rf 來源（etf_scoring_service／dividend_station；取不到沿用 5.33 fallback，見 Q25／Q27）；DBnomics＝US PMI ISM 原值來源最後順位（其後方案 6 Phil Fed、方案 7 OECD 為 is_proxy 替代計；macro_core.fetch_ism_pmi）；兩者皆未登錄 DATA_REGISTRY（registry 維持 76 列＝四軸分母釘住，母集定案後隨 R7-S10-SOURCE-DENOM 同批補列）。
 
 已退役：MoneyDJ（#1208 PR2／DEC-189，2026-11-17：全入口零請求止血，已移除）；Reuters（feeds.reuters.com 自 2020-06 起 404，已自 `news_fetcher.py`／`data_registry.py` 移除，見 `data_registry.py` 註解）；Bloomberg（feeds.bloomberg.com 對非訂閱者封鎖，已自 `news_fetcher.py` 移除）。
 
@@ -1612,7 +1612,7 @@ FRED FEDFUNDS（monthly）＝夏普 rf 來源（etf_scoring_service／dividend_s
 - **M1B/M2**：CBC（TWD）主、IMF（USD）備 → **禁止跨幣別平均**,IMF 僅作 CBC 全敗 fallback（evidence: `data_registry.py`）
 - **TW PMI 多源**：依 `PMI_SOURCE_REGISTRY` 順序賽跑,取第一個命中：CIER-EN > data.gov.tw > NDC > CIER首頁 > StockFeel > Cnyes > CIER-cid8,共 7 源。**不平均**（evidence: `macro_core.py` PMI_SOURCE_REGISTRY, SPEC.md §4）。TW PMI 鏈的 FinMind 段（打 dataset `TaiwanEconomicIndicator`）已拔除 — 該 dataset **不存在於 FinMind**（SDK 2.0.4 枚舉 + 官方文件皆無此名）。FinMind 無 PMI 資料集可替換（`macro_core.py`／`tw_macro.py` 註解自述 SDK 2.0.4 枚舉＋官方文件皆無，單組自述未重驗）；本條為此事的唯一本文，§2.3 表「FinMind 月度 PMI」一列已標 NV。TW PMI 鏈已移除 MacroMicro 段與 CIER cid=21 列表 URL — 探針 run 29182317622（美國 IP + NAS proxy）實錘兩者無回應（macromicro.me host 級攔截、cid21 頁下架）;CIER 段改僅掃首頁。（US PMI 鏈仍保留 MacroMicro，見下。）
 - **TW NDC 景氣燈號**：FinMind `TaiwanBusinessIndicator`（國發會官方鏡像,含 monitoring 分數 + monitoring_color 燈號 + leading 領先指標）為主 → data.gov.tw 6099 → StockFeel 備援（MacroMicro 已於 #1518 移出取數路徑，見 BACKLOG RIGHTS-PUSH-MACROMICRO；原「舊源全廢改抓第三方」中的 FinMind 判定為誤診,真名 TaiwanBusinessIndicator 一直可用；主源現況是否仍為 FinMind 未驗證）
-- **US PMI**：FRED（NAPM/ISPMANPMI）> ISM World 官方月報 > DBnomics（ISM/pmi，最後順位備援）（MacroMicro 已於 #1518 移出取數路徑；evidence: `macro_core.py` fetch_ism_pmi）
+- **US PMI**：FRED（NAPM/ISPMANPMI）> ISM World 官方月報 > DBnomics（ISM/pmi，ISM 原值來源最後順位）；其後方案 6 Phil Fed、方案 7 OECD 為 is_proxy 替代計（MacroMicro 已於 #1518 移出取數路徑；evidence: `macro_core.py` fetch_ism_pmi）
 - **VIX**：Yahoo `^VIX`（yfinance；VIX 燈路徑無 CBOE 備援，CBOE CDN 僅見於 VIX3M 取數，`risk_radar.py`）
 - **TW 月營收**：FinMind 主、MOPS 備、Goodinfo 第三（evidence: `data_registry.py`）
 - **TW 融資餘額**（指標；以程式為唯一權威）：即時取數順序由 `src/data/daily/daily_data_fetchers.py::fetch_margin_balance` 本體決定（現行 FinMind 為首；不在本檔重抄完整鏈，以該符號為準）；`data_config.PRIORITY` 無讀取者、`data_registry` 融資項只供教學卡與測試，不控制順序（B1 #1199 c7459588560，單組碼讀；線上實際命中哪一源＝NV）。單位註記：TWSE MI_MARGN 金額為仟元、FinMind 為元（見 40·§4.1）。
