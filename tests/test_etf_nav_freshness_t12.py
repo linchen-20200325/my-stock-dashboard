@@ -167,16 +167,32 @@ def test_source_path_b2_holiday_fallback(monkeypatch):
     assert out['premium_pct'] is not None and out['source'] == 'Goodinfo:StockDetail'
 
 
-# ── D1 S-1：路徑 0 缺日期 → 落 NAV 鏈，須取鏈上 A 值（非官方值、非 N/A）────────
-def test_path0_missing_date_falls_to_chain_and_takes_path_a_value(monkeypatch):
+# ── D1 S-1／O1 S1：路徑 0 缺鍵／垃圾 data_date → 落 NAV 鏈，須取鏈上 A 值（非官方值、非 N/A）────────
+@pytest.mark.parametrize('kw', [{}, {'data_date': 'garbage'}, {'data_date': ''}, {'data_date': None}])
+def test_path0_missing_or_garbage_date_falls_to_chain_and_takes_path_a_value(monkeypatch, kw):
     _today(monkeypatch, D(2026, 12, 14))
-    monkeypatch.setattr(ec, 'fetch_etf_official_premium', _off(premium_pct=0.9))  # 無 data_date
+    monkeypatch.setattr(ec, 'fetch_etf_official_premium', _off(premium_pct=0.9, **kw))
     h = _hist_a([D(2026, 12, 11)], prem=-0.12)
     h['source'] = ['TWSE:OpenAPI:ETF:t']
     monkeypatch.setattr(ec, 'fetch_etf_nav_history', lambda *a, **k: h)
     out = ec.calc_premium_discount({}, pd.DataFrame(), '0050.TW')
-    assert out['premium_pct'] == pytest.approx(-0.12)       # 鏈上 A 值，不是官方 0.9
+    assert out['premium_pct'] == pytest.approx(-0.12)       # 鏈上 A 值，不是官方 0.9，也不是 N/A
+    assert out['data_date'] == D(2026, 12, 11)
     assert out['source'] == 'TWSE:OpenAPI:ETF:t'
+
+
+# ── O1 N1：stale 回傳亦帶 source ─────────────────────────────────
+def test_stale_returns_carry_source(monkeypatch):
+    _today(monkeypatch, D(2026, 12, 14))
+    monkeypatch.setattr(ec, 'fetch_etf_official_premium', _off(data_date='2026/11/01'))
+    out0 = ec.calc_premium_discount({}, pd.DataFrame(), '0050.TW')
+    assert out0['stale_nav'] is True and out0['source'] == 'TWSE-MIS:all_etf'
+    monkeypatch.setattr(ec, 'fetch_etf_official_premium', lambda *a, **k: None)
+    h = _hist_a([D(2026, 12, 1)])
+    h['source'] = ['TWSE:OpenAPI:ETF:t']
+    monkeypatch.setattr(ec, 'fetch_etf_nav_history', lambda *a, **k: h)
+    outa = ec.calc_premium_discount({}, pd.DataFrame(), '0050.TW')
+    assert outa['stale_nav'] is True and outa['source'] == 'TWSE:OpenAPI:ETF:t'
 
 
 # ── D1 S-2：未來日（> 台北今日）一律不採用，路徑 0／A／B／B2 一致 fail-closed ────

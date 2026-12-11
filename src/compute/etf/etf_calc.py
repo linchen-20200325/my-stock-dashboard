@@ -505,7 +505,8 @@ def calc_premium_discount(info: dict, df: "pd.DataFrame", ticker: str = '', *,
                 if 'premium_pct' in _nav_hist.columns:
                     _prem_val = _last.get('premium_pct')
                     _price_val = _last.get('price', None)
-                    # T12-b：取該列日期；缺/壞日期 → 無法證明新鮮，不採用（落到路徑 B）。
+                    # T12-b：取該列日期；缺/壞日期 → 無法證明新鮮，不採用（落到路徑 B；B 若同樣解析不了日期會拋例外，
+                    # 由外層 except 接成 N/A＝Fail Loud，不編值）。
                     _dA = _parse_data_date(_last.get('date', None))
                     if _dA is not None and _dA > _TODAY_TPE:
                         _dA = None   # 未來日不可能是現值 → 同缺日期：不採用，落路徑 B
