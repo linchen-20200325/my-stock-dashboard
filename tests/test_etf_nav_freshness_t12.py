@@ -126,3 +126,42 @@ def test_parse_data_date_edge():
     assert ec._parse_data_date('abc') is None
     assert ec._parse_data_date(float('nan')) is None
     assert ec._parse_data_date(pd.Timestamp('2026-12-11')) == D(2026, 12, 11)
+
+
+# ── T12-a source 純新增鍵 ─────────────────────────────────────
+def test_source_path0_from_official(monkeypatch):
+    _today(monkeypatch, D(2026, 12, 14))
+    monkeypatch.setattr(ec, 'fetch_etf_official_premium', _off(data_date='2026/12/11'))
+    out = ec.calc_premium_discount({}, pd.DataFrame(), '0050.TW')
+    assert out['source'] == 'TWSE-MIS:all_etf'
+
+
+def test_source_path_a_from_hist(monkeypatch):
+    _today(monkeypatch, D(2026, 12, 14))
+    h = _hist_a([D(2026, 12, 10), D(2026, 12, 11)])
+    h['source'] = ['X:old', 'TWSE:OpenAPI:ETF:t']
+    monkeypatch.setattr(ec, 'fetch_etf_nav_history', lambda *a, **k: h)
+    out = ec.calc_premium_discount({}, pd.DataFrame(), '0050.TW')
+    assert out['source'] == 'TWSE:OpenAPI:ETF:t'  # 取資料日對應列，非第一列
+
+
+def test_source_path_b_joined_and_absent_column(monkeypatch):
+    _today(monkeypatch, D(2026, 12, 14))
+    h = pd.DataFrame({'date': ['2026-12-11'], 'nav': [100.0], 'source': ['FinMind:TaiwanETFNetAssetValue']})
+    monkeypatch.setattr(ec, 'fetch_etf_nav_history', lambda *a, **k: h)
+    df = pd.DataFrame({'Close': [100.2]}, index=pd.to_datetime(['2026-12-11']))
+    out = ec.calc_premium_discount({}, df, '0050.TW')
+    assert out['premium_pct'] is not None
+    assert out['source'] == 'FinMind:TaiwanETFNetAssetValue'
+    monkeypatch.setattr(ec, 'fetch_etf_nav_history', lambda *a, **k: h.drop(columns='source'))
+    out2 = ec.calc_premium_discount({}, df, '0050.TW')
+    assert 'source' not in out2 and out2['premium_pct'] is not None  # 無來源欄不猜
+
+
+def test_source_path_b2_holiday_fallback(monkeypatch):
+    _today(monkeypatch, D(2026, 12, 14))
+    h = pd.DataFrame({'date': ['2026-12-12'], 'nav': [100.0], 'source': ['Goodinfo:StockDetail']})
+    monkeypatch.setattr(ec, 'fetch_etf_nav_history', lambda *a, **k: h)
+    df = pd.DataFrame({'Close': [100.2]}, index=pd.to_datetime(['2026-12-11']))
+    out = ec.calc_premium_discount({}, df, '0050.TW')
+    assert out['premium_pct'] is not None and out['source'] == 'Goodinfo:StockDetail'
