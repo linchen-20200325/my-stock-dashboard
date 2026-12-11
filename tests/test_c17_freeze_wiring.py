@@ -22,7 +22,7 @@ def _v2_manifest_stub(monkeypatch):
     """Q34：旗標開啟路徑改讀 schema_version=2 manifest。既有接線測試的關注點是「隔離行為」，故以『現行 entries＋人工宣告當期 115Q2 的合成 meta』
     取代載入（不改任何斷言）；v2 驗證／覆蓋／回退本身見 tests/test_c17_manifest_v2.py。"""
     import shared.c17_quarantine as Q
-    meta = Q.ManifestMeta(2, Q.C17_MIN_MANIFEST_VERSION, ("115Q2",), "2026-12-01T00:00:00+00:00", "PR#0000", "G1")
+    meta = Q.ManifestMeta(2, Q.C17_MIN_MANIFEST_VERSION, ("115Q2",), "2026-12-01T00:00:00+00:00", "PR#1693", "G1", ("114Q2", "115Q2"))
     monkeypatch.setattr(Q, "load_manifest_v2", lambda *a, **k: (Q.load_manifest(), meta))
 
 
@@ -52,28 +52,28 @@ def test_bad_meta_fails_closed_no_guessing(meta):
 # ── 套用：只擋命中、不遞補、揭露 ──
 def test_current_season_hit_excluded_no_backfill():
     codes = ["2330", "1599", "2317"]
-    kept, note, ok = M._apply_c17_quarantine(codes, META, requested_n=3)
+    kept, note, ok = M._apply_c17_quarantine(codes, META, requested_n=3, loaded_seasons=("114Q2", "115Q2"))
     assert kept == ["2330", "2317"] and ok is True              # 保序、不遞補（不補第 4 檔）
     assert "requested_n=3 actual_n=2 excluded=1" in note and "1599@115Q2：C17_UNVERIFIED_SNAPSHOT" in note
     assert "排序母體有效性無法證明" in note                      # 母體聲明必揭露
 
 
 def test_prev_year_season_hit_excluded():
-    kept, note, _ = M._apply_c17_quarantine(["1776", "2401", "8050", "2330"], META, requested_n=4)
+    kept, note, _ = M._apply_c17_quarantine(["1776", "2401", "8050", "2330"], META, requested_n=4, loaded_seasons=("114Q2", "115Q2"))
     assert kept == ["2330"] and "1776@114Q2" in note and "2401@114Q2" in note and "8050@114Q2" in note
 
 
 def test_negative_controls_not_blocked():
     # 未在名單的股號不擋；15990 嚴格相等不命中
-    assert M._apply_c17_quarantine(["2330", "2317"], META, requested_n=2)[0] == ["2330", "2317"]
-    assert M._apply_c17_quarantine(["15990"], META, requested_n=1)[0] == ["15990"]
+    assert M._apply_c17_quarantine(["2330", "2317"], META, requested_n=2, loaded_seasons=("114Q2", "115Q2"))[0] == ["2330", "2317"]
+    assert M._apply_c17_quarantine(["15990"], META, requested_n=1, loaded_seasons=("114Q2", "115Q2"))[0] == ["15990"]
 
 
 def test_manifest_season_outside_candidate_seasons_fails_closed():
     """P1 S1：meta 換季後（候選 seasons 不再涵蓋 manifest 季別）不得默默放行 → ValueError（main 回 1）。"""
     m = {"roc_year": 116, "season": 1, "prev_roc_year": 115}
-    with pytest.raises(ValueError, match="候選季別集合以外"):
-        M._apply_c17_quarantine(["1776", "1599"], m, requested_n=2)
+    with pytest.raises(ValueError, match="未涵蓋"):
+        M._apply_c17_quarantine(["1776", "1599"], m, requested_n=2, loaded_seasons=("114Q2", "115Q2"))
 
 
 def test_injected_out_of_scope_manifest_row_turns_red():
@@ -88,13 +88,13 @@ def test_injected_out_of_scope_manifest_row_turns_red():
 
 
 def test_all_blocked_is_not_success():
-    kept, note, ok = M._apply_c17_quarantine(["1599"], META, requested_n=1)
+    kept, note, ok = M._apply_c17_quarantine(["1599"], META, requested_n=1, loaded_seasons=("114Q2", "115Q2"))
     assert kept == [] and ok is False and "無樣本" in note
 
 
 def test_code_with_dot_suffix_fails_closed():
     with pytest.raises(ValueError):
-        M._apply_c17_quarantine(["2330.TW"], META, requested_n=1)
+        M._apply_c17_quarantine(["2330.TW"], META, requested_n=1, loaded_seasons=("114Q2", "115Q2"))
 
 
 # ── main 端到端（全以 monkeypatch，零網路零檔案）──
@@ -108,6 +108,7 @@ def env(monkeypatch):
     monkeypatch.setattr(M, "_build_pe_name_maps", lambda: ({}, {}))
     monkeypatch.setattr(S, "get_ranked_picks", lambda *a, **k: (cands, ""))
     monkeypatch.setattr(L, "load_fundamentals_snapshot", lambda: (None, None, dict(META)))
+    monkeypatch.setattr(M, "_loaded_snapshot_seasons", lambda: ("114Q2", "115Q2"))
 
     def _freeze(codes, **kw):
         calls["freeze"].append((list(codes), dict(kw.get("names") or {})))
@@ -133,6 +134,7 @@ def test_flag_on_quarantines_and_never_backfills(env, capsys):
 def test_flag_on_meta_unusable_blocks_freeze_exit1(env, monkeypatch, capsys):
     calls, L = env
     monkeypatch.setattr(L, "load_fundamentals_snapshot", lambda: (None, None, {"roc_year": 115}))
+    monkeypatch.setattr(M, "_loaded_snapshot_seasons", lambda: ("114Q2", "115Q2"))
     assert M.main(["--top-n", "3", "--c17-quarantine"]) == 1
     assert calls["freeze"] == [] and "本次不凍結" in capsys.readouterr().out
 
@@ -181,7 +183,7 @@ def test_public_log_shows_only_generic_reason_code_never_internal_details():
     """G1 SHOULD-1：公開 Actions log 不得含內部函式名／PR 編號／取數版本／機制描述（manifest 細節留在 manifest）。"""
     import json
     m = json.loads((REPO / "shared" / "c17_quarantine_manifest.json").read_text(encoding="utf-8"))
-    _kept, note, _ok = M._apply_c17_quarantine(["1599", "1776", "2401", "8050"], META, requested_n=4)
+    _kept, note, _ok = M._apply_c17_quarantine(["1599", "1776", "2401", "8050"], META, requested_n=4, loaded_seasons=("114Q2", "115Q2"))
     for e in m["entries"]:
         assert e["reason"] not in note and e["data_version"] not in note
     for bad in ("_find_col", "#1591", "MOPS", "t163sb04", "子字串", "誤配", "fetched", "REFETCH"):
@@ -191,6 +193,7 @@ def test_public_log_shows_only_generic_reason_code_never_internal_details():
 def test_flag_on_manifest_season_outside_blocks_freeze_exit1(env, monkeypatch):
     calls, L = env
     monkeypatch.setattr(L, "load_fundamentals_snapshot", lambda: (None, None, {"roc_year": 116, "season": 1, "prev_roc_year": 115}))
+    monkeypatch.setattr(M, "_loaded_snapshot_seasons", lambda: ("114Q2", "115Q2"))
     assert M.main(["--top-n", "3", "--c17-quarantine"]) == 1 and calls["freeze"] == []
 
 

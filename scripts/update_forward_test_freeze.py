@@ -22,6 +22,7 @@ cron 無 OAuth 用不了)。本腳本每月自動跑「完整選股網」→ 取
 from __future__ import annotations
 
 import argparse
+import re
 import datetime as _dt
 import sys
 from pathlib import Path
@@ -62,7 +63,7 @@ def _build_pe_name_maps() -> tuple[dict, dict]:
 C17_PUBLIC_REASON_CODE = "C17_UNVERIFIED_SNAPSHOT"   # 公開 log 用通用原因碼（不含內部函式名／PR 編號／取數版本）
 
 
-def _c17_candidates(codes: list[str], meta: dict) -> list[dict]:
+def _c17_candidates(codes: list[str], meta: dict, loaded_seasons: "tuple[str, ...] | None" = None) -> list[dict]:
     """AUD-C17 C3 接入：把凍結候選碼配上「本腳本能證明的排序所依賴季別」＝本期＋去年同季（自快照 meta；#1644 契約）。
 
     季別格式 "{民國年}Q{季}"（與 data_cache/fundamentals 檔名同格式）。⚠ 範圍限制（誠實揭露）：排序另會讀其他季別
@@ -82,10 +83,31 @@ def _c17_candidates(codes: list[str], meta: dict) -> list[dict]:
     if prev_roc != roc - 1:
         raise ValueError("快照 meta 的 prev_roc_year 不等於 roc_year-1，無法確認去年同季")
     _seasons = [f"{roc}Q{season}", f"{prev_roc}Q{season}"]
+    if loaded_seasons is not None:
+        # Q34（P1 c7617783502）：R3 跨季趨勢讀快照目錄內**全部**已載入季別；依賴集合＝{當期, 去年同季} ∪ 已載入季別（當期在前，順序穩定）
+        if (isinstance(loaded_seasons, (str, bytes)) or not all(isinstance(x, str) and re.fullmatch(r"[0-9]{3}Q[1-4]", x) for x in loaded_seasons)):
+            raise ValueError("loaded_seasons 必須是 'NNNQn' 字串序列")
+        _seasons += sorted(set(loaded_seasons) - set(_seasons))
     return [{"stock_id": str(c), "seasons": list(_seasons)} for c in codes]
 
 
-def _apply_c17_quarantine(codes: list[str], meta: dict, *, requested_n: int, manifest=None):
+def _loaded_snapshot_seasons() -> tuple[str, ...]:
+    """快照目錄內實際已載入的全部季別（R3 跨季趨勢的實際讀入範圍；本機唯讀、無網路）。讀不到／空／缺欄 → ValueError（fail-closed，不猜）。"""
+    from src.data.stock.fundamentals_snapshot_loader import load_all_fundamentals_quarters
+    _df = load_all_fundamentals_quarters()
+    if _df is None or getattr(_df, "empty", True) or not {"roc_year", "season"} <= set(_df.columns):
+        raise ValueError("無法判定快照已載入季別（空或缺 roc_year／season 欄），不凍結")
+    _pairs = _df[["roc_year", "season"]].drop_duplicates()
+    _out = set()
+    for _r, _s in zip(_pairs["roc_year"].tolist(), _pairs["season"].tolist()):
+        if not (float(_r).is_integer() and float(_s).is_integer() and 1 <= int(_s) <= 4 and int(_r) >= 1):
+            raise ValueError("快照季別欄位值不合法，不凍結")
+        _out.add(f"{int(_r):03d}Q{int(_s)}")
+    return tuple(sorted(_out))
+
+
+def _apply_c17_quarantine(codes: list[str], meta: dict, *, requested_n: int, manifest=None,
+                          loaded_seasons: "tuple[str, ...] | None" = None, covered_quarters: "tuple[str, ...] | None" = None):
     """AUD-C17 C3：對「已截成前 N 名」的候選套用離線隔離名單 → (保留碼清單, note, ok)。
 
     只擋 (股號, 季別) 命中者；**不遞補**（實際樣本可少於 requested_n）；ok=False＝無樣本（不得造成功）。
@@ -96,9 +118,13 @@ def _apply_c17_quarantine(codes: list[str], meta: dict, *, requested_n: int, man
     if manifest is None:
         _m, _mmeta = load_manifest_v2()                   # Q34：schema_version=2 嚴格驗證（v1／未知版本／回退／畸形→例外→呼叫端 fail-closed）
         _eff = _mmeta.effective_quarters
+        covered_quarters = _mmeta.covered_quarters
     else:
         _m = manifest                                     # 注入路徑（單測）：沿用既有 entries 契約；覆蓋檢查見 effective_quarters 參數
-    _cands = _c17_candidates(codes, meta)
+    if loaded_seasons is None and manifest is None:
+        # production 路徑（manifest=None）必須帶實際已載入季別；注入 manifest 的單測路徑才可省略（沿用僅當期＋去年同季，非 production）
+        raise ValueError("缺少快照已載入季別（loaded_seasons），無法證明依賴季別全覆蓋，不凍結")
+    _cands = _c17_candidates(codes, meta, loaded_seasons)
     _covered = {x for c in _cands for x in c["seasons"]}
     _outside = sorted({str(e["season"]) for e in _m} - _covered)
     if _outside:
@@ -107,6 +133,11 @@ def _apply_c17_quarantine(codes: list[str], meta: dict, *, requested_n: int, man
     if _eff is not None and _cands and _cands[0]["seasons"][0] not in _eff:
         # Q34：反向覆蓋——當期未被人工宣告的 effective_quarters 涵蓋 → fail-closed（不得以空名單／殘留舊列靜默放行）
         raise ValueError("manifest 未涵蓋當期季別（需人工更新 manifest 後才可凍結）")
+    if covered_quarters is not None and _cands:
+        _uncovered = sorted(set(_cands[0]["seasons"]) - set(covered_quarters))
+        if _uncovered:
+            # Q34：manifest 列／候選（依賴）季別集合／快照已載入季別三者須同步；任一季未被 manifest 宣告涵蓋 → fail-closed
+            raise ValueError(f"manifest 未涵蓋依賴季別 {_uncovered}（需人工更新 manifest 後才可凍結）")
     _res = apply_quarantine(_cands, _m, requested_n=requested_n)
     # 公開 Actions log：只印通用原因碼（細節留 manifest；G1 SHOULD-1：不外露內部函式名／PR 編號／取數版本）
     _note = (f"requested_n={_res.requested_n} actual_n={_res.actual_n} excluded={len(_res.excluded)}"
@@ -169,7 +200,7 @@ def main(argv=None) -> int:
         try:
             from src.data.stock.fundamentals_snapshot_loader import load_fundamentals_snapshot
             _meta = load_fundamentals_snapshot()[2]   # st.cache_data（TTL 1 日）：與 get_ranked_picks 內部同一份快取，第二次為 cache hit、無額外 IO
-            _codes, _qnote, _qok = _apply_c17_quarantine(_codes, _meta, requested_n=len(_codes))   # 截取後、隔離前的候選數（≠ --top-n；池短於 top_n 時不失真）
+            _codes, _qnote, _qok = _apply_c17_quarantine(_codes, _meta, requested_n=len(_codes), loaded_seasons=_loaded_snapshot_seasons())   # 截取後、隔離前的候選數（≠ --top-n；池短於 top_n 時不失真）
         except Exception as _e:  # noqa: BLE001 — manifest／meta／候選形狀任一失敗：寧可不凍結，不得放行未隔離候選
             print(f"[ft_freeze] ❌ C17 隔離無法套用，本次不凍結：{type(_e).__name__}: {scrub_secrets(str(_e))}")
             return 1

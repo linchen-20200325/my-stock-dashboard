@@ -27,15 +27,15 @@ from typing import Iterable, Mapping, Sequence, Tuple
 
 MANIFEST_PATH = Path(__file__).resolve().parent / "c17_quarantine_manifest.json"
 REQUIRED_ENTRY_KEYS = ("stock_id", "season", "reason", "data_version", "release_condition")
-_SEASON_RE = re.compile(r"^\d{3}Q[1-4]$")
+_SEASON_RE = re.compile(r"^[0-9]{3}Q[1-4]$")
 #: Q34（GPT c7581270667 01:20Z／AI2 定案 02:01Z）manifest schema_version=2：只接受 2；缺或未知＝拒收（fail-closed）。
 MANIFEST_SCHEMA_VERSION = 2
 #: manifest_version 下限（程式常數；⛔ 不放 manifest 檔）。每次更新 manifest 的同一 PR 必須同步 bump 本常數（只防事後回退／衝突合併回舊檔）。
 C17_MIN_MANIFEST_VERSION = 1
 _MANIFEST_V2_KEYS = {"_comment", "version", "entries", "schema_version", "manifest_version",
-                     "effective_quarters", "generated_at", "basis", "reviewed_by"}
-_GENERATED_AT_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?(Z|\+00:00)$")   # 拒：緊湊式／微秒／空白分隔／-00:00
-_BASIS_RE = re.compile(r"^(PR#\d+|[0-9a-f]{7,40})$")
+                     "effective_quarters", "covered_quarters", "generated_at", "basis", "reviewed_by"}
+_GENERATED_AT_RE = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(:[0-9]{2})?(Z|\+00:00)$")   # 拒：緊湊式／微秒／空白分隔／-00:00
+_BASIS_RE = re.compile(r"^(PR#[1-9][0-9]*|[0-9a-f]{7,40})$")   # PR# 必須 ≥1（拒 PR#0／前導 0）；[0-9] 避免 \d 吃全形數字
 _ROLE_RE = re.compile(r"^[A-Z][A-Z0-9_-]{0,31}$")
 POPULATION_CAVEAT = "排序母體有效性無法證明（同號錯值離線不可偵）→ 下一 cohort 凍結不可判；本名單僅已知可見子集"
 
@@ -160,6 +160,7 @@ class ManifestMeta:
     generated_at: str
     basis: str
     reviewed_by: str
+    covered_quarters: Tuple[str, ...] = ()
 
 
 def _prev_year_same_quarter(q: str) -> str:
@@ -213,11 +214,18 @@ def validate_manifest_v2(data: object, *, now: "_dt.datetime | None" = None) -> 
     if not isinstance(rb, str) or not _ROLE_RE.match(rb):
         raise ManifestError("manifest.reviewed_by must be a role code (attestation, not identity)")
     entries = validate_manifest({"entries": data.get("entries")})        # 逐列檢查沿用 v1 驗證（不放寬）
-    allowed = {eq[0], _prev_year_same_quarter(eq[0])}
-    bad = sorted({str(e["season"]) for e in entries} - allowed)
+    cq = data.get("covered_quarters")
+    if (not isinstance(cq, list) or not cq or len(set(cq)) != len(cq)
+            or any(not (isinstance(x, str) and _SEASON_RE.match(x)) for x in cq)):
+        raise ManifestError("manifest.covered_quarters must be a non-empty list of unique 'NNNQn' strings "
+                            "(every quarter the ranking depends on that this manifest was reviewed against)")
+    need = {eq[0], _prev_year_same_quarter(eq[0])}
+    if need - set(cq):
+        raise ManifestError(f"manifest.covered_quarters must include the current and prior-year same quarter: {sorted(need - set(cq))}")
+    bad = sorted({str(e["season"]) for e in entries} - set(cq))
     if bad:
-        raise ManifestError(f"manifest.entries season outside {{current, prior-year same quarter}}: {bad}")
-    return entries, ManifestMeta(sv, mv, (eq[0],), gen.isoformat(), basis, rb)
+        raise ManifestError(f"manifest.entries season outside covered_quarters: {bad}")
+    return entries, ManifestMeta(sv, mv, (eq[0],), gen.isoformat(), basis, rb, tuple(sorted(cq)))
 
 
 def load_manifest_v2(path: Path | str = MANIFEST_PATH, *, now: "_dt.datetime | None" = None) -> Tuple[Tuple[Mapping, ...], ManifestMeta]:

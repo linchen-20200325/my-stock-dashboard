@@ -8,7 +8,6 @@
 """
 from __future__ import annotations
 
-import copy
 import datetime as dt
 import importlib.util
 import json
@@ -32,6 +31,7 @@ def _entry(sid="1599", season="115Q2"):
 
 def _m(**over):
     d = {"schema_version": 2, "manifest_version": Q.C17_MIN_MANIFEST_VERSION, "effective_quarters": ["115Q2"],
+         "covered_quarters": ["114Q2", "115Q2"],
          "generated_at": "2026-12-01T00:00:00Z", "basis": "PR#1700", "reviewed_by": "G1", "entries": [_entry()]}
     d.update(over)
     return {k: v for k, v in d.items() if v is not _DEL}
@@ -46,11 +46,11 @@ def _write(tmp_path, d):
     return p
 
 
-def _apply(tmp_path, d, codes=("2330", "1599"), meta=META, monkeypatch=None):
+def _apply(tmp_path, d, codes=("2330", "1599"), meta=META, monkeypatch=None, loaded=("114Q2", "115Q2")):
     p = _write(tmp_path, d)
     orig = Q.load_manifest_v2
     monkeypatch.setattr(Q, "load_manifest_v2", lambda *a, **k: orig(p, now=NOW))
-    return S._apply_c17_quarantine(list(codes), meta, requested_n=len(codes))
+    return S._apply_c17_quarantine(list(codes), meta, requested_n=len(codes), loaded_seasons=loaded)
 
 
 # ── A 覆蓋 ──
@@ -67,12 +67,12 @@ def test_a2_reviewed_empty_list_is_legal_noop(tmp_path, monkeypatch):           
 # ── B 缺季（反向覆蓋）──
 def test_b4_current_not_in_effective_raises_even_with_empty_entries(tmp_path, monkeypatch):
     with pytest.raises(ValueError, match="未涵蓋當期"):
-        _apply(tmp_path, _m(effective_quarters=["115Q1"], entries=[]), monkeypatch=monkeypatch)
+        _apply(tmp_path, _m(effective_quarters=["115Q1"], covered_quarters=["114Q1", "115Q1", "114Q2", "115Q2"], entries=[]), monkeypatch=monkeypatch)
 
 
 def test_b5_current_not_in_effective_with_old_rows_raises_uncovered(tmp_path, monkeypatch):
     with pytest.raises(ValueError):
-        _apply(tmp_path, _m(effective_quarters=["114Q4"], entries=[_entry("1776", "114Q2")]), monkeypatch=monkeypatch)
+        _apply(tmp_path, _m(effective_quarters=["114Q4"], covered_quarters=["113Q4", "114Q4", "114Q2"], entries=[_entry("1776", "114Q2")]), monkeypatch=monkeypatch)
 
 
 def test_b6_entry_season_outside_current_and_prior_year_rejected_at_load(tmp_path):
@@ -189,6 +189,7 @@ def env(monkeypatch):
     monkeypatch.setattr(S, "_build_pe_name_maps", lambda: ({}, {}))
     monkeypatch.setattr(SS, "get_ranked_picks", lambda *a, **k: (cands, ""))
     monkeypatch.setattr(L, "load_fundamentals_snapshot", lambda: (None, None, dict(META)))
+    monkeypatch.setattr(S, "_loaded_snapshot_seasons", lambda: ("114Q2", "115Q2"))
 
     def _freeze(codes, **kw):
         calls["freeze"].append(list(codes))
@@ -207,6 +208,7 @@ def test_main_flag_on_season_rolled_without_manifest_update_exits_1_no_freeze(en
     calls, L = env
     _use_manifest(monkeypatch, tmp_path, _m(entries=[]))                       # 已審空名單但只宣告 115Q2
     monkeypatch.setattr(L, "load_fundamentals_snapshot", lambda: (None, None, {"roc_year": 115, "season": 3, "prev_roc_year": 114}))
+    monkeypatch.setattr(S, "_loaded_snapshot_seasons", lambda: ("114Q3", "115Q3"))
     assert S.main(["--cohort", "2026-12-10", "--top-n", "3", "--c17-quarantine"]) == 1
     out = capsys.readouterr().out
     assert calls["freeze"] == [] and "未涵蓋當期" in out and "reviewed_by" not in out
@@ -273,10 +275,10 @@ def _mutated_module(tmp_path, path, old, new, name):
 def test_mutation_a_drop_current_in_effective_check_turns_red(tmp_path, monkeypatch):
     old = '''    if _eff is not None and _cands and _cands[0]["seasons"][0] not in _eff:'''
     mod = _mutated_module(tmp_path, "scripts/update_forward_test_freeze.py", old, "    if False:", "mut_a")
-    p = _write(tmp_path, _m(effective_quarters=["115Q1"], entries=[]))
+    p = _write(tmp_path, _m(effective_quarters=["115Q1"], covered_quarters=["114Q1", "115Q1", "114Q2", "115Q2"], entries=[]))
     orig = Q.load_manifest_v2
     monkeypatch.setattr(Q, "load_manifest_v2", lambda *a, **k: orig(p, now=NOW))
-    assert mod._apply_c17_quarantine(["2330"], META, requested_n=1)[2] is True     # 突變：缺當期卻靜默放行（正常碼必 raise，見 test_b4）
+    assert mod._apply_c17_quarantine(["2330"], META, requested_n=1, loaded_seasons=("114Q2", "115Q2"))[2] is True     # 突變：缺當期卻靜默放行（正常碼必 raise，見 test_b4）
 
 
 def test_mutation_b_drop_floor_comparison_turns_red(tmp_path):
@@ -337,3 +339,100 @@ def test_nit3_injected_manifest_path_is_test_only_no_production_caller():
         for m in re.finditer(r"_apply_c17_quarantine\([^)]*manifest\s*=\s*(?!None)", p.read_text(encoding="utf-8")):
             hits.append(str(p.relative_to(root)))
     assert hits == [], hits
+
+
+# ── Q34 承重補強（P1 c7617783502）：manifest 須涵蓋「實際依賴」全部季別（R3 趨勢讀快照內全部已載入季別）──
+SIX = ("114Q1", "114Q2", "114Q3", "114Q4", "115Q1", "115Q2")      # 現況：快照已載入 6 季
+FOUR_MISSING = ["114Q1", "114Q3", "114Q4", "115Q1"]
+
+
+def test_c1_loaded_six_seasons_all_covered_passes(tmp_path, monkeypatch):
+    kept, _n, ok = _apply(tmp_path, _m(covered_quarters=list(SIX)), loaded=SIX, monkeypatch=monkeypatch)
+    assert kept == ["2330"] and ok
+
+
+def test_c2_only_current_and_prior_year_covered_but_six_loaded_fails_closed_naming_the_four(tmp_path, monkeypatch):
+    with pytest.raises(ValueError) as ei:
+        _apply(tmp_path, _m(), loaded=SIX, monkeypatch=monkeypatch)      # manifest 只涵蓋 {114Q2,115Q2}
+    for q in FOUR_MISSING:
+        assert q in str(ei.value)
+    assert "114Q2" not in str(ei.value).split("[")[1]
+
+
+@pytest.mark.parametrize("missing", FOUR_MISSING)
+def test_c3_each_single_missing_dependent_season_fails_closed(tmp_path, monkeypatch, missing):
+    cov = [q for q in SIX if q != missing]
+    with pytest.raises(ValueError, match=missing):
+        _apply(tmp_path, _m(covered_quarters=cov), loaded=SIX, monkeypatch=monkeypatch)
+
+
+def test_c4_new_quarter_loaded_but_manifest_not_rolled_fails_closed(tmp_path, monkeypatch):
+    with pytest.raises(ValueError, match="115Q3"):
+        _apply(tmp_path, _m(covered_quarters=list(SIX)), loaded=SIX + ("115Q3",), monkeypatch=monkeypatch)
+
+
+def test_c5_production_path_without_loaded_seasons_fails_closed(tmp_path, monkeypatch):
+    with pytest.raises(ValueError, match="loaded_seasons"):
+        _apply(tmp_path, _m(), loaded=None, monkeypatch=monkeypatch)
+
+
+@pytest.mark.parametrize("bad", [_DEL, [], "115Q2", ["115Q2", "115Q2"], ["115Q5"], [115], ["114Q2"], ["115Q2"], ["１１５Q2", "114Q2"]])
+def test_c6_covered_quarters_schema_rejected(bad):
+    with pytest.raises(Q.ManifestError):
+        Q.validate_manifest_v2(_m(covered_quarters=bad), now=NOW)
+
+
+def test_c7_entry_season_must_be_inside_covered_quarters():
+    with pytest.raises(Q.ManifestError, match="covered_quarters"):
+        Q.validate_manifest_v2(_m(entries=[_entry("1776", "114Q3")]), now=NOW)
+    Q.validate_manifest_v2(_m(covered_quarters=["114Q2", "114Q3", "115Q2"], entries=[_entry("1776", "114Q3")]), now=NOW)
+
+
+@pytest.mark.parametrize("basis", ["PR#0", "PR#00", "PR#01", "PR#１２", "PR#", "pr#12"])
+def test_c8_basis_rejects_zero_leading_zero_and_fullwidth_digits(basis):
+    with pytest.raises(Q.ManifestError):
+        Q.validate_manifest_v2(_m(basis=basis), now=NOW)
+
+
+@pytest.mark.parametrize("basis", ["PR#1", "PR#1700", "PR#1693"])
+def test_c9_basis_accepts_positive_pr_numbers(basis):
+    Q.validate_manifest_v2(_m(basis=basis), now=NOW)
+
+
+def test_c10_fullwidth_digits_rejected_in_season_and_generated_at():
+    with pytest.raises(Q.ManifestError):
+        Q.validate_manifest_v2(_m(effective_quarters=["１１５Q2"]), now=NOW)
+    with pytest.raises(Q.ManifestError):
+        Q.validate_manifest_v2(_m(generated_at="２０２６-12-01T00:00:00Z"), now=NOW)
+
+
+def test_c11_loaded_snapshot_seasons_reads_real_frame_and_fails_closed_on_bad(monkeypatch):
+    import pandas as pd
+    import src.data.stock.fundamentals_snapshot_loader as L
+    df = pd.DataFrame({"roc_year": [114, 114, 115, 115, 115], "season": [3, 4, 1, 1, 2]})
+    monkeypatch.setattr(L, "load_all_fundamentals_quarters", lambda: df)
+    assert S._loaded_snapshot_seasons() == ("114Q3", "114Q4", "115Q1", "115Q2")
+    for bad in (pd.DataFrame(), None, pd.DataFrame({"roc_year": [115]}), pd.DataFrame({"roc_year": [115], "season": [5]}),
+                pd.DataFrame({"roc_year": [0], "season": [2]}), pd.DataFrame({"roc_year": [115.5], "season": [2]})):
+        monkeypatch.setattr(L, "load_all_fundamentals_quarters", lambda b=bad: b)
+        with pytest.raises(ValueError):
+            S._loaded_snapshot_seasons()
+
+
+def test_c12_candidates_union_is_ordered_current_first_and_dedup():
+    c = S._c17_candidates(["2330"], META, SIX)
+    assert c[0]["seasons"][:2] == ["115Q2", "114Q2"] and sorted(c[0]["seasons"]) == sorted(SIX)
+    with pytest.raises(ValueError):
+        S._c17_candidates(["2330"], META, "115Q2")
+    with pytest.raises(ValueError):
+        S._c17_candidates(["2330"], META, ("115Q9",))
+
+
+def test_c13_mutation_drop_dependency_coverage_check_turns_red(tmp_path, monkeypatch):
+    old = '    if covered_quarters is not None and _cands:'
+    mod = _mutated_module(tmp_path, "scripts/update_forward_test_freeze.py", old, "    if False:", "mut_cov")
+    p = _write(tmp_path, _m())
+    orig = Q.load_manifest_v2
+    monkeypatch.setattr(Q, "load_manifest_v2", lambda *a, **k: orig(p, now=NOW))
+    # 突變：未涵蓋 4 季卻放行（正常碼必 raise，見 test_c2）
+    assert mod._apply_c17_quarantine(["2330"], META, requested_n=1, loaded_seasons=SIX)[2] is True
