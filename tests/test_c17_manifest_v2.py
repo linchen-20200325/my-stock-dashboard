@@ -136,18 +136,19 @@ def test_d10_effective_must_be_exactly_one_wellformed_quarter(eq):              
 
 
 @pytest.mark.parametrize("ga", [None, "", "  ", "not-a-date", "2026-12-01T00:00:00", "2026-12-01", "2026-12-01T08:00:00+08:00",
-                                "2026-12-01T00:00:00-05:00", 20261201, "2026-12-12T00:00:00Z"])
+                                "2026-12-01T00:00:00-05:00", 20261201, "2026-12-12T00:00:00Z",
+                                "20261201T0500Z", "2026-12-01T00:00:00.123456Z", "2026-12-01 00:00:00Z", "2026-12-01T00:00:00-00:00"])
 def test_d11_generated_at_must_be_utc_aware_and_not_in_future(ga):                  # S-2
     with pytest.raises(Q.ManifestError):
         Q.validate_manifest_v2(_m(generated_at=ga), now=NOW)
 
 
-@pytest.mark.parametrize("ga", ["2026-12-01T00:00:00Z", "2026-12-01T00:00:00+00:00", "2026-12-11T03:00:00Z"])
+@pytest.mark.parametrize("ga", ["2026-12-01T00:00:00Z", "2026-12-01T00:00:00+00:00", "2026-12-11T03:00:00Z", "2026-12-11T03:00Z"])
 def test_generated_at_utc_forms_accepted(ga):
     Q.validate_manifest_v2(_m(generated_at=ga), now=NOW)
 
 
-@pytest.mark.parametrize("k,v", [("basis", _DEL), ("basis", ""), ("basis", "pr1700"), ("basis", "PR#"), ("basis", 1700),
+@pytest.mark.parametrize("k,v", [("basis", _DEL), ("basis", ""), ("basis", "pr1700"), ("basis", "PR#"), ("basis", "abcdef"), ("basis", "a" * 41), ("basis", "PR#0x"), ("basis", 1700),
                                  ("reviewed_by", _DEL), ("reviewed_by", ""), ("reviewed_by", "  "), ("reviewed_by", "chen"), ("reviewed_by", 5)])
 def test_d11_basis_and_reviewed_by_required_and_shaped(k, v):
     with pytest.raises(Q.ManifestError):
@@ -307,5 +308,32 @@ def test_mutation_d_drop_existing_outside_check_turns_red(tmp_path, monkeypatch)
 
 
 def test_mutation_e_utc_offset_check_dropped_turns_red(tmp_path):
-    mod = _mutated_module(tmp_path, "shared/c17_quarantine.py", "or d.utcoffset() != _dt.timedelta(0)", "", "mut_e")
+    src = (REPO / "shared/c17_quarantine.py").read_text(encoding="utf-8")
+    assert src.count("or d.utcoffset() != _dt.timedelta(0)") == 1 and src.count("(Z|\\+00:00)$") == 1
+    p = tmp_path / "mut_e.py"
+    p.write_text(src.replace("or d.utcoffset() != _dt.timedelta(0)", "").replace("(Z|\\+00:00)$", "(Z|[+-]\\d{2}:\\d{2})$"), encoding="utf-8")   # 同時放寬格式閘與 offset 閘
+    spec = importlib.util.spec_from_file_location("mut_e", p)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules["mut_e"] = mod
+    spec.loader.exec_module(mod)
     mod.validate_manifest_v2(_m(generated_at="2026-12-01T08:00:00+08:00"), now=NOW)               # 突變：非 UTC 通過（正常碼必 raise）
+
+
+def test_nit1_basis_hex_bounds_are_7_to_40():
+    for ok in ("abcdef1", "a" * 40, "PR#1700"):
+        Q.validate_manifest_v2(_m(basis=ok), now=NOW)
+    for bad in ("abcdef", "a" * 41, "ABCDEF1"):
+        with pytest.raises(Q.ManifestError):
+            Q.validate_manifest_v2(_m(basis=bad), now=NOW)
+
+
+def test_nit3_injected_manifest_path_is_test_only_no_production_caller():
+    """注入路徑（manifest=...）略過反向覆蓋，僅供單測：production 不得傳 manifest（呼叫端只有 main 的 `_apply_c17_quarantine(..., manifest=None)` 預設）。"""
+    import pathlib
+    import re
+    root = pathlib.Path(__file__).resolve().parent.parent
+    hits = []
+    for p in list((root / "src").rglob("*.py")) + list((root / "scripts").rglob("*.py")) + list((root / "shared").rglob("*.py")):
+        for m in re.finditer(r"_apply_c17_quarantine\([^)]*manifest\s*=\s*(?!None)", p.read_text(encoding="utf-8")):
+            hits.append(str(p.relative_to(root)))
+    assert hits == [], hits

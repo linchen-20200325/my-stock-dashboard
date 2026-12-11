@@ -34,6 +34,7 @@ MANIFEST_SCHEMA_VERSION = 2
 C17_MIN_MANIFEST_VERSION = 1
 _MANIFEST_V2_KEYS = {"_comment", "version", "entries", "schema_version", "manifest_version",
                      "effective_quarters", "generated_at", "basis", "reviewed_by"}
+_GENERATED_AT_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?(Z|\+00:00)$")   # 拒：緊湊式／微秒／空白分隔／-00:00
 _BASIS_RE = re.compile(r"^(PR#\d+|[0-9a-f]{7,40})$")
 _ROLE_RE = re.compile(r"^[A-Z][A-Z0-9_-]{0,31}$")
 POPULATION_CAVEAT = "排序母體有效性無法證明（同號錯值離線不可偵）→ 下一 cohort 凍結不可判；本名單僅已知可見子集"
@@ -170,6 +171,8 @@ def _parse_utc_aware(v: object) -> "_dt.datetime":
     if not (isinstance(v, str) and v.strip()):
         raise ManifestError("manifest.generated_at missing or empty")
     raw = v.strip()
+    if not _GENERATED_AT_RE.match(raw):
+        raise ManifestError("manifest.generated_at must be ISO 8601 extended form (YYYY-MM-DDTHH:MM[:SS]Z)")
     try:
         d = _dt.datetime.fromisoformat(raw[:-1] + "+00:00" if raw.endswith("Z") else raw)
     except ValueError as e:
