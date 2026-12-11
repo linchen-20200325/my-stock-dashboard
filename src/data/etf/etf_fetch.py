@@ -989,8 +989,8 @@ def fetch_etf_official_premium(ticker: str, ver: int = 6) -> dict | None:
         return _hit
     try:
         _res = _fetch_etf_official_premium_body(ticker, ver)
-    except _CachedFailure as _cf:
-        return _etf_official_premium_fail_cooldown.fail(_key, _gen, _cf.payload)
+    except _CachedFailure:   # payload 恆為 None（本體只拋 _CachedFailure(None)）；不引用例外變數（A-6 流出點守衛）
+        return _etf_official_premium_fail_cooldown.fail(_key, _gen, None)
     _etf_official_premium_fail_cooldown.success(_key)
     return _res
 
