@@ -1,82 +1,316 @@
-"""共同口徑 f／g／h＋compute_cache_staleness「無法判定」（#1199 c7612176310；AI2 第一批）。全離線。"""
+"""共同口徑 f／g／h／a／b＋M1–M4（GPT c7581270667 12/11 核證；#1199 c7612176310）。全離線。"""
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 import pandas as pd
 import pytest
 
+from shared import release_contract as RC
 from shared.release_contract import (
-    DataKey, FreshnessDimensions, ReleaseState, classify_release_state, dedupe_by_key, freshness_dimensions)
+    DataKey, ReleaseState as S, classify_release_state, dedupe_by_key, freshness_dimensions, select_version_at)
+from shared.trading_days import CalendarSets
 from src.data.macro import macro_cache_reader as R
 from src.data.macro.cache_staleness_verdict import compute_cache_staleness_with_verdict as W
 
-T = date(2026, 12, 11)
+T = date(2026, 12, 11)          # 週五
+TP = timezone(timedelta(hours=8))
 
 
-def _c(**kw):
-    base = dict(today=T, as_of=date(2026, 12, 10), has_value=True, next_expected_release=date(2026, 12, 14))
+def now_at(y, m, d, h=0, mi=0, s=0):
+    return datetime(y, m, d, h, mi, s, tzinfo=TP)
+
+
+def cal(closed=(), unclassified=(), years=(2026,)):
+    return CalendarSets(frozenset(closed), frozenset(), frozenset(unclassified), frozenset(years))
+
+
+def cls(**kw):
+    base = dict(now=now_at(2026, 12, 11, 10), as_of=date(2026, 12, 10), has_value=True,
+                next_expected_release_at=now_at(2026, 12, 11, 17), prior_complete=True)
     base.update(kw)
     return classify_release_state(**base)
 
 
-def test_state_priority_and_each_state():
-    assert _c(evaluated=False, source_quarantined=True) is ReleaseState.NOT_EVALUATED
-    assert _c(source_quarantined=True, upstream_state="FETCH_FAILED") is ReleaseState.SOURCE_QUARANTINED
-    assert _c(upstream_state="FETCH_FAILED") is ReleaseState.FETCH_FAILED
-    assert _c(has_value=False) is ReleaseState.MISSING_DATA
-    assert _c(as_of=None) is ReleaseState.MISSING_DATA
-    assert _c() is ReleaseState.NOT_YET_PUBLISHED
-    assert _c(next_expected_release=T) is ReleaseState.RELEASE_DUE
-    assert _c(next_expected_release=date(2026, 12, 1)) is ReleaseState.RELEASE_DUE
+# ── M2 單一正式判定：時點 ─────────────────────────────────────────────
 
-
-@pytest.mark.parametrize("kw", [
-    dict(next_expected_release=None),                 # 發布時點未證實 → 不補、無法判定
-    dict(as_of=date(2026, 12, 12)),                   # 未來資料日
-    dict(as_of=datetime(2026, 12, 10, 9, 0)),         # datetime 非 date
-    dict(next_expected_release=datetime(2026, 12, 14)),
+@pytest.mark.parametrize("h,mi,s,state", [
+    (9, 0, 0, S.NOT_YET_PUBLISHED),          # 今日 09:00 不是 RELEASE_DUE
+    (16, 59, 59, S.NOT_YET_PUBLISHED),
+    (17, 0, 0, S.RELEASE_DUE),               # 自 17:00:00 起成立
+    (17, 0, 1, S.RELEASE_DUE),
 ])
-def test_undetermined_never_filled(kw):
-    assert _c(**kw) is ReleaseState.UNDETERMINED
+def test_two_entries_agree_at_boundaries(h, mi, s, state):
+    n = now_at(2026, 12, 11, h, mi, s)
+    a = RC.assess_release("twse_fmtqik", date(2026, 12, 10), now=n, calendar=cal())
+    direct = cls(now=n)
+    assert a.state is state and direct.release is state          # 兩入口對拍
+    assert a.next_release_at == now_at(2026, 12, 11, 17)
 
 
-def test_no_new_data_does_not_change_axis():
-    assert _c(upstream_state="NO_NEW_DATA") is ReleaseState.NOT_YET_PUBLISHED
+def test_parity_grid_every_30_minutes():
+    for k in range(48):
+        n = now_at(2026, 12, 11) + timedelta(minutes=30 * k)
+        a = RC.assess_release("twse_fmtqik", date(2026, 12, 10), now=n, calendar=cal())
+        assert a.state is cls(now=n).release
 
 
-@pytest.mark.parametrize("up", ["UNDETERMINED", "fetch_failed", "Fetch_Failed", "bogus", None])
-def test_upstream_whitelist_unknown_or_undetermined_is_undetermined(up):
-    assert _c(upstream_state=up) is ReleaseState.UNDETERMINED
+def test_date_granularity_never_concludes_intraday():
+    assert cls(next_expected_release_at=date(2026, 12, 11)).release is S.UNDETERMINED
 
 
-def test_today_must_be_plain_date():
+def test_dst_cross_market_instants():
+    ny = ZoneInfo("America/New_York")
+    # 2026-03-08 美國進入夏令。台北 3/9 週一。紐約 3/9 04:30 EDT(UTC-4)＝台北 16:30 → 尚未到 17:00
+    n = datetime(2026, 3, 9, 4, 30, tzinfo=ny)
+    a = RC.assess_release("twse_fmtqik", date(2026, 3, 6), now=n, calendar=cal())
+    assert a.expected_latest_observation == date(2026, 3, 6) and a.state is S.NOT_YET_PUBLISHED
+    # 紐約 3/9 05:30 EDT ＝台北 17:30 → 已到
+    n2 = datetime(2026, 3, 9, 5, 30, tzinfo=ny)
+    b = RC.assess_release("twse_fmtqik", date(2026, 3, 6), now=n2, calendar=cal())
+    assert b.expected_latest_observation == date(2026, 3, 9) and b.state is S.RELEASE_DUE
+    # 冬令（EST，UTC-5）同樣的紐約 04:30 ＝ 台北 17:30
+    n3 = datetime(2026, 12, 10, 4, 30, tzinfo=ny)
+    c = RC.assess_release("twse_fmtqik", date(2026, 12, 9), now=n3, calendar=cal())
+    assert c.expected_latest_observation == date(2026, 12, 10)
+
+
+def test_calendar_end_is_undetermined():
+    c = cal(years=(2026,))
+    # 2027 未涵蓋
+    a = RC.assess_release("twse_fmtqik", date(2026, 12, 31), now=now_at(2027, 1, 4, 18), calendar=c)
+    assert a.state is S.UNDETERMINED
+    # 2026-12-31 晚間：E 可判，但下一個應發布日在 2027（超出覆蓋）→ 無法判定，非「尚未發布」
+    b = RC.assess_release("twse_fmtqik", date(2026, 12, 31), now=now_at(2026, 12, 31, 20), calendar=c)
+    assert b.state is S.UNDETERMINED and b.next_release_at is None
+
+
+def test_naive_and_non_date_inputs():
     with pytest.raises(TypeError):
-        _c(today=datetime(2026, 12, 11))
-
-
-def test_dimensions_independent():
-    d = freshness_dimensions(date(2026, 12, 8), today=T, calendar_kind="weekday",
-                             next_expected_release=date(2026, 12, 9), ttl_days=7)
-    assert d == FreshnessDimensions(3, 3, 2, 7)           # 延遲 3 平日、距今 3 曆日、預期落差 2、TTL 7：四量各自
-    d2 = freshness_dimensions(date(2026, 12, 8), today=T)
-    assert d2 == FreshnessDimensions(None, 3, None, None)  # 無來源參數 → None，不代入
-    d3 = freshness_dimensions(date(2026, 12, 8), today=T, next_expected_release=date(2026, 12, 20))
-    assert d3.expected_release_gap_days == -9              # 尚未到期：保留負值（還差 9 天），不夾 0
-    assert freshness_dimensions(None, today=T, ttl_days=True) == FreshnessDimensions(None, None, None, None)
-    assert freshness_dimensions(date(2026, 12, 12), today=T).age_calendar_days is None
-
-
-def test_dedupe_key_versions_kept_and_reported():
-    recs = [("2330", date(2026, 6, 30), "v1"), ("2330", date(2026, 6, 30), "v1"),
-            ("2330", date(2026, 6, 30), "v2"), ("2330", date(2026, 6, 30), None),
-            ("2317", date(2026, 6, 30), "v1")]
-    kept, conf = dedupe_by_key(recs, lambda r: DataKey(*r))
-    assert len(kept) == 4 and kept[0] == recs[0] and kept[1] == recs[2]
-    assert conf == (("2330", date(2026, 6, 30), ("v1", "v2", None)),)
-    assert dedupe_by_key([], lambda r: r) == ([], ())
+        cls(now=datetime(2026, 12, 11, 10))
     with pytest.raises(TypeError):
-        dedupe_by_key([1], lambda r: r)
+        cls(next_expected_release_at=datetime(2026, 12, 11, 17))
+    with pytest.raises(TypeError):
+        RC.assess_release("twse_fmtqik", T, now=datetime(2026, 12, 11, 18), calendar=cal())
+    for kw in (dict(has_value=1), dict(evaluated="yes"), dict(source_quarantined=None), dict(prior_complete=1),
+               dict(upstream_state=None)):
+        with pytest.raises(TypeError):
+            cls(**kw)
+
+
+# ── 發布時效軸 ────────────────────────────────────────────────────────
+
+def test_release_axis_matrix():
+    assert cls(now=now_at(2026, 12, 11, 18)).release is S.RELEASE_DUE
+    assert cls(has_value=False, as_of=None).release is S.NOT_YET_PUBLISHED      # 無值且尚未發布≠缺值
+    assert cls(has_value=False, as_of=None, now=now_at(2026, 12, 11, 18)).release is S.MISSING_DATA
+    assert cls(has_value=False, as_of=None, next_expected_release_at=None).release is S.MISSING_DATA
+    assert cls(as_of=None).release is S.MISSING_DATA
+    assert cls(next_expected_release_at=None).release is S.UNDETERMINED          # 時點未證實，不以抓取日補
+    assert cls(as_of=date(2026, 12, 12)).release is S.UNDETERMINED               # 未來資料日
+    assert cls(as_of=datetime(2026, 12, 10, 1, tzinfo=TP)).release is S.UNDETERMINED
+
+
+def test_prior_complete_required_for_not_yet():
+    assert cls(prior_complete=None).release is S.UNDETERMINED
+    assert cls(prior_complete=False).release is S.RELEASE_DUE      # 歷史缺口不被「下一期未到」掩蓋
+    assert cls(prior_complete=True).release is S.NOT_YET_PUBLISHED
+
+
+# ── M4 來源軸獨立 ─────────────────────────────────────────────────────
+
+def test_quarantine_plus_not_evaluated_both_kept():
+    j = cls(source_quarantined=True, evaluated=False)
+    assert j.source_states == (S.SOURCE_QUARANTINED, S.NOT_EVALUATED) and j.primary is S.SOURCE_QUARANTINED
+    assert j.release is S.NOT_YET_PUBLISHED                         # 不由隔離推新舊
+
+
+def test_source_states_do_not_change_release_axis():
+    base = cls().release
+    for kw in (dict(source_quarantined=True), dict(upstream_state="FETCH_FAILED"), dict(evaluated=False),
+               dict(upstream_state="NO_NEW_DATA")):
+        assert cls(**kw).release is base
+
+
+def test_primary_priority_and_upstream_whitelist():
+    assert cls(upstream_state="FETCH_FAILED", evaluated=False).primary is S.FETCH_FAILED
+    assert cls(evaluated=False).primary is S.NOT_EVALUATED
+    assert cls(upstream_state="NO_NEW_DATA").primary is S.NOT_YET_PUBLISHED
+    for up in ("UNDETERMINED", "fetch_failed", "bogus"):
+        j = cls(upstream_state=up)
+        assert S.UNDETERMINED in j.source_states and j.primary is S.UNDETERMINED
+        assert j.release is S.NOT_YET_PUBLISHED
+
+
+def test_unknown_calendar_affects_only_release_axis():
+    a = RC.assess_release("twse_fmtqik", date(2026, 12, 10), now=now_at(2026, 12, 11, 18), calendar=None,
+                          source_quarantined=True)
+    assert a.state is S.UNDETERMINED and a.judgement.source_states == (S.SOURCE_QUARANTINED,)
+    assert a.judgement.primary is S.SOURCE_QUARANTINED
+
+
+# ── a／b ─────────────────────────────────────────────────────────────
+
+def test_project_hour_matches_producers():
+    from src.services import official_twse_cache_producer as P1, official_twse_mi5mins_cache_producer as P2
+    assert P1.PUBLISH_AFTER_TAIPEI_HOUR == P2.PUBLISH_AFTER_TAIPEI_HOUR == RC.TWSE_PROJECT_PUBLISH_HOUR_TAIPEI
+
+
+def test_only_evidenced_sources_registered():
+    assert set(RC.RELEASE_RULES) == {"twse_fmtqik", "twse_mi_5mins_hist"}
+    assert all(r.evidence == RC.EVIDENCE_PROJECT_DEFINED for r in RC.RELEASE_RULES.values())
+
+
+@pytest.mark.parametrize("key", ["yahoo_twii", ["twse_fmtqik"], {"a": 1}, None, 5])
+def test_unregistered_or_bad_source_key_undetermined(key):
+    a = RC.assess_release(key, date(2026, 12, 10), now=now_at(2026, 12, 11, 20), calendar=cal())
+    assert a.state is S.UNDETERMINED and a.expected_latest_observation is None
+
+
+def test_unregistered_but_no_value_is_still_missing_fact():
+    a = RC.assess_release("yahoo_twii", None, now=now_at(2026, 12, 11, 20), calendar=cal(), has_value=False)
+    assert a.state is S.MISSING_DATA
+
+
+def test_due_with_missing_dates_and_holiday():
+    a = RC.assess_release("twse_fmtqik", date(2026, 12, 9), now=now_at(2026, 12, 12, 12),
+                          calendar=cal(closed=[date(2026, 12, 11)]))
+    assert a.expected_latest_observation == date(2026, 12, 10) and a.state is S.RELEASE_DUE
+    assert a.missing_observation_dates == (date(2026, 12, 10),) and a.missed_releases == 1
+    w = RC.assess_release("twse_fmtqik", date(2026, 12, 11), now=now_at(2026, 12, 12, 12), calendar=cal())
+    assert w.state is S.NOT_YET_PUBLISHED and w.next_release_at == now_at(2026, 12, 14, 17)
+
+
+def test_unclassified_today_not_skipped_as_closed():
+    a = RC.assess_release("twse_fmtqik", date(2026, 12, 10), now=now_at(2026, 12, 11, 18),
+                          calendar=cal(unclassified=[date(2026, 12, 11)]))
+    assert a.state is S.UNDETERMINED and a.expected_latest_observation is None
+
+
+def test_unclassified_inside_interval_gives_no_period_count():
+    a = RC.assess_release("twse_fmtqik", date(2026, 12, 8), now=now_at(2026, 12, 11, 18),
+                          calendar=cal(unclassified=[date(2026, 12, 9)]))
+    assert a.missing_observation_dates is None and a.missed_releases is None
+
+
+def test_as_of_ahead_of_window_is_contradiction_not_data_error():
+    a = RC.assess_release("twse_fmtqik", date(2026, 12, 11), now=now_at(2026, 12, 11, 10), calendar=cal())
+    assert a.state is S.UNDETERMINED and "非官方證明" in a.reason
+    assert a.expected_latest_observation == date(2026, 12, 10)
+
+
+# ── M3 四量 ──────────────────────────────────────────────────────────
+
+def test_dims_ages_are_separate_and_unit_labelled():
+    d = freshness_dimensions(date(2026, 12, 4), now=now_at(2026, 12, 8, 10), calendar_kind="weekday")
+    assert d.age_calendar_days == 4 and d.age_weekdays == 2 and d.age_trading_days is None   # 平日不冒充交易日
+    t = freshness_dimensions(date(2026, 12, 4), now=now_at(2026, 12, 8, 10), calendar=cal(), calendar_kind="twse")
+    assert t.age_trading_days == 2 and t.age_weekdays is None
+    holiday = freshness_dimensions(date(2026, 12, 4), now=now_at(2026, 12, 8, 10),
+                                   calendar=cal(closed=[date(2026, 12, 7)]), calendar_kind="twse")
+    assert holiday.age_trading_days == 1
+
+
+def test_dims_trading_age_none_when_calendar_unproven():
+    empty = CalendarSets(frozenset(), frozenset(), frozenset(), frozenset())
+    d = freshness_dimensions(date(2026, 12, 9), now=now_at(2026, 12, 11, 10), calendar=empty, calendar_kind="twse")
+    assert d.age_trading_days is None and d.age_calendar_days == 2
+    assert freshness_dimensions(date(2026, 12, 9), now=now_at(2026, 12, 11), calendar=None,
+                                calendar_kind="twse").age_trading_days is None
+
+
+def test_dims_acquisition_delay_independent_of_age():
+    pub, acq = now_at(2026, 12, 10, 17), now_at(2026, 12, 11, 9, 30)
+    d = freshness_dimensions(date(2026, 12, 10), now=now_at(2026, 12, 11, 10), published_at=pub, acquired_at=acq)
+    assert d.acquisition_delay == timedelta(hours=16, minutes=30) and d.age_calendar_days == 1
+    # 取得早於發布（矛盾）→ None；naive → None（不猜時區）
+    assert freshness_dimensions(date(2026, 12, 10), now=now_at(2026, 12, 11), published_at=acq,
+                                acquired_at=pub).acquisition_delay is None
+    assert freshness_dimensions(date(2026, 12, 10), now=now_at(2026, 12, 11), published_at=datetime(2026, 12, 10, 17),
+                                acquired_at=acq).acquisition_delay is None
+    # 缺一個 → None
+    assert freshness_dimensions(date(2026, 12, 10), now=now_at(2026, 12, 11), acquired_at=acq).acquisition_delay is None
+
+
+def test_dims_ttl_original_unit_not_converted():
+    n = now_at(2026, 12, 11, 10)
+    d = freshness_dimensions(date(2026, 12, 10), now=n, ttl_value=90, ttl_unit="s")
+    assert d.ttl == RC.Ttl(90, "s")                                   # 秒不強轉成分／天
+    assert freshness_dimensions(date(2026, 12, 10), now=n, ttl_value=2, ttl_unit="min").ttl == RC.Ttl(2, "min")
+    assert freshness_dimensions(date(2026, 12, 10), now=n, ttl_value=0, ttl_unit="d").ttl == RC.Ttl(0, "d")
+    for v, u in ((-1, "s"), (True, "s"), (3.0, "s"), ("7", "s"), (5, "hours"), (5, None), (None, "s")):
+        assert freshness_dimensions(date(2026, 12, 10), now=n, ttl_value=v, ttl_unit=u).ttl is None
+    # TTL 不影響其他三量
+    a = freshness_dimensions(date(2026, 12, 10), now=n)
+    b = freshness_dimensions(date(2026, 12, 10), now=n, ttl_value=1, ttl_unit="s")
+    assert (a.age_calendar_days, a.acquisition_delay, a.release_gap) == (b.age_calendar_days, b.acquisition_delay, b.release_gap)
+
+
+def test_dims_release_gap_shows_history_not_next_release():
+    # 資料日 12/07，現在 12/11 18:00：12/08、09、10、11 已到期而缺
+    d = freshness_dimensions(date(2026, 12, 7), now=now_at(2026, 12, 11, 18), calendar=cal(), source_key="twse_fmtqik")
+    assert d.release_gap.missing == (date(2026, 12, 8), date(2026, 12, 9), date(2026, 12, 10), date(2026, 12, 11))
+    assert d.release_gap.earliest_deadline == now_at(2026, 12, 8, 17)
+    # 沒缺口＝判得出的空缺口（≠ None）
+    ok = freshness_dimensions(date(2026, 12, 11), now=now_at(2026, 12, 11, 18), calendar=cal(), source_key="twse_fmtqik")
+    assert ok.release_gap == RC.ReleaseGap((), None)
+    # 17:00 前：12/11 未到期，不算缺
+    early = freshness_dimensions(date(2026, 12, 10), now=now_at(2026, 12, 11, 9), calendar=cal(), source_key="twse_fmtqik")
+    assert early.release_gap == RC.ReleaseGap((), None)
+
+
+@pytest.mark.parametrize("kw", [dict(source_key="yahoo_twii"), dict(source_key=None), dict(calendar=None),
+                                dict(calendar=cal(unclassified=[date(2026, 12, 9)]))])
+def test_dims_release_gap_none_when_unproven(kw):
+    base = dict(calendar=cal(), source_key="twse_fmtqik")
+    base.update(kw)
+    assert freshness_dimensions(date(2026, 12, 7), now=now_at(2026, 12, 11, 18), **base).release_gap is None
+
+
+def test_dims_bad_asof_and_naive_now():
+    assert freshness_dimensions(date(2026, 12, 12), now=now_at(2026, 12, 11)).age_calendar_days is None
+    assert freshness_dimensions(None, now=now_at(2026, 12, 11)).age_calendar_days is None
+    with pytest.raises(TypeError):
+        freshness_dimensions(T, now=datetime(2026, 12, 11))
+
+
+# ── M1 去重／版本 ─────────────────────────────────────────────────────
+
+def _rec(identity, ver, val, obs=date(2026, 6, 30), at=None):
+    return dict(i=identity, v=ver, val=val, obs=obs, at=at)
+
+
+KEY = lambda r: DataKey(r["i"], r["obs"], r["v"])          # noqa: E731
+CONTENT = lambda r: r["val"]                               # noqa: E731
+
+
+def test_same_key_same_content_is_idempotent():
+    a, b = _rec("2330", "v1", 1.0), _rec("2330", "v1", 1.0)
+    r = dedupe_by_key([a, b], KEY, CONTENT)
+    assert r.kept == (a,) and r.conflicts == () and r.duplicates_dropped == 1
+
+
+@pytest.mark.parametrize("ver", ["v1", None])
+def test_same_key_different_value_conflict_quarantined_no_first_or_last(ver):
+    a, b, c = _rec("2330", ver, 1.0), _rec("2330", ver, 2.0), _rec("2317", "v1", 5.0)
+    r = dedupe_by_key([a, b, c], KEY, CONTENT)
+    assert r.kept == (c,)                                              # 衝突兩筆都不留（不任選首／末）
+    assert len(r.conflicts) == 1 and r.conflicts[0][1] == (a, b)
+
+
+def test_different_versions_all_kept_not_conflict():
+    a, b, c = _rec("2330", "v1", 1.0), _rec("2330", "v2", 2.0), _rec("2330", None, 3.0)
+    r = dedupe_by_key([a, b, c], KEY, CONTENT)
+    assert r.kept == (a, b, c) and r.conflicts == ()
+
+
+def test_key_order_preserved_and_bad_key_rejected():
+    a, b = _rec("A", "v1", 1), _rec("B", "v1", 2)
+    assert dedupe_by_key([b, a, b], KEY, CONTENT).kept == (b, a)
+    assert dedupe_by_key([], KEY, CONTENT).kept == ()
+    with pytest.raises(TypeError):
+        dedupe_by_key([1], lambda r: r, lambda r: r)
 
 
 @pytest.mark.parametrize("bad", [dict(identity=""), dict(observation_date="2026-06-30"),
@@ -86,6 +320,43 @@ def test_datakey_validation(bad):
     kw.update(bad)
     with pytest.raises((ValueError, TypeError)):
         DataKey(**kw)
+
+
+def test_datakey_normalized():
+    assert DataKey("0050 ", date(2026, 6, 30), " v1") == DataKey("0050", date(2026, 6, 30), "v1")
+
+
+def _sel(rows, at):
+    return select_version_at(rows, key_of=KEY, available_at_of=lambda r: r["at"], evaluated_at=at)
+
+
+def test_select_version_by_pit_available_time():
+    v1 = _rec("2330", "v1", 1.0, at=now_at(2026, 8, 21, 12))
+    v2 = _rec("2330", "v2", 2.0, at=now_at(2026, 9, 18, 12))
+    assert _sel([v1, v2], now_at(2026, 9, 1)).selected is v1          # 評估瞬間 v2 尚不可得（不倒填）
+    assert _sel([v1, v2], now_at(2026, 10, 1)).selected is v2
+    assert _sel([v1, v2], now_at(2026, 8, 1)).selected is None
+
+
+def test_select_version_unproven_revision_not_guessed():
+    v1 = _rec("2330", "v1", 1.0, at=now_at(2026, 8, 21))
+    none_ver = _rec("2330", None, 2.0, at=now_at(2026, 9, 1))
+    no_time = _rec("2330", "v2", 2.0, at=None)
+    assert _sel([v1, none_ver], now_at(2026, 10, 1)).selected is None
+    assert _sel([v1, no_time], now_at(2026, 10, 1)).selected is None
+    tie_a = _rec("2330", "v1", 1.0, at=now_at(2026, 8, 21))
+    tie_b = _rec("2330", "v2", 2.0, at=now_at(2026, 8, 21))
+    assert _sel([tie_a, tie_b], now_at(2026, 10, 1)).selected is None
+    assert _sel([], now_at(2026, 10, 1)).selected is None
+    assert _sel([v1, _rec("2317", "v1", 1.0, at=now_at(2026, 8, 21))], now_at(2026, 10, 1)).selected is None
+    with pytest.raises(TypeError):
+        _sel([v1], datetime(2026, 10, 1))
+
+
+def test_select_single_unversioned_with_available_time():
+    one = _rec("2330", None, 1.0, at=now_at(2026, 8, 21))
+    assert _sel([one], now_at(2026, 10, 1)).selected is one
+    assert _sel([_rec("2330", None, 1.0, at=None)], now_at(2026, 10, 1)).selected is None
 
 
 # ── compute_cache_staleness 加註層 ─────────────────────────────────────
@@ -132,196 +403,3 @@ def test_wrapper_monthly_undetermined_when_indicator_unknown(tmp_path):
     assert (r["verdict"] == "undetermined") == (r["periods_behind"] is None)
 
 
-# ── 第二批 a／b：下一次應有發布 ───────────────────────────────────────
-from datetime import timedelta, timezone  # noqa: E402
-
-from shared import release_contract as RC  # noqa: E402
-from shared.trading_days import CalendarSets  # noqa: E402
-
-_TP = timezone(timedelta(hours=8))
-
-
-def _cal(closed=()):
-    return CalendarSets(frozenset(closed), frozenset(), frozenset(), frozenset({2026}))
-
-
-def _now(y, m, d, h, mi=0):
-    return datetime(y, m, d, h, mi, tzinfo=_TP)
-
-
-def test_project_hour_matches_producers():
-    from src.services import official_twse_cache_producer as P1, official_twse_mi5mins_cache_producer as P2
-    assert P1.PUBLISH_AFTER_TAIPEI_HOUR == P2.PUBLISH_AFTER_TAIPEI_HOUR == RC.TWSE_PROJECT_PUBLISH_HOUR_TAIPEI
-
-
-def test_only_evidenced_sources_registered():
-    assert set(RC.RELEASE_RULES) == {"twse_fmtqik", "twse_mi_5mins_hist"}
-    assert all(r.evidence == RC.EVIDENCE_PROJECT_DEFINED for r in RC.RELEASE_RULES.values())
-
-
-def test_unregistered_source_undetermined_no_guess():
-    a = RC.assess_release("yahoo_twii", date(2026, 12, 10), now=_now(2026, 12, 11, 20), calendar=_cal())
-    assert a.state is ReleaseState.UNDETERMINED and a.expected_latest_observation is None
-
-
-def test_before_cutoff_not_misjudged_due():
-    # 2026-12-11(五) 10:00：今日未到 17:00，應有最新＝12/10(四)；as_of=12/10 → 尚未發布下一期，非過期
-    a = RC.assess_release("twse_fmtqik", date(2026, 12, 10), now=_now(2026, 12, 11, 10), calendar=_cal())
-    assert a.state is ReleaseState.NOT_YET_PUBLISHED and a.missed_releases == 0
-    assert a.next_release_at == _now(2026, 12, 11, 17)
-
-
-def test_after_cutoff_missing_today_is_due():
-    a = RC.assess_release("twse_fmtqik", date(2026, 12, 10), now=_now(2026, 12, 11, 17, 1), calendar=_cal())
-    assert a.state is ReleaseState.RELEASE_DUE and a.missed_releases == 1
-    assert a.expected_latest_observation == date(2026, 12, 11)
-
-
-def test_weekend_and_holiday_roll_back():
-    # 週六 12/12 → 應有最新＝12/11；下一期＝週一 12/14 17:00
-    a = RC.assess_release("twse_fmtqik", date(2026, 12, 11), now=_now(2026, 12, 12, 12), calendar=_cal())
-    assert a.state is ReleaseState.NOT_YET_PUBLISHED and a.next_release_at == _now(2026, 12, 14, 17)
-    # 12/11 為臨時休市：週六時應有最新＝12/10
-    b = RC.assess_release("twse_fmtqik", date(2026, 12, 9), now=_now(2026, 12, 12, 12),
-                          calendar=_cal(closed=[date(2026, 12, 11)]))
-    assert b.expected_latest_observation == date(2026, 12, 10) and b.state is ReleaseState.RELEASE_DUE
-    assert b.missed_releases == 1
-
-
-def test_utc_now_converted_to_taipei():
-    # UTC 09:23 ＝ 台北 17:23（cron 時點）→ 今日已發布
-    n = datetime(2026, 12, 11, 9, 23, tzinfo=timezone.utc)
-    a = RC.assess_release("twse_mi_5mins_hist", date(2026, 12, 10), now=n, calendar=_cal())
-    assert a.state is ReleaseState.RELEASE_DUE and a.expected_latest_observation == date(2026, 12, 11)
-
-
-@pytest.mark.parametrize("kw", [
-    dict(as_of=None), dict(as_of=date(2026, 12, 14)), dict(calendar=None),
-    dict(as_of=datetime(2026, 12, 10, 1)),
-])
-def test_ab_undetermined_cases(kw):
-    base = dict(as_of=date(2026, 12, 10), now=_now(2026, 12, 11, 18), calendar=_cal())
-    base.update(kw)
-    a = RC.assess_release("twse_fmtqik", base.pop("as_of"), **base)
-    assert a.state is ReleaseState.UNDETERMINED
-
-
-def test_uncovered_year_unclassified_not_skipped():
-    cal = CalendarSets(frozenset(), frozenset(), frozenset(), frozenset({2025}))
-    a = RC.assess_release("twse_fmtqik", date(2026, 12, 10), now=_now(2026, 12, 11, 18), calendar=cal)
-    assert a.state is ReleaseState.UNDETERMINED
-
-
-def test_as_of_ahead_of_rule_is_contradiction():
-    # 12/11 10:00 資料日卻是 12/11（規則下尚未發布）→ 矛盾，不下結論
-    a = RC.assess_release("twse_fmtqik", date(2026, 12, 11), now=_now(2026, 12, 11, 10), calendar=_cal())
-    assert a.state is ReleaseState.UNDETERMINED and a.expected_latest_observation == date(2026, 12, 10)
-
-
-def test_naive_now_rejected():
-    with pytest.raises(TypeError):
-        RC.assess_release("twse_fmtqik", T, now=datetime(2026, 12, 11, 18), calendar=_cal())
-
-
-# ── O1 S1／S2／NIT 回應 ────────────────────────────────────────────────
-
-def test_dims_pairwise_isolation():
-    # 只給 TTL → 落差必為 None（不被 TTL 污染）
-    assert freshness_dimensions(date(2026, 12, 8), today=T, ttl_days=7).expected_release_gap_days is None
-    # 只給下次發布日 → TTL 必為 None
-    assert freshness_dimensions(date(2026, 12, 8), today=T,
-                                next_expected_release=date(2026, 12, 9)).ttl_days is None
-    # TTL 邊界：0 可、負／bool／float → None
-    assert freshness_dimensions(date(2026, 12, 8), today=T, ttl_days=0).ttl_days == 0
-    for bad in (-1, True, 3.0, "7"):
-        assert freshness_dimensions(date(2026, 12, 8), today=T, ttl_days=bad).ttl_days is None
-    # 資料日缺 → 距今／延遲 None，但落差與 TTL 照算
-    d = freshness_dimensions(None, today=T, next_expected_release=date(2026, 12, 9), ttl_days=3)
-    assert d == FreshnessDimensions(None, None, 2, 3)
-    # 距今不受 next_expected／ttl 影響
-    assert freshness_dimensions(date(2026, 12, 8), today=T, ttl_days=1,
-                                next_expected_release=date(2026, 12, 1)).age_calendar_days == 3
-
-
-def test_gap_sign_preserved():
-    f = lambda n: freshness_dimensions(date(2026, 12, 8), today=T, next_expected_release=n).expected_release_gap_days
-    assert f(date(2026, 12, 11)) == 0 and f(date(2026, 12, 12)) == -1 and f(date(2026, 12, 10)) == 1
-
-
-def test_delay_none_when_calendar_not_covering():
-    empty = CalendarSets(frozenset(), frozenset(), frozenset(), frozenset())
-    d = freshness_dimensions(date(2026, 12, 9), today=T, calendar=empty, calendar_kind="twse")
-    assert d.delay_trading_days is None and d.age_calendar_days == 2      # 不填上界推算值
-    d2 = freshness_dimensions(date(2026, 12, 9), today=T, calendar=None, calendar_kind="twse")
-    assert d2.delay_trading_days is None
-    ok = freshness_dimensions(date(2026, 12, 9), today=T, calendar=CalendarSets(
-        frozenset(), frozenset(), frozenset(), frozenset({2026})), calendar_kind="twse")
-    assert ok.delay_trading_days == 2
-
-
-def test_dedupe_keeps_first_not_last():
-    a, b = ("x", date(2026, 6, 30), "v1", "first"), ("x", date(2026, 6, 30), "v1", "last")
-    kept, _ = dedupe_by_key([a, b], lambda r: DataKey(*r[:3]))
-    assert kept == [a]
-
-
-def test_identity_and_version_normalized():
-    assert DataKey("0050 ", date(2026, 6, 30), " v1") == DataKey("0050", date(2026, 6, 30), "v1")
-    kept, _ = dedupe_by_key([("0050", 1), ("0050 ", 2)], lambda r: DataKey(r[0], date(2026, 6, 30)))
-    assert len(kept) == 1
-
-
-def test_wrapper_unregistered_with_valid_df_is_undetermined(tmp_path):
-    r = W("no_such_dataset", cache_dir=tmp_path, df=_df("2026-12-10"), today=T)
-    assert r["verdict"] == "undetermined" and r["is_stale"] is True
-
-
-def test_wrapper_monthly_unknown_indicator_is_undetermined(tmp_path, monkeypatch):
-    monkeypatch.setitem(R.CACHE_DATASET_CADENCE, "zz_fake_monthly", ("monthly", "zz_no_such_indicator"))
-    r = W("zz_fake_monthly", cache_dir=tmp_path, df=_df("2026-10-01"), today=T)
-    assert r["periods_behind"] is None and r["is_stale"] is True
-    assert r["verdict"] == "undetermined"
-
-
-# ── O1 c7612625004（第二輪）─────────────────────────────────────────────
-
-def _cal2(unclassified=(), closed=()):
-    return CalendarSets(frozenset(closed), frozenset(), frozenset(unclassified), frozenset({2026}))
-
-
-def test_unclassified_today_not_skipped_as_closed():
-    # 12/11 單日無法分類：不可當休市往前找 12/10 → 必須無法判定
-    a = RC.assess_release("twse_fmtqik", date(2026, 12, 10), now=_now(2026, 12, 11, 18),
-                          calendar=_cal2(unclassified=[date(2026, 12, 11)]))
-    assert a.state is ReleaseState.UNDETERMINED and a.expected_latest_observation is None
-
-
-def test_unclassified_inside_interval_gives_no_period_count():
-    # E=12/11 可判；(12/08, 12/11] 內 12/09 無法分類 → 無法判定且不給期數
-    a = RC.assess_release("twse_fmtqik", date(2026, 12, 8), now=_now(2026, 12, 11, 18),
-                          calendar=_cal2(unclassified=[date(2026, 12, 9)]))
-    assert a.state is ReleaseState.UNDETERMINED and a.missed_releases is None
-    assert a.expected_latest_observation == date(2026, 12, 11)
-
-
-@pytest.mark.parametrize("h,mi,s,expect_e,state", [
-    (16, 59, 59, date(2026, 12, 10), ReleaseState.NOT_YET_PUBLISHED),
-    (17, 0, 0, date(2026, 12, 11), ReleaseState.RELEASE_DUE),
-    (17, 0, 1, date(2026, 12, 11), ReleaseState.RELEASE_DUE),
-])
-def test_cutoff_boundary_second_precision(h, mi, s, expect_e, state):
-    n = datetime(2026, 12, 11, h, mi, s, tzinfo=_TP)
-    a = RC.assess_release("twse_fmtqik", date(2026, 12, 10), now=n, calendar=_cal())
-    assert a.expected_latest_observation == expect_e and a.state is state
-
-
-def test_weekday_delay_across_weekend():
-    # 週五 12/04 → 週二 12/08：(12/04, 12/08] 平日＝週一、週二＝2（週末不計）；距今 4 曆日
-    d = freshness_dimensions(date(2026, 12, 4), today=date(2026, 12, 8), calendar_kind="weekday")
-    assert d.delay_trading_days == 2 and d.age_calendar_days == 4
-
-
-@pytest.mark.parametrize("bad", [["twse_fmtqik"], {"a": 1}, None, 5])
-def test_unhashable_or_nonstr_source_key_rejected_explicitly(bad):
-    a = RC.assess_release(bad, T, now=_now(2026, 12, 11, 18), calendar=_cal())
-    assert a.state is ReleaseState.UNDETERMINED

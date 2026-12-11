@@ -7,7 +7,7 @@
 - `verdict`：`"fresh"`／`"stale"`／`"undetermined"`。「判不出來」（dataset 未登記、缺 date 欄／日期無法解析、資料日晚於 today、
   月頻 indicator 判不出）＝`"undetermined"`，⛔ 不再與「真的過期」混為 `"stale"`；其餘依 `is_stale`。
   `is_stale` 本身**不變**（仍 True，§1 不假設新鮮）。
-- `dimensions`：`FreshnessDimensions`，只填「距今」（曆日）；延遲／預期落差／TTL 需來源參數 → None。
+- `dimensions`：`FreshnessDimensions`，只填「資料日距今（曆日）」；其餘五量需來源參數 → None。
 """
 from __future__ import annotations
 
@@ -46,5 +46,5 @@ def compute_cache_staleness_with_verdict(
     )
     out["verdict"] = VERDICT_UNDETERMINED if _undet else (VERDICT_STALE if out["is_stale"] else VERDICT_FRESH)
     ok_age = _as_of is not None and _as_of <= _today
-    out["dimensions"] = FreshnessDimensions(None, out["age_days"] if ok_age else None, None, None)
+    out["dimensions"] = FreshnessDimensions(out["age_days"] if ok_age else None, None, None, None, None, None)
     return out
