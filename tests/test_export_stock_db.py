@@ -122,6 +122,7 @@ def test_durable_export_from_real_parquet(tmp_path):
 
     cols = [d[1] for d in conn.execute("PRAGMA table_info(stock_fundamentals)")]
     assert {"stock_id", "revenue", "eps", "total_equity"}.issubset(cols)
+    assert "income_basis" in cols   # Q39:損益欄為年初至今累計的口徑標註(既有欄不動)
 
     # source_health：反映各維成敗（缺 token 的 live 表 → absent；離線表 → ok），不再默默消失
     assert "source_health" in tables

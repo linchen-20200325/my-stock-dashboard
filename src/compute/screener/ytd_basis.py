@@ -22,42 +22,16 @@
 """
 from __future__ import annotations
 
-import re
-
 import numpy as np
 import pandas as pd
 
-BASIS_YTD = "ytd_cumulative"
-BASIS_UNVERIFIED = "unverified"
+from shared.income_basis import BASIS_UNVERIFIED, BASIS_YTD, ytd_basis  # noqa: F401  (re-export;實作在 L0)
 
-_SOURCE_RE = re.compile(r"^MOPS:t163sb04:(sii|otc):Y(\d+)S(\d{2})$")
+__all__ = ["BASIS_UNVERIFIED", "BASIS_YTD", "ytd_basis", "single_quarter_candidates"]
 
 #: 需要單季化的損益**金額**欄(EPS 不在此列)。
 _FLOW_COLS = ("revenue", "gross_profit", "op_income", "net_income")
 _KEY = ["stock_id", "roc_year", "season"]
-
-
-def ytd_basis(df: pd.DataFrame) -> pd.Series:
-    """逐列口徑標註(index 對齊輸入)。缺欄／空表 → 全 `unverified`(或空 Series)。"""
-    if df is None:
-        return pd.Series(dtype=object)
-    if df.empty:
-        return pd.Series([], index=df.index, dtype=object)
-    need = ("source", "market", "roc_year", "season")
-    if any(c not in df.columns for c in need):
-        return pd.Series(BASIS_UNVERIFIED, index=df.index, dtype=object)
-    parts = df["source"].astype("string").str.extract(_SOURCE_RE)
-    parts.columns = ["m", "y", "s"]
-    y = pd.to_numeric(parts["y"], errors="coerce")
-    s = pd.to_numeric(parts["s"], errors="coerce")
-    ok = (
-        parts["m"].notna()
-        & (parts["m"] == df["market"].astype("string"))
-        & (y == pd.to_numeric(df["roc_year"], errors="coerce"))
-        & (s == pd.to_numeric(df["season"], errors="coerce"))
-    ).fillna(False).astype(bool)
-    return pd.Series(np.where(ok.to_numpy(), BASIS_YTD, BASIS_UNVERIFIED),
-                     index=df.index, dtype=object)
 
 
 def single_quarter_candidates(all_quarters: pd.DataFrame) -> pd.DataFrame:
