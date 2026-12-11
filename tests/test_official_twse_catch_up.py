@@ -126,8 +126,9 @@ class TestCatchUp:
         r = run(tmp_path, tp(11, 5), f, catch_up=True)
         assert r.status != "not_yet_published" and len(f.calls) == 1
 
-    def test_weekday_holiday_is_indistinguishable_from_a_trading_day(self, tmp_path, rn):
-        """無休市曆：平日國定假日同一般平日（取到前一營業日資料並如實存檔，資料日以官方列為準；既有限制，本批不新增）。"""
+    def test_always_true_injected_judge_cannot_tell_holidays_apart(self, tmp_path, rn):
+        """（歷史案例）以「恆為營業日」的注入判定跑補抓：平日國定假日無從區分，會取到前一營業日資料並如實存檔（資料日以官方列為準）。
+        真實接線須注入已核營業日判定（休市→not_business_day，見 TestBusinessDayProof）。"""
         _, run, _ = rn
         f = Fetch()
         assert run(tmp_path, tp(6, 5, 0), f, catch_up=True).status != "not_yet_published" and len(f.calls) == 1
@@ -148,8 +149,11 @@ class TestCatchUp:
     def test_dry_run_with_catch_up_only_judges(self, tmp_path, rn):
         _, run, ledger = rn
         f = Fetch()
-        r = run(tmp_path, tp(5, 5, 27), f, catch_up=True, dry_run=True)
-        assert r.status == "dry_run_would_fetch" and f.calls == [] and read_ledger(ledger, cache_dir=tmp_path).entries == ()
+        called = []
+        r = run(tmp_path, tp(5, 5, 27), f, catch_up=True, dry_run=True, business_day=lambda d: called.append(d) or True)
+        # dry-run 零網路：營業日證明（可能打休市表）一律不呼叫；本機無休市表→calendar_unverified（不 GET、不寫帳）
+        assert r.status == "not_yet_published" and r.reason == "calendar_unverified" and called == []
+        assert f.calls == [] and read_ledger(ledger, cache_dir=tmp_path).entries == ()
 
 
 # ═══════ fail closed 不變 ═══════
@@ -390,3 +394,59 @@ class TestVerifiedBusinessDay:
         assert r.reason == "calendar_unverified" and f.calls == []
         self._stub(monkeypatch)
         assert _f1(tmp_path, tp(5, 5, 27), f, catch_up=True, business_day=ok).status != "not_yet_published" and len(f.calls) == 1
+
+
+class TestCliSecondEndpoint:
+    def test_flag_reaches_both_endpoints_and_is_absent_without_flag(self):
+        mod = TestCli()._main()
+        seen: list = []
+
+        class R:
+            status, exit_code, wrote_cache, as_of, attempted = "not_yet_published", 0, False, None, False
+            taipei_day, outcome, ledger_recorded, n_rows, prior_outcome, reason = "2030-03-05", None, False, None, None, None
+
+        def mk(name, tolerant):
+            if tolerant:
+                def fn(dry_run, catch_up=False):
+                    seen.append((name, catch_up))
+                    return R()
+            else:
+                def fn(dry_run):
+                    seen.append((name, "absent"))
+                    return R()
+            return fn
+        try:
+            assert mod.main([], runner=mk("a", False), mi5mins_runner=mk("b", False)) == 0
+            assert mod.main(["--catch-up"], runner=mk("a", True), mi5mins_runner=mk("b", True)) == 0
+        finally:
+            sys.modules.pop("_cli_catch_up", None)
+        assert seen == [("a", "absent"), ("b", "absent"), ("a", True), ("b", True)]
+
+    def test_dropping_kw_from_the_second_call_turns_red(self):
+        import pathlib
+        text = (pathlib.Path(__file__).resolve().parent.parent / "scripts" / "update_official_twse_cache.py").read_text(encoding="utf-8")
+        assert "second = run_second(dry_run=args.dry_run, **_kw)" in text
+
+
+class TestVerifiedBusinessDayYear:
+    def test_cross_year_target_uses_target_year_not_execution_year(self, monkeypatch, tmp_path):
+        from datetime import date
+
+        from src.data.stock import twse_holiday_fetcher as hf
+        from src.services.trading_calendar_service import is_verified_business_day as ok
+        years = []
+
+        class Cal:
+            covered_years = frozenset({2030, 2031})
+
+            def dates_of(self, kind):
+                return set()
+
+        def fake(*, taipei_year):
+            years.append(taipei_year)
+            return Cal()
+        monkeypatch.setattr(hf, "fetch_twse_holiday_calendar", fake)
+        f = Fetch()
+        now = datetime(2031, 1, 1, 5, 0, tzinfo=TZ8)                                # 週三清晨：最近應發布＝2030-12-31（週二）17:00
+        r = _f1(tmp_path, now, f, catch_up=True, business_day=ok)
+        assert years == [2030] and r.status != "not_yet_published" and len(f.calls) == 1

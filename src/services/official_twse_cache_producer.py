@@ -225,10 +225,10 @@ REASON_CALENDAR_UNVERIFIED = "calendar_unverified"
 REASON_NOT_BUSINESS_DAY = "not_business_day"
 
 
-def _catch_up_day_verdict(business_day: object, target: object) -> str | None:
+def _catch_up_day_verdict(business_day: object, target: object, dry_run: bool = False) -> str | None:
     """補抓目標日（最近一個應已發布的平日）必須由呼叫端注入的「已核營業日」判定證明為營業日才放行（回 None）。
     未注入、判定拋例外、回傳非 bool → `calendar_unverified`（不猜、不 GET）；回 False（休市）→ `not_business_day`。"""
-    if not callable(business_day):
+    if dry_run or not callable(business_day):   # dry-run 不得觸發任何網路（營業日證明可能打休市表）→ 視為未核實、不呼叫
         return REASON_CALENDAR_UNVERIFIED
     try:
         ok = business_day(target)
@@ -282,7 +282,7 @@ def _update(moment: datetime, *, cache_dir: object, fetch: object, dry_run: bool
     if taipei.weekday() >= FIRST_WEEKEND_WEEKDAY or taipei.hour < PUBLISH_AFTER_TAIPEI_HOUR:
         if not (catch_up and not _catch_up_covered(cache_dir, taipei)):
             return ProducerResult(status=STATUS_NOT_YET_PUBLISHED, taipei_day=day_iso)
-        verdict = _catch_up_day_verdict(business_day, _latest_publish_cutoff(taipei).date())
+        verdict = _catch_up_day_verdict(business_day, _latest_publish_cutoff(taipei).date(), dry_run)
         if verdict is not None:
             return ProducerResult(status=STATUS_NOT_YET_PUBLISHED, taipei_day=day_iso, reason=verdict)
 
