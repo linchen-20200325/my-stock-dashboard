@@ -1,0 +1,172 @@
+"""tests/test_release_axis_revert_chain.py — 資料發布時效顯示層（#1697；`RELEASE_AXIS_DRAFT` 預設關）的還原鏈新頭節。
+
+`src/services/ui2/real_canonical.py` 已被 `tests/test_twii_corrupt_revert_chain.py`（W-TWII-CORRUPT-A）等舊鏈鎖定為「還原後等於基底 sha」；
+本批在該檔新增發布時效接線（`now` 可選參數、`_unreadable`／`_twii_release_lines`／`_regime_release_lines`／`_with_release_lines`）⇒ 在
+A-6 還原入口（`tests/test_a6_revert_chain.py::a6_revert_for`）**最前面往前再接一節** `release_axis_revert_for`
+（比照 C17／A-6 接鏈作法；⛔ 不動任何舊表／舊基底 sha、不放寬任何斷言、不 skip、不刪測試）。有意識的接鏈，不是漏改。
+
+基底 ＝ 本批開工時的 origin/main `80b5c143`（可重跑：`git show 80b5c143:src/services/ui2/real_canonical.py | sha256sum`）。測試不依賴 git（sha 與還原組皆寫死）。
+還原組由 difflib 逐區塊自動產生（含必要上下文；每個 new 片段在現行檔恰 1 次、在基底 0 次），並於產生時驗證「依序套用後逐位元組等於基底」。
+"""
+from __future__ import annotations
+
+import hashlib
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+FILE = 'src/services/ui2/real_canonical.py'
+RELEASE_AXIS_BASE_SHA = '8d0d6a89c352f420d09e7f56a4e7d31dd6d2ce58865cc2e789f92c656dc6c48b'
+RELEASE_AXIS_REVERT_PAIRS = (('import re\nfrom datetime import date, datetime\nfrom dataclasses import dataclass\n', 'import re\nfrom dataclasses import dataclass\n'),
+ ('from shared.ui2_contract.models import PageVM\n'
+  'from shared import release_contract as RC\n'
+  'from shared.upstream_state import UPSTREAM_TEXT_FETCH_FAILED, upstream_state_text as _upstream_state_text\n',
+  'from shared.ui2_contract.models import PageVM\n'
+  'from shared.upstream_state import UPSTREAM_TEXT_FETCH_FAILED, upstream_state_text as _upstream_state_text\n'),
+ (')\nfrom src.services.ui2 import release_display as RD\nfrom src.services.ui2.market_vm import build_market_page_vm\n',
+  ')\nfrom src.services.ui2.market_vm import build_market_page_vm\n'),
+ ('\n'
+  'def _with_release_lines(spec: dict, lines: "tuple[str, ...]") -> dict:\n'
+  '    """明細列附加發布時效句（接在既有 reason 之後；⛔ 改 state／value／計數）。"""\n'
+  '    reason = "；".join(x for x in (spec.get("reason"), *lines) if x)\n'
+  '    return {**spec, "reason": reason or None}\n'
+  '\n'
+  '\n'
+  'def _unreadable(j: "RC.ReleaseJudgement") -> "RC.ReleaseJudgement":\n'
+  '    """讀取失敗（unavailable：例外／契約錯／未來日／檔壞）＝**是否有值未知**，不是已證缺值 ⇒ 發布時效軸一律「無法判定」\n'
+  '    （O1 c7614174537 S2／AI2 裁示；⛔ 與 unloaded 的「資料未備」同字）。來源軸（取數失敗等）照舊保留。"""\n'
+  '    u = RC.ReleaseState.UNDETERMINED\n'
+  '    return RC.ReleaseJudgement(u, j.source_states, j.source_states[0] if j.source_states else u, "讀取失敗，是否有值未知")\n'
+  '\n'
+  '\n'
+  'def _twii_release_lines(snap: RealFeedSnapshot, state: str, spec: dict, now: "datetime") -> "tuple[str, ...]":\n'
+  '    """台股列：資料日／有無值／取數狀態是**已證事實**；twii 資料源（Yahoo ^TWII parquet）不在 `RELEASE_RULES` ⇒ 不對應 source_key，\n'
+  '    發布時效軸＝無法判定（M2：⛔ 推估下一個發布時點）。距今曆日只做日期算術（已證）；其餘三量＝尚未提供。"""\n'
+  '    as_of = _iso_date_or_none(spec.get("as_of"))\n'
+  '    t = snap.twii\n'
+  '    up = (t.upstream_state if t is not None else "") or ("FETCH_FAILED" if (t is not None and t.has_upstream_error) else "")\n'
+  '    j = RC.classify_release_state(now=now, as_of=as_of, has_value=state in (S_IN_RULE, S_STALE), upstream_state=up,\n'
+  '                                  evaluated=state != S_NOT_EVALUATED)\n'
+  '    if state == S_UNAVAILABLE:\n'
+  '        j = _unreadable(j)\n'
+  '    return RD.release_axis_lines(j, RC.freshness_dimensions(as_of, now=now))\n'
+  '\n'
+  '\n'
+  'def _regime_release_lines(state: str, now: "datetime") -> "tuple[str, ...]":\n'
+  '    """位階列：位階契約沒有資料日、無發布規則；發布時效軸交契約單一入口判定（⛔ 顯示層另行改判、⛔ 補日期）。\n'
+  '    `not_evaluated`＝真的尚未評估（來源軸）；`unavailable`＝讀取失敗＝無法判定；四量全部尚未提供（⛔ 補 0）。"""\n'
+  '    j = RC.classify_release_state(now=now, as_of=None, has_value=state in (S_IN_RULE, S_STALE),\n'
+  '                                  evaluated=state != S_NOT_EVALUATED)\n'
+  '    if state == S_UNAVAILABLE:\n'
+  '        j = _unreadable(j)\n'
+  '    return RD.release_axis_lines(j, None)\n'
+  '\n'
+  '\n'
+  'def _iso_date_or_none(v: object) -> "date | None":\n'
+  '    """spec 的資料日（ISO 字串）→ `date`；非有效 ISO 日期一律 None（⛔ 猜測）。"""\n'
+  '    return date.fromisoformat(v) if _is_valid_iso_date(v) else None\n'
+  '\n'
+  '\n'
+  'def freshness_item_specs(snap: RealFeedSnapshot, now: "datetime | None" = None) -> list[dict]:\n'
+  '    """🗂「各項明細」八列（固定順序）：已接入兩項由**同一份 snapshot** 的 `freshness_states`／`twii_card_spec`／`regime_spec` 轉述，\n',
+  '\n'
+  'def freshness_item_specs(snap: RealFeedSnapshot) -> list[dict]:\n'
+  '    """🗂「各項明細」八列（固定順序）：已接入兩項由**同一份 snapshot** 的 `freshness_states`／`twii_card_spec`／`regime_spec` 轉述，\n'),
+ ('    states = freshness_states(snap)\n'
+  '    twii = _twii_item_spec(states["twii"], twii_card_spec(snap),\n'
+  '                           stale_unknown=snap.twii is not None and snap.twii.is_stale is None)\n'
+  '    regime = _regime_item_spec(states["regime"], regime_spec(snap, "regime", "市場位階"))\n'
+  '    if RD.RELEASE_AXIS_DRAFT and now is not None:      # 發布時效顯示（草稿；旗標預設關＝本分支不進＝逐位元不變）。⛔ 讀時鐘：now 由殼注入\n'
+  '        twii = _with_release_lines(twii, _twii_release_lines(snap, states["twii"], twii, now))\n'
+  '        regime = _with_release_lines(regime, _regime_release_lines(states["regime"], now))\n'
+  '    return item_detail_specs({"twii": twii, "regime": regime})\n'
+  '\n',
+  '    states = freshness_states(snap)\n'
+  '    return item_detail_specs({\n'
+  '        "twii": _twii_item_spec(states["twii"], twii_card_spec(snap),\n'
+  '                                stale_unknown=snap.twii is not None and snap.twii.is_stale is None),\n'
+  '        "regime": _regime_item_spec(states["regime"], regime_spec(snap, "regime", "市場位階")),\n'
+  '    })\n'
+  '\n'),
+ ('\n'
+  'def _data(snap: RealFeedSnapshot, now: "datetime | None" = None) -> dict:\n'
+  '    """🗂 資料頁：既有空殼＋DEC-177「資料新鮮度總覽」計數＋W3-P1 預設收合「各項明細」（皆由同一份 snapshot 導出）。"""\n',
+  '\ndef _data(snap: RealFeedSnapshot) -> dict:\n    """🗂 資料頁：既有空殼＋DEC-177「資料新鮮度總覽」計數＋W3-P1 預設收合「各項明細」（皆由同一份 snapshot 導出）。"""\n'),
+ ('    """🗂 資料頁：既有空殼＋DEC-177「資料新鮮度總覽」計數＋W3-P1 預設收合「各項明細」（皆由同一份 snapshot 導出）。"""\n'
+  '    return data_page_canonical(counts_from_states(freshness_states(snap)), items=freshness_item_specs(snap, now))\n'
+  '\n',
+  '    """🗂 資料頁：既有空殼＋DEC-177「資料新鮮度總覽」計數＋W3-P1 預設收合「各項明細」（皆由同一份 snapshot 導出）。"""\n'
+  '    return data_page_canonical(counts_from_states(freshness_states(snap)), items=freshness_item_specs(snap))\n'
+  '\n'),
+ ('\n'
+  'def real_canonical(page_id: str, snap: RealFeedSnapshot, *, now: "datetime | None" = None) -> dict:\n'
+  '    """`page_id`×snapshot → canonical dict（`scenario=\'real\'`）。每次回新 dict。"""\n',
+  '\n'
+  'def real_canonical(page_id: str, snap: RealFeedSnapshot) -> dict:\n'
+  '    """`page_id`×snapshot → canonical dict（`scenario=\'real\'`）。每次回新 dict。"""\n'),
+ ('    c = {P4_MARKET: lambda: _market(snap), P4_TARGET: lambda: _target(snap),\n'
+  '         P4_HOLD: _hold, P4_ME: _me, P4_DATA: lambda: _data(snap, now)}[page_id]()\n'
+  '    if page_id == P4_MARKET:\n',
+  '    c = {P4_MARKET: lambda: _market(snap), P4_TARGET: lambda: _target(snap),\n'
+  '         P4_HOLD: _hold, P4_ME: _me, P4_DATA: lambda: _data(snap)}[page_id]()\n'
+  '    if page_id == P4_MARKET:\n'),
+ ('def get_real_page_vm(page_id: str, snap: RealFeedSnapshot, *, top_n: int | None = None,\n'
+  '                     mode: str | None = None, now: "datetime | None" = None) -> PageVM:\n'
+  '    """Real-data Preview 的 PageVM：沿用既有 VM builder（VM／UI 不因 fake→real 重寫）。"""\n',
+  'def get_real_page_vm(page_id: str, snap: RealFeedSnapshot, *, top_n: int | None = None,\n'
+  '                     mode: str | None = None) -> PageVM:\n'
+  '    """Real-data Preview 的 PageVM：沿用既有 VM builder（VM／UI 不因 fake→real 重寫）。"""\n'),
+ ('    """Real-data Preview 的 PageVM：沿用既有 VM builder（VM／UI 不因 fake→real 重寫）。"""\n'
+  '    canonical = real_canonical(page_id, snap, now=now)\n'
+  '    if page_id == P4_MARKET:\n',
+  '    """Real-data Preview 的 PageVM：沿用既有 VM builder（VM／UI 不因 fake→real 重寫）。"""\n'
+  '    canonical = real_canonical(page_id, snap)\n'
+  '    if page_id == P4_MARKET:\n'))
+
+
+def release_axis_revert_for(file_path, code: str) -> str:
+    """換回本批之前的寫法（非本表檔案或已換回則原樣；只套一次）。"""
+    p = Path(file_path)
+    rel = (p.resolve().relative_to(REPO) if p.is_absolute() else p).as_posix()
+    if rel != FILE:
+        return code
+    counts = [code.count(new) for new, _old in RELEASE_AXIS_REVERT_PAIRS]
+    if all(c == 0 for c in counts):
+        return code
+    assert all(c == 1 for c in counts), f"{rel} 發布時效顯示還原組錨點漂移（各組出現次數 {counts}；應全 1 或全 0）—— 須重產還原組"
+    for new, old in RELEASE_AXIS_REVERT_PAIRS:
+        code = code.replace(new, old)
+    return code
+
+
+def test_release_axis_revert_is_exact_base_source():
+    code = release_axis_revert_for(FILE, (REPO / FILE).read_text(encoding="utf-8"))
+    assert hashlib.sha256(code.encode("utf-8")).hexdigest() == RELEASE_AXIS_BASE_SHA
+
+
+def test_release_axis_revert_is_idempotent_and_ignores_other_files():
+    once = release_axis_revert_for(FILE, (REPO / FILE).read_text(encoding="utf-8"))
+    assert release_axis_revert_for(FILE, once) == once
+    assert release_axis_revert_for("src/services/ui2/real_feed.py", "x = 1\n") == "x = 1\n"
+
+
+def test_release_axis_anchors_present_once_in_current_file_and_never_in_base():
+    cur = (REPO / FILE).read_text(encoding="utf-8")
+    base = release_axis_revert_for(FILE, cur)
+    for new, _old in RELEASE_AXIS_REVERT_PAIRS:
+        assert cur.count(new) == 1 and base.count(new) == 0, new[:60]
+
+
+def test_release_axis_revert_removes_every_release_marker():
+    base = release_axis_revert_for(FILE, (REPO / FILE).read_text(encoding="utf-8"))
+    for marker in ("release_display", "release_contract", "_with_release_lines", "_twii_release_lines",
+                   "_regime_release_lines", "_unreadable", "RELEASE_AXIS"):
+        assert marker not in base, marker
+
+
+def test_a6_entry_calls_this_node_first():
+    """A-6 入口必須先呼叫本節（否則舊鏈基底 sha 守衛看到的是本批的新寫法）。"""
+    import inspect
+
+    from tests.test_a6_revert_chain import a6_revert_for
+    src = inspect.getsource(a6_revert_for)
+    assert "c17_wiring_revert_for(file_path, release_axis_revert_for(file_path, code))" in src     # 內層先執行＝本節最先
