@@ -68,7 +68,7 @@
 | H31 | `_target_blocks.Basis`／`render_basis`（第二份） | 同目的 | P-D-minor | 合併為超集（舊名 alias） | 3 |
 | H32 | `_market_blocks.render_chart_a/render_chart_b`（`st.line_chart` 預設高；B 每系列一張） | 大圖上主畫面 | P-A（大圖）；主圖仍外露 | compact 高度／switcher／small multiples（R2） | 4 |
 | H33 | `_market_blocks.render_chart_d`／`render_hero`（`WATER_WHY` 長字、更新卡） | 表與長字 | P-B | chip 列；`HERO_RISK_MAX_ITEMS=3` 為 Top-N 先例 | 4 |
-| H34 | `_target_blocks.render_zone_candidates`（`SCREEN_EXPANDER expanded=True`＋整張 `st.dataframe`）／`matrix_html` | 長表先出 | P-B | Top-N 先、全表收合；`TOP_N_OPTIONS`／`DEFAULT_TOP_N` 不動（R9）；**選股條件維持預設展開**，收合與否待 Phase 5 線框拍板（W4，R3 總管改判） | 5 |
+| H34 | `_target_blocks.render_zone_candidates`（`SCREEN_EXPANDER_EXPANDED=False`＋整張 `st.dataframe`）／`matrix_html` | 長表先出 | P-B | Top-N 先、全表收合；`TOP_N_OPTIONS`／`DEFAULT_TOP_N` 不動（R9）；**選股條件預設收合**（Q38＝GPT c7581270667 採 (i)；精確指標 DEC-130 (b)；DEC-107 原件不動） | 5 |
 | H35 | `page_hold`「② 兩套刻度」（設計上不摺疊） | 常駐揭露 | P-C（客戶核准線框；DEC-109 未點名） | **維持常駐非摺疊**；改 chip＋可展開與否待 Phase 6 線框拍板（W7） | 6（待拍板） |
 
 ## §3 Tests 盤點與等強替代（Inv-2 T1～T26）
