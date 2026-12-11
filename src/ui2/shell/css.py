@@ -119,7 +119,7 @@ CSS = """
 .st-key-ui2_nav [role="radiogroup"]>label p{margin:0;font-size:.9rem;line-height:1.2;white-space:nowrap;color:var(--ui2-nav-fg)}
 .st-key-ui2_nav [role="radiogroup"]>label:has(input:checked){font-weight:700;border-left-color:var(--ui2-accent);background:var(--ui2-bg)}
 .st-key-ui2_nav [role="radiogroup"]>label:has(input:checked) p::before{content:"● ";font-size:.7em}
-.st-key-ui2_nav [role="radiogroup"]>label:has(input:focus-visible){outline:2px solid currentColor;outline-offset:-2px}
+.st-key-ui2_nav [role="radiogroup"]>label:has(input:focus-visible):not([data-focused]:not([data-focus-visible])){outline:2px solid currentColor;outline-offset:-2px}
 .st-key-ui2_nav>*:last-child{margin-top:auto !important}
 .st-key-ui2_navtools{padding:8px 12px !important}
 .st-key-ui2_navtools label p{font-size:.78rem;color:var(--ui2-nav-fg)}
@@ -157,6 +157,16 @@ CSS = """
   .ui2-top1__mode{order:-1;flex:1 0 100%}
 }
 @media (max-width:359px){.ui2-top1{padding-left:8px}.ui2-top1 .ui2-banner{font-size:.68rem}.ui2-top1 .ui2-banner__note{font-size:.64rem}}
+/* UI2-NARROW320-NAV-MARGIN（GPT c7582809812 Q23＝候選 A）：<360px 才縮垂直間距，換回 P2「導覽 160px 餘裕」；只動 padding／margin，
+   ⛔ 字級／行高／顏色／結構；≥360px（含 390）逐位元不變。草稿與量測＝docs/vnext/newui2_narrow320_draft/（6e5baa04）。 */
+@media (max-width:359px){
+  .ui2-qa{padding:2px 8px 4px 8px !important;margin:4px 0 !important}
+  .ui2-qrow{padding:3px 0 !important}
+  .ui2-risk{padding:4px 8px 5px 8px !important;margin:4px 0 !important}
+  .ui2-primary-slot{margin:4px 0 !important}
+  .ui2-m-l1{margin:4px 0 !important}
+  .ui2-pagetitle{margin:0 0 4px 0 !important}
+}
 @media (prefers-reduced-motion:reduce){.st-key-ui2_nav,.st-key-ui2_nav *,.st-key-ui2_status,.st-key-ui2_status *{transition:none !important;animation:none !important;scroll-behavior:auto !important}}
 @media (max-width:768px){.block-container{padding-bottom:5rem !important}}
 /* 內容底部保留量加上 safe-area（iOS 家的指示條）：僅在瀏覽器支援 env() 時覆寫；Chromium 實測為 0（不變）、iOS 未驗 */
@@ -294,7 +304,7 @@ CSS = """
 .st-key-ui2_target_mode_box [role="radiogroup"]>label:has(input:checked){font-weight:700;border-width:2px;
   background:rgba(128,128,128,.14)}
 .st-key-ui2_target_mode_box [role="radiogroup"]>label:has(input:checked) p::before{content:"● ";font-size:.7em}
-.st-key-ui2_target_mode_box [role="radiogroup"]>label:has(input:focus-visible){outline:2px solid currentColor;outline-offset:2px}
+.st-key-ui2_target_mode_box [role="radiogroup"]>label:has(input:focus-visible):not([data-focused]:not([data-focus-visible])){outline:2px solid currentColor;outline-offset:2px}
 /* 🗂 資料頁「🔌 連線診斷」（#1110 D-T2）：單欄，標籤左／狀態右；不依賴顏色（chip 帶文字＋符號） */
 .ui2-diag__note,.ui2-diag__reason{font-size:.8rem;opacity:.8;margin:2px 0}
 .ui2-diag__row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid rgba(128,128,128,.2)}
