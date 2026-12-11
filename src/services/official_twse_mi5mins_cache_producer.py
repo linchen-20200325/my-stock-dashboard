@@ -300,7 +300,7 @@ def _catch_up_plan(business_day: object, taipei: datetime, cache_dir: object, dr
     3) 往前（至多 `_CATCH_UP_LOOKBACK_DAYS` 天）找第一個已證營業日當目標；途中任何一天無法證明＝`calendar_unverified`；
     4) 「已取得」＝本端點快取中繼檔的資料日 `as_of` ≥ 目標日（與「嘗試帳本」分開；失敗從不寫快取，故失敗不會冒充已取得）→ `already_obtained`；
        快取壞掉／資料日無法解析＝`cache_unverified`（不猜、不取）。"""
-    if dry_run:
+    if bool(dry_run):                                    # dry-run 零網路：不呼叫營業日判定
         return REASON_CALENDAR_UNVERIFIED, None
     today = taipei.date()
     ok_today = _proven(business_day, today)
