@@ -429,7 +429,12 @@ def dedupe_by_key(items: Iterable[Any], key_of: Callable[[Any], DataKey],
         k = key_of(it)
         if not isinstance(k, DataKey):
             raise TypeError(f"key_of 必須回傳 DataKey：{k!r}")
-        groups.setdefault(k, []).append((i, it, content_of(it)))
+        c = content_of(it)
+        try:
+            hash(c)
+        except TypeError:
+            raise ValueError(f"content_of 必須回傳已規範化的可雜湊內容（得到 {type(c).__name__}）") from None
+        groups.setdefault(k, []).append((i, it, c))
     kept: list[tuple[int, Any]] = []
     conflicts: list[tuple[DataKey, tuple[Any, ...]]] = []
     dropped = 0

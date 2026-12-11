@@ -403,3 +403,40 @@ def test_wrapper_monthly_undetermined_when_indicator_unknown(tmp_path):
     assert (r["verdict"] == "undetermined") == (r["periods_behind"] is None)
 
 
+
+
+# ── O1 c7613030867 mini delta ──────────────────────────────────────────
+
+def test_taipei_today_not_utc_today_at_day_boundary():
+    # 12/11 23:00Z ＝ 台北 12/12 07:00：as_of=12/12 不是未來日（若誤用 UTC 日會被判 UNDETERMINED）
+    n = datetime(2026, 12, 11, 23, 0, tzinfo=timezone.utc)
+    j = classify_release_state(now=n, as_of=date(2026, 12, 12), has_value=True,
+                               next_expected_release_at=datetime(2026, 12, 12, 17, tzinfo=TP), prior_complete=True)
+    assert j.release is S.NOT_YET_PUBLISHED
+    # 反向：UTC 12/12 17:00Z ＝ 台北 12/13 01:00；as_of=12/14 才是未來
+    n2 = datetime(2026, 12, 12, 17, 0, tzinfo=timezone.utc)
+    assert classify_release_state(now=n2, as_of=date(2026, 12, 13), has_value=True,
+                                  next_expected_release_at=datetime(2026, 12, 14, 17, tzinfo=TP),
+                                  prior_complete=True).release is S.NOT_YET_PUBLISHED
+    assert classify_release_state(now=n2, as_of=date(2026, 12, 14), has_value=True,
+                                  next_expected_release_at=datetime(2026, 12, 14, 17, tzinfo=TP),
+                                  prior_complete=True).release is S.UNDETERMINED
+    # dimensions 的「今日」同為台北日
+    assert freshness_dimensions(date(2026, 12, 12), now=n).age_calendar_days == 0
+
+
+def test_naive_now_guard_on_none_paths():
+    naive = datetime(2026, 12, 11, 18)
+    for kw in (dict(as_of=None, has_value=False), dict(as_of=T, has_value=True)):
+        with pytest.raises(TypeError):
+            classify_release_state(now=naive, next_expected_release_at=None, **kw)
+    with pytest.raises(TypeError):          # 未登錄來源、無值：仍須先擋 naive now
+        RC.assess_release("yahoo_twii", None, now=naive, calendar=None, has_value=False)
+    with pytest.raises(TypeError):
+        RC.assess_release(None, None, now=naive, calendar=cal())
+
+
+def test_content_of_unhashable_explicit_rejection():
+    r = [dict(i="x", v="v1", val=[1, 2], obs=date(2026, 6, 30), at=None)]
+    with pytest.raises(ValueError, match="可雜湊"):
+        dedupe_by_key(r, KEY, lambda x: x["val"])
