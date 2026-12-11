@@ -111,7 +111,7 @@ def test_c8_v1_legacy_rejected_by_v2_path_and_main_returns_1(tmp_path, monkeypat
         Q.validate_manifest_v2(v1, now=NOW)
     p = _write(tmp_path, v1)
     monkeypatch.setattr(Q, "MANIFEST_PATH", p)
-    monkeypatch.setattr(Q, "load_manifest_v2", lambda path=p, **k: Q.validate_manifest_v2(json.loads(Path(path).read_text()), now=NOW))
+    monkeypatch.setattr(Q, "load_manifest_v2", lambda path=p, **k: Q.validate_manifest_v2(json.loads(Path(path).read_text(encoding="utf-8")), now=NOW))
     with pytest.raises(Q.ManifestError):
         S._apply_c17_quarantine(["2330"], META, requested_n=1)
 
