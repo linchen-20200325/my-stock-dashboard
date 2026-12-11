@@ -150,12 +150,13 @@ def apply_holdings(canonical: Mapping[str, Any], read: "HoldingsReadView | None"
 
 
 def get_holdings_page_vm(page_id: str, snap: RealFeedSnapshot, read: "HoldingsReadView | None", *,
-                         top_n: "int | None" = None, mode: "str | None" = None, operable: bool = False) -> PageVM:
+                         top_n: "int | None" = None, mode: "str | None" = None, operable: bool = False,
+                         now: "object | None" = None) -> PageVM:
     """殼的 VM 入口：沒有持股功能（None／UNCONFIGURED）或非 💼👤 → 與 `get_real_page_vm` 完全相同。`operable` 見 `apply_holdings`。"""
     if (read is None or not isinstance(read, HoldingsReadView) or read.auth.state is HoldingsAuthState.UNCONFIGURED
             or page_id not in (P4_HOLD, P4_ME, P4_DATA)):
         if read is not None and not isinstance(read, HoldingsReadView):
             raise TypeError(f"需要 HoldingsReadView，收到 {type(read)!r}")
-        return get_real_page_vm(page_id, snap, top_n=top_n, mode=mode)
-    return build_skeleton_page_vm(dict(apply_holdings(real_canonical(page_id, snap), read, operable=operable)),
+        return get_real_page_vm(page_id, snap, top_n=top_n, mode=mode, now=now)
+    return build_skeleton_page_vm(dict(apply_holdings(real_canonical(page_id, snap, now=now), read, operable=operable)),
                                   top_n=top_n, mode=mode)

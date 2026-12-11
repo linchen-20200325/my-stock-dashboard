@@ -14,11 +14,15 @@ No-Fake（客戶永久裁示 R23.177）：本殼**只有一條資料路徑＝Rea
 """
 from __future__ import annotations
 
+from datetime import datetime
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
 import streamlit as st
 
 from shared.ui2_contract.return_keep import valid_origin
 from shared.ui2_contract.pages import FEED_REAL, P4_DATA, P4_HOLD, P4_ME, P4_MARKET, P4_TARGET, PAGE_IDS, PAGE_LABELS
 from src.services.ui2.holdings_vm import get_holdings_page_vm
+from src.services.ui2 import release_display as _RD
 from src.services.ui2.real_canonical import RealFeedSnapshot, get_real_page_vm
 from src.services.ui2.real_feed import read_real_snapshot
 from shared.ui2_contract.text import REAL_FEED_DEGRADED_TEXT, REAL_PREVIEW_BANNER_NOTE
@@ -27,6 +31,17 @@ from src.ui2.shell.css import CSS, LOCAL_LOOKUP_RESULT_STYLE
 from src.ui2.views import VIEWS
 from src.ui2.views.market import KBAR_DAYS_DEFAULT, KBAR_DAY_OPTIONS, kept_kbar_days
 from src.ui2.views.target import kept_target_mode, render_with_local_lookup
+
+def _release_now() -> "datetime | None":
+    """發布時效顯示用的評估瞬間（台北 tz-aware）。**全 UI2 唯一讀時鐘處**（VM／契約層保持純函式，`now` 由此注入）；
+    旗標 `RELEASE_AXIS_DRAFT` 關（預設）＝不讀時鐘、回 None＝VM 逐位元不變。"""
+    if not _RD.RELEASE_AXIS_DRAFT:
+        return None
+    try:
+        return datetime.now(ZoneInfo("Asia/Taipei"))
+    except (ZoneInfoNotFoundError, OSError, ValueError):   # 降級邊界（G1 c7617314231）：缺 tzdata（ZoneInfoNotFoundError）／tz 檔讀取失敗（OSError）／鍵非法（ValueError） ⇒ 不顯示發布時效句，⛔ 整頁拋例外；⛔ 記錄例外原文
+        return None
+
 
 KEY_PAGE = "ui2_page"
 KEY_NAV = "ui2_nav"          # container key（CSS 錨點 `.st-key-ui2_nav`；非 session_state）
@@ -153,12 +168,15 @@ def run(diag_check=None, lookup_input: bool = False, local_lookup=None, market_d
     except Exception:   # noqa: BLE001 — 僅此邊界、僅 Exception（#1204 G1）；⛔ 不留例外原文／traceback（固定分類 "Exception"）
         degraded = True
         snap = RealFeedSnapshot.of(None, "Exception", None, "Exception", kbar_error="Exception", kbar_days=days)
+    _now = _release_now()
+    _nkw = {} if _now is None else {"now": _now}     # 旗標關＝不帶新參數（呼叫形狀與既有逐字相同）
     if holdings is None or not holdings.configured:      # 預設路徑（含未設定態）：與個人持股唯讀接入加入之前逐字相同（同一個呼叫點、同一組參數）
         vm = get_real_page_vm(st.session_state[KEY_PAGE], snap,
-                              mode=st.session_state.get(KEY_TARGET_MODE, kept_target_mode()))
+                              mode=st.session_state.get(KEY_TARGET_MODE, kept_target_mode()), **_nkw)
     else:                     # 只有 panel 已設定時才走這裡（且只有 💼／👤 的結果不同）（`get_holdings_page_vm` 其餘情形直接委派 `get_real_page_vm`）
         vm = get_holdings_page_vm(st.session_state[KEY_PAGE], snap, holdings.read,
-                                  mode=st.session_state.get(KEY_TARGET_MODE, kept_target_mode()), operable=holdings.operable)
+                                  mode=st.session_state.get(KEY_TARGET_MODE, kept_target_mode()), operable=holdings.operable,
+                                  **_nkw)
     # 頂部兩列導覽（fixed；DOM 順序＝Tab 順序最先）。第一列含資料模式標示（Real-data Preview（非正式 production default））。
     _render_nav(vm)
     page = st.session_state[KEY_PAGE]
