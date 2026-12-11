@@ -532,6 +532,8 @@ def asof_only_revert(file_path, code: str) -> str:
     code = a6_revert_for(file_path, code)
     # 📌 NUI2-VIX-TWO-PATHS（有意識的接鏈，⛔ 不是漏改）：最新一批（F 路徑 VIX 有限壞值）先換回；⛔ 不動本表與 ASOF_BASE_SHA。
     # 📌 DH-MACRO-FETCH-BREAKER（有意識的接鏈）：Sharpe rf 來源揭露批最新，先換回；⛔ 不動本表與 ASOF_BASE_SHA。
+    from tests.test_pmi_range_revert_chain import pmi_range_revert_for
+    code = pmi_range_revert_for(file_path, code)
     from tests.test_macro_breaker_revert_chain import macro_breaker_revert_for
     code = macro_breaker_revert_for(file_path, code)
     # 📌 Q6 Phase 1（有意識的接鏈）：F 路徑委派 canonical 最新一批，先換回；⛔ 不動本表與基底 sha。
