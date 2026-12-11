@@ -545,3 +545,30 @@ def test_exception_messages_do_not_echo_raw_input(name):
     msg = str(ei.value)
     assert _Secret.MARK not in msg
     assert "_Secret" in msg                       # 型別名有回顯
+
+
+@pytest.mark.parametrize("prior,state,reason", [
+    (True, S.NOT_YET_PUBLISHED, "無值且尚未到應發布時點，前期齊備已證"),
+    (None, S.UNDETERMINED, "無值且前期齊備未證，不下「尚未發布」結論"),
+    (False, S.RELEASE_DUE, "無值且前期有已到期缺口"),
+])
+def test_no_value_not_yet_state_and_reason_agree(prior, state, reason):
+    """AI2 M4 原因分支：無值且未到點，狀態與原因必須一致（三組皆固定字串）。"""
+    j = cls(has_value=False, as_of=None, prior_complete=prior)       # now 10:00 < 17:00
+    assert (j.release, j.reason) == (state, reason)
+
+
+@pytest.mark.parametrize("src_kw,src_state", [
+    (dict(upstream_state="FETCH_FAILED"), S.FETCH_FAILED),
+    (dict(source_quarantined=True), S.SOURCE_QUARANTINED),
+])
+@pytest.mark.parametrize("prior,state,reason", [
+    (True, S.NOT_YET_PUBLISHED, "無值且尚未到應發布時點，前期齊備已證"),
+    (None, S.UNDETERMINED, "無值且前期齊備未證，不下「尚未發布」結論"),
+    (False, S.RELEASE_DUE, "無值且前期有已到期缺口"),
+])
+def test_source_axis_does_not_overwrite_release_reason(src_kw, src_state, prior, state, reason):
+    """負控：來源軸存在時，release 軸狀態／原因不被覆寫，primary 仍取來源軸。"""
+    j = cls(has_value=False, as_of=None, prior_complete=prior, **src_kw)
+    assert (j.release, j.reason) == (state, reason)
+    assert src_state in j.source_states and j.primary is src_state

@@ -109,7 +109,9 @@ def classify_release_state(
     release 軸：
     1. as_of 非 None 且（非 date 或晚於 `now` 的台北日）→ UNDETERMINED
     2. `next_expected_release_at` 為純 date（日粒度）→ UNDETERMINED（不下日內結論）
-    3. 無值：`now < next_expected_release_at` → 尚未發布（無值不算缺值）；否則 MISSING_DATA（事實缺值）
+    3. 無值：`now < next_expected_release_at`（尚未到應發布時點）依 `prior_complete` 三分，狀態與原因一致：
+       `True`→NOT_YET_PUBLISHED（「前期齊備已證」；無值不算缺值）；`None`→UNDETERMINED（「前期齊備未證，不下『尚未發布』結論」）；
+       `False`→RELEASE_DUE（「前期有已到期缺口」）。已到期（或無 next_expected_release_at）的無值→MISSING_DATA（事實缺值）
     4. 有值但 as_of 缺 → UNDETERMINED（資料日期未核則無法判定；MISSING_DATA 僅指「無值」事實）
     5. `next_expected_release_at` 缺 → UNDETERMINED（發布時點未證實，⛔ 不以抓取日補）
     6. `now < next_expected_release_at` → 前期齊備已證（`prior_complete is True`）才 NOT_YET_PUBLISHED；`None`→UNDETERMINED；`False`→RELEASE_DUE
@@ -156,9 +158,11 @@ def _release_axis(now: datetime, today_tp: date, as_of: Any, has_value: bool, nx
     not_yet = nxt is not None and now < nxt
     if not has_value:
         if not_yet:
-            return ReleaseState.NOT_YET_PUBLISHED if prior_complete is True else (
-                (U, "前期齊備未證") if prior_complete is None else (ReleaseState.RELEASE_DUE, "前期有已到期缺口")
-            )[0], "無值且尚未到應發布時點，不算應有缺值"
+            if prior_complete is True:
+                return ReleaseState.NOT_YET_PUBLISHED, "無值且尚未到應發布時點，前期齊備已證"
+            if prior_complete is None:
+                return U, "無值且前期齊備未證，不下「尚未發布」結論"
+            return ReleaseState.RELEASE_DUE, "無值且前期有已到期缺口"
         return ReleaseState.MISSING_DATA, "無值"
     if as_of is None:
         return U, "有值但無資料日"
