@@ -35,11 +35,11 @@ def collapse_blank_lines(html: str) -> str:
 
 def blank_line_safe(fn):
     """裝飾器：公開 `*_html` 建構函式的回傳值一律經 `collapse_blank_lines`（動態字樣如 Sheet 原值可能帶空白行）。
-    `functools.wraps` 保留 `__wrapped__`（測試以此取得「修前原式」做負控）；`__blank_line_safe__` 供結構守衛辨識。"""
+    `functools.wraps` 保留 `__wrapped__`（測試以此取得「修前原式」做負控）；`blank_line_safe_marker` 供結構守衛辨識。"""
     @functools.wraps(fn)
     def wrapper(*a, **k):
         return collapse_blank_lines(fn(*a, **k))
-    wrapper.__blank_line_safe__ = True
+    wrapper.blank_line_safe_marker = True
     return wrapper
 
 

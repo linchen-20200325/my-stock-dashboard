@@ -33,7 +33,7 @@ def _public_html_funcs():
 
 # ── ① 結構 ───────────────────────────────────────────────────────────────────────────────────
 def test_every_public_html_builder_is_blank_line_safe():
-    missing = [n for n, f in _public_html_funcs().items() if not getattr(f, "__blank_line_safe__", False)]
+    missing = [n for n, f in _public_html_funcs().items() if not getattr(f, "blank_line_safe_marker", False)]
     assert missing == []
     assert len(_public_html_funcs()) >= 35                                  # 牙：函式清單沒有被意外清空
 
