@@ -24,9 +24,9 @@ from zoneinfo import ZoneInfo
 from enum import Enum
 from typing import Any, Callable, Iterable
 
-from shared.freshness_policy import FreshnessStatus, assess_daily
 from shared.trading_days import (
-    TRADING, UNDETERMINED as _DAY_UNDETERMINED, CalendarSets, classify_day, count_trading_days_after)
+    TRADING, UNDETERMINED as _DAY_UNDETERMINED, CalendarSets, classify_day, count_trading_days_after,
+    count_weekdays_after)
 
 
 class ReleaseState(str, Enum):
@@ -43,6 +43,10 @@ class ReleaseState(str, Enum):
 
 #: 上游抓取狀態字串（對齊 `shared.upstream_state.upstream_state_value` 的輸出）。
 _UP_FETCH_FAILED = "FETCH_FAILED"
+_UP_NO_NEW_DATA = "NO_NEW_DATA"
+_UP_UNDETERMINED = "UNDETERMINED"
+#: 嚴格白名單：未知值（含大小寫不符）一律走 UNDETERMINED，⛔ 不靜默落入「已到期／尚未發布」。
+_UPSTREAM_ALLOWED = frozenset({"", _UP_NO_NEW_DATA, _UP_FETCH_FAILED, _UP_UNDETERMINED})
 
 
 def _is_plain_date(d: Any) -> bool:
@@ -68,7 +72,8 @@ def classify_release_state(
     5. `as_of` 型別錯（含 datetime）或晚於 today → UNDETERMINED
     6. `next_expected_release` 未提供／型別錯 → UNDETERMINED（發布時點未證實，⛔ 不以抓取日補）
     7. `today < next_expected_release` → NOT_YET_PUBLISHED；否則 RELEASE_DUE
-    NO_NEW_DATA／UNDETERMINED 的上游狀態不改變本軸（NO_NEW_DATA 不代表資料最新）。
+    上游狀態只接受白名單 {"", NO_NEW_DATA, FETCH_FAILED, UNDETERMINED}：未知值與上游 UNDETERMINED → UNDETERMINED；
+    NO_NEW_DATA 不改變本軸（不代表資料最新）。
     """
     if not _is_plain_date(today):
         raise TypeError(f"today 必須是 datetime.date（台北當日）：{today!r}")
@@ -76,8 +81,12 @@ def classify_release_state(
         return ReleaseState.NOT_EVALUATED
     if source_quarantined:
         return ReleaseState.SOURCE_QUARANTINED
+    if upstream_state not in _UPSTREAM_ALLOWED:
+        return ReleaseState.UNDETERMINED
     if upstream_state == _UP_FETCH_FAILED:
         return ReleaseState.FETCH_FAILED
+    if upstream_state == _UP_UNDETERMINED:      # 最近一次取數結果未核 → 不下結論（Fail Loud）
+        return ReleaseState.UNDETERMINED
     if not has_value or as_of is None:
         return ReleaseState.MISSING_DATA
     if not _is_plain_date(as_of) or as_of > today:
@@ -93,7 +102,7 @@ class FreshnessDimensions:
 
     delay_trading_days: int | None            # 延遲：(as_of, today] 交易日數（沿用 assess_daily；判不出＝None）
     age_calendar_days: int | None             # 距今：曆日數（as_of 缺／晚於 today＝None）
-    expected_release_gap_days: int | None     # 預期發布落差：today − 下次應發布日（≥0；尚未到期＝0；無來源參數＝None）
+    expected_release_gap_days: int | None     # 預期發布落差：today − 下次應發布日（負＝尚未到期、還差幾天；0＝今天到期；正＝已逾；無來源參數＝None）
     ttl_days: int | None                      # TTL：來源參數原樣帶出（未提供＝None）
 
 
@@ -112,15 +121,17 @@ def freshness_dimensions(
     ttl = ttl_days if (isinstance(ttl_days, int) and not isinstance(ttl_days, bool) and ttl_days >= 0) else None
     gap = None
     if _is_plain_date(next_expected_release):
-        gap = max(0, (today - next_expected_release).days)
+        gap = (today - next_expected_release).days     # 保留負值（比預期早），不夾 0、不吞資訊
     if not _is_plain_date(as_of) or as_of > today:
         return FreshnessDimensions(None, None, gap, ttl)
     age = (today - as_of).days
     delay = None
-    if calendar_kind in ("twse", "weekday"):
-        v = assess_daily(as_of, today=today, calendar=calendar, calendar_kind=calendar_kind)
-        if v.status in (FreshnessStatus.FRESH, FreshnessStatus.STALE):
-            delay = v.lag
+    if calendar_kind == "weekday":
+        delay = count_weekdays_after(as_of, today)
+    elif calendar_kind == "twse":
+        cnt = count_trading_days_after(as_of, today, calendar)
+        if not cnt.unknown_days:        # 日曆未涵蓋／無法分類 → None，⛔ 不填上下界推算值
+            delay = cnt.lower
     return FreshnessDimensions(delay, age, gap, ttl)
 
 
@@ -141,6 +152,9 @@ class DataKey:
             raise TypeError(f"observation_date 必須是 datetime.date：{self.observation_date!r}")
         if self.version is not None and (not isinstance(self.version, str) or not self.version.strip()):
             raise ValueError(f"version 必須是非空字串或 None：{self.version!r}")
+        object.__setattr__(self, "identity", self.identity.strip())      # 正規化：'0050' 與 '0050 ' 同鍵
+        if self.version is not None:
+            object.__setattr__(self, "version", self.version.strip())
 
 
 def dedupe_by_key(items: Iterable[Any], key_of: Callable[[Any], DataKey]

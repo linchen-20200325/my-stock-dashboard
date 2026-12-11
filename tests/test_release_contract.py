@@ -43,7 +43,11 @@ def test_undetermined_never_filled(kw):
 
 def test_no_new_data_does_not_change_axis():
     assert _c(upstream_state="NO_NEW_DATA") is ReleaseState.NOT_YET_PUBLISHED
-    assert _c(upstream_state="UNDETERMINED") is ReleaseState.NOT_YET_PUBLISHED
+
+
+@pytest.mark.parametrize("up", ["UNDETERMINED", "fetch_failed", "Fetch_Failed", "bogus", None])
+def test_upstream_whitelist_unknown_or_undetermined_is_undetermined(up):
+    assert _c(upstream_state=up) is ReleaseState.UNDETERMINED
 
 
 def test_today_must_be_plain_date():
@@ -58,7 +62,7 @@ def test_dimensions_independent():
     d2 = freshness_dimensions(date(2026, 12, 8), today=T)
     assert d2 == FreshnessDimensions(None, 3, None, None)  # 無來源參數 → None，不代入
     d3 = freshness_dimensions(date(2026, 12, 8), today=T, next_expected_release=date(2026, 12, 20))
-    assert d3.expected_release_gap_days == 0               # 尚未到期 ≠ 落差
+    assert d3.expected_release_gap_days == -9              # 尚未到期：保留負值（還差 9 天），不夾 0
     assert freshness_dimensions(None, today=T, ttl_days=True) == FreshnessDimensions(None, None, None, None)
     assert freshness_dimensions(date(2026, 12, 12), today=T).age_calendar_days is None
 
@@ -217,3 +221,63 @@ def test_as_of_ahead_of_rule_is_contradiction():
 def test_naive_now_rejected():
     with pytest.raises(TypeError):
         RC.assess_release("twse_fmtqik", T, now=datetime(2026, 12, 11, 18), calendar=_cal())
+
+
+# ── O1 S1／S2／NIT 回應 ────────────────────────────────────────────────
+
+def test_dims_pairwise_isolation():
+    # 只給 TTL → 落差必為 None（不被 TTL 污染）
+    assert freshness_dimensions(date(2026, 12, 8), today=T, ttl_days=7).expected_release_gap_days is None
+    # 只給下次發布日 → TTL 必為 None
+    assert freshness_dimensions(date(2026, 12, 8), today=T,
+                                next_expected_release=date(2026, 12, 9)).ttl_days is None
+    # TTL 邊界：0 可、負／bool／float → None
+    assert freshness_dimensions(date(2026, 12, 8), today=T, ttl_days=0).ttl_days == 0
+    for bad in (-1, True, 3.0, "7"):
+        assert freshness_dimensions(date(2026, 12, 8), today=T, ttl_days=bad).ttl_days is None
+    # 資料日缺 → 距今／延遲 None，但落差與 TTL 照算
+    d = freshness_dimensions(None, today=T, next_expected_release=date(2026, 12, 9), ttl_days=3)
+    assert d == FreshnessDimensions(None, None, 2, 3)
+    # 距今不受 next_expected／ttl 影響
+    assert freshness_dimensions(date(2026, 12, 8), today=T, ttl_days=1,
+                                next_expected_release=date(2026, 12, 1)).age_calendar_days == 3
+
+
+def test_gap_sign_preserved():
+    f = lambda n: freshness_dimensions(date(2026, 12, 8), today=T, next_expected_release=n).expected_release_gap_days
+    assert f(date(2026, 12, 11)) == 0 and f(date(2026, 12, 12)) == -1 and f(date(2026, 12, 10)) == 1
+
+
+def test_delay_none_when_calendar_not_covering():
+    empty = CalendarSets(frozenset(), frozenset(), frozenset(), frozenset())
+    d = freshness_dimensions(date(2026, 12, 9), today=T, calendar=empty, calendar_kind="twse")
+    assert d.delay_trading_days is None and d.age_calendar_days == 2      # 不填上界推算值
+    d2 = freshness_dimensions(date(2026, 12, 9), today=T, calendar=None, calendar_kind="twse")
+    assert d2.delay_trading_days is None
+    ok = freshness_dimensions(date(2026, 12, 9), today=T, calendar=CalendarSets(
+        frozenset(), frozenset(), frozenset(), frozenset({2026})), calendar_kind="twse")
+    assert ok.delay_trading_days == 2
+
+
+def test_dedupe_keeps_first_not_last():
+    a, b = ("x", date(2026, 6, 30), "v1", "first"), ("x", date(2026, 6, 30), "v1", "last")
+    kept, _ = dedupe_by_key([a, b], lambda r: DataKey(*r[:3]))
+    assert kept == [a]
+
+
+def test_identity_and_version_normalized():
+    assert DataKey("0050 ", date(2026, 6, 30), " v1") == DataKey("0050", date(2026, 6, 30), "v1")
+    kept, _ = dedupe_by_key([("0050", 1), ("0050 ", 2)], lambda r: DataKey(r[0], date(2026, 6, 30)))
+    assert len(kept) == 1
+
+
+def test_wrapper_unregistered_with_valid_df_is_undetermined(tmp_path):
+    r = W("no_such_dataset", cache_dir=tmp_path, df=_df("2026-12-10"), today=T)
+    assert r["verdict"] == "undetermined" and r["is_stale"] is True
+
+
+def test_wrapper_monthly_unknown_indicator_is_undetermined(tmp_path, monkeypatch):
+    monkeypatch.setitem(R.CACHE_DATASET_CADENCE, "zz_fake_monthly", ("monthly", "zz_no_such_indicator"))
+    r = W("zz_fake_monthly", cache_dir=tmp_path, df=_df("2026-10-01"), today=T)
+    assert r["periods_behind"] is None and r["is_stale"] is True
+    assert r["verdict"] == "undetermined"
