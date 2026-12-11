@@ -91,7 +91,7 @@ class TestM1bBlockNoneNotCached:
             return {'m1b_yoy': 1.2, 'm2_yoy': 3.4, 'gap': -2.2,
                     'tier_used': 1, 'is_proxy_tier': False}
 
-        monkeypatch.setattr('src.data.macro.fetch_cbc_m1b_m2', _cbc)
+        monkeypatch.setattr('src.data.macro.tw_macro.fetch_cbc_m1b_m2', _cbc)
         assert _snap.fetch_m1b_m2_block('') is None
         state['ok'] = True
         out = _snap.fetch_m1b_m2_block('')
@@ -132,7 +132,7 @@ class TestM1bNonFinite:
         import src.data.proxy.proxy_helper as _ph
         monkeypatch.setattr(_ph, 'fetch_url', lambda *a, **k: None)
         monkeypatch.setattr(
-            'src.data.macro.fetch_cbc_m1b_m2',
+            'src.data.macro.tw_macro.fetch_cbc_m1b_m2',
             lambda **_k: {'m1b_yoy': bad, 'm2_yoy': 5.0, 'gap': bad,
                      'tier_used': 1, 'is_proxy_tier': False})
         assert _unwrap(ms.fetch_m1b_m2_block, '') is None
@@ -142,7 +142,7 @@ class TestM1bNonFinite:
         import src.data.proxy.proxy_helper as _ph
         monkeypatch.setattr(_ph, 'fetch_url', lambda *a, **k: None)
         monkeypatch.setattr(
-            'src.data.macro.fetch_cbc_m1b_m2',
+            'src.data.macro.tw_macro.fetch_cbc_m1b_m2',
             lambda **_k: {'m1b_yoy': 1.0, 'm2_yoy': float('nan'), 'gap': float('nan'),
                      'tier_used': 1, 'is_proxy_tier': False})
         assert _unwrap(ms.fetch_m1b_m2_block, '') is None
@@ -151,7 +151,7 @@ class TestM1bNonFinite:
         """FRED 第 13 筆前為 0 → 年增率 +inf，不得回傳。"""
         import src.data.macro.macro_snapshot as ms
         monkeypatch.setattr(
-            'src.data.macro.fetch_cbc_m1b_m2',
+            'src.data.macro.tw_macro.fetch_cbc_m1b_m2',
             lambda **_k: (_ for _ in ()).throw(RuntimeError('CBC 全敗')))
 
         class _R:
@@ -179,7 +179,7 @@ class TestM1bNonFinite:
     def test_imf_nan_not_returned(self, monkeypatch):
         import src.data.macro.macro_snapshot as ms
         monkeypatch.setattr(
-            'src.data.macro.fetch_cbc_m1b_m2',
+            'src.data.macro.tw_macro.fetch_cbc_m1b_m2',
             lambda **_k: (_ for _ in ()).throw(RuntimeError('CBC 全敗')))
 
         class _R:
@@ -205,7 +205,7 @@ class TestM1bNonFinite:
     def test_finite_still_passes(self, monkeypatch):
         import src.data.macro.macro_snapshot as ms
         monkeypatch.setattr(
-            'src.data.macro.fetch_cbc_m1b_m2',
+            'src.data.macro.tw_macro.fetch_cbc_m1b_m2',
             lambda **_k: {'m1b_yoy': 1.2, 'm2_yoy': 13.83, 'gap': -12.63,
                      'tier_used': 1, 'is_proxy_tier': False})
         r = _unwrap(ms.fetch_m1b_m2_block, '')

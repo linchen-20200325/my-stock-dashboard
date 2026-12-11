@@ -20,6 +20,7 @@ from __future__ import annotations
 import os
 import sys
 import tempfile
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 # A2 v18.383:改 env 注入(STK_PKL_DIR),解原 `from src.config import PKL_DIR` L0↔L0 反向 import 設計味道。
 # src/config/data_config.py 同步用 env,caller 介面不變。
@@ -51,7 +52,7 @@ def _pkl_get(key: str, ttl: int):
             return _v_
     except Exception as _e:
         # §1:壞 pickle / OSError 記錄但 fallback 重抓(_CACHE_SENTINEL 觸發呼叫端重新 fetch)
-        print(f'[Cache] {key} pkl 載入失敗,重抓: {type(_e).__name__}: {_e}',
+        print(f'[Cache] {key} pkl 載入失敗,重抓: {type(_e).__name__}: {scrub_secrets(str(_e))}',
               file=sys.stderr)
     return _CACHE_SENTINEL
 
@@ -65,7 +66,7 @@ def _pkl_put(key: str, value):
             _pk_.dump(value, _f_)
     except Exception as _e:
         # 寫失敗不影響業務(只是下次冷啟動會重抓),log 以便 admin 追磁碟/權限
-        print(f'[Cache] {key} pkl 寫入失敗: {type(_e).__name__}: {_e}',
+        print(f'[Cache] {key} pkl 寫入失敗: {type(_e).__name__}: {scrub_secrets(str(_e))}',
               file=sys.stderr)
     return value
 
@@ -79,5 +80,5 @@ def _pkl_clear_all():
             os.remove(_f_)
             _removed += 1
         except OSError as _e:
-            print(f'[Cache] 移除 {_f_} 失敗: {_e}', file=sys.stderr)
+            print(f'[Cache] 移除 {_f_} 失敗: {scrub_secrets(str(_e))}', file=sys.stderr)
     print(f'[Cache] 🗑️ 已清除 {_removed} 個快取檔案')

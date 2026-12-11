@@ -736,7 +736,7 @@ class TestD4n2AllLampsSyntheticSidecar:
             kw["readiness_out"].update(rd_syn)
             return {}
 
-        monkeypatch.setattr(CM, "compute_five_bucket_summary", _fake_summary)
+        monkeypatch.setattr("src.compute.macro.macro_helpers.compute_five_bucket_summary", _fake_summary)
         _assert_dc_no_value(_coverage_detail(macro_info=dict(_VIX_OK)), key, rd_syn[key]["rejected"])
 
 
@@ -879,6 +879,6 @@ class TestMalformedRejectedFailsLoud:
             kw["readiness_out"].update(rd_bad)
             return {}
 
-        monkeypatch.setattr(CM, "compute_five_bucket_summary", _fake_summary)
+        monkeypatch.setattr("src.compute.macro.macro_helpers.compute_five_bucket_summary", _fake_summary)
         with pytest.raises(exc):
             _coverage_detail(macro_info=dict(_VIX_OK))

@@ -67,6 +67,7 @@ from shared.fail_cooldown import (CachedFailure as _CachedFailure, FailCooldown 
 # 共用一個 stderr audit trail。介面 0 改:fetcher return 不動。
 # P2-1 v18.380:_prov_log 統一收攏至 src/data/core/provenance.py(原 3 處同名異簽名)
 from src.data.core.provenance import prov_log as _prov_log_unified
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 
 def _prov_log(fn_name: str, source: str, ticker: str, result_summary: str):
@@ -312,7 +313,7 @@ def _fetch_etf_price_max(ticker: str) -> pd.DataFrame:
         _df = _fetch_etf_price_max_cached(ticker)
     except Exception as e:
         # S-H3 v18.244:L1 不可 st.error → 改 print log,caller 依 empty DataFrame 判斷
-        print(f'[etf_fetch] ❌ 無法取得 {ticker} 價格:{type(e).__name__}: {e}')
+        print(f'[etf_fetch] ❌ 無法取得 {ticker} 價格:{type(e).__name__}: {scrub_secrets(str(e))}')
         # Q3(2026-09-26):在 `attrs` 掛失敗旗標,讓**要求分辨**的 caller(`fetch_etf_price(..., failed=[])`)
         # 分得出「抓取失敗」與「yfinance 回空」;不要求的 caller 拿到的跟修前一樣(見下)。
         _empty = pd.DataFrame()
@@ -562,7 +563,7 @@ def fetch_sitca_expense_ratio(ticker: str, *, attempts: int = 1):
         _prov_log('fetch_sitca_expense_ratio', 'SITCA:IN2222_01', _t, 'None:no-match')
         return None
     except Exception as e:
-        print(f'[SITCA/expense] ❌ {_t}: {type(e).__name__}: {e}')
+        print(f'[SITCA/expense] ❌ {_t}: {type(e).__name__}: {scrub_secrets(str(e))}')
         _prov_log('fetch_sitca_expense_ratio', 'SITCA:IN2222_01', _t, f'None:exc:{type(e).__name__}')
         return None
 
@@ -584,7 +585,7 @@ def _fetch_holdings_yahoo_tw(symbol_yf: str):
     try:
         _r = _fu_y(_url, timeout=15, attempts=2)
     except Exception as _e:
-        print(f'[Holdings/YahooTW] fetch 異常 {symbol_yf}: {type(_e).__name__}: {_e}')
+        print(f'[Holdings/YahooTW] fetch 異常 {symbol_yf}: {type(_e).__name__}: {scrub_secrets(str(_e))}')
         return None
     if _r is None or getattr(_r, 'status_code', None) != 200:
         print(f'[Holdings/YahooTW] {symbol_yf} 無回應 / 非 200')
@@ -636,7 +637,7 @@ def _fetch_holdings_yahoo_tw(symbol_yf: str):
             if len(_out) >= 60:
                 break
     except Exception as _eb:
-        print(f'[Holdings/YahooTW] BS 解析異常 {symbol_yf}: {type(_eb).__name__}: {_eb}')
+        print(f'[Holdings/YahooTW] BS 解析異常 {symbol_yf}: {type(_eb).__name__}: {scrub_secrets(str(_eb))}')
     if _out:
         print(f'[Holdings/YahooTW] ✅(HTML) {symbol_yf} {len(_out)} 檔')
         _prov_log('_fetch_holdings_yahoo_tw', 'Yahoo:tw.stock:quote/holding',
@@ -726,7 +727,7 @@ def fetch_etf_holdings(ticker: str):
                               _t_yf, f'dict:{len(_out)}items')
                     return _out
     except Exception as _ey:
-        print(f'[Holdings/yf] {_t_yf}: {type(_ey).__name__}: {_ey}')
+        print(f'[Holdings/yf] {_t_yf}: {type(_ey).__name__}: {scrub_secrets(str(_ey))}')
 
     # ── 1.5 台灣 Yahoo 股市（國內版 Yahoo，台股 ETF 主源）────────
     # Yahoo CDN 海外 IP 可直連
@@ -827,7 +828,7 @@ def _fetch_yuanta_active_etf_meta(ticker: str) -> dict | None:
                 _r.encoding = 'utf-8'
                 _txt = _r.text
         except Exception as _ey:
-            print(f'[Yuanta/{_code}] proxy 異常 {_url}: {type(_ey).__name__}: {_ey}')
+            print(f'[Yuanta/{_code}] proxy 異常 {_url}: {type(_ey).__name__}: {scrub_secrets(str(_ey))}')
             continue
         if not _txt:
             continue
@@ -1038,7 +1039,7 @@ def fetch_etf_official_premium(ticker: str, ver: int = 6) -> dict | None:
             print(f'[ETF 折溢價/MIS] {code}: 經{_label}失敗(HTTP {_status}),嘗試下一步')
         except Exception as _e_conn:
             print(f'[ETF 折溢價/MIS] {code}: 經{_label}例外 '
-                  f'{type(_e_conn).__name__}: {_e_conn}')
+                  f'{type(_e_conn).__name__}: {scrub_secrets(str(_e_conn))}')
     if _blocks is None:
         print(f'[ETF 折溢價/MIS] {code}: 代理+直連皆失敗,走既有 NAV 鏈')
         return None
@@ -1092,7 +1093,7 @@ def fetch_etf_official_premium(ticker: str, ver: int = 6) -> dict | None:
                 _out['data_date'] = _dd
             return _out
     except Exception as _e:
-        print(f'[ETF 折溢價/MIS] {code}: {type(_e).__name__}: {_e}')
+        print(f'[ETF 折溢價/MIS] {code}: {type(_e).__name__}: {scrub_secrets(str(_e))}')
     print(f'[ETF 折溢價/MIS] {code}: MIS all_etf 未回傳可用值'
           '(非交易時段可能無即時值)')
     return None
@@ -1238,7 +1239,7 @@ def _fetch_etf_nav_history_body(ticker: str, days: int = 35, ver: int = 5) -> "p
                 if not _status_ok:     # 已知錯誤碼(400/401/402/403/404/429/500)＝確定失敗,不是「查無資料」
                     _src_failed.append(f'FinMind:{_ds1}:status={_jstatus}')
         except Exception as _e1:
-            print(f'[ETF NAV] FinMind {_ds1} {code}: {_e1}')
+            print(f'[ETF NAV] FinMind {_ds1} {code}: {scrub_secrets(str(_e1))}')
             _src_failed.append(f'FinMind:{_ds1}:{type(_e1).__name__}')
 
     # ── 2. goodinfo.tw — 不受 TWSE IP 封鎖，抓取 ETF 淨值 ───────────────────
@@ -1291,7 +1292,7 @@ def _fetch_etf_nav_history_body(ticker: str, days: int = 35, ver: int = 5) -> "p
             print(f'[ETF NAV] {code} goodinfo: HTTP {_r_gi.status_code}')
             _src_failed.append(f'goodinfo:HTTP={_r_gi.status_code}')
     except Exception as _e_gi:
-        print(f'[ETF NAV] goodinfo {code}: {_e_gi}')
+        print(f'[ETF NAV] goodinfo {code}: {scrub_secrets(str(_e_gi))}')
         _src_failed.append(f'goodinfo:{type(_e_gi).__name__}')
 
     # ── 3. TWSE OpenAPI（走 fetch_url，含 NAS Squid + NAS 中繼站 fallback）─
@@ -1345,7 +1346,7 @@ def _fetch_etf_nav_history_body(ticker: str, days: int = 35, ver: int = 5) -> "p
             if _out2:
                 return _attach_prov(pd.DataFrame([_out2]), f'TWSE:OpenAPI:ETF:{_op_id2}')
         except Exception as _e2:
-            print(f'[ETF NAV] TWSE {_op_id2} {code}: {_e2}')
+            print(f'[ETF NAV] TWSE {_op_id2} {code}: {scrub_secrets(str(_e2))}')
             _src_failed.append(f'TWSE:{_op_id2}:{type(_e2).__name__}')
 
     # ── 4.（Issue #1208 PR2 已移除：MoneyDJ Basic0001/0003 淨值段）────────────
@@ -1370,7 +1371,7 @@ def _fetch_etf_nav_history_body(ticker: str, days: int = 35, ver: int = 5) -> "p
                     _t3.sleep(2 + _retry3 * 2)  # 2s, 4s
                     print(f'[ETF NAV] yfinance {code}{_sfx3}: 限速 retry {_retry3+1}/3')
                     continue
-                print(f'[ETF NAV] yfinance {code}{_sfx3}: {_e3}')
+                print(f'[ETF NAV] yfinance {code}{_sfx3}: {scrub_secrets(str(_e3))}')
                 _src_failed.append(f'yfinance:{code}{_sfx3}:{type(_e3).__name__}')
                 break
 
@@ -1478,7 +1479,7 @@ def _fetch_sector_returns(tickers: tuple, period: str) -> dict:
             result[t] = _pct
     except Exception as e:
         # S-H3 v18.244:L1 不可 st.warning → 改 print log
-        print(f'[etf_fetch/sector] ⚠️ 類股資料抓取部分失敗:{type(e).__name__}: {e}')
+        print(f'[etf_fetch/sector] ⚠️ 類股資料抓取部分失敗:{type(e).__name__}: {scrub_secrets(str(e))}')
     if _missing:
         # §1:缺值要留下痕跡,不可靜默(UI 端會顯示「無資料」而非 0.00%)
         _head = _missing[:10]
@@ -1527,7 +1528,7 @@ def _fetch_etf_zh_name_finmind(ticker: str) -> str | None:
                     and any('一' <= _c <= '鿿' for _c in _nm)):
                 return _nm
     except Exception as _e:
-        print(f'[FinMind/zhname] {_bare}: {type(_e).__name__}: {_e}')
+        print(f'[FinMind/zhname] {_bare}: {type(_e).__name__}: {scrub_secrets(str(_e))}')
     return None
 
 
@@ -1639,8 +1640,9 @@ def _fetch_etf_peer_history_body(tickers: tuple, period: str = '2y') -> pd.DataF
         return _close
     except Exception as _e:
         import traceback as _tb_pr
-        print(f'[fetch_etf_peer_history] {_all[0]} ❌ {type(_e).__name__}: {_e}')
-        _tb_pr.print_exc()
+        print(f'[fetch_etf_peer_history] {_all[0]} ❌ {type(_e).__name__}: {scrub_secrets(str(_e))}')
+        import sys as _sys_tb
+        print(scrub_secrets(_tb_pr.format_exc()), file=_sys_tb.stderr)
         _prov_log('fetch_etf_peer_history',
                   f'yfinance:batch:period={period}',
                   f'{_all[0]}+{len(_all)-1}peers',

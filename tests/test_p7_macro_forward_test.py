@@ -273,7 +273,7 @@ class TestCronScriptNeverWritesAPartialRow:
         monkeypatch.setattr(S, '_git_sha', lambda: 'test0000')
         monkeypatch.setattr(MA, 'compute_and_apply_market_assessment', lambda **k: None)
         monkeypatch.setattr(JQ, 'compute_and_store_jingqi', lambda *a, **k: None)
-        monkeypatch.setattr(CM, 'calc_traffic_light', lambda *a, **k: tl)
+        monkeypatch.setattr("src.compute.macro.macro_helpers.calc_traffic_light", lambda *a, **k: tl)
         monkeypatch.setattr(store, 'append_signals', lambda *a, **k: calls.append(a) or 1)
         return S
 

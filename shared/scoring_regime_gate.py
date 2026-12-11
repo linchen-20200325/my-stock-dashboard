@@ -88,6 +88,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Any, Optional
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 _LOG = "[scoring_regime_gate]"
 
@@ -183,12 +184,12 @@ def weight_table_regimes() -> tuple[str, ...]:
     try:
         from src.config import WEIGHT_TABLES
     except Exception as _e:  # noqa: BLE001 — 讀不到 config 不該炸掉整頁
-        print(f"{_LOG} ⚠️ 讀不到 config.WEIGHT_TABLES: {type(_e).__name__}: {_e}")
+        print(f"{_LOG} ⚠️ 讀不到 config.WEIGHT_TABLES: {type(_e).__name__}: {scrub_secrets(str(_e))}")
         return ()
     try:
         return tuple(str(_k) for _k in WEIGHT_TABLES)
     except TypeError as _e:
-        print(f"{_LOG} ⚠️ WEIGHT_TABLES 不可疊代: {type(_e).__name__}: {_e}")
+        print(f"{_LOG} ⚠️ WEIGHT_TABLES 不可疊代: {type(_e).__name__}: {scrub_secrets(str(_e))}")
         return ()
 
 

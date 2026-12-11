@@ -28,6 +28,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 _TW_TZ = _dt.timezone(_dt.timedelta(hours=8))
 
@@ -51,7 +52,7 @@ def _build_pe_name_maps() -> tuple[dict, dict]:
         from src.data.stock.yield_pe_fetcher import fetch_pe_name_maps
         return fetch_pe_name_maps()
     except Exception as _e:  # noqa: BLE001 — PE 抓不到 → pe_low 缺料,不炸
-        print(f"[push_signals] PE 抓取失敗:{type(_e).__name__}: {_e}", file=sys.stderr)
+        print(f"[push_signals] PE 抓取失敗:{type(_e).__name__}: {scrub_secrets(str(_e))}", file=sys.stderr)
         return {}, {}
 
 
@@ -71,7 +72,7 @@ def _fetch_chip_for(code: str, loader) -> dict:
         if _df is not None and not getattr(_df, "empty", True):
             out["flow"] = analyze_20d_chips_from_df(_df)
     except Exception as _e:  # noqa: BLE001 — 法人籌碼抓不到 → 無流向徽章,不炸
-        print(f"[push_signals] {code} 法人籌碼失敗:{type(_e).__name__}: {_e}", file=sys.stderr)
+        print(f"[push_signals] {code} 法人籌碼失敗:{type(_e).__name__}: {scrub_secrets(str(_e))}", file=sys.stderr)
     # (2) 大戶持股比例%:集保股權分散表(週更新;取最新 + 對前一筆的週變化)
     try:
         from src.data.stock.chip_concentration_fetcher import fetch_chip_concentration
@@ -86,7 +87,7 @@ def _fetch_chip_for(code: str, loader) -> dict:
                 _delta = float(_vals.iloc[-1] - _vals.iloc[-2]) if len(_vals) >= 2 else None
                 out["holder"] = {"pct": _pct, "delta": _delta}
     except Exception as _e:  # noqa: BLE001 — 大戶比例抓不到 → 無水位徽章,不炸
-        print(f"[push_signals] {code} 大戶比例失敗:{type(_e).__name__}: {_e}", file=sys.stderr)
+        print(f"[push_signals] {code} 大戶比例失敗:{type(_e).__name__}: {scrub_secrets(str(_e))}", file=sys.stderr)
     return out
 
 
@@ -114,7 +115,7 @@ def _maybe_ai_judgment(picks, tech_by, *, as_of, trend_by, short_by, chip_by) ->
             temperature=0.2, max_tokens=1200, timeout=120,
             retries_per_model=1, retry_after_parse=False, inter_model_sleep=0)
     except Exception as _e:  # noqa: BLE001 — AI 整段失敗 → 只送清單,不炸
-        print(f"[push_signals] AI 研判失敗(略過只送清單):{type(_e).__name__}: {_e}",
+        print(f"[push_signals] AI 研判失敗(略過只送清單):{type(_e).__name__}: {scrub_secrets(str(_e))}",
               file=sys.stderr)
         return ""
     if not _text:
@@ -160,18 +161,18 @@ def main(argv=None) -> int:
             from src.services.shortage_screener_service import run_shortage_scan
             _shortage_rows = run_shortage_scan()[0]
         except Exception as _es:  # noqa: BLE001 — 缺貨掃描失敗 → 無徽章,不炸
-            print(f"[push_signals] 缺貨掃描失敗:{type(_es).__name__}: {_es}", file=sys.stderr)
+            print(f"[push_signals] 缺貨掃描失敗:{type(_es).__name__}: {scrub_secrets(str(_es))}", file=sys.stderr)
     try:
         _trend_df = get_cross_quarter_trends()
     except Exception as _et:  # noqa: BLE001 — 跨季快照缺 → 無財報趨勢徽章,不炸
-        print(f"[push_signals] 跨季趨勢不可用:{type(_et).__name__}: {_et}", file=sys.stderr)
+        print(f"[push_signals] 跨季趨勢不可用:{type(_et).__name__}: {scrub_secrets(str(_et))}", file=sys.stderr)
         _trend_df = None
     try:
         _cands, _note = get_ranked_picks(_factors, top_n=max(int(args.top_n), 300),
                                          pe_map=_pe, name_map=_nm,
                                          shortage_rows=_shortage_rows, auto_fetch=True)
     except Exception as _e:  # noqa: BLE001 — 選股整體失敗 → 硬錯
-        print(f"[push_signals] ❌ 選股失敗:{type(_e).__name__}: {_e}", file=sys.stderr)
+        print(f"[push_signals] ❌ 選股失敗:{type(_e).__name__}: {scrub_secrets(str(_e))}", file=sys.stderr)
         return 1
 
     if _cands is None or _cands.empty or "代碼" not in _cands.columns:
@@ -188,7 +189,7 @@ def main(argv=None) -> int:
                     if _n and _n != _c:
                         _p["名稱"] = _n
                 except Exception as _e:  # noqa: BLE001 — 名稱補不到 → 只顯代碼,不炸
-                    print(f"[push_signals] {_c} 名稱 fallback 失敗:{type(_e).__name__}: {_e}",
+                    print(f"[push_signals] {_c} 名稱 fallback 失敗:{type(_e).__name__}: {scrub_secrets(str(_e))}",
                           file=sys.stderr)
         _loader = StockDataLoader()
         _tech: dict = {}
@@ -201,7 +202,7 @@ def main(argv=None) -> int:
                 _df, _ = fetch_stock_history_1y(_code)
                 _tech[_code] = build_technical_snapshot(_df)
             except Exception as _e:  # noqa: BLE001 — 單檔失敗 → 技術資料不足,不影響其他
-                print(f"[push_signals] {_code} 抓價/技術失敗:{type(_e).__name__}: {_e}",
+                print(f"[push_signals] {_code} 抓價/技術失敗:{type(_e).__name__}: {scrub_secrets(str(_e))}",
                       file=sys.stderr)
                 _tech[_code] = {"ok": False, "note": "抓價失敗"}
             _chip_by[_code] = _fetch_chip_for(_code, _loader)   # 法人流向 + 大戶比例(fail-soft)

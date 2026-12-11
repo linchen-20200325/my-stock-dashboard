@@ -115,6 +115,7 @@ import inspect
 import math
 import sys
 from dataclasses import dataclass
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 #: 異常值徽章的三種結果。**「判不出來」與「判過了沒有異常」是兩件事**（§1）。
 #: 空字串（欄位預設值）是第四種：**這一輪根本沒跑到**（連 df 都沒拿到）。
@@ -227,7 +228,7 @@ def _outlier_window() -> int | None:
         # §5 可觀測性：**不靜默**。回 `None` 是誠實的缺值（畫面會說「讀不到」），
         # 但「上游簽章改了」這件事本身要留跡，否則沒有人會發現那一列變模糊了。
         print(f"[stock_chips_service] 讀不到 L2 的均量窗長度 → 不報數字："
-              f"{type(_e).__name__}: {_e}", file=sys.stderr)
+              f"{type(_e).__name__}: {scrub_secrets(str(_e))}", file=sys.stderr)
         return None
 
 

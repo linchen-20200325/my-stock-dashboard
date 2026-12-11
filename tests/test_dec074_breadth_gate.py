@@ -230,7 +230,7 @@ def _apply_capture(monkeypatch, df_adl):
     def _fake_gma(**kw):
         captured.update(kw)
         return {"signals": [], "label": "x", "score": 1}
-    monkeypatch.setattr("src.services.get_market_assessment", _fake_gma)
+    monkeypatch.setattr("src.services.market_strategy.get_market_assessment", _fake_gma)
     monkeypatch.setattr(maa, "st", SimpleNamespace(session_state={}))
     maa.compute_and_apply_market_assessment(
         inst={"外資及陸資": {"net": 10.0}},
@@ -548,7 +548,7 @@ class TestPageTodayBreadthExit:
 # 11. DH-TWII-MA200：<200 根 ⇒ ma200 None、status／confidence 不給假值
 # ══════════════════════════════════════════════════════════════════
 def _df_index(n):
-    idx = pd.bdate_range(end=pd.Timestamp.now().normalize(), periods=n)
+    idx = pd.bdate_range(end=(pd.Timestamp.now(tz="UTC").tz_localize(None).normalize() - pd.Timedelta(days=1)), periods=n)  # 相對終點：UTC 昨日（避開台北當日盤中棒丟棄 drop_in_progress_tw_bar；資料齡≤7 天不觸 market_strategy _days_old 守衛）
     close = pd.Series([15000.0 + i * 5 for i in range(n)], index=idx)
     return pd.DataFrame({"Close": close, "Volume": 1_000_000.0})
 

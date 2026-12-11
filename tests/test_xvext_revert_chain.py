@@ -692,6 +692,9 @@ def _rel(file_path) -> str:
 
 def xvext_revert_for(file_path, code: str) -> str:
     """給模組 `__file__`（或 repo 相對路徑）與原始碼，換回本批之前的寫法（無 pair 則原樣；只套一次）。"""
+    # 📌 A-6（有意識的接鏈，⛔ 不是漏改）：取數層例外輸出 scrub 的最新一批先換回；⛔ 不動本表還原組與基底 sha。
+    from tests.test_a6_revert_chain import a6_revert_for
+    code = a6_revert_for(file_path, code)
     # UI-M（2026-10-29；有意識的接鏈，⛔ 不是漏改）：本批改了 `page_market.py`／`macro_helpers.py`（被 nav1／dec074 等
     #   舊鏈的基底 sha 管）⇒ 最新的那一批先換回（鏈頭再往前接一節；只套一次；⛔ 不動本表與 `XVEXT_BASE_SHA`）。
     # 📌 A1-Q1（2026-12-10；有意識的接鏈，⛔ 不是漏改）：週報不再外送 LLM 改了 `weekly_review_service.py` ⇒ 最新的那一批先換回（只套一次）。

@@ -26,6 +26,7 @@ from shared.data_categories import (
     CAT_CHIPS, CAT_ETF, CAT_INTL, CAT_STOCK,
     CAT_TW_MACRO, CAT_TW_MARKET, CAT_US_MACRO,
 )
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 
 def patch_registry(
@@ -230,4 +231,4 @@ def patch_registry(
 
         st.session_state['data_registry'] = _rp
     except Exception as _rpe:
-        print(f'[RegistryPatch] {_rpe}')
+        print(f'[RegistryPatch] {scrub_secrets(str(_rpe))}')

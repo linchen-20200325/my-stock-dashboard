@@ -37,6 +37,7 @@ from src.services.health_history_service import (  # noqa: E402 — 路徑常數
     HEALTH_HISTORY_PARQUET,
     HEALTH_WATCHLIST_JSON,
 )
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 # 與 section_batch_fetcher 相同抓取口徑(360 日 → tail 300;MA 欄在 tail 前已算好,
 # 各指標皆為尾端視窗 ≤240,分數與 UI 任一天數選擇(≥250)一致)
@@ -54,7 +55,7 @@ def load_watchlist(path: Path = HEALTH_WATCHLIST_JSON) -> list[str]:
         data = json.loads(path.read_text(encoding="utf-8"))
         stocks = [str(s).strip() for s in (data.get("stocks") or []) if str(s).strip()]
     except Exception as e:
-        print(f"[health-history] ❌ 追蹤清單解析失敗:{type(e).__name__}: {e}")
+        print(f"[health-history] ❌ 追蹤清單解析失敗:{type(e).__name__}: {scrub_secrets(str(e))}")
         return []
     if not stocks:
         print(f"[health-history] ℹ️ 追蹤清單為空({path.name} 的 stocks 列表)"
@@ -117,7 +118,7 @@ def merge_and_write(new_rows: list[dict],
         except Exception as e:
             # §1:壞檔顯式重建(舊史遺失要看得見),不靜默疊壞資料
             print(f"[health-history] ⚠️ 既有 parquet 讀取失敗,重建新檔"
-                  f"(舊歷史遺失!):{type(e).__name__}: {e}")
+                  f"(舊歷史遺失!):{type(e).__name__}: {scrub_secrets(str(e))}")
             hist = pd.DataFrame()
         merged = pd.concat([hist, new_df], ignore_index=True)
     else:

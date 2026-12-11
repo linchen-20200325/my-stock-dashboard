@@ -8,6 +8,7 @@ import yfinance as yf
 import pandas as pd
 import datetime
 import functools
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 # v19.79:FinMind SDK 已自 requirements.txt 移除 — 其 1.x 全系列宣告
 # pandas<2.0 / numpy<2.0 / lxml<5.0,與本 repo 核心 pin(pandas>=2 / lxml>=5.3)
 # 硬衝突,雲端/CI 實際從未安裝成功(殭屍依賴)。try-import 保留:
@@ -23,7 +24,7 @@ except ImportError as _e_fm_cap:
         DataLoader = None
         import warnings
         warnings.warn(f"FinMind DataLoader 無法載入（raw HTTP API 仍可用）："
-                      f"FinMind={_fm_err_cap} / finmind={_e}")
+                      f"FinMind={scrub_secrets(str(_fm_err_cap))} / finmind={scrub_secrets(str(_e))}")
 # §8.2.A EX-CACHE-1:條件 import streamlit + 無 UI 呼叫 fallback。
 # 本檔僅用 @st.cache_data / @st.cache_resource(S-H1 已刪 st.session_state 違憲)。
 try:
@@ -267,8 +268,13 @@ def _fetch_finmind_margin_raw(stock_id: str, df: pd.DataFrame, start_str: str) -
         else:
             print(f'[FM-Raw margin] {stock_id}: status={_j.get("status")} msg={_j.get("msg", "")}')
     except Exception as _e:
-        print(f'[FM-Raw margin] {stock_id}: ❌ {_e}')
+        print(f'[FM-Raw margin] {stock_id}: ❌ {scrub_secrets(str(_e))}')
     return df, 'missing'
+
+
+#: 批 C（DH-INST-FILL0 承載）：`_normalize_inst_pivot` 的補 0 遮罩在 `pd.merge` 會丟失，故 raw 路徑於 merge 後把它放在回傳 df 的
+#: 這個暫時鍵；`_get_combined_data_body` 取走即 pop（不外洩到最終 attrs）。值＝{'cells': {欄:[日]}|None, 'cols': [...]}。
+INST_PIVOT_IMPUTED_ATTR = "_inst_pivot_imputed"
 
 
 def _fetch_finmind_inst_raw(stock_id: str, df: pd.DataFrame, start_str: str, *,
@@ -306,7 +312,10 @@ def _fetch_finmind_inst_raw(stock_id: str, df: pd.DataFrame, start_str: str, *,
             _df_dates   = set(df['date'])
             _pv_dates   = set(_pv['date'])
             _overlap    = len(_df_dates & _pv_dates)
+            _pv_imp_carry = {'cells': _pv.attrs.get('imputed_cells', None),   # 記錄失敗＝None；鍵缺席亦視為未知＝None
+                             'cols': _pv.attrs.get('imputed_cells_cols', [])}
             df = pd.merge(df, _pv, on='date', how='left')
+            df.attrs[INST_PIVOT_IMPUTED_ATTR] = _pv_imp_carry   # merge 會丟 attrs ⇒ 於 merge 後明確帶出，呼叫端立即 pop
             _nz = (df.get('外資', pd.Series(dtype=float)) != 0).sum()
             print(f'[FM-Raw] {stock_id}: ✅ {len(_j["data"])} 筆 → {len(_pv)} 日  外資非零={_nz}')
         else:
@@ -315,7 +324,7 @@ def _fetch_finmind_inst_raw(stock_id: str, df: pd.DataFrame, start_str: str, *,
                 failed['finmind_raw'] = (f'[FM-Raw] {stock_id}: status={_j.get("status")} '
                                          f'msg={_j.get("msg","")}')
     except Exception as _e:
-        print(f'[FM-Raw] {stock_id}: ❌ {_e}')
+        print(f'[FM-Raw] {stock_id}: ❌ {scrub_secrets(str(_e))}')
         if failed is not None:
             failed['finmind_raw'] = f'[FM-Raw] {stock_id}: {type(_e).__name__}: {_e}'
     return df
@@ -360,7 +369,7 @@ def _fetch_finmind_price_raw(stock_id: str, start_str: str, end_str: str) -> pd.
             _df_fail.attrs[PRICE_FETCH_FAILED_ATTR] = f'FinMind status={_j.get("status")}'
             return _df_fail
     except Exception as _e:
-        print(f'[FM-Raw price] {stock_id}: ❌ {_e}')
+        print(f'[FM-Raw price] {stock_id}: ❌ {scrub_secrets(str(_e))}')
         _df_fail = pd.DataFrame()
         _df_fail.attrs[PRICE_FETCH_FAILED_ATTR] = f'FinMind {type(_e).__name__}'
         return _df_fail
@@ -432,7 +441,7 @@ class StockDataLoader:
                 print('[FinMind] ℹ️  匿名模式（每小時600次）')
                 self._token = ''
         except Exception as e:
-            print(f'[FinMind] ⚠️  登入失敗：{e}')
+            print(f'[FinMind] ⚠️  登入失敗：{scrub_secrets(str(e))}')
             self._token = _fm_token  # 保留 token 供 raw HTTP 備援使用
 
     # v19.74 review:max_entries=64 — 以 stock_id 為鍵逐檔堆積,LRU 回收控記憶體上界
@@ -559,7 +568,7 @@ class StockDataLoader:
                         _price_src = 'yahoo_adj'
                         print("✅ 還原K線：Yahoo auto_adjust=True（直接生成還原 OHLC）")
                 except Exception as e:
-                    print(f"⚠️ 還原K線：Yahoo auto_adjust 失敗，改用 FinMind 原始價：{e}")
+                    print(f"⚠️ 還原K線：Yahoo auto_adjust 失敗，改用 FinMind 原始價：{scrub_secrets(str(e))}")
                     df = None
 
             # 若未使用還原K線或 Yahoo 失敗，則走 FinMind（一般K線 / 備援）
@@ -682,7 +691,7 @@ class StockDataLoader:
                             else:
                                 print("⚠️ Yahoo 無資料，使用原始價格")
                         except Exception as e:
-                            print(f"⚠️ 復權失敗: {e}")
+                            print(f"⚠️ 復權失敗: {scrub_secrets(str(e))}")
                             # 失敗時確保 df 只有基本欄位
                             df = df[['date', 'open', 'high', 'low', 'close', 'volume']].copy()
 
@@ -700,7 +709,7 @@ class StockDataLoader:
                 # taiwan_stock_info 偶爾 quota/timeout/empty,原 silent pass 下游 fallback
                 # 到 get_stock_name(L621),功能不變,僅補軌跡讓 quota 問題立刻可見。
                 print(f'[_fetch_stock_name_inner] swallow ({stock_id}): '
-                      f'{type(_e_si).__name__}: {_e_si}', file=sys.stderr)
+                      f'{type(_e_si).__name__}: {scrub_secrets(str(_e_si))}', file=sys.stderr)
 
             if stock_name == stock_id:
                 stock_name = get_stock_name(stock_id)
@@ -713,6 +722,7 @@ class StockDataLoader:
             # Q5-r2:逐段記「有沒有試」與「是不是確定失敗」(只記確定失敗;見 INST_FETCH_FAILED_ATTR)
             _inst_tried: list = []
             _inst_failed: dict = {}
+            _pv_imp = None   # 批 C：法人 pivot 補 0 遮罩（None＝本次沒有經過 pivot 路徑；TWSE/TPEx 逐日補值路徑不在此）
             if _self.dl is not None:
                 _inst_tried.append('finmind_sdk')
                 try:
@@ -726,6 +736,8 @@ class StockDataLoader:
                                not df_inst.empty)
                     if _sdk_ok:
                         df_pivot = _normalize_inst_pivot(df_inst)
+                        _pv_imp = {'cells': df_pivot.attrs.get('imputed_cells', None),   # 缺席＝未知＝None
+                                   'cols': df_pivot.attrs.get('imputed_cells_cols', [])}
                         df_pivot['date'] = pd.to_datetime(df_pivot['date']).dt.date
                         df['date']       = pd.to_datetime(df['date']).dt.date
                         _overlap = len(set(df['date']) & set(df_pivot['date']))
@@ -739,7 +751,7 @@ class StockDataLoader:
                         _sdk_used = False
                 except Exception as _e_sdk:
                     # v19.105 §3.3:原靜默吞 → 補 log(仍走 raw fallback,行為不變)
-                    print(f'[法人] FinMind SDK 路徑失敗,改走 raw:{type(_e_sdk).__name__}: {_e_sdk}')
+                    print(f'[法人] FinMind SDK 路徑失敗,改走 raw:{type(_e_sdk).__name__}: {scrub_secrets(str(_e_sdk))}')
                     _inst_failed['finmind_sdk'] = (f'[法人] FinMind SDK 路徑失敗,改走 raw:'
                                                    f'{type(_e_sdk).__name__}: {_e_sdk}')
                     _sdk_used = False
@@ -750,6 +762,7 @@ class StockDataLoader:
                 # SDK 不可用 → FinMind Raw HTTP API（不依賴 SDK）
                 _inst_tried.append('finmind_raw')
                 df = _fetch_finmind_inst_raw(stock_id, df, start_str, failed=_inst_failed)
+                _pv_imp = df.attrs.pop(INST_PIVOT_IMPUTED_ATTR, None)
                 if '外資' in df.columns:
                     _inst_src = 'finmind_raw'
                 if '外資' not in df.columns:
@@ -789,7 +802,7 @@ class StockDataLoader:
                         _capture_finmind_meta('margin', {})
                         _margin_sdk_ok = True
                 except Exception as e:
-                    print(f"融資數據 SDK 錯誤: {e}")
+                    print(f"融資數據 SDK 錯誤: {scrub_secrets(str(e))}")
             if not _margin_sdk_ok:
                 # SDK 不可用 / 無資料 → FinMind Raw HTTP API 備援（對齊 inst 降級邏輯）
                 df, _margin_src = _fetch_finmind_margin_raw(stock_id, df, start_str)
@@ -858,8 +871,15 @@ class StockDataLoader:
                     _hit = sorted(set(_ds) & _final_dates)
                     if _hit:
                         _imputed_cells[_c] = _hit
+                if _pv_imp is not None:   # 批 C：併入 pivot 層補 0（merge 前已補，上面的 NaN 遮罩看不到）
+                    if _pv_imp.get('cells') is None:
+                        raise ValueError('inst pivot imputed_cells 記錄失敗（None）')   # → 下方 except：整體 None，不當成無缺值
+                    for _c, _ds in _pv_imp['cells'].items():
+                        _hit2 = sorted(set(_ds) & _final_dates)
+                        if _hit2:
+                            _imputed_cells[_c] = sorted(set(_imputed_cells.get(_c, [])) | set(_hit2))
             except Exception as _e_imp:
-                print(f"[data_loader] {stock_id} imputed_cells 記錄失敗(不影響數值): {type(_e_imp).__name__}: {_e_imp}", file=sys.stderr)
+                print(f"[data_loader] {stock_id} imputed_cells 記錄失敗(不影響數值): {type(_e_imp).__name__}: {scrub_secrets(str(_e_imp))}", file=sys.stderr)
                 _imputed_cells = None   # 記錄失敗 ≠ 確認無缺值：寫 None（與 {} 可區分；missing≠neutral），數值不受影響
 
             # 除錯
@@ -898,7 +918,7 @@ class StockDataLoader:
             raise
         except Exception as e:
             import traceback
-            traceback.print_exc()
+            print(scrub_secrets(traceback.format_exc()), file=sys.stderr)
             # N2a v19.80:raise(st.cache_data 不快取)取代 return None tuple(會被快取 1hr)
             raise _CombinedDataError(f"系統錯誤: {str(e)}")
 
@@ -966,7 +986,7 @@ class StockDataLoader:
                         print(f'[FM-Rev0] {stock_id}: ✅ {len(df_revenue)}筆')
             except Exception as _e0r:
                 _rev_fm_failed = True
-                print(f'[FM-Rev0] {stock_id}: ❌ {type(_e0r).__name__}: {_e0r}')
+                print(f'[FM-Rev0] {stock_id}: ❌ {type(_e0r).__name__}: {scrub_secrets(str(_e0r))}')
 
 
         # S11 v19.78(第二份 review):原此處有第二段「方案0」— dataset/data_id/
@@ -1020,7 +1040,7 @@ class StockDataLoader:
                                             'yoy': _yoy2})
                                 except (ValueError, TypeError, KeyError) as _e_mops_r2:
                                     # W5-1 §1: bare except → narrow + log (per-row parse fail in MOPS revenue fallback 2)
-                                    print(f'[MOPS-Rev2] {stock_id} {_yr}-{_today_rv.month:02d} row parse skip: {_e_mops_r2}')
+                                    print(f'[MOPS-Rev2] {stock_id} {_yr}-{_today_rv.month:02d} row parse skip: {scrub_secrets(str(_e_mops_r2))}')
                         if _mops_rows2:
                             df_revenue = _pd_mops.DataFrame(_mops_rows2)
                             df_revenue['date'] = _pd_mops.to_datetime(df_revenue['date'])
@@ -1028,11 +1048,11 @@ class StockDataLoader:
                             print(f'[MOPS-Rev] {stock_id}: ✅ {len(df_revenue)} 筆')
                             break
                     except Exception as _e_mops_url:  # S-MED v18.304: narrow + log
-                        print(f'[MOPS-Rev] {stock_id} {_mops_url_rv} 抓取失敗: {type(_e_mops_url).__name__}: {_e_mops_url}')
+                        print(f'[MOPS-Rev] {stock_id} {_mops_url_rv} 抓取失敗: {type(_e_mops_url).__name__}: {scrub_secrets(str(_e_mops_url))}')
                         continue
                 if df_revenue is not None: break
         except Exception as _eM_rv:
-            print(f'[MOPS-Rev] {stock_id}: {_eM_rv}')
+            print(f'[MOPS-Rev] {stock_id}: {scrub_secrets(str(_eM_rv))}')
 
         # ── 方案B: FinMind TaiwanStockMonthRevenue（API，需Token）──
         if df_revenue is None and _tok:
@@ -1061,7 +1081,7 @@ class StockDataLoader:
                         print(f'[FM-Rev] {stock_id}: ✅ {len(df_revenue)} 筆')
             except Exception as _eF:
                 _rev_fm_failed = True
-                print(f'[FM-Rev] {stock_id}: {_eF}')
+                print(f'[FM-Rev] {stock_id}: {scrub_secrets(str(_eF))}')
 
         # ── 方案B2: MOPS 每年月份統計表（備援方式）───────────────
         if df_revenue is None:
@@ -1095,14 +1115,14 @@ class StockDataLoader:
                                                        'date': f'{_y}-{_today.month:02d}-01'})
                             except (ValueError, TypeError, KeyError) as _e_mops_r:
                                 # W5-1 §1: bare except → narrow + log (per-row parse fail in MOPS revenue fallback 1)
-                                print(f'[MOPS-Rev] {stock_id} {_y}-{_today.month:02d} row parse skip: {_e_mops_r}')
+                                print(f'[MOPS-Rev] {stock_id} {_y}-{_today.month:02d} row parse skip: {scrub_secrets(str(_e_mops_r))}')
                 if _mops_rows:
                     df_revenue = _pd_rv.DataFrame(_mops_rows)
                     df_revenue['date'] = _pd_rv.to_datetime(df_revenue['date'])
                     _rev_src = 'mops'   # v18.202 E2
                     print(f'[MOPS-Rev] {stock_id}: ✅ {len(df_revenue)} 筆')
             except Exception as _eM:
-                print(f'[MOPS-Rev] {stock_id}: {_eM}')
+                print(f'[MOPS-Rev] {stock_id}: {scrub_secrets(str(_eM))}')
 
         if df_revenue is not None and not df_revenue.empty:
             # 計算 YoY
@@ -1176,13 +1196,13 @@ class StockDataLoader:
                             break
                     except Exception as _eq2:
                         _qtr_fetch_failed = True
-                        print(f'[季財報REST/{_ds_q}] {_eq2}')
+                        print(f'[季財報REST/{_ds_q}] {scrub_secrets(str(_eq2))}')
                 if _df_q_tmp is not None and not _df_q_tmp.empty:
                     df_fin = _df_q_tmp
                     _qtr_src = 'finmind_rest'   # v18.202 E2
             except Exception as _eq:
                 _qtr_fetch_failed = True
-                print(f'[季財報REST] {_eq}')
+                print(f'[季財報REST] {scrub_secrets(str(_eq))}')
 
             # 備援: FinMind Library
             if df_fin is None or df_fin.empty:
@@ -1196,7 +1216,7 @@ class StockDataLoader:
                     # W5-1 §1: bare except → log (FinMind SDK 季財報 fallback 失敗)
                     if _self.dl is not None:   # XV-M3-S2:SDK 未安裝(dl is None)屬無此路徑,不算抓取失敗
                         _qtr_fetch_failed = True
-                    print(f'[FinMind-SDK 季報] {stock_id}: {_e_fin_sdk}')
+                    print(f'[FinMind-SDK 季報] {stock_id}: {scrub_secrets(str(_e_fin_sdk))}')
 
             if df_fin is None or df_fin.empty:
                 # ── 備援: yfinance 季度 ──
@@ -1231,7 +1251,7 @@ class StockDataLoader:
                             print(f"[yfinance QTR] {stock_id}: ✅ {len(df_fin)}筆 (含毛利:{_gp_row is not None})")
                 except Exception as _eYF_q:
                     _qtr_fetch_failed = True
-                    print(f"[yfinance QTR] {stock_id}: {_eYF_q}")
+                    print(f"[yfinance QTR] {stock_id}: {scrub_secrets(str(_eYF_q))}")
 
             if df_fin is None or df_fin.empty:
                 _msg_q = f"{stock_id} 季財報：所有來源（FinMind/yfinance）均無資料"
@@ -1259,7 +1279,7 @@ class StockDataLoader:
                     # §1 v19.80(N5):原靜默吞 — 補 log。退回前綴啟發式(28/58)為既有
                     # 保底行為,非 28/58 開頭的金融股(如純網銀)會誤判為一般股,log 留跡可診斷
                     print(f'[季財報] {_sid} 產業別查詢失敗(退前綴啟發式): '
-                          f'{type(_e_isfin).__name__}: {_e_isfin}')
+                          f'{type(_e_isfin).__name__}: {scrub_secrets(str(_e_isfin))}')
                 # 保底：台股金融族群常見代碼前綴
                 return str(_sid).startswith(('28', '58'))
 
@@ -1488,7 +1508,7 @@ class StockDataLoader:
                                             if _non_nan > 0:
                                                 break
                             except Exception as _egp:
-                                print(f'[毛利率] yfinance補充失敗: {_egp}')
+                                print(f'[毛利率] yfinance補充失敗: {scrub_secrets(str(_egp))}')
 
             # ===== 5b) EPS：每股盈餘 =====
             eps_col = None
@@ -1540,11 +1560,11 @@ class StockDataLoader:
                                             _yf_updated += 1
                                 except (ValueError, TypeError, KeyError) as _e_yfq:
                                     # W5-1 §1: bare except → narrow + log (yfinance 毛利率單季 parse 失敗)
-                                    print(f'[yfinance 毛利率] {stock_id} col={_col} skip: {_e_yfq}')
+                                    print(f'[yfinance 毛利率] {stock_id} col={_col} skip: {scrub_secrets(str(_e_yfq))}')
                             if _yf_updated > 0:
                                 print(f'[yfinance 毛利率] {stock_id}: ✅ {_yf_updated} 季')
                 except Exception as _e_yf_gp:
-                    print(f'[yfinance 毛利率] {stock_id}: {_e_yf_gp}')
+                    print(f'[yfinance 毛利率] {stock_id}: {scrub_secrets(str(_e_yf_gp))}')
 
             # ===== 5e) 三率：營業利益率 + 淨利率（從同一份 income statement pivot 提取）=====
             if not is_finance:
@@ -1617,7 +1637,7 @@ class StockDataLoader:
             raise
         except Exception as e:
             import traceback
-            traceback.print_exc()
+            print(scrub_secrets(traceback.format_exc()), file=sys.stderr)
             # XV-M3-S2:例外(含解析類)一律視為抓取／處理失敗 → 不入快取(回傳值與文案不變)
             raise _CachedFailure((None, f"載入錯誤: {str(e)}"))
 
@@ -1728,7 +1748,7 @@ class StockDataLoader:
                     _yr = _ts.year; _qt = ((_ts.month - 1) // 3) + 1
                     _lbl = f'{_yr}Q{_qt}'
                 except Exception as _e_qtr_parse:  # S-MED v18.304: narrow + log
-                    print(f'[QtrExtra] date parse skip {_d}: {type(_e_qtr_parse).__name__}: {_e_qtr_parse}')
+                    print(f'[QtrExtra] date parse skip {_d}: {type(_e_qtr_parse).__name__}: {scrub_secrets(str(_e_qtr_parse))}')
                     continue
 
                 # ── 合約負債：DataFrame str.contains（最可靠，涵蓋所有 dash 變體）──
@@ -1815,14 +1835,14 @@ class StockDataLoader:
                     else:
                         print(f'[BS/CF/MOPS] {stock_id} {_last_lbl}: ⚠️ MOPS 亦無合約負債科目（可能此股無此項）')
             except Exception as _e_mops:
-                print(f'[BS/CF/MOPS] ⚠️ {type(_e_mops).__name__}: {_e_mops}')
+                print(f'[BS/CF/MOPS] ⚠️ {type(_e_mops).__name__}: {scrub_secrets(str(_e_mops))}')
 
             print(f'[BS/CF] {stock_id}: ✅ {len(df_extra)} 季 CL={df_extra["合約負債"].notna().sum()} INV={df_extra["存貨"].notna().sum()} CX={df_extra["資本支出"].notna().sum()} DISP={df_extra["處分資產現金流入"].notna().sum()}')
             _stamp_finreport_attrs(df_extra, 'qtr_extra', _qtr_extra_src)   # v18.202 E2
             return df_extra, None
 
         except Exception as _e_bscf:
-            import traceback; traceback.print_exc()
+            import traceback; print(scrub_secrets(traceback.format_exc()), file=sys.stderr)
             _last_call_failed_tl.bs_cf = True   # XV-M3-S4c:例外＝抓取／處理失敗
             return None, f"BS+CF 載入錯誤: {_e_bscf}"
 

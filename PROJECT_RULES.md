@@ -856,7 +856,7 @@ GitHub 實況 > code／tests 實際輸出 > 正式文件 > `docs/HANDOFF.md` > `
 
 - **現行（c7439171240／c7439366988／c7439063434；取代制）**：派工以 SSOT 具名派工與 AI2 send_message 為主；只有平台必須由本人開新會話時才輸出一則提示語（格式依上方逐字原文）；不得讓客戶逐窗傳話或轉貼。
 - **範圍**：只改「總管提示語**展示**」；本展示屬第 3 節第 2 點出聲情況之一（例如需客戶手動操作的派工），不構成進度／下一步輸出理由，不改 🔴 ≤12 行限制；第 18 節停手等「改好了」Gate 不被取代；複製內容仍須完整可獨立開工（與第 32 節第 6 點新對話提示語須完整同向，不取代）。模型／Effort 依第 17 節（Minimum Sufficient Effort），**不固定 High**。提示語所列建議模型／模式／Effort 填法同第 20 節欄位（實際配置與能力證據；偏離核准預設時附理由，見第 18 節）。
-- **現行（2026-11-27）**：上方逐字引文之對象清單「A/B/C/Work/O」為 2026-11-25 時點原文（不改）；自 2026-11-27 起 Work 停派，提示語不再對 Work 提供；其餘格式規則不變。（依據 #1199 comment 7194334618／7195062584、CURRENT_PLAN R23.13。）
+- **現行（2026-11-27）**：上方逐字引文之對象清單「A/B/C/Work/O」為 2026-11-25 時點原文（不改）；自 2026-11-27 起 Work 停派，提示語不再對 Work 提供；Work 僅客戶另派專項（c7440566301 第 5 點；本人 c7588144851 不新增專項／工作池）；其餘格式規則不變。（依據 #1199 comment 7194334618／7195062584、CURRENT_PLAN R23.13。）
 
 ### 35.4 不是什麼
 
@@ -867,11 +867,11 @@ GitHub 實況 > code／tests 實際輸出 > 正式文件 > `docs/HANDOFF.md` > `
 
 > 第 36～41 節為現行唯一規則本文；位階見第 0.1 節。
 >
-> 本節是全部 Claude 角色**唯一啟動入口**（短 `CLAUDE.md`、`docs/HANDOFF.md` 與本檔其他啟動段只指向這裡，不另列讀序）；與本檔第 37.9 節（Token 節流與防無效循環）併讀。**不覆蓋產品藍圖、金融語意、資料權利、安全與既有 Gate。** 裁示原文只在 #1199（`https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-<ID>`）；下列每條只列「規則一句＋權威出處 comment ID」，同一有效規則只一處原文、其餘指向，歷史留言不作執行指令。設立索引 c7437782067；股票現行產品藍圖＝R7（c7479212103；見本檔 L3）；HOT／HANDOFF r16 c7409177475 為歷史證據、不作現行入口，其內 r39 四項批准（c7409111893；僅「暫無足夠資料比較今日變化」Copy 句已有落點）、r36 選 C（c7408565019）、r35 熔斷（c7408378619）等具名義務之現行落點未核到＝NV，未刪指標。
+> 本節是全部 Claude 角色**唯一啟動入口**（短 `CLAUDE.md`、`docs/HANDOFF.md` 與本檔其他啟動段只指向這裡，不另列讀序）；與本檔第 37.9 節（Token 節流與防無效循環）併讀。**不覆蓋產品藍圖、金融語意、資料權利、安全與既有 Gate。** 裁示原文只在 #1199（`https://github.com/linchen-20200325/my-stock-dashboard/issues/1199#issuecomment-<ID>`）；下列每條只列「規則一句＋權威出處 comment ID」，同一有效規則只一處原文、其餘指向，歷史留言不作執行指令。設立索引 c7437782067（歷史出處，已封存 R2，非現行依據）；股票現行產品藍圖＝R7（c7479212103；見本檔 L3）；HOT／HANDOFF r16 c7409177475 為歷史證據、不作現行入口，其內 r39 四項批准（c7409111893；僅「暫無足夠資料比較今日變化」Copy 句已有落點）、r36 選 C（c7408565019）、r35 熔斷（c7408378619）等具名義務之現行落點未核到＝NV，未刪指標。
 
 ### 36.1 共用必讀底線與治理指紋
 
-- **共用必讀底線（全部 Claude 角色）**：本小節（36.1）＋本檔第 3 節（全角色靜默／出聲邊界）＋本檔第 37.9 節（Token 節流與防無效循環）＋本檔第 40 節 §1＋本檔第 4 節 Stop 清單（「必須停下問客戶」表 #1–#14）＋本檔第 18 節（Model／Effort Gate）＋自己角色在 36.2 表列的條款。新會話、規則版本變更、有疑義或涉安全／授權時，重讀 #1199 適用原件，不能用摘要代替授權；版本未變且上下文有效時不重複讀全文（c7440766371）。平台自動注入的 `CLAUDE.md` 是會話啟動時的版本；AI2於每次派工提供既有治理指紋及適用裁示／契約版本；在途及新會話於第36.13節所列工作邊界先依第2節核當下origin/main及指紋，不以啟動注入、本地分支或未附指紋推定有效。指紋不同或無可靠已讀證據時，依本節全文觸發重讀全部共用必讀及本角色受影響條款的完整適用原文；缺證標NV，僅停相依高風險動作，由AI2補足，不阻其他合法線。（治理指紋＝最後修改 `CLAUDE.md`／`PROJECT_RULES.md` 的 main commit；c7440766371：規則指紋與程式 HEAD 分開記、版本變更時重讀。）**指紋變更時**：讀 `git diff 舊指紋..新指紋 -- CLAUDE.md PROJECT_RULES.md`；diff 觸及自己的必讀條款時，重讀該條全文；有疑義或涉安全／授權時仍重讀 #1199 適用原件，不得以 diff 代替。**任務／風險觸發的全文必讀**（不降低原 Gate）：任務或變更涉及安全、授權／權限、資料真實性（第 40 節 §1）、投資語意、Merge Gate（第 10 節）、不可逆操作、Stop／Decision Gate（第 4 節；實際觸發時回讀相關原文全文，不只看表）、新外部來源、本人裁示或規則版本變更時，讀該條適用原文全文，不以摘要、指紋或 diff 代替。
+- **共用必讀底線（全部 Claude 角色）**：本小節（36.1）＋本檔第 3 節（全角色靜默／出聲邊界）＋本檔第 37.9 節（Token 節流與防無效循環）＋本檔第 40 節 §1＋本檔第 4 節 Stop 清單（「必須停下問客戶」表 #1–#14）＋本檔第 18 節（Model／Effort Gate）＋自己角色在 36.2 表列的條款。新會話、規則版本變更、有疑義或涉安全／授權時，重讀 #1199 適用原件，不能用摘要代替授權；版本未變且上下文有效時不重複讀全文（c7440766371）。平台自動注入的 `CLAUDE.md` 是會話啟動時的版本；AI2於每次派工提供既有治理指紋及適用裁示／契約版本；在途及新會話於第36.13節所列工作邊界先依第2節核當下origin/main及指紋，不以啟動注入、本地分支或未附指紋推定有效。指紋不同或無可靠已讀證據時，依本節全文觸發重讀全部共用必讀及本角色受影響條款的完整適用原文；缺證標NV，僅停相依高風險動作，由AI2補足，不阻其他合法線；規則本文無法判明者標NV，不擅定新規、不降低任何 Gate。增量游標同時核既有固定留言（GPT 具名修正清單等）的 updated_at 與正文差額，不只看新增留言。（治理指紋＝最後修改 `CLAUDE.md`／`PROJECT_RULES.md` 的 main commit；c7440766371：規則指紋與程式 HEAD 分開記、版本變更時重讀。）**指紋變更時**：讀 `git diff 舊指紋..新指紋 -- CLAUDE.md PROJECT_RULES.md`；diff 觸及自己的必讀條款時，重讀該條全文；有疑義或涉安全／授權時仍重讀 #1199 適用原件，不得以 diff 代替。**任務／風險觸發的全文必讀**（不降低原 Gate）：任務或變更涉及安全、授權／權限、資料真實性（第 40 節 §1）、投資語意、Merge Gate（第 10 節）、不可逆操作、Stop／Decision Gate（第 4 節；實際觸發時回讀相關原文全文，不只看表）、新外部來源、本人裁示或規則版本變更時，讀該條適用原文全文，不以摘要、指紋或 diff 代替。
 
 ### 36.2 角色→必要條款
 
@@ -913,7 +913,7 @@ GitHub 實況 > code／tests 實際輸出 > 正式文件 > `docs/HANDOFF.md` > `
 ### 36.6 五線動態平行
 
 - **五線動態平行**（c7439336751）：最多五條獨立產品實作線，不是固定五個部門、不強制填滿；等 CI／QA／PR／授權／部署的阻塞範圍依 36.13(2)，無依賴合法 READY 在容量允許時補位；每個寫入範圍唯一 Writer。唯讀研究／CI 監看／非作者 QA 不占線；寫入型工作一律納入 AI2 容量管理，不得偽裝成唯讀。READY／ACTIVE／WAIT／HOLD 的定義、本地備料與同 writer 不重複計入線數、無合法 READY 時可少於五條，依 #1199 c7477857810 ②。READY 池＝c7477857810 所定，加上 AI2 於 #1199 的最新工作池留言與 BACKLOG READY 列；五線是動態線位、不綁固定角色，A1／B1／C1 等是角色名、不是線名（只寫引用，不新增規則；依據客戶 2026-12-07 指示與 AI2 #1199 c7486605792／c7486889099）。**階段與重算線**（客戶 2026-12-06 14:53Z 原文逐字轉錄於 c7459879860；清理優先序＝c7459079324；GPT c7458978713；AI2 重算 c7459421600）：階段1至5僅為**整體驗收順序與第五階段歷史清理 Gate**，**不作日常調度依據；日常調度唯依本節五級優先序**；已授權且承重依賴已核的獨立產品切片依本節READY准入，不等待無關治理收尾；整體驗收及第五階段清理順序不變。第五階段清理為優先序裁示、非刪除授權；屆時先查依賴、權利、證據與原具名刪除授權，未核不刪。**不得提前執行第五階段，也不得在前一階段正式驗收完成後等待客戶再次啟動。**客戶 c7459879860 逐字：「已完成任務立即釋放容量，驗收失敗退回原責任人，阻塞解除即恢復原任務。」**動態支援池**（客戶核准 c7469103078；沿既有 `docs/BACKLOG.md`／`docs/HANDOFF.md`／SSOT、角色與授權，不建新池檔、不增角色）：AI2 於**任務進入 CI／QA／合併等 WAIT 時（含提交 PR 當下，不等終態）**，以及完成、阻塞、退回、CI 終態或**裁示收件**時，**立即**依治理優先、單 writer 與原 Gate 重算全部角色的 READY／ACTIVE／WAIT／HOLD／唯讀支援，並查可承接的原未結工作；**優先序（客戶 2026-12-10，#1199 c7572755395 第 8 節；DEC-243）＝①安全、權利、金融正確性、重大資料風險；②會造成產品返工的承重規格、資料契約與治理問題；③已具合法條件的產品功能；④資料層整合、合法來源解阻（含下一批備料）、必要儲存優化；⑤剩餘容量處理非必要歷史整理與深度瘦身**（⑤＝日常補位順位；第五階段＝整體驗收後之歷史清理 Gate，二者不同、不得互相代替）；必要獨立驗收屬各級交付的一部分，依 36.8 及時安排、不降級；承重資料問題屬產品交付、不一律降為瘦身；不等全部治理或資料層完成才施工。局部阻塞只阻依賴線（唯一定義＝36.13(2)，本處不重述）；進入 WAIT 當下立即重算，**優先既有 PR 的退修、驗收、整併及解阻**，再補無依賴合法 READY 並實際施工；無合法候選才寫**實際排除原因＋owner＋恢復條件**並安全落盤，不空轉；**HOLD 先查有效授權／既有解法／替代方案，不重試平台拒絕、不重派、不造工作**；**不得為填滿五線而新增工作**、不提前解禁產品或未核具名 Gate。**已具原授權的獨立切片不等其他切片或整體審查**，切片 QA 先行；整體驗收不取消。（寫入隔離與序列化細則見本檔第 41 節 8.5；本檔第 3 節「一批最多 3 個緊密相關項目」是批次項目數，不是實作線數。）
-- **PR 管理**（唯一本文；承接客戶 2026-12-10 裁示 c7577007579 及 c7579060550 第 2 點）：研究與純計畫不預開 PR；同功能及同根因集中於同一 PR 施工；原 PR 未合併時，退修、補測試與能安全同批之規格／BACKLOG／HANDOFF 於原 PR 完成，不為單行文件、小幅補註、例行同步另開 PR；**派工前先查相同或相近之在途 PR／工作**；具獨立必要性（風險、權限、依賴、回滾或獨立 Gate）才拆分並由 AI2 核實；**不設 PR 數量配額，不以 PR 數量、提交次數或測試數量衡量成果**；線數不以 PR 數計，同類多張 PR 不得充作多線。
+- **PR 管理**（唯一本文；承接客戶 2026-12-10 裁示 c7577007579 及 c7579060550 第 2 點）：研究與純計畫不預開 PR；同功能及同根因集中於同一 PR 施工（合併須逐項映射原義務，唯一本文＝36.14）；原 PR 未合併時，退修、補測試與能安全同批之規格／BACKLOG／HANDOFF 於原 PR 完成，不為單行文件、小幅補註、例行同步另開 PR；**派工前先查相同或相近之在途 PR／工作**；具獨立必要性（風險、權限、依賴、回滾或獨立 Gate）才拆分並由 AI2 核實；**不設 PR 數量配額，不以 PR 數量、提交次數或測試數量衡量成果**；線數不以 PR 數計，同類多張 PR 不得充作多線。
 
 ### 36.7 資源參考
 
@@ -932,7 +932,7 @@ GitHub 實況 > code／tests 實際輸出 > 正式文件 > `docs/HANDOFF.md` > `
 
 ### 36.10 跨專案溝通
 
-- **跨專案溝通（不經客戶傳話）**：僅確有依賴時，向基金唯一 SSOT（`my-Fund-dashboard` #1296）追加 `<!-- XPROJECT-RELAY:V1 -->`（唯一 message_id、來源精確留言／HEAD、核實事實、最小請求、責任角色與 Gate）；對方以 `<!-- XPROJECT-ACK:V1 -->` 回 ACCEPT／INFO／HOLD／NV＋證據；**按 message_id 去重、無差額不留言、不越權喚醒對方、不傳敏感資料、不混用金融規則、不替對方裁決**（c7437782067）。
+- **跨專案溝通（不經客戶傳話）**：僅確有依賴時，向基金唯一 SSOT（`my-Fund-dashboard` #1296）追加 `<!-- XPROJECT-RELAY:V1 -->`（唯一 message_id、來源精確留言／HEAD、核實事實、最小請求、責任角色與 Gate）；對方以 `<!-- XPROJECT-ACK:V1 -->` 回 ACCEPT／INFO／HOLD／NV＋證據；**按 message_id 去重、無差額不留言、不越權喚醒對方、不傳敏感資料、不混用金融規則、不替對方裁決**（本條以本檔為現行權威；原出處 c7437782067，已封存 R2）。
 
 ### 36.11 窗口與換窗
 
@@ -951,7 +951,7 @@ GitHub 實況 > code／tests 實際輸出 > 正式文件 > `docs/HANDOFF.md` > `
 ### 36.14 記憶分工、checkpoint 與查重先於索取（DEC-175）
 
 - **記憶分工**（c7440766371；不建新記憶檔）：`docs/HANDOFF.md`＝現行接手點；`docs/BACKLOG.md`＝未結義務與任務；`docs/DECISIONS.md`＝正式裁示與取代鏈；`docs/PROJECT_STATE.md`＝仍有效知識；歷史證據在 `docs/archive/historical/` 分冊。checkpoint 只記角色／任務 ID、規則與契約指紋、精確版本、已驗證／未驗證、依賴／阻塞、下一步、證據索引；只在實質變更時存，同 ID／版本去重；GitHub LIVE 為事實，不因 main SHA 自變反覆開 PR；未結義務、本機未推送成果、pending、熔斷與歷史原文不得清除；規則指紋與程式 HEAD 分開記，不以同 SHA 推定不同會話已讀；SSOT 差額須回存並讀回，排程讀最新有效取代鏈，未取得最新留言不冒完成、不跳游標；換窗或接續時依既有游標核對未結 GPT／本人裁示 ID 與實際 PR／BACKLOG 承接，未匹配視未結而非完成；先恢復既有 owner 工作，不另造任務（與原 checkpoint 同一機制，不新增游標、台帳或排程）；僅局部 NV 不重試平台拒絕（#1199 c7477857810 ⑧）。
-- **義務集合對帳與原在途收口優先**（客戶 2026-12-10 c7580355894；操作細節唯一本文，餘處只引用）：每輪接續／收件／補位／換窗／安全停止，核「前輪仍有效未結＋新核准／新增義務＝本輪仍未結＋本輪實際驗收結案＋有證據之正式取代／撤銷」，以同 ID 或明確映射比對，非件數平衡；有效義務逐原 ID 有且僅有一個權威追蹤位置（BACKLOG 原列）、具名 owner、狀態、可驗收結果與依賴／恢復條件，缺失補回原 ID，不另建台帳。已派、研究、草稿、開 PR、CI 綠、局部 PASS、已答、關 PR、合併均不單獨視為完成；部分完成保留剩餘子義務；正式取代須核裁示、現行 caller／依賴與剩餘義務並保存原出處，與完成區分；NV／HOLD／待本人／平台拒絕不移出未結。同優先級無特殊依賴時，原在途收口與較久未結之合法 READY 先於新工作；高優先級重大風險可插隊，但須先保存被暫緩項之 checkpoint、owner 與恢復點，依賴解除或有容量即恢復；低優先級長期無推進須有實際原因與下一合法解阻（五級順序依 36.6，本處不重述）。**不要求完成全部舊項才准接新項，不新增全域 Gate**（c7580355894）。
+- **義務集合對帳與原在途收口優先**（客戶 2026-12-10 c7580355894；GPT c7584957364；操作細節唯一本文，餘處只引用）：新任務先納入原池並核相近任務、PR及依賴；同根因合併須逐項映射原義務、驗收覆蓋不流失；必要拆分保留原 ID 與子項映射，不得以件數掩蓋義務。每輪接續／收件／補位／換窗／安全停止，核「前輪仍有效未結＋新核准／新增義務＝本輪仍未結＋本輪實際驗收結案＋有證據之正式取代／撤銷」，以同 ID 或明確映射比對，非件數平衡；有效義務逐原 ID 有且僅有一個權威追蹤位置（BACKLOG 原列）、具名 owner、狀態、可驗收結果與依賴／恢復條件，缺失補回原 ID，不另建台帳。已派、研究、草稿、開 PR、CI 綠、局部 PASS、已答、關 PR、合併均不單獨視為完成；部分完成保留剩餘子義務；正式取代／不再適用者須核裁示、現行 caller／依賴與剩餘有效義務並保存原出處與原因，與完成區分，不強行施工停用舊 UI（c7580355894）。已證有效期限屆滿、正式撤銷、明確取代或現行需求／依賴已不適用的未完成任務不再施工；須有原期限、有效裁示或實際不適用證據，保留原 ID、原因、原出處、已完成成果與仍有效子義務，沿原取代／撤銷狀態退出現行派工，不列為驗收完成。僅因時間久、排隊、優先級下降、HOLD、缺證、平台拒絕、PR 老舊或新增任務，不構成過期。新舊任務確實互斥且既有有效裁示無法消解時，保全雙方原 ID、checkpoint、依賴與有效授權，暫停衝突切片，集中列出具體衝突、原裁示、影響與保留建議，直接提 GPT 總管裁定（含可保留不衝突部分之建議）；不擅自選新棄舊、不待三次退修、不把一般資源排程當衝突（c7580355894）；GPT 裁定後依原 ID 更新原 BACKLOG、工作池與適用規格，保留取代鏈與剩餘有效義務，其他合法任務照常；本人專屬 Gate 仍本人核准。NV／HOLD／待本人／平台拒絕不移出有效未結；依法安全停止不得繞過。同優先級無特殊依賴時，原在途收口與較久未結之合法 READY 先於新工作；高優先級重大風險可插隊，但須先保存被暫緩項之 checkpoint、owner 與恢復點，依賴解除或有容量即恢復；低優先級長期無推進須有實際原因與下一合法解阻（五級順序依 36.6，本處不重述）。**不要求完成全部舊項才准接新項，不新增全域 Gate**（c7580355894）。
 - **PROJECT_STATE 未更新須寫原因**（DEC-175）：若該批無新增有效架構知識，PROJECT_STATE 可不更新，但須在 HANDOFF 或 PR 描述明寫「PROJECT_STATE 未更新及原因」。
 - **歷史原文不得清除的界線**（客戶 2026-11-12；DEC-172）：歷史 Decision、不可逆資料、Git 歷史**不得刪改**；「新增目錄方向已同意」≠「既有文件已准搬移」。客戶 2026-12-06 核准（c7440766371、c7448108920 轉記）：完全被取代且無依賴的舊治理文件改以可回復 Git PR 刪除；不得重寫歷史或遺失證據／有效規則／未結義務。每案正式 SSOT 留言 LIVE 總數達 2,000 則（含）時，由 AI2 透過既有巡查啟動一輪滾動瘦身（先逐字封存至 `docs/archive/historical`；有效裁示、未結義務、受保護原件及不可遷移引用依原保留條件；互引先核真實依賴，歷史證據不當現行依賴；引用遷移（已刪留言之 cNNN／issuecomment-NNN／#1199 NNN 引用，一律指 `docs/archive/historical/ISSUE_1199_COMMENTS_ARCHIVE*.jsonl` 同 id 逐字原文；現行規範依據或未結義務出處之留言，未將有效內容整合入權威檔前不刪）及非作者驗收後依 created_at／id 由舊至新分批刪除，LIVE 快照鎖定最近 500 則不動），持續至最近 500 則及必要具名保留例外；未達 2,000 且無在途批次不啟動，達門檻後不因降至 2,000 以下提前停止；已啟動之本輪持續至近 500 則（客戶 12/10，GPT c7553553115）；不新增排程（使用者 2026-12-09 授權）。客戶 2026-12-10（#1199 c7572755395 第 5 節；DEC-243）：平台拒絕所涉刪除維持暫停，不重試、不轉用其他工具或角色、不以編輯清空代替被拒刪除；不涉刪除的結果整合、去重與引用核證續行；歷史證據按需查閱，不納入日常固定讀取。
 - **查重先於索取**（客戶 2026-12-06 核准，c7440766371、c7447869344）：詢問、派工、重驗或要求本人操作前，依問題 ID／別名、原決策／版本、既有設定／授權／交接／驗收定點查證；已答不重問、已設定不重設、已提供不重索、已驗收不無差額重驗、已完成不重派；歷史證據找不到＝AI 查證待辦／NV，不直接列為客戶待辦；優先重用既有設定、取數引擎與合法授權；歷史核准不擴至新範圍或新版本；不讀存 Secrets／個資、不代本人授權、不繞平台拒絕；既有紀錄的適用範圍、時效、撤回及版本必核；僅在實質變更、原證據不足且合法替代均不可行、已到不可替代本人操作之原 Gate 時，才一次提出精確最小差額（詳 DEC-234、c7440766371）。**適用界線（出處＝DEC-187 客戶轉交提示語＋澄清，後者非客戶逐字）**：再次請示前先搜尋既有 DEC、BACKLOG、Issue／PR 與最新 Gate；相同條件下已有有效裁示者直接引用 DEC，僅新條件使原裁示不適用、出現真正衝突或正式 Gate 缺失才可再請示；本條只限制第 4 節表與第 38 節 38.2 範圍內事項能否**重複**詢問，不新增請示情境；「有效裁示」不含 AI 推薦、研究候選、PROPOSED、已 SUPERSEDED、授權範圍僅限規則保存者，經轉錄 DEC 只依自身授權範圍適用；DG-LIC、DG-PIT、DG-COV、DG-SCOPE、I1144-WIRING-GATE、DEC-147 第 6 點不因本條放寬；CI 綠、QA 通過、head 或 base 變更不等於 Gate 解除，head 變更使舊 QA／CI 不沿用、視為新條件；不允許自行放寬高風險 Gate。（37.9 第 3 條「派工前先查既有成果」與本條同族：本條偏詢問客戶／索取，37.9 第 3 條偏派工。）
@@ -1046,7 +1046,7 @@ GitHub 實況 > code／tests 實際輸出 > 正式文件 > `docs/HANDOFF.md` > `
 4. 簡單任務總管直接施工；複雜任務才派子 Agent，完成即收回（派工分級見 37.2）。
 5. 依難度選最低足夠模型與努力值，不一律用最高規格（與第 9.1、17 節 Minimum Sufficient Effort 同向，**不降低**第 9.0 節 Model／Effort Gate，DEC-073；模型／Effort 不足時停手依第 18 節，唯一本文）。
 6. 優先用程式、git diff、CI、快取等確定性工具，取代重複的 AI 分析。確定性工具只取代重複機械核查，不代首次或已失效的原件／完整適用正文、承重依賴及產品語意核證；驗收依 36.4／36.8，原安全及必要全量 Gate 不降。
-7. 驗收範圍依實質差額與風險決定；必要的安全與整合 Gate 保留（與第 17 節同向）。（確定性工具與差額驗收的限定見第 6 點。）
+7. 驗收範圍依實質差額與風險決定；必要的安全與整合 Gate 保留（與第 17 節同向）。（確定性工具與差額驗收的限定見第 6 點。）不另設審批、文件或排程（出處：舊 #1199 本文第 5 行，封存 docs/archive/historical/ISSUE_1199_BODY_BEFORE_SLIM_2026-12-10.md L5；並見本人 c7588144851「不另建專項、工作池、管理文件或排程」）。
 8. 非阻斷缺陷延後（記 #1199／BACKLOG），不追求無止境完美化。
 9. 局部阻塞與全域停止的定義唯一本文＝第 36.13 節（本條只引用）：局部 HOLD → 切換其他可交付任務；所有合法任務都受阻 → 停止、不空轉，停止前先依 36.6 寫實際排除原因＋owner＋恢復條件。
 10. 額度不足或上下文過長：先保存程式成果、最新 commit、阻塞與下一步，從有效斷點恢復（預判落盤見第 11 節預判性觸發）。
@@ -1600,17 +1600,19 @@ v3 §02（原文見本檔第 38 節 v3 原文）與 §1 同向：§1 是**原則
 |---|---|---|---|
 | **T1** | 官方政府/央行 API | FRED, TWSE OpenAPI, TPEX OpenAPI, TAIFEX, CBC（ms1.json／EF15M01；現行 cron 取數源為 EF15M01，ms1.json 是否仍有備援用途未驗證）, data.gov.tw, MOF, MOPS, BLS, IMF | `macro_core.py`、`data_registry.py` |
 | **T2** | 商用聚合 API（帶 API key） | FinMind（僅 REST `finmind_get`，SDK 已移除）, DBnomics, Yahoo Finance query1 | `data_registry.py`、`requirements.txt` |
-| **T3** | 第三方網站（HTML 抓） | CIER, NDC, StockFeel, MacroMicro, Goodinfo, HiStock/Wearn, Cnyes, ISM | `macro_core.py` |
+| **T3** | 第三方網站（HTML 抓） | CIER, NDC, StockFeel, Goodinfo, HiStock/Wearn, Cnyes, ISM | `macro_core.py` |
 | **T4** | News RSS（非數值,僅文本） | Google News, CNBC, Yahoo News（現役清單以 `news_fetcher.py`／`data_registry.py` 為準，未逐源重驗） | `data_registry.py` |
 | **T5** | User config / AI | Google Sheets（portfolio）, Gemini API（synthesis only） | `src/data/portfolio/gsheet_portfolio.py`、`src/services/ai_fetcher.py`／`src/services/app_ai_service.py`（Gemini 實際呼叫入口，未驗證） |
+
+FRED FEDFUNDS（monthly）＝夏普 rf 來源（etf_scoring_service／dividend_station；取不到沿用 5.33 fallback，見 Q25／Q27）；DBnomics＝US PMI ISM 原值來源最後順位（其後方案 6 Phil Fed、方案 7 OECD 為 is_proxy 替代計；macro_core.fetch_ism_pmi）；兩者皆未登錄 DATA_REGISTRY（registry 維持 76 列＝四軸分母釘住，母集定案後隨 R7-S10-SOURCE-DENOM 同批補列）。
 
 已退役：MoneyDJ（#1208 PR2／DEC-189，2026-11-17：全入口零請求止血，已移除）；Reuters（feeds.reuters.com 自 2020-06 起 404，已自 `news_fetcher.py`／`data_registry.py` 移除，見 `data_registry.py` 註解）；Bloomberg（feeds.bloomberg.com 對非訂閱者封鎖，已自 `news_fetcher.py` 移除）。
 
 **關鍵衝突裁決**：
 - **M1B/M2**：CBC（TWD）主、IMF（USD）備 → **禁止跨幣別平均**,IMF 僅作 CBC 全敗 fallback（evidence: `data_registry.py`）
 - **TW PMI 多源**：依 `PMI_SOURCE_REGISTRY` 順序賽跑,取第一個命中：CIER-EN > data.gov.tw > NDC > CIER首頁 > StockFeel > Cnyes > CIER-cid8,共 7 源。**不平均**（evidence: `macro_core.py` PMI_SOURCE_REGISTRY, SPEC.md §4）。TW PMI 鏈的 FinMind 段（打 dataset `TaiwanEconomicIndicator`）已拔除 — 該 dataset **不存在於 FinMind**（SDK 2.0.4 枚舉 + 官方文件皆無此名）。FinMind 無 PMI 資料集可替換（`macro_core.py`／`tw_macro.py` 註解自述 SDK 2.0.4 枚舉＋官方文件皆無，單組自述未重驗）；本條為此事的唯一本文，§2.3 表「FinMind 月度 PMI」一列已標 NV。TW PMI 鏈已移除 MacroMicro 段與 CIER cid=21 列表 URL — 探針 run 29182317622（美國 IP + NAS proxy）實錘兩者無回應（macromicro.me host 級攔截、cid21 頁下架）;CIER 段改僅掃首頁。（US PMI 鏈仍保留 MacroMicro，見下。）
-- **TW NDC 景氣燈號**：FinMind `TaiwanBusinessIndicator`（國發會官方鏡像,含 monitoring 分數 + monitoring_color 燈號 + leading 領先指標）為主 → StockFeel → MacroMicro 備援（原「舊源全廢改抓第三方」中的 FinMind 判定為誤診,真名 TaiwanBusinessIndicator 一直可用；主源現況是否仍為 FinMind 未驗證）
-- **US PMI**：FRED（NAPM/ISPMANPMI）> DBnomics（ISM/pmi）> ISM 官網 > MacroMicro（evidence: `macro_core.py`）
+- **TW NDC 景氣燈號**：FinMind `TaiwanBusinessIndicator`（國發會官方鏡像,含 monitoring 分數 + monitoring_color 燈號 + leading 領先指標）為主 → data.gov.tw 6099 → StockFeel 備援（MacroMicro 已於 #1518 移出取數路徑，見 BACKLOG RIGHTS-PUSH-MACROMICRO；原「舊源全廢改抓第三方」中的 FinMind 判定為誤診,真名 TaiwanBusinessIndicator 一直可用；主源現況是否仍為 FinMind 未驗證）
+- **US PMI**：FRED（NAPM/ISPMANPMI）> ISM World 官方月報 > DBnomics（ISM/pmi，ISM 原值來源最後順位）；其後方案 6 Phil Fed、方案 7 OECD 為 is_proxy 替代計（MacroMicro 已於 #1518 移出取數路徑；evidence: `macro_core.py` fetch_ism_pmi）
 - **VIX**：Yahoo `^VIX`（yfinance；VIX 燈路徑無 CBOE 備援，CBOE CDN 僅見於 VIX3M 取數，`risk_radar.py`）
 - **TW 月營收**：FinMind 主、MOPS 備、Goodinfo 第三（evidence: `data_registry.py`）
 - **TW 融資餘額**（指標；以程式為唯一權威）：即時取數順序由 `src/data/daily/daily_data_fetchers.py::fetch_margin_balance` 本體決定（現行 FinMind 為首；不在本檔重抄完整鏈，以該符號為準）；`data_config.PRIORITY` 無讀取者、`data_registry` 融資項只供教學卡與測試，不控制順序（B1 #1199 c7459588560，單組碼讀；線上實際命中哪一源＝NV）。單位註記：TWSE MI_MARGN 金額為仟元、FinMind 為元（見 40·§4.1）。
@@ -1647,7 +1649,7 @@ class DataPoint:
 
 | 來源 | 指標 | 發布延遲 | 修正風險 | PIT 對齊鍵 |
 |---|---|---|---|---|
-| FRED | CPI / NFP | 月後 ~13 天 | **是**(隨後 1-2 月常修) | release_date,**禁止**用 observation_date |
+| FRED | CPI / NFP | 月後 ~13 天 | **是**(隨後 1-2 月常修) | release_date,**禁止**用 observation_date（目標；現況見本節「FRED CPI 目標」條，程式現以 observation 日對齊） |
 | FinMind | 季財報 | 季後 ~45 天 | **是**(審計修正) | 公告日 |
 | FinMind | 月營收 | 月後 ~10 天 | 低 | 公告日 |
 | FinMind | 月度 PMI（NV：§2.1 已記 FinMind 無 PMI 資料集，本列不得當現行來源或 PIT 對齊依據引用） | 月後 ~5-10 天 | 低 | 公告日 |
@@ -1660,7 +1662,7 @@ class DataPoint:
 | IMF | M1B 備援 | 月後 1-2 月 | 可能 | 公告日 |
 
 **對齊規則**:
-- FRED CPI 用 `release_date` 而非 `observation_date`(修正後值不可回填到過去決策)
+- FRED CPI **目標**：用 `release_date` 而非 `observation_date`(修正後值不可回填到過去決策)。**現況未實作**：程式以 observation 日對齊，五檔皆無 published_at／無 vintage（BACKLOG DGPIT-LAYERED-GAPS）；`macro_core` 的 release_dates 只用於查「下期發布日」。
 - 季財報用「公告日」(45 天後)對齊,**不可**用季末日
 - 跨市場 merge_asof 用 backward + tolerance="40d"（SSOT：`shared/signal_thresholds.py` 的 `MACRO_MERGE_ASOF_TOLERANCE_DAYS = 40`；§3.3 不得 inline）
 
@@ -1894,7 +1896,7 @@ np.isclose(a, b, rtol=1e-9, atol=1e-12)
 □ 缺值顯式處理且 log；無 fillna(0) / 沉默 ffill / except:pass
 □ 邊界已測：空集 / 單筆 / 全空值 / 新上市 / 停牌 / 跨年除權息 / 跌停 0 vol / PMI 多源 / FinMind quota / proxy 降級
 □ 量綱一致：% vs ratio / TWD vs USD / 元 vs 億 / YoY vs MoM / 交易日 vs 日曆日 / TW vs UTC
-□ 無 lookahead：FRED CPI 用 release_date 非 observation_date；季財報用公告日
+□ 無 lookahead：FRED CPI 用 release_date 非 observation_date（目標；現況見第 40 節·§2.3 FRED CPI 條）；季財報用公告日
 □ 時序對齊：TW 收盤 14:30 / Yahoo EOD 翌日 / merge_asof tolerance="40d" / resample label 右閉
 □ 浮點比較用容差（math.isclose / np.isclose）,非 ==
 □ 關鍵指標有第二種算法對帳（健康評分 / 月營收 YoY / 殖利率）

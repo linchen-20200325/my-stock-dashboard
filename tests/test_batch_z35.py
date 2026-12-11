@@ -304,7 +304,7 @@ class TestQz15Mutation:
 # 2. Q-z16：市場評估外資訊號
 # ══════════════════════════════════════════════════════════════════════════
 def _tw_raw():
-    idx = pd.date_range(end=pd.Timestamp.now().normalize(), periods=260, freq='D')
+    idx = pd.date_range(end=(pd.Timestamp.now(tz="UTC").tz_localize(None).normalize() - pd.Timedelta(days=1)), periods=260, freq="D")  # 相對終點：UTC 昨日（避開台北當日盤中棒丟棄 drop_in_progress_tw_bar；資料齡≤7 天不觸 market_strategy _days_old 守衛）
     return {'台股加權指數': pd.DataFrame({'Close': [17000.0 + 3 * i for i in range(260)],
                                        'Volume': [1000.0 + i for i in range(260)]}, index=idx)}
 
@@ -319,7 +319,7 @@ def _ma(inst, monkeypatch, *, maa=MAA, ms=MS):
     ss = {}
     monkeypatch.setattr(maa, 'st', types.SimpleNamespace(session_state=ss))
     monkeypatch.setattr(ms, 'fetch_market_data', _spy)
-    monkeypatch.setattr('src.services.get_market_assessment', ms.get_market_assessment)
+    monkeypatch.setattr('src.services.market_strategy.get_market_assessment', ms.get_market_assessment)
     maa.compute_and_apply_market_assessment(inst=inst, tw_raw=_tw_raw(), margin=2000.0,
                                             # ⚠️ DEC-074/075 行為變更（2026-10-23）：缺 `is_proxy` 欄自本批起 fail-safe 視同代理
                                             #   （不計分）；本 harness 守的是外資，不是廣度 ⇒ 明示這是真值（production

@@ -29,6 +29,7 @@ from shared.data_categories import (
     CAT_CHIPS, CAT_ETF, CAT_INTL, CAT_STOCK,
     CAT_TW_MACRO, CAT_TW_MARKET, CAT_US_MACRO,
 )
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 
 def _reg_add(_reg_new: dict, _rname: str, _rdf: Any,
@@ -378,4 +379,4 @@ def scan_and_write_data_registry(*, intl_map: dict, tw_map: dict, tech_map: dict
         st.session_state['data_registry'] = _reg_new
         print(f'[DataRegistry] 已登錄 {len(_reg_new)} 個資料源，類別標籤已寫入')
     except Exception as _re:
-        print(f'[DataRegistry] 建立失敗: {_re}')
+        print(f'[DataRegistry] 建立失敗: {scrub_secrets(str(_re))}')

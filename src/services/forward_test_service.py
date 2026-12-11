@@ -11,6 +11,7 @@ from __future__ import annotations
 import pandas as pd
 
 from shared.forward_test_thresholds import FT_PICK_SNAPSHOT_HEADERS   # L0 SSOT:凍結表頭
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 
 def is_freeze_available() -> bool:
@@ -19,7 +20,7 @@ def is_freeze_available() -> bool:
     try:
         return bool(is_configured())
     except Exception as _e:  # noqa: BLE001 — 設定探測失敗當未設定
-        print(f"[forward_test_service] is_configured 失敗: {type(_e).__name__}: {_e}")
+        print(f"[forward_test_service] is_configured 失敗: {type(_e).__name__}: {scrub_secrets(str(_e))}")
         return False
 
 
@@ -127,7 +128,7 @@ def load_frozen_picks_df() -> pd.DataFrame:
         _status, _sheet_recs = read_forward_test_picks()
         _recs += list(_sheet_recs or [])
     except Exception as _e:  # noqa: BLE001 — L1 載不進來 → 只用本地,不炸(狀態照實記)
-        print(f"[forward_test_service] gsheet 凍結讀取略過:{type(_e).__name__}: {_e}")
+        print(f"[forward_test_service] gsheet 凍結讀取略過:{type(_e).__name__}: {scrub_secrets(str(_e))}")
         _status = f"error:{type(_e).__name__}"
     _note = _sheet_note(_status)
 

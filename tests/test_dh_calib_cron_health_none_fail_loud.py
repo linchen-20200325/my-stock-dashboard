@@ -53,7 +53,7 @@ def _fake_tl(health):
 def test_負控_health有值時照舊產出無error(df, monkeypatch):
     """health 有值（偽造 calc_traffic_light）→ 不誤判為不可用，行為同修前（有 folds、無 error、無揭露行）。"""
     import src.compute.macro as M
-    monkeypatch.setattr(M, "calc_traffic_light", _fake_tl(50.0))
+    monkeypatch.setattr("src.compute.macro.macro_helpers.calc_traffic_light", _fake_tl(50.0))
     wf = C.walk_forward_validate(df, n_folds=4, h_default=35, s_default=4)
     assert "error" not in wf and wf["folds"] and wf["health_none_days"] == 0
     md = C.build_proposal_report(wf, df, mode="t", h_current=35, s_current=4)
@@ -67,7 +67,7 @@ def test_部分None照實揭露天數不擋(df, monkeypatch):
     def _f(mkt, jq, cl, li, **kw):
         state["i"] += 1
         return {"icon": "🟡", "regime": "neutral", "score": 3, "health": None if state["i"] % 10 == 0 else 50.0}
-    monkeypatch.setattr(M, "calc_traffic_light", _f)
+    monkeypatch.setattr("src.compute.macro.macro_helpers.calc_traffic_light", _f)
     wf = C.walk_forward_validate(df, n_folds=4, h_default=35, s_default=4)
     assert "error" not in wf and wf["folds"] and 0 < wf["health_none_days"] < wf["n_cache"]
     md = C.build_proposal_report(wf, df, mode="t", h_current=35, s_current=4)
