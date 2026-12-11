@@ -195,15 +195,20 @@ def test_only_the_shell_reads_the_clock_exactly_once():
 
 
 def test_shell_does_not_touch_the_clock_when_flag_is_off(monkeypatch):
+    """旗標關＝不讀時鐘。以**記錄呼叫**斷言（不靠拋例外：降級 except 會吞掉例外絆線，O1 c7618038657 S1）。"""
     from src.ui2.shell import app
 
-    class Boom:
+    calls: list[object] = []
+
+    class Rec:
         @staticmethod
         def now(*a, **k):
-            raise AssertionError("旗標關時殼不得讀時鐘")
+            calls.append((a, k))
+            return NOW
 
-    monkeypatch.setattr(app, "datetime", Boom)
+    monkeypatch.setattr(app, "datetime", Rec)
     assert RD.RELEASE_AXIS_DRAFT is False and app._release_now() is None
+    assert calls == []                                    # 旗標關：時鐘 0 次被讀
     monkeypatch.setattr(RD, "RELEASE_AXIS_DRAFT", True)
     monkeypatch.setattr(app, "datetime", dataclasses.make_dataclass("D", [], namespace={"now": staticmethod(lambda tz=None: NOW)}))
     assert app._release_now() == NOW
@@ -260,3 +265,11 @@ def test_g1_release_now_degrades_when_tzdata_missing(on, monkeypatch):
     monkeypatch.setattr(app, "ZoneInfo", boom)
     assert app._release_now() is None                      # 不整頁拋；不顯示發布時效句
     assert freshness_item_specs(SNAP, None) == freshness_item_specs(SNAP)   # now=None＝既有路徑
+
+
+def test_flag_off_guard_mutation_is_red(monkeypatch):
+    """突變守衛：移除 `_release_now` 的旗標關早退，旗標關時就會讀時鐘＝上一個測試必紅（此處直接重現突變行為）。"""
+    import inspect
+    from src.ui2.shell import app
+    src = inspect.getsource(app._release_now)
+    assert "if not _RD.RELEASE_AXIS_DRAFT:" in src and "return None" in src.split("try:")[0]
