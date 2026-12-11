@@ -47,7 +47,7 @@ fetched_at 不得充 PIT，docs/DECISIONS.md:9940／:9948）；唯一「時刻�
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from typing import Any, Optional
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError, available_timezones
 
@@ -318,14 +318,19 @@ def check_evidence_times(t: Any) -> TimesResult:
         viol.append(V_BAD_ACQ_KIND)
     if V_TYPE in viol:
         return TimesResult(False, tuple(viol), tuple(nv), False, PIT_VIOLATION, False)
-    acq, ev, av = t.acquired_at, t.evaluated_at, t.available_at       # instants（aware datetime 比較＝比 instant）
+    acq, ev, av = t.acquired_at, t.evaluated_at, t.available_at       # 原始 aware 時刻（只供「來源時區日期」換算；⛔ 不直接比大小）
+    # instant 比較一律用 UTC 值：同一 ZoneInfo 物件的 aware datetime 以 naive 牆鐘值比較、忽略 fold（DST 重複時段會漏判），
+    # 必須先 `.astimezone(timezone.utc)` 才是真正的 instant 比較（S11；GPT c7581270667 00:25Z）
+    acq_u = acq.astimezone(timezone.utc) if acq is not None else None
+    ev_u = ev.astimezone(timezone.utc) if ev is not None else None
+    av_u = av.astimezone(timezone.utc) if av is not None else None
     if t.as_of is not None and t.published_on is not None and t.published_on < t.as_of:
         viol.append(V_PUBLISHED_BEFORE_AS_OF)
-    if acq is not None and ev is not None and ev < acq:
+    if acq_u is not None and ev_u is not None and ev_u < acq_u:
         viol.append(V_EVALUATED_BEFORE_ACQUIRED)
-    if av is not None and acq is not None and acq < av:
+    if av_u is not None and acq_u is not None and acq_u < av_u:
         viol.append(V_ACQUIRED_BEFORE_AVAILABLE)
-    if av is not None and ev is not None and av > ev:
+    if av_u is not None and ev_u is not None and av_u > ev_u:
         viol.append(V_AVAILABLE_AFTER_EVALUATED)      # 評估時尚不可得＝前視
     ev_day = None
     if tz is not None:                                # 日期語意比較：換算成來源時區日期
@@ -347,7 +352,7 @@ def check_evidence_times(t: Any) -> TimesResult:
         status = PIT_NV                                # 重抓／回填不得冒當時取得
     elif t.published_on < ev_day:
         status = PIT_PROVABLE                          # 較早發布＋同版實際取得不晚於評估（instant）
-    elif av is not None and av <= ev:
+    elif av_u is not None and ev_u is not None and av_u <= ev_u:
         status = PIT_PROVABLE                          # 同日：僅在有已核可得時刻且 ≤ 評估時刻
     else:
         status = PIT_NV                                # 同日只有日期、無已核可得性證據
