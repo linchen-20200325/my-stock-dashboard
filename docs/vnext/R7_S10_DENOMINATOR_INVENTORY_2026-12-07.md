@@ -346,7 +346,7 @@
 | E8 | ETF Beta 基準（自算 Beta／追蹤誤差） | 原始（基準 0050.TW／^GSPC 日 K） | 日報酬重疊 ≥60 日；1y／5y | 日 | 基準 Close | `etf_calc.py:809` `auto_detect_benchmark`、:781 `calc_beta`、:705 `calc_tracking_error`、:1072 `_auto_bench_for_etf` | `etf_tab_single.py:116／129／151`；`etf_tab_grp_compare.py:88-90`；`etf_tab_portfolio.py:1179` | **候選新增**。Beta 有兩套（yfinance `.info` beta：`etf_quality.py:185`；自算 `calc_beta`：`etf_tab_single.py:151`），是否同序列 NV，不併 |
 | E9 | 類股期間報酬（熱力圖） | 原始 | UI 1 日／5 日／1 月／3 月 | 日 | 各 ticker 區間報酬% | `etf_fetch.py:1393`；`etf_sector_service.py:24` | `sector_heatmap_service.py:56`；`etf_render.py:726`；`page_find.py:1791` | 已列 T19 |
 
-> NV：T12–T15 資料日欄沿用 §1／§2「EtfReadout 無日期欄」未重驗；持股頻率／時點；官方折溢價實抓；M08 最終定義；M29／T25／M31／T26 口徑；yfinance 實抓未驗（全為讀碼）。P1 R／O／E 候選（B 級待證）：E1＝R（B 級）；E2–E9＝O（E7 的 rf 口徑＝Q27(ii) HOLD；E9＝T19）。ETF 需求（E1–E9）獨立於個股需求計（GPT 14:56:30Z「個股與 ETF 分開」）；與 §3.6 T12–T15 的對應見「§1／§2 狀態」欄，是否取代 T12–T15 列＝待裁；T01 僅個股，ETF 日 K＝E1。
+> NV：T12–T15 資料日欄沿用 §1／§2「EtfReadout 無日期欄」未重驗；持股頻率／時點；官方折溢價實抓；M08 與 M31／T26 之**正式來源／實例／接線**尚未核（方向已裁：M08＝美債 10Y−2Y 研究候選、M31／T26 同核心不同投影，GPT c7581270667；非待問）；M29／T25 口徑；yfinance 實抓未驗（全為讀碼）。P1 R／O／E 候選（B 級待證）：E1＝R（B 級）；E2–E9＝O（E7 的 rf 口徑＝Q27(ii) HOLD；E9＝T19）。ETF 需求（E1–E9）獨立於個股需求計（GPT 14:56:30Z「個股與 ETF 分開」）；與 §3.6 T12–T15 的對應見「§1／§2 狀態」欄，是否取代 T12–T15 列＝待裁；T01 僅個股，ETF 日 K＝E1。
 
 ---
 
