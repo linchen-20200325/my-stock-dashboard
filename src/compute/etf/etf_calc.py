@@ -551,7 +551,9 @@ def calc_premium_discount(info: dict, df: "pd.DataFrame", ticker: str = '', *,
                                     'price_date': _price_latest.date()}
                         # G3：雙源同步落後 — NAV 早於前一交易日，配對 OK 但整體資料過時
                         if _nav_d_only < _PREV_BD or _nav_d_only > _TODAY_TPE:
-                            print(f'[折溢價-B/stale-G3] {ticker}: NAV={_nav_d_only} < prev BD {_PREV_BD}')
+                            _why = (f'> 台北今日 {_TODAY_TPE}（未來日）' if _nav_d_only > _TODAY_TPE
+                                    else f'< prev BD {_PREV_BD}')
+                            print(f'[折溢價-B/stale-G3] {ticker}: NAV={_nav_d_only} {_why}')
                             return {**_stale_payload, 'nav_date': _nav_d_only,
                                     'price_date': _price_latest.date()}
                         _row = _merged.iloc[-1]  # 最近一筆同日配對
