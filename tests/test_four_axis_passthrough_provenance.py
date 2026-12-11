@@ -24,7 +24,9 @@ CAL = CalendarSets(closed=frozenset(), trading=frozenset(), unclassified=frozens
                    covered_years=frozenset({2026}))
 NEW_KEYS = {"as_of", "source"}
 # 基準（d34df920，無新欄位）對 _scenarios() 輸出的 sha256；新碼剔除新鍵後必須相同。
-_GOLDEN_SHA = "38a9000b522b379649e5091b6f8c762d29cf84cb2bb764c579ab977be30d2613"
+# S3（c7581270667；R7:44）有意改變 ② 判定（權利未核不再使結構完整筆數歸 0，rights_status 不再為結構必備欄）⇒ 本 golden 重算。
+# 舊值（S3 之前）38a9000b522b379649e5091b6f8c762d29cf84cb2bb764c579ab977be30d2613；差異僅限 ② 的 judgement／checked／reasons／counts。
+_GOLDEN_SHA = "87f2e854a5c9012abd5dd1299ddf89f7019836b6d3f05af7d124c9ec522ff8b7"
 
 
 def _scenarios():
