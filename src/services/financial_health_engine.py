@@ -604,7 +604,17 @@ def _b_unknown_override(b5: dict) -> "tuple | None":
     if status == "insufficient_data":
         # 原因依 fetcher 的結構化 `reason`（label 僅供顯示）；舊快取無 `reason` → 歷史不足（status 本身仍是未評估）
         cause = {"denominator_zero": B_UNKNOWN_INVALID_DENOMINATOR,
-                 "numerator_missing": B_UNKNOWN_REQUIRED_FIELD_MISSING}.get(b5.get("reason"), B_UNKNOWN_INSUFFICIENT_HISTORY)
+                 "numerator_missing": B_UNKNOWN_REQUIRED_FIELD_MISSING,
+                 # FH-B5Y（P1 oracle v2／AI2 裁示 22:03Z）：新原因碼 → 既有 B 未知原因（單一對照表，label 僅供顯示）
+                 "capex_missing": B_UNKNOWN_REQUIRED_FIELD_MISSING,
+                 "inventory_year_missing": B_UNKNOWN_REQUIRED_FIELD_MISSING,
+                 "inventory_coverage_unproven": B_UNKNOWN_BASIS_UNPROVEN,
+                 "inventory_applicability_unproven": B_UNKNOWN_BASIS_UNPROVEN,
+                 "inventory_source_mixed": B_UNKNOWN_BASIS_UNPROVEN,
+                 "inventory_sign_unproven": B_UNKNOWN_BASIS_UNPROVEN,
+                 "capex_sign_unproven": B_UNKNOWN_BASIS_UNPROVEN,
+                 "dividend_sign_unproven": B_UNKNOWN_BASIS_UNPROVEN,
+                 "duplicate_conflict": B_UNKNOWN_STATUS_UNRECOGNIZED}.get(b5.get("reason"), B_UNKNOWN_INSUFFICIENT_HISTORY)
         return (None, f"N/A（{label or '上市未滿5年'}）", "N/A", cause)
     if status == "error":
         return (None, "N/A（5年歷史資料未取得）", "N/A", B_UNKNOWN_HISTORY_API_FAILURE)

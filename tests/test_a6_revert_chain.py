@@ -41,8 +41,9 @@ def a6_revert_for(file_path, code: str) -> str:
     """A-6 鏈入口（所有舊鏈鏈頭共用）：先套更新的『A-6 續』節（例外文字流出點單一寫入點），再套 A-6 本體。
     📌 只新增順序，不動 A-6 本體的 pairs／基底 sha。"""
     from tests.test_a6_sink_revert_chain import a6_sink_revert_for
-    from tests.test_c17_wiring_revert_chain import c17_wiring_revert_for   # AUD-C17 C3 接入批（#1679）＝最新鏈頭：先於 sink 節與 A-6 本體
-    return _a6_core_revert_for(file_path, a6_sink_revert_for(file_path, c17_wiring_revert_for(file_path, code)))
+    from tests.test_c17_wiring_revert_chain import c17_wiring_revert_for   # AUD-C17 C3 接入批（#1679）：先於 sink 節與 A-6 本體
+    from tests.test_fh_b5y_revert_chain import fh_b5y_revert_for   # 📌 最新節（FH-B5Y）在最前：fh_b5y → c17 → sink → A-6 本體
+    return _a6_core_revert_for(file_path, a6_sink_revert_for(file_path, c17_wiring_revert_for(file_path, fh_b5y_revert_for(file_path, code))))
 
 
 # ── 還原鏈前端再接一節：Q30(i) 候選（#1677）對 tw_stock_data_fetcher.py 的加法式 `reason` 欄（5 年 insufficient_data 三條回傳）──
@@ -73,7 +74,10 @@ Q30_REVERT_PAIRS = {
 
 
 def q30_revert_for(file_path, code: str) -> str:
-    """換回 Q30 候選之前的寫法（非本表檔案或已換回則原樣；只套一次）。"""
+    """換回 Q30 候選之前的寫法（非本表檔案或已換回則原樣；只套一次）。
+    📌 FH-B5Y 節更新（最新）：先套 `fh_b5y_revert_for`，再處理本表。"""
+    from tests.test_fh_b5y_revert_chain import fh_b5y_revert_for
+    code = fh_b5y_revert_for(file_path, code)
     rel = _rel(file_path)
     pairs = Q30_REVERT_PAIRS.get(rel, ())
     if not pairs:
@@ -88,8 +92,9 @@ def q30_revert_for(file_path, code: str) -> str:
 
 
 def test_q30_front_segment_is_additive_reason_fields_only():
+    from tests.test_fh_b5y_revert_chain import fh_b5y_revert_for   # 📌 更新的 FH-B5Y 節先換回，Q30 錨點才對得上（鏈序：最新節在最前）
     for rel, pairs in Q30_REVERT_PAIRS.items():
-        cur = (REPO / rel).read_text(encoding="utf-8")
+        cur = fh_b5y_revert_for(rel, (REPO / rel).read_text(encoding="utf-8"))
         base = q30_revert_for(rel, cur)
         assert q30_revert_for(rel, base) == base                       # 冪等
         for new, _old in pairs:
