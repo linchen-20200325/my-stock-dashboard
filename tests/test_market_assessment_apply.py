@@ -34,7 +34,7 @@ def test_ad_ratio_extracted_from_df_adl_last_row(monkeypatch):
     def _fake_gma(**kw):
         captured.update(kw)
         return {'signals': [], 'label': 'x', 'score': 1}
-    monkeypatch.setattr('src.services.get_market_assessment', _fake_gma)
+    monkeypatch.setattr('src.services.market_strategy.get_market_assessment', _fake_gma)
     df_adl = pd.DataFrame({'ad_ratio': [40.0, 55.5, 67.7],
                            'is_proxy': [True, True, False]})
     maa.compute_and_apply_market_assessment(
@@ -50,7 +50,7 @@ def test_ad_ratio_none_when_df_adl_is_none(monkeypatch):
     def _fake_gma(**kw):
         captured.update(kw)
         return {'signals': [], 'label': 'x', 'score': 1}
-    monkeypatch.setattr('src.services.get_market_assessment', _fake_gma)
+    monkeypatch.setattr('src.services.market_strategy.get_market_assessment', _fake_gma)
     maa.compute_and_apply_market_assessment(
         inst=_fake_inst(), tw_raw=_fake_tw_raw(), margin=None, df_adl=None)
     assert captured.get('ad_ratio') is None
@@ -63,7 +63,7 @@ def test_ad_ratio_none_when_df_adl_empty_or_missing_column(monkeypatch):
     def _fake_gma(**kw):
         captured.append(kw.get('ad_ratio'))
         return {'signals': [], 'label': 'x', 'score': 1}
-    monkeypatch.setattr('src.services.get_market_assessment', _fake_gma)
+    monkeypatch.setattr('src.services.market_strategy.get_market_assessment', _fake_gma)
 
     maa.compute_and_apply_market_assessment(
         inst=_fake_inst(), tw_raw=_fake_tw_raw(), margin=None, df_adl=pd.DataFrame())
@@ -80,7 +80,7 @@ def test_ad_ratio_nan_last_row_treated_as_none(monkeypatch):
     def _fake_gma(**kw):
         captured.update(kw)
         return {'signals': [], 'label': 'x', 'score': 1}
-    monkeypatch.setattr('src.services.get_market_assessment', _fake_gma)
+    monkeypatch.setattr('src.services.market_strategy.get_market_assessment', _fake_gma)
     df_adl = pd.DataFrame({'ad_ratio': [50.0, float('nan')]})
     maa.compute_and_apply_market_assessment(
         inst=_fake_inst(), tw_raw=_fake_tw_raw(), margin=None, df_adl=df_adl)

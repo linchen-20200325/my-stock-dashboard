@@ -100,6 +100,7 @@ from shared.signal_thresholds import (
     VIX_MEDIUM_RISK_THRESHOLD,
 )
 from shared.thresholds import YIELD_HIGH, YIELD_LOW, YIELD_MID
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 #: token 的字面樣式。用 `§§` 是因為它在中文教學文案裡幾乎不可能自然出現,
 #: 而 `{}` / `%s` 都會與 markdown / f-string 打架。
@@ -162,7 +163,7 @@ def _leek_alert_pct() -> tuple[str, str]:
     try:
         from src.config import LEEK_ALERT_HIGH_PCT, LEEK_ALERT_LOW_PCT
     except Exception as _e:   # noqa: BLE001 — 教學文案不因 config 載入失敗整頁炸
-        print(f"[edu_tokens] ⚠️ 讀不到 LEEK_ALERT_*_PCT: {type(_e).__name__}: {_e}")
+        print(f"[edu_tokens] ⚠️ 讀不到 LEEK_ALERT_*_PCT: {type(_e).__name__}: {scrub_secrets(str(_e))}")
         return "⟪MISSING-CONST:LEEK_ALERT_HIGH_PCT⟫", "⟪MISSING-CONST:LEEK_ALERT_LOW_PCT⟫"
     return f"{LEEK_ALERT_HIGH_PCT:+g}", f"{LEEK_ALERT_LOW_PCT:+g}"
 

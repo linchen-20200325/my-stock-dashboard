@@ -53,6 +53,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 _TW = timezone(timedelta(hours=8))
 
@@ -144,7 +145,7 @@ def _twii_close_and_asof(tw_raw: dict):
             return None, None
         return float(s.iloc[-1]), _asof.strftime('%Y-%m-%d')
     except Exception as _e:  # noqa: BLE001
-        print(f'[macro_fwd] twii 收盤解析失敗:{type(_e).__name__}: {_e}')
+        print(f'[macro_fwd] twii 收盤解析失敗:{type(_e).__name__}: {scrub_secrets(str(_e))}')
         return None, None
 
 
@@ -177,8 +178,8 @@ def main(argv=None) -> int:
     try:
         bundle = _fetch_live_bundle(_fm)
     except Exception as _e:  # noqa: BLE001
-        print(f'[macro_fwd] ❌ 抓取鏈整條失敗:{type(_e).__name__}: {_e}')
-        traceback.print_exc()
+        print(f'[macro_fwd] ❌ 抓取鏈整條失敗:{type(_e).__name__}: {scrub_secrets(str(_e))}')
+        print(scrub_secrets(traceback.format_exc()), file=sys.stderr)
         return 0                       # 不寫列、不讓 cron 紅燈
 
     tw_raw = bundle.get('tw_raw') or {}
@@ -234,7 +235,7 @@ def main(argv=None) -> int:
             inst=inst, inst_date=bundle.get('inst_date'),
             df_adl=df_adl, li_latest=df_li)
     except Exception as _e_leg:  # noqa: BLE001 — 說出來;四欄 None,不影響其餘欄位與是否寫列
-        print(f'[macro_fwd] ⚠️ 各腿資料日取不到({type(_e_leg).__name__}: {_e_leg})→ 四欄記 None,照常寫列')
+        print(f'[macro_fwd] ⚠️ 各腿資料日取不到({type(_e_leg).__name__}: {scrub_secrets(str(_e_leg))})→ 四欄記 None,照常寫列')
         _leg_as_of = None
     row = build_signal_row(
         tl, date=_date, captured_at=_now.isoformat(timespec='seconds'),

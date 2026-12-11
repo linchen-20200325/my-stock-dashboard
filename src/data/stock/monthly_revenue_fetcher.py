@@ -50,6 +50,7 @@ from shared.fail_cooldown import (CachedFailure as _CachedFailure,  # D2-f5 2026
                                   FailCooldown as _FailCooldown, NO_HIT as _FC_NO_HIT)
 from shared.roc_calendar import roc_to_gregorian_year  # B3 SSOT-H2:民國→西元
 from src.data.core.finmind_client import finmind_get  # D5 step2 v18.437 SSOT client
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 
 def _get_token() -> str:
@@ -121,10 +122,10 @@ def _single_finmind(stock_id: str, months: int = 18, *, failed: list | None = No
             _result = validate_or_reject(_result, MonthlyRevenueSchema,
                                          label=f'fetch_monthly_revenue:{stock_id}')
         except ImportError as _e_sch:
-            print(f'[mrev-fetcher] schema 模組不可用,跳過驗證: {_e_sch}')
+            print(f'[mrev-fetcher] schema 模組不可用,跳過驗證: {scrub_secrets(str(_e_sch))}')
         return _result
     except Exception as _e:
-        print(f"[mrev-fetcher] fetch {stock_id} 失敗: {type(_e).__name__}: {_e}")
+        print(f"[mrev-fetcher] fetch {stock_id} 失敗: {type(_e).__name__}: {scrub_secrets(str(_e))}")
         return pd.DataFrame()
 
 
@@ -204,10 +205,10 @@ def _batch_finmind(months: int = 18) -> pd.DataFrame:
                 print('[mrev-fetcher] batch 樣本 schema 違反 → 整批棄用(§1 錯值比缺值危險)')
                 return _result_b.iloc[0:0]
         except ImportError as _e_sch:
-            print(f'[mrev-fetcher] schema 模組不可用,跳過驗證: {_e_sch}')
+            print(f'[mrev-fetcher] schema 模組不可用,跳過驗證: {scrub_secrets(str(_e_sch))}')
         return _result_b
     except Exception as _e:
-        print(f"[mrev-fetcher] batch fetch 失敗: {type(_e).__name__}: {_e}")
+        print(f"[mrev-fetcher] batch fetch 失敗: {type(_e).__name__}: {scrub_secrets(str(_e))}")
         return pd.DataFrame()
 
 
@@ -331,7 +332,7 @@ def _openapi_market_rows(_furl, _url: str, _mkt: str, failed: list | None) -> li
         print(f"[mrev-fetcher] TWSE fallback {_mkt}: {len(_parsed)} 檔月營收")
         return _parsed
     except Exception as _e:
-        print(f"[mrev-fetcher] TWSE fallback {_mkt} 失敗: {type(_e).__name__}: {_e}")
+        print(f"[mrev-fetcher] TWSE fallback {_mkt} 失敗: {type(_e).__name__}: {scrub_secrets(str(_e))}")
         if failed is not None:       # D2-f5:確定抓取失敗(抓取/解碼拋例外)
             failed.append(f"{_mkt}: {type(_e).__name__}: {_e}")
         return None
@@ -524,7 +525,7 @@ def _fetch_monthly_revenue_with_status(stock_id: str, months: int = 18) -> tuple
         _df = _fetch_monthly_revenue_cached(stock_id, months)
     except _SingleRevenueFetchFailed as _sf:
         print(f"[mrev-fetcher] {stock_id} "
-              f"{'無資料且 OpenAPI' if _sf.payload.empty else '降級結果、FinMind'} 確定抓取失敗({_sf})→ 不入快取,"
+              f"{'無資料且 OpenAPI' if _sf.payload.empty else '降級結果、FinMind'} 確定抓取失敗({scrub_secrets(str(_sf))})→ 不入快取,"
               f"{_cooldown_note(_single_fail_cooldown)}")
         return _single_fail_cooldown.fail(_key, _gen, _sf.payload), True
     _single_fail_cooldown.success(_key)
@@ -603,7 +604,7 @@ def _fetch_batch_monthly_revenue_with_status(months: int = 18) -> tuple[pd.DataF
         _df = _fetch_batch_monthly_revenue_cached(months)
     except _BatchRevenueFetchFailed as _bf:
         print(f"[mrev-fetcher] batch {'全源無資料且 ' if _bf.payload.empty else '只拿到一半、'}"
-              f"OpenAPI 確定抓取失敗({_bf})→ 不入快取,{_cooldown_note(_batch_fail_cooldown)}")
+              f"OpenAPI 確定抓取失敗({scrub_secrets(str(_bf))})→ 不入快取,{_cooldown_note(_batch_fail_cooldown)}")
         return _batch_fail_cooldown.fail(months, _gen, _bf.payload), True
     _batch_fail_cooldown.success(months)
     return _df, False

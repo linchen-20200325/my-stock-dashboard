@@ -124,7 +124,7 @@ class TestYfEnvRefcount:
         import src.data.core.data_loader as dl
         import src.data.stock as sds
 
-        monkeypatch.setattr(sds, "_load_proxy_config",
+        monkeypatch.setattr("src.data.stock.tw_stock_data_fetcher._load_proxy_config",
                             lambda: {"https": "http://test-px:1"})
         seen: list = []
 

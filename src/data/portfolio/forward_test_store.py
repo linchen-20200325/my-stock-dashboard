@@ -20,6 +20,7 @@ from pathlib import Path
 import pandas as pd
 
 from shared.forward_test_thresholds import FT_PICK_SNAPSHOT_HEADERS
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 FORWARD_TEST_STORE_PATH = _REPO_ROOT / "data_cache" / "forward_test" / "picks.parquet"
@@ -34,7 +35,7 @@ def load_picks_local() -> list[dict]:
     try:
         df = pd.read_parquet(FORWARD_TEST_STORE_PATH)
     except Exception as _e:  # noqa: BLE001 — 壞檔不炸 UI，當無資料處理
-        print(f"[forward_test_store] 讀取失敗 {FORWARD_TEST_STORE_PATH}: {type(_e).__name__}: {_e}")
+        print(f"[forward_test_store] 讀取失敗 {FORWARD_TEST_STORE_PATH}: {type(_e).__name__}: {scrub_secrets(str(_e))}")
         return []
     if df is None or df.empty:
         return []

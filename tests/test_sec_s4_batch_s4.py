@@ -227,6 +227,8 @@ _S4_OFF: list[tuple[str, str]] = [
     _TOML_ORIG_OFF, _TOML_HTML_OFF,                                           # 批 S4 QA F3
     #: 批 S6：新增的遮罩全部集中在 `_mask_s6`，同樣登記，讓「關掉 ⇒ 與 bf0ada3 逐字相同」繼續成立（批 S6 自己的基準見 test_sec_s6_batch_s6）。
     ("    return _mask_s6(orig_vals, out)\n", "    return out\n"),
+    #: A-6（G1 預審 SHOULD-2）：header 名型金鑰三條新規則，同樣登記，讓「關掉 ⇒ 與 bf0ada3 逐字相同」繼續成立。
+    ("    (_HDR_COLON_QUOTED_RE, _mask_value),\n    (_HDR_COLON_BARE_RE, _mask_value),\n    (_HDR_ASSIGN_RE, _mask_value),\n", ""),
 ]
 
 

@@ -7,6 +7,7 @@ P1-1a v18.374 深層拔毒:從 src/ui/tabs/tab_stock_picker.py:283(L5 UI 違憲)
 - fetch_stock_history_1y(ticker):個股 1y K 線(Yahoo .TW/.TWO 雙後綴 → FinMind 備援)
 """
 from __future__ import annotations
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 
 def _finmind_raw_to_close_df(raw):
@@ -103,7 +104,7 @@ def _fetch_stock_history_1y_with_status(ticker: str):
                 pass
             return (_fm, str(ticker)), False
     except Exception as _e_fm:
-        print(f"[picker_fetcher] FinMind 備援失敗 {ticker}: {type(_e_fm).__name__}: {_e_fm}")
+        print(f"[picker_fetcher] FinMind 備援失敗 {ticker}: {type(_e_fm).__name__}: {scrub_secrets(str(_e_fm))}")
     return (None, None), (_yf_failed and not _got_any)
 
 

@@ -115,16 +115,22 @@ def compute_tech_bearish(df, k=None, d=None) -> dict:
     """從 OHLC DataFrame 推導技術面空方訊號。
 
     df：需有 'close' 欄（high/low 非必要）。k/d：呼叫端已算好的 KD（避免重算）。
-    回傳 {'bearish': bool, 'reasons': [str], 'hits': int, 'strong': bool}。
+    回傳 {'bearish': bool, 'reasons': [str], 'hits': int, 'strong': bool}（既有四鍵語意不變）＋
+    **加法式**可評估揭露（不影響上列四鍵、不改 bearish 判定）：
+      'evaluable': {'ma5','ma20','ma60','ma240','weekly_macd': bool} —— 該子規則資料量是否足以評估（False＝**未評估**，
+        不是「評完沒事」）；'failed': bool —— 函式內例外被吞（True＝partial 結果，不得視為「已評、無空訊」）。
     bearish 判定：含強訊號（空頭排列 / 週MACD翻負）或 ≥2 條警示 → 技術面明顯轉空。
     """
-    out = {'bearish': False, 'reasons': [], 'hits': 0, 'strong': False}
+    out = {'bearish': False, 'reasons': [], 'hits': 0, 'strong': False,
+           'evaluable': {k_: False for k_ in ('ma5', 'ma20', 'ma60', 'ma240', 'weekly_macd')}, 'failed': False}
     try:
         if df is None or len(df) < 20 or 'close' not in getattr(df, 'columns', []):
             return out
         close = df['close'].astype(float)
         p = float(close.iloc[-1])
         ma5, ma20, ma60, ma240 = (_ma(close, n) for n in (5, 20, 60, 240))
+        out['evaluable'].update(ma5=ma5 is not None, ma20=ma20 is not None, ma60=ma60 is not None,
+                                ma240=ma240 is not None, weekly_macd=bool(weekly_macd_hist(close)))
         reasons: list[str] = []
         strong = False
 
@@ -161,6 +167,7 @@ def compute_tech_bearish(df, k=None, d=None) -> dict:
         # S-MED v18.304: silent → narrow + stderr log;return partial `out` (caller-safe)
         import sys as _sys
         print(f'[exit_signals/compute_tech_bearish] fail: {type(e).__name__}: {e}', file=_sys.stderr)
+        out['failed'] = True
     return out
 
 

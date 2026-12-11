@@ -58,6 +58,7 @@ from urllib.parse import urlsplit
 import pandas as pd
 
 from src.config import FINMIND_API_URL
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 try:
     import requests
@@ -276,7 +277,7 @@ def finmind_get(dataset: str, *, data_id=None, start_date=None, end_date=None,
                 failed.append(f"{dataset}: HTTP={r.status_code} status={d.get('status')}")
             return pd.DataFrame()
         except Exception as _e:
-            print(f"[FinMind] {dataset} attempt {_i + 1} ❌ {type(_e).__name__}: {_e}")
+            print(f"[FinMind] {dataset} attempt {_i + 1} ❌ {type(_e).__name__}: {scrub_secrets(str(_e))}")
             if _i == _attempts - 1:
                 if failed is not None:   # D2-f24:確定抓取失敗
                     failed.append(f"{dataset}: {type(_e).__name__}")

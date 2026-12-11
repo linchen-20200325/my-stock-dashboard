@@ -8,6 +8,9 @@ Part B: 線上整合測試（需 Streamlit Cloud / proxy 環境）
 import os, sys, datetime, warnings
 warnings.filterwarnings('ignore')
 import pandas as pd
+import sys as _sys_a6, pathlib as _pl_a6
+_sys_a6.path.insert(0, str(_pl_a6.Path(__file__).resolve().parents[1]))   # A-6：直跑時補 repo root，讓 shared.* 可 import
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 PASS, FAIL = '✅', '❌'
 
@@ -168,7 +171,7 @@ else:
         else:
             print(f'  {FAIL} 資料不足: {len(df_c)} 筆')
     except Exception as e:
-        print(f'  {FAIL} {e}')
+        print(f'  {FAIL} {scrub_secrets(str(e))}')
 
     print('\n[B2] NDC via FinMind TaiwanMacroEconomics')
     try:
@@ -200,7 +203,7 @@ else:
         else:
             print(f'  {FAIL} {j_n.get("msg","")}')
     except Exception as e:
-        print(f'  {FAIL} {e}')
+        print(f'  {FAIL} {scrub_secrets(str(e))}')
 
     print('\n[B3] 2330 季報日期')
     try:
@@ -216,7 +219,7 @@ else:
             ok = str(latest_d)[:4] >= '2025'
             print(f'  {PASS if ok else FAIL} 最新季={latest_lbl}  date={latest_d}')
     except Exception as e:
-        print(f'  {FAIL} {e}')
+        print(f'  {FAIL} {scrub_secrets(str(e))}')
 
     print('\n[B4] 2330 合約負債')
     try:
@@ -234,7 +237,7 @@ else:
             else:
                 print(f'  {FAIL} 合約負債全部 NaN')
     except Exception as e:
-        print(f'  {FAIL} {e}')
+        print(f'  {FAIL} {scrub_secrets(str(e))}')
 
 print()
 print('=' * 60)

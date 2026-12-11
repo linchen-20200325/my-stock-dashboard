@@ -161,6 +161,9 @@ def _rel(file_path) -> str:
 
 def dec102_revert_for(file_path, code: str) -> str:
     """給模組 `__file__`（或 repo 相對路徑）與原始碼，換回本批之前的寫法（無 pair 則原樣；只套一次）。"""
+    # 📌 A-6（有意識的接鏈，⛔ 不是漏改）：取數層例外輸出 scrub 的最新一批先換回；⛔ 不動本表還原組與基底 sha。
+    from tests.test_a6_revert_chain import a6_revert_for
+    code = a6_revert_for(file_path, code)
     rel = _rel(file_path)
     # 📌 XV-ASOF 整合（DEC-102，2026-10-28；有意識的接鏈，⛔ 不是漏改）：XV-ASOF 批與本批同基底 `1e603094`、
     #   同動 `dividend_station_service.py` ⇒ 先換回 XV-ASOF 的改動（只套它自己的表、只套一次），

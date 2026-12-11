@@ -12,6 +12,7 @@ import requests
 import urllib3
 from urllib3.util.retry import Retry
 from requests.adapters import HTTPAdapter
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
@@ -99,7 +100,7 @@ def get_proxy_config() -> dict | None:
         # (b)(c) 是 config 寫錯,admin 該看到。下游 fallback 仍走 os.environ。
         # 介面 0 改,只補可觀測性。
         print(f'[_load_proxy_config/secrets] swallow: '
-              f'{type(_e_sec).__name__}: {_e_sec}',
+              f'{type(_e_sec).__name__}: {scrub_secrets(str(_e_sec))}',
               file=__import__('sys').stderr)
 
     if not _url:
@@ -270,7 +271,7 @@ def fetch_url(url: str, headers: dict = None,
                     break
         except requests.exceptions.ProxyError as _e:
             _perr += 1
-            print(f'[proxy] ProxyError attempt {_attempt + 1}: {_e}')
+            print(f'[proxy] ProxyError attempt {_attempt + 1}: {scrub_secrets(str(_e))}')
             if attempts > 1 and _attempt < attempts - 1:
                 _t.sleep(2)
         except requests.exceptions.Timeout:
@@ -278,7 +279,7 @@ def fetch_url(url: str, headers: dict = None,
             if attempts > 1 and _attempt < attempts - 1:
                 _t.sleep(2)
         except Exception as _e:
-            print(f'[proxy] Error: {_e}')
+            print(f'[proxy] Error: {scrub_secrets(str(_e))}')
             break
 
     # 降級直連：proxy 路徑已失敗(ProxyError 或 403)才觸發。
@@ -297,7 +298,7 @@ def fetch_url(url: str, headers: dict = None,
                 _url_cache_put(_cache_key, _r_dc.content)   # v19.83:統一入口
                 return _r_dc
         except Exception as _e_dc:
-            print(f'[proxy] 直連失敗：{_e_dc}')
+            print(f'[proxy] 直連失敗：{scrub_secrets(str(_e_dc))}')
 
     # ── 最後手段：NAS 中繼站（家用台灣住宅 IP 代抓）──────────────────
     # Squid proxy + 直連皆失敗時觸發，繞過資料中心 IP 被 403 擋的官方來源
@@ -312,7 +313,7 @@ def fetch_url(url: str, headers: dict = None,
             _url_cache_put(_cache_key, _r_relay.content)   # v19.83:統一入口
             return _r_relay
     except Exception as _e_relay:
-        print(f'[proxy] NAS 中繼 fallback 失敗：{type(_e_relay).__name__}: {_e_relay}')
+        print(f'[proxy] NAS 中繼 fallback 失敗：{type(_e_relay).__name__}: {scrub_secrets(str(_e_relay))}')
     return None
 
 
@@ -355,7 +356,7 @@ def nas_relay_fetch(url: str, timeout: int = 15) -> requests.Response | None:
             return _r
         print(f'[NAS中繼] HTTP {_r.status_code} {url[:70]}')
     except Exception as _e:
-        print(f'[NAS中繼] ❌ {type(_e).__name__}: {_e}')
+        print(f'[NAS中繼] ❌ {type(_e).__name__}: {scrub_secrets(str(_e))}')
     return None
 
 

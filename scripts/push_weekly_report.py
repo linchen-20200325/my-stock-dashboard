@@ -38,6 +38,7 @@ if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 from shared.private_log_mask import PrivateLogMask, run_masked  # noqa: E402 — 公開 repo 日誌不得外洩追蹤清單成員（A-6）
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 _MASK = PrivateLogMask()   # 追蹤清單代碼（登錄後 stdout／stderr 一律遮罩；只在 `__main__` 入口套用）
 
@@ -161,7 +162,7 @@ def main(argv=None) -> int:
     except Exception as _e:
         # collect_tickers 已把訊息清成不含 URL(僅「第幾份 + 例外類型」)→ 可安全直印,
         # 讓 operator 知道是哪一份來源壞掉(原設計只印類型名,無法定位多來源中的哪一個)。
-        print(f"[weekly_report] ❌ 追蹤清單 CSV 抓取失敗:{_e}")
+        print(f"[weekly_report] ❌ 追蹤清單 CSV 抓取失敗:{scrub_secrets(str(_e))}")
         return 1
 
     _MASK.register(_tickers)

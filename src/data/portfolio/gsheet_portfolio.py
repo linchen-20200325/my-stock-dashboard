@@ -71,6 +71,7 @@ except ImportError:
 from shared.forward_test_thresholds import FT_PICK_SNAPSHOT_HEADERS   # L0 SSOT:前進式驗證凍結表頭
 from shared.oauth_session_policy import OAUTH_LOGIN_EXPIRED_MSG   # L0 SSOT:1.0-B2 逾時訊息
 from shared.ttls import TTL_15MIN   # L0 SSOT(§3.3):Google Sheet 讀取快取 TTL
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 
 def _cache_data(**kwargs):
@@ -1770,7 +1771,7 @@ def create_new_sheet(title: str = '台股 Dashboard - 投資組合', *,
             client.http_client.request(
                 'patch', f'{files_url}/{sheet_id}', params=update_params)
         except Exception as e:  # noqa: BLE001 — §1 disclosed best-effort log
-            print(f'[create_new_sheet] 資料夾放置失敗，Sheet 仍建於根目錄：{e}')
+            print(f'[create_new_sheet] 資料夾放置失敗，Sheet 仍建於根目錄：{scrub_secrets(str(e))}')
 
     return sheet_id, sheet_url
 

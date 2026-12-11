@@ -59,6 +59,7 @@ from src.data.stock.monthly_revenue_fetcher import (
     fetch_monthly_revenue,
 )
 from src.data.stock.quarterly_financials_fetcher import fetch_quarterly_shortage_frame
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 
 class _CandidatePoolFetchFailed(_CachedFailure):
@@ -155,7 +156,7 @@ def _survivor_pool(max_n: int) -> list[str]:
         from src.services.fundamental_screener_service import get_survivor_ids
         return [str(s) for s in get_survivor_ids()[:max_n]]
     except Exception as _e:  # noqa: BLE001 — 快照不可用不炸掃描
-        print(f"[shortage-svc] 基本面存活池不可用:{type(_e).__name__}: {_e}")
+        print(f"[shortage-svc] 基本面存活池不可用:{type(_e).__name__}: {scrub_secrets(str(_e))}")
         return []
 
 
@@ -326,7 +327,7 @@ def run_shortage_scan(
         from src.services.fundamental_screener_service import get_snapshot_coverage_note
         meta = {**meta, "coverage_note": get_snapshot_coverage_note()}
     except Exception as _e:  # noqa: BLE001 — 涵蓋率不可用不炸掃描
-        print(f"[shortage-svc] 涵蓋率注入失敗:{type(_e).__name__}: {_e}")
+        print(f"[shortage-svc] 涵蓋率注入失敗:{type(_e).__name__}: {scrub_secrets(str(_e))}")
     if name_map:
         rows = [dict(r) for r in rows]  # 淺拷貝避免污染 cache 內物件
         for r in rows:

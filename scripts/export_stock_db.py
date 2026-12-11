@@ -73,6 +73,7 @@ import pandas as pd
 # 專案根（scripts/ 的上一層）；讓 `python scripts/export_stock_db.py` 找得到 src、data_cache。
 _ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(_ROOT))
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 _DATA_CACHE = _ROOT / "data_cache"
 
 # TW 時區（UTC+8）——「今天是哪一天」用（對照 CLAUDE.md §4.5：TW 時間一律 std datetime）。
@@ -98,7 +99,8 @@ def _taipei_today() -> "datetime.date":
 
 
 def _log(msg: str) -> None:
-    print(msg, file=sys.stderr, flush=True)
+    # A-6（G1 預審 SHOULD-1）：export_db 的日誌在公開 Actions 上可見；上游 d.get('error') 等可能帶 URL query 金鑰 ⇒ 出口一律先 scrub。
+    print(scrub_secrets(str(msg)), file=sys.stderr, flush=True)
 
 
 # ── 🟢 離線層（讀 parquet/json，免 key） ─────────────────────────────────────

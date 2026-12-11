@@ -39,6 +39,7 @@ from shared.allocation_decision import (
     vix_veto_cap,
 )
 from shared.position_throttle import compute_position_throttle
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 _ALLOC_CACHE_KEY = '_alloc_decision_cache'
 _ALLOC_SIG_KEY = '_alloc_decision_sig'
@@ -142,7 +143,7 @@ def _read_foreign_futures_lots() -> float | None:
             return None
         return _safe_float(_li.iloc[-1].get('外資大小'))
     except Exception as _e:  # noqa: BLE001 — 取數失敗當未知，不炸畫面
-        print(f'[allocation] 讀外資期貨淨口失敗: {type(_e).__name__}: {_e}')
+        print(f'[allocation] 讀外資期貨淨口失敗: {type(_e).__name__}: {scrub_secrets(str(_e))}')
         return None
 
 
@@ -289,7 +290,7 @@ def get_allocation(*, strict: bool = False,
     except Exception as _e:  # noqa: BLE001 — 讀檔/匯入失敗當未評估，不炸畫面
         if strict:
             raise
-        print(f'[allocation] get_macro_state failed: {type(_e).__name__}: {_e}')
+        print(f'[allocation] get_macro_state failed: {type(_e).__name__}: {scrub_secrets(str(_e))}')
         _ms = {'is_loaded': False, 'regime': 'unknown', 'health': None,
                'defense': False, 'exposure_limit_pct': None}
     if strict and _ms.get('file_error'):
@@ -381,7 +382,7 @@ def get_macro_regime(*, strict: bool = False, require_valid_risk_cap: bool = Fal
         from src.services.macro_state_locker import get_macro_state
         return get_macro_state(_wr, **_kw)
     except Exception as _e:  # noqa: BLE001 — 讀檔/匯入失敗當未評估，不炸畫面
-        print(f'[allocation] get_macro_regime failed: {type(_e).__name__}: {_e}')
+        print(f'[allocation] get_macro_regime failed: {type(_e).__name__}: {scrub_secrets(str(_e))}')
         from shared.regime_arbiter import UNLOADED_VERDICT as _UV
         return {
             'regime': _UV.regime, 'light': _UV.light, 'source': _UV.source,
@@ -402,7 +403,7 @@ def get_breadth_proxy_presence() -> bool | None:
         from src.services.section_inputs import breadth_proxy_presence
         return breadth_proxy_presence(st.session_state)
     except Exception as _e:  # noqa: BLE001 — 讀不出來 ⇒ 拿不準 ⇒ 中性句（⛔ 不猜任何一邊）
-        print(f'[allocation] get_breadth_proxy_presence failed: {type(_e).__name__}: {_e} —— 改用中性句')
+        print(f'[allocation] get_breadth_proxy_presence failed: {type(_e).__name__}: {scrub_secrets(str(_e))} —— 改用中性句')
         return None
 
 

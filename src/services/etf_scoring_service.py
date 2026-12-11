@@ -11,6 +11,7 @@ Sharpe/composite 依「本 process 稍早是否開過多檔頁」給兩種值(�
 都從此處注入,兩頁行為即刻一致。`etf_grp_compare_service` 保留 re-export alias。
 """
 from __future__ import annotations
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 
 def ensure_etf_rf_injected() -> float | None:
@@ -37,5 +38,5 @@ def ensure_etf_rf_injected() -> float | None:
               f'{_ff.get("_err_fed_funds", "unknown")}')
     except Exception as _e:  # noqa: BLE001 — §1 注入失敗維持 fallback,不腦補
         print(f'[etf_scoring_service] FEDFUNDS 注入失敗(維持 fallback): '
-              f'{type(_e).__name__}: {_e}')
+              f'{type(_e).__name__}: {scrub_secrets(str(_e))}')
     return None

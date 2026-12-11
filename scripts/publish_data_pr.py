@@ -112,6 +112,7 @@ from shared.fetch_outcome import (  # noqa: E402
     parse_outcome,
 )
 from shared.staleness import EMPTY_FETCH_MARKER  # noqa: E402
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 BASE_BRANCH = "main"
 BRANCH_PREFIX = "auto/data-"
@@ -1007,8 +1008,8 @@ def main(argv=None) -> int:
     try:
         return publish(args, Publisher())
     except PublishError as e:
-        print(f"::error::{e}", file=sys.stderr)
-        print(f"[publish_data_pr] FAIL: {e}", file=sys.stderr)
+        print(f"::error::{scrub_secrets(str(e))}", file=sys.stderr)
+        print(f"[publish_data_pr] FAIL: {scrub_secrets(str(e))}", file=sys.stderr)
         return 1
 
 

@@ -20,6 +20,7 @@ except ImportError:
 from src.data.macro.macro_core import fetch_yf_latest as _macro_core_yf_latest
 from shared.fail_cooldown import CachedFailure as _CachedFailure  # D2-f3 2026-09-28
 from shared.vix_validity import VIX_FETCH_MAX, vix_value_or_none  # 批 Z13(Q-r8b ②)
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 
 # ── Streamlit 快取工具（非 Streamlit 環境自動退化為無快取）──────────
@@ -344,7 +345,7 @@ def fetch_macro_snapshot(
         if 'vix' not in snap and _yf_data.get('^VIX') is not None:
             snap['vix'] = _yf_data['^VIX']
     except Exception as e:
-        print(f'[MacroAlert] yfinance 批次抓取失敗: {e}')
+        print(f'[MacroAlert] yfinance 批次抓取失敗: {scrub_secrets(str(e))}')
 
     # S-PROV-1 P0 v18.434:snap dict 補 source/fetched_at(§2.2)。
     # session_state 命中 vs yfinance 補抓並存,用 source 標籤註明聚合策略。

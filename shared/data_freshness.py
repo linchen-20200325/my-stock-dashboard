@@ -46,6 +46,7 @@ from shared.staleness import (
     quarterly_release_status,
     stale_days_threshold,
 )
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 # 預設燈號 → 色票對照(呼叫端可用 color_map 覆寫)
 _DEFAULT_COLOR_MAP = {
@@ -161,7 +162,7 @@ def detect_frozen_columns(
     except Exception as _e_num:  # noqa: BLE001 — 診斷用途,不可反噬呼叫端
         # 出聲但不假裝有結論(§1:不確定 ≠ 凍結,回 blank 而非 frozen=True)
         print(f"[freshness] ⚠️ 欄位無法轉數值,跳過凍結偵測: "
-              f"{type(_e_num).__name__}: {_e_num}")
+              f"{type(_e_num).__name__}: {scrub_secrets(str(_e_num))}")
         return {c: _out.get(c, dict(_blank)) for c in _cols}
     _diff = _num.diff().abs()
     _flat = _diff.le(tol)          # NaN <= tol → False(NaN 不算持平)
@@ -524,11 +525,11 @@ def leading_frozen_columns(
             _sorted = df.sort_values(_dc)
         except Exception as _e_sort:  # noqa: BLE001 — 排序失敗沿用原順序但要出聲
             print(f"[freshness] ⚠️ li 依 {_dc} 排序失敗,沿用原順序: "
-                  f"{type(_e_sort).__name__}: {_e_sort}")
+                  f"{type(_e_sort).__name__}: {scrub_secrets(str(_e_sort))}")
     try:
         _res = detect_frozen_columns(_sorted, _cols, stale_periods=_n)
     except Exception as _e_det:  # noqa: BLE001 — 偵測器壞掉不得反噬呼叫端
-        print(f"[freshness] ⚠️ 凍結偵測失敗: {type(_e_det).__name__}: {_e_det}")
+        print(f"[freshness] ⚠️ 凍結偵測失敗: {type(_e_det).__name__}: {scrub_secrets(str(_e_det))}")
         return (0, [])
     return frozen_summary(_res)
 

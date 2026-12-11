@@ -108,6 +108,9 @@ _SEQ = [0]
 
 def z43_revert(rel: str, code: str) -> str:
     """現行原始碼 → 本批之前（`7c1adf8a`）原始碼（無 pair 的檔原樣）。舊批次還原鏈串接用。"""
+    # 📌 A-6（有意識的接鏈，⛔ 不是漏改）：取數層例外輸出 scrub 的最新一批先換回；⛔ 不動本表還原組與基底 sha。
+    from tests.test_a6_revert_chain import a6_revert_for
+    code = a6_revert_for(rel, code)
     for new, old in Z43_REVERT_PAIRS.get(rel, ()):
         assert code.count(new) == 1, f"{rel} 替換點不唯一或已不存在：{new!r}"
         code = code.replace(new, old)

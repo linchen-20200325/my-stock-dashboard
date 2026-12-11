@@ -37,6 +37,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from shared.private_log_mask import PrivateLogMask, run_masked  # noqa: E402 — 公開 repo 日誌不得外洩持股成員（A-6）
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 # 本次持股／觀察清單的代碼與名稱（登錄後，stdout／stderr 的輸出一律遮罩；只在 `__main__` 入口套用，見檔尾）。
 _MASK = PrivateLogMask()
@@ -192,7 +193,7 @@ def _build_risk_alert() -> "tuple[str, bool]":
         try:
             _changes = fetch_lead_market_changes()
         except Exception as e:  # noqa: BLE001
-            print(f"[push_holdings] 國際盤取數失敗（提示層降級）:{e}", file=sys.stderr)
+            print(f"[push_holdings] 國際盤取數失敗（提示層降級）:{scrub_secrets(str(e))}", file=sys.stderr)
             _changes = {}
         print(f"[push_holdings] 極端風險={_verdict.state} "
               f"20D={_legs.get('twii_20d_pct')} 外資5D={_legs.get('foreign_5d_yi')} "
@@ -200,7 +201,7 @@ def _build_risk_alert() -> "tuple[str, bool]":
         return (build_alert_block(_verdict, _changes),
                 has_action_directive(_verdict, _changes))
     except Exception as e:  # noqa: BLE001
-        print(f"[push_holdings] 風險警語整段失敗（本則不含警語）:{e}", file=sys.stderr)
+        print(f"[push_holdings] 風險警語整段失敗（本則不含警語）:{scrub_secrets(str(e))}", file=sys.stderr)
         return "", False
 
 
