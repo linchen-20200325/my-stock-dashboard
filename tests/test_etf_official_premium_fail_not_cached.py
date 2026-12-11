@@ -112,3 +112,36 @@ def test_clear_clears_both_layers(monkeypatch):
     up.heal()
     ef.fetch_etf_official_premium.clear()          # 冷卻紀錄一併清除 → 立即可重試
     assert ef.fetch_etf_official_premium('0050.TW') is not None
+
+
+# ── O1 S1（M3）：回應結構合法但列內容導致解析中途拋例外 → 暫時性失敗，不入快取 ────────
+def test_parse_exception_in_row_scan_is_transient_not_cached(monkeypatch):
+    bad = {'a1': [{'msgArray': [123, None]}]}      # `_m.get` 對 int 拋 AttributeError（落在解析 except 分支）
+    up = _Upstream([(bad, 200), (_GOOD, 200)])
+    monkeypatch.setattr(ef, '_fetch_all_etf_json', up)
+    assert ef.fetch_etf_official_premium('0050.TW') is None
+    n1 = up.calls
+    assert ef.fetch_etf_official_premium('0050.TW') is None      # 冷卻內不重打
+    assert up.calls == n1
+    up.heal()
+    _expire_cooldown(monkeypatch)
+    out = ef.fetch_etf_official_premium('0050.TW')                # 若被快取成 None，這裡會是 None
+    assert out is not None and out['premium_pct'] == pytest.approx(-0.12)
+
+
+# ── O1 N1（M5）：成功須呼叫 success() 記帳（世代遞增＋清失敗紀錄）────────────────
+def test_success_accounting_advances_generation_and_clears_failure_record(monkeypatch):
+    cd = ef._etf_official_premium_fail_cooldown
+    key = ('0050.TW', '6')
+    up = _Upstream([(None, 403), (_GOOD, 200)])
+    monkeypatch.setattr(ef, '_fetch_all_etf_json', up)
+    assert ef.fetch_etf_official_premium('0050.TW') is None        # 失敗：記錄冷卻
+    assert cd.begin(key)[0] is not ef._FC_NO_HIT                   # 冷卻內有命中
+    up.heal()
+    _expire_cooldown(monkeypatch)
+    gen_before = cd.begin(key)[1]
+    assert ef.fetch_etf_official_premium('0050.TW') is not None    # 成功 → success(key)
+    gen_after = cd.begin(key)[1]
+    assert gen_after != gen_before                                  # 世代遞增（防競態的成功記帳）
+    monkeypatch.undo()                                              # 還原 seconds，確認失敗紀錄已被清除
+    assert cd.begin(key)[0] is ef._FC_NO_HIT
