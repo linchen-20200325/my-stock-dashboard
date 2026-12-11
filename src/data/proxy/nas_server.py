@@ -76,6 +76,10 @@ _HDR = {
 }
 
 
+# `/proxy` 失敗時的對外 502 文案（固定；A-6 補強，移植自 #1237 A-SEC-1110 (b)）。例外／SSRF 拒絕原因只進 server log，不回呼叫端。
+_PROXY_502_DETAIL = "中繼失敗"
+
+
 # ── 認證 ──────────────────────────────────────────────────────────────────
 def _auth(x_api_key: str = Header(None)):
     if _API_KEY and x_api_key != _API_KEY:
@@ -390,7 +394,7 @@ def proxy_relay(url: str, _=Depends(_auth)):
         )
     except Exception as _e_px:
         print(f'[NAS/proxy] ❌ {url[:80]} {type(_e_px).__name__}: {scrub_secrets(str(_e_px))}')
-        raise HTTPException(status_code=502, detail=f'中繼失敗: {scrub_secrets(str(_e_px))}')
+        raise HTTPException(status_code=502, detail=_PROXY_502_DETAIL)   # 對外固定文案（不含例外原文／URL／內網 IP）；診斷只留上一行 server log（已 scrub）
 
 
 @app.get("/")
