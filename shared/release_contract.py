@@ -11,16 +11,22 @@ g 四量獨立 `FreshnessDimensions`：延遲（交易日）／距今（曆日�
   預期發布落差與 TTL 需「來源參數」（下次應發布日、TTL 日數）；未提供＝None（NV），⛔ 不以預設值或抓取日代入。
 h 去重鍵 `DataKey`：資料身分＋觀測日＋版本；版本不同者視為不同紀錄（不可靜默吞掉修訂）。
 
-不做：a／b（「依下一次應有發布判斷」）— 待 B1 來源清冊（發布週期／曆／時區）後於同一 PR 追加。
+a／b（第二批）「依下一次應有發布判斷」`assess_release`：**只對已有證據的來源**接發布規則（B1 盤點 #1199 c7612270074：
+目前僅 TWSE FMTQIK／MI_5MINS_HIST 兩端點，台北 17:00＝**專案自訂**、官方發布時點 NV）。其餘來源＝未登錄＝一律 UNDETERMINED，
+⛔ 不得猜發布時點、不以抓取日補、不把 17:00 套到別的來源。月頻另走 `shared.staleness.monthly_release_status`（due-based，已符合）。
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, time, timedelta
+from types import MappingProxyType
+from zoneinfo import ZoneInfo
 from enum import Enum
 from typing import Any, Callable, Iterable
 
 from shared.freshness_policy import FreshnessStatus, assess_daily
+from shared.trading_days import (
+    TRADING, UNDETERMINED as _DAY_UNDETERMINED, CalendarSets, classify_day, count_trading_days_after)
 
 
 class ReleaseState(str, Enum):
@@ -159,5 +165,111 @@ def dedupe_by_key(items: Iterable[Any], key_of: Callable[[Any], DataKey]
     return kept, conflicts
 
 
-__all__ = ["ReleaseState", "classify_release_state", "FreshnessDimensions", "freshness_dimensions",
+# ── a／b 下一次應有發布 ─────────────────────────────────────────────────
+
+#: 專案自訂的發布時點（台北時）。⛔ 官方發布時點 NV；兩支 producer 的 `PUBLISH_AFTER_TAIPEI_HOUR` 必須與此相同（測試守住）。
+TWSE_PROJECT_PUBLISH_HOUR_TAIPEI: int = 17
+_TAIPEI = ZoneInfo("Asia/Taipei")
+_SEARCH_BACK_DAYS = 31      # 防無限迴圈，不是業務門檻（對齊 trading_days.NEXT_TRADING_DAY_SEARCH_DAYS）
+
+EVIDENCE_PROJECT_DEFINED = "project_defined"
+
+
+@dataclass(frozen=True)
+class ReleaseRule:
+    """已有證據的發布規則。`evidence` 標明證據等級（project_defined＝專案自訂，非官方）。"""
+
+    source_key: str
+    publish_hour_taipei: int
+    evidence: str = EVIDENCE_PROJECT_DEFINED
+
+
+#: 只登錄有證據的來源（B1 c7612270074）；新增來源須附證據等級與出處，未登錄＝無法判定。
+RELEASE_RULES = MappingProxyType({
+    "twse_fmtqik": ReleaseRule("twse_fmtqik", TWSE_PROJECT_PUBLISH_HOUR_TAIPEI),
+    "twse_mi_5mins_hist": ReleaseRule("twse_mi_5mins_hist", TWSE_PROJECT_PUBLISH_HOUR_TAIPEI),
+})
+
+
+@dataclass(frozen=True)
+class ReleaseAssessment:
+    """`state`：NOT_YET_PUBLISHED＝資料已涵蓋「依規則此刻應已發布的最新一期」，下一期尚未到時點（不是過期）；
+    RELEASE_DUE＝依規則已有更新的一期應已發布而 as_of 沒跟上（`missed_releases` 期；是否算過期仍由新鮮度軸另判）；
+    UNDETERMINED＝來源未登錄／曆或日期無法證實。⛔ 不產生 FRESH／STALE。"""
+
+    state: ReleaseState
+    expected_latest_observation: date | None
+    missed_releases: int | None
+    next_release_at: datetime | None
+    reason: str
+
+
+def _undet(reason: str) -> ReleaseAssessment:
+    return ReleaseAssessment(ReleaseState.UNDETERMINED, None, None, None, reason)
+
+
+def assess_release(source_key: str, as_of: date | None, *, now: datetime,
+                   calendar: CalendarSets | None) -> ReleaseAssessment:
+    """依登錄規則判「此刻應已發布的最新觀測日」並與 `as_of` 比較。
+
+    - `now` 必須 tz-aware（換算台北）；naive → TypeError（⛔ 不猜時區）。
+    - 規則未登錄／`as_of` 缺或型別錯或晚於「今日」／休市表缺或相關日無法分類 → UNDETERMINED（不跳過未知日）。
+    - 預期最新觀測日 E＝由台北今日往回找第一個 `交易日 d` 且 `d 的發布時點 ≤ now`（今日若未過發布時點則不算今日）。
+      `as_of > E`（資料日比規則允許的更新）→ UNDETERMINED（規則與資料矛盾，不替任一方下結論）。
+    - `missed_releases`＝(as_of, E] 的交易日數（判得出才給）。
+    """
+    if not isinstance(now, datetime) or now.tzinfo is None:
+        raise TypeError(f"now 必須是 tz-aware datetime：{now!r}")
+    rule = RELEASE_RULES.get(source_key)
+    if rule is None:
+        return _undet(f"來源 {source_key!r} 無已證發布規則（發布時點 NV）")
+    if not _is_plain_date(as_of):
+        return _undet("資料日缺或型別錯")
+    if calendar is None:
+        return _undet("休市表取不到")
+    tp = now.astimezone(_TAIPEI)
+    today = tp.date()
+    if as_of > today:
+        return _undet(f"資料日 {as_of} 晚於台北今日 {today}")
+    cutoff = time(rule.publish_hour_taipei, 0)
+    e: date | None = None
+    for back in range(_SEARCH_BACK_DAYS):
+        d = today - timedelta(days=back)
+        v = classify_day(d, closed=calendar.closed, trading=calendar.trading,
+                         unclassified=calendar.unclassified, covered_years=calendar.covered_years)
+        if v.status == _DAY_UNDETERMINED:
+            return _undet(f"找預期最新觀測日時：{v.reason}")
+        if v.status != TRADING:
+            continue
+        if d == today and tp.time() < cutoff:
+            continue
+        e = d
+        break
+    if e is None:
+        return _undet(f"{today} 往前 {_SEARCH_BACK_DAYS} 天內找不到已到發布時點的交易日")
+    if as_of > e:
+        return ReleaseAssessment(ReleaseState.UNDETERMINED, e, None, None,
+                                 f"資料日 {as_of} 晚於規則下應有的最新觀測日 {e}（規則與資料矛盾）")
+    nxt = next_release_after(e, rule, calendar)
+    if as_of == e:
+        return ReleaseAssessment(ReleaseState.NOT_YET_PUBLISHED, e, 0, nxt, "資料已涵蓋應發布的最新一期")
+    cnt = count_trading_days_after(as_of, e, calendar)
+    if cnt.unknown_days:
+        return ReleaseAssessment(ReleaseState.UNDETERMINED, e, None, nxt, "(as_of, E] 內有無法分類的日子")
+    return ReleaseAssessment(ReleaseState.RELEASE_DUE, e, cnt.lower, nxt,
+                             f"依規則應已發布至 {e}，資料落後 {cnt.lower} 期")
+
+
+def next_release_after(observation: date, rule: ReleaseRule, calendar: CalendarSets) -> datetime | None:
+    """`observation` 之後下一個交易日的發布時點（台北 tz-aware）；找不到／無法分類 → None。"""
+    from shared.trading_days import next_trading_day
+    v = next_trading_day(observation, closed=calendar.closed, trading=calendar.trading,
+                         unclassified=calendar.unclassified, covered_years=calendar.covered_years)
+    if v.status != TRADING:
+        return None
+    return datetime.combine(v.day, time(rule.publish_hour_taipei, 0), tzinfo=_TAIPEI)
+
+
+__all__ = ["RELEASE_RULES", "ReleaseRule", "ReleaseAssessment", "assess_release", "next_release_after",
+           "TWSE_PROJECT_PUBLISH_HOUR_TAIPEI", "EVIDENCE_PROJECT_DEFINED", "ReleaseState", "classify_release_state", "FreshnessDimensions", "freshness_dimensions",
            "DataKey", "dedupe_by_key"]

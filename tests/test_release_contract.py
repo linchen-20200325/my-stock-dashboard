@@ -126,3 +126,94 @@ def test_wrapper_monthly_undetermined_when_indicator_unknown(tmp_path):
     r = W(ds, cache_dir=tmp_path, df=_df("2026-10-01"), today=T)
     assert r["verdict"] in ("fresh", "stale", "undetermined")
     assert (r["verdict"] == "undetermined") == (r["periods_behind"] is None)
+
+
+# ── 第二批 a／b：下一次應有發布 ───────────────────────────────────────
+from datetime import timedelta, timezone  # noqa: E402
+
+from shared import release_contract as RC  # noqa: E402
+from shared.trading_days import CalendarSets  # noqa: E402
+
+_TP = timezone(timedelta(hours=8))
+
+
+def _cal(closed=()):
+    return CalendarSets(frozenset(closed), frozenset(), frozenset(), frozenset({2026}))
+
+
+def _now(y, m, d, h, mi=0):
+    return datetime(y, m, d, h, mi, tzinfo=_TP)
+
+
+def test_project_hour_matches_producers():
+    from src.services import official_twse_cache_producer as P1, official_twse_mi5mins_cache_producer as P2
+    assert P1.PUBLISH_AFTER_TAIPEI_HOUR == P2.PUBLISH_AFTER_TAIPEI_HOUR == RC.TWSE_PROJECT_PUBLISH_HOUR_TAIPEI
+
+
+def test_only_evidenced_sources_registered():
+    assert set(RC.RELEASE_RULES) == {"twse_fmtqik", "twse_mi_5mins_hist"}
+    assert all(r.evidence == RC.EVIDENCE_PROJECT_DEFINED for r in RC.RELEASE_RULES.values())
+
+
+def test_unregistered_source_undetermined_no_guess():
+    a = RC.assess_release("yahoo_twii", date(2026, 12, 10), now=_now(2026, 12, 11, 20), calendar=_cal())
+    assert a.state is ReleaseState.UNDETERMINED and a.expected_latest_observation is None
+
+
+def test_before_cutoff_not_misjudged_due():
+    # 2026-12-11(五) 10:00：今日未到 17:00，應有最新＝12/10(四)；as_of=12/10 → 尚未發布下一期，非過期
+    a = RC.assess_release("twse_fmtqik", date(2026, 12, 10), now=_now(2026, 12, 11, 10), calendar=_cal())
+    assert a.state is ReleaseState.NOT_YET_PUBLISHED and a.missed_releases == 0
+    assert a.next_release_at == _now(2026, 12, 11, 17)
+
+
+def test_after_cutoff_missing_today_is_due():
+    a = RC.assess_release("twse_fmtqik", date(2026, 12, 10), now=_now(2026, 12, 11, 17, 1), calendar=_cal())
+    assert a.state is ReleaseState.RELEASE_DUE and a.missed_releases == 1
+    assert a.expected_latest_observation == date(2026, 12, 11)
+
+
+def test_weekend_and_holiday_roll_back():
+    # 週六 12/12 → 應有最新＝12/11；下一期＝週一 12/14 17:00
+    a = RC.assess_release("twse_fmtqik", date(2026, 12, 11), now=_now(2026, 12, 12, 12), calendar=_cal())
+    assert a.state is ReleaseState.NOT_YET_PUBLISHED and a.next_release_at == _now(2026, 12, 14, 17)
+    # 12/11 為臨時休市：週六時應有最新＝12/10
+    b = RC.assess_release("twse_fmtqik", date(2026, 12, 9), now=_now(2026, 12, 12, 12),
+                          calendar=_cal(closed=[date(2026, 12, 11)]))
+    assert b.expected_latest_observation == date(2026, 12, 10) and b.state is ReleaseState.RELEASE_DUE
+    assert b.missed_releases == 1
+
+
+def test_utc_now_converted_to_taipei():
+    # UTC 09:23 ＝ 台北 17:23（cron 時點）→ 今日已發布
+    n = datetime(2026, 12, 11, 9, 23, tzinfo=timezone.utc)
+    a = RC.assess_release("twse_mi_5mins_hist", date(2026, 12, 10), now=n, calendar=_cal())
+    assert a.state is ReleaseState.RELEASE_DUE and a.expected_latest_observation == date(2026, 12, 11)
+
+
+@pytest.mark.parametrize("kw", [
+    dict(as_of=None), dict(as_of=date(2026, 12, 14)), dict(calendar=None),
+    dict(as_of=datetime(2026, 12, 10, 1)),
+])
+def test_ab_undetermined_cases(kw):
+    base = dict(as_of=date(2026, 12, 10), now=_now(2026, 12, 11, 18), calendar=_cal())
+    base.update(kw)
+    a = RC.assess_release("twse_fmtqik", base.pop("as_of"), **base)
+    assert a.state is ReleaseState.UNDETERMINED
+
+
+def test_uncovered_year_unclassified_not_skipped():
+    cal = CalendarSets(frozenset(), frozenset(), frozenset(), frozenset({2025}))
+    a = RC.assess_release("twse_fmtqik", date(2026, 12, 10), now=_now(2026, 12, 11, 18), calendar=cal)
+    assert a.state is ReleaseState.UNDETERMINED
+
+
+def test_as_of_ahead_of_rule_is_contradiction():
+    # 12/11 10:00 資料日卻是 12/11（規則下尚未發布）→ 矛盾，不下結論
+    a = RC.assess_release("twse_fmtqik", date(2026, 12, 11), now=_now(2026, 12, 11, 10), calendar=_cal())
+    assert a.state is ReleaseState.UNDETERMINED and a.expected_latest_observation == date(2026, 12, 10)
+
+
+def test_naive_now_rejected():
+    with pytest.raises(TypeError):
+        RC.assess_release("twse_fmtqik", T, now=datetime(2026, 12, 11, 18), calendar=_cal())
