@@ -21,7 +21,7 @@ from src.services.ui2.data_page import (
     ITEMS_SECTION_KEY, SETTINGS_DISPLAY_TEXT, SETTINGS_LABEL_DISPLAY, SETTINGS_SECTION_KEY,
 )
 from src.ui2.components.html import chip_html, first_screen_html
-from src.ui2.components.html import field_row_html
+from src.ui2.components.html import collapse_blank_lines, field_row_html
 from src.ui2.views._page import _label_repeats_title, _md, is_shown_fold, render_cards, render_sections, render_title
 
 #: R7-U1：🗂 外觀偏好改畫靜態說明句（VM 欄位仍 NOT_PROVIDED；說明句來自 data_page 常數，⛔ 在此重寫第二份字串）。
@@ -138,8 +138,8 @@ def render_diag(diag_check=None) -> D.DiagReport:
             report = D.DiagReport(*(D.ProbeResult(D.DiagStatus.FAILED, D.DiagReason.OTHER),) * 5)
         st.session_state[KEY_DIAG_REPORT] = report
     rep = _current_report()
-    rows_slot.markdown(_block_html(rep, preview_unavailable=diag_check is None), unsafe_allow_html=True)
-    reasons_slot.markdown(_reasons(replace(rep, notice=notice)), unsafe_allow_html=True)
+    rows_slot.markdown(collapse_blank_lines(_block_html(rep, preview_unavailable=diag_check is None)), unsafe_allow_html=True)
+    reasons_slot.markdown(collapse_blank_lines(_reasons(replace(rep, notice=notice))), unsafe_allow_html=True)
     return rep
 
 
