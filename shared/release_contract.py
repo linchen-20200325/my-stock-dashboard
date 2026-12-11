@@ -78,7 +78,7 @@ def _is_aware(d: Any) -> bool:
 
 def _require_bool(name: str, v: Any) -> None:
     if not isinstance(v, bool):
-        raise TypeError(f"{name} 必須是 bool：{v!r}")
+        raise TypeError(f"{name} 必須是 bool：{type(v).__name__}")
 
 
 @dataclass(frozen=True)
@@ -116,17 +116,17 @@ def classify_release_state(
     7. 否則 RELEASE_DUE
     """
     if not _is_aware(now):
-        raise TypeError(f"now 必須是 tz-aware datetime：{now!r}")
+        raise TypeError(f"now 必須是 tz-aware datetime：{type(now).__name__}")
     _require_bool("has_value", has_value)
     _require_bool("source_quarantined", source_quarantined)
     _require_bool("evaluated", evaluated)
     if prior_complete is not None:
         _require_bool("prior_complete", prior_complete)
     if not isinstance(upstream_state, str):
-        raise TypeError(f"upstream_state 必須是 str：{upstream_state!r}")
+        raise TypeError(f"upstream_state 必須是 str：{type(upstream_state).__name__}")
     nxt = next_expected_release_at
     if nxt is not None and not _is_plain_date(nxt) and not _is_aware(nxt):
-        raise TypeError(f"next_expected_release_at 必須是 tz-aware datetime、date 或 None：{nxt!r}")
+        raise TypeError(f"next_expected_release_at 必須是 tz-aware datetime、date 或 None：{type(nxt).__name__}")
 
     # ── 來源／取數軸（獨立，全保留）
     src: list[ReleaseState] = []
@@ -272,7 +272,7 @@ def assess_release(source_key: str, as_of: date | None, *, now: datetime,
     歷史缺口請傳實證值。規則未登錄／`as_of` 缺或型別錯／休市表缺／超出曆覆蓋 → 發布時效軸 UNDETERMINED。
     `as_of` 晚於規則下應有的最新觀測日 → 矛盾→UNDETERMINED（窗口非官方證明，不判資料錯）。"""
     if not _is_aware(now):
-        raise TypeError(f"now 必須是 tz-aware datetime：{now!r}")
+        raise TypeError(f"now 必須是 tz-aware datetime：{type(now).__name__}")
     rule = RELEASE_RULES.get(source_key) if isinstance(source_key, str) else None
     kw = dict(upstream_state=upstream_state, source_quarantined=source_quarantined, evaluated=evaluated,
               prior_complete=prior_complete)
@@ -290,7 +290,7 @@ def assess_release(source_key: str, as_of: date | None, *, now: datetime,
         return mk(why if has_value else None, None, e)
 
     if rule is None:
-        return und(f"來源 {source_key!r} 無已證發布規則（發布時點 NV）")
+        return und("來源無已證發布規則（發布時點 NV）")
     if not _is_plain_date(as_of):
         return mk(None, None)                      # classify 依 as_of 缺／型別錯判（MISSING_DATA／UNDETERMINED）
     if calendar is None:
@@ -354,7 +354,7 @@ def freshness_dimensions(
 ) -> FreshnessDimensions:
     """計算四量。⛔ 不產生 FRESH／STALE 結論。`now` 須 tz-aware（距今以台北日計）。"""
     if not _is_aware(now):
-        raise TypeError(f"now 必須是 tz-aware datetime：{now!r}")
+        raise TypeError(f"now 必須是 tz-aware datetime：{type(now).__name__}")
     today = now.astimezone(_TAIPEI).date()
     # 發布至取得延遲
     delay = None
@@ -399,11 +399,11 @@ class DataKey:
 
     def __post_init__(self) -> None:
         if not isinstance(self.identity, str) or not self.identity.strip():
-            raise ValueError(f"identity 必須是非空字串：{self.identity!r}")
+            raise ValueError(f"identity 必須是非空字串：{type(self.identity).__name__}")
         if not _is_plain_date(self.observation_date):
-            raise TypeError(f"observation_date 必須是 datetime.date：{self.observation_date!r}")
+            raise TypeError(f"observation_date 必須是 datetime.date：{type(self.observation_date).__name__}")
         if self.version is not None and (not isinstance(self.version, str) or not self.version.strip()):
-            raise ValueError(f"version 必須是非空字串或 None：{self.version!r}")
+            raise ValueError(f"version 必須是非空字串或 None：{type(self.version).__name__}")
         object.__setattr__(self, "identity", self.identity.strip())
         if self.version is not None:
             object.__setattr__(self, "version", self.version.strip())
@@ -413,7 +413,10 @@ class DataKey:
 class DedupeResult:
     """`kept`：冪等去重後保留（同鍵同內容留第一筆；不同版本全留）；
     `conflicts`：同鍵異值的 (key, 全部衝突項)——這些項**不在 kept**（隔離，不任選首／末筆）；
-    `duplicates_dropped`：冪等重複被丟的筆數。"""
+    `duplicates_dropped`：冪等重複被丟的筆數。
+
+    ⚠️ `conflicts` 內為呼叫端傳入的**原物件**（可能含持倉／自選等私人值）：呼叫端不得整包
+    log／print／序列化；只可記筆數與 `DataKey` 以外的非私欄位。本模組不 log、不 print。"""
 
     kept: tuple[Any, ...]
     conflicts: tuple[tuple[DataKey, tuple[Any, ...]], ...]
@@ -428,7 +431,7 @@ def dedupe_by_key(items: Iterable[Any], key_of: Callable[[Any], DataKey],
     for i, it in enumerate(items):
         k = key_of(it)
         if not isinstance(k, DataKey):
-            raise TypeError(f"key_of 必須回傳 DataKey：{k!r}")
+            raise TypeError(f"key_of 必須回傳 DataKey：{type(k).__name__}")
         c = content_of(it)
         try:
             hash(c)
@@ -464,7 +467,7 @@ def select_version_at(group: Iterable[Any], *, key_of: Callable[[Any], DataKey],
     - 群內有版本 None 或缺可得時間而同群還有其他項 → 無法判定（未證修訂不編號、不猜先後）。
     - 最晚可得時間並列但版本不同 → 無法判定。單一項時：須 aware 且 ≤ 評估瞬間才可選。"""
     if not _is_aware(evaluated_at):
-        raise TypeError(f"evaluated_at 必須是 tz-aware datetime：{evaluated_at!r}")
+        raise TypeError(f"evaluated_at 必須是 tz-aware datetime：{type(evaluated_at).__name__}")
     rows = list(group)
     if not rows:
         return VersionSelection(None, "群組為空")
@@ -492,3 +495,41 @@ __all__ = [
     "Ttl", "TTL_UNITS", "ReleaseGap", "FreshnessDimensions", "freshness_dimensions",
     "DataKey", "DedupeResult", "dedupe_by_key", "VersionSelection", "select_version_at",
 ]
+
+
+# ══════════════════════════════════════════════════════════════════════
+# 月頻「到期日當天」判定(GPT M2;P1 audit G-E)—— additive,不改 shared.staleness 既有行為
+# ══════════════════════════════════════════════════════════════════════
+def monthly_release_with_due_day(
+    as_of,
+    *,
+    indicator: str | None = None,
+    lag_days: int | None = None,
+    today: date,
+) -> tuple[int | None, int | None, ReleaseState | None]:
+    """`shared.staleness.monthly_release_status` 的加註版:回 `(periods_behind, overdue_days, due_day_state)`。
+
+    前兩項**逐字等於** `monthly_release_status`(不改既有行為、不改既有 consumer)。
+    `due_day_state`:今天正是「某期的原定發布日」(零緩衝、該期剛轉為應發布)時為 `ReleaseState.UNDETERMINED`
+    ——日粒度只知日期,無法判定當日內是否已發布(M2:日粒度不下日內結論;不是「落後 0 期」的保證)。
+    資料已含該期(as_of ≥ 該期)→ None。其他情況為 None(= 無加註)。as_of／序列未登錄 → (None, None, None)。
+    """
+    from shared import staleness as _st
+
+    if not isinstance(today, date) or isinstance(today, datetime):
+        raise TypeError(f"today 必須是 datetime.date：{type(today).__name__}")
+    behind, overdue = _st.monthly_release_status(
+        as_of, indicator=indicator, lag_days=lag_days, today=today)
+    if behind is None:
+        return (None, None, None)
+    lag = _st._resolve_monthly_lag(indicator, lag_days)
+    if lag is None:
+        return (behind, overdue, None)
+    strict_exp = _st.expected_latest_data_month(lag_days=lag, today=today, grace_days=0)
+    # 零緩衝「應已發布」的最新期之原定發布日 == 今天 → 正是到期日當天
+    asof_d = _st._extract_latest_date(as_of, date_col="date")
+    missing_due_period = (asof_d is not None
+                          and _st._month_index(_st._month_start(asof_d)) < _st._month_index(strict_exp))
+    due_today = (missing_due_period
+                 and _st.monthly_publication_due(strict_exp, lag_days=lag) == today)
+    return (behind, overdue, ReleaseState.UNDETERMINED if due_today else None)

@@ -499,3 +499,23 @@ def test_ttl_units_closed_set():
     assert RC.TTL_UNITS == ("s", "min", "d")
     for u in ("sec", "m", "h", "S", "seconds"):
         assert freshness_dimensions(date(2026, 12, 10), now=now_at(2026, 12, 11), ttl_value=5, ttl_unit=u).ttl is None
+
+
+def test_exception_messages_do_not_echo_raw_input():
+    """G1 SHOULD：例外訊息只回顯型別名，不回顯原值（私人 identity 不得經例外外洩）。"""
+    secret = "SECRET-HOLDING-9999"
+    cases = [
+        lambda: DataKey(secret, "not-a-date", None),
+        lambda: DataKey("", date(2026, 6, 30), None),
+        lambda: DataKey(secret, date(2026, 6, 30), 123),
+        lambda: classify_release_state(now=secret, as_of=date(2026, 6, 30), has_value=True,
+                                       next_expected_release_at=None, prior_complete=True),
+        lambda: select_version_at([1], lambda x: secret, lambda x: None, datetime(2026, 1, 1, tzinfo=timezone.utc)),
+    ]
+    for f in cases:
+        try:
+            f()
+        except (TypeError, ValueError) as e:
+            assert secret not in str(e)
+        else:
+            raise AssertionError("應拋例外")
