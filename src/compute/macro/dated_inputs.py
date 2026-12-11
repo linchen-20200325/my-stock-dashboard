@@ -69,6 +69,8 @@ from shared.dated_value import (
 )
 from shared.macro_provenance import m1b_m2_for_scoring
 from shared.pcr_scale import normalize_pcr_to_ratio
+from shared.pmi_range import IN_SANITY, classify_pmi
+from shared.signal_thresholds import PMI_VALID_MAX, PMI_VALID_MIN
 
 # ── 引擎輸入名（與 `macro_state_locker._ENGINE_NUMERIC_INPUTS` 同字串；一致性由測試守住）──
 KEY_VIX = "VIX_Index"
@@ -328,6 +330,11 @@ def extract_monthly(macro_info: Any, m1b_m2_info: Any) -> dict[str, DatedValue]:
     pmi_val = finite_or_none(pmi_raw)
     pmi_why = ("台灣 PMI 無數值" if pmi_raw is None
                else f"台灣 PMI 數值非有限值（{pmi_raw!r}），不計分")
+    if pmi_val is not None and classify_pmi(pmi_val) != IN_SANITY:
+        # Q40 D4（AI2 裁：與前月對稱）：[30,70] 外一律判缺；原始觀測保留、SSOT 不變、不補值
+        pmi_why = (f"台灣 PMI 數值 {pmi_val!r} 超出合理範圍 "
+                   f"[{PMI_VALID_MIN:g}, {PMI_VALID_MAX:g}]，不計分")
+        pmi_val = None
     out = {KEY_PMI: _monthly(KEY_PMI, pmi_val, coerce_month_start(pmi_d.get("date")),
                              source=_src(pmi_d, SRC_PMI), why_if_missing=pmi_why)}
 
@@ -454,5 +461,11 @@ def extract_pmi_prev(history_df: Any, anchor_data_month: date | None) -> dict[st
             None, KEY_PMI_PREV, SRC_PMI_PREV,
             missing_reason=(f"前一資料月 {target_s} 在 PMI 歷史中有 {len(parsed)} 列且值不一致"
                             f"（{'、'.join(repr(float(v)) for v in parsed)}），不猜哪一列對"))}
+    if classify_pmi(first) != IN_SANITY:
+        # Q40 D4：原始觀測已入庫保留，但超出正式消費合理範圍（SSOT PMI_VALID_MIN/MAX）→ 判缺，不計分
+        return {KEY_PMI_PREV: DatedValue(
+            None, KEY_PMI_PREV, SRC_PMI_PREV,
+            missing_reason=(f"前一資料月 {target_s} 的 PMI 值 {first!r} 超出合理範圍 "
+                            f"[{PMI_VALID_MIN:g}, {PMI_VALID_MAX:g}]，不計分（原始觀測保留於歷史）"))}
     source = SRC_PMI_PREV + (f"；原始來源：{'、'.join(srcs)}" if srcs else "")
     return {KEY_PMI_PREV: DatedValue(first, KEY_PMI_PREV, source, data_month=target)}

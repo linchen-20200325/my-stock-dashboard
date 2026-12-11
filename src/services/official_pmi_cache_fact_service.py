@@ -39,6 +39,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 
 from shared.freshness_policy import FreshnessStatus, assess_monthly
+from shared.release_contract import ReleaseState
 from src.data.macro.official_pmi_csv import PmiCsvResult, parse_pmi_csv
 from src.data.macro.official_pmi_store import (
     BODY_FILENAME, DATASET_PMI_6100, SCHEMA_PMI_CACHE, read_body, read_meta, validate_source_description,
@@ -263,3 +264,58 @@ def assess_official_pmi_freshness(fact: OfficialPmiFact, *, today: date) -> Offi
     if verdict.status is FreshnessStatus.UNDETERMINED:
         return OfficialPmiFreshness(status=FRESH_STATUS_UNDETERMINABLE, is_stale=None, reason=FRESH_REASON_POLICY_UNDETERMINED, **common)
     raise ValueError("unexpected policy status")             # 有資料月時 L0 不會回 MISSING；真的來了就大聲失敗
+
+
+# ── Q40 D6：資料月／發布可得／取得／產出 run 分列（純函式；不改快取 schema、不取數）──
+TIMELINE_UNDETERMINED = ReleaseState.UNDETERMINED   # 沿用 #1695 契約記號，不自造字串
+
+
+@dataclass(frozen=True)
+class OfficialPmiTimeline:
+    """四條時間軸分列；證據缺＝`UNDETERMINED`（⛔ 不以另一軸頂替、不補值）。
+
+    - `data_month`：統計月（fact.result.as_of；fact 非 ok → None）。
+    - `publish_rule`：repo 內登載的發布規則（`MACRO_PUBLICATION_LAG_DAYS["ism_pmi"]`登記 1，語意＝次月 1 日起算＋1 日曆天；
+      repo 註解稱「月後第 1 營業日」與計算不同，營業日曆未證）；`publish_rule_verified` 恆為 False（官方公告日未經本 repo 實證 → 欠證＝未評）。
+    - `publish_available`：發布可得日——規則未驗證，恆 `UNDETERMINED`。
+    - `fetched_at`：快取內的取得時間（原字串）；缺 → `UNDETERMINED`。
+    - `producer_run`：快取 meta 未記錄產出 run → 恆 `UNDETERMINED`。
+    - 記號：`UNDETERMINED`＝`ReleaseState.UNDETERMINED`（#1695 契約）；`PMI_LAG_KEY="ism_pmi"` 為歷史誤稱，實為台灣製造業 PMI。
+    """
+    data_month: date | None
+    publish_rule: str
+    publish_rule_verified: bool
+    publish_available: str | ReleaseState
+    fetched_at: str | ReleaseState
+    producer_run: str | ReleaseState
+
+
+def _verified_fetched_at(raw: object) -> str | ReleaseState:
+    """取得時間須為可解析且帶時區的 ISO 字串，否則 UNDETERMINED（不猜時區）。"""
+    if not isinstance(raw, str) or not raw:
+        return TIMELINE_UNDETERMINED
+    try:
+        dt = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+    except ValueError:
+        return TIMELINE_UNDETERMINED
+    return raw if dt.tzinfo is not None else TIMELINE_UNDETERMINED
+
+
+def build_official_pmi_timeline(fact: OfficialPmiFact) -> OfficialPmiTimeline:
+    """四軸時間線（純函式）：fact 非 ok 或欠證之軸一律 UNDETERMINED；非 OfficialPmiFact → TypeError。
+
+    ⚠️ `PMI_LAG_KEY="ism_pmi"` 是歷史誤稱：該 key 實為**台灣製造業 PMI**（非美國 ISM）。
+    """
+    if not isinstance(fact, OfficialPmiFact):
+        raise TypeError("fact must be an OfficialPmiFact")
+    ok = fact.ok
+    fa = _verified_fetched_at(fact.fetched_at) if ok else TIMELINE_UNDETERMINED
+    return OfficialPmiTimeline(
+        data_month=fact.result.as_of if ok else None,
+        publish_rule=(f"{PMI_LAG_KEY}:登記延遲 lag_days=1（次月1日起算＋1日曆天，非營業日）；"
+                      "repo 註解稱「月後第1營業日」與計算不同，營業日曆與官方公告日未證"),
+        publish_rule_verified=False,
+        publish_available=TIMELINE_UNDETERMINED,
+        fetched_at=fa,
+        producer_run=TIMELINE_UNDETERMINED,
+    )
