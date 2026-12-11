@@ -225,6 +225,9 @@ def z40_revert_for(file_path, code: str) -> str:
     code = inst_buysell_revert_for(file_path, code)
     p = pathlib.Path(file_path)
     rel = (p.resolve().relative_to(_ROOT) if p.is_absolute() else p).as_posix()
+    # export_stock_db 損益欄口徑標註 income_basis（2026-12-11，Q39／PQ-C4-2，有意識的接鏈，⛔ 不是漏改）：最新一批先換回（只套一次；⛔ 不動本表與基底 sha）。
+    from tests.test_export_income_basis_revert_chain import export_income_basis_revert_for
+    code = export_income_basis_revert_for(rel, code)
     # export_stock_db 台北今日基準（2026-12-10，有意識的接鏈，⛔ 不是漏改）：`_EXP` 新增 `_taipei_today()` 並注入新鮮度基準日 ⇒ 最新的那一批先換回（只套一次；⛔ 不動本表）。
     from tests.test_export_taipei_today_revert_chain import export_taipei_revert_for
     code = export_taipei_revert_for(rel, code)

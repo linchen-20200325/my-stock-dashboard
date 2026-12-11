@@ -56,7 +56,7 @@
 | 主要風險 | 1～3 點 | `查看依據` |
 | 本期行動 | 最多 3 項 | `查看依據` |
 
-`查看依據` 回到：Decision Digest、canonical evidence、rule result（只從 Digest／`evidence_refs` 渲染）。
+`查看依據` 回到：Decision Digest、canonical evidence、rule result（只從 Digest／`evidence_refs` 渲染）；現行落點（Q37＝GPT c7581270667 採 (i)）＝頁底唯一 OneBrain 槽內的合法證據回溯，依 Active Contract（DEC-128）；只在有合法可顯證據時提供，缺證如實寫「未備」；不擴大外露、不新增摺疊或 caller。
 
 **禁止（客戶原文）**：把所有市場圖重畫一次；把持股表再複製一次；重複候選表；長篇 AI essay；成為另一個 Report Wall。
 

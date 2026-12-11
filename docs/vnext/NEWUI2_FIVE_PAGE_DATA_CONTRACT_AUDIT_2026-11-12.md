@@ -44,7 +44,7 @@
 - 資料模式用語：**FAKE**＝`preview_feed.get_preview_page_vm`→`scenarios.fake_canonical`（值以 `FAKE` 標示）；**REAL**＝`real_feed.read_real_snapshot`→`real_canonical`（只有 3 個事實：台股卡、日 K、位階）；**STATIC／FIXED**＝`html.py` 或契約寫死的字樣／槽；**NP**＝NOT_PROVIDED＝`⬜ 尚未提供` capability marker（兩 feed 同）。
 - 來源：5 份單組調查（程式追溯、文件契約、反向缺口、市場契約、UI2 安全）＋本回合重核（§10）。**欄位數量（45／46 等）屬人工建模計數，本回合未重算**，僅作量級參考。
 - **畫面完成或測試綠燈 ≠ 資料可用**（見 §0-10）：判斷「可用」要同時看 (a) 是否有真值來源、(b) 資料日與新鮮度、(c) 授權與 PIT 證據；畫面與守衛測試只回答版面與契約。
-- 渲染白名單：`src/ui2/views/_page.py::SHOWN_FOLDS`＝`(p4_target,conditions)`、`(p4_me,digest)`、`(p4_me,registry)` 三個收合區；其餘 L2／L3 區塊在 VM 但**不渲染**（FACT，已讀碼）。`hold.py` 不呼叫 `render_cards`（FACT，grep）。
+- 渲染白名單：`src/ui2/views/_page.py::SHOWN_FOLDS`＝`(p4_target,conditions)`、`(p4_me,digest)`、`(p4_me,registry)` 三個收合區，另加 DEC-209 的 `(p4_data,data_freshness_items)`，共 4 項（出處 `src/ui2/views/_page.py::SHOWN_FOLDS`）；其餘 L2／L3 區塊在 VM 但**不渲染**（頁內「L2／L3」層名作為落點已由 DEC-128 標為 SUPERSEDED）（FACT，已讀碼）。`hold.py` 不呼叫 `render_cards`（FACT，grep）。
 
 ---
 
@@ -108,7 +108,7 @@
 | T-11 | 查一檔：市場環境 | FAKE／REAL 已接線但 `queried=False` 不渲染 | 同 M-05 | — | — | 同 M-05 | — | — | 同 M-05 | — | NOT VERIFIED（同 M-05／T-04：接線成立、實值目前恆未載入；VM 有、畫面無） |
 | T-12 | 加入觀察（disabled）＋隔離說明 | STATIC | 寫 Google Sheet（`watchlist_service`）被 G2F 禁 | — | — | disabled | — | 否 | OAuth／Sheet Gate（永不無 Gate 接線） | `::test_lookup_writes_only_ui2_prefixed_session_state` | BLOCKED |
 | T-13 | （不渲染）精選 L3「完整 6 欄表／跨季趨勢」（`full_f`） | VM 有、畫面無；NP | 文件側：`fundamental_screener_service`／`cross_quarter_trends`（需連網與快照）；程式未接 | `real_canonical._target` | 財報 as_of＝`民國{y}Q{s}` | 不渲染（不在 `SHOWN_FOLDS`） | MOPS 條款未查 | 否 | SG-04／SG-13 | `test_ui2_p3_evidence_preservation.py` | BLOCKED |
-| T-14 | （不渲染）查一檔 L2「基本面／估值／🤖 研究解釋」（`lk_fundamental`／`lk_valuation`／`lk_research`；後者內含欄位 `lk_f3`） | VM 有、畫面無；NP | `lk_research` 為 `_R_STAGE_G`（Stage G）；其餘同 T-09b／c | `real_canonical._target` | — | 不渲染 | — | 否 | `FUI-STAGE-G`；SG-08 | 同上 | BLOCKED |
+| T-14 | （不渲染）查一檔 L2「基本面／估值／🤖 研究解釋」（`lk_fundamental`／`lk_valuation`／`lk_research`；後者內含欄位 `lk_f3`） | VM 有、畫面無；NP | 正式分析槽＝T26 頁底（GPT c7581270667）；`lk_research`／`lk_f3` 僅靜態／決定性摘要或指向頁底、無第二 AI caller（現為 `_R_STAGE_G`，未渲染）；契約測試＝#1684；其餘同 T-09b／c | `real_canonical._target` | — | 不渲染 | — | 否 | `FUI-STAGE-G`；SG-08 | 同上 | BLOCKED |
 
 ### 2.3 💼 持股（`p4_hold`）
 

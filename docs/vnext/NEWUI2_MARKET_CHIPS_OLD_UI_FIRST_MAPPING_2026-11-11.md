@@ -63,7 +63,7 @@
 
 - **治理**：`PROJECT_RULES.md` 2026-11-08 Old UI First 五步驟；五頁、Dark-only、頂部兩列導覽（DEC-146）。
 - **市場頁順序**（DEC-157）：首屏組＋今日主要風險→日 K 主圖／空槽→核心指標卡（TWII／VIX／US10Y／利差／DXY／PMI）→OneBrain→其餘。`MARKET_CARD_IDS` 固定 6 張（多或少即 raise）。
-- **sections**：`onebrain`(L1)／`why`(L2)／`detail`『指標明細（16 項）』(L3)／`raw`(L3)＋`kbar`。`views/_page.py::render_sections` 預設**不渲染** L2／L3，只有 `SHOWN_FOLDS` 三項（`target.conditions`、`me.digest`、`me.registry`）會收合顯示。
+- **sections**：`onebrain`(L1)／`why`(L2)／`detail`『指標明細（16 項）』(L3)／`raw`(L3)＋`kbar`。`views/_page.py::render_sections` 預設**不渲染** L2／L3，只有 `SHOWN_FOLDS` 4 項（`target.conditions`、`me.digest`、`me.registry`，另加 DEC-209 的 `data.data_freshness_items`；出處 `src/ui2/views/_page.py::SHOWN_FOLDS`）會收合顯示；頁內「L2／L3」層名作為落點已由 DEC-128 標為 SUPERSEDED。
 - **現況**：三項資料在 `shared/ui2_contract`、`src/ui2`、`src/services/ui2`（含 `scenarios.py`）0 命中；FAKE 六場景無法人／融資／板塊假資料；Primary 空槽只在無 `kbar` 時出現，不適合承載。
 - **守衛**：G2／G2F（`real_feed` 精確名稱白名單 `G2F_IMPORT_ALLOWLIST`，目前僅 `get_twii_trend_view`、`get_macro_regime` 與 `real_canonical` 名稱）／G4／G9；`ui2-browser` lane（Streamlit 1.56／1.59.2）。
 - **手機導覽餘裕（據實）**：390×844 Real feed、p4_market 的 `nav_margin_after_risk=168.8px` 是 `docs/vnext/newui2_realfeed/viewport_measurements.json` 的量測值（FACT）。160px 門檻（`P2_NAV_MARGIN_MIN_PX`）依 `tests/ui2_viewport/measure_viewport.py` 僅套用於 `P2_NAV_MARGIN_SCENARIOS=("stale","unavailable")` 的手機場景，**不含 Real**；Real 場景的合格門檻以客戶線框與實測為準（NOT VERIFIED）。因此「8.8px 餘裕、放日 K 之前必破」**不是承重論據**，僅為 INFERENCE：在風險與日 K 之間插入新 section 會抬高其下內容、侵蝕任何手機餘裕。**AI 推薦（非客戶裁示）**：新 section 放日 K 之後，理由是不動既有首屏錨點、降低回歸風險；仍須過 `content_not_covered_by_nav` 與 `market_stress_reachable`。（補註 2026-12-10：160px 規則依 DEC-133 原文適用手機寬，依 GPT c7574516879 Q8 無寬度例外——320 未達＝BACKLOG `UI2-NARROW320-NAV-MARGIN`（GATE；320 是否屬「手機」量測點無明文＝NV），不得自行豁免、不得寫成例外，退局部 Copy／版面 Gate；「844−53」錨點僅為合成對照之註記。）
@@ -90,7 +90,7 @@
 
 **回滾**：還原 G2F 白名單、`real_feed` 與新 service；Real 預設關閉（`ui2_feed` 切換），`app.py` production 不受影響。
 
-**與既有四頁資料契約相依**：`MARKET_CARD_IDS` 固定 6 張不得改（新資料不得當第 7 張核心卡）；`SHOWN_FOLDS` 白名單若要顯示新 section 需擴；`detail`『指標明細（16 項）』數量若變動需同步契約與測試。
+**與既有四頁資料契約相依**：`MARKET_CARD_IDS` 固定 6 張不得改（新資料不得當第 7 張核心卡）；`SHOWN_FOLDS` 白名單（現為 4 項）若要顯示新 section 需擴（頁內「L2／L3」層名已由 DEC-128 標為 SUPERSEDED）；`detail`『指標明細（16 項）』數量若變動需同步契約與測試。
 
 ---
 

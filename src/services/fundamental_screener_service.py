@@ -665,3 +665,17 @@ def gate_pool_by_fundamentals(
                          "note": "（⚠️ 候選池缺股號欄，暫以估值篩選）"}
     out = pool_df[pool_df[code_col].astype(str).str.strip().isin(ids)]
     return out, {"survivors": len(ids), "matched": len(out), "note": ""}
+
+
+def get_snapshot_release_disclosure(*, today=None, refresh: bool = False) -> dict:
+    """快照發布期落差揭露欄(P1 G-B1/G-A;只揭露、不阻擋、不改任何篩選結果)。
+
+    欄位見 `snapshot_release_disclosure`(內部代碼,客戶可見文案另走 Copy Gate)。
+    `today=None` → `date.today()`;快照讀不到 → 沿用 L1 的 FileNotFoundError(fail loud)。
+    """
+    import datetime as _dt
+    from src.compute.screener.snapshot_release_disclosure import snapshot_release_disclosure
+    if refresh:
+        _clear(load_fundamentals_snapshot)
+    current, _prev, meta = load_fundamentals_snapshot()
+    return snapshot_release_disclosure(meta, current, today=today or _dt.date.today())
