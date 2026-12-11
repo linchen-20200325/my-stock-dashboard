@@ -11,7 +11,7 @@
 ### 0.1 結論（先講）
 1. **VM 對 §1.4 所列各項不變量在本次實跑情境下全數成立**：四軸固定 ①②③④ 並列、無總分／總燈／加權鍵、狀態只見 DEC-124 五態＋`undeterminable`、None 一律顯示「⬜ 無法判定」而 0 顯示「0」、②在權利未核下恆 fail-closed。本組**未找到違反上述不變量的輸入**（輸入集合有限，不是窮舉）。
 2. **但發現數項「渲染時會誤導」的語意風險**（§1.5，皆為 FACT 值＋INFERENCE 影響）：最重的曾是 ③ 逐項「資料日」與逐列「來源」**不是該項自己的**（現況已更正：D1／D2 逐列 `as_of`／`source` 只讀該列自己的欄位，缺＝「未取得」標示，payload 層已透傳；見 §1.5 D1／D2）；其次是 ① 的列代號為 `registry:N` 而候選名稱（`CandidateStatus.name`）在 VM 被丟棄。
-3. **生產路徑今日全軸無法判定**：`get_four_axis_page_vm()` 在無任何 producer 時四軸皆 `undeterminable`；全 repo 無 `src/ui2`／`app_ui2.py` 對 `four_axis_*` 的引用，也無非測試的 `segments`／`correctness_records`／`freshness_items` 呼叫端（§1.2、§1.5-D11）。故任何 render 切片**今日只能呈現「無法判定＋原因」**，這是正確行為，不是缺陷。
+3. **生產路徑今日全軸無法判定**：`get_four_axis_page_vm()` 在無任何 producer 時四軸皆 `undeterminable`；全 repo 無 `src/ui2`／`app_ui2.py` 對 `four_axis_*` 的引用，也無非測試的 `segments`／`correctness_records`／`freshness_items` 呼叫端（§1.2、§1.5-D11）。故任何 render 切片**今日只能呈現「無法判定＋原因」**，這是正確行為，不是缺陷。（新鮮度判定的現行共同口徑與來源參數見 `docs/vnext/R7_DATASET_DATE_CONTRACT_DRAFT_2026-12-07.md` §5／§7；本處不複製正文）
 4. **文案：58 原因碼＋19 標籤已與 #1418 PR 本文逐列一致（與 main 目前字串逐字相同）**；GPT c7479834491 取代 22 條原因碼＋8 條標籤（§2）；其餘 36 原因碼＋11 標籤「原稿接受」。另有 **11 類 VM 會外露但不在 58+19 內的字串／欄位**（§2.6），本稿**只列不擬**。
 5. `four_axis_vm.py` **目前確實引用** `TEXT_RISK_CAP_UNDETERMINABLE`（5 處，§2.7）；GPT c7482285495 與 O-GAP-AUDIT-b 皆稱「不可借用 Risk Cap 專用語意」，此為 **OPEN**（§3.6-Q1），本稿不裁決。
 6. **render-only 最小切片**建議走「注入式獨立呈現區塊」而非把四軸塞進 `PageVM`／`FieldVM`（§3.1 理由：FieldVM 對「非值狀態帶值」會 raise，①的缺漏數列無法表達）；該路線需 **G4B 第五個精確 import 例外**（受保護守衛，須客戶例外裁示）；第 2／3 層（逐列明細）另需 `SHOWN_FOLDS`／`P3_ALLOWED_EXPANDER_TITLES` 擴白名單（亦須客戶例外），故建議切片先只做**第 1 層摘要**（§3.2）。

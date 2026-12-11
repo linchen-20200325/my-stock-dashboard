@@ -44,7 +44,7 @@
 - 資料模式用語：**FAKE**＝`preview_feed.get_preview_page_vm`→`scenarios.fake_canonical`（值以 `FAKE` 標示）；**REAL**＝`real_feed.read_real_snapshot`→`real_canonical`（只有 3 個事實：台股卡、日 K、位階）；**STATIC／FIXED**＝`html.py` 或契約寫死的字樣／槽；**NP**＝NOT_PROVIDED＝`⬜ 尚未提供` capability marker（兩 feed 同）。
 - 來源：5 份單組調查（程式追溯、文件契約、反向缺口、市場契約、UI2 安全）＋本回合重核（§10）。**欄位數量（45／46 等）屬人工建模計數，本回合未重算**，僅作量級參考。
 - **畫面完成或測試綠燈 ≠ 資料可用**（見 §0-10）：判斷「可用」要同時看 (a) 是否有真值來源、(b) 資料日與新鮮度、(c) 授權與 PIT 證據；畫面與守衛測試只回答版面與契約。
-- 渲染白名單：`src/ui2/views/_page.py::SHOWN_FOLDS`＝`(p4_target,conditions)`、`(p4_me,digest)`、`(p4_me,registry)` 三個收合區；其餘 L2／L3 區塊在 VM 但**不渲染**（FACT，已讀碼）。`hold.py` 不呼叫 `render_cards`（FACT，grep）。
+- 渲染白名單：`src/ui2/views/_page.py::SHOWN_FOLDS`＝`(p4_target,conditions)`、`(p4_me,digest)`、`(p4_me,registry)` 三個收合區，另加 DEC-209 的 `(p4_data,data_freshness_items)`，共 4 項（出處 `src/ui2/views/_page.py::SHOWN_FOLDS`）；其餘 L2／L3 區塊在 VM 但**不渲染**（頁內「L2／L3」層名作為落點已由 DEC-128 標為 SUPERSEDED）（FACT，已讀碼）。`hold.py` 不呼叫 `render_cards`（FACT，grep）。
 
 ---
 
