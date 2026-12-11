@@ -17,6 +17,15 @@ REPO = Path(__file__).resolve().parents[1]
 META = {"roc_year": 115, "season": 2, "prev_roc_year": 114}
 
 
+@pytest.fixture(autouse=True)
+def _v2_manifest_stub(monkeypatch):
+    """Q34：旗標開啟路徑改讀 schema_version=2 manifest。既有接線測試的關注點是「隔離行為」，故以『現行 entries＋人工宣告當期 115Q2 的合成 meta』
+    取代載入（不改任何斷言）；v2 驗證／覆蓋／回退本身見 tests/test_c17_manifest_v2.py。"""
+    import shared.c17_quarantine as Q
+    meta = Q.ManifestMeta(2, Q.C17_MIN_MANIFEST_VERSION, ("115Q2",), "2026-12-01T00:00:00+00:00", "PR#0000", "G1")
+    monkeypatch.setattr(Q, "load_manifest_v2", lambda *a, **k: (Q.load_manifest(), meta))
+
+
 # ── 候選組裝（caller 責任）──
 def test_candidates_carry_current_and_prev_year_season():
     c = M._c17_candidates(["2330", "1599"], META)

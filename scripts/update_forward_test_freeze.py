@@ -91,14 +91,22 @@ def _apply_c17_quarantine(codes: list[str], meta: dict, *, requested_n: int, man
     只擋 (股號, 季別) 命中者；**不遞補**（實際樣本可少於 requested_n）；ok=False＝無樣本（不得造成功）。
     manifest 缺欄／格式錯或候選形狀不合 → 例外（ManifestError／ValueError）上拋，呼叫端 fail-closed。
     """
-    from shared.c17_quarantine import POPULATION_CAVEAT, apply_quarantine, load_manifest
-    _m = load_manifest() if manifest is None else manifest
+    from shared.c17_quarantine import POPULATION_CAVEAT, apply_quarantine, load_manifest_v2
+    _eff = None
+    if manifest is None:
+        _m, _mmeta = load_manifest_v2()                   # Q34：schema_version=2 嚴格驗證（v1／未知版本／回退／畸形→例外→呼叫端 fail-closed）
+        _eff = _mmeta.effective_quarters
+    else:
+        _m = manifest                                     # 注入路徑（單測）：沿用既有 entries 契約；覆蓋檢查見 effective_quarters 參數
     _cands = _c17_candidates(codes, meta)
     _covered = {x for c in _cands for x in c["seasons"]}
     _outside = sorted({str(e["season"]) for e in _m} - _covered)
     if _outside:
         # manifest 含候選所帶季別以外的季別 → 該列在本次凍結不會被比對（會默默放行）→ fail-closed，須先更新 manifest／契約
         raise ValueError(f"manifest 含候選季別集合以外的季別 {_outside}（候選 seasons={sorted(_covered)}），不凍結")
+    if _eff is not None and _cands and _cands[0]["seasons"][0] not in _eff:
+        # Q34：反向覆蓋——當期未被人工宣告的 effective_quarters 涵蓋 → fail-closed（不得以空名單／殘留舊列靜默放行）
+        raise ValueError("manifest 未涵蓋當期季別（需人工更新 manifest 後才可凍結）")
     _res = apply_quarantine(_cands, _m, requested_n=requested_n)
     # 公開 Actions log：只印通用原因碼（細節留 manifest；G1 SHOULD-1：不外露內部函式名／PR 編號／取數版本）
     _note = (f"requested_n={_res.requested_n} actual_n={_res.actual_n} excluded={len(_res.excluded)}"

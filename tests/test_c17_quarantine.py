@@ -277,7 +277,7 @@ def test_no_consumer_imports_module_or_manifest():
     hits = []
     for p in REPO.rglob("*.py"):
         rel = p.relative_to(REPO).as_posix()
-        if rel.startswith((".git/", "node_modules/")) or rel in ("shared/c17_quarantine.py", "tests/test_c17_quarantine.py", "scripts/update_forward_test_freeze.py", "tests/test_c17_freeze_wiring.py", "tests/test_c17_wiring_revert_chain.py"):
+        if rel.startswith((".git/", "node_modules/")) or rel in ("shared/c17_quarantine.py", "tests/test_c17_quarantine.py", "scripts/update_forward_test_freeze.py", "tests/test_c17_freeze_wiring.py", "tests/test_c17_wiring_revert_chain.py", "tests/test_c17_manifest_v2.py", "tests/test_c17_manifest_revert_chain.py"):
             continue
         if pat.search(p.read_text(encoding="utf-8", errors="ignore")):
             hits.append(rel)

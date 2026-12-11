@@ -18,6 +18,7 @@
 """
 from __future__ import annotations
 
+import datetime as _dt
 import json
 import re
 from dataclasses import dataclass
@@ -27,6 +28,14 @@ from typing import Iterable, Mapping, Sequence, Tuple
 MANIFEST_PATH = Path(__file__).resolve().parent / "c17_quarantine_manifest.json"
 REQUIRED_ENTRY_KEYS = ("stock_id", "season", "reason", "data_version", "release_condition")
 _SEASON_RE = re.compile(r"^\d{3}Q[1-4]$")
+#: Q34（GPT c7581270667 01:20Z／AI2 定案 02:01Z）manifest schema_version=2：只接受 2；缺或未知＝拒收（fail-closed）。
+MANIFEST_SCHEMA_VERSION = 2
+#: manifest_version 下限（程式常數；⛔ 不放 manifest 檔）。每次更新 manifest 的同一 PR 必須同步 bump 本常數（只防事後回退／衝突合併回舊檔）。
+C17_MIN_MANIFEST_VERSION = 1
+_MANIFEST_V2_KEYS = {"_comment", "version", "entries", "schema_version", "manifest_version",
+                     "effective_quarters", "generated_at", "basis", "reviewed_by"}
+_BASIS_RE = re.compile(r"^(PR#\d+|[0-9a-f]{7,40})$")
+_ROLE_RE = re.compile(r"^[A-Z][A-Z0-9_-]{0,31}$")
 POPULATION_CAVEAT = "排序母體有效性無法證明（同號錯值離線不可偵）→ 下一 cohort 凍結不可判；本名單僅已知可見子集"
 
 
@@ -138,3 +147,76 @@ def apply_quarantine(
     if n == 0:
         note += "｜無樣本（不構成成功）"
     return QuarantineResult(tuple(kept), tuple(excluded), int(requested_n), n, n > 0, note)
+
+
+# ── Q34：manifest schema_version=2（版本／生效當期／證據欄；人工逐季宣告，不由程式導出）──────────────────────────
+@dataclass(frozen=True)
+class ManifestMeta:
+    """v2 manifest 的已驗證後設資料。`reviewed_by` 只是角色碼＝人工宣告（attestation），**不是身分驗證**；不得出現在任何公開 log。"""
+    schema_version: int
+    manifest_version: int
+    effective_quarters: Tuple[str, ...]
+    generated_at: str
+    basis: str
+    reviewed_by: str
+
+
+def _prev_year_same_quarter(q: str) -> str:
+    return f"{int(q[:3]) - 1:03d}{q[3:]}" if int(q[:3]) > 1 else q
+
+
+def _parse_utc_aware(v: object) -> "_dt.datetime":
+    """ISO 8601；必須 UTC aware（utcoffset()==0；`Z`／`+00:00`）。+08:00 等非 UTC、naive、非 ISO 一律拒收（不正規化）。"""
+    if not (isinstance(v, str) and v.strip()):
+        raise ManifestError("manifest.generated_at missing or empty")
+    raw = v.strip()
+    try:
+        d = _dt.datetime.fromisoformat(raw[:-1] + "+00:00" if raw.endswith("Z") else raw)
+    except ValueError as e:
+        raise ManifestError("manifest.generated_at is not ISO 8601") from e
+    if d.tzinfo is None or d.utcoffset() != _dt.timedelta(0):
+        raise ManifestError("manifest.generated_at must be timezone-aware UTC (offset 0)")
+    return d
+
+
+def validate_manifest_v2(data: object, *, now: "_dt.datetime | None" = None) -> Tuple[Tuple[Mapping, ...], ManifestMeta]:
+    """Q34：嚴格驗證 v2 manifest → (entries, meta)。⛔ v1（無 schema_version）或未知版本一律拒收；舊鍵 `version` 可並存、不作判定。
+    effective_quarters 只能恰含一季＝人工宣告的當期（S-1）；entries.season ⊆ {當期, 去年同季}（載入期不變量）。
+    generated_at 須 UTC aware 且 ≤ 執行當下（S-2）；manifest_version 須 type is int 且 ≥ C17_MIN_MANIFEST_VERSION（S-3）。"""
+    if not isinstance(data, Mapping):
+        raise ManifestError("manifest root must be an object")
+    extra = set(data) - _MANIFEST_V2_KEYS
+    if extra:
+        raise ManifestError(f"unexpected manifest keys: {sorted(extra)}")
+    sv = data.get("schema_version")
+    if type(sv) is not int or sv != MANIFEST_SCHEMA_VERSION:
+        raise ManifestError("manifest.schema_version must be int 2 (legacy/unknown manifest rejected; human update required)")
+    mv = data.get("manifest_version")
+    if type(mv) is not int:
+        raise ManifestError("manifest.manifest_version must be int")
+    if mv < C17_MIN_MANIFEST_VERSION:
+        raise ManifestError("manifest.manifest_version below required floor")
+    eq = data.get("effective_quarters")
+    if not isinstance(eq, list) or len(eq) != 1 or not isinstance(eq[0], str) or not _SEASON_RE.match(eq[0]):
+        raise ManifestError("manifest.effective_quarters must be a list of exactly one 'NNNQn' string (the declared current quarter)")
+    gen = _parse_utc_aware(data.get("generated_at"))
+    _now = now if now is not None else _dt.datetime.now(_dt.timezone.utc)
+    if gen > _now:
+        raise ManifestError("manifest.generated_at is in the future")
+    basis = data.get("basis")
+    if not isinstance(basis, str) or not _BASIS_RE.match(basis):
+        raise ManifestError("manifest.basis must be 'PR#NNNN' or a 7-40 hex commit id")
+    rb = data.get("reviewed_by")
+    if not isinstance(rb, str) or not _ROLE_RE.match(rb):
+        raise ManifestError("manifest.reviewed_by must be a role code (attestation, not identity)")
+    entries = validate_manifest({"entries": data.get("entries")})        # 逐列檢查沿用 v1 驗證（不放寬）
+    allowed = {eq[0], _prev_year_same_quarter(eq[0])}
+    bad = sorted({str(e["season"]) for e in entries} - allowed)
+    if bad:
+        raise ManifestError(f"manifest.entries season outside {{current, prior-year same quarter}}: {bad}")
+    return entries, ManifestMeta(sv, mv, (eq[0],), gen.isoformat(), basis, rb)
+
+
+def load_manifest_v2(path: Path | str = MANIFEST_PATH, *, now: "_dt.datetime | None" = None) -> Tuple[Tuple[Mapping, ...], ManifestMeta]:
+    """讀並嚴格驗證 v2 manifest（旗標開啟路徑專用）。v1 檔→ManifestError（呼叫端 fail-closed，exit 1）。"""
+    return validate_manifest_v2(json.loads(Path(path).read_text(encoding="utf-8")), now=now)
