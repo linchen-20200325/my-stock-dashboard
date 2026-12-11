@@ -23,6 +23,11 @@
       "eps": {"current": 2.5, "yoy": 45.0},
     }
 
+⚠️ 口徑契約(Q39 / PQ-C4-2):`prev_q`(QoQ)須為**單季**比率。`data_cache/fundamentals` 快照損益欄為
+「年初至今累計」,**不得**把快照相鄰季直接餵進 `current/prev_q`(= 累計當單季,Q1 斷崖、比率被平均稀釋)。
+由快照組裝者須先以 `ytd_basis.single_quarter_candidates`(同年度相鄰累計**金額**差分後再算比率,
+Q1 不差分,缺前季 → N/A)取得單季值;EPS 單季因加權股數未證**不得**差分。現況本模組無非測試呼叫端。
+
 防呆原則：所有欄位 None / undefined / 非數字 → 該條件預設 False；絕不拋 Exception。
 """
 from __future__ import annotations

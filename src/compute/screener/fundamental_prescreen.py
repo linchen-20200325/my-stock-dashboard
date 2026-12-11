@@ -7,14 +7,22 @@ L3 service → 選股網下游深掃/評分。
 與同 package `fundamental_screener.py` 的區別(不重複):
   - fundamental_screener:per-stock dict,需月營收 + QoQ,三率用「QoQ 且 YoY」,
     無負債比/淨流動值 → 進階「轉強」篩選。
-  - 本檔(prescreen):全市場 DataFrame 向量化,三率**YoY-only**(本季 vs 去年同季,
+  - 本檔(prescreen):全市場 DataFrame 向量化,三率**YoY-only**(年初至今累計 vs 去年同期累計,
     避季節性),含負債比 + 淨流動值 → 入池前的基本面地板。
+
+⚠️ 口徑(GPT Q39 採 (i);BACKLOG PQ-C4-2):快照損益欄(revenue / gross_profit / op_income /
+net_income / eps)為**年初至今累計**(Q3 = 1–9 月;Q1 恰等於單季),故下列「本季」一律指
+「**年初至今累計**」:三率 = 年初至今累計毛利率／營業利益率／淨利率,與**去年同期累計**同窗比較
+(同一季別累計窗相同,比率口徑自洽);EPS = 年初至今累計每股盈餘。門檻與篩選結果不因此改變。
+輸出欄 `basis`(內部代碼 `ytd_cumulative`／`unverified`)逐列標註口徑,判準見 `ytd_basis`;
+來源標記不符者標 `unverified`(不硬標累計)。資產負債欄(負債比、淨流動值)為期末時點值,不受影響。
+單季只列候選(`ytd_basis.single_quarter_candidates`),不進篩選;正式切換屬本人 Gate。
 
 4 項檢查(門檻走 shared/fundamental_prescreen_thresholds.py SSOT):
   ① pass_debt         負債比 = total_liab / total_assets < DEBT_RATIO_MAX(50%)
-  ② pass_three_rise   三率三升 YoY:毛利率/營益率/淨利率 本季『同時嚴格 >』去年同季
+  ② pass_three_rise   三率三升 YoY:毛利率/營益率/淨利率 年初至今累計『同時嚴格 >』去年同期累計
   ③ pass_net_current  淨流動值 = current_assets - total_liab > 0(保守版葛拉漢)
-  ④ pass_eps_positive 本季 eps > EPS_MIN(獲利為正)
+  ④ pass_eps_positive 年初至今累計 eps > EPS_MIN(獲利為正)
 
 §1 fail-loud / §3.3 反捏造:
   - 缺欄 → raise(不猜);缺『值』(NaN,如金融業無營收)→ 該檢查判 False(誠實標
@@ -27,6 +35,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from src.compute.screener.ytd_basis import ytd_basis
 from shared.fundamental_prescreen_thresholds import (
     DEBT_RATIO_MAX,
     EPS_MIN,
@@ -87,14 +96,14 @@ def run_fundamental_prescreen(
     Returns:
         DataFrame(依 stock_id 排序,唯一),欄:
           stock_id, eps,
-          debt_ratio, gross_margin, op_margin, net_margin(本季比率,供顯示/下游),
+          debt_ratio, gross_margin, op_margin, net_margin(年初至今累計比率,供顯示/下游),
           pass_debt / pass_three_rise / pass_net_current / pass_eps_positive(4 布林),
-          pass_count(0-4), survivor(bool = 四項全過)。
+          pass_count(0-4), survivor(bool = 四項全過), basis(口徑標註,最後一欄)。
         current 空 → 回空 DataFrame(帶完整欄位)。
     """
     empty_out = pd.DataFrame(columns=[
         "stock_id", "eps", "debt_ratio", "gross_margin", "op_margin", "net_margin",
-        *_PASS_COLS, "pass_count", "survivor",
+        *_PASS_COLS, "pass_count", "survivor", "basis",
     ])
     if current is None or current.empty:
         return empty_out
@@ -106,7 +115,7 @@ def run_fundamental_prescreen(
     # ① 負債比
     out["debt_ratio"] = _safe_ratio(cur["total_liab"], cur["total_assets"]).to_numpy()
 
-    # 本季三率
+    # 年初至今累計三率
     m_c = _margins(cur)
     out["gross_margin"] = m_c["gross_margin"].to_numpy()
     out["op_margin"] = m_c["op_margin"].to_numpy()
@@ -146,6 +155,8 @@ def run_fundamental_prescreen(
 
     out["pass_count"] = out[list(_PASS_COLS)].sum(axis=1).astype(int)
     out["survivor"] = out["pass_count"] == PRESCREEN_REQUIRED_PASSES
+    # Q39:口徑標註(只加欄,不影響任何 pass 判定);cur 已 drop_duplicates,index 與 out 順序一致
+    out["basis"] = ytd_basis(cur).to_numpy()
 
     return out.sort_values("stock_id").reset_index(drop=True)
 

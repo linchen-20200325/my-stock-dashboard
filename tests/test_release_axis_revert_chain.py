@@ -180,4 +180,4 @@ def test_a6_entry_calls_this_node_first():
 
     from tests.test_a6_revert_chain import a6_revert_for
     src = inspect.getsource(a6_revert_for)
-    assert "c17_wiring_revert_for(file_path, release_axis_revert_for(file_path, code))" in src     # 內層先執行＝本節最先
+    assert "export_income_basis_revert_for(\n        file_path, release_axis_revert_for(file_path, code))" in src     # 最內層先執行＝本節最先
