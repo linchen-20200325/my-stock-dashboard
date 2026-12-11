@@ -16,7 +16,7 @@
 2. **適用**：任何改變新 UI（`src/ui/views/**`、`src/ui_v2/**`、新 UI 依賴的共用 render 層、`app.py` 站殼）**畫面**的 PR，含 Phase 3～7 全部 UI 批次。純 docs、純資料層／L3 且畫面零變化的 PR 不適用（PR 描述寫「Visual Fidelity：N/A，理由…」）；Phase 2 等「宣稱畫面零變更」的 PR 須附批前／批後截圖或量測值對照證明零變更。
 3. **核心規則**：見 DEC-109 與 `PROJECT_RULES.md` 第 24 節 24.2（CI／QA／tests／mutation 全綠 ≠ UI Stage complete；與核准基準在資訊層級、圖文比例、第一屏、Visual Budget、圖表尺寸、卡片密度明顯偏離＝Visual Fidelity FAIL；一頁無法明確回答「第一眼看什麼？第二眼看什麼？第三層才看什麼？」＝Visual Fidelity FAIL）。三層讀法：New UI2＝第一眼／第二眼在頁內、第三層＝完整 evidence 層（backend Evidence／🗂 資料的完整健康）；Legacy＝第三層為頁內摺疊。
 4. **與 Definition of Done**：UI Stage 完成＝CI 綠＋Visual Fidelity PASS（`PROJECT_RULES.md` 第 7 節、第 24 節 24.2；`… → independent audit → Visual Fidelity Gate（本檔）→ … → merge`）。Gate 未過的後果見 §4 第 4 點。
-5. **與客戶 Gate 的關係**：本 Gate 是**內部品質閘門**（判定者＝獨立 QA＋總管複驗），**不是**客戶裁示 Gate。只有「偏離屬版面設計變更」時才走 `PROJECT_RULES.md` 第 38 節 38.5 草稿先行（核准人依管理公版 #1199 c7506186266 第2點；超出已核範圍或新增風險之視覺／文案仍屬本人；§5）。
+5. **與客戶 Gate 的關係**：本 Gate 是**內部品質閘門**（判定者＝獨立 QA＋總管複驗），**不是**客戶裁示 Gate。只有「偏離屬版面設計變更」時才走 `PROJECT_RULES.md` 第 38 節 38.5 草稿先行（核准人依管理公版 #1199 c7506186266 第2點；超出已核範圍或新增風險仍本人；§5）。
 6. **不勝過資料規則**：截圖只證明「長什麼樣」，**不**證明資料正確；Gate 通過不豁免任何資料／投資／安全守衛。⛔ 為了過 Gate 改資料語意、公式、Risk Cap、投資語意或刪資訊（契約 §9）。
 
 ## §2 檢查項
