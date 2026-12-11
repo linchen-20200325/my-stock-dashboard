@@ -59,10 +59,14 @@ def _delay_line(d: FreshnessDimensions) -> str:
     td = d.acquisition_delay
     if not isinstance(td, timedelta) or td < timedelta(0):
         return f"{T.LABELS_QUANTITY['delay']}：{T.NOT_PROVEN}"
-    secs = int(td.total_seconds())
-    if secs >= 86400:
-        return T.FMT_DELAY_DAYS.format(n=secs // 86400)
-    return T.FMT_DELAY_HOURS.format(n=secs // 3600)
+    secs = td.days * 86400 + td.seconds                              # timedelta 已拆為整秒；微秒不顯示（⛔ 以微秒冒真零見下）
+    if secs == 0 and td.microseconds == 0:
+        return T.FMT_DELAY_HOURS.format(n=0)                           # 真零：顯示 0
+    if secs < 3600:
+        return T.FMT_DELAY_UNDER_HOUR                                  # 正值不足一小時：「未滿 1 小時」，⛔ 0 小時
+    if secs < 86400:
+        return T.FMT_DELAY_HOURS.format(n=secs // 3600)
+    return T.FMT_DELAY_DAYS_HOURS.format(d=secs // 86400, h=(secs % 86400) // 3600)
 
 
 def _missed_line(d: FreshnessDimensions) -> str:

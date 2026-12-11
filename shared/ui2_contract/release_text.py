@@ -23,9 +23,10 @@ NOT_PROVEN = "尚未提供"                                         # 未證的�
 # ── 四量（各自獨立；缺來源參數／無法證實＝NOT_PROVEN）──
 FMT_AGE_CALENDAR = "資料日距今 {n} 天"
 FMT_AGE_TRADING = "資料日距今 {n} 個交易日"
-FMT_AGE_WEEKDAY = "資料日距今 {n} 個平日"                          # ⛔ 不是交易日
-FMT_DELAY_HOURS = "發布至取得延遲 {n} 小時"
-FMT_DELAY_DAYS = "發布至取得延遲 {n} 天"
+FMT_AGE_WEEKDAY = "資料日距今 {n} 個平日（僅週一至五）"            # ⛔ 不是交易日；須明示僅週一至五（GPT c7581270667 17:17）
+FMT_DELAY_HOURS = "發布至取得延遲 {n} 小時"                       # 未滿一日；真零顯示 0 小時
+FMT_DELAY_UNDER_HOUR = "發布至取得延遲 未滿 1 小時"                # 正值不足一小時（⛔ 冒真零）
+FMT_DELAY_DAYS_HOURS = "發布至取得延遲 {d} 天 {h} 小時"            # 滿一日：天＋小時
 FMT_MISSED = "已錯過 {n} 期預期發布"
 FMT_MISSED_DEADLINE = "（最早到期 {when}）"
 FMT_TTL = {"s": "快取保存期限 {n} 秒", "min": "快取保存期限 {n} 分", "d": "快取保存期限 {n} 天"}

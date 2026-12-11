@@ -92,16 +92,36 @@ def test_age_units_are_labelled_separately_and_ttl_keeps_original_unit():
     q = R.quantity_lines(d)
     assert q[0] == "資料日距今 3 天／資料日距今 2 個交易日"
     assert q[3] == "快取保存期限 30 分"
-    assert R.quantity_lines(FreshnessDimensions(5, None, 3, None, None, Ttl(2, "d")))[0:1] == ("資料日距今 5 天／資料日距今 3 個平日",)
+    assert R.quantity_lines(FreshnessDimensions(5, None, 3, None, None, Ttl(2, "d")))[0:1] == ("資料日距今 5 天／資料日距今 3 個平日（僅週一至五）",)
     assert R.quantity_lines(FreshnessDimensions(None, None, None, None, None, Ttl(2, "d")))[3] == "快取保存期限 2 天"
     bad = FreshnessDimensions(None, None, None, None, None, Ttl(2, "weeks"))      # 非封閉集單位
     assert R.quantity_lines(bad)[3] == "快取保存期限：尚未提供"
 
 
-def test_delay_hours_vs_days():
-    mk = lambda td: R.quantity_lines(FreshnessDimensions(None, None, None, td, None, None))[1]   # noqa: E731
-    assert mk(timedelta(hours=5, minutes=59)) == "發布至取得延遲 5 小時"
-    assert mk(timedelta(days=2, hours=3)) == "發布至取得延遲 2 天"
+@pytest.mark.parametrize("td,expected", [
+    (timedelta(0), "發布至取得延遲 0 小時"),                                   # 真零
+    (timedelta(seconds=1), "發布至取得延遲 未滿 1 小時"),                      # 正值不冒真零
+    (timedelta(microseconds=1), "發布至取得延遲 未滿 1 小時"),
+    (timedelta(seconds=3599), "發布至取得延遲 未滿 1 小時"),
+    (timedelta(seconds=3600), "發布至取得延遲 1 小時"),
+    (timedelta(hours=5, minutes=59), "發布至取得延遲 5 小時"),
+    (timedelta(seconds=86399), "發布至取得延遲 23 小時"),
+    (timedelta(seconds=86400), "發布至取得延遲 1 天 0 小時"),
+    (timedelta(days=2, hours=3), "發布至取得延遲 2 天 3 小時"),
+])
+def test_delay_boundaries(td, expected):
+    assert R.quantity_lines(FreshnessDimensions(None, None, None, td, None, None))[1] == expected
+
+
+def test_delay_none_and_negative_are_not_provided_never_zero():
+    for v in (None, timedelta(seconds=-1)):
+        line = R.quantity_lines(FreshnessDimensions(None, None, None, v, None, None))[1]
+        assert line == "發布至取得延遲：尚未提供" and "0" not in line
+
+
+def test_weekday_age_states_monday_to_friday_only():
+    line = R.quantity_lines(FreshnessDimensions(None, None, 3, None, None, None))[0]
+    assert line == "資料日距今 3 個平日（僅週一至五）" and "交易日" not in line
 
 
 def test_missed_releases_with_earliest_deadline_in_taipei_time():
