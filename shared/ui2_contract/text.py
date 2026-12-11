@@ -128,6 +128,16 @@ HOLD_PRIMARY_SPEC = "SPEC｜單位 %（產業別占持股比例）｜來源 ⬜ 
 HOLD_CAP_TITLE = "建議持股水位（市場端）"                # Q5：卡標題逐字沿用（W-11／DEC-051）；僅空槽
 HOLD_CAP_REASON = "市場端建議區間尚未開放；這不是投資上限"
 HOLD_TABLE_TITLE = "持股清單"
+#: ⛔ 草稿字樣（Copy Gate 待核；僅 `HOLD_ME_SKELETON_DRAFT` 開啟時使用）：R7 §2 要求但現況缺的空槽標題。原因句沿用既有字樣（`HOLD_PRIMARY_REASON`／下列 `ME_SKELETON_REASON`＝real_canonical `_R_ME` 同字）。
+HOLD_HEALTH_SLOT_TITLE_DRAFT = "持股健檢"
+ME_SKELETON_REASON = "需登入 Google 才能顯示，目前尚未開放"
+ME_SKELETON_SLOTS_DRAFT: tuple[tuple[str, str], ...] = (
+    ("me_pool", "候選池"),
+    ("me_decision", "綜合決策"),
+    ("me_alerts", "提醒"),
+    ("me_signal_history", "歷史訊號驗證"),
+    ("me_attribution", "績效歸因"),
+)
 HOLD_TABLE_REASON = "需登入並讀取 Sheet 後才會列出，目前尚未開放"   # Q7：原因句；⛔ 寫成「0 檔」「沒有持股」
 #: Q7：桌機八欄（Wireframes §4.2／W-6 逐字）。第二個元素＝手機是否顯示（手機四欄；其餘四欄收進每列展開）。
 HOLD_TABLE_COLS: tuple[tuple[str, bool], ...] = (

@@ -9,10 +9,14 @@ VM 全量不動：「下一步」欄位與 `holdings_table` 卡仍在 PageVM（�
 from __future__ import annotations
 
 from shared.ui2_contract.models import PageVM
-from src.ui2.components.html import hold_body_html, hold_l1_v2_html, page_title_html
+from shared.ui2_contract import text as _T
+from src.ui2.components.html import hold_body_html, hold_l1_v2_html, page_title_html, skeleton_slot_html
 from src.ui2.views._holdings_controls import render_holdings_controls
 from src.ui2.views._page import _md, render_sections, section_l1_html
 
+#: R7 §2「持有：成本、報酬、配置、健檢」缺「健檢」槽的草稿開關（**預設關**＝與先前逐位元相同）。開啟後在持股清單之後、OneBrain 之前
+#: 多畫一個「持股健檢」確定性空槽（OneBrain 仍為頁內最後一個 L1）。⛔ 私值／schema／caller；新字樣為 Copy 候選（`text.HOLD_HEALTH_SLOT_TITLE_DRAFT`）。
+HOLD_ME_SKELETON_DRAFT: bool = False
 ONEBRAIN_SECTION_ID = "onebrain"
 HOLDINGS_TABLE_CARD_ID = "holdings_table"
 
@@ -31,5 +35,6 @@ def render(vm: PageVM, holdings=None) -> None:
     _md(hold_l1_v2_html(page_title_html(vm.page_id, vm.scenario_id, vm.title), vm.context.first_screen, vm.context.delta))
     render_holdings_controls(holdings)
     onebrain = next((s for s in vm.context.sections if s.section_id == ONEBRAIN_SECTION_ID and s.level == "L1"), None)
-    _md(hold_body_html(section_l1_html(onebrain) if onebrain is not None else "", _table_slot(vm, holdings)))
+    _extra = skeleton_slot_html("hold_health_slot", _T.HOLD_HEALTH_SLOT_TITLE_DRAFT, _T.HOLD_PRIMARY_REASON) if HOLD_ME_SKELETON_DRAFT else ""
+    _md(hold_body_html(section_l1_html(onebrain) if onebrain is not None else "", _table_slot(vm, holdings), _extra))
     render_sections(vm, skip={ONEBRAIN_SECTION_ID} if onebrain is not None else frozenset())
