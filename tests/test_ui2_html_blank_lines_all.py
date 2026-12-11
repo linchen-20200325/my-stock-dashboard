@@ -47,6 +47,39 @@ def test_every_unsafe_html_exit_in_views_goes_through_the_helper():
     assert bad == []
 
 
+def test_shell_unsafe_html_exits_are_static_or_blank_line_safe_builders():
+    """G1 #1691 SHOULD：shell/app.py 的 unsafe_allow_html 出口只准①純常數（CSS）②已套 blank_line_safe 的公開 `*_html(` 建構函式③collapse_blank_lines。"""
+    f = ROOT / "src/ui2/shell/app.py"
+    bad, seen = [], 0
+    for i, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
+        if "unsafe_allow_html=True" not in line:
+            continue
+        seen += 1
+        ok = ("collapse_blank_lines" in line or re.search(r"\b[a-z_]+_html\(", line) is not None
+              or "CSS" in line or "STYLE" in line)
+        if not ok:
+            bad.append(f"app.py:{i}")
+    assert bad == []
+    assert seen >= 5                                                       # 牙：出口清單沒有被意外清空
+    # 被呼叫的 *_html 必須真的是 html.py 的公開、已套 helper 者
+    called = set(re.findall(r"\b([a-z_]+_html)\(", f.read_text(encoding="utf-8")))
+    unsafe = [n for n in called if n in _public_html_funcs() and not getattr(_public_html_funcs()[n], "blank_line_safe_marker", False)]
+    assert unsafe == []
+
+
+def test_views_do_not_use_private_html_helpers_directly():
+    """G1 #1691 NIT：views 不得 `H._xxx(...)`／`from ...components.html import _xxx`，避免繞過 blank_line_safe。"""
+    bad = []
+    for f in sorted((ROOT / "src/ui2/views").glob("*.py")):
+        txt = f.read_text(encoding="utf-8")
+        for i, line in enumerate(txt.splitlines(), 1):
+            if re.search(r"\bH\._\w+", line) or re.search(r"components\.html\s+import\b[^\n]*\b_\w+", line):
+                bad.append(f"{f.name}:{i}")
+    assert bad == []
+    # 負控：規則本身能抓到違規樣本
+    assert re.search(r"\bH\._\w+", "x = H._private_html(a)")
+
+
 # ── ② 紅燈證據＋③ 負控：以「夾帶空白行的 escape」驅動真實 VM ───────────────────────────────
 def _calls():
     """(函式名, 零參數 callable) 清單：真實 VM（五頁×全部 snapshot 情境）＋少量手造輸入。"""
