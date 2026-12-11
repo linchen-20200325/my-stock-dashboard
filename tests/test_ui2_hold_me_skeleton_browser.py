@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 
 from shared.ui2_contract import text as T
-from shared.ui2_contract.pages import P4_HOLD, P4_ME
+from shared.ui2_contract.pages import P4_HOLD, P4_MARKET, P4_ME
 from tests.ui2_browser import launch_or_fail, require_browser
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -51,7 +51,8 @@ def browser():
 
 
 @pytest.mark.parametrize("w,h", VIEWPORTS)
-@pytest.mark.parametrize("page,slots", [(P4_ME, [s for s, _ in T.ME_SKELETON_SLOTS_DRAFT]), (P4_HOLD, ["hold_health_slot"])])
+@pytest.mark.parametrize("page,slots", [(P4_ME, [s for s, _ in T.ME_SKELETON_SLOTS_DRAFT]), (P4_HOLD, ["hold_health_slot"]),
+                                         (P4_MARKET, [s for s, _ in T.MARKET_SKELETON_SLOTS_DRAFT])])
 def test_skeleton_slots_visible_no_hscroll_onebrain_last(browser, page, slots, w, h):
     proc, url = _start(page)
     try:

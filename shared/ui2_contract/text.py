@@ -131,6 +131,15 @@ HOLD_TABLE_TITLE = "持股清單"
 #: ⛔ 草稿字樣（Copy Gate 待核；僅 `HOLD_ME_SKELETON_DRAFT` 開啟時使用）：R7 §2 要求但現況缺的空槽標題。原因句沿用既有字樣（`HOLD_PRIMARY_REASON`／下列 `ME_SKELETON_REASON`＝real_canonical `_R_ME` 同字）。
 HOLD_HEALTH_SLOT_TITLE_DRAFT = "持股健檢"
 ME_SKELETON_REASON = "需登入 Google 才能顯示，目前尚未開放"
+#: 📊 市場 AC §3.1「國際 small multiples→VIX＋既有門檻帶→Macro mini→圖 C Research 空槽」缺口空槽（草稿；`MARKET_SKELETON_DRAFT` 開才使用；Copy 候選，標題未核）。
+#: 原因句沿用既有 `real_canonical._R_SESSION`（同字，測試釘相等）。
+MARKET_SKELETON_REASON = "此項目尚未開放"
+MARKET_SKELETON_SLOTS_DRAFT: tuple[tuple[str, str], ...] = (
+    ("mk_intl", "國際市場"),
+    ("mk_vix_band", "VIX 與門檻"),
+    ("mk_macro_mini", "總經迷你圖"),
+    ("mk_research", "研究圖"),
+)
 ME_SKELETON_SLOTS_DRAFT: tuple[tuple[str, str], ...] = (
     ("me_pool", "候選池"),
     ("me_decision", "綜合決策"),

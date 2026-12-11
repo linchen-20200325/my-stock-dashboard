@@ -12,9 +12,10 @@ sys.path.insert(0, str(ROOT))
 import streamlit as st  # noqa: E402
 
 from src.ui2.shell import app as SHELL  # noqa: E402
-from src.ui2.views import hold as H, me as M  # noqa: E402
+from src.ui2.views import hold as H, market as K, me as M  # noqa: E402
 
 H.HOLD_ME_SKELETON_DRAFT = True
 M.HOLD_ME_SKELETON_DRAFT = True
+K.MARKET_SKELETON_DRAFT = True
 st.session_state.setdefault(SHELL.KEY_PAGE, os.environ["UI2_SKEL_PAGE"])
 SHELL.run()

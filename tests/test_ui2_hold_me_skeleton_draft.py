@@ -10,11 +10,11 @@ import re
 import pytest
 
 from shared.ui2_contract import text as T
-from shared.ui2_contract.pages import P4_HOLD, P4_ME
+from shared.ui2_contract.pages import P4_HOLD, P4_ME, P4_MARKET
 from src.services.ui2 import real_canonical as RC
 from src.services.ui2.real_canonical import get_real_page_vm
 from src.ui2.components.html import skeleton_slot_html
-from src.ui2.views import _page, hold, me
+from src.ui2.views import _page, hold, market, me
 from tests.test_ui2_p1_human_text import _snapshots
 
 
@@ -80,3 +80,26 @@ def test_reason_strings_reuse_existing_approved_wording():
 def test_skeleton_titles_are_exactly_the_copy_candidates():
     assert [t for _, t in T.ME_SKELETON_SLOTS_DRAFT] == ["候選池", "綜合決策", "提醒", "歷史訊號驗證", "績效歸因"]
     assert T.HOLD_HEALTH_SLOT_TITLE_DRAFT == "持股健檢"
+
+
+# ── 📊 市場 AC §3.1 缺口空槽（MARKET_SKELETON_DRAFT）──────────────────────────────────
+def test_market_flag_default_off_and_no_slots(monkeypatch):
+    assert market.MARKET_SKELETON_DRAFT is False
+    for n, vm in _vms(P4_MARKET):
+        assert not [i for i in _ids(_chunks(market, vm, monkeypatch)) if i.startswith("mk_")], n
+
+
+def test_market_flag_on_adds_four_slots_in_order_after_cards_before_onebrain(monkeypatch):
+    monkeypatch.setattr(market, "MARKET_SKELETON_DRAFT", True)
+    want = [sid for sid, _ in T.MARKET_SKELETON_SLOTS_DRAFT]
+    assert want == ["mk_intl", "mk_vix_band", "mk_macro_mini", "mk_research"]
+    for n, vm in _vms(P4_MARKET):
+        ids = _ids(_chunks(market, vm, monkeypatch))
+        assert [i for i in ids if i.startswith("mk_")] == want, n
+        assert ids[-1] == "onebrain", n
+        assert ids.index("onebrain") > ids.index("mk_research"), n
+
+
+def test_market_reason_reuses_existing_wording_and_titles_are_copy_candidates():
+    assert T.MARKET_SKELETON_REASON == RC._R_SESSION
+    assert [t for _, t in T.MARKET_SKELETON_SLOTS_DRAFT] == ["國際市場", "VIX 與門檻", "總經迷你圖", "研究圖"]
