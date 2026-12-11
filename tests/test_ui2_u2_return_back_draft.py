@@ -89,3 +89,21 @@ def test_back_click_writes_the_nav_key_and_that_is_exactly_the_gate_to_approve(o
     [b for b in at.button if b.key == BACK][0].click().run(timeout=60)
     assert ("__setitem__", "ui2_page") in list(session_write_log)
     assert unapproved_session_writes(session_write_log) != []
+
+
+@pytest.mark.parametrize("bad", ["evil", None, 7, "", ["x"], P4_TARGET, "ui2_page", "2330"])
+def test_go_back_negative_control_non_whitelisted_origin_never_navigates(monkeypatch, bad):
+    """`_go_back` 白名單負控（O1 NIT）：非白名單（含標的頁自身、代號字串）不得寫 `ui2_page`；把守衛改成 `if True` 此測即紅。"""
+    state: dict = {}
+    monkeypatch.setattr(SHELL.st, "session_state", state)
+    SHELL._go_back(bad)
+    assert state == {}, bad
+
+
+@pytest.mark.parametrize("ok", [P4_MARKET, P4_HOLD, P4_ME, P4_DATA])
+def test_go_back_whitelisted_origin_navigates_and_writes_only_the_nav_key(monkeypatch, ok):
+    state: dict = {}
+    monkeypatch.setattr(SHELL.st, "session_state", state)
+    SHELL._go_back(ok)
+    assert state == {SHELL.KEY_PAGE: ok}
+
