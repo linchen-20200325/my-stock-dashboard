@@ -212,4 +212,5 @@ def test_a6_entry_applies_q34_node_first():
 
     from tests.test_a6_revert_chain import a6_revert_for
     a = inspect.getsource(a6_revert_for)
-    assert "c17_wiring_revert_for(file_path, q34_manifest_revert_for(file_path, code))" in a
+    body = a[a.index("return "):]
+    assert body.index("q34_manifest_revert_for(") > body.index("c17_wiring_revert_for(")   # 結構斷言：q34 在 c17 更內層（先套）；日後新節插入不致誤紅
