@@ -119,6 +119,10 @@ def write_fundamentals(conn: sqlite3.Connection) -> int:
     if cur is None or cur.empty:
         raise RuntimeError("財報快照為空（load_fundamentals_snapshot）→ 拒絕寫空表")
     df = cur[[c for c in _FUND_COLS if c in cur.columns]].copy()
+    # Q39(PQ-C4-2):損益欄(revenue/gross_profit/op_income/net_income/eps)為「年初至今累計」,
+    # 新增 income_basis 欄(附加在最後一欄,既有欄位序與值不動);ytd_cumulative＝來源標記自洽,非逐列獨立證明。
+    from shared.income_basis import ytd_basis
+    df["income_basis"] = ytd_basis(cur).reindex(df.index).to_numpy()
     df.to_sql("stock_fundamentals", conn, if_exists="replace", index=False)
     return len(df)
 
