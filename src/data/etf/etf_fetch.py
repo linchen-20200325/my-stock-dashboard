@@ -971,6 +971,18 @@ def _fetch_all_etf_json(session, proxies, verify, timeout):
     return _r.json(), 200
 
 
+#: MIS 列必備欄位（e＝成交價、f＝預估淨值、g＝折溢價、i＝日期）。
+_MIS_ROW_REQUIRED_KEYS = ('e', 'f', 'g', 'i')
+
+
+def _row_complete_but_empty(row) -> bool:
+    """列「結構完整而值為空」：必備欄位鍵齊全且 e／f／g／i 皆為空字串／None／空白。
+    缺鍵＝部分回應；任一欄有值（但整體仍不可用）＝部分資料 → 皆不是（保留失敗，GPT 04:15Z）。"""
+    if not isinstance(row, dict) or any(k not in row for k in _MIS_ROW_REQUIRED_KEYS):
+        return False
+    return all(row[k] is None or str(row[k]).strip() == '' for k in _MIS_ROW_REQUIRED_KEYS)
+
+
 def _tw_today_for_mis():
     """台北今日（L0 `shared.macro_compute.tw_now`，aware UTC+8）；測試以 monkeypatch 注入。"""
     from shared.macro_compute import tw_now as _tw_now
@@ -979,6 +991,13 @@ def _tw_today_for_mis():
 
 #: T12-f(§1.A-3 (a)(b)):官方折溢價「暫時性抓取失敗」退避。冷卻期內同 (ticker, ver) 不重打 MIS,回同一份 None。
 _etf_official_premium_fail_cooldown = _FailCooldown()
+#: 「找不到代號」專用較長冷卻（與原快取 TTL 同量級＝TTL_15MIN）：多個不在 feed 的代號會使每檔每 180s 重打同一份
+#: 全體 all_etf.txt（NAS／來源 rate limit）；仍不快取值、不冒稱無值（AI2 工程裁 04:31Z）。
+_etf_official_premium_absent_cooldown = _FailCooldown(seconds=float(TTL_15MIN))
+
+
+class _PremiumAbsent(_CachedFailure):
+    """本體專用：回應可解析但找不到該代號（無完整性證據）。wrapper 以較長冷卻處理；仍不入 st.cache_data。"""
 
 
 def fetch_etf_official_premium(ticker: str, ver: int = 6) -> dict | None:
@@ -986,8 +1005,8 @@ def fetch_etf_official_premium(ticker: str, ver: int = 6) -> dict | None:
 
     **暫時性失敗**(代理＋直連皆失敗／HTTP≠200／例外／回應結構非預期)回 None,但**不進** st.cache_data
     (原 TTL_15MIN 會把一次網路抖動凍成 15 分鐘的假「無值」),且 `FAIL_COOLDOWN_SEC` 秒內同鍵不重打上游。
-    **確定性無值**(僅：非台股代號／未設代理／有此代號的列但無可用值且台北今日為週末)照舊快取 None；
-    「找不到代號」「平日空欄位／部分欄位」因來源無回應完整性標記、亦無平日市場狀態證據，**不**推定為確定性無值
+    **確定性無值**(僅：非台股代號／未設代理／有此代號的列「必備欄位鍵齊全而值皆空」且台北今日為週末)照舊快取 None；
+    「找不到代號」「平日空欄位／部分欄位／缺鍵（含週末）」因來源無回應完整性標記、亦無足夠市場狀態證據，**不**推定為確定性無值
     （GPT c7581270667 04:15Z；未知／部分回應＝暫時性，不入快取、走冷卻）。
     `.clear()` 同清兩者。語意見 `_fetch_etf_official_premium_body`。
     """
@@ -995,17 +1014,24 @@ def fetch_etf_official_premium(ticker: str, ver: int = 6) -> dict | None:
     _hit, _gen = _etf_official_premium_fail_cooldown.begin(_key)
     if _hit is not _FC_NO_HIT:
         return _hit
+    _hit_a, _gen_a = _etf_official_premium_absent_cooldown.begin(_key)
+    if _hit_a is not _FC_NO_HIT:
+        return _hit_a
     try:
         _res = _fetch_etf_official_premium_body(ticker, ver)
-    except _CachedFailure:   # payload 恆為 None（本體只拋 _CachedFailure(None)）；不引用例外變數（A-6 流出點守衛）
+    except _PremiumAbsent:   # 找不到代號：較長冷卻（payload 恆為 None；不引用例外變數＝A-6 流出點守衛）
+        return _etf_official_premium_absent_cooldown.fail(_key, _gen_a, None)
+    except _CachedFailure:   # 其餘暫時性失敗：payload 恆為 None
         return _etf_official_premium_fail_cooldown.fail(_key, _gen, None)
     _etf_official_premium_fail_cooldown.success(_key)
+    _etf_official_premium_absent_cooldown.success(_key)
     return _res
 
 
 def _clear_fetch_etf_official_premium() -> None:
     getattr(_fetch_etf_official_premium_body, "clear", lambda: None)()
     _etf_official_premium_fail_cooldown.clear()
+    _etf_official_premium_absent_cooldown.clear()
 
 
 @st.cache_data(ttl=TTL_15MIN, max_entries=100, show_spinner=False)
@@ -1109,8 +1135,8 @@ def _fetch_etf_official_premium_body(ticker: str, ver: int = 6) -> dict | None:
         if _row is None:
             # 來源無「回應完整」標記（無總數／版本／明示該代號無資料），不得由「找不到」推定確定性無值
             # （可能是部分／截斷回應）→ 暫時性：不入快取、走冷卻（GPT c7581270667 04:15Z）。
-            print(f'[ETF 折溢價/MIS] {code}: 投信區塊皆無此代號(無回應完整性證據:不入快取)')
-            raise _CachedFailure(None)
+            print(f'[ETF 折溢價/MIS] {code}: 投信區塊皆無此代號(無回應完整性證據:不入快取,較長冷卻)')
+            raise _PremiumAbsent(None)
         _price = _safe_float(_row.get('e'))  # 成交價(市價)
         _nav = _safe_float(_row.get('f'))    # 投信/總代理人預估淨值(iNAV)
         _prem = _safe_float(_row.get('g'))   # 折溢價率(%)
@@ -1139,8 +1165,8 @@ def _fetch_etf_official_premium_body(ticker: str, ver: int = 6) -> dict | None:
     # 有此代號的列但無可用值：僅在「合法市場狀態證據」下才是確定性無值——台北今日為週末（純日期，
     # 無網路；國定假日需交易日曆，data 層不引 services ⇒ 未證＝不推定）。其餘（平日空欄位／部分欄位）
     # 無法分辨「盤前未更新」「來源缺值」「部分回應」→ 暫時性：不入快取、走冷卻。
-    if _tw_today_for_mis().weekday() >= 5:
-        print(f'[ETF 折溢價/MIS] {code}: MIS all_etf 列無可用值(台北週末＝非交易日:確定性無值)')
+    if _row_complete_but_empty(_row) and _tw_today_for_mis().weekday() >= 5:
+        print(f'[ETF 折溢價/MIS] {code}: MIS all_etf 列結構完整、值皆空(台北週末＝非交易日:確定性無值)')
         return None
     print(f'[ETF 折溢價/MIS] {code}: MIS all_etf 列無可用值(平日空欄位／部分欄位,無市場狀態證據:不入快取)')
     raise _CachedFailure(None)

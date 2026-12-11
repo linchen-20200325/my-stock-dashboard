@@ -42,6 +42,7 @@ class _Upstream:
 
 def _expire_cooldown(monkeypatch):
     monkeypatch.setattr(ef._etf_official_premium_fail_cooldown, 'seconds', 0.0)
+    monkeypatch.setattr(ef._etf_official_premium_absent_cooldown, 'seconds', 0.0)
 
 
 @pytest.mark.parametrize('bad', [
@@ -214,3 +215,97 @@ def test_weekend_cache_decision_end_to_end_with_real_helper(monkeypatch):
         _expire_cooldown(monkeypatch)
         out = ef.fetch_etf_official_premium('0050.TW')
         assert (out is None and up.calls == n) if cached else (out is not None and up.calls > n)
+
+
+# ── D1／O1 SHOULD：UTC／台北週界（只 patch shared.macro_compute.tw_now）──────────────
+_UTC = _dtm.timezone.utc
+
+
+@pytest.mark.parametrize('now, weekend', [
+    (_dtm.datetime(2026, 12, 11, 16, 0, tzinfo=_UTC), True),     # UTC 週五 16:00＝台北週六 00:00
+    (_dtm.datetime(2026, 12, 11, 16, 30, tzinfo=_UTC), True),    # UTC 週五 16:30＝台北週六 00:30
+    (_dtm.datetime(2026, 12, 11, 15, 59, tzinfo=_UTC), False),   # UTC 週五 15:59＝台北週五 23:59
+    (_dtm.datetime(2026, 12, 13, 16, 30, tzinfo=_UTC), False),   # UTC 週日 16:30＝台北週一 00:30
+    (_dtm.datetime(2026, 12, 13, 15, 59, tzinfo=_UTC), True),    # UTC 週日 15:59＝台北週日 23:59
+])
+def test_tw_today_for_mis_utc_edges(monkeypatch, now, weekend):
+    import shared.macro_compute as mc
+    # tw_now 回台北 aware：把 UTC 時刻換成台北時區（與真實 tw_now 同語意）
+    monkeypatch.setattr(mc, 'tw_now', lambda: now.astimezone(_TPE))
+    assert (ef._tw_today_for_mis().weekday() >= 5) is weekend
+
+
+@pytest.mark.parametrize('now', [_dtm.datetime(2026, 12, 11, 16, 30, tzinfo=_UTC),
+                                 _dtm.datetime(2026, 12, 13, 15, 59, tzinfo=_UTC)])
+def test_weekend_blank_row_cached_via_utc_edge_real_helper(monkeypatch, now):
+    import shared.macro_compute as mc
+    monkeypatch.setattr(mc, 'tw_now', lambda: now.astimezone(_TPE))
+    up = _Upstream([(_BLANK_ROW, 200), (_GOOD, 200)])
+    monkeypatch.setattr(ef, '_fetch_all_etf_json', up)
+    assert ef.fetch_etf_official_premium('0050.TW') is None
+    n = up.calls
+    up.heal()
+    _expire_cooldown(monkeypatch)
+    assert ef.fetch_etf_official_premium('0050.TW') is None and up.calls == n
+
+
+# ── D1 NIT1：週末但「部分欄位／缺鍵」→ 暫時性（只有結構完整而值皆空才是確定性無值）──────
+@pytest.mark.parametrize('bad', [
+    _PARTIAL_ROW,                                                                   # f 有值、其餘空
+    {'a1': [{'msgArray': [{'a': '0050', 'e': '', 'f': '', 'g': ''}]}]},             # 缺 i 鍵
+    {'a1': [{'msgArray': [{'a': '0050'}]}]},                                        # 只有代號
+])
+def test_weekend_partial_or_missing_keys_not_deterministic(monkeypatch, bad):
+    _heal_case(monkeypatch, bad, _SAT, expect_cached=False)
+
+
+# ── D1 NIT2：找不到代號冷卻 900s（TTL_15MIN 量級），其餘暫時性 180s ─────────────────
+def _fake_clock(monkeypatch):
+    import types
+    import shared.fail_cooldown as fc
+    clock = {'t': 1000.0}
+    monkeypatch.setattr(fc, 'time', types.SimpleNamespace(monotonic=lambda: clock['t']))
+    return clock
+
+
+def test_cooldown_lengths_absent_900_vs_transient_180():
+    assert ef._etf_official_premium_absent_cooldown.seconds == float(ef.TTL_15MIN) == 900.0
+    assert ef._etf_official_premium_fail_cooldown.seconds == 180.0
+
+
+def test_absent_ticker_cooldown_is_900s(monkeypatch):
+    clock = _fake_clock(monkeypatch)
+    monkeypatch.setattr(ef, '_tw_today_for_mis', lambda: _MON)
+    up = _Upstream([({'a1': [{'msgArray': []}]}, 200), (_GOOD, 200)])
+    monkeypatch.setattr(ef, '_fetch_all_etf_json', up)
+    assert ef.fetch_etf_official_premium('0050.TW') is None
+    n = up.calls
+    up.heal()
+    clock['t'] += 300                                   # 300s：仍在 900s 內，不重打（180s 冷卻若誤用會重打）
+    assert ef.fetch_etf_official_premium('0050.TW') is None and up.calls == n
+    clock['t'] += 601                                   # 901s：過期 → 重試取值
+    out = ef.fetch_etf_official_premium('0050.TW')
+    assert out is not None and up.calls > n
+
+
+def test_other_transient_cooldown_stays_180s(monkeypatch):
+    clock = _fake_clock(monkeypatch)
+    up = _Upstream([(None, 403), (_GOOD, 200)])
+    monkeypatch.setattr(ef, '_fetch_all_etf_json', up)
+    assert ef.fetch_etf_official_premium('0050.TW') is None
+    n = up.calls
+    up.heal()
+    clock['t'] += 100
+    assert ef.fetch_etf_official_premium('0050.TW') is None and up.calls == n   # 180s 內不重打
+    clock['t'] += 100                                                            # 200s：過期
+    assert ef.fetch_etf_official_premium('0050.TW') is not None and up.calls > n
+
+
+def test_clear_clears_absent_cooldown_too(monkeypatch):
+    monkeypatch.setattr(ef, '_tw_today_for_mis', lambda: _MON)
+    up = _Upstream([({'a1': [{'msgArray': []}]}, 200), (_GOOD, 200)])
+    monkeypatch.setattr(ef, '_fetch_all_etf_json', up)
+    assert ef.fetch_etf_official_premium('0050.TW') is None
+    up.heal()
+    ef.fetch_etf_official_premium.clear()
+    assert ef.fetch_etf_official_premium('0050.TW') is not None
