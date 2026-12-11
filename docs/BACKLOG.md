@@ -639,7 +639,7 @@
 | **TWSE-CATCHUP-WIRING-GUARDS** | OPEN | #1694 接線時的兩項守則（G1 c7613627543）：①休市表須年度快取，判定最多呼叫 11 次，不得放大出站；②長假連續 stale 須有停手規則。owner B1，QA G1／D1，P2；workflow 接線仍屬本人 Gate（STK-TWSE-OPENAPI-AUTO-BUILD 所列）。 |
 | **UI2-1675-NAV-EXPAND** | OPEN | S01 本人 2026-12-11 具名核准（DEC-252）股票跨頁跳轉擴充（#1675）：A1 在原相容批僅用既有導覽鍵，不帶代號／URL／私值，保留原旗標與 Visual／QA／正式啟用 Gate；先核已合 PR，不重開舊施工。已核准待施工。owner A1，QA O1／D1。 |
 | **TREASURY-READONLY-STUDY** | OPEN | S03 本人 2026-12-11 具名核准（DEC-252）：待 home.treasury.gov 原生網路許可且具名權利核後，一次唯讀研究；先前拒絕不重試、不改道，不保存、不接正式來源、不付費。待環境放行（平台原生網路許可由本人處理）。owner D／G1。 |
-| **UI2-BROWSER-MISSING-TESTS** | OPEN | S11 本人 2026-12-11 具名核准（DEC-252）：CI 增加 13 項遺漏測試，僅單行 workflow 修改（`-m ui2_browser tests/test_ui2_*.py`），兩 Streamlit 版本 217 測、原 5/5 與不得 skip 不降，原相容 PR 一次推，無其他 workflow 變更。已核准待施工。owner D1／A1，QA O1／G1。 |
+| **UI2-BROWSER-MISSING-TESTS** | OPEN | S11 本人 2026-12-11 具名核准（DEC-252）：CI 增加 13 項遺漏測試，僅單行 workflow 修改（`-m ui2_browser tests/test_ui2_*.py`），兩 Streamlit 版本 217 測、原 5/5 與不得 skip 不降，原相容 PR 一次推，無其他 workflow 變更。平台拒絕工程修改 workflow，改列待本人親自套用（本人包 c7603745451 第二節第 5 項）；D1／A1 僅備單行內容與測試清單。owner D1／A1，QA O1／G1。 |
 
 ## 7. 其他
 
