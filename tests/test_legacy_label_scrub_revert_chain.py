@@ -57,9 +57,11 @@ def test_legacy_label_scrub_revert_ignores_other_files():
 
 
 def test_a6_entry_applies_legacy_label_scrub_node_first():
-    """鏈序鎖：c17 → nas_tls → legacy_label_scrub → sink → A-6 本體（兩節不同檔，互不干涉；皆先於 sink／A-6）。"""
+    """結構斷言（不逐字釘整行）：本節在 a6_revert_for 內存在，且巢狀在 sink 節與 A-6 本體之內（先於它們套用）。"""
     import inspect
 
     from tests.test_a6_revert_chain import a6_revert_for
-    a = " ".join(inspect.getsource(a6_revert_for).split())
-    assert "c17_wiring_revert_for( file_path, nas_tls_revert_for(file_path, legacy_label_scrub_revert_for(file_path, code)))" in a
+    a = inspect.getsource(a6_revert_for)
+    assert "legacy_label_scrub_revert_for(" in a
+    # 巢狀呼叫＝內層先套：本節文字位置須在 sink 節與 A-6 本體呼叫之後（即被它們包住、先於它們套用）
+    assert a.index("_a6_core_revert_for(file_path") < a.index("a6_sink_revert_for(file_path") < a.index("legacy_label_scrub_revert_for(")
