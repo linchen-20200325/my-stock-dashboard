@@ -54,6 +54,7 @@ VM_REASON_COUNTS_MISSING = "counts_missing"
 VM_REASON_ITEM_INVALID = "item_invalid"
 VM_REASON_SCOPE_UNEXPECTED = "scope_unexpected"
 VM_REASON_AXIS_AGGREGATE_RULE_UNDEFINED = "axis_aggregate_rule_undefined"   # ①③④ 軸級聚合口徑未決
+VM_REASON_FRESHNESS_POLICY_UNBOUND = "freshness_policy_unbound"   # ③ 逐項無「已核新鮮度 policy」綁定 ⇒ 不判符合時效／過期（S3 c7581270667；BL:225）
 
 # ══════════════════════════════════════════════════════════════════════
 # 文案：全部 draft（待 GPT／客戶定稿；UI render 前不得上線）
@@ -80,7 +81,7 @@ REASON_TEXT: dict = {
     "invalid_denominator_object": _d("應取得項目資料格式不符"),
     "invalid_source_id": _d("來源代號格式不符"),
     "duplicate_source_id": _d("來源代號重複"),
-    "denominator_missing": _d("應有項目數尚未確定"),   # ① 情境（expected_count=None）；④ 零分母見 _CONTEXT_REASON_TEXT
+    "denominator_missing": _d("應取得項目數尚未確定，無法計算比例"),   # ① 情境（expected_count=None）；④ 零分母見 _CONTEXT_REASON_TEXT
     "denominator_zero": _d("應取得項目數為0，無法計算比例"),
     "denominator_invalid": _d("應取得項目數格式不符"),
     "acquired_missing": _d("已取得項目數未知"),
@@ -135,6 +136,7 @@ REASON_TEXT: dict = {
     VM_REASON_ITEM_INVALID: _d("明細列格式不符"),
     VM_REASON_SCOPE_UNEXPECTED: _d("檢查範圍缺漏或不符"),
     VM_REASON_AXIS_AGGREGATE_RULE_UNDEFINED: _d("整體判定規則尚未核定，僅顯示各項狀態"),
+    VM_REASON_FRESHNESS_POLICY_UNBOUND: _d("尚無已核准的新鮮度門檻"),     # S3：GPT 直接回答；正式 Copy 待本人 Gate
 }
 
 #: 同碼分情境的已核字樣（片B-2；本人核准 c7543625800）。鍵＝(原因碼, 情境)；canonical 碼不變，僅選字。
@@ -146,7 +148,7 @@ _CONTEXT_REASON_TEXT: dict = {
 #: 軸標題／欄位標籤／scope 說明（draft）。②標題 ⛔ 含「正確」。
 LABEL_TEXT: dict = {
     AXIS_ACQUISITION: _d("取得完整度"),
-    AXIS_CORRECTNESS: _d("結構檢查（權利未核）"),
+    AXIS_CORRECTNESS: _d("結構檢查"),     # S3：GPT 直接回答（c7581270667 17:23Z）；權利另以 rights_unverified 獨立揭露（拒收保留）。正式 Copy 待本人 Gate
     AXIS_FRESHNESS: _d("新鮮度（日頻）"),
     AXIS_ONEBRAIN: _d("OneBrain 分析完整度"),
     "denominator_count": _d("應取得項目數"),
@@ -161,7 +163,7 @@ LABEL_TEXT: dict = {
     "segment_count": _d("總段數"),
     "lag": _d("延遲"),
     "valued": _d("段落是否採用"),
-    SCOPE_STRUCTURAL_ONLY: _d("僅結構檢查"),
+    SCOPE_STRUCTURAL_ONLY: _d("僅核欄位與數值結構，尚未核對內容"),     # S3：GPT 直接回答；正式 Copy 待本人 Gate
     SCOPE_DAILY_TRADING_DAY_ONLY: _d("僅日頻交易日"),
     SCOPE_SEGMENT_VALUED_RATIO_ONLY: _d("僅計段落採用比例（非分析完整度）"),
 }
@@ -437,6 +439,9 @@ def _acquisition(ax: dict | None, prov: dict) -> AxisVM:
     if fail:
         return _fail_closed_axis(AXIS_ACQUISITION, fail)
     counts = tuple(_count_vm(k, c.get(k)) for k in ("denominator_count", "acquired_count", "missing_count"))
+    if _count(c.get("denominator_count")) == 0:   # S3：軸級分母 0（含三項全 0）⇒ 三格一律「無法判定」，⛔ 顯示 0
+        counts = tuple(_count_vm(k, None) for k in ("denominator_count", "acquired_count", "missing_count"))
+        reasons = reasons if "denominator_zero" in reasons else reasons + ("denominator_zero",)
     rows = []
     for it in (_list(ax.get("items")) or []):
         d = _dict(it)
@@ -444,13 +449,23 @@ def _acquisition(ax: dict | None, prov: dict) -> AxisVM:
             rows.append(_bad_row(prov))
             continue
         ij = _judgement(d)
-        icells = tuple(_count_vm(k, d.get(src)) for k, src in
+        # S3（R7:43）：分母不是嚴格正整數（None／0／False／0.0／"0"／負數／其他型別）⇒ 該列三格一律「無法判定」、
+        # 列狀態不得為 OK、附對應分母原因碼；⛔ 顯示「0」。
+        den = d.get("expected_count")
+        zero_den = not (type(den) is int and den > 0)
+        icells = tuple(_count_vm(k, None if zero_den else d.get(src)) for k, src in
                        (("denominator_count", "expected_count"), ("acquired_count", "acquired_count"),
                         ("missing_count", "missing_count")))
         icodes = _codes(d.get("reasons"))
         miss = _count(d.get("missing_count"))
         if ij is _INVALID:
             st, icodes = UNDET, (VM_REASON_JUDGEMENT_INVALID,)
+        elif zero_den:
+            st = UNDET
+            dc = ("denominator_missing" if den is None else "denominator_zero" if type(den) is int and den == 0
+                  else "denominator_invalid")
+            icodes = icodes if any(c in icodes for c in ("denominator_missing", "denominator_zero", "denominator_invalid")) \
+                else icodes + (dc,)
         elif ij is UNDET or miss is None:
             st = UNDET
             icodes = icodes or (VM_REASON_REASONS_MISSING if ij is UNDET else VM_REASON_COUNTS_MISSING,)
@@ -510,13 +525,18 @@ def _freshness(ax: dict | None, prov: dict) -> AxisVM:
     keys = ("fresh_count", "stale_count", "out_of_scope_count", "complete_count", "incomplete_count")
     counts = tuple(_count_vm(k, c.get(k), AXIS_FRESHNESS) for k in keys)
     rows = []
+    all_bound = bool(_list(ax.get("items")))
     for it in (_list(ax.get("items")) or []):
         d = _dict(it)
         if d is None:
+            all_bound = False
             rows.append(_bad_row(prov))
             continue
         ij = _judgement(d)
         fs = _FIELD_STATE_BY_VALUE.get(d.get("field_state")) if isinstance(d.get("field_state"), str) else None
+        # S3（c7581270667）：無「已核 policy 綁定」不輸出符合時效／過期。producer 端目前沒有此欄（GAP，不推算）⇒ 恆未綁定。
+        bound = d.get("policy_bound") is True
+        all_bound = all_bound and bound
         lag, unit = _count(d.get("lag")), _str(d.get("lag_unit"))
         unit_text = _VERIFIED_LAG_UNIT_TEXT.get(unit) if unit else None
         if lag is not None and unit_text:          # 單位已核：才給完整數值＋單位字
@@ -531,12 +551,19 @@ def _freshness(ax: dict | None, prov: dict) -> AxisVM:
             st, icodes = UNDET, icodes or (VM_REASON_REASONS_MISSING,)
         elif fs is None:
             st, icodes = UNDET, icodes + (VM_REASON_ITEM_INVALID,)
+        elif not bound:
+            st, icodes = UNDET, icodes + (VM_REASON_FRESHNESS_POLICY_UNBOUND,)
         else:
             st = fs
         rows.append(_row(d.get("item_id"), st, cells, icodes, prov, item=d, scope=_str(d.get("scope"))))
+    extra = ()
+    if not all_bound:   # 任一項未綁定 ⇒ 依賴 policy 的計數（符合時效／過期／已判／判不出）一律不外露（None≠0），範圍外數與政策無關保留
+        counts = tuple(_count_vm(k, None, AXIS_FRESHNESS) if k != "out_of_scope_count" else cv
+                       for k, cv in zip(keys, counts))
+        extra = (VM_REASON_FRESHNESS_POLICY_UNBOUND,)
     headline = _headline([counts[0], counts[1], counts[2]])
     # ③ 軸級：只取 payload judgement；無則無法判定＋axis_aggregate_rule_undefined（⛔ 由 fresh／stale 計數推導）。
-    state, codes = _axis_level(j, reasons, (VM_REASON_SCOPE_UNEXPECTED,) if not scope_ok else ())
+    state, codes = _axis_level(j, reasons, ((VM_REASON_SCOPE_UNEXPECTED,) if not scope_ok else ()) + extra)
     return _axis_vm(
         AXIS_FRESHNESS, scope=sc if scope_ok else _EXPECTED_SCOPE[AXIS_FRESHNESS],
         summary=_summary(state, headline), reasons=codes, counts=counts, rows=tuple(rows))

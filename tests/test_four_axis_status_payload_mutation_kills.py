@@ -50,7 +50,7 @@ def test_axis23_with_valid_inputs_not_forced_undeterminable():
     d = _plain(h)
     c, f = _ax(d, "correctness"), _ax(d, "freshness")
     assert c["judgement"] is None and c["reasons"] == [] and len(c["items"]) == 1
-    assert c["counts"]["incomplete_count"] == 1          # 權利 fail closed：該筆不齊，但軸本身可讀
+    assert c["counts"]["complete_count"] == 1 and c["counts"]["incomplete_count"] == 0   # S3：權利未核不使結構完整筆數歸 0（權利另以 rights_unverified 揭露）
     assert f["judgement"] is None and f["reasons"] == []
     assert f["items"][0]["field_state"] == "ok" and f["items"][0]["judgement"] is None
     assert f["counts"]["complete_count"] == 1

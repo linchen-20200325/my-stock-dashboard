@@ -63,7 +63,9 @@ def test_no_input_all_undeterminable():
 def test_freshness_fresh_and_stale_rows_flow_through():
     vm = get_four_axis_page_vm(**CASES["freshness_fresh_and_stale"])
     ax = _axis(vm, "freshness")
-    assert {r.state for r in ax.rows} == {FieldState.OK, FieldState.STALE}
+    # S3：producer 無「已核 policy 綁定」⇒ 不輸出符合時效／過期（舊：{OK, STALE}）
+    assert {r.state for r in ax.rows} == {JudgementState.UNDETERMINABLE}
+    assert all("freshness_policy_unbound" in [x.code for x in r.reasons] for r in ax.rows)
 
 
 def test_correctness_never_passes_rights_unverified():

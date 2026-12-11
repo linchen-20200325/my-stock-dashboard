@@ -515,3 +515,125 @@ def test_host_dependent_tz_aliases_are_nv_not_provable():
 def test_real_iana_tz_still_provable():
     assert "source_tz" not in chk(full(source_tz="America/New_York")).nv_fields   # 真 IANA 名仍被認得（原判不變）
     assert chk(full(source_tz="Asia/Taipei")).pit_status == "provable"
+
+
+# ── S11：instant 比較一律用 UTC（GPT c7581270667 00:25Z）──────────────────────────────────────────
+# 同一 ZoneInfo 物件的 aware datetime 以 naive 牆鐘值比較、忽略 fold → DST 重複時段（美東 2026-11-01 01:00–02:00 出現兩次）漏判／誤判。
+def _ny(h, m, fold):
+    return datetime(2026, 11, 1, h, m, tzinfo=NY, fold=fold)
+
+
+def _us_s11(**kw):
+    base = dict(as_of=date(2026, 10, 31), as_of_basis=M.AS_OF_BASIS_ATTRIBUTION, published_on=date(2026, 10, 31),
+                source_tz="America/New_York", acquisition_kind=M.ACQ_ORIGINAL)
+    base.update(kw)
+    return ET(**base)
+
+
+def test_s11_fold_instants_sanity():
+    assert _ny(1, 15, 1).astimezone(timezone.utc) == datetime(2026, 11, 1, 6, 15, tzinfo=timezone.utc)
+    assert _ny(1, 45, 0).astimezone(timezone.utc) == datetime(2026, 11, 1, 5, 45, tzinfo=timezone.utc)
+
+
+def test_s11_gpt_repro_evaluated_before_acquired_same_zoneinfo_fold():
+    r = chk(_us_s11(acquired_at=_ny(1, 15, 1), evaluated_at=_ny(1, 45, 0)))      # ev＝05:45Z ＜ acq＝06:15Z
+    assert M.V_EVALUATED_BEFORE_ACQUIRED in r.violations and r.pit_status == M.PIT_VIOLATION
+
+
+def test_s11_fold_swap_no_false_positive():
+    # 牆鐘 ev(01:15) ＜ acq(01:45) 看似前視，但 ev＝06:15Z ≥ acq＝05:45Z → 無違規（舊碼誤報）
+    r = chk(_us_s11(acquired_at=_ny(1, 45, 0), evaluated_at=_ny(1, 15, 1)))
+    assert M.V_EVALUATED_BEFORE_ACQUIRED not in r.violations and r.ok
+
+
+def test_s11_fold_both_directions_for_all_three_instant_rules():
+    # acquired_before_available：acq＝05:45Z ＜ av＝06:15Z → 違規（舊碼牆鐘 01:45 ≥ 01:15 漏判）
+    r = chk(_us_s11(acquired_at=_ny(1, 45, 0), available_at=_ny(1, 15, 1), evaluated_at=_ny(3, 0, 0)))
+    assert M.V_ACQUIRED_BEFORE_AVAILABLE in r.violations
+    # 反向：acq＝06:15Z ≥ av＝05:45Z → 無違規（舊碼誤報）
+    r = chk(_us_s11(acquired_at=_ny(1, 15, 1), available_at=_ny(1, 45, 0), evaluated_at=_ny(3, 0, 0)))
+    assert M.V_ACQUIRED_BEFORE_AVAILABLE not in r.violations
+    # available_after_evaluated：av＝06:15Z ＞ ev＝05:45Z → 違規（舊碼漏判）
+    r = chk(_us_s11(available_at=_ny(1, 15, 1), evaluated_at=_ny(1, 45, 0), acquired_at=_ny(1, 50, 0)))
+    assert M.V_AVAILABLE_AFTER_EVALUATED in r.violations
+    # 反向：av＝05:45Z ≤ ev＝06:15Z → 無違規（舊碼誤報）
+    r = chk(_us_s11(available_at=_ny(1, 45, 0), evaluated_at=_ny(1, 15, 1), acquired_at=_ny(1, 50, 0)))
+    assert M.V_AVAILABLE_AFTER_EVALUATED not in r.violations
+
+
+def test_s11_provable_branch_av_le_ev_uses_utc():
+    # 同日：av＝05:45Z ≤ ev＝06:15Z → provable（牆鐘 01:45 ≤ 01:15 為假 → 舊碼誤判 NV）
+    r = chk(_us_s11(available_at=_ny(1, 45, 0), acquired_at=_ny(1, 50, 0), evaluated_at=_ny(1, 15, 1),
+                    published_on=date(2026, 11, 1), as_of=date(2026, 10, 31)))
+    assert r.ok and r.pit_status == M.PIT_PROVABLE
+    # 反向：av＝06:15Z ＞ ev＝05:45Z → 違規
+    r = chk(_us_s11(available_at=_ny(1, 15, 1), acquired_at=_ny(1, 50, 0), evaluated_at=_ny(1, 45, 0),
+                    published_on=date(2026, 11, 1), as_of=date(2026, 10, 31)))
+    assert r.pit_status == M.PIT_VIOLATION
+
+
+def test_s11_different_tz_equivalent_instant_is_not_a_violation():
+    inst = datetime(2026, 12, 10, 2, 0, tzinfo=timezone.utc)
+    r = chk(_us_s11(acquired_at=inst.astimezone(TPE), evaluated_at=inst.astimezone(NY), available_at=inst.astimezone(timezone.utc),
+                    published_on=date(2026, 12, 8), as_of=date(2026, 12, 8)))
+    assert r.ok and not {M.V_EVALUATED_BEFORE_ACQUIRED, M.V_ACQUIRED_BEFORE_AVAILABLE, M.V_AVAILABLE_AFTER_EVALUATED} & set(r.violations)
+
+
+def test_s11_ordinary_summer_winter_and_midnight_negative_controls():
+    for acq, ev in ((datetime(2026, 7, 1, 9, 0, tzinfo=NY), datetime(2026, 7, 1, 10, 0, tzinfo=NY)),       # 夏令
+                    (datetime(2026, 12, 1, 9, 0, tzinfo=NY), datetime(2026, 12, 1, 10, 0, tzinfo=NY)),     # 冬令
+                    (datetime(2026, 12, 1, 23, 30, tzinfo=NY), datetime(2026, 12, 2, 0, 30, tzinfo=NY))):  # 跨午夜
+        d = acq.date() - timedelta(days=3)
+        assert chk(_us_s11(acquired_at=acq, evaluated_at=ev, published_on=d, as_of=d)).ok
+        r = chk(_us_s11(acquired_at=ev, evaluated_at=acq, published_on=d, as_of=d))
+        assert M.V_EVALUATED_BEFORE_ACQUIRED in r.violations                                                # 真反序仍判違規
+
+
+def test_s11_source_date_conversion_unchanged_for_fold_times():
+    # 來源日換算維持原來源時區：fold 時刻仍落在 11/1 美東日；acq_day(11/1) ≥ published_on(11/1) → 不誤報 acquired_before_published
+    r = chk(_us_s11(acquired_at=_ny(1, 15, 1), evaluated_at=_ny(3, 0, 0), published_on=date(2026, 11, 1), as_of=date(2026, 10, 31)))
+    assert M.V_ACQUIRED_BEFORE_PUBLISHED not in r.violations and r.ok
+
+
+def test_s11_mutation_removing_utc_conversion_turns_fold_cases_red(tmp_path):
+    """UTC 轉換拿掉（回到直接比 aware datetime）→ fold 案與正確值不同。（只拿掉單側仍是混合 tzinfo 比 instant，不會紅——同 tzinfo 物件才有 naive 比較。）"""
+    olds = [("        return v.astimezone(timezone.utc)\n", "        return v\n")]       # `_utc_or_self` 不再轉 UTC＝回到直接比 aware datetime
+    import importlib.util
+    import sys
+    src = SRC.read_text(encoding="utf-8")
+    for old, new in olds:
+        assert src.count(old) == 1, old
+        src = src.replace(old, new)
+    p = tmp_path / "mut_evstate.py"
+    p.write_text(src, encoding="utf-8")
+    name = "_mut_evstate_all"
+    spec = importlib.util.spec_from_file_location(name, p)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[name] = mod
+    try:
+        spec.loader.exec_module(mod)
+        E = mod.EvidenceTimes
+        base = dict(as_of=date(2026, 10, 31), as_of_basis=M.AS_OF_BASIS_ATTRIBUTION, published_on=date(2026, 11, 1),
+                    source_tz="America/New_York", acquisition_kind=M.ACQ_ORIGINAL)
+        # 三組「正確結果」；拿掉任一轉換 → 至少一組與正確值不同（紅）
+        r1 = mod.check_evidence_times(E(**base, acquired_at=_ny(1, 15, 1), evaluated_at=_ny(1, 45, 0)))
+        r2 = mod.check_evidence_times(E(**base, available_at=_ny(1, 15, 1), acquired_at=_ny(1, 50, 0), evaluated_at=_ny(1, 45, 0)))
+        r3 = mod.check_evidence_times(E(**base, acquired_at=_ny(1, 45, 0), available_at=_ny(1, 15, 1), evaluated_at=_ny(3, 0, 0)))
+        correct = (mod.V_EVALUATED_BEFORE_ACQUIRED in r1.violations, mod.V_AVAILABLE_AFTER_EVALUATED in r2.violations,
+                   mod.V_ACQUIRED_BEFORE_AVAILABLE in r3.violations)
+        assert correct != (True, True, True), correct         # 正常碼＝(True,True,True)；突變後必不同
+    finally:
+        sys.modules.pop(name, None)
+
+
+def test_s11_datetime_boundary_does_not_raise_when_source_tz_unproven():
+    """年 1／9999 邊界：`astimezone(utc)` 會 OverflowError；S11 前 source_tz=None 時只比 instant、不拋（回 NV／照常判）。"""
+    lo = datetime(1, 1, 1, 0, 0, tzinfo=timezone(timedelta(hours=8)))      # 轉 UTC 會下溢
+    hi = datetime(9999, 12, 31, 23, 0, tzinfo=timezone(timedelta(hours=-8)))   # 轉 UTC 會上溢
+    mid = datetime(2026, 1, 1, 0, 0, tzinfo=timezone.utc)
+    for acq, ev in ((lo, mid), (mid, hi), (hi, lo), (lo, lo)):
+        r = chk(ET(as_of=date(2026, 1, 1), as_of_basis=M.AS_OF_BASIS_ATTRIBUTION, published_on=date(2026, 1, 1),
+                   acquired_at=acq, evaluated_at=ev, source_tz=None, acquisition_kind=M.ACQ_ORIGINAL))
+        assert "source_tz" in r.nv_fields and not r.pit_provable        # 不拋；來源時區未證仍 NV
+    r = chk(ET(acquired_at=hi, evaluated_at=lo, source_tz=None, acquisition_kind=M.ACQ_ORIGINAL))
+    assert M.V_EVALUATED_BEFORE_ACQUIRED in r.violations                 # 邊界值仍能比出真反序
