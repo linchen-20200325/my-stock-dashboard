@@ -443,7 +443,8 @@ def calc_premium_discount(info: dict, df: "pd.DataFrame", ticker: str = '', *,
         while _d2.weekday() >= 5:   # 5=Sat, 6=Sun
             _d2 -= _dt_prem.timedelta(days=1)
         return _d2
-    _PREV_BD = _prev_business_day(_tpe_today())
+    _TODAY_TPE = _tpe_today()
+    _PREV_BD = _prev_business_day(_TODAY_TPE)
 
     def _src_kv(_src):
         """T12-a：純新增鍵 source（來源標示）；無值不寫（不猜）。"""
@@ -475,8 +476,9 @@ def calc_premium_discount(info: dict, df: "pd.DataFrame", ticker: str = '', *,
                 _pv = float(_off['premium_pct'])
                 # T12-c：官方值必須帶可解析的資料日；缺/壞日期 → 不得當現值（落到既有 NAV 鏈）。
                 _d0 = _parse_data_date(_off.get('data_date'))
-                if _d0 is None:
-                    print(f'[折溢價-中繼站/無日期] {ticker}: 官方值缺 data_date → 不採用，走 NAV 鏈')
+                if _d0 is None or _d0 > _TODAY_TPE:
+                    # 缺／壞日期，或資料日在台北今日之後（未來日不可能是現值）→ 不採用，走 NAV 鏈
+                    print(f'[折溢價-中繼站/日期不可用] {ticker}: data_date={_off.get("data_date")!r} → 不採用，走 NAV 鏈')
                 elif _d0 < _PREV_BD:  # 與路徑 B G3 同規則：資料日早於前一營業日 → stale
                     print(f'[折溢價-中繼站/stale-G3] {ticker}: data_date={_d0} < prev BD {_PREV_BD}')
                     return {**_stale_payload, 'nav_date': _d0, 'stale_reason': 'data_date_old',
@@ -505,6 +507,8 @@ def calc_premium_discount(info: dict, df: "pd.DataFrame", ticker: str = '', *,
                     _price_val = _last.get('price', None)
                     # T12-b：取該列日期；缺/壞日期 → 無法證明新鮮，不採用（落到路徑 B）。
                     _dA = _parse_data_date(_last.get('date', None))
+                    if _dA is not None and _dA > _TODAY_TPE:
+                        _dA = None   # 未來日不可能是現值 → 同缺日期：不採用，落路徑 B
                     if (_prem_val is not None and not _pd_prem.isna(_prem_val)
                             and _dA is not None and _dA < _PREV_BD):
                         print(f'[折溢價-A/stale-G3] {ticker}: 列日期={_dA} < prev BD {_PREV_BD}')
@@ -545,7 +549,7 @@ def calc_premium_discount(info: dict, df: "pd.DataFrame", ticker: str = '', *,
                             return {**_stale_payload, 'nav_date': _nav_d_only,
                                     'price_date': _price_latest.date()}
                         # G3：雙源同步落後 — NAV 早於前一交易日，配對 OK 但整體資料過時
-                        if _nav_d_only < _PREV_BD:
+                        if _nav_d_only < _PREV_BD or _nav_d_only > _TODAY_TPE:
                             print(f'[折溢價-B/stale-G3] {ticker}: NAV={_nav_d_only} < prev BD {_PREV_BD}')
                             return {**_stale_payload, 'nav_date': _nav_d_only,
                                     'price_date': _price_latest.date()}
@@ -590,6 +594,10 @@ def calc_premium_discount(info: dict, df: "pd.DataFrame", ticker: str = '', *,
                                     'nav_date': _nav_last_d.date(),
                                     'price_date': _price_last_d.date()}
                         _gap = abs((_price_last_d - _nav_last_d).days)
+                        if _nav_last_d.date() > _TODAY_TPE:   # 未來日 NAV 不可能是現值 → stale
+                            print(f'[折溢價-B2/stale-future] {ticker}: NAV日 {_nav_last_d.date()} > 台北今日 {_TODAY_TPE}')
+                            return {**_stale_payload, 'nav_date': _nav_last_d.date(),
+                                    'price_date': _price_last_d.date()}
                         if _gap <= 4:
                             _nav_v = float(_nav_df['nav'].iloc[-1])
                             _pr_v  = float(_price_s['Close'].iloc[-1])

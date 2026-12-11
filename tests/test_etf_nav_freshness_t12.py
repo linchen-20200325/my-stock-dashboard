@@ -165,3 +165,61 @@ def test_source_path_b2_holiday_fallback(monkeypatch):
     df = pd.DataFrame({'Close': [100.2]}, index=pd.to_datetime(['2026-12-11']))
     out = ec.calc_premium_discount({}, df, '0050.TW')
     assert out['premium_pct'] is not None and out['source'] == 'Goodinfo:StockDetail'
+
+
+# ── D1 S-1：路徑 0 缺日期 → 落 NAV 鏈，須取鏈上 A 值（非官方值、非 N/A）────────
+def test_path0_missing_date_falls_to_chain_and_takes_path_a_value(monkeypatch):
+    _today(monkeypatch, D(2026, 12, 14))
+    monkeypatch.setattr(ec, 'fetch_etf_official_premium', _off(premium_pct=0.9))  # 無 data_date
+    h = _hist_a([D(2026, 12, 11)], prem=-0.12)
+    h['source'] = ['TWSE:OpenAPI:ETF:t']
+    monkeypatch.setattr(ec, 'fetch_etf_nav_history', lambda *a, **k: h)
+    out = ec.calc_premium_discount({}, pd.DataFrame(), '0050.TW')
+    assert out['premium_pct'] == pytest.approx(-0.12)       # 鏈上 A 值，不是官方 0.9
+    assert out['source'] == 'TWSE:OpenAPI:ETF:t'
+
+
+# ── D1 S-2：未來日（> 台北今日）一律不採用，路徑 0／A／B／B2 一致 fail-closed ────
+FUT = D(2026, 12, 19)   # T+5（T＝2026-12-14）
+
+
+def test_future_date_path0_not_adopted(monkeypatch):
+    _today(monkeypatch, D(2026, 12, 14))
+    monkeypatch.setattr(ec, 'fetch_etf_official_premium', _off(data_date='2026/12/19'))
+    monkeypatch.setattr(ec, 'fetch_etf_nav_history', lambda *a, **k: pd.DataFrame())
+    out = ec.calc_premium_discount({}, pd.DataFrame(), '0050.TW')
+    assert out.get('premium_pct') is None
+
+
+def test_future_date_path_a_not_adopted(monkeypatch):
+    _today(monkeypatch, D(2026, 12, 14))
+    monkeypatch.setattr(ec, 'fetch_etf_nav_history', lambda *a, **k: _hist_a([FUT]))
+    out = ec.calc_premium_discount({}, pd.DataFrame(), '0050.TW')
+    assert out.get('premium_pct') is None
+
+
+def test_future_date_path_b_stale(monkeypatch):
+    _today(monkeypatch, D(2026, 12, 14))
+    h = pd.DataFrame({'date': [FUT.strftime('%Y-%m-%d')], 'nav': [100.0]})
+    monkeypatch.setattr(ec, 'fetch_etf_nav_history', lambda *a, **k: h)
+    df = pd.DataFrame({'Close': [100.2]}, index=pd.to_datetime([FUT.strftime('%Y-%m-%d')]))
+    out = ec.calc_premium_discount({}, df, '0050.TW')
+    assert out['premium_pct'] is None and out['stale_nav'] is True
+    assert out['nav_date'] == FUT
+
+
+def test_future_date_path_b2_stale(monkeypatch):
+    _today(monkeypatch, D(2026, 12, 14))
+    h = pd.DataFrame({'date': [FUT.strftime('%Y-%m-%d')], 'nav': [100.0]})
+    monkeypatch.setattr(ec, 'fetch_etf_nav_history', lambda *a, **k: h)
+    df = pd.DataFrame({'Close': [100.2]}, index=pd.to_datetime(['2026-12-14']))  # 無同日 → B2
+    out = ec.calc_premium_discount({}, df, '0050.TW')
+    assert out['premium_pct'] is None and out['stale_nav'] is True
+
+
+def test_today_and_prev_bd_still_accepted(monkeypatch):
+    """對照：T、前一營業日仍通過（不誤擋）。"""
+    _today(monkeypatch, D(2026, 12, 14))
+    for d in (D(2026, 12, 14), D(2026, 12, 11)):
+        monkeypatch.setattr(ec, 'fetch_etf_nav_history', lambda *a, _d=d, **k: _hist_a([_d]))
+        assert ec.calc_premium_discount({}, pd.DataFrame(), '0050.TW')['premium_pct'] == pytest.approx(-0.12)
