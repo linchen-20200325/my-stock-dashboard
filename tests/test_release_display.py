@@ -2,6 +2,7 @@
 基準＝#1695 `shared/release_contract.py`（caea85c2）。時間一律注入（09:00／16:59:59／17:00 台北），⛔ 讀時鐘。"""
 from __future__ import annotations
 
+import dataclasses
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -145,3 +146,45 @@ def test_module_is_pure_no_clock_no_io():
     calls = {(getattr(getattr(n.func, "value", None), "id", None), getattr(n.func, "attr", None))
              for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)}
     assert not {c for c in calls if c[1] in {"now", "utcnow", "today", "time"}}
+
+
+# ── P1 c7619161364 S-1（R2）：RELEASE_DUE 一律與「已錯過 N 期」句同列，不可被讀成「下一期已逾期」 ──────────────
+def test_s1_release_due_is_always_listed_with_the_missed_periods_line():
+    """RELEASE_DUE 三個產生分支都只吃 state 不吃 reason ⇒ 顯示層必須永遠附「已錯過預期發布」句（有缺口證據＝N 期＋最早到期；無＝尚未提供）。"""
+    due = ReleaseJudgement(ReleaseState.RELEASE_DUE, (), ReleaseState.RELEASE_DUE, "")
+    now = datetime(2026, 11, 13, 17, 5, tzinfo=ZoneInfo("Asia/Taipei"))
+    gap = ReleaseGap((date(2026, 11, 12),), datetime(2026, 11, 12, 17, 0, tzinfo=ZoneInfo("Asia/Taipei")))
+    dims = freshness_dimensions(date(2026, 11, 11), now=now)
+    with_gap = dataclasses.replace(dims, release_gap=gap)
+    lines = R.release_axis_lines(due, with_gap)
+    assert T.RELEASE_STATE_TEXT["release_due"] in " ".join(lines)
+    assert any(x.startswith("已錯過 1 期預期發布") and "最早到期 2026-11-12 17:00" in x for x in lines), lines
+    no_gap = R.release_axis_lines(due, dataclasses.replace(dims, release_gap=None))
+    assert any(x.startswith(T.LABELS_QUANTITY["missed"]) and x.endswith(T.NOT_PROVEN) for x in no_gap), no_gap
+
+
+@pytest.mark.parametrize("state", list(ReleaseState))
+def test_s1_every_state_carries_the_missed_line_never_dropped(state):
+    j = ReleaseJudgement(state, (), state, "")
+    lines = R.release_axis_lines(j, None)
+    assert any(x.startswith(T.LABELS_QUANTITY["missed"]) for x in lines), (state, lines)
+
+
+def test_s1_wired_rows_never_produce_release_due_or_not_yet_published_without_rule():
+    """M2 負控：目前接線的兩列（twii／位階）沒有登錄發布規則 ⇒ 任何 snapshot 情境都不得出現 release_due／not_yet_published 字樣。"""
+    from src.services.ui2.real_canonical import freshness_item_specs
+    from tests.test_ui2_p1_human_text import _snapshots
+    banned = (T.RELEASE_STATE_TEXT["release_due"], T.RELEASE_STATE_TEXT["not_yet_published"])
+    now = datetime(2026, 11, 13, 17, 5, tzinfo=ZoneInfo("Asia/Taipei"))
+    old = R.RELEASE_AXIS_DRAFT
+    R.RELEASE_AXIS_DRAFT = True
+    try:
+        seen = 0
+        for name, snap in _snapshots().items():
+            for row in freshness_item_specs(snap, now):
+                txt = row.get("reason") or ""
+                seen += 1
+                assert not any(b in txt for b in banned), (name, row.get("label"), txt)
+        assert seen >= 8                                     # 牙：情境與列沒有被清空
+    finally:
+        R.RELEASE_AXIS_DRAFT = old
