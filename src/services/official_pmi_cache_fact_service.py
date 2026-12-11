@@ -39,6 +39,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 
 from shared.freshness_policy import FreshnessStatus, assess_monthly
+from shared.release_contract import ReleaseState
 from src.data.macro.official_pmi_csv import PmiCsvResult, parse_pmi_csv
 from src.data.macro.official_pmi_store import (
     BODY_FILENAME, DATASET_PMI_6100, SCHEMA_PMI_CACHE, read_body, read_meta, validate_source_description,
@@ -266,7 +267,7 @@ def assess_official_pmi_freshness(fact: OfficialPmiFact, *, today: date) -> Offi
 
 
 # ── Q40 D6：資料月／發布可得／取得／產出 run 分列（純函式；不改快取 schema、不取數）──
-TIMELINE_UNDETERMINED = "UNDETERMINED"
+TIMELINE_UNDETERMINED = ReleaseState.UNDETERMINED   # 沿用 #1695 契約記號，不自造字串
 
 
 @dataclass(frozen=True)
@@ -288,15 +289,27 @@ class OfficialPmiTimeline:
     producer_run: str
 
 
+def _verified_fetched_at(raw: object) -> str:
+    """取得時間須為可解析且帶時區的 ISO 字串，否則 UNDETERMINED（不猜時區）。"""
+    if not isinstance(raw, str) or not raw:
+        return TIMELINE_UNDETERMINED
+    try:
+        dt = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+    except ValueError:
+        return TIMELINE_UNDETERMINED
+    return raw if dt.tzinfo is not None else TIMELINE_UNDETERMINED
+
+
 def build_official_pmi_timeline(fact: OfficialPmiFact) -> OfficialPmiTimeline:
     """四軸時間線（純函式）：fact 非 ok 或欠證之軸一律 UNDETERMINED；非 OfficialPmiFact → TypeError。"""
     if not isinstance(fact, OfficialPmiFact):
         raise TypeError("fact must be an OfficialPmiFact")
     ok = fact.ok
-    fa = fact.fetched_at if (ok and isinstance(fact.fetched_at, str) and fact.fetched_at) else TIMELINE_UNDETERMINED
+    fa = _verified_fetched_at(fact.fetched_at) if ok else TIMELINE_UNDETERMINED
     return OfficialPmiTimeline(
         data_month=fact.result.as_of if ok else None,
-        publish_rule=f"{PMI_LAG_KEY}:月後第1營業日（repo 登載，未經官方公告實證）",
+        publish_rule=(f"{PMI_LAG_KEY}:登記延遲 lag_days=1（次月1日起算＋1日曆天，非營業日）；"
+                      "repo 註解稱「月後第1營業日」與計算不同，營業日曆與官方公告日未證"),
         publish_rule_verified=False,
         publish_available=TIMELINE_UNDETERMINED,
         fetched_at=fa,

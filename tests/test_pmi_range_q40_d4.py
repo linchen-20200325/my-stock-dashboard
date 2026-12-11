@@ -80,3 +80,61 @@ def test_timeline_ok_fact_separates_axes():
     t = F.build_official_pmi_timeline(f)
     assert t.data_month == _d(2026, 9, 1) and t.fetched_at == "2026-10-02T01:00:00Z"
     assert t.publish_available == F.TIMELINE_UNDETERMINED and t.producer_run == F.TIMELINE_UNDETERMINED
+
+
+# ── P1 S1/S2/N2/N3 + AI2 S3（當期對稱）──
+from shared.release_contract import ReleaseState
+
+
+def test_timeline_marker_is_release_contract_undetermined():
+    assert F.TIMELINE_UNDETERMINED is ReleaseState.UNDETERMINED
+    t = F.build_official_pmi_timeline(F.OfficialPmiFact(state=F.FACT_MISSING, reason="x"))
+    assert t.publish_available is ReleaseState.UNDETERMINED and t.producer_run is ReleaseState.UNDETERMINED
+
+
+def test_publish_rule_consistent_with_registered_lag():
+    from shared.staleness import MACRO_PUBLICATION_LAG_DAYS
+    t = F.build_official_pmi_timeline(F.OfficialPmiFact(state=F.FACT_MISSING, reason="x"))
+    assert MACRO_PUBLICATION_LAG_DAYS["ism_pmi"] == 1
+    assert "lag_days=1" in t.publish_rule and "日曆天" in t.publish_rule and "未證" in t.publish_rule
+
+
+def _ok_fact(fetched):
+    class _R:
+        as_of = _d(2026, 9, 1)
+        ok = True
+    return F.OfficialPmiFact(state=F.FACT_OK, result=_R(), source="s", dataset="6100", fetched_at=fetched)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("raw", ["not-a-date", "2026-10-02T01:00:00", "", None])
+def test_fetched_at_unparseable_or_naive_is_undetermined(raw):
+    assert F.build_official_pmi_timeline(_ok_fact(raw)).fetched_at is ReleaseState.UNDETERMINED
+
+
+def test_fetched_at_tz_aware_kept():
+    assert F.build_official_pmi_timeline(_ok_fact("2026-10-02T01:00:00+08:00")).fetched_at == "2026-10-02T01:00:00+08:00"
+
+
+@pytest.mark.parametrize("v", [30.0, 70.0])
+def test_prev_boundary_inclusive_kept(v):
+    assert DI.extract_pmi_prev(_hist(v), date(2026, 10, 1))["PMI_Prev_Month"].value == v
+
+
+def _cur(v):
+    return DI.extract_monthly({"ism_pmi": {"value": v, "date": date(2026, 10, 1)}}, None)["ISM_PMI_or_OECD_CLI"]
+
+
+@pytest.mark.parametrize("v", [28.0, 29.99, 70.01, 75.0])
+def test_current_out_of_sanity_is_missing(v):
+    d = _cur(v)
+    assert d.value is None and "超出合理範圍" in d.missing_reason
+
+
+@pytest.mark.parametrize("v", [30.0, 50.0, 70.0])
+def test_current_in_sanity_scored(v):
+    assert _cur(v).value == v
+
+
+def test_prev_out_of_sanity_does_not_touch_current():
+    assert DI.extract_pmi_prev(_hist(25.0), date(2026, 10, 1))["PMI_Prev_Month"].value is None
+    assert _cur(55.0).value == 55.0

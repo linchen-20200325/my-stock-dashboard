@@ -330,6 +330,11 @@ def extract_monthly(macro_info: Any, m1b_m2_info: Any) -> dict[str, DatedValue]:
     pmi_val = finite_or_none(pmi_raw)
     pmi_why = ("台灣 PMI 無數值" if pmi_raw is None
                else f"台灣 PMI 數值非有限值（{pmi_raw!r}），不計分")
+    if pmi_val is not None and classify_pmi(pmi_val) != IN_SANITY:
+        # Q40 D4（AI2 裁：與前月對稱）：[30,70] 外一律判缺；原始觀測保留、SSOT 不變、不補值
+        pmi_why = (f"台灣 PMI 數值 {pmi_val!r} 超出合理範圍 "
+                   f"[{PMI_VALID_MIN:g}, {PMI_VALID_MAX:g}]，不計分")
+        pmi_val = None
     out = {KEY_PMI: _monthly(KEY_PMI, pmi_val, coerce_month_start(pmi_d.get("date")),
                              source=_src(pmi_d, SRC_PMI), why_if_missing=pmi_why)}
 
