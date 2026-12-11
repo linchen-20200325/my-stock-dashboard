@@ -25,7 +25,6 @@ Q9（GPT #1199）：🗂 資料頁另只替換 data_overview 區的「Active She
 """
 from __future__ import annotations
 
-
 from collections.abc import Mapping
 from typing import Any
 

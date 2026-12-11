@@ -849,6 +849,13 @@ def _with_release_lines(spec: dict, lines: "tuple[str, ...]") -> dict:
     return {**spec, "reason": reason or None}
 
 
+def _unreadable(j: "RC.ReleaseJudgement") -> "RC.ReleaseJudgement":
+    """讀取失敗（unavailable：例外／契約錯／未來日／檔壞）＝**是否有值未知**，不是已證缺值 ⇒ 發布時效軸一律「無法判定」
+    （O1 c7614174537 S2／AI2 裁示；⛔ 與 unloaded 的「資料未備」同字）。來源軸（取數失敗等）照舊保留。"""
+    u = RC.ReleaseState.UNDETERMINED
+    return RC.ReleaseJudgement(u, j.source_states, j.source_states[0] if j.source_states else u, "讀取失敗，是否有值未知")
+
+
 def _twii_release_lines(snap: RealFeedSnapshot, state: str, spec: dict, now: "datetime") -> "tuple[str, ...]":
     """台股列：資料日／有無值／取數狀態是**已證事實**；twii 資料源（Yahoo ^TWII parquet）不在 `RELEASE_RULES` ⇒ 不對應 source_key，
     發布時效軸＝無法判定（M2：⛔ 推估下一個發布時點）。距今曆日只做日期算術（已證）；其餘三量＝尚未提供。"""
@@ -857,14 +864,18 @@ def _twii_release_lines(snap: RealFeedSnapshot, state: str, spec: dict, now: "da
     up = (t.upstream_state if t is not None else "") or ("FETCH_FAILED" if (t is not None and t.has_upstream_error) else "")
     j = RC.classify_release_state(now=now, as_of=as_of, has_value=state in (S_IN_RULE, S_STALE), upstream_state=up,
                                   evaluated=state != S_NOT_EVALUATED)
+    if state == S_UNAVAILABLE:
+        j = _unreadable(j)
     return RD.release_axis_lines(j, RC.freshness_dimensions(as_of, now=now))
 
 
 def _regime_release_lines(state: str, now: "datetime") -> "tuple[str, ...]":
-    """位階列：位階契約沒有資料日、無發布規則 ⇒ 發布時效軸無法判定（⛔ 補日期）；`not_evaluated`＝真的尚未評估（來源軸）；
-    四量全部尚未提供（⛔ 補 0）。"""
+    """位階列：位階契約沒有資料日、無發布規則；發布時效軸交契約單一入口判定（⛔ 顯示層另行改判、⛔ 補日期）。
+    `not_evaluated`＝真的尚未評估（來源軸）；`unavailable`＝讀取失敗＝無法判定；四量全部尚未提供（⛔ 補 0）。"""
     j = RC.classify_release_state(now=now, as_of=None, has_value=state in (S_IN_RULE, S_STALE),
                                   evaluated=state != S_NOT_EVALUATED)
+    if state == S_UNAVAILABLE:
+        j = _unreadable(j)
     return RD.release_axis_lines(j, None)
 
 

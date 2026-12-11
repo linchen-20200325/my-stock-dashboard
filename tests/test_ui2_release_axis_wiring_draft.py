@@ -88,6 +88,56 @@ def test_regime_has_no_date_all_quantities_not_provided(on):
     assert not any(ch.isdigit() for ch in r.replace("⬜", ""))                # ⛔ 補日期／補 0
 
 
+# ── O1 c7614174537：S2（讀取失敗＝無法判定，⛔ 與「資料未備」同字）／S1（位階有值無資料日）／NIT ──────────────────
+_FAILED = twii(ok=False, close=(), as_of=None, failed=True, error_type="OSError", is_stale=None)
+_MISSING = twii(ok=False, close=(), as_of=None, is_stale=None)
+
+
+@pytest.mark.parametrize("label,s,idx", [
+    ("twii 讀取失敗（failed）", snap(_FAILED, "", regime("bull"), ""), 0),
+    ("twii 例外（t=None＋錯誤碼）", snap(None, "OSError", regime("bull"), ""), 0),
+    ("twii 契約違反", snap(None, "RealFeedContractError", regime("bull"), ""), 0),
+    ("位階例外", snap(twii(), "", None, "OSError"), 6),
+    ("位階契約違反", snap(twii(), "", None, "RealFeedContractError"), 6),
+])
+def test_s2_unavailable_rows_say_undetermined_never_missing(on, label, s, idx):
+    r = _items(s)[idx]["reason"]
+    assert "發布時效：無法判定" in r, (label, r)
+    assert "資料未備" not in r, (label, r)                   # 讀取失敗≠已證缺值：不得與 unloaded「資料未備」同字
+
+
+def test_s2_missing_row_is_the_only_one_that_says_data_not_ready(on):
+    r = _items(snap(_MISSING, "", regime("bull"), ""))[0]["reason"]
+    assert "發布時效：資料未備" in r                           # 已證無值（讀到了但沒有資料）才是「資料未備」
+    assert "發布時效：無法判定" not in r
+
+
+def test_s2_fetch_failed_source_state_is_kept_when_unreadable(on):
+    s = snap(_FAILED._replace(upstream_state="FETCH_FAILED") if hasattr(_FAILED, "_replace")
+             else dataclasses.replace(_FAILED, upstream_state="FETCH_FAILED"), "", regime("bull"), "")
+    r = _items(s)[0]["reason"]
+    assert "發布狀態：上游最近一次抓取失敗" in r and "發布時效：無法判定" in r
+
+
+def test_s1_regime_loaded_with_value_but_no_as_of_is_undetermined(on):
+    """GPT「資料日期未核則無法判定」：位階已載入有值但契約無資料日 ⇒ 發布時效軸「無法判定」（⛔ 資料未備）。
+    判定在 #1695 契約單一入口（P1 修正；顯示層不另行改判）。"""
+    r = _items(snap(twii(), "", regime("bull"), ""))[6]["reason"]
+    assert "發布時效：無法判定" in r and "資料未備" not in r
+
+
+def test_nit_stale_fixture_is_self_consistent_age_matches_as_of(on):
+    s = snap(twii(is_stale=True, age_days=5, as_of="2026-11-08"), "", regime("bull"), "")
+    r = _items(s)[0]["reason"]
+    assert "資料日距今 5 天" in r                              # 距今（曆日）與既有 age_days=5 一致，不再並排「距今 0 天」與過期
+
+
+def test_nit_has_value_drives_the_release_axis_for_a_dated_row(on):
+    """有值且有資料日（無已證規則）→ 無法判定；若 has_value 被誤設 False 且 as_of 有值 → 會變「資料未備」（本測鎖住此差異）。"""
+    r = _items(snap(twii(), "", regime("bull"), ""))[0]["reason"]
+    assert "發布時效：無法判定" in r and "發布時效：資料未備" not in r
+
+
 def test_holdings_entry_threads_now_through_to_the_data_page(on):
     vm_a = get_holdings_page_vm(P4_DATA, SNAP, None, now=NOW)
     vm_b = get_real_page_vm(P4_DATA, SNAP, now=NOW)
