@@ -1149,7 +1149,7 @@ def _fetch_5_years_cash_flow_body_q31(stock_code: str, token: str = "") -> dict:
         raise
     except Exception as _e:
         # 例外＝確定失敗:回原例外結果但不入快取(§1.A-3)
-        raise _CachedFailure({**_empty, "label": f"例外:{type(_e).__name__}:{scrub_secrets(str(_e))}"})
+        raise _CachedFailure({**_empty, "label": "資料暫時無法取得"})
 
 
 fetch_5_years_cash_flow.clear = _clear_fetch_5_years_cash_flow

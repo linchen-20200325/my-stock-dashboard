@@ -560,3 +560,21 @@ def test_q31_failure_labels_do_not_expose_vendor_or_status():
         r = _run(bad, "LB1")
         assert "FinMind" not in r["label"] and "status" not in r["label"], r
         TW.fetch_5_years_cash_flow.clear()
+
+
+@pytest.mark.parametrize("exc", [
+    RuntimeError("GET https://api.finmindtrade.com/api/v4/data?token=SECRETTOKEN123 failed"),
+    ValueError("api.finmindtrade.com 402 Payment Required"),
+    KeyError("api.finmindtrade.com"),
+    ConnectionError("HTTPSConnectionPool(host='api.finmindtrade.com', port=443)"),
+    TimeoutError("finmindtrade read timed out"),
+    TypeError("FinMind status 402"),
+])
+def test_q31_exception_labels_are_fixed_generic_for_any_exception_type(exc):
+    """q31 路徑任何例外型別（CF／BS 任一拋出）→ label 為固定通用句，不含廠商主機／狀態碼／token／例外型別。"""
+    for cf, bs in ((exc, _bs(_B50)), (_cf([240] * 5, [-70] * 5, [-40] * 5), exc)):
+        TW.fetch_5_years_cash_flow.clear()
+        r = _run(cf, "EX1", bs=bs)
+        lab = r["label"]
+        for w in ("finmind", "FinMind", "api.", "402", "status", "SECRET", "token", "Error", "Exception"):
+            assert w not in lab, (w, lab)

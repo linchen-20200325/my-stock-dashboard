@@ -592,7 +592,7 @@ FH_B5Y_REVERT_PAIRS = {'src/data/stock/tw_stock_data_fetcher.py': (('_cash_flow_
                                               '    except Exception as _e:\n'
                                               '        # 例外＝確定失敗:回原例外結果但不入快取(§1.A-3)\n'
                                               '        raise _CachedFailure({**_empty, "label": '
-                                              'f"例外:{type(_e).__name__}:{scrub_secrets(str(_e))}"})\n'
+                                              '"資料暫時無法取得"})\n'
                                               '\n'
                                               '\n'
                                               'fetch_5_years_cash_flow.clear = '
