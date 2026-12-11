@@ -53,6 +53,7 @@ import math
 import re
 from datetime import date, datetime
 from dataclasses import dataclass
+from collections.abc import Callable
 from typing import Any
 
 from shared.allocation_decision import REGIME_LABEL
@@ -879,6 +880,15 @@ def _regime_release_lines(state: str, now: "datetime") -> "tuple[str, ...]":
     return RD.release_axis_lines(j, None)
 
 
+def _safe_release_lines(compute: "Callable[[], tuple[str, ...]]") -> "tuple[str, ...]":
+    """發布時效計算的降級邊界（G1 c7614909551）：契約拋任何例外（型別錯／曆缺等）⇒ 該列降級為「發布狀態：無法判定」＋四量「尚未提供」，
+    **不得整頁中斷**，也不影響其他列／頁。⛔ 不 log 例外原文與物件（只吞掉；不轉述 `release_contract` 的訊息／conflicts）。"""
+    try:
+        return compute()
+    except Exception:   # noqa: BLE001 — 降級邊界；固定降級句，⛔ 例外原文
+        return RD.release_axis_lines(None, None)
+
+
 def _iso_date_or_none(v: object) -> "date | None":
     """spec 的資料日（ISO 字串）→ `date`；非有效 ISO 日期一律 None（⛔ 猜測）。"""
     return date.fromisoformat(v) if _is_valid_iso_date(v) else None
@@ -892,8 +902,8 @@ def freshness_item_specs(snap: RealFeedSnapshot, now: "datetime | None" = None) 
                            stale_unknown=snap.twii is not None and snap.twii.is_stale is None)
     regime = _regime_item_spec(states["regime"], regime_spec(snap, "regime", "市場位階"))
     if RD.RELEASE_AXIS_DRAFT and now is not None:      # 發布時效顯示（草稿；旗標預設關＝本分支不進＝逐位元不變）。⛔ 讀時鐘：now 由殼注入
-        twii = _with_release_lines(twii, _twii_release_lines(snap, states["twii"], twii, now))
-        regime = _with_release_lines(regime, _regime_release_lines(states["regime"], now))
+        twii = _with_release_lines(twii, _safe_release_lines(lambda: _twii_release_lines(snap, states["twii"], twii, now)))
+        regime = _with_release_lines(regime, _safe_release_lines(lambda: _regime_release_lines(states["regime"], now)))
     return item_detail_specs({"twii": twii, "regime": regime})
 
 

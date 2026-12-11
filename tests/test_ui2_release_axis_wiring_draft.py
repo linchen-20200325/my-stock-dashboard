@@ -138,6 +138,35 @@ def test_nit_has_value_drives_the_release_axis_for_a_dated_row(on):
     assert "發布時效：無法判定" in r and "發布時效：資料未備" not in r
 
 
+# ── G1 c7614909551：release 計算例外 → 該列降級，不整頁中斷（負控）────────────────────────────────
+def test_g1_release_exception_degrades_the_row_not_the_page(on, monkeypatch, capsys):
+    from src.services.ui2 import real_canonical as RCN
+
+    def boom(**kw):
+        raise TypeError("SECRET-conflict-object-detail")
+
+    monkeypatch.setattr(RCN.RC, "classify_release_state", boom)
+    items = _items()
+    for i in (0, 6):                                         # 兩個已接入列：降級句
+        r = items[i]["reason"]
+        assert "發布狀態：無法判定" in r and "資料日距今：尚未提供" in r and "快取保存期限：尚未提供" in r
+    base = freshness_item_specs(SNAP)
+    for i in (1, 2, 3, 4, 5, 7):
+        assert items[i] == base[i]                           # 其餘六項不受影響
+    vm = get_real_page_vm(P4_DATA, SNAP, now=NOW)            # 整頁 VM 仍可建（不中斷）
+    assert vm.page_id == P4_DATA
+    out = capsys.readouterr()
+    assert "SECRET-conflict-object-detail" not in out.out + out.err + repr(vm)    # ⛔ 不轉述例外原文
+
+
+def test_g1_other_pages_unaffected_by_release_exception(on, monkeypatch):
+    from shared.ui2_contract.pages import PAGE_IDS
+    from src.services.ui2 import real_canonical as RCN
+    monkeypatch.setattr(RCN.RC, "classify_release_state", lambda **kw: (_ for _ in ()).throw(RuntimeError("x")))
+    for pid in PAGE_IDS:
+        get_real_page_vm(pid, SNAP, now=NOW)                 # 五頁皆不得拋
+
+
 def test_holdings_entry_threads_now_through_to_the_data_page(on):
     vm_a = get_holdings_page_vm(P4_DATA, SNAP, None, now=NOW)
     vm_b = get_real_page_vm(P4_DATA, SNAP, now=NOW)

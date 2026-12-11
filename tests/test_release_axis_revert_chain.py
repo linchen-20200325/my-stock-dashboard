@@ -17,6 +17,8 @@ REPO = Path(__file__).resolve().parents[1]
 FILE = 'src/services/ui2/real_canonical.py'
 RELEASE_AXIS_BASE_SHA = '8d0d6a89c352f420d09e7f56a4e7d31dd6d2ce58865cc2e789f92c656dc6c48b'
 RELEASE_AXIS_REVERT_PAIRS = (('import re\nfrom datetime import date, datetime\nfrom dataclasses import dataclass\n', 'import re\nfrom dataclasses import dataclass\n'),
+ ('from dataclasses import dataclass\nfrom collections.abc import Callable\nfrom typing import Any\n',
+  'from dataclasses import dataclass\nfrom typing import Any\n'),
  ('from shared.ui2_contract.models import PageVM\n'
   'from shared import release_contract as RC\n'
   'from shared.upstream_state import UPSTREAM_TEXT_FETCH_FAILED, upstream_state_text as _upstream_state_text\n',
@@ -61,6 +63,15 @@ RELEASE_AXIS_REVERT_PAIRS = (('import re\nfrom datetime import date, datetime\nf
   '    return RD.release_axis_lines(j, None)\n'
   '\n'
   '\n'
+  'def _safe_release_lines(compute: "Callable[[], tuple[str, ...]]") -> "tuple[str, ...]":\n'
+  '    """發布時效計算的降級邊界（G1 c7614909551）：契約拋任何例外（型別錯／曆缺等）⇒ 該列降級為「發布狀態：無法判定」＋四量「尚未提供」，\n'
+  '    **不得整頁中斷**，也不影響其他列／頁。⛔ 不 log 例外原文與物件（只吞掉；不轉述 `release_contract` 的訊息／conflicts）。"""\n'
+  '    try:\n'
+  '        return compute()\n'
+  '    except Exception:   # noqa: BLE001 — 降級邊界；固定降級句，⛔ 例外原文\n'
+  '        return RD.release_axis_lines(None, None)\n'
+  '\n'
+  '\n'
   'def _iso_date_or_none(v: object) -> "date | None":\n'
   '    """spec 的資料日（ISO 字串）→ `date`；非有效 ISO 日期一律 None（⛔ 猜測）。"""\n'
   '    return date.fromisoformat(v) if _is_valid_iso_date(v) else None\n'
@@ -76,8 +87,8 @@ RELEASE_AXIS_REVERT_PAIRS = (('import re\nfrom datetime import date, datetime\nf
   '                           stale_unknown=snap.twii is not None and snap.twii.is_stale is None)\n'
   '    regime = _regime_item_spec(states["regime"], regime_spec(snap, "regime", "市場位階"))\n'
   '    if RD.RELEASE_AXIS_DRAFT and now is not None:      # 發布時效顯示（草稿；旗標預設關＝本分支不進＝逐位元不變）。⛔ 讀時鐘：now 由殼注入\n'
-  '        twii = _with_release_lines(twii, _twii_release_lines(snap, states["twii"], twii, now))\n'
-  '        regime = _with_release_lines(regime, _regime_release_lines(states["regime"], now))\n'
+  '        twii = _with_release_lines(twii, _safe_release_lines(lambda: _twii_release_lines(snap, states["twii"], twii, now)))\n'
+  '        regime = _with_release_lines(regime, _safe_release_lines(lambda: _regime_release_lines(states["regime"], now)))\n'
   '    return item_detail_specs({"twii": twii, "regime": regime})\n'
   '\n',
   '    states = freshness_states(snap)\n'
