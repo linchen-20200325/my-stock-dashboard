@@ -51,12 +51,14 @@ from __future__ import annotations
 import calendar
 import math
 import re
+from datetime import date, datetime
 from dataclasses import dataclass
 from typing import Any
 
 from shared.allocation_decision import REGIME_LABEL
 from shared import regime_arbiter as RA
 from shared.ui2_contract.models import PageVM
+from shared import release_contract as RC
 from shared.upstream_state import UPSTREAM_TEXT_FETCH_FAILED, upstream_state_text as _upstream_state_text
 from shared import twii_ohlc_contract as OC
 from shared.ui2_contract.pages import (
@@ -72,6 +74,7 @@ from src.services.ui2.data_page import (
     S_IN_RULE, S_MISSING, S_NOT_EVALUATED, S_STALE, S_UNAVAILABLE, S_UNDETERMINABLE, counts_from_states,
     data_page_canonical, freshness_rows, item_detail_specs,
 )
+from src.services.ui2 import release_display as RD
 from src.services.ui2.market_vm import build_market_page_vm
 from src.services.ui2.skeleton_vm import build_skeleton_page_vm
 
@@ -840,20 +843,52 @@ def _regime_item_spec(state: str, spec: dict) -> dict:
     raise ValueError(f"🗂 各項明細：位階不可能出現狀態 {state!r}（位階無資料日，⛔ 補造）")
 
 
-def freshness_item_specs(snap: RealFeedSnapshot) -> list[dict]:
+def _with_release_lines(spec: dict, lines: "tuple[str, ...]") -> dict:
+    """明細列附加發布時效句（接在既有 reason 之後；⛔ 改 state／value／計數）。"""
+    reason = "；".join(x for x in (spec.get("reason"), *lines) if x)
+    return {**spec, "reason": reason or None}
+
+
+def _twii_release_lines(snap: RealFeedSnapshot, state: str, spec: dict, now: "datetime") -> "tuple[str, ...]":
+    """台股列：資料日／有無值／取數狀態是**已證事實**；twii 資料源（Yahoo ^TWII parquet）不在 `RELEASE_RULES` ⇒ 不對應 source_key，
+    發布時效軸＝無法判定（M2：⛔ 推估下一個發布時點）。距今曆日只做日期算術（已證）；其餘三量＝尚未提供。"""
+    as_of = _iso_date_or_none(spec.get("as_of"))
+    t = snap.twii
+    up = (t.upstream_state if t is not None else "") or ("FETCH_FAILED" if (t is not None and t.has_upstream_error) else "")
+    j = RC.classify_release_state(now=now, as_of=as_of, has_value=state in (S_IN_RULE, S_STALE), upstream_state=up,
+                                  evaluated=state != S_NOT_EVALUATED)
+    return RD.release_axis_lines(j, RC.freshness_dimensions(as_of, now=now))
+
+
+def _regime_release_lines(state: str, now: "datetime") -> "tuple[str, ...]":
+    """位階列：位階契約沒有資料日、無發布規則 ⇒ 發布時效軸無法判定（⛔ 補日期）；`not_evaluated`＝真的尚未評估（來源軸）；
+    四量全部尚未提供（⛔ 補 0）。"""
+    j = RC.classify_release_state(now=now, as_of=None, has_value=state in (S_IN_RULE, S_STALE),
+                                  evaluated=state != S_NOT_EVALUATED)
+    return RD.release_axis_lines(j, None)
+
+
+def _iso_date_or_none(v: object) -> "date | None":
+    """spec 的資料日（ISO 字串）→ `date`；非有效 ISO 日期一律 None（⛔ 猜測）。"""
+    return date.fromisoformat(v) if _is_valid_iso_date(v) else None
+
+
+def freshness_item_specs(snap: RealFeedSnapshot, now: "datetime | None" = None) -> list[dict]:
     """🗂「各項明細」八列（固定順序）：已接入兩項由**同一份 snapshot** 的 `freshness_states`／`twii_card_spec`／`regime_spec` 轉述，
     其餘六項 `⬜ 尚未提供`（⛔ 失敗）。"""
     states = freshness_states(snap)
-    return item_detail_specs({
-        "twii": _twii_item_spec(states["twii"], twii_card_spec(snap),
-                                stale_unknown=snap.twii is not None and snap.twii.is_stale is None),
-        "regime": _regime_item_spec(states["regime"], regime_spec(snap, "regime", "市場位階")),
-    })
+    twii = _twii_item_spec(states["twii"], twii_card_spec(snap),
+                           stale_unknown=snap.twii is not None and snap.twii.is_stale is None)
+    regime = _regime_item_spec(states["regime"], regime_spec(snap, "regime", "市場位階"))
+    if RD.RELEASE_AXIS_DRAFT and now is not None:      # 發布時效顯示（草稿；旗標預設關＝本分支不進＝逐位元不變）。⛔ 讀時鐘：now 由殼注入
+        twii = _with_release_lines(twii, _twii_release_lines(snap, states["twii"], twii, now))
+        regime = _with_release_lines(regime, _regime_release_lines(states["regime"], now))
+    return item_detail_specs({"twii": twii, "regime": regime})
 
 
-def _data(snap: RealFeedSnapshot) -> dict:
+def _data(snap: RealFeedSnapshot, now: "datetime | None" = None) -> dict:
     """🗂 資料頁：既有空殼＋DEC-177「資料新鮮度總覽」計數＋W3-P1 預設收合「各項明細」（皆由同一份 snapshot 導出）。"""
-    return data_page_canonical(counts_from_states(freshness_states(snap)), items=freshness_item_specs(snap))
+    return data_page_canonical(counts_from_states(freshness_states(snap)), items=freshness_item_specs(snap, now))
 
 
 # ── 📊 頁尾「接入狀態」（B 線方案 A；客戶授權 #1199 comment 7167315139，依 7160953590／7162031909／7164432247）──
@@ -890,14 +925,14 @@ def _wired_status_section(snap: RealFeedSnapshot) -> dict | None:
     ]}
 
 
-def real_canonical(page_id: str, snap: RealFeedSnapshot) -> dict:
+def real_canonical(page_id: str, snap: RealFeedSnapshot, *, now: "datetime | None" = None) -> dict:
     """`page_id`×snapshot → canonical dict（`scenario='real'`）。每次回新 dict。"""
     if page_id not in PAGE_IDS:
         raise ValueError(f"unknown page {page_id!r}")
     if not isinstance(snap, RealFeedSnapshot):
         raise TypeError(f"需要 RealFeedSnapshot，收到 {type(snap)!r}")
     c = {P4_MARKET: lambda: _market(snap), P4_TARGET: lambda: _target(snap),
-         P4_HOLD: _hold, P4_ME: _me, P4_DATA: lambda: _data(snap)}[page_id]()
+         P4_HOLD: _hold, P4_ME: _me, P4_DATA: lambda: _data(snap, now)}[page_id]()
     if page_id == P4_MARKET:
         wired = _wired_status_section(snap)
         if wired is not None:                   # 新 list 附加於尾端（⛔ 就地改 `_market` 回傳的 sections）
@@ -907,9 +942,9 @@ def real_canonical(page_id: str, snap: RealFeedSnapshot) -> dict:
 
 
 def get_real_page_vm(page_id: str, snap: RealFeedSnapshot, *, top_n: int | None = None,
-                     mode: str | None = None) -> PageVM:
+                     mode: str | None = None, now: "datetime | None" = None) -> PageVM:
     """Real-data Preview 的 PageVM：沿用既有 VM builder（VM／UI 不因 fake→real 重寫）。"""
-    canonical = real_canonical(page_id, snap)
+    canonical = real_canonical(page_id, snap, now=now)
     if page_id == P4_MARKET:
         return build_market_page_vm(canonical, top_n=top_n, mode=mode)
     return build_skeleton_page_vm(canonical, top_n=top_n, mode=mode)

@@ -1,0 +1,130 @@
+"""資料發布時效顯示層 → 🗂「各項明細」接線（草稿；`RELEASE_AXIS_DRAFT` 預設關）。
+鎖定：旗標關／now=None 逐位元不變；旗標開時只有已接入兩列附加發布時效句，其餘六項與首屏計數不動；
+twii 不對應 source_key（無證據→無法判定）；09:00／16:59:59／17:00 注入；時鐘只在殼一處讀取。"""
+from __future__ import annotations
+
+import ast
+import dataclasses
+from datetime import datetime
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+import pytest
+
+from shared.ui2_contract.pages import P4_DATA
+from src.services.ui2 import release_display as RD
+from src.services.ui2.holdings_vm import get_holdings_page_vm
+from src.services.ui2.real_canonical import RealFeedSnapshot, freshness_item_specs, get_real_page_vm
+from tests.test_ui2_data_freshness_overview import regime, snap, twii
+
+TP = ZoneInfo("Asia/Taipei")
+ROOT = Path(__file__).resolve().parent.parent
+NOW = datetime(2026, 11, 13, 17, 0, 0, tzinfo=TP)
+SNAP = snap(twii(), "", regime("bull"), "")
+
+
+@pytest.fixture
+def on(monkeypatch):
+    monkeypatch.setattr(RD, "RELEASE_AXIS_DRAFT", True)
+
+
+def _items(s=SNAP, now=NOW):
+    return freshness_item_specs(s, now)
+
+
+def test_default_off_and_now_none_are_byte_identical(monkeypatch):
+    assert RD.RELEASE_AXIS_DRAFT is False
+    base = repr(get_real_page_vm(P4_DATA, SNAP))
+    assert repr(get_real_page_vm(P4_DATA, SNAP, now=NOW)) == base          # 旗標關：給 now 也不影響
+    assert freshness_item_specs(SNAP, NOW) == freshness_item_specs(SNAP)
+    monkeypatch.setattr(RD, "RELEASE_AXIS_DRAFT", True)
+    assert repr(get_real_page_vm(P4_DATA, SNAP, now=None)) == base         # 旗標開但沒有 now：不顯示、不推估
+    assert repr(get_real_page_vm(P4_DATA, SNAP)) == base
+
+
+def test_flag_on_only_wired_rows_get_release_lines_unwired_and_counts_unchanged(on):
+    off = [dict(x) for x in freshness_item_specs(SNAP)]
+    got = _items()
+    assert len(got) == 8
+    for i in (1, 2, 3, 4, 5, 7):
+        assert got[i] == off[i]                                            # 其餘六項仍「尚未提供」
+    for i in (0, 6):
+        assert {k: v for k, v in got[i].items() if k != "reason"} == {k: v for k, v in off[i].items() if k != "reason"}
+        assert (got[i]["reason"] or "").startswith(off[i]["reason"] or "")
+    a = get_real_page_vm(P4_DATA, SNAP).context.first_screen.context_rows
+    # 首屏四列計數不因發布軸而變
+    import tests.test_ui2_data_freshness_overview as OV
+    assert OV.rows(SNAP) == list(a)
+
+
+@pytest.mark.parametrize("hms", [(9, 0, 0), (16, 59, 59), (17, 0, 0)])
+def test_twii_has_no_release_rule_so_release_axis_is_undetermined_at_every_boundary(on, hms):
+    now = datetime(2026, 11, 13, *hms, tzinfo=TP)
+    r = _items(now=now)[0]["reason"]
+    assert "發布時效：無法判定" in r                                         # 無已證規則→不推估下一個發布時點（M2）
+    assert "下一期尚未發布" not in r and "已到預期發布時間" not in r
+    assert "資料日距今 0 天" in r                                            # 距今曆日＝已證日期算術；as_of=2026-11-13、同日
+    for q in ("發布至取得延遲：尚未提供", "已錯過預期發布：尚未提供", "快取保存期限：尚未提供"):
+        assert q in r
+
+
+def test_twii_fetch_failed_is_an_independent_source_state(on):
+    s = snap(twii(upstream_state="FETCH_FAILED", has_upstream_error=True), "", regime("bull"), "")
+    r = _items(s)[0]["reason"]
+    assert "發布狀態：上游最近一次抓取失敗" in r and "發布時效：無法判定" in r
+    assert "過期" not in r.replace("上游最近一次抓取失敗", "")                  # 取數失敗不蘊含資料新舊
+
+
+def test_twii_no_value_is_missing_and_never_fabricates_a_date(on):
+    s = snap(None, "OSError", regime("bull"), "")
+    row = _items(s)[0]
+    assert row["as_of"] is None and "資料日距今：尚未提供" in (row["reason"] or "")
+
+
+def test_regime_has_no_date_all_quantities_not_provided(on):
+    r = _items(snap(twii(), "", regime("unloaded"), ""))[6]["reason"]
+    assert "發布狀態：尚未評估" in r                                          # 只用在真的尚未載入
+    assert "資料日距今：尚未提供" in r and "快取保存期限：尚未提供" in r
+    assert not any(ch.isdigit() for ch in r.replace("⬜", ""))                # ⛔ 補日期／補 0
+
+
+def test_holdings_entry_threads_now_through_to_the_data_page(on):
+    vm_a = get_holdings_page_vm(P4_DATA, SNAP, None, now=NOW)
+    vm_b = get_real_page_vm(P4_DATA, SNAP, now=NOW)
+    assert repr(vm_a) == repr(vm_b)
+    assert "發布時效" in repr(vm_a)
+
+
+# ── 時鐘只在殼一處讀取（G2／G2F 不放寬）────────────────────────────────
+_CLOCK = {"now", "utcnow", "today", "time", "monotonic", "perf_counter", "time_ns"}
+_ROOTS = ("src/ui2", "src/services/ui2", "shared/ui2_contract")
+
+
+def _clock_sites() -> list[str]:
+    out = []
+    for root in _ROOTS:
+        for p in sorted((ROOT / root).rglob("*.py")):
+            tree = ast.parse(p.read_text(encoding="utf-8"))
+            for n in ast.walk(tree):
+                if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr in _CLOCK:
+                    out.append(f"{p.relative_to(ROOT).as_posix()}:{n.func.attr}")
+    return out
+
+
+def test_only_the_shell_reads_the_clock_exactly_once():
+    assert _clock_sites() == ["src/ui2/shell/app.py:now"]
+
+
+def test_shell_does_not_touch_the_clock_when_flag_is_off(monkeypatch):
+    from src.ui2.shell import app
+
+    class Boom:
+        @staticmethod
+        def now(*a, **k):
+            raise AssertionError("旗標關時殼不得讀時鐘")
+
+    monkeypatch.setattr(app, "datetime", Boom)
+    assert RD.RELEASE_AXIS_DRAFT is False and app._release_now() is None
+    monkeypatch.setattr(RD, "RELEASE_AXIS_DRAFT", True)
+    monkeypatch.setattr(app, "datetime", dataclasses.make_dataclass("D", [], namespace={"now": staticmethod(lambda tz=None: NOW)}))
+    assert app._release_now() == NOW
