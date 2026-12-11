@@ -304,7 +304,7 @@ class TestQz15Mutation:
 # 2. Q-z16：市場評估外資訊號
 # ══════════════════════════════════════════════════════════════════════════
 def _tw_raw():
-    idx = pd.date_range(end=pd.Timestamp.now().normalize(), periods=260, freq='D')
+    idx = pd.date_range(end=(pd.Timestamp.now(tz="UTC").tz_localize(None).normalize() - pd.Timedelta(days=1)), periods=260, freq="D")  # 相對終點：UTC 昨日（避開台北當日盤中棒丟棄 drop_in_progress_tw_bar；資料齡≤7 天不觸 market_strategy _days_old 守衛）
     return {'台股加權指數': pd.DataFrame({'Close': [17000.0 + 3 * i for i in range(260)],
                                        'Volume': [1000.0 + i for i in range(260)]}, index=idx)}
 
