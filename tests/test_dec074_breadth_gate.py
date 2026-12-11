@@ -548,7 +548,7 @@ class TestPageTodayBreadthExit:
 # 11. DH-TWII-MA200：<200 根 ⇒ ma200 None、status／confidence 不給假值
 # ══════════════════════════════════════════════════════════════════
 def _df_index(n):
-    idx = pd.bdate_range(end=pd.Timestamp.now().normalize(), periods=n)
+    idx = pd.bdate_range(end=(pd.Timestamp.now(tz="UTC").tz_localize(None).normalize() - pd.Timedelta(days=1)), periods=n)  # 相對終點：UTC 昨日（避開台北當日盤中棒丟棄 drop_in_progress_tw_bar；資料齡≤7 天不觸 market_strategy _days_old 守衛）
     close = pd.Series([15000.0 + i * 5 for i in range(n)], index=idx)
     return pd.DataFrame({"Close": close, "Volume": 1_000_000.0})
 
