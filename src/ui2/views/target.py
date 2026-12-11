@@ -30,7 +30,7 @@ from shared.ui2_contract.pages import MODE_CURATED, MODE_LOOKUP
 from shared.ui2_contract.quote_view import QuoteView, QuoteViewState, build_quote_view
 from shared.ui2_contract.return_keep import valid_lookup_text, valid_mode
 from shared.ui2_contract.target_selection import parse_ticker_input
-from shared.ui2_contract.text import LOOKUP_INPUT_LABEL, LOOKUP_SUBMIT_LABEL
+from shared.ui2_contract.text import LK_RESEARCH_POINTER, LOOKUP_INPUT_LABEL, LOOKUP_SUBMIT_LABEL
 from shared.ui2_contract.tones import ChipTone
 from src.services.ui2.real_canonical import exception_code
 from src.ui2.components.html import (
@@ -39,6 +39,9 @@ from src.ui2.components.html import (
 )
 from src.ui2.views._page import BOTTOM_SLOT_SECTION_ID, _md, render_cards, render_page_bottom_slot, render_sections, render_title
 
+#: 查一檔「研究解釋」指標句開關（**預設關**＝輸出與 main 逐位元相同）。開啟後，🔎 查一檔模式有結果（本機結果／已查詢）時，在結果與頁底 OneBrain 槽之間
+#: 多畫一行指標句（`text.LK_RESEARCH_POINTER`，GPT 定稿）。⛔ 不新增 🤖 區塊／AI caller／跳轉；lk_f3 仍是 not_provided、不入 SHOWN_FOLDS（T26／M31）。
+LK_RESEARCH_POINTER_DRAFT: bool = False
 KEY_TARGET_MODE = "ui2_target_mode"       # 純 UI 狀態（目前展開的模式）
 KEY_TARGET_MODE_BOX = "ui2_target_mode_box"   # container key（CSS／量測錨點；非 session_state）
 # ── 股票代號輸入（B-UI2-LOOKUP-P1-INPUT-1；功能開關預設關，開關由 app_ui2.py 讀取後以參數注入，本檔不讀 secrets／環境）──
@@ -448,4 +451,6 @@ def _render(vm: PageVM, *, lookup_input: bool, local_lookup=None) -> None:
         _md(lookup_result_html(t.lookup))
         if t.lookup.queried:
             render_sections(vm, mode=MODE_LOOKUP, extra=t.lookup.sections, skip={BOTTOM_SLOT_SECTION_ID})
+    if LK_RESEARCH_POINTER_DRAFT and mode == MODE_LOOKUP and (local.html is not None or (not local.replaces_lookup and t.lookup.queried)):
+        _md(f'<div class="ui2-ll__note" data-ll-pointer="research">{escape(LK_RESEARCH_POINTER)}</div>')   # 指標句：只指向頁底單一 OneBrain 槽
     render_page_bottom_slot(vm)      # R6-UI-S3：頁底單一 OneBrain 槽（兩模式共用；內容原樣）

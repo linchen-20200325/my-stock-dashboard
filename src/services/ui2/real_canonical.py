@@ -622,7 +622,7 @@ def _market(snap: RealFeedSnapshot) -> dict:
             twii_card_spec(snap),
             _not_provided("vix", "VIX", _R_SESSION),
             _not_provided("us10y", "US 10Y", _R_SESSION),
-            _not_provided("spread", "利差", "「利差」尚無正式定義（10Y-2Y／10Y-3M／M1B-M2 擇一，待定義）"),
+            _not_provided("spread", "利差（美債 10Y−2Y）", "資料來源、日期與使用授權尚未確認，暫不提供"),    # GPT 定稿 M08（c7581270667）：現行可見字更正，無旗標
             _not_provided("dxy", "DXY", _R_SESSION),
             _not_provided("pmi", "PMI／景氣", "台灣 PMI 與景氣燈號意義不同，用哪一個尚待定義"),
         ],

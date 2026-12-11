@@ -130,6 +130,9 @@ HOLD_CAP_REASON = "市場端建議區間尚未開放；這不是投資上限"
 HOLD_TABLE_TITLE = "持股清單"
 #: ⛔ 草稿字樣（Copy Gate 待核；僅 `HOLD_ME_SKELETON_DRAFT` 開啟時使用）：R7 §2 要求但現況缺的空槽標題。原因句沿用既有字樣（`HOLD_PRIMARY_REASON`／下列 `ME_SKELETON_REASON`＝real_canonical `_R_ME` 同字）。
 HOLD_HEALTH_SLOT_TITLE_DRAFT = "持股健檢"
+#: GPT 定稿（#1199 c7581270667，本人授權 GPT 核准一般文案）：🎯 查一檔結果下方的**指標句**（只指向頁底唯一 OneBrain 槽；⛔ 第二個 🤖／研究解釋占位、
+#: ⛔ 第二個 AI caller）。僅 `views/target.py::LK_RESEARCH_POINTER_DRAFT` 開啟時使用（預設關＝與 main 逐位元相同）。
+LK_RESEARCH_POINTER = "完整研究解釋請見頁底 🤖 OneBrain Outlook"
 ME_SKELETON_REASON = "需登入 Google 才能顯示，目前尚未開放"
 #: 📊 市場 AC §3.1「國際 small multiples→VIX＋既有門檻帶→Macro mini→圖 C Research 空槽」缺口空槽（草稿；`MARKET_SKELETON_DRAFT` 開才使用；Copy 候選，標題未核）。
 #: 原因句沿用既有 `real_canonical._R_SESSION`（同字，測試釘相等）。
