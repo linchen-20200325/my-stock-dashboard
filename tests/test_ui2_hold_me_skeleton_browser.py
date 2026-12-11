@@ -66,6 +66,10 @@ def test_skeleton_slots_visible_no_hscroll_onebrain_last(browser, page, slots, w
             loc = pg.locator(f'[data-ui2-l1="{sid}"]')
             assert loc.count() == 1, sid
             assert loc.first.is_visible(), sid
+        if page == P4_HOLD:       # 本人授權 GPT 定稿：「持股健檢」沒有並列內容 → 桌機全寬（手機本來就全寬）；與 .ui2-h-body 同寬（±1px）
+            sw, bw = pg.evaluate("""() => [document.querySelector('[data-ui2-l1="hold_health_slot"]').getBoundingClientRect().width,
+                                          document.querySelector('.ui2-h-body').getBoundingClientRect().width]""")
+            assert abs(sw - bw) <= 1, (w, sw, bw)
         order = pg.eval_on_selector_all("[data-ui2-l1]", "els => els.map(e => e.getAttribute('data-ui2-l1'))")
         assert order[-1] == "onebrain", order
         assert pg.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1")

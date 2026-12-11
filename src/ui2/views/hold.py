@@ -17,6 +17,9 @@ from src.ui2.views._page import _md, render_sections, section_l1_html
 #: R7 §2「持有：成本、報酬、配置、健檢」缺「健檢」槽的草稿開關（**預設關**＝與先前逐位元相同）。開啟後在持股清單之後、OneBrain 之前
 #: 多畫一個「持股健檢」確定性空槽（OneBrain 仍為頁內最後一個 L1）。⛔ 私值／schema／caller；新字樣為 Copy 候選（`text.HOLD_HEALTH_SLOT_TITLE_DRAFT`）。
 HOLD_ME_SKELETON_DRAFT: bool = False
+#: 本人授權 GPT 定稿（c7581270667）：桌機「持股健檢」沒有並列內容就用全寬（手機本來就全寬）。**僅旗標開啟時**以內聯 `<style>` 帶出
+#: （全域 CSS／golden 不動；precedent＝`diag.DIAG_TECH_CSS`）；`.ui2-h-body` 是 ≥769px 才變 grid，故規則同斷點。
+HOLD_HEALTH_FULLWIDTH_CSS = '@media (min-width:769px){.ui2-h-body>[data-ui2-l1=hold_health_slot]{grid-column:1/-1}}'
 ONEBRAIN_SECTION_ID = "onebrain"
 HOLDINGS_TABLE_CARD_ID = "holdings_table"
 
@@ -35,6 +38,9 @@ def render(vm: PageVM, holdings=None) -> None:
     _md(hold_l1_v2_html(page_title_html(vm.page_id, vm.scenario_id, vm.title), vm.context.first_screen, vm.context.delta))
     render_holdings_controls(holdings)
     onebrain = next((s for s in vm.context.sections if s.section_id == ONEBRAIN_SECTION_ID and s.level == "L1"), None)
-    _extra = skeleton_slot_html("hold_health_slot", _T.HOLD_HEALTH_SLOT_TITLE_DRAFT, _T.HOLD_PRIMARY_REASON) if HOLD_ME_SKELETON_DRAFT else ""
+    # 空態原因按實際狀態匹配：登入／讀取功能已可操作時，「需登入…尚未開放」與畫面矛盾 → 改用既有泛用句（⛔ 新字樣）。
+    _reason = _T.MARKET_SKELETON_REASON if (holdings is not None and holdings.operable) else _T.HOLD_PRIMARY_REASON
+    _extra = (f"<style>{HOLD_HEALTH_FULLWIDTH_CSS}</style>"
+              + skeleton_slot_html("hold_health_slot", _T.HOLD_HEALTH_SLOT_TITLE_DRAFT, _reason)) if HOLD_ME_SKELETON_DRAFT else ""
     _md(hold_body_html(section_l1_html(onebrain) if onebrain is not None else "", _table_slot(vm, holdings), _extra))
     render_sections(vm, skip={ONEBRAIN_SECTION_ID} if onebrain is not None else frozenset())

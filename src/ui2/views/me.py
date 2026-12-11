@@ -30,7 +30,9 @@ def render(vm: PageVM, holdings=None) -> None:
     render_holdings_controls(holdings)
     render_cards(vm)
     if HOLD_ME_SKELETON_DRAFT:
+        # 空態原因按實際狀態匹配：功能已可操作時「需登入 Google…尚未開放」與畫面矛盾 → 既有泛用句「此項目尚未開放」（⛔ 新字樣）。
+        _reason = _T.MARKET_SKELETON_REASON if (holdings is not None and holdings.operable) else _T.ME_SKELETON_REASON
         for _sid, _title in _T.ME_SKELETON_SLOTS_DRAFT:
-            _md(skeleton_slot_html(_sid, _title, _T.ME_SKELETON_REASON))
+            _md(skeleton_slot_html(_sid, _title, _reason))
     render_sections(vm, skip={BOTTOM_SLOT_SECTION_ID}, hide_fields=ME_HIDDEN_FIELDS)
     render_page_bottom_slot(vm)      # R6-UI-S3：頁底單一 OneBrain 槽（稽核入口之後；內容原樣）

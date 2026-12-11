@@ -18,12 +18,13 @@ from src.ui2.views import _page, hold, market, me
 from tests.test_ui2_p1_human_text import _snapshots
 
 
-def _chunks(view, vm, monkeypatch) -> list[str]:
+def _chunks(view, vm, monkeypatch, holdings=None) -> list[str]:
     out: list[str] = []
+    monkeypatch.setattr(view, "render_holdings_controls", lambda h: None, raising=False)
     monkeypatch.setattr(view, "_md", out.append)
     monkeypatch.setattr(_page, "_md", out.append)
     monkeypatch.setattr(_page.st, "expander", lambda *a, **k: _NullCtx())
-    view.render(vm)
+    view.render(vm, holdings) if holdings is not None else view.render(vm)
     return out
 
 
@@ -103,3 +104,41 @@ def test_market_flag_on_adds_four_slots_in_order_after_cards_before_onebrain(mon
 def test_market_reason_reuses_existing_wording_and_titles_are_copy_candidates():
     assert T.MARKET_SKELETON_REASON == RC._R_SESSION
     assert [t for _, t in T.MARKET_SKELETON_SLOTS_DRAFT] == ["國際市場", "VIX 與門檻", "總經迷你圖", "研究圖"]
+
+
+# ── 本人授權 GPT 定稿（c7581270667）後的兩項調整 ───────────────────────────────────────────
+class _Panel:
+    def __init__(self, operable): self.operable = operable
+
+
+def _reasons(chunks):
+    return re.findall(r'ui2-primary-slot__reason">([^<]*)<', "\n".join(chunks))
+
+
+@pytest.mark.parametrize("view,page,slots_reason,flag_attr", [(me, P4_ME, T.ME_SKELETON_REASON, "HOLD_ME_SKELETON_DRAFT"),
+                                                               (hold, P4_HOLD, T.HOLD_PRIMARY_REASON, "HOLD_ME_SKELETON_DRAFT")])
+def test_slot_reason_matches_actual_state_operable_never_says_login_required(monkeypatch, view, page, slots_reason, flag_attr):
+    """空態原因按實際狀態匹配：功能可操作時不得再寫「需登入…尚未開放」（與畫面矛盾）；未可操作維持原句。全為既有字樣、零新字串。"""
+    monkeypatch.setattr(view, flag_attr, True)
+    for n, vm in _vms(page):
+        base = [r for r in _reasons(_chunks(view, vm, monkeypatch, _Panel(False)))]
+        op = [r for r in _reasons(_chunks(view, vm, monkeypatch, _Panel(True)))]
+        # 只比骨架槽造成的差：頁面其他既有槽也可能用同句，故以出現次數差（骨架槽數）驗證，而不是整句不得存在
+        n_slots = len(T.ME_SKELETON_SLOTS_DRAFT) if view is me else 1
+        assert base.count(slots_reason) - op.count(slots_reason) == n_slots, n      # 可操作 → 骨架槽不再寫「需登入…」
+        assert op.count(T.MARKET_SKELETON_REASON) - base.count(T.MARKET_SKELETON_REASON) == n_slots, n   # 改為既有泛用句
+        assert T.MARKET_SKELETON_REASON == "此項目尚未開放"
+
+
+def test_hold_health_slot_full_width_css_only_when_flag_on_and_targets_the_slot(monkeypatch):
+    for n, vm in _vms(P4_HOLD):
+        assert "grid-column" not in "".join(_chunks(hold, vm, monkeypatch)), n          # 旗標關：零輸出（逐位元不變）
+    monkeypatch.setattr(hold, "HOLD_ME_SKELETON_DRAFT", True)
+    for n, vm in _vms(P4_HOLD):
+        html = "".join(_chunks(hold, vm, monkeypatch))
+        assert hold.HOLD_HEALTH_FULLWIDTH_CSS in html, n
+        assert "[data-ui2-l1=hold_health_slot]" in hold.HOLD_HEALTH_FULLWIDTH_CSS
+        assert "@media (min-width:769px)" in hold.HOLD_HEALTH_FULLWIDTH_CSS         # 與 .ui2-h-body 變 grid 同斷點；手機本來就全寬
+        assert "grid-column:1/-1" in hold.HOLD_HEALTH_FULLWIDTH_CSS
+        from src.ui2.shell import css
+        assert "hold_health_slot" not in css.CSS                                    # 全域 CSS／golden 不動
