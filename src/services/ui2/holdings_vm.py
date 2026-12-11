@@ -25,7 +25,6 @@ Q9（GPT #1199）：🗂 資料頁另只替換 data_overview 區的「Active She
 """
 from __future__ import annotations
 
-from datetime import datetime
 
 from collections.abc import Mapping
 from typing import Any
@@ -153,7 +152,7 @@ def apply_holdings(canonical: Mapping[str, Any], read: "HoldingsReadView | None"
 
 def get_holdings_page_vm(page_id: str, snap: RealFeedSnapshot, read: "HoldingsReadView | None", *,
                          top_n: "int | None" = None, mode: "str | None" = None, operable: bool = False,
-                         now: "datetime | None" = None) -> PageVM:
+                         now: "object | None" = None) -> PageVM:
     """殼的 VM 入口：沒有持股功能（None／UNCONFIGURED）或非 💼👤 → 與 `get_real_page_vm` 完全相同。`operable` 見 `apply_holdings`。"""
     if (read is None or not isinstance(read, HoldingsReadView) or read.auth.state is HoldingsAuthState.UNCONFIGURED
             or page_id not in (P4_HOLD, P4_ME, P4_DATA)):
