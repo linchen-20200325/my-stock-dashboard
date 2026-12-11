@@ -1380,3 +1380,33 @@ def test_stampless_evidence_reason_follows_upstream_state(up, reason):
     assert s.used is False and s.withheld_reason == reason
     assert (s.source, s.as_of) == (None, None)
     assert_coverage_valid(a.coverage)
+
+
+# S11：_pit_ok 的 fetched_at vs generated_at 用 UTC instant（同一 ZoneInfo 的 aware datetime 比牆鐘值、忽略 fold）
+def test_pit_ok_fetched_vs_generated_uses_utc_with_shared_zoneinfo_fold():
+    from zoneinfo import ZoneInfo
+    ny = ZoneInfo("America/New_York")                      # 2026-11-01 01:00–02:00 出現兩次
+    d0 = date(2026, 10, 30)
+    gen = datetime(2026, 11, 1, 1, 10, tzinfo=ny, fold=1)                       # EST＝06:10Z
+    early = datetime(2026, 11, 1, 1, 30, tzinfo=ny, fold=0)                     # EDT＝05:30Z：牆鐘較晚、實際早 40 分鐘 → 合法（舊碼誤報）
+    assert A._pit_ok(B.SourceStamp("src", d0, early), gen) is True
+    late = datetime(2026, 11, 1, 1, 20, tzinfo=ny, fold=1)                      # EST＝06:20Z ＞ 06:10Z → 違規
+    assert A._pit_ok(B.SourceStamp("src", d0, late), gen) is False
+    gen2 = datetime(2026, 11, 1, 1, 10, tzinfo=ny, fold=0)                      # EDT＝05:10Z
+    later_fold1 = datetime(2026, 11, 1, 1, 5, tzinfo=ny, fold=1)                # EST＝06:05Z ＞ 05:10Z：牆鐘較早、實際較晚 → 違規（舊碼漏判）
+    assert A._pit_ok(B.SourceStamp("src", d0, later_fold1), gen2) is False
+
+
+def test_s11_mutation_pit_ok_without_utc_turns_red():
+    import inspect
+    from zoneinfo import ZoneInfo
+    src = inspect.getsource(A._pit_ok)
+    old = "stamp.fetched_at.astimezone(timezone.utc) > generated_at.astimezone(timezone.utc)"
+    assert src.count(old) == 1
+    ns = dict(vars(A))
+    exec(compile(src.replace(old, "stamp.fetched_at > generated_at"), "<mut>", "exec"), ns)
+    ny = ZoneInfo("America/New_York")
+    gen = datetime(2026, 11, 1, 1, 10, tzinfo=ny, fold=1)
+    early = datetime(2026, 11, 1, 1, 30, tzinfo=ny, fold=0)
+    st = B.SourceStamp("src", date(2026, 10, 30), early)
+    assert A._pit_ok(st, gen) is True and ns["_pit_ok"](st, gen) is False
