@@ -608,7 +608,7 @@ def _b_unknown_override(b5: dict) -> "tuple | None":
                  # FH-B5Y（P1 oracle v2／AI2 裁示 22:03Z）：新原因碼 → 既有 B 未知原因（單一對照表，label 僅供顯示）
                  "capex_missing": B_UNKNOWN_REQUIRED_FIELD_MISSING,
                  "inventory_year_missing": B_UNKNOWN_REQUIRED_FIELD_MISSING,
-                 "inventory_coverage_unproven": B_UNKNOWN_REQUIRED_FIELD_MISSING,
+                 "inventory_coverage_unproven": B_UNKNOWN_BASIS_UNPROVEN,
                  "inventory_applicability_unproven": B_UNKNOWN_BASIS_UNPROVEN,
                  "inventory_source_mixed": B_UNKNOWN_BASIS_UNPROVEN,
                  "inventory_sign_unproven": B_UNKNOWN_BASIS_UNPROVEN,

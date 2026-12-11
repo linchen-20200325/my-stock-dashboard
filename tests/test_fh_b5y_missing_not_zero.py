@@ -91,6 +91,7 @@ def _proof(monkeypatch):
 def _fresh(monkeypatch):
     monkeypatch.setattr(TW._cash_flow_5y_fail_cooldown, "seconds", 0.0)
     monkeypatch.setattr(TW, "FH_B5Y_Q31_CANDIDATE", True)       # 本檔測候選路徑；旗標關（預設）見 test_flag_off_*
+    monkeypatch.setattr(F, "FH_B_UNKNOWN_NOT_EVALUATED", True)  # Q31 只在 Q30 旗標也開時生效（P1 S2）
     TW.fetch_5_years_cash_flow.clear()
     yield
     TW.fetch_5_years_cash_flow.clear()
@@ -155,12 +156,12 @@ _CASES = [
     ("K19a", _cf([120] * 5, [-60, -60, -60, -60, 60], [-40] * 5), _bs(_B100), "insufficient_data", "capex_sign_unproven", None, None, "Fail", _NA("basis_unproven")),
     ("K19b", _cf([120] * 5, [60] * 5, [-40] * 5), _bs(_B100), "insufficient_data", "capex_sign_unproven", None, None, "Fail", _NA("basis_unproven")),
     ("K20a", _cf([120] * 5, [-60] * 5, [-40, -40, -40, 40, 40]), _bs(_B100), "insufficient_data", "dividend_sign_unproven", None, None, "Fail", _NA("basis_unproven")),
-    ("K13d_truncated", _cf([240] * 5, [-70] * 5, [-40] * 5), _bs(None, truncated=(2022,)), "insufficient_data", "inventory_coverage_unproven", None, None, "Fail", _NA("required_field_missing")),
-    ("K13d_unbalanced", _cf([240] * 5, [-70] * 5, [-40] * 5), _bs(None, unbalanced=(2024,)), "insufficient_data", "inventory_coverage_unproven", None, None, "Fail", _NA("required_field_missing")),
+    ("K13d_truncated", _cf([240] * 5, [-70] * 5, [-40] * 5), _bs(None, truncated=(2022,)), "insufficient_data", "inventory_coverage_unproven", None, None, "Fail", _NA("basis_unproven")),
+    ("K13d_unbalanced", _cf([240] * 5, [-70] * 5, [-40] * 5), _bs(None, unbalanced=(2024,)), "insufficient_data", "inventory_coverage_unproven", None, None, "Fail", _NA("basis_unproven")),
 ]
 _PROVEN = [   # 適用性＋完整覆蓋皆有證（_proof fixture）
     ("K13c", _cf([240] * 5, [-70] * 5, [-40] * 5), _bs(None), "ok", None, 218.2, 1200 / 550 * 100, "Pass", _OK_P),
-    ("K13d_truncated_even_with_proof", _cf([240] * 5, [-70] * 5, [-40] * 5), _bs(None, truncated=(2022,)), "insufficient_data", "inventory_coverage_unproven", None, None, "Fail", _NA("required_field_missing")),
+    ("K13d_truncated_even_with_proof", _cf([240] * 5, [-70] * 5, [-40] * 5), _bs(None, truncated=(2022,)), "insufficient_data", "inventory_coverage_unproven", None, None, "Fail", _NA("basis_unproven")),
     ("E2", _cf([240] * 5, [0] * 5, None), _bs(None), "insufficient_data", "denominator_zero", None, None, "Fail", _NA("invalid_denominator")),
 ]
 
@@ -367,6 +368,7 @@ def test_engine_reason_mapping_new_codes():
     for code, cause in (("capex_missing", "required_field_missing"), ("inventory_year_missing", "required_field_missing"),
                         ("inventory_source_mixed", "basis_unproven"), ("inventory_sign_unproven", "basis_unproven"),
                         ("capex_sign_unproven", "basis_unproven"), ("dividend_sign_unproven", "basis_unproven"),
+                        ("inventory_coverage_unproven", "basis_unproven"), ("inventory_applicability_unproven", "basis_unproven"),
                         ("duplicate_conflict", "status_unrecognized")):
         r = {"status": "insufficient_data", "reason": code, "label": "x", "ratio": None}
         assert _b(r, True)[:2] == ("N/A", cause), code
@@ -471,7 +473,7 @@ def test_mutation_bs_transient_failure_cached_as_missing_turns_red(monkeypatch, 
 
 def test_mutation_flag_ignored_leaks_candidate_into_formal_path_turns_red(monkeypatch, tmp_path):
     """突變：包裝層無視旗標一律走候選 → 旗標關時會發 BalanceSheet 請求並輸出 components_state（flag-off 對拍測試必紅）。"""
-    r = _run_mutated(monkeypatch, tmp_path, "if FH_B5Y_Q31_CANDIDATE\n", "if True\n",
+    r = _run_mutated(monkeypatch, tmp_path, "if (FH_B5Y_Q31_CANDIDATE and _q30_flag_on())", "if True",
                      _CASES[0][1], "mutflag", bs=_CASES[0][2], flag=False)
     assert "components_state" in r                      # 旗標關仍出現候選欄位＝洩漏
 
@@ -499,3 +501,39 @@ def test_mutation_coverage_check_ignored_turns_red(monkeypatch, tmp_path):
     r = _run_mutated(monkeypatch, tmp_path, "if not all(_bs_year_table_complete(_g) for _, _g in", "if False and not all(_bs_year_table_complete(_g) for _, _g in",
                      _case("K13d_truncated")[1], "mutcov", bs=_case("K13d_truncated")[2], proof=True)
     assert r["status"] == "ok"
+
+
+# ── 兩旗標錯配（P1 S2）：Q31 只在 Q30 旗標也開時生效；否則 legacy（與 main 逐位同、零 BS 請求、無新欄位）──
+@pytest.mark.parametrize("q31,q30", [(True, False), (False, True), (False, False)])
+def test_flag_mismatch_falls_back_to_legacy_with_no_balance_sheet_request(monkeypatch, tmp_path, q31, q30):
+    monkeypatch.setattr(TW, "FH_B5Y_Q31_CANDIDATE", q31)
+    monkeypatch.setattr(F, "FH_B_UNKNOWN_NOT_EVALUATED", q30)
+    cf, bs = _case("K8")[1], _case("K8")[2]            # CapEx 無列：候選＝capex_missing；legacy＝ok（舊行為）
+    mod, name = _main_module(tmp_path, monkeypatch)
+    try:
+        sess = _Sess(cf, bs)
+        with patch.object(TW, "build_proxy_session", lambda: sess):
+            TW.fetch_5_years_cash_flow.clear()
+            new = TW.fetch_5_years_cash_flow("MISM1", "t")
+        sess2 = _Sess(cf, bs)
+        with patch.object(mod, "build_proxy_session", lambda: sess2):
+            mod.fetch_5_years_cash_flow.clear()
+            old = mod.fetch_5_years_cash_flow("MISM1", "t")
+    finally:
+        import sys
+        sys.modules.pop(name, None)
+    assert _strip(new) == _strip(old) and new["status"] == "ok"
+    assert sess.calls == ["TaiwanStockCashFlowsStatement"] and "components_state" not in new
+
+
+def test_both_flags_on_takes_candidate_path(monkeypatch):
+    r = _run(_case("K8")[1], "MISM2", bs=_case("K8")[2])
+    assert r["status"] == "insufficient_data" and r["reason"] == "capex_missing"
+
+
+def test_mutation_q30_gate_removed_leaks_candidate_under_mismatch(monkeypatch, tmp_path):
+    """突變：拿掉 Q30 旗標條件 → Q31 開／Q30 關時候選邏輯外洩（錯配假負向）。"""
+    monkeypatch.setattr(F, "FH_B_UNKNOWN_NOT_EVALUATED", False)
+    r = _run_mutated(monkeypatch, tmp_path, "if (FH_B5Y_Q31_CANDIDATE and _q30_flag_on())", "if (FH_B5Y_Q31_CANDIDATE and True)",
+                     _case("K8")[1], "mutq30gate", bs=_case("K8")[2])
+    assert r["status"] == "insufficient_data"          # 正常碼此情境走 legacy＝ok（見上）

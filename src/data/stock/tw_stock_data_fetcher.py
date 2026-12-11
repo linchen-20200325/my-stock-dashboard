@@ -544,9 +544,16 @@ fetch_tw_financials = _make_cached_fetcher()
 #: XV-M3-S4b(40·§1.A-3 (b)):5 年現金流抓取失敗退避。冷卻期內同(股票,token 雜湊)不重打 FinMind。
 _cash_flow_5y_fail_cooldown = _FailCooldown()
 
-#: FH-B5Y／GPT Q31 (ii) 候選旗標（預設 False＝正式行為與 main 逐位元組相同、不發資產負債表請求）。與 Q30 旗標（FH_B_UNKNOWN_NOT_EVALUATED）分開；
-#: 開啟＝本人 Gate（金融行為／Copy）。旗標開才走 oracle v2 邏輯與新 reason。
+#: FH-B5Y／GPT Q31 (ii) 候選旗標（預設 False＝正式行為與 main 逐位元組相同、不發資產負債表請求）。與 Q30 旗標（FH_B_UNKNOWN_NOT_EVALUATED）分開決策；
+#: 開啟＝本人 Gate（金融行為／Copy）。⚠️ **只有 Q30 旗標也為 True 時才生效**（P1 S2：避免兩旗標錯配把「N/A 原因」變成假負向）；否則一律走 legacy（與 main 逐位同、零 BS 請求）。
 FH_B5Y_Q31_CANDIDATE: bool = False
+
+
+def _q30_flag_on() -> bool:
+    """讀 Q30 旗標（financial_health_engine.FH_B_UNKNOWN_NOT_EVALUATED）而不 import 上層（L1 不得 import L3）：
+    以 sys.modules 查詢；引擎未載入／無此屬性 → False（保守＝走 legacy）。"""
+    import sys
+    return bool(getattr(sys.modules.get("src.services.financial_health_engine"), "FH_B_UNKNOWN_NOT_EVALUATED", False))
 
 
 def fetch_5_years_cash_flow(stock_code: str, token: str = "") -> dict:
@@ -564,7 +571,7 @@ def fetch_5_years_cash_flow(stock_code: str, token: str = "") -> dict:
     if _hit is not _FC_NO_HIT:
         return _hit
     try:
-        _res = (_fetch_5_years_cash_flow_body(stock_code, token, True) if FH_B5Y_Q31_CANDIDATE
+        _res = (_fetch_5_years_cash_flow_body(stock_code, token, True) if (FH_B5Y_Q31_CANDIDATE and _q30_flag_on())
                 else _fetch_5_years_cash_flow_body(stock_code, token))   # 旗標關：呼叫與 main 逐位元組相同
     except _CachedFailure as _cf:
         return _cash_flow_5y_fail_cooldown.fail(_key, _gen, _cf.payload)
