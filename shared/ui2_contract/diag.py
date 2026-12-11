@@ -73,5 +73,13 @@ TEXT_DIAG_BUTTON = "檢查連線"
 #: S1：診斷功能開關預設關（未注入 diag_check）時，區塊內顯示的固定說明（按鈕保留且 disabled；不探測）。
 TEXT_DIAG_PREVIEW_UNAVAILABLE = "連線診斷暫不提供（預覽模式）"
 TEXT_DIAG_ARIA = "連線診斷"
+#: ⛔ 草稿字樣（Copy Gate 待核；上面各 TEXT_DIAG_* 為 GPT 定稿「一字不改」，不動）：僅 `DIAG_TIERING_DRAFT` 開啟時使用。
+TEXT_DIAG_TECH_SUMMARY_DRAFT = "內部連線（NAS）"
 #: DEC-146 局部文案更正（客戶授權的最小更正）：本區只檢查連線。
 TEXT_DIAG_HEALTH_NOT_OPEN = "完整資料健康度尚未開放；本區僅檢查連線，不代表資料已更新"
+
+#: Q29(b) 診斷分級草稿專用（旗標關時完全不輸出，全域 CSS／golden 逐位元組不變）；僅在收合分支內聯。
+DIAG_TECH_CSS = (
+    ".ui2-diag__tech>summary{cursor:pointer;font-size:.8rem;opacity:.85;padding:8px 0;min-height:44px;display:flex;align-items:center}"
+    ".ui2-diag__tech>summary:focus-visible{outline:2px solid currentColor;outline-offset:2px}"
+)
