@@ -263,3 +263,42 @@ def assess_official_pmi_freshness(fact: OfficialPmiFact, *, today: date) -> Offi
     if verdict.status is FreshnessStatus.UNDETERMINED:
         return OfficialPmiFreshness(status=FRESH_STATUS_UNDETERMINABLE, is_stale=None, reason=FRESH_REASON_POLICY_UNDETERMINED, **common)
     raise ValueError("unexpected policy status")             # 有資料月時 L0 不會回 MISSING；真的來了就大聲失敗
+
+
+# ── Q40 D6：資料月／發布可得／取得／產出 run 分列（純函式；不改快取 schema、不取數）──
+TIMELINE_UNDETERMINED = "UNDETERMINED"
+
+
+@dataclass(frozen=True)
+class OfficialPmiTimeline:
+    """四條時間軸分列；證據缺＝`UNDETERMINED`（⛔ 不以另一軸頂替、不補值）。
+
+    - `data_month`：統計月（fact.result.as_of；fact 非 ok → None）。
+    - `publish_rule`：repo 內登載的發布規則（`MACRO_PUBLICATION_LAG_DAYS["ism_pmi"]`＝月後第 1 營業日）；
+      `publish_rule_verified` 恆為 False（官方公告日未經本 repo 實證 → 欠證＝未評）。
+    - `publish_available`：發布可得日——規則未驗證，恆 `UNDETERMINED`。
+    - `fetched_at`：快取內的取得時間（原字串）；缺 → `UNDETERMINED`。
+    - `producer_run`：快取 meta 未記錄產出 run → 恆 `UNDETERMINED`。
+    """
+    data_month: date | None
+    publish_rule: str
+    publish_rule_verified: bool
+    publish_available: str
+    fetched_at: str
+    producer_run: str
+
+
+def build_official_pmi_timeline(fact: OfficialPmiFact) -> OfficialPmiTimeline:
+    """四軸時間線（純函式）：fact 非 ok 或欠證之軸一律 UNDETERMINED；非 OfficialPmiFact → TypeError。"""
+    if not isinstance(fact, OfficialPmiFact):
+        raise TypeError("fact must be an OfficialPmiFact")
+    ok = fact.ok
+    fa = fact.fetched_at if (ok and isinstance(fact.fetched_at, str) and fact.fetched_at) else TIMELINE_UNDETERMINED
+    return OfficialPmiTimeline(
+        data_month=fact.result.as_of if ok else None,
+        publish_rule=f"{PMI_LAG_KEY}:月後第1營業日（repo 登載，未經官方公告實證）",
+        publish_rule_verified=False,
+        publish_available=TIMELINE_UNDETERMINED,
+        fetched_at=fa,
+        producer_run=TIMELINE_UNDETERMINED,
+    )

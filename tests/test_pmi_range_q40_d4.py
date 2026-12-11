@@ -1,0 +1,82 @@
+"""Q40 D4：cron 入庫 [20,80] 與正式消費 SSOT [30,70] 不是同一檢查；離線候選＋負控。"""
+import math
+import re
+from datetime import date
+from pathlib import Path
+
+import pandas as pd
+import pytest
+
+from shared import pmi_range as R
+from shared.signal_thresholds import PMI_VALID_MAX, PMI_VALID_MIN
+from src.compute.macro import dated_inputs as DI
+
+REPO = Path(__file__).resolve().parent.parent
+
+
+def test_ssot_untouched():
+    assert (PMI_VALID_MIN, PMI_VALID_MAX) == (30.0, 70.0)
+    assert (R.PMI_RAW_STORE_MIN, R.PMI_RAW_STORE_MAX) == (20.0, 80.0)
+
+
+def test_cron_literal_matches_named_constants():
+    src = (REPO / "scripts/update_macro_history.py").read_text(encoding="utf-8")
+    m = re.search(r"if (\d+) <= _val <= (\d+):", src)
+    assert m and (float(m[1]), float(m[2])) == (R.PMI_RAW_STORE_MIN, R.PMI_RAW_STORE_MAX)
+
+
+@pytest.mark.parametrize("v,exp", [
+    (50.0, R.IN_SANITY), (30.0, R.IN_SANITY), (70.0, R.IN_SANITY), (62.5, R.IN_SANITY),
+    (29.9, R.OUT_OF_SANITY_RAW_KEPT), (20.0, R.OUT_OF_SANITY_RAW_KEPT),
+    (70.1, R.OUT_OF_SANITY_RAW_KEPT), (80.0, R.OUT_OF_SANITY_RAW_KEPT),
+    (19.9, R.INVALID), (80.1, R.INVALID), (0, R.INVALID), (-5, R.INVALID),
+    (math.nan, R.INVALID), (math.inf, R.INVALID), (None, R.INVALID), ("50", R.INVALID),
+    (True, R.INVALID),
+])
+def test_classify(v, exp):
+    assert R.classify_pmi(v) == exp
+
+
+def _hist(v):
+    return pd.DataFrame({"date": [date(2026, 9, 1)], "pmi": [v], "source": ["cron"],
+                         "fetched_at": ["2026-10-01"]})
+
+
+def test_prev_in_sanity_kept():
+    out = DI.extract_pmi_prev(_hist(55.0), date(2026, 10, 1))["PMI_Prev_Month"]
+    assert out.value == 55.0
+
+
+@pytest.mark.parametrize("v", [25.0, 75.0, 29.99, 70.01])
+def test_prev_out_of_sanity_is_missing_with_reason(v):
+    out = DI.extract_pmi_prev(_hist(v), date(2026, 10, 1))["PMI_Prev_Month"]
+    assert out.value is None and "超出合理範圍" in out.missing_reason
+
+
+# ── Q40 D6 ──
+from datetime import date as _d
+
+from src.services import official_pmi_cache_fact_service as F
+
+
+def test_timeline_missing_fact_all_undetermined():
+    f = F.OfficialPmiFact(state=F.FACT_MISSING, reason="x")
+    t = F.build_official_pmi_timeline(f)
+    assert t.data_month is None and t.fetched_at == F.TIMELINE_UNDETERMINED
+    assert t.publish_available == F.TIMELINE_UNDETERMINED and t.producer_run == F.TIMELINE_UNDETERMINED
+    assert t.publish_rule_verified is False
+
+
+def test_timeline_rejects_non_fact():
+    with pytest.raises(TypeError):
+        F.build_official_pmi_timeline(object())  # type: ignore[arg-type]
+
+
+def test_timeline_ok_fact_separates_axes():
+    class _R:
+        as_of = _d(2026, 9, 1)
+        ok = True
+    f = F.OfficialPmiFact(state=F.FACT_OK, result=_R(), source="s", dataset="6100", fetched_at="2026-10-02T01:00:00Z")  # type: ignore[arg-type]
+    t = F.build_official_pmi_timeline(f)
+    assert t.data_month == _d(2026, 9, 1) and t.fetched_at == "2026-10-02T01:00:00Z"
+    assert t.publish_available == F.TIMELINE_UNDETERMINED and t.producer_run == F.TIMELINE_UNDETERMINED
