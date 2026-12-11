@@ -27,9 +27,9 @@ def test_r6_zero_denominator_axis4_uses_zero_text_with_same_code():
 
 def test_r6_unknown_expected_axis1_uses_unknown_text_same_code():
     a = _axis(build_four_axis_vm(_real_supply().to_plain_dict()), H.AXIS_ACQUISITION)
-    assert _reasons(a)["denominator_missing"] == "應有項目數尚未確定"
+    assert _reasons(a)["denominator_missing"] == "應取得項目數尚未確定，無法計算比例"
     row_texts = [r.text for row in a.rows for r in row.reasons if r.code == "denominator_missing"]
-    assert row_texts and set(row_texts) == {"應有項目數尚未確定"}
+    assert row_texts and set(row_texts) == {"應取得項目數尚未確定，無法計算比例"}
 
 
 def test_r6_payload_supplied_code_in_axis4_stays_unknown_text():
@@ -38,12 +38,12 @@ def test_r6_payload_supplied_code_in_axis4_stays_unknown_text():
     d["axes"][3]["counts"].update(valued_segment_count=0, segment_count=0)
     d["axes"][3]["reasons"] = ["denominator_missing"]
     a = build_four_axis_vm(d).axes[3]
-    assert _reasons(a)["denominator_missing"] == "應有項目數尚未確定"
+    assert _reasons(a)["denominator_missing"] == "應取得項目數尚未確定，無法計算比例"
 
 
 def test_reason_vm_ctx_fallback_and_unknown_ctx():
-    assert V._reason_vm("denominator_missing").text == "應有項目數尚未確定"
-    assert V._reason_vm("denominator_missing", "nope").text == "應有項目數尚未確定"
+    assert V._reason_vm("denominator_missing").text == "應取得項目數尚未確定，無法計算比例"
+    assert V._reason_vm("denominator_missing", "nope").text == "應取得項目數尚未確定，無法計算比例"
     assert V._reason_vm("denominator_missing", V.CTX_ZERO_DENOMINATOR).text == "沒有可計算的分母"
     assert V._reason_vm("stale", V.CTX_ZERO_DENOMINATOR).text == V.REASON_TEXT["stale"].text
 
