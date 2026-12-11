@@ -276,6 +276,9 @@ def _rel(file_path) -> str:
 def i1208pr2_revert_for(file_path, code: str) -> str:
     """給模組 `__file__`（或 repo 相對路徑）與原始碼，換回 #1208 PR2 之前的寫法（無 pair 則原樣；只套一次）。"""
     # 📌 A-6（有意識的接鏈，⛔ 不是漏改）：取數層例外輸出 scrub 的最新一批先換回；⛔ 不動本表還原組與基底 sha。
+    # 📌 T12（ETF 折溢價驗資料日；有意識的接鏈，⛔ 不是漏改）：本批最新，先換回；⛔ 不動本表與基底 sha。
+    from tests.test_t12_revert_chain import t12_revert_for
+    code = t12_revert_for(file_path, code)
     from tests.test_a6_revert_chain import a6_revert_for
     code = a6_revert_for(file_path, code)
     rel = _rel(file_path)
