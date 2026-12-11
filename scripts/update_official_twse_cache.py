@@ -61,8 +61,8 @@ def main(argv: list[str] | None = None, *, runner: object = None, mi5mins_runner
     ap = argparse.ArgumentParser(description="更新官方 FMTQIK／11755 本地快取（每個端點每台北日最多一次 GET；專案自設保守限頻，非官方規定）")
     ap.add_argument("--dry-run", action="store_true", help="只判定：不 GET、不寫帳本、不寫快取、不寫日快照")
     ap.add_argument("--catch-up", action="store_true",
-                    help="補抓模式（預設關）：排程被平台延遲到台北次日清晨／週末時，若「最近一個應已發布的平日 17:00」之後帳本尚無嘗試，仍補抓該營業日；"
-                         "每端點每台北日最多一次 GET 的帳本閘門不變")
+                    help="補抓模式（預設關；Q36）：僅在已證的非營業日（週末／休市）補「最近一個應發布營業日」；營業日（含 17:00 前早晨）不取、不補昨日；"
+                         "營業曆無法證明、快取無法驗證＝不取；每端點每執行台北日最多一次 GET 的帳本閘門不變（尚未接線營業曆時一律 calendar_unverified）")
     args = ap.parse_args(argv)
     # 預設（production）：兩支 producer＋日快照都用真的；測試注入 `runner` 而不注入 `mi5mins_runner`＝只跑第一個端點（沿用舊測試的形狀）。
     production = runner is None and mi5mins_runner is None

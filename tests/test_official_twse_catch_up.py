@@ -1,10 +1,13 @@
-"""tests/test_official_twse_catch_up.py — 官方 TWSE producer「補抓模式（catch_up，預設關）」。
+"""tests/test_official_twse_catch_up.py — 官方 TWSE producer「補抓模式（catch_up，預設關）」（GPT Q36 版）。
 
 背景（#1199 B1 唯讀核證）：排程 cron 為台北 17:23，但 GitHub 排程實測延遲 12～17h，執行落在台北次日清晨／週末；
 producer 以「執行當下台北日」判斷、未過 17:00 即 `not_yet_published` ⇒ 永遠取不到數。
-本批（本機、未接線）：producer／CLI 新增 `catch_up`（預設 False＝與修前逐位相同）。True 時：未過 17:00／週末的執行，
-若「最近一個應已發布的平日 17:00」之後帳本尚無任何嘗試，仍補抓；其餘閘門（帳本損壞 fail closed、時鐘倒退、同台北日最多一次 GET、認領）全不變。
-⚠️ 零真實網路；全部合成遠期日期（2030-03-xx；2030-03-04 週一）。
+Q36 規則（預設關；CLI／workflow 皆未接線，真 GET＝0）：
+- 每端點每執行台北日最多 1 次實際 GET（帳本閘門不變）；資料日另當「已取得」去重鍵（＝本端點快取中繼檔 `as_of` ≥ 目標日；失敗從不寫快取，故失敗不冒充已取得）。
+- 營業日（含 17:00 前早晨）：不 GET、不補昨日、不記帳（`business_day_pending`），當日額度留給 17:00 後的正常發布。
+- 非營業日（週末／休市，**已證**）才補「最近一個應發布營業日」；營業曆任一天無法證明／快取壞掉＝不猜、不取。
+- 取回資料日仍早於目標＝揭露 `stale_data_day`（該次 GET 照算、不冒充、不靜默再發）；不擴成多日回補。
+⚠️ 零真實網路；全部合成遠期日期（2030-03-xx；2030-03-04 週一）。回應資料日固定 2030-03-05（週二）。
 """
 from __future__ import annotations
 
@@ -17,10 +20,11 @@ import pytest
 import src.services.official_twse_cache_producer as p1
 import src.services.official_twse_mi5mins_cache_producer as p2
 from src.data.stock.official_cache_store import (
-    LEDGER_FILENAME_FMTQIK, LedgerEntry, append_ledger, read_ledger,
+    CACHE_FILENAME_FMTQIK, LEDGER_FILENAME_FMTQIK, LedgerEntry, append_ledger, read_ledger,
 )
 from src.data.stock.twse_openapi_client import OpenApiFetch
 LEDGER_FILENAME_MI5MINS = p2.LEDGER_FILENAME_MI5MINS
+from tests.test_official_twse_mi5mins_producer import OHLC_BODY
 from tests._official_twse_testkit import (  # noqa: F401  (autouse fixtures)
     DEFAULT_BODY, block_network, drop_mutant, isolate_default_cache_dir, load_mutant,
 )
@@ -41,23 +45,25 @@ class Fetch:
 
     def __call__(self, endpoint_id):
         self.calls.append(endpoint_id)
-        return OpenApiFetch(endpoint_id=endpoint_id, ok=True, body=DEFAULT_BODY, fetched_at=datetime(2030, 3, 5, 10, tzinfo=timezone.utc), error_code=None)
+        return OpenApiFetch(endpoint_id=endpoint_id, ok=True, body=DEFAULT_BODY if endpoint_id == "fmtqik" else OHLC_BODY, fetched_at=datetime(2030, 3, 5, 10, tzinfo=timezone.utc), error_code=None)
 
 
-def _ok(_day):
-    """測試用：視所有日子為已核營業日（休市／缺表情境另測）。"""
-    return True
+
+
+def cal(closed=()):
+    """測試用營業曆：平日且不在 closed 內＝營業日；週末／closed＝休市。"""
+    closed = set(closed)
+    return lambda d: d.weekday() < 5 and d not in closed
+
+
+D = lambda m, d: __import__("datetime").date(2030, m, d)  # noqa: E731
 
 
 def _f1(tmp, now, f, **kw):
-    if kw.get("catch_up"):
-        kw.setdefault("business_day", _ok)
     return p1.run_fmtqik_cache_update(now=now, cache_dir=tmp, fetch=f, **kw)
 
 
 def _f2(tmp, now, f, **kw):
-    if kw.get("catch_up"):
-        kw.setdefault("business_day", _ok)
     return p2.run_mi5mins_cache_update(now=now, cache_dir=tmp, fetch=f, notice_text=NOTICE, **kw)
 
 
@@ -65,12 +71,22 @@ def _seed(tmp, name, day_iso, at: datetime, outcome="ok"):
     append_ledger(LedgerEntry(taipei_day=day_iso, attempted_at=at.astimezone(timezone.utc).isoformat(), outcome=outcome), name, cache_dir=tmp)
 
 
-RUNNERS = [("fmtqik", _f1, LEDGER_FILENAME_FMTQIK), ("mi5mins", _f2, LEDGER_FILENAME_MI5MINS)]
+CACHE2 = p2.CACHE_FILENAME_MI5MINS
+RUNNERS = [("fmtqik", _f1, LEDGER_FILENAME_FMTQIK, CACHE_FILENAME_FMTQIK), ("mi5mins", _f2, LEDGER_FILENAME_MI5MINS, CACHE2)]
 
 
 @pytest.fixture(params=RUNNERS, ids=[r[0] for r in RUNNERS])
 def rn(request):
+    return request.param[:3]
+
+
+@pytest.fixture(params=RUNNERS, ids=[r[0] for r in RUNNERS])
+def rn4(request):
     return request.param
+
+
+def _empty_ledger(tmp, ledger):
+    return read_ledger(ledger, cache_dir=tmp).entries == ()
 
 
 # ═══════ 預設關：與修前逐位相同 ═══════
@@ -79,132 +95,181 @@ class TestDefaultOffUnchanged:
     def test_without_catch_up_still_not_yet_published_no_get_no_ledger(self, tmp_path, rn, now):
         _, run, ledger = rn
         f = Fetch()
-        r = run(tmp_path, now, f)
-        assert r.status == "not_yet_published" and f.calls == []
-        assert read_ledger(ledger, cache_dir=tmp_path).entries == ()
+        r = run(tmp_path, now, f, business_day=cal())                              # 即使注入營業曆，未開 catch_up 也完全不理
+        assert r.status == "not_yet_published" and r.reason is None and f.calls == [] and _empty_ledger(tmp_path, ledger)
 
-
-# ═══════ 補抓核心情境 ═══════
-class TestCatchUp:
-    def test_tuesday_morning_with_empty_ledger_catches_up_once(self, tmp_path, rn):
-        _, run, ledger = rn
-        f = Fetch()
-        r = run(tmp_path, tp(5, 5, 27), f, catch_up=True)
-        assert r.status != "not_yet_published" and r.taipei_day == "2030-03-05" and len(f.calls) == 1
-        assert len(read_ledger(ledger, cache_dir=tmp_path).entries) == 2          # in_flight ＋ 最終結果
-        r2 = run(tmp_path, tp(5, 9, 0), f, catch_up=True)                          # 同一台北日再跑：已涵蓋→不 GET
-        assert r2.status == "not_yet_published" and len(f.calls) == 1
-
-    def test_already_covered_by_last_evenings_on_time_run(self, tmp_path, rn):
-        _, run, ledger = rn
-        _seed(tmp_path, ledger, "2030-03-04", tp(4, 17, 23))                       # 週一 17:23 準時取過
-        f = Fetch()
-        r = run(tmp_path, tp(5, 5, 27), f, catch_up=True)                          # 週二清晨補抓模式：最近 17:00＝週一 17:00，已涵蓋
-        assert r.status == "not_yet_published" and f.calls == []
-
-    def test_previous_catch_up_does_not_cover_the_next_business_day(self, tmp_path, rn):
-        _, run, ledger = rn
-        _seed(tmp_path, ledger, "2030-03-05", tp(5, 5, 27))                        # 週二清晨補抓的是週一資料
-        f = Fetch()
-        r = run(tmp_path, tp(6, 5, 27), f, catch_up=True)                          # 週三清晨：最近 17:00＝週二 17:00，晚於上次嘗試 → 補抓週二
-        assert r.status != "not_yet_published" and len(f.calls) == 1 and r.taipei_day == "2030-03-06"
-
-    def test_weekend_run_catches_up_friday_once_then_is_covered(self, tmp_path, rn):
-        _, run, ledger = rn
-        f = Fetch()
-        assert run(tmp_path, tp(9, 5, 27), f, catch_up=True).status != "not_yet_published"      # 週六清晨補抓週五
-        assert len(f.calls) == 1
-        assert run(tmp_path, tp(9, 11), f, catch_up=True).status == "not_yet_published"          # 週六再跑：已涵蓋
-        assert run(tmp_path, tp(10, 5), f, catch_up=True).status == "not_yet_published"          # 週日：最近 17:00 仍是週五，已涵蓋
-        assert run(tmp_path, tp(11, 5), f, catch_up=True).status == "not_yet_published"          # 週一清晨：同上
-        assert len(f.calls) == 1
-
-    def test_monday_morning_catches_up_a_missed_friday(self, tmp_path, rn):
-        _, run, ledger = rn
-        _seed(tmp_path, ledger, "2030-03-07", tp(7, 17, 23))                       # 週四準時取過；週五沒取到
-        f = Fetch()
-        r = run(tmp_path, tp(11, 5), f, catch_up=True)
-        assert r.status != "not_yet_published" and len(f.calls) == 1
-
-    def test_always_true_injected_judge_cannot_tell_holidays_apart(self, tmp_path, rn):
-        """（歷史案例）以「恆為營業日」的注入判定跑補抓：平日國定假日無從區分，會取到前一營業日資料並如實存檔（資料日以官方列為準）。
-        真實接線須注入已核營業日判定（休市→not_business_day，見 TestBusinessDayProof）。"""
+    def test_on_time_path_unchanged_with_and_without_flag(self, tmp_path, rn):
         _, run, _ = rn
         f = Fetch()
-        assert run(tmp_path, tp(6, 5, 0), f, catch_up=True).status != "not_yet_published" and len(f.calls) == 1
+        r = run(tmp_path, tp(5, 17, 23), f, catch_up=True)                         # 17:00 後走正常發布路徑，不看營業曆
+        assert r.status == "updated" and len(f.calls) == 1
 
-    def test_at_most_one_get_per_taipei_day_even_when_the_evening_run_is_on_time(self, tmp_path, rn):
-        _, run, _ = rn
-        f = Fetch()
-        run(tmp_path, tp(5, 5, 27), f, catch_up=True)                              # 清晨補抓＝當日唯一一次
-        r = run(tmp_path, tp(5, 17, 23), f, catch_up=True)                         # 同日傍晚準時 run
-        assert r.status == "already_attempted_today" and len(f.calls) == 1
 
-    def test_on_time_run_path_unchanged_with_catch_up_flag(self, tmp_path, rn):
-        _, run, _ = rn
-        f = Fetch()
-        r = run(tmp_path, tp(5, 17, 23), f, catch_up=True)
-        assert r.status != "not_yet_published" and len(f.calls) == 1
-
-    def test_dry_run_with_catch_up_only_judges(self, tmp_path, rn):
+# ═══════ Q36：營業日早晨不 GET、不補昨日、不記帳 ═══════
+class TestBusinessDayMorning:
+    def test_business_day_0900_no_get_no_ledger_then_1723_gets_once(self, tmp_path, rn):
         _, run, ledger = rn
         f = Fetch()
-        called = []
-        r = run(tmp_path, tp(5, 5, 27), f, catch_up=True, dry_run=True, business_day=lambda d: called.append(d) or True)
-        # dry-run 零網路：營業日證明（可能打休市表）一律不呼叫；本機無休市表→calendar_unverified（不 GET、不寫帳）
-        assert r.status == "not_yet_published" and r.reason == "calendar_unverified" and called == []
-        assert f.calls == [] and read_ledger(ledger, cache_dir=tmp_path).entries == ()
+        r = run(tmp_path, tp(6, 9, 0), f, catch_up=True, business_day=cal())
+        assert r.status == "not_yet_published" and r.reason == "business_day_pending" and r.attempted is False
+        assert f.calls == [] and _empty_ledger(tmp_path, ledger)
+        r2 = run(tmp_path, tp(6, 17, 23), f, catch_up=True, business_day=cal())
+        assert r2.status == "updated" and len(f.calls) == 1                        # 當日額度完整留給 17:23
+
+    def test_morning_does_not_catch_up_yesterday_even_if_yesterday_is_missing(self, tmp_path, rn):
+        _, run, _ = rn
+        f = Fetch()
+        r = run(tmp_path, tp(5, 5, 27), f, catch_up=True, business_day=cal())      # 週二清晨，週一資料缺：仍不補（今日是營業日）
+        assert r.reason == "business_day_pending" and f.calls == []
 
 
-# ═══════ fail closed 不變 ═══════
+# ═══════ Q36：非營業日補抓（已證才補）═══════
+class TestNonBusinessDayCatchUp:
+    def test_holiday_weekday_catches_latest_business_day_once(self, tmp_path, rn):
+        _, run, ledger = rn
+        f = Fetch()
+        r = run(tmp_path, tp(6, 5, 27), f, catch_up=True, business_day=cal({D(3, 6)}))   # 週三休市；目標＝週二 03-05；回應資料日 03-05
+        assert r.status == "updated" and r.as_of == "2030-03-05" and r.reason is None and len(f.calls) == 1
+        assert [e.taipei_day for e in read_ledger(ledger, cache_dir=tmp_path).entries] == ["2030-03-06", "2030-03-06"]   # in_flight＋結果（同一執行日）
+
+    def test_weekend_saturday_targets_friday_and_old_response_is_disclosed_not_passed_off(self, tmp_path, rn4):
+        _, run, ledger, _c = rn4
+        f = Fetch()
+        r = run(tmp_path, tp(9, 5, 0), f, catch_up=True, business_day=cal())       # 週六；目標＝週五 03-08；回應資料日只到 03-05（舊）
+        assert r.status == "updated" and r.as_of == "2030-03-05" and r.reason == "stale_data_day" and len(f.calls) == 1
+        r2 = run(tmp_path, tp(9, 11, 0), f, catch_up=True, business_day=cal())     # 同執行日再跑：已取過一次（含舊值）→ 不靜默發第二次
+        assert r2.status == "already_attempted_today" and len(f.calls) == 1
+        r3 = run(tmp_path, tp(10, 5, 0), f, catch_up=True, business_day=cal())     # 隔日（週日）：舊值不算已取得 → 新執行日可再取 1 次
+        assert r3.status == "updated" and r3.reason == "stale_data_day" and len(f.calls) == 2
+
+    def test_monday_holiday_walks_back_over_weekend_to_friday(self, tmp_path, rn):
+        _, run, _ = rn
+        f = Fetch()
+        seen: list = []
+
+        def spy(d):
+            seen.append(d)
+            return cal({D(3, 11)})(d)
+        run(tmp_path, tp(11, 5, 0), f, catch_up=True, business_day=spy)
+        assert [d.isoformat() for d in seen] == ["2030-03-11", "2030-03-10", "2030-03-09", "2030-03-08"] and len(f.calls) == 1
+
+    def test_already_obtained_data_day_is_not_fetched_again(self, tmp_path, rn):
+        _, run, _ = rn
+        f = Fetch()
+        run(tmp_path, tp(6, 5, 27), f, catch_up=True, business_day=cal({D(3, 6), D(3, 7)}))     # 週三休市補到 03-05
+        r = run(tmp_path, tp(7, 5, 27), f, catch_up=True, business_day=cal({D(3, 6), D(3, 7)}))  # 週四也休市：目標仍 03-05，已取得
+        assert r.status == "not_yet_published" and r.reason == "already_obtained" and len(f.calls) == 1
+
+    def test_morning_get_blocks_evening_get_and_discloses_why(self, tmp_path, rn):
+        _, run, _ = rn
+        f = Fetch()
+        run(tmp_path, tp(6, 5, 27), f, catch_up=True, business_day=cal({D(3, 6)}))             # 休市週三清晨已實際 GET
+        r = run(tmp_path, tp(6, 17, 23), f, catch_up=True, business_day=cal({D(3, 6)}))        # 同台北日傍晚
+        assert r.status == "already_attempted_today" and r.prior_outcome == "ok" and len(f.calls) == 1
+
+    def test_the_two_endpoints_have_independent_obtained_state_and_ledgers(self, tmp_path):
+        f = Fetch()
+        assert _f1(tmp_path, tp(6, 5, 27), f, catch_up=True, business_day=cal({D(3, 6)})).status == "updated"
+        r = _f2(tmp_path, tp(6, 5, 30), f, catch_up=True, business_day=cal({D(3, 6)}))
+        assert r.status == "updated" and len(f.calls) == 2                         # 11755 自己的快取／帳本不受 11672 影響
+
+
+# ═══════ Q36：營業曆／快取不可證 → 不猜、不取 ═══════
+class TestUnverifiedNeverGuesses:
+    def test_no_calendar_injected(self, tmp_path, rn):
+        _, run, ledger = rn
+        f = Fetch()
+        r = run(tmp_path, tp(9, 5, 0), f, catch_up=True, business_day=None)
+        assert r.status == "not_yet_published" and r.reason == "calendar_unverified" and f.calls == [] and _empty_ledger(tmp_path, ledger)
+
+    @pytest.mark.parametrize("bad_day", [D(3, 9), D(3, 8)], ids=["today_unknown", "lookback_day_unknown"])
+    def test_calendar_gap_on_today_or_lookback_day(self, tmp_path, rn, bad_day):
+        _, run, _ = rn
+        f = Fetch()
+
+        def gap(d):
+            if d == bad_day:
+                raise RuntimeError("table missing")
+            return cal()(d)
+        r = run(tmp_path, tp(9, 5, 0), f, catch_up=True, business_day=gap)
+        assert r.reason == "calendar_unverified" and f.calls == []
+
+    @pytest.mark.parametrize("junk", [lambda d: None, lambda d: "yes", lambda d: 1])
+    def test_non_bool_verdict_is_unverified(self, tmp_path, rn, junk):
+        _, run, _ = rn
+        f = Fetch()
+        assert run(tmp_path, tp(9, 5, 0), f, catch_up=True, business_day=junk).reason == "calendar_unverified" and f.calls == []
+
+    def test_no_business_day_within_lookback_is_unverified(self, tmp_path, rn):
+        _, run, _ = rn
+        f = Fetch()
+        assert run(tmp_path, tp(9, 5, 0), f, catch_up=True, business_day=lambda d: False).reason == "calendar_unverified" and f.calls == []
+
+    def test_dry_run_never_consults_the_calendar(self, tmp_path, rn):
+        _, run, ledger = rn
+        f = Fetch()
+        called: list = []
+        r = run(tmp_path, tp(9, 5, 0), f, catch_up=True, dry_run=True, business_day=lambda d: called.append(d) or True)
+        assert r.reason == "calendar_unverified" and called == [] and f.calls == [] and _empty_ledger(tmp_path, ledger)
+
+    def test_corrupt_cache_is_not_guessed(self, tmp_path, rn4):
+        _, run, _l, cache = rn4
+        (tmp_path / cache).write_text("{not json", encoding="utf-8")
+        f = Fetch()
+        r = run(tmp_path, tp(9, 5, 0), f, catch_up=True, business_day=cal())
+        assert r.reason == "cache_unverified" and f.calls == []
+
+    def test_unparsable_cache_as_of_is_not_guessed(self, tmp_path, rn4):
+        _, run, _l, cache = rn4
+        (tmp_path / cache).write_text(json.dumps({"as_of": "not-a-date"}), encoding="utf-8")
+        f = Fetch()
+        assert run(tmp_path, tp(9, 5, 0), f, catch_up=True, business_day=cal()).reason == "cache_unverified" and f.calls == []
+
+
+# ═══════ fail closed 不變（帳本／時鐘／並發）═══════
 class TestFailClosedUnchanged:
-    def test_corrupt_ledger_does_not_fetch_in_catch_up(self, tmp_path, rn):
+    def test_corrupt_ledger_does_not_fetch(self, tmp_path, rn):
         _, run, ledger = rn
         (tmp_path / ledger).write_text("{not json", encoding="utf-8")
         f = Fetch()
-        r = run(tmp_path, tp(5, 5, 27), f, catch_up=True)
+        r = run(tmp_path, tp(9, 5, 0), f, catch_up=True, business_day=cal())
         assert r.status == "ledger_unreadable" and f.calls == []
-
-    @pytest.mark.parametrize("bad_at", ["garbage", "2030-03-04T09:00:00"], ids=["unparsable", "naive"])
-    def test_unparsable_or_naive_attempt_time_is_conservatively_covered(self, tmp_path, rn, bad_at):
-        _, run, ledger = rn
-        append_ledger(LedgerEntry(taipei_day="2030-03-03", attempted_at=bad_at, outcome="ok"), ledger, cache_dir=tmp_path)
-        f = Fetch()
-        r = run(tmp_path, tp(5, 5, 27), f, catch_up=True)
-        assert r.status == "not_yet_published" and f.calls == []
 
     def test_clock_regression_still_blocks(self, tmp_path, rn):
         _, run, ledger = rn
-        append_ledger(LedgerEntry(taipei_day="2030-03-09", attempted_at=tp(9, 5).astimezone(timezone.utc).isoformat(), outcome="ok"), ledger, cache_dir=tmp_path)
+        append_ledger(LedgerEntry(taipei_day="2030-03-12", attempted_at=tp(12, 5).astimezone(timezone.utc).isoformat(), outcome="ok"), ledger, cache_dir=tmp_path)
         f = Fetch()
-        r = run(tmp_path, tp(5, 18), f, catch_up=True)
+        r = run(tmp_path, tp(9, 5, 0), f, catch_up=True, business_day=cal())
         assert r.status == "clock_regressed" and f.calls == []
 
-    def test_the_two_endpoints_use_their_own_ledgers(self, tmp_path):
-        _seed(tmp_path, LEDGER_FILENAME_FMTQIK, "2030-03-04", tp(4, 17, 23))
+    def test_failed_get_counts_once_and_is_not_obtained(self, tmp_path, rn):
+        _, run, ledger = rn
+
+        class Bad(Fetch):
+            def __call__(self, endpoint_id):
+                self.calls.append(endpoint_id)
+                return OpenApiFetch(endpoint_id=endpoint_id, ok=False, body=None, fetched_at=datetime(2030, 3, 9, tzinfo=timezone.utc), error_code="transient")
+        f = Bad()
+        r = run(tmp_path, tp(9, 5, 0), f, catch_up=True, business_day=cal())
+        assert r.attempted is True and r.status != "updated" and len(f.calls) == 1
+        r2 = run(tmp_path, tp(9, 9, 0), f, catch_up=True, business_day=cal())      # 同執行日：失敗也算一次、不靜默再發
+        assert r2.status == "already_attempted_today" and len(f.calls) == 1
+        r3 = run(tmp_path, tp(10, 5, 0), Fetch(), catch_up=True, business_day=cal())  # 隔日：失敗沒寫快取＝不算已取得 → 可再取
+        assert r3.status == "updated"
+
+    def test_claim_held_by_another_process_blocks(self, tmp_path):
+        from src.data.stock.official_cache_store import claim_taipei_day
+        assert claim_taipei_day("2030-03-09", cache_dir=tmp_path)
         f = Fetch()
-        assert _f2(tmp_path, tp(5, 5, 27), f, catch_up=True).status != "not_yet_published" and len(f.calls) == 1   # 11755 帳本空→補抓；11672 帳本不影響
+        r = _f1(tmp_path, tp(9, 5, 0), f, catch_up=True, business_day=cal())
+        assert r.status == "claimed_by_other" and f.calls == []
 
-
-# ═══════ 截止時點函式 ═══════
-CUT_CASES = [
-    (tp(5, 5, 0), tp(4, 17)), (tp(4, 5, 0), datetime(2030, 3, 1, 17, tzinfo=TZ8)),
-    (tp(9, 12), tp(8, 17)), (tp(10, 23, 59), tp(8, 17)), (tp(8, 17), tp(8, 17)), (tp(8, 16, 59), tp(7, 17)),
-    (tp(11, 17), tp(11, 17)), (tp(11, 16, 59), tp(8, 17)),
-]
-
-
-class TestCutoff:
-    @pytest.mark.parametrize("now,want", CUT_CASES)
-    @pytest.mark.parametrize("fn", [p1._latest_publish_cutoff, p2._latest_publish_cutoff], ids=["fmtqik", "mi5mins"])
-    def test_latest_weekday_1700(self, fn, now, want):
-        assert fn(now) == want
-
-    def test_the_two_copies_agree_over_two_weeks(self):
-        t = datetime(2030, 3, 1, 0, 0, tzinfo=TZ8)
-        for i in range(14 * 24 * 2):
-            now = t + timedelta(minutes=30 * i)
-            assert p1._latest_publish_cutoff(now) == p2._latest_publish_cutoff(now), now
+    def test_rerun_after_success_same_day(self, tmp_path, rn):
+        _, run, _ = rn
+        f = Fetch()
+        run(tmp_path, tp(6, 5, 0), f, catch_up=True, business_day=cal({D(3, 6)}))
+        r = run(tmp_path, tp(6, 5, 30), f, catch_up=True, business_day=cal({D(3, 6)}))
+        assert r.status != "updated" and len(f.calls) == 1
 
 
 # ═══════ CLI ═══════
@@ -242,111 +307,56 @@ class TestCli:
         assert seen == [("strict", False), ("tolerant", False, True), ("tolerant", True, True)]
 
 
+
 # ═══════ 突變（拿掉防線測試必須轉紅）═══════
 class TestMutations:
     REL = {"fmtqik": "src/services/official_twse_cache_producer.py", "mi5mins": "src/services/official_twse_mi5mins_cache_producer.py"}
 
-    def _run_mut(self, key, old, new, tmp, now, f):
-        mod = load_mutant(self.REL[key], old, new, name=f"mut_catchup_{key}")
+    def _run(self, key, old, new, tmp, now, f, **kw):
+        mod = load_mutant(self.REL[key], old, new, name=f"mut_cu_{key}")
         try:
             if key == "fmtqik":
-                return mod.run_fmtqik_cache_update(now=now, cache_dir=tmp, fetch=f, catch_up=True, business_day=_ok)
-            return mod.run_mi5mins_cache_update(now=now, cache_dir=tmp, fetch=f, notice_text=NOTICE, catch_up=True, business_day=_ok)
+                return mod.run_fmtqik_cache_update(now=now, cache_dir=tmp, fetch=f, catch_up=True, **kw)
+            return mod.run_mi5mins_cache_update(now=now, cache_dir=tmp, fetch=f, notice_text=NOTICE, catch_up=True, **kw)
         finally:
-            drop_mutant(f"mut_catchup_{key}")
+            drop_mutant(f"mut_cu_{key}")
 
-    @pytest.mark.parametrize("key,ledger", [("fmtqik", LEDGER_FILENAME_FMTQIK), ("mi5mins", LEDGER_FILENAME_MI5MINS)])
-    def test_dropping_the_covered_check_refetches_every_run(self, tmp_path, key, ledger):
-        _seed(tmp_path, ledger, "2030-03-04", tp(4, 17, 23))
+    @pytest.mark.parametrize("key", ["fmtqik", "mi5mins"])
+    def test_dropping_business_day_pending_check_would_get_in_the_morning(self, tmp_path, key):
         f = Fetch()
-        r = self._run_mut(key, "if at.tzinfo is None or at.utcoffset() is None or at >= cutoff:", "if False:", tmp_path, tp(5, 5, 27), f)
-        assert r.status != "not_yet_published" and len(f.calls) == 1               # 突變＝已涵蓋仍重抓；真碼同情境必 not_yet_published（見 TestCatchUp）
+        self._run(key, "    if ok_today:\n        return REASON_BUSINESS_DAY_PENDING, None", "    if False:\n        return REASON_BUSINESS_DAY_PENDING, None",
+                      tmp_path, tp(6, 9, 0), f, business_day=cal())
+        assert len(f.calls) == 1                                                       # 突變：營業日早晨照樣往下走去 GET；真碼 0 次（見 TestBusinessDayMorning）
 
-    @pytest.mark.parametrize("key,ledger", [("fmtqik", LEDGER_FILENAME_FMTQIK), ("mi5mins", LEDGER_FILENAME_MI5MINS)])
-    def test_strict_comparison_would_miss_the_boundary(self, tmp_path, key, ledger):
-        _seed(tmp_path, ledger, "2030-03-04", tp(4, 17, 0))                          # 恰在 17:00:00
+    @pytest.mark.parametrize("key", ["fmtqik", "mi5mins"])
+    def test_dropping_obtained_check_refetches(self, tmp_path, key):
+        (_f1 if key == "fmtqik" else _f2)(tmp_path, tp(6, 5, 27), Fetch(), catch_up=True, business_day=cal({D(3, 6), D(3, 7)}))
         f = Fetch()
-        real = (_f1 if key == "fmtqik" else _f2)(tmp_path, tp(5, 5, 27), f, catch_up=True)
-        assert real.status == "not_yet_published" and f.calls == []                  # 真碼：>= → 已涵蓋
-        r = self._run_mut(key, "or at >= cutoff:", "or at > cutoff:", tmp_path, tp(5, 5, 27), f)
-        assert r.status != "not_yet_published"                                       # 突變：> → 邊界被漏掉而重抓
+        r = self._run(key, "        if have >= target:", "        if False:", tmp_path, tp(7, 5, 27), f, business_day=cal({D(3, 6), D(3, 7)}))
+        assert r.status == "updated" and len(f.calls) == 1                           # 突變：已取得仍重取；真碼見 test_already_obtained
+
+    @pytest.mark.parametrize("key", ["fmtqik", "mi5mins"])
+    def test_truthy_instead_of_strict_bool_would_accept_junk(self, tmp_path, key):
+        f = Fetch()
+        r = self._run(key, "return ok if isinstance(ok, bool) else None", "return bool(ok)", tmp_path, tp(9, 5, 0), f, business_day=lambda d: 1)
+        assert r.reason == "business_day_pending"                                     # 突變：1 被當 True（週六被誤證為營業日）；真碼＝calendar_unverified
+
+    @pytest.mark.parametrize("key", ["fmtqik", "mi5mins"])
+    def test_dropping_stale_disclosure(self, tmp_path, key):
+        f = Fetch()
+        r = self._run(key, "REASON_STALE_DATA_DAY if catch_target is not None and as_of_iso < catch_target else None", "None", tmp_path, tp(9, 5, 0), f, business_day=cal())
+        assert r.status == "updated" and r.reason is None                            # 突變：舊值不揭露；真碼必為 stale_data_day
 
     @pytest.mark.parametrize("key", ["fmtqik", "mi5mins"])
     def test_dropping_the_catch_up_condition_changes_default_behaviour(self, tmp_path, key):
-        """若 `catch_up` 條件被拿掉（永遠補抓）→ 預設（catch_up=False）也會在清晨 GET；真碼預設必不 GET。"""
         f = Fetch()
-        mod = load_mutant(self.REL[key], "if not (catch_up and not _catch_up_covered(cache_dir, taipei)):", "if False:", name=f"mut_catchup2_{key}")
+        mod = load_mutant(self.REL[key], "        if not catch_up:\n", "        if False:\n", name=f"mut_cu2_{key}")
         try:
-            r = (mod.run_fmtqik_cache_update(now=tp(5, 5, 27), cache_dir=tmp_path, fetch=f, business_day=_ok) if key == "fmtqik"
-                 else mod.run_mi5mins_cache_update(now=tp(5, 5, 27), cache_dir=tmp_path, fetch=f, notice_text=NOTICE, business_day=_ok))
+            r = (mod.run_fmtqik_cache_update(now=tp(9, 5, 0), cache_dir=tmp_path, fetch=f, business_day=cal()) if key == "fmtqik"
+                 else mod.run_mi5mins_cache_update(now=tp(9, 5, 0), cache_dir=tmp_path, fetch=f, notice_text=NOTICE, business_day=cal()))
         finally:
-            drop_mutant(f"mut_catchup2_{key}")
-        assert r.status != "not_yet_published" and len(f.calls) == 1
-
-
-# ═══════ 營業日證明（Q35 (i)：補抓目標日必須由已核營業日來源證明）═══════
-class TestBusinessDayProof:
-    def test_no_calendar_injected_means_no_get_with_visible_reason(self, tmp_path, rn):
-        _k, run, _l = rn
-        f = Fetch()
-        r = run(tmp_path, tp(5, 5, 27), f, catch_up=True, business_day=None)
-        assert r.status == "not_yet_published" and r.reason == "calendar_unverified" and f.calls == [] and r.attempted is False
-
-    def test_known_weekday_closure_is_not_fetched(self, tmp_path, rn):
-        _k, run, _l = rn
-        f = Fetch()
-        seen = []
-
-        def closed(day):
-            seen.append(day)
-            return False
-        r = run(tmp_path, tp(5, 5, 27), f, catch_up=True, business_day=closed)
-        assert r.status == "not_yet_published" and r.reason == "not_business_day" and f.calls == []
-        assert [d.isoformat() for d in seen] == ["2030-03-04"]                     # 目標日＝最近一個應已發布的平日（週一），不是執行日
-
-    @pytest.mark.parametrize("bad", [lambda d: (_ for _ in ()).throw(RuntimeError("no table")), lambda d: None, lambda d: "yes", lambda d: 1])
-    def test_calendar_gaps_or_garbage_fail_closed(self, tmp_path, rn, bad):
-        _k, run, _l = rn
-        f = Fetch()
-        r = run(tmp_path, tp(5, 5, 27), f, catch_up=True, business_day=bad)
-        assert r.status == "not_yet_published" and r.reason == "calendar_unverified" and f.calls == []
-
-    def test_proven_business_day_fetches_once_then_rerun_is_covered(self, tmp_path, rn):
-        _k, run, _l = rn
-        f = Fetch()
-        assert run(tmp_path, tp(5, 5, 27), f, catch_up=True, business_day=_ok).status != "not_yet_published"
-        r2 = run(tmp_path, tp(5, 9, 0), f, catch_up=True, business_day=_ok)
-        assert r2.status == "not_yet_published" and len(f.calls) == 1
-
-    def test_ledger_already_succeeded_never_consults_or_fetches(self, tmp_path, rn):
-        _k, run, ledger = rn
-        _seed(tmp_path, ledger, "2030-03-04", tp(4, 17, 23))
-        f = Fetch()
-        called = []
-        r = run(tmp_path, tp(5, 5, 27), f, catch_up=True, business_day=lambda d: called.append(d) or True)
-        assert r.status == "not_yet_published" and f.calls == [] and called == []
-
-    def test_late_publication_same_day_default_path_unaffected(self, tmp_path, rn):
-        _k, run, _l = rn
-        f = Fetch()
-        r = run(tmp_path, tp(5, 17, 23), f, catch_up=True, business_day=None)       # 準時路徑不需營業曆
-        assert r.status != "not_yet_published" and len(f.calls) == 1
-
-    def test_weekend_target_is_friday_and_checked(self, tmp_path, rn):
-        _k, run, _l = rn
-        f = Fetch()
-        seen = []
-        run(tmp_path, tp(9, 5, 27), f, catch_up=True, business_day=lambda d: seen.append(d) or True)
-        assert [d.isoformat() for d in seen] == ["2030-03-08"]
-
-    def test_dropping_the_proof_would_fetch_on_closure(self, tmp_path):
-        mod = load_mutant("src/services/official_twse_cache_producer.py", "if verdict is not None:", "if False:", name="mut_proof")
-        try:
-            f = Fetch()
-            r = mod.run_fmtqik_cache_update(now=tp(5, 5, 27), cache_dir=tmp_path, fetch=f, catch_up=True, business_day=lambda d: False)
-        finally:
-            drop_mutant("mut_proof")
-        assert r.status != "not_yet_published" and len(f.calls) == 1               # 突變：休市日也補抓；真碼見上方測試
+            drop_mutant(f"mut_cu2_{key}")
+        assert r.status != "not_yet_published" or r.reason is not None               # 突變：預設也走補抓判定；真碼預設 reason 恆 None
 
 
 class TestVerifiedBusinessDay:
@@ -385,15 +395,13 @@ class TestVerifiedBusinessDay:
         from datetime import date
 
         from src.services.trading_calendar_service import is_verified_business_day as ok
-        self._stub(monkeypatch, closed={date(2030, 3, 4)})
+        self._stub(monkeypatch, closed={date(2030, 3, 6), date(2030, 3, 5)})        # 今日（週三）與週二休市 → 目標＝週一 03-04；回應資料日 03-05 ≥ 目標
         f = Fetch()
-        r = _f1(tmp_path, tp(5, 5, 27), f, catch_up=True, business_day=ok)
-        assert r.reason == "not_business_day" and f.calls == []
+        r = _f1(tmp_path, tp(6, 5, 27), f, catch_up=True, business_day=ok)
+        assert r.status == "updated" and len(f.calls) == 1 and r.reason is None
         self._stub(monkeypatch, unavailable=True)
-        r = _f1(tmp_path, tp(5, 5, 27), f, catch_up=True, business_day=ok)
-        assert r.reason == "calendar_unverified" and f.calls == []
-        self._stub(monkeypatch)
-        assert _f1(tmp_path, tp(5, 5, 27), f, catch_up=True, business_day=ok).status != "not_yet_published" and len(f.calls) == 1
+        r = _f1(tmp_path, tp(10, 5, 27), f, catch_up=True, business_day=ok)
+        assert r.reason == "calendar_unverified" and len(f.calls) == 1
 
 
 class TestCliSecondEndpoint:
@@ -428,8 +436,9 @@ class TestCliSecondEndpoint:
         assert "second = run_second(dry_run=args.dry_run, **_kw)" in text
 
 
+
 class TestVerifiedBusinessDayYear:
-    def test_cross_year_target_uses_target_year_not_execution_year(self, monkeypatch, tmp_path):
+    def test_cross_year_today_and_target_years_both_queried(self, monkeypatch, tmp_path):
         from datetime import date
 
         from src.data.stock import twse_holiday_fetcher as hf
@@ -440,13 +449,13 @@ class TestVerifiedBusinessDayYear:
             covered_years = frozenset({2030, 2031})
 
             def dates_of(self, kind):
-                return set()
+                return {date(2031, 1, 1)} if kind == "closed" else set()
 
         def fake(*, taipei_year):
             years.append(taipei_year)
             return Cal()
         monkeypatch.setattr(hf, "fetch_twse_holiday_calendar", fake)
         f = Fetch()
-        now = datetime(2031, 1, 1, 5, 0, tzinfo=TZ8)                                # 週三清晨：最近應發布＝2030-12-31（週二）17:00
+        now = datetime(2031, 1, 1, 5, 0, tzinfo=TZ8)                                # 元旦休市：今日已證非營業日；目標＝2030-12-31（週二）
         r = _f1(tmp_path, now, f, catch_up=True, business_day=ok)
-        assert years == [2030] and r.status != "not_yet_published" and len(f.calls) == 1
+        assert 2031 in years and 2030 in years and r.status == "updated" and len(f.calls) == 1
