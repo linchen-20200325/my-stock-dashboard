@@ -106,7 +106,8 @@ def test_release_axis_matrix():
     assert cls(has_value=False, as_of=None).release is S.NOT_YET_PUBLISHED      # 無值且尚未發布≠缺值
     assert cls(has_value=False, as_of=None, now=now_at(2026, 12, 11, 18)).release is S.MISSING_DATA
     assert cls(has_value=False, as_of=None, next_expected_release_at=None).release is S.MISSING_DATA
-    assert cls(as_of=None).release is S.MISSING_DATA
+    j = cls(as_of=None)                                                      # 有值但無資料日 → 無法判定(非缺值)
+    assert j.release is S.UNDETERMINED and j.reason == "有值但無資料日"
     assert cls(next_expected_release_at=None).release is S.UNDETERMINED          # 時點未證實，不以抓取日補
     assert cls(as_of=date(2026, 12, 12)).release is S.UNDETERMINED               # 未來資料日
     assert cls(as_of=datetime(2026, 12, 10, 1, tzinfo=TP)).release is S.UNDETERMINED
@@ -499,3 +500,75 @@ def test_ttl_units_closed_set():
     assert RC.TTL_UNITS == ("s", "min", "d")
     for u in ("sec", "m", "h", "S", "seconds"):
         assert freshness_dimensions(date(2026, 12, 10), now=now_at(2026, 12, 11), ttl_value=5, ttl_unit=u).ttl is None
+
+
+class _Secret:
+    """帶私值的錯型別物件：repr／str 皆含標記；若例外訊息用 `!r`／`{x}` 回顯就會洩漏。"""
+    MARK = "SECRET-HOLDING-9999"
+    __hash__ = None          # 供 content_of 的「不可雜湊」入口
+
+    def __repr__(self) -> str:
+        return self.MARK
+
+    __str__ = __repr__
+
+
+_SEC = _Secret()
+_OK_NOW = now_at(2026, 12, 11, 10)
+_OK_KEY = lambda x: RC.DataKey("a", T, None)          # noqa: E731
+
+# 每個入口各自把 secret 放進「該入口被驗證的那個參數」（O1 S1：逐處 !r 突變須各自轉紅）
+_ECHO_ENTRIES = {
+    "require_bool": lambda: cls(has_value=_SEC),
+    "classify_now": lambda: cls(now=_SEC),
+    "classify_upstream_state": lambda: cls(upstream_state=_SEC),
+    "classify_next_release": lambda: cls(next_expected_release_at=_SEC),
+    "assess_now": lambda: RC.assess_release("twse_fmtqik", T, now=_SEC, calendar=cal()),
+    "dimensions_now": lambda: RC.freshness_dimensions(T, now=_SEC),
+    "datakey_identity": lambda: RC.DataKey(_SEC, T, None),
+    "datakey_observation_date": lambda: RC.DataKey("a", _SEC, None),
+    "datakey_version": lambda: RC.DataKey("a", T, _SEC),
+    "dedupe_key_of": lambda: RC.dedupe_by_key([1], lambda x: _SEC, lambda x: 1),
+    "dedupe_content_of": lambda: RC.dedupe_by_key([1], _OK_KEY, lambda x: _SEC),
+    "select_evaluated_at": lambda: RC.select_version_at(
+        [1], key_of=_OK_KEY, available_at_of=lambda x: None, evaluated_at=_SEC),
+    "monthly_due_day_today": lambda: RC.monthly_release_with_due_day(
+        "2026-10-01", lag_days=10, today=_SEC),
+}
+
+
+@pytest.mark.parametrize("name", sorted(_ECHO_ENTRIES))
+def test_exception_messages_do_not_echo_raw_input(name):
+    """G1 SHOULD／O1 S1：13 個例外入口各自只回顯型別名，不回顯原值。"""
+    with pytest.raises((TypeError, ValueError)) as ei:
+        _ECHO_ENTRIES[name]()
+    msg = str(ei.value)
+    assert _Secret.MARK not in msg
+    assert "_Secret" in msg                       # 型別名有回顯
+
+
+@pytest.mark.parametrize("prior,state,reason", [
+    (True, S.NOT_YET_PUBLISHED, "無值且尚未到應發布時點，前期齊備已證"),
+    (None, S.UNDETERMINED, "無值且前期齊備未證，不下「尚未發布」結論"),
+    (False, S.RELEASE_DUE, "無值且前期有已到期缺口"),
+])
+def test_no_value_not_yet_state_and_reason_agree(prior, state, reason):
+    """AI2 M4 原因分支：無值且未到點，狀態與原因必須一致（三組皆固定字串）。"""
+    j = cls(has_value=False, as_of=None, prior_complete=prior)       # now 10:00 < 17:00
+    assert (j.release, j.reason) == (state, reason)
+
+
+@pytest.mark.parametrize("src_kw,src_state", [
+    (dict(upstream_state="FETCH_FAILED"), S.FETCH_FAILED),
+    (dict(source_quarantined=True), S.SOURCE_QUARANTINED),
+])
+@pytest.mark.parametrize("prior,state,reason", [
+    (True, S.NOT_YET_PUBLISHED, "無值且尚未到應發布時點，前期齊備已證"),
+    (None, S.UNDETERMINED, "無值且前期齊備未證，不下「尚未發布」結論"),
+    (False, S.RELEASE_DUE, "無值且前期有已到期缺口"),
+])
+def test_source_axis_does_not_overwrite_release_reason(src_kw, src_state, prior, state, reason):
+    """負控：來源軸存在時，release 軸狀態／原因不被覆寫，primary 仍取來源軸。"""
+    j = cls(has_value=False, as_of=None, prior_complete=prior, **src_kw)
+    assert (j.release, j.reason) == (state, reason)
+    assert src_state in j.source_states and j.primary is src_state
