@@ -27,6 +27,7 @@ from html import escape
 
 import streamlit as st
 
+from shared.ui2_contract import text as _T
 from shared.ui2_contract.local_lookup_request import LocalProof
 from shared.ui2_contract.models import FieldState, PageVM
 from shared.ui2_contract.official_market_day import (
@@ -36,12 +37,15 @@ from shared.ui2_contract.official_market_day import (
 from src.services.ui2.real_canonical import exception_code
 from src.ui2.components.html import (
     delta_below_html, kbar_chart_html, market_l1_html, official_market_day_head_html, official_market_day_unavailable_html,
-    official_market_day_unavailable_note_html, official_market_day_vm_html, primary_slot_html,
+    official_market_day_unavailable_note_html, official_market_day_vm_html, primary_slot_html, skeleton_slot_html,
 )
 from src.ui2.views._page import _md, render_cards, render_sections, render_title, section_l1_html
 from src.ui2.views.target import derive_local_proof
 from shared.ui2_contract.return_keep import valid_kbar_days
 
+#: AC §3.1 缺口空槽草稿開關（**預設關**＝與先前逐位元相同）。開啟後在核心卡／大盤當日資料之後、OneBrain 之前多畫 4 個確定性空槽
+#: （國際市場／VIX 與門檻／總經迷你圖／研究圖；`text.MARKET_SKELETON_SLOTS_DRAFT`）。⛔ 私值／新 schema／caller／新 CSS；標題＝Copy 候選。
+MARKET_SKELETON_DRAFT: bool = False
 ONEBRAIN_SECTION_ID = "onebrain"
 TWII_CARD_ID = "twii"
 
@@ -169,6 +173,9 @@ def render(vm: PageVM, market_day=None) -> None:
         _md(delta_below_html(vm.context.delta))
     render_cards(vm)
     render_official_market_day(market_day)     # R23.162 O-1a：核心卡之後、OneBrain 之前的獨立區塊（旗標關＝零輸出）
+    if MARKET_SKELETON_DRAFT:
+        for _sid, _title in _T.MARKET_SKELETON_SLOTS_DRAFT:
+            _md(skeleton_slot_html(_sid, _title, _T.MARKET_SKELETON_REASON))
     onebrain = next((s for s in vm.context.sections if s.section_id == ONEBRAIN_SECTION_ID and s.level == "L1"), None)
     if onebrain is not None:
         _md(f'<div class="ui2-m-onebrain" data-ui2-l1="onebrain">{section_l1_html(onebrain)}</div>')

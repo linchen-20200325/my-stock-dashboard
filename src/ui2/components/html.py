@@ -352,6 +352,16 @@ def _hold_slot_chip() -> str:
 
 
 @blank_line_safe
+def skeleton_slot_html(slot_id: str, title: str, reason: str) -> str:
+    """R7 §2 確定性空槽（草稿；`HOLD_ME_SKELETON_DRAFT` 開才呼叫）：重用既有 `ui2-primary-slot` 版型（零新 CSS）；
+    固定 not_provided 晶片＋原因句；⛔ 圖形／假列／0／任何數值。全部字串 escape。"""
+    return (f'<div class="ui2-primary-slot" data-ui2-l1="{escape(slot_id)}" data-axis="capability" data-state="not_provided">'
+            f'<div role="heading" aria-level="2" class="ui2-section-title">{escape(title)}</div>'
+            f'<div class="ui2-primary-slot__body">{_hold_slot_chip()}'
+            f'<span class="ui2-primary-slot__reason">{escape(reason)}</span></div></div>')
+
+
+@blank_line_safe
 def hold_status_html(fs: FirstScreenVM) -> str:
     """組合狀態行（Wireframes §4.1 ①／§4.2 header 列）：`組合：<既有欄位> · 資料日 <> · 判得出 <>`。
 
@@ -429,7 +439,7 @@ def hold_table_html(slot: FieldVM | None = None) -> str:
 
 
 @blank_line_safe
-def hold_body_html(onebrain_html: str = "", table_slot: FieldVM | None = None) -> str:
+def hold_body_html(onebrain_html: str = "", table_slot: FieldVM | None = None, extra_slots_html: str = "") -> str:
     """第一屏之後（DOM＝手機順序：建議持股水位 → Primary 空槽 → 持股表 → OneBrain（頁底；R6-UI-S3，客戶 c7471280909 ⑤、
     Active Contract §14 ⑤ 取代 DEC-157 原順序）；桌機 grid 位置由 shell CSS 決定（`.ui2-h-ob` grid-area）；⚠️ 桌機目前仍是 `"ob ob" "pr cap" "tb tb"`（OneBrain 在首列），尚未移到頁底——待 css 變更授權後另批，本函式只保證 DOM／手機順序）。
 
@@ -447,7 +457,7 @@ def hold_body_html(onebrain_html: str = "", table_slot: FieldVM | None = None) -
                f'<div class="ui2-primary-slot__body">{_hold_slot_chip()}'
                f'<span class="ui2-primary-slot__reason">{escape(_T.HOLD_PRIMARY_REASON)}</span></div>'
                f'<div class="ui2-primary-slot__spec" data-ui2-spec="1">{escape(_T.HOLD_PRIMARY_SPEC)}</div></div>')
-    return '<div class="ui2-h-body">' + cap + primary + hold_table_html(table_slot) + ob + "</div>"
+    return '<div class="ui2-h-body">' + cap + primary + hold_table_html(table_slot) + extra_slots_html + ob + "</div>"
 
 
 # ════════════════════════════════════════════════════════════════════

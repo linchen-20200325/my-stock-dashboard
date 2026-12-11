@@ -313,6 +313,40 @@ def _vm_hash(vm: PageVM) -> str:
     return hashlib.sha1(legacy_repr(vm).encode("utf-8")).hexdigest()[:16]
 
 
+#: R7 Copy 定稿 M08（GPT c7581270667）：📊 利差卡「現行可見字更正」——只有 spread 卡的 label／reason 兩處字串改變。
+#: 等價證明＝把新字還原成 base 舊字後逐位等於未改的 base 基準（基準值本身不動；每個字串須恰好落在預期次數，否則即有其他漂移）。
+_SPREAD_NEW_LABEL, _SPREAD_OLD_LABEL = "利差（美債 10Y−2Y）", "利差"
+_SPREAD_NEW_REASON = "資料來源、日期與使用授權尚未確認，暫不提供"
+_PMI_OLD_REASON = "台灣 PMI 與景氣燈號意義不同，用哪一個尚待定義"
+_PMI_NEW_REASON = "此項目尚未開放"
+
+
+def _restore_pmi(txt: str, _n: int) -> str:
+    """僅還原 pmi 卡（以 key 'pmi' 之 repr 片段定位）的 reason。"""
+    marker = "PMI／景氣"
+    i = txt.find(marker)
+    if i < 0:
+        return txt
+    j = txt.find(_PMI_NEW_REASON, i)
+    if j < 0:
+        return txt
+    return txt[:j] + _PMI_OLD_REASON + txt[j + len(_PMI_NEW_REASON):]
+
+
+_SPREAD_OLD_REASON = "「利差」尚無正式定義（10Y-2Y／10Y-3M／M1B-M2 擇一，待定義）"
+
+
+def _market_repr_restoring_spread(vm: PageVM) -> str:
+    from tests.fixtures.ui2_vm_repr_baseline import legacy_repr
+    txt = legacy_repr(vm)
+    assert txt.count(_SPREAD_NEW_REASON) == 1 and txt.count(_SPREAD_NEW_LABEL) == 2, (
+        txt.count(_SPREAD_NEW_REASON), txt.count(_SPREAD_NEW_LABEL))
+    # PMI 卡 reason 改用既有「此項目尚未開放」（GPT Q40）：還原舊字串後與 base 比對
+    n_pmi = txt.count(_PMI_NEW_REASON)
+    txt = txt.replace(_SPREAD_NEW_REASON, _SPREAD_OLD_REASON).replace(_SPREAD_NEW_LABEL, _SPREAD_OLD_LABEL)
+    return _restore_pmi(txt, n_pmi)
+
+
 #: 在 base（origin/main 2fd0773e）上以同一組 snapshot 計算的 `repr(PageVM)` 雜湊（前 16 碼）。key＝「{snapshot}|{page}」。
 #: 📊 的值＝**未含新區塊**的 base VM；實作後以「去掉新區塊」的 VM 比對（見下）。
 BASE_HASHES: dict[str, str] = {
@@ -472,7 +506,9 @@ def test_n9_other_four_pages_and_market_minus_the_block_are_bit_identical_to_bas
             # 同上：💼 頁名改「💼 持有」→ 該頁 VM 只有 `title` 欄改變；還原舊值後須逐位等於 base 基準。
             assert vm.title == PAGE_LABELS[P4_HOLD] == "💼 持有", vm.title
             vm = dataclasses.replace(vm, title="💼 持股")
-        assert _vm_hash(vm) == BASE_HASHES[f"{name}|{p}"], (name, p)
+        got = (hashlib.sha1(_market_repr_restoring_spread(vm).encode("utf-8")).hexdigest()[:16]
+               if p == P4_MARKET else _vm_hash(vm))
+        assert got == BASE_HASHES[f"{name}|{p}"], (name, p)
 
 
 # ═══════════════════════════ N5 識別字 production 只准出現在 real_canonical.py

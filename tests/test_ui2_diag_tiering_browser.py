@@ -18,6 +18,8 @@ import pytest
 from shared.ui2_contract import diag as D
 from tests.ui2_browser import launch_or_fail, require_browser
 
+pytestmark = pytest.mark.ui2_browser
+
 ROOT = Path(__file__).resolve().parents[1]
 LAUNCHER = "tests/ui2_viewport/diag_tiering_launcher.py"
 STATES = [s.name for s in D.DiagStatus]            # 五態

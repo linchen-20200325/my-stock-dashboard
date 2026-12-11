@@ -129,8 +129,8 @@ def test_item_keys_and_vocab_verbatim():
     assert set(ITEM_UNITS) == set(ITEM_KINDS) == set(ITEM_KEYS)
     assert E.SR_BARS_MIN == 5 and E.SR_BARS_MAX == 20
     assert E.SOURCE_LABELS == frozenset({"FinMind:TaiwanStockPrice:raw_http", "本機匯入（使用者提供檔案）",
-                                         "證交所（TWSE）上市個股日成交資訊｜資料集 11549｜OGDL 第1版",
-                                         "使用者提交檔｜證交所上市個股日成交資訊（資料集 11549）｜授權 OGDL 第1版｜官方下載路徑未驗證",
+                                         "證交所（TWSE）上市個股日成交資訊｜資料集 11549",
+                                         "使用者提交檔｜證交所上市個股日成交資訊（資料集 11549）｜授權條款待核｜官方下載路徑未驗證",
                                          "FinMind 資料集 TaiwanStockPrice（您的帳號取得）"})                    # R23.136：第五個具名核准顯示值（舊 FinMind 標籤保留）
     assert E.PRICE_BASES == frozenset({"unadjusted", "unadjusted_declared", "unverified"})
 
@@ -1057,11 +1057,11 @@ class TestSourceBasisGate:
                           ("unverified", TWSE, False)}
 
     def test_twse_source_is_controlled_literal_and_mirrors_a_module_constant(self):
-        assert E.SOURCE_LABEL_TWSE_DAILY_11549 == SOURCE_TWSE_DAILY == "證交所（TWSE）上市個股日成交資訊｜資料集 11549｜OGDL 第1版"
+        assert E.SOURCE_LABEL_TWSE_DAILY_11549 == SOURCE_TWSE_DAILY == "證交所（TWSE）上市個股日成交資訊｜資料集 11549"
         for bad in ("已驗證", "即時", "FinMind", "聲明", "使用者"):
             assert bad not in E.SOURCE_LABEL_TWSE_DAILY_11549
         assert E.SOURCE_LABEL_TWSE_DAILY_11549 not in E.LOCAL_SOURCE_LABELS
-        for off_by_one in (TWSE + " ", TWSE[:-1], TWSE.replace("11549", "11371"), TWSE.replace("第1版", "第2版")):
+        for off_by_one in (TWSE + " ", TWSE[:-1], TWSE.replace("11549", "11371"), TWSE + "｜OGDL 第1版"):
             with pytest.raises(ValueError):
                 api_evidence(source_label=off_by_one)
 
@@ -1751,7 +1751,7 @@ def test_gate_function_rejects_nonbool_flags_and_nonstr_basis_without_raising():
 # 7. #1199 R23.123：本機 11549 使用者提交檔 — 一個封閉來源顯示值＋一個精確組合＋兩條固定限制句
 #    （總管逐字核准；使用者提交＝取得方式，非口徑聲明；本類別使用真實核准表）
 # ════════════════════════════════════════════════════════════════════
-_L11549_LABEL = "使用者提交檔｜證交所上市個股日成交資訊（資料集 11549）｜授權 OGDL 第1版｜官方下載路徑未驗證"
+_L11549_LABEL = "使用者提交檔｜證交所上市個股日成交資訊（資料集 11549）｜授權條款待核｜官方下載路徑未驗證"
 _L11549_SINGLE = "僅單日一根，均線等指標需更多日資料，未補 0。"
 _L11549_UNIT = "量為檔內「成交股數」欄原值，單位未經系統驗證。"
 _L11549_ITEMS = (E.LIMITATION_BASIS_UNVERIFIED, E.LIMITATION_MA_REFERENCE, E.LIMITATION_SESSION_ONLY)
@@ -1780,7 +1780,7 @@ class TestLocal11549Approval:
         assert _L11549_LABEL in E.SOURCE_LABELS
         assert _L11549_LABEL not in E.LOCAL_SOURCE_LABELS                                  # 不沿用舊本機「declared=True／fetched_at=None」語意
         assert TWSE != _L11549_LABEL and LOCAL != _L11549_LABEL                           # 既有三個 label 一字不動
-        assert LOCAL == "本機匯入（使用者提供檔案）" and TWSE == "證交所（TWSE）上市個股日成交資訊｜資料集 11549｜OGDL 第1版"
+        assert LOCAL == "本機匯入（使用者提供檔案）" and TWSE == "證交所（TWSE）上市個股日成交資訊｜資料集 11549"
 
     def test_exact_combo_is_approved_and_constructible(self):
         combo = (_L11549_LABEL, False, False, "unverified")
@@ -1803,7 +1803,7 @@ class TestLocal11549Approval:
                 _combo_evidence(_L11549_LABEL, d, v, pb)
 
     def test_negative_unapproved_or_off_by_one_labels_are_rejected(self):
-        for bad in (_L11549_LABEL + " ", _L11549_LABEL[:-1], _L11549_LABEL.replace("11549", "11371"), _L11549_LABEL.replace("第1版", "第2版"),
+        for bad in (_L11549_LABEL + " ", _L11549_LABEL[:-1], _L11549_LABEL.replace("11549", "11371"), _L11549_LABEL.replace("授權條款待核", "授權 OGDL 第1版"),
                     _L11549_LABEL.replace("未驗證", "已驗證"), "使用者提交檔", "使用者提交檔｜任意文字", ""):
             assert E.source_basis_combination_allowed(bad, False, False, "unverified") is False
             with pytest.raises(ValueError):

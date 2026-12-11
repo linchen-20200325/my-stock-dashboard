@@ -143,10 +143,10 @@ FRESHNESS_STATES: frozenset = frozenset({FRESHNESS_FRESH, FRESHNESS_STALE, FRESH
 SOURCE_LABEL_FINMIND_STOCK_PRICE = "FinMind:TaiwanStockPrice:raw_http"
 SOURCE_LABEL_LOCAL_IMPORT = "本機匯入（使用者提供檔案）"
 #: 鏡像 A 的 TWSE 11549 單日解析模組之來源顯名常數（逐字；測試比對）。
-SOURCE_LABEL_TWSE_DAILY_11549 = "證交所（TWSE）上市個股日成交資訊｜資料集 11549｜OGDL 第1版"
+SOURCE_LABEL_TWSE_DAILY_11549 = "證交所（TWSE）上市個股日成交資訊｜資料集 11549"
 #: #1199 R23.123 總管具名核准的來源顯示值（逐字；UI 既有「來源」前綴不重複）。使用者提交＝取得方式，非口徑聲明；≤`quote_view.SOURCE_MAX_LEN`（測試實量）。
 #: 刻意**不**列入 `LOCAL_SOURCE_LABELS`（該集合隱含 declared＝True 與 fetched_at＝None 的舊本機語意）；本標籤的口徑組合為 declared＝False／unverified。
-SOURCE_LABEL_LOCAL_TWSE_DAILY_11549 = "使用者提交檔｜證交所上市個股日成交資訊（資料集 11549）｜授權 OGDL 第1版｜官方下載路徑未驗證"
+SOURCE_LABEL_LOCAL_TWSE_DAILY_11549 = "使用者提交檔｜證交所上市個股日成交資訊（資料集 11549）｜授權條款待核｜官方下載路徑未驗證"
 #: #1199 R23.136 總管核准的來源顯示值（P F7；逐字；UI 既有「來源」前綴不重複）：「您的帳號取得」＝取得方式（本機私人、使用本人 FinMind 帳號），
 #: **不是**價格口徑聲明，也**不構成**第三方資料權利授權；≤`quote_view.SOURCE_MAX_LEN`（測試實量）。舊標籤 `SOURCE_LABEL_FINMIND_STOCK_PRICE` 與其組合、相等測試一併保留。
 SOURCE_LABEL_FINMIND_LOCAL_ACCOUNT = "FinMind 資料集 TaiwanStockPrice（您的帳號取得）"

@@ -2829,9 +2829,9 @@ from src.data.stock.stock_local_ohlcv import SOURCE_LOCAL_IMPORT, parse_local_oh
 
 #: 與 `svc.TWSE_11549_HEADER` **獨立**的字面值（改壞 svc 的常數時此處不跟著變 → 測試轉紅）。
 _TW_HEADER = ("日期", "證券代號", "證券名稱", "成交股數", "成交金額", "開盤價", "最高價", "最低價", "收盤價", "漲跌價差", "成交筆數")
-_TW_OLD_TWSE_LABEL = "證交所（TWSE）上市個股日成交資訊｜資料集 11549｜OGDL 第1版"           # 解析器既有來源常數（保留不動；本分支不再使用它當顯示來源）
+_TW_OLD_TWSE_LABEL = "證交所（TWSE）上市個股日成交資訊｜資料集 11549"           # 解析器既有來源常數（保留不動；本分支不再使用它當顯示來源）
 #: R23.123 總管逐字核准的來源欄值（獨立字面值；UI 另加「來源」前綴）與兩個固定限制句。
-_TW_SOURCE = "使用者提交檔｜證交所上市個股日成交資訊（資料集 11549）｜授權 OGDL 第1版｜官方下載路徑未驗證"
+_TW_SOURCE = "使用者提交檔｜證交所上市個股日成交資訊（資料集 11549）｜授權條款待核｜官方下載路徑未驗證"
 _TW_LIM_SINGLE = "僅單日一根，均線等指標需更多日資料，未補 0。"
 _TW_LIM_VOLUME = "量為檔內「成交股數」欄原值，單位未經系統驗證。"
 _TW_NAME_MARK = "ZZ合成名稱ZZ"                       # 證券名稱欄的哨兵：不得出現在任何輸出
@@ -2874,7 +2874,7 @@ class TestTwse11549HeaderDispatch:
         assert svc.TWSE_11549_HEADER == _TW_HEADER and len(set(_TW_HEADER)) == 11
 
     def test_l0_constants_the_l3_depends_on_are_the_approved_verbatim_strings(self):
-        assert _E0.SOURCE_LABEL_USER_SUBMITTED_11549 == _TW_SOURCE and len(_TW_SOURCE) == 52 <= 64
+        assert _E0.SOURCE_LABEL_USER_SUBMITTED_11549 == _TW_SOURCE and len(_TW_SOURCE) == 47 <= 64
         assert _E0.USER_SUBMITTED_11549_LIMITATIONS == (_TW_LIM_SINGLE, _TW_LIM_VOLUME)
         assert svc.SOURCE_LABEL_USER_SUBMITTED_11549 is _E0.SOURCE_LABEL_USER_SUBMITTED_11549
         assert not hasattr(svc, "SOURCE_PREFIX_CUSTOMER_11549")                                   # 上一版的「客戶提交之 11549 檔」前綴已取消

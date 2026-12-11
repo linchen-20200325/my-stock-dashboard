@@ -585,8 +585,9 @@ class TestResultType:
     def test_source_label_cites_the_dataset_and_never_claims_verification_or_finmind(self):
         from shared.ui2_contract.quote_view import SOURCE_MAX_LEN
         s = tw.SOURCE_LABEL
-        for need in ("證交所（TWSE）上市個股日成交資訊", "資料集 11549", "OGDL 第1版"):
+        for need in ("證交所（TWSE）上市個股日成交資訊", "資料集 11549"):
             assert need in s
+        assert "OGDL" not in s and "授權" not in s            # 11549 定稿（GPT c7581270667）：來源標示不含授權版本宣稱
         for forbidden in ("已驗證", "即時", "FinMind", "finmind", "驗證通過"):
             assert forbidden not in s and forbidden not in tw.ATTRIBUTION
         assert 0 < len(s) <= SOURCE_MAX_LEN and s == s.strip()

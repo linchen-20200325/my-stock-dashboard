@@ -86,7 +86,7 @@ L3。可 import L0（`shared.*`）、L1（`src.data.stock.*`）、L2（`src.comp
   空白行之後才出現的混合表頭同樣 REJECT；精確契約是「**第一行**」逐字吻合，故空白行後的精確 11 欄表頭**不**走 TWSE（落入 REJECT，fail loud）。
 - **LEGACY**：其餘一切（英文歷史 CSV、任何與 11 欄名無交集的表頭）照舊走 `parse_local_ohlcv_csv`，行為與先前**逐位元相同**（本檔該段未改一行）。
 TWSE 路徑的據實限制（R23.123）：
-- **來源**：VM 與證據同一個封閉字串 `SOURCE_LABEL_USER_SUBMITTED_11549`（「使用者提交檔｜證交所上市個股日成交資訊（資料集 11549）｜授權 OGDL 第1版｜官方下載路徑未驗證」，≤64 字）。
+- **來源**：VM 與證據同一個封閉字串 `SOURCE_LABEL_USER_SUBMITTED_11549`（「使用者提交檔｜證交所上市個股日成交資訊（資料集 11549）｜授權條款待核｜官方下載路徑未驗證」，≤64 字）。
   「使用者提交」是**取得方式**（非官方直抓、官方下載路徑／發布時間 NV），**不是**價格口徑的使用者聲明：VM 層與證據層的 declared 旗標**一致為 False**，口徑 `unverified`、
   `price_basis_verified` 恆為 False。解析器的既有來源常數與舊 TWSE 組合不動（本分支以 `dataclasses.replace` 只換組裝物的 `source`）。`fetched_at=None`＝抓取時間未知（不讀 mtime）。
 - **兩個固定限制句**（L0 `USER_SUBMITTED_11549_LIMITATIONS`）：由本分支附加在證據的 `limitations`（L0 只許此來源含有）；僅單日一根、不補 0；量為檔內「成交股數」欄原值、單位未驗證。
