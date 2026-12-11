@@ -566,12 +566,13 @@ def fetch_5_years_cash_flow(stock_code: str, token: str = "") -> dict:
     """
     import hashlib
     _tk = hashlib.sha256(str(token or "").encode("utf-8")).hexdigest()[:12]
-    _key = (stock_code, _tk)
+    _q31 = bool(FH_B5Y_Q31_CANDIDATE and _q30_flag_on())      # 實際生效的候選路徑（含 Q30 旗標條件）
+    _key = (stock_code, _tk, _q31) if _q31 else (stock_code, _tk)   # 旗標關：鍵與 main 相同；開：獨立冷卻（G1：旗標切換不沿用另一路徑的失敗冷卻）
     _hit, _gen = _cash_flow_5y_fail_cooldown.begin(_key)
     if _hit is not _FC_NO_HIT:
         return _hit
     try:
-        _res = (_fetch_5_years_cash_flow_body(stock_code, token, True) if (FH_B5Y_Q31_CANDIDATE and _q30_flag_on())
+        _res = (_fetch_5_years_cash_flow_body(stock_code, token, True) if _q31
                 else _fetch_5_years_cash_flow_body(stock_code, token))   # 旗標關：呼叫與 main 逐位元組相同
     except _CachedFailure as _cf:
         return _cash_flow_5y_fail_cooldown.fail(_key, _gen, _cf.payload)
@@ -930,10 +931,10 @@ def _fetch_5_years_cash_flow_body_q31(stock_code: str, token: str = "") -> dict:
         j = r.json()
         if j.get("status") != 200:
             # JSON status≠200(402/429/5xx 等)＝確定失敗:回原 error 結果但不入快取(§1.A-3)
-            raise _CachedFailure({**_empty, "label": f"FinMind status={j.get('status')}"})
+            raise _CachedFailure({**_empty, "label": "資料暫時無法取得"})
         if not j.get("data"):
             # status=200＋空 data＝確定性「沒有資料」,照舊快取
-            return {**_empty, "label": f"FinMind status={j.get('status')}"}
+            return {**_empty, "label": "資料不足"}
 
         df = pd.DataFrame(j["data"])
         df["date"] = pd.to_datetime(df["date"])

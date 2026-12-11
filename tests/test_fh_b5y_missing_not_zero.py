@@ -473,7 +473,7 @@ def test_mutation_bs_transient_failure_cached_as_missing_turns_red(monkeypatch, 
 
 def test_mutation_flag_ignored_leaks_candidate_into_formal_path_turns_red(monkeypatch, tmp_path):
     """突變：包裝層無視旗標一律走候選 → 旗標關時會發 BalanceSheet 請求並輸出 components_state（flag-off 對拍測試必紅）。"""
-    r = _run_mutated(monkeypatch, tmp_path, "if (FH_B5Y_Q31_CANDIDATE and _q30_flag_on())", "if True",
+    r = _run_mutated(monkeypatch, tmp_path, "_q31 = bool(FH_B5Y_Q31_CANDIDATE and _q30_flag_on())", "_q31 = True",
                      _CASES[0][1], "mutflag", bs=_CASES[0][2], flag=False)
     assert "components_state" in r                      # 旗標關仍出現候選欄位＝洩漏
 
@@ -534,6 +534,29 @@ def test_both_flags_on_takes_candidate_path(monkeypatch):
 def test_mutation_q30_gate_removed_leaks_candidate_under_mismatch(monkeypatch, tmp_path):
     """突變：拿掉 Q30 旗標條件 → Q31 開／Q30 關時候選邏輯外洩（錯配假負向）。"""
     monkeypatch.setattr(F, "FH_B_UNKNOWN_NOT_EVALUATED", False)
-    r = _run_mutated(monkeypatch, tmp_path, "if (FH_B5Y_Q31_CANDIDATE and _q30_flag_on())", "if (FH_B5Y_Q31_CANDIDATE and True)",
+    r = _run_mutated(monkeypatch, tmp_path, "_q31 = bool(FH_B5Y_Q31_CANDIDATE and _q30_flag_on())", "_q31 = bool(FH_B5Y_Q31_CANDIDATE and True)",
                      _case("K8")[1], "mutq30gate", bs=_case("K8")[2])
     assert r["status"] == "insufficient_data"          # 正常碼此情境走 legacy＝ok（見上）
+
+
+def test_fail_cooldown_key_separates_flag_paths(monkeypatch):
+    """G1：旗標關下的失敗冷卻不得沿用到旗標開（反之亦然）。"""
+    monkeypatch.setattr(TW._cash_flow_5y_fail_cooldown, "seconds", 600.0)
+    bad = {"status": 402, "data": []}
+    monkeypatch.setattr(TW, "FH_B5Y_Q31_CANDIDATE", False)
+    sess = _Sess(bad, _bs(None))
+    with patch.object(TW, "build_proxy_session", lambda: sess):
+        r_off = TW.fetch_5_years_cash_flow("CD1", "t")
+    assert r_off["status"] == "error"
+    monkeypatch.setattr(TW, "FH_B5Y_Q31_CANDIDATE", True)                    # Q30 旗標已由 autouse 開
+    sess2 = _Sess(_cf([240] * 5, [-70] * 5, [-40] * 5), _bs(_B50))
+    with patch.object(TW, "build_proxy_session", lambda: sess2):
+        r_on = TW.fetch_5_years_cash_flow("CD1", "t")
+    assert r_on["status"] == "ok" and sess2.calls                             # 未被 off 路徑的冷卻擋下
+
+
+def test_q31_failure_labels_do_not_expose_vendor_or_status():
+    for bad in ({"status": 402, "data": []}, {"status": 200, "data": []}):
+        r = _run(bad, "LB1")
+        assert "FinMind" not in r["label"] and "status" not in r["label"], r
+        TW.fetch_5_years_cash_flow.clear()
