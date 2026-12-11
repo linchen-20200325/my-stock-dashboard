@@ -1,7 +1,7 @@
 # R7 資料集日期契約草稿（B-DS-FRESH-B；2026-12-07；main c422c0b0）
 
-> **狀態：草稿／證據文件。非正式門檻、非核准、非生效規則。** 不放行任何原保留 Gate；不新增新鮮度門檻、日曆或 production 接線；`RIGHTS_VERIFIED_SOURCE_AVAILABLE` 未碰。
-> 出處：#1199 c7485564845（B-DS-FRESH-CONTRACT-RESEARCH 結果）、AI2 裁決（採 B＋負控測試；候選 A 程式碼暫不建，待 producer 接入時再做，列 BACKLOG 由 C1 收；候選 C 須客戶裁示，裁示前一律 undeterminable）。
+> **狀態：草稿／證據文件；其中 §1「發布節奏」列（Q36）、§5 候選 C（資料發布時效共同口徑）與 §7（來源參數事實表）已依 GPT c7581270667（2026-12-11）為現行，其餘仍為草案。非正式門檻、非核准。** 不放行任何原保留 Gate；不新增新鮮度門檻、日曆或 production 接線；`RIGHTS_VERIFIED_SOURCE_AVAILABLE` 未碰。
+> 出處：#1199 c7485564845（B-DS-FRESH-CONTRACT-RESEARCH 結果）、AI2 裁決（採 B＋負控測試；候選 A 程式碼暫不建，待 producer 接入時再做，列 BACKLOG 由 C1 收；候選 C 已由 GPT c7581270667 裁定為現行共同口徑，見 §5）。
 > 讀法：FACT＝讀碼可驗（附 檔:符號，不寫行號）；INFERENCE＝推論；NV＝未證。全稱判斷原為單組 grep；D1 已以 AST import 圖與突變複核（#1199 c7485640056：引擎前向閉包 51 模組、含 official／mi5mins／twse_market_day 者 0；11755 無 registry 條目），其餘 FACT 仍以各列標註為準。
 > 配套負控測試：`tests/test_dataset_date_not_engine_guard.py`（純新增；鎖「FRESHNESS_POLICY 無資料集鍵」「DATA_REGISTRY 無以數字 11672／11755 出現的條目」「引擎側模組不 import 官方資料集模組」「以資料集數字 11672／11755 出現的 src／shared 檔＝精確集合」；與 `test_twse_openapi_no_production_caller.py`（EXTRA_TOKENS 含 `MI_5MINS_HIST`）已覆蓋的端點名／import 情形**不重複**（D1 #1199 c7485640056 更正））。
 
@@ -11,7 +11,7 @@
 1. **「三個資料集」實為兩個**：FMTQIK 是 data.gov.tw **11672** 的 OpenAPI 端點名（`src/data/stock/official_cache_store.py:DATASET_FMTQIK = "data.gov.tw:dataset:11672"`；`shared/ui2_contract/official_market_day.py:URL_DATASET`）；11755 對應 `MI_5MINS_HIST`（`src/services/official_twse_mi5mins_cache_producer.py:DATASET_MI5MINS`、`docs/DECISIONS.md` DEC-231 範圍句）。
 2. **repo 內沒有任何一份真實發布證據**：`data_cache/official/` 只有 `NOTICE.md`（ls 實測）；所有 fixtures 為合成資料（`tests/_official_twse_testkit.py:row/body_of`）。官方「實際發布時點」＝NV（`src/data/stock/twse_market_day.py` 檔頭自述「官方發布時點未知」）。排程的「台北 17:23」是**本專案取數時點**，不是官方發布時點。
 3. **現存新鮮度機制全是「別人的門檻」**：`official_twse_freshness`＝引擎 3 交易日（限制 4 禁用為正式）；O-1a 服務用 `STALE_DAYS_DAILY=7` 曆日（`shared/staleness.py`）。兩者皆非資料集自有契約。
-4. （研究組推薦；**AI2 已裁決：採 B＋負控測試，候選 A 暫不建**）推薦：**候選 A（只契約化「日期可呈現、新鮮度＝無法判定」＋身分/日期/去重鍵）**，門檻與日曆另列客戶裁示（候選 C）。
+4. （研究組推薦；**AI2 已裁決：採 B＋負控測試，候選 A 暫不建**）推薦：**候選 A（只契約化「日期可呈現、新鮮度＝無法判定」＋身分/日期/去重鍵）**，共同口徑（候選 C）已由 GPT c7581270667 裁定，見 §5。
 
 ## 1. 三名稱／兩資料集 身分與屬性對照
 | 項目 | 11672（端點 FMTQIK） | 11755（端點 MI_5MINS_HIST） |
@@ -23,7 +23,7 @@
 | data registry 條目 | **有**：「大盤成交統計」identifier `FMTQIK`、frequency `daily`、`state_key=None`（FACT `src/data/core/data_registry.py` DATA_REGISTRY） | **無**（grep `11755\|MI_5MINS` 於 data_registry.py 0 命中；R2 盤點 A17 亦載「登記外」）。未經第二組驗證 |
 | 日期欄 | `Date`，嚴格 7 碼**民國**YYYMMDD→西元（FACT `twse_market_day:_parse_roc_date`、`parse_fmtqik`） | 同（`parse_mi_5mins_hist`，同檔） |
 | 其他欄 | `TradeVolume/TradeValue/Transaction/TAIEX/Change`；單位官方未聲明（`UNITS_DECLARED_BY_OFFICIAL=False`） | `OpeningIndex/HighestIndex/LowestIndex/ClosingIndex`（同檔檔頭） |
-| 發布節奏 | 官方：NV。本專案：`cron '23 9 * * 1-5'` UTC＝台北平日 17:23；producer 過 `PUBLISH_AFTER_TAIPEI_HOUR=17` 才取（FACT `.github/workflows/publish_official_twse_daily.yml`、`official_twse_cache_producer:PUBLISH_AFTER_TAIPEI_HOUR`）。每台北日各端點最多 1 次 GET＝專案自設保守限頻，非官方（FACT producer docstring） | 同；官方頁自述「最新月份之逐日資料」，實際窗口列數＝NV（FACT mi5mins producer docstring） |
+| 發布節奏 | 官方：NV。本專案：`cron '23 9 * * 1-5'` UTC＝台北平日 17:23；producer 過 `PUBLISH_AFTER_TAIPEI_HOUR=17` 才取（FACT `.github/workflows/publish_official_twse_daily.yml`、`official_twse_cache_producer:PUBLISH_AFTER_TAIPEI_HOUR`）。每個端點每個執行台北日最多 1 次實際 GET＝專案自設保守預算（Q36＝GPT c7581270667 (ii)；資料日另作去重鍵；17:00／17:23 僅適用此兩個 TWSE 端點，非其他來源共同門檻），非官方（FACT producer docstring） | 同；官方頁自述「最新月份之逐日資料」，實際窗口列數＝NV（FACT mi5mins producer docstring） |
 | 去重鍵 | 解析層**不去重、不排序**，要求嚴格遞增，重複日期→invalid（FACT `twse_market_day` 檔頭規則 3）。落地去重＝日快照以**資料日 as_of** 為檔名、write-once（FACT `write_bytes_once`、`tests/test_official_twse_mi5mins_producer.py` 「named by the data date as_of not the fetch day」）。同一帳本鍵＝（台北日、端點範圍 claim） | 同 |
 | as_of 口徑 | 最後一列 `Date`（`rows[-1]`）；與 `fetched_at`（UTC，抓取時間，非發布時間）分離；讀取層驗 `as_of==最後列`、`as_of_after_fetch_day`（FACT `official_twse_cache_fact_service:REASON_AS_OF_MISMATCH/REASON_AS_OF_AFTER_FETCH`） | 同（producer `meta["as_of"]`） |
 | 讀取層（fact） | **有** `official_twse_cache_fact_service.get_official_close_fact` | **無**（grep `mi5mins` 非 tests 僅 producer＋3 個 scripts：`update_official_twse_cache.py`、`publish_data_pr.py`、`merge_official_twse_data_pr.py`）。未經第二組驗證 |
@@ -70,13 +70,39 @@
 - 自決理由：純內部契約、未定義任何門檻/日曆語意，屬資料真實性防護。
 ### 候選 B：文件化契約（docs-only）— **工程自決**
 - 做：把本報告 §1/§4 升為 docs 契約草稿（身分、欄名、格式、去重鍵、as_of 口徑、NV 清單）。不做：不改程式。檔案：新 docs 一份。優：零風險、可供客戶裁示引用；缺：無機器鎖。風險：文件漂移（本檔 §8.2.A.0 規則式問題）。
-### 候選 C：資料集正式新鮮度（門檻＋日曆）— **須客戶裁示**
-- 做（裁示後）：由客戶定「N 個交易日／曆日」與日曆來源（候選：`twse_holiday_fetcher` 官方休市表，其格式屬 INFERENCE 未拿到真實回應），以資料集自有常數（不是 `DAILY_MAX_LAG_TRADING_DAYS`、不進 `FRESHNESS_POLICY`）判定。不做：不硬映引擎鍵。
-- 須客戶裁示理由：門檻值＝正式 threshold 的值/語意（v1.0 Stop Gate「正式 threshold」）、日曆來源涉新 production data 依賴與官方發布時點 NV；與限制(4)「未核門檻＝無法判定」一致，核定前不得實作。優：給出真正新鮮判定；缺：依賴未驗證的發布時點與休市表；風險：重蹈「借用引擎 3 日」覆轍。
+### 候選 C：資料發布時效共同口徑（GPT c7581270667【12/11 雙案資料發布時效共同口徑】已裁定；現行）
+> 股票交易日、基金NAV估值日與發布/可得時點、取得時點、執行日分立；共同產品原則＝按各資料項/合法來源/標的級別/頻率及已核發布日曆與時區判下一應有發布，未到應發布時點不因本日資料尚未出而判過期，亦不因當日下載舊資料即判新鮮；實際發布未證不填取得日，發布規則/資料日期/日曆未核則無法判定，區分尚未發布/取數失敗/來源隔離/缺資料/未評。延遲、距今、預期發布落差、TTL獨立。取得後依資料身份+觀測日+適用版本/修訂去重及核日期，不能把週二下載週一NAV當週二NAV；正式修訂仍依原契約。
 
-**推薦**：A（＋B 作證據文件）立即可行；C 列為待客戶裁示事項，裁示前一律維持 `undeterminable`。理由：A/B 不產生任何未核門檻，且補上 §3 缺口的負控。
+- 四量分立（GPT c7581270667 M3；原文）：改各自欄：資料日距今(曆日/已核交易日)、發布至取得延遲(時間差)、應發布缺口(已到期且缺的目標觀測期與最早欠缺截止時刻，不能用下一未到期發布日掩歷史缺口)、快取保存期限TTL(原單位，秒/分/天不強轉，非資料有效期)；weekday推估不冒交易日。
+- 單一判定入口（GPT c7581270667 M2；規則句）：新鮮度只有單一正式判定入口，須核時區、有證據的日曆覆蓋上界、評估瞬間與 next_expected_release_at；日粒度只顯示日期，不下日內是否已發布的結論；17:00 是專案自訂的取數窗口，不是官方發布證明；缺規則、日曆或覆蓋期一律無法判定；已證資料早於自訂窗口取得，不得只因窗口就判錯。
+- 狀態分立（規則句；P1 c7613868155 對照 #1695）：RELEASE_DUE＝已到預期發布時點而最新一期尚未取得（已有前期值），或前期有已到期缺口；完全無值且已到期＝MISSING_DATA，兩者不混讀；與尚未發布、取數失敗、來源隔離、未評、無法判定各自分立。
+- 狀態獨立（GPT c7581270667 M4；規則句）：來源與取數狀態跟新鮮度互相獨立；已知的隔離、失敗或未執行原因要保留，不得由它推斷資料新舊；日曆或規則未知只影響新鮮度；未到發布時點時，「沒有值」不得算成應有缺值。
+- 同鍵異值（GPT c7581270667 M1；原文）：取代為相同身份/觀測日/版本且規範化內容相同才冪等；同鍵異值conflict隔離、禁止任選首筆/最後筆，未證修訂版本不自行編號冒官方；不同已證版本留存及PIT可得時間後選適用，不一律當衝突。
+- 不新增真取數／排程／正式金融門檻／權利／私值／部署；既有 Gate 不變；其他文件只引用本節，不複製正文。各來源參數見 §7。
+
+**推薦**：A（＋B 作證據文件）立即可行；C 已有現行口徑（上）；發布規則、資料日期或日曆未核之項一律維持 `undeterminable`。理由：A/B 不產生任何未核門檻，且補上 §3 缺口的負控。
 
 ## 6. NV 清單
 官方實際發布時點；11755 窗口列數與真實回應形狀；holidaySchedule 真實回應格式（來源檔自述未驗）；repo 無真實快取樣本可驗節奏；授權/排程合法性（NOTICE 自述 NV/HOLD）；「11755 無 consumer/registry」之全稱判斷（grep 見上，未經第二組驗證）。
 
-（本檔為草稿，非生效規則；沙箱路徑已移除）
+## 7. 來源參數事實表（B1 c7612270074 純唯讀盤點，GPT c7581270667 (2)；只列事實）
+證據等級：**已證**＝repo 內有官方文件／程式／測試可核；**專案自訂**＝本專案保守規則、非官方；**二手**＝僅 repo 文件轉述；**NV**＝無法核（含官方原文不可得）。時區未註明者＝台北。
+
+| 來源群（R2 ID） | 發布週期 | 營業曆 | 發布時點證據 | 取數預算現況 | 修訂規則 |
+|---|---|---|---|---|---|
+| TWSE FMTQIK／MI_5MINS_HIST（A10／A11／A17）、`holidaySchedule`（A15） | 日（A15＝年度＋臨時休市事件） | TWSE（A15 本身即營業曆來源；補抓才用 `is_verified_business_day`） | 官方 NV；17:00／17:23＝專案自訂 | 每端點每執行台北日 ≤1 GET（帳本硬界線）；失敗冷卻 | NV（本專案只信快取當下值，日快照 write-once 不覆寫） |
+| TWSE BFI82U／T86／MI_MARGN／BWIBBU_d（C01、C02、C05、F05）、TPEX 對應（C07、F05）、板塊資金流快取（C12） | 日；BFI82U 盤後約 14:30（二手） | TWSE／TPEX | 二手／NV；C12 cron 時點＝專案自訂 | 讀取時取；cron 每日 UTC 09:00／09:30；無統一預算紀錄 | NV |
+| TAIFEX（C08–C11） | 日；盤後約 14:00（二手） | TAIFEX（與 TWSE 同曆否 NV） | 二手 | 讀取時取 | NV |
+| FinMind 日頻（A09、C03、C04、C05） | 日（上游自 TWSE 彙整，落後量 NV） | TWSE | NV | 受 FinMind 配額（限額逐一核 NV） | NV |
+| Yahoo 台股指數（A01、A02）；其餘 Yahoo 日頻（A03–A08） | 日；美股 EOD 16:00 ET（二手） | 台股指數＝TWSE；美股序列＝NYSE（`freshness_policy` 對 VIX 用平日上界） | NV | cron UTC 09:00 | NV；程式內去時區（`tz_localize(None)`），原時區標記未保留，資料日可能與台北日差一天（NV） |
+| FRED／BLS、中國序列、重貼現率（M01、M08、M09、M10） | 月；FRED CPI 月後約 13 天（二手） | 不適用（以資料月＋發布週期判，`shared.staleness.monthly_release_status`） | 二手；FRED 權利 HOLD | 讀取時取 | NV（FRED vintage 規則 repo 未載） |
+| 台灣 PMI（M02，data.gov.tw 6100） | 月（官方頁「每1月」＝已證） | 不適用 | 週期已證、實際發布日 NV | 每日 cron；7 源賽跑 | NV |
+| NDC 燈號（M03）、CBC M1B／M2（M04；EF15M01 月後約 27 天，二手）、出口（M05）、FinMind CPI／失業率（M07） | 月 | 不適用 | 二手／NV | 每日 cron（讀取時取） | CBC EF15M01 歷史列可被修訂＝已證（`cbc_ef15m01.py:29` 註解），窗口 NV；其餘 NV |
+| FinMind 月營收（F01，約月後 10 天，二手）／MOPS t21sc03 | 月 | 不適用 | 二手 | 查詢時取 | NV |
+| FinMind 財報三表（F02，約季後 45 天，二手）、MOPS 財報（F03、F06）、Goodinfo 備援 | 季；法定申報期限 NV（repo 無法規原文，law.fsc.gov.tw 403） | 不適用 | NV／二手 | `update_fundamentals.yml` 僅 `workflow_dispatch`（schedule 已停）；是否觸發屬本人保留；快照現況落後一期（P1 c7611544263） | 財報重編規則 NV，不得假設不修訂 |
+| 股利／事件類（F04、F07、A14）；ETF（E01–E03） | 年／事件；ETF 日 | 事件；ETF＝TWSE | NV | 讀取時取 | NV |
+| 本專案自產（X04–X06、M12） | 事件／月／營業日 | TWSE（總經訊號日） | 專案自訂 | 1 次／觸發（X05 cron `0 6 2 * *`、`40 9 * * 1-5`） | 不適用 |
+
+事實小結：①只有 TWSE 兩個 OpenAPI 端點有專案內已程式化的發布時點規則；其餘來源 repo 內無發布時點規則，新鮮度只靠 `freshness_policy`（日頻＝落後交易日數、月頻＝資料月＋發布週期）。②營業曆不是單一（TWSE／TPEX／TAIFEX、NYSE、月頻無營業曆），現行唯一已核營業曆來源＝TWSE `holidaySchedule`（只對 TWSE 端點有證據）。③除 TWSE 兩端點外，取數預算無統一紀錄。④NV 恢復條件：官方發布時點需官方原文或經授權之唯讀探測（本環境對該等主機被拒，不繞）；FinMind 配額與欄位需逐欄讀 fetcher；Yahoo 時區標記需一次授權的唯讀樣本。
+
+（本檔除上列已標現行之節外為草稿，非生效規則；沙箱路徑已移除）
