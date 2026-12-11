@@ -20,7 +20,7 @@
 | **2** Helper／Test Contract Migration | 舊 helper 加可選參數（預設 byte-identical）、`Note` contract 不動、`V2_SHORT_ROWS` 保留、tests 改寫為「資訊守恆」等強斷言；T23（欄數）**暫不動**，待 `CV1-DR-12` 裁示 | 共用層＋tests；**畫面零變更** | **Opus 5.5＋High**（R19：契約遷移仍屬判斷型工作） | Phase 1 合併 | 零變更證明（批前／批後截圖或量測值相同） |
 | **3** Shared Visual Components | metadata／status chips、chart header、evidence expander、Missing placeholder、compact KPI card、sparkline、small multiples、Top-N 切片、segmented switcher；tokens 收斂；站殼間距子項 | 純加性新模組＋CSS；新元件未掛頁前畫面零變更（站殼子項例外） | 起判 Opus 5.5＋High；進入明確機械式 UI implementation 時切 Sonnet 5.5＋Medium（客戶 DEC-109 三十二；R19） | Phase 2 | 站殼子項動畫面前先出文字線框；零變更證明；站殼子項全 Gate |
 | **4** 📊 市場 reference implementation | 依契約 §12.1 回修；作為 Visual Fidelity reference | 單頁 UI | 線框與規格判斷用 Opus 5.5＋High；線框拍板後機械式實作視情況切 Sonnet 5.5＋Medium | Phase 3 | **先出文字線框（含 W2、W3、W9、版面差異、總管推薦）→ 客戶拍板 → 寫 UI code**；全 Gate |
-| **5** 🎯 標的 | 依契約 §12.2；線框先列待客戶拍板點 W3～W6（含選股條件預設展開 vs 收合） | 單頁 UI | 同 Phase 4 | Phase 4 | **先出文字線框（W3～W6、版面差異、總管推薦）→ 客戶拍板 → 寫 UI code**；全 Gate |
+| **5** 🎯 標的 | 依契約 §12.2；線框先列待拍板點 W3～W6（選股條件預設收合已定（Q38＝GPT c7581270667 採 (i)；精確指標 DEC-130 (b)；DEC-107 原件不動）） | 單頁 UI | 同 Phase 4 | Phase 4 | **先出文字線框（W3～W6、版面差異、總管推薦）→ 客戶拍板 → 寫 UI code**；全 Gate |
 | **6** 💼 持股 | 依契約 §12.3（骨架 AI → ⚡ → 🌱／📈／⬜） | 單頁 UI（最大；可拆 2 PR） | 同 Phase 4，開工重判（`page_hold` 10 條還原鏈、骨架重排可能需 High） | Phase 5 | **先出文字線框（W3、W7、版面差異、總管推薦）→ 客戶拍板 → 寫 UI code**；全 Gate |
 | **7** One AI Brain／Decision Digest／AI 投資總結 | Digest v2 A1～A8、headless 組裝點、Brain、R12 輸出格式、R13 入口 | L0／L3＋UI 入口 | **Opus 5.5＋High**（R19） | Phase 6；Digest 契約已凍結（Phase 1）；v2 schema（A1～A7）定案前不寫新 prompt／glue | **先出 AI 投資總結文字線框（含 W8、版面差異、總管推薦）→ 客戶拍板 → 寫 UI code**；全 Gate＋Brain 驗收 8 條 |
 
@@ -68,7 +68,7 @@
 | H31 | `_target_blocks.Basis`／`render_basis`（第二份） | 同目的 | P-D-minor | 合併為超集（舊名 alias） | 3 |
 | H32 | `_market_blocks.render_chart_a/render_chart_b`（`st.line_chart` 預設高；B 每系列一張） | 大圖上主畫面 | P-A（大圖）；主圖仍外露 | compact 高度／switcher／small multiples（R2） | 4 |
 | H33 | `_market_blocks.render_chart_d`／`render_hero`（`WATER_WHY` 長字、更新卡） | 表與長字 | P-B | chip 列；`HERO_RISK_MAX_ITEMS=3` 為 Top-N 先例 | 4 |
-| H34 | `_target_blocks.render_zone_candidates`（`SCREEN_EXPANDER expanded=True`＋整張 `st.dataframe`）／`matrix_html` | 長表先出 | P-B | Top-N 先、全表收合；`TOP_N_OPTIONS`／`DEFAULT_TOP_N` 不動（R9）；**選股條件維持預設展開**，收合與否待 Phase 5 線框拍板（W4，R3 總管改判） | 5 |
+| H34 | `_target_blocks.render_zone_candidates`（`SCREEN_EXPANDER_EXPANDED=False`＋整張 `st.dataframe`）／`matrix_html` | 長表先出 | P-B | Top-N 先、全表收合；`TOP_N_OPTIONS`／`DEFAULT_TOP_N` 不動（R9）；**選股條件預設收合**（Q38＝GPT c7581270667 採 (i)；精確指標 DEC-130 (b)；DEC-107 原件不動） | 5 |
 | H35 | `page_hold`「② 兩套刻度」（設計上不摺疊） | 常駐揭露 | P-C（客戶核准線框；DEC-109 未點名） | **維持常駐非摺疊**；改 chip＋可展開與否待 Phase 6 線框拍板（W7） | 6（待拍板） |
 
 ## §3 Tests 盤點與等強替代（Inv-2 T1～T26）
@@ -171,7 +171,7 @@ M1 sparkline 把 NaN 補 0｜M2 metadata chip 接受未登記 kind｜M3 新 kind
 |---|---|
 | 3 | W1 tokens 客戶裁示色值是否改 blueprint 色值（`P1R-P3-WF-CUSTOMER-COLORS`） |
 | 4 | W2 指標危險度指路說明句維持 vs 改 chip（`P1R-P4-WF-POINTS`）；W3 卡片摺疊標籤（`P1R-WF-FOLD-LABEL`）；**W9** KPI／Hero 欄數（`CV1-DR-12`，v3 §00「固定 3 欄」vs DEC-091 §四「3～4」／Hero 4 欄；裁示前維持現狀） |
-| 5 | **W4 選股條件預設展開 vs 預設收合＋摘要 chip**（`P1R-P5-WF-SCREEN-COND`）；W5 1A 順序內候選如何提前；W6 排序依據說明句 → chip（`P1R-P5-WF-POINTS`）；W3 |
+| 5 | **W4 選股條件預設收合＋摘要 chip**（已結案（Q38＝GPT c7581270667 採 (i)；精確指標 DEC-130 (b)；DEC-107 原件不動）；`P1R-P5-WF-SCREEN-COND`）；W5 1A 順序內候選如何提前；W6 排序依據說明句 → chip（`P1R-P5-WF-POINTS`）；W3 |
 | 6 | W7 兩套刻度常駐非摺疊 vs L1 chip＋可展開（`P1R-P6-WF-TWO-SCALES`）；W3 |
 | 7 | **W8**「主要風險／變化 1～3 項」的選取規則（`P1R-P7-WF-CHANGE-RANK`）；拍板前誠實 MISSING，⛔ 內部預設 |
 

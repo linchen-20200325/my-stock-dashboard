@@ -12,7 +12,7 @@
 | 4 | current task / batch | 現行工作按 AI2 工作池；施工 PR 以 LIVE 為準（重查：`gh api "repos/linchen-20200325/my-stock-dashboard/pulls?state=open&per_page=100" --jq '.[]|"\(.number) \(.title)"'`）；有具名 Gate 的 HOLD 見下節。`UI_VISUAL_FIDELITY_GATE`（C1）與 vnext 現行義務層掃描（A1）仍按原 Gate 並行驗收（位置：`PROJECT_RULES.md`、`docs/DECISIONS.md`；重跑 `git grep -l UI_VISUAL_FIDELITY_GATE`）；非承重者不延後產品工作。產品工作依 #1199 AI2 最新工作池續行 |
 | 5 | completed in this batch | 已合併以 main／LIVE 為準（`gh api` 重查） |
 | 6 | exact current stopping point | 施工 PR 以 LIVE 為準（重查指令見第 4 欄）；#1199 留言／本文整頓見 BACKLOG `GOV-ONESHOT-CONSOLIDATION`（舊瘦身列 `ISSUE1199-SLIM`）、公開資料權利稽核待裁見 `I1144-LIC-THREE-QUESTIONS`；XV-M3：S1–S4e、S4g 已合併，S4f #1573 關閉不重開，S5／S4h 暫不合併；R7-S10-COPY 未結義務見 BACKLOG 該列完整未結項（不簡化為單一項）；待證據或裁示項見 BACKLOG：`DH-357-DIV-FIELD`（BACKLOG）修法待欄位證據＋原金融 Gate、全 NaN 是否另立碼待 GPT、`DH-LI-OI-FALLBACK-A` 仍 B（A 待本人 Gate） |
-| 7 | next single action | 依本人 c7588144851（DEC-247）一次性整頓：LIVE 核裁示→收口在途 PR→依原池補位；C1 整併批（R3 留言封存、BACKLOG 單一權威、#1199 本文精簡）合併後由 AI2 貼入並讀回，GPT 最終獨立驗收；WAIT 即補位、不全員等待；DH-INST-FILL0 剩餘依原列與金融 Gate，不重做已合併旗標 |
+| 7 | next single action | 依本人 c7588144851（DEC-247）一次性整頓：LIVE 核裁示→收口在途 PR→依原池補位；R3 封存與 BACKLOG 單一權威已合（#1680 37895a0a、#1682 f56c5403）；#1199 本文已精簡（2026-12-10 精簡版，AI2 LIVE 核 12/11 04:27Z，前文封存為 ISSUE_1199_BODY_BEFORE_SLIM_2026-12-10.md）；GPT 最終獨立驗收未完成（全案履約待驗）；WAIT 即補位、不全員等待；DH-INST-FILL0 剩餘依原列與金融 Gate，不重做已合併旗標 |
 | 8 | tests / CI 已完成 | 以各 PR 的 LIVE CI 為準；本檔不記本機測試數字 |
 | 9 | tests / CI 尚未完成 | 非作者驗收（O1／D1，守衛類加 G1）；GPT 讀 main 全文驗收（未取得前不宣告文件整理完成） |
 | 10 | unresolved true Stop Gates | 見「HOLD 與具名 Gate」 |
@@ -59,7 +59,7 @@
 ## HOLD 與具名 Gate（皆未解除）
 
 - **HOLD**：v1.1（Catalyst Radar／Signal Log）；#1237 NAS；Cloud（#1107；被動更新僅限客戶已授權的 PR，不授權主動 deploy／Reboot／production 切換）與 Cloud 部署／runtime；真持股；Sheet／OAuth；Secrets；正式 LINE；付費 AI／Provider／production caller；未核准來源／公式；歷史快照寫入／比較 producer；AI 快取寫入／排程；DEC-185 三支停用 workflows（`update_macro_history`、`update_sector_flow`、`update_macro_forward_test`）；`export_db.yml`；FinMind／Yahoo 衍生值公開顯示與保存；公開 Copy 為客戶保留；桌機 grid（平台拒絕）；R1～R4（NOT RUN）。
-- **具名 Gate**：`DG-LIC`／`DG-PIT`／`DG-COV`／`DG-SCOPE`、`I1144-WIRING-GATE`；Level／Delta Strip 新文案與正式 AI 功能仍須另過 Copy／Contract Gate（DEC-225）；行內證據／反證 BLK-1～7（`UI2-INLINE-EVIDENCE-BLK-1-7`）未裁，不得自行開工。
+- **具名 Gate**：`DG-LIC`／`DG-PIT`／`DG-COV`／`DG-SCOPE`、`I1144-WIRING-GATE`；Level／Delta Strip 新文案與正式 AI 功能仍須另過 Copy／Contract Gate（DEC-225；一般 Copy／Visual 核准人依本人 2026-12-11 授權＝GPT，見 DEC-251 與管理公版 c7506186266 第2點；本人保留項不變）；行內證據／反證 BLK-1～7（`UI2-INLINE-EVIDENCE-BLK-1-7`）未裁，不得自行開工。
 - **持股本人操作**：R-02（DEC-230）已由 DEC-233 收口；剩客戶本人操作：10 步已一次提出，之後只需客戶回報步驟 1（部署版本）與步驟 8（畫面狀態字樣）（出處 DEC-233＋#1199 c7448983423；不再重提；AI 不索取、不接收任何 Secrets）。操作步驟文件：`docs/vnext/UI2_1315_REAL_READ_PREREQUISITES_AND_OWNER_STEPS_DRAFT_2026-12-05.md`（W-PROD 改寫為現行操作文件後，本條改指該文件）。Cloud 部署版本 NV，不由 AI 代驗。
 
 ## NOT VERIFIED
