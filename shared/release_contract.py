@@ -208,7 +208,7 @@ RELEASE_RULES = MappingProxyType({
 @dataclass(frozen=True)
 class ReleaseAssessment:
     """`state`：NOT_YET_PUBLISHED＝資料已涵蓋「依規則此刻應已發布的最新一期」，下一期尚未到時點（不是過期）；
-    RELEASE_DUE＝依規則已有更新的一期應已發布而 as_of 沒跟上（`missed_releases` 期；是否算過期仍由新鮮度軸另判）；
+    RELEASE_DUE（⚠️ 自台北 17:00:00 起成立，16:59:59 為尚未發布）＝依規則已有更新的一期應已發布而 as_of 沒跟上（`missed_releases` 期；是否算過期仍由新鮮度軸另判）；
     UNDETERMINED＝來源未登錄／曆或日期無法證實。⛔ 不產生 FRESH／STALE。"""
 
     state: ReleaseState
@@ -234,6 +234,8 @@ def assess_release(source_key: str, as_of: date | None, *, now: datetime,
     """
     if not isinstance(now, datetime) or now.tzinfo is None:
         raise TypeError(f"now 必須是 tz-aware datetime：{now!r}")
+    if not isinstance(source_key, str):
+        return _undet(f"source_key 必須是字串：{type(source_key).__name__}")
     rule = RELEASE_RULES.get(source_key)
     if rule is None:
         return _undet(f"來源 {source_key!r} 無已證發布規則（發布時點 NV）")

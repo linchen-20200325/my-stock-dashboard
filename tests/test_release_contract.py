@@ -281,3 +281,47 @@ def test_wrapper_monthly_unknown_indicator_is_undetermined(tmp_path, monkeypatch
     r = W("zz_fake_monthly", cache_dir=tmp_path, df=_df("2026-10-01"), today=T)
     assert r["periods_behind"] is None and r["is_stale"] is True
     assert r["verdict"] == "undetermined"
+
+
+# ── O1 c7612625004（第二輪）─────────────────────────────────────────────
+
+def _cal2(unclassified=(), closed=()):
+    return CalendarSets(frozenset(closed), frozenset(), frozenset(unclassified), frozenset({2026}))
+
+
+def test_unclassified_today_not_skipped_as_closed():
+    # 12/11 單日無法分類：不可當休市往前找 12/10 → 必須無法判定
+    a = RC.assess_release("twse_fmtqik", date(2026, 12, 10), now=_now(2026, 12, 11, 18),
+                          calendar=_cal2(unclassified=[date(2026, 12, 11)]))
+    assert a.state is ReleaseState.UNDETERMINED and a.expected_latest_observation is None
+
+
+def test_unclassified_inside_interval_gives_no_period_count():
+    # E=12/11 可判；(12/08, 12/11] 內 12/09 無法分類 → 無法判定且不給期數
+    a = RC.assess_release("twse_fmtqik", date(2026, 12, 8), now=_now(2026, 12, 11, 18),
+                          calendar=_cal2(unclassified=[date(2026, 12, 9)]))
+    assert a.state is ReleaseState.UNDETERMINED and a.missed_releases is None
+    assert a.expected_latest_observation == date(2026, 12, 11)
+
+
+@pytest.mark.parametrize("h,mi,s,expect_e,state", [
+    (16, 59, 59, date(2026, 12, 10), ReleaseState.NOT_YET_PUBLISHED),
+    (17, 0, 0, date(2026, 12, 11), ReleaseState.RELEASE_DUE),
+    (17, 0, 1, date(2026, 12, 11), ReleaseState.RELEASE_DUE),
+])
+def test_cutoff_boundary_second_precision(h, mi, s, expect_e, state):
+    n = datetime(2026, 12, 11, h, mi, s, tzinfo=_TP)
+    a = RC.assess_release("twse_fmtqik", date(2026, 12, 10), now=n, calendar=_cal())
+    assert a.expected_latest_observation == expect_e and a.state is state
+
+
+def test_weekday_delay_across_weekend():
+    # 週五 12/04 → 週二 12/08：(12/04, 12/08] 平日＝週一、週二＝2（週末不計）；距今 4 曆日
+    d = freshness_dimensions(date(2026, 12, 4), today=date(2026, 12, 8), calendar_kind="weekday")
+    assert d.delay_trading_days == 2 and d.age_calendar_days == 4
+
+
+@pytest.mark.parametrize("bad", [["twse_fmtqik"], {"a": 1}, None, 5])
+def test_unhashable_or_nonstr_source_key_rejected_explicitly(bad):
+    a = RC.assess_release(bad, T, now=_now(2026, 12, 11, 18), calendar=_cal())
+    assert a.state is ReleaseState.UNDETERMINED
