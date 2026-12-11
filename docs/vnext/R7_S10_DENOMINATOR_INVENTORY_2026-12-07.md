@@ -356,7 +356,9 @@
 1. M31（市場頁）與 T26（標的頁）為**同一 OneBrain 核心、不同頁級投影**：各自記證據／分析完成狀態；不合成一個頁級結果；不按兩槽重複計原始取數分母。
 2. T26 頁底（`real_canonical.py:677-678`）＝**唯一正式分析槽**；查一檔 lk_f3（`:700-701`）僅可放既有靜態／確定性摘要或指向頁底，**不得新增第二 AI 分析／caller**。
 3. 盤點分列「功能／分析需求」與「原始資料需求」兩類，後者以原始資料為母集、不隨頁級槽位增減。
-4. 現況：五槽全為 `_not_provided(…, _R_STAGE_G)`、無 producer→consumer 實線（B1 FACT，見上表）；本契約不改現況。SPEC 目前無 OneBrain 專節，故未於 SPEC 另立（AI2 裁：SPEC 不另立 OneBrain 節、不複寫；頁級契約唯一本文＝本節三）。
+4. 現況（B1 c7609939483 讀碼盤點，基準 main cac839c8，O1 c7609957576 核實屬實；皆候選、不新增 schema）：五槽（`real_canonical.py` :631 市場、:678 標的頁底、:701 lk_f3、:722 持股、:763 我的頁底）全為 `_not_provided(…, _R_STAGE_G)`，實際讀取＝0；OneBrain 核心 producer 鏈（`market_lens.py`、`decision_digest_*`、`onebrain_shadow.py`、`onebrain_holdings_adapter.py`）皆 0 production caller；本契約不改現況。
+5. M31／T26 契約宣告輸入（非現讀）：M31＝`build_market_lens`（`market_lens.py:192`）本體只讀 `snap.regime`（`regime_error` 僅 docstring、本體未讀；O1 NIT）；`regime_as_of`／`regime_is_stale` 呼叫端恆 None、無來源（NV）。T26＝`build_decision_digest`（`decision_digest_builder.py:645`）之 macro_state（regime／light／health／exposure_limit_pct／risk_cap_disclosure）、allocation、station_rows、holdings_rows＋holding_keys 與各 SourceStamp。跨頁共享僅 regime，以盤點號為單位只計一次，前提＝digest `macro_state` 與 `snap.regime` 同源（digest 側尚無 production producer，同源性 NV）；其餘（light／health／Risk Cap／station_rows／holdings）為 T26 獨有，其原始需求已在各自既有盤點號內、OneBrain 不另造。計數單位＝原始資料需求（盤點號）；OneBrain 分析需求另列；`expected_count=None`。缺口（不自造對映）：M31 證據 ID（`ev.market.*` 六個，`market_lens.py:54-59`）與 T26 事實 ID（`market.*`）為兩套命名空間、無對映表。持股為私資料、不得外送、無 production producer。
+6. ④ 段映射（P1 04:34Z 候選，NV 待核）：Digest 四段 market／risk_cap／holdings／actions 之 used 判定見 `decision_digest_assembly.py:333-357`；M31 僅覆蓋 market 段之 regime 一個事實，以四段比例當 M31 分析完整度＝分母含非其投影之段；R7 §6 六域中產業／資產、標的、反方風險三域 Digest 無任何輸入（是否由 station_rows 間接覆蓋未逐欄核＝NV）；④「應讀／已讀」計數須以同一盤點號去重（regime 在 M31 與 T26 只算一次）；as_of／published_at 無 producer 為同源缺口。SPEC 目前無 OneBrain 專節，故未於 SPEC 另立（AI2 裁：SPEC 不另立 OneBrain 節、不複寫；頁級契約唯一本文＝本節三）。
 
 
 **四、M08（美債 10Y−2Y）候選來源（B1 讀碼／AI2 轉錄；候選；M08 維持「尚未提供」）**
