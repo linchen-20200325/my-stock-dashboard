@@ -55,7 +55,7 @@ class ReleaseState(str, Enum):
     NOT_YET_PUBLISHED = "not_yet_published"      # 下一期尚未到應發布時點，且前期齊備已證（不是過期）
     FETCH_FAILED = "fetch_failed"                # 最近一次取數失敗（來源 cron 自陳）
     SOURCE_QUARANTINED = "source_quarantined"    # 來源被隔離（如 C17 quarantine），暫停使用
-    MISSING_DATA = "missing_data"                # 無值或無資料日（事實，不宣稱「應有」）
+    MISSING_DATA = "missing_data"                # 無值（事實，不宣稱「應有」）；有值但無資料日屬 UNDETERMINED
     NOT_EVALUATED = "not_evaluated"              # 呼叫端明確未評（例如項目尚未接線）
     UNDETERMINED = "undetermined"                # 規則／日期／曆未經證實，無法判定
     RELEASE_DUE = "release_due"                  # 已到預期發布時點而資料未跟上（⛔ 非過期判定；自 17:00:00 起，專案自訂）
@@ -110,7 +110,7 @@ def classify_release_state(
     1. as_of 非 None 且（非 date 或晚於 `now` 的台北日）→ UNDETERMINED
     2. `next_expected_release_at` 為純 date（日粒度）→ UNDETERMINED（不下日內結論）
     3. 無值：`now < next_expected_release_at` → 尚未發布（無值不算缺值）；否則 MISSING_DATA（事實缺值）
-    4. 有值但 as_of 缺 → MISSING_DATA
+    4. 有值但 as_of 缺 → UNDETERMINED（資料日期未核則無法判定；MISSING_DATA 僅指「無值」事實）
     5. `next_expected_release_at` 缺 → UNDETERMINED（發布時點未證實，⛔ 不以抓取日補）
     6. `now < next_expected_release_at` → 前期齊備已證（`prior_complete is True`）才 NOT_YET_PUBLISHED；`None`→UNDETERMINED；`False`→RELEASE_DUE
     7. 否則 RELEASE_DUE
@@ -161,7 +161,7 @@ def _release_axis(now: datetime, today_tp: date, as_of: Any, has_value: bool, nx
             )[0], "無值且尚未到應發布時點，不算應有缺值"
         return ReleaseState.MISSING_DATA, "無值"
     if as_of is None:
-        return ReleaseState.MISSING_DATA, "有值但無資料日"
+        return U, "有值但無資料日"
     if nxt is None:
         return U, "應發布時點未證實（不以抓取日補）"
     if not_yet:

@@ -106,7 +106,8 @@ def test_release_axis_matrix():
     assert cls(has_value=False, as_of=None).release is S.NOT_YET_PUBLISHED      # 無值且尚未發布≠缺值
     assert cls(has_value=False, as_of=None, now=now_at(2026, 12, 11, 18)).release is S.MISSING_DATA
     assert cls(has_value=False, as_of=None, next_expected_release_at=None).release is S.MISSING_DATA
-    assert cls(as_of=None).release is S.MISSING_DATA
+    j = cls(as_of=None)                                                      # 有值但無資料日 → 無法判定(非缺值)
+    assert j.release is S.UNDETERMINED and j.reason == "有值但無資料日"
     assert cls(next_expected_release_at=None).release is S.UNDETERMINED          # 時點未證實，不以抓取日補
     assert cls(as_of=date(2026, 12, 12)).release is S.UNDETERMINED               # 未來資料日
     assert cls(as_of=datetime(2026, 12, 10, 1, tzinfo=TP)).release is S.UNDETERMINED
