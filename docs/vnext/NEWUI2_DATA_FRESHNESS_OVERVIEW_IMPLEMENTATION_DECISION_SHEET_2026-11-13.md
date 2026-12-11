@@ -123,7 +123,7 @@ Q7 線框文案〈C-2 與 C-4 照線框原文（Q4＝B 時 C-4 的「正常」�
 |---|---|---|
 | 畫面上有沒有資料 | 完全沒有 | 有：計數、（展開後）台股資料日與距今天數 |
 | 區塊 | 「資料來源與連線」（全 ⬜ 尚未提供） | 新增「資料新鮮度總覽」（舊區塊去留見 Q3） |
-| 收合區 | 🗂 沒有（全站只有 3 個預設收合區） | 新增 3 個預設收合區（Q6） |
+| 收合區 | 🗂 現有「各項明細」（DEC-209；全站現為 4 個預設收合區） | 新增 3 個預設收合區（Q6） |
 | 第一屏四問 | 「資料健康度尚未開放」等固定句 | 要與新區塊不矛盾（Q3） |
 | 示意資料軸（FAKE） | 與真資料軸相同的固定內容 | 維持靜態；真值只出現在真資料軸（§3） |
 | 完整資料健康度 | 無 | **仍留在 👤 我的既有契約位置，不搬入口**（客戶已定；本批只做新鮮度摘要） |
@@ -204,7 +204,7 @@ Q7 線框文案〈C-2 與 C-4 照線框原文（Q4＝B 時 C-4 的「正常」�
 
 ### Q6　「預設收合的明細」要怎麼做、什麼時候做？
 
-**要做什麼／影響什麼畫面**：全站目前只允許 3 個預設收合區（🎯 選股條件、👤 Digest、👤 Rule Registry），🗂 沒有。線框要 3 個收合區（各項明細、三種時間說明、授權與發布時點）。新增收合區要加進「允許清單」，還會連動「畫面驗收記錄」：只要動到畫面程式 `src/ui2/` 任一檔，記錄 390／1440 版面量測的 4 份驗收記錄就會被判為過期，必須在**真實瀏覽器**多做一輪量測並提交新記錄——**目前的作業沙箱做不到，需由 CI 或客戶的機器執行**；能否順利重做，未驗證。
+**要做什麼／影響什麼畫面**：全站現為 4 個預設收合區（🎯 選股條件、👤 Digest、👤 Rule Registry，另加 DEC-209 的 🗂「各項明細」；出處 `src/ui2/views/_page.py::SHOWN_FOLDS`）。線框要 3 個收合區（各項明細、三種時間說明、授權與發布時點）。新增收合區要加進「允許清單」，還會連動「畫面驗收記錄」：只要動到畫面程式 `src/ui2/` 任一檔，記錄 390／1440 版面量測的 4 份驗收記錄就會被判為過期，必須在**真實瀏覽器**多做一輪量測並提交新記錄——**目前的作業沙箱做不到，需由 CI 或客戶的機器執行**；能否順利重做，未驗證。
 
 | 選項 | 優點 | 缺點 | 風險與驗收成本 |
 |---|---|---|---|
@@ -315,7 +315,7 @@ Q7 線框文案〈C-2 與 C-4 照線框原文（Q4＝B 時 C-4 的「正常」�
 | FieldVM | `shared/ui2_contract/models.py:63` `VALUE_BEARING_STATES`（OK、STALE）、`:78` `FreshnessInfo`（只有 `as_of`／`source`）、`:86` `FieldVM`、`:101-129` `__post_init__`（capability 態不得帶 state／value；OK 態 `:122-123` 不得帶狀態字樣；其餘態字樣須屬允許表） | FACT；作者以 Python 重現（§5） |
 | 狀態字樣允許表 | `shared/ui2_contract/text.py:79-85` `ALLOWED_STATUS_PREFIXES`（`ok` 為空）；`:88-90` `JUDGEMENT_STATUS_PREFIXES`；`:93-95` `CAPABILITY_STATUS_PREFIXES`＝僅 `⬜ 尚未提供`；`:57` `TEXT_NOT_PROVIDED` | FACT |
 | 現行全站字樣 | `text.py:13-32`（`⬜ 資料未取得`／`⬜ 資料未備`／`⬜ 資料日未提供`／`⚠ 過期 {n} 天`／`⚠ 可能已過期`／`🔴 來源目前不可用`／`⬜ 尚未評估`／`⬜ 尚未載入`） | FACT |
-| 收合白名單 | `src/ui2/views/_page.py:54-58` `SHOWN_FOLDS`（3 項，無 🗂） | FACT |
+| 收合白名單 | `src/ui2/views/_page.py:54-58` `SHOWN_FOLDS`（現為 4 項，含 DEC-209 的 🗂「各項明細」；出處 `src/ui2/views/_page.py::SHOWN_FOLDS`） | FACT |
 | 白名單連動測試 | `tests/test_ui2_p3_evidence_preservation.py:51` `EXPECTED_SHOWN_FOLDS`；`test_whitelist_is_exactly_the_documented_set`、`test_viewport_checker_allowed_titles_match…`；`tests/ui2_viewport/measure_viewport.py:495-501` `P3_ALLOWED_EXPANDER_TITLES["p4_data"]=frozenset()`（註解稱 DEC-146；作者在 DEC-146 本文未見「不渲染 expander」字樣，**註解出處 NOT VERIFIED**） | FACT（複本實測 21 failed） |
 | viewport 證據過期 | `measure_viewport.py:821-836` `source_files`/`source_hash`（`src/ui2/**/*.py`＋`app_ui2.py`＋量測腳本）；`tests/test_ui2_real_feed.py:984-985` `_EVIDENCE_FILES`（4 份）、`:988-` `check_evidence_fresh`、`:996-1010` 兩測試 | FACT；只動 `src/services/ui2/*` 不觸發（複本實測 X、Z） |
 | 帶值欄位白名單 | `tests/test_ui2_real_feed.py:785-788` `WIRED_PATHS`（**2 頁**〔`P4_MARKET` 3 條、`P4_TARGET` 2 條〕共 5 條，🗂 不在內）；`:829-846` 檢查器；路徑格式 `sections/<section_id>/<index>`（`_paths` `:802-`） | FACT |
@@ -341,6 +341,3 @@ Q7 線框文案〈C-2 與 C-4 照線框原文（Q4＝B 時 C-4 的「正常」�
 - 線框文件仍標「草案」；客戶 DEC-177 裁示只存在於派工訊息轉錄（repo 內原文 NOT VERIFIED）。
 - 第一屏擬議文案（Q3）、Q4 B 的計數行文字、Q5 (b) 的歸類（計入資料未備）均為總管草擬，客戶未核可。
 - `test_d6_diagnostic_no_secret_display.py` 仍有已知約 0.54～0.63% 的非決定性紅燈機率（見 DECISIONS 檔尾 `76ed4b7b` 小節），與本單無關但會影響 CI 判讀。
-
-
-> 📌 **2026-11-20 指向性註記（DEC-209；append-only，上文一字未動）**：本檔／本節所述「`SHOWN_FOLDS` 現僅 3 個預設收合區、🗂 無」是 2026-11-12／13 當時事實。客戶已於 2026-11-20 回覆「同意」（#1199 comment 7025346343；GPT 總管轉錄）解除 Stage-2：🗂 **僅 Real 軸**新增一個預設收合「各項明細」，`SHOWN_FOLDS` 現為 4 項（客戶特定例外，非全域解凍）。見 `docs/DECISIONS.md` DEC-209。

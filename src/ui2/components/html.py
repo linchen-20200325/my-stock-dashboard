@@ -6,7 +6,9 @@
 """
 from __future__ import annotations
 
+import functools
 import math
+import re
 from html import escape
 
 from shared.ui2_contract.models import (
@@ -19,6 +21,27 @@ from shared.ui2_contract.local_lookup_result import LocalLookupCell, LocalLookup
 from shared.ui2_contract.quote_view import CHIP_TEXT, CHIP_TONE, NOTICE_TEXT, QuoteViewState
 from shared.ui2_contract.text import TEXT_ASOF_MISSING, TEXT_NOT_PROVIDED, is_dev_only_text, is_known_l0_explain
 from shared.ui2_contract.tones import TONE_SYMBOL, ChipTone
+
+#: 空白行（換行後接「只有空白／tab 的行」再換行；涵蓋 `\n\n`／`\r\n\r\n`／`\r\r`／`\n  \n`）。`st.markdown` 的 HTML 區塊遇空白行即中斷，
+#: 其後文字會漏到卡外；故輸出前把連續空白行收成**單一換行**（不改文字內容、不加字樣；無空白行的輸入逐位元不變）。
+_NL = r"(?:\r\n|\r(?!\n)|\n)"       # 單一換行記號；`\r(?!\n)` 避免把 `\r\n` 拆成 `\r`＋`\n` 誤判為空白行
+_BLANK_LINES = re.compile(_NL + r"(?:[ \t]*" + _NL + r")+")
+
+
+def collapse_blank_lines(html: str) -> str:
+    """共用正規化（單一實作）：連續空白行 → 單一換行。冪等；無空白行的輸入原樣回傳（逐位元）。"""
+    return _BLANK_LINES.sub("\n", html)
+
+
+def blank_line_safe(fn):
+    """裝飾器：公開 `*_html` 建構函式的回傳值一律經 `collapse_blank_lines`（動態字樣如 Sheet 原值可能帶空白行）。
+    `functools.wraps` 保留 `__wrapped__`（測試以此取得「修前原式」做負控）；`blank_line_safe_marker` 供結構守衛辨識。"""
+    @functools.wraps(fn)
+    def wrapper(*a, **k):
+        return collapse_blank_lines(fn(*a, **k))
+    wrapper.blank_line_safe_marker = True
+    return wrapper
+
 
 #: 資料語意五態＋判定結果 → chip 色調。Missing／Not evaluated／無法判定＝灰（Neutral）；Stale＝琥珀；
 #: Unavailable＝紅（系統真錯誤）。⛔ 無法判定給 Positive（綠＝safe 誤讀；DEC-124）。
@@ -77,6 +100,7 @@ def tone_class(tone: ChipTone) -> str:
     return _TONE_CLASS[tone]
 
 
+@blank_line_safe
 def chip_html(text: str, tone: ChipTone, *, with_symbol: bool = False, axis: str | None = None,
               state: str | None = None) -> str:
     sym = f"{TONE_SYMBOL[tone]} " if with_symbol else ""
@@ -85,11 +109,13 @@ def chip_html(text: str, tone: ChipTone, *, with_symbol: bool = False, axis: str
     return f'<span class="ui2-chip {tone_class(tone)}{ax}"{attrs}>{escape(sym + text)}</span>'
 
 
+@blank_line_safe
 def neutral_chip_html(text: str) -> str:
     """類型／產業／計數／估值口徑／資料來源專用（Neutral/Info；⛔ 不用警告族）。"""
     return chip_html(text, ChipTone.NEUTRAL_INFO)
 
 
+@blank_line_safe
 def status_chip_html(field: FieldVM) -> str:
     """欄位狀態字樣 chip（OK 態無）。紅色只給 Unavailable（系統真錯誤）；未載入＝灰。"""
     if field.state is FieldState.OK or not field.status_text:
@@ -98,6 +124,7 @@ def status_chip_html(field: FieldVM) -> str:
     return chip_html(field.status_text, tone_for(field), axis=field.layer, state=state)
 
 
+@blank_line_safe
 def freshness_html(fresh: FreshnessInfo) -> str:
     """field-level freshness micro-tag：資料日＋來源。缺 as_of → `⬜ 資料日未提供`（⛔ 補推估日期）。"""
     asof = escape(fresh.as_of) if fresh.as_of else escape(TEXT_ASOF_MISSING)
@@ -112,6 +139,7 @@ def _state_attr(field: FieldVM) -> str:
     return field.capability.value if field.layer == "capability" else field.state.value
 
 
+@blank_line_safe
 def metric_card_html(card: CardVM) -> str:
     """資料卡：title／value／狀態 chip／detail／field-level freshness（Freeze §9-1）。無值 → blank 樣式（⛔ 補 0）。"""
     f = card.field
@@ -126,6 +154,7 @@ def metric_card_html(card: CardVM) -> str:
             f'{freshness_html(f.freshness)}</div>')
 
 
+@blank_line_safe
 def empty_state_html(field: FieldVM) -> str:
     """空／冷／未提供狀態的區塊呈現（取代空白）：chip（三軸各自樣式）＋原因一句。⛔ 空白、⛔ 補 0、⛔ 紅色（除 Unavailable）。"""
     reason = f'<div class="ui2-empty__reason">{escape(field.detail)}</div>' if shown(field.detail) else ""
@@ -133,8 +162,10 @@ def empty_state_html(field: FieldVM) -> str:
             f'<span class="ui2-row__label">{escape(field.label)}</span> {status_chip_html(field)}{reason}</div>')
 
 
+@blank_line_safe
 def field_row_html(field: FieldVM, *, hide_label: bool = False) -> str:
-    """一列欄位。`hide_label=True`：區塊標題已是同一個名稱時不重複顯示 label（P1 重複標籤合併；欄位資料不變）。"""
+    """一列欄位。`hide_label=True`：區塊標題已是同一個名稱時不重複顯示 label（P1 重複標籤合併；欄位資料不變）。
+    輸出經 `collapse_blank_lines`：欄位值（如 Sheet 原值）含空白行時不得中斷 st.markdown 的 HTML 區塊。"""
     value = escape(field.value_text) if field.value_text is not None else ""
     detail = f'<div class="ui2-row__detail">{escape(field.detail)}</div>' if shown(field.detail) else ""
     label = "" if hide_label else f'<div class="ui2-row__label">{escape(field.label)}</div>'
@@ -144,6 +175,7 @@ def field_row_html(field: FieldVM, *, hide_label: bool = False) -> str:
             f'{status_chip_html(field)}</div>{detail}</div>')
 
 
+@blank_line_safe
 def cta_html(cta: CtaVM, *, with_reason: bool = True) -> str:
     """主 CTA。Preview 期 enabled=False：虛線框＋`aria-disabled="true"`＋原因文字（⛔ 看起來可按；⛔ 觸發任何動作）。
 
@@ -157,6 +189,7 @@ def cta_html(cta: CtaVM, *, with_reason: bool = True) -> str:
             f'aria-disabled="{str(not cta.enabled).lower()}"{tip}>{escape(cta.label)}</span>{reason}</div>')
 
 
+@blank_line_safe
 def banner_html(text: str, note: str, *, note_hidden_on_mobile: bool = False) -> str:
     """頂部單行標示。`note_hidden_on_mobile=True`：手機窄螢幕不顯示補充說明（避免折成兩行；主標示文字不變）。"""
     cls = "ui2-banner__note ui2-banner__note--wide" if note_hidden_on_mobile else "ui2-banner__note"
@@ -164,17 +197,20 @@ def banner_html(text: str, note: str, *, note_hidden_on_mobile: bool = False) ->
     return f'<div class="ui2-banner" role="note"><strong>{escape(text)}</strong>{tail}</div>'
 
 
+@blank_line_safe
 def degraded_notice_html(text: str) -> str:
     """Real 讀取整體失敗的一條固定警示（#1204）：重用既有 DANGER chip（文字可讀，不只靠顏色），不新增 CSS。"""
     return f'<div role="status" data-ui2-degraded="1">{chip_html(text, ChipTone.DANGER)}</div>'
 
 
+@blank_line_safe
 def real_mobile_note_html(text: str) -> str:
     """Real-data Preview 手機揭露小字：橫幅旁註（`.ui2-banner__note--wide`）在 ≤640px 隱藏，這裡補一個只在手機顯示的同句。
     `text` 由呼叫端傳入 `REAL_PREVIEW_BANNER_NOTE`（⛔ 不在此重寫第二份字串）；一律 escape。CSS 預設 `display:none`、≤640px 才 `block`。"""
     return f'<div class="ui2-real-mobile-note">{escape(text)}</div>'
 
 
+@blank_line_safe
 def qa_row_html(question: str | None, field: FieldVM, *, qid: str = "ctx") -> str:
     """第一屏一列：欄位 label／value／狀態 chip／原因。緊湊單列，手機優先。
 
@@ -191,6 +227,7 @@ def qa_row_html(question: str | None, field: FieldVM, *, qid: str = "ctx") -> st
             f'{value}{status_chip_html(field)}{detail}</div>')
 
 
+@blank_line_safe
 def delta_below_html(field: FieldVM | None) -> str:
     """「今日變化」Delta Strip（B-UI2-DELTA-BELOW；📊 Primary 之後／💼 `.ui2-qa` 之後）：單一唯讀列＝label＋狀態 chip＋原因。
 
@@ -214,27 +251,32 @@ def _md_row(field: str, label: str, value_html: str) -> str:
             f'<div class="ui2-row__body">{value_html}</div></div>')
 
 
+@blank_line_safe
 def official_market_day_title_html() -> str:
     """區塊標題（核准線框：灰字小標；只在「已 opt-in」的畫面出現——旗標關＝整塊零輸出，不畫標題）。"""
     return f'<div role="heading" aria-level="2" class="ui2-section-title">{escape(_MD.TEXT_BLOCK_TITLE)}</div>'
 
 
+@blank_line_safe
 def official_market_day_head_html() -> str:
     """旗標與本機閘門成立、尚未按按鈕：區塊錨點＋標題（按鈕由 view 緊接其後畫）。"""
     return f'<div data-ui2-l1="official_market_day" data-ui2-md-state="ready">{official_market_day_title_html()}</div>'
 
 
+@blank_line_safe
 def official_market_day_unavailable_note_html() -> str:
     """一句灰字（⛔ 紅；⛔ 原因碼；沿 P 線框「功能目前無法使用」）。"""
     return f'<div class="ui2-row__detail" data-ui2-md="unavailable">{escape(_MD.TEXT_UNAVAILABLE)}</div>'
 
 
+@blank_line_safe
 def official_market_day_unavailable_html() -> str:
     """已 opt-in（callable 已注入）但本機閘門不成立：標題＋一句灰字（旗標關＝整塊零輸出，**不**走這裡）。"""
     return (f'<div data-ui2-l1="official_market_day" data-ui2-md-state="gate_closed">{official_market_day_title_html()}'
             f'{official_market_day_unavailable_note_html()}</div>')
 
 
+@blank_line_safe
 def official_market_day_vm_html(vm: _MD.OfficialMarketDayVM) -> str:
     """按下按鈕那一輪的結果（純呈現；**不含標題**——標題與按鈕由 view 先畫）。有值態：收盤／漲跌點數（官方數值）／資料日＋抓取時間（逾期標示在此列）／來源顯名（兩個核准網址是可見純文字；DEC-146 禁 raw `<a>`）／僅單日說明。
     缺值／失敗／無法判定：只畫一個狀態 chip（灰／紅沿 `STATE_TONE`；紅只給系統真出錯），⛔ 任何數字。"""
@@ -263,6 +305,7 @@ def official_market_day_vm_html(vm: _MD.OfficialMarketDayVM) -> str:
             f'{close}{change}{when}{source}{note}</div>')
 
 
+@blank_line_safe
 def first_screen_html(fs: FirstScreenVM, *, cta_first: bool = False) -> str:
     """第一屏四問（客戶 (5)-9）：現在狀態／是否需要行動／下一步／主 CTA（單一緊湊區塊；題號不外露，錨點 `data-ui2-q`）。
 
@@ -286,12 +329,14 @@ def first_screen_html(fs: FirstScreenVM, *, cta_first: bool = False) -> str:
     return '<div class="ui2-qa">' + "".join(rows) + tail + "</div>"
 
 
+@blank_line_safe
 def page_title_html(page_id: str, scenario_id: str, title: str) -> str:
     """頁標題 div（與 `src/ui2/views/_page.py::render_title` 逐字相同；供需要把標題與第一屏放進同一個容器的頁使用）。"""
     return (f'<div role="heading" aria-level="1" class="ui2-pagetitle" data-ui2-page="{escape(page_id)}" '
             f'data-ui2-scenario="{escape(scenario_id)}">{escape(title)}</div>')
 
 
+@blank_line_safe
 def hold_l1_html(title_html: str, fs: FirstScreenVM) -> str:
     """💼 持股頁：標題＋第一屏同一容器（`ui2-h-l1`）。手機＝與原本逐像素相同（堆疊）；桌機（≥769px）由 CSS 依
     Wireframes §4.2／W-11（客戶 Q3 核准）排成：header 列＝標題＋主 CTA、其下三 tile（Risk Cap／目前曝險／組合狀態）、
@@ -306,6 +351,7 @@ def _hold_slot_chip() -> str:
     return chip_html(TEXT_NOT_PROVIDED, ChipTone.NEUTRAL_INFO, axis="capability", state="not_provided")
 
 
+@blank_line_safe
 def skeleton_slot_html(slot_id: str, title: str, reason: str) -> str:
     """R7 §2 確定性空槽（草稿；`HOLD_ME_SKELETON_DRAFT` 開才呼叫）：重用既有 `ui2-primary-slot` 版型（零新 CSS）；
     固定 not_provided 晶片＋原因句；⛔ 圖形／假列／0／任何數值。全部字串 escape。"""
@@ -315,6 +361,7 @@ def skeleton_slot_html(slot_id: str, title: str, reason: str) -> str:
             f'<span class="ui2-primary-slot__reason">{escape(reason)}</span></div></div>')
 
 
+@blank_line_safe
 def hold_status_html(fs: FirstScreenVM) -> str:
     """組合狀態行（Wireframes §4.1 ①／§4.2 header 列）：`組合：<既有欄位> · 資料日 <> · 判得出 <>`。
 
@@ -331,6 +378,7 @@ def hold_status_html(fs: FirstScreenVM) -> str:
             "</div>")
 
 
+@blank_line_safe
 def hold_action_row_html(field: FieldVM | None) -> str:
     """今日需處理**單行**（Q6）：取代「是否需要行動／下一步」兩列的**畫面**（VM 兩欄位原樣保留，只是不再各占一列）。
     內容＝VM 既有動作欄的 Capability 空槽字樣（Aggregator 前 `⬜ 尚未提供（待系統動作整合）`）；
@@ -344,6 +392,7 @@ def hold_action_row_html(field: FieldVM | None) -> str:
             f'data-state="{state}"><span class="ui2-row__label">{escape(_T.HOLD_ACTION_LABEL)}</span> {chip}{detail}</div>')
 
 
+@blank_line_safe
 def hold_first_screen_html(fs: FirstScreenVM) -> str:
     """💼 第一屏：現在狀態／context（Risk Cap・目前曝險）／**今日需處理單行**／主 CTA。與 `first_screen_html` 相比只少「下一步」一列（合併，Q6）。"""
     rows = [qa_row_html("現在狀態", fs.current_state, qid="q1")]
@@ -354,6 +403,7 @@ def hold_first_screen_html(fs: FirstScreenVM) -> str:
     return '<div class="ui2-qa">' + "".join(rows) + tail + "</div>"
 
 
+@blank_line_safe
 def hold_l1_v2_html(title_html: str, fs: FirstScreenVM, delta: FieldVM | None = None) -> str:
     """標題 → 組合狀態行 → 第一屏 →（B-UI2-DELTA-BELOW）今日變化列（`hold_l1_html` 的 W-11 批 1 版；容器 class 不變，桌機規則沿用）。
     `delta` 緊接 `.ui2-qa`（含主 CTA 列）之後、同一個 `.ui2-h-l1` 容器內；`None`（預設）＝與舊版輸出逐位相同。"""
@@ -361,6 +411,7 @@ def hold_l1_v2_html(title_html: str, fs: FirstScreenVM, delta: FieldVM | None = 
             + delta_below_html(delta) + "</div>")
 
 
+@blank_line_safe
 def hold_table_html(slot: FieldVM | None = None) -> str:
     """持股表（Q7）：桌機八欄表頭＋手機四欄（其餘四欄收進每列展開，CSS 控制）＋原因句；⛔ 假列／假成本／假報酬／「0 檔」。
 
@@ -387,6 +438,7 @@ def hold_table_html(slot: FieldVM | None = None) -> str:
             f'<div class="ui2-ht__empty">{empty}</div></div>')
 
 
+@blank_line_safe
 def hold_body_html(onebrain_html: str = "", table_slot: FieldVM | None = None, extra_slots_html: str = "") -> str:
     """第一屏之後（DOM＝手機順序：建議持股水位 → Primary 空槽 → 持股表 → OneBrain（頁底；R6-UI-S3，客戶 c7471280909 ⑤、
     Active Contract §14 ⑤ 取代 DEC-157 原順序）；桌機 grid 位置由 shell CSS 決定（`.ui2-h-ob` grid-area）；⚠️ 桌機目前仍是 `"ob ob" "pr cap" "tb tb"`（OneBrain 在首列），尚未移到頁底——待 css 變更授權後另批，本函式只保證 DOM／手機順序）。
@@ -411,6 +463,7 @@ def hold_body_html(onebrain_html: str = "", table_slot: FieldVM | None = None, e
 # ════════════════════════════════════════════════════════════════════
 # Batch 3：📊 今日結論／今日主要風險、🎯 雙模式＋搜尋＋查一檔、👤 帳戶 skeleton
 # ════════════════════════════════════════════════════════════════════
+@blank_line_safe
 def conclusion_row_html(field: FieldVM) -> str:
     """今日結論（📊 市場第一屏首列；DEC-081 Q2-1）：句子原樣顯示，⛔ 由 UI 加工／推導。
 
@@ -424,6 +477,7 @@ def conclusion_row_html(field: FieldVM) -> str:
             f'data-state="{_state_attr(field)}"><span class="ui2-q">今日結論</span>{text}{detail}</div>')
 
 
+@blank_line_safe
 def main_risk_html(field: FieldVM) -> str:
     """今日主要風險（L1；緊接第一屏之後）。退化／護欄句（DEC-117 Q6）逐字外露：狀態字樣 chip＋原因句。
 
@@ -436,12 +490,14 @@ def main_risk_html(field: FieldVM) -> str:
             f'{value}{status_chip_html(field)}{detail}</div>')
 
 
+@blank_line_safe
 def market_l1_html(fs: FirstScreenVM, main_risk: FieldVM | None) -> str:
     """市場頁 L1 區：（更新 CTA→今日結論→）第一屏四問區塊 ＋ **緊接**其後的今日主要風險（同一個容器，桌機排成三 tile，手機堆疊）。"""
     return ('<div class="ui2-m-l1">' + first_screen_html(fs, cta_first=True)
             + (main_risk_html(main_risk) if main_risk is not None else "") + "</div>")
 
 
+@blank_line_safe
 def neutral_status_chip_html(field: FieldVM) -> str:
     """狀態 chip，但色調固定 Neutral/Info（W-4：市場 context 不以 Warning／Danger 主導）。
 
@@ -467,6 +523,7 @@ def _row_detail_html(field: FieldVM) -> str:
     return f'<div class="ui2-row__detail">{escape(field.detail)}</div>' if shown(field.detail) else ""
 
 
+@blank_line_safe
 def ctxline_html(rows: tuple[FieldVM, ...]) -> str:
     """🎯 標的頁 W-4：市場位階＋Risk Cap 一行（小字級、置於查詢摘要之下；不搶查一檔／基本面／valuation）。
     P-1：各項在 chip 之後、同一個 item 內補畫該欄位既有的 `detail`（與 📊 同一套渲染；無 detail → 與舊版逐位相同）。"""
@@ -475,6 +532,7 @@ def ctxline_html(rows: tuple[FieldVM, ...]) -> str:
     return f'<div class="ui2-qrow ui2-ctxline" data-ui2-q="ctx">{items}</div>'
 
 
+@blank_line_safe
 def search_html(search: SearchBoxVM) -> str:
     """搜尋框＋搜尋 CTA（Preview：disabled；⛔ 真查詢）。同時是標的頁的主 CTA 錨點（q4）。"""
     box = (f'<span class="ui2-searchbox" role="searchbox" aria-disabled="true" '
@@ -491,6 +549,7 @@ def search_html(search: SearchBoxVM) -> str:
             f'{cta_html(search.cta, with_reason=False)}</div>{reason}{hint}')
 
 
+@blank_line_safe
 def target_first_screen_html(fs: FirstScreenVM, summary: FieldVM, *, show_summary: bool = True) -> str:
     """🎯 標的頁第一屏（搜尋列在模式切換之下；本函式只含 ① 摘要、W-4 context 行、② ③）。
 
@@ -502,6 +561,7 @@ def target_first_screen_html(fs: FirstScreenVM, summary: FieldVM, *, show_summar
             + qa_row_html("下一步", fs.next_step, qid="q3") + "</div>")
 
 
+@blank_line_safe
 def snapshot_html(fields: tuple[FieldVM, ...]) -> str:
     """6 維 Snapshot（state＋短句；3×2 小格）。每格 field-level 狀態；⛔ 大段 prose。"""
     cells = "".join(
@@ -513,6 +573,7 @@ def snapshot_html(fields: tuple[FieldVM, ...]) -> str:
     return f'<div class="ui2-snapshot">{cells}</div>'
 
 
+@blank_line_safe
 def lookup_idle_html(lk: LookupResultVM) -> str:
     """尚未查詢（cold）：只保留空容器（Wireframes §6；⛔ 畫結果頭／Snapshot／加入觀察、⛔ 紅色）。
 
@@ -524,6 +585,7 @@ def lookup_idle_html(lk: LookupResultVM) -> str:
     return '<div class="ui2-lookup ui2-lookup--idle" data-ui2-mode-content="lookup" data-ui2-queried="false"></div>'
 
 
+@blank_line_safe
 def lookup_result_html(lk: LookupResultVM) -> str:
     """即時查一檔結果（`queried=True`；Real 目前恆走 idle 路徑）：Header（Neutral chip）→ 6 維 Snapshot → 加入觀察（disabled）→ session 隔離說明。"""
     if not lk.queried:
@@ -540,6 +602,7 @@ def lookup_result_html(lk: LookupResultVM) -> str:
 LOOKUP_P1_STATES = (QuoteViewState.NOT_LOADED, QuoteViewState.SELECTION_INVALID)
 
 
+@blank_line_safe
 def lookup_status_html(state: QuoteViewState, symbol: str | None = None) -> str:
     """標的頁輸入元件的狀態列（B-UI2-LOOKUP-P1-INPUT-1）：chip／說明逐字取自 `quote_view`（不新增第二套文案）。
 
@@ -586,6 +649,7 @@ def spec_line_text(fresh: FreshnessInfo | None) -> str:
     return "｜".join(parts)
 
 
+@blank_line_safe
 def primary_slot_html(twii_card: CardVM | None) -> str:
     """台股 Primary 主圖**誠實空槽**（無正式歷史序列→不畫圖）：標題＋Capability 字樣 `⬜ 尚未提供`＋原因句（灰底，⛔ 紅）＋
     SPEC 行。依內容高度（客戶 (19) G-1=A，不預留 220px）。⛔ svg／polyline／canvas／img／假走勢／MA。
@@ -694,6 +758,7 @@ def kbar_meta_text(fresh: FreshnessInfo) -> str:
     return "｜".join(parts)
 
 
+@blank_line_safe
 def kbar_chart_html(kbar: KbarChartVM) -> str:
     """📊 台股日 K 主圖（Issue #1099 PR-2）。放在原誠實空槽的位置（同一個 markdown 區塊），版面其餘不動。
 
@@ -727,6 +792,7 @@ TOP_SHEET_LABEL = "Active Sheet"
 TOP_ACCOUNT_LABEL = "帳號"
 
 
+@blank_line_safe
 def top_status_row_html(banner_text: str | None = None, banner_note: str = "", *, note_hidden_on_mobile: bool = False) -> str:
     """頂部第一列：Active Sheet 狀態｜資料模式標示（Real-data Preview；DEC-146 方案 A 併入）｜帳號入口狀態。
 
@@ -801,6 +867,7 @@ def _ll_evidence_html(sec: LocalLookupEvidenceSection) -> str:
     return f'<div class="ui2-ll__block ui2-ll__evid" data-ll-block="evidence">{head}{meta}{fresh}{grid}{inote}{limits}{session}</div>'
 
 
+@blank_line_safe
 def local_lookup_result_html(vm: LocalLookupResultVM) -> str:
     """即時查一檔結果區（純呈現；單行 HTML、動態字串一律 escape、無 expander／無互動元件）。
 

@@ -361,7 +361,7 @@ Real（無正式 auth 契約）：
 - Risk Cap（恆 `⬜ 無法判定`）、System Action（待 Aggregator）、OneBrain（`⬜ 尚未提供`）、Decision Digest schema、資料層、正式資料來源、OAuth／Sheet 契約。
 - 手機導覽（DEC-134 抽屜）與桌機 rail／Account Area（P7）——P6 不動 `shell/app.py`；導覽規格變更不得重新設計四頁內容。
 - 👤 的 VM 完整保留：`first_screen`、4 張 `cards`、`settings`、`digest`、`registry`、**`fresh`、`sysinfo`**（`tests/test_ui2_p3_evidence_preservation.py` baseline：section 不得消失、欄位不得減少）；去重與隱藏只准是 **render policy**。
-- 稽核入口（Digest Viewer、Rule Registry）維持預設收合；`SHOWN_FOLDS` 既有三項不移除。
+- 稽核入口（Digest Viewer、Rule Registry）維持預設收合；`SHOWN_FOLDS` 既有項目（現為 4 項，含 DEC-209；出處 `src/ui2/views/_page.py::SHOWN_FOLDS`）不移除。
 - `regime_arbiter.*_EXPLAIN` L0 逐字常數、`REGIME_SEE_WHY` 一句、`is_dev_only_text` 的治理參照句規則（Human UI 不畫 `DEC-\d+`／`macro_state.json`／反引號）。
 - `?ui2_dev=1` 開發面維持；預設道 0 個 Preview 控制。
 - 全站字樣表與 guard（`ALLOWED_STATUS_PREFIXES`、`CAPABILITY_STATUS_PREFIXES`、`check_axis_separation`）；Level 1 別名只在資料健康度 view 層。

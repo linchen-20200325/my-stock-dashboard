@@ -228,6 +228,10 @@ def _record_render_call(view, vm, monkeypatch, **render_kw) -> dict:
     for name in ("render_title", "render_cards", "render_diag", "render_holdings_controls", "render_page_bottom_slot", "_md"):
         if hasattr(view, name):
             monkeypatch.setattr(view, name, lambda *a, **k: None)
+    if hasattr(view, "render_diag"):     # O1 NIT（#1672／#1691）：render_diag 現回 DiagReport；旗標一開 render() 會讀它 → 假件須回真型別
+        from shared.ui2_contract import diag as _D
+        _rep = _D.DiagReport(*(_D.ProbeResult(_D.DiagStatus.NOT_CHECKED, _D.DiagReason.NONE),) * 5)
+        monkeypatch.setattr(view, "render_diag", lambda *a, **k: _rep)
     monkeypatch.setattr(view, "render_sections", _rec)
     view.render(vm, **render_kw)
     return seen
