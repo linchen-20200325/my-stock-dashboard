@@ -381,6 +381,17 @@
 7. **M15 ADL 代理（B1 22:43Z 讀碼；C1 已核錨點；R／O／E＝B 級待證、未標定論）**：`fetch_adl`（`src/data/daily/daily_data_fetchers.py:455`）唯一現行來源＝yfinance ^TWII，**非 TWSE 真值**（up＝clip(900＋(Close−Open)/Open×15000, 50, 1750)、down＝max(50, 1800−up)，每列 `is_proxy=True`，`:552` 附近）；`BREADTH_PROXY_SCORING_ENABLED=False`（`shared/signal_thresholds.py:277`）→代理只顯示不計分。結論：M15 與「TWSE 真實漲跌家數」**不可併**（真值＝缺口，來源待 DG-LIC／可讀性驗證）；M16 衍生自 M15、同為代理。NV：X5 ADL 逐日圖是否另標代理。
 8. **T12 兩來源腿（B1 讀碼；候選）**：官方即時預估淨值 `fetch_etf_official_premium`（`src/data/etf/etf_fetch.py:975`，TWSE MIS all_etf，iNAV 口徑，僅此路徑有 `data_date`）與 FinMind 等 NAV 鏈（`fetch_etf_nav_history`／`etf_calc.calc_premium_discount`，前一營業日單位淨值口徑）口徑不同、現被同一 `premium_pct` 欄吞掉（`source` 欄有區分）；建議登記為 T12 的兩個來源腿（同需求 ID、來源各自登記，依 §3.7 既有規則）。T12／T13／T14／T15 producer 不同、不併。NV：官方日終口徑 vs iNAV 是否同一需求。
 9. **M31／T26 canonical 去重 key（候選，待 B1／P1 於 #1683 後對齊；具體表留 batch9）**：以既有欄位 `key`＋`title`＋`_R_STAGE_G` 為 canonical 身份（`real_canonical.py:631／:678／:763` 三處 `onebrain_f`／「OneBrain Outlook」同鍵同標題同文案）；`lk_f3`（`:701`）與 ob_f（`:722` 持股摘要）標題／鍵不同＝不併。三槽是否同一投影＝NV。
+10. **逐項狀態表（C1 依 P1 分類逐項落；候選；R／O／E 一律「P1 未標」；O1 S2 canonical 核對、G1 C17 啟用前置清單到時併入）**。A 孤兒逐項計＝**19**（§3.5「未歸域」18 項＋M02；M31 於 C 類另列）；AI2 轉述「22」與逐項計不符＝NV，待 P1／AI2 補缺 3 項，**未逐項證實者不補**。
+
+| 類 | ID | 狀態（候選） |
+|---|---|---|
+| A①衍生不計獨立需求 | M02（BIAS240 除外；BIAS240＝O、A 級，上游 M01）、T02、T03、T04、T05、T07、T08、T09、T28（＝M03／M04 同一事實） | 衍生；不單獨計原始分母，以上游需求為準 |
+| A②後設 | M28、M33 | 後設；不計原始資料分母 |
+| A③原始但未標 R／O／E | M23（新聞則數）、M26（美股科技 7 序列）、T16（中文名稱）、T21（選股候選，`real_canonical.py:669` 未開放） | 原始；R／O／E＝P1 未標 |
+| A④缺口（不縮母集） | M29、M30、M32（M31 見 C） | 缺口列；無 producer／定義 |
+| B 重複／同事實（8 類） | (a) M03＝M04＝T28；(b) M31＝T26 同核心；(c) M01／M27；(d) M06 兩序列同需求；M07／M24／M25／M26 同取數管線不同序列（不併）；(e) M09＋`PMI_Prev_Month`；(f) T06→T07／T08／T09；(g) T12–T15 vs E1–E9 待裁；(h) 跨檔 ID 命名碰撞（引用須標「R7_S10 盤點號」） | (a)(e)(f) 可定＝併為一筆；(b) 同核心、各自證據狀態；(c)(d) 同需求多來源（來源各自登記）；(g) 待裁；(h) 僅標註 |
+| C 無來源（12） | M05、M08、M29、M30、M31、M32、T18、T23、T24、T25、T26、T27 | 皆 `_not_provided`／placeholder；M08＝美債 10Y−2Y 研究候選（尚未提供）；M31／T26＝同核心，正式 canonical／producer／來源待證 |
+
 
 ## 附：本檔使用的可重跑指令（單行、repo 根執行、不連網）
 
