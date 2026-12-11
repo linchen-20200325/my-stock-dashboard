@@ -273,3 +273,25 @@ def test_flag_off_guard_mutation_is_red(monkeypatch):
     from src.ui2.shell import app
     src = inspect.getsource(app._release_now)
     assert "if not _RD.RELEASE_AXIS_DRAFT:" in src and "return None" in src.split("try:")[0]
+
+
+def test_g1_release_now_degrades_on_truncated_tzif(on, monkeypatch, tmp_path):
+    """G1 c7618578738 SHOULD：TZif 檔存在但標頭截斷（`struct.error`）也只降級、不整頁拋；真實 ZoneInfo 讀截斷檔。"""
+    import struct
+    import zoneinfo
+    from src.ui2.shell import app
+
+    (tmp_path / "Asia").mkdir()
+    (tmp_path / "Asia" / "Taipei").write_bytes(b"TZif2\x00\x00")           # 標頭不足 44 byte
+    old = zoneinfo.TZPATH
+    zoneinfo.reset_tzpath(to=[str(tmp_path)])
+    zoneinfo.ZoneInfo.clear_cache()
+    monkeypatch.setattr(app, "ZoneInfo", zoneinfo.ZoneInfo)
+    try:
+        with pytest.raises((struct.error, ValueError, OSError)):          # 確認樣本真的會拋（負控的前提）
+            zoneinfo.ZoneInfo("Asia/Taipei")
+        zoneinfo.ZoneInfo.clear_cache()
+        assert app._release_now() is None
+    finally:
+        zoneinfo.reset_tzpath(to=list(old))
+        zoneinfo.ZoneInfo.clear_cache()

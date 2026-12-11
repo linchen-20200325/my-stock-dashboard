@@ -13,6 +13,8 @@ from __future__ import annotations
 import hashlib
 from pathlib import Path
 
+from tests.test_pmi_reason_revert_chain import pmi_reason_revert_for   # 更新的頭節（#1689）：本節的輸入是「已先換回 PMI reason」的檔
+
 REPO = Path(__file__).resolve().parents[1]
 FILE = 'src/services/ui2/real_canonical.py'
 RELEASE_AXIS_BASE_SHA = '8d0d6a89c352f420d09e7f56a4e7d31dd6d2ce58865cc2e789f92c656dc6c48b'
@@ -46,25 +48,25 @@ def release_axis_revert_for(file_path, code: str) -> str:
 
 
 def test_release_axis_revert_is_exact_base_source():
-    code = release_axis_revert_for(FILE, (REPO / FILE).read_text(encoding="utf-8"))
+    code = release_axis_revert_for(FILE, pmi_reason_revert_for(FILE, (REPO / FILE).read_text(encoding="utf-8")))
     assert hashlib.sha256(code.encode("utf-8")).hexdigest() == RELEASE_AXIS_BASE_SHA
 
 
 def test_release_axis_revert_is_idempotent_and_ignores_other_files():
-    once = release_axis_revert_for(FILE, (REPO / FILE).read_text(encoding="utf-8"))
+    once = release_axis_revert_for(FILE, pmi_reason_revert_for(FILE, (REPO / FILE).read_text(encoding="utf-8")))
     assert release_axis_revert_for(FILE, once) == once
     assert release_axis_revert_for("src/services/ui2/real_feed.py", "x = 1\n") == "x = 1\n"
 
 
 def test_release_axis_anchors_present_once_in_current_file_and_never_in_base():
-    cur = (REPO / FILE).read_text(encoding="utf-8")
+    cur = pmi_reason_revert_for(FILE, (REPO / FILE).read_text(encoding="utf-8"))
     base = release_axis_revert_for(FILE, cur)
     for new, _old in RELEASE_AXIS_REVERT_PAIRS:
         assert cur.count(new) == 1 and base.count(new) == 0, new[:60]
 
 
 def test_release_axis_revert_removes_every_release_marker():
-    base = release_axis_revert_for(FILE, (REPO / FILE).read_text(encoding="utf-8"))
+    base = release_axis_revert_for(FILE, pmi_reason_revert_for(FILE, (REPO / FILE).read_text(encoding="utf-8")))
     for marker in ("release_display", "release_contract", "_with_release_lines", "_twii_release_lines",
                    "_regime_release_lines", "_unreadable", "RELEASE_AXIS"):
         assert marker not in base, marker
@@ -76,4 +78,4 @@ def test_a6_entry_calls_this_node_first():
 
     from tests.test_a6_revert_chain import a6_revert_for
     src = inspect.getsource(a6_revert_for)
-    assert "export_income_basis_revert_for(\n        file_path, release_axis_revert_for(file_path, code))" in src     # 最內層先執行＝本節最先
+    assert "release_axis_revert_for(file_path, pmi_reason_revert_for(file_path, code))" in src     # 最內層先執行：PMI 節（更新頭）→ 本節→…

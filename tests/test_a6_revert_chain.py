@@ -43,9 +43,10 @@ def a6_revert_for(file_path, code: str) -> str:
     from tests.test_a6_sink_revert_chain import a6_sink_revert_for
     from tests.test_c17_wiring_revert_chain import c17_wiring_revert_for   # AUD-C17 C3 接入批（#1679）：先於 sink 節與 A-6 本體
     from tests.test_export_income_basis_revert_chain import export_income_basis_revert_for   # Q39 export income_basis（2026-12-11）
-    from tests.test_release_axis_revert_chain import release_axis_revert_for   # 發布時效顯示層（#1697）＝最新鏈頭：最先執行
+    from tests.test_pmi_reason_revert_chain import pmi_reason_revert_for   # PMI reason（#1689）＝最新鏈頭：最先執行
+    from tests.test_release_axis_revert_chain import release_axis_revert_for   # 發布時效顯示層（#1697）
     return _a6_core_revert_for(file_path, a6_sink_revert_for(file_path, c17_wiring_revert_for(file_path, export_income_basis_revert_for(
-        file_path, release_axis_revert_for(file_path, code)))))
+        file_path, release_axis_revert_for(file_path, pmi_reason_revert_for(file_path, code))))))
 
 
 # ── 還原鏈前端再接一節：Q30(i) 候選（#1677）對 tw_stock_data_fetcher.py 的加法式 `reason` 欄（5 年 insufficient_data 三條回傳）──

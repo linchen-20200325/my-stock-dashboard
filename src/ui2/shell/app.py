@@ -15,6 +15,7 @@ No-Fake（客戶永久裁示 R23.177）：本殼**只有一條資料路徑＝Rea
 from __future__ import annotations
 
 from datetime import datetime
+import struct
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import streamlit as st
@@ -39,7 +40,7 @@ def _release_now() -> "datetime | None":
         return None
     try:
         return datetime.now(ZoneInfo("Asia/Taipei"))
-    except (ZoneInfoNotFoundError, OSError, ValueError):   # 降級邊界（G1 c7617314231）：缺 tzdata（ZoneInfoNotFoundError）／tz 檔讀取失敗（OSError）／鍵非法（ValueError） ⇒ 不顯示發布時效句，⛔ 整頁拋例外；⛔ 記錄例外原文
+    except (ZoneInfoNotFoundError, OSError, ValueError, struct.error):   # 降級邊界（G1 c7617314231）：缺 tzdata（ZoneInfoNotFoundError）／tz 檔讀取失敗（OSError）／鍵非法（ValueError）／TZif 標頭截斷（struct.error；G1 c7618578738） ⇒ 不顯示發布時效句，⛔ 整頁拋例外；⛔ 記錄例外原文
         return None
 
 
