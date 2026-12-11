@@ -39,7 +39,7 @@ from __future__ import annotations
 
 import hashlib
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from shared.official_twse_cache_constants import TAIPEI_TZ
 from src.data.stock.official_cache_store import (
@@ -190,7 +190,7 @@ def notice_attests_11755(notice_text: object) -> bool:
 
 
 def run_mi5mins_cache_update(*, now: datetime | None = None, cache_dir: object = None, fetch: object = None,
-                             dry_run: bool = False, notice_text: object = None) -> Mi5minsResult:
+                             dry_run: bool = False, notice_text: object = None, catch_up: bool = False) -> Mi5minsResult:
     """取得官方 11755 並存成本地快取與日快照。見模組 docstring。
 
     Args:
@@ -199,9 +199,10 @@ def run_mi5mins_cache_update(*, now: datetime | None = None, cache_dir: object =
         fetch:       測試注入：`fetch(endpoint_id) -> OpenApiFetch`；None＝真 L1 `fetch_endpoint`。
         dry_run:     True＝只判定、不 GET、不寫帳、不寫檔。
         notice_text: 測試注入的 NOTICE 全文；None＝讀 `<cache_dir>/NOTICE.md`（讀不到＝fail closed）。
+        catch_up:    True＝補抓模式（預設 False＝與修前逐位相同）：見 `_update` 第 1 步例外。
     """
     moment = _current_utc() if now is None else now
-    return _update(moment, cache_dir=cache_dir, fetch=fetch, dry_run=dry_run, notice_text=notice_text)
+    return _update(moment, cache_dir=cache_dir, fetch=fetch, dry_run=dry_run, notice_text=notice_text, catch_up=catch_up)
 
 
 def _stamp(moment_utc: datetime) -> str:
@@ -271,7 +272,36 @@ def _ledger_gate(cache_dir: object, day_iso: str) -> Mi5minsResult | None:
     return None
 
 
-def _update(moment: datetime, *, cache_dir: object, fetch: object, dry_run: bool, notice_text: object) -> Mi5minsResult:
+def _latest_publish_cutoff(taipei: datetime) -> datetime:
+    """最近一個「平日台北 `PUBLISH_AFTER_TAIPEI_HOUR` 點」且 ≤ taipei 的時刻（aware，台北時區）。供補抓判定（catch_up）。
+    ⚠️ 與 FMTQIK 端點 producer 同規則的獨立副本（兩 producer 受 import 形狀鎖不得互引）；等值由測試釘住。"""
+    day = taipei.date()
+    for _ in range(8):
+        cand = datetime(day.year, day.month, day.day, PUBLISH_AFTER_TAIPEI_HOUR, tzinfo=TAIPEI_TZ)
+        if day.weekday() < FIRST_WEEKEND_WEEKDAY and cand <= taipei:
+            return cand
+        day = day - timedelta(days=1)
+    raise ValueError("no weekday cutoff found")  # pragma: no cover — 8 天內必有平日
+
+
+def _catch_up_covered(cache_dir: object, taipei: datetime) -> bool:
+    """補抓模式（catch_up）專用：自「最近一次應已發布時點」之後，11755 帳本是否已有任何嘗試（含任何結果）。
+    損壞＝回 False（交給後面的帳本閘門 fail closed）；`attempted_at` 無法解析＝保守視為已涵蓋（不 GET）。"""
+    ledger = read_ledger(LEDGER_FILENAME_MI5MINS, cache_dir=cache_dir)
+    if ledger.state == READ_CORRUPT:
+        return False
+    cutoff = _latest_publish_cutoff(taipei)
+    for e in ledger.entries:
+        try:
+            at = datetime.fromisoformat(e.attempted_at)
+        except ValueError:
+            return True
+        if at.tzinfo is None or at.utcoffset() is None or at >= cutoff:
+            return True
+    return False
+
+
+def _update(moment: datetime, *, cache_dir: object, fetch: object, dry_run: bool, notice_text: object, catch_up: bool = False) -> Mi5minsResult:
     if not isinstance(moment, datetime) or moment.tzinfo is None or moment.utcoffset() is None:
         raise ValueError("now must be a timezone-aware datetime")
     moment_utc = moment.astimezone(timezone.utc)
@@ -279,8 +309,10 @@ def _update(moment: datetime, *, cache_dir: object, fetch: object, dry_run: bool
     day_iso = taipei.date().isoformat()
 
     # 1) 尚未發布（週末／未過 17:00）：不 GET、不記帳
+    #    例外（僅 catch_up=True，預設關＝與修前逐位相同）：同 FMTQIK 端點 producer 第 1 步；以本端點的帳本判定。
     if taipei.weekday() >= FIRST_WEEKEND_WEEKDAY or taipei.hour < PUBLISH_AFTER_TAIPEI_HOUR:
-        return Mi5minsResult(status=STATUS_NOT_YET_PUBLISHED, taipei_day=day_iso)
+        if not (catch_up and not _catch_up_covered(cache_dir, taipei)):
+            return Mi5minsResult(status=STATUS_NOT_YET_PUBLISHED, taipei_day=day_iso)
 
     # 2) 顯名條目 fail closed：沒有完整的 11755 條目＝不取數、不記帳、不認領、不寫任何檔
     notice = read_notice_text(cache_dir=cache_dir) if notice_text is None else notice_text
