@@ -280,9 +280,9 @@ def test_scanner_flags_and_clears_expected_shapes():
 
 def test_h1_nas_server_502_detail_is_scrubbed_and_negative_control_turns_red():
     src = (ROOT / "src/data/proxy/nas_server.py").read_text(encoding="utf-8")
-    assert "detail=f'中繼失敗: {scrub_secrets(str(_e_px))}'" in src
+    assert "detail=_PROXY_502_DETAIL" in src and '_PROXY_502_DETAIL = "中繼失敗"' in src    # 對外 502 文案固定（A-6 補強，比 scrub 更嚴）
     assert _flow_sites(src) == []                       # 現況：nas_server 無未洗流出點
-    mutated = src.replace("detail=f'中繼失敗: {scrub_secrets(str(_e_px))}'", "detail=f'中繼失敗: {_e_px}'", 1)
+    mutated = src.replace("detail=_PROXY_502_DETAIL", "detail=f'中繼失敗: {_e_px}'", 1)
     assert mutated != src and _flow_sites(mutated), "H1 未洗＝守衛必須紅"
 
 
@@ -339,7 +339,8 @@ def _run_proxy_relay(capsys, mutate=None):
         compat = requests.compat
 
     ns = {"requests": _Req, "scrub_secrets": scrub_secrets, "HTTPException": _HTTPException, "Depends": lambda f: None,
-          "_auth": None, "_assert_public_url": lambda u: None, "_HDR": {}, "_RawResponse": dict}
+          "_auth": None, "_assert_public_url": lambda u: None, "_HDR": {}, "_RawResponse": dict,
+          "_PROXY_502_DETAIL": "中繼失敗"}
     exec(_extract("src/data/proxy/nas_server.py", "proxy_relay", mutate=mutate), ns)
     try:
         ns["proxy_relay"](_PX_URL)
@@ -358,7 +359,7 @@ def test_h1_proxy_relay_logs_and_detail_never_contain_key(capsys):
 
 def test_h1_negative_controls_old_writing_leaks(capsys):
     """還原舊寫法必 red：(a) detail 未洗 (b) 日誌 url 未洗（`url` 不先洗）。"""
-    out, detail = _run_proxy_relay(capsys, mutate=lambda s: s.replace("detail=f'中繼失敗: {scrub_secrets(str(_e_px))}'", "detail=f'中繼失敗: {_e_px}'", 1))
+    out, detail = _run_proxy_relay(capsys, mutate=lambda s: s.replace("detail=_PROXY_502_DETAIL", "detail=f'中繼失敗: {_e_px}'", 1))
     assert _KEY in detail
     out, detail = _run_proxy_relay(capsys, mutate=lambda s: s.replace("_url_fetch, url = url, scrub_secrets(url)", "_url_fetch, url = url, url", 1))
     assert "api_key=abcd" in out                                    # 舊寫法：截斷後仍印出金鑰前綴

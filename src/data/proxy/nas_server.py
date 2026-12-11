@@ -25,6 +25,7 @@ from fastapi import FastAPI, HTTPException, Depends, Header
 from fastapi.responses import Response as _RawResponse
 from pydantic import BaseModel
 from typing import Optional
+import hmac
 import ipaddress
 import socket
 import requests, datetime, os
@@ -76,10 +77,18 @@ _HDR = {
 }
 
 
+# `/proxy` 失敗時的對外 502 文案（固定；A-6 補強，移植自 #1237 A-SEC-1110 (b)）。例外／SSRF 拒絕原因只進 server log，不回呼叫端。
+_PROXY_502_DETAIL = "中繼失敗"
+
+
 # ── 認證 ──────────────────────────────────────────────────────────────────
 def _auth(x_api_key: str = Header(None)):
-    if _API_KEY and x_api_key != _API_KEY:
-        raise HTTPException(status_code=401, detail="Invalid API Key")
+    # 只改比對方式為常數時間（hmac.compare_digest；utf-8 bytes 避免非 ASCII 使 str 版丟 TypeError）。
+    # 未設 _API_KEY 的既有行為不變（本批不做 fail-closed 503；屬 #1237）。缺 header／空值／非字串 → 401。
+    if _API_KEY:
+        if (not isinstance(x_api_key, str) or not x_api_key
+                or not hmac.compare_digest(x_api_key.encode("utf-8"), _API_KEY.encode("utf-8"))):
+            raise HTTPException(status_code=401, detail="Invalid API Key")
 
 
 # ── SSRF 防護（第八份 review D，v19.86）────────────────────────────────────
@@ -164,7 +173,7 @@ def _fetch_institutional(date_str: Optional[str] = None):
                 r = requests.get(
                     url,
                     params={"response": "json", "dayDate": ds},
-                    headers=_HDR, timeout=10, verify=False)
+                    headers=_HDR, timeout=10, verify=True)
                 j = r.json()
                 if j.get("stat") != "OK" or not j.get("data"):
                     continue
@@ -204,6 +213,8 @@ def _fetch_institutional(date_str: Optional[str] = None):
                     "投信":       {"net": round(trust, 2)},
                     "自營商":     {"net": round(dealer, 2)},
                 }
+            except requests.exceptions.SSLError as e:
+                print(f"[NAS/institutional/{ds}] SSL 憑證驗證失敗（不降級為 verify=False）: {scrub_secrets(str(e))}")
             except Exception as e:
                 print(f"[NAS/institutional/{ds}] {url.split('/')[-1]}: {scrub_secrets(str(e))}")
     print("[NAS/institutional] ❌ 所有日期/來源失敗")
@@ -231,7 +242,7 @@ def _fetch_margin_balance(date_str: Optional[str] = None):
                 "https://www.twse.com.tw/rwd/zh/marginTrading/MI_MARGN",
                 params={"date": ds, "selectType": "ALL", "response": "json"},
                 headers={**_HDR, "Referer": "https://www.twse.com.tw/zh/trading/margin/mi-margn.html"},
-                timeout=10, verify=False)
+                timeout=10, verify=True)
             j = r.json()
             if j.get("stat") != "OK":
                 continue
@@ -265,6 +276,8 @@ def _fetch_margin_balance(date_str: Optional[str] = None):
                                   f'TWSE:MI_MARGN(NAS direct):date={ds}:萬元÷10000',
                                   f'float:{result}億')
                         return result
+        except requests.exceptions.SSLError as e:
+            print(f"[NAS/margin_balance/{ds}] SSL 憑證驗證失敗（不降級為 verify=False）: {scrub_secrets(str(e))}")
         except Exception as e:
             print(f"[NAS/margin_balance/{ds}] {scrub_secrets(str(e))}")
 
@@ -285,7 +298,7 @@ def _fetch_export_yoy():
         try:
             r = requests.get(
                 url, headers={"User-Agent": _HDR["User-Agent"]},
-                timeout=15, verify=False)
+                timeout=15, verify=True)
             if r.status_code == 200 and r.text.strip():
                 lines = r.text.strip().split("\n")
                 for line in reversed(lines[1:]):
@@ -301,6 +314,8 @@ def _fetch_export_yoy():
                             return {"value": yoy, "date": date_str}
                         except Exception:
                             continue
+        except requests.exceptions.SSLError as e:
+            print(f"[NAS/export_yoy] SSL 憑證驗證失敗（不降級為 verify=False）: {scrub_secrets(str(e))}")
         except Exception as e:
             print(f"[NAS/export_yoy] {url}: {scrub_secrets(str(e))}")
     print("[NAS/export_yoy] ❌ 所有來源失敗")
@@ -320,7 +335,7 @@ def _fetch_business_indicator():
             r = requests.get(
                 url,
                 headers={"User-Agent": _HDR["User-Agent"], "Accept": "application/json"},
-                timeout=15, verify=False)
+                timeout=15, verify=True)
             if r.status_code == 200:
                 j = r.json()
                 items = j if isinstance(j, list) else j.get("data", [])
@@ -336,6 +351,8 @@ def _fetch_business_indicator():
                               f'NDC:{url[-30:]}(NAS direct)',
                               f'dict:signal={result["signal"]}:score={result["score"]}')
                     return result
+        except requests.exceptions.SSLError as e:
+            print(f"[NAS/business_indicator] SSL 憑證驗證失敗（不降級為 verify=False）: {scrub_secrets(str(e))}")
         except Exception as e:
             print(f"[NAS/business_indicator] {url}: {scrub_secrets(str(e))}")
     print("[NAS/business_indicator] ❌ 所有來源失敗")
@@ -382,7 +399,7 @@ def proxy_relay(url: str, _=Depends(_auth)):
         )
     except Exception as _e_px:
         print(f'[NAS/proxy] ❌ {url[:80]} {type(_e_px).__name__}: {scrub_secrets(str(_e_px))}')
-        raise HTTPException(status_code=502, detail=f'中繼失敗: {scrub_secrets(str(_e_px))}')
+        raise HTTPException(status_code=502, detail=_PROXY_502_DETAIL)   # 對外固定文案（不含例外原文／URL／內網 IP）；診斷只留上一行 server log（已 scrub）
 
 
 @app.get("/")

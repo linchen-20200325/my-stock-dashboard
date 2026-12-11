@@ -65,17 +65,23 @@ def a6_sink_revert_for(file_path, code: str) -> str:
     return code
 
 
+def _cur(rel: str) -> str:
+    """T12-g 第一批（NAS verify=True）節較新，先換回，A-6 續錨點才對得上（鏈序：最新節在最前）。"""
+    from tests.test_nas_tls_revert_chain import nas_tls_revert_for
+    return nas_tls_revert_for(rel, (REPO / rel).read_text(encoding="utf-8"))
+
+
 def test_a6_sink_revert_is_exact_base_source():
     assert set(A6_SINK_REVERT_PAIRS) == set(A6_SINK_BASE_SHA)
     for rel in sorted(A6_SINK_REVERT_PAIRS):
-        code = a6_sink_revert_for(rel, (REPO / rel).read_text(encoding="utf-8"))
+        code = a6_sink_revert_for(rel, _cur(rel))
         assert hashlib.sha256(code.encode("utf-8")).hexdigest() == A6_SINK_BASE_SHA[rel], rel
         assert a6_sink_revert_for(rel, code) == code, rel
 
 
 def test_a6_sink_anchors_present_once_and_never_in_base():
     for rel, pairs in A6_SINK_REVERT_PAIRS.items():
-        cur = (REPO / rel).read_text(encoding="utf-8")
+        cur = _cur(rel)
         base = a6_sink_revert_for(rel, cur)
         for new, old in pairs:
             assert cur.count(new) == 1 and base.count(new) == 0 and base.count(old) == 1, rel
