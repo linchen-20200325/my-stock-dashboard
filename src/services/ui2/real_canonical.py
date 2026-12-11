@@ -870,11 +870,13 @@ def _twii_release_lines(snap: RealFeedSnapshot, state: str, spec: dict, now: "da
     return RD.release_axis_lines(j, RC.freshness_dimensions(as_of, now=now))
 
 
-def _regime_release_lines(state: str, now: "datetime") -> "tuple[str, ...]":
+def _regime_release_lines(snap: RealFeedSnapshot, state: str, now: "datetime") -> "tuple[str, ...]":
     """位階列：位階契約沒有資料日、無發布規則；發布時效軸交契約單一入口判定（⛔ 顯示層另行改判、⛔ 補日期）。
+    有值＝位階事實已載入（`is_loaded`）且讀取未失敗；「有值但無資料日」由契約判「無法判定」（GPT：資料日期未核則無法判定，#1698）。
     `not_evaluated`＝真的尚未評估（來源軸）；`unavailable`＝讀取失敗＝無法判定；四量全部尚未提供（⛔ 補 0）。"""
-    j = RC.classify_release_state(now=now, as_of=None, has_value=state in (S_IN_RULE, S_STALE),
-                                  evaluated=state != S_NOT_EVALUATED)
+    r = snap.regime
+    has_value = r is not None and r.is_loaded is True and state not in (S_UNAVAILABLE, S_NOT_EVALUATED)
+    j = RC.classify_release_state(now=now, as_of=None, has_value=has_value, evaluated=state != S_NOT_EVALUATED)
     if state == S_UNAVAILABLE:
         j = _unreadable(j)
     return RD.release_axis_lines(j, None)
@@ -903,7 +905,7 @@ def freshness_item_specs(snap: RealFeedSnapshot, now: "datetime | None" = None) 
     regime = _regime_item_spec(states["regime"], regime_spec(snap, "regime", "市場位階"))
     if RD.RELEASE_AXIS_DRAFT and now is not None:      # 發布時效顯示（草稿；旗標預設關＝本分支不進＝逐位元不變）。⛔ 讀時鐘：now 由殼注入
         twii = _with_release_lines(twii, _safe_release_lines(lambda: _twii_release_lines(snap, states["twii"], twii, now)))
-        regime = _with_release_lines(regime, _safe_release_lines(lambda: _regime_release_lines(states["regime"], now)))
+        regime = _with_release_lines(regime, _safe_release_lines(lambda: _regime_release_lines(snap, states["regime"], now)))
     return item_detail_specs({"twii": twii, "regime": regime})
 
 
