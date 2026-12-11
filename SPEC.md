@@ -620,7 +620,7 @@ AI 總結 prompt 補餵 `tab_stock` 已實算的章節（全程 try/except 防�
 |---|---|
 | 現況 | 5 年路徑存貨項＝`abs(五年現金流量表存貨變動淨和)`（`tw_stock_data_fetcher.py:695` `inv_inc_5y = abs(_sum(_INV))`，基準 main 06cf7cbe；與 1Q 估算 `max(inv − inv_p, 0)` 口徑不同） |
 | 候選 | Σ_{y=1..5} max(期末存貨_y − 同年期初存貨_y, 0)；優先使用資產負債表 6 個年末存貨（5 個年度差）；現金流量表 alias 口徑未證不得做 max；**來源混用**（資產負債表餘額與現金流量表混用）→拒（`inventory_source_mixed`→`basis_unproven`）；**無存貨列**：6 年末資產負債表齊全但無存貨列**不自動證明 0**，須科目適用性及完整資產負債表列覆蓋有證才可為真 0，缺列／口徑不明→N/A（出處：GPT c7581270667 23:44Z，取代 AI2 22:06Z K13）；與**缺一表**（`inventory_year_missing`→N/A）分界；缺年或符號未證→N/A；五年皆無增加（含持平）→0（真 0，與缺值分列）；CapEx／股利依欄位方向核證、不盲 `abs`（現況 fetcher :693／:696）、alias 重複去重、僅 Dec 年度累計列，詳見 FH-B5Y 對拍規格（P1 oracle v2） |
-| Gate | 正式切換＝本人 Gate；未過 Gate 前不得改 fetcher 現況；候選以獨立旗標 `FH_B5Y_Q31_CANDIDATE`（預設關、關＝逐位同 main）承載，旗標名以 #1683 合併版為準；**適用性證據現無合法來源＝恆不成立，旗標開時無存貨科目公司 B 為 N/A**（GPT c7581270667 23:44Z）；候選旗標僅於 `FH_B_UNKNOWN_NOT_EVALUATED` 同開時生效（以 #1683 最終 head 回填） |
+| Gate | 正式切換＝本人 Gate；未過 Gate 前不得改 fetcher 現況；候選以獨立旗標 `FH_B5Y_Q31_CANDIDATE`（預設關、關＝逐位同 main）承載，旗標名以 #1683 合併版為準；**適用性證據現無合法來源＝恆不成立，旗標開時無存貨科目公司 B 為 N/A**（GPT c7581270667 23:44Z）；候選旗標單開時，fetcher 仍回 N/A 細碼，但 engine 未開 Q30 旗標（`FH_B_UNKNOWN_NOT_EVALUATED`）則退回舊映射；B 項完整「未評估」語意須兩旗標同開（以 #1683 最終 head 回填） |
 | 出處註記 | 候選口徑之 S1–S4 子條款（來源混用、無存貨列真 0 之證明門檻 vs 缺一表、五年皆無增加→0、CapEx／股利符號核證）出處：AI2 22:06Z 裁＋P1 oracle v2（既有規則解釋），非 GPT 逐字 |
 
 ### §13.3 3 處漂移收斂決策
