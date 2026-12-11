@@ -26,6 +26,8 @@ def station_vix_revert_for(file_path, code: str) -> str:
     from tests.test_a6_revert_chain import a6_revert_for
     code = a6_revert_for(file_path, code)
     # 📌 DH-MACRO-FETCH-BREAKER（有意識的接鏈）：本批最新，先換回；⛔ 不動本表與基底 sha。
+    from tests.test_pmi_range_revert_chain import pmi_range_revert_for
+    code = pmi_range_revert_for(file_path, code)
     from tests.test_macro_breaker_revert_chain import macro_breaker_revert_for
     code = macro_breaker_revert_for(file_path, code)
     # 📌 Q6 Phase 1（有意識的接鏈）：F 路徑委派 canonical 最新一批，先換回；⛔ 不動本表與基底 sha。
