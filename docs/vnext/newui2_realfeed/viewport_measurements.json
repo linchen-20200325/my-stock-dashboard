@@ -3,9 +3,9 @@
   "tool": "tests/ui2_viewport/measure_viewport.py",
   "feed": "real",
   "evidence_kind": "product: Real-data Preview",
-  "git_sha": "6f9587a4c1145f08915e3de7f42f90deb5568d1c",
-  "source_hash": "c1ba5d22dcbaac72da682bbe28ef25d7c38b6b2b9d3a01ded876edb5a1d1a328",
-  "generated_at": "2026-12-11T10:52:05+00:00",
+  "git_sha": "1c8f99b3ef7e44e159e44acf972e329e3bddd61d",
+  "source_hash": "50c16cbd46f67439c7677ea62638f400910bb6e75ff5c08646ea56c8da6b840b",
+  "generated_at": "2026-12-11T11:21:48+00:00",
   "playwright_version": "1.65.3",
   "chromium_version": "158.0.8127.88",
   "external_requests": {
@@ -332,16 +332,16 @@
    "card_heights": [
     162,
     162,
-    180,
-    180,
     159,
-    159
+    159,
+    139,
+    139
    ],
    "expanders": [],
    "p2": {
     "onebrain": {
-     "top": 1751.7,
-     "bottom": 1828.5,
+     "top": 1710.8,
+     "bottom": 1787.6,
      "left": 14.4,
      "right": 375.6,
      "height": 76.8,
@@ -350,10 +350,10 @@
     "slot": null,
     "grid": {
      "top": 1214.4,
-     "bottom": 1731.7,
+     "bottom": 1690.8,
      "left": 14.4,
      "right": 375.6,
-     "height": 517.3,
+     "height": 476.4,
      "width": 361.2
     },
     "slot_graphics": 0,
@@ -649,7 +649,7 @@
     "risk_bottom": 718.1,
     "scroll_end_bottom": 764.1,
     "scroll_end_gap_to_nav": 26.9,
-    "risk_bottom_at_scroll_end": -592.9
+    "risk_bottom_at_scroll_end": -551.9
    },
    "failures": {},
    "pass": true
@@ -2000,20 +2000,20 @@
     "banner_bottom": 20.7,
     "qa_top": 80.1
    },
-   "last_content_bottom": 867.9,
+   "last_content_bottom": 868.0,
    "card_heights": [
-    183,
-    183,
-    183,
-    183,
-    183,
-    183
+    165,
+    165,
+    165,
+    165,
+    165,
+    165
    ],
    "expanders": [],
    "p2": {
     "onebrain": {
-     "top": 1168.1,
-     "bottom": 1209.7,
+     "top": 1150.2,
+     "bottom": 1191.8,
      "left": 224,
      "right": 1360,
      "height": 41.6,
@@ -2022,10 +2022,10 @@
     "slot": null,
     "grid": {
      "top": 977.1,
-     "bottom": 1160.1,
+     "bottom": 1142.2,
      "left": 224,
      "right": 1360,
-     "height": 183.1,
+     "height": 165.1,
      "width": 1136
     },
     "slot_graphics": 0,
@@ -2085,7 +2085,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 479.9,
     "risk_line_height": 24,
-    "scroll_end_bottom": 867.9,
+    "scroll_end_bottom": 868.0,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -3433,7 +3433,7 @@
     "height_samples": [
      1431.0,
      1882.0,
-     2054.0,
+     2062.0,
      2089.0,
      2092.0,
      2092.0,
@@ -3594,20 +3594,20 @@
     "banner_bottom": 20.7,
     "qa_top": 80.1
    },
-   "last_content_bottom": 868.4,
+   "last_content_bottom": 867.7,
    "card_heights": [
-    204,
-    204,
-    204,
-    204,
-    204,
-    204
+    184,
+    184,
+    184,
+    184,
+    184,
+    184
    ],
    "expanders": [],
    "p2": {
     "onebrain": {
-     "top": 1188.6,
-     "bottom": 1230.2,
+     "top": 1168.9,
+     "bottom": 1210.5,
      "left": 224,
      "right": 1200,
      "height": 41.6,
@@ -3616,10 +3616,10 @@
     "slot": null,
     "grid": {
      "top": 977.1,
-     "bottom": 1180.6,
+     "bottom": 1160.9,
      "left": 224,
      "right": 1200,
-     "height": 203.5,
+     "height": 183.8,
      "width": 976
     },
     "slot_graphics": 0,
@@ -3679,7 +3679,7 @@
     "snapshot_labels": [],
     "first_block_after_l1_top": 479.9,
     "risk_line_height": 24,
-    "scroll_end_bottom": 868.4,
+    "scroll_end_bottom": 867.7,
     "nav_margin_after_risk": null
    },
    "failures": {},
@@ -5027,7 +5027,7 @@
     "height_samples": [
      1431.0,
      1906.0,
-     2087.0,
+     2097.0,
      2124.0,
      2128.0,
      2128.0,
