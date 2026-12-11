@@ -168,7 +168,7 @@ class TestFakeZeroVolumeDilutesAverage:
         其他腿保持穩定才不會把斷言的失敗原因混在一起。
         """
         n = 200
-        idx = pd.bdate_range(end=pd.Timestamp.now().normalize(), periods=n)
+        idx = pd.bdate_range(end=pd.Timestamp("2026-12-10"), periods=n)
         close = pd.Series([100.0 + i * 0.1 for i in range(n)], index=idx)
         vols = [3_000_000.0] * (n - len(volumes)) + list(volumes)
         data = {'open': close, 'high': close * 1.01, 'low': close * 0.99, 'close': close}

@@ -304,7 +304,7 @@ class TestQz15Mutation:
 # 2. Q-z16：市場評估外資訊號
 # ══════════════════════════════════════════════════════════════════════════
 def _tw_raw():
-    idx = pd.date_range(end=pd.Timestamp.now().normalize(), periods=260, freq='D')
+    idx = pd.date_range(end=pd.Timestamp("2026-12-10"), periods=260, freq="D")
     return {'台股加權指數': pd.DataFrame({'Close': [17000.0 + 3 * i for i in range(260)],
                                        'Volume': [1000.0 + i for i in range(260)]}, index=idx)}
 

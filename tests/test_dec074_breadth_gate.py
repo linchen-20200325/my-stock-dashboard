@@ -548,7 +548,7 @@ class TestPageTodayBreadthExit:
 # 11. DH-TWII-MA200：<200 根 ⇒ ma200 None、status／confidence 不給假值
 # ══════════════════════════════════════════════════════════════════
 def _df_index(n):
-    idx = pd.bdate_range(end=pd.Timestamp.now().normalize(), periods=n)
+    idx = pd.bdate_range(end=pd.Timestamp("2026-12-10"), periods=n)
     close = pd.Series([15000.0 + i * 5 for i in range(n)], index=idx)
     return pd.DataFrame({"Close": close, "Volume": 1_000_000.0})
 
