@@ -19,7 +19,7 @@
 > **本檔是專案 AI「怎麼工作」的程序本文與索引（Claude 啟動入口見本檔第 36 節；第 36 節以外各節不自成另一個入口）**，依客戶 2026-10-16 裁示建立（`docs/DECISIONS.md` DEC-016）。
 > 股票領域規則一律來自本 repo 自己的證據（第 13 節）。
 
-> **啟動新頁面或重大功能規劃**時，依現行有效契約（R7、Active Contract、各 Gate）設計；舊 UI（`src/ui/tabs|etf|pages|render`）已停用，**僅作「抓資料與 NAS 中繼站方式」的唯讀技術參考**（`docs/governance/OLD_UI_FIRST_ADAPTATION_GATE_2026-11-08.md` §1～§2；出處＝客戶 #1199 c7579959506；DEC-246），舊 UI 的規則、規格、頁面、功能、文案、互動與測試鎖定語意**不再是設計或施工依據**。既有取數須核來源資格與 PIT，不得用舊資料可抓到推論今日有效或 PIT 合格。資料狀態、缺值、Risk Cap、System Action、Digest/Evidence、帳號安全及 DEC-138(2) 對比門檻按各自原契約驗收（獨立成立之金融／安全契約與有現行消費者之共用函式，依現行權威核驗，不因舊 UI 停用而撤銷）；來源、登入／Sheet、路由、公式、排名、OneBrain runtime、部署及瀏覽器／可及性守衛沿用各自授權邊界；新布局、欄位／動線、資料契約或投資決策語意仍走既有客戶 Gate；本索引不授權任何新來源、PIT、Risk Cap、公式、排名、OneBrain runtime 或 Layout 的實作變更。
+> **啟動新頁面或重大功能規劃**時，依現行有效契約（R7、Active Contract、各 Gate）設計；舊 UI（`src/ui/tabs|etf|pages|render`）**僅停用舊頁面與舊規格**（`docs/governance/OLD_UI_FIRST_ADAPTATION_GATE_2026-11-08.md` §1～§2；出處＝客戶 #1199 c7579959506；DEC-246），其規則、頁面、功能、文案、互動與測試鎖定語意**不再是設計或施工依據**；現行權威與合法共用取數引擎（取數、NAS 中繼、快取、Google Sheets、金融計算、排程）可依現行權威與授權邊界合法重用，不是「僅唯讀技術參考」；目前 UI2 實際共用者僅 regime／TWII 引擎（`get_macro_regime`、`get_twii_trend_view`，見 `tests/test_ui2_guards.py` G2F 白名單），類股資金流、融資融券、PMI 本地來源屬 I1144-WIRING-GATE、尚未接線，其餘連網來源以預設關閉旗標隔離，重用不等於已接線或擴權。既有取數須核來源資格與 PIT，不得用舊資料可抓到推論今日有效或 PIT 合格。資料狀態、缺值、Risk Cap、System Action、Digest/Evidence、帳號安全及 DEC-138(2) 對比門檻按各自原契約驗收（獨立成立之金融／安全契約與有現行消費者之共用函式，依現行權威核驗，不因舊 UI 停用而撤銷）；來源、登入／Sheet、路由、公式、排名、OneBrain runtime、部署及瀏覽器／可及性守衛沿用各自授權邊界；一般 Copy／Visual 與設計由 GPT 總管核定（核准人依管理公版 c7506186266 第2點；超出已核範圍或新增風險仍本人），正式生效、資料權利與新增風險（含正式旗標、外部來源、費用、隱私、不可逆）由本人（與第 0.3 節、36.8 節對齊）；本索引不授權任何新來源、PIT、Risk Cap、公式、排名、OneBrain runtime 或 Layout 的實作變更。
 
 
 ## 第 0 節｜位階、射程、文件地圖
@@ -165,7 +165,7 @@ implementation → relevant tests（含真實引擎路徑 regression）→ indep
 - 沒跑的就寫沒跑；不得虛構驗證；不得把自己的結果寫成第二組已複驗。
 - 來源：客戶 MSG 1 §24、MSG 2 第 6 點（研究 → 實作 → tests → independent audit → push → PR → CI → fix → merge → main verification → handover）；`docs/BACKLOG.md` 0.3 第 1 條；37.3 規則 3、6。
 - **UI Stage 的 Definition of Done ＝ CI 綠＋Visual Fidelity PASS**（決策者 客戶，DEC-109 二十三；第 24 節 24.2；`docs/governance/UI_VISUAL_FIDELITY_GATE.md`）：`… → independent audit → Visual Fidelity Gate → … → merge`。客戶原文「CI / QA / tests / mutation 全綠 ≠ UI Stage complete」；Gate 未過，BACKLOG 不得移入「已結案」、HANDOFF 不得寫 complete。
-- **DoR（Definition of Ready）最小定義**（DEC-178 Quality Batch 1 ②）：動工前須能填上 `.github/PULL_REQUEST_TEMPLATE.md`「需求 ID／核准／Gate／Impact」小節的 7 項（需求／規格 ID；核准狀態；影響範圍＋資料依賴；Producer→Consumer；不可變更事項＋適用 Gate；驗收案例；完成層級）；填不出者屬 Candidate／Decision Gate，**不得動工**（第 4 節；第 15 節第 5 點「Candidate 不得升格 Approved」）。沿用 `docs/governance/OLD_UI_FIRST_ADAPTATION_GATE_2026-11-08.md` §1／§4（僅取數技術參考與現行驗收，不含舊頁面對照）與 `docs/vnext/NEWUI2_AUDIT_ACCEPTANCE_CHECKLIST_2026-11-02.md` §1 六問，**不重新定義、不另設第二套問卷**。「不適用」或「無」視為已填；第 4 節「可自行處理」層級（已確認 bug、單一安全修法）不因 DoR 而被擋。
+- **DoR（Definition of Ready）最小定義**（DEC-178 Quality Batch 1 ②）：動工前須能填上 `.github/PULL_REQUEST_TEMPLATE.md`「需求 ID／核准／Gate／Impact」小節的 7 項（需求／規格 ID；核准狀態；影響範圍＋資料依賴；Producer→Consumer；不可變更事項＋適用 Gate；驗收案例；完成層級）；填不出者屬 Candidate／Decision Gate，**不得動工**（第 4 節；第 15 節第 5 點「Candidate 不得升格 Approved」）。沿用 `docs/governance/OLD_UI_FIRST_ADAPTATION_GATE_2026-11-08.md` §1／§4（取數共用引擎之合法重用與現行驗收，不含舊頁面對照）與 `docs/vnext/NEWUI2_AUDIT_ACCEPTANCE_CHECKLIST_2026-11-02.md` §1 六問，**不重新定義、不另設第二套問卷**。「不適用」或「無」視為已填；第 4 節「可自行處理」層級（已確認 bug、單一安全修法）不因 DoR 而被擋。
 - **Preview 完成 ≠ Production 完成**（DEC-178 Quality Batch 1 ②）：Preview（FAKE／REAL shadow、capability marker）完成**不得**宣稱 Production 完成；Production 完成須引用 `docs/vnext/NEWUI2_MIGRATION_CUTOVER_CONTRACT_2026-11-02.md` 的現行條件與第 16.7 節 Production 安全狀態，無證據標 NOT VERIFIED。**CI 綠 ≠ Production 有效**（CI 只證明該 head SHA 的測試通過，不證明正式部署已接線、資料已更新或通知可用）。
 - **DoR 與 Preview 兩條不解除任何 Gate、不授權任何施工**：`DG-COV`／`DG-PIT`／`DG-LIC`／`DG-SCOPE`、`I1144-WIRING-GATE`、DEC-177 決策單 Q1～Q7 中未答覆者（Q1 已由 DEC-190 答覆；具名範圍見 34 節 2a）及所有 HOLD 維持原狀；這兩條只規定「動工前須能回答什麼」與「完成要寫到哪一層」的最小入口。
 - **最小 PR Impact Check**（DEC-178 Quality Batch 2 ⑤；不解除任何 Gate、不授權任何施工）：
@@ -458,7 +458,7 @@ AI 是分析／解釋層，不得成為資料真相或核心 deterministic rule 
 
 ### 19.6 能力守恆與 Old→New Coverage
 
-舊 UI 已停用（客戶 #1199 c7579959506；DEC-246）：新 UI 改版以 R7 與 Active Contract 為準，**不再以 Old UI → New UI Interaction Coverage 對照舊功能、邏輯、互動或規格**；舊 UI 僅作抓資料與 NAS 中繼站方式的唯讀技術參考。獨立成立之金融／安全契約及有現行消費者之共用函式，依現行權威核驗，不因舊 UI 停用而撤銷。舊 UI 實體刪除之凍結鏈不變（唯一本文＝第 13 節 D2 與 16.5；與 DEC-019／020／081／083 同向，不放寬）。
+舊 UI 已停用（客戶 #1199 c7579959506；DEC-246）：新 UI 改版以 R7 與 Active Contract 為準，**不再以 Old UI → New UI Interaction Coverage 對照舊功能、邏輯、互動或規格**；舊 UI 僅停用舊頁面與舊規格；現行權威與合法共用取數引擎（取數、NAS 中繼、快取、Google Sheets、金融計算、排程）可依現行權威與授權邊界合法重用，不是「僅唯讀技術參考」。獨立成立之金融／安全契約及有現行消費者之共用函式，依現行權威核驗，不因舊 UI 停用而撤銷。舊 UI 實體刪除之凍結鏈不變（唯一本文＝第 13 節 D2 與 16.5；與 DEC-019／020／081／083 同向，不放寬）。
 
 ### 19.7 Data Contract 優先
 
@@ -739,7 +739,7 @@ GitHub 實況 > code／tests 實際輸出 > 正式文件 > `docs/HANDOFF.md` > `
 2. **正式 UI、navigation、card title、indicator name、feature name、OneBrain output、LINE output、production rule identifier，不得使用老師／個人姓名作為 production 功能或邏輯名稱**（客戶原文）。使用中性產品語意，例：「台股大盤情境估值」「EPS × PE 情境矩陣」「台股趨勢」「國際趨勢」「市場估值區間」。
 3. **適用範圍（INFERENCE）**：第 2 點的八類名稱是**使用者可見或會被當作規則名稱流通**的位置；內部私有變數名、測試檔名、已去識別化後保留的過渡 alias 屬「命名債」，登記 `docs/BACKLOG.md` §5.1.23 `MKT-RB-NAMING-*`，**不因本節自動構成動工授權**（第 39 節）。
 4. **新程式／新文件／New UI2 一律遵守**：New UI2（`src/ui2/**`、`src/services/ui2/**`、`shared/ui2_contract/**`、`app_ui2.py`）的字樣與識別字不得出現人名；v19.174 去識別化（`MJ_*`→`FH_*`、人名檔名改中性名等；本檔第 40 節 §3.3、`shared/financial_health_thresholds.py` 檔頭）是同方向的既有做法，本節把它升為永久規則。
-5. **市場趨勢產品主軸只有兩條：台股趨勢、國際趨勢**（客戶 A3；DEC-071 第 5 點再確認）。Old UI 僅作取數／NAS 技術參考（客戶 c7579959506；DEC-246），**不得**重新增加第三、第四套市場主軸。規格見 `docs/vnext/MARKET_TREND_RESEARCH_BASELINE_2026-11-03.md` §7。
+5. **市場趨勢產品主軸只有兩條：台股趨勢、國際趨勢**（客戶 A3；DEC-071 第 5 點再確認）。舊 UI 僅停用舊頁面與舊規格，其取數／NAS 共用引擎依現行權威合法重用（客戶 c7579959506；DEC-246），**不得**重新增加第三、第四套市場主軸。規格見 `docs/vnext/MARKET_TREND_RESEARCH_BASELINE_2026-11-03.md` §7。
 6. **Research Baseline 的永久語意**（客戶 A1／A2；規格本體在上列 research spec，此處只索引）：EPS × PE 只是台股大盤情境估值方法之一，不等於完整市場趨勢判斷；EPS source／PE multiple／growth assumption／production formula 不得自行核准或發明，不得由 EPS×PE 直接產生買賣 action；國際趨勢各維度只能作 objective input／research dimension／context overlay，除非 repo 已有正式 validated deterministic contract，不得自行組成多空公式／scoring／Risk Cap rule／System Action／probability。
 
 ## 第 29 節｜多元解法與最小成本決策規則（Multi-Path Decision & Minimum Cost Rule；客戶 2026-11-03，DEC-126）
