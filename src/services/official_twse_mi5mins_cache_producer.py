@@ -41,6 +41,7 @@ import hashlib
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
+import shared.mi5mins_source_switch as _switch
 from shared.official_twse_cache_constants import TAIPEI_TZ
 from src.data.stock.official_cache_store import (
     BODY_FILENAME_FMTQIK, CACHE_FILENAME_FMTQIK, READ_CORRUPT, READ_OK, LedgerEntry, append_ledger, claim_taipei_day, read_bytes_file, read_cache,
@@ -105,6 +106,7 @@ STATUS_CLAIMED_BY_OTHER = "claimed_by_other"
 STATUS_CLAIM_FAILED = "claim_failed"
 STATUS_LEDGER_CHANGED_AFTER_CLAIM = "ledger_changed_after_claim"
 STATUS_LEDGER_RECORD_FAILED = "ledger_record_failed"
+STATUS_SUPERSEDED_BY_CSV = "superseded_by_csv_path"   # CSV 記憶體路徑啟用時，本 OpenAPI 路徑互斥拒絕（不碰帳本／GET／檔）；未進 EXIT_CODE 表＝預設 fail-closed（exit 2）
 
 #: 退出碼（與 FMTQIK 同義）：0＝成功或刻意不動作；1＝這一輪嘗試了但沒有取得可用資料；2＝fail closed（沒取數／寫入失敗，需人工看）。未知狀態一律 2。
 EXIT_OK = 0
@@ -200,6 +202,8 @@ def run_mi5mins_cache_update(*, now: datetime | None = None, cache_dir: object =
         dry_run:     True＝只判定、不 GET、不寫帳、不寫檔。
         notice_text: 測試注入的 NOTICE 全文；None＝讀 `<cache_dir>/NOTICE.md`（讀不到＝fail closed）。
     """
+    if _switch.MI5MINS_CSV_ENABLED is True:   # 與 CSV 記憶體路徑互斥（GPT L 段 L1）：旗標開＝本路徑一律不取
+        return Mi5minsResult(status=STATUS_SUPERSEDED_BY_CSV)
     moment = _current_utc() if now is None else now
     return _update(moment, cache_dir=cache_dir, fetch=fetch, dry_run=dry_run, notice_text=notice_text)
 

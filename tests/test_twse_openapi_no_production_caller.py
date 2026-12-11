@@ -61,6 +61,10 @@ FACT_ALLOWED_NAMES = frozenset({"ENDPOINT_FMTQIK", "SOURCE_FMTQIK", "parse_fmtqi
 #: `MI_5MINS_HIST` 在 origin/main 的 src／scripts／tools／app.py／app_ui2.py／.github 命中 0（`FMTQIK` 與主機名舊鏈合法出現，故不加）。
 EXTRA_TOKENS = ("fetch_endpoint", "pair_facts_and_ohlc", "TwseMarketDayResult", "OpenApiFetch", "parse_mi_5mins_hist", "result_from_fetch",
                 "MI_5MINS_HIST")
+#: 11755 CSV 記憶體路徑（GPT L 段 L1：精確 CSV 網址取代 OpenAPI JSON caller）：該網址必含端點名 `MI_5MINS_HIST`。
+#: 精確單檔豁免**僅此一個 token**；其餘 `MODULE_NAMES`／`EXTRA_TOKENS` 與 import 一律照掃（它不得碰 OpenAPI client／解析器）。
+CSV_PATH_REL = "src/services/official_twse_mi5mins_csv_inmemory.py"
+CSV_PATH_EXEMPT_TOKENS = frozenset({"MI_5MINS_HIST"})
 PRODUCTION_DIRS = ("src", "shared", "scripts", "infra", "mcp_server", "tools")
 
 
@@ -169,8 +173,9 @@ def scan_callers(root: Path) -> list[tuple[str, str]]:
         if rel == FACT_SERVICE_REL:
             hits += [(rel, why) for why in scan_fact_service(text)]
             continue
+        exempt = CSV_PATH_EXEMPT_TOKENS if rel == CSV_PATH_REL else frozenset()
         for name in MODULE_NAMES + EXTRA_TOKENS:
-            if name in text:
+            if name in text and name not in exempt:
                 hits.append((rel, f"text:{name}"))
         try:
             tree = ast.parse(text)
@@ -1190,6 +1195,7 @@ PRODUCER2_IMPORTS: dict[str, frozenset[str]] = {
     "src.data.stock.twse_openapi_client": frozenset({"ERR_REJECTED", "fetch_endpoint"}),
 }
 PRODUCER2_ALLOWED_MODULES = frozenset({"__future__", "hashlib", "dataclasses", "datetime", "shared.official_twse_cache_constants",
+                                       "shared.mi5mins_source_switch",   # 有意識接鏈：與 CSV 記憶體路徑互斥的 L0 旗標（只讀值；GPT L 段 L1）
                                        "src.data.stock.official_cache_store", "src.data.stock.twse_market_day", "src.data.stock.twse_openapi_client"})
 #: 姊妹 producer 的任何位置（含 docstring／註解）都不得出現（大小寫不拘）：FMTQIK 的解析／配對符號、其他核准 caller 與 FMTQIK producer 的字樣、UI／pandas 之類。
 PRODUCER2_FORBIDDEN_TEXT = ("pair_facts_and_ohlc", "result_from_fetch", "parse_fmtqik", "indexohlcrow", "url_mi_5mins",
@@ -1377,3 +1383,27 @@ class TestProducer2ShapeLock:
         """對照：FMTQIK 的形狀鎖對姊妹檔必紅（端點常數、解析函式、禁字都不同），反之亦然——兩把鎖各管各的檔。"""
         assert check_producer_shape(_producer2_src()) != []
         assert check_producer2_shape(_producer_src()) != []
+
+
+class TestCsvPathExemptionIsExact:
+    """11755 CSV 記憶體路徑的豁免：只限精確單檔、只限 `MI_5MINS_HIST` 這一個 token；其餘照掃（負控）。"""
+
+    def test_exact_file_may_name_the_endpoint_only(self, tmp_path):
+        assert scan_callers(_mk_root(tmp_path, {CSV_PATH_REL: "URL = 'https://x/indicesReport/MI_5MINS_HIST?response=open_data'\n"})) == []
+
+    @pytest.mark.parametrize("body", [
+        "from src.data.stock.twse_openapi_client import fetch_endpoint\n",
+        "from src.data.stock import twse_market_day\n",
+        "x = 'fetch_endpoint'\n",
+        "x = 'parse_mi_5mins_hist'\n",
+        "x = 'twse_openapi_client'\n",
+    ])
+    def test_exempt_file_still_cannot_touch_the_client_or_parser(self, tmp_path, body):
+        assert scan_callers(_mk_root(tmp_path, {CSV_PATH_REL: body})) != []
+
+    @pytest.mark.parametrize("other", [
+        "src/services/official_twse_mi5mins_csv_inmemory2.py", "src/official_twse_mi5mins_csv_inmemory.py",
+        "src/services/ui2/official_twse_mi5mins_csv_inmemory.py", "shared/mi5mins_source_switch.py",
+    ])
+    def test_no_other_file_gets_the_exemption(self, tmp_path, other):
+        assert scan_callers(_mk_root(tmp_path, {other: "URL = 'MI_5MINS_HIST'\n"})) != []
