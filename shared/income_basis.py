@@ -4,6 +4,10 @@
 `ytd_basis(df)` 逐列回 `ytd_cumulative`／`unverified`:僅在列上自帶 `source` 標記
 `MOPS:t163sb04:{market}:Y{roc_year}S{season:02d}` 與 market／roc_year／season 逐一相符時才標累計;
 其餘一律 `unverified`(不硬標;**不得以相鄰季比例推定**)。幣別／合併口徑快照內無欄位可核＝NV。
+⚠️ **`ytd_cumulative` ＝「來源標記與列欄位自洽」，不是對該列為累計的獨立證明**（標記為來源自述；
+「MOPS t163sb04 損益欄為累計」之結論來自 AUD-C4 的查證，與本標註並列、不由本函式驗證）。
+與 Q39「逐列確證」的關係:未能獨立證明者不得標確證——本標註只用於「不硬標」的反向防線
+(標記不符一律 `unverified`);下游不得把 `ytd_cumulative` 當作驗證結論引用。
 放 L0 供 scripts(L1)匯出與 L2 初篩共用(L1 不得 import L2)。零 I/O、不 log。
 """
 from __future__ import annotations

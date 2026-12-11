@@ -20,7 +20,7 @@ EXPORT_INCOME_BASIS_REVERT_PAIRS = {
          ''),
     ),
     _EXP: (
-        ('    # Q39(PQ-C4-2):損益欄(revenue/gross_profit/op_income/net_income/eps)為「年初至今累計」,\n    # 新增 income_basis 欄逐列標註(ytd_cumulative／unverified);既有欄名與值不動。\n    from shared.income_basis import ytd_basis\n    df["income_basis"] = ytd_basis(cur).reindex(df.index).to_numpy()\n',
+        ('    # Q39(PQ-C4-2):損益欄(revenue/gross_profit/op_income/net_income/eps)為「年初至今累計」,\n    # 新增 income_basis 欄(附加在最後一欄,既有欄位序與值不動);ytd_cumulative＝來源標記自洽,非逐列獨立證明。\n    from shared.income_basis import ytd_basis\n    df["income_basis"] = ytd_basis(cur).reindex(df.index).to_numpy()\n',
          ''),
     ),
 }

@@ -239,3 +239,25 @@ def test_live_gating_skips_without_token(tmp_path):
         assert E.write_macro_tw_signal(conn, token="") == -1
     finally:
         conn.close()
+
+
+def test_stock_fundamentals_new_column_is_appended_and_named_read_unchanged(tmp_path):
+    """G1 SHOULD-2 負控：income_basis 只附加在最後一欄；既有欄的欄序與值不變，
+    以欄名取值與位置取值（前 N 欄）的下游都不受影響。"""
+    from src.data.stock.fundamentals_snapshot_loader import load_fundamentals_snapshot
+    cur = load_fundamentals_snapshot()[0]
+    db = tmp_path / "t.db"
+    conn = sqlite3.connect(db)
+    try:
+        assert E.write_fundamentals(conn) == len(cur)
+        cols = [d[1] for d in conn.execute("PRAGMA table_info(stock_fundamentals)")]
+        base = [c for c in E._FUND_COLS if c in cur.columns]
+        assert cols[:-1] == base and cols[-1] == "income_basis"          # 既有欄序不變、新欄在最後
+        named = pd.read_sql(f"SELECT {', '.join(base)} FROM stock_fundamentals", conn)
+        pd.testing.assert_frame_equal(
+            named.reset_index(drop=True), cur[base].reset_index(drop=True), check_dtype=False)
+        pos = conn.execute("SELECT * FROM stock_fundamentals LIMIT 1").fetchone()
+        assert pos[0] == str(cur[base].iloc[0, 0]) or pos[0] == cur[base].iloc[0, 0]   # 位置 0 仍是 stock_id
+        assert pos[-1] in ("ytd_cumulative", "unverified")
+    finally:
+        conn.close()
