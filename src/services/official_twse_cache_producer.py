@@ -160,7 +160,7 @@ def _current_utc() -> datetime:
 
 
 def run_fmtqik_cache_update(*, now: datetime | None = None, cache_dir: object = None, fetch: object = None,
-                            dry_run: bool = False, catch_up: bool = False) -> ProducerResult:
+                            dry_run: bool = False, catch_up: bool = False, business_day: object = None) -> ProducerResult:
     """取得官方 FMTQIK 並存成本地快取。見模組 docstring。
 
     Args:
@@ -168,10 +168,11 @@ def run_fmtqik_cache_update(*, now: datetime | None = None, cache_dir: object = 
         cache_dir: 快取目錄（測試注入 tmp_path）；None＝`data_cache/official/`。
         fetch:     測試注入：`fetch(endpoint_id) -> OpenApiFetch`（通常是「假 transport 包裝的 L1 呼叫」）；None＝真 L1 `fetch_endpoint`。
         dry_run:   True＝只判定、不 GET、不寫帳、不寫快取。
+        business_day: 補抓模式專用的「已核營業日」判定 callable(date)->bool（呼叫端注入）；只有回 True 才補抓，None／拋例外／非 True＝不 GET。
         catch_up:  True＝補抓模式（預設 False＝行為與修前逐位相同）：見 `_update` 第 1 步例外。
     """
     moment = _current_utc() if now is None else now
-    return _update(moment, cache_dir=cache_dir, fetch=fetch, dry_run=dry_run, catch_up=catch_up)
+    return _update(moment, cache_dir=cache_dir, fetch=fetch, dry_run=dry_run, catch_up=catch_up, business_day=business_day)
 
 
 def _stamp(moment_utc: datetime) -> str:
@@ -220,6 +221,26 @@ def _ledger_gate(cache_dir: object, day_iso: str) -> ProducerResult | None:
     return None
 
 
+REASON_CALENDAR_UNVERIFIED = "calendar_unverified"
+REASON_NOT_BUSINESS_DAY = "not_business_day"
+
+
+def _catch_up_day_verdict(business_day: object, target: object) -> str | None:
+    """補抓目標日（最近一個應已發布的平日）必須由呼叫端注入的「已核營業日」判定證明為營業日才放行（回 None）。
+    未注入、判定拋例外、回傳非 bool → `calendar_unverified`（不猜、不 GET）；回 False（休市）→ `not_business_day`。"""
+    if not callable(business_day):
+        return REASON_CALENDAR_UNVERIFIED
+    try:
+        ok = business_day(target)
+    except Exception:  # noqa: BLE001 — 任何判定失敗一律視為未核實（fail closed）
+        return REASON_CALENDAR_UNVERIFIED
+    if ok is True:
+        return None
+    if ok is False:
+        return REASON_NOT_BUSINESS_DAY
+    return REASON_CALENDAR_UNVERIFIED
+
+
 def _latest_publish_cutoff(taipei: datetime) -> datetime:
     """最近一個「平日台北 `PUBLISH_AFTER_TAIPEI_HOUR` 點」且 ≤ taipei 的時刻（aware，台北時區）。供補抓判定（catch_up）。"""
     day = taipei.date()
@@ -248,7 +269,7 @@ def _catch_up_covered(cache_dir: object, taipei: datetime) -> bool:
     return False
 
 
-def _update(moment: datetime, *, cache_dir: object, fetch: object, dry_run: bool, catch_up: bool = False) -> ProducerResult:
+def _update(moment: datetime, *, cache_dir: object, fetch: object, dry_run: bool, catch_up: bool = False, business_day: object = None) -> ProducerResult:
     if not isinstance(moment, datetime) or moment.tzinfo is None or moment.utcoffset() is None:
         raise ValueError("now must be a timezone-aware datetime")
     moment_utc = moment.astimezone(timezone.utc)
@@ -261,6 +282,9 @@ def _update(moment: datetime, *, cache_dir: object, fetch: object, dry_run: bool
     if taipei.weekday() >= FIRST_WEEKEND_WEEKDAY or taipei.hour < PUBLISH_AFTER_TAIPEI_HOUR:
         if not (catch_up and not _catch_up_covered(cache_dir, taipei)):
             return ProducerResult(status=STATUS_NOT_YET_PUBLISHED, taipei_day=day_iso)
+        verdict = _catch_up_day_verdict(business_day, _latest_publish_cutoff(taipei).date())
+        if verdict is not None:
+            return ProducerResult(status=STATUS_NOT_YET_PUBLISHED, taipei_day=day_iso, reason=verdict)
 
     # 2～4) 帳本閘門：讀不到／損壞（fail closed）、時鐘倒退、同日已有嘗試 → 不打
     blocked = _ledger_gate(cache_dir, day_iso)

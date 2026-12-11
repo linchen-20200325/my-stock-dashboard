@@ -44,11 +44,20 @@ class Fetch:
         return OpenApiFetch(endpoint_id=endpoint_id, ok=True, body=DEFAULT_BODY, fetched_at=datetime(2030, 3, 5, 10, tzinfo=timezone.utc), error_code=None)
 
 
+def _ok(_day):
+    """測試用：視所有日子為已核營業日（休市／缺表情境另測）。"""
+    return True
+
+
 def _f1(tmp, now, f, **kw):
+    if kw.get("catch_up"):
+        kw.setdefault("business_day", _ok)
     return p1.run_fmtqik_cache_update(now=now, cache_dir=tmp, fetch=f, **kw)
 
 
 def _f2(tmp, now, f, **kw):
+    if kw.get("catch_up"):
+        kw.setdefault("business_day", _ok)
     return p2.run_mi5mins_cache_update(now=now, cache_dir=tmp, fetch=f, notice_text=NOTICE, **kw)
 
 
@@ -237,8 +246,8 @@ class TestMutations:
         mod = load_mutant(self.REL[key], old, new, name=f"mut_catchup_{key}")
         try:
             if key == "fmtqik":
-                return mod.run_fmtqik_cache_update(now=now, cache_dir=tmp, fetch=f, catch_up=True)
-            return mod.run_mi5mins_cache_update(now=now, cache_dir=tmp, fetch=f, notice_text=NOTICE, catch_up=True)
+                return mod.run_fmtqik_cache_update(now=now, cache_dir=tmp, fetch=f, catch_up=True, business_day=_ok)
+            return mod.run_mi5mins_cache_update(now=now, cache_dir=tmp, fetch=f, notice_text=NOTICE, catch_up=True, business_day=_ok)
         finally:
             drop_mutant(f"mut_catchup_{key}")
 
@@ -264,8 +273,120 @@ class TestMutations:
         f = Fetch()
         mod = load_mutant(self.REL[key], "if not (catch_up and not _catch_up_covered(cache_dir, taipei)):", "if False:", name=f"mut_catchup2_{key}")
         try:
-            r = (mod.run_fmtqik_cache_update(now=tp(5, 5, 27), cache_dir=tmp_path, fetch=f) if key == "fmtqik"
-                 else mod.run_mi5mins_cache_update(now=tp(5, 5, 27), cache_dir=tmp_path, fetch=f, notice_text=NOTICE))
+            r = (mod.run_fmtqik_cache_update(now=tp(5, 5, 27), cache_dir=tmp_path, fetch=f, business_day=_ok) if key == "fmtqik"
+                 else mod.run_mi5mins_cache_update(now=tp(5, 5, 27), cache_dir=tmp_path, fetch=f, notice_text=NOTICE, business_day=_ok))
         finally:
             drop_mutant(f"mut_catchup2_{key}")
         assert r.status != "not_yet_published" and len(f.calls) == 1
+
+
+# ═══════ 營業日證明（Q35 (i)：補抓目標日必須由已核營業日來源證明）═══════
+class TestBusinessDayProof:
+    def test_no_calendar_injected_means_no_get_with_visible_reason(self, tmp_path, rn):
+        _k, run, _l = rn
+        f = Fetch()
+        r = run(tmp_path, tp(5, 5, 27), f, catch_up=True, business_day=None)
+        assert r.status == "not_yet_published" and r.reason == "calendar_unverified" and f.calls == [] and r.attempted is False
+
+    def test_known_weekday_closure_is_not_fetched(self, tmp_path, rn):
+        _k, run, _l = rn
+        f = Fetch()
+        seen = []
+
+        def closed(day):
+            seen.append(day)
+            return False
+        r = run(tmp_path, tp(5, 5, 27), f, catch_up=True, business_day=closed)
+        assert r.status == "not_yet_published" and r.reason == "not_business_day" and f.calls == []
+        assert [d.isoformat() for d in seen] == ["2030-03-04"]                     # 目標日＝最近一個應已發布的平日（週一），不是執行日
+
+    @pytest.mark.parametrize("bad", [lambda d: (_ for _ in ()).throw(RuntimeError("no table")), lambda d: None, lambda d: "yes", lambda d: 1])
+    def test_calendar_gaps_or_garbage_fail_closed(self, tmp_path, rn, bad):
+        _k, run, _l = rn
+        f = Fetch()
+        r = run(tmp_path, tp(5, 5, 27), f, catch_up=True, business_day=bad)
+        assert r.status == "not_yet_published" and r.reason == "calendar_unverified" and f.calls == []
+
+    def test_proven_business_day_fetches_once_then_rerun_is_covered(self, tmp_path, rn):
+        _k, run, _l = rn
+        f = Fetch()
+        assert run(tmp_path, tp(5, 5, 27), f, catch_up=True, business_day=_ok).status != "not_yet_published"
+        r2 = run(tmp_path, tp(5, 9, 0), f, catch_up=True, business_day=_ok)
+        assert r2.status == "not_yet_published" and len(f.calls) == 1
+
+    def test_ledger_already_succeeded_never_consults_or_fetches(self, tmp_path, rn):
+        _k, run, ledger = rn
+        _seed(tmp_path, ledger, "2030-03-04", tp(4, 17, 23))
+        f = Fetch()
+        called = []
+        r = run(tmp_path, tp(5, 5, 27), f, catch_up=True, business_day=lambda d: called.append(d) or True)
+        assert r.status == "not_yet_published" and f.calls == [] and called == []
+
+    def test_late_publication_same_day_default_path_unaffected(self, tmp_path, rn):
+        _k, run, _l = rn
+        f = Fetch()
+        r = run(tmp_path, tp(5, 17, 23), f, catch_up=True, business_day=None)       # 準時路徑不需營業曆
+        assert r.status != "not_yet_published" and len(f.calls) == 1
+
+    def test_weekend_target_is_friday_and_checked(self, tmp_path, rn):
+        _k, run, _l = rn
+        f = Fetch()
+        seen = []
+        run(tmp_path, tp(9, 5, 27), f, catch_up=True, business_day=lambda d: seen.append(d) or True)
+        assert [d.isoformat() for d in seen] == ["2030-03-08"]
+
+    def test_dropping_the_proof_would_fetch_on_closure(self, tmp_path):
+        mod = load_mutant("src/services/official_twse_cache_producer.py", "if verdict is not None:", "if False:", name="mut_proof")
+        try:
+            f = Fetch()
+            r = mod.run_fmtqik_cache_update(now=tp(5, 5, 27), cache_dir=tmp_path, fetch=f, catch_up=True, business_day=lambda d: False)
+        finally:
+            drop_mutant("mut_proof")
+        assert r.status != "not_yet_published" and len(f.calls) == 1               # 突變：休市日也補抓；真碼見上方測試
+
+
+class TestVerifiedBusinessDay:
+    def _stub(self, monkeypatch, closed=(), trading=(), unclassified=(), years=(2030,), unavailable=False):
+        from src.data.stock import twse_holiday_fetcher as hf
+
+        class Cal:
+            covered_years = frozenset(years)
+
+            def dates_of(self, kind):
+                return {"closed": set(closed), "trading": set(trading), "unclassified": set(unclassified)}[kind]
+
+        def fake(*, taipei_year):
+            if unavailable:
+                raise hf.HolidayCalendarUnavailable("x")
+            return Cal()
+        monkeypatch.setattr(hf, "fetch_twse_holiday_calendar", fake)
+
+    def test_trading_true_closed_false_everything_else_raises(self, monkeypatch):
+        from datetime import date
+
+        from src.services.trading_calendar_service import is_verified_business_day as ok
+        self._stub(monkeypatch, closed={date(2030, 3, 6)})
+        assert ok(date(2030, 3, 5)) is True
+        assert ok(date(2030, 3, 6)) is False
+        with pytest.raises(ValueError):
+            ok(date(2031, 3, 5))                                                    # 表未涵蓋該年
+        self._stub(monkeypatch, unclassified={date(2030, 3, 5)})
+        with pytest.raises(ValueError):
+            ok(date(2030, 3, 5))                                                    # 該列無法分類
+        self._stub(monkeypatch, unavailable=True)
+        with pytest.raises(Exception):
+            ok(date(2030, 3, 5))                                                    # 表抓不到
+
+    def test_end_to_end_with_producer_fail_closed(self, monkeypatch, tmp_path):
+        from datetime import date
+
+        from src.services.trading_calendar_service import is_verified_business_day as ok
+        self._stub(monkeypatch, closed={date(2030, 3, 4)})
+        f = Fetch()
+        r = _f1(tmp_path, tp(5, 5, 27), f, catch_up=True, business_day=ok)
+        assert r.reason == "not_business_day" and f.calls == []
+        self._stub(monkeypatch, unavailable=True)
+        r = _f1(tmp_path, tp(5, 5, 27), f, catch_up=True, business_day=ok)
+        assert r.reason == "calendar_unverified" and f.calls == []
+        self._stub(monkeypatch)
+        assert _f1(tmp_path, tp(5, 5, 27), f, catch_up=True, business_day=ok).status != "not_yet_published" and len(f.calls) == 1

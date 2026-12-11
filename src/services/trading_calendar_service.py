@@ -72,3 +72,21 @@ def get_today_trading_status(now: datetime | None = None) -> TradingDayStatus:
         next_reason=("" if ok_next else nxt.reason),
         source=cal.source, fetched_at=cal.fetched_at,
     )
+
+
+def is_verified_business_day(day: date) -> bool:
+    """`day` 是否為「已核」營業日（補抓模式〔catch_up〕的營業日證明；供呼叫端注入 producer 的 `business_day`）。
+
+    唯一來源＝本檔既有的 TWSE 休市表（L1 抓取器）＋L0 `classify_day`；不新增任何取數端點。
+    TRADING→True；CLOSED→False；休市表抓不到／未涵蓋該年／該列無法分類（UNDETERMINED）→ raise（呼叫端視為未核實，不 GET）。
+    """
+    from shared.trading_days import CLOSED, TRADING, classify_day
+
+    cal = _hf.fetch_twse_holiday_calendar(taipei_year=day.year)   # 失敗時 raise HolidayCalendarUnavailable
+    verdict = classify_day(day, closed=cal.dates_of("closed"), trading=cal.dates_of("trading"),
+                           unclassified=cal.dates_of("unclassified"), covered_years=cal.covered_years)
+    if verdict.status == TRADING:
+        return True
+    if verdict.status == CLOSED:
+        return False
+    raise ValueError(verdict.reason or "undetermined")
