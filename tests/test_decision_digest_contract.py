@@ -1088,3 +1088,39 @@ def test_latin_words_ending_ai_next_to_cjk_ok(name):
 def test_ai_check_strips_cc_and_flags_standalone_ai_next_to_cjk(name):
     with pytest.raises(ValueError, match="ai_reserved"):
         Provenance(name)
+
+
+# 6b. S11：fetched_at vs generated_at 的 instant 比較用 UTC（同一 ZoneInfo 的 aware datetime 比牆鐘值、忽略 fold）
+def test_fetched_after_generated_uses_utc_instant_with_shared_zoneinfo_fold():
+    from zoneinfo import ZoneInfo
+    ldn = ZoneInfo("Europe/London")                    # 2026-10-25 01:00–02:00 出現兩次（BST→GMT）
+    gen = datetime(2026, 10, 25, 1, 10, tzinfo=ldn, fold=1)       # GMT＝01:10Z（offset 0 → 合法 generated_at）
+    assert gen.utcoffset() == timedelta(0)
+    early = datetime(2026, 10, 25, 1, 30, tzinfo=ldn, fold=0)     # BST＝00:30Z：牆鐘 01:30 ＞ 01:10，但真實早 40 分鐘
+    f_early = Fact("early", DataStatus.OK, prov(as_of=date(2026, 10, 20), fetched_at=early), value=1.0)
+    def _hits(f, stamp):                               # 只看本 fact（base digest 其他 fact 的 fetched_at＝NOW 晚於此 generated_at，會另有違規）
+        return [v for v in validate(digest(generated_at=gen, market=FactSection(Availability.AVAILABLE, facts=(f,))))
+                if v.code == "fetched_after_generated" and stamp in v.message]
+    assert _hits(f_early, "1, 30") == []
+    late = datetime(2026, 10, 25, 1, 20, tzinfo=ldn, fold=1)      # GMT＝01:20Z ＞ 01:10Z：真的晚 → 必判違規
+    f_late = Fact("late", DataStatus.OK, prov(as_of=date(2026, 10, 20), fetched_at=late), value=1.0)
+    assert len(_hits(f_late, "1, 20")) == 1
+
+
+def test_s11_mutation_fetched_after_generated_without_utc_turns_red():
+    """突變：把 UTC 轉換拿掉（回到直接比 aware datetime）→ fold 案誤報 fetched_after_generated；正常碼不報。"""
+    import inspect
+    from zoneinfo import ZoneInfo
+    src = inspect.getsource(dd._check_root)
+    old = "pv.fetched_at.astimezone(timezone.utc) > d.generated_at.astimezone(timezone.utc)"
+    assert src.count(old) == 1
+    ns = dict(vars(dd))                                   # 同一組類別（type identity 不變），只換 validate 本體
+    exec(compile(src.replace(old, "pv.fetched_at > d.generated_at"), "<mut>", "exec"), ns)
+    mutated_root = ns["_check_root"]
+    ldn = ZoneInfo("Europe/London")
+    gen = datetime(2026, 10, 25, 1, 10, tzinfo=ldn, fold=1)
+    early = datetime(2026, 10, 25, 1, 30, tzinfo=ldn, fold=0)
+    f = Fact("early", DataStatus.OK, prov(as_of=date(2026, 10, 20), fetched_at=early), value=1.0)
+    d = digest(generated_at=gen, market=FactSection(Availability.AVAILABLE, facts=(f,)))
+    hit = lambda vs: [v for v in vs if v.code == "fetched_after_generated" and "1, 30" in v.message]   # noqa: E731
+    assert hit(mutated_root(d, "digest")) and not hit(dd._check_root(d, "digest"))
