@@ -91,19 +91,26 @@ def _c17_candidates(codes: list[str], meta: dict, loaded_seasons: "tuple[str, ..
     return [{"stock_id": str(c), "seasons": list(_seasons)} for c in codes]
 
 
+_REQUIRED_MARKETS = ("sii", "otc")   # 與 fundamentals_snapshot_loader._MARKETS 同值（載入器私有常數；由測試釘住相等）
+
+
 def _loaded_snapshot_seasons() -> tuple[str, ...]:
     """快照目錄內實際已載入的全部季別（R3 跨季趨勢的實際讀入範圍；本機唯讀、無網路）。讀不到／空／缺欄 → ValueError（fail-closed，不猜）。"""
     from src.data.stock.fundamentals_snapshot_loader import load_all_fundamentals_quarters
     _df = load_all_fundamentals_quarters()
-    if _df is None or getattr(_df, "empty", True) or not {"roc_year", "season"} <= set(_df.columns):
-        raise ValueError("無法判定快照已載入季別（空或缺 roc_year／season 欄），不凍結")
-    _pairs = _df[["roc_year", "season"]].drop_duplicates()
-    _out = set()
-    for _r, _s in zip(_pairs["roc_year"].tolist(), _pairs["season"].tolist()):
+    if _df is None or getattr(_df, "empty", True) or not {"roc_year", "season", "market"} <= set(_df.columns):
+        raise ValueError("無法判定快照已載入季別（空或缺 roc_year／season／market 欄），不凍結")
+    _pairs = _df[["roc_year", "season", "market"]].drop_duplicates()
+    _markets: dict = {}
+    for _r, _s, _m in zip(_pairs["roc_year"].tolist(), _pairs["season"].tolist(), _pairs["market"].tolist()):
         if not (float(_r).is_integer() and float(_s).is_integer() and 1 <= int(_s) <= 4 and int(_r) >= 1):
             raise ValueError("快照季別欄位值不合法，不凍結")
-        _out.add(f"{int(_r):03d}Q{int(_s)}")
-    return tuple(sorted(_out))
+        _markets.setdefault(f"{int(_r):03d}Q{int(_s)}", set()).add(str(_m))
+    _incomplete = sorted(q for q, ms in _markets.items() if not set(_REQUIRED_MARKETS) <= ms)
+    if _incomplete:
+        # 市場別（上市／上櫃）缺任一＝該季依賴不完整 → fail-closed（不以單一市場宣稱該季已涵蓋）
+        raise ValueError(f"快照季別市場別不齊備 {_incomplete}，不凍結")
+    return tuple(sorted(_markets))
 
 
 def _apply_c17_quarantine(codes: list[str], meta: dict, *, requested_n: int, manifest=None,

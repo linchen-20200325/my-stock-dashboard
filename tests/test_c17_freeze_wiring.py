@@ -124,6 +124,20 @@ def test_flag_default_off_output_unchanged(env, capsys):
     assert "C17" not in capsys.readouterr().out
 
 
+def test_flag_off_never_touches_manifest_or_loaded_seasons_even_if_they_would_fail(env, monkeypatch):
+    """P1／G1：新 manifest 校驗只在 `--c17-quarantine` 開時強制；旗標關＝行為與 main 相同（manifest／快照季別壞掉也不影響）。"""
+    calls, _ = env
+    import shared.c17_quarantine as Q2
+
+    def _boom(*a, **k):
+        raise AssertionError("flag off must not load the manifest or the loaded seasons")
+    monkeypatch.setattr(Q2, "load_manifest_v2", _boom)
+    monkeypatch.setattr(Q2, "load_manifest", _boom)
+    monkeypatch.setattr(M, "_loaded_snapshot_seasons", _boom)
+    assert M.main(["--cohort", "2026-12-10", "--top-n", "3"]) == 0
+    assert calls["freeze"][0][0] == ["2330", "1599", "2317"]
+
+
 def test_flag_on_quarantines_and_never_backfills(env, capsys):
     calls, _ = env
     assert M.main(["--cohort", "2026-12-10", "--top-n", "3", "--c17-quarantine"]) == 0

@@ -33,7 +33,8 @@ MANIFEST_SCHEMA_VERSION = 2
 #: manifest_version 下限（程式常數；⛔ 不放 manifest 檔）。每次更新 manifest 的同一 PR 必須同步 bump 本常數（只防事後回退／衝突合併回舊檔）。
 C17_MIN_MANIFEST_VERSION = 1
 _MANIFEST_V2_KEYS = {"_comment", "version", "entries", "schema_version", "manifest_version",
-                     "effective_quarters", "covered_quarters", "generated_at", "basis", "reviewed_by"}
+                     "effective_quarters", "covered_quarters", "generated_at", "basis", "reviewed_by",
+                     "snapshot_source", "snapshot_updated_at"}
 _GENERATED_AT_RE = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(:[0-9]{2})?(Z|\+00:00)$")   # 拒：緊湊式／微秒／空白分隔／-00:00
 _BASIS_RE = re.compile(r"^(PR#[1-9][0-9]*|[0-9a-f]{7,40})$")   # PR# 必須 ≥1（拒 PR#0／前導 0）；[0-9] 避免 \d 吃全形數字
 _ROLE_RE = re.compile(r"^[A-Z][A-Z0-9_-]{0,31}$")
@@ -161,6 +162,16 @@ class ManifestMeta:
     basis: str
     reviewed_by: str
     covered_quarters: Tuple[str, ...] = ()
+    snapshot_source: str = ""
+    snapshot_updated_at: str = ""
+
+
+_SNAPSHOT_UPDATED_RE = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}(T[0-9]{2}:[0-9]{2}(:[0-9]{2})?(Z|\+00:00))?$")
+
+
+def _quarter_start_utc(q: str) -> "_dt.datetime":
+    """'115Q2' → 2026-04-01T00:00Z（民國年＋1911；Q1=1 月、Q2=4 月、Q3=7 月、Q4=10 月）。格式已由呼叫端驗過。"""
+    return _dt.datetime(int(q[:3]) + 1911, (int(q[4]) - 1) * 3 + 1, 1, tzinfo=_dt.timezone.utc)
 
 
 def _prev_year_same_quarter(q: str) -> str:
@@ -185,7 +196,8 @@ def _parse_utc_aware(v: object) -> "_dt.datetime":
 
 def validate_manifest_v2(data: object, *, now: "_dt.datetime | None" = None) -> Tuple[Tuple[Mapping, ...], ManifestMeta]:
     """Q34：嚴格驗證 v2 manifest → (entries, meta)。⛔ v1（無 schema_version）或未知版本一律拒收；舊鍵 `version` 可並存、不作判定。
-    effective_quarters 只能恰含一季＝人工宣告的當期（S-1）；entries.season ⊆ {當期, 去年同季}（載入期不變量）。
+    effective_quarters 只能恰含一季＝人工宣告的當期（S-1）；covered_quarters＝人工宣告「本名單已逐季核對過」的全部依賴季別（唯一、非空、含當期與去年同季）；
+    entries.season ⊆ covered_quarters（載入期不變量）。snapshot_source／snapshot_updated_at＝**檔級**來源證據（只記錄，不參與比對；非真 vintage，修訂不可溯）。
     generated_at 須 UTC aware 且 ≤ 執行當下（S-2）；manifest_version 須 type is int 且 ≥ C17_MIN_MANIFEST_VERSION（S-3）。"""
     if not isinstance(data, Mapping):
         raise ManifestError("manifest root must be an object")
@@ -219,13 +231,22 @@ def validate_manifest_v2(data: object, *, now: "_dt.datetime | None" = None) -> 
             or any(not (isinstance(x, str) and _SEASON_RE.match(x)) for x in cq)):
         raise ManifestError("manifest.covered_quarters must be a non-empty list of unique 'NNNQn' strings "
                             "(every quarter the ranking depends on that this manifest was reviewed against)")
+    src_ = data.get("snapshot_source")
+    if not isinstance(src_, str) or not src_.strip() or src_ != src_.strip() or len(src_) > 200:
+        raise ManifestError("manifest.snapshot_source must be a non-empty trimmed string (file-level source evidence)")
+    upd = data.get("snapshot_updated_at")
+    if not isinstance(upd, str) or not _SNAPSHOT_UPDATED_RE.match(upd):
+        raise ManifestError("manifest.snapshot_updated_at must be 'YYYY-MM-DD' or ISO 8601 extended datetime (file-level evidence)")
+    _q_start = _quarter_start_utc(eq[0])
+    if gen < _q_start:
+        raise ManifestError("manifest.generated_at is earlier than the declared current quarter start (stale manifest)")
     need = {eq[0], _prev_year_same_quarter(eq[0])}
     if need - set(cq):
         raise ManifestError(f"manifest.covered_quarters must include the current and prior-year same quarter: {sorted(need - set(cq))}")
     bad = sorted({str(e["season"]) for e in entries} - set(cq))
     if bad:
         raise ManifestError(f"manifest.entries season outside covered_quarters: {bad}")
-    return entries, ManifestMeta(sv, mv, (eq[0],), gen.isoformat(), basis, rb, tuple(sorted(cq)))
+    return entries, ManifestMeta(sv, mv, (eq[0],), gen.isoformat(), basis, rb, tuple(sorted(cq)), src_, upd)
 
 
 def load_manifest_v2(path: Path | str = MANIFEST_PATH, *, now: "_dt.datetime | None" = None) -> Tuple[Tuple[Mapping, ...], ManifestMeta]:

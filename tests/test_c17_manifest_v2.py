@@ -32,6 +32,7 @@ def _entry(sid="1599", season="115Q2"):
 def _m(**over):
     d = {"schema_version": 2, "manifest_version": Q.C17_MIN_MANIFEST_VERSION, "effective_quarters": ["115Q2"],
          "covered_quarters": ["114Q2", "115Q2"],
+         "snapshot_source": "MOPS:t163sb04", "snapshot_updated_at": "2026-12-01",
          "generated_at": "2026-12-01T00:00:00Z", "basis": "PR#1700", "reviewed_by": "G1", "entries": [_entry()]}
     d.update(over)
     return {k: v for k, v in d.items() if v is not _DEL}
@@ -409,11 +410,12 @@ def test_c10_fullwidth_digits_rejected_in_season_and_generated_at():
 def test_c11_loaded_snapshot_seasons_reads_real_frame_and_fails_closed_on_bad(monkeypatch):
     import pandas as pd
     import src.data.stock.fundamentals_snapshot_loader as L
-    df = pd.DataFrame({"roc_year": [114, 114, 115, 115, 115], "season": [3, 4, 1, 1, 2]})
+    df = pd.DataFrame({"roc_year": [114, 114, 114, 114, 115, 115, 115, 115], "season": [3, 3, 4, 4, 1, 1, 2, 2], "market": ["sii", "otc"] * 4})
     monkeypatch.setattr(L, "load_all_fundamentals_quarters", lambda: df)
     assert S._loaded_snapshot_seasons() == ("114Q3", "114Q4", "115Q1", "115Q2")
-    for bad in (pd.DataFrame(), None, pd.DataFrame({"roc_year": [115]}), pd.DataFrame({"roc_year": [115], "season": [5]}),
-                pd.DataFrame({"roc_year": [0], "season": [2]}), pd.DataFrame({"roc_year": [115.5], "season": [2]})):
+    for bad in (pd.DataFrame(), None, pd.DataFrame({"roc_year": [115]}), pd.DataFrame({"roc_year": [115], "season": [5], "market": ["sii"]}),
+                pd.DataFrame({"roc_year": [0], "season": [2], "market": ["sii"]}), pd.DataFrame({"roc_year": [115.5], "season": [2], "market": ["sii"]}),
+                pd.DataFrame({"roc_year": [115], "season": [2], "market": ["sii"]})):
         monkeypatch.setattr(L, "load_all_fundamentals_quarters", lambda b=bad: b)
         with pytest.raises(ValueError):
             S._loaded_snapshot_seasons()
@@ -436,3 +438,56 @@ def test_c13_mutation_drop_dependency_coverage_check_turns_red(tmp_path, monkeyp
     monkeypatch.setattr(Q, "load_manifest_v2", lambda *a, **k: orig(p, now=NOW))
     # 突變：未涵蓋 4 季卻放行（正常碼必 raise，見 test_c2）
     assert mod._apply_c17_quarantine(["2330"], META, requested_n=1, loaded_seasons=SIX)[2] is True
+
+
+# ── 本輪 AI2／P1／G1 裁示（#1693）──
+def test_d1_generated_at_before_current_quarter_start_rejected():
+    # 當期 115Q2 起日＝2026-04-01：早一秒拒收；當日 00:00Z 通過
+    with pytest.raises(Q.ManifestError, match="earlier than the declared current quarter"):
+        Q.validate_manifest_v2(_m(generated_at="2026-03-31T23:59:59Z"), now=NOW)
+    Q.validate_manifest_v2(_m(generated_at="2026-04-01T00:00:00Z"), now=NOW)
+
+
+@pytest.mark.parametrize("q,start", [("115Q1", "2026-01-01"), ("115Q2", "2026-04-01"), ("115Q3", "2026-07-01"), ("115Q4", "2026-10-01")])
+def test_d2_quarter_start_table(q, start):
+    assert Q._quarter_start_utc(q).date().isoformat() == start
+
+
+@pytest.mark.parametrize("bad", [_DEL, "", "  ", " x", "x ", None, 5, "x" * 201])
+def test_d3_snapshot_source_required_trimmed_str(bad):
+    with pytest.raises(Q.ManifestError, match="snapshot_source"):
+        Q.validate_manifest_v2(_m(snapshot_source=bad), now=NOW)
+
+
+@pytest.mark.parametrize("bad", [_DEL, "", "2026/12/01", "2026-12-1", "20261201", "２０２６-12-01", None, "2026-12-01T00:00:00+08:00", "2026-12-01 00:00"])
+def test_d4_snapshot_updated_at_shape(bad):
+    with pytest.raises(Q.ManifestError, match="snapshot_updated_at"):
+        Q.validate_manifest_v2(_m(snapshot_updated_at=bad), now=NOW)
+
+
+def test_d5_snapshot_evidence_is_recorded_not_compared():
+    _e, meta = Q.validate_manifest_v2(_m(snapshot_source="MOPS:t163sb04", snapshot_updated_at="2026-12-01T03:00:00Z"), now=NOW)
+    assert (meta.snapshot_source, meta.snapshot_updated_at) == ("MOPS:t163sb04", "2026-12-01T03:00:00Z")
+    # 隔離比對只看 (stock, season)：與快照實際 updated_at 無關（多擋不漏擋）
+    for upd in ("2020-01-01", "2026-12-01"):
+        e, _m2 = Q.validate_manifest_v2(_m(snapshot_updated_at=upd), now=NOW)
+        assert [x["stock_id"] for x in e] == ["1599"]
+
+
+def test_d6_required_markets_equal_loader_markets():
+    import src.data.stock.fundamentals_snapshot_loader as L
+    assert tuple(S._REQUIRED_MARKETS) == tuple(L._MARKETS)
+
+
+def test_d7_season_missing_one_market_fails_closed(monkeypatch):
+    import pandas as pd
+    import src.data.stock.fundamentals_snapshot_loader as L
+    df = pd.DataFrame({"roc_year": [115, 115, 115], "season": [2, 2, 1], "market": ["sii", "otc", "sii"]})   # 115Q1 缺 otc
+    monkeypatch.setattr(L, "load_all_fundamentals_quarters", lambda: df)
+    with pytest.raises(ValueError, match="115Q1"):
+        S._loaded_snapshot_seasons()
+
+
+def test_d8_empty_candidates_path_still_checks_coverage_and_returns_not_ok(tmp_path, monkeypatch):
+    kept, note, ok = _apply(tmp_path, _m(entries=[]), codes=(), loaded=("114Q2", "115Q2"), monkeypatch=monkeypatch)
+    assert kept == [] and ok is False and "actual_n=0" in note
