@@ -57,9 +57,9 @@ def test_legacy_label_scrub_revert_ignores_other_files():
 
 
 def test_a6_entry_applies_legacy_label_scrub_node_first():
-    """鏈序鎖：legacy_label_scrub（最新）→ c17 → sink → A-6 本體。"""
+    """鏈序鎖：c17 → nas_tls → legacy_label_scrub → sink → A-6 本體（兩節不同檔，互不干涉；皆先於 sink／A-6）。"""
     import inspect
 
     from tests.test_a6_revert_chain import a6_revert_for
-    a = inspect.getsource(a6_revert_for)
-    assert "c17_wiring_revert_for(file_path, legacy_label_scrub_revert_for(file_path, code))" in a
+    a = " ".join(inspect.getsource(a6_revert_for).split())
+    assert "c17_wiring_revert_for( file_path, nas_tls_revert_for(file_path, legacy_label_scrub_revert_for(file_path, code)))" in a
