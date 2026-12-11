@@ -971,6 +971,12 @@ def _fetch_all_etf_json(session, proxies, verify, timeout):
     return _r.json(), 200
 
 
+def _tw_today_for_mis():
+    """台北今日（L0 `shared.macro_compute.tw_now`，aware UTC+8）；測試以 monkeypatch 注入。"""
+    from shared.macro_compute import tw_now as _tw_now
+    return _tw_now().date()
+
+
 #: T12-f(§1.A-3 (a)(b)):官方折溢價「暫時性抓取失敗」退避。冷卻期內同 (ticker, ver) 不重打 MIS,回同一份 None。
 _etf_official_premium_fail_cooldown = _FailCooldown()
 
@@ -980,7 +986,9 @@ def fetch_etf_official_premium(ticker: str, ver: int = 6) -> dict | None:
 
     **暫時性失敗**(代理＋直連皆失敗／HTTP≠200／例外／回應結構非預期)回 None,但**不進** st.cache_data
     (原 TTL_15MIN 會把一次網路抖動凍成 15 分鐘的假「無值」),且 `FAIL_COOLDOWN_SEC` 秒內同鍵不重打上游。
-    **確定性無值**(非台股代號／未設代理／全部投信區塊無此代號／無可用淨值或折溢價＝非交易時段)照舊快取 None。
+    **確定性無值**(僅：非台股代號／未設代理／有此代號的列但無可用值且台北今日為週末)照舊快取 None；
+    「找不到代號」「平日空欄位／部分欄位」因來源無回應完整性標記、亦無平日市場狀態證據，**不**推定為確定性無值
+    （GPT c7581270667 04:15Z；未知／部分回應＝暫時性，不入快取、走冷卻）。
     `.clear()` 同清兩者。語意見 `_fetch_etf_official_premium_body`。
     """
     _key = (str(ticker), str(ver))
@@ -1099,8 +1107,10 @@ def _fetch_etf_official_premium_body(ticker: str, ver: int = 6) -> dict | None:
             if _row is not None:
                 break
         if _row is None:
-            print(f'[ETF 折溢價/MIS] {code}: 全 24 家投信區塊皆無此代號')
-            return None
+            # 來源無「回應完整」標記（無總數／版本／明示該代號無資料），不得由「找不到」推定確定性無值
+            # （可能是部分／截斷回應）→ 暫時性：不入快取、走冷卻（GPT c7581270667 04:15Z）。
+            print(f'[ETF 折溢價/MIS] {code}: 投信區塊皆無此代號(無回應完整性證據:不入快取)')
+            raise _CachedFailure(None)
         _price = _safe_float(_row.get('e'))  # 成交價(市價)
         _nav = _safe_float(_row.get('f'))    # 投信/總代理人預估淨值(iNAV)
         _prem = _safe_float(_row.get('g'))   # 折溢價率(%)
@@ -1126,9 +1136,14 @@ def _fetch_etf_official_premium_body(ticker: str, ver: int = 6) -> dict | None:
     except Exception as _e:
         print(f'[ETF 折溢價/MIS] {code}: {type(_e).__name__}: {scrub_secrets(str(_e))}')
         raise _CachedFailure(None)   # 解析例外＝暫時性失敗:不入快取
-    print(f'[ETF 折溢價/MIS] {code}: MIS all_etf 未回傳可用值'
-          '(非交易時段可能無即時值)')
-    return None
+    # 有此代號的列但無可用值：僅在「合法市場狀態證據」下才是確定性無值——台北今日為週末（純日期，
+    # 無網路；國定假日需交易日曆，data 層不引 services ⇒ 未證＝不推定）。其餘（平日空欄位／部分欄位）
+    # 無法分辨「盤前未更新」「來源缺值」「部分回應」→ 暫時性：不入快取、走冷卻。
+    if _tw_today_for_mis().weekday() >= 5:
+        print(f'[ETF 折溢價/MIS] {code}: MIS all_etf 列無可用值(台北週末＝非交易日:確定性無值)')
+        return None
+    print(f'[ETF 折溢價/MIS] {code}: MIS all_etf 列無可用值(平日空欄位／部分欄位,無市場狀態證據:不入快取)')
+    raise _CachedFailure(None)
 
 
 #: XV-M3-S4g(40·§1.A-3 (b)):ETF 歷史淨值全來源失敗退避。冷卻期內同 (ticker, days, ver) 不重打各來源,回同一份空 df。

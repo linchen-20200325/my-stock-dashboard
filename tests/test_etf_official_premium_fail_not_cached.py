@@ -75,25 +75,58 @@ def test_success_is_cached(monkeypatch):
     assert up.calls == n
 
 
-def test_deterministic_not_found_is_cached_none(monkeypatch):
-    up = _Upstream([(_GOOD, 200)])
-    monkeypatch.setattr(ef, '_fetch_all_etf_json', up)
-    assert ef.fetch_etf_official_premium('0099.TW') is None   # 全部區塊無此代號
-    n = up.calls
-    _expire_cooldown(monkeypatch)
-    assert ef.fetch_etf_official_premium('0099.TW') is None
-    assert up.calls == n  # 確定性無值照舊快取，不重打
+import datetime as _dtm
+
+_SAT = _dtm.date(2026, 12, 12)   # 台北週六（合法非交易日，純日期可證）
+_MON = _dtm.date(2026, 12, 14)   # 台北週一
+
+_BLANK_ROW = {'a1': [{'msgArray': [{'a': '0050', 'e': '', 'f': '', 'g': '', 'i': '', 'j': ''}]}]}
+_PARTIAL_ROW = {'a1': [{'msgArray': [{'a': '0050', 'e': '', 'f': '109.58', 'g': '', 'i': '20261211', 'j': '13:30:00'}]}]}
 
 
-def test_no_usable_value_off_hours_is_cached_none(monkeypatch):
-    blocks = [{'msgArray': [{'a': '0050', 'e': '', 'f': '', 'g': '', 'i': '', 'j': ''}]}]
-    up = _Upstream([({'a1': blocks}, 200)])
+def _heal_case(monkeypatch, bad, today, expect_cached: bool):
+    """第一次回 bad，之後（heal）回完整可用資料；冷卻過期後再呼叫：
+    expect_cached → 仍回 None 且不重打上游；否則 → 取到值（證明沒被凍結）。"""
+    monkeypatch.setattr(ef, '_tw_today_for_mis', lambda: today)
+    up = _Upstream([(bad, 200), (_GOOD, 200)])
     monkeypatch.setattr(ef, '_fetch_all_etf_json', up)
     assert ef.fetch_etf_official_premium('0050.TW') is None
     n = up.calls
+    up.heal()
     _expire_cooldown(monkeypatch)
-    assert ef.fetch_etf_official_premium('0050.TW') is None
-    assert up.calls == n
+    out = ef.fetch_etf_official_premium('0050.TW')
+    if expect_cached:
+        assert out is None and up.calls == n
+    else:
+        assert out is not None and out['premium_pct'] == pytest.approx(-0.12) and up.calls > n
+
+
+def test_ticker_absent_from_blocks_not_cached_without_completeness_evidence(monkeypatch):
+    """GPT 04:15Z：找不到代號≠確定性無值（來源無回應完整性標記）→ 不入快取、冷卻後重試。"""
+    other = {'a1': [{'msgArray': [{'a': '0051', 'e': '1', 'f': '1', 'g': '0', 'i': '20261211'}]}, {}]}
+    _heal_case(monkeypatch, other, _MON, expect_cached=False)
+
+
+def test_empty_array_not_cached(monkeypatch):
+    _heal_case(monkeypatch, {'a1': []}, _MON, expect_cached=False)
+
+
+def test_partial_fields_weekday_not_cached(monkeypatch):
+    _heal_case(monkeypatch, _PARTIAL_ROW, _MON, expect_cached=False)
+
+
+def test_blank_row_weekday_not_cached(monkeypatch):
+    _heal_case(monkeypatch, _BLANK_ROW, _MON, expect_cached=False)
+
+
+def test_blank_row_on_taipei_weekend_is_deterministic_cached_none(monkeypatch):
+    """合法市場狀態證據（台北週末＝非交易日）＋來源有此代號的列但無值 → 確定性無值，照舊快取。"""
+    _heal_case(monkeypatch, _BLANK_ROW, _SAT, expect_cached=True)
+
+
+def test_absent_ticker_on_weekend_still_not_cached(monkeypatch):
+    """週末只證明「非交易日」，不證明回應完整；找不到代號仍不推定確定性無值。"""
+    _heal_case(monkeypatch, {'a1': [{'msgArray': []}]}, _SAT, expect_cached=False)
 
 
 def test_no_proxy_and_non_tw_code_are_cached_none(monkeypatch):
