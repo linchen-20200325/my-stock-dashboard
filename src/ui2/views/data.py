@@ -57,21 +57,52 @@ def _reasons(rep: D.DiagReport) -> str:
     return "".join(f'<div class="ui2-diag__reason">{ln}</div>' for ln in lines)
 
 
+#: Q29(b) 分級草稿開關（**draft 預設關**：關時 `_block_html` 輸出與先前逐位元組相同，s1 T1 鎖不動）。
+#: 本人 Visual／Copy Gate 核准後才翻開並於同 PR 原位更新 golden（舊值留 PR 本文）。
+DIAG_TIERING_DRAFT: bool = False
+#: 可收合的「正常」狀態：僅「連線成功」；「尚未檢查」不可與成功同組收合（GPT 裁示），
+#: 失敗／認證未驗證／未設定／尚未檢查一律留在首屏。
+_COLLAPSIBLE = frozenset({D.DiagStatus.SUCCESS})
+
+
+def _nas_collapsible(rep: D.DiagReport) -> bool:
+    """G1 B 類：NAS 中繼／代理兩列皆為「連線成功」才可收合；任一異常即自動升到首屏（嚴重度升級，不靠使用者點開）。"""
+    return rep.nas_relay.status in _COLLAPSIBLE and rep.nas_proxy.status in _COLLAPSIBLE
+
+
+def tech_deferred(rep: D.DiagReport) -> bool:
+    """旗標開且 NAS 兩列皆正常＝NAS 列移到頁面最末（第三層）。旗標關／任一異常 → False（維持首屏原位，嚴重度升級）。"""
+    return DIAG_TIERING_DRAFT and _nas_collapsible(rep)
+
+
+def tech_html(rep: D.DiagReport) -> str:
+    """第三層：已遮罩的 NAS 兩列，預設收合；`tech_deferred(rep)` 為假時回空字串（不輸出任何節點）。"""
+    if not tech_deferred(rep):
+        return ""
+    nas = _row(D.TEXT_DIAG_LABEL_NAS_RELAY, rep.nas_relay) + _row(D.TEXT_DIAG_LABEL_NAS_PROXY, rep.nas_proxy)
+    return (f'<style>{D.DIAG_TECH_CSS}</style><details class="ui2-diag__tech">'
+            f'<summary>{escape(D.TEXT_DIAG_TECH_SUMMARY_DRAFT)}</summary>{nas}</details>')
+
+
 def _block_html(rep: D.DiagReport, *, preview_unavailable: bool = False) -> str:
     """`preview_unavailable`＝未注入 `diag_check`（功能開關預設關）：在說明句之後多一行固定說明；False 時 HTML 與先前逐字相同。"""
     unavailable = (f'<div class="ui2-diag__note">{escape(D.TEXT_DIAG_PREVIEW_UNAVAILABLE)}</div>'
                    if preview_unavailable else "")
-    return (f'<div class="ui2-diag" role="group" aria-label="{escape(D.TEXT_DIAG_ARIA)}">'
+    head = (f'<div class="ui2-diag" role="group" aria-label="{escape(D.TEXT_DIAG_ARIA)}">'
             f'<div role="heading" aria-level="2" class="ui2-section-title">{escape(D.TEXT_DIAG_TITLE)}</div>'
             f'<div class="ui2-diag__note">{escape(D.TEXT_DIAG_NOTE)}</div>'
-            + unavailable
-            + _row(D.TEXT_DIAG_LABEL_NAS_RELAY, rep.nas_relay)
-            + _row(D.TEXT_DIAG_LABEL_NAS_PROXY, rep.nas_proxy)
-            + f'<div class="ui2-diag__group">{escape(D.TEXT_DIAG_LABEL_EXTERNAL)}</div>'
-            + _row(D.TEXT_DIAG_LABEL_FINMIND, rep.finmind, sub=True)
-            + _row(D.TEXT_DIAG_LABEL_YAHOO, rep.yahoo, sub=True)
-            + _row(D.TEXT_DIAG_LABEL_TWSE, rep.twse, sub=True)
-            + _row(D.TEXT_DIAG_LABEL_PUBLICATION, None) + '</div>')
+            + unavailable)
+    nas = _row(D.TEXT_DIAG_LABEL_NAS_RELAY, rep.nas_relay) + _row(D.TEXT_DIAG_LABEL_NAS_PROXY, rep.nas_proxy)
+    external = (f'<div class="ui2-diag__group">{escape(D.TEXT_DIAG_LABEL_EXTERNAL)}</div>'
+                + _row(D.TEXT_DIAG_LABEL_FINMIND, rep.finmind, sub=True)
+                + _row(D.TEXT_DIAG_LABEL_YAHOO, rep.yahoo, sub=True)
+                + _row(D.TEXT_DIAG_LABEL_TWSE, rep.twse, sub=True)
+                + _row(D.TEXT_DIAG_LABEL_PUBLICATION, None))
+    if tech_deferred(rep):
+        # 外部三源／資料發布狀態維持首屏；NAS 兩列（無使用者行動的內部基礎設施）＝第三層，由 `tech_html` 於頁面最末輸出
+        # （R7 §2/3：進階診斷置末、預設收合）。純 HTML details：不新增 widget、不引入 rerun 狀態。
+        return head + external + '</div>'
+    return head + nas + external + '</div>'
 
 
 def _valid_report(rep: object) -> bool:
@@ -88,7 +119,7 @@ def _current_report() -> D.DiagReport:
     return rep if _valid_report(rep) else D.INITIAL_REPORT
 
 
-def render_diag(diag_check=None) -> None:
+def render_diag(diag_check=None) -> D.DiagReport:
     """連線診斷區塊。⛔ 不按不探測：只有 `st.button` 回 True 的那一次 rerun 才呼叫 `diag_check`。
     畫面順序（GPT 定稿）＝狀態列 → 按鈕 → 固定安全原因類別；用 `st.empty()` 佔位，讓點擊結果在同一次 rerun 內回填。"""
     rows_slot = st.empty()
@@ -109,6 +140,7 @@ def render_diag(diag_check=None) -> None:
     rep = _current_report()
     rows_slot.markdown(_block_html(rep, preview_unavailable=diag_check is None), unsafe_allow_html=True)
     reasons_slot.markdown(_reasons(replace(rep, notice=notice)), unsafe_allow_html=True)
+    return rep
 
 
 def render_items(vm: PageVM) -> None:
@@ -127,7 +159,10 @@ def render_items(vm: PageVM) -> None:
 def render(vm: PageVM, diag_check=None) -> None:
     render_title(vm)
     _md(first_screen_html(vm.context.first_screen))      # 現在狀態／是否需要行動／下一步／主 CTA（disabled）
-    render_diag(diag_check)                              # 🔌 連線診斷（第一屏之後、其餘內容之前）
+    rep = render_diag(diag_check)                        # 🔌 連線診斷（第一層必要狀態；第一屏之後、其餘內容之前）
     render_cards(vm)
     render_sections(vm, field_notes=DATA_FIELD_NOTES, skip={ITEMS_SECTION_KEY})
     render_items(vm)
+    tech = tech_html(rep)                                # 第三層：進階（NAS）診斷置末、預設收合（旗標關＝空）
+    if tech:
+        _md(tech)
