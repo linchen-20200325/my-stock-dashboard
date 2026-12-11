@@ -1,10 +1,10 @@
 """test_fh_b5y_revert_chain.py — FH-B5Y（5 年現金流量允當比率：科目缺失不當真零；三態＋逐年覆蓋＋存貨改 Q31 (ii) 資產負債表餘額；引擎新增 capex_missing／inventory_year_missing／inventory_source_mixed／*_sign_unproven／duplicate_conflict 原因碼映射；oracle v2 K1–K20；旗標 FH_B5Y_Q31_CANDIDATE 預設關＝正式行為與 main 逐位元組相同）的還原鏈新頭節
 
 本批改動之檔被舊鏈（STATION-VIX／XV-ASOF／DEC-102／XV-EXT／XVIEW …）以「新寫法 → 舊寫法」錨點還原成基底 sha256；本批改動落在其比對範圍之內
-⇒ 接在 `test_a6_revert_chain` 的 `a6_revert_for`／`q30_revert_for` 最前（本節最新：fh_b5y → sink → A-6 本體；Q30 入口亦先套本節） `fh_b5y_revert_for`
+⇒ 接在 `test_a6_revert_chain` 的 `a6_revert_for`／`q30_revert_for` 最前（本節最新：fh_b5y → c17（#1679）→ sink → A-6 本體；Q30 入口亦先套本節） `fh_b5y_revert_for`
 （⛔ 不動任何舊表與舊基底 sha、不放寬任何斷言、不 skip、不刪測試）。有意識的接鏈，不是漏改。
 
-基底 ＝ main 06cf7cbe（含 #1661 A-6、#1677 Q30 候選、#1678 A-6 續）（可重跑：`git show <base>:<rel> | sha256sum`）。測試不依賴 git（sha 與還原組皆寫死）。
+基底 ＝ main 771b4513（含 #1661 A-6、#1677 Q30 候選、#1678 A-6 續、#1679 C17）（可重跑：`git show <base>:<rel> | sha256sum`）。測試不依賴 git（sha 與還原組皆寫死）。
 還原組於產生時驗證「套用後逐位元組等於基底」。
 """
 from __future__ import annotations
@@ -646,6 +646,6 @@ def test_q30_and_a6_entries_apply_fh_b5y_node_first():
 
     from tests.test_a6_revert_chain import a6_revert_for, q30_revert_for
     a = inspect.getsource(a6_revert_for)
-    # 巢狀＝由內而外執行：fh_b5y（最新）→ sink → A-6 本體
-    assert "_a6_core_revert_for(file_path, a6_sink_revert_for(file_path, fh_b5y_revert_for(file_path, code)))" in a
+    # 巢狀＝由內而外執行：fh_b5y（最新）→ c17 → sink → A-6 本體
+    assert "_a6_core_revert_for(file_path, a6_sink_revert_for(file_path, c17_wiring_revert_for(file_path, fh_b5y_revert_for(file_path, code))))" in a
     assert "fh_b5y_revert_for" in inspect.getsource(q30_revert_for)
