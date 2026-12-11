@@ -104,6 +104,18 @@ ROOT = Path(__file__).resolve().parents[1]
 _UI2_TEXT_ROOTS = ("src/ui2", "src/services/ui2", "shared/ui2_contract")
 
 
+def _fold(node: ast.AST) -> "str | None":
+    """常量折疊：`"全站" + "唯一"`（BinOp Add）與 f-string 的常量部分（格式化值以 \x00 佔位，避免「全站{x}唯一」誤判）。非可折疊→None。"""
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return node.value
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+        l, r = _fold(node.left), _fold(node.right)
+        return l + r if l is not None and r is not None else None
+    if isinstance(node, ast.JoinedStr):
+        return "".join(v.value if isinstance(v, ast.Constant) else "\x00" for v in node.values)
+    return None
+
+
 def _string_literals(source: str) -> list[str]:
     tree = ast.parse(source)
     doc_ids = set()
@@ -112,8 +124,18 @@ def _string_literals(source: str) -> list[str]:
             first = node.body[0]
             if isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant) and isinstance(first.value.value, str):
                 doc_ids.add(id(first.value))
-    return [n.value for n in ast.walk(tree)
-            if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in doc_ids]
+    out = []
+    for n in ast.walk(tree):
+        if id(n) in doc_ids or not isinstance(n, (ast.Constant, ast.BinOp, ast.JoinedStr)):
+            continue
+        v = _fold(n)
+        if v:
+            out.append(v)
+    return out
+
+
+def ui2_scanned_files(root: Path = ROOT, roots: tuple = _UI2_TEXT_ROOTS) -> dict[str, int]:
+    return {r: len(list((root / r).rglob("*.py"))) for r in roots}
 
 
 def universal_claims_in_ui2_sources(root: Path = ROOT, roots: tuple = _UI2_TEXT_ROOTS) -> list[str]:
@@ -253,3 +275,51 @@ def test_skeleton_baseline_has_no_digits_so_number_guard_has_no_blind_spot():
     """O1 N2 的已知限制（編造值若等於基準頁骨架數字就不報）以此釘死：現況「無資料基準頁」不含任何數字，故白名單為空、無盲點。
     日後骨架新增數字（如欄名帶數字）→ 本測轉紅，提醒改以逐欄位白名單，而不是默默放寬。"""
     assert _NUM.findall(BASELINE) == []
+
+
+# ── O1 NIT 補強（#1691 fd9cf382 QA）──────────────────────────────────────────────────────────
+def test_all_three_text_roots_are_really_scanned():
+    """NIT①：`_UI2_TEXT_ROOTS` 縮成只剩 src/ui2 仍 0 red——證明三個根目錄都真的被掃到（真目錄各有檔；注入哪個根都會紅）。"""
+    assert set(_UI2_TEXT_ROOTS) == {"src/ui2", "src/services/ui2", "shared/ui2_contract"}
+    assert all(n > 0 for n in ui2_scanned_files().values()), ui2_scanned_files()
+
+
+@pytest.mark.parametrize("root_rel", _UI2_TEXT_ROOTS)
+def test_injection_into_each_root_turns_the_source_scan_red(tmp_path, root_rel):
+    d = tmp_path / root_rel
+    d.mkdir(parents=True)
+    (d / "bad.py").write_text('X = "本欄為全站唯一出處"\n', encoding="utf-8")
+    hits = universal_claims_in_ui2_sources(tmp_path, _UI2_TEXT_ROOTS)        # 另兩個根不存在也不得崩（rglob 對不存在目錄回空）
+    assert [h.split(":")[0] for h in hits] == [f"{root_rel}/bad.py"]
+    # 若掃描根被縮減（只剩 src/ui2），此注入就掃不到——證明根清單有牙
+    if root_rel != "src/ui2":
+        assert universal_claims_in_ui2_sources(tmp_path, ("src/ui2",)) == []
+
+
+@pytest.mark.parametrize("bad", ["… 全 REPO 唯一 …", "… 全Repo唯一 …", "… 整個 Repo 唯一 …", "… 全站 唯一 …".upper()])
+def test_uppercase_variants_are_caught_by_the_lower_step(bad):
+    """NIT②：`.lower()` 這一步真的被測到（含全大寫、混合大小寫）。"""
+    assert universal_claim_violations(bad) != []
+    assert _norm("全REPO唯一") == "全repo唯一"
+
+
+@pytest.mark.parametrize("src_line", ['X = "全站" + "唯一"', 'X = "全" "站唯一"', 'X = ("全站" + "唯" + "一")', 'Y = f"全站{1}唯一".replace("\\x00","")',
+                                      'X = "全 re" + "po 唯一"'])
+def test_split_literals_are_caught_by_constant_folding_or_documented(tmp_path, src_line):
+    """NIT③：BinOp 拼接與隱式相鄰字串拼接會被常量折疊抓到。f-string 以佔位符隔開者（`f"全站{x}唯一"`）**不視為**全稱句（避免誤報），不在斷言內。"""
+    d = tmp_path / "src" / "ui2"
+    d.mkdir(parents=True)
+    (d / "m.py").write_text(src_line + "\n", encoding="utf-8")
+    hits = universal_claims_in_ui2_sources(tmp_path, ("src/ui2",))
+    if "{1}" in src_line:
+        assert hits == []                                         # 佔位符隔開＝不拼成「全站唯一」
+    else:
+        assert len(hits) >= 1, src_line
+
+
+def test_known_limit_runtime_built_strings_are_not_detected(tmp_path):
+    """已知限制（PR 本文同列）：`"".join([...])`、`"%s" % …`、`str.format`、變數間接拼接等執行期組字無法由 AST 靜態折疊；渲染輸出層守衛（12 授權態）為第二道。"""
+    d = tmp_path / "src" / "ui2"
+    d.mkdir(parents=True)
+    (d / "m.py").write_text('A = "全站"\nB = "唯一"\nX = A + B\nY = "".join(["全站", "唯一"])\n', encoding="utf-8")
+    assert universal_claims_in_ui2_sources(tmp_path, ("src/ui2",)) == []
