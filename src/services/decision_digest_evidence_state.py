@@ -277,6 +277,17 @@ def _resolve_tz(name: Any) -> Optional[ZoneInfo]:
         return None
 
 
+def _utc_or_self(v: Any) -> Any:
+    """aware datetime → UTC instant；None 原樣。datetime 邊界（年 1／9999）轉 UTC 會 `OverflowError`：回原值（與 S11 前行為相同，
+    比較仍可進行、不在來源時區未證時多拋例外；來源日換算另行處理）。"""
+    if v is None:
+        return None
+    try:
+        return v.astimezone(timezone.utc)
+    except (OverflowError, ValueError):
+        return v
+
+
 def check_evidence_times(t: Any) -> TimesResult:
     """四時間順序與缺漏驗證（規則見模組 docstring）。非 `EvidenceTimes` → `bad_type`，`pit_provable=False`。
 
@@ -321,9 +332,7 @@ def check_evidence_times(t: Any) -> TimesResult:
     acq, ev, av = t.acquired_at, t.evaluated_at, t.available_at       # 原始 aware 時刻（只供「來源時區日期」換算；⛔ 不直接比大小）
     # instant 比較一律用 UTC 值：同一 ZoneInfo 物件的 aware datetime 以 naive 牆鐘值比較、忽略 fold（DST 重複時段會漏判），
     # 必須先 `.astimezone(timezone.utc)` 才是真正的 instant 比較（S11；GPT c7581270667 00:25Z）
-    acq_u = acq.astimezone(timezone.utc) if acq is not None else None
-    ev_u = ev.astimezone(timezone.utc) if ev is not None else None
-    av_u = av.astimezone(timezone.utc) if av is not None else None
+    acq_u, ev_u, av_u = _utc_or_self(acq), _utc_or_self(ev), _utc_or_self(av)
     if t.as_of is not None and t.published_on is not None and t.published_on < t.as_of:
         viol.append(V_PUBLISHED_BEFORE_AS_OF)
     if acq_u is not None and ev_u is not None and ev_u < acq_u:

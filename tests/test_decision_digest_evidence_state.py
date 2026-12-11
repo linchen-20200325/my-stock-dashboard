@@ -596,10 +596,8 @@ def test_s11_source_date_conversion_unchanged_for_fold_times():
 
 
 def test_s11_mutation_removing_utc_conversion_turns_fold_cases_red(tmp_path):
-    """三個 UTC 轉換全拿掉（回到直接比 aware datetime）→ fold 案與正確值不同。（只拿掉單側仍是混合 tzinfo 比 instant，不會紅——同 tzinfo 物件才有 naive 比較。）"""
-    olds = [("acq_u = acq.astimezone(timezone.utc) if acq is not None else None", "acq_u = acq"),
-            ("ev_u = ev.astimezone(timezone.utc) if ev is not None else None", "ev_u = ev"),
-            ("av_u = av.astimezone(timezone.utc) if av is not None else None", "av_u = av")]
+    """UTC 轉換拿掉（回到直接比 aware datetime）→ fold 案與正確值不同。（只拿掉單側仍是混合 tzinfo 比 instant，不會紅——同 tzinfo 物件才有 naive 比較。）"""
+    olds = [("        return v.astimezone(timezone.utc)\n", "        return v\n")]       # `_utc_or_self` 不再轉 UTC＝回到直接比 aware datetime
     import importlib.util
     import sys
     src = SRC.read_text(encoding="utf-8")
@@ -626,3 +624,16 @@ def test_s11_mutation_removing_utc_conversion_turns_fold_cases_red(tmp_path):
         assert correct != (True, True, True), correct         # 正常碼＝(True,True,True)；突變後必不同
     finally:
         sys.modules.pop(name, None)
+
+
+def test_s11_datetime_boundary_does_not_raise_when_source_tz_unproven():
+    """年 1／9999 邊界：`astimezone(utc)` 會 OverflowError；S11 前 source_tz=None 時只比 instant、不拋（回 NV／照常判）。"""
+    lo = datetime(1, 1, 1, 0, 0, tzinfo=timezone(timedelta(hours=8)))      # 轉 UTC 會下溢
+    hi = datetime(9999, 12, 31, 23, 0, tzinfo=timezone(timedelta(hours=-8)))   # 轉 UTC 會上溢
+    mid = datetime(2026, 1, 1, 0, 0, tzinfo=timezone.utc)
+    for acq, ev in ((lo, mid), (mid, hi), (hi, lo), (lo, lo)):
+        r = chk(ET(as_of=date(2026, 1, 1), as_of_basis=M.AS_OF_BASIS_ATTRIBUTION, published_on=date(2026, 1, 1),
+                   acquired_at=acq, evaluated_at=ev, source_tz=None, acquisition_kind=M.ACQ_ORIGINAL))
+        assert "source_tz" in r.nv_fields and not r.pit_provable        # 不拋；來源時區未證仍 NV
+    r = chk(ET(acquired_at=hi, evaluated_at=lo, source_tz=None, acquisition_kind=M.ACQ_ORIGINAL))
+    assert M.V_EVALUATED_BEFORE_ACQUIRED in r.violations                 # 邊界值仍能比出真反序
