@@ -13,7 +13,9 @@
 """
 from __future__ import annotations
 
+import ast
 import re
+from pathlib import Path
 
 import pytest
 
@@ -67,7 +69,9 @@ def _page_text(read: "HoldingsReadView | None") -> str:
 
 
 # ── 檢查器（回傳違規清單；空＝合格）──────────────────────────────────────────────────────────────
-VERDICT_WORDS = ("續抱", "加碼", "減碼", "汰弱", "買進", "賣出", "定期定額", "無需調整", "風險低", "可加碼")
+VERDICT_WORDS = ("續抱", "加碼", "減碼", "汰弱", "買進", "賣出", "定期定額", "無需調整", "風險低", "可加碼",
+                 "安全", "穩健", "無虞", "放心")                      # 後四者＝舊 h1ext「unavailable ≠ safe」的另一半
+#: 已正規化後比對（見 `_norm`）；故不需再列「全 repo 唯一」「全站**唯一**」等變形。
 UNIVERSAL_CLAIMS = ("全站唯一", "全域唯一", "唯一出處", "唯一一處", "全repo唯一", "整個repo唯一")
 CURRENCY_TOKENS = ("TWD", "NT$", "USD", "US$", "$", "美元", "新台幣", "匯率")
 AGGREGATE_LABELS = ("總市值", "總計", "合計", "未實現損益", "配置比例", "加總")
@@ -76,12 +80,51 @@ _NUM = re.compile(r"(?<![\w.])\d+(?:\.\d+)?(?![\w])")
 _LEVEL_HDR = re.compile(r"建議持股水位[^|]*\|+[^|]*\|+[^|]*")
 
 
+_TAG = re.compile(r"<[^>]*>")
+_NOISE = re.compile(r"[\s\u3000|*_`~\"'「」『』（）()\[\]<>《》]+")
+
+
+def _norm(text: str) -> str:
+    """舊 universal_claims 守衛的正規化：去 HTML tag、空白（含全形）、引號括號與 markdown 記號、轉小寫——
+    讓「全 repo 唯一」「全站**唯一**」「「全站」唯一」「全站<b>唯一</b>」都收斂成同一個字面。"""
+    return _NOISE.sub("", _TAG.sub("", text)).lower()
+
+
 def verdict_violations(text: str) -> list[str]:
     return [w for w in VERDICT_WORDS if w in text]
 
 
 def universal_claim_violations(text: str) -> list[str]:
-    return [w for w in UNIVERSAL_CLAIMS if w in text]
+    n = _norm(text)
+    return [w for w in UNIVERSAL_CLAIMS if w in n]
+
+
+ROOT = Path(__file__).resolve().parents[1]
+#: 會被使用者看到的 UI2 字樣所在（view／component／VM／契約）；掃的是**字串字面（排除 docstring）**，不是註解／說明文。
+_UI2_TEXT_ROOTS = ("src/ui2", "src/services/ui2", "shared/ui2_contract")
+
+
+def _string_literals(source: str) -> list[str]:
+    tree = ast.parse(source)
+    doc_ids = set()
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and node.body:
+            first = node.body[0]
+            if isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant) and isinstance(first.value.value, str):
+                doc_ids.add(id(first.value))
+    return [n.value for n in ast.walk(tree)
+            if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in doc_ids]
+
+
+def universal_claims_in_ui2_sources(root: Path = ROOT, roots: tuple = _UI2_TEXT_ROOTS) -> list[str]:
+    """掃 UI2 原始碼的字串字面（非 docstring），正規化後含全稱句者回 `檔:字面`。UI2 現況零命中 → 嚴格禁止、免登記制。"""
+    hits: list[str] = []
+    for r in roots:
+        for f in sorted((root / r).rglob("*.py")):
+            for lit in _string_literals(f.read_text(encoding="utf-8")):
+                if universal_claim_violations(lit):
+                    hits.append(f"{f.relative_to(root)}:{lit[:40]}")
+    return hits
 
 
 def currency_or_aggregate_violations(text: str) -> list[str]:
@@ -123,8 +166,14 @@ def test_no_verdict_or_safe_conclusion_in_any_state(cid, read, rows):
 
 @pytest.mark.parametrize("cid,read,rows", CASES, ids=IDS)
 def test_no_universal_claims_on_screen(cid, read, rows):
-    """舊 universal_claims／allocation_ssot_claim：畫面不得出現未驗證的全稱句。"""
+    """舊 universal_claims／allocation_ssot_claim：畫面不得出現未驗證的全稱句（渲染輸出，含正規化）。"""
     assert universal_claim_violations(_page_text(read)) == []
+
+
+def test_no_universal_claims_in_ui2_string_literals():
+    """舊 universal_claims 的類別守衛（原始碼層）：UI2 任何字串字面（非 docstring）都不得含全稱句（含空白／標記變形）。
+    不移植的部分：舊檔「登記制」（UI2 現況零命中，直接嚴格禁止，不需登記）。docstring／註解不掃（不上畫面；§39 不動）。"""
+    assert universal_claims_in_ui2_sources() == []
 
 
 @pytest.mark.parametrize("cid,read,rows", CASES, ids=IDS)
@@ -168,6 +217,10 @@ def test_unauthorized_states_show_no_ticker_values():
 @pytest.mark.parametrize("bad,checker", [
     ("… 續抱 …", verdict_violations), ("… 可加碼 …", verdict_violations), ("… 風險低 …", verdict_violations),
     ("… 本欄為全站唯一的持股水位 …", universal_claim_violations), ("… 唯一出處 …", universal_claim_violations),
+    ("… 全 repo 唯一 …", universal_claim_violations), ("… 全站**唯一** …", universal_claim_violations),
+    ("… 「全站」唯一 …", universal_claim_violations), ("… 全站<b>唯一</b> …", universal_claim_violations),
+    ("… 全站　唯一 …", universal_claim_violations), ("… 全repo唯一 …", universal_claim_violations),
+    ("… 資料安全 …", verdict_violations), ("… 穩健 …", verdict_violations), ("… 無虞 …", verdict_violations),
     ("… 總市值 1,000 …", currency_or_aggregate_violations), ("… NT$ 410 …", currency_or_aggregate_violations),
     ("… 匯率 …", currency_or_aggregate_violations),
     ("… lots 0 …", missing_as_zero_violations), ("… 0 檔 …", missing_as_zero_violations), ("… 0% …", missing_as_zero_violations),
@@ -184,3 +237,19 @@ def test_checkers_catch_injected_numbers_and_level_slot_drift():
     drifted = re.sub(r"(建議持股水位[^|]*\|+)", r"\g<1>80|", t, count=1)
     assert any(v.startswith("digit:") for v in level_slot_violations(drifted))
     assert level_slot_violations("|無此槽|") == ["slot_missing"]
+
+
+def test_source_scan_has_teeth_on_literals_but_ignores_docstrings(tmp_path):
+    """原始碼掃描自證：字串字面含變形全稱句＝紅；docstring／註解含同句＝不紅（與 real_feed／text 既有 docstring 一致）。"""
+    d = tmp_path / "src" / "ui2"
+    d.mkdir(parents=True)
+    (d / "ok.py").write_text('"""模組說明：全站唯一（僅 docstring）。"""\n# 註解：全站唯一\nX = "正常字樣"\n', encoding="utf-8")
+    assert universal_claims_in_ui2_sources(tmp_path, ("src/ui2",)) == []
+    (d / "bad.py").write_text('Y = "本欄為全 repo **唯一** 出處"\n', encoding="utf-8")
+    assert [h.split(":")[0] for h in universal_claims_in_ui2_sources(tmp_path, ("src/ui2",))] == ["src/ui2/bad.py"]
+
+
+def test_skeleton_baseline_has_no_digits_so_number_guard_has_no_blind_spot():
+    """O1 N2 的已知限制（編造值若等於基準頁骨架數字就不報）以此釘死：現況「無資料基準頁」不含任何數字，故白名單為空、無盲點。
+    日後骨架新增數字（如欄名帶數字）→ 本測轉紅，提醒改以逐欄位白名單，而不是默默放寬。"""
+    assert _NUM.findall(BASELINE) == []
