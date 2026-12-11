@@ -25,6 +25,7 @@ from fastapi import FastAPI, HTTPException, Depends, Header
 from fastapi.responses import Response as _RawResponse
 from pydantic import BaseModel
 from typing import Optional
+import hmac
 import ipaddress
 import socket
 import requests, datetime, os
@@ -82,8 +83,12 @@ _PROXY_502_DETAIL = "中繼失敗"
 
 # ── 認證 ──────────────────────────────────────────────────────────────────
 def _auth(x_api_key: str = Header(None)):
-    if _API_KEY and x_api_key != _API_KEY:
-        raise HTTPException(status_code=401, detail="Invalid API Key")
+    # 只改比對方式為常數時間（hmac.compare_digest；utf-8 bytes 避免非 ASCII 使 str 版丟 TypeError）。
+    # 未設 _API_KEY 的既有行為不變（本批不做 fail-closed 503；屬 #1237）。缺 header／空值／非字串 → 401。
+    if _API_KEY:
+        if (not isinstance(x_api_key, str) or not x_api_key
+                or not hmac.compare_digest(x_api_key.encode("utf-8"), _API_KEY.encode("utf-8"))):
+            raise HTTPException(status_code=401, detail="Invalid API Key")
 
 
 # ── SSRF 防護（第八份 review D，v19.86）────────────────────────────────────

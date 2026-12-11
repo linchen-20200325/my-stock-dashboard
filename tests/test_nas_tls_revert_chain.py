@@ -14,16 +14,32 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 NAS_TLS_BASE_SHA = {'src/data/proxy/nas_server.py': '1d8114fdd0ee3aa6356959d0fc07f601c710d7279f3a321b264ef6f7a989ec9a'}
-NAS_TLS_REVERT_PAIRS = {'src/data/proxy/nas_server.py': (('    "X-Requested-With": "XMLHttpRequest",\n'
-                                   '}\n'
-                                   '\n'
-                                   '\n'
-                                   '# `/proxy` 失敗時的對外 502 文案（固定；A-6 補強，移植自 #1237 A-SEC-1110 (b)）。例外／SSRF '
+NAS_TLS_REVERT_PAIRS = {'src/data/proxy/nas_server.py': (('from typing import Optional\nimport hmac\nimport ipaddress\n',
+                                   'from typing import Optional\nimport ipaddress\n'),
+                                  ('# `/proxy` 失敗時的對外 502 文案（固定；A-6 補強，移植自 #1237 A-SEC-1110 (b)）。例外／SSRF '
                                    '拒絕原因只進 server log，不回呼叫端。\n'
                                    '_PROXY_502_DETAIL = "中繼失敗"\n'
                                    '\n'
-                                   '\n',
-                                   '    "X-Requested-With": "XMLHttpRequest",\n}\n\n\n'),
+                                   '\n'
+                                   '# ── 認證 '
+                                   '──────────────────────────────────────────────────────────────────\n'
+                                   'def _auth(x_api_key: str = Header(None)):\n'
+                                   '    # 只改比對方式為常數時間（hmac.compare_digest；utf-8 bytes 避免非 ASCII 使 str 版丟 '
+                                   'TypeError）。\n'
+                                   '    # 未設 _API_KEY 的既有行為不變（本批不做 fail-closed 503；屬 #1237）。缺 header／空值／非字串 '
+                                   '→ 401。\n'
+                                   '    if _API_KEY:\n'
+                                   '        if (not isinstance(x_api_key, str) or not x_api_key\n'
+                                   '                or not hmac.compare_digest(x_api_key.encode("utf-8"), '
+                                   '_API_KEY.encode("utf-8"))):\n'
+                                   '            raise HTTPException(status_code=401, detail="Invalid API '
+                                   'Key")\n',
+                                   '# ── 認證 '
+                                   '──────────────────────────────────────────────────────────────────\n'
+                                   'def _auth(x_api_key: str = Header(None)):\n'
+                                   '    if _API_KEY and x_api_key != _API_KEY:\n'
+                                   '        raise HTTPException(status_code=401, detail="Invalid API '
+                                   'Key")\n'),
                                   ('                    headers=_HDR, timeout=10, verify=True)\n',
                                    '                    headers=_HDR, timeout=10, verify=False)\n'),
                                   ('                }\n'
