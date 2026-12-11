@@ -971,8 +971,37 @@ def _fetch_all_etf_json(session, proxies, verify, timeout):
     return _r.json(), 200
 
 
-@st.cache_data(ttl=TTL_15MIN, max_entries=100, show_spinner=False)
+#: T12-f(§1.A-3 (a)(b)):官方折溢價「暫時性抓取失敗」退避。冷卻期內同 (ticker, ver) 不重打 MIS,回同一份 None。
+_etf_official_premium_fail_cooldown = _FailCooldown()
+
+
 def fetch_etf_official_premium(ticker: str, ver: int = 6) -> dict | None:
+    """抓 TWSE 官方 ETF 即時預估淨值折溢價(public wrapper,T12-f)。簽章、回傳型別不變。
+
+    **暫時性失敗**(代理＋直連皆失敗／HTTP≠200／例外／回應結構非預期)回 None,但**不進** st.cache_data
+    (原 TTL_15MIN 會把一次網路抖動凍成 15 分鐘的假「無值」),且 `FAIL_COOLDOWN_SEC` 秒內同鍵不重打上游。
+    **確定性無值**(非台股代號／未設代理／全部投信區塊無此代號／無可用淨值或折溢價＝非交易時段)照舊快取 None。
+    `.clear()` 同清兩者。語意見 `_fetch_etf_official_premium_body`。
+    """
+    _key = (str(ticker), str(ver))
+    _hit, _gen = _etf_official_premium_fail_cooldown.begin(_key)
+    if _hit is not _FC_NO_HIT:
+        return _hit
+    try:
+        _res = _fetch_etf_official_premium_body(ticker, ver)
+    except _CachedFailure as _cf:
+        return _etf_official_premium_fail_cooldown.fail(_key, _gen, _cf.payload)
+    _etf_official_premium_fail_cooldown.success(_key)
+    return _res
+
+
+def _clear_fetch_etf_official_premium() -> None:
+    getattr(_fetch_etf_official_premium_body, "clear", lambda: None)()
+    _etf_official_premium_fail_cooldown.clear()
+
+
+@st.cache_data(ttl=TTL_15MIN, max_entries=100, show_spinner=False)
+def _fetch_etf_official_premium_body(ticker: str, ver: int = 6) -> dict | None:
     """抓 TWSE 官方「全體投信 ETF 即時預估淨值揭露」聚合 feed(繞 geo-block)。
 
     v18.446:改用 **經瀏覽器 DevTools Network 面板實測確認**的正確端點
@@ -1041,8 +1070,8 @@ def fetch_etf_official_premium(ticker: str, ver: int = 6) -> dict | None:
             print(f'[ETF 折溢價/MIS] {code}: 經{_label}例外 '
                   f'{type(_e_conn).__name__}: {scrub_secrets(str(_e_conn))}')
     if _blocks is None:
-        print(f'[ETF 折溢價/MIS] {code}: 代理+直連皆失敗,走既有 NAV 鏈')
-        return None
+        print(f'[ETF 折溢價/MIS] {code}: 代理+直連皆失敗,走既有 NAV 鏈(暫時性失敗:不入快取)')
+        raise _CachedFailure(None)
     try:
         # v18.450 hotfix:production log 證實連線成功(HTTP 200 + json() 正常解析),
         # 但真實回應**不是**裸陣列 —— 是 `{"a1": [...24 個投信區塊...]}`,外層多包一層
@@ -1057,8 +1086,8 @@ def fetch_etf_official_premium(ticker: str, ver: int = 6) -> dict | None:
             _blocks = _candidate
         if not isinstance(_blocks, list):
             print(f'[ETF 折溢價/MIS] {code}: all_etf.txt 回應非預期結構(非 list 也非'
-                  f' {{"a1": [...]}})')
-            return None
+                  f' {{"a1": [...]}})(暫時性失敗:不入快取)')
+            raise _CachedFailure(None)
         _row = None
         for _blk in _blocks:
             if not isinstance(_blk, dict):
@@ -1092,8 +1121,11 @@ def fetch_etf_official_premium(ticker: str, ver: int = 6) -> dict | None:
             if _dd:
                 _out['data_date'] = _dd
             return _out
+    except _CachedFailure:
+        raise
     except Exception as _e:
         print(f'[ETF 折溢價/MIS] {code}: {type(_e).__name__}: {scrub_secrets(str(_e))}')
+        raise _CachedFailure(None)   # 解析例外＝暫時性失敗:不入快取
     print(f'[ETF 折溢價/MIS] {code}: MIS all_etf 未回傳可用值'
           '(非交易時段可能無即時值)')
     return None
@@ -1387,6 +1419,7 @@ def _fetch_etf_nav_history_body(ticker: str, days: int = 35, ver: int = 5) -> "p
 
 
 fetch_etf_nav_history.clear = _clear_fetch_etf_nav_history
+fetch_etf_official_premium.clear = _clear_fetch_etf_official_premium
 
 
 @st.cache_data(ttl=TTL_30MIN, max_entries=10)

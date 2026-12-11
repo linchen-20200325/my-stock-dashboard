@@ -1,0 +1,64 @@
+"""tests/test_t12f_revert_chain.py — T12-f（官方折溢價暫時性失敗不入快取）的還原鏈新頭節。
+
+`src/data/etf/etf_fetch.py` 被 #1208 PR2 鏈以「新寫法 → 舊寫法」錨點還原成基底 sha256；T12 改動落在其範圍內，
+故在鏈頭**往前再接一節**：`i1208pr2_revert_for` 開頭先呼叫本節 `t12f_revert_for`（比照既有 s4／a6 作法）。
+⛔ 不動任何舊表與舊基底 sha、不放寬任何斷言、不 skip。有意識的接鏈，不是漏改。
+
+基底 ＝ T12-f 開工前的 origin/main（`git show origin/main:src/data/etf/etf_fetch.py | sha256sum` 實算後寫死，測試不依賴 git）。
+還原組由 difflib 逐區塊產生（每個 new 片段在現行檔恰 1 次、在基底 0 次）。
+"""
+from __future__ import annotations
+
+import hashlib
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+
+T12F_BASE_SHA = {'src/data/etf/etf_fetch.py': '7ad2760497913c1108ca8d8d9c8ad04e1bb28fc1c646b2a0c9f6d0f25a8a18a3'}
+
+T12F_REVERT_PAIRS = {'src/data/etf/etf_fetch.py': (
+('\n\n#: T12-f(§1.A-3 (a)(b)):官方折溢價「暫時性抓取失敗」退避。冷卻期內同 (ticker, ver) 不重打 MIS,回同一份 None。\n_etf_official_premium_fail_cooldown = _FailCooldown()\n\n\ndef fetch_etf_official_premium(ticker: str, ver: int = 6) -> dict | None:\n    """抓 TWSE 官方 ETF 即時預估淨值折溢價(public wrapper,T12-f)。簽章、回傳型別不變。\n\n    **暫時性失敗**(代理＋直連皆失敗／HTTP≠200／例外／回應結構非預期)回 None,但**不進** st.cache_data\n    (原 TTL_15MIN 會把一次網路抖動凍成 15 分鐘的假「無值」),且 `FAIL_COOLDOWN_SEC` 秒內同鍵不重打上游。\n    **確定性無值**(非台股代號／未設代理／全部投信區塊無此代號／無可用淨值或折溢價＝非交易時段)照舊快取 None。\n    `.clear()` 同清兩者。語意見 `_fetch_etf_official_premium_body`。\n    """\n    _key = (str(ticker), str(ver))\n    _hit, _gen = _etf_official_premium_fail_cooldown.begin(_key)\n    if _hit is not _FC_NO_HIT:\n        return _hit\n    try:\n        _res = _fetch_etf_official_premium_body(ticker, ver)\n    except _CachedFailure as _cf:\n        return _etf_official_premium_fail_cooldown.fail(_key, _gen, _cf.payload)\n    _etf_official_premium_fail_cooldown.success(_key)\n    return _res\n\n\ndef _clear_fetch_etf_official_premium() -> None:\n    getattr(_fetch_etf_official_premium_body, "clear", lambda: None)()\n    _etf_official_premium_fail_cooldown.clear()\n\n\n@st.cache_data(ttl=TTL_15MIN, max_entries=100, show_spinner=False)\ndef _fetch_etf_official_premium_body(ticker: str, ver: int = 6) -> dict | None:\n    """抓 TWSE 官方「全體投信 ETF 即時預估淨值揭露」聚合 feed(繞 geo-block)。\n\n',
+ '\n\n@st.cache_data(ttl=TTL_15MIN, max_entries=100, show_spinner=False)\ndef fetch_etf_official_premium(ticker: str, ver: int = 6) -> dict | None:\n    """抓 TWSE 官方「全體投信 ETF 即時預估淨值揭露」聚合 feed(繞 geo-block)。\n\n'),
+("                  f'{type(_e_conn).__name__}: {scrub_secrets(str(_e_conn))}')\n    if _blocks is None:\n        print(f'[ETF 折溢價/MIS] {code}: 代理+直連皆失敗,走既有 NAV 鏈(暫時性失敗:不入快取)')\n        raise _CachedFailure(None)\n    try:\n        # v18.450 hotfix:production log 證實連線成功(HTTP 200 + json() 正常解析),\n",
+ "                  f'{type(_e_conn).__name__}: {scrub_secrets(str(_e_conn))}')\n    if _blocks is None:\n        print(f'[ETF 折溢價/MIS] {code}: 代理+直連皆失敗,走既有 NAV 鏈')\n        return None\n    try:\n        # v18.450 hotfix:production log 證實連線成功(HTTP 200 + json() 正常解析),\n"),
+('        if not isinstance(_blocks, list):\n            print(f\'[ETF 折溢價/MIS] {code}: all_etf.txt 回應非預期結構(非 list 也非\'\n                  f\' {{"a1": [...]}})(暫時性失敗:不入快取)\')\n            raise _CachedFailure(None)\n        _row = None\n        for _blk in _blocks:\n',
+ '        if not isinstance(_blocks, list):\n            print(f\'[ETF 折溢價/MIS] {code}: all_etf.txt 回應非預期結構(非 list 也非\'\n                  f\' {{"a1": [...]}})\')\n            return None\n        _row = None\n        for _blk in _blocks:\n'),
+("                _out['data_date'] = _dd\n            return _out\n    except _CachedFailure:\n        raise\n    except Exception as _e:\n        print(f'[ETF 折溢價/MIS] {code}: {type(_e).__name__}: {scrub_secrets(str(_e))}')\n        raise _CachedFailure(None)   # 解析例外＝暫時性失敗:不入快取\n    print(f'[ETF 折溢價/MIS] {code}: MIS all_etf 未回傳可用值'\n          '(非交易時段可能無即時值)')\n",
+ "                _out['data_date'] = _dd\n            return _out\n    except Exception as _e:\n        print(f'[ETF 折溢價/MIS] {code}: {type(_e).__name__}: {scrub_secrets(str(_e))}')\n    print(f'[ETF 折溢價/MIS] {code}: MIS all_etf 未回傳可用值'\n          '(非交易時段可能無即時值)')\n"),
+('\nfetch_etf_nav_history.clear = _clear_fetch_etf_nav_history\nfetch_etf_official_premium.clear = _clear_fetch_etf_official_premium\n\n\n',
+ '\nfetch_etf_nav_history.clear = _clear_fetch_etf_nav_history\n\n\n'),
+)}
+
+
+def _rel(file_path) -> str:
+    p = Path(file_path)
+    return (p.resolve().relative_to(REPO) if p.is_absolute() else p).as_posix()
+
+
+def t12f_revert_for(file_path, code: str) -> str:
+    """給模組 `__file__`（或 repo 相對路徑）與原始碼，換回 T12-f 之前的寫法（無 pair 則原樣；只套一次）。"""
+    rel = _rel(file_path)
+    pairs = T12F_REVERT_PAIRS.get(rel, ())
+    if not pairs:
+        return code
+    counts = [code.count(new) for new, _old in pairs]
+    if all(c == 0 for c in counts):
+        return code          # 已被換回
+    assert all(c == 1 for c in counts), (
+        f"{rel} T12-f 還原組錨點漂移（各組出現次數 {counts}；應全 1 或全 0）—— 須重產還原組")
+    for new, old in pairs:
+        code = code.replace(new, old)
+    return code
+
+
+def test_t12_revert_is_exact_base_source():
+    assert set(T12F_REVERT_PAIRS) == set(T12F_BASE_SHA)
+    for rel in sorted(T12F_REVERT_PAIRS):
+        code = t12f_revert_for(rel, (REPO / rel).read_text(encoding="utf-8"))
+        assert hashlib.sha256(code.encode("utf-8")).hexdigest() == T12F_BASE_SHA[rel], rel
+
+
+def test_t12_revert_is_idempotent():
+    for rel in sorted(T12F_REVERT_PAIRS):
+        once = t12f_revert_for(rel, (REPO / rel).read_text(encoding="utf-8"))
+        assert t12f_revert_for(rel, once) == once, rel
