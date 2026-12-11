@@ -162,7 +162,7 @@ def test_b2_context_and_axis_texts_verbatim_and_complete():
     assert {k: v.text for k, v in vm._CONTEXT_REASON_TEXT.items()} == _CONTEXT_REASON_EXPECTED
     assert {k: v.text for k, v in vm._AXIS_LABEL_TEXT.items()} == _AXIS_LABEL_EXPECTED
     assert all(v.draft is True for v in (*vm._CONTEXT_REASON_TEXT.values(), *vm._AXIS_LABEL_TEXT.values()))
-    assert vm.REASON_TEXT["denominator_missing"].text == "應有項目數尚未確定"        # ① 基字
+    assert vm.REASON_TEXT["denominator_missing"].text == "應取得項目數尚未確定，無法計算比例"        # ① 基字
     # 退路維持現舊字（未帶軸時行為同今日）；鍵集合不變（77）
     assert vm.LABEL_TEXT["complete_count"].text == "已判" and vm.LABEL_TEXT["incomplete_count"].text == "判不出"
     assert len(_all_text()) == 78
@@ -176,3 +176,11 @@ def test_s3_direct_copy_avoids_forbidden_words_and_stays_draft():
     for t in _S3_GPT_DIRECT.values():
         assert "正確" not in t and "通過" not in t
     assert vm.REASON_TEXT["freshness_policy_unbound"].draft is True
+
+
+def test_h6_denominator_missing_is_distinct_from_true_zero_and_names_no_ratio():
+    """GPT 定稿（#1199 c7581270667）：H6「應取得項目數尚未確定，無法計算比例」與真零（denominator_zero／零分母情境）分立，不得相同、不得補 0。"""
+    miss = vm.REASON_TEXT["denominator_missing"].text
+    assert miss == "應取得項目數尚未確定，無法計算比例"
+    assert miss not in (vm.REASON_TEXT["denominator_zero"].text, vm._CONTEXT_REASON_TEXT[("denominator_missing", vm.CTX_ZERO_DENOMINATOR)].text)
+    assert "0" not in miss and "為0" not in miss

@@ -81,7 +81,7 @@ REASON_TEXT: dict = {
     "invalid_denominator_object": _d("應取得項目資料格式不符"),
     "invalid_source_id": _d("來源代號格式不符"),
     "duplicate_source_id": _d("來源代號重複"),
-    "denominator_missing": _d("應有項目數尚未確定"),   # ① 情境（expected_count=None）；④ 零分母見 _CONTEXT_REASON_TEXT
+    "denominator_missing": _d("應取得項目數尚未確定，無法計算比例"),   # ① 情境（expected_count=None）；④ 零分母見 _CONTEXT_REASON_TEXT
     "denominator_zero": _d("應取得項目數為0，無法計算比例"),
     "denominator_invalid": _d("應取得項目數格式不符"),
     "acquired_missing": _d("已取得項目數未知"),
