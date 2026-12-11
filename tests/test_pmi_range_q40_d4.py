@@ -138,3 +138,26 @@ def test_current_in_sanity_scored(v):
 def test_prev_out_of_sanity_does_not_touch_current():
     assert DI.extract_pmi_prev(_hist(25.0), date(2026, 10, 1))["PMI_Prev_Month"].value is None
     assert _cur(55.0).value == 55.0
+
+
+# ── G1 SHOULD-2：溯源列與判缺一致（越界時標「值不存在」，不標已採用）──
+def _prov(**kw):
+    from tests.test_c2a_input_provenance import _infer, _inputs
+    return _infer(_inputs(**kw))
+
+
+def test_provenance_prev_out_of_range_marked_missing_not_adopted():
+    r = _prov(prev_rows=[(date(2026, 8, 1), 25.0, "data.gov.tw:dataset:6100")])["PMI_Prev_Month"]
+    assert r["exists"] is False and r["scoring_eligible"] is False and r["actual_scored"] is False
+    assert r["provenance"] == "unavailable" and "超出合理範圍" in r["provenance_basis"]
+
+
+def test_provenance_prev_in_range_still_adopted():
+    r = _prov(prev_rows=[(date(2026, 8, 1), 30.0, "data.gov.tw:dataset:6100")])["PMI_Prev_Month"]
+    assert r["exists"] is True and r["provenance"] == "official"
+
+
+def test_provenance_current_out_of_range_marked_missing():
+    r = _prov(pmi=75.0)["ISM_PMI_or_OECD_CLI"]
+    assert r["exists"] is False and r["scoring_eligible"] is False and r["actual_scored"] is False
+    assert "超出合理範圍" in r["provenance_basis"]

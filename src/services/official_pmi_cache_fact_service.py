@@ -301,7 +301,10 @@ def _verified_fetched_at(raw: object) -> str:
 
 
 def build_official_pmi_timeline(fact: OfficialPmiFact) -> OfficialPmiTimeline:
-    """四軸時間線（純函式）：fact 非 ok 或欠證之軸一律 UNDETERMINED；非 OfficialPmiFact → TypeError。"""
+    """四軸時間線（純函式）：fact 非 ok 或欠證之軸一律 UNDETERMINED；非 OfficialPmiFact → TypeError。
+
+    ⚠️ `PMI_LAG_KEY="ism_pmi"` 是歷史誤稱：該 key 實為**台灣製造業 PMI**（非美國 ISM）。
+    """
     if not isinstance(fact, OfficialPmiFact):
         raise TypeError("fact must be an OfficialPmiFact")
     ok = fact.ok
