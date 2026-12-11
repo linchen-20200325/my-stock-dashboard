@@ -560,7 +560,7 @@
 | **GOV-B3-D4** | OPEN | GOV-B3-D4：根目錄 ARCHIVED_FEATURES.md 與 docs/ARCHIVED_FEATURES.md 對 v3 §01-2「自稱 Archive 檔」之關係未查證（NV）；GC 不得據此動工。 |
 | **GOV-B3-D8** | OPEN | GOV-B3-D8 殘餘：第 8 節第 3 點「治理文件」vs 原「四檔」、序言 provenance DEC 引用 evidence audit；DEC-177 Q2、Q4～Q7 回覆 NV（Q1 由 DEC-190 答）。§24.1 與 19.2／§30 已由 #1360 結案。 |
 | **GOV-B3-D9** | OPEN | GOV-B3-D9：vnext 必讀仍指 Legacy Presentation Contract、20.2 十五欄／21.5 五欄並存、16.4 三停手條件未升第 4 節、36.4「專案 AI O」身分、PC21 突變測試落點、第 18 節「未被取代」僅關鍵字法；NV。 |
-| **DATACONTRACT-PMI-RANGE** | OPEN | DATACONTRACT-PMI-RANGE：PMI 值域 SSOT [30,70] vs scripts/update_macro_history 內聯 [20,80]；Q40 D4 退原 OWNER：AI2／B1／P1 依原契約核兩者是否同一適用檢查（不得誤刪合法原始觀測、不得改正式金融閾值），離線候選與負控同批修；不改任何正式值。owner B1，QA P1。 |
+| **DATACONTRACT-PMI-RANGE** | OPEN | DATACONTRACT-PMI-RANGE：PMI 值域兩常數分屬不同層，非衝突：原始入庫寬閾值 `PMI_RAW_STORE_MIN/MAX`＝[20,80]（`shared/pmi_range.py`，cron `scripts/update_macro_history.py`），正式消費合理範圍 `PMI_VALID_MIN/MAX`＝[30,70]（SSOT `shared.signal_thresholds`，不改）；#1700（main 3d5a6160）以 `IN_SANITY`／`OUT_OF_SANITY_RAW_KEPT`／`INVALID` 分類，∈[20,80] 但 ∉[30,70] 者原始保留、正式消費判缺並帶原因碼，不補值（Q40 D4；AI2 裁 c7568940926，DEC-255）。不改任何正式金融閾值；餘 reader 新鮮度見 `DH-PMI-PUBLICATION-WINDOW-SPEC`。owner B1，QA P1。 |
 | **S1S3-S1** | OPEN | 持股授權後所有列被丟棄時顯示「部分資料列格式不合」與 Q3 語意不符；客戶已核方案 X（#1199 c7498997731；僅限 S1；三組具名守衛 base 更新須雙非作者驗收與負控），實作已併 #1451（main b1680612）；S2＝GPT、S3＝AI2 自主研究，原 HOLD 不解除。 |
 | **CI-SLOW-TESTS-MAPPING** | OPEN | CI-SLOW-TESTS-MAPPING：pr-check.yml 的 slow-tests 為 continue-on-error:true（informational）；PROJECT_RULES 36.4「五項 CI」是否含 Slow AppTest 未驗證；查證前不改 36.4。owner AI2。 |
 | **GOV-ASK-BOUNDARY-REF-41** | OPEN | GOV-ASK-BOUNDARY-REF-41：PROJECT_RULES 41·8.1／8.5 再次內嵌請示白名單，為第三處邊界定義；已裁 B 案（§4 表與 38.2 各為一層唯一本文並互引），41 節引用化待後續 governance 批處理，不先改。owner C1。 |

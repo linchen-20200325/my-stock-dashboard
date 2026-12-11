@@ -12355,3 +12355,17 @@ AI2 現在沿既有文件整理批次，讓原單一 writer 在各案既有權�
 #### 範圍外／NOT VERIFIED
 
 - 本人 GitHub 收據 NV；本條不放行任何 HOLD、旗標、數值或正式啟用；DG-LIC、DG-PIT、I1144-WIRING-GATE 等原 Gate 不解除；本條由單一治理 writer（C1）撰寫，**未經第二組獨立複驗；非 QA PASS**。
+
+### DEC-255｜台灣 PMI 值域判缺（Q40 D4／D6 落地；AI2 一般工程裁；股票側；只追加；原件指標）
+
+> 載體＝#1199 comment 7568940926 段「AI2 裁（10:14Z；#1700 S3）」；依據 Q40 D4（DEC-253；GPT c7581270667【12/11 Q40 PMI產品定義裁定】，D4 退原 OWNER 核適用檢查）。實作＝#1700（main 3d5a6160）。
+
+- **裁示要旨**：依 Q40 D4，當期 PMI 與前月對稱，[30,70] 外判缺並帶原因碼；SSOT 不變、原始保留、不補值。
+- **現況（C1 讀 #1700 合併碼）**：原始入庫寬閾值 `PMI_RAW_STORE_MIN/MAX`＝[20,80]（`shared/pmi_range.py`）；正式消費合理範圍 `PMI_VALID_MIN/MAX`＝[30,70]（`shared.signal_thresholds`，未改）；分類 `IN_SANITY`（有限且 ∈[30,70]）、`OUT_OF_SANITY_RAW_KEPT`（有限、∈[20,80] 但 ∉[30,70]；原始保留、正式消費判缺）、`INVALID`（非有限、非數值或 ∉[20,80]；不入庫）。AI2 轉述現況零越界（C1 未驗資料）。
+- **未改**：不改正式金融閾值、不改 SSOT 值域、不補值、不解除 DG-LIC、STK-6100-ACQ-NV、DEC-181、I1144-WIRING-GATE、PROXY-SEMANTICS。
+- **落點**：BACKLOG `DATACONTRACT-PMI-RANGE`、`DH-PMI-PUBLICATION-WINDOW-SPEC`；DEC-253 為 Q40 本體。
+- **決策者**：AI2（一般工程裁，依 Q40 D4 退回權責）｜**日期**：2026-12-11
+
+#### 範圍外／NOT VERIFIED
+
+- D6（資料月／發布可得／取得／產出 run 分列）之 #1700 實作細節（標題含四軸時間線）C1 未逐行核；本條由單一治理 writer（C1）撰寫，**未經第二組獨立複驗；非 QA PASS**。
