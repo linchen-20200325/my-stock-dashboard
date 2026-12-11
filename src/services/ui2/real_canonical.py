@@ -863,9 +863,13 @@ def _twii_release_lines(snap: RealFeedSnapshot, state: str, spec: dict, now: "da
     as_of = _iso_date_or_none(spec.get("as_of"))
     t = snap.twii
     up = (t.upstream_state if t is not None else "") or ("FETCH_FAILED" if (t is not None and t.has_upstream_error) else "")
-    j = RC.classify_release_state(now=now, as_of=as_of, has_value=state in (S_IN_RULE, S_STALE), upstream_state=up,
+    # has_value 依**事實**（有收盤值）判，⛔ 由卡片狀態反推（O1 c7617375780 S2：有值無日＝無法判定、無值＝資料未備）。
+    # 歧義（有多列、值被刻意隱藏）與讀取失敗＝是否有值未知 ⇒ 無法判定。
+    ambiguous = t is not None and t.as_of_ambiguous and not t.failed
+    has_value = t is not None and bool(t.ok) and not ambiguous
+    j = RC.classify_release_state(now=now, as_of=as_of, has_value=has_value, upstream_state=up,
                                   evaluated=state != S_NOT_EVALUATED)
-    if state == S_UNAVAILABLE:
+    if state == S_UNAVAILABLE or ambiguous:
         j = _unreadable(j)
     return RD.release_axis_lines(j, RC.freshness_dimensions(as_of, now=now))
 
@@ -877,7 +881,7 @@ def _regime_release_lines(snap: RealFeedSnapshot, state: str, now: "datetime") -
     r = snap.regime
     has_value = r is not None and r.is_loaded is True and state not in (S_UNAVAILABLE, S_NOT_EVALUATED)
     j = RC.classify_release_state(now=now, as_of=None, has_value=has_value, evaluated=state != S_NOT_EVALUATED)
-    if state == S_UNAVAILABLE:
+    if not has_value:       # 未載入（not_evaluated／undeterminable／讀取失敗）＝**未證明無值** ⇒ 無法判定（O1 S1；⛔ 當「資料未備」）
         j = _unreadable(j)
     return RD.release_axis_lines(j, None)
 

@@ -35,7 +35,12 @@ from src.ui2.views.target import kept_target_mode, render_with_local_lookup
 def _release_now() -> "datetime | None":
     """發布時效顯示用的評估瞬間（台北 tz-aware）。**全 UI2 唯一讀時鐘處**（VM／契約層保持純函式，`now` 由此注入）；
     旗標 `RELEASE_AXIS_DRAFT` 關（預設）＝不讀時鐘、回 None＝VM 逐位元不變。"""
-    return datetime.now(ZoneInfo("Asia/Taipei")) if _RD.RELEASE_AXIS_DRAFT else None
+    if not _RD.RELEASE_AXIS_DRAFT:
+        return None
+    try:
+        return datetime.now(ZoneInfo("Asia/Taipei"))
+    except Exception:   # noqa: BLE001 — 降級邊界（G1 c7617314231）：缺 tzdata 等 ⇒ 不顯示發布時效句，⛔ 整頁拋例外；⛔ 記錄例外原文
+        return None
 
 
 KEY_PAGE = "ui2_page"

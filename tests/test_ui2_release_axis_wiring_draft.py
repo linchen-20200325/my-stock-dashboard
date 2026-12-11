@@ -207,3 +207,56 @@ def test_shell_does_not_touch_the_clock_when_flag_is_off(monkeypatch):
     monkeypatch.setattr(RD, "RELEASE_AXIS_DRAFT", True)
     monkeypatch.setattr(app, "datetime", dataclasses.make_dataclass("D", [], namespace={"now": staticmethod(lambda tz=None: NOW)}))
     assert app._release_now() == NOW
+
+
+# ── O1 c7617375780 退修：S1（未載入位階／廣度＝未證明無值→無法判定）／S2（twii has_value 依事實）／G1 `_release_now` 降級 ──
+@pytest.mark.parametrize("kind", ["unloaded", "breadth"])
+def test_s1_unloaded_regime_and_breadth_say_undetermined_not_data_not_ready(on, kind):
+    r = _items(snap(twii(), "", regime(kind), ""))[6]["reason"]
+    assert "發布時效：無法判定" in r and "資料未備" not in r, r
+
+
+def test_s1_regime_has_value_comes_from_is_loaded_negative_control(on, monkeypatch):
+    """突變守衛：`has_value` 必須取自 `is_loaded`（未載入＝False、已載入＝True），否則本測試紅。"""
+    seen: list[bool] = []
+    from shared import release_contract as RC
+    real = RC.classify_release_state
+
+    def spy(**kw):
+        if kw.get("as_of") is None and "upstream_state" not in kw:     # 位階列的呼叫形狀
+            seen.append(kw["has_value"])
+        return real(**kw)
+
+    monkeypatch.setattr(RC, "classify_release_state", spy)
+    for kind in ("unloaded", "breadth", "bull"):
+        _items(snap(twii(), "", regime(kind), ""))
+    assert seen == [False, False, True], seen
+
+
+def test_s2_twii_value_without_as_of_is_undetermined_by_fact(on):
+    """有值無日＝契約 UNDETERMINED（#1698）：has_value 由「值是否存在」判，⛔ 由卡片狀態（missing）反推。"""
+    r = _items(snap(twii(as_of=None), "", regime("bull"), ""))[0]["reason"]
+    assert "發布時效：無法判定" in r and "資料未備" not in r, r
+
+
+def test_s2_twii_no_value_is_data_not_ready_negative_control(on):
+    r = _items(snap(_MISSING, "", regime("bull"), ""))[0]["reason"]
+    assert "發布時效：資料未備" in r and "無法判定" not in r, r
+
+
+def test_s2_twii_ambiguous_is_undetermined(on):
+    s = snap(dataclasses.replace(twii(), as_of_ambiguous=True), "", regime("bull"), "")
+    r = _items(s)[0]["reason"]
+    assert "發布時效：無法判定" in r and "資料未備" not in r, r
+
+
+def test_g1_release_now_degrades_when_tzdata_missing(on, monkeypatch):
+    from zoneinfo import ZoneInfoNotFoundError
+    from src.ui2.shell import app
+
+    def boom(key):
+        raise ZoneInfoNotFoundError(key)
+
+    monkeypatch.setattr(app, "ZoneInfo", boom)
+    assert app._release_now() is None                      # 不整頁拋；不顯示發布時效句
+    assert freshness_item_specs(SNAP, None) == freshness_item_specs(SNAP)   # now=None＝既有路徑
