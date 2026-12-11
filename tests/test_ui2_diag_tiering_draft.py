@@ -121,3 +121,41 @@ def test_render_order_flag_on_tech_is_last(monkeypatch):
 def test_render_order_no_tech_tier_when_off_or_abnormal(monkeypatch, flag, rep):
     c = _order(monkeypatch, rep, flag)
     assert c == ["title", "md", "diag", "cards", "sections", "items"]     # 旗標關／異常：無末位節點，異常仍在首屏區塊內
+
+
+# ── O1 S1（#1691 c7613490044）：真 render_diag＋旗標開 → 回傳 DiagReport，且 tier-3 在頁末 ──────────────────
+def _real_diag_order(monkeypatch, rep):
+    calls: list[str] = []
+    monkeypatch.setattr(V, "DIAG_TIERING_DRAFT", True)
+    monkeypatch.setattr(V.st, "session_state", {V.KEY_DIAG_REPORT: rep})       # 真 `_current_report()` 讀這份
+    monkeypatch.setattr(V.st, "empty", lambda: type("Slot", (), {"markdown": lambda self, h, **k: calls.append("slot")})())
+    monkeypatch.setattr(V.st, "button", lambda *a, **k: False)
+    monkeypatch.setattr(V, "render_title", lambda vm: calls.append("title"))
+    monkeypatch.setattr(V, "first_screen_html", lambda fs: "FS")
+    monkeypatch.setattr(V, "render_cards", lambda vm: calls.append("cards"))
+    monkeypatch.setattr(V, "render_sections", lambda vm, **k: calls.append("sections"))
+    monkeypatch.setattr(V, "render_items", lambda vm: calls.append("items"))
+    monkeypatch.setattr(V, "_md", lambda h: calls.append("TECH" if "ui2-diag__tech" in h else "md"))
+
+    class _VM:
+        context = type("C", (), {"first_screen": None})()
+
+    V.render(_VM())          # 真 render_diag（⛔ 不 mock）
+    return calls
+
+
+def test_real_render_diag_returns_diag_report_and_tech_tier_is_last(monkeypatch):
+    rep = _rep(S.SUCCESS, S.SUCCESS)
+    monkeypatch.setattr(V.st, "session_state", {V.KEY_DIAG_REPORT: rep})
+    monkeypatch.setattr(V.st, "empty", lambda: type("Slot", (), {"markdown": lambda self, h, **k: None})())
+    monkeypatch.setattr(V.st, "button", lambda *a, **k: False)
+    got = V.render_diag(None)
+    assert isinstance(got, D.DiagReport) and got == rep                       # 突變「render_diag 回傳 None」→ 此處紅
+    c = _real_diag_order(monkeypatch, rep)
+    assert c[-1] == "TECH" and c.count("TECH") == 1                           # NAS 收合節點在頁末（items 之後）
+    assert c.index("items") < c.index("TECH")
+
+
+def test_real_render_diag_abnormal_has_no_tech_node(monkeypatch):
+    c = _real_diag_order(monkeypatch, _rep(S.FAILED, S.SUCCESS))
+    assert "TECH" not in c and c[-1] == "items"

@@ -21,11 +21,11 @@ from html import escape
 import streamlit as st
 
 from shared.ui2_contract.models import PageVM
-from src.ui2.components.html import field_row_html, first_screen_html, metric_card_html
+from src.ui2.components.html import collapse_blank_lines, field_row_html, first_screen_html, metric_card_html
 
 
 def _md(html: str) -> None:
-    st.markdown(html, unsafe_allow_html=True)
+    st.markdown(collapse_blank_lines(html), unsafe_allow_html=True)      # 所有 UI2 view 的 HTML 出口：動態字樣含空白行不得中斷區塊
 
 
 def render_title(vm: PageVM, **attrs: str) -> None:
