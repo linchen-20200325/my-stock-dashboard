@@ -200,7 +200,7 @@
 | 六張核心卡（`MARKET_CARD_IDS`） | **未動**（不新增第 7 張） |
 | OneBrain（位置、內容） | **未動**（OneBrain 為頁底槽，R7 §2；本區塊在其上方） |
 | 台股日 K／空槽 | **未動** |
-| `SHOWN_FOLDS` 三項（`target.conditions`、`me.digest`、`me.registry`） | **未動**（本區塊預設不折疊） |
+| `SHOWN_FOLDS` 現為 4 項（`target.conditions`、`me.digest`、`me.registry`，另加 DEC-209 的 `data.data_freshness_items`；出處 `src/ui2/views/_page.py::SHOWN_FOLDS`） | **未動**（本區塊預設不折疊） |
 | 明亮預設／暗色可選（R7 §2） | 依 R7 色票 |
 | 手機上方五格／桌機固定左導覽（R7 §2 取代 DEC-146 導覽部分）、桌機 ≥769px 三 tile 規則 | **未動** |
 
