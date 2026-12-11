@@ -37,6 +37,8 @@ _KEY = ["stock_id", "roc_year", "season"]
 def single_quarter_candidates(all_quarters: pd.DataFrame) -> pd.DataFrame:
     """全季 long-form → 單季候選欄(每列一檔一季;只含候選欄,不改輸入、不進篩選)。
 
+    ⚠️ `basis` 欄＝**當季列**自身的口徑標註;Q2–Q4 的單季值另需前季列亦為 `ytd_cumulative`,
+    兩者不一致時單季為 N/A 但 basis 仍標當季列口徑(不代表單季值可用)。
     回欄:stock_id, roc_year, season, basis,
           sq_revenue, sq_gross_profit, sq_op_income, sq_net_income(單季金額),
           sq_gross_margin, sq_op_margin, sq_net_margin(單季金額相除;非差分比率),

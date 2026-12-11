@@ -136,3 +136,12 @@ def test_monthly_due_day_annotation_only():
     assert monthly_release_with_due_day("garbage", today=dt.date(2026, 12, 11), **kw) == (None, None, None)
     with pytest.raises(TypeError):
         monthly_release_with_due_day("2026-10-01", today=dt.datetime(2026, 12, 11), **kw)
+
+
+def test_oldest_fetched_at_uses_time_not_string_order():
+    cur = pd.DataFrame([_row(y=115, s=2), _row("2", y=115, s=2)])
+    cur["fetched_at"] = ["2026-09-18T10:00:00+08:00", "2026-09-18T03:00:00+00:00"]   # 前者實為 02:00Z（較早）；字串序會選後者
+    d = snapshot_release_disclosure({"roc_year": 115, "season": 2}, cur, today=dt.date(2026, 12, 11))
+    assert d["oldest_fetched_at"].startswith("2026-09-18T02:00:00")
+    cur["fetched_at"] = ["garbage", None]
+    assert snapshot_release_disclosure({"roc_year": 115, "season": 2}, cur, today=dt.date(2026, 12, 11))["oldest_fetched_at"] is None

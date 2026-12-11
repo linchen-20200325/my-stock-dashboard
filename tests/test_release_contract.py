@@ -502,21 +502,46 @@ def test_ttl_units_closed_set():
         assert freshness_dimensions(date(2026, 12, 10), now=now_at(2026, 12, 11), ttl_value=5, ttl_unit=u).ttl is None
 
 
-def test_exception_messages_do_not_echo_raw_input():
-    """G1 SHOULD：例外訊息只回顯型別名，不回顯原值（私人 identity 不得經例外外洩）。"""
-    secret = "SECRET-HOLDING-9999"
-    cases = [
-        lambda: DataKey(secret, "not-a-date", None),
-        lambda: DataKey("", date(2026, 6, 30), None),
-        lambda: DataKey(secret, date(2026, 6, 30), 123),
-        lambda: classify_release_state(now=secret, as_of=date(2026, 6, 30), has_value=True,
-                                       next_expected_release_at=None, prior_complete=True),
-        lambda: select_version_at([1], lambda x: secret, lambda x: None, datetime(2026, 1, 1, tzinfo=timezone.utc)),
-    ]
-    for f in cases:
-        try:
-            f()
-        except (TypeError, ValueError) as e:
-            assert secret not in str(e)
-        else:
-            raise AssertionError("應拋例外")
+class _Secret:
+    """帶私值的錯型別物件：repr／str 皆含標記；若例外訊息用 `!r`／`{x}` 回顯就會洩漏。"""
+    MARK = "SECRET-HOLDING-9999"
+    __hash__ = None          # 供 content_of 的「不可雜湊」入口
+
+    def __repr__(self) -> str:
+        return self.MARK
+
+    __str__ = __repr__
+
+
+_SEC = _Secret()
+_OK_NOW = now_at(2026, 12, 11, 10)
+_OK_KEY = lambda x: RC.DataKey("a", T, None)          # noqa: E731
+
+# 每個入口各自把 secret 放進「該入口被驗證的那個參數」（O1 S1：逐處 !r 突變須各自轉紅）
+_ECHO_ENTRIES = {
+    "require_bool": lambda: cls(has_value=_SEC),
+    "classify_now": lambda: cls(now=_SEC),
+    "classify_upstream_state": lambda: cls(upstream_state=_SEC),
+    "classify_next_release": lambda: cls(next_expected_release_at=_SEC),
+    "assess_now": lambda: RC.assess_release("twse_fmtqik", T, now=_SEC, calendar=cal()),
+    "dimensions_now": lambda: RC.freshness_dimensions(T, now=_SEC),
+    "datakey_identity": lambda: RC.DataKey(_SEC, T, None),
+    "datakey_observation_date": lambda: RC.DataKey("a", _SEC, None),
+    "datakey_version": lambda: RC.DataKey("a", T, _SEC),
+    "dedupe_key_of": lambda: RC.dedupe_by_key([1], lambda x: _SEC, lambda x: 1),
+    "dedupe_content_of": lambda: RC.dedupe_by_key([1], _OK_KEY, lambda x: _SEC),
+    "select_evaluated_at": lambda: RC.select_version_at(
+        [1], key_of=_OK_KEY, available_at_of=lambda x: None, evaluated_at=_SEC),
+    "monthly_due_day_today": lambda: RC.monthly_release_with_due_day(
+        "2026-10-01", lag_days=10, today=_SEC),
+}
+
+
+@pytest.mark.parametrize("name", sorted(_ECHO_ENTRIES))
+def test_exception_messages_do_not_echo_raw_input(name):
+    """G1 SHOULD／O1 S1：13 個例外入口各自只回顯型別名，不回顯原值。"""
+    with pytest.raises((TypeError, ValueError)) as ei:
+        _ECHO_ENTRIES[name]()
+    msg = str(ei.value)
+    assert _Secret.MARK not in msg
+    assert "_Secret" in msg                       # 型別名有回顯

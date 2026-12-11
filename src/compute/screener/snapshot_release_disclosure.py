@@ -11,7 +11,7 @@ P1 audit G-B1 / G-A(AI2 裁示:只揭露、不阻擋、不改篩選):
   release_state           恆為 `ReleaseState.UNDETERMINED` 的字串值:法定公告截止日 repo 內無法規原文(NV),
                           正式發布判定須待已核規則;`lag_periods` 僅為專案自訂日曆下的**參考**
   oldest_input_quarter_end  當季 df 內最舊一列的季末日(roc_year/season 最小者);缺欄 → None
-  oldest_fetched_at       當季 df 內最舊 `fetched_at`(字串 ISO 取最小);缺欄 → None
+  oldest_fetched_at       當季 df 內最舊 `fetched_at`(時間解析後取最小，UTC isoformat);缺欄 → None
   basis                   `ytd_basis` 的整體標註:全列 ytd_cumulative → 該值;有任一 unverified → `unverified`
 M2:不得把「UNDETERMINED」改寫成新鮮/過期;零 I/O、不 log。
 """
@@ -70,9 +70,10 @@ def snapshot_release_disclosure(
                 mo, dd = _SEASON_END[osn]
                 out["oldest_input_quarter_end"] = _dt.date(oy + 1911, mo, dd)
         if "fetched_at" in current.columns:
-            f = current["fetched_at"].dropna().astype(str)
-            if not f.empty:
-                out["oldest_fetched_at"] = f.min()
+            # 以時間解析取最小（不靠字串序；格式混雜時無法解析者略過，全無法解析 → None）
+            _t = pd.to_datetime(current["fetched_at"], utc=True, errors="coerce").dropna()
+            if not _t.empty:
+                out["oldest_fetched_at"] = _t.min().isoformat()
         b = ytd_basis(current)
         out["basis"] = BASIS_YTD if (b == BASIS_YTD).all() else BASIS_UNVERIFIED
     return out
