@@ -5,9 +5,9 @@
   "evidence_kind": "fixture-driven, not product evidence（320px 窄視窗；FAKE 夾具 launcher；非產品驗收）",
   "scope_note": "320 為補充量測，不屬 V1 核准三視窗（390／1440／1280）；不參與 VIEWPORTS 覆蓋守衛與 DEC-137 證據鏈",
   "streamlit_version": "1.59.2",
-  "git_sha": "7dc5515a73533fe4a6e7871c0e111972fc8b04e4",
-  "source_hash": "57fcf9d7ca55fbfcb9eec45375c995ef061187bded21e241f409eb87178a3f09",
-  "generated_at": "2026-12-11T10:08:31+00:00",
+  "git_sha": "d63125602e8743d315aa3519498ddcd870cda50d",
+  "source_hash": "8eff81f99953e849390d30acc451c89e891754c0a9cadfdca25a145999c3ce8d",
+  "generated_at": "2026-12-11T10:34:47+00:00",
   "playwright_version": "1.65.3",
   "chromium_version": "158.0.8127.88",
   "external_requests": {
