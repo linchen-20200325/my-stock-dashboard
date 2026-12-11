@@ -33,19 +33,25 @@ def c17_wiring_revert_for(file_path, code: str) -> str:
     return code
 
 
+def _cur_without_q34() -> str:
+    """Q34 節（更新）先換回，C17 錨點才對得上（鏈序：最新節在最前）。"""
+    from tests.test_c17_manifest_revert_chain import q34_manifest_revert_for
+    return q34_manifest_revert_for(FILE, (REPO / FILE).read_text(encoding="utf-8"))
+
+
 def test_c17_wiring_revert_is_exact_base_source():
-    code = c17_wiring_revert_for(FILE, (REPO / FILE).read_text(encoding="utf-8"))
+    code = c17_wiring_revert_for(FILE, _cur_without_q34())
     assert hashlib.sha256(code.encode("utf-8")).hexdigest() == C17_BASE_SHA
 
 
 def test_c17_wiring_revert_is_idempotent_and_ignores_other_files():
-    once = c17_wiring_revert_for(FILE, (REPO / FILE).read_text(encoding="utf-8"))
+    once = c17_wiring_revert_for(FILE, _cur_without_q34())
     assert c17_wiring_revert_for(FILE, once) == once
     assert c17_wiring_revert_for("src/services/other.py", "x") == "x"
 
 
 def test_c17_wiring_anchors_present_once_in_current_file_and_never_in_base():
-    cur = (REPO / FILE).read_text(encoding="utf-8")
+    cur = _cur_without_q34()
     base = c17_wiring_revert_for(FILE, cur)
     for new, _old in C17_REVERT_PAIRS:
         assert cur.count(new) == 1 and new not in base
