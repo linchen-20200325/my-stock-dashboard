@@ -65,7 +65,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from typing import Any, Mapping, Sequence
 
 from shared.decision_digest import (
@@ -120,7 +120,7 @@ def _pit_ok(stamp: SourceStamp, generated_at: datetime) -> bool:
     if stamp.fetched_at is not None:
         if stamp.as_of > stamp.fetched_at.astimezone(TW_TZ).date():  # as_of_after_fetched
             return False
-        if stamp.fetched_at > generated_at:                          # fetched_after_generated
+        if stamp.fetched_at.astimezone(timezone.utc) > generated_at.astimezone(timezone.utc):   # fetched_after_generated（instant 比較用 UTC；S11 fold）
             return False
     return True
 
