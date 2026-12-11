@@ -108,7 +108,7 @@
 | T-11 | 查一檔：市場環境 | FAKE／REAL 已接線但 `queried=False` 不渲染 | 同 M-05 | — | — | 同 M-05 | — | — | 同 M-05 | — | NOT VERIFIED（同 M-05／T-04：接線成立、實值目前恆未載入；VM 有、畫面無） |
 | T-12 | 加入觀察（disabled）＋隔離說明 | STATIC | 寫 Google Sheet（`watchlist_service`）被 G2F 禁 | — | — | disabled | — | 否 | OAuth／Sheet Gate（永不無 Gate 接線） | `::test_lookup_writes_only_ui2_prefixed_session_state` | BLOCKED |
 | T-13 | （不渲染）精選 L3「完整 6 欄表／跨季趨勢」（`full_f`） | VM 有、畫面無；NP | 文件側：`fundamental_screener_service`／`cross_quarter_trends`（需連網與快照）；程式未接 | `real_canonical._target` | 財報 as_of＝`民國{y}Q{s}` | 不渲染（不在 `SHOWN_FOLDS`） | MOPS 條款未查 | 否 | SG-04／SG-13 | `test_ui2_p3_evidence_preservation.py` | BLOCKED |
-| T-14 | （不渲染）查一檔 L2「基本面／估值／🤖 研究解釋」（`lk_fundamental`／`lk_valuation`／`lk_research`；後者內含欄位 `lk_f3`） | VM 有、畫面無；NP | `lk_research` 為 `_R_STAGE_G`（Stage G）；其餘同 T-09b／c | `real_canonical._target` | — | 不渲染 | — | 否 | `FUI-STAGE-G`；SG-08 | 同上 | BLOCKED |
+| T-14 | （不渲染）查一檔 L2「基本面／估值／🤖 研究解釋」（`lk_fundamental`／`lk_valuation`／`lk_research`；後者內含欄位 `lk_f3`） | VM 有、畫面無；NP | 正式分析槽＝T26 頁底（GPT c7581270667）；`lk_research`／`lk_f3` 僅靜態／決定性摘要或指向頁底、無第二 AI caller（現為 `_R_STAGE_G`，未渲染）；契約測試＝#1684；其餘同 T-09b／c | `real_canonical._target` | — | 不渲染 | — | 否 | `FUI-STAGE-G`；SG-08 | 同上 | BLOCKED |
 
 ### 2.3 💼 持股（`p4_hold`）
 
