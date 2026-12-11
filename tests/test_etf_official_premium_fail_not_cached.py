@@ -178,3 +178,39 @@ def test_success_accounting_advances_generation_and_clears_failure_record(monkey
     assert gen_after != gen_before                                  # 世代遞增（防競態的成功記帳）
     monkeypatch.undo()                                              # 還原 seconds，確認失敗紀錄已被清除
     assert cd.begin(key)[0] is ef._FC_NO_HIT
+
+
+# ── O1 S1：`_tw_today_for_mis` 真函式（只 patch shared.macro_compute.tw_now）──────────
+_TPE = _dtm.timezone(_dtm.timedelta(hours=8))
+
+
+@pytest.mark.parametrize('now, weekend', [
+    (_dtm.datetime(2026, 12, 12, 1, 0, tzinfo=_TPE), True),      # 台北週六 01:00（＝UTC 週五 17:00）
+    (_dtm.datetime(2026, 12, 11, 23, 59, tzinfo=_TPE), False),   # 台北週五 23:59
+    (_dtm.datetime(2026, 12, 13, 23, 59, tzinfo=_TPE), True),    # 台北週日 23:59
+    (_dtm.datetime(2026, 12, 14, 0, 0, tzinfo=_TPE), False),     # 台北週一 00:00
+])
+def test_tw_today_for_mis_real_function_uses_taipei_date(monkeypatch, now, weekend):
+    import shared.macro_compute as mc
+    monkeypatch.setattr(mc, 'tw_now', lambda: now)
+    assert (ef._tw_today_for_mis().weekday() >= 5) is weekend
+    assert ef._tw_today_for_mis() == now.date()
+
+
+def test_weekend_cache_decision_end_to_end_with_real_helper(monkeypatch):
+    """真 helper：台北週六 01:00（UTC 仍是週五）→ 有列無值走確定性快取；台北週一 00:00 → 不快取。"""
+    import shared.macro_compute as mc
+    for now, cached in ((_dtm.datetime(2026, 12, 12, 1, 0, tzinfo=_TPE), True),     # 週六
+                        (_dtm.datetime(2026, 12, 13, 23, 59, tzinfo=_TPE), True),   # 週日
+                        (_dtm.datetime(2026, 12, 11, 23, 59, tzinfo=_TPE), False),  # 週五（不得當週末）
+                        (_dtm.datetime(2026, 12, 14, 0, 0, tzinfo=_TPE), False)):   # 週一
+        ef.fetch_etf_official_premium.clear()
+        monkeypatch.setattr(mc, 'tw_now', lambda _n=now: _n)
+        up = _Upstream([(_BLANK_ROW, 200), (_GOOD, 200)])
+        monkeypatch.setattr(ef, '_fetch_all_etf_json', up)
+        assert ef.fetch_etf_official_premium('0050.TW') is None
+        n = up.calls
+        up.heal()
+        _expire_cooldown(monkeypatch)
+        out = ef.fetch_etf_official_premium('0050.TW')
+        assert (out is None and up.calls == n) if cached else (out is not None and up.calls > n)
