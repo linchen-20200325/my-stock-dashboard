@@ -5,7 +5,7 @@
   * 22 鍵（`_GPT_APPROVED`）：GPT 產品 Copy 審查 c7479834491（取代字樣，逐字）＋客戶 A3 c7480644972 授權；
   * 47 鍵（`_ORIGINAL_APPROVED`）：#1418 PR 本文原稿（「未列改寫者產品語意接受原稿」，c7479834491 統括接受）。
 「HOLD 待裁」3 鍵（`_HOLD_PENDING_RULING`）：字樣雖已核，但與 VM 機器語意不符，待 GPT／客戶裁示，**不釘**；
-排除清單必須恰好是這 3 鍵（多一鍵或少一鍵皆紅），且 74＋3＝全部 77 鍵（新增／刪除鍵亦紅）。
+排除清單必須恰好是這 3 鍵（多一鍵或少一鍵皆紅），且 74＋3＝全部 78 鍵（新增／刪除鍵亦紅）。
 ⛔ 改任一鍵字樣＝改已核 Copy，須重新取得核准；本檔不放行 draft 旗標變更，也不碰 R7 §10 L76（已以本人核准 c7543625800 取代原第 5 點候選四句；舊四句僅歷史）。
 """
 from __future__ import annotations
@@ -75,7 +75,6 @@ _ORIGINAL_APPROVED: dict = {
     "counts_missing": "計數缺漏或格式不符",
     "item_invalid": "明細列格式不符",
     "acquisition": "取得完整度",
-    "correctness": "結構檢查（權利未核）",
     "freshness": "新鮮度（日頻）",
     "onebrain_completeness": "OneBrain 分析完整度",
     "acquired_count": "已取得",
@@ -83,7 +82,6 @@ _ORIGINAL_APPROVED: dict = {
     "out_of_scope_count": "範圍外",
     "stale_count": "過期",
     "segment_count": "總段數",
-    "structural_only": "僅結構檢查",
     "daily_trading_day_only": "僅日頻交易日",
 }
 
@@ -94,6 +92,14 @@ _BOARD_B_APPROVED: dict = {
     "lag": "延遲",
     "valued": "段落是否採用",
     "segment_valued_ratio_only": "僅計段落採用比例（非分析完整度）",
+}
+
+#: S3（GPT 直接回答 c7581270667 17:23Z；**正式 Copy 仍待本人 Gate**）：②標題去「（權利未核）」＝權利改由 rights_unverified 獨立揭露；
+#: ② scope 改為「僅核欄位與數值結構，尚未核對內容」；③ 無已核 policy 的原因字樣。⛔ 含 FORBIDDEN_WORDS（正確／通過）。
+_S3_GPT_DIRECT: dict = {
+    "correctness": "結構檢查",
+    "structural_only": "僅核欄位與數值結構，尚未核對內容",
+    "freshness_policy_unbound": "尚無已核准的新鮮度門檻",
 }
 
 #: 仍 HOLD（同碼分情境，需 VM 結構改動＝另原 Gate）：R6 denominator_missing（①／④）、L8 complete_count、L9 incomplete_count（②／③）。
@@ -110,24 +116,25 @@ def _all_text() -> dict:
 
 def test_counts_are_22_47_5_3():
     assert len(_BOARD_B_APPROVED) == 5
-    assert (len(_GPT_APPROVED), len(_ORIGINAL_APPROVED), len(_HOLD_PENDING_RULING)) == (22, 47, 3)
+    assert (len(_GPT_APPROVED), len(_ORIGINAL_APPROVED), len(_HOLD_PENDING_RULING), len(_S3_GPT_DIRECT)) == (22, 45, 3, 3)
     assert not (set(_GPT_APPROVED) & set(_ORIGINAL_APPROVED))
-    assert not ((set(_GPT_APPROVED) | set(_ORIGINAL_APPROVED) | set(_BOARD_B_APPROVED)) & _HOLD_PENDING_RULING)
+    assert not ((set(_GPT_APPROVED) | set(_ORIGINAL_APPROVED) | set(_BOARD_B_APPROVED) | set(_S3_GPT_DIRECT)) & _HOLD_PENDING_RULING)
+    assert not (set(_S3_GPT_DIRECT) & (set(_GPT_APPROVED) | set(_ORIGINAL_APPROVED) | set(_BOARD_B_APPROVED)))
     assert not (set(_BOARD_B_APPROVED) & (set(_GPT_APPROVED) | set(_ORIGINAL_APPROVED)))
 
 
 def test_locked_74_keys_are_verbatim_approved_copy():
     cur = _all_text()
-    expected = {**_GPT_APPROVED, **_ORIGINAL_APPROVED, **_BOARD_B_APPROVED}
+    expected = {**_GPT_APPROVED, **_ORIGINAL_APPROVED, **_BOARD_B_APPROVED, **_S3_GPT_DIRECT}
     wrong = {k: (cur.get(k), v) for k, v in expected.items() if cur.get(k) != v}
     assert wrong == {}, f"已核 Copy 被改動（鍵: (現行, 已核)）：{wrong}"
 
 
 def test_hold_list_is_exactly_the_remaining_3_keys():
     cur = _all_text()
-    assert set(cur) - set(_GPT_APPROVED) - set(_ORIGINAL_APPROVED) - set(_BOARD_B_APPROVED) == set(_HOLD_PENDING_RULING), (
+    assert set(cur) - set(_GPT_APPROVED) - set(_ORIGINAL_APPROVED) - set(_BOARD_B_APPROVED) - set(_S3_GPT_DIRECT) == set(_HOLD_PENDING_RULING), (
         "排除清單必須恰好等於『未鎖定的鍵』；新增／刪除／移動鍵須重新核准")
-    assert len(cur) == 77
+    assert len(cur) == 78
 
 
 def test_hold_keys_still_exist_and_are_not_silently_changed_in_kind():
@@ -155,11 +162,25 @@ def test_b2_context_and_axis_texts_verbatim_and_complete():
     assert {k: v.text for k, v in vm._CONTEXT_REASON_TEXT.items()} == _CONTEXT_REASON_EXPECTED
     assert {k: v.text for k, v in vm._AXIS_LABEL_TEXT.items()} == _AXIS_LABEL_EXPECTED
     assert all(v.draft is True for v in (*vm._CONTEXT_REASON_TEXT.values(), *vm._AXIS_LABEL_TEXT.values()))
-    assert vm.REASON_TEXT["denominator_missing"].text == "應有項目數尚未確定"        # ① 基字
+    assert vm.REASON_TEXT["denominator_missing"].text == "應取得項目數尚未確定，無法計算比例"        # ① 基字
     # 退路維持現舊字（未帶軸時行為同今日）；鍵集合不變（77）
     assert vm.LABEL_TEXT["complete_count"].text == "已判" and vm.LABEL_TEXT["incomplete_count"].text == "判不出"
-    assert len(_all_text()) == 77
+    assert len(_all_text()) == 78
 
 
 def test_b2_verified_lag_units_empty_no_machine_code_allowed():
     assert vm._VERIFIED_LAG_UNIT_TEXT == {}        # 無已核單位字串；「交易日／平日」未核，不得當正式字樣
+
+
+def test_s3_direct_copy_avoids_forbidden_words_and_stays_draft():
+    for t in _S3_GPT_DIRECT.values():
+        assert "正確" not in t and "通過" not in t
+    assert vm.REASON_TEXT["freshness_policy_unbound"].draft is True
+
+
+def test_h6_denominator_missing_is_distinct_from_true_zero_and_names_no_ratio():
+    """GPT 定稿（#1199 c7581270667）：H6「應取得項目數尚未確定，無法計算比例」與真零（denominator_zero／零分母情境）分立，不得相同、不得補 0。"""
+    miss = vm.REASON_TEXT["denominator_missing"].text
+    assert miss == "應取得項目數尚未確定，無法計算比例"
+    assert miss not in (vm.REASON_TEXT["denominator_zero"].text, vm._CONTEXT_REASON_TEXT[("denominator_missing", vm.CTX_ZERO_DENOMINATOR)].text)
+    assert "0" not in miss and "為0" not in miss

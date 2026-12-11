@@ -101,6 +101,8 @@ def test_relay_official_premium_wins(monkeypatch):
                                          'premium_pct': -0.13, 'source': 'NAS中繼:TWSE',
                                          'data_date': '2026-07-01'})
     _today = datetime.date.today()
+    # T12-c：官方值須帶資料日且不得早於前一營業日；注入台北今日=2026-07-02（週四）使 07-01 為新鮮
+    monkeypatch.setattr(ec, '_tpe_today', lambda: datetime.date(2026, 7, 2))
     monkeypatch.setattr(ec, 'fetch_etf_nav_history',
                         lambda *a, **k: _nav_hist([_today], [104.03]))  # 過時假值,不該被用到
     df = pd.DataFrame({'Close': [109.3]}, index=pd.to_datetime([str(_today)]))
@@ -115,7 +117,9 @@ def test_relay_official_still_capped(monkeypatch):
     """中繼站官方值若仍 > 合理上限(疑官方資料未更新)→ 仍守 §1 寧缺勿假回 stale。"""
     monkeypatch.setattr(ec, 'fetch_etf_official_premium',
                         lambda *a, **k: {'nav': 100.0, 'price': 105.0,
-                                         'premium_pct': 5.0, 'source': 'NAS中繼:TWSE'})
+                                         'premium_pct': 5.0, 'source': 'NAS中繼:TWSE',
+                                         'data_date': '2026-07-01'})
+    monkeypatch.setattr(ec, '_tpe_today', lambda: datetime.date(2026, 7, 2))  # T12-c：官方值須帶新鮮資料日
     _today = datetime.date.today()
     df = pd.DataFrame({'Close': [105.0]}, index=pd.to_datetime([str(_today)]))
     out = ec.calc_premium_discount({}, df, '0050.TW')
