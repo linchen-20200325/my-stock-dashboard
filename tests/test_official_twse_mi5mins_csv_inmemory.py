@@ -26,9 +26,14 @@ def _cal(closed=(), trading=(), unclassified=(), years=(2026,)):
     return lambda: CalendarSets(frozenset(closed), frozenset(trading), frozenset(unclassified), frozenset(years))
 
 
+_NOSCOPE = object()
+
+
 class FakeLedger:
-    def __init__(self, claim=M.CLAIMED, claim_exc=None, record_exc=None):
+    def __init__(self, claim=M.CLAIMED, claim_exc=None, record_exc=None, scope=M.LEDGER_SCOPE_SYSTEM_WIDE):
         self.claim_result, self.claim_exc, self.record_exc = claim, claim_exc, record_exc
+        if scope is not _NOSCOPE:
+            self.scope = scope
         self.claims, self.records = [], []
 
     def claim(self, day):
@@ -54,13 +59,24 @@ class FakeFetch:
         return self.status, self.body
 
 
-def _run(*, ledger=None, calendar=None, fetch=None, now=THU, enabled=True):
+@pytest.fixture
+def default_flag():
+    """標記：此測試要看模組旗標的出貨預設（False），不被 autouse 打開。"""
+
+
+@pytest.fixture(autouse=True)
+def _flag_on(request, monkeypatch):
+    if "default_flag" not in request.fixturenames:
+        monkeypatch.setattr(SW, "MI5MINS_CSV_ENABLED", True)
+
+
+def _run(*, ledger=None, calendar=None, fetch=None, now=THU):
     return M.run_mi5mins_csv_once(now=now, ledger=ledger if ledger is not None else FakeLedger(),
-                                  calendar=calendar if calendar is not None else _cal(), fetch_csv=fetch, enabled=enabled)
+                                  calendar=calendar if calendar is not None else _cal(), fetch_csv=fetch)
 
 
 # ── 開關／互斥 ──
-def test_flag_default_off_and_disabled_touches_nothing():
+def test_flag_default_off_and_disabled_touches_nothing(default_flag):
     assert SW.MI5MINS_CSV_ENABLED is False
     led, f = FakeLedger(), FakeFetch()
     r = M.run_mi5mins_csv_once(now=THU, ledger=led, calendar=_cal(), fetch_csv=f)
@@ -68,7 +84,7 @@ def test_flag_default_off_and_disabled_touches_nothing():
 
 
 @pytest.mark.parametrize("val", [False, None, 1, "true", 0])
-def test_only_literal_true_enables(val, monkeypatch):
+def test_only_literal_true_enables(val, monkeypatch, default_flag):
     monkeypatch.setattr(SW, "MI5MINS_CSV_ENABLED", val)
     led, f = FakeLedger(), FakeFetch()
     r = M.run_mi5mins_csv_once(now=THU, ledger=led, calendar=_cal(), fetch_csv=f)
@@ -100,7 +116,7 @@ def test_before_publish_hour_no_claim_no_get():
 ])
 def test_calendar_gate_blocks_before_claim(label, cal, status):
     led, f = FakeLedger(), FakeFetch()
-    r = M.run_mi5mins_csv_once(now=THU, ledger=led, calendar=cal, fetch_csv=f, enabled=True)
+    r = M.run_mi5mins_csv_once(now=THU, ledger=led, calendar=cal, fetch_csv=f)
     assert r.status == status and led.claims == [] and f.urls == [] and not r.attempted
 
 
@@ -114,7 +130,7 @@ def test_weekend_is_closed():
 def test_missing_injection_is_fail_closed(kw):
     led = None if "ledger" in kw else FakeLedger()
     f = None if "fetch" in kw else FakeFetch()
-    r = M.run_mi5mins_csv_once(now=THU, ledger=led, calendar=_cal(), fetch_csv=f, enabled=True)
+    r = M.run_mi5mins_csv_once(now=THU, ledger=led, calendar=_cal(), fetch_csv=f)
     assert r.status == M.S_LEDGER_UNAVAILABLE and not r.attempted
 
 
@@ -149,7 +165,7 @@ def test_success_one_get_rows_in_memory_ledger_gets_only_code():
     ("http301", FakeFetch(status=301), M.S_HTTP_REJECTED),
     ("empty", FakeFetch(body=b""), M.S_NO_DATA),
     ("header_only", FakeFetch(body="日期,開盤指數,最高指數,最低指數,收盤指數\n".encode()), M.S_NO_DATA),
-    ("garbage", FakeFetch(body=b"<html>"), M.S_INVALID_DATA),
+    ("garbage", FakeFetch(body=b"<html>"), M.S_HEADER_MISMATCH),
 ])
 def test_every_failure_consumes_once_and_never_retries(label, fetch, status):
     led = FakeLedger()
@@ -196,12 +212,14 @@ TODAY = date(2026, 12, 10)
 ])
 def test_parser_rejects_whole_file(label, body):
     raw = body if isinstance(body, bytes) else body.encode("utf-8")
-    assert M.parse_csv_in_memory(raw, today=TODAY) == (M.S_INVALID_DATA, ())
+    want = {"wrong_header": M.S_HEADER_MISMATCH, "non_utf8": M.S_ENCODING_INVALID, "high_lt_low": M.S_OHLC_INCONSISTENT,
+            "open_outside": M.S_OHLC_INCONSISTENT, "close_outside": M.S_OHLC_INCONSISTENT}.get(label, M.S_ROW_INVALID)
+    assert M.parse_csv_in_memory(raw, today=TODAY) == (want, ())
 
 
 def test_parser_non_bytes_and_bom():
-    assert M.parse_csv_in_memory("x", today=TODAY)[0] == M.S_INVALID_DATA
-    assert M.parse_csv_in_memory(None, today=TODAY)[0] == M.S_INVALID_DATA
+    assert M.parse_csv_in_memory("x", today=TODAY)[0] == M.S_ENCODING_INVALID
+    assert M.parse_csv_in_memory(None, today=TODAY)[0] == M.S_ENCODING_INVALID
     assert M.parse_csv_in_memory(b"\xef\xbb\xbf" + GOOD, today=TODAY)[0] == M.S_OK
 
 
@@ -232,7 +250,7 @@ def test_imports_are_a_tiny_allowlist():
         elif isinstance(n, ast.ImportFrom):
             mods.add(n.module or "")
     assert mods <= {"__future__", "csv", "io", "math", "dataclasses", "datetime", "typing",
-                    "shared", "shared.trading_days"}, mods
+                    "re", "shared", "shared.trading_days"}, mods
 
 
 def test_no_io_logging_or_network_calls_in_source():
@@ -300,3 +318,135 @@ def test_old_path_refuses_before_any_ledger_or_get_when_csv_on(monkeypatch, tmp_
 
 def test_old_status_and_exit_tables_unchanged_by_the_interlock():
     assert OLD.STATUS_SUPERSEDED_BY_CSV not in OLD.EXIT_CODE_BY_STATUS     # 未登錄＝預設 fail-closed（2）
+
+
+# ═══ 本輪退修 R1–R11（AI2／G1／O1／P1）═══
+# R1：帳本範圍宣告
+@pytest.mark.parametrize("scope", [_NOSCOPE, None, "local", "per_runner", "", "twse_11755_system_wide_cross_project ", 123, b"x",
+                                   ["twse_11755_system_wide_cross_project"]])
+def test_r1_ledger_without_exact_system_wide_scope_never_claims_or_gets(scope):
+    led, f = FakeLedger(scope=scope), FakeFetch()
+    r = _run(ledger=led, fetch=f)
+    assert r.status == M.S_LEDGER_UNAVAILABLE and led.claims == [] and f.urls == [] and not r.attempted and led.records == []
+
+
+def test_r1_scope_constant_value_is_pinned():
+    assert M.LEDGER_SCOPE_SYSTEM_WIDE == "twse_11755_system_wide_cross_project"
+
+
+# R2：禁止單機鎖／檔案認領後端
+def test_r2_banned_backends_not_imported_or_named():
+    tree = _tree()
+    imported = set()
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Import):
+            imported |= {a.name for a in n.names}
+        elif isinstance(n, ast.ImportFrom):
+            imported.add(n.module or "")
+            imported |= {a.name for a in n.names}
+    banned = {"src.data.stock.official_cache_store", "official_cache_store", "claim_taipei_day", "fcntl", "msvcrt", "sqlite3",
+              "tempfile", "filelock", "os"}
+    assert not imported & banned, imported & banned
+    used = {ast.unparse(n) for n in ast.walk(tree) if isinstance(n, (ast.Name, ast.Attribute))}
+    assert not used & {"os", "os.open", "fcntl", "msvcrt", "sqlite3", "tempfile", "filelock", "claim_taipei_day", "O_EXCL", "os.O_EXCL"}
+    assert "claim_taipei_day" in (ast.get_docstring(tree) or "")      # 明文列為「不得作本帳本後端」
+
+
+# R6：嚴格 ASCII 數字
+@pytest.mark.parametrize("raw", ["1_000.5", "1e3", "1E3", " 100.5", "100.5 ", "+100.5", "-100.5", "１００.５", "100．5", "1,23,456", "1,2345",
+                                 ",100", "100,", "1,000,", ".5", "5.", "1.2.3", "0x10", "inf", "nan", "٣٠٠", "1 000"])
+def test_r6_num_rejects_non_strict_ascii(raw):
+    assert M._num(raw) is None
+
+
+@pytest.mark.parametrize("raw,val", [("100", 100.0), ("100.50", 100.5), ("1,000", 1000.0), ("22,150.25", 22150.25), ("1,234,567.8", 1234567.8)])
+def test_r6_num_accepts_strict_forms(raw, val):
+    assert M._num(raw) == val
+
+
+# R7／R11：休市表驅動的日期列驗證
+CAL26 = CalendarSets(frozenset({date(2026, 12, 9)}), frozenset({date(2026, 12, 12)}), frozenset(), frozenset({2026}))
+
+
+def _csv(*rows):
+    return (H + "\n".join(rows) + "\n").encode("utf-8")
+
+
+def test_r7_row_on_closed_day_is_row_invalid_when_year_covered():
+    body = _csv("1151208,1,2,1,1", "1151209,1,2,1,1", "1151210,1,2,1,1")      # 12/09 在 closed
+    assert M.parse_csv_in_memory(body, today=TODAY, calendar=CAL26) == (M.S_ROW_INVALID, ())
+    assert M.parse_csv_in_memory(body, today=TODAY)[0] == M.S_OK          # 未注入表＝不判（不猜）
+
+
+def test_r7_year_not_covered_is_not_judged_as_closed():
+    cal = CalendarSets(frozenset({date(2026, 12, 9)}), frozenset(), frozenset(), frozenset({2025}))
+    assert M.parse_csv_in_memory(_csv("1151209,1,2,1,1"), today=TODAY, calendar=cal)[0] == M.S_OK
+
+
+def test_r11_weekend_row_valid_only_when_in_trading_set():
+    sat = _csv("1151212,1,2,1,1")                                        # 2026-12-12 週六（補班交易日）
+    today = date(2026, 12, 13)
+    assert M.parse_csv_in_memory(sat, today=today, calendar=CAL26)[0] == M.S_OK
+    other_sat = _csv("1151205,1,2,1,1")                                  # 12/05 週六、不在 trading
+    assert M.parse_csv_in_memory(other_sat, today=today, calendar=CAL26)[0] == M.S_ROW_INVALID
+    assert M.parse_csv_in_memory(sat, today=today)[0] == M.S_ROW_INVALID  # 未注入／未涵蓋年：週末仍拒
+    cal25 = CalendarSets(frozenset(), frozenset({date(2026, 12, 12)}), frozenset(), frozenset({2025}))
+    assert M.parse_csv_in_memory(sat, today=today, calendar=cal25)[0] == M.S_ROW_INVALID
+
+
+# R8：as_of 落後
+def test_r8_as_of_behind_is_recorded_and_rows_returned_in_memory_only():
+    stale = _csv("1151207,1,2,1,1", "1151208,1,2,1,1")                    # 最新列 12/08 < 當日 12/10
+    led, f = FakeLedger(), FakeFetch(body=stale)
+    r = _run(ledger=led, fetch=f)
+    assert r.status == M.S_AS_OF_BEHIND and r.attempted and r.as_of == date(2026, 12, 8) and len(r.rows) == 2
+    assert led.records == [("2026-12-10", "as_of_behind")] and "as_of_behind" in M.LEDGER_OUTCOMES and len(f.urls) == 1
+
+
+def test_r8_as_of_equal_today_is_ok():
+    assert _run(fetch=FakeFetch()).status == M.S_OK
+
+
+# R9：固定細分碼
+def test_r9_invalid_codes_are_fixed_and_in_ledger_set():
+    assert M.INVALID_CODES == {"encoding_invalid", "header_mismatch", "row_invalid", "ohlc_inconsistent"}
+    assert M.INVALID_CODES <= M.LEDGER_OUTCOMES
+    for code in M.INVALID_CODES:
+        assert code.isascii() and code.replace("_", "").isalpha()
+
+
+@pytest.mark.parametrize("body,code", [(b"\xff\xfe", M.S_ENCODING_INVALID), (b"a,b\n1,2\n", M.S_HEADER_MISMATCH),
+                                        (_csv("bad,1,2,1,1"), M.S_ROW_INVALID), (_csv("1151210,1,1,2,1"), M.S_OHLC_INCONSISTENT)])
+def test_r9_runner_records_the_specific_code_not_remote_text(body, code):
+    led = FakeLedger()
+    r = _run(ledger=led, fetch=FakeFetch(body=body))
+    assert r.status == code and led.records == [("2026-12-10", code)]
+
+
+# R10：沒有旗標覆寫參數；模組旗標關＝任何傳參組合都不 GET
+def test_r10_public_signature_has_no_flag_override_param():
+    import inspect
+    names = set(inspect.signature(M.run_mi5mins_csv_once).parameters)
+    assert names == {"now", "ledger", "calendar", "fetch_csv"}
+    assert not any(k in n.lower() for n in names for k in ("enable", "flag", "force", "override", "switch", "dry"))
+    fn = next(n for n in ast.walk(_tree()) if isinstance(n, ast.FunctionDef) and n.name == "run_mi5mins_csv_once")
+    assert not fn.args.kwonlyargs[4:] and not fn.args.kwarg and not fn.args.vararg
+
+
+def test_r10_flag_off_any_argument_combination_gets_zero(monkeypatch):
+    monkeypatch.setattr(SW, "MI5MINS_CSV_ENABLED", False)
+    for led in (None, FakeLedger(), FakeLedger(scope="x")):
+        for cal in (None, _cal()):
+            f = FakeFetch()
+            r = M.run_mi5mins_csv_once(now=THU, ledger=led, calendar=cal, fetch_csv=f)
+            assert r.status == M.S_DISABLED and f.urls == [] and not r.attempted
+    with pytest.raises(TypeError):
+        M.run_mi5mins_csv_once(now=THU, ledger=FakeLedger(), calendar=_cal(), fetch_csv=FakeFetch(), enabled=True)  # type: ignore[call-arg]
+
+
+# R3：文件原位同步
+def test_r3_docstring_states_scope_limits_and_no_stale_sentence():
+    doc = ast.get_docstring(_tree()) or ""
+    assert "另案請示" not in doc and "需修改其形狀鎖" not in doc
+    for must in ("自我宣告不是證明", "不得宣稱已滿足全系統額度", "非公開跨機狀態", "twse_holiday_fetcher", "O_EXCL"):
+        assert must in doc, must
