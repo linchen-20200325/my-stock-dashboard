@@ -440,3 +440,62 @@ def test_content_of_unhashable_explicit_rejection():
     r = [dict(i="x", v="v1", val=[1, 2], obs=date(2026, 6, 30), at=None)]
     with pytest.raises(ValueError, match="可雜湊"):
         dedupe_by_key(r, KEY, lambda x: x["val"])
+
+
+# ── D1 SHOULD／NIT（#1695 21e03066 變異探針）──────────────────────────────
+
+def test_as_of_equals_taipei_today_boundaries():
+    cal_ = cal()
+    # 17:00:00 整：E＝今日；as_of＝今日 → 已涵蓋、無缺口
+    a = RC.assess_release("twse_fmtqik", date(2026, 12, 11), now=now_at(2026, 12, 11, 17), calendar=cal_)
+    assert a.expected_latest_observation == date(2026, 12, 11) and a.state is S.NOT_YET_PUBLISHED
+    assert a.missing_observation_dates == ()
+    # 16:59:59：E＝昨日；as_of＝今日 → 比規則更新＝矛盾→無法判定（不判資料錯）
+    b = RC.assess_release("twse_fmtqik", date(2026, 12, 11), now=now_at(2026, 12, 11, 16, 59, 59), calendar=cal_)
+    assert b.expected_latest_observation == date(2026, 12, 10) and b.state is S.UNDETERMINED
+
+
+def test_missing_dates_when_E_is_exactly_cutoff():
+    a = RC.assess_release("twse_fmtqik", date(2026, 12, 10), now=now_at(2026, 12, 11, 17, 0, 0), calendar=cal())
+    assert a.missing_observation_dates == (date(2026, 12, 11),) and a.missed_releases == 1
+    b = RC.assess_release("twse_fmtqik", date(2026, 12, 10), now=now_at(2026, 12, 11, 16, 59, 59), calendar=cal())
+    assert b.missing_observation_dates == () and b.state is S.NOT_YET_PUBLISHED
+    d = freshness_dimensions(date(2026, 12, 10), now=now_at(2026, 12, 11, 17), calendar=cal(), source_key="twse_fmtqik")
+    assert d.release_gap == RC.ReleaseGap((date(2026, 12, 11),), now_at(2026, 12, 11, 17))
+    e = freshness_dimensions(date(2026, 12, 10), now=now_at(2026, 12, 11, 16, 59, 59), calendar=cal(),
+                             source_key="twse_fmtqik")
+    assert e.release_gap == RC.ReleaseGap((), None)
+
+
+def test_age_calendar_days_uses_taipei_day_not_utc_day():
+    # UTC 12/10 20:00 ＝ 台北 12/11 04:00：as_of=12/10 距今 1 日（誤用 UTC 日會得 0）
+    n = datetime(2026, 12, 10, 20, 0, tzinfo=timezone.utc)
+    assert freshness_dimensions(date(2026, 12, 10), now=n).age_calendar_days == 1
+    # UTC 00:00–08:00 區間逐小時：台北日恆為 UTC 日＋1 的同一天（00:00Z＝08:00 台北）… 7:59Z＝15:59 台北仍同日
+    for h in (0, 4, 7):
+        n2 = datetime(2026, 12, 11, h, 0, tzinfo=timezone.utc)
+        assert freshness_dimensions(date(2026, 12, 11), now=n2).age_calendar_days == 0
+    # UTC 16:00 起台北已是隔日：as_of=12/11 距今 1 日
+    n3 = datetime(2026, 12, 11, 16, 0, tzinfo=timezone.utc)
+    assert freshness_dimensions(date(2026, 12, 11), now=n3).age_calendar_days == 1
+
+
+def test_no_value_not_yet_with_prior_gap_is_release_due():
+    j = cls(has_value=False, as_of=None, prior_complete=False)       # now 10:00 < 17:00（尚未到）
+    assert j.release is S.RELEASE_DUE
+    assert cls(has_value=False, as_of=None, prior_complete=None).release is S.UNDETERMINED
+    assert cls(has_value=False, as_of=None, prior_complete=True).release is S.NOT_YET_PUBLISHED
+
+
+def test_primary_order_quarantine_over_fetch_failed_pinned():
+    j = cls(source_quarantined=True, upstream_state="FETCH_FAILED", evaluated=False)
+    assert j.source_states == (S.SOURCE_QUARANTINED, S.FETCH_FAILED, S.NOT_EVALUATED)
+    assert j.primary is S.SOURCE_QUARANTINED
+    k = cls(upstream_state="FETCH_FAILED", evaluated=False)
+    assert k.source_states == (S.FETCH_FAILED, S.NOT_EVALUATED) and k.primary is S.FETCH_FAILED
+
+
+def test_ttl_units_closed_set():
+    assert RC.TTL_UNITS == ("s", "min", "d")
+    for u in ("sec", "m", "h", "S", "seconds"):
+        assert freshness_dimensions(date(2026, 12, 10), now=now_at(2026, 12, 11), ttl_value=5, ttl_unit=u).ttl is None
