@@ -73,7 +73,7 @@
 
 - `src/ui2/views/data.py::render`：標題 → 第一屏四問（`first_screen_html`）→ `render_cards` → `render_sections`。
 - 內容來自 `src/services/ui2/data_page.py::data_page_canonical`，**FAKE 與 Real 兩軸共用同一份**固定內容；`real_canonical._data` **不讀 snapshot**。區塊 `data_overview` 只有三個欄位（來源健康度、資料日、Active Sheet 連線），全為 `⬜ 尚未提供`，原因句「資料健康度尚未開放；這裡不顯示任何來源狀態與資料日」。
-- 結論：畫面上**沒有任何總覽新鮮度的位置**；`SHOWN_FOLDS`（`src/ui2/views/_page.py`）只允許 3 個預設收合區（🎯 選股條件、👤 Digest、👤 Rule Registry），🗂 沒有。
+- 結論：畫面上**沒有任何總覽新鮮度的位置**；`SHOWN_FOLDS`（`src/ui2/views/_page.py`）只允許 4 個預設收合區（🎯 選股條件、👤 Digest、👤 Rule Registry，另加 DEC-209 的 🗂「各項明細」；出處 `src/ui2/views/_page.py::SHOWN_FOLDS`）。
 
 ### 1.2 候選「固定清單」：既有資料集盤點（8 項；清單內容須客戶拍板）
 
@@ -113,6 +113,8 @@
 3. `metadata.json` 的 `last_error` 非空**不等於真失敗**：`finmind_m1m2` 的 `last_error`＝「抓取結果為空」，配 `fetch_outcome`＝NO_NEW_DATA；`tw_pmi` 配 UNDETERMINED。三態判定唯一入口是 `shared/upstream_state.py::classify_upstream`，畫面文案已有常數（`UPSTREAM_TEXT_FETCH_FAILED`／`UPSTREAM_TEXT_NO_NEW_DATA`／`UPSTREAM_TEXT_UNDETERMINED`）。**NO_NEW_DATA 不重設資料日、不代表資料最新。**
 
 ### 1.4 新鮮度判定與閾值出處（SSOT）；已知不一致 N-1
+
+> 發布時效／新鮮度判定的現行共同口徑與來源參數：見 `docs/vnext/R7_DATASET_DATE_CONTRACT_DRAFT_2026-12-07.md` §5／§7（GPT c7581270667）；本節不複製正文。
 
 | 規則 | 值 | SSOT | 套用於 |
 |---|---|---|---|
@@ -313,9 +315,9 @@
 │ │ 狀態 ⬜ 尚未載入　接線 已接線  │ │
 │ │ 資料日 ⬜ 資料日未提供         │ │
 │ └──────────────────────────┘ │
-│ ▸ 來源與時間明細（L2）            │
+│ ▸ 來源與時間明細                  │
 │ ▸ 資料使用條件（授權／發布時點）    │
-│ ▸ 開發診斷（L3，預設收合，遮罩）    │
+│ ▸ 開發診斷（預設收合，遮罩）        │
 └────────────────────────────────┘
 ```
 
@@ -344,7 +346,7 @@
 │ 台股加權指數 │ ✅ 正常      │ 已接線      │ 〈YYYY-MM-DD〉│ 〈n〉 │ 〈來源描述〉        │
 │ 外資買賣超   │ （不適用）    │ ⬜ 尚未接線  │ —            │ —    │ —                 │
 │ …（共 N 列，固定順序）                                                              │
-│ ▸ 來源與時間明細（L2：抓取時間／發布時間／上游抓取／判定規則／覆蓋）                    │
+│ ▸ 來源與時間明細（抓取時間／發布時間／上游抓取／判定規則／覆蓋）                    │
 │ ▸ 資料使用條件　▸ 開發診斷                                                           │
 └────────────────────────────────────────────────────────────────────────────────┘
 ```
@@ -467,7 +469,7 @@
 |---|---|---|---|
 | 1 | 本線框正式拍板（含固定清單、標題、說明句、新字樣） | `CLAUDE.md` §-1.5.D §03-2 ① | 客戶 |
 | 2 | UI2 視覺與瀏覽器 Gate（含真機） | `UI_VISUAL_FIDELITY_GATE`、`ui2-browser-gate`、`NUI2-ACC-REAL-DEVICE`；DEC-146 硬限制：核准的是方向，不是未實測的像素 | 客戶＋真機／CI |
-| 3 | 擴充 `SHOWN_FOLDS` 渲染白名單（若有收合區） | `src/ui2/views/_page.py`；現僅 3 個收合區，🗂 無 | 客戶（render policy 例外） |
+| 3 | 擴充 `SHOWN_FOLDS` 渲染白名單（若有收合區） | `src/ui2/views/_page.py`；現為 4 個收合區（含 DEC-209 的 🗂「各項明細」） | 客戶（render policy 例外） |
 | 4 | 「接線／尚未接線」字樣與測試衝突 | BACKLOG `NUI2-P6-VOCAB-VS-CAPABILITY-TEXT`：`tests/test_ui2_p1_human_text.py` 的 `ENGINEERING_VOCAB` 禁「接線」，需範圍性 allowlist（僅 Capability 欄，不得全域放寬，須附 mutation） | 施工批，待線框核准 |
 | 5 | 資料契約缺口：`retrieved_at`（抓取時間）、`source health`、`proxy／estimated` 在 canonical 無 | BACKLOG `NUI2-DATA-HEALTH-FIELD-GAPS`（需 Decision Gate） | 客戶 |
 | 6 | 其餘六項真值列的接線 | `I1144-WIRING-GATE`（HOLD）＋`DG-SCOPE`＋`DG-LIC`＋`DG-PIT`；板塊另需 `DG-COV`；外資另需外資 L3 授權（無獨立 ID） | 客戶（逐項） |
@@ -526,7 +528,7 @@
 ## 11. FACT／INFERENCE／NOT VERIFIED 彙整
 
 **FACT（本回合確認）**
-- 🗂 頁為固定空殼、不讀 snapshot；FAKE／Real 共用；`SHOWN_FOLDS` 只有 3 項且不含 🗂。
+- 🗂 頁為固定空殼、不讀 snapshot；FAKE／Real 共用；`SHOWN_FOLDS` 現為 4 項（含 DEC-209 的 🗂「各項明細」）。
 - UI2 事實物件不攜帶 `fetched_at` 值（小寫識別字命中 0；日 K 契約內部以它判斷是否已收盤）；對外資、融資、板塊、PMI、基本面的資料讀取路徑 0（位階有讀取路徑，但獨立 session 恆未載入，沙箱）。
 - 各 parquet 有 `date`／`fetched_at`／`source`；無任何 `published_at`；`metadata.json` 頂層 `updated_at` 是 cron 時刻。
 - 2026-11-12 重算：台股、外資、融資資料日 2026-11-09、距今 3 天、未過期；M1B／M2 資料日 2026-09-01、未過期、NO_NEW_DATA；PMI 判過期（頻率未登記）；`assess_daily` 對 11-09 資料在 11-12 為 FRESH、11-13 起為 UNDETERMINED。
@@ -548,6 +550,3 @@
 - **重算皆唯讀**：`compute_cache_staleness`、`assess_daily`、缺日比對、`metadata.json` 與 parquet 欄位檢視；沙箱無外網，**未對外部真值做對帳**。
 - 本機驗證（commit 前）：三個 docs 測試、`scrub_secrets`／`scrub_prose_secrets` 零改寫、markdown-it-py 渲染表格完整、`git grep` 自證所有引用檔名／ID 存在——結果記於 Draft PR 描述。
 - 單組撰寫；**獨立 QA 待做**；遠端 CI 待跑。本文不是 QA PASS，也不是授權。
-
-
-> 📌 **2026-11-20 指向性註記（DEC-209；append-only，上文一字未動）**：本檔／本節所述「`SHOWN_FOLDS` 現僅 3 個預設收合區、🗂 無」是 2026-11-12／13 當時事實。客戶已於 2026-11-20 回覆「同意」（#1199 comment 7025346343；GPT 總管轉錄）解除 Stage-2：🗂 **僅 Real 軸**新增一個預設收合「各項明細」，`SHOWN_FOLDS` 現為 4 項（客戶特定例外，非全域解凍）。見 `docs/DECISIONS.md` DEC-209。
