@@ -239,3 +239,34 @@ def test_today_and_prev_bd_still_accepted(monkeypatch):
     for d in (D(2026, 12, 14), D(2026, 12, 11)):
         monkeypatch.setattr(ec, 'fetch_etf_nav_history', lambda *a, _d=d, **k: _hist_a([_d]))
         assert ec.calc_premium_discount({}, pd.DataFrame(), '0050.TW')['premium_pct'] == pytest.approx(-0.12)
+
+
+# ── D1 SHOULD-1′：資料日＝台北今日 T → 放行（`>`≠`>=`）；含 UTC 日≠台北日 ────────
+def _freeze_utc(monkeypatch, y, m, d, hh):
+    import shared.macro_compute as mc
+    fixed = datetime.datetime(y, m, d, hh, 0, tzinfo=datetime.timezone.utc)
+
+    class _DT(datetime.datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return fixed.astimezone(tz) if tz else fixed.replace(tzinfo=None)
+    monkeypatch.setattr(mc.datetime, 'datetime', _DT)
+
+
+def test_path0_data_date_equal_taipei_today_passes_when_utc_day_differs(monkeypatch):
+    _freeze_utc(monkeypatch, 2026, 12, 15, 18)          # UTC 12-15 18:00＝台北 12-16 02:00（T＝12-16）
+    monkeypatch.setattr(ec, 'fetch_etf_official_premium', _off(data_date='2026/12/16'))
+    out = ec.calc_premium_discount({}, pd.DataFrame(), '0050.TW')
+    assert out['premium_pct'] == pytest.approx(0.1) and out['data_date'] == '2026/12/16'
+    monkeypatch.setattr(ec, 'fetch_etf_official_premium', _off(data_date='2026/12/17'))   # T+1 → 不採用
+    monkeypatch.setattr(ec, 'fetch_etf_nav_history', lambda *a, **k: pd.DataFrame())
+    assert ec.calc_premium_discount({}, pd.DataFrame(), '0050.TW').get('premium_pct') is None
+
+
+def test_path_a_date_equal_taipei_today_passes_when_utc_day_differs(monkeypatch):
+    _freeze_utc(monkeypatch, 2026, 12, 15, 18)
+    monkeypatch.setattr(ec, 'fetch_etf_nav_history', lambda *a, **k: _hist_a([D(2026, 12, 16)]))
+    out = ec.calc_premium_discount({}, pd.DataFrame(), '0050.TW')
+    assert out['premium_pct'] == pytest.approx(-0.12) and out['data_date'] == D(2026, 12, 16)
+    monkeypatch.setattr(ec, 'fetch_etf_nav_history', lambda *a, **k: _hist_a([D(2026, 12, 17)]))
+    assert ec.calc_premium_discount({}, pd.DataFrame(), '0050.TW').get('premium_pct') is None
