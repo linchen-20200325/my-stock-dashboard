@@ -983,6 +983,11 @@ def test_default_path_is_byte_identical_to_the_pre_change_baseline(monkeypatch):
             _nl, _nr = "利差（美債 10Y−2Y）", "資料來源、日期與使用授權尚未確認，暫不提供"
             assert txt.count(_nr) == 1 and txt.count(_nl) == 2, (txt.count(_nr), txt.count(_nl))
             txt = txt.replace(_nr, "「利差」尚無正式定義（10Y-2Y／10Y-3M／M1B-M2 擇一，待定義）").replace(_nl, "利差")
+            # Q40／GPT：PMI 卡 reason 改用既有「此項目尚未開放」（0 新字串）；僅 pmi 卡一處，以「PMI／景氣」標籤之後第一個出現定位並還原舊字
+            _i = txt.find("PMI／景氣")
+            _j = txt.find("此項目尚未開放", _i)
+            assert _i >= 0 and _j > _i
+            txt = txt[:_j] + "台灣 PMI 與景氣燈號意義不同，用哪一個尚待定義" + txt[_j + len("此項目尚未開放"):]
         return txt
     assert {p: _sha(_repr_for_base(p)) for p in PAGE_IDS} == _BASE_VM_SHA
 
