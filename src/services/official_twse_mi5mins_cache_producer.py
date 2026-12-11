@@ -39,7 +39,7 @@ from __future__ import annotations
 
 import hashlib
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from shared.official_twse_cache_constants import TAIPEI_TZ
 from src.data.stock.official_cache_store import (
@@ -190,7 +190,7 @@ def notice_attests_11755(notice_text: object) -> bool:
 
 
 def run_mi5mins_cache_update(*, now: datetime | None = None, cache_dir: object = None, fetch: object = None,
-                             dry_run: bool = False, notice_text: object = None) -> Mi5minsResult:
+                             dry_run: bool = False, notice_text: object = None, catch_up: bool = False, business_day: object = None) -> Mi5minsResult:
     """取得官方 11755 並存成本地快取與日快照。見模組 docstring。
 
     Args:
@@ -199,9 +199,11 @@ def run_mi5mins_cache_update(*, now: datetime | None = None, cache_dir: object =
         fetch:       測試注入：`fetch(endpoint_id) -> OpenApiFetch`；None＝真 L1 `fetch_endpoint`。
         dry_run:     True＝只判定、不 GET、不寫帳、不寫檔。
         notice_text: 測試注入的 NOTICE 全文；None＝讀 `<cache_dir>/NOTICE.md`（讀不到＝fail closed）。
+        business_day: 補抓模式專用的「已核營業日」判定 callable(date)->bool（呼叫端注入）；只有回 True 才補抓，None／拋例外／非 True＝不 GET。
+        catch_up:    True＝補抓模式（預設 False＝行為與修前逐位相同）；Q36：非營業日（已證）才補「最近一個應發布營業日」，見 `_catch_up_plan`。
     """
     moment = _current_utc() if now is None else now
-    return _update(moment, cache_dir=cache_dir, fetch=fetch, dry_run=dry_run, notice_text=notice_text)
+    return _update(moment, cache_dir=cache_dir, fetch=fetch, dry_run=dry_run, notice_text=notice_text, catch_up=catch_up, business_day=business_day)
 
 
 def _stamp(moment_utc: datetime) -> str:
@@ -271,16 +273,89 @@ def _ledger_gate(cache_dir: object, day_iso: str) -> Mi5minsResult | None:
     return None
 
 
-def _update(moment: datetime, *, cache_dir: object, fetch: object, dry_run: bool, notice_text: object) -> Mi5minsResult:
+REASON_CALENDAR_UNVERIFIED = "calendar_unverified"
+REASON_BUSINESS_DAY_PENDING = "business_day_pending"
+REASON_ALREADY_OBTAINED = "already_obtained"
+REASON_CACHE_UNVERIFIED = "cache_unverified"
+REASON_STALE_DATA_DAY = "stale_data_day"
+_CATCH_UP_LOOKBACK_DAYS = 10
+
+
+def _proven(business_day: object, day: date) -> bool | None:
+    """呼叫端注入的「已核營業日」判定：回 True／False；未注入、拋例外、回傳非 bool → None（未核實，fail closed）。"""
+    if not callable(business_day):
+        return None
+    try:
+        ok = business_day(day)
+    except Exception:  # noqa: BLE001 — 任何判定失敗一律視為未核實
+        return None
+    return ok if isinstance(ok, bool) else None
+
+
+def _catch_up_plan(business_day: object, taipei: datetime, cache_dir: object, dry_run: bool) -> tuple[str | None, str | None]:
+    """補抓模式（Q36）：非營業日（週末／休市）才可能補抓「最近一個應發布營業日」。→ (不取的原因碼 | None, 目標資料日 ISO | None)。
+    1) dry-run／未注入判定＝`calendar_unverified`（dry-run 不呼叫判定＝零網路）；
+    2) 今日須**已證非營業日**；今日是營業日（含 17:00 前早晨）＝`business_day_pending`：不 GET、不補昨日、不記帳，保留當日額度給 17:00 後的正常發布；
+       今日無法證明＝`calendar_unverified`；
+    3) 往前（至多 `_CATCH_UP_LOOKBACK_DAYS` 天）找第一個已證營業日當目標；途中任何一天無法證明＝`calendar_unverified`；
+    4) 「已取得」＝本端點快取中繼檔的資料日 `as_of` ≥ 目標日（與「嘗試帳本」分開；失敗從不寫快取，故失敗不會冒充已取得）→ `already_obtained`；
+       快取壞掉／資料日無法解析＝`cache_unverified`（不猜、不取）。"""
+    if bool(dry_run):                                    # dry-run 零網路：不呼叫營業日判定
+        return REASON_CALENDAR_UNVERIFIED, None
+    today = taipei.date()
+    ok_today = _proven(business_day, today)
+    if ok_today is None:
+        return REASON_CALENDAR_UNVERIFIED, None
+    if ok_today:
+        return REASON_BUSINESS_DAY_PENDING, None
+    target = None
+    for i in range(1, _CATCH_UP_LOOKBACK_DAYS + 1):
+        d = today - timedelta(days=i)
+        ok = _proven(business_day, d)
+        if ok is None:
+            return REASON_CALENDAR_UNVERIFIED, None
+        if ok:
+            target = d
+            break
+    if target is None:
+        return REASON_CALENDAR_UNVERIFIED, None
+    meta = read_cache(CACHE_FILENAME_MI5MINS, cache_dir=cache_dir)
+    if meta.state == READ_CORRUPT:
+        return REASON_CACHE_UNVERIFIED, None
+    if meta.state == READ_OK:
+        raw = meta.data.get("as_of") if isinstance(meta.data, dict) else None
+        try:
+            have = date.fromisoformat(raw) if isinstance(raw, str) else None
+        except ValueError:
+            have = None
+        if have is None:
+            return REASON_CACHE_UNVERIFIED, None
+        if have >= target:
+            return REASON_ALREADY_OBTAINED, None
+    return None, target.isoformat()
+
+
+def _stale_reason(catch_target: str | None, as_of_iso: str) -> str | None:
+    """補抓取回的資料日仍早於目標日（舊值）＝揭露 `stale_data_day`；該次 GET 照算一次，不冒充已取得、不靜默再發。"""
+    return REASON_STALE_DATA_DAY if catch_target is not None and as_of_iso < catch_target else None
+
+
+def _update(moment: datetime, *, cache_dir: object, fetch: object, dry_run: bool, notice_text: object, catch_up: bool = False, business_day: object = None) -> Mi5minsResult:
     if not isinstance(moment, datetime) or moment.tzinfo is None or moment.utcoffset() is None:
         raise ValueError("now must be a timezone-aware datetime")
     moment_utc = moment.astimezone(timezone.utc)
     taipei = moment_utc.astimezone(TAIPEI_TZ)
     day_iso = taipei.date().isoformat()
+    catch_target: str | None = None
 
     # 1) 尚未發布（週末／未過 17:00）：不 GET、不記帳
+    #    例外（僅 catch_up=True，預設關＝與修前逐位相同）：同 FMTQIK 端點 producer 第 1 步；以本端點的帳本判定。
     if taipei.weekday() >= FIRST_WEEKEND_WEEKDAY or taipei.hour < PUBLISH_AFTER_TAIPEI_HOUR:
-        return Mi5minsResult(status=STATUS_NOT_YET_PUBLISHED, taipei_day=day_iso)
+        if not catch_up:
+            return Mi5minsResult(status=STATUS_NOT_YET_PUBLISHED, taipei_day=day_iso)
+        why, catch_target = _catch_up_plan(business_day, taipei, cache_dir, dry_run)
+        if why is not None:
+            return Mi5minsResult(status=STATUS_NOT_YET_PUBLISHED, taipei_day=day_iso, reason=why)
 
     # 2) 顯名條目 fail closed：沒有完整的 11755 條目＝不取數、不記帳、不認領、不寫任何檔
     notice = read_notice_text(cache_dir=cache_dir) if notice_text is None else notice_text
@@ -367,4 +442,5 @@ def _update(moment: datetime, *, cache_dir: object, fetch: object, dry_run: bool
     recorded = _record(OUTCOME_OK)
     status = STATUS_UPDATED if recorded else STATUS_LEDGER_RECORD_FAILED
     return Mi5minsResult(status=status, taipei_day=day_iso, attempted=True, outcome=OUTCOME_OK, wrote_cache=True, ledger_recorded=recorded,
-                         as_of=meta["as_of"], n_rows=result.n_rows_received, snapshot=snapshot)
+                         as_of=meta["as_of"], n_rows=result.n_rows_received, snapshot=snapshot,
+                         reason=_stale_reason(catch_target, meta["as_of"]))

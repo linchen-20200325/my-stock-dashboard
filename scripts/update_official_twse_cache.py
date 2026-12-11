@@ -60,6 +60,9 @@ def day_is_stopped(result: object) -> bool:
 def main(argv: list[str] | None = None, *, runner: object = None, mi5mins_runner: object = None, snapshot: object = None) -> int:
     ap = argparse.ArgumentParser(description="更新官方 FMTQIK／11755 本地快取（每個端點每台北日最多一次 GET；專案自設保守限頻，非官方規定）")
     ap.add_argument("--dry-run", action="store_true", help="只判定：不 GET、不寫帳本、不寫快取、不寫日快照")
+    ap.add_argument("--catch-up", action="store_true",
+                    help="補抓模式（預設關；Q36）：僅在已證的非營業日（週末／休市）補「最近一個應發布營業日」；營業日（含 17:00 前早晨）不取、不補昨日；"
+                         "營業曆無法證明、快取無法驗證＝不取；每端點每執行台北日最多一次 GET 的帳本閘門不變（尚未接線營業曆時一律 calendar_unverified）")
     args = ap.parse_args(argv)
     # 預設（production）：兩支 producer＋日快照都用真的；測試注入 `runner` 而不注入 `mi5mins_runner`＝只跑第一個端點（沿用舊測試的形狀）。
     production = runner is None and mi5mins_runner is None
@@ -67,7 +70,8 @@ def main(argv: list[str] | None = None, *, runner: object = None, mi5mins_runner
     run_second = run_mi5mins_cache_update if production else mi5mins_runner
     take_snapshot = snapshot_fmtqik_day if (production and snapshot is None) else snapshot
 
-    first = run_first(dry_run=args.dry_run)
+    _kw = {"catch_up": True} if args.catch_up else {}   # 未指定時呼叫形狀與修前逐位相同（測試注入的假 runner 不需認得新參數）
+    first = run_first(dry_run=args.dry_run, **_kw)
     print(_line(first))
     code = first.exit_code
     if take_snapshot is not None and not args.dry_run and getattr(first, "wrote_cache", False) and first.as_of:
@@ -80,7 +84,7 @@ def main(argv: list[str] | None = None, *, runner: object = None, mi5mins_runner
     if day_is_stopped(first):
         print(f"official_twse_mi5mins status={SKIPPED_STATUS}")
         return code
-    second = run_second(dry_run=args.dry_run)
+    second = run_second(dry_run=args.dry_run, **_kw)
     print(_line(second, "official_twse_mi5mins", (("snapshot", getattr(second, "snapshot", None)),)))
     return max(code, second.exit_code)
 
