@@ -27,7 +27,7 @@ OBLIGATIONS = (
     ("DEC-119 條件①～⑤", tuple(c for c in "①②③④⑤")),
     ("例外只限市場頁", ("⛔ 不得泛化他頁", "只限 📊 市場頁")),
     ("工具邊界", ("工具不得被 `app.py`、`src/**`、`shared/**`、`tests/**` import",)),
-    ("A8 New UI2／Legacy 句", ("New UI2：下沉清單內容不在外露層（≥ 32 字非客戶原句為 0），且仍存在於 backend Evidence／🗂 資料的完整健康", "Legacy（凍結）：下沉清單（契約 §5）全在 L3")),
+    ("A8 New UI2／Legacy 句", ("New UI2：下沉清單內容不在外露層（> 32 字非客戶原句為 0），且仍存在於 backend Evidence／🗂 資料的完整健康", "Legacy（凍結）：下沉清單（契約 §5）全在 L3")),
     ("V11 New UI2／Legacy 句", ("New UI2：資料健康度各層在手機可點開，四個投資頁不另設 L3 內容", "Legacy（凍結）：所有 L3 內容在手機可點開")),
     ("全綠不等於完成", ("全綠 ≠ UI Stage complete",)),
     ("市場頁手機首屏現行規則指標", ("FINAL_UI_CONTRACT_FREEZE_2026-11-02.md` §0.1.6／§16.1-M",)),

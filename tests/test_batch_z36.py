@@ -143,6 +143,9 @@ def z36_pairs_for(file_path) -> tuple[tuple[str, str], ...]:
 
 
 def z36_revert(rel: str, code: str) -> str:
+    # 📌 A-6（有意識的接鏈，⛔ 不是漏改）：取數層例外輸出 scrub 的最新一批先換回；⛔ 不動 `Z36_REVERT_PAIRS` 與基底 sha。
+    from tests.test_a6_revert_chain import a6_revert_for
+    code = a6_revert_for(rel, code)
     # 📌 批 Z62（freshness F2，schema-additive，有意識的變更，⛔ 不是漏改）：_MS 的 `get_market_assessment`
     #   新增 `index_as_of` 一鍵 ⇒ 先換回 Z62 之前的寫法（Z36_BASE_SHA 不改；
     #   ⛔ 不動 `Z36_REVERT_PAIRS` 本身）。
@@ -238,7 +241,7 @@ def _ma(inst, mp, *, backup=None, ms=MS):
     ss: dict = {}
     mp.setattr(MAA, 'st', types.SimpleNamespace(session_state=ss))
     mp.setattr(ms, 'fetch_market_data', _spy)
-    mp.setattr('src.services.get_market_assessment', ms.get_market_assessment)
+    mp.setattr('src.services.market_strategy.get_market_assessment', ms.get_market_assessment)
     import pandas as pd
     MAA.compute_and_apply_market_assessment(inst=inst, tw_raw=Z35._tw_raw(), margin=2000.0,
                                             # ⚠️ DEC-074/075 行為變更（2026-10-23）：缺 `is_proxy` 欄自本批起 fail-safe 視同代理

@@ -59,9 +59,14 @@ def test_ret_origin_has_no_write_point_this_round_and_is_never_written():
     _go(at, P4_TARGET)
     at.radio(key="ui2_target_mode").set_value(MODE_LOOKUP).run(timeout=60)
     assert "ui2_ret_origin" not in _state(at)
+    # U2 草稿：寫入點只在殼 `src/ui2/shell/app.py`（G9 要求自有 `ui2_` 常數），且受旗標 `RETURN_BACK_DRAFT`（預設關）保護；其他檔不得出現
     for path in ("src/ui2", "app_ui2.py"):
         for f in (ROOT / path).rglob("*.py") if (ROOT / path).is_dir() else [ROOT / path]:
+            if f.relative_to(ROOT).as_posix() == "src/ui2/shell/app.py":
+                continue
             assert "ui2_ret_origin" not in f.read_text(encoding="utf-8"), f
+    import src.ui2.shell.app as SHELL
+    assert SHELL.KEY_RET_ORIGIN == RK.KEEP_RET_ORIGIN and SHELL.RETURN_BACK_DRAFT is False
 
 
 # ════════════════════════════════════════════════════════════════════

@@ -96,6 +96,7 @@ from datetime import timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 _TW_TZ = _dt.timezone(_dt.timedelta(hours=8))
 
@@ -158,7 +159,7 @@ def _calc_total_return_1y_prefix(df, divs, *, require_full_period: bool = False)
         div_sum = float(divs[_didx >= cutoff].sum()) if not divs.empty else 0.0
         return round((p_end - p_start + div_sum) / p_start * 100, 2)
     except Exception as _e:  # noqa: BLE001 — 刻意保留舊版行為(吞例外回 0.0)
-        print(f'[prefix_total_return] swallow: {type(_e).__name__}: {_e}', file=sys.stderr)
+        print(f'[prefix_total_return] swallow: {type(_e).__name__}: {scrub_secrets(str(_e))}', file=sys.stderr)
         return 0.0
 
 
@@ -277,12 +278,12 @@ def _fetch_bundle(ticker: str) -> dict:
         try:
             _b['zh_name'] = fetch_etf_zh_name(ticker)
         except Exception as _e_nm:  # noqa: BLE001 — 名稱抓不到不影響數字
-            print(f'[diag] {ticker} 中文名抓取失敗:{type(_e_nm).__name__}: {_e_nm}',
+            print(f'[diag] {ticker} 中文名抓取失敗:{type(_e_nm).__name__}: {scrub_secrets(str(_e_nm))}',
                   file=sys.stderr)
         try:
             _b['quality'] = compute_etf_quality(ticker)
         except Exception as _e_q:  # noqa: BLE001 — 品質缺 → 綜合分少一維(rescale),不炸
-            print(f'[diag] {ticker} 品質評等失敗:{type(_e_q).__name__}: {_e_q}',
+            print(f'[diag] {ticker} 品質評等失敗:{type(_e_q).__name__}: {scrub_secrets(str(_e_q))}',
                   file=sys.stderr)
         try:
             _bench = auto_detect_benchmark(ticker)
@@ -291,7 +292,7 @@ def _fetch_bundle(ticker: str) -> dict:
                 if _bdf is not None and not _bdf.empty:
                     _b['te'] = calc_tracking_error(_df, _bdf)
         except Exception as _e_te:  # noqa: BLE001 — TE 缺 → 少一個紅旗來源,不炸
-            print(f'[diag] {ticker} 追蹤誤差計算失敗:{type(_e_te).__name__}: {_e_te}',
+            print(f'[diag] {ticker} 追蹤誤差計算失敗:{type(_e_te).__name__}: {scrub_secrets(str(_e_te))}',
                   file=sys.stderr)
     except Exception as _e:  # noqa: BLE001
         _b['fetch_err'] = f'{type(_e).__name__}: {str(_e)[:120]}'
@@ -629,7 +630,7 @@ def main(argv=None) -> int:
         try:
             _hold = _read_holdings_from_sheets()
         except Exception as _e:
-            print(f'\n❌ 讀不到持股：{type(_e).__name__}: {_e}', file=sys.stderr)
+            print(f'\n❌ 讀不到持股：{type(_e).__name__}: {scrub_secrets(str(_e))}', file=sys.stderr)
             print('   → 改用命令列指定代號即可跳過 Google 憑證，例如：\n'
                   '     python scripts/diagnose_etf_total_return_fix.py 0050 0056 00878',
                   file=sys.stderr)
@@ -661,7 +662,7 @@ def main(argv=None) -> int:
         print(f'   → 夏普無風險利率：{_rf_txt}'
               '（修前 / 修後同一個值，不影響差值）')
     except Exception as _e_rf:  # noqa: BLE001 — 注入失敗維持 fallback，不影響 before/after 差值
-        print(f'   → 夏普無風險利率注入失敗（維持 fallback）：{type(_e_rf).__name__}: {_e_rf}')
+        print(f'   → 夏普無風險利率注入失敗（維持 fallback）：{type(_e_rf).__name__}: {scrub_secrets(str(_e_rf))}')
 
     # ── 逐檔取數 + 兩遍判定 ──
     from src.compute.etf.etf_helpers import auto_role

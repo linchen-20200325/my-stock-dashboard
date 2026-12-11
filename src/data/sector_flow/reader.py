@@ -34,6 +34,7 @@ from pathlib import Path
 # 台北「今天」的 SSOT(§4.5 repo 慣例 UTC+8;macro_compute.tw_now 持有該常數,不另開第 N 份複本)
 from shared.macro_compute import tw_now
 from shared.sector_flow_thresholds import SECTOR_FLOW_STALE_MAX_CALENDAR_DAYS
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 # repo root:reader.py 位於 src/data/sector_flow/ → parents[3] 為 repo root
 _REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -55,7 +56,7 @@ def _load_json(path: Path):
     try:
         return json.loads(path.read_text(encoding="utf-8"))
     except Exception as _e:  # noqa: BLE001 — 壞檔不該炸 UI,降級當無資料
-        print(f"[sector_flow_reader] 讀取失敗 {path.name}: {type(_e).__name__}: {_e}")
+        print(f"[sector_flow_reader] 讀取失敗 {path.name}: {type(_e).__name__}: {scrub_secrets(str(_e))}")
         return None
 
 
@@ -229,7 +230,7 @@ def read_sector_daily_net_latest() -> dict:
         import pandas as pd
         df = pd.read_parquet(DAILY_NET_PATH)
     except Exception as _e:  # noqa: BLE001 — 壞檔不炸,以 status 明示(不假裝缺檔)
-        print(f"[sector_flow_reader] 讀取失敗 {DAILY_NET_PATH.name}: {type(_e).__name__}: {_e}")
+        print(f"[sector_flow_reader] 讀取失敗 {DAILY_NET_PATH.name}: {type(_e).__name__}: {scrub_secrets(str(_e))}")
         return {"status": "corrupt", "reason": f"{type(_e).__name__}: {_e}"}
     if len(df) == 0:
         return {"status": "empty", "reason": f"{DAILY_NET_PATH.name} 0 列"}

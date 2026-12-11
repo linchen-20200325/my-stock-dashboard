@@ -36,7 +36,7 @@ class TestTier0CbcGap:
     def test_gap_threaded_through_from_tw_macro(self, monkeypatch):
         import src.data.macro.macro_snapshot as ms
         monkeypatch.setattr(
-            'src.data.macro.fetch_cbc_m1b_m2',
+            'src.data.macro.tw_macro.fetch_cbc_m1b_m2',
             lambda **_k: {'m1b_yoy': 1.2, 'm2_yoy': 13.83, 'gap': -12.63,
                      'tier_used': 1, 'is_proxy_tier': False},
         )
@@ -49,7 +49,7 @@ class TestTier0CbcGap:
         """數學驗算:gap 必須等於 m1b_yoy - m2_yoy(容差)。"""
         import src.data.macro.macro_snapshot as ms
         monkeypatch.setattr(
-            'src.data.macro.fetch_cbc_m1b_m2',
+            'src.data.macro.tw_macro.fetch_cbc_m1b_m2',
             lambda **_k: {'m1b_yoy': 5.0, 'm2_yoy': 8.5, 'gap': -3.5,
                      'tier_used': 1, 'is_proxy_tier': False},
         )
@@ -63,7 +63,7 @@ class TestTier1FredGap:
         import src.data.macro.macro_snapshot as ms
 
         monkeypatch.setattr(
-            'src.data.macro.fetch_cbc_m1b_m2',
+            'src.data.macro.tw_macro.fetch_cbc_m1b_m2',
             lambda **_k: (_ for _ in ()).throw(RuntimeError('CBC 全敗')),
         )
 
@@ -114,7 +114,7 @@ class TestTier2ImfGap:
         import src.data.macro.macro_snapshot as ms
 
         monkeypatch.setattr(
-            'src.data.macro.fetch_cbc_m1b_m2',
+            'src.data.macro.tw_macro.fetch_cbc_m1b_m2',
             lambda **_k: (_ for _ in ()).throw(RuntimeError('CBC 全敗')),
         )
 

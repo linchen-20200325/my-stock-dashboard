@@ -3,9 +3,9 @@
   "tool": "tests/ui2_viewport/measure_viewport.py",
   "feed": "real",
   "evidence_kind": "product: Real-data Preview",
-  "git_sha": "137a3f0813d14537cfdf2c9532a449f5bb231897",
-  "source_hash": "5c48d4f490a0a5d02325d3f96ad63d272e6f31c73b151126069809de3807c68c",
-  "generated_at": "2026-12-10T18:00:41+00:00",
+  "git_sha": "37546279aa697bc2820eb5ead598cc4281c58399",
+  "source_hash": "e10471624458303293873a602d2c3c68f94b21fe8130090243a147cf3572cb82",
+  "generated_at": "2026-12-11T01:48:03+00:00",
   "playwright_version": "1.65.3",
   "chromium_version": "158.0.8127.88",
   "external_requests": {
@@ -1838,7 +1838,7 @@
     "height_final": 2456.0,
     "height_samples": [
      1687.0,
-     2211.0,
+     2212.0,
      2411.0,
      2452.0,
      2456.0,
@@ -3433,7 +3433,7 @@
     "height_samples": [
      1431.0,
      1882.0,
-     2053.0,
+     2054.0,
      2089.0,
      2092.0,
      2092.0,

@@ -277,13 +277,12 @@ def test_no_consumer_imports_module_or_manifest():
     hits = []
     for p in REPO.rglob("*.py"):
         rel = p.relative_to(REPO).as_posix()
-        if rel.startswith((".git/", "node_modules/")) or rel in ("shared/c17_quarantine.py", "tests/test_c17_quarantine.py"):
+        if rel.startswith((".git/", "node_modules/")) or rel in ("shared/c17_quarantine.py", "tests/test_c17_quarantine.py", "scripts/update_forward_test_freeze.py", "tests/test_c17_freeze_wiring.py", "tests/test_c17_wiring_revert_chain.py"):
             continue
         if pat.search(p.read_text(encoding="utf-8", errors="ignore")):
             hits.append(rel)
     assert hits == [], hits
-    for f in ("scripts/update_forward_test_freeze.py",):
-        assert "c17" not in (REPO / f).read_text(encoding="utf-8").lower()
+    # 接入批（AUD-C17 C3 wiring）：唯一 consumer＝cron 腳本，且預設關（見 tests/test_c17_freeze_wiring.py）
     wf = REPO / ".github" / "workflows"
     if wf.is_dir():
         assert not [p.name for p in wf.glob("*") if "c17_quarantine" in p.read_text(encoding="utf-8", errors="ignore")]

@@ -239,24 +239,25 @@ A＝現金流量比率 `OCF / 流動負債 × 100`；B＝現金流量允當比�
 | 項 | 現況（等號） | 目標 |
 |---|---|---|
 | A | `> FH_CASHFLOW_RATIO_MIN_PCT`（嚴格大於） | 維持（未裁示變更） |
-| B | `>= FH_CASHFLOW_ADEQUACY_MIN_PCT`（大於等於；`financial_health_engine.py:620`［5 年］、`:643`［1Q 估算］） | **嚴格大於**（本人 2026-12-10 裁示，#1199 c7588905546；射程僅 B）；實作 PR 待合，合併前現況仍為 `>=` |
+| B | `> FH_CASHFLOW_ADEQUACY_MIN_PCT`（**嚴格大於**；本人 2026-12-10 裁示，#1199 c7588905546；射程僅 B；`financial_health_engine.py:682`［5 年，比 `ratio_raw`］、`:706`［1Q 估算，比未捨入原值］）；**判定用未捨入原值**：顯示值已四捨五入至 0.1，99.995／100.004 不因顯示改判；5 年路徑 `b_item_5y.ratio_raw` 缺／非有限數時退回顯示值 `ratio` | 同現況（已實作；B 恰等於 100 → Fail） |
 | C | `> FH_CASH_REINVEST_MIN_PCT`（嚴格大於） | 維持（未裁示變更） |
 
-其餘等號（現金 25%／DSO 15／流動速動比等）**未裁、不動**（見 §13.2）。`FH_CF_PERIOD_BASIS_PROVEN` 現行預設 **True**＝維持正式行為，Q17 待裁前不切換。
+其餘等號（現金 25%／DSO 15／流動速動比等）**未裁、不動**（見 §13.2）。Q30 候選已由 #1677（main 70a36a92）以旗標 `FH_B_UNKNOWN_NOT_EVALUATED`（`financial_health_engine.py:479`，**預設 False＝本節「現況」欄行為不變**）落碼，僅旗標開時生效；候選本文與原因碼見 §13.2；B 分母存貨項口徑之 Q31 候選（現況＝`abs(五年存貨變動淨和)`）亦見 §13.2。`FH_CF_PERIOD_BASIS_PROVEN` 現行預設 **True**＝維持正式行為，Q17 待裁前不切換。
 
 B 項分支（依序判定）：
 
-| 條件（依序） | b_val | b_display | b_st（現況） | 目標 |
+| 條件（依序） | b_val | b_display | b_st（現況） | 目標／Q30 候選 |
 |---|---|---|---|---|
 | `b_item_5y.status == "ok"` 且 `ratio is not None` | 5y 實際值 | `"127.3%（5年實際）"` | Pass/Fail | 同現況（等號依上表 B 列） |
-| `"insufficient_data"` | None | `"N/A（上市未滿5年）"` | **Fail**（顯示 N/A 但 b_st＝Fail，`:621-624`）→ 整條 100-100-10 可能被拉成 Fail | **未裁**（顯示與判定不一致＝已識別落差；是否改 N/A 屬金融行為變更） |
-| `"error"` | None | `"N/A（5年歷史資料未取得）"` | N/A | 同現況 |
+| `"insufficient_data"` | None | `"N/A（上市未滿5年）"` | **Fail**（顯示 N/A 但 b_st＝Fail，`:683-684`）→ 整條 100-100-10 可能被拉成 Fail | **Q30 候選**（旗標開，`_b_unknown_override` `:589`；唯一本文見 §13.2）：N/A＋原因碼（依 fetcher 結構化 `reason`：`denominator_zero`→`invalid_denominator`、`numerator_missing`→`required_field_missing`，其餘／舊快取無 `reason`→`insufficient_history`）；顯示與判定不一致＝已識別落差，改 N/A 屬金融行為變更，須本人 Gate |
+| `"error"` | None | `"N/A（5年歷史資料未取得）"` | N/A | 現況同；Q30 候選（旗標開）加原因碼 `history_api_failure`，且不退 1Q |
 | 旗標 `FH_CF_PERIOD_BASIS_PROVEN=False` 且有 OCF | None | `NA_CF_BASIS_UNPROVEN`（`"N/A (現金流期間口徑未證)"`） | N/A | Q17 待本人裁示 |
-| `_cf_gap`（見下） | None | `NA_NO_CASHFLOW`（`"N/A (現金流量表缺漏)"`） | N/A | **未裁**（真 0 與查無是否分流） |
-| 資本支出查無，或「存貨 > 0 且存貨前期查無」 | None | `NA_FIELD_ABSENT`（`"N/A (欄位缺漏)"`） | N/A | 同現況 |
-| **其餘**：缺 `b_item_5y` key、`b_item_5y == {}`、`status=="ok"` 但 `ratio is None`、**未知 status**（例 `"pending"`）、有 ratio 但無 status | **1Q 估算** | `"XX.X%(1Q估)"` | Pass/Fail | **未裁**：不合格／未知的 5 年結果會落入單季估算（見下實測） |
+| `_cf_gap`（見下） | None | `NA_NO_CASHFLOW`（`"N/A (現金流量表缺漏)"`） | N/A | **Q30 候選**（唯一本文見 §13.2）：原因碼 `required_field_missing`；**OCF 例外**：OCF 讀值 0 視同缺漏（P0-B，`:641`），不分流真 0；資本支出等走 `_read` 三態者照分流 |
+| 資本支出查無，或「存貨 > 0 且存貨前期查無」 | None | `NA_FIELD_ABSENT`（`"N/A (欄位缺漏)"`） | N/A | 現況同；Q30 候選原因碼 `required_field_missing`（旗標 `FH_CF_PERIOD_BASIS_PROVEN=False` 列為 `basis_unproven`；分母 ≤0 為 `invalid_denominator`） |
+| **其餘（甲）**：缺 `b_item_5y` key、`b_item_5y == {}`（未預填＝原契約／legacy／單測路徑） | **1Q 估算** | `"XX.X%(1Q估)"` | Pass/Fail | 同現況（#1677 對空 dict 仍走原 1Q）。**事實**（D1 #1677 QA c7596502228、c7596522408）：`fetch_5_years_cash_flow` 5 個 return＋2 個 `_CachedFailure` 皆帶 `status`、所有例外轉 `status=error`，不會回空 dict／缺 status；唯一「嘗試後 key 缺」路徑＝舊 UI 吞例外兩處（`section_financial_health.py:82-85`、`tab_stock.py:1046-1050`，DEC-019 凍結，列為翻旗標前置 MUST-1）；其餘呼叫端（`fin_trend_score`／`fin_health_diff`／`page_inspect`／`dividend_station_service`）從未嘗試 5 年＝原契約 1Q 合法；`stock_grp_service.py:69-71` 純透傳 |
+| **其餘（乙）**：`status=="ok"` 但 `ratio is None`、**未知 status**（例 `"pending"`）、有 ratio 但無 status | **1Q 估算** | `"XX.X%(1Q估)"` | Pass/Fail | **Q30 候選**（旗標開）：已嘗試 5 年路徑但失敗→N/A，不得落 1Q；原因碼 `ok_no_valid_ratio`（ok 但 ratio 無效）／`status_unrecognized`（狀態無法辨識）；`ok` 且舊快取無 `ratio_raw`、顯示值 100.0 → `precision_insufficient`（見 §13.2） |
 
-`_cf_gap` 現況（`:589`）：`_cf_gap = ocf_state != FIELD_VALUE`——`_read()`（`:431-453`）已把「欄位在且值真為 0」（`FIELD_ZERO`）與「查無／None／NaN」（`FIELD_ABSENT`）分開，但 `:589` **把兩者併為缺漏**：OCF 真 0 與 OCF 查無走同一缺漏分支（**不是**「已證真 0 才缺」，也不是「僅查無才缺」）；同檔其他欄位（資本支出、固定資產、存貨前期）則是分開處理，兩處語意混用。分母 `capex + inv_inc + div ≤ 0` → display `"N/A"`、status N/A。
+`_cf_gap` 現況（`:641`）：`_cf_gap = ocf_state != FIELD_VALUE`——`_read()`（`:432-454`）已把「欄位在且值真為 0」（`FIELD_ZERO`）與「查無／None／NaN」（`FIELD_ABSENT`）分開，但 `:641` **把兩者併為缺漏**——這是 2026-09-09 P0-B 既有規則（OCF 讀值 0 視同缺漏；#1677 未引入），OCF 真 0 與 OCF 查無走同一缺漏分支（**不是**「已證真 0 才缺」，也不是「僅查無才缺」）；同檔其他欄位（資本支出、固定資產、存貨前期）則是分開處理，兩處語意混用。分母 `capex + inv_inc + div ≤ 0` → display `"N/A"`、status N/A。
 
 實測（合成資料，A／C 恆 Pass；`tests/test_fh_spec_branch_facts.py` 釘住）：
 
@@ -442,9 +443,9 @@ AI 總結 prompt 補餵 `tab_stock` 已實算的章節（全程 try/except 防�
 - `judge_news_sentiment_cached(_gemini_call, sid, name, headlines)`：以 `st.cache_data(ttl=6h)` 包裝，key=`(sid, name, 標題 tuple)`，`_gemini_call` 以底線前綴排除於 hash 外；無 streamlit 環境（單元測試）自動退回未快取版。
 - `parse_news_sentiment(raw)`：去 ```json 圍欄 + 抓首個 `{...}`（本檔自帶正則）；非法 label 正規化為「中性」、confidence clamp 0-100。
 - `evaluate_exit_signals(tech, chip_signal, news, news_conf_threshold=50) -> {'score','icon','label','color','dims':[(名稱,命中,說明)],'hit_names','headline'}`；`news=None` 代表「未掃描」（最高僅能達 2 分）。
-  - **缺值現況（只記現況）**：`compute_tech_bearish` 在資料 < 20 根、無 `close` 欄或例外時回 `bearish=False`、`reasons=[]`（僅例外分支寫 stderr；資料 < 20 根與無 `close` 欄為靜默回傳）；`tech=None`、`chip_signal=''`、AI 失效（`judge_news_sentiment` 回「中性、ok=False」）都不產生「未評估」標示，三維皆未命中時 headline 為「🟢 訊號清淡（三維未轉空）」。現行 consumer：舊 UI（個股／個股組合 tab，DEC-246 已停用）與 `src/compute/notify/watchlist_triggers.py`（推播；觸發＝`TRIGGER_MA_CROSS`（均線跌破穿越）、`TRIGGER_TECH_BEARISH`（技術面轉空）、`TRIGGER_EXIT_SIGNALS`（score ≥ `EXIT_SIGNAL_ACTIONABLE_SCORE`＝2），缺資料不觸發；`scan_ticker` 預設 `min_bars=21`，K 線 < 21 根或缺 `close` 欄於呼叫 `compute_tech_bearish` 前即 skipped（`watchlist_triggers.py:230-236`），故預設路徑資料不足不會進入 `evaluated_dims`；其 `evaluated_dims` 以 `tech is not None` 計，`compute_tech_bearish` 恆回 dict，僅在函式內例外或呼叫端調低 `min_bars` 時，技術維度才會在資料不足下仍被計為已評估）。缺值改標「資料不足」屬金融行為變更，未裁示。
+  - **缺值現況（只記現況）**：`compute_tech_bearish` 在資料 < 20 根、無 `close` 欄或例外時回 `bearish=False`、`reasons=[]`（僅例外分支寫 stderr；資料 < 20 根與無 `close` 欄為靜默回傳）；`tech=None`、`chip_signal=''`、AI 失效（`judge_news_sentiment` 回「中性、ok=False」）都不產生「未評估」標示，三維皆未命中時 headline 為「🟢 訊號清淡（三維未轉空）」。現行 consumer：舊 UI（個股／個股組合 tab，DEC-246 已停用）與 `src/compute/notify/watchlist_triggers.py`（推播；觸發＝`TRIGGER_MA_CROSS`（均線跌破穿越）、`TRIGGER_TECH_BEARISH`（技術面轉空）、`TRIGGER_EXIT_SIGNALS`（score ≥ `EXIT_SIGNAL_ACTIONABLE_SCORE`＝2），缺資料不觸發；`scan_ticker` 預設 `min_bars=21`，K 線 < 21 根或缺 `close` 欄於呼叫 `compute_tech_bearish` 前即 skipped（`watchlist_triggers.py:236-245`），故預設路徑資料不足不會進入 `evaluated_dims`；其 `evaluated_dims` 以 `tech is not None and not tech_failed` 計：`compute_tech_bearish` 恆回 dict，但函式內例外時回 `failed=True`（本批加法式）→ 該維度**不計入** `evaluated_dims`（無已評維度則 `exit_score=None`）；呼叫端調低 `min_bars` 造成的資料不足（`evaluable` 子規則為 False）仍計為已評估、僅經 `tech_unevaluated`／`fully_evaluated` 揭露，訊息層尚無對應文案〔Copy Gate〕）。缺值改標「資料不足」屬金融行為變更，未裁示。
 
-    **現況｜目標（§10.3 缺值）**：｜現況｜`compute_tech_bearish` 對資料不足回 `bearish=False`，與「真無轉空」同值；`tech` 恆回 dict 故 `tech is not None` 恆成立；0 命中時 headline 顯示「🟢 訊號清淡」。已識別現況缺陷（GPT 2026-12-10 14:11Z 判定）：**真無轉空 ≠ 無可評證據；未評不得標安全**；獨立有效風險保留。｜目標｜未裁（缺值改標屬金融行為變更）；**不因舊 UI（DEC-246）停用而結案**——義務保留，掛 BACKLOG `SPEC-CODE-VALUE-DRIFT-AUDIT`。｜Live 呼叫端實測（B1，origin/main d4655da5，合成 K 線、零網路）｜`watchlist_triggers.evaluate_ticker`：n=21/30/59 根 → `evaluated_dims=1`、無觸發、`exit_score=0`；n=70/239/245 → `tech_bearish`、dims=1；令 `exit_signals._ma` 丟例外 → 仍 `evaluated=True`、dims=1、無觸發（stderr 僅一行 log）。碼證：①`evaluated_dims` 計「該維度函式有回傳 dict」而非「資料足夠評估」；`compute_tech_bearish`（`exit_signals.py` L114–164）資料不足時 `_ma` 回 None 使對應規則靜默略過、週 MACD 不足 35 週回 False、`len<20` 回預設 out——21–59 根時 MA60／MA240／週 MACD 三規則全未評，結果與「評完無空訊」同形；②函式內部 try/except 吞例外回 partial out（`bearish=False`），外層 except 不觸發＝內部失敗呈現為「已評、無觸發」；③`scripts/push_watchlist_signals.py:172` 從未傳 `chip_signal`／`news`，故「三維出場」實為單維（技術），dims 最多 1；`format_watchlist_alert` 僅在已觸發且 `exit_score` 非 None 且 dims<3 時印「只評估了 n/3 維」，未觸發標的與 `format_quiet_health_check`（「目前無觸發」＋n_evaluated）不揭露維度／子規則缺口；④K 線抓不到／缺 close／<21 根 → `skipped_reason`＋「未評估（不代表沒事）」清單、全部 skipped → 診斷訊息（不推「今日無觸發」）＝合規路徑。｜改法候選（B1 建議，屬金融語意，未裁）｜`compute_tech_bearish` 回各子規則可評估旗標、`evaluated_dims`／訊息改以可評估子規則數揭露、內部例外改回明確缺值、health check 標註部分規則未評；須本人 Gate。
+    **現況｜目標（§10.3 缺值）**：｜現況｜`compute_tech_bearish` 對資料不足回 `bearish=False`，與「真無轉空」同值；`tech` 恆回 dict 故 `tech is not None` 恆成立；0 命中時 headline 顯示「🟢 訊號清淡」。已識別現況缺陷（GPT 2026-12-10 14:11Z 判定）：**真無轉空 ≠ 無可評證據；未評不得標安全**；獨立有效風險保留。｜目標｜未裁（缺值改標屬金融行為變更）；**不因舊 UI（DEC-246）停用而結案**——義務保留，掛 BACKLOG `SPEC-CODE-VALUE-DRIFT-AUDIT`。｜Live 呼叫端實測（B1，origin/main d4655da5，合成 K 線、零網路）｜`watchlist_triggers.evaluate_ticker`：n=21/30/59 根 → `evaluated_dims=1`、無觸發、`exit_score=0`；n=70/239/245 → `tech_bearish`、dims=1；令 `exit_signals._ma` 丟例外 → 本批前仍 `evaluated=True`、dims=1、無觸發；**本批後 `failed=True`、dims=0、`exit_score=None`**（stderr 仍一行 log）。碼證：①`evaluated_dims` 計「該維度函式有回傳 dict」而非「資料足夠評估」；`compute_tech_bearish`（`exit_signals.py` L114–171）資料不足時 `_ma` 回 None 使對應規則靜默略過、週 MACD 不足 35 週回 False、`len<20` 回預設 out——21–59 根時 MA60／MA240／週 MACD 三規則全未評，結果與「評完無空訊」同形；②函式內部 try/except 吞例外回 partial out（`bearish=False`），外層 except 不觸發＝內部失敗呈現為「已評、無觸發」；③`scripts/push_watchlist_signals.py:172` 從未傳 `chip_signal`／`news`，故「三維出場」實為單維（技術），dims 最多 1；`format_watchlist_alert` 僅在已觸發且 `exit_score` 非 None 且 dims<3 時印「只評估了 n/3 維」，未觸發標的與 `format_quiet_health_check`（「目前無觸發」＋n_evaluated）不揭露維度／子規則缺口；④K 線抓不到／缺 close／<21 根 → `skipped_reason`＋「未評估（不代表沒事）」清單、全部 skipped → 診斷訊息（不推「今日無觸發」）＝合規路徑。｜本批已實作的加法式揭露（不改觸發規則、不改訊息文案）｜`compute_tech_bearish` 另回 `evaluable{ma5,ma20,ma60,ma240,weekly_macd}`（子規則資料量是否足夠；False＝未評估）與 `failed`（內部例外被吞）；`TickerVerdict` 新增 `tech_unevaluated`／`tech_failed`／`fully_evaluated`（False 時「無觸發」不得標安全）；內部失敗不再計入 `evaluated_dims`（無已評維度時 `exit_score=None`，不當 0 分）；src 內 `exit_score` 讀取點僅 `watchlist_message.py` 的 `is not None` 防呆。獨立有效風險（均線跌破）在技術面失敗時保留。｜仍未裁（Copy Gate／本人 Gate）｜訊息層對「部分子規則未評」「未觸發標的」的揭露文案；`push_watchlist_signals.py` 不傳 `chip_signal`／`news`（三維實為單維）的處置。
 - `compute_macd(series, *, fast=12, slow=26, signal=9, adjust=False)`：MACD 三線 SSOT kernel，回 `(dif, dea, hist)`；`weekly_macd_hist(close) -> list ｜ None`：日K→週K→標準週 MACD 柱，樣本 <35 週回 None；`build_news_prompt(name, headlines)`。
 
 ### §10.4 兩 tab 接線
@@ -605,11 +606,21 @@ AI 總結 prompt 補餵 `tab_stock` 已實算的章節（全程 try/except 防�
 |---|---|---|
 | 現金佔總資產 25% | `_no_ai_survival`／`_derive_basic_from_fin_data`：`>= 25` Pass／🟢；`_no_ai_solvency` 條件 A：`> 25` | 前者算安全、後者算未達 |
 | DSO 15 天 | `_no_ai_survival`：`< 15` Pass；`_no_ai_solvency` 條件 B：`0 < 天數 <= 15` | 前者 Acceptable、後者算「天天收現」 |
-| 現金流 100／100／10 | A、C：`>`；B 現況：`>=`（見 §6.6）；**B 本人已裁嚴格大於（2026-12-10，#1199 c7588905546），實作 PR 待合**；A、C 及其餘未裁、不動 | 現況：A、C Fail、B Pass；B 實作合併後：三者恰等於皆 Fail |
+| 現金流 100／100／10 | A、C、B 皆 `>`（B 於 2026-12-10 本人裁示改嚴格大於，#1199 c7588905546，見 §6.6；判定用未捨入原值）；其餘等號未裁、不動 | 恰等於 100／100／10 時 A、B、C 皆 Fail |
 | 流動／速動比 300／150 | `_no_ai_solvency`：`>`（常數名為 `MIN`） | Fail_Initial |
 | 負債比 60／70 | `_no_ai_financial_structure`：`< 60` Pass、`<= 70` Warning；`_derive_basic_from_fin_data`：`<= 40` 🟢、`<= 60` 🟡 | 60 在前者為 Warning、後者為 🟡 |
 | 毛利 40／安全邊際 60／淨利率 10／以長支長 100／盈餘品質 100 | `>=` | Pass／Good／Strong |
 | 杜邦槓桿警報 ROE 15／負債 65 | `roe > 15 and debt > 65` | 不觸發 |
+
+**Q30 候選（唯一本文；§6.6 僅引用）**（來源：GPT c7581270667，Q30 於 17:18Z 裁、17:23Z 版；qb c7572586166；落碼＝#1677，main 70a36a92，`financial_health_engine.py`）：旗標 `FH_B_UNKNOWN_NOT_EVALUATED`（`:479`）**預設 False＝正式行為逐位不變**，翻旗標與正式評級／文案／推播屬本人 Gate。旗標開時：①已嘗試 5 年路徑（`b_item_5y` 非空）但證據不足一律「未評估 N/A」（不 Pass、不 Fail）並輸出原因碼 `B_Unknown_Cause`——`insufficient_history`／`history_api_failure`／`ok_no_valid_ratio`／`required_field_missing`／`basis_unproven`／`invalid_denominator`／`precision_insufficient`／`status_unrecognized`（共 8 類）；②5 年嘗試失敗**不得**靜默退回 1Q，1Q 估算僅限未預填 `b_item_5y`（原契約）；③整條 100-100-10：B 未知→不得 Pass，A／C 已證 Fail 仍 Fail，其餘 N/A；④`precision_insufficient`＝舊快取無 `ratio_raw` 且顯示值四捨五入為 100.0（原值 ∈ [99.95, 100.05)），無法判嚴格 >100，故 N/A（此時不再「退回顯示值」，與 §6.6 B 列旗標關行為並存）；⑤總評 `no_ai_overall_verdict`（`:1555`）等級／分數取 min(旗標開, 旗標關)，被 cap 時只輸出布林 `b_unknown_cap`（候選常數 `B_UNKNOWN_CAP_NOTE`「B 未評估，總評不因缺證上調」不寫入輸出文字，正式 Copy 屬本人 Gate）；例：BASE＋A／C Pass＋歷史不足＝B+／70（非 A+／89）；B 未知時不用高分 headline／現金流肯定句。**真 0 與缺漏範圍**：資本支出、固定資產、存貨前期等走 `_read` 三態者，真 0 照算、查無→未評估；**OCF 例外**——OCF 讀值 0 視同缺漏（2026-09-09 P0-B，`:641`），不分流；現金股利／長期投資查無維持＝0（引擎既有保留項）；**5 年 fetcher 目前不成立**（`_sum` 空集回 0.0、`denom_5y` 以 0.0 進分母，見 BACKLOG `FH-B5Y-FETCHER-MISSING-AS-ZERO`），故「真 0≠查無」僅 1Q 路徑成立。**候選字樣（皆為候選；逐字引自 #1677 PR 本文／main 70a36a92 常數，翻旗標前須本人 Copy Gate）**：`B_UNKNOWN_HEADLINE`（6 句，`financial_health_engine.py:1548`；A／A+ 同為「已評估項目表現良好」）——F「🔴 高危企業！多項生死指標亮紅燈」；C「🟡 有明顯改善空間，需謹慎評估」；B+「🟡 大致穩健，單點需留意」；B「🔵 財務穩定，中規中矩」；A「🟢 已評估項目表現良好」；A+「🟢 已評估項目表現良好」；`B_UNKNOWN_INSIGHT`（8 句，`:487`）——`insufficient_history`「未評估（B項：上市未滿5年／年份不足；不以單季估算頂替）」；`history_api_failure`「未評估（B項：5年歷史資料未取得；不以單季估算頂替）」；`ok_no_valid_ratio`「未評估（B項：5年資料狀態正常但比率無效；不以單季估算頂替）」；`required_field_missing`「未評估（B項：必要欄位缺漏）」；`basis_unproven`「未評估（B項：現金流期間口徑尚未證實）」；`invalid_denominator`「未評估（B項：分母無效）」；`precision_insufficient`「未評估（B項：舊快取精度不足，無法判定是否嚴格大於100%）」；`status_unrecognized`「未評估（B項：5年資料狀態無法辨識；不以單季估算頂替）」；`B_UNKNOWN_CAP_NOTE`「B 未評估，總評不因缺證上調」（`:1552`，不寫入輸出文字）。現況（上表「等號歸屬」與 §6.6 現況欄）不變，待本人 Gate 後才改寫現況欄。
+
+**Q31 候選（B 分母「存貨」項口徑；唯一本文；§6.6 僅引用）**（來源：GPT c7581270667 21:45Z；候選、**不改程式**；正式切換屬本人 Gate）：
+
+| 欄 | 內容 |
+|---|---|
+| 現況 | 5 年路徑存貨項＝`abs(五年現金流量表存貨變動淨和)`（`tw_stock_data_fetcher.py:695` `inv_inc_5y = abs(_sum(_INV))`，基準 main 06cf7cbe；與 1Q 估算 `max(inv − inv_p, 0)` 口徑不同） |
+| 候選 | Σ_{y=1..5} max(期末存貨_y − 同年期初存貨_y, 0)；優先使用資產負債表 6 個年末存貨（5 個年度差）；現金流量表 alias 口徑未證不得做 max；**來源混用**（資產負債表餘額與現金流量表混用）→拒（`inventory_source_mixed`→`basis_unproven`）；**結構性無存貨**（6 年末資產負債表皆取得且皆無存貨列）＝0，與**缺一表**（`inventory_year_missing`→N/A）分界；缺年或符號未證→N/A；五年皆無增加（含持平）→0（真 0，與缺值分列）；CapEx／股利依欄位方向核證、不盲 `abs`（現況 fetcher :693／:696）、alias 重複去重、僅 Dec 年度累計列，詳見 FH-B5Y 對拍規格（P1 oracle v2） |
+| Gate | 正式切換＝本人 Gate；未過 Gate 前不得改 fetcher 現況 |
 
 ### §13.3 3 處漂移收斂決策
 
@@ -771,10 +782,10 @@ L3 `services.section_inputs.load_section_inputs(st.session_state)`
 
 ### §16.3 訊號可信度分母 **恆 16**
 
-- **分母來源**：`len(shared.macro_buckets.BUCKET_DANGER_SPECS)`（量測日 2026-09-07 為 **16**）。
+- **分母來源**：`len(shared.macro_buckets.BUCKET_DANGER_SPECS)`（量測日 2026-12-10 為 **16**，與 2026-09-07 同）。
 - **`wired=False` 與 `discriminative=False` 刻意不排除出分母** ——
   把未接線的燈藏起來，等於製造一個永遠 100% 的假可信度。
-  現況（量測日 2026-12-06，`shared/macro_buckets.py::BUCKET_DANGER_SPECS`）：`wired=False` 0 盞（`foreign_net` 外資現貨淨買賣已為 `wired=True`）、
+  現況（量測日 2026-12-10，`shared/macro_buckets.py::BUCKET_DANGER_SPECS`）：`wired=False` 0 盞（`foreign_net` 外資現貨淨買賣已為 `wired=True`）、
   `margin`（融資餘額）`discriminative=False` 1 盞。
 - **參考走勢**（`usdtwd` / `taiex`）住 `REFERENCE_TREND_SPECS`，**不進分母**。
 - **畫面字串格式**（線框原文）：
@@ -800,7 +811,7 @@ D 短線 / E 籌碼 / F 全球風險 / G 跨桶裁決）」。**同一份線框�
   三盞部分涵蓋** —— 硬套七段會留下三段空殼、假裝有結構，
   正是 §1「**嚴禁用空值冒充**」所禁的那種造假。
 - ⭐ **第二個佐證，且獨立於 user**：L0 `ia_nav.SECTION_LABELS['today.detail']`
-  **實測就是**「指標明細（五桶逐段）」（`shared/ia_nav.py`，量測日 2026-09-07）——
+  **實測就是**「指標明細（五桶逐段）」（`shared/ia_nav.py`，量測日 2026-12-10 重核同值）——
   **SSOT 本身就站在五桶那一邊**，線框那句「七段」才是與 SSOT 對不上的一方。
 
 **落地**：
@@ -961,9 +972,9 @@ D 短線 / E 籌碼 / F 全球風險 / G 跨桶裁決）」。**同一份線框�
 | 葉2 多檔比較 | `_render_batch_form()` ＋ `build_batch_card()` | 同上 L3；**下鑽零額外 L3 呼叫**（讀已算完的那一份） |
 
 **取數唯一規則是「一律走 L3」**（判型例外走 L2 純函式）。
-⚠️ **判型的 L2 late import 是刻意的、不是懶惰**：實測（量測日 2026-09-07）
+⚠️ **判型的 L2 late import 是刻意的、不是懶惰**：實測（量測日 2026-12-10；2026-09-07 舊量為 33 個）
 `import src.compute.etf.asset_lag` 會連帶拉進 **pandas / requests / yfinance / streamlit
-＋ 33 個 `src.*` 模組**（含 `src.data.core.data_loader`）——
+＋ 30 個 `src.*` 模組**（計法：新行程 import 前後 `sys.modules` 差集、不含根 `src`、含套件節點與 `asset_lag` 本身）（含 `src.data.core.data_loader`）——
 放在 module level 會讓「打開這一頁」的故障半徑等於整條資料層。
 
 ### §18.2 四態對映 —— **四種「沒有結果」絕不可混**
@@ -1086,12 +1097,12 @@ D 短線 / E 籌碼 / F 全球風險 / G 跨桶裁決）」。**同一份線框�
 
 | 葉 | 葉名常數 | 內容 |
 |---|---|---|
-| 葉1 | `LEAF_WARROOM_TITLE`＝「戰情室（1️⃣~6️⃣ ＋ 80/20 配置偏離）」 | ①~⑦ |
+| 葉1 | `LEAF_WARROOM_TITLE`＝「戰情室（1️⃣~6️⃣ ＋ 80/20 配置偏離）」（常量字面，`page_hold.py:454`） | ①~⑦（區號；標題「1~6＋80/20」與區號 ①~⑦ 為兩套計法，逐區對映未核＝NV，待 A1） |
 | 葉2 | `LEAF_SETUP_TITLE`＝「組合設定（＝組合管理＋Sheet 綁定）」 | 表單（唯一的 `st.form`）＋ 綁定兩張卡 ＋ 持股列預覽 ＋ 未接線兩項 |
 
 | 區 | 內容 | 出處 |
 |---|---|---|
-| ① 結論三張卡 | 該做什麼／訊號可信度／需要處理 | L3 `dividend_station_service.build_station_digest` ＋ `compute_portfolio_totals`；可信度分母走 L4 `station_cards.aggregate_judged` / `tally_states`（**與既有戰情室同一把尺**） |
+| ① 結論三張卡 | 該做什麼／訊號可信度／需要處理 | L3 `dividend_station_service.build_station_digest` ＋ `compute_portfolio_totals`；可信度分母走 L4 `station_cards.aggregate_judged` / `tally_states`（**與既有戰情室同一把尺**；分母＝適用判定的燈格數（逐格計；排除結構不適用與依規格不出等級者），**不是** §16.3 的恆 16——同名「訊號可信度」兩處分母不同、不可互引；逐式核實＝NV，待 A1） |
 | ② 同一個名詞，兩套刻度 | **常駐揭露、非摺疊** | L0 `shared/station_specs.py`（純常數，零 I/O） |
 | ③ 戰情表（燈牆 ＋ VIX） | 235 加碼燈 / 3-3-3 / 健檢四盞 | L3 `get_station_rows` / `fetch_vix`；燈牆渲染走 L4 `station_cards.render_light_wall` / `render_legend` |
 | ④ 換股建議 | 換出（體質轉弱）→ 換入（來自觀察清單）＋ 已套用總經位階 | L3 `get_switch_in_candidates` ＋ `build_switch_advice` ＋ `get_station_macro` |
@@ -1134,8 +1145,8 @@ D 短線 / E 籌碼 / F 全球風險 / G 跨桶裁決）」。**同一份線框�
    故傳**字面 `True`** —— 那是**陳述**「這個揭露永遠開著」，不是恆真式。
    （恆真式的問題不在於它恆真，而在於它**假裝自己在判斷**。）
 
-⚠️ **本頁會判 `UI_DEGRADED` 的有三處（② 兩套刻度；⑥ 壓力測試與 VaR；⑥ 配息現金流），都不是硬湊的；以下先說 ②**：它直接讀 L0
-`station_specs` 的 `discriminative` 旗標。實測（量測日 2026-09-07）`KEY_STOCK_TREND`
+⚠️ **本頁會判 `UI_DEGRADED` 的有三處（② 兩套刻度；⑥ 壓力測試與 VaR；⑥ 配息現金流），都不是硬湊的；以下先說 ②（⑥ 兩處的判定依據本節尚未逐項說明＝NV，待 A1 實讀補）**：它直接讀 L0
+`station_specs` 的 `discriminative` 旗標。實測（量測日 2026-12-10 重核，2026-09-07 同）`KEY_STOCK_TREND`
 （財報趨勢）標了 `discriminative=False`，而那盞燈正是本頁個股「健檢」欄的輸入之一 ——
 **所以本頁這一側的刻度確實有一個已失準的輸入**。旗標若被改回 `True`，這張卡會**自己**變回 live。
 

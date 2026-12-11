@@ -119,6 +119,7 @@ from src.data.stock.market_close_fetcher import (  # noqa: E402
     get_tpex_close_status,
     industry_map_from_raw,
 )
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 CACHE_DIR = Path("data_cache/sector_flow")
 PARQUET_PATH = CACHE_DIR / "daily_net.parquet"
@@ -151,7 +152,7 @@ def _load_existing() -> pd.DataFrame | None:
     try:
         return pd.read_parquet(PARQUET_PATH)
     except Exception as e:
-        print(f"[sector_flow] 讀既有 parquet 失敗:{type(e).__name__}: {e}")
+        print(f"[sector_flow] 讀既有 parquet 失敗:{type(e).__name__}: {scrub_secrets(str(e))}")
         return None
 
 
@@ -188,7 +189,7 @@ def _load_prev_unresolved() -> list[str]:
     try:
         _v = json.loads(META_PATH.read_text(encoding="utf-8")).get("unresolved_days")
     except Exception as e:  # noqa: BLE001 — 壞檔不得讓 cron 整個炸;印出來
-        print(f"[sector_flow] ⚠️ 讀上一份 metadata 失敗({type(e).__name__}: {e})"
+        print(f"[sector_flow] ⚠️ 讀上一份 metadata 失敗({type(e).__name__}: {scrub_secrets(str(e))})"
               "→ 本次無法重抓上次的 unresolved_days")
         return []
     if not isinstance(_v, list):
@@ -293,7 +294,7 @@ def _load_prev_backfill_attempt() -> str | None:
     try:
         _v = (json.loads(META_PATH.read_text(encoding="utf-8")).get("tpex_backfill") or {})
     except Exception as e:  # noqa: BLE001 — 壞檔不得讓 cron 整個炸;印出來
-        print(f"[sector_flow] ⚠️ 讀上一份 metadata(tpex_backfill)失敗({type(e).__name__}: {e})")
+        print(f"[sector_flow] ⚠️ 讀上一份 metadata(tpex_backfill)失敗({type(e).__name__}: {scrub_secrets(str(e))})")
         return None
     return _v.get("attempted_on") if isinstance(_v, dict) else None
 
@@ -560,7 +561,7 @@ def _prev_ticker_sector_count() -> int | None:
     try:
         _v = json.loads(TICKER_SECTOR_PATH.read_text(encoding="utf-8"))
     except Exception as e:  # noqa: BLE001 — 壞檔不得讓 cron 整個炸;印出來
-        print(f"[sector_flow] ⚠️ 讀上一份 ticker_sector.json 失敗({type(e).__name__}: {e})")
+        print(f"[sector_flow] ⚠️ 讀上一份 ticker_sector.json 失敗({type(e).__name__}: {scrub_secrets(str(e))})")
         return None
     return len(_v) if isinstance(_v, dict) else None
 
@@ -616,7 +617,7 @@ def _load_prev_industry_raw() -> dict | None:
     try:
         _v = json.loads(p.read_text(encoding="utf-8"))
     except Exception as e:  # noqa: BLE001 — 壞檔不得讓 cron 整個炸;印出來
-        print(f"[sector_flow] ⚠️ 讀上一份 {INDUSTRY_RAW_NAME} 失敗({type(e).__name__}: {e})")
+        print(f"[sector_flow] ⚠️ 讀上一份 {INDUSTRY_RAW_NAME} 失敗({type(e).__name__}: {scrub_secrets(str(e))})")
         return None
     return _v if isinstance(_v, dict) else None
 

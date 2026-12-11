@@ -65,6 +65,9 @@ INTRADAY_REVERT_PAIRS = {'src/data/macro/macro_snapshot.py': [('\n'
 
 def intraday_revert_for(file_path, code: str) -> str:
     """換回本批之前的寫法（非本批的檔或已換回則原樣；只套一次）。"""
+    # 📌 A-6（有意識的接鏈，⛔ 不是漏改）：取數層例外輸出 scrub 的最新一批先換回；⛔ 不動本表還原組與基底 sha。
+    from tests.test_a6_revert_chain import a6_revert_for
+    code = a6_revert_for(file_path, code)
     # 📌 DH-MACRO-FETCH-BREAKER（有意識的接鏈）：本批最新，先換回；⛔ 不動本表與基底 sha。
     from tests.test_macro_breaker_revert_chain import macro_breaker_revert_for
     code = macro_breaker_revert_for(file_path, code)

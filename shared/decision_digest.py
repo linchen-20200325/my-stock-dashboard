@@ -1041,7 +1041,7 @@ def _check_root(d: DecisionDigest, path: str) -> list:
                 fact_by_id[f.fact_id] = (p, f, obs)
         pv = f.provenance
         if gen_ok and type(pv) is Provenance:
-            if _is_aware(pv.fetched_at) and pv.fetched_at > d.generated_at:
+            if _is_aware(pv.fetched_at) and pv.fetched_at.astimezone(timezone.utc) > d.generated_at.astimezone(timezone.utc):   # instant 比較用 UTC（同一 ZoneInfo 的 aware datetime 會以牆鐘值比、忽略 fold；S11）
                 out.append(_v(f"{p}.provenance.fetched_at", "fetched_after_generated",
                               f"fetched_at({_r(pv.fetched_at)}) 晚於 generated_at({_r(d.generated_at)})"))
             if _is_plain_date(pv.as_of) and pv.as_of > gen_tw_date:

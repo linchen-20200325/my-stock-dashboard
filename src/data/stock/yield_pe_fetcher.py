@@ -38,6 +38,7 @@ import pandas as pd
 from shared.fail_cooldown import NO_HIT as _FC_NO_HIT
 from shared.fail_cooldown import FailCooldown as _FailCooldown
 from shared.ttls import TTL_1DAY
+from shared.secret_scrub import scrub_secrets  # noqa: E402  (A-6：例外輸出一律先洗金鑰／URL query)
 
 # ── EX-CACHE-1 標準寫法(CLAUDE.md §8.2.A.1)—— 無 streamlit 環境(headless
 #    cron / pytest / MCP server)照樣 import 得動,decorator 退化為 no-op。
@@ -91,7 +92,7 @@ def _only_cache_success(cooldown: _FailCooldown, cached_fn) -> pd.DataFrame:
     try:
         _df = cached_fn()
     except Exception as _e:  # noqa: BLE001 — 失敗 → 空表（呼叫端用 .empty 判斷），已 log
-        print(f'[yield_pe_fetcher] {_e}')
+        print(f'[yield_pe_fetcher] {scrub_secrets(str(_e))}')
         return cooldown.fail(_KEY, _gen, pd.DataFrame())
     cooldown.success(_KEY)
     return _df
@@ -283,7 +284,7 @@ def fetch_pe_name_maps(*, failed_markets: list[str] | None = None) -> tuple[dict
         try:
             _df = _fetch()
         except Exception as _e:  # noqa: BLE001 — 任一市場抓不到 → 只少半邊涵蓋,不炸
-            print(f'[yield_pe_fetcher] {_mkt} PE 抓取失敗:{type(_e).__name__}: {_e}')
+            print(f'[yield_pe_fetcher] {_mkt} PE 抓取失敗:{type(_e).__name__}: {scrub_secrets(str(_e))}')
             continue
         if _df is None or _df.empty or '代碼' not in _df.columns:
             continue
@@ -355,7 +356,7 @@ def get_pb_ratio(sid: str, price: float | None = None) -> dict:
                     "source": "TWSE:BWIBBU_d 官方 PBratio(T1)"}
     except Exception as _e:  # noqa: BLE001 — T1 失敗 → 落 ② fetch_bps,不炸
         print(f'[yield_pe_fetcher.get_pb_ratio] {sid} TWSE PBratio 失敗:'
-              f'{type(_e).__name__}: {_e}')
+              f'{type(_e).__name__}: {scrub_secrets(str(_e))}')
     # ② FinMind BS / yfinance bookValue → P/B = price / BPS
     try:
         from src.data.core import fetch_bps
@@ -366,5 +367,5 @@ def get_pb_ratio(sid: str, price: float | None = None) -> dict:
                     "source": "FinMind BS 季度 / yfinance bookValue(T2)"}
     except Exception as _e:  # noqa: BLE001 — 兩源皆敗回 None,§1 不捏造
         print(f'[yield_pe_fetcher.get_pb_ratio] {sid} fetch_bps 失敗:'
-              f'{type(_e).__name__}: {_e}')
+              f'{type(_e).__name__}: {scrub_secrets(str(_e))}')
     return {"pb": None, "bps": None, "source": "無(TWSE / FinMind 皆無)"}

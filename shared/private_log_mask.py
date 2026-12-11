@@ -28,6 +28,8 @@ import sys
 import traceback
 from typing import Callable, Iterable
 
+from shared.secret_scrub import scrub_secrets  # A-6：traceback／SystemExit 訊息先洗金鑰（同為 L0，且只依賴 stdlib）
+
 MASK = "****"
 MAX_BUFFER_CHARS = 5_000_000
 _TW_SUFFIXES = (".TW", ".TWO")
@@ -231,12 +233,12 @@ def run_masked(fn: Callable[[], int], mask: PrivateLogMask) -> int:
             elif isinstance(code, int):
                 rc = code
             else:
-                print(code, file=sys.stderr)
+                print(scrub_secrets(str(code)), file=sys.stderr)
                 rc = 1
         except KeyboardInterrupt:
-            traceback.print_exc()
+            print(scrub_secrets(traceback.format_exc()), file=sys.stderr)
             rc = 130
         except BaseException:                      # noqa: BLE001 — 要把 traceback 印進遮罩串流，再以非 0 退出
-            traceback.print_exc()
+            print(scrub_secrets(traceback.format_exc()), file=sys.stderr)
             rc = 1
     return rc
