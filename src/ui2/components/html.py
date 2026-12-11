@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import math
+import re
 from html import escape
 
 from shared.ui2_contract.models import (
@@ -133,15 +134,26 @@ def empty_state_html(field: FieldVM) -> str:
             f'<span class="ui2-row__label">{escape(field.label)}</span> {status_chip_html(field)}{reason}</div>')
 
 
+#: 空白行（換行後接「只有空白／tab 的行」再換行；涵蓋 `\n\n`／`\r\n\r\n`／`\r\r`／`\n  \n`）。`st.markdown` 的 HTML 區塊遇空白行即中斷，
+#: 其後文字會漏到卡外；故輸出前把連續空白行收成**單一換行**（不改文字內容、不加字樣；無空白行的輸入逐位元不變）。
+_NL = r"(?:\r\n|\r(?!\n)|\n)"       # 單一換行記號；`\r(?!\n)` 避免把 `\r\n` 拆成 `\r`＋`\n` 誤判為空白行
+_BLANK_LINES = re.compile(_NL + r"(?:[ \t]*" + _NL + r")+")
+
+
+def collapse_blank_lines(html: str) -> str:
+    return _BLANK_LINES.sub("\n", html)
+
+
 def field_row_html(field: FieldVM, *, hide_label: bool = False) -> str:
-    """一列欄位。`hide_label=True`：區塊標題已是同一個名稱時不重複顯示 label（P1 重複標籤合併；欄位資料不變）。"""
+    """一列欄位。`hide_label=True`：區塊標題已是同一個名稱時不重複顯示 label（P1 重複標籤合併；欄位資料不變）。
+    輸出經 `collapse_blank_lines`：欄位值（如 Sheet 原值）含空白行時不得中斷 st.markdown 的 HTML 區塊。"""
     value = escape(field.value_text) if field.value_text is not None else ""
     detail = f'<div class="ui2-row__detail">{escape(field.detail)}</div>' if shown(field.detail) else ""
     label = "" if hide_label else f'<div class="ui2-row__label">{escape(field.label)}</div>'
-    return (f'<div class="ui2-row" data-axis="{field.layer}" data-state="{_state_attr(field)}">'
-            f'{label}'
-            f'<div class="ui2-row__body"><span class="ui2-row__value">{value}</span>'
-            f'{status_chip_html(field)}</div>{detail}</div>')
+    return collapse_blank_lines(f'<div class="ui2-row" data-axis="{field.layer}" data-state="{_state_attr(field)}">'
+                                f'{label}'
+                                f'<div class="ui2-row__body"><span class="ui2-row__value">{value}</span>'
+                                f'{status_chip_html(field)}</div>{detail}</div>')
 
 
 def cta_html(cta: CtaVM, *, with_reason: bool = True) -> str:
