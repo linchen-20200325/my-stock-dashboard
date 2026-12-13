@@ -29,6 +29,9 @@ def _rel(file_path) -> str:
 
 def export_taipei_revert_for(file_path, code: str) -> str:
     """給模組 `__file__`（或 repo 相對路徑）與原始碼，換回本批之前的寫法（無 pair 則原樣；只套一次）。"""
+    # 📌 Q21(a′)（有意識的接鏈，⛔ 不是漏改）：最新一批（EXCLUDED_RIGHTS／缺表 fail-loud）先換回；⛔ 不動本表與基底 sha。
+    from tests.test_export_excluded_rights_revert_chain import export_rights_revert_for
+    code = export_rights_revert_for(file_path, code)
     rel = _rel(file_path)
     pairs = EXPORT_TAIPEI_REVERT_PAIRS.get(rel, ())
     if not pairs:
