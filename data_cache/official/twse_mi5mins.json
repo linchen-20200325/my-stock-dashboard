@@ -1,0 +1,13 @@
+{
+  "as_of": "2026-12-16",
+  "body_bytes": 1478,
+  "body_file": "twse_mi5mins.body.json",
+  "body_sha256": "30a4c2a888f0f43fb2b56903c86fa7f8312d3ac2c629262a547efda3633b0251",
+  "dataset": "data.gov.tw:dataset:11755",
+  "endpoint_id": "mi_5mins_hist",
+  "fetched_at": "2026-12-17T15:54:05.696950+00:00",
+  "n_rows": 12,
+  "schema": "official-twse-mi5mins-cache/1",
+  "source": "TWSE:openapi/indicesReport/MI_5MINS_HIST",
+  "url": "https://openapi.twse.com.tw/v1/indicesReport/MI_5MINS_HIST"
+}
