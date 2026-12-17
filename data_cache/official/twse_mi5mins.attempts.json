@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "attempted_at": "2026-12-17T15:54:05.137978+00:00",
+      "outcome": "in_flight",
+      "taipei_day": "2026-12-17"
+    },
+    {
+      "attempted_at": "2026-12-17T15:54:05.137978+00:00",
+      "outcome": "ok",
+      "taipei_day": "2026-12-17"
+    }
+  ],
+  "schema": "official-attempt-ledger/1"
+}

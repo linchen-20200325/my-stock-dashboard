@@ -1,0 +1,13 @@
+{
+  "as_of": "2026-12-16",
+  "body_bytes": 1651,
+  "body_file": "twse_fmtqik.body.json",
+  "body_sha256": "58baaf5da57f8cf10967593bd18f0c36fa60fcccbe4aa2ed631b1c23770f1c10",
+  "dataset": "data.gov.tw:dataset:11672",
+  "endpoint_id": "fmtqik",
+  "fetched_at": "2026-12-17T15:54:05.133612+00:00",
+  "n_rows": 12,
+  "schema": "official-twse-fmtqik-cache/2",
+  "source": "TWSE:openapi/exchangeReport/FMTQIK",
+  "url": "https://openapi.twse.com.tw/v1/exchangeReport/FMTQIK"
+}
